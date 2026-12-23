@@ -294,6 +294,32 @@ local places: { [string]: { Bark } } = {
 		{ text = "Stew's on. It was on yesterday, too.", by = { "ti_cook" }, canon = "new", src = "the timber river's crew (the camp pot)" },
 	},
 
+	-- Woods and fields along the golden road -----------------------------------------------------------------
+	wood_six = {
+		{ text = "Step you not into the wood: what waits there hungered long, and would.", by = { "wo_warner" }, canon = "book", src = "VII (the Brewham tavern song)" },
+		{ text = "No further, love. The stones end here, and so does he.", by = { "wo_warner" }, canon = "derived", src = "VII (step off the road and you step out of his protection)" },
+		{ text = "A rag for every one who turned back. Let me tie yours.", by = { "wo_warner" }, canon = "new", src = "Owner, Dec 23 (the old woman's story)" },
+		{ text = "We were two on this road once. Go home.", by = { "wo_warner" }, canon = "new", src = "Owner, Dec 23 (the old woman's story)" },
+	},
+
+	fields = {
+		{ text = "They won't pass the last hedge. Sheep know more than most.", by = { "fi_shepherd" }, canon = "new", src = "the fields (the flock keeps away from the wood)" },
+		{ text = "This fleece goes to Astorre. Best stall on the square.", by = { "fi_shepherd" }, canon = "new", src = "the fields (the cloth seller of Astorre)" },
+		{ text = "One more row. It's always one more row.", by = { "fi_binder" }, canon = "new", src = "the fields (the harvest)" },
+		{ text = "He's a sheaf behind. He's been a sheaf behind since spring.", by = { "fi_binder" }, canon = "new", src = "the fields (the loader)" },
+		{ text = "Auramvale's baker wants it dry. So we load it dry.", by = { "fi_loader" }, canon = "new", src = "the fields (grain for the coin road's baker)" },
+	},
+
+	working_wood = {
+		{ text = "A knot for every layer. Lose count, lose the lot.", by = { "ww_stacker" }, canon = "new", src = "the working wood (his knotted string)" },
+		{ text = "The river lads send us their crooked ends. Straight ones cost.", by = { "ww_stacker" }, canon = "new", src = "the working wood (the timber river's crew)" },
+		{ text = "White smoke's good. Blue smoke, you run.", by = { "ww_watcher" }, canon = "new", src = "the working wood (the burning mound)" },
+		{ text = "One hole, and three weeks go up in a night.", by = { "ww_watcher" }, canon = "new", src = "the working wood (turf for every hole)" },
+		{ text = "Astorre's forges eat it faster than I can rake it.", by = { "ww_raker" }, canon = "derived", src = "IX Astorre (the forges)" },
+		{ text = "Slowly. They don't mind you if you don't hurry.", by = { "ww_beekeeper" }, canon = "new", src = "the working wood (the hives)" },
+		{ text = "The waystations' candles start here. Wax first, prayers after.", by = { "ww_beekeeper" }, canon = "new", src = "the working wood (wax for the waystations)" },
+	},
+
 	-- The City of Kairos ------------------------------------------------------------------------------------
 	kairos = {
 		{ text = "The Third Ring keeps no hours. Neither do the doctors.", canon = "book", src = "IX The City of Kairos (the Third Ring)" },
@@ -4992,6 +5018,7 @@ export type Registry = {
 	people: { [string]: any }, -- NpcOutfits.Person
 	drawn: { [string]: any }, -- NpcOutfits.Drawn
 	plain: any, -- NpcOutfits: plain trousers for ordinary outfits
+	spare: any, -- NpcOutfits: shirts that stand in for drawn ones not uploaded yet
 	greetings: { [string]: any },
 	marked: { [string]: boolean },
 	scenes: { any },
@@ -5022,7 +5049,7 @@ function M.build(data: any): Registry
 		quests = {}, questOrder = {}, order = {}, npcs = {},
 		spawns = {}, spawnOrder = {}, extras = data.world.extras or {}, scenery = data.world.scenery or {},
 		objects = {}, objectOrder = {}, places = data.world.places or {},
-		outfits = data.outfits.outfits or {}, gear = data.outfits.gear or {}, people = data.outfits.people or {}, drawn = data.outfits.drawn or {}, plain = data.outfits.plain or {},
+		outfits = data.outfits.outfits or {}, gear = data.outfits.gear or {}, people = data.outfits.people or {}, drawn = data.outfits.drawn or {}, plain = data.outfits.plain or {}, spare = data.outfits.spare or {},
 		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
 		marked = {}, -- place ids the map marks itself; NpcService fills it
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
@@ -5780,6 +5807,22 @@ local gear: { [string]: { Piece } } = {
 	-- helmet, tabard with the half sun, keys of the street
 	au_watch_1 = auWatch,
 	au_watch_2 = auWatch,
+	-- headscarf, shawl with a white stone of the road on a cord, a long patched skirt
+	wo_warner = worn({ { model = "NpcFoWomanScarf", part = "Head" }, { model = "NpcFoWoman", part = "UpperTorso" }, { model = "NpcFoWomanSkirt", part = "LowerTorso", skirt = true } }, shoes),
+	-- a whole sheepskin, felt hood, bell and flute
+	fi_shepherd = worn({ { model = "NpcShepherdScarf", part = "Head" }, { model = "NpcShepherd", part = "UpperTorso" }, { model = "NpcShepherdBelt", part = "LowerTorso" } }, shoes),
+	-- straw hat with the first ears, skirt tucked up out of the stubble
+	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" } } }, shoes),
+	-- hat, a folded sack where the sheaves press, a gourd
+	fi_loader = worn({ { model = "NpcFoLoadHat", part = "Head" }, { model = "NpcFoLoad", part = "UpperTorso" }, { model = "NpcFoLoadBelt", part = "LowerTorso" } }, shoes),
+	-- the burners' sign: a lump of charcoal on a cord; hide on the shoulders, a string with a knot for each layer
+	ww_stacker = worn({ { model = "NpcFoStackCap", part = "Head" }, { model = "NpcFoCoal", part = "UpperTorso" }, { model = "NpcFoStack", part = "UpperTorso" }, { model = "NpcFoStackBelt", part = "LowerTorso" } }, shoes),
+	-- wet sacking against the heat, skirt with a burnt apron
+	ww_watcher = worn({ { model = "NpcFoWatchScarf", part = "Head" }, { model = "NpcFoWatch", part = "UpperTorso" }, { model = "NpcFoCoalUp", part = "UpperTorso" }, { model = "NpcFoWatchSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" } } }, shoes),
+	-- cap and sleeves black with soot, empty sacks over the belt behind
+	ww_raker = worn({ { model = "NpcFoRakeCap", part = "Head" }, { model = "NpcFoCoal", part = "UpperTorso" }, { model = "NpcFoRake", part = "UpperTorso" }, { model = "NpcFoRakeBelt", part = "LowerTorso" } }, both("NpcFoRakeCuff", "LowerArm"), shoes),
+	-- a hat wound like a hive, honey, a goose wing
+	ww_beekeeper = worn({ { model = "NpcFoKeepHat", part = "Head" }, { model = "NpcFoKeep", part = "UpperTorso" }, { model = "NpcFoKeepBelt", part = "LowerTorso" } }, shoes),
 	-- cap in the copper roofs' green, slate cape, skirt with her weights
 	as_weigher = worn({ { model = "NpcAsWeigh", part = "UpperTorso" }, { model = "NpcAsWeighSkirt", part = "LowerTorso", skirt = true, cuts = BENT }, { model = "NpcAsWeighCap", part = "Head" } }, thrones, shoes),
 	-- cap, measuring ribbon, apron with metal samples
@@ -5850,6 +5893,21 @@ local drawn: { [string]: Drawn } = {
 	as_market = { shirt = "BlouseShirt", legs = "BlouseLegs" },
 	as_terrace = { shirt = "DeephallShirt", legs = "DeephallLegs" },
 	as_student = { shirt = "StudentShirt", legs = "StudentLegs" },
+	wo_warner = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7a7468"), legs = "HedgelaneLegs" },
+	fi_shepherd = { shirt = "WoolTunic", shirtDye = Color3.fromHex("8f9a7a"), legs = "ShepherdLegs" },
+	fi_binder = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("f2ead6"), legs = "ClothTrousers", legsDye = Color3.fromHex("5a5246") },
+	fi_loader = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e6d8b4"), legs = "LeatherBreeches", legsDye = Color3.fromHex("8a6a48") },
+	ww_stacker = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a7a62"), legs = "LeatherBreeches", legsDye = Color3.fromHex("4e4034") },
+	ww_watcher = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6e60"), legs = "ClothTrousers", legsDye = Color3.fromHex("4a403a") },
+	ww_raker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("b8aa8a"), legs = "LeatherBreeches", legsDye = Color3.fromHex("4e4034") },
+	ww_beekeeper = { shirt = "BeekeeperShirt", legs = "BeekeeperLegs" },
+}
+
+-- Until a drawn shirt is uploaded, the nearest one the game already has stands in for it, in the dye of its wearer or in its own.
+local spare: { [string]: { sheet: string, dye: Color3? } } = {
+	TownWoolShirt = { sheet = "WoolTunic" },
+	TownLinenShirt = { sheet = "LinenShirt" },
+	BeekeeperShirt = { sheet = "LinenShirt", dye = Color3.fromHex("e8dfc4") },
 }
 
 -- How one named person looks beyond the outfit: a face (RaceBodies face style, over the one the server would roll),
@@ -5915,8 +5973,10 @@ local people: { [string]: Person } = {
 }
 
 -- Trousers of ordinary people. The outfit brings the quilted hose, whose stitched squares made half the world look dressed by one tailor:
--- everybody in one of these outfits without trousers of their own gets plain cloth instead, always the same for the same person.
+-- everybody in one of these outfits without trousers of their own gets plain cloth instead, always the same for the same person: one of the first
+-- `common` of the list. who = chosen by hand (a number of the list), in any outfit, so that people who stand side by side differ.
 local plain = {
+	common = 8,
 	outfits = { villager = true, villager_c = true, child = true, shrine = true, sister = true, scholar = true, tavern = true, innkeeper = true, kairos_clerk = true, asthopholean = true },
 	legs = {
 		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7a6248") }, -- walnut
@@ -5927,10 +5987,21 @@ local plain = {
 		{ legs = "ViaticBreeches", legsDye = Color3.fromHex("e8dcc8") }, -- ochre
 		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7c5650") }, -- faded madder
 		{ legs = "AshLegBindings" }, -- grey, bound
+		{ legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5238") }, -- tanned hide
+		{ legs = "LeatherBreeches", legsDye = Color3.fromHex("8a4e38") }, -- red hide
+	},
+	who = {
+		au_sweeper = 3, au_cask_1 = 9, au_cask_2 = 4, au_baker = 5, au_mapmaker = 7, au_trader = 8,
+		as_weigher = 7, as_fitter = 10, as_buyer = 4, as_washer = 5, as_market = 2, as_terrace = 3, as_student = 8,
+		bay_elder = 1, bay_mender = 5, bay_youth = 6, bay_child_1 = 4, bay_child_2 = 7,
+		hh_villager_1 = 3, hh_villager_2 = 1, hh_stall = 9, hh_farmhand = 5, hh_talker_1 = 7, hh_talker_2 = 2, hh_child_2 = 6, hh_carrier = 10, hh_waller = 8,
+		gp_carter = 1, rw_mason = 8, rw_coinlayer = 2, tr_carter = 10, tr_trader = 3, tr_singer = 4, goods_drover = 9, hay_drover = 5,
+		br_hopper_2 = 5, br_market = 7, br_drinker = 8, br_maltster = 4, ve_picker_2 = 4, ve_cooper = 9, ve_seller = 7, se_docker_2 = 8,
+		wo_warner = 1, fi_shepherd = 4, ww_beekeeper = 5,
 	},
 }
 
-return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn, plain = plain }
+return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn, spare = spare, plain = plain }
 ]=])
 script(lore, "ModuleScript", "NpcWorld", [=[
 --!strict
@@ -6017,6 +6088,9 @@ local places: { [string]: Place } = {
 	["fishing_bay.beach"] = at({}, 0, 0),
 	["auramvale.coin_road"] = at({}, 0, 0),
 	["timber_river.camp"] = at({}, 0, 0),
+	["golden_road.wood_six"] = at({}, 0, 0),
+	["golden_road.fields"] = at({}, 0, 0),
+	["golden_road.working_wood"] = at({}, 0, 0),
 	["brewham.fenner_maltings"] = at(BREW, -24, -12),
 	["brewham.river_road_inn"] = at({ "Riverside Road", "Brewham" }, 30, -30),
 	["auramvale.guildhall"] = at({ "Merchant's Guild Hall", "Auramvale" }, 0, 8),
@@ -6299,6 +6373,23 @@ local extras: { Extra } = {
 		look = { size = { 1, 1.16, 1.24, 1.02 }, face = "Gentle", skin = 4, brow = 2, hair = "Balding", hairDye = 12, beard = "Walrus", beardDye = 12 } },
 	{ id = "ti_forewoman", name = "Forewoman", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/mark", offset = { 0, 0, 0 }, outfit = "villager", barks = "timber_river",
 		look = { body = "Female", face = "Weary", skin = 4, brow = 5, hair = "SingleBraid", hairDye = 12 } },
+	-- Woods and fields along the golden road. Nobody of a quest. Each group comes only where the map has marked its place; their work: LifeData.standing.
+	{ id = "wo_warner", name = "Old woman", role = "The golden road", place = "golden_road.wood_six", needs = "golden_road.wood_six", rest = "wood_six/old_woman", offset = { 0, 0, 0 }, outfit = "shrine", barks = "wood_six",
+		look = { size = { 0.92, 1, 1.02, 1 }, body = "Female", face = "Weary", skin = 2, brow = 5, hair = "SingleBraid", hairDye = 12 } },
+	{ id = "fi_shepherd", name = "Shepherd", role = "The fields", place = "golden_road.fields", needs = "golden_road.fields", rest = "fields/shepherd", offset = { 0, 0, 0 }, outfit = "villager", barks = "fields",
+		look = { face = "Steady", skin = 3, brow = 1, beard = "Full", beardDye = 3 } },
+	{ id = "fi_binder", name = "Sheaf binder", role = "The fields", place = "golden_road.fields", needs = "golden_road.fields", rest = "fields/harvest_binder", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "fields",
+		look = { size = { 1, 1.03, 1.03, 1 }, body = "Female", face = "Bright", skin = 1, brow = 3, hair = "SingleBraid", hairDye = 6 } },
+	{ id = "fi_loader", name = "Sheaf loader", role = "The fields", place = "golden_road.fields", needs = "golden_road.fields", rest = "fields/harvest_loader", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "fields",
+		look = { size = { 1.07, 1.12, 1.1, 1.02 }, face = "Gentle", skin = 5, brow = 2, hair = "ShortLocs", hairDye = 2, beard = "Boxed", beardDye = 2 } },
+	{ id = "ww_stacker", name = "Charcoal burner", role = "The working wood", place = "golden_road.working_wood", needs = "golden_road.working_wood", rest = "working_wood/burner_stack", offset = { 0, 0, 0 }, outfit = "brannock", race = "Dwarf", barks = "working_wood",
+		look = { face = "Steady", skin = 2, hair = "LowTied", hairDye = 10, beard = "OnePlait", beardDye = 10 } },
+	{ id = "ww_watcher", name = "Charcoal burner", role = "The working wood", place = "golden_road.working_wood", needs = "golden_road.working_wood", rest = "working_wood/burner_watch", offset = { 0, 0, 0 }, outfit = "villager", race = "Tiefling", barks = "working_wood",
+		look = { body = "Female", face = "Keen", hair = "SlickBack", hairDye = 2 } },
+	{ id = "ww_raker", name = "Charcoal burner", role = "The working wood", place = "golden_road.working_wood", needs = "golden_road.working_wood", rest = "working_wood/burner_rake", offset = { 0, 0, 0 }, outfit = "brannock", race = "Orc", barks = "working_wood",
+		look = { face = "Stern", skin = 2, hair = "Crew", hairDye = 2, beard = "Stubble", beardDye = 2 } },
+	{ id = "ww_beekeeper", name = "Beekeeper", role = "The working wood", place = "golden_road.working_wood", needs = "golden_road.working_wood", rest = "working_wood/beekeeper", offset = { 0, 0, 0 }, outfit = "innkeeper", race = "WoodElf", barks = "working_wood",
+		look = { body = "Female", face = "Bright", hair = "SingleBraid", hairDye = 5 } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
 	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham", look = { wears = { "HopSprig" } } },
 	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale", look = { beard = "Horseshoe" } },
@@ -6453,7 +6544,7 @@ return { places = places, spawns = spawns, extras = extras, scenery = scenery, o
 ]=])
 note("wrote ServerStorage.Lore (23 modules)")
 do -- older installs kept the whole story here, where every player's machine gets a copy
-	local keep, gone = { LifeActs = true, LifeCraft = true, LifeCraftThree = true, LifeCraftTwo = true, LifeData = true, LifeFx = true, LifeHands = true, LifeMaps = true, LifePath = true, LifeProps = true, LifeShow = true, LifeWork = true, LoreItems = true, LoreUiConfig = true }, 0
+	local keep, gone = { LifeActs = true, LifeCraft = true, LifeCraftFour = true, LifeCraftThree = true, LifeCraftTwo = true, LifeData = true, LifeFx = true, LifeHands = true, LifeMaps = true, LifePath = true, LifeProps = true, LifeShow = true, LifeWork = true, LoreItems = true, LoreUiConfig = true }, 0
 	for _, old in ipairs(shared:GetChildren()) do
 		if not keep[old.Name] then old:Destroy() gone += 1 end
 	end
@@ -6466,7 +6557,7 @@ script(shared, "ModuleScript", "LifeActs", [=[
 -- Dependencies: LifeCraft (pure data as this is). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward, +y turns to
 --   their left (so RS +y and LS -y bring the hands together), +z swings a limb to their right.
 -- tool = the LifeProps entry in their hand, set = one in front of them, more = a list of further ones (only with hands), stays = how many of the last tools of LifeCraft
---   stand there by themselves, also when nobody is at it (LifeWork stay); burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
+--   stand there by themselves, also when nobody is at it (LifeWork stay); burst = sparks, straw or soot once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
 --   per second, phase = when in the swing, at = studs from the body's middle (x right, y up, z back).
 -- together = everybody at it moves on the shared clock, both hands on one rope and the eyes on the work; planted = the hips sink until the feet
 --   are on the ground; front = the hand nearer to the net.
@@ -6759,13 +6850,23 @@ acts.rake = crafted("rake", { upright = true, burst = { kind = "straw", every = 
 acts.press = crafted("press", { planted = false, kneel = true })
 acts.lay = crafted("lay", { planted = false, kneel = true })
 
+-- The woods and fields along the golden road. What they pick up comes out of a heap and goes onto another: the map puts both there.
+acts.warn_off = crafted("warn", { upright = true }) -- a flat palm against whoever comes, the stick across the way in
+acts.lean_crook = crafted("lean", {})
+acts.bind_sheaf = crafted("bind", { burst = { kind = "straw", every = 1 / 7.6, phase = 0.8, at = { 0.1, -0.6, -1.5 } } })
+acts.load_sheaf = crafted("load", { burst = { kind = "straw", every = 1 / 6.6, phase = 0.63, at = { 0, 1.9, -3.8 } } }) -- it lands on the wagon
+acts.stack_wood = crafted("stack", {})
+acts.lay_turf = crafted("turf", {})
+acts.rake_coal = crafted("coal", { burst = { kind = "soot", every = 1 / 2.9, phase = 0.5, at = { -0.6, -2.7, -2.8 } } })
+acts.tend_hives = crafted("bees", { burst = { kind = "steam", every = 1 / 1.3, phase = 0.3, at = { 0.7, 0.2, -2.1 } } }) -- the smoke pot's thin smoke
+
 return acts
 ]=])
 script(shared, "ModuleScript", "LifeCraft", [=[
 --!strict
--- Purpose: work with tools as it was solved (the timber river; Astorre's square comes from LifeCraftTwo, everyday tools from LifeCraftThree): where the body, the hands and the tool are at every moment. Made by
---   tools/build_life_craft.py: never edit by hand. In three modules, because Roblox refuses a script of 200,000 characters or more.
--- Dependencies: LifeCraftTwo, LifeCraftThree (pure data, as this is). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
+-- Purpose: work with tools as it was solved (the timber river; Astorre's square comes from LifeCraftTwo, everyday tools from LifeCraftThree, woods and fields from LifeCraftFour): where the body, the hands and the tool are at every moment. Made by
+--   tools/build_life_craft.py: never edit by hand. In four modules, because Roblox refuses a script of 200,000 characters or more.
+-- Dependencies: LifeCraftTwo, LifeCraftThree, LifeCraftFour (pure data, as this is). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraft[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
 --   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
 local craft: { [string]: any } = {
@@ -7344,17 +7445,278 @@ local craft: { [string]: any } = {
 		{ 6.4, -1, 22.3, 0.1, 2, 0, 0, -36.4, 76.7, 13.1, -20, 0, 28, -3.9, 0, 4, -14.7, 18.6, 18.6, 0, -4, -1.2, -17.4, 0, 0, 1.62, 2.3, -1, 0, 0, 0, 1.62, 2.3, -1, 0.99, -0.1, 0, 0.1, 0.93, -0.34 },
 	} },
 }
-for _, name in ipairs({ "LifeCraftTwo", "LifeCraftThree" }) do
+for _, name in ipairs({ "LifeCraftTwo", "LifeCraftThree", "LifeCraftFour" }) do
 	for act, work in pairs((require :: any)(script.Parent:WaitForChild(name))) do
 		craft[act] = work
 	end
 end
 return craft
 ]=])
+script(shared, "ModuleScript", "LifeCraftFour", [=[
+--!strict
+-- Purpose: work with tools as it was solved (the people of the woods and fields): where the body, the hands and the tool are at every moment. Made by
+--   tools/build_life_craft.py: never edit by hand. In four modules, because Roblox refuses a script of 200,000 characters or more.
+-- Dependencies: none (pure data); read it through LifeCraft. LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
+-- Public API: LifeCraftFour[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
+--   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
+return {
+	warn = { every = 12, tools = { "wood_stick" }, keys = {
+		{ 0, -2, 0, 0, -6, -4, 0, 29.4, 15.5, 33.7, 51.6, -20.9, 22.2, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.2, 2.42, -1.16, -1, 2.72, -1.42, -1, 2.72, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 0.5, -2.1, 1, 1.1, -5.9, -3.9, 0, 30.3, 13.7, 32.2, 53.5, -23.2, 21.6, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.21, 2.44, -1.18, -0.97, 2.73, -1.42, -0.97, 2.73, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 0.8, -3.4, 2, 1.3, -4.6, -3.3, 0, 56.1, 6, 12, 52.5, -24.8, 26.3, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.3, 2.68, -1.44, -0.96, 2.74, -1.42, -0.96, 2.74, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 1.1, -7.7, 5.6, 0.6, -2.4, -2.2, 0, 79.2, -0.8, 11.9, 51.6, -28.1, 34.5, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.37, 3.09, -1.77, -0.95, 2.75, -1.42, -0.95, 2.75, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 1.4, -10, 6.7, 1.7, -0.1, -1, 0, 98, 1.3, 11.9, 49.7, -30.1, 42.5, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.25, 3.52, -1.9, -0.95, 2.75, -1.42, -0.95, 2.75, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 1.7, -10.7, 6.1, 2.8, 1.6, -0.2, 0, 110.3, 8, 11.9, 47.9, -30.5, 47.5, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.07, 3.84, -1.87, -0.95, 2.75, -1.42, -0.95, 2.75, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 2, -11, 6, 2.8, 2, 0, 0, 113.3, 10.2, 11.9, 47.1, -30.3, 49.1, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.9, -1.86, -0.96, 2.75, -1.42, -0.96, 2.75, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 3.1, -11.4, 4.8, 1.1, 2, 1.1, 0, 113.3, 14, 11.9, 43.5, -26.5, 51.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.85, -1.86, -1, 2.72, -1.42, -1.01, 2.72, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 3.3, -11.5, 4.5, 0.7, 2, 10.8, 0, 113.3, 14.8, 11.9, 42.8, -25.7, 52.3, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.85, -1.86, -1.01, 2.71, -1.42, -1.02, 2.71, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 3.4, -11.5, 4.4, 0.6, 2, 9.3, 0, 113.3, 15.2, 11.9, 42.6, -25.4, 52.4, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.84, -1.86, -1.02, 2.71, -1.42, -1.02, 2.71, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 3.7, -11.6, 4.1, 0.1, 2, -10.7, 0, 113.2, 16.1, 11.9, 41.8, -24.3, 52.7, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.83, -1.86, -1.03, 2.7, -1.42, -1.03, 2.7, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 3.8, -11.7, 4, 0, 2, -13, 0, 113.2, 16.4, 11.9, 41.6, -24, 52.8, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.82, -1.86, -1.04, 2.7, -1.42, -1.04, 2.7, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 4, -11.7, 3.9, -0.2, 2, -5.2, 0, 113.2, 16.8, 11.9, 41.3, -23.6, 52.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.82, -1.86, -1.04, 2.69, -1.42, -1.04, 2.69, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 4.2, -11.8, 3.8, -0.4, 2, 9, 0, 113.2, 17.1, 11.9, 41.1, -23.2, 52.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.81, -1.86, -1.05, 2.69, -1.42, -1.05, 2.69, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 4.3, -11.8, 3.8, -0.4, 2, 12.7, 0, 113.2, 17.2, 11.9, 41, -23.1, 52.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.81, -1.86, -1.05, 2.69, -1.42, -1.05, 2.69, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 4.4, -11.8, 3.7, -0.4, 2, 12.1, 0, 113.2, 17.3, 11.9, 41, -23.1, 52.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.81, -1.86, -1.05, 2.69, -1.42, -1.05, 2.69, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 4.8, -11.8, 3.8, -0.4, 2, -11.8, 0, 113.2, 17.1, 11.9, 41.1, -23.2, 52.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.81, -1.86, -1.05, 2.69, -1.42, -1.05, 2.69, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 4.9, -11.7, 3.8, -0.3, 2, -12.8, 0, 113.2, 17, 11.9, 41.2, -23.4, 52.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.81, -1.86, -1.05, 2.69, -1.42, -1.05, 2.69, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 5.1, -11.7, 3.9, -0.1, 2, -3, 0, 113.2, 16.6, 11.9, 41.4, -23.8, 52.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.82, -1.86, -1.04, 2.7, -1.42, -1.04, 2.7, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 5.3, -11.6, 4.1, 0.1, 2, 10.5, 0, 113.2, 16.1, 11.9, 41.8, -24.3, 52.7, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.83, -1.86, -1.03, 2.7, -1.42, -1.03, 2.7, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 5.4, -11.6, 4.2, 0.3, 2, 13, 0, 113.2, 15.8, 11.9, 42, -24.6, 52.7, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.83, -1.86, -1.03, 2.7, -1.42, -1.03, 2.7, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 5.6, -11.5, 4.4, 0.6, 2, 5.5, 0, 113.3, 15.2, 11.9, 42.5, -25.4, 52.4, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.84, -1.86, -1.02, 2.71, -1.42, -1.02, 2.71, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 5.8, -11.4, 4.6, 0.9, 2, -8.7, 0, 113.3, 14.4, 11.9, 43.1, -26.1, 52.1, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.85, -1.86, -1.01, 2.71, -1.42, -1.01, 2.71, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 5.9, -11.4, 4.8, 1.1, 2, -10.6, 0, 113.3, 14, 11.9, 43.5, -26.5, 51.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.85, -1.86, -1, 2.72, -1.42, -1.01, 2.72, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 6.1, -11.3, 5, 1.5, 2, -1.2, 0, 113.3, 13.3, 11.9, 44.2, -27.3, 51.5, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.87, -1.86, -0.99, 2.72, -1.42, -0.99, 2.72, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 7.9, -10.9, 6, 2.9, 2, 0, 0, 113.3, 10, 11.9, 47.3, -30.5, 48.9, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.02, 3.91, -1.86, -0.95, 2.75, -1.42, -0.95, 2.75, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 8.1, -10.7, 5.9, 2.5, 1.6, -0.2, 0, 110.3, 8.7, 11.9, 47.1, -29.9, 48.3, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.07, 3.83, -1.87, -0.96, 2.74, -1.42, -0.96, 2.74, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 8.4, -10.2, 6.1, 0.9, -0.1, -1, 0, 98.4, 2.8, 11.9, 48, -28.5, 44, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.25, 3.51, -1.9, -0.97, 2.74, -1.42, -0.97, 2.74, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 8.7, -7.9, 4.7, -0.6, -2.4, -2.2, 0, 80.2, 1, 11.9, 49.2, -25.7, 36.3, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.37, 3.08, -1.77, -0.98, 2.73, -1.42, -0.98, 2.73, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 9.1, -2.5, -0.3, -0.2, -5.2, -3.6, 0, 49.4, 11, 15.5, 49.2, -20.5, 26.6, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.26, 2.57, -1.33, -1, 2.72, -1.42, -1.01, 2.72, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 9.3, -2, -0.7, -0.6, -5.9, -3.9, 0, 32.2, 15.5, 32.2, 50.2, -19.5, 23.2, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.21, 2.44, -1.18, -1.01, 2.71, -1.42, -1.02, 2.71, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 11.4, -2, -1.2, -1.3, -6, -4, 0, 30.5, 16.7, 34.1, 50, -18.3, 21.8, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.2, 2.42, -1.16, -1.03, 2.7, -1.42, -1.03, 2.7, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+		{ 12, -2, 0, 0, -6, -4, 0, 29.4, 15.5, 33.7, 51.6, -20.9, 22.2, 3.3, 0, 6, -22.8, 19.5, 20.8, 0, -5, -22.8, 2, 0, 0, 1.2, 2.42, -1.16, -1, 2.72, -1.42, -1, 2.72, -1.42, 0.64, 0.77, 0, -0.76, 0.64, -0.07 },
+	} },
+	lean = { every = 14, tools = { "crook" }, keys = {
+		{ 0, -25.4, -14, -1.1, 4, 12.9, 0, 96.7, 65.3, 12, 73.4, -51.1, 12, 13.5, 0, 7, -31.9, 18.4, 22.8, 0, -6, -16.6, -6.3, 0, 0, 0.09, 3.42, -1.76, 0.28, 2.72, -1.69, 0.15, 3.21, -1.74, 0.97, 0.26, 0, -0.26, 0.96, -0.09 },
+		{ 1.4, -25.4, -14, -1, 4, 29.5, 0, 96.7, 65.3, 12, 73.4, -51.1, 12, 13.5, 0, 7, -31.9, 18.4, 22.8, 0, -6, -16.6, -6.3, 0, 0, 0.09, 3.42, -1.76, 0.28, 2.72, -1.69, 0.15, 3.21, -1.74, 0.97, 0.26, 0, -0.26, 0.96, -0.09 },
+		{ 2.5, -25.4, -14, -1, 4, 28.7, 0, 96.7, 65.3, 12, 73.4, -51.1, 12, 13.5, 0, 7, -31.9, 18.4, 22.8, 0, -6, -16.6, -6.3, 0, 0, 0.09, 3.42, -1.76, 0.28, 2.72, -1.69, 0.15, 3.21, -1.74, 0.97, 0.26, 0, -0.26, 0.96, -0.09 },
+		{ 4.5, -25.4, -14, -1, 4, 3.4, 0, 96.7, 65.3, 12, 73.4, -51.1, 12, 13.5, 0, 7, -31.9, 18.4, 22.8, 0, -6, -16.6, -6.3, 0, 0, 0.09, 3.42, -1.76, 0.28, 2.72, -1.69, 0.15, 3.21, -1.74, 0.97, 0.26, 0, -0.26, 0.96, -0.09 },
+		{ 6, -25.4, -14, -1, 4, -11, 0, 96.7, 65.3, 12, 73.4, -51.1, 12, 13.5, 0, 7, -31.9, 18.4, 22.8, 0, -6, -16.6, -6.3, 0, 0, 0.09, 3.42, -1.76, 0.28, 2.72, -1.69, 0.15, 3.21, -1.74, 0.97, 0.26, 0, -0.26, 0.96, -0.09 },
+		{ 9, -25.1, -14.7, -0.6, 6.5, -13.2, 0, 96.5, 65.2, 12, 73.2, -50.8, 12, 13.5, 0, 7, -31.9, 18.4, 22.8, 0, -6, -16.6, -6.3, 0, 0, 0.09, 3.42, -1.76, 0.28, 2.72, -1.69, 0.15, 3.21, -1.74, 0.97, 0.26, 0, -0.26, 0.96, -0.09 },
+		{ 11, -25.4, -14.2, -1, 4.5, -18.4, 0, 96.6, 65.4, 12, 73.3, -51, 12, 13.5, 0, 7, -31.9, 18.4, 22.8, 0, -6, -16.6, -6.3, 0, 0, 0.09, 3.42, -1.76, 0.28, 2.72, -1.69, 0.15, 3.21, -1.74, 0.97, 0.26, 0, -0.26, 0.96, -0.09 },
+		{ 12.4, -25.4, -14, -1.1, 4, -10.9, 0, 96.7, 65.4, 12, 73.4, -51.1, 12, 13.5, 0, 7, -31.9, 18.4, 22.8, 0, -6, -16.6, -6.3, 0, 0, 0.09, 3.42, -1.76, 0.28, 2.72, -1.69, 0.15, 3.21, -1.74, 0.97, 0.26, 0, -0.26, 0.96, -0.09 },
+		{ 14, -25.4, -14, -1.1, 4, 12.9, 0, 96.7, 65.3, 12, 73.4, -51.1, 12, 13.5, 0, 7, -31.9, 18.4, 22.8, 0, -6, -16.6, -6.3, 0, 0, 0.09, 3.42, -1.76, 0.28, 2.72, -1.69, 0.15, 3.21, -1.74, 0.97, 0.26, 0, -0.26, 0.96, -0.09 },
+	} },
+	bind = { every = 7.6, tools = { "sheaf" }, keys = {
+		{ 0, -38.5, 17.8, -2.8, -14, -8, 0, 59.3, 16.7, 12, 57.8, -48.1, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.56, 1.68, -1.82, -0.62, 2.08, -1.37, 0, 1.66, -1.62, 1, 0, 0, 0, 1, 0 },
+		{ 1.1, -39.4, 19.5, -2.8, -14, -8, 0, 62.5, 15.7, 12, 58.3, -49.4, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.52, 1.68, -1.91, -0.62, 2.08, -1.36, 0, 1.66, -1.61, 1, 0.01, 0, -0.01, 1, 0 },
+		{ 1.4, -43, 24.3, -2.6, -14, -8, 0, 72.1, 15, 12, 62, -52.3, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.34, 1.68, -2.13, -0.62, 2.08, -1.38, 0, 1.66, -1.63, 1, -0.01, 0, 0.01, 1, 0 },
+		{ 1.6, -46.8, 29.4, -1.8, -14, -8, 0, 79, 17.3, 11.9, 65.3, -55.7, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.07, 1.68, -2.24, -0.62, 2.08, -1.39, 0, 1.66, -1.64, 1, -0.03, 0, 0.03, 1, 0 },
+		{ 1.8, -50.2, 34, -0.6, -14, -8, 0, 81.4, 22.5, 11.9, 68, -59, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, -0.23, 1.68, -2.2, -0.62, 2.08, -1.4, 0, 1.66, -1.65, 1, -0.03, 0, 0.03, 1, 0 },
+		{ 2, -52.3, 36.6, 0.3, -14, -8, 0, 78.6, 28.5, 11.9, 69.4, -61, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, -0.46, 1.68, -2.03, -0.62, 2.08, -1.4, 0, 1.66, -1.65, 1, -0.03, 0, 0.03, 1, 0 },
+		{ 2.3, -52.8, 37.5, 0.7, -14, -8, 0, 72, 34.8, 11.9, 69.3, -61.7, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, -0.58, 1.68, -1.78, -0.62, 2.08, -1.39, 0, 1.66, -1.64, 1, -0.02, 0, 0.02, 1, 0 },
+		{ 2.9, -52.1, 37.7, 0.6, -14, -8, 0, 69.6, 35.6, 11.9, 67.7, -62, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, -0.59, 1.68, -1.72, -0.62, 2.08, -1.35, 0, 1.66, -1.6, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 3, -52, 37.7, 0.6, -14, -8, 0, 70.7, 34.5, 11.9, 67.5, -62, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, -0.57, 1.68, -1.76, -0.62, 2.08, -1.34, 0, 1.66, -1.59, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 3.1, -51.7, 37.3, 0.4, -14, -8, 0, 73.7, 31.6, 11.9, 67.2, -61.7, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, -0.53, 1.68, -1.88, -0.62, 2.08, -1.34, 0, 1.66, -1.59, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 3.2, -50.7, 36.2, 0, -14, -8, 0, 76.8, 27.5, 11.9, 66.6, -60.8, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, -0.41, 1.68, -2.02, -0.62, 2.08, -1.34, 0, 1.66, -1.59, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 3.3, -47.6, 31.8, -0.8, -14, -8, 0, 75, 24.5, 11.9, 64.6, -57.9, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, -0.19, 1.69, -2.07, -0.62, 2.08, -1.34, 0, 1.66, -1.59, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 3.4, -42.7, 24.6, -1.7, -14, -8, 0, 66.6, 24.4, 11.9, 60.9, -53.1, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.1, 1.7, -1.93, -0.62, 2.08, -1.34, 0, 1.66, -1.59, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 3.5, -38.2, 17.8, -2, -14, -8, 0, 55.8, 27.1, 12, 57.3, -48.7, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.32, 1.72, -1.68, -0.62, 2.08, -1.35, 0, 1.66, -1.6, 1, 0.02, 0, -0.02, 1, 0 },
+		{ 3.6, -35.1, 13.1, -1.9, -14, -8, 0, 46.4, 31.7, 12, 54.6, -45.6, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.44, 1.74, -1.44, -0.62, 2.08, -1.36, 0, 1.66, -1.61, 1, 0.02, 0, -0.02, 1, 0 },
+		{ 3.7, -33.4, 10.4, -1.7, -14, -8, 0, 40.2, 36.1, 12, 53.2, -43.8, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.48, 1.75, -1.26, -0.62, 2.08, -1.36, 0, 1.66, -1.61, 1, 0.01, 0, -0.01, 1, 0 },
+		{ 3.8, -32.9, 9.4, -1.6, -14, -8, 0, 38.1, 37.9, 12, 52.9, -43.1, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.5, 1.76, -1.2, -0.62, 2.08, -1.37, 0, 1.66, -1.62, 1, 0, 0, 0, 1, 0 },
+		{ 4, -30, 5.1, -0.7, -14, -8, 0, 38.3, 35.3, 12, 50.8, -40.2, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.65, 1.85, -1.21, -0.62, 2.08, -1.38, 0, 1.66, -1.63, 1, -0.02, 0, 0.02, 1, 0 },
+		{ 4.2, -30.7, 5.7, -0.9, -14, -8, 0, 38.9, 35.5, 12, 51.7, -40.4, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.62, 1.83, -1.23, -0.62, 2.08, -1.4, 0, 1.66, -1.65, 1, -0.03, 0, 0.03, 1, 0 },
+		{ 4.4, -33.4, 9.2, -1.6, -14, -8, 0, 39.5, 37.2, 12, 54.1, -42.5, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.5, 1.76, -1.23, -0.62, 2.08, -1.4, 0, 1.66, -1.65, 1, -0.03, 0, 0.03, 1, 0 },
+		{ 4.6, -30.3, 5, -0.7, -14, -8, 0, 39, 35, 12, 51.3, -39.9, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.65, 1.85, -1.23, -0.62, 2.08, -1.4, 0, 1.66, -1.65, 1, -0.03, 0, 0.03, 1, 0 },
+		{ 4.8, -30.6, 5.7, -0.9, -14, -8, 0, 38.6, 35.7, 12, 51.4, -40.5, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.62, 1.83, -1.22, -0.62, 2.08, -1.39, 0, 1.66, -1.64, 1, -0.02, 0, 0.02, 1, 0 },
+		{ 5, -32.7, 9, -1.5, -14, -8, 0, 38.4, 38.1, 12, 52.9, -42.8, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.5, 1.77, -1.21, -0.62, 2.08, -1.38, 0, 1.66, -1.62, 1, -0.01, 0, 0.01, 1, 0 },
+		{ 5.2, -27.6, 2.6, 0.1, -13.2, -7.4, 0, 40.2, 43, 12, 48.2, -39.2, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.51, 1.97, -1.21, -0.62, 2.08, -1.36, 0, 1.66, -1.61, 1, 0.01, 0, -0.01, 1, 0 },
+		{ 5.5, -18, -8.5, 2, -6.8, -2.6, 0, 32.4, 49.3, 41.9, 38.9, -32.5, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.54, 2.45, -1.23, -0.62, 2.08, -1.34, 0, 1.66, -1.59, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 5.7, -17.4, -9.1, 2.2, -6, -2, 0, 25.7, 50.2, 63.2, 38.3, -32.3, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.65, -1.24, -0.62, 2.08, -1.34, 0, 1.66, -1.59, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 5.8, -17.5, -9, 2.2, -6, -2, 0, 24.7, 50.3, 65.9, 38.5, -32.4, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.67, -1.24, -0.62, 2.08, -1.34, 0, 1.66, -1.59, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 5.9, -17.4, -9.2, 2.2, -6, -2, 0, 22.9, 51.3, 75.7, 38.4, -32.1, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.79, -1.24, -0.62, 2.08, -1.34, 0, 1.66, -1.59, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 6, -17.7, -9, 2.2, -6, -2, 0, 22.7, 51.2, 76.4, 38.8, -32.1, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.79, -1.25, -0.62, 2.08, -1.35, 0, 1.66, -1.6, 1, 0.03, 0, -0.03, 1, 0 },
+		{ 6.1, -18, -8.8, 2.2, -6, -2, 0, 24.9, 50.1, 66.8, 39.2, -32.1, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.67, -1.25, -0.62, 2.08, -1.35, 0, 1.66, -1.6, 1, 0.02, 0, -0.02, 1, 0 },
+		{ 6.3, -17.9, -9.4, 2.2, -6, -2, 0, 24.2, 51.1, 76.8, 39.4, -31.4, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.82, -1.27, -0.62, 2.08, -1.37, 0, 1.66, -1.62, 1, 0, 0, 0, 1, 0 },
+		{ 6.5, -18.3, -9.3, 2.2, -6, -2, 0, 27, 49.7, 66.4, 40.1, -31.1, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.7, -1.28, -0.62, 2.08, -1.38, 0, 1.66, -1.63, 1, -0.01, 0, 0.01, 1, 0 },
+		{ 6.6, -18.1, -9.8, 2.3, -6, -2, 0, 26.5, 50.5, 73.5, 40, -30.6, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.81, -1.29, -0.62, 2.08, -1.39, 0, 1.66, -1.64, 1, -0.02, 0, 0.02, 1, 0 },
+		{ 6.7, -18.3, -9.7, 2.3, -6, -2, 0, 26.5, 50.4, 73.8, 40.3, -30.5, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.81, -1.29, -0.62, 2.08, -1.39, 0, 1.66, -1.64, 1, -0.03, 0, 0.03, 1, 0 },
+		{ 6.8, -19.3, -8.5, 2, -6.8, -2.6, 0, 26.7, 49.3, 67.4, 41.4, -31.2, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.68, -1.3, -0.62, 2.08, -1.4, 0, 1.66, -1.65, 1, -0.03, 0, 0.03, 1, 0 },
+		{ 7, -23.9, -3.2, 1, -11.2, -5.9, 0, 26.9, 44.8, 64.9, 45.7, -34.7, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.55, 2.51, -1.39, -0.62, 2.08, -1.4, 0, 1.66, -1.65, 1, -0.03, 0, 0.03, 1, 0 },
+		{ 7.3, -31.9, 7.4, -0.5, -14, -8, 0, 56.2, 28.7, 12, 52.8, -41.8, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.56, 1.99, -1.67, -0.62, 2.08, -1.39, 0, 1.66, -1.64, 1, -0.02, 0, 0.02, 1, 0 },
+		{ 7.5, -37.8, 16.4, -2.5, -14, -8, 0, 59, 18.4, 12, 57.4, -47.3, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.56, 1.72, -1.81, -0.62, 2.08, -1.38, 0, 1.66, -1.63, 1, -0.01, 0, 0.01, 1, 0 },
+		{ 7.6, -38.5, 17.8, -2.8, -14, -8, 0, 59.3, 16.7, 12, 57.8, -48.1, 12, 10, 0, 7, -35.1, 25.1, 28, 0, -6, -33.3, 5.3, 0, 0, 0.56, 1.68, -1.82, -0.62, 2.08, -1.37, 0, 1.66, -1.62, 1, 0, 0, 0, 1, 0 },
+	} },
+	load = { every = 6.6, tools = { "sheaf" }, keys = {
+		{ 0, -107.1, 0, 0, -14, 0, 0, 110.5, 38.5, 12, 110.5, -38.5, 12, 23.9, 0, 7, -70.5, 46.6, 52.7, 0, -6, -68.7, 15.9, 0, 0, 0.5, 0.05, -1.58, -0.5, 0.05, -1.58, 0, 0.1, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 0.1, -104.2, 0, 0, -14, 0, 0, 106.7, 37.4, 12, 106.7, -37.4, 12, 23.9, 0, 7, -70.5, 46.6, 52.7, 0, -6, -68.7, 15.9, 0, 0, 0.5, 0.11, -1.57, -0.5, 0.11, -1.57, 0, 0.16, -1.69, 1, 0, 0, 0, 1, 0 },
+		{ 0.2, -97, 0, 0, -14, 0, 0, 97.8, 35.6, 12, 97.8, -35.6, 12, 23.9, 0, 7, -70.5, 46.6, 52.7, 0, -6, -68.7, 15.9, 0, 0, 0.5, 0.28, -1.56, -0.5, 0.28, -1.56, 0, 0.33, -1.68, 1, 0, 0, 0, 1, 0 },
+		{ 0.5, -71.1, 0, 0, -11.8, 0, 0, 72, 35.2, 12, 72, -35.2, 12, 19.2, 0, 7, -60.5, 41.3, 46.4, 0, -6, -58.6, 12.2, 0, 0, 0.5, 0.97, -1.5, -0.5, 0.97, -1.5, 0, 1.02, -1.62, 1, 0, 0, 0, 1, 0 },
+		{ 0.6, -64.8, 0, 0, -11.2, 0, 0, 67.3, 35.9, 12, 67.3, -35.9, 12, 18, 0, 7, -57.8, 39.9, 44.7, 0, -6, -55.9, 11.1, 0, 0, 0.5, 1.14, -1.49, -0.5, 1.14, -1.49, 0, 1.19, -1.61, 1, 0, 0, 0, 1, 0 },
+		{ 0.8, -60.7, 0, 0, -10.8, 0, 0, 64.6, 36.4, 12, 64.6, -36.4, 12, 17.1, 0, 7, -56, 38.9, 43.6, 0, -6, -54, 10.4, 0, 0, 0.5, 1.25, -1.48, -0.5, 1.25, -1.48, 0, 1.3, -1.6, 1, 0, 0, 0, 1, 0 },
+		{ 1, -49.7, 0, 0, -9.9, 0, 0, 59.3, 37.7, 12, 59.3, -37.7, 12, 14.6, 0, 7, -50.9, 36.3, 40.4, 0, -6, -48.7, 8.3, 0, 0, 0.5, 1.53, -1.49, -0.5, 1.53, -1.49, 0, 1.58, -1.61, 1, 0, 0, 0, 1, 0 },
+		{ 1.3, -28.9, 0, 0, -8, 0, 0, 53.8, 39.4, 12, 53.8, -39.4, 12, 8.9, 0, 7, -39.3, 30.3, 33.3, 0, -6, -36.6, 3.2, 0, 0, 0.5, 2.09, -1.5, -0.5, 2.09, -1.5, 0, 2.14, -1.62, 1, 0, 0, 0, 1, 0 },
+		{ 1.4, -24.8, 0, 0, -7.7, 0, 0, 53.4, 39.5, 12, 53.4, -39.5, 12, 7.5, 0, 7, -36.4, 28.9, 31.6, 0, -6, -33.4, 1.9, 0, 0, 0.5, 2.2, -1.5, -0.5, 2.2, -1.5, 0, 2.25, -1.62, 1, -0.04, 0, 0.04, 1, 0 },
+		{ 1.6, -20.8, 0, 0, -7.3, 0, 0, 52.3, 39.1, 12, 52.3, -39.1, 12, 6.2, 0, 7, -33.8, 27.6, 30, 0, -6, -30.7, 0.7, 0, 0, 0.52, 2.3, -1.48, -0.52, 2.3, -1.48, 0, 2.36, -1.61, 0.96, -0.28, 0, 0.28, 0.96, 0 },
+		{ 1.8, -7.7, 0, 0, -6.2, 0, 0, 50.2, 38.4, 13.7, 50.2, -38.4, 13.7, 0.2, 0, 7, -22, 21.7, 22.4, 0, -6, -16.9, -5.4, 0, 0, 0.55, 2.65, -1.43, -0.55, 2.65, -1.43, 0, 2.73, -1.57, 0.78, -0.63, 0, 0.63, 0.78, 0 },
+		{ 1.9, -1.9, 0, 0, -6, 0, 0, 43.9, 37.7, 29.3, 43.9, -37.7, 29.3, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.57, 2.88, -1.39, -0.57, 2.88, -1.39, 0, 2.97, -1.55, 0.63, -0.78, 0, 0.78, 0.63, 0 },
+		{ 2.1, -4.5, 0, 0, -6, 0, 0, 31.5, 39.8, 75, 31.5, -39.8, 75, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.6, 3.23, -1.34, -0.6, 3.23, -1.34, 0, 3.34, -1.51, 0.28, -0.96, 0, 0.96, 0.28, 0 },
+		{ 2.3, -6.7, 0, 0, -6, 0, 0, 28.8, 42.2, 90.5, 28.8, -42.2, 90.5, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 3.36, -1.29, -0.62, 3.36, -1.29, 0, 3.47, -1.47, 0.04, -1, 0, 1, 0.04, 0 },
+		{ 2.4, -5.4, 0, 0, -3.3, 0, 0, 31.5, 44.4, 99.1, 31.5, -44.4, 99.1, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 3.55, -1.22, -0.62, 3.55, -1.22, 0, 3.67, -1.4, 0, -1, 0, 1, 0, 0 },
+		{ 2.7, -0.4, 0, 0, 11.6, 0, 0, 73.4, 53.3, 96.9, 73.4, -53.3, 96.9, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.36, -0.92, -0.62, 4.36, -0.92, 0, 4.48, -1.1, 0, -1, 0, 1, 0, 0 },
+		{ 2.8, 0.8, 0, 0, 15.2, 0, 0, 86.8, 54.9, 87.5, 86.8, -54.9, 87.5, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.55, -0.85, -0.62, 4.55, -0.85, 0, 4.68, -1.03, 0, -1, 0, 1, 0, 0 },
+		{ 2.9, 1.1, 0, 0, 16, 0, 0, 92.2, 55.6, 82.9, 92.2, -55.6, 82.9, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.63, -0.82, -0.62, 4.63, -0.82, 0, 4.75, -1, 0, -1, 0, 1, 0, 0 },
+		{ 3.1, 1.2, 0, 0, 16, 0, 0, 92.1, 55.4, 82.7, 92.1, -55.4, 82.7, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.63, -0.82, -0.62, 4.63, -0.82, 0, 4.75, -1, 0, -1, 0, 1, 0, 0 },
+		{ 3.2, 0.6, 0, 0, 16, 0, 0, 95.2, 53.7, 77.4, 95.2, -53.7, 77.4, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.66, -0.88, -0.62, 4.66, -0.88, 0, 4.78, -1.06, 0, -1, 0, 1, 0, 0 },
+		{ 3.4, -3.9, 0, 0, 16, 0, 0, 119.5, 47.6, 38.1, 119.5, -47.6, 38.1, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.8, -1.2, -0.62, 4.8, -1.2, 0, 4.92, -1.38, 0, -1, 0, 1, 0, 0 },
+		{ 3.6, -18.4, 0, 0, 16, 0, 0, 155.9, 77.1, 11.8, 155.9, -77.1, 11.8, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.95, -1.51, -0.62, 4.95, -1.51, 0, 5.07, -1.69, 0, -1, 0, 1, 0, 0 },
+		{ 3.7, -19.4, 0, 0, 16, 0, 0, 157, 78.4, 11.6, 157, -78.4, 11.6, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.98, -1.57, -0.62, 4.98, -1.57, 0, 5.1, -1.75, 0, -1, 0, 1, 0, 0 },
+		{ 3.8, -19.6, 0, 0, 16, 0, 0, 156.7, 78.1, 11.6, 156.7, -78.1, 11.6, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.96, -1.57, -0.62, 4.96, -1.57, 0, 5.09, -1.93, 0, -1, 0, 1, 0, 0 },
+		{ 3.9, -20.2, 0, 0, 16, 0, 0, 155.8, 76.9, 11.8, 155.8, -76.9, 11.8, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.9, -1.59, -0.62, 4.9, -1.59, 0, 5.05, -2.39, 0, -1, 0, 1, 0, 0 },
+		{ 4, -20.6, 0, 0, 16, 0, 0, 153.3, 72.7, 12, 153.3, -72.7, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.8, -1.61, -0.62, 4.8, -1.61, 0, 5, -2.98, 0, -1, 0, 1, 0, 0 },
+		{ 4.1, -15.6, 0, 0, 16, 0, 0, 139.4, 50.8, 12, 139.4, -50.8, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.68, -1.65, -0.62, 4.68, -1.65, 0, 4.95, -3.56, 0, -1, 0, 1, 0, 0 },
+		{ 4.2, -12, 0, 0, 14.6, 0, 0, 127.7, 41.2, 12, 127.7, -41.2, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.52, -1.69, -0.62, 4.52, -1.69, 0, 4.91, -4.02, 0, -1, 0, 1, 0, 0 },
+		{ 4.3, -9.6, 0, 0, 11.3, 0, 0, 117.5, 36.1, 12, 117.5, -36.1, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.34, -1.73, -0.62, 4.34, -1.73, 0, 4.9, -4.2, 0, -1, 0, 1, 0, 0 },
+		{ 4.4, -8.2, 0, 0, 7.6, 0, 0, 108.2, 33.2, 12, 108.2, -33.2, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 4.14, -1.77, -0.62, 4.14, -1.77, 0, 3.79, -4.2, 0, -1, 0, 1, 0, 0 },
+		{ 4.6, -8.4, 0, 0, -0.6, 0, 0, 92.3, 30.7, 12, 92.3, -30.7, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 3.7, -1.84, -0.62, 3.7, -1.84, 0, -1.09, -4.2, 0, -1, 0, 1, 0, 0 },
+		{ 4.7, -9.9, 0, 0, -4.9, 0, 0, 85.4, 30.4, 12, 85.4, -30.4, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 3.46, -1.85, -0.62, 3.46, -1.85, 0, -2.2, -4.2, 0, -1, 0, 1, 0, 0 },
+		{ 4.8, -12.3, 0, 0, -6, 0, 0, 79.4, 30.4, 12, 79.4, -30.4, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 3.21, -1.86, -0.62, 3.21, -1.86, 0, -2.2, -4.06, 0, -1, 0, 1, 0, 0 },
+		{ 4.9, -15.6, 0, 0, -6, 0, 0, 74.1, 30.8, 12, 74.1, -30.8, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 2.97, -1.85, -0.62, 2.97, -1.85, 0, -2.2, -3.7, 0, -1, 0, 1, 0, 0 },
+		{ 5, -19.9, 0, 0, -6, 0, 0, 69.7, 31.2, 12, 69.7, -31.2, 12, -0.9, 0, 7, -19.9, 20.7, 20.8, 0, -6, -14.1, -6.7, 0, 0, 0.62, 2.72, -1.83, -0.62, 2.72, -1.83, 0, -2.2, -3.22, 0, -1, 0, 1, 0, 0 },
+		{ 5.2, -29, 0, 0, -7.5, 0, 0, 63.8, 32.1, 12, 63.8, -32.1, 12, 6.8, 0, 7, -35, 28.2, 30.7, 0, -6, -32, 1.3, 0, 0, 0.62, 2.25, -1.75, -0.62, 2.25, -1.75, 0, -2.2, -2.2, 0, -1, 0, 1, 0, 0 },
+		{ 5.3, -34.2, 0, 0, -8.2, 0, 0, 62, 32.5, 12, 62, -32.5, 12, 9.5, 0, 7, -40.4, 30.9, 34, 0, -6, -37.8, 3.7, 0, 0, 0.62, 2.04, -1.7, -0.62, 2.04, -1.7, 0, -2.2, -1.84, 0, -1, 0, 1, 0, 0 },
+		{ 5.4, -39.7, 0, 0, -8.9, 0, 0, 60.9, 32.7, 12, 60.9, -32.7, 12, 11.7, 0, 7, -44.8, 33.2, 36.7, 0, -6, -42.4, 5.7, 0, 0, 0.62, 1.84, -1.65, -0.62, 1.84, -1.65, 0, -2.2, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 5.5, -45.1, 0, 0, -9.5, 0, 0, 60.6, 32.7, 12, 60.6, -32.7, 12, 13.5, 0, 7, -48.5, 35, 39, 0, -6, -46.2, 7.2, 0, 0, 0.62, 1.66, -1.59, -0.62, 1.66, -1.59, 0, -2.15, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 5.6, -50.1, 0, 0, -10, 0, 0, 60.9, 32.7, 12, 60.9, -32.7, 12, 14.9, 0, 7, -51.4, 36.5, 40.8, 0, -6, -49.3, 8.5, 0, 0, 0.62, 1.5, -1.55, -0.62, 1.5, -1.55, 0, -2.03, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 5.8, -57.8, 0, 0, -10.7, 0, 0, 62.1, 32.4, 12, 62.1, -32.4, 12, 16.8, 0, 7, -55.4, 38.6, 43.2, 0, -6, -53.3, 10.1, 0, 0, 0.62, 1.28, -1.48, -0.62, 1.28, -1.48, 0, -1.6, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 6, -60.7, 0, 0, -11, 0, 0, 62.9, 32.3, 12, 62.9, -32.3, 12, 17.5, 0, 7, -56.8, 39.3, 44.1, 0, -6, -54.8, 10.7, 0, 0, 0.62, 1.2, -1.45, -0.62, 1.2, -1.45, 0, -1.05, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 6.1, -66.6, 0, 0, -11.5, 0, 0, 67, 31.9, 12, 67, -31.9, 12, 18.6, 0, 7, -59.3, 40.6, 45.6, 0, -6, -57.3, 11.7, 0, 0, 0.61, 1.05, -1.46, -0.61, 1.05, -1.46, 0, -0.77, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 6.3, -89.7, 0, 0, -13.5, 0, 0, 88.5, 32.6, 12, 88.5, -32.6, 12, 22.9, 0, 7, -68.4, 45.5, 51.4, 0, -6, -66.6, 15.2, 0, 0, 0.56, 0.45, -1.51, -0.56, 0.45, -1.51, 0, -0.26, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 6.4, -98.9, 0, 0, -14, 0, 0, 99.5, 34.7, 12, 99.5, -34.7, 12, 23.9, 0, 7, -70.5, 46.6, 52.7, 0, -6, -68.7, 15.9, 0, 0, 0.53, 0.22, -1.55, -0.53, 0.22, -1.55, 0, -0.07, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 6.5, -105, 0, 0, -14, 0, 0, 107.5, 37.3, 12, 107.5, -37.3, 12, 23.9, 0, 7, -70.5, 46.6, 52.7, 0, -6, -68.7, 15.9, 0, 0, 0.51, 0.09, -1.57, -0.51, 0.09, -1.57, 0, 0.05, -1.7, 1, 0, 0, 0, 1, 0 },
+		{ 6.6, -107.1, 0, 0, -14, 0, 0, 110.5, 38.5, 12, 110.5, -38.5, 12, 23.9, 0, 7, -70.5, 46.6, 52.7, 0, -6, -68.7, 15.9, 0, 0, 0.5, 0.05, -1.58, -0.5, 0.05, -1.58, 0, 0.1, -1.7, 1, 0, 0, 0, 1, 0 },
+	} },
+	stack = { every = 7.4, tools = { "billets" }, keys = {
+		{ 0, -99.2, -15.5, -34.3, -16, -22.4, 0, 88.9, 30.2, 12, 123.6, -72.6, 11.9, 22.2, 0, 8, -69, 46.9, 52.6, 0, -6, -67.5, 14.9, 0, 0, 2, 0.67, -0.21, 0.93, 0.67, -1.78, 1.55, 0.75, -1.05, 0.56, 0, 0.83, 0, 1, 0 },
+		{ 0.4, -98.5, -16, -33.5, -16, -22.2, 0, 87.5, 30, 12, 122.5, -72.1, 11.9, 22.2, 0, 8, -69, 46.9, 52.6, 0, -6, -67.5, 14.9, 0, 0, 1.99, 0.68, -0.21, 0.91, 0.68, -1.78, 1.53, 0.76, -1.05, 0.57, 0, 0.82, 0, 1, 0 },
+		{ 0.5, -92.6, -19.1, -28, -15.6, -21, 0, 77.9, 29.2, 12, 115.1, -68.8, 11.9, 21.6, 0, 8, -67.8, 46.2, 51.8, 0, -6, -66.3, 14.5, 0, 0, 1.92, 0.79, -0.27, 0.77, 0.79, -1.78, 1.42, 0.87, -1.09, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 0.6, -80.6, -21.7, -18.9, -14.2, -18.8, 0, 64.5, 29.6, 12, 103.1, -63.7, 11.9, 19.6, 0, 8, -63.4, 43.8, 49, 0, -6, -61.8, 12.8, 0, 0, 1.8, 0.97, -0.38, 0.51, 0.97, -1.77, 1.23, 1.05, -1.14, 0.68, 0, 0.73, 0, 1, 0 },
+		{ 0.8, -42.9, -18.9, -2.9, -10.5, -11.4, 0, 46.3, 37.8, 12, 71.7, -51, 12, 13.3, 0, 8, -50, 36.8, 40.6, 0, -6, -48.1, 7.5, 0, 0, 1.49, 1.46, -0.75, -0.17, 1.46, -1.66, 0.71, 1.54, -1.29, 0.88, 0, 0.48, 0, 1, 0 },
+		{ 0.9, -27.5, -13.8, -0.4, -8.6, -7.2, 0, 47.4, 41.6, 12, 60.2, -47.1, 12, 9.2, 0, 8, -41.7, 32.5, 35.6, 0, -6, -39.5, 4, 0, 0, 1.32, 1.71, -0.98, -0.49, 1.71, -1.57, 0.44, 1.79, -1.37, 0.95, 0, 0.31, 0, 1, 0 },
+		{ 1, -18.7, -7.3, 0, -7, -3.4, 0, 51.6, 42.8, 12, 56.2, -44.8, 12, 5, 0, 8, -33.1, 28.1, 30.3, 0, -6, -30.4, 0, 0, 0, 1.14, 1.92, -1.2, -0.74, 1.92, -1.48, 0.22, 2, -1.44, 0.99, 0, 0.15, 0, 1, 0 },
+		{ 1.1, -14.9, -2.1, 0, -6, -0.9, 0, 55.8, 42.7, 12, 56.8, -43.2, 12, 1.5, 0, 8, -26.3, 24.8, 26.1, 0, -6, -22.8, -3.3, 0, 0, 1, 2.06, -1.34, -0.89, 2.06, -1.42, 0.06, 2.14, -1.48, 1, 0, 0.04, 0, 1, 0 },
+		{ 1.3, -13.7, 0, 0, -6, 0, 0, 57.7, 42.5, 12, 57.7, -42.5, 12, 1.5, 0, 8, -26.3, 24.8, 26.1, 0, -6, -22.8, -3.3, 0, 0, 0.95, 2.12, -1.4, -0.95, 2.12, -1.4, 0, 2.2, -1.5, 1, 0, 0, 0, 1, 0 },
+		{ 2.3, -14.8, 0, 0, -6, 0, 0, 58.5, 42.3, 12, 58.5, -42.3, 12, 1.5, 0, 8, -26.3, 24.8, 26.1, 0, -6, -22.8, -3.3, 0, 0, 0.95, 2.11, -1.42, -0.95, 2.11, -1.42, 0, 2.19, -1.52, 1, 0, 0, 0, 1, 0 },
+		{ 2.5, -22.2, 0, 0, -6.3, 0, 0, 64.2, 40.9, 12, 64.2, -40.9, 12, 2.6, 0, 8, -28.5, 25.8, 27.5, 0, -6, -25.3, -2.2, 0, 0, 0.95, 2.01, -1.52, -0.95, 2.01, -1.52, 0, 2.09, -1.62, 1, 0, 0, 0, 1, 0 },
+		{ 3.1, -53.1, 0, 0, -9.6, 0, 0, 97.8, 40, 12, 97.8, -40, 12, 11.5, 0, 8, -46.4, 34.9, 38.4, 0, -6, -44.4, 6, 0, 0, 0.95, 1.57, -1.99, -0.95, 1.57, -1.99, 0, 1.65, -2.09, 1, 0, 0, 0, 1, 0 },
+		{ 3.5, -56.8, 0, 0, -10, 0, 0, 102.9, 40.9, 12, 102.9, -40.9, 12, 12.3, 0, 8, -48.1, 35.8, 39.5, 0, -6, -46.2, 6.7, 0, 0, 0.95, 1.52, -2.05, -0.95, 1.52, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 3.9, -56.8, 0, 0, -10, 0, 0, 102.9, 40.9, 12, 102.9, -40.9, 12, 12.3, 0, 8, -48.1, 35.8, 39.5, 0, -6, -46.2, 6.7, 0, 0, 0.95, 1.52, -2.05, -0.95, 1.52, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 4, -58.6, 0, 0, -7.9, 0, 0, 110.6, 62.9, 12, 110.6, -62.9, 12, 7.3, 0, 8, -37.9, 30.6, 33.3, 0, -6, -35.5, 2.2, 0, 0, 0.52, 1.8, -2.05, -0.52, 1.8, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 4.1, -55.8, 0, 0, -6.9, 0, 0, 110.6, 63, 12, 110.6, -63, 12, 4.7, 0, 8, -32.6, 27.9, 30, 0, -6, -29.8, -0.2, 0, 0, 0.52, 1.93, -2.05, -0.52, 1.93, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 4.2, -54.6, 0, 0, -6.5, 0, 0, 110.7, 63, 12, 110.7, -63, 12, 3.4, 0, 8, -30.1, 26.6, 28.5, 0, -6, -27.1, -1.4, 0, 0, 0.52, 1.98, -2.05, -0.52, 1.98, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 4.3, -55.4, 0, 0, -6.8, 0, 0, 110.6, 63, 12, 110.6, -63, 12, 4.3, 0, 8, -31.8, 27.5, 29.5, 0, -6, -28.9, -0.6, 0, 0, 0.52, 1.95, -2.05, -0.52, 1.95, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 4.5, -62, 0, 0, -8.9, 0, 0, 111.1, 63.2, 12, 111.1, -63.2, 12, 9.8, 0, 8, -42.9, 33.1, 36.3, 0, -6, -40.7, 4.4, 0, 0, 0.52, 1.67, -2.05, -0.52, 1.67, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 4.7, -56.2, 0, 0, -7.1, 0, 0, 110.6, 62.9, 12, 110.6, -62.9, 12, 5.1, 0, 8, -33.5, 28.3, 30.6, 0, -6, -30.8, 0.2, 0, 0, 0.52, 1.91, -2.05, -0.52, 1.91, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 4.8, -54.7, 0, 0, -6.6, 0, 0, 110.7, 63, 12, 110.7, -63, 12, 3.5, 0, 8, -30.3, 26.7, 28.6, 0, -6, -27.3, -1.3, 0, 0, 0.52, 1.98, -2.05, -0.52, 1.98, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 4.9, -55.1, 0, 0, -6.7, 0, 0, 110.7, 63, 12, 110.7, -63, 12, 4, 0, 8, -31.1, 27.2, 29.1, 0, -6, -28.2, -0.9, 0, 0, 0.52, 1.96, -2.05, -0.52, 1.96, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 5.1, -61.1, 0, 0, -8.6, 0, 0, 110.9, 63.1, 12, 110.9, -63.1, 12, 9.2, 0, 8, -41.6, 32.5, 35.5, 0, -6, -39.4, 3.9, 0, 0, 0.52, 1.71, -2.05, -0.52, 1.71, -2.05, 0, 1.6, -2.15, 1, 0, 0, 0, 1, 0 },
+		{ 5.2, -62.6, -0.1, 0, -9.1, 0, 0, 110.9, 63.1, 12, 111, -63.1, 12, 10.3, 0, 8, -44, 33.7, 37, 0, -6, -41.9, 4.9, 0, 0, 0.53, 1.64, -2.04, -0.52, 1.64, -2.05, 0, 1.58, -2.18, 1, 0, 0, 0, 1, 0 },
+		{ 5.3, -60.9, -0.8, -0.3, -9, -0.3, 0, 108.2, 62, 12, 108.9, -62, 12, 10, 0, 8, -43.4, 33.4, 36.6, 0, -6, -41.3, 4.7, 0, 0, 0.54, 1.66, -2.01, -0.5, 1.66, -2.03, 0, 1.48, -2.34, 1, 0, 0, 0, 1, 0 },
+		{ 5.6, -49.6, -6.4, -1.2, -8, -2.4, 0, 90.8, 57.5, 12, 95.5, -57.4, 12, 7.8, 0, 8, -38.8, 31, 33.8, 0, -6, -36.4, 2.6, 0, 0, 0.68, 1.78, -1.74, -0.37, 1.78, -1.91, 0, 0.94, -3.21, 1, 0, 0, 0, 1, 0 },
+		{ 5.7, -44.7, -9.2, -1.4, -7.6, -3.4, 0, 83.8, 56.8, 12, 90, -56.5, 12, 6.7, 0, 8, -36.5, 29.9, 32.4, 0, -6, -34, 1.6, 0, 0, 0.75, 1.84, -1.6, -0.3, 1.84, -1.85, 0, 0.79, -3.45, 1, 0, 0, 0, 1, 0 },
+		{ 5.8, -39.9, -12.6, -1.6, -7.2, -4.6, 0, 76.9, 56.5, 12, 84.6, -56, 12, 5.5, 0, 8, -34.2, 28.7, 31, 0, -6, -31.6, 0.6, 0, 0, 0.83, 1.89, -1.46, -0.22, 1.89, -1.78, 0, 0.71, -3.59, 1, 0, 0, 0, 1, 0 },
+		{ 5.9, -35.5, -16.4, -1.7, -6.9, -5.9, 0, 70.5, 56.5, 12, 79.7, -55.9, 12, 4.5, 0, 8, -32.2, 27.7, 29.8, 0, -6, -29.4, -0.4, 0, 0, 0.91, 1.94, -1.31, -0.14, 1.94, -1.72, 0.06, 0.63, -3.5, 1, 0, 0, 0, 1, 0 },
+		{ 6, -32, -20.4, -1.8, -6.7, -7.2, 0, 64.9, 56.5, 12, 75.5, -56, 12, 3.8, 0, 8, -30.9, 27, 29, 0, -6, -27.9, -1, 0, 0, 1, 1.96, -1.16, -0.05, 1.96, -1.67, 0.37, 0.25, -2.98, 1, 0, 0, 0, 1, 0 },
+		{ 6.1, -30, -24.5, -1.9, -6.6, -8.7, 0, 60.2, 56, 12, 72.4, -56.5, 12, 3.7, 0, 8, -30.7, 26.9, 28.9, 0, -6, -27.7, -1.1, 0, 0, 1.1, 1.97, -1.01, 0.04, 1.97, -1.62, 0.82, -0.28, -2.25, 1, 0, 0, 0, 1, 0 },
+		{ 6.2, -29.3, -37.8, -1.6, -6.8, -10.1, 0, 47.4, 64.7, 12, 77.1, -41.5, 12, 4.4, 0, 8, -31.9, 27.6, 29.6, 0, -6, -29.1, -0.5, 0, 0, 1.11, 1.94, -0.55, 0.18, 1.94, -1.92, 1.25, -0.8, -1.54, 0.78, 0, 0.63, 0, 1, 0 },
+		{ 6.3, -33.5, -41.6, -3.1, -7.3, -11.6, 0, 43.2, 64.6, 12, 80.1, -41.1, 12, 5.7, 0, 8, -34.6, 28.9, 31.2, 0, -6, -32, 0.7, 0, 0, 1.17, 1.88, -0.39, 0.32, 1.88, -1.95, 1.52, -1.12, -1.1, 0.58, 0, 0.81, 0, 1, 0 },
+		{ 6.4, -39.8, -41.1, -6, -7.9, -13.1, 0, 42, 59.7, 12, 82.3, -45, 12, 7.6, 0, 8, -38.3, 30.8, 33.5, 0, -6, -36, 2.4, 0, 0, 1.27, 1.79, -0.33, 0.41, 1.79, -1.9, 1.55, -1.13, -1.05, 0.56, 0, 0.83, 0, 1, 0 },
+		{ 6.5, -48.1, -39.3, -10.1, -8.8, -14.5, 0, 42.8, 53.8, 12, 85.7, -49.3, 12, 9.7, 0, 8, -42.8, 33.1, 36.2, 0, -6, -40.6, 4.4, 0, 0, 1.39, 1.68, -0.28, 0.49, 1.68, -1.85, 1.55, -1.01, -1.05, 0.56, 0, 0.83, 0, 1, 0 },
+		{ 6.7, -66.5, -33.2, -19, -11.1, -17.2, 0, 50.7, 42, 12, 95.3, -56.9, 11.9, 14.3, 0, 8, -52.3, 38, 42, 0, -6, -50.5, 8.4, 0, 0, 1.6, 1.39, -0.23, 0.64, 1.39, -1.8, 1.55, -0.55, -1.05, 0.56, 0, 0.83, 0, 1, 0 },
+		{ 7, -88.3, -23, -29, -14.4, -20.5, 0, 71.4, 32.1, 12, 111.6, -65.9, 11.9, 19.9, 0, 8, -64.1, 44.2, 49.4, 0, -6, -62.5, 13.1, 0, 0, 1.85, 0.94, -0.21, 0.83, 0.94, -1.78, 1.55, 0.31, -1.05, 0.56, 0, 0.83, 0, 1, 0 },
+		{ 7.1, -93, -20.2, -31.1, -15.3, -21.3, 0, 78.1, 30.9, 12, 116.3, -68.5, 11.9, 21.2, 0, 8, -66.9, 45.7, 51.2, 0, -6, -65.3, 14.1, 0, 0, 1.92, 0.83, -0.21, 0.87, 0.83, -1.78, 1.55, 0.54, -1.05, 0.56, 0, 0.83, 0, 1, 0 },
+		{ 7.2, -96.4, -17.9, -32.7, -16, -21.9, 0, 83.5, 30.3, 12, 120.1, -70.7, 11.9, 22.1, 0, 8, -68.9, 46.8, 52.5, 0, -6, -67.4, 14.9, 0, 0, 1.96, 0.74, -0.21, 0.91, 0.74, -1.78, 1.55, 0.69, -1.05, 0.56, 0, 0.83, 0, 1, 0 },
+		{ 7.4, -99.2, -15.5, -34.3, -16, -22.4, 0, 88.9, 30.2, 12, 123.6, -72.6, 11.9, 22.2, 0, 8, -69, 46.9, 52.6, 0, -6, -67.5, 14.9, 0, 0, 2, 0.67, -0.21, 0.93, 0.67, -1.78, 1.55, 0.75, -1.05, 0.56, 0, 0.83, 0, 1, 0 },
+	} },
+	turf = { every = 7.8, tools = { "turf" }, keys = {
+		{ 0, -92.6, -17.1, -21.8, -14.9, -23.2, 0, 64.5, 6.7, 12, 100.1, -57.9, 11.9, 20.7, 0, 8, -60.4, 39.7, 44.5, 0, -6, -59.3, 14.8, 0, 0, 1.93, 1.07, -0.24, 1.06, 1.07, -1.63, 1.6, 0.95, -1, 0.53, 0, 0.85, 0, 1, 0 },
+		{ 0.4, -91.7, -17.2, -21.3, -14.8, -23, 0, 63.5, 6.6, 12, 99.2, -57.6, 11.9, 20.6, 0, 8, -60.1, 39.5, 44.4, 0, -6, -59, 14.7, 0, 0, 1.92, 1.09, -0.25, 1.04, 1.09, -1.63, 1.58, 0.97, -1.01, 0.54, 0, 0.84, 0, 1, 0 },
+		{ 0.5, -84.6, -17.7, -17.4, -14.1, -21.8, 0, 56.9, 6.7, 12, 92.9, -55.5, 11.9, 19.6, 0, 8, -58.1, 38.5, 43.1, 0, -6, -56.9, 13.8, 0, 0, 1.85, 1.2, -0.31, 0.9, 1.2, -1.64, 1.47, 1.08, -1.05, 0.58, 0, 0.81, 0, 1, 0 },
+		{ 0.6, -71, -18.1, -11.5, -12.9, -19.5, 0, 47.3, 8.5, 12, 82, -51.1, 12, 17.8, 0, 8, -54.3, 36.5, 40.8, 0, -6, -53.1, 12.3, 0, 0, 1.72, 1.4, -0.42, 0.63, 1.4, -1.65, 1.27, 1.28, -1.11, 0.66, 0, 0.75, 0, 1, 0 },
+		{ 0.8, -33.4, -17.5, -1.2, -9.5, -11.7, 0, 36.9, 21.2, 12, 55.4, -38.6, 12, 12, 0, 8, -42.6, 30.6, 33.9, 0, -6, -41.2, 7.3, 0, 0, 1.39, 1.94, -0.79, -0.04, 1.94, -1.6, 0.73, 1.82, -1.3, 0.87, 0, 0.49, 0, 1, 0 },
+		{ 0.9, -18.4, -13.6, 0.4, -7.8, -7.3, 0, 38.7, 26.6, 12.6, 47.2, -33.9, 12, 8.4, 0, 8, -35.4, 27, 29.6, 0, -6, -33.7, 4.1, 0, 0, 1.2, 2.21, -1.02, -0.36, 2.21, -1.53, 0.46, 2.09, -1.39, 0.95, 0, 0.31, 0, 1, 0 },
+		{ 1, -9.9, -7.3, 0.3, -6.3, -3.5, 0, 41.4, 28.4, 15, 45.7, -30.8, 12, 4.5, 0, 8, -27.7, 23.2, 25.1, 0, -6, -25.6, 0.5, 0, 0, 1.02, 2.45, -1.23, -0.6, 2.45, -1.48, 0.22, 2.33, -1.47, 0.99, 0, 0.15, 0, 1, 0 },
+		{ 1.1, -5.9, -1.8, 0.1, -6, -0.9, 0, 43.7, 28.2, 18.1, 47.3, -29, 12.8, 3.5, 0, 8, -25.6, 22.2, 23.8, 0, -6, -23.3, -0.5, 0, 0, 0.88, 2.61, -1.38, -0.76, 2.61, -1.44, 0.06, 2.49, -1.53, 1, 0, 0.04, 0, 1, 0 },
+		{ 1.2, -5, 0.3, 0, -6, 0, 0, 44.2, 28, 20.7, 47, -28.4, 16, 3.5, 0, 8, -25.6, 22.2, 23.8, 0, -6, -23.3, -0.5, 0, 0, 0.82, 2.67, -1.43, -0.82, 2.67, -1.43, 0, 2.55, -1.55, 1, 0, 0, 0, 1, 0 },
+		{ 2.3, -6.8, 0, 0, -6, 0, 0, 43, 28.2, 24.2, 43.1, -28.2, 24, 3.5, 0, 8, -25.6, 22.2, 23.8, 0, -6, -23.3, -0.5, 0, 0, 0.82, 2.65, -1.44, -0.82, 2.65, -1.44, 0, 2.53, -1.56, 1, 0, 0, 0, 1, 0 },
+		{ 2.5, -12.8, 0, 0, -6, 0, 0, 51.6, 27.2, 12, 51.6, -27.2, 12, 3.5, 0, 8, -25.6, 22.2, 23.8, 0, -6, -23.3, -0.5, 0, 0, 0.82, 2.52, -1.52, -0.82, 2.52, -1.52, 0, 2.39, -1.64, 1, 0, 0, 0, 1, 0 },
+		{ 3.1, -42.1, 0, 0, -9.8, 0, 0, 70.5, 24, 12, 70.5, -24, 12, 12.6, 0, 8, -43.7, 31.2, 34.5, 0, -6, -42.3, 7.8, 0, 0, 0.82, 1.89, -1.89, -0.82, 1.89, -1.89, 0, 1.77, -2.01, 1, 0, 0, 0, 1, 0 },
+		{ 3.4, -45.4, 0, 0, -10.2, 0, 0, 73.4, 23.8, 12, 73.4, -23.8, 12, 13.4, 0, 8, -45.5, 32, 35.5, 0, -6, -44.1, 8.6, 0, 0, 0.82, 1.82, -1.93, -0.82, 1.82, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 3.9, -45.4, 0, 0, -10.2, 0, 0, 73.4, 23.8, 12, 73.4, -23.8, 12, 13.4, 0, 8, -45.5, 32, 35.5, 0, -6, -44.1, 8.6, 0, 0, 0.82, 1.82, -1.93, -0.82, 1.82, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 4, -40.7, 0, 0, -8.5, 0, 0, 75, 36.7, 12, 75, -36.7, 12, 9.9, 0, 8, -38.4, 28.5, 31.4, 0, -6, -36.8, 5.4, 0, 0, 0.45, 2.1, -1.93, -0.45, 2.1, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 4.1, -37.3, 0, 0, -7.7, 0, 0, 74.7, 36.7, 12, 74.7, -36.7, 12, 8.2, 0, 8, -34.9, 26.7, 29.3, 0, -6, -33.2, 3.9, 0, 0, 0.45, 2.23, -1.93, -0.45, 2.23, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 4.2, -36, 0, 0, -7.4, 0, 0, 74.6, 36.7, 12, 74.6, -36.7, 12, 7.4, 0, 8, -33.3, 26, 28.4, 0, -6, -31.5, 3.2, 0, 0, 0.45, 2.28, -1.93, -0.45, 2.28, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 4.3, -36.9, 0, 0, -7.6, 0, 0, 74.7, 36.7, 12, 74.7, -36.7, 12, 7.9, 0, 8, -34.4, 26.5, 29, 0, -6, -32.6, 3.6, 0, 0, 0.45, 2.25, -1.93, -0.45, 2.25, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 4.5, -44.4, 0, 0, -9.3, 0, 0, 75.7, 36.6, 12, 75.7, -36.6, 12, 11.6, 0, 8, -41.8, 30.2, 33.4, 0, -6, -40.3, 7, 0, 0, 0.45, 1.97, -1.93, -0.45, 1.97, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 4.7, -37.8, 0, 0, -7.8, 0, 0, 74.7, 36.7, 12, 74.7, -36.7, 12, 8.4, 0, 8, -35.5, 27, 29.7, 0, -6, -33.8, 4.1, 0, 0, 0.45, 2.21, -1.93, -0.45, 2.21, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 4.8, -36.1, 0, 0, -7.4, 0, 0, 74.6, 36.7, 12, 74.6, -36.7, 12, 7.4, 0, 8, -33.5, 26, 28.5, 0, -6, -31.7, 3.2, 0, 0, 0.45, 2.28, -1.93, -0.45, 2.28, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 4.9, -36.5, 0, 0, -7.5, 0, 0, 74.7, 36.7, 12, 74.7, -36.7, 12, 7.7, 0, 8, -34, 26.3, 28.8, 0, -6, -32.2, 3.4, 0, 0, 0.45, 2.26, -1.93, -0.45, 2.26, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 5.1, -43.4, 0, 0, -9.1, 0, 0, 75.5, 36.7, 12, 75.5, -36.7, 12, 11.2, 0, 8, -40.9, 29.7, 32.9, 0, -6, -39.4, 6.6, 0, 0, 0.45, 2.01, -1.93, -0.45, 2.01, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 5.2, -42.4, 0, 0, -8.9, 0, 0, 75.3, 36.7, 12, 75.3, -36.7, 12, 10.8, 0, 8, -40.1, 29.3, 32.4, 0, -6, -38.5, 6.2, 0, 0, 0.45, 2.04, -1.93, -0.45, 2.04, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 5.3, -38.4, 0, 0, -8, 0, 0, 74.8, 36.7, 12, 74.8, -36.7, 12, 8.8, 0, 8, -36.1, 27.3, 30, 0, -6, -34.5, 4.4, 0, 0, 0.45, 2.19, -1.93, -0.45, 2.19, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 5.4, -36.2, 0, 0, -7.4, 0, 0, 74.7, 36.7, 12, 74.7, -36.7, 12, 7.5, 0, 8, -33.7, 26.1, 28.6, 0, -6, -31.9, 3.3, 0, 0, 0.45, 2.27, -1.93, -0.45, 2.27, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 5.5, -36.2, 0, 0, -7.4, 0, 0, 74.6, 36.7, 12, 74.6, -36.7, 12, 7.5, 0, 8, -33.7, 26.1, 28.6, 0, -6, -31.9, 3.3, 0, 0, 0.45, 2.27, -1.93, -0.45, 2.27, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 5.6, -38.4, 0, 0, -8, 0, 0, 74.8, 36.7, 12, 74.8, -36.7, 12, 8.8, 0, 8, -36.1, 27.3, 30, 0, -6, -34.5, 4.4, 0, 0, 0.45, 2.19, -1.93, -0.45, 2.19, -1.93, 0, 1.7, -2.05, 1, 0, 0, 0, 1, 0 },
+		{ 5.8, -45.2, -0.1, 0, -9.5, 0, 0, 75.8, 36.6, 12, 75.8, -36.6, 12, 12, 0, 8, -42.6, 30.6, 33.8, 0, -6, -41.1, 7.3, 0, 0, 0.45, 1.94, -1.93, -0.45, 1.94, -1.93, 0, 1.69, -2.06, 1, 0, 0, 0, 1, 0 },
+		{ 5.9, -44.1, -0.7, 0, -9.4, -0.3, 0, 74.2, 36.8, 12, 74.6, -36.7, 12, 11.8, 0, 8, -42.1, 30.4, 33.6, 0, -6, -40.7, 7.1, 0, 0, 0.47, 1.96, -1.89, -0.43, 1.96, -1.91, 0, 1.6, -2.21, 1, 0, 0, 0, 1, 0 },
+		{ 6.1, -38.4, -4, -0.2, -8.8, -1.7, 0, 66.7, 37.8, 12, 68.9, -37.4, 12, 10.7, 0, 8, -39.9, 29.2, 32.2, 0, -6, -38.4, 6.1, 0, 0, 0.56, 2.05, -1.72, -0.34, 2.05, -1.83, 0, 1.22, -2.79, 1, 0, 0, 0, 1, 0 },
+		{ 6.3, -29.9, -10, -0.2, -8, -4, 0, 56.4, 39.9, 12, 61, -39, 12, 8.9, 0, 8, -36.4, 27.5, 30.2, 0, -6, -34.7, 4.5, 0, 0, 0.71, 2.18, -1.46, -0.19, 2.18, -1.7, 0, 0.83, -3.39, 1, 0, 0, 0, 1, 0 },
+		{ 6.4, -25.5, -13.9, -0.1, -7.6, -5.4, 0, 51.4, 41, 12, 57, -40.1, 12, 8, 0, 8, -34.6, 26.6, 29.1, 0, -6, -32.8, 3.7, 0, 0, 0.8, 2.24, -1.3, -0.1, 2.24, -1.63, 0, 0.72, -3.57, 1, 0, 0, 0, 1, 0 },
+		{ 6.5, -21.7, -18.4, 0, -7.3, -6.9, 0, 46.9, 41.9, 12, 53.6, -41.3, 12, 7.3, 0, 8, -33.2, 25.9, 28.3, 0, -6, -31.4, 3.1, 0, 0, 0.89, 2.29, -1.14, 0, 2.29, -1.56, 0.03, 0.67, -3.55, 1, 0, 0, 0, 1, 0 },
+		{ 6.6, -19.5, -23.1, 0.3, -7.2, -8.6, 0, 42.7, 41.9, 13, 51.2, -42.4, 12, 6.9, 0, 8, -32.5, 25.6, 27.9, 0, -6, -30.7, 2.8, 0, 0, 1, 2.31, -0.99, 0.11, 2.31, -1.5, 0.31, 0.38, -3.1, 1, 0, 0, 0, 1, 0 },
+		{ 6.7, -19.8, -27, 0.3, -7.3, -10.2, 0, 37.2, 40.5, 17.6, 50.4, -43.9, 12, 7.2, 0, 8, -32.9, 25.8, 28.1, 0, -6, -31.1, 3, 0, 0, 1.1, 2.29, -0.84, 0.22, 2.29, -1.45, 0.75, -0.08, -2.38, 1, 0, 0, 0, 1, 0 },
+		{ 6.8, -24.1, -35.2, 0.7, -7.6, -11.9, 0, 22.6, 44.5, 28.9, 56.9, -34.5, 12, 8, 0, 8, -34.5, 26.5, 29.1, 0, -6, -32.8, 3.7, 0, 0, 1.15, 2.24, -0.48, 0.35, 2.24, -1.68, 1.21, -0.55, -1.63, 0.8, 0, 0.6, 0, 1, 0 },
+		{ 6.9, -31.2, -37.7, -0.6, -8.2, -13.6, 0, 27.1, 41.9, 16.6, 61.8, -34.9, 12, 9.3, 0, 8, -37.1, 27.9, 30.6, 0, -6, -35.5, 4.9, 0, 0, 1.22, 2.15, -0.35, 0.49, 2.15, -1.71, 1.54, -0.88, -1.1, 0.58, 0, 0.81, 0, 1, 0 },
+		{ 7, -41.2, -35.2, -4.1, -9, -15.3, 0, 30.2, 34.3, 12, 66.8, -39.8, 12, 11, 0, 8, -40.5, 29.5, 32.6, 0, -6, -39, 6.4, 0, 0, 1.34, 2.02, -0.29, 0.6, 2.02, -1.68, 1.6, -0.93, -1, 0.53, 0, 0.85, 0, 1, 0 },
+		{ 7.1, -51.9, -31.3, -8.2, -9.9, -16.9, 0, 33.1, 26, 12, 72.2, -44.7, 12, 12.8, 0, 8, -44.2, 31.4, 34.8, 0, -6, -42.8, 8, 0, 0, 1.46, 1.87, -0.26, 0.69, 1.87, -1.65, 1.6, -0.77, -1, 0.53, 0, 0.85, 0, 1, 0 },
+		{ 7.2, -62.1, -27.5, -11.9, -10.9, -18.4, 0, 37.8, 19, 12, 77.9, -48.7, 11.9, 14.7, 0, 8, -48, 33.3, 37, 0, -6, -46.7, 9.6, 0, 0, 1.57, 1.71, -0.25, 0.78, 1.71, -1.64, 1.6, -0.48, -1, 0.53, 0, 0.85, 0, 1, 0 },
+		{ 7.5, -84.6, -19.7, -19.2, -13.8, -21.8, 0, 55.5, 8.6, 12, 93.3, -55.7, 11.9, 19.1, 0, 8, -57, 37.9, 42.5, 0, -6, -55.9, 13.4, 0, 0, 1.83, 1.26, -0.24, 0.98, 1.26, -1.63, 1.6, 0.61, -1, 0.53, 0, 0.85, 0, 1, 0 },
+		{ 7.6, -89, -18.3, -20.6, -14.4, -22.6, 0, 60.3, 7.4, 12, 96.9, -56.9, 11.9, 20, 0, 8, -58.9, 38.9, 43.6, 0, -6, -57.7, 14.2, 0, 0, 1.89, 1.16, -0.24, 1.03, 1.16, -1.63, 1.6, 0.86, -1, 0.53, 0, 0.85, 0, 1, 0 },
+		{ 7.7, -91.7, -17.4, -21.5, -14.8, -23, 0, 63.4, 6.9, 12, 99.3, -57.6, 11.9, 20.6, 0, 8, -60, 39.5, 44.3, 0, -6, -58.9, 14.6, 0, 0, 1.92, 1.09, -0.24, 1.05, 1.09, -1.63, 1.6, 0.95, -1, 0.53, 0, 0.85, 0, 1, 0 },
+		{ 7.8, -92.6, -17.1, -21.9, -14.9, -23.2, 0, 64.5, 6.7, 12, 100.1, -57.9, 11.9, 20.7, 0, 8, -60.4, 39.7, 44.5, 0, -6, -59.3, 14.8, 0, 0, 1.93, 1.07, -0.24, 1.06, 1.07, -1.63, 1.6, 0.95, -1, 0.53, 0, 0.85, 0, 1, 0 },
+	} },
+	coal = { every = 2.9, tools = { "coal_rake" }, keys = {
+		{ 0, -7.9, -17.6, 2.6, -10, 8, 0, 40.7, 95, 49.7, 37.1, -45.9, 11.9, 3.1, 0, 8, -33.6, 30.5, 32.6, 0, -6, -33.6, 1, 0, 0, -0.23, 3.24, -0.63, -0.32, 2.43, -1.44, -0.31, 2.5, -1.37, -0.99, 0, 0.11, 0.08, 0.7, 0.7 },
+		{ 0.4, -3.8, -16.5, 2.5, -10.5, 8, 0, 39.9, 94.8, 54, 35.1, -49.7, 11.9, 3.1, 0, 8, -33.6, 30.5, 32.6, 0, -6, -33.6, 1, 0, 0, -0.22, 3.34, -0.57, -0.31, 2.5, -1.36, -0.31, 2.57, -1.29, -0.99, 0, 0.11, 0.08, 0.73, 0.68 },
+		{ 1.3, 10.6, -2.9, 1.5, -13.4, 8, 0, 46.2, 86.4, 66.2, 37.4, -64.4, 12, 3.1, 0, 8, -33.6, 30.5, 32.6, 0, -6, -33.6, 1, 0, 0, -0.23, 3.84, -0.42, -0.3, 2.86, -1.02, -0.29, 2.94, -0.96, -0.99, 0, 0.11, 0.06, 0.86, 0.52 },
+		{ 1.7, 11.9, 1.5, 1.4, -14, 8, 0, 48, 83.8, 68.9, 39.9, -66.2, 12, 3.1, 0, 8, -33.6, 30.5, 32.6, 0, -6, -33.6, 1, 0, 0, -0.24, 3.94, -0.42, -0.3, 2.93, -0.96, -0.29, 3.02, -0.92, -0.99, 0, 0.11, 0.05, 0.88, 0.47 },
+		{ 2, 16.7, 4.3, 1.4, -13.5, 8, 0, 46.6, 84.2, 76.8, 38.6, -67.6, 20, 3.1, 0, 8, -33.6, 30.5, 32.6, 0, -6, -33.6, 1, 0, 0, -0.21, 4.04, -0.25, -0.28, 3.08, -0.88, -0.28, 3.17, -0.82, -0.99, 0, 0.11, 0.06, 0.83, 0.55 },
+		{ 2.2, 18.2, 1.3, 0.8, -12.6, 8, 0, 42.7, 87.4, 76.1, 40.3, -66.7, 12, 3.1, 0, 8, -33.6, 30.5, 32.6, 0, -6, -33.6, 1, 0, 0, -0.2, 3.93, -0.17, -0.28, 3.04, -0.9, -0.27, 3.12, -0.83, -0.99, 0, 0.11, 0.07, 0.77, 0.63 },
+		{ 2.4, 14.4, -6.4, 0.2, -11.6, 8, 0, 39.4, 92.4, 69.5, 35.6, -63.3, 12, 3.1, 0, 8, -33.6, 30.5, 32.6, 0, -6, -33.6, 1, 0, 0, -0.19, 3.72, -0.21, -0.28, 2.9, -1.01, -0.28, 2.97, -0.94, -0.99, 0, 0.11, 0.08, 0.72, 0.69 },
+		{ 2.8, -4.3, -16.4, 2.1, -10.1, 8, 0, 38.7, 95.7, 54, 36, -48.8, 11.9, 3.1, 0, 8, -33.6, 30.5, 32.6, 0, -6, -33.6, 1, 0, 0, -0.22, 3.3, -0.55, -0.31, 2.51, -1.38, -0.3, 2.58, -1.31, -0.99, 0, 0.11, 0.08, 0.69, 0.72 },
+		{ 2.9, -7.9, -17.5, 2.7, -10, 8, 0, 40.6, 95, 49.9, 37.2, -45.9, 11.9, 3.1, 0, 8, -33.6, 30.5, 32.6, 0, -6, -33.6, 1, 0, 0, -0.23, 3.24, -0.63, -0.32, 2.43, -1.44, -0.31, 2.5, -1.37, -0.99, 0, 0.11, 0.08, 0.7, 0.7 },
+	} },
+	bees = { every = 13, tools = { "smoke_pot" }, keys = {
+		{ 0, -17.8, 4.4, -0.3, -8, -6, 0, 60.2, 27.9, 12, 66, -28, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.55, 2.55, -1.72, -0.75, 2.72, -1.72, 0.55, 2.55, -1.72, 1, 0, 0, 0, 1, 0 },
+		{ 1.8, -15.4, 0.9, -0.4, -8, 1.6, 0, 61.4, 19.4, 12, 63.6, -24.9, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.87, 2.65, -1.72, -0.75, 2.72, -1.72, 0.87, 2.65, -1.72, 1, 0, 0, 0, 1, 0.09 },
+		{ 3.4, -16.8, 2.9, -0.9, -8, 4, 0, 59.2, 14.2, 12, 64.8, -26.4, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.97, 2.54, -1.72, -0.75, 2.72, -1.72, 0.97, 2.54, -1.72, 1, 0, 0, 0, 1, -0.01 },
+		{ 5, -18.2, 4.9, -1, -8, 0.6, 0, 57.5, 17.7, 12, 66.1, -28, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.83, 2.45, -1.72, -0.75, 2.72, -1.72, 0.83, 2.45, -1.72, 1, 0, 0, 0, 1, -0.09 },
+		{ 7.7, -17.6, 4.2, 0.2, -7.9, -10.9, 0.3, 62.7, 35.2, 12, 66.1, -28.1, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.34, 2.63, -1.7, -0.75, 2.72, -1.72, 0.34, 2.63, -1.7, 1, 0, 0, 0, 1, 0.08 },
+		{ 7.9, -15.1, 0.6, 0.1, -7.6, -7.9, 1.9, 56.7, 35.5, 12, 63.5, -24.9, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.47, 2.58, -1.56, -0.75, 2.72, -1.72, 0.47, 2.58, -1.56, 1, 0, 0, 0, 1, 0.09 },
+		{ 8.3, -10.6, -5.6, 0.8, -6.4, 3.3, 7.1, 29.9, 27.5, 28.9, 59.2, -19.5, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.95, 2.41, -1.16, -0.75, 2.72, -1.72, 0.95, 2.41, -1.16, 1, 0, 0, 0, 1, 0.09 },
+		{ 8.5, -10.6, -5.5, 0.8, -6.1, 7.4, 8.7, 21.6, 20.8, 34.5, 59.2, -19.5, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 1.12, 2.36, -1.02, -0.75, 2.72, -1.72, 1.12, 2.36, -1.02, 1, 0, 0, 0, 1, 0.08 },
+		{ 10.7, -10.8, -5.3, 0.7, -6.1, 7.4, 8.7, 21.1, 20.6, 35.1, 59.4, -19.8, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 1.12, 2.35, -1.02, -0.75, 2.72, -1.72, 1.12, 2.35, -1.02, 1, 0, 0, 0, 1, -0.07 },
+		{ 11, -12.2, -3.4, 0.4, -6.7, 0.2, 5.8, 36.9, 30.4, 20.8, 60.7, -21.4, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.82, 2.39, -1.25, -0.75, 2.72, -1.72, 0.82, 2.39, -1.25, 1, 0, 0, 0, 1, -0.08 },
+		{ 11.3, -17.8, 4.5, -0.3, -7.6, -8.7, 1.9, 53.7, 34, 12, 66.1, -28.1, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.44, 2.43, -1.56, -0.75, 2.72, -1.72, 0.44, 2.43, -1.56, 1, 0, 0, 0, 1, -0.09 },
+		{ 11.5, -20.7, 8.7, -0.3, -7.9, -12.1, 0.3, 59.3, 33.4, 12, 68.9, -31.7, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.3, 2.45, -1.7, -0.75, 2.72, -1.72, 0.3, 2.45, -1.7, 1, 0, 0, 0, 1, -0.09 },
+		{ 13, -17.8, 4.4, -0.3, -8, -6, 0, 60.2, 27.9, 12, 66, -28, 12, 5.4, 0, 6, -25.5, 20.1, 21.6, 0, -5, -25.5, 3.9, 0, 0, 0.55, 2.55, -1.72, -0.75, 2.72, -1.72, 0.55, 2.55, -1.72, 1, 0, 0, 0, 1, 0 },
+	} },
+}
+]=])
 script(shared, "ModuleScript", "LifeCraftThree", [=[
 --!strict
 -- Purpose: work with tools as it was solved (hammer, mallet, broom, rake, coin and trowel, in every town): where the body, the hands and the tool are at every moment. Made by
---   tools/build_life_craft.py: never edit by hand. In three modules, because Roblox refuses a script of 200,000 characters or more.
+--   tools/build_life_craft.py: never edit by hand. In four modules, because Roblox refuses a script of 200,000 characters or more.
 -- Dependencies: none (pure data); read it through LifeCraft. LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraftThree[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
 --   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
@@ -7523,7 +7885,7 @@ return {
 script(shared, "ModuleScript", "LifeCraftTwo", [=[
 --!strict
 -- Purpose: work with tools as it was solved (Astorre's square): where the body, the hands and the tool are at every moment. Made by
---   tools/build_life_craft.py: never edit by hand. In three modules, because Roblox refuses a script of 200,000 characters or more.
+--   tools/build_life_craft.py: never edit by hand. In four modules, because Roblox refuses a script of 200,000 characters or more.
 -- Dependencies: none (pure data); read it through LifeCraft. LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraftTwo[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
 --   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
@@ -8420,6 +8782,15 @@ local standing: { [string]: { { any } } } = {
 	ve_guard = GUARD, ve_servant = SWEEPER,
 	lu_guard = GUARD, lu_guard_2 = { { 0, "fold" }, { 6, "stand" }, { 10, "fold" }, { 13, "stand" }, { 18, "fold" } }, lu_cleric = PRIEST, pell = PRIEST,
 	hesper = SCHOLAR,
+	-- Woods and fields: no lanes there yet, so nobody walks home. She is there at every hour, and a burning mound is watched day and night.
+	wo_warner = { { 0, "warn_off" } },
+	fi_shepherd = { { 0, "stand" }, { 5.5, "lean_crook" }, { 20.5, "stand" } },
+	fi_binder = { { 0, "stand" }, { 6, "bind_sheaf" }, { 12, "fold" }, { 13, "bind_sheaf" }, { 18.5, "stand" } },
+	fi_loader = { { 0, "stand" }, { 6.4, "load_sheaf" }, { 12, "fold" }, { 13.2, "load_sheaf" }, { 19, "stand" } },
+	ww_stacker = { { 0, "stand" }, { 6, "stack_wood" }, { 11.5, "fold" }, { 13, "stack_wood" }, { 18, "stand" } },
+	ww_watcher = { { 0, "fold" }, { 3, "lay_turf" }, { 4, "fold" }, { 8, "lay_turf" }, { 12, "fold" }, { 14, "lay_turf" }, { 17, "fold" }, { 22, "lay_turf" }, { 23, "fold" } },
+	ww_raker = { { 0, "stand" }, { 7, "rake_coal" }, { 12, "fold" }, { 13.3, "rake_coal" }, { 17.5, "stand" } },
+	ww_beekeeper = { { 0, "stand" }, { 7.5, "tend_hives" }, { 11.5, "stand" }, { 14, "tend_hives" }, { 17.5, "stand" } },
 }
 
 return { towns = towns, standing = standing, walk = WALK }
@@ -9436,6 +9807,19 @@ return {
 			{ x = -6621.4, y = 201, z = -2937.9, size = 0.7, freed = false, hours = { 6, 18 } },
 		},
 	},
+	fields = {
+		spots = {
+			{ id = "shepherd", x = -3251.2, y = 189.7, z = 1340.5, yaw = -86 },
+			{ id = "harvest_binder", x = -3470, y = 183.9, z = 1570.2, yaw = -137 },
+			{ id = "harvest_loader", x = -3468, y = 183.8, z = 1577.2, yaw = -136 },
+		},
+		lanes = {
+		},
+		graze = {
+		},
+		smoke = {
+		},
+	},
 	fishing_bay = {
 		spots = {
 			{ id = "net_mender", x = 338.5, y = 3.5, z = -2552.5, yaw = 61 },
@@ -9886,6 +10270,31 @@ return {
 			{ { -11969, 41.5, 23233 }, { -11974, 41.5, 23236 }, { -11975, 41.5, 23235 }, { -11976, 41.5, 23234 }, { -11977, 41.5, 23233 }, { -11977, 41.5, 23232 }, { -11977, 41.5, 23231 }, { -11977, 41.5, 23230 }, { -11977, 42.1, 23229 }, { -11977, 42.1, 23228 } },
 			{ { -12029, 41.5, 23247 }, { -12019, 42.1, 23257 } },
 			{ { -12075, 41.5, 23305 }, { -12074, 41.5, 23301 } },
+		},
+		graze = {
+		},
+		smoke = {
+		},
+	},
+	wood_six = {
+		spots = {
+			{ id = "old_woman", x = -2935.2, y = 245.9, z = 3182.9, yaw = -108 },
+		},
+		lanes = {
+		},
+		graze = {
+		},
+		smoke = {
+		},
+	},
+	working_wood = {
+		spots = {
+			{ id = "burner_stack", x = -2586.8, y = 211.1, z = -1502.3, yaw = 85 },
+			{ id = "burner_watch", x = -2611.9, y = 206.7, z = -1554.7, yaw = 175 },
+			{ id = "burner_rake", x = -2617.9, y = 205.9, z = -1564.2, yaw = -8 },
+			{ id = "beekeeper", x = -2587.9, y = 210.8, z = -1472.8, yaw = 171 },
+		},
+		lanes = {
 		},
 		graze = {
 		},
@@ -10566,6 +10975,14 @@ local props: { [string]: Prop } = {
 	square_glass = { model = "PropSquareGlass", part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 180, 0 } },
 	glass_post = { model = "PropGlassPost", part = "HumanoidRootPart", at = { 0, 1.32, 0 }, turn = { 0, 180, 0 } },
 	ward_staff = { model = "PropRingStaff", part = "HumanoidRootPart", at = { 1.87, 0, -0.92 }, turn = { 0, 180, 0 }, stands = 3.13 }, -- upright in a dwarf's fist, its foot on the ground
+	-- The woods and fields: the same way as the timber crew's
+	wood_stick = { model = "PropWoodStick", part = "HumanoidRootPart", at = { -0.567, -1.211, -0.016 }, turn = { 0, 180, 0 } },
+	crook = { model = "PropCrook", part = "HumanoidRootPart", at = { -0.287, -0.181, 0 }, turn = { 0, 180, 0 } },
+	sheaf = { model = "PropSheaf", part = "HumanoidRootPart", at = { -0.002, 0.385, 0.003 }, turn = { 0, 180, 0 } },
+	billets = { model = "PropBillets", part = "HumanoidRootPart", at = { 0.019, 0.321, -0.016 }, turn = { 0, 180, 0 } },
+	turf = { model = "PropTurf", part = "HumanoidRootPart", at = { 0.008, 0.22, -0.003 }, turn = { 0, 180, 0 } },
+	coal_rake = { model = "PropCoalRake", part = "HumanoidRootPart", at = { 0, -0.558, -0.135 }, turn = { 0, 180, 0 } },
+	smoke_pot = { model = "PropSmokePot", part = "HumanoidRootPart", at = { 0, 0.09, -0.297 }, turn = { 0, 180, 0 } },
 }
 
 return props
@@ -11767,6 +12184,8 @@ C.Life = {
 			Size = 0.14, SizeEnd = 0.08, Clear = 0.05, Life = { 0.4, 0.7 }, Speed = { 1, 3 }, Spread = 60, Pull = Vector3.new(0, -14, 0), Light = 0 },
 		steam = { Count = { 0, 1, 1, 1 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(240, 238, 232),
 			Size = 0.5, SizeEnd = 1.5, Clear = 0.6, Life = { 1.4, 2.2 }, Speed = { 1, 1.4 }, Spread = 8, Pull = Vector3.new(0.1, 0, 0.05), Light = 0 },
+		soot = { Count = { 1, 2, 3, 5 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(84, 78, 74),
+			Size = 0.35, SizeEnd = 0.9, Clear = 0.45, Life = { 0.6, 1.1 }, Speed = { 0.8, 2 }, Spread = 50, Pull = Vector3.new(0, 0.6, 0), Light = 0 },
 		suds = { Count = { 1, 3, 5, 8 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(240, 244, 244),
 			Size = 0.16, SizeEnd = 0.1, Clear = 0.1, Life = { 0.5, 1 }, Speed = { 0.6, 1.8 }, Spread = 70, Pull = Vector3.new(0, -5, 0), Light = 0 },
 		splash = { Count = { 4, 9, 16, 24 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(226, 240, 238),
@@ -11822,7 +12241,7 @@ C.WalkIn = {
 
 return C
 ]=])
-note("wrote ReplicatedStorage.Lore (14 modules)")
+note("wrote ReplicatedStorage.Lore (15 modules)")
 script(SSS, "ModuleScript", "DialogueService", [=[
 --!strict
 -- Purpose: conversations on the server: which node a player sees, which replies they may pick, what each pick does.
@@ -12970,7 +13389,8 @@ local function personLook(id: string, worldLook: any): (any, any)
 end
 
 -- Draws a townsperson's own shirt and trousers (NpcOutfits.drawn) in place of the outfit's, as far as the pictures are uploaded.
--- Without trousers of their own, ordinary people get plain cloth (NpcOutfits.plain) instead of the quilted hose of the outfit.
+-- Without trousers of their own, ordinary people get plain cloth (NpcOutfits.plain) instead of the quilted hose of the outfit;
+-- a shirt that is not uploaded yet is stood in for by one of the game's own (NpcOutfits.spare).
 local function drawOwn(rig: Model, id: string, outfitId: string)
 	local own = reg.drawn[id] or {}
 	local sheets = ReplicatedStorage:FindFirstChild("OutfitSheets") -- [sheet name] = asset id
@@ -12979,10 +13399,17 @@ local function drawOwn(rig: Model, id: string, outfitId: string)
 		return if name then BodyCloth.CFG.Sheets[name] or ids[name] else nil
 	end
 	local lower = own
-	if reg.plain.outfits and reg.plain.outfits[outfitId] and not sheetOf(own.legs) then
-		lower = reg.plain.legs[hashOf(id .. ":legs") % #reg.plain.legs + 1]
+	local plain = reg.plain
+	if plain.legs and not sheetOf(own.legs) then
+		local ordinary = plain.outfits[outfitId] and hashOf(id .. ":legs") % plain.common + 1
+		lower = plain.legs[plain.who[id] or ordinary or 0] or own
 	end
-	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", own.shirt, own.shirtDye }, { "Pants", "PantsTemplate", lower.legs, lower.legsDye } }) do
+	local shirt, shirtDye = own.shirt, own.shirtDye
+	local spare = if shirt and not sheetOf(shirt) then reg.spare[shirt] else nil
+	if spare then
+		shirt, shirtDye = spare.sheet, spare.dye or shirtDye
+	end
+	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", shirt, shirtDye }, { "Pants", "PantsTemplate", lower.legs, lower.legsDye } }) do
 		local sheet = sheetOf(layer[3])
 		local cloth = rig:FindFirstChildOfClass(layer[1]) :: any
 		if cloth and sheet and sheet ~= 0 then

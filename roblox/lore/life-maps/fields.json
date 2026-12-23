@@ -1,0 +1,27 @@
+{
+ "about": "From forest-people-places-v2.json (the fields north of wood 6, both sides of the golden road). Spots only: ways home and back come from the map later. Heaps at the hands: town-people/source/wood_game.py.",
+ "spots": [
+  {
+   "id": "fields.shepherd",
+   "x": -3251.24,
+   "y": 189.69,
+   "z": 1340.46,
+   "facing": -86
+  },
+  {
+   "id": "fields.harvest_binder",
+   "x": -3470.04,
+   "y": 183.91,
+   "z": 1570.25,
+   "facing": -137
+  },
+  {
+   "id": "fields.harvest_loader",
+   "x": -3468.04,
+   "y": 183.77,
+   "z": 1577.21,
+   "facing": -136
+  }
+ ],
+ "lanes": []
+}

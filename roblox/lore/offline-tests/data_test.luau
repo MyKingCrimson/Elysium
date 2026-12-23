@@ -59,6 +59,23 @@ do
 		end
 	end
 end
+-- the same for those who only stand somewhere (LifeData.standing); nothing stands around them there, so they cannot sit
+do
+	local Acts = require(ROOT:WaitForChild("LifeActs"))
+	for id, plan in pairs(require(ROOT:WaitForChild("LifeData")).standing) do
+		if not (reg.spawns[id] or own[id]) then table.insert(problems, "standing " .. id .. ": nobody of that name") end
+		for _, row in ipairs(plan) do
+			local a = Acts[row[2]]
+			if not a or a.sit or a.set then table.insert(problems, id .. " cannot " .. row[2] .. " where they stand") end
+			for _, g in ipairs(a and a.planted and not a.upright and reg.gear[id] or {}) do
+				if (g.skirt or g.apron) and not table.find(g.cuts or {}, "Work") then table.insert(problems, id .. ": " .. g.model .. " has no cut for " .. row[2]) end
+			end
+		end
+	end
+	for id, n in pairs(reg.plain.who) do
+		if not (reg.spawns[id] or own[id]) or not reg.plain.legs[n] then table.insert(problems, "trousers of " .. id) end
+	end
+end
 local n = 0
 for _ in pairs(reg.quests) do n += 1 end
 print(("quests %d, spawns %d, extras %d, objects %d, scenes %d, foes %d, rules %d, factions %d, feuds %d"):format(

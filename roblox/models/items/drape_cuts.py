@@ -26,7 +26,7 @@ HIP, KNEE, ANKLE = (0.5, -0.2), -1.022, -1.95  # x and z of the hip, z of the kn
 GROUND = -2.2
 HALF = 0.5  # half a leg's width
 KIT = 0.77  # the leg of the game's body against the drawing kit's: NpcService shortens long cloth by it (NpcService.LEG_SHARE)
-WRAPS = {"NpcBaySkirt", "NpcAsWeighSkirt", "NpcAsClothBelt", "NpcTiForeBelt"}
+WRAPS = {"NpcFoBindSkirt", "NpcFoWatchSkirt", "NpcBaySkirt", "NpcAsWeighSkirt", "NpcAsClothBelt", "NpcTiForeBelt"}
 SEAT_DROP = 0.1  # how far the hips come down onto a seat of LoreUiConfig.Life.SeatHeight
 AIR = 0.05  # studs between leg and cloth
 PIECE = 0.45  # no edge of cloth that goes round the body is longer, in studs: a long one would cut across a knee; 0.6 of that on an apron
@@ -34,6 +34,8 @@ PIECE = 0.45  # no edge of cloth that goes round the body is longer, in studs: a
 # legs as in LifeActs / LifeCraft: hip and knee pitch in degrees (forward and bent back), spread of the left and right leg
 SIT = {"L": (86, -80, 6), "R": (88, -86, 5), "seat": True}
 CUTS = {
+    "NpcFoBindSkirt": {"Work": {"L": (28, -34, 6), "R": (10, -35, 7)}},
+    "NpcFoWatchSkirt": {"Work": {"L": (40, -48, 6), "R": (16, -48, 7)}},
     "NpcBaySkirt": {"Sit": SIT},
     "NpcAsWeighSkirt": {"Sit": SIT, "Work": {"L": (16, -24, 4), "R": (9, -24, 4)}},
     "NpcAsFitApron": {"Sit": SIT, "Work": {"L": (21, -28, 5), "R": (9, -28, 5)}},

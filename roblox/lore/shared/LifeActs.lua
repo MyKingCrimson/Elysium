@@ -4,7 +4,7 @@
 -- Dependencies: LifeCraft (pure data as this is). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward, +y turns to
 --   their left (so RS +y and LS -y bring the hands together), +z swings a limb to their right.
 -- tool = the LifeProps entry in their hand, set = one in front of them, more = a list of further ones (only with hands), stays = how many of the last tools of LifeCraft
---   stand there by themselves, also when nobody is at it (LifeWork stay); burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
+--   stand there by themselves, also when nobody is at it (LifeWork stay); burst = sparks, straw or soot once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
 --   per second, phase = when in the swing, at = studs from the body's middle (x right, y up, z back).
 -- together = everybody at it moves on the shared clock, both hands on one rope and the eyes on the work; planted = the hips sink until the feet
 --   are on the ground; front = the hand nearer to the net.
@@ -296,5 +296,15 @@ acts.rake = crafted("rake", { upright = true, burst = { kind = "straw", every = 
 -- on one knee: a coin set in the mortar of the road and pushed down twice; mortar drawn along a wall
 acts.press = crafted("press", { planted = false, kneel = true })
 acts.lay = crafted("lay", { planted = false, kneel = true })
+
+-- The woods and fields along the golden road. What they pick up comes out of a heap and goes onto another: the map puts both there.
+acts.warn_off = crafted("warn", { upright = true }) -- a flat palm against whoever comes, the stick across the way in
+acts.lean_crook = crafted("lean", {})
+acts.bind_sheaf = crafted("bind", { burst = { kind = "straw", every = 1 / 7.6, phase = 0.8, at = { 0.1, -0.6, -1.5 } } })
+acts.load_sheaf = crafted("load", { burst = { kind = "straw", every = 1 / 6.6, phase = 0.63, at = { 0, 1.9, -3.8 } } }) -- it lands on the wagon
+acts.stack_wood = crafted("stack", {})
+acts.lay_turf = crafted("turf", {})
+acts.rake_coal = crafted("coal", { burst = { kind = "soot", every = 1 / 2.9, phase = 0.5, at = { -0.6, -2.7, -2.8 } } })
+acts.tend_hives = crafted("bees", { burst = { kind = "steam", every = 1 / 1.3, phase = 0.3, at = { 0.7, 0.2, -2.1 } } }) -- the smoke pot's thin smoke
 
 return acts

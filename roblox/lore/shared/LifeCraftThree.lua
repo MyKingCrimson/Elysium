@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: work with tools as it was solved (hammer, mallet, broom, rake, coin and trowel, in every town): where the body, the hands and the tool are at every moment. Made by
---   tools/build_life_craft.py: never edit by hand. In three modules, because Roblox refuses a script of 200,000 characters or more.
+--   tools/build_life_craft.py: never edit by hand. In four modules, because Roblox refuses a script of 200,000 characters or more.
 -- Dependencies: none (pure data); read it through LifeCraft. LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraftThree[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
 --   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.

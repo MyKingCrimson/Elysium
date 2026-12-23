@@ -261,6 +261,22 @@ local gear: { [string]: { Piece } } = {
 	-- helmet, tabard with the half sun, keys of the street
 	au_watch_1 = auWatch,
 	au_watch_2 = auWatch,
+	-- headscarf, shawl with a white stone of the road on a cord, a long patched skirt
+	wo_warner = worn({ { model = "NpcFoWomanScarf", part = "Head" }, { model = "NpcFoWoman", part = "UpperTorso" }, { model = "NpcFoWomanSkirt", part = "LowerTorso", skirt = true } }, shoes),
+	-- a whole sheepskin, felt hood, bell and flute
+	fi_shepherd = worn({ { model = "NpcShepherdScarf", part = "Head" }, { model = "NpcShepherd", part = "UpperTorso" }, { model = "NpcShepherdBelt", part = "LowerTorso" } }, shoes),
+	-- straw hat with the first ears, skirt tucked up out of the stubble
+	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" } } }, shoes),
+	-- hat, a folded sack where the sheaves press, a gourd
+	fi_loader = worn({ { model = "NpcFoLoadHat", part = "Head" }, { model = "NpcFoLoad", part = "UpperTorso" }, { model = "NpcFoLoadBelt", part = "LowerTorso" } }, shoes),
+	-- the burners' sign: a lump of charcoal on a cord; hide on the shoulders, a string with a knot for each layer
+	ww_stacker = worn({ { model = "NpcFoStackCap", part = "Head" }, { model = "NpcFoCoal", part = "UpperTorso" }, { model = "NpcFoStack", part = "UpperTorso" }, { model = "NpcFoStackBelt", part = "LowerTorso" } }, shoes),
+	-- wet sacking against the heat, skirt with a burnt apron
+	ww_watcher = worn({ { model = "NpcFoWatchScarf", part = "Head" }, { model = "NpcFoWatch", part = "UpperTorso" }, { model = "NpcFoCoalUp", part = "UpperTorso" }, { model = "NpcFoWatchSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" } } }, shoes),
+	-- cap and sleeves black with soot, empty sacks over the belt behind
+	ww_raker = worn({ { model = "NpcFoRakeCap", part = "Head" }, { model = "NpcFoCoal", part = "UpperTorso" }, { model = "NpcFoRake", part = "UpperTorso" }, { model = "NpcFoRakeBelt", part = "LowerTorso" } }, both("NpcFoRakeCuff", "LowerArm"), shoes),
+	-- a hat wound like a hive, honey, a goose wing
+	ww_beekeeper = worn({ { model = "NpcFoKeepHat", part = "Head" }, { model = "NpcFoKeep", part = "UpperTorso" }, { model = "NpcFoKeepBelt", part = "LowerTorso" } }, shoes),
 	-- cap in the copper roofs' green, slate cape, skirt with her weights
 	as_weigher = worn({ { model = "NpcAsWeigh", part = "UpperTorso" }, { model = "NpcAsWeighSkirt", part = "LowerTorso", skirt = true, cuts = BENT }, { model = "NpcAsWeighCap", part = "Head" } }, thrones, shoes),
 	-- cap, measuring ribbon, apron with metal samples
@@ -331,6 +347,21 @@ local drawn: { [string]: Drawn } = {
 	as_market = { shirt = "BlouseShirt", legs = "BlouseLegs" },
 	as_terrace = { shirt = "DeephallShirt", legs = "DeephallLegs" },
 	as_student = { shirt = "StudentShirt", legs = "StudentLegs" },
+	wo_warner = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7a7468"), legs = "HedgelaneLegs" },
+	fi_shepherd = { shirt = "WoolTunic", shirtDye = Color3.fromHex("8f9a7a"), legs = "ShepherdLegs" },
+	fi_binder = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("f2ead6"), legs = "ClothTrousers", legsDye = Color3.fromHex("5a5246") },
+	fi_loader = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e6d8b4"), legs = "LeatherBreeches", legsDye = Color3.fromHex("8a6a48") },
+	ww_stacker = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a7a62"), legs = "LeatherBreeches", legsDye = Color3.fromHex("4e4034") },
+	ww_watcher = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6e60"), legs = "ClothTrousers", legsDye = Color3.fromHex("4a403a") },
+	ww_raker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("b8aa8a"), legs = "LeatherBreeches", legsDye = Color3.fromHex("4e4034") },
+	ww_beekeeper = { shirt = "BeekeeperShirt", legs = "BeekeeperLegs" },
+}
+
+-- Until a drawn shirt is uploaded, the nearest one the game already has stands in for it, in the dye of its wearer or in its own.
+local spare: { [string]: { sheet: string, dye: Color3? } } = {
+	TownWoolShirt = { sheet = "WoolTunic" },
+	TownLinenShirt = { sheet = "LinenShirt" },
+	BeekeeperShirt = { sheet = "LinenShirt", dye = Color3.fromHex("e8dfc4") },
 }
 
 -- How one named person looks beyond the outfit: a face (RaceBodies face style, over the one the server would roll),
@@ -396,8 +427,10 @@ local people: { [string]: Person } = {
 }
 
 -- Trousers of ordinary people. The outfit brings the quilted hose, whose stitched squares made half the world look dressed by one tailor:
--- everybody in one of these outfits without trousers of their own gets plain cloth instead, always the same for the same person.
+-- everybody in one of these outfits without trousers of their own gets plain cloth instead, always the same for the same person: one of the first
+-- `common` of the list. who = chosen by hand (a number of the list), in any outfit, so that people who stand side by side differ.
 local plain = {
+	common = 8,
 	outfits = { villager = true, villager_c = true, child = true, shrine = true, sister = true, scholar = true, tavern = true, innkeeper = true, kairos_clerk = true, asthopholean = true },
 	legs = {
 		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7a6248") }, -- walnut
@@ -408,7 +441,18 @@ local plain = {
 		{ legs = "ViaticBreeches", legsDye = Color3.fromHex("e8dcc8") }, -- ochre
 		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7c5650") }, -- faded madder
 		{ legs = "AshLegBindings" }, -- grey, bound
+		{ legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5238") }, -- tanned hide
+		{ legs = "LeatherBreeches", legsDye = Color3.fromHex("8a4e38") }, -- red hide
+	},
+	who = {
+		au_sweeper = 3, au_cask_1 = 9, au_cask_2 = 4, au_baker = 5, au_mapmaker = 7, au_trader = 8,
+		as_weigher = 7, as_fitter = 10, as_buyer = 4, as_washer = 5, as_market = 2, as_terrace = 3, as_student = 8,
+		bay_elder = 1, bay_mender = 5, bay_youth = 6, bay_child_1 = 4, bay_child_2 = 7,
+		hh_villager_1 = 3, hh_villager_2 = 1, hh_stall = 9, hh_farmhand = 5, hh_talker_1 = 7, hh_talker_2 = 2, hh_child_2 = 6, hh_carrier = 10, hh_waller = 8,
+		gp_carter = 1, rw_mason = 8, rw_coinlayer = 2, tr_carter = 10, tr_trader = 3, tr_singer = 4, goods_drover = 9, hay_drover = 5,
+		br_hopper_2 = 5, br_market = 7, br_drinker = 8, br_maltster = 4, ve_picker_2 = 4, ve_cooper = 9, ve_seller = 7, se_docker_2 = 8,
+		wo_warner = 1, fi_shepherd = 4, ww_beekeeper = 5,
 	},
 }
 
-return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn, plain = plain }
+return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn, spare = spare, plain = plain }

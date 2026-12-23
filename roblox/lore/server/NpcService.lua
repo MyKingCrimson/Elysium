@@ -415,7 +415,8 @@ local function personLook(id: string, worldLook: any): (any, any)
 end
 
 -- Draws a townsperson's own shirt and trousers (NpcOutfits.drawn) in place of the outfit's, as far as the pictures are uploaded.
--- Without trousers of their own, ordinary people get plain cloth (NpcOutfits.plain) instead of the quilted hose of the outfit.
+-- Without trousers of their own, ordinary people get plain cloth (NpcOutfits.plain) instead of the quilted hose of the outfit;
+-- a shirt that is not uploaded yet is stood in for by one of the game's own (NpcOutfits.spare).
 local function drawOwn(rig: Model, id: string, outfitId: string)
 	local own = reg.drawn[id] or {}
 	local sheets = ReplicatedStorage:FindFirstChild("OutfitSheets") -- [sheet name] = asset id
@@ -424,10 +425,17 @@ local function drawOwn(rig: Model, id: string, outfitId: string)
 		return if name then BodyCloth.CFG.Sheets[name] or ids[name] else nil
 	end
 	local lower = own
-	if reg.plain.outfits and reg.plain.outfits[outfitId] and not sheetOf(own.legs) then
-		lower = reg.plain.legs[hashOf(id .. ":legs") % #reg.plain.legs + 1]
+	local plain = reg.plain
+	if plain.legs and not sheetOf(own.legs) then
+		local ordinary = plain.outfits[outfitId] and hashOf(id .. ":legs") % plain.common + 1
+		lower = plain.legs[plain.who[id] or ordinary or 0] or own
 	end
-	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", own.shirt, own.shirtDye }, { "Pants", "PantsTemplate", lower.legs, lower.legsDye } }) do
+	local shirt, shirtDye = own.shirt, own.shirtDye
+	local spare = if shirt and not sheetOf(shirt) then reg.spare[shirt] else nil
+	if spare then
+		shirt, shirtDye = spare.sheet, spare.dye or shirtDye
+	end
+	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", shirt, shirtDye }, { "Pants", "PantsTemplate", lower.legs, lower.legsDye } }) do
 		local sheet = sheetOf(layer[3])
 		local cloth = rig:FindFirstChildOfClass(layer[1]) :: any
 		if cloth and sheet and sheet ~= 0 then

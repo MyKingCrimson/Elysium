@@ -162,6 +162,32 @@ local places: { [string]: { Bark } } = {
 		{ text = "Stew's on. It was on yesterday, too.", by = { "ti_cook" }, canon = "new", src = "the timber river's crew (the camp pot)" },
 	},
 
+	-- Woods and fields along the golden road -----------------------------------------------------------------
+	wood_six = {
+		{ text = "Step you not into the wood: what waits there hungered long, and would.", by = { "wo_warner" }, canon = "book", src = "VII (the Brewham tavern song)" },
+		{ text = "No further, love. The stones end here, and so does he.", by = { "wo_warner" }, canon = "derived", src = "VII (step off the road and you step out of his protection)" },
+		{ text = "A rag for every one who turned back. Let me tie yours.", by = { "wo_warner" }, canon = "new", src = "Owner, Dec 23 (the old woman's story)" },
+		{ text = "We were two on this road once. Go home.", by = { "wo_warner" }, canon = "new", src = "Owner, Dec 23 (the old woman's story)" },
+	},
+
+	fields = {
+		{ text = "They won't pass the last hedge. Sheep know more than most.", by = { "fi_shepherd" }, canon = "new", src = "the fields (the flock keeps away from the wood)" },
+		{ text = "This fleece goes to Astorre. Best stall on the square.", by = { "fi_shepherd" }, canon = "new", src = "the fields (the cloth seller of Astorre)" },
+		{ text = "One more row. It's always one more row.", by = { "fi_binder" }, canon = "new", src = "the fields (the harvest)" },
+		{ text = "He's a sheaf behind. He's been a sheaf behind since spring.", by = { "fi_binder" }, canon = "new", src = "the fields (the loader)" },
+		{ text = "Auramvale's baker wants it dry. So we load it dry.", by = { "fi_loader" }, canon = "new", src = "the fields (grain for the coin road's baker)" },
+	},
+
+	working_wood = {
+		{ text = "A knot for every layer. Lose count, lose the lot.", by = { "ww_stacker" }, canon = "new", src = "the working wood (his knotted string)" },
+		{ text = "The river lads send us their crooked ends. Straight ones cost.", by = { "ww_stacker" }, canon = "new", src = "the working wood (the timber river's crew)" },
+		{ text = "White smoke's good. Blue smoke, you run.", by = { "ww_watcher" }, canon = "new", src = "the working wood (the burning mound)" },
+		{ text = "One hole, and three weeks go up in a night.", by = { "ww_watcher" }, canon = "new", src = "the working wood (turf for every hole)" },
+		{ text = "Astorre's forges eat it faster than I can rake it.", by = { "ww_raker" }, canon = "derived", src = "IX Astorre (the forges)" },
+		{ text = "Slowly. They don't mind you if you don't hurry.", by = { "ww_beekeeper" }, canon = "new", src = "the working wood (the hives)" },
+		{ text = "The waystations' candles start here. Wax first, prayers after.", by = { "ww_beekeeper" }, canon = "new", src = "the working wood (wax for the waystations)" },
+	},
+
 	-- The City of Kairos ------------------------------------------------------------------------------------
 	kairos = {
 		{ text = "The Third Ring keeps no hours. Neither do the doctors.", canon = "book", src = "IX The City of Kairos (the Third Ring)" },

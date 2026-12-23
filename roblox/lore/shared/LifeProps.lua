@@ -81,6 +81,14 @@ local props: { [string]: Prop } = {
 	square_glass = { model = "PropSquareGlass", part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 180, 0 } },
 	glass_post = { model = "PropGlassPost", part = "HumanoidRootPart", at = { 0, 1.32, 0 }, turn = { 0, 180, 0 } },
 	ward_staff = { model = "PropRingStaff", part = "HumanoidRootPart", at = { 1.87, 0, -0.92 }, turn = { 0, 180, 0 }, stands = 3.13 }, -- upright in a dwarf's fist, its foot on the ground
+	-- The woods and fields: the same way as the timber crew's
+	wood_stick = { model = "PropWoodStick", part = "HumanoidRootPart", at = { -0.567, -1.211, -0.016 }, turn = { 0, 180, 0 } },
+	crook = { model = "PropCrook", part = "HumanoidRootPart", at = { -0.287, -0.181, 0 }, turn = { 0, 180, 0 } },
+	sheaf = { model = "PropSheaf", part = "HumanoidRootPart", at = { -0.002, 0.385, 0.003 }, turn = { 0, 180, 0 } },
+	billets = { model = "PropBillets", part = "HumanoidRootPart", at = { 0.019, 0.321, -0.016 }, turn = { 0, 180, 0 } },
+	turf = { model = "PropTurf", part = "HumanoidRootPart", at = { 0.008, 0.22, -0.003 }, turn = { 0, 180, 0 } },
+	coal_rake = { model = "PropCoalRake", part = "HumanoidRootPart", at = { 0, -0.558, -0.135 }, turn = { 0, 180, 0 } },
+	smoke_pot = { model = "PropSmokePot", part = "HumanoidRootPart", at = { 0, 0.09, -0.297 }, turn = { 0, 180, 0 } },
 }
 
 return props

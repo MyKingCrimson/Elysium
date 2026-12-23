@@ -1,8 +1,8 @@
 """Runs an add-on for townsfolk (install/install_harbour_people.lua or install/install_fishing_bay.lua) over the place as it was left on Dec 23 2026 (the installers and repairs that ran there,
 in their order), with daily life off and on, and checks who stands where once the town's marker is set. bay: over the harbour add-on and without it; auramvale: over the bay's too.
 
-Usage: python3 roblox/lore/offline-tests/people_test.py <luau binary> <folder studio-turn-people> harbour|bay|auramvale|timber|astorre
-timber, astorre: the same add-on (install_town_people.lua) over the lore that is live since the outfits turn; the folder is then studio-turn-outfits.
+Usage: python3 roblox/lore/offline-tests/people_test.py <luau binary> <folder studio-turn-people> harbour|bay|auramvale|timber|astorre|warner|fields|working_wood
+timber, astorre, warner, fields, working_wood: the same add-on (install_town_people.lua) over the lore that is live since the outfits turn; the folder is then studio-turn-outfits.
 """
 import pathlib
 import re
@@ -19,6 +19,9 @@ FILE, REPORT, TOWN, MARKER, AWAKE, RESTING = {  # AWAKE, RESTING = how many of t
     "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "auramvale", "auramvale.coin_road", 9, 9),
     "timber": ("install_town_people.lua", "TownPeopleReport", "timber_river", "timber_river.camp", 7, 7),
     "astorre": ("install_town_people.lua", "TownPeopleReport", "astorre", "astorre.square", 16, 16),
+    "warner": ("install_town_people.lua", "TownPeopleReport", "wood_six", "golden_road.wood_six", 1, 1),
+    "fields": ("install_town_people.lua", "TownPeopleReport", "fields", "golden_road.fields", 3, 3),
+    "working_wood": ("install_town_people.lua", "TownPeopleReport", "working_wood", "golden_road.working_wood", 4, 4),
 }[TURN]
 FROZEN = {"harbour": "b0dfc04", "bay": "7f250ac", "auramvale": "3b07b36"}  # as they were handed over
 BAY_MAPS = "62dc0ad"  # LifeMaps of the bay: newer lanes
@@ -51,10 +54,10 @@ FILES = {"NpcWorld": "NpcWorld.lua", "NpcService": "server/NpcService.lua", "Lif
          **{n: f"shared/{n}.lua" for n in ("LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow")}}
 if TURN != "harbour":
     FILES |= {"LoreUiConfig": "shared/LoreUiConfig.lua", "Barks": "Data/ambient/Barks.lua"}
-LATE = TURN in ("timber", "astorre")
+LATE = TURN in ("timber", "astorre", "warner", "fields", "working_wood")
 if LATE:
     FILES |= {"NpcOutfits": "NpcOutfits.lua", "LoreCore": "LoreCore.lua"}
-    FILES |= {n: f"shared/{n}.lua" for n in ("LifeCraftTwo", "LifeCraftThree", "LifeCraft", "LifeHands", "LifeWork")}
+    FILES |= {n: f"shared/{n}.lua" for n in ("LifeCraftTwo", "LifeCraftThree", "LifeCraftFour", "LifeCraft", "LifeHands", "LifeWork")}
 check = "local WANT = {" + ", ".join(f"{n} = {quote(source(f))}" for n, f in FILES.items()) + "}\n" + r'''
 local SS, SSS = game:GetService("ServerStorage"), game:GetService("ServerScriptService")
 local function holds(name)

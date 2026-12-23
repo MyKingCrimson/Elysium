@@ -1,0 +1,13 @@
+{
+ "about": "From forest-people-places-v2.json (wood 6 on the golden road). Spots only: ways home and back come from the map later. Heaps at the hands: town-people/source/wood_game.py.",
+ "spots": [
+  {
+   "id": "wood6.old_woman",
+   "x": -2935.25,
+   "y": 245.91,
+   "z": 3182.88,
+   "facing": -108
+  }
+ ],
+ "lanes": []
+}

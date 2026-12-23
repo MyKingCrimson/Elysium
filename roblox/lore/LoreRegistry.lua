@@ -25,6 +25,7 @@ export type Registry = {
 	people: { [string]: any }, -- NpcOutfits.Person
 	drawn: { [string]: any }, -- NpcOutfits.Drawn
 	plain: any, -- NpcOutfits: plain trousers for ordinary outfits
+	spare: any, -- NpcOutfits: shirts that stand in for drawn ones not uploaded yet
 	greetings: { [string]: any },
 	marked: { [string]: boolean },
 	scenes: { any },
@@ -55,7 +56,7 @@ function M.build(data: any): Registry
 		quests = {}, questOrder = {}, order = {}, npcs = {},
 		spawns = {}, spawnOrder = {}, extras = data.world.extras or {}, scenery = data.world.scenery or {},
 		objects = {}, objectOrder = {}, places = data.world.places or {},
-		outfits = data.outfits.outfits or {}, gear = data.outfits.gear or {}, people = data.outfits.people or {}, drawn = data.outfits.drawn or {}, plain = data.outfits.plain or {},
+		outfits = data.outfits.outfits or {}, gear = data.outfits.gear or {}, people = data.outfits.people or {}, drawn = data.outfits.drawn or {}, plain = data.outfits.plain or {}, spare = data.outfits.spare or {},
 		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
 		marked = {}, -- place ids the map marks itself; NpcService fills it
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},

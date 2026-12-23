@@ -469,6 +469,15 @@ local standing: { [string]: { { any } } } = {
 	ve_guard = GUARD, ve_servant = SWEEPER,
 	lu_guard = GUARD, lu_guard_2 = { { 0, "fold" }, { 6, "stand" }, { 10, "fold" }, { 13, "stand" }, { 18, "fold" } }, lu_cleric = PRIEST, pell = PRIEST,
 	hesper = SCHOLAR,
+	-- Woods and fields: no lanes there yet, so nobody walks home. She is there at every hour, and a burning mound is watched day and night.
+	wo_warner = { { 0, "warn_off" } },
+	fi_shepherd = { { 0, "stand" }, { 5.5, "lean_crook" }, { 20.5, "stand" } },
+	fi_binder = { { 0, "stand" }, { 6, "bind_sheaf" }, { 12, "fold" }, { 13, "bind_sheaf" }, { 18.5, "stand" } },
+	fi_loader = { { 0, "stand" }, { 6.4, "load_sheaf" }, { 12, "fold" }, { 13.2, "load_sheaf" }, { 19, "stand" } },
+	ww_stacker = { { 0, "stand" }, { 6, "stack_wood" }, { 11.5, "fold" }, { 13, "stack_wood" }, { 18, "stand" } },
+	ww_watcher = { { 0, "fold" }, { 3, "lay_turf" }, { 4, "fold" }, { 8, "lay_turf" }, { 12, "fold" }, { 14, "lay_turf" }, { 17, "fold" }, { 22, "lay_turf" }, { 23, "fold" } },
+	ww_raker = { { 0, "stand" }, { 7, "rake_coal" }, { 12, "fold" }, { 13.3, "rake_coal" }, { 17.5, "stand" } },
+	ww_beekeeper = { { 0, "stand" }, { 7.5, "tend_hives" }, { 11.5, "stand" }, { 14, "tend_hives" }, { 17.5, "stand" } },
 }
 
 return { towns = towns, standing = standing, walk = WALK }

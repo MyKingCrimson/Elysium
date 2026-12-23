@@ -1,0 +1,34 @@
+{
+ "about": "From forest-people-places-v2.json (wood 3, the working wood east of Auramvale). Spots only: ways home and back come from the map later. Heaps at the hands: town-people/source/wood_game.py.",
+ "spots": [
+  {
+   "id": "wood3.burner_stack",
+   "x": -2586.76,
+   "y": 211.07,
+   "z": -1502.28,
+   "facing": 85
+  },
+  {
+   "id": "wood3.burner_watch",
+   "x": -2611.93,
+   "y": 206.71,
+   "z": -1554.69,
+   "facing": 175
+  },
+  {
+   "id": "wood3.burner_rake",
+   "x": -2617.86,
+   "y": 205.91,
+   "z": -1564.16,
+   "facing": -8
+  },
+  {
+   "id": "wood3.beekeeper",
+   "x": -2587.92,
+   "y": 210.84,
+   "z": -1472.76,
+   "facing": 171
+  }
+ ],
+ "lanes": []
+}

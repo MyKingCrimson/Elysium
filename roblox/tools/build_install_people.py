@@ -27,7 +27,7 @@ TURNS = {
     "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "harbour people", "Siren's End people for the harbour turn", "sirens_end.quay"),
     "bay": ("install_fishing_bay.lua", "FishingBayReport", "fishing bay", "the family of the fishing bay (and Siren's End people)", "fishing_bay.beach"),
     "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "Auramvale's people", "the people of the coin road in Auramvale (and the fishing bay's and Siren's End's)", "auramvale.coin_road"),
-    "towns": ("install_town_people.lua", "TownPeopleReport", "the timber crew and Astorre's square", "the crew of the timber river and the people of Astorre's square", "timber_river.camp or astorre.square"),
+    "towns": ("install_town_people.lua", "TownPeopleReport", "the timber crew and Astorre's square", "the crew of the timber river and the people of Astorre's square", "timber_river.camp, astorre.square or one of golden_road.*"),
 }
 TURN = sys.argv[1]
 NAME, REPORT, SHORT, WHAT, MARKER = TURNS[TURN]
@@ -53,7 +53,7 @@ if TURN == "towns":
     changed = {"LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow", "NpcWorld", "LoreUiConfig", "Barks", "NpcOutfits", "NpcService", "LoreCore", "LoreRegistry", "LoreClient"}
     SCRIPTS += [("story", "NpcOutfits", "NpcOutfits.lua", OUTFITS), ("story", "LoreCore", "LoreCore.lua", LIVE), ("story", "LoreRegistry", "LoreRegistry.lua", LIVE)]
     SCRIPTS = [(where, name, rel, OUTFITS if name == "NpcOutfits" else LIVE) for where, name, rel, _ in SCRIPTS if name in changed]
-    SCRIPTS += [("shared", name, f"shared/{name}.lua", "") for name in ("LifeCraftTwo", "LifeCraftThree", "LifeCraft", "LifeHands", "LifeWork")]  # these are new
+    SCRIPTS += [("shared", name, f"shared/{name}.lua", "") for name in ("LifeCraftTwo", "LifeCraftThree", "LifeCraftFour", "LifeCraft", "LifeHands", "LifeWork")]  # these are new
 SLEEP = {  # as in tools/life/life_switch.lua
     "LifeData": ("return { towns = towns, standing = standing, walk = WALK }", "return { towns = {}, standing = {}, walk = WALK }"),
     "LifeActs": ("return acts", "return { stand = acts.stand, greet = { pose = {} } }"),
@@ -94,7 +94,7 @@ for where, name, rel, commit in SCRIPTS:
     awake, asleep = SLEEP.get(name, ("", ""))
     if TURN == "towns":
         texts = [old, new] if old else [new]
-        if name != "LifeCraftThree":  # came later
+        if name not in ("LifeCraftThree", "LifeCraftFour"):  # came later
             texts.append(was(rel, TOWNS))
     else:
         texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN != "harbour" else []) + ([was(rel, BAY)] if TURN != "harbour" else []) + ([was(rel, BAY_MAPS)] if TURN == "auramvale" else [])

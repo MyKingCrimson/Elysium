@@ -239,6 +239,110 @@
 "triangles": 2208,
 "unit": "LowerTorso"
 },
+"NpcFoBind": {
+"triangles": 240,
+"unit": "UpperTorso"
+},
+"NpcFoBindHat": {
+"triangles": 1118,
+"unit": "Head"
+},
+"NpcFoBindSkirt": {
+"triangles": 1168,
+"unit": "LowerTorso"
+},
+"NpcFoBindSkirt_Work": {
+"triangles": 3662,
+"unit": "LowerTorso"
+},
+"NpcFoCoal": {
+"triangles": 366,
+"unit": "UpperTorso"
+},
+"NpcFoCoalUp": {
+"triangles": 366,
+"unit": "UpperTorso"
+},
+"NpcFoKeep": {
+"triangles": 228,
+"unit": "UpperTorso"
+},
+"NpcFoKeepBelt": {
+"triangles": 690,
+"unit": "LowerTorso"
+},
+"NpcFoKeepHat": {
+"triangles": 1088,
+"unit": "Head"
+},
+"NpcFoLoad": {
+"triangles": 512,
+"unit": "UpperTorso"
+},
+"NpcFoLoadBelt": {
+"triangles": 634,
+"unit": "LowerTorso"
+},
+"NpcFoLoadHat": {
+"triangles": 602,
+"unit": "Head"
+},
+"NpcFoRake": {
+"triangles": 144,
+"unit": "UpperTorso"
+},
+"NpcFoRakeBelt": {
+"triangles": 532,
+"unit": "LowerTorso"
+},
+"NpcFoRakeCap": {
+"triangles": 584,
+"unit": "Head"
+},
+"NpcFoRakeCuff": {
+"triangles": 464,
+"unit": "LowerArm"
+},
+"NpcFoStack": {
+"triangles": 252,
+"unit": "UpperTorso"
+},
+"NpcFoStackBelt": {
+"triangles": 536,
+"unit": "LowerTorso"
+},
+"NpcFoStackCap": {
+"triangles": 544,
+"unit": "Head"
+},
+"NpcFoWatch": {
+"triangles": 396,
+"unit": "UpperTorso"
+},
+"NpcFoWatchScarf": {
+"triangles": 490,
+"unit": "Head"
+},
+"NpcFoWatchSkirt": {
+"triangles": 800,
+"unit": "LowerTorso"
+},
+"NpcFoWatchSkirt_Work": {
+"triangles": 1930,
+"unit": "LowerTorso"
+},
+"NpcFoWoman": {
+"triangles": 748,
+"unit": "UpperTorso"
+},
+"NpcFoWomanScarf": {
+"triangles": 490,
+"unit": "Head"
+},
+"NpcFoWomanSkirt": {
+"triangles": 1170,
+"unit": "LowerTorso"
+},
 "NpcHagglerKilt_Sit": {
 "triangles": 1896,
 "unit": "LowerTorso"
@@ -254,6 +358,18 @@
 "NpcMarketSkirt": {
 "triangles": 782,
 "unit": "LowerTorso"
+},
+"NpcShepherd": {
+"triangles": 896,
+"unit": "UpperTorso"
+},
+"NpcShepherdBelt": {
+"triangles": 686,
+"unit": "LowerTorso"
+},
+"NpcShepherdScarf": {
+"triangles": 490,
+"unit": "Head"
 },
 "NpcStudent": {
 "triangles": 240,
