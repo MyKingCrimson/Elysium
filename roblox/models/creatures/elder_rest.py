@@ -18,7 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
-from creature_kit import ARM, FLESH, ROUGH, Limb, Mesh, build_skinned, chain, clouds, crooked, draw_all, mix, pick, smooth_path, smooth_step, tube
+from creature_kit import ARM, FLESH, ROUGH, Limb, Mesh, build_skinned, chain, clouds, draw_all, mix, pick, smooth_path, smooth_step, tube
 from elder_walker import BONE, PEARL, RIDGE, _tone, broken
 from tiled_body import TiledBody
 
@@ -114,8 +114,54 @@ def _bare_hill(ring, turn):
     return np.stack([x * out, y * out, high + .9 * sag * smooth_step(0, .25, 1 - ring) * smooth_step(1, .8, ring)], -1), sag
 
 
+# thin old plates over the bodies, in bands across the back. The middle band is free on both sides, the others look forward or backward from it, so each lies on the start of the next.
+# one row a band: along the back, half long, then the places across it where the band is broken; a piece in every gap but those left out
+BANDS = ((-1.0, 5.6, (-29, -17, -6.5, 8.5, 20.5, 31), ()), (-9.4, 5.2, (-32, -21, -10.5, 5.0, 15.5, 27, 33), (4,)), (-17.4, 5.0, (-28, -14.5, -4.5, 10.5, 22, 30), ()), (-25.0, 4.6, (-21, -9, 6.5, 18.5), (0,)),
+         (7.6, 5.3, (-33, -23.5, -11, 4.5, 16, 28), (0,)), (15.4, 5.0, (-28, -15.5, -5.5, 9, 21, 30), (3,)), (23.0, 4.7, (-22, -10, 5.5, 17.5), ()))
+PLATE_LOW, PLATE_HIGH = .30, .95  # studs a plate stands over the skin where it begins and at its free edge
+
+
+def _worn(t, seed):
+    """An edge worn down by age, 0 to 1: slow waves and a notch here and there, not a row of chips."""
+    notch = np.maximum(np.exp(-((t - .6 * np.sin(2.7 * seed)) / .07) ** 2), .7 * np.exp(-((t - .8 * np.sin(1.9 * seed + 2)) / .045) ** 2))
+    return np.clip(.62 + .24 * np.sin(3.3 * t + 1.7 * seed) + .12 * np.sin(8.1 * t + seed) - .6 * notch, 0, 1)
+
+
+def _old_plates(p):
+    """The plates at points of the bare hill: how high they stand, how much of the skin is under them (0 to 1), and their shade."""
+    x, y, z = p[..., 0], p[..., 1], p[..., 2]
+    along, across = y + np.sign(y) * np.maximum(0, 13 - z) * .55, x + np.sign(x) * np.maximum(0, 14 - z) * .75  # rolled out a little where it is steep
+    along = along + .9 * np.sin(.13 * across + 1) + .5 * np.sin(.31 * across)  # no band runs straight
+    skin = np.min([np.hypot(x - fx, y - fy) - 3.3 - .5 * np.sin(3 * np.arctan2(y - fy, x - fx) + k) for k, (fx, fy, *_) in enumerate(FEELERS)], 0)  # they leave the drawn-up skin of the feelers free
+    skin = np.minimum(skin, z - 3.6)
+    high, under, shade = np.zeros(x.shape), np.zeros(x.shape), np.zeros(x.shape)
+    for b, (middle, half, cuts, gone) in enumerate(BANDS):
+        way = -1 if b < 4 else 1
+        for k, (a0, a1) in enumerate(zip(cuts[:-1], cuts[1:])):
+            if k in gone:
+                continue
+            seed = 5 * b + 3 * k
+            v = (across - (a0 + a1) / 2) / ((a1 - a0) / 2)
+            t = (way * (along - middle) + half) / (2 * half) + .05 * np.sin(seed)
+            chip = _worn(v, seed)
+            end = 1 - .16 * np.abs(v) ** 3 - .13 * (1 - chip)
+            sides = ((1 - np.abs(v)) * (a1 - a0) / 2 + .45 - 1.1 * (1 - _worn(2 * t - 1, seed + 1 + 2 * np.sign(v))))
+            start = (t + .02) * 2 * half if b else (t - .16 * np.abs(v) ** 3 - .13 * (1 - _worn(v, seed + 2))) * 2 * half
+            inside = np.minimum(np.minimum((end - t) * 2 * half, sides), np.minimum(start, skin))
+            far = np.hypot(v * .55, t + .25)  # it grew from the middle of where it begins
+            groove = np.abs(np.sin(np.pi * (far * 4.5 + .06 * np.sin(4 * v + seed)))) ** .6
+            rise = PLATE_LOW + (PLATE_HIGH - PLATE_LOW) * (np.clip(t, 0, 1) if b else np.clip(.55 + 1.2 * np.abs(t - .5) ** 1.5, 0, 1)) + .07 * (groove - .6)
+            mine = rise * smooth_step(0, .34, inside) ** .6
+            top = mine > high
+            high = np.where(top, mine, high)
+            pale = smooth_step(.75, .15, inside) * .45
+            shade = np.where(top, .26 + .20 * groove + .16 * t + pale, shade)
+            under = np.maximum(under, smooth_step(-.5, .5, inside))
+    return high, under, shade
+
+
 def hill(ring, turn):
-    """(points, shade)"""
+    """(points, shade of the skin, share of plate, shade of the plate)"""
     e = 1e-3
     p, sag = _bare_hill(ring, turn)
     ring, turn = np.broadcast_arrays(np.asarray(ring, float), np.asarray(turn, float))
@@ -129,20 +175,24 @@ def hill(ring, turn):
     calm = calm * smooth_step(0, .10, 1 - ring) * smooth_step(1.0, 3.2, np.abs(p[..., 0] - ridge_x(p[..., 1])))
     x, y = p[..., 0], p[..., 1]
     crease = np.sin(38 * turn + 7 * np.sin(ring * 6) + 5 * np.sin(.2 * x)) * smooth_step(.35, .6, ring) + np.sin(.47 * x + 3 * np.sin(.45 * y)) * np.sin(.52 * y + 2 * np.sin(.26 * x))
-    p = p + way * (out * calm + .10 * crease * smooth_step(0, .1, 1 - ring))[..., None]
+    high, under, worn = _old_plates(p)
+    beside = smooth_step(.6, 2.4, np.abs(p[..., 0] - ridge_x(p[..., 1])))  # they run on under the ridge, but lie low there
+    out = out * (1 - .82 * under) + .5 * under
+    p = p + way * (out * calm + high * (.45 + .55 * beside) + .10 * crease * (1 - under) * smooth_step(0, .1, 1 - ring))[..., None]
     p[..., 2] = np.where(ring >= 1, -.4, p[..., 2])
-    return p, .33 + .24 * sag + .07 * crease + 1.25 * pale * calm + .10 * clouds(p, .5, 4)
+    return p, .33 + .24 * sag + .07 * crease + 1.25 * pale * calm * (1 - .6 * under) + .10 * clouds(p, .5, 4) - .25 * under, smooth_step(.05, .22, high), worn
 
 
 def draw_hill(m, fine, side):
     """One half; the cut runs under the ridge and both halves share its points."""
     rings = np.linspace(.004, 1, 420) if fine else np.array([.004, *HILL_RINGS])
     turns = (0 if side > 0 else np.pi) + np.linspace(-np.pi / 2, np.pi / 2, 620 if fine else 109)
-    p, g = hill(rings[:, None], turns[None])
+    p, g, old, worn = hill(rings[:, None], turns[None])
     p[0] = hill(np.array(.004), np.array(np.pi / 2))[0]  # the top is one point
     where = _flat(p)
-    colour = mix(FLESH, g)
-    base = m.grid(len(rings), len(turns), lambda i, j: (p[i, j], colour[i, j], ROUGH["flesh"]), (0, 0, 1, 1), flip=True)
+    shell = _tone(.75)(p.reshape(-1, 3), worn.ravel()).reshape(p.shape)  # the oldest, palest shade of the shell
+    colour = mix(FLESH, g) * (1 - old[..., None]) + shell * old[..., None]
+    base = m.grid(len(rings), len(turns), lambda i, j: (p[i, j], colour[i, j], ROUGH["flesh"] - .08 * old[i, j]), (0, 0, 1, 1), flip=True)
     k = 0
     for i in range(len(rings) - 1):
         for j in range(len(turns) - 1):
@@ -314,12 +364,11 @@ def _keel_skin(u, an):
 
 RIDGE_SKIN = TiledBody(RIDGE_LINE, _ridge_wide, lambda u: .95 * _ridge_wide(u), _keel_skin, RIDGE_ROWS, lambda i: [(-1, 1)], spread=.05, round_tip=True, brim=lambda u, x: 1.0 + 0 * x, swell=lambda u: 1 + 0 * u,
                        bulk=2.1, wear=2.2, calm=.2, rise=lambda i: 1.5, ragged=.06, ridge=.03, seed=17, small=True, seam=(), right=(-1, 0, 0),
-                       shell=lambda row, p, g: mix(RIDGE, .25 + .75 * g + .1 * clouds(p, .9, 3)), pearl=PEARL, flesh=FLESH)
+                       shell=lambda row, p, g: mix(RIDGE, .05 + .55 * g + .1 * clouds(p, .9, 3)) * (.80, .83, .86), pearl=PEARL, flesh=FLESH)
 
 
 # ---- the feelers
-FEELER_SHARES = (.24, .50, .76)
-FEELER_BONES = 5
+FEELER_BONES, LETTERS = 10, "ABCDEFGHIJ"  # evenly spaced, so it bends softly
 
 
 @functools.lru_cache(None)
@@ -331,12 +380,18 @@ def feeler(k):
     line = _bare_hill(ring, math.atan2(y, x))[0]
     foot = line[np.argmin(np.hypot(line[:, 0] - x, line[:, 1] - y))]
     end = np.array((tx, ty, CEILING))
-    joints = [foot - np.array((0, 0, 4.4)), *(foot + (end - foot) * q + np.array((rs.uniform(-2.6, 2.6), rs.uniform(-1.6, 1.6), 0)) for q in FEELER_SHARES), end - np.array((0, 0, 3.4)), end - np.array((0, 0, .9))]
-    path = [joints[0], foot + np.array((0, 0, 1.6)), *joints[1:]]  # straight up out of the skin and straight up to the ceiling
-    limb = crooked(path, r)
+    up = np.array((0, 0, 1.0))
+    sway = [foot + (end - foot) * q + np.array((rs.uniform(-1.9, 1.9), rs.uniform(-1.3, 1.3), 0)) for q in (.36, .70)]
+    path = smooth_path([foot - 4.4 * up, foot + 2.2 * up, *sway, end - 4.6 * up, end - .9 * up], 40)  # straight up out of the skin and straight up to the ceiling, one soft curve between
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    path = np.stack([np.interp(np.linspace(0, run[-1], 13), run, path[:, c]) for c in range(3)], 1)
+    limb = Limb(path, [r * (1.1 - .5 * i / 12) for i in range(13)], .9, "nail")
     s = np.linspace(0, 1, len(limb.q))
-    limb.q[:, 3] *= (1 - .25 * s) * (1 + 1.5 * (1 - smooth_step(0, .18, s)) ** 1.5)  # the skin is drawn up along it
-    return joints, limb.knuckles(joints[1:4], (.42, .40, .38))
+    limb.q[:, 3] *= 1 + 1.5 * (1 - smooth_step(0, .18, s)) ** 1.5  # the skin is drawn up along it
+    limb.q[:, 3] *= 1 + .13 * np.exp(-((np.mod(s * 5 + .5, 1) - .5) / .17) ** 2) * smooth_step(.12, .25, s) * smooth_step(1, .9, s)  # a soft swelling at every second joint
+    even = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(limb.q[:, :3], axis=0), axis=1))])
+    joints = [np.array([np.interp(q * even[-1], even, limb.q[:, c]) for c in range(3)]) for q in np.linspace(0, 1, FEELER_BONES + 1)]
+    return joints, limb
 
 
 PAD_HIGH, PAD_THICK = 1.3, 1.05
@@ -380,9 +435,27 @@ def draw_pad(m, fine, k):
     m.fan([f(0, j) for j in range(cols)][::-1], np.array((end[0], end[1], CEILING - 3.4)), mix(ARM, .4), ROUGH["flesh"], (120, 0, .3))
 
 
+FLAP_WAYS = {"A": (0, -1, 0), "B": (1, 0, 0), "C": (0, 1, 0), "D": (-1, 0, 0)}  # front, left, back, right: out from the middle of the pad
+FLAP_AT, FLAP_OPEN = 2.8, 22  # studs from the middle where the edge of a pad bends; degrees that lay it flat against the rock
+
+
+def weigh_pad(v, k):
+    """The middle follows the pad, the edge four flaps that run softly into one another."""
+    end = feeler(k)[0][-1]
+    x, y = (v[:, 0] - end[0]) / 5.6, (v[:, 1] - end[1]) / 5.6
+    edge = smooth_step(.36, .66, np.hypot(x, y / 1.12))
+    turn = np.arctan2(y, x)
+    out = {}
+    for name, way in FLAP_WAYS.items():
+        gap = np.abs((turn - math.atan2(way[1], way[0]) + math.pi) % (2 * math.pi) - math.pi) / (math.pi / 2)
+        out[f"Pad{k + 1}Rim{name}"] = edge * smooth_step(1, 0, gap)
+    return {f"Pad{k + 1}": 1 - sum(out.values())} | out
+
+
 _PAD_TURNS = np.linspace(0, 2 * math.pi, 26, endpoint=False)  # the corners of the game mesh: the sculpted pad breaks off between the same ones
 
 
+FEELER_LINES = [0, .035, .07, .105, *np.linspace(.14, 1, 33)]
 GLOW_AT, GLOW_LONG = .42, .17  # share of a feeler: where its skin glows brightest, and how far it takes to fade
 
 
@@ -404,8 +477,10 @@ def skeleton() -> dict:
         joints, limb = feeler(k)
         bones[f"Foot{k + 1}"] = joints[0], "Hill"
         for i in range(FEELER_BONES):
-            bones[f"Feeler{k + 1}{'ABCDE'[i]}"] = joints[i], f"Feeler{k + 1}{'ABCDE'[i - 1]}" if i else f"Foot{k + 1}"
-        bones[f"Pad{k + 1}"] = joints[-1], f"Feeler{k + 1}E"
+            bones[f"Feeler{k + 1}{LETTERS[i]}"] = joints[i], f"Feeler{k + 1}{LETTERS[i - 1]}" if i else f"Foot{k + 1}"
+        bones[f"Pad{k + 1}"] = joints[-1], f"Feeler{k + 1}{LETTERS[FEELER_BONES - 1]}"
+        for name, way in FLAP_WAYS.items():
+            bones[f"Pad{k + 1}Rim{name}"] = joints[-1] + FLAP_AT * np.array(way), f"Pad{k + 1}"
     for k in range(RIDGE_BONES):
         bones[f"Ridge{k + 1}"] = ridge_place(k), "Root"
     for s, side in ((1, "Left"), (-1, "Right")):
@@ -434,7 +509,7 @@ def _turn_between(a, b):
     return _turn(axis, math.atan2(np.linalg.norm(axis), a @ b))
 
 
-DRAWN_WIDE, DRAWN_LONG, DRAWN_UP = .56, .62, -4.0
+DRAWN_WIDE, DRAWN_LONG, DRAWN_UP = .56, .62, -5.2
 FEET_SINK = 1.6  # studs: the skin that was drawn up round a feeler goes down when it is gone
 LID_PLACES = {5: (-1, 0), 1: (1, 0), 0: (-1, 1), 3: (1, 1), 2: (-1, 2), 4: (1, 2)}  # feeler: (side, row from the front)
 LID_ACROSS, LID_ROWS = 5.9, ((-9.4, 17.6, 11, 0), (-.8, 20.3, 0, 0), (7.8, 17.6, 11, 180))  # studs from the middle; for each row (y, height, slope outward, turn: the row behind looks back)
@@ -487,11 +562,14 @@ def shelling(t) -> dict:
         run = [s * foot_at / run[-1] for s in run][::-1]  # from the foot up: how far each joint is from the pad
         now = [at(s + pulled) for s in run]
         for i in range(FEELER_BONES):
-            out[f"Feeler{k + 1}{'ABCDE'[i]}"] = _turn_between(joints[i + 1] - joints[i], now[i + 1] - now[i]), now[i]
+            out[f"Feeler{k + 1}{LETTERS[i]}"] = _turn_between(joints[i + 1] - joints[i], now[i + 1] - now[i]), now[i]
         lid, slope, roll, turn = _lid(k)
         share = float(smooth_step(.55, 1, q["feelers"]))
         about = _turn((0, 0, 1), turn * share)
         out[f"Pad{k + 1}"] = _turn((0, 1, 0), roll * share) @ about @ _turn((1, 0, 0), slope * share), now[-1] * (1 - share) + lid * share  # it ends as one of six lids
+        for name, way in FLAP_WAYS.items():
+            flat, at_ = out[f"Pad{k + 1}"]
+            out[f"Pad{k + 1}Rim{name}"] = flat, at_ + flat @ (FLAP_AT * np.array(way))
     for s, side in ((1, "Left"), (-1, "Right")):
         middle = np.array((s * APART * (1 - q["together"]), 0, 0))
         out[f"Shell{side}"] = np.eye(3), middle
@@ -580,11 +658,11 @@ def parts() -> list[dict]:
             return point
 
         def draw(m, fine, shape=limb):
-            tube(m, point_of(shape), shape.radius, shape.axis, 0, 1, 620, 60 if fine else 10, limb.length, 7.4, False, False, stops=None if fine else sorted([*(.035, .07, .105), *(q for q in limb.rows(22) if q == 0 or q > .125)]))
+            tube(m, point_of(shape), shape.radius, shape.axis, 0, 1, 620, 60 if fine else 10, limb.length, 7.4, False, False, stops=None if fine else FEELER_LINES)
         near = _nearest(limb)
-        names = [f"Feeler{k + 1}{q}" for q in "ABCDE"]
-        add(f"Feeler{k + 1}", "Limbs", draw, lambda v, near=near, joints=joints, names=names: chain(near(v), [0, *near(np.array(joints[1:5]))], names, .025), None if k == 0 else "Feeler1", functools.partial(draw, shape=limb.straight()))
-        add(f"Pad{k + 1}", "Limbs", functools.partial(draw_pad, k=k), lambda v, k=k: f"Pad{k + 1}", None if k == 0 else "Pad1")
+        names = [f"Feeler{k + 1}{q}" for q in LETTERS]
+        add(f"Feeler{k + 1}", "Limbs", draw, lambda v, near=near, joints=joints, names=names: chain(near(v), [i / FEELER_BONES for i in range(FEELER_BONES)], names, 1 / FEELER_BONES), None if k == 0 else "Feeler1", functools.partial(draw, shape=limb.straight()))
+        add(f"Pad{k + 1}", "Limbs", functools.partial(draw_pad, k=k), functools.partial(weigh_pad, k=k), None if k == 0 else "Pad1")
     return draw_all(jobs)
 
 
@@ -601,6 +679,8 @@ def build(folder: Path) -> dict:
     more = {"rootAboveGround": float(ROOT[2]), "ceilingAboveGround": CEILING,
             "aboutShelling": "eleven even steps from open to shut: each bone's CFrame measured from the root, not from its parent. Between two steps turn the plates about their own joint, never in a straight line.",
             "shelling": {name: [_as_cframe(*step[name]) for step in steps] for name in steps[0] if name != "Root"},
+            "flaps": {f"Pad{k + 1}Rim{n}": {"hinge": [round(float(c), 4) for c in np.array(((-1, 0, 0), (0, 0, 1), (0, 1, 0))) @ np.cross(w, (0, 0, 1))], "degrees": FLAP_OPEN} for k in range(len(FEELERS)) for n, w in FLAP_WAYS.items()},
+            "aboutFlaps": "the edge of each pad: turned about hinge (right-handed, in the pad's own axes) by 0 it is as built, by `degrees` it lies flat against the rock. All steps of the shelling have it at 0.",
             "glowAt": [np.round(np.array((-1, 1, 1)) * (feeler(k)[1].axis(GLOW_AT)[0] - ROOT)[[0, 2, 1]], 3).tolist() for k in range(len(FEELERS))],
             "aboutGlow": "the skin of the feelers glows by itself: ElderRest_Limbs_Emissive.png is the EmissiveMaskContent of the Limbs' SurfaceAppearance; let EmissiveStrength breathe slowly, and to 0 before the shell closes. glowAt = where each feeler is brightest, for a small light without shadows"}
     made = build_skinned(folder, NAME, parts(), skeleton(), ROOT, MAP_SIZE, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n), more, None, LIGHTER, ("HillLeft", "HillRight"))
