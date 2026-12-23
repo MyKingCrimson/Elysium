@@ -21,21 +21,27 @@ local KeeperCrawl = {}
 
 local CFG = {
 	Hip = 3, -- studs from the ground to the root
-	Low = 1.33, Walk = 0.14, -- studs from the ground to the middle of the trunk at rest, and higher on its way
+	Low = 1.36, Walk = 0.2, -- studs from the ground to the middle of the trunk at rest, and higher on its way
 	Middle = 1.6, -- studs the trunk's joint lies behind the root
 	-- how each part of the spine lies, degrees about the side axis against the horizon (90 = as on a sleeper, upright)
-	Lie = { Trunk = -96, Neck = -40, Crown = 57, Head = 80, Tail = -84, TailEnd = -66 },
+	Lie = { Trunk = -96, Neck = -40, Crown = 56.5, Head = 74, Tail = -84, TailEnd = -66 },
 	Notice = 26, Stare = 9, -- studs: closer than the first it stops feeding its way and turns its head; degrees the head comes up then
 	Shut = 3.4, -- how far past their place the folds close in peace, in shares of how far a fight opens them
 	Blink = 5.5, Breath = 4.2, Heave = 0.05,
 	Cycle = 3.4, Swing = 0.38, StepHigh = 0.42, Lead = 0.62, -- studs in which every leg steps once, the share it is up, studs up, studs ahead of its spot
 	Wave = 0.17, -- of a cycle from one pair to the pair before it: the steps run from the tail to the head
 	Loose = 0.35, Tidy = 0.18, StepLeast = 0.13, StepMost = 0.32,
-	Snake = 5, -- degrees the spine swings to the sides as it walks
+	Snake = 5, SnakeTail = 9, -- degrees the spine swings to the sides as it walks, and its tail
+	Ripple = { Head = -1, Crown = 1, Neck = 2.4, Trunk = 4, Tail = 7, TailEnd = 11 }, -- degrees each part rises and sinks, in the wave of the legs
+	Plates = 0.27, -- studs the skin under a row of plates comes up as the wave goes by
+	Brake = 0.32, -- studs the body runs on over its feet as it stops dead
+	-- the long arms are its front legs on the way: studs from the shoulder ahead and to the side where a tip comes down, what it is up, and how far it may fall behind; at rest: how far ahead it feels, and how fast it gets there
+	Pull = { Ahead = 4.5, Wide = 1.9, High = 0.7, Swing = 0.4, Lead = 0.8, Most = 2.5, Feel = 5.1, Calm = 5 },
 	Follow = { Head = 9, Crown = 8, Neck = 6.5, Trunk = 5, Tail = 3.6, TailEnd = 2.8 }, -- how fast each part turns the way the root turned
 	BendMost = { Head = 34, Crown = 24, Neck = 14, Trunk = 0, Tail = 26, TailEnd = 44 }, -- degrees it may lag behind or lead
 	Slide = 0.3, -- studs a stiff leg may slide along itself to keep its foot down
 	-- rearing up
+	Press = 9, PressDown = 0.16, PressBack = 0.8, PressHead = 9, -- frames it first presses flat and draws its head back; studs; degrees
 	Lower = 1.4, -- studs it stays lower than on a sleeper: the tail lies on the ground
 	Sinks = 40, -- frames from the end of a strike until it lies low again
 	Rear = { Neck = 14, Crown = 26, Head = 8, Tail = -44, TailEnd = 14 }, -- degrees added to the pose on a sleeper
@@ -48,15 +54,14 @@ KeeperCrawl.Lower = CFG.Lower
 
 local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
 local SPINE = { "Trunk", "Neck", "Crown", "Head", "Tail", "TailEnd" }
-local UP = Vector3.yAxis
 
 type Leg = {
 	near: string, far: string?, parent: string, side: number, rank: number, hip: Vector3, knee: Vector3?, tip: Vector3,
 	spot: Vector3, foot: Vector3?, from: Vector3, since: number, long: number, up: boolean, stays: boolean, back: number?,
 }
-type Arm = { names: { string }, rest: { Vector3 }, long: { number }, side: number }
+type Arm = { names: { string }, rest: { Vector3 }, long: { number }, side: number, foot: Vector3?, from: Vector3, since: number, step: number, up: boolean }
 export type State = {
-	parts: { [string]: Part }, motion: any, pose: { [string]: CFrame }, springs: { [string]: any }, yaw: { [string]: any }, legs: { Leg }, arms: { Arm }, folds: { string },
+	parts: { [string]: Part }, motion: any, pose: { [string]: CFrame }, springs: { [string]: any }, yaw: { [string]: any }, legs: { Leg }, arms: { Arm }, folds: { string }, skin: { { name: string, out: Vector3, row: number } },
 	t: number, seed: number, stride: number, last: CFrame?, speed: number, way: Vector3, tidyAt: number, headAt: CFrame, heading: number,
 }
 
@@ -77,10 +82,17 @@ local FEEL = {
 
 function KeeperCrawl.new(parts: { [string]: Part }, seed: number?): State
 	local state: State = {
-		parts = parts, motion = KM.new(parts), pose = {}, springs = {}, yaw = {}, legs = {}, arms = {}, folds = {},
+		parts = parts, motion = KM.new(parts), pose = {}, springs = {}, yaw = {}, legs = {}, arms = {}, folds = {}, skin = {},
 		t = 0, seed = seed or 1, stride = 0, last = nil, speed = 0, way = Vector3.new(0, 0, -1), tidyAt = 0, headAt = CFrame.new(), heading = 0,
 	}
 	for name, part in parts do
+		local row = string.match(name, "^Swell(%d)")
+		local right, left = row and parts["Swell" .. row .. "Right"], row and parts["Swell" .. row .. "Left"]
+		if row and right and left and not string.match(name, "Under$") then
+			-- up and out, away from the belly
+			local out = part.pivot - (right.pivot + left.pivot) / 2
+			table.insert(state.skin, { name = name, out = (out.Unit * 0.6 + Vector3.new(0, 0, 1)).Unit, row = tonumber(row) :: number })
+		end
 		if string.match(name, "^Fold") then table.insert(state.folds, name) end
 		local kind, side = string.match(name, "^(%a+%d)(%a+)$")
 		local feet = kind and FEET[kind]
@@ -106,7 +118,7 @@ function KeeperCrawl.new(parts: { [string]: Part }, seed: number?): State
 			local bone = if after then after.pivot - part.pivot else (part.centre - part.pivot) * 2
 			rest[k], long[k] = bone.Unit, bone.Magnitude
 		end
-		if #names > 0 then table.insert(state.arms, { names = names, rest = rest, long = long, side = if parts[names[1]].pivot.X > 0 then 1 else -1 }) end
+		if #names > 0 then table.insert(state.arms, { names = names, rest = rest, long = long, side = if parts[names[1]].pivot.X > 0 then 1 else -1, foot = nil, from = Vector3.new(), since = 0, step = 0.2, up = false }) end
 	end
 	return state
 end
@@ -122,7 +134,7 @@ function KeeperCrawl.raised(name: string?, frame: number, late: number?): number
 	local move = name and KM.Moves[name]
 	if not move then return 0 end
 	local l = late or 0
-	return MM.between(frame, 1 + math.max(l, 0), move.still[1] - 7 + l) * (1 - MM.between(frame, move.hit[2] + 6 - l, move.hit[2] + 6 + CFG.Sinks - l))
+	return MM.between(frame, CFG.Press - 3 + math.max(l, 0), move.still[1] - 5 + l) * (1 - MM.between(frame, move.hit[2] + 6 - l, move.hit[2] + 6 + CFG.Sinks - l))
 end
 
 local function shortest(a: number): number
@@ -244,6 +256,8 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	aside = soft(state, "aside", aside * (1 - 0.6 * run), 5, dt)
 	local quest = (1 - near) * (1 - run) -- alone and still: the head feels about, slowly
 	local lie: { [string]: CFrame } = {}
+	local press = if input.move then MM.swell(frame, 0, CFG.Press - 2, CFG.Press, CFG.Press + 9) else 0 -- before it goes up it makes itself flat
+	local brake = CFG.Brake * (soft(state, "late", run, 7, dt) - run)
 	for _, name in SPINE do
 		local s = state.yaw[name]
 		if not s then s = { x = state.heading, v = 0 } state.yaw[name] = s end
@@ -254,17 +268,19 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 		local ahead = if name == "Head" or name == "Crown" or name == "Neck" then -1 else 1 -- the front leads into the turn, the back trails
 		lag = math.clamp(lag * ahead, -most, most)
 		local place = if name == "Head" then 0 elseif name == "Crown" then 1 elseif name == "Neck" then 2 elseif name == "Trunk" then 3 elseif name == "Tail" then 4.4 else 5.6
-		local swing = rad(CFG.Snake) * run * sin(state.stride * 2 * pi - place * 0.9) * (0.35 + 0.22 * math.abs(place - 3))
+		local swing = rad(if place > 4 then CFG.SnakeTail else CFG.Snake) * run * sin(state.stride * 2 * pi - place * 0.9) * (0.35 + 0.22 * math.abs(place - 3))
 		local share = if name == "Head" then 0.9 elseif name == "Crown" then 0.65 elseif name == "Neck" then 0.3 else 0
 		local side = lag + swing + share * (aside * near + 0.32 * quest * sin(t * 0.62 + 0.4 * sin(t * 0.37)))
 		local lift = (CFG.Lie :: any)[name]
 		local rise = if name == "Head" then 1 elseif name == "Crown" or name == "Neck" then 0.3 else 0
 		lift += rise * (CFG.Stare * near + 2 * quest * sin(t * 0.8 + 1) + 1.5 * breath)
+		lift += (CFG.Ripple :: any)[name] * run * sin(state.stride * 2 * pi + place)
+		if rise > 0 then lift += rise * CFG.PressHead * press end
 		if name == "TailEnd" then lift -= 5 * sin(t * 0.7) * (1 - run) end
 		local rock = rad(2.2) * run * sin(state.stride * 2 * pi - place * 0.5)
 		lie[name] = CFrame.Angles(0, side, 0) * CFrame.Angles(rad(lift), 0, rock)
 	end
-	local high = CFG.Low + CFG.Walk * run + CFG.Heave * breath + 0.05 * run * sin(state.stride * 4 * pi)
+	local high = CFG.Low + CFG.Walk * run + CFG.Heave * breath + 0.05 * run * sin(state.stride * 4 * pi) - CFG.PressDown * press
 
 	-- up: the front first, the tail last
 	local ups: { [string]: number } = {}
@@ -274,7 +290,7 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	local raise = ups.Trunk
 	local trunk = parts.Trunk
 	local rears = CFG.Rear :: any
-	local lieAt = Vector3.new(trunk.pivot.X, high - CFG.Hip, CFG.Middle)
+	local lieAt = Vector3.new(trunk.pivot.X, high - CFG.Hip, CFG.Middle + CFG.PressBack * press - brake)
 	local upAt = trunk.pivot + from.Trunk.Position - Vector3.new(0, CFG.Lower, CFG.Ahead)
 	local move = input.move and KM.Moves[input.move]
 	local lunge = if move then MM.between(frame, move.hit[1] - 6, move.hit[1] + 3) * (1 - MM.between(frame, move.hit[2] + 4, move.hit[2] + 30)) else 0
@@ -298,24 +314,63 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	state.headAt = world.Head
 
 	walk(state, dt, input, world, raise)
+	for _, s in state.skin do -- the plates rise and sink with the skin under them, row after row
+		pose[s.name] = from[s.name] + s.out * (CFG.Plates * run * (0.5 + 0.5 * sin(state.stride * 2 * pi + 1 + (7 - s.row) * 0.75)))
+	end
 
-	-- the long arms feel the ground ahead; in an attack they do what they do on a sleeper
+	-- the long arms: on its way they reach out, come down and pull; at rest they feel the ground; in an attack they do what they do on a sleeper
+	local moving = state.speed > 0.5 and raise < 0.05
+	local pulls = soft(state, "pulls", if moving then 1 else 0, 9, dt)
+	local P = CFG.Pull
 	for index, arm in state.arms do
 		local before = world.Trunk.Rotation
 		local joint = world.Trunk * (parts[arm.names[1]].pivot - trunk.pivot)
-		local tap = MM.pulse((t * (0.55 + 0.5 * run) + 0.5 * index) % 1.6, 0.2, 0.5)
+		local upper, lower = Vector3.new(), Vector3.new()
+		for k in arm.names do
+			local d = FEEL[k]
+			local way = Vector3.new(d.X * arm.side, d.Y, d.Z).Unit * arm.long[k]
+			if k <= 3 then upper += way else lower += way end
+		end
+		local ground = root * CFrame.new(0, CFG.Floor - CFG.Hip, 0)
+		local spot = ground * (Vector3.new(joint.X + P.Wide * arm.side, 0, joint.Z - P.Ahead) + state.way * P.Lead)
+		local foot = arm.foot or spot
+		if arm.up then
+			arm.since += dt
+			local u = math.min(arm.since / arm.step, 1)
+			foot = arm.from:Lerp(spot, MM.smooth(u)) + Vector3.new(0, P.High * sin(pi * u), 0)
+			if u >= 1 then arm.up = false foot = spot end
+		elseif moving and (((state.stride + (if arm.side > 0 then 0.5 else 0) - CFG.Wave) % 1 < P.Swing and (foot - spot).Magnitude > 0.5) or (foot - spot).Magnitude > P.Most) then
+			arm.up, arm.since, arm.from = true, 0, foot
+			arm.step = math.clamp(P.Swing * 0.9 * CFG.Cycle / state.speed, CFG.StepLeast, CFG.StepMost)
+		end
+		local tap = MM.pulse((t * 0.55 + 0.5 * index) % 1.6, 0.25, 0.5) * (1 - pulls)
+		if not moving and not arm.up then -- at rest the tip feels the ground ahead, to and fro, and taps it
+			local feels = ground * Vector3.new(joint.X + (P.Wide + 0.5 * sin(t * 0.7 + index * 2)) * arm.side - 1.2 * near * sin(aside), 0.5 * tap, joint.Z - P.Feel - 0.35 * sin(t * 0.9 + index * 3))
+			foot = foot:Lerp(feels, 1 - math.exp(-P.Calm * dt))
+		end
+		arm.foot = foot
+		local to = root:PointToObjectSpace(foot) - joint
+		local l1, l2 = upper.Magnitude, lower.Magnitude
+		local far = math.clamp(to.Magnitude, math.abs(l1 - l2) + 0.3, l1 + l2 - 0.02)
+		local u = to.Unit
+		local out = Vector3.new(1.5 * arm.side, 0.9, -0.3)
+		out = (out - u * out:Dot(u)).Unit
+		local along = (l1 * l1 + far * far - l2 * l2) / (2 * far)
+		local elbow = u * along + out * math.sqrt(math.max(l1 * l1 - along * along, 0))
+		local first, second = MM.align(upper.Unit, elbow.Unit), MM.align(lower.Unit, (u * far - elbow).Unit)
 		for k, name in arm.names do
 			local d = FEEL[k]
-			local wave = CFrame.Angles(rad((1 + 0.9 * k) * (0.35 + 0.65 * run) * sin(t * 1.1 + state.stride * 2 * pi + index * pi - k * 0.5) + (if k > 3 then 7 * tap else 0)),
-				rad(arm.side * (2 + k) * (0.6 * sin(t * 0.7 + index * 2 - k * 0.45)) - 0.25 * math.deg(aside) * near), 0)
+			local wave = CFrame.Angles(rad((1 + 0.9 * k) * 0.35 * (1 - 0.8 * pulls) * sin(t * 1.1 + index * pi - k * 0.5)),
+				rad(arm.side * (2 + k) * (0.6 * (1 - pulls) * sin(t * 0.7 + index * 2 - k * 0.45)) - 0.25 * math.deg(aside) * near), 0)
 			local way = wave * Vector3.new(d.X * arm.side, d.Y, d.Z).Unit
+			way = (if k <= 3 then first else second) * way
 			local now = MM.align(before * arm.rest[k], way) * before
 			local own = before:Inverse() * now
 			if raise > 0 then own = own:Lerp(from[name], raise) now = before * own.Rotation end
 			local ends = joint + own.Position + now * (arm.rest[k] * arm.long[k])
 			local under = CFG.Floor - CFG.Hip - ends.Y
-			if under > 0 then -- it lies on the ground instead of in it
-				now = MM.align((ends - joint).Unit, (ends + Vector3.new(0, under, 0) - joint).Unit) * now
+			if under > 0 then -- it lies on the ground, forward, instead of in it
+				now = MM.align((ends - joint).Unit, (ends + Vector3.new(0, under, -under) - joint).Unit) * now
 				own = before:Inverse() * now
 				ends = joint + now * (arm.rest[k] * arm.long[k])
 			end

@@ -28,7 +28,7 @@ local function step(move, frame, look)
 		if last[name] and name ~= "Eye" then
 			local a = math.deg(math.abs((select(2, (last[name].Rotation:Inverse() * pose[name].Rotation):ToAxisAngle()))))
 			local kind = name:gsub("%d.*$", ""):gsub("Left", ""):gsub("Right", "")
-			if not worst[kind] or a > worst[kind][1] then worst[kind] = { a, at } end
+			if not worst[kind] or a > worst[kind][1] then worst[kind] = { a, at, name } end
 		end
 		last[name] = pose[name]
 	end
@@ -44,7 +44,7 @@ local function mark(text) table.insert(marks, string.format('[%d,"%s"]', #frames
 local pace, bend = 0, 0
 local function go(seconds, speed, turn, look)
 	for _ = 1, math.floor(seconds * 60 + 0.5) do
-		pace += (speed - pace) * (1 - math.exp(-7 * DT))
+		pace += (speed - pace) * (1 - math.exp(-(speed > pace and 14 or 26) * DT))
 		bend += (turn - bend) * (1 - math.exp(-6 * DT))
 		heading += bend * DT
 		pos += CFrame.Angles(0, heading, 0) * V(0, 0, -pace * DT)
@@ -55,13 +55,20 @@ local function stand(z, x) b.pos, b.head = V(x or 0, 3, z), pi b.root.CFrame = C
 local function attack(name, look) for f = 1, KM.Moves[name].frames + 8 do step(f <= KM.Moves[name].frames and name or nil, f, look()) end end
 local S = {
 	rest = function() go(9, 0, 0) end,
-	crawl = function() go(0.6, 0, 0) go(3, 5, 0) go(1.1, 0, 0) go(3.4, 6, 0) go(1.5, 0, 0) end,
-	turn = function() go(0.5, 0, 0) go(1.4, 5, 0) go(1.6, 5, 0.9) go(1.8, 5, -1) go(1.2, 4, 0) go(1.2, 0, 0) go(1.6, 0, 0.9) go(1, 0, 0) end,
-	notice = function() local who = stand(-13, 5) go(1.6, 5, 0, V(0, 0, 90)) go(4, 0, 0, who) end,
+	crawl = function() -- quick bursts that stop dead: { seconds, studs a second, radians a second }
+		go(0.6, 0, 0)
+		for _, b in ipairs({ { 0.75, 8.5, 0 }, { 0.4, 0, 0 }, { 0.5, 7.5, 0.25 }, { 0.22, 0, 0 }, { 1.05, 9, -0.12 }, { 0.75, 0, 0 }, { 0.45, 7, 0 }, { 0.25, 0, 0 }, { 0.9, 9, 0 }, { 1.3, 0, 0 }, { 0.8, 8.5, 0 }, { 1.1, 0, 0 } }) do go(b[1], b[2], b[3]) end
+	end,
+	slow = function() go(0.4, 0, 0) go(5, 4, 0) go(1, 0, 0) end,
+	turn = function() go(0.5, 0, 0) go(0.7, 7, 0) go(0.3, 0, 0) go(1.3, 6, 1.1) go(0.35, 0, 0) go(1.4, 6, -1.2) go(0.5, 0, 0) go(0.8, 8, 0) go(0.9, 0, 0) go(1.6, 0, 0.9) go(1, 0, 0) end,
+	notice = function() local who = stand(-13, 5) go(0.6, 7, 0, V(0, 0, 90)) go(0.25, 0, 0, V(0, 0, 90)) go(0.55, 7, 0, V(0, 0, 90)) go(4, 0, 0, who) end,
 	fight = function()
 		local who = stand(-15.7)
-		go(0.4, 0, 0, who) go(1.25, 5.5, 0, who) go(0.7, 0, 0, who)
-		for _, n in ipairs({ "Lash", "Sweep", "Embrace" }) do mark(n) attack(n, who) go(0.8, 0, 0, who) end
+		go(0.4, 0, 0, who) go(0.5, 7.5, 0, who) go(0.25, 0, 0, who) go(0.4, 7, 0, who) go(0.8, 0, 0, who)
+		for _, n in ipairs({ "Lash", "Sweep", "Embrace" }) do
+			if n == "Embrace" then who = stand(-16.7) end -- a step back, clear of its mouth
+			mark(n) attack(n, who) go(0.8, 0, 0, who)
+		end
 	end,
 }
 if ARGS[1] == "cost" then
@@ -75,7 +82,7 @@ if ARGS[1] == "cost" then
 end
 S[ARGS[1]]()
 if quiet then
-	local l = {} for k, x in pairs(worst) do table.insert(l, { x[1], string.format("%s %.1f (%.1f s)", k, x[1], x[2]) }) end
+	local l = {} for k, x in pairs(worst) do table.insert(l, { x[1], string.format("%s %.1f (%.2f s)", x[3], x[1], x[2]) }) end
 	table.sort(l, function(a, c) return a[1] > c[1] end) for i, x in ipairs(l) do l[i] = x[2] end
 	print("largest turn a frame: " .. table.concat(l, ", "))
 	print(string.format("a standing foot is off by at most %.2f studs", slip))
