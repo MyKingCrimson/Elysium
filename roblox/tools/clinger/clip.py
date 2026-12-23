@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""python3 clip.py SCENE.json GEO.json   How deep each part of the clinger goes into whoever is there and into the floor, and clingers into each other; worst first.
-Legs and feelers may go in by about their own thickness (they grip)."""
+"""python3 clip.py SCENE.json GEO.json [fed]   How deep each part of the clinger goes into whoever is there and into the floor, and clingers into each other; worst first.
+With `fed` GEO.json is the fed body and only its frames count. Legs and feelers may go in by about their own thickness (they grip)."""
 import json, sys
 import numpy as np
 d, g = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
@@ -21,7 +21,7 @@ def note(k, v, f):
 for f in range(0, len(d["frames"]), 2):
     F = np.array(d["frames"][f][:-3], float).reshape(-1, 7)
     for c in range(d["copies"]):
-        if d["show"][f][c] > 0: continue
+        if d["show"][f][c] > 0 or (d["fed"][f][c] > 0) != (sys.argv[3:] == ["fed"]): continue
         P = np.zeros_like(V)
         for b, name in enumerate(g["bones"]):
             row = F[15 + c * len(names) + names.index(name)]

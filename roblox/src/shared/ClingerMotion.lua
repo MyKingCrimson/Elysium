@@ -1,11 +1,12 @@
 --!strict
 -- Purpose: how the Clinger moves: resting, skittering, noticing, leaping, holding on, feeding, rolling up. Maths only.
 -- Dependencies: MotionMath.
--- Public: ClingerMotion.new(parts, seed) -> state; update(state, dt, input) -> pose, ball; leap(from, to, t) -> root; onBack(chest, hips) -> root, ground; carry(state, was, now); Leap.
+-- Public: ClingerMotion.new(parts, seed, fed) -> state; update(state, dt, input) -> pose, ball, fed; leap(from, to, t) -> root; onBack(chest, hips) -> root, ground; carry(state, was, now); Leap.
 --
 -- parts: name -> { parent, pivot, centre }, studs from the spot under its middle, forward -Z, up away from what it sits on.
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's Transform.
 -- ball: 0 while the unrolled body shows; above 0 the rolled one shows instead, this many times its size.
+-- fed: 0 while the thin body or ball shows; above 0 the fed ones show instead, 1 once the ball has swollen (it then lies Radius.Fed - Radius.Thin higher).
 -- Its feet stay where they are on whatever it stands on (`on`), and its three body parts lie along the surface (`ground`), round corners too.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 
@@ -21,7 +22,7 @@ export type Input = {
 	head: CFrame?, -- the head it feeds on, in its own axes: the feelers lie on the back of it
 	curl: boolean?, -- it rolls up
 	spin: number?, -- radians the ball has rolled
-	full: number?, -- 0 thin to 1 full
+	fed: boolean?, -- it has fed: the next time it rolls up, the fed ball takes over at once and swells on its way down
 	breath: number?, -- 0 to 1: the sleeper's breath; its own follows a beat later
 }
 
@@ -38,7 +39,8 @@ local CFG = {
 	Bend = 0.16, BendMax = 0.42, -- radians the front turns into a curve for each radian a second, the tail the other way
 	Roll = 0.035, -- radians it rocks as it runs
 	Feel = { 0.9, 2.6 }, -- seconds between two touches of a feeler
-	Fill = 0, -- studs the back stands higher when it is full; a fed body of its own comes from the models
+	FedFeet = { 0.98, 1.12, 1.15, 1.06, 0.91 }, -- studs from the middle line to each foot of the fed body, back to front
+	Swell = 0.45, -- seconds in which the ball swells from the thin one's size to its own
 	Curl = 0.2, Uncurl = 0.75, -- seconds
 	CurlTurn = 1.95, -- radians the front and the tail turn under
 	Ball = 0.78, BallFrom = 1.32, -- the ball takes over at this share of the curl, so many times its size, and draws tight
@@ -47,7 +49,8 @@ local CFG = {
 }
 -- seconds: it shrinks down, holds dead still, flies, and settles
 ClingerMotion.Leap = { Shrink = 0.26, Still = 0.62, Land = 1.04, Settled = 1.4, High = 1.1 }
-local LEAP = ClingerMotion.Leap
+ClingerMotion.Radius = { Thin = 0.48, Fed = 0.6 } -- studs, of the ball
+local LEAP, RADIUS = ClingerMotion.Leap, ClingerMotion.Radius
 
 local pi, sin, cos, exp = math.pi, math.sin, math.cos, math.exp
 local SIDES = { Left = -1, Right = 1 }
@@ -56,14 +59,24 @@ type Leg = { name: string, side: number, index: number, parent: string, hip: Vec
 type Feeler = { name: string, side: number, base: Vector3, tip: Vector3, nextAt: number, began: number, kind: number, yaw: any, pitch: any, lay: any }
 export type State = {
 	parts: { [string]: Part }, pose: { [string]: CFrame }, legs: { Leg }, feelers: { Feeler }, springs: { [string]: any },
-	t: number, seed: number, count: number, stride: number, last: CFrame?, speed: number, way: Vector3, turn: number, tidyAt: number, curl: number, alertFor: number, held: number, air: number,
+	t: number, seed: number, count: number, stride: number, last: CFrame?, speed: number, way: Vector3, turn: number, tidyAt: number, curl: number, alertFor: number, held: number, air: number, fed: number,
 }
 
-function ClingerMotion.new(parts: { [string]: Part }, seed: number?): State
+-- The fed body stands wider.
+local function widen(state: State)
+	for _, leg in state.legs do
+		local wide = CFG.FedFeet[leg.index]
+		leg.tip = Vector3.new(wide * leg.side, 0, leg.tip.Z)
+		leg.spot = Vector3.new((wide + 0.01) * leg.side, 0, leg.spot.Z)
+	end
+end
+
+-- `fed`: it has the fed body from the start.
+function ClingerMotion.new(parts: { [string]: Part }, seed: number?, fed: boolean?): State
 	local n = seed or 1
 	local state: State = {
 		parts = parts, pose = {}, legs = {}, feelers = {}, springs = {},
-		t = 20 * MM.chance(n), seed = n, count = 0, stride = 0, last = nil, speed = 0, way = Vector3.new(), turn = 0, tidyAt = 0, curl = 0, alertFor = 0, held = 0, air = 0,
+		t = 20 * MM.chance(n), seed = n, count = 0, stride = 0, last = nil, speed = 0, way = Vector3.new(), turn = 0, tidyAt = 0, curl = 0, alertFor = 0, held = 0, air = 0, fed = 0,
 	}
 	for name, part in parts do
 		state.pose[name] = CFrame.new()
@@ -87,6 +100,7 @@ function ClingerMotion.new(parts: { [string]: Part }, seed: number?): State
 		end
 	end
 	table.sort(state.legs, function(a, b) return a.name < b.name end) -- the same order everywhere
+	if fed then state.fed = 1 widen(state) end
 	return state
 end
 
@@ -257,7 +271,7 @@ local function feel(state: State, dt: number, input: Input, front: CFrame, groun
 	end
 end
 
-function ClingerMotion.update(state: State, dt: number, input: Input): ({ [string]: CFrame }, number)
+function ClingerMotion.update(state: State, dt: number, input: Input): ({ [string]: CFrame }, number, number)
 	state.t += dt
 	local t, mode, parts, pose = state.t, input.mode, state.parts, state.pose
 	local on, ground = input.on or CFrame.new(), input.ground or FLAT
@@ -284,8 +298,7 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local run = math.clamp(state.speed / 4, 0, 1)
 	local breath = 0.5 - 0.5 * cos(2 * pi * t / CFG.Breath)
 	if input.breath then breath = follow(state, "breath", input.breath, 2 / CFG.Later, dt) end
-	local full = input.full or 0
-	local arch = CFG.BreathHigh * breath * (1 - run) + CFG.Fill * full
+	local arch = CFG.BreathHigh * breath * (1 - run)
 	local low = if state.held > 0 then CFG.Grip else CFG.Low
 	local lift = follow(state, "lift", low + (CFG.Walk - low) * run, 12, dt)
 	local nose, rump, high, long, quick = 0, 0, 0, 0, 26
@@ -357,9 +370,15 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 
 	-- the ball takes over while everything is on the move
 	pose.Rolled = CFrame.Angles(input.spin or 0, 0, 0)
-	if state.curl < CFG.Ball then return pose, 0 end
+	if state.curl < CFG.Ball then return pose, 0, state.fed end
+	if state.fed == 0 and input.fed then widen(state) end
+	if state.fed > 0 or input.fed then state.fed = math.min(1, state.fed + dt / CFG.Swell) end
 	local tight = MM.smooth((state.curl - CFG.Ball) / (1 - CFG.Ball))
-	return pose, CFG.BallFrom + (1 - CFG.BallFrom) * tight
+	local size = CFG.BallFrom + (1 - CFG.BallFrom) * tight
+	if state.fed > 0 then local thin = RADIUS.Thin / RADIUS.Fed size *= thin + (1 - thin) * MM.smooth(state.fed) end
+	-- as it comes loose on the ground the ball gives upwards, not into the floor
+	if not input.curl then pose.Rolled += Vector3.new(0, math.max(0, size - 1) * (if state.fed > 0 then RADIUS.Fed else RADIUS.Thin), 0) end
+	return pose, size, state.fed
 end
 
 return ClingerMotion

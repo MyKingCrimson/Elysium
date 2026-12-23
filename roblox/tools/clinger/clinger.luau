@@ -12,7 +12,7 @@ local all = {} for name in pairs(parts) do table.insert(all, name) end table.sor
 local quiet = ARGS[#ARGS] == "check"
 
 local b = Body.new(nil) -- whoever it meets
-local frames, show, glow, marks, at = {}, {}, {}, {}, 0
+local frames, show, feds, glow, marks, at = {}, {}, {}, {}, {}, 0
 local worst, slip, reach, sink = {}, {}, {}, {}
 local function note(t, key, size) if not t[key] or size > t[key][1] then t[key] = { size, at } end end
 local function yaw(a) return CFrame.Angles(0, a, 0) end
@@ -21,12 +21,12 @@ local beasts = {}
 local function beast(seed, root) local o = { s = CM.new(parts, seed), root = root, last = {}, input = {} } table.insert(beasts, o) return o end
 local function record(pearl)
 	at += DT
-	local out, sizes = {}, {}
+	local out, sizes, fat = {}, {}, {}
 	local function put(cf) local w, x, y, z = QuatOf(cf) for _, n in ipairs({ cf.X, cf.Y, cf.Z, w, x, y, z }) do table.insert(out, string.format("%.5f", n)) end end
 	for _, key in ipairs(Body.ORDER) do put(b.parts[key].CFrame) end
 	for i, o in ipairs(beasts) do
 		o.input.root = o.root
-		local pose, ball = CM.update(o.s, DT, o.input)
+		local pose, ball, full = CM.update(o.s, DT, o.input)
 		local world = {}
 		for _, name in ipairs(names) do
 			local p = parts[name]
@@ -51,8 +51,10 @@ local function record(pearl)
 			for _, q in ipairs(n == "Front" and { V(0, 0.09, -0.97), V(0.6, 0.12, -0.7) } or n == "Tail" and { V(0, 0.09, 1.05), V(0.55, 0.12, 0.72) } or { V(0.7, 0.12, 0), V(0, 0.09, 0) }) do note(sink, n .. " under the floor", -(world[n] * (q - parts[n].pivot)).Y) end end end
 		o.world = world
 		table.insert(sizes, string.format("%.3f", ball))
+		table.insert(fat, string.format("%.2f", full))
 	end
 	table.insert(show, "[" .. table.concat(sizes, ",") .. "]")
+	table.insert(feds, "[" .. table.concat(fat, ",") .. "]")
 	local g = pearl or { 0, V() }
 	table.insert(glow, string.format("[%.3f,%.3f,%.3f,%.3f,%.3f]", g[1], g[2].X, g[2].Y, g[2].Z, g[3] or 0))
 	for _ = 1, 3 do table.insert(out, "0") end
@@ -133,7 +135,7 @@ local function thrown(from, vel, spin)
 	return o
 end
 
-local ROLLED = { fight = 16.210, letgo = 6.312 } -- radians each ball rolls in all (printed by check), so it ends the right way up
+local ROLLED = { fight = 16.210, letgo = 5.533 } -- radians each ball rolls in all (printed by check), so it ends the right way up
 local SCENES = {}
 function SCENES.rest()
 	away()
@@ -320,7 +322,7 @@ function SCENES.feed()
 	for _ = 1, 240 do dream(DT) hold(o, "feeding") o.input.root = o.root CM.update(o.s, DT, o.input) end
 	run(13, function(t)
 		dream(DT)
-		o.input.breath, o.input.full = sleep.breath, MM.between(t, 1, 12)
+		o.input.breath = sleep.breath
 		hold(o, "feeding")
 		return fed(o, t)
 	end)
@@ -328,7 +330,6 @@ end
 function SCENES.letgo()
 	asleep()
 	local o = beast(7, CFrame.new())
-	o.input.full = 1
 	for _ = 1, 240 do dream(DT) hold(o, "feeding") o.input.root = o.root CM.update(o.s, DT, o.input) end
 	local ball
 	run(12, function(t)
@@ -337,15 +338,18 @@ function SCENES.letgo()
 		if t < 1.2 then hold(o, "feeding") elseif t < 2.2 then hold(o, "holding") -- the feelers come off first
 		elseif t < 6 then
 			if not ball then ball = thrown(o.root * CFrame.new(0, 0.5, 0), V(0, 2.5, 3.2), 0) ball.turn = o.root.Rotation ball.t, ball.rolled = 0, 0 end
-			o.input = { curl = true, full = 1 }
+			o.input = { curl = true, fed = true } -- it has fed: the fed ball takes over in the tumble and swells on the way down
 			ball.t += DT
 			local p = ball.step()
 			if p.Y <= 0.501 then ball.v = V(0, ball.v.Y, ball.v.Z * math.exp(-1.3 * DT)) end
-			ball.rolled += ball.v.Z / 0.5 * DT
+			local wide = (CM.Radius.Fed - CM.Radius.Thin) * MM.smooth(o.s.fed) -- so much higher the bigger ball lies
+			ball.rolled += ball.v.Z / (0.5 + wide) * DT
 			local turn = CFrame.fromAxisAngle(V(1, 0, 0), ball.rolled - ROLLED.letgo) * yaw(pi)
-			o.root = CFrame.new(p) * ball.turn:Lerp(turn, MM.between(ball.t, 0, 0.35)) * CFrame.new(0, -0.5, 0)
+			o.root = CFrame.new(p + V(0, wide, 0)) * ball.turn:Lerp(turn, MM.between(ball.t, 0, 0.35)) * CFrame.new(0, -0.5, 0)
 		else
-			o.input = { full = 1 }
+			o.input = {}
+			local flat = o.root.Position
+			if flat.Y > 0 then o.root += V(0, -math.min(flat.Y, 0.35 * DT), 0) end -- it unrolls down onto its feet
 			if not o.steps then course(o, { { 1.3, 1.6, 0.4, 0.3 }, { 0.5, 6, 0.95, -0.5 }, { 0.3, 9, 1.2, 0.3 } }) end
 			go(o)
 		end
@@ -372,4 +376,4 @@ if quiet then
 end
 local n, p = {}, {}
 for _, name in ipairs(names) do table.insert(n, '"' .. name .. '"') local q = parts[name].pivot table.insert(p, string.format('"%s":[%g,%g,%g]', name, q.X, q.Y, q.Z)) end
-print('{"model":"Clinger","men":1,"halo":0.9,"copies":' .. #beasts .. ',"names":[' .. table.concat(n, ",") .. '],"pivots":{' .. table.concat(p, ",") .. '},"marks":[' .. table.concat(marks, ",") .. '],"show":[' .. table.concat(show, ",") .. '],"glow":[' .. table.concat(glow, ",") .. '],"frames":[' .. table.concat(frames, ",") .. "]}")
+print('{"model":"Clinger","men":1,"halo":0.9,"copies":' .. #beasts .. ',"names":[' .. table.concat(n, ",") .. '],"pivots":{' .. table.concat(p, ",") .. '},"marks":[' .. table.concat(marks, ",") .. '],"show":[' .. table.concat(show, ",") .. '],"fed":[' .. table.concat(feds, ",") .. '],"glow":[' .. table.concat(glow, ",") .. '],"frames":[' .. table.concat(frames, ",") .. "]}")
