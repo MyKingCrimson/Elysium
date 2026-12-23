@@ -45,9 +45,9 @@ PETALS = {
     # a glade-warden's skirt: the two front petals frame the legs, the points fall lower toward the back and lowest on the left
     "LeafPetals": Skirt(5, (
         Petal(56, 1.14, 1.66, 0.46, 0.00, MOSS, "#C9DBBE"),
-        Petal(118, 1.30, 2.24, 0.54, 0.06, SAGE, "#F1F6E8"),
-        Petal(180, 1.30, 2.30, 0.42, 0.00, MOSS, "#C9DBBE"),
-        Petal(-118, 1.30, 2.02, 0.54, 0.06, SAGE, "#F1F6E8"),
+        Petal(118, 1.30, 1.96, 0.54, 0.06, SAGE, "#F1F6E8"),
+        Petal(180, 1.30, 2.00, 0.42, 0.00, MOSS, "#C9DBBE"),
+        Petal(-118, 1.30, 1.84, 0.54, 0.06, SAGE, "#F1F6E8"),
         Petal(-56, 1.14, 1.40, 0.46, 0.00, MOSS, "#C9DBBE"),
     )),
 }

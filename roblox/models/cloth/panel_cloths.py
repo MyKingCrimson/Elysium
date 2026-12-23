@@ -61,15 +61,15 @@ PANELS = {
     # Iron, village smith: a long split work apron with iron plates riveted on, short flaps behind
     "SmithApron": Cloth(5, (*pair(lo=2, hi=78, left=1.95, right=1.70, grow=1.12, flare=0.26, look="plated", dye="#6A4A34", thread="#8C8882"), *pair(lo=80, hi=178, left=1.05, right=1.05, grow=1.14, flare=0.26, look="hide", dye="#6A4A34", thread="#B08A5E"))),
     # Cold Iron, sentinel of the snow line: a heavy coat to the ankle, open in front, fur along every edge
-    "SentinelCoat": Cloth(6, (*pair(lo=34, hi=104, left=2.32, right=2.36, grow=1.30, flare=0.50, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04), *pair(lo=104, hi=179, left=2.36, right=2.42, grow=1.34, flare=0.62, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04))),
+    "SentinelCoat": Cloth(6, (*pair(lo=34, hi=104, left=1.86, right=1.90, grow=1.30, flare=0.50, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04), *pair(lo=104, hi=179, left=1.90, right=1.96, grow=1.34, flare=0.62, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04))),
     # Crimson, duellist: a short fitted coat, longer behind, cut into two swallow points
     "DuellistCoat": Cloth(4, (*pair(lo=16, hi=88, left=0.78, right=1.08, grow=1.06, flare=0.12, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=90, hi=179, left=1.10, right=1.38, grow=1.08, flare=0.24, look="piped", dye="#3A2A2E", thread="#A8323A"))),
     # Silver, night watcher: a long narrow coat with no sleeves, split before and behind, stars toward the hem
-    "NightCoat": Cloth(6, (*pair(lo=7, hi=88, left=2.24, right=2.28, grow=1.05, flare=0.20, look="stars", dye="#2A2E42", thread="#D6DCEA"), *pair(lo=90, hi=179, left=2.28, right=2.34, grow=1.07, flare=0.26, look="stars", dye="#2A2E42", thread="#D6DCEA"))),
+    "NightCoat": Cloth(6, (*pair(lo=7, hi=88, left=1.84, right=1.88, grow=1.05, flare=0.20, look="stars", dye="#2A2E42", thread="#D6DCEA"), *pair(lo=90, hi=179, left=1.88, right=1.94, grow=1.07, flare=0.26, look="stars", dye="#2A2E42", thread="#D6DCEA"))),
     # Gold, temple champion: two long pleated panels, one before and one behind, the legs free beside them
-    "TemplePleats": Cloth(6, (Panel(-27, 27, 2.10, 2.10, grow=1.12, flare=0.34, cols=3, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=7, depth=0.045), Panel(147, 213, 2.24, 2.24, grow=1.20, flare=0.36, cols=3, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=8, depth=0.045))),
+    "TemplePleats": Cloth(6, (Panel(-27, 27, 1.94, 1.94, grow=1.12, flare=0.34, cols=3, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=7, depth=0.045), Panel(147, 213, 1.98, 1.98, grow=1.20, flare=0.36, cols=3, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=8, depth=0.045))),
     # Platinum, officer of the court: a tailcoat, nothing before the thighs, two long tails sweeping out behind
-    "CourtTails": Cloth(6, (*pair(lo=62, hi=112, left=0.50, right=1.05, grow=1.05, flare=0.22, look="scaled", dye="#5E4064", thread="#D8D4D0"), *pair(lo=113, hi=179, left=1.45, right=2.16, grow=1.02, flare=0.72, look="scaled", dye="#5E4064", thread="#D8D4D0"))),
+    "CourtTails": Cloth(6, (*pair(lo=62, hi=112, left=0.50, right=1.05, grow=1.05, flare=0.22, look="scaled", dye="#5E4064", thread="#D8D4D0"), *pair(lo=113, hi=179, left=1.45, right=2.00, grow=1.02, flare=0.72, look="scaled", dye="#5E4064", thread="#D8D4D0"))),
     # Obsidian, walker of the glass desert: one wrap closed over the right hip, falling long on the left, shards sewn along its edge
     "GlassWrap": Cloth(5, (Panel(-62, 26, 0.55, 1.25, grow=1.10, flare=0.24, out=0.05, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(26, 112, 1.25, 2.02, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(112, 200, 2.02, 1.10, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03))),
 }
