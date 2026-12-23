@@ -125,23 +125,50 @@ def joint(tone, z, r=0.46):
 
 def lining(tone, z=-0.527):
     """Closes the end of a sleeve or a trouser leg with cloth, so a bent wrist shows the inside of the coat and no bare gap."""
-    return limb("Lining", [(z + 0.12, 0.512, 0.512), (z, 0.512, 0.512), (z - 0.006, 0.004, 0.004)], FULL, 14, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="", flip=False)
+    return limb("Lining", [(z + 0.12, 0.512, 0.512), (z, 0.512, 0.512), (z - 0.006, 0.004, 0.004)], FULL, 14, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="", flip=True)
 
 
 WRIST = 0.135  # height of the hinge over the middle of the hand
 
 
-def wrist(tone, r=0.49):
+def wrist(tone, r=0.54):
     """The same for a wrist, worn by the glove: its top closes over the hand and a drum round the hinge runs up into the sleeve,
-    so a bent hand shows leather all the way, neither skin nor an open box."""
+    so a bent hand shows leather all the way, neither skin nor an open box. The forearm under it is a square block of half-width
+    0.5 that turns about the hinge: the drum must be wider than its corners, or they come out in a hard bend (attacks: 60 degrees)."""
     seat = limb("WristSeat", [(0.085, 0.555, 0.555), (0.165, 0.555, 0.555), (0.172, 0.44, 0.44)], FULL, 7, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="")
     turn = [6, 30, 52, 72, 90]
     pulled = lambda c: 0.012 * np.sin(c.y * 19 + 1.3 * np.sin(c.x * 3.0)) * smooth(0.04, 0.12, c.y) * smooth(1.02, 0.84, c.v)  # soft creases across the bend
-    drum = limb("Wrist", [(WRIST + r * math.sin(math.radians(a)), 0.475, max(r * math.cos(math.radians(a)), 0.0006)) for a in turn], FULL, 14, us=[-180, -140, -118, -90, -62, -40, 0, 40, 62, 90, 118, 140, 180], vs=5, tone=tone, rims="", relief=pulled)
+    drum = limb("Wrist", [(WRIST + r * math.sin(math.radians(a)), 0.525, max(r * math.cos(math.radians(a)), 0.0006)) for a in turn], FULL, 14, us=[-180, -140, -118, -90, -62, -40, 0, 40, 62, 90, 118, 140, 180], vs=5, tone=tone, rims="", relief=pulled)
     return [seat, drum]
 
 
 CUFF_RISE = 0.56  # how far a cuff climbs when it moves from the glove's space into the forearm's
+
+
+COAT_PARTS = ("Jack", "Coat", "CoatCollar", "CoatWaist", "Waist")  # the coat itself lies under the skirt and stays where it is
+
+
+def _swung(p):
+    down = np.clip(-0.93 - p[..., 2], 0.0, 0.55)
+    behind, side = smooth(-0.35, 0.15, p[..., 1]), smooth(0.45, 0.95, np.abs(p[..., 0]))
+    edge = side * smooth(-0.84, -0.97, p[..., 2])
+    return p + np.stack([np.sign(p[..., 0]) * (0.62 * down * side + 0.09 * edge), ((0.46 + 0.14 * side) * down + 0.05 * edge) * behind, 0 * down], -1)
+
+
+def swinging(builders, drapes):
+    """Over an arming skirt, whatever hangs from the belt swings out, most of all behind where the skirt opens: else the cloth
+    cuts through the plates' lower edges."""
+    def torso(build):
+        parts = K._list([build()])
+        for part in parts:
+            if part.name not in COAT_PARTS:
+                part.moves.append(_swung)
+        return parts
+
+    def skirted(metal):
+        return any(kind.startswith("ArmingSkirt") for kind, _ in drapes.get(metal, ()))
+
+    return {metal: {name: partial(torso, build) if name == "Torso" and skirted(metal) else build for name, build in pieces.items()} for metal, pieces in builders.items()}
 
 
 def wristed(builders, names=("Cuff", "Bind")):
@@ -157,7 +184,12 @@ def wristed(builders, names=("Cuff", "Bind")):
         return parts + wrist(next(part for part in parts if part.name in ("Glove", "Hand")).tone)
 
     def sleeved(bracer, glove):
-        return K._list([bracer(), [_climbed(part, CUFF_RISE) for part in cuffs_of(glove)]])
+        parts = K._list([bracer()])
+        hand = next((part for part in K._list([glove()]) if part.name in ("Glove", "Hand")), None)
+        for part in parts:
+            if part.name == "Lining" and hand:  # in a hard bend the square end of the forearm comes out through the fist
+                part.tone = hand.tone
+        return parts + [_climbed(part, CUFF_RISE) for part in cuffs_of(glove)]
 
     out = {}
     for metal, pieces in builders.items():
@@ -167,7 +199,7 @@ def wristed(builders, names=("Cuff", "Bind")):
                 out[metal][name] = partial(kept, pieces[name])
         for name in ("Bracer", "BracerL"):
             glove = pieces.get(name.replace("Bracer", "Glove"), pieces.get("Glove"))
-            if name in pieces and glove and cuffs_of(glove):
+            if name in pieces and glove:
                 out[metal][name] = partial(sleeved, pieces[name], glove)
     return out
 
@@ -352,7 +384,7 @@ def steel_torso():
             return border(c, 0.05, 0.026, 0.015)[0] + flutes(a, 0.36, 0.014) * smooth(0.09, 0.14, c.e) + rivets(c.x, c.y, [(0, c.height - 0.09)], 0.025, 0.02)
         parts.append(panel(f"Tasset{s}", (s * 0.50, -0.845, 0), [(-1.62, 0.14, -0.075), (-1.44, 0.29, -0.07), (-1.22, 0.33, -0.045), (-1.04, 0.31, 0.0)], ST, us=5, bow=0.05, keel=0.07, relief=tasset,
                            low=lambda t: 0.09 * np.abs(t), high=lambda t: -0.03 * np.abs(t), layers=gilded("bts", 0.05, lambda c, h: [(c.gilt, GILT)]), back=True, thick=0.035))
-        parts.append(ribbon(f"Hanger{s}", [(s * 0.50, -0.925, -1.12), (s * 0.50, -0.890, -0.92), (s * 0.50, -0.790, -0.74)], 0.09, HIDE, across=(1, 0, 0), vs=2, thick=0.02, flip=False))
+        parts.append(ribbon(f"Hanger{s}", [(s * 0.50, -0.925, -1.12), (s * 0.50, -0.890, -0.92), (s * 0.50, -0.790, -0.74)], 0.09, HIDE, across=(1, 0, 0), vs=2, thick=0.02, flip=True))
     # the brass wreath is the cape's collar: two flat sprays of laurel from clasp to clasp
     for s in (-1, 1):
         stem = lambda k, s=s: np.array([s * (0.70 - 0.64 * k), 0.615 + 0.012 * math.sin(math.pi * k), 0.70 - 0.10 * math.sin(math.pi / 2 * k)])
@@ -370,7 +402,7 @@ def steel_torso():
 
 
 def steel_pauldron(left=False):
-    rows = [(0.10, 0.70, 0.70), (0.30, 0.735, 0.725), (0.50, 0.715, 0.70), (0.68, 0.59, 0.585), (0.80, 0.38, 0.38), (0.86, 0.02, 0.02)]
+    rows = [(0.10, 0.70, 0.70), (0.30, 0.735, 0.725), (0.50, 0.715, 0.70), (0.68, 0.59, 0.585), (0.80, 0.38, 0.38), (0.86, 0.003, 0.003)]
     inner = lambda th: 0.53 * window(th, -90, 38, 24)
     angles = [-180, -150, -128, -108, -90, -72, -52, -30, 0, 30, 52, 72, 90, 108, 128, 150, 180]
 
@@ -436,7 +468,7 @@ def steel_glove():
         fingers = groove(np.abs((side + 0.25) % 0.26 - 0.13), 0.02, 0.022) * smooth(-0.02, -0.05, z)
         knuckle = rivets((side + 0.38) % 0.26 - 0.13, z, [(0, -0.015)], 0.055, 0.035) * (np.abs(side) < 0.5)
         return step * smooth(0.03, 0.0, z) + fingers + knuckle
-    parts.append(limb("Hand", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.08, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=ST_DEEP, relief=hand, rims="",
+    parts.append(limb("Hand", [(-0.205, 0.003, 0.003), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.08, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=ST_DEEP, relief=hand, rims="",
                       layers=lambda c, h: [(smooth(0.058, 0.05, np.hypot((np.where(near(heading(c), 90) < 50, c.P[..., 1], 9.0) + 0.38) % 0.26 - 0.13, c.P[..., 2] + 0.015)) * (near(heading(c), 90) < 42), GILT)]))
     return parts
 
@@ -653,7 +685,7 @@ def copper_torso():
             return spin(c)
         parts.append(disc(f"RollEnd{s}", (s * 0.72, 0.84, -0.66), (s, 0, 0), 0.19, [(1, 0), (0.6, 0.012), (0, 0.016)], WOOL, 10, relief=end))
         ring = [(s * 0.42, 0.85 + 0.211 * math.cos(t), -0.66 + 0.211 * math.sin(t)) for t in np.linspace(math.pi * 1.02, -math.pi * 0.98, 11)]
-        parts.append(ribbon(f"RollStrap{s}", ring, 0.085, HIDE, across=(1, 0, 0), us=11, vs=2, rims="", relief=lambda c: groove(c.eb - 0.012, 0.007, 0.005) + groove(c.et - 0.012, 0.007, 0.005)))
+        parts.append(ribbon(f"RollStrap{s}", ring, 0.085, HIDE, across=(1, 0, 0), us=11, vs=2, rims="", flip=True, relief=lambda c: groove(c.eb - 0.012, 0.007, 0.005) + groove(c.et - 0.012, 0.007, 0.005)))
     parts.append(disc("GemRim", (0, -0.885, 0.103), (0, -1, 0.02), 0.115, [(1, -0.02), (1, 0.03), (0.72, 0.045), (0, 0.02)], WIRE, 10))
     parts.append(disc("Gem", (0, -0.895, 0.103), (0, -1, 0.02), 0.082, [(1, 0.03), (0.7, 0.06), (0, 0.065)], GEM, 8))
     return parts
@@ -694,7 +726,7 @@ def fingers(c, height=0.022):
 
 
 def copper_glove():
-    parts = [limb("Glove", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=TAN, rims="", relief=lambda c: fingers(c) + groove(c.P[..., 2] - 0.05, 0.010, 0.007))]
+    parts = [limb("Glove", [(-0.205, 0.003, 0.003), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=TAN, rims="", relief=lambda c: fingers(c) + groove(c.P[..., 2] - 0.05, 0.010, 0.007))]
     parts.append(limb("Cuff", [(0.04, 0.60, 0.60), (0.16, 0.63, 0.63), (0.28, 0.69, 0.69)], FULL, 5, us=BOX, vs=3, tone=CU, relief=lambda c: beaten(c, 91) + border(c, 0.04, 0.024, 0.015, "tb")[0], rims="t", back=True, thick=0.035, layers=wired("tb", 0.04)))
     parts.append(bowl("Hand", (0.565, 0.0, 0.0), (1, 0, 0), 0.20, 0.09, (0.6,), 0, segs=12, seed=93, boss=0.3))
     return parts
@@ -897,7 +929,7 @@ def obsidian_torso():
     parts.append(disc("Gem", (0, -0.775, 0.28), (0, -1, 0.0), 0.09, [(1, 0.03), (0.62, 0.085), (0, 0.095)], GEM, 6))
     # the traveller's gourd, corded to the belt over the left hip
     gx, gy = -0.60, -0.97
-    parts.append(limb("Gourd", [(-1.42, 0.02, 0.02), (-1.40, 0.10, 0.10), (-1.27, 0.165, 0.165), (-1.13, 0.12, 0.12), (-1.06, 0.065, 0.065), (-0.98, 0.09, 0.09), (-0.91, 0.05, 0.05), (-0.85, 0.035, 0.035), (-0.845, 0.004, 0.004)], FULL, 2, at=(gx, gy), us=9, vs=9, tone=GOURD, rims=""))
+    parts.append(limb("Gourd", [(-1.42, 0.003, 0.003), (-1.40, 0.10, 0.10), (-1.27, 0.165, 0.165), (-1.13, 0.12, 0.12), (-1.06, 0.065, 0.065), (-0.98, 0.09, 0.09), (-0.91, 0.05, 0.05), (-0.85, 0.035, 0.035), (-0.845, 0.004, 0.004)], FULL, 2, at=(gx, gy), us=9, vs=9, tone=GOURD, rims=""))
     parts.append(limb("GourdCord", [(-1.085, 0.082, 0.082), (-1.06, 0.088, 0.088), (-1.035, 0.080, 0.080)], FULL, 2, at=(gx, gy), us=9, vs=3, tone=CORD, rims="", relief=lambda c: roped(c.y - c.height / 2, c.x, 0.03, 0.012, 0.05)))
     parts.append(roll("GourdLoop", [(gx + 0.07, gy, -1.05), (gx + 0.085, gy + 0.05, -0.86), (gx + 0.05, gy + 0.12, -0.70)], 0.018, CORD, sides=5))
     return parts
@@ -916,7 +948,7 @@ def obsidian_pauldron(left=False):
     # one flat cord crosses the shoulder from back to front and is tied there, its ends hanging
     wind = lambda c: roped(c.y - c.height / 2, c.x, 0.11, 0.024, 0.10) + groove(c.y - c.height / 2, 0.012, 0.012)
     over = [(0.10, 0.85, 0.12), (0.09, 0.835, 0.42), (0.07, 0.74, 0.63), (0.05, 0.61, 0.77), (0.03, 0.30, 0.895), (0.0, 0.0, 0.92), (-0.02, -0.30, 0.895), (-0.04, -0.61, 0.77), (-0.05, -0.74, 0.63), (-0.05, -0.845, 0.42), (-0.05, -0.865, 0.30)]
-    parts.append(ribbon("Tie", over, 0.12, CORD, across=(1, 0, 0), us=None, bow=0.02, vs=3, thick=0.03, rims="bt", relief=wind, flip=True))
+    parts.append(ribbon("Tie", over, 0.12, CORD, across=(1, 0, 0), us=None, bow=0.02, vs=3, thick=0.03, rims="bt", relief=wind))
     parts.append(disc("Knot", (-0.05, -0.875, 0.28), (0, -1, 0.1), 0.095, [(1, -0.03), (0.85, 0.045), (0, 0.06)], CORD, 8, relief=lambda c: roped(c.x, c.y, 0.06, 0.012, 0.05)))
     for s, end in ((-1, (-0.17, -0.90, -0.02)), (1, (0.06, -0.90, -0.07))):
         parts.append(ribbon(f"TieEnd{s}", [(-0.05 + 0.02 * s, -0.885, 0.26), ((end[0] - 0.05) / 2 + 0.03 * s, -0.915, 0.10), end], 0.075, CORD, across=(1, 0, 0), us=3, vs=2, back=True, thick=0.02, rims="b", relief=lambda c: roped(c.y - c.height / 2, c.x, 0.06, 0.014, 0.08), flip=True))
@@ -934,7 +966,7 @@ def obsidian_bracer():
 
 
 def obsidian_glove():
-    parts = [limb("Glove", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.12, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=PITCH, rims="", relief=fingers)]
+    parts = [limb("Glove", [(-0.205, 0.003, 0.003), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.12, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=PITCH, rims="", relief=fingers)]
     parts.append(slab("Back", [(0.17, 0.57, 0.57), (0.0, 0.58, 0.58), (-0.17, 0.575, 0.575)], 90, 0.92, 481, n=6, thick=0.055, lift=0.01, point=1.4))
     parts.append(lashed("Bind", [(0.08, 0.61, 0.61), (0.14, 0.625, 0.625), (0.20, 0.61, 0.61)], FULL, 5))
     return parts
@@ -979,7 +1011,7 @@ PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Pauld
 DRAPES = {"Copper": [("ArmingSkirt", "#C08E48"), ("ArmCloak", "#83C4AE")], "Obsidian": [("ArmingSkirtLong", "#6B696B"), ("ArmCloakTorn", "#6B696B")],
           "Steel": [("FoldedCape", "#2A3C66"), ("ArmingSkirtVine", "#4E6CB8"), ("FoldedTabard", "#2A3C66"), ("ArmCloakGilt", "#FFFFFF")]}
 
-ITEMS = {metal + piece: build for metal, pieces in wristed(BUILDERS).items()  # BUILDERS itself keeps the cuffs on the gloves: the second cuts pick from it
+ITEMS = {metal + piece: build for metal, pieces in swinging(wristed(BUILDERS), DRAPES).items()  # BUILDERS itself keeps the cuffs on the gloves: the second cuts pick from it
          for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}
 HINGES = {"SteelHelm": hinge(0.10), "ObsidianHelm": hinge(0.18)}

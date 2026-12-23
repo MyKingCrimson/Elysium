@@ -18,6 +18,7 @@ local ClothData = {
 		-- Bare: blocks that ignore the armour on them and grow by this many studs (a cloth that hangs from under a shoulder cap).
 		-- Grow: blocks that keep their armour and stand off by this many studs before and behind instead of BlockMargin (the sides stay close).
 		-- Open: its front is open and parts for a knee.
+		-- Lean: it hangs on an arm and follows it at most this many degrees away from the body's own down.
 		-- Over: a cloth kind worn under this one on the same body; this one is kept outside it.
 		Cape = { Mesh = "Cape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CoatSkirt",
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
@@ -56,6 +57,16 @@ local ClothData = {
 		LadyGown = { Mesh = "LadyGown", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		-- Skirts short in front and long behind, open over the shins.
+		GownSkirt = { Mesh = "GownSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		SweptSkirt = { Mesh = "SweptSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		FinTrain = { Mesh = "FinTrain", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- The long arming skirt with the road's coins along its hem (the Viatic Pilgrim); its map has its own colours, so it is worn untinted.
 		ArmingSkirtCoins = { Mesh = "ArmingSkirtCoins", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
@@ -78,17 +89,17 @@ local ClothData = {
 		FoldedTabard = { Mesh = "FoldedTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The cloak over the left arm: pinned under the shoulder cap, so it falls back over the shoulder when the arm goes up.
-		ArmCloak = { Mesh = "ArmCloak", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
+		ArmCloak = { Mesh = "ArmCloak", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
-		ArmCloakTorn = { Mesh = "ArmCloakTorn", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
+		ArmCloakTorn = { Mesh = "ArmCloakTorn", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
-		ArmCloakGilt = { Mesh = "ArmCloakGilt", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
+		ArmCloakGilt = { Mesh = "ArmCloakGilt", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
 		-- Hung on anything by ClothWear.attachTo (saddles, banners): no Anchor name, the caller gives the part, the place and
 		-- the parts that push the cloth away. Outward "Side" = the cloth stays on the outer side of where it hangs.
 		SaddleDrape = { Mesh = "SaddleDrape", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "Side" },
 		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None", Thin = true },
-	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean?, Hold: number?, Open: boolean? } },
+	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean?, Hold: number?, Lean: number?, Open: boolean? } },
 	OutwardAttribute = "ClothOutward", -- Vector3 on a hung cloth: the outer side, in its anchor part's space
 	AnchorName = "ClothAnchor", -- ObjectValue under a hung cloth: the part it hangs from
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
@@ -135,6 +146,7 @@ local ClothData = {
 	BlockMargin = 0.15, -- studs a block is larger than its limb all round
 	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
 	LiftTime = 0.03, -- seconds in which a limb lifts it
+	LimbFollow = 10, -- how fast such a cloak follows its arm, per second
 	SinkStill = 0.1, SinkSpeed = 10, -- ...and when the wearer stands; the full SinkTime from this speed on (studs/s)
 	SinkTime = 0.8, -- seconds in which such a cloth sinks back most of the way after a limb has lifted it (a stride takes about 0.5, so in a run it stays out)
 	CornerLeast = 0.2, CornerTime = 0.05, -- studs a corner of a skirt always counts as pushed each way; seconds it takes to turn after the legs

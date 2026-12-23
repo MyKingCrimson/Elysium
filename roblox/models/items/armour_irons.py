@@ -66,7 +66,7 @@ def drawn(c, seed=3, size=0.15, lay=0.0):
 
 def iron_helm():
     """A banded pot under a broad brim, a barred iron face below it."""
-    rows = [(0.08, 0.69, 0.705), (0.32, 0.70, 0.715), (0.54, 0.655, 0.675), (0.70, 0.53, 0.55), (0.80, 0.30, 0.31), (0.84, 0.02, 0.02)]
+    rows = [(0.08, 0.69, 0.705), (0.32, 0.70, 0.715), (0.54, 0.655, 0.675), (0.70, 0.53, 0.55), (0.80, 0.30, 0.31), (0.84, 0.003, 0.003)]
 
     def pot(c):
         x, y = c.P[..., 0], c.P[..., 1]
@@ -106,7 +106,7 @@ def iron_torso():
                           relief=lambda c, i=i: drawn(c, 23 + i, 0.24, 90) + border(c, 0.036, 0.022, 0.014, "b")[0] + rivet4(c.es, c.y, [(0.085, c.height * 0.5)], 0.036, 0.026)))
     for s in (-1, 1):
         path = [(s * 0.80, -0.575, 0.74), (s * 0.60, -0.685, 0.58), (s * 0.30, -0.735, 0.36), (0, -0.755 - 0.012 * (s > 0), 0.14), (-s * 0.32, -0.725, -0.10), (-s * 0.62, -0.680, -0.30), (-s * 0.76, -0.635, -0.41)]
-        parts.append(ribbon(f"Saltire{s}", path[::s], 0.165, IR_BAND, across=(0.61, 0, -0.79 * s), us=9, bow=0.012, vs=3, thick=0.035, rims="btlr",
+        parts.append(ribbon(f"Saltire{s}", path[::s], 0.165, IR_BAND, across=(0.61, 0, -0.79 * s), us=9, bow=0.012, vs=3, thick=0.035, rims="btlr", flip=s < 0,
                             relief=lambda c: border(c, 0.022, 0.014, 0.008, "bt")[0] + rivet4((c.x + 0.14) % 0.28 - 0.14, c.y - c.height / 2, [(0, 0)], 0.034, 0.026)))
     parts.append(disc("GemRim", (0, -0.785, 0.14), (0, -1, 0), 0.20, [(1, -0.02), (1, 0.035), (0.78, 0.07), (0.56, 0.075), (0, 0.04)], IR_BAND, 4))
     parts.append(disc("Gem", (0, -0.825, 0.14), (0, -1, 0), 0.105, [(1, 0.02), (0.6, 0.055), (0, 0.06)], GEM, 4))
@@ -198,7 +198,7 @@ def iron_bracer():
 
 
 def iron_glove():
-    parts = [limb("Glove", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=STRAP, rims="", relief=lambda c: A.fingers(c) + groove(c.P[..., 2] - 0.05, 0.010, 0.007))]
+    parts = [limb("Glove", [(-0.205, 0.003, 0.003), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=STRAP, rims="", relief=lambda c: A.fingers(c) + groove(c.P[..., 2] - 0.05, 0.010, 0.007))]
     parts.append(limb("Cuff", [(0.02, 0.60, 0.60), (0.16, 0.63, 0.63), (0.30, 0.69, 0.69)], FULL, 5, us=BOX, vs=3, tone=IR, rims="tb", back=True, thick=0.035, relief=lambda c: drawn(c, 71, 0.16) + border(c, 0.036, 0.02, 0.012, "t")[0] + rivet4((c.x + 0.2) % 0.4 - 0.2, c.y, [(0, 0.12)])))
     parts.append(limb("Back", [(-0.15, 0.585, 0.585), (0.02, 0.60, 0.60)], (56, 124), 6, us=[56, 62, 90, 118, 124], vs=2, tone=IR, rims="btlr", thick=0.035, relief=lambda c: drawn(c, 73, 0.14) + rivet4((c.x + 0.13) % 0.26 - 0.13, c.y - c.height / 2, [(0, 0)])))
     return parts
@@ -389,7 +389,7 @@ def coldiron_bracer():
 
 def coldiron_glove():
     parts = [cut(limb("Cuff", [(0.0, 0.61, 0.61), (0.28, 0.66, 0.66), (0.44, 0.73, 0.73)], FULL, 4.4, us=ARM8, vs=3, tone=CI, relief=lambda c: filed(c, 29, 90) + bevel(c, 0.045, 0.013, "tb"), rims="tb", back=True, thick=0.035, high=lambda th: 0.13 * np.clip(1 - near(th, 90) / 45, 0, 1)))]
-    parts.append(limb("Glove", [(-0.205, 0.02, 0.02), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=A.PITCH, rims="", relief=A.fingers))
+    parts.append(limb("Glove", [(-0.205, 0.003, 0.003), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.10, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=A.PITCH, rims="", relief=A.fingers))
     parts.append(cut(limb("Back", [(-0.16, 0.585, 0.585), (0.03, 0.60, 0.60)], (52, 128), 6, us=[52, 62, 90, 118, 128], vs=2, tone=CI_DEEP, rims="btlr", thick=0.035, relief=lambda c: filed(c, 31, 0) + bevel(c, 0.03, 0.010), bulge=lambda th, z: 0.03 * np.clip(1 - near(th, 90) / 28, 0, 1))))
     return parts
 

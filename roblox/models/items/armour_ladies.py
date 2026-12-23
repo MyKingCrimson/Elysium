@@ -103,7 +103,7 @@ def copper_torso():
     parts.append(Y.yoke(OCHRE))
     parts.append(Y.ring("Belt", -0.545, 0.165, 0.050, A.TAN, lip=0.0, rims="bt", relief=lambda c: groove(np.abs(c.y - c.height / 2) - 0.052, 0.010, 0.007) + 0.4 * A.beaten(c, 11), layers=thread(OCHRE)))
     parts.append(small_coil("Buckle", (0.06, -0.525, -0.465), (0, -1, 0), 0.115))
-    parts.append(limb("Pouch", [(-0.98, 0.10, 0.06), (-0.94, 0.155, 0.095), (-0.70, 0.150, 0.090), (-0.60, 0.115, 0.055), (-0.595, 0.01, 0.01)], FULL, 4, us=9, vs=5, at=(-0.52, -0.60), tone=A.TAN, rims="", relief=lambda c: groove(np.abs(c.P[..., 2] + 0.76) - 0.0, 0.012, 0.010)))
+    parts.append(limb("Pouch", [(-0.98, 0.10, 0.06), (-0.94, 0.155, 0.095), (-0.70, 0.150, 0.090), (-0.60, 0.115, 0.055), (-0.595, 0.003, 0.003)], FULL, 4, us=9, vs=5, at=(-0.52, -0.60), tone=A.TAN, rims="", relief=lambda c: groove(np.abs(c.P[..., 2] + 0.76) - 0.0, 0.012, 0.010)))
     # the long scarf, wound twice round the neck over the shoulders
     for i, (z, a, b, r) in enumerate(((0.70, 0.78, 0.565, 0.115), (0.80, 0.66, 0.545, 0.095))):
         ring_ = [(a * math.sin(t), -b * math.cos(t) + 0.02, z + 0.05 * math.sin(t + 1.5 * i) - 0.03 * math.cos(t)) for t in np.linspace(-math.pi, math.pi, 21)]

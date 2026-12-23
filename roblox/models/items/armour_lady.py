@@ -145,7 +145,7 @@ def pauldron():
     clear = lambda th: 0.30 * window(th, -90, 44, 24)  # the armpit stays open
     parts = [limb("Sleeve", [(-0.62, 0.478, 0.478), (0.0, 0.482, 0.482), (0.28, 0.482, 0.482)], FULL, 16, us=A.BOX, vs=4, tone=SATIN, rims="", layers=silk),
              limb("Lame", [(-0.17, 0.545, 0.542), (0.02, 0.538, 0.535), (0.16, 0.528, 0.524)], FULL, 9, us=A.BOX, vs=3, tone=SILVER, rims="b", back=True, thick=0.035, low=lambda th: point(0.15)(th) + 0.10 * window(th, -90, 44, 24), **fluted(18, "b")),
-             limb("Cap", [(0.04, 0.566, 0.562), (0.22, 0.566, 0.562), (0.43, 0.558, 0.554), (0.575, 0.525, 0.522), (0.655, 0.370, 0.370), (0.705, 0.02, 0.02)], FULL, 9.0, us=[-180, -155, -135, -115, -90, -65, -45, -25, 0, 25, 45, 65, 90, 115, 135, 155, 180], vs=6, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: point(0.12)(th) + clear(th), **fluted(15, "b", 0.022))]
+             limb("Cap", [(0.04, 0.566, 0.562), (0.22, 0.566, 0.562), (0.43, 0.558, 0.554), (0.575, 0.525, 0.522), (0.655, 0.370, 0.370), (0.705, 0.003, 0.003)], FULL, 9.0, us=[-180, -155, -135, -115, -90, -65, -45, -25, 0, 25, 45, 65, 90, 115, 135, 155, 180], vs=6, tone=BREAST, rims="b", back=True, thick=0.04, low=lambda th: point(0.12)(th) + clear(th), **fluted(15, "b", 0.022))]
     return parts + stone(STEEL, (0.576, 0, 0.33), (1, 0, 0.08), 0.060)
 
 
@@ -161,7 +161,7 @@ def bracer():
 
 def glove():
     kid = replace(STEEL.leather, base="#2A3454", light="#4C5C88", dark="#161C30")
-    return [limb("Glove", [(-0.186, 0.01, 0.01), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.505, 0.505), (0.16, 0.50, 0.50)], FULL, 20, us=A.BOX, vs=5, tone=kid, rims=""), A.wrist(kid)]
+    return [limb("Glove", [(-0.186, 0.003, 0.003), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.505, 0.505), (0.16, 0.50, 0.50)], FULL, 20, us=A.BOX, vs=5, tone=kid, rims=""), A.wrist(kid)]
 
 
 # ===================================================================================== legs

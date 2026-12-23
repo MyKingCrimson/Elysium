@@ -372,7 +372,7 @@ def crescent(name, tone, radius, gap, width, at, out=(0, -1, 0), **kw):
         r = radius + (v - 0.5) * 2 * lift(u) + 0.35 * width * (np.sin(math.pi * u) - 1)
         dome = 0.045 * (1 - (2 * v - 1) ** 2)
         return np.array(at, float) + side * (np.sin(t) * r)[..., None] + up * (np.cos(t) * r)[..., None] + o * dome[..., None]
-    return K.surface(name, base, np.linspace(0, 1, 15), 3, tone, rims="btlr", thick=0.04, **kw)
+    return K.surface(name, base, np.linspace(0, 1, 15), 3, tone, rims="btlr", thick=0.04, flip=True, **kw)
 
 
 def hat_silver(m):
@@ -896,5 +896,5 @@ for _metal, _smith in SMITHS.items():
     DRAPES[_metal + "Dex"] = [("ArmingSkirt", _skirt), ("ArmCloak", _cloak)]
     DRAPES[_metal + "Arcane"] = [("ArmingSkirtLong", _long), ("FoldedCape", _cape)]
 HINGES = {_metal + "ArcaneHelm": A.hinge(0.14) for _metal in SMITHS}
-_T = S.tables(BUILDERS)
+_T = S.tables(BUILDERS, DRAPES)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

@@ -1,4 +1,4 @@
--- Runs KeeperClient itself on stand-in bodies: poses, bones, the sleeper, hits, hit-stop, distance, streaming, clean-up.
+-- Runs KeeperClient itself on stand-in bodies: poses, the three details, the sleeper, hits, hit-stop, distance, streaming, clean-up.
 -- python3 run.py LUAU RIG.json client
 local ANIM, LAYERS, KM = require({ __mod = "WeaponAnims" }), require({ __mod = "CharacterLayers" }), require({ __mod = "KeeperMotion" })
 local T, level, sounds, live = 0, 3, 0, 0
@@ -45,6 +45,7 @@ function I.IsA(o, c) return o.ClassName == c or KIND[c] ~= nil and KIND[c][o.Cla
 function I.FindFirstChild(o, n) for _, k in o.kids do if k.Name == n then return k end end return nil end
 I.WaitForChild = I.FindFirstChild
 function I.FindFirstAncestorOfClass(o, c) local a = rawget(o, "Parent") while a and a.ClassName ~= c do a = rawget(a, "Parent") end return a end
+function I.FindFirstAncestorWhichIsA(o, c) local a = rawget(o, "Parent") while a and not a:IsA(c) do a = rawget(a, "Parent") end return a end
 function I.IsDescendantOf(o, x) local a = rawget(o, "Parent") while a and a ~= x do a = rawget(a, "Parent") end return a == x end
 function I.GetDescendants(o) local r = {} local function walk(x) for _, k in x.kids do table.insert(r, k) walk(k) end end walk(o) return r end
 function I.GetAttribute(o, n) return o.attrs[n] end
@@ -65,6 +66,8 @@ local services = {
 }
 game = { GetService = function(_, n) return services[n] end }
 task = { spawn = function(f, ...) f(...) end }
+local hour = 22
+MODS.WorldTime = function() return { clock = function() return hour end } end
 MODS.QualityService = function() return { GetLevel = function() return level end } end
 CACHE.ElysiumTheme = { Color = { Tide = Color3.fromRGB(143, 176, 214) } }
 MODS.AnimConfig = nil CACHE.AnimConfig = { Sounds = { SwingHeavy = { id = "x", volume = 1, speed = 1 } } }
@@ -82,13 +85,15 @@ local function keeper(x, z)
 		new("Motor6D", def[2], part, { C0 = b.joints[key].C0, C1 = b.joints[key].C1, Transform = CFrame.identity })
 	end
 	local m = new("Model", "FieldKeeper", rig)
-	for name, p in require({ __mod = "KeeperRig" }).Parts do
-		local part = new("MeshPart", name, m, { Color = Color3.fromRGB(200, 200, 200), Transparency = 0, CFrame = root.CFrame * CFrame.new(p.pivot) })
-		new("Motor6D", name, part, { Transform = CFrame.identity, C1 = CFrame.identity, Part1 = part })
-		if name == "Trunk" then
-			for row = 2, 7 do for _, side in { "Right", "Left", "Under" } do
-				new("Bone", "Swell" .. row .. side, part, { rest = CFrame.Angles(math.rad(90), 0, 0), Transform = CFrame.identity })
-			end end
+	m.attrs.MidFrom, m.attrs.FarFrom = 45, 90
+	for _, detail in { "Near", "Mid", "Far" } do
+		for _, kind in { "Body", "Eye" } do
+			local mesh = new("MeshPart", "FieldKeeper_" .. kind .. (detail == "Near" and "" or detail), m, { Color = Color3.fromRGB(200, 200, 200), Transparency = detail == "Near" and 0 or 1, CFrame = root.CFrame })
+			mesh.attrs.Detail = detail
+			for name in require({ __mod = "KeeperRig" }).Parts do
+				local own = name == "Eye" or string.match(name, "^Lid") ~= nil
+				if own == (kind == "Eye") or name == "Head" then new("Bone", name, mesh, { Transform = CFrame.identity }) end
+			end
 		end
 	end
 	table.insert(solve, function() -- the parts follow the joints, as Roblox does after the scripts
@@ -104,10 +109,10 @@ end
 local function run(seconds)
 	for _ = 1, math.floor(seconds * 60 + 0.5) do T += 1 / 60 frame:Fire(1 / 60) for _, f in solve do f() end end
 end
-local function motor(m, name) return m:FindFirstChild(name):FindFirstChild(name) end
-local function moved(m, name, seconds) -- how many of the frames changed this piece
-	local n, was = 0, motor(m, name).Transform
-	for _ = 1, seconds * 60 do run(1 / 60) local now = motor(m, name).Transform if now ~= was then n += 1 was = now end end
+local function motor(m, name, detail) return m:FindFirstChild("FieldKeeper_Body" .. (detail or "")):FindFirstChild(name) end
+local function moved(m, name, seconds, detail) -- how many of the frames changed this piece
+	local n, was = 0, motor(m, name, detail).Transform
+	for _ = 1, seconds * 60 do run(1 / 60) local now = motor(m, name, detail).Transform if now ~= was then n += 1 was = now end end
 	return n
 end
 
@@ -117,11 +122,11 @@ local base = live
 me.Character = new("Model", "Me", world) new("Part", "Head", me.Character, { CFrame = CFrame.new(2, 5, -8) })
 run(1)
 assert(moved(m, "Neck", 1) > 50, "close by: every frame")
--- the swallow: bones move sideways in the sleeper's axes although they rest turned a quarter
+-- the swallow
 local most, under = 0, 0
 for _ = 1, 900 do
 	run(1 / 60)
-	local r, u = m:FindFirstChild("Trunk"):FindFirstChild("Swell5Right").Transform, m:FindFirstChild("Trunk"):FindFirstChild("Swell5Under").Transform
+	local r, u = motor(m, "Swell5Right").Transform, motor(m, "Swell5Under").Transform
 	most, under = math.max(most, math.abs(r.X)), math.max(under, u.Position.Magnitude)
 end
 assert(most > 0.1 and under > 0.2, "swell")
@@ -163,7 +168,7 @@ for _, id in { "Lash", "Sweep", "Embrace" } do
 			off = math.max(off, d)
 		end
 	end
-	assert(sounds == before + 1, "one swing sound") print(string.format("%s: tip on screen within %.2f studs of the server's", id, off)) assert(off < 0.7)
+	assert(sounds == before + 1, "one swing sound") print(string.format("%s: tip on screen within %.2f studs of the server's", id, off)) assert(off < 0.8) -- half a frame of the fastest tip
 	run(3)
 end
 -- a blow that lands stops the striking arm for its frames, then it goes on where it was
@@ -186,20 +191,30 @@ level = 0 local slow = moved(m, "Neck", 2) level = 3
 local far, fm = keeper(0, -80) added:Fire(fm)
 local gone, gm = keeper(0, -200) added:Fire(gm)
 local behind, bm = keeper(0, 60) added:Fire(bm)
-local a, b, c = moved(fm, "Neck", 2), moved(gm, "Neck", 1), moved(bm, "Neck", 1)
+local a, b, c = moved(fm, "Neck", 2, "Far"), moved(gm, "Neck", 1), moved(bm, "Neck", 1)
 print(string.format("updates a second: near on Lowest %d, at 100 studs %d, at 220 studs %d, behind the camera %d", slow / 2, a / 2, b, c))
 assert(slow / 2 <= 31 and a / 2 <= 21 and a / 2 >= 15 and b == 0 and c == 0)
--- a piece streams out and comes back
-local arm = fm:FindFirstChild("ArmRight3") arm:take() run(0.5) I.put(arm, fm) run(0.5) assert(motor(fm, "ArmRight3").Transform ~= CFrame.identity)
+-- only the set for the distance shows and moves; both meshes of it share the head
+local function shows(m) local r = {} for _, d in { "", "Mid", "Far" } do if m:FindFirstChild("FieldKeeper_Body" .. d).Transparency < 1 then table.insert(r, d) end end return table.concat(r, "+") end
+assert(shows(m) == "" and m:FindFirstChild("FieldKeeper_Body").Transparency == 0 and shows(fm) == "Far" and moved(fm, "Neck", 1) == 0, "one set shows")
+assert(motor(m, "Head").Transform == m:FindFirstChild("FieldKeeper_Eye"):FindFirstChild("Head").Transform, "the head in both meshes")
+root.CFrame = CFrame.new(0, 3, -30) run(0.2) assert(shows(m) == "Mid") -- 50 studs from the camera
+root.CFrame = CFrame.new(0, 3, -22) run(0.2) assert(shows(m) == "Mid", "no flicker at the border")
+root.CFrame = CFrame.new(0, 3, 0) run(0.2) assert(shows(m) == "" and m:FindFirstChild("FieldKeeper_EyeMid").Transparency == 1)
+-- a mesh streams out and comes back: the next one stands in
+local mesh = fm:FindFirstChild("FieldKeeper_BodyFar") mesh:take() for _, k in mesh.kids do fm.DescendantRemoving:Fire(k) end run(0.5) assert(fm:FindFirstChild("FieldKeeper_BodyMid").Transparency == 0)
+I.put(mesh, fm) for _, k in mesh.kids do fm.DescendantAdded:Fire(k) end run(0.5) assert(shows(fm) == "Far" and moved(fm, "Neck", 1, "Far") > 10)
 -- letting go: dark, then gone, the eye last
 rig.attrs.KeeperState = "letting_go" run(7.7)
-local trunk = m:FindFirstChild("Trunk")
-local rim = trunk:FindFirstChild("KeeperRim")
-assert(trunk.Color.r > 5 and trunk.Color.r < 40 and rim and rim:FindFirstChild("PointLight").Brightness > 4, "dark with a rim of light")
-run(1) assert(trunk.Transparency == 1 and trunk:FindFirstChild("KeeperRim") == nil and rim.dead and m:FindFirstChild("Eye").Transparency < 1, "the light goes with the shell, the eye stays")
+local skin, eye = m:FindFirstChild("FieldKeeper_Body"), m:FindFirstChild("FieldKeeper_Eye")
+local rim = root:FindFirstChild("KeeperRim")
+assert(skin.Color.r > 5 and skin.Color.r < 40 and rim and rim:FindFirstChild("PointLight").Brightness > 4 and rim.CFrame.Z > 9, "dark with a rim of light behind it")
+run(1) assert(skin.Transparency == 1 and root:FindFirstChild("KeeperRim") == nil and rim.dead and eye.Transparency < 1, "the light goes with the shell, the eye stays")
 run(KM.ReleaseSeconds - 8.7)
-assert( m:FindFirstChild("Trunk").Transparency == 1 and m:FindFirstChild("Eye").Transparency == 1, "gone")
-assert(m:FindFirstChild("Eye").Color.r == 200, "the eye keeps its colour")
+assert(skin.Transparency == 1 and eye.Transparency == 1, "gone") assert(eye.Color.r == 200, "the eye keeps its colour")
+-- by day the eye goes with the shell
+rig.attrs.KeeperState = "still" run(1) assert(eye.Transparency == 0, "back") hour = 12
+rig.attrs.KeeperState = "letting_go" run(8.7) assert(eye.Transparency == 1, "no lone eye in the light")
 -- everything is given back
 for _, pair in { { rig, m }, { far, fm }, { gone, gm }, { behind, bm } } do removed:Fire(pair[2]) assert(LAYERS.peek(pair[1]).puppet == nil) end
 assert(live == base - 2, "connections left: " .. live - base + 2)

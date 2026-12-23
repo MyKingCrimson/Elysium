@@ -68,19 +68,8 @@ def waisted(build):
         coat = next((part for part in parts if part.name in ("Jack", "Coat")), None)
         if coat is None:
             return parts
-        for part in parts:
-            if part.name not in ("Jack", "Coat", "CoatCollar"):
-                part.moves.append(swung)
         return parts + [limb("Waist", [(-1.17, 0.985, 0.560), (-0.86, 0.985, 0.560), (-0.54, 0.995, 0.548)], FULL, 6, us=A.HIPS, vs=3, tone=coat.tone, relief=coat.relief, layers=coat.layers, rims="")]
     return torso
-
-
-def swung(p):
-    """What hangs from the belt swings out over the coat's skirt, most of all behind, where the skirt opens."""
-    down = np.clip(-0.93 - p[..., 2], 0.0, 0.55)
-    behind, side = smooth(-0.35, 0.15, p[..., 1]), smooth(0.45, 0.95, np.abs(p[..., 0]))
-    edge = side * smooth(-0.84, -0.97, p[..., 2])
-    return p + np.stack([np.sign(p[..., 0]) * (0.62 * down * side + 0.09 * edge), ((0.46 + 0.14 * side) * down + 0.05 * edge) * behind, 0 * down], -1)
 
 
 def shut(build):
@@ -93,7 +82,7 @@ def shut(build):
         n = [-180, -135, -90, -45, 0, 45, 90, 135, 180]
         if cloth.name == "Quilt":
             cloth.moves.append(lambda p: p * np.stack([k := 1 + 0.055 * smooth(-0.25, -0.45, p[..., 2]), k, 1 + 0 * k], -1))  # the corners of the leg stay inside
-            return parts + [limb("Shut", [(-0.50, 0.520, 0.520), (-0.585, 0.520, 0.520), (-0.590, 0.004, 0.004)], FULL, 6, us=n, vs=3, tone=cloth.tone, rims="", flip=False)]
+            return parts + [limb("Shut", [(-0.50, 0.520, 0.520), (-0.585, 0.520, 0.520), (-0.590, 0.004, 0.004)], FULL, 6, us=n, vs=3, tone=cloth.tone, rims="", flip=True)]
         return parts + [limb("Shut", [(0.28, 0.560, 0.570), (0.395, 0.560, 0.570), (0.400, 0.30, 0.30)], FULL, 6, us=n, vs=3, tone=cloth.tone, rims="")]
     return legs
 
@@ -350,15 +339,9 @@ def _one_tear(at, r=0.05, tall=0.22):
     return relief, painted(CR_INK)
 
 
-CR_BLACK = Tone("#3E3C42", "#B4B0B8", "#141216", rough=0.42, streak=0.0, mottle=0.12, edge=0.7)
-
-
 def crimson_torso():
     parts = worked(C.crimson_torso(), {"Breast": folded(5, 1.5), "Back": folded(4, 1.2), "Drop*": folded(2.5, 0.8, 0.09, "blr"), "Heart": _one_tear(0.72, 0.05, 0.16),
                                        "Belt": (lambda c: _wave_row(c, 0.17), painted(CR_INK)), "Strap*": (lambda c: _wave_row(c, 0.17), painted(CR_INK))})
-    for part in parts:  # the first drop of the pour is kept unwashed, black from the crucible: a red one on a cord reads as blood
-        if part.name == "FirstPour":
-            part.tone = CR_BLACK
     # a collar of small drops where the breast begins to pour
     return parts + drops("Collar", [(0.40, 0.985, 0.735), (0.56, 0.975, 0.70), (0.72, 0.945, 0.60)], (-54, -36, 36, 54), 11, 4.2)
 
@@ -1340,5 +1323,5 @@ DRAPES = {metal: source.DRAPES[metal] for source in (A, I, C, N) for metal in so
 HEMS = {"Adamantine": ("ArmingSkirtStep", "#CB9670"), "Platinum": ("ArmingSkirtLace", "#A871B2"), "Gold": ("ArmingSkirtPleat", "#E4D8BA")}  # skirts with this metal's own hem; the first two maps are darker, so their dye is paler
 DRAPES = {metal: [HEMS[metal] if kind == "ArmingSkirt" and metal in HEMS else (kind, tint) for kind, tint in cloths] for metal, cloths in DRAPES.items()}
 HINGES = {name: hinge for source in (A, I, C, N) for name, hinge in source.HINGES.items() if name.removesuffix("Helm") in BUILDERS}
-_T = S.tables(BUILDERS)
+_T = S.tables(BUILDERS, DRAPES)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

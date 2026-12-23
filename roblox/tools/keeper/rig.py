@@ -11,5 +11,5 @@ return {{
 	Parts = {{""")
 for n in sorted(rig):
     p = rig[n]
-    print(f'\t\t{n} = {{ ' + (f'parent = "{p["parent"]}", ' if p.get("parent") else "") + f'pivot = {v(p["pivot"])}, centre = {v(p["centre"])}' + (f', along = {v(p["along"])}' if p.get("along") else "") + " },")
-print("\t} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3? } },\n}")
+    print(f'\t\t{n} = {{ ' + (f'parent = "{p["parent"]}", ' if p.get("parent") else "") + f'pivot = {v(p["pivot"])}, centre = {v(p["centre"])}' + (f', along = {v(p["along"])}' if p.get("along") else "") + (f', hinge = {v(p["hinge"])}' if p.get("hinge") else "") + " },")
+print("\t} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3? } },\n}")
