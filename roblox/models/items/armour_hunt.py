@@ -107,7 +107,7 @@ def pelt(name, rows, span, p, us=25, n=3.0, ragged=0.10, size=0.24, tone=None, t
         dice = lambda a, b: np.sin(k * a + ragged * 40 + b) * 43758.5453 % 1
         long = 0.20 + 2.1 * dice(5.17, 0.0) ** 1.7  # most locks are short, a few hang far down
         return np.where(k % 2 == 1, -ragged * long, -ragged * 0.9 * np.clip(dice(3.3, 2.0) - 0.55, 0, 1) + 0.03 * dice(7.7, 1.0)) + (low(th) if low else 0.0)
-    return limb(name, rows, span, n, us=us, vs=len(rows), tone=tone or p.fur, low=wild, rims="b", back=True, thick=0.05, inside=0.95, **coat_of(p, tip or p.tip, size), **kw)
+    return limb(name, rows, span, n, us=us, vs=len(rows), tone=tone or p.fur, low=wild, **{**dict(rims="b", back=True, thick=0.05, inside=0.95), **coat_of(p, tip or p.tip, size), **kw})
 
 
 # ===================================================================================== shared leather
@@ -442,12 +442,18 @@ def parted(wide):
 
 
 def ruff(p, foot=0.42, high=0.98, us=33):
-    """Fur lying round the shoulders and up behind the neck."""
-    return pelt("Ruff", [(foot, 1.05, 0.70), (0.66, 1.03, 0.72), (0.86, 0.90, 0.76), (high, 0.80, 0.74)], (16, 344), p, us=us, n=4.0, ragged=0.13, size=0.20, sides=parted(46))
+    """Fur lying round the shoulders, up behind the neck and down over the collarbones, clear of the chin."""
+    return [pelt("Ruff", [(foot, 1.05, 0.72), (0.62, 1.03, 0.78), (0.84, 0.90, 0.79), (high, 0.80, 0.74)], (15, 345), p, us=us, n=4.0, ragged=0.13, size=0.20, sides=lambda v: 9 * (1 - v) ** 1.5,
+                 low=lambda th: -0.16 * smooth(100, 40, near(th, 0)), high=below_chin(0.27), thick=0.10, rims="btlr")]
+
+
+def below_chin(drop):
+    """A fur collar's upper edge falls away in front, under the wearer's chin."""
+    return lambda th: -drop * smooth(100, 55, near(th, 0))
 
 
 def wolf_torso(p):
-    parts = [core(p), ruff(p)] + lapels(p, 0.06) + buttons(p, (0.07,), (-0.04, -0.22, -0.42)) + belt(p) + Q.pouch((-0.66, -0.70, -0.72), p.trim, p.fit, 0.15, -8)
+    parts = [core(p)] + ruff(p) + lapels(p, 0.06) + buttons(p, (0.07,), (-0.04, -0.22, -0.42)) + belt(p) + Q.pouch((-0.66, -0.70, -0.72), p.trim, p.fit, 0.15, -8)
     parts += [strap(p, f"ChestStrap{i}", [(-0.96, -0.40, z), (-0.60, -0.645, z), (0, -0.665, z), (0.60, -0.645, z), (0.96, -0.40, z)], 0.11, (0, 0, 1), 7) for i, z in enumerate((0.20,))]
     return parts + [disc("StrapBuckle", (0.30, -0.69, 0.20), (0, -1, 0), 0.095, [(1, -0.02), (0.95, 0.03), (0.62, 0.03), (0.55, 0.0), (0, 0.0)], p.fit, 4)]
 
@@ -501,8 +507,8 @@ def alpha_helm(p):
 
 
 def alpha_torso(p):
-    big = pelt("Mantle", [(0.06, 1.08, 0.74), (0.40, 1.07, 0.78), (0.66, 1.03, 0.82), (0.80, 0.96, 0.82)], (14, 346), p, us=33, n=4.0, ragged=0.20, size=0.27, sides=parted(44))
-    parts = [core(p)] + lapels(p, -0.16) + [big, ruff(p, 0.34, 1.0)] + belt(p) + belt(p, -0.36)[:2] + [roll("Chain", [(-0.50, -0.74, 0.62), (-0.20, -0.755, 0.34), (0.0, -0.76, 0.26), (0.20, -0.755, 0.34), (0.50, -0.74, 0.62)], 0.022, p.fit, us=13, sides=5, relief=lambda c: 0.012 * np.sin(c.y * 70))]
+    big = pelt("Mantle", [(0.06, 1.08, 0.74), (0.40, 1.07, 0.78), (0.66, 1.03, 0.82), (0.80, 0.96, 0.82)], (14, 346), p, us=33, n=4.0, ragged=0.20, size=0.27, sides=parted(30), high=below_chin(0.16))
+    parts = [core(p)] + lapels(p, -0.16) + [big] + ruff(p, 0.34, 1.0) + belt(p) + belt(p, -0.36)[:2] + [roll("Chain", [(-0.50, -0.74, 0.62), (-0.20, -0.755, 0.34), (0.0, -0.76, 0.26), (0.20, -0.755, 0.34), (0.50, -0.74, 0.62)], 0.022, p.fit, us=13, sides=5, relief=lambda c: 0.012 * np.sin(c.y * 70))]
     return parts + [tusk("GreatFang", [(0, -0.77, 0.26), (0.02, -0.80, 0.06), (-0.02, -0.76, -0.16)], 0.070), disc("FangCap", (0, -0.79, 0.24), (0, -1, 0.3), 0.075, [(1, -0.03), (0.9, 0.03), (0, 0.045)], p.fit, 8)]
 
 

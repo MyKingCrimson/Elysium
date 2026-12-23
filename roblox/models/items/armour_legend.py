@@ -64,12 +64,12 @@ def uruk_torso():
     def scales(c):
         c.s = shingle(c, 0.20, 0.085, 0.9)
         return 0.045 * c.s
-    parts = G.robe(URUK, G.folds(16, 0.03), UR_IVORY)
+    parts = G.robe(URUK, G.folds(16, 0.03), UR_IVORY, collar=False, top=shade(UR_LAPIS, 0.6))
     parts.append(G.shell(UR_LAPIS, lambda c: scales(c) + border(c, 0.05, 0.03, 0.014, "bt")[0], lambda c, h: [(smooth(0.93, 0.99, c.s), UR_GOLD), (G.rim_of(c, 0.05, sides="bt"), UR_GOLD)]))
-    # the shawl runs from the left shoulder to the right hip, before and behind
+    # the shawl runs from the left shoulder to the right hip, before and behind, where the cape hides its end
     red = URUK.cloth
     for i, (y, s) in enumerate(((-0.70, 1), (0.69, -1))):
-        path = [(0.80, y * 0.80, 0.80), (0.44, y * 1.02, 0.50), (-0.06, y * 1.04, 0.08), (-0.54, y * 1.02, -0.36), (-0.98, y * 0.86, -0.74)]
+        path = ([(0.80, y * 0.80, 0.80), (0.44, y * 1.02, 0.50)] if s > 0 else [(0.24, y * 1.00, 0.34)]) + [(-0.06, y * 1.04, 0.08), (-0.54, y * 1.02, -0.36), (-0.98, y * 0.86, -0.74)]
         parts.append(ribbon(f"Shawl{i}", path[::s], 0.46, red, across=(0.66, 0, -0.75), us=9, vs=4, bow=0.05, thick=0.045, rims="bt", back=True, relief=lambda c: 0.030 * np.abs(np.sin(c.y * 17 + 0.4 * np.sin(c.x * 3))) + border(c, 0.045, 0.02, 0.012, "bt")[0], layers=lambda c, h: [(G.rim_of(c, 0.045, sides="bt"), UR_GOLD)]))
     parts += [rosette("GreatStar", (0.10, -0.76, 0.20), (0, -1, 0.04), 0.27, 16)] + stone(URUK, (0.10, -0.83, 0.20), (0, -1, 0), 0.075) + [rosette("Clasp", (0.72, -0.66, 0.66), (0.2, -1, 0.3), 0.13, 8)]
     parts += G.belt(UR_GOLD, UR_GOLD, relief=lambda c: border(c, 0.024, 0.014, 0.010)[0], layers=lambda c, h: [(((c.x % 0.26) < 0.13) * smooth(0.030, 0.036, c.e), UR_LAPIS)], clasp=False)
@@ -409,7 +409,7 @@ def flame_helm():
 
 
 def flame_torso():
-    parts = G.robe(FLAME, G.folds(18, 0.045), FL_WHITE) + [G.mantle(FL_CHAR, FL_BRASS, 0.30, 0.30, 15)]
+    parts = G.robe(FLAME, G.folds(18, 0.045), FL_WHITE, collar=False, top=FL_CHAR) + [G.mantle(FL_CHAR, FL_BRASS, 0.30, 0.30, 15)]
     parts.append(panel("Stole", (0, -0.68, 0), [(-1.22, 0.34, -0.11), (-0.60, 0.33, -0.02), (0.0, 0.30, 0.0), (0.30, 0.27, 0.0)], FL_EMBER, us=7, bow=0.03, back=True, thick=0.035, relief=lambda c: border(c, 0.036, 0.02, 0.012)[0], layers=lambda c, h: [(G.rim_of(c, 0.036), FL_BRASS), (smooth(0.0, 0.25, np.sin(c.x * 20 + 2.2 * np.sin(c.y * 7)) - 1.15 + 1.5 * (1 - c.v)) * 0.9, FL_BRASS)]))
     parts.append(disc("Hearth", (0, -0.735, 0.24), (0, -1, 0), 0.30, [(1, -0.03), (0.97, 0.05), (0.74, 0.055), (0.66, 0.02), (0, 0.02)], FL_BRASS, 14, relief=lambda c: 0.014 * np.abs(np.sin(c.u * math.pi * 14)) * (c.v < 0.3)))
     parts += [tongue(f"Fire{i}", (x, -0.78, 0.10), (x * 1.5, -0.80, 0.10 + h), 0.15, (0, -1, 0), 0.03 * (1 if x >= 0 else -1)) for i, (x, h) in enumerate(((0, 0.72), (-0.10, 0.50), (0.10, 0.50), (-0.19, 0.32), (0.19, 0.32)))]
@@ -823,7 +823,7 @@ def king_helm():
 
 
 def king_torso():
-    parts = G.robe(KING, G.folds(18, 0.04), KI_CLOTH)
+    parts = G.robe(KING, G.folds(18, 0.04), KI_CLOTH, collar=False, top=shade(KI_CLOTH, 0.35))
     parts.append(G.shell(KI_SILVER, lambda c: 0.020 * filigree(c) + border(c, 0.05, 0.03, 0.015, "bt")[0] + 0.05 * smooth(0.05, 0.0, np.abs(c.P[..., 0])) * (c.P[..., 1] < 0), lambda c, h: [(np.maximum(filigree(c) * 0.9, G.rim_of(c, 0.05, sides="bt")), KI_GOLD)], low=lambda th: -0.20 * np.clip(1 - near(th, 0) / 50, 0, 1) - 0.12 * np.clip(1 - near(th, 180) / 50, 0, 1), keel=0.09))
     for s in (-1, 1):
         for i, (x, z, tx, tz) in enumerate(((0.10, 0.02, 0.66, 0.58), (0.10, -0.10, 0.80, 0.26), (0.10, -0.22, 0.72, -0.08))):

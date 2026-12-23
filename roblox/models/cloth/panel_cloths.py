@@ -285,7 +285,7 @@ PELTS |= {
     # his Odin-Unit: two white straps from the shoulders
     "StrapCape": Pelt(0.17, 0.21, 2.70, Panel(0, 0, 2.70, 2.70, cols=3, look="circuit", dye="#D4D6D8", thread="#B98A34", wide=0.40), flare=0.24, point=0.0, ragged=0.0, points=1, side=0.30, twin=Panel(20, 20, 2.70, 2.70, cols=3, look="circuit", dye="#D4D6D8", thread="#B98A34", wide=0.40)),
     # his Unnamed King: a train of silver leaves edged in gold
-    "TrainCape": Pelt(0.62, 1.04, 3.10, Panel(0, 0, 3.10, 3.10, cols=5, look="leaves", dye="#8FA398", thread="#D8B45E", wide=1.60), flare=0.42, point=0.02, ragged=0.13),
+    "TrainCape": Pelt(0.62, 1.04, 3.10, Panel(0, 0, 3.10, 3.10, cols=5, look="leaves", dye="#A6ACAE", thread="#D8B45E", wide=1.60), flare=0.42, point=0.02, ragged=0.13),
     # his Shed Scale: the skin of the spine running on as a tail
     "SpineCape": Pelt(0.40, 0.12, 2.90, Panel(0, 0, 2.90, 3.10, cols=5, look="spine", dye="#5E3024", thread="#D9C39A"), flare=0.56, point=0.08, ragged=0.0, tail=0.20),
 }
@@ -303,8 +303,8 @@ class Sleeve:
 
 
 SLEEVES = {
-    "ArmCloakMended": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="patched", dye="#4A4034", thread="#A8906A", folds=5, depth=0.06, wide=2.6), ragged=0.07),  # his Thane: more mending than cloak
-    "ArmCloakAsh": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=5, depth=0.06, wide=2.6), ragged=0.09),  # his Mourner: burnt linen
+    "ArmCloakMended": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="mended", dye="#4A4238", thread="#A8906A", folds=3, depth=0.13, wide=2.6), ragged=0.04),  # his Thane: more mending than cloak
+    "ArmCloakAsh": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=6, depth=0.15, wide=2.6), ragged=0.06),  # his Mourner: burnt linen
     "ArmCloakWing": Sleeve(Panel(0, 0, 1.40, 1.40, cols=7, look="wing", dye="#6E3E28", thread="#C99A66", wide=2.6), long=1.40, ribs=6),  # his Shed Scale: the skin of a wing over its long bones
 }
 ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, **{kind: "UpperTorso" for kind in CAPES}, **{kind: "UpperArm" for kind in SLEEVES}}
@@ -646,6 +646,8 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.clip((0.30 + 0.34 * soft - foot) / 0.20, 0, 1)
         ink = np.maximum(ink * 0.92, 0.35 * np.clip((0.75 - foot) / 0.6, 0, 1) * soft)
         field = 1 + 0.06 * np.sin(x * 150) * (soft - 0.3)
+        if p.wide and long < 2:  # short cloth over an arm: a turned hem still shows under the scorch
+            field = field * (1 - 0.35 * band(foot, 0.10, 0.012))
     elif p.look == "ruled":
         ink = np.maximum(band(edge, 0.035, 0.016), 0.7 * band(edge, 0.075, 0.005))
         row = foot / 0.085
@@ -671,7 +673,7 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         a, b = (x + y) / 0.30, (x - y) / 0.30
         seam = np.minimum(np.abs((a + 0.5) % 1 - 0.5), np.abs((b + 0.5) % 1 - 0.5)) * 0.30
         field = 0.66 + 0.42 * np.clip(seam / 0.055, 0, 1) ** 0.6
-        for cx, cy, a, b, turn, tone_ in ((-0.22, 0.34, 0.17, 0.15, 0.2, 1.35), (0.12, 0.62, 0.20, 0.16, -0.15, 0.72), (0.34, 0.24, 0.13, 0.18, 0.1, 1.15), (-0.36, 0.74, 0.12, 0.13, -0.3, 0.9)):
+        for cx, cy, a, b, turn, tone_ in ((-0.22, 0.34, 0.17, 0.15, 0.2, 1.35), (0.12, 0.62, 0.20, 0.16, -0.15, 0.72), (0.34, 0.24, 0.13, 0.18, 0.1, 1.15), (-0.36, 0.74, 0.12, 0.13, -0.3, 0.9))[:3 if p.wide else 4]:
             px, py = (x - cx * wide) * np.cos(turn) + (y - cy * long) * np.sin(turn), (y - cy * long) * np.cos(turn) - (x - cx * wide) * np.sin(turn)
             d = np.minimum(a - np.abs(px), b - np.abs(py))
             field = np.where(d > 0, tone_ * (0.72 + 0.28 * np.clip(d / 0.02, 0, 1)), field * np.where(d > -0.02, 0.6, 1))
@@ -979,11 +981,11 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         rows_ = np.minimum(np.abs(((x + y) / 0.30 + 0.5) % 1 - 0.5), np.abs(((x - y) / 0.30 + 0.5) % 1 - 0.5)) * 0.30
         field = field * (0.70 + 0.38 * np.clip(rows_ / 0.05, 0, 1) ** 0.6)
     if p.folds and p.wide:  # the valleys lie in shade
-        field = field * (1 - 0.34 * (1 - np.sin((x / wide + 0.5) * np.pi * p.folds) ** 2) ** 3 * np.clip(y / long * 2.2 - 0.1, 0, 1))
+        field = field * (1 - (0.55 if long < 2 else 0.34) * (1 - np.sin((x / wide + 0.5) * np.pi * p.folds) ** 2) ** 3 * np.clip(y / long * 2.2 - 0.1, 0, 1))
     if p.pleats:
         t = y / long
         gap = np.min([np.abs(wide / 2 - x * p.back - f * wide) for f in p.pleats], axis=0)  # studs from the nearest valley
-        field = field * (1 - 0.65 * np.clip((0.020 - gap) / 0.010, 0, 1)) * (1 - 0.30 * np.clip(1 - gap / 0.10, 0, 1) * (t > STITCHED)) * (1 + 0.10 * np.clip(1 - np.abs(gap - 0.13) / 0.03, 0, 1) * (t > STITCHED))
+        field = field * (1 - (0.38 if rgb(p.dye).mean() > 0.6 * rgb("#FFFFFF").mean() else 0.65) * np.clip((0.020 - gap) / 0.010, 0, 1)) * (1 - 0.30 * np.clip(1 - gap / 0.10, 0, 1) * (t > STITCHED)) * (1 + 0.10 * np.clip(1 - np.abs(gap - 0.13) / 0.03, 0, 1) * (t > STITCHED))
         sewn = band(gap, 0.040, 0.007) * (np.abs(y / 0.055 % 1 - 0.5) < 0.32) * (t < STITCHED)
         tack = np.clip((0.055 - np.abs(gap) - np.abs(y - STITCHED * long)) / 0.008, 0, 1)  # an arrowhead of thread holds the end of the seam
         ink = np.maximum(ink, 0.8 * np.maximum(sewn, tack))

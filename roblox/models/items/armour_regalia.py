@@ -140,8 +140,11 @@ def ring(name, tone, z=0.205, half=0.055, r=0.71, relief=None, layers=None, out=
 
 
 # ===================================================================================== bodies
-def robe(m, relief=None, tone=None, layers=None, collar=True):
-    """The cloth or leather the armour lies on, from neck to skirt."""
+def robe(m, relief=None, tone=None, layers=None, collar=True, top=None):
+    """The cloth or leather the armour lies on, from neck to skirt; `top` = its colour on the shoulders, where it shows beside the neck."""
+    if top:
+        under = layers or (lambda c, h: [])
+        layers = lambda c, h: under(c, h) + [(smooth(0.74, 0.77, c.P[..., 2]), top)]
     rows = [(-1.22, 1.0, 0.555), (-0.62, 1.0, 0.56), (-0.2, 1.01, 0.565), (0.3, 1.01, 0.57), (0.62, 1.005, 0.555), (0.80, 0.985, 0.525), (0.845, 0.82, 0.42), (0.85, 0.45, 0.25)]
     parts = [limb("Jack", rows, FULL, 7, us=TORSO_US, vs=8, tone=tone or m.cloth, relief=relief or A.quilt, layers=layers or (None if relief else A.stitches(m.cloth)), rims="")]
     return parts + ([Q.collar(shade(m.cloth, 0.8), 0.91)] if collar else [])

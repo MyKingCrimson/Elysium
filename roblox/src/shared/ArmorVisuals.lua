@@ -337,7 +337,11 @@ local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true,
 	LeafPetals = true, CaravanTunic = true, SmithApron = true, SentinelCoat = true, DuellistCoat = true, NightCoat = true, TemplePleats = true,
 	CourtTails = true, GlassWrap = true, ScarfCape = true, RidingSkirt = true, PathSurcoat = true, CrestCoat = true, BannerCoat = true,
 	HareCoat = true, DeerCoat = true, BoarCoat = true, BearCoat = true, MoonCoat = true,
-	RiderTails = true, FawnTunic = true, BeaterJacket = true, ClawCoat = true, BearPelt = true, CrescentCoat = true } -- cloth kinds that hang behind the hips
+	RiderTails = true, FawnTunic = true, BeaterJacket = true, ClawCoat = true, BearPelt = true, CrescentCoat = true,
+	PackCoat = true, ScarCoat = true, TuftedSkirt = true, MendedSkirt = true, CinderRobe = true, RuledRobe = true, WovenCape = true,
+	LeafCape = true, RuledCape = true, FinRobe = true, EmberRobe = true, ClaimedSkirt = true, ArcadeRobe = true, NailedHide = true,
+	PorcelainSkirt = true, BoxCoat = true, TwigRobe = true, ScaleSkirt = true, FinCape = true, FlameCape = true, ClaimedCape = true,
+	WindowCape = true, StrapCape = true, TrainCape = true, SpineCape = true } -- cloth kinds that hang behind the hips
 
 local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
 
