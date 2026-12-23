@@ -1417,12 +1417,13 @@ end
 -- Open headgear of the female cuts, measured on the helms. "all" = a diadem or crown, every hair shows; "cap" = a real cap,
 -- only the hair below its brow band shows; "deep" = a cap down to the nape, long hair is tied under its edge. The hair
 -- system trims by the character's attribute HAIR_CAP (add-on install_haircaps.lua, after the armour roster).
--- OPEN_EARS: those that also leave long ears and horns in sight; a helmet item can say openCap = true for the same.
+-- OPEN_EARS: those that also leave long ears and horns in sight ("ears": the ears only, Iron's raised visor stands where
+-- the horns grow); a helmet item can say openCap = true for the same.
 local HAIR_CAP = "ElysiumHairCap"
 local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
 	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep",
 	WayfarerLady = "cap", WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep" }
-local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = true, WayfarerLady = true }
+local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true }
 
 -- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
 -- A female cut whose own helm is not in the game yet wears the set's helm, so it hides hair like that one.
@@ -1467,8 +1468,8 @@ local function tellRace(char, equipment)
 	local models, cloth = optional("ItemModelData") or {}, optional("ClothWear")
 	local cut = helm and helmCut(char, helm)
 	-- A closed helm hides ears and horns, also when the player lets the hair show; an open one never does.
-	local open = helm ~= nil and (helm.openCap == true or OPEN_EARS[cut or ""] == true)
-	if helm and helm.hidesHair == true and not open then char:SetAttribute(Races.CFG.HeadCoveredAttr, true) end
+	local open = helm and (helm.openCap or OPEN_EARS[cut or ""])
+	if helm and helm.hidesHair == true and open ~= true then char:SetAttribute(Races.CFG.HeadCoveredAttr, true) end
 	local helmName = helm and helm.look and (if cut ~= helm.look.set then cut .. "Helm" else helm.look.helm)
 	local helmModel = helmName and models[helmName]
 	local tail = false
@@ -1478,7 +1479,7 @@ local function tellRace(char, equipment)
 	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
 	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
 		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
-		OpenCap = open })
+		OpenCap = open == true or open == "ears", OpenCrown = open == true })
 end
 ]==])
 hunk("EquipmentClient", 1, [==[	remote:FireServer("HideHair", look.hideHair)
