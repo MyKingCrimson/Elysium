@@ -16,7 +16,6 @@ import numpy as np
 import armour_cuts as CU
 import armour_ladies_cutsuits as LS
 import armour_ladies_hunt as L
-import armour_raised as R
 import armour_shapes as S
 import armour_smith as A
 import lady_kit as Y
@@ -97,7 +96,10 @@ def back_plate(m, push=0.0):
 
 def knee_plate(m):
     """The approved knee plate, drawn in to the leg so it does not stand off when the knee bends."""
-    return R.snug_knee(metal(m, CU.dex_greave, "Knee"))
+    parts = metal(m, CU.dex_greave, "Knee")
+    for part in parts:
+        part.moves.append(lambda p: p + np.stack([0 * p[..., 0], 0.03 + 0.05 * smooth(0.55, 0.90, p[..., 2]), 0 * p[..., 2]], -1))
+    return parts
 
 
 def smoothed(tone):
@@ -144,7 +146,8 @@ def copper_light_torso(m):
     """The caravan guard with his coat off: a loose ochre shirt open at the neck, a waistcoat hanging open over it, a green sash wound twice round the waist."""
     slit = lambda c: (c.P[..., 1] < 0) * smooth(0.012, 0.0, np.abs(c.P[..., 0]) - 0.075 * smooth(0.22, 0.80, c.P[..., 2])) * (c.P[..., 2] > 0.20)
     trim, paint = woven_edge(SASH, m.rim, 0.105, "s")
-    parts = [coat("Jack", m.cloth, 0.034, -1.22, relief=lambda c: ruffled(23, 0.030)(c) * (1 - slit(c)) - 0.03 * slit(c), layers=lambda c, h: [(0.85 * slit(c), shade(m.cloth, 0.42))], rims=""),
+    tail = limb("ShirtTail", [(-1.20, 1.050, 0.700), (-1.02, 1.045, 0.680), (-0.80, 1.010, 0.600)], (62, 298), 6, us=25, vs=3, tone=smoothed(m.cloth), rims="blr", back=True, thick=0.03, low=lambda th: -0.10 * np.clip(1 - near(th, 180) / 70, 0, 1), relief=lambda c: 0.026 * np.abs(np.sin(c.u * math.pi * 12)) * smooth(0.05, 0.10, c.eb))
+    parts = [tail, coat("Jack", smoothed(m.cloth), 0.034, -1.22, relief=lambda c: ruffled(23, 0.030)(c) * (1 - slit(c)) - 0.03 * slit(c), layers=lambda c, h: [(0.85 * slit(c), shade(m.cloth, 0.42))], rims=""),
              limb("ShirtCollar", [(0.74, 0.70, 0.545), (0.84, 0.71, 0.565), (0.93, 0.75, 0.600)], (16, 344), 2.7, us=21, vs=3, tone=m.cloth, rims="tlr", back=True, thick=0.03, relief=lambda c: 0.012 * np.abs(np.sin(c.u * 40)))]
     for s in (-1, 1):  # the cord of the shirt, untied
         parts.append(roll(f"Cord{s}", [at(s * 0.06, 0.52, 0.075), at(s * 0.10, 0.36, 0.085), at(s * 0.075, 0.18, 0.085)], 0.016, SASH, us=6, sides=4))
