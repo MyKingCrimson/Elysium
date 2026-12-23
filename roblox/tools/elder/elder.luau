@@ -121,7 +121,7 @@ local SCENES = {
 		run(16, function(s)
 			local speed, turn = 13 * MM.between(s, 0.5, 2) * (1 - MM.between(s, 13.5, 15)), 0.32 * MM.swell(s, 6, 7.5, 10, 11.5)
 			cf = cf * CFrame.new(0, 0, -speed / 60) * CFrame.Angles(0, turn / 60, 0)
-			return nil, { walk = V(0, 0, -speed), turn = turn }, cf, CFrame.new(36, 3, -34) * CFrame.Angles(0, math.rad(70), 0) -- out of its way
+			return nil, { walk = V(0, 0, -speed), turn = turn }, cf, s > 6.5 and CFrame.new(36, 3, -34) * CFrame.Angles(0, math.rad(70), 0) or nil -- out of its way round the bend
 		end)
 	end,
 	still = function() run(14, function() return nil, {} end) end,
