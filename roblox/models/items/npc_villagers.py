@@ -2782,12 +2782,13 @@ def flower_shawl():
         low = FRONT + (BACK - FRONT) * np.clip(-np.cos(2 * np.pi * (OPEN + (1 - 2 * OPEN) * np.interp(v, even, ts))), 0, 1) ** 0.8
         up, way = (1 - u) * (0.7 - low) / 0.7, v * N  # studs above the hem
         out = np.where(up < 0.075, np.where(np.abs((way * 3) % 1 - 0.5) > 0.3, 1, 0), np.where(np.abs(up - 0.1) < 0.014, 2, 0))
-        for k, (at, first, color) in enumerate(((0.76, 0, 4), (0.51, 0, 5), (0.26, 12, 6))):
+        for k, (at, room, color) in enumerate(((0.76, 0, 4), (0.51, 0, 5), (0.26, 6, 6))):  # room: the free cells each side of the middle of the back
             n = np.floor(way)
+            sewn = np.abs(n + 0.5 - N / 2) > room
             dx, dy = (way % 1 - 0.5) * cell, up - at - 0.02 * np.sin(2.1 * n + k)
             r, t = np.hypot(dx, dy), np.arctan2(dy, dx)
-            out = np.where((n >= first) & (r < 0.07 + 0.024 * np.cos(5 * t + 1.3 * n)), color, out)
-            out = np.where((n >= first) & (r < 0.03), 3, out)
+            out = np.where(sewn & (r < 0.07 + 0.024 * np.cos(5 * t + 1.3 * n)), color, out)
+            out = np.where(sewn & (r < 0.03), 3, out)
         return out
     colors = [INK_WOOL, INK_WOOL_DARK, CREAM_WOOL, "Cloth#E0B040~s1.5", "Cloth#A9A0A8~s1.8", "Cloth#C98468~s1.8", "Cloth#E8604A~s1.6"]
     shawl = S.skin("Shawl", "Cloth", lambda u, v: surf(u, np.interp(v, even, ts)), (0, 0.14, 0.3, 0.6, 1), np.interp(np.linspace(0, 1, 20), ts, even), 0.04, None, colors, paint, fine=(220, 640))
@@ -2812,8 +2813,9 @@ def flower_skirt():
         wave = np.abs(u - 0.9 - 0.016 * np.sin(2 * np.pi * v * 26)) < 0.008
         knees = np.exp(-(((v - 0.42) / 0.05) ** 2 + ((u - 0.55) / 0.1) ** 2)) + np.exp(-(((v - 0.58) / 0.05) ** 2 + ((u - 0.57) / 0.1) ** 2))
         stain = knees > 0.55 + 0.3 * np.sin(u * 40 + v * 50) * np.sin(v * 90)
-        return np.where(wave, 2, np.where(band(u), 1, np.where(stain, 3, np.where(np.abs((v * 23) % 1 - 0.5) > 0.47, 4, 0))))
-    skirt = _skirt("Skirt", WAIST, (1.28, 1.1), 2.68, 7, ["Cloth#CDB98E~s1.6", MADDER, CREAM_WOOL, "Cloth#BFB07F~s1.6", "Cloth#A8946A~s1.6"], paint, lambda u, v: 0.012 * band(u), train=0.08)
+        earth = knees > 0.92 + 0.25 * np.sin(u * 90 + 1) * np.sin(v * 170)
+        return np.where(wave, 2, np.where(band(u), 1, np.where(stain, np.where(earth, 5, 3), np.where(np.abs((v * 23) % 1 - 0.5) > 0.47, 4, 0))))
+    skirt = _skirt("Skirt", WAIST, (1.28, 1.1), 2.68, 7, ["Cloth#CDB98E~s1.6", MADDER, CREAM_WOOL, "Cloth#A3A068~s1.6", "Cloth#A8946A~s1.6", "Cloth#90794F~s1.6"], paint, lambda u, v: 0.012 * band(u), train=0.08)
     ribbon = [S.bar(f"Ribbon{k}", "Cloth", [(0.62, -0.72, 0.14), (0.62 + 0.05 * k, -0.84, -0.1), (0.66 + 0.1 * k, -0.9, -0.62 + 0.14 * k)], [(0.06, 0.025), (0.07, 0.02), (0.06, 0.012)], side=(1, 0, 0), square=3, fine_family=f) for k, f in enumerate((DAISY, POPPY, CORNFLOWER))]
     return _on("LowerTorso", [_waist(LINEN), skirt, _sash("Cloth#6E3A30~s1.6", 0.12, 0.1, WAISTBAND), ribbon])
 
@@ -2828,12 +2830,13 @@ def _bunch_of(n: int, spread_: float, tall: float, seed: int) -> list:
 
 
 def flower_basket():
-    """The basket at its handle (0, 0, 0): red, white and blue flowers of the meadow heaped over the rim, two stems hanging out."""
+    """The basket at its handle (0, 0, 0): red, white and blue flowers of the meadow heaped over the rim, two stems hanging out, and the new ribbon for the spear on the way."""
     down = 1.02
     base = _moved([_basket(0.62, 0.46), S.turned("Lining", "Cloth", [(0, 0.05), (0.54, 0.02)], 12, squash=0.78, fine_family=STEM), _bunch_of(16, 0.56, 0.3, 1),
                    *[_rod(f"Stem{k}", (x, -0.3, 0.05), (x * 1.5, -0.66, -0.12), 0.025, STEM, "Cloth", 5) for k, x in enumerate((-0.25, 0.1, 0.3))]], (0, 0, -down), (0, 0, 0))
+    spare = S.bar("Spare", "Cloth", [(-0.2, -0.34, -down + 0.12), (-0.24, -0.52, -down + 0.06), (-0.22, -0.56, -down - 0.16), (-0.28, -0.52, -down - 0.42)], [(0.07, 0.015)] * 4, side=(1, 0, 0), square=3, fine_family=MADDER)
     handle = S.bar("Handle", "Bone", [(-0.57, 0, -down - 0.04), (-0.52, 0, -0.36), (0, 0, 0), (0.52, 0, -0.36), (0.57, 0, -down - 0.04)], [(0.045, 0.035)] * 5, segs=5, square=2, fine_family=WICKER_DARK, smooth=1)
-    return _prop([base, handle])
+    return _prop([base, spare, handle])
 
 
 def posy():
