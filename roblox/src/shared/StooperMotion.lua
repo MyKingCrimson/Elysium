@@ -51,6 +51,7 @@ local CFG = {
 	KneadTime = 2.1, -- seconds a wave
 	Squeeze = 0.17, -- studs further in as it draws
 	Plate = 1.2, PlateSwallow = 4, PlateFull = 1.6, -- degrees the plates stand open: always, as a mouthful goes under them, and just after
+	PlateWalk = 2.4, -- and as it walks: a wave from the front to the tail, half this
 	PlateMax = 7, PlateMiddle = 0.2, -- never more; the middle one of three lies on its neighbours and opens this share
 	Keel = 1.6, -- degrees the plates on its head ride on the kneading
 	Lean = 2, Rise = 0.16, -- degrees and studs the hump breathes
@@ -61,20 +62,21 @@ local CFG = {
 	Freeze = 2.6, -- seconds it stops
 	Listen = { 1.1, 0.4 }, -- seconds until the first feelers turn to who came near, and from one pair to the next
 	StepTime = 1.5, StepHigh = 0.55, StepFar = 0.5, -- a leg moves with every other meal: seconds, studs up, studs aside
-	Shift = 0.5, -- studs the body goes to the side that stands when a leg is up
-	Load = { Drop = 0.45, Nose = 2.4, Speed = 8, Damp = 0.4 }, -- studs it sinks with two legs up, degrees it sags to the end that lost its leg; how fast that comes, and how much it swings past (1: not at all)
+	Shift = 1, -- studs the body goes to the side that stands when a leg is up
+	Load = { Drop = 0.5, Nose = 2.6, Tip = 3, Bob = 0.75, Rock = 3.2, Roll = 3, Slow = 0.62, Speed = 7, Damp = 0.42 }, -- Tip: degrees it leans to the side that stands; Bob, Rock, Roll: studs it goes down and up, degrees it nods, twice a stride, and rolls, once, all of it up to Slow strides a second; studs it sinks with two legs up, degrees it sags to the end that lost its leg; how fast that comes, and how much it swings past (1: not at all)
 	Inert = 0.1, -- studs its body stays behind for each stud a second, a second, it gains, and runs on when it stops
 	Taut = 0.88, -- share of its length from which the neck, when the head holds nobody, straightens more and more slowly
 	Turn = { Chest = 9, Head = 40, Trunk = -9, Tail = { -12, -16, -20 } }, -- degrees for each radian a second it turns: the front looks into the turn, the rest comes after
 	Trail = { Speed = { 6, 5, 4.2, 3.6 }, Damp = 0.42, Yaw = 12, Nod = 15, Most = 9, Joint = 0.65, Tip = 0.4, Carry = 0.35, Over = { 1.9, 4 } }, -- Joint, Tip: studs the joint of its end and its tip stay over the ground (it is that thick), Carry: more when it walks, Over: and so many more above somebody who lies there, from so far away; the tail, part by part: how fast it follows the part before, degrees for each stud it is behind, never more
-	Head = { Speed = 5, Damp = 0.42, Most = 0.9, Tip = 7 }, -- the free head: how fast it follows the chest, studs it may be off, degrees it tips for each stud
-	Swing = { Speed = { 10, 9, 8, 7.2, 6.5, 5.9, 5.4, 5 }, Damp = 0.4, Far = 26, Most = 17, Step = 4, Back = 0.25 }, -- the free arms, piece by piece, the same; Back: share of it they swing back, where the first legs are; Step: degrees they swing with the legs
+	Head = { Speed = 5, Damp = 0.42, Most = 2.2, Tip = 7, Dip = 0.3, Swing = 0.9 }, -- Dip, Swing: studs it goes down after each step, and out to the side; the free head: how fast it follows the chest, studs it may be off, degrees it tips for each stud
+	Swing = { Speed = { 10, 9, 8, 7.2, 6.5, 5.9, 5.4, 5 }, Damp = 0.4, Far = 30, Most = 24, Step = { Left = 13, Right = 9 }, Beat = { Left = 0, Right = 2.1 }, Back = 0.25 }, -- the free arms, piece by piece, the same; Back: share of it they swing back, where the first legs are; Step: degrees they swing with the legs, Beat: each at its own moment
 	OverHigh = 2.4, Beside = 2.5, -- studs a foot goes up where someone lies on its way, and how far beside them it comes down
 	Careful = 1.8, -- times as long as a plain step
 	Splay = 1, -- and outward, this share of what it goes higher than a plain step, or its knee meets the long arm
 	Floor = -3, -- the ground, in the axes of the root
 	TailUp = 5, -- degrees each part of the tail is carried higher as it walks
 	Yield = 38, -- degrees a long arm swings forward for each stud of that
+	Over = { Lift = 0.4, Ahead = 25 }, -- a weapon while the knee behind it is up: this share of the way to its warning pose, and degrees forward
 	Stride = 3, Air = 0.34, Pace = { 0.95, 2.2 }, WalkHigh = 0.9, -- walking: studs a foot stays down for, share of a stride it is up, seconds a stride
 	Shut = 0.35, -- seconds its pad takes to line up with the arm, before the change
 	Change = 1.1, Fast = 0.4, -- seconds an arm that let go takes to become a weapon, one arm after the other; and how fast it may change at all
@@ -326,6 +328,7 @@ local SHAPES: { [string]: Shape } = {
 	Ready = shape({ { 0.7, 0.1, -0.7 }, { 0.75, 0.2, -0.6 }, { 0.5, -0.5, -0.65 }, { 0.1, -0.78, -0.6 }, { -0.1, -0.7, -0.7 }, { -0.1, -0.3, -0.95 }, { 0, 0.1, -1 }, { 0, 0.3, -0.95 } }),
 	-- the weapons. The sickle (left): held close by; high and spread, before it falls; down; and across its front
 	SickleReady = shape({ { 0.65, 0.21, -0.73 }, { 0.62, 0.06, -0.78 }, { 0.31, -0.49, -0.82 }, { -0.06, -0.7, -0.71 }, { -0.1, -0.7, -0.7 }, { -0.15, -0.7, -0.7 }, { -0.15, -0.7, -0.7 }, { -0.15, -0.7, -0.7 } }),
+	SickleAside = shape({ { 0.7, 0.28, -0.65 }, { 0.7, 0.19, -0.69 }, { 0.55, -0.34, -0.77 }, { 0.21, -0.65, -0.73 }, { 0.13, -0.68, -0.72 }, { 0.01, -0.7, -0.71 }, { 0, -0.71, -0.71 }, { 0, -0.71, -0.71 } }), -- further out, while somebody stands under its head
 	SickleWarn = shape({ { 0.69, 0.69, -0.21 }, { 0.76, 0.57, -0.31 }, { 0.85, 0.05, -0.52 }, { 0.72, -0.43, -0.54 }, { 0.59, -0.64, -0.5 }, { 0.44, -0.78, -0.44 }, { 0.44, -0.79, -0.44 }, { 0.44, -0.79, -0.44 } }),
 	Fall = shape({ { 0.6, 0.15, -0.8 }, { 0.5, 0.05, -0.86 }, { 0.35, -0.35, -0.87 }, { 0.2, -0.58, -0.8 }, { 0.08, -0.66, -0.75 }, { 0, -0.68, -0.73 }, { -0.03, -0.68, -0.73 }, { -0.03, -0.68, -0.73 } }),
 	Cut = shape({ { 0.45, -0.1, -0.89 }, { 0.36, -0.4, -0.84 }, { 0, -0.75, -0.66 }, { -0.25, -0.66, -0.72 }, { -0.42, -0.55, -0.74 }, { -0.55, -0.42, -0.74 }, { -0.6, -0.32, -0.74 }, { -0.6, -0.32, -0.74 } }),
@@ -337,7 +340,7 @@ local SHAPES: { [string]: Shape } = {
 	LashAcross = shape({ { 0.4, -0.1, -0.9 }, { 0.36, -0.35, -0.85 }, { 0.05, -0.62, -0.78 }, { -0.2, -0.64, -0.74 }, { -0.48, -0.5, -0.72 }, { -0.7, -0.32, -0.62 }, { -0.82, -0.15, -0.55 }, { -0.82, -0.15, -0.55 } }),
 	LashPast = shape({ { 0.41, -0.08, -0.9 }, { 0.37, -0.3, -0.87 }, { 0.03, -0.58, -0.8 }, { -0.22, -0.58, -0.78 }, { -0.5, -0.42, -0.75 }, { -0.76, -0.2, -0.62 }, { -0.9, -0.02, -0.42 }, { -0.9, -0.02, -0.42 } }),
 	-- high over its own back, the pad looking down at you
-	Rear = shape({ { 0.95, 0.15, -0.4 }, { 0.85, 0.5, -0.35 }, { 0.3, 0.95, -0.15 }, { -0.1, 0.8, -0.55 }, { -0.2, 0.2, -0.95 }, { -0.15, -0.4, -0.9 }, { 0, -0.7, -0.7 }, { 0, -0.6, -0.8 } }),
+	Rear = shape({ { 0.76, 0.22, -0.6 }, { 0.73, 0.48, -0.48 }, { 0.56, 0.7, -0.44 }, { 0.26, 0.68, -0.69 }, { 0.02, 0.36, -0.93 }, { -0.1, -0.08, -1 }, { -0.06, -0.48, -0.88 }, { 0, -0.6, -0.8 } }),
 	-- straight out and down
 	Reach = shape({ { 0.45, -0.15, -0.85 }, { 0.2, -0.5, -0.85 }, { -0.04, -0.68, -0.74 }, { -0.12, -0.7, -0.72 }, { -0.14, -0.66, -0.75 }, { -0.12, -0.5, -0.86 }, { -0.05, -0.25, -0.95 }, { 0, -0.1, -1 } }),
 	-- curled in again with what it holds
@@ -721,12 +724,12 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local back = CFG.Back * MM.between(state.leaving, CFG.Away[1], CFG.Away[2])
 	local over = (input.walk or Vector3.new()) + Vector3.new(0, 0, if dt > 0 then (back - state.back) / dt else 0)
 	state.back = back
-	local L = CFG.Load
+	local L, strides = CFG.Load, state.stride
 	local stood, fore, up = tread(state, over, input.turn or 0, input.lying, dt)
 	local side = swung(state, "side", bounded(stood, 0.9), 5, 0.6, dt)
 	local high = 0
 	for _, leg in state.legs do if leg.since < leg.long and leg.high > CFG.WalkHigh then high = 1 end end
-	local firm = 1 - 0.7 * soft(state, "wary", high, 5, dt) -- it holds itself up while a foot goes high over somebody
+	local firm = 1 - 0.45 * soft(state, "wary", high, 5, dt) -- it holds itself up while a foot goes high over somebody
 	local load = swung(state, "load", up / 2, L.Speed, L.Damp, dt) -- its weight on the legs that stand
 	local nose = swung(state, "nose", fore, L.Speed, L.Damp, dt)
 	soft(state, "overX", over.X, 3, dt)
@@ -751,10 +754,14 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 
 	-- body
 	place(state, "Root", CFrame.new(0, 0, back))
-	local hump = Vector3.new(shift + behindX, CFG.Rise * echo - 0.05 * haul + arrive - bow - sink + 0.4 * rear - L.Drop * firm * load, 0.06 * haul - 0.35 * bow - out + behindZ)
-	place(state, "Hump", CFrame.new(hump) * CFrame.Angles(rad(CFG.Lean * 0.5 * echo + haul - 1.5 * bow - 1.2 * sink + 3 * rear - L.Nose * firm * nose - 1.5 * behindZ), rad(twist + 1.6 * walk * sin(gait)), rad(1.8 * shift)))
-	place(state, "Chest", CFrame.Angles(rad(CFG.Lean * later - 0.55 * haul + bow + sink + 3 * rear + 0.6 * L.Nose * firm * nose), rad(CFG.Turn.Chest * turning), rad(-1.1 * shift)))
-	place(state, "Trunk", CFrame.Angles(rad(-0.6 * echo - 0.7 * haul + 1.5 * bow + 1.2 * sink - 3 * rear + 0.7 * L.Nose * firm * nose), rad(-0.8 * after - 1.2 * walk * sin(gait - 0.7) + CFG.Turn.Trunk * turning), rad(-1.2 * shift)))
+	-- it heaves twice a stride, less when the strides are quick: so much weight does not turn round fast
+	local quick = soft(state, "quick", if dt > 0 then (state.stride - strides) / dt else 0, 3, dt)
+	local heave = walk * firm * math.min(1, (L.Slow / math.max(quick, 0.01)) ^ 1.5)
+	local bob, rock, roll = L.Bob * heave * sin(2 * gait), L.Rock * heave * sin(2 * gait - 1), L.Roll * heave * sin(gait)
+	local hump = Vector3.new(shift + behindX, CFG.Rise * echo - 0.05 * haul + arrive - bow - sink + 0.4 * rear - L.Drop * firm * load + bob, 0.06 * haul - 0.35 * bow - out + behindZ)
+	place(state, "Hump", CFrame.new(hump) * CFrame.Angles(rad(CFG.Lean * 0.5 * echo + haul - 1.5 * bow - 1.2 * sink + 3 * rear - L.Nose * firm * nose + rock - 1.5 * behindZ), rad(twist + 1.6 * walk * sin(gait)), rad(0.6 * shift - L.Tip * firm * side + roll)))
+	place(state, "Chest", CFrame.Angles(rad(CFG.Lean * later - 0.55 * haul + bow + sink + 3 * rear + 0.6 * L.Nose * firm * nose + L.Rock * heave * sin(2 * gait - 1.9)), rad(CFG.Turn.Chest * turning), rad(-1.1 * shift + 0.4 * (L.Tip * firm * side - roll))))
+	place(state, "Trunk", CFrame.Angles(rad(-0.6 * echo - 0.7 * haul + 1.5 * bow + 1.2 * sink - 3 * rear + 0.7 * L.Nose * firm * nose - 1.6 * L.Rock * heave * sin(2 * gait - 2.6)), rad(-0.8 * after - 1.2 * walk * sin(gait - 0.7) + CFG.Turn.Trunk * turning), rad(-1.2 * shift)))
 	-- the tail drags after the hump, each part after the one before it
 	local T = CFG.Trail
 	local aheadX, aheadY = hump.X, hump.Y
@@ -774,11 +781,14 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	trail(state, 0, 0)
 	-- where it would go into the ground its last three parts bend up, just enough: first the joint of the end, then the tip
 	local world, tip = state.world, parts.TailEnd.centre * 2 - parts.TailEnd.pivot - parts.TailEnd.pivot
-	local two, three, last = world.Tail2.Position, world.Tail3.Position, world.TailEnd * tip
-	local joint = world.TailEnd.Position
-	local bend = above(CFG.Floor + T.Joint + T.Carry * walk + crossed(joint, input.lying) - joint.Y) / math.max(2 * joint.Z - two.Z - three.Z, 1)
-	local still = CFG.Floor + T.Tip + T.Carry * walk + crossed(last, input.lying) - last.Y - bend * (2 * last.Z - two.Z - three.Z)
-	trail(state, math.deg(bend), math.deg(above(still) / math.max(last.Z - joint.Z, 0.5)))
+	local two, three, joint = world.Tail2.Position, world.Tail3.Position, world.TailEnd.Position
+	local bend = above(CFG.Floor + T.Joint + T.Carry * walk + soft(state, "overJoint", crossed(joint, input.lying), 9, dt) - joint.Y) / math.max(2 * joint.Z - two.Z - three.Z, 2.5)
+	trail(state, math.deg(bend), 0)
+	joint = world.TailEnd.Position
+	local last = world.TailEnd * tip
+	local rise = CFG.Floor + T.Tip + T.Carry * walk + soft(state, "overEnd", crossed(last, input.lying), 9, dt) - joint.Y
+	local now, need = math.atan2(last.Y - joint.Y, last.Z - joint.Z), math.asin(math.clamp(rise / tip.Magnitude, -0.9, 0.9))
+	trail(state, math.deg(bend), math.deg(above(need - now)))
 	for _, leg in state.legs do
 		local shin = parts[leg.names[3]]
 		hold(state, leg.names, 1, 2, 3, shin.pivot + Vector3.new(leg.side * CFG.Splay * math.max(0, leg.up - CFG.WalkHigh), leg.up, back) + leg.at, CFrame.Angles(rad(9 * leg.up - (if leg.high > CFG.WalkHigh then 0 else 7 * leg.up * math.cos(pi * leg.since / leg.long))), 0, 0), 0) -- the toes leave the ground last and come down first
@@ -795,7 +805,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	yaw = soft(state, "yaw", yaw + rad(CFG.Turn.Head * (input.turn or 0)), 3, dt) + rad(3 * sin(state.lung * 0.6))
 	-- free, it hangs from the neck by its own weight: it comes after the chest and swings past
 	local D = CFG.Head
-	local drag = Vector3.new(swung(state, "headX", hang.X + 2 * behindX, D.Speed, D.Damp, dt) - hang.X, swung(state, "headY", hang.Y, D.Speed * 1.3, D.Damp, dt) - hang.Y, swung(state, "headZ", hang.Z + 2 * behindZ, D.Speed, D.Damp, dt) - hang.Z) * (lift * (1 - 0.8 * poise))
+	local drag = Vector3.new(swung(state, "headX", hang.X + 2 * behindX + D.Swing * walk * sin(gait - 1), D.Speed, D.Damp, dt) - hang.X, swung(state, "headY", hang.Y + D.Dip * heave * sin(2 * gait - 0.6), D.Speed * 1.3, D.Damp, dt) - hang.Y, swung(state, "headZ", hang.Z + 2 * behindZ, D.Speed, D.Damp, dt) - hang.Z) * (lift * (1 - 0.8 * poise))
 	drag /= math.sqrt(1 + (drag.Magnitude / D.Most) ^ 2)
 	local at = onto:Lerp(Vector3.new(onto.X, hang.Y, onto.Z), lift):Lerp(hang.Position, MM.between(free, G.Lift[1] + 0.6, G.Lift[2] + 0.4)) + drag
 	local face = CFrame.new():Lerp(CFrame.Angles(0, yaw, 0) * CFrame.Angles(rad(9 + 2.5 * later + D.Tip * drag.Z), 0, rad(2 * shift - D.Tip * drag.X)), lift)
@@ -838,6 +848,11 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 				if leg.names[1] == "Leg1" .. name then tall = math.max(0, leg.up - CFG.WalkHigh) end
 			end
 			local knee = soft(state, "yield" .. name, tall, 12, dt)
+			local over = 0 -- a weapon goes up over the knee, and keeps ahead of it, until the foot is nearly down
+			for _, leg in state.legs do
+				if leg.names[1] == "Leg1" .. name and leg.since < leg.long and leg.high > CFG.WalkHigh and leg.since < 0.8 * leg.long then over = 1 end
+			end
+			over = soft(state, "over" .. name, over, 20, dt)
 			local yield = CFrame.Angles(rad(CFG.Yield * knee * (1 - state.form[name])), 0, 0) -- forward, out of the way of the knee that comes up behind it; a weapon is lifted over it
 			local mine = if strike and strike.side == name then act else 0
 			local aim = 0
@@ -849,8 +864,10 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 			local S = CFG.Swing
 			local x, z = hump.X + 2 * behindX, hump.Z + 2 * behindZ
 			local fromX, fromZ = x, z
-			local paced = S.Step * walk * (1 - mine)
+			local paced = S.Step[name] * walk * (1 - mine)
 			local armed = state.form[name]
+			local ahead = CFrame.Angles(0, rad(CFG.Over.Ahead * over * math.min(1, armed * 2)), 0)
+			local aside = if name == "Left" then "SickleAside" else "LashReady"
 			local weapon, warning = if name == "Left" then "SickleReady" else "LashReady", if name == "Left" then "SickleWarn" else "LashWarn"
 			for k, piece in names do
 				local part = parts[piece]
@@ -861,17 +878,17 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 				-- each piece hangs from the one before and comes after it
 				x, z = swung(state, piece .. "X", x, S.Speed[k], S.Damp, dt), swung(state, piece .. "Z", z, S.Speed[k], S.Damp, dt)
 				local loosed = (1 - poise) * (1 - 0.5 * mine)
-				local fore = -bounded(S.Far * (z - fromZ), S.Most) * loosed + paced * k / 8 * sin(gait + index * pi - k * 0.4)
+				local fore = -bounded(S.Far * (z - fromZ), S.Most) * loosed + paced * k / 8 * sin(gait + S.Beat[name] - k * 0.4)
 				if fore < 0 then fore *= S.Back end
 				local fall = CFrame.Angles(rad(fore), 0, rad(bounded(S.Far * (x - fromX), S.Most) * loosed * mirror))
 				local sway = fall * CFrame.Angles(rad(size * sin(state.lung * 1.1 - k * 0.55 + index * 2)), rad(size * 0.7 * sin(state.lung * 0.83 - k * 0.5 + index)), 0)
 				local way = mix(SHAPES.Ready[k], SHAPES.Hang[k], calm)
 				local roll = 0
 				if armed > 0 then
-					way = mix(mix(way, SHAPES[weapon][k], math.min(1, armed * 2)), SHAPES[warning][k], math.max(warned[name], 0.4 * MM.smooth(0.9 * knee)))
+					way = mix(mix(way, mix(SHAPES[weapon][k], SHAPES[aside][k], 1 - lift), math.min(1, armed * 2)), SHAPES[warning][k], math.max(warned[name], CFG.Over.Lift * over))
 					roll = (if name == "Right" then 100 else 130 - 75 * warned[name]) * MM.smooth(armed * 2)
 				end
-				way = yield * sway * way
+				way = ahead * yield * sway * way
 				local grown = 1
 				if strike and mine > 0 then
 					local to, l, turn = strikeDirection(MOVES[strike.move], strike.frame, k)
@@ -923,6 +940,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 			-- rows 15 to 13 lie over the end of the neck and the front of the hump, the rest further back
 			local row = 6 + (15 - p.row) * 0.55
 			open = CFG.Plate * (1 + 0.5 * echo) + CFG.PlateSwallow * passing(row) + CFG.PlateFull * full * math.clamp((p.row - 7) / 4, 0, 1)
+				+ CFG.PlateWalk * walk * (1 + sin(2 * gait - (15 - p.row) * 0.75))
 		end
 		tilt(state, p.name, CFrame.fromAxisAngle(p.axis, rad(math.clamp(open, 0, CFG.PlateMax) * p.share)))
 	end
