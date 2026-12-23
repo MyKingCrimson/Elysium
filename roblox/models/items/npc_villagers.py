@@ -1882,7 +1882,8 @@ def as_weigher_skirt():
         weights += [S.turned(f"Weight{k}", "Bone", [(0, 0.1 * r), (0.35 * r, 0.05 * r), (0.4 * r, -0.35 * r), (0.95 * r, -0.6 * r), (r, -1.0 * r), (1.02 * r, -2.4 * r), (0.95 * r, -2.55 * r), (0, -2.6 * r)], 10, at=(x, y, z - 0.03), fine_family=SUN_BRASS),
                     S.loop(f"Eye{k}", "Bone", lambda u, x=x, y=y, z=z, r=r: (x + 0.42 * r * np.sin(2 * np.pi * u), y, z + 0.02 + 0.42 * r * np.cos(2 * np.pi * u)), (0.022, 0.022), 9, 5, families=[SUN_BRASS])]
     book = _moved([_box("Pages", "Cloth", (0.34, 0.13, 0.46), (0, 0, 0), WHITE), [_box(f"Cover{s}", "Cloth", (0.4, 0.035, 0.52), (0, 0.08 * s, 0), FORGE_DARK) for s in (-1, 1)], _box("Spine", "Cloth", (0.04, 0.18, 0.52), (-0.19, 0, 0), FORGE_DARK), _rod("BookCord", (0, -0.02, 0.24), (0, 0.06, 0.52), 0.02, HIDE_RIM, "Cloth", 5)], (0.84, -0.62, -0.42), (0, -6, 38))
-    return _on("LowerTorso", [_waist(TILE), skirt, _sash(ROOF, hips=WAISTBAND), strap, weights, book])
+    back = S.skin("BackPiece", "Cloth", lambda u, v: (0.8 * np.sin(1.9 * (v - 0.5)), 0.3 + 0.36 * np.cos(1.9 * (v - 0.5)), 0.72 - 0.62 * u), (0, 0.5, 1), np.linspace(0, 1, 7), 0.04, None, [TILE_DARK, ROOF], lambda u, v: (u < 0.12).astype(int), fine=(90, 200))  # the skirt is cut high behind
+    return _on("LowerTorso", [_waist(TILE), skirt, back, _sash(ROOF, hips=WAISTBAND), strap, weights, book])
 
 
 def as_fitter_cap():
@@ -2088,17 +2089,19 @@ def as_cloth_belt():
 
 
 def as_warden_hat():
-    """An iron cap in three steps, like the terraces of the upper city, each step edged in copper."""
-    at = (0, 0.12, 0.2, 0.32, 0.4, 0.56, 0.64, 0.82, 1)
+    """A slate-grey cap in three low steps, like the terraces of the upper city; each step ends in one thin copper edge."""
+    at = (0, 0.18, 0.2, 0.34, 0.37, 0.5, 0.52, 0.68, 0.71, 0.82, 0.84, 1)
     def surf(u, v):
         a = 2 * np.pi * v
-        r = np.interp(u, at, (0.01, 0.33, 0.36, 0.55, 0.58, 0.74, 0.77, 0.79, 0.97))
-        z = np.interp(u, at, (1.16, 1.15, 0.95, 0.92, 0.7, 0.66, 0.44, 0.22, 0.14))
-        return r * np.sin(a), r * np.cos(a), z
-    rim = lambda u: (np.abs(u - 0.13) < 0.02) | (np.abs(u - 0.335) < 0.02) | (np.abs(u - 0.575) < 0.02)
-    cap = S.skin("Cap", "Iron", surf, at, np.linspace(0, 1, 25), 0.045, lambda u, v: 0.018 * rim(u) + 0.014 * (u > 0.93), [STEEL_PALE, STEEL_DARK, RED_COPPER], lambda u, v: np.where(rim(u), 2, np.where(u > 0.93, 1, 0)), fine=(260, 420))
-    wind = S.loop("Wind", "Cloth", lambda u: (0.8 * np.sin(2 * np.pi * u), 0.8 * np.cos(2 * np.pi * u), 0.33 + 0 * u), (0.095, 0.05), 20, 5, side=(0, 0, 1), families=[TILE_DARK, FORGE], region=lambda u, v: (np.sin(2 * np.pi * (14 * u + v)) > 0).astype(int))
-    return _on("Head", [cap, wind])
+        r = np.interp(u, at, (0.01, 0.46, 0.485, 0.5, 0.52, 0.69, 0.715, 0.73, 0.75, 0.9, 0.925, 0.94))
+        z = np.interp(u, at, (0.9, 0.9, 0.885, 0.71, 0.69, 0.685, 0.67, 0.47, 0.45, 0.435, 0.42, 0.2))
+        return r * np.sin(a), r * np.cos(a), z - 0.05 * r * np.cos(a)
+    tops = ((0.185, 0.34, 9), (0.505, 0.68, 13), (0.825, 0.99, 17))
+    edge = lambda u: np.any([np.abs(u - low - 0.012) < 0.013 for low, _, _ in tops], axis=0)
+    def joint(u, v):  # the blocks of each wall
+        return np.any([(u > low + 0.025) & (u < high) & (np.abs((v * n) % 1 - 0.5) > 0.47) for low, high, n in tops], axis=0)
+    cap = S.skin("Cap", "Iron", surf, at, np.linspace(0, 1, 27), 0.045, lambda u, v: 0.012 * edge(u) - 0.01 * joint(u, v), ["Bone#74808C~r0.8~s0.6~h0.2", "Bone#525C67~r0.8~s0.6~h0.2", RED_COPPER], lambda u, v: np.where(edge(u), 2, np.where(joint(u, v), 1, 0)), fine=(320, 520))
+    return _on("Head", cap)
 
 
 def _halves(u, v, marks, trim):
@@ -2118,7 +2121,7 @@ def as_warden():
 
 
 def as_warden_belt():
-    """The tabard goes on in two halves; a broad belt, the great key of the weigh house, a sandglass for the market's hours."""
+    """The tabard goes on in two halves; a broad belt, the key to the gates of the square, a sandglass for the market's hours."""
     def half(s):
         surf = lambda u, v: (0.37 * s + (v - 0.5) * (0.68 + 0.08 * u), -0.68 - 0.06 * u, 0.1 - 1.25 * u)
         edge = lambda u, v: np.minimum(np.minimum(v, 1 - v) * 0.68, (1 - u) * 1.25) < 0.065
@@ -2129,21 +2132,54 @@ def as_warden_belt():
 
 
 # What they hold. None of it is a weapon
+ARM, DROP, PIVOT = 1.28, 0.95, -0.62  # the balance: half its beam, from a beam's end down to its pan, from the fist down to the pivot
+
+
+def scale_grip():
+    """What the fist closes round: a wooden bar, two cords, the ring and the tongue's fork. (0, 0, 0) in the fist."""
+    cords = [_rod(f"Cord{s}", (0.6 * s, 0, 0), (0.05 * s, 0, PIVOT + 0.3), 0.03, HIDE_RIM, "Cloth", 6) for s in (-1, 1)]
+    ring = S.loop("Ring", "Bone", lambda u: (0.11 * np.sin(2 * np.pi * u), 0 * u, PIVOT + 0.2 + 0.11 * np.cos(2 * np.pi * u)), (0.032, 0.032), 12, 5, families=[SUN_BRASS])
+    return _prop([_rod("Bar", (-0.7, 0, 0), (0.7, 0, 0), 0.075, HEARTWOOD, "Timber", 8), cords, ring, _rod("Fork", (0, 0, PIVOT + 0.15), (0, 0, PIVOT - 0.04), 0.045, SUN_BRASS, "Bone", 6)])
+
+
+def scale_beam():
+    """The beam, thick in its middle, and the iron tongue that shows when it is level. (0, 0, 0) on the pivot."""
+    beam = S.bar("Beam", "Bone", [(-ARM, 0, 0), (-0.6, 0, 0.05), (0, 0, 0.07), (0.6, 0, 0.05), (ARM, 0, 0)], [(0.035, 0.03), (0.055, 0.04), (0.1, 0.055), (0.055, 0.04), (0.035, 0.03)], side=(0, 1, 0), fine_family=SUN_BRASS, smooth=2)
+    return _prop([beam, [S.stud((s * ARM, 0, 0), 0.07, SUN_BRASS, 0) for s in (-1, 1)], S.bar("Tongue", "Bone", [(0, -0.07, 0.04), (0, -0.07, -0.42)], [(0.04, 0.016), (0.01, 0.01)], segs=4, fine_family=ROCK_IRON)])
+
+
+def _pan(load):
+    chains = [_rod(f"Chain{k}", (0, 0, 0), (0.52 * np.sin(a), 0.52 * np.cos(a), -DROP + 0.05), 0.02, SUN_BRASS, "Bone", 5) for k, a in enumerate((0.3, 2.4, 4.5))]
+    dish = S.turned("Pan", "Bone", [(0, -0.05), (0.32, -0.02), (0.55, 0.09), (0.58, 0.06), (0.34, -0.09), (0, -0.12)], 16, at=(0, 0, -DROP), fine_family=SUN_BRASS)
+    return _prop([chains, dish, load])
+
+
+def _weight(name, x, y, r):
+    """One of the weights at her belt, standing."""
+    return [S.turned(name, "Bone", [(0, 1.55 * r), (0.35 * r, 1.5 * r), (0.4 * r, 1.15 * r), (0.95 * r, 0.9 * r), (r, 0.5 * r), (1.02 * r, 0), (0, -0.02)], 11, at=(x, y, -DROP - 0.03), fine_family=ROCK_IRON),
+            S.loop(name + "Eye", "Bone", lambda u: (x + 0.4 * r * np.sin(2 * np.pi * u), y, -DROP + 1.75 * r + 0.4 * r * np.cos(2 * np.pi * u)), (0.03, 0.03), 10, 5, families=[ROCK_IRON])]
+
+
+def scale_pan_weights():
+    """The pan with the weight already on it; (0, 0, 0) where it hangs from the beam."""
+    return _pan(_weight("Load", -0.16, 0.05, 0.22))
+
+
+def scale_pan_ore():
+    """The pan with the haulier's copper ore; (0, 0, 0) where it hangs from the beam."""
+    return _pan([_box(f"Ore{k}", "Bone", (0.3, 0.27, 0.24), (0.2 * np.sin(a), 0.2 * np.cos(a), -DROP + 0.06 + 0.17 * (k == 3)), RED_COPPER if k % 2 else ROCK_IRON, (20 * k, 15, 40 * k)) for k, a in enumerate((0.4, 2.6, 4.6, 0.0))])
+
+
+def scale_weight():
+    """The small weight she adds; (0, 0, 0) where the pan hangs, so that it stands beside the other."""
+    return _prop(_weight("Small", 0.2, -0.08, 0.16))
+
+
 def hand_scales():
-    """A small balance held up by its ring: (0, 0, 0) in the fist, one pan a finger lower than the other."""
-    tilt = np.radians(5)
-    beam = S.bar("Beam", "Bone", [(-0.86 * np.cos(tilt), 0, -0.32 + 0.86 * np.sin(tilt)), (0, 0, -0.28), (0.86 * np.cos(tilt), 0, -0.32 - 0.86 * np.sin(tilt))], [(0.02, 0.02), (0.05, 0.032), (0.02, 0.02)], side=(0, 1, 0), fine_family=SUN_BRASS, smooth=2)
-    parts = [beam, _rod("Hanger", (0, 0, -0.3), (0, 0, 0.12), 0.03, SUN_BRASS, "Bone", 6), S.loop("Ring", "Bone", lambda u: (0.09 * np.sin(2 * np.pi * u), 0 * u, 0.2 + 0.09 * np.cos(2 * np.pi * u)), (0.022, 0.022), 11, 5, families=[SUN_BRASS]), S.bar("Needle", "Bone", [(0, -0.03, -0.32), (-0.02, -0.03, -0.62)], [(0.026, 0.012), (0.006, 0.008)], segs=4, fine_family=ROCK_IRON)]
-    for s in (-1, 1):
-        x, top = 0.86 * s * np.cos(tilt), -0.32 - 0.86 * s * np.sin(tilt)
-        pan = top - 0.72
-        parts += [_rod(f"Chain{s}{k}", (x, 0, top), (x + 0.3 * np.sin(a), 0.3 * np.cos(a), pan + 0.02), 0.012, SUN_BRASS, "Bone", 4) for k, a in enumerate((0.3, 2.4, 4.5))]
-        parts.append(S.turned(f"Pan{s}", "Bone", [(0, -0.05), (0.2, -0.03), (0.33, 0.04), (0.345, 0.02), (0.21, -0.07), (0, -0.09)], 14, at=(x, 0, pan), fine_family=SUN_BRASS))
-    x, pan = -0.86 * np.cos(tilt), -0.32 + 0.86 * np.sin(tilt) - 0.72
-    parts += [S.turned("Load", "Bone", [(0, 0.2), (0.05, 0.19), (0.06, 0.12), (0.12, 0.08), (0.125, -0.03), (0, -0.04)], 9, at=(x, 0, pan), fine_family=ROCK_IRON)]
-    x, pan = 0.86 * np.cos(tilt), -0.32 - 0.86 * np.sin(tilt) - 0.72
-    parts += [_box(f"Ore{k}", "Bone", (0.17, 0.15, 0.13), (x + 0.1 * np.sin(a), 0.1 * np.cos(a), pan + 0.02 + 0.05 * (k == 2)), RED_COPPER, (20 * k, 15, 40 * k)) for k, a in enumerate((0.4, 2.6, 4.6))]
-    return _prop(parts)
+    """The whole balance, the ore a little heavier. (0, 0, 0) in the fist."""
+    a = np.radians(7)
+    end = lambda s: (s * ARM * np.cos(a), 0, PIVOT + s * ARM * np.sin(a))
+    return [scale_grip(), _moved(scale_beam(), (0, 0, PIVOT), (0, -np.degrees(a), 0)), _moved(scale_pan_weights(), end(1)), _moved(scale_pan_ore(), end(-1))]
 
 
 def shoulder_plate():
@@ -2227,6 +2263,15 @@ def hand_bell():
     return _prop([S.turned("Bell", "Bone", prof, 18, fine_family=bronze), lines, clapper, grip])
 
 
+def square_glass():
+    """The square's sandglass: it hangs in two pins on its post, so that it can be turned over. (0, 0, 0) in its waist."""
+    glass = S.turned("Glass", "Bone", [(0, 0.62), (0.3, 0.6), (0.34, 0.36), (0.07, 0.0), (0.34, -0.36), (0.3, -0.6), (0, -0.62)], 14, fine_family="Bone#BFD3D2~r0.3~h0.1")
+    sand = S.turned("Sand", "Bone", [(0, -0.2), (0.24, -0.34), (0.35, -0.42), (0.315, -0.6), (0, -0.61)], 14, fine_family="Bone#E8C878~r0.7~h0.1")
+    ends = [S.turned(f"End{s}", "Timber", [(0, 0.06), (0.42, 0.06), (0.45, 0), (0.42, -0.06), (0, -0.06)], 14, at=(0, 0, 0.66 * s), fine_family=HEARTWOOD) for s in (-1, 1)]
+    rods = [_rod(f"Rod{k}", (0.38 * np.cos(a), 0.38 * np.sin(a), -0.62), (0.38 * np.cos(a), 0.38 * np.sin(a), 0.62), 0.035, RED_COPPER if k % 2 else ROCK_IRON, "Bone", 6) for k, a in enumerate((0, np.pi / 2, np.pi, 3 * np.pi / 2))]
+    return _prop([glass, sand, ends, rods, _rod("Pin", (-0.62, 0, 0), (0.62, 0, 0), 0.05, ROCK_IRON, "Bone", 6)])
+
+
 def ring_staff():
     """The warden's staff: ash, shod for knocking the hours on the paving, the two rings on top. (0, 0, 0) in the hand."""
     wound = S.turned("Wound", "Cloth", [(0.07, 0.34), (0.105, 0.32), (0.105, -0.32), (0.07, -0.34)], 8, at=(0, 0, 1.7), fine_family=TILE_DARK)
@@ -2237,7 +2282,7 @@ def ring_staff():
 ASTORRE = {"NpcAs": as_rings, "NpcAsWeighCap": as_weigher_cap, "NpcAsWeigh": as_weigher, "NpcAsWeighSkirt": as_weigher_skirt, "NpcAsFitCap": as_fitter_cap, "NpcAsFit": as_fitter, "NpcAsFitApron": as_fitter_apron,
            "NpcAsLiftHat": as_lift_hat, "NpcAsLift": as_lift, "NpcAsLiftBelt": as_lift_belt, "NpcAsWash": as_washer, "NpcAsWashApron": as_washer_apron, "NpcAsBellCap": as_bell_cap, "NpcAsBell": as_bell, "NpcAsBellBelt": as_bell_belt,
            "NpcAsClothHat": as_cloth_hat, "NpcAsCloth": as_cloth, "NpcAsClothBelt": as_cloth_belt, "NpcAsWardHat": as_warden_hat, "NpcAsWard": as_warden, "NpcAsWardBelt": as_warden_belt}
-ASTORRE_PROPS = {"PropHandScales": hand_scales, "PropShoulderPlate": shoulder_plate, "PropTicketBoard": ticket_board, "PropScrubBrush": scrub_brush, "PropSudsPail": suds_pail, "PropHandBell": hand_bell, "PropRingStaff": ring_staff}
+ASTORRE_PROPS = {"PropHandScales": hand_scales, "PropScaleGrip": scale_grip, "PropScaleBeam": scale_beam, "PropScalePanW": scale_pan_weights, "PropScalePanO": scale_pan_ore, "PropScaleWeight": scale_weight, "PropShoulderPlate": shoulder_plate, "PropTicketBoard": ticket_board, "PropScrubBrush": scrub_brush, "PropSudsPail": suds_pail, "PropHandBell": hand_bell, "PropRingStaff": ring_staff, "PropSquareGlass": square_glass}
 
 ITEMS = {**ASTORRE, "NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "NpcTiSawBelt": sawyer_belt, "NpcTiSawBeltTwo": sawyer_belt_two, "NpcTiBandCap": sawyer_band, "NpcTiSawTwo": sawyer_two, "NpcTiPeelHat": barker_hat, "NpcTiPeel": barker, "NpcTiPeelApron": barker_apron,
          "NpcTiRoll": roller, "NpcTiRollBelt": roller_belt, "NpcTiCalk": calks, "NpcTiRaftHat": rafter_hat, "NpcTiRaft": rafter, "NpcTiRaftBelt": rafter_belt, "NpcTiCookCap": cook_hat, "NpcTiCook": cook, "NpcTiCookApron": cook_apron,
