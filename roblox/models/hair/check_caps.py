@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import caps  # noqa: E402
 import styles  # noqa: E402
 
-LADIES = ("CopperLady", "IronLady", "ColdIronLady", "MithralLady", "AdamantineLady", "SilverLady", "GoldLady", "PlatinumLady", "ObsidianLady", "SteelLady", "CrimsonSteelLady", "WayfarerLady", "WardenLady")
+LADIES = ("CopperLady", "IronLady", "ColdIronLady", "MithralLady", "AdamantineLady", "SilverLady", "GoldLady", "PlatinumLady", "ObsidianLady", "SteelLady", "CrimsonSteelLady", "WayfarerLady", "WardenLady", "VanguardLady", "WarlordLady")
 MODE = {"SteelLady": "cap", "AdamantineLady": "deep", "SilverLady": "deep", "CopperLady": "deep"}  # as ArmorVisuals OPEN_CAP must say it
 FROM = {"all": -.1, "cap": -.1, "deep": -.47}  # lower than this hair hangs free
 SLACK = .005  # studs that do not show
