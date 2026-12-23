@@ -40,9 +40,10 @@ local CFG = {
 	RainTop = 42, -- studs above the camera drops start
 	RainSpeed = 85, -- studs per second
 	RainWindLean = 0.35, -- how much the wind slants the rain
-	DropSize = Vector3.new(0.09, 2.4, 0.09),
+	RainNear = 7, -- studs around the camera drops don't start in: up close they looked like white sticks (VFX critic, Dec 23)
+	DropSize = Vector3.new(0.05, 2.4, 0.05),
 	DropColor = Theme.Sky.Rain.Drop,
-	DropTransparency = 0.38,
+	DropTransparency = 0.55,
 	SplashLife = 0.28,
 	-- snow
 	SnowLine = 670, -- matches the map's snowy ground (MapBuilder CFG.snowLine) -- camera height above which rain falls as snow
@@ -159,7 +160,8 @@ end
 
 local function spawnDrop(d, cam, snowing)
 	local a = rng:NextNumber() * math.pi * 2
-	local r = CFG.RainArea * math.sqrt(rng:NextNumber())
+	local near = CFG.RainNear / CFG.RainArea
+	local r = CFG.RainArea * math.sqrt(rng:NextNumber(near * near, 1))
 	-- start upwind so slanted rain still lands around the camera
 	local fall = snowing and CFG.SnowSpeed or CFG.RainSpeed
 	local t = CFG.RainTop / fall

@@ -99,7 +99,7 @@ def main(out_path):
     kairos_new = "".join(kairos[at - 1:at + 2])  # its comment line and the two preset lines
     lua += [
         "do -- CityGates: the Kairos preset",
-        '\tlocal s = findLocal("CityGates")',
+        '\tlocal s = findLocal("CityGatesClient") or findLocal("CityGates") -- the place names it CityGatesClient',
         '\tif not s then table.insert(problems, "CityGates missing") else',
         '\t\tlocal src = s.Source',
         r"""		local a, b = string.find(src, '\t%["The City of Kairos"%] = {[^\n]*\n[^\n]*\n')""",

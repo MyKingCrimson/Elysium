@@ -1,92 +1,66 @@
 """Paints the flat cloud cards CloudCards.lua shows around the camera.
-A card is one cumulus heap painted the way paint_skies.py paints the clouds of
-the background skies (the same cauliflower billows, light from above, violet
-bases), so a drifting card and the painted horizon read as one sky. The cloud
-stands on a clear ground; the game tints a card with its sky's cloud colour,
-so the card itself is painted in the pale colours of a clear day.
+A card is one real 3D cumulus (skylab/clouds.c, the same field, light and three tones as
+the clouds in the painted skies), seen from a little below, so a drifting card and the
+painted horizon read as one sky. The game tints a card with its sky's cloud colour, so
+the card itself is painted in the pale colours of a clear day.
 Usage: python roblox/tools/paint_cloud_cards.py <out dir> [--sheet file.jpg]
 """
 import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image
+from PIL import Image, ImageFilter
 
-sys.path.insert(0, str(Path(__file__).resolve().parent))
-from paint_skies import billows, mix, rgb, smooth  # noqa: E402
+sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent / "skylab")]
+from clouds import layer, march  # noqa: E402
+from paint_skies import cloud_colour, rgb  # noqa: E402
 
 W, H = 1024, 512
-SPAN = 0.96  # radians of horizon one card covers; its height covers half of that
-FLOOR = -0.04  # elevation of the card's lower edge
+SPAN = 7.6  # km across a card
+FLOOR = 0.1  # km: height of the card's lower edge
+LOOK = np.array((0.0, 0.10, 1.0), np.float32)  # seen from a little below
+SAMPLES = 2
 SHADOW, BODY, LIT = rgb("8A7FC0"), rgb("E8DCF2"), rgb("FFF6EA")  # the clear-day cloud colours of paint_skies
-BUMP = 0.26  # how far the billows push the outline in and out
-ROUND = 0.72  # size of the biggest billows as a share of the cloud's height: larger = rounder, calmer heaps
-# name: seed, height of the cloud (radians), then the heaps that make its
-# outline as domes (centre, half width, height share), centre and width in shares of the card
+# name: seed, height of the tallest heap (km), then the heaps: x, z, radius (km), height share
 CARDS = {
-    "heap": (11, 0.27, [(0.50, 0.22, 1.0), (0.31, 0.15, 0.66), (0.70, 0.15, 0.6)]),
-    "long": (23, 0.19, [(0.33, 0.18, 0.8), (0.53, 0.19, 1.0), (0.73, 0.15, 0.72)]),
-    "tower": (37, 0.30, [(0.53, 0.17, 1.0), (0.36, 0.15, 0.62), (0.71, 0.13, 0.5)]),
-    "twin": (41, 0.25, [(0.35, 0.19, 1.0), (0.65, 0.18, 0.82)]),
-    "small": (59, 0.18, [(0.52, 0.16, 1.0), (0.39, 0.11, 0.62)]),
-    "shelf": (67, 0.17, [(0.29, 0.15, 0.72), (0.49, 0.18, 1.0), (0.70, 0.15, 0.78)]),
+    "heap": (1.13, 1.9, [(0.0, 0, 2.0, 0.9), (-1.7, 0.3, 1.5, 0.6), (1.8, -0.2, 1.5, 0.55), (0.7, -0.7, 1.2, 0.6)]),
+    "long": (2.37, 1.35, [(-2.1, 0, 1.5, 0.7), (-0.4, 0.2, 1.8, 0.95), (1.4, 0, 1.6, 0.75), (2.6, 0.1, 1.0, 0.5)]),
+    "tower": (3.71, 2.1, [(0.3, 0, 1.8, 0.95), (-1.4, 0.2, 1.5, 0.55), (1.8, 0.1, 1.3, 0.5), (-0.4, -0.7, 1.3, 0.6)]),
+    "twin": (4.19, 1.8, [(-1.5, 0, 1.7, 0.95), (1.6, 0.2, 1.6, 0.75), (0.1, 0.3, 1.4, 0.55)]),
+    "small": (5.53, 1.4, [(0.3, 0, 1.6, 0.95), (-1.1, 0.2, 1.2, 0.65)]),
+    "shelf": (6.07, 1.2, [(-2.2, 0, 1.4, 0.7), (-0.5, 0.2, 1.7, 0.95), (1.3, 0, 1.6, 0.85), (2.5, -0.2, 1.1, 0.55)]),
 }
-
-
-def grow(mask, inside):
-    """One step outwards in the four directions, staying inside."""
-    out = mask.copy()
-    out[1:] |= mask[:-1]
-    out[:-1] |= mask[1:]
-    out[:, 1:] |= mask[:, :-1]
-    out[:, :-1] |= mask[:, 1:]
-    return out & inside
-
-
-def main_body(alpha, core):
-    """Keeps the cloud that hangs together with its core; stray puffs beside it read as specks."""
-    solid = alpha > 0.25
-    body = core & solid
-    while True:
-        bigger = grow(body, solid)
-        if bigger.sum() == body.sum():
-            break
-        body = bigger
-    halo = body
-    for _ in range(8):  # the soft rim round the body belongs to it
-        halo = grow(halo, np.ones_like(halo))
-    return alpha * halo
 
 
 def paint(spec):
     seed, height, heaps = spec
-    yy, xx = np.mgrid[0:H, 0:W].astype(np.float32)
-    az = (xx / W - 0.5) * SPAN + seed  # the seed moves the card to its own stretch of billows
-    el = FLOOR + (1 - yy / H) * SPAN * H / W
-    u = xx / W
-    prof = np.zeros_like(u)
-    for centre, width, share in heaps:
-        prof = np.maximum(prof, share * np.sqrt(np.clip(1 - ((u - centre) / width) ** 2, 0, 1)))  # each heap is a dome
-    cells = max(8, round(6.283 / (height * ROUND)))
-    b = billows(az, el, cells, seed)
-    b_up = billows(az, el + 0.03 * height / 0.3, cells, seed)
-    top = height * prof
-    rel = np.clip(el / np.maximum(top, 1e-3), 0, 1.5)
-    field = (top - el) / (height * 0.5) + (b - 0.42) * BUMP * 5.0
-    alpha = smooth(-0.03, 0.06, field) * smooth(0.02, 0.2, prof + (b - 0.5) * 0.15)
-    # the underside: nearly level in the middle, soft and a little ragged, never a ruled line
-    under = height * 0.3 * (1 - np.clip(prof, 0, 1)) ** 2  # the base curls up towards the ends, so no square corners
-    alpha = alpha * smooth(-0.02, 0.035, el - under + (b - 0.5) * 0.05)
-    emboss = np.clip((b - b_up) * 4.5 + 0.45, 0, 1)  # surfaces that face up catch light
-    # lit from above: the height in the cloud counts most, the billows model the surface on top of it
-    light = (0.12 + 0.5 * smooth(0.05, 0.85, rel) + 0.42 * emboss) * (0.8 + 0.2 * smooth(0.18, 0.5, b))
-    edge = smooth(0.0, 0.35, 1 - np.abs(field - 0.1) * 3) * smooth(0.2, 0.9, rel)
-    col = mix(np.broadcast_to(SHADOW, (H, W, 3)), BODY, smooth(0.1, 0.6, light))
-    col = mix(col, LIT, smooth(0.55, 1.0, light))
-    col = mix(col, LIT, edge * 0.5)
-    alpha = main_body(np.clip(alpha, 0, 1), rel < 0.5)
-    rgba = np.dstack((col, alpha * 255))
-    return Image.fromarray((rgba + 0.5).astype(np.uint8), "RGBA")
+    cloud = layer(0.75, 0.75 + height, 1, 1, 0.95, detail=0.4, density=9, reach=9, seed=seed, heaps=heaps)
+    total = np.zeros((H, W, 4), np.float32)
+    ray = LOOK / np.linalg.norm(LOOK)
+    for i in range(SAMPLES):
+        for j in range(SAMPLES):
+            x = ((np.arange(W) + (i + 0.5) / SAMPLES) / W - 0.5) * SPAN
+            y = FLOOR + (1 - (np.arange(H) + (j + 0.5) / SAMPLES) / H) * SPAN * H / W
+            x, y = np.meshgrid(x, y)
+            origin = np.stack((x, y - 4.5 * ray[1] / ray[2], np.full_like(x, -4.5)), -1)
+            m = march(ray, cloud, origin=origin, quality=2.5)
+            total[..., 0] += m[..., 0]
+            total[..., 1:] += m[..., 1:] * m[..., :1]
+    a = total[..., :1]
+    m = np.concatenate((a / SAMPLES ** 2, total[..., 1:] / np.maximum(a, 1e-4)), -1)
+    col = cloud_colour(m, SHADOW, BODY, LIT, LIT, 1e6)
+    # carry the colour out past the edge, or the clear pixels' dark shade shows as a rim when the card is scaled
+    alpha = np.clip(m[..., 0], 0, 1)
+    known = Image.fromarray((alpha * 255).astype(np.uint8))
+    pre = Image.fromarray((col * alpha[..., None]).astype(np.uint8))
+    wide = np.asarray(known.filter(ImageFilter.GaussianBlur(10)), np.float32)[..., None] / 255
+    spread = np.asarray(pre.filter(ImageFilter.GaussianBlur(10)), np.float32) / np.maximum(wide, 0.02)
+    out = np.where(wide > 0.02, spread, BODY)
+    col = out + (col - out) * np.clip(alpha * 3, 0, 1)[..., None]
+    # nothing may touch the card's border
+    u, v = np.meshgrid(np.arange(W) / (W - 1), np.arange(H) / (H - 1))
+    rim = np.clip(np.minimum(np.minimum(u, 1 - u) * W, np.minimum(v, 1 - v) * H) / 24, 0, 1)
+    return Image.fromarray((np.clip(np.dstack((col, alpha * rim * 255)), 0, 255) + 0.5).astype(np.uint8), "RGBA")
 
 
 def main():

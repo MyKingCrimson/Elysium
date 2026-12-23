@@ -1,7 +1,7 @@
 --!strict
 -- Elysium: Ringbearers — the far land beyond streaming: a ring of panels round the camera painted from the height map.
 -- Dependencies: HorizonData (coarse heights), ElysiumTheme (Theme.Sky.Horizon colours). SkySystem starts and steps it.
--- API: HorizonRing.start(), HorizonRing.stop(), HorizonRing.step(cam, light, haze, hazeOpacity), HorizonRing.blocked(dir),
+-- API: HorizonRing.start(), HorizonRing.stop(), HorizonRing.step(cam, landTint, haze, hazeOpacity, toLight), HorizonRing.blocked(dir),
 --   HorizonRing.setQuality(0..3), HorizonRing.CFG.
 --
 -- Real ground streams in only near the player (StreamingTargetRadius), and what Roblox shows
@@ -10,7 +10,8 @@
 -- picture as seen from the camera and shows it on flat panels CFG.Radius studs out, moved with
 -- the camera every frame. Nearer real ground stands in front of the panels. The picture is
 -- repainted when the camera has moved CFG.Repaint studs, a few columns per frame
--- (CFG.Budget), and swapped in when complete. Land colour and the haze over it are separate
+-- (CFG.Budget), and swapped in when complete; also when the sun has moved on, as the slopes
+-- are lit from where it stands. The land is drawn in flat facets, like the real low-poly ground. Land colour and the haze over it are separate
 -- pictures, tinted every frame by SkySystem (light of the hour, the sky's haze colour).
 -- The panels never block rays (CanQuery off); the sky asks HorizonRing.blocked instead.
 
@@ -25,30 +26,38 @@ local CFG = {
 	Radius = 1600, -- studs from the camera to a panel's middle (beyond the streamed ground)
 	Start = 1000, -- studs: land nearer than this is left to the real ground
 	Reach = 42000, -- studs: farthest land painted (the whole continent)
-	Step = 20, -- studs: first march step, growing by Growth each step
-	Growth = 1.015,
+	Step = 20, -- studs: first march step, growing by Growth each step up to MaxStep
+	Growth = 1.012,
+	MaxStep = 200, -- studs: one height cell, so no ridge is stepped over
 	-- degrees the panels cover: a fine band round the skyline and a coarse one below it
 	-- (looking down from a peak), stacked in one picture
 	Elevation = { High = 20, Split = -4, Low = -35 },
-	Repaint = 250, -- studs the camera moves (any way) before the picture is repainted
-	Budget = 0.002, -- seconds of painting per frame
-	HazeReach = 16000, -- studs: haze over the land is 1 - exp(-distance / HazeReach)
+	Repaint = 400, -- studs the camera moves (any way) before the picture is repainted
+	Budget = 0.0015, -- seconds of painting per frame
+	-- aerial haze: 1 - exp(-distance / Reach), thicker in the valleys (Valley share at sea level,
+	-- gone Height studs up), so ranges rise out of the mist one behind the other
+	Haze = { Reach = 26000, Valley = 3.4, Height = 380 },
 	SeaLevel = 0, -- heights at or below this are painted as sea
-	SnowLine = 1250, -- studs; lower on steep ground (SnowSteep)
-	SnowSteep = 600,
-	BasaltEast = 4000, -- world X east of which the Colum's rock is black basalt (design system)
-	RockSlope = 0.18, -- 1 - normal.Y above which bare rock shows
-	ForestBand = { 120, 700 },
-	Light = Vector3.new(0.5, 0.7, 0.4), -- fixed top light the shading is baked with
-	Shade = { 0.45, 0.65 }, -- ambient + direct share of the baked shading
+	-- the ground is drawn in flat facets like the real low-poly ground
+	Snow = { Line = 980, Steep = 620, Ragged = 260 }, -- studs; lower on gentle slopes, wavering by Ragged
+	Rock = { Slope = 0.13, From = 520 }, -- 1 - normal.Y above which bare rock shows; or this high up
+	Basalt = { East = 4000, Feather = 3000 }, -- world X where the Colum turns to black basalt (design system)
+	Woods = { From = 40, To = 620, Size = 1500, Share = 0.02 }, -- heights, patch size (studs), noise above this is wood
+	Earth = { Size = 900, Share = 0.22 }, -- bare earth patches in the grass
+	Vary = 0.09, -- brightness difference between neighbouring facets
+	SeaVary = 0.2, -- share of that on open water
+	Shade = { Ambient = 0.56, Direct = 0.62, Relief = 1.5 }, -- light on a facet; Relief steepens it for the light only
+	Light = { MinHeight = 0.34, Turn = 0.94 }, -- lowest light (look.Y); repainted when it has turned past this cosine
 	-- the far Colum may be drawn taller than it is (design choice; 1 = true height)
 	Colum = { Scale = 1, North = -7500, Feather = 2500, From = 6000, FromFeather = 6000, Base = 300 },
+	Stacks = 2, -- the panels lie in this many rows in the picture (a picture is at most 1024 wide)
+	Gap = 2, -- empty rows between them, so one row never bleeds into the next
 	-- per QualityService level: columns per panel, rows in the fine band, rows in the coarse band
 	Quality = {
-		[0] = { Columns = 32, Rows = 128, RowsLow = 32 },
-		{ Columns = 48, Rows = 192, RowsLow = 48 },
-		{ Columns = 64, Rows = 256, RowsLow = 64 },
-		{ Columns = 64, Rows = 320, RowsLow = 64 },
+		[0] = { Columns = 48, Rows = 160, RowsLow = 32 },
+		{ Columns = 64, Rows = 224, RowsLow = 48 },
+		{ Columns = 96, Rows = 288, RowsLow = 56 },
+		{ Columns = 128, Rows = 352, RowsLow = 64 },
 	},
 }
 HorizonRing.CFG = CFG
@@ -59,40 +68,60 @@ local COL = Theme.Sky.Horizon
 -- Height map
 ---------------------------------------------------------------------------
 local heights: { number } = {}
+local lands: { number } = {} -- per cell: index into COL.Lands
 local mapW, mapH = HorizonData.Width, HorizonData.Height
 local cell = HorizonData.Cell
+local x0, z0 = HorizonData.X0, HorizonData.Z0
+local DEEP = -320 -- the sea floor outside the map
+local summit = 0 -- the highest land there is
 
 local function decode()
 	if #heights > 0 then return end
 	local s = string.gsub(HorizonData.Heights, "%s", "")
+	local l = string.gsub(HorizonData.Lands, "%s", "")
 	local lookup = {}
 	for i = 1, #HorizonData.Alphabet do
 		lookup[string.byte(HorizonData.Alphabet, i)] = i - 1
 	end
 	local offset = HorizonData.Offset
 	heights = table.create(mapW * mapH)
+	lands = table.create(mapW * mapH)
 	for i = 1, mapW * mapH do
 		local hi, lo = string.byte(s, i * 2 - 1, i * 2)
 		heights[i] = lookup[hi] * 64 + lookup[lo] - offset
+		lands[i] = lookup[string.byte(l, i)] + 1
+		summit = math.max(summit, heights[i])
 	end
-end
-
--- Bilinear height at world (x, z); outside the map the sea floor.
-local function heightAt(x: number, z: number): number
-	local gx = (x - HorizonData.X0) / cell
-	local gz = (z - HorizonData.Z0) / cell
-	if gx < 0 or gz < 0 or gx >= mapW - 1 or gz >= mapH - 1 then return -320 end
-	local ix, iz = math.floor(gx), math.floor(gz)
-	local fx, fz = gx - ix, gz - iz
-	local i = iz * mapW + ix + 1
-	local a, b = heights[i], heights[i + 1]
-	local c, d = heights[i + mapW], heights[i + mapW + 1]
-	return (a + (b - a) * fx) + ((c + (d - c) * fx) - (a + (b - a) * fx)) * fz
+	if CFG.Colum.Scale > 1 then summit = summit * CFG.Colum.Scale end
 end
 
 local function smooth(a: number, b: number, x: number): number
 	local t = math.clamp((x - a) / (b - a), 0, 1)
 	return t * t * (3 - 2 * t)
+end
+
+-- Which facet lies at world (x, z): the cell's index and its half. The cells' diagonals
+-- alternate, so the facets do not all point one way.
+local function facetAt(x: number, z: number): (number, number, number, number)
+	local gx, gz = (x - x0) / cell, (z - z0) / cell
+	if gx < 0 or gz < 0 or gx >= mapW - 1 or gz >= mapH - 1 then return -1, 0, 0, 0 end
+	local ix, iz = math.floor(gx), math.floor(gz)
+	return iz * mapW + ix + 1, gx - ix, gz - iz, (ix + iz) % 2
+end
+
+-- Height at world (x, z) on the flat facets; outside the map the sea floor.
+local function heightAt(x: number, z: number): number
+	local i, fx, fz, odd = facetAt(x, z)
+	if i < 0 then return DEEP end
+	local a, b, c, d = heights[i], heights[i + 1], heights[i + mapW], heights[i + mapW + 1]
+	if odd == 0 then
+		-- diagonal b-c
+		if fx + fz < 1 then return a + (b - a) * fx + (c - a) * fz end
+		return d + (c - d) * (1 - fx) + (b - d) * (1 - fz)
+	end
+	-- diagonal a-d
+	if fx > fz then return a + (b - a) * fx + (d - b) * fz end
+	return a + (d - c) * fx + (c - a) * fz
 end
 
 -- The far Colum drawn taller (CFG.Colum.Scale), fading in with distance and northwards.
@@ -104,126 +133,244 @@ local function shownHeight(x: number, z: number, h: number, dist: number): numbe
 end
 
 ---------------------------------------------------------------------------
+-- Facet colours: worked out when a facet is first seen, kept until the light turns
+---------------------------------------------------------------------------
+local facets: { [number]: number } = {} -- facet -> r * 65536 + g * 256 + b
+local light = Vector3.new(0.5, 0.7, 0.4).Unit
+
+local function mix(r: number, g: number, b: number, c: Color3, k: number): (number, number, number)
+	return r + (c.R - r) * k, g + (c.G - g) * k, b + (c.B - b) * k
+end
+
+local function paintFacet(i: number, half: number, odd: number): number
+	local a, b, c, d = heights[i], heights[i + 1], heights[i + mapW], heights[i + mapW + 1]
+	local sx, sz, h -- slope along x and z, mean height
+	if odd == 0 then
+		if half == 0 then sx, sz, h = b - a, c - a, (a + b + c) / 3 else sx, sz, h = d - c, d - b, (b + c + d) / 3 end
+	else
+		if half == 0 then sx, sz, h = b - a, d - b, (a + b + d) / 3 else sx, sz, h = d - c, c - a, (a + c + d) / 3 end
+	end
+	local wx = ((i - 1) % mapW + 0.5) * cell + x0
+	local wz = ((i - 1) // mapW + 0.5) * cell + z0
+	local len = math.sqrt(sx * sx + cell * cell + sz * sz)
+	local steep = 1 - cell / len
+	local dice = math.noise(i * 0.731 + half * 5.3, (i % 97) * 0.577, 2.5) -- this facet's own shade
+
+	-- the ground itself
+	local land = COL.Lands[lands[i]]
+	local r, g, bl = land.Grass.R, land.Grass.G, land.Grass.B
+	local E, W = CFG.Earth, CFG.Woods
+	if math.noise(wx / E.Size, wz / E.Size, 7.7) + dice * 0.25 > E.Share then
+		r, g, bl = mix(r, g, bl, land.Earth, 0.75)
+	end
+	if h > W.From and h < W.To and math.noise(wx / W.Size, wz / W.Size, 3.1) + dice * 0.2 > W.Share then
+		r, g, bl = mix(r, g, bl, COL.Forest, 0.8)
+	end
+	local R = CFG.Rock
+	local rock = math.max(smooth(R.Slope * 0.7, R.Slope * 1.5, steep), smooth(R.From, R.From * 1.7, h + dice * 200))
+	if rock > 0 then
+		local B = CFG.Basalt
+		local black = smooth(B.East - B.Feather, B.East + B.Feather, wx + dice * B.Feather)
+		r, g, bl = mix(r, g, bl, COL.Rock:Lerp(COL.Basalt, black), rock)
+	end
+	local S = CFG.Snow
+	local line = S.Line + (steep - 0.12) * S.Steep + math.noise(wx / 1300, wz / 1300, 9.2) * S.Ragged
+	r, g, bl = mix(r, g, bl, COL.Snow, smooth(-70, 70, h - line))
+	if math.max(a, b, c, d) <= CFG.SeaLevel + 1 then
+		r, g, bl = COL.Sea.R, COL.Sea.G, COL.Sea.B
+		sx, sz = 0, 0
+		dice *= CFG.SeaVary
+	end
+
+	-- light: warm where it falls, cool in the shade
+	local K = CFG.Shade
+	local nx, nz = -sx * K.Relief, -sz * K.Relief
+	local n = math.sqrt(nx * nx + cell * cell + nz * nz)
+	local lit = math.max(0, (nx * light.X + cell * light.Y + nz * light.Z) / n)
+	local shade = (K.Ambient + K.Direct * lit) * (1 + dice * CFG.Vary * 2)
+	local cool = 1 - smooth(0.15, 0.75, lit)
+	r *= shade * (1 - (1 - COL.Shade.R) * cool)
+	g *= shade * (1 - (1 - COL.Shade.G) * cool)
+	bl *= shade * (1 - (1 - COL.Shade.B) * cool)
+	return math.floor(math.clamp(r, 0, 1) * 255) * 65536 + math.floor(math.clamp(g, 0, 1) * 255) * 256
+		+ math.floor(math.clamp(bl, 0, 1) * 255)
+end
+
+local seaColour = 0
+
+local function colourAt(x: number, z: number): number
+	local i, fx, fz, odd = facetAt(x, z)
+	if i < 0 then return seaColour end
+	local half = if odd == 0 then (if fx + fz < 1 then 0 else 1) else (if fx > fz then 0 else 1)
+	local key = i * 2 + half
+	local c = facets[key]
+	if not c then
+		c = paintFacet(i, half, odd)
+		facets[key] = c
+	end
+	return c
+end
+
+---------------------------------------------------------------------------
 -- Painting
 ---------------------------------------------------------------------------
 type Paint = {
 	origin: Vector3,
-	cols: number,
-	rows: number,
+	light: Vector3,
+	cols: number, -- columns all round
+	width: number, -- the picture's width and height
+	height: number,
 	land: buffer,
 	haze: buffer,
 	profile: { number }, -- per column: tan of the highest land's elevation
+	crest: { number }, -- per column: exact row of the skyline
 	col: number, -- next column to paint
 }
 
 local quality = CFG.Quality[2]
-local light = CFG.Light.Unit
 local halfAngle = math.pi / CFG.Panels
 local tanHigh = math.tan(math.rad(CFG.Elevation.High))
 local tanSplit = math.tan(math.rad(CFG.Elevation.Split))
 local tanLow = math.tan(math.rad(CFG.Elevation.Low))
 
 local function newPaint(origin: Vector3): Paint
-	local cols, rows = quality.Columns * CFG.Panels, quality.Rows + quality.RowsLow
+	local cols = quality.Columns * CFG.Panels
+	local width = cols // CFG.Stacks
+	local height = (quality.Rows + quality.RowsLow) * CFG.Stacks + CFG.Gap * (CFG.Stacks - 1)
+	local s = COL.Sea
+	local shade = CFG.Shade.Ambient + CFG.Shade.Direct * light.Y
+	seaColour = math.floor(math.min(1, s.R * shade) * 255) * 65536 + math.floor(math.min(1, s.G * shade) * 255) * 256
+		+ math.floor(math.min(1, s.B * shade) * 255)
 	return {
 		origin = origin,
+		light = light,
 		cols = cols,
-		rows = rows,
-		land = buffer.create(cols * rows * 4),
-		haze = buffer.create(cols * rows * 4),
+		width = width,
+		height = height,
+		land = buffer.create(width * height * 4),
+		haze = buffer.create(width * height * 4),
 		profile = table.create(cols, -math.huge),
+		crest = table.create(cols, 0),
 		col = 0,
 	}
 end
 
-local function landColour(x: number, z: number, h: number): (Color3, number)
-	local hx = heightAt(x + cell, z) - h
-	local hz = heightAt(x, z + cell) - h
-	local nx, ny, nz = -hx, cell, -hz
-	local len = math.sqrt(nx * nx + ny * ny + nz * nz)
-	nx, ny, nz = nx / len, ny / len, nz / len
-	local lit = CFG.Shade[1] + CFG.Shade[2] * math.max(0, nx * light.X + ny * light.Y + nz * light.Z)
-	local steep = 1 - ny
-	local c: Color3
-	if h <= CFG.SeaLevel then
-		c = COL.Sea
-	elseif h > CFG.SnowLine - steep * CFG.SnowSteep then
-		c = COL.Snow
-	elseif x > CFG.BasaltEast and h > CFG.ForestBand[2] * 0.7 then
-		c = COL.Basalt
-	elseif steep > CFG.RockSlope then
-		c = COL.Rock
-	elseif h > CFG.ForestBand[1] and h < CFG.ForestBand[2] then
-		c = COL.Forest
-	else
-		c = COL.Grass
-	end
-	return c, lit
-end
-
--- One pixel column: march outwards, front to back, filling rows from the bottom up.
+-- One pixel column: march outwards, front to back, filling rows from the bottom up. Every
+-- row looks up the facet it really sees, and the row a ridge ends in is shared with what
+-- lies behind it, so edges are smooth.
 local function paintColumn(p: Paint, col: number)
 	local panel = col // quality.Columns
 	local across = ((col % quality.Columns) + 0.5) / quality.Columns * 2 - 1
 	local offset = math.atan(across * math.tan(halfAngle))
 	local az = (panel + 0.5) / CFG.Panels * 2 * math.pi - math.pi + offset
 	local dx, dz = math.sin(az), -math.cos(az)
-	local onPanel = CFG.Radius / math.cos(offset) -- studs to the panel along this column
-	local cols = p.cols
-	local o = p.origin
-	-- the two bands, top to bottom: rows filled so far from the bottom of each (row 0 = band top)
-	local fineRows, coarseRows = quality.Rows, quality.RowsLow
-	local fineLeft, coarseLeft = fineRows, coarseRows
+	local toPanel = math.cos(offset) -- tan of the elevation on the panel = tan of the view * 1 / this
+	local fine, low = quality.Rows, quality.RowsLow
+	local rows = fine + low
+	local fineScale, lowScale = fine / (tanHigh - tanSplit), low / (tanSplit - tanLow)
+	local base = (col // p.width) * (rows + CFG.Gap) * p.width + col % p.width
+	local ox, oy, oz = p.origin.X, p.origin.Y, p.origin.Z
+	local H = CFG.Haze
+
+	local left = rows -- rows still free, counted from the top
+	local edge = rows :: number -- exact row the land so far ends at
+	local edgeColour, edgeHaze = -1, 0 -- what the shared row holds of the nearer land
 	local d, step = CFG.Start, CFG.Step
+	local d0, h0 = d, math.max(shownHeight(ox + dx * d, oz + dz * d, heightAt(ox + dx * d, oz + dz * d), d), CFG.SeaLevel)
 	local top = -math.huge
-	local function fill(first: number, last: number, r: number, g: number, b: number, hz: number)
-		for y = first, last do
-			local i = (y * cols + col) * 4
-			buffer.writeu8(p.land, i, r)
-			buffer.writeu8(p.land, i + 1, g)
-			buffer.writeu8(p.land, i + 2, b)
-			buffer.writeu8(p.land, i + 3, 255)
-			buffer.writeu32(p.haze, i, 0x00FFFFFF + hz * 0x1000000)
-		end
-	end
-	while d < CFG.Reach and fineLeft > 0 do
-		local x, z = o.X + dx * d, o.Z + dz * d
-		local h = shownHeight(x, z, heightAt(x, z), d)
-		local t = (math.max(h, CFG.SeaLevel) - o.Y) / d
-		-- height on the flat panel along this column, in tan units at Radius
-		local u = t * onPanel / CFG.Radius
-		local fineRow = math.max(0, math.floor((tanHigh - u) / (tanHigh - tanSplit) * fineRows))
-		local coarseRow = math.max(0, math.floor((tanSplit - u) / (tanSplit - tanLow) * coarseRows))
-		if fineRow < fineLeft or coarseRow < coarseLeft then
-			if t > top then top = t end
-			local c, lit = landColour(x, z, h)
-			local r = math.min(255, math.floor(c.R * lit * 255))
-			local g = math.min(255, math.floor(c.G * lit * 255))
-			local b = math.min(255, math.floor(c.B * lit * 255))
-			local hz = math.floor((1 - math.exp(-d / CFG.HazeReach)) * 255)
-			if coarseRow < coarseLeft then
-				fill(fineRows + coarseRow, fineRows + coarseLeft - 1, r, g, b, hz)
-				coarseLeft = coarseRow
+	while d < CFG.Reach and left > 0 do
+		if (summit - oy) / d <= top then break end -- not even the highest peak could show behind this
+		local x, z = ox + dx * d, oz + dz * d
+		local h = math.max(shownHeight(x, z, heightAt(x, z), d), CFG.SeaLevel)
+		local t = (h - oy) / d
+		if t > top then
+			top = t
+			local u = t / toPanel
+			local exact = if u >= tanSplit then (tanHigh - u) * fineScale else fine + (tanSplit - u) * lowScale
+			exact = math.clamp(exact, 0, rows)
+			if exact < edge then
+				local rise = if d > d0 then (h - h0) / (d - d0) else 0
+				local first = math.floor(exact)
+				for y = math.min(left, rows - 1), first, -1 do
+					-- where this row's line of sight meets the slope between the last two samples
+					local mid = math.clamp(y + 0.5, exact, edge)
+					local v = (if mid < fine then tanHigh - mid / fineScale else tanSplit - (mid - fine) / lowScale) * toPanel
+					local s = d
+					local slope = v - rise
+					if d > d0 and math.abs(slope) > 1e-6 then
+						s = math.clamp((h0 - oy - rise * d0) / slope, d0, d)
+					end
+					local rgb = colourAt(ox + dx * s, oz + dz * s)
+					local alt = math.max(0, oy + v * s)
+					local hz = 1 - math.exp(-s / H.Reach * (1 + (H.Valley - 1) * math.exp(-alt / H.Height)))
+					local r, g, b = rgb // 65536, (rgb // 256) % 256, rgb % 256
+					if y == left and edgeColour >= 0 then
+						local k = math.clamp(left + 1 - edge, 0, 1) -- the nearer land's share of this row
+						r = r + (edgeColour // 65536 - r) * k
+						g = g + ((edgeColour // 256) % 256 - g) * k
+						b = b + (edgeColour % 256 - b) * k
+						hz = hz + (edgeHaze - hz) * k
+					end
+					local i = (base + y * p.width) * 4
+					buffer.writeu32(p.land, i, math.floor(r) + math.floor(g) * 256 + math.floor(b) * 65536 + 0xFF000000)
+					buffer.writeu32(p.haze, i, 0x00FFFFFF + math.floor(hz * 255) * 16777216)
+					if y == first then
+						edgeColour = math.floor(r) * 65536 + math.floor(g) * 256 + math.floor(b)
+						edgeHaze = hz
+					end
+				end
+				left, edge = first, exact
 			end
-			if fineRow < fineLeft then
-				fill(fineRow, fineLeft - 1, r, g, b, hz)
-				fineLeft = fineRow
-			end
 		end
+		d0, h0 = d, h
 		d += step
-		step *= CFG.Growth
+		step = math.min(CFG.MaxStep, step * CFG.Growth)
 	end
 	p.profile[col + 1] = top
+	p.crest[col + 1] = edge
+end
+
+-- The skyline of one column, softened: the crest runs in a straight line to the next columns'
+-- crests, and each row is covered by the share of the column under that line. The land's
+-- colour goes on one row past its edge at no opacity, so no dark fringe is blended in.
+local function softenCrest(p: Paint, col: number)
+	local cols, crest = p.cols, p.crest
+	local here = crest[col + 1]
+	local rows = quality.Rows + quality.RowsLow
+	local before = (here + crest[(col - 1) % cols + 1]) / 2
+	local after = (here + crest[(col + 1) % cols + 1]) / 2
+	local filled = math.floor(here)
+	if filled >= rows then return end
+	local first = math.max(0, math.floor(math.min(before, after, here)) - 1)
+	local last = math.min(rows - 1, math.floor(math.max(before, after, here)))
+	local base = (col // p.width) * (rows + CFG.Gap) * p.width + col % p.width
+	local from = (base + filled * p.width) * 4
+	local rgb = buffer.readu32(p.land, from) % 16777216
+	local haze = buffer.readu8(p.haze, from + 3)
+	for y = first, last do
+		-- the share under the line in each half of the column, from its height at the quarter points
+		local cover = 0
+		for _, line in { (before * 3 + here) / 4, (before + here * 3) / 4, (after + here * 3) / 4, (after * 3 + here) / 4 } do
+			cover += math.clamp(y + 1 - line, 0, 1) / 4
+		end
+		local i = (base + y * p.width) * 4
+		if y > filled then
+			rgb = buffer.readu32(p.land, i) % 16777216
+			haze = buffer.readu8(p.haze, i + 3)
+		end
+		buffer.writeu32(p.land, i, rgb + math.floor(cover * 255) * 16777216)
+		buffer.writeu32(p.haze, i, 0x00FFFFFF + math.floor(haze * cover) * 16777216)
+	end
 end
 
 -- Paint columns until the deadline. True when the picture is complete.
 local function paintSome(p: Paint, deadline: number): boolean
-	while p.col < p.cols do
-		paintColumn(p, p.col)
+	while p.col < p.cols * 2 do -- every column, then every column's crest
+		if p.col < p.cols then paintColumn(p, p.col) else softenCrest(p, p.col - p.cols) end
 		p.col += 1
-		if os.clock() > deadline then break end
+		if os.clock() > deadline then return false end
 	end
-	return p.col >= p.cols
+	return true
 end
 
 ---------------------------------------------------------------------------
@@ -231,6 +378,7 @@ end
 ---------------------------------------------------------------------------
 type Shown = {
 	origin: Vector3,
+	light: Vector3,
 	profile: { number },
 	cols: number,
 }
@@ -309,28 +457,29 @@ local function makeImages(cols: number, rows: number): boolean
 	local land = Content.fromObject(landImage :: EditableImage)
 	local haze = Content.fromObject(hazeImage :: EditableImage)
 	for i = 1, CFG.Panels do
-		local x = (i - 1) * quality.Columns
+		local x = (i - 1) * quality.Columns % cols
+		local y = (i - 1) * quality.Columns // cols * (quality.Rows + quality.RowsLow + CFG.Gap)
 		for _, set in { { landLabels[i], land }, { hazeLabels[i], haze } } do
 			local labels, content = set[1] :: { ImageLabel }, set[2] :: Content
 			labels[1].ImageContent = content
-			labels[1].ImageRectOffset = Vector2.new(x, 0)
+			labels[1].ImageRectOffset = Vector2.new(x, y)
 			labels[1].ImageRectSize = Vector2.new(quality.Columns, quality.Rows)
 			labels[2].ImageContent = content
-			labels[2].ImageRectOffset = Vector2.new(x, quality.Rows)
-			labels[2].ImageRectSize = Vector2.new(quality.Columns, rows - quality.Rows)
+			labels[2].ImageRectOffset = Vector2.new(x, y + quality.Rows)
+			labels[2].ImageRectSize = Vector2.new(quality.Columns, quality.RowsLow)
 		end
 	end
 	return true
 end
 
 local function showPaint(p: Paint)
-	if not landImage or (landImage :: EditableImage).Size ~= Vector2.new(p.cols, p.rows) then
-		if not makeImages(p.cols, p.rows) then return end
+	if not landImage or (landImage :: EditableImage).Size ~= Vector2.new(p.width, p.height) then
+		if not makeImages(p.width, p.height) then return end
 	end
-	local size = Vector2.new(p.cols, p.rows);
+	local size = Vector2.new(p.width, p.height);
 	(landImage :: EditableImage):WritePixelsBuffer(Vector2.zero, size, p.land);
 	(hazeImage :: EditableImage):WritePixelsBuffer(Vector2.zero, size, p.haze)
-	shown = { origin = p.origin, profile = p.profile, cols = p.cols }
+	shown = { origin = p.origin, light = p.light, profile = p.profile, cols = p.cols }
 	if folder then folder.Parent = workspace end
 end
 
@@ -366,12 +515,24 @@ function HorizonRing.setQuality(level: number)
 end
 
 -- Every frame from SkySystem: keep the panels on the camera, tint them, paint when due.
--- landTint = the light of the hour on far land; haze = the sky's haze colour; hazeOpacity 0..1.
-function HorizonRing.step(cam: Camera, landTint: Color3, haze: Color3, hazeOpacity: number)
+-- landTint = the light of the hour on far land; haze = the sky's haze colour; hazeOpacity 0..1;
+-- toLight = where the sun (by night the moon) stands: the far slopes are lit from there.
+function HorizonRing.step(cam: Camera, landTint: Color3, haze: Color3, hazeOpacity: number, toLight: Vector3?)
 	if not started or refused then return end
 	local pos = cam.CFrame.Position
-	if not painting and (not shown or (pos - shown.origin).Magnitude > CFG.Repaint) then
-		painting = newPaint(pos)
+	if not painting then
+		local turned = false
+		if toLight then
+			local want = Vector3.new(toLight.X, math.max(toLight.Y, CFG.Light.MinHeight), toLight.Z).Unit
+			turned = not shown or want:Dot(shown.light) < CFG.Light.Turn
+			if turned then
+				light = want
+				table.clear(facets)
+			end
+		end
+		if turned or not shown or (pos - shown.origin).Magnitude > CFG.Repaint then
+			painting = newPaint(pos)
+		end
 	end
 	if painting then
 		if paintSome(painting, os.clock() + CFG.Budget) then

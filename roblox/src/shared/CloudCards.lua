@@ -1,7 +1,8 @@
 --!strict
 -- Purpose: the moving clouds. Flat painted cloud cards that stay round the camera and drift with the wind, in place of the engine's cloud layer.
--- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil).
--- Public: CloudCards.start(Sky), CloudCards.stop(), CloudCards.cover(origin, direction), CloudCards.CFG.
+-- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), CloudShapes (how solid each image is), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil).
+-- Public: CloudCards.start(Sky), CloudCards.stop(), CloudCards.cover(origin, direction),
+--   CloudCards.near(origin, direction, angle) (the cards that may cover a sky disc, for SkyDisc), CloudCards.CFG.
 -- Put this ModuleScript in ReplicatedStorage, named "CloudCards". Client only; WorldClient starts it after SkySystem.
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -9,6 +10,7 @@ local RunService = game:GetService("RunService")
 
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local WindField = require(ReplicatedStorage:WaitForChild("WindField")) :: any
+local CloudShapes = require(ReplicatedStorage:WaitForChild("CloudShapes")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 type Layer = {
@@ -50,21 +52,18 @@ local CFG = {
 	ColourSpeed = 0.4, -- per second: how fast the cards take a new sky's cloud colour
 	VeilHide = 1, -- how far the sky-change veil hides the cards (they change colour under it)
 	MaxDistance = 6000, -- studs a card's gui is drawn from
-	-- How a card hides the suns, moon and stars behind it (SkySystem asks through CloudCards.cover):
-	-- the painted cloud is taken as an oval in the card, solid in the middle and soft at the rim.
-	Cover = {
-		Solid = 0.45, -- share of the oval, from its middle, where the painted cloud is at full strength
-		Edge = 0.95, -- share of the oval where it has thinned to nothing
-		Density = 0.8, -- how opaque the painted cloud is at its heart, at full card opacity
-		MinAlpha = 0.02, -- cards fainter than this are skipped
-	},
+	-- cards fainter than this hide nothing: SkySystem asks where the suns, moon and stars are covered
+	MinAlpha = 0.02,
 }
 
 local CloudCards = { CFG = CFG }
 
+type Shape = { w: number, h: number, map: buffer } -- how solid the painted cloud is, 0..255 a point
+
 type Card = {
 	part: Part,
 	image: ImageLabel,
+	shape: Shape,
 	layer: Layer,
 	x: number, -- offset from the camera, studs
 	z: number,
@@ -85,12 +84,27 @@ local sky: any = nil
 local quality = 3
 local colour: Color3? = nil
 
+local shapes: { Shape } = {}
+local function shapeOf(i: number): Shape
+	local shape = shapes[i]
+	if not shape then
+		local text: string = CloudShapes.Maps[i]
+		local map = buffer.create(#text)
+		for k = 1, #text do
+			buffer.writeu8(map, k - 1, (string.byte(text, k) - CloudShapes.First) * 255 // (CloudShapes.Levels - 1))
+		end
+		shape = { w = CloudShapes.W, h = CloudShapes.H, map = map }
+		shapes[i] = shape
+	end
+	return shape
+end
+
 local function smooth(a: number, b: number, x: number): number
 	local t = math.clamp((x - a) / (b - a), 0, 1)
 	return t * t * (3 - 2 * t)
 end
 
-local function makeCard(layer: Layer, image: string, parent: Instance, width: number, x: number, z: number): Card
+local function makeCard(layer: Layer, images: { string }, which: number, parent: Instance, width: number, x: number, z: number): Card
 	local part = Instance.new("Part")
 	part.Name = "CloudCard"
 	part.Anchored = true
@@ -110,13 +124,14 @@ local function makeCard(layer: Layer, image: string, parent: Instance, width: nu
 	local label = Instance.new("ImageLabel")
 	label.BackgroundTransparency = 1
 	label.Size = UDim2.fromScale(1, 1)
-	label.Image = image
+	label.Image = images[which]
 	label.ImageTransparency = 1
 	label.Parent = gui
 	part.Parent = parent
 	return {
 		part = part,
 		image = label,
+		shape = shapeOf(which),
 		layer = layer,
 		x = x,
 		z = z,
@@ -150,7 +165,7 @@ local function build()
 			local x = -layer.Far + (col + rng:NextNumber(CFG.Spread[1], CFG.Spread[2])) * cell
 			local z = -layer.Far + (row + rng:NextNumber(CFG.Spread[1], CFG.Spread[2])) * cell
 			local width = rng:NextNumber(layer.Width[1], layer.Width[2])
-			local lead = makeCard(layer, images[(n - 1) % #images + 1], f, width, x, z)
+			local lead = makeCard(layer, images, (n - 1) % #images + 1, f, width, x, z)
 			lead.order = rng:NextNumber()
 			table.insert(cards, lead)
 			table.insert(parts, lead.part)
@@ -160,7 +175,8 @@ local function build()
 				local aside = rng:NextNumber(form.Aside[1], form.Aside[2]) * width
 				local card = makeCard(
 					layer,
-					images[(n + k - 1) % #images + 1],
+					images,
+					(n + k - 1) % #images + 1,
 					f,
 					width * rng:NextNumber(form.Size[1], form.Size[2]),
 					x + math.cos(angle) * aside,
@@ -219,12 +235,11 @@ end
 
 -- How much of the sky in this direction the cards cover, 0..1 (several cards stack).
 function CloudCards.cover(origin: Vector3, direction: Vector3): number
-	local C = CFG.Cover
 	local clear = 1
 	for i, card in ipairs(cards) do
 		local alpha = 1 - card.image.ImageTransparency
 		local frame = frames[i]
-		if frame and alpha > C.MinAlpha then
+		if frame and alpha > CFG.MinAlpha then
 			local normal = frame.LookVector -- the card faces the camera
 			local into = direction:Dot(normal)
 			if into < -1e-4 then
@@ -233,17 +248,41 @@ function CloudCards.cover(origin: Vector3, direction: Vector3): number
 				if along > 0 then
 					local hit = direction * along - rel
 					local size = card.part.Size
-					local u = hit:Dot(frame.RightVector) / (size.X / 2)
-					local v = hit:Dot(frame.UpVector) / (size.Y / 2)
-					local r = math.sqrt(u * u + v * v)
-					if r < C.Edge then
-						clear *= 1 - alpha * C.Density * (1 - smooth(C.Solid, C.Edge, r))
+					local shape = card.shape
+					-- the front of a card, as the camera sees it, has the part's right on the left
+					local u = math.floor((0.5 - hit:Dot(frame.RightVector) / size.X) * shape.w)
+					local v = math.floor((0.5 - hit:Dot(frame.UpVector) / size.Y) * shape.h)
+					if u >= 0 and v >= 0 and u < shape.w and v < shape.h then
+						clear *= 1 - alpha * buffer.readu8(shape.map, v * shape.w + u) / 255
 					end
 				end
 			end
 		end
 	end
 	return 1 - clear
+end
+
+export type Near = { at: Vector3, right: Vector3, up: Vector3, away: Vector3, width: number, height: number, alpha: number, shape: Shape }
+
+-- The cards that touch a circle of the sky (angle in radians, from its middle), as SkyDisc wants them.
+function CloudCards.near(origin: Vector3, direction: Vector3, angle: number): { Near }
+	local out: { Near } = {}
+	for i, card in ipairs(cards) do
+		local alpha = 1 - card.image.ImageTransparency
+		local frame = frames[i]
+		if frame and alpha > CFG.MinAlpha then
+			local rel = frame.Position - origin
+			local size = card.part.Size
+			local reach = math.atan(math.sqrt(size.X * size.X + size.Y * size.Y) / 2 / rel.Magnitude) + angle
+			if rel.Unit:Dot(direction) > math.cos(math.min(reach, math.pi)) then
+				table.insert(out, {
+					at = rel, right = -frame.RightVector, up = frame.UpVector, away = -frame.LookVector,
+					width = size.X, height = size.Y, alpha = alpha, shape = card.shape,
+				})
+			end
+		end
+	end
+	return out
 end
 
 function CloudCards.start(skySystem: any)
@@ -255,7 +294,7 @@ function CloudCards.start(skySystem: any)
 		quality = level
 	end)
 	build()
-	if sky.setCloudCover then sky.setCloudCover(CloudCards.cover) end
+	if sky.setCloudCover then sky.setCloudCover(CloudCards.cover, CloudCards.near) end
 	RunService:BindToRenderStep(CFG.StepName, Enum.RenderPriority.Camera.Value + 3, step)
 end
 
@@ -263,7 +302,7 @@ function CloudCards.stop()
 	if not started then return end
 	started = false
 	RunService:UnbindFromRenderStep(CFG.StepName)
-	if sky and sky.setCloudCover then sky.setCloudCover(nil) end
+	if sky and sky.setCloudCover then sky.setCloudCover(nil, nil) end
 	if qualityConn then qualityConn:Disconnect() end
 	qualityConn = nil
 	if folder then folder:Destroy() end
