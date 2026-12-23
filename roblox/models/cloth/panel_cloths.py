@@ -74,8 +74,10 @@ PANELS = {
     "GlassWrap": Cloth(5, (Panel(-62, 26, 0.55, 1.25, grow=1.10, flare=0.24, out=0.05, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(26, 112, 1.25, 2.02, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(112, 200, 2.02, 1.10, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03))),
     # Wayfarer, dressed for the rain: a riding skirt of moss wool, open in front over the breeches, a vine with orchard blossom sewn along the hem
     "RidingSkirt": Cloth(5, (*pair(lo=16, hi=95, left=1.06, right=1.30, grow=1.42, flare=0.40, look="vine", dye="#66694F", thread="#D8C8A2", folds=3), *pair(lo=91, hi=179, left=1.28, right=1.48, grow=1.40, out=0.06, flare=0.46, look="vine", dye="#66694F", thread="#D8C8A2", folds=3))),
-    # Warden, who walks the Gilded Path: a sage surcoat in five panels, the paving running down the narrow one in front
-    "PathSurcoat": Cloth(6, (Panel(-22, 22, 1.62, 1.62, grow=1.10, flare=0.24, out=0.05, look="path", dye="#71876A", thread="#C49A4C"), *pair(lo=24, hi=97, left=1.10, right=1.34, grow=1.28, flare=0.34, look="kerb", dye="#71876A", thread="#C49A4C", folds=3), *pair(lo=93, hi=179, left=1.36, right=1.62, grow=1.28, out=0.06, flare=0.42, look="kerb", dye="#71876A", thread="#C49A4C", folds=3))),
+    # Warden, who walks the Gilded Path: a long quilted surcoat to the middle of the shin, one cloth before and one behind, open only at the sides
+    "PathSurcoat": Cloth(7, (Panel(-84, 84, 1.74, 1.74, grow=1.16, flare=0.36, cols=5, look="path", dye="#7A907A", thread="#C49A4C", folds=4, depth=0.03), Panel(88, 272, 1.78, 1.78, grow=1.18, flare=0.44, out=0.03, cols=5, look="quilt", dye="#7A907A", thread="#C49A4C", folds=4, depth=0.03))),
+    # Vanguard, the first over the wall: short strips of crimson with gilt tongues in front, two long tails behind
+    "CrestCoat": Cloth(6, (Panel(-86, 86, left=0.88, right=0.88, grow=1.20, flare=0.30, cols=7, look="lappet", dye="#7E1C2C", thread="#C89C46"), *pair(lo=82, hi=180, left=1.20, right=1.72, grow=1.30, flare=0.46, out=0.06, look="crested", dye="#7E1C2C", thread="#C89C46", folds=3))),
 }
 RISE = 0.24  # they hang from just under the belt, so a thigh raised in a sprint lifts them instead of passing through their top edge
 PANELS = {kind: replace(cloth, lift=cloth.lift + RISE, panels=tuple(replace(p, left=p.left + RISE, right=p.right + RISE) for p in cloth.panels)) for kind, cloth in PANELS.items()}
@@ -239,19 +241,36 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
             for s in (-1, 1):  # a pair of leaves beside every flower
                 lx, ly = (fx - s * 0.085) * 0.8 + s * (fy + 0.0) * 0.6, -s * (fx - s * 0.085) * 0.6 + (fy + 0.0) * 0.8
                 ink = np.maximum(ink, 0.8 * np.clip((1 - np.hypot(lx / 0.040, ly / 0.017)) / 0.3, 0, 1) * inside)
-    elif p.look == "path":
-        ink = np.maximum(band(edge, 0.035, 0.014), band(np.abs(x), wide * 0.36, 0.020) * (foot > 0.06))
-        half, row = wide * 0.30, y / 0.17
-        k = np.floor(row)
-        joint = np.minimum(row % 1, 1 - row % 1) * 0.17
-        cells = (x + half) / half + 0.5 * (k % 2)
-        seam = np.minimum(cells % 1, 1 - cells % 1) * half
-        stone = (np.abs(x) < half) * np.clip((np.minimum(np.minimum(joint, seam), half - np.abs(x)) - 0.008) / 0.010, 0, 1) * (foot > 0.08)
-        ink = np.maximum(ink, stone * (0.72 + 0.28 * np.sin(k * 3.1 + np.floor(cells) * 5.3) ** 2))
-    elif p.look == "kerb":
-        ink = np.maximum(band(edge, 0.045, 0.020), 0.8 * band(foot, 0.105, 0.007))
-        ink = np.maximum(ink, band(foot, 0.165, 0.032) * np.clip((np.abs((x / 0.17) % 1 - 0.5) * -0.17 + 0.074) / 0.006, 0, 1) * (np.abs(x) < wide / 2 - 0.08))
-        ink = np.maximum(ink, 0.8 * band(foot, 0.225, 0.007))
+    elif p.look in ("path", "quilt"):
+        a, b = (x + y) / 0.30, (x - y) / 0.30  # quilted diamonds, as on his gambeson
+        seam = np.minimum(np.abs((a + 0.5) % 1 - 0.5), np.abs((b + 0.5) % 1 - 0.5)) * 0.30
+        field = 0.62 + 0.46 * np.clip(seam / 0.055, 0, 1) ** 0.6
+        ink = np.maximum(band(edge, 0.045, 0.022), 0.8 * band(foot, 0.115, 0.007))
+        if p.look == "path":
+            half, row = 0.17, y / 0.17
+            inside = np.abs(x) < half + 0.075
+            field = np.where(inside, 0.55, field)
+            ink = np.maximum(ink * ~(inside & (foot > 0.07)), band(np.abs(x), half + 0.045, 0.018) * (foot > 0.05))
+            k = np.floor(row)
+            joint = np.minimum(row % 1, 1 - row % 1) * 0.17
+            cells = (x + half) / half + 0.5 * (k % 2)
+            gap = np.minimum(cells % 1, 1 - cells % 1) * half
+            stone = (np.abs(x) < half) * np.clip((np.minimum(np.minimum(joint, gap), half - np.abs(x)) - 0.008) / 0.010, 0, 1) * (foot > 0.08)
+            ink = np.maximum(ink, stone * (0.72 + 0.28 * np.sin(k * 3.1 + np.floor(cells) * 5.3) ** 2))
+    elif p.look == "lappet":
+        n = max(2, round(wide / 0.24))
+        px = ((x / wide + 0.5) * n) % 1 - 0.5
+        rim = (0.5 - np.abs(px)) * wide / n
+        field = 0.35 + 0.75 * np.clip((rim - 0.006) / 0.020, 0, 1)
+        ink = 0.8 * band(rim, 0.030, 0.007) * (foot > 0.05)
+        # a gilt tongue at the foot of every strip, pointed upward
+        ink = np.maximum(ink, np.clip((0.27 - foot - np.abs(px) * wide / n * 1.1) / 0.008, 0, 1) * np.clip((rim - 0.016) / 0.008, 0, 1) * np.clip((foot - 0.02) / 0.008, 0, 1) * (0.80 + 0.20 * np.cos(px * 6)))
+        ink = np.maximum(ink, np.clip((0.026 - np.hypot(px * wide / n, foot - 0.40)) / 0.008, 0, 1))
+        ink = np.maximum(ink, np.clip((0.022 - np.hypot(px * wide / n, foot - 0.56)) / 0.008, 0, 1))
+    elif p.look == "crested":
+        ink = np.maximum(band(edge, 0.045, 0.024), 0.8 * band(edge, 0.110, 0.007))
+        k = (foot - 0.62 * np.abs(x)) / 0.17
+        ink = np.maximum(ink, 0.9 * np.clip((0.013 - np.abs(k % 1 - 0.5) * 0.17) / 0.006, 0, 1) * (k > 1) * (k < 4) * (edge > 0.14))
     elif p.look == "scarf":
         ink = np.maximum.reduce([band((foot - 0.16) % 0.62, 0.05, 0.022) * (foot < 1.6), 0.8 * band((foot - 0.16) % 0.62, 0.13, 0.010) * (foot < 1.6), band(side, 0.03, 0.012), np.where(foot < 0.12, (np.abs((x / 0.05) % 1 - 0.5) < 0.28) * 1.0, 0)])
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]
