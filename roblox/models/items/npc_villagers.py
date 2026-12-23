@@ -954,30 +954,42 @@ def bay_belt():
 
 def haul_rope():
     """Four studs of laid rope along y; the game stretches it from one pair of hands to the next."""
-    return _prop(S.bar("Rope", "Cloth", [(0, -2 + 0.5 * i, 0) for i in range(9)], [(0.062, 0.062)] * 9, segs=6, fine_family=TWINE))
+    return _prop(S.bar("Rope", "Cloth", [(0, -2 + 0.5 * i, 0) for i in range(9)], [(0.062, 0.062)] * 9, side=(1, 0, 0), segs=6, fine_family=TWINE))
 
 
 def haul_net():
-    """The full net coming up the sand: a heavy bag of mesh with the catch shining through it, floats along the mouth, two ropes to one knot.
-    The knot is at (0, 0, 0), the net lies in front of it (-y) on the ground 0.5 below."""
-    floor = -0.5
+    """The full net coming up the sand: its mouth is pulled up, behind it the bag sags to the ground, heavy with fish that push
+    through the meshes. The knot of the two leads is at (0, 0, 0), 1.9 above the ground; the net lies in front of it (-y)."""
+    floor, along = -1.9, (0, 0.1, 0.3, 0.55, 0.8, 1)
 
     def bag(u, v, out=0.0):
-        a, y = 2 * np.pi * v, -1.2 - 4.2 * u
-        r = np.interp(u, (0, 0.12, 0.4, 0.75, 1), (0.95, 1.35, 1.75, 1.5, 0.12)) * (1 + 0.05 * np.sin(3 * a + 7 * u)) + out
-        z = np.sin(a) * r * 0.62
-        return np.cos(a) * r, y, floor + 0.02 + np.maximum(z + 0.42 * r * 0.62, 0) + 0.0 * u
-    shine = lambda u, v: np.sin(v * 90 + 5 * np.sin(u * 23)) * np.sin(u * 48 + 3 * np.sin(v * 31))
-    fish = S.skin("Catch", "Cloth", bag, (0, 0.12, 0.3, 0.5, 0.75, 1), np.linspace(0, 1, 15), 0.03, lambda u, v: 0.05 * shine(u, v), ["Bone#8FA3AC~r0.5~h0.2", "Bone#D5DFE0~r0.45~h0.2", "Bone#566A76~r0.6~h0.2"], lambda u, v: np.where(shine(u, v) > 0.35, 1, np.where(shine(u, v) < -0.45, 2, 0)), fine=(160, 240))
+        a = 2 * np.pi * v
+        wide, top, low = (np.interp(u, along, k) for k in ((0.75, 1.0, 1.55, 1.8, 1.35, 0.2), (1.45, 1.2, 1.25, 1.35, 1.0, 0.3), (0.85, 0.4, 0.03, 0.02, 0.02, 0.05)))
+        lump = 1 + 0.045 * np.sin(5 * a + 9 * u) + 0.04 * np.sin(3 * a - 14 * u)
+        round_ = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** np.where(np.sin(a) < 0, 0.55, 1.0)  # it lies flat on the sand
+        return round_ * (wide * lump + out), -1.35 - 4.2 * u, floor + np.maximum(low + (top * lump - low) * (np.sin(a) + 1) / 2 + out * np.sin(a), 0.02)
+
+    dark = S.skin("Inside", "Cloth", bag, (0, 0.1, 0.3, 0.55, 0.8, 1), np.linspace(0, 1, 13), 0.03, None, ["Bone#33424C~r0.5~h0.2", "Bone#52656F~r0.5~h0.2"], lambda u, v: (np.sin(v * 80 + 5 * np.sin(u * 23)) * np.sin(u * 44 + 3 * np.sin(v * 31)) > 0.2).astype(int), fine=(120, 200))
+    fish, seed = [], np.random.default_rng(4)
+    for i in range(26):
+        u, v, turn = 0.08 + 0.78 * (i * 0.7549 % 1), -0.04 + 0.58 * ((i + 0.5) * 0.5698 % 1), seed.uniform(-50, 50) + 90 + 180 * (i % 2)
+        x, y, z = (float(c) for c in bag(u, v, 0.05))
+        tilt = -np.degrees(np.arctan2(np.cos(2 * np.pi * v) * 0.8, max(np.sin(2 * np.pi * v), 0.25)))
+        silver = ("Bone#B4C6CC~r0.4~h0.2", "Bone#DCE4E2~r0.4~h0.2", "Bone#91A9B3~r0.45~h0.2")[i % 3]
+        body = S.bar(f"Fish{i}", "Bone", [(-0.62, 0, 0), (-0.42, 0, 0.02), (-0.05, 0, 0.03), (0.36, 0, 0.02), (0.56, 0, 0)], [(0.05, 0.04), (0.16, 0.12), (0.2, 0.14), (0.09, 0.07), (0.04, 0.03)], side=(0, 1, 0), segs=6, square=2, fine_family=silver)
+        tail = [_box(f"FishTail{i}{e}", "Bone", (0.24, 0.1, 0.03), (0.64, 0.08 * e, 0), "Bone#5D727C~r0.6~h0.15", (0, 0, 28 * e)) for e in (-1, 1)]
+        eyes = [_box(f"FishEye{i}", "Bone", (0.06, 0.05, 0.05), (-0.44, 0.04, 0.13), "Bone#1E262B~r0.3~h0")]
+        fish.append(_moved(_moved([body, tail, eyes], (0, 0, 0), (0, 0, turn)), (x, y, z), (0, tilt, 0)))
     cords = []
     for way in (-1, 1):
-        for k in range(9):
-            pts = [tuple(float(c) for c in bag(t, (0.0 + (k + way * 3.2 * t) / 9) % 1, 0.05)) for t in np.linspace(0, 1, 8)]
-            cords.append(S.bar(f"Mesh{way}{k}", "Cloth", pts, [(0.026, 0.026)] * 8, segs=3, fine_family=TWINE))
-    mouth = [tuple(float(c) for c in bag(0.02, v, 0.06)) for v in np.linspace(0, 1, 15)]
-    ropes = [S.bar("Mouth", "Cloth", mouth, [(0.05, 0.05)] * 15, segs=5, fine_family=TARRED)] + [S.bar(f"Lead{s}", "Cloth", [(1.0 * s, -1.25, -0.2), (0.5 * s, -0.6, -0.12), (0, 0, 0)], [(0.05, 0.05)] * 3, segs=5, fine_family=TWINE) for s in (-1, 1)]
-    floats = [_float(f"Float{i}", mouth[j], i, 0.17, (0, 90, 0)) for i, j in enumerate((0, 2, 4, 6, 7))]
-    return _prop([fish, cords, ropes, floats, S.turned("Knot", "Cloth", [(0, 0.1), (0.1, 0.05), (0.1, -0.05), (0, -0.1)], 8, rot=(90, 0, 0), fine_family=TWINE)])
+        for k in range(10):
+            pts = [tuple(float(c) for c in bag(t, (k + way * 2.6 * t) / 10 % 1, 0.1)) for t in np.linspace(0, 1, 9)]
+            cords.append(S.bar(f"Mesh{way}{k}", "Cloth", pts, [(0.027, 0.027)] * 9, segs=3, fine_family=TWINE))
+    rim = [tuple(float(c) for c in bag(0.0, v, 0.08)) for v in np.linspace(0, 1, 13)]
+    ropes = [S.bar("Mouth", "Cloth", rim, [(0.055, 0.055)] * 13, segs=5, fine_family=TARRED)]
+    ropes += [S.bar(f"Lead{i}", "Cloth", [rim[j], tuple(0.45 * c for c in rim[j]), (0, 0, 0)], [(0.05, 0.05)] * 3, segs=5, fine_family=TWINE) for i, j in enumerate((0, 3, 6))]
+    floats = [_float(f"Float{i}", rim[j], i, 0.19) for i, j in enumerate((0, 1, 2, 4, 5, 6))]
+    return _prop([dark, fish, cords, ropes, floats, S.turned("Knot", "Cloth", [(0, 0.12), (0.12, 0.06), (0.12, -0.06), (0, -0.12)], 8, rot=(90, 0, 0), fine_family=TWINE)])
 
 
 ITEMS = {"NpcBayCord": bay_cord, "NpcBayScarf": bay_scarf, "NpcBay": bay_shawl, "NpcBaySkirt": bay_skirt, "NpcBayBelt": bay_belt,
