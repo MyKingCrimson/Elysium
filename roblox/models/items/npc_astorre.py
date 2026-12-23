@@ -207,8 +207,8 @@ def haggler():
     """A mantle of winter fur over one shoulder; on the other the empty harness where a troll's shoulder used to sit."""
     tuft = lambda u, v: np.sin(2 * np.pi * (v * 15 + 0.5 * (np.floor(u * 5) % 2))) * np.sin(np.pi * ((u * 5) % 1))
     mantle = S.skin("Mantle", "Cloth", lambda u, v: _fur_side(u, v), (0, 0.18, 0.4, 0.7, 1), np.linspace(0, 1, 15), 0.09, lambda u, v: 0.03 * tuft(u, v), [FUR, FUR_DARK], lambda u, v: ((u * 5) % 1 > 0.93 - 0.1 * np.abs(np.sin(np.pi * v * 30))).astype(int), fine=(220, 420))
-    ruff = S.loop("Ruff", "Cloth", lambda u: (0.88 * np.sin(2 * np.pi * u), 0.04 - 0.66 * _round(np.cos(2 * np.pi * u), 0.8), 0.9 - 0.14 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2), (0.17, 0.16), 16, 6, side=(0.2, 0, 1), relief=lambda u, v: 0.03 * np.sin(2 * np.pi * (15 * u + 1 * v)) * np.sin(2 * np.pi * (2 * v + 5 * u)), families=[FUR])
-    toggle = S.turned("Toggle", "Bone", [(0, 0.2), (0.045, 0.16), (0.055, 0), (0.045, -0.16), (0, -0.2)], 6, at=(0.0, -0.8, 0.52), rot=(0, 78, 0), fine_family="Bone#CDB48A~r1.1~h0.4")
+    ruff = S.loop("Ruff", "Cloth", lambda u: (0.88 * np.sin(2 * np.pi * u), 0.04 - 0.66 * _round(np.cos(2 * np.pi * u), 0.8), 0.9 - 0.27 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2), (0.17, 0.16), 16, 6, side=(0.2, 0, 1), relief=lambda u, v: 0.03 * np.sin(2 * np.pi * (15 * u + 1 * v)) * np.sin(2 * np.pi * (2 * v + 5 * u)), families=[FUR])
+    toggle = S.turned("Toggle", "Bone", [(0, 0.2), (0.045, 0.16), (0.055, 0), (0.045, -0.16), (0, -0.2)], 6, at=(0.0, -0.78, 0.46), rot=(0, 78, 0), fine_family="Bone#CDB48A~r1.1~h0.4")
     harness = [S.bar(f"Harness{i}", "Leather", path, [(0.08, 0.02)] * len(path), side=side, fine_family=HIDE, follow=True) for i, (path, side) in enumerate((
         ([(-0.1, -0.6, 0.3), (-0.62, -0.6, 0.1), (-1.04, -0.42, -0.06), (-1.06, 0.4, -0.06), (-0.5, 0.6, 0.12), (0.1, 0.6, 0.3)], (0, 0, 1)),
         ([(-0.66, -0.67, -0.7), (-0.68, -0.66, 0.5), (-0.7, -0.47, 0.88), (-0.7, 0.45, 0.86), (-0.68, 0.6, 0.5), (-0.66, 0.6, -0.6)], (1, 0, 0))))]
@@ -222,6 +222,7 @@ def _fur_side(u, v):
     out = np.interp(u, (0, 0.18, 0.4, 1), (0.5, 0.98, 1.36, 1.5))
     low = -0.35 - 0.5 * np.clip(c * 0.5 + 0.5, 0, 1)
     z = np.where(u < 0.4, np.interp(u, (0, 0.18, 0.4), (0.96, 0.95, 0.74)), 0.74 + (low - 0.74) * (u - 0.4) / 0.6)
+    z = z - 0.24 * np.clip(-c, 0, 1) ** 2 * np.clip(1 - u / 0.5, 0, 1)  # lower in front: the mouth stays free when they look down
     deep = np.interp(u, (0, 0.18, 0.4, 1), (0.6, 0.62, 0.68, 0.76))
     return out * _round(s, 0.5) - 0.16, deep * _round(c, 0.5), z
 
