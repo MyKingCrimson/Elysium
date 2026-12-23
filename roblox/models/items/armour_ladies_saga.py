@@ -62,7 +62,7 @@ def spike(name, head, tip, r=0.075, wide=0.150):
 
 
 def nail_helm():
-    """A bolted iron band low on the brow with plates over the ears to listen through; behind, two of the great nails are crossed through her knot of hair."""
+    """A bolted iron band low on the brow with plates over the ears to listen through; two of the great nails are driven crosswise through her knot of hair and hold it."""
     band = limb("Band", [(0.225, 0.785, 0.727), (0.330, 0.812, 0.754), (0.440, 0.785, 0.728)], FULL, 2.6, us=[-180, -150, -118, -90, -62, -36, -12, 12, 36, 62, 90, 118, 150, 180], vs=3, tone=IRON, at=SNUG, rims="bt", back=True, thick=0.055, low=Y.nape(0.08), high=Y.nape(0.02), relief=forged, layers=BRIGHT)
     parts = [band]
     for t in (-48, -24, 24, 48, 150, -150):
@@ -73,15 +73,20 @@ def nail_helm():
         grille = lambda c: smooth(0.24, 0.14, np.abs(((c.u * 8) % 1) - 0.5)) * smooth(0.72, 0.66, 1 - c.v) * smooth(0.10, 0.18, 1 - c.v)
         parts.append(disc(f"Listen{s}", tuple(at), (s, -0.15, 0), 0.225, [(1, -0.05), (0.97, 0.045), (0.80, 0.055), (0.70, 0.025), (0, 0.015)], IRON, 8, back=True, relief=lambda c, g=grille: -0.020 * g(c), layers=lambda c, h, g=grille: [(g(c), A.BLACK), (smooth(0.80, 0.90, 1 - c.v), EDGE)]))
         parts.append(limb(f"Cheek{s}", [(-0.42, 0.770, 0.730), (-0.20, 0.795, 0.745), (0.02, 0.795, 0.740)], tuple(sorted((s * 64, s * 104))), 2.6, us=5, vs=3, tone=IRON, at=SNUG, rims="blr", back=True, thick=0.05, sides=lambda v: 8 * (1 - v), relief=lambda c: forged(c, "blr"), layers=lambda c, h: [(0.75 * rim_of(c, 0.036, "blr"), EDGE)]))
-    knot = np.array((0, 0.80, 0.42))
-    parts += spike("NailA", tuple(knot + (-0.86, 0.02, 0.62)), tuple(knot + (0.80, 0.06, -0.52)))
-    parts += spike("NailB", tuple(knot + (0.86, 0.08, 0.62)), tuple(knot + (-0.80, 0.12, -0.52)))
-    parts.append(disc("Clamp", tuple(knot + (0, 0.17, 0.03)), (0, 1, 0), 0.200, [(1, -0.14), (0.94, 0.0), (0.60, 0.030), (0, 0.045)], IRON, 4, up=(1, 0, 1), back=True, relief=lambda c: 0.5 * forged(c, "b"), layers=BRIGHT))  # the plate that holds them to the band
-    return drawn_in(parts, 0.060)
+    parts = drawn_in(parts, 0.060)
+    # an iron hoop on the crown, held by two straps, stands round her knot of hair; both nails go through hoop and knot
+    for s in (-1, 1):
+        way = [(s * 0.700, 0.13, 0.36), (s * 0.640, 0.14, 0.52), (s * 0.510, 0.16, 0.680), (s * 0.330, 0.17, 0.800)]
+        parts.append(K.ribbon(f"Strap{s}", [tuple(k) for k in way], 0.120, IRON, across=(0, s, 0), us=6, vs=3, bow=0.0, rims="btlr", back=True, thick=0.035, relief=lambda c: 0.012 * rim_of(c, 0.022, "bt")))
+    parts.append(limb("Hoop", [(0.745, 0.345, 0.345), (0.850, 0.360, 0.360), (0.945, 0.345, 0.345)], FULL, 2.0, us=17, vs=3, tone=IRON, at=(0, 0.17), rims="bt", back=True, thick=0.045, relief=lambda c: forged(c, "bt"), layers=BRIGHT))
+    knot = np.array((0, 0.17, 0.930))
+    parts += spike("NailA", tuple(knot + (-0.78, -0.05, 0.42)), tuple(knot + (0.66, 0.04, -0.29)))
+    parts += spike("NailB", tuple(knot + (0.78, 0.05, 0.46)), tuple(knot + (-0.66, 0.14, -0.25)))
+    return parts
 
 
 def nail_torso():
-    """The coat's breast: iron plates lapped and nailed down on one side, two broad belts to hold a giant's width, a collar up to the ears."""
+    """The coat's breast: iron plates lapped and nailed down on one side, two broad belts to hold a giant's width, a collar close round the neck, up to the chin."""
     parts = [Y.bodice(FELT), Y.neck(FELT, 0.84)]
 
     def lapped(c):
@@ -93,12 +98,12 @@ def nail_torso():
     for i, z in enumerate((0.52, 0.30, 0.06, -0.16)):
         parts.append(G.nail(f"Nail{i}", body(-0.11, z, 0.115), (-0.1, -1, 0), 0.062))
     # the collar
-    wall = lambda th: -0.10 * smooth(150, 100, near(th, 180)) + 0.04 * (np.abs(near(th, 180) - 60) < 30)
-    parts.append(limb("Collar", [(0.60, 0.900, 0.660), (0.80, 0.930, 0.790), (1.06, 0.985, 0.915), (1.30, 1.040, 1.000)], (32, 328), 3.4, us=[32, 48, 66, 90, 112, 135, 158, 180, 202, 225, 248, 270, 294, 312, 328], vs=5, tone=IRON, rims="btlr", back=True, thick=0.065, high=wall,
+    wall = lambda th: 0.10 * smooth(110, 40, near(th, 180))
+    parts.append(limb("Collar", [(0.60, 0.880, 0.640), (0.78, 0.740, 0.670), (0.92, 0.680, 0.665), (1.04, 0.695, 0.690)], (32, 328), 3.4, us=[32, 48, 66, 90, 112, 135, 158, 180, 202, 225, 248, 270, 294, 312, 328], vs=5, tone=IRON, rims="btlr", back=True, thick=0.065, high=wall,
                       relief=lambda c: forged(c, "btlr") + groove(np.abs(np.abs(c.u - 0.5) - 0.17) * c.width, 0.018, 0.016), layers=lambda c, h: [(0.75 * rim_of(c, 0.040, "btlr"), EDGE)]))
-    parts.append(limb("CollarFelt", [(0.80, 0.830, 0.690), (1.06, 0.885, 0.815), (1.24, 0.930, 0.890)], (36, 324), 3.4, us=15, vs=3, tone=FELT, rims="", back=True, thick=0.02, relief=lambda c: 0.018 * np.abs(np.sin(c.y * 24))))
+    parts.append(limb("CollarFelt", [(0.78, 0.690, 0.625), (0.92, 0.638, 0.625), (1.01, 0.650, 0.645)], (36, 324), 3.4, us=15, vs=3, tone=FELT, rims="", back=True, thick=0.02, relief=lambda c: 0.018 * np.abs(np.sin(c.y * 24))))
     for s in (-1, 1):
-        parts.append(G.nail(f"CollarNail{s}", (s * 0.640, -0.640, 0.93), (s * 0.5, -1, 0), 0.075))
+        parts.append(G.nail(f"CollarNail{s}", (s * 0.465, -0.545, 0.90), (s * 0.7, -1, 0), 0.062))
     for i, (z, tilt) in enumerate(((-0.36, 0.03), (-0.62, -0.02))):
         parts.append(Y.ring(f"Belt{i}", z, 0.185, 0.095, HIDE, lip=0.0, rims="bt", back=True, thick=0.05, relief=R.sewn, layers=R.SEWN))
         parts.append(K.panel(f"Buckle{i}", (0.16 * (1 - 2 * i), body(0.16, z + 0.09, 0.150)[1], z + 0.092), [(-0.105, 0.115, 0.0), (0.105, 0.115, 0.0)], EDGE, us=2, bow=0.0, rims="btlr", back=True, thick=0.045, vs=2, relief=lambda c: -0.030 * smooth(0.035, 0.045, c.e)))
@@ -138,20 +143,35 @@ def shell_of(seed=0, wide=0.015, sides="btlr", cracks=True):
 
 
 def unit_helm():
-    """Porcelain in the shape of hair: a smooth bob cut level with the jaw, parted once by the blow and mended in gold; two flat vanes like folded raven's wings."""
+    """Porcelain in the shape of hair: parted clean, a fringe on the brow, one long carved braid down her back that broke and was mended with gold; two flat vanes like folded raven's wings."""
     part = lambda c: smooth(0.016, 0.006, np.abs(c.P[..., 0] - 0.16 - 0.03 * np.sin(c.P[..., 1] * 9))) * (c.P[..., 2] > 0.36)
     ink = lambda c: np.maximum.reduce([part(c), mended(c, 2, 0.012) * (c.P[..., 1] > -0.2), smooth(0.022, 0.014, c.eb)])
-    lock = lambda c: (0.034 * np.abs(np.sin((c.u * 13 + 0.55 * c.v * np.sign(c.u - 0.53)) * math.pi)) ** 0.7 + 0.010 * np.abs(np.sin((c.u * 39 + 1.6 * c.v) * math.pi))) * smooth(0.97, 0.55, c.v)  # combed strands, falling away from the parting
+    lock = lambda c: (0.034 * np.abs(np.sin((c.u * 13 + (0.55 + 2.6 * smooth(0.16, 0.36, np.abs(c.u - 0.5))) * (c.v - 0.3) * np.sign(c.u - 0.53)) * math.pi)) ** 0.7 + 0.010 * np.abs(np.sin((c.u * 39 + 1.6 * c.v) * math.pi))) * smooth(0.97, 0.55, c.v)  # combed strands, falling away from the parting
     rows = [(-0.62, 0.800, 0.770), (-0.40, 0.880, 0.835), (0.02, 0.835, 0.780), (0.36, 0.800, 0.730), (0.60, 0.715, 0.665), (0.755, 0.500, 0.480), (0.815, 0.240, 0.235), (0.825, 0.004, 0.004)]
-    cut = lambda th: 0.885 * smooth(64, 56, near(th, 0)) - 0.055 * smooth(6, 50, np.asarray(th)) * smooth(60, 50, near(th, 0)) - 0.02 * smooth(90, 180, near(th, 0))
-    bob = limb("Bob", rows, FULL, 2.5, us=[-180, -160, -140, -120, -100, -84, -72, -64, -56, -40, -20, 0, 12, 26, 40, 56, 64, 72, 84, 100, 120, 140, 160, 180], vs=[0, 0.14, 0.30, 0.48, 0.64, 0.78, 0.88, 0.95, 1], tone=PALE, at=SNUG, rims="b", back=True, thick=0.05, low=cut, relief=lambda c: lock(c) - 0.008 * ink(c), layers=lambda c, h: [(ink(c), SEAM)])
+    cut = lambda th: 0.885 * smooth(58, 50, near(th, 0)) - 0.055 * smooth(6, 46, np.asarray(th)) * smooth(56, 46, near(th, 0)) + 0.16 * np.exp(-((np.asarray(th) - 13) / 8.0) ** 2) + 0.34 * smooth(70, 170, near(th, 0))
+    bob = limb("Bob", rows, FULL, 2.5, us=[-180, -160, -140, -120, -100, -84, -70, -58, -50, -36, -18, 0, 8, 13, 18, 26, 36, 50, 58, 70, 84, 100, 120, 140, 160, 180], vs=[0, 0.14, 0.30, 0.48, 0.64, 0.78, 0.88, 0.95, 1], tone=PALE, at=SNUG, rims="b", back=True, thick=0.05, low=cut, relief=lambda c: lock(c) - 0.008 * ink(c), layers=lambda c, h: [(ink(c), SEAM)])
 
-    def to_cheek(q):  # the front locks curl in to the cheeks
+    def to_cheek(q):  # fringe and front locks lie on forehead and cheeks
         a = np.arctan2(q[..., 0], -q[..., 1])
-        k = (smooth(92, 64, np.degrees(np.abs(a))) * smooth(0.34, 0.05, q[..., 2]))[..., None]
-        return q * (1 - k) + np.stack([0.690 * np.sin(a), -0.690 * np.cos(a), q[..., 2]], -1) * k
+        k = (smooth(92, 60, np.degrees(np.abs(a))) * smooth(0.62, 0.36, q[..., 2]))[..., None]
+        q = q * (1 - k) + np.stack([0.655 * np.sin(a), -0.655 * np.cos(a), q[..., 2]], -1) * k
+        split = 0.075 * np.exp(-((q[..., 0] - 0.16) / 0.055) ** 2) * smooth(0.42, 0.62, q[..., 2]) * smooth(0.45, 0.15, q[..., 1])  # the parting is a real valley
+        return q - np.stack([0 * split, 0 * split, split], -1)
     bob.moves.append(to_cheek)
-    parts = [bob, limb("Inner", [(-0.52, 0.820, 0.780), (-0.10, 0.800, 0.745), (0.24, 0.770, 0.710)], (88, 272), 2.4, us=13, vs=3, tone=GRAPH, at=SNUG, rims="", back=True, thick=0.02, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 38)))]
+    parts = [bob, limb("Inner", [(-0.56, 0.700, 0.670), (-0.10, 0.800, 0.745), (0.24, 0.770, 0.710)], (88, 272), 2.4, us=13, vs=3, tone=GRAPH, at=SNUG, rims="", back=True, thick=0.02, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 38)))]
+    # one long braid, carved in three strands, broken once and mended with gold
+    n = 4.5
+    fine = lambda c: 0.010 * np.abs(np.sin(c.u * math.pi * 6))
+    f = np.linspace(0, 1, 37)
+    thick = lambda u: 0.118 * (1.0 - 0.42 * np.asarray(u)) * smooth(-0.03, 0.05, u)
+    for k in range(3):
+        turn = 2 * math.pi * (n * f + k / 3)
+        size = 1 - 0.42 * f
+        way = np.stack([0.135 * size * np.sin(turn), 0.900 + 0.10 * smooth(0, 0.3, f) + 0.055 * size * np.sin(2 * turn), 0.06 - 1.62 * f], -1)
+        parts.append(roll(f"Braid{k}", [tuple(q) for q in way], thick, PALE, us=37, sides=6, relief=fine, layers=lambda c, h: [(smooth(0.020, 0.012, np.abs(c.v - 0.56 - 0.012 * np.sin(c.u * 12))), SEAM)]))
+    for i, (z, r, tall) in enumerate(((0.02, 0.250, 0.13), (-1.52, 0.150, 0.13))):  # gold clasps at both ends
+        parts.append(limb(f"Clasp{i}", [(z - tall / 2, r * 0.94, r * 0.80), (z, r, r * 0.86), (z + tall / 2, r * 0.94, r * 0.80)], FULL, 2.2, us=13, vs=3, tone=SEAM, at=(0, 0.905 + 0.095 * i), rims="bt", back=True, thick=0.035, relief=lambda c: border(c, 0.024, 0.012, 0.010, "bt")[0]))
+    parts.append(shard("Tuft", (0, 1.00, -1.55), (0.02, 1.02, -1.86), 0.20, PALE, (0, 1, 0), thick=0.06, belly=0.35, us=3, rims="btlr", back=True, relief=lambda c: 0.012 * np.abs(np.sin(c.u * 14))))
     for s in (-1, 1):
         at = W.skin(s * 90, 0.12, 0.115)
         parts.append(disc(f"Hub{s}", tuple(at), (s, 0, 0), 0.125, [(1, -0.07), (0.96, 0.030), (0.74, 0.034), (0.66, 0.018), (0, 0.030)], GRAPH, 16, back=True, layers=lambda c, h: [(smooth(0.03, 0.02, np.abs(1 - c.v - 0.70)), SEAM)]))
