@@ -266,7 +266,7 @@ for id, r in RB.Races do
 end
 local circlets = 0
 -- under a helmet the ears stay in sight with OpenCap and the horns with OpenCrown, each on its own (critic, Dec 23)
-local KEY = { Ears = "OpenCap", Horns = "OpenCrown" }
+local KEY = { Ears = "OpenCap", Horns = "OpenCrown", Growth = "OpenCrown", Graft = "OpenCrown" }
 for id, r in RB.Races do
 	local char = body()
 	local function check(helmet, keys, when)

@@ -46,7 +46,7 @@ RaceBodies.CFG = {
 	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap", "OpenCrown" },
 	-- slots that stay in sight although the helmet hides the hair, and the cover key that says so:
 	-- OpenCap = the ears are free, OpenCrown = nothing stands where the horns grow
-	ShowUnderOpenCap = { Ears = "OpenCap", Horns = "OpenCrown" },
+	ShowUnderOpenCap = { Ears = "OpenCap", Horns = "OpenCrown", Growth = "OpenCrown", Graft = "OpenCrown" },
 	HideWhenCovered = { Tusks = true, Ruff = true },
 	ClothColliderSlots = { Tail = true },
 	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);

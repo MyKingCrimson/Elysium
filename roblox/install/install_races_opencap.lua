@@ -19,7 +19,7 @@ local function isCovered(char: Model, p: Instance): boolean
 	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap", "OpenCrown" },
 	-- slots that stay in sight although the helmet hides the hair, and the cover key that says so:
 	-- OpenCap = the ears are free, OpenCrown = nothing stands where the horns grow
-	ShowUnderOpenCap = { Ears = "OpenCap", Horns = "OpenCrown" },
+	ShowUnderOpenCap = { Ears = "OpenCap", Horns = "OpenCrown", Growth = "OpenCrown", Graft = "OpenCrown" },
 ]==] },
 	{ [==[
 	if p:GetAttribute("HideUnderHelm") == true and char:GetAttribute(CFG.HeadCoveredAttr) == true then return true end
