@@ -1,7 +1,7 @@
--- Purpose: the seven people of the timber river (made by roblox/tools/build_install_people.py; do not edit).
---   Studio, EDIT mode, once, BEFORE the marker timber_river.camp is set; safe to run again. Daily life stays as it is: off or on.
+-- Purpose: the crew of the timber river and the people of Astorre's square (made by roblox/tools/build_install_people.py; do not edit).
+--   Studio, EDIT mode, once, BEFORE the marker timber_river.camp or astorre.square is set; safe to run again. Daily life stays as it is: off or on.
 --   Looks first, then writes: if one script is not the one it expects, nothing at all is changed.
--- Dependencies: the lore system of Dec 23 2026. Report: ServerStorage.TimberPeopleReport.
+-- Dependencies: the lore system of Dec 23 2026. Report: ServerStorage.TownPeopleReport.
 local WHERE = {
 	shared = game:GetService("ReplicatedStorage"):FindFirstChild("Lore"),
 	story = game:GetService("ServerStorage"):FindFirstChild("Lore"),
@@ -10,7 +10,7 @@ local WHERE = {
 	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
-	{ where = "shared", name = "LifeActs", known = { 94010113, 1171230615, 1870370095, 1898791159 }, awake = [=[
+	{ where = "shared", name = "LifeActs", known = { 94010113, 1121652447, 1769819041, 1870370095 }, awake = [=[
 return acts]=], asleep = [=[
 return { stand = acts.stand, greet = { pose = {} } }]=],
 		text = [=[
@@ -19,7 +19,8 @@ return { stand = acts.stand, greet = { pose = {} } }]=],
 --   layer (Locomotion) that already breathes, walks and looks about.
 -- Dependencies: LifeCraft (pure data as this is). Joint keys and signs are WeaponAnims.Joints: +x lifts an arm or a thigh forward, +y turns to
 --   their left (so RS +y and LS -y bring the hands together), +z swings a limb to their right.
--- tool = the LifeProps entry in their hand, set = one in front of them; burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
+-- tool = the LifeProps entry in their hand, set = one in front of them, more = a list of further ones (only with hands), stays = how many of the last tools of LifeCraft
+--   stand there by themselves, also when nobody is at it (LifeWork stay); burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
 --   per second, phase = when in the swing, at = studs from the body's middle (x right, y up, z back).
 -- together = everybody at it moves on the shared clock, both hands on one rope and the eyes on the work; planted = the hips sink until the feet
 --   are on the ground; front = the hand nearer to the net.
@@ -31,7 +32,7 @@ return { stand = acts.stand, greet = { pose = {} } }]=],
 --   rounds = at most so many, after = what they do then; rides = it is done on a raft that moves (LifeWork). Their keys also hold go, R, L, tools, turned.
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
-export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, burst: Burst?, together: boolean?, planted: boolean?, front: string?,
+export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, more: { string }?, stays: number?, stood: { string }?, burst: Burst?, together: boolean?, planted: boolean?, front: string?,
 	keys: { Key }?, every: number?, once: number?, hands: boolean?, rounds: number?, after: string?, rides: boolean?, walks: { from: number, to: number, studs: { number } }? }
 export type Key = { at: number, pose: { [string]: { number } }, flow: boolean?, lid: number?, go: Vector3?, R: Vector3?, L: Vector3?, tools: { CFrame }?, turned: number? }
 export type Burst = { kind: string, every: number, phase: number, at: { number } }
@@ -248,6 +249,9 @@ acts.carry_cask_rear = { pose = { RS = { 53.1, 2.4, 0 }, RE = { 83.2, 0, 0 }, W 
 acts.carry_cask_bare = { pose = acts.carry_cask.pose, tool = "cask_pole" }
 acts.carry_cask_bare_rear = acts.carry_cask_rear
 
+-- Astorre's warden between two turns of the glass: the staff upright on the ground beside them
+acts.guard_square = { pose = acts.guard.pose, swing = acts.guard.swing, tool = "ward_staff" }
+acts.carry_ward_staff = { pose = acts.carry_staff.pose, tool = "ward_staff" }
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
 
@@ -258,7 +262,7 @@ for _, name in ipairs({ "mend", "sit", "sit_talk" }) do
 	acts[name .. "_stool"] = own
 end
 
--- The timber crew: every act as it was solved, unfolded into keys.
+-- The timber crew and Astorre's square: every act as it was solved, unfolded into keys.
 local WIDTH = { { "W", 3 }, { "N", 3 }, { "RS", 2 }, { "RE", 1 }, { "LS", 2 }, { "LE", 1 }, { "RH", 3 }, { "RK", 1 }, { "RA", 1 }, { "LH", 3 }, { "LK", 1 }, { "LA", 1 } }
 local function crafted(name: string, more: { [string]: any }): Act
 	local solved = Craft[name]
@@ -291,10 +295,15 @@ local function crafted(name: string, more: { [string]: any }): Act
 		key.turned = row[i + 1] or 0
 		table.insert(keys, key)
 	end
-	local act: any = { pose = keys[1].pose, keys = keys, every = solved.every, planted = true, hands = true, tool = solved.tools[1], set = solved.tools[2] }
+	local act: any = { pose = keys[1].pose, keys = keys, every = solved.every, planted = true, hands = true }
 	for k, v in pairs(more) do
 		act[k] = v
 	end
+	local held = #solved.tools - (act.stays or 0)
+	act.tool = if held > 0 then solved.tools[1] else nil
+	act.set = if held > 1 then solved.tools[2] else nil
+	act.more = if held > 2 then table.move(solved.tools, 3, held, 1, {}) else nil
+	act.stood = table.move(solved.tools, held + 1, #solved.tools, 1, {})
 	return act
 end
 acts.saw_near = crafted("saw_a", { together = true }) -- the one who has the saw; the other only holds on
@@ -304,10 +313,20 @@ acts.roll_log = crafted("roll", {})
 acts.pole_raft = crafted("raft", { rides = true })
 acts.stir_pot = crafted("cook", {})
 acts.stamp_log = crafted("stamp", { rounds = 1, after = "fold" })
+-- Astorre's square. The customers' acts run on the same clock as the ones who serve them.
+acts.weigh_iron = crafted("weigh", {})
+acts.fit_shoulder = crafted("fit", { together = true })
+acts.be_fitted = crafted("aesir", { together = true })
+acts.sell_lift = crafted("lift", {})
+acts.wash_gold = crafted("wash", { burst = { kind = "suds", every = 1 / 0.95, phase = 0.5, at = { -1.2, -2.7, -2.3 } } })
+acts.ring_bell = crafted("bell", { rounds = 2, after = "fold" })
+acts.show_cloth = crafted("cloth", { together = true })
+acts.feel_cloth = crafted("cust", { together = true })
+acts.turn_glass = crafted("ward", { stays = 2, rounds = 1, after = "guard_square" })
 
 return acts
 ]=] },
-	{ where = "shared", name = "LifeData", known = { 6560134, 534702336, 537958795, 826913816 }, awake = [=[
+	{ where = "shared", name = "LifeData", known = { 534702336, 537958795, 796931988, 1693019559 }, awake = [=[
 return { towns = towns, standing = standing, walk = WALK }]=], asleep = [=[
 return { towns = {}, standing = {}, walk = WALK }]=],
 		text = [=[
@@ -639,6 +658,50 @@ local towns: { [string]: Town } = {
 			} },
 		},
 	},
+	-- The south square of Astorre, in the walkable city: who serves somebody is there before them and stays longer, or the other way round where
+	-- the work needs the customer (nobody fits armour to the air).
+	astorre = {
+		needs = "astorre.square",
+		work = { stay = { by = "as_warden", act = "turn_glass", at = "warden_post" } },
+		people = {
+			as_weigher = { speed = 4.2, side = 1, cover = "door_2", day = {
+				{ 7.2, "scales_weigher", "weigh_iron" }, { 11.8, "table_1", "drink" }, { 13, "scales_weigher", "weigh_iron" }, { 17.4, "table_2", "sit_talk" }, { 20.8, "door_2", "home" },
+			} },
+			as_aesir = { speed = WALK, side = 1, cover = "door_4", day = {
+				{ 7.8, "aesir_fit", "be_fitted" }, { 11.6, "trophies", "fold" }, { 13, "aesir_fit", "be_fitted" }, { 16.4, "table_5", "drink" }, { 21, "door_4", "home" },
+			} },
+			as_fitter = { speed = 4, side = 1, cover = "door_5", day = {
+				{ 6.6, "anvil", "hammer" }, { 8.6, "fitter", "fit_shoulder" }, { 11, "table_3", "drink" }, { 13.8, "fitter", "fit_shoulder" }, { 15.8, "anvil", "hammer" },
+				{ 17.8, "table_3", "sit_talk" }, { 21.2, "door_5", "home" },
+			} },
+			as_clothseller = { speed = WALK, side = 1, cover = "door_10", day = {
+				{ 7, "keeper_cloth", "trade" }, { 9, "cloth_show", "show_cloth" }, { 11.9, "keeper_cloth", "stand" }, { 13, "cloth_show", "show_cloth" }, { 16.6, "keeper_cloth", "trade" },
+				{ 19, "table_6", "sit_talk" }, { 21.4, "door_10", "home" },
+			} },
+			as_buyer = { speed = WALK, side = 1, cover = "door_7", day = {
+				{ 8.2, "stall_bread", "trade" }, { 9.8, "cloth_buyer", "feel_cloth" }, { 11.3, "stall_fruit", "trade" }, { 12.3, "table_7", "drink" }, { 13.8, "cloth_buyer", "feel_cloth" },
+				{ 15.8, "stall_cheese", "trade" }, { 17, "door_7", "home" },
+			} },
+			as_liftman = { speed = 4.2, side = 1, cover = "door_4", day = {
+				{ 5.3, "lift_desk", "sell_lift" }, { 12, "table_4", "sit" }, { 13.2, "lift_desk", "sell_lift" }, { 19.2, "table_4", "drink" }, { 22, "door_4", "home" },
+			} },
+			-- up the golden street with brush and pail while it is quiet; the coins stay where they are
+			as_washer = { speed = 4, side = 1, cover = "door_9", day = {
+				{ 5.2, "wash_1", "wash_gold", "pail" }, { 7.6, "wash_2", "wash_gold", "pail" }, { 9.6, "wash_3", "wash_gold", "pail" }, { 11.6, "door_9", "home", "pail" },
+				{ 14.4, "wash_2", "wash_gold", "pail" }, { 16.4, "wash_1", "wash_gold", "pail" }, { 18, "table_8", "drink", "pail" }, { 20.6, "door_9", "home", "pail" },
+			} },
+			-- the hours for the whole square, and a look at the road in between
+			as_bellringer = { speed = 3.8, side = 1, day = {
+				{ 5.3, "bell_porch", "ring_bell" }, { 9, "bell_porch", "ring_bell" }, { 12, "bell_porch", "ring_bell" }, { 13, "lane_street", "stand" }, { 14.8, "bell_porch", "ring_bell" },
+				{ 18, "bell_porch", "ring_bell" }, { 21, "bell_porch", "ring_bell" }, { 21.8, "door_4", "home" },
+			} },
+			as_warden = { speed = 3.8, side = 1, day = {
+				{ 6.4, "warden_post", "turn_glass", "ward_staff" }, { 8, "trophies", "guard_square", "ward_staff" }, { 9.4, "warden_post", "turn_glass", "ward_staff" },
+				{ 11, "fire", "guard_square", "ward_staff" }, { 12.4, "warden_post", "turn_glass", "ward_staff" }, { 14, "lane_square", "guard_square", "ward_staff" },
+				{ 15.4, "warden_post", "turn_glass", "ward_staff" }, { 17, "fire", "guard_square", "ward_staff" }, { 18.4, "warden_post", "turn_glass", "ward_staff" }, { 21.4, "door_8", "home", "ward_staff" },
+			} },
+		},
+	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
 	-- They come out of one gate in the morning and are gone behind the other by dusk; the next day they walk back.
 	gilded_path = {
@@ -714,7 +777,7 @@ local standing: { [string]: { { any } } } = {
 
 return { towns = towns, standing = standing, walk = WALK }
 ]=] },
-	{ where = "shared", name = "LifeFx", known = { 1047928461, 1998327746 }, awake = [=[
+	{ where = "shared", name = "LifeFx", known = { 1047928461, 1687600317 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -723,7 +786,7 @@ return { towns = towns, standing = standing, walk = WALK }
 --   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
 -- Dependencies: LifeProps, LifeActs, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
 -- Public API: haul(net, hands, hour, t, eye): a full net on a rope between many hands (LifeData haul), its way up the sand by the hour;
---   hold(model, tool?, set?): what somebody has in hand and in front of them;
+--   hold(model, tool?, set?, more?): what somebody has in hand and in front of them, more = a list of further things (attribute Slot = which one it is);
 --   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   loose(name), plain(name, size, color), seat(name, scale), sizeOf(name): things LifeWork moves; inHand(model): what M.hold gave them;
 --   across(model): a pole between two hands; shutters(hour, now, eye, whereIs): the shop shutters of a street (tag LifeShutter), open by day;
@@ -740,7 +803,7 @@ local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local M = {}
 
-type Held = { tool: string?, set: string?, made: { BasePart } }
+type Held = { tool: string?, set: string?, more: { string }?, made: { BasePart } }
 local held: { [Model]: Held } = setmetatable({}, { __mode = "k" }) :: any
 
 local function make(name: string, model: Model): BasePart?
@@ -775,9 +838,9 @@ local function make(name: string, model: Model): BasePart?
 	return p
 end
 
-function M.hold(model: Model, tool: string?, set: string?)
+function M.hold(model: Model, tool: string?, set: string?, more: { string }?)
 	local h = held[model]
-	if h and h.tool == tool and h.set == set or not h and not tool and not set then
+	if h and h.tool == tool and h.set == set and h.more == more or not h and not tool and not set then
 		return
 	end
 	if h then
@@ -786,13 +849,18 @@ function M.hold(model: Model, tool: string?, set: string?)
 		end
 	end
 	local made = {}
-	for _, name in ipairs({ tool or "", set or "" }) do
+	local names = { tool or "", set or "" }
+	for _, name in ipairs(more or {}) do
+		table.insert(names, name)
+	end
+	for i, name in ipairs(names) do
 		local p = name ~= "" and make(name, model)
 		if p then
+			p:SetAttribute("Slot", i)
 			table.insert(made, p)
 		end
 	end
-	held[model] = if tool or set then { tool = tool, set = set, made = made } else nil :: any
+	held[model] = if tool or set then { tool = tool, set = set, more = more, made = made } else nil :: any
 end
 
 -- Every frame near the camera, for the loads that do not sit still on the body. walked = studs since they first carried
@@ -975,7 +1043,7 @@ function M.plain(name: string, size: Vector3, color: Color3): BasePart
 	return p
 end
 
--- What somebody holds, for work that says where it goes (LifeActs hands): in the order tool, set.
+-- What somebody holds, for work that says where it goes (LifeActs hands): attribute Slot = 1 tool, 2 set, then more.
 function M.inHand(model: Model): { BasePart }
 	local h = held[model]
 	return h and h.made or {}
@@ -1295,7 +1363,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeMaps", known = { 1614201982, 2136119855 }, awake = [=[
+	{ where = "shared", name = "LifeMaps", known = { 1395685067, 2136119855 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -1306,6 +1374,125 @@ return M
 --   graze = animals that wander between a few places, smoke = chimneys, fire = the hearth's flickering light,
 --   work = the ways of things people move (LifeWork): roll = the middle of the trunk from the skids into the water, feed = where the next one comes from, raft = its middle.
 return {
+	astorre = {
+		spots = {
+			{ id = "keeper_bread", x = -2416.6, y = 40.4, z = 23813.3, yaw = 201 },
+			{ id = "stall_bread", x = -2412.6, y = 40.4, z = 23821.4, yaw = 21 },
+			{ id = "keeper_cloth", x = -2403.5, y = 40.4, z = 23808.3, yaw = 201 },
+			{ id = "stall_cloth", x = -2399.6, y = 40.4, z = 23816.4, yaw = 21 },
+			{ id = "keeper_fruit", x = -2377.4, y = 40.4, z = 23798.3, yaw = 201 },
+			{ id = "stall_fruit", x = -2373.4, y = 40.4, z = 23806.4, yaw = 21 },
+			{ id = "keeper_cheese", x = -2364.3, y = 40.4, z = 23793.3, yaw = 201 },
+			{ id = "stall_cheese", x = -2360.3, y = 40.4, z = 23801.4, yaw = 21 },
+			{ id = "keeper_tools", x = -2336.5, y = 40.4, z = 23871.7, yaw = 21 },
+			{ id = "stall_tools", x = -2338.9, y = 40.4, z = 23863, yaw = 201 },
+			{ id = "keeper_lamps", x = -2323.4, y = 40.4, z = 23866.7, yaw = 21 },
+			{ id = "stall_lamps", x = -2325.9, y = 40.4, z = 23858, yaw = 201 },
+			{ id = "aesir", x = -2400.8, y = 40.4, z = 23858.2, yaw = 277 },
+			{ id = "fitter", x = -2392.5, y = 41.5, z = 23857.2, yaw = 254 },
+			{ id = "carry_from", x = -2337.6, y = 40.4, z = 23824, yaw = 297 },
+			{ id = "carry_to", x = -2353.6, y = 40.4, z = 23836.3, yaw = 111 },
+			{ id = "lane_square", x = -2408.8, y = 40, z = 23906.4, yaw = 291 },
+			{ id = "lane_street", x = -2459, y = 40.5, z = 23920.9, yaw = 106 },
+			{ id = "trophies", x = -2403.4, y = 40.4, z = 23839.4, yaw = 38 },
+			{ id = "anvil", x = -2397.2, y = 40.4, z = 23864.7, yaw = 128 },
+			{ id = "scales_weigher", x = -2369.4, y = 41.5, z = 23832.7, yaw = 232 },
+			{ id = "scales_owner", x = -2379.4, y = 41.5, z = 23836.7, yaw = 207 },
+			{ id = "wagon", x = -2334.1, y = 40.5, z = 23824.8, yaw = 308 },
+			{ id = "oxen", x = -2338.3, y = 40.4, z = 23834.5, yaw = 317 },
+			{ id = "iron", x = -2349.4, y = 40.4, z = 23817.8, yaw = 280 },
+			{ id = "trough", x = -2361.3, y = 40.4, z = 23880.1, yaw = 195 },
+			{ id = "table_1", x = -2399.4, y = 40.4, z = 23883.5, yaw = 201, seat = 2 },
+			{ id = "table_2", x = -2395.7, y = 40.4, z = 23882, yaw = 201, seat = 2 },
+			{ id = "table_3", x = -2397.3, y = 40.4, z = 23888.9, yaw = 21, seat = 2 },
+			{ id = "table_4", x = -2393.6, y = 40.4, z = 23887.5, yaw = 21, seat = 2 },
+			{ id = "table_5", x = -2395.1, y = 40.4, z = 23894.7, yaw = 201, seat = 2 },
+			{ id = "table_6", x = -2391.4, y = 40.4, z = 23893.2, yaw = 201, seat = 2 },
+			{ id = "table_7", x = -2393.1, y = 40.4, z = 23900.1, yaw = 21, seat = 2 },
+			{ id = "table_8", x = -2389.3, y = 40.4, z = 23898.7, yaw = 21, seat = 2 },
+			{ id = "fire", x = -2383.1, y = 40.4, z = 23884.6, yaw = 133 },
+			{ id = "tree_seat_1", x = -2345.8, y = 40.4, z = 23785.1, yaw = 156 },
+			{ id = "door_1", x = -2291.1, y = 40, z = 23846.4, yaw = 217 },
+			{ id = "door_2", x = -2329.1, y = 40.4, z = 23790.3, yaw = 304 },
+			{ id = "door_3", x = -2429.6, y = 40, z = 23870.9, yaw = 100 },
+			{ id = "door_4", x = -2416.8, y = 40.5, z = 23915, yaw = 190 },
+			{ id = "door_5", x = -2399.3, y = 40.4, z = 23901, yaw = 195 },
+			{ id = "door_6", x = -2301.7, y = 40.4, z = 23864.8, yaw = 211 },
+			{ id = "door_7", x = -2358.2, y = 40.6, z = 23775.4, yaw = 301 },
+			{ id = "door_8", x = -2335, y = 40.4, z = 23775.3, yaw = 302 },
+			{ id = "door_9", x = -2417.8, y = 40, z = 23894, yaw = 90 },
+			{ id = "door_10", x = -2423, y = 40, z = 23789.9, yaw = 0 },
+			{ id = "aesir_fit", x = -2388.9, y = 40.4, z = 23856.7, yaw = 197 },
+			{ id = "bell_porch", x = -2530, y = 41.1, z = 23960, yaw = 307 },
+			{ id = "lift_desk", x = -2457, y = 40.5, z = 23925, yaw = 106 },
+			{ id = "warden_post", x = -2341.1, y = 40.4, z = 23804.5, yaw = 135 },
+			{ id = "wash_1", x = -2489, y = 40.9, z = 23888, yaw = 90 },
+			{ id = "wash_2", x = -2489, y = 40.9, z = 23894, yaw = 90 },
+			{ id = "wash_3", x = -2489, y = 40.9, z = 23900, yaw = 90 },
+			{ id = "cloth_show", x = -2399.6, y = 40.4, z = 23816.4, yaw = 201 },
+			{ id = "cloth_buyer", x = -2402.3, y = 40.4, z = 23819.3, yaw = 291 },
+		},
+		lanes = {
+			{ { -2373, 40.4, 23806 }, { -2373, 40.4, 23808 }, { -2376, 40.4, 23813 }, { -2376, 40.4, 23816 }, { -2389, 40.4, 23829 }, { -2391, 40.4, 23833 }, { -2390, 40.4, 23846 }, { -2389, 40.4, 23847 } },
+			{ { -2334, 40.5, 23825 }, { -2338, 40.4, 23824 }, { -2341, 40.4, 23823 }, { -2349, 40.4, 23823 }, { -2354, 40.4, 23823 }, { -2358, 40.4, 23822 }, { -2362, 40.4, 23819 }, { -2372, 40.4, 23819 }, { -2376, 40.4, 23816 } },
+			{ { -2361, 40.4, 23880 }, { -2363, 40.4, 23877 }, { -2381, 40.4, 23859 }, { -2384, 40.4, 23855 }, { -2387, 40.4, 23849 }, { -2389, 40.4, 23847 } },
+			{ { -2399, 40.4, 23883 }, { -2399, 40.4, 23882 }, { -2399, 40.4, 23878 }, { -2391, 40.4, 23872 }, { -2390, 40.4, 23872 }, { -2389, 40.4, 23871 }, { -2387, 40.4, 23865 }, { -2381, 40.4, 23859 } },
+			{ { -2417, 40.4, 23813 }, { -2416, 40.4, 23809 }, { -2413, 40.4, 23806 }, { -2405, 40.4, 23805 }, { -2398, 40.4, 23802 }, { -2391, 40.4, 23802 }, { -2381, 40.4, 23810 }, { -2377, 40.4, 23812 }, { -2376, 40.4, 23813 } },
+			{ { -2413, 40.4, 23821 }, { -2400, 40.4, 23820 }, { -2396, 40.4, 23821 }, { -2389, 40.4, 23829 } },
+			{ { -2404, 40.4, 23808 }, { -2405, 40.4, 23805 } },
+			{ { -2400, 40.4, 23816 }, { -2400, 40.4, 23820 } },
+			{ { -2377, 40.4, 23798 }, { -2380, 40.4, 23795 }, { -2387, 40.4, 23796 }, { -2391, 40.4, 23802 } },
+			{ { -2364, 40.4, 23793 }, { -2379, 40.4, 23794 }, { -2380, 40.4, 23795 } },
+			{ { -2360, 40.4, 23801 }, { -2360, 40.4, 23802 }, { -2364, 40.4, 23805 }, { -2373, 40.4, 23808 } },
+			{ { -2336, 40.4, 23872 }, { -2340, 40.4, 23876 }, { -2341, 40.4, 23877 }, { -2351, 40.4, 23877 }, { -2362, 40.4, 23876 }, { -2363, 40.4, 23877 } },
+			{ { -2339, 40.4, 23863 }, { -2343, 40.5, 23862 }, { -2351, 40.4, 23868 }, { -2351, 40.4, 23877 } },
+			{ { -2323, 40.4, 23867 }, { -2333, 40.4, 23875 }, { -2340, 40.4, 23877 }, { -2341, 40.4, 23877 } },
+			{ { -2326, 40.4, 23858 }, { -2331, 40.4, 23857 }, { -2338, 40.4, 23862 }, { -2339, 40.4, 23863 } },
+			{ { -2401, 40.4, 23858 }, { -2403, 40.4, 23854 }, { -2402, 40.4, 23850 }, { -2400, 40.4, 23848 }, { -2390, 40.4, 23846 } },
+			{ { -2393, 40.4, 23857 }, { -2385, 40.4, 23856 }, { -2384, 40.4, 23855 } },
+			{ { -2338, 40.4, 23824 } },
+			{ { -2354, 40.4, 23836 }, { -2354, 40.4, 23835 }, { -2354, 40.4, 23823 } },
+			{ { -2409, 40, 23906 }, { -2409, 40.5, 23905 }, { -2409, 40.5, 23902 }, { -2410, 40.6, 23894 }, { -2411, 40.6, 23893 }, { -2413, 40.4, 23883 }, { -2410, 40.4, 23878 }, { -2400, 40.4, 23877 }, { -2399, 40.4, 23878 } },
+			{ { -2459, 40.5, 23921 }, { -2444, 40.5, 23918 }, { -2440, 40.5, 23915 }, { -2422, 40.6, 23913 }, { -2419, 40.5, 23913 }, { -2409, 40.5, 23905 } },
+			{ { -2403, 40.4, 23839 }, { -2400, 40.4, 23848 } },
+			{ { -2397, 40.4, 23865 }, { -2401, 40.4, 23859 }, { -2401, 40.4, 23858 } },
+			{ { -2369, 41.5, 23833 }, { -2371, 41.5, 23830 }, { -2372, 40.4, 23820 }, { -2372, 40.4, 23819 } },
+			{ { -2379, 41.5, 23837 }, { -2371, 41.5, 23830 } },
+			{ { -2338, 40.4, 23835 }, { -2354, 40.4, 23835 } },
+			{ { -2349, 40.4, 23818 }, { -2349, 40.4, 23823 } },
+			{ { -2396, 40.4, 23882 }, { -2399, 40.4, 23882 } },
+			{ { -2397, 40.4, 23889 }, { -2398, 40.4, 23892 }, { -2402, 40.4, 23898 }, { -2408, 40.5, 23902 }, { -2409, 40.5, 23902 } },
+			{ { -2394, 40.4, 23887 }, { -2397, 40.4, 23889 } },
+			{ { -2395, 40.4, 23895 }, { -2398, 40.4, 23892 } },
+			{ { -2391, 40.4, 23893 }, { -2395, 40.4, 23895 } },
+			{ { -2393, 40.4, 23900 }, { -2396, 40.4, 23901 }, { -2399, 40.4, 23900 }, { -2400, 40.4, 23900 }, { -2402, 40.4, 23898 } },
+			{ { -2389, 40.4, 23899 }, { -2393, 40.4, 23900 } },
+			{ { -2383, 40.4, 23885 }, { -2385, 40.4, 23875 }, { -2389, 40.4, 23871 } },
+			{ { -2346, 40.4, 23785 }, { -2349, 40.4, 23788 }, { -2349, 40.4, 23789 }, { -2351, 40.4, 23793 }, { -2352, 40.4, 23798 }, { -2357, 40.4, 23802 }, { -2360, 40.4, 23802 } },
+			{ { -2291, 40, 23846 }, { -2301, 40, 23848 }, { -2308, 40.4, 23855 }, { -2324, 40.4, 23856 }, { -2326, 40.4, 23858 } },
+			{ { -2329, 40.6, 23790 }, { -2336, 40.4, 23791 }, { -2349, 40.4, 23789 } },
+			{ { -2430, 40, 23871 }, { -2416, 40.4, 23872 }, { -2410, 40.4, 23878 } },
+			{ { -2417, 40.5, 23915 }, { -2419, 40.5, 23913 } },
+			{ { -2399, 40.4, 23901 }, { -2399, 40.4, 23900 } },
+			{ { -2302, 40.4, 23865 }, { -2308, 40.4, 23859 }, { -2308, 40.4, 23855 } },
+			{ { -2358, 40.6, 23775 }, { -2357, 40.4, 23780 }, { -2349, 40.4, 23788 } },
+			{ { -2335, 40.4, 23775 }, { -2336, 40.4, 23791 } },
+			{ { -2418, 40, 23894 }, { -2411, 40.6, 23893 } },
+			{ { -2423, 40, 23790 }, { -2413, 40.4, 23806 } },
+			{ { -2457, 40.5, 23925 }, { -2459, 40.5, 23921 } },
+			{ { -2489, 40.9, 23900 }, { -2484, 40.9, 23904 }, { -2470, 40.9, 23918 }, { -2459, 40.5, 23921 } },
+			{ { -2489, 40.9, 23894 }, { -2484, 40.9, 23897 }, { -2484, 40.9, 23904 } },
+			{ { -2489, 40.9, 23888 }, { -2484, 40.9, 23891 }, { -2484, 40.9, 23897 } },
+			{ { -2530, 41.1, 23960 }, { -2520, 41.1, 23955 }, { -2480, 40.9, 23932 }, { -2470, 40.9, 23918 } },
+			{ { -2341, 40.4, 23805 }, { -2352, 40.4, 23798 } },
+			{ { -2390, 40.4, 23857 }, { -2385, 40.4, 23856 } },
+			{ { -2402.3, 40.4, 23819.3 }, { -2400, 40.4, 23820 } },
+		},
+		graze = {
+		},
+		smoke = {
+		},
+	},
 	auramvale = {
 		spots = {
 			{ id = "shop_potter", x = -17717.3, y = 41, z = 23200.8, yaw = 359 },
@@ -2531,7 +2718,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeProps", known = { 510942321, 2137070461 }, awake = [=[
+	{ where = "shared", name = "LifeProps", known = { 143898320, 510942321 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -2569,12 +2756,12 @@ local props: { [string]: Prop } = {
 	tub = { model = "PropTub", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.3, 3.2 }, sway = { 5, 3 } }, -- the fish, hung in the middle of the pole
 	barrel = { model = "PropBarrel", part = "HumanoidRootPart", at = { 0, 0, -2.3 }, turn = { 0, 0, 0 }, roll = 0.98 },
 	-- The coin road in Auramvale. `at` is the middle of the mesh, `turn` holds the half turn that undoes how Studio lands these files
-	street_broom = { model = "PropStreetBroom", part = "UpperTorso", at = { -1.506, -1.317, -1.526 }, turn = { -169, 0.3, -129.5 } },
+	street_broom = { model = "PropStreetBroom", part = "UpperTorso", at = { -0.734, -0.693, -1.405 }, turn = { -169, 0.3, -129.5 } },
 	tray = { model = "PropTray", part = "UpperTorso", at = { 0, -0.398, -1.328 }, turn = { 177, 0, 180 } },
 	roll = { model = "PropClothRoll", part = "UpperTorso", at = { 0, -0.525, -1.454 }, turn = { -176, 0, 180 } },
 	slate = { model = "PropSlate", part = "UpperTorso", at = { -0.6, 0.36, -1.24 }, turn = { 166, 0, 180 } },
 	chalk = { model = "PropChalk", part = "RightHand", at = { 0, -0.42, -0.1 }, turn = { 0, 0, 0 } },
-	watch_staff = { model = "PropWatchStaff", part = "UpperTorso", at = { 1.55, -0.79, -1.25 }, turn = { 0, 180, 0 } }, -- its foot a hair off the paving
+	watch_staff = { model = "PropWatchStaff", part = "UpperTorso", at = { 1.55, -0.13, -1.25 }, turn = { 0, 180, 0 } }, -- its foot a hair off the paving
 	shutter_pole = { model = "PropShutterPole", part = "RightHand", at = { 0, 0, 0 }, turn = { 0, 0, 0 }, across = "LeftHand", middle = { 0, 0.575, 0 } },
 	cask_pole = { model = "PropPole", part = "UpperTorso", at = { 1.46, 1.08, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.2 } },
 	cask = { model = "PropSlungCask", part = "UpperTorso", at = { 1.46, 1.08, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.102, 2.8 }, sway = { 2, 3 } },
@@ -2598,11 +2785,31 @@ local props: { [string]: Prop } = {
 	bark_strip = { model = "PropBarkStrip", part = "", at = { 0.42, 0.534, 0 }, turn = { 0, 180, 0 } },
 	cook_pot = { model = "PropCookPot", part = "", at = { 0, -0.839, 0 }, turn = { 0, 180, 0 } }, -- its zero: the middle of the soup
 	log_mark = { model = "PropLogMark", part = "", at = { 0, 0.016, 0 }, turn = { 0, 180, 0 } },
+	-- Astorre's square: the same way as the timber crew's
+	scale_grip = { model = "PropScaleGrip", part = "HumanoidRootPart", at = { 0, -0.3, 0 }, turn = { 0, 180, 0 } },
+	scale_beam = { model = "PropScaleBeam", part = "HumanoidRootPart", at = { 0, -0.15, -0.01 }, turn = { 0, 180, 0 } },
+	scale_pan_w = { model = "PropScalePanW", part = "HumanoidRootPart", at = { 0, -0.53, 0 }, turn = { 0, 180, 0 } },
+	scale_pan_o = { model = "PropScalePanO", part = "HumanoidRootPart", at = { 0, -0.55, 0 }, turn = { 0, 180, 0 } },
+	scale_weight = { model = "PropScaleWeight", part = "HumanoidRootPart", at = { -0.2, -0.79, -0.08 }, turn = { 0, 180, 0 } },
+	shoulder_plate = { model = "PropShoulderPlate", part = "HumanoidRootPart", at = { -0.05, 0.03, -0.02 }, turn = { 0, 180, 0 } },
+	measure_ribbon = { model = "PropMeasureRibbon", part = "HumanoidRootPart", at = { 0, -0.5, 0.01 }, turn = { 0, 180, 0 } },
+	ticket_board = { model = "PropTicketBoard", part = "HumanoidRootPart", at = { 0, 0.72, -0.02 }, turn = { 0, 180, 0 } },
+	lift_ticket = { model = "PropLiftTicket", part = "HumanoidRootPart", at = { 0, 0.18, 0 }, turn = { 0, 180, 0 } },
+	scrub_brush = { model = "PropScrubBrush", part = "HumanoidRootPart", at = { -0.02, -0.63, 0 }, turn = { 0, 180, 0 } },
+	suds_pail = { model = "PropSudsPail", part = "HumanoidRootPart", at = { 0, 0.61, 0 }, turn = { 0, 180, 0 } },
+	hand_bell = { model = "PropHandBell", part = "HumanoidRootPart", at = { 0, -0.41, 0 }, turn = { 0, 180, 0 } },
+	cloth_rod = { model = "PropClothRod", part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 180, 0 } },
+	cloth_piece = { model = "PropClothPiece", part = "HumanoidRootPart", at = { 0, -0.22, 0 }, turn = { 0, 180, 0 } },
+	cloth_bolt = { model = "PropClothRoll", part = "HumanoidRootPart", at = { 0, 0, -0.01 }, turn = { 0, 180, 0 } },
+	ring_staff = { model = "PropRingStaff", part = "HumanoidRootPart", at = { 0, -0.09, 0 }, turn = { 0, 180, 0 } },
+	square_glass = { model = "PropSquareGlass", part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 180, 0 } },
+	glass_post = { model = "PropGlassPost", part = "HumanoidRootPart", at = { 0, 1.32, 0 }, turn = { 0, 180, 0 } },
+	ward_staff = { model = "PropRingStaff", part = "HumanoidRootPart", at = { 1.87, 0, -0.92 }, turn = { 0, 180, 0 }, stands = 3.13 }, -- upright in a dwarf's fist, its foot on the ground
 }
 
 return props
 ]=] },
-	{ where = "shared", name = "LifeShow", known = { 727659225, 1269933524 }, awake = [=[
+	{ where = "shared", name = "LifeShow", known = { 876362711, 1269933524 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3060,7 +3267,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 	end
 	-- on the way the act is "stand", which has nothing in hand: what they carry comes first
 	local busy = a.carry and Acts[a.carry] or ease > 0.3 and act or nil
-	Fx.hold(model, busy and busy.tool, busy and busy.set)
+	Fx.hold(model, busy and busy.tool, busy and busy.set, busy and busy.more)
 	if a.carry and w then
 		a.rolled += w.speed * dt
 		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
@@ -3093,8 +3300,8 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		local moment = Hands.at(act, (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())))
 		Hands.reach(model, pose, drop or 0, b.cf, b.spot, moment, ease)
 		if busy == act then
-			for i, part in ipairs(Fx.inHand(model)) do
-				Hands.place(part, b.spot, moment.tools[i] * Fx.seat(part:GetAttribute("Prop"), 1))
+			for _, part in ipairs(Fx.inHand(model)) do
+				Hands.place(part, b.spot, moment.tools[part:GetAttribute("Slot")] * Fx.seat(part:GetAttribute("Prop"), 1))
 			end
 		end
 	end
@@ -3178,7 +3385,7 @@ end
 
 return M
 ]=] },
-	{ where = "story", name = "NpcWorld", known = { 383149527, 1110427338 }, awake = [=[
+	{ where = "story", name = "NpcWorld", known = { 1110427338, 1768293076 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3293,6 +3500,7 @@ local places: { [string]: Place } = {
 	["lumengard.convoy"] = at({ "The Drill Yard", "Lumengard" }, 0, 12),
 	-- Astorre City: the human plain below, the dwarven terraces above (offsets are guesses until NpcPosts)
 	["astorre.lower_square"] = at(AST, 0, 30),
+	["astorre.square"] = at({}, 0, 0), -- only the map's own marker counts
 	["astorre.terraces"] = at(AST, -20, -40),
 	["astorre.library"] = at(AST, 25, 10),
 	["astorre.seam"] = at(AST, -40, -90),
@@ -3578,6 +3786,25 @@ local extras: { Extra } = {
 		look = { face = "Gentle", skin = 5, brow = 4, hair = "Pixie", hairDye = 3 } },
 	{ id = "sc_villager_3", name = "Villager", role = "Sedgecombe", place = "sedgecombe.green", offset = { 8, 0, 5.5 }, face = 0, outfit = "villager", act = "talk", hush = true,
 		look = { face = "Gentle", skin = 3, brow = 4, hair = "Crew", hairDye = 6, beard = "Full", beardDye = 6 } },
+	-- The south square of Astorre, in the walkable city: two crowns and one market. Nobody of a quest; nobody hints at what lies below.
+	{ id = "as_weigher", name = "Weigher", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/scales_weigher", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "astorre",
+		look = { body = "Female", face = "Keen", skin = 5, brow = 5, hair = "Chignon", hairDye = 12 } },
+	{ id = "as_fitter", name = "Armour fitter", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/fitter", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "astorre",
+		look = { body = "Female", face = "Bright", skin = 2, brow = 4, hair = "BubbleTail", hairDye = 6 } },
+	{ id = "as_aesir", name = "Customer", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/aesir_fit", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "aesir_trader", race = "Aesir", barks = "astorre",
+		look = { face = "Steady", skin = 1, brow = 3, hair = "SingleBraid", hairDye = 9, beard = "Full", beardDye = 9 } },
+	{ id = "as_liftman", name = "Lift ticket seller", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/lift_desk", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager", barks = "astorre",
+		look = { face = "Gentle", skin = 2, brow = 1, hair = "SidePart", hairDye = 3, beard = "Walrus", beardDye = 3 } },
+	{ id = "as_washer", name = "Street washer", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/wash_1", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager_b", race = "Tiefling", barks = "astorre",
+		look = { body = "Female", face = "Sly", skin = 1, brow = 1, hair = "Topknot", hairDye = 2 } },
+	{ id = "as_bellringer", name = "Bell-ringer", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/bell_porch", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "waystation", barks = "astorre",
+		look = { face = "Gentle", skin = 6, brow = 5, hair = "Buzz", hairDye = 11, beard = "Full", beardDye = 11 } },
+	{ id = "as_clothseller", name = "Cloth seller", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/keeper_cloth", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager_b", race = "HighElf", barks = "astorre",
+		look = { body = "Female", face = "Proud", skin = 6, brow = 1, hair = "SingleBraid", hairDye = 12 } },
+	{ id = "as_buyer", name = "Customer", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/stall_bread", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager", barks = "astorre",
+		look = { body = "Female", face = "Bright", skin = 3, brow = 2, hair = "LowTied", hairDye = 4 } },
+	{ id = "as_warden", name = "Warden of the square", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/warden_post", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "astorre",
+		look = { face = "Stern", skin = 3, brow = 5, hair = "LowTied", hairDye = 10, beard = "OnePlait", beardDye = 10 } },
 	{ id = "as_market", name = "Market woman", role = "Astorre", place = "astorre.lower_square", offset = { 7, 0, 3 }, outfit = "villager_b", barks = "astorre",
 		look = { face = "Proud", skin = 3, brow = 2, hair = "SlickBack", hairDye = 2 } },
 	{ id = "as_terrace", name = "Householder", role = "Astorre, the terraces", place = "astorre.lower_square", offset = { -7, 0, 5 }, outfit = "labourer", race = "Dwarf", barks = "astorre",
@@ -3672,7 +3899,874 @@ local scenery: { { id: string, goneWhen: { [string]: any } } } = {
 
 return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }
 ]=] },
-	{ where = "shared", name = "LoreUiConfig", known = { 35237641, 172039445, 930061355, 1349937439 }, awake = [=[
+	{ where = "client", name = "LoreClient", known = { 205304292, 400734309 }, awake = [=[
+]=], asleep = [=[
+]=],
+		text = [=[
+-- Purpose: everything the player sees of the lore systems: the Dialogue panel, in-world documents, the journal
+--   (quests and standing), notices, talk prompts, NPC nameplates, walk-past barks, and hiding NPCs and objects that
+--   are not part of this player's story yet. It only shows; the server decides everything (LoreRemote).
+-- Dependencies: ElysiumUI / ElysiumTheme (design system), ReplicatedStorage.Lore.LoreUiConfig, the server's
+--   LoreRemote payloads (all story text comes from there), WorldTime (bark time of day), ReplicatedStorage W_To attribute (weather), Locomotion + WeaponAnims (NPC idles).
+-- Public API: none (StarterPlayerScripts LocalScript). Test hook: _G.LoreUI = { journal = fn(open) }.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local CollectionService = game:GetService("CollectionService")
+local ProximityPromptService = game:GetService("ProximityPromptService")
+local RunService = game:GetService("RunService")
+
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
+local Lore = ReplicatedStorage:WaitForChild("Lore")
+local Config = require(Lore:WaitForChild("LoreUiConfig"))
+local Life = require(Lore:WaitForChild("LifeShow"))
+local remote = ReplicatedStorage:WaitForChild("LoreRemote")
+
+local player = Players.LocalPlayer
+local C = UI.Color
+local S = UI.Space
+
+local state = nil -- last "State" payload: { journal, hidden, gates }
+local hiddenSet = {}
+
+---------------------------------------------------------------------------------------------------------------------
+-- Screens
+---------------------------------------------------------------------------------------------------------------------
+local hudRoot = UI.screen("LoreHUD", 20)
+local menuRoot, menuGui = UI.screen("LoreMenus", 30)
+menuGui.Enabled = false
+
+---------------------------------------------------------------------------------------------------------------------
+-- Dialogue panel: bottom centre, at most 620 wide, hud-plate, 1px rule, 2px wine top rule (design system Dialogue)
+---------------------------------------------------------------------------------------------------------------------
+local dialog = UI.panel({
+	Name = "Dialogue", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -110),
+	Size = UDim2.fromOffset(620, 0), AutomaticSize = Enum.AutomaticSize.Y, Visible = false, Parent = hudRoot,
+}, { plate = true })
+UI.topRule(dialog)
+UI.padding(dialog, 14, 18)
+UI.list(dialog, 0)
+local who = UI.text("CardTitle", "", { LayoutOrder = 1, Parent = dialog })
+local role = UI.text("Eyebrow", "", { LayoutOrder = 2, Parent = dialog })
+local said = UI.text("Prose", "", {
+	LayoutOrder = 3, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0),
+	TextYAlignment = Enum.TextYAlignment.Top, LineHeight = 1.25, Parent = dialog,
+})
+local replyBox = UI.new("Frame", {
+	BackgroundTransparency = 1, LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = dialog,
+})
+UI.padding(replyBox, 0)
+UI.new("UIPadding", { PaddingTop = UDim.new(0, S.m), Parent = replyBox })
+UI.list(replyBox, S.xs)
+
+local replyButtons = {}
+local current = nil -- the view on screen
+
+local function choose(n)
+	if not current then return end
+	remote:FireServer("Pick", n)
+end
+
+local function clearReplies()
+	for _, b in ipairs(replyButtons) do b:Destroy() end
+	table.clear(replyButtons)
+end
+
+-- one reply row: its number, the line, and the tag after a spaced middle dot
+local function replyRow(n, text, tag, onPick)
+	local b = UI.new("TextButton", {
+		AutoButtonColor = false, BackgroundTransparency = 1, BorderSizePixel = 0, Text = "",
+		Size = UDim2.new(1, 0, 0, 30), LayoutOrder = n, Parent = replyBox,
+	})
+	UI.keycap(tostring(n), { Position = UDim2.fromOffset(0, 5), Parent = b })
+	local line = text
+	if tag then line = text .. '  <font color="#' .. C.InkSoft:ToHex() .. '">· ' .. tag .. "</font>" end
+	local label = UI.text("Prose", line, { Position = UDim2.fromOffset(30, 0), Size = UDim2.new(1, -30, 1, 0), Parent = b })
+	local function hover(on) label.TextColor3 = on and C.Wine or C.Ink end
+	b.MouseEnter:Connect(function() hover(true) end)
+	b.MouseLeave:Connect(function() hover(false) end)
+	b.SelectionGained:Connect(function() hover(true) end)
+	b.SelectionLost:Connect(function() hover(false) end)
+	b.Activated:Connect(onPick)
+	UI.selectable(b)
+	table.insert(replyButtons, b)
+	return b
+end
+
+local function showView(v)
+	current = v
+	clearReplies()
+	who.Text = v.self and "" or UI.styleText("CardTitle", v.who)
+	who.Visible = not v.self
+	role.Text = UI.styleText("Eyebrow", v.role or "")
+	role.Visible = not v.self and v.role ~= nil and v.role ~= ""
+	said.FontFace = v.self and UI.Font.BodyItalic or UI.Font.Body
+	said.TextColor3 = v.self and C.InkSoft or C.Ink
+	said.Text = v.text
+	if v.continue then
+		replyRow(1, v.last and Config.Talk.LeaveText or Config.Talk.ContinueText, nil, function() choose(0) end)
+	else
+		for i, r in ipairs(v.replies) do
+			replyRow(i, r.text, r.tag, function() choose(i) end)
+		end
+	end
+	if not dialog.Visible then
+		dialog.Visible = true
+		UI.setOverlay("Dialogue", true)
+	end
+	if UI.isGamepad() and replyButtons[1] then UI.select(replyButtons[1]) end
+end
+
+local function endView()
+	current = nil
+	clearReplies()
+	dialog.Visible = false
+	UI.setOverlay("Dialogue", false)
+	if UI.isGamepad() then UI.clearSelection() end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Documents: a Vellum sheet in the hand face (the world's voice)
+---------------------------------------------------------------------------------------------------------------------
+local V = UI.Vellum
+local docSheet = UI.new("Frame", {
+	Name = "Document", AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.47),
+	Size = UDim2.fromOffset(520, 0), AutomaticSize = Enum.AutomaticSize.Y, BackgroundColor3 = V.Surface,
+	BorderSizePixel = 0, Visible = false, Parent = hudRoot,
+})
+UI.stroke(docSheet, V.Rule)
+UI.padding(docSheet, 26, 30)
+UI.list(docSheet, S.m)
+local docHead = UI.text("Eyebrow", "", { LayoutOrder = 1, TextColor3 = V.InkFaint, Parent = docSheet })
+local docBody = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
+UI.list(docBody, S.s)
+local docFoot = UI.text("Signature", "", { LayoutOrder = 3, TextColor3 = V.InkSoft, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
+local docClose = UI.button("Put it down", function() end, { LayoutOrder = 4, Size = UDim2.fromOffset(160, 34), Parent = docSheet })
+local docQueue = {}
+
+local function closeDoc()
+	docSheet.Visible = false
+	UI.setOverlay("LoreDocument", false)
+	if #docQueue > 0 then
+		local d = table.remove(docQueue, 1)
+		task.defer(function() _G.__loreShowDoc(d) end)
+	end
+end
+docClose.Activated:Connect(closeDoc)
+
+local function showDoc(d)
+	if docSheet.Visible then
+		table.insert(docQueue, d)
+		return
+	end
+	docHead.Text = UI.styleText("Eyebrow", d.head)
+	for _, c in ipairs(docBody:GetChildren()) do if c:IsA("TextLabel") then c:Destroy() end end
+	for i, para in ipairs(d.body or {}) do
+		UI.text("Document", para, {
+			LayoutOrder = i, TextColor3 = V.Ink, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y,
+			Size = UDim2.new(1, 0, 0, 0), TextYAlignment = Enum.TextYAlignment.Top, Parent = docBody,
+		})
+	end
+	docFoot.Text = d.foot or ""
+	docFoot.Visible = d.foot ~= nil
+	docSheet.Visible = true
+	UI.setOverlay("LoreDocument", true)
+	if UI.isGamepad() then UI.select(docClose) end
+end
+_G.__loreShowDoc = showDoc
+
+---------------------------------------------------------------------------------------------------------------------
+-- Notices (the one toast service)
+---------------------------------------------------------------------------------------------------------------------
+local function notice(n)
+	local k = n.kind
+	if k == "questStarted" then
+		UI.toast("Quest", "New quest: " .. n.title, n.objective, "hope", 6)
+	elseif k == "stage" then
+		UI.toast("Quest", n.title .. ": " .. n.heading, n.objective, nil, 6)
+	elseif k == "questDone" then
+		UI.toast("Quest", "Quest complete", n.title, "hope", 6)
+	elseif k == "rep" then
+		local sign = n.delta > 0 and "+" or ""
+		local detail = n.tierChanged and ("You are now " .. n.tierName .. ".") or (sign .. n.delta .. " standing")
+		UI.toast("Standing", n.name, detail, n.delta < 0 and "warn" or nil, 4)
+	elseif k == "sworn" then
+		UI.toast("Oath", "Oath sworn", n.name, "hope", 5)
+	elseif k == "gold" then
+		UI.toast("Purse", (n.amount > 0 and "+" or "") .. n.amount .. " gold", nil, nil, 3)
+	elseif k == "packFull" then
+		UI.toast("Pack", "Your pack is full", tostring(n.count) .. " left behind: make room and ask again.", "warn", 5)
+	elseif k == "text" then
+		UI.toast("Notice", n.text, nil, n.ok == false and "warn" or nil, 4)
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Journal: quests and standing (docked panel)
+---------------------------------------------------------------------------------------------------------------------
+local journal = UI.panel({ Name = "Journal", Size = UDim2.fromOffset(Config.Journal.Width, Config.Journal.Height), Parent = menuRoot })
+local jDock = UI.dock(journal, "right", Config.Journal.Width, Config.Journal.Height)
+journal.Visible = false
+UI.padding(journal, 18, 22)
+UI.text("WindowTitle", "Journal", { Size = UDim2.new(1, -40, 0, 28), Parent = journal })
+local jClose = UI.button("Close", function() end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(80, 28), Parent = journal })
+local tabRow = UI.new("Frame", { BackgroundTransparency = 1, Position = UDim2.fromOffset(0, 38), Size = UDim2.new(1, 0, 0, 30), Parent = journal })
+UI.list(tabRow, S.s, Enum.FillDirection.Horizontal)
+local pages = {}
+local function page(name)
+	local p = UI.new("ScrollingFrame", {
+		Name = name, BackgroundTransparency = 1, BorderSizePixel = 0, Position = UDim2.fromOffset(0, 80),
+		Size = UDim2.new(1, 0, 1, -80), CanvasSize = UDim2.new(), AutomaticCanvasSize = Enum.AutomaticSize.Y,
+		ScrollBarThickness = 4, ScrollBarImageColor3 = C.Rule, Visible = false, Parent = journal,
+	})
+	UI.list(p, S.s)
+	pages[name] = p
+	return p
+end
+local questsPage, standingPage, feudsPage = page("Quests"), page("Standing"), page("Feuds")
+local tabButtons = {}
+local function showPage(name)
+	for n, p in pairs(pages) do p.Visible = n == name end
+	for n, b in pairs(tabButtons) do
+		b.BackgroundTransparency = n == name and 0 or 1
+		b.Label.TextColor3 = n == name and C.OnWine or C.InkSoft
+	end
+end
+for i, name in ipairs({ "Quests", "Standing", "Feuds" }) do
+	local b = UI.button(name, function() showPage(name) end, { LayoutOrder = i, Size = UDim2.fromOffset(120, 28), Parent = tabRow })
+	tabButtons[name] = b
+end
+
+local function clear(frame)
+	for _, c in ipairs(frame:GetChildren()) do
+		if not c:IsA("UIListLayout") then c:Destroy() end
+	end
+end
+
+local function fillQuests(j)
+	clear(questsPage)
+	if #j.quests == 0 then
+		UI.text("Lede", "Nothing yet. The road will find you.", { Parent = questsPage })
+		return
+	end
+	local order = 0
+	for pass = 1, 2 do -- open quests first, then the finished ones
+		for _, q in ipairs(j.quests) do
+			if (pass == 1) == (not q.done) then
+				order += 1
+				local card = UI.panel({ LayoutOrder = order, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = questsPage }, { raised = true })
+				UI.padding(card, 12, 14)
+				UI.list(card, 2)
+				UI.text("Eyebrow", q.done and "Done" or "Open", { LayoutOrder = 1, Parent = card, TextColor3 = q.done and C.InkFaint or C.Gold })
+				UI.text("CardTitle", q.title, { LayoutOrder = 2, Parent = card })
+				if not q.done then
+					UI.text("Prose", q.heading, { LayoutOrder = 3, Parent = card })
+					UI.text("Small", q.objective, { LayoutOrder = 4, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Parent = card })
+				end
+				if #q.log > 0 then
+					UI.text("Small", table.concat(q.log, "  ·  "), { LayoutOrder = 5, TextColor3 = C.InkFaint, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Parent = card })
+				end
+			end
+		end
+	end
+end
+
+local function fillStanding(j)
+	clear(standingPage)
+	local byBloc = {}
+	for _, s in ipairs(j.standing) do
+		byBloc[s.bloc] = byBloc[s.bloc] or {}
+		table.insert(byBloc[s.bloc], s)
+	end
+	local order = 0
+	for _, b in ipairs(j.blocs) do
+		local rows = byBloc[b.id]
+		if rows then
+			order += 1
+			UI.text("Eyebrow", b.name, { LayoutOrder = order, Parent = standingPage })
+			for _, s in ipairs(rows) do
+				order += 1
+				local row = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = order, Size = UDim2.new(1, -6, 0, 46), Parent = standingPage })
+				UI.text("Prose", s.name, { Size = UDim2.new(1, -120, 0, 22), Parent = row })
+				UI.text("Small", s.tierName .. (s.sworn and "  ·  sworn" or ""), { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, -120, 0, 18), TextColor3 = s.sworn and C.Gold or C.InkSoft, Parent = row })
+				local track = UI.new("Frame", { BackgroundColor3 = C.Surface2, BorderSizePixel = 0, Position = UDim2.new(0, 0, 1, -3), Size = UDim2.new(1, -120, 0, 3), Parent = row })
+				UI.new("Frame", { BackgroundColor3 = s.tier >= 4 and C.Verdigris or (s.tier <= 2 and C.Alarm or C.InkSoft), BorderSizePixel = 0, Size = UDim2.fromScale(s.progress, 1), Parent = track })
+				if s.canSwear and not s.sworn then
+					UI.button("Swear", function() remote:FireServer("Swear", s.id) end, {
+						AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(100, 30), Parent = row,
+					})
+				end
+			end
+		end
+	end
+end
+
+-- Feuds: faction PvP missions of the factions this character is sworn to (the server checks every mark)
+local function fillFeuds(j)
+	clear(feudsPage)
+	local list = j.feuds or {}
+	if #list == 0 then
+		UI.text("Lede", "No feuds. Swear an oath to a faction (Standing) and its quarrels become yours.", { TextWrapped = true, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = feudsPage })
+		return
+	end
+	UI.text("Small", "A mark is a player sworn to a rival faction, brought down by you. Never on the Gilded Path, never an unsworn traveller.",
+		{ LayoutOrder = 0, TextColor3 = C.InkFaint, TextWrapped = true, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = feudsPage })
+	for i, f in ipairs(list) do
+		local card = UI.panel({ LayoutOrder = i, Size = UDim2.new(1, -6, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = feudsPage }, { raised = true })
+		UI.padding(card, 12, 14)
+		UI.list(card, 2)
+		UI.text("Eyebrow", f.giver .. "  ·  against " .. f.against, { LayoutOrder = 1, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0), TextColor3 = f.active and C.Gold or C.InkSoft, Parent = card })
+		UI.text("CardTitle", f.title, { LayoutOrder = 2, Parent = card })
+		UI.text("Small", f.brief, { LayoutOrder = 3, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = UDim2.new(1, 0, 0, 0), Parent = card })
+		local status = f.active and string.format("Marks %d of %d", f.n, f.marks)
+			or (f.waitMinutes > 0 and string.format("%d marks  ·  no work for %d minutes", f.marks, f.waitMinutes) or string.format("%d marks", f.marks))
+		local foot = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = 4, Size = UDim2.new(1, 0, 0, 32), Parent = card })
+		UI.text("HudValue", status, { Size = UDim2.new(1, -110, 1, 0), Parent = foot })
+		if f.active then
+			UI.button("Drop", function() remote:FireServer("DropFeud") end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(100, 30), Parent = foot })
+		elseif f.canTake then
+			UI.button("Take", function() remote:FireServer("Feud", f.id) end, { AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, 0, 0.5, 0), Size = UDim2.fromOffset(100, 30), Parent = foot })
+		end
+	end
+end
+
+local journalOpen = false
+local function setJournal(on)
+	journalOpen = on
+	UI.setOverlay("Journal", on)
+	if on then
+		menuGui.Enabled = true
+		jDock.show()
+	else
+		jDock.hide()
+		task.delay(UI.dur(UI.Motion.Panel), function()
+			if not journalOpen then menuGui.Enabled = false end
+		end)
+	end
+	if on and state then
+		fillQuests(state.journal)
+		fillStanding(state.journal)
+		fillFeuds(state.journal)
+		if not (pages.Quests.Visible or pages.Standing.Visible or pages.Feuds.Visible) then showPage("Quests") end
+		if UI.isGamepad() then UI.select(tabButtons.Quests) end
+	end
+end
+jClose.Activated:Connect(function() setJournal(false) end)
+_G.LoreUI = { journal = setJournal }
+
+-- touch (and gamepad pointer) entry: a small Journal button on the right edge
+local jButton = UI.button("Journal", function() setJournal(not journalOpen) end, {
+	AnchorPoint = Vector2.new(1, 0.5), Position = UDim2.new(1, -UI.Size.HudMargin, 0.42, 0), Size = UDim2.fromOffset(96, 32),
+	Visible = UI.isTouch(), Parent = hudRoot,
+})
+UI.InputModeChanged:Connect(function() jButton.Visible = UI.isTouch() end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- Hiding what is not part of this player's story yet
+---------------------------------------------------------------------------------------------------------------------
+local wasOn = setmetatable({}, { __mode = "k" }) -- fires and lights that were on when they were hidden
+local function setShown(inst, shown)
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Fire") or d:IsA("Smoke") then
+			if not shown and d.Enabled then
+				wasOn[d], d.Enabled = true, false
+			elseif shown and wasOn[d] then
+				wasOn[d], d.Enabled = nil, true
+			end
+		elseif d:IsA("BasePart") then
+			d.LocalTransparencyModifier = shown and 0 or 1
+		elseif d:IsA("ProximityPrompt") then
+			d.Enabled = shown
+		elseif d:IsA("BillboardGui") then
+			d.Enabled = shown
+		elseif d:IsA("Decal") then
+			-- decals have no Enabled; the face shell's decals follow the local modifier
+			d.LocalTransparencyModifier = shown and 0 or 1
+		end
+	end
+	if inst:IsA("BasePart") then
+		inst.LocalTransparencyModifier = shown and 0 or 1
+		for _, p in ipairs(inst:GetChildren()) do
+			if p:IsA("ProximityPrompt") then p.Enabled = shown end
+		end
+	end
+end
+
+local function idOf(inst)
+	return inst:GetAttribute("SpawnId") or inst:GetAttribute("ObjectId")
+end
+
+local function refreshHidden()
+	for _, tag in ipairs({ "LoreNpc", "LoreObject" }) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do
+			local id = idOf(inst)
+			if id then setShown(inst, not hiddenSet[id] and not Life.inside(inst)) end
+		end
+	end
+	for _, tag in ipairs(Config.Life.StoryTags) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do setShown(inst, not hiddenSet[tag]) end
+	end
+	Life.freed(hiddenSet[Config.Life.FreedTag] == true)
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Quest gates: the server says which of the map's gates (tag QuestGate, attribute GateId) this player may pass. The gate
+-- swings open and stops blocking on this client only; for everybody else it stays shut.
+---------------------------------------------------------------------------------------------------------------------
+local openGates = {} -- [gate id] = true
+local gateState = {} -- [instance] = { open, closed = CFrame, hinge = CFrame, angle = NumberValue, solid = { parts } }
+
+local function gateParts(inst)
+	local parts = {}
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(parts, d) end
+	end
+	if inst:IsA("BasePart") then table.insert(parts, inst) end
+	return parts
+end
+
+local function gateRecord(inst)
+	local g = gateState[inst]
+	if g then return g end
+	local cf, size
+	if inst:IsA("Model") then cf, size = inst:GetBoundingBox() else cf, size = inst.CFrame, inst.Size end
+	-- the hinge stands at one end of the gate's wider side
+	local out = size.X >= size.Z and Vector3.new(-size.X / 2, 0, 0) or Vector3.new(0, 0, -size.Z / 2)
+	g = { open = false, closed = inst:GetPivot(), hinge = cf * CFrame.new(out), angle = Instance.new("NumberValue"), solid = {} }
+	g.angle.Changed:Connect(function(degrees)
+		inst:PivotTo(g.hinge * CFrame.Angles(0, math.rad(degrees), 0) * g.hinge:Inverse() * g.closed)
+	end)
+	gateState[inst] = g
+	return g
+end
+
+local function setGate(inst, open, atOnce)
+	local g = gateRecord(inst)
+	if g.open == open then return end
+	g.open = open
+	if open then
+		for _, p in ipairs(gateParts(inst)) do
+			if p.CanCollide then
+				table.insert(g.solid, p)
+				p.CanCollide = false
+			end
+		end
+	else
+		for _, p in ipairs(g.solid) do p.CanCollide = true end
+		g.solid = {}
+	end
+	local degrees = open and Config.Gate.SwingDegrees or 0
+	if atOnce then g.angle.Value = degrees else UI.tween(g.angle, Config.Gate.SwingSeconds, { Value = degrees }) end
+end
+
+local function refreshGates()
+	for _, inst in ipairs(CollectionService:GetTagged("QuestGate")) do
+		setGate(inst, openGates[inst:GetAttribute("GateId") or ""] == true)
+	end
+end
+CollectionService:GetInstanceAddedSignal("QuestGate"):Connect(function(inst)
+	if openGates[inst:GetAttribute("GateId") or ""] then
+		task.defer(setGate, inst, true, true) -- it streamed in after it was unlocked
+	end
+end)
+CollectionService:GetInstanceRemovedSignal("QuestGate"):Connect(function(inst)
+	local g = gateState[inst]
+	if g then
+		-- shut it again first: the same instance can stream back in, and its closed pose is read then
+		setGate(inst, false, true)
+		inst:PivotTo(g.closed)
+		g.angle:Destroy()
+		gateState[inst] = nil
+	end
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- Foes that walk in from afar (attribute WalksIn) come into sight gradually: their start can be seen from their goal.
+---------------------------------------------------------------------------------------------------------------------
+local function fadeIn(model)
+	if not model:GetAttribute("WalksIn") then return end
+	local shown = Instance.new("NumberValue")
+	local parts = {}
+	local function add(d)
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			table.insert(parts, d)
+			d.LocalTransparencyModifier = 1 - shown.Value
+		end
+	end
+	for _, d in ipairs(model:GetDescendants()) do add(d) end
+	local late = model.DescendantAdded:Connect(add) -- armour and hair can arrive after the body
+	shown.Changed:Connect(function(v)
+		for _, p in ipairs(parts) do p.LocalTransparencyModifier = 1 - v end
+	end)
+	UI.tween(shown, Config.WalkIn.FadeSeconds, { Value = 1 })
+	task.delay(Config.WalkIn.FadeSeconds + 0.2, function()
+		late:Disconnect()
+		for _, p in ipairs(parts) do p.LocalTransparencyModifier = 0 end
+		shown:Destroy()
+	end)
+end
+CollectionService:GetInstanceAddedSignal("LoreFoe"):Connect(fadeIn)
+
+---------------------------------------------------------------------------------------------------------------------
+-- Nameplates and talk prompts (world labels; the engine culls them by MaxDistance)
+---------------------------------------------------------------------------------------------------------------------
+local function nameplate(model)
+	local head = model:FindFirstChild("ElysiumHeadShell") or model:FindFirstChild("Head")
+	if not head or model:FindFirstChild("LoreNameplate", true) then return end
+	local bb = UI.new("BillboardGui", {
+		Name = "LoreNameplate", Adornee = head, Size = UDim2.fromOffset(220, 40), StudsOffsetWorldSpace = Vector3.new(0, 2.1, 0),
+		MaxDistance = Config.Npc.NameplateRange, AlwaysOnTop = false, LightInfluence = 0, Parent = head,
+	})
+	local n = UI.text("CardTitle", model:GetAttribute("NpcName") or model.Name, { Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = bb })
+	UI.worldLabel(n, "CardTitle")
+	local r = model:GetAttribute("NpcRole")
+	if r and r ~= "" then
+		local rl = UI.text("Flag", r, { Position = UDim2.fromOffset(0, 20), Size = UDim2.new(1, 0, 0, 16), TextXAlignment = Enum.TextXAlignment.Center, Parent = bb })
+		UI.worldLabel(rl, "Flag")
+	end
+	if hiddenSet[idOf(model) or ""] then bb.Enabled = false end
+end
+
+local function onNpc(model)
+	if model:GetAttribute("Talks") then nameplate(model) end
+	local id = idOf(model)
+	if id and hiddenSet[id] or Life.inside(model) then setShown(model, false) end
+end
+-- somebody going indoors or coming out fades over a moment
+Life.start(function(model, visible)
+	if hiddenSet[idOf(model) or ""] then return end
+	local shown = Instance.new("NumberValue")
+	setShown(model, true)
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then table.insert(parts, d) end
+	end
+	shown.Value = visible and 0 or 1
+	local function paint(v) for _, p in ipairs(parts) do p.LocalTransparencyModifier = 1 - v end end
+	paint(shown.Value)
+	shown.Changed:Connect(paint)
+	UI.tween(shown, Config.WalkIn.FadeSeconds, { Value = visible and 1 or 0 })
+	task.delay(Config.WalkIn.FadeSeconds + 0.1, function()
+		shown:Destroy()
+		if model.Parent then setShown(model, not Life.inside(model) and not hiddenSet[idOf(model) or ""]) end
+	end)
+end)
+CollectionService:GetInstanceAddedSignal("LoreNpc"):Connect(function(m) task.defer(onNpc, m) end)
+for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do task.defer(onNpc, m) end
+CollectionService:GetInstanceAddedSignal("LoreObject"):Connect(function(o)
+	local id = idOf(o)
+	if id and hiddenSet[id] then task.defer(setShown, o, false) end
+end)
+
+for _, tag in ipairs(Config.Life.StoryTags) do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function(o)
+		if hiddenSet[tag] then task.defer(setShown, o, false) end
+	end)
+end
+
+-- custom ProximityPrompt look: key cap + action · object, in the interface voice
+local promptGuis = {}
+ProximityPromptService.PromptShown:Connect(function(prompt, inputType)
+	if prompt.Style ~= Enum.ProximityPromptStyle.Custom or not prompt.Parent then return end
+	local bb = UI.new("BillboardGui", {
+		Name = "LorePrompt", Adornee = prompt.Parent, AlwaysOnTop = true, Size = UDim2.fromOffset(240, 34),
+		StudsOffsetWorldSpace = Vector3.new(0, 3.2, 0), LightInfluence = 0, Parent = player:WaitForChild("PlayerGui"),
+	})
+	local plate = UI.panel({ AnchorPoint = Vector2.new(0.5, 0.5), Position = UDim2.fromScale(0.5, 0.5), Size = UDim2.fromOffset(0, 30), AutomaticSize = Enum.AutomaticSize.X, Parent = bb }, { plate = true })
+	UI.padding(plate, 0, 8)
+	UI.list(plate, 6, Enum.FillDirection.Horizontal, nil, Enum.VerticalAlignment.Center)
+	local key = inputType == Enum.ProximityPromptInputType.Gamepad and "X" or (inputType == Enum.ProximityPromptInputType.Touch and "Tap" or "E")
+	UI.keycap(key, { LayoutOrder = 1, Parent = plate })
+	UI.text("HudValue", prompt.ActionText .. "  ·  " .. prompt.ObjectText, { LayoutOrder = 2, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 30), Parent = plate })
+	if inputType == Enum.ProximityPromptInputType.Touch then
+		local tap = UI.new("TextButton", { BackgroundTransparency = 1, Text = "", Size = UDim2.fromScale(1, 1), Parent = bb })
+		bb.Active = true
+		tap.Activated:Connect(function()
+			prompt:InputHoldBegin()
+			prompt:InputHoldEnd()
+		end)
+	end
+	promptGuis[prompt] = bb
+end)
+ProximityPromptService.PromptHidden:Connect(function(prompt)
+	local bb = promptGuis[prompt]
+	if bb then
+		bb:Destroy()
+		promptGuis[prompt] = nil
+	end
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- Walk-past barks: the nearest talking-or-not NPC with a bark place says one line now and then (client only)
+---------------------------------------------------------------------------------------------------------------------
+local BC = Config.Barks
+local spokenAt = {} -- [model] = os.clock()
+local barkLines = {} -- [place] = { { text, time?, weather?, by?, never? } }: "Barks" payload, only lines this character may hear now
+local usedLines = {} -- [text] = true (no repeats in a session; reset when a place runs out)
+local lastBark = 0
+
+local function timeOfDay()
+	local ok, WorldTime = pcall(function() return require(ReplicatedStorage:FindFirstChild("WorldTime")) end)
+	if not ok or not WorldTime then return nil end
+	local h = WorldTime.clock()
+	if h >= BC.DawnHours[1] and h < BC.DawnHours[2] then return "dawn" end
+	if h >= BC.DuskHours[1] and h < BC.DuskHours[2] then return "dusk" end
+	if h >= BC.NightFrom or h < BC.DawnHours[1] then return "night" end
+	return "day"
+end
+
+local function weatherIs(word)
+	local w = string.lower(tostring(ReplicatedStorage:GetAttribute("W_To") or ""))
+	return string.find(w, word, 1, true) ~= nil
+end
+
+-- What this person may say: their own lines, and those that fit anybody of the place.
+local function linesOf(place, id)
+	local list = {}
+	for _, b in ipairs(barkLines[place] or {}) do
+		if (b.by == nil or table.find(b.by, id)) and not (b.never and table.find(b.never, id)) then table.insert(list, b) end
+	end
+	return list
+end
+
+local function pickLine(place, id)
+	local list = linesOf(place, id)
+	local tod = timeOfDay()
+	local options = {}
+	for _, b in ipairs(list) do
+		local ok = not usedLines[b.text] and (b.time == nil or b.time == tod) and (b.weather == nil or weatherIs(b.weather))
+		if ok then table.insert(options, b.text) end
+	end
+	if #options == 0 then
+		for _, b in ipairs(list) do usedLines[b.text] = nil end -- they have run out: cycle again
+		return nil
+	end
+	return options[math.random(1, #options)]
+end
+
+local function bubble(model, text)
+	local head = model:FindFirstChild("ElysiumHeadShell") or model:FindFirstChild("Head")
+	if not head then return end
+	local bb = UI.new("BillboardGui", {
+		Name = "LoreBark", Adornee = head, Size = UDim2.fromOffset(300, 30), StudsOffsetWorldSpace = Vector3.new(0, 3.3, 0),
+		MaxDistance = BC.Range * 3, LightInfluence = 0, Parent = head,
+	})
+	local l = UI.text("Lede", text, { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Parent = bb })
+	UI.worldLabel(l, "Lede")
+	l.TextTransparency = 1
+	UI.tween(l, UI.Motion.Panel, { TextTransparency = 0 })
+	task.delay(BC.ShowSeconds, function()
+		if bb.Parent then
+			UI.tween(l, UI.Motion.Panel, { TextTransparency = 1 })
+			task.delay(UI.Motion.Panel, function() bb:Destroy() end)
+		end
+	end)
+end
+
+local function barkTick()
+	if current or not state then return end
+	local now = os.clock()
+	if now - lastBark < BC.GlobalGap then return end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+	if not root then return end
+	local best, bestD = nil, BC.Range
+	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
+		local place = m:GetAttribute("Barks")
+		local pp = place and m.PrimaryPart or (place and m:FindFirstChild("HumanoidRootPart"))
+		if pp and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and now - (spokenAt[m] or -1e9) > BC.PerNpcGap then
+			local d = (pp.Position - root.Position).Magnitude
+			if d < bestD then best, bestD = m, d end
+		end
+	end
+	if not best then return end
+	local text = pickLine(best:GetAttribute("Barks"), idOf(best))
+	if not text then -- a while of silence, and whoever is next to them gets a word in
+		spokenAt[best] = now + BC.RunOutGap - BC.PerNpcGap
+		return
+	end
+	usedLines[text] = true
+	spokenAt[best] = now
+	lastBark = now
+	bubble(best, text)
+	Life.greet(best)
+end
+CollectionService:GetInstanceRemovedSignal("LoreNpc"):Connect(function(m) spokenAt[m] = nil end)
+
+local acc = 0
+RunService.Heartbeat:Connect(function(dt)
+	acc += dt
+	if acc >= 1 / BC.CheckHz then
+		acc = 0
+		barkTick()
+	end
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- Idles: the nearest NPCs breathe, shift their weight and look about (the same movement layer that players stand in;
+-- CombatClient only poses fighters and players, so lore NPCs were statues). Pose is local to this client.
+---------------------------------------------------------------------------------------------------------------------
+local IC = Config.Idle
+local okLoco, LOCO = pcall(function() return require(ReplicatedStorage:WaitForChild("Locomotion", 10)) end)
+local okAnim, ANIM = pcall(function() return require(ReplicatedStorage:WaitForChild("WeaponAnims", 10)) end)
+local idleOn = okLoco and okAnim and LOCO ~= nil and ANIM ~= nil
+local idleRigs = {} -- [model] = { joints, loco, root, opts } for the posed set only
+local idleRefresh = 0
+
+local function stopIdle(m)
+	local r = idleRigs[m]
+	if not r then return end
+	idleRigs[m] = nil
+	for _, joint in pairs(r.joints) do
+		if joint.Parent then joint.Transform = CFrame.identity end
+	end
+end
+
+local function startIdle(m, root)
+	local r = { joints = {}, loco = LOCO.new(), root = root, opts = { armed = "none" } }
+	for key, j in pairs(ANIM.Joints) do
+		local part = m:FindFirstChild(j[1])
+		local joint = part and part:FindFirstChild(j[2])
+		if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then r.joints[key] = joint end
+	end
+	-- each NPC starts at its own point of the breathing and look cycles, so a crowd never moves in step
+	r.loco.time = (#(m:GetAttribute("SpawnId") or m.Name) * 7.31 + root.Position.X * 0.37) % 60
+	idleRigs[m] = r
+end
+
+local function refreshIdle()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local eye = cam.CFrame.Position
+	local near = {}
+	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
+		local root = m:FindFirstChild("HumanoidRootPart")
+		-- fighters (a Weapon attribute) belong to CombatClient
+		if root and m.Parent and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and m:GetAttribute("Weapon") == nil then
+			local d = (root.Position - eye).Magnitude
+			if d < (Life.low(m) and IC.LowRange or IC.Range) then table.insert(near, { m = m, root = root, d = d }) end
+		end
+	end
+	table.sort(near, function(a, b) return a.d < b.d end)
+	local keep = {}
+	for i = 1, math.min(#near, IC.Max) do
+		local e = near[i]
+		keep[e.m] = true
+		if not idleRigs[e.m] then startIdle(e.m, e.root) end
+	end
+	for m in pairs(idleRigs) do
+		if not keep[m] then stopIdle(m) end
+	end
+end
+
+if idleOn then
+	CollectionService:GetInstanceRemovedSignal("LoreNpc"):Connect(function(m) idleRigs[m] = nil end)
+	RunService.Heartbeat:Connect(function(dt)
+		idleRefresh += dt
+		if idleRefresh >= IC.RefreshSeconds then
+			idleRefresh = 0
+			refreshIdle()
+		end
+	end)
+	RunService.PreSimulation:Connect(function(dt)
+		for m, r in pairs(idleRigs) do
+			if not r.root.Parent then
+				idleRigs[m] = nil
+				continue
+			end
+			local pose, drop = LOCO.update(r.loco, dt, Life.body(m) or r.root, true, r.opts)
+			drop = Life.pose(m, pose, drop, dt, r.loco.phase)
+			for key, joint in pairs(r.joints) do
+				local a = pose[key]
+				local cf = a and ANIM.toJoint(joint, a) or CFrame.identity
+				if key == "R" and drop and drop ~= 0 then cf = ANIM.offset(joint, Vector3.new(0, -drop, 0)) * cf end
+				joint.Transform = cf
+			end
+			if LOCO.skirt then LOCO.skirt(m, r.joints, dt) end
+		end
+	end)
+else
+	warn("LoreClient: Locomotion or WeaponAnims missing; NPCs stand without idles")
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Input
+---------------------------------------------------------------------------------------------------------------------
+local NUMBER_KEYS = { [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 }
+UserInputService.InputBegan:Connect(function(input, processed)
+	if docSheet.Visible and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB) then
+		closeDoc()
+		return
+	end
+	if current then
+		local n = NUMBER_KEYS[input.KeyCode]
+		if n then
+			if current.continue then
+				if n == 1 then choose(0) end
+			elseif current.replies[n] then
+				choose(n)
+			end
+			return
+		end
+		if current.continue and (input.KeyCode == Enum.KeyCode.Space or input.KeyCode == Enum.KeyCode.Return) then
+			choose(0)
+			return
+		end
+		if input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB then
+			remote:FireServer("Close")
+			return
+		end
+	end
+	if UserInputService:GetFocusedTextBox() then return end
+	-- the journal key is checked before `processed`: the default camera claims O (zoom out), which marks it processed
+	if UI.keyIs(input, Config.Journal.Letter) or (Config.Journal.GamepadKey and input.KeyCode == Config.Journal.GamepadKey) then
+		setJournal(not journalOpen)
+		return
+	end
+	-- B closes the journal on a pad (it is opened from the pause menu: Menu, then Journal)
+	if journalOpen and input.KeyCode == Enum.KeyCode.ButtonB then
+		setJournal(false)
+		return
+	end
+	if processed then return end
+	if journalOpen and input.KeyCode == Enum.KeyCode.Escape then
+		setJournal(false)
+	end
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- Server messages
+---------------------------------------------------------------------------------------------------------------------
+remote.OnClientEvent:Connect(function(kind, data)
+	if kind == "Show" then
+		showView(data)
+	elseif kind == "End" then
+		endView()
+	elseif kind == "Doc" then
+		showDoc(data)
+	elseif kind == "Notice" then
+		notice(data)
+	elseif kind == "Barks" then
+		barkLines = data
+	elseif kind == "State" then
+		state = data
+		hiddenSet = {}
+		for _, id in ipairs(data.hidden or {}) do hiddenSet[id] = true end
+		refreshHidden()
+		openGates = {}
+		for _, id in ipairs(data.gates or {}) do openGates[id] = true end
+		refreshGates()
+		if journalOpen then
+			fillQuests(data.journal)
+			fillStanding(data.journal)
+			fillFeuds(data.journal)
+		end
+	end
+end)
+remote:FireServer("Hello")
+]=] },
+	{ where = "shared", name = "LoreUiConfig", known = { 534535359, 748628329, 930061355, 1349937439 }, awake = [=[
 LookRange = 12, LookDegrees]=], asleep = [=[
 LookRange = 0, LookDegrees]=],
 		text = [=[
@@ -3734,6 +4828,8 @@ C.Life = {
 			Size = 0.14, SizeEnd = 0.08, Clear = 0.05, Life = { 0.4, 0.7 }, Speed = { 1, 3 }, Spread = 60, Pull = Vector3.new(0, -14, 0), Light = 0 },
 		steam = { Count = { 0, 1, 1, 1 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(240, 238, 232),
 			Size = 0.5, SizeEnd = 1.5, Clear = 0.6, Life = { 1.4, 2.2 }, Speed = { 1, 1.4 }, Spread = 8, Pull = Vector3.new(0.1, 0, 0.05), Light = 0 },
+		suds = { Count = { 1, 3, 5, 8 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(240, 244, 244),
+			Size = 0.16, SizeEnd = 0.1, Clear = 0.1, Life = { 0.5, 1 }, Speed = { 0.6, 1.8 }, Spread = 70, Pull = Vector3.new(0, -5, 0), Light = 0 },
 		splash = { Count = { 4, 9, 16, 24 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(226, 240, 238),
 			Size = 0.9, SizeEnd = 0.4, Clear = 0.25, Life = { 0.5, 1 }, Speed = { 8, 15 }, Spread = 50, Pull = Vector3.new(0, -32, 0), Light = 0 },
 	},
@@ -3758,6 +4854,7 @@ C.Barks = {
 	CheckHz = 2, -- client check rate (a throttled Heartbeat; no Scheduler exists)
 	ShowSeconds = 4.5,
 	PerNpcGap = 40, -- seconds before the same NPC speaks to this player again
+	RunOutGap = 240, -- seconds of silence once somebody has said every line they have
 	GlobalGap = 9, -- seconds between any two barks on this client
 	MaxLength = 70,
 	DawnHours = { 5, 8 },
@@ -3786,7 +4883,7 @@ C.WalkIn = {
 
 return C
 ]=] },
-	{ where = "ambient", name = "Barks", known = { 1153380278, 1744459761 }, awake = [=[
+	{ where = "ambient", name = "Barks", known = { 1153380278, 2018357344 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3806,11 +4903,13 @@ export type When = {
 	people: { string }?,                             -- the passing player's people
 	flag: string?,
 }
-export type Bark = { text: string, when: When?, src: string?, canon: Canon }
+-- by = only these people say it (NpcWorld ids), never = everybody of the place but these; without either anybody there does.
+export type Bark = { text: string, when: When?, by: { string }?, never: { string }?, src: string?, canon: Canon }
 
 -- How barks play (numbers are proposals for the client config, here only as guidance for writers).
 local rules = {
 	length = "One line, 70 characters at most. Overhead bubble in prose face, fades after a few seconds.",
+	speaker = "A line that only fits one trade or one life names who says it (by); one about a person is never said by them (never).",
 	voice = "The world's voice: what this person would actually mutter. Never interface words, never quest hints by name.",
 	repeat_ = "An NPC never repeats a line to the same player within a session; a place cycles its lines before reusing.",
 	range = "Said only to the nearest passing player, within a few studs, and only in the player's own client.",
@@ -3820,35 +4919,35 @@ local places: { [string]: { Bark } } = {
 	-- Hearthholm --------------------------------------------------------------------------------------------
 	hearthholm = {
 		{ text = "Warm your hands at the hearth. It's free. It's always been free.", canon = "book", src = "IX Hearthholm (the hearth on the green)" },
-		{ text = "Four times they've relaid that hearth. Never once let it go out.", canon = "book", src = "IX Hearthholm" },
+		{ text = "Four times they've relaid that hearth. Never once let it go out.", never = { "hh_child_1", "hh_child_2" }, canon = "book", src = "IX Hearthholm" },
 		{ text = "Don't look at the keep. Just... don't.", when = { stageBefore = { quest = "sealed_keep", stage = "aftermath" } }, canon = "derived", src = "IX Hearthholm" },
-		{ text = "My mother's in there. My mother's in the keep.", when = { stageBefore = { quest = "sealed_keep", stage = "aftermath" } }, canon = "derived", src = "IX Hearthholm" },
-		{ text = "Joe hasn't slept in three days. Somebody make him sit.", when = { stageBefore = { quest = "sealed_keep", stage = "hold_green" } }, canon = "derived", src = "IX Hearthholm" },
+		{ text = "My mother's in there. My mother's in the keep.", when = { stageBefore = { quest = "sealed_keep", stage = "aftermath" } }, by = { "hh_villager_1", "hh_villager_2", "hh_farmhand", "hh_child_1", "hh_child_2" }, canon = "derived", src = "IX Hearthholm" },
+		{ text = "Joe hasn't slept in three days. Somebody make him sit.", when = { stageBefore = { quest = "sealed_keep", stage = "hold_green" } }, never = { "joe" }, canon = "derived", src = "IX Hearthholm" },
 		{ text = "Shutters closed and the light's coming in like morning. At midnight.", when = { time = "night", stageBefore = { quest = "sealed_keep", stage = "aftermath" } }, canon = "book", src = "VI Angels of Amaria (the signs)" },
-		{ text = "The cows won't go near the keep wall. Won't, and I don't blame them.", when = { stageBefore = { quest = "sealed_keep", stage = "aftermath" } }, canon = "book", src = "VI Angels of Amaria (livestock behaving strangely)" },
-		{ text = "You brought them out. You brought my boy out.", when = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }, canon = "new" },
+		{ text = "The cows won't go near the keep wall. Won't, and I don't blame them.", when = { stageBefore = { quest = "sealed_keep", stage = "aftermath" } }, by = { "hh_villager_1", "hh_farmhand", "hh_oldman", "hh_carrier" }, canon = "book", src = "VI Angels of Amaria (livestock behaving strangely)" },
+		{ text = "You brought them out. You brought my boy out.", when = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }, by = { "hh_villager_1", "hh_villager_2", "hh_talker_1", "hh_talker_2", "hh_waller", "hh_oldman" }, canon = "new" },
 		{ text = "You look like you haven't slept. None of us have, since the Inquisition came.", when = { flag = "restless_month" }, canon = "book", src = "VI Angels of Amaria (everyone present sleeps badly for a month)" },
-		{ text = "Sixty years since the bridge went. Sixty years of the long way round.", canon = "book", src = "IX Hearthholm (the broken pass)" },
+		{ text = "Sixty years since the bridge went. Sixty years of the long way round.", never = { "hh_child_1", "hh_child_2" }, canon = "book", src = "IX Hearthholm (the broken pass)" },
 		{ text = "One road out now. North, to Vessina. Mind the second glass.", when = { marked = "hearthholm.graveyard" }, canon = "derived", src = "Owner, Dec 22 (the course of the roads); IX Vessina Sangrata (the hospitality tradition)" },
-		{ text = "Joe's a tavern-keeper. That's all. Don't ask him about the Wall.", canon = "book", src = "IX Hearthholm (the tavern)" },
+		{ text = "Joe's a tavern-keeper. That's all. Don't ask him about the Wall.", never = { "joe", "hh_child_1", "hh_child_2" }, canon = "book", src = "IX Hearthholm (the tavern)" },
 		{ text = "Off the Carriage? Thought so. You've got that look.", canon = "derived", src = "X Ringbearers (most understand within the hour)" },
-		{ text = "Mind the Brannocks' anvil. That forge hasn't gone cold since my granddad.", canon = "derived", src = "IX Hearthholm (the dwarven smithy, three generations)" },
-		{ text = "Another dwarf on the green! Haldor'll be pleased, see if he isn't.", when = { people = { "Dwarf" } }, canon = "derived", src = "Owner's ruling: kin welcome kin" },
+		{ text = "Mind the Brannocks' anvil. That forge hasn't gone cold since my granddad.", never = { "smith" }, canon = "derived", src = "IX Hearthholm (the dwarven smithy, three generations)" },
+		{ text = "Another dwarf on the green! Haldor'll be pleased, see if he isn't.", when = { people = { "Dwarf" } }, never = { "smith" }, canon = "derived", src = "Owner's ruling: kin welcome kin" },
 	},
 
 	-- The Gilded Path ------------------------------------------------------------------------------------
 	gilded_path = {
 		{ text = "Look at it glow. Hour before dawn, every day. Never gets old.", when = { time = "dawn" }, canon = "book", src = "VII (in the hour before dawn it glows very faintly)" },
 		{ text = "Stay on the stones after dark, friend.", when = { time = "dusk" }, canon = "book", src = "VII (step off the road and you step out of his protection)" },
-		{ text = "Drop you copper, drop you gold, the road remembers what is told...", canon = "book", src = "VII (the Brewham tavern song)" },
-		{ text = "One for the road. It was my mother's, and she'd have wanted it here.", canon = "derived", src = "II The Warden of the Way (the offering)" },
-		{ text = "Step you light upon the gilded road, step you light, the toll is owed...", canon = "book", src = "VII (the Brewham tavern song)" },
+		{ text = "Drop you copper, drop you gold, the road remembers what is told...", by = { "tr_singer", "tr_elf", "gp_pilgrim", "tr_pilgrim", "gp_carter" }, canon = "book", src = "VII (the Brewham tavern song)" },
+		{ text = "One for the road. It was my mother's, and she'd have wanted it here.", by = { "gp_pilgrim", "tr_pilgrim", "tr_singer", "tr_elf", "tr_trader" }, canon = "derived", src = "II The Warden of the Way (the offering)" },
+		{ text = "Step you light upon the gilded road, step you light, the toll is owed...", by = { "tr_singer", "tr_elf", "gp_pilgrim", "tr_pilgrim", "gp_carter" }, canon = "book", src = "VII (the Brewham tavern song)" },
 		{ text = "Horse coming. Mind your side.", canon = "new" },
 		{ text = "Astorre to Auramvale to the Wall. No road shines like it.", canon = "derived", src = "Owner, Dec 22 (the trade road that supplies the Wall)" },
-		{ text = "Pressed my last copper at the Vessina crossroads. Never felt safer.", when = { marked = "gilded_path.vessina_road" }, canon = "book", src = "II The Warden of the Way (the offering)" },
-		{ text = "Loaded at Vessina, bound for the Wall. They weighed every crate.", canon = "book", src = "IX Lumengard (the vampire houses bill the Inquisition by weight)" },
-		{ text = "Shelter, a meal and a blessing, they say. Never once turned anyone away.", canon = "book", src = "X The Viatics (the waystations)" },
-		{ text = "Paladin coming home. Twenty-eight days off. Look at his eyes.", canon = "book", src = "X The Inquisition (eleven days on, twenty-eight off)" },
+		{ text = "Pressed my last copper at the Vessina crossroads. Never felt safer.", when = { marked = "gilded_path.vessina_road" }, by = { "gp_pilgrim", "tr_pilgrim", "tr_singer", "tr_elf" }, canon = "book", src = "II The Warden of the Way (the offering)" },
+		{ text = "Loaded at Vessina, bound for the Wall. They weighed every crate.", by = { "wine_drover", "goods_drover", "tr_carter", "gp_carter", "ws_carter", "tr_trader" }, canon = "book", src = "IX Lumengard (the vampire houses bill the Inquisition by weight)" },
+		{ text = "Shelter, a meal and a blessing, they say. Never once turned anyone away.", never = { "ws_priest", "tr_priest", "aldith", "hild", "perrin", "berit" }, canon = "book", src = "X The Viatics (the waystations)" },
+		{ text = "Paladin coming home. Twenty-eight days off. Look at his eyes.", never = { "ws_paladin", "tr_paladin_out", "tr_paladin_home" }, canon = "book", src = "X The Inquisition (eleven days on, twenty-eight off)" },
 		{ text = "This stretch is worn smooth. Can't feel the coins. Walk faster.", when = { flag = "worn_stretch_open" }, canon = "book", src = "VII (its upkeep)" },
 	},
 
@@ -3856,33 +4955,33 @@ local places: { [string]: { Bark } } = {
 	road_works = {
 		{ text = "Mortar, stone, coin. Mortar, stone, coin.", canon = "book", src = "VII (its upkeep: mortar, stone and embedded coin)" },
 		{ text = "Not there. That one's still setting.", canon = "new" },
-		{ text = "Five months in, and not one complaint. My knees don't count.", canon = "derived", src = "X The Viatics (joining)" },
-		{ text = "Somebody's last copper, this one. Set it where it shows.", canon = "derived", src = "X The Viatics (the road-coin)" },
+		{ text = "Five months in, and not one complaint. My knees don't count.", by = { "rw_novice" }, canon = "derived", src = "X The Viatics (joining)" },
+		{ text = "Somebody's last copper, this one. Set it where it shows.", by = { "rw_coinlayer", "rw_novice", "dorrin" }, canon = "derived", src = "X The Viatics (the road-coin)" },
 		{ text = "Feel that underfoot? That's how it should be.", canon = "derived", src = "VII (its upkeep)" },
 	},
 
 	-- Brewham ---------------------------------------------------------------------------------------------
 	brewham = {
 		{ text = "Don't know you.", canon = "book", src = "IX Brewham (strangers mistrusted on principle)" },
-		{ text = "Stranger. Keep your hands where Rosamund can see them.", canon = "derived", src = "IX Brewham" },
+		{ text = "Stranger. Keep your hands where Rosamund can see them.", never = { "rosamund" }, canon = "derived", src = "IX Brewham" },
 		{ text = "Our ale goes up to Astorre and down to the Wall. Yours doesn't.", canon = "book", src = "IX Brewham (its ales travel the Path)" },
 		{ text = "A Viatic never says no to a Brewham ale. Don't ask why. Nobody wrote it down.", canon = "book", src = "IX Brewham" },
-		{ text = "Barley's good this year. Tell the river houses we're not selling.", canon = "new" },
+		{ text = "Barley's good this year. Tell the river houses we're not selling.", by = { "br_maltster", "br_cooper", "br_drinker", "wat", "br_buyer" }, canon = "new" },
 		{ text = "Evening, neighbour.", when = { flag = "brewham_friend" }, canon = "derived", src = "IX Brewham (neighbours defended at any cost)" },
-		{ text = "That's the one who brought back the fund. Pour them one.", when = { flag = "brewham_friend" }, canon = "new" },
+		{ text = "That's the one who brought back the fund. Pour them one.", when = { flag = "brewham_friend" }, never = { "rosamund", "br_child_1", "br_child_2" }, canon = "new" },
 	},
 
 	-- Auramvale ---------------------------------------------------------------------------------------------
 	auramvale = {
 		{ text = "Hear that? Three hundred shutters. The city remembering it's alive.", when = { time = "dawn" }, canon = "book", src = "IX Auramvale (at sunrise three hundred shopfronts open together)" },
-		{ text = "Ten on the Guild's man. No, wait, what did you hear last night?", canon = "book", src = "IX Auramvale (betting; outcomes agreed the night before)" },
-		{ text = "Licence? I've got a licence. I've got two. One from each.", canon = "book", src = "IX Auramvale (two-tiered governance)" },
-		{ text = "There's no such thing as the Mafia. My cousin says so. He's in it.", canon = "derived", src = "IX Auramvale (the Mafia does not exist, on paper)" },
-		{ text = "A bird spoke to me in my father's voice. I paid for it. I think.", canon = "book", src = "IX Auramvale (the Fey Marketplace)" },
+		{ text = "Ten on the Guild's man. No, wait, what did you hear last night?", by = { "au_porter", "au_sweeper", "au_cask_1", "au_cask_2", "au_baker" }, canon = "book", src = "IX Auramvale (betting; outcomes agreed the night before)" },
+		{ text = "Licence? I've got a licence. I've got two. One from each.", by = { "au_baker", "au_bookmaker" }, canon = "book", src = "IX Auramvale (two-tiered governance)" },
+		{ text = "There's no such thing as the Mafia. My cousin says so. He's in it.", never = { "au_watch", "au_watch_1", "au_watch_2", "mistress" }, canon = "derived", src = "IX Auramvale (the Mafia does not exist, on paper)" },
+		{ text = "A bird spoke to me in my father's voice. I paid for it. I think.", never = { "mistress", "au_watch", "au_watch_1", "au_watch_2", "au_trader" }, canon = "book", src = "IX Auramvale (the Fey Marketplace)" },
 		{ text = "Mind the step, love.", canon = "new", src = "Thirty names (the shared turn of phrase)" },
-		{ text = "The University wants rocks from the Colum. Good money. Go on.", canon = "derived", src = "IX Auramvale (the learned city)" },
+		{ text = "The University wants rocks from the Colum. Good money. Go on.", by = { "au_clerk", "au_mapmaker" }, canon = "derived", src = "IX Auramvale (the learned city)" },
 		{ text = "Scholars and smugglers, same tavern, same table. That's Auramvale.", canon = "book", src = "IX Auramvale" },
-		{ text = "The Guild Mistress came off a Carriage too, you know. Look at her now.", canon = "book", src = "X Ringbearers (the head of the Guild is a Ringbearer)" },
+		{ text = "The Guild Mistress came off a Carriage too, you know. Look at her now.", never = { "mistress" }, canon = "book", src = "X Ringbearers (the head of the Guild is a Ringbearer)" },
 		{ text = "Don't let a priest tell you your mark's the Valley's. It isn't.", when = { people = { "Tiefling" } }, canon = "book", src = "VIII Tieflings and Aasimar" },
 	},
 
@@ -3901,9 +5000,9 @@ local places: { [string]: { Bark } } = {
 		{ text = "The host drinks last. Always. Remember it.", canon = "book", src = "IX Vessina Sangrata" },
 		{ text = "Look at the river. Red for miles tonight.", when = { time = "dusk" }, canon = "book", src = "VII (the River of Wine runs red at certain sunsets)" },
 		{ text = "Collectors come round tomorrow. Needle or gold, your choice.", canon = "book", src = "IX Vessina Sangrata (the Blood Tax)" },
-		{ text = "My family's served Montefalcor since the house came to the river.", canon = "book", src = "IX Vessina Sangrata (donors from families that have served one house)" },
-		{ text = "Have you tasted the new wave's stuff? Don't tell anyone I asked.", canon = "book", src = "IX Vessina Sangrata (the new wave)" },
-		{ text = "Aglionero's men again. Step aside and let them pass.", canon = "derived", src = "IX Vessina Sangrata (House Aglionero, arrogant and dominant)" },
+		{ text = "My family's served Montefalcor since the house came to the river.", by = { "ve_servant", "ve_guard", "ve_picker_1", "ve_picker_2" }, canon = "book", src = "IX Vessina Sangrata (donors from families that have served one house)" },
+		{ text = "Have you tasted the new wave's stuff? Don't tell anyone I asked.", by = { "ve_dusk_1", "ve_dusk_2", "ve_seller" }, canon = "book", src = "IX Vessina Sangrata (the new wave)" },
+		{ text = "Aglionero's men again. Step aside and let them pass.", never = { "ve_guard" }, canon = "derived", src = "IX Vessina Sangrata (House Aglionero, arrogant and dominant)" },
 		{ text = "A Syrahvorra duel at the fountain. Someone insulted a vintage.", canon = "derived", src = "IX Vessina Sangrata (House Syrahvorra's duellists)" },
 		{ text = "That's the one who refused the glass. Don't pour for them.", when = { flag = "refused_first_glass" }, canon = "book", src = "DM notes Vessina (refusing the first glass insults the city)" },
 		{ text = "Sangiovessa's shutters stayed closed all day. Something's happened up there.", when = { flag = "saw_sanguinius_letter" }, canon = "new" },
@@ -3913,43 +5012,43 @@ local places: { [string]: { Bark } } = {
 	-- Lumengard -------------------------------------------------------------------------------------------------
 	lumengard = {
 		{ text = "Look. The Wall's gold against the dusk. Every evening.", when = { time = "dusk" }, canon = "book", src = "IX Lumengard (from the high towers the Wall glows gold)" },
-		{ text = "Seven to a team, four hours to a shift. The bed's still warm when you lie down.", canon = "book", src = "IX Lumengard (the reservoirs)" },
-		{ text = "Day nine. Two more and I'm off the line.", canon = "book", src = "IX Lumengard (eleven days on, twenty-eight off)" },
-		{ text = "Confirm the burn.", canon = "book", src = "X The Inquisition (every report ends)" },
-		{ text = "Don't stare at the statue. The one with no face. The paladins notice.", canon = "book", src = "IX Lumengard; VI The Four Horsemen (two paladins at his statue)" },
+		{ text = "Seven to a team, four hours to a shift. The bed's still warm when you lie down.", by = { "lu_guard", "lu_guard_2" }, canon = "book", src = "IX Lumengard (the reservoirs)" },
+		{ text = "Day nine. Two more and I'm off the line.", by = { "lu_guard" }, canon = "book", src = "IX Lumengard (eleven days on, twenty-eight off)" },
+		{ text = "Confirm the burn.", by = { "lu_guard", "lu_guard_2", "venn" }, canon = "book", src = "X The Inquisition (every report ends)" },
+		{ text = "Don't stare at the statue. The one with no face. The paladins notice.", never = { "lu_guard", "lu_guard_2" }, canon = "book", src = "IX Lumengard; VI The Four Horsemen (two paladins at his statue)" },
 		{ text = "What does it say under the banner? Nobody reads it aloud any more.", canon = "book", src = "IX Lumengard (the inscription under the banner)" },
 		{ text = "A ring. They'll have written you down already, Ringbearer.", canon = "book", src = "X Ringbearers (the Inquisition notices)" },
-		{ text = "They watch for twelve. Twelve's nothing. Twelve fits in a barn.", canon = "book", src = "X The Inquisition (the daily war: arithmetic)" },
+		{ text = "They watch for twelve. Twelve's nothing. Twelve fits in a barn.", by = { "lu_guard", "lu_guard_2", "venn" }, canon = "book", src = "X The Inquisition (the daily war: arithmetic)" },
 	},
 
 	-- Siren's End ---------------------------------------------------------------------------------------------
 	sirens_end = {
-		{ text = "LOUDER! He can't hear you from the seabed if you whisper!", canon = "book", src = "IX Siren's End (the city survives by being heard)" },
+		{ text = "LOUDER! He can't hear you from the seabed if you whisper!", by = { "se_caller", "se_hauler", "se_docker_1", "se_docker_2", "se_fishwife" }, canon = "book", src = "IX Siren's End (the city survives by being heard)" },
 		{ text = "Wind's from the east. Noon'll be dim today.", canon = "book", src = "IX Siren's End (daylight depends on the wind)" },
-		{ text = "Great-grandmother's marrying my cousin off on Sunday. She's been dead forty years.", canon = "book", src = "IX Siren's End (the continuous dead)" },
-		{ text = "Ferry came for the crew again. Sealed. They never come back.", canon = "book", src = "IX Siren's End (the common crew go to Kairos)" },
+		{ text = "Great-grandmother's marrying my cousin off on Sunday. She's been dead forty years.", by = { "se_fishwife", "se_mender", "se_hauler", "se_docker_1", "se_docker_2" }, canon = "book", src = "IX Siren's End (the continuous dead)" },
+		{ text = "Ferry came for the crew again. Sealed. They never come back.", never = { "se_child_1", "se_child_2" }, canon = "book", src = "IX Siren's End (the common crew go to Kairos)" },
 		{ text = "A man killed a leviathan with his bare hands, they say. Ha!", canon = "book", src = "IX Siren's End (the story the hunters dismiss)" },
-		{ text = "Fifteen years on a Jaeger before they'll look at you for a Titan.", canon = "book", src = "IX Siren's End (the fleet)" },
-		{ text = "Feel the hull? It's beating. Faint, but it's beating.", canon = "book", src = "IX Siren's End (a Titan's hull pulses)" },
+		{ text = "Fifteen years on a Jaeger before they'll look at you for a Titan.", never = { "se_child_1", "se_child_2" }, canon = "book", src = "IX Siren's End (the fleet)" },
+		{ text = "Feel the hull? It's beating. Faint, but it's beating.", by = { "se_shipwright" }, canon = "book", src = "IX Siren's End (a Titan's hull pulses)" },
 	},
 
 	-- The fishing bay below the golden road (invented place: lines about their own day only) ---------------------
 	fishing_bay = {
-		{ text = "Lean back! The sea leans harder.", canon = "new", src = "fishing bay (map thread's idea, liked by the user Dec 23)" },
-		{ text = "Full net. We eat, and the road eats.", canon = "new", src = "fishing bay" },
-		{ text = "Everyone here wears a float. If you fall in, we know whose you are.", canon = "new", src = "fishing bay (the orange float on their cords)" },
-		{ text = "Mind the rope. It's older than I am.", canon = "new", src = "fishing bay" },
-		{ text = "They dry in two days when the wind's off the hill. Four when it isn't.", canon = "new", src = "fishing bay (the fish racks)" },
-		{ text = "The bones were here before us. They hold a net well.", canon = "new", src = "fishing bay (the whale's ribs)" },
+		{ text = "Lean back! The sea leans harder.", by = { "bay_woman", "bay_fisher", "bay_youth", "bay_orc" }, canon = "new", src = "fishing bay (map thread's idea, liked by the user Dec 23)" },
+		{ text = "Full net. We eat, and the road eats.", by = { "bay_woman", "bay_fisher", "bay_youth", "bay_orc" }, canon = "new", src = "fishing bay" },
+		{ text = "Everyone here wears a float. If you fall in, we know whose you are.", by = { "bay_elder", "bay_mender", "bay_woman", "bay_fisher" }, canon = "new", src = "fishing bay (the orange float on their cords)" },
+		{ text = "Mind the rope. It's older than I am.", by = { "bay_woman", "bay_fisher", "bay_youth", "bay_orc", "bay_child_1", "bay_child_2" }, canon = "new", src = "fishing bay" },
+		{ text = "They dry in two days when the wind's off the hill. Four when it isn't.", by = { "bay_elder", "bay_woman" }, canon = "new", src = "fishing bay (the fish racks)" },
+		{ text = "The bones were here before us. They hold a net well.", by = { "bay_mender" }, canon = "new", src = "fishing bay (the whale's ribs)" },
 	},
 
 	timber_river = {
-		{ text = "Three pines and a wave. If it's on the log, it's ours.", canon = "new", src = "the timber river's crew (their mark)" },
-		{ text = "Pull. Don't push. The saw knows the difference.", canon = "new", src = "the timber river's crew (the two-handed saw)" },
-		{ text = "It's all going down to Auramvale. Shops, stairs, the lot.", canon = "derived", src = "IX (the western river ports send timber to Auramvale)" },
-		{ text = "Never stand below a log. Never. Not even for a song.", canon = "new", src = "the timber river's crew" },
-		{ text = "The river does the walking. I only argue with it.", canon = "new", src = "the timber river's crew (the raft)" },
-		{ text = "Stew's on. It was on yesterday, too.", canon = "new", src = "the timber river's crew (the camp pot)" },
+		{ text = "Three pines and a wave. If it's on the log, it's ours.", by = { "ti_forewoman" }, canon = "new", src = "the timber river's crew (their mark)" },
+		{ text = "Pull. Don't push. The saw knows the difference.", by = { "ti_sawyer_1", "ti_sawyer_2" }, canon = "new", src = "the timber river's crew (the two-handed saw)" },
+		{ text = "It's all going down to Auramvale. Shops, stairs, the lot.", by = { "ti_barker" }, canon = "derived", src = "IX (the western river ports send timber to Auramvale)" },
+		{ text = "Never stand below a log. Never. Not even for a song.", by = { "ti_roller" }, canon = "new", src = "the timber river's crew" },
+		{ text = "The river does the walking. I only argue with it.", by = { "ti_raftsman" }, canon = "new", src = "the timber river's crew (the raft)" },
+		{ text = "Stew's on. It was on yesterday, too.", by = { "ti_cook" }, canon = "new", src = "the timber river's crew (the camp pot)" },
 	},
 
 	-- The City of Kairos ------------------------------------------------------------------------------------
@@ -3970,21 +5069,933 @@ local places: { [string]: { Bark } } = {
 	astorre = {
 		{ text = "Hear the lift? Soft as a heartbeat. Can't sleep without it now.", when = { time = "night" }, canon = "book", src = "IX Astorre City (the lift)" },
 		{ text = "Two thrones, one family. Second cousins, this lot.", canon = "book", src = "IX Astorre City (the two thrones)" },
-		{ text = "Aesir in the square again, trading. Mind your elbows.", canon = "book", src = "IX Astorre City (the Aesir trade)" },
+		{ text = "Aesir in the square again, trading. Mind your elbows.", never = { "haggler", "as_aesir" }, canon = "book", src = "IX Astorre City (the Aesir trade)" },
 		{ text = "The deeper doors? Nobody goes to the deeper doors.", canon = "book", src = "IX Astorre City (beneath the city)" },
 		{ text = "Forge hasn't gone cold in a generation up there. Listen to it.", canon = "book", src = "IX Astorre City (forge vents)" },
-		{ text = "Welcome home, kin of the Colum!", when = { people = { "Dwarf" } }, canon = "derived", src = "Owner's ruling: kin welcome kin" },
+		{ text = "Dwarf stone, human stone: the scales don't care. Neither do I.", by = { "as_weigher" }, canon = "new", src = "Astorre's square (the weigher)" },
+		{ text = "Hold still. A shoulder that pinches here bites you on the road.", by = { "as_fitter" }, canon = "new", src = "Astorre's square (the armour fitter)" },
+		{ text = "Going up? Ticket first. The lift is patient. I'm not.", by = { "as_liftman" }, canon = "new", src = "Astorre's square (the great lift's ticket seller)" },
+		{ text = "The coins stay. People gave them to the road. I keep them bright.", by = { "as_washer" }, canon = "new", src = "Astorre's square (the washer; the coins are offerings, IX the Golden Road)" },
+		{ text = "There. Now they know the hour up on the terraces, too.", by = { "as_bellringer" }, canon = "new", src = "Astorre's square (the bell-ringer of the waystation)" },
+		{ text = "Feel the edge. Go on. Cheap cloth goes soft there first.", by = { "as_clothseller" }, canon = "new", src = "Astorre's square (the cloth seller)" },
+		{ text = "I turn the glass and I shut the gates. In between I look stern.", by = { "as_warden" }, canon = "new", src = "Astorre's square (the warden: the square's gates, never doors below)" },
+		{ text = "Welcome home, kin of the Colum!", when = { people = { "Dwarf" } }, never = { "haggler", "as_aesir", "as_student", "as_washer", "as_clothseller", "as_market", "as_buyer", "as_weigher", "as_bellringer", "as_liftman" }, canon = "derived", src = "Owner's ruling: kin welcome kin" },
 	},
 }
 
 return { rules = rules, places = places }
 ]=] },
-	{ where = "shared", name = "LifeCraft", known = { 1750826897 }, fresh = true, awake = [=[
+	{ where = "story", name = "NpcOutfits", known = { 1762796573, 1931766191 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
 --!strict
--- Purpose: the timber crew's work as it was solved: where the body, the hands and the tool are at every moment. Made by
+-- Purpose: what every kind of NPC wears, as equipment tables of real EquipmentData item ids (slot -> item id).
+-- Dependencies: none (pure data). NpcService dresses rigs with ArmorVisuals.apply, exactly like players, so the
+-- drawn underarmour (BodyCloth), the armour meshes (ItemModels) and the cloth drapes (ClothWear) all apply.
+-- Public API: returns { outfits = { [outfitId] = { [slotId] = itemId } }, notes = { [outfitId] = string },
+--   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part, skirt? } } },
+--   people = { [spawn or foe id] = { face, shirt?, parts? } } }.
+--
+-- Owner's rule (Dec 17): every NPC wears underarmour, or real armour where it suits them. Townsfolk get drawn
+-- underarmour and legwear only (no triangles); named fighters and officials wear full sets. Slots: Helmet, Chest,
+-- Underarmor, Belt, Gloves, Pants, Boots. A set's Greaves take the Pants slot. Helmets are left off NPCs the
+-- player talks to (faces matter); guards and foes may wear them. Ids that the place does not have yet are
+-- skipped by NpcService (the rest of the outfit still applies). Lore and hide set ids follow the armour thread:
+-- <Set>Helm, <Set>Chest, <Set>Gloves, <Set>Greaves, <Set>Boots.
+
+local outfits: { [string]: { [string]: string } } = {
+	-- townsfolk and village people: drawn clothing only -------------------------------------------------------
+	villager = { Underarmor = "WoolTunic", Pants = "PaddedHose" },
+	villager_b = { Underarmor = "LinenShirt", Pants = "LeatherBreeches", Belt = "LeatherBelt" },
+	villager_c = { Underarmor = "PilgrimWrap", Pants = "PaddedHose" },
+	labourer = { Underarmor = "LeatherJack", Pants = "LeatherBreeches", Belt = "LeatherBelt" },
+	child = { Underarmor = "LinenShirt", Pants = "PaddedHose" },
+	keeper = { Underarmor = "WoolTunic", Pants = "LeatherBreeches", Belt = "LeatherBelt" },
+	shrine = { Underarmor = "PilgrimWrap", Pants = "PaddedHose" },
+	sister = { Underarmor = "Shroud", Pants = "PaddedHose" },
+	noble = { Underarmor = "Brocade", Pants = "VessinaHose" },
+	wharf = { Underarmor = "DeckhandStripes", Pants = "DeckSlops" },
+	scholar = { Underarmor = "NaturalistCoat", Pants = "PaddedHose" },
+
+	-- trades -------------------------------------------------------------------------------------------------
+	smith = { Underarmor = "LeatherJack", Pants = "LeatherBreeches", Belt = "LeatherBelt", Gloves = "BoarGloves" },
+	-- people whose own pieces (gear, below) bring the belt, the gloves or the cloak
+	brannock = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
+	tavern = { Underarmor = "WoolTunic", Pants = "PaddedHose" },
+	innkeeper = { Underarmor = "LinenShirt", Pants = "PaddedHose" },
+	brewer = { Underarmor = "WoolTunic", Pants = "LeatherBreeches" },
+	highwayman = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
+	paver = { Underarmor = "Gambeson", Pants = "LeatherBreeches" },
+	road_crew = { Underarmor = "LeatherJack", Pants = "LeatherBreeches", Gloves = "DeerGloves", Boots = "DeerBoots" },
+	waystation = { Underarmor = "ViaticCoat", Pants = "ViaticBreeches" },
+
+	-- orders and houses ----------------------------------------------------------------------------------------
+	viatic = { Underarmor = "ViaticCoat", Pants = "ViaticBreeches", Chest = "ViaticChest", Gloves = "ViaticGloves", Boots = "ViaticBoots" },
+	inquisitor = { Underarmor = "InquisitorCassock", Pants = "InquisitorHose", Chest = "InquisitorChest", Gloves = "InquisitorGloves", Boots = "InquisitorBoots" },
+	inquisition_agent = { Underarmor = "InquisitorCassock", Pants = "InquisitorHose", Boots = "InquisitorBoots" },
+	wall_paladin = { Underarmor = "ArmingDoublet", Chest = "WallPaladinChest", Gloves = "WallPaladinGloves", Pants = "WallPaladinGreaves", Boots = "WallPaladinBoots" },
+	wall_guard = { Underarmor = "ArmingDoublet", Helmet = "WallPaladinHelm", Chest = "WallPaladinChest", Gloves = "WallPaladinGloves", Pants = "WallPaladinGreaves", Boots = "WallPaladinBoots" },
+	flame_priest = { Underarmor = "Emberwrap", Pants = "PaddedHose" },
+	asthopholean = { Underarmor = "VigilShirt", Pants = "PaddedHose", Belt = "LeatherBelt" },
+	guild = { Underarmor = "GuildLivery", Pants = "VessinaHose" },
+	montefalcor = { Underarmor = "MontefalcorTunic", Pants = "VessinaHose" },
+	sangiovessa = { Underarmor = "SangiovessaDoublet", Pants = "VessinaHose", Chest = "VessinaChest", Gloves = "VessinaGloves", Boots = "VessinaBoots" },
+	aglionero = { Underarmor = "AglioneroDoublet", Pants = "VessinaHose", Boots = "VessinaBoots" },
+	wayfarer = { Underarmor = "LinenShirt", Pants = "LeatherBreeches" },
+	aesir_trader = { Underarmor = "AesirWeave", Pants = "LeatherBreeches" },
+	road_blade = { Underarmor = "MailShirt", Pants = "LeatherBreeches" },
+	quilted = { Underarmor = "Gambeson", Pants = "PaddedHose" },
+	baroleris = { Underarmor = "BarolerisCoat", Pants = "VessinaHose" },
+	vessina_servant = { Underarmor = "LinenShirt", Pants = "VessinaHose" },
+	vessina_guard = { Underarmor = "ArmingDoublet", Helmet = "VessinaHelm", Chest = "VessinaChest", Gloves = "VessinaGloves", Pants = "VessinaGreaves", Boots = "VessinaBoots" },
+	new_wave = { Underarmor = "SyrahvorraJack", Pants = "LeatherBreeches" },
+	fey = { Underarmor = "Brocade", Pants = "PaddedHose" },
+	gladiator = { Underarmor = "FighterWraps", Chest = "GladiatorChest", Gloves = "GladiatorGloves", Pants = "GladiatorGreaves", Boots = "GladiatorBoots" },
+	gladiator_bout = { Underarmor = "FighterWraps", Helmet = "GladiatorHelm", Chest = "GladiatorChest", Gloves = "GladiatorGloves", Pants = "GladiatorGreaves", Boots = "GladiatorBoots" },
+	hired_blade = { Underarmor = "MailShirt", Pants = "MailChausses", Gloves = "WolfGloves", Boots = "WolfBoots" },
+
+	-- the dead lord and the corrupted ----------------------------------------------------------------------------
+	lord_varrow = { Underarmor = "ArmingDoublet", Helmet = "WardenCoif", Chest = "WardenHauberk", Gloves = "WardenGauntlets", Pants = "WardenChausses", Boots = "WardenSabatons", Belt = "WardenBelt" },
+	lady_varrow = { Underarmor = "Brocade", Pants = "VessinaHose" },
+	corrupted = { Underarmor = "Shroud", Pants = "PaddedHose" },
+	mindflayer = { Underarmor = "Shroud", Pants = "AshLegBindings" },
+
+	-- the City of Kairos: the living dress plainly, the continued in the old court's cloth; the watch wears the Fell Legion
+	kairos_clerk = { Underarmor = "LinenShirt", Pants = "PaddedHose" },
+	kairos_notary = { Underarmor = "LinenShirt", Pants = "VessinaHose" },
+	kairos_lich = { Underarmor = "Brocade", Pants = "VessinaHose" },
+	houndmaster = { Underarmor = "MailShirt", Chest = "FellLegionChest", Gloves = "FellLegionGloves", Pants = "MailChausses", Boots = "FellLegionBoots" },
+	thinking_machine = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" },
+	-- foes on the road ---------------------------------------------------------------------------------------------
+	bandit = { Underarmor = "LeatherJack", Chest = "WolfChest", Gloves = "WolfGloves", Pants = "LeatherBreeches", Boots = "WolfBoots" },
+	raider = { Underarmor = "MailShirt", Helmet = "BoarHelm", Chest = "BoarChest", Pants = "LeatherBreeches", Boots = "BoarBoots" },
+}
+
+local notes: { [string]: string } = {
+	mindflayer = "Stand-in until the FieldKeeper creature is in the place (NpcWorld spawn `flayer`, QuestFlow foe `flayer_fight`).",
+	thinking_machine = "Stand-in: a Thinking Machine is grafted flesh built for one task. It stands on a grey human body "
+		.. "until the models thread builds a construct.",
+	lord_varrow = "Warden set: a lord handy with a sword, buried in his best, unburned (IX Hearthholm).",
+}
+
+-- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
+-- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py, npc_auramvale.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
+type Piece = { model: string, part: string, skirt: boolean?, apron: boolean? } -- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps
+
+local function both(model: string, part: string): { Piece }
+	return { { model = model, part = "Left" .. part }, { model = model, part = "Right" .. part } }
+end
+
+local function worn(...: { Piece }): { Piece }
+	local all = {}
+	for _, pieces in ipairs({ ... }) do
+		table.move(pieces, 1, #pieces, #all + 1, all)
+	end
+	return all
+end
+
+local isolde = worn({ { model = "NpcIsolde", part = "UpperTorso" }, { model = "NpcIsoldeGown", part = "LowerTorso", skirt = true } }, both("NpcIsoldeSleeve", "LowerArm"))
+
+-- wide hat with a road coin, ochre cloak, coin mallet and purse
+local ancel = worn({ { model = "NpcAncelHat", part = "Head" }, { model = "NpcAncelCloak", part = "UpperTorso" }, { model = "NpcAncelBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
+
+local harl = worn({ { model = "NpcHarlHood", part = "Head" }, { model = "NpcHarlMantle", part = "UpperTorso" }, { model = "NpcHarlBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
+
+local brannagh = worn({ { model = "NpcBrannagh", part = "UpperTorso" }, { model = "NpcBrannaghWall", part = "LeftUpperArm" }, { model = "NpcBrannaghBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
+
+local holt = { { model = "NpcHolt", part = "UpperTorso" }, { model = "NpcHoltSkirt", part = "LowerTorso", skirt = true } }
+
+local gear: { [string]: { Piece } } = {
+	-- apron, wooden tankard, a sword belt with nothing in it (he never says why); towel; rolled sleeves
+	joe = worn({ { model = "NpcJoe", part = "LowerTorso", apron = true }, { model = "NpcJoeTowel", part = "UpperTorso" } }, both("NpcJoeCuff", "UpperArm"), both("NpcShoe", "Foot")),
+	-- shawl, prayer tablets; long skirt with a bundle of forest herbs
+	shrinekeeper = { { model = "NpcWenna", part = "UpperTorso" }, { model = "NpcWennaSkirt", part = "LowerTorso", skirt = true } },
+	-- sooty apron, tongs; guard on the hammer arm; forge gloves
+	smith = worn({ { model = "NpcHaldor", part = "UpperTorso", apron = true }, { model = "NpcHaldorPad", part = "RightUpperArm" } }, both("NpcHaldorGlove", "Hand"), both("NpcShoe", "Foot")),
+	ancel = ancel,
+	ancel_brewham = ancel,
+	-- short rain cape, two bedrolls and two cups, a coin cord with one coin left
+	tobin = worn({ { model = "NpcTobin", part = "UpperTorso" }, { model = "NpcTobinBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- kerchief, a cord with a token for every guest, long skirt with apron and ladle
+	aldith = { { model = "NpcAldithScarf", part = "Head" }, { model = "NpcAldithCord", part = "UpperTorso" }, { model = "NpcAldithSkirt", part = "LowerTorso", skirt = true } },
+	-- basket of paving stones, trowel and coin bag, knee pads
+	crew_lead = worn({ { model = "NpcMagsHod", part = "UpperTorso" }, { model = "NpcMagsBelt", part = "LowerTorso" } }, both("NpcMagsKnee", "LowerLeg"), both("NpcShoe", "Foot")),
+	-- torn hood and mantle, coins pried out of the road, pry bar and sack
+	harl = harl,
+	harl_band = harl, -- the same person as a foe
+	-- barley shawl, plain skirt over a silk one, two big keys and a cask tap
+	rosamund = { { model = "NpcRosamund", part = "UpperTorso" }, { model = "NpcRosamundSkirt", part = "LowerTorso", skirt = true } },
+	-- brewer's apron with three hop cones, mash paddle, a folded paper in the pocket
+	wat = worn({ { model = "NpcWat", part = "UpperTorso" }, { model = "NpcWatApron", part = "LowerTorso", apron = true } }, both("NpcShoe", "Foot")),
+	-- soft cap with vine leaves, half cape, chained ledger, counting frame
+	corrado = worn({ { model = "NpcCorradoCap", part = "Head" }, { model = "NpcCorradoCape", part = "UpperTorso" }, { model = "NpcCorradoBelt", part = "LowerTorso" } }, both("NpcCorradoCuff", "UpperArm"), both("NpcCorradoSleeve", "LowerArm"), both("NpcShoe", "Foot")),
+	-- teal cope with a standing collar, chain with scales, ivory gown, the Guild's great seal
+	mistress = { { model = "NpcMarisol", part = "UpperTorso" }, { model = "NpcMarisolGown", part = "LowerTorso", skirt = true } },
+	-- kerchief tied on top, rolled sleeves, clean sheets over her shoulders, pinned-up skirt, a loaf
+	bettine = worn({ { model = "NpcBettineScarf", part = "Head" }, { model = "NpcBettine", part = "UpperTorso" }, { model = "NpcBettineSkirt", part = "LowerTorso", skirt = true } }, both("NpcBettineSleeve", "UpperArm")),
+	-- flat cap, long slate coat, coil of rope, cargo hook
+	lucan = worn({ { model = "NpcLucanCap", part = "Head" }, { model = "NpcLucan", part = "UpperTorso" }, { model = "NpcLucanTails", part = "LowerTorso", skirt = true } }, both("NpcShoe", "Foot")),
+	-- folded linen coif, scapular and writing board, ink-spattered habit with its own sleeves
+	ottilie = worn({ { model = "NpcOttilieCoif", part = "Head" }, { model = "NpcOttilie", part = "UpperTorso" }, { model = "NpcOttilieSkirt", part = "LowerTorso", skirt = true } }, both("NpcOttilieArm", "UpperArm"), both("NpcOttilieSleeve", "LowerArm")),
+	-- the Arena's champion: brick-laid shoulder, champion's belt with a gate in a wall, tokens from other arenas
+	champion = brannagh,
+	brannagh_bout = brannagh, -- the same fighter in the bout
+	-- cape of cloth feathers, a perch with three birds, name tags with nothing written on them
+	stallkeeper = { { model = "NpcStallkeeper", part = "UpperTorso" }, { model = "NpcStallkeeperSkirt", part = "LowerTorso", skirt = true } },
+	-- pinafore and a scarf that is far too long; a paper boat in the pocket
+	nell = worn({ { model = "NpcNell", part = "UpperTorso" }, { model = "NpcNellSkirt", part = "LowerTorso", skirt = true } }, both("NpcShoe", "Foot")),
+	-- straw hat, reeve's chain with an empty plate, a basket of loaves that are all alike
+	reeve = worn({ { model = "NpcReeveHat", part = "Head" }, { model = "NpcReeve", part = "UpperTorso" }, { model = "NpcReeveBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- laced bodice, a tray of welcome glasses on a strap; skirt with vine leaves, serving cloth
+	ilaria = { { model = "NpcIlaria", part = "UpperTorso" }, { model = "NpcIlariaSkirt", part = "LowerTorso", skirt = true } },
+	-- flame-lined cape, silver eagle wings, the black eagle of his house; a folded duelling glove, a signet ring
+	cassio = worn({ { model = "NpcCassio", part = "UpperTorso" }, { model = "NpcCassioBelt", part = "LowerTorso" }, { model = "NpcCassioRing", part = "RightHand" } }, both("NpcShoe", "Foot")),
+	-- patched vest, a row of new-wave bottles, the copper worm of a still on the back; funnel and rag
+	teo = worn({ { model = "NpcTeo", part = "UpperTorso" }, { model = "NpcTeoBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- half plum, half sage; lace ruff; two flasks held level by one bar
+	livia = { { model = "NpcLivia", part = "UpperTorso" }, { model = "NpcLiviaGown", part = "LowerTorso", skirt = true } },
+	-- a wine buyer's soft hat, merchant's coat, tasting cup and sample case: dressed as what he says he is
+	saule = worn({ { model = "NpcSauleHat", part = "Head" }, { model = "NpcSaule", part = "UpperTorso" }, { model = "NpcSauleBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- wide mantle worked with vines, a vine-wood clasp; long robe, a tasting glass
+	sanguinius = { { model = "NpcSanguinius", part = "UpperTorso" }, { model = "NpcSanguiniusRobe", part = "LowerTorso", skirt = true } },
+	-- shoulder cape and high collar, a clasp with a hairline crack; long cassock, twelve iron beads, the register
+	holt = holt,
+	holt_hearthholm = holt,
+	-- over the armour of the Wall: a white cape, and a day cord with eleven knots
+	venn = { { model = "NpcVennCape", part = "UpperTorso" }, { model = "NpcVennCord", part = "LowerTorso" } },
+	-- a stole made for somebody taller, pinned up; firewood; a skirt that has caught fire more than once
+	pell = { { model = "NpcPell", part = "UpperTorso" }, { model = "NpcPellSkirt", part = "LowerTorso", skirt = true } },
+	-- road cloak, rolled blanket, waterskin and map case, an archer's glove
+	corwen = worn({ { model = "NpcCorwen", part = "UpperTorso" }, { model = "NpcCorwenBelt", part = "LowerTorso" }, { model = "NpcCorwenGlove", part = "LeftLowerArm" }, { model = "NpcCorwenHand", part = "LeftHand" }, { model = "NpcCorwenForearm", part = "RightLowerArm" } }, both("NpcCorwenSleeve", "UpperArm"), both("NpcShoe", "Foot")),
+	-- tall cap, white cope with the noon sun, prayer book, a candle with nine rings
+	cleric = { { model = "NpcAnselmHat", part = "Head" }, { model = "NpcAnselm", part = "UpperTorso" }, { model = "NpcAnselmRobe", part = "LowerTorso", skirt = true } },
+	-- the last survey but one: a broad hat, drawing tube, plumb line and measuring chain
+	tolliver = worn({ { model = "NpcTolliverHat", part = "Head" }, { model = "NpcTolliver", part = "UpperTorso" }, { model = "NpcTolliverBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	gunnhild = worn({ { model = "NpcGunnhild", part = "UpperTorso" }, { model = "NpcGunnhildApron", part = "LowerTorso", apron = true } }, both("NpcShoe", "Foot")),
+	orrin = worn({ { model = "NpcOrrinLoupe", part = "Head" }, { model = "NpcOrrin", part = "UpperTorso" }, { model = "NpcOrrinSkirt", part = "LowerTorso", skirt = true } }, both("NpcShoe", "Foot")),
+	haggler = worn({ { model = "NpcHaggler", part = "UpperTorso" }, { model = "NpcHagglerPad", part = "RightUpperArm" }, { model = "NpcHagglerKilt", part = "LowerTorso", apron = true } }, both("NpcShoe", "Foot")),
+	-- the Aesir whose shoulder is fitted: the same winter fur, without the empty bracket (that story is the haggler's)
+	as_aesir = worn({ { model = "NpcHaggler", part = "UpperTorso" }, { model = "NpcHagglerKilt", part = "LowerTorso", apron = true } }, both("NpcShoe", "Foot")),
+	-- cape with the city's jellyfish, three buttons, guest bell and a posy
+	hesper = { { model = "NpcHesper", part = "UpperTorso" }, { model = "NpcHesperSkirt", part = "LowerTorso", skirt = true } },
+	-- stovepipe hat, the Contract over one shoulder, pens and a stopped watch
+	corvin = worn({ { model = "NpcCorvinHat", part = "Head" }, { model = "NpcCorvin", part = "UpperTorso" }, { model = "NpcCorvinBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- handler's coat, padded lead arm, the long lead and an empty collar
+	ysolde = worn({ { model = "NpcYsolde", part = "UpperTorso" }, { model = "NpcYsoldeArm", part = "RightUpperArm" }, { model = "NpcYsoldeBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- plain neckerchief, apron with a half-made wooden hand in the pocket, tool roll and a parcel
+	nim = worn({ { model = "NpcNim", part = "UpperTorso" }, { model = "NpcNimApron", part = "LowerTorso", apron = true } }, both("NpcShoe", "Foot")),
+	-- a coat made of its own mends, two scarves, a wooden horse, letters
+	soulful = worn({ { model = "NpcSoulful", part = "UpperTorso" }, { model = "NpcSoulfulBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot")),
+	-- porcelain mask, cabinet of drawers on the back, a ring of index cards
+	sorter = { { model = "NpcSorterMask", part = "Head" }, { model = "NpcSorter", part = "UpperTorso" }, { model = "NpcSorterSkirt", part = "LowerTorso", skirt = true } },
+	-- court cope with the jellyfish, a ruff, the obsidian spire on a chain; a robe of small flames
+	luprecal = { { model = "NpcLuprecal", part = "UpperTorso" }, { model = "NpcLuprecalRobe", part = "LowerTorso", skirt = true } },
+	lady_gate = isolde, -- she comes out to the keep's gate
+	lady = isolde, -- fan collar and keys, gown, long sleeves
+	lady_isolde = isolde, -- the same person as a foe
+}
+
+-- How one named person looks beyond the outfit: a face (RaceBodies face style, over the one the server would roll),
+-- shirt = the dye of the drawn shirt, so nobody stands in the player's own starter linen; parts = people parts (0 = without),
+-- marks = false: without their people's markings. Who has pieces of their own (gear) always gets the standard torso.
+-- skin, brow, hairDye, beardDye = indices of RaceLookData skins and brows, and HairData.Dyes; hair = a HairData style, false = bald.
+-- goggles = degrees the forge goggles are pushed up, onto the brow.
+-- tone = a skin no people has (the dead of Kairos), painted over the body; skin is then only the nearest one.
+export type Person = {
+	face: string, shirt: Color3?, parts: { number }?, marks: boolean?, skin: number?, brow: number?, tone: Color3?,
+	hair: any, hairDye: number?, beard: string?, beardDye: number?, goggles: number?,
+}
+local people: { [string]: Person } = {
+	joe = { face = "Weary", skin = 3, brow = 5, hair = "SidePart", hairDye = 10, beard = "Walrus", beardDye = 10 },
+	shrinekeeper = { face = "Gentle", skin = 2, brow = 5, hair = "LowBun", hairDye = 11 },
+	lady = { face = "Proud", skin = 1, brow = 2, hair = "CrownBraid", hairDye = 2 },
+	lady_gate = { face = "Proud", skin = 1, brow = 2, hair = "CrownBraid", hairDye = 2 },
+	lady_isolde = { face = "Proud", skin = 1, brow = 2, hair = "CrownBraid", hairDye = 2 },
+	smith = { face = "Stern", skin = 2, brow = 1, hair = "Balding", hairDye = 5, beard = "Smith", beardDye = 5, goggles = 34 },
+	ancel = { face = "Gentle", skin = 4, brow = 5, hair = "Tonsure", hairDye = 10, beard = "Full", beardDye = 10 },
+	ancel_brewham = { face = "Gentle", skin = 4, brow = 5, hair = "Tonsure", hairDye = 10, beard = "Full", beardDye = 10 },
+	tobin = { face = "Weary", skin = 2, brow = 3, hair = "SidePart", hairDye = 5, beard = "Stubble", beardDye = 5 },
+	aldith = { face = "Bright", skin = 5, brow = 2, hair = "SlickBack", hairDye = 2 },
+	crew_lead = { face = "Keen", marks = false, skin = 1, brow = 4, hair = "TwinBraids", hairDye = 8 },
+	harl = { face = "Grim", skin = 2, brow = 1, hair = "Caesar", hairDye = 3, beard = "Boxed", beardDye = 3 },
+	harl_band = { face = "Grim", skin = 2, brow = 1, hair = "Caesar", hairDye = 3, beard = "Boxed", beardDye = 3 },
+	rosamund = { face = "Keen", skin = 2, brow = 3, hair = "MessyBun", hairDye = 5 },
+	wat = { face = "Gentle", skin = 3, brow = 1, hair = "Balding", hairDye = 3, beard = "Chops", beardDye = 3 },
+	corrado = { face = "Sly", skin = 3, brow = 2, hair = "SlickBack", hairDye = 2, beard = "Court", beardDye = 2 },
+	mistress = { face = "Keen", skin = 1, brow = 1, hair = "CrownBraid", hairDye = 2 },
+	bettine = { face = "Gentle", skin = 2, brow = 5, hair = "SlickBack", hairDye = 11 },
+	lucan = { face = "Sly", skin = 3, brow = 2, hair = "SidePart", hairDye = 13, beard = "Stubble", beardDye = 13 },
+	ottilie = { face = "Steady", skin = 1, brow = 3, hair = "Crew", hairDye = 4 },
+	ilaria = { face = "Bright", skin = 2, brow = 3, hair = "HalfUp", hairDye = 4 },
+	cassio = { face = "Proud", skin = 1, brow = 1, hair = "SlickLong", hairDye = 2, beard = "Pencil", beardDye = 2 },
+	teo = { face = "Sly", skin = 1, brow = 4, hair = "Tousled", hairDye = 5, beard = "Stubble", beardDye = 5 },
+	livia = { face = "Hooded", skin = 1, brow = 2, hair = "Chignon", hairDye = 13 },
+	saule = { face = "Weary", skin = 2, brow = 1, hair = "SidePart", hairDye = 10 },
+	sanguinius = { face = "Steady", skin = 1, brow = 3, hair = "LongStraight", hairDye = 11 },
+	champion = { face = "Steady", skin = 2, brow = 1, hair = "Cornrows", hairDye = 2 },
+	brannagh_bout = { face = "Steady", skin = 2, brow = 1, hair = "Cornrows", hairDye = 2 },
+	stallkeeper = { face = "Mismatched", skin = 4, brow = 1, hair = "Hime", hairDye = 12 },
+	nell = { face = "Bright", skin = 1, brow = 4, hair = "LowTwins", hairDye = 6 },
+	reeve = { face = "Gentle", skin = 2, brow = 5, hair = "Balding", hairDye = 11, beard = "Full", beardDye = 11 },
+	holt = { face = "Stern", skin = 1, brow = 5, hair = "Chignon", hairDye = 10 },
+	holt_hearthholm = { face = "Stern", skin = 1, brow = 5, hair = "Chignon", hairDye = 10 },
+	venn = { face = "Sleepless", skin = 3, brow = 3, hair = "Crew", hairDye = 8, beard = "Boxed", beardDye = 8 },
+	pell = { face = "Wary", skin = 1, brow = 3, hair = "Pixie", hairDye = 5 },
+	corwen = { face = "Steady", skin = 2, brow = 3, hair = "LowTied", hairDye = 8, beard = "Stubble", beardDye = 8 },
+	cleric = { face = "Weary", shirt = Color3.fromRGB(150, 180, 214), skin = 4, brow = 5, hair = "Balding", hairDye = 11, beard = "Full", beardDye = 11 },
+	tolliver = { face = "Gentle", skin = 2, brow = 5, hair = "Balding", hairDye = 10, beard = "Chops", beardDye = 10 },
+	gunnhild = { face = "Gentle", marks = false, shirt = Color3.fromRGB(176, 124, 82), skin = 1, brow = 1, hair = "CrownBraid", hairDye = 5, goggles = 34 },
+	orrin = { face = "Steady", skin = 2, brow = 2, hair = "Balding", hairDye = 3, beard = "Full", beardDye = 3 },
+	haggler = { face = "Bright", parts = { 1, 0 }, skin = 2, brow = 4, hair = "LowTied", hairDye = 8, beard = "Boxed", beardDye = 8 },
+	hesper = { face = "Bright", shirt = Color3.fromRGB(150, 178, 164), skin = 3, brow = 3, hair = "Chignon", hairDye = 5 },
+	corvin = { face = "Hooded", shirt = Color3.fromRGB(112, 116, 134), skin = 1, brow = 5, hair = "SlickBack", hairDye = 11, tone = Color3.fromRGB(169, 184, 168) },
+	ysolde = { face = "Keen", skin = 4, brow = 2, hair = "LowTied", hairDye = 2 },
+	nim = { face = "Wary", shirt = Color3.fromRGB(164, 138, 166), skin = 1, brow = 1, hair = "Tousled", hairDye = 3 },
+	soulful = { face = "Gentle", skin = 1, brow = 5, hair = "SidePart", hairDye = 10, beard = "Stubble", beardDye = 10, tone = Color3.fromRGB(163, 176, 154) },
+	sorter = { face = "Steady", skin = 1, brow = 5, hair = false, hairDye = 10, tone = Color3.fromRGB(154, 163, 156) },
+	luprecal = { face = "Eclipse", skin = 1, brow = 5, hair = "LongStraight", hairDye = 11, tone = Color3.fromRGB(180, 194, 178) },
+}
+
+return { outfits = outfits, notes = notes, gear = gear, people = people }
+]=] },
+	{ where = "story", name = "LoreCore", known = { 276984524, 810672746 }, awake = [=[
+]=], asleep = [=[
+]=],
+		text = [=[
+--!strict
+-- Purpose: the rules of the lore systems as pure functions over one character's lore state: quest stages, flags,
+--   effects, one-time rules, standing (reputation) with ripples and swearing, greetings, dialogue views, journal.
+-- Dependencies: LoreConditions (pure). No Roblox services: the server wraps it (QuestService, DialogueService) and
+--   offline tests run it under plain Luau.
+-- Public API: newState, normalize, context, setStage, setFlag, addRep, points, tier, swear, applyEffects, runRules,
+--   greetingFor, view, choose, journal, hidden. Side effects the server must carry out come back in an `out` list.
+
+local Conditions = require(script.Parent:WaitForChild("LoreConditions"))
+local LoreRegistry = require(script.Parent:WaitForChild("LoreRegistry")) :: any
+
+local M = {}
+
+export type State = {
+	v: number,
+	q: { [string]: { s: string, d: boolean? } },
+	f: { [string]: boolean },
+	r: { [string]: number },
+	sw: { [string]: { f: string, t: number } },
+	pm: { id: string?, n: number, t: number, c: number }, -- the feud (faction PvP mission) held: id, marks, taken, cooldown until
+	nf: number, -- flag count (kept so the cap check is O(1))
+}
+
+-- Side effects for the server (I/O): give/take items, gold, xp, documents, nodes to play, notices.
+export type Out = { any }
+
+M.VERSION = 1
+
+local function flagCount(f: { [string]: boolean }): number
+	local n = 0
+	for _ in pairs(f) do
+		n += 1
+	end
+	return n
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- State
+---------------------------------------------------------------------------------------------------------------------
+function M.newState(): State
+	return { v = M.VERSION, q = {}, f = {}, r = {}, sw = {}, pm = { n = 0, t = 0, c = 0 }, nf = 0 }
+end
+
+-- A saved table (or nil) made safe: unknown quests and stages dropped, numbers clamped, types fixed.
+function M.normalize(reg: any, raw: any): State
+	local st = M.newState()
+	if type(raw) ~= "table" then
+		return st
+	end
+	if type(raw.q) == "table" then
+		for qid, q in pairs(raw.q) do
+			if type(q) == "table" and reg.order[qid] and type(q.s) == "string" and reg.order[qid][q.s] then
+				st.q[qid] = { s = q.s, d = q.d == true or nil }
+			end
+		end
+	end
+	if type(raw.f) == "table" then
+		for k, v in pairs(raw.f) do
+			if type(k) == "string" and v == true then
+				st.f[k] = true
+			end
+		end
+	end
+	if type(raw.r) == "table" then
+		for k, v in pairs(raw.r) do
+			if reg.factions[k] and type(v) == "number" and v == v then
+				st.r[k] = math.clamp(math.floor(v), reg.config.Rep.Min, reg.config.Rep.Max)
+			end
+		end
+	end
+	if type(raw.sw) == "table" then
+		for bloc, s in pairs(raw.sw) do
+			if reg.blocs[bloc] and type(s) == "table" and reg.factions[s.f] and reg.factions[s.f].bloc == bloc then
+				st.sw[bloc] = { f = s.f, t = tonumber(s.t) or 0 }
+			end
+		end
+	end
+	if type(raw.pm) == "table" then
+		local pm = raw.pm
+		local feud = type(pm.id) == "string" and reg.feuds and reg.feuds[pm.id]
+		st.pm = {
+			id = feud and pm.id or nil,
+			n = feud and math.clamp(math.floor(tonumber(pm.n) or 0), 0, feud.marks - 1) or 0,
+			t = tonumber(pm.t) or 0,
+			c = tonumber(pm.c) or 0,
+		}
+	end
+	st.nf = flagCount(st.f)
+	return st
+end
+
+-- What is saved: the state without the derived count.
+function M.pack(st: State): any
+	return { v = st.v, q = st.q, f = st.f, r = st.r, sw = st.sw, pm = st.pm }
+end
+
+function M.context(reg: any, st: State, raceId: string?): Conditions.Context
+	return {
+		state = st :: any,
+		people = Conditions.peopleOf(raceId),
+		order = reg.order,
+		marked = reg.marked,
+		tier = function(faction: string): number
+			return M.tier(reg, st, faction, raceId)
+		end,
+	}
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Flags and stages
+---------------------------------------------------------------------------------------------------------------------
+function M.setFlag(reg: any, st: State, flag: string): boolean
+	if st.f[flag] then
+		return false
+	end
+	if st.nf >= reg.config.Quest.MaxFlags then
+		return false
+	end
+	st.f[flag] = true
+	st.nf += 1
+	return true
+end
+
+function M.clearFlag(st: State, flag: string)
+	if st.f[flag] then
+		st.f[flag] = nil
+		st.nf -= 1
+	end
+end
+
+-- Moves a quest forward to `stage` (starting it if needed). Never moves back unless forced (admin tools).
+function M.setStage(reg: any, st: State, quest: string, stage: string, force: boolean?, out: Out?): boolean
+	local order = reg.order[quest]
+	local want = order and order[stage]
+	if not want then
+		return false
+	end
+	local q = st.q[quest]
+	if q and not force then
+		local now = order[q.s] or 0
+		if want <= now then
+			return false
+		end
+	end
+	local started = q == nil
+	st.q[quest] = { s = stage, d = q and q.d or nil }
+	if out then
+		table.insert(out, { kind = "stage", quest = quest, stage = stage, started = started })
+	end
+	return true
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Standing
+---------------------------------------------------------------------------------------------------------------------
+local function startPoints(reg: any, faction: string, raceId: string?): number
+	local f = reg.factions[faction]
+	local off = 0
+	if f and f.start then
+		off += f.start.Ringbearer or 0
+		local people = Conditions.peopleOf(raceId)
+		if people then
+			off += f.start[people] or 0
+		end
+	end
+	local t = math.clamp(3 + off, 1, 6)
+	return reg.config.Rep.TierStart[t]
+end
+
+function M.points(reg: any, st: State, faction: string, raceId: string?): number
+	return st.r[faction] or startPoints(reg, faction, raceId)
+end
+
+function M.tierOfPoints(reg: any, pts: number): number
+	local th = reg.config.Rep.Thresholds
+	local t = 1
+	for i = 1, #th do
+		if pts >= th[i] then
+			t = i
+		end
+	end
+	return t
+end
+
+function M.tier(reg: any, st: State, faction: string, raceId: string?): number
+	return M.tierOfPoints(reg, M.points(reg, st, faction, raceId))
+end
+
+local function change(reg: any, st: State, faction: string, amount: number, raceId: string?, out: Out?)
+	local cfg = reg.config.Rep
+	local before = M.points(reg, st, faction, raceId)
+	local after = math.clamp(math.floor(before + amount + 0.5), cfg.Min, cfg.Max)
+	if after == before then
+		return
+	end
+	st.r[faction] = after
+	if out then
+		local t0, t1 = M.tierOfPoints(reg, before), M.tierOfPoints(reg, after)
+		table.insert(out, { kind = "rep", faction = faction, delta = after - before, tier = t1, tierChanged = t0 ~= t1 })
+	end
+end
+
+-- Adds standing with a faction (or every faction of "bloc:<id>"), then ripples once to its relations.
+function M.addRep(reg: any, st: State, key: string, amount: number, raceId: string?, out: Out?)
+	local direct = LoreRegistry.factionsOf(reg, key)
+	local isDirect: { [string]: boolean } = {}
+	for _, f in ipairs(direct) do
+		isDirect[f] = true
+		change(reg, st, f, amount, raceId, out)
+	end
+	local ripple: { [string]: number } = {}
+	for _, rel in ipairs(reg.relations) do
+		local share = reg.config.Rep.Ripple[rel.kind] or 0
+		local as, bs = LoreRegistry.factionsOf(reg, rel.a), LoreRegistry.factionsOf(reg, rel.b)
+		for _, a in ipairs(as) do
+			for _, b in ipairs(bs) do
+				-- "owes" runs one way (a owes b): b's gain makes a's standing rise a little; ally/rival/enemy both ways
+				if isDirect[a] and not isDirect[b] and rel.kind ~= "owes" then
+					ripple[b] = (ripple[b] or 0) + amount * share
+				end
+				if isDirect[b] and not isDirect[a] then
+					ripple[a] = (ripple[a] or 0) + amount * share
+				end
+			end
+		end
+	end
+	for f, d in pairs(ripple) do
+		if math.abs(d) >= 1 then
+			change(reg, st, f, d, raceId, out)
+		end
+	end
+end
+
+-- Sworn to one faction per bloc (needed for faction missions, PvP among them). now = os.time().
+function M.swear(reg: any, st: State, faction: string, raceId: string?, now: number, out: Out?): (boolean, string)
+	local f = reg.factions[faction]
+	if not f then
+		return false, "There is no such faction."
+	end
+	local cfg = reg.config.Rep
+	if M.tier(reg, st, faction, raceId) < cfg.SwearTier then
+		local ladder = reg.tiers[f.tiers]
+		return false, string.format("%s will take your oath once you are %s.", f.name, ladder and ladder[cfg.SwearTier] or "trusted")
+	end
+	local cur = st.sw[f.bloc]
+	if cur and cur.f == faction then
+		return false, "You are already sworn to " .. f.name .. "."
+	end
+	if cur then
+		local wait = cur.t + cfg.SwearCooldownHours * 3600 - now
+		if wait > 0 then
+			return false, string.format("Your oath to %s still holds for %d hours.", reg.factions[cur.f].name, math.ceil(wait / 3600))
+		end
+		change(reg, st, cur.f, -cfg.UnswearPenalty, raceId, out)
+	end
+	st.sw[f.bloc] = { f = faction, t = now }
+	if out then
+		table.insert(out, { kind = "sworn", faction = faction, bloc = f.bloc })
+	end
+	return true, "You are sworn to " .. f.name .. "."
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Effects and rules
+---------------------------------------------------------------------------------------------------------------------
+local function giveReward(reg: any, st: State, key: string, raceId: string?, out: Out)
+	local r = reg.config.Rewards[key]
+	if not r then
+		return
+	end
+	if r.gold and r.gold ~= 0 then
+		table.insert(out, { kind = "gold", amount = r.gold })
+	end
+	for _, e in ipairs(r.items or {}) do
+		table.insert(out, { kind = "give", item = e[1], count = e[2] or 1 })
+	end
+	for _, e in ipairs(r.take or {}) do
+		table.insert(out, { kind = "take", item = e[1], count = e[2] or 1 })
+	end
+	for _, e in ipairs(r.xp or {}) do
+		table.insert(out, { kind = "xp", skill = e[1], amount = e[2] })
+	end
+	for _, e in ipairs(r.rep or {}) do
+		M.addRep(reg, st, e[1], e[2], raceId, out)
+	end
+	local ctx = M.context(reg, st, raceId)
+	for _, e in ipairs(r.repIf or {}) do
+		if Conditions.eval({ flag = e.flag, notFlag = e.notFlag }, ctx) then
+			M.addRep(reg, st, e.faction, e.amount, raceId, out)
+		end
+	end
+	if r.completes and st.q[r.completes] and not st.q[r.completes].d then
+		st.q[r.completes].d = true
+		table.insert(out, { kind = "done", quest = r.completes })
+	end
+end
+
+-- Applies a list of LoreTypes effects. quest = the questline they belong to (documents and plays resolve in it).
+function M.applyEffects(reg: any, st: State, effects: any, quest: string, raceId: string?, out: Out)
+	if type(effects) ~= "table" then
+		return
+	end
+	local cfg = reg.config.Quest
+	for _, e in ipairs(effects) do
+		if (e.marked and not reg.marked[e.marked]) or (e.notMarked and reg.marked[e.notMarked]) then
+			continue -- belongs to the other state of the map
+		end
+		if e.setFlag then
+			M.setFlag(reg, st, e.setFlag)
+		end
+		if e.clearFlag then
+			M.clearFlag(st, e.clearFlag)
+		end
+		if e.startQuest then
+			local alias = cfg.Aliases[e.startQuest]
+			if alias then
+				if alias.flag then
+					M.setFlag(reg, st, alias.flag)
+				end
+				if alias.quest and not st.q[alias.quest] then
+					local first = reg.quests[alias.quest].stages[1].id
+					M.setStage(reg, st, alias.quest, first, false, out)
+				end
+			elseif reg.quests[e.startQuest] and not st.q[e.startQuest] then
+				M.setStage(reg, st, e.startQuest, reg.quests[e.startQuest].stages[1].id, false, out)
+			end
+		end
+		if e.setStage then
+			M.setStage(reg, st, e.setStage.quest, e.setStage.stage, false, out)
+		end
+		if e.giveItem then
+			local alias = cfg.ItemAliases[e.giveItem]
+			local id = if alias == nil then e.giveItem else alias
+			if id then
+				table.insert(out, { kind = "give", item = id, count = 1 })
+			end
+		end
+		if e.openDocument then
+			table.insert(out, { kind = "doc", quest = quest, doc = e.openDocument })
+		end
+		if e.reward then
+			giveReward(reg, st, e.reward, raceId, out)
+		end
+		if e.play then
+			local pq = type(e.play) == "table" and e.play.quest or quest
+			local pn = type(e.play) == "table" and e.play.node or e.play
+			table.insert(out, { kind = "play", quest = pq, node = pn })
+		end
+		if e.swear then
+			M.swear(reg, st, e.swear, raceId, os.time(), out)
+		end
+		if e.toast then
+			table.insert(out, { kind = "toast", text = e.toast })
+		end
+	end
+end
+
+-- Fires every one-time rule whose condition holds; repeats while rules keep changing the state (capped).
+function M.runRules(reg: any, st: State, raceId: string?, out: Out)
+	local prefix = reg.config.Quest.RuleFlagPrefix
+	for _ = 1, 8 do
+		local fired = false
+		local ctx = M.context(reg, st, raceId)
+		for _, rule in ipairs(reg.rules) do
+			local flag = prefix .. rule.id
+			if not st.f[flag] and Conditions.eval(rule.when, ctx) then
+				M.setFlag(reg, st, flag)
+				M.applyEffects(reg, st, rule.effects, rule.quest or "", raceId, out)
+				fired = true
+				ctx = M.context(reg, st, raceId)
+			end
+		end
+		if not fired then
+			return
+		end
+	end
+end
+
+-- Starts a new character's story (the Carriage).
+function M.begin(reg: any, st: State, out: Out)
+	for _, s in ipairs(reg.config.Quest.Start) do
+		if not st.q[s.quest] then
+			M.setStage(reg, st, s.quest, s.stage, false, out)
+			if s.play then
+				table.insert(out, { kind = "play", quest = s.quest, node = s.play })
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Talking
+---------------------------------------------------------------------------------------------------------------------
+-- Which node a world spawn opens with for this character: (quest, node) or nil.
+function M.greetingFor(reg: any, st: State, raceId: string?, spawnId: string): (string?, string?)
+	local spawn = reg.spawns[spawnId]
+	if not spawn then
+		return nil, nil
+	end
+	local ctx = M.context(reg, st, raceId)
+	local list = reg.greetings[spawnId]
+	if list then
+		for _, g in ipairs(list) do
+			if Conditions.eval(g.when, ctx) then
+				return g.quest, g.node
+			end
+		end
+		if list.fallback == false then
+			return nil, nil
+		end
+	end
+	if spawn.quest and spawn.greeting then
+		return spawn.quest, spawn.greeting
+	end
+	return nil, nil
+end
+
+export type View = {
+	who: string, role: string, self: boolean, text: string,
+	replies: { { text: string, tag: string? } },
+	map: { number },     -- shown reply i -> index in node.replies
+	continue: boolean,   -- one "Continue" (node.next) or "Leave" choice when there are no replies
+	last: boolean,       -- no replies and no next: the talk ends after this
+}
+
+-- Who speaks a node: the NPC's name and role (quest-specific entry first).
+local function speaker(reg: any, quest: string, id: string): (string, string)
+	local q = reg.quests[quest]
+	if q then
+		for _, n in ipairs(q.npcs) do
+			if n.id == id then
+				return n.name, n.role
+			end
+		end
+	end
+	local e = reg.npcs[id]
+	if e then
+		return e.def.name, e.def.role
+	end
+	return id, ""
+end
+
+function M.view(reg: any, st: State, raceId: string?, quest: string, nodeId: string): View?
+	local q = reg.quests[quest]
+	local node = q and q.dialogue[nodeId]
+	if not node then
+		return nil
+	end
+	local ctx = M.context(reg, st, raceId)
+	local text = node.text
+	for _, v in ipairs(node.variants or {}) do
+		if Conditions.eval(v.when, ctx) then
+			text = v.text
+			break
+		end
+	end
+	local isSelf = node.speaker == "self"
+	local who, role = "", ""
+	if not isSelf then
+		who, role = speaker(reg, quest, node.speaker)
+	end
+	local replies, map = {}, {}
+	for i, r in ipairs(node.replies or {}) do
+		if #replies < reg.config.Talk.MaxReplies and Conditions.eval(r.when, ctx) then
+			table.insert(replies, { text = r.text, tag = r.tag })
+			table.insert(map, i)
+		end
+	end
+	return {
+		who = who, role = role, self = isSelf, text = text, replies = replies, map = map,
+		continue = #replies == 0, last = #replies == 0 and node.next == nil,
+	}
+end
+
+-- Shows a node: applies its own effects (once per showing), then builds the view.
+function M.enter(reg: any, st: State, raceId: string?, quest: string, nodeId: string, out: Out): View?
+	local q = reg.quests[quest]
+	local node = q and q.dialogue[nodeId]
+	if not node then
+		return nil
+	end
+	M.applyEffects(reg, st, node.effects, quest, raceId, out)
+	return M.view(reg, st, raceId, quest, nodeId)
+end
+
+-- The player picks shown reply `pick` (1-based) of the view, or 0 for Continue. Returns the next node id (nil = the
+-- talk ends) after applying the reply's effects.
+function M.choose(reg: any, st: State, raceId: string?, quest: string, nodeId: string, view: View, pick: number, out: Out): string?
+	local node = reg.quests[quest].dialogue[nodeId]
+	if pick == 0 then
+		return node.next
+	end
+	local idx = view.map[pick]
+	local r = idx and node.replies[idx]
+	if not r then
+		return nil
+	end
+	M.applyEffects(reg, st, r.effects, quest, raceId, out)
+	return r.go
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- What the client is told (the journal, and what to hide)
+---------------------------------------------------------------------------------------------------------------------
+-- A stage's title and objective, as they read in this state of the map and of the character.
+function M.stageText(reg: any, st: State, raceId: string?, stage: any): (string, string)
+	if stage.variants then
+		local ctx = M.context(reg, st, raceId)
+		for _, v in ipairs(stage.variants) do
+			if Conditions.eval(v.when, ctx) then
+				return v.title or stage.title, v.objective or stage.objective
+			end
+		end
+	end
+	return stage.title, stage.objective
+end
+
+function M.journal(reg: any, st: State, raceId: string?): any
+	local quests = {}
+	for _, qid in ipairs(reg.questOrder) do
+		local q = reg.quests[qid]
+		local s = st.q[qid]
+		if s then
+			local idx = reg.order[qid][s.s]
+			local stage = q.stages[idx]
+			local log = {}
+			for i = 1, idx - 1 do
+				table.insert(log, (M.stageText(reg, st, raceId, q.stages[i])))
+			end
+			local heading, objective = M.stageText(reg, st, raceId, stage)
+			table.insert(quests, {
+				id = qid, title = q.title, region = q.region, done = s.d == true,
+				stage = stage.id, heading = heading, objective = objective, log = log,
+			})
+		end
+	end
+	local standing = {}
+	local showAt = reg.config.Rep.ShowHiddenAt
+	for _, fid in ipairs(reg.factionOrder) do
+		local f = reg.factions[fid]
+		local pts = M.points(reg, st, fid, raceId)
+		local start = startPoints(reg, fid, raceId)
+		if not f.hidden or math.abs(pts - start) >= showAt then
+			local t = M.tierOfPoints(reg, pts)
+			local ladder = reg.tiers[f.tiers] or {}
+			local th = reg.config.Rep.Thresholds
+			local lo = th[t] == -math.huge and reg.config.Rep.Min or th[t]
+			local hi = th[t + 1] or reg.config.Rep.Max
+			table.insert(standing, {
+				id = fid, name = f.name, bloc = f.bloc, tier = t, tierName = ladder[t] or "",
+				progress = math.clamp((pts - lo) / math.max(1, hi - lo), 0, 1),
+				sworn = st.sw[f.bloc] ~= nil and st.sw[f.bloc].f == fid,
+				canSwear = t >= reg.config.Rep.SwearTier,
+			})
+		end
+	end
+	local blocs = {}
+	for _, bid in ipairs(reg.blocOrder) do
+		table.insert(blocs, { id = bid, name = reg.blocs[bid].name })
+	end
+	return { quests = quests, standing = standing, blocs = blocs }
+end
+
+-- Ids of the map gates that stand open for this character.
+function M.gates(reg: any, st: State, raceId: string?): { string }
+	local ctx = M.context(reg, st, raceId)
+	local out = {}
+	for id, when in pairs(reg.gates) do
+		if Conditions.eval(when, ctx) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+export type BarkLine = { text: string, time: string?, weather: string?, by: { string }?, never: { string }? }
+
+-- The walk-past lines this character may hear now, by place, and a key that changes when the set does. Story
+-- conditions are settled here, so the client never learns of a line, flag or stage before its time.
+function M.barks(reg: any, st: State, raceId: string?): ({ [string]: { BarkLine } }, string)
+	local ctx = M.context(reg, st, raceId)
+	local places, parts = {}, {}
+	for place, list in pairs(reg.barks) do
+		local lines = {}
+		for i, b in ipairs(list) do
+			if Conditions.eval(b.when, ctx) then
+				table.insert(lines, { text = b.text, time = b.when and b.when.time, weather = b.when and b.when.weather, by = b.by, never = b.never })
+				table.insert(parts, place .. i)
+			end
+		end
+		places[place] = lines
+	end
+	table.sort(parts)
+	return places, table.concat(parts, ",")
+end
+
+-- World spawns and objects this character must not see (onlyWhen / when / once fail).
+function M.hidden(reg: any, st: State, raceId: string?): { string }
+	local ctx = M.context(reg, st, raceId)
+	local out = {}
+	for _, id in ipairs(reg.spawnOrder) do
+		local s = reg.spawns[id]
+		if s.onlyWhen and not Conditions.eval(s.onlyWhen, ctx) then
+			table.insert(out, id)
+		end
+	end
+	for _, e in ipairs(reg.extras) do
+		if e.onlyWhen and not Conditions.eval(e.onlyWhen, ctx) then
+			table.insert(out, e.id)
+		end
+	end
+	for _, e in ipairs(reg.scenery) do
+		if Conditions.eval(e.goneWhen, ctx) then
+			table.insert(out, e.id)
+		end
+	end
+	for _, id in ipairs(reg.objectOrder) do
+		local o = reg.objects[id]
+		if (o.when and not Conditions.eval(o.when, ctx)) or (o.once and st.f["used_" .. id]) then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+return M
+]=] },
+	{ where = "shared", name = "LifeCraft", known = { 971662728 }, fresh = true, awake = [=[
+]=], asleep = [=[
+]=],
+		text = [=[
+--!strict
+-- Purpose: work with tools as it was solved (the timber river, Astorre's square): where the body, the hands and the tool are at every moment. Made by
 --   tools/build_life_craft.py: never edit by hand.
 -- Dependencies: none (pure data). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraft[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
@@ -4564,6 +6575,424 @@ return {
 		{ 6.2, -1, 22.3, 0.1, 2, 2.2, 0, -36.4, 76.7, 13.1, -20, 0, 28, -3.9, 0, 4, -14.7, 18.6, 18.6, 0, -4, -1.2, -17.4, 0, 0, 1.62, 2.3, -1, 0, 0, 0, 1.62, 2.3, -1, 0.99, -0.1, 0, 0.1, 0.93, -0.34 },
 		{ 6.4, -1, 22.3, 0.1, 2, 0, 0, -36.4, 76.7, 13.1, -20, 0, 28, -3.9, 0, 4, -14.7, 18.6, 18.6, 0, -4, -1.2, -17.4, 0, 0, 1.62, 2.3, -1, 0, 0, 0, 1.62, 2.3, -1, 0.99, -0.1, 0, 0.1, 0.93, -0.34 },
 	} },
+	weigh = { every = 10.4, tools = { "scale_beam", "scale_grip", "scale_pan_o", "scale_pan_w", "scale_weight" }, keys = {
+		{ 0, -6, 4, 0, -12, 16, 0, 35.9, 37.1, 74.8, 0, -34.1, 58.9, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.3, -1.45, -1.05, 2.45, -0.85, 0.55, 2.68, -1.45, 0.98, 0.18, 0, -0.18, 0.98, 0, 0.55, 3.3, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.91, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.45, -1.45, 1, 0, 0, 0, 1, 0, -0.85, 2.81, -0.89, 1, 0, 0, 0, 1, 0 },
+		{ 0.8, -6, 4, 0, -12, 12.4, 0, 36.4, 37.1, 75.7, 0.5, -32.5, 59.9, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.33, -1.45, -1.07, 2.47, -0.87, 0.55, 2.7, -1.45, 0.98, 0.2, 0, -0.2, 0.98, 0, 0.55, 3.32, -1.45, 1, 0, 0, 0, 1, 0, 1.8, 2.96, -1.45, 1, 0, 0, 0, 1, 0, -0.7, 2.45, -1.45, 1, 0, 0, 0, 1, 0, -0.87, 2.83, -0.91, 1, 0, 0, 0, 1, 0 },
+		{ 1.3, -6, 3, 0, -12, 16, 0, 37.9, 37.7, 73.9, 21, -8.5, 63.1, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.33, -1.45, -1.39, 2.83, -1.19, 0.55, 2.71, -1.45, 0.98, 0.19, 0, -0.19, 0.98, 0, 0.55, 3.33, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.95, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.47, -1.45, 1, 0, 0, 0, 1, 0, -1.19, 3.19, -1.23, 1, 0, 0, 0, 1, 0 },
+		{ 1.5, -6, -2, 0, -12, 16, 0, 44.9, 40.3, 62.7, 19.8, -0.5, 69.6, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.33, -1.45, -1.45, 2.9, -1.25, 0.55, 2.71, -1.45, 0.98, 0.19, 0, -0.19, 0.98, 0, 0.55, 3.33, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.95, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.47, -1.45, 1, 0, 0, 0, 1, 0, -1.25, 3.26, -1.29, 1, 0, 0, 0, 1, 0 },
+		{ 1.7, -6.1, -5.9, 0, -12, 16, 0, 50.8, 42.3, 53, 15.1, -0.5, 68.5, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.33, -1.45, -1.37, 2.79, -1.27, 0.55, 2.71, -1.45, 0.98, 0.19, 0, -0.19, 0.98, 0, 0.55, 3.33, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.95, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.46, -1.45, 1, 0, 0, 0, 1, 0, -1.17, 3.15, -1.31, 1, 0, 0, 0, 1, 0 },
+		{ 2, -6.9, -8, 0.5, -12, 16, 0, 52.6, 43.5, 50.7, 33.1, -11.1, 18.7, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.32, -1.45, -1.11, 2.39, -1.35, 0.55, 2.7, -1.45, 0.98, 0.19, 0, -0.19, 0.98, 0, 0.55, 3.32, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.95, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.45, -1.45, 1, 0, 0, 0, 1, 0, -0.91, 2.75, -1.39, 1, 0, 0, 0, 1, 0 },
+		{ 2.2, -10.5, -15.2, 2.6, -12, 16, 0, 56.4, 47.7, 48.8, 39.2, -11.7, 0.6, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.31, -1.45, -0.95, 2.15, -1.4, 0.55, 2.69, -1.45, 0.98, 0.19, 0, -0.19, 0.98, 0, 0.55, 3.31, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.94, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.45, -1.45, 1, 0, 0, 0, 1, 0, -0.75, 2.51, -1.44, 1, 0, 0, 0, 1, 0 },
+		{ 2.4, -11.8, -17.8, 3.3, -12, 16, 0, 57.3, 49.2, 48.7, 38.5, -11.1, 0.1, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.31, -1.45, -0.91, 2.08, -1.41, 0.55, 2.69, -1.45, 0.98, 0.19, 0, -0.19, 0.98, 0, 0.55, 3.31, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.93, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.44, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.44, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 2.7, -11.9, -18.1, 3.4, -12, 16, 0, 57.3, 49.3, 48.1, 38.4, -10.8, 0.1, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.3, -1.45, -0.91, 2.07, -1.41, 0.55, 2.68, -1.45, 0.98, 0.19, 0, -0.19, 0.98, 0, 0.55, 3.3, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.92, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.43, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.43, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 2.9, -10, -13.6, 2.2, -11.7, 14.5, 0, 54.9, 46.8, 48.9, 39.9, -13.3, 0.2, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.29, -1.45, -0.95, 2.19, -1.38, 0.55, 2.67, -1.45, 0.99, 0.1, 0, -0.1, 0.99, 0, 0.55, 3.29, -1.45, 1, 0, 0, 0, 1, 0, 1.82, 2.8, -1.45, 1, 0, 0, 0, 1, 0, -0.72, 2.54, -1.45, 1, 0, 0, 0, 1, 0, -0.72, 2.54, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 3.2, -5.6, 3.4, -0.2, -14, 3.5, 0, 36.9, 37.3, 71.4, 40.4, -15.4, 2.4, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.28, -1.45, -1.26, 2.42, -1.1, 0.55, 2.66, -1.45, 1, -0.07, 0, 0.07, 1, 0, 0.55, 3.28, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.57, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.75, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.75, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 3.5, -5.9, 4.3, -0.1, -15.8, 2, 0, 35.1, 36.9, 74.2, 15.5, 0.4, 40.8, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.27, -1.45, -1.57, 2.45, -0.83, 0.55, 2.65, -1.45, 1, -0.09, 0, 0.09, 1, 0, 0.55, 3.27, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.54, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.76, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.76, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 4, -6, 4, 0, -8.8, 2, 0, 35.3, 37, 73.6, 14.3, 2.6, 42.5, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.27, -1.45, -1.6, 2.45, -0.8, 0.55, 2.65, -1.45, 1, 0.04, 0, -0.04, 1, 0, 0.55, 3.27, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.71, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.59, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.59, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 4.5, -6, 4, 0, -11.8, 2, 0, 35.5, 37, 73.9, 14.3, 2.6, 42.5, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.28, -1.45, -1.6, 2.45, -0.8, 0.55, 2.66, -1.45, 1, 0, 0, 0, 1, 0, 0.55, 3.28, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.66, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.66, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.66, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 5, -6, 4, 0, -15.4, 2, 0, 35.8, 37.1, 74.5, 14.3, 2.6, 42.5, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.29, -1.45, -1.6, 2.45, -0.8, 0.55, 2.67, -1.45, 1, -0.02, 0, 0.02, 1, 0, 0.55, 3.29, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.65, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.7, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.7, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 5.6, -6, 4, 0, -8, 2, 0, 36.2, 37.1, 75.3, 14.3, 2.6, 42.5, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.31, -1.45, -1.6, 2.45, -0.8, 0.55, 2.69, -1.45, 1, 0.01, 0, -0.01, 1, 0, 0.55, 3.31, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.71, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.68, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.68, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 6.4, -6, 4, 0, -15.8, 2, 0, 36.6, 37.2, 75.8, 14.7, 1.2, 42, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.33, -1.45, -1.58, 2.45, -0.82, 0.55, 2.71, -1.45, 1, -0.01, 0, 0.01, 1, 0, 0.55, 3.33, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.7, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.72, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.72, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 6.7, -6.2, 2.8, 0.1, -11.9, 6.9, 0, 38, 37.8, 73.8, 24.5, -11.3, 28.2, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.33, -1.45, -1.34, 2.41, -1.03, 0.55, 2.71, -1.45, 1, 0, 0, 0, 1, 0, 0.55, 3.33, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.71, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.71, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.71, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 7, -7.2, -5.4, 0.6, -12, 16, 0, 48.2, 42.3, 58.6, 39.9, -16.9, 4.8, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.33, -1.45, -1.04, 2.36, -1.31, 0.55, 2.7, -1.45, 1, 0, 0, 0, 1, 0, 0.55, 3.32, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.71, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.7, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.7, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 7.2, -8.3, -9.1, 1.1, -12, 16, 0, 51.8, 44.5, 54.1, 43.9, -17.4, 0.7, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.32, -1.45, -0.94, 2.34, -1.41, 0.55, 2.7, -1.45, 1, 0, 0, 0, 1, 0, 0.55, 3.32, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.7, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.7, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.7, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 7.6, -8.5, -9.6, 1.2, -12, 16, 0, 52, 44.7, 53, 44, -17.2, 0.2, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.31, -1.45, -0.93, 2.33, -1.41, 0.55, 2.69, -1.45, 1, 0, 0, 0, 1, 0, 0.55, 3.31, -1.45, 1, 0, 0, 0, 1, 0, 1.83, 2.69, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.69, -1.45, 1, 0, 0, 0, 1, 0, -0.73, 2.69, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 7.8, -9.4, -10.7, 1.8, -12, 16, 0, 51.9, 45.3, 53.9, 42.6, -14.8, 0.1, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.3, -1.45, -0.97, 2.26, -1.4, 0.55, 2.68, -1.45, 1, 0.09, 0, -0.09, 1, 0, 0.55, 3.3, -1.45, 1, 0, 0, 0, 1, 0, 1.82, 2.79, -1.45, 1, 0, 0, 0, 1, 0, -0.72, 2.57, -1.45, 1, 0, 0, 0, 1, 0, -0.77, 2.62, -1.44, 1, 0, 0, 0, 1, 0 },
+		{ 8, -8.4, -4.9, 1.3, -12, 16, 0, 45, 42.1, 63.2, 45, -13.9, 0.4, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.29, -1.45, -1.1, 2.36, -1.35, 0.55, 2.67, -1.45, 0.98, 0.21, 0, -0.21, 0.98, 0, 0.55, 3.29, -1.45, 1, 0, 0, 0, 1, 0, 1.8, 2.94, -1.45, 1, 0, 0, 0, 1, 0, -0.7, 2.4, -1.45, 1, 0, 0, 0, 1, 0, -0.9, 2.72, -1.39, 1, 0, 0, 0, 1, 0 },
+		{ 8.2, -5.6, 4.6, -0.2, -12, 16, 0, 35.2, 36.6, 74.3, 49.2, -13.7, 6.5, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.29, -1.45, -1.29, 2.63, -1.3, 0.55, 2.67, -1.45, 0.96, 0.28, 0, -0.28, 0.96, 0, 0.55, 3.29, -1.45, 1, 0, 0, 0, 1, 0, 1.78, 3.03, -1.45, 1, 0, 0, 0, 1, 0, -0.68, 2.31, -1.45, 1, 0, 0, 0, 1, 0, -1.09, 2.99, -1.34, 1, 0, 0, 0, 1, 0 },
+		{ 8.4, -5.8, 4.7, -0.1, -12, 16, 0, 34.8, 36.6, 74.8, 31.4, -7.7, 51.1, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.28, -1.45, -1.43, 2.86, -1.26, 0.55, 2.66, -1.45, 0.96, 0.27, 0, -0.27, 0.96, 0, 0.55, 3.28, -1.45, 1, 0, 0, 0, 1, 0, 1.78, 3.01, -1.45, 1, 0, 0, 0, 1, 0, -0.68, 2.31, -1.45, 1, 0, 0, 0, 1, 0, -1.23, 3.22, -1.3, 1, 0, 0, 0, 1, 0 },
+		{ 8.6, -6, 4.1, 0, -12, 16, 0, 35.3, 37, 73.9, 27.9, -6.9, 57.5, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.27, -1.45, -1.44, 2.88, -1.24, 0.55, 2.66, -1.45, 0.98, 0.22, 0, -0.22, 0.98, 0, 0.55, 3.28, -1.45, 1, 0, 0, 0, 1, 0, 1.8, 2.93, -1.45, 1, 0, 0, 0, 1, 0, -0.7, 2.38, -1.45, 1, 0, 0, 0, 1, 0, -1.24, 3.24, -1.28, 1, 0, 0, 0, 1, 0 },
+		{ 9, -6, 4.1, 0, -12, 16, 0, 35.2, 36.9, 73.7, 8.5, -20, 64.3, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.27, -1.45, -1.22, 2.64, -1.02, 0.55, 2.65, -1.45, 0.99, 0.14, 0, -0.14, 0.99, 0, 0.55, 3.27, -1.45, 1, 0, 0, 0, 1, 0, 1.82, 2.83, -1.45, 1, 0, 0, 0, 1, 0, -0.72, 2.47, -1.45, 1, 0, 0, 0, 1, 0, -1.02, 3, -1.06, 1, 0, 0, 0, 1, 0 },
+		{ 9.3, -6, 4, 0, -12, 16, 0, 35.3, 37, 73.6, 0.4, -32.8, 59.8, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.27, -1.45, -1.06, 2.46, -0.86, 0.55, 2.65, -1.45, 0.98, 0.17, 0, -0.17, 0.98, 0, 0.55, 3.27, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.87, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.43, -1.45, 1, 0, 0, 0, 1, 0, -0.86, 2.83, -0.9, 1, 0, 0, 0, 1, 0 },
+		{ 9.9, -6, 4, 0, -12, 16, 0, 35.6, 37, 74.1, 0, -34.1, 58.9, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.28, -1.45, -1.05, 2.45, -0.85, 0.55, 2.66, -1.45, 0.98, 0.21, 0, -0.21, 0.98, 0, 0.55, 3.28, -1.45, 1, 0, 0, 0, 1, 0, 1.8, 2.93, -1.45, 1, 0, 0, 0, 1, 0, -0.7, 2.4, -1.45, 1, 0, 0, 0, 1, 0, -0.85, 2.81, -0.89, 1, 0, 0, 0, 1, 0 },
+		{ 10.4, -6, 4, 0, -12, 16, 0, 35.9, 37.1, 74.8, 0, -34.1, 58.9, 9.2, 0, 4, -23.7, 14.5, 15.9, 0, -4, -23.7, 7.8, 0, 0, 0.55, 3.3, -1.45, -1.05, 2.45, -0.85, 0.55, 2.68, -1.45, 0.98, 0.18, 0, -0.18, 0.98, 0, 0.55, 3.3, -1.45, 1, 0, 0, 0, 1, 0, 1.81, 2.91, -1.45, 1, 0, 0, 0, 1, 0, -0.71, 2.45, -1.45, 1, 0, 0, 0, 1, 0, -0.85, 2.81, -0.89, 1, 0, 0, 0, 1, 0 },
+	} },
+	fit = { every = 12, tools = { "measure_ribbon", "shoulder_plate" }, keys = {
+		{ 0, -2.5, 22.1, -0.4, -2, 0, 0, -23.7, -19.4, 10.7, -12.1, -76.7, 82.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, 0, 1.8, 1.72, -0.1, -1.07, 2.14, -0.36, -1.76, 2.8, -0.35, 0.69, 0.72, 0.02, -0.72, 0.69, 0.01, -0.75, 2.3, -1.1, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 0.4, -2.5, 21.5, -0.1, -1.9, 0.2, 0, -22.2, -19.7, 9.9, -12.2, -76.7, 84.4, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, 0, 1.8, 1.72, -0.1, -1.06, 2.16, -0.38, -1.77, 2.8, -0.34, 0.67, 0.74, 0.05, -0.74, 0.67, 0.04, -0.74, 2.32, -1.12, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 0.5, -2.6, 19.6, 0.3, -1.5, 0.6, 0, -22.9, -20.7, 16.6, -12.3, -76.7, 90, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.01, 1.8, 1.73, -0.11, -1.04, 2.22, -0.43, -1.79, 2.78, -0.31, 0.61, 0.78, 0.17, -0.79, 0.59, 0.13, -0.72, 2.38, -1.17, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 0.6, -2.6, 16.4, 0.3, -0.9, 1.3, 0, -24.1, -24.9, 30.3, -12.5, -76.7, 97.2, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.02, 1.79, 1.73, -0.12, -1, 2.3, -0.51, -1.81, 2.74, -0.27, 0.53, 0.75, 0.4, -0.85, 0.47, 0.25, -0.69, 2.46, -1.25, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 0.7, -4.4, 14.7, -0.1, -0.2, 2.1, 0, -23, -33.6, 40.4, -8.1, -75.7, 102.7, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.04, 1.79, 1.74, -0.13, -0.96, 2.4, -0.61, -1.8, 2.68, -0.24, 0.49, 0.54, 0.69, -0.87, 0.3, 0.38, -0.64, 2.56, -1.35, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 0.8, -6.2, 14.7, -0.3, 0.5, 3, 0, -24.5, -35.1, 44.3, 3.1, -73.5, 102.9, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.05, 1.78, 1.75, -0.14, -0.92, 2.51, -0.71, -1.74, 2.63, -0.24, 0.51, 0.21, 0.84, -0.86, 0.12, 0.49, -0.6, 2.67, -1.45, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 0.9, -7.1, 14.9, -0.4, 1.2, 3.9, 0, -25.9, -35.9, 47, 16.9, -71.1, 98, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.07, 1.78, 1.75, -0.15, -0.88, 2.62, -0.81, -1.66, 2.6, -0.28, 0.57, -0.03, 0.82, -0.82, -0.02, 0.57, -0.56, 2.78, -1.55, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 1, -7.8, 15.1, -0.4, 1.9, 4.7, 0, -27, -36.6, 49, 29.8, -69.4, 91.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.08, 1.78, 1.76, -0.16, -0.83, 2.72, -0.91, -1.58, 2.6, -0.33, 0.62, -0.16, 0.76, -0.78, -0.13, 0.61, -0.51, 2.88, -1.65, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 1.2, -8.7, 15.3, -0.5, 2.9, 5.8, 0, -28.3, -37.7, 51.2, 48.2, -67.7, 77.6, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.78, 2.86, -1.04, -1.47, 2.63, -0.43, 0.69, -0.25, 0.68, -0.72, -0.24, 0.65, -0.46, 3.02, -1.78, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 1.6, -8.6, 15.3, -0.4, 3, 6, 1.8, -28.1, -38, 50.9, 50.1, -67.2, 73.8, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.85, -1.06, -1.45, 2.63, -0.44, 0.69, -0.24, 0.68, -0.72, -0.23, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 2, -8.6, 15.3, -0.4, 3, 6, 3.2, -28.1, -38, 50.9, 48.6, -67, 72.8, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.81, -1.06, -1.46, 2.62, -0.43, 0.69, -0.21, 0.69, -0.72, -0.2, 0.66, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 2.4, -8.6, 15.3, -0.4, 3, 6, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 2.5, -8.6, 15.3, -0.4, 3, 9.9, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 2.6, -8.6, 15.3, -0.4, 3, 20.7, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 2.7, -8.6, 15.3, -0.4, 3, 17.8, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 2.9, -8.6, 15.3, -0.4, 3, -11.3, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 3, -8.6, 15.3, -0.4, 3, -13, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 3.1, -8.6, 15.3, -0.4, 3, -2.1, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 3.2, -8.6, 15.3, -0.4, 3, 14.1, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 3.3, -8.6, 15.3, -0.4, 3, 25, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 3.4, -8.6, 15.3, -0.4, 3, 23.3, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 3.6, -8.6, 15.3, -0.4, 3, -5.8, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 3.7, -8.6, 15.3, -0.4, 3, -13.9, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 3.9, -8.6, 15.3, -0.4, 3, 6, 0, -28.1, -38, 50.9, 51.3, -67.4, 74.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 4.3, -8.6, 15.3, -0.4, 3, 6, 0, -28.1, -38, 50.9, 49.7, -67.4, 73.7, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.85, -1.06, -1.45, 2.63, -0.44, 0.69, -0.24, 0.68, -0.72, -0.23, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 4.5, -9.3, 15.3, -0.3, 1.6, 6.6, 0, -28.8, -37.9, 52.1, 42.2, -68, 68.5, 10.2, 0, 5, -30.5, 20.3, 22.1, 0, -5, -30.5, 8.4, 0, -0.1, 1.77, 1.77, -0.18, -0.74, 2.63, -1.04, -1.46, 2.6, -0.43, 0.65, -0.03, 0.76, -0.76, -0.03, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 4.7, -10.8, 15.2, -0.3, -1.5, 8, 0, -30.4, -37.7, 55.1, 38.7, -68.7, 55.5, 12.3, 0, 5, -34.5, 22.2, 24.3, 0, -5, -34.5, 10.2, 0, -0.1, 1.77, 1.77, -0.18, -0.71, 2.38, -1.03, -1.44, 2.57, -0.44, 0.65, 0.24, 0.72, -0.76, 0.2, 0.62, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 4.9, -12.2, 15.1, -0.2, -4.6, 9.4, 0, -31.9, -37.5, 57.6, 39.3, -69.2, 47.3, 14.1, 0, 5, -38.1, 24, 26.3, 0, -5, -38.1, 11.8, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 2.25, -1.02, -1.41, 2.54, -0.46, 0.66, 0.35, 0.66, -0.75, 0.31, 0.59, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 5.1, -12.8, 15, -0.2, -6, 10, 0, -32.5, -37.5, 58.8, 38, -69.5, 50.3, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 2.25, -1.02, -1.31, 2.58, -0.5, 0.69, 0.37, 0.63, -0.73, 0.38, 0.57, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 5.2, -12.8, 15, -0.2, -6, 10, 0, -32.6, -37.4, 58.9, 38.4, -69.4, 48.6, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 2.23, -1.02, -1.2, 2.61, -0.55, 0.72, 0.42, 0.55, -0.69, 0.47, 0.55, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 5.3, -13, 15, -0.2, -6, 10, 0, -32.7, -37.4, 59.1, 39.8, -69.1, 43.1, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 2.19, -1.02, -1.06, 2.63, -0.62, 0.78, 0.5, 0.38, -0.63, 0.6, 0.49, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 5.4, -13.2, 15, -0.2, -6, 10, 0, -32.8, -37.3, 59.2, 43.3, -68.7, 32.7, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 2.12, -1.02, -0.89, 2.65, -0.69, 0.81, 0.59, -0.01, -0.53, 0.74, 0.42, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 5.5, -14.1, 14.8, -0.2, -6, 10, 0, -32.9, -36.9, 59.5, 49.9, -68.3, 16.1, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 2.04, -1.01, -0.72, 2.64, -0.76, 0.62, 0.52, -0.58, -0.41, 0.85, 0.32, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 5.6, -17.1, 14.3, -0.2, -6, 10, 0, -33.2, -35.4, 60, 54.8, -68.4, 3.7, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.95, -1.01, -0.55, 2.6, -0.84, 0.27, 0.3, -0.91, -0.29, 0.93, 0.23, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 5.7, -21.2, 13.5, 0.1, -6, 10, 0, -33.1, -33, 59.8, 55.1, -68.5, 0.5, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.85, -1.01, -0.4, 2.55, -0.9, 0.02, 0.15, -0.99, -0.18, 0.97, 0.14, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 5.8, -25.3, 12.3, 0.5, -6, 10, 0, -32.6, -29.4, 59, 54, -68.2, 0.1, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.75, -1.01, -0.27, 2.48, -0.95, -0.12, 0.07, -0.99, -0.1, 0.99, 0.08, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 5.9, -27.7, 9.5, 0.9, -6, 10, 0, -31.7, -21, 57.4, 51.8, -67.4, 0, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.66, -1, -0.17, 2.4, -0.99, -0.2, 0.03, -0.98, -0.05, 1, 0.03, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 6, -11.5, -14.7, -1.5, -6, 10, 0, -16.4, 24.7, 57.8, 23.2, -75.6, 0, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.57, -1, -0.1, 2.32, -1.01, -0.24, 0.01, -0.97, -0.01, 1, 0.01, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 6.3, -14.9, -17.7, 0.9, -6, 10, 0, -0.8, 23.7, 37.1, 20.2, -76.2, 0.1, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.45, -1, -0.08, 2.2, -1.02, -0.26, 0, -0.97, 0, 1, 0, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 6.9, -14.7, -17.7, 1, -6, 10, -6, -0.3, 23.7, 36.1, 20, -76.2, 0.5, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.45, -1, -0.08, 2.2, -1.02, -0.26, 0, -0.97, 0, 1, 0, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 7.4, -14.7, -17.7, 1, -6, 10, 0, -0.3, 23.7, 36.1, 20, -76.2, 0.5, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.45, -1, -0.08, 2.2, -1.02, -0.26, 0, -0.97, 0, 1, 0, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 7.5, -12.3, -15.9, -0.2, -6, 10, 0, -9.6, 24.2, 48.4, 17.9, -76, 7.5, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.53, -1, -0.08, 2.28, -1.02, -0.26, 0, -0.97, 0, 1, 0, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 7.6, -11.4, -13.1, -0.5, -6, 10, 0, -18.6, 26.5, 55.2, -3.3, -76.2, 55.5, 14.9, 0, 5, -39.6, 24.7, 27.2, 0, -5, -39.6, 12.5, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.73, -1.01, -0.21, 2.47, -0.98, -0.18, 0.04, -0.98, -0.07, 1, 0.05, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 7.7, -10.4, -10.9, -0.3, -5.6, 9.8, 0, -26.3, 32.1, 57.5, -11.8, -76.8, 83.2, 14.7, 0, 5, -39.2, 24.5, 26.9, 0, -5, -39.2, 12.3, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 1.97, -1.01, -0.53, 2.62, -0.85, 0.2, 0.27, -0.94, -0.27, 0.94, 0.21, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 7.8, -8.4, -10.2, -0.6, -4.6, 9.4, 0, -30.5, 36.9, 58.4, -15, -77.3, 99, 14.1, 0, 5, -38.1, 24, 26.3, 0, -5, -38.1, 11.8, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 2.17, -1.02, -0.93, 2.66, -0.67, 0.81, 0.57, 0.12, -0.56, 0.7, 0.44, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 7.9, -7.5, -10.2, -0.7, -3.2, 8.7, 0, -31.1, 38.6, 57.7, -15.5, -77.2, 104.3, 13.3, 0, 5, -36.5, 23.2, 25.4, 0, -5, -36.5, 11.1, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 2.25, -1.02, -1.27, 2.59, -0.52, 0.7, 0.38, 0.61, -0.72, 0.41, 0.57, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 8, -7, -10.2, -0.7, -1.5, 8, 0, -30.6, 39.1, 56.3, -15.8, -77, 107, 12.3, 0, 5, -34.5, 22.2, 24.3, 0, -5, -34.5, 10.2, 0, -0.1, 1.77, 1.77, -0.18, -0.7, 2.3, -1.02, -1.42, 2.55, -0.45, 0.66, 0.31, 0.69, -0.75, 0.27, 0.6, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 8.2, -5.5, -10.2, -0.7, 1.6, 6.6, 0, -29, 39.2, 53.4, -13.8, -76.4, 124.6, 10.2, 0, 5, -30.5, 20.3, 22.1, 0, -5, -30.5, 8.4, 0, -0.1, 1.77, 1.77, -0.18, -0.73, 2.56, -1.04, -1.46, 2.6, -0.43, 0.65, 0.04, 0.76, -0.76, 0.03, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 8.4, -4.7, -10.3, -0.4, 3, 6, 0, -27, 39.2, 49.9, 2.5, -75.8, 135.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.83, -1.06, -1.45, 2.63, -0.44, 0.69, -0.23, 0.69, -0.73, -0.22, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 8.6, -4.6, -10.3, 0, 3, 6, 0, -25.7, 39.4, 47.3, 8.3, -75.7, 135.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 9.1, -4.8, -10.3, -0.2, 3, 6, 0, -26.1, 39.2, 48.3, 2.7, -75.7, 135.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.83, -1.06, -1.46, 2.63, -0.43, 0.69, -0.22, 0.69, -0.72, -0.21, 0.66, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 9.3, -4.6, -10.3, 0, 3, 6, 0, -25.7, 39.4, 47.3, 8.3, -75.7, 135.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 9.5, -4.6, -10.3, 0, 9.1, 6, 0, -25.6, 39.4, 47.2, 8.4, -75.7, 135.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 9.7, -4.6, -10.3, 0, -3.1, 6, 0, -25.6, 39.4, 47.2, 8.4, -75.7, 135.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 9.8, -4.6, -10.3, 0, -3.1, 6, 0, -25.6, 39.4, 47.2, 8.4, -75.7, 135.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 10, -4.6, -10.3, 0, 9.1, 6, 0, -25.6, 39.4, 47.2, 8.4, -75.7, 135.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 10.2, -4.6, -10.3, 0, 3, 6, 0, -25.6, 39.4, 47.2, 8.4, -75.7, 135.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.77, 2.88, -1.06, -1.45, 2.64, -0.44, 0.7, -0.26, 0.66, -0.71, -0.26, 0.65, -0.45, 3.04, -1.8, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 10.7, -4, -10.1, 0.1, 2.9, 5.9, 0, -25.1, 39.4, 45.9, 5.5, -75.7, 135.2, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.1, 1.77, 1.77, -0.18, -0.78, 2.86, -1.04, -1.46, 2.63, -0.43, 0.69, -0.26, 0.67, -0.72, -0.25, 0.65, -0.46, 3.02, -1.78, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 10.9, -0.2, -9.3, -0.7, 2.1, 4.9, 0, -26.6, 37, 48.3, -17.5, -76.2, 135.3, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.08, 1.77, 1.76, -0.17, -0.82, 2.75, -0.93, -1.56, 2.6, -0.34, 0.64, -0.19, 0.75, -0.77, -0.15, 0.62, -0.5, 2.9, -1.67, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 11, 2.4, -8.5, -1.7, 1.5, 4.2, 0, -29.3, 34.4, 53, -31.1, -77.8, 131.9, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.07, 1.78, 1.75, -0.16, -0.86, 2.66, -0.85, -1.63, 2.59, -0.29, 0.59, -0.09, 0.8, -0.81, -0.07, 0.59, -0.54, 2.82, -1.59, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 11.1, 5.4, -6.6, -2.5, 0.8, 3.4, 0, -30.8, 28.6, 55.7, -36.2, -79.1, 122.8, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.06, 1.78, 1.75, -0.14, -0.9, 2.56, -0.76, -1.7, 2.61, -0.25, 0.53, 0.08, 0.84, -0.85, 0.05, 0.53, -0.58, 2.72, -1.5, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 11.2, -6.1, 14.5, -1, 0.2, 2.6, 0, -28.7, -30.1, 48.2, -4.8, -75.1, 105.2, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.04, 1.79, 1.74, -0.14, -0.94, 2.46, -0.66, -1.77, 2.65, -0.24, 0.49, 0.36, 0.8, -0.87, 0.2, 0.45, -0.62, 2.62, -1.4, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 11.3, -3.5, 14.8, -0.7, -0.5, 1.8, 0, -24.9, -33.5, 43.8, -11.6, -76.2, 101.2, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.03, 1.79, 1.74, -0.12, -0.98, 2.36, -0.57, -1.81, 2.71, -0.25, 0.49, 0.64, 0.59, -0.87, 0.36, 0.34, -0.66, 2.52, -1.31, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 11.4, -2.5, 16.9, -0.5, -1.1, 1.1, 0, -29.2, -23.5, 36.7, -13.8, -76.9, 95.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.02, 1.79, 1.73, -0.12, -1.01, 2.27, -0.49, -1.81, 2.76, -0.28, 0.55, 0.77, 0.33, -0.83, 0.51, 0.22, -0.7, 2.44, -1.23, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 11.5, -2.5, 19.7, -0.7, -1.6, 0.5, 0, -30.2, -20.3, 28.9, -13.2, -76.9, 88.4, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, -0.01, 1.8, 1.72, -0.11, -1.04, 2.2, -0.42, -1.79, 2.79, -0.32, 0.62, 0.77, 0.14, -0.78, 0.61, 0.11, -0.72, 2.36, -1.16, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 11.6, -2.5, 21.4, -0.7, -1.9, 0.1, 0, -29.1, -19.5, 22, -12.6, -76.8, 83.7, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, 0, 1.8, 1.72, -0.1, -1.06, 2.16, -0.38, -1.77, 2.8, -0.34, 0.67, 0.74, 0.04, -0.74, 0.67, 0.04, -0.74, 2.32, -1.12, -0.63, 0, 0.78, 0, 1, 0 },
+		{ 12, -2.5, 22.1, -0.5, -2, 0, 0, -24.3, -19.4, 11.7, -12.1, -76.8, 82.1, 9.2, 0, 5, -28.5, 19.3, 21, 0, -5, -28.5, 7.4, 0, 0, 1.8, 1.72, -0.1, -1.07, 2.14, -0.36, -1.76, 2.8, -0.35, 0.69, 0.72, 0.02, -0.72, 0.69, 0.01, -0.75, 2.3, -1.1, -0.63, 0, 0.78, 0, 1, 0 },
+	} },
+	aesir = { every = 12, tools = {  }, keys = {
+		{ 0, -1.1, 0.1, -0.8, 0, 0, 0, 8.7, -14.3, 0.1, 14.8, -45.9, 59.7, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 0.6, -1.1, 0.7, -0.8, 0, 0, 0, 8.5, -15.5, 0.1, 15.7, -46.1, 58.6, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 0.8, -1.1, 0.9, -0.8, -4.9, -9.3, -1, 8.4, -15.9, 0.1, 16, -46.2, 58.3, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 1.1, -1.1, 1.2, -0.8, -17.6, -33.3, -3.7, 8.4, -16.4, 0.1, 16.4, -46.3, 57.7, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 1.4, -1.1, 1.4, -0.8, -19, -36, -4, 8.3, -17, 0.1, 16.8, -46.4, 57.3, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 3.9, -1.1, 1.8, -0.7, -19, -36, -4, 8.2, -18, 0.1, 17.5, -46.5, 56.4, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 4, -1, 1.8, -0.7, -19, -31.1, -4, 8.2, -17.8, 0.1, 17.4, -46.5, 56.5, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 4.1, -1, 1.7, -0.7, -19, -22, -4, 8.2, -17.7, 0.1, 17.4, -46.5, 56.6, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 4.2, -1, 1.7, -0.8, -19, -26.1, -4, 8.3, -17.6, 0.1, 17.3, -46.5, 56.7, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 4.4, -1, 1.6, -0.8, -19, -45.9, -4, 8.3, -17.3, 0.1, 17.1, -46.4, 57, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 4.5, -1, 1.5, -0.8, -19, -50, -4, 8.3, -17.2, 0.1, 17, -46.4, 57.1, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 4.6, -1, 1.4, -0.8, -19, -45.9, -4, 8.3, -17, 0.1, 16.8, -46.4, 57.3, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 4.8, -1, 1.3, -0.8, -19, -26.1, -4, 8.3, -16.6, 0.1, 16.6, -46.3, 57.6, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 4.9, -1, 1.2, -0.8, -19, -22, -4, 8.4, -16.5, 0.1, 16.5, -46.3, 57.7, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 5, -1, 1.1, -0.8, -19, -31.1, -4, 8.4, -16.3, 0.1, 16.3, -46.3, 57.9, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 5.1, -1, 1, -0.8, -19, -36, -4, 8.4, -16.1, 0.1, 16.2, -46.2, 58.1, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 9.4, -1.1, -1.8, -0.9, -18.5, -36, -4, 9.3, -10.8, 0.1, 11.9, -45.3, 63.1, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 9.5, -1.1, -1.7, -0.9, -12, -36, -4, 9.3, -10.9, 0.1, 11.9, -45.3, 63.1, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 9.6, -1.1, -1.7, -0.9, -10.7, -36, -4, 9.3, -10.9, 0.1, 12, -45.3, 63, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 9.9, -1.1, -1.6, -0.9, -27.3, -36, -4, 9.3, -11.1, 0.1, 12.1, -45.4, 62.8, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 10, -1.1, -1.6, -0.9, -26, -36, -4, 9.2, -11.2, 0.1, 12.2, -45.4, 62.7, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 10.1, -1.1, -1.5, -0.9, -19.5, -36, -4, 9.2, -11.3, 0.1, 12.3, -45.4, 62.7, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 11, -1.1, -0.9, -0.8, -19, -36, -4, 9, -12.4, 0.1, 13.3, -45.6, 61.5, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 11.2, -1.1, -0.7, -0.8, -14.1, -26.7, -3, 8.9, -12.8, 0.1, 13.6, -45.7, 61.2, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 11.5, -1.1, -0.4, -0.8, -1.4, -2.7, -0.3, 8.8, -13.3, 0.1, 14, -45.8, 60.7, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 11.8, -1.1, -0.1, -0.8, 0, 0, 0, 8.7, -13.9, 0.1, 14.5, -45.9, 60.1, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+		{ 12, -1.1, 0.1, -0.8, 0, 0, 0, 8.7, -14.3, 0.1, 14.8, -45.9, 59.7, 7.3, 0, 4, -19.7, 12.4, 13.6, 0, -4, -19.7, 6.1, 0, 0, 1.62, 2.24, -0.12, -0.62, 2.95, -1.15 },
+	} },
+	lift = { every = 7.2, tools = { "lift_ticket", "ticket_board" }, keys = {
+		{ 0, -3, 0, 0, 0, 0, 0, 11.3, 12.4, 64.9, 28.3, -23.5, 28.8, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.2, 2.75, -1.1, -0.95, 2.55, -1.2, 1.2, 2.57, -1.1, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 0.3, -3, -0.1, 0, 0, 0, 0, 11.3, 12.4, 64.8, 28.3, -23.5, 28.8, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.2, 2.75, -1.1, -0.95, 2.55, -1.2, 1.2, 2.57, -1.1, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 0.4, -3, -0.1, 0, 0, 0, 0, 11, 15.1, 66.4, 28.3, -23.5, 28.8, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.15, 2.77, -1.11, -0.95, 2.55, -1.2, 1.15, 2.59, -1.11, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 0.5, -2.9, -0.1, 0, 0, 0, 0, 11.4, 22.1, 69.4, 28.4, -23.5, 28.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.01, 2.82, -1.14, -0.95, 2.55, -1.2, 1.01, 2.64, -1.14, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 0.7, -4, 5.1, 0.4, -1.4, 7.7, 0, 15.5, 37.3, 76.4, 40.6, -27, 11.9, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 0.57, 2.98, -1.25, -0.95, 2.55, -1.2, 0.57, 2.8, -1.25, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 0.9, -6.9, 10.3, 1.1, -3.6, 19.7, 0, 35.6, 47.6, 65.4, 50.1, -30.7, 1.1, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 0.07, 3.16, -1.36, -0.95, 2.55, -1.2, 0.07, 2.98, -1.36, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 1, -7.6, 11.4, 1.3, -4, 22, 0, 50, 50.4, 49.3, 51.3, -31.5, 0.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, -0.13, 3.23, -1.41, -0.95, 2.55, -1.2, -0.13, 3.05, -1.41, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 1.1, -8, 12, 1.4, -4, 22, 0, 63.9, 51.9, 29.9, 51.8, -32, 0.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, -0.27, 3.28, -1.44, -0.95, 2.55, -1.2, -0.27, 3.1, -1.44, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 1.3, -7.9, 11.8, 1.4, -4, 22, 0, 75.3, 52.4, 11.1, 51.7, -31.9, 0.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, -0.32, 3.3, -1.45, -0.95, 2.55, -1.2, -0.32, 3.12, -1.45, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 1.4, -7.8, 11.7, 1.3, -4, 22, 0, 77.1, 52.4, 7.8, 51.6, -31.8, 0.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, -0.32, 3.3, -1.45, -0.95, 2.55, -1.2, -0.42, 3.48, -1.95, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 1.6, -7.7, 11.5, 1.4, -3.6, 19.7, 0, 79.3, 52.4, 3.6, 51.5, -31.6, 0.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, -0.32, 3.3, -1.45, -0.95, 2.55, -1.2, -0.42, 3.48, -1.95, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 1.7, -7.1, 10.5, 1.3, -2.6, 14.3, 0, 79.4, 51.8, 1.9, 50.8, -30.9, 0.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, -0.28, 3.29, -1.46, -0.95, 2.55, -1.2, -0.38, 3.47, -1.96, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 1.9, -4.1, 5.6, 0.3, -0.4, 2.3, 0, 76, 47, 0.5, 47.3, -27.3, 0, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, -0.02, 3.25, -1.49, -0.95, 2.55, -1.2, -0.12, 3.43, -1.99, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 2.3, -2.3, -1, -0.2, -0.2, -0.6, 0, 66.1, 27.5, 7.6, 28.3, -22.8, 27.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 0.7, 3.12, -1.58, -0.95, 2.55, -1.2, 0.6, 3.31, -2.08, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 2.4, -3.6, -2, -0.1, -0.7, -2.1, 0, 63.2, 24.5, 13.9, 22.8, -22.3, 37.5, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 0.81, 3.11, -1.59, -0.95, 2.55, -1.2, 0.71, 3.29, -2.09, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 2.7, -6.8, -4.1, 0, -2, -6, 0, 57.9, 25.2, 28.2, 14, -21.3, 53.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 0.85, 3.1, -1.6, -0.95, 2.55, -1.2, 0.75, 3.28, -2.1, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 3.9, -5.8, -2.7, 0, -1.3, -3.9, 0, 57, 23.9, 27.7, 17.8, -22.1, 47.5, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 0.85, 3.1, -1.6, -0.95, 2.55, -1.2, 0.75, 3.28, -2.1, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 4, -4.7, -1.6, 0.1, -0.7, -2.1, 0, 57.3, 22.9, 25.4, 21.5, -22.7, 41.1, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 0.85, 3.1, -1.6, -0.95, 2.55, -1.2, 0.75, 3.28, -2.1, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 4.1, -3.4, -1.4, 0.1, -0.2, -0.6, 0, 55.1, 21.7, 30.6, 24.2, -22.7, 35.5, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 0.88, 3.16, -1.58, -0.95, 2.55, -1.2, 0.88, 2.98, -1.58, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 4.3, -2.7, -1.2, 0, 0, 0, 0, 46.2, 16.1, 68.5, 26.2, -22.7, 31.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.07, 3.53, -1.44, -0.95, 2.55, -1.2, 1.07, 3.35, -1.44, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 4.5, -3, -0.3, 0, 7, -5.6, 0, 57.6, 6.8, 85, 27.8, -23.4, 29.5, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.29, 3.98, -1.28, -0.95, 2.55, -1.2, 1.29, 3.8, -1.28, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 4.6, -3, 0, 0, 13, -10.4, 0, 65.7, 2.9, 84.3, 28.3, -23.5, 29, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.37, 4.14, -1.22, -0.95, 2.55, -1.2, 1.37, 3.96, -1.22, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 4.7, -3, 0, 0, 17.9, -14.3, 0, 69.3, 1.3, 83, 28.4, -23.6, 28.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.4, 4.2, -1.2, -0.95, 2.55, -1.2, 1.4, 4.02, -1.2, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 5.6, -3, 0, 0, 20, -16, 0, 69.4, 1.3, 82.9, 28.4, -23.5, 28.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.4, 4.2, -1.2, -0.95, 2.55, -1.2, 1.4, 4.02, -1.2, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 5.8, -3, 0, 0, 13, -10.4, 0, 69.4, 1.3, 82.9, 28.4, -23.5, 28.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.4, 4.2, -1.2, -0.95, 2.55, -1.2, 1.4, 4.02, -1.2, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 5.9, -3, -0.1, 0, 7, -5.6, 0, 66.5, 1.7, 84.8, 28.3, -23.5, 28.8, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.39, 4.16, -1.2, -0.95, 2.55, -1.2, 1.39, 3.98, -1.2, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 6.1, -2.9, -0.3, 0, 0, 0, 0, 47.8, 4, 94.7, 27.9, -23.3, 29.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.36, 3.89, -1.18, -0.95, 2.55, -1.2, 1.36, 3.71, -1.18, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 6.5, -3.1, 0, 0, 0, 0, 0, 10.9, 9.9, 85.9, 28.4, -23.6, 28.8, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.24, 3.06, -1.12, -0.95, 2.55, -1.2, 1.24, 2.88, -1.12, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 6.7, -3.1, 0.2, 0, 0, 0, 0, 10.1, 11.9, 69.1, 28.8, -23.7, 28.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.21, 2.79, -1.1, -0.95, 2.55, -1.2, 1.21, 2.61, -1.1, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 7, -3, 0, 0, 0, 0, 0, 11.2, 12.4, 64.9, 28.4, -23.5, 28.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.2, 2.75, -1.1, -0.95, 2.55, -1.2, 1.2, 2.57, -1.1, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+		{ 7.2, -3, 0, 0, 0, 0, 0, 11.3, 12.4, 64.9, 28.4, -23.5, 28.8, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.2, 2.75, -1.1, -0.95, 2.55, -1.2, 1.2, 2.57, -1.1, 1, 0, 0, 0, 1, 0, -0.95, 2.57, -1.32, 0.99, 0, 0.14, 0.02, 0.99, -0.14 },
+	} },
+	wash = { every = 6.75, tools = { "scrub_brush", "suds_pail" }, keys = {
+		{ 0, -8.6, -6.3, 4.9, -14, 16, 0, 38.3, 86.9, 59.2, 37.8, -31.4, 0.1, 4.2, 0, 6, -37.5, 33.4, 35.7, 0, -5, -37.5, 1.8, 0, 0, -0.34, 3.03, -0.7, -0.76, 2.07, -1.19, -0.54, 2.57, -0.93, 0.93, -0.33, -0.17, 0.37, 0.83, 0.42, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 0.1, -11.4, -7, 5, -12.8, 16, 0, 40.2, 87.2, 56.3, 40.7, -28.3, 0.3, 2.6, 0, 6, -36.7, 34, 36, 0, -5, -40, 4, 0, -0.03, -0.35, 2.98, -0.77, -0.77, 2.04, -1.29, -0.55, 2.53, -1.02, 0.93, -0.32, -0.17, 0.36, 0.82, 0.45, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 0.2, -17.6, -8.2, 5.1, -10.1, 16, 0, 45.9, 87.1, 47.8, 47.6, -22.5, 0.5, -0.9, 0, 6, -34.3, 35.2, 36.3, 0, -5, -44.6, 8.3, 0, -0.1, -0.4, 2.88, -0.93, -0.8, 1.97, -1.52, -0.59, 2.45, -1.21, 0.94, -0.29, -0.19, 0.35, 0.79, 0.51, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 0.3, -17.1, -8.2, 5, -10.3, 16, 0, 45.7, 87.2, 47.9, 47.1, -22.8, 0.1, -0.6, 0, 6, -34.5, 35.1, 36.3, 0, -5, -44.3, 8, 0, -0.09, -0.4, 2.89, -0.92, -0.8, 1.98, -1.5, -0.59, 2.45, -1.2, 0.94, -0.29, -0.19, 0.35, 0.79, 0.5, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 0.6, -2.5, -4.6, 4.1, -16.9, 16, 0, 35.4, 85.5, 64.1, 31.7, -39.8, 0, 7.6, 0, 6, -39.1, 31.5, 34.2, 0, -5, -30.3, -3.8, 0, 0.07, -0.29, 3.12, -0.56, -0.73, 2.14, -0.95, -0.5, 2.65, -0.75, 0.93, -0.35, -0.14, 0.38, 0.86, 0.34, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 0.7, -0.5, -3.9, 3.8, -18, 16, 0, 34.8, 84.8, 65.3, 29.9, -43.1, 0, 8.7, 0, 6, -39.5, 30.8, 33.3, 0, -5, -27.2, -6.1, 0, 0.1, -0.28, 3.15, -0.51, -0.72, 2.16, -0.88, -0.49, 2.68, -0.69, 0.92, -0.36, -0.13, 0.38, 0.87, 0.32, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 0.8, -1.7, -4.3, 4, -17.3, 16, 0, 35.1, 85.3, 64.8, 30.9, -41.1, 0.2, 8, 0, 6, -39.3, 31.3, 33.9, 0, -5, -29.2, -4.7, 0, 0.08, -0.29, 3.14, -0.54, -0.72, 2.14, -0.92, -0.5, 2.66, -0.72, 0.92, -0.36, -0.14, 0.38, 0.86, 0.33, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 1.1, -16.4, -8, 5.1, -10.7, 16, 0, 44.6, 87.2, 49.6, 46.2, -23.6, 0.4, -0.2, 0, 6, -34.8, 35, 36.3, 0, -5, -43.8, 7.5, 0, -0.08, -0.39, 2.9, -0.9, -0.79, 1.99, -1.47, -0.58, 2.46, -1.17, 0.94, -0.3, -0.19, 0.35, 0.79, 0.5, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 1.2, -17.9, -8.3, 5, -10, 16, 0, 46.5, 87.1, 46.8, 48, -22.2, 0.2, -1.1, 0, 6, -34.2, 35.3, 36.3, 0, -5, -44.8, 8.5, 0, -0.1, -0.4, 2.88, -0.94, -0.8, 1.97, -1.53, -0.59, 2.44, -1.22, 0.94, -0.29, -0.19, 0.35, 0.79, 0.51, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 1.3, -15.4, -7.9, 5, -11.1, 16, 0, 44, 87.3, 50.4, 45.1, -24.3, 0, 0.4, 0, 6, -35.2, 34.8, 36.3, 0, -5, -43.1, 6.8, 0, -0.07, -0.38, 2.92, -0.87, -0.79, 2, -1.43, -0.58, 2.48, -1.14, 0.94, -0.3, -0.18, 0.35, 0.8, 0.49, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 1.5, -4.6, -5.3, 4.4, -15.9, 16, 0, 36.3, 86.2, 62.7, 33.7, -36.7, 0, 6.4, 0, 6, -38.6, 32.2, 34.9, 0, -5, -33.1, -1.7, 0, 0.05, -0.31, 3.09, -0.61, -0.74, 2.11, -1.03, -0.51, 2.62, -0.81, 0.93, -0.34, -0.15, 0.37, 0.85, 0.37, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 1.6, -1.1, -4.1, 3.9, -17.7, 16, 0, 35, 85.1, 65, 30.4, -42, 0, 8.3, 0, 6, -39.4, 31, 33.6, 0, -5, -28.2, -5.4, 0, 0.09, -0.28, 3.15, -0.53, -0.72, 2.15, -0.9, -0.49, 2.67, -0.71, 0.92, -0.36, -0.13, 0.38, 0.87, 0.32, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 1.7, -0.7, -4, 3.8, -17.9, 16, 0, 34.8, 84.9, 65.2, 30, -42.7, 0.1, 8.6, 0, 6, -39.4, 30.9, 33.4, 0, -5, -27.5, -5.9, 0, 0.1, -0.28, 3.15, -0.52, -0.72, 2.15, -0.89, -0.49, 2.68, -0.69, 0.92, -0.36, -0.13, 0.38, 0.87, 0.32, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 1.8, -3.5, -4.9, 4.4, -16.5, 16, 0, 35.6, 85.8, 63.8, 32.5, -38.4, 0.3, 7, 0, 6, -38.9, 31.9, 34.5, 0, -5, -31.7, -2.8, 0, 0.06, -0.3, 3.11, -0.58, -0.73, 2.13, -0.99, -0.51, 2.64, -0.78, 0.93, -0.35, -0.15, 0.38, 0.85, 0.36, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 2, -14.3, -7.5, 5.1, -11.5, 16, 0, 42.5, 87.3, 52.8, 43.7, -25.5, 0.5, 1, 0, 6, -35.7, 34.6, 36.2, 0, -5, -42.3, 6, 0, -0.06, -0.38, 2.94, -0.84, -0.78, 2.01, -1.39, -0.57, 2.49, -1.11, 0.93, -0.31, -0.18, 0.35, 0.8, 0.48, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 2.1, -17.6, -8.2, 5.1, -10.1, 16, 0, 46.1, 87.1, 47.5, 47.7, -22.4, 0.4, -0.9, 0, 6, -34.3, 35.2, 36.3, 0, -5, -44.6, 8.3, 0, -0.1, -0.4, 2.88, -0.93, -0.8, 1.97, -1.52, -0.59, 2.45, -1.21, 0.94, -0.29, -0.19, 0.35, 0.79, 0.51, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 2.2, -17.1, -8.2, 5, -10.3, 16, 0, 45.7, 87.2, 47.9, 47.1, -22.8, 0.1, -0.6, 0, 6, -34.5, 35.1, 36.3, 0, -5, -44.3, 8, 0, -0.09, -0.4, 2.89, -0.92, -0.8, 1.98, -1.5, -0.59, 2.45, -1.2, 0.94, -0.29, -0.19, 0.35, 0.79, 0.5, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 2.5, -2.5, -4.6, 4.1, -16.9, 16, 0, 35.4, 85.5, 64.1, 31.7, -39.8, 0, 7.6, 0, 6, -39.1, 31.5, 34.2, 0, -5, -30.3, -3.8, 0, 0.07, -0.29, 3.12, -0.56, -0.73, 2.14, -0.95, -0.5, 2.65, -0.75, 0.93, -0.35, -0.14, 0.38, 0.86, 0.34, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 2.6, -0.5, -3.9, 3.8, -18, 16, 0, 34.8, 84.8, 65.3, 29.9, -43.1, 0, 8.7, 0, 6, -39.5, 30.8, 33.3, 0, -5, -27.2, -6.1, 0, 0.1, -0.28, 3.15, -0.51, -0.72, 2.16, -0.88, -0.49, 2.68, -0.69, 0.92, -0.36, -0.13, 0.38, 0.87, 0.32, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 2.7, -1.7, -4.3, 4, -17.3, 16, 0, 35.1, 85.3, 64.8, 30.9, -41.1, 0.2, 8, 0, 6, -39.3, 31.3, 33.9, 0, -5, -29.2, -4.7, 0, 0.08, -0.29, 3.14, -0.54, -0.72, 2.14, -0.92, -0.5, 2.66, -0.72, 0.92, -0.36, -0.14, 0.38, 0.86, 0.33, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 3, -16.4, -8, 5.1, -10.7, 16, 0, 44.6, 87.2, 49.6, 46.2, -23.6, 0.4, -0.2, 0, 6, -34.8, 35, 36.3, 0, -5, -43.8, 7.5, 0, -0.08, -0.39, 2.9, -0.9, -0.79, 1.99, -1.47, -0.58, 2.46, -1.17, 0.94, -0.3, -0.19, 0.35, 0.79, 0.5, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 3.1, -17.9, -8.3, 5, -10, 16, 0, 46.5, 87.1, 46.8, 48, -22.2, 0.2, -1.1, 0, 6, -34.2, 35.3, 36.3, 0, -5, -44.8, 8.5, 0, -0.1, -0.4, 2.88, -0.94, -0.8, 1.97, -1.53, -0.59, 2.44, -1.22, 0.94, -0.29, -0.19, 0.35, 0.79, 0.51, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 3.2, -15.4, -7.9, 5, -11.1, 16, 0, 44, 87.3, 50.4, 45.1, -24.3, 0, 0.4, 0, 6, -35.2, 34.8, 36.3, 0, -5, -43.1, 6.8, 0, -0.07, -0.38, 2.92, -0.87, -0.79, 2, -1.43, -0.58, 2.48, -1.14, 0.94, -0.3, -0.18, 0.35, 0.8, 0.49, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 3.4, -4.6, -5.3, 4.4, -15.9, 16, 0, 36.3, 86.2, 62.7, 33.7, -36.7, 0, 6.4, 0, 6, -38.6, 32.2, 34.9, 0, -5, -33.1, -1.7, 0, 0.05, -0.31, 3.09, -0.61, -0.74, 2.11, -1.03, -0.51, 2.62, -0.81, 0.93, -0.34, -0.15, 0.37, 0.85, 0.37, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 3.5, -1.1, -4.1, 3.9, -17.7, 16, 0, 35, 85.1, 65, 30.4, -42, 0, 8.3, 0, 6, -39.4, 31, 33.6, 0, -5, -28.2, -5.4, 0, 0.09, -0.28, 3.15, -0.53, -0.72, 2.15, -0.9, -0.49, 2.67, -0.71, 0.92, -0.36, -0.13, 0.38, 0.87, 0.32, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 3.6, -0.7, -4, 3.8, -17.9, 16, 0, 34.8, 84.9, 65.2, 30, -42.7, 0.1, 8.6, 0, 6, -39.4, 30.9, 33.4, 0, -5, -27.5, -5.9, 0, 0.1, -0.28, 3.15, -0.52, -0.72, 2.15, -0.89, -0.49, 2.68, -0.69, 0.92, -0.36, -0.13, 0.38, 0.87, 0.32, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 3.7, -3.5, -4.9, 4.4, -16.5, 16, 0, 35.6, 85.8, 63.8, 32.5, -38.4, 0.3, 7, 0, 6, -38.9, 31.9, 34.5, 0, -5, -31.7, -2.8, 0, 0.06, -0.3, 3.11, -0.58, -0.73, 2.13, -0.99, -0.51, 2.64, -0.78, 0.93, -0.35, -0.15, 0.38, 0.85, 0.36, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 3.9, -14.3, -7.5, 5.1, -11.5, 16, 0, 42.5, 87.3, 52.8, 43.7, -25.5, 0.5, 1, 0, 6, -35.7, 34.6, 36.2, 0, -5, -42.3, 6, 0, -0.06, -0.38, 2.94, -0.84, -0.78, 2.01, -1.39, -0.57, 2.49, -1.11, 0.93, -0.31, -0.18, 0.35, 0.8, 0.48, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 4, -17.6, -8.2, 5.1, -10.1, 16, 0, 46.1, 87.1, 47.5, 47.7, -22.4, 0.4, -0.9, 0, 6, -34.3, 35.2, 36.3, 0, -5, -44.6, 8.3, 0, -0.1, -0.4, 2.88, -0.93, -0.8, 1.97, -1.52, -0.59, 2.45, -1.21, 0.94, -0.29, -0.19, 0.35, 0.79, 0.51, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 4.1, -17.1, -8.2, 5, -10.3, 16, 0, 45.7, 87.2, 47.9, 47.1, -22.8, 0.1, -0.6, 0, 6, -34.5, 35.1, 36.3, 0, -5, -44.3, 8, 0, -0.09, -0.4, 2.89, -0.92, -0.8, 1.98, -1.5, -0.59, 2.45, -1.2, 0.94, -0.29, -0.19, 0.35, 0.79, 0.5, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 4.4, -2.5, -4.6, 4.1, -16.9, 16, 0, 35.4, 85.5, 64.1, 31.7, -39.8, 0, 7.6, 0, 6, -39.1, 31.5, 34.2, 0, -5, -30.3, -3.8, 0, 0.07, -0.29, 3.12, -0.56, -0.73, 2.14, -0.95, -0.5, 2.65, -0.75, 0.93, -0.35, -0.14, 0.38, 0.86, 0.34, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 4.5, -0.5, -3.9, 3.8, -18, 16, 0, 34.8, 84.8, 65.3, 29.9, -43.1, 0, 8.7, 0, 6, -39.5, 30.8, 33.3, 0, -5, -27.2, -6.1, 0, 0.1, -0.28, 3.15, -0.51, -0.72, 2.16, -0.88, -0.49, 2.68, -0.69, 0.92, -0.36, -0.13, 0.38, 0.87, 0.32, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 4.6, -3.4, -4.8, 4.3, -16.5, 16, 0, 35.6, 85.8, 63.9, 32.4, -38.5, 0.3, 7.1, 0, 6, -38.9, 31.8, 34.5, 0, -5, -31.5, -2.9, 0, 0.06, -0.3, 3.11, -0.58, -0.73, 2.13, -0.99, -0.51, 2.64, -0.77, 0.93, -0.35, -0.14, 0.38, 0.86, 0.36, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 4.7, -7.9, -6.1, 4.9, -14.3, 16, 0, 37.7, 86.8, 60.2, 36.9, -32.3, 0.4, 4.6, 0, 6, -37.8, 33.2, 35.6, 0, -5, -36.8, 1.3, 0, 0.01, -0.33, 3.04, -0.69, -0.75, 2.08, -1.16, -0.53, 2.58, -0.91, 0.93, -0.33, -0.16, 0.37, 0.83, 0.41, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 5.1, -7.4, -7.3, 5.3, -18, 19.9, 0, 40.5, 86.1, 56.1, 37.3, -30.4, 0.1, 4.2, 0, 6, -37.5, 33.4, 35.7, 0, -5, -37.5, 1.8, 0, 0, -0.35, 3.04, -0.71, -0.76, 2.08, -1.19, -0.55, 2.58, -0.94, 0.93, -0.33, -0.16, 0.36, 0.83, 0.42, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 5.3, -6.1, -8.2, 5.7, -21.8, 22.5, 0, 42.9, 85.4, 52.5, 36.7, -29.3, 0.1, 4.2, 0, 6, -37.5, 33.4, 35.7, 0, -5, -37.5, 1.8, 0, 0, -0.36, 3.05, -0.73, -0.77, 2.08, -1.2, -0.55, 2.59, -0.95, 0.93, -0.32, -0.16, 0.36, 0.84, 0.41, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 5.9, -6, -8.3, 5.7, -22, 8.2, 0, 43.1, 85.4, 52.2, 36.6, -29.2, 0.1, 4.2, 0, 6, -37.5, 33.4, 35.7, 0, -5, -37.5, 1.8, 0, 0, -0.36, 3.05, -0.73, -0.77, 2.08, -1.2, -0.56, 2.59, -0.95, 0.93, -0.32, -0.16, 0.36, 0.84, 0.41, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 6.2, -6.1, -8.2, 5.7, -21.8, 11.7, 0, 43, 85.4, 52.4, 36.7, -29.3, 0.1, 4.2, 0, 6, -37.5, 33.4, 35.7, 0, -5, -37.5, 1.8, 0, 0, -0.36, 3.05, -0.73, -0.77, 2.08, -1.2, -0.55, 2.59, -0.95, 0.93, -0.32, -0.16, 0.36, 0.84, 0.41, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 6.5, -8.1, -6.8, 5, -15.7, 17, 0, 39.3, 86.6, 57.7, 37.5, -31, 0.1, 4.2, 0, 6, -37.5, 33.4, 35.7, 0, -5, -37.5, 1.8, 0, 0, -0.34, 3.03, -0.71, -0.76, 2.07, -1.19, -0.54, 2.57, -0.94, 0.93, -0.33, -0.16, 0.37, 0.83, 0.42, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+		{ 6.8, -8.6, -6.4, 4.9, -14, 16, 0, 38.3, 86.9, 59.2, 37.8, -31.4, 0.1, 4.2, 0, 6, -37.5, 33.4, 35.7, 0, -5, -37.5, 1.8, 0, 0, -0.34, 3.03, -0.7, -0.76, 2.07, -1.19, -0.54, 2.57, -0.93, 0.93, -0.33, -0.17, 0.37, 0.83, 0.42, 1.75, 0, -0.5, 1, 0, 0, 0, 1, 0 },
+	} },
+	bell = { every = 9, tools = { "hand_bell" }, keys = {
+		{ 0, -2, -0.1, 0.1, 0, -4, 0, 18.9, -7.2, 43.2, 6.9, 3.2, 19.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.6, -0.95, -1.6, 2.2, -0.45, 1.7, 2.6, -0.95, 1, 0, 0, 0, 1, 0 },
+		{ 0.2, -1.9, -0.3, 0, 0.2, -3.6, 0, 17.7, -6.5, 47.9, 6.9, 3.4, 19.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.69, 2.64, -0.96, -1.6, 2.2, -0.45, 1.69, 2.64, -0.96, 1, 0, 0, 0, 1, 0.01 },
+		{ 0.4, -1.9, -2, 0, 1.3, -0.8, 0, 16.6, -2.2, 67.8, 4.3, 5.4, 22.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.65, 2.92, -1.03, -1.6, 2.2, -0.45, 1.65, 2.92, -1.03, 1, 0, 0, 0, 1, 0.07 },
+		{ 0.7, -2, -4.9, 0, 3.4, 4.4, 0, 33.7, 4.9, 80.1, 0.7, 9.2, 26, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.57, 3.44, -1.16, -1.6, 2.2, -0.45, 1.57, 3.44, -1.16, 1, 0, 0, 0, 0.98, 0.18 },
+		{ 0.8, -2, -5.6, 0, 3.8, 5.6, 0, 39.9, 6.3, 78.8, -0.1, 10.2, 26.9, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.56, 3.56, -1.19, -1.6, 2.2, -0.45, 1.56, 3.56, -1.19, 1, 0, 0, 0, 0.98, 0.2 },
+		{ 0.9, -2, -5.9, 0, 4, 6, 0, 42.5, 6.8, 77.7, -0.5, 10.7, 27.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.55, 3.6, -1.2, -1.6, 2.2, -0.45, 1.55, 3.6, -1.2, 1, 0, 0, 0, 0.98, 0.21 },
+		{ 1, -2, -6, 0, 4, 6, 0, 43.8, 5.6, 76.4, -0.6, 10.7, 27.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.58, 3.61, -1.2, -1.6, 2.2, -0.45, 1.58, 3.61, -1.2, 1, 0.1, 0, -0.1, 0.97, 0.21 },
+		{ 1.1, -2, -5.9, 0, 4, 6, 0, 48.6, 1, 71.6, -0.5, 10.6, 27.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.68, 3.65, -1.2, -1.6, 2.2, -0.45, 1.68, 3.65, -1.2, 0.9, 0.44, 0, -0.43, 0.88, 0.21 },
+		{ 1.2, -2, -5.9, 0, 4, 6, 0, 51.2, -1.1, 68.5, -0.5, 10.6, 27.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.73, 3.67, -1.2, -1.6, 2.2, -0.45, 1.73, 3.67, -1.2, 0.81, 0.59, 0, -0.57, 0.79, 0.21 },
+		{ 1.3, -1.9, -6.1, 0, 4, 6, 0, 46.3, 3.6, 73.6, -0.8, 11, 27.6, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.62, 3.63, -1.2, -1.6, 2.2, -0.45, 1.63, 3.63, -1.2, 0.97, 0.26, 0, -0.25, 0.94, 0.21 },
+		{ 1.4, -1.9, -6.1, 0, 4, 6, 0, 42.1, 10.4, 80.5, -0.8, 11, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.48, 3.63, -1.2, -1.6, 2.2, -0.45, 1.47, 3.63, -1.2, 0.97, -0.26, 0, 0.25, 0.94, 0.21 },
+		{ 1.5, -1.9, -6.1, 0, 4, 6, 0, 41.7, 15.8, 84.9, -0.8, 10.9, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.36, 3.68, -1.2, -1.6, 2.2, -0.45, 1.36, 3.68, -1.2, 0.79, -0.62, 0, 0.6, 0.77, 0.21 },
+		{ 1.6, -2, -6, 0, 4, 6, 0, 41.7, 17, 85.9, -0.7, 10.8, 27.6, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.33, 3.69, -1.2, -1.6, 2.2, -0.45, 1.33, 3.69, -1.2, 0.73, -0.69, 0, 0.67, 0.71, 0.21 },
+		{ 1.7, -2, -6, 0, 4, 6, 0, 41.6, 13.5, 83.7, -0.6, 10.8, 27.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.41, 3.66, -1.2, -1.6, 2.2, -0.45, 1.41, 3.66, -1.2, 0.88, -0.47, 0, 0.46, 0.86, 0.21 },
+		{ 1.8, -2, -5.9, 0, 4, 6, 0, 42.5, 6.9, 77.8, -0.5, 10.7, 27.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.55, 3.6, -1.2, -1.6, 2.2, -0.45, 1.55, 3.6, -1.2, 1, 0, 0, 0, 0.98, 0.21 },
+		{ 1.9, -2.1, -5.8, -0.1, 4, 6, 0, 49.1, 0.5, 71.2, -0.4, 10.5, 27.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.69, 3.66, -1.2, -1.6, 2.2, -0.45, 1.69, 3.66, -1.2, 0.88, 0.47, 0, -0.46, 0.86, 0.21 },
+		{ 2, -2, -5.9, 0, 4, 6, 0, 53.2, -2.7, 66.3, -0.5, 10.6, 27.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.77, 3.69, -1.2, -1.6, 2.2, -0.45, 1.77, 3.69, -1.2, 0.73, 0.69, 0, -0.67, 0.71, 0.21 },
+		{ 2.1, -2, -6, 0, 4, 6, 0, 52, -1.5, 67.4, -0.7, 10.8, 27.5, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.74, 3.68, -1.2, -1.6, 2.2, -0.45, 1.74, 3.68, -1.2, 0.79, 0.62, 0, -0.6, 0.77, 0.21 },
+		{ 2.2, -1.9, -6.1, 0, 4, 6, 0, 46.3, 3.6, 73.5, -0.8, 11, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.62, 3.63, -1.2, -1.6, 2.2, -0.45, 1.63, 3.63, -1.2, 0.97, 0.26, 0, -0.25, 0.94, 0.21 },
+		{ 2.3, -1.9, -6.1, 0, 4, 6, 0, 42.1, 10.4, 80.4, -0.8, 11, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.48, 3.63, -1.2, -1.6, 2.2, -0.45, 1.47, 3.63, -1.2, 0.97, -0.26, 0, 0.25, 0.94, 0.21 },
+		{ 2.4, -1.9, -6.1, 0, 4, 6, 0, 41.7, 15.8, 84.9, -0.8, 10.9, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.36, 3.68, -1.2, -1.6, 2.2, -0.45, 1.36, 3.68, -1.2, 0.79, -0.62, 0, 0.6, 0.77, 0.21 },
+		{ 2.5, -2, -6, 0, 4, 6, 0, 41.7, 17, 85.9, -0.7, 10.8, 27.6, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.33, 3.69, -1.2, -1.6, 2.2, -0.45, 1.33, 3.69, -1.2, 0.73, -0.69, 0, 0.67, 0.71, 0.21 },
+		{ 2.6, -2, -6, 0, 4, 6, 0, 41.6, 13.5, 83.7, -0.6, 10.8, 27.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.41, 3.66, -1.2, -1.6, 2.2, -0.45, 1.41, 3.66, -1.2, 0.88, -0.47, 0, 0.46, 0.86, 0.21 },
+		{ 2.7, -2, -5.9, 0, 4, 6, 0, 42.5, 6.9, 77.8, -0.5, 10.7, 27.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.55, 3.6, -1.2, -1.6, 2.2, -0.45, 1.55, 3.6, -1.2, 1, 0, 0, 0, 0.98, 0.21 },
+		{ 2.8, -2.1, -5.8, -0.1, 4, 6, 0, 49.1, 0.5, 71.2, -0.4, 10.5, 27.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.69, 3.66, -1.2, -1.6, 2.2, -0.45, 1.69, 3.66, -1.2, 0.88, 0.47, 0, -0.46, 0.86, 0.21 },
+		{ 2.9, -2, -5.9, 0, 4, 6, 0, 53.2, -2.7, 66.3, -0.5, 10.6, 27.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.77, 3.69, -1.2, -1.6, 2.2, -0.45, 1.77, 3.69, -1.2, 0.73, 0.69, 0, -0.67, 0.71, 0.21 },
+		{ 3, -2, -6, 0, 4, 6, 0, 52, -1.5, 67.4, -0.7, 10.8, 27.5, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.74, 3.68, -1.2, -1.6, 2.2, -0.45, 1.74, 3.68, -1.2, 0.79, 0.62, 0, -0.6, 0.77, 0.21 },
+		{ 3.1, -1.9, -6.1, 0, 4, 6, 0, 46.3, 3.6, 73.5, -0.8, 11, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.62, 3.63, -1.2, -1.6, 2.2, -0.45, 1.63, 3.63, -1.2, 0.97, 0.26, 0, -0.25, 0.94, 0.21 },
+		{ 3.2, -1.9, -6.1, 0, 4, 6, 0, 42.1, 10.4, 80.4, -0.8, 11, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.48, 3.63, -1.2, -1.6, 2.2, -0.45, 1.47, 3.63, -1.2, 0.97, -0.26, 0, 0.25, 0.94, 0.21 },
+		{ 3.3, -1.9, -6.1, 0, 4, 6, 0, 41.7, 15.8, 84.9, -0.8, 10.9, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.36, 3.68, -1.2, -1.6, 2.2, -0.45, 1.36, 3.68, -1.2, 0.79, -0.62, 0, 0.6, 0.77, 0.21 },
+		{ 3.4, -2, -6, 0, 4, 6, 0, 41.7, 17, 85.9, -0.7, 10.8, 27.6, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.33, 3.69, -1.2, -1.6, 2.2, -0.45, 1.33, 3.69, -1.2, 0.73, -0.69, 0, 0.67, 0.71, 0.21 },
+		{ 3.5, -2, -6, 0, 4, 6, 0, 41.6, 13.5, 83.7, -0.6, 10.8, 27.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.41, 3.66, -1.2, -1.6, 2.2, -0.45, 1.41, 3.66, -1.2, 0.88, -0.47, 0, 0.46, 0.86, 0.21 },
+		{ 3.6, -2, -5.9, 0, 4, 6, 0, 42.5, 6.9, 77.8, -0.5, 10.7, 27.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.55, 3.6, -1.2, -1.6, 2.2, -0.45, 1.55, 3.6, -1.2, 1, 0, 0, 0, 0.98, 0.21 },
+		{ 3.7, -2.1, -5.8, -0.1, 4, 6, 0, 49.1, 0.5, 71.2, -0.4, 10.5, 27.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.69, 3.66, -1.2, -1.6, 2.2, -0.45, 1.69, 3.66, -1.2, 0.88, 0.47, 0, -0.46, 0.86, 0.21 },
+		{ 3.8, -2, -5.9, 0, 4, 6, 0, 53.2, -2.7, 66.3, -0.5, 10.6, 27.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.77, 3.69, -1.2, -1.6, 2.2, -0.45, 1.77, 3.69, -1.2, 0.73, 0.69, 0, -0.67, 0.71, 0.21 },
+		{ 3.9, -2, -6, 0, 4, 6, 0, 52, -1.5, 67.4, -0.7, 10.8, 27.5, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.74, 3.68, -1.2, -1.6, 2.2, -0.45, 1.74, 3.68, -1.2, 0.79, 0.62, 0, -0.6, 0.77, 0.21 },
+		{ 4, -1.9, -6.1, 0, 4, 6, 0, 46.3, 3.6, 73.5, -0.8, 11, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.62, 3.63, -1.2, -1.6, 2.2, -0.45, 1.63, 3.63, -1.2, 0.97, 0.26, 0, -0.25, 0.94, 0.21 },
+		{ 4.1, -1.9, -6.1, 0, 4, 6, 0, 42.1, 10.4, 80.4, -0.8, 11, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.48, 3.63, -1.2, -1.6, 2.2, -0.45, 1.47, 3.63, -1.2, 0.97, -0.26, 0, 0.25, 0.94, 0.21 },
+		{ 4.2, -1.9, -6.1, 0, 4, 6, 0, 41.7, 15.8, 84.9, -0.8, 10.9, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.36, 3.68, -1.2, -1.6, 2.2, -0.45, 1.36, 3.68, -1.2, 0.79, -0.62, 0, 0.6, 0.77, 0.21 },
+		{ 4.3, -2, -6, 0, 4, 6, 0, 41.7, 17, 85.9, -0.7, 10.8, 27.6, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.33, 3.69, -1.2, -1.6, 2.2, -0.45, 1.33, 3.69, -1.2, 0.73, -0.69, 0, 0.67, 0.71, 0.21 },
+		{ 4.4, -2, -6, 0, 4, 6, 0, 41.6, 13.5, 83.7, -0.6, 10.8, 27.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.41, 3.66, -1.2, -1.6, 2.2, -0.45, 1.41, 3.66, -1.2, 0.88, -0.47, 0, 0.46, 0.86, 0.21 },
+		{ 4.5, -2, -5.9, 0, 4, 6, 0, 42.5, 6.9, 77.8, -0.5, 10.7, 27.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.55, 3.6, -1.2, -1.6, 2.2, -0.45, 1.55, 3.6, -1.2, 1, 0, 0, 0, 0.98, 0.21 },
+		{ 4.6, -2.1, -5.8, -0.1, 4, 6, 0, 49.1, 0.5, 71.2, -0.4, 10.5, 27.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.69, 3.66, -1.2, -1.6, 2.2, -0.45, 1.69, 3.66, -1.2, 0.88, 0.47, 0, -0.46, 0.86, 0.21 },
+		{ 4.7, -2, -5.9, 0, 4, 6, 0, 53.2, -2.7, 66.3, -0.5, 10.6, 27.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.77, 3.69, -1.2, -1.6, 2.2, -0.45, 1.77, 3.69, -1.2, 0.73, 0.69, 0, -0.67, 0.71, 0.21 },
+		{ 4.8, -2, -6, 0, 4, 6, 0, 52, -1.5, 67.4, -0.7, 10.8, 27.5, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.74, 3.68, -1.2, -1.6, 2.2, -0.45, 1.74, 3.68, -1.2, 0.79, 0.62, 0, -0.6, 0.77, 0.21 },
+		{ 4.9, -1.9, -6.1, 0, 4, 6, 0, 46.3, 3.6, 73.5, -0.8, 11, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.62, 3.63, -1.2, -1.6, 2.2, -0.45, 1.63, 3.63, -1.2, 0.97, 0.26, 0, -0.25, 0.94, 0.21 },
+		{ 5, -1.9, -6.1, 0, 4, 6, 0, 42.1, 10.4, 80.4, -0.8, 11, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.48, 3.63, -1.2, -1.6, 2.2, -0.45, 1.47, 3.63, -1.2, 0.97, -0.26, 0, 0.25, 0.94, 0.21 },
+		{ 5.1, -1.9, -6.1, 0, 4, 6, 0, 41.7, 15.3, 84.6, -0.8, 10.9, 27.7, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.37, 3.67, -1.2, -1.6, 2.2, -0.45, 1.37, 3.67, -1.2, 0.81, -0.59, 0, 0.57, 0.79, 0.21 },
+		{ 5.2, -2, -6, 0, 4, 6, 0, 41.6, 13, 83.3, -0.7, 10.8, 27.5, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.42, 3.65, -1.2, -1.6, 2.2, -0.45, 1.42, 3.65, -1.2, 0.9, -0.44, 0, 0.43, 0.88, 0.21 },
+		{ 5.3, -2, -6, 0, 4, 6, 0, 42.2, 8.2, 79.1, -0.6, 10.7, 27.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.52, 3.61, -1.2, -1.6, 2.2, -0.45, 1.52, 3.61, -1.2, 1, -0.1, 0, 0.1, 0.97, 0.21 },
+		{ 5.4, -2, -6, 0, 4, 6, 0, 42.6, 6.9, 77.6, -0.6, 10.7, 27.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.55, 3.6, -1.2, -1.6, 2.2, -0.45, 1.55, 3.6, -1.2, 1, 0, 0, 0, 0.98, 0.21 },
+		{ 5.6, -2, -5.4, 0, 3.5, 4.7, 0, 35.7, 5.4, 79.2, 0, 9.9, 26.9, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.57, 3.47, -1.17, -1.6, 2.2, -0.45, 1.57, 3.47, -1.17, 1, 0, 0, 0, 0.98, 0.18 },
+		{ 5.7, -2.1, -4.5, -0.3, 2.2, 3.4, 0, 28.9, 3.9, 80.6, -8.7, -1.2, 40.1, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.59, 3.34, -1.14, -1.53, 2.25, -0.48, 1.59, 3.34, -1.14, 1, 0, 0, 0, 0.99, 0.15 },
+		{ 5.8, -2.8, -3, -0.4, -0.4, 1.8, 0, 21.1, 1.3, 81.4, -24.7, -27.4, 64.8, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.61, 3.18, -1.1, -1.37, 2.38, -0.55, 1.61, 3.18, -1.1, 1, 0, 0, 0, 0.99, 0.12 },
+		{ 6.1, -6, -0.8, -0.1, -10.7, -2.7, 0, 12, -5.3, 65.6, -15.4, -63.4, 103.8, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.68, 2.73, -0.98, -0.65, 2.92, -0.85, 1.68, 2.73, -0.98, 1, 0, 0, 0, 1, 0.03 },
+		{ 6.2, -6.8, -0.3, -0.1, -13.1, -3.7, 0, 12.4, -6.8, 59.6, -1.5, -65.4, 101.1, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.63, -0.96, -0.48, 3.05, -0.92, 1.69, 2.63, -0.96, 1, 0, 0, 0, 1, 0.01 },
+		{ 6.3, -7, -0.1, 0, -14, -4, 0, 12.9, -7.4, 56.8, 4.6, -66.1, 98.6, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.6, -0.95, -0.42, 3.1, -0.95, 1.7, 2.6, -0.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.2, -7, 0, 0, -14, -4, 0, 13, -7.5, 56.5, 4.8, -66.1, 98.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.6, -0.95, -0.42, 3.1, -0.95, 1.7, 2.6, -0.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.3, -6.7, 0.1, 0, -13.2, -4, 0, 13.1, -7.6, 56, -0.6, -65.3, 100.2, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.6, -0.95, -0.48, 3.05, -0.92, 1.7, 2.6, -0.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.4, -5.9, 0.3, 0, -11.2, -4, 0, 13.6, -7.8, 54.6, -13.4, -63, 102.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.6, -0.95, -0.65, 2.92, -0.85, 1.7, 2.6, -0.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.7, -3.1, -0.3, 0.2, -2.8, -4, 0, 18, -7.1, 45.5, -21.5, -26.4, 65, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.6, -0.95, -1.37, 2.38, -0.55, 1.7, 2.6, -0.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.8, -2.5, -0.2, 0.5, -0.8, -4, 0, 19.3, -7.2, 42.4, -6, -4.9, 41.1, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.6, -0.95, -1.53, 2.25, -0.48, 1.7, 2.6, -0.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.9, -2.2, -0.3, 0.6, 0, -4, 0, 19.9, -7.2, 41, 3.8, 3.4, 25.4, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.6, -0.95, -1.6, 2.2, -0.45, 1.7, 2.6, -0.95, 1, 0, 0, 0, 1, 0 },
+		{ 9, -2, -0.2, 0.2, 0, -4, 0, 19.3, -7.2, 42.5, 6, 3.3, 21.3, 7.4, 0, 4, -20.2, 12.8, 14.1, 0, -4, -20.2, 6.2, 0, 0, 1.7, 2.6, -0.95, -1.6, 2.2, -0.45, 1.7, 2.6, -0.95, 1, 0, 0, 0, 1, 0 },
+	} },
+	cloth = { every = 9, tools = { "cloth_piece", "cloth_piece", "cloth_piece", "cloth_piece", "cloth_piece", "cloth_rod", "cloth_bolt" }, keys = {
+		{ 0, -4, -7.9, 0, -4, 0, 0, 50.4, 54.5, 11, 22, -28.7, 26.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.15, 2.99, -1.23, -0.65, 2.59, -1.21, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.95, -1.65, 1, 0, 0, 0, 1, 0, 0.1, 2.75, -1.77, 1, 0, 0, 0, 1, 0 },
+		{ 0.75, -2.8, -7.2, 0.1, -4, 0, 0, 52.7, 53.7, 6.1, 25.4, -29.2, 20.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.15, 3, -1.23, -0.65, 2.6, -1.21, 0.1, 2.98, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.98, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.98, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.98, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.98, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.96, -1.65, 1, 0, 0, 0, 1, 0, 0.1, 2.76, -1.77, 1, 0, 0, 0, 1, 0 },
+		{ 0.95, 1.1, -8.7, -0.1, -4, 0, 0, 43.4, 51.2, 30.9, 14.9, -31.6, 45.4, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.24, 3.23, -1.23, -0.56, 2.83, -1.21, 0.19, 3.21, -1.77, 1, 0, 0, 0, 1, 0, 0.19, 3.21, -1.77, 1, 0, 0, 0, 1, 0, 0.19, 3.21, -1.77, 1, 0, 0, 0, 1, 0, 0.19, 3.21, -1.77, 1, 0, 0, 0, 1, 0, 0.19, 3.21, -1.77, 1, 0, 0, 0, 1, 0, 0.19, 3.19, -1.65, 1, 0, 0, 0, 1, 0, 0.19, 2.99, -1.77, 1, 0, 0, 0, 1, 0 },
+		{ 1.15, 0.9, -8.1, 0, -4, 0, 0, 35.6, 48, 59, 10.6, -35.7, 68.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.33, 3.49, -1.23, -0.47, 3.09, -1.21, 0.28, 3.47, -1.77, 1, 0, 0, 0, 1, 0, 0.28, 3.47, -1.77, 1, 0, 0, 0, 1, 0, 0.28, 3.47, -1.77, 1, 0, 0, 0, 1, 0, 0.28, 3.47, -1.77, 1, 0, 0, 0, 1, 0, 0.28, 3.47, -1.77, 1, 0, 0, 0, 1, 0, 0.28, 3.45, -1.65, 1, 0, 0, 0, 1, 0, 0.28, 3.25, -1.77, 1, 0, 0, 0, 1, 0 },
+		{ 1.3, -1.4, -8.5, 0, -3.7, -0.4, 0, 32.9, 46.8, 69.1, 10, -38.5, 74.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.4, 3.54, -1.24, -0.4, 3.14, -1.22, 0.35, 3.52, -1.78, 1, 0, 0, 0, 1, 0, 0.35, 3.52, -1.78, 1, 0, 0, 0, 1, 0, 0.35, 3.52, -1.78, 1, 0, 0, 0, 1, 0, 0.35, 3.52, -1.78, 1, 0, 0, 0, 1, 0, 0.35, 3.52, -1.78, 1, 0, 0, 0, 1, 0, 0.35, 3.5, -1.66, 1, 0, 0, 0, 1, 0, 0.35, 3.3, -1.78, 1, 0, 0, 0, 1, 0 },
+		{ 1.4, -3.8, -10.6, 0, -2, -3.1, 0, 32, 37.1, 74.9, 13.7, -41.1, 72.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.7, 3.56, -1.29, -0.27, 3.13, -1.26, 0.65, 3.54, -1.83, 1, 0, 0, 0, 1, 0, 0.65, 3.54, -1.83, 1, 0, 0, 0, 1, 0, 0.65, 3.54, -1.83, 1, 0, 0, 0, 1, 0, 0.65, 3.54, -1.83, 1, 0, 0, 0, 1, 0, 0.65, 3.54, -1.83, 1, 0, 0, 0, 1, 0, 0.65, 3.52, -1.71, 1, 0, 0, 0, 1, 0, 0.65, 3.32, -1.83, 1, 0, 0, 0, 1, 0 },
+		{ 1.45, -5.7, -11.5, 0, -1, -4.9, 0, 33, 30.5, 76.9, 10.7, -39.6, 77.2, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.88, 3.57, -1.33, -0.31, 3.1, -1.28, 0.83, 3.9, -1.81, 1, 0, 0, 0, 1, 0.02, 0.83, 3.52, -1.87, 1, 0, 0, 0, 1, 0, 0.83, 3.52, -1.87, 1, 0, 0, 0, 1, 0, 0.83, 3.52, -1.87, 1, 0, 0, 0, 1, 0, 0.83, 3.52, -1.87, 1, 0, 0, 0, 1, 0, 0.83, 3.53, -1.75, 1, 0, 0, 0, 1, 0, 0.83, 3.3, -1.87, 1, 0, 0, 0, 0.99, -0.14 },
+		{ 1.5, -7.3, -12.2, 0, 0, -6.4, 0, 35.4, 24.6, 76.4, 3.8, -34.8, 84.6, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.03, 3.58, -1.36, -0.45, 3.06, -1.28, 0.98, 3.8, -1.81, 1, 0, 0, 0, 0.99, 0.12, 0.98, 3.43, -1.91, 1, 0, 0, 0, 1, 0, 0.98, 3.43, -1.91, 1, 0, 0, 0, 1, 0, 0.98, 3.43, -1.91, 1, 0, 0, 0, 1, 0, 0.98, 3.43, -1.91, 1, 0, 0, 0, 1, 0, 0.98, 3.54, -1.78, 1, 0, 0, 0, 1, 0, 0.98, 3.21, -1.91, 1, 0, 0, 0, 0.85, -0.52 },
+		{ 1.55, -8, -12.9, 0, 0.7, -7.6, 0, 38.1, 20.9, 73.7, -3.7, -25, 90.2, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.13, 3.59, -1.38, -0.68, 3.02, -1.26, 1.08, 3.64, -1.84, 1, 0, 0, 0, 0.98, 0.21, 1.08, 3.27, -1.98, 1, 0, 0, 0, 1, 0, 1.08, 3.27, -1.98, 1, 0, 0, 0, 1, 0, 1.08, 3.27, -1.98, 1, 0, 0, 0, 1, 0, 1.08, 3.27, -1.98, 1, 0, 0, 0, 1, 0, 1.08, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.08, 3.05, -1.98, 1, 0, 0, 0, 0.33, -0.94 },
+		{ 1.6, -8, -13.4, 0, 1, -8, 0, 39.2, 20.5, 72.1, -6.9, -10.2, 90.4, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -0.95, 2.98, -1.24, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.96, 0.29, 1.1, 3.41, -1.92, 1, 0, 0, 0, 0.97, 0.23, 1.1, 3.04, -2.07, 1, 0, 0, 0, 1, 0, 1.1, 3.04, -2.07, 1, 0, 0, 0, 1, 0, 1.1, 3.04, -2.07, 1, 0, 0, 0, 1, 0, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 2.82, -2.07, 1, 0, 0, 0, -0.59, -0.81 },
+		{ 1.65, -8, -13.7, 0.1, 1, -8, 0, 39.5, 20.7, 71.7, -4.5, 4.5, 85.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.18, 2.94, -1.22, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.93, 0.36, 1.1, 3.12, -2.02, 1, 0, 0, 0, 0.95, 0.3, 1.1, 2.76, -2.21, 1, 0, 0, 0, 1, 0, 1.1, 2.76, -2.21, 1, 0, 0, 0, 1, 0, 1.1, 2.76, -2.21, 1, 0, 0, 0, 1, 0, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 2.54, -2.21, 1, 0, 0, 0, -0.96, 0.29 },
+		{ 1.7, -8, -13.9, 0.1, 1, -8, 0, 39.6, 20.8, 71.4, -0.3, 14.8, 80, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.34, 2.91, -1.21, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.91, 0.41, 1.1, 3.11, -2.05, 1, 0, 0, 0, 0.93, 0.37, 1.1, 2.78, -2.19, 1, 0, 0, 0, 0.95, 0.32, 1.1, 2.42, -2.38, 1, 0, 0, 0, 1, 0, 1.1, 2.42, -2.38, 1, 0, 0, 0, 1, 0, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 2.2, -2.38, 1, 0, 0, 0, 0.24, 0.97 },
+		{ 1.75, -7.4, -13.9, 0, 1, -8, 0, 40.3, 20.8, 69.5, 2.4, 18.5, 75.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.4, 2.9, -1.2, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.89, 0.45, 1.1, 3.12, -2.07, 1, 0, 0, 0, 0.91, 0.42, 1.1, 2.72, -2.25, 1, 0, 0, 0, 0.92, 0.38, 1.1, 2.38, -2.4, 1, 0, 0, 0, 0.94, 0.33, 1.1, 2.03, -2.59, 1, 0, 0, 0, 1, 0, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.81, -2.59, 1, 0, 0, 0, 0.9, -0.44 },
+		{ 1.8, -6.1, -13.8, 0, 1, -8, 0, 41.7, 20.6, 65.6, 3.4, 18.5, 72.6, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.4, 2.89, -1.19, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.88, 0.47, 1.1, 3.12, -2.08, 1, 0, 0, 0, 0.89, 0.46, 1.1, 2.73, -2.28, 1, 0, 0, 0, 0.9, 0.43, 1.1, 2.33, -2.47, 1, 0, 0, 0, 0.92, 0.39, 1.1, 1.93, -2.64, 1, 0, 0, 0, 0.94, 0.35, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.36, -2.85, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 1.85, -4.7, -13.8, 0, 1, -8, 0, 43.8, 20.5, 62.6, 3.8, 18.7, 69.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.63, -1.38, -1.4, 2.87, -1.17, 1.1, 3.55, -1.87, 1, 0, 0, 0, 0.88, 0.48, 1.1, 3.16, -2.08, 1, 0, 0, 0, 0.88, 0.48, 1.1, 2.77, -2.29, 1, 0, 0, 0, 0.89, 0.46, 1.1, 2.38, -2.49, 1, 0, 0, 0, 0.9, 0.44, 1.1, 2.06, -2.65, 1, 0, 0, 0, 0.91, 0.4, 1.1, 3.59, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.5, -2.88, 1, 0, 0, 0, -0.58, -0.82 },
+		{ 1.9, -4, -13.9, 0, 1, -8, 0, 44.9, 20.5, 61.1, 3.1, 19.1, 66.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.65, -1.38, -1.41, 2.84, -1.13, 1.1, 3.57, -1.87, 1, 0, 0, 0, 0.89, 0.45, 1.1, 3.18, -2.07, 1, 0, 0, 0, 0.88, 0.47, 1.1, 2.79, -2.28, 1, 0, 0, 0, 0.88, 0.48, 1.1, 2.4, -2.49, 1, 0, 0, 0, 0.88, 0.47, 1.1, 2.11, -2.64, 1, 0, 0, 0, 0.9, 0.45, 1.1, 3.61, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.56, -2.89, 1, 0, 0, 0, -0.48, -0.88 },
+		{ 1.95, -4, -13.9, 0, 1, -8, 0, 45.1, 20.6, 61, 1.6, 19.8, 65.5, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.65, -1.38, -1.41, 2.8, -1.09, 1.1, 3.57, -1.87, 1, 0, 0, 0, 0.91, 0.41, 1.1, 3.17, -2.05, 1, 0, 0, 0, 0.9, 0.45, 1.1, 2.78, -2.25, 1, 0, 0, 0, 0.88, 0.47, 1.1, 2.39, -2.45, 1, 0, 0, 0, 0.88, 0.48, 1.1, 2.09, -2.62, 1, 0, 0, 0, 0.88, 0.47, 1.1, 3.61, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.55, -2.87, 1, 0, 0, 0, -0.51, -0.86 },
+		{ 2.1, -4, -14, 0, 1, -8, 0, 44.4, 20.6, 59.4, -2, 23, 57.4, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.61, -1.38, -1.44, 2.64, -0.91, 1.1, 3.53, -1.87, 1, 0, 0, 0, 0.97, 0.24, 1.1, 3.1, -1.98, 1, 0, 0, 0, 0.96, 0.29, 1.1, 2.68, -2.1, 1, 0, 0, 0, 0.94, 0.34, 1.1, 2.27, -2.25, 1, 0, 0, 0, 0.92, 0.39, 1.1, 1.87, -2.42, 1, 0, 0, 0, 0.91, 0.42, 1.1, 3.57, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.31, -2.66, 1, 0, 0, 0, -0.79, -0.61 },
+		{ 2.25, -4.1, -14, 0.1, 1, -8, 0, 43.9, 20.5, 57.8, 0.4, 28.5, 39.3, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.57, -1.38, -1.46, 2.46, -0.69, 1.1, 3.49, -1.87, 1, 0, 0, 0, 1, 0.03, 1.1, 3.05, -1.88, 1, 0, 0, 0, 1, 0.08, 1.1, 2.61, -1.92, 1, 0, 0, 0, 0.99, 0.14, 1.1, 2.18, -1.98, 1, 0, 0, 0, 0.98, 0.2, 1.1, 1.77, -2.06, 1, 0, 0, 0, 0.97, 0.25, 1.1, 3.53, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.18, -2.22, 1, 0, 0, 0, -0.75, -0.66 },
+		{ 2.45, -4.7, -14.6, 2.5, 1, -8, 0, 43.2, 19.4, 58.9, 16, 40.5, 2.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.58, -1.38, -1.49, 2.26, -0.47, 1.1, 3.5, -1.87, 1, 0, 0, 0, 0.99, -0.16, 1.1, 3.07, -1.8, 1, 0, 0, 0, 0.99, -0.14, 1.1, 2.63, -1.74, 1, 0, 0, 0, 0.99, -0.11, 1.1, 2.2, -1.69, 1, 0, 0, 0, 1, -0.07, 1.1, 1.76, -1.66, 1, 0, 0, 0, 1, -0.02, 1.1, 3.54, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.16, -1.7, 1, 0, 0, 0, -0.81, -0.59 },
+		{ 2.6, -5.2, -14.5, 4.5, 1, -8, 0, 42, 17.9, 60.3, 16.9, 45, 0.2, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.6, -1.38, -1.5, 2.2, -0.4, 1.1, 3.52, -1.87, 1, 0, 0, 0, 0.98, -0.2, 1.1, 3.09, -1.78, 1, 0, 0, 0, 0.98, -0.2, 1.1, 2.65, -1.7, 1, 0, 0, 0, 0.98, -0.19, 1.1, 2.22, -1.61, 1, 0, 0, 0, 0.98, -0.18, 1.1, 1.79, -1.53, 1, 0, 0, 0, 0.99, -0.16, 1.1, 3.56, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.2, -1.51, 1, 0, 0, 0, -0.8, -0.6 },
+		{ 2.75, -5.2, -14.5, 4.5, 1, -8, 0, 42, 17.9, 60.1, 16.9, 45, 0.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.5, 2.2, -0.4, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.99, -0.14, 1.1, 3.08, -1.81, 1, 0, 0, 0, 0.99, -0.16, 1.1, 2.64, -1.74, 1, 0, 0, 0, 0.98, -0.18, 1.1, 2.21, -1.66, 1, 0, 0, 0, 0.98, -0.19, 1.1, 1.78, -1.58, 1, 0, 0, 0, 0.98, -0.2, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.19, -1.54, 1, 0, 0, 0, -0.81, -0.59 },
+		{ 2.95, -5.2, -14.5, 4.5, 1, -8, 0, 41.9, 17.9, 59.8, 16.9, 45, 0.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.5, 2.2, -0.4, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.02, 1.1, 3.07, -1.88, 1, 0, 0, 0, 1, -0.02, 1.1, 2.63, -1.87, 1, 0, 0, 0, 1, -0.05, 1.1, 2.19, -1.85, 1, 0, 0, 0, 1, -0.08, 1.1, 1.75, -1.81, 1, 0, 0, 0, 0.99, -0.11, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.15, -1.81, 1, 0, 0, 0, -0.81, -0.59 },
+		{ 3.2, -5.2, -14.5, 4.5, 1, -8, 2.9, 41.9, 17.9, 59.9, 16.9, 45, 0.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.5, 2.2, -0.4, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.98, 0.18, 1.1, 3.08, -1.95, 1, 0, 0, 0, 0.99, 0.16, 1.1, 2.64, -2.02, 1, 0, 0, 0, 0.99, 0.14, 1.1, 2.21, -2.08, 1, 0, 0, 0, 0.99, 0.12, 1.1, 1.77, -2.14, 1, 0, 0, 0, 1, 0.09, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.17, -2.22, 1, 0, 0, 0, -0.81, -0.59 },
+		{ 3.4, -5.2, -14.5, 4.5, 1, -8, 8.1, 42, 17.9, 60, 16.9, 45, 0.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.5, 2.2, -0.4, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.98, 0.21, 1.1, 3.08, -1.96, 1, 0, 0, 0, 0.98, 0.21, 1.1, 2.65, -2.05, 1, 0, 0, 0, 0.98, 0.21, 1.1, 2.22, -2.14, 1, 0, 0, 0, 0.98, 0.2, 1.1, 1.79, -2.23, 1, 0, 0, 0, 0.98, 0.19, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.2, -2.37, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 3.6, -5.2, -14.5, 4.5, 1, -8, 11, 41.9, 17.9, 59.9, 16.9, 45, 0.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.5, 2.2, -0.4, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.99, 0.14, 1.1, 3.07, -1.93, 1, 0, 0, 0, 0.99, 0.16, 1.1, 2.64, -2, 1, 0, 0, 0, 0.98, 0.18, 1.1, 2.21, -2.08, 1, 0, 0, 0, 0.98, 0.19, 1.1, 1.77, -2.17, 1, 0, 0, 0, 0.98, 0.2, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.18, -2.3, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 4.05, -5.2, -14.5, 4.5, 1, -8, 11, 41.9, 17.9, 59.9, 16.9, 45, 0.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.5, 2.2, -0.4, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, -0.02, 1.1, 3.07, -1.86, 1, 0, 0, 0, 1, -0.02, 1.1, 2.63, -1.85, 1, 0, 0, 0, 1, -0.01, 1.1, 2.19, -1.85, 1, 0, 0, 0, 1, 0, 1.1, 1.75, -1.85, 1, 0, 0, 0, 1, 0.01, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.15, -1.9, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 4.25, -5.1, -12.8, 4.2, 1, -6.7, 11, 40, 16.7, 62.8, 17.5, 42.5, 0.2, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.51, 2.21, -0.4, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, -0.02, 1.1, 3.07, -1.86, 1, 0, 0, 0, 1, -0.02, 1.1, 2.63, -1.85, 1, 0, 0, 0, 1, -0.03, 1.1, 2.19, -1.84, 1, 0, 0, 0, 1, -0.03, 1.1, 1.75, -1.83, 1, 0, 0, 0, 1, -0.03, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.15, -1.87, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 4.4, -4.2, -7, 1.1, 1, 7, 11, 34.8, 14.1, 72.2, 25, 44.2, 1.4, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.71, 2.4, -0.43, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.02, 1.1, 3.07, -1.88, 1, 0, 0, 0, 1, 0.01, 1.1, 2.63, -1.88, 1, 0, 0, 0, 1, 0, 1.1, 2.19, -1.88, 1, 0, 0, 0, 1, -0.01, 1.1, 1.75, -1.87, 1, 0, 0, 0, 1, -0.02, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.15, -1.92, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 4.55, -3.9, -0.5, -0.2, 1, 20.7, 11, 28, 9.6, 83.2, 32.9, 46.7, 14.3, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -2.02, 2.7, -0.47, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.06, 1.1, 3.07, -1.9, 1, 0, 0, 0, 1, 0.05, 1.1, 2.63, -1.92, 1, 0, 0, 0, 1, 0.04, 1.1, 2.19, -1.93, 1, 0, 0, 0, 1, 0.03, 1.1, 1.75, -1.95, 1, 0, 0, 0, 1, 0.01, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.15, -2, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 4.75, -4.4, 0.2, 1.6, 1, 22, 11, 26.4, 7.4, 83.9, 58.4, 55.2, 4.6, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -2.43, 3.08, -0.53, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.99, 0.1, 1.1, 3.07, -1.91, 1, 0, 0, 0, 1, 0.1, 1.1, 2.63, -1.96, 1, 0, 0, 0, 1, 0.09, 1.1, 2.2, -1.99, 1, 0, 0, 0, 1, 0.08, 1.1, 1.76, -2.03, 1, 0, 0, 0, 1, 0.07, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.16, -2.11, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 4.9, -4.7, -1.3, 3, 1, 22, 11, 27.5, 7.6, 81, 67.4, 59.3, 0.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -2.55, 3.2, -0.55, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.99, 0.11, 1.1, 3.07, -1.92, 1, 0, 0, 0, 0.99, 0.11, 1.1, 2.64, -1.97, 1, 0, 0, 0, 0.99, 0.11, 1.1, 2.2, -2.01, 1, 0, 0, 0, 0.99, 0.1, 1.1, 1.76, -2.06, 1, 0, 0, 0, 0.99, 0.1, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.16, -2.15, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 5.05, -4.7, -1.4, 3, 0.9, 20.7, 11, 27.5, 7.6, 80.9, 67.6, 59.4, 0.5, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -2.55, 3.2, -0.55, 1.1, 3.51, -1.87, 1, 0, 0, 0, 0.99, 0.1, 1.1, 3.07, -1.91, 1, 0, 0, 0, 0.99, 0.11, 1.1, 2.63, -1.96, 1, 0, 0, 0, 0.99, 0.11, 1.1, 2.2, -2.01, 1, 0, 0, 0, 0.99, 0.11, 1.1, 1.76, -2.06, 1, 0, 0, 0, 0.99, 0.11, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.16, -2.16, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 5.35, -4.7, -1.4, 3, -1.2, -7.2, 11, 27.5, 7.6, 80.9, 67.6, 59.4, 0.5, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -2.55, 3.2, -0.55, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.06, 1.1, 3.07, -1.89, 1, 0, 0, 0, 1, 0.06, 1.1, 2.63, -1.92, 1, 0, 0, 0, 1, 0.07, 1.1, 2.19, -1.95, 1, 0, 0, 0, 1, 0.08, 1.1, 1.75, -1.99, 1, 0, 0, 0, 1, 0.08, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.16, -2.07, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 5.7, -4.7, -1.4, 3, 3.7, -20, 11, 27.5, 7.6, 80.9, 67.6, 59.4, 0.5, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -2.55, 3.2, -0.55, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.03, 1.1, 3.07, -1.88, 1, 0, 0, 0, 1, 0.03, 1.1, 2.63, -1.9, 1, 0, 0, 0, 1, 0.03, 1.1, 2.19, -1.91, 1, 0, 0, 0, 1, 0.03, 1.1, 1.75, -1.92, 1, 0, 0, 0, 1, 0.03, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.15, -1.99, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 6.35, -4.7, -1.4, 3, -1, -20, 11, 27.5, 7.6, 80.9, 67.6, 59.4, 0.5, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -2.55, 3.2, -0.55, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.08, 1.1, 3.07, -1.9, 1, 0, 0, 0, 1, 0.07, 1.1, 2.63, -1.94, 1, 0, 0, 0, 1, 0.07, 1.1, 2.19, -1.97, 1, 0, 0, 0, 1, 0.07, 1.1, 1.75, -2, 1, 0, 0, 0, 1, 0.07, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.16, -2.08, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 6.6, -4.5, -3.7, 2.2, 1, -20, 11, 30.5, 10.4, 77.6, 65.1, 62.5, 0.3, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -2.51, 3.17, -0.55, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.07, 1.1, 3.07, -1.9, 1, 0, 0, 0, 1, 0.08, 1.1, 2.63, -1.94, 1, 0, 0, 0, 1, 0.08, 1.1, 2.19, -1.97, 1, 0, 0, 0, 1, 0.08, 1.1, 1.76, -2, 1, 0, 0, 0, 1, 0.08, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.16, -2.09, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 6.85, -3.8, -10.9, -1.1, 1, -19.5, 9.3, 40.8, 18.9, 64.8, 47.3, 68.3, 0, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -2.2, 2.86, -0.5, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.06, 1.1, 3.07, -1.9, 1, 0, 0, 0, 1, 0.06, 1.1, 2.63, -1.93, 1, 0, 0, 0, 1, 0.07, 1.1, 2.19, -1.95, 1, 0, 0, 0, 1, 0.07, 1.1, 1.75, -1.98, 1, 0, 0, 0, 1, 0.07, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.15, -2.06, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 7.2, -4.5, -14.3, 1.9, 1, -8, 0.8, 43.4, 19.5, 59, 22.1, 54.1, 0, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.63, 2.33, -0.42, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.05, 1.1, 3.07, -1.89, 1, 0, 0, 0, 1, 0.05, 1.1, 2.63, -1.91, 1, 0, 0, 0, 1, 0.05, 1.1, 2.19, -1.94, 1, 0, 0, 0, 1, 0.05, 1.1, 1.75, -1.96, 1, 0, 0, 0, 1, 0.05, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.15, -2.03, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 7.35, -5.1, -14.6, 4.3, 1, -8, 0, 42.2, 18.1, 59.7, 17.3, 46, 0, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.51, 2.21, -0.4, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.05, 1.1, 3.07, -1.89, 1, 0, 0, 0, 1, 0.05, 1.1, 2.63, -1.91, 1, 0, 0, 0, 1, 0.05, 1.1, 2.19, -1.94, 1, 0, 0, 0, 1, 0.05, 1.1, 1.75, -1.96, 1, 0, 0, 0, 1, 0.05, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.15, -2.03, 1, 0, 0, 0, -0.81, -0.58 },
+		{ 7.45, -5.2, -14.6, 4.2, 1, -8, 0, 42.2, 18.2, 59.7, 16.5, 43.9, 0.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.49, 2.21, -0.41, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.05, 1.1, 3.07, -1.89, 1, 0, 0, 0, 1, 0.05, 1.1, 2.63, -1.91, 1, 0, 0, 0, 1, 0.05, 1.1, 2.19, -1.93, 1, 0, 0, 0, 1, 0.05, 1.1, 1.76, -1.96, 1, 0, 0, 0, 1, 0.05, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.16, -2.03, 1, 0, 0, 0, -0.78, -0.62 },
+		{ 7.5, -5, -14.7, 3.4, 1, -8, 0, 42.8, 18.8, 59.2, 15.4, 40.5, 0.1, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.15, 3.59, -1.38, -1.46, 2.22, -0.42, 1.1, 3.51, -1.87, 1, 0, 0, 0, 1, 0.05, 1.1, 3.07, -1.89, 1, 0, 0, 0, 1, 0.05, 1.1, 2.63, -1.91, 1, 0, 0, 0, 1, 0.05, 1.1, 2.19, -1.93, 1, 0, 0, 0, 1, 0.05, 1.1, 1.8, -1.95, 1, 0, 0, 0, 1, 0.05, 1.1, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.1, 1.2, -2.02, 1, 0, 0, 0, -0.69, -0.73 },
+		{ 7.55, -4.7, -14.8, 2.2, 1, -8, 0, 43.5, 20, 58.6, 13.5, 34, 0, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.14, 3.59, -1.38, -1.42, 2.24, -0.44, 1.09, 3.51, -1.87, 1, 0, 0, 0, 1, 0.04, 1.09, 3.07, -1.89, 1, 0, 0, 0, 1, 0.05, 1.09, 2.63, -1.91, 1, 0, 0, 0, 1, 0.05, 1.09, 2.19, -1.93, 1, 0, 0, 0, 1, 0.05, 1.09, 1.85, -1.95, 1, 0, 0, 0, 1, 0.05, 1.09, 3.55, -1.8, 1, 0, 0, 0, 1, 0, 1.09, 1.25, -2.02, 1, 0, 0, 0, -0.51, -0.86 },
+		{ 7.6, -4.2, -14.6, 0.6, 0.9, -7.8, 0, 43.8, 21.6, 58.2, 11.2, 23.5, 0, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.13, 3.58, -1.38, -1.36, 2.27, -0.47, 1.08, 3.5, -1.87, 1, 0, 0, 0, 1, 0.04, 1.08, 3.06, -1.88, 1, 0, 0, 0, 1, 0.04, 1.08, 2.62, -1.9, 1, 0, 0, 0, 1, 0.05, 1.08, 2.18, -1.92, 1, 0, 0, 0, 1, 0.05, 1.08, 1.91, -1.94, 1, 0, 0, 0, 1, 0.05, 1.08, 3.54, -1.8, 1, 0, 0, 0, 1, 0, 1.08, 1.31, -2.01, 1, 0, 0, 0, -0.24, -0.97 },
+		{ 7.65, -3.6, -13.7, -1.1, 0.7, -7.6, 0, 43.1, 23, 58.8, 8.7, 7.9, 0, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.1, 3.56, -1.37, -1.3, 2.31, -0.51, 1.05, 3.48, -1.86, 1, 0, 0, 0, 1, 0.04, 1.05, 3.04, -1.88, 1, 0, 0, 0, 1, 0.04, 1.05, 2.6, -1.9, 1, 0, 0, 0, 1, 0.04, 1.05, 2.16, -1.92, 1, 0, 0, 0, 1, 0.04, 1.05, 1.99, -1.92, 1, 0, 0, 0, 1, 0.05, 1.05, 3.52, -1.79, 1, 0, 0, 0, 1, 0, 1.05, 1.39, -1.99, 1, 0, 0, 0, 0.12, -0.99 },
+		{ 7.7, -3.7, -12.9, -0.7, 0.6, -7.3, 0, 40.6, 23.6, 61.2, -8.9, -7.6, 29.6, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.06, 3.54, -1.37, -1.23, 2.35, -0.55, 1.01, 3.46, -1.86, 1, 0, 0, 0, 1, 0.03, 1.01, 3.02, -1.87, 1, 0, 0, 0, 1, 0.04, 1.01, 2.58, -1.89, 1, 0, 0, 0, 1, 0.04, 1.01, 2.14, -1.91, 1, 0, 0, 0, 1, 0.04, 1.01, 2.07, -1.91, 1, 0, 0, 0, 1, 0.04, 1.01, 3.5, -1.79, 1, 0, 0, 0, 1, 0, 1.01, 1.47, -1.98, 1, 0, 0, 0, 0.51, -0.86 },
+		{ 7.75, -3.9, -12.6, -0.2, 0.3, -6.9, 0, 38.5, 24.8, 62.7, -16.9, -21.1, 42.9, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 1.02, 3.51, -1.36, -1.15, 2.39, -0.59, 0.97, 3.43, -1.85, 1, 0, 0, 0, 1, 0.03, 0.97, 2.99, -1.86, 1, 0, 0, 0, 1, 0.03, 0.97, 2.55, -1.88, 1, 0, 0, 0, 1, 0.04, 0.97, 2.16, -1.89, 1, 0, 0, 0, 1, 0.04, 0.97, 1.78, -1.96, 1, 0, 0, 0, 1, 0, 0.97, 3.47, -1.78, 1, 0, 0, 0, 1, 0, 0.97, 1.56, -1.96, 1, 0, 0, 0, 0.84, -0.54 },
+		{ 7.8, -3.9, -12.3, -0.1, 0.1, -6.5, 0, 36.8, 26.7, 63.3, -20.4, -30.6, 50.5, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.97, 3.48, -1.35, -1.07, 2.43, -0.64, 0.92, 3.4, -1.84, 1, 0, 0, 0, 1, 0.03, 0.92, 2.96, -1.85, 1, 0, 0, 0, 1, 0.03, 0.92, 2.52, -1.87, 1, 0, 0, 0, 1, 0.03, 0.92, 2.25, -1.88, 1, 0, 0, 0, 1, 0.04, 0.92, 1.87, -1.94, 1, 0, 0, 0, 1, 0, 0.92, 3.44, -1.77, 1, 0, 0, 0, 1, 0, 0.92, 1.65, -1.94, 1, 0, 0, 0, 1, -0.06 },
+		{ 7.85, -3.9, -12.2, -0.1, -0.2, -6.1, 0, 35.5, 28.9, 63.2, -21.2, -35.6, 55.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.91, 3.45, -1.34, -0.99, 2.47, -0.69, 0.86, 3.37, -1.83, 1, 0, 0, 0, 1, 0.02, 0.86, 2.93, -1.84, 1, 0, 0, 0, 1, 0.03, 0.86, 2.49, -1.85, 1, 0, 0, 0, 1, 0.03, 0.86, 2.35, -1.86, 1, 0, 0, 0, 1, 0.03, 0.86, 1.97, -1.92, 1, 0, 0, 0, 1, 0, 0.86, 3.41, -1.76, 1, 0, 0, 0, 1, 0, 0.86, 1.75, -1.92, 1, 0, 0, 0, 0.89, 0.45 },
+		{ 7.9, -4, -12.1, 0, -0.5, -5.6, 0, 34.2, 31.2, 62.8, -20.2, -37.7, 59.4, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.85, 3.41, -1.33, -0.92, 2.5, -0.74, 0.8, 3.33, -1.82, 1, 0, 0, 0, 1, 0.02, 0.8, 2.89, -1.83, 1, 0, 0, 0, 1, 0.02, 0.8, 2.46, -1.84, 1, 0, 0, 0, 1, 0.02, 0.8, 2.08, -1.9, 1, 0, 0, 0, 1, 0, 0.8, 2.08, -1.9, 1, 0, 0, 0, 1, 0, 0.8, 3.37, -1.75, 1, 0, 0, 0, 1, 0, 0.8, 1.86, -1.9, 1, 0, 0, 0, 0.52, 0.86 },
+		{ 7.95, -4, -11.8, 0, -0.8, -5.1, 0, 33.1, 33.6, 62, -17.9, -38.3, 61.4, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.79, 3.37, -1.32, -0.85, 2.54, -0.8, 0.73, 3.29, -1.82, 1, 0, 0, 0, 1, 0.01, 0.73, 2.85, -1.82, 1, 0, 0, 0, 1, 0.02, 0.73, 2.56, -1.83, 1, 0, 0, 0, 1, 0.02, 0.73, 2.18, -1.88, 1, 0, 0, 0, 1, 0, 0.73, 2.18, -1.88, 1, 0, 0, 0, 1, 0, 0.73, 3.33, -1.75, 1, 0, 0, 0, 1, 0, 0.73, 1.96, -1.88, 1, 0, 0, 0, -0.03, 1 },
+		{ 8, -4, -11.4, 0, -1.2, -4.5, 0, 32.3, 36.1, 60.8, -14.8, -38.3, 62, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.72, 3.33, -1.31, -0.79, 2.56, -0.85, 0.67, 3.25, -1.81, 1, 0, 0, 0, 1, 0.01, 0.67, 2.81, -1.81, 1, 0, 0, 0, 1, 0.01, 0.67, 2.66, -1.81, 1, 0, 0, 0, 1, 0.02, 0.67, 2.28, -1.87, 1, 0, 0, 0, 1, 0, 0.67, 2.28, -1.87, 1, 0, 0, 0, 1, 0, 0.67, 3.29, -1.74, 1, 0, 0, 0, 1, 0, 0.67, 2.06, -1.87, 1, 0, 0, 0, -0.56, 0.83 },
+		{ 8.05, -4, -11, 0, -1.5, -4, 0, 31.8, 38.5, 59, -11.2, -37.9, 61.4, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.65, 3.29, -1.3, -0.74, 2.59, -0.9, 0.6, 3.21, -1.79, 1, 0, 0, 0, 1, 0.01, 0.6, 2.77, -1.8, 1, 0, 0, 0, 1, 0.01, 0.6, 2.38, -1.85, 1, 0, 0, 0, 1, 0, 0.6, 2.38, -1.85, 1, 0, 0, 0, 1, 0, 0.6, 2.38, -1.85, 1, 0, 0, 0, 1, 0, 0.6, 3.25, -1.73, 1, 0, 0, 0, 1, 0, 0.6, 2.16, -1.85, 1, 0, 0, 0, -0.92, 0.39 },
+		{ 8.1, -4, -10.6, 0, -1.8, -3.5, 0, 31.7, 40.9, 56.7, -7.4, -37.2, 59.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.58, 3.25, -1.29, -0.7, 2.6, -0.95, 0.53, 3.17, -1.78, 1, 0, 0, 0, 1, 0, 0.53, 2.86, -1.79, 1, 0, 0, 0, 1, 0.01, 0.53, 2.48, -1.84, 1, 0, 0, 0, 1, 0, 0.53, 2.48, -1.84, 1, 0, 0, 0, 1, 0, 0.53, 2.48, -1.84, 1, 0, 0, 0, 1, 0, 0.53, 3.21, -1.71, 1, 0, 0, 0, 1, 0, 0.53, 2.26, -1.84, 1, 0, 0, 0, -0.99, -0.15 },
+		{ 8.15, -4.1, -10.2, 0, -2.2, -2.9, 0, 32.1, 43.2, 53.7, -3.5, -36.3, 57.4, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.52, 3.21, -1.28, -0.67, 2.62, -0.99, 0.47, 3.13, -1.77, 1, 0, 0, 0, 1, 0, 0.47, 2.96, -1.77, 1, 0, 0, 0, 1, 0, 0.47, 2.58, -1.83, 1, 0, 0, 0, 1, 0, 0.47, 2.58, -1.83, 1, 0, 0, 0, 1, 0, 0.47, 2.58, -1.83, 1, 0, 0, 0, 1, 0, 0.47, 3.17, -1.7, 1, 0, 0, 0, 1, 0, 0.47, 2.36, -1.83, 1, 0, 0, 0, -0.77, -0.64 },
+		{ 8.2, -4.1, -9.8, 0, -2.5, -2.4, 0, 33, 45.4, 50.1, 0.4, -35.3, 54.4, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.45, 3.17, -1.27, -0.65, 2.62, -1.03, 0.4, 3.09, -1.77, 1, 0, 0, 0, 1, 0, 0.4, 3.04, -1.76, 1, 0, 0, 0, 1, 0, 0.4, 2.66, -1.82, 1, 0, 0, 0, 1, 0, 0.4, 2.66, -1.82, 1, 0, 0, 0, 1, 0, 0.4, 2.66, -1.82, 1, 0, 0, 0, 1, 0, 0.4, 3.13, -1.7, 1, 0, 0, 0, 1, 0, 0.4, 2.44, -1.82, 1, 0, 0, 0, -0.37, -0.93 },
+		{ 8.25, -4.1, -9.4, 0, -2.8, -1.9, 0, 34.3, 47.4, 45.9, 4.1, -34.2, 50.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.39, 3.13, -1.27, -0.64, 2.62, -1.07, 0.34, 3.12, -1.76, 1, 0, 0, 0, 1, 0, 0.34, 2.74, -1.81, 1, 0, 0, 0, 1, 0, 0.34, 2.74, -1.81, 1, 0, 0, 0, 1, 0, 0.34, 2.74, -1.81, 1, 0, 0, 0, 1, 0, 0.34, 2.74, -1.81, 1, 0, 0, 0, 1, 0, 0.34, 3.09, -1.69, 1, 0, 0, 0, 1, 0, 0.34, 2.52, -1.81, 1, 0, 0, 0, 0.09, -1 },
+		{ 8.3, -4.1, -9, 0.1, -3.1, -1.5, 0, 36, 49.2, 41.3, 7.7, -33.1, 46.9, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.33, 3.1, -1.26, -0.63, 2.62, -1.11, 0.28, 3.19, -1.75, 1, 0, 0, 0, 1, 0, 0.28, 2.81, -1.8, 1, 0, 0, 0, 1, 0, 0.28, 2.81, -1.8, 1, 0, 0, 0, 1, 0, 0.28, 2.81, -1.8, 1, 0, 0, 0, 1, 0, 0.28, 2.81, -1.8, 1, 0, 0, 0, 1, 0, 0.28, 3.06, -1.68, 1, 0, 0, 0, 1, 0, 0.28, 2.59, -1.8, 1, 0, 0, 0, 0.48, -0.88 },
+		{ 8.35, -4.1, -8.7, 0.1, -3.3, -1.1, 0, 38.1, 50.7, 36.3, 11.1, -32, 42.7, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.28, 3.07, -1.25, -0.63, 2.62, -1.14, 0.23, 3.25, -1.74, 1, 0, 0, 0, 1, 0, 0.23, 2.87, -1.79, 1, 0, 0, 0, 1, 0, 0.23, 2.87, -1.79, 1, 0, 0, 0, 1, 0, 0.23, 2.87, -1.79, 1, 0, 0, 0, 1, 0, 0.23, 2.87, -1.79, 1, 0, 0, 0, 1, 0, 0.23, 3.03, -1.67, 1, 0, 0, 0, 1, 0, 0.23, 2.65, -1.79, 1, 0, 0, 0, 0.76, -0.65 },
+		{ 8.4, -4.2, -8.3, 0.1, -3.6, -0.7, 0, 40.4, 52, 31, 14.3, -31, 38.5, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.24, 3.04, -1.24, -0.63, 2.61, -1.16, 0.19, 3.3, -1.73, 1, 0, 0, 0, 1, 0, 0.19, 2.92, -1.78, 1, 0, 0, 0, 1, 0, 0.19, 2.92, -1.78, 1, 0, 0, 0, 1, 0, 0.19, 2.92, -1.78, 1, 0, 0, 0, 1, 0, 0.19, 2.92, -1.78, 1, 0, 0, 0, 1, 0, 0.19, 3, -1.66, 1, 0, 0, 0, 1, 0, 0.19, 2.7, -1.78, 1, 0, 0, 0, 0.92, -0.4 },
+		{ 8.45, -4.2, -8, 0.1, -3.7, -0.4, 0, 42.9, 53, 25.8, 17.2, -30.1, 34.5, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.2, 3.02, -1.24, -0.64, 2.6, -1.18, 0.15, 3.33, -1.73, 1, 0, 0, 0, 1, 0, 0.15, 2.95, -1.78, 1, 0, 0, 0, 1, 0, 0.15, 2.95, -1.78, 1, 0, 0, 0, 1, 0, 0.15, 2.95, -1.78, 1, 0, 0, 0, 1, 0, 0.15, 2.95, -1.78, 1, 0, 0, 0, 1, 0, 0.15, 2.98, -1.66, 1, 0, 0, 0, 1, 0, 0.15, 2.73, -1.78, 1, 0, 0, 0, 0.98, -0.19 },
+		{ 8.5, -4.2, -7.8, 0.1, -3.9, -0.2, 0, 45.2, 53.8, 21, 19.6, -29.5, 30.9, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.17, 3, -1.23, -0.64, 2.6, -1.2, 0.12, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.12, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.12, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.12, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.12, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.12, 2.96, -1.65, 1, 0, 0, 0, 1, 0, 0.12, 2.75, -1.77, 1, 0, 0, 0, 1, -0.05 },
+		{ 8.6, -4.2, -7.6, 0.1, -4, 0, 0, 48.4, 54.4, 14.5, 22.2, -28.9, 26.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.15, 2.99, -1.23, -0.65, 2.59, -1.21, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.95, -1.65, 1, 0, 0, 0, 1, 0, 0.1, 2.75, -1.77, 1, 0, 0, 0, 1, 0 },
+		{ 9, -4, -7.8, 0, -4, 0, 0, 50.4, 54.5, 11, 22, -28.7, 26.8, 7.3, 0, 4, -19.6, 12.3, 13.4, 0, -4, -19.6, 6.1, 0, 0, 0.15, 2.99, -1.23, -0.65, 2.59, -1.21, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.97, -1.77, 1, 0, 0, 0, 1, 0, 0.1, 2.95, -1.65, 1, 0, 0, 0, 1, 0, 0.1, 2.75, -1.77, 1, 0, 0, 0, 1, 0 },
+	} },
+	cust = { every = 9, tools = {  }, keys = {
+		{ 0, -3, 0.1, 0.1, -3, 0, 0, -20.9, 47.3, 14.8, 11.3, 24.3, 2.4, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.6, 2.18, -0.12, -1.6, 2.16, -0.1 },
+		{ 0.3, -3, 0.1, 0.1, -3, 1.5, 0, -20.9, 47.3, 14.8, 11.2, 24.3, 2.4, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.6, 2.18, -0.12, -1.6, 2.16, -0.1 },
+		{ 0.7, -3, 0.1, 0.1, -3, 14, 0, -20.9, 47.3, 14.8, 11.2, 24.3, 2.5, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.6, 2.18, -0.12, -1.6, 2.16, -0.1 },
+		{ 2.2, -3, 0.1, 0.1, -3, 12.5, 0, -20.9, 47.3, 14.8, 11.2, 24.3, 2.5, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.6, 2.18, -0.12, -1.6, 2.16, -0.1 },
+		{ 2.6, -3, 0.1, 0.1, -3, 0, 0, -20.9, 47.3, 14.8, 11.2, 24.3, 2.5, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.6, 2.18, -0.12, -1.6, 2.16, -0.1 },
+		{ 2.8, -3, 0.4, 0.2, -3, 0, 0, -27.1, 45.2, 30.5, 10.4, 23.8, 4.1, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.55, 2.21, -0.16, -1.6, 2.16, -0.1 },
+		{ 3, -3.8, -2.1, 0.1, -3.9, -0.6, 0, -35.2, 56.2, 69.5, 8.9, 29.2, 6.1, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.23, 2.39, -0.41, -1.6, 2.16, -0.1 },
+		{ 3.3, -5.6, 9.3, 0.9, -11.1, -5.4, 0, -18.6, 57.6, 93.4, 15, 8.5, 2.7, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.6, 2.75, -0.91, -1.6, 2.16, -0.1 },
+		{ 3.4, -6, 10.4, 1, -12, -6, 0, -7.6, 55.1, 90.6, 16.2, 7.1, 1.6, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.47, 2.82, -1.01, -1.6, 2.16, -0.1 },
+		{ 3.6, -6.1, 10.6, 1, -12, -6, 0, -1, 52.7, 86.8, 16.9, 6.9, 0.6, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.85, -1.07, -1.6, 2.16, -0.1 },
+		{ 3.9, -6, 10.3, 1, -12, -6, 0, -4.4, 56.2, 87.3, 16.8, 7.2, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.81, -1.01, -1.6, 2.16, -0.1 },
+		{ 4.2, -6.1, 10.5, 1, -12, -6, 0, -3.4, 54.5, 92.2, 17, 6.9, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.9, -1.05, -1.6, 2.16, -0.1 },
+		{ 4.5, -6.1, 10.5, 1, -12, -6, 0, 0.4, 51.9, 83.1, 17, 6.9, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.81, -1.08, -1.6, 2.16, -0.1 },
+		{ 4.8, -6, 10.3, 1, -6.2, -2.1, 0, -6, 57.4, 91, 16.8, 7.2, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.85, -1, -1.6, 2.16, -0.1 },
+		{ 5.1, -6.1, 10.6, 1.1, -3, 1.7, 0, -0.7, 52.3, 88.9, 17, 6.8, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.88, -1.08, -1.6, 2.16, -0.1 },
+		{ 5.4, -6, 10.4, 1, -3, 14.3, 0, -1.7, 53.9, 84, 16.9, 7.1, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.8, -1.05, -1.6, 2.16, -0.1 },
+		{ 5.6, -6, 10.3, 1, -3, 16, 0, -6, 57.4, 91, 16.8, 7.2, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.85, -1, -1.6, 2.16, -0.1 },
+		{ 5.9, -6.1, 10.5, 1, -1.1, 16, 0, -2.4, 53.9, 88.4, 17, 6.9, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.86, -1.06, -1.6, 2.16, -0.1 },
+		{ 6.1, -6.1, 10.4, 1, -8.8, 16, 0, -2.6, 54.2, 88.2, 16.9, 7, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.42, 2.85, -1.05, -1.6, 2.16, -0.1 },
+		{ 6.2, -5.9, 9.9, 0.9, -7.7, 16, 0, -6.8, 55, 89.7, 16.7, 7.7, 0.3, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.47, 2.82, -1.01, -1.6, 2.16, -0.1 },
+		{ 6.4, -5, 6.8, 0.6, 1.7, 16, 0, -30.7, 62, 92.2, 15.1, 12, 0.1, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 0.79, 2.64, -0.76, -1.6, 2.16, -0.1 },
+		{ 6.5, -4.4, 3.3, 0.2, 2.8, 16, 0, -41.2, 70.6, 84.9, 13.6, 17.7, 0, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.01, 2.52, -0.58, -1.6, 2.16, -0.1 },
+		{ 6.6, -4, -1.8, 0, -0.4, 16, 0, -39.6, 65.9, 70.4, 12.3, 28.1, 0, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.23, 2.39, -0.41, -1.6, 2.16, -0.1 },
+		{ 6.8, -3.3, 0.1, 0.1, -7.3, 16, 0, -28.1, 46.2, 32, 12.3, 24.1, 0.4, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.55, 2.21, -0.16, -1.6, 2.16, -0.1 },
+		{ 7, -3, 0.2, 0.1, -3, 16, 0, -21.2, 47.2, 15.2, 12.3, 24.2, 0.6, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.6, 2.18, -0.12, -1.6, 2.16, -0.1 },
+		{ 7.2, -3, 0.1, 0.1, -3, 14.3, 0, -21, 47.3, 15, 12, 24.2, 1, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.6, 2.18, -0.12, -1.6, 2.16, -0.1 },
+		{ 7.6, -3, 0.1, 0.1, -3, 0, 0, -21, 47.3, 14.9, 11.7, 24.2, 1.6, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.6, 2.18, -0.12, -1.6, 2.16, -0.1 },
+		{ 9, -3, 0.1, 0.1, -3, 0, 0, -20.9, 47.3, 14.8, 11.3, 24.3, 2.4, 5.2, 0, 4, -16.1, 10.9, 11.8, 0, -4, -16.1, 4.2, 0, 0, 1.6, 2.18, -0.12, -1.6, 2.16, -0.1 },
+	} },
+	ward = { every = 9.6, tools = { "ring_staff", "glass_post", "square_glass" }, keys = {
+		{ 0, -4, 0, 0, -4, 0, 0, 20.4, 1.7, 85.2, -10.6, -4.3, 46.4, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 1, 0 },
+		{ 0.1, -3.9, 0.3, -0.3, -4, 0, 0, 19.7, 1.5, 86.6, -14.5, -7.5, 56.6, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.83, 1.86, -0.4, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 1, 0 },
+		{ 0.2, -3.8, 0.8, -0.4, -4, 0, 0, 18.7, 1.1, 88.2, -20, -13.3, 78.1, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.77, 2.03, -0.52, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 1, 0 },
+		{ 0.5, -4.4, -2.7, -0.1, -6.1, 9.1, 0, 25.7, 4.2, 79, 21.6, -21.1, 106.7, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.51, 2.79, -1.09, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 1, 0 },
+		{ 0.6, -5.2, -4.8, -0.2, -7.9, 12.5, 0, 29.9, 6.2, 74.3, 46.7, -21.1, 95.3, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.43, 3.02, -1.26, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 1, 0 },
+		{ 0.7, -6.1, -6.4, -0.2, -9.4, 14, 0, 32.7, 7.5, 71.2, 65.3, -21.1, 82, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.37, 3.19, -1.38, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 1, 0 },
+		{ 0.8, -6.7, -6.8, -0.1, -10, 14, 0, 32.9, 7.7, 71.6, 73.2, -21.6, 75.3, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 3.25, -1.43, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 1, 0 },
+		{ 1, -6.9, -5.9, 0, -10, 14, 0, 30.8, 7, 74.7, 72.5, -23.1, 77.7, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 3.25, -1.4, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 1, 0.05 },
+		{ 1.1, -6.9, -5.4, 0.1, -10, 14, 0, 29.6, 6.5, 76.1, 67.1, -25.9, 88.6, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 3.24, -1.32, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 0.98, 0.17 },
+		{ 1.2, -6.8, -5, 0.1, -10, 14, 0, 28.7, 6.1, 77.3, 57.8, -30.8, 105.7, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 3.2, -1.2, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 0.93, 0.36 },
+		{ 1.3, -6.8, -4.5, 0.2, -10, 14, 0, 27.6, 5.6, 78.6, 42.9, -38.3, 126.4, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 3.12, -1.06, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 0.81, 0.58 },
+		{ 1.4, -6.1, -0.9, 0.3, -10, 14, 0, 20.5, 2.2, 87.1, 21.2, -43.9, 135.1, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 2.98, -0.93, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 0.61, 0.79 },
+		{ 1.5, -5.7, 2.1, 0, -10, 14, 0, 14.7, -0.4, 94.7, -3.7, -46.5, 135.2, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 2.78, -0.83, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 0.33, 0.94 },
+		{ 1.6, -6.4, 0, -0.2, -10, 14, 0, 18.5, 1.9, 91.3, -32.9, -50.8, 135, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 2.55, -0.8, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 0, 1 },
+		{ 1.7, -7.1, -4, 0, -10, 14, 0, 26.3, 5.4, 81.3, -42.4, -51.5, 122.5, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 2.32, -0.83, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -0.33, 0.94 },
+		{ 1.8, -7.4, -7.1, 0.2, -10, 14, 0, 32.9, 7.8, 71.7, -27.8, -41.7, 100.6, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 2.12, -0.93, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -0.61, 0.79 },
+		{ 1.9, -7.4, -8.2, 0.4, -10, 14, 0, 35.7, 8.6, 67.2, -5.5, -30.5, 73.7, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 1.98, -1.06, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -0.81, 0.58 },
+		{ 2, -7.6, -9.2, 0.6, -10, 14, 0, 37.8, 9.2, 63.8, 15, -23.2, 46.7, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 1.9, -1.2, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -0.93, 0.36 },
+		{ 2.1, -8, -10.7, 0.9, -10, 14, 0, 41.2, 10.2, 58.2, 31.3, -18.3, 24, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 1.86, -1.32, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -0.98, 0.17 },
+		{ 2.2, -8.2, -12.3, 1.4, -9.4, 14, 0, 45.5, 11.2, 50.7, 41.3, -15, 10.1, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.35, 1.85, -1.4, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0.05 },
+		{ 2.4, -7.1, -13, 2.1, -6.1, 9.1, 0, 49.7, 11.3, 41, 46.2, -13.9, 1.3, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.36, 1.85, -1.42, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 2.5, -5.8, -10.8, 2, -4.6, 4.9, 0, 45.1, 9.7, 47.1, 43.6, -15.3, 0.2, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.4, 1.84, -1.32, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 2.8, -3.5, 1.6, -0.8, -4, 0, 0, 17.4, 0.7, 90.5, 28.6, -18.1, 0, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.67, 1.82, -0.73, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 3, -3.5, 3.9, -2.2, -4, 2.5, 0, 13, -0.2, 100, 19.4, -9.9, 0, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.83, 1.8, -0.4, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 3.2, -3.8, 2.7, -1.5, -4, 17, 0, 15, 0.3, 95.8, 2.5, -6.3, 27.3, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 3.3, -3.9, 1.3, -0.5, -4, 25.2, 0, 17.6, 0.8, 90.1, -5.7, -5.2, 40, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 3.4, -3.6, 0.4, -0.1, -4, 31.5, 0, 25.3, 1.4, 93.8, -9, -4.6, 44.4, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.73, -0.95, -1.85, 1.8, -0.35, 1.85, 3.35, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 3.5, -3.4, 0.2, 0, -4, 34, 0, 31, 1.5, 95.3, -9.8, -4.4, 45.3, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.83, -0.95, -1.85, 1.8, -0.35, 1.85, 3.46, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 3.6, -3.4, 0, 0, -4, 34, 0, 31.3, 1.6, 95, -10.1, -4.3, 45.5, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.83, -0.95, -1.85, 1.8, -0.35, 1.85, 3.46, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 3.7, -3.6, -0.1, -0.1, -4, 34, 0, 26.2, 1.7, 92.5, -10.3, -4.3, 45.7, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.73, -0.95, -1.85, 1.8, -0.35, 1.85, 3.35, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 3.8, -4, 0.1, -0.1, -4, 34, 0, 20.1, 1.6, 85.8, -10.2, -4.4, 45.8, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 3.9, -4, 0, 0, -4, 34, 0, 20.3, 1.6, 85.4, -10.4, -4.3, 46.2, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 4.1, -3.5, -0.1, 0, -4, 34, 0, 29.2, 1.7, 93.8, -10.5, -4.3, 46.2, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.79, -0.95, -1.85, 1.8, -0.35, 1.85, 3.41, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 4.2, -3.4, 0, 0, -4, 34, 0, 32.1, 1.6, 95, -10.3, -4.3, 45.8, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.85, -0.95, -1.85, 1.8, -0.35, 1.85, 3.47, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 4.3, -3.5, -0.1, 0, -4, 34, 0, 29.2, 1.7, 94, -10.3, -4.3, 45.7, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.79, -0.95, -1.85, 1.8, -0.35, 1.85, 3.41, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 4.5, -4, 0.1, -0.1, -4, 34, 0, 20.2, 1.6, 85.7, -10.2, -4.4, 46, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 4.7, -3.9, 0.1, -0.1, -4, 34, 0, 20, 1.6, 86, -10.2, -1.3, 52.2, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.87, 1.85, -0.38, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 4.9, -3.9, 1.8, -0.1, -3.4, 34, 0, 16.5, -0.1, 90.2, 0.4, 7.5, 74.1, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.98, 2.16, -0.56, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 5.2, -4.3, 5.1, 0.3, -1.6, 34, 0, 9.7, -3.9, 97.8, 57.3, 11.6, 48.2, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -2.19, 2.77, -0.9, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 5.3, -4.5, 5.1, 0.4, -1.2, 34, 0, 9.6, -4, 97.9, 75.1, 12.8, 28.7, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -2.23, 2.9, -0.97, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 5.5, -4.6, 5.3, 0.5, -1, 34, 0, 9.2, -4.3, 98.3, 88.4, 12.9, 9, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -2.25, 2.95, -1, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 7.6, -4.5, 5.4, 0.4, -1.2, 34, 0, 9, -4.4, 98.5, 92.4, 12.8, 1.5, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -2.25, 2.95, -1, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 7.8, -3.6, 8.1, -0.2, -2.2, 34, 0, 4.5, -6.9, 104.1, 85.6, 9, 0.6, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -2.21, 2.83, -0.93, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 8.1, -2.4, 13.6, -2.4, -3.8, 31.5, 0, -4.9, -11.7, 118.6, 59.8, -0.7, 0, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -2.05, 2.38, -0.68, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 8.4, -3.3, 7.8, -3.2, -4, 8.8, 0, 5.5, -3.3, 111.3, 28.7, -4.8, 0, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.89, 1.92, -0.42, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 8.6, -3.6, 3.9, -2.3, -4, 0, 0, 13, -0.1, 100.5, 18.3, -7.2, 0, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 8.9, -4, 0.5, -0.2, -4, 0, 0, 19.2, 1.3, 87.2, -8.8, -4.7, 44.2, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 9.5, -4, 0, 0, -4, 0, 0, 20.4, 1.7, 85.2, -10.6, -4.3, 46.4, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, -1, 0 },
+		{ 9.6, -4, 0, 0, -4, 0, 0, 20.4, 1.7, 85.2, -10.6, -4.3, 46.4, 8.5, 0, 5, -25.6, 17.1, 18.6, 0, -5, -25.6, 7, 0, 0, 1.85, 2.55, -0.95, -1.85, 1.8, -0.35, 1.85, 3.17, -0.95, 1, 0, 0, 0, 1, 0, -1.35, 0, -1.55, 1, 0, 0, 0, 1, 0, -1.35, 2.55, -1.55, 1, 0, 0, 0, 1, 0 },
+	} },
 }
 ]=] },
 	{ where = "shared", name = "LifeHands", known = { 545910971 }, fresh = true, awake = [=[
@@ -4695,7 +7124,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeWork", known = { 766931516 }, fresh = true, awake = [=[
+	{ where = "shared", name = "LifeWork", known = { 320834738 }, fresh = true, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -4705,6 +7134,7 @@ return M
 --   the clock of the one who does it (LifePath), so every player sees the same.
 -- Dependencies: LifeActs, LifeHands, LifeFx, LifeProps, LifeData (towns.<town>.work = who does what), LifeMaps (towns.<town>.work = where), LoreUiConfig beside it.
 --   The map tags its movable models LifeWork, attribute LifeId; without them only the people move.
+--   stay = { act, by, at }: things of that act which stand at the spot `at` all day and move only while somebody is at them (LifeActs stays).
 -- Public API: town(id): a town whose life has begun; ride(id, w) -> w: where somebody is who works on the raft; step(dt, eye, now, whereIs).
 
 local CollectionService = game:GetService("CollectionService")
@@ -4721,7 +7151,7 @@ local M = {}
 
 type Way = { points: { Vector3 }, at: { number }, length: number }
 type Piece = { model: Model, home: CFrame, parts: { BasePart }, shown: boolean, twin: Piece? }
-type Site = { work: any, roll: Way?, feed: Vector3?, raft: Way?, middle: Vector3, trunk: { [number]: number }, marks: { [string]: BasePart }, bare: { BasePart }, strips: { BasePart }, dust: number, steam: number }
+type Site = { work: any, roll: Way?, feed: Vector3?, raft: Way?, middle: Vector3, trunk: { [number]: number }, marks: { [string]: BasePart }, bare: { BasePart }, strips: { BasePart }, dust: number, steam: number, stay: { BasePart }, stand: CFrame? }
 local sites: { Site } = {}
 local pieces: { [string]: Piece } = {}
 
@@ -5100,6 +7530,30 @@ local function steam(site: Site, w: any, now: number)
 	end
 end
 
+-- What belongs to somebody's work and still never leaves its place: the hourglass in its post.
+local function stay(site: Site, w: any)
+	local def, stand = site.work.stay, site.stand
+	if not stand then
+		return
+	end
+	local act = Acts[def.act]
+	local first = #act.keys[1].tools - act.stays
+	if #site.stay == 0 then
+		for i = 1, act.stays do
+			local part = Fx.loose(act.stood[i])
+			if part then
+				part:SetAttribute("Slot", first + i)
+				table.insert(site.stay, part)
+			end
+		end
+	end
+	local t = if w and not w.moving and w.act == def.act then (Hands.clock(act, w.since or 0, w.left)) else 0
+	local tools = Hands.at(act, t).tools
+	for _, part in ipairs(site.stay) do
+		part.CFrame = stand * tools[part:GetAttribute("Slot")] * Fx.seat(part.Name, 1)
+	end
+end
+
 function M.town(id: string)
 	local work, map = Data.towns[id].work, Maps[id].work
 	if not work then
@@ -5112,17 +7566,20 @@ function M.town(id: string)
 		CollectionService:GetInstanceAddedSignal("LifeWork"):Connect(add)
 		CollectionService:GetInstanceRemovedSignal("LifeWork"):Connect(drop)
 	end
-	local one = Maps[id].spots[1]
+	local one, stand = Maps[id].spots[1], nil :: CFrame?
 	for _, spot in ipairs(Maps[id].spots) do
 		if work.steam and spot.id == work.steam.at then
 			hangPot(spot)
+		elseif work.stay and spot.id == work.stay.at then
+			stand = CFrame.new(spot.x, spot.y, spot.z) * CFrame.Angles(0, math.rad(spot.yaw or 0), 0)
 		end
 	end
 	local feed = map and map.feed
 	table.insert(sites, { work = work, roll = map and way(map.roll), feed = feed and Vector3.new(feed[1], feed[2], feed[3]), raft = map and way(map.raft),
-		middle = Vector3.new(one.x, one.y, one.z), trunk = {}, marks = {}, bare = {}, strips = {}, dust = -1, steam = 0 })
+		middle = Vector3.new(one.x, one.y, one.z), trunk = {}, marks = {}, bare = {}, strips = {}, dust = -1, steam = 0, stay = {}, stand = stand })
 end
 
+local KINDS: { [string]: (Site, any, number) -> () } = { trunk = trunk, peel = peel, raft = raft, mark = mark, saw = saw, steam = steam, stay = stay }
 local coarse = 0
 function M.step(dt: number, eye: Vector3, now: number, whereIs: (string) -> any)
 	coarse += dt
@@ -5136,12 +7593,11 @@ function M.step(dt: number, eye: Vector3, now: number, whereIs: (string) -> any)
 			continue
 		end
 		local work = site.work
-		trunk(site, whereIs(work.trunk.by))
-		peel(site, whereIs(work.peel.by))
-		raft(site, whereIs(work.raft.by), now)
-		mark(site, whereIs(work.mark.by))
-		saw(site, whereIs(work.saw.by), now)
-		steam(site, whereIs(work.steam.by), now)
+		for kind, does in pairs(KINDS) do
+			if work[kind] then
+				does(site, whereIs(work[kind].by), now)
+			end
+		end
 	end
 end
 
@@ -5192,6 +7648,6 @@ if wrong == 0 then
 else
 	table.insert(report, "nothing was changed")
 end
-local out = game:GetService("ServerStorage"):FindFirstChild("TimberPeopleReport") or Instance.new("StringValue")
-out.Name, out.Value, out.Parent = "TimberPeopleReport", table.concat(report, "\n"), game:GetService("ServerStorage")
-print("[ElysiumLore] the timber crew:\n" .. out.Value)
+local out = game:GetService("ServerStorage"):FindFirstChild("TownPeopleReport") or Instance.new("StringValue")
+out.Name, out.Value, out.Parent = "TownPeopleReport", table.concat(report, "\n"), game:GetService("ServerStorage")
+print("[ElysiumLore] the timber crew and Astorre's square:\n" .. out.Value)

@@ -573,7 +573,7 @@ function M.gates(reg: any, st: State, raceId: string?): { string }
 	return out
 end
 
-export type BarkLine = { text: string, time: string?, weather: string? }
+export type BarkLine = { text: string, time: string?, weather: string?, by: { string }?, never: { string }? }
 
 -- The walk-past lines this character may hear now, by place, and a key that changes when the set does. Story
 -- conditions are settled here, so the client never learns of a line, flag or stage before its time.
@@ -584,7 +584,7 @@ function M.barks(reg: any, st: State, raceId: string?): ({ [string]: { BarkLine 
 		local lines = {}
 		for i, b in ipairs(list) do
 			if Conditions.eval(b.when, ctx) then
-				table.insert(lines, { text = b.text, time = b.when and b.when.time, weather = b.when and b.when.weather })
+				table.insert(lines, { text = b.text, time = b.when and b.when.time, weather = b.when and b.when.weather, by = b.by, never = b.never })
 				table.insert(parts, place .. i)
 			end
 		end

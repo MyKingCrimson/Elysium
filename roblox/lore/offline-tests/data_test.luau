@@ -24,6 +24,19 @@ for _, e in ipairs(reg.extras) do
 end
 local own = {}
 for _, e in ipairs(reg.extras) do own[e.id] = true end
+for place, list in pairs(reg.barks) do
+	local speakers = {}
+	for _, s in pairs(reg.spawns) do if s.barks == place then speakers[s.id] = 0 end end
+	for _, e in ipairs(reg.extras) do if e.barks == place then speakers[e.id] = 0 end end
+	for _, b in ipairs(list) do
+		for _, id in ipairs(b.by or {}) do if not speakers[id] then table.insert(problems, "line of " .. place .. ": " .. id .. " says nothing there") end end
+		for _, id in ipairs(b.never or {}) do if not speakers[id] then table.insert(problems, "line of " .. place .. ": " .. id .. " is not there") end end
+		for id in pairs(speakers) do
+			if (not b.by or table.find(b.by, id)) and not (b.never and table.find(b.never, id)) and not b.when then speakers[id] += 1 end
+		end
+	end
+	for id, n in pairs(speakers) do if n == 0 then table.insert(problems, id .. " has no line of their own in " .. place) end end
+end
 for what, list in pairs({ gear = reg.gear, people = reg.people }) do
 	for id in pairs(list) do
 		if not (reg.spawns[id] or reg.foes[id] or own[id]) then table.insert(problems, what .. " " .. id .. ": no such spawn, foe or extra") end

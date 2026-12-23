@@ -225,7 +225,7 @@ do
 	local after, key2 = Core.barks(reg, fresh, "Human")
 	check(key1 ~= key2 and has(after, "brewham", "Evening, neighbour"), "flag adds a bark and changes the key")
 	for _, list in pairs(after) do for _, b in ipairs(list) do for k in pairs(b) do
-		check(k == "text" or k == "time" or k == "weather", "bark payload carries only text, time, weather: " .. k)
+		check(k == "text" or k == "time" or k == "weather" or k == "by" or k == "never", "bark payload carries only text, time, weather, who: " .. k)
 	end end end
 end
 -- His true name goes unsaid inside Sangrata: no text a player reads there may use it

@@ -1,11 +1,11 @@
 """Builds the add-ons that bring a place with the lore system of Dec 23 2026 (01:43 Brussels) up to a later daily life.
 
-Run from anywhere:  python3 roblox/tools/build_install_people.py harbour|bay|auramvale|timber|astorre
+Run from anywhere:  python3 roblox/tools/build_install_people.py harbour|bay|auramvale|towns
 harbour = install/install_harbour_people.lua: Siren's End, frozen as it was handed over (commit b0dfc04).
 bay     = install/install_fishing_bay.lua: the fishing bay too, frozen at commit 7f250ac with the lanes of 62dc0ad; runs over the harbour add-on or without it.
 auramvale = install/install_auramvale_people.lua: the coin road included, frozen at commit 3b07b36; runs over the bay add-on, the harbour's or neither.
-timber = install/install_timber_people.lua: the crew of the timber river, over the lore that is live since Dec 23 2026, 17:49 (install_lore_combined.lua); frozen at commit 20ec030.
-astorre = install/install_astorre_people.lua: Astorre's square, over the same lore with or without the timber crew.
+towns = install/install_town_people.lua: the timber river and Astorre's square, over the lore that is live since Dec 23 2026, 17:49 (install_lore_combined.lua). One file for
+  both Studio turns: a place sleeps until its marker is set.
 An add-on replaces only the scripts that differ, and only if every one of them still holds a text it had before (or already the
 new one). Daily life stays switched off or on, as it was. A later full install_lore.lua brings the same.
 """
@@ -20,14 +20,13 @@ HARBOUR = "b0dfc04"  # the harbour add-on
 BAY = "7f250ac"  # the fishing bay add-on
 BAY_MAPS = "62dc0ad"  # its lanes from bay-life-v5; the coin road's spots in the same file rest until its own add-on
 AURAMVALE = "3b07b36"  # the coin road add-on
-TIMBER = "20ec030"  # the timber crew's add-on
 LIVE = "388bf1c"  # what install_lore_combined.lua wrote: the outfits of the named people, daily life on
+OUTFITS = "20ec030"  # NpcOutfits as it went in with it
 TURNS = {
     "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "harbour people", "Siren's End people for the harbour turn", "sirens_end.quay"),
     "bay": ("install_fishing_bay.lua", "FishingBayReport", "fishing bay", "the family of the fishing bay (and Siren's End people)", "fishing_bay.beach"),
     "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "Auramvale's people", "the people of the coin road in Auramvale (and the fishing bay's and Siren's End's)", "auramvale.coin_road"),
-    "timber": ("install_timber_people.lua", "TimberPeopleReport", "the timber crew", "the seven people of the timber river", "timber_river.camp"),
-    "astorre": ("install_astorre_people.lua", "AstorrePeopleReport", "Astorre's square", "the nine people of Astorre's square (and the timber crew)", "astorre.square"),
+    "towns": ("install_town_people.lua", "TownPeopleReport", "the timber crew and Astorre's square", "the crew of the timber river and the people of Astorre's square", "timber_river.camp or astorre.square"),
 }
 TURN = sys.argv[1]
 NAME, REPORT, SHORT, WHAT, MARKER = TURNS[TURN]
@@ -49,10 +48,10 @@ SCRIPTS = [
 ]
 if TURN != "harbour":
     SCRIPTS += [("shared", "LoreUiConfig", "shared/LoreUiConfig.lua", INSTALLED), ("ambient", "Barks", "Data/ambient/Barks.lua", INSTALLED)]
-if TURN in ("timber", "astorre"):
-    changed = {"LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow", "NpcWorld", "LoreUiConfig", "Barks"} | ({"NpcOutfits"} if TURN == "astorre" else set())
-    SCRIPTS.append(("story", "NpcOutfits", "NpcOutfits.lua", LIVE))
-    SCRIPTS = [(where, name, rel, LIVE) for where, name, rel, _ in SCRIPTS if name in changed]
+if TURN == "towns":
+    changed = {"LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow", "NpcWorld", "LoreUiConfig", "Barks", "NpcOutfits", "LoreCore", "LoreClient"}
+    SCRIPTS += [("story", "NpcOutfits", "NpcOutfits.lua", OUTFITS), ("story", "LoreCore", "LoreCore.lua", LIVE)]
+    SCRIPTS = [(where, name, rel, OUTFITS if name == "NpcOutfits" else LIVE) for where, name, rel, _ in SCRIPTS if name in changed]
     SCRIPTS += [("shared", name, f"shared/{name}.lua", "") for name in ("LifeCraft", "LifeHands", "LifeWork")]  # these are new
 SLEEP = {  # as in tools/life/life_switch.lua
     "LifeData": ("return { towns = towns, standing = standing, walk = WALK }", "return { towns = {}, standing = {}, walk = WALK }"),
@@ -82,7 +81,7 @@ def quote(text: str) -> str:
 
 rows = []
 for where, name, rel, commit in SCRIPTS:
-    new = was(rel, HARBOUR) if TURN == "harbour" else was(rel, BAY_MAPS if name == "LifeMaps" else BAY) if TURN == "bay" else was(rel, AURAMVALE) if TURN == "auramvale" else was(rel, TIMBER) if TURN == "timber" else (ROOT / "lore" / rel).read_text()
+    new = was(rel, HARBOUR) if TURN == "harbour" else was(rel, BAY_MAPS if name == "LifeMaps" else BAY) if TURN == "bay" else was(rel, AURAMVALE) if TURN == "auramvale" else (ROOT / "lore" / rel).read_text()
     if commit == "":
         old = ""
     elif commit:
@@ -91,10 +90,8 @@ for where, name, rel, commit in SCRIPTS:
         old = was(rel, REPAIRED).replace("drop = Life.pose(m, pose, drop, dt, r.loco.phase)", "drop = Life.pose(m, pose, drop, dt)")
     assert old != new, f"{name} did not change: take it out"
     awake, asleep = SLEEP.get(name, ("", ""))
-    if TURN == "timber":
+    if TURN == "towns":
         texts = [old, new] if old else [new]
-    elif TURN == "astorre":
-        texts = [t for t in (old, was(rel, TIMBER), new) if t]
     else:
         texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN != "harbour" else []) + ([was(rel, BAY)] if TURN != "harbour" else []) + ([was(rel, BAY_MAPS)] if TURN == "auramvale" else [])
     known = {number(t) for t in texts}

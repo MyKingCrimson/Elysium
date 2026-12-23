@@ -82,6 +82,7 @@ C.Barks = {
 	CheckHz = 2, -- client check rate (a throttled Heartbeat; no Scheduler exists)
 	ShowSeconds = 4.5,
 	PerNpcGap = 40, -- seconds before the same NPC speaks to this player again
+	RunOutGap = 240, -- seconds of silence once somebody has said every line they have
 	GlobalGap = 9, -- seconds between any two barks on this client
 	MaxLength = 70,
 	DawnHours = { 5, 8 },

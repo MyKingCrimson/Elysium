@@ -597,7 +597,7 @@ end)
 ---------------------------------------------------------------------------------------------------------------------
 local BC = Config.Barks
 local spokenAt = {} -- [model] = os.clock()
-local barkLines = {} -- [place] = { { text, time?, weather? } }: "Barks" payload, only lines this character may hear now
+local barkLines = {} -- [place] = { { text, time?, weather?, by?, never? } }: "Barks" payload, only lines this character may hear now
 local usedLines = {} -- [text] = true (no repeats in a session; reset when a place runs out)
 local lastBark = 0
 
@@ -616,9 +616,17 @@ local function weatherIs(word)
 	return string.find(w, word, 1, true) ~= nil
 end
 
-local function pickLine(place)
-	local list = barkLines[place]
-	if not list then return nil end
+-- What this person may say: their own lines, and those that fit anybody of the place.
+local function linesOf(place, id)
+	local list = {}
+	for _, b in ipairs(barkLines[place] or {}) do
+		if (b.by == nil or table.find(b.by, id)) and not (b.never and table.find(b.never, id)) then table.insert(list, b) end
+	end
+	return list
+end
+
+local function pickLine(place, id)
+	local list = linesOf(place, id)
 	local tod = timeOfDay()
 	local options = {}
 	for _, b in ipairs(list) do
@@ -626,7 +634,7 @@ local function pickLine(place)
 		if ok then table.insert(options, b.text) end
 	end
 	if #options == 0 then
-		for _, b in ipairs(list) do usedLines[b.text] = nil end -- the place has run out: cycle again
+		for _, b in ipairs(list) do usedLines[b.text] = nil end -- they have run out: cycle again
 		return nil
 	end
 	return options[math.random(1, #options)]
@@ -668,8 +676,11 @@ local function barkTick()
 		end
 	end
 	if not best then return end
-	local text = pickLine(best:GetAttribute("Barks"))
-	if not text then return end
+	local text = pickLine(best:GetAttribute("Barks"), idOf(best))
+	if not text then -- a while of silence, and whoever is next to them gets a word in
+		spokenAt[best] = now + BC.RunOutGap - BC.PerNpcGap
+		return
+	end
 	usedLines[text] = true
 	spokenAt[best] = now
 	lastBark = now
