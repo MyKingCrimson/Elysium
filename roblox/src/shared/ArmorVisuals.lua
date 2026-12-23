@@ -292,7 +292,11 @@ end
 
 -- Female cuts that are open caps or diadems: hair and ears stay in sight. A helmet that hides the hair but
 -- not the ears says openCap = true on the item instead.
-local OPEN_CAP = { SteelLady = true, MithralLady = true }
+-- "all" = a diadem, every hair shows; "cap" = a real cap, only the hair below its brow band shows. The hair system reads which
+-- from the character's attribute HAIR_CAP; until it knows caps, hair under a "cap" stays hidden as under a helmet.
+local HAIR_CAP = "ElysiumHairCap"
+local OPEN_CAP = { SteelLady = "all", CrimsonSteelLady = "all", CopperLady = "cap", IronLady = "cap", ColdIronLady = "cap", MithralLady = "cap", AdamantineLady = "cap",
+	SilverLady = "cap", GoldLady = "cap", PlatinumLady = "cap", ObsidianLady = "cap" }
 
 -- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
 local function helmCut(char, helm)
@@ -306,7 +310,13 @@ function ArmorVisuals.hairHidden(equipment, look, char)
 	local helm = EQ.itemAt(equipment, "Helmet")
 	if not helm then return false end
 	if look and type(look.hideHair) == "boolean" then return look.hideHair end
-	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""])
+	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""] == "all")
+end
+
+-- "all", "cap" or nil: how much hair the worn headgear leaves in sight on this body.
+local function hairCap(equipment, char)
+	local helm = EQ.itemAt(equipment, "Helmet")
+	return helm and OPEN_CAP[helmCut(char, helm) or ""] or nil
 end
 
 ---------------------------------------------------------------------------
@@ -333,7 +343,7 @@ local function tellRace(char, equipment)
 	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
 	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
 		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
-		OpenCap = helm ~= nil and (helm.openCap == true or OPEN_CAP[cut or ""] == true) })
+		OpenCap = helm ~= nil and (helm.openCap == true or OPEN_CAP[cut or ""] ~= nil) })
 end
 
 ---------------------------------------------------------------------------
@@ -366,6 +376,7 @@ function ArmorVisuals.apply(char, equipment, look, opts)
 		end
 	end
 	model.Parent = char
+	char:SetAttribute(HAIR_CAP, hairCap(equipment, char))
 	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look, char))
 	tellRace(char, equipment)
 	return model

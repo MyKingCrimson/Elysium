@@ -1242,14 +1242,61 @@ function Recipes.award(rec, gemId, share, give)
 	return xp + rec.also.xp * share
 end
 ]==])
-hunk("SkillConfig", 1, [==[K.Gates = {
+hunk("SkillConfig", 1, [==[	Order = { "Strength", "Dexterity", "Magic", "Hunting" },
+	Names = { Strength = "Strength", Dexterity = "Dexterity", Magic = "Magic Attunement", Hunting = "Hunting" },
+	-- Shown in the Skills window too, read from their player attributes when present
+]==], [==[	Order = { "Strength", "Dexterity", "Magic", "Hunting" },
+	-- [ElysiumMastery] weapon classes level like skills, but stay out of Order (and so out of the HUD list)
+	Weapons = { "Light", "Medium", "Heavy" },
+	Names = { Light = "Light Weapons", Medium = "Medium Weapons", Heavy = "Heavy Weapons", Strength = "Strength", Dexterity = "Dexterity", Magic = "Magic Attunement", Hunting = "Hunting" },
+	-- Shown in the Skills window too, read from their player attributes when present
+]==])
+hunk("SkillConfig", 2, [==[	-- curve speed: XP needed for a level is divided by this (proposed: Hunting levels early and naturally)
+	Speed = { Hunting = 1.3 },
+	-- tag letters used by scaling tags -> skill
+]==], [==[	-- curve speed: XP needed for a level is divided by this (proposed: Hunting levels early and naturally)
+	Speed = { Weapon = 2, Hunting = 1.3 },
+	-- tag letters used by scaling tags -> skill
+]==])
+hunk("SkillConfig", 3, [==[		Rare = { Max = 1.5, Exp = 1 }, -- rare part chance x (1 + bonus)
+	},
+]==], [==[		Rare = { Max = 1.5, Exp = 1 }, -- rare part chance x (1 + bonus)
+	},
+}
+---------------------------------------------------------------------------
+-- [ElysiumMastery] WEAPON LEVELS
+-- Every weapon has its own level, from hitting with it (curve: Speed.Weapon), and trains the class it belongs to.
+-- A fighter's level with a weapon = Own x that weapon's level + (1 - Own) x its class level. It picks the look of
+-- the attacks (AnimConfig.Mastery: adept, master) and nothing else: no damage, frames or reach.
+---------------------------------------------------------------------------
+K.Mastery = {
+	Own = 0.5, -- (proposed)
+	Class = { -- (proposed)
+		Dagger = "Light", Karambit = "Light", Rapier = "Light", Kali = "Light", TwinBlades = "Light", Fists = "Light",
+		Sword = "Medium", Katana = "Medium", Sabre = "Medium", Longsword = "Medium", Gladius = "Medium", Spear = "Medium",
+		Qiang = "Medium", Hoplite = "Medium", Bo = "Medium", VikingAxe = "Medium", Mace = "Medium", Moonglaive = "Medium",
+		Greatsword = "Heavy", Greataxe = "Heavy", Battleaxe = "Heavy", Twinsun = "Heavy",
+	},
+]==])
+hunk("SkillConfig", 4, [==[K.Gates = {
 	-- forged armour by metal: the level needed in the cut's skill (Strength for plate, Dexterity for
 	-- the Duelist cut, Magic for the Spellward cut)
 ]==], [==[K.Gates = {
 	-- forged armour by metal: the level needed in the cut's skill (Strength for plate and medium, Dexterity for
 	-- the Duelist cut, Magic for the Spellward cut)
 ]==])
-hunk("SkillData", 1, [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
+hunk("SkillData", 1, [==[local function speed(skill) return K.Skills.Speed[skill] or 1 end
+
+]==], [==[local function speed(skill) return K.Skills.Speed[skill] or 1 end
+
+-- [ElysiumMastery] a fighter's level with a weapon, from its own level and its class level
+function D.mastery(ownLevel, classLevel)
+	local own = K.Mastery.Own
+	return math.floor(own * ownLevel + (1 - own) * classLevel)
+end
+
+]==])
+hunk("SkillData", 2, [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
 	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
 ]==], [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
 	MedHelm = "Strength", MedCuirass = "Strength", MedGauntlets = "Strength", MedGreaves = "Strength", MedBoots = "Strength",
@@ -1369,7 +1416,11 @@ end
 
 -- Female cuts that are open caps or diadems: hair and ears stay in sight. A helmet that hides the hair but
 -- not the ears says openCap = true on the item instead.
-local OPEN_CAP = { SteelLady = true, MithralLady = true }
+-- "all" = a diadem, every hair shows; "cap" = a real cap, only the hair below its brow band shows. The hair system reads which
+-- from the character's attribute HAIR_CAP; until it knows caps, hair under a "cap" stays hidden as under a helmet.
+local HAIR_CAP = "ElysiumHairCap"
+local OPEN_CAP = { SteelLady = "all", CrimsonSteelLady = "all", CopperLady = "cap", IronLady = "cap", ColdIronLady = "cap", MithralLady = "cap", AdamantineLady = "cap",
+	SilverLady = "cap", GoldLady = "cap", PlatinumLady = "cap", ObsidianLady = "cap" }
 
 -- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
 local function helmCut(char, helm)
@@ -1386,7 +1437,13 @@ hunk("ArmorVisuals", 2, [==[	if look and type(look.hideHair) == "boolean" then r
 	return helm.hidesHair == true
 end
 ]==], [==[	if look and type(look.hideHair) == "boolean" then return look.hideHair end
-	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""])
+	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""] == "all")
+end
+
+-- "all", "cap" or nil: how much hair the worn headgear leaves in sight on this body.
+local function hairCap(equipment, char)
+	local helm = EQ.itemAt(equipment, "Helmet")
+	return helm and OPEN_CAP[helmCut(char, helm) or ""] or nil
 end
 
 ---------------------------------------------------------------------------
@@ -1413,13 +1470,14 @@ local function tellRace(char, equipment)
 	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
 	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
 		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
-		OpenCap = helm ~= nil and (helm.openCap == true or OPEN_CAP[cut or ""] == true) })
+		OpenCap = helm ~= nil and (helm.openCap == true or OPEN_CAP[cut or ""] ~= nil) })
 end
 ]==])
 hunk("ArmorVisuals", 3, [==[	model.Parent = char
 	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
 	return model
 ]==], [==[	model.Parent = char
+	char:SetAttribute(HAIR_CAP, hairCap(equipment, char))
 	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look, char))
 	tellRace(char, equipment)
 	return model
