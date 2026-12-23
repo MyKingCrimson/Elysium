@@ -230,7 +230,7 @@ METAL_LOOKS = {  # drawing, dye and thread of each metal's cloth, folds, and how
     "ColdIron": ("furred", "#5E6C7C", "#E6E2D8", 2, "closed"),
     "CrimsonSteel": ("piped", "#3A2A2E", "#A8323A", 3, "swallow"),
     "Mithral": ("vine", "#8FA486", "#E9F0EE", 2, "petals"),
-    "Adamantine": ("runebands", "#5E4632", "#3E7A5E", 0, "aprons"),
+    "Adamantine": ("wedgebands", "#5E4632", "#3E7A5E", 0, "aprons"),
     "Silver": ("stars", "#2A2E42", "#D6DCEA", 0, "swallow"),
     "Gold": ("pleats", "#D9CBA6", "#C08E2E", 9, "aprons"),
     "Platinum": ("scaled", "#5E4064", "#D8D4D0", 0, "closed"),
@@ -277,7 +277,7 @@ PANELS |= {  # the rest of his Light and Mystic suits (armour_cutsuits_two.py)
     # Steel, light: the riding coat to the shin, open over both knees, split behind for the saddle
     "SteelDexSkirt": Cloth(6, (*pair(lo=36, hi=104, left=1.62, right=1.68, grow=1.12, flare=0.34, cols=4, look="piped", dye="#2C4070", thread="#C8A24A"), *pair(lo=104, hi=178, left=1.68, right=1.72, grow=1.12, flare=0.36, cols=4, look="piped", dye="#2C4070", thread="#C8A24A"))),
     # Iron, light: the apron goes on to the shins in one broad hide, nothing behind
-    "IronDexSkirt": Cloth(6, (Panel(-76, 76, 1.62, 1.62, grow=1.06, flare=0.36, out=0.10, cols=6, tip=0.05, look="nailed", dye="#4E4138", thread="#A08C78"),)),
+    "IronDexSkirt": Cloth(6, (Panel(-76, 76, 1.62, 1.62, grow=1.02, flare=0.17, out=0.07, cols=6, tip=0.05, look="nailed", dye="#4E4138", thread="#A08C78"),)),
     # Iron, mystic: the tabard straight down before and behind, dark folds at the sides
     "IronArcaneSkirt": Cloth(6, (Panel(-52, 52, 1.84, 1.84, grow=1.02, flare=0.34, out=0.06, cols=4, look="nailed", dye="#7C3A2C", thread="#66615E"), *pair(lo=48, hi=144, left=1.76, right=1.76, grow=1.12, flare=0.30, cols=5, look="plain", dye="#3A1E18", thread="#66615E", folds=6, depth=0.05), Panel(140, 220, 1.88, 1.88, grow=1.02, flare=0.40, out=0.06, cols=4, look="nailed", dye="#7C3A2C", thread="#66615E"))),
     # Cold Iron, light: the fur coat goes on wrapping, heavy to below the knee
@@ -287,7 +287,7 @@ PANELS |= {  # the rest of his Light and Mystic suits (armour_cutsuits_two.py)
     # Adamantine, light: the vest's skirt in four square flaps
     "AdamantineDexSkirt": Cloth(4, (*pair(lo=8, hi=84, left=0.66, right=0.70, grow=1.05, flare=0.24, cols=4, look="piped", dye="#443E38", thread="#4E7A66"), *pair(lo=92, hi=174, left=0.72, right=0.72, grow=1.05, flare=0.26, cols=4, look="piped", dye="#443E38", thread="#4E7A66"))),
     # Adamantine, mystic: the stole's two bands to the shin over an earth robe
-    "AdamantineArcaneSkirt": Cloth(6, (Panel(-20, 20, 1.84, 1.84, grow=1.08, flare=0.30, cols=3, look="plain", dye="#6E5038", thread="#4A6A58", folds=3, depth=0.04), *pair(lo=18, hi=58, left=1.66, right=1.66, grow=1.03, flare=0.38, out=0.06, cols=3, look="runebands", dye="#2E2825", thread="#5E9A80"), *pair(lo=54, hi=116, left=1.84, right=1.86, grow=1.14, flare=0.34, cols=4, look="plain", dye="#6E5038", thread="#4A6A58", folds=4, depth=0.05), Panel(116, 244, 1.88, 1.88, grow=1.16, flare=0.40, cols=5, look="plain", dye="#6E5038", thread="#4A6A58", folds=7, depth=0.05))),
+    "AdamantineArcaneSkirt": Cloth(6, (Panel(-20, 20, 1.84, 1.84, grow=1.08, flare=0.30, cols=3, look="plain", dye="#6E5038", thread="#4A6A58", folds=3, depth=0.04), *pair(lo=18, hi=58, left=1.66, right=1.66, grow=1.03, flare=0.38, out=0.06, cols=3, look="wedgebands", dye="#2E2825", thread="#5E9A80"), *pair(lo=54, hi=116, left=1.84, right=1.86, grow=1.14, flare=0.34, cols=4, look="plain", dye="#6E5038", thread="#4A6A58", folds=4, depth=0.05), Panel(116, 244, 1.88, 1.88, grow=1.16, flare=0.40, cols=5, look="plain", dye="#6E5038", thread="#4A6A58", folds=7, depth=0.05))),
     # Silver, light: the slim coat to the knee, open in front and behind, stars at its foot
     "SilverDexSkirt": Cloth(5, (*pair(lo=14, hi=92, left=1.24, right=1.34, grow=1.06, flare=0.22, cols=4, look="stars", dye="#2A2E42", thread="#D6DCEA"), *pair(lo=92, hi=178, left=1.34, right=1.46, grow=1.08, flare=0.28, cols=4, look="stars", dye="#2A2E42", thread="#D6DCEA"))),
     # Silver, mystic: a plain round gown under the cape
@@ -301,7 +301,7 @@ PANELS |= {  # the rest of his Light and Mystic suits (armour_cutsuits_two.py)
     # Obsidian, mystic: torn lengths of soot, char and ash
     "ObsidianArcaneSkirt": Cloth(6, tuple(Panel(lo, hi, a, b, grow=1.14, flare=0.38, out=0.06 * (k % 2), cols=3, tip=0.12, look="burnt", dye=("#38353C", "#5A565C", "#77747A")[k % 3], thread="#1A181C", folds=3, depth=0.05) for k, (lo, hi, a, b) in enumerate(((-28, 30, 1.46, 1.74), (24, 84, 1.80, 1.50), (78, 136, 1.56, 1.82), (130, 186, 1.86, 1.62), (180, 238, 1.66, 1.84), (232, 290, 1.78, 1.46), (284, 338, 1.54, 1.78))))),
     # Mithral, light: two rows of the jerkin's leaves, the second showing between the first
-    "MithralDexSkirt": Cloth(4, tuple(Panel(-28 + 40 * k, 14 + 40 * k, 0.56 + 0.16 * (k % 2 == 0), 0.56 + 0.16 * (k % 2 == 0), grow=1.10, flare=0.28, out=0.05 * (k % 2), cols=3, tip=0.30, look="leaves", dye=("#5A6B4A", "#74906C")[k % 2], thread="#C6D6BC") for k in range(9))),
+    "MithralDexSkirt": Cloth(4, tuple(Panel(-28 + 40 * k, 14 + 40 * k, long, long, grow=1.10, flare=0.28, out=0.05 * (k % 2), cols=3, tip=0.30 * long / 0.60, look="leaves", dye=("#5A6B4A", "#74906C")[k % 2], thread="#C6D6BC") for k, long in enumerate((0.72, 0.56, 0.72, 0.68, 0.98, 0.84, 0.90, 0.56, 0.72)))),  # a third longer behind
     # Mithral, mystic: a plain sage robe under the cloak
     "MithralArcaneSkirt": Cloth(6, (Panel(-60, 60, 1.84, 1.84, grow=1.18, flare=0.36, cols=5, look="piped", dye="#94A488", thread="#E9F0EE", folds=5, depth=0.05), *pair(lo=60, hi=180, left=1.86, right=1.86, grow=1.18, flare=0.38, cols=5, look="plain", dye="#94A488", thread="#E9F0EE", folds=6, depth=0.05))),
 }
@@ -339,7 +339,7 @@ PANELS |= {  # the metals whose Light and Mystic suits have a cut of their own (
     # Adamantine, light: two square tool flaps at the hips
     "AdamantineDexLadySkirt": Cloth(4, (*pair(lo=52, hi=104, left=0.86, right=0.86, grow=1.02, flare=0.22, cols=3, look="piped", dye="#5E4632", thread="#3E7A5E"), Panel(140, 220, 0.70, 0.70, grow=1.04, flare=0.24, cols=4, look="piped", dye="#5E4632", thread="#3E7A5E"))),
     # Adamantine, mystic: the stole's two square ends to the knee, over a plain robe
-    "AdamantineArcaneLadySkirt": Cloth(7, (Panel(-9, 9, 1.84, 1.84, grow=1.04, flare=0.30, cols=2, look="plain", dye="#6E5038", thread="#4A6A58"), *pair(lo=7, hi=42, left=1.80, right=1.80, grow=1.03, flare=0.38, out=0.05, cols=3, look="runebands", dye="#3A2C20", thread="#4E9A78"), *pair(lo=38, hi=92, left=1.88, right=1.88, grow=1.12, flare=0.34, cols=4, look="plain", dye="#6E5038", thread="#4A6A58", folds=4, depth=0.045), *pair(lo=90, hi=166, left=1.90, right=1.92, grow=1.14, flare=0.42, cols=4, look="plain", dye="#6E5038", thread="#4A6A58", folds=4, depth=0.045), Panel(161, 199, 1.84, 1.84, grow=1.03, flare=0.44, out=0.05, cols=3, look="runebands", dye="#3A2C20", thread="#4E9A78"))),
+    "AdamantineArcaneLadySkirt": Cloth(7, (Panel(-9, 9, 1.84, 1.84, grow=1.04, flare=0.30, cols=2, look="plain", dye="#6E5038", thread="#4A6A58"), *pair(lo=7, hi=42, left=1.80, right=1.80, grow=1.03, flare=0.38, out=0.05, cols=3, look="wedgebands", dye="#3A2C20", thread="#4E9A78"), *pair(lo=38, hi=92, left=1.88, right=1.88, grow=1.12, flare=0.34, cols=4, look="plain", dye="#6E5038", thread="#4A6A58", folds=4, depth=0.045), *pair(lo=90, hi=166, left=1.90, right=1.92, grow=1.14, flare=0.42, cols=4, look="plain", dye="#6E5038", thread="#4A6A58", folds=4, depth=0.045), Panel(161, 199, 1.84, 1.84, grow=1.03, flare=0.44, out=0.05, cols=3, look="wedgebands", dye="#3A2C20", thread="#4E9A78"))),
     # Obsidian, light: loose strap ends of every length
     "ObsidianDexLadySkirt": Cloth(5, tuple(Panel(lo, hi, a, b, grow=0.90, flare=0.26, out=0.04 * (k % 2), cols=2, look="plain", dye=("#4A4456", "#6A5A92", "#5C5666")[k % 3], thread="#B0A2D8") for k, (lo, hi, a, b) in enumerate(((36, 58, 0.62, 0.80), (62, 80, 1.24, 1.06), (92, 116, 0.70, 0.56), (122, 142, 1.04, 1.26), (150, 176, 0.74, 0.90), (184, 204, 1.34, 1.12), (212, 238, 0.66, 0.84), (246, 266, 1.02, 0.80), (276, 304, 0.52, 0.70))))),
     # Obsidian, mystic: torn panels, no two of one length
@@ -572,6 +572,25 @@ def sheet(kind: str) -> dict:
 
 
 # ===================================================================================== the drawings
+def wedge_signs(px, py, key):
+    """0..1 on cuneiform signs, one to a cell: strokes pressed with a reed, a broad three-cornered head running out into a thin tail."""
+    px, py = px / 1.32, py / 1.32
+
+    def stroke(x0, y0, dx, dy, long):  # the head at (x0, y0), y down
+        along, over = (px - x0) * dx + (py - y0) * dy, np.abs((px - x0) * dy - (py - y0) * dx)
+        half = np.maximum(0.021 * (1 - along / 0.030), 0.0065 * (1 - 0.6 * along / long))
+        return np.clip((half - over) / 0.004, 0, 1) * (along > 0) * (along < long)
+    down, right = (0.0, 1.0), (1.0, 0.0)
+    slant = (0.78, 0.62)
+    signs = (((-0.022, -0.062, *down, 0.120), (0.024, -0.062, *down, 0.120)),
+             ((-0.046, -0.036, *right, 0.092), (-0.046, 0.004, *right, 0.092), (-0.046, 0.044, *right, 0.092)),
+             ((0.022, -0.062, *down, 0.122), (-0.048, -0.030, *right, 0.062), (-0.048, 0.024, *right, 0.062)),
+             ((-0.044, -0.054, *slant, 0.066), (-0.044, 0.050, 0.78, -0.62, 0.066), (0.030, -0.062, *down, 0.120)),
+             ((0.000, -0.004, *down, 0.064), (-0.046, -0.044, *right, 0.092)))
+    which = np.floor(np.sin(key) * 43758.5 % 1 * len(signs))
+    return np.max([(which == n) * np.max([stroke(*q) for q in sign], axis=0) for n, sign in enumerate(signs)], axis=0)
+
+
 def cell(p: Panel, ring: Ring) -> np.ndarray:
     """One panel laid flat, drawn in studs: x from its middle, y down from the hips."""
     if p.look == "halves":  # the wearer's right half in leaves, the left half in waves; +X is the wearer's left
@@ -1088,22 +1107,26 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         field = np.where(over, 0.86 + 0.34 * np.clip(1 - (t - lip * 0.55) / 0.5, 0, 1), 0.42) * (0.90 + 0.20 * (np.sin(np.floor(x / 0.17 + 0.5 * (k % 2)) * 3.1 + k * 5.3) * 0.5 + 0.5))
         field = field * np.where(np.abs(np.abs(px) - 0.5) < 0.035, 0.6, 1)
         ink = np.maximum(band(foot, 0.030, 0.030), 0.0)
-    elif p.look == "runebands":
+    elif p.look in ("runebands", "wedgebands"):
         tall = long / 4
         k = np.floor(foot / tall)
         t = foot - k * tall
         rim_ = np.minimum(np.minimum(t, tall - t), side)
         field = np.where(rim_ < 0.012, 0.35, 1.0) * np.where(k % 2 == 0, 1.0, 1.22)
         ink = band(rim_, 0.040, 0.014)
-        cell_ = 0.115
+        cell_ = 0.170 if p.look == "wedgebands" else 0.115
         i_ = np.floor(x / cell_)
         px, py = (x / cell_ - i_ - 0.5) * cell_, t - tall / 2
         h1, h2 = np.sin(i_ * 12.9 + k * 78.2) * 43758.5 % 1, np.sin(i_ * 39.3 + k * 11.1) * 24634.6 % 1
-        stem = np.abs(px + 0.024)
-        arm = np.where(h1 < 0.33, np.abs(py - 0.03 - 0.8 * (px + 0.024)), np.where(h1 < 0.66, np.abs(np.abs(py) - (0.036 - (px + 0.024))), np.abs(py + 0.02 + 0.8 * (px + 0.024))))
-        arm = np.where((px > -0.024) & (px < 0.028), arm * 0.75, 9)
-        stem2 = np.where(h2 > 0.6, np.abs(px - 0.026), 9)
-        ink = np.maximum(ink, np.clip((0.0095 - np.minimum(np.minimum(stem, stem2), arm)) / 0.004, 0, 1) * (np.abs(py) < 0.068) * (side > 0.09))
+        if p.look == "wedgebands":
+            marks = wedge_signs(px, py, i_ * 12.9 + k * 78.2)
+        else:
+            stem = np.abs(px + 0.024)
+            arm = np.where(h1 < 0.33, np.abs(py - 0.03 - 0.8 * (px + 0.024)), np.where(h1 < 0.66, np.abs(np.abs(py) - (0.036 - (px + 0.024))), np.abs(py + 0.02 + 0.8 * (px + 0.024))))
+            arm = np.where((px > -0.024) & (px < 0.028), arm * 0.75, 9)
+            stem2 = np.where(h2 > 0.6, np.abs(px - 0.026), 9)
+            marks = np.clip((0.0095 - np.minimum(np.minimum(stem, stem2), arm)) / 0.004, 0, 1) * (np.abs(py) < 0.068)
+        ink = np.maximum(ink, marks * (side > 0.09))
     elif p.look == "fell":
         ink = np.maximum(band(edge, 0.030, 0.012), 0.85 * band(np.abs(x), wide * 0.16, 0.006))
         field = 0.94 + 0.06 * np.sin(x * 160) * np.sin(y * 160)

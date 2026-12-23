@@ -132,12 +132,17 @@ def iron_light_torso(m):
     return parts + [q for i, (x, turn) in enumerate(((-0.62, -8), (-0.98, -62))) for q in CU.pouch((x, -0.74 + 0.30 * i, -0.76), shade(m.leather, 0.85), m.rim, 0.15, turn)] + heart(m)
 
 
+def dull(m):
+    """Iron with a worn edge in place of a bright one."""
+    return replace(m, main=replace(m.main, light="#8E8880", edge=0.30, rough=0.62), rim=replace(m.rim, light="#7E7870", edge=0.30, rough=0.62))
+
+
 def iron_light_arm(m, left=False):
     """A full shirt sleeve that disappears into the forge glove, a cap of hide nailed over the shoulder."""
     hide = shade(m.leather, 1.18)
     trim, paint = nailed(m, 0.050, 0.17, "b")
     shirt = limb("Puff", [(-0.62, 0.590, 0.590), (-0.30, 0.625, 0.618), (0.20, 0.605, 0.600), (0.50, 0.575, 0.575)], FULL, 5, us=21, vs=5, tone=m.cloth, rims="b", back=True, thick=0.03, relief=ruffled(10, 0.034))
-    return [Y.sleeve(m.cloth), shirt, L.shoulder("Cap", hide, 0.30, 0.018, relief=lambda c: 0.6 * CU.seams(c) + trim(c), layers=paint)] + shoulder_metal(m, left)
+    return [Y.sleeve(m.cloth), shirt, L.shoulder("Cap", hide, 0.30, 0.018, relief=lambda c: 0.6 * CU.seams(c) + trim(c), layers=paint)] + shoulder_metal(dull(m), left)
 
 
 def iron_light_forearm(m):
@@ -177,7 +182,7 @@ def iron_mystic_arm(m):
     trim, paint = nailed(m, 0.055, 0.17, "b")
     square = limb("Square", [(0.06, 0.655, 0.650), (0.40, 0.645, 0.640), (0.66, 0.612, 0.612), (0.755, 0.47, 0.47), (0.795, 0.004, 0.004)], FULL, 8, us=BOX, vs=5, tone=m.cloth, rims="b", back=True, thick=0.045, low=ARMPIT(0.30), relief=trim, layers=paint)
     under = shade(m.cloth, 0.46)
-    return [Y.sleeve(under), sleeve(under, ruffled(12, 0.018)), square] + metal(m, CU.arcane_pauldron, "Shoulder", "Gem")
+    return [Y.sleeve(under), sleeve(under, ruffled(12, 0.018)), square] + metal(dull(m), CU.arcane_pauldron, "Shoulder", "Gem")
 
 
 def iron_mystic_forearm(m):

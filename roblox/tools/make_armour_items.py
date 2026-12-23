@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "install" / "armour_items.lua.txt"
 DRAPES_OUT = ROOT / "cloth" / "ClothSetDrapes.lua"
 sys.path.insert(0, str(ROOT / "models" / "items"))
-MODELS = [importlib.import_module(f"armour_{name}") for name in ("smith", "irons", "cast", "noble", "raised", "cuts", "hunt", "steelmaw", "mithral", "adamant", "lady", "ladies_raised", "ladies_road", "ladies_cuts", "ladies_hunt", "ladies_wolf", "ladies_legend", "ladies_myth", "ladies_saga", "ladies_realms", "ladies_crowns", "legend", "realms", "road")]
+MODELS = [importlib.import_module(f"armour_{name}") for name in ("smith", "irons", "cast", "noble", "raised", "cuts", "cutsuits", "hunt", "steelmaw", "mithral", "adamant", "lady", "ladies_raised", "ladies_road", "ladies_cuts", "ladies_hunt", "ladies_wolf", "ladies_legend", "ladies_myth", "ladies_saga", "ladies_realms", "ladies_crowns", "legend", "realms", "road")]
 
 # slot: (id suffix, caption word, share of the set's armour, of its poise, of its weight)
 SLOTS = [("Helmet", "Helm", "Helmet", 0.2, 0.2, 0.15), ("Chest", "Chest", "Chestpiece", 0.42, 0.42, 0.45),
@@ -126,7 +126,7 @@ def entries() -> str:
 
 def set_drapes() -> dict[str, list[tuple[str, str]]]:
     """DRAPES of every armour model file: {set: [(cloth kind, colour)]}."""
-    return {key: drapes for module in MODELS for key, drapes in module.DRAPES.items()}
+    return {key: drapes for module in MODELS for key, drapes in module.DRAPES.items() if key in getattr(module, "IN_GAME", module.DRAPES)}
 
 
 def drapes_module() -> str:
