@@ -46,7 +46,7 @@ interface services; each thread adds the services it owns.
 - Status (Dec 14): parts 1 and 2 installed and saved in the playtest place (172 meshes; face covers, Warlord items, weapon tint). The live ElysiumUI, ArmorVisuals, EquipmentData and GameServer carry `[ItemModels]` patches: patch them in place, never replace them whole. Not yet verified: the ^ key press itself, gamepad and touch input, a second player's view, phone performance.
 ## Drawn clothing (underarmour on the body)
 - Owner: `roblox/src/shared/BodyCloth.lua` (ReplicatedStorage.BodyCloth). Draws the Underarmor slot and cloth-style Pants on the character with one Shirt and one Pants instance (`ElysiumShirt`, `ElysiumPants`), tinted by the item's `look.color`. No parts, no triangles.
-- API: `BodyCloth.sheetFor(slotType, def)`, `BodyCloth.apply(char, equipment)` returns the slot types it drew. Only ArmorVisuals.apply calls it (patch markers `[BodyCloth]`); it then skips those slots.
+- API: `BodyCloth.sheetFor(slotType, def)`, `BodyCloth.apply(char, equipment)` returns the slot types it drew. Legwear with `look.set` and no `look.sheet` keeps the set's sculpted legs over plain hose, whatever its style (install_set_legs.lua). Only ArmorVisuals.apply calls it (patch markers `[BodyCloth]`); it then skips those slots.
 - `CFG.Base`: the shirt and trousers drawn when a drawn slot is empty, so nobody is bare under armour.
 - Config: `CFG.Sheets` (uploaded image ids; 0 means the slot falls back to the old drawing), `CFG.ByStyle`, `CFG.Quilted`; an item may name a sheet with `look.sheet`.
 - Sheets: `roblox/assets/cloth/*.png` (585 x 559 classic layout, pale and neutral), painted by `roblox/textures/tools/paint_body_cloth.py`. Add a sheet there, upload it, add its id.

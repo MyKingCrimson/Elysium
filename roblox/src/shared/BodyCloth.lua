@@ -168,9 +168,13 @@ function BodyCloth.apply(char: Model, equipment: any): { [string]: boolean }
 			sheet, tint = base.sheet, base.color
 		end
 		local legs = if slotType == "Pants" then outfitLegs(equipment, def) else nil
-		setLayer(char, layer, legs or sheet, if legs then nil else tint)
 		local look = def and def.look
 		local overlay = look and not look.sheet and look.style and CFG.Overlay[slotType] and CFG.Overlay[slotType][look.style]
+		if look and base and slotType == "Pants" and look.set and not look.sheet and not overlay then
+			-- every set has its own sculpted legs, leather and cloth ones too: they go on over plain hose (a set's colour is its glow, not a dye)
+			overlay, sheet, tint = true, if uploaded(base.sheet) then base.sheet else sheet, base.color
+		end
+		setLayer(char, layer, legs or sheet, if legs then nil else tint)
 		if def and sheet and not overlay then drawn[slotType] = true end
 	end
 	-- A coat is a chestpiece drawn in place of the underarmour it covers; its skirt is ClothWear's.
