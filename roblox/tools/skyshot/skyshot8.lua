@@ -66,7 +66,7 @@ else
 	gui.IgnoreGuiInset = true
 	local lab = Instance.new("TextLabel")
 	lab.Size = UDim2.fromOffset(1100, 66)
-	lab.Position = UDim2.fromOffset(8, 4)
+	lab.Position = UDim2.fromOffset(200, 4)
 	lab.BackgroundTransparency = 0.3
 	lab.BackgroundColor3 = Color3.new(0, 0, 0)
 	lab.TextColor3 = Color3.new(1, 1, 1)
@@ -139,9 +139,9 @@ else
 			end)
 		elseif k == "C" then
 			task.spawn(function()
-				local folder = workspace:FindFirstChild("CloudCards")
+				local folder = workspace:FindFirstChild("ClientClouds")
 				for step = 0, 40 do
-					local clock = 16.3 + step * 0.04
+					local clock = 17.3 - step * 0.06
 					re:FireServer("clock", clock)
 					task.wait(0.4)
 					local d, eye = L:GetSunDirection(), workspace.CurrentCamera.CFrame.Position
@@ -149,7 +149,7 @@ else
 						local label = card:FindFirstChildWhichIsA("ImageLabel", true)
 						local cf = card.CFrame
 						local into = d:Dot(cf.LookVector)
-						if label and label.ImageTransparency < 0.5 and into < -1e-3 then
+						if label and label.ImageTransparency < 0.6 and into < -1e-3 then
 							local along = (cf.Position - eye):Dot(cf.LookVector) / into
 							local off = cf:PointToObjectSpace(eye + d * along)
 							if along > 0 and math.abs(off.X) < card.Size.X * 0.3 and math.abs(off.Y) < card.Size.Y * 0.2 then
@@ -167,7 +167,7 @@ else
 			held = not held
 			hud(not held)
 			if not held then workspace.CurrentCamera.CameraType = Enum.CameraType.Custom end
-		elseif k == "M" then
+		elseif k == "M" or k == "Comma" then
 			lab.Text = "create " .. tostring(RS:WaitForChild("ProfileRemote"):InvokeServer("Create", 1, "Tester", "Human"))
 		end
 	end)
@@ -185,7 +185,7 @@ else
 			local pitch = (RS:GetAttribute("SkyShotPitch") or 10) + pitchAdd
 			local eye = base
 			local d = L:GetSunDirection()
-			if RS:GetAttribute("SkyShotTower") then eye = RS:GetAttribute("SkyShotPlace") - Vector3.new(0, 12, 0) - d * 220 end
+			if RS:GetAttribute("SkyShotTower") then eye = RS:GetAttribute("SkyShotPlace") - Vector3.new(0, 12, 0) - d * (if scene == 2 then 110 else 220) end
 			local turn = CFrame.Angles(0, math.rad(yaw + yawAdd), 0)
 			eye += turn.RightVector * (side + (if sway then 6 * math.sin(os.clock() * 0.8) else 0))
 			local cam = workspace.CurrentCamera
