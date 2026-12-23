@@ -56,6 +56,7 @@ swap("OVER_TAIL", [==[local OVER_TAIL = { FoldedCape = true, TornCape = true, Ar
 	WallSurcoat = true, SealCoat = true, SealCape = true, DiscSkirt = true, OilSkirt = true, TileBell = true, RuneKilt = true,
 	ParadeCoat = true, PinnedSkirt = true, LivingSkirt = true, ScaleCoat = true, FurMantle = true, PlatedKilt = true,
 	CopperDexSkirt = true, CopperArcaneSkirt = true, CrimsonSteelDexSkirt = true, CrimsonSteelArcaneSkirt = true, PlatinumDexSkirt = true, PlatinumArcaneSkirt = true,
+	SteelDexSkirt = true, IronDexSkirt = true, IronArcaneSkirt = true, ColdIronDexSkirt = true, ColdIronArcaneSkirt = true, AdamantineDexSkirt = true, AdamantineArcaneSkirt = true, SilverDexSkirt = true, SilverArcaneSkirt = true, GoldDexSkirt = true, GoldArcaneSkirt = true, ObsidianDexSkirt = true, ObsidianArcaneSkirt = true, MithralDexSkirt = true, MithralArcaneSkirt = true, TornScarf = true, LeafMantle = true,
 	CopperMedLadySkirt = true, CopperDexLadySkirt = true, CopperArcaneLadySkirt = true, IronMedLadySkirt = true, IronDexLadySkirt = true, IronArcaneLadySkirt = true,
 	SteelMedLadySkirt = true, SteelDexLadySkirt = true, SteelArcaneLadySkirt = true, ColdIronMedLadySkirt = true, ColdIronDexLadySkirt = true, ColdIronArcaneLadySkirt = true,
 	CrimsonSteelMedLadySkirt = true, CrimsonSteelDexLadySkirt = true, CrimsonSteelArcaneLadySkirt = true, MithralMedLadySkirt = true, MithralDexLadySkirt = true, MithralArcaneLadySkirt = true,

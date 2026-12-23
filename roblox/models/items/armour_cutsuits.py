@@ -386,7 +386,7 @@ def suit(name, cut):
 BUILDERS = {name + cut: suit(name, cut) for name, cut in SUITS}
 MORE = {"SilverDex": "ArmCloakNight", "ObsidianDex": "TornScarf", "MithralArcane": "LeafMantle"}  # a second cloth on three of them
 DRAPES = {name: [(name + "Skirt", "#FFFFFF")] + ([(MORE[name], "#FFFFFF")] if name in MORE else []) for name in BUILDERS}
-IN_GAME = ("CopperDex", "CopperArcane", "CrimsonSteelDex", "CrimsonSteelArcane", "PlatinumDex", "PlatinumArcane")  # the user has said yes to these; the game keeps the old suits of the others
+IN_GAME = tuple(BUILDERS)  # the user has said yes to all of these; a new suit stays out of this list until then
 HINGES = {name + "Helm": CU.HINGES[name + "Helm"] for name in BUILDERS if name + "Helm" in CU.HINGES}
 _T = S.tables(BUILDERS, DRAPES)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
