@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 run.py LUAU RIG.json SCENE [seconds] > scene.json   (scenes: feed, notice, check, cost)
+"""python3 run.py LUAU RIG.json SCENE [seconds] > scene.json   [check]   (scenes: feed, notice, fight, letgo, walk, cost)
 RIG.json: Stooper.json after CREATURE=stooper tools/keeper/hinges.py. Film it with tools/keeper/film.cjs."""
 import json, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parent.parent

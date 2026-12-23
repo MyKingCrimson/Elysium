@@ -1,4 +1,5 @@
--- Plays StooperMotion over its three sleepers and prints every frame for tools/keeper/film.cjs. ARGS: scene (feed, notice, check, cost), seconds.
+-- Plays StooperMotion over its three sleepers and prints every frame for tools/keeper/film.cjs. ARGS: scene, seconds, "check" (numbers, no frames).
+-- Scenes: feed, notice, fight, letgo, walk; cost.
 local SM = require({ __mod = "StooperMotion" })
 local ANIM = require({ __mod = "WeaponAnims" })
 local v = function(a) return a and Vector3.new(a[1], a[2], a[3]) or nil end
@@ -17,62 +18,147 @@ for _, who in ipairs({ "Middle", "Right", "Left" }) do
 	end
 	table.insert(bodies, { who = who, body = b })
 end
-local base = bodies[1].body.root.CFrame
-local frames, last, before, worst, jolt, slip = {}, {}, {}, {}, {}, {}
+local base, ground = bodies[1].body.root.CFrame, CFrame.new() -- ground: where its root has walked to
+local quiet = ARGS[#ARGS] == "check"
+local frames, glow, marks, last, before, worst, jolt, slip, tips = {}, {}, {}, {}, {}, {}, {}, {}, {}
 local function note(t, key, size, at) if not t[key] or size > t[key][1] then t[key] = { size, at } end end
-local at = 0
-local function run(seconds, input)
+local at, soles = 0, {}
+-- Does an arm come through a leg, the neck, the head or a sleeper? Limbs as lines with a thickness, sleepers as boxes.
+local THICK = { Arm = 0.32, Leg = 0.2, Neck = 0.55, Head = 0.8 }
+local gaps = {}
+local function apart(a, b, c, d) -- the shortest way between two lines
+	local best = math.huge
+	for i = 0, 6 do
+		local p = a:Lerp(b, i / 6)
+		local along = d - c
+		best = math.min(best, (p - (c + along * math.clamp((p - c):Dot(along) / math.max(along:Dot(along), 1e-6), 0, 1))).Magnitude)
+	end
+	return best
+end
+local function touch(world)
+	local lines = {}
+	for _, name in ipairs(names) do
+		local kind = name:match("^Arm") or name:match("^Leg") or name:match("^Neck") or (name == "Head" and name)
+		if kind then
+			local side = name:match("Left") or name:match("Right") or ""
+			local limb = kind == "Leg" and name:match("^Leg%d") .. side or kind .. side
+			local tip = kind == "Head" and Vector3.new(0.08, 4.3, -1.2) or parts[name].centre * 2 - parts[name].pivot
+			table.insert(lines, { limb, world[name].Position, world[name] * (tip - parts[name].pivot), THICK[kind], kind })
+		end
+	end
+	local function low(key, gap) if not gaps[key] or gap < gaps[key][1] then gaps[key] = { gap, at } end end
+	for _, a in ipairs(lines) do
+		if a[5] == "Arm" then
+			for _, b in ipairs(lines) do
+				if b[1] ~= a[1] and (b[5] ~= "Arm" or a[1] < b[1]) then low(a[1] .. "-" .. b[1], apart(a[2], a[3], b[2], b[3]) - a[4] - b[4]) end
+			end
+		end
+		if a[5] == "Arm" or a[5] == "Leg" then
+			for _, m in ipairs(bodies) do
+				for _, key in ipairs({ "W", "N", "RS", "LS", "RE", "LE" }) do
+					local part, half = m.body.parts[key], key == "W" and Vector3.new(1, 0.8, 0.5) or key == "N" and Vector3.new(0.6, 0.6, 0.6) or Vector3.new(0.5, 0.55, 0.5)
+					for i = 0, 4 do
+						local q = part.CFrame:PointToObjectSpace(a[2]:Lerp(a[3], i / 4))
+						local out = Vector3.new(math.max(math.abs(q.X) - half.X, 0), math.max(math.abs(q.Y) - half.Y, 0), math.max(math.abs(q.Z) - half.Z, 0)).Magnitude
+						if not (a[1] == "Arm" .. m.who and state.free[m.who] < 4.2) then low(a[1] .. "-sleeper" .. m.who, out - a[4]) end
+					end
+				end
+			end
+		end
+	end
+end
+local function run(seconds, input, title)
+	if title then table.insert(marks, string.format('[%d,"%s"]', #frames, title)) end
 	for i = 1, math.floor(seconds * 60 + 0.5) do
 		at += 1 / 60
-		local pose, men = SM.update(state, 1 / 60, input(i / 60))
+		local given = input(i / 60)
+		local pose, men = SM.update(state, 1 / 60, given)
+		if given.walk or given.turn then ground = ground * CFrame.new((given.walk or Vector3.new()) / 60) * CFrame.Angles(0, (given.turn or 0) / 60, 0) end
 		local out, world = {}, {}
 		local function put(cf) local w, x, y, z = QuatOf(cf) for _, n in ipairs({ cf.X, cf.Y, cf.Z, w, x, y, z }) do table.insert(out, string.format("%.5f", n)) end end
 		for _, m in ipairs(bodies) do
 			local b, s = m.body, men[m.who]
 			for _, key in ipairs(Body.ORDER) do b.joints[key].Transform = s[key] and ANIM.toJoint(b.joints[key], s[key]) or CFrame.identity end
-			b.joints.R.Transform = ANIM.offset(b.joints.R, Vector3.new(0, -s.drop, 0)) * b.joints.R.Transform
+			for key, y in pairs({ R = -s.drop, RS = s.shrugR, LS = s.shrugL }) do b.joints[key].Transform = ANIM.offset(b.joints[key], Vector3.new(0, y, 0)) * b.joints[key].Transform end
 			b:solve()
 			for _, key in ipairs(Body.ORDER) do put(b.parts[key].CFrame) end
 		end
 		for _, name in ipairs(names) do
 			local p = parts[name]
 			local up = p.parent and parts[p.parent]
-			world[name] = (up and world[p.parent] * CFrame.new(p.pivot - up.pivot) or base * CFrame.new(p.pivot)) * pose[name]
+			world[name] = (up and world[p.parent] * CFrame.new(p.pivot - up.pivot) or base * ground * CFrame.new(p.pivot)) * pose[name]
 			put(world[name])
 			assert(world[name].X == world[name].X, name .. " is not a number")
 			local kind = name:gsub("%d.*$", "")
-			local turn = last[name] and select(2, (last[name].Rotation:Inverse() * pose[name].Rotation):ToAxisAngle()) or 0
 			if last[name] then
-				note(worst, kind, math.deg(math.abs(turn)), at)
-				if before[name] then note(jolt, kind, math.deg(math.abs(math.abs(turn) - before[name])), at) end
-				before[name] = math.abs(turn)
+				local turn = math.abs((select(2, (last[name].Rotation:Inverse() * pose[name].Rotation):ToAxisAngle())))
+				note(worst, kind, math.deg(turn), at)
+				if before[name] then note(jolt, kind, math.deg(math.abs(turn - before[name])), at) end
+				before[name] = turn
 			end
 			last[name] = pose[name]
-			-- does what must stay put stay put, and do the joints stay together?
-			if name:match("Foot$") or name:match("^Pad") or name == "Head" then note(slip, kind == name and name or name:match("Foot") and "Foot" or kind, (world[name].Position - (base * CFrame.new(p.pivot)).Position).Magnitude, at) end
+			if name:match("Foot$") then -- a foot that is down does not slide
+				local was, now = soles[name], world[name].Position
+				if was and math.max(was.Y, now.Y) < (base * p.pivot).Y + 1e-3 then note(slip, "Foot", (now - was).Magnitude, at) end
+				soles[name] = now
+			end
 		end
-		for _ = 1, 3 do table.insert(out, "0") end
-		table.insert(frames, "[" .. table.concat(out, ",") .. "]")
+		-- the head stays on the head it holds, and the pads on theirs, until they open
+		for name, part in pairs({ Middle = "Head", Right = "PadRight", Left = "PadLeft" }) do
+			if state.free[name] < 2.7 then
+				local body = bodies[name == "Middle" and 1 or name == "Right" and 2 or 3].body.parts.N.CFrame.Position
+				local off = world[part].Position - body
+				tips[part] = tips[part] or off
+				note(slip, part, (off - tips[part]).Magnitude, at)
+			end
+		end
+		if quiet then touch(world) end
+		local g = base * ground * state.pearlAt
+		table.insert(glow, string.format("[%.3f,%.3f,%.3f,%.3f]", state.pearl, g.X, g.Y, g.Z))
+		for _, n in ipairs({ state.dark, state.fade, state.fade }) do table.insert(out, string.format("%.3f", n)) end
+		if not quiet then table.insert(frames, "[" .. table.concat(out, ",") .. "]") else table.insert(frames, "") end
 	end
 end
-local far = function() return {} end
+local V = Vector3.new
+local function still() return {} end
+local function fight(move, aim, loose) return function(s) local f = s * 60 return { mode = "fighting", loose = loose, look = V(2, 1, -8), move = move and f <= SM.Moves[move].frames and move or nil, frame = f, aim = aim } end end
+local SCENES = {
+	feed = function() run(tonumber(ARGS[2] or "20"), still) end,
+	notice = function() run(6, still) run(8, function() return { look = V(6, 1, -14) } end) end,
+	fight = function()
+		run(2, still)
+		run(5, fight(), "It lays the outer two down")
+		run(3, fight("Sweep"), "Sweep") run(3, fight("Grab"), "Grab")
+		run(5, fight(nil, nil, true), "Its posture breaks: it lets the middle one go")
+		run(3, fight("Sweep", 0.7, true), "Sweep") run(3.2, fight("Grab", -0.6, true), "Grab")
+		run(7, fight(), "It takes the middle one up again")
+	end,
+	letgo = function() run(3, still) run(10.2, function() return { mode = "letting_go" } end, "Beaten: it lays all three down") end,
+	walk = function()
+		state.free = { Middle = 6, Right = 6, Left = 6 }
+		local on = function(z, turn) return function() return { mode = "walking", walk = V(0, 0, z), turn = turn } end end
+		run(2, on(0)) run(8, on(-2.8)) run(4, on(-2.4, 0.25)) run(4, on(0))
+	end,
+}
 if ARGS[1] == "cost" then
 	local n, c = 5000, os.clock()
 	for _ = 1, n do SM.update(state, 1 / 60, {}) end
 	print(string.format("%.1f us a frame", (os.clock() - c) / n * 1e6))
 	return
 end
-if ARGS[1] == "notice" then run(6, far) run(8, function() return { look = Vector3.new(6, 1, -14) } end) else run(tonumber(ARGS[2] or "20"), far) end
-if ARGS[1] == "check" then
-	for title, t in pairs({ ["largest turn a frame"] = worst, ["largest change of it"] = jolt, ["studs from its place at rest"] = slip }) do
+SCENES[ARGS[1]]()
+if quiet then
+	for title, t in pairs({ ["largest turn a frame"] = worst, ["largest change of it"] = jolt, ["studs from where it belongs"] = slip }) do
 		local l = {} for k, x in pairs(t) do table.insert(l, { x[1], string.format("%s %.2f (%.1f s)", k, x[1], x[2]) }) end
 		table.sort(l, function(a, b) return a[1] > b[1] end)
 		for i, x in ipairs(l) do l[i] = x[2] end
 		print(title .. ": " .. table.concat(l, ", ", 1, math.min(#l, 9)))
 	end
+	local l = {} for k, x in pairs(gaps) do if x[1] < 0.15 then table.insert(l, string.format("%s %.2f (%.1f s)", k, x[1], x[2])) end end
+	table.sort(l)
+	print("closer than 0.15 studs: " .. table.concat(l, ", "))
 	return
 end
 local n, p = {}, {}
 for _, name in ipairs(names) do table.insert(n, '"' .. name .. '"') local q = parts[name].pivot table.insert(p, string.format('"%s":[%g,%g,%g]', name, q.X, q.Y, q.Z)) end
--- the film counts from the floor: a sleeper's root is 3 studs above it
-print('{"model":"Stooper","men":3,"names":[' .. table.concat(n, ",") .. '],"pivots":{' .. table.concat(p, ",") .. '},"marks":[],"frames":[' .. table.concat(frames, ",") .. "]}")
+print('{"model":"Stooper","men":3,"names":[' .. table.concat(n, ",") .. '],"pivots":{' .. table.concat(p, ",") .. '},"marks":[' .. table.concat(marks, ",") .. '],"glow":[' .. table.concat(glow, ",") .. '],"frames":[' .. table.concat(frames, ",") .. "]}")
