@@ -613,7 +613,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 
 	-- body
 	place(state, "Root", CFrame.new(0, 0, back))
-	place(state, "Hump", CFrame.new(shift, CFG.Rise * echo - 0.05 * haul + arrive - bow - sink + 0.4 * rear - 0.15 * walk * (1 + sin(2 * gait)), 0.06 * haul - 0.35 * bow - out)
+	place(state, "Hump", CFrame.new(shift, CFG.Rise * echo - 0.05 * haul + arrive - bow - sink + 0.4 * rear - 0.15 * walk * sin(2 * gait), 0.06 * haul - 0.35 * bow - out)
 		* CFrame.Angles(rad(CFG.Lean * 0.5 * echo + haul - 1.5 * bow - 1.2 * sink + 3 * rear), rad(twist + 1.6 * walk * sin(gait)), rad(1.2 * shift)))
 	place(state, "Chest", CFrame.Angles(rad(CFG.Lean * later - 0.55 * haul + bow + sink + 3 * rear), 0, rad(-0.8 * shift)))
 	place(state, "Trunk", CFrame.Angles(rad(-0.6 * echo - 0.7 * haul + 1.5 * bow + 1.2 * sink - 3 * rear), rad(-0.8 * twist - 1.2 * walk * sin(gait - 0.7)), rad(-0.8 * shift)))
