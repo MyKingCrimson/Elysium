@@ -91,6 +91,9 @@ r'''
 local function creatureAttack(f, kind)
 	local c = TENDRILS.start(kind, f.lastCreatureMove)
 	f.lastCreatureMove = c.id
+	if c.aside and not f.player then -- both arms pass beside someone straight ahead: it turns a little, so that one meets them
+		f.root.CFrame *= CFrame.Angles(0, if math.random() < 0.5 then c.aside else -c.aside, 0)
+	end
 	f.atk = { creature = c.id, move = c.move, clip = c.clip, atk = c.atk, kind = c.kind, slot = kind, wdef = WEAPONS[f.weapon],
 		t0 = now(), rate = 1, hits = {}, lastFrame = 0, dmgMul = 1, charge = 0 }
 	f.lastAttackAt = f.atk.t0

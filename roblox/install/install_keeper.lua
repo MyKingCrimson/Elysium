@@ -870,10 +870,11 @@ local CFG = {
 	Sample = 0.5, -- frames between two looks at the arms; the tip moves under 1.5 studs in that time
 	From = 3, -- the first two pieces of an arm hang beside the body and wound nobody
 	Thick = 0.3, -- studs, half an arm
+	Aside = { Embrace = math.rad(20) }, -- how far it turns off its target before the attack
 	FreeAfter = 14, -- frames after the last hit frame until it may turn and walk again
 }
 
-export type Attack = { id: string, kind: string, atk: any, move: any, clip: any }
+export type Attack = { id: string, kind: string, atk: any, move: any, clip: any, aside: number? }
 
 local KeeperAttacks = {}
 local motion = MOTION.new(RIG.Parts)
@@ -885,7 +886,7 @@ local function build(id: string): Attack
 	local m = MOTION.Moves[id]
 	local from, to = m.hit[1], m.hit[2]
 	return {
-		id = id, kind = n.kind,
+		id = id, kind = n.kind, aside = CFG.Aside[id],
 		-- the fields every attack of the game has (Movesets.attackOf)
 		atk = {
 			Damage = n.damage, Poise = n.poise, Cost = 0, Stun = n.stun, Knockback = n.knockback, Lift = 0,
@@ -1364,6 +1365,9 @@ function attack(f, kind)
 local function creatureAttack(f, kind)
 	local c = TENDRILS.start(kind, f.lastCreatureMove)
 	f.lastCreatureMove = c.id
+	if c.aside and not f.player then -- both arms pass beside someone straight ahead: it turns a little, so that one meets them
+		f.root.CFrame *= CFrame.Angles(0, if math.random() < 0.5 then c.aside else -c.aside, 0)
+	end
 	f.atk = { creature = c.id, move = c.move, clip = c.clip, atk = c.atk, kind = c.kind, slot = kind, wdef = WEAPONS[f.weapon],
 		t0 = now(), rate = 1, hits = {}, lastFrame = 0, dmgMul = 1, charge = 0 }
 	f.lastAttackAt = f.atk.t0
