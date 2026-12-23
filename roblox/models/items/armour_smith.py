@@ -156,6 +156,53 @@ def _swung(p):
     return p + np.stack([np.sign(p[..., 0]) * (0.62 * down * side + 0.09 * edge), ((0.46 + 0.14 * side) * down + 0.05 * edge) * behind, 0 * down], -1)
 
 
+CLOTH_OF_LEGS = ("Quilt", "Hose", "Joint", "Bend", "Legging", "Under")
+
+
+def clothed(builders):
+    """The coat and the trousers run on under the plates and close over the ends of the limb: a raised arm, a kick or a roll shows
+    cloth in the armpit and at the hip, not the bare block. tools/check_bare.py measures what is left open."""
+    around = dict(us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], rims="")
+
+    def tone_of(names, *builds):
+        for build in builds:
+            parts = K._list([build()]) if build else []
+            for name in names:
+                for part in parts:
+                    if part.name == name:
+                        return part.tone
+        return None
+
+    def pauldron(build):
+        tone = tone_of(("CoatSleeve", "Sleeve"), build)
+        top = [(-0.05, 0.512, 0.512), (0.590, 0.512, 0.512), (0.603, 0.500, 0.500), (0.607, 0.004, 0.004)]
+        return K._list([build()]) + ([limb("SleeveTop", top, FULL, 44, tone=tone, **around)] if tone else [])
+
+    def cuisse(build, greave):
+        tone = tone_of(CLOTH_OF_LEGS, build, greave)
+        rows = [(-0.607, 0.004, 0.004), (-0.603, 0.498, 0.498), (-0.590, 0.509, 0.509), (0.590, 0.509, 0.509), (0.603, 0.498, 0.498), (0.607, 0.004, 0.004)]
+        return K._list([build()]) + ([limb("Trouser", rows, FULL, 44, tone=tone, **around)] if tone else [])
+
+    def lower(name, half, build, *others):
+        tone = tone_of(CLOTH_OF_LEGS if name == "ShinTop" else ("Joint", "Bend", "CoatSleeve", "Sleeve"), build, *others)
+        rows = [(half - 0.45, 0.507, 0.507), (half - 0.01, 0.507, 0.507), (half + 0.003, 0.496, 0.496), (half + 0.007, 0.004, 0.004)]
+        return K._list([build()]) + ([limb(name, rows, FULL, 44, tone=tone, **around)] if tone else [])
+
+    out = {}
+    for metal, pieces in builders.items():
+        out[metal] = dict(pieces)
+        for name, build in pieces.items():
+            if name in ("Pauldron", "PauldronL"):
+                out[metal][name] = partial(pauldron, build)
+            elif name == "Cuisse":
+                out[metal][name] = partial(cuisse, build, pieces.get("Greave"))
+            elif name == "Greave":
+                out[metal][name] = partial(lower, "ShinTop", 0.60, build, pieces.get("Cuisse"))
+            elif name in ("Bracer", "BracerL"):
+                out[metal][name] = partial(lower, "ForearmTop", 0.525, build, pieces.get("Pauldron"))
+    return out
+
+
 def swinging(builders, drapes):
     """Over an arming skirt, whatever hangs from the belt swings out, most of all behind where the skirt opens: else the cloth
     cuts through the plates' lower edges."""
@@ -191,6 +238,11 @@ def wristed(builders, names=("Cuff", "Bind")):
             if part.name == "Lining" and hand:  # in a hard bend the square end of the forearm comes out through the fist
                 part.tone = hand.tone
         return parts + [_climbed(part, CUFF_RISE) for part in cuffs_of(glove)]
+
+    def lower(name, half, build, *others):
+        tone = tone_of(CLOTH_OF_LEGS if name == "ShinTop" else ("Joint", "Bend", "CoatSleeve", "Sleeve"), build, *others)
+        rows = [(half - 0.45, 0.507, 0.507), (half - 0.01, 0.507, 0.507), (half + 0.003, 0.496, 0.496), (half + 0.007, 0.004, 0.004)]
+        return K._list([build()]) + ([limb(name, rows, FULL, 44, tone=tone, **around)] if tone else [])
 
     out = {}
     for metal, pieces in builders.items():
@@ -1012,7 +1064,7 @@ PART_OF = {"Helm": "Head", "Torso": "UpperTorso", "Pauldron": "UpperArm", "Pauld
 DRAPES = {"Copper": [("ArmingSkirt", "#C08E48"), ("ArmCloak", "#83C4AE")], "Obsidian": [("ArmingSkirtLong", "#6B696B"), ("ArmCloakTorn", "#6B696B")],
           "Steel": [("FoldedCape", "#2A3C66"), ("ArmingSkirtVine", "#4E6CB8"), ("FoldedTabard", "#2A3C66"), ("ArmCloakGilt", "#FFFFFF")]}
 
-ITEMS = {metal + piece: build for metal, pieces in swinging(wristed(BUILDERS), DRAPES).items()  # BUILDERS itself keeps the cuffs on the gloves: the second cuts pick from it
+ITEMS = {metal + piece: build for metal, pieces in swinging(clothed(wristed(BUILDERS)), DRAPES).items()  # BUILDERS itself keeps the cuffs on the gloves: the second cuts pick from it
          for piece, build in pieces.items()}
 UNIT_OF = {metal + piece: PART_OF[piece] for metal, pieces in BUILDERS.items() for piece in pieces}
 HINGES = {"SteelHelm": hinge(0.10), "ObsidianHelm": hinge(0.18)}
