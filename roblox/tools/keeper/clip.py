@@ -10,11 +10,17 @@ F = np.array(d['frames'])[:, :-3].reshape(len(d['frames']), -1, 7)
 def mats(q):
     w, x, y, z = q.T
     return np.stack([1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y),2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x),2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)],1).reshape(-1,3,3)
+mesh, part = geo['Body'], {}
+sw, si = np.array(mesh['sw']).reshape(-1, 4), np.array(mesh['si']).reshape(-1, 4)
+main, points = si[np.arange(len(si)), sw.argmax(1)], np.array(mesh['v']).reshape(-1, 3)
+for k, bone in enumerate(mesh['bones']): part[bone] = points[main == k] - d['pivots'][bone]  # the skin that mostly follows this bone
 M = [(F[:, i, :3], mats(F[:, i, 3:])) for i in range(F.shape[1])]
 out = []
 for n, name in enumerate(d['names']):
     if not name.startswith(('Arm', 'Grip', 'Spare', 'Tail', 'Trunk')): continue
-    v = np.array(geo[name]['v']).reshape(-1, 3); v = v[::max(1, len(v)//80)]
+    v = part.get(name, np.zeros((0, 3)))
+    if not len(v): continue
+    v = v[::max(1, len(v)//80)]
     p, r = M[15+n]; w = p[:, None] + np.einsum('fij,vj->fvi', r, v)
     for k, key in enumerate(ORDER):
         q, s = M[k]; l = np.einsum('fji,fvj->fvi', s, w - q[:, None])

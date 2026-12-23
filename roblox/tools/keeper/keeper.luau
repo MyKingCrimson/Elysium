@@ -4,7 +4,7 @@ local ANIM = require({ __mod = "WeaponAnims" })
 local parts = {}
 for name, p in pairs(RIG) do
 	local v = function(a) return a and Vector3.new(a[1], a[2], a[3]) or nil end
-	parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), along = v(p.along) }
+	parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), along = v(p.along), hinge = v(p.hinge) }
 end
 local state = KM.new(parts)
 local b = Body.new(nil)
@@ -27,7 +27,7 @@ local function record(sleeper)
 	local out = {}
 	local function put(cf)
 		local w, x, y, z = QuatOf(cf)
-		for _, n in ipairs({ cf.X, cf.Y, cf.Z, w, x, y, z }) do table.insert(out, string.format("%.3f", n)) end
+		for _, n in ipairs({ cf.X, cf.Y, cf.Z, w, x, y, z }) do table.insert(out, string.format("%.5f", n)) end
 	end
 	for _, key in ipairs(Body.ORDER) do put(b.parts[key].CFrame) end
 	local world = {}
@@ -58,14 +58,15 @@ local function jolt(pose)
 		before[name] = cf
 	end
 end
+local FPS = tonumber(ARGS[3]) or 60 -- pictures a second: 240 played at 60 is four times as slow
 local function run(seconds, input)
-	for i = 1, math.floor(seconds * 60 + 0.5) do
-		at += 1 / 60
-		local o = type(input) == "function" and input(i, i / 60) or input
+	for i = 1, math.floor(seconds * FPS + 0.5) do
+		at += 1 / FPS
+		local o = type(input) == "function" and input(i / FPS * 60, i / FPS) or input
 		o.look = o.look or look
 		b:solve()
 		o.torso = b.root.CFrame:Inverse() * b.parts.W.CFrame * rest -- last frame's chest, as in the game
-		local pose, s = KM.update(state, 1 / 60, o)
+		local pose, s = KM.update(state, 1 / FPS, o)
 		for _, key in ipairs(Body.ORDER) do b.joints[key].Transform = s[key] and ANIM.toJoint(b.joints[key], s[key]) or CFrame.identity end
 		b.joints.R.Transform = ANIM.offset(b.joints.R, Vector3.new(0, -s.drop, 0)) * b.joints.R.Transform
 		b:solve()
@@ -170,4 +171,6 @@ if ARGS[1] == "jerk" then
 	return
 end
 S[ARGS[1]]()
-print(string.format('{"names":["%s"],"marks":[%s],"worst":"%.1f deg %s","frames":[%s]}', table.concat(names, '","'), table.concat(marks, ","), math.deg(worst), state.worstName or "", table.concat(frames, ",")))
+local pivots = {}
+for name, p in pairs(parts) do table.insert(pivots, string.format('"%s":[%g,%g,%g]', name, p.pivot.X, p.pivot.Y, p.pivot.Z)) end
+print(string.format('{"pivots":{%s},"names":["%s"],"marks":[%s],"worst":"%.1f deg %s","frames":[%s]}', table.concat(pivots, ","), table.concat(names, '","'), table.concat(marks, ","), math.deg(worst), state.worstName or "", table.concat(frames, ",")))

@@ -3,12 +3,12 @@
 -- Dependencies: none.
 -- Public: KeeperMotion.new(parts) -> state; KeeperMotion.update(state, dt, input) -> pose, sleeper; KeeperMotion.reach(state, move, frame); KeeperMotion.Moves, ReleaseSeconds.
 --
--- parts: name -> { parent, pivot, centre, along? }, in studs from the sleeper's HumanoidRootPart, at rest (= feeding).
--- pose: name -> CFrame about the pivot, axes as at rest: exactly a Motor6D's Transform. sleeper: R15 joint -> degrees, drop (studs), and for
+-- parts: name -> { parent, pivot, centre, along?, hinge? }, in studs from the sleeper's HumanoidRootPart, at rest (= feeding).
+-- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's or a Motor6D's Transform. sleeper: R15 joint -> degrees, drop (studs), and for
 -- the creature: dark (0 to Dark, tint toward black), fade and eyeFade (transparency), swallow (0 to 1 while a mouthful goes down, else nil).
 -- A piece that is missing is skipped, so a lighter model still moves.
 
-export type Part = { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3? }
+export type Part = { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3? }
 export type Input = {
 	mode: string, -- "still" | "speaking" | "fighting" | "letting_go"
 	look: Vector3?, -- the nearest player's head, from the sleeper's root in its own axes
@@ -30,12 +30,14 @@ local CFG = {
 	SwallowStep = 0.5, -- seconds from one row of plates to the next, head to tail
 	SwallowWide = 0.95, -- seconds before and after its middle that a row feels the mouthful: neighbours move together
 	SwallowOpen = 4, -- degrees a row of plates opens as the skin under it swells; little, so it is not taken for a warning
-	Shut = 0, Open = 14, -- degrees a plate may stand open: never inward past rest, never further than it overlaps the next row
+	-- how far plates may open, as roblox/models/creatures/test_plates.py proves that none cuts another: never quite flat, ...
+	Shut = 1, Open = 14, -- ...never further than a plate overlaps the next row (degrees)
+	OpenMiddle = 3, -- ...and the middle one of three, which lies on top of its two neighbours, hardly at all
 	Wave = 24, -- how fast a piece of the listening arm follows the piece before it
 	Down = 26, Side = 22, -- how fast a row of plates follows the row before it, and a side plate the middle of its row
 	Dark = 0.86, -- how far its colours go toward black as it leaves: never flat black, the shell keeps its shape
-	SwallowSwell = 0.4, -- studs the bare skin at the throat swells...
-	SwallowSide = 0.34, -- ...and beside and behind, with the plates riding on it; far less down the trunk
+	SwallowSwell = 0.9, -- studs the bones under the bare skin at the throat push out (the skin comes about half as far)...
+	SwallowSide = 0.8, -- ...and beside and behind, with the plates riding on it; far less down the trunk
 	Flinch = 0.45, -- seconds a blow shakes it: plates clap shut, it ducks; the sleeper does not feel it
 	Cut = 13, -- how fast the pose left behind by an attack that begins, ends or is cut short dies away
 	EyeReach = 34, -- degrees the open eye can turn
@@ -44,7 +46,11 @@ local CFG = {
 	Talk = 3.2, -- seconds of speech, then...
 	Listen = 3.4, -- ...it waits for the answer
 	SpareLift = 11, -- degrees the idle legs stand off the sleeper's shoulders
+	LegsBelow = 4, -- pairs of legs above this one hold the sleeper's arms, the rest its legs
+	Clear = { 0.4, 0.22, -0.1, -0.06 }, -- how much further out the first pieces of a resting arm point than the model has them: clear of the crown
+	Round = 6.5, -- degrees the folds at the back stand off, round the back of the sleeper's head
 	Seed = 11,
+	Neck = Vector3.new(0, 0.97, 0), Nod = -8.4, -- where the sleeper's neck turns, from its root, and how far its head hangs while the creature feeds
 }
 
 -- Seconds of letting go; the body is gone at the end (fade = 1).
@@ -104,10 +110,10 @@ local function shape(list: { { number } }): Shape
 end
 
 local SHAPES: { [string]: Shape } = {
-	-- raised and curled back over itself, like something about to drop
-	Coil = shape({ { 0.8, 0.7, 0.3 }, { 0.7, 0.75, -0.2 }, { 0.35, 0.6, -0.75 }, { 0, 0.05, -1 }, { -0.15, -0.65, -0.7 }, { -0.1, -0.95, 0.15 }, { 0, -0.5, 0.85 } }),
-	-- out in front, straight at chest height
-	Reach = shape({ { 0.55, 0, -0.85 }, { 0.15, -0.35, -0.95 }, { -0.1, -0.35, -0.95 }, { -0.18, -0.2, -1 }, { -0.12, -0.05, -1 }, { -0.05, 0, -1 }, { 0, 0.05, -1 } }),
+	-- raised beside the head and curled forward over itself, like something about to drop; clear of the broad crown
+	Coil = shape({ { 1, 0.3, -0.1 }, { 1, 0.5, 0.05 }, { 0.55, 0.75, -0.4 }, { 0, 0.4, -1 }, { -0.15, -0.5, -0.85 }, { -0.1, -0.95, -0.05 }, { 0, -0.5, 0.85 } }),
+	-- past the side of the head and then straight out in front at chest height
+	Reach = shape({ { 0.95, 0, -0.3 }, { 0.72, -0.15, -0.72 }, { 0, -0.35, -0.95 }, { -0.33, -0.3, -0.95 }, { -0.35, -0.1, -0.95 }, { -0.2, 0, -1 }, { 0, 0.05, -1 } }),
 	-- far out to the side, low, all of it in sight from the front
 	Wide = shape({ { 0.87, -0.22, -0.44 }, { 0.91, -0.36, -0.2 }, { 0.68, -0.68, -0.25 }, { 0.73, -0.66, -0.17 }, { 0.94, -0.34, -0.04 }, { 0.99, 0, 0.12 }, { 0.94, 0.24, 0.24 } }),
 	-- round at hip height, an arm's length in front of the sleeper
@@ -139,7 +145,7 @@ local MOVES: { [string]: Move } = { -- lean: frame, pitch, twist, turn of the he
 		frames = 98, hit = { 46, 56 }, arms = "right", still = { 31, 42 },
 		keys = { { at = 0, lag = 0.6 }, { at = 27, to = "Coil", lag = 0.6 }, { at = 42, to = "Coil", lag = 0 }, { at = 50, to = "Reach", lag = 0.7 }, { at = 60, to = "Reach", lag = 0.4 }, { at = 92, lag = 1 } },
 		flare = { 4, 28, 48, 76 },
-		lean = { { 0, 0, 0, 0 }, { 30, 7, -10, 0 }, { 42, 7, -10, 0 }, { 52, -13, 12, 0 }, { 64, -9, 8, 0 }, { 96, 0, 0, 0 } },
+		lean = { { 0, 0, 0, 0 }, { 30, 7, -10, 0 }, { 42, 7, -10, 0 }, { 56, -13, 12, 0 }, { 67, -9, 8, 0 }, { 96, 0, 0, 0 } },
 	},
 	Sweep = { -- the other arm goes far out to the side, low, the head follows it; then it swings round at hip height and goes back the way it came
 		frames = 108, hit = { 50, 66 }, arms = "left", still = { 34, 46 },
@@ -159,22 +165,22 @@ KeeperMotion.Moves = MOVES
 ---------------------------------------------------------------------------
 -- Setting up
 ---------------------------------------------------------------------------
-type Hinge = { name: string, axis: Vector3, rank: number, front: number, side: boolean }
-type Limb = { names: { string }, rest: { Vector3 }, lengths: { number }, side: number, right: boolean }
+type Hinge = { name: string, axis: Vector3, rank: number, front: number, side: boolean, share: number, holds: boolean }
+type Limb = { names: { string }, rest: { Vector3 }, idle: { Vector3 }, lengths: { number }, side: number, right: boolean }
 type Carry = { x: Vector3, v: Vector3 } -- what is left of the pose an attack broke off, as a turn
 export type State = {
 	parts: { [string]: Part }, pose: { [string]: CFrame }, sleeper: { [string]: any },
 	plates: { Hinge }, folds: { Hinge }, grips: { Hinge }, tips: { Hinge }, spares: { Hinge }, limbs: { Limb },
 	swells: { { name: string, out: Vector3, row: number, size: number } }, sway: number, lung: number,
 	springs: { [string]: Spring }, rows: { Spring }, hark: { Spring }, carried: { string }, off: { [string]: Carry }, was: { [string]: CFrame }, before: { [string]: CFrame },
-	t: number, letGo: number?, hurt: number, move: string?, eye: Vector3, eyeAt: number, talkAt: number, mode: string,
+	lean: { [string]: number }, t: number, letGo: number?, hurt: number, move: string?, eye: Vector3, eyeAt: number, talkAt: number, mode: string,
 }
 
 -- The axis a piece turns about to swing its free end outward.
 local function hinge(name: string, part: Part, outward: Vector3): Hinge?
-	local axis = (part.centre - part.pivot):Cross(outward)
+	local axis = part.hinge or (part.centre - part.pivot):Cross(outward)
 	if axis.Magnitude < 1e-4 then return nil end
-	return { name = name, axis = axis.Unit, rank = 0, front = 0, side = string.match(name, "Left$") ~= nil or string.match(name, "Right$") ~= nil }
+	return { name = name, axis = axis.Unit, rank = 0, front = 0, side = string.match(name, "Left$") ~= nil or string.match(name, "Right$") ~= nil, share = 1, holds = false }
 end
 
 local function flat(v: Vector3): Vector3
@@ -185,7 +191,7 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 	local state: State = {
 		parts = parts, pose = {}, sleeper = {}, plates = {}, folds = {}, grips = {}, tips = {}, spares = {}, limbs = {},
 		swells = {}, sway = 0, lung = 0,
-		springs = {}, rows = {}, hark = {}, carried = {}, off = {}, was = {}, before = {},
+		springs = {}, rows = {}, hark = {}, carried = {}, off = {}, was = {}, before = {}, lean = { pitch = 0, twist = 0, head = 0 },
 		t = 0, letGo = nil, hurt = 0, move = nil, eye = Vector3.new(0, 0, -1), eyeAt = 0, talkAt = 0, mode = "still",
 	}
 	local rim, count = Vector3.new(), 0
@@ -198,11 +204,12 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 	if count > 0 then rim /= count end
 	for name, part in parts do
 		local list: { Hinge }? = nil
-		local outward = Vector3.new()
+		local outward, middleOne = Vector3.new(), false
 		if string.match(name, "^Plate") then
 			list = state.plates
 			local parent = part.parent and parts[part.parent]
 			outward = part.centre - (if parent then parent.centre else Vector3.new())
+			middleOne = string.match(name, "Mid$") ~= nil
 		elseif string.match(name, "^Fold%d") then
 			list, outward = state.folds, flat(part.pivot - rim)
 		elseif string.match(name, "^Grip") then
@@ -219,7 +226,9 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 		if list then
 			local made = hinge(name, part, outward)
 			if made then
+				if middleOne then made.share = CFG.OpenMiddle / CFG.Open end
 				made.rank = tonumber(string.match(name, "%d+")) or 0
+				made.holds = part.parent == "Tail" and made.rank < CFG.LegsBelow
 				made.front = -outward.Z / math.max(outward.Magnitude, 1e-4)
 				table.insert(list, made)
 			end
@@ -248,7 +257,7 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 		end
 	end
 	for _, side in { "Right", "Left" } do
-		local names, rest, lengths = {}, {}, {}
+		local names, rest, idle, lengths = {}, {}, {}, {}
 		for k = 1, ARM do
 			local name = "Arm" .. side .. k
 			local part = parts[name]
@@ -257,15 +266,16 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 			names[k] = name
 			lengths[k] = if after then (after.pivot - part.pivot).Magnitude else 2 * (part.centre - part.pivot).Magnitude
 			rest[k] = (part.along or (if after then after.pivot else part.centre) - part.pivot).Unit
+			idle[k] = (rest[k] + Vector3.new(if part.pivot.X > 0 then CFG.Clear[k] or 0 else -(CFG.Clear[k] or 0), 0, 0)).Unit
 		end
 		if #names > 0 then
-			table.insert(state.limbs, { names = names, rest = rest, lengths = lengths, side = if parts[names[1]].pivot.X > 0 then 1 else -1, right = parts[names[1]].pivot.X > 0 })
+			table.insert(state.limbs, { names = names, rest = rest, idle = idle, lengths = lengths, side = if parts[names[1]].pivot.X > 0 then 1 else -1, right = parts[names[1]].pivot.X > 0 })
 		end
 	end
-	for row = 1, ROWS do state.rows[row] = { x = 0, v = 0 } end
+	for row = 1, ROWS do state.rows[row] = { x = CFG.Shut, v = 0 } end
 	for k = 1, ARM do state.hark[k] = { x = 0, v = 0 } end
 	for name in parts do
-		if not (string.match(name, "^Plate") or string.match(name, "^Swell") or name == "Eye") then table.insert(state.carried, name) end
+		if not (string.match(name, "^Plate") or string.match(name, "^Swell") or name == "Eye" or name == "Head") then table.insert(state.carried, name) end
 	end
 	return state
 end
@@ -314,6 +324,18 @@ local function carry(state: State, changed: boolean, dt: number)
 	end
 end
 
+-- The same for one number: what an attack that begins, ends or is cut short leaves over dies away.
+local function evenOut(state: State, name: string, now: number, changed: boolean, dt: number): number
+	local s = state.springs[name]
+	if not s then
+		s = { x = 0, v = 0 }
+		state.springs[name] = s
+	end
+	if changed then s.x += state.lean[name] - now end
+	state.lean[name] = now
+	return now + follow(s, 0, CFG.Cut, dt)
+end
+
 local function swing(state: State, h: Hinge, degrees: number)
 	state.pose[h.name] = CFrame.fromAxisAngle(h.axis, rad(degrees))
 end
@@ -324,7 +346,7 @@ end
 
 -- The direction of piece k of an arm in a shape (nil: at rest).
 local function direction(limb: Limb, name: string?, k: number): Vector3
-	if not name then return limb.rest[k] end
+	if not name then return limb.idle[k] end
 	local v = SHAPES[name][k]
 	return Vector3.new(v.X * limb.side, v.Y, v.Z)
 end
@@ -361,7 +383,7 @@ local function strikeAt(limb: Limb, move: Move, frame: number, k: number): Vecto
 			return mix(direction(limb, key.to, k), direction(limb, after.to, k), ease)
 		end
 	end
-	return limb.rest[k]
+	return limb.idle[k]
 end
 
 -- The same, evened out over a few frames: an arm that lands or swings on does so without a jolt. The server counts with it too.
@@ -522,13 +544,13 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 		local row = state.rows[h.rank]
 		local open = (if row then row.x else 0) * (0.5 + 0.5 * math.min(h.rank / 4, 1)) + CFG.SwallowOpen * passing(h.rank)
 		if h.side then open = soft(state, h.name, open, CFG.Side, dt) end -- the sides after the middle
-		swing(state, h, math.clamp(open, CFG.Shut, CFG.Open))
+		swing(state, h, math.clamp(open, CFG.Shut, CFG.Open) * h.share)
 	end
 
 	-- folds: shut tight while it feeds, the front ones part when it speaks
 	for _, h in state.folds do
 		-- they draw in, then swell as the mouthful goes up into the head
-		local gulp = -3 * swell(down, -1.9, -1.2, -1.2, -0.5) * fed + 7 * passing(8)
+		local gulp = -1 * swell(down, -1.9, -1.2, -1.2, -0.5) * fed + 7 * passing(8)
 		local part = math.clamp(0.35 + h.front, 0, 1)
 		local open = part * (9 * talking + 30 * voice) + 2.5 * flare
 		if gone then
@@ -537,7 +559,8 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 				+ 3 * sin(go * 2.4 + 1.2 * h.front) * between(go, 2, 3) * (1 - shut)
 			open -= 4 * shut * h.front
 		end
-		swing(state, h, open + gulp + 1.4 * echo * (0.5 + 0.5 * h.front))
+		-- the ones at the back lie round the corners of the sleeper's head, which must not show between them
+		swing(state, h, open + gulp + 0.7 * (1 + echo) + CFG.Round * math.clamp(1 - 2 * h.front, 0, 1) * (1 - headUp))
 	end
 
 	-- legs that hold the sleeper: one lifts and settles again; they open from the bottom up at the end
@@ -569,6 +592,7 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	-- the spine is one wave: what the chest does reaches neck, crown and tail a beat later each, and so does the breath
 	local pitchTo, twistTo, headTo = 0, 0, 0
 	if move then pitchTo, twistTo, headTo = lean(move, frame) end
+	pitchTo, twistTo, headTo = evenOut(state, "pitch", pitchTo, changed, dt), evenOut(state, "twist", twistTo, changed, dt), evenOut(state, "head", headTo, changed, dt)
 	local neckLate = soft(state, "neckLate", pitchTo, 16, dt)
 	local crownLate = soft(state, "crownLate", neckLate, 16, dt)
 	local tailLate = soft(state, "tailLate", twistTo, 9, dt)
@@ -578,6 +602,11 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	local drag = 5 * sin(gait / 2) * swell(go, 5, 6, 8, 8.9)
 	local dragLate = soft(state, "dragLate", drag, 7, dt)
 	turn(state, "Tail", -0.8 * pitch, 2 * sin(w * 0.5) * fight + drag + 0.4 * (tailLate - twistTo), 0)
+	-- the legs round the sleeper's arms sit on the tail but keep the trunk's way: they hold on while the tail swings
+	local tailTurn = state.pose.Tail
+	for _, h in state.grips do
+		if h.holds and tailTurn then state.pose[h.name] = tailTurn:Inverse() * state.pose[h.name] end
+	end
 	turn(state, "TailEnd", -0.2 * pitch, (if which == 3 then 9 * once else 0) + 7 * sin(w * 0.9 - 0.8) * fight + 1.6 * dragLate + 0.5 * (tipLate - tailLate), 0)
 	turn(state, "Neck", 31 * headUp - 12 * away + 0.6 * sin(phase - 0.5) * calm + 0.35 * (neckLate - pitchTo), 0, 0)
 	turn(state, "Crown", 1.2 * sin(phase - 1) * calm - 3 * headUp - 4 * away - 5 * hurt + 0.35 * (crownLate - neckLate), 0, 0)
@@ -608,7 +637,7 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 		local heard = harking
 		local calmer = if strikes then 1 - 0.75 * strikeCalm else 1
 		for k, name in limb.names do
-			local aim = limb.rest[k]
+			local aim = limb.idle[k]
 			if strikes and move then
 				aim = strikeDirection(limb, move, frame, k)
 			else
@@ -620,7 +649,7 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 				aim = mix(aim, direction(limb, "Coil", k), ready)
 			end
 			if gone then
-				aim = mix(aim, direction(limb, "Part", k), between(go, 3.6 + 0.08 * k, 4.8 + 0.08 * k))
+				aim = mix(aim, direction(limb, "Part", k), between(go, 0.6 + 0.08 * k, 2.6 + 0.1 * k))
 			end
 			-- never quite at rest: a slow wave toward the tip
 			local size = (0.8 + 0.5 * k) * (0.6 + 0.9 * fight + 0.5 * talking) * calmer
@@ -642,6 +671,17 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	s.R = { 1.5 * talking + 0.35 * pitchTo, 0.4 * twistTo, 0 }
 	s.W = { 2.6 * breath + 0.65 * pitchTo - 9 * slump - 6 * lower, 0.6 * twistTo, 0 }
 	s.N = { -7 - 1.4 * breath - 20 * slump - 0.65 * pitchTo * (1 - slump), -0.6 * twistTo + headTo, tilt * 0.8 }
+	-- its folds close round the sleeper's head, so its own head stays on that head, whatever neck and crown do, until it lifts
+	local mouth, crown, neck = state.parts.Head, state.parts.Crown, state.parts.Neck
+	if mouth and crown and neck and trunk and headUp < 1 then
+		local nod = CFrame.Angles(rad(s.N[1]), rad(s.N[2]), rad(s.N[3])) * CFrame.Angles(rad(-CFG.Nod), 0, 0)
+		local sits = (input.torso or CFrame.new()) * CFrame.new(CFG.Neck) * nod * CFrame.new(mouth.pivot - CFG.Neck)
+		local up = CFrame.new(trunk.pivot) * state.pose.Trunk
+			* CFrame.new(neck.pivot - trunk.pivot) * state.pose.Neck
+			* CFrame.new(crown.pivot - neck.pivot) * state.pose.Crown
+			* CFrame.new(mouth.pivot - crown.pivot)
+		state.pose.Head = (up:Inverse() * sits):Lerp(state.pose.Head, headUp)
+	end
 	local limp = 0.15 * pitchTo
 	s.RS = { 3 - limp + 6 * lower, 0, 3 + 2.2 * breath + 0.1 * twistTo }
 	s.LS = { 3 - limp + 6 * lower, 0, -3 - 2.2 * breath + 0.1 * twistTo }
