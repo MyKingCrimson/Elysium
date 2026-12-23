@@ -17,7 +17,7 @@ end
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLong", "ArmingSkirtVine", "BackTabard", "Cape", "CoatSkirt", "FoldedCape", "FoldedTabard", "LadyGown", "Pennant", "SaddleDrape", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "Tabard", "TornCape" }) do
+for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLace", "ArmingSkirtLong", "ArmingSkirtPleat", "ArmingSkirtStep", "ArmingSkirtVine", "BackTabard", "Cape", "CoatSkirt", "FinTrain", "FoldedCape", "FoldedTabard", "GownSkirt", "LadyGown", "Pennant", "SaddleDrape", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "SweptSkirt", "Tabard", "TornCape" }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
@@ -78,6 +78,7 @@ local ClothData = {
 		-- Bare: blocks that ignore the armour on them and grow by this many studs (a cloth that hangs from under a shoulder cap).
 		-- Grow: blocks that keep their armour and stand off by this many studs before and behind instead of BlockMargin (the sides stay close).
 		-- Open: its front is open and parts for a knee.
+		-- Lean: it hangs on an arm and follows it at most this many degrees away from the body's own down.
 		-- Over: a cloth kind worn under this one on the same body; this one is kept outside it.
 		Cape = { Mesh = "Cape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CoatSkirt",
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
@@ -101,9 +102,29 @@ local ClothData = {
 		ArmingSkirtVine = { Mesh = "ArmingSkirtVine", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		-- The same with other hems: the dwarves' stepped band (Adamantine), pointed windows (Platinum), pleats over half suns (Gold).
+		ArmingSkirtStep = { Mesh = "ArmingSkirtStep", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		ArmingSkirtLace = { Mesh = "ArmingSkirtLace", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		ArmingSkirtPleat = { Mesh = "ArmingSkirtPleat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- A lady's open gown, two layers sewn into one cloth with their own dyes (worn untinted). It is wide, so its points lie far apart:
 		-- the lower legs stand off further, or the trailing heel comes through between them in a sprint.
 		LadyGown = { Mesh = "LadyGown", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		-- Skirts short in front and long behind, open over the shins.
+		GownSkirt = { Mesh = "GownSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		SweptSkirt = { Mesh = "SweptSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		FinTrain = { Mesh = "FinTrain", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- The long arming skirt with the road's coins along its hem (the Viatic Pilgrim); its map has its own colours, so it is worn untinted.
@@ -128,17 +149,17 @@ local ClothData = {
 		FoldedTabard = { Mesh = "FoldedTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The cloak over the left arm: pinned under the shoulder cap, so it falls back over the shoulder when the arm goes up.
-		ArmCloak = { Mesh = "ArmCloak", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
+		ArmCloak = { Mesh = "ArmCloak", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
-		ArmCloakTorn = { Mesh = "ArmCloakTorn", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
+		ArmCloakTorn = { Mesh = "ArmCloakTorn", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
-		ArmCloakGilt = { Mesh = "ArmCloakGilt", Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
+		ArmCloakGilt = { Mesh = "ArmCloakGilt", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
 		-- Hung on anything by ClothWear.attachTo (saddles, banners): no Anchor name, the caller gives the part, the place and
 		-- the parts that push the cloth away. Outward "Side" = the cloth stays on the outer side of where it hangs.
 		SaddleDrape = { Mesh = "SaddleDrape", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "Side" },
 		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None", Thin = true },
-	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean?, Hold: number?, Open: boolean? } },
+	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean?, Hold: number?, Lean: number?, Open: boolean? } },
 	OutwardAttribute = "ClothOutward", -- Vector3 on a hung cloth: the outer side, in its anchor part's space
 	AnchorName = "ClothAnchor", -- ObjectValue under a hung cloth: the part it hangs from
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
@@ -185,6 +206,7 @@ local ClothData = {
 	BlockMargin = 0.15, -- studs a block is larger than its limb all round
 	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
 	LiftTime = 0.03, -- seconds in which a limb lifts it
+	LimbFollow = 10, -- how fast such a cloak follows its arm, per second
 	SinkStill = 0.1, SinkSpeed = 10, -- ...and when the wearer stands; the full SinkTime from this speed on (studs/s)
 	SinkTime = 0.8, -- seconds in which such a cloth sinks back most of the way after a limb has lifted it (a stride takes about 0.5, so in a run it stays out)
 	CornerLeast = 0.2, CornerTime = 0.05, -- studs a corner of a skirt always counts as pushed each way; seconds it takes to turn after the legs
@@ -227,19 +249,22 @@ return {
 	SplitSkirt = { PinMid = Vector3.new(0.0000, 0.1300, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 1.046, Length = 2.347 },
 	SplitSkirtLong = { PinMid = Vector3.new(0.0000, 0.1300, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 6, Width = 1.046, Length = 2.802 },
 	FoldedTabard = { PinMid = Vector3.new(0.0000, 0.0500, -0.7100), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.800, Length = 1.249 },
-	ArmingSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
-	ArmingSkirtVine = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 4, Width = 1.672, Length = 1.609 },
-	ArmingSkirtLong = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.672, Length = 2.117 },
-	ArmCloak = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
-	ArmCloakTorn = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
-	ArmCloakGilt = { PinMid = Vector3.new(0.4108, 0.3400, -0.0114), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 1.052, Length = 1.076 },
-	GownSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 0.622, Length = 2.149 },
-	SweptSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 0.622, Length = 1.084 },
-	FinTrain = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 6, Width = 0.622, Length = 2.012 },
+	ArmingSkirt = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtVine = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtStep = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtLace = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtPleat = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtLong = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 1.615, Length = 2.323 },
+	ArmCloak = { PinMid = Vector3.new(0.3652, 0.3400, -0.0102), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 0.935, Length = 1.105 },
+	ArmCloakTorn = { PinMid = Vector3.new(0.3652, 0.3400, -0.0102), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 0.935, Length = 1.105 },
+	ArmCloakGilt = { PinMid = Vector3.new(0.3652, 0.3400, -0.0102), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 0.935, Length = 1.105 },
+	GownSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 0.622, Length = 2.149 },
+	SweptSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 0.622, Length = 1.084 },
+	FinTrain = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 6, Width = 0.622, Length = 2.012 },
 	CoatTails = { PinMid = Vector3.new(0.0000, 0.0200, 0.2388), Across = Vector3.new(1.0000, 0.0000, -0.0000), Columns = 8, Rows = 5, Width = 2.051, Length = 1.117 },
 	LadyGown = { PinMid = Vector3.new(-0.0000, 0.1300, -0.5501), Across = Vector3.new(1.0000, 0.0000, -0.0000), Columns = 13, Rows = 6, Width = 1.120, Length = 2.127 },
 	TornCape = { PinMid = Vector3.new(0.0000, 0.7000, 0.5950), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.452, Length = 3.350 },
-	ArmingSkirtCoins = { PinMid = Vector3.new(0.0000, 0.0200, -0.5011), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 12, Rows = 5, Width = 1.672, Length = 2.117 },
+	ArmingSkirtCoins = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 1.615, Length = 2.323 },
 }
 ]==])
 script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
@@ -250,7 +275,7 @@ script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
 local function hex(h: string): Color3 return Color3.fromHex(h) end
 
 return {
-	Adamantine = { { kind = "ArmingSkirt", color = hex("#86634A") } },
+	Adamantine = { { kind = "ArmingSkirtStep", color = hex("#CB9670") } },
 	AdamantineArcane = { { kind = "ArmingSkirtLong", color = hex("#5E4632") }, { kind = "FoldedCape", color = hex("#4A6A58") } },
 	AdamantineDex = { { kind = "ArmingSkirt", color = hex("#86634A") }, { kind = "ArmCloak", color = hex("#6E5038") } },
 	AdamantineMed = { { kind = "ArmingSkirt", color = hex("#86634A") } },
@@ -278,7 +303,7 @@ return {
 	FellLegion = { { kind = "ArmingSkirtLong", color = hex("#38423E") }, { kind = "FoldedCape", color = hex("#38483F") } },
 	FirstFlame = { { kind = "ArmingSkirtLong", color = hex("#D8CCB4") }, { kind = "FoldedCape", color = hex("#C0582A") } },
 	Gladiator = { { kind = "ArmingSkirt", color = hex("#A83A2E") }, { kind = "FoldedCape", color = hex("#A8382C") } },
-	Gold = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
+	Gold = { { kind = "ArmingSkirtPleat", color = hex("#E4D8BA") } },
 	GoldArcane = { { kind = "ArmingSkirtLong", color = hex("#D8C89A") }, { kind = "FoldedCape", color = hex("#C79A3E") } },
 	GoldDex = { { kind = "ArmingSkirt", color = hex("#E4D8BA") }, { kind = "ArmCloak", color = hex("#FFC24A") } },
 	GoldMed = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
@@ -303,7 +328,7 @@ return {
 	ObsidianDex = { { kind = "ArmingSkirt", color = hex("#6B696B") }, { kind = "ArmCloak", color = hex("#6B696B") } },
 	ObsidianMed = { { kind = "ArmingSkirt", color = hex("#6B696B") } },
 	OdinUnit = { { kind = "ArmingSkirt", color = hex("#4A4E58") }, { kind = "FoldedCape", color = hex("#C8CACC") } },
-	Platinum = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
+	Platinum = { { kind = "ArmingSkirtLace", color = hex("#A871B2") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
 	PlatinumArcane = { { kind = "ArmingSkirtLong", color = hex("#4E3254") }, { kind = "FoldedCape", color = hex("#C9BFCB") } },
 	PlatinumDex = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
 	PlatinumMed = { { kind = "ArmingSkirt", color = hex("#5E3E64") } },
@@ -705,8 +730,8 @@ return ClothSolver
 ]==])
 script("ModuleScript", RS, "ClothWear", [==[--!strict
 -- ClothWear: puts a flowing cloth (cape, coat skirt, armour tabard) on a character. It only attaches; ClothSim moves it.
--- Dependencies: ClothData, ClothSetDrapes (each armour set's cloth), EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
--- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.drapesFor(def) -> { {kind, color} }, ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
+-- Dependencies: ClothData, ClothSetDrapes (each armour set's cloth), ItemModels (which cut a body wears), EquipmentData (slots and item looks). Called by ArmorVisuals.apply (server and previews).
+-- Public API: ClothWear.available(kind), ClothWear.kindsFor(def) -> { kind }, ClothWear.drapesFor(def, char?) -> { {kind, color} } (char: a female body gets its cut's cloth), ClothWear.attach(parent, char, kind, color, shadows), ClothWear.dress(parent, char, equipment, shadows),
 -- ClothWear.attachTo(parent, anchor, kind, place) for cloth on anything else (saddle drapes, pennants), ClothWear.size(kind)
 
 local CollectionService = game:GetService("CollectionService")
@@ -715,6 +740,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Data = require(script.Parent:WaitForChild("ClothData"))
 local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Columns: number, Rows: number, Width: number, Length: number } }
 local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
+local ItemModels = require(script.Parent:WaitForChild("ItemModels")) :: any
 local SetDrapes = require(script.Parent:WaitForChild("ClothSetDrapes")) :: { [string]: { { kind: string, color: Color3 } } }
 
 local ClothWear = {}
@@ -748,14 +774,15 @@ end
 
 -- Every cloth an item brings with its colour: its cape or coat skirt, then its armour drapes (tabards, capes):
 -- the item's own look.drapes, else, on a chest piece, its armour set's cloth (forged chests come from smithing with only look.set).
-function ClothWear.drapesFor(def: ItemDef?): { Drape }
+function ClothWear.drapesFor(def: ItemDef?, char: Instance?): { Drape }
 	local look = def and def.look
 	local list: { Drape } = {}
 	if not look then return list end
 	for _, kind in ipairs(ClothWear.kindsFor(def)) do
 		table.insert(list, { kind = kind, color = look.clothColor or look.color })
 	end
-	local drapes = look.drapes or (def and def.slot == "Chest" and look.set and SetDrapes[look.set]) or {}
+	local cut = look.set and char and ItemModels.cutOf(char, look.set) or look.set -- a female cut hangs its own cloth
+	local drapes = look.drapes or (def and def.slot == "Chest" and cut and SetDrapes[cut]) or {}
 	for _, drape in ipairs(drapes) do
 		if Data.Kinds[drape.kind] then table.insert(list, drape) end
 	end
@@ -863,7 +890,7 @@ function ClothWear.dress(parent: Instance, char: Model, equipment: any, shadows:
 	local worn: { [string]: boolean } = {}
 	for _, slot in ipairs(EQ.Slots) do
 		local def = EQ.itemAt(equipment, slot.id) :: ItemDef?
-		for _, drape in ipairs(ClothWear.drapesFor(def)) do
+		for _, drape in ipairs(ClothWear.drapesFor(def, char)) do
 			if not worn[drape.kind] then -- one of each kind at most (one cape, one skirt, one tabard front and back)
 				worn[drape.kind] = ClothWear.attach(parent, char, drape.kind, drape.color, shadows) ~= nil
 			end
@@ -906,6 +933,7 @@ type Entry = {
 	away: { Vector3 }, -- the same in the anchor's own axes
 	shape: { vector }, -- each point's place from its pin in the cut shape: away from the body, down, along
 	snug: { number }, -- how far the body reaches past each pin where it stands
+	swung: CFrame?, -- a cloak on an arm: the way it hangs now, beside the body
 	hang: Solver.Hang?, -- how it fell over the limbs a frame ago
 	aim: { [number]: number }, -- which way each corner column goes now, as an angle from the side to the front or back
 	gap: { [number]: number }, -- how far each column of an open front has parted, 0 to 1
@@ -982,7 +1010,7 @@ local function bind(part: Instance)
 			rest[i] = bone.WorldCFrame.Position :: any
 		end
 	end
-	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Kinds[kind].Open and SKIRT or Data.Solver)
+	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or (Data.Kinds[kind].Open or Data.Kinds[kind].Lean) and SKIRT or Data.Solver)
 	local offset = {}
 	for row = 1, rows do
 		for col = 1, cols do
@@ -1278,6 +1306,35 @@ local function fallOf(entry: Entry, outward: { vector }?): { vector }?
 	return entry.fall
 end
 
+-- A cloak on an arm goes with the arm only so far and only so fast: it hangs as it does at rest in a frame of its own, which leans after
+-- the arm (at most `Lean` degrees from the body's down) and takes its time. So a strike does not throw it over the shoulder.
+local function limbHang(entry: Entry, outward: { vector }, frame: CFrame, lean: number, hold: number, dt: number): Solver.Hang
+	local body = entry.char and entry.char:FindFirstChild("UpperTorso")
+	local down = if body and body:IsA("BasePart") then -body.CFrame.UpVector else -Vector3.yAxis
+	local arm = -frame.UpVector
+	local axis, angle = down:Cross(arm), math.acos(math.clamp(down:Dot(arm), -1, 1))
+	local goal = frame.Rotation
+	local over = angle - math.rad(lean)
+	if over > 0 and axis.Magnitude > 1e-3 then goal = CFrame.fromAxisAngle(axis.Unit, -over) * goal end
+	local shoulder = if body and body:IsA("BasePart") then body.CFrame.Rotation else CFrame.new()
+	local want = shoulder:Inverse() * goal -- kept beside the body, so turning round costs it nothing
+	local swung = (entry.swung or want):Lerp(want, 1 - math.exp(-Data.LimbFollow * dt))
+	entry.swung = swung
+	local at = shoulder * swung
+	local cloth = entry.cloth
+	local list: Solver.Hang = { out = {}, down = -at.UpVector :: any, along = {}, far = {}, bare = {}, low = {}, aside = {}, hold = hold }
+	for col, away in ipairs(entry.away) do
+		outward[col] = at:VectorToWorldSpace(away) :: any
+		list.out[col] = outward[col]
+		list.along[col] = vector.cross(list.down, outward[col])
+	end
+	for i = cloth.cols + 1, cloth.cols * cloth.rows do
+		local rest = entry.shape[i]
+		list.far[i], list.bare[i], list.low[i], list.aside[i] = rest.x, rest.x, rest.y, rest.z
+	end
+	return list
+end
+
 local function hang(entry: Entry)
 	if entry.hanging then return end
 	entry.hanging = true
@@ -1326,7 +1383,7 @@ local function advance(entry: Entry, dt: number)
 	end
 	if entry.hanging then
 		Solver.hang(cloth, entry.pins)
-		entry.hanging, entry.from, entry.share, entry.hang = false, nil, 0, nil
+		entry.hanging, entry.from, entry.share, entry.hang, entry.swung = false, nil, 0, nil, nil
 		table.clear(entry.shown)
 	end
 	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
@@ -1338,7 +1395,10 @@ local function advance(entry: Entry, dt: number)
 	local outward = outwardOf(entry)
 	local fall, hold, boxes = fallOf(entry, outward), Data.Kinds[entry.kind].Hold, blocksOf(entry)
 	local hang = nil
-	if outward and boxes and hold then
+	local spec = Data.Kinds[entry.kind]
+	if outward and hold and spec.Lean then
+		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
+	elseif outward and boxes and hold then
 		-- the way it falls: the ground's, or the body's own while it rolls
 		local down = -Vector3.yAxis:Lerp(-entry.down, entry.share)
 		down = if down.Magnitude > 0.05 then down.Unit else entry.down
@@ -1351,7 +1411,7 @@ local function advance(entry: Entry, dt: number)
 	Solver.step(cloth, entry.pins, dt, {
 		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
 		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
-		hang = hang, boxes = if hang then nil else boxes,
+		hang = hang, boxes = if hang and not spec.Lean then nil else boxes,
 	})
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the

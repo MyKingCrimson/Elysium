@@ -31,6 +31,7 @@ type Entry = {
 	away: { Vector3 }, -- the same in the anchor's own axes
 	shape: { vector }, -- each point's place from its pin in the cut shape: away from the body, down, along
 	snug: { number }, -- how far the body reaches past each pin where it stands
+	swung: CFrame?, -- a cloak on an arm: the way it hangs now, beside the body
 	hang: Solver.Hang?, -- how it fell over the limbs a frame ago
 	aim: { [number]: number }, -- which way each corner column goes now, as an angle from the side to the front or back
 	gap: { [number]: number }, -- how far each column of an open front has parted, 0 to 1
@@ -107,7 +108,7 @@ local function bind(part: Instance)
 			rest[i] = bone.WorldCFrame.Position :: any
 		end
 	end
-	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or Data.Kinds[kind].Open and SKIRT or Data.Solver)
+	local cloth = Solver.new(rest, cols, rows, Data.Kinds[kind].Thin and THIN or (Data.Kinds[kind].Open or Data.Kinds[kind].Lean) and SKIRT or Data.Solver)
 	local offset = {}
 	for row = 1, rows do
 		for col = 1, cols do
@@ -403,6 +404,35 @@ local function fallOf(entry: Entry, outward: { vector }?): { vector }?
 	return entry.fall
 end
 
+-- A cloak on an arm goes with the arm only so far and only so fast: it hangs as it does at rest in a frame of its own, which leans after
+-- the arm (at most `Lean` degrees from the body's down) and takes its time. So a strike does not throw it over the shoulder.
+local function limbHang(entry: Entry, outward: { vector }, frame: CFrame, lean: number, hold: number, dt: number): Solver.Hang
+	local body = entry.char and entry.char:FindFirstChild("UpperTorso")
+	local down = if body and body:IsA("BasePart") then -body.CFrame.UpVector else -Vector3.yAxis
+	local arm = -frame.UpVector
+	local axis, angle = down:Cross(arm), math.acos(math.clamp(down:Dot(arm), -1, 1))
+	local goal = frame.Rotation
+	local over = angle - math.rad(lean)
+	if over > 0 and axis.Magnitude > 1e-3 then goal = CFrame.fromAxisAngle(axis.Unit, -over) * goal end
+	local shoulder = if body and body:IsA("BasePart") then body.CFrame.Rotation else CFrame.new()
+	local want = shoulder:Inverse() * goal -- kept beside the body, so turning round costs it nothing
+	local swung = (entry.swung or want):Lerp(want, 1 - math.exp(-Data.LimbFollow * dt))
+	entry.swung = swung
+	local at = shoulder * swung
+	local cloth = entry.cloth
+	local list: Solver.Hang = { out = {}, down = -at.UpVector :: any, along = {}, far = {}, bare = {}, low = {}, aside = {}, hold = hold }
+	for col, away in ipairs(entry.away) do
+		outward[col] = at:VectorToWorldSpace(away) :: any
+		list.out[col] = outward[col]
+		list.along[col] = vector.cross(list.down, outward[col])
+	end
+	for i = cloth.cols + 1, cloth.cols * cloth.rows do
+		local rest = entry.shape[i]
+		list.far[i], list.bare[i], list.low[i], list.aside[i] = rest.x, rest.x, rest.y, rest.z
+	end
+	return list
+end
+
 local function hang(entry: Entry)
 	if entry.hanging then return end
 	entry.hanging = true
@@ -451,7 +481,7 @@ local function advance(entry: Entry, dt: number)
 	end
 	if entry.hanging then
 		Solver.hang(cloth, entry.pins)
-		entry.hanging, entry.from, entry.share, entry.hang = false, nil, 0, nil
+		entry.hanging, entry.from, entry.share, entry.hang, entry.swung = false, nil, 0, nil, nil
 		table.clear(entry.shown)
 	end
 	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
@@ -463,7 +493,10 @@ local function advance(entry: Entry, dt: number)
 	local outward = outwardOf(entry)
 	local fall, hold, boxes = fallOf(entry, outward), Data.Kinds[entry.kind].Hold, blocksOf(entry)
 	local hang = nil
-	if outward and boxes and hold then
+	local spec = Data.Kinds[entry.kind]
+	if outward and hold and spec.Lean then
+		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
+	elseif outward and boxes and hold then
 		-- the way it falls: the ground's, or the body's own while it rolls
 		local down = -Vector3.yAxis:Lerp(-entry.down, entry.share)
 		down = if down.Magnitude > 0.05 then down.Unit else entry.down
@@ -476,7 +509,7 @@ local function advance(entry: Entry, dt: number)
 	Solver.step(cloth, entry.pins, dt, {
 		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
 		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
-		hang = hang, boxes = if hang then nil else boxes,
+		hang = hang, boxes = if hang and not spec.Lean then nil else boxes,
 	})
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
