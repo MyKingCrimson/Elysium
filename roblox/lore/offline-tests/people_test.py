@@ -1,7 +1,7 @@
-"""Runs install/install_harbour_people.lua over the place as it was left on Dec 23 2026 (the installers and repairs that ran there,
-in their order), with daily life off and on, and checks who stands where once the harbour's marker is set.
+"""Runs an add-on for townsfolk (install/install_harbour_people.lua or install/install_fishing_bay.lua) over the place as it was left on Dec 23 2026 (the installers and repairs that ran there,
+in their order), with daily life off and on, and checks who stands where once the town's marker is set. bay: over the harbour add-on and without it.
 
-Usage: python3 roblox/lore/offline-tests/harbour_test.py <luau binary> <folder studio-turn-people>
+Usage: python3 roblox/lore/offline-tests/people_test.py <luau binary> <folder studio-turn-people> harbour|bay
 """
 import pathlib
 import re
@@ -11,6 +11,16 @@ import tempfile
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 turn = pathlib.Path(sys.argv[2])
+BAY = sys.argv[3] == "bay"
+FILE, REPORT, TOWN, MARKER, AWAKE, RESTING = ("install_fishing_bay.lua", "FishingBayReport", "fishing_bay", "fishing_bay.beach", 8, 8) if BAY else ("install_harbour_people.lua", "HarbourPeopleReport", "sirens_end", "sirens_end.quay", 11, 10)
+
+
+def source(rel: str) -> str:  # what the add-on brings: the harbour's is frozen as it was handed over
+    if BAY:
+        return (ROOT / "lore" / rel).read_text()
+    return subprocess.run(["git", "show", f"b0dfc04:roblox/lore/{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+
+
 stub = re.search(r"STUB = r'''(.*?)'''", (ROOT / "lore/offline-tests/install_test.py").read_text(), re.S).group(1)
 stub += r'''
 Vector3 = { new = function(x, y, z) return { x, y, z } end }
@@ -23,14 +33,16 @@ end
 '''
 run = lambda text: f"do local function run()\n{text}\nend run() end\n"
 piece = lambda name: run((turn / name).read_text())
-new = (ROOT / "install/install_harbour_people.lua").read_text()
+new = (ROOT / "install" / FILE).read_text()
 quote = lambda t: "[====[\n" + t + "]====]"
 FILES = {"NpcWorld": "NpcWorld.lua", "NpcService": "server/NpcService.lua", "LifeService": "server/LifeService.lua", "LoreClient": "client/LoreClient.client.lua",
          **{n: f"shared/{n}.lua" for n in ("LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow")}}
-check = "local WANT = {" + ", ".join(f"{n} = {quote((ROOT / 'lore' / f).read_text())}" for n, f in FILES.items()) + "}\n" + r'''
+if BAY:
+    FILES |= {"LoreUiConfig": "shared/LoreUiConfig.lua", "Barks": "Data/ambient/Barks.lua"}
+check = "local WANT = {" + ", ".join(f"{n} = {quote(source(f))}" for n, f in FILES.items()) + "}\n" + r'''
 local SS, SSS = game:GetService("ServerStorage"), game:GetService("ServerScriptService")
 local function holds(name)
-	for _, at in ipairs({ RS:FindFirstChild("Lore"), SS:FindFirstChild("Lore"), SSS, game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts") }) do
+	for _, at in ipairs({ RS:FindFirstChild("Lore"), SS:FindFirstChild("Lore"), SS:FindFirstChild("Lore"):FindFirstChild("Data"):FindFirstChild("ambient"), SSS, game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts") }) do
 		local s = at:FindFirstChild(name)
 		if s then return s end
 	end
@@ -38,17 +50,17 @@ local function holds(name)
 end
 local function same(asleep)
 	for name, text in pairs(WANT) do
-		if not (asleep and (name == "LifeData" or name == "LifeActs")) then assert(holds(name).Source == text, name .. " is not the repo's") end
+		if not (asleep and (name == "LifeData" or name == "LifeActs" or name == "LoreUiConfig")) then assert(holds(name).Source == text, name .. " is not the repo's") end
 	end
 	assert((string.find(holds("LifeData").Source, "return { towns = {}", 1, true) ~= nil) == asleep, "LifeData sleep")
 	assert((string.find(holds("LifeActs").Source, "return acts", 1, true) == nil) == asleep, "LifeActs sleep")
 end
 local function reported(what) assert(string.find(SS:FindFirstChild("HarbourPeopleReport").Value, what, 1, true), SS:FindFirstChild("HarbourPeopleReport").Value) end
 '''
-service = (ROOT / "lore/server/NpcService.lua").read_text()
+service = source("server/NpcService.lua")
 rest = service[service.index("-- Where townsfolk stand while daily life is switched off."):service.index("---", service.index("local function restAt"))]
 queue = service[service.index("type Job ="):service.index("-- Quest fights") - 118]
-life = (ROOT / "lore/server/LifeService.lua").read_text()
+life = source("server/LifeService.lua")
 life = life[life.index("-- Does somebody have a day to walk"):life.index("function S.start(")]
 world = r'''
 local function mod(name) return assert(loadstring_(name)) end
@@ -84,20 +96,26 @@ for _, asleep in ipairs({ true, false }) do
 	assert(came.hh_villager_1 and not came.hh_stall, "others")
 end
 '''
+world = world.replace("sirens_end.quay", MARKER).replace("sirens_end = {", TOWN + " = {").replace("asleep and 10 or 11", f"asleep and {RESTING} or {AWAKE}")
 world = world.replace("local function mod(name) return assert(loadstring_(name)) end\n", "")
-extras = (ROOT / "lore/NpcWorld.lua").read_text()
+extras = source("NpcWorld.lua")
 extras = extras[extras.index("local FREED ="):extras.index("\n}\n", extras.index("local extras: ")) + 3]
-maps = (ROOT / "lore/shared/LifeMaps.lua").read_text()
-text = stub + piece("6-install_lore.lua") + piece("7-life_switch.lua") + "".join(piece(n) for n in ("10-npc_ring.lua", "12-notice_labels.lua", "13-village_spots.lua")) + check
+maps = source("shared/LifeMaps.lua")
+check = check.replace("HarbourPeopleReport", REPORT)
+before = stub + piece("6-install_lore.lua") + piece("7-life_switch.lua") + "".join(piece(n) for n in ("10-npc_ring.lua", "12-notice_labels.lua", "13-village_spots.lua"))
+text = before + check
 text += run(new) + 'reported("LifeShow written") reported("daily life is off") same(true)\n' + run(new) + 'reported("LifeShow already in") same(true)\n'
 text += run((turn / "7-life_switch.lua").read_text().replace("local ON = false", "local ON = true")) + "same(false)\n" + run(new) + 'reported("daily life is on") same(false)\n'
 text += 'holds("LifeShow").Source ..= " " holds("NpcWorld").Source = "old"\n' + run(new) + 'reported("STOPPED: LifeShow") reported("nothing was changed") assert(holds("NpcWorld").Source == "old")\nprint("HARBOUR INSTALL OK")'
-stand = "type Extra = any\nlocal LIFEMAPS = function()\n" + maps + "\nend\n" + extras.replace("local extras: { Extra }", "local EXTRAS: any") + world + '\nprint("HARBOUR PEOPLE OK")'
+stand = "type Extra = any\nlocal LIFEMAPS = function()\n" + maps + "\nend\n" + extras.replace("local extras: { Extra }", "local EXTRAS: any") + world + '\nprint("PEOPLE OK")'
+texts = [text, stand]
+if BAY:  # the way it will most likely go: the harbour first
+    texts.append(before + run((ROOT / "install/install_harbour_people.lua").read_text()) + check + run(new) + 'reported("LifeShow written") reported("daily life is off") same(true) print("AFTER THE HARBOUR OK")')
 bad = 0
-for one in (text, stand):
+for one in texts:
     with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f:
         f.write(one)
     done = subprocess.run([sys.argv[1], f.name], capture_output=True, text=True)
-    print("\n".join((done.stdout + done.stderr).splitlines()[-3:]))
+    print("\n".join((done.stdout + done.stderr).splitlines()[-14:]))
     bad |= done.returncode
 sys.exit(bad)

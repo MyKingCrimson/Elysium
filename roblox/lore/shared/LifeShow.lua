@@ -7,7 +7,7 @@
 -- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
 --   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
 --   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open;
---   low(model) -> boolean: sitting or kneeling, so it must stay posed as far as it can be seen.
+--   low(model) -> boolean: sitting, kneeling or on a rope with others, so it must stay posed as far as it can be seen.
 --   ReplicatedStorage attribute LifePaused (set on this client by tools/life/measure.lua): nothing moves, for measuring.
 
 local CollectionService = game:GetService("CollectionService")
@@ -29,11 +29,12 @@ type Body = { model: Model, id: string, root: BasePart, lift: number, where: any
 	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
 
 type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
-	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number }
+	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number, sunk: number? }
 
 local movers: { [string]: any } = {}
 local bodies: { [Model]: Body } = {}
 local modelOf: { [string]: Model } = {} -- by LifeId: who carries the other end
+local hauls: { any } = {} -- the nets of the towns that are open (LifeData haul)
 local acting: { [Model]: Acting } = setmetatable({}, { __mode = "k" }) :: any
 local show: (Model, boolean) -> () = function() end
 
@@ -63,6 +64,9 @@ local function openTown(town: string)
 			movers[id] = m
 		end
 		Fx.town(town)
+		if Data.towns[town].haul then
+			table.insert(hauls, Data.towns[town].haul)
+		end
 	end
 end
 
@@ -186,6 +190,25 @@ local function standingAct(model: Model): string?
 	return act
 end
 
+-- Whose hands are on the rope of a net, from the net backwards: in each pair the front hand first.
+local function handsOn(haul: any): { BasePart }
+	local out = {}
+	for _, id in ipairs(haul.people) do
+		local model = modelOf[id]
+		local a = model and acting[model]
+		local act = a and Acts[a.act]
+		if a and act and act.front and a.w > 0.5 and not a.carry then
+			local front = model:FindFirstChild(act.front .. "Hand") :: BasePart?
+			local rear = model:FindFirstChild((if act.front == "Right" then "Left" else "Right") .. "Hand") :: BasePart?
+			if front and rear then
+				table.insert(out, front)
+				table.insert(out, rear)
+			end
+		end
+	end
+	return out
+end
+
 local farAt = 0
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
@@ -257,6 +280,9 @@ local function step(dt: number)
 			model:PivotTo(b.cf)
 		end
 	end
+	for _, haul in ipairs(hauls) do
+		Fx.haul(haul, handsOn(haul), hourNow(), now, eye)
+	end
 end
 
 function M.low(model: Model): boolean
@@ -264,7 +290,7 @@ function M.low(model: Model): boolean
 	local b = bodies[model]
 	local w = b and movers[b.id] and b.where
 	local act = w and not w.moving and Acts[w.act] or not w and a and Acts[a.act] or nil
-	return act ~= nil and (act.sit or act.kneel or act.ground) == true
+	return act ~= nil and (act.sit or act.kneel or act.ground or act.together) == true
 end
 
 function M.inside(model: Instance): boolean
@@ -294,6 +320,18 @@ local function lay(pose: any, act: any, w: number, t: number, keep: number, stil
 		local k = math.sin((t * s[4] + s[5]) * 2 * math.pi) * w * (1 - (still or 0))
 		pose[joint] = { a[1] + s[1] * k, a[2] + s[2] * k, a[3] + s[3] * k }
 	end
+end
+
+-- How far the hips sink so that the lower foot stands on the ground: measured on the body as it was drawn last, so it fits every build.
+local function planted(model: Model, a: Acting, floor: number, hip: number, settled: boolean, dt: number): number
+	local sunk = a.sunk or hip * 0.16
+	local left, right = model:FindFirstChild("LeftFoot") :: BasePart?, model:FindFirstChild("RightFoot") :: BasePart?
+	if settled and left and right then
+		local lowest = math.min(left.Position.Y - left.Size.Y / 2, right.Position.Y - right.Size.Y / 2)
+		sunk = math.clamp(sunk + (lowest - floor) * (1 - math.exp(-10 * dt)), 0, hip * 0.45)
+	end
+	a.sunk = sunk
+	return sunk
 end
 
 -- Lays the act, the look at the player and a greeting over Locomotion's pose. stride = where its walk is in its two steps, in radians.
@@ -339,7 +377,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
 	end
 	if ease > 0 then
-		local t = now + #model.Name * 1.7
+		local t = if act.together then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
 		lay(pose, act, ease, t, 1, a.up)
 		if act.burst then
 			local u = (t * act.burst.every - act.burst.phase) % 1
@@ -347,6 +385,11 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 				Fx.burst(act.burst.kind, cf * CFrame.new(act.burst.at[1], act.burst.at[2], act.burst.at[3]))
 			end
 			a.phase = u
+		end
+		if act.planted then
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			local floor = if b then b.cf.Y - b.lift else cf.Y - 3
+			drop = (drop or 0) * (1 - ease) + planted(model, a, floor, hum and hum.HipHeight or 2, ease > 0.9, dt) * ease
 		end
 		if act.sit or act.kneel or act.ground then
 			local hum = model:FindFirstChildOfClass("Humanoid")
@@ -384,12 +427,16 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		local to = cf:PointToObjectSpace(a.nodTo)
 		look = math.clamp(math.deg(math.atan2(-to.X, -to.Z)), -CFG.LookDegrees, CFG.LookDegrees)
 	end
+	local bound = act.together and ease > 0.3 -- both hands and the eyes belong to the rope
+	if bound then
+		look = 0
+	end
 	a.look += (look - a.look) * (1 - math.exp(-4 * dt))
 	local n = pose.N or { 0, 0, 0 }
 	local dip = nod > 0.2 and nod < 0.2 + CFG.NodSeconds and math.sin((nod - 0.2) / CFG.NodSeconds * math.pi) * CFG.NodDegrees or 0
 	pose.N = { n[1] * (1 - a.up) + a.up * 4 - dip, n[2] + a.look, n[3] }
 	local since = now - a.wave
-	if since < CFG.GreetSeconds then
+	if since < CFG.GreetSeconds and not bound then
 		local u = since / CFG.GreetSeconds
 		lay(pose, Acts.greet, math.clamp(math.min(u, 1 - u) * 4, 0, 1), since, 1)
 	end

@@ -121,6 +121,79 @@ rosamund:SetAttribute("LifeHoldTo", 2)
 play(10, 4, Vector3.new(0, 5, 0))
 check(has("rosamund", 0), "the broom is gone at ten")
 check(not Show.low(rosamund), "she stands")
+-- the fishing bay: four on one rope, the net comes up the sand, lies there made fast to its post and goes when nobody looks
+for name, size in pairs({ PropHaulNet = { 4.4, 2.1, 6.3 }, PropHaulRope = { 0.1, 0.1, 4 }, PropHaulCoil = { 2, 0.2, 2.2 }, PropHaulPost = { 0.6, 3.3, 0.6 }, PropHaulTrail = { 3, 0.05, 4 }, PropHaulFish = { 1.3, 0.3, 0.2 } }) do
+	local p = Instance.new("MeshPart", folder)
+	p.Name, p.Size, p.Transparency = name, Vector3.new(table.unpack(size)), 0
+end
+store:SetAttribute("Life_fishing_bay", true)
+local bay = Data.towns.fishing_bay
+for id in pairs(bay.people) do
+	body(id, "LoreNpc")
+	for _, n in ipairs({ "LeftFoot", "RightFoot" }) do
+		local p = Instance.new("Part", people[id])
+		p.Name, p.Size = n, Vector3.new(1, 0.4, 1)
+	end
+end
+Show.start(function() end) -- opens the towns again, now with the bay
+local sea = CFrame.Angles(0, math.rad(bay.haul.yaw), 0).LookVector
+local function behind(p) return -(p - Vector3.new(bay.haul.x, p.Y, bay.haul.z)):Dot(sea) end -- studs inland of the knot's last place
+local function hands()
+	for _, id in ipairs(bay.haul.people) do
+		local m = people[id]
+		local root = m.PrimaryPart
+		for side, k in pairs({ Left = -1, Right = 1 }) do
+			m:FindFirstChild(side .. "Hand").CFrame = root.CFrame * CFrame.new(k * 0.5, 0.2, -1)
+			m:FindFirstChild(side .. "Foot").CFrame = CFrame.new(root.Position - Vector3.new(0, 2.6, 0))
+		end
+	end
+end
+local function shownRope()
+	local out = {}
+	local f = workspace:FindFirstChild("LifeHaul")
+	for _, p in ipairs(f and f:GetChildren() or {}) do
+		if math.abs(p.Size.X - 0.1) < 0.01 and p.Transparency == 0 then table.insert(out, p) end
+	end
+	return out
+end
+local function chained(rope)
+	local worst = 0
+	for i = 2, #rope do
+		local a = (rope[i - 1].CFrame * CFrame.new(0, 0, -rope[i - 1].Size.Z / 2)).Position
+		worst = math.max(worst, (a - (rope[i].CFrame * CFrame.new(0, 0, rope[i].Size.Z / 2)).Position).Magnitude)
+	end
+	return worst
+end
+local function bag()
+	for _, p in ipairs(workspace:FindFirstChild("LifeHaul"):GetChildren()) do if p.Size.X == 4.4 then return p end end
+end
+local at = Vector3.new(383, 8, -2616)
+SEEN = true
+play(7.45, 20, at, hands)
+local early, rope = behind(bag().Position), shownRope()
+check(bag().Transparency == 0 and early < -20, "the net starts out at sea: " .. early)
+check(#rope >= 12 and chained(rope) < 0.05, ("one unbroken rope: %d pieces, gap %.2f"):format(#rope, chained(rope)))
+play(8.7, 40, at, hands)
+rope = shownRope()
+check(behind(bag().Position) > -6, "the net is up the beach: " .. behind(bag().Position))
+check(#rope >= 9 and chained(rope) < 0.05, "still one rope")
+for _, id in ipairs(bay.haul.people) do check(Show.low(people[id]), id .. " is on the rope and stays posed from afar") end
+Show.greet(people.bay_orc)
+local pose, still = { N = { 0, 0, 0 } }, { N = { 0, 0, 0 } }
+Show.pose(people.bay_orc, pose, 0, 0.1)
+check(math.abs(pose.RS[1]) < 60, "no hand leaves the rope for a wave")
+local sunk = Show.pose(people.bay_woman, still, 0, 0.1)
+check(sunk > 0 and sunk <= 0.9, "the hips sink to the ground, not into it: " .. sunk)
+play(10, 20, at, hands)
+rope = shownRope()
+check(bag().Transparency == 0 and #rope >= 5 and chained(rope) < 0.05 and behind(rope[#rope].Position) > 15, "made fast to the post when they have gone")
+play(13.6, 5, at, hands)
+check(bag().Transparency == 0, "it does not vanish before somebody's eyes")
+SEEN = false
+play(13.7, 2, at, hands)
+check(bag().Transparency == 1 and #shownRope() == 0, "gone when nobody looks, the rope with it")
+play(13.8, 2, Vector3.new(0, 5, 0))
+check(workspace:FindFirstChild("LifeHaul") == nil, "nothing of it is left far away")
 -- paused for measuring: nothing moves
 store:SetAttribute("LifePaused", true)
 local was = people.hh_carrier.PrimaryPart.Position

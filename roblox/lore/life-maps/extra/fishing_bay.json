@@ -1,0 +1,28 @@
+{
+"about": "The four on the rope: beside its line, 3.9 studs apart, turned 66 degrees to it (lore thread, LifeActs haul_net). The sea is at 41.5.",
+"turn": {
+"haul_1": 107.5,
+"haul_2": -24.5,
+"haul_3": 107.5,
+"haul_4": -24.5
+},
+"move": {
+"haul_1": [
+383.8,
+-2616.6
+],
+"haul_2": [
+385.0,
+-2612.4
+],
+"haul_3": [
+389.0,
+-2610.8
+],
+"haul_4": [
+390.1,
+-2606.6
+]
+},
+"spots": []
+}

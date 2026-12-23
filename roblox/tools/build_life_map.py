@@ -22,7 +22,7 @@ for arg in sys.argv[1:]:
 ANIMALS = json.loads((KEEP / "animals" / "life-movers.json").read_text())["movers"]
 
 
-TOWNS = ("hearthholm", "brewham", "vessina", "vessina_city", "sirens_end", "sedgecombe", "astorre")
+TOWNS = ("hearthholm", "brewham", "vessina", "vessina_city", "sirens_end", "fishing_bay", "sedgecombe", "astorre")
 
 HEARTH_HOURS = (5, 9, 16, 22)  # a chimney the map gives no hours for: morning and evening fires
 

@@ -141,6 +141,16 @@ local places: { [string]: { Bark } } = {
 		{ text = "Feel the hull? It's beating. Faint, but it's beating.", canon = "book", src = "IX Siren's End (a Titan's hull pulses)" },
 	},
 
+	-- The fishing bay below the golden road (invented place: lines about their own day only) ---------------------
+	fishing_bay = {
+		{ text = "Lean back! The sea leans harder.", canon = "new", src = "fishing bay (map thread's idea, liked by the user Dec 23)" },
+		{ text = "Full net. We eat, and the road eats.", canon = "new", src = "fishing bay" },
+		{ text = "Everyone here wears a float. If you fall in, we know whose you are.", canon = "new", src = "fishing bay (the orange float on their cords)" },
+		{ text = "Mind the rope. It's older than I am.", canon = "new", src = "fishing bay" },
+		{ text = "They dry in two days when the wind's off the hill. Four when it isn't.", canon = "new", src = "fishing bay (the fish racks)" },
+		{ text = "The bones were here before us. They hold a net well.", canon = "new", src = "fishing bay (the whale's ribs)" },
+	},
+
 	-- The City of Kairos ------------------------------------------------------------------------------------
 	kairos = {
 		{ text = "The Third Ring keeps no hours. Neither do the doctors.", canon = "book", src = "IX The City of Kairos (the Third Ring)" },

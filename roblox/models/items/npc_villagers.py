@@ -1015,6 +1015,13 @@ def haul_coil():
     return _prop(S.bar("Coil", "Cloth", pts, [(0.062, 0.062)] * len(pts), side=(0, 0, 1), segs=5, fine_family=TWINE))
 
 
+def haul_post():
+    """A stake in the sand that the rope is made fast to while nobody holds it: 2.6 studs above the ground, two turns of rope round it."""
+    stake = S.turned("Stake", "Leather", [(0, 2.6), (0.16, 2.56), (0.2, 2.44), (0.19, 1.2), (0.21, 0.1), (0.24, -0.6), (0, -0.7)], 8, fine_family=TARRED)
+    turns = [(0.24 * np.cos(a), 0.24 * np.sin(a), 1.98 + 0.045 * a / np.pi) for a in np.linspace(0, 5 * np.pi, 26)]
+    return _prop([stake, S.bar("Turns", "Cloth", turns, [(0.06, 0.06)] * 26, side=(0, 0, 1), segs=5, fine_family=TWINE)])
+
+
 def haul_trail():
     """Four studs along y of the wet track the net leaves: ragged at the sides, two furrows, thin enough to lie on the sand."""
     def sheet(u, v):
@@ -1035,7 +1042,7 @@ ITEMS = {"NpcBayCord": bay_cord, "NpcBayScarf": bay_scarf, "NpcBay": bay_shawl, 
          "NpcShepherd": shepherd, "NpcShepherdScarf": shepherd_hood, "NpcShepherdBelt": shepherd_belt,
          "NpcCaptainSkull": captain_skull, "NpcCaptainHat": captain_hat, "NpcCaptain": captain_coat, "NpcCaptainPad": captain_shoulder, "NpcCaptainCuff": captain_cuff, "NpcCaptainHand": captain_hand, "NpcCaptainSkirt": captain_skirts,
          "NpcDrinker": drinker_vest, "NpcSummerSkirt": summer_skirt, "NpcOilskin": oilskin, "NpcOilskinSkirt": oilskin_skirt, "NpcGuardHat": guard_hat, "NpcGuard": guard, "NpcSlip": slip_harness}
-PROPS = {"PropHaulRope": haul_rope, "PropHaulNet": haul_net, "PropHaulFish": haul_fish, "PropHaulCoil": haul_coil, "PropHaulTrail": haul_trail, "PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
+PROPS = {"PropHaulRope": haul_rope, "PropHaulNet": haul_net, "PropHaulFish": haul_fish, "PropHaulCoil": haul_coil, "PropHaulTrail": haul_trail, "PropHaulPost": haul_post, "PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
 UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat", "Skull")) else "UpperArm" if n.endswith("Pad") else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith(("Hand", "Glove")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}

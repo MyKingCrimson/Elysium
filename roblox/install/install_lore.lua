@@ -273,6 +273,16 @@ local places: { [string]: { Bark } } = {
 		{ text = "Feel the hull? It's beating. Faint, but it's beating.", canon = "book", src = "IX Siren's End (a Titan's hull pulses)" },
 	},
 
+	-- The fishing bay below the golden road (invented place: lines about their own day only) ---------------------
+	fishing_bay = {
+		{ text = "Lean back! The sea leans harder.", canon = "new", src = "fishing bay (map thread's idea, liked by the user Dec 23)" },
+		{ text = "Full net. We eat, and the road eats.", canon = "new", src = "fishing bay" },
+		{ text = "Everyone here wears a float. If you fall in, we know whose you are.", canon = "new", src = "fishing bay (the orange float on their cords)" },
+		{ text = "Mind the rope. It's older than I am.", canon = "new", src = "fishing bay" },
+		{ text = "They dry in two days when the wind's off the hill. Four when it isn't.", canon = "new", src = "fishing bay (the fish racks)" },
+		{ text = "The bones were here before us. They hold a net well.", canon = "new", src = "fishing bay (the whale's ribs)" },
+	},
+
 	-- The City of Kairos ------------------------------------------------------------------------------------
 	kairos = {
 		{ text = "The Third Ring keeps no hours. Neither do the doctors.", canon = "book", src = "IX The City of Kairos (the Third Ring)" },
@@ -5643,6 +5653,7 @@ local places: { [string]: Place } = {
 	["vessina.vineyard"] = at({}, 0, 0),
 	["vessina.street"] = at({}, 0, 0),
 	["sirens_end.quay"] = at({}, 0, 0),
+	["fishing_bay.beach"] = at({}, 0, 0),
 	["brewham.fenner_maltings"] = at(BREW, -24, -12),
 	["brewham.river_road_inn"] = at({ "Riverside Road", "Brewham" }, 30, -30),
 	["auramvale.guildhall"] = at({ "Merchant's Guild Hall", "Auramvale" }, 0, 8),
@@ -5891,6 +5902,23 @@ local extras: { Extra } = {
 		look = { face = "Steady", skin = 4, brow = 2, hair = "SidePart", hairDye = 3, beard = "Boxed", beardDye = 3 } },
 	{ id = "se_docker_2", name = "Docker", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/barrel_stack_2", offset = { 0, 0, 0 }, outfit = "labourer", race = "Vanir", barks = "sirens_end",
 		look = { face = "Keen", skin = 2, brow = 2, hair = "LowTied", hairDye = 5 } },
+	-- The fishing bay below the golden road: one family, an orange net float on a neck cord is their mark. Nobody of a quest.
+	{ id = "bay_woman", name = "Fisher", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/rack_1", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "fishing_bay",
+		look = { body = "Female", face = "Keen", skin = 6, brow = 1, hair = "CornrowTails", hairDye = 2 } },
+	{ id = "bay_fisher", name = "Fisher", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/boat_2_side", offset = { 0, 0, 0 }, outfit = "wharf", barks = "fishing_bay",
+		look = { face = "Steady", skin = 5, brow = 1, hair = "ShortLocs", hairDye = 2, beard = "Full", beardDye = 2 } },
+	{ id = "bay_youth", name = "Fisher's child", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/shore_look", offset = { 0, 0, 0 }, outfit = "villager", barks = "fishing_bay",
+		look = { face = "Hooded", skin = 5, brow = 2, hair = "CurlyCrop", hairDye = 3 } },
+	{ id = "bay_orc", name = "Fisher", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/boat_tarring", offset = { 0, 0, 0 }, outfit = "labourer", race = "Orc", barks = "fishing_bay",
+		look = { face = "Gentle", hair = "NapeTail", hairDye = 2, beard = "Stubble", beardDye = 2 } },
+	{ id = "bay_mender", name = "Net mender", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/net_mender", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "fishing_bay",
+		look = { body = "Female", face = "Gentle", skin = 2, brow = 4, hair = "SingleBraid", hairDye = 6 } },
+	{ id = "bay_elder", name = "Elder", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/door_3", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "fishing_bay",
+		look = { body = "Female", face = "Weary", skin = 6, brow = 5, hair = "BeadedElder", hairDye = 12 } },
+	{ id = "bay_child_1", name = "Child", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/crab_1", offset = { 0, 0, 0 }, outfit = "child", barks = "fishing_bay",
+		look = { face = "Bright", skin = 5, brow = 4, hair = "AfroPuffs", hairDye = 6 } },
+	{ id = "bay_child_2", name = "Child", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/crab_2", offset = { 0, 0, 0 }, outfit = "child", race = "Orc", barks = "fishing_bay",
+		look = { face = "Bright", hair = "Tousled", hairDye = 2 } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
 	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham", look = { wears = { "HopSprig" } } },
 	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale", look = { beard = "Horseshoe" } },
@@ -6013,9 +6041,11 @@ script(shared, "ModuleScript", "LifeActs", [=[
 --   their left (so RS +y and LS -y bring the hands together), +z swings a limb to their right.
 -- tool = the LifeProps entry in their hand, set = one in front of them; burst = sparks or straw once per swing: kind (LoreUiConfig.Life.Bursts), every = swings
 --   per second, phase = when in the swing, at = studs from the body's middle (x right, y up, z back).
+-- together = everybody at it moves on the shared clock, both hands on one rope and the eyes on the work; planted = the hips sink until the feet
+--   are on the ground; front = the hand nearer to the net.
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
-export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, burst: Burst? }
+export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, burst: Burst?, together: boolean?, planted: boolean?, front: string? }
 export type Burst = { kind: string, every: number, phase: number, at: { number } }
 
 local SIT = { RH = { 88, 0, 5 }, LH = { 86, 0, -6 }, RK = { -86, 0, 0 }, LK = { -80, 0, 0 } }
@@ -6101,6 +6131,29 @@ local acts: { [string]: Act } = {
 		swing = { RS = { 10, 4, 0, 0.4, 0 }, RE = { 16, 0, 0, 0.63, 0.3 }, N = { 4, 14, 0, 0.13, 0 } }, sit = true },
 }
 
+-- Several on one long rope with a full net at its end (LifeData haul, drawn by LifeFx): beside the rope, turned 66 degrees to it, thrown back
+-- with their whole weight. The arms were solved for hands closed round the rope at both ends of the pull.
+acts.haul_net = { pose = { R = { 6, 0, 15 }, W = { 5, 22, 8 }, LS = { 37.6, -50.4, 0 }, LE = { 42.6, 0, 0 }, RS = { 37.5, 40.9, 0 }, RE = { 11.4, 0, 0 }, N = { -2, -50, -8 },
+	RH = { 10, 0, 10 }, RK = { -4, 0, 0 }, LH = { 26, 0, -6 }, LK = { -76.2, 0, 0 }, RA = { -11.2, 4.3, -24.6 }, LA = { 44.5, -1.8, -10 } },
+	swing = { R = { 1, 0, 3, 0.3, 0 }, W = { 2, 0, 2, 0.3, 0 }, LS = { -5.4, 1.9, 0, 0.3, 0 }, LE = { 13, 0, 0, 0.3, 0 }, RS = { 6.2, 4.1, 0, 0.3, 0 }, RE = { -10, 0, 0, 0.3, 0 }, N = { 0, 0, -3, 0.3, 0 },
+		RH = { 0, 0, 3, 0.3, 0 }, LH = { 4, 0, -3, 0.3, 0 }, LK = { -12.2, 0, 0, 0.3, 0 }, RA = { -0.6, 1.5, -5.8, 0.3, 0 }, LA = { 7.4, -1.4, -0.7, 0.3, 0 } },
+	together = true, planted = true, front = "Right" }
+
+-- The same on the other side of the rope.
+local OTHER = { RS = "LS", RE = "LE", RH = "LH", RK = "LK", RA = "LA", LS = "RS", LE = "RE", LH = "RH", LK = "RK", LA = "RA" }
+local function mirrored(joints: { [string]: { number } }): { [string]: { number } }
+	local out = {}
+	for joint, a in pairs(joints) do
+		out[OTHER[joint] or joint] = { a[1], -a[2], -a[3], a[4], a[5] }
+	end
+	return out
+end
+acts.haul_net_left = { pose = mirrored(acts.haul_net.pose), swing = mirrored(acts.haul_net.swing :: any), together = true, planted = true, front = "Left" }
+
+-- On one knee over something small in the sand, one finger out to it and quickly back.
+acts.crab = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -20, 0, 0 }, N = { -16, 0, 0 },
+	RS = { 44, 8, 0 }, RE = { 16, 0, 0 }, LS = { 30, -8, 0 }, LE = { 40, 0, 0 } }, swing = { RS = { 11, 0, 0, 0.21, 0 }, RE = { 9, 0, 0, 0.21, 0.1 }, N = { 3, 8, 0, 0.09, 0 } }, kneel = true }
+
 -- What the arms do on the way with something in them (LifeProps); the legs go on walking. A swing here counts per two steps
 -- of the walk (Locomotion), not per second: at 0.25 the right leg is in front.
 acts.carry_pail = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, W = { 0, 0, 4 } }, tool = "pail" }
@@ -6139,7 +6192,11 @@ script(shared, "ModuleScript", "LifeData", [=[
 -- People who belong to a quest never leave the place the quest names: they only change what they do there.
 
 export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?, with: string?, behind: number?, side: number?, gait: boolean?, cover: string? }
-export type Town = { needs: string, people: { [string]: Person } } -- needs: a place the map must mark before the plan runs
+-- haul = a net on a rope: its people from the net backwards, hours = { they begin, it lies on the beach, it is gone }, the last place of its knot (on
+-- the ground), yaw = towards the sea, slope = studs up per stud inland, out = studs it starts further out; along the rope, studs behind the knot:
+-- coil = the loose end, post = what it is made fast to; beat = pulls per second (as in LifeActs), knot = its height, leaps = where fish jump.
+export type Haul = { people: { string }, hours: { { number } }, x: number, y: number, z: number, yaw: number, slope: number, out: number, coil: number, post: number, beat: number, knot: number, leaps: { { number } } }
+export type Town = { needs: string, people: { [string]: Person }, haul: Haul? } -- needs: a place the map must mark before the plan runs
 
 -- A day of the same few stops over and over: { from, to?, every?, stops with their hour counted from the start of the round }.
 -- Coming from indoors nobody carries a load for two, so the first way of a run is empty-handed.
@@ -6332,6 +6389,40 @@ local towns: { [string]: Town } = {
 			sirens_end_dog = { with = "se_hauler", behind = 5, side = 2.5, gait = true },
 		},
 	},
+	-- One poor family in a bay below the golden road: the tide decides when they pull, and then everybody pulls.
+	fishing_bay = {
+		needs = "fishing_bay.beach",
+		haul = { people = { "bay_woman", "bay_fisher", "bay_youth", "bay_orc" }, hours = { { 7.4, 8.8, 13.5 }, { 15.9, 17.2, 20.5 } },
+			x = 380.2, y = 1.3, z = -2619.3, yaw = 41.5, slope = 0.085, out = 26, coil = 18.1, post = 20.6, beat = 0.3, knot = 1.9,
+			leaps = { { 0.5, 0.95, -3.3 }, { -0.7, 0.8, -4.3 }, { 0.2, 1.05, -3.9 }, { 1, 0.6, -4.4 } } },
+		people = {
+			bay_woman = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 5.6, "boat_1_bow", "stand" }, { 7, "haul_1", "haul_net" }, { 9, "rack_1", "pick", "catch" }, { 12, "door_1", "home" }, { 13.4, "rack_2", "pick" },
+				{ 15.5, "haul_1", "haul_net" }, { 17.4, "rack_1", "pick", "catch" }, { 19, "fire_2", "sit_talk" }, { 21.6, "door_1", "home" },
+			} },
+			bay_fisher = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 5.4, "jetty_end", "stand" }, { 7, "haul_2", "haul_net_left" }, { 9.1, "boat_2_side", "knock" }, { 12.1, "door_2", "home" }, { 13.2, "nets_ribs", "pick" },
+				{ 15.4, "haul_2", "haul_net_left" }, { 17.5, "jetty_middle", "stand" }, { 19.1, "fire_3", "sit" }, { 22, "door_2", "home" },
+			} },
+			bay_youth = { speed = 5.4, side = 1, cover = "door_1", day = {
+				{ 6.4, "shore_look", "stand" }, { 7, "haul_3", "haul_net" }, { 9.2, "rack_3", "pick" }, { 11.8, "door_1", "home" }, { 13, "shore_look", "stand" },
+				{ 15.5, "haul_3", "haul_net" }, { 17.4, "path_view", "sit_ground" }, { 20.6, "door_1", "home" },
+			} },
+			bay_orc = { speed = WALK, side = 1, cover = "door_3", day = {
+				{ 6, "boat_tarring", "knock" }, { 7, "haul_4", "haul_net_left" }, { 9.1, "boat_tarring", "knock" }, { 12.2, "door_3", "home" }, { 13.4, "boat_2_side", "knock" },
+				{ 15.4, "haul_4", "haul_net_left" }, { 17.6, "boat_1_bow", "fold" }, { 20, "door_3", "home" },
+			} },
+			bay_mender = { speed = 4, side = 1, cover = "door_2", day = {
+				{ 7.2, "net_mender", "mend" }, { 12, "door_2", "home" }, { 13.4, "net_mender", "mend" }, { 18, "nets_ribs", "pick" }, { 19.4, "door_2", "home" },
+			} },
+			-- worked the boats once: down to the water in the morning, by the fire until the last of them is in
+			bay_elder = { speed = 3, side = 1, cover = "door_3", day = {
+				{ 8.4, "fire_1", "sit" }, { 11.6, "door_3", "home" }, { 16.4, "fire_1", "sit_talk" }, { 21.8, "door_3", "home" },
+			} },
+			bay_child_1 = { speed = 6, side = 1, cover = "door_1", day = { { 8.6, "crab_1", "crab" }, { 11.7, "door_1", "home" }, { 13.6, "crab_1", "crab" }, { 18.4, "door_1", "home" } } },
+			bay_child_2 = { speed = 6, side = 1, cover = "door_3", day = { { 8.7, "crab_2", "crab" }, { 11.9, "door_3", "home" }, { 13.7, "crab_2", "crab" }, { 18.2, "door_3", "home" } } },
+		},
+	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
 	-- They come out of one gate in the morning and are gone behind the other by dusk; the next day they walk back.
 	gilded_path = {
@@ -6412,7 +6503,8 @@ script(shared, "ModuleScript", "LifeFx", [=[
 -- Purpose: the small things around daily life on this client: tools in hands, sparks and straw, smoke from the chimneys and
 --   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
 -- Dependencies: LifeProps, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
--- Public API: hold(model, tool?, set?): what somebody has in hand and in front of them;
+-- Public API: haul(net, hands, hour, t, eye): a full net on a rope between many hands (LifeData haul), its way up the sand by the hour;
+--   hold(model, tool?, set?): what somebody has in hand and in front of them;
 --   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
@@ -6503,6 +6595,181 @@ function M.along(model: Model, other: Model?, walked: number, stride: number)
 			end
 			weld.C0 = on.CFrame:ToObjectSpace(line * CFrame.new(middle[1], middle[2], 0))
 		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- A net hauled up the beach: it comes out of the sea while they pull, lies there full for a while and is gone when nobody looks.
+-- The rope runs from its knot through every pair of hands to loose loops on the sand; with nobody at it, to a post behind them.
+---------------------------------------------------------------------------------------------------------------------
+type Haul = { run: number?, pull: number, net: BasePart, rest: Vector3, post: Vector3, track: { BasePart }, ropes: { BasePart }, fish: { BasePart }, slack: boolean, at: number, lookAt: number, floor: number }
+local hauled: { [any]: Haul } = {}
+local ray = RaycastParams.new()
+ray.FilterType = Enum.RaycastFilterType.Exclude
+ray.IgnoreWater = true
+
+local function loose(name: string, parent: Instance): BasePart?
+	local folder = ReplicatedStorage:FindFirstChild("LifePropModels")
+	local source = folder and folder:FindFirstChild(Props[name].model)
+	if not source then
+		return nil
+	end
+	local p = source:Clone() :: BasePart
+	p.Name = "LifeHaul"
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, name == "haul_net"
+	p.Transparency = Props[name].clear or 0
+	p.Parent = parent
+	return p
+end
+
+-- The ground at so many studs from the knot's last place along the rope (minus = out to sea): what is really there, unless that is far
+-- from the beach's own slope (a boat, somebody's head, the bottom of the sea).
+local function sand(net: any, along: number, ignore: { Instance }): number
+	local back = CFrame.Angles(0, math.rad(net.yaw), 0).LookVector * -along
+	local guess = net.y + net.slope * along
+	ray.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(Vector3.new(net.x + back.X, guess + 4, net.z + back.Z), Vector3.new(0, -8, 0), ray)
+	return if hit and math.abs(hit.Position.Y - guess) < 0.7 then hit.Position.Y else guess
+end
+
+-- One of the models with its own zero (not its middle) at `at`.
+local function put(p: BasePart, name: string, at: CFrame)
+	local def = Props[name]
+	p.CFrame = at * CFrame.new(table.unpack(def.at)) * CFrame.Angles(math.rad(def.turn[1]), math.rad(def.turn[2]), math.rad(def.turn[3]))
+end
+
+local function stretch(p: BasePart, a: Vector3, b: Vector3)
+	p.Size = Vector3.new(p.Size.X, p.Size.Y, math.max((b - a).Magnitude, 0.05))
+	p.CFrame = CFrame.lookAt((a + b) / 2, b)
+end
+
+local function drop(net: any)
+	local h = hauled[net]
+	if h then
+		h.net.Parent:Destroy()
+		hauled[net] = nil
+	end
+end
+
+local function seen(at: Vector3): boolean
+	local cam = workspace.CurrentCamera
+	local _, on = cam:WorldToViewportPoint(at)
+	return on
+end
+
+function M.haul(net: any, hands: { BasePart }, hour: number, t: number, eye: Vector3)
+	local d = (Vector3.new(net.x, net.y, net.z) - eye).Magnitude
+	if d > CFG.HaulRange then
+		drop(net)
+		return
+	end
+	local want: number?, done = nil, 1
+	for i, run in ipairs(net.hours) do
+		if hour >= run[1] and hour < run[3] then
+			want, done = i, math.min((hour - run[1]) / (run[2] - run[1]), 1)
+		end
+	end
+	local frame = CFrame.Angles(0, math.rad(net.yaw), 0)
+	local h = hauled[net]
+	if not h then
+		local folder = Instance.new("Folder")
+		folder.Name = "LifeHaul"
+		local bag, coil, post = loose("haul_net", folder), loose("haul_coil", folder), loose("haul_post", folder)
+		local track, ropes, fish = {}, {}, {}
+		for i = 1, CFG.HaulTrack do
+			table.insert(track, loose("haul_track", folder) :: BasePart)
+		end
+		for i = 1, 5 + #net.people * 2 + math.ceil(net.out / 4) do
+			table.insert(ropes, loose("haul_rope", folder) :: BasePart)
+		end
+		for i = 1, CFG.HaulFish[Quality.GetLevel() + 1] do
+			table.insert(fish, loose("haul_fish", folder) :: BasePart)
+		end
+		if not (bag and coil and post and #track == CFG.HaulTrack and #ropes > 0) then
+			folder:Destroy() -- the models are not in the place (yet)
+			return
+		end
+		folder.Parent = workspace
+		h = { run = want, pull = 0, net = bag, rest = Vector3.zero, post = Vector3.zero, track = track, ropes = ropes, fish = fish, slack = false, at = t, lookAt = 0, floor = net.y }
+		hauled[net] = h
+		for i, p in ipairs(track) do -- under the net's tail, then out to sea
+			local along = -5.6 - 4 * i + 2
+			put(p, "haul_track", CFrame.new(net.x, sand(net, along, {}), net.z) * frame * CFrame.new(0, 0, along) * CFrame.Angles(-math.atan(net.slope), 0, 0))
+		end
+		local coilAt = CFrame.new(net.x, sand(net, net.coil, {}), net.z) * frame * CFrame.new(0.4, 0, net.coil)
+		local postAt = CFrame.new(net.x, sand(net, net.post, {}), net.z) * frame * CFrame.new(0, 0, net.post)
+		put(coil, "haul_coil", coilAt)
+		put(post, "haul_post", postAt)
+		h.rest, h.post = coilAt.Position + Vector3.new(0, 0.07, 0), postAt.Position + Vector3.new(0, 2.05, 0)
+	end
+	local st = h :: Haul
+	if want ~= st.run and (st.run == nil or not seen(st.net.Position)) then
+		st.run = want
+	end
+	if st.run ~= want then
+		done = 1 -- yesterday's net is still there: it lies where it came to rest
+	end
+	local far = d > CFG.Range
+	local pulling = #hands > 0
+	if far and st.slack == not pulling and t < st.lookAt then
+		return
+	end
+	st.pull += ((if pulling then 1 else 0) - st.pull) * (1 - math.exp(-3 * math.clamp(t - st.at, 0, 1)))
+	st.at = t
+	local out = -net.out * (1 - done) + CFG.HaulStroke * st.pull * math.sin(t * net.beat * 2 * math.pi)
+	if t >= st.lookAt then
+		st.lookAt = t + CFG.GroundSeconds
+		st.floor = sand(net, out - 3, if pulling then { hands[1].Parent :: Instance } else {}) + net.slope * 3
+	end
+	local ground = CFrame.new(net.x, st.floor, net.z) * frame * CFrame.new(0, 0, out) * CFrame.Angles(-math.atan(net.slope), 0, 0)
+	local knot = ground * CFrame.new(0, net.knot, 0)
+	local shown = st.run ~= nil
+	st.net.Transparency = if shown then 0 else 1
+	put(st.net, "haul_net", knot)
+	for i, p in ipairs(st.track) do
+		p.Transparency = if shown and out > -4 * i then Props.haul_track.clear else 1
+	end
+	for i, p in ipairs(st.fish) do -- now and then one leaps
+		p.Transparency = if shown and d < CFG.BurstRange and done < 1 then 0 else 1
+		if p.Transparency == 0 then
+			local at, u = net.leaps[i], (t * 0.55 + i * 0.9) % 2.4
+			local up = if u < 0.55 then math.abs(math.sin(u / 0.55 * 3 * math.pi)) else 0
+			put(p, "haul_fish", ground * CFrame.new(at[1], at[2] + 0.16 * up, at[3]) * CFrame.Angles(0, i * 2, 0) * CFrame.Angles(math.pi / 2 + 0.5 * up, 0, 0.55 * up))
+		end
+	end
+	-- the rope, piece by piece from the net backwards
+	local points: { Vector3 } = {}
+	if shown then
+		table.insert(points, knot.Position)
+	end
+	for _, hand in ipairs(hands) do
+		table.insert(points, hand.Position)
+	end
+	if pulling then
+		local last = points[#points]
+		local sag = math.max(last.Y - st.rest.Y, 0)
+		table.insert(points, last:Lerp(st.rest, 0.3) - Vector3.new(0, sag * 0.27, 0))
+		table.insert(points, last:Lerp(st.rest, 0.68) - Vector3.new(0, sag * 0.24, 0))
+		table.insert(points, st.rest)
+	elseif shown then -- made fast to the post
+		table.insert(points, st.post)
+	end
+	st.slack = not pulling
+	local used = 0
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		local pieces = math.max(1, math.ceil((b - a).Magnitude / 4.5))
+		for k = 1, pieces do
+			local p = st.ropes[used + 1]
+			if p then
+				used += 1
+				p.Transparency = 0
+				stretch(p, a:Lerp(b, (k - 1) / pieces), a:Lerp(b, k / pieces))
+			end
+		end
+	end
+	for i = used + 1, #st.ropes do
+		st.ropes[i].Transparency = 1
 	end
 end
 
@@ -6766,6 +7033,66 @@ return {
 			{ x = -6642.9, y = 201, z = -2952.4, size = 0.7, freed = false, hours = { 6, 18 } },
 			{ x = -6608.4, y = 241.8, z = -2838.8, size = 1.5, freed = false, hours = { 7, 19 } },
 			{ x = -6621.4, y = 201, z = -2937.9, size = 0.7, freed = false, hours = { 6, 18 } },
+		},
+	},
+	fishing_bay = {
+		spots = {
+			{ id = "net_mender", x = 338.5, y = 3.5, z = -2552.5, yaw = 61 },
+			{ id = "rack_1", x = 350.5, y = 3.2, z = -2562.5, yaw = 209 },
+			{ id = "rack_2", x = 360, y = 5.7, z = -2553, yaw = 217 },
+			{ id = "rack_3", x = 396.4, y = 5.6, z = -2590, yaw = 232 },
+			{ id = "boat_1_bow", x = 366.3, y = 1.4, z = -2602.5, yaw = 277 },
+			{ id = "boat_2_side", x = 446.6, y = 5.3, z = -2701.4, yaw = 128 },
+			{ id = "haul_1", x = 383.8, y = 1.7, z = -2616.6, yaw = 107.5 },
+			{ id = "haul_2", x = 385, y = 2.2, z = -2612.4, yaw = -24.5 },
+			{ id = "haul_3", x = 389, y = 2.4, z = -2610.8, yaw = 107.5 },
+			{ id = "haul_4", x = 390.1, y = 2.6, z = -2606.6, yaw = -24.5 },
+			{ id = "boat_tarring", x = 417.6, y = 2, z = -2633.5, yaw = 295 },
+			{ id = "crab_1", x = 305.7, y = 1.8, z = -2542.7, yaw = 34 },
+			{ id = "crab_2", x = 301.4, y = 1.2, z = -2543.7, yaw = 297 },
+			{ id = "jetty_middle", x = 291.3, y = 3.1, z = -2587, yaw = 308 },
+			{ id = "jetty_end", x = 281, y = 3.1, z = -2599.9, yaw = 39 },
+			{ id = "fire_1", x = 373.2, y = 3.2, z = -2582.9, yaw = 73, seat = 2 },
+			{ id = "fire_2", x = 361.1, y = 2.9, z = -2580.9, yaw = 307, seat = 2 },
+			{ id = "fire_3", x = 365.1, y = 2.3, z = -2591.5, yaw = 192, seat = 2 },
+			{ id = "door_1", x = 341.9, y = 5, z = -2540.9, yaw = 229 },
+			{ id = "door_2", x = 377.4, y = 3.9, z = -2577.7, yaw = 240 },
+			{ id = "door_3", x = 397.2, y = 2.5, z = -2615, yaw = 252 },
+			{ id = "nets_ribs", x = 331, y = 3.6, z = -2546, yaw = 45 },
+			{ id = "shore_look", x = 412.9, y = 1, z = -2639.7, yaw = 62 },
+			{ id = "path_view", x = 228, y = 59.3, z = -2398.7, yaw = 5 },
+			{ id = "path_top", x = 255.8, y = 111.5, z = -2238.6, yaw = 198 },
+		},
+		lanes = {
+			{ { 245, 58.1, -2399 }, { 245, 45.6, -2439 }, { 245, 33.4, -2468 }, { 246, 27.3, -2479 }, { 250, 25.5, -2482 }, { 262, 20.9, -2484 }, { 275, 15.6, -2491 }, { 289, 12.4, -2503 }, { 298, 9.6, -2508 }, { 303, 5.9, -2516 }, { 304, 2.1, -2524 }, { 306, 2.3, -2526 }, { 307, 2.4, -2527 }, { 326, 4.1, -2533 }, { 331, 4, -2539 }, { 333, 3.8, -2545 }, { 334, 3.7, -2546 }, { 339, 3.6, -2551 }, { 344, 3.7, -2551 }, { 354, 4.7, -2551 }, { 359, 4.7, -2555 }, { 366, 4.8, -2562 } },
+			{ { 256, 111.4, -2239 }, { 253, 107.1, -2252 }, { 252, 103.9, -2261 }, { 248, 101.8, -2269 }, { 245, 96.8, -2284 }, { 245, 82.8, -2324 }, { 245, 69, -2364 }, { 245, 58.1, -2399 } },
+			{ { 366, 1.5, -2602 }, { 370, 2.2, -2597 }, { 375, 2.7, -2592 }, { 381, 3, -2592 }, { 384, 3, -2595 }, { 386, 2.5, -2609 }, { 387, 2.4, -2610 }, { 387, 2.4, -2611 }, { 389, 2.3, -2613 }, { 392, 2.2, -2616 }, { 395, 1.8, -2622 }, { 396, 1.5, -2626 }, { 400, 1.5, -2628 }, { 408, 1.7, -2629 }, { 412, 1.9, -2630 }, { 417, 2.5, -2629 }, { 425, 5.2, -2620 }, { 425, 6.3, -2617 }, { 422, 13.7, -2594 }, { 414, 14.8, -2583 }, { 412, 16.2, -2577 }, { 402, 16.9, -2565 }, { 401, 17.9, -2561 }, { 393, 17.9, -2553 }, { 381, 13.1, -2554 }, { 372, 7.1, -2561 }, { 366, 4.8, -2562 } },
+			{ { 339, 3.5, -2552 }, { 339, 3.6, -2551 } },
+			{ { 351, 3.3, -2562 }, { 344, 3.5, -2555 }, { 344, 3.7, -2551 } },
+			{ { 360, 5.7, -2553 }, { 359, 4.7, -2555 } },
+			{ { 396, 5.4, -2590 }, { 389, 3.6, -2591 }, { 384, 3, -2595 } },
+			{ { 447, 8.4, -2662 }, { 445, 8.5, -2650 }, { 444, 8.7, -2642 }, { 440, 7.9, -2632 }, { 431, 6.3, -2623 }, { 425, 6.3, -2617 } },
+			{ { 384, 1.7, -2617 }, { 387, 2.1, -2615 }, { 389, 2.3, -2613 } },
+			{ { 385, 2.2, -2613 }, { 387, 2.1, -2615 } },
+			{ { 388, 2.4, -2611 }, { 387, 2.4, -2611 } },
+			{ { 389, 2.6, -2608 }, { 387, 2.4, -2610 } },
+			{ { 418, 2.1, -2633 }, { 417, 2.5, -2629 } },
+			{ { 306, 1.8, -2543 }, { 305, 1.8, -2542 }, { 304, 2.1, -2529 }, { 306, 2.3, -2526 } },
+			{ { 301, 1, -2544 }, { 303, 1.4, -2544 }, { 305, 1.8, -2542 } },
+			{ { 291, 3.1, -2587 }, { 294, 3.1, -2583 }, { 295, 3.1, -2582 }, { 296, 3.1, -2581 }, { 296, 3.1, -2580 }, { 297, 3.1, -2579 }, { 297, 3.1, -2578 }, { 298, 3.1, -2577 }, { 299, 3.1, -2576 }, { 300, 3.1, -2575 }, { 301, 3.1, -2574 }, { 302, 3.1, -2573 }, { 303, 3.1, -2572 }, { 304, 3.1, -2571 }, { 305, 3.1, -2570 }, { 306, 3.1, -2569 }, { 306, 3.1, -2568 }, { 307, 2.9, -2567 }, { 307, 2.8, -2566 }, { 307, 2.8, -2565 }, { 308, 2.6, -2564 }, { 308, 2.5, -2563 }, { 309, 2.4, -2562 }, { 310, 2.2, -2561 }, { 311, 2, -2560 }, { 311, 1.9, -2559 }, { 312, 1.8, -2558 }, { 312, 1.7, -2557 }, { 312, 1, -2556 }, { 311, 1.1, -2555 }, { 310, 1.1, -2554 }, { 310, 1.3, -2553 }, { 310, 1.4, -2552 }, { 309, 1.4, -2551 }, { 303, 1.4, -2544 } },
+			{ { 281, 3.1, -2600 }, { 283, 3.1, -2596 }, { 284, 3.1, -2595 }, { 285, 3.1, -2594 }, { 285, 3.1, -2593 }, { 286, 3.1, -2592 }, { 287, 3.1, -2591 }, { 288, 3.1, -2590 }, { 289, 3.1, -2589 }, { 290, 3.1, -2588 }, { 291, 3.1, -2587 } },
+			{ { 373, 3.2, -2583 }, { 375, 2.9, -2589 }, { 375, 2.7, -2592 } },
+			{ { 361, 2.9, -2581 }, { 362, 3.4, -2571 }, { 366, 4.1, -2565 }, { 366, 4.8, -2562 } },
+			{ { 365, 2.4, -2591 }, { 370, 2.2, -2597 } },
+			{ { 342, 5, -2541 }, { 337, 4, -2544 }, { 336, 3.9, -2545 }, { 334, 3.7, -2546 } },
+			{ { 377, 3.8, -2578 }, { 382, 3.8, -2583 }, { 381, 3, -2592 } },
+			{ { 397, 2.5, -2615 }, { 392, 2.2, -2616 } },
+			{ { 331, 3.6, -2546 }, { 333, 3.8, -2545 } },
+			{ { 413, 0.9, -2640 }, { 412, 1.9, -2630 } },
+		},
+		graze = {
+		},
+		smoke = {
 		},
 	},
 	gilded_path = {
@@ -7703,9 +8030,10 @@ script(shared, "ModuleScript", "LifeProps", [=[
 -- partner = its middle hangs `middle` studs from `at`, and it lies in line with the same place on the one who carries it with them.
 -- sway = it hangs there: degrees it swings forward and back with every step, and sideways with every second one.
 -- roll = a round thing on the ground in front of them, its axis from left to right: the radius; it turns with their steps.
+-- clear = how see-through it is.
 -- Public API: LifeProps[name] = { model? | box = { size = { x, y, z }, color, glow }, part, at, turn (degrees x, y, z), partner?, middle?, sway?, roll? }.
 
-export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number }, partner: boolean?, middle: { number }?, sway: { number }?, roll: number? }
+export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number }, partner: boolean?, middle: { number }?, sway: { number }?, roll: number?, clear: number? }
 
 local props: { [string]: Prop } = {
 	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
@@ -7726,6 +8054,14 @@ local props: { [string]: Prop } = {
 	pole = { model = "PropPole", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.33 } }, -- on the right shoulder
 	tub = { model = "PropTub", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.3, 3.2 }, sway = { 5, 3 } }, -- the fish, hung in the middle of the pole
 	barrel = { model = "PropBarrel", part = "HumanoidRootPart", at = { 0, 0, -2.3 }, turn = { 0, 0, 0 }, roll = 0.98 },
+	-- A net on a rope (LifeFx.haul) is in nobody's hand: `at` = from its own zero (the net's knot, the ground under the others) to its middle, `turn` undoes
+	-- how Studio lands these files (back to front, as with the hair)
+	haul_net = { model = "PropHaulNet", part = "", at = { -0.03, -0.924, -3.03 }, turn = { 0, 180, 0 } },
+	haul_rope = { model = "PropHaulRope", part = "", at = { 0, 0, 0 }, turn = { 0, 180, 0 } },
+	haul_coil = { model = "PropHaulCoil", part = "", at = { -0.087, 0.109, 1.015 }, turn = { 0, 180, 0 } },
+	haul_post = { model = "PropHaulPost", part = "", at = { 0, 0.95, 0 }, turn = { 0, 180, 0 } },
+	haul_track = { model = "PropHaulTrail", part = "", at = { -0.015, 0.028, 0 }, turn = { 0, 180, 0 }, clear = 0.5 },
+	haul_fish = { model = "PropHaulFish", part = "", at = { -0.064, 0, 0 }, turn = { 0, 180, 0 } },
 }
 
 return props
@@ -7740,7 +8076,7 @@ script(shared, "ModuleScript", "LifeShow", [=[
 -- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
 --   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
 --   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open;
---   low(model) -> boolean: sitting or kneeling, so it must stay posed as far as it can be seen.
+--   low(model) -> boolean: sitting, kneeling or on a rope with others, so it must stay posed as far as it can be seen.
 --   ReplicatedStorage attribute LifePaused (set on this client by tools/life/measure.lua): nothing moves, for measuring.
 
 local CollectionService = game:GetService("CollectionService")
@@ -7762,11 +8098,12 @@ type Body = { model: Model, id: string, root: BasePart, lift: number, where: any
 	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
 
 type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
-	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number }
+	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number, sunk: number? }
 
 local movers: { [string]: any } = {}
 local bodies: { [Model]: Body } = {}
 local modelOf: { [string]: Model } = {} -- by LifeId: who carries the other end
+local hauls: { any } = {} -- the nets of the towns that are open (LifeData haul)
 local acting: { [Model]: Acting } = setmetatable({}, { __mode = "k" }) :: any
 local show: (Model, boolean) -> () = function() end
 
@@ -7796,6 +8133,9 @@ local function openTown(town: string)
 			movers[id] = m
 		end
 		Fx.town(town)
+		if Data.towns[town].haul then
+			table.insert(hauls, Data.towns[town].haul)
+		end
 	end
 end
 
@@ -7919,6 +8259,25 @@ local function standingAct(model: Model): string?
 	return act
 end
 
+-- Whose hands are on the rope of a net, from the net backwards: in each pair the front hand first.
+local function handsOn(haul: any): { BasePart }
+	local out = {}
+	for _, id in ipairs(haul.people) do
+		local model = modelOf[id]
+		local a = model and acting[model]
+		local act = a and Acts[a.act]
+		if a and act and act.front and a.w > 0.5 and not a.carry then
+			local front = model:FindFirstChild(act.front .. "Hand") :: BasePart?
+			local rear = model:FindFirstChild((if act.front == "Right" then "Left" else "Right") .. "Hand") :: BasePart?
+			if front and rear then
+				table.insert(out, front)
+				table.insert(out, rear)
+			end
+		end
+	end
+	return out
+end
+
 local farAt = 0
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
@@ -7990,6 +8349,9 @@ local function step(dt: number)
 			model:PivotTo(b.cf)
 		end
 	end
+	for _, haul in ipairs(hauls) do
+		Fx.haul(haul, handsOn(haul), hourNow(), now, eye)
+	end
 end
 
 function M.low(model: Model): boolean
@@ -7997,7 +8359,7 @@ function M.low(model: Model): boolean
 	local b = bodies[model]
 	local w = b and movers[b.id] and b.where
 	local act = w and not w.moving and Acts[w.act] or not w and a and Acts[a.act] or nil
-	return act ~= nil and (act.sit or act.kneel or act.ground) == true
+	return act ~= nil and (act.sit or act.kneel or act.ground or act.together) == true
 end
 
 function M.inside(model: Instance): boolean
@@ -8027,6 +8389,18 @@ local function lay(pose: any, act: any, w: number, t: number, keep: number, stil
 		local k = math.sin((t * s[4] + s[5]) * 2 * math.pi) * w * (1 - (still or 0))
 		pose[joint] = { a[1] + s[1] * k, a[2] + s[2] * k, a[3] + s[3] * k }
 	end
+end
+
+-- How far the hips sink so that the lower foot stands on the ground: measured on the body as it was drawn last, so it fits every build.
+local function planted(model: Model, a: Acting, floor: number, hip: number, settled: boolean, dt: number): number
+	local sunk = a.sunk or hip * 0.16
+	local left, right = model:FindFirstChild("LeftFoot") :: BasePart?, model:FindFirstChild("RightFoot") :: BasePart?
+	if settled and left and right then
+		local lowest = math.min(left.Position.Y - left.Size.Y / 2, right.Position.Y - right.Size.Y / 2)
+		sunk = math.clamp(sunk + (lowest - floor) * (1 - math.exp(-10 * dt)), 0, hip * 0.45)
+	end
+	a.sunk = sunk
+	return sunk
 end
 
 -- Lays the act, the look at the player and a greeting over Locomotion's pose. stride = where its walk is in its two steps, in radians.
@@ -8072,7 +8446,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
 	end
 	if ease > 0 then
-		local t = now + #model.Name * 1.7
+		local t = if act.together then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
 		lay(pose, act, ease, t, 1, a.up)
 		if act.burst then
 			local u = (t * act.burst.every - act.burst.phase) % 1
@@ -8080,6 +8454,11 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 				Fx.burst(act.burst.kind, cf * CFrame.new(act.burst.at[1], act.burst.at[2], act.burst.at[3]))
 			end
 			a.phase = u
+		end
+		if act.planted then
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			local floor = if b then b.cf.Y - b.lift else cf.Y - 3
+			drop = (drop or 0) * (1 - ease) + planted(model, a, floor, hum and hum.HipHeight or 2, ease > 0.9, dt) * ease
 		end
 		if act.sit or act.kneel or act.ground then
 			local hum = model:FindFirstChildOfClass("Humanoid")
@@ -8117,12 +8496,16 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		local to = cf:PointToObjectSpace(a.nodTo)
 		look = math.clamp(math.deg(math.atan2(-to.X, -to.Z)), -CFG.LookDegrees, CFG.LookDegrees)
 	end
+	local bound = act.together and ease > 0.3 -- both hands and the eyes belong to the rope
+	if bound then
+		look = 0
+	end
 	a.look += (look - a.look) * (1 - math.exp(-4 * dt))
 	local n = pose.N or { 0, 0, 0 }
 	local dip = nod > 0.2 and nod < 0.2 + CFG.NodSeconds and math.sin((nod - 0.2) / CFG.NodSeconds * math.pi) * CFG.NodDegrees or 0
 	pose.N = { n[1] * (1 - a.up) + a.up * 4 - dip, n[2] + a.look, n[3] }
 	local since = now - a.wave
-	if since < CFG.GreetSeconds then
+	if since < CFG.GreetSeconds and not bound then
 		local u = since / CFG.GreetSeconds
 		lay(pose, Acts.greet, math.clamp(math.min(u, 1 - u) * 4, 0, 1), since, 1)
 	end
@@ -8250,6 +8633,8 @@ C.Life = {
 	StoryTags = { "HearthholmBedroll", "HearthholmPyreFire" }, -- things of the map that go when this player's story says so (NpcWorld scenery)
 	FreedTag = "HearthholmBedroll", -- once this one is gone, the people of the keep are home and their chimneys smoke
 	BurstRange = 70, -- studs from the camera for sparks and straw
+	HaulRange = 230, -- studs from the camera for a net on its rope (LifeData haul); inside Range it moves every frame
+	HaulStroke = 0.28, HaulTrack = 5, HaulFish = { 0, 2, 3, 4 }, -- studs the net gives and comes with every pull; pieces of wet track; fish that leap, by quality level
 	Bursts = { -- Count and Rate go by quality level 0 to 3
 		sparks = { Count = { 2, 5, 9, 14 }, Texture = "rbxasset://textures/particles/sparkles_main.dds", Color = Color3.fromRGB(255, 226, 150), ColorEnd = Color3.fromRGB(255, 120, 40),
 			Size = 0.16, SizeEnd = 0.02, Clear = 0, Life = { 0.25, 0.6 }, Speed = { 7, 14 }, Spread = 65, Pull = Vector3.new(0, -38, 0), Light = 1 },

@@ -12,6 +12,7 @@ meta.__index = function(self, k)
 	if k == "HasTag" then return function(m, tag) return table.find(TAGS[tag] or {}, m) ~= nil end end
 	if k == "GetPivot" then return function(m) return m.PrimaryPart.CFrame end end
 	if k == "PivotTo" then return function(m, to) m.PrimaryPart.CFrame = to end end
+	if k == "WorldToViewportPoint" then return function() return Vector3.zero, SEEN == true end end
 	if k == "Emit" then return function(e, n) EMITTED[e.Parent.Name] = (EMITTED[e.Parent.Name] or 0) + n end end
 	return plain(self, k)
 end

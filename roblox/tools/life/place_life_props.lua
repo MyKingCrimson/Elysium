@@ -1,7 +1,11 @@
--- Purpose: puts the imported pole, tub and barrel where daily life looks for them: MeshParts PropPole, PropTub, PropBarrel in
---   ReplicatedStorage.LifePropModels. Studio, EDIT mode, after importing harbour_props.fbx (3D Importer); safe to run again.
--- Dependencies: none. Report: ServerStorage.HarbourPropsReport.
-local SIZES = { PropPole = Vector3.new(0.185, 0.185, 10.15), PropTub = Vector3.new(1.62, 2.835, 1.62), PropBarrel = Vector3.new(2.5, 1.958, 1.985) }
+-- Purpose: puts imported things of daily life (Prop*: harbour_props.fbx, fishing_bay_props.fbx) where it looks for them: MeshParts in
+--   ReplicatedStorage.LifePropModels. Studio, EDIT mode, after the 3D Importer; safe to run again.
+-- Dependencies: none. Report: ServerStorage.LifePropsReport.
+local SIZES = {
+	PropPole = Vector3.new(0.185, 0.185, 10.15), PropTub = Vector3.new(1.62, 2.835, 1.62), PropBarrel = Vector3.new(2.5, 1.958, 1.985),
+	PropHaulNet = Vector3.new(4.458, 2.079, 6.3), PropHaulRope = Vector3.new(0.107, 0.124, 4), PropHaulCoil = Vector3.new(2.05, 0.212, 2.181),
+	PropHaulPost = Vector3.new(0.594, 3.3, 0.566), PropHaulTrail = Vector3.new(3.007, 0.004, 4), PropHaulFish = Vector3.new(1.287, 0.34, 0.19),
+}
 
 local RS, report = game:GetService("ReplicatedStorage"), {}
 local folder = RS:FindFirstChild("LifePropModels") or Instance.new("Folder")
@@ -30,7 +34,7 @@ for name, size in pairs(SIZES) do
 	end
 	local now = folder:FindFirstChild(name)
 	if not now then
-		table.insert(report, name .. " MISSING: import harbour_props.fbx first")
+		table.insert(report, name .. " is not in the place: import its FBX first")
 	else
 		local off = (now.Size - size).Magnitude
 		local painted = now:FindFirstChildOfClass("SurfaceAppearance") or now.TextureID ~= ""
@@ -38,6 +42,6 @@ for name, size in pairs(SIZES) do
 	end
 end
 table.sort(report)
-local out = game:GetService("ServerStorage"):FindFirstChild("HarbourPropsReport") or Instance.new("StringValue")
-out.Name, out.Value, out.Parent = "HarbourPropsReport", table.concat(report, "\n"), game:GetService("ServerStorage")
-print("[ElysiumLore] harbour props:\n" .. out.Value)
+local out = game:GetService("ServerStorage"):FindFirstChild("LifePropsReport") or Instance.new("StringValue")
+out.Name, out.Value, out.Parent = "LifePropsReport", table.concat(report, "\n"), game:GetService("ServerStorage")
+print("[ElysiumLore] things of daily life:\n" .. out.Value)

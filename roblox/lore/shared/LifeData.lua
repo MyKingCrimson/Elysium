@@ -14,7 +14,11 @@
 -- People who belong to a quest never leave the place the quest names: they only change what they do there.
 
 export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?, with: string?, behind: number?, side: number?, gait: boolean?, cover: string? }
-export type Town = { needs: string, people: { [string]: Person } } -- needs: a place the map must mark before the plan runs
+-- haul = a net on a rope: its people from the net backwards, hours = { they begin, it lies on the beach, it is gone }, the last place of its knot (on
+-- the ground), yaw = towards the sea, slope = studs up per stud inland, out = studs it starts further out; along the rope, studs behind the knot:
+-- coil = the loose end, post = what it is made fast to; beat = pulls per second (as in LifeActs), knot = its height, leaps = where fish jump.
+export type Haul = { people: { string }, hours: { { number } }, x: number, y: number, z: number, yaw: number, slope: number, out: number, coil: number, post: number, beat: number, knot: number, leaps: { { number } } }
+export type Town = { needs: string, people: { [string]: Person }, haul: Haul? } -- needs: a place the map must mark before the plan runs
 
 -- A day of the same few stops over and over: { from, to?, every?, stops with their hour counted from the start of the round }.
 -- Coming from indoors nobody carries a load for two, so the first way of a run is empty-handed.
@@ -205,6 +209,40 @@ local towns: { [string]: Town } = {
 			se_docker_1 = { speed = 3, side = 1, day = rounds({ from = 7, to = 16.6, every = 1.2, { 0, "barrel_stack_1", "stand" }, { 0.3, "stair_door", "home", "barrel" } }) },
 			se_docker_2 = { speed = 3, side = 1, day = rounds({ from = 6.7, to = 16.3, every = 1.2, { 0, "barrel_stack_2", "stand" }, { 0.9, "stair_door", "home", "barrel" } }) },
 			sirens_end_dog = { with = "se_hauler", behind = 5, side = 2.5, gait = true },
+		},
+	},
+	-- One poor family in a bay below the golden road: the tide decides when they pull, and then everybody pulls.
+	fishing_bay = {
+		needs = "fishing_bay.beach",
+		haul = { people = { "bay_woman", "bay_fisher", "bay_youth", "bay_orc" }, hours = { { 7.4, 8.8, 13.5 }, { 15.9, 17.2, 20.5 } },
+			x = 380.2, y = 1.3, z = -2619.3, yaw = 41.5, slope = 0.085, out = 26, coil = 18.1, post = 20.6, beat = 0.3, knot = 1.9,
+			leaps = { { 0.5, 0.95, -3.3 }, { -0.7, 0.8, -4.3 }, { 0.2, 1.05, -3.9 }, { 1, 0.6, -4.4 } } },
+		people = {
+			bay_woman = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 5.6, "boat_1_bow", "stand" }, { 7, "haul_1", "haul_net" }, { 9, "rack_1", "pick", "catch" }, { 12, "door_1", "home" }, { 13.4, "rack_2", "pick" },
+				{ 15.5, "haul_1", "haul_net" }, { 17.4, "rack_1", "pick", "catch" }, { 19, "fire_2", "sit_talk" }, { 21.6, "door_1", "home" },
+			} },
+			bay_fisher = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 5.4, "jetty_end", "stand" }, { 7, "haul_2", "haul_net_left" }, { 9.1, "boat_2_side", "knock" }, { 12.1, "door_2", "home" }, { 13.2, "nets_ribs", "pick" },
+				{ 15.4, "haul_2", "haul_net_left" }, { 17.5, "jetty_middle", "stand" }, { 19.1, "fire_3", "sit" }, { 22, "door_2", "home" },
+			} },
+			bay_youth = { speed = 5.4, side = 1, cover = "door_1", day = {
+				{ 6.4, "shore_look", "stand" }, { 7, "haul_3", "haul_net" }, { 9.2, "rack_3", "pick" }, { 11.8, "door_1", "home" }, { 13, "shore_look", "stand" },
+				{ 15.5, "haul_3", "haul_net" }, { 17.4, "path_view", "sit_ground" }, { 20.6, "door_1", "home" },
+			} },
+			bay_orc = { speed = WALK, side = 1, cover = "door_3", day = {
+				{ 6, "boat_tarring", "knock" }, { 7, "haul_4", "haul_net_left" }, { 9.1, "boat_tarring", "knock" }, { 12.2, "door_3", "home" }, { 13.4, "boat_2_side", "knock" },
+				{ 15.4, "haul_4", "haul_net_left" }, { 17.6, "boat_1_bow", "fold" }, { 20, "door_3", "home" },
+			} },
+			bay_mender = { speed = 4, side = 1, cover = "door_2", day = {
+				{ 7.2, "net_mender", "mend" }, { 12, "door_2", "home" }, { 13.4, "net_mender", "mend" }, { 18, "nets_ribs", "pick" }, { 19.4, "door_2", "home" },
+			} },
+			-- worked the boats once: down to the water in the morning, by the fire until the last of them is in
+			bay_elder = { speed = 3, side = 1, cover = "door_3", day = {
+				{ 8.4, "fire_1", "sit" }, { 11.6, "door_3", "home" }, { 16.4, "fire_1", "sit_talk" }, { 21.8, "door_3", "home" },
+			} },
+			bay_child_1 = { speed = 6, side = 1, cover = "door_1", day = { { 8.6, "crab_1", "crab" }, { 11.7, "door_1", "home" }, { 13.6, "crab_1", "crab" }, { 18.4, "door_1", "home" } } },
+			bay_child_2 = { speed = 6, side = 1, cover = "door_3", day = { { 8.7, "crab_2", "crab" }, { 11.9, "door_3", "home" }, { 13.7, "crab_2", "crab" }, { 18.2, "door_3", "home" } } },
 		},
 	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.

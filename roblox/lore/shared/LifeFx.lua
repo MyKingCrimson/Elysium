@@ -2,7 +2,8 @@
 -- Purpose: the small things around daily life on this client: tools in hands, sparks and straw, smoke from the chimneys and
 --   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
 -- Dependencies: LifeProps, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
--- Public API: hold(model, tool?, set?): what somebody has in hand and in front of them;
+-- Public API: haul(net, hands, hour, t, eye): a full net on a rope between many hands (LifeData haul), its way up the sand by the hour;
+--   hold(model, tool?, set?): what somebody has in hand and in front of them;
 --   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
@@ -93,6 +94,181 @@ function M.along(model: Model, other: Model?, walked: number, stride: number)
 			end
 			weld.C0 = on.CFrame:ToObjectSpace(line * CFrame.new(middle[1], middle[2], 0))
 		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- A net hauled up the beach: it comes out of the sea while they pull, lies there full for a while and is gone when nobody looks.
+-- The rope runs from its knot through every pair of hands to loose loops on the sand; with nobody at it, to a post behind them.
+---------------------------------------------------------------------------------------------------------------------
+type Haul = { run: number?, pull: number, net: BasePart, rest: Vector3, post: Vector3, track: { BasePart }, ropes: { BasePart }, fish: { BasePart }, slack: boolean, at: number, lookAt: number, floor: number }
+local hauled: { [any]: Haul } = {}
+local ray = RaycastParams.new()
+ray.FilterType = Enum.RaycastFilterType.Exclude
+ray.IgnoreWater = true
+
+local function loose(name: string, parent: Instance): BasePart?
+	local folder = ReplicatedStorage:FindFirstChild("LifePropModels")
+	local source = folder and folder:FindFirstChild(Props[name].model)
+	if not source then
+		return nil
+	end
+	local p = source:Clone() :: BasePart
+	p.Name = "LifeHaul"
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, name == "haul_net"
+	p.Transparency = Props[name].clear or 0
+	p.Parent = parent
+	return p
+end
+
+-- The ground at so many studs from the knot's last place along the rope (minus = out to sea): what is really there, unless that is far
+-- from the beach's own slope (a boat, somebody's head, the bottom of the sea).
+local function sand(net: any, along: number, ignore: { Instance }): number
+	local back = CFrame.Angles(0, math.rad(net.yaw), 0).LookVector * -along
+	local guess = net.y + net.slope * along
+	ray.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(Vector3.new(net.x + back.X, guess + 4, net.z + back.Z), Vector3.new(0, -8, 0), ray)
+	return if hit and math.abs(hit.Position.Y - guess) < 0.7 then hit.Position.Y else guess
+end
+
+-- One of the models with its own zero (not its middle) at `at`.
+local function put(p: BasePart, name: string, at: CFrame)
+	local def = Props[name]
+	p.CFrame = at * CFrame.new(table.unpack(def.at)) * CFrame.Angles(math.rad(def.turn[1]), math.rad(def.turn[2]), math.rad(def.turn[3]))
+end
+
+local function stretch(p: BasePart, a: Vector3, b: Vector3)
+	p.Size = Vector3.new(p.Size.X, p.Size.Y, math.max((b - a).Magnitude, 0.05))
+	p.CFrame = CFrame.lookAt((a + b) / 2, b)
+end
+
+local function drop(net: any)
+	local h = hauled[net]
+	if h then
+		h.net.Parent:Destroy()
+		hauled[net] = nil
+	end
+end
+
+local function seen(at: Vector3): boolean
+	local cam = workspace.CurrentCamera
+	local _, on = cam:WorldToViewportPoint(at)
+	return on
+end
+
+function M.haul(net: any, hands: { BasePart }, hour: number, t: number, eye: Vector3)
+	local d = (Vector3.new(net.x, net.y, net.z) - eye).Magnitude
+	if d > CFG.HaulRange then
+		drop(net)
+		return
+	end
+	local want: number?, done = nil, 1
+	for i, run in ipairs(net.hours) do
+		if hour >= run[1] and hour < run[3] then
+			want, done = i, math.min((hour - run[1]) / (run[2] - run[1]), 1)
+		end
+	end
+	local frame = CFrame.Angles(0, math.rad(net.yaw), 0)
+	local h = hauled[net]
+	if not h then
+		local folder = Instance.new("Folder")
+		folder.Name = "LifeHaul"
+		local bag, coil, post = loose("haul_net", folder), loose("haul_coil", folder), loose("haul_post", folder)
+		local track, ropes, fish = {}, {}, {}
+		for i = 1, CFG.HaulTrack do
+			table.insert(track, loose("haul_track", folder) :: BasePart)
+		end
+		for i = 1, 5 + #net.people * 2 + math.ceil(net.out / 4) do
+			table.insert(ropes, loose("haul_rope", folder) :: BasePart)
+		end
+		for i = 1, CFG.HaulFish[Quality.GetLevel() + 1] do
+			table.insert(fish, loose("haul_fish", folder) :: BasePart)
+		end
+		if not (bag and coil and post and #track == CFG.HaulTrack and #ropes > 0) then
+			folder:Destroy() -- the models are not in the place (yet)
+			return
+		end
+		folder.Parent = workspace
+		h = { run = want, pull = 0, net = bag, rest = Vector3.zero, post = Vector3.zero, track = track, ropes = ropes, fish = fish, slack = false, at = t, lookAt = 0, floor = net.y }
+		hauled[net] = h
+		for i, p in ipairs(track) do -- under the net's tail, then out to sea
+			local along = -5.6 - 4 * i + 2
+			put(p, "haul_track", CFrame.new(net.x, sand(net, along, {}), net.z) * frame * CFrame.new(0, 0, along) * CFrame.Angles(-math.atan(net.slope), 0, 0))
+		end
+		local coilAt = CFrame.new(net.x, sand(net, net.coil, {}), net.z) * frame * CFrame.new(0.4, 0, net.coil)
+		local postAt = CFrame.new(net.x, sand(net, net.post, {}), net.z) * frame * CFrame.new(0, 0, net.post)
+		put(coil, "haul_coil", coilAt)
+		put(post, "haul_post", postAt)
+		h.rest, h.post = coilAt.Position + Vector3.new(0, 0.07, 0), postAt.Position + Vector3.new(0, 2.05, 0)
+	end
+	local st = h :: Haul
+	if want ~= st.run and (st.run == nil or not seen(st.net.Position)) then
+		st.run = want
+	end
+	if st.run ~= want then
+		done = 1 -- yesterday's net is still there: it lies where it came to rest
+	end
+	local far = d > CFG.Range
+	local pulling = #hands > 0
+	if far and st.slack == not pulling and t < st.lookAt then
+		return
+	end
+	st.pull += ((if pulling then 1 else 0) - st.pull) * (1 - math.exp(-3 * math.clamp(t - st.at, 0, 1)))
+	st.at = t
+	local out = -net.out * (1 - done) + CFG.HaulStroke * st.pull * math.sin(t * net.beat * 2 * math.pi)
+	if t >= st.lookAt then
+		st.lookAt = t + CFG.GroundSeconds
+		st.floor = sand(net, out - 3, if pulling then { hands[1].Parent :: Instance } else {}) + net.slope * 3
+	end
+	local ground = CFrame.new(net.x, st.floor, net.z) * frame * CFrame.new(0, 0, out) * CFrame.Angles(-math.atan(net.slope), 0, 0)
+	local knot = ground * CFrame.new(0, net.knot, 0)
+	local shown = st.run ~= nil
+	st.net.Transparency = if shown then 0 else 1
+	put(st.net, "haul_net", knot)
+	for i, p in ipairs(st.track) do
+		p.Transparency = if shown and out > -4 * i then Props.haul_track.clear else 1
+	end
+	for i, p in ipairs(st.fish) do -- now and then one leaps
+		p.Transparency = if shown and d < CFG.BurstRange and done < 1 then 0 else 1
+		if p.Transparency == 0 then
+			local at, u = net.leaps[i], (t * 0.55 + i * 0.9) % 2.4
+			local up = if u < 0.55 then math.abs(math.sin(u / 0.55 * 3 * math.pi)) else 0
+			put(p, "haul_fish", ground * CFrame.new(at[1], at[2] + 0.16 * up, at[3]) * CFrame.Angles(0, i * 2, 0) * CFrame.Angles(math.pi / 2 + 0.5 * up, 0, 0.55 * up))
+		end
+	end
+	-- the rope, piece by piece from the net backwards
+	local points: { Vector3 } = {}
+	if shown then
+		table.insert(points, knot.Position)
+	end
+	for _, hand in ipairs(hands) do
+		table.insert(points, hand.Position)
+	end
+	if pulling then
+		local last = points[#points]
+		local sag = math.max(last.Y - st.rest.Y, 0)
+		table.insert(points, last:Lerp(st.rest, 0.3) - Vector3.new(0, sag * 0.27, 0))
+		table.insert(points, last:Lerp(st.rest, 0.68) - Vector3.new(0, sag * 0.24, 0))
+		table.insert(points, st.rest)
+	elseif shown then -- made fast to the post
+		table.insert(points, st.post)
+	end
+	st.slack = not pulling
+	local used = 0
+	for i = 2, #points do
+		local a, b = points[i - 1], points[i]
+		local pieces = math.max(1, math.ceil((b - a).Magnitude / 4.5))
+		for k = 1, pieces do
+			local p = st.ropes[used + 1]
+			if p then
+				used += 1
+				p.Transparency = 0
+				stretch(p, a:Lerp(b, (k - 1) / pieces), a:Lerp(b, k / pieces))
+			end
+		end
+	end
+	for i = used + 1, #st.ropes do
+		st.ropes[i].Transparency = 1
 	end
 end
 
