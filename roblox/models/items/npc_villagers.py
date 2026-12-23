@@ -957,39 +957,72 @@ def haul_rope():
     return _prop(S.bar("Rope", "Cloth", [(0, -2 + 0.5 * i, 0) for i in range(9)], [(0.062, 0.062)] * 9, side=(1, 0, 0), segs=6, fine_family=TWINE))
 
 
+def _fish(i, at=(0, 0, 0), turn=0.0, tilt=0.0, roll=0.0, long=1.0):
+    """One silver fish a stud long, its nose to -x."""
+    silver = ("Bone#B4C6CC~r0.4~h0.2", "Bone#DCE4E2~r0.4~h0.2", "Bone#91A9B3~r0.45~h0.2", "Bone#C9B9A2~r0.45~h0.2")[i % 4]
+    body = S.bar(f"Fish{i}", "Bone", [(-0.58, 0, 0), (-0.32, 0, 0), (0.12, 0, 0), (0.5, 0, 0)], [(0.04, 0.05), (0.09, 0.17), (0.08, 0.16), (0.03, 0.04)], side=(0, 1, 0), segs=6, fine_family=silver)
+    tail = [_box(f"FishTail{i}{e}", "Bone", (0.24, 0.03, 0.09), (0.58, 0, 0.07 * e), "Bone#5D727C~r0.6~h0.15", (0, 28 * e, 0)) for e in (-1, 1)]
+    eye = _box(f"FishEye{i}", "Bone", (0.05, 0.19, 0.05), (-0.42, 0, 0.03), "Bone#1E262B~r0.3~h0")
+    return _moved(_moved([body, tail, eye], (0, 0, 0), (roll, 0, 0)), at, (0, tilt, turn))
+
+
 def haul_net():
-    """The full net coming up the sand: its mouth is pulled up, behind it the bag sags to the ground, heavy with fish that push
-    through the meshes. The knot of the two leads is at (0, 0, 0), 1.9 above the ground; the net lies in front of it (-y)."""
-    floor, along = -1.9, (0, 0.1, 0.3, 0.55, 0.8, 1)
+    """The full net coming up the sand: open meshes, so the fish show inside. The mouth is pulled up and narrow, behind it the bag
+    sags and spreads on the sand under its load. The knot of the two leads is at (0, 0, 0), 1.9 above the ground; the net lies in front of it (-y)."""
+    floor, along = -1.9, (0, 0.12, 0.3, 0.5, 0.72, 0.9, 1)
 
-    def bag(u, v, out=0.0):
+    def bag(u, v, out=0.0):  # v goes round from their right over the top to the ground
         a = 2 * np.pi * v
-        wide, top, low = (np.interp(u, along, k) for k in ((0.75, 1.0, 1.55, 1.8, 1.35, 0.2), (1.45, 1.2, 1.25, 1.35, 1.0, 0.3), (0.85, 0.4, 0.03, 0.02, 0.02, 0.05)))
-        lump = 1 + 0.045 * np.sin(5 * a + 9 * u) + 0.04 * np.sin(3 * a - 14 * u)
-        round_ = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** np.where(np.sin(a) < 0, 0.55, 1.0)  # it lies flat on the sand
-        return round_ * (wide * lump + out), -1.35 - 4.2 * u, floor + np.maximum(low + (top * lump - low) * (np.sin(a) + 1) / 2 + out * np.sin(a), 0.02)
+        wide, top, low = (np.interp(u, along, k) for k in ((0.5, 0.62, 1.15, 1.75, 1.95, 1.3, 0.35), (1.5, 1.25, 0.95, 1.15, 1.2, 0.8, 0.22), (0.95, 0.55, 0.05, 0.03, 0.03, 0.03, 0.05)))
+        limp = 0.13 * np.sin(4 * a + 11 * u) * np.sin(np.pi * u) + 0.09 * np.sin(7 * a - 17 * u) * np.sin(np.pi * u)  # it hangs in folds, nothing is stretched
+        round_ = np.sign(np.cos(a)) * np.abs(np.cos(a)) ** np.where(np.sin(a) < 0, 0.6, 1.15)
+        return round_ * (wide * (1 + limp) + out), -1.3 - 4.3 * u, floor + np.maximum(low + (top * (1 + limp) - low) * (np.sin(a) + 1) / 2 + out * np.sin(a), 0.03)
 
-    dark = S.skin("Inside", "Cloth", bag, (0, 0.1, 0.3, 0.55, 0.8, 1), np.linspace(0, 1, 13), 0.03, None, ["Bone#33424C~r0.5~h0.2", "Bone#52656F~r0.5~h0.2"], lambda u, v: (np.sin(v * 80 + 5 * np.sin(u * 23)) * np.sin(u * 44 + 3 * np.sin(v * 31)) > 0.2).astype(int), fine=(120, 200))
-    fish, seed = [], np.random.default_rng(4)
-    for i in range(26):
-        u, v, turn = 0.08 + 0.78 * (i * 0.7549 % 1), -0.04 + 0.58 * ((i + 0.5) * 0.5698 % 1), seed.uniform(-50, 50) + 90 + 180 * (i % 2)
-        x, y, z = (float(c) for c in bag(u, v, 0.05))
-        tilt = -np.degrees(np.arctan2(np.cos(2 * np.pi * v) * 0.8, max(np.sin(2 * np.pi * v), 0.25)))
-        silver = ("Bone#B4C6CC~r0.4~h0.2", "Bone#DCE4E2~r0.4~h0.2", "Bone#91A9B3~r0.45~h0.2")[i % 3]
-        body = S.bar(f"Fish{i}", "Bone", [(-0.62, 0, 0), (-0.42, 0, 0.02), (-0.05, 0, 0.03), (0.36, 0, 0.02), (0.56, 0, 0)], [(0.05, 0.04), (0.16, 0.12), (0.2, 0.14), (0.09, 0.07), (0.04, 0.03)], side=(0, 1, 0), segs=6, square=2, fine_family=silver)
-        tail = [_box(f"FishTail{i}{e}", "Bone", (0.24, 0.1, 0.03), (0.64, 0.08 * e, 0), "Bone#5D727C~r0.6~h0.15", (0, 0, 28 * e)) for e in (-1, 1)]
-        eyes = [_box(f"FishEye{i}", "Bone", (0.06, 0.05, 0.05), (-0.44, 0.04, 0.13), "Bone#1E262B~r0.3~h0")]
-        fish.append(_moved(_moved([body, tail, eyes], (0, 0, 0), (0, 0, turn)), (x, y, z), (0, tilt, 0)))
-    cords = []
+    fish, seed = [], np.random.default_rng(11)
+    for i in range(46):  # a heap: widest on the ground, lying every way
+        u, h = 0.27 + 0.62 * (i * 0.7549 % 1), (i * 0.5698 % 1) ** 1.3
+        wide, top = np.interp(u, along, (0.5, 0.62, 1.15, 1.75, 1.95, 1.3, 0.35)), np.interp(u, along, (1.5, 1.25, 0.95, 1.15, 1.2, 0.8, 0.22))
+        across = (seed.uniform(-1, 1)) * (wide - 0.5) * (1 - 0.65 * h)
+        fish.append(_fish(i, (across, -1.3 - 4.3 * u, floor + 0.12 + h * (top - 0.42)), seed.uniform(0, 360), seed.uniform(-16, 16), seed.uniform(35, 90) * (1, -1)[i % 2]))
+    cords, count = [], 14
     for way in (-1, 1):
-        for k in range(10):
-            pts = [tuple(float(c) for c in bag(t, (k + way * 2.6 * t) / 10 % 1, 0.1)) for t in np.linspace(0, 1, 9)]
-            cords.append(S.bar(f"Mesh{way}{k}", "Cloth", pts, [(0.027, 0.027)] * 9, segs=3, fine_family=TWINE))
-    rim = [tuple(float(c) for c in bag(0.0, v, 0.08)) for v in np.linspace(0, 1, 13)]
-    ropes = [S.bar("Mouth", "Cloth", rim, [(0.055, 0.055)] * 13, segs=5, fine_family=TARRED)]
-    ropes += [S.bar(f"Lead{i}", "Cloth", [rim[j], tuple(0.45 * c for c in rim[j]), (0, 0, 0)], [(0.05, 0.05)] * 3, segs=5, fine_family=TWINE) for i, j in enumerate((0, 3, 6))]
-    floats = [_float(f"Float{i}", rim[j], i, 0.19) for i, j in enumerate((0, 1, 2, 4, 5, 6))]
-    return _prop([dark, fish, cords, ropes, floats, S.turned("Knot", "Cloth", [(0, 0.12), (0.12, 0.06), (0.12, -0.06), (0, -0.12)], 8, rot=(90, 0, 0), fine_family=TWINE)])
+        for k in range(count):
+            pts = [tuple(float(c) for c in bag(t, (k + way * 5.2 * t) / count % 1, 0.02)) for t in np.linspace(0, 1, 15)]
+            cords.append(S.bar(f"Mesh{way}{k}", "Cloth", pts, [(0.02, 0.02)] * 15, segs=3, fine_family=TWINE))
+    rim = [tuple(float(c) for c in bag(0.0, v, 0.03)) for v in np.linspace(0, 1, 13)]
+    ropes = [S.bar("Mouth", "Cloth", rim, [(0.05, 0.05)] * 13, segs=5, fine_family=TARRED)]
+    ropes += [S.bar(f"Lead{i}", "Cloth", [rim[j], tuple(0.45 * c for c in rim[j]), (0, 0, 0)], [(0.045, 0.045)] * 3, segs=5, fine_family=TWINE) for i, j in enumerate((0, 3, 6))]
+    end = tuple(float(c) for c in np.mean([bag(1.0, v) for v in np.linspace(0, 1, 9)[:-1]], axis=0))
+    ropes.append(S.bar("Tied", "Cloth", [end, (end[0] + 0.1, end[1] - 0.3, floor + 0.12), (end[0] + 0.34, end[1] - 0.55, floor + 0.06)], [(0.12, 0.12), (0.06, 0.06), (0.05, 0.05)], segs=6, fine_family=TARRED))
+    floats = [_float(f"Float{i}", rim[j], i, 0.17) for i, j in enumerate((0, 1, 3, 5, 6))]
+    return _prop([fish, cords, ropes, floats, S.turned("Knot", "Cloth", [(0, 0.12), (0.12, 0.06), (0.12, -0.06), (0, -0.12)], 8, rot=(90, 0, 0), fine_family=TWINE)])
+
+
+def haul_fish():
+    """One fish of the catch by itself, for the few that still flap."""
+    return _prop(_fish(1))
+
+
+def haul_coil():
+    """The loose end of the rope behind the last pair of hands, fallen in open loops. It begins at (0, 0, 0) on the ground and lies behind it (+y)."""
+    pts = []
+    for i in range(49):
+        t = i / 48
+        a, r = 2 * np.pi * 2.6 * t - np.pi / 2, 0.55 + 0.5 * np.sin(2.1 * t * np.pi) + 0.12 * np.sin(9 * t)
+        over = 0.1 if 0.36 < t < 0.46 or 0.7 < t < 0.8 else 0.0  # where a loop lies on the one before
+        pts.append((r * np.cos(a) + 0.7 * t, 0.62 + 0.75 * r * np.sin(a) + 1.15 * t, 0.065 + over))
+    pts = [(p[0] - pts[0][0], p[1] - pts[0][1], p[2]) for p in pts]
+    return _prop(S.bar("Coil", "Cloth", pts, [(0.062, 0.062)] * len(pts), side=(0, 0, 1), segs=5, fine_family=TWINE))
+
+
+def haul_trail():
+    """Four studs along y of the wet track the net leaves: ragged at the sides, two furrows, thin enough to lie on the sand."""
+    def sheet(u, v):
+        side = v * 2 - 1
+        edge = 1.3 + 0.14 * np.sin(u * 2 * np.pi * 2) + 0.09 * np.sin(u * 2 * np.pi * 5 + 1.3 * np.sign(side))
+        return side * edge, 2 - 4 * u, 0.03 + 0.0 * u
+    wet = lambda u, v: (np.abs(np.abs(v - 0.5) - 0.2 - 0.02 * np.sin(u * 4 * np.pi)) < 0.05).astype(int)
+    return _prop(S.skin("Trail", "Cloth", sheet, np.linspace(0, 1, 17), np.linspace(0, 1, 5), 0.004, None, ["Bone#8A7458~r1", "Bone#7C684E~r1"], wet, fine=(160, 100)))
 
 
 ITEMS = {"NpcBayCord": bay_cord, "NpcBayScarf": bay_scarf, "NpcBay": bay_shawl, "NpcBaySkirt": bay_skirt, "NpcBayBelt": bay_belt,
@@ -1002,7 +1035,7 @@ ITEMS = {"NpcBayCord": bay_cord, "NpcBayScarf": bay_scarf, "NpcBay": bay_shawl, 
          "NpcShepherd": shepherd, "NpcShepherdScarf": shepherd_hood, "NpcShepherdBelt": shepherd_belt,
          "NpcCaptainSkull": captain_skull, "NpcCaptainHat": captain_hat, "NpcCaptain": captain_coat, "NpcCaptainPad": captain_shoulder, "NpcCaptainCuff": captain_cuff, "NpcCaptainHand": captain_hand, "NpcCaptainSkirt": captain_skirts,
          "NpcDrinker": drinker_vest, "NpcSummerSkirt": summer_skirt, "NpcOilskin": oilskin, "NpcOilskinSkirt": oilskin_skirt, "NpcGuardHat": guard_hat, "NpcGuard": guard, "NpcSlip": slip_harness}
-PROPS = {"PropHaulRope": haul_rope, "PropHaulNet": haul_net, "PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
+PROPS = {"PropHaulRope": haul_rope, "PropHaulNet": haul_net, "PropHaulFish": haul_fish, "PropHaulCoil": haul_coil, "PropHaulTrail": haul_trail, "PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
 UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat", "Skull")) else "UpperArm" if n.endswith("Pad") else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith(("Hand", "Glove")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}
