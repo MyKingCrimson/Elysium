@@ -259,7 +259,7 @@ UI.Sky = {
 		RainNight = { Lf = "rbxassetid://107333999031956", Bk = "rbxassetid://97375983513887", Rt = "rbxassetid://105315974315763", Ft = "rbxassetid://81848070874320", Up = "rbxassetid://128538880459335", Haze = hex("#34346A"), Cloud = hex("#54528C") },
 		StormDawn = { Lf = "rbxassetid://81907917682540", Bk = "rbxassetid://139229035327857", Rt = "rbxassetid://135326660759395", Ft = "rbxassetid://86193649570601", Up = "rbxassetid://132716254941684", Haze = hex("#3A3848"), Cloud = hex("#5E5880") },
 		StormDay = { Lf = "rbxassetid://133261777410429", Bk = "rbxassetid://79659932631694", Rt = "rbxassetid://84190450497038", Ft = "rbxassetid://107162808643361", Up = "rbxassetid://109947087915807", Haze = hex("#2E2648"), Cloud = hex("#5A5080") },
-		StormDusk = { Lf = "rbxassetid://98563586243796", Bk = "rbxassetid://72579009708810", Rt = "rbxassetid://122378610854241", Ft = "rbxassetid://114274897642902", Up = "rbxassetid://133921091078440", Haze = hex("#4A2030"), Cloud = hex("#7A3028") },
+		StormDusk = { Lf = "rbxassetid://76291202343308", Bk = "rbxassetid://134622915535300", Rt = "rbxassetid://86739698402211", Ft = "rbxassetid://83973366453542", Up = "rbxassetid://112724180116201", Haze = hex("#5A2E48"), Cloud = hex("#9A4256") },
 		StormNight = { Lf = "rbxassetid://73957533299304", Bk = "rbxassetid://93936014481735", Rt = "rbxassetid://79711593981934", Ft = "rbxassetid://127993284327921", Up = "rbxassetid://137895501324595", Haze = hex("#2E2A40"), Cloud = hex("#4C4470") },
 	},
 	-- END SKIES
