@@ -27,6 +27,25 @@ C.Npc = {
 	PostTag = "NpcPost", -- CollectionService tag on a hand-placed Part; attribute NpcId names the NPC it places
 	RetryAnchorSeconds = 20, -- the map streams and loads late: missing anchors are tried again this often
 	RetryAnchorTimes = 6,
+	PostRayUp = 5.9, -- a hand-placed post lower than a person under the real ground is lifted onto it
+	-- The village that stands until the new Hearthholm comes: its hill covers the Hearthholm marker, so the places get spots of
+	-- their own (x, just above the ground, z). Used only while that hill (Part) is there; a marker of the place's name still wins.
+	Interim = {
+		Village = "Hearthholm", Part = "Rise",
+		Places = {
+			["hearthholm.green"] = { -3046, 209.8, 1948 },
+			["hearthholm.tavern"] = { -3053, 209.3, 1981.6 },
+			["hearthholm.shrine_aranyi"] = { -3027, 214, 1927 },
+			["hearthholm.smithy"] = { -3103, 209.9, 1933 },
+			["hearthholm.mansion"] = { -3015, 209, 1842 },
+			["hearthholm.graveyard"] = { -3015, 209.1, 1825 },
+			["hearthholm.carriage"] = { -3106, 209.7, 1998 },
+			["hearthholm.keep_gate"] = { -2848, 243, 1917 }, -- before the boarded gate on the hill
+			["hearthholm.keep_side_door"] = { -2860.5, 243, 1893 },
+			["gilded_path.vessina_road"] = { -3100, 209, 1890 },
+		},
+		Nudge = { smith = { 0, 0, -3.2 } }, -- off his post: a pillar of the forge stands right in front of it
+	},
 }
 
 -- Scenes, objects and quest foes ------------------------------------------------------------------------------

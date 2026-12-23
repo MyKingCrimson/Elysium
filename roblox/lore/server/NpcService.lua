@@ -44,7 +44,7 @@ groundParams.FilterType = Enum.RaycastFilterType.Exclude
 ---------------------------------------------------------------------------------------------------------------------
 -- Where things stand
 ---------------------------------------------------------------------------------------------------------------------
-local function groundAt(pos: Vector3, exact: boolean?): Vector3
+local function groundAt(pos: Vector3, exact: boolean?, rayUp: number?): Vector3
 	local ignore: { Instance } = { folder }
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p.Character then
@@ -52,7 +52,7 @@ local function groundAt(pos: Vector3, exact: boolean?): Vector3
 		end
 	end
 	groundParams.FilterDescendantsInstances = ignore
-	local hit = workspace:Raycast(pos + Vector3.new(0, exact and CFG.ExactRayUp or CFG.GroundRayUp, 0), Vector3.new(0, -CFG.GroundRayDown, 0), groundParams)
+	local hit = workspace:Raycast(pos + Vector3.new(0, rayUp or (exact and CFG.ExactRayUp) or CFG.GroundRayUp, 0), Vector3.new(0, -CFG.GroundRayDown, 0), groundParams)
 	return hit and hit.Position or pos
 end
 
@@ -70,6 +70,14 @@ local function anchorPosition(name: string): Vector3?
 		return m:GetPivot().Position
 	end
 	return nil
+end
+
+-- Is the village still the one with the hill over its marker (Config.Npc.Interim)?
+local function oldVillage(): boolean
+	local map = workspace:FindFirstChild("ElysiumMap")
+	local villages = map and map:FindFirstChild("RemakeVillages")
+	local village = villages and villages:FindFirstChild(CFG.Interim.Village)
+	return village ~= nil and village:FindFirstChild(CFG.Interim.Part) ~= nil
 end
 
 -- Which places the map marks itself: conditions `marked` / `notMarked` read it.
@@ -101,6 +109,12 @@ function N.placePosition(placeId: string): Vector3?
 	if spot then
 		placeCache[placeId], exactPlace[placeId] = spot, true
 		return spot
+	end
+	local spare = oldVillage() and CFG.Interim.Places[placeId]
+	if spare then
+		local pos = Vector3.new(spare[1], spare[2], spare[3])
+		placeCache[placeId], exactPlace[placeId] = pos, true
+		return pos
 	end
 	for _, name in ipairs(place.anchors) do
 		local p = anchorPosition(name)
@@ -150,7 +164,9 @@ end
 local function standAt(id: string, placeId: string, offset: { number }, yaw: number?): CFrame?
 	local post = postFor(id)
 	if post then
-		return post
+		local nudge = oldVillage() and CFG.Interim.Nudge[id]
+		local at = post.Position + (if nudge then Vector3.new(nudge[1], nudge[2], nudge[3]) else Vector3.zero)
+		return post.Rotation + groundAt(at, true, CFG.PostRayUp)
 	end
 	local base = N.placePosition(placeId)
 	if not base then
