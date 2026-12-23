@@ -339,15 +339,9 @@ def _one_tear(at, r=0.05, tall=0.22):
     return relief, painted(CR_INK)
 
 
-CR_BLACK = Tone("#3E3C42", "#B4B0B8", "#141216", rough=0.42, streak=0.0, mottle=0.12, edge=0.7)
-
-
 def crimson_torso():
     parts = worked(C.crimson_torso(), {"Breast": folded(5, 1.5), "Back": folded(4, 1.2), "Drop*": folded(2.5, 0.8, 0.09, "blr"), "Heart": _one_tear(0.72, 0.05, 0.16),
                                        "Belt": (lambda c: _wave_row(c, 0.17), painted(CR_INK)), "Strap*": (lambda c: _wave_row(c, 0.17), painted(CR_INK))})
-    for part in parts:  # the first drop of the pour is kept unwashed, black from the crucible: a red one on a cord reads as blood
-        if part.name == "FirstPour":
-            part.tone = CR_BLACK
     # a collar of small drops where the breast begins to pour
     return parts + drops("Collar", [(0.40, 0.985, 0.735), (0.56, 0.975, 0.70), (0.72, 0.945, 0.60)], (-54, -36, 36, 54), 11, 4.2)
 

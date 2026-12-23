@@ -20,6 +20,7 @@ from armour_smith import BLACK, BOX, ELBOW, FULL, GEM, GEM_DIM, HIPS, KNEE, WORK
 from plate import Tone, disc, groove, limb, line, noise, panel, ribbon, ridge, roll, shard, smooth
 
 CR = Tone("#7C2026", "#E08478", "#180406", rough=0.33, streak=0.0, mottle=0.10, edge=0.55, hollow=1.0)
+CR_BLACK = Tone("#3E3C42", "#B4B0B8", "#141216", rough=0.42, streak=0.0, mottle=0.12, edge=0.7)  # as it leaves the crucible
 CR_COAT = Tone("#322A2E", "#6E6268", "#0F0B0D", rough=0.92, metal=0.0, streak=0.08, mottle=0.12, shine=0, edge=0.4)
 MI = Tone("#D3DCDD", "#FFFFFF", "#6F7F82", rough=0.32, metal=0.65, streak=0.0, mottle=0.05)
 MI_DEEP = Tone("#B4C1C1", "#F4FBFA", "#56666A", rough=0.36, metal=0.65, streak=0.0, mottle=0.06)
@@ -114,9 +115,9 @@ def crimson_torso():
     for centre, half, foot, out in ((112, 30, -1.52, 0.0), (-112, 30, -1.52, 0.0), (62, 34, -1.66, 0.04), (-62, 34, -1.66, 0.04), (180, 40, -1.70, 0.05), (0, 38, -1.78, 0.07)):
         rows = [(foot, 1.04 + out, 0.83 + out), ((foot - 0.66) / 2, 1.03 + out, 0.77 + out), (-0.62, 1.0, 0.65)]
         parts.append(lobe(f"Drop{centre}", rows, centre, half, "drop", CR, us=7, belly=0.075, thick=0.06, relief=lambda c: runs(c, 2.5, 0.8, 0.045) * smooth(0.05, 0.16, c.es) * smooth(0.02, 0.12, c.eb) + lip(c, "blr", 0.022)))
-    # the first drop of the pour, kept on a cord for luck
+    # the first drop of the pour, kept unwashed on a cord for luck: a red one would read as blood
     parts.append(roll("PourCord", [(-0.50, -0.66, -0.62), (-0.52, -0.80, -0.74), (-0.52, -0.865, -0.92)], 0.018, A.CORD, sides=5))
-    parts.append(limb("FirstPour", [(-1.20, 0.004, 0.004), (-1.18, 0.07, 0.07), (-1.10, 0.095, 0.095), (-1.0, 0.055, 0.055), (-0.90, 0.02, 0.02)], FULL, 2, at=(-0.52, -0.885), us=9, vs=5, tone=CR, rims=""))
+    parts.append(limb("FirstPour", [(-1.20, 0.004, 0.004), (-1.18, 0.07, 0.07), (-1.10, 0.095, 0.095), (-1.0, 0.055, 0.055), (-0.90, 0.02, 0.02)], FULL, 2, at=(-0.52, -0.885), us=9, vs=5, tone=CR_BLACK, rims=""))
     return parts
 
 
