@@ -2115,6 +2115,30 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 require(ReplicatedStorage:WaitForChild("ClothSim")).start()
 ]==])
 
+-- 2b. Studio's importer drops bones that carry no fabric: the two spare columns between panels that stand apart (panel_cloths.py). Without them
+-- the grid is incomplete, so the cloth hangs stiff or finds no seat. Each spare column is a copy of the panel edge beside it.
+for name, cols, rows in string.gmatch(RS.ClothShapeData.Source, "\n\t(%w+) = {[^\n]-Columns = (%d+), Rows = (%d+)") do
+	local mesh = folder:FindFirstChild(name)
+	local bones, added = {}, 0
+	for _, d in ipairs(mesh and mesh:GetDescendants() or {}) do
+		if d:IsA("Bone") then bones[d.Name] = d end
+	end
+	for row = 1, mesh and tonumber(rows) or 0 do
+		for col = 1, tonumber(cols) do
+			local id = "C" .. col .. "_" .. row
+			local beside = bones["C" .. (col - 1) .. "_" .. row] or bones["C" .. (col + 1) .. "_" .. row]
+			if not bones[id] and beside then
+				local spare = Instance.new("Bone")
+				spare.Name, spare.CFrame, spare.Parent = id, beside.CFrame, beside.Parent
+				added += 1
+			elseif not bones[id] then
+				note(name .. ": bone " .. id .. " MISSING, import the mesh again")
+			end
+		end
+	end
+	if added > 0 then note(name .. ": " .. added .. " spare bones added") end
+end
+
 -- 3. Coats, in front of the belts.
 patch(RS:FindFirstChild("EquipmentData"), "EquipmentData coats", "\t-- Belts\n", [==[	-- [ClothWear] coats: a cloth body with a flowing skirt (look.coat). Stats are first proposals.
 	RoadTrenchcoat = {
