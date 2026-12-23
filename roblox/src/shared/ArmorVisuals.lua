@@ -290,20 +290,20 @@ local function optional(name)
 	return m and m:IsA("ModuleScript") and require(m) or nil
 end
 
--- Open headgear of the female cuts. "all" = a diadem or crown, every hair shows; "cap" = a real cap, only the hair below its
--- brow band shows. The hair system trims by the character's attribute HAIR_CAP (add-on install_haircaps.lua, after the armour
--- roster). OPEN_EARS: those that also leave long ears in sight; a helmet item can say openCap = true for the same.
+-- Open headgear of the female cuts, measured on the helms. "all" = a diadem or crown, every hair shows; "cap" = a real cap,
+-- only the hair below its brow band shows; "deep" = a cap down to the nape, long hair is tied under its edge. The hair
+-- system trims by the character's attribute HAIR_CAP (add-on install_haircaps.lua, after the armour roster).
+-- OPEN_EARS: those that also leave long ears in sight; a helmet item can say openCap = true for the same.
 local HAIR_CAP = "ElysiumHairCap"
-local OPEN_CAP = { SteelLady = "all", MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", CopperLady = "cap", IronLady = "cap", ColdIronLady = "cap",
-	AdamantineLady = "cap", SilverLady = "cap", PlatinumLady = "cap", ObsidianLady = "cap" }
+local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
+	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep" }
 local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = true }
 
 -- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
 -- A female cut whose own helm is not in the game yet wears the set's helm, so it hides hair like that one.
 local function helmCut(char, helm)
 	local set, models = helm.look and helm.look.set, optional("ItemModels")
-	local cut = set and models and models.cutOf(char, set)
-	return cut and models.available(cut .. "Helm") and cut or set
+	return set and models and (models.ladyHelm(char, set) and models.cutOf(char, set) or set)
 end
 
 -- Should hair show? The player's choice wins; otherwise the helmet's default. char (optional): a female cut may be
@@ -315,7 +315,7 @@ function ArmorVisuals.hairHidden(equipment, look, char)
 	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""])
 end
 
--- "all", "cap" or nil: how much hair the worn headgear leaves in sight on this body.
+-- "all", "cap", "deep" or nil: how much hair the worn headgear leaves in sight on this body.
 local function hairCap(equipment, char)
 	local helm = EQ.itemAt(equipment, "Helmet")
 	return helm and OPEN_CAP[helmCut(char, helm) or ""] or nil

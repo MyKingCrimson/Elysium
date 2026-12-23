@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: turns an item definition into its mesh model: which model, which tint, sized to a body part, visor open or shut.
 -- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
--- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .cutOf(char, set), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
+-- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .cutOf(char, set), .ladyHelm(char, set), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -90,6 +90,24 @@ end
 function ItemModels.cutOf(char: Instance?, set: string): string
 	local lady = set .. CFG.FemaleSuffix
 	return (char and char:GetAttribute(CFG.FemaleAttr) ~= nil and Data[lady .. "Torso"]) and lady or set
+end
+
+-- The race parts (RaceBodies) stand on the body before it is dressed.
+local function hasTusks(char: Instance?): boolean
+	for _, d in ipairs(char and char:GetDescendants() or {}) do
+		if d:GetAttribute("RaceSlot") == "Tusks" then return true end
+	end
+	return false
+end
+
+-- The female cut's own helm on this character ("SteelLadyHelm"), or nil when the set's helm serves: a male body, or a
+-- helm that is not in the game yet. A veil that closes over the mouth has a twin with slits for tusks.
+function ItemModels.ladyHelm(char: Instance?, set: string): string?
+	local cut = ItemModels.cutOf(char, set)
+	if cut == set then return nil end
+	local slit = cut .. "TusksHelm"
+	if Data[slit] and ItemModels.available(slit) and hasTusks(char) then return slit end
+	return ItemModels.available(cut .. "Helm") and cut .. "Helm" or nil
 end
 
 local function armourName(def: ItemDef): string?
@@ -276,8 +294,8 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 	local wanted = {}
 	for _, piece in ipairs(pieces) do
 		local base = cut .. piece[1]
-		if slotType == "Helmet" and not (cut ~= style and Data[base]) then -- a female cut has its own helm; any other set names it
-			base = (look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style]
+		if slotType == "Helmet" then -- a female cut may have its own helm; any other set names it
+			base = ItemModels.ladyHelm(char, style) or (look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style]
 		end
 		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
 			local name = (side == "Left" and Data[base .. CFG.LeftSuffix]) and (base .. CFG.LeftSuffix) or base

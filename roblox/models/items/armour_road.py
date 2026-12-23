@@ -22,7 +22,7 @@ import armour_smith as A
 import plate as K
 from armour_cuts import plate, stone
 from armour_hunt import cloth, hair, leather
-from armour_legend import metal, rad, round_head
+from armour_legend import metal
 from armour_regalia import edged, horn, look
 from armour_smith import BOX, FULL, border, near
 from plate import Tone, disc, groove, limb, noise, ribbon, ridge, rivets, roll, shard, smooth
@@ -74,20 +74,20 @@ WAYFARER = H.Pelt(WA_COAT, WA_TRIM, WA_WOOL, hair("#B8A688"), hair("#E6DCC6"), W
 def wayfarer_helm():
     """A soft oiled hood: slack folds over the crown, a short loose point behind, wool showing round the face."""
     pile = lambda c: smooth(0.03, 0.26, c.P[..., 2]) * smooth(0.80, 0.62, c.P[..., 2])  # the folds die out before the crown closes
-    slack = lambda c: pile(c) * (0.050 * np.abs(np.sin(c.P[..., 2] * 11 + 3.2 * c.P[..., 1] + 1.6 * np.abs(c.P[..., 0]) + 1.8 * noise(c.P[..., 0], c.P[..., 1], 1.3, 3))) - 0.02)
+    slack = lambda c: pile(c) * (0.25 + 0.75 * smooth(-0.45, 0.10, c.P[..., 1])) * (0.050 * np.abs(np.sin(c.P[..., 2] * 11 + 3.2 * c.P[..., 1] + 1.6 * np.abs(c.P[..., 0]) + 1.8 * noise(c.P[..., 0], c.P[..., 1], 1.3, 3))) - 0.02)
     seam = lambda c: groove(np.abs(c.P[..., 0]), 0.018, 0.012) * (c.P[..., 1] < 0.2) * smooth(0.84, 0.76, c.P[..., 2])
-    rows = [(-0.56, 0.78, 0.81), (-0.36, 0.735, 0.775), (-0.05, 0.725, 0.765), (0.24, 0.735, 0.775), (0.48, 0.71, 0.76), (0.68, 0.57, 0.65), (0.82, 0.32, 0.42), (0.88, 0.004, 0.06)]
+    rows = [(-0.56, 0.78, 0.81), (-0.36, 0.735, 0.775), (-0.05, 0.725, 0.765), (0.24, 0.735, 0.765), (0.48, 0.70, 0.725), (0.68, 0.57, 0.61), (0.82, 0.32, 0.42), (0.88, 0.004, 0.06)]
     opening = lambda th: 0.90 * smooth(56, 34, near(th, 0))
-    def peak(th, z):  # a slack crown: one soft lobe slumped over the next, heavier behind
+    def peak(th, z):  # a slack crown: smooth on the forehead, behind it one soft lobe slumped over the next
         th, z = np.asarray(th), np.asarray(z)
-        lobes = 0.050 * np.sin(z * 13 + np.sin(np.radians(th * 2 + 30)) * 1.4) * smooth(0.05, 0.25, z) * smooth(0.84, 0.66, z)
-        return 0.08 * np.clip(1 - near(th, 0) / 55, 0, 1) * smooth(0.75, 0.35, z) + 0.16 * np.clip(1 - near(th, 180) / 70, 0, 1) * smooth(0.0, 0.34, z) * smooth(0.86, 0.60, z) + lobes
+        lobes = 0.050 * smooth(45, 100, near(th, 0)) * np.sin(z * 13 + np.sin(np.radians(th * 2 + 30)) * 1.4) * smooth(0.05, 0.25, z) * smooth(0.84, 0.66, z)
+        return 0.19 * np.clip(1 - near(th, 180) / 70, 0, 1) * smooth(0.0, 0.34, z) * smooth(0.86, 0.60, z) + lobes
     around = [-180, -168, -155, -140, -122, -100, -80, -60, -50, -40, -30, -15, 0, 15, 30, 40, 50, 60, 80, 100, 122, 140, 155, 168, 180]
     parts = [limb("Hood", rows, FULL, 2.5, us=around, vs=[0, 0.16, 0.34, 0.46, 0.55, 0.64, 0.73, 0.84, 0.94, 1], tone=WA_COAT, rims="b", back=True, thick=0.055, bulge=peak, low=opening, relief=lambda c: slack(c) + seam(c) + (groove(c.eb - 0.05, 0.012, 0.009) + 0.008 * ((np.abs(c.eb - 0.076) < 0.008) & ((c.x % 0.07) < 0.04))) * smooth(0.6, 0.5, c.P[..., 2])),
              limb("Lining", [(-0.60, 0.70, 0.72), (-0.20, 0.655, 0.70), (0.26, 0.655, 0.70)], (38, 322), 2.6, us=13, vs=3, tone=WA_WOOL, rims="lr", back=True, thick=0.06, relief=lambda c: 0.014 * np.abs(np.sin(c.y * 40)))]
     fall = [(0, 0.22, 0.34), (0, 0.74, 0.50), (0.02, 1.02, 0.34), (0.03, 1.09, 0.04), (0.0, 1.05, -0.24)]
     parts.append(roll("Point", fall, lambda u: 0.36 * (1.02 - np.asarray(u)) ** 0.85, WA_COAT, us=11, sides=10, relief=lambda c: 0.030 * np.abs(np.sin(c.x * 17 + 1.5 * np.sin(c.v * 6.28))) + 0.02 * (noise(c.x, c.y, 1.5, 3) - 0.5)))
-    brow = limb("LiningBrow", [(0.17, 0.668, 0.735), (0.24, 0.69, 0.765), (0.32, 0.68, 0.75)], (-46, 46), 2.6, us=7, vs=3, tone=WA_WOOL, rims="b", back=True, thick=0.05, relief=lambda c: 0.014 * np.abs(np.sin(c.x * 40)))
+    brow = limb("LiningBrow", [(0.17, 0.668, 0.715), (0.24, 0.69, 0.735), (0.32, 0.68, 0.72)], (-46, 46), 2.6, us=7, vs=3, tone=WA_WOOL, rims="b", back=True, thick=0.05, relief=lambda c: 0.014 * np.abs(np.sin(c.x * 40)))
     return parts + [brow] + [disc(f"Toggle{s}", (s * 0.60, -0.50, -0.36), (s * 0.8, -1, 0), 0.055, [(1, 0), (0.9, 0.03), (0, 0.045)], WA_FIT, 8) for s in (-1, 1)]
 
 
@@ -173,7 +173,7 @@ def warden_helm():
              limb("Throat", [(-0.76, 1.04, 0.93), (-0.58, 0.93, 0.88), (-0.42, 0.74, 0.78), (-0.34, 0.70, 0.745)], (-47, 47), 2.6, us=9, vs=4, tone=WD_IRON, rims="bt", back=True, thick=0.04, high=lambda th: -0.05 * np.clip(1 - near(th, 0) / 40, 0, 1), **mail)]
     beaten = lambda c: 0.012 * (noise(c.x, c.y, 2.4, 3) - 0.5) + border(c, 0.05, 0.022, 0.014, "b")[0] + rivets((c.u * 16) % 1 - 0.5, (c.eb - 0.085) * 6, [(0, 0)], 0.16, 0.014) + 0.018 * smooth(0.05, 0.03, np.abs(((c.u * 4) % 1) - 0.5) * c.width / 4) * smooth(0.10, 0.14, c.eb)
     cap = limb("IronCap", [(0.20, 0.728, 0.752), (0.29, 0.728, 0.752), (0.42, 0.70, 0.725), (0.62, 0.575, 0.60), (0.81, 0.34, 0.355), (0.94, 0.09, 0.09), (0.965, 0.004, 0.004)], FULL, 2.4, us=21, vs=7, tone=WD_STEEL, rims="b", back=True, thick=0.05, relief=beaten)
-    nose = ribbon("NoseGuard", [(0, -0.735, 0.43), (0, -0.765, 0.27), (0, -0.745, 0.06), (0, -0.70, -0.20)], lambda u: 0.165 + 0.075 * np.asarray(u), WD_STEEL, across=(1, 0, 0), us=6, vs=3, bow=0.045, thick=0.045, rims="btlr", relief=lambda c: border(c, 0.028, 0.014, 0.010)[0])
+    nose = ribbon("NoseGuard", [(0, -0.690, 0.235), (0, -0.698, 0.14), (0, -0.672, -0.02), (0, -0.632, -0.22)], lambda u: 0.185 + 0.055 * np.asarray(u), WD_STEEL, across=(1, 0, 0), us=6, vs=3, bow=0.045, thick=0.045, rims="btlr", relief=lambda c: border(c, 0.028, 0.014, 0.010)[0])
     return parts + [cap, nose]
 
 
@@ -264,7 +264,8 @@ def vanguard_torso():
         return front * 0.030 * ((k + 0.5) % 1) * smooth(0.72, 0.60, c.P[..., 2]) + 0.012 * c.gilt + border(c, 0.046, 0.028, 0.014, "bt")[0]
     parts = G.robe(VANGUARD) + [G.shell(VG_STEEL, bow, lambda c, h: [(c.gilt, VG_GILT), (G.rim_of(c, 0.046, "bt"), VG_GILT)], keel=0.13)]
     parts += [limb("Gorget", [(0.56, 0.96, 0.72), (0.74, 0.86, 0.69), (0.90, 0.76, 0.67), (1.02, 0.79, 0.72)], FULL, 3.2, us=21, vs=4, tone=VG_STEEL, rims="bt", back=True, thick=0.05, low=lambda th: -0.20 * np.clip(1 - near(th, 0) / 42, 0, 1), bulge=lambda th, z: -0.09 * A.window(th, 180, 60, 16) * smooth(0.96, 0.76, z), relief=edged(sides="bt", wide=0.042), layers=trim(VG_GILT, "bt", 0.042))]
-    parts.append(limb("CapeSeat", [(-0.50, 1.01, 0.640), (-0.10, 1.045, 0.688), (0.42, 1.055, 0.700), (0.72, 0.98, 0.640)], (108, 252), 5, us=11, vs=4, tone=replace(VG_RED, base="#54141E"), rims="", relief=G.folds(9, 0.020)))  # the cape's own lining: no steel shows beside it
+    parts.append(limb("CapeSeat", [(-0.50, 1.00, 0.628), (-0.10, 1.02, 0.640), (0.20, 1.03, 0.650)], (108, 252), 5, us=11, vs=3, tone=replace(VG_RED, base="#54141E"), rims="", relief=G.folds(9, 0.012)))  # the cape's own lining: no steel shows beside it
+    parts.append(limb("CapeYoke", [(0.06, 1.05, 0.720), (0.28, 1.06, 0.722), (0.52, 1.04, 0.705), (0.72, 0.98, 0.640)], (107, 253), 5, us=15, vs=4, tone=VG_RED, rims="b", back=True, thick=0.03, relief=edged(sides="b", wide=0.036), layers=trim(VG_GILT, "b", 0.036)))  # the cloth over the shoulders that the cape hangs from
     parts += [G.star("Sun", (0, -0.835, 0.30), (0, -1, 0.05), 0.20, VG_GILT, 12, 0.62, 0.05)] + stone(VANGUARD, (0, -0.875, 0.30), (0, -1, 0.05), 0.085, 1.2)
     for i, (z, w) in enumerate(((-0.80, 1.04), (-0.98, 1.075), (-1.16, 1.11))):  # a lamed fauld, each lame pointed like the breast
         parts.append(limb(f"Fauld{i}", [(z - 0.10, w, w - 0.36), (z + 0.03, w - 0.01, w - 0.37), (z + 0.14, w - 0.05, w - 0.41)], (-42, 42), 5, us=9, vs=3, tone=VG_STEEL, rims="btlr", back=True, thick=0.045, low=lambda th: -0.09 * np.clip(1 - near(th, 0) / 30, 0, 1), relief=edged(), layers=trim(VG_GILT)))
@@ -315,8 +316,6 @@ def warlord_helm():
     for s in (-1, 1):
         parts += [horn(f"Horn{s}", [(s * 0.66, -0.26, 0.26), (s * 1.02, -0.20, 0.24), (s * 1.32, 0.02, 0.34), (s * 1.46, 0.36, 0.56), (s * 1.44, 0.68, 0.82), (s * 1.34, 0.88, 1.02)], 0.255, WL_BONE, 13, 9, relief=lambda c: 0.024 * np.abs(np.sin(c.x * 19)) * smooth(1.0, 0.5, c.u)),
                   roll(f"HornCollar{s}", [(s * 0.72, -0.255, 0.255), (s * 0.90, -0.225, 0.245)], 0.285, WL_BRASS, us=3, sides=10)]
-    for t, top in ((0, 0.80), (-27, 0.68), (27, 0.68)):  # brass-edged blades lying along the skull
-        parts.append(ribbon(f"Crown{t}", [round_head(t, 0.775, 0.42), round_head(t, 0.70, 0.60), round_head(t, 0.42, top + 0.02)], lambda u: 0.20 * (1.04 - np.asarray(u)), WL_BLACK, across=(math.cos(rad(t)), math.sin(rad(t)), 0), us=5, vs=3, bow=0.03, thick=0.035, rims="lr", flip=True, layers=lambda c, h: [(smooth(0.030, 0.018, c.e), WL_BRASS)]))
     return parts + stone(WARLORD, (0, -0.855, 0.27), (0, -1, 0), 0.075)
 
 
