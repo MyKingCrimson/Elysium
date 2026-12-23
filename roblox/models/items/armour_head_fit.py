@@ -46,7 +46,7 @@ FITS = {
     # road
     "WayfarerLady": replace(CLOSED, height=0.77), "WardenLady": replace(CLOSED, height=0.73, far=0.12, near=0.60), "VanguardLady": replace(CLOSED, height=0.72, far=0.60, back=0.60), "WarlordLady": replace(CLOSED, wide=("Horn", "HornCollar", "Horsetail"), far=0.20, near=0.65),
     # hunting
-    "HareLady": CLOSED, "DeerLady": replace(CLOSED, wide=("Tail", "Beam", "Prong", "Pin"), height=0.75, near=0.50, far=0.25), "BoarLady": CLOSED, "BearLady": replace(CLOSED, height=0.64, near=0.45, far=0.16, chin=(-2.60, -0.35)), "MoonmarkedLady": CLOSED,
+    "HareLady": CLOSED, "DeerLady": replace(CLOSED, wide=("Tail", "Beam", "Prong", "Pin"), height=0.75, near=0.50, far=0.25), "BoarLady": CLOSED, "BearLady": replace(CLOSED, height=0.64, near=0.45, far=0.16, chin=(-1.12, -0.38)), "MoonmarkedLady": CLOSED,
     # lore
     "UrukLady": OPEN, "ThaneLady": CLOSED, "MournerLady": replace(CLOSED, side=0.660, near=0.60), "LedgerLady": replace(CLOSED, height=0.68, far=0.70, near=0.55),
     "TideLady": OPEN, "FirstFlameLady": OPEN, "BornBetweenLady": OPEN, "NoctyrLady": OPEN,
