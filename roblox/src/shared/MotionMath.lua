@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: small tools for creatures that are moved by code: easing, soft following, turns, and a limb of two parts that reaches a point.
 -- Dependencies: none.
--- Public: smooth, between, swell, pulse, chance, follow, align, reach (see each).
+-- Public: smooth, between, swell, pulse, chance, follow, align, limb, bend (see each).
 
 local MotionMath = {}
 
@@ -58,21 +58,29 @@ local function plane(way: Vector3, bend: Vector3): CFrame
 	return CFrame.fromMatrix(Vector3.new(), x, z:Cross(x), z)
 end
 
--- A limb a-b-c at rest (points), whose first joint is now at `from` and whose end must be at `to`. `held` is how its parent has turned
--- (it carries the bend along), `roll` swings the bend round the straight line from end to end. Returns how each part turns from rest.
-function MotionMath.reach(a: Vector3, b: Vector3, c: Vector3, from: Vector3, to: Vector3, held: CFrame, roll: number): (CFrame, CFrame)
+export type Limb = { upper: Vector3, lower: Vector3, l1: number, l2: number, back: CFrame }
+
+-- What stays the same of a limb a-b-c (points, at rest), for `bend`: made once.
+function MotionMath.limb(a: Vector3, b: Vector3, c: Vector3): Limb
 	local upper, lower = b - a, c - b
-	local l1, l2 = upper.Magnitude, lower.Magnitude
+	return { upper = upper, lower = lower, l1 = upper.Magnitude, l2 = lower.Magnitude, back = plane(c - a, upper):Inverse() }
+end
+
+-- A limb whose first joint is now at `from` and whose end must be at `to`. `held` is how its parent has turned
+-- (it carries the bend along), `roll` swings the bend round the straight line from end to end. Returns how each part turns from rest.
+function MotionMath.bend(limb: Limb, from: Vector3, to: Vector3, held: CFrame, roll: number): (CFrame, CFrame)
+	local upper, l1, l2 = limb.upper, limb.l1, limb.l2
 	local way = to - from
 	local far = math.clamp(way.Magnitude, math.abs(l1 - l2) + 0.01, l1 + l2 - 0.01) -- out of reach: as far as it goes
-	local rest = plane(c - a, upper)
-	local bend = held.Rotation * upper
-	local now = plane(way, CFrame.fromAxisAngle(way.Unit, roll) * bend)
+	local unit = way.Unit
+	local bend = held:VectorToWorldSpace(upper)
+	if roll ~= 0 then bend = CFrame.fromAxisAngle(unit, roll) * bend end
+	local now = plane(way, bend)
 	local along = (l1 * l1 + far * far - l2 * l2) / (2 * far)
 	local knee = now * Vector3.new(along, math.sqrt(math.max(l1 * l1 - along * along, 0)), 0)
-	local carried = now * rest:Inverse()
+	local carried = now * limb.back
 	local first = MotionMath.align((carried * upper).Unit, knee.Unit) * carried
-	local second = MotionMath.align((carried * lower).Unit, (way.Unit * far - knee).Unit) * carried
+	local second = MotionMath.align((carried * limb.lower).Unit, (unit * far - knee).Unit) * carried
 	return first, second
 end
 

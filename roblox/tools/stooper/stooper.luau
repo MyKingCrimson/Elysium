@@ -154,9 +154,13 @@ local SCENES = {
 if ARGS[1] == "cost" then
 	for _, case in ipairs({ { "feeding", still }, { "someone near", function() return { look = V(6, 1, -14) } end }, { "walking", function() return { mode = "walking", walk = V(0, 0, -2.8) } end }, { "attacking", function(s) return fight("Sweep", 0.3, true)(s % 2.3) end } }) do
 		for i = 1, 600 do SM.update(state, 1 / 60, case[2](i / 60)) end
-		local n, c = 3000, os.clock()
-		for i = 1, n do SM.update(state, 1 / 60, case[2](i / 60)) end
-		print(string.format("%s: %.0f us a frame", case[1], (os.clock() - c) / n * 1e6))
+		local n, best = 276, math.huge -- one round is one whole strike; the quickest of forty is the least disturbed by other work
+		for _ = 1, 40 do
+			local c = os.clock()
+			for i = 1, n do SM.update(state, 1 / 60, case[2](i / 60)) end
+			best = math.min(best, (os.clock() - c) / n * 1e6)
+		end
+		print(string.format("%s: %.0f us a frame", case[1], best))
 	end
 	return
 end
