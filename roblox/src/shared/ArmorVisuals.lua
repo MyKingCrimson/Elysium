@@ -298,7 +298,7 @@ end
 local HAIR_CAP = "ElysiumHairCap"
 local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
 	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep", WayfarerLady = "cap",
-	WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep", DeerLady = "cap", MoonmarkedLady = "cap", HareLady = "deep",
+	WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep", DeerLady = "cap", MoonmarkedLady = "cap",
 	BoarLady = "deep", BearLady = "deep", WolfLady = "deep", AlphaWolfLady = "deep", UrukLady = "all", ThaneLady = "deep",
 	TideLady = "all", FirstFlameLady = "all", BornBetweenLady = "all", NoctyrLady = "all", NailwardenLady = "all", UnnamedKingLady = "all",
 	InquisitorLady = "all", ViaticLady = "cap", LeviathanLady = "deep", AstorreLady = "all", FellLegionLady = "all", VessinaLady = "all",
