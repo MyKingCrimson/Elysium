@@ -5,11 +5,14 @@
 local Run = game:GetService("RunService")
 local RS = game:GetService("ReplicatedStorage")
 local STRENGTHS = { 0, 1, 1.6 }
-local HOURS = { Y = 11, U = 17.6, I = 22 }
+local HOURS = { Y = 12, U = 17.6, I = 22 }
 -- eye and what it looks at, or a city: the camera then stands inside its gate, looking at the middle
 local SPOTS = {
-	{ "golden road wood", eye = Vector3.new(-2950, 252, 3168), at = Vector3.new(-3095, 250, 3121) },
-	{ "elder oak", find = "ElderOak" },
+	-- the first three: the same cameras as photos 1, 2 and 7 of woods-in-game-1.png
+	{ "golden road into the wood", eye = Vector3.new(-3267, 191, 2351), at = Vector3.new(-3196, 188, 2517) },
+	{ "deeper in the wood", eye = Vector3.new(-2989, 241, 3002), at = Vector3.new(-2921, 255, 3169) },
+	{ "elder oak", eye = Vector3.new(-2600, 222, -1450), at = Vector3.new(-2496, 275, -1366) },
+	{ "under the elder oak", eye = Vector3.new(-2520, 228, -1392), at = Vector3.new(-2496, 232, -1366) },
 	{ "Hearthholm", eye = Vector3.new(-3000, 216, 1935), at = Vector3.new(-2910, 225, 1917) },
 	{ "Vessina", city = "Vessina Sangrata" },
 	{ "Auramvale", city = "Auramvale" },
@@ -35,14 +38,6 @@ local function resolve(spot): (Vector3?, Vector3?)
 		local flat = Vector3.new(middle.X - gate.Position.X, 0, middle.Z - gate.Position.Z).Unit
 		local eye = gate.Position + flat * 40 + Vector3.new(0, 4, 0)
 		return eye, eye + flat * 100
-	end
-	for _, thing in map:GetDescendants() do
-		if string.find(string.lower((string.gsub(thing.Name, "[%s_]", ""))), string.lower(spot.find), 1, true) and thing:IsA("PVInstance") then
-			local foot = thing:GetPivot().Position
-			local eye = foot + Vector3.new(26, 0, 26)
-			local hit = workspace:Raycast(eye + Vector3.new(0, 60, 0), Vector3.new(0, -200, 0))
-			return (if hit then hit.Position else eye) + Vector3.new(0, 5, 0), foot + Vector3.new(0, 14, 0)
-		end
 	end
 	return nil
 end
