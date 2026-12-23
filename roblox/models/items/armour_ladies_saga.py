@@ -17,6 +17,7 @@ from dataclasses import replace
 
 import numpy as np
 
+import armour_head_fit
 import armour_ladies_hunt as L
 import armour_ladies_road as R
 import armour_lady_helms as W
@@ -528,10 +529,10 @@ BUILDERS = {
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"NailwardenLady": [("GiantCoat", "#FFFFFF")], "OdinUnitLady": [("UnitTails", "#FFFFFF")], "CoachmanLady": [("DrivingCoat", "#FFFFFF")], "UnnamedKingLady": [("KingRobe", "#FFFFFF"), ("LeafTrain", "#FFFFFF")], "WyrmscaleLady": [("WyrmCoat", "#FFFFFF"), ("WyrmTail", "#FFFFFF")]}
-HAIR = {"NailwardenLady": "all", "OdinUnitLady": "deep", "CoachmanLady": "deep", "UnnamedKingLady": "all", "WyrmscaleLady": "deep"}
+HAIR = {"NailwardenLady": "all", "OdinUnitLady": "none", "CoachmanLady": "none", "UnnamedKingLady": "all", "WyrmscaleLady": "none"}
 EARS_HIDDEN = ("NailwardenLady", "OdinUnitLady", "CoachmanLady", "WyrmscaleLady")
 EARS_ONLY = ("UnnamedKingLady",)
 HINGES = {}
-_T = S.tables(BUILDERS)
+_T = S.tables(armour_head_fit.fitted(BUILDERS))
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

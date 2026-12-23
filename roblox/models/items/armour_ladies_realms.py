@@ -18,6 +18,7 @@ from dataclasses import replace
 
 import numpy as np
 
+import armour_head_fit
 import armour_ladies_hunt as L
 import armour_ladies_road as R
 import armour_lady_helms as W
@@ -103,8 +104,8 @@ def paladin_helm():
         parts.append(K.surface(f"Merlon{i}", course(t - 8.5, t + 8.5, 0.125, 0.235, 0.020, 0.026), 3, 2, GILT, thick=0.050, rims="tlr", back=True, **stone_))
         if i % 2 == 0:
             a = np.array(W.skin(t, float(foot(np.array(float(t)))) + 0.215, 0.052))
-            tall = 0.270 + 0.080 * (t == 0)
-            parts.append(blaze(f"Flame{i}", tuple(a), tuple(a + np.array(out_at(t)) * 0.02 + (0, 0, tall)), 0.145, out_at(t), sway=0.022 * (1 if i % 4 else -1), twist=0.4, tone=GILT))
+            tall = 0.540 + 0.140 * (t == 0)
+            parts.append(blaze(f"Flame{i}", tuple(a), tuple(a + np.array(out_at(t)) * 0.02 + (0, 0, tall)), 0.165, out_at(t), sway=0.022 * (1 if i % 4 else -1), twist=0.4, tone=GILT))
     for s in (-1, 1):
         parts.append(disc(f"Hinge{s}", tuple(W.skin(s * 92, 0.14, 0.050)), out_at(s * 92), 0.095, [(1, -0.03), (0.92, 0.030), (0.6, 0.040), (0, 0.045)], GILT, 12))
     return parts
@@ -589,10 +590,10 @@ BUILDERS = {
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"WallPaladinLady": [("WallSurcoat", "#FFFFFF")], "InquisitorLady": [("SealCoat", "#FFFFFF"), ("SealCape", "#FFFFFF")], "ViaticLady": [("DiscSkirt", "#FFFFFF")], "LeviathanLady": [("OilSkirt", "#FFFFFF")], "StormWallLady": [("TileBell", "#FFFFFF")], "AstorreLady": [("RuneKilt", "#FFFFFF")]}
-HAIR = {"WallPaladinLady": "deep", "InquisitorLady": "all", "ViaticLady": "cap", "LeviathanLady": "cap", "StormWallLady": "deep", "AstorreLady": "all"}
+HAIR = {"WallPaladinLady": "none", "InquisitorLady": "all", "ViaticLady": "cap", "LeviathanLady": "deep", "StormWallLady": "none", "AstorreLady": "all"}
 EARS_HIDDEN = ("WallPaladinLady", "ViaticLady", "LeviathanLady", "StormWallLady")
 EARS_ONLY = ("InquisitorLady", "AstorreLady")
 HINGES = {}
-_T = S.tables(BUILDERS)
+_T = S.tables(armour_head_fit.fitted(BUILDERS))
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

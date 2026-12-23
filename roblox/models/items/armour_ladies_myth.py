@@ -17,6 +17,7 @@ from dataclasses import replace
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
+import armour_head_fit
 import armour_cuts as Q
 import armour_ladies_hunt as L
 import armour_ladies_legend as E
@@ -485,6 +486,6 @@ HAIR = {"TideLady": "all", "FirstFlameLady": "all", "BornBetweenLady": "all", "N
 EARS_HIDDEN = ()
 EARS_ONLY = ("TideLady", "FirstFlameLady", "BornBetweenLady", "NoctyrLady")
 HINGES = {}
-_T = S.tables(BUILDERS)
+_T = S.tables(armour_head_fit.fitted(BUILDERS))
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

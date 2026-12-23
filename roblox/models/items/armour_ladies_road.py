@@ -18,6 +18,7 @@ from pathlib import Path
 
 import numpy as np
 
+import armour_head_fit
 import armour_cuts as Q
 import armour_hunt as H
 import armour_lady_helms as W
@@ -658,6 +659,6 @@ BUILDERS = {
 DRAPES = {"WayfarerLady": [("RidingSkirt", "#FFFFFF")], "WardenLady": [("PathSurcoat", "#FFFFFF")], "VanguardLady": [("CrestCoat", "#FFFFFF")], "WarlordLady": [("BannerCoat", "#FFFFFF")]}
 HAIR, EARS_HIDDEN = {"WayfarerLady": "cap", "WardenLady": "deep", "VanguardLady": "cap", "WarlordLady": "deep"}, ("WardenLady", "VanguardLady", "WarlordLady")
 HINGES = {}
-_T = S.tables(BUILDERS)
+_T = S.tables(armour_head_fit.fitted(BUILDERS))
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

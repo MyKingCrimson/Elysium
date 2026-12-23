@@ -15,6 +15,7 @@ from functools import partial
 
 import numpy as np
 
+import armour_head_fit
 import armour_adamant
 import armour_cast as C
 import armour_cuts as CU
@@ -699,10 +700,10 @@ BUILDERS = {f"{metal}{cut}Lady": {piece: M.woven(build) for piece, build in patt
 DRAPES = {f"{metal}{cut}Lady": [(f"{metal}{cut}LadySkirt", "#FFFFFF")] for metal in SMITHS for cut in CUT_NAMES}
 CLOSED = ("IronDexLady", "PlatinumDexLady", "ColdIronArcaneLady", "AdamantineArcaneLady")  # a hat or hood: only the hair below its edge shows
 HAIR = {f"{metal}{cut}Lady": W.HAIR.get(f"{metal}Lady", "all") if cut == "Med" else "cap" if f"{metal}{cut}Lady" in CLOSED else "all" for metal in SMITHS for cut in CUT_NAMES}
-HAIR.update(IronArcaneLady="deep", ColdIronArcaneLady="deep")  # a veil and a hood fall close behind the head
+HAIR.update(IronArcaneLady="none", ColdIronArcaneLady="none", CrimsonSteelArcaneLady="none")  # a veil or hood closes round the whole head: no hair shows
 EARS_HIDDEN = ("ColdIronArcaneLady", "ColdIronDexLady", *(f"{metal}MedLady" for metal in SMITHS if f"{metal}Lady" in W.EARS_HIDDEN))
 EARS_ONLY = tuple(name for name in BUILDERS if name not in EARS_HIDDEN)
 HINGES = {}
-_T = S.tables(BUILDERS)
+_T = S.tables(armour_head_fit.fitted(BUILDERS))
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

@@ -18,6 +18,7 @@ from functools import partial
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
+import armour_head_fit
 import armour_adamant as D
 import armour_cast as C
 import armour_ladies as L
@@ -198,8 +199,8 @@ def coldiron_helm():
     parts.append(R.fur("Fur", [(0.18, 0.735, 0.680), (0.21, 0.775, 0.700), (0.34, 0.810, 0.715), (0.50, 0.810, 0.715), (0.60, 0.770, 0.690), (0.66, 0.620, 0.580)], 5, 0.05, n=2.3, at=SNUG, bulge=lambda th, z: -0.030 * smooth(62, 44, near(th, 0)) * smooth(0.22, 0.32, z)))
     for s in (-1, 1):
         flap = lambda name, out, tall, half, tone, **kw: limb(name, [(0.26, 0.760 + out, 0.710 + out), (0.0, 0.770 + out, 0.718 + out), (-0.30, 0.780 + out, 0.725 + out), (-0.30 - tall, 0.800 + out, 0.745 + out)], (s * 97 - half, s * 97 + half), 2.3, tone=tone, at=SNUG, back=True, rims="btlr", sides=lambda v: half * 0.62 * smooth(0.62, 1.0, v) ** 1.5, **kw)
-        parts.append(flap(f"Flap{s}", 0.0, 0.30, 36, SNOW, us=7, vs=[0, 0.25, 0.5, 0.75, 0.9, 1], thick=0.09, **R.SOFT))
-        parts.append(L.I.cut(flap(f"Cheek{s}", 0.085, 0.19, 25, COLD, us=3, vs=[0, 0.45, 0.8, 1], thick=0.04, relief=lambda c: border(c, 0.03, 0.02, 0.012)[0], layers=lambda c, h: [(0.95 * R.fern(c.x, c.y, (0, 0.08), (0, 0.60), 0.6), R.FROST)])))
+        parts.append(flap(f"Flap{s}", 0.0, 0.30, 36, SNOW, us=7, vs=[0, 0.25, 0.5, 0.75, 0.9, 1], thick=0.06, flip=True, **R.SOFT))
+        parts.append(L.I.cut(flap(f"Cheek{s}", 0.085, 0.19, 25, COLD, us=3, vs=[0, 0.45, 0.8, 1], thick=0.04, flip=True, relief=lambda c: border(c, 0.03, 0.02, 0.012)[0], layers=lambda c, h: [(0.95 * R.fern(c.x, c.y, (0, 0.08), (0, 0.60), 0.6), R.FROST)])))
 
     def goggles(c):
         a = np.abs(c.x)
@@ -270,7 +271,7 @@ def silver_helm():
         side /= np.linalg.norm(side, axis=-1, keepdims=True) + 1e-9
         s = 2 * u - 1
         return p - side * (0.060 + s * 0.108)[..., None] + out * (0.014 - 0.012 * s * s)[..., None]
-    parts.append(K.surface("Rim", band, 4, 27, Q.SI, thick=0.035, rims="btlr", back=True, relief=lambda c: C.lip(c, "lr", 0.010), layers=lambda c, h: [(0.9 * smooth(0.008, 0.004, np.abs(c.es - 0.036)), Q.NIELLO)]))
+    parts.append(K.surface("Rim", band, 4, 27, Q.SI, thick=0.035, rims="btlr", back=True, flip=True, relief=lambda c: C.lip(c, "lr", 0.010), layers=lambda c, h: [(0.9 * smooth(0.008, 0.004, np.abs(c.es - 0.036)), Q.NIELLO)]))
     for i, v in enumerate((0.5, 0.405, 0.595, 0.32, 0.68, 0.235, 0.765)):
         p = band(np.array(0.5), np.array(v))
         out = (p - np.array([0, SNUG[1], 0])) * (1, 1, 0) + (0, 0, 0.02)
@@ -326,7 +327,7 @@ def platinum_helm():
     """A slim smooth helm worn a little to one side, one very long plume from its left, the pearl net falling on the right."""
     rows = [(0.250, 0.778, 0.722), (0.38, 0.780, 0.724), (0.55, 0.710, 0.665), (0.67, 0.530, 0.505), (0.735, 0.270, 0.265), (0.750, 0.004, 0.004)]
     def foot(th):  # high over the brow, short on her left, long over the right ear
-        return 0.05 * np.clip(1 - near(th, 0) / 22, 0, 1) - 0.42 * smooth(40, 74, near(th, 0)) * smooth(142, 106, near(th, 0)) * (np.asarray(th) < 0) - 0.17 * smooth(30, 80, near(th, 0)) * (np.asarray(th) > 0) - 0.12 * smooth(120, 165, near(th, 180) * 0 + near(th, 0)) * (np.asarray(th) < 0)
+        return 0.05 * np.clip(1 - near(th, 0) / 22, 0, 1) - 0.42 * smooth(40, 74, near(th, 0)) * smooth(142, 106, near(th, 0)) * (np.asarray(th) < 0) - 0.23 * smooth(4, 62, near(th, 0)) * (np.asarray(th) > 0) - 0.12 * smooth(120, 165, near(th, 180) * 0 + near(th, 0)) * (np.asarray(th) < 0)
     stripes = lambda c, h: [(np.maximum(smooth(0.010, 0.005, np.abs(c.eb - 0.125)), smooth(0.011, 0.006, np.abs(np.abs(c.P[..., 0]) - 0.075)) * smooth(0.13, 0.15, c.eb)), Q.PL_LINE), (0.8 * getattr(c, "ink", 0 * c.x), Q.PL_LINE)]
 
     def edge(c):
@@ -525,11 +526,11 @@ TUSKED = "ObsidianLadyTusks"  # the same headpiece with slits in the veil, for a
 HELMS = {name: M.woven(build) for name, build in {"SteelLady": steel_helm, "MithralLady": mithral_helm, "AdamantineLady": adamantine_helm, "CrimsonSteelLady": crimson_helm, "ObsidianLady": obsidian_helm, TUSKED: partial(obsidian_helm, True), "GoldLady": gold_helm,
          "PlatinumLady": platinum_helm, "SilverLady": silver_helm, "ColdIronLady": coldiron_helm, "IronLady": iron_helm, "CopperLady": copper_helm}.items()}
 RINGS = {f"PlatinumLady{shape}Rings": partial(platinum_rings, shape) for shape in HORN_FEET}  # own pieces, worn with the Platinum helm by a tiefling with that horn shape
-HAIR = {"SteelLady": "all", "MithralLady": "all", "CrimsonSteelLady": "all", "GoldLady": "all"} | {k: "cap" for k in ("AdamantineLady", "ObsidianLady", "PlatinumLady", "SilverLady", "ColdIronLady", "IronLady", "CopperLady", TUSKED)}
+HAIR = {"SteelLady": "cap", "MithralLady": "all", "CrimsonSteelLady": "all", "GoldLady": "all"} | {k: "cap" for k in ("ObsidianLady", "PlatinumLady", "ColdIronLady", "IronLady", TUSKED)} | {k: "deep" for k in ("AdamantineLady", "SilverLady", "CopperLady")}
 EARS_HIDDEN = ("SteelLady", "AdamantineLady", "ObsidianLady", "SilverLady", "ColdIronLady", "CopperLady", TUSKED)  # what covers the side of the head covers long ears too
 # the armour modules hold no helm for these sets; pack the heads from here
 BUILDERS = {name: {"Helm": build} for name, build in (HELMS | RINGS).items()}
 WORKSHOP, OUTER_LEFT, DRAPES, HINGES = A.WORKSHOP, True, {}, {}
-_T = S.tables(BUILDERS)  # also makes the pieces known to the shared workshop
+_T = S.tables(armour_head_fit.fitted(BUILDERS))  # also makes the pieces known to the shared workshop
 _T.size.update({name: 256 if "Rings" in name else 1024 for name in _T.items})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
