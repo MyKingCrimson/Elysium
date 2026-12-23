@@ -263,7 +263,7 @@ def fist(tone):
 def her_bracer():
     """One closed plate round the forearm, drawn as leaves that wrap it, a point over the hand and a free leaf over the elbow."""
     point = lambda th: np.clip(1 - near(th, 90) / 62, 0, 1)
-    parts = [A.lining(WEAVE), limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, tone=WEAVE, rims="", **SLEEVE),
+    parts = [A.lining(WEAVE, wide=0.513), limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, tone=WEAVE, rims="", **SLEEVE),
              leaf_ring("Vambrace", [(-0.32, 0.545, 0.545), (-0.05, 0.530, 0.530), (0.24, 0.552, 0.552)], 6, 0.13, MI, phase=0.0, n=9, vs=2, low=lambda th: -0.10 * point(th), high=lambda th: 0.10 * point(th), tall=0.80, pitch=0.16, curl=0.03, rims="bt"),
              bend(A.ELBOW, 0.518, 14)]
     parts.append(limb("Elbow", [(-0.22, 0.575, 0.56), (0.10, 0.590, 0.56), (0.42, 0.640, 0.57), (0.66, 0.70, 0.58)], (58, 122), 6, us=3, vs=[0, 0.2, 0.45, 0.7, 0.88, 1], tone=MI, rims="btlr", back=True, thick=0.035, sides=lambda v: 32 * (1 - np.interp(v, [0, 0.2, 0.45, 0.7, 0.88, 1], [0.55, 0.9, 1.0, 0.80, 0.42, 0.03])), bulge=lambda th, z: 0.03 * np.clip(1 - near(th, 90) / 32, 0, 1),

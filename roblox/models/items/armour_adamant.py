@@ -179,7 +179,7 @@ def pauldron():
 
 
 def bracer():
-    parts = [A.lining(EARTH), limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, **hide()), drum(A.ELBOW),
+    parts = [A.lining(EARTH, wide=0.513), limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, **hide()), drum(A.ELBOW),
              block("Wrist", [(-0.46, 0.535, 0.545, 0.545), (-0.43, 0.555, 0.565, 0.565), (-0.14, 0.555, 0.565, 0.565), (-0.10, 0.50, 0.51, 0.51)], KEY, cut=0.12, at=0.01, thick=0.045, relief=lambda c: C.ground(c, 0.03, 0.012, "b")),
              block("Fore", [(-0.18, 0.590, 0.615, 0.615), (0.24, 0.600, 0.625, 0.625), (0.29, 0.545, 0.57, 0.57), (0.294, 0.49, 0.49, 0.49)], AD, cut=0.13, at=0.045, **band(0.035, 0.17, 0.30, "b"))]
     parts.append(block("Cop", [(0.27, 0.600, 0.36, 0.36), (0.36, 0.650, 0.38, 0.38), (0.58, 0.650, 0.38, 0.38), (0.68, 0.590, 0.34, 0.34)], AD, cut=0.14, span=(40, 140), at=0.02, thick=0.05, rims="btlr", back=True, relief=lambda c: C.ground(c, 0.045, 0.020)))
