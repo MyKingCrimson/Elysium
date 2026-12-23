@@ -40,5 +40,8 @@ return {
 	TemplePleats = { PinMid = Vector3.new(-0.0355, 0.3000, -0.0002), Across = Vector3.new(-0.50135, 0.00000, 0.86524), Up = Vector3.new(0.04584, 0.99860, 0.02656), Far = 6, Columns = 8, Rows = 6, Width = 1.021, Length = 2.217 },
 	CourtTails = { PinMid = Vector3.new(0.0313, 0.3000, -0.0347), Across = Vector3.new(0.90475, 0.00000, 0.42594), Up = Vector3.new(-0.04563, 0.99425, 0.09692), Far = 10, Columns = 12, Rows = 6, Width = 1.623, Length = 0.782 },
 	GlassWrap = { PinMid = Vector3.new(-0.0332, 0.3000, -0.0384), Across = Vector3.new(-0.90664, 0.00000, 0.42191), Up = Vector3.new(0.04204, 0.99502, 0.09034), Far = 7, Columns = 9, Rows = 5, Width = 1.130, Length = 0.865 },
+	RidingSkirt = { PinMid = Vector3.new(0.2461, 0.3000, -0.0093), Across = Vector3.new(0.61703, 0.00000, 0.78694), Up = Vector3.new(-0.27300, 0.93790, 0.21406), Far = 8, Columns = 12, Rows = 5, Width = 0.292, Length = 1.385 },
+	PathSurcoat = { PinMid = Vector3.new(-0.0000, 0.3000, -0.0797), Across = Vector3.new(-0.99985, 0.00000, 0.01754), Up = Vector3.new(-0.00119, 0.99770, -0.06773), Far = 6, Columns = 10, Rows = 7, Width = 0.064, Length = 2.053 },
+	CrestCoat = { PinMid = Vector3.new(0.0000, 0.3000, -0.0797), Across = Vector3.new(-0.99984, 0.00000, -0.01764), Up = Vector3.new(0.00337, 0.98157, -0.19109), Far = 8, Columns = 13, Rows = 6, Width = 0.064, Length = 1.247 },
 	ScarfCape = { PinMid = Vector3.new(-0.4200, 0.7200, 0.7000), Across = Vector3.new(-0.99990, 0.00000, 0.01411), Up = Vector3.new(-0.00060, 0.99910, -0.04251), Far = 3, Columns = 3, Rows = 6, Width = 0.600, Length = 2.352 },
 }

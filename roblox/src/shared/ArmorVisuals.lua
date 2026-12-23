@@ -296,8 +296,9 @@ end
 -- OPEN_EARS: those that also leave long ears in sight; a helmet item can say openCap = true for the same.
 local HAIR_CAP = "ElysiumHairCap"
 local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
-	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep" }
-local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = true }
+	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep",
+	WayfarerLady = "cap", WardenLady = "deep" }
+local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = true, WayfarerLady = true }
 
 -- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
 -- A female cut whose own helm is not in the game yet wears the set's helm, so it hides hair like that one.
@@ -328,7 +329,7 @@ local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true,
 	ArmingSkirtVine = true, ArmingSkirtStep = true, ArmingSkirtLace = true, ArmingSkirtPleat = true, LadyGown = true,
 	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true,
 	LeafPetals = true, CaravanTunic = true, SmithApron = true, SentinelCoat = true, DuellistCoat = true, NightCoat = true, TemplePleats = true,
-	CourtTails = true, GlassWrap = true, ScarfCape = true } -- cloth kinds that hang behind the hips
+	CourtTails = true, GlassWrap = true, ScarfCape = true, RidingSkirt = true, PathSurcoat = true } -- cloth kinds that hang behind the hips
 
 local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
 

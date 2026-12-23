@@ -97,10 +97,11 @@ do
 					named += 1
 				end
 			end
+			if string.find(line, 'name = "Wayfarer Hood"', 1, true) then line = string.gsub(line, "Wayfarer Hood", "Wayfarer Headgear") named += 1 end -- hers is a rain hat
 			table.insert(out, line)
 		end
 		if named > 0 then m.Source = table.concat(out, "\n") end
-		note("EquipmentData: " .. named .. " looks of the first sets named (15 the first time, 0 after that or while their pack is not imported)")
+		note("EquipmentData: " .. named .. " looks of the first sets named (15 and one new name the first time, 0 after that or while their pack is not imported)")
 	end
 end
 """
