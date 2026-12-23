@@ -303,6 +303,8 @@ local function hangGear(rig: Model, id: string)
 			model.Parent = rig
 			if piece.skirt then
 				loosenSkirt(rig, model, part)
+			elseif piece.apron then
+				rig:SetAttribute("LongSkirt", true)
 			end
 		elseif not ok then
 			warn("NpcService: gear " .. piece.model .. " failed on " .. id .. ": " .. tostring(model))
