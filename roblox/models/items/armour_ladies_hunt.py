@@ -149,8 +149,10 @@ SNOW = replace(HARE.tip, dark="#A09276")  # winter fur: a dark this pale keeps t
 
 
 def lop_ear(s, p):
-    """One long soft ear: it rises a little out of the bonnet, folds over and hangs beside the face down to the collar."""
+    """One long soft ear. The left one folds over at once and hangs beside the face down to the collar."""
     way = [(s * 0.34, -0.06, 0.70), (s * 0.52, -0.09, 0.82), (s * 0.74, -0.14, 0.80), (s * 0.90, -0.20, 0.58), (s * 0.965, -0.27, 0.22), (s * 0.970, -0.33, -0.14), (s * 0.945, -0.38, -0.46), (s * 0.915, -0.40, -0.70), (s * 0.900, -0.41, -0.84)]
+    if s < 0:  # the right one is pricked up and only its tip falls over: a hare that has heard something
+        way = [(-0.32, 0.00, 0.66), (-0.40, 0.02, 0.84), (-0.50, 0.03, 1.04), (-0.62, 0.01, 1.22), (-0.78, -0.05, 1.32), (-0.96, -0.13, 1.25), (-1.07, -0.19, 1.06), (-1.10, -0.22, 0.84)]
     wide = lambda u: np.interp(u, [0, 0.12, 0.30, 0.52, 0.76, 0.92, 1.0], [0.20, 0.25, 0.36, 0.47, 0.45, 0.31, 0.06])
     face = np.array((0.84, -0.54, 0.0)) * (s, 1, 1)  # turned half forward, so the hollow shows beside the face
     fur, rose = down(p.tip, 0.55), H.hair("#D9A894")
@@ -451,9 +453,10 @@ def boar_bracer():
 
 
 def boar_cuisse():
-    """Quilted breeches with a guard of thick hide strapped over the thigh."""
+    """Quilted breeches with a strip of oxblood hide down the outer seam."""
     quilt = diamonds(0.24, 0.026)
-    return [Y.hose(QUILTED, relief=quilt), lobe("Guard", [(-0.30, 0.548, 0.552), (0.04, 0.550, 0.560), (0.44, 0.530, 0.548)], 14, 46, "shield", BOAR.trim, n=7, us=7, belly=0.02, thick=0.05, relief=R.sewn, layers=R.SEWN)]
+    return [Y.hose(QUILTED, relief=quilt), limb("Stripe", [(-0.58, 0.548, 0.548), (0.0, 0.546, 0.546), (0.56, 0.536, 0.536)], (72, 108), 12, us=4, vs=3, tone=OXBLOOD, rims="lr", thick=0.03, relief=R.sewn, layers=R.SEWN),
+            *[disc(f"SeamStud{i}", (0.560, 0, z), (1, 0, 0), 0.036, [(1, -0.01), (0.9, 0.02), (0, 0.030)], BOAR.fit, 7) for i, z in enumerate((-0.40, -0.18, 0.04))]]
 
 
 def boar_greave():
