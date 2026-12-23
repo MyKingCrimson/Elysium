@@ -3956,6 +3956,25 @@ C.Npc = {
 	PostTag = "NpcPost", -- CollectionService tag on a hand-placed Part; attribute NpcId names the NPC it places
 	RetryAnchorSeconds = 20, -- the map streams and loads late: missing anchors are tried again this often
 	RetryAnchorTimes = 6,
+	PostRayUp = 5.9, -- a hand-placed post lower than a person under the real ground is lifted onto it
+	-- The village that stands until the new Hearthholm comes: its hill covers the Hearthholm marker, so the places get spots of
+	-- their own (x, just above the ground, z). Used only while that hill (Part) is there; a marker of the place's name still wins.
+	Interim = {
+		Village = "Hearthholm", Part = "Rise",
+		Places = {
+			["hearthholm.green"] = { -3046, 209.8, 1948 },
+			["hearthholm.tavern"] = { -3053, 209.3, 1981.6 },
+			["hearthholm.shrine_aranyi"] = { -3027, 214, 1927 },
+			["hearthholm.smithy"] = { -3103, 209.9, 1933 },
+			["hearthholm.mansion"] = { -3015, 209, 1842 },
+			["hearthholm.graveyard"] = { -3015, 209.1, 1825 },
+			["hearthholm.carriage"] = { -3106, 209.7, 1998 },
+			["hearthholm.keep_gate"] = { -2848, 243, 1917 }, -- before the boarded gate on the hill
+			["hearthholm.keep_side_door"] = { -2860.5, 243, 1893 },
+			["gilded_path.vessina_road"] = { -3100, 209, 1890 },
+		},
+		Nudge = { smith = { 0, 0, -3.2 } }, -- off his post: a pillar of the forge stands right in front of it
+	},
 }
 
 -- Scenes, objects and quest foes ------------------------------------------------------------------------------
@@ -5744,8 +5763,10 @@ local spawns: { Spawn } = {
 }
 
 -- Townsfolk: no talk, only walk-past barks. Plain underarmour (owner's rule) and a few in armour where it suits.
+-- needs = the marker of a town with a day plan (LifeData). While daily life is switched off they stand at rest = "town/spot" of
+-- LifeMaps; those without one do not come at all, or they would all stand on the marker.
 export type Extra = { id: string, name: string, role: string, place: string, onlyWhen: any?, offset: { number }, outfit: string,
-	race: string?, look: { [string]: any }?, barks: string?, face: number?, needs: string?, act: string?, hush: boolean? }
+	race: string?, look: { [string]: any }?, barks: string?, face: number?, needs: string?, rest: string?, act: string?, hush: boolean? }
 -- The book: Hearthholm's children, elders and wounded are shut in the keep when the story begins. So the village is quiet
 -- and only grown people are about until this player has brought them out; then the rest come back to the green.
 local FREED = { stageAtLeast = { quest = "sealed_keep", stage = "aftermath" } }
@@ -5848,20 +5869,28 @@ local extras: { Extra } = {
 		look = { face = "Proud", skin = 1, brow = 2, hair = "LowTied", hairDye = 2 } },
 	{ id = "ve_dusk_2", name = "Lady", role = "Vessina Sangrata", place = "vessina.street", needs = "vessina.street", offset = { 0, 0, 0 }, outfit = "noble", race = "Vampire", barks = "vessina",
 		look = { body = "Female", face = "Proud", skin = 2, brow = 1, hair = "CrownBraid", hairDye = 2 } },
-	{ id = "se_hauler", name = "Dockhand", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "wharf", race = "Aesir", barks = "sirens_end",
+	{ id = "se_hauler", name = "Dockhand", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/crane", offset = { 0, 0, 0 }, outfit = "wharf", race = "Aesir", barks = "sirens_end",
 		look = { face = "Steady", skin = 1, brow = 2, hair = "LowTied", hairDye = 8, beard = "Full", beardDye = 8 } },
-	{ id = "se_fishwife", name = "Fish seller", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
+	{ id = "se_fishwife", name = "Fish seller", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/fish_keeper", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
 		look = { body = "Female", face = "Bright", skin = 6, brow = 1, hair = "SlickBack", hairDye = 2 } },
-	{ id = "se_mender", name = "Net mender", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
+	{ id = "se_mender", name = "Net mender", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/fish_front", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
 		look = { face = "Weary", skin = 3, brow = 5, hair = "Balding", hairDye = 12, beard = "Full", beardDye = 12 } },
-	{ id = "se_shipwright", name = "Shipwright", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "sirens_end",
+	{ id = "se_shipwright", name = "Shipwright", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/slip_door", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "sirens_end",
 		look = { face = "Keen", skin = 1, brow = 2, hair = "SlickBack", hairDye = 10, beard = "OnePlait", beardDye = 10 } },
-	{ id = "se_caller", name = "Old sailor", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "sirens_end",
+	{ id = "se_caller", name = "Old sailor", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/pier_end", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "sirens_end",
 		look = { body = "Female", face = "Stern", skin = 4, brow = 5, hair = "LowBun", hairDye = 12 } },
-	{ id = "se_child_1", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
+	{ id = "se_child_1", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/play_1", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
 		look = { face = "Bright", skin = 6, brow = 1, hair = "Crew", hairDye = 2 } },
-	{ id = "se_child_2", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
+	{ id = "se_child_2", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/play_2", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
 		look = { face = "Bright", skin = 3, brow = 1, hair = "TwinBraids", hairDye = 8 } },
+	{ id = "se_bearer_1", name = "Fish carrier", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/fish_unload", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
+		look = { face = "Weary", skin = 6, brow = 5, hair = "Crew", hairDye = 12, beard = "Boxed", beardDye = 12 } },
+	{ id = "se_bearer_2", name = "Fish carrier", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
+		look = { body = "Female", face = "Steady", skin = 5, brow = 2, hair = "SlickBack", hairDye = 2 } },
+	{ id = "se_docker_1", name = "Docker", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/barrel_stack_1", offset = { 0, 0, 0 }, outfit = "labourer", barks = "sirens_end",
+		look = { face = "Steady", skin = 4, brow = 2, hair = "SidePart", hairDye = 3, beard = "Boxed", beardDye = 3 } },
+	{ id = "se_docker_2", name = "Docker", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/barrel_stack_2", offset = { 0, 0, 0 }, outfit = "labourer", race = "Vanir", barks = "sirens_end",
+		look = { face = "Keen", skin = 2, brow = 2, hair = "LowTied", hairDye = 5 } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
 	{ id = "br_maltster", name = "Maltster", role = "Brewham", place = "brewham.fenner_maltings", offset = { 5, 0, 3 }, outfit = "labourer", barks = "brewham", look = { wears = { "HopSprig" } } },
 	{ id = "au_porter", name = "Porter", role = "Auramvale", place = "auramvale.river_wharves", offset = { -6, 0, 2 }, outfit = "wharf", race = "Orc", barks = "auramvale", look = { beard = "Horseshoe" } },
@@ -6072,17 +6101,21 @@ local acts: { [string]: Act } = {
 		swing = { RS = { 10, 4, 0, 0.4, 0 }, RE = { 16, 0, 0, 0.63, 0.3 }, N = { 4, 14, 0, 0.13, 0 } }, sit = true },
 }
 
--- What the arms do on the way with something in them (LifeProps); the legs go on walking.
+-- What the arms do on the way with something in them (LifeProps); the legs go on walking. A swing here counts per two steps
+-- of the walk (Locomotion), not per second: at 0.25 the right leg is in front.
 acts.carry_pail = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, W = { 0, 0, 4 } }, tool = "pail" }
 acts.carry_basket = { pose = { RS = { 40, 14, 0 }, RE = { 58, 0, 0 }, LS = { 40, -14, 0 }, LE = { 58, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
 acts.carry_grapes = { pose = acts.carry_basket.pose, tool = "grapes" }
 acts.carry_catch = { pose = { RS = { 40, 14, 0 }, RE = { 56, 0, 0 }, LS = { 40, -14, 0 }, LE = { 56, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
 -- A pole on the right shoulders of two: the right hand holds it in front at the height of the shoulder, the left arm swings with the
 -- walk. The first of the two has the pole (LifeProps lays it in line with the other), the one behind only holds on.
-acts.carry_pole = { pose = { RS = { 78, 15, 0 }, RE = { 34, 0, 0 }, W = { -3, 0, 0 }, N = { 0, 8, 0 } }, tool = "pole" }
+acts.carry_pole = { pose = { RS = { 78, 15, 0 }, RE = { 34, 0, 0 }, W = { -3, 0, 0 }, N = { 0, 8, 0 } }, tool = "pole", set = "tub" }
 acts.carry_pole_rear = { pose = acts.carry_pole.pose }
--- Bent over a barrel that rolls ahead, both hands on it
-acts.carry_barrel = { pose = { RS = { 72, 6, 0 }, RE = { 6, 0, 0 }, LS = { 72, -6, 0 }, LE = { 6, 0, 0 }, W = { -40, 0, 0 }, N = { 26, 0, 0 } }, tool = "barrel" }
+acts.carry_pole_bare = { pose = acts.carry_pole.pose, tool = "pole" } -- on the way back for the next tub
+acts.carry_pole_bare_rear = acts.carry_pole_rear
+-- Bent over a barrel that rolls ahead: palms flat on the side toward them, pushing one after the other
+acts.carry_barrel = { pose = { RS = { 50, 20, 0 }, RE = { 28, 0, 0 }, LS = { 50, -20, 0 }, LE = { 28, 0, 0 }, W = { -44, 0, 0 }, N = { 26, 0, 0 } },
+	swing = { RS = { 6, 0, 0, 1, 0.5 }, LS = { 6, 0, 0, 1, 0 }, W = { 0, 4, 0, 1, 0.5 } }, tool = "barrel" }
 
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
@@ -6107,6 +6140,20 @@ script(shared, "ModuleScript", "LifeData", [=[
 
 export type Person = { speed: number?, day: { { any } }?, days: { { { any } } }?, with: string?, behind: number?, side: number?, gait: boolean?, cover: string? }
 export type Town = { needs: string, people: { [string]: Person } } -- needs: a place the map must mark before the plan runs
+
+-- A day of the same few stops over and over: { from, to?, every?, stops with their hour counted from the start of the round }.
+-- Coming from indoors nobody carries a load for two, so the first way of a run is empty-handed.
+local function rounds(...: { [any]: any }): { { any } }
+	local day = {}
+	for _, run in ipairs({ ... }) do
+		for hour = run.from, run.to or run.from, run.every or 1 do
+			for i, s in ipairs(run) do
+				table.insert(day, { hour + s[1], s[2], s[3], if hour == run.from and i == 1 then nil else s[4] })
+			end
+		end
+	end
+	return day
+end
 
 local WALK = 5 -- studs per second: a stroll (a player runs at 16)
 
@@ -6272,6 +6319,16 @@ local towns: { [string]: Town } = {
 			} },
 			se_child_1 = { speed = 7, side = 1, cover = "door_1", day = { { 8.4, "play_1", "play" }, { 12, "door_1", "home" }, { 13.4, "play_1", "play" }, { 18.2, "door_1", "home" } } },
 			se_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_2", day = { { 8.5, "play_2", "play" }, { 12.1, "door_2", "home" }, { 13.5, "play_2", "play" }, { 18, "door_2", "home" } } },
+			-- the catch goes from the boat to the stall on a pole between two, all day, with a rest at noon
+			se_bearer_1 = { speed = 3.6, side = 1.4, pair = 6.4, day = rounds(
+				{ from = 6.2, to = 11.6, every = 1.1, { 0, "fish_load", "stand", "pole_bare" }, { 0.5, "fish_unload", "stand", "pole" } },
+				{ from = 12.2, { 0, "door_1", "home" } },
+				{ from = 13.2, to = 17, every = 1.1, { 0, "fish_load", "stand", "pole_bare" }, { 0.5, "fish_unload", "stand", "pole" } },
+				{ from = 17.8, { 0, "door_1", "home" } }) },
+			se_bearer_2 = { with = "se_bearer_1", pair = 6.4 },
+			-- barrels into the cellar. The second stack lies behind the first: the second docker passes only while the first is below.
+			se_docker_1 = { speed = 3, side = 1, day = rounds({ from = 7, to = 16.6, every = 1.2, { 0, "barrel_stack_1", "stand" }, { 0.3, "stair_door", "home", "barrel" } }) },
+			se_docker_2 = { speed = 3, side = 1, day = rounds({ from = 6.7, to = 16.3, every = 1.2, { 0, "barrel_stack_2", "stand" }, { 0.9, "stair_door", "home", "barrel" } }) },
 			sirens_end_dog = { with = "se_hauler", behind = 5, side = 2.5, gait = true },
 		},
 	},
@@ -6356,7 +6413,7 @@ script(shared, "ModuleScript", "LifeFx", [=[
 --   the flicker of the hearth. All of it near the camera only and thinner on the lower quality levels.
 -- Dependencies: LifeProps, LifeMaps, LoreUiConfig beside it; QualityService; ReplicatedStorage.LifePropModels (models, optional).
 -- Public API: hold(model, tool?, set?): what somebody has in hand and in front of them;
---   along(model, other?, rolled): a load shared with somebody in line with them, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
+--   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -6368,7 +6425,7 @@ local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local M = {}
 
-type Held = { tool: string?, set: string?, made: { BasePart }, def: any }
+type Held = { tool: string?, set: string?, made: { BasePart } }
 local held: { [Model]: Held } = setmetatable({}, { __mode = "k" }) :: any
 
 local function make(name: string, model: Model): BasePart?
@@ -6389,6 +6446,7 @@ local function make(name: string, model: Model): BasePart?
 		p.Material = def.box.glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
 	end
 	p.Name = "LifeProp"
+	p:SetAttribute("Prop", name)
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Massless = false, false, false, false, false, true
 	local weld = Instance.new("Weld")
 	weld.Part0, weld.Part1 = on, p
@@ -6415,29 +6473,36 @@ function M.hold(model: Model, tool: string?, set: string?)
 			table.insert(made, p)
 		end
 	end
-	held[model] = if tool or set then { tool = tool, set = set, made = made, def = tool and Props[tool] } else nil :: any
+	held[model] = if tool or set then { tool = tool, set = set, made = made } else nil :: any
 end
 
--- Every frame near the camera, for the two kinds of load that do not sit still on the body.
-function M.along(model: Model, other: Model?, rolled: number)
+-- Every frame near the camera, for the loads that do not sit still on the body. walked = studs since they first carried
+-- something, stride = where the walk is in its two steps, in radians.
+function M.along(model: Model, other: Model?, walked: number, stride: number)
 	local h = held[model]
-	local def, p = h and h.def, h and h.made[1]
-	local weld = p and p:FindFirstChildOfClass("Weld")
-	if not (weld and def and (def.partner or def.roll)) then
-		return
-	end
-	local on = weld.Part0 :: BasePart
-	if def.roll then
-		local hum = model:FindFirstChildOfClass("Humanoid")
-		local floor = -on.Size.Y / 2 - (hum and hum.HipHeight or 2)
-		weld.C0 = CFrame.new(def.at[1], floor + def.roll, def.at[3]) * CFrame.Angles(-rolled / def.roll, 0, 0)
-		return
-	end
-	local rear = other and other:FindFirstChild(def.part) :: BasePart?
-	if rear then
-		local at = Vector3.new(table.unpack(def.at))
-		local a, b = on.CFrame:PointToWorldSpace(at), rear.CFrame:PointToWorldSpace(at)
-		weld.C0 = on.CFrame:ToObjectSpace(CFrame.lookAt(a, a * 2 - b) * CFrame.new(table.unpack(def.middle)))
+	for _, one in ipairs(h and h.made or {}) do
+		local def = Props[one:GetAttribute("Prop")]
+		local weld = (def.partner or def.roll) and one:FindFirstChildOfClass("Weld")
+		if not weld then
+			continue
+		end
+		local on = weld.Part0 :: BasePart
+		if def.roll then
+			local hum = model:FindFirstChildOfClass("Humanoid")
+			local floor = -on.Size.Y / 2 - (hum and hum.HipHeight or 2)
+			weld.C0 = CFrame.new(def.at[1], floor + def.roll, def.at[3]) * CFrame.Angles(-walked / def.roll, 0, 0)
+			continue
+		end
+		local rear = other and other:FindFirstChild(def.part) :: BasePart?
+		if rear then
+			local at, middle = Vector3.new(table.unpack(def.at)), def.middle
+			local a, b = on.CFrame:PointToWorldSpace(at), rear.CFrame:PointToWorldSpace(at)
+			local line = CFrame.lookAt(a, a * 2 - b) * CFrame.new(0, 0, middle[3])
+			if def.sway then
+				line *= CFrame.Angles(math.rad(def.sway[1]) * math.sin(stride * 2), 0, math.rad(def.sway[2]) * math.sin(stride))
+			end
+			weld.C0 = on.CFrame:ToObjectSpace(line * CFrame.new(middle[1], middle[2], 0))
+		end
 	end
 end
 
@@ -6923,8 +6988,8 @@ return {
 			{ id = "pier_boat", x = 4771, y = 8, z = -3505.4, yaw = 6 },
 			{ id = "pier_end", x = 5021.5, y = 8, z = -3500, yaw = 270 },
 			{ id = "pier_seat", x = 4902, y = 8, z = -3493.6, yaw = 180, seat = 2 },
-			{ id = "play_1", x = 4655, y = 8, z = -3458, yaw = 270 },
-			{ id = "play_2", x = 4657.6, y = 8, z = -3458, yaw = 90 },
+			{ id = "play_1", x = 4661, y = 8, z = -3436, yaw = 270 },
+			{ id = "play_2", x = 4663.6, y = 8, z = -3436, yaw = 90 },
 			{ id = "fish_keeper", x = 4638.4, y = 8, z = -3530, yaw = 270 },
 			{ id = "fish_front", x = 4646, y = 8, z = -3530, yaw = 90 },
 			{ id = "slip_1", x = 4640, y = 8.4, z = -3154.6, yaw = 0 },
@@ -6934,23 +6999,29 @@ return {
 			{ id = "door_3", x = 4661, y = 8, z = -3300.1, yaw = 90 },
 			{ id = "store_door", x = 4633.9, y = 8, z = -3572, yaw = 90 },
 			{ id = "slip_door", x = 4651.4, y = 8, z = -3243.4, yaw = 90 },
+			{ id = "fish_load", x = 4722, y = 8, z = -3503, yaw = 270 },
+			{ id = "fish_unload", x = 4661.5, y = 8, z = -3522, yaw = 90 },
+			{ id = "barrel_stack_1", x = 4641.5, y = 8, z = -3465, yaw = 0 },
+			{ id = "barrel_stack_2", x = 4647.5, y = 8, z = -3465, yaw = 0 },
+			{ id = "stair_door", x = 4633.2, y = 8, z = -3450, yaw = 270 },
 		},
 		lanes = {
-			{ { 4655, 8, -3458 }, { 4656, 8, -3459 }, { 4664, 8, -3467 }, { 4664, 8, -3498 }, { 4664, 8, -3500 } },
-			{ { 4651, 8, -3243 }, { 4657, 8, -3244 }, { 4658, 8, -3245 }, { 4665, 8, -3280 }, { 4665, 8, -3281 }, { 4661, 8, -3285 }, { 4662, 8, -3298 }, { 4669, 8, -3306 }, { 4670, 8, -3312 }, { 4678, 8, -3320 }, { 4682, 8, -3325 }, { 4686, 8, -3330 }, { 4686, 8, -3370 }, { 4686, 8, -3380 }, { 4685, 8, -3407 }, { 4679, 8, -3414 }, { 4677, 8, -3454 }, { 4664, 8, -3467 } },
-			{ { 5022, 8, -3500 }, { 4982, 8, -3500 }, { 4942, 8, -3499 }, { 4902, 8, -3500 }, { 4862, 8, -3500 }, { 4822, 8, -3499 }, { 4782, 8, -3499 }, { 4774, 8, -3501 }, { 4772, 8, -3501 }, { 4768, 8, -3498 }, { 4728, 8, -3498 }, { 4688, 8, -3498 }, { 4664, 8, -3498 } },
+			{ { 4661, 8, -3436 }, { 4662, 8, -3437 }, { 4667, 8, -3442 }, { 4667, 8, -3451 }, { 4667, 8, -3491 }, { 4667, 8, -3497 }, { 4664, 8, -3500 } },
+			{ { 4651, 8, -3243 }, { 4657, 8, -3244 }, { 4658, 8, -3245 }, { 4665, 8, -3280 }, { 4665, 8, -3281 }, { 4661, 8, -3285 }, { 4662, 8, -3298 }, { 4669, 8, -3306 }, { 4670, 8, -3312 }, { 4678, 8, -3320 }, { 4682, 8, -3325 }, { 4686, 8, -3330 }, { 4686, 8, -3370 }, { 4686, 8, -3380 }, { 4685, 8, -3407 }, { 4679, 8, -3414 }, { 4678, 8, -3431 }, { 4667, 8, -3442 } },
+			{ { 5022, 8, -3500 }, { 4982, 8, -3500 }, { 4942, 8, -3499 }, { 4902, 8, -3500 }, { 4862, 8, -3500 }, { 4822, 8, -3499 }, { 4782, 8, -3499 }, { 4774, 8, -3501 }, { 4772, 8, -3501 }, { 4768, 8, -3498 }, { 4728, 8, -3498 }, { 4711, 8, -3498 }, { 4671, 8, -3498 }, { 4667, 8, -3497 } },
 			{ { 4654, 8, -3608 }, { 4652, 8, -3605 }, { 4649, 8, -3601 }, { 4648, 8, -3591 }, { 4647, 8, -3590 }, { 4640, 8, -3583 }, { 4637, 8, -3580 }, { 4637, 8, -3572 }, { 4639, 8, -3549 }, { 4643, 8, -3545 }, { 4653, 8, -3538 }, { 4654, 8, -3532 }, { 4655, 8, -3528 }, { 4659, 8, -3505 }, { 4664, 8, -3500 } },
 			{ { 4803, 8, -3284 }, { 4799, 8, -3282 }, { 4759, 8, -3282 }, { 4719, 8, -3282 }, { 4679, 8, -3281 }, { 4665, 8, -3281 } },
+			{ { 4633, 8, -3450 }, { 4642, 8, -3450 }, { 4667, 8, -3451 } },
 			{ { 4674, 8, -3330 }, { 4678, 8, -3329 }, { 4682, 8, -3325 } },
 			{ { 4674, 8, -3324 }, { 4678, 8, -3320 } },
 			{ { 4674, 8, -3306 }, { 4669, 8, -3306 } },
 			{ { 4650, 8, -3607 }, { 4652, 8, -3605 } },
 			{ { 4675, 8, -3552 }, { 4669, 8, -3558 }, { 4668, 8, -3564 }, { 4663, 8, -3570 }, { 4662, 8, -3576 }, { 4653, 8, -3585 }, { 4647, 8, -3590 } },
-			{ { 4679, 8, -3528 }, { 4655, 8, -3528 } },
+			{ { 4679, 8, -3528 }, { 4671, 8, -3528 }, { 4655, 8, -3528 } },
 			{ { 4664, 8, -3548 }, { 4653, 8, -3538 } },
 			{ { 4771, 8, -3505 }, { 4772, 8, -3501 } },
 			{ { 4902, 8, -3494 }, { 4902, 8, -3500 } },
-			{ { 4658, 8, -3458 }, { 4656, 8, -3459 } },
+			{ { 4664, 8, -3436 }, { 4662, 8, -3437 } },
 			{ { 4638, 8, -3530 }, { 4637, 8, -3539 }, { 4643, 8, -3545 } },
 			{ { 4646, 8, -3530 }, { 4654, 8, -3532 } },
 			{ { 4640, 8.4, -3155 }, { 4644, 8.4, -3152 }, { 4661, 7.6, -3151 }, { 4665, 6.9, -3152 }, { 4670, 6, -3157 }, { 4670, 6, -3164 }, { 4663, 7.2, -3168 }, { 4659, 7.9, -3170 }, { 4658, 8.1, -3171 }, { 4656, 8.4, -3175 }, { 4657, 8, -3198 }, { 4668, 8, -3210 }, { 4667, 8, -3222 }, { 4664, 8, -3226 }, { 4663, 8, -3240 }, { 4658, 8, -3245 } },
@@ -6959,6 +7030,10 @@ return {
 			{ { 4651, 8, -3378 }, { 4661, 8, -3380 }, { 4686, 8, -3380 } },
 			{ { 4661, 8, -3300 }, { 4662, 8, -3298 } },
 			{ { 4634, 8, -3572 }, { 4637, 8, -3572 } },
+			{ { 4722, 8, -3503 }, { 4711, 8, -3503 }, { 4711, 8, -3498 } },
+			{ { 4661.5, 8, -3522 }, { 4673, 8, -3522 }, { 4671, 8, -3528 } },
+			{ { 4642, 8, -3465 }, { 4642, 8, -3450 } },
+			{ { 4648, 8, -3465 }, { 4642, 8, -3465 } },
 		},
 		graze = {
 		},
@@ -7300,6 +7375,7 @@ end
 -- people: { [id] = { speed, day = { { hour, spot or { spots }, act } } or days = { day, day }, with = id, behind = studs } }; the fourth
 -- thing in a row = what they carry on the way there. Two with one load between them: the first has the day and pair = studs between
 -- them, the second { with = first, pair = the same }. They turn round on the spot, so whoever came last goes first on the way back.
+-- They come out of a door and go in one after the other, so a load for two is never carried straight out of or into one.
 function M.compile(g: Graph, people: { [string]: any }, clock: { cycle: number, posFromClock: (number) -> number }, graze: { [string]: any }?): { [string]: Mover }
 	local out: { [string]: Mover } = {}
 	for id, p in pairs(people) do
@@ -7420,12 +7496,17 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 		end
 		return w
 	end
-	local moving = walked < path.length
+	local moving, inside = walked < path.length, false
 	local d, carry = math.min(walked, path.length) - m.behind, s.carry
 	if m.pair > 0 then
+		-- out of a door and into one they go one by one, elsewhere they stand as far apart as they walk
 		local first = leads(m, c, i)
-		moving = walked < path.length - m.pair
-		d = math.min(walked, path.length - m.pair) + (first and m.pair or 0)
+		local ahead = walked + (b.act == "home" and 0 or m.pair)
+		local stop = (first or s.act == "home") and path.length or path.length - m.pair
+		d = first and ahead or ahead - m.pair
+		inside = d < 0 or d >= stop and s.act == "home"
+		moving = d < stop and not inside
+		d = math.clamp(d, 0, stop)
 		carry = carry and not first and carry .. "_rear" or carry
 	end
 	if d < 0 then -- a wagon behind its horse is still on the last stretch of the way before
@@ -7448,7 +7529,7 @@ function M.at(m: Mover, cycle: number, pos: number): Where
 	local side = m.side * math.clamp(math.min(d, path.length - d) / EASE, 0, 1)
 	-- to their right, so two who meet pass each other; in the middle of a sharp bend (a short dx, dz) nearer the lane
 	x, z = x - dz / (2 * turn) * side, z + dx / (2 * turn) * side
-	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = not moving and s.act == "home", from = from,
+	return { x = x, y = y, z = z, dx = dx / len, dz = dz / len, moving = moving, inside = inside or not moving and s.act == "home", from = from,
 		act = moving and "walk" or s.act, spot = to, seat = 0, speed = moving and m.speed or 0,
 		carry = moving and carry or nil, partner = m.partner }
 end
@@ -7579,8 +7660,8 @@ function M.problems(movers: { [string]: Mover }): { string }
 	for id, m in pairs(movers) do
 		for c = 0, (m.pair > 0 and not m.second) and #m.days - 1 or -1 do
 			local day = m.days[c + 1]
-			if #day % 2 == 1 then
-				table.insert(out, string.format("%s: two who carry together need an even number of stops a day (day %d)", id, c))
+			if #day % 2 == 1 and day[#day].act ~= "home" then -- behind a door they may change places
+				table.insert(out, string.format("%s: two who carry together need an even number of stops a day, or to end it indoors (day %d)", id, c))
 			end
 			for i, s in ipairs(day) do
 				local b = stopAt(m, c + #m.days, i - 1)
@@ -7590,13 +7671,16 @@ function M.problems(movers: { [string]: Mover }): { string }
 				if not way or not before then
 					continue
 				end
+				if s.carry and (s.act == "home" or b.act == "home") then
+					table.insert(out, string.format("%s: a load for two can't go through the door between %s and %s", id, b.spots[1], s.spots[1]))
+				end
 				if way.length < 2 * m.pair then
 					table.insert(out, string.format("%s: %s to %s is too short for two with a load", id, b.spots[1], s.spots[1]))
 				end
 				-- they turn round on the spot, so the new way begins as the old one ended
 				local x, _, z = along(way, m.pair)
 				local bx, _, bz = along(before, before.length - m.pair)
-				if (x - bx) ^ 2 + (z - bz) ^ 2 > 1 then
+				if b.act ~= "home" and (x - bx) ^ 2 + (z - bz) ^ 2 > 1 then
 					table.insert(out, string.format("%s: at %s the way on is not the way they came", id, b.spots[1]))
 				end
 			end
@@ -7617,10 +7701,11 @@ script(shared, "ModuleScript", "LifeProps", [=[
 -- Dependencies: none (pure data). The models are MeshParts in ReplicatedStorage.LifePropModels, named as `model`; one that is not
 --   in the place leaves the hand empty. Their middle hangs `at` studs (x right, y up, z back) from the middle of the body part.
 -- partner = its middle hangs `middle` studs from `at`, and it lies in line with the same place on the one who carries it with them.
+-- sway = it hangs there: degrees it swings forward and back with every step, and sideways with every second one.
 -- roll = a round thing on the ground in front of them, its axis from left to right: the radius; it turns with their steps.
--- Public API: LifeProps[name] = { model? | box = { size = { x, y, z }, color, glow }, part, at, turn (degrees x, y, z), partner?, middle?, roll? }.
+-- Public API: LifeProps[name] = { model? | box = { size = { x, y, z }, color, glow }, part, at, turn (degrees x, y, z), partner?, middle?, sway?, roll? }.
 
-export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number }, partner: boolean?, middle: { number }?, roll: number? }
+export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number }, partner: boolean?, middle: { number }?, sway: { number }?, roll: number? }
 
 local props: { [string]: Prop } = {
 	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
@@ -7638,8 +7723,9 @@ local props: { [string]: Prop } = {
 	basket = { model = "PropShopping", part = "UpperTorso", at = { 0, -0.15, -1.45 }, turn = { 0, 0, 0 } },
 	grapes = { model = "PropGrapes", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 0, 0 } },
 	catch = { model = "PropCatch", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 0, 0 } },
-	pole = { model = "PropPole", part = "UpperTorso", at = { 0.95, 1.06, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.33, 2.33 } }, -- on the right shoulder, a basket of fish in the middle
-	barrel = { model = "PropBarrel", part = "HumanoidRootPart", at = { 0, 0, -2.45 }, turn = { 0, 0, 0 }, roll = 0.98 },
+	pole = { model = "PropPole", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.33 } }, -- on the right shoulder
+	tub = { model = "PropTub", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.3, 3.2 }, sway = { 5, 3 } }, -- the fish, hung in the middle of the pole
+	barrel = { model = "PropBarrel", part = "HumanoidRootPart", at = { 0, 0, -2.3 }, turn = { 0, 0, 0 }, roll = 0.98 },
 }
 
 return props
@@ -7943,8 +8029,9 @@ local function lay(pose: any, act: any, w: number, t: number, keep: number, stil
 	end
 end
 
--- Lays the act, the look at the player and a greeting over Locomotion's pose. Returns the new root drop.
-function M.pose(model: Model, pose: any, drop: number?, dt: number): number
+-- Lays the act, the look at the player and a greeting over Locomotion's pose. stride = where its walk is in its two steps, in radians.
+-- Returns the new root drop.
+function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: number?): number
 	local b = bodies[model]
 	local a = actingOf(model)
 	local now = os.clock()
@@ -7975,14 +8062,14 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number): number
 		a.carry = load
 	end
 	if a.carry and a.c > 0 then
-		lay(pose, Acts[a.carry], a.c, 0, 1)
+		lay(pose, Acts[a.carry], a.c, (stride or 0) / (2 * math.pi), 1)
 	end
 	-- on the way the act is "stand", which has nothing in hand: what they carry comes first
 	local busy = a.carry and Acts[a.carry] or ease > 0.3 and act or nil
 	Fx.hold(model, busy and busy.tool, busy and busy.set)
 	if a.carry and w then
 		a.rolled += w.speed * dt
-		Fx.along(model, w.partner and modelOf[w.partner], a.rolled)
+		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
 	end
 	if ease > 0 then
 		local t = now + #model.Name * 1.7
@@ -8708,7 +8795,7 @@ script(SSS, "ModuleScript", "LifeService", [=[
 --   from the shared clock (ReplicatedStorage.Lore.LifePath) and draws the walking (LifeShow); no positions are sent for that.
 -- Dependencies: ReplicatedStorage.Lore (LifePath, LifeData, LifeMaps, LoreUiConfig), WorldTime, WeatherData. NpcService builds the people.
 -- Public API: start(hooks), tick() (NpcService calls it once a second): hooks = { marked = fn(placeId) -> boolean, rig = fn(npcId) -> Model? }; hold(model, on): a talk
---   keeps somebody where they are. Tag LifeMover + attribute LifeId: a wagon or animal of the map that follows a plan.
+--   keeps somebody where they are; planned(id): has a day plan; spot("town/spot") -> CFrame?. Tag LifeMover + attribute LifeId: a wagon or animal of the map that follows a plan.
 --   Attributes it sets: rig LifeId, LifeHoldFrom, LifeHoldTo; ReplicatedStorage Life_<town>, LifeRainFrom, LifeRainTo.
 
 local Players = game:GetService("Players")
@@ -8860,6 +8947,27 @@ function S.hold(model: Model, on: boolean)
 	end
 end
 
+-- Does somebody have a day to walk (LifeData), in a town that is awake or still waits for its marker?
+function S.planned(id: string): boolean
+	for _, def in pairs(Data.towns) do
+		if def.people[id] then
+			return true
+		end
+	end
+	return false
+end
+
+-- A spot of LifeMaps by "town/spot", on its floor and turned as the map says.
+function S.spot(name: string): CFrame?
+	local town, id = string.match(name, "^([%w_]+)/([%w_]+)$")
+	for _, s in ipairs(town and Maps[town] and Maps[town].spots or {}) do
+		if s.id == id then
+			return CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, math.rad(s.yaw or 0), 0)
+		end
+	end
+	return nil
+end
+
 function S.start(h: Hooks)
 	for town, def in pairs(Data.towns) do
 		if Maps[town] then
@@ -8963,7 +9071,7 @@ groundParams.FilterType = Enum.RaycastFilterType.Exclude
 ---------------------------------------------------------------------------------------------------------------------
 -- Where things stand
 ---------------------------------------------------------------------------------------------------------------------
-local function groundAt(pos: Vector3, exact: boolean?): Vector3
+local function groundAt(pos: Vector3, exact: boolean?, rayUp: number?): Vector3
 	local ignore: { Instance } = { folder }
 	for _, p in ipairs(Players:GetPlayers()) do
 		if p.Character then
@@ -8971,7 +9079,7 @@ local function groundAt(pos: Vector3, exact: boolean?): Vector3
 		end
 	end
 	groundParams.FilterDescendantsInstances = ignore
-	local hit = workspace:Raycast(pos + Vector3.new(0, exact and CFG.ExactRayUp or CFG.GroundRayUp, 0), Vector3.new(0, -CFG.GroundRayDown, 0), groundParams)
+	local hit = workspace:Raycast(pos + Vector3.new(0, rayUp or (exact and CFG.ExactRayUp) or CFG.GroundRayUp, 0), Vector3.new(0, -CFG.GroundRayDown, 0), groundParams)
 	return hit and hit.Position or pos
 end
 
@@ -8989,6 +9097,14 @@ local function anchorPosition(name: string): Vector3?
 		return m:GetPivot().Position
 	end
 	return nil
+end
+
+-- Is the village still the one with the hill over its marker (Config.Npc.Interim)?
+local function oldVillage(): boolean
+	local map = workspace:FindFirstChild("ElysiumMap")
+	local villages = map and map:FindFirstChild("RemakeVillages")
+	local village = villages and villages:FindFirstChild(CFG.Interim.Village)
+	return village ~= nil and village:FindFirstChild(CFG.Interim.Part) ~= nil
 end
 
 -- Which places the map marks itself: conditions `marked` / `notMarked` read it.
@@ -9020,6 +9136,12 @@ function N.placePosition(placeId: string): Vector3?
 	if spot then
 		placeCache[placeId], exactPlace[placeId] = spot, true
 		return spot
+	end
+	local spare = oldVillage() and CFG.Interim.Places[placeId]
+	if spare then
+		local pos = Vector3.new(spare[1], spare[2], spare[3])
+		placeCache[placeId], exactPlace[placeId] = pos, true
+		return pos
 	end
 	for _, name in ipairs(place.anchors) do
 		local p = anchorPosition(name)
@@ -9069,7 +9191,9 @@ end
 local function standAt(id: string, placeId: string, offset: { number }, yaw: number?): CFrame?
 	local post = postFor(id)
 	if post then
-		return post
+		local nudge = oldVillage() and CFG.Interim.Nudge[id]
+		local at = post.Position + (if nudge then Vector3.new(nudge[1], nudge[2], nudge[3]) else Vector3.zero)
+		return post.Rotation + groundAt(at, true, CFG.PostRayUp)
 	end
 	local base = N.placePosition(placeId)
 	if not base then
@@ -9079,6 +9203,11 @@ local function standAt(id: string, placeId: string, offset: { number }, yaw: num
 	return CFrame.new(pos + Vector3.new(0, offset[2], 0)) * CFrame.Angles(0, math.rad(yaw or 0), 0)
 end
 
+-- Where townsfolk stand while daily life is switched off.
+local function restAt(name: string): CFrame?
+	local cf = Life.spot(name)
+	return cf and cf.Rotation + groundAt(cf.Position, true) or nil
+end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Building a dressed rig
@@ -9108,6 +9237,18 @@ local function equipmentFor(outfitId: string): any
 		end
 	end
 	return eq
+end
+
+-- Dresses a body like a player, without the Ringbearer's ring: only players wear one, and ArmorVisuals always adds it.
+local function dress(rig: Model, eq: any, look: any)
+	ArmorVisuals.apply(rig, eq, look)
+	local worn = rig:FindFirstChild(ArmorVisuals.CFG.ModelName)
+	for _, name in ipairs({ "Ring1", "Ring1Gem" }) do
+		local p = worn and worn:FindFirstChild(name)
+		if p then
+			p:Destroy()
+		end
+	end
 end
 
 local function quiet(hum: Humanoid)
@@ -9202,7 +9343,7 @@ local function buildRig(id: string, race: string, look: any, outfitId: string, c
 	end
 	if not wearCreature(rig, creature, "still") then
 		RaceBodies.decorate(rig, race, clean)
-		local okDress, err = pcall(ArmorVisuals.apply, rig, equipmentFor(outfitId), clean)
+		local okDress, err = pcall(dress, rig, equipmentFor(outfitId), clean)
 		if not okDress then
 			warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
 		end
@@ -9322,7 +9463,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Start-up queue: a few rigs per tick, retried while the map's markers stream in
 ---------------------------------------------------------------------------------------------------------------------
-type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string? }
+type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string?, rest: string? }
 
 local function jobs(): { Job }
 	local list: { Job } = {}
@@ -9333,7 +9474,11 @@ local function jobs(): { Job }
 		end })
 	end
 	for _, e in ipairs(reg.extras) do
-		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, needs = e.needs, run = function(cf)
+		local own = e.needs == nil or e.offset[1] ~= 0 or e.offset[3] ~= 0 or Life.planned(e.id)
+		if not own and not e.rest then
+			continue -- daily life is switched off: only its plan knows where they are
+		end
+		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, needs = e.needs, rest = not own and e.rest or nil, run = function(cf)
 			return makeExtra(e, cf)
 		end })
 	end
@@ -9351,7 +9496,10 @@ local function runQueue(list: { Job })
 	local made = 0
 	for _, job in ipairs(list) do
 		local ready = job.needs == nil or reg.marked[job.needs]
-		local cf = ready and standAt(job.id, job.place, job.offset, job.yaw) or nil
+		local cf: CFrame? = nil
+		if ready then
+			cf = if job.rest then restAt(job.rest) else standAt(job.id, job.place, job.offset, job.yaw)
+		end
 		if cf then
 			local inst = job.run(cf)
 			if inst then
@@ -9470,7 +9618,7 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 			local creature = wearCreature(m, def.creature, "fighting")
 			if not creature then
 				pcall(RaceBodies.decorate, m, def.race or "Human", look)
-				pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
+				pcall(dress, m, equipmentFor(def.outfit), look)
 			end
 			m.Name = def.name
 			m:SetAttribute("FoeId", id)
@@ -10434,23 +10582,23 @@ _G.__loreShowDoc = showDoc
 local function notice(n)
 	local k = n.kind
 	if k == "questStarted" then
-		UI.toast("lore_q_" .. n.title, "New quest: " .. n.title, n.objective, "hope", 6)
+		UI.toast("Quest", "New quest: " .. n.title, n.objective, "hope", 6)
 	elseif k == "stage" then
-		UI.toast("lore_s_" .. n.title, n.title .. ": " .. n.heading, n.objective, nil, 6)
+		UI.toast("Quest", n.title .. ": " .. n.heading, n.objective, nil, 6)
 	elseif k == "questDone" then
-		UI.toast("lore_d_" .. n.title, "Quest complete", n.title, "hope", 6)
+		UI.toast("Quest", "Quest complete", n.title, "hope", 6)
 	elseif k == "rep" then
 		local sign = n.delta > 0 and "+" or ""
 		local detail = n.tierChanged and ("You are now " .. n.tierName .. ".") or (sign .. n.delta .. " standing")
-		UI.toast("lore_r_" .. n.name, n.name, detail, n.delta < 0 and "warn" or nil, 4)
+		UI.toast("Standing", n.name, detail, n.delta < 0 and "warn" or nil, 4)
 	elseif k == "sworn" then
-		UI.toast("lore_w_" .. n.name, "Oath sworn", n.name, "hope", 5)
+		UI.toast("Oath", "Oath sworn", n.name, "hope", 5)
 	elseif k == "gold" then
-		UI.toast("lore_gold", (n.amount > 0 and "+" or "") .. n.amount .. " gold", nil, nil, 3)
+		UI.toast("Purse", (n.amount > 0 and "+" or "") .. n.amount .. " gold", nil, nil, 3)
 	elseif k == "packFull" then
-		UI.toast("lore_full", "Your pack is full", tostring(n.count) .. " left behind: make room and ask again.", "warn", 5)
+		UI.toast("Pack", "Your pack is full", tostring(n.count) .. " left behind: make room and ask again.", "warn", 5)
 	elseif k == "text" then
-		UI.toast("lore_t_" .. n.text, n.text, nil, n.ok == false and "warn" or nil, 4)
+		UI.toast("Notice", n.text, nil, n.ok == false and "warn" or nil, 4)
 	end
 end
 
@@ -11017,7 +11165,7 @@ if idleOn then
 				continue
 			end
 			local pose, drop = LOCO.update(r.loco, dt, Life.body(m) or r.root, true, r.opts)
-			drop = Life.pose(m, pose, drop, dt)
+			drop = Life.pose(m, pose, drop, dt, r.loco.phase)
 			for key, joint in pairs(r.joints) do
 				local a = pose[key]
 				local cf = a and ANIM.toJoint(joint, a) or CFrame.identity

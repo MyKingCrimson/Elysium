@@ -1,4 +1,4 @@
-{"about":"Siren's End with the new harbour: spots and walking lanes on the quay and piers. Drawing stage, not in the game. y = the floor the feet stand on; facing = Orientation.Y in degrees (0 looks along -Z); seat = height of the seat top above y (the bollards are 3.2 high: a high perch). Lanes are 4 studs wide; every lane ends on a point of another lane. The dog's places are proposals. This is the open world: the walled city behind the gate is a separate place.","town":"sirens_end","version":3,"width":4,"fits":"the new harbour only (today there is no quay on the sea)","needs":["Siren's End harbour (harbour/install-harbour.lua)","fish stall, two tavern tables with stools and sign, stools by the nets, winch with hoist rope, mooring line, rowing boat with ladder, seat crate on the middle pier","round 2 dressing: second stall, barrels, sacks, wall doors with wooden stair","quay dressing: three fish racks, fish tubs, creels, rope coils, hand cart (nothing stands on a spot or lane)"],"marker":{"name":"sirens_end.quay","x":4664,"y":8,"z":-3500,"set":"last, together with the town"},"spots":[
+{"about":"Siren's End with the new harbour: spots and walking lanes on the quay and piers. Drawing stage, not in the game. y = the floor the feet stand on; facing = Orientation.Y in degrees (0 looks along -Z); seat = height of the seat top above y (the bollards are 3.2 high: a high perch). Lanes are 4 studs wide; every lane ends on a point of another lane. The dog's places are proposals. This is the open world: the walled city behind the gate is a separate place.","town":"sirens_end","version":4,"width":4,"fits":"the new harbour only (today there is no quay on the sea)","needs":["Siren's End harbour (harbour/install-harbour.lua)","fish stall, two tavern tables with stools and sign, stools by the nets, winch with hoist rope, mooring line, rowing boat with ladder, seat crate on the middle pier","round 2 dressing: second stall, barrels, sacks, wall doors with wooden stair","quay dressing: three fish racks, fish tubs, creels, rope coils, hand cart (nothing stands on a spot or lane)"],"marker":{"name":"sirens_end.quay","x":4664,"y":8,"z":-3500,"set":"last, together with the town"},"spots":[
 {"id":"table_1","x":4674,"y":8,"z":-3330.2,"facing":180,"seat":2},
 {"id":"table_2","x":4674,"y":8,"z":-3323.8,"facing":0,"seat":2},
 {"id":"table_3","x":4674,"y":8,"z":-3306.2,"facing":180,"seat":2},
@@ -23,7 +23,7 @@
 {"id":"store_door","x":4633.9,"y":8,"z":-3572,"facing":90},
 {"id":"slip_door","x":4651.4,"y":8,"z":-3243.4,"facing":90},
 {"id":"fish_load","x":4722,"y":8,"z":-3503,"facing":270},
-{"id":"fish_unload","x":4654,"y":8,"z":-3522,"facing":90},
+{"id":"fish_unload","x":4661.5,"y":8,"z":-3522,"facing":90},
 {"id":"barrel_stack_1","x":4641.5,"y":8,"z":-3465,"facing":0},
 {"id":"barrel_stack_2","x":4647.5,"y":8,"z":-3465,"facing":0},
 {"id":"stair_door","x":4633.2,"y":8,"z":-3450,"facing":270}],"lanes":[
@@ -38,7 +38,7 @@
 {"id":"lane_table_3","points":[[4674,8,-3306],[4669,8,-3306]]},
 {"id":"lane_nets_2","points":[[4650,8,-3607],[4652,8,-3605]]},
 {"id":"lane_bollard_1","points":[[4675,8,-3552],[4669,8,-3558],[4668,8,-3564],[4663,8,-3570],[4662,8,-3576],[4653,8,-3585],[4647,8,-3590]]},
-{"id":"lane_bollard_2","points":[[4679,8,-3528],[4665,8,-3528],[4655,8,-3528]]},
+{"id":"lane_bollard_2","points":[[4679,8,-3528],[4671,8,-3528],[4655,8,-3528]]},
 {"id":"lane_crane","points":[[4664,8,-3548],[4653,8,-3538]]},
 {"id":"lane_pier_boat","points":[[4771,8,-3505],[4772,8,-3501]]},
 {"id":"lane_pier_seat","points":[[4902,8,-3494],[4902,8,-3500]]},
@@ -52,7 +52,7 @@
 {"id":"lane_door_3","points":[[4661,8,-3300],[4662,8,-3298]]},
 {"id":"lane_store_door","points":[[4634,8,-3572],[4637,8,-3572]]},
 {"id":"lane_fish_load","points":[[4722,8,-3503],[4711,8,-3503],[4711,8,-3498]]},
-{"id":"lane_fish_unload","points":[[4654,8,-3522],[4665,8,-3522],[4665,8,-3528]]},
+{"id":"lane_fish_unload","points":[[4661.5,8,-3522],[4673,8,-3522],[4671,8,-3528]]},
 {"id":"lane_barrel_stack_1","points":[[4642,8,-3465],[4642,8,-3450]]},
 {"id":"lane_barrel_stack_2","points":[[4648,8,-3465],[4642,8,-3465]]}],"smoke":[],"animals":[
 {"id":"sirens_end_dog","model":"Dog","does":"graze","speed":4,"wait":[25,90],"hours":[6,21],"places":[{"x":4668,"y":8,"z":-3470,"facing":140},{"x":4650,"y":8,"z":-3535,"facing":60},{"x":4679,"y":8,"z":-3322,"facing":220},{"x":4676,"y":8,"z":-3512,"facing":300}]}],"tags":{}}

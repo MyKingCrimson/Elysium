@@ -1,0 +1,103 @@
+"""Runs install/install_harbour_people.lua over the place as it was left on Dec 23 2026 (the installers and repairs that ran there,
+in their order), with daily life off and on, and checks who stands where once the harbour's marker is set.
+
+Usage: python3 roblox/lore/offline-tests/harbour_test.py <luau binary> <folder studio-turn-people>
+"""
+import pathlib
+import re
+import subprocess
+import sys
+import tempfile
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+turn = pathlib.Path(sys.argv[2])
+stub = re.search(r"STUB = r'''(.*?)'''", (ROOT / "lore/offline-tests/install_test.py").read_text(), re.S).group(1)
+stub += r'''
+Vector3 = { new = function(x, y, z) return { x, y, z } end }
+function Node:FindFirstChildOfClass() return nil end
+Node.__index = function(t, k)
+	if Node[k] ~= nil then return Node[k] end
+	for _, c in ipairs(rawget(t, "kids")) do if c.Name == k then return c end end
+	return nil
+end
+'''
+run = lambda text: f"do local function run()\n{text}\nend run() end\n"
+piece = lambda name: run((turn / name).read_text())
+new = (ROOT / "install/install_harbour_people.lua").read_text()
+quote = lambda t: "[====[\n" + t + "]====]"
+FILES = {"NpcWorld": "NpcWorld.lua", "NpcService": "server/NpcService.lua", "LifeService": "server/LifeService.lua", "LoreClient": "client/LoreClient.client.lua",
+         **{n: f"shared/{n}.lua" for n in ("LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow")}}
+check = "local WANT = {" + ", ".join(f"{n} = {quote((ROOT / 'lore' / f).read_text())}" for n, f in FILES.items()) + "}\n" + r'''
+local SS, SSS = game:GetService("ServerStorage"), game:GetService("ServerScriptService")
+local function holds(name)
+	for _, at in ipairs({ RS:FindFirstChild("Lore"), SS:FindFirstChild("Lore"), SSS, game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts") }) do
+		local s = at:FindFirstChild(name)
+		if s then return s end
+	end
+	error("no " .. name)
+end
+local function same(asleep)
+	for name, text in pairs(WANT) do
+		if not (asleep and (name == "LifeData" or name == "LifeActs")) then assert(holds(name).Source == text, name .. " is not the repo's") end
+	end
+	assert((string.find(holds("LifeData").Source, "return { towns = {}", 1, true) ~= nil) == asleep, "LifeData sleep")
+	assert((string.find(holds("LifeActs").Source, "return acts", 1, true) == nil) == asleep, "LifeActs sleep")
+end
+local function reported(what) assert(string.find(SS:FindFirstChild("HarbourPeopleReport").Value, what, 1, true), SS:FindFirstChild("HarbourPeopleReport").Value) end
+'''
+service = (ROOT / "lore/server/NpcService.lua").read_text()
+rest = service[service.index("-- Where townsfolk stand while daily life is switched off."):service.index("---", service.index("local function restAt"))]
+queue = service[service.index("type Job ="):service.index("-- Quest fights") - 118]
+life = (ROOT / "lore/server/LifeService.lua").read_text()
+life = life[life.index("-- Does somebody have a day to walk"):life.index("function S.start(")]
+world = r'''
+local function mod(name) return assert(loadstring_(name)) end
+for _, asleep in ipairs({ true, false }) do
+	local Data, Maps, S = { towns = {} }, LIFEMAPS(), {}
+	if not asleep then Data = { towns = { sirens_end = { people = setmetatable({}, { __index = function() return true end }) } } } end
+	local CFrame = { new = function(x, y, z) return setmetatable({ Position = { x, y, z }, Rotation = setmetatable({}, { __add = function(_, p) return { rest = p } end }) }, { __mul = function(a) return a end }) end, Angles = function() end }
+''' + life + r'''
+	local Life, built, came, rested = S, {}, {}, {}
+	local reg = { spawnOrder = {}, objectOrder = {}, extras = EXTRAS, marked = { ["sirens_end.quay"] = true }, places = setmetatable({}, { __index = function() return { anchors = {} } end }) }
+	local CFG = { SpawnPerTick = 1000, RetryAnchorTimes = 0 }
+	local function groundAt(p) return p end
+	local function standAt(id) return {} end
+	local function makeExtra(e, cf) came[e.id] = true rested[e.id] = cf.rest return {} end
+	local function makeSpawn() end
+	local function makeObject() end
+''' + rest + queue + r'''
+	runQueue(jobs())
+	local n, seen = 0, {}
+	for _, e in ipairs(EXTRAS) do
+		if e.needs == "sirens_end.quay" and came[e.id] then
+			n += 1
+			if asleep then
+				local key = table.concat(rested[e.id], " ")
+				assert(not seen[key], "two people on one spot: " .. e.id)
+				seen[key] = true
+			else
+				assert(rested[e.id] == nil, e.id)
+			end
+		end
+	end
+	assert(n == (asleep and 10 or 11), "harbour people: " .. n)
+	assert(came.hh_villager_1 and not came.hh_stall, "others")
+end
+'''
+world = world.replace("local function mod(name) return assert(loadstring_(name)) end\n", "")
+extras = (ROOT / "lore/NpcWorld.lua").read_text()
+extras = extras[extras.index("local FREED ="):extras.index("\n}\n", extras.index("local extras: ")) + 3]
+maps = (ROOT / "lore/shared/LifeMaps.lua").read_text()
+text = stub + piece("6-install_lore.lua") + piece("7-life_switch.lua") + "".join(piece(n) for n in ("10-npc_ring.lua", "12-notice_labels.lua", "13-village_spots.lua")) + check
+text += run(new) + 'reported("LifeShow written") reported("daily life is off") same(true)\n' + run(new) + 'reported("LifeShow already in") same(true)\n'
+text += run((turn / "7-life_switch.lua").read_text().replace("local ON = false", "local ON = true")) + "same(false)\n" + run(new) + 'reported("daily life is on") same(false)\n'
+text += 'holds("LifeShow").Source ..= " " holds("NpcWorld").Source = "old"\n' + run(new) + 'reported("STOPPED: LifeShow") reported("nothing was changed") assert(holds("NpcWorld").Source == "old")\nprint("HARBOUR INSTALL OK")'
+stand = "type Extra = any\nlocal LIFEMAPS = function()\n" + maps + "\nend\n" + extras.replace("local extras: { Extra }", "local EXTRAS: any") + world + '\nprint("HARBOUR PEOPLE OK")'
+bad = 0
+for one in (text, stand):
+    with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f:
+        f.write(one)
+    done = subprocess.run([sys.argv[1], f.name], capture_output=True, text=True)
+    print("\n".join((done.stdout + done.stderr).splitlines()[-3:]))
+    bad |= done.returncode
+sys.exit(bad)

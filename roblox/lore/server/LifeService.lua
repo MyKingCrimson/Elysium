@@ -4,7 +4,7 @@
 --   from the shared clock (ReplicatedStorage.Lore.LifePath) and draws the walking (LifeShow); no positions are sent for that.
 -- Dependencies: ReplicatedStorage.Lore (LifePath, LifeData, LifeMaps, LoreUiConfig), WorldTime, WeatherData. NpcService builds the people.
 -- Public API: start(hooks), tick() (NpcService calls it once a second): hooks = { marked = fn(placeId) -> boolean, rig = fn(npcId) -> Model? }; hold(model, on): a talk
---   keeps somebody where they are. Tag LifeMover + attribute LifeId: a wagon or animal of the map that follows a plan.
+--   keeps somebody where they are; planned(id): has a day plan; spot("town/spot") -> CFrame?. Tag LifeMover + attribute LifeId: a wagon or animal of the map that follows a plan.
 --   Attributes it sets: rig LifeId, LifeHoldFrom, LifeHoldTo; ReplicatedStorage Life_<town>, LifeRainFrom, LifeRainTo.
 
 local Players = game:GetService("Players")
@@ -154,6 +154,27 @@ function S.hold(model: Model, on: boolean)
 		model:SetAttribute("LifeHoldTo", now)
 		placed[model] = nil
 	end
+end
+
+-- Does somebody have a day to walk (LifeData), in a town that is awake or still waits for its marker?
+function S.planned(id: string): boolean
+	for _, def in pairs(Data.towns) do
+		if def.people[id] then
+			return true
+		end
+	end
+	return false
+end
+
+-- A spot of LifeMaps by "town/spot", on its floor and turned as the map says.
+function S.spot(name: string): CFrame?
+	local town, id = string.match(name, "^([%w_]+)/([%w_]+)$")
+	for _, s in ipairs(town and Maps[town] and Maps[town].spots or {}) do
+		if s.id == id then
+			return CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, math.rad(s.yaw or 0), 0)
+		end
+	end
+	return nil
 end
 
 function S.start(h: Hooks)

@@ -1,7 +1,7 @@
 """The people without a name: Hearthholm, Sedgecombe (the Riverside hamlet), Astorre, Brewham, Vessina, Siren's End and the road between, dressed like the named ones beside them.
 
 Purpose: a milkmaid, a neighbour with a basket, a farmhand, a fisher (Hearthholm); one cap and one apron that everybody in Sedgecombe wears;
-a market woman, a dwarf of the terraces, a student (Astorre); brewers and coopers, wine sellers and the vampires of the dusk, net menders and a skeleton captain. PROPS are what they hold, for pictures.
+a market woman, a dwarf of the terraces, a student (Astorre); brewers and coopers, wine sellers and the vampires of the dusk, net menders and a skeleton captain, the poor family of the fishing bay. PROPS are what they hold, for pictures.
 Quest rule for Sedgecombe: they are alike, neat and content. Nothing on them says why.
 Dependencies: sculpt.py, forge.py, npc_gear.py, npc_road.py, npc_waystations.py. Public API: ITEMS, UNIT_OF, MAP_SIZE, WORKSHOP, PROPS.
 """
@@ -885,7 +885,103 @@ def bunch():
     return _prop([berries, leaf, _rod("Stem", (-0.36, 0, 0.3), (-0.72, 0.03, 0.4), 0.032, "Cloth#7A5A34~s1", "Timber", 5)])
 
 
-ITEMS = {"NpcDairyScarf": dairy_scarf, "NpcDairySkirt": dairy_skirt, "NpcNeighbour": neighbour, "NpcNeighbourSkirt": neighbour_skirt, "NpcFarmhandHat": farmhand_hat, "NpcFarmhandBelt": farmhand_belt,
+# --------------------------------------------------------------------------
+# The fishing bay below the golden road: one poor family. Undyed wool, old sail and mended net; what they share is
+# the string of floats, orange and cream like those in their nets
+# --------------------------------------------------------------------------
+FLOATS = ("Bone#D8662E~r1.3~h0.2", "Bone#EFE2C0~r1.5~h0.2")
+SAIL, SAIL_SEAM, SAIL_RUST, SAIL_WHITE = "Cloth#B9AB8C~s1.8", "Cloth#7C6E54~s2.2", "Cloth#8E4630~s1.8", "Cloth#DDD2B6~s1.8"
+TWINE, TARRED = "Cloth#9C8356~s2.4", "Cloth#5E4A34~s2.4"
+
+
+def _float(name: str, at, which: int, size: float = 0.11, rot=(0, 90, 0)) -> list:
+    k = size / 0.11
+    return S.turned(name, "Bone", [(0, 0.13 * k), (0.07 * k, 0.1 * k), (0.11 * k, 0), (0.07 * k, -0.1 * k), (0, -0.13 * k)], 8, at=at, rot=rot, fine_family=FLOATS[which % 2])
+
+
+def bay_cord():
+    """Three worn floats on tarred twine round the neck: everybody in the bay has one."""
+    line = [(0, 0.44, 0.86), (0.36, 0.34, 0.88), (0.44, 0, 0.88), (0.38, -0.42, 0.86), (0.31, -0.6, 0.66), (0.14, -0.63, 0.38), (0, -0.64, 0.31)]
+    line += [(-x, y, z) for x, y, z in line[-2::-1]]
+    cord = S.bar("Cord", "Cloth", line, [(0.022, 0.022)] * len(line), segs=5, fine_family=TARRED)
+    return _on("UpperTorso", [cord, _float("Float0", (-0.19, -0.7, 0.4), 1, 0.1, (0, 60, 0)), _float("Float1", (0, -0.72, 0.28), 0, 0.13), _float("Float2", (0.19, -0.7, 0.4), 1, 0.1, (0, 120, 0))])
+
+
+def bay_scarf():
+    """A square of old sail over the hair, its hem oversewn in orange."""
+    return _on("Head", _kerchief([SAIL_WHITE, "Cloth#C8683A~s1.6"], lambda u, v: (np.abs(u - 0.93) < 0.022).astype(int)))
+
+
+def bay_shawl():
+    """Knitted on netting needles from the wool that was left: wide meshes, one end row in another colour, a pin of whale bone."""
+    knots = lambda u, v: np.minimum(np.abs((v * 26 + u * 7) % 1 - 0.5), np.abs((v * 26 - u * 7) % 1 - 0.5)) < 0.09
+    hem = lambda u: u > 0.9
+    ragged = lambda u, v: 0.03 * np.sin(v * 160)
+    shawl = _cape("Shawl", ["Cloth#CFC4AC~s2.4~h1.2", "Cloth#9A8C74~s2.4~h1.2", "Cloth#C8683A~s2~h1"], -0.3, -0.86, 0.02, lambda u, v: np.where(hem(u + ragged(u, v)), 2, np.where(knots(u, v), 1, 0)), lambda u, v: 0.018 * ~knots(u, v), 1.24, 6)
+    pin = [_rod("Pin", (-0.24, -0.76, 0.5), (0.26, -0.78, 0.38), 0.028, "Bone#EFE6D0~r0.8~h0.2", "Bone", 6), S.turned("PinHead", "Bone", [(0, 0.06), (0.06, 0), (0, -0.06)], 7, at=(-0.27, -0.76, 0.51), fine_family="Bone#EFE6D0~r0.8~h0.2")]
+    return _on("UpperTorso", [shawl, pin])
+
+
+def bay_skirt():
+    """Cut from an old sail: its wide seams still run down it, three patches from other sails, a hem that has stood in the sea."""
+    patches = ((0.52, 0.56, 0.05, 0.14, 2), (0.42, 0.8, 0.04, 0.1, 3), (0.9, 0.6, 0.05, 0.13, 3), (0.14, 0.74, 0.045, 0.11, 2))
+
+    def paint(u, v):
+        out = np.where(np.abs((v * 9) % 1 - 0.5) > 0.47, 1, 0)
+        for x, y, a, b, k in patches:
+            d = np.maximum(np.abs(v - x) / a, np.abs(u - y) / b)
+            out = np.where(d < 1, np.where((d > 0.8) & (d < 0.9), 1, k), out)
+        return np.where(u > 0.93 + 0.02 * np.sin(v * 41), 1, out)
+    skirt = _skirt("Skirt", WAIST, (1.26, 1.08), 2.5, 7, [SAIL, SAIL_SEAM, SAIL_RUST, SAIL_WHITE], paint, lambda u, v: 0.012 * (paint(u, v) >= 2), train=0.04)
+    return _on("LowerTorso", [skirt, _rope_belt(WAISTBAND)])
+
+
+def _rope_belt(hips) -> list:
+    wide, front, back = hips
+    turns = [S.loop(f"Rope{i}", "Cloth", lambda u, i=i: (*_hug(u, wide + 0.02, front + 0.02, back + 0.02), 0.15 - 0.09 * i + 0.015 * np.sin(2 * np.pi * u)), (0.045, 0.045), 24, 5, side=(0, 0, 1), relief=lambda u, v: 0.012 * np.sin(2 * np.pi * (2 * v + 44 * u)), families=[TWINE]) for i in range(2)]
+    y = -front - 0.09
+    ends = [_rod("End0", (0.3, y, 0.1), (0.36, y - 0.02, -0.38), 0.036, TWINE, "Cloth", 5), _rod("End1", (0.24, y, 0.1), (0.17, y - 0.02, -0.26), 0.036, TWINE, "Cloth", 5)]
+    knot = S.turned("Knot", "Cloth", [(0, 0.09), (0.09, 0.05), (0.09, -0.05), (0, -0.09)], 8, at=(0.27, y, 0.1), rot=(0, 90, 0), fine_family=TWINE)
+    return [turns, ends, knot, _float("EndFloat", (0.365, y - 0.03, -0.46), 0, 0.1, (0, 0, 0))]
+
+
+def bay_belt():
+    """Rope twice round instead of a belt; a netting needle of bone and a rag for the hands."""
+    needle = [_box("Needle", "Bone", (0.09, 0.03, 0.56), (-0.6, -0.74, -0.06), "Bone#E2D6BA~r1~h0.2", (0, 8, 0))]
+    rag = S.bar("Rag", "Cloth", [(-0.92, -0.5, 0.12), (-0.98, -0.52, -0.2), (-1.0, -0.5, -0.62)], [(0.09, 0.04), (0.17, 0.05), (0.2, 0.03)], side=(0.5, 0.86, 0), square=3, fine_family=SAIL_WHITE)
+    return _on("LowerTorso", [_rope_belt((1.06, 0.6, 0.59)), needle, rag])
+
+
+def haul_rope():
+    """Four studs of laid rope along y; the game stretches it from one pair of hands to the next."""
+    return _prop(S.bar("Rope", "Cloth", [(0, -2 + 0.5 * i, 0) for i in range(9)], [(0.062, 0.062)] * 9, segs=6, fine_family=TWINE))
+
+
+def haul_net():
+    """The full net coming up the sand: a heavy bag of mesh with the catch shining through it, floats along the mouth, two ropes to one knot.
+    The knot is at (0, 0, 0), the net lies in front of it (-y) on the ground 0.5 below."""
+    floor = -0.5
+
+    def bag(u, v, out=0.0):
+        a, y = 2 * np.pi * v, -1.2 - 4.2 * u
+        r = np.interp(u, (0, 0.12, 0.4, 0.75, 1), (0.95, 1.35, 1.75, 1.5, 0.12)) * (1 + 0.05 * np.sin(3 * a + 7 * u)) + out
+        z = np.sin(a) * r * 0.62
+        return np.cos(a) * r, y, floor + 0.02 + np.maximum(z + 0.42 * r * 0.62, 0) + 0.0 * u
+    shine = lambda u, v: np.sin(v * 90 + 5 * np.sin(u * 23)) * np.sin(u * 48 + 3 * np.sin(v * 31))
+    fish = S.skin("Catch", "Cloth", bag, (0, 0.12, 0.3, 0.5, 0.75, 1), np.linspace(0, 1, 15), 0.03, lambda u, v: 0.05 * shine(u, v), ["Bone#8FA3AC~r0.5~h0.2", "Bone#D5DFE0~r0.45~h0.2", "Bone#566A76~r0.6~h0.2"], lambda u, v: np.where(shine(u, v) > 0.35, 1, np.where(shine(u, v) < -0.45, 2, 0)), fine=(160, 240))
+    cords = []
+    for way in (-1, 1):
+        for k in range(9):
+            pts = [tuple(float(c) for c in bag(t, (0.0 + (k + way * 3.2 * t) / 9) % 1, 0.05)) for t in np.linspace(0, 1, 8)]
+            cords.append(S.bar(f"Mesh{way}{k}", "Cloth", pts, [(0.026, 0.026)] * 8, segs=3, fine_family=TWINE))
+    mouth = [tuple(float(c) for c in bag(0.02, v, 0.06)) for v in np.linspace(0, 1, 15)]
+    ropes = [S.bar("Mouth", "Cloth", mouth, [(0.05, 0.05)] * 15, segs=5, fine_family=TARRED)] + [S.bar(f"Lead{s}", "Cloth", [(1.0 * s, -1.25, -0.2), (0.5 * s, -0.6, -0.12), (0, 0, 0)], [(0.05, 0.05)] * 3, segs=5, fine_family=TWINE) for s in (-1, 1)]
+    floats = [_float(f"Float{i}", mouth[j], i, 0.17, (0, 90, 0)) for i, j in enumerate((0, 2, 4, 6, 7))]
+    return _prop([fish, cords, ropes, floats, S.turned("Knot", "Cloth", [(0, 0.1), (0.1, 0.05), (0.1, -0.05), (0, -0.1)], 8, rot=(90, 0, 0), fine_family=TWINE)])
+
+
+ITEMS = {"NpcBayCord": bay_cord, "NpcBayScarf": bay_scarf, "NpcBay": bay_shawl, "NpcBaySkirt": bay_skirt, "NpcBayBelt": bay_belt,
+         "NpcDairyScarf": dairy_scarf, "NpcDairySkirt": dairy_skirt, "NpcNeighbour": neighbour, "NpcNeighbourSkirt": neighbour_skirt, "NpcFarmhandHat": farmhand_hat, "NpcFarmhandBelt": farmhand_belt,
          "NpcFisherCap": fisher_cap, "NpcFisherBelt": fisher_belt, "NpcSameCap": same_cap, "NpcSameApron": same_apron, "NpcMarketScarf": market_scarf, "NpcMarketSkirt": market_skirt,
          "NpcTerrace": terrace, "NpcTerraceBelt": terrace_belt, "NpcStudent": student, "NpcStudentBelt": student_belt,
          "NpcCooper": cooper, "NpcHaldorGlove": closed_glove, "NpcCooperApron": cooper_apron, "NpcHopHat": hop_hat, "NpcHopSkirt": hop_skirt, "NpcBuyerSkirt": buyer_skirt, "NpcMaltCap": malt_cap, "NpcMaltApron": malt_apron, "NpcDrinkerHat": drinker_hat,
@@ -894,7 +990,7 @@ ITEMS = {"NpcDairyScarf": dairy_scarf, "NpcDairySkirt": dairy_skirt, "NpcNeighbo
          "NpcShepherd": shepherd, "NpcShepherdScarf": shepherd_hood, "NpcShepherdBelt": shepherd_belt,
          "NpcCaptainSkull": captain_skull, "NpcCaptainHat": captain_hat, "NpcCaptain": captain_coat, "NpcCaptainPad": captain_shoulder, "NpcCaptainCuff": captain_cuff, "NpcCaptainHand": captain_hand, "NpcCaptainSkirt": captain_skirts,
          "NpcDrinker": drinker_vest, "NpcSummerSkirt": summer_skirt, "NpcOilskin": oilskin, "NpcOilskinSkirt": oilskin_skirt, "NpcGuardHat": guard_hat, "NpcGuard": guard, "NpcSlip": slip_harness}
-PROPS = {"PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
+PROPS = {"PropHaulRope": haul_rope, "PropHaulNet": haul_net, "PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
 UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat", "Skull")) else "UpperArm" if n.endswith("Pad") else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith(("Hand", "Glove")) else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}

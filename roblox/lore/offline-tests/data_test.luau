@@ -13,6 +13,15 @@ for _, e in ipairs(reg.extras) do known[e.id] = true end
 for id in pairs(require(ROOT:WaitForChild("LifeData")).standing) do
 	if not known[id] then table.insert(problems, "LifeData.standing: nobody is called " .. id) end
 end
+local maps = require(ROOT:WaitForChild("LifeMaps"))
+for _, e in ipairs(reg.extras) do
+	if e.rest then
+		local town, id = string.match(e.rest, "^([%w_]+)/([%w_]+)$")
+		local found = false
+		for _, spot in ipairs(maps[town] and maps[town].spots or {}) do found = found or spot.id == id end
+		if not found then table.insert(problems, e.id .. ".rest: LifeMaps has no " .. e.rest) end
+	end
+end
 local n = 0
 for _ in pairs(reg.quests) do n += 1 end
 print(("quests %d, spawns %d, extras %d, objects %d, scenes %d, foes %d, rules %d, factions %d, feuds %d"):format(

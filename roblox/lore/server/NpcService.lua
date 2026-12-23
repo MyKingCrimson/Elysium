@@ -176,6 +176,11 @@ local function standAt(id: string, placeId: string, offset: { number }, yaw: num
 	return CFrame.new(pos + Vector3.new(0, offset[2], 0)) * CFrame.Angles(0, math.rad(yaw or 0), 0)
 end
 
+-- Where townsfolk stand while daily life is switched off.
+local function restAt(name: string): CFrame?
+	local cf = Life.spot(name)
+	return cf and cf.Rotation + groundAt(cf.Position, true) or nil
+end
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Building a dressed rig
@@ -431,7 +436,7 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Start-up queue: a few rigs per tick, retried while the map's markers stream in
 ---------------------------------------------------------------------------------------------------------------------
-type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string? }
+type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string?, rest: string? }
 
 local function jobs(): { Job }
 	local list: { Job } = {}
@@ -442,7 +447,11 @@ local function jobs(): { Job }
 		end })
 	end
 	for _, e in ipairs(reg.extras) do
-		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, needs = e.needs, run = function(cf)
+		local own = e.needs == nil or e.offset[1] ~= 0 or e.offset[3] ~= 0 or Life.planned(e.id)
+		if not own and not e.rest then
+			continue -- daily life is switched off: only its plan knows where they are
+		end
+		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, needs = e.needs, rest = not own and e.rest or nil, run = function(cf)
 			return makeExtra(e, cf)
 		end })
 	end
@@ -460,7 +469,10 @@ local function runQueue(list: { Job })
 	local made = 0
 	for _, job in ipairs(list) do
 		local ready = job.needs == nil or reg.marked[job.needs]
-		local cf = ready and standAt(job.id, job.place, job.offset, job.yaw) or nil
+		local cf: CFrame? = nil
+		if ready then
+			cf = if job.rest then restAt(job.rest) else standAt(job.id, job.place, job.offset, job.yaw)
+		end
 		if cf then
 			local inst = job.run(cf)
 			if inst then
