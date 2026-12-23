@@ -72,7 +72,7 @@ def comb(name, back, height, wide, tone, n=2.6, size=(0.70, 0.72, 0.71), foot=0.
 
 def crimson_helm():
     """One casting from crown to chin: a sharp ridge over the skull, folds sweeping back from it, two drops for eyes."""
-    rows = [(-0.62, 0.655, 0.67), (-0.40, 0.70, 0.72), (-0.05, 0.715, 0.735), (0.32, 0.705, 0.725), (0.60, 0.60, 0.62), (0.79, 0.34, 0.36), (0.85, 0.02, 0.02)]
+    rows = [(-0.62, 0.655, 0.67), (-0.40, 0.70, 0.72), (-0.05, 0.715, 0.735), (0.32, 0.705, 0.725), (0.60, 0.60, 0.62), (0.79, 0.34, 0.36), (0.85, 0.003, 0.003)]
 
     def skin(c):
         th, z = heading(c), c.P[..., 2]
@@ -236,7 +236,7 @@ def mithral_torso():
     parts.append(disc("GemRim", (0, -0.72, -0.50), (0, -1, 0), 0.115, [(1, -0.05), (0.95, 0.03), (0.7, 0.04), (0, 0.01)], MI_WIRE, 8, edge=lambda a: 1 + 0.35 * np.abs(np.cos(np.radians(a))) ** 6))
     parts.append(disc("Gem", (0, -0.735, -0.50), (0, -1, 0), 0.078, [(1, 0.0), (0.7, 0.045), (0, 0.06)], GEM, 8, edge=lambda a: 1 + 0.35 * np.abs(np.cos(np.radians(a))) ** 6))
     # a seed pouch of sage cloth, tied with the same wire
-    parts.append(limb("SeedPouch", [(-1.06, 0.03, 0.02), (-1.03, 0.15, 0.10), (-0.88, 0.17, 0.12), (-0.74, 0.07, 0.06), (-0.66, 0.11, 0.09), (-0.655, 0.02, 0.02)], FULL, 2.4, at=(-0.62, -0.80), us=9, vs=6, tone=SAGE, rims="", relief=lambda c: 0.012 * np.cos(c.u * 2 * math.pi * 7) * smooth(0.0, 0.2, c.y)))
+    parts.append(limb("SeedPouch", [(-1.06, 0.03, 0.02), (-1.03, 0.15, 0.10), (-0.88, 0.17, 0.12), (-0.74, 0.07, 0.06), (-0.66, 0.11, 0.09), (-0.655, 0.003, 0.003)], FULL, 2.4, at=(-0.62, -0.80), us=9, vs=6, tone=SAGE, rims="", relief=lambda c: 0.012 * np.cos(c.u * 2 * math.pi * 7) * smooth(0.0, 0.2, c.y)))
     parts.append(limb("PouchTie", [(-0.765, 0.08, 0.07), (-0.72, 0.08, 0.07)], FULL, 2.4, at=(-0.62, -0.80), us=9, vs=2, tone=MI_WIRE, rims="bt", thick=0.02))
     return parts
 

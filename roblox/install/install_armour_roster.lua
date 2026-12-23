@@ -1416,8 +1416,8 @@ end
 
 -- Female cuts that are open caps or diadems: hair and ears stay in sight. A helmet that hides the hair but
 -- not the ears says openCap = true on the item instead.
--- "all" = a diadem, every hair shows; "cap" = a real cap, only the hair below its brow band shows. The hair system reads which
--- from the character's attribute HAIR_CAP; until it knows caps, hair under a "cap" stays hidden as under a helmet.
+-- "all" = a diadem, every hair shows; "cap" = a real cap, only the hair below its brow band shows. The hair system trims
+-- by the character's attribute HAIR_CAP (its add-on install_haircaps.lua goes in right after the armour roster).
 local HAIR_CAP = "ElysiumHairCap"
 local OPEN_CAP = { SteelLady = "all", CrimsonSteelLady = "all", CopperLady = "cap", IronLady = "cap", ColdIronLady = "cap", MithralLady = "cap", AdamantineLady = "cap",
 	SilverLady = "cap", GoldLady = "cap", PlatinumLady = "cap", ObsidianLady = "cap" }
@@ -1437,7 +1437,7 @@ hunk("ArmorVisuals", 2, [==[	if look and type(look.hideHair) == "boolean" then r
 	return helm.hidesHair == true
 end
 ]==], [==[	if look and type(look.hideHair) == "boolean" then return look.hideHair end
-	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""] == "all")
+	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""])
 end
 
 -- "all", "cap" or nil: how much hair the worn headgear leaves in sight on this body.

@@ -185,7 +185,7 @@ def bracer():
 
 
 def glove():
-    return [M.fist(STRAP), limb("Glove", [(-0.186, 0.01, 0.01), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.508, 0.508), (0.19, 0.504, 0.504)], FULL, 40, us=BOX, vs=5, tone=STRAP, rims="", relief=lambda c: 0.5 * A.fingers(c)),
+    return [M.fist(STRAP), limb("Glove", [(-0.186, 0.003, 0.003), (-0.182, 0.512, 0.512), (-0.12, 0.512, 0.512), (0.10, 0.508, 0.508), (0.19, 0.504, 0.504)], FULL, 40, us=BOX, vs=5, tone=STRAP, rims="", relief=lambda c: 0.5 * A.fingers(c)),
             block("Back", [(-0.15, 0.525, 0.34, 0.34), (-0.11, 0.550, 0.37, 0.37), (0.12, 0.550, 0.37, 0.37)], KEY, cut=0.05, span=(35, 145), thick=0.035, relief=lambda c: C.ground(c, 0.03, 0.012))]
 
 

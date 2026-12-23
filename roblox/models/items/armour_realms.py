@@ -577,7 +577,7 @@ def feather_wing(name, s, at, count=5, long=0.70, tone=AE_BRONZE):
 def aesir_helm():
     """The winged helm: bronze goggles of a brow, a nose guard, mail falling to the neck."""
     parts = [limb("Skull", [(0.10, 0.70, 0.72), (0.40, 0.70, 0.72), (0.64, 0.58, 0.60), (0.80, 0.32, 0.34), (0.86, 0.004, 0.004)], FULL, 2.6, us=15, vs=5, tone=AE_STEEL, rims="b", thick=0.045, relief=lambda c: 0.008 * noise(c.x, c.y, 6, 3))]
-    rows = [(0.12, 0.72, 0.74), (0.40, 0.722, 0.742), (0.64, 0.602, 0.622), (0.80, 0.342, 0.362), (0.875, 0.02, 0.02)]
+    rows = [(0.12, 0.72, 0.74), (0.40, 0.722, 0.742), (0.64, 0.602, 0.622), (0.80, 0.342, 0.362), (0.875, 0.003, 0.003)]
     parts += [limb(f"Strap{t}", rows, (t - 13, t + 13), 2.6, us=5, vs=5, tone=AE_BRONZE, rims="lr", thick=0.045, relief=lambda c: border(c, 0.022, 0.012, 0.008, "lr")[0] - 0.014 * runes(c, 0.16, 0.13, 1), layers=lambda c, h: [(runes(c, 0.16, 0.13, 1), A.BLACK)]) for t in (0, 90, 180, 270)]
     band = lambda c: runes(c, 0.035, 0.10, 6)
     parts += [limb("Brow", [(0.10, 0.725, 0.75), (0.16, 0.745, 0.77), (0.24, 0.745, 0.77), (0.29, 0.725, 0.75)], FULL, 2.6, us=17, vs=4, tone=AE_BRONZE, rims="bt", thick=0.045, relief=lambda c: 0.012 * smooth(0.028, 0.022, np.minimum(c.eb, c.et)) - 0.014 * band(c), layers=lambda c, h: [(band(c), A.BLACK)])]
@@ -660,7 +660,7 @@ def gladiator_torso():
         return front * (chest + belly) + (~front) * (0.030 * smooth(0.40, 0.0, np.abs(x - 0.40)) * smooth(-0.3, 0.2, z)) + border(c, 0.045, 0.026, 0.014, "bt")[0]
     parts = G.robe(GLADIATOR, G.folds(14, 0.04)) + [G.shell(GD_BRONZE, muscles, trim(GOLDEN, "bt", 0.045), keel=0.0)]
     for s in (-1, 1):
-        parts.append(ribbon(f"Cross{s}", [(s * 0.66, 0.40, 0.88), (s * 0.68, -0.10, 0.90), (s * 0.64, -0.60, 0.76), (s * 0.38, -0.765, 0.46), (0, -0.79, 0.14), (-s * 0.44, -0.755, -0.26), (-s * 0.80, -0.62, -0.54)], 0.15, GD_LEATHER, across=(0.72, 0, s * 0.70), us=11, vs=2, thick=0.035, rims="bt", flip=s > 0, relief=lambda c: groove(c.eb - 0.02, 0.008, 0.006) + groove(c.et - 0.02, 0.008, 0.006) + rivets((c.x % 0.22) - 0.11, c.y - c.height / 2, [(0, 0)], 0.026, 0.018), layers=lambda c, h: [(np.hypot((c.x % 0.22) - 0.11, c.y - c.height / 2) < 0.028, GOLDEN)]))
+        parts.append(ribbon(f"Cross{s}", [(s * 0.66, 0.40, 0.88), (s * 0.68, -0.10, 0.90), (s * 0.64, -0.60, 0.76), (s * 0.38, -0.765, 0.46), (0, -0.79, 0.14), (-s * 0.44, -0.755, -0.26), (-s * 0.80, -0.62, -0.54)], 0.15, GD_LEATHER, across=(0.72, 0, s * 0.70), us=11, vs=2, thick=0.035, rims="bt", flip=True, relief=lambda c: groove(c.eb - 0.02, 0.008, 0.006) + groove(c.et - 0.02, 0.008, 0.006) + rivets((c.x % 0.22) - 0.11, c.y - c.height / 2, [(0, 0)], 0.026, 0.018), layers=lambda c, h: [(np.hypot((c.x % 0.22) - 0.11, c.y - c.height / 2) < 0.028, GOLDEN)]))
     parts += [disc("Boss", (0, -0.825, 0.14), (0, -1, 0), 0.23, [(1, -0.04), (0.96, 0.045), (0.74, 0.055), (0.66, 0.025), (0, 0.06)], GOLDEN, 14, relief=lambda c: 0.022 * np.abs(np.sin(c.u * math.pi * 14)) * (c.v > 0.30))] + stone(GLADIATOR, (0, -0.875, 0.14), (0, -1, 0), 0.085)
     road = lambda c: smooth(0.012, 0.005, np.minimum(np.abs(((c.y / 0.085) % 1) - 0.5) * 0.085, np.abs(((c.x / 0.15 + 0.5 * np.floor(c.y / 0.085 + 0.5)) % 1) - 0.5) * 0.15))
     parts += [limb("RoadBelt", [(-0.78, 1.02, 0.63), (-0.64, 1.04, 0.665), (-0.44, 1.02, 0.63)], FULL, 5, us=17, vs=3, tone=GOLDEN, rims="bt", thick=0.045, relief=lambda c: border(c, 0.03, 0.02, 0.012, "bt")[0] - 0.012 * road(c), layers=lambda c, h: [(0.8 * road(c), A.BLACK)])]

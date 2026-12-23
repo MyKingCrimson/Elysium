@@ -307,7 +307,7 @@ def death_torso():
     parts.append(roll("Beam", [(-0.50, -0.80, 0.50), (-0.25, -0.815, 0.55), (0, -0.82, 0.52), (0.25, -0.815, 0.55), (0.50, -0.80, 0.50)], 0.034, DE_SILVER, us=9, sides=6))
     for s in (-1, 1):
         parts += [roll(f"Cord{s}{k}", [(s * 0.50, -0.80, 0.49), (s * 0.50 + k * 0.13, -0.80, 0.17)], 0.010, DE_SILVER, us=2, sides=4) for k in (-1, 1)]
-        parts.append(limb(f"Pan{s}", [(0.09, 0.02, 0.02), (0.11, 0.11, 0.09), (0.17, 0.165, 0.12), (0.172, 0.13, 0.09), (0.13, 0.004, 0.004)], FULL, 2, at=(s * 0.50, -0.80), us=13, vs=5, tone=DE_SILVER, rims=""))
+        parts.append(limb(f"Pan{s}", [(0.09, 0.003, 0.003), (0.11, 0.11, 0.09), (0.17, 0.165, 0.12), (0.172, 0.13, 0.09), (0.13, 0.004, 0.004)], FULL, 2, at=(s * 0.50, -0.80), us=13, vs=5, tone=DE_SILVER, rims=""))
     parts.append(disc("Pivot", (0, -0.83, 0.54), (0, -1, 0), 0.12, [(1, -0.04), (0.94, 0.035), (0.7, 0.04), (0, 0.03)], DE_SILVER, 12))
     parts += stone(LEDGER, (0, -0.86, 0.54), (0, -1, 0), 0.055)
     return parts + G.belt(LEDGER.leather, DE_SILVER, clasp=False) + book((-0.74, -0.70, -0.80), 10, leather("#1C181A"), DE_BONE)
@@ -624,13 +624,13 @@ def nails_torso():
     parts.append(I.cut(breast))
     parts += [I.cut(limb(f"Girder{i}", [(z - 0.10, 1.07, 0.71), (z, 1.09, 0.74), (z + 0.10, 1.07, 0.71)], FULL, 7, us=[-180, -118, -90, -62, -30, 30, 62, 90, 118, 180], vs=3, tone=NA_EDGE, rims="bt", thick=0.05, relief=slabbed)) for i, z in enumerate((-0.36, 0.52))]
     parts += [nail(f"Nail{i}", (x, y, z), (0, math.copysign(1, y), 0), 0.12) for i, (x, y, z) in enumerate(((-0.72, -0.76, 0.52), (0.72, -0.76, 0.52), (-0.72, -0.76, -0.36), (0.72, -0.76, -0.36), (-0.72, 0.76, 0.52), (0.72, 0.76, 0.52), (-0.72, 0.76, -0.36), (0.72, 0.76, -0.36)))]
-    parts += [S.blockish("GreatNail", [(-0.62, 0.02, 0.02), (-0.30, 0.09, 0.07), (0.30, 0.13, 0.09)], NA_EDGE, vs=3, rims="t", n=9, relief=slabbed)]
+    parts += [S.blockish("GreatNail", [(-0.62, 0.003, 0.003), (-0.30, 0.09, 0.07), (0.30, 0.13, 0.09)], NA_EDGE, vs=3, rims="t", n=9, relief=slabbed)]
     parts[-1].moves.append(lambda q: q + np.array([0, -0.80, 0.0]))
     parts.append(disc("GreatHead", (0, -0.80, 0.34), (0, -0.25, 1), 0.25, [(1, -0.09), (0.98, 0.03), (0.7, 0.06), (0, 0.065)], NA_EDGE, 4, up=(1, 1, 0)))
     parts += stone(NAILS, (0, -0.80, 0.52), (0, -1, 0), 0.10, 1.2)
     fork = [roll(f"Fork{s}", [(0.62 + s * 0.07, -0.72, -1.24), (0.62 + s * 0.07, -0.72, -0.96), (0.62 + s * 0.03, -0.72, -0.88), (0.62, -0.72, -0.84)], 0.030, NA_EDGE, us=6, sides=6) for s in (-1, 1)] + [roll("ForkStem", [(0.62, -0.72, -0.86), (0.62, -0.72, -0.66)], 0.034, NA_EDGE, us=2, sides=6)]
     # one of the mountain's own nails, down the whole length of the back
-    spike = S.blockish("BackNail", [(-1.02, 0.015, 0.015), (-0.50, 0.105, 0.085), (0.20, 0.155, 0.115), (0.86, 0.175, 0.13)], NA_EDGE, vs=4, rims="t", n=9, relief=slabbed)
+    spike = S.blockish("BackNail", [(-1.02, 0.003, 0.003), (-0.50, 0.105, 0.085), (0.20, 0.155, 0.115), (0.86, 0.175, 0.13)], NA_EDGE, vs=4, rims="t", n=9, relief=slabbed)
     spike.moves.append(lambda q: q + np.array([0, 0.86, 0.0]))
     parts += [spike, disc("BackHead", (0, 0.90, 0.90), (0, 0.18, 1), 0.36, [(1, -0.13), (0.98, 0.02), (0.70, 0.07), (0, 0.08)], NA_EDGE, 4, up=(1, 1, 0), relief=lambda c: 0.012 * noise(c.x, c.y, 6, 3))]
     parts += [I.cut(limb(f"BackClamp{i}", [(-0.075, 0.27, 0.17), (0.075, 0.27, 0.17)], (90, 270), 7, us=[90, 122, 148, 180, 212, 238, 270], vs=2, tone=NA_IRON, rims="btlr", thick=0.05, at=(0, 0.83), relief=slabbed)) for i in range(2)]

@@ -248,7 +248,7 @@ def her_pauldron():
     clear = lambda th: 0.26 * window(th, -90, 44, 24)
     parts = [limb("Sleeve", [(-0.62, 0.530, 0.530), (-0.20, 0.508, 0.508), (0.28, 0.490, 0.490)], FULL, 16, us=BOX, vs=3, tone=WEAVE, rims="", **SLEEVE),
              leaf_ring("Row", [(-0.10, 0.560, 0.556), (0.26, 0.525, 0.521)], 8, 0.18, DEEP, phase=0.0, n=8, vs=2, curl=0.035, low=clear, tall=0.46, pitch=0.13),
-             leaf_ring("Cap", [(0.20, 0.590, 0.586), (0.44, 0.575, 0.571), (0.590, 0.500, 0.497), (0.700, 0.02, 0.02)], 8, 0.18, MI, phase=0.5, n=6, vs=4, curl=0.040, low=clear, tall=0.62, pitch=0.15)]
+             leaf_ring("Cap", [(0.20, 0.590, 0.586), (0.44, 0.575, 0.571), (0.590, 0.500, 0.497), (0.700, 0.003, 0.003)], 8, 0.18, MI, phase=0.5, n=6, vs=4, curl=0.040, low=clear, tall=0.62, pitch=0.15)]
     long = [(-0.46, 0.665, 0.60), (-0.10, 0.625, 0.60), (0.22, 0.630, 0.60), (0.50, 0.580, 0.56), (0.68, 0.36, 0.36), (0.735, 0.10, 0.10)]
     parts.append(limb("Long", long, (56, 124), 5, us=3, vs=[0, 0.16, 0.36, 0.60, 0.80, 1], tone=MI, rims="blr", back=True, thick=0.035, sides=lambda v: 34 * (1 - np.interp(v, [0, 0.16, 0.36, 0.60, 0.80, 1], [0.03, 0.50, 0.92, 1.0, 0.80, 0.55])),
                       bulge=lambda th, z: 0.04 * np.clip(1 - near(th, 90) / 34, 0, 1) + 0.12 * smooth(-0.15, -0.46, z), relief=lambda c: veined(c, middle(c), c.y, np.minimum(c.es, c.eb), 0.17), layers=leaf_paint))
