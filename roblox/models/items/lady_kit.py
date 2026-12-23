@@ -43,7 +43,7 @@ def sleeve(tone, relief=None, **kw):
 
 def under(tone, relief=None, **kw):
     """The forearm, and the cloth that closes its end when the wrist bends."""
-    return [A.lining(tone), limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, tone=tone, rims="", relief=relief or cloth(), **kw)]
+    return [A.lining(tone, wide=0.513), limb("Under", [(-0.52, 0.482, 0.482), (0.53, 0.497, 0.497)], FULL, 16, us=BOX, vs=2, tone=tone, rims="", relief=relief or cloth(), **kw)]
 
 
 def hose(tone, lower=False, relief=None, **kw):

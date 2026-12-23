@@ -123,9 +123,10 @@ def joint(tone, z, r=0.46):
     return [drum, lining(tone)] if z == ELBOW else drum
 
 
-def lining(tone, z=-0.527):
-    """Closes the end of a sleeve or a trouser leg with cloth, so a bent wrist shows the inside of the coat and no bare gap."""
-    return limb("Lining", [(z + 0.12, 0.512, 0.512), (z, 0.512, 0.512), (z - 0.006, 0.004, 0.004)], FULL, 14, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="", flip=True)
+def lining(tone, z=-0.527, wide=0.531):
+    """Closes the end of a sleeve or a trouser leg with cloth, so a bent wrist shows the inside of the coat and no bare gap. Nearly
+    square corners a little outside the limb's own block (half-width 0.5): a rounder cap leaves the block's rim in sight."""
+    return limb("Lining", [(z + 0.11, wide - 0.003, wide - 0.003), (z, wide, wide), (z - 0.008, wide - 0.012, wide - 0.012), (z - 0.012, 0.004, 0.004)], FULL, 44, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], tone=tone, rims="", flip=True)  # one mesh row on every named height: vs=n would cut the corner off
 
 
 WRIST = 0.135  # height of the hinge over the middle of the hand
@@ -135,7 +136,7 @@ def wrist(tone, r=0.54):
     """The same for a wrist, worn by the glove: its top closes over the hand and a drum round the hinge runs up into the sleeve,
     so a bent hand shows leather all the way, neither skin nor an open box. The forearm under it is a square block of half-width
     0.5 that turns about the hinge: the drum must be wider than its corners, or they come out in a hard bend (attacks: 60 degrees)."""
-    seat = limb("WristSeat", [(0.085, 0.555, 0.555), (0.165, 0.555, 0.555), (0.172, 0.44, 0.44)], FULL, 7, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=3, tone=tone, rims="")
+    seat = limb("WristSeat", [(0.085, 0.555, 0.555), (0.165, 0.555, 0.555), (0.172, 0.44, 0.44)], FULL, 7, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], tone=tone, rims="")
     turn = [6, 30, 52, 72, 90]
     pulled = lambda c: 0.012 * np.sin(c.y * 19 + 1.3 * np.sin(c.x * 3.0)) * smooth(0.04, 0.12, c.y) * smooth(1.02, 0.84, c.v)  # soft creases across the bend
     drum = limb("Wrist", [(WRIST + r * math.sin(math.radians(a)), 0.525, max(r * math.cos(math.radians(a)), 0.0006)) for a in turn], FULL, 14, us=[-180, -140, -118, -90, -62, -40, 0, 40, 62, 90, 118, 140, 180], vs=5, tone=tone, rims="", relief=pulled)

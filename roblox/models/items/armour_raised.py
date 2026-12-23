@@ -82,8 +82,8 @@ def shut(build):
         n = [-180, -135, -90, -45, 0, 45, 90, 135, 180]
         if cloth.name == "Quilt":
             cloth.moves.append(lambda p: p * np.stack([k := 1 + 0.055 * smooth(-0.25, -0.45, p[..., 2]), k, 1 + 0 * k], -1))  # the corners of the leg stay inside
-            return parts + [limb("Shut", [(-0.50, 0.520, 0.520), (-0.585, 0.520, 0.520), (-0.590, 0.004, 0.004)], FULL, 6, us=n, vs=3, tone=cloth.tone, rims="", flip=True)]
-        return parts + [limb("Shut", [(0.28, 0.560, 0.570), (0.395, 0.560, 0.570), (0.400, 0.30, 0.30)], FULL, 6, us=n, vs=3, tone=cloth.tone, rims="")]
+            return parts + [limb("Shut", [(-0.50, 0.520, 0.520), (-0.585, 0.520, 0.520), (-0.590, 0.004, 0.004)], FULL, 6, us=n, tone=cloth.tone, rims="", flip=True)]
+        return parts + [limb("Shut", [(0.28, 0.560, 0.570), (0.395, 0.560, 0.570), (0.400, 0.30, 0.30)], FULL, 6, us=n, tone=cloth.tone, rims="")]
     return legs
 
 
