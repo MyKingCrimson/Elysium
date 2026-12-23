@@ -137,7 +137,7 @@ local docHead = UI.text("Eyebrow", "", { LayoutOrder = 1, TextColor3 = V.InkFain
 local docBody = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
 UI.list(docBody, S.s)
 local docFoot = UI.text("Signature", "", { LayoutOrder = 3, TextColor3 = V.InkSoft, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
-local docClose = UI.button("Put it down", function() end, { LayoutOrder = 4, Size = UDim2.fromOffset(160, 34), Parent = docSheet })
+local docClose = UI.button("Put it down", function() end, { LayoutOrder = 4, Size = UDim2.fromOffset(160, 34), Parent = docSheet }, "primary") -- wine fill: the ghost button's light ink cannot be read on Vellum
 local docQueue = {}
 
 local function closeDoc()

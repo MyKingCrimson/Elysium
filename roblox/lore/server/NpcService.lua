@@ -651,11 +651,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string?, rest: string?, city: string? }
 
+-- Whoever belongs to a state of the map that is not here yet (the rooms under the keep) waits for its marker, or they stand twice.
 local function jobs(): { Job }
 	local list: { Job } = {}
 	for _, id in ipairs(reg.spawnOrder) do
 		local s = reg.spawns[id]
-		table.insert(list, { id = id, tries = 0, place = s.place, offset = s.offset, yaw = s.face, run = function(cf)
+		table.insert(list, { id = id, tries = 0, place = s.place, offset = s.offset, yaw = s.face, needs = s.onlyWhen and s.onlyWhen.marked, run = function(cf)
 			return makeSpawn(id, cf)
 		end })
 	end
@@ -670,7 +671,7 @@ local function jobs(): { Job }
 	end
 	for _, id in ipairs(reg.objectOrder) do
 		local o = reg.objects[id]
-		table.insert(list, { id = id, tries = 0, place = o.place, offset = o.offset or { 0, 0, 0 }, run = function(cf)
+		table.insert(list, { id = id, tries = 0, place = o.place, offset = o.offset or { 0, 0, 0 }, needs = o.when and o.when.marked, run = function(cf)
 			return makeObject(o, cf)
 		end })
 	end

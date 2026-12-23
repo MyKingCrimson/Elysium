@@ -142,7 +142,7 @@ for _, s in ipairs(SCRIPTS) do
 end
 if wrong == 0 then
 	for _, p in ipairs(plan) do
-		if p[1].fresh then -- a module this place has never had
+		if typeof(p[1]) == "table" then -- a module this place has never had
 			local new = Instance.new("ModuleScript")
 			new.Name, new.Parent = p[1].name, WHERE[p[1].where]
 			p[1] = new

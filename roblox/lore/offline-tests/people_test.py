@@ -38,8 +38,10 @@ function Node:FindFirstChildOfClass() return nil end
 Node.__index = function(t, k)
 	if Node[k] ~= nil then return Node[k] end
 	for _, c in ipairs(rawget(t, "kids")) do if c.Name == k then return c end end
-	return nil
+	if k == "Parent" or k == "Value" or k == "Source" then return nil end
+	error(tostring(k) .. " is not a valid member") -- as Studio does: a real script has no field it was never given
 end
+typeof = function(v) return if getmetatable(v) == Node then "Instance" else type(v) end
 '''
 run = lambda text: f"do local function run()\n{text}\nend run() end\n"
 piece = lambda name: run((turn / name).read_text())

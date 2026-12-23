@@ -3933,7 +3933,7 @@ local scenery: { { id: string, goneWhen: { [string]: any } } } = {
 
 return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }
 ]=] },
-	{ where = "server", name = "NpcService", known = { 467487847, 875465894 }, awake = [=[
+	{ where = "server", name = "NpcService", known = { 459179261, 467487847 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -4590,11 +4590,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string?, rest: string?, city: string? }
 
+-- Whoever belongs to a state of the map that is not here yet (the rooms under the keep) waits for its marker, or they stand twice.
 local function jobs(): { Job }
 	local list: { Job } = {}
 	for _, id in ipairs(reg.spawnOrder) do
 		local s = reg.spawns[id]
-		table.insert(list, { id = id, tries = 0, place = s.place, offset = s.offset, yaw = s.face, run = function(cf)
+		table.insert(list, { id = id, tries = 0, place = s.place, offset = s.offset, yaw = s.face, needs = s.onlyWhen and s.onlyWhen.marked, run = function(cf)
 			return makeSpawn(id, cf)
 		end })
 	end
@@ -4609,7 +4610,7 @@ local function jobs(): { Job }
 	end
 	for _, id in ipairs(reg.objectOrder) do
 		local o = reg.objects[id]
-		table.insert(list, { id = id, tries = 0, place = o.place, offset = o.offset or { 0, 0, 0 }, run = function(cf)
+		table.insert(list, { id = id, tries = 0, place = o.place, offset = o.offset or { 0, 0, 0 }, needs = o.when and o.when.marked, run = function(cf)
 			return makeObject(o, cf)
 		end })
 	end
@@ -5135,7 +5136,7 @@ end
 
 return N
 ]=] },
-	{ where = "client", name = "LoreClient", known = { 400734309, 510371119 }, awake = [=[
+	{ where = "client", name = "LoreClient", known = { 400734309, 874351706 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -5278,7 +5279,7 @@ local docHead = UI.text("Eyebrow", "", { LayoutOrder = 1, TextColor3 = V.InkFain
 local docBody = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
 UI.list(docBody, S.s)
 local docFoot = UI.text("Signature", "", { LayoutOrder = 3, TextColor3 = V.InkSoft, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
-local docClose = UI.button("Put it down", function() end, { LayoutOrder = 4, Size = UDim2.fromOffset(160, 34), Parent = docSheet })
+local docClose = UI.button("Put it down", function() end, { LayoutOrder = 4, Size = UDim2.fromOffset(160, 34), Parent = docSheet }, "primary") -- wine fill: the ghost button's light ink cannot be read on Vellum
 local docQueue = {}
 
 local function closeDoc()
@@ -9528,7 +9529,7 @@ for _, s in ipairs(SCRIPTS) do
 end
 if wrong == 0 then
 	for _, p in ipairs(plan) do
-		if p[1].fresh then -- a module this place has never had
+		if typeof(p[1]) == "table" then -- a module this place has never had
 			local new = Instance.new("ModuleScript")
 			new.Name, new.Parent = p[1].name, WHERE[p[1].where]
 			p[1] = new

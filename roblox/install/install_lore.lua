@@ -12963,11 +12963,12 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string?, rest: string?, city: string? }
 
+-- Whoever belongs to a state of the map that is not here yet (the rooms under the keep) waits for its marker, or they stand twice.
 local function jobs(): { Job }
 	local list: { Job } = {}
 	for _, id in ipairs(reg.spawnOrder) do
 		local s = reg.spawns[id]
-		table.insert(list, { id = id, tries = 0, place = s.place, offset = s.offset, yaw = s.face, run = function(cf)
+		table.insert(list, { id = id, tries = 0, place = s.place, offset = s.offset, yaw = s.face, needs = s.onlyWhen and s.onlyWhen.marked, run = function(cf)
 			return makeSpawn(id, cf)
 		end })
 	end
@@ -12982,7 +12983,7 @@ local function jobs(): { Job }
 	end
 	for _, id in ipairs(reg.objectOrder) do
 		local o = reg.objects[id]
-		table.insert(list, { id = id, tries = 0, place = o.place, offset = o.offset or { 0, 0, 0 }, run = function(cf)
+		table.insert(list, { id = id, tries = 0, place = o.place, offset = o.offset or { 0, 0, 0 }, needs = o.when and o.when.marked, run = function(cf)
 			return makeObject(o, cf)
 		end })
 	end
@@ -14059,7 +14060,7 @@ local docHead = UI.text("Eyebrow", "", { LayoutOrder = 1, TextColor3 = V.InkFain
 local docBody = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
 UI.list(docBody, S.s)
 local docFoot = UI.text("Signature", "", { LayoutOrder = 3, TextColor3 = V.InkSoft, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
-local docClose = UI.button("Put it down", function() end, { LayoutOrder = 4, Size = UDim2.fromOffset(160, 34), Parent = docSheet })
+local docClose = UI.button("Put it down", function() end, { LayoutOrder = 4, Size = UDim2.fromOffset(160, 34), Parent = docSheet }, "primary") -- wine fill: the ghost button's light ink cannot be read on Vellum
 local docQueue = {}
 
 local function closeDoc()
