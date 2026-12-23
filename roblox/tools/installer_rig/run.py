@@ -83,6 +83,6 @@ os.makedirs('after',exist_ok=True); [os.remove('after/'+f) for f in os.listdir('
 head,*fs=o.split('@@FILE\t'); print(head); bad=0
 for f in fs:
     n,body=f.split('\n',1); name,st=n.rsplit(None,1); body=body.rsplit('\n@@END',1)[0]; fn='after/'+name.strip().replace(' ','_')+'.lua'; open(fn,'w').write(body)
-    c=subprocess.run([LUAU+'/luau-compile','--null',fn],capture_output=True,text=True); ok=c.returncode==0 and 'Error' not in c.stdout+c.stderr; bad+=not ok
+    c=subprocess.run([LUAU+'/luau-compile','--null',fn],capture_output=True,text=True); ok=c.returncode==0 and 'Error' not in c.stdout+c.stderr and len(body)<200000; bad+=not ok # Studio refuses a Source of 200,000 characters or more
     print(st,name,len(body),'compiles' if ok else 'BROKEN '+(c.stdout+c.stderr)[:300])
 print('broken',bad); sys.exit(1 if bad or 'FAILED' in head or r.returncode else 0)

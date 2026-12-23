@@ -632,39 +632,76 @@ for name, line in pairs(ENTRIES) do
 		table.insert(waiting, name)
 	end
 end
-local kept, replaced, dropped, inside = {}, 0, 0, false
+-- Roblox caps a script at 200,000 characters, so worn pieces live in modules of their own inside ItemModelData, which reads them in.
+local WORN = { "Helm", "Torso", "Pauldron", "Bracer", "Glove", "Cuisse", "Greave", "Boot", "Thigh", "Skirt" }
+local function setOf(name)
+	for _, piece in ipairs(WORN) do
+		local set = string.match(name, "^(%w-)" .. piece .. "L?$")
+		if set then return set end
+	end
+	return nil
+end
+local kept, worn, replaced, dropped, inside = {}, {}, 0, 0, false
+for name, line in pairs(ready) do worn[name] = line end
+local function take(name, line) -- true: the line is a worn piece and is dealt with here
+	local set = setOf(name)
+	if ready[name] then
+		replaced += 1
+	elseif set and sets[set] and not ENTRIES[name] then
+		dropped += 1 -- a piece the rebuilt set no longer has
+	elseif set then
+		worn[name] = line
+	else
+		return false
+	end
+	return true
+end
 for _, line in ipairs(string.split(module.Source, "\n")) do
 	local name = string.match(line, "^\t(%w+) = { meshes")
-	if string.find(line, "local Data", 1, true) then inside = true end
-	if inside and line == "}" then
-		inside = false
-		local names = {}
-		for new in pairs(ready) do table.insert(names, new) end
-		table.sort(names)
-		for _, new in ipairs(names) do table.insert(kept, ready[new]) end
-	end
-	local stale = false
-	if name and not ready[name] and not ENTRIES[name] then
-		for _, piece in ipairs({ "Helm", "Torso", "Pauldron", "Bracer", "Glove", "Cuisse", "Greave", "Boot", "Thigh", "Skirt" }) do
-			local set = string.match(name, "^(%w-)" .. piece .. "L?$")
-			if set and sets[set] then stale = true end
+	if not (name and take(name, line)) and not string.find(line, "-- worn pieces", 1, true) then table.insert(kept, line) end
+end
+for _, part in ipairs(module:GetChildren()) do
+	if string.match(part.Name, "^Armour%d+$") then
+		for _, line in ipairs(string.split(part.Source, "\n")) do
+			local name = string.match(line, "^\t(%w+) = { meshes")
+			if name and not take(name, line) then worn[name] = line end
 		end
 	end
-	if name and ready[name] then
-		replaced += 1
-	elseif stale then
-		dropped += 1 -- a piece the rebuilt set no longer has
-	else
-		table.insert(kept, line)
+end
+local names, chunks, size = {}, { {} }, 0
+for name in pairs(worn) do table.insert(names, name) end
+table.sort(names)
+for _, name in ipairs(names) do
+	if size > 150000 then
+		table.insert(chunks, {})
+		size = 0
 	end
+	table.insert(chunks[#chunks], worn[name])
+	size += #worn[name] + 1
 end
 local source = table.concat(kept, "\n")
 if not string.find(source, "shift: Vector3?", 1, true) then -- the wolf's muzzle also slides when it is pushed up
 	source = string.gsub(source, "(export type Hinge = {[^\n]-) }", "%1, shift: Vector3? }", 1)
 end
+local parts = {}
+for i = 1, #chunks do table.insert(parts, '"Armour' .. i .. '"') end
+local loader = "for _, part in ipairs({ " .. table.concat(parts, ", ") .. " }) do for name, model in pairs((require :: any)(script:WaitForChild(part))) do Data[name] = model end end -- worn pieces"
+local at = string.find(source, "\nreturn Data", 1, true)
+assert(at, "ItemModelData does not end in return Data")
+source = string.sub(source, 1, at) .. loader .. "\n" .. string.sub(source, at)
+assert(#source < 199000, "ItemModelData is too long for one script")
 local count = 0
 for _ in pairs(ready) do count += 1 end
-if count > 0 then module.Source = source end
+if count > 0 then
+	for i, lines in ipairs(chunks) do
+		local part = module:FindFirstChild("Armour" .. i) or Instance.new("ModuleScript")
+		part.Name = "Armour" .. i
+		part.Source = "--!strict\n-- Purpose: worn pieces of ItemModelData, part " .. i .. " (written by install_armour_meshes.lua; do not edit).\n-- Dependencies: none.\n-- Public API: the returned table: [modelName] = { meshes, triangles, unit?, hinge? }\nreturn {\n" .. table.concat(lines, "\n") .. "\n} :: { [string]: any }\n"
+		part.Parent = module
+	end
+	module.Source = source
+end
+note("ItemModelData: " .. #source .. " characters, worn pieces in " .. #chunks .. " modules, " .. #names .. " in all")
 note(string.format("ItemModelData: %d models entered (%d replaced), %d old pieces dropped", count, replaced, dropped))
 table.sort(waiting)
 note("waiting for their pack: " .. #waiting .. " " .. table.concat(waiting, " "))
