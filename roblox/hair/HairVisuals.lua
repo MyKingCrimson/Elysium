@@ -1,7 +1,8 @@
 --!strict
 -- Purpose: puts a modelled hairstyle on a character's head, dyes it, and hides or trims it under helms (server and previews).
 -- Dependencies: ReplicatedStorage.HairData, HairCaps (generated), HairMeshes (imported MeshParts). Reads the character's
---   attribute ElysiumHairCap, which ArmorVisuals sets before it calls setHidden: "cap" = only the hair below the brow band.
+--   attribute ElysiumHairCap, which ArmorVisuals sets before it calls setHidden: "cap" = only the hair below the brow band,
+--   "deep" = the same under a helm that reaches down to the nape: long hair is tied at the nape, the rest is tucked in.
 -- Public API: wear(char, styleId, dye, skin) -> boolean, clear(char), isWorn(char), setHidden(char, hidden), dropAvatarHair(char).
 
 local CollectionService = game:GetService("CollectionService")
@@ -66,6 +67,7 @@ end
 local function standIns(styleId: string, cap: any): { [string]: { shape: any, pivot: { number }? } }
 	local out = {}
 	local source = cap.as or styleId
+	if cap.tucked then return out end
 	local trimmed = HairCaps[source]
 	if trimmed and trimmed.size then out[CFG.CapPrefix .. source] = { shape = trimmed } end
 	if cap.as then
@@ -79,11 +81,21 @@ local function standIns(styleId: string, cap: any): { [string]: { shape: any, pi
 	return out
 end
 
+-- How a style is worn under the headgear the character has on; nil = whole.
+local function capOf(char: Model, styleId: string): any
+	local mode, cap = char:GetAttribute(CFG.CapAttribute), HairCaps[styleId]
+	if not cap or (mode ~= "cap" and mode ~= "deep") then return nil end
+	if mode == "deep" and cap.deep ~= nil then
+		return { keep = {}, as = cap.deep or nil, tucked = not cap.deep }
+	end
+	return cap
+end
+
 -- Shows what the headgear leaves in sight. Stand-ins exist only while an open helm is worn.
 local function refresh(char: Model, model: Model)
 	local styleId = model:GetAttribute("Style") :: string
 	local hidden = model:GetAttribute("Hidden") == true
-	local cap = not hidden and char:GetAttribute(CFG.CapAttribute) == "cap" and HairCaps[styleId] or nil
+	local cap = if hidden then nil else capOf(char, styleId)
 	local wanted = if cap then standIns(styleId, cap) else {}
 	local own = "^Hair_" .. styleId .. "_(%a+)$"
 	for _, p in ipairs(model:GetChildren()) do

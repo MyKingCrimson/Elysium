@@ -145,7 +145,7 @@ PATCHES = [
      "\tlocal hairVisuals = game:GetService(\"ReplicatedStorage\"):FindFirstChild(\"HairVisuals\") -- [ElysiumHair]\n"
      "\tif hairVisuals then require(hairVisuals).setHidden(char, hidden) end\n"),
     (ARMOR, "\tif hairVisuals then require(hairVisuals).setHidden(char, hidden) end\n", "after",
-     "\thidden = hidden or char:GetAttribute(\"ElysiumHairCap\") == \"cap\" -- [ElysiumHairCaps] an avatar's own hair can't be trimmed: under an open helm it goes\n"),
+     "\thidden = hidden or (char:GetAttribute(\"ElysiumHairCap\") or \"all\") ~= \"all\" -- [ElysiumHairCaps] an avatar's own hair can't be trimmed: under an open helm it goes\n"),
     (EQUIP, 'local RACEBODY = require(ReplicatedStorage:WaitForChild("RaceBodies"))\n', "after",
      'local HAIR = require(ReplicatedStorage:WaitForChild("HairData")) -- [ElysiumHair]\n'),
     (EQUIP, "\t-- install an upgrade in a body slot: returns ok, reason\n", "before", SET_HAIR),

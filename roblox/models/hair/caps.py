@@ -23,6 +23,14 @@ SMALL = 140  # fewer points than this below the band is a stray tuft (a crest, a
 TIED_LOW = {"HighTail": "LowTail", "HighBraid": "SingleBraid"}
 # Plaits that start in a star of combed locks get a round knot over it, (azimuth, polar angle, lift), as the low twin tails have
 KNOTS = {"TwinBraids": ((112, 96, .08), (-112, 96, .08)), "SideBraid": ((112, 98, .09),)}
+# Helms that reach down to the nape ("deep"): most hair would come out through the back plate. Long styles (measured with check_caps.py) are
+# worn tied at the nape, so that the tail hangs from under the edge; the others go up into the helm whole (None).
+DEEP = dict.fromkeys((
+    "WolfCut", "Mullet", "LongStraight", "LongBangs", "Hime", "LongWaves", "SideSwept", "Layered", "WaistLength", "SlickLong",
+    "LooseMane", "LowTail", "HighTail", "SideTail", "TwinTails", "LowTwins", "HalfUp", "HalfKnot", "SingleBraid", "TwinBraids",
+    "SideBraid", "Shieldmaiden", "ElvenHalf", "BoxBraids", "Ringlets", "LongCurls", "LongLocs", "LocTail", "HalfShaved", "DreadHawk",
+    "BeadedElder", "SpikyLong", "LowTied", "BubbleTail", "HighBraid", "RowsLoose", "DrillCurls", "Halo", "DruidMane",
+), "NapeTail") | dict.fromkeys(("Waves", "LowBun", "Chignon", "BraidBob", "Afro", "CurlyBob", "CurlyTail", "SideBun"))
 AZ, ZS = 36, 14  # cells of the thickness map: round the head, and from LOW to CUT
 
 

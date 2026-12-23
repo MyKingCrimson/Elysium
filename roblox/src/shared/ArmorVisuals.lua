@@ -275,7 +275,7 @@ end
 function ArmorVisuals.setHairHidden(char, hidden)
 	local hairVisuals = game:GetService("ReplicatedStorage"):FindFirstChild("HairVisuals") -- [ElysiumHair]
 	if hairVisuals then require(hairVisuals).setHidden(char, hidden) end
-	hidden = hidden or char:GetAttribute("ElysiumHairCap") == "cap" -- [ElysiumHairCaps] an avatar's own hair can't be trimmed: under an open helm it goes
+	hidden = hidden or (char:GetAttribute("ElysiumHairCap") or "all") ~= "all" -- [ElysiumHairCaps] an avatar's own hair can't be trimmed: under an open helm it goes
 	for _, acc in ipairs(char:GetChildren()) do
 		if acc:IsA("Accessory") and isHair(acc) then
 			for _, p in ipairs(acc:GetDescendants()) do

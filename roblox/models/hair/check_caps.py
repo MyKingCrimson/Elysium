@@ -3,7 +3,8 @@
 Usage: python check_caps.py helms <roblox/models/items of a checkout with the ladies' sets> <helm-dir>   (once, ~10 s)
        python check_caps.py <helm-dir> [Style ...]
 Prints one line per style that pokes out: helm, points, studs. A few points on hanging side ornaments are fine (hair lies
-over them); anything on the brow or the crown is not. render.py draws a saved helm with HAIR_HELM=<helm-dir>/<Set>.npz.
+over them); anything on the brow or the crown is not. Helms that show all the hair (armour_lady_helms.HAIR) are measured against the
+whole style, the others against the trimmed one. First it names the places where a trimming helm leaves bare scalp. render.py draws a saved helm with HAIR_HELM=<helm-dir>/<Set>.npz.
 Dependencies: bpy, numpy, caps.py, styles.py; for "helms" also plate.py and the ladies' modules.
 """
 from __future__ import annotations
@@ -22,58 +23,79 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import caps  # noqa: E402
 import styles  # noqa: E402
 
-LADIES = ("CopperLady", "IronLady", "ColdIronLady", "MithralLady", "AdamantineLady", "SilverLady", "GoldLady", "PlatinumLady", "ObsidianLady")
-FROM = -.1  # lower than this hair hangs free
+LADIES = ("CopperLady", "IronLady", "ColdIronLady", "MithralLady", "AdamantineLady", "SilverLady", "GoldLady", "PlatinumLady", "ObsidianLady", "SteelLady", "CrimsonSteelLady")
+MODE = {"SteelLady": "cap", "AdamantineLady": "deep", "SilverLady": "deep"}  # as ArmorVisuals OPEN_CAP must say it
+FROM = {"all": -.1, "cap": -.1, "deep": -.47}  # lower than this hair hangs free
 SLACK = .005  # studs that do not show
-_helms: dict = {}
+_helms: dict = {}  # name: (tree, "all" | "cap" | "deep")
 
 
 def save_helm(job: tuple):
     items, out, name = job
     sys.path.insert(0, items)
-    import armour_adamant
-    import armour_ladies_raised
-    import armour_mithral
+    import armour_lady_helms
     import plate
-    build = next(m.BUILDERS[name] for m in (armour_adamant, armour_mithral, armour_ladies_raised) if name in m.BUILDERS)["Helm"]
-    mesh = plate.finish(name + "Helm", build()).data
+    mesh = plate.finish(name + "Helm", armour_lady_helms.HELMS[name]()).data
     tris = [(p.vertices[0], p.vertices[i], p.vertices[i + 1]) for p in mesh.polygons for i in range(1, len(p.vertices) - 1)]
-    np.savez(Path(out) / f"{name}.npz", v=np.array([tuple(v.co) for v in mesh.vertices]), f=np.array(tris))
+    np.savez(Path(out) / f"{name}.npz", v=np.array([tuple(v.co) for v in mesh.vertices]), f=np.array(tris), mode=MODE.get(name, armour_lady_helms.HAIR[name]))
 
 
 def load(folder: str):
     for file in sorted(Path(folder).glob("*.npz")):
         d = np.load(file)
-        _helms[file.stem] = BVHTree.FromPolygons(d["v"].tolist(), d["f"].tolist())
+        _helms[file.stem] = BVHTree.FromPolygons(d["v"].tolist(), d["f"].tolist()), str(d["mode"])
 
 
-def pokes(style: str) -> tuple:
+def bare(tree: BVHTree) -> list[int]:
+    """Directions (degrees, 0 = face, + = her left) in which scalp above the cut lies open."""
+    out = []
+    for deg in range(-180, 180, 5):
+        a = np.radians(deg)
+        way = Vector((np.sin(a), -np.cos(a), 0))
+        if abs(deg) > 55 and any(tree.ray_cast(way * 3 + Vector((0, 0, z)), -way, 2.45)[0] is None for z in (caps.CUT + .01, .4, .5)):
+            out.append(deg)
+    return out
+
+
+def over(v: np.ndarray, tree: BVHTree, low: float) -> list[float]:
+    """How far each point that stands out through the helm stands out."""
+    out = []
+    v = v[(v[:, 2] > low) & (np.hypot(v[:, 0], v[:, 1]) > .1)]
+    for p in v:
+        r = float(np.hypot(p[0], p[1]))
+        way = Vector((p[0] / r, p[1] / r, 0))
+        hit = tree.ray_cast(way * 3 + Vector((0, 0, p[2])), -way)
+        if hit[0] is not None and 3 - hit[3] > .45 and r - (3 - hit[3]) > SLACK:
+            out.append(r - (3 - hit[3]))
+    for p in v[v[:, 2] > caps.CUT]:  # through the crown
+        hit = tree.ray_cast(Vector((p[0], p[1], 3)), Vector((0, 0, -1)))
+        if hit[0] is not None and p[2] - hit[0].z > SLACK and hit[0].z > caps.CUT:
+            out.append(p[2] - hit[0].z)
+    return out
+
+
+def trimmed(style: str) -> tuple:
     hair = styles.build(style)
     cap = caps.capped(hair)
     if cap.mode == "as":
-        return style, cap.mode, pokes(cap.other)[2]
+        return cap.mode, trimmed(cap.other)[1]
+    whole = [np.array(p, float) for p in hair.v.values() if len(p)]
     shown = [cap.v] if cap.v is not None else []
-    shown += [np.array(hair.v[c], float) for c in (hair.v if cap.mode == "all" else cap.keep) if len(hair.v[c])]
-    if not shown:
-        return style, cap.mode, {}
-    v = np.concatenate(shown)
-    v = v[(v[:, 2] > FROM) & (np.hypot(v[:, 0], v[:, 1]) > .1)]
+    return cap.mode, shown + (whole if cap.mode == "all" else [np.array(hair.v[c], float) for c in cap.keep if len(hair.v[c])])
+
+
+def pokes(style: str) -> tuple:
+    mode, shown = trimmed(style)
+    other = caps.DEEP.get(style, style)
+    by_mode = {"all": [np.array(p, float) for p in styles.build(style).v.values() if len(p)], "cap": shown,
+               "deep": shown if other == style else trimmed(other)[1] if other else []}
     out = {}
-    for name, tree in _helms.items():
-        over = []
-        for p in v:
-            r = float(np.hypot(p[0], p[1]))
-            way = Vector((p[0] / r, p[1] / r, 0))
-            hit = tree.ray_cast(way * 3 + Vector((0, 0, p[2])), -way)
-            if hit[0] is not None and 3 - hit[3] > .45 and r - (3 - hit[3]) > SLACK:
-                over.append(r - (3 - hit[3]))
-        for p in v[v[:, 2] > caps.CUT]:  # through the crown
-            hit = tree.ray_cast(Vector((p[0], p[1], 3)), Vector((0, 0, -1)))
-            if hit[0] is not None and p[2] - hit[0].z > SLACK and hit[0].z > caps.CUT:
-                over.append(p[2] - hit[0].z)
-        if over:
-            out[name] = f"{len(over)} points, {max(over):.2f}"
-    return style, cap.mode, out
+    for name, (tree, worn) in _helms.items():
+        parts = by_mode[worn]
+        found = over(np.concatenate(parts), tree, FROM[worn]) if parts else []
+        if found:
+            out[name] = f"{len(found)} points, {max(found):.2f}"
+    return style, mode, out
 
 
 def main():
@@ -82,6 +104,10 @@ def main():
         with Pool(4) as pool:
             pool.map(save_helm, [(sys.argv[2], sys.argv[3], n) for n in LADIES])
         return
+    load(sys.argv[1])
+    for name, (tree, worn) in _helms.items():
+        if worn != "all" and bare(tree):
+            print("bare scalp", name, bare(tree))
     with Pool(4, load, (sys.argv[1],)) as pool:
         rows = pool.map(pokes, sys.argv[2:] or list(styles.STYLES), chunksize=4)
     print(dict(collections.Counter(mode for _, mode, _ in rows)))

@@ -87,7 +87,7 @@ out.Name, out.Value, out.Parent = "HairCapsReport", table.concat(report, "\n"), 
 PATCHES = [
     ("\tif hairVisuals then require(hairVisuals).setHidden(char, hidden) end\n",
      "\tif hairVisuals then require(hairVisuals).setHidden(char, hidden) end\n"
-     "\thidden = hidden or char:GetAttribute(\"ElysiumHairCap\") == \"cap\" -- [ElysiumHairCaps] an avatar's own hair can't be trimmed: under an open helm it goes\n"),
+     "\thidden = hidden or (char:GetAttribute(\"ElysiumHairCap\") or \"all\") ~= \"all\" -- [ElysiumHairCaps] an avatar's own hair can't be trimmed: under an open helm it goes\n"),
     ('and not (char and OPEN_CAP[helmCut(char, helm) or ""] == "all")', 'and not (char and OPEN_CAP[helmCut(char, helm) or ""])'),
     ("\tArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))\n",
      "\tchar:SetAttribute(HAIR_CAP, hairCap(equipment, char))\n"

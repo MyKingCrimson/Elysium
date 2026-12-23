@@ -2,7 +2,7 @@
 
 Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180"), HAIR_PEOPLE,
     HAIR_DYE=<dye>, HAIR_OUTLINE=1 (black shape), HAIR_ROUGH (.6),
-    HAIR_CAP=1 (as worn under an open helm, with a plain helm; HAIR_HELM=<file from check_caps.py> for a real one, HAIR_METAL=<#colour>), HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
+    HAIR_CAP=1 (as worn under an open helm, with a plain helm; HAIR_CAP=deep: one that reaches down to the nape; HAIR_CAP=all: the whole style with the helm over it; HAIR_HELM=<file from check_caps.py> for a real one, HAIR_METAL=<#colour>), HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
 Dependencies: bpy, kit.py, styles.py, the drawn face layers in roblox/assets/races/faces.
 """
 from __future__ import annotations
@@ -250,8 +250,10 @@ def render(name: str, out: Path):
     st = styles.STYLES[name]
     sc = scene()
     hair = styles.build(name)
-    capped = os.environ.get("HAIR_CAP") == "1"
-    if capped:
+    capped = os.environ.get("HAIR_CAP") in ("1", "deep", "all")
+    if os.environ.get("HAIR_CAP") == "deep" and name in caps.DEEP:
+        hair = under_helm(styles.build(caps.DEEP[name])) if caps.DEEP[name] else kit.Hair(name)
+    elif os.environ.get("HAIR_CAP") in ("1", "deep"):
         hair = under_helm(hair)
     i = list(styles.STYLES).index(name)
     skin = st.get("skin") or SKINS[i % len(SKINS)]
