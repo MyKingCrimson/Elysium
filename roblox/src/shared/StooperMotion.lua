@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how the Stooper moves: feeding on its three sleepers, letting them go, walking, its two arm attacks. Maths only.
 -- Dependencies: MotionMath, StooperFalls (how a sleeper goes down).
--- Public: StooperMotion.new(parts) -> state; StooperMotion.update(state, dt, input) -> pose, sleepers; StooperMotion.Moves, ReleaseSeconds.
+-- Public: StooperMotion.new(parts) -> state; StooperMotion.update(state, dt, input) -> pose, sleepers; StooperMotion.Moves, ReleaseSeconds; lay(sleeper, name, free, breath).
 --
 -- parts: name -> { parent, pivot, centre, hinge? }, in studs from the middle sleeper's HumanoidRootPart, at rest (= feeding).
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's Transform. sleepers: Middle, Right, Left -> R15 joint -> degrees; hips, a CFrame about
@@ -377,6 +377,30 @@ for i, channel in FALLS.Channels do
 end
 local LIMBS = { "N", "RS", "LS", "RH", "LH", "RA", "LA" }
 
+-- Lays a sleeper down over the pose it stands in, `free` seconds after it was let go. `name`: which of the three ways (Middle: onto the back, face up).
+-- `breath`: 0 to 1. Other creatures lay theirs down with it too.
+local function lay(s: any, name: string, free: number, breath: number)
+	if free <= 0 then return end
+	local go = CFG.Go
+	-- laid down: onto its knees while head or pad still carry it, then over onto the ground, asleep
+	local fall = FALLS[name]
+	local p = along(fall.Turns, free, 0.1)
+	local upright = math.max(0, 1 - math.abs(p[1]) / 60) -- what it does as it stands fades as it tips over
+	local lying = CFrame.Angles(0, rad(p[4]), 0) * CFrame.Angles(0, 0, rad(-p[1])) * CFrame.Angles(0, rad(p[2]), 0) * CFrame.Angles(rad(p[3]), 0, 0)
+	for _, limb in LIMBS do limb = s[limb]; limb[2] *= upright; limb[3] *= upright end
+	s.N[1] *= upright
+	for i = 5, #p do
+		local to = ADDS[i]
+		s[to[1]][to[2]] += p[i]
+	end
+	-- asleep, not dead: the chest lifts and sinks, clearly enough to be seen from above, while head and arms stay on the ground
+	local rise = (0.5 + 0.5 * breath) * MM.between(free, go.Lift[2], go.End)
+	s.chest = CFG.Chest[name] * rise
+	local at = along(fall.Hips, free, 0.001)
+	s.hips *= CFrame.new(at[1], at[2], at[3]) * lying
+end
+StooperMotion.lay = lay
+
 local function dress(state: State, name: string, since: number, breath: number, fed: number)
 	local s, free, go = state.sleepers[name], state.free[name], CFG.Go
 	local mid = if name == "Middle" then fed else 0
@@ -407,23 +431,7 @@ local function dress(state: State, name: string, since: number, breath: number, 
 	s.RK, s.LK = { k * r, 0, 0 }, { k * l, 0, 0 }
 	s.RA, s.LA = { a * r, 0, -2 }, { a * l, 0, 2 }
 	s.chest = Vector3.new()
-	if free <= 0 then return end
-	-- laid down: onto its knees while head or pad still carry it, then over onto the ground, asleep
-	local fall = FALLS[name]
-	local p = along(fall.Turns, free, 0.1)
-	local upright = math.max(0, 1 - math.abs(p[1]) / 60) -- what it does as it stands fades as it tips over
-	local lying = CFrame.Angles(0, rad(p[4]), 0) * CFrame.Angles(0, 0, rad(-p[1])) * CFrame.Angles(0, rad(p[2]), 0) * CFrame.Angles(rad(p[3]), 0, 0)
-	for _, limb in LIMBS do limb = s[limb]; limb[2] *= upright; limb[3] *= upright end
-	s.N[1] *= upright
-	for i = 5, #p do
-		local to = ADDS[i]
-		s[to[1]][to[2]] += p[i]
-	end
-	-- asleep, not dead: the chest lifts and sinks, clearly enough to be seen from above, while head and arms stay on the ground
-	local rise = (0.5 + 0.5 * breath) * MM.between(free, go.Lift[2], go.End)
-	s.chest = CFG.Chest[name] * rise
-	local at = along(fall.Hips, free, 0.001)
-	s.hips *= CFrame.new(at[1], at[2], at[3]) * lying
+	lay(s, name, free, breath)
 end
 
 ---------------------------------------------------------------------------
