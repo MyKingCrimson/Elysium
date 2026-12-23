@@ -65,15 +65,15 @@ A.Swings = {
 			contact = { RS = { 72, 0, -26 }, RE = { 6, 0, 0 }, RW = { -40, 0, 0 }, LS = { 68, 0, -40 }, LE = { 12, 0, 0 }, W = { -14, 30, 0 }, RK = { -36, 0, 0 }, LK = { -32, 0, 0 }, RH = { 26, 0, 0 }, LH = { 18, 0, 0 } },
 			recover = { RS = { 65, 0, -4 }, RE = { 30, 0, 0 }, RW = { -30, 0, 0 }, LS = { 60, 0, -20 }, LE = { 35, 0, 0 }, W = { -8, 12, 0 }, RK = { -20, 0, 0 }, LK = { -18, 0, 0 } } },
 	},
-	Hammer = {
+	Hammer = { -- shoulder + elbow + wrist + lean end near 0 at contact, so the face lands flat on the work
 		{ wind = { RS = { 150, 0, 25 }, RE = { 50, 0, 0 }, RW = { 10, 0, 0 }, W = { 6, 4, 0 } },
-			contact = { RS = { 55, 0, 4 }, RE = { 18, 0, 0 }, RW = { -30, 0, 0 }, W = { -16, 8, 0 } },
+			contact = { RS = { 55, 0, 4 }, RE = { 18, 0, 0 }, RW = { -55, 0, 0 }, W = { -16, 8, 0 } },
 			recover = { RS = { 75, 0, 10 }, RE = { 45, 0, 0 }, RW = { -15, 0, 0 }, W = { -12, 6, 0 } } },
 		{ wind = { RS = { 135, 0, 40 }, RE = { 60, 0, 0 }, RW = { 15, 0, 0 }, W = { 4, -6, 0 } },
-			contact = { RS = { 50, 0, 10 }, RE = { 22, 0, 0 }, RW = { -35, 0, 0 }, W = { -18, 10, 0 } },
+			contact = { RS = { 50, 0, 10 }, RE = { 22, 0, 0 }, RW = { -52, 0, 0 }, W = { -18, 10, 0 } },
 			recover = { RS = { 70, 0, 18 }, RE = { 50, 0, 0 }, RW = { -10, 0, 0 }, W = { -12, 6, 0 } } },
 		{ wind = { RS = { 160, 0, 12 }, RE = { 40, 0, 0 }, RW = { 5, 0, 0 }, W = { 10, 2, 0 } },
-			contact = { RS = { 60, 0, 0 }, RE = { 15, 0, 0 }, RW = { -28, 0, 0 }, W = { -20, 6, 0 } },
+			contact = { RS = { 60, 0, 0 }, RE = { 15, 0, 0 }, RW = { -53, 0, 0 }, W = { -20, 6, 0 } },
 			recover = { RS = { 80, 0, 6 }, RE = { 40, 0, 0 }, RW = { -18, 0, 0 }, W = { -14, 5, 0 } } },
 	},
 	Smelt = {
@@ -166,14 +166,33 @@ end
 -- What CombatServer puts in the hands; a sheath stays at the hip.
 local HELD = { "EquippedWeapon", "OffHandWeapon" }
 
-local function hideWeapon(char, hide)
+local function heldParts(char)
+	local parts = {}
 	for _, name in ipairs(HELD) do
 		local held = char:FindFirstChild(name)
 		if held and held:GetAttribute("OffHand") ~= "sheath" then
 			for _, d in ipairs(held:GetDescendants()) do
-				if d:IsA("BasePart") then d.LocalTransparencyModifier = hide and 1 or 0 end
+				if d:IsA("BasePart") then table.insert(parts, d) end
 			end
 		end
+	end
+	return parts
+end
+
+local function hideWeapon(st)
+	st.hidden = heldParts(st.char)
+end
+
+local function showWeapon(st)
+	for _, p in ipairs(st.hidden or {}) do p.LocalTransparencyModifier = 0 end
+	st.hidden = nil
+end
+
+-- Roblox's camera shows every part of a character again when something new (the tool) joins it, so the hidden weapon is
+-- kept hidden on each frame.
+local function keepHidden(st)
+	for _, p in ipairs(st.hidden or {}) do
+		if p.LocalTransparencyModifier < 1 then p.LocalTransparencyModifier = 1 end
 	end
 end
 
@@ -279,15 +298,16 @@ A.onContact = nil -- function(char, action, aim) set by CraftClient for sparks/c
 local function attachTool(st, toolId)
 	local held = st.char:FindFirstChild(HELD[1])
 	if st.toolId == toolId then
-		if toolId and held ~= st.held then hideWeapon(st.char, true) end -- another weapon was drawn meanwhile
+		if toolId and held ~= st.held then hideWeapon(st) end -- another weapon was drawn meanwhile
 		st.held = held
+		keepHidden(st)
 		return
 	end
 	st.held = held
 	if st.tool then st.tool:Destroy() st.tool = nil end
 	st.toolId = toolId
 	if not toolId then
-		hideWeapon(st.char, false)
+		showWeapon(st)
 		return
 	end
 	local hand = st.char:FindFirstChild("RightHand") or st.char:FindFirstChild("Right Arm")
@@ -301,7 +321,8 @@ local function attachTool(st, toolId)
 	weld.Parent = tool.PrimaryPart
 	tool.Parent = st.char
 	st.tool = tool
-	hideWeapon(st.char, true)
+	hideWeapon(st)
+	keepHidden(st)
 end
 
 local function stateOf(char)
