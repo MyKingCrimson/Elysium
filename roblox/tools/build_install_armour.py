@@ -81,6 +81,30 @@ do
 end
 """
 
+# The first three sets got models of their own: their looks name the set, once the meshes are in the place.
+FIRST_SETS = r"""
+do
+	local m, meshes = find("EquipmentData"), game:GetService("ReplicatedStorage"):FindFirstChild("ItemMeshes")
+	if m then
+		local out, set, named = {}, nil, 0
+		for _, line in ipairs(string.split(m.Source, "\n")) do
+			if string.find(line, "kind = ", 1, true) then set = if string.find(line, 'slot = "Belt"', 1, true) then nil else string.match(line, 'kind = "armor".- set = "(%w+)"') end
+			if (set == "Wayfarer" or set == "Warden" or set == "Vanguard") and meshes and meshes:FindFirstChild(set .. "Torso") then
+				local a, b = string.find(line, "look = { ", 1, true)
+				if a and not string.find(line, "set = ", b, true) then
+					local helm = if meshes:FindFirstChild(set .. "Helm") then string.format('helm = "%sHelm", ', set) else ""
+					line = string.sub(line, 1, b) .. string.format('set = "%s", ', set) .. helm .. string.sub(line, b + 1)
+					named += 1
+				end
+			end
+			table.insert(out, line)
+		end
+		if named > 0 then m.Source = table.concat(out, "\n") end
+		note("EquipmentData: " .. named .. " looks of the first sets named (15 the first time, 0 after that or while their pack is not imported)")
+	end
+end
+"""
+
 WHOLE = r"""
 do
 	local m = find("%NAME%")
@@ -166,7 +190,7 @@ def write(target: str, what: str, report: str, title: str, mark: str, items: str
 
 def main() -> None:
     write("install_armour_roster.lua", "armour roster data (hunting and lore items, forged armour in four cuts, Steelmaw's two-skill recipes, optional thigh guards, race parts under armour)",
-          "ArmourRosterReport", "Hide and lore armour items", "ArmourSets", "armour_items.lua.txt", patches(PATCHED, False))
+          "ArmourRosterReport", "Hide and lore armour items", "ArmourSets", "armour_items.lua.txt", [FIRST_SETS, *patches(PATCHED, False)])
     whole = [WHOLE.replace("%NAME%", Path(path).name.split(".")[0]).replace("%SOURCE%", long_string((ROOT / path).read_text())) for path in OUTFIT_WHOLE]
     write("install_outfits.lua", "drawn outfits (underarmour with its own legs), their recipes and the bigger wardrobe",
           "OutfitsReport", "Drawn outfits", "Outfits", "wardrobe_items.lua.txt", whole + patches(OUTFIT_PATCHED, True))

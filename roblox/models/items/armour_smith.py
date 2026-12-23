@@ -188,7 +188,8 @@ def clothed(builders):
 
     def lower(name, half, build, *others):
         cloth = cloth_of(CLOTH_OF_LEGS if name == "InnerShin" else ("Joint", "Bend", "CoatSleeve", "Sleeve"), build, *others)
-        rows = [(-0.605 if name == "InnerShin" else -0.40, 0.505, 0.505), (half - 0.01, 0.507, 0.507), (half + 0.003, 0.496, 0.496), (half + 0.007, 0.004, 0.004)]
+        end = [(-0.609, 0.004, 0.004), (-0.605, 0.498, 0.498), (-0.590, 0.505, 0.505)] if name == "InnerShin" else [(-0.40, 0.505, 0.505)]  # closed under the heel: the foot turns away in a run
+        rows = end + [(half - 0.01, 0.507, 0.507), (half + 0.003, 0.496, 0.496), (half + 0.007, 0.004, 0.004)]
         return K._list([build()]) + ([limb(name, rows, FULL, 44, **like(cloth), **around)] if cloth else [])
 
     def torso(build):  # the corners of the coat are rounded, the body's are not; the ladies' bodice follows their own body
@@ -257,11 +258,6 @@ def wristed(builders, names=("Cuff", "Bind")):
             if part.name == "Lining" and hand:  # in a hard bend the square end of the forearm comes out through the fist
                 part.tone = hand.tone
         return parts + [_climbed(part, CUFF_RISE) for part in cuffs_of(glove)]
-
-    def lower(name, half, build, *others):
-        tone = tone_of(CLOTH_OF_LEGS if name == "InnerShin" else ("Joint", "Bend", "CoatSleeve", "Sleeve"), build, *others)
-        rows = [(-0.605 if name == "InnerShin" else -0.40, 0.505, 0.505), (half - 0.01, 0.507, 0.507), (half + 0.003, 0.496, 0.496), (half + 0.007, 0.004, 0.004)]
-        return K._list([build()]) + ([limb(name, rows, FULL, 44, tone=tone, **around)] if tone else [])
 
     out = {}
     for metal, pieces in builders.items():
@@ -537,7 +533,7 @@ def steel_glove():
         z, th = c.P[..., 2], heading(c)
         side = np.where(near(th, 90) < 50, c.P[..., 1], 9.0)
         step = 0.012 * (1 - ((z + 0.18) % 0.085) / 0.085)
-        fingers = groove(np.abs((side + 0.25) % 0.26 - 0.13), 0.02, 0.022) * smooth(-0.02, -0.05, z)
+        fingers = groove(np.abs((side + 0.25) % 0.26 - 0.13), 0.02, 0.022) * smooth(-0.02, -0.05, z) * smooth(-0.181, -0.166, z)
         knuckle = rivets((side + 0.38) % 0.26 - 0.13, z, [(0, -0.015)], 0.055, 0.035) * (np.abs(side) < 0.5)
         return step * smooth(0.03, 0.0, z) + fingers + knuckle
     parts.append(limb("Hand", [(-0.205, 0.003, 0.003), (-0.195, 0.52, 0.52), (-0.12, 0.575, 0.575), (0.08, 0.57, 0.57)], FULL, 6, us=BOX, vs=4, tone=ST_DEEP, relief=hand, rims="",
@@ -794,7 +790,7 @@ def copper_bracer():
 def fingers(c, height=0.022):
     """Four fingers on the outward face, curled over the box of the hand."""
     side = np.where(near(heading(c), 90) < 50, c.P[..., 1], 9.0)
-    return groove(np.abs((side + 0.25) % 0.26 - 0.13) , 0.022, height) * smooth(0.02, -0.03, c.P[..., 2])
+    return groove(np.abs((side + 0.25) % 0.26 - 0.13), 0.022, height) * smooth(0.02, -0.03, c.P[..., 2]) * smooth(-0.181, -0.166, c.P[..., 2])  # not on the flat end of the fist: there they read as slits
 
 
 def copper_glove():

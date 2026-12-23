@@ -105,7 +105,7 @@
 		look = { set = "Boar", style = "leather", color = hex("#ffffff") },
 	},
 	WolfHelm = {
-		name = "Greycoat Helm", kind = "armor", slot = "Helmet", set = "Wolf", rarity = "uncommon", stack = 1, weight = 1.1,
+		name = "Greycoat Helm", kind = "armor", slot = "Helmet", set = "Wolf", rarity = "uncommon", stack = 1, weight = 1.1, hidesHair = true,
 		caption = "Helmet · leather",
 		desc = "Smoke-grey, collar up, a wolf's muzzle over the mouth. Packs give it a wide berth.",
 		stats = { Armor = 4, Poise = 1, Resolve = 1 },
@@ -315,7 +315,7 @@
 		look = { set = "WallPaladin", style = "plate", color = hex("#FFE6A0") },
 	},
 	InquisitorHelm = {
-		name = "Inquisitor Helm", kind = "armor", slot = "Helmet", set = "Inquisitor", rarity = "rare", stack = 1, weight = 1.2,
+		name = "Inquisitor Helm", kind = "armor", slot = "Helmet", set = "Inquisitor", rarity = "rare", stack = 1, weight = 1.2, hidesHair = true,
 		caption = "Helmet · leather",
 		desc = "Black coat, iron seal, red cord. It is meant to be seen arriving.",
 		stats = { Armor = 4, Poise = 1, Ward = 2 },
@@ -350,7 +350,7 @@
 		look = { set = "Inquisitor", style = "leather", color = hex("#C8223A") },
 	},
 	ViaticHelm = {
-		name = "Viatic Pilgrim Helm", kind = "armor", slot = "Helmet", set = "Viatic", rarity = "uncommon", stack = 1, weight = 0.8,
+		name = "Viatic Pilgrim Helm", kind = "armor", slot = "Helmet", set = "Viatic", rarity = "uncommon", stack = 1, weight = 0.8, hidesHair = true,
 		caption = "Helmet · cloth",
 		desc = "A road priest's hat and mantle, hung with charms from every waystation passed.",
 		stats = { Armor = 2, Poise = 1, Resolve = 1 },
@@ -525,7 +525,7 @@
 		look = { set = "FellLegion", style = "plate", color = hex("#5CFF8A") },
 	},
 	VessinaHelm = {
-		name = "Vessina Veil Helm", kind = "armor", slot = "Helmet", set = "Vessina", rarity = "rare", stack = 1, weight = 1.1,
+		name = "Vessina Veil Helm", kind = "armor", slot = "Helmet", set = "Vessina", rarity = "rare", stack = 1, weight = 1.1, hidesHair = true,
 		caption = "Helmet · leather",
 		desc = "A courtier's coat with a pane of house glass over the heart, and a veil against the sun.",
 		stats = { Armor = 3, Poise = 1, Ward = 2 },

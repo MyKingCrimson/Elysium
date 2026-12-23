@@ -47,6 +47,7 @@ for _, pack in ipairs(workspace:GetChildren()) do
 				if old then old.Parent = if attic:FindFirstChild(d.Name) then nil else attic end
 				d:SetAttribute("Rel", origin:ToObjectSpace(d.CFrame))
 				d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = true, false, false, false, true
+				d.DoubleSided = true -- plates are thin sheets: looked into from below or behind they show metal, not a hole
 				pcall(function() d.CollisionFidelity = Enum.CollisionFidelity.Box end)
 				d.CFrame = CFrame.identity
 				d.Parent = meshes

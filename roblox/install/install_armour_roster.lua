@@ -135,7 +135,7 @@ do
 		look = { set = "Boar", style = "leather", color = hex("#ffffff") },
 	},
 	WolfHelm = {
-		name = "Greycoat Helm", kind = "armor", slot = "Helmet", set = "Wolf", rarity = "uncommon", stack = 1, weight = 1.1,
+		name = "Greycoat Helm", kind = "armor", slot = "Helmet", set = "Wolf", rarity = "uncommon", stack = 1, weight = 1.1, hidesHair = true,
 		caption = "Helmet · leather",
 		desc = "Smoke-grey, collar up, a wolf's muzzle over the mouth. Packs give it a wide berth.",
 		stats = { Armor = 4, Poise = 1, Resolve = 1 },
@@ -345,7 +345,7 @@ do
 		look = { set = "WallPaladin", style = "plate", color = hex("#FFE6A0") },
 	},
 	InquisitorHelm = {
-		name = "Inquisitor Helm", kind = "armor", slot = "Helmet", set = "Inquisitor", rarity = "rare", stack = 1, weight = 1.2,
+		name = "Inquisitor Helm", kind = "armor", slot = "Helmet", set = "Inquisitor", rarity = "rare", stack = 1, weight = 1.2, hidesHair = true,
 		caption = "Helmet · leather",
 		desc = "Black coat, iron seal, red cord. It is meant to be seen arriving.",
 		stats = { Armor = 4, Poise = 1, Ward = 2 },
@@ -380,7 +380,7 @@ do
 		look = { set = "Inquisitor", style = "leather", color = hex("#C8223A") },
 	},
 	ViaticHelm = {
-		name = "Viatic Pilgrim Helm", kind = "armor", slot = "Helmet", set = "Viatic", rarity = "uncommon", stack = 1, weight = 0.8,
+		name = "Viatic Pilgrim Helm", kind = "armor", slot = "Helmet", set = "Viatic", rarity = "uncommon", stack = 1, weight = 0.8, hidesHair = true,
 		caption = "Helmet · cloth",
 		desc = "A road priest's hat and mantle, hung with charms from every waystation passed.",
 		stats = { Armor = 2, Poise = 1, Resolve = 1 },
@@ -555,7 +555,7 @@ do
 		look = { set = "FellLegion", style = "plate", color = hex("#5CFF8A") },
 	},
 	VessinaHelm = {
-		name = "Vessina Veil Helm", kind = "armor", slot = "Helmet", set = "Vessina", rarity = "rare", stack = 1, weight = 1.1,
+		name = "Vessina Veil Helm", kind = "armor", slot = "Helmet", set = "Vessina", rarity = "rare", stack = 1, weight = 1.1, hidesHair = true,
 		caption = "Helmet · leather",
 		desc = "A courtier's coat with a pane of house glass over the heart, and a veil against the sun.",
 		stats = { Armor = 3, Poise = 1, Ward = 2 },
@@ -1165,6 +1165,27 @@ do
 		end
 	end
 end
+
+do
+	local m, meshes = find("EquipmentData"), game:GetService("ReplicatedStorage"):FindFirstChild("ItemMeshes")
+	if m then
+		local out, set, named = {}, nil, 0
+		for _, line in ipairs(string.split(m.Source, "\n")) do
+			if string.find(line, "kind = ", 1, true) then set = if string.find(line, 'slot = "Belt"', 1, true) then nil else string.match(line, 'kind = "armor".- set = "(%w+)"') end
+			if (set == "Wayfarer" or set == "Warden" or set == "Vanguard") and meshes and meshes:FindFirstChild(set .. "Torso") then
+				local a, b = string.find(line, "look = { ", 1, true)
+				if a and not string.find(line, "set = ", b, true) then
+					local helm = if meshes:FindFirstChild(set .. "Helm") then string.format('helm = "%sHelm", ', set) else ""
+					line = string.sub(line, 1, b) .. string.format('set = "%s", ', set) .. helm .. string.sub(line, b + 1)
+					named += 1
+				end
+			end
+			table.insert(out, line)
+		end
+		if named > 0 then m.Source = table.concat(out, "\n") end
+		note("EquipmentData: " .. named .. " looks of the first sets named (15 the first time, 0 after that or while their pack is not imported)")
+	end
+end
 hunk("CraftConfig", 1, [==[
 
 -- Every metal that can be forged into armour: each has its own smithing look in three cuts
@@ -1383,9 +1404,11 @@ local OPEN_CAP = { SteelLady = "all", CrimsonSteelLady = "all", CopperLady = "ca
 	SilverLady = "cap", GoldLady = "cap", PlatinumLady = "cap", ObsidianLady = "cap" }
 
 -- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
+-- A female cut whose own helm is not in the game yet wears the set's helm, so it hides hair like that one.
 local function helmCut(char, helm)
 	local set, models = helm.look and helm.look.set, optional("ItemModels")
-	return set and models and models.cutOf(char, set) or set
+	local cut = set and models and models.cutOf(char, set)
+	return cut and models.available(cut .. "Helm") and cut or set
 end
 
 -- Should hair show? The player's choice wins; otherwise the helmet's default. char (optional): a female cut may be
