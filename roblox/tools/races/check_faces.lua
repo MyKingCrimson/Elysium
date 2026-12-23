@@ -1,4 +1,5 @@
--- Elysium races: do the face pictures load? Changes nothing in the place. Run in Edit mode, and again in Play on the client.
+-- Elysium races: is a face picture taken down, does it load? Changes nothing in the place. Edit mode answers only the first
+-- (Dec 23: PreloadAsync said Failure there for all 361 while they show fine in Play); whether they load shows in Play (show_faces.lua).
 -- For every picture: PreloadAsync's status. For each one that fails, and the 15 reported on Dec 23: what Roblox says it is.
 -- A picture Roblox took down has "Content Deleted" as its name (kept apart, listed as TAKEN DOWN). Report: the Output.
 local ContentProvider, Market = game:GetService("ContentProvider"), game:GetService("MarketplaceService")

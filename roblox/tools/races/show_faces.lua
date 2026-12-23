@@ -1,4 +1,5 @@
 -- Elysium races: eight figures side by side, one per face reported on Dec 23, plus one that was not. Test only, in Play; gone when Play stops.
+-- Paste it in the command bar (Play has no loadstring).
 -- 1. Command bar on the SERVER: builds them 70 studs above the first player, as real characters get their face.
 -- 2. Command bar on the CLIENT: camera on the first four (left to right in ROW); again: the last four; again: camera back.
 --    It also prints, per picture, whether this client loaded it. All 15 reported pictures are on these figures.
