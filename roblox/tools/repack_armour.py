@@ -15,14 +15,15 @@ from pathlib import Path
 ITEMS = Path(__file__).resolve().parents[1] / "models" / "items"
 RAISED = ("Copper", "Iron", "ColdIron", "CrimsonSteel", "Adamantine", "Silver", "Gold", "Platinum", "Obsidian")
 PLAIN = ("armour_smith", "armour_irons", "armour_cast", "armour_noble")  # their nine males are packed from armour_raised
+OWN = {"Mithral": "armour_mithral", **dict.fromkeys(RAISED, "armour_raised")}  # the module that holds a metal's great suit now
 
 
 def specs(manifest: dict, metal: str) -> list[str]:
     out = []
     for module, models in manifest.items():
         names = [n for n in models if not (n.endswith("L") and n[:-1] in models)]
-        if module in PLAIN and metal in RAISED:
-            out.append("armour_raised:" + ",".join(names))
+        if module in PLAIN and metal in OWN:
+            out.append(f"{OWN[metal]}:" + ",".join(names))
         else:
             out.append(f"{module}:{','.join(names)}")
     return out
