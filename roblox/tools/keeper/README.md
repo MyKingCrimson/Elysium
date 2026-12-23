@@ -13,3 +13,4 @@
 When the model changes: geo.cjs, hinges.py, rig.py, all scenes, the four checks, `hits`, `client` and `server`, then the installers.
 
 Bones that only this motion needs (each may be missing): the skin bones `Swell7`..`Swell2` + `Right` / `Left` / `Under` in Crown, Neck and Trunk (the swallow), and `LidUpper` / `LidLower` (parent Head, pivot at the middle of the eye, mostly open at rest; +X turn opens the upper one).
+- Film options for large scenes: `ceiling` (height of a rock roof), `shines` (meshes that glow through their emissive map as much as the scene says), `shineBy` (how strongly). `plates.py` takes `GROUP=n` for the nth model of a scene.

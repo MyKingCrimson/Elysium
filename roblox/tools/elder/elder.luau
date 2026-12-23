@@ -127,7 +127,7 @@ local SCENES = {
 			for _, m in ipairs(list) do local f = (s - m[2]) * 60 if f >= 0 and f < WM.Moves[m[1]].frames then g.move, g.frame = m[1], f end end
 			return nil, g, base, stand
 		end) end
-		play(3, { { "Lance", 1 } }) play(3.4, { { "Volley", 0.5 } }) play(3.2, { { "Stamp", 0.5 } }) play(2, {})
+		play(3, { { "Lance", 1 } }) play(3.8, { { "Volley", 0.5 } }) play(3.2, { { "Stamp", 0.5 } }) play(2, {})
 	end,
 }
 if ARGS[1] == "cost" then
