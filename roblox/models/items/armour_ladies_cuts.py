@@ -35,6 +35,7 @@ import lady_kit as Y
 import plate as K
 from armour_cuts import bright, shade
 from armour_ladies_cutsuits import SUITS, dark, edged, ruffled
+from armour_ladies_cutsuits_two import SUITS_TWO
 from armour_ladies_legend import bead_string, body, cap, forearm, rad, shoes
 from armour_ladies_myth import out_at
 from armour_smith import FULL, border, near
@@ -223,7 +224,7 @@ def circlet(name, tone, *at, **kw):
 
 def thread_round(tone, z=0.27, r=0.026, name="Thread", off=-0.022):
     """A thin twisted wire lying round the hair."""
-    return roll(name, [tuple(close(t, z, off)) for t in np.linspace(-180, 180, 33)], r, tone, us=41, sides=5, relief=lambda c: 0.006 * np.sin(c.u * 6.28 + c.y * 60))
+    return roll(name, [tuple(close(t, z, off)) for t in np.linspace(-180, 180, 33)], r, tone, us=29, sides=4, relief=lambda c: 0.006 * np.sin(c.u * 6.28 + c.y * 60))
 
 
 def brow_stone(m, z=0.27, off=0.045, r=0.050):
@@ -236,7 +237,7 @@ def light_copper(m):
     parts = [thread_round(m.rim), *brow_stone(m)]
     for s, r, t in ((1, 0.33, 88), (-1, 0.19, 94)):
         p = np.array(skin(s * t, 0.24, 0.030))
-        parts += [disc(f"Back{s}", tuple(p - 0.02 * np.array(out_at(s * t))), out_at(s * t, 0.08), r * 0.98, [(1, -0.02), (0.96, 0.012), (0, 0.02)], m.deep, 16, relief=lambda c: A.beaten(c, 8)), W.spiral_disc(f"Coil{s}", tuple(p), out_at(s * t, 0.08), r, m.main, 2.6 if s > 0 else 1.7, 0.048, 0.09, s)]
+        parts += [disc(f"Back{s}", tuple(p - 0.02 * np.array(out_at(s * t))), out_at(s * t, 0.08), r * 0.98, [(1, -0.02), (0.96, 0.012), (0, 0.02)], m.deep, 16, relief=lambda c: A.beaten(c, 8)), W.spiral_disc(f"Coil{s}", tuple(p), out_at(s * t, 0.08), r, m.main, 2.6 if s > 0 else 1.7, 0.048, 0.09, s, us=22)]
         if s > 0:
             for i in range(3):
                 a = np.array(skin(s * (t - 13 + 13 * i), 0.24 - r * 0.92, 0.045))
@@ -379,7 +380,7 @@ def spray(name, pts, tone, m, count, long, wide, us=9):
     """A twig with leaves in pairs along it, growing toward its tip."""
     pts = np.array(pts, float)
     f = K.PchipInterpolator(np.linspace(0, 1, len(pts)), pts)
-    made = [roll(f"{name}Twig", [tuple(q) for q in pts], lambda u: 0.024 - 0.012 * u, tone, us=us, sides=5)]
+    made = [roll(f"{name}Twig", [tuple(q) for q in pts], lambda u: 0.024 - 0.012 * u, tone, us=us, sides=4)]
     for i in range(count):
         k = (i + 0.6) / count
         p, d = f(k), f(min(k + 0.03, 1)) - f(max(k - 0.03, 0))
@@ -505,7 +506,7 @@ def cloth_cap(tone):
 def mystic_copper(m):
     """One great spring of copper wire standing behind the head, as wide as the shoulders."""
     parts = [circlet("Band", m.rim, 0.275, 0.08, 0.004), *brow_stone(m, 0.28, 0.06)]
-    parts.append(W.spiral_disc("Wheel", (0, 0.90, 0.52), (0, -1, 0), 0.86, m.main, 3.6, 0.062, 0.0, 1, us=96))
+    parts.append(W.spiral_disc("Wheel", (0, 0.90, 0.52), (0, -1, 0), 0.86, m.main, 3.6, 0.062, 0.0, 1, us=66))
     for i, t in enumerate((-150, -90, -30, 30, 90, 150)):
         a = np.array((0.86 * math.sin(rad(t)), 0.92, 0.52 + 0.86 * math.cos(rad(t))))
         parts.append(roll(f"Spoke{i}", [(0, 0.95, 0.52), tuple(a)], 0.024, m.rim, us=2, sides=5))
@@ -605,13 +606,13 @@ def mystic_platinum(m):
     parts = [circlet("Band", m.main, 0.275, 0.10, 0.004, relief=lambda c: 0.010 * smooth(0.030, 0.022, np.minimum(c.eb, c.et))), *brow_stone(m, 0.28, 0.06)]
     for i, (t, tall) in enumerate(((0, 0.98), (-36, 0.76), (36, 0.76), (-72, 0.58), (72, 0.58), (-108, 0.44), (108, 0.44), (-144, 0.44), (144, 0.44), (180, 0.44))):
         half = 17
-        for k, (h, rise, thick) in enumerate(((half, tall, 0.034), (half * 0.55, tall * 0.70, 0.022))):
+        for k, (h, rise, thick) in enumerate(((half, tall, 0.034), (half * 0.55, tall * 0.70, 0.022))[: 2 if near(t, 0) < 80 else 1]):
             path = [tuple(skin(t + a * h, 0.30, 0.03) * (1, 1, 0) + (0, 0, 0.30 + rise * z)) for a, z in ((-1, 0), (-1, 0.42), (-0.72, 0.70), (0, 1.0), (0.72, 0.70), (1, 0.42), (1, 0))]
-            parts.append(roll(f"Window{i}{k}", path, thick, m.main if k == 0 else m.rim, us=13, sides=5))
+            parts.append(roll(f"Window{i}{k}", path, thick, m.main if k == 0 else m.rim, us=9 if k == 0 else 7, sides=5 if k == 0 else 4))
         o = np.array(out_at(t))
         top = skin(t, 0.30, 0.03) * (1, 1, 0) + (0, 0, 0.30 + tall)
-        parts.append(disc(f"Finial{i}", tuple(top + o * 0.0 + (0, 0, 0.02)), tuple(o), 0.055, [(1, -0.03), (0.7, 0.03), (0, 0.045)], A.GEM if t == 0 else m.main, 8, back=True))
-        parts.append(disc(f"Rose{i}", tuple(skin(t, 0.30, 0.03) * (1, 1, 0) + (0, 0, 0.30 + tall * 0.83)), tuple(o), 0.050 + 0.02 * (t == 0), [(1, -0.02), (0.8, 0.018), (0, 0.022)], m.rim, 8, back=True))
+        parts.append(disc(f"Finial{i}", tuple(top + o * 0.0 + (0, 0, 0.02)), tuple(o), 0.055, [(1, -0.03), (0.7, 0.03), (0, 0.045)], A.GEM if t == 0 else m.main, 6, back=True))
+        parts.append(disc(f"Rose{i}", tuple(skin(t, 0.30, 0.03) * (1, 1, 0) + (0, 0, 0.30 + tall * 0.83)), tuple(o), 0.050 + 0.02 * (t == 0), [(1, -0.02), (0, 0.022)], m.rim, 6, back=True))
     return parts + [veil(Q.NET, m.main, (84, 150), name="VeilL"), veil(Q.NET, m.main, (210, 276), name="VeilR")]  # two falls: a bun or a braid comes out between them
 
 
@@ -686,8 +687,9 @@ def pattern(cut, m):
         own = dict(Helm=LIGHT[m.name], Torso=dex_torso, Pauldron=dex_pauldron, PauldronL=lambda s: dex_pauldron(s, True), Bracer=dex_bracer, Cuisse=dex_cuisse, Greave=dex_greave)
     else:
         own = dict(Helm=MYSTIC[m.name], Torso=arcane_torso, Pauldron=arcane_pauldron, Bracer=arcane_bracer, Glove=arcane_glove, Cuisse=arcane_cuisse, Greave=arcane_greave)
-    if (m.name, cut) in SUITS:  # a cut of its own
-        own = dict(Helm=own["Helm"], **SUITS[m.name, cut], **({"Glove": arcane_glove} if cut == "Arcane" else {}))
+    suits = SUITS | SUITS_TWO
+    if (m.name, cut) in suits:  # a cut of its own
+        own = dict(Helm=own["Helm"], **suits[m.name, cut], **({"Glove": arcane_glove} if cut == "Arcane" else {}))
     made = {piece: partial(build, m) for piece, build in own.items()}
     made.setdefault("Glove", L.gloved(m.leather))
     made["Boot"] = shoes(m.leather if cut != "Arcane" else dark(m, 0.7))

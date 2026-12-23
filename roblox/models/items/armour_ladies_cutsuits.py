@@ -33,6 +33,11 @@ def dark(m, k=0.72):
     return shade(m.leather, k)
 
 
+def yoke(tone, **kw):
+    """The cloth between belt and skirt, far enough out to clear her hips behind."""
+    return Y.yoke(tone, 0.054, **kw)
+
+
 def ruffled(count, deep=0.02):
     """Cloth drawn into close upright folds."""
     return lambda c: deep * np.abs(np.sin(c.u * math.pi * count + 0.5 * np.sin(c.v * 5)))
@@ -121,10 +126,10 @@ def copper_light_torso(m):
         for k in range(count):
             q = (k - (count - 1) / 2) / (count / 2) * 0.86
             p = L.chest(0.49 * q, z - sag * (1 - q * q) - 0.045, 0.142)
-            parts.append(disc(f"Coin{i}{k}", p, (0.35 * q, -1, 0.05), 0.078 if k != count // 2 else 0.100, [(1, -0.012), (0.92, 0.018), (0.72, 0.006), (0.40, 0.016), (0, 0.028)], m.main, 12))
+            parts.append(disc(f"Coin{i}{k}", p, (0.35 * q, -1, 0.05), 0.078 if k != count // 2 else 0.100, [(1, -0.012), (0.90, 0.018), (0.50, 0.010), (0, 0.028)], m.main, 9))
     parts.append(wrapped_waist("Sash", -0.62, 0.42, 0.125, SASH, 4, layers=lambda c, h: [(0.9 * smooth(0.012, 0.006, np.abs(c.eb - 0.05)), m.rim)]))
     p = np.array(L.chest(0.46, -0.42, 0.18))
-    parts += [disc("Knot", tuple(p), (0.35, -1, 0.0), 0.150, [(1, -0.06), (0.78, 0.05), (0.35, 0.085), (0, 0.07)], SASH, 12, relief=lambda c: 0.016 * np.sin(c.u * 19 + c.v * 9)), Y.yoke(m.leather, relief=lambda c: 0.4 * CU.seams(c))]
+    parts += [disc("Knot", tuple(p), (0.35, -1, 0.0), 0.150, [(1, -0.06), (0.78, 0.05), (0.35, 0.085), (0, 0.07)], SASH, 12, relief=lambda c: 0.016 * np.sin(c.u * 19 + c.v * 9)), yoke(m.leather, relief=lambda c: 0.4 * CU.seams(c))]
     return parts
 
 
@@ -166,10 +171,10 @@ def copper_mystic_torso(m):
         return fold * (1 - c.lap) + 0.034 * front * smooth(0.006, -0.006, a) + 0.016 * c.lap + 0.008 * c.thread
     parts = [Y.bodice(deep), Y.neck(deep, 0.84), L.fitted("Robe", robe, 0.042, -0.62, 0.82, relief=lapel, layers=lambda c, h: [(c.lap, SASH), (c.thread, m.rim)])]
     parts.append(wrapped_waist("Obi", -0.50, 0.38, 0.078, SASH, 3))
-    parts.append(Y.yoke(robe, relief=ruffled(22, 0.016)))
+    parts.append(yoke(robe, relief=ruffled(22, 0.016)))
     ring_ = lambda th, z, out: (Y.girth(z, 1, out) * math.sin(rad(th)) * (abs(math.sin(rad(th))) ** 5 + abs(math.cos(rad(th))) ** 5) ** (-1 / 5), -Y.girth(z, 2, out) * math.cos(rad(th)) * (abs(math.sin(rad(th))) ** 5 + abs(math.cos(rad(th))) ** 5) ** (-1 / 5), z)
     hang = lambda th: -0.56 - 0.13 * math.sin(rad(th)) - 0.03 * abs(math.sin(rad(th) * 6))
-    parts.append(roll("HipChain", [ring_(t, hang(t), 0.105) for t in np.linspace(-180, 180, 37)], 0.026, m.rim, us=37, sides=5, relief=lambda c: 0.008 * np.abs(np.sin(c.y * 40))))
+    parts.append(roll("HipChain", [ring_(t, hang(t), 0.105) for t in np.linspace(-180, 180, 37)], 0.026, m.rim, us=25, sides=4, relief=lambda c: 0.008 * np.abs(np.sin(c.y * 40))))
     for i in range(12):
         t = -180 + 30 * i + 15
         if abs(t - 30) < 28:
@@ -177,7 +182,7 @@ def copper_mystic_torso(m):
         p = np.array(ring_(t, hang(t) - 0.075, 0.120))
         parts.append(disc(f"Disc{i}", tuple(p), (p[0], p[1] * 1.6, 0), 0.120, [(1, -0.014), (0.92, 0.020), (0.72, 0.006), (0.40, 0.018), (0, 0.032)], m.main, 12))
     q = np.array(ring_(24, -0.72, 0.200))
-    parts += [disc("GreatDisc", tuple(q), (0.25, -1, 0), 0.290, [(1, -0.02), (0.95, 0.018), (0, 0.030)], m.deep, 18), W.spiral_disc("GreatCoil", tuple(q + np.array((0.010, -0.040, 0))), (0.25, -1, 0), 0.270, m.main, 3.0, 0.042, 0.05, us=40)]
+    parts += [disc("GreatDisc", tuple(q), (0.25, -1, 0), 0.290, [(1, -0.02), (0.95, 0.018), (0, 0.030)], m.deep, 18), W.spiral_disc("GreatCoil", tuple(q + np.array((0.010, -0.040, 0))), (0.25, -1, 0), 0.270, m.main, 3.0, 0.042, 0.05, us=30)]
     for i in range(3):  # what hangs from the great coil
         s = np.array((1, 0.25, 0)) * (0.12 * (i - 1))
         a = q + s + np.array((0.01, -0.03, -0.25 + 0.05 * abs(i - 1)))
@@ -185,8 +190,8 @@ def copper_mystic_torso(m):
         parts += [roll(f"Drop{i}", [tuple(a), tuple(b)], 0.016, m.rim, us=3, sides=4), disc(f"Bell{i}", tuple(b), (0.25, -1, 0), 0.058, [(1, -0.02), (0.8, 0.02), (0, 0.035)], m.main, 8)]
     for i, (r, z) in enumerate(((0.70, 0.835), (0.79, 0.790))):  # the neck ring, open in front, its ends wound up
         way = [(r * math.sin(rad(t)), -(r - 0.10) * math.cos(rad(t)), z + 0.05 * (1 - math.cos(rad(t)))) for t in np.linspace(24, 336, 21)]
-        parts.append(roll(f"Torc{i}", way, 0.042 - 0.006 * i, m.main, us=25, sides=6, relief=lambda c: 0.008 * np.sin(c.y * 30 + c.x * 12)))
-    parts += [W.spiral_disc(f"TorcEnd{s}", (s * 0.29, -0.655, 0.72), (s * 0.15, -1, 0.15), 0.120, m.main, 2.2, 0.036, 0.03, s, us=26) for s in (-1, 1)]
+        parts.append(roll(f"Torc{i}", way, 0.042 - 0.006 * i, m.main, us=19, sides=5, relief=lambda c: 0.008 * np.sin(c.y * 30 + c.x * 12)))
+    parts += [W.spiral_disc(f"TorcEnd{s}", (s * 0.29, -0.655, 0.72), (s * 0.15, -1, 0.15), 0.120, m.main, 2.2, 0.036, 0.03, s, us=19) for s in (-1, 1)]
     return parts
 
 
@@ -195,9 +200,10 @@ def copper_mystic_arm(m):
     robe = shade(m.cloth, 0.95)
     at = lambda c: smooth(0.075, 0.068, np.abs(c.P[..., 2] + 0.02))
     thread = lambda c: np.maximum(smooth(0.011, 0.005, np.abs(np.abs(c.P[..., 2] + 0.02) - 0.060)), smooth(0.007, 0.0, np.abs((c.x / 0.13) % 1 - 0.5) * 0.13 + np.abs(c.P[..., 2] + 0.02) - 0.028))
-    drop = limb("Drop", [(-0.62, 0.640, 0.630), (-0.25, 0.605, 0.600), (0.20, 0.588, 0.588), (0.56, 0.582, 0.582), (0.72, 0.45, 0.45), (0.765, 0.004, 0.004)], FULL, 6, us=21, vs=8, tone=robe, rims="b", back=True, thick=0.03, low=lambda th: 0.20 * A.window(th, -90, 50, 24),
+    drop = limb("Drop", [(-0.62, 0.640, 0.630), (-0.25, 0.605, 0.600), (0.20, 0.592, 0.592), (0.63, 0.594, 0.594), (0.715, 0.582, 0.582), (0.785, 0.48, 0.48), (0.812, 0.004, 0.004)], FULL, 9, us=21, vs=8, tone=robe, rims="b", back=True, thick=0.03, low=lambda th: 0.20 * A.window(th, -90, 50, 24),
                 relief=lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 6 + 0.4)) * smooth(0.42, 0.12, c.v) * (1 - at(c)) + 0.014 * at(c), layers=lambda c, h: [(at(c), SASH), (thread(c), m.rim)])
-    return [Y.sleeve(shade(m.cloth, 0.62)), drop]
+    coil = W.spiral_disc("ShoulderCoil", (0.625, 0.0, 0.40), (1, 0, 0), 0.215, m.main, 2.4, 0.040, 0.03, us=24)
+    return [Y.sleeve(shade(m.cloth, 0.62)), drop, disc("CoilBed", (0.592, 0.0, 0.40), (1, 0, 0), 0.250, [(1, -0.02), (0.94, 0.022), (0, 0.026)], m.deep, 14), coil]
 
 
 def copper_mystic_forearm(m):
@@ -240,7 +246,7 @@ def crimson_light_torso(m):
     for i in range(12):
         parts.append(scale(m, f"HemHigh{i}", -0.08, -180 + 30 * i + 15, 15.5, 0.36, 0.100, 5))
     collar = limb("Collar", [(0.70, 0.800, 0.620), (0.82, 0.730, 0.590), (0.98, 0.735, 0.610)], (20, 340), 2.8, us=21, vs=3, tone=coat, rims="tlr", back=True, thick=0.035, relief=lambda c: 0.012 * smooth(0.040, 0.032, np.minimum(c.et, c.es)), layers=lambda c, h: [(smooth(0.036, 0.028, np.minimum(c.et, c.es)), RED)])
-    parts += [collar, Y.yoke(hide, relief=lambda c: 0.5 * CU.seams(c)), Y.ring("Belt", -0.80, 0.13, 0.060, hide, lip=0.0, rims="bt", back=True)]
+    parts += [collar, yoke(hide, relief=lambda c: 0.5 * CU.seams(c)), Y.ring("Belt", -0.80, 0.13, 0.060, hide, lip=0.0, rims="bt", back=True)]
     slant = lambda th, z, k: z + k * math.sin(rad(th))
     for i, (z, k) in enumerate(((-0.70, 0.10), (-0.78, -0.09))):
         path = []
@@ -249,7 +255,7 @@ def crimson_light_torso(m):
             a, b = Y.girth(zz, 1, 0.105), Y.girth(zz, 2, 0.105)
             r = (abs(math.sin(rad(t)) / a) ** 6 + abs(math.cos(rad(t)) / b) ** 6) ** (-1 / 6)
             path.append((r * math.sin(rad(t)), -r * math.cos(rad(t)), zz))
-        parts.append(roll(f"Cord{i}", path, 0.036, RED, us=29, sides=6, relief=lambda c: 0.010 * np.sin(c.y * 34 + c.x * 14)))
+        parts.append(roll(f"Cord{i}", path, 0.036, RED, us=25, sides=5, relief=lambda c: 0.010 * np.sin(c.y * 34 + c.x * 14)))
     knot = np.array((-0.40, -0.60, -0.76))
     parts.append(disc("Knot", tuple(knot), (-0.25, -1, 0), 0.105, [(1, -0.05), (0.75, 0.05), (0, 0.075)], RED, 10, relief=lambda c: 0.012 * np.sin(c.u * 25 + c.v * 9)))
     for i in range(2):
@@ -294,7 +300,7 @@ def crimson_mystic_torso(m):
     rows = [(-0.92, 0.985, 0.655), (-0.50, Y.girth(-0.50, 1, 0.11), Y.girth(-0.50, 2, 0.11)), (-0.10, Y.girth(-0.10, 1, 0.09), Y.girth(-0.10, 2, 0.09))]
     parts.append(CU.plate(m, "Plackart", rows, 0, 46, "drop", n=5, us=9, belly=0.03, thick=0.045))
     parts.append(Y.ring("Belt", -0.46, 0.12, 0.080, dark(m, 0.7), lip=0.0, rims="bt", back=True, span=(40, 320), relief=lambda c: 0.010 * smooth(0.028, 0.020, np.minimum(c.eb, c.et)), us=[40, 62, 90, 118, 149, 180, 211, 242, 270, 298, 320]))
-    parts.append(Y.yoke(coat, relief=lambda c: 0.4 * CU.seams(c)))
+    parts.append(yoke(coat, relief=lambda c: 0.4 * CU.seams(c)))
     return parts + CU.stone(m, (0, -0.655, -0.30), (0, -1, 0), 0.075, 0.9)
 
 
@@ -347,7 +353,7 @@ def platinum_light_torso(m):
     parts.append(limb("Stock", [(0.72, 0.72, 0.56), (0.82, 0.665, 0.550), (0.93, 0.655, 0.550)], FULL, 2.6, us=17, vs=3, tone=LACE, rims="t", back=True, thick=0.03, relief=lambda c: 0.016 * np.abs(np.sin(c.v * math.pi * 3))))
     parts.append(limb("Collar", [(0.70, 0.84, 0.66), (0.84, 0.79, 0.64), (0.96, 0.82, 0.68)], (48, 312), 2.8, us=17, vs=3, tone=COURT, rims="tlr", back=True, thick=0.035, relief=lambda c: 0.012 * smooth(0.040, 0.032, np.minimum(c.et, c.es)), layers=lambda c, h: [(smooth(0.034, 0.026, np.minimum(c.et, c.es)), m.rim)]))
     parts += disc("Pin", L.chest(0, 0.74, 0.115), (0, -1, 0.15), 0.070, [(1, -0.02), (0.9, 0.026), (0.6, 0.02), (0, 0.045)], m.rim, 10),
-    return parts + [Y.yoke(LILAC, relief=lambda c: 0.4 * CU.seams(c))]
+    return parts + [yoke(LILAC, relief=lambda c: 0.4 * CU.seams(c))]
 
 
 def platinum_light_arm(m, left=False):
@@ -393,7 +399,7 @@ def platinum_mystic_torso(m):
         t = -48 + 16 * i
         q = L.chest(0.62 * math.sin(rad(t)) * 1.05, 0.70 - 0.10 * math.cos(rad(t * 1.6)), 0.075)
         parts.append(disc(f"Pearl{i}", q, (math.sin(rad(t)), -1, 0.2), 0.046 if i != 3 else 0.070, [(1, -0.02), (0.7, 0.030), (0, 0.046)], m.rim, 8))
-    return parts + [Y.yoke(COURT, relief=ruffled(20, 0.014))]
+    return parts + [yoke(COURT, relief=ruffled(20, 0.014))]
 
 
 def split_sleeve(rows, half, tone, trim, name="Split", n=5, us=19, vs=6, **kw):
@@ -404,8 +410,8 @@ def split_sleeve(rows, half, tone, trim, name="Split", n=5, us=19, vs=6, **kw):
 
 def platinum_mystic_arm(m):
     """Plum on the outside, slit from the shoulder down; full lilac silk comes through."""
-    silk = limb("Silk", [(-0.62, 0.560, 0.560), (-0.35, 0.625, 0.618), (0.10, 0.625, 0.618), (0.50, 0.580, 0.580), (0.70, 0.44, 0.44), (0.750, 0.004, 0.004)], FULL, 5, us=21, vs=7, tone=LILAC, rims="", relief=ruffled(13, 0.030))
-    outer = split_sleeve([(-0.60, 0.680, 0.670), (-0.20, 0.668, 0.660), (0.26, 0.648, 0.642), (0.58, 0.605, 0.605), (0.73, 0.44, 0.44), (0.780, 0.03, 0.03)], 26, COURT, m.rim, vs=8, sides=lambda v: 10 * math.sin(math.pi * min(v * 1.15, 1.0)), low=lambda th: 0.16 * A.window(th, -90, 50, 24))
+    silk = limb("Silk", [(-0.62, 0.560, 0.560), (-0.35, 0.625, 0.618), (0.10, 0.625, 0.618), (0.60, 0.585, 0.585), (0.72, 0.46, 0.46), (0.760, 0.004, 0.004)], FULL, 8, us=21, vs=7, tone=LILAC, rims="", relief=ruffled(13, 0.030))
+    outer = split_sleeve([(-0.60, 0.680, 0.670), (-0.20, 0.668, 0.660), (0.26, 0.648, 0.642), (0.62, 0.612, 0.612), (0.75, 0.47, 0.47), (0.800, 0.03, 0.03)], 26, COURT, m.rim, n=8, vs=8, sides=lambda v: 10 * math.sin(math.pi * min(v * 1.15, 1.0)), low=lambda th: 0.16 * A.window(th, -90, 50, 24))
     ties = [roll(f"Tie{i}", [(-0.34 + 0.04 * i, -0.600, z), (0.0, -0.700, z - 0.02), (0.34 - 0.04 * i, -0.600, z)], 0.026, m.rim, us=7, sides=5) for i, z in enumerate((-0.26, 0.10, 0.42))]
     return [Y.sleeve(LILAC), silk, outer, *ties]
 

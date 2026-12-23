@@ -272,6 +272,36 @@ PANELS |= {  # the metals whose Light and Mystic suits have a cut of their own (
     "PlatinumDexLadySkirt": Cloth(7, pair(lo=112, hi=177, left=1.20, right=1.90, grow=0.74, flare=0.34, cols=4, look="piped", dye="#5E4064", thread="#D8D4D0")),
     # Platinum, mystic: the gown opens in front over a lilac petticoat
     "PlatinumArcaneLadySkirt": Cloth(7, (Panel(-34, 34, 1.86, 1.86, grow=1.26, flare=0.36, cols=4, look="scaled", dye=LILAC, thread="#EDEBE6", folds=5, depth=0.035), *pair(lo=22, hi=100, left=1.80, right=1.90, grow=1.24, flare=0.50, out=0.06, cols=4, look="piped", dye="#5E4064", thread="#D8D4D0"), Panel(100, 260, 1.92, 1.92, grow=1.24, flare=0.54, out=0.06, cols=6, look="piped", dye="#5E4064", thread="#D8D4D0", folds=4, depth=0.04))),
+    # Steel, light: the riding coat's skirts, split behind for the saddle
+    "SteelDexLadySkirt": Cloth(5, (*pair(lo=26, hi=100, left=0.98, right=1.16, grow=1.16, flare=0.34, cols=4, look="piped", dye="#3C528A", thread="#C8A24A"), *pair(lo=100, hi=178, left=1.16, right=1.24, grow=1.18, flare=0.40, cols=4, look="piped", dye="#3C528A", thread="#C8A24A"))),
+    # Iron, light: only the leather apron, long in front and round to the hips
+    "IronDexLadySkirt": Cloth(6, (Panel(-60, 60, 1.52, 1.52, grow=1.06, flare=0.26, cols=6, tip=0.06, look="nailed", dye="#6A4A34", thread="#8C8882"),)),
+    # Iron, mystic: the tabard falls straight before and behind, dark cloth at the sides
+    "IronArcaneLadySkirt": Cloth(7, (Panel(-50, 50, 1.90, 1.90, grow=1.02, flare=0.32, out=0.05, cols=4, look="nailed", dye="#7A3A2E", thread="#8C8882"), *pair(lo=44, hi=136, left=1.74, right=1.74, grow=1.10, flare=0.24, cols=5, look="plain", dye="#4A4038", thread="#85766A", folds=5, depth=0.04), Panel(130, 230, 1.92, 1.92, grow=1.02, flare=0.36, out=0.05, cols=4, look="nailed", dye="#7A3A2E", thread="#8C8882"))),
+    # Cold Iron, light: the jacket's short skirt goes on wrapping, deep fur at its foot
+    "ColdIronDexLadySkirt": Cloth(4, (Panel(-70, 46, 0.62, 0.92, grow=1.12, flare=0.26, out=0.06, cols=5, look="furred", dye="#5E6C7C", thread="#E6E2D8"), Panel(46, 290, 0.84, 0.70, grow=1.14, flare=0.30, cols=8, look="furred", dye="#5E6C7C", thread="#E6E2D8"))),
+    # Cold Iron, mystic: the long pale coat, open only in front
+    "ColdIronArcaneLadySkirt": Cloth(7, (*pair(lo=4, hi=92, left=1.86, right=1.90, grow=1.18, flare=0.38, cols=4, look="furred", dye="#BDB29C", thread="#F2EDE0"), Panel(92, 268, 1.92, 1.92, grow=1.18, flare=0.46, cols=6, look="furred", dye="#BDB29C", thread="#F2EDE0", folds=4, depth=0.04))),
+    # Silver, light: one long slanting tail on the side of the half cape
+    "SilverDexLadySkirt": Cloth(6, (Panel(48, 176, 0.72, 1.62, grow=1.08, flare=0.40, cols=6, look="stars", dye="#2A2E42", thread="#D6DCEA", folds=4, depth=0.05), Panel(180, 262, 0.80, 0.44, grow=1.06, flare=0.26, cols=4, look="stars", dye="#2A2E42", thread="#D6DCEA"))),
+    # Silver, mystic: a plain round gown, silver only at its foot
+    "SilverArcaneLadySkirt": Cloth(7, (Panel(-60, 60, 1.88, 1.88, grow=1.20, flare=0.38, cols=5, look="piped", dye="#3D4360", thread="#D6DCEA", folds=5, depth=0.05), Panel(60, 180, 1.88, 1.92, grow=1.20, flare=0.44, cols=5, look="piped", dye="#3D4360", thread="#D6DCEA", folds=5, depth=0.05), Panel(180, 300, 1.92, 1.88, grow=1.20, flare=0.44, cols=5, look="piped", dye="#3D4360", thread="#D6DCEA", folds=5, depth=0.05))),
+    # Gold, light: a short pleated kilt, the blue sash's end hanging long at her right hip
+    "GoldDexLadySkirt": Cloth(6, (Panel(-54, -10, 1.66, 1.46, grow=1.02, flare=0.36, out=0.05, cols=4, look="pleats", dye="#2F4F86", thread="#D9A73E", folds=5, depth=0.035), Panel(-90, -52, 0.92, 0.92, grow=1.16, flare=0.30, cols=4, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=5, depth=0.03), Panel(-14, 90, 0.92, 0.92, grow=1.16, flare=0.30, cols=6, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=11, depth=0.03), Panel(90, 270, 0.96, 0.96, grow=1.16, flare=0.34, cols=8, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=17, depth=0.03))),
+    # Gold, mystic: pleated linen to the ground, a gold and blue fall down the middle
+    "GoldArcaneLadySkirt": Cloth(7, (Panel(-21, 21, 1.80, 1.80, grow=1.06, flare=0.40, out=0.05, cols=3, look="scaled", dye="#2F4F86", thread="#E4B24A"), *pair(lo=17, hi=90, left=1.88, right=1.88, grow=1.16, flare=0.36, cols=4, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=8, depth=0.035), Panel(90, 270, 1.92, 1.92, grow=1.18, flare=0.44, cols=8, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=19, depth=0.035))),
+    # Adamantine, light: two square tool flaps at the hips
+    "AdamantineDexLadySkirt": Cloth(4, (*pair(lo=52, hi=104, left=0.86, right=0.86, grow=1.02, flare=0.22, cols=3, look="piped", dye="#5E4632", thread="#3E7A5E"), Panel(140, 220, 0.70, 0.70, grow=1.04, flare=0.24, cols=4, look="piped", dye="#5E4632", thread="#3E7A5E"))),
+    # Adamantine, mystic: the stole's two square ends to the knee, over a plain robe
+    "AdamantineArcaneLadySkirt": Cloth(7, (Panel(-9, 9, 1.84, 1.84, grow=1.04, flare=0.30, cols=2, look="plain", dye="#6E5038", thread="#4A6A58"), *pair(lo=7, hi=42, left=1.80, right=1.80, grow=1.03, flare=0.38, out=0.05, cols=3, look="runebands", dye="#3A2C20", thread="#4E9A78"), *pair(lo=38, hi=92, left=1.88, right=1.88, grow=1.12, flare=0.34, cols=4, look="plain", dye="#6E5038", thread="#4A6A58", folds=4, depth=0.045), Panel(90, 270, 1.92, 1.92, grow=1.16, flare=0.42, cols=7, look="plain", dye="#6E5038", thread="#4A6A58", folds=8, depth=0.045))),
+    # Obsidian, light: loose strap ends of every length
+    "ObsidianDexLadySkirt": Cloth(5, tuple(Panel(lo, hi, a, b, grow=0.90, flare=0.26, out=0.04 * (k % 2), cols=2, look="plain", dye=("#4A4456", "#6A5A92", "#5C5666")[k % 3], thread="#B0A2D8") for k, (lo, hi, a, b) in enumerate(((36, 58, 0.62, 0.80), (62, 80, 1.24, 1.06), (92, 116, 0.70, 0.56), (122, 142, 1.04, 1.26), (150, 176, 0.74, 0.90), (184, 204, 1.34, 1.12), (212, 238, 0.66, 0.84), (246, 266, 1.02, 0.80), (276, 304, 0.52, 0.70))))),
+    # Obsidian, mystic: torn panels, no two of one length
+    "ObsidianArcaneLadySkirt": Cloth(7, tuple(Panel(lo, hi, a, b, grow=1.14, flare=0.40, out=0.05 * (k % 2), cols=3, tip=0.10, look="shards" if k % 2 else "plain", dye=("#4A4456", "#6B696B", "#5C5666")[k % 3], thread="#B0A2D8", folds=2, depth=0.04) for k, (lo, hi, a, b) in enumerate(((-28, 30, 1.50, 1.80), (24, 84, 1.86, 1.56), (78, 136, 1.62, 1.88), (130, 186, 1.90, 1.68), (180, 238, 1.72, 1.90), (232, 290, 1.84, 1.52), (284, 338, 1.60, 1.84))))),
+    # Mithral, light: the tunic's last row of leaves, pointed all round
+    "MithralDexLadySkirt": Cloth(4, tuple(Panel(-22 + 45 * k, 22 + 45 * k, 0.62, 0.62, grow=1.12, flare=0.30, out=0.05 * (k % 2), cols=3, tip=0.34, look="leaves", dye=("#6E8A68", "#8FA486")[k % 2], thread="#E9F0EE") for k in range(8))),
+    # Mithral, mystic: a train of leaves over a pale gown
+    "MithralArcaneLadySkirt": Cloth(7, (Panel(-50, 50, 1.86, 1.86, grow=1.18, flare=0.36, cols=5, look="vine", dye="#A8BCA0", thread="#E9F0EE", folds=3, depth=0.04), *pair(lo=44, hi=112, left=1.60, right=1.84, grow=1.20, flare=0.46, out=0.05, cols=4, look="leaves", dye="#6E8A68", thread="#DCE8D8"), Panel(106, 254, 1.94, 1.94, grow=1.20, flare=0.58, cols=7, look="leaves", dye="#7E9A78", thread="#DCE8D8"))),
 }
 
 
