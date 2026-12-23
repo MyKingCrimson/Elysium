@@ -164,36 +164,39 @@ def clothed(builders):
     cloth in the armpit and at the hip, not the bare block. tools/check_bare.py measures what is left open."""
     around = dict(us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], rims="")
 
-    def tone_of(names, *builds):
+    def like(cloth):  # the same weave and seams as the cloth it carries on from; little paint, most of it is hidden
+        return dict(tone=cloth.tone, relief=cloth.relief, layers=cloth.layers, weight=0.5)
+
+    def cloth_of(names, *builds):
         for build in builds:
             parts = K._list([build()]) if build else []
             for name in names:
                 for part in parts:
                     if part.name == name:
-                        return part.tone
+                        return part
         return None
 
     def pauldron(build):
-        tone = tone_of(("CoatSleeve", "Sleeve"), build)
+        cloth = cloth_of(("CoatSleeve", "Sleeve"), build)
         top = [(-0.605, 0.500, 0.500), (-0.590, 0.509, 0.509), (0.590, 0.512, 0.512), (0.603, 0.500, 0.500), (0.607, 0.004, 0.004)]
-        return K._list([build()]) + ([limb("InnerSleeve", top, FULL, 44, tone=tone, **around)] if tone else [])
+        return K._list([build()]) + ([limb("InnerSleeve", top, FULL, 44, **like(cloth), **around)] if cloth else [])
 
     def cuisse(build, greave):
-        tone = tone_of(CLOTH_OF_LEGS, build, greave)
+        cloth = cloth_of(CLOTH_OF_LEGS, build, greave)
         rows = [(-0.607, 0.004, 0.004), (-0.603, 0.498, 0.498), (-0.590, 0.509, 0.509), (0.590, 0.509, 0.509), (0.603, 0.498, 0.498), (0.607, 0.004, 0.004)]
-        return K._list([build()]) + ([limb("Trouser", rows, FULL, 44, tone=tone, **around)] if tone else [])
+        return K._list([build()]) + ([limb("Trouser", rows, FULL, 44, **like(cloth), **around)] if cloth else [])
 
     def lower(name, half, build, *others):
-        tone = tone_of(CLOTH_OF_LEGS if name == "InnerShin" else ("Joint", "Bend", "CoatSleeve", "Sleeve"), build, *others)
+        cloth = cloth_of(CLOTH_OF_LEGS if name == "InnerShin" else ("Joint", "Bend", "CoatSleeve", "Sleeve"), build, *others)
         rows = [(-0.605 if name == "InnerShin" else -0.40, 0.505, 0.505), (half - 0.01, 0.507, 0.507), (half + 0.003, 0.496, 0.496), (half + 0.007, 0.004, 0.004)]
-        return K._list([build()]) + ([limb(name, rows, FULL, 44, tone=tone, **around)] if tone else [])
+        return K._list([build()]) + ([limb(name, rows, FULL, 44, **like(cloth), **around)] if cloth else [])
 
     def torso(build):  # the corners of the coat are rounded, the body's are not; the ladies' bodice follows their own body
         names = {part.name for part in K._list([build()])}
-        tone = None if "Bodice" in names else tone_of(("Jack", "Coat", "CoatCollar"), build)
-        rows = [(-1.195, 1.008, 0.508), (0.795, 1.008, 0.508), (0.803, 0.99, 0.49), (0.807, 0.004, 0.004)]
+        cloth = None if "Bodice" in names else cloth_of(("Jack", "Coat", "CoatCollar"), build)
+        rows = [(-1.195, 1.004, 0.504), (0.795, 1.004, 0.504), (0.803, 0.99, 0.49), (0.807, 0.004, 0.004)]
         corners = dict(around, us=[-180, -116.565, -90, -63.435, 0, 63.435, 90, 116.565, 180])
-        return K._list([build()]) + ([limb("CoatCore", rows, FULL, 44, tone=tone, **corners)] if tone else [])
+        return K._list([build()]) + ([limb("CoatCore", rows, FULL, 44, **like(cloth), **corners)] if cloth else [])
 
     def boot(build):
         parts = K._list([build()])
@@ -582,7 +585,7 @@ def steel_cuisse():
     return [plate] + straps
 
 
-def shoe(name, tone, rows, relief=None, layers=None, us=9, square=3.2, vs=None, sole=-0.15, closed=False):
+def shoe(name, tone, rows, relief=None, layers=None, us=9, square=3.2, vs=None, sole=-0.158, closed=False):
     """A foot cover: rows = [(y, half width, height)] heel to toe, an arch from sole to sole;
     closed adds the sole itself."""
     t = np.linspace(0, 1, len(rows))

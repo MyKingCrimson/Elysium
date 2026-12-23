@@ -90,11 +90,11 @@ local ClothData = {
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The cloak over the left arm: pinned under the shoulder cap, so it falls back over the shoulder when the arm goes up.
 		ArmCloak = { Mesh = "ArmCloak", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
+			Blocks = { "LeftUpperArm", "LeftLowerArm", "LeftHand" }, Bare = { LeftUpperArm = 0.26 }, Grow = { LeftLowerArm = 0.38, LeftHand = 0.38 } },
 		ArmCloakTorn = { Mesh = "ArmCloakTorn", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
+			Blocks = { "LeftUpperArm", "LeftLowerArm", "LeftHand" }, Bare = { LeftUpperArm = 0.26 }, Grow = { LeftLowerArm = 0.38, LeftHand = 0.38 } },
 		ArmCloakGilt = { Mesh = "ArmCloakGilt", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
-			Blocks = { "LeftUpperArm", "LeftLowerArm" }, Bare = { LeftUpperArm = 0.26 } },
+			Blocks = { "LeftUpperArm", "LeftLowerArm", "LeftHand" }, Bare = { LeftUpperArm = 0.26 }, Grow = { LeftLowerArm = 0.38, LeftHand = 0.38 } },
 		-- Hung on anything by ClothWear.attachTo (saddles, banners): no Anchor name, the caller gives the part, the place and
 		-- the parts that push the cloth away. Outward "Side" = the cloth stays on the outer side of where it hangs.
 		SaddleDrape = { Mesh = "SaddleDrape", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "Side" },
