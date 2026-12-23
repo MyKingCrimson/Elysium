@@ -616,6 +616,24 @@ local function luminance(c)
 	return 0.299 * c.R + 0.587 * c.G + 0.114 * c.B
 end
 
+-- The shade's settings (Theme.Sky.Shade) at this hour.
+local function shadeAt(h)
+	local S = LOOK.Shade
+	for i = 1, #S.Hours - 1 do
+		local a, b = S.Hours[i], S.Hours[i + 1]
+		if h >= a[1] and h <= b[1] then
+			return if a[2] == b[2] then S[a[2]] else blendPalette(S[a[2]], S[b[2]], (h - a[1]) / (b[1] - a[1]))
+		end
+	end
+	return S.Night
+end
+
+-- A tint made as bright as the given colour.
+local function asBright(tint, color)
+	local l = luminance(color) / math.max(luminance(tint), 0.05)
+	return Color3.new(math.min(1, tint.R * l), math.min(1, tint.G * l), math.min(1, tint.B * l))
+end
+
 -- The same colour, brightened until its luminance reaches `want`; when a channel tops
 -- out, the rest of the light comes from a step towards white.
 local function atLeast(c, want)
@@ -1838,11 +1856,21 @@ local function step(dt)
 	out = out:Lerp(grey(out), w.Grey)
 	-- and lets the closed sky colour what stands under it (a storm dusk's castle was a flat grey against the red)
 	if hazeNow then
-		local l = luminance(out) / math.max(luminance(hazeNow), 0.05)
-		local under = Color3.new(math.min(1, hazeNow.R * l), math.min(1, hazeNow.G * l), math.min(1, hazeNow.B * l))
-		out = out:Lerp(under, CFG.SkyTint * w.Grey)
+		out = out:Lerp(asBright(hazeNow, out), CFG.SkyTint * w.Grey)
 	end
 	shift = shift:Lerp(grey(shift), w.Grey)
+	-- cooler, lighter shade
+	local shadeStrength = math.clamp(tonumber(Lighting:GetAttribute("ShadeStrength")) or LOOK.Shade.Strength, 0, 2)
+	local shadeContrast = 0
+	if shadeStrength > 0 then
+		local s = shadeAt(st.clock)
+		out = out:Lerp(asBright(s.Tint, out), math.min(1, s.Open * shadeStrength))
+		amb = amb:Lerp(asBright(s.Tint, amb), math.min(1, s.Cool * shadeStrength))
+		local lift = 1 + (s.Lift - 1) * shadeStrength
+		-- Roblox lights the open land with Ambient too where it is the stronger one: keep it below
+		amb = Color3.new(math.min(amb.R * lift, out.R), math.min(amb.G * lift, out.G), math.min(amb.B * lift, out.B))
+		shadeContrast = s.Contrast * shadeStrength
+	end
 	-- lightning
 	if flashLevel > 0 then
 		local f = math.min(1, flashLevel)
@@ -1910,7 +1938,7 @@ local function step(dt)
 	local G = LOOK.Grade
 	grade.Saturation = G.Saturation + p.Sat + season.Saturation - CFG.GreyDesaturate * w.Grey * (painted and painted.WeatherGrey or 1) + 0.08 * w.wet
 	grade.Brightness = -0.03 * w.wet
-	grade.Contrast = G.Contrast + 0.04 * w.wet
+	grade.Contrast = G.Contrast + 0.04 * w.wet + shadeContrast
 	grade.TintColor = p.Tint
 
 	if math.abs(w.CloudGrey - mapCloudGrey) > 0.03 then

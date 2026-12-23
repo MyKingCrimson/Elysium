@@ -344,6 +344,18 @@ UI.Sky = {
 		Tint = UI.Color.KairosGreen:Lerp(rgb(255, 255, 255), 0.72),
 	},
 	Rain = { Drop = rgb(196, 193, 187), Puddle = rgb(52, 47, 43) },
+	-- Light in the shade, on top of the palette below. Strength is the switch: 0 = off, 1 = as set here,
+	-- up to 2 = more; Lighting's attribute ShadeStrength overrides it while the game runs (for comparing).
+	-- Per time of day: Lift = times the light where the sky is hidden (under trees, indoors); Tint, Cool =
+	-- how far that light turns to the tint, at the same brightness; Open = the same under open sky;
+	-- Contrast is added to the grade (the place's own effect adds 0.06, which crushes near-blacks to black).
+	Shade = {
+		Strength = 0,
+		Night = { Lift = 1.35, Tint = hex("#5E8296"), Cool = 0.55, Open = 0.1, Contrast = -0.04 },
+		Dusk = { Lift = 1.45, Tint = hex("#5F8C98"), Cool = 0.55, Open = 0.1, Contrast = -0.05 },
+		Day = { Lift = 1.6, Tint = hex("#5E9A96"), Cool = 0.7, Open = 0.2, Contrast = -0.06 },
+		Hours = { { 0, "Night" }, { 5.2, "Night" }, { 6.5, "Dusk" }, { 8.5, "Day" }, { 16, "Day" }, { 18, "Dusk" }, { 18.9, "Night" }, { 24, "Night" } },
+	},
 	-- Lighting by hour. Sat is added to the grade's saturation, Dens and Haze to
 	-- the atmosphere (thinner at night, so the stars show). Values were tuned in
 	-- the place: the engine's own sunset is orange, so the wine hour leans on
