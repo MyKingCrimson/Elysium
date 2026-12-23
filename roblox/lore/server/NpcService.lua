@@ -214,6 +214,43 @@ local function hasHair(rig: Model): boolean
 	return false
 end
 
+-- Puts every limb where its joints hold it. Outside the world no joint moves a limb, so a tall or short body still has
+-- its feet at an average person's height: what is fastened there would slip as soon as the body enters the world.
+local function assemble(rig: Model)
+	local joints: { [BasePart]: { { part: BasePart, rel: CFrame } } } = {}
+	local function join(a: Instance?, b: Instance?, rel: CFrame)
+		if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+			joints[a] = joints[a] or {}
+			table.insert(joints[a], { part = b, rel = rel })
+			joints[b] = joints[b] or {}
+			table.insert(joints[b], { part = a, rel = rel:Inverse() })
+		end
+	end
+	for _, d in ipairs(rig:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			join(d.Part0, d.Part1, d.C0 * d.C1:Inverse())
+		elseif d:IsA("AnimationConstraint") and d.Attachment0 and d.Attachment1 then
+			join(d.Attachment0.Parent, d.Attachment1.Parent, d.Attachment0.CFrame * d.Attachment1.CFrame:Inverse())
+		end
+	end
+	local root = rig:FindFirstChild("HumanoidRootPart")
+	local open: { BasePart } = if root and root:IsA("BasePart") then { root } else {}
+	local done: { [BasePart]: boolean } = {}
+	for _, first in ipairs(open) do
+		done[first] = true
+	end
+	while #open > 0 do
+		local part = table.remove(open) :: BasePart
+		for _, j in ipairs(joints[part] or {}) do
+			if not done[j.part] then
+				done[j.part] = true
+				j.part.CFrame = part.CFrame * j.rel
+				table.insert(open, j.part)
+			end
+		end
+	end
+end
+
 local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	local ok, rig = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
@@ -222,6 +259,9 @@ local function rigFrom(desc: HumanoidDescription): (boolean, any)
 		ok, rig = pcall(function()
 			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 		end)
+	end
+	if ok and rig then
+		assemble(rig)
 	end
 	return ok and rig ~= nil, rig
 end
