@@ -21,7 +21,7 @@ local frames, glow, marks, last, before, worst, jolt, slip, tips = {}, {}, {}, {
 local function note(t, key, size, at) if not t[key] or size > t[key][1] then t[key] = { size, at } end end
 local at, soles = 0, {}
 -- Does an arm come through a leg, the neck, the head or a sleeper? Limbs as lines with a thickness, sleepers as boxes.
-local THICK = { Arm = 0.32, Leg = 0.2, Neck = 0.55, Head = 0.8 }
+local THICK = { Arm = 0.32, Leg = 0.2, Neck = 0.55, Head = 0.8, Tail = 0.7 }
 local gaps = {}
 local function apart(a, b, c, d) -- the shortest way between two lines
 	local best = math.huge
@@ -35,7 +35,7 @@ end
 local function touch(world)
 	local lines = {}
 	for _, name in ipairs(names) do
-		local kind = name:match("^Arm") or name:match("^Leg") or name:match("^Neck") or (name == "Head" and name)
+		local kind = name:match("^Arm") or name:match("^Leg") or name:match("^Neck") or name:match("^Tail") or (name == "Head" and name)
 		if kind then
 			local side = name:match("Left") or name:match("Right") or ""
 			local limb = kind == "Leg" and name:match("^Leg%d") .. side or kind .. side
@@ -50,10 +50,10 @@ local function touch(world)
 				if b[1] ~= a[1] and (b[5] ~= "Arm" or a[1] < b[1]) then low(a[1] .. "-" .. b[1], apart(a[2], a[3], b[2], b[3]) - a[4] - b[4]) end
 			end
 		end
-		if a[5] == "Arm" or a[5] == "Leg" then
+		if a[5] == "Arm" or a[5] == "Leg" or a[5] == "Tail" then
 			for _, m in ipairs(bodies) do
-				for _, key in ipairs({ "W", "N", "RS", "LS", "RE", "LE" }) do
-					local part, half = m.body.parts[key], key == "W" and Vector3.new(1, 0.8, 0.5) or key == "N" and Vector3.new(0.6, 0.6, 0.6) or Vector3.new(0.5, 0.55, 0.5)
+				for _, key in ipairs({ "R", "W", "N", "RS", "LS", "RE", "LE", "RH", "LH", "RK", "LK" }) do
+					local part, half = m.body.parts[key], key == "W" and Vector3.new(1, 0.8, 0.5) or key == "R" and Vector3.new(1, 0.2, 0.5) or key == "N" and Vector3.new(0.6, 0.6, 0.6) or Vector3.new(0.5, 0.55, 0.5)
 					for i = 0, 4 do
 						local q = part.CFrame:PointToObjectSpace(a[2]:Lerp(a[3], i / 4))
 						local out = Vector3.new(math.max(math.abs(q.X) - half.X, 0), math.max(math.abs(q.Y) - half.Y, 0), math.max(math.abs(q.Z) - half.Z, 0)).Magnitude
@@ -69,6 +69,12 @@ local function run(seconds, input, title)
 	for i = 1, math.floor(seconds * 60 + 0.5) do
 		at += 1 / 60
 		local given = input(i / 60)
+		given.lying = {}
+		for _, m in ipairs(bodies) do
+			if state.free[m.who] > 5.2 then
+				for _, key in ipairs({ "R", "W", "N", "RE", "LE", "RK", "LK" }) do table.insert(given.lying, (base * ground):Inverse() * m.body.parts[key].CFrame.Position) end
+			end
+		end
 		local pose, men = SM.update(state, 1 / 60, given)
 		if given.walk or given.turn then ground = ground * CFrame.new((given.walk or Vector3.new()) / 60) * CFrame.Angles(0, (given.turn or 0) / 60, 0) end
 		local out, world = {}, {}
@@ -76,7 +82,9 @@ local function run(seconds, input, title)
 		for _, m in ipairs(bodies) do
 			local b, s = m.body, men[m.who]
 			for _, key in ipairs(Body.ORDER) do b.joints[key].Transform = s[key] and ANIM.toJoint(b.joints[key], s[key]) or CFrame.identity end
-			for key, y in pairs({ R = -s.drop, RS = s.shrugR, LS = s.shrugL }) do b.joints[key].Transform = ANIM.offset(b.joints[key], Vector3.new(0, y, 0)) * b.joints[key].Transform end
+			local frame = b.joints.R.C0.Rotation
+			b.joints.R.Transform = frame:Inverse() * s.hips * frame
+			for key, y in pairs({ RS = s.shrugR, LS = s.shrugL }) do b.joints[key].Transform = ANIM.offset(b.joints[key], Vector3.new(0, y, 0)) * b.joints[key].Transform end
 			b:solve()
 			for _, key in ipairs(Body.ORDER) do put(b.parts[key].CFrame) end
 		end
@@ -132,7 +140,7 @@ local SCENES = {
 	end,
 	letgo = function() run(3, still) run(10.2, function() return { mode = "letting_go" } end, "Beaten: it lays all three down") end,
 	walk = function()
-		state.free = { Middle = 6, Right = 6, Left = 6 }
+		state.free = { Middle = 6.4, Right = 6.4, Left = 6.4 }
 		local on = function(z, turn) return function() return { mode = "walking", walk = V(0, 0, z), turn = turn } end end
 		run(2, on(0)) run(8, on(-2.8)) run(4, on(-2.4, 0.25)) run(4, on(0))
 	end,
