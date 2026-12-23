@@ -229,7 +229,11 @@ end
 
 -- The same for things other modules move (LifeWork): one of its own in the world, how it sits round its own zero, and its true size.
 function M.loose(name: string): BasePart?
-	return loose(name, workspace)
+	local p = loose(name, workspace)
+	if p then
+		p.Name = name
+	end
+	return p
 end
 
 function M.seat(name: string, scale: number): CFrame

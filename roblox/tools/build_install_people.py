@@ -1,9 +1,10 @@
 """Builds the add-ons that bring a place with the lore system of Dec 23 2026 (01:43 Brussels) up to a later daily life.
 
-Run from anywhere:  python3 roblox/tools/build_install_people.py harbour|bay|auramvale
+Run from anywhere:  python3 roblox/tools/build_install_people.py harbour|bay|auramvale|timber
 harbour = install/install_harbour_people.lua: Siren's End, frozen as it was handed over (commit b0dfc04).
 bay     = install/install_fishing_bay.lua: the fishing bay too, frozen at commit 7f250ac with the lanes of 62dc0ad; runs over the harbour add-on or without it.
-auramvale = install/install_auramvale_people.lua: everything up to now, the coin road included; runs over the bay add-on, the harbour's or neither.
+auramvale = install/install_auramvale_people.lua: the coin road included, frozen at commit 3b07b36; runs over the bay add-on, the harbour's or neither.
+timber = install/install_timber_people.lua: the crew of the timber river, over the lore that is live since Dec 23 2026, 17:49 (install_lore_combined.lua).
 An add-on replaces only the scripts that differ, and only if every one of them still holds a text it had before (or already the
 new one). Daily life stays switched off or on, as it was. A later full install_lore.lua brings the same.
 """
@@ -17,10 +18,13 @@ REPAIRED = "1e754f6"  # what it became with the small repairs 10 to 13
 HARBOUR = "b0dfc04"  # the harbour add-on
 BAY = "7f250ac"  # the fishing bay add-on
 BAY_MAPS = "62dc0ad"  # its lanes from bay-life-v5; the coin road's spots in the same file rest until its own add-on
+AURAMVALE = "3b07b36"  # the coin road add-on
+LIVE = "388bf1c"  # what install_lore_combined.lua wrote: the outfits of the named people, daily life on
 TURNS = {
     "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "harbour people", "Siren's End people for the harbour turn", "sirens_end.quay"),
     "bay": ("install_fishing_bay.lua", "FishingBayReport", "fishing bay", "the family of the fishing bay (and Siren's End people)", "fishing_bay.beach"),
     "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "Auramvale's people", "the people of the coin road in Auramvale (and the fishing bay's and Siren's End's)", "auramvale.coin_road"),
+    "timber": ("install_timber_people.lua", "TimberPeopleReport", "the timber crew", "the seven people of the timber river", "timber_river.camp"),
 }
 TURN = sys.argv[1]
 NAME, REPORT, SHORT, WHAT, MARKER = TURNS[TURN]
@@ -42,6 +46,10 @@ SCRIPTS = [
 ]
 if TURN != "harbour":
     SCRIPTS += [("shared", "LoreUiConfig", "shared/LoreUiConfig.lua", INSTALLED), ("ambient", "Barks", "Data/ambient/Barks.lua", INSTALLED)]
+if TURN == "timber":
+    changed = {"LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow", "NpcWorld", "LoreUiConfig", "Barks"}
+    SCRIPTS = [(where, name, rel, LIVE) for where, name, rel, _ in SCRIPTS if name in changed]
+    SCRIPTS += [("shared", name, f"shared/{name}.lua", "") for name in ("LifeCraft", "LifeHands", "LifeWork")]  # these are new
 SLEEP = {  # as in tools/life/life_switch.lua
     "LifeData": ("return { towns = towns, standing = standing, walk = WALK }", "return { towns = {}, standing = {}, walk = WALK }"),
     "LifeActs": ("return acts", "return { stand = acts.stand, greet = { pose = {} } }"),
@@ -70,19 +78,24 @@ def quote(text: str) -> str:
 
 rows = []
 for where, name, rel, commit in SCRIPTS:
-    new = was(rel, HARBOUR) if TURN == "harbour" else was(rel, BAY_MAPS if name == "LifeMaps" else BAY) if TURN == "bay" else (ROOT / "lore" / rel).read_text()
-    if commit:
+    new = was(rel, HARBOUR) if TURN == "harbour" else was(rel, BAY_MAPS if name == "LifeMaps" else BAY) if TURN == "bay" else was(rel, AURAMVALE) if TURN == "auramvale" else (ROOT / "lore" / rel).read_text()
+    if commit == "":
+        old = ""
+    elif commit:
         old = was(rel, commit)
     else:  # LoreClient: only the notice words came later, not the step of the walk
         old = was(rel, REPAIRED).replace("drop = Life.pose(m, pose, drop, dt, r.loco.phase)", "drop = Life.pose(m, pose, drop, dt)")
     assert old != new, f"{name} did not change: take it out"
     awake, asleep = SLEEP.get(name, ("", ""))
-    texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN != "harbour" else []) + ([was(rel, BAY)] if TURN != "harbour" else []) + ([was(rel, BAY_MAPS)] if TURN == "auramvale" else [])
+    if TURN == "timber":
+        texts = [old, new] if old else [new]
+    else:
+        texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN != "harbour" else []) + ([was(rel, BAY)] if TURN != "harbour" else []) + ([was(rel, BAY_MAPS)] if TURN == "auramvale" else [])
     known = {number(t) for t in texts}
     if awake:
         assert old.count(awake) == new.count(awake) == 1, name
         known |= {number(t.replace(awake, asleep)) for t in texts}
-    rows.append(f'\t{{ where = "{where}", name = "{name}", known = {{ {", ".join(map(str, sorted(known)))} }}, awake = {quote(awake)}, asleep = {quote(asleep)},\n\t\ttext = {quote(new)} }},\n')
+    rows.append(f'\t{{ where = "{where}", name = "{name}", known = {{ {", ".join(map(str, sorted(known)))} }}, {"" if old else "fresh = true, "}awake = {quote(awake)}, asleep = {quote(asleep)},\n\t\ttext = {quote(new)} }},\n')
 
 OUT.write_text('''-- Purpose: ''' + WHAT + ''' (made by roblox/tools/build_install_people.py; do not edit).
 --   Studio, EDIT mode, once, BEFORE the marker ''' + MARKER + ''' is set; safe to run again. Daily life stays as it is: off or on.
@@ -109,7 +122,9 @@ end
 local report, plan, wrong = {}, {}, 0
 for _, s in ipairs(SCRIPTS) do
 	local found = WHERE[s.where] and WHERE[s.where]:FindFirstChild(s.name)
-	if not found or not table.find(s.known, number(found.Source)) then
+	if not found and s.fresh and WHERE[s.where] then
+		table.insert(plan, { s, s.text })
+	elseif not found or not table.find(s.known, number(found.Source)) then
 		wrong += 1
 		table.insert(report, "STOPPED: " .. s.name .. (found and " was changed by somebody else" or " is missing"))
 	else
@@ -123,6 +138,11 @@ for _, s in ipairs(SCRIPTS) do
 end
 if wrong == 0 then
 	for _, p in ipairs(plan) do
+		if p[1].fresh then -- a module this place has never had
+			local new = Instance.new("ModuleScript")
+			new.Name, new.Parent = p[1].name, WHERE[p[1].where]
+			p[1] = new
+		end
 		local same = p[1].Source == p[2]
 		if not same then
 			p[1].Source = p[2]

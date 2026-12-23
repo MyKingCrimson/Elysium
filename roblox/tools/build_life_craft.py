@@ -13,7 +13,7 @@ NAMES = {"PropCrossSaw": "cross_saw", "PropBarkIron": "bark_iron", "PropHookPole
          "PropMarkHammer": "mark_hammer", "PropCampLadle": "camp_ladle", "PropCampBowl": "camp_bowl"}
 MORE = {"peel": "turn", "roll": "roll"}  # what else runs on the act's clock: degrees the trunk has turned
 BACK = {"roll": 4.5}  # studs from the solver's zero (the trunk) back to where they stand
-SAW = (4.25, 3.42)  # half the way between the two sawyers, height of the blade
+SAW = (4.25, 3.0)  # half the way between the two sawyers, height of the blade
 
 data = json.loads(pathlib.Path(sys.argv[1]).read_text())
 
