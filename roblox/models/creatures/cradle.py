@@ -153,8 +153,9 @@ def moved(u, an, seat, x, y, h):
 LARVA_AT, LARVA_SIZE = np.array((.9, -1.2, 17.3)), 1.36
 K = LARVA_SIZE
 _turns = [(i / 12, math.radians(a)) for i, a in enumerate(np.linspace(118, 410, 13))]
-CURL_SPINE = tuple((LARVA_AT[0] + K * (1.15 + 2 * f ** .8) * math.cos(t), LARVA_AT[1] - .5 * K * f + .5 * K * math.sin(f * 4), LARVA_AT[2] - .55 * K + K * (1.15 + 2 * f ** .8) * math.sin(t)) for f, t in _turns)
-CURL_WIDTH = ((0, .15, .4, .7, 1), tuple(K * q for q in (.14, .42, .85, 1.2, 1.0)))
+CURL_SPINE = tuple((LARVA_AT[0] + K * (1.15 + 2 * f ** .8) * math.cos(t), LARVA_AT[1] - .5 * K * f + .5 * K * math.sin(f * 4), LARVA_AT[2] - .55 * K + K * (1.15 + 2 * f ** .8) * math.sin(t)) for f, t in _turns[:-2]) + tuple(
+    tuple(LARVA_AT + K * np.array(q)) for q in ((2.5, -1.1, .70), (1.5, -1.25, 1.35), (.4, -1.2, 1.7)))  # and on into the head, so it grows out from under the folds
+CURL_WIDTH = ((0, .15, .4, .7, 1), tuple(K * q for q in (.14, .42, .85, 1.15, .7)))
 CURL_DEPTH = ((0, .15, .4, .7, 1), tuple(K * q for q in (.12, .32, .62, .95, .8)))
 CURL_ROWS = 13
 CURL_JOINTS = (("Curl1", 0), ("Curl2", .28), ("Curl3", .52), ("Curl4", .76))  # tail end first; Curl4 hangs on the larva's own bone
@@ -229,26 +230,40 @@ def veil(u, t):
     """The thin cloudy skin round the larva: points and how far it hides what lies behind."""
     ph, th = np.pi * np.asarray(u, float), 2 * np.pi * np.asarray(t, float)
     x, y, z = np.broadcast_arrays(np.sin(ph) * np.cos(th), np.sin(ph) * np.sin(th), np.cos(ph))
-    w = 1 + .045 * np.sin(3 * x + 2 * z + 1) + .03 * np.sin(5 * z - 3 * y) + .02 * np.sin(8 * x + 4 * y)
-    v = np.stack([x, y, z], -1) * w[..., None] * VEIL_SIZE + LARVA_AT + np.array((0, -.5 * K, -.1 * K))
+    w = 1 + .05 * np.sin(1.5 * x + 1.1 * z + .7) + .03 * np.sin(2.2 * z - 1.6 * y)  # long soft waves: short ones would make flat sides
+    sag = 1 - .07 * z  # a drop, heavier below
+    v = np.stack([x * sag, y * sag, z], -1) * w[..., None] * VEIL_SIZE + LARVA_AT + np.array((0, -.5 * K, -.1 * K))
     drift = clouds(np.stack([x + .5 * np.sin(2 * z + y), y, z + .4 * np.sin(3 * x)], -1), 2.4, 8)
     return v, .13 + .20 * smooth_step(.0, 1.1, drift) + .14 * (np.abs(y) < .35) * (1 - np.abs(y) / .35)
 
 
+@functools.cache
+def _veil_table():
+    """Points of the veil and the ways out of it."""
+    e = .002
+    u, t = np.linspace(.05, .95, 120)[:, None], np.linspace(0, 1, 240, False)[None]
+    n = np.cross(veil(u + e, t)[0] - veil(u - e, t)[0], veil(u, t + e)[0] - veil(u, t - e)[0]).reshape(-1, 3)
+    p = veil(u, t)[0].reshape(-1, 3)
+    n /= np.linalg.norm(n, axis=1)[:, None]
+    return p, n * np.sign(((p - LARVA_AT) * n).sum(1))[:, None]
+
+
 def band(i):
-    """A soft band from the belly to the veil; it ends in a flat cup."""
+    """A soft band from the belly to the veil; its round cup lies flat against it."""
     t = math.radians(BANDS[i])
     way = np.array((math.cos(t), 0, math.sin(t)))
-    rim = LARVA_AT + way * np.array((4.9, 0, 4.6)) * K
     shares = np.linspace(.05, .9, 60)
-    p = SKIN.frame(shares)[0]
-    d = p - LARVA_AT
+    d = SKIN.frame(shares)[0] - LARVA_AT
     u = shares[np.argmax(d @ way / np.linalg.norm(d, axis=1))]
     foot, out, *_ = on_the_skin(u, math.pi / 2)
-    mid = (foot + rim) / 2 + np.array((0, -.5, -.6))
-    front = np.array((0, -1.0, 0))
-    path = [foot - out * .6, foot + out * .2, (foot + mid) / 2, mid, (rim + mid) / 2, rim + way * .25 * K + front * .6, rim - way * .02 * K + front * 1.05 * K, rim - way * .13 * K + front * 1.2 * K]
-    return u, Limb(path, [1.2, .85, .5, .38, .38, .52, .74, .80], .75, "arm")
+    p, ways = _veil_table()
+    lean = way + np.array((0, -.35, 0))
+    k = np.argmax((p - LARVA_AT) @ lean / np.linalg.norm(p - LARVA_AT, axis=1))
+    rim, off = p[k], ways[k]
+    near = rim + off * min(2.2, .45 * np.linalg.norm(foot - rim))
+    mid = (foot + near) / 2 + np.array((0, -.3, -.4))
+    path = [foot - out * .6, foot + out * .2, (foot * 2 + mid) / 3, mid, (near + mid) / 2, near, rim + off * .9, rim + off * .35, rim + off * .02]
+    return u, Limb(path, [1.2, .85, .55, .40, .38, .42, .62, .98, 1.12], .75, "arm")
 
 
 BAND_BONES = 4
@@ -528,9 +543,9 @@ def parts() -> list[dict]:
         line = np.array([limb.axis(k / 200)[0] for k in range(201)])
 
         def draw_band(m, fine, limb=limb):
-            point = ringed(limb, stooper.ARM, .55, 1.01)
-            rows, cols = (300, 60) if fine else (22, 10)
-            tube(m, point, limb.radius, limb.axis, 0, 1, rows, cols, limb.length, 3.4, False, ((.86, .05), (.66, -.22), (.30, -.42)))
+            point = ringed(limb, stooper.ARM, .55, .7)
+            rows, cols = (300, 90) if fine else (24, 18)
+            tube(m, point, limb.radius, limb.axis, 0, 1, rows, cols, limb.length, 3.4, False, ((.93, .06), (.70, -.02), (.35, -.06)))
         add(f"Band{i + 1}", "Larva", draw_band, lambda v, line=line, i=i: chain(_nearest(line, v), np.arange(BAND_BONES) / BAND_BONES, [f"Band{i + 1}{q}" for q in "ABCD"], .09))
     return draw_all(jobs)
 
@@ -551,8 +566,8 @@ def _draw_gaze(m, fine, k):
         iris = float(smooth_step(.62, .5, math.hypot(x, y)))
         c = mix(("#20292e", "#46565c"), .4 + .3 * clouds(np.array((x, y, 0)), 3)) * (1 - iris) + mix(("#8d9a97", "#d5d9cf"), .4 + .4 * ring) * iris
         return p + r * (a * x + b * y + n * math.cos(w)), c * (1 - slit) + rgb("#14191c") * slit, .35
-    m.grid(rows, cols, point, (0, 0, r * 1.3, r * 5), closed=True, flip=True)
-    m.fan([len(m.v) - cols + j for j in range(cols)][::-1], p + n * r, rgb("#14191c"), .35, (GAP, 0, .1))
+    m.grid(rows, cols, point, (0, 0, r * 1.3, r * 5), closed=True)
+    m.fan([len(m.v) - cols + j for j in range(cols)], p + n * r, rgb("#14191c"), .35, (GAP, 0, .1))
 
 
 # ---- the feelers to the sleepers

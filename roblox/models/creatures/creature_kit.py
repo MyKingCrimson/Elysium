@@ -243,7 +243,10 @@ class Limb:
         gone = np.concatenate([[0], np.cumsum(1 / len(turn) + 1.1 * turn / max(turn.sum(), 1e-6))])
         even = np.interp(np.linspace(0, gone[-1], count), gone, np.linspace(0, 1, len(gone)))
         knots = getattr(self, "knots", [])
-        return sorted([s for s in even if all(abs(s - q) > .5 / count for q in knots)] + knots)
+        if knots:  # always the same number of lines, so limbs of one kind can share a sheet
+            room = [min(abs(s - q) for q in knots) if 0 < s < 1 else 9 for s in even]
+            even = even[np.sort(np.argsort(room, kind="stable")[round(.7 * count):])]
+        return sorted([*even, *knots])
 
     def axis(self, s):
         middle, _, t, _ = self._at(s)
@@ -739,7 +742,9 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
         for p in [p for p in pieces if p["mesh"] == mesh] or [bare[mesh]]:
             ob = make_object(bpy, p["name"], p["low"], -root)
             if mesh not in bare:
-                ob.data.uv_layers[0].data.foreach_set("uv", sheets[p["share"] or p["name"]])
+                sheet = sheets[p["share"] or p["name"]]
+                assert len(sheet) == 2 * len(ob.data.loops), (p["name"], "is not cut like", p["share"])
+                ob.data.uv_layers[0].data.foreach_set("uv", sheet)
             ob.data.set_sharp_from_angle(angle=math.radians(sharp(p["name"])))
             for extra in ("tone", "rough"):
                 ob.data.attributes.remove(ob.data.attributes[extra])
