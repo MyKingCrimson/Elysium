@@ -399,7 +399,7 @@ def gaze(k):
     """(middle, way out, radius) of the ball in an open eye."""
     r = POCKETS_ALL[k][2]
     p, n, *_ = _seat(k)
-    return p - n * r * .36, n, r * .92
+    return p - n * r * .70, n, r * 1.26  # wide enough to fill the slit from side to side
 
 
 # ---- the skeleton

@@ -302,8 +302,8 @@ local function catalog()
 		iconics = iconics,
 		rarities = { "common", "uncommon", "rare", "legendary" },
 		entities = loreEntities(), -- [ElysiumLore]
-		creatures = creatureList(), -- [ElysiumCreatures]
 		lore = loreCatalog(),
+		creatures = creatureList(), -- [ElysiumCreatures]
 		weapons = weapons,
 		hooks = {
 			give = ServerStorage:FindFirstChild("GiveItem") ~= nil,
