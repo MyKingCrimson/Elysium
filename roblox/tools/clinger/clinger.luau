@@ -350,7 +350,7 @@ function SCENES.letgo()
 			o.input = {}
 			local flat = o.root.Position
 			if flat.Y > 0 then o.root += V(0, -math.min(flat.Y, 0.35 * DT), 0) end -- it unrolls down onto its feet
-			if not o.steps then course(o, { { 1.3, 1.6, 0.4, 0.3 }, { 0.5, 6, 0.95, -0.5 }, { 0.3, 9, 1.2, 0.3 } }) end
+			if not o.steps then course(o, { { 1.3, 1.6, 0.55, 0.3 }, { 0.7, 3, 0.75, -0.5 }, { 0.6, 3.4, 0.85, 0.4 }, { 0.5, 6, 1.5, 0.2 } }) end
 			go(o)
 		end
 	end)

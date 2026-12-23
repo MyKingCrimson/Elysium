@@ -39,7 +39,8 @@ local CFG = {
 	Bend = 0.16, BendMax = 0.42, -- radians the front turns into a curve for each radian a second, the tail the other way
 	Roll = 0.035, -- radians it rocks as it runs
 	Feel = { 0.9, 2.6 }, -- seconds between two touches of a feeler
-	FedFeet = { 0.98, 1.12, 1.15, 1.06, 0.91 }, -- studs from the middle line to each foot of the fed body, back to front
+	FedFeet = { 1.05, 1.15, 1.14, 1.02, 0.89 }, -- studs from the middle line to each foot of the fed body, back to front
+	Wobble = { 17, 3.2, 0.016 }, -- the fed body's soft rolls: swings (radians a second), how fast they die down, studs for each stud a second it speeds up or stops
 	Swell = 0.45, -- seconds in which the ball swells from the thin one's size to its own
 	Curl = 0.2, Uncurl = 0.75, -- seconds
 	CurlTurn = 1.95, -- radians the front and the tail turn under
@@ -59,7 +60,7 @@ type Leg = { name: string, side: number, index: number, parent: string, hip: Vec
 type Feeler = { name: string, side: number, base: Vector3, tip: Vector3, nextAt: number, began: number, kind: number, yaw: any, pitch: any, lay: any }
 export type State = {
 	parts: { [string]: Part }, pose: { [string]: CFrame }, legs: { Leg }, feelers: { Feeler }, springs: { [string]: any },
-	t: number, seed: number, count: number, stride: number, last: CFrame?, speed: number, way: Vector3, turn: number, tidyAt: number, curl: number, alertFor: number, held: number, air: number, fed: number,
+	t: number, seed: number, count: number, stride: number, last: CFrame?, speed: number, way: Vector3, turn: number, tidyAt: number, curl: number, alertFor: number, held: number, air: number, fed: number, wobble: number, wobbling: number, pace: number,
 }
 
 -- The fed body stands wider.
@@ -76,7 +77,7 @@ function ClingerMotion.new(parts: { [string]: Part }, seed: number?, fed: boolea
 	local n = seed or 1
 	local state: State = {
 		parts = parts, pose = {}, legs = {}, feelers = {}, springs = {},
-		t = 20 * MM.chance(n), seed = n, count = 0, stride = 0, last = nil, speed = 0, way = Vector3.new(), turn = 0, tidyAt = 0, curl = 0, alertFor = 0, held = 0, air = 0, fed = 0,
+		t = 20 * MM.chance(n), seed = n, count = 0, stride = 0, last = nil, speed = 0, way = Vector3.new(), turn = 0, tidyAt = 0, curl = 0, alertFor = 0, held = 0, air = 0, fed = 0, wobble = 0, wobbling = 0, pace = 0,
 	}
 	for name, part in parts do
 		state.pose[name] = CFrame.new()
@@ -322,13 +323,23 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 		high = 0.3 * (1 - MM.between(state.held, 0, 0.11)) - 0.03 * MM.swell(state.held, 0.08, 0.14, 0.16, 0.34)
 		quick = 40
 	end
+	if state.fed > 0 then -- every start and stop sends a swing through its soft rolls
+		local w = CFG.Wobble
+		local kick = state.speed - (state.pace)
+		state.pace = state.speed
+		state.wobbling += (-w[1] * w[1] * state.wobble - 2 * w[2] * state.wobbling) * dt + kick * w[3] * w[1]
+		state.wobble = math.clamp(state.wobble + state.wobbling * dt, -0.07, 0.07)
+		high += 0.6 * state.wobble
+		rump += 1.4 * state.wobble
+		nose -= 0.7 * state.wobble
+	end
 	nose = follow(state, "nose", nose, quick, dt)
 	rump = follow(state, "rump", rump, quick, dt)
 	high = follow(state, "high", high, quick, dt)
 	long = follow(state, "long", long, quick, dt)
 	local bend = math.clamp(state.turn * CFG.Bend, -CFG.BendMax, CFG.BendMax)
 	local late = follow(state, "late", bend, 9, dt)
-	local rock = CFG.Roll * run * sin(state.stride * 2 * pi)
+	local rock = CFG.Roll * (1 + 0.8 * state.fed) * run * sin(state.stride * 2 * pi)
 	local shake = 0.03 * run * sin(state.stride * 2 * pi + 0.9)
 
 	local middle = along(ground, -0.42, 0.42) * CFrame.Angles(0, shake, rock)

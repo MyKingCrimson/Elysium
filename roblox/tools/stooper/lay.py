@@ -27,10 +27,10 @@ KNEEL = {.4: {}, 1.3: dict(RHx=30, RKx=-58, RAx=22, LHx=20, LKx=-38, LAx=16, Wx=
 # seconds, then what changes; what is not named goes on evenly to its next key (name it with 0 to hold it back)
 FALLS = {
     # hip and shoulder come down first, the shoulder on its arm (a chest flat on its side has no room for the arm under it); then, on the ground, it rolls onto its back, one knee fallen a little outward
-    "Middle": {4.1: dict(tilt=7, yaw=12, Nx=-10, Nz=-6, Wz=-3), 4.45: dict(tilt=26, yaw=25, RSz=0, LSz=0, twist=0, Nz=-10, Wz=-6, RHx=24, LHx=30), 4.75: dict(tilt=60, yaw=38, twist=0, Nz=-6, RSx=52, LSx=14, LSz=6),
-               5.0: dict(tilt=70, yaw=46, twist=2, Nz=2, Wz=-3, RKx=-88, LKx=-92, Nx=12, RSx=40, LSx=20), 5.12: dict(tilt=70, Nx=14, yaw=49, twist=6, Nz=6, Wz=0, RSx=20, RSz=0, LSx=26, LSz=2, RHx=30, LHx=36, RKx=-72, LKx=-82),
-               5.45: dict(tilt=80, twist=54, Nz=2, Ny=2, Wx=0, Nx=4, RSx=-10, RSz=30, LSx=20, LSz=-4, RHx=14, RKx=-24, LHx=40, LKx=-58, LHz=-8, RAx=-22, LAx=-20),
-               5.95: dict(tilt=90, yaw=58, twist=90, Nz=0, Ny=9, Nx=0, Wx=0, Wz=0, RSx=0, RSz=40, LSx=6, LSz=-16, REx=4, LEx=6, RHx=0, RHz=9, RKx=0, LHx=17, LHz=-24, LKx=-34, RAx=-30, LAx=-26)},
+    "Middle": {4.1: dict(tilt=7, yaw=12, Nx=-10, Nz=-6, Wz=-3), 4.45: dict(tilt=26, yaw=25, RSz=0, LSz=0, twist=0, Nz=-10, Wz=-6, RHx=24, LHx=30), 4.75: dict(RHx=46, LHx=50, tilt=60, yaw=38, twist=0, Nz=-6, RSx=52, LSx=14, LSz=6),
+               5.0: dict(tilt=72, RHx=60, LHx=70, yaw=46, twist=2, Nz=2, Wz=-3, RKx=-88, LKx=-92, Nx=12, RSx=40, LSx=20), 5.06: dict(tilt=73, Nx=14, yaw=49, twist=6, Nz=6, Wz=0, RSx=20, RSz=0, LSx=26, LSz=2, RHx=54, LHx=70, RKx=-72, LKx=-82),
+               5.36: dict(tilt=82, twist=54, Nz=2, Ny=2, Wx=0, Nx=4, RSx=-10, RSz=30, LSx=20, LSz=-4, RHx=14, RKx=-24, LHx=60, LKx=-66, LHz=-8, RAx=-22, LAx=-20),
+               5.85: dict(tilt=90, yaw=58, twist=90, Nz=0, Ny=9, Nx=0, Wx=0, Wz=0, RSx=0, RSz=40, LSx=6, LSz=-16, REx=4, LEx=6, RHx=0, RHz=9, RKx=0, LHx=17, LHz=-24, LKx=-34, RAx=-30, LAx=-26)},
     # onto its left side, a little curled up
     "Right": {4.1: dict(tilt=-5, Nz=8, Nx=-14, Wx=-10), 4.5: dict(tilt=-24, yaw=4, Nz=16, Wz=6, RHx=26, LHx=32), 4.77: dict(tilt=-55, Nz=12, LSx=44, RSx=30, RSz=-10),
               5.0: dict(tilt=-87, yaw=10, Nz=18, Wz=6, LSx=72, RSx=46), 5.35: dict(tilt=-90, twist=-3, Nz=25, Wz=4, RHx=40, LHx=42, RKx=-88, LKx=-78),
