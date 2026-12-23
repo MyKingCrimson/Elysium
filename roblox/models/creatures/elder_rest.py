@@ -117,7 +117,9 @@ def _bare_hill(ring, turn):
 # thin old plates over the bodies, in bands across the back. The middle band is free on both sides, the others look forward or backward from it, so each lies on the start of the next.
 # one row a band: along the back, half long, then the places across it where the band is broken; a piece in every gap but those left out
 BANDS = ((-1.0, 5.6, (-29, -17, -6.5, 8.5, 20.5, 31), ()), (-9.4, 5.2, (-32, -21, -10.5, 5.0, 15.5, 27, 33), (4,)), (-17.4, 5.0, (-28, -14.5, -4.5, 10.5, 22, 30), ()), (-25.0, 4.6, (-21, -9, 6.5, 18.5), (0,)),
-         (7.6, 5.3, (-33, -23.5, -11, 4.5, 16, 28), (0,)), (15.4, 5.0, (-28, -15.5, -5.5, 9, 21, 30), (3,)), (23.0, 4.7, (-22, -10, 5.5, 17.5), ()))
+         (7.6, 5.3, (-33, -23.5, -11, 4.5, 16, 28), (0,)), (15.4, 5.0, (-28, -15.5, -5.5, 9, 21, 30), (3,)), (23.0, 4.7, (-22, -10, 5.5, 17.5), ()),
+         (-30.4, 3.5, (-19, -6), ()), (-29.6, 3.3, (12, 22), ()), (-13, 5.6, (33.5, 42.5), ()), (-4.5, 6.0, (-43, -33), ()), (9.5, 5.4, (32.5, 42), ()), (29.6, 3.4, (-17, -4), ()))  # the last six are strays, slipped down the flanks
+STRAYS = len(BANDS) - 6
 PLATE_LOW, PLATE_HIGH = .30, .95  # studs a plate stands over the skin where it begins and at its free edge
 
 
@@ -136,7 +138,7 @@ def _old_plates(p):
     skin = np.minimum(skin, z - 3.6)
     high, under, shade = np.zeros(x.shape), np.zeros(x.shape), np.zeros(x.shape)
     for b, (middle, half, cuts, gone) in enumerate(BANDS):
-        way = -1 if b < 4 else 1
+        way = -1 if middle < 0 else 1
         for k, (a0, a1) in enumerate(zip(cuts[:-1], cuts[1:])):
             if k in gone:
                 continue
@@ -148,10 +150,18 @@ def _old_plates(p):
             sides = ((1 - np.abs(v)) * (a1 - a0) / 2 + .45 - 1.1 * (1 - _worn(2 * t - 1, seed + 1 + 2 * np.sign(v))))
             start = (t + .02) * 2 * half if b else (t - .16 * np.abs(v) ** 3 - .13 * (1 - _worn(v, seed + 2))) * 2 * half
             inside = np.minimum(np.minimum((end - t) * 2 * half, sides), np.minimum(start, skin))
+            if b >= STRAYS:  # broken loose on all sides: an uneven, roundish piece that hangs a little askew
+                t = t + .22 * v * np.sin(seed + 1)
+                turn = np.arctan2(2 * t - 1, v)
+                out = (np.abs(v) ** 2.3 + np.abs(2 * t - 1) ** 2.3) ** (1 / 2.3)
+                inside = np.minimum((1 - .34 * (1 - _worn(turn / 2, seed)) - .10 * np.sin(2 * turn + seed) - out) * half, skin)
             far = np.hypot(v * .55, t + .25)  # it grew from the middle of where it begins
             groove = np.abs(np.sin(np.pi * (far * 4.5 + .06 * np.sin(4 * v + seed)))) ** .6
             rise = PLATE_LOW + (PLATE_HIGH - PLATE_LOW) * (np.clip(t, 0, 1) if b else np.clip(.55 + 1.2 * np.abs(t - .5) ** 1.5, 0, 1)) + .07 * (groove - .6)
-            mine = rise * smooth_step(0, .34, inside) ** .6
+            if b >= STRAYS:  # thin, with a soft edge: a steep one tears into dark drips on the coarser mesh of the game
+                mine = .62 * rise * smooth_step(0, .8, inside)
+            else:
+                mine = rise * smooth_step(0, .34, inside) ** .6
             top = mine > high
             high = np.where(top, mine, high)
             pale = smooth_step(.75, .15, inside) * .45
@@ -423,11 +433,14 @@ def draw_pad(m, fine, k):
         x, y = size * math.cos(an), size * math.sin(an) * 1.12
         sunk, rib = top_of(x, y)
         under = i < rows * .45
-        p = np.array((end[0] + wide * x, end[1] + wide * y, CEILING - max(0.0, sunk + (h if a > .3 else h * 1.0))))
+        pressed = float(smooth_step(.52, .90, a)) * (.65 + .35 * math.sin(2 * an + seed[0])) if fine else 0  # its rim is puckered where it was pressed on, more on one side than on the other
+        pucker = abs(math.sin(9 * an + 1.6 * math.sin(3 * an + seed[1]) + 1.2 * math.sin(9 * a))) ** .7
+        x, y = x * (1 - .022 * pressed * (1 - pucker)), y * (1 - .022 * pressed * (1 - pucker))
+        p = np.array((end[0] + wide * x, end[1] + wide * y, CEILING - max(0.0, sunk + h + (.34 * (.4 + .6 * float(smooth_step(1, .93, a))) if under else -.16) * pressed * (pucker - .6))))
         if under:
             ring = abs(math.sin(a * 13 + .5 * math.sin(3 * an + seed[2])))
-            return p, mix(ARM, .28 + .42 * ring + .1 * clouds(p, 1.2, 6)), ROUGH["flesh"]
-        shade = tone(p[None] * 1.0, np.array([.10 + .60 * rib]))[0]
+            return p, mix(ARM, .28 + .42 * ring * (1 - .6 * pressed) + .55 * pressed * (pucker - .5) + .1 * clouds(p, 1.2, 6)), ROUGH["flesh"]
+        shade = tone(p[None] * 1.0, np.array([.10 + .60 * rib + .25 * pressed * (pucker - .6)]))[0]
         pale = float(smooth_step(.93, 1.0, a)) * .55
         return p, np.asarray(shade) * (1 - pale) + np.asarray(mix(PEARL, .5)) * pale, ROUGH["shell"]
     f = m.grid(rows, cols, at, (0, 0, wide * 1.6, wide * 2.6), closed=True)
