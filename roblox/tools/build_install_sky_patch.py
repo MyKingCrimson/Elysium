@@ -31,6 +31,10 @@ print("NAME installed:", #writes, "changed scripts; backup in ServerStorage.NAME
 
 def main(name, old_rev, new_rev, out_path, *modules):
     lua = HEAD.replace("Sky v8 installer (built by roblox/tools/build_install_sky_v8.py)", f"{name} installer (built by roblox/tools/build_install_sky_patch.py)")
+    # an inserted block still contains the text it was put next to: look for the finished block first
+    first = "\tfor _, p in ipairs(pairsOf) do\n"
+    assert lua.count(first) == 1
+    lua = lua.replace(first, first + "\t\tif #p[2] > #p[1] and string.find(src, p[2], 1, true) then continue end\n")
     for module in modules or ("SkySystem",):
         path = f"{SHARED}{module}.lua"
         pairs = ",\n".join(f"{{ {long_string(a)}, {long_string(b)} }}" for a, b in hunks(show(old_rev, path), show(new_rev, path)))
