@@ -17,6 +17,7 @@ from dataclasses import replace
 
 import numpy as np
 
+import armour_head_fit
 import armour_ladies_hunt as L
 import armour_ladies_road as R
 import armour_lady_helms as W
@@ -439,7 +440,7 @@ def gladiator_helm():
         for s in (-1, 1):
             q, n = crest(k + 0.02 * (s > 0)), up_(k)
             n = n if n[2] > 0 or k > 0.8 else -n
-            tip = q + n * (0.215 - 0.09 * smooth(0.6, 0.9, k)) * (0.62 + 0.38 * smooth(0.15, 0.32, k)) + crest.derivative()(k) / np.linalg.norm(crest.derivative()(k)) * 0.13 + (s * (0.03, 0.15, 0.09)[i % 3], 0, 0)
+            tip = q + n * (0.390 - 0.15 * smooth(0.6, 0.9, k)) * (0.62 + 0.38 * smooth(0.15, 0.32, k)) + crest.derivative()(k) / np.linalg.norm(crest.derivative()(k)) * 0.13 + (s * (0.03, 0.15, 0.09)[i % 3], 0, 0)
             parts.append(shard(f"Mane{i}{s}", tuple(q + (s * 0.02, 0, 0)), tuple(tip), 0.150, HORSE, (s, 0, 0.15), thick=0.022, belly=0.6, us=3, vs=(0, 0.35, 0.75, 1), blunt=0.25, rims="", back=True, relief=lambda c: 0.012 * np.abs(np.sin((c.v * 9 + np.abs(c.u - 0.5) * 5) * math.pi)), layers=lambda c, h: [(0.8 * smooth(0.80, 0.95, c.v), LINEN), (0.7 * smooth(0.05, 0.02, np.abs(c.u - 0.5)), shade(HORSE, 0.5))]))
     # the griffin: it lies on the brow of the helm and looks down it
     h0 = np.array((0, SNUG[1] - 0.690, 0.640))
@@ -507,18 +508,18 @@ def gladiator_greave():
 
 # =====================================================================================
 BUILDERS = {
-    "FellLady": dict(Helm=fell_helm, Torso=fell_torso, Pauldron=fell_pauldron, Bracer=fell_bracer, Glove=L.gloved(Z.FELL.leather), Cuisse=fell_cuisse, Greave=fell_greave, Boot=shoes(Z.FELL.leather)),
+    "FellLegionLady": dict(Helm=fell_helm, Torso=fell_torso, Pauldron=fell_pauldron, Bracer=fell_bracer, Glove=L.gloved(Z.FELL.leather), Cuisse=fell_cuisse, Greave=fell_greave, Boot=shoes(Z.FELL.leather)),
     "VessinaLady": dict(Helm=vessina_helm, Torso=vessina_torso, Pauldron=vessina_pauldron, Bracer=vessina_bracer, Glove=L.gloved(JET), Cuisse=vessina_cuisse, Greave=vessina_greave, Boot=shoes(JET)),
     "ArrendellLady": dict(Helm=arrendell_helm, Torso=arrendell_torso, Pauldron=arrendell_pauldron, Bracer=arrendell_bracer, Glove=L.gloved(Z.ARRENDELL.leather), Cuisse=arrendell_cuisse, Greave=arrendell_greave, Boot=shoes(Z.ARRENDELL.leather)),
     "AesirLady": dict(Helm=aesir_helm, Torso=aesir_torso, Pauldron=aesir_pauldron, Bracer=aesir_bracer, Glove=L.gloved(TAN), Cuisse=aesir_cuisse, Greave=aesir_greave, Boot=shoes(TAN)),
     "GladiatorLady": dict(Helm=gladiator_helm, Torso=gladiator_torso, Pauldron=gladiator_arm, PauldronL=lambda: gladiator_arm(True), Bracer=gladiator_bracer, Glove=L.gloved(HIDE), Cuisse=gladiator_cuisse, Greave=gladiator_greave, Boot=shoes(HIDE)),
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
-DRAPES = {"FellLady": [("ParadeCoat", "#FFFFFF")], "VessinaLady": [("PinnedSkirt", "#FFFFFF")], "ArrendellLady": [("LivingSkirt", "#FFFFFF")], "AesirLady": [("ScaleCoat", "#FFFFFF"), ("FurMantle", "#FFFFFF")], "GladiatorLady": [("PlatedKilt", "#FFFFFF")]}
-HAIR = {"FellLady": "all", "VessinaLady": "all", "ArrendellLady": "all", "AesirLady": "cap", "GladiatorLady": "cap"}
+DRAPES = {"FellLegionLady": [("ParadeCoat", "#FFFFFF")], "VessinaLady": [("PinnedSkirt", "#FFFFFF")], "ArrendellLady": [("LivingSkirt", "#FFFFFF")], "AesirLady": [("ScaleCoat", "#FFFFFF"), ("FurMantle", "#FFFFFF")], "GladiatorLady": [("PlatedKilt", "#FFFFFF")]}
+HAIR = {"FellLegionLady": "all", "VessinaLady": "all", "ArrendellLady": "all", "AesirLady": "cap", "GladiatorLady": "cap"}
 EARS_HIDDEN = ("AesirLady", "GladiatorLady")
-EARS_ONLY = ("FellLady", "VessinaLady", "ArrendellLady")
+EARS_ONLY = ("FellLegionLady", "VessinaLady", "ArrendellLady")
 HINGES = {}
-_T = S.tables(BUILDERS)
+_T = S.tables(armour_head_fit.fitted(BUILDERS))
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

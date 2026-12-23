@@ -18,6 +18,7 @@ from functools import partial
 import numpy as np
 from scipy.interpolate import PchipInterpolator
 
+import armour_head_fit
 import armour_adamant as D
 import armour_cast as C
 import armour_ladies as L
@@ -270,7 +271,7 @@ def silver_helm():
         side /= np.linalg.norm(side, axis=-1, keepdims=True) + 1e-9
         s = 2 * u - 1
         return p - side * (0.060 + s * 0.108)[..., None] + out * (0.014 - 0.012 * s * s)[..., None]
-    parts.append(K.surface("Rim", band, 4, 27, Q.SI, thick=0.035, rims="btlr", back=True, relief=lambda c: C.lip(c, "lr", 0.010), layers=lambda c, h: [(0.9 * smooth(0.008, 0.004, np.abs(c.es - 0.036)), Q.NIELLO)]))
+    parts.append(K.surface("Rim", band, 4, 27, Q.SI, thick=0.035, rims="btlr", back=True, flip=True, relief=lambda c: C.lip(c, "lr", 0.010), layers=lambda c, h: [(0.9 * smooth(0.008, 0.004, np.abs(c.es - 0.036)), Q.NIELLO)]))
     for i, v in enumerate((0.5, 0.405, 0.595, 0.32, 0.68, 0.235, 0.765)):
         p = band(np.array(0.5), np.array(v))
         out = (p - np.array([0, SNUG[1], 0])) * (1, 1, 0) + (0, 0, 0.02)
@@ -530,6 +531,6 @@ EARS_HIDDEN = ("SteelLady", "AdamantineLady", "ObsidianLady", "SilverLady", "Col
 # the armour modules hold no helm for these sets; pack the heads from here
 BUILDERS = {name: {"Helm": build} for name, build in (HELMS | RINGS).items()}
 WORKSHOP, OUTER_LEFT, DRAPES, HINGES = A.WORKSHOP, True, {}, {}
-_T = S.tables(BUILDERS)  # also makes the pieces known to the shared workshop
+_T = S.tables(armour_head_fit.fitted(BUILDERS))  # also makes the pieces known to the shared workshop
 _T.size.update({name: 256 if "Rings" in name else 1024 for name in _T.items})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left

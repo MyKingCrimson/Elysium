@@ -16,6 +16,7 @@ from dataclasses import replace
 
 import numpy as np
 
+import armour_head_fit
 import armour_cuts as Q
 import armour_hunt as H
 import armour_ladies_hunt as L
@@ -545,6 +546,6 @@ HAIR = {"UrukLady": "all", "ThaneLady": "cap", "MournerLady": "cap", "LedgerLady
 EARS_HIDDEN = ("ThaneLady", "MournerLady", "LedgerLady")
 EARS_ONLY = ("UrukLady",)
 HINGES = {}
-_T = S.tables(BUILDERS)
+_T = S.tables(armour_head_fit.fitted(BUILDERS))
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
