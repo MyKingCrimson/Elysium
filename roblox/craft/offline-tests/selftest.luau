@@ -215,6 +215,16 @@ do
   check("charm keeps the minigame", Rec.get("Crafting:HuntersCharm").bulkOnly == false)
   check("arrowheads are bulk-only", Rec.get("Smithing:Arrowheads_Iron").bulkOnly == true)
   check("bulk-only xp is full", Rec.bulkXPShare(Rec.get("Smithing:Bar_Copper")) == 1)
+  local maw = Rec.get("Crafting:SteelmawChest")
+  local have = { Crafting = 50, Smithing = 10 }
+  local lack, at = Rec.lacking(maw, nil, function(s) return have[s] end)
+  check("two-skill recipe asks for the second skill", lack == "Smithing" and at == 36)
+  have.Smithing = 36
+  check("two-skill recipe opens when both are met", Rec.lacking(maw, nil, function(s) return have[s] end) == nil)
+  local got = {}
+  local total = Rec.award(maw, nil, 0.5, function(s, xp) got[s] = xp end)
+  check("two-skill recipe teaches both", got.Crafting == 40 and got.Smithing == 40 and total == 80)
+  check("other recipes teach one", Rec.award(Rec.get("Crafting:Bandage"), nil, 1, function() end) == Rec.get("Crafting:Bandage").xp)
   local keys = {}
   for k, n in pairs(cats) do table.insert(keys, k .. " " .. n) end
   table.sort(keys)

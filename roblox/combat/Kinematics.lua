@@ -199,6 +199,46 @@ function K.striker(rig, pose, wdef, src, roll)
 	return parent.Position:Lerp(p, 0.5), p
 end
 
+-- Two-bone leg: the hip, knee and ankle angles (degrees, pose convention) that put
+-- the ankle at a spot in the hips' (LowerTorso) space, with the foot flat to the
+-- body's ground. side: 1 right, -1 left. (x, y, z): the ankle from the middle of the
+-- hips; pelvis: the LowerTorso's rotation in root space (nil: upright);
+-- toe: degrees the heel is lifted. Plain numbers and no tables: it runs per leg per frame.
+-- Returns hipX, hipZ, kneeX, ankleX, ankleZ and how far out of reach the spot is (studs).
+K.Leg = { HipX = 0.5, HipY = -0.2, Thigh = 0.82, Shin = 0.93, Ankle = 0.25 }
+local LEG = K.Leg
+function K.legIK(side, x, y, z, pelvis, toe)
+	local dx, dy, dz = x - LEG.HipX * side, y - LEG.HipY, z
+	local l1, l2 = LEG.Thigh, LEG.Shin
+	local d = math.sqrt(dx * dx + dy * dy + dz * dz)
+	local far = l1 + l2 - 0.004
+	local over = 0
+	if d > far then
+		over = d - far
+		local s = far / d
+		dx, dy, dz, d = dx * s, dy * s, dz * s, far
+	elseif d < 0.6 then -- folded as far as a knee goes
+		local s = 0.6 / math.max(d, 1e-3)
+		dx, dy, dz, d = dx * s, dy * s, dz * s, 0.6
+	end
+	local k = -math.acos(math.clamp((d * d - l1 * l1 - l2 * l2) / (2 * l1 * l2), -1, 1))
+	local along = l1 + l2 * math.cos(k) -- down the thigh's own axis
+	local behind = -l2 * math.sin(k)
+	local hz = math.asin(math.clamp(dx / math.max(along, 0.35), -0.8, 0.8))
+	local hx = math.atan2(dz, dy) - math.atan2(behind, -math.cos(hz) * along)
+	hx = (hx + math.pi) % (2 * math.pi) - math.pi
+	-- the foot stays level: straight up, seen from the shin
+	local ux, uy, uz = 0, 1, 0
+	if pelvis then ux, uy, uz = pelvis.RightVector.Y, pelvis.UpVector.Y, -pelvis.LookVector.Y end
+	local c, s = math.cos(hx), math.sin(hx)
+	uy, uz = c * uy + s * uz, c * uz - s * uy
+	c, s = math.cos(hz), math.sin(hz)
+	ux, uy = c * ux + s * uy, c * uy - s * ux
+	c, s = math.cos(k), math.sin(k)
+	uy, uz = c * uy + s * uz, c * uz - s * uy
+	return math.deg(hx), math.deg(hz), math.deg(k), math.deg(math.atan2(uz, uy)) - (toe or 0), -math.deg(math.asin(math.clamp(ux, -1, 1))), over
+end
+
 -- Signed angle (degrees) to turn `edge` about `axis` so it points along `vel`
 -- (only the part of vel across the blade counts). double: either edge may lead.
 function K.edgeRoll(axis, edge, vel, double)

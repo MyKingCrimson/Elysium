@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: turns an item definition into its mesh model: which model, which tint, sized to a body part, visor open or shut.
 -- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
--- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
+-- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .cutOf(char, set), .ladyHelm(char, set), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -32,19 +32,20 @@ ItemModels.CFG = {
 	},
 	RelAttribute = "Rel", -- each stored mesh: its CFrame relative to the model's origin (grip, or centre of the unit body part)
 	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
-	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided }.
+	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided, optional }.
+	-- An optional piece is worn when the set has it (the older sets have no thigh guards).
 	Worn = {
 		Helmet = { { "Helm", "Head" } },
 		-- Armour is strapped on over the drawn underarmour (BodyCloth), so it leaves the waist and thighs to it.
 		Chest = { { "Torso", "UpperTorso" }, { "Pauldron", "UpperArm", true }, { "Bracer", "LowerArm", true } },
 		Gloves = { { "Glove", "Hand", true } },
-		Pants = { { "Greave", "LowerLeg", true } },
+		Pants = { { "Greave", "LowerLeg", true }, { "Cuisse", "UpperLeg", true, true } },
 		Boots = { { "Boot", "Foot", true } },
 	},
 	-- Worn armour stands this many studs off its body part on every side, so the body and its drawn underarmour
 	-- never show through and the layers never z-fight. Outer layers stand further off than the ones they overlap:
 	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
-	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035, Foot = 0.025 },
+	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, UpperLeg = 0.02, LowerLeg = 0.035, Foot = 0.025 },
 	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
 	Forged = {
 		Pickaxe = "Pickaxe", Hammer = "Hammer", Hatchet = "Hatchet", Dagger = "Dagger", Sword = "Sword", Mace = "Mace",
@@ -66,6 +67,9 @@ ItemModels.CFG = {
 	-- Sets with their own models (look.set = "Copper", "Wolf", "WallPaladin"...): their "_Tint" faces are
 	-- gem sockets or glowing details, coloured by look.gem, else this when the socket is empty, else look.color.
 	EmptySocket = Color3.fromRGB(38, 32, 30),
+	-- A female body wears the set's own female cut ("SteelLady..."), when there is one. Same item, same stats, looks only.
+	FemaleSuffix = "Lady",
+	FemaleAttr = "ElysiumTorso", -- set by RaceBodies on a body with the female torso
 	-- Items whose model is not the default of their icon.
 	ById = { BagOfHolding = "BagOfHolding", Ore_Coal = "Coal", Ore_Obsidian = "ObsidianShard", Ore_GlacialObsidian = "GlacialShard" },
 }
@@ -80,6 +84,30 @@ export type ItemDef = { [string]: any }
 local function setOf(look: { [string]: any }?): string?
 	local set = look and look.set
 	return (set and Data[set .. "Torso"]) and set or nil
+end
+
+-- The cut of a set this character wears: the set itself, or its female cut on a female body.
+function ItemModels.cutOf(char: Instance?, set: string): string
+	local lady = set .. CFG.FemaleSuffix
+	return (char and char:GetAttribute(CFG.FemaleAttr) ~= nil and Data[lady .. "Torso"]) and lady or set
+end
+
+-- The race parts (RaceBodies) stand on the body before it is dressed.
+local function hasTusks(char: Instance?): boolean
+	for _, d in ipairs(char and char:GetDescendants() or {}) do
+		if d:GetAttribute("RaceSlot") == "Tusks" then return true end
+	end
+	return false
+end
+
+-- The female cut's own helm on this character ("SteelLadyHelm"), or nil when the set's helm serves: a male body, or a
+-- helm that is not in the game yet. A veil that closes over the mouth has a twin with slits for tusks.
+function ItemModels.ladyHelm(char: Instance?, set: string): string?
+	local cut = ItemModels.cutOf(char, set)
+	if cut == set then return nil end
+	local slit = cut .. "TusksHelm"
+	if Data[slit] and ItemModels.available(slit) and hasTusks(char) then return slit end
+	return ItemModels.available(cut .. "Helm") and cut .. "Helm" or nil
 end
 
 local function armourName(def: ItemDef): string?
@@ -256,22 +284,44 @@ local function wornTint(look: { [string]: any }): Color3?
 	return look.gem or (look.socket and CFG.EmptySocket) or look.color
 end
 
+-- A tiefling's horns come through an open helm that is made for it with a ring round the foot of each ("PlatinumLadyRamRingsHelm").
+local function hornRings(char: Instance, helm: string): string?
+	for _, d in ipairs(char:GetDescendants()) do
+		local shape = d:GetAttribute("RaceSlot") == "Horns" and string.match(d.Name, "Horns_(%a+)")
+		if shape then
+			local name = string.gsub(helm, "Helm$", shape .. "RingsHelm")
+			return ItemModels.available(name) and name or nil
+		end
+	end
+	return nil
+end
+
 -- Dresses one equipment slot in mesh armour. Returns false when any piece is
 -- missing, having added nothing, so the caller draws its own shapes instead.
 function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: ItemDef, shadows: boolean): boolean
 	local pieces, style = CFG.Worn[slotType], styleOf(def)
 	local look = def.look
 	if not (pieces and style and look) then return false end
+	local cut = ItemModels.cutOf(char, style)
 	local wanted = {}
 	for _, piece in ipairs(pieces) do
-		local base = (slotType == "Helmet" and ((look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style])) or (style .. piece[1])
+		local base = cut .. piece[1]
+		if slotType == "Helmet" then -- a female cut may have its own helm; any other set names it
+			base = ItemModels.ladyHelm(char, style) or (look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style]
+		end
 		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
 			local name = (side == "Left" and Data[base .. CFG.LeftSuffix]) and (base .. CFG.LeftSuffix) or base
 			local bodyPart = char:FindFirstChild(side .. piece[2])
-			if not (bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)) then return false end
-			table.insert(wanted, { name = name, part = bodyPart })
+			local ready = bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)
+			if ready then
+				table.insert(wanted, { name = name, part = bodyPart })
+			elseif not piece[4] then
+				return false
+			end
 		end
 	end
+	local rings = slotType == "Helmet" and wanted[1] and hornRings(char, wanted[1].name)
+	if rings then table.insert(wanted, { name = rings, part = wanted[1].part }) end
 	for _, entry in ipairs(wanted) do
 		local model = ItemModels.wear(entry.name, entry.part, wornTint(look))
 		if model then
@@ -280,6 +330,7 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 					d.CastShadow = shadows
 					d:SetAttribute("ArmorSlot", slotType)
 					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
+					d:SetAttribute("ArmorColor", look.color) -- painted meshes stay white: the torn edge takes its colour from here
 					d:SetAttribute("BodyPart", entry.part.Name)
 				end
 			end
@@ -313,6 +364,11 @@ function ItemModels.setHinge(model: Model, open: boolean | number)
 	if not hinge then return end
 	local size = (model:GetAttribute("UnitScale") :: Vector3?) or Vector3.one
 	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
+	local slide = CFrame.identity
+	local shift = (hinge :: any).shift :: Vector3?
+	if shift then -- a mask that is lifted off and laid on top of the helm: out in front of the brow, then up
+		slide = CFrame.new(scaled(shift * fraction + Vector3.new(0, 0, -0.4 * math.sin(math.pi * fraction)), size))
+	end
 	for _, d in ipairs(model:GetChildren()) do
 		if d:IsA("BasePart") and string.find(d.Name, "_" .. hinge.piece, 1, true) then
 			local joint = d:FindFirstChildOfClass("WeldConstraint")
@@ -320,7 +376,7 @@ function ItemModels.setHinge(model: Model, open: boolean | number)
 			local pivot = base * CFrame.new(scaled(hinge.pivot, size))
 			local closed = placed(base, relOf(d), size)
 			if joint then joint.Enabled = false end
-			d.CFrame = pivot * turn * pivot:ToObjectSpace(closed)
+			d.CFrame = pivot * slide * turn * pivot:ToObjectSpace(closed)
 			if joint then joint.Enabled = true end
 		end
 	end

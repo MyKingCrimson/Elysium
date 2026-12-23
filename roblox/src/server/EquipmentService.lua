@@ -146,19 +146,19 @@ local function applyToCharacter(player)
 	for k, v in pairs(totals(c)) do char:SetAttribute("Gear" .. k, v) end
 end
 
-local function payload(c)
+local function payload(c, wearOnly)
 	return {
 		equipment = c.equipment, look = c.look, race = c.race, body = c.body,
 		totals = totals(c), name = c.name, cracks = c.cracks or 0,
-		wardrobe = WARD.list(c), -- [Wardrobe]
+		wardrobe = WARD.list(c, wearOnly), -- [Wardrobe]
 	}
 end
 
-function S.sync(player)
+function S.sync(player, wearOnly)
 	local c = api.current(player)
 	if not c then return end
 	ensure(c)
-	remote:FireClient(player, "Sync", payload(c))
+	remote:FireClient(player, "Sync", payload(c, wearOnly))
 end
 
 local function changed(player)
@@ -355,7 +355,7 @@ function S.onCharacter(player, char)
 		if d:IsA("Accessory") then
 			task.defer(function()
 				local cur = api.current(player)
-				if cur then VIS.setHairHidden(char, VIS.hairHidden(cur.equipment, cur.look)) end
+				if cur then VIS.setHairHidden(char, VIS.hairHidden(cur.equipment, cur.look, char)) end
 			end)
 		end
 	end)
@@ -374,9 +374,9 @@ function S.onCharacter(player, char)
 				changed(player)
 			elseif event == "thin" then
 				api.notify(player, "Your underarmour is wearing thin.")
-				S.sync(player)
+				S.sync(player, true)
 			elseif event == "step" then
-				S.sync(player)
+				S.sync(player, true)
 			end
 		end)
 	end

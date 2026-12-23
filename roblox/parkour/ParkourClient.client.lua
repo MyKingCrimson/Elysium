@@ -419,6 +419,11 @@ UserInputService.InputEnded:Connect(function(input)
 end)
 
 -- per-frame simulation -------------------------------------------------------------
+-- how fast to close in on a wall (below 0: back off) so the body keeps its distance
+local function pull(hit, standOff)
+	local stick = CFG.WallRun.Stick
+	return math.clamp(((root.Position - hit.Position):Dot(hit.Normal) - standOff) * 12, -stick, stick)
+end
 local function stepWallRun(dt, now)
 	local W = CFG.WallRun
 	local hit = ray(root.Position, -wall.normal * (CFG.WallCheck + 0.8))
@@ -436,7 +441,7 @@ local function stepWallRun(dt, now)
 	local tangent = n:Cross(UP)
 	if tangent:Dot(wall.tangent) < 0 then tangent = -tangent end
 	wall.normal, wall.tangent, wall.part = n, tangent, hit.Instance
-	driveVector(tangent * wall.speed + UP * vy - n * W.Stick)
+	driveVector(tangent * wall.speed + UP * vy - n * pull(hit, W.StandOff))
 	face(tangent)
 end
 
@@ -451,7 +456,7 @@ local function stepClimb(dt, now)
 		clearShown()
 		return
 	end
-	driveVector(UP * (C.Speed * (1 - u * u)) - wall.normal * CFG.WallRun.Stick)
+	driveVector(UP * (C.Speed * (1 - u * u)) - wall.normal * pull(hit, C.StandOff))
 	face(-wall.normal)
 end
 

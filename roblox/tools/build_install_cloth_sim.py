@@ -2,6 +2,7 @@
 Dependencies: roblox/cloth/*.lua, roblox/install/cloth_items.lua.txt. Usage: python roblox/tools/build_install_cloth_sim.py
 Run in Studio (edit mode) after importing Cape.fbx and CoatSkirt.fbx with the 3D importer; the live scripts are patched in place.
 """
+import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -22,11 +23,11 @@ local function script(class, parent, name, source)
 	note(name .. ": written")
 end
 
--- 1. The imported meshes: a skinned MeshPart named Cape / CoatSkirt / SaddleDrape / Pennant / Tabard / BackTabard / SplitSkirt* anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
+-- 1. The imported meshes: a skinned MeshPart named after a kind of ClothData (Cape, CoatSkirt, FoldedCape...) anywhere in the workspace goes to ReplicatedStorage.ClothMeshes.
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "Cape", "CoatSkirt", "SaddleDrape", "Pennant", "Tabard", "BackTabard", "SplitSkirtKnee", "SplitSkirt", "SplitSkirtLong" }) do
+for _, name in ipairs({ @MESHES@ }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
@@ -64,6 +65,32 @@ local function patch(target, label, find, replace, marker)
 	if not a then note(label .. ": ANCHOR NOT FOUND, left alone") return end
 	target.Source = string.sub(source, 1, a - 1) .. replace .. string.sub(source, b + 1)
 	note(label .. ": patched")
+end
+"""
+
+BONES = r"""
+-- 2b. Studio's importer drops bones that carry no fabric: the two spare columns between panels that stand apart (panel_cloths.py). Without them
+-- the grid is incomplete, so the cloth hangs stiff or finds no seat. Each spare column is a copy of the panel edge beside it.
+for name, cols, rows in string.gmatch(RS.ClothShapeData.Source, "\n\t(%w+) = {[^\n]-Columns = (%d+), Rows = (%d+)") do
+	local mesh = folder:FindFirstChild(name)
+	local bones, added = {}, 0
+	for _, d in ipairs(mesh and mesh:GetDescendants() or {}) do
+		if d:IsA("Bone") then bones[d.Name] = d end
+	end
+	for row = 1, mesh and tonumber(rows) or 0 do
+		for col = 1, tonumber(cols) do
+			local id = "C" .. col .. "_" .. row
+			local beside = bones["C" .. (col - 1) .. "_" .. row] or bones["C" .. (col + 1) .. "_" .. row]
+			if not bones[id] and beside then
+				local spare = Instance.new("Bone")
+				spare.Name, spare.CFrame, spare.Parent = id, beside.CFrame, beside.Parent
+				added += 1
+			elseif not bones[id] then
+				note(name .. ": bone " .. id .. " MISSING, import the mesh again")
+			end
+		end
+	end
+	if added > 0 then note(name .. ": " .. added .. " spare bones added") end
 end
 """
 
@@ -108,7 +135,8 @@ print(report.Value)
 
 def main():
     cloth = ROOT / "cloth"
-    body = HEAD + "\n-- 2. Modules and the client bootstrap.\n"
+    meshes = sorted(set(re.findall(r'Mesh = "(\w+)"', (cloth / "ClothData.lua").read_text())))
+    body = HEAD.replace("@MESHES@", ", ".join(f'"{name}"' for name in meshes)) + "\n-- 2. Modules and the client bootstrap.\n"
     for name in MODULES:
         source = (cloth / f"{name}.lua").read_text()
         assert "]==]" not in source
@@ -116,7 +144,7 @@ def main():
     client = (cloth / "ClothClient.client.lua").read_text()
     body += ('script("LocalScript", game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts"), "ClothClient", [==['
              + client + "]==])\n")
-    body += TAIL.replace("%ITEMS%", (ROOT / "install/cloth_items.lua.txt").read_text())
+    body += BONES + TAIL.replace("%ITEMS%", (ROOT / "install/cloth_items.lua.txt").read_text())
     out = ROOT / "install/install_cloth_sim.lua"
     out.write_text(body)
     print(out, out.stat().st_size)

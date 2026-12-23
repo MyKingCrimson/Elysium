@@ -92,10 +92,170 @@ local function track(list, f)
 end
 Clips.track = track
 
+---------------------------------------------------------------------------
+-- FINISHED CLIPS (ReplicatedStorage.ClipBank). The motion of every move is made
+-- offline by tools/animlab (animate.luau): joints that lead and follow each
+-- other, planted feet, solved thrust lines and edges. Here it is only read back:
+-- knots (frame numbers) and one value per knot and channel, joined by a smooth
+-- cubic. `sig` is the fingerprint of the move the motion was made from; when the
+-- moveset has changed since, the move is baked from its key poses instead.
+---------------------------------------------------------------------------
+Clips.Alphabet = "!#$%&'()*+,-./0123456789:;<=>?@ABCDEFGHIJKLMNOPQRSTUVWXYZ[]^_`abcdefghijklmnopqrstuvwxyz{|}~"
+Clips.PackHalf = 4200
+
+local digit
+local function unpackChannel(src, scale)
+	if type(src) == "number" then return src ~= 0 and src * scale or nil end
+	if not digit then
+		digit = {}
+		for i = 1, #Clips.Alphabet do digit[string.byte(Clips.Alphabet, i)] = i - 1 end
+	end
+	local n, base = #src / 2, #Clips.Alphabet
+	local list = table.create(n)
+	for i = 1, n do
+		local a, b = string.byte(src, i * 2 - 1, i * 2)
+		list[i] = (digit[a] * base + digit[b] - Clips.PackHalf) * scale
+	end
+	return list
+end
+
+-- Everything of a move the finished motion depends on, as a short number.
+function Clips.signature(move, guard, wdef)
+	local h = 7
+	local function eat(v) h = (h * 31 + math.floor((v or 0) * 20 + 0.5)) % 2147483647 end
+	local function eatPose(pose)
+		for _, key in ipairs(Clips.JointOrder) do
+			local v = pose and pose[key]
+			if v then eat(v[1]) eat(v[2]) eat(v[3]) else eat(0.35) end
+		end
+	end
+	for i = 1, 3 do eat(move.f[i]) end
+	eatPose(guard) eatPose(move.wind) eatPose(move.hit) eatPose(move.follow)
+	for _, list in ipairs({ move.pre or {}, move.post or {} }) do
+		for _, p in ipairs(list) do eat(p.at) eatPose(p.pose) end
+	end
+	eat(move.lunge) eat(move.lungeFrom) eat(move.retreat) eat(move.spin) eat(move.spinFrom)
+	if wdef then
+		eat(wdef.Reach) eat(wdef.GripRoll) eat(wdef.StrikeFrom)
+		if wdef.Edge then eat(wdef.Edge.X) eat(wdef.Edge.Z) end
+	end
+	return tostring(h)
+end
+Clips.JointOrder = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "RA", "LH", "LK", "LA" }
+
+local function listTrack(knots, values)
+	if values == nil then return nil end
+	local out = table.create(#knots)
+	for i, f in ipairs(knots) do out[i] = { f, type(values) == "table" and values[i] or values, "lin" } end
+	return out
+end
+
+-- which knot a whole frame falls after: no search while playing
+local function firstKnots(knots, len)
+	local first, i = table.create(len + 1), 1
+	for f = 0, len do
+		while i < #knots - 1 and knots[i + 1] <= f do i += 1 end
+		first[f + 1] = i
+	end
+	return first
+end
+
+-- Turns a bank entry into a clip. Timing, marks and lunge come from the move itself.
+function Clips.fromBank(entry, move)
+	local su, ac, re = move.f[1], move.f[2], move.f[3]
+	local knots = entry.knots
+	local clip = Clips.frameData(move)
+	clip.knots, clip.tracks = knots, {}
+	clip.free = entry.free -- the left hand is animated with the rest: the clients must not put it on the hilt
+	for key, ch in pairs(entry.pose) do
+		clip.tracks[key] = { unpackChannel(ch[1], 0.1) or 0, unpackChannel(ch[2], 0.1) or 0, unpackChannel(ch[3], 0.1) or 0 }
+	end
+	clip.rollK, clip.yawK = unpackChannel(entry.roll, 0.1) or 0, unpackChannel(entry.yaw, 0.2) or 0
+	clip.dropK = unpackChannel(entry.drop, 0.001) or 0
+	clip.drop = listTrack(knots, clip.dropK)
+	clip.yaw = listTrack(knots, clip.yawK)
+	clip.roll = listTrack(knots, clip.rollK)
+	clip.first = firstKnots(knots, clip.len)
+	-- the path the server sweeps for hits: eighths of a frame through the active window
+	if entry.hit then
+		local path = { knots = table.create(ac * 8 + 1), tracks = {}, len = su + ac, move = clip.move, dropK = 0 }
+		for q = 0, ac * 8 do path.knots[q + 1] = su + q / 8 end
+		for key, ch in pairs(entry.hit.pose) do
+			path.tracks[key] = { unpackChannel(ch[1], 0.1) or 0, unpackChannel(ch[2], 0.1) or 0, unpackChannel(ch[3], 0.1) or 0 }
+		end
+		path.rollK, path.yawK = unpackChannel(entry.hit.roll, 0.1) or 0, unpackChannel(entry.hit.yaw, 0.2) or 0
+		path.first = firstKnots(path.knots, path.len)
+		clip.hit = path
+	end
+	return clip
+end
+
+-- A clip from finished poses at the given frames (Reactions bakes its own).
+function Clips.fromFrames(id, knots, poses, drops)
+	local clip = { id = id, len = knots[#knots], marks = {}, knots = knots, tracks = {}, rollK = 0, yawK = 0, dropK = drops, drop = listTrack(knots, drops) }
+	for _, key in ipairs(Clips.JointOrder) do
+		local tr = {}
+		for c = 1, 3 do
+			local list, live = table.create(#knots), false
+			for i, p in ipairs(poses) do
+				list[i] = p[key] and p[key][c] or 0
+				if list[i] ~= 0 then live = true end
+			end
+			tr[c] = live and list or 0
+		end
+		clip.tracks[key] = tr
+	end
+	clip.first = firstKnots(knots, clip.len)
+	return clip
+end
+
+-- The breath of a body that is held on its last frame, on top of a sampled pose.
+function Clips.breathe(clip, pose, over)
+	local k = clip.alive and clip.alive * math.min(1, over / 40) or 0
+	if k == 0 then return end
+	local s = math.sin(over * 0.055) * k
+	local w, n = pose.W, pose.N
+	if w then w[1] += s end
+	if n then n[1] -= s * 0.7 end
+end
+
+local function sampleBank(clip, f, out)
+	local knots = clip.knots
+	local n = #knots
+	f = math.clamp(f, knots[1], clip.len)
+	local i = clip.first[math.floor(f) + 1]
+	while i < n - 1 and knots[i + 1] <= f do i += 1 end
+	-- cubic through the four knots around f; the weights serve every channel
+	local a, b = knots[i], knots[i + 1]
+	local h = b - a
+	local u = (f - a) / h
+	local u2, u3 = u * u, u * u * u
+	local h00, h10, h01, h11 = 2 * u3 - 3 * u2 + 1, u3 - 2 * u2 + u, 3 * u2 - 2 * u3, u3 - u2
+	local i0, i3 = math.max(i - 1, 1), math.min(i + 2, n)
+	local s0 = i > 1 and h / (b - knots[i0]) or 0 -- ends start and stop at rest
+	local s1 = i + 1 < n and h / (knots[i3] - a) or 0
+	local w0, w1, w2, w3 = -h10 * s0, h00 - h11 * s1, h01 + h10 * s0, h11 * s1
+	local i2 = i + 1
+	for key in pairs(out) do
+		if not clip.tracks[key] then out[key] = nil end
+	end
+	for key, tr in pairs(clip.tracks) do
+		local o = out[key]
+		if not o then o = { 0, 0, 0 } out[key] = o end
+		for c = 1, 3 do
+			local v = tr[c]
+			o[c] = type(v) == "table" and v[i0] * w0 + v[i] * w1 + v[i2] * w2 + v[i3] * w3 or v
+		end
+	end
+	local function one(v) return type(v) == "table" and v[i0] * w0 + v[i] * w1 + v[i2] * w2 + v[i3] * w3 or v end
+	return out, one(clip.rollK), one(clip.yawK), track(clip.move, f), one(clip.dropK)
+end
+
 -- Fills `out` with the pose at frame f (fractions allowed).
--- Returns out, weapon roll (degrees), body yaw (degrees), distance moved (studs).
+-- Returns out, weapon roll (degrees), body yaw (degrees), distance moved (studs), sink (studs).
 function Clips.sample(clip, f, out)
 	out = out or {}
+	if clip.tracks then return sampleBank(clip, f, out) end
 	local keys = clip.keys
 	local n = #keys
 	f = math.clamp(f, 0, clip.len)
@@ -117,7 +277,7 @@ function Clips.sample(clip, f, out)
 		if not a.pose[key] and not b.pose[key] then out[key] = nil end
 	end
 	Clips.lerpPose(a.pose, b.pose, t, out)
-	return out, track(clip.roll, f), track(clip.yaw, f), track(clip.move, f)
+	return out, track(clip.roll, f), track(clip.yaw, f), track(clip.move, f), track(clip.drop, f)
 end
 
 -- A plain clip from a key list: { { f, pose, ease }, ... }. opts: marks, yaw, move, roll, loop.
@@ -639,6 +799,37 @@ local function solveFloor(clip, wdef, rig)
 	return lifted
 end
 
+-- The part of a clip that is pure frame data: length, marks and the lunge in studs.
+function Clips.frameData(move)
+	local K = CFG.Keying
+	local su, ac, re = move.f[1], move.f[2], move.f[3]
+	local len = su + ac + re
+	local clip = {
+		id = move.id, kind = move.kind, type = move.type or "slash", src = move.src,
+		len = len, startup = su, active = ac, recovery = re,
+		marks = {
+			HitStart = su, HitEnd = su + ac,
+			Cancel = su + ac + round(re * ((CFG.Input.DashCancelFromKind or {})[move.kind] or CFG.Input.DashCancelFrom)),
+			ChargeAt = move.charge and (su - 2) or nil,
+			Glint = (move.kind == "heavy" or move.kind == "skill") and 2 or nil,
+		},
+		charge = move.charge,
+	}
+	-- root motion: the lunge comes from the clip, in studs
+	local lunge = move.lunge or 0
+	local retreat = move.retreat or 0
+	if lunge ~= 0 or retreat ~= 0 then
+		local from = round(su * (move.lungeFrom or 0.6))
+		clip.move = { { 0, 0 }, { from, 0 }, { su + ac, lunge, "inout" } }
+		if retreat ~= 0 then
+			table.insert(clip.move, { su + ac + K.FollowFrames, lunge })
+			table.insert(clip.move, { su + ac + round(re * 0.6), lunge - retreat, "out" })
+		end
+		table.insert(clip.move, { len, lunge - retreat })
+	end
+	return clip
+end
+
 -- Builds the clip of one attack.
 --   move: { id, kind, type, src, f = { startup, active, recovery }, wind, hit, follow,
 --           pre = { { at, pose } }, post = { { at, pose } }, lunge, lungeFrom, retreat,
@@ -683,17 +874,8 @@ function Clips.bake(move, guard, wdef)
 	table.insert(keys, { f = len, pose = guard, ease = "inout" })
 	table.sort(keys, function(a, b) return a.f < b.f end)
 
-	local clip = {
-		id = move.id, kind = move.kind, type = move.type or "slash", src = move.src,
-		keys = keys, len = len, startup = su, active = ac, recovery = re,
-		marks = {
-			HitStart = su, HitEnd = su + ac,
-			Cancel = su + ac + round(re * ((CFG.Input.DashCancelFromKind or {})[move.kind] or CFG.Input.DashCancelFrom)),
-			ChargeAt = move.charge and (su - 2) or nil,
-			Glint = (move.kind == "heavy" or move.kind == "skill") and 2 or nil,
-		},
-		charge = move.charge,
-	}
+	local clip = Clips.frameData(move)
+	clip.keys = keys
 
 	-- The legs fold in a lunge or a crouch: the body sinks so the feet stay on the
 	-- ground (the root would otherwise hold its height and the feet would hang in the
@@ -720,19 +902,6 @@ function Clips.bake(move, guard, wdef)
 		else
 			table.insert(clip.yaw, { len, 0, "inout" })
 		end
-	end
-
-	-- root motion: the lunge comes from the clip, in studs
-	local lunge = move.lunge or 0
-	local retreat = move.retreat or 0
-	if lunge ~= 0 or retreat ~= 0 then
-		local from = round(su * (move.lungeFrom or 0.6))
-		clip.move = { { 0, 0 }, { from, 0 }, { su + ac, lunge, "inout" } }
-		if retreat ~= 0 then
-			table.insert(clip.move, { su + ac + K.FollowFrames, lunge })
-			table.insert(clip.move, { su + ac + round(re * 0.6), lunge - retreat, "out" })
-		end
-		table.insert(clip.move, { len, lunge - retreat })
 	end
 
 	-- Aim: a blow thrown from the shoulder travels beside the centre line and
@@ -799,6 +968,70 @@ function Clips.poseClip(id, frames, poses, opts)
 		table.insert(keys, { f = f, pose = poses[i], ease = opts and opts.ease and opts.ease[i] or "inout" })
 	end
 	return Clips.make(id, keys, opts)
+end
+
+---------------------------------------------------------------------------
+-- CROSSFADES. The new motion plays at once and in full; what is left of the old one
+-- (how far off the body still is, and how fast it was moving) dies away on top of it.
+-- Nothing freezes and nothing pops, and one motion runs into the next.
+--   Clips.blendStart(r, frames, t)   something new drives the body from now on
+--   Clips.blendApply(r, src, roll, yaw, drop, t)  -> pose, roll, yaw, drop to show
+-- r: any table that belongs to the character; its state lives in r.blend.
+---------------------------------------------------------------------------
+local NOTHING = { 0, 0, 0 }
+local function wrap180(a) return (a + 180) % 360 - 180 end
+function Clips.blendStart(r, frames, t)
+	local b = r.blend
+	if not b then return end -- nothing has been shown yet
+	b.fresh, b.t0, b.dur = true, t, math.max(1, frames) / CFG.FPS
+end
+
+function Clips.blendApply(r, src, roll, yaw, drop, t)
+	local b = r.blend
+	if not b then
+		b = { out = {}, last = {}, off = {}, vel = {}, ex = { 0, 0, 0 }, exLast = { 0, 0, 0 }, exOff = { 0, 0, 0 }, exVel = { 0, 0, 0 }, t = t }
+		r.blend = b
+	end
+	local out, last, ex, exLast = b.out, b.last, b.ex, b.exLast
+	if b.fresh then
+		b.fresh = nil
+		local span = b.dur / math.max(b.gap or 1 / 60, 1 / 240)
+		for _, key in ipairs(Clips.JointOrder) do
+			local o, l, n = out[key] or NOTHING, last[key] or NOTHING, src[key] or NOTHING
+			local off, vel = b.off[key], b.vel[key]
+			if not off then off, vel = { 0, 0, 0 }, { 0, 0, 0 } b.off[key], b.vel[key] = off, vel end
+			for c = 1, 3 do
+				off[c] = o[c] - n[c]
+				vel[c] = math.clamp((o[c] - l[c]) * span, -100, 100)
+			end
+		end
+		b.exOff[1], b.exOff[2], b.exOff[3] = wrap180(ex[1] - roll), wrap180(ex[2] - yaw), ex[3] - drop
+		b.exVel[1], b.exVel[2], b.exVel[3] = math.clamp(wrap180(ex[1] - exLast[1]) * span, -100, 100), math.clamp(wrap180(ex[2] - exLast[2]) * span, -100, 100), (ex[3] - exLast[3]) * span
+		b.live = true
+	end
+	local k0, k1 = 0, 0
+	if b.live then
+		local u = (t - b.t0) / b.dur
+		if u >= 1 then b.live = nil else k0, k1 = (1 - u) ^ 2 * (1 + 2 * u), (1 - u) ^ 2 * u end
+	end
+	b.gap, b.t = t - b.t, t
+	for _, key in ipairs(Clips.JointOrder) do
+		local n = src[key]
+		local o, l = out[key], last[key]
+		if not o then o, l = { 0, 0, 0 }, { 0, 0, 0 } out[key], last[key] = o, l end
+		l[1], l[2], l[3] = o[1], o[2], o[3]
+		n = n or NOTHING
+		if b.live then
+			local off, vel = b.off[key], b.vel[key]
+			for c = 1, 3 do o[c] = n[c] + off[c] * k0 + vel[c] * k1 end
+		else
+			o[1], o[2], o[3] = n[1], n[2], n[3]
+		end
+	end
+	exLast[1], exLast[2], exLast[3] = ex[1], ex[2], ex[3]
+	ex[1], ex[2], ex[3] = roll, yaw, drop
+	if b.live then for c = 1, 3 do ex[c] += b.exOff[c] * k0 + b.exVel[c] * k1 end end
+	return out, ex[1], ex[2], ex[3]
 end
 
 return Clips

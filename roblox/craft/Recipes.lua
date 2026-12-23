@@ -9,7 +9,8 @@
 -- Recipe fields: id, skill, levelReq, station, stations, materials { {item, qty} },
 --   outputItem, outputQty, graded, rarity, difficulty (base), baseCraftTime, xp,
 --   unlockSources { {type = starter|scroll|quest|npc|component, ...} }, category,
---   minigame (rhythm | forge | jewel | smelt), hits, gems
+--   minigame (rhythm | forge | jewel | smelt), hits, gems,
+--   also { skill, level, xp }: a second craft the work asks for and teaches (metal and hide in one piece)
 --
 -- Also: difficulty, rhythm parameters, grade previews, bulk odds and the
 -- graded crafted items ("WayfarerHood@Fine") and recipe scrolls, which resolve
@@ -170,6 +171,7 @@ local FORGE_CAT = {
 	Pickaxe = "Tools", Hammer = "Tools", Hatchet = "Tools",
 	Dagger = "Weapons", Sword = "Weapons", Mace = "Weapons", Spear = "Weapons", Battleaxe = "Weapons",
 	Helm = "Armor", Cuirass = "Armor", Gauntlets = "Armor", Greaves = "Armor", Sabatons = "Armor",
+	MedHelm = "Armor", MedCuirass = "Armor", MedGauntlets = "Armor", MedGreaves = "Armor", MedBoots = "Armor",
 	DexHelm = "Armor", DexCuirass = "Armor", DexBracers = "Armor", DexGreaves = "Armor", DexBoots = "Armor",
 	ArcaneCrown = "Armor", ArcaneRobe = "Armor", ArcaneCuffs = "Armor", ArcaneLeggings = "Armor", ArcaneShoes = "Armor",
 	Arrowheads = "Ammo", Ring = "Rings", Amulet = "Amulets", Gem = "Cut gems",
@@ -305,7 +307,7 @@ local function build()
 			id = "Crafting:" .. e.output, skill = "Crafting", levelReq = e.level, stations = { e.station or "Workbench" },
 			materials = mats, outputItem = e.output, outputQty = e.qty or 1, graded = true,
 			rarity = e.rarity or (outDef and outDef.rarity) or "common", xp = e.xp, category = e.category or "Other",
-			minigame = "rhythm", unlockSources = e.unlock or { { type = "starter" } }, baseCraftTime = e.time,
+			minigame = "rhythm", unlockSources = e.unlock or { { type = "starter" } }, baseCraftTime = e.time, also = e.also,
 		})
 	end
 	for _, l in pairs(bySkill) do
@@ -343,6 +345,23 @@ end
 function Recipes.xp(rec, gemId)
 	if gemId and rec.typeId then return D.forgeXP(rec.typeId, rec.matId, gemId) end
 	return rec.xp
+end
+
+-- the first skill that is still too low for the recipe, and the level it needs; levelOf(skill) -> number
+function Recipes.lacking(rec, gemId, levelOf)
+	local req = Recipes.levelReq(rec, gemId)
+	if levelOf(rec.skill) < req then return rec.skill, req end
+	if rec.also and levelOf(rec.also.skill) < rec.also.level then return rec.also.skill, rec.also.level end
+	return nil
+end
+
+-- gives one made item's xp to every skill it teaches; share = a bulk item's part; returns the total
+function Recipes.award(rec, gemId, share, give)
+	local xp = Recipes.xp(rec, gemId) * share
+	give(rec.skill, xp)
+	if not rec.also then return xp end
+	give(rec.also.skill, rec.also.xp * share)
+	return xp + rec.also.xp * share
 end
 
 function Recipes.outputBase(rec, gemId)

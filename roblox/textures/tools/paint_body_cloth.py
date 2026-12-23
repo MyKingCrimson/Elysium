@@ -135,6 +135,61 @@ def put(sheet, rects, wrap, image):
         x += fw
 
 
+def laced_neck(sheet):
+    """Cuts the open neck and draws its lacing over the finished paint, at eight times the size and scaled down:
+    two thick crossings and a loose knot, so it stays smooth when the camera is close."""
+    k = 8
+    fx, fy, fw, _ = TORSO["front"]
+    h = 60
+    big = lambda points: [(x * k, y * k) for x, y in points]
+    slit = Image.new("L", (fw * k, h * k), 0)
+    ImageDraw.Draw(slit).polygon(big([(47, -2), (81, -2), (70, 26), (64, 42), (58, 26)]), fill=255)
+    slit = slit.resize((fw, h), Image.LANCZOS)
+    face = sheet.crop((fx, fy, fx + fw, fy + h))
+    alpha = np.asarray(face)[..., 3].astype(int)
+    face.putalpha(Image.fromarray(np.clip(alpha - np.asarray(slit), 0, 255).astype(np.uint8)))
+    over = Image.new("RGBA", (fw * k, h * k), CLEAR)
+    d = ImageDraw.Draw(over)
+
+    def cord(points, width, fill):
+        d.line(big(points), fill=fill, width=int(width * k), joint="curve")
+        for x, y in points:
+            r = width / 2
+            d.ellipse([(x - r) * k, (y - r) * k, (x + r) * k, (y + r) * k], fill=fill)
+
+    cord([(47, -2), (58, 26), (64, 42), (70, 26), (81, -2)], 4.0, SHADE)          # turned hem of the opening
+    cord([(45, -2), (56, 27), (64, 45), (72, 27), (83, -2)], 1.0, LINE)
+    crossings = [((49, 9), (75, 20)), ((79, 9), (53, 20)), ((54, 22), (69, 33)), ((74, 22), (59, 33))]
+    for a, b in crossings:
+        cord([a, b], 4.2, LINE)
+        cord([a, b], 3.0, LEATHER_DARK)
+        cord([(a[0], a[1] - 0.6), (b[0], b[1] - 0.6)], 0.9, LEATHER)
+    for tail in ([(64, 35), (58, 42), (57, 52)], [(64, 35), (69, 43), (72, 50)]):   # loose ends
+        cord(tail, 3.6, LINE)
+        cord(tail, 2.4, LEATHER_DARK)
+    cord([(62.5, 35), (65.5, 35)], 5.6, LINE)
+    cord([(62.5, 35), (65.5, 35)], 4.2, LEATHER_DARK)
+    face.alpha_composite(over.resize((fw, h), Image.LANCZOS))
+    sheet.paste(face, (fx, fy))
+
+
+def bleed(sheet):
+    """Carries the edge colours one pixel out into the gaps of the template. Without it the texture filter mixes the
+    empty gap into the edge of every face, which shows as a thin line of skin at the joints and corners."""
+    pixels = np.asarray(sheet).copy()
+    faces = list(TORSO.values()) + list(LIMB_R.values()) + list(LIMB_L.values())
+    inside = np.zeros(pixels.shape[:2], bool)
+    for x, y, w, h in faces:
+        inside[y:y + h, x:x + w] = True
+    source = pixels.copy()
+    for x, y, w, h in faces:
+        padded = np.pad(source[y:y + h, x:x + w], ((1, 1), (1, 1), (0, 0)), mode="edge")
+        area = (slice(y - 1, y + h + 1), slice(x - 1, x + w + 1))
+        free = ~inside[area]
+        pixels[area][free] = padded[free]
+    return Image.fromarray(pixels, "RGBA")
+
+
 def cap(sheet, rect, fill):
     fx, fy, fw, fh = rect
     sheet.paste(Image.new("RGBA", (fw, fh), fill + (255,)), (fx, fy))
@@ -186,14 +241,7 @@ def linen_shirt():
     face_shading(d, [128, 64, 128, 64])
     # wide collar and a deep laced neck: skin shows in the slit
     d.polygon([(34, 0), (94, 0), (64, 20)], fill=SHADE, outline=LINE)
-    d.polygon([(48, 0), (80, 0), (64, 46)], fill=CLEAR)
-    d.line([(48, 0), (64, 46), (80, 0)], fill=LINE, width=3)
-    for y in (10, 20, 30):
-        half = 13 - y // 3
-        d.line([64 - half, y, 64 + half, y + 6], fill=LEATHER_DARK, width=2)
-        d.line([64 + half, y, 64 - half, y + 6], fill=LEATHER_DARK, width=2)
     band(d, 384, 0, 5, DEEP, outline=False)
-    d.rectangle([49, 0, 79, 5], fill=CLEAR)
     d.line([192, 6, 320, 6], fill=LINE, width=2)     # yoke across the back
     d.polygon([(192, 6), (320, 6), (256, 30)], fill=SHADE, outline=LINE)
     for x in (18, 92, 150, 214, 286, 340):           # hanging folds
@@ -201,6 +249,7 @@ def linen_shirt():
     band(d, 384, 104, 127, SHADE)                    # deep hem
     zigzag(d, 384, 113, step=8, height=5)
     put(sheet, TORSO, TORSO_WRAP, image)
+    laced_neck(sheet)
     shoulder(sheet, TORSO["up"], image.crop((192, 34, 320, 98)), SHADE, seam=False)
     cap(sheet, TORSO["down"], DEEP)
     sleeve = linen_sleeve()
@@ -624,12 +673,7 @@ def paint_garment(spec):
         d.rectangle([0, 105, 384, 128], fill=CLEAR) if False else None
     neck = spec.get("neck", "round")
     if neck == "laced":
-        d.polygon([(48, 0), (80, 0), (64, 46)], fill=CLEAR)
-        d.line([(48, 0), (64, 46), (80, 0)], fill=LINE, width=3)
-        for y in (10, 20, 30):
-            half = 13 - y // 3
-            d.line([64 - half, y, 64 + half, y + 6], fill=LEATHER_DARK, width=2)
-            d.line([64 + half, y, 64 - half, y + 6], fill=LEATHER_DARK, width=2)
+        pass   # cut and laced after the paint, see laced_neck()
     elif neck == "round":
         d.pieslice([44, -18, 84, 18], 0, 180, fill=CLEAR)
         d.arc([42, -20, 86, 20], 0, 180, fill=LINE, width=3)
@@ -690,6 +734,8 @@ def paint_garment(spec):
         d.rectangle([0, 0, 384, top - 1], fill=CLEAR)
         d.line([0, top, 384, top], fill=LINE, width=2)
     put(sheet, TORSO, TORSO_WRAP, image)
+    if neck == "laced":
+        laced_neck(sheet)
     if not top: shoulder(sheet, TORSO["up"], cloth_patch(128, 64, fill, pattern), trim, seam=False)
     cap(sheet, TORSO["down"], DEEP)
 
@@ -952,7 +998,7 @@ def figure(shirt_sheet, pants_sheet, shirt_tint, pants_tint, skin=(214, 178, 150
 def main():
     out = Path(sys.argv[1])
     out.mkdir(parents=True, exist_ok=True)
-    sheets = {name: paint() for name, paint in SHEETS.items()}
+    sheets = {name: bleed(paint()) for name, paint in SHEETS.items()}
     for name, sheet in sheets.items():
         sheet.save(out / f"{name}.png")
     if "--preview" in sys.argv:

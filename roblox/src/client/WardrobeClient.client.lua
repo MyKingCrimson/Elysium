@@ -19,6 +19,7 @@ local C = UI.Color
 local player = Players.LocalPlayer
 
 local ROW_H = 60
+local ROW_STEP = ROW_H + 4 -- a row and the gap under it
 local LIST_MAX = 6
 local PANEL_W = CFG.PanelWidth -- wider than PanelNarrow: a row holds a name, a wear bar and two buttons
 local OVERLAY = "Wardrobe"
@@ -44,11 +45,9 @@ local list = UI.new("ScrollingFrame", {
 	BorderSizePixel = 0,
 	ScrollBarThickness = 4,
 	ScrollBarImageColor3 = C.Rule,
-	AutomaticCanvasSize = Enum.AutomaticSize.Y,
 	CanvasSize = UDim2.new(),
 	Parent = panel,
 })
-UI.list(list, 4, Enum.FillDirection.Vertical, Enum.HorizontalAlignment.Left, Enum.VerticalAlignment.Top)
 
 local footer = UI.new("Frame", {
 	AnchorPoint = Vector2.new(0, 1),
@@ -77,20 +76,24 @@ local function makeRow(): Instance
 	UI.selectable(UI.button("Wear", nil, { Name = "Wear", LayoutOrder = 2, Size = UDim2.fromOffset(84, 32), Parent = buttons }, "primary"))
 	return row
 end
-local rowPool = ObjectPool.new(makeRow, CFG.WardrobeSize + 1)
-local rows: { { frame: any, conns: { RBXScriptConnection } } } = {}
+local rowPool = ObjectPool.new(makeRow, LIST_MAX + 3) -- only the rows in view exist, however many outfits are owned
+type Row = { frame: any, conns: { RBXScriptConnection } }
+local rows: { [number]: Row } = {} -- wardrobe index (0 = worn) -> its row while it is in view
 local bars: { [Instance]: any } = {} -- row frame -> its UI.bar object
 
 local data: any = nil -- the last Sync's wardrobe: { worn, owned, max, size }
 local station: BasePart? = nil -- the station part the window was opened at
 local isOpen = false
 
+local function dropRow(index: number)
+	local r = rows[index]
+	if not r then return end
+	for _, c in ipairs(r.conns) do c:Disconnect() end
+	rowPool:give(r.frame)
+	rows[index] = nil
+end
 local function clearRows()
-	for _, r in ipairs(rows) do
-		for _, c in ipairs(r.conns) do c:Disconnect() end
-		rowPool:give(r.frame)
-	end
-	table.clear(rows)
+	for index in pairs(table.clone(rows)) do dropRow(index) end
 end
 
 local function setIcon(well: any, id: string)
@@ -121,10 +124,10 @@ local function barFor(frame: any): any
 	return bar
 end
 
-local function addRow(order: number, piece: any, index: number)
+local function addRow(place: number, piece: any, index: number)
 	local def = DEF[piece.id]
 	local frame = rowPool:take()
-	frame.LayoutOrder = order
+	frame.Position = UDim2.fromOffset(0, place * ROW_STEP)
 	setIcon(frame.Well, piece.id)
 	local name = def and def.name or piece.id
 	frame.ItemName.Text = UI.styleText("CardTitle", index == 0 and (name .. "  (worn)") or name)
@@ -149,8 +152,23 @@ local function addRow(order: number, piece: any, index: number)
 		end),
 	}
 	frame.Parent = list
-	table.insert(rows, { frame = frame, conns = conns })
+	rows[index] = { frame = frame, conns = conns }
 end
+
+-- Builds the rows in view and gives the others back to the pool; runs when the list scrolls or its data changes.
+local function showInView()
+	if not (isOpen and data) then return end
+	local first = if data.worn then 0 else 1
+	local top = math.floor(list.CanvasPosition.Y / ROW_STEP) + first
+	local from, to = math.max(first, top - 1), math.min(#data.owned, top + LIST_MAX + 1)
+	for index in pairs(table.clone(rows)) do
+		if index < from or index > to then dropRow(index) end
+	end
+	for index = from, to do
+		if not rows[index] then addRow(index - first, if index == 0 then data.worn else data.owned[index], index) end
+	end
+end
+list:GetPropertyChangedSignal("CanvasPosition"):Connect(showInView)
 
 local function render()
 	clearRows()
@@ -158,8 +176,8 @@ local function render()
 		count.Text = UI.styleText("Small", "Loading…")
 		return
 	end
-	if data.worn then addRow(0, data.worn, 0) end
-	for i, piece in ipairs(data.owned) do addRow(i, piece, i) end
+	list.CanvasSize = UDim2.fromOffset(0, (#data.owned + (if data.worn then 1 else 0)) * ROW_STEP)
+	showInView()
 	count.Text = UI.styleText("Small", ("%d of %d kept besides the one worn. Change or mend here."):format(#data.owned, data.size or CFG.WardrobeSize))
 end
 
@@ -201,7 +219,8 @@ local function open(part: BasePart, prompt: ProximityPrompt)
 	end
 	render()
 	remote:FireServer("Request") -- fresh wear and costs from the server
-	UI.select(rows[1] and rows[1].frame.Buttons.Mend.Visible and rows[1].frame.Buttons.Mend or closeButton)
+	local first = rows[0] or rows[1]
+	UI.select(first and first.frame.Buttons.Mend.Visible and first.frame.Buttons.Mend or closeButton)
 end
 
 closeButton.Activated:Connect(close)
@@ -240,7 +259,9 @@ end)
 
 remote.OnClientEvent:Connect(function(event, payload)
 	if event ~= "Sync" or type(payload) ~= "table" then return end
-	data = payload.wardrobe
+	local fresh = payload.wardrobe
+	if fresh and not fresh.owned then fresh.owned = data and data.owned or {} end -- a wear update brings only the worn piece
+	data = fresh
 	if isOpen then render() end
 end)
 

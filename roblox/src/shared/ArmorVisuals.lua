@@ -285,12 +285,115 @@ function ArmorVisuals.setHairHidden(char, hidden)
 	end
 end
 
--- Should hair show? The player's choice wins; otherwise the helmet's default.
-function ArmorVisuals.hairHidden(equipment, look)
+local function optional(name)
+	local m = script.Parent:FindFirstChild(name)
+	return m and m:IsA("ModuleScript") and require(m) or nil
+end
+
+-- Open headgear of the female cuts, measured on the helms. "all" = a diadem or crown, every hair shows; "cap" = a real cap,
+-- only the hair below its brow band shows; "deep" = a cap down to the nape, long hair is tied under its edge. The hair
+-- system trims by the character's attribute HAIR_CAP (add-on install_haircaps.lua, after the armour roster).
+-- OPEN_EARS: those that also leave long ears and horns in sight ("ears": the ears only, Iron's raised visor stands where
+-- the horns grow); a helmet item can say openCap = true for the same.
+local HAIR_CAP = "ElysiumHairCap"
+local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
+	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep", WayfarerLady = "cap",
+	WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep", DeerLady = "cap", MoonmarkedLady = "cap",
+	BoarLady = "deep", BearLady = "deep", WolfLady = "deep", AlphaWolfLady = "deep", UrukLady = "all", ThaneLady = "deep",
+	TideLady = "all", FirstFlameLady = "all", BornBetweenLady = "all", NoctyrLady = "all", NailwardenLady = "all", UnnamedKingLady = "all",
+	InquisitorLady = "all", ViaticLady = "cap", LeviathanLady = "deep", AstorreLady = "all", FellLegionLady = "all", VessinaLady = "all",
+	ArrendellLady = "all", AesirLady = "deep", GladiatorLady = "deep",
+	CopperMedLady = "deep", CopperDexLady = "all", CopperArcaneLady = "all", IronMedLady = "cap", IronDexLady = "cap", SteelMedLady = "cap",
+	SteelDexLady = "all", SteelArcaneLady = "all", ColdIronMedLady = "cap", ColdIronDexLady = "all", CrimsonSteelMedLady = "all", CrimsonSteelDexLady = "all",
+	MithralMedLady = "all", MithralDexLady = "all", MithralArcaneLady = "all", AdamantineMedLady = "deep", AdamantineDexLady = "all", AdamantineArcaneLady = "all",
+	SilverMedLady = "deep", SilverDexLady = "all", SilverArcaneLady = "all", GoldMedLady = "all", GoldDexLady = "all", GoldArcaneLady = "all",
+	PlatinumMedLady = "cap", PlatinumDexLady = "cap", PlatinumArcaneLady = "all", ObsidianMedLady = "cap", ObsidianDexLady = "all", ObsidianArcaneLady = "all" }
+local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true,
+	DeerLady = "ears", MoonmarkedLady = "ears",
+	UrukLady = "ears", TideLady = "ears", FirstFlameLady = "ears", BornBetweenLady = "ears", NoctyrLady = "ears", UnnamedKingLady = "ears",
+	InquisitorLady = "ears", AstorreLady = "ears", FellLegionLady = "ears", VessinaLady = "ears", ArrendellLady = "ears",
+	CopperDexLady = "ears", CopperArcaneLady = "ears", IronMedLady = "ears", IronDexLady = "ears", SteelDexLady = "ears", SteelArcaneLady = "ears",
+	CrimsonSteelMedLady = "ears", CrimsonSteelDexLady = "ears", MithralMedLady = "ears", MithralDexLady = "ears", MithralArcaneLady = "ears", AdamantineDexLady = "ears",
+	AdamantineArcaneLady = "ears", SilverDexLady = "ears", SilverArcaneLady = "ears", GoldMedLady = "ears", GoldDexLady = "ears", GoldArcaneLady = "ears",
+	PlatinumMedLady = "ears", PlatinumDexLady = "ears", PlatinumArcaneLady = "ears", ObsidianDexLady = "ears", ObsidianArcaneLady = "ears" }
+
+-- Under these the lower end of the Aesir antler's brace would hang out like a loose strap: it hides, the antler stays.
+local OVER_BRACE = { PlatinumLady = true, WayfarerLady = true, CrimsonSteelLady = true }
+
+-- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
+-- A female cut whose own helm is not in the game yet wears the set's helm, so it hides hair like that one.
+local function helmCut(char, helm)
+	local set, models = helm.look and helm.look.set, optional("ItemModels")
+	return set and models and (models.ladyHelm(char, set) and models.cutOf(char, set) or set)
+end
+
+-- Should hair show? The player's choice wins; otherwise the helmet's default. char (optional): a female cut may be
+-- an open cap although the same helmet closes over a male head.
+function ArmorVisuals.hairHidden(equipment, look, char)
 	local helm = EQ.itemAt(equipment, "Helmet")
 	if not helm then return false end
 	if look and type(look.hideHair) == "boolean" then return look.hideHair end
-	return helm.hidesHair == true
+	return helm.hidesHair == true and not (char and OPEN_CAP[helmCut(char, helm) or ""])
+end
+
+-- "all", "cap", "deep" or nil: how much hair the worn headgear leaves in sight on this body.
+local function hairCap(equipment, char)
+	local helm = EQ.itemAt(equipment, "Helmet")
+	return helm and OPEN_CAP[helmCut(char, helm) or ""] or nil
+end
+
+---------------------------------------------------------------------------
+-- What the armour covers, for the race parts under it (bristles, tusks, ruffs, tails)
+---------------------------------------------------------------------------
+local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
+	ArmingSkirtVine = true, ArmingSkirtStep = true, ArmingSkirtLace = true, ArmingSkirtPleat = true, LadyGown = true,
+	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true,
+	LeafPetals = true, CaravanTunic = true, SmithApron = true, SentinelCoat = true, DuellistCoat = true, NightCoat = true, TemplePleats = true,
+	CourtTails = true, GlassWrap = true, ScarfCape = true, RidingSkirt = true, PathSurcoat = true, CrestCoat = true, BannerCoat = true,
+	HareCoat = true, DeerCoat = true, BoarCoat = true, BearCoat = true, MoonCoat = true,
+	RiderTails = true, FawnTunic = true, BeaterJacket = true, ClawCoat = true, BearPelt = true, CrescentCoat = true,
+	PackCoat = true, ScarCoat = true, TuftedSkirt = true, MendedSkirt = true, CinderRobe = true, RuledRobe = true, WovenCape = true,
+	LeafCape = true, RuledCape = true, FinRobe = true, EmberRobe = true, ClaimedSkirt = true, ArcadeRobe = true, NailedHide = true,
+	PorcelainSkirt = true, BoxCoat = true, TwigRobe = true, ShedSkirt = true, FinCape = true, FlameCape = true, ClaimedCape = true,
+	WindowCape = true, StrapCape = true, TrainCape = true, SpineCape = true,
+	SunSurcoat = true, OathCoat = true, CoinCoat = true, RibCoat = true, TileSkirt = true, RuneApron = true, BoneCoat = true,
+	LaceCoat = true, LeafSkirt = true, BronzeCoat = true, TonguedKilt = true, SunCape = true, OathCape = true, StormCape = true,
+	BoneCape = true, RuneCape = true, LaurelCape = true,
+	WolfCoat = true, WolfPelt = true, AlphaCoat = true, AlphaPelt = true, FleeceSkirt = true, GrudgeSkirt = true, MendedCloak = true,
+	AshRobe = true, LeafCloak = true, HourCoat = true, FinSkirt = true, FlameRobe = true, WaveSkirt = true, ButtressSkirt = true,
+	GiantCoat = true, UnitTails = true, DrivingCoat = true, KingRobe = true, LeafTrain = true, WyrmCoat = true, WyrmTail = true,
+	WallSurcoat = true, SealCoat = true, SealCape = true, DiscSkirt = true, OilSkirt = true, TileBell = true, RuneKilt = true,
+	ParadeCoat = true, PinnedSkirt = true, LivingSkirt = true, ScaleCoat = true, FurMantle = true, PlatedKilt = true,
+	CopperDexSkirt = true, CopperArcaneSkirt = true, CrimsonSteelDexSkirt = true, CrimsonSteelArcaneSkirt = true, PlatinumDexSkirt = true, PlatinumArcaneSkirt = true,
+	SteelDexSkirt = true, IronDexSkirt = true, IronArcaneSkirt = true, ColdIronDexSkirt = true, ColdIronArcaneSkirt = true, AdamantineDexSkirt = true, AdamantineArcaneSkirt = true, SilverDexSkirt = true, SilverArcaneSkirt = true, GoldDexSkirt = true, GoldArcaneSkirt = true, ObsidianDexSkirt = true, ObsidianArcaneSkirt = true, MithralDexSkirt = true, MithralArcaneSkirt = true, TornScarf = true, LeafMantle = true,
+	CopperMedLadySkirt = true, CopperDexLadySkirt = true, CopperArcaneLadySkirt = true, IronMedLadySkirt = true, IronDexLadySkirt = true, IronArcaneLadySkirt = true,
+	SteelMedLadySkirt = true, SteelDexLadySkirt = true, SteelArcaneLadySkirt = true, ColdIronMedLadySkirt = true, ColdIronDexLadySkirt = true, ColdIronArcaneLadySkirt = true,
+	CrimsonSteelMedLadySkirt = true, CrimsonSteelDexLadySkirt = true, CrimsonSteelArcaneLadySkirt = true, MithralMedLadySkirt = true, MithralDexLadySkirt = true, MithralArcaneLadySkirt = true,
+	AdamantineMedLadySkirt = true, AdamantineDexLadySkirt = true, AdamantineArcaneLadySkirt = true, SilverMedLadySkirt = true, SilverDexLadySkirt = true, SilverArcaneLadySkirt = true,
+	GoldMedLadySkirt = true, GoldDexLadySkirt = true, GoldArcaneLadySkirt = true, PlatinumMedLadySkirt = true, PlatinumDexLadySkirt = true, PlatinumArcaneLadySkirt = true,
+	ObsidianMedLadySkirt = true, ObsidianDexLadySkirt = true, ObsidianArcaneLadySkirt = true } -- cloth kinds that hang behind the hips
+
+local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
+
+local function tellRace(char, equipment)
+	local Races = optional("RaceBodies")
+	if not (Races and Races.setCovered) then return end -- an older race module: nothing hides, as before
+	local chest, helm = EQ.itemAt(equipment, "Chest"), EQ.itemAt(equipment, "Helmet")
+	local models, cloth = optional("ItemModelData") or {}, optional("ClothWear")
+	local cut = helm and helmCut(char, helm)
+	-- A closed helm hides ears and horns, also when the player lets the hair show; an open one never does.
+	local open = helm and (helm.openCap or OPEN_EARS[cut or ""])
+	if helm and helm.hidesHair == true and open ~= true then char:SetAttribute(Races.CFG.HeadCoveredAttr, true) end
+	local helmName = helm and helm.look and (if cut ~= helm.look.set then cut .. "Helm" else helm.look.helm)
+	local helmModel = helmName and models[helmName]
+	local tail = false
+	for _, drape in ipairs(chest and cloth and cloth.drapesFor(chest, char) or {}) do
+		tail = tail or OVER_TAIL[drape.kind] == true
+	end
+	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
+	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
+		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
+		OpenCap = open == true or open == "ears", OpenCrown = open == true, Graft = OVER_BRACE[cut or ""] == true })
 end
 
 ---------------------------------------------------------------------------
@@ -323,7 +426,9 @@ function ArmorVisuals.apply(char, equipment, look, opts)
 		end
 	end
 	model.Parent = char
-	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
+	char:SetAttribute(HAIR_CAP, hairCap(equipment, char))
+	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look, char))
+	tellRace(char, equipment)
 	return model
 end
 

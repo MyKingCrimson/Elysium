@@ -22,7 +22,7 @@ HEADER = """--!strict
 -- Dependencies: none.
 -- Public API: the returned table: [modelName] = { meshes, triangles, unit?, hinge? }
 
-export type Hinge = { piece: string, pivot: Vector3, axis: string, open: number }
+export type Hinge = { piece: string, pivot: Vector3, axis: string, open: number, shift: Vector3? }
 export type ModelData = { meshes: { string }, triangles: number, unit: string?, hinge: Hinge? }
 
 local Data: { [string]: ModelData } = {
@@ -38,7 +38,9 @@ def lua_entry(name: str, entry: dict) -> str:
     if hinge:
         bx, by, bz = hinge["pivot"]
         x, y, z = -bx, bz, by  # Blender (right, back, up) to Studio (X, Y up, Z back)
-        fields.append(f'hinge = {{ piece = "{hinge["piece"]}", pivot = Vector3.new({x}, {y}, {z}), axis = "{hinge["axis"]}", open = {hinge["open"]} }}')
+        sx, sy, sz = hinge.get("shift", (0, 0, 0))
+        moved = f", shift = Vector3.new({-sx}, {sz}, {sy})" if any((sx, sy, sz)) else ""
+        fields.append(f'hinge = {{ piece = "{hinge["piece"]}", pivot = Vector3.new({x}, {y}, {z}), axis = "{hinge["axis"]}", open = {hinge["open"]}{moved} }}')
     return f"\t{name} = {{ {', '.join(fields)} }},\n"
 
 
