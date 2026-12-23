@@ -1554,9 +1554,11 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 			local light = 0.299 * tint.R + 0.587 * tint.G + 0.114 * tint.B
 			if light > MEND.Clothing.TearMax then tint = tint:Lerp(MEND.Clothing.Shadow, 1 - MEND.Clothing.TearMax / light) end
 		elseif def.tint == nil and not piece then
-			-- skin marks are multiplied toward the house grey-plum; on dark skin further down, never lightened to pink
-			local skin = host.Color
-			tint = if 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B < MEND.Drawn.DarkSkin.Below then MEND.Drawn.DarkSkin.Tint else MEND.Drawn.SkinTint
+			-- skin marks are tinted toward the house grey-plum. The drawing lies over the skin, it does not multiply it, so on
+			-- dark skin the tint goes down with the skin, squared: a fixed one was a pale patch on the darkest faces (seen in Play)
+			local skin, dark = host.Color, MEND.Drawn.DarkSkin
+			local light = 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B
+			tint = if light < dark.Below then Color3.new(0, 0, 0):Lerp(dark.Tint, (light / dark.Below) ^ 2) else MEND.Drawn.SkinTint
 		end
 		for _, stage in CARD_STAGES do
 			local decal = card:FindFirstChild(stage) :: Decal

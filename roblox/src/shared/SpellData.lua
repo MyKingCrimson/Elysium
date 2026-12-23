@@ -588,7 +588,7 @@ local MEND = {
 	-- each drawing sits (sheet, column, row from the top left). While Sheets[1] is 0 the block marks stand in.
 	-- Lift = studs a card floats off the surface, per layer (0.012 z-fought with the skin a few studs away). FlipU / FlipV turn the cell walk round if a face
 	-- shows the sheet mirrored.
-	-- DarkSkin: bare skin below this luminance gets its marks multiplied by Tint (darker, desaturated) so wounds,
+	-- DarkSkin: bare skin below this luminance gets its marks tinted by Tint, scaled down with the skin (darker, desaturated) so wounds,
 	-- bruises and scars darken dark skin instead of reading as pink or bright lines (VFX critic, Dec 17).
 	Drawn = { Lift = 0.022, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
 		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124) },
