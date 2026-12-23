@@ -695,6 +695,53 @@
        ],
        "tris": 321
       }
+     ],
+     "covered": [
+      {
+       "name": "RacePart_Graft_Antler_Part",
+       "channel": "part",
+       "size": [
+        1.035,
+        1.4901,
+        0.6159
+       ],
+       "offset": [
+        -0.8649,
+        1.195,
+        -0.3172
+       ],
+       "tris": 1062
+      },
+      {
+       "name": "RacePart_Graft_AntlerBare_Iron",
+       "channel": "iron",
+       "size": [
+        0.5058,
+        0.4675,
+        0.4585
+       ],
+       "offset": [
+        -0.4395,
+        0.5095,
+        -0.2458
+       ],
+       "tris": 92
+      },
+      {
+       "name": "RacePart_Graft_AntlerBare_Gold",
+       "channel": "gold",
+       "size": [
+        0.474,
+        0.3964,
+        0.441
+       ],
+       "offset": [
+        -0.5087,
+        0.609,
+        -0.24
+       ],
+       "tris": 286
+      }
      ]
     }
    ]

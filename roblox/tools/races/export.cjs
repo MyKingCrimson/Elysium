@@ -112,7 +112,7 @@ const lua = (v, ind = '') => {
 -- slots: the race parts, one shape per slot (default = the shape a new character wears, else the first).
 -- Meshes: MeshParts of that name in ReplicatedStorage.RaceParts; size and offset in studs, Roblox axes, for a
 -- 1.2-stud head (Head), from the back of the hips (Waist), or for the forearm named by on (LowerArms, LeftLowerArm).
--- covered: the meshes worn instead while a cape or coat skirt hangs over the part.
+-- covered: the meshes worn instead while the slot is covered (a tail under a cape or coat skirt, the antler under a brim).
 `;
   const body = `return {\n\tFixed = ${lua(FIXED, '\t')},\n\tFaceStyles = ${lua(result.styles, '\t')},\n\tGradeWeights = ${lua(result.gradeWeights, '\t')},\n\tFaceExtras = ${lua(result.extras, '\t')},\n\tExtraColors = ${lua(result.extraColors, '\t')},\n\tImageAlias = ${lua(alias, '\t')},\n\tRaces = ${lua(races, '\t')},\n}\n`;
   fs.writeFileSync(OUT_LUA, header + '\n' + body);

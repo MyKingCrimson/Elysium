@@ -306,8 +306,9 @@ def ears_leaf():
 
 
 # --- Aesir ---------------------------------------------------------------------------------------
-def graft_antler():
-    """The antler of a worthy foe, set in a bolted iron socket with a gold collar."""
+def graft_antler(bare=False):
+    """The antler of a worthy foe, set in a bolted iron socket with a gold collar. bare: without the lower end of the
+    temple brace, for under a brow band or brim (it would hang out below like a loose strap)."""
     p = Part()
     beam = [(.46, -.24, .52), (.60, -.24, .74), (.86, -.16, .98), (1.05, -.12, 1.30), (1.04, -.20, 1.64), (.90, -.32, 1.92)]
     kw = dict(ridges=6, depth=.035, sides=8, keel=.06, flat=.95, shade=(.74, .97, 1.0))
@@ -333,9 +334,15 @@ def graft_antler():
     # an iron brace runs from the socket down the temple, bolted to the skull in front of the hair
     base = np.array(beam[0])
     rows = [[base + np.array([dx, dy, dz]) + np.array([0, 1, 0]) * w for w in (-.075, 0, .075)] for dx, dy, dz in ((.06, -.16, .04), (.16, -.14, -.14), (.19, -.10, -.34), (.17, -.10, -.50))]
-    S.plate(p, rows, .04, "iron", .9)
+    S.plate(p, rows[:2] if bare else rows, .04, "iron", .9)
+    if bare:
+        return p
     S.stud(p, rows[2][1] + np.array([.04, 0, 0]), (1, -.2, 0), .036, "gold")
     return p
+
+
+def graft_antler_bare():
+    return graft_antler(bare=True)
 
 
 def arm_graft():
@@ -383,7 +390,7 @@ SHAPES = {
     "Ears_Long": ears_long, "Circlet_Seer": circlet_seer, "Ears_Droop": ears_droop, "Ears_Orc": ears_orc,
     "Tusks_Lip": tusks_lip, "Tusks_Boar": tusks_boar,
     "Growth_Leaves": growth_leaves, "Growth_Blossom": growth_blossom, "Ears_Leaf": ears_leaf,
-    "Graft_Antler": graft_antler, "Arm_Graft": arm_graft,
+    "Graft_Antler": graft_antler, "Graft_AntlerBare": graft_antler_bare, "Arm_Graft": arm_graft,
 }
 # Slot order and the first shapes stay as they are in saved looks; new slots and shapes come behind them.
 # anchor: Head, Waist (back of the hips), LowerArms (both), LeftLowerArm
@@ -410,7 +417,8 @@ NAMES = {
     "Circlet_Seer": "Seer's", "Ears_Droop": "Hanging", "Ears_Orc": "Notched", "Tusks_Lip": "Short", "Tusks_Boar": "Boar",
     "Growth_Leaves": "Leaves", "Growth_Blossom": "Blossom", "Ears_Leaf": "Leaf", "Graft_Antler": "Antler", "Arm_Graft": "Bone",
 }
-# The shape a part takes while a cape or coat skirt hangs over it (never picked, not in the lists above).
-COVERED = {"Tail_Spade": "Tail_SpadeHung"}
+# The shape a part takes while its slot is covered (never picked, not in the lists above): a tail under a cape or coat
+# skirt, the antler under a brow band or brim. Same channels in the same order as the open shape.
+COVERED = {"Tail_Spade": "Tail_SpadeHung", "Graft_Antler": "Graft_AntlerBare"}
 # Beards are made and shipped with the hair (look.beard), not as race parts.
 NOT_EXPORTED = {"Beard"}

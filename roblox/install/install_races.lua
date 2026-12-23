@@ -42,7 +42,7 @@ end
 local folder = RS:FindFirstChild("RaceParts") or Instance.new("Folder")
 folder.Name = "RaceParts"
 folder.Parent = RS
-local MESHES = { Body_FemaleBroad_LowerTorso = Vector3.new(2, 0.4, 1), Body_FemaleBroad_UpperTorso = Vector3.new(2, 1.6, 1), Body_FemaleStout_LowerTorso = Vector3.new(2, 0.4, 1), Body_FemaleStout_UpperTorso = Vector3.new(2, 1.6, 1), Body_Female_LowerTorso = Vector3.new(2, 0.4, 1), Body_Female_UpperTorso = Vector3.new(2, 1.6, 1), RacePart_Arm_Graft_Gold = Vector3.new(1.1404, 0.897, 1.1812), RacePart_Arm_Graft_Iron = Vector3.new(1.1485, 0.9, 1.1485), RacePart_Arm_Graft_Part = Vector3.new(1.1787, 0.8885, 1.1787), RacePart_Circlet_Seer_Gem = Vector3.new(0.0981, 0.0945, 0.0694), RacePart_Circlet_Seer_Part = Vector3.new(1.2847, 0.2597, 0.5625), RacePart_Cuffs_Fur_Hair = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Cuffs_Fur_Hair_R = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Ears_Bat_Skin = Vector3.new(1.7568, 0.6673, 0.5049), RacePart_Ears_Droop_Skin = Vector3.new(2.8036, 0.6978, 0.2106), RacePart_Ears_Leaf_Skin = Vector3.new(1.84, 0.3123, 0.1835), RacePart_Ears_Long_Skin = Vector3.new(3.24, 0.5808, 0.3952), RacePart_Ears_Orc_Skin = Vector3.new(1.92, 0.3062, 0.2098), RacePart_Ears_Point_Skin = Vector3.new(1.7235, 0.3282, 0.1774), RacePart_Ears_Wolf_Hair = Vector3.new(1.2454, 0.7139, 0.2985), RacePart_Graft_Antler_Gold = Vector3.new(0.474, 0.6631, 0.441), RacePart_Graft_Antler_Iron = Vector3.new(0.5058, 0.7262, 0.4585), RacePart_Graft_Antler_Part = Vector3.new(1.035, 1.4901, 0.6159), RacePart_Growth_Blossom_Bloom = Vector3.new(2.614, 0.9974, 0.8045), RacePart_Growth_Blossom_Gold = Vector3.new(2.3575, 0.819, 0.5774), RacePart_Growth_Blossom_Part = Vector3.new(2.16, 0.7878, 0.3139), RacePart_Growth_Blossom_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Growth_Leaves_Part = Vector3.new(2.72, 1.1316, 0.7169), RacePart_Growth_Leaves_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Horns_Bull_Part = Vector3.new(2.3596, 0.9411, 0.4542), RacePart_Horns_Crown_Part = Vector3.new(1.6552, 1.0391, 0.6999), RacePart_Horns_Ram_Part = Vector3.new(2.4476, 1.1363, 1.1937), RacePart_Horns_Swept_Part = Vector3.new(1.2273, 0.8965, 1.4369), RacePart_Ruff_Mane_Hair = Vector3.new(2.1128, 1.1954, 1.5599), RacePart_Tail_SpadeHung_Skin = Vector3.new(0.4009, 2.0068, 0.7169), RacePart_Tail_Spade_Skin = Vector3.new(1.7157, 1.4188, 0.8352), RacePart_Tail_Wolf_Hair = Vector3.new(1.0155, 2.2476, 1.1896), RacePart_Tusks_Boar_Part = Vector3.new(1.1508, 0.454, 0.292), RacePart_Tusks_Lip_Part = Vector3.new(0.7998, 0.3832, 0.2623) } -- name = size in studs
+local MESHES = { Body_FemaleBroad_LowerTorso = Vector3.new(2, 0.4, 1), Body_FemaleBroad_UpperTorso = Vector3.new(2, 1.6, 1), Body_FemaleStout_LowerTorso = Vector3.new(2, 0.4, 1), Body_FemaleStout_UpperTorso = Vector3.new(2, 1.6, 1), Body_Female_LowerTorso = Vector3.new(2, 0.4, 1), Body_Female_UpperTorso = Vector3.new(2, 1.6, 1), RacePart_Arm_Graft_Gold = Vector3.new(1.1404, 0.897, 1.1812), RacePart_Arm_Graft_Iron = Vector3.new(1.1485, 0.9, 1.1485), RacePart_Arm_Graft_Part = Vector3.new(1.1787, 0.8885, 1.1787), RacePart_Circlet_Seer_Gem = Vector3.new(0.0981, 0.0945, 0.0694), RacePart_Circlet_Seer_Part = Vector3.new(1.2847, 0.2597, 0.5625), RacePart_Cuffs_Fur_Hair = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Cuffs_Fur_Hair_R = Vector3.new(0.5321, 1.045, 0.5155), RacePart_Ears_Bat_Skin = Vector3.new(1.7568, 0.6673, 0.5049), RacePart_Ears_Droop_Skin = Vector3.new(2.8036, 0.6978, 0.2106), RacePart_Ears_Leaf_Skin = Vector3.new(1.84, 0.3123, 0.1835), RacePart_Ears_Long_Skin = Vector3.new(3.24, 0.5808, 0.3952), RacePart_Ears_Orc_Skin = Vector3.new(1.92, 0.3062, 0.2098), RacePart_Ears_Point_Skin = Vector3.new(1.7235, 0.3282, 0.1774), RacePart_Ears_Wolf_Hair = Vector3.new(1.2454, 0.7139, 0.2985), RacePart_Graft_AntlerBare_Gold = Vector3.new(0.474, 0.3964, 0.441), RacePart_Graft_AntlerBare_Iron = Vector3.new(0.5058, 0.4675, 0.4585), RacePart_Graft_Antler_Gold = Vector3.new(0.474, 0.6631, 0.441), RacePart_Graft_Antler_Iron = Vector3.new(0.5058, 0.7262, 0.4585), RacePart_Graft_Antler_Part = Vector3.new(1.035, 1.4901, 0.6159), RacePart_Growth_Blossom_Bloom = Vector3.new(2.614, 0.9974, 0.8045), RacePart_Growth_Blossom_Gold = Vector3.new(2.3575, 0.819, 0.5774), RacePart_Growth_Blossom_Part = Vector3.new(2.16, 0.7878, 0.3139), RacePart_Growth_Blossom_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Growth_Leaves_Part = Vector3.new(2.72, 1.1316, 0.7169), RacePart_Growth_Leaves_Wood = Vector3.new(2.2581, 0.9861, 0.5859), RacePart_Horns_Bull_Part = Vector3.new(2.3596, 0.9411, 0.4542), RacePart_Horns_Crown_Part = Vector3.new(1.6552, 1.0391, 0.6999), RacePart_Horns_Ram_Part = Vector3.new(2.4476, 1.1363, 1.1937), RacePart_Horns_Swept_Part = Vector3.new(1.2273, 0.8965, 1.4369), RacePart_Ruff_Mane_Hair = Vector3.new(2.1128, 1.1954, 1.5599), RacePart_Tail_SpadeHung_Skin = Vector3.new(0.4009, 2.0068, 0.7169), RacePart_Tail_Spade_Skin = Vector3.new(1.7157, 1.4188, 0.8352), RacePart_Tail_Wolf_Hair = Vector3.new(1.0155, 2.2476, 1.1896), RacePart_Tusks_Boar_Part = Vector3.new(1.1508, 0.454, 0.292), RacePart_Tusks_Lip_Part = Vector3.new(0.7998, 0.3832, 0.2623) } -- name = size in studs
 local leftovers = {}
 for _, d in ipairs(workspace:GetDescendants()) do
 	if d:IsA("MeshPart") and MESHES[d.Name] then
@@ -630,7 +630,7 @@ RaceBodies.CFG = {
 	-- what setCovered can cover: forearms, slots hidden by some armour only (tusks: masks over the mouth; ruff:
 	-- collars and shoulder caps), Tail (changes its pose)
 	-- and Torso (a chest piece: the body under it takes the shape armour is fitted to)
-	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap", "OpenCrown" },
+	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap", "OpenCrown", "Graft" },
 	-- slots that stay in sight although the helmet hides the hair, and the cover key that says so:
 	-- OpenCap = the ears are free, OpenCrown = nothing stands where the horns grow
 	ShowUnderOpenCap = { Ears = "OpenCap", Horns = "OpenCrown", Growth = "OpenCrown", Graft = "OpenCrown" },
@@ -1132,6 +1132,7 @@ for _, r in DATA.Races :: any do
 	for _, slot in r.slots or {} do
 		for _, shape in slot.shapes do
 			for i, hung in shape.covered or {} do
+				if hung.name == shape.meshes[i].name then continue end -- this channel looks the same in both
 				OTHER_POSE[shape.meshes[i].name] = { slot = slot, mesh = hung, covered = true }
 				OTHER_POSE[hung.name] = { slot = slot, mesh = shape.meshes[i], covered = false }
 			end
@@ -1221,7 +1222,7 @@ end
 -- open). Race parts on covered forearms hide, Tusks and Ruff hide those slots. Tail = a cape or coat skirt hangs over it: a tail with a second pose
 -- changes to it, as a new part in the same slot. OpenCap = the helmet leaves the ears free, OpenCrown the
 -- horns. Call it after
--- ElysiumHeadCovered is set.
+-- ElysiumHeadCovered is set. Graft = a brow band or brim lies over the antler's temple brace: its lower end goes.
 function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
 	for _, name in ipairs(CFG.CoverKeys) do
 		char:SetAttribute(CFG.CoveredAttr .. name, covered[name] == true)
@@ -1253,8 +1254,12 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	for i, slot in ipairs(r.slots) do
 		local shape = slot.shapes[l.parts[i]]
 		local hung = shape and shape.covered and char:GetAttribute(CFG.CoveredAttr .. slot.slot) == true
-		for _, m in ipairs(shape and (if hung then shape.covered else shape.meshes) or {}) do
+		for j, m in ipairs(shape and (if hung then shape.covered else shape.meshes) or {}) do
 			local t = template(m.name)
+			if hung and not t then -- the second pose is not in the place yet
+				m = shape.meshes[j]
+				t = template(m.name)
+			end
 			if t then racePart(char, slot, m, t, channelColor(r, l, skin, m.channel), holder) end
 		end
 	end
@@ -1303,7 +1308,7 @@ module("RaceLookData", [=[
 -- slots: the race parts, one shape per slot (default = the shape a new character wears, else the first).
 -- Meshes: MeshParts of that name in ReplicatedStorage.RaceParts; size and offset in studs, Roblox axes, for a
 -- 1.2-stud head (Head), from the back of the hips (Waist), or for the forearm named by on (LowerArms, LeftLowerArm).
--- covered: the meshes worn instead while a cape or coat skirt hangs over the part.
+-- covered: the meshes worn instead while the slot is covered (a tail under a cape or coat skirt, the antler under a brim).
 
 return {
 	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), wood = Color3.fromHex("#5a4632"), bloom = Color3.fromHex("#d08aa0") },
@@ -1970,6 +1975,11 @@ return {
 								{ name = "RacePart_Graft_Antler_Part", channel = "part", size = { 1.035, 1.4901, 0.6159 }, offset = { -0.8649, 1.195, -0.3172 } },
 								{ name = "RacePart_Graft_Antler_Iron", channel = "iron", size = { 0.5058, 0.7262, 0.4585 }, offset = { -0.4395, 0.3801, -0.2458 } },
 								{ name = "RacePart_Graft_Antler_Gold", channel = "gold", size = { 0.474, 0.6631, 0.441 }, offset = { -0.5087, 0.4757, -0.24 } },
+							},
+							covered = {
+								{ name = "RacePart_Graft_Antler_Part", channel = "part", size = { 1.035, 1.4901, 0.6159 }, offset = { -0.8649, 1.195, -0.3172 } },
+								{ name = "RacePart_Graft_AntlerBare_Iron", channel = "iron", size = { 0.5058, 0.4675, 0.4585 }, offset = { -0.4395, 0.5095, -0.2458 } },
+								{ name = "RacePart_Graft_AntlerBare_Gold", channel = "gold", size = { 0.474, 0.3964, 0.441 }, offset = { -0.5087, 0.609, -0.24 } },
 							},
 						},
 					},

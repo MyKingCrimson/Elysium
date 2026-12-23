@@ -12,7 +12,7 @@
 -- slots: the race parts, one shape per slot (default = the shape a new character wears, else the first).
 -- Meshes: MeshParts of that name in ReplicatedStorage.RaceParts; size and offset in studs, Roblox axes, for a
 -- 1.2-stud head (Head), from the back of the hips (Waist), or for the forearm named by on (LowerArms, LeftLowerArm).
--- covered: the meshes worn instead while a cape or coat skirt hangs over the part.
+-- covered: the meshes worn instead while the slot is covered (a tail under a cape or coat skirt, the antler under a brim).
 
 return {
 	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), wood = Color3.fromHex("#5a4632"), bloom = Color3.fromHex("#d08aa0") },
@@ -679,6 +679,11 @@ return {
 								{ name = "RacePart_Graft_Antler_Part", channel = "part", size = { 1.035, 1.4901, 0.6159 }, offset = { -0.8649, 1.195, -0.3172 } },
 								{ name = "RacePart_Graft_Antler_Iron", channel = "iron", size = { 0.5058, 0.7262, 0.4585 }, offset = { -0.4395, 0.3801, -0.2458 } },
 								{ name = "RacePart_Graft_Antler_Gold", channel = "gold", size = { 0.474, 0.6631, 0.441 }, offset = { -0.5087, 0.4757, -0.24 } },
+							},
+							covered = {
+								{ name = "RacePart_Graft_Antler_Part", channel = "part", size = { 1.035, 1.4901, 0.6159 }, offset = { -0.8649, 1.195, -0.3172 } },
+								{ name = "RacePart_Graft_AntlerBare_Iron", channel = "iron", size = { 0.5058, 0.4675, 0.4585 }, offset = { -0.4395, 0.5095, -0.2458 } },
+								{ name = "RacePart_Graft_AntlerBare_Gold", channel = "gold", size = { 0.474, 0.3964, 0.441 }, offset = { -0.5087, 0.609, -0.24 } },
 							},
 						},
 					},

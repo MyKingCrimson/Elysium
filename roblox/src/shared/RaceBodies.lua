@@ -43,7 +43,7 @@ RaceBodies.CFG = {
 	-- what setCovered can cover: forearms, slots hidden by some armour only (tusks: masks over the mouth; ruff:
 	-- collars and shoulder caps), Tail (changes its pose)
 	-- and Torso (a chest piece: the body under it takes the shape armour is fitted to)
-	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap", "OpenCrown" },
+	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap", "OpenCrown", "Graft" },
 	-- slots that stay in sight although the helmet hides the hair, and the cover key that says so:
 	-- OpenCap = the ears are free, OpenCrown = nothing stands where the horns grow
 	ShowUnderOpenCap = { Ears = "OpenCap", Horns = "OpenCrown", Growth = "OpenCrown", Graft = "OpenCrown" },
@@ -545,6 +545,7 @@ for _, r in DATA.Races :: any do
 	for _, slot in r.slots or {} do
 		for _, shape in slot.shapes do
 			for i, hung in shape.covered or {} do
+				if hung.name == shape.meshes[i].name then continue end -- this channel looks the same in both
 				OTHER_POSE[shape.meshes[i].name] = { slot = slot, mesh = hung, covered = true }
 				OTHER_POSE[hung.name] = { slot = slot, mesh = shape.meshes[i], covered = false }
 			end
@@ -634,7 +635,7 @@ end
 -- open). Race parts on covered forearms hide, Tusks and Ruff hide those slots. Tail = a cape or coat skirt hangs over it: a tail with a second pose
 -- changes to it, as a new part in the same slot. OpenCap = the helmet leaves the ears free, OpenCrown the
 -- horns. Call it after
--- ElysiumHeadCovered is set.
+-- ElysiumHeadCovered is set. Graft = a brow band or brim lies over the antler's temple brace: its lower end goes.
 function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
 	for _, name in ipairs(CFG.CoverKeys) do
 		char:SetAttribute(CFG.CoveredAttr .. name, covered[name] == true)
@@ -666,8 +667,12 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	for i, slot in ipairs(r.slots) do
 		local shape = slot.shapes[l.parts[i]]
 		local hung = shape and shape.covered and char:GetAttribute(CFG.CoveredAttr .. slot.slot) == true
-		for _, m in ipairs(shape and (if hung then shape.covered else shape.meshes) or {}) do
+		for j, m in ipairs(shape and (if hung then shape.covered else shape.meshes) or {}) do
 			local t = template(m.name)
+			if hung and not t then -- the second pose is not in the place yet
+				m = shape.meshes[j]
+				t = template(m.name)
+			end
 			if t then racePart(char, slot, m, t, channelColor(r, l, skin, m.channel), holder) end
 		end
 	end
