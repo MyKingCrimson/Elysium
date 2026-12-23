@@ -18,7 +18,7 @@ local function isCovered(char: Model, p: Instance): boolean
 [==[
 	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap" },
 	-- OpenCap = the helmet is an open cap: these slots stay in sight although it hides the hair
-	ShowUnderOpenCap = { Ears = true },
+	ShowUnderOpenCap = { Ears = true, Horns = true },
 ]==] },
 	{ [==[
 	if p:GetAttribute("HideUnderHelm") == true and char:GetAttribute(CFG.HeadCoveredAttr) == true then return true end

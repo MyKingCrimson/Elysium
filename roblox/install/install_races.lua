@@ -632,7 +632,7 @@ RaceBodies.CFG = {
 	-- and Torso (a chest piece: the body under it takes the shape armour is fitted to)
 	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap" },
 	-- OpenCap = the helmet is an open cap: these slots stay in sight although it hides the hair
-	ShowUnderOpenCap = { Ears = true },
+	ShowUnderOpenCap = { Ears = true, Horns = true },
 	HideWhenCovered = { Tusks = true, Ruff = true },
 	ClothColliderSlots = { Tail = true },
 	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);
