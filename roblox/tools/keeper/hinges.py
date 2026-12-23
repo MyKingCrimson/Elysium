@@ -12,7 +12,8 @@ creature = importlib.import_module(os.environ.get("CREATURE", "field_keeper"))
 from test_plates import turn
 rig = json.load(open(args[0]))
 todo = [(creature.SKIN, creature.STIFF_ROWS, creature.plate_name)]
-if hasattr(creature, "BROW"): todo.append((creature.BROW, 1, creature.keel_name))  # the plates on the Stooper's head
+if hasattr(creature, "BROW"): todo.append((creature.BROW, 1, getattr(creature, "keel_name", None) or creature.stooper.keel_name))  # the plates on the head of the Stooper, or on the same head worn by another
+if hasattr(creature, "curl_name"): todo.append((creature.CURL, 1, creature.curl_name))  # the Cradle's unborn
 for skin, i, a, b, named in [(k, i, a, b, f(i, a, b)) for k, first, f in todo for i, a, b in k.plates if i >= first]:
     if named not in rig["parts"]: continue
     x = (a + b) / 2

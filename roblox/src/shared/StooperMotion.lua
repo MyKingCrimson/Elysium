@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how the Stooper moves: feeding on its three sleepers, letting them go, walking, its two arm attacks. Maths only.
--- Dependencies: MotionMath, StooperFalls (how a sleeper goes down), StooperArms (how a gripping arm becomes a weapon).
+-- Dependencies: MotionMath, BoneRig, StooperFalls (how a sleeper goes down), StooperArms (how a gripping arm becomes a weapon).
 -- Public: StooperMotion.new(parts) -> state; StooperMotion.update(state, dt, input) -> pose, sleepers; StooperMotion.Moves, ReleaseSeconds; lay(sleeper, name, free, breath).
 --
 -- parts: name -> { parent, pivot, centre, hinge? }, in studs from the middle sleeper's HumanoidRootPart, at rest (= feeding).
@@ -11,6 +11,7 @@
 -- What stays where it is, whatever the body does: feet on the floor, the head on the head it holds, a pad on the brow of each other one.
 -- Letting go is one line of time for each sleeper (CFG.Go), laid down first and only then left; backward, it takes the sleeper up again.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
 local ARMED = require(script.Parent:WaitForChild("StooperArms")) :: any
 local FALLS = require(script.Parent:WaitForChild("StooperFalls")) :: any
 
@@ -93,7 +94,7 @@ StooperMotion.ReleaseSeconds = 10
 
 local rad, sin, pi = math.rad, math.sin, math.pi
 local opened = { 0, 0, 0 } -- how far each ring of folds is open, this frame
-local STILL, DOWN, STAY = Vector3.new(), Vector3.new(0, -1, 0), CFrame.new()
+local STILL, DOWN, STAY = Vector3.new(), Vector3.new(0, -1, 0), RIG.Stay
 local SEEN = { Studs = 5e-4, Degrees = 0.02 } -- skin and plates keep the turn they have until it differs by this much: nobody sees less
 local ROWS = 8 -- rows of swelling skin: 5 in the neck, 3 in the body
 local SIDES = { "Left", "Right" }
@@ -131,17 +132,13 @@ function StooperMotion.new(parts: { [string]: Part }): State
 		free = { Middle = 0, Right = 0, Left = 0 }, form = { Right = 0, Left = 0 }, shut = { Right = 0, Left = 0 }, shown = { Right = 0, Left = 0 }, slides = {}, leaving = 0, back = 0, stride = 0, strike = nil, rows = {},
 		pearl = 0, pearlAt = Vector3.new(), dark = 0, fade = 0, offsets = {}, seated = {}, felt = table.create(ROWS, 0), tail = {},
 	}
+	for key, value in RIG.new(parts) do (state :: any)[key] = value end -- a state is a rig with more in it
 	local middle: { [string]: Vector3 }, count: { [string]: number } = {}, {}
 	local function gather(key: string, at: Vector3)
 		middle[key] = (middle[key] or Vector3.new()) + at
 		count[key] = (count[key] or 0) + 1
 	end
 	for name, part in parts do
-		state.pose[name] = CFrame.new()
-		if part.parent then
-			state.offsets[name] = part.pivot - parts[part.parent].pivot
-			state.seated[name] = CFrame.new(state.offsets[name])
-		end
 		local row = string.match(name, "^Swell(%d)[LR]")
 		if row then gather("Swell" .. row, part.pivot) end
 		local ring = string.match(name, "^Knead(%d)")
@@ -185,59 +182,7 @@ function StooperMotion.new(parts: { [string]: Part }): State
 	return state
 end
 
-local function soft(state: State, name: string, goal: number, speed: number, dt: number): number
-	local s = state.springs[name]
-	if not s then
-		s = { x = goal, v = 0 }
-		state.springs[name] = s
-	end
-	if math.abs(s.x - goal) < 1e-4 and math.abs(s.v) < 1e-3 then -- it is there: what only it moves need not be worked out
-		s.x, s.v = goal, 0
-		return goal
-	end
-	return MM.follow(s, goal, speed, dt)
-end
-
--- The same, but it swings past and comes back (damp below 1): what hangs or drags behind.
-local function swung(state: State, name: string, goal: number, speed: number, damp: number, dt: number): number
-	local s = state.springs[name]
-	if not s then
-		s = { x = goal, v = 0 }
-		state.springs[name] = s
-	end
-	for _ = 1, if dt > 0.03 then 3 else 1 do
-		local h = if dt > 0.03 then dt / 3 else dt
-		s.v += (speed * speed * (goal - s.x) - 2 * damp * speed * s.v) * h
-		s.x += s.v * h
-	end
-	return s.x
-end
-
--- No more than `most` either way, and softly: near it, it only comes closer.
-local function bounded(x: number, most: number): number
-	return x / math.sqrt(1 + (x / most) ^ 2)
-end
-
--- Puts a bone where its parent carries it, turned by `turn` (its own Transform), and keeps where that is.
-local function place(state: State, name: string, turn: CFrame)
-	local part = state.parts[name]
-	if not part then return end
-	local up = part.parent
-	local base = if up then state.world[up] * state.seated[name] else CFrame.new(part.pivot)
-	state.pose[name] = turn
-	state.world[name] = if turn == STAY then base else base * turn
-end
-
--- The same for a bone that carries nothing (skin, folds, plates, tips): nobody asks where it is, and there are over a hundred.
-local function tilt(state: State, name: string, turn: CFrame)
-	if state.parts[name] then state.pose[name] = turn end
-end
-
--- The same, but `turn` is how it must stand in the axes of the root.
-local function stand(state: State, name: string, turn: CFrame)
-	local up = (state.parts[name] :: Part).parent :: string
-	place(state, name, state.world[up]:ToObjectSpace(turn).Rotation)
-end
+local place, tilt, stand, soft, swung, bounded = RIG.place, RIG.tilt, RIG.stand, RIG.soft, RIG.swung, RIG.bounded
 
 -- `knee` turns the side it bends to; it only matters where the limb is nearly straight along it.
 -- `give`, 0 to 1: how far the end may stay short of its place, so the limb straightens softly and never snaps tight.
@@ -507,6 +452,11 @@ local function headGone(name: string, free: number): Vector3
 	local h = along(FALLS[name].Head, free, 0.001)
 	return FACING[name] * Vector3.new(h[1], h[2], h[3])
 end
+-- The same in the sleeper's own axes, for others that lay theirs down.
+function StooperMotion.headGone(name: string, free: number): Vector3
+	return FACING[name]:Inverse() * headGone(name, free)
+end
+StooperMotion.LayTimes = CFG.Go
 
 local THIGH, SHIN = 0.82, 0.93 -- studs, an R15 body: hip to knee, knee to ankle
 

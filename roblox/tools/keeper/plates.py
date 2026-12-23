@@ -13,7 +13,9 @@ sys.argv = [sys.argv[0], os.environ.get("CREATURE", "field_keeper")]  # test_pla
 from test_plates import LIMIT, Body, creature
 
 D = json.load(open(args[0]))
-F = np.array(D["frames"], dtype=np.float32)[:, 15 * 7 * D.get("men", 1):-3].reshape(len(D["frames"]), -1, 7)
+if D.get("groups"): D.update({k: D["groups"][0][k] for k in ("names", "pivots")})  # several models in one scene: the first is the creature
+_first = 15 * 7 * D.get("men", 1)
+F = np.array([f[_first:_first + 7 * len(D["names"])] for f in D["frames"]], dtype=np.float32).reshape(len(D["frames"]), -1, 7)
 PLATES = [creature.plate_name(*p) for p in creature.SKIN.plates]
 
 
