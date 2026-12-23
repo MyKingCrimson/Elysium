@@ -5,7 +5,7 @@ Light = a scout's jerkin with one plate over the heart, the head nearly free: ev
 collar of the metal's plates, its sign on the girdle, and a headpiece with the tallest outline of the four. No headpiece repeats another.
 Dependencies: armour_cuts.py (the smith of each metal: tones, surfaces, signs), the lady modules, plate.py.
 Public API: BUILDERS, DRAPES, HAIR, EARS_ONLY, EARS_HIDDEN, HINGES, ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY (read by build.py and pack.py).
-Space: as armour_smith.py. Set names: <Metal>LadyMed, <Metal>LadyDex, <Metal>LadyArcane.
+Space: as armour_smith.py. Set names: <Metal>MedLady, <Metal>DexLady, <Metal>ArcaneLady (the game adds Lady to the name of his set).
 """
 from __future__ import annotations
 
@@ -218,7 +218,7 @@ def dex_greave(m):
 
 
 # ------------------------------------------------------------------------------------- the eleven light heads
-def thread_round(tone, z=0.27, r=0.026, name="Thread", off=0.022):
+def thread_round(tone, z=0.27, r=0.026, name="Thread", off=-0.022):
     """A thin twisted wire lying round the hair."""
     return roll(name, [tuple(skin(t, z, off)) for t in np.linspace(-180, 180, 33)], r, tone, us=41, sides=5, relief=lambda c: 0.006 * np.sin(c.u * 6.28 + c.y * 60))
 
@@ -687,11 +687,11 @@ def pattern(cut, m):
 
 
 CUT_NAMES = ("Med", "Dex", "Arcane")
-BUILDERS = {f"{metal}Lady{cut}": {piece: M.woven(build) for piece, build in pattern(cut, smith).items()} for metal, smith in SMITHS.items() for cut in CUT_NAMES}
-DRAPES = {f"{metal}Lady{cut}": [(f"{metal}Lady{cut}Skirt", "#FFFFFF")] for metal in SMITHS for cut in CUT_NAMES}
-CLOSED = ("IronLadyDex", "PlatinumLadyDex", "ColdIronLadyArcane", "AdamantineLadyArcane")  # a hat or hood: only the hair below its edge shows
-HAIR = {name: W.HAIR.get(name[:-3], "all") if name.endswith("Med") else "cap" if name in CLOSED else "all" for name in BUILDERS}
-EARS_HIDDEN = tuple(name for name in BUILDERS if name in ("ColdIronLadyArcane", "ColdIronLadyDex") or (name.endswith("Med") and name[:-3] in W.EARS_HIDDEN))
+BUILDERS = {f"{metal}{cut}Lady": {piece: M.woven(build) for piece, build in pattern(cut, smith).items()} for metal, smith in SMITHS.items() for cut in CUT_NAMES}
+DRAPES = {f"{metal}{cut}Lady": [(f"{metal}{cut}LadySkirt", "#FFFFFF")] for metal in SMITHS for cut in CUT_NAMES}
+CLOSED = ("IronDexLady", "PlatinumDexLady", "ColdIronArcaneLady", "AdamantineArcaneLady")  # a hat or hood: only the hair below its edge shows
+HAIR = {f"{metal}{cut}Lady": W.HAIR.get(f"{metal}Lady", "all") if cut == "Med" else "cap" if f"{metal}{cut}Lady" in CLOSED else "all" for metal in SMITHS for cut in CUT_NAMES}
+EARS_HIDDEN = ("ColdIronArcaneLady", "ColdIronDexLady", *(f"{metal}MedLady" for metal in SMITHS if f"{metal}Lady" in W.EARS_HIDDEN))
 EARS_ONLY = tuple(name for name in BUILDERS if name not in EARS_HIDDEN)
 HINGES = {}
 _T = S.tables(BUILDERS)

@@ -179,9 +179,9 @@ def gown(cut: str, look: dict) -> tuple[Panel, ...]:
 
 for _metal, (_look, _dye, _thread, _folds, _cut) in METAL_LOOKS.items():
     _own = dict(look=_look, dye=_dye, thread=_thread, folds=_folds, depth=0.035)
-    PANELS[f"{_metal}LadyMedSkirt"] = Cloth(4, (*pair(lo=4, hi=88, left=0.96, right=1.04, grow=1.16, flare=0.28, cols=3, **_own), *pair(lo=91, hi=179, left=1.06, right=1.14, grow=1.18, flare=0.32, cols=3, **_own)))  # a coat's skirt to the knee, four panels
-    PANELS[f"{_metal}LadyDexSkirt"] = Cloth(4, (*pair(lo=38, hi=112, left=0.52, right=0.92, grow=1.08, flare=0.24, cols=3, **_own), *pair(lo=116, hi=179, left=1.10, right=1.30, grow=1.06, flare=0.30, cols=3, **_own)))  # two short tails, the thighs free
-    PANELS[f"{_metal}LadyArcaneSkirt"] = Cloth(7, gown(_cut, _own))
+    PANELS[f"{_metal}MedLadySkirt"] = Cloth(4, (*pair(lo=4, hi=88, left=0.96, right=1.04, grow=1.16, flare=0.28, cols=3, **_own), *pair(lo=91, hi=179, left=1.06, right=1.14, grow=1.18, flare=0.32, cols=3, **_own)))  # a coat's skirt to the knee, four panels
+    PANELS[f"{_metal}DexLadySkirt"] = Cloth(4, (*pair(lo=38, hi=112, left=0.52, right=0.92, grow=1.08, flare=0.24, cols=3, **_own), *pair(lo=116, hi=179, left=1.10, right=1.30, grow=1.06, flare=0.30, cols=3, **_own)))  # two short tails, the thighs free
+    PANELS[f"{_metal}ArcaneLadySkirt"] = Cloth(7, gown(_cut, _own))
 
 
 @dataclass(frozen=True)
