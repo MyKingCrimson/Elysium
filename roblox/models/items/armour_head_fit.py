@@ -31,7 +31,8 @@ class Fit:
     height: float  # how much of its height over the brow the piece keeps
     near: float = 0.85  # how much a thing keeps of its distance to the shell: plates and trims
     far: float = 0.82  # the same past THICK: wings, brims, hanging things
-    loose: tuple = ()  # names (without numbers) of what does not belong to the shell when it is measured
+    chin: tuple = (-0.74, -0.50)  # between these heights the piece goes back to where it was drawn, to clear neck and shoulders
+    wide: tuple = ()  # names (without numbers) that keep the usual far: horns on a helm whose neck guard is drawn in more
 
 
 THICK = 0.08
@@ -40,18 +41,18 @@ OPEN = Fit(0.695, 0.695, 0.672, 0.90)
 
 FITS = {
     # metals
-    "SteelLady": CLOSED, "MithralLady": replace(OPEN, near=0.65), "AdamantineLady": replace(CLOSED, side=0.640, far=0.10, near=0.60), "CrimsonSteelLady": OPEN, "ObsidianLady": replace(CLOSED, height=0.70), "ObsidianLadyTusks": replace(CLOSED, height=0.70),
-    "GoldLady": OPEN, "PlatinumLady": CLOSED, "SilverLady": replace(CLOSED, height=0.65, near=0.60), "ColdIronLady": replace(CLOSED, height=0.58, far=0.50, near=0.55), "IronLady": replace(CLOSED, height=0.74, far=0.60, near=0.60), "CopperLady": replace(CLOSED, far=0.45, near=0.60),
+    "SteelLady": CLOSED, "MithralLady": replace(OPEN, near=0.65), "AdamantineLady": replace(CLOSED, side=0.640, far=0.10, near=0.60, chin=(-1.10, -0.74)), "CrimsonSteelLady": OPEN, "ObsidianLady": replace(CLOSED, height=0.70), "ObsidianLadyTusks": replace(CLOSED, height=0.70),
+    "GoldLady": OPEN, "PlatinumLady": replace(CLOSED, side=0.672, front=0.705, back=0.650, near=0.70), "SilverLady": replace(CLOSED, height=0.65, near=0.60), "ColdIronLady": replace(CLOSED, height=0.58, far=0.50, near=0.55), "IronLady": replace(CLOSED, side=0.662, front=0.705, height=0.74, far=0.60, near=0.60), "CopperLady": replace(CLOSED, far=0.45, near=0.60),
     # road
-    "WayfarerLady": replace(CLOSED, height=0.77), "WardenLady": replace(CLOSED, height=0.73, far=0.12, near=0.60), "VanguardLady": replace(CLOSED, height=0.72, far=0.60, back=0.60), "WarlordLady": replace(CLOSED, far=0.20, near=0.65),
+    "WayfarerLady": replace(CLOSED, height=0.77), "WardenLady": replace(CLOSED, height=0.73, far=0.12, near=0.60), "VanguardLady": replace(CLOSED, height=0.72, far=0.60, back=0.60), "WarlordLady": replace(CLOSED, wide=("Horn", "HornCollar", "Horsetail"), far=0.20, near=0.65),
     # hunting
-    "HareLady": CLOSED, "DeerLady": replace(CLOSED, height=0.75, near=0.50, far=0.25), "BoarLady": CLOSED, "BearLady": replace(CLOSED, height=0.64, near=0.45, far=0.12), "MoonmarkedLady": CLOSED,
+    "HareLady": CLOSED, "DeerLady": replace(CLOSED, wide=("Tail", "Beam", "Prong", "Pin"), height=0.75, near=0.50, far=0.25), "BoarLady": CLOSED, "BearLady": replace(CLOSED, height=0.64, near=0.45, far=0.16, chin=(-2.60, -0.35)), "MoonmarkedLady": CLOSED,
     # lore
-    "UrukLady": OPEN, "ThaneLady": CLOSED, "MournerLady": CLOSED, "LedgerLady": replace(CLOSED, height=0.68, near=0.70, far=0.70),
+    "UrukLady": OPEN, "ThaneLady": CLOSED, "MournerLady": replace(CLOSED, side=0.660, near=0.60), "LedgerLady": replace(CLOSED, height=0.68, far=0.70, near=0.55),
     "TideLady": OPEN, "FirstFlameLady": OPEN, "BornBetweenLady": OPEN, "NoctyrLady": OPEN,
-    "NailwardenLady": OPEN, "OdinUnitLady": replace(CLOSED, far=0.25), "CoachmanLady": replace(CLOSED, height=0.63, near=0.65), "UnnamedKingLady": OPEN, "WyrmscaleLady": CLOSED,
-    "WallPaladinLady": replace(CLOSED, height=0.77), "InquisitorLady": OPEN, "ViaticLady": CLOSED, "LeviathanLady": replace(CLOSED, far=0.55), "StormWallLady": replace(CLOSED, height=0.64, near=0.70, far=0.10), "AstorreLady": OPEN,
-    "FellLegionLady": OPEN, "VessinaLady": OPEN, "ArrendellLady": OPEN, "AesirLady": replace(CLOSED, height=0.77), "GladiatorLady": replace(CLOSED, height=0.77),
+    "NailwardenLady": OPEN, "OdinUnitLady": replace(CLOSED, far=0.25, near=0.55), "CoachmanLady": replace(CLOSED, height=0.63, near=0.65), "UnnamedKingLady": OPEN, "WyrmscaleLady": replace(CLOSED, near=0.65),
+    "WallPaladinLady": replace(CLOSED, height=0.77, near=0.68), "InquisitorLady": OPEN, "ViaticLady": CLOSED, "LeviathanLady": replace(CLOSED, far=0.55, near=0.60), "StormWallLady": replace(CLOSED, height=0.64, far=0.10, near=0.50, chin=(-1.20, -0.35)), "AstorreLady": OPEN,
+    "FellLegionLady": OPEN, "VessinaLady": replace(OPEN, side=0.735, back=0.702, near=1.0, far=0.98), "ArrendellLady": OPEN, "AesirLady": replace(CLOSED, height=0.77, near=0.68), "GladiatorLady": replace(CLOSED, height=0.77),
 }
 
 
@@ -77,16 +78,20 @@ def _move(q, f: Fit):
     wall = np.where(r > old, outside, under)  # the upright side of the head keeps its skull, only what lies over it moves
     dome = np.where(r > old, outside, r * new / old)  # over the brow the crown comes in as a whole
     k = smooth(0.25, 0.50, z)
-    k = smooth(-0.74, -0.50, z) * (wall * (1 - k) + dome * k - r) + r  # nothing below the chin moves
+    k = smooth(*f.chin, z) * (wall * (1 - k) + dome * k - r) + r  # nothing below the chin moves
     high = np.clip((z - 0.25) / 0.20, 0, 1)
     drop = (1 - f.height) * np.where(z < 0.45, 0.10 * high**2, z - 0.35)
     return np.stack([k * np.sin(theta), MIDDLE - k * np.cos(theta), z - drop], -1)
 
 
+def _for(part, f: Fit) -> Fit:
+    return replace(f, far=CLOSED.far) if re.sub(r"[-\d.]+$", "", part.name) in f.wide else f
+
+
 def _built(build, f):
     parts = _list([build()])
     for part in parts:
-        part.moves.append(functools.partial(_move, f=f))
+        part.moves.append(functools.partial(_move, f=_for(part, f)))
     return parts
 
 
@@ -102,7 +107,7 @@ def measure(parts, fit=None, loose=("Brim", "Cone", "Sun", "Veil", "Tail", "Fall
     for part in _list(parts):
         q = part.at(u, v).reshape(-1, 3)
         if fit is not None:
-            q = _move(q, fit)
+            q = _move(q, _for(part, fit))
         q = q[q[:, 2] > -0.45]
         if re.sub(r"[-\d.]+$", "", part.name) in loose or not len(q):
             continue

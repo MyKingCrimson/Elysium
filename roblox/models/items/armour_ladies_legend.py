@@ -330,6 +330,7 @@ def mourner_helm():
         c.hem, c.thread = smooth(0.078, 0.070, d), smooth(0.012, 0.007, np.abs((along / 0.085 + d * 5) % 1 - 0.5) * 0.085) * smooth(0.030, 0.036, d) * smooth(0.098, 0.090, d)
         return 0.012 * c.hem + 0.010 * c.thread
     parts = [K.surface("Veil", fall, 49, [0, 0.12, 0.24, 0.36, 0.48, 0.61, 0.74, 0.87, 1], VEIL, thick=0.014, rims="blr", back=True, flip=True, relief=lambda c: sewn(c) + 0.006 * noise(c.x, c.y, 3, 4), layers=lambda c, h: [(0.28 * c.hem, ASH), (0.9 * c.thread, COAL)])]
+    parts.append(limb("Under", [(0.22, 0.735, 0.704), (0.42, 0.728, 0.712), (0.55, 0.640, 0.700), (0.64, 0.490, 0.570), (0.70, 0.260, 0.320), (0.725, 0.004, 0.004)], (-84, 84), 2.2, us=13, vs=6, tone=replace(H.leather("#2A2628"), rough=0.9), at=SNUG, rims="", relief=lambda c: 0.010 * np.sin(c.u * 2 * math.pi * 26)))  # a close linen cap, all her hair gathered under it
     # the crown: three thin branches twisted together, short twigs standing out of them all the way round, no two alike
     rough = lambda c: 0.010 * np.sin(c.y * 40 + 3 * np.sin(c.u * 2 * math.pi)) + 0.008 * noise(c.x, c.y, 8, 3)
     around = lambda t, z, off: W.skin(t, z, 0.020 + off)  # pressed on the forehead in front, on the veil behind
@@ -542,7 +543,7 @@ BUILDERS = {
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"UrukLady": [("FleeceSkirt", "#FFFFFF")], "ThaneLady": [("GrudgeSkirt", "#FFFFFF"), ("MendedCloak", "#FFFFFF")], "MournerLady": [("AshRobe", "#FFFFFF"), ("LeafCloak", "#FFFFFF")], "LedgerLady": [("HourCoat", "#FFFFFF")]}
-HAIR = {"UrukLady": "all", "ThaneLady": "cap", "MournerLady": "cap", "LedgerLady": "deep"}
+HAIR = {"UrukLady": "all", "ThaneLady": "cap", "MournerLady": "deep", "LedgerLady": "deep"}
 EARS_HIDDEN = ("ThaneLady", "MournerLady", "LedgerLady")
 EARS_ONLY = ("UrukLady",)
 HINGES = {}

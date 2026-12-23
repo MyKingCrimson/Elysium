@@ -199,8 +199,8 @@ def coldiron_helm():
     parts.append(R.fur("Fur", [(0.18, 0.735, 0.680), (0.21, 0.775, 0.700), (0.34, 0.810, 0.715), (0.50, 0.810, 0.715), (0.60, 0.770, 0.690), (0.66, 0.620, 0.580)], 5, 0.05, n=2.3, at=SNUG, bulge=lambda th, z: -0.030 * smooth(62, 44, near(th, 0)) * smooth(0.22, 0.32, z)))
     for s in (-1, 1):
         flap = lambda name, out, tall, half, tone, **kw: limb(name, [(0.26, 0.760 + out, 0.710 + out), (0.0, 0.770 + out, 0.718 + out), (-0.30, 0.780 + out, 0.725 + out), (-0.30 - tall, 0.800 + out, 0.745 + out)], (s * 97 - half, s * 97 + half), 2.3, tone=tone, at=SNUG, back=True, rims="btlr", sides=lambda v: half * 0.62 * smooth(0.62, 1.0, v) ** 1.5, **kw)
-        parts.append(flap(f"Flap{s}", 0.0, 0.30, 36, SNOW, us=7, vs=[0, 0.25, 0.5, 0.75, 0.9, 1], thick=0.09, **R.SOFT))
-        parts.append(L.I.cut(flap(f"Cheek{s}", 0.085, 0.19, 25, COLD, us=3, vs=[0, 0.45, 0.8, 1], thick=0.04, relief=lambda c: border(c, 0.03, 0.02, 0.012)[0], layers=lambda c, h: [(0.95 * R.fern(c.x, c.y, (0, 0.08), (0, 0.60), 0.6), R.FROST)])))
+        parts.append(flap(f"Flap{s}", 0.0, 0.30, 36, SNOW, us=7, vs=[0, 0.25, 0.5, 0.75, 0.9, 1], thick=0.06, flip=True, **R.SOFT))
+        parts.append(L.I.cut(flap(f"Cheek{s}", 0.085, 0.19, 25, COLD, us=3, vs=[0, 0.45, 0.8, 1], thick=0.04, flip=True, relief=lambda c: border(c, 0.03, 0.02, 0.012)[0], layers=lambda c, h: [(0.95 * R.fern(c.x, c.y, (0, 0.08), (0, 0.60), 0.6), R.FROST)])))
 
     def goggles(c):
         a = np.abs(c.x)
