@@ -39,6 +39,8 @@ class Panel:
     thread: str = "#C8B48C"
     folds: int = 0
     depth: float = 0.05
+    pleats: int = 0  # pressed box pleats, sewn flat for the first STITCHED of the length; use instead of folds
+    quilt: bool = False
 
 
 @dataclass(frozen=True)
@@ -52,6 +54,12 @@ def pair(**kw):
     """A panel on the left and the same one on the right."""
     lo, hi, left, right = (kw.pop(k) for k in ("lo", "hi", "left", "right"))
     return Panel(lo, hi, left, right, **kw), Panel(360 - hi, 360 - lo, right, left, **kw)
+
+
+def lapped(over=0.13, **kw):
+    """A pair whose left panel lies over the right one behind, clear of its pleats."""
+    left, right = pair(**kw)
+    return replace(left, out=left.out + over), right
 
 
 GREEN, OCHRE = "#5E8068", "#B98A48"
@@ -86,6 +94,12 @@ PANELS = {
     "FawnTunic": Cloth(6, (Panel(-86, 86, 1.18, 1.18, grow=1.16, flare=0.30, cols=5, tip=0.10, look="fringe", dye="#A0713F", thread="#F0E0C4", folds=3, depth=0.03), Panel(90, 270, 1.26, 1.26, grow=1.18, flare=0.34, cols=5, tip=0.14, look="fringe", dye="#A0713F", thread="#F0E0C4", folds=3, depth=0.03))),
     # her Boar: the short skirts of a double-breasted jacket
     "BeaterJacket": Cloth(4, (*pair(lo=8, hi=92, left=0.46, right=0.56, grow=1.14, flare=0.26, look="hide", dye="#5E2722", thread="#C8A078"), *pair(lo=94, hi=179, left=0.58, right=0.66, grow=1.16, flare=0.28, look="hide", dye="#5E2722", thread="#C8A078"))),
+    # his hunting coats: the outline of the old split skirts (open in front, two tails behind), now sewn in real pleats with a hem of their own
+    "HareCoat": Cloth(4, lapped(lo=54, hi=179, left=1.46, right=1.46, grow=1.32, flare=0.46, cols=4, look="furred", dye="#8A7450", thread="#EDE4D0", pleats=5, quilt=True)),
+    "DeerCoat": Cloth(4, lapped(lo=40, hi=179, left=1.46, right=1.46, grow=1.32, flare=0.46, cols=4, look="fringe", dye="#A07850", thread="#F0E0C4", pleats=5)),
+    "BoarCoat": Cloth(5, lapped(lo=40, hi=179, left=1.74, right=1.74, grow=1.36, flare=0.54, cols=4, look="bound", dye="#6A2A26", thread="#D8BC94", pleats=5)),
+    "BearCoat": Cloth(5, lapped(lo=40, hi=179, left=1.74, right=1.74, grow=1.36, flare=0.54, cols=4, look="claws", dye="#35564E", thread="#B99A6E", pleats=5)),
+    "MoonCoat": Cloth(6, lapped(lo=40, hi=179, left=1.76, right=1.76, grow=1.36, flare=0.54, cols=4, look="moons", dye="#66748A", thread="#D2DAE6", pleats=5)),
     # her Bear: a slim coat of green felt to the ankle, a row of claws over the hem
     "ClawCoat": Cloth(7, (*pair(lo=6, hi=90, left=1.72, right=1.74, grow=1.04, flare=0.16, look="claws", dye="#2F5048", thread="#B99A6E"), *pair(lo=92, hi=179, left=1.74, right=1.76, grow=1.04, flare=0.20, look="claws", dye="#2F5048", thread="#B99A6E"))),
     # her Moonmarked: open in front, the hem one long crescent from the hip to the calf, the month along it in tin
@@ -123,9 +137,20 @@ def point(ring: Ring, cloth: Cloth, p: Panel, a: float, t: float):
     s = (lo + hi) / 2 + a * (hi - lo) / 2 * (1 + (p.grow - 1) * t)
     long = p.left + (p.right - p.left) * (a + 1) / 2 + p.tip * (1 - abs(a))
     fold = p.depth * abs(math.sin((a + 1) / 2 * math.pi * p.folds)) * min(1.0, 2.2 * t) if p.folds else 0.0
-    x, y = ring.at(s, p.out * min(1.0, t * 5) + p.flare * t ** 1.1 * long / max(p.left, p.right) + fold)
+    if p.pleats:
+        fold = 0.11 * float(pressed(p, a, t))
+    x, y = ring.at(s, p.out * (min(1.0, max(0.0, t - 0.12) * 4) if p.pleats else min(1.0, t * 5)) + p.flare * t ** 1.1 * long / max(p.left, p.right) + fold)
     snug = 1 - 0.09 * max(0.0, 1 - t / 0.22)  # drawn in under the belt
     return float(x) * snug, float(y) * snug, cloth.lift - long * t
+
+
+STITCHED = 0.32  # share of the length over which a pleat is sewn down
+
+
+def pressed(p: Panel, a, t):
+    """How far a pleat stands open at (a, t), 0..1: a flat top between two narrow valleys, closed where it is sewn down."""
+    q = np.abs(((a + 1) / 2 * p.pleats) % 1 - 0.5) * 2  # 1 in the valley
+    return np.clip((1 - q) / 0.34, 0, 1) * np.clip((t - STITCHED * 0.6) / 0.35, 0, 1)
 
 
 def rings():
@@ -169,7 +194,7 @@ def sheet(kind: str) -> dict:
         seams.append(start)
         for r in range(rows):
             grid[r] += [at(2 * c / (n - 1) - 1, r / (rows - 1)) for c in range(n)]
-        first, across = len(verts), ACROSS * (n - 1) * (2 if p.folds > 4 else 1)
+        first, across = len(verts), p.pleats * 6 if p.pleats else ACROSS * (n - 1) * (2 if p.folds > 4 else 1)
         for i in range(DOWN + 1):
             t = i / DOWN
             r = min(int(t * (rows - 1)), rows - 2)
@@ -377,6 +402,22 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.clip(0.34 * np.clip((best - 0.3) / 0.6, 0, 1) + 0.25 * (strand - 0.4) - 0.45 * np.clip((0.22 - np.abs(x)) / 0.16, 0, 1), 0, 0.7)  # darker along the spine
     elif p.look == "scarf":
         ink = np.maximum.reduce([band((foot - 0.16) % 0.62, 0.05, 0.022) * (foot < 1.6), 0.8 * band((foot - 0.16) % 0.62, 0.13, 0.010) * (foot < 1.6), band(side, 0.03, 0.012), np.where(foot < 0.12, (np.abs((x / 0.05) % 1 - 0.5) < 0.28) * 1.0, 0)])
+    elif p.look == "bound":  # a broad strip of darker hide round every edge, sewn on with two rows of pale thread
+        strip = np.minimum(foot / 0.15, side / 0.10)
+        field = np.where(strip < 1, 0.62, 1.0) * np.where(np.abs(strip - 1) < 0.07, 0.5, 1)
+        run = np.where(foot / 0.15 < side / 0.10, x, y)
+        ink = 0.85 * np.maximum(band(strip, 0.78, 0.055), band(strip, 1.22, 0.055)) * (np.abs(run / 0.06 % 1 - 0.5) < 0.32)
+    if p.quilt:
+        rows_ = np.minimum(np.abs(((x + y) / 0.30 + 0.5) % 1 - 0.5), np.abs(((x - y) / 0.30 + 0.5) % 1 - 0.5)) * 0.30
+        field = field * (0.70 + 0.38 * np.clip(rows_ / 0.05, 0, 1) ** 0.6)
+    if p.pleats:
+        t, broad = y / long, wide / p.pleats
+        gap = (0.5 - np.abs(((x / wide + 0.5) * p.pleats) % 1 - 0.5)) * broad  # studs from the nearest valley
+        inner = side > broad * 0.4
+        field = field * (1 - 0.65 * inner * np.clip((0.020 - gap) / 0.010, 0, 1)) * (1 - 0.30 * inner * np.clip(1 - gap / 0.10, 0, 1) * (t > STITCHED)) * (1 + 0.10 * np.clip(1 - np.abs(gap - 0.13) / 0.03, 0, 1) * (t > STITCHED))
+        sewn = band(gap, 0.040, 0.007) * (np.abs(y / 0.055 % 1 - 0.5) < 0.32) * (t < STITCHED)
+        tack = np.clip((0.055 - np.abs(gap) - np.abs(y - STITCHED * long)) / 0.008, 0, 1)  # an arrowhead of thread holds the end of the seam
+        ink = np.maximum(ink, inner * 0.8 * np.maximum(sewn, tack))
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]
     out = base + (rgb(p.thread) - base) * (0.92 * np.clip(ink, 0, 1))[..., None]
     out = out + (rgb("#E9C4BE") - out) * rose[..., None]

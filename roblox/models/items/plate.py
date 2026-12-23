@@ -471,8 +471,9 @@ def _paint(surf: Surf):
     blur = lambda f, r: gaussian_filter(f, (r * step[0], r * step[1]), mode="nearest")
     proud = (h - blur(h, 0.018)) / 0.0055
     broad = (h - blur(h, 0.06)) / 0.016
+    # noise in space where a piece closes on itself: unrolled, its two ends would meet in a hard line
     dome = float((run[-1] / max(run[-1].max(), 1e-6)).min()) < 0.4  # it narrows to a pole
-    cloud = (lambda k, seed: noise3(p, k, seed)) if dome else (lambda k, seed: noise(ctx.x, ctx.y, k, seed))
+    cloud = (lambda k, seed: noise3(p, k, seed)) if dome or surf.closed else (lambda k, seed: noise(ctx.x, ctx.y, k, seed))
     t = cloud(2.3, surf.seed) * 0.6 + cloud(6.1, surf.seed + 1) * 0.4
     grain = (noise(ctx.x * 1.5, ctx.y * 46, 1.0, surf.seed + 2) - 0.5) * smooth(0.35, 0.95, run[-1] / max(run[-1].max(), 1e-6))  # brushed the long way, polished out where a dome closes
     scuff = cloud(21, surf.seed + 4)
