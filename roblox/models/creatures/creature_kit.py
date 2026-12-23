@@ -1,8 +1,8 @@
 """Shared tools for building creatures: skins, plates and limbs as light meshes, and the bake of the fine ones onto them.
 
-Purpose: one place for what every creature of this kin is made of, so they look related. Used by field_keeper.py and stooper.py.
+Purpose: one place for what every creature of this kin is made of, so they look related. Used by every creature here.
 Dependencies: numpy, Pillow, bpy (only in make_object, paint_material and bake), ../items/game_light.py.
-Public API: Mesh, slab, tube, simplify, Limb, Course, crooked, fan_plate, roll_point, smooth_path, smooth_step, chain, rgb, mix, clouds, shell_paint, pearl_paint, make_object, bake,
+Public API: Mesh, slab, tube, simplify, Limb, Course, Pleats, ringed, crooked, fan_plate, roll_point, smooth_path, smooth_step, chain, rgb, mix, clouds, shell_paint, pearl_paint, make_object, bake,
 draw_all, build_skinned, pick, roblox_axes.
 """
 from __future__ import annotations
@@ -282,8 +282,8 @@ def fan_plate(m: Mesh, fine, centre, up, along, length, wide, at):
     slab(m, surface, 24 if fine else 3, 24 if fine else 3, .05, (length, wide * 2), at, up)
 
 
-def _apart(bpy, m: Mesh) -> tuple:
-    """The same surface with its patches moved apart, and the normals it had as a whole, one per face corner."""
+def _apart(bpy, m: Mesh, step=30.0) -> tuple:
+    """The same surface with its patches moved step studs apart, and the normals it had as a whole, one per face corner."""
     me = bpy.data.meshes.new("whole")
     me.from_pydata(m.v, [], m.f)
     normals = np.empty(len(m.v) * 3, np.float32)
@@ -296,7 +296,7 @@ def _apart(bpy, m: Mesh) -> tuple:
         for v in face:
             if (v, patch) not in place:
                 place[v, patch] = len(out.v)
-                out.v.append((m.v[v][0], m.v[v][1], m.v[v][2] + 30 * (patch + 1))), out.c.append(m.c[v]), out.r.append(m.r[v])
+                out.v.append((m.v[v][0], m.v[v][1], m.v[v][2] + step * (patch + 1))), out.c.append(m.c[v]), out.r.append(m.r[v])
         out.f.append(tuple(place[v, patch] for v in face))
     return out, [tuple(normals[v]) for face in m.f for v in face]
 
@@ -429,8 +429,9 @@ def smooth_step(a, b, x):
 class Course:
     """A smooth line with a frame that keeps one direction sideways."""
 
-    def __init__(self, points, per=40):
+    def __init__(self, points, per=40, side=X):
         self.p = smooth_path(points, per)
+        self.side = np.asarray(side, float)
         t = np.gradient(self.p, axis=0)
         self.t = t / np.linalg.norm(t, axis=1)[:, None]
 
@@ -440,7 +441,7 @@ class Course:
         k = min(int(i), len(self.p) - 2)
         d = self.t[k] + (self.t[k + 1] - self.t[k]) * (i - k)
         d = d / np.linalg.norm(d)
-        side = X - d * X.dot(d)
+        side = self.side - d * self.side.dot(d)
         side /= np.linalg.norm(side)
         return self.p[k] + (self.p[k + 1] - self.p[k]) * (i - k), -np.cross(d, side), d, side
 
@@ -448,6 +449,50 @@ class Course:
         """How far along the line each point is."""
         points = np.asarray(points, float)
         return np.array([np.argmin(((self.p - q) ** 2).sum(1)) for q in points]) / (len(self.p) - 1)
+
+
+class Pleats:
+    """A bare neck in loose, slanting pleats. lump = (share of the way, height, length) of a thicker place, as a share of the radius."""
+
+    def __init__(self, course: Course, radii, rings: int, colours, lump=None):
+        self.course, self.rings, self.colours, self.lump = course, rings, colours, lump
+        self.r = smooth_path([(r, 0, 0) for r in radii], 60)[:, 0]
+
+    def share(self, ring, an):
+        """Where along the neck a pleat lies at one side."""
+        u = ring / self.rings
+        for _ in range(12):
+            u = (ring - .35 * math.sin(an + u * 9) - .22 * math.sin(2 * an + 3)) / self.rings
+        return min(1, max(0, u))
+
+    def point(self, ring, t):
+        """ring counts the pleats from the chest to the head; whole numbers are the valleys."""
+        an = 2 * math.pi * t
+        u = self.share(ring, an)
+        p, n, d, si = self.course.frame(u)
+        f = abs(math.sin(math.pi * ring)) ** .6
+        r = float(np.interp(u, np.linspace(0, 1, len(self.r)), self.r))
+        big = self.r.max()
+        lump = self.lump[1] * math.exp(-abs((u - self.lump[0]) / self.lump[2]) ** 2.4) if self.lump else 0
+        r *= 1 + .13 * (f - .6) + .05 * math.sin(3 * an + u * 14) + lump * (1 + .12 * math.sin(an + 1))
+        v = p + (si * math.cos(an) + n * math.sin(an)) * r
+        vein = clouds(v / big, 2.6, 6)
+        return v + (v - p) * .012 * vein * f, mix(self.colours, .14 + .68 * f + .07 * math.sin(4 * an + u * 20) * f + .07 * vein), ROUGH["flesh"]
+
+
+def ringed(limb: Limb, colours, rings=1.45, round_from=.90):
+    """A flat feeler in soft rings, like a tongue: point(s, t) for tube()."""
+    def point(s, t):
+        middle, rad, d, a = limb._at(s)
+        an = 2 * math.pi * t
+        ring = abs(math.sin(math.pi * s * limb.length * rings)) ** .5
+        round_ = float(smooth_step(round_from, 1, s))
+        thick = limb.flat * (1 - round_) + round_
+        groove = 1 - .16 * math.exp(-(math.cos(an) / .25) ** 2) * (math.sin(an) > 0) * (1 - round_)
+        rad *= .90 + .12 * ring
+        v = middle + a * rad * math.cos(an) + np.cross(d, a) * rad * math.sin(an) * thick * groove
+        return v, mix(colours, .36 + .46 * ring + .10 * math.sin(3 * an) + .10 * clouds(v, 1.5, 9)), ROUGH["arm"]
+    return point
 
 
 def chain(share, stops, names, soft):
@@ -579,11 +624,72 @@ def _thinned(bpy, ob, name, share):
     return thin
 
 
+def _as_one(bpy, objects, names, share):
+    """Copies of objects that were cut from one skin, thinned out as one: the cut stays closed and the light runs on over it."""
+    copies = []
+    for ob in objects:
+        c = ob.copy()
+        c.data = ob.data.copy()
+        c.parent = None
+        c.modifiers.clear()
+        bpy.context.scene.collection.objects.link(c)
+        copies.append(c)
+    stuff = [ob.data.materials[0] for ob in objects]
+    bones = [{b.name for b in ob.parent.data.bones} for ob in objects]
+    bpy.ops.object.select_all(action="DESELECT")
+    for c in copies:
+        c.select_set(True)
+    whole = copies[0]
+    bpy.context.view_layer.objects.active = whole
+    bpy.ops.object.join()
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.select_mode(type="VERT")
+    bpy.ops.mesh.select_all(action="DESELECT")
+    bpy.ops.mesh.select_non_manifold()
+    bpy.ops.mesh.remove_doubles(threshold=1e-4)
+    bpy.ops.object.mode_set(mode="OBJECT")
+    if share < 1:
+        fewer = whole.modifiers.new("Fewer", "DECIMATE")
+        fewer.ratio, fewer.use_collapse_triangulate = share, True
+        bpy.ops.object.modifier_apply(modifier="Fewer")
+        bpy.ops.object.vertex_group_limit_total(group_select_mode="ALL", limit=4)
+    me = whole.data
+    normal = {}
+    for f in me.polygons:
+        for i, v in zip(f.loop_indices, f.vertices):
+            normal[tuple(np.round(f.center, 4)), tuple(np.round(me.vertices[v].co, 4))] = tuple(me.corner_normals[i].vector)
+    before = set(bpy.data.objects)
+    bpy.ops.object.select_all(action="DESELECT")
+    whole.select_set(True)
+    bpy.ops.object.mode_set(mode="EDIT")
+    bpy.ops.mesh.separate(type="MATERIAL")
+    bpy.ops.object.mode_set(mode="OBJECT")
+    out = []
+    for part in [whole, *(set(bpy.data.objects) - before)]:
+        me = part.data
+        k = stuff.index(me.materials[me.polygons[0].material_index])
+        me.materials.clear()
+        me.materials.append(stuff[k])
+        for group in [g for g in part.vertex_groups if g.name not in bones[k]]:
+            part.vertex_groups.remove(group)
+        bpy.ops.object.select_all(action="DESELECT")
+        part.select_set(True)
+        bpy.context.view_layer.objects.active = part
+        bpy.ops.object.vertex_group_normalize_all(group_select_mode="ALL", lock_active=False)
+        me.normals_split_custom_set([normal[tuple(np.round(f.center, 4)), tuple(np.round(me.vertices[v].co, 4))] for f in me.polygons for v in f.vertices])
+        part.name = me.name = names[k]
+        part.parent = objects[k].parent
+        part.modifiers.new("Skin", "ARMATURE").object = objects[k].parent
+        out.append((k, part))
+    return [part for _, part in sorted(out, key=lambda q: q[0])]
+
+
 def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root, map_size: dict, cage_of, sharp, more: dict, along: dict | None = None,
-                  lighter: dict | None = None) -> dict:
+                  lighter: dict | None = None, halves: tuple = ()) -> dict:
     """Bakes the parts and joins them into one skinned mesh for each value of their "mesh", all on one skeleton that rests unrotated around root.
     map_size = {mesh: pixels}. along = {bone: from its joint to its far end}, for whoever aims it. lighter = {"Mid": .4}: the same body with that
-    share of its triangles for further away, in <name>_<mesh>Mid.fbx. Writes <name>_<mesh>.fbx, <name>.json (with `more` in it), <name>.blend and the texture sheets."""
+    share of its triangles for further away, in <name>_<mesh>Mid.fbx.
+    halves = names of meshes that are pieces of one skin: the light runs on over the cut, and it stays closed further away. Writes <name>_<mesh>.fbx, <name>.json (with `more` in it), <name>.blend and the texture sheets."""
     import bpy
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -596,9 +702,10 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
     for mesh in meshes:
         own = [p for p in pieces if p["mesh"] == mesh and p["share"] is None]
         lows, highs = [], []
+        far = max(np.ptp(np.array(p["low"].v), axis=0).max() for p in own)
         for i, p in enumerate(own):  # apart, so no ray meets a neighbour
-            shift = np.array((i % 8 * 45.0, i // 8 * 45.0, 0))
-            (low, corners), (high, _) = (_apart(bpy, m) if m.patch else (m, None) for m in (p["bake_low"], p["high"]))
+            shift = np.array((i % 8, i // 8, 0)) * max(45.0, 1.4 * far)
+            (low, corners), (high, _) = (_apart(bpy, m, max(30.0, 1.4 * far)) if m.patch else (m, None) for m in (p["bake_low"], p["high"]))
             lows.append(make_object(bpy, p["name"], low, shift)), highs.append(make_object(bpy, p["name"] + "_fine", high, shift, uv=False))
             if corners:
                 lows[-1].data.normals_split_custom_set(corners)
@@ -647,15 +754,24 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
         lo, hi = v.min(0), v.max(0)
         listing[mesh] = {"mesh": stem, "size": [round(float((hi - lo)[i]), 4) for i in (0, 2, 1)], "centre": turn((lo + hi) / 2), "triangles": sum(len(f.vertices) - 2 for f in ob.data.polygons), "bones": len(kept), "detail": "Near"}
         finished.append((stem, ob, rig))
-        for far, share in (lighter or {}).items():
+        for far, share in ({} if mesh in halves else lighter or {}).items():
             thin = _thinned(bpy, ob, f"{stem}{far}", share)
             listing[mesh + far] = listing[mesh] | {"mesh": f"{stem}{far}", "triangles": len(thin.data.polygons), "detail": far}
             finished.append((f"{stem}{far}", thin, rig))
+    if halves:
+        cut = [ob for stem, ob, _ in finished if stem in [f"{name}_{m}" for m in halves]]
+        finished = [f for f in finished if f[1] not in cut]
+        for far, share in {"": 1, **(lighter or {})}.items():
+            for mesh, thin in zip(halves, _as_one(bpy, cut, [f"{name}_{m}{far}" for m in halves], share)):
+                listing[mesh + far] = listing[mesh] | {"mesh": f"{name}_{mesh}{far}", "triangles": sum(len(f.vertices) - 2 for f in thin.data.polygons), "detail": far or "Near"}
+                finished.append((f"{name}_{mesh}{far}", thin, thin.parent))
+        for ob in cut:
+            bpy.data.objects.remove(ob)
     data = {"about": "Studs, Roblox axes, measured from the HumanoidRootPart of the sleeper it sits on (forward = -Z, unrotated at rest). pivot = joint, centre = middle of the skin a bone carries. Every bone rests unrotated; `in` = the meshes that have it: "
                      "a bone that is in more than one gets the same Transform in each.",
             **more, "triangles": sum(listing[m]["triangles"] for m in meshes), "meshes": listing,
             "parts": {bone: {"parent": bones[bone][1], "pivot": turn(bones[bone][0] - root),
-                             "centre": turn((carried[bone][:3] / carried[bone][3] if bone in carried else bones[bone][0]) - root), "in": [f"{name}_{m}" for m in home[bone]],
+                             "centre": turn((carried[bone][:3] / carried[bone][3] if bone in carried else bones[bone][0]) - root), "in": [f"{name}_{m}" for m in dict.fromkeys(home[bone])],
                              **({"along": turn(along[bone])} if along and bone in along else {})} for bone in order if bone in home}}
     (folder / f"{name}.json").write_text(json.dumps(data, indent=1))
     for stem, ob, rig in finished:

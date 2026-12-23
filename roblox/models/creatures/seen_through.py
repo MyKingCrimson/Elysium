@@ -24,9 +24,10 @@ class Looker:
         a = np.arange((rows - 1) * cols).reshape(rows - 1, cols)
         b = a - np.arange(cols) + (np.arange(cols) + 1) % cols
         self.faces = np.concatenate([np.stack([a, b, b + cols], -1).reshape(-1, 3), np.stack([a, b + cols, a + cols], -1).reshape(-1, 3)])
-        ends = [(j, (j + 1) % cols, 0) for j in range(1, cols - 1)], [((rows - 1) * cols + x for x in (0, (j + 1) % cols, j)) for j in range(1, cols - 1)]
-        self.faces = np.concatenate([self.faces, [f[::-1] for f in ends[0]], [tuple(f)[::-1] for f in ends[1]]])
-        self.plate = plate.ravel()[self.faces].max(1)
+        n, ring = plate.size, np.arange(cols)  # both ends are closed towards the middle of their ring, as TiledBody.draw does
+        on = (ring + 1) % cols
+        self.faces = np.concatenate([self.faces, np.stack([0 * ring + n, on, ring], -1), np.stack([n - cols + ring, n - cols + on, 0 * ring + n + 1], -1)])
+        self.plate = np.append(plate.ravel(), (-1, -1))[self.faces].max(1)
         self.ways = []
         for k in range(views):  # spread evenly over a sphere, as on a sunflower
             z = 1 - (2 * k + 1) / views
@@ -36,7 +37,7 @@ class Looker:
         self.across = across
 
     def look(self, points: np.ndarray, sign=1, name=None) -> list:
-        flat = points.reshape(-1, 3)
+        flat = np.concatenate([points.reshape(-1, 3), points[0].mean(0)[None], points[-1].mean(0)[None]])
         tree = BVHTree.FromPolygons(flat.tolist(), self.faces.tolist())
         middle = (flat.max(0) + flat.min(0)) / 2
         far = np.linalg.norm(flat - middle, axis=1).max()

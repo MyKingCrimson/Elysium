@@ -18,7 +18,7 @@ from types import SimpleNamespace
 
 import numpy as np
 
-from creature_kit import GAP, Course, Limb, X, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, roblox_axes, simplify, smooth_path, smooth_step, tube
+from creature_kit import GAP, Course, Limb, Pleats, X, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, ringed, roblox_axes, simplify, smooth_step, tube
 from tiled_body import TiledBody
 
 NAME = "Stooper"
@@ -44,7 +44,7 @@ BENDS = {"Hump": (-6, 6), "Chest": (-8, 8), "Trunk": (-7, 7), "Tail1": (-10, 10)
 SEGMENT_PARENT = {"Hump": "Root", "Chest": "Hump", "Trunk": "Hump", "Tail1": "Trunk", "Tail2": "Tail1", "Tail3": "Tail2", "TailEnd": "Tail3"}
 
 NECK = ((0, -1.6, 13.0), (0, -2.6, 12.0), (.05, -3.5, 10.9), (.05, -3.75, 9.8), (.1, -3.42, 8.95), (.12, -3.15, 8.35), (.12, -3.1, 7.85))
-NECK_RADIUS = (1.0, .86, .62, .55, .56, .66, .7)
+NECK_RADIUS = (1.0, .86, .62, .55, .56, .62, .34)
 NECK_RINGS, NECK_BONES = 17, 6
 HEAD_MIDDLE, HEAD_TILT, HEAD_SIZE = np.array((.12, -5.75, 7.25)), math.radians(24), np.array((.90, 3.45, .78))
 KEEL_ROWS = 5  # pairs of narrow plates down the head, counted from the neck to the nose
@@ -54,6 +54,7 @@ HEM = 4.02
 MANTLE_GRID, MANTLE_TRIANGLES = (130, 150), 2000  # drawn dense, then thinned out where it is flat, so every fold keeps a clean edge
 MANTLE_SHEET = (0, 0, 5.4, 9.5)
 MANTLE_FROM = -.14  # the folds begin this far up, under the plates of the head
+NOSE_IN = .5  # and are this much narrower there at the nose
 LEGS = ((3.8, 13.0, 4.0, 1.0, 5.4, -2.6, .36), (5.8, 12.0, 5.2, 4.4, 7.2, 3.6, .38), (7.8, 9.2, 4.4, 9.0, 6.4, 11.6, .34))
 SLEEPERS = {"Right": (-3.9, -3.6, 60, 24), "Left": (4.0, -3.2, -62, 28)}  # where the outer two stand: x, y, turn, bow of the head
 ARMS = {"Right": ((-1.6, 1.4, 13.2), (-3.9, -.6, 12.6), (-5.0, -3.0, 9.8), (-4.4, -3.9, 7.6)), "Left": ((1.6, 1.6, 13.2), (4.3, -.2, 12.4), (5.4, -2.6, 9.4), (4.5, -3.5, 7.6))}
@@ -101,24 +102,9 @@ def depth(u):
 
 # ---- body
 def flesh(u, an):
-    """The bare skin at shares u of the spine and angles an: 0 and pi are the sides, half pi is the belly. Arrays."""
-    p, n, _, si = SKIN.frame(u)
-    co, s = np.cos(an), np.sin(an)
-    ring = np.abs(np.cos(math.pi * ROWS * (u - .02) / .945 - .25))
-    b = .9 + .12 * ring ** .5
-    end = np.sqrt(np.maximum(0, 1 - np.maximum(0, (u - .93) / .07) ** 2)) * np.sqrt(np.maximum(0, 1 - np.maximum(0, (.05 - u) / .05) ** 2))
-    w, dp = width(u) * b * np.maximum(end, .02), depth(u) * b * 1.1 * np.maximum(end, .02)
-    front = np.maximum(0, s)
-    mid = np.exp(-(co / .34) ** 2) * front
-    crease = .03 * front * np.sin(u * 19 * ROWS + 3 * np.sin(co * 3)) * (.4 + .6 * np.abs(co))
-    lobe = .1 * front * np.sin(co * 7 + u * 9)
-    rib = (.5 - .5 * np.cos(2 * math.pi * (ROWS * (u - .02) / .945 + .1 + .1 * np.sin(3 * co)))) * smooth_step(-.15, .35, s) * smooth_step(.22, .32, u) * smooth_step(.72, .64, u)  # one roll of skin for each row of plates
-    out = dp * s * (1 - .42 * mid) + (crease + lobe) * dp + SPREAD * .33 * width(u) * co * co * (.35 + .65 * smooth_step(-.5, .1, s)) + .1 * BULK + .18 * rib
-    room = .55 / np.maximum(SKIN.bend(u), 1e-3)  # where the back curls over, the belly must not fold into itself
-    out = np.where(out > 0, room * np.tanh(out / room), out)
-    q = p + si * (w * co * (1 + .04 * np.sin(u * 47 + co * 3)) + .06 * rib * np.sign(co))[..., None] + n * out[..., None]
-    g = .34 + .42 * ring ** .45 - .26 * mid * (1 - rib) + 2.2 * crease + .26 * rib - .06 + .13 * clouds(q, 1.1)
-    return q, mix(FLESH, g) * (.80 + .20 * smooth_step(.3, .6, u))[..., None]
+    """The bare skin, a little darker towards the tail."""
+    q, c = SKIN.soft_belly(u, an, colours=FLESH)
+    return q, c * (.80 + .20 * smooth_step(.3, .6, u))[..., None]
 
 
 def plate_columns(i):
@@ -181,29 +167,7 @@ def _bony(limb, soft=0):
 
 
 # ---- neck
-def _neck_share(ring, an):
-    """Where along the neck a ring lies at one side: the pleats run slanting."""
-    u = ring / NECK_RINGS
-    for _ in range(12):
-        u = (ring - .35 * math.sin(an + u * 9) - .22 * math.sin(2 * an + 3)) / NECK_RINGS
-    return min(1, max(0, u))
-
-
-NECK_R = smooth_path([(r, 0, 0) for r in NECK_RADIUS], 60)[:, 0]
-
-
-def neck(ring, t):
-    """ring counts the pleats from the chest to the head; whole numbers are the valleys."""
-    an = 2 * math.pi * t
-    u = _neck_share(ring, an)
-    p, n, d, si = NECK_PATH.frame(u)
-    f = abs(math.sin(math.pi * ring)) ** .6
-    r = float(np.interp(u, np.linspace(0, 1, len(NECK_R)), NECK_R))
-    lump = .25 * math.exp(-abs((u - .80) / .05) ** 2.4)
-    r *= 1 + .13 * (f - .6) + .05 * math.sin(3 * an + u * 14) + lump * (1 + .12 * math.sin(an + 1))
-    v = p + (si * math.cos(an) + n * math.sin(an)) * r
-    vein = clouds(v, 2.6, 6)
-    return v + (v - p) * .012 * vein * f, mix(FOLD, .14 + .68 * f + .07 * math.sin(4 * an + u * 20) * f + .07 * vein), ROUGH["flesh"]
+PLEATS = Pleats(NECK_PATH, NECK_RADIUS, NECK_RINGS, FOLD, (.80, .25, .05))
 
 
 # ---- head
@@ -250,8 +214,8 @@ def mantle(u, th):
     s, c = np.sin(th), np.cos(th)
     square = lambda q: np.sign(q) * np.abs(q) ** .72  # noqa: E731
     rx, ry = HEAD_SIZE[0], HEAD_SIZE[1]
-    round_ = np.cos(up * .85) * (1 - .12 * up)
-    way, high = -ry * .965 * c * round_, .10 + HEAD_SIZE[2] * .72 * np.sin(up * .85) * (1 - .22 * c)
+    round_ = np.cos(up * .6) * (1 - .16 * up) * (1 - NOSE_IN * up * np.maximum(0, c) ** 2)  # more so at the nose, where the plates are short
+    way, high = -ry * .965 * c * round_, .10 + HEAD_SIZE[2] * .72 * np.sin(up * .6) * (1 - .22 * c)
     tx = HEAD_MIDDLE[0] + rx * .98 * s * round_ * (1 - .24 * c * np.abs(c))
     ty = HEAD_MIDDLE[1] + way * math.cos(HEAD_TILT) - high * math.sin(HEAD_TILT)
     tz = HEAD_MIDDLE[2] + way * math.sin(HEAD_TILT) + high * math.cos(HEAD_TILT)
@@ -277,6 +241,40 @@ def mantle(u, th):
 
 
 LINING = ((.03, .93, .0), (.25, .90, .45), (.6, .92, 1.0), (.85, .80, 1.45), (1, .40, 1.7))  # shade, share of the hem's width, height above it
+
+
+def draw_mantle(m, fine, place=lambda v: v, size=1.0, triangles=MANTLE_TRIANGLES):
+    """place = moves points to where another creature wears the same folds, size = how much bigger they are there."""
+    nu, nv = (300, 420) if fine else MANTLE_GRID
+    v, g = mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)
+    v = place(v)
+    m.grid(nu, nv, lambda i, j: (v[i, j], mix(FOLD, g[i, j]), ROUGH["flesh"]), tuple(q * size for q in MANTLE_SHEET), closed=True, flip=True)
+    if not fine:
+        simplify(m, triangles)
+    # inside: a smooth bag that stays clear of the sleeper's head
+    nv = 40 if fine else 16
+    hem = mantle(1, 2 * math.pi * np.arange(nv) / nv)[0]
+    middle = np.array((*ROOT[:2], HEM))
+    inner = lambda i, j: (place(middle + (hem[j] - middle) * (LINING[i][1], LINING[i][1], 0) + np.array((0, 0, LINING[i][2]))), mix(FOLD, .45 - .4 * LINING[i][0]), ROUGH["flesh"])  # noqa: E731
+    k = m.grid(len(LINING), nv, inner, (GAP, 0, GAP + 1.2 * size, 4 * size), closed=True, flip=True)
+    m.fan([k(len(LINING) - 1, j) for j in range(nv)][::-1], place(middle + np.array((0, 0, 1.75))), mix(FOLD, .05), ROUGH["flesh"], (GAP * 2, 0, .2))
+
+
+def weigh_mantle(v, place=lambda v: v):
+    nu, nv = MANTLE_GRID
+    dense = place(mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)[0]).reshape(-1, 3)
+    inside = len(LINING) * 16 + 1
+    near = np.array([np.argmin(((dense - q) ** 2).sum(1)) for q in v[:-inside]])
+    u = np.concatenate([MANTLE_FROM + (1 - MANTLE_FROM) * (near // nv) / (nu - 1), np.repeat([1, .95, .8, .6, .45], 16), [.4]])
+    t = np.concatenate([near % nv / nv, np.tile(np.arange(16) / 16, len(LINING)), [0]])
+    levels = (0, *KNEAD_ROWS)
+    w = {"Head": np.interp(u, levels, (1, 0, 0, 0))}
+    for r in range(len(KNEAD_ROWS)):
+        high = np.interp(u, levels, [float(k == r + 1) for k in range(len(levels))])
+        for c in range(KNEAD_COLUMNS):
+            gap = np.abs((t * KNEAD_COLUMNS - c + KNEAD_COLUMNS / 2) % KNEAD_COLUMNS - KNEAD_COLUMNS / 2)
+            w[f"Knead{r + 1}{'ABCDEF'[c]}"] = high * np.clip(1 - gap, 0, 1)
+    return w
 
 
 # ---- the flat feelers
@@ -324,18 +322,7 @@ def arm(side):
     n, r = len(path), ARM_RADIUS
     foot = path[0] - (path[1] - path[0]) * .25
     limb = Limb([foot, *path], [r * 2.0, r * 1.5, *(r * (1.05 - .25 * i / n) for i in range(1, n - 2)), r * .85, r * .82], .62, "arm")
-
-    def point(s, t):
-        middle, rad, d, a = limb._at(s)
-        an = 2 * math.pi * t
-        ring = abs(math.sin(math.pi * s * limb.length * 1.45)) ** .5
-        round_ = float(smooth_step(.90, 1, s))
-        thick = limb.flat * (1 - round_) + round_
-        groove = 1 - .16 * math.exp(-(math.cos(an) / .25) ** 2) * (math.sin(an) > 0) * (1 - round_)
-        rad *= .90 + .12 * ring
-        v = middle + a * rad * math.cos(an) + np.cross(d, a) * rad * math.sin(an) * thick * groove
-        return v, mix(ARM, .36 + .46 * ring + .10 * math.sin(3 * an) + .10 * clouds(v, 1.5, 9)), ROUGH["arm"]
-    return limb, point
+    return limb, ringed(limb, ARM)
 
 
 # ---- the skeleton
@@ -422,6 +409,8 @@ def _bulging(weights, points, names):
         pushes[name] = np.exp(-(v @ along / long) ** 2) * np.clip(out @ way / far, 0, 1) ** .8
     spread = np.array(list(pushes.values()))
     spread = np.where(np.argsort(np.argsort(-spread, axis=0), axis=0) < 2, spread, 0)
+    if names[0] == "Swell1":
+        spread *= smooth_step(.97, .80, NECK_PATH.share(points))  # the last pleats stay on the head
     spread[spread < .03] = 0
     spread /= np.maximum(1, spread.sum(0))
     rest = 1 - spread.sum(0)
@@ -462,7 +451,7 @@ def parts() -> list[dict]:
     def draw_neck(m, fine):
         rows = np.linspace(.6, NECK_RINGS, 330) if fine else [k + q for k in range(1, NECK_RINGS) for q in (0, .24, .76)] + [NECK_RINGS]
         cols = 130 if fine else 14
-        m.grid(len(rows), cols, lambda i, j: neck(rows[i], j / cols), (0, 0, 7.6, 4.4), closed=True, flip=True)
+        m.grid(len(rows), cols, lambda i, j: PLEATS.point(rows[i], j / cols), (0, 0, 7.6, 4.4), closed=True, flip=True)
         end = [len(m.v) - cols + j for j in range(cols)]
         m.fan(end[::-1], HEAD_MIDDLE + _tilted(np.array((0, 1.6, .1))), mix(FOLD, .3), ROUGH["flesh"], (GAP, 0, .4))
 
@@ -479,35 +468,6 @@ def parts() -> list[dict]:
 
     add("Brow", "Front", BROW.draw, lambda v: BROW.weigh(brow_weights))
 
-    def draw_mantle(m, fine):
-        nu, nv = (300, 420) if fine else MANTLE_GRID
-        v, g = mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)
-        m.grid(nu, nv, lambda i, j: (v[i, j], mix(FOLD, g[i, j]), ROUGH["flesh"]), MANTLE_SHEET, closed=True, flip=True)
-        if not fine:
-            simplify(m, MANTLE_TRIANGLES)
-        # inside: a smooth bag that stays clear of the sleeper's head
-        nv = 40 if fine else 16
-        hem = mantle(1, 2 * math.pi * np.arange(nv) / nv)[0]
-        middle = np.array((*ROOT[:2], HEM))
-        inner = lambda i, j: (middle + (hem[j] - middle) * (LINING[i][1], LINING[i][1], 0) + np.array((0, 0, LINING[i][2])), mix(FOLD, .45 - .4 * LINING[i][0]), ROUGH["flesh"])  # noqa: E731
-        k = m.grid(len(LINING), nv, inner, (GAP, 0, GAP + 1.2, 4), closed=True, flip=True)
-        m.fan([k(len(LINING) - 1, j) for j in range(nv)][::-1], middle + np.array((0, 0, 1.75)), mix(FOLD, .05), ROUGH["flesh"], (GAP * 2, 0, .2))
-
-    def weigh_mantle(v):
-        nu, nv = MANTLE_GRID
-        dense = mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)[0].reshape(-1, 3)
-        inside = len(LINING) * 16 + 1
-        near = np.array([np.argmin(((dense - q) ** 2).sum(1)) for q in v[:-inside]])
-        u = np.concatenate([MANTLE_FROM + (1 - MANTLE_FROM) * (near // nv) / (nu - 1), np.repeat([1, .95, .8, .6, .45], 16), [.4]])
-        t = np.concatenate([near % nv / nv, np.tile(np.arange(16) / 16, len(LINING)), [0]])
-        levels = (0, *KNEAD_ROWS)
-        w = {"Head": np.interp(u, levels, (1, 0, 0, 0))}
-        for r in range(len(KNEAD_ROWS)):
-            high = np.interp(u, levels, [float(k == r + 1) for k in range(len(levels))])
-            for c in range(KNEAD_COLUMNS):
-                gap = np.abs((t * KNEAD_COLUMNS - c + KNEAD_COLUMNS / 2) % KNEAD_COLUMNS - KNEAD_COLUMNS / 2)
-                w[f"Knead{r + 1}{'ABCDEF'[c]}"] = high * np.clip(1 - gap, 0, 1)
-        return w
     add("Mantle", "Front", draw_mantle, weigh_mantle)
 
     for i in range(3):

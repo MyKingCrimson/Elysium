@@ -7,7 +7,7 @@ Dependencies: numpy, creature_kit.py. Public API: TiledBody(...).draw, .weigh (f
 """
 from __future__ import annotations
 
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, fields
 from typing import Callable
 
 import numpy as np
@@ -19,6 +19,7 @@ RISE = .18  # how much further a plate stands off the body at its free edge than
 SUNK = .02  # the skin between plates lies this far above the body
 TIP = .16  # how far the end of the tail bulges out behind its last plate
 NEST = .4  # how far below the body the rolled side of a plate ends, as a share of its height
+COLLAR = .45  # how far the last plates draw back at their front corners, beside the head, as a share of their length
 CORNER = .20  # how far the free edge draws back at the sides of a plate
 
 
@@ -57,6 +58,7 @@ class TiledBody:
     pearl: tuple = PEARL
     flesh: tuple = FLESH
     right: tuple = tuple(X)  # turn it round for a body whose belly would come out on top
+    seam: tuple = (-.13, -.045, 0, .045, .13)  # where the light mesh has lines beside a seam between two plates
     plates: list = field(default_factory=list)
 
     def __post_init__(self):
@@ -97,6 +99,8 @@ class TiledBody:
         """Share of the spine at a (1 = root, 0 = free edge) of a plate in row i."""
         u0, u1 = self.edges[i], self.edges[i + 1]
         k = 9 / self.rows
+        if i == self.rows - 1:  # the front corners beside the head are round
+            u1 = u1 - (u1 - u0) * COLLAR * a * (1 - np.sqrt(1 - np.clip((np.abs(x) - .5) / .5, 0, 1) ** 2))
         return u0 + (u1 - u0) * (a * 1.06 - .2 * (1 - a)) - k * (.028 * np.abs(x) ** 3 * (1.2 - a) + .003 * np.sin(9 * x + self.phase[i, 0]) * (1 - a))
 
     def root(self, i, x):
@@ -120,21 +124,30 @@ class TiledBody:
         knee = path[1] + n * max(0, .38 * k - float((path[1] - edge) @ n))
         return [root - (hip - root) * sink, hip, knee, *path[2:]]
 
-    def draw(self, m, fine: bool):
-        """For draw_all: the whole skin, closed at both ends."""
+    def piece(self, fine: bool, low=0, high=None) -> Skin:
+        """The part of the skin that carries the plates low to high - 1, for a body too long for one mesh; the cut hides under a plate."""
         skin = self.grid(fine)
+        per = len(skin.share) // self.rows
+        at = lambda i: per * (self.rows - i) + (i == 0)  # noqa: E731
+        return Skin(*(getattr(skin, f.name)[at(self.rows if high is None else high):at(low) + (low > 0)] for f in fields(Skin)))
+
+    def draw(self, m, fine: bool, low=0, high=None):
+        """For draw_all: the skin, closed at both ends."""
+        skin = self.piece(fine, low, high)
         run = np.linalg.norm(np.diff(skin.points, axis=0), axis=2).mean(1)
         round_ = np.linalg.norm(np.diff(np.concatenate([skin.points, skin.points[:, :1]], 1), axis=1), axis=2)
         m.surface(skin.points, skin.colours, skin.rough, np.concatenate([[0], np.cumsum(run)]), np.concatenate([[0], np.cumsum(round_.mean(0))]), patch=skin.patch)
         rows, cols = skin.share.shape
         for row, ring in ((0, range(cols - 1, -1, -1)), (rows - 1, range(cols))):
+            if low if row else high not in (None, self.rows):
+                continue
             m.fan([row * cols + j for j in ring], self.frame(np.array(1.0))[0] if row == 0 else skin.points[-1].mean(0), rgb(self.flesh[0]), ROUGH["flesh"], (GAP * (1 + (row > 0)), 0, .1))
 
-    def weigh(self, weights: Callable) -> dict:
+    def weigh(self, weights: Callable, low=0, high=None) -> dict:
         """For draw_all: weights(share, lift, plate, base) of every point the light mesh has."""
-        skin = self.grid(False)
+        skin = self.piece(False, low, high)
         rows, cols = skin.share.shape
-        ends = np.array((0, (rows - 1) * cols))  # the tips of the two caps follow the ring they close
+        ends = np.array([k for k, end in ((0, high in (None, self.rows)), ((rows - 1) * cols, not low)) if end], int)  # the tips of the two caps follow the ring they close
         pick = lambda q: np.concatenate([q.reshape(rows * cols, *q.shape[2:]), q.reshape(rows * cols, *q.shape[2:])[ends]])  # noqa: E731
         return weights(pick(skin.share), pick(skin.lift), pick(skin.plate), pick(skin.base))
 
@@ -193,10 +206,30 @@ class TiledBody:
         across[len(x) + n_side:len(x) + n_side + len(belly) - 1] = 2
         return Skin(*(np.concatenate(v) for v in out), down[:, None] * 3 + across[None])
 
+    def soft_belly(self, u, an, roll=(.22, .32, .72, .64), colours=FLESH):
+        """Bare, folded skin at shares u of the spine and angles an: 0 and pi are the sides, half pi is the belly. Arrays in, points and shade out.
+        roll = where one roll of skin for each row of plates begins and ends."""
+        p, n, _, si = self.frame(u)
+        co, s = np.cos(an), np.sin(an)
+        ring = np.abs(np.cos(np.pi * self.rows * (u - .02) / .945 - .25))
+        b = .9 + .12 * ring ** .5
+        end = np.sqrt(np.maximum(0, 1 - np.maximum(0, (u - .93) / .07) ** 2)) * np.sqrt(np.maximum(0, 1 - np.maximum(0, (.05 - u) / .05) ** 2))
+        w, dp = self.width(u) * b * np.maximum(end, .02), self.depth(u) * b * 1.1 * np.maximum(end, .02)
+        front = np.maximum(0, s)
+        mid = np.exp(-(co / .34) ** 2) * front
+        crease = .03 * front * np.sin(u * 19 * self.rows + 3 * np.sin(co * 3)) * (.4 + .6 * np.abs(co))
+        lobe = .1 * front * np.sin(co * 7 + u * 9)
+        rib = (.5 - .5 * np.cos(2 * np.pi * (self.rows * (u - .02) / .945 + .1 + .1 * np.sin(3 * co)))) * smooth_step(-.15, .35, s) * smooth_step(roll[0], roll[1], u) * smooth_step(roll[2], roll[3], u)
+        out = dp * s * (1 - .42 * mid) + (crease + lobe) * dp + self.spread * .33 * self.width(u) * co * co * (.35 + .65 * smooth_step(-.5, .1, s)) + .1 * self.bulk + .117 * self.bulk * rib
+        room = .55 / np.maximum(self.bend(u), 1e-3)  # where the back curls over, the belly must not fold into itself
+        out = np.where(out > 0, room * np.tanh(out / room), out)
+        q = p + si * (w * co * (1 + .04 * np.sin(u * 47 + co * 3)) + .039 * self.bulk * rib * np.sign(co))[..., None] + n * out[..., None]
+        return q, mix(colours, .34 + .42 * ring ** .45 - .26 * mid * (1 - rib) + 2.2 * crease + .26 * rib - .06 + .13 * clouds(q, 1.1))
+
     def _columns(self):
         """Where the light mesh has its lines: close beside every seam between two plates, few in between."""
         seams = sorted({b for i in range(self.rows) for _, b in self.columns(i) if b < 1})
-        near = [q for b in seams for q in (b - .13, b - .045, b, b + .045, b + .13)]
+        near = [q for b in seams for q in (b + s for s in self.seam)]
         rest = [q for q in (-1, -.985, -.945, -.88, -.79, -.66, -.52, -.18, .22, .56, .68, .79, .88, .945, .985, 1) if all(abs(q - n) > .06 for n in near)]
         return np.array(sorted(near + rest))
 
