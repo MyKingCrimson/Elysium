@@ -27,7 +27,7 @@ import armour_shapes as S
 import armour_smith as A
 import lady_kit as Y
 import plate as K
-from armour_ladies_legend import arm_plate, body, cap, forearm, rad, shin, shoes
+from armour_ladies_legend import arm_plate, body, cap, flat_top, forearm, rad, shin, shoes
 from armour_ladies_myth import out_at, rim_of
 from armour_regalia import runes, shingle
 from armour_smith import FULL, border, near
@@ -62,31 +62,40 @@ def round_curve(points, r, tone, name, us=15, sides=6, **kw):
 STEEL, GILT, CREAM, STRAP = Z.WP_STEEL, Z.WP_GOLD, Z.WP_CREAM, Z.PALADIN.leather
 
 
-def halo(at, r, width=0.10):
-    """The Wall's ring behind her head: a broad gold band cut into stones, with seven columns of light standing round it."""
-    seg = lambda c: 0.018 * smooth(0.03, 0.08, np.abs((c.u * 24) % 1 - 0.5) * -1 + 0.5)
-    parts = Z.ringed("Halo", GILT, r, r - width, at, 41, relief=lambda c: seg(c) + 0.012 * rim_of(c, 0.018, "bt"))
-    for i, t in enumerate((-78, -52, -26, 0, 26, 52, 78)):
-        s, k = math.sin(rad(t)), math.cos(rad(t))
-        long = 0.30 if t == 0 else 0.22
-        a, b = np.array((at[0] + s * (r + 0.02), at[1], at[2] + k * (r + 0.02))), np.array((at[0] + s * (r + long), at[1], at[2] + k * (r + long)))
-        parts += [roll(f"Light{i}", [tuple(a), tuple(b)], 0.036, A.GEM, us=2, sides=7), roll(f"LightFoot{i}", [tuple(a), tuple(a + (b - a) * 0.24)], 0.050, GILT, us=2, sides=7),
-                  roll(f"LightTip{i}", [tuple(a + (b - a) * 0.78), tuple(b), tuple(b + (b - a) * 0.35)], lambda u: 0.050 * (1.0 - 0.9 * np.asarray(u) ** 2), GILT, us=4, sides=7)]
-    return parts
+def to_cheeks(part, r=0.650, foot=60, till=90, top=9.0):
+    """Draws the front edges of a hood or coif in until they lie on the cheeks."""
+    def close(q):
+        a = np.arctan2(q[..., 0], -q[..., 1])
+        k = (smooth(till, foot, np.degrees(np.abs(a))) * smooth(top + 0.15, top - 0.15, q[..., 2]))[..., None]
+        return q * (1 - k) + np.stack([r * np.sin(a), -r * np.cos(a), q[..., 2]], -1) * k
+    part.moves.append(close)
+    return part
 
 
 def paladin_helm():
-    """A quilted coif close round the face, a plain steel cap that comes to a soft point on the brow, and the halo behind."""
-    coif = limb("Coif", [(-0.70, 0.800, 0.770), (-0.30, 0.785, 0.735), (0.10, 0.775, 0.718), (0.34, 0.765, 0.708)], (52, 308), 2.4, us=19, vs=6, tone=CREAM, at=SNUG, rims="blr", back=True, thick=0.05, relief=quilt(0.17, 0.030), layers=lambda c, h: [(rim_of(c, 0.030, "blr"), GILT)])
-    chin = limb("Chin", [(-0.68, 0.700, 0.720), (-0.52, 0.705, 0.728), (-0.40, 0.690, 0.705)], (-60, 60), 2.4, us=11, vs=3, tone=CREAM, rims="btlr", back=True, thick=0.04, relief=quilt(0.17, 0.024), high=lambda th: 0.12 * smooth(26, 58, near(th, 0)))
-    low = lambda th: 0.10 * np.clip(1 - near(th, 0) / 34, 0, 1) - 0.20 * smooth(60, 90, near(th, 0))
-    plate = limb("Cap", [(0.250, 0.800, 0.742), (0.44, 0.805, 0.748), (0.62, 0.715, 0.670), (0.745, 0.500, 0.480), (0.815, 0.240, 0.230), (0.830, 0.004, 0.004)], FULL, 2.3, us=[-180, -155, -130, -106, -90, -76, -60, -45, -30, -15, 0, 15, 30, 45, 60, 76, 90, 106, 130, 155, 180], vs=[0, 0.12, 0.3, 0.5, 0.7, 0.86, 1], tone=STEEL, at=SNUG, rims="b", back=True, thick=0.05, low=low,
-                 relief=lambda c: 0.026 * smooth(0.075, 0.055, np.abs(c.P[..., 0])) + 0.014 * rim_of(c, 0.040, "b"), layers=lambda c, h: [(np.maximum(rim_of(c, 0.040, "b"), smooth(0.075, 0.066, np.abs(c.P[..., 0])) * smooth(0.050, 0.058, np.abs(c.P[..., 0]))), GILT)])
-    parts = [coif, chin, plate, *halo((0, 0.70, 0.40), 0.98, 0.13)]
-    parts += [disc("SunRim", tuple(W.skin(0, 0.475, 0.055)), (0, -1, 0.35), 0.110, [(1, -0.02), (0.95, 0.034), (0.72, 0.038), (0.64, 0.014), (0, 0.0)], GILT, 14), disc("Sun", tuple(W.skin(0, 0.475, 0.065)), (0, -1, 0.35), 0.072, [(1, 0.0), (0.75, 0.036), (0, 0.052)], A.GEM, 10)]
-    for s in (-1, 1):  # two arms carry the halo
-        parts.append(roll(f"Arm{s}", [tuple(W.skin(s * 118, 0.34, 0.03)), (s * 0.80, 0.62, 0.36), (s * 0.89, 0.70, 0.40)], 0.034, GILT, us=5, sides=6))
-        parts.append(disc(f"Hinge{s}", tuple(W.skin(s * 92, 0.16, 0.085)), out_at(s * 92), 0.095, [(1, -0.03), (0.92, 0.030), (0.6, 0.040), (0, 0.045)], GILT, 12))
+    """She carries the Wall's lights: nine columns of light standing in a gold ring round a fluted steel cap that rises to a point; a quilted coif lies close on her cheeks."""
+    coif = to_cheeks(limb("Coif", [(-0.70, 0.790, 0.765), (-0.30, 0.775, 0.725), (0.10, 0.765, 0.708), (0.36, 0.745, 0.690)], (56, 304), 2.4, us=21, vs=6, tone=CREAM, at=SNUG, rims="blr", back=True, thick=0.045, relief=quilt(0.17, 0.028), layers=lambda c, h: [(rim_of(c, 0.030, "blr"), GILT)]))
+    chin = limb("Chin", [(-0.68, 0.660, 0.665), (-0.56, 0.650, 0.655), (-0.46, 0.640, 0.640)], (-64, 64), 2.2, us=11, vs=3, tone=CREAM, rims="btlr", back=True, thick=0.035, relief=quilt(0.17, 0.022), high=lambda th: 0.10 * smooth(30, 60, near(th, 0)))
+    low = lambda th: 0.06 * np.clip(1 - near(th, 0) / 30, 0, 1) - 0.14 * smooth(60, 96, near(th, 0))
+    ray = lambda c: np.abs(((c.u * 16) % 1) - 0.5) * 2  # sixteen flutes, like the rays of the sun on her breast
+    plate = limb("Cap", [(0.235, 0.770, 0.718), (0.42, 0.768, 0.715), (0.60, 0.690, 0.645), (0.76, 0.500, 0.470), (0.90, 0.250, 0.235), (1.00, 0.070, 0.066), (1.02, 0.004, 0.004)], FULL, 2.2, us=33, vs=[0, 0.14, 0.32, 0.50, 0.66, 0.80, 0.92, 1], tone=STEEL, at=SNUG, rims="b", back=True, thick=0.045, low=low,
+                 relief=lambda c: (0.034 * (1 - ray(c) ** 2) * smooth(0.0, 0.08, c.eb - 0.05) + 0.010 * smooth(0.10, 0.05, 1 - ray(c))) * smooth(0.98, 0.85, c.v) + 0.014 * rim_of(c, 0.040, "b"), layers=lambda c, h: [(np.maximum(rim_of(c, 0.040, "b"), smooth(0.86, 0.93, ray(c)) * smooth(0.06, 0.09, c.eb)), GILT)])
+    parts = [coif, chin, plate, disc("Finial", (0, SNUG[1], 1.035), (0, 0, 1), 0.075, [(1, -0.05), (0.8, 0.03), (0, 0.085)], GILT, 9, up=(0, 1, 0))]
+    # the ring of stones and the nine lights standing in it
+    level = lambda t: 0.430 - 0.07 * float(smooth(40, 170, near(np.array(float(t)), 0)))
+    stones = lambda c: 0.012 * smooth(0.0, 0.10, 0.5 - np.abs((c.v * 27) % 1 - 0.5))
+    parts.append(roll("Ring", [tuple(W.skin(t, level(t), 0.048)) for t in np.linspace(-180, 180, 25)], 0.052, GILT, us=37, sides=6, closed=True, relief=stones))
+    for i in range(9):
+        t = 40 * i
+        far = float(near(np.array(float(t)), 0))
+        a = np.array(W.skin(t, level(t), 0.055))
+        tall = 0.30 + 0.20 * math.cos(rad(t)) ** 2 + (0.06 if t == 0 else 0)
+        lean = np.array(out_at(t)) * 0.05
+        up = lambda k: tuple(a + lean * k + (0, 0, tall * k))
+        parts += [roll(f"Foot{i}", [up(-0.06), up(0.10), up(0.24)], lambda u: 0.062 - 0.016 * np.asarray(u), GILT, us=3, sides=7), roll(f"Light{i}", [up(0.20), up(0.80)], 0.036, A.GEM, us=2, sides=7),
+                  roll(f"Tip{i}", [up(0.76), up(0.92), up(1.22)], lambda u: 0.048 * (1.0 - 0.92 * np.asarray(u) ** 1.6), GILT, us=4, sides=7)]
+    for s in (-1, 1):
+        parts.append(disc(f"Hinge{s}", tuple(W.skin(s * 92, 0.14, 0.050)), out_at(s * 92), 0.095, [(1, -0.03), (0.92, 0.030), (0.6, 0.040), (0, 0.045)], GILT, 12))
     return parts
 
 
@@ -170,10 +179,10 @@ def inquisitor_torso():
     line = lambda c: np.abs(c.P[..., 0] - 0.30 - 0.28 * smooth(0.1, 0.8, c.P[..., 2])) + 9 * (c.P[..., 1] > 0)
     parts.append(L.fitted("Coat", COAT, 0.052, -0.62, 0.82, relief=lambda c: 0.020 * smooth(-0.004, 0.004, 0.30 + 0.28 * smooth(0.1, 0.8, c.P[..., 2]) - c.P[..., 0]) * (c.P[..., 1] < 0) + groove(np.abs(line(c) - 0.05), 0.010, 0.010) + 0.010 * (noise(c.x, c.y, 1.4, 5) - 0.5), layers=lambda c, h: [(smooth(0.016, 0.010, line(c)), RED)]))
     parts += [disc(f"Button{i}", body(0.30 + 0.28 * float(smooth(0.1, 0.8, np.array(z))) - 0.085, z, 0.090), (0.15, -1, 0), 0.042, [(1, -0.01), (0.85, 0.026), (0, 0.036)], IRON, 8) for i, z in enumerate((0.60, 0.40, 0.20, 0.0))]
-    # the collar: up to the cheekbones, open in front, red inside
-    high = lambda th: -0.16 * smooth(110, 150, near(th, 180)) + 0.03 * smooth(40, 0, near(th, 180))
-    parts.append(limb("Collar", [(0.72, 0.760, 0.600), (0.92, 0.740, 0.690), (1.16, 0.840, 0.810), (1.36, 0.930, 0.905)], (28, 332), 2.6, us=21, vs=5, tone=COAT, rims="btlr", back=True, thick=0.05, high=high, relief=lambda c: 0.012 * rim_of(c, 0.028, "tlr") + groove(np.abs(c.u - 0.5) * c.width, 0.012, 0.010), layers=lambda c, h: [(rim_of(c, 0.028, "tlr"), RED)]))
-    parts.append(limb("Lining", [(0.86, 0.690, 0.630), (1.10, 0.770, 0.735), (1.28, 0.850, 0.825)], (34, 326), 2.6, us=17, vs=3, tone=RED, rims="", back=True, thick=0.02, high=lambda th: high(th) * 0.9))
+    # the collar: close round the neck, up to the chin, open in front, red inside
+    high = lambda th: -0.10 * smooth(110, 150, near(th, 180)) + 0.08 * smooth(90, 20, near(th, 180))
+    parts.append(limb("Collar", [(0.72, 0.760, 0.600), (0.88, 0.690, 0.665), (1.00, 0.695, 0.690), (1.10, 0.735, 0.735)], (28, 332), 2.6, us=21, vs=5, tone=COAT, rims="btlr", back=True, thick=0.05, high=high, relief=lambda c: 0.012 * rim_of(c, 0.028, "tlr") + groove(np.abs(c.u - 0.5) * c.width, 0.012, 0.010), layers=lambda c, h: [(rim_of(c, 0.028, "tlr"), RED)]))
+    parts.append(limb("Lining", [(0.84, 0.645, 0.620), (0.96, 0.640, 0.635), (1.06, 0.680, 0.680)], (34, 326), 2.6, us=17, vs=3, tone=RED, rims="", back=True, thick=0.02, high=lambda th: high(th) * 0.9))
     fold = lambda c: 0.026 * np.abs(np.sin(c.y * 24 + 1.2 * np.sin(c.x * 2.2)))
     parts.append(Y.ring("Sash", -0.62, 0.42, 0.080, RED, lip=0.0, rims="bt", back=True, thick=0.045, high=lambda th: 0.05 * np.sin(np.radians(th)), relief=fold))
     parts.append(Z.seal_of("Seal", body(-0.24, -0.38, 0.13), (-0.2, -1, 0), 0.135))
@@ -183,14 +192,27 @@ def inquisitor_torso():
     return parts + [Y.yoke(COAT)]
 
 
+def oath(name, t, z, long, wide):
+    """A strip of parchment under a wax seal: one of the oaths she took from others."""
+    at = lambda h, off: (math.sin(rad(t)) * off + 0.0, -math.cos(rad(t)) * off, h)
+    side = (math.cos(rad(t)), math.sin(rad(t)), 0.0)
+    text = lambda c: smooth(0.30, 0.18, np.abs((c.y / 0.055) % 1 - 0.5)) * (np.sin(c.x * 70 + np.floor(c.y / 0.055) * 9) > -0.6) * smooth(0.030, 0.045, c.e)
+    paper = K.surface(name, lambda u, v: np.stack([(lambda h, o: math.sin(rad(t)) * o + side[0] * (u - 0.5) * wide)(z - long * (1 - v), 0.735 + 0.05 * (1 - v) ** 2 + 0.012 * np.sin(v * 9)), -math.cos(rad(t)) * (0.735 + 0.05 * (1 - v) ** 2 + 0.012 * np.sin(v * 9)) + side[1] * (u - 0.5) * wide, z - long * (1 - v)], -1), 3, 6, PARCHMENT, thick=0.014, rims="btlr", back=True, layers=lambda c, h: [(0.8 * text(c), A.BLACK)])
+    return [paper, disc(name + "Wax", at(z, 0.765), at(0.0, 1.0), 0.075, [(1, -0.03), (0.88, 0.030), (0.62, 0.018), (0, 0.022)], WAX, 9, edge=lambda g: 1 + 0.07 * np.sin(np.radians(g) * 5))]
+
+
+PARCHMENT = K.Tone("#C9BB98", "#EFE6CC", "#6E6046", rough=0.85, metal=0.0, streak=0.03, mottle=0.16, shine=0.05, edge=0.4)
+WAX = K.Tone("#8E2028", "#D8606A", "#3A0A10", rough=0.40, metal=0.0, streak=0.0, mottle=0.08, shine=0.35, edge=0.4)
+
+
 def inquisitor_arm(left=False):
     s = L.tailored(9.0, 1)
     parts = [L.leather_sleeve(COAT)]
     if not left:
-        return parts + [cap(COAT, lambda c: s["relief"](c) + 0.010 * rim_of(c, 0.030, "b"), lambda c, h: [(rim_of(c, 0.030, "b"), RED)], 0.36, 0.015)]
+        return parts + [cap(COAT, lambda c: s["relief"](c) + 0.010 * rim_of(c, 0.030, "b"), lambda c, h: [(rim_of(c, 0.030, "b"), RED)], 0.36, 0.015), *[arm_plate(f"Lame{i}", IRON, [(z, 0.660 - 0.014 * i, 0.650 - 0.014 * i), (z + 0.17, 0.645 - 0.014 * i, 0.635 - 0.014 * i)], half=78, relief=lambda c: 0.014 * rim_of(c, 0.026, "b") - 0.012 * runes(c, 0.085, 0.080, 5), layers=lambda c, h: [(0.8 * runes(c, 0.085, 0.080, 5), A.BLACK), (rim_of(c, 0.022, "b"), RED)]) for i, z in enumerate((0.24, 0.10))]]
     # the sword arm's opposite: a short cape in three stiff folds, with an iron edge
     folds = lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 7)) * smooth(0.95, 0.4, c.v)
-    return parts + [cap(COAT, folds, lambda c, h: [(rim_of(c, 0.034, "b"), IRON)], -0.06, 0.05, low=lambda th: L.CLEAR(th) - 0.24 * np.clip(1 - near(th, 90) / 85, 0, 1))]
+    return parts + [cap(COAT, folds, lambda c, h: [(rim_of(c, 0.034, "b"), IRON)], -0.06, 0.05, low=lambda th: L.CLEAR(th) - 0.24 * np.clip(1 - near(th, 90) / 85, 0, 1)), *oath("Oath0", 90, 0.42, 0.62, 0.20), *oath("Oath1", 66, 0.34, 0.44, 0.17), *oath("Oath2", 113, 0.36, 0.50, 0.17)]
 
 
 def inquisitor_bracer():
@@ -264,7 +286,7 @@ def pilgrim_torso():
 
 
 def pilgrim_pauldron():
-    a, b = shawl_edge(SAGE), shawl_edge(STRAW)
+    a, b = ({key: flat_top(paint) for key, paint in shawl_edge(tone).items()} for tone in (SAGE, STRAW))
     return [Y.sleeve(SAND), Y.full("Sleeve", [(-0.62, 0.566, 0.566), (-0.34, 0.625, 0.620), (0.10, 0.600, 0.595), (0.36, 0.560, 0.560)], SAND, 0.03, 11, 0.040),
             limb("Shawl", [(-0.02, 0.665, 0.655), (0.30, 0.660, 0.650), (0.60, 0.610, 0.605), (0.76, 0.42, 0.42), (0.800, 0.004, 0.004)], FULL, 4.5, us=21, vs=6, tone=SAND, rims="b", back=True, thick=0.03, low=lambda th: 0.30 * A.window(th, -90, 50, 24) - 0.16 * np.clip(1 - near(th, 90) / 80, 0, 1), **a),
             limb("Over", [(0.30, 0.690, 0.680), (0.52, 0.665, 0.660), (0.70, 0.56, 0.56), (0.80, 0.34, 0.34), (0.835, 0.004, 0.004)], FULL, 4.0, us=21, vs=6, tone=RUST, rims="b", back=True, thick=0.03, low=lambda th: 0.10 * A.window(th, -90, 50, 24) - 0.10 * np.clip(1 - near(th, 60) / 70, 0, 1), **b)]
