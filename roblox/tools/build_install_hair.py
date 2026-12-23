@@ -159,6 +159,7 @@ PATCHES = [
     (RACE, '\t\tName = "ElysiumHeadShell",\n', "after", '\t\tHolder = "ElysiumHead", -- [ElysiumHead] a model around it: the engine stretches loose parts right under a scaled body when it enters the world\n'),
     (RACE, 'ipairs({ "ElysiumFace", CFG.HeadShell.Name })', "replace", 'ipairs({ "ElysiumFace", CFG.HeadShell.Holder, CFG.HeadShell.Name })'),
     (RACE, '\tweld(shell, head, head.CFrame, char)\n\tshell.CastShadow = true\n\tshell.Parent = char\n', "replace", '\tlocal holder = Instance.new("Model") -- [ElysiumHead]\n\tholder.Name = H.Holder\n\tweld(shell, head, head.CFrame, holder)\n\tshell.CastShadow = true\n\tholder.Parent = char\n'),
+    (RACE, '\tmesh.Scale = Vector3.one * H.MeshScale * s\n', "replace", '\tmesh.Scale = Vector3.one * H.MeshScale -- [ElysiumHead] a Head mesh grows with its part already; times s drew it s twice\n'),
     ("ReplicatedStorage.SpellFX", '(shell and character:FindFirstChild(shell))', "replace", '(shell and character:FindFirstChild(shell, true))'),
 ]
 

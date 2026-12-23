@@ -653,6 +653,11 @@ ipairs({ "ElysiumFace", CFG.HeadShell.Holder, CFG.HeadShell.Name })]=] },
 	shell.CastShadow = true
 	holder.Parent = char
 ]=] },
+	{ where = "ReplicatedStorage.RaceBodies", anchor = [=[
+	mesh.Scale = Vector3.one * H.MeshScale * s
+]=], mode = "replace", text = [=[
+	mesh.Scale = Vector3.one * H.MeshScale -- [ElysiumHead] a Head mesh grows with its part already; times s drew it s twice
+]=] },
 	{ where = "ReplicatedStorage.SpellFX", anchor = [=[
 (shell and character:FindFirstChild(shell))]=], mode = "replace", text = [=[
 (shell and character:FindFirstChild(shell, true))]=] },

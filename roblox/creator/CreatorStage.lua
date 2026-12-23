@@ -24,7 +24,7 @@ Stage.CFG = {
 	SkyBands = 24,
 	-- the figure faces the camera (+Z); key from its upper left as the design system asks, cool light on the far edge
 	Key = { at = Vector3.new(-7, 9, 11), color = Color3.fromRGB(255, 226, 194), brightness = 1.1, range = 26, angle = 46, shadows = true },
-	Fill = { at = Vector3.new(9, 4, 12), color = Color3.fromRGB(206, 200, 196), brightness = 0.5, range = 26, angle = 60, shadows = false },
+	Fill = { at = Vector3.new(9, 4, 12), color = Color3.fromRGB(206, 200, 196), brightness = 0.8, range = 26, angle = 60, shadows = false },
 	Rim = { at = Vector3.new(6, 8, -7), color = Color3.fromRGB(158, 178, 214), brightness = 1.2, range = 20, angle = 55, shadows = false },
 	Lantern = { color = Color3.fromRGB(255, 178, 96), brightness = 0.7, range = 9 },
 	Blur = { FarIntensity = 0.28, NearIntensity = 0, InFocusRadius = 5 },

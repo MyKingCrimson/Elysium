@@ -328,7 +328,7 @@ local function faceSurface(char: Model, head: BasePart, skin: Color3): BasePart
 	shell.Material = Enum.Material.SmoothPlastic
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Head
-	mesh.Scale = Vector3.one * H.MeshScale * s
+	mesh.Scale = Vector3.one * H.MeshScale -- [ElysiumHead] a Head mesh grows with its part already; times s drew it s twice
 	mesh.Parent = shell
 	local holder = Instance.new("Model") -- [ElysiumHead]
 	holder.Name = H.Holder

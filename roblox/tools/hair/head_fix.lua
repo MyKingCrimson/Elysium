@@ -1,8 +1,15 @@
 -- Purpose: puts the drawn head one level deeper, so the engine no longer stretches it with a wide or slim body (hair disappeared into dwarf heads).
---   Studio, EDIT mode, once; safe to run again. Same patches as the last four in install_hair.lua, without its other steps.
+--   Studio, EDIT mode, once; safe to run again. Same patches as the last five in install_hair.lua, without its other steps.
 -- Dependencies: ReplicatedStorage.RaceBodies, SpellFX. Report: ServerStorage.HeadFixReport.
 local RS, report = game:GetService("ReplicatedStorage"), {}
 local PATCHES = {
+	{ [=[
+RaceBodies]=], [=[
+	mesh.Scale = Vector3.one * H.MeshScale * s
+]=], [=[
+replace]=], [=[
+	mesh.Scale = Vector3.one * H.MeshScale -- [ElysiumHead] a Head mesh grows with its part already; times s drew it s twice
+]=] },
 	{ [=[
 RaceBodies]=], [=[
 		Name = "ElysiumHeadShell",
