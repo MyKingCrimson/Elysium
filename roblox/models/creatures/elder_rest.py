@@ -3,7 +3,7 @@
 Purpose: every surface is one function drawn twice, fine for the bake and coarse for the game, so both always match.
 Dependencies: bpy (Blender as a module), numpy, creature_kit.py, tiled_body.py, elder_walker.py (colours of the shell: it is the same creature).
 Public API: parts(), skeleton(), shelling(t), command line.
-Usage: python elder_rest.py <out-dir>   writes ElderRest_<Mesh>.fbx (HillLeft, HillRight, Shell, Limbs, Glow), ElderRest.json and the texture sheets
+Usage: python elder_rest.py <out-dir>   writes ElderRest_<Mesh>.fbx (HillLeft, HillRight, ShellLeft, ShellRight, Limbs, Glow), ElderRest.json and the texture sheets
 Rest pose: open and listening. shelling(0 .. 1) = where every bone goes while it closes; the JSON holds it in eleven steps.
 Building axes: X left, Y back, Z up, the floor at Z = 0. The JSON uses Roblox axes, measured from ROOT: building (x, y, z) is (-x, z, y) there.
 Left and Right are the creature's own. The shell is a dome of rings round the Y axis. Every plate is a piece of one ring and only turns about that axis,
@@ -23,10 +23,10 @@ from elder_walker import BONE, PEARL, RIDGE, _tone, broken
 from tiled_body import TiledBody
 
 NAME = "ElderRest"
-MAP_SIZE = {"HillLeft": 1024, "HillRight": 1024, "Shell": 1024, "Limbs": 1024}
+MAP_SIZE = {"HillLeft": 1024, "HillRight": 1024, "ShellLeft": 1024, "ShellRight": 1024, "Limbs": 1024}
 LIGHTER = {"Mid": .4, "Far": .12}  # shares of the triangles for further away
 ROOT = np.array((0, 0, 14.0))
-CAGE, CAGE_REST = {"Hill": .8, "Plate": .16, "Ridge": .25, "Feeler": .3, "Pad": .2}, .2
+CAGE, CAGE_REST = {"Hill": .8, "Plate": .40, "Ridge": .25, "Feeler": .3, "Pad": .2}, .2
 SHARP, SHARP_REST = {"Hill": 180, "Ridge": 180, "Feeler": 88, "Pad": 88}, 70
 CEILING = 52.0  # the hall it lies in must be this high where the pads touch
 
@@ -228,12 +228,20 @@ def shut(k):
     return FIRST + STEP * k
 
 
+PLATE_US = np.array((0, .13, .26, .40, .55, .70, .78, .86, 1))  # the game mesh; the sculpted one breaks off along the same lines, so its rim is painted where the game's rim is
+PLATE_TS = np.array((0, .05, .17, .29, .41, .53, .65, .77, .88, .96, 1))
+
+
+def _chipped(x, at, scale, shift, seed):
+    return np.interp(x, at, np.clip(broken(at * scale + shift, seed), 0, 1))
+
+
 def plate(side, j, k, u, t, inner):
     """u = along the creature, t = 0 (low edge) to 1 (high edge). Points as they lie when folded away, and shade."""
     u, t = np.broadcast_arrays(np.asarray(u, float), np.asarray(t, float))
-    u = u - (.11 * (1 - np.clip(broken(t * .8 + .23 * k, 3 * j + side), 0, 1)) * smooth_step(.85, 1, u) if j < RINGS - 2 else 0)  # its free edge is broken off unevenly; what is left still lies on the same ring
+    u = u - (.11 * (1 - _chipped(t, PLATE_TS, .8, .23 * k, 3 * j + side)) * smooth_step(.85, 1, u) if j < RINGS - 2 else 0)  # its free edge is broken off unevenly; what is left still lies on the same ring
     y, r, small, groove = _ring_line(j, u)
-    rag = 2.6 * (1 - np.clip(broken(u * .9, 2 * j + 1), 0, 1))  # degrees its high edge is uneven
+    rag = 2.6 * (1 - _chipped(u, PLATE_US, .9, 0, 2 * j + 1))  # degrees its high edge is uneven
     rag = rag * (.35 if k == PLATES - 1 else 1)  # the highest ones meet under the ridge
     an = np.radians(folded(k) + ARC * t - np.maximum(0, rag) * t ** 3 - 2.2 * (1 - (4 * u * (1 - u)) ** .25) * t ** 6)
     r = r - (UNDER * k + (THICK * np.clip(np.sin(np.pi * t) * 3, 0, 1) ** .6 if inner else 0)) * small
@@ -247,8 +255,8 @@ def plate_name(side, j, k):
 
 def draw_plate(m, fine, side, j, k):
     """One closed skin: along the outside, round the free edge and back inside; it runs out to nothing at its low and high edge."""
-    us = np.linspace(0, 1, 120) if fine else np.array((0, .13, .26, .40, .55, .70, .78, .86, 1))
-    ts = np.linspace(0, 1, 160) if fine else np.array((0, .05, .17, .29, .41, .53, .65, .77, .88, .96, 1))
+    us = np.linspace(0, 1, 120) if fine else PLATE_US
+    ts = np.linspace(0, 1, 160) if fine else PLATE_TS
     top, g1 = plate(side, j, k, us[None], ts[:, None], False)
     low, g2 = plate(side, j, k, us[::-1][None], ts[:, None], True)
     lips = []
@@ -269,6 +277,7 @@ def draw_plate(m, fine, side, j, k):
 
 # ---- the pale ridge, from the floor in front over the hill to the floor behind
 RIDGE_ROWS, RIDGE_BONES, RIDGE_WIDE = 30, 14, 1.55
+RIDGE_SUNK = 1.15  # studs it lies in the seam of the closed shell
 
 
 def _ridge_points(ys):
@@ -500,9 +509,15 @@ def shelling(t) -> dict:
 
 @functools.lru_cache(None)
 def _ridge_when_shut():
-    """Along the seam on top of the closed shell."""
-    a = np.linspace(-math.pi / 2, math.pi / 2, 400)
-    line = np.stack([0 * a, (DOME_LONG + 1.6) * np.sin(a), (DOME_WIDE + STAND + .5) * np.cos(a) ** .92], 1)
+    """In the seam on top of the closed shell: it lies on the rings' high edges, evened out."""
+    y = np.linspace(-DOME_LONG, DOME_LONG, 600)
+    u = np.linspace(0, 1, 200)
+    high = np.max([np.interp(y, *_ring_line(j, u)[:2], left=0, right=0) for j in range(RINGS)], 0)
+    wide = np.hanning(121) / np.hanning(121).sum()
+    even = np.convolve(np.pad(high, 60, "edge"), wide, "valid") - RIDGE_SUNK
+    keep = slice(40, -40, 8)
+    ends = np.array((0, -DOME_LONG - 1.1, -.2)), np.array((0, -DOME_LONG - .9, 3.2)), np.array((0, DOME_LONG + .9, 3.2)), np.array((0, DOME_LONG + 1.1, -.2))
+    line = smooth_path([*ends[:2], *np.stack([0 * y, y, np.minimum(even, high + .3)], 1)[keep], *ends[2:]], 8)
     run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
     even = np.linspace(0, run[-1], 500)
     return np.stack([np.interp(even, run, line[:, c]) for c in range(3)], 1)
@@ -536,7 +551,7 @@ def parts() -> list[dict]:
         for j in range(RINGS):
             for k in range(PLATES):
                 name = plate_name(s, j, k)
-                add(name, "Shell", functools.partial(draw_plate, side=s, j=j, k=k), lambda v, name=name: name, None if k == 0 else plate_name(s, j, 0))
+                add(name, "ShellLeft" if s > 0 else "ShellRight", functools.partial(draw_plate, side=s, j=j, k=k), lambda v, name=name: name, None if k == 0 else plate_name(s, j, 0))
     stops = [k / RIDGE_BONES for k in range(RIDGE_BONES)]
     add("Ridge", "Limbs", RIDGE_SKIN.draw, lambda v: RIDGE_SKIN.weigh(lambda share, *_: chain(share, stops, [f"Ridge{k + 1}" for k in range(RIDGE_BONES)], .03)))
     for k in range(len(FEELERS)):
