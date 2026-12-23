@@ -295,7 +295,7 @@ def _climbed(part, rise):
     return part
 
 
-ELBOW, KNEE = 0.525, 0.60  # height of the hinge over the middle of the lower arm and the lower leg
+ELBOW, KNEE = 0.26, 0.38  # height of the hinge over the middle of the lower arm and the lower leg (the R15 joint, where the two blocks overlap)
 
 
 # =====================================================================================
