@@ -1046,7 +1046,7 @@ function Fx.regrow(character: Model, regionId: string, delay: number?)
 		if quality >= 2 then
 			local made = highlightPool:take() :: Highlight
 			made.FillTransparency = 1
-			made.OutlineColor = colour(REGROW.Outline)
+			made.OutlineColor = colour(if LimbMend.ready() then GLASS.Gold else REGROW.Outline) -- gold with the gold bands, wine with the old regrowth
 			made.OutlineTransparency = 0
 			made.Adornee = limbs[1]
 			made.Parent = fxFolder()
