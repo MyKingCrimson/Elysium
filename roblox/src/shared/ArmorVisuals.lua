@@ -299,7 +299,7 @@ local HAIR_CAP = "ElysiumHairCap"
 local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
 	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep",
 	WayfarerLady = "cap", WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep",
-	HareLady = "cap", DeerLady = "cap", MoonmarkedLady = "cap", BoarLady = "deep", BearLady = "deep" }
+	DeerLady = "cap", MoonmarkedLady = "cap", HareLady = "deep", BoarLady = "deep", BearLady = "deep" }
 local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true,
 	DeerLady = "ears", MoonmarkedLady = "ears" }
 

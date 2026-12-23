@@ -920,7 +920,7 @@ SOURCES = {  # set: (name in the game, the sourcebook's entry, colours of its cl
     "Noctyr": ("The Crimson King's Harness", "Book IV, The Age of the Crimson King", [("ArmingSkirtLong", "#3A2C34"), ("FoldedCape", "#6A2436")], "Black plate raised like a cathedral. A continent learned to look down when it passed."),
     "Nailwarden": ("Nail-Warden", "Book VIII, The Giants of the Nails", [("ArmingSkirt", "#7A6048")], "Iron cut down from a giant's coat. Strike it, listen, and you will know whether the Nails have moved."),
     "OdinUnit": ("Odin-Unit", "Book VIII, The Aesir and the Vanir", [("ArmingSkirt", "#4A4E58"), ("FoldedCape", "#C8CACC")], "Built towards perfect form for its own sake. The gold marks where it met something better."),
-    "Coachman": ("Coachman of the Way", "Book II, The Warden of the Way; Book X, Ringbearers and the Carriage", [("SplitSkirtLong", "#2C443A")], "Someone holds the reins of the Carriage of Appointment. Every coin on this coat was somebody's last."),
+    "Coachman": ("Coachman of the Way", "Book II, The Warden of the Way; Book X, Ringbearers and the Carriage", [("SplitSkirtLong", "#2C443A")], "Bottle green, cut for long roads and bad weather. The coins on it are worn smooth, every one."),
     "UnnamedKing": ("The Unnamed King", "Book VI, Awen Divarvel", [("ArmingSkirtLong", "#D2CEC2"), ("FoldedCape", "#D8D4C8")], "Elven silver from the city that no longer says his name. The name on the crown has been sanded away."),
     "Wyrmscale": ("Shed Scale of the Colum", "Book XI, Dragons", [("ArmingSkirt", "#5A4034"), ("ArmCloakTorn", "#7A5A48")], "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell."),
 }
