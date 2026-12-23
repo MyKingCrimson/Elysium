@@ -68,6 +68,7 @@ local CFG = {
 StooperMotion.ReleaseSeconds = 10
 
 local rad, sin, pi = math.rad, math.sin, math.pi
+local opened = { 0, 0, 0 } -- how far each ring of folds is open, this frame
 local ROWS = 8 -- rows of swelling skin: 5 in the neck, 3 in the body
 local SIDES = { "Left", "Right" }
 
@@ -86,6 +87,8 @@ export type State = {
 	t: number, lung: number, wave: number, meal: number, mealAt: number, mealLong: number, stopped: number, near: boolean, nearFor: number,
 	free: { [string]: number }, leaving: number, back: number, stride: number, strike: Strike?, rows: { { bone: string, centre: Vector3 } },
 	pearl: number, pearlAt: Vector3, dark: number, fade: number,
+	offsets: { [string]: Vector3 }, -- from the parent's pivot to its own
+	felt: { number }, -- what each row of skin feels of the mouthful, this frame
 }
 
 local function flat(v: Vector3): Vector3
@@ -98,7 +101,7 @@ function StooperMotion.new(parts: { [string]: Part }): State
 		swells = {}, folds = {}, plates = {}, legs = {}, palps = {}, springs = {},
 		t = 0, lung = 0, wave = 0, meal = 0, mealAt = 1.2, mealLong = CFG.Meal[1], stopped = 0, near = false, nearFor = 0,
 		free = { Middle = 0, Right = 0, Left = 0 }, leaving = 0, back = 0, stride = 0, strike = nil, rows = {},
-		pearl = 0, pearlAt = Vector3.new(), dark = 0, fade = 0,
+		pearl = 0, pearlAt = Vector3.new(), dark = 0, fade = 0, offsets = {}, felt = table.create(ROWS, 0),
 	}
 	local middle: { [string]: Vector3 }, count: { [string]: number } = {}, {}
 	local function gather(key: string, at: Vector3)
@@ -107,6 +110,7 @@ function StooperMotion.new(parts: { [string]: Part }): State
 	end
 	for name, part in parts do
 		state.pose[name] = CFrame.new()
+		if part.parent then state.offsets[name] = part.pivot - parts[part.parent].pivot end
 		local row = string.match(name, "^Swell(%d)[LR]")
 		if row then gather("Swell" .. row, part.pivot) end
 		local ring = string.match(name, "^Knead(%d)")
@@ -165,9 +169,14 @@ local function place(state: State, name: string, turn: CFrame)
 	if not part then return end
 	local base = CFrame.new(part.pivot)
 	local up = part.parent
-	if up then base = state.world[up] * CFrame.new(part.pivot - state.parts[up].pivot) end
+	if up then base = state.world[up] * CFrame.new(state.offsets[name]) end
 	state.pose[name] = turn
 	state.world[name] = base * turn
+end
+
+-- The same for a bone that carries nothing (skin, folds, plates, tips): nobody asks where it is, and there are over a hundred.
+local function tilt(state: State, name: string, turn: CFrame)
+	if state.parts[name] then state.pose[name] = turn end
 end
 
 -- The same, but `turn` is how it must stand in the axes of the root.
@@ -181,7 +190,7 @@ local function hold(state: State, names: { string }, first: number, second: numb
 	local parts = state.parts
 	local up = parts[names[first]].parent :: string
 	local held = state.world[up]
-	local from = held * (parts[names[first]].pivot - parts[up].pivot)
+	local from = held * state.offsets[names[first]]
 	local one, two = MM.reach(parts[names[first]].pivot, parts[names[second]].pivot, parts[names[last]].pivot, from, to, held, roll)
 	for k, name in names do
 		if k >= last then stand(state, name, way) elseif k >= second then stand(state, name, two) else stand(state, name, one) end
@@ -545,8 +554,8 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	for index, name in SIDES do
 		local names, f = ARMS[name], state.free[name]
 		local down = CFG.Sink * MM.between(f, G.Lower[1], G.Lower[2])
-		hold(state, names, 1, 3, 5, parts[names[5]].pivot + Vector3.new(0, 0.9 * MM.between(f, G.Open[1], G.Open[2] + 0.2) - down, 0), CFrame.new(), rad(3.5 * sin(state.lung * 0.62 + index * 2)))
 		local loose = MM.between(f, G.Open[1] + 0.5, G.Lift[2]) -- straight up off the brow first, then away
+		if loose < 1 then hold(state, names, 1, 3, 5, parts[names[5]].pivot + Vector3.new(0, 0.9 * MM.between(f, G.Open[1], G.Open[2] + 0.2) - down, 0), CFrame.new(), rad(3.5 * sin(state.lung * 0.62 + index * 2))) end
 		if loose > 0 then
 			local mirror = if name == "Left" then -1 else 1
 			local calm = soft(state, "calm", if mode == "fighting" then 0 else 1, 3, dt / 2)
@@ -572,9 +581,10 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 				end
 				way = Vector3.new(way.X * mirror, way.Y, way.Z)
 				-- from where the pad held it, to there
-				local held = state.world[piece].Rotation
-				way = mix(held * rest.Unit, way, loose)
-				local turned = held:Lerp(MM.align((before * rest).Unit, way) * before, math.min(1, loose * 3))
+				local held = if loose < 1 then state.world[piece].Rotation else nil
+				if held then way = mix(held * rest.Unit, way, loose) end
+				local turned = MM.align((before * rest).Unit, way) * before
+				if held then turned = held:Lerp(turned, math.min(1, loose * 3)) end
 				local up = if last then state.world[last] else state.world.Hump
 				local grow = if last then (part.pivot - parts[last].pivot) * (long - 1) else Vector3.new()
 				place(state, piece, CFrame.new(grow) * (up.Rotation:Inverse() * turned))
@@ -585,16 +595,23 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 
 	-- the folds knead: the ring at the sleeper's neck first, then up; all of them draw tight before a swallow. To let go, they
 	-- open from the lowest ring up, and close again when the head is well away
+	local gulp = MM.swell(since, 0.04, 0.2, 0.3, 0.75) * fed -- the mouthful goes up through them
+	local drawn = CFG.Squeeze * draw
+	local kneading = CFG.Knead * (0.55 + 0.45 * go) * (0.4 + 0.6 * fed)
+	for ring = 1, 3 do
+		local late = (3 - ring) * 0.06
+		opened[ring] = if free > 0 then MM.swell(free, G.Open[1] + late, G.Open[2] + late, G.Shut[1], G.Shut[2]) * (0.35 + 0.13 * ring) else 0 -- one after the other but close, or the dark inside comes through between two folds
+	end
 	for _, f in state.folds do
 		local w = sin(state.wave * 2 * pi / CFG.KneadTime - (3 - f.ring) * 1.15 - f.column * 0.42)
-		local open = MM.swell(since, 0.04, 0.2, 0.3, 0.75) * (if f.ring == 1 then 1 else 0.35) * fed -- the mouthful goes up through them
-		local late = (3 - f.ring) * 0.06
-		local part = MM.swell(free, G.Open[1] + late, G.Open[2] + late, G.Shut[1], G.Shut[2]) * (0.35 + 0.13 * f.ring) -- one after the other but close, or the dark inside comes through between two folds
-		local inward = CFG.Knead * (w - 0.35) * (0.55 + 0.45 * go) * (0.4 + 0.6 * fed) + CFG.Squeeze * draw - 0.2 * open - part
-		place(state, f.name, CFrame.new(f.inward * inward + Vector3.new(0, 0.4 * CFG.Knead * w + 0.06 * draw + 0.25 * part, 0)))
+		local part = opened[f.ring]
+		local inward = kneading * (w - 0.35) + drawn - 0.2 * gulp * (if f.ring == 1 then 1 else 0.35) - part
+		tilt(state, f.name, CFrame.new(f.inward * inward + Vector3.new(0, 0.4 * CFG.Knead * w + 0.06 * draw + 0.25 * part, 0)))
 	end
+	local felt = state.felt
+	for row = 1, ROWS do felt[row] = passing(row) end
 	for _, b in state.swells do
-		place(state, b.name, CFrame.new(b.out * (CFG.Swell[b.row] * passing(b.row))))
+		tilt(state, b.name, CFrame.new(b.out * (CFG.Swell[b.row] * felt[b.row])))
 	end
 	for _, p in state.plates do
 		local open: number
@@ -605,12 +622,12 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 			local row = 6 + (15 - p.row) * 0.55
 			open = CFG.Plate * (1 + 0.5 * echo) + CFG.PlateSwallow * passing(row) + CFG.PlateFull * full * math.clamp((p.row - 7) / 4, 0, 1)
 		end
-		place(state, p.name, CFrame.fromAxisAngle(p.axis, rad(math.clamp(open, 0, CFG.PlateMax) * p.share)))
+		tilt(state, p.name, CFrame.fromAxisAngle(p.axis, rad(math.clamp(open, 0, CFG.PlateMax) * p.share)))
 	end
 	-- the thin feelers on the neck: spread as the mouthful goes by, else one of them taps now and then; they turn to who is near, pair after pair
 	for _, p in state.palps do
-		local part, up = parts[p.base], state.world[parts[p.base].parent :: string]
-		local by = passing(p.row)
+		local up = state.world[parts[p.base].parent :: string]
+		local by = felt[p.row]
 		local beat = state.lung * 0.45 + MM.chance(p.seed) * 7
 		local turn = math.floor(beat)
 		local tap = if MM.chance(turn * 7 + p.seed) < 0.3 then MM.swell(beat - turn, 0.1, 0.25, 0.3, 0.55) else 0
@@ -619,13 +636,13 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 		if look and up and heed > 0.001 then state.springs[p.base].to = look end
 		local to = state.springs[p.base].to
 		if to and heed > 0.001 then
-			local here = up * (part.pivot - parts[part.parent :: string].pivot)
+			local here = up * state.offsets[p.base]
 			local axis, angle = MM.align(p.rest, (up.Rotation:Inverse() * (to - here)).Unit):ToAxisAngle()
 			toward = CFrame.fromAxisAngle(axis, math.min(angle, rad(36)) * heed)
 			more = CFrame.fromAxisAngle(toward:Inverse() * axis, math.clamp(angle - rad(20), 0, rad(55)) * heed)
 		end
 		place(state, p.base, toward * CFrame.Angles(0, 0, rad(p.side * (13 * by + 5 * tap + 8 * heed))) * CFrame.Angles(rad(2 * sin(state.lung * 0.7 + p.seed)), 0, 0))
-		if parts[p.tip] then place(state, p.tip, more * CFrame.Angles(rad(-10 * by - 22 * tap), 0, rad(p.side * 6 * by))) end
+		tilt(state, p.tip, more * CFrame.Angles(rad(-10 * by - 22 * tap), 0, rad(p.side * 6 * by)))
 	end
 
 	-- the pearl light: out of the sleeper's brow as it jolts, through the folds, up with the mouthful, gone in the hump
