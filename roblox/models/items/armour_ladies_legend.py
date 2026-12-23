@@ -328,7 +328,7 @@ def mourner_helm():
         d, along = seam(c), np.where(c.eb < c.es, c.x, c.y)
         c.hem, c.thread = smooth(0.078, 0.070, d), smooth(0.012, 0.007, np.abs((along / 0.085 + d * 5) % 1 - 0.5) * 0.085) * smooth(0.030, 0.036, d) * smooth(0.098, 0.090, d)
         return 0.012 * c.hem + 0.010 * c.thread
-    parts = [K.surface("Veil", fall, 57, [0, 0.10, 0.20, 0.29, 0.36, 0.46, 0.57, 0.68, 0.79, 0.90, 1], VEIL, thick=0.014, rims="blr", back=True, flip=True, relief=lambda c: sewn(c) + 0.006 * noise(c.x, c.y, 3, 4), layers=lambda c, h: [(0.28 * c.hem, ASH), (0.9 * c.thread, COAL)])]
+    parts = [K.surface("Veil", fall, 49, [0, 0.12, 0.24, 0.36, 0.48, 0.61, 0.74, 0.87, 1], VEIL, thick=0.014, rims="blr", back=True, flip=True, relief=lambda c: sewn(c) + 0.006 * noise(c.x, c.y, 3, 4), layers=lambda c, h: [(0.28 * c.hem, ASH), (0.9 * c.thread, COAL)])]
     # the crown: three thin branches twisted together, short twigs standing out of them all the way round, no two alike
     rough = lambda c: 0.010 * np.sin(c.y * 40 + 3 * np.sin(c.u * 2 * math.pi)) + 0.008 * noise(c.x, c.y, 8, 3)
     around = lambda t, z, off: W.skin(t, z, 0.075 + off)
@@ -489,7 +489,7 @@ def hour_torso():
     parts += L.buttons([(0.0, z) for z in np.linspace(0.70, -0.42, 11)], SILVER, 0.060, 0.034, 8)
     end = L.chest(0.0, -0.53, 0.105)
     parts.append(roll("LostButton", [end, (0.03, end[1] - 0.02, -0.60), (0.01, end[1] - 0.015, -0.70), (0.05, end[1] - 0.01, -0.78)], 0.010, SILVER, us=7, sides=4))
-    parts.append(limb("Collar", [(0.80, 0.670, 0.585), (0.92, 0.645, 0.615), (1.035, 0.650, 0.640)], FULL, 2.4, us=21, vs=3, tone=BLACK, rims="bt", back=True, thick=0.045, relief=lambda c: 0.012 * smooth(0.030, 0.022, c.et), layers=lambda c, h: [(np.maximum(smooth(0.026, 0.018, c.et), 0.8 * smooth(0.008, 0.004, np.abs(c.et - 0.050))), SILVER)]))
+    parts.append(limb("Collar", [(0.80, 0.670, 0.585), (0.89, 0.645, 0.615), (0.965, 0.650, 0.640)], FULL, 2.4, us=21, vs=3, tone=BLACK, rims="bt", back=True, thick=0.045, relief=lambda c: 0.012 * smooth(0.030, 0.022, c.et), layers=lambda c, h: [(np.maximum(smooth(0.026, 0.018, c.et), 0.8 * smooth(0.008, 0.004, np.abs(c.et - 0.050))), SILVER)]))
     parts.append(Y.yoke(BLACK))
     parts.append(Y.ring("Belt", -0.60, 0.115, 0.072, SILVER, lip=0.0, rims="bt", back=True, thick=0.04, relief=lambda c: border(c, 0.018, 0.010, 0.008, "bt")[0] + 0.010 * ((c.x % 0.18) < 0.10)))
     # the scales hang level from her belt, one pan on each side

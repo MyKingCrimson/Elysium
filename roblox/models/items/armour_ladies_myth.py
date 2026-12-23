@@ -56,6 +56,7 @@ FISH = lambda c, h: [(0.75 * smooth(0.84, 0.97, c.s), NACRE), (0.55 * smooth(0.4
 
 
 def pearls(name, pts, r=0.038, step=0.085, us=None):
+    r, step = r * 1.12, step * 1.35  # few and round: every pearl costs twenty triangles
     long = sum(math.dist(a, b) for a, b in zip(pts, pts[1:]))
     n = max(3, round(long / step))
     return roll(name, pts, lambda u: r * (0.45 + 0.55 * np.abs(np.sin(np.pi * n * np.asarray(u)))), PEARL, us=us or 2 * n + 1, sides=5)
@@ -138,7 +139,7 @@ def tide_torso():
     parts.append(disc("Drop", body(0, 0.60, 0.115), (0, -1, 0.25), 0.090, [(1, -0.03), (0.95, 0.030), (0.78, 0.034), (0.70, 0.020), (0, 0.070)], A.GEM, 12, layers=lambda c, h: [(smooth(0.32, 0.26, c.v), PEARL)]))
     parts += [pearls("Throat", [(0.56 * math.sin(t), -0.50 * math.cos(t) - 0.02, 0.86) for t in np.linspace(-math.pi, math.pi, 13)], 0.040, 0.10)]
     for i, z in enumerate((-0.42, -0.60)):
-        ring = Y.roll_round(f"Waist{i}", z, 0.085 + 0.01 * i, 0.040, PEARL, us=57, relief=lambda c: 0.0 * c.x)
+        ring = Y.roll_round(f"Waist{i}", z, 0.085 + 0.01 * i, 0.040, PEARL, us=41, relief=lambda c: 0.0 * c.x)
         parts.append(ring)
     parts.append(Y.ring("Belt", -0.575, 0.140, 0.072, CORAL, lip=0.0, rims="bt", back=True, thick=0.04, relief=lambda c: 0.018 * np.abs(np.sin(c.u * math.pi * 40 + 6 * c.v))))
     for s in (-1, 1):  # pearls loop over the hips
@@ -389,13 +390,14 @@ def noctyr_helm():
         parts.append(roll(f"Spire{i}", [tuple(foot), tuple(foot + (tip - foot) * 0.35), tuple(foot + (tip - foot) * 0.70), tuple(tip)], lambda u: np.interp(u, [0, 0.10, 0.16, 0.45, 0.52, 0.60, 1], [0.060, 0.060, 0.042, 0.036, 0.056, 0.036, 0.006]), SILVER if i % 2 else BLACK, us=[0, 0.10, 0.16, 0.45, 0.52, 0.60, 1], sides=6))
         # the little rose under each arch
         if near(np.array(float(mid)), 0) < 100:
+            parts.append(roll(f"Mullion{i}", [tuple(W.skin(mid, 0.36, 0.030)), _lift(mid, 0.38 + (top - 0.38) * 0.50, flare(0.6) - 0.012), _lift(mid, top, flare(top))], 0.017, SILVER, us=4, sides=4))
             parts.append(disc(f"Rose{i}", _lift(mid, 0.38 + (top - 0.38) * 0.50, flare(0.6)), out_at(mid, 0.05), 0.070, [(1, -0.02), (0.90, 0.024), (0.62, 0.020), (0, 0.035)], SILVER, 8, back=True, layers=lambda c, h: [(smooth(0.42, 0.50, c.v), WINE)]))
     parts += [disc("StoneRim", tuple(W.skin(0, 0.325, 0.055)), (0, -1, 0.05), 0.110, [(1, -0.03), (0.96, 0.034), (0.74, 0.038), (0.66, 0.012), (0, 0.0)], SILVER, 12), disc("Stone", tuple(W.skin(0, 0.325, 0.062)), (0, -1, 0.05), 0.076, [(1, 0.0), (0.75, 0.038), (0, 0.055)], RUBY, 8)]
     for s in (-1, 1):  # long drops beside the cheeks
         for i, (t, long) in enumerate(((62, 0.52), (74, 0.68), (86, 0.52))):
             a = np.array(W.skin(s * t, 0.24, 0.055))
             parts.append(roll(f"Drop{s}{i}", [tuple(a), tuple(a + (s * 0.02, 0, -long * 0.6)), tuple(a + (s * 0.03, 0, -long))], lambda u: np.interp(u, [0, 0.70, 0.80, 0.90, 1], [0.012, 0.012, 0.040, 0.030, 0.004]), SILVER, us=[0, 0.35, 0.70, 0.80, 0.90, 1], sides=5))
-    return parts
+    return drawn_in(parts, 0.060)
 
 
 RUBY = replace(A.GEM, base="#7A1024", light="#F05A70", dark="#2A0410")
