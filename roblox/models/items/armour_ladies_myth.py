@@ -75,6 +75,13 @@ def fin(name, root, spread, centre, tone=SHELL, ribs=6, out=(0, 0, 1), edge=0.10
     return K.surface(name, base, np.linspace(0, 1, 2 * ribs + 1), [0.06, 0.4, 0.75, 1], tone, rims="btlr", back=True, thick=0.03, relief=lambda c: 0.026 * smooth(0.80, 0.97, bone(c)), layers=lambda c, h: [(0.85 * smooth(0.80, 0.95, bone(c)), NACRE), (0.6 * smooth(0.55, 0.0, c.v), DEEP)])
 
 
+def drawn_in(parts, by=0.070):
+    """Headgear pulled in beside and behind the head, where the hair is thinner than W.skin()."""
+    for part in parts:
+        part.moves.append(lambda q: q - np.stack([q[..., 0], q[..., 1] - SNUG[1], 0 * q[..., 2]], -1) * (by * smooth(20, 75, np.degrees(np.arctan2(np.abs(q[..., 0]), -(q[..., 1] - SNUG[1])))))[..., None])
+    return parts
+
+
 def tide_helm():
     """Fins of scale sweep back from her temples, a small fan shell on the brow between ropes of pearls, coral growing from one side. Her hair is free."""
     parts = []
@@ -82,14 +89,14 @@ def tide_helm():
     parts.append(limb("Diadem", [(0.255, 0.780, 0.722), (0.305, 0.795, 0.737), (0.350, 0.782, 0.726)], FULL, 2.2, us=21, vs=3, tone=SHELL, at=SNUG, rims="bt", back=True, thick=0.035, low=Y.nape(0.08), high=lambda th: Y.nape(0.08)(th) + 0.10 * np.clip(1 - near(th, 0) / 30, 0, 1) ** 1.4, relief=lambda c: border(c, 0.016, 0.010, 0.008, "bt")[0], layers=lambda c, h: [(rim_of(c, 0.018), PEARL)]))
     shell = Q.shade(PEARL, 1.0)
     ray = lambda c: 0.030 * np.abs(np.cos((c.u - 0.5) * math.pi * 7)) * smooth(0.0, 0.35, c.v)
-    o = np.array(W.skin(0, 0.275, 0.050))
+    o = np.array(W.skin(0, 0.275, 0.030))
 
     def fan(u, v):
         a = (u - 0.5) * rad(150)
         r = 0.255 * v * (1 + 0.05 * np.abs(np.cos((u - 0.5) * math.pi * 7)))
         y = -0.045 * np.sin(np.pi * np.clip(v, 0, 1)) + 0.055 * v * v
         return o + np.stack([np.sin(a) * r, y, np.cos(a) * r], -1)
-    parts += [K.surface("Shell", fan, 15, [0.05, 0.4, 0.75, 1], shell, rims="btlr", back=True, thick=0.035, relief=ray, layers=lambda c, h: [(0.5 * smooth(0.4, 0.9, np.sin(c.v * 20)), SHELL)]), disc("Drop", tuple(o + (0, -0.045, 0.005)), (0, -1, 0), 0.062, [(1, -0.02), (0.75, 0.040), (0, 0.062)], A.GEM, 10)]
+    parts += [K.surface("Shell", fan, 15, [0.05, 0.4, 0.75, 1], shell, rims="btlr", back=True, thick=0.035, relief=ray, layers=lambda c, h: [(0.5 * smooth(0.4, 0.9, np.sin(c.v * 20)), SHELL)]), disc("Drop", tuple(o + (0, -0.036, 0.005)), (0, -1, 0), 0.062, [(1, -0.02), (0.75, 0.026), (0, 0.040)], A.GEM, 10)]
     for s in (-1, 1):
         root = W.skin(s * 72, 0.22, 0.03)
         tips = [(s * 1.10, 0.10, 0.86), (s * 1.30, 0.30, 0.70), (s * 1.42, 0.52, 0.46), (s * 1.40, 0.66, 0.18), (s * 1.24, 0.72, -0.10), (s * 1.02, 0.66, -0.30)]
@@ -108,7 +115,7 @@ def tide_helm():
         if i < 2:
             m = a + np.array((dx * 0.55, dy, dz * 0.62))
             parts.append(G.horn(f"Twig{i}", [tuple(m), tuple(m + (0.09 - 0.20 * i, -0.02, 0.10)), tuple(m + (0.11 - 0.24 * i, -0.02, 0.22))], 0.026, CORAL, 4, 5))
-    return parts
+    return drawn_in(parts)
 
 
 def collar_shell(name, th, half, foot, tone, out=0.0):
@@ -187,7 +194,7 @@ def flame_helm():
         a = np.array(W.skin(t, 0.27 if abs(t) > 100 else 0.32, 0.040))
         parts.append(tongue(f"Low{i}", tuple(a), tuple(np.array((a[0] * 0.92, a[1] * 0.92 + 0.02, a[2] + h))), 0.26, out_at(t, 0.1), 0.04 * (1 if i % 2 else -1)))
     parts += [disc("GemRim", tuple(W.skin(0, 0.330, 0.060)), (0, -1, 0.05), 0.105, [(1, -0.03), (0.96, 0.032), (0.74, 0.036), (0.66, 0.012), (0, 0.0)], BRASS, 12), disc("Gem", tuple(W.skin(0, 0.330, 0.066)), (0, -1, 0.05), 0.072, [(1, 0.0), (0.75, 0.035), (0, 0.050)], A.GEM, 10)]
-    return parts
+    return drawn_in(parts)
 
 
 def fire_edge(c, y, high=0.26, wide=0.20):
@@ -223,10 +230,13 @@ def flame_torso():
 def flame_pauldron():
     """Three broad tongues folded down over the shoulder, on a full white sleeve."""
     parts = [Y.full("Sleeve", [(-0.60, 0.560, 0.560), (-0.30, 0.625, 0.620), (0.10, 0.610, 0.605), (0.40, 0.570, 0.570)], WHITE, 0.03, 10, 0.040), Y.sleeve(WHITE), cap(CHAR, None, lambda c, h: [(smooth(0.040, 0.032, c.eb), BRASS)], 0.40, 0.0)]
-    for i, (t, foot, w) in enumerate(((38, 0.12, 0.50), (142, 0.12, 0.50), (90, -0.10, 0.62))):
-        s, k = math.sin(rad(t)), -math.cos(rad(t))
-        parts.append(tongue(f"Flame{i}", (0.30 * s, 0.30 * k, 0.800 + 0.012 * (i == 2)), (0.790 * s, 0.790 * k, foot), w, (s, k, 0.75), 0.05 * (1 if i % 2 else -1)))
-    return parts + [disc("Pin", (0.27, 0, 0.835), (0.4, 0, 1), 0.085, [(1, -0.03), (0.9, 0.032), (0.6, 0.030), (0, 0.055)], BRASS, 10)]
+    lick = lambda t, r, z: (r * math.sin(rad(t)), -r * math.cos(rad(t)), z)
+    for i, (t, foot, w) in enumerate(((14, 0.16, 0.34), (166, 0.16, 0.34), (44, 0.02, 0.42), (136, 0.02, 0.42), (90, -0.16, 0.56))):  # the tongues hang from the rim of the cap
+        parts.append(tongue(f"Flame{i}", lick(t, 0.600, 0.735), lick(t, 0.755, foot), w, out_at(t, 0.15), 0.05 * (1 if i % 2 else -1), BRASS if i % 2 == 0 else FIRE))
+    for i in range(9):  # and a low fire lies on its top, round the pin
+        t = 40 * i
+        parts.append(tongue(f"Lick{i}", (0.20 + 0.07 * math.sin(rad(t)), -0.07 * math.cos(rad(t)), 0.850), (0.20 + (0.27 + 0.07 * (i % 2)) * math.sin(rad(t)), -(0.36 + 0.10 * (i % 2)) * math.cos(rad(t)), 0.852), 0.17, (0, 0, 1), 0.03 * (1 if i % 2 else -1), BRASS))
+    return parts + [disc("Pin", (0.20, 0, 0.865), (0.05, 0, 1), 0.110, [(1, -0.03), (0.9, 0.032), (0.6, 0.030), (0, 0.055)], BRASS, 12)]
 
 
 def flame_bracer():
