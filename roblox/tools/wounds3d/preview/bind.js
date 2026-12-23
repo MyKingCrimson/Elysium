@@ -17,7 +17,7 @@ function strip(geo, pts, thick) {
   geo.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.Float32BufferAttribute(col, 3)); geo.setAttribute('run', new THREE.Float32BufferAttribute(run, 1)); geo.setIndex(idx); geo.computeVertexNormals();
 }
 // the light a band carries itself follows its relief too, or the grooves fill up
-const relief = (m) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb * vColor.rgb; totalEmissiveRadiance += vec3(1.0, 0.94, 0.78) * 1.1 * exp(-pow((vRun - uShine) * 9.0, 2.0));').replace('#include <common>', '#include <common>\n varying float vRun; uniform float uShine;'); s.uniforms.uShine = SHINE; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n attribute float run; varying float vRun;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRun = run;'); }; return m; };
+const relief = (m) => { m.onBeforeCompile = (s) => { s.fragmentShader = s.fragmentShader.replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n totalEmissiveRadiance *= vColor.rgb * vColor.rgb; totalEmissiveRadiance += vec3(1.0, 0.9, 0.66) * 0.6 * exp(-pow((vRun - uShine) * 9.0, 2.0));').replace('#include <common>', '#include <common>\n varying float vRun; uniform float uShine;'); s.uniforms.uShine = SHINE; s.vertexShader = s.vertexShader.replace('#include <common>', '#include <common>\n attribute float run; varying float vRun;').replace('#include <begin_vertex>', '#include <begin_vertex>\n vRun = run;'); }; return m; };
 const SHINE = { value: -1 };
 const metal = () => relief(new THREE.MeshStandardMaterial({ vertexColors: true, color: LIT.clone(), roughness: 0.4, metalness: 0.25, emissive: LIT.clone(), emissiveIntensity: 0.12, transparent: true, side: THREE.DoubleSide }));
 
@@ -36,7 +36,7 @@ function wedge(size) {
 }
 
 // kind limb: bands go round it. kind trunk: bands lie flat across the spot. bend(k 0..1) turns the body part itself.
-export function broken({ kind = 'limb', half = 0.5, at = 0, gap = 0.3, wide = 0.047, length = 0.95, bend = () => {}, from = [2.6, 2.2, 2.6], bands = 3 }) {
+export function broken({ kind = 'limb', half = 0.5, at = 0, gap = 0.3, wide = 0.047, length = 0.95, bend = () => {}, from = [2.6, 2.2, 2.6], bands = 3, ink = true, time = TIME }) {
   const g = new THREE.Group(), limb = kind === 'limb'; g.position.y = at;
   const inkMat = new THREE.MeshBasicMaterial({ color: INK, transparent: true, side: THREE.DoubleSide, depthWrite: false }), line = new THREE.Mesh(new THREE.BufferGeometry(), inkMat), rimMat = new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: 0.16, side: THREE.DoubleSide, depthWrite: false }), rim = new THREE.Mesh(new THREE.BufferGeometry(), rimMat); g.add(rim, line);
   // the break: long steps to and fro, straightened by k
@@ -62,7 +62,7 @@ export function broken({ kind = 'limb', half = 0.5, at = 0, gap = 0.3, wide = 0.
     const x = (s - 0.5) * half * 2, k = smooth(clamp(Math.min(s, 1 - s) * 9)); return { p: new THREE.Vector3(x, b.y + b.lean * x / half, 0.014 - 0.045 * (1 - k) + 0.16 * loose * Math.sin(Math.PI * s)), n: new THREE.Vector3(0, 0, 1), w: wide * (0.85 + 0.15 * k) };
   }
   g.play = (t) => {
-    const open = t == null || t < 0, T = TIME, sink = open ? 0 : smooth(span(t, ...T.sink)); let straight = 0;
+    const open = t == null || t < 0, T = time, sink = open ? 0 : smooth(span(t, ...T.sink)); let straight = 0;
     list.forEach((b, i) => {
       const t0 = T.starts[i], q = open ? 0 : easeOut(span(t, t0, t0 + T.wind)), tight = open ? 0 : smooth(span(t, t0 + T.wind * 0.75, t0 + T.wind + T.pull)); straight += tight * 0.2;
       const on = q > 0.01 && sink < 1; b.band.visible = on; b.tail.visible = b.haze.visible = on && q < 0.995; b.lock.visible = tight > 0.02 && sink < 1; b.spark.visible = on;
@@ -80,10 +80,10 @@ export function broken({ kind = 'limb', half = 0.5, at = 0, gap = 0.3, wide = 0.
     });
     SHINE.value = open ? -1 : -0.2 + 1.4 * span(t, T.snapped - 0.02, T.snapped + 0.32);
     const kick = open ? 0 : span(t, T.snap, T.snapped); straight = Math.min(1, straight + 0.4 * smooth(kick)); const over = open ? 0 : Math.max(0, 1 - Math.abs(t - T.snapped - 0.03) / 0.09) * 0.14; bend(1 - straight - over);
-    const healed = open ? 0 : span(t, 1.5, 2.4); crack(line, 1 - straight, 0, 0.02 * (1 - 0.55 * healed)); crack(rim, 1 - straight, 0.017, 0.011); inkMat.opacity = 0.95 - 0.7 * healed; rimMat.opacity = 0.2 * (1 - healed);
+    const healed = open ? 0 : span(t, 1.5, 2.4); crack(line, 1 - straight, 0, 0.02 * (1 - 0.55 * healed)); line.visible = rim.visible = ink; crack(rim, 1 - straight, 0.017, 0.011); inkMat.opacity = 0.95 - 0.7 * healed; rimMat.opacity = 0.2 * (1 - healed);
     const w = open ? 0 : span(t, ...T.ring), e = easeOut(w); hoop.visible = w > 0 && w < 1;
     if (hoop.visible) { hoop.geometry.dispose(); const R = limb ? half * 1.45 + 0.2 * e : 0.22 + 0.42 * e; hoop.geometry = new THREE.RingGeometry(R - (limb ? 0.09 : 0.05) * (1 - w) - 0.015, R, 72); hoop.rotation.x = limb ? -Math.PI / 2 + 0.12 : 0; hoop.position.z = limb ? 0 : 0.06; hoop.material.opacity = 1 - w ** 2; }
-    lamp.intensity = open ? 0 : 0.9 * Math.max(0, 1 - Math.abs(t - T.snapped) / 0.3) + 0.35 * span(t, 0, 0.2) * (1 - span(t, 1.6, 2.2));
+    lamp.intensity = open ? 0 : 0.9 * Math.max(0, 1 - Math.abs(t - T.snapped) / 0.3) + 0.35 * span(t, T.starts[0], T.starts[0] + 0.2) * (1 - span(t, T.snapped + 0.1, T.snapped + 0.7));
   };
   g.play(null); return g;
 }
