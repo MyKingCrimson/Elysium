@@ -173,7 +173,7 @@ def warden_helm():
              limb("Throat", [(-0.76, 1.04, 0.93), (-0.58, 0.93, 0.88), (-0.42, 0.74, 0.78), (-0.34, 0.70, 0.745)], (-47, 47), 2.6, us=9, vs=4, tone=WD_IRON, rims="bt", back=True, thick=0.04, high=lambda th: -0.05 * np.clip(1 - near(th, 0) / 40, 0, 1), **mail)]
     beaten = lambda c: 0.012 * (noise(c.x, c.y, 2.4, 3) - 0.5) + border(c, 0.05, 0.022, 0.014, "b")[0] + rivets((c.u * 16) % 1 - 0.5, (c.eb - 0.085) * 6, [(0, 0)], 0.16, 0.014) + 0.018 * smooth(0.05, 0.03, np.abs(((c.u * 4) % 1) - 0.5) * c.width / 4) * smooth(0.10, 0.14, c.eb)
     cap = limb("IronCap", [(0.20, 0.728, 0.752), (0.29, 0.728, 0.752), (0.42, 0.70, 0.725), (0.62, 0.575, 0.60), (0.81, 0.34, 0.355), (0.94, 0.09, 0.09), (0.965, 0.004, 0.004)], FULL, 2.4, us=21, vs=7, tone=WD_STEEL, rims="b", back=True, thick=0.05, relief=beaten)
-    nose = ribbon("NoseGuard", [(0, -0.735, 0.43), (0, -0.765, 0.27), (0, -0.745, 0.06), (0, -0.70, -0.20)], lambda u: 0.165 + 0.075 * np.asarray(u), WD_STEEL, across=(1, 0, 0), us=6, vs=3, bow=0.045, thick=0.045, rims="btlr", relief=lambda c: border(c, 0.028, 0.014, 0.010)[0])
+    nose = ribbon("NoseGuard", [(0, -0.700, 0.43), (0, -0.738, 0.28), (0, -0.712, 0.06), (0, -0.665, -0.20)], lambda u: 0.165 + 0.075 * np.asarray(u), WD_STEEL, across=(1, 0, 0), us=6, vs=3, bow=0.045, thick=0.045, rims="btlr", relief=lambda c: border(c, 0.028, 0.014, 0.010)[0])
     return parts + [cap, nose]
 
 
@@ -264,7 +264,8 @@ def vanguard_torso():
         return front * 0.030 * ((k + 0.5) % 1) * smooth(0.72, 0.60, c.P[..., 2]) + 0.012 * c.gilt + border(c, 0.046, 0.028, 0.014, "bt")[0]
     parts = G.robe(VANGUARD) + [G.shell(VG_STEEL, bow, lambda c, h: [(c.gilt, VG_GILT), (G.rim_of(c, 0.046, "bt"), VG_GILT)], keel=0.13)]
     parts += [limb("Gorget", [(0.56, 0.96, 0.72), (0.74, 0.86, 0.69), (0.90, 0.76, 0.67), (1.02, 0.79, 0.72)], FULL, 3.2, us=21, vs=4, tone=VG_STEEL, rims="bt", back=True, thick=0.05, low=lambda th: -0.20 * np.clip(1 - near(th, 0) / 42, 0, 1), bulge=lambda th, z: -0.09 * A.window(th, 180, 60, 16) * smooth(0.96, 0.76, z), relief=edged(sides="bt", wide=0.042), layers=trim(VG_GILT, "bt", 0.042))]
-    parts.append(limb("CapeSeat", [(-0.50, 1.01, 0.640), (-0.10, 1.045, 0.688), (0.42, 1.055, 0.700), (0.72, 0.98, 0.640)], (108, 252), 5, us=11, vs=4, tone=replace(VG_RED, base="#54141E"), rims="", relief=G.folds(9, 0.020)))  # the cape's own lining: no steel shows beside it
+    parts.append(limb("CapeSeat", [(-0.50, 1.00, 0.628), (-0.10, 1.02, 0.640), (0.20, 1.03, 0.650)], (108, 252), 5, us=11, vs=3, tone=replace(VG_RED, base="#54141E"), rims="", relief=G.folds(9, 0.012)))  # the cape's own lining: no steel shows beside it
+    parts.append(limb("CapeYoke", [(0.06, 1.05, 0.720), (0.28, 1.06, 0.722), (0.52, 1.04, 0.705), (0.72, 0.98, 0.640)], (107, 253), 5, us=15, vs=4, tone=VG_RED, rims="b", back=True, thick=0.03, relief=edged(sides="b", wide=0.036), layers=trim(VG_GILT, "b", 0.036)))  # the cloth over the shoulders that the cape hangs from
     parts += [G.star("Sun", (0, -0.835, 0.30), (0, -1, 0.05), 0.20, VG_GILT, 12, 0.62, 0.05)] + stone(VANGUARD, (0, -0.875, 0.30), (0, -1, 0.05), 0.085, 1.2)
     for i, (z, w) in enumerate(((-0.80, 1.04), (-0.98, 1.075), (-1.16, 1.11))):  # a lamed fauld, each lame pointed like the breast
         parts.append(limb(f"Fauld{i}", [(z - 0.10, w, w - 0.36), (z + 0.03, w - 0.01, w - 0.37), (z + 0.14, w - 0.05, w - 0.41)], (-42, 42), 5, us=9, vs=3, tone=VG_STEEL, rims="btlr", back=True, thick=0.045, low=lambda th: -0.09 * np.clip(1 - near(th, 0) / 30, 0, 1), relief=edged(), layers=trim(VG_GILT)))
