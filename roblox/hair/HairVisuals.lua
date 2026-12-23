@@ -62,26 +62,48 @@ local function hang(head: BasePart, template: BasePart, shape: any, pivotAt: { n
 	return p
 end
 
--- Shows what the headgear leaves in sight. The trimmed mesh exists only while an open helm is worn.
+-- The meshes that stand in for a style under an open helm, by name: its own trimmed one, or all that shows of a low-tied style.
+local function standIns(styleId: string, cap: any): { [string]: { shape: any, pivot: { number }? } }
+	local out = {}
+	local source = cap.as or styleId
+	local trimmed = HairCaps[source]
+	if trimmed and trimmed.size then out[CFG.CapPrefix .. source] = { shape = trimmed } end
+	if cap.as then
+		local style = HairData.ById[source]
+		for _, shape in ipairs(style.meshes) do
+			if not trimmed or trimmed.keep[shape.channel] then
+				out["Hair_" .. source .. "_" .. shape.channel] = { shape = shape, pivot = style.pivot }
+			end
+		end
+	end
+	return out
+end
+
+-- Shows what the headgear leaves in sight. Stand-ins exist only while an open helm is worn.
 local function refresh(char: Model, model: Model)
 	local styleId = model:GetAttribute("Style") :: string
 	local hidden = model:GetAttribute("Hidden") == true
 	local cap = not hidden and char:GetAttribute(CFG.CapAttribute) == "cap" and HairCaps[styleId] or nil
-	local capName = CFG.CapPrefix .. styleId
-	local trimmed = model:FindFirstChild(capName)
-	if trimmed and not (cap and cap.size) then
-		trimmed:Destroy()
-	elseif cap and cap.size and not trimmed then
-		local head, folder = char:FindFirstChild("Head") :: BasePart?, ReplicatedStorage:FindFirstChild(CFG.MeshFolder)
-		local template = folder and folder:FindFirstChild(capName)
-		if head and template and template:IsA("BasePart") then
-			hang(head, template, cap, nil, model:GetAttribute("Dye") :: Color3).Parent = model
+	local wanted = if cap then standIns(styleId, cap) else {}
+	local own = "^Hair_" .. styleId .. "_(%a+)$"
+	for _, p in ipairs(model:GetChildren()) do
+		if p:IsA("BasePart") then
+			local channel = string.match(p.Name, own)
+			if channel then
+				p.Transparency = if not hidden and (not cap or cap.keep[channel]) then 0 else 1
+			elseif wanted[p.Name] then
+				wanted[p.Name] = nil -- already on the head
+			else
+				p:Destroy()
+			end
 		end
 	end
-	for _, p in ipairs(model:GetChildren()) do
-		if p:IsA("BasePart") and p.Name ~= capName then
-			local shown = not hidden and (not cap or cap.keep[string.match(p.Name, "_(%a+)$")])
-			p.Transparency = shown and 0 or 1
+	local head, folder = char:FindFirstChild("Head") :: BasePart?, ReplicatedStorage:FindFirstChild(CFG.MeshFolder)
+	for name, part in pairs(wanted) do
+		local template = folder and folder:FindFirstChild(name)
+		if head and template and template:IsA("BasePart") then
+			local dye = model:GetAttribute("Dye") :: Color3
+			hang(head, template, part.shape, part.pivot, colorOf(part.shape.channel or "Hair", dye, model:GetAttribute("Skin") :: Color3)).Parent = model
 		end
 	end
 end
@@ -104,6 +126,7 @@ function HairVisuals.wear(char: Model, styleId: string, dye: Color3, skin: Color
 	model.Name = CFG.ModelName
 	model:SetAttribute("Style", styleId)
 	model:SetAttribute("Dye", dye)
+	model:SetAttribute("Skin", skin)
 	for _, shape in ipairs(style.meshes) do
 		local template = folder:FindFirstChild("Hair_" .. styleId .. "_" .. shape.channel)
 		if template and template:IsA("BasePart") then

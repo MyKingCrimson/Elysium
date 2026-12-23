@@ -2,7 +2,7 @@
 
 Usage: python render.py <out-dir> [Style ...]   env HAIR_SAMPLES (24), HAIR_SIZE (330), HAIR_VIEWS ("30,115,180"), HAIR_PEOPLE,
     HAIR_DYE=<dye>, HAIR_OUTLINE=1 (black shape), HAIR_ROUGH (.6),
-    HAIR_CAP=1 (as worn under an open helm, with a plain helm; HAIR_HELM=<file from check_caps.py> for a real one), HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
+    HAIR_CAP=1 (as worn under an open helm, with a plain helm; HAIR_HELM=<file from check_caps.py> for a real one, HAIR_METAL=<#colour>), HAIR_ARMOUR=<forged set> (over plain grey armour, to see long hair on a thick chest and shoulders)
 Dependencies: bpy, kit.py, styles.py, the drawn face layers in roblox/assets/races/faces.
 """
 from __future__ import annotations
@@ -191,7 +191,7 @@ def helm():
     me = bpy.data.meshes.new("Helm")
     me.from_pydata(verts, [], faces)
     me.shade_smooth()
-    me.materials.append(material("Helm", lin("#8f8a80"), .4, False, .5))
+    me.materials.append(material("Helm", lin(os.environ.get("HAIR_METAL", "#8f8a80")), .4, False, .5))
     ob = bpy.data.objects.new("Helm", me)
     bpy.context.collection.objects.link(ob)
     return ob
@@ -200,6 +200,8 @@ def helm():
 def under_helm(hair: kit.Hair) -> kit.Hair:
     """The style as HairVisuals shows it with ElysiumHairCap = "cap"."""
     cap = caps.capped(hair)
+    if cap.mode == "as":
+        return under_helm(styles.build(cap.other))
     if cap.mode == "all":
         return hair
     for c in kit.CHANNELS:

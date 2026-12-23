@@ -50,6 +50,8 @@ def load(folder: str):
 def pokes(style: str) -> tuple:
     hair = styles.build(style)
     cap = caps.capped(hair)
+    if cap.mode == "as":
+        return style, cap.mode, pokes(cap.other)[2]
     shown = [cap.v] if cap.v is not None else []
     shown += [np.array(hair.v[c], float) for c in (hair.v if cap.mode == "all" else cap.keep) if len(hair.v[c])]
     if not shown:

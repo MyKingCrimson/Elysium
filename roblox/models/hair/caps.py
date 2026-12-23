@@ -19,16 +19,22 @@ LOW = -0.32  # from here down hair hangs as it always does
 ROOM = 0.03  # between the hair and the inside of the helm
 DOME = 0.79  # height where the helm closes
 SMALL = 140  # fewer points than this below the band is a stray tuft (a crest, a loc): better nothing at all
+# Nobody pulls a helm over a high tail: these are tied low instead, and borrow the whole low style (its tail still sways)
+TIED_LOW = {"HighTail": "LowTail", "HighBraid": "SingleBraid"}
+# Plaits that start in a star of combed locks get a round knot over it, (azimuth, polar angle, lift), as the low twin tails have
+KNOTS = {"TwinBraids": ((112, 96, .08), (-112, 96, .08)), "SideBraid": ((112, 98, .09),)}
 AZ, ZS = 36, 14  # cells of the thickness map: round the head, and from LOW to CUT
 
 
 @dataclass
 class Cap:
-    mode: str  # "all": the whole style fits under the helm; "low": v, f, c replace the Hair mesh; "none": nothing shows
+    mode: str  # "all": the whole style fits under the helm; "low": v, f, c replace the Hair mesh; "none": nothing shows;
+    #            "as": it is worn like the style `other`
     keep: list = field(default_factory=list)  # other channels of the style that stay as they are
     v: np.ndarray | None = None
     f: list = field(default_factory=list)
     c: np.ndarray | None = None
+    other: str = ""
 
 
 def shell_radius(az: np.ndarray) -> np.ndarray:
@@ -111,6 +117,10 @@ def clip(v: np.ndarray, f: list, c: np.ndarray) -> tuple[np.ndarray, list, np.nd
 
 
 def capped(hair: kit.Hair) -> Cap:
+    if hair.name in TIED_LOW:
+        return Cap("as", other=TIED_LOW[hair.name])
+    for az, pol, lift in KNOTS.get(hair.name, ()):
+        hair.blob(kit.on(az, pol, lift), (.125, .125, .11), bumps=0, rows=5, segs=12)
     v = {ch: np.array(hair.v[ch], float).reshape(-1, 3) for ch in kit.CHANNELS}
     below = {ch: len(v[ch]) > 0 and float(v[ch][:, 2].max()) < BAND + .02 for ch in kit.CHANNELS}
     keep = [ch for ch in ("Tie", "Swing") if below[ch]]

@@ -49,6 +49,7 @@ local Caps = require("HairCaps")
 local trimmed = 0
 for id, cap in pairs(Caps) do
 	local style = assert(Data.ById[id], "cap for an unknown style " .. id)
+	assert(not cap.as or Data.ById[cap.as] and not (Caps[cap.as] and Caps[cap.as].as), id .. " is worn like an unknown style")
 	local has = {}
 	for _, shape in ipairs(style.meshes) do has[shape.channel] = true end
 	for channel in pairs(cap.keep) do assert(has[channel], id .. " keeps " .. channel .. " but has none") end
@@ -101,5 +102,10 @@ assert(list[1].Transparency == 1 and extra.Transparency == 0 and not extra.gone,
 char.attribute = nil
 Visuals.setHidden(char, false)
 assert(list[1].Transparency == 0 and extra.gone, "without the helm the whole style is back")
+-- a high tail borrows the low style: what shows has a name of that style, the own meshes hide, and nothing stays behind
+assert(Caps.HighTail.as == "LowTail")
+char, model, list = character("HighTail", "cap")
+Visuals.setHidden(char, false)
+assert(shown(list) == "", "the high tail itself hides")
 print(("hair caps passed: %d trimmed"):format(trimmed))
 print(("hair tests passed: %d styles, %d dyes"):format(#Data.Styles, #Data.Dyes))

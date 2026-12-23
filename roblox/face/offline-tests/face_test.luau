@@ -153,4 +153,42 @@ same(sent, "FaceItem RoadCoin")
 assert(panel.rows.RoadCoin.line.Text:find("Worn") and panel.rows.DuskVeil.line.Text:find("earned"))
 panel:setVisible(false)
 assert(not panel.box.Visible and not panel.button.Visible)
+-- hair on the same body: an open helm swaps the high tail for the low one, and taking it off brings it back
+do
+	local Hair, HairData, HairCaps = module("HairVisuals"), module("HairData"), module("HairCaps")
+	local dye = Color3.new(1, 1, 1)
+	local meshes = Instance.new("Folder", storage)
+	meshes.Name = HairData.CFG.MeshFolder
+	local function mesh(name) local p = Instance.new("MeshPart", meshes) p.Name = name end
+	for _, style in ipairs(HairData.Styles) do
+		for _, m in ipairs(style.meshes) do mesh("Hair_" .. style.id .. "_" .. m.channel) end
+		if HairCaps[style.id] and HairCaps[style.id].size then mesh("HairCap_" .. style.id) end
+	end
+	local function shown()
+		local out = {}
+		for _, p in ipairs(char:FindFirstChild(HairData.CFG.ModelName):GetChildren()) do
+			if p.Transparency == 0 then table.insert(out, p.Name) end
+		end
+		table.sort(out)
+		return table.concat(out, " ")
+	end
+	Hair.wear(char, "HighTail", dye, dye)
+	local whole = shown()
+	assert(whole:find("Hair_HighTail_Swing"), whole)
+	char:SetAttribute("ElysiumHairCap", "cap")
+	for _ = 1, 2 do Hair.setHidden(char, false) end
+	assert(shown() == "HairCap_LowTail Hair_LowTail_Swing Hair_LowTail_Tie", shown())
+	Hair.setHidden(char, true)
+	assert(shown() == "", "hidden: " .. shown())
+	char:SetAttribute("ElysiumHairCap", nil)
+	Hair.setHidden(char, false)
+	assert(shown() == whole, shown())
+	char:SetAttribute("ElysiumHairCap", "cap")
+	for _, style in ipairs(HairData.Styles) do
+		Hair.wear(char, style.id, dye, dye)
+		assert(HairCaps[style.id] == nil or not shown():find("Hair_" .. style.id .. "_Hair"), style.id .. " shows its whole hair under a helm")
+	end
+	char:SetAttribute("ElysiumHairCap", nil)
+	Hair.clear(char)
+end
 print("face item tests passed")
