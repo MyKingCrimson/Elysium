@@ -250,6 +250,27 @@ local function limbRotation(a, b, ref)
 	return CFrame.fromMatrix(Vector3.zero, x.Unit, up)
 end
 
+-- Where along the shaft the left hand holds: the comfortable spot, or as near to it as a bent arm can reach.
+function A.leftHold(grip, axis, shoulder, rest, reach, gripRange)
+	local t = (rest - grip):Dot(axis)
+	local mid = (shoulder - grip):Dot(axis)
+	local off = (shoulder - grip - axis * mid).Magnitude
+	local free = math.sqrt(math.max(0, reach * reach - off * off))
+	return math.clamp(math.clamp(t, mid - free, mid + free), gripRange[1], gripRange[2])
+end
+
+-- How fast the arm that follows a shaft may turn. When the shaft swings past the shoulder the elbow has to change
+-- sides; without a limit it does so in a single frame. The hand catches up with the shaft a few frames later.
+A.ArmTurnRate = math.rad(2100) -- a second: 35 degrees in a 60th
+
+-- `to`, or as far towards it as a joint can turn from `from` in `dt` seconds.
+function A.turnToward(from, to, dt)
+	if not from then return to end
+	local _, angle = (from:Inverse() * to):ToAxisAngle()
+	local most = A.ArmTurnRate * dt
+	return angle > most and from:Lerp(to, most / angle) or to
+end
+
 -- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
 -- left hand on the equipped weapon's shaft. `grip` is {min, max}: how far along
 -- the shaft from the right hand the left hand may hold (+ towards the head).
@@ -269,32 +290,52 @@ function A.leftArmIK(char, gripRange)
 	local _, wc0 = frames(lw)
 	local l1 = (ec0.Position - sc1.Position).Magnitude
 	local l2 = (wc0.Position - ec1.Position).Magnitude + 0.25
+	local bone = ec0.Position - sc1.Position
+	-- the shoulder joint sits beside the arm, so a straight arm reaches a little less far than its bones add up to
+	local reach = math.sqrt(bone.X ^ 2 + (Vector3.new(0, bone.Y, bone.Z).Magnitude + l2) ^ 2) - 0.01
 	local tcf = torso.CFrame
 	local s = (tcf * sc0).Position
 	local gcf = grip.CFrame
 	local rest = s + tcf.LookVector * 1.6 - tcf.UpVector * 0.6 + tcf.RightVector * 0.4
-	local t = math.clamp((rest - gcf.Position):Dot(gcf.UpVector), gripRange[1], gripRange[2])
-	local target = gcf.Position + gcf.UpVector * t
-	if (target - s).Magnitude > l1 + l2 then
-		-- out of reach: grab the spot on the shaft nearest the shoulder instead
-		t = math.clamp((s - gcf.Position):Dot(gcf.UpVector), gripRange[1], gripRange[2])
-		target = gcf.Position + gcf.UpVector * t
-	end
+	local target = gcf.Position + gcf.UpVector * A.leftHold(gcf.Position, gcf.UpVector, s, rest, reach * 0.94, gripRange)
 	local toT = target - s
 	if toT.Magnitude < 1e-3 then return end
 	local dir = toT.Unit
-	local d = math.clamp(toT.Magnitude, math.abs(l1 - l2) + 0.05, l1 + l2 - 0.02)
+	local d = math.clamp(toT.Magnitude, math.abs(l1 - l2) + 0.05, reach)
 	local cosA = math.clamp((l1 * l1 + d * d - l2 * l2) / (2 * l1 * d), -1, 1)
-	local pole = tcf:VectorToWorldSpace(Vector3.new(-0.6, -1, 0.2))
+	-- the elbow goes to the side where the pose has it: clips keep it clear of the body
+	local pole = (tcf * sc0 * ls.Transform * sc1:Inverse() * ec0).Position - s
 	local n = pole - dir * pole:Dot(dir)
-	if n.Magnitude < 1e-3 then n = -tcf.RightVector end
+	if n.Magnitude < 0.08 then
+		pole = tcf:VectorToWorldSpace(Vector3.new(-0.6, -1, 0.2))
+		n = pole - dir * pole:Dot(dir)
+		if n.Magnitude < 1e-3 then n = -tcf.RightVector end
+	end
 	n = n.Unit
 	local elbow = s + dir * cosA * l1 + n * math.sqrt(1 - cosA * cosA) * l1
 	local handPos = s + dir * d
-	local ref = tcf.RightVector
-	local uaRot = limbRotation(s, elbow, ref)
+	-- the shoulder joint sits beside the arm, not on top of it: the hinge of the elbow (x) is the
+	-- axis square to the forearm that puts the upper arm's own elbow end on that spot
+	local u, f = (elbow - s).Unit, (handPos - elbow).Unit
+	local side = u - f * u:Dot(f)
+	local x = tcf.RightVector
+	if side.Magnitude > 1e-3 then
+		local want = math.clamp(bone.X / l1 / side.Magnitude, -1, 1)
+		side = side.Unit
+		local up = f:Cross(side)
+		x = side * want - up * math.sqrt(1 - want * want) -- of the two ways, the one an elbow can bend
+	end
+	-- upper arm: x known, y from the bone
+	local flat = Vector3.new(0, bone.Y, bone.Z)
+	local across = u * l1 - x * bone.X
+	local uaRot
+	if across.Magnitude > 1e-3 and flat.Magnitude > 1e-3 then
+		uaRot = CFrame.fromMatrix(Vector3.zero, x, -(across - x * across:Dot(x)).Unit)
+	else
+		uaRot = limbRotation(s, elbow, x)
+	end
 	local uaCF = CFrame.new(s - uaRot:VectorToWorldSpace(sc1.Position)) * uaRot
-	local laRot = limbRotation(elbow, handPos, ref)
+	local laRot = limbRotation(elbow, handPos, x)
 	local laCF = CFrame.new(elbow - laRot:VectorToWorldSpace(ec1.Position)) * laRot
 	local shoulderT = sc0:Inverse() * tcf:Inverse() * uaCF * sc1
 	local elbowT = ec0:Inverse() * uaCF:Inverse() * laCF * ec1
@@ -389,11 +430,6 @@ A.Swings.Destreza3 = { lunge = 7, zone = "mid",
 	wind = { RS = { 70, 0, -45 }, RE = { 15, 0, 0 }, RW = { -110, 0, 0 }, LS = { -10, 0, -25 }, LE = { 70, 0, 0 }, W = { 0, 35, 0 }, R = { 0, -10, 0 }, LK = { -15, 0, 0 } },
 	hit = { RS = { 100, 0, 35 }, RE = { 0, 0, 0 }, RW = { -70, 0, 0 }, LS = { -15, 0, -25 }, LE = { 70, 0, 0 }, W = { 0, -10, 0 }, R = { 0, -40, 0 } },
 	follow = { RS = { 110, 0, 45 }, RE = { 5, 0, 0 }, RW = { -65, 0, 0 }, LS = { -15, 0, -25 }, LE = { 70, 0, 0 }, W = { 2, -16, 0 }, R = { 0, -42, 0 } } }
--- 4 FINISHER: the sword draws back and the off hand shoves the chest
-A.Swings.DestrezaShove = { lunge = 15, finisher = true, zone = "mid",
-	wind = { RS = { 40, 0, 20 }, RE = { 100, 0, 0 }, RW = { -70, 0, 0 }, LS = { 40, 0, 10 }, LE = { 110, 0, 0 }, W = { 0, -20, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },
-	hit = { RS = { 30, 0, 25 }, RE = { 110, 0, 0 }, RW = { -60, 0, 0 }, LS = { 90, 0, 0 }, LE = { 5, 0, 0 }, W = { -12, -30, 0 }, R = { -6, 0, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 } },
-	follow = { RS = { 30, 0, 25 }, RE = { 110, 0, 0 }, RW = { -60, 0, 0 }, LS = { 94, 0, 0 }, LE = { 0, 0, 0 }, W = { -14, -34, 0 }, R = { -6, 0, 0 }, LH = { 30, 0, 0 }, LK = { -25, 0, 0 } } }
 -- HEAVY: estocada de puño, the deep lunge with the back leg straight
 A.Swings.DestrezaHeavy = { lunge = 24, zone = "mid",
 	wind = { RS = { 70, 0, 15 }, RE = { 70, 0, 0 }, RW = { -130, 0, 0 }, LS = { 20, 0, -30 }, LE = { 60, 0, 0 }, W = { 10, 25, 0 }, R = { 0, -20, 0 }, RK = { -20, 0, 0 }, LK = { -20, 0, 0 } },

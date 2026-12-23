@@ -49,16 +49,24 @@ local function pose(f)
 		limb.Position = limb.CFrame.Position
 	end
 end
-local anchors, worn = { Cape = "UpperTorso" }, {}
-local function seat() for _, w in ipairs(worn) do w.part.CFrame = w.anchor.CFrame w.part.Position = w.part.CFrame.Position
+local worn = {}
+local function anchorOf(kind) return if string.find(kind, "Cape") then "UpperTorso" elseif string.find(kind, "ArmCloak") then "LeftUpperArm" else "LowerTorso" end
+local armour
+local function seat() for _, p in ipairs(armour and armour.kids or {}) do p.CFrame = p.limb.CFrame * p.middle end
+	for _, w in ipairs(worn) do w.part.CFrame = w.anchor.CFrame w.part.Position = w.part.CFrame.Position
 	for c = 1, w.bones[1] and w.shape.cols or 0 do w.bones[c].WorldCFrame = w.part.CFrame * CFrame.new(w.shape.rest[c]) end -- the pinned row is part of the mesh
 end end
 pose(FRAMES[1])
+armour = inst("Model", "ElysiumArmor", if ARMOUR then char else nil) -- as big as the real pieces: { limb, middle, size }
+for _, a in ipairs(ARMOUR or {}) do
+	local piece = inst("MeshPart", a[1], armour, { BodyPart = a[1] })
+	piece.Size, piece.limb, piece.middle = a[3], char:FindFirstChild(a[1]), CFrame.new(a[2])
+end
 local tagged = {}
 for _, kind in ipairs(KINDS) do
 	local shape = SHAPE[kind]
 	local part = inst("MeshPart", kind, char, { ClothKind = kind })
-	local w = { kind = kind, shape = shape, part = part, anchor = char:FindFirstChild(anchors[kind] or "LowerTorso"), bones = {} }
+	local w = { kind = kind, shape = shape, part = part, anchor = char:FindFirstChild(anchorOf(kind)), bones = {} }
 	table.insert(worn, w)
 	seat()
 	for i, p in ipairs(shape.rest) do

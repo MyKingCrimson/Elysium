@@ -29,6 +29,7 @@ local Debris = game:GetService("Debris")
 local Lighting = game:GetService("Lighting")
 
 local ACFG = require(ReplicatedStorage:WaitForChild("AnimConfig"))
+local KIN = require(ReplicatedStorage:WaitForChild("Kinematics"))
 local CLIPS = require(ReplicatedStorage:WaitForChild("Clips"))
 local MOVESETS = require(ReplicatedStorage:WaitForChild("Movesets"))
 local REACTIONS = require(ReplicatedStorage:WaitForChild("Reactions"))
@@ -40,6 +41,7 @@ local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(Replicat
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
+local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 -- riding poses, when the horse system is installed
 local RIDING
 do
@@ -357,12 +359,21 @@ end
 ---------------------------------------------------------------------------
 local rigs = {}
 
+-- how long this body's legs are next to a stock body's: the stride is solved in that measure
+local function legScale(r)
+	local rig = KIN.rigOf(r.char)
+	local hip, knee, ankle = rig.joints.RH, rig.joints.RK, rig.joints.RA
+	if not (hip and knee and ankle) then return 1 end
+	local len = (hip.fix * knee.p0).Position.Magnitude + (knee.fix * ankle.p0).Position.Magnitude
+	return math.clamp(len / (KIN.Leg.Thigh + KIN.Leg.Shin), 0.6, 1.8)
+end
+
 local function getRig(char)
 	local r = rigs[char]
 	if r then return r end
 	r = {
 		char = char, joints = {}, loco = LOCO.new(), locoOpts = { armed = "none" },
-		shown = {}, shownRoll = 0, shownYaw = 0, shownDrop = 0,
+		legW = 0, fullW = 0, scale = 1,
 		stance = "Guard", guardMode = "off", combatUntil = 0, relaxed = false,
 		carryW = 0, ikW = 0, welds = {}, carryPose = {}, chain = 0, chainExpires = 0,
 	}
@@ -373,6 +384,7 @@ local function getRig(char)
 			r.joints[key] = joint
 		end
 	end
+	r.scale = legScale(r)
 	-- stop any stock animation that still plays on this character
 	local hum = char:FindFirstChildOfClass("Humanoid")
 	local animator = hum and hum:FindFirstChildOfClass("Animator")
@@ -387,21 +399,10 @@ local function getRig(char)
 	return r
 end
 
-local function copyPose(src)
-	local out = {}
-	for k, v in pairs(src) do out[k] = { v[1], v[2], v[3] } end
-	return out
-end
-
--- Every change of what drives the body (a new clip, a cancel, a new stance)
--- crossfades from the pose on screen: nothing ever pops.
+-- Every change of what drives the body (a new clip, a cancel, a new stance) runs on
+-- from the pose and the speed on screen (Clips.blendStart): nothing pops or freezes.
 local function startFade(r, frames)
-	r.snap = copyPose(r.shown)
-	r.snapRoll = r.shownRoll
-	r.snapYaw = ((r.shownYaw + 180) % 360) - 180 -- a finished full turn is no turn
-	r.snapDrop = r.shownDrop
-	r.fadeT0 = clock()
-	r.fadeDur = math.max(1, frames) / FPS
+	CLIPS.blendStart(r, frames, clock())
 end
 
 local function refreshWeapon(r)
@@ -410,6 +411,7 @@ local function refreshWeapon(r)
 	local style = char:GetAttribute("FightStyle")
 	if r.weapon == weapon and r.style == style then return end
 	r.weapon, r.style = weapon, style
+	r.scale = legScale(r)
 	r.wdef = weapon and WEAPONS[weapon] or nil
 	r.set = r.wdef and MOVESETS.forWeapon(r.wdef, style) or nil
 	r.welds = {}
@@ -464,7 +466,9 @@ end
 
 local function startAttack(r, move, rate, predicted)
 	if not (r.set and r.wdef) then return nil end
-	local clip = MOVESETS.clip(r.weapon, r.wdef, r.set, move)
+	-- the higher this weapon's level, the more the body does; frames and hits stay the same
+	local grade = MOVESETS.grade(r.char:GetAttribute("WeaponLevel"))
+	local clip = MOVESETS.clip(r.weapon, r.wdef, r.set, move, grade)
 	local p = play(r, clip, { kind = "attack", move = move, rate = rate })
 	p.predicted = predicted and clock() or nil
 	r.guardMode = "off"
@@ -481,15 +485,21 @@ local function stancePose(r)
 	return set.Guard or {}
 end
 
+-- how far the stance's bent knees lower the hips
+local function stanceSink(r)
+	local set = r.set
+	local sink = set and set.Sink
+	return sink and (sink[r.stance] or sink.Guard) or 0
+end
+
 ---------------------------------------------------------------------------
 -- The frame: build every joint of every character
 ---------------------------------------------------------------------------
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
-local LEGS = { R = true, RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
-local UPPER = { W = true, N = true, RS = true, RE = true, RW = true, LS = true, LE = true, LW = true }
+local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 local clipScratch = {}
-local outPose = {}
+local scratchAngles = { 0, 0, 0 }
 
 local function sourcePose(r, t)
 	-- returns pose, roll, yaw, drop, full (the clip owns the whole body)
@@ -504,11 +514,11 @@ local function sourcePose(r, t)
 				r.chainExpires = t + ACFG.Input.ChainResetFrames / FPS
 			end
 			stopPlay(r, K.BlendOut)
-			return stancePose(r), 0, 0, 0, false
+			return stancePose(r), 0, 0, stanceSink(r), false
 		end
 		if p.predicted and t - p.predicted > 0.45 then
 			stopPlay(r, K.CancelBlend) -- the server never confirmed this swing
-			return stancePose(r), 0, 0, 0, false
+			return stancePose(r), 0, 0, stanceSink(r), false
 		end
 		local marks = clip.marks
 		if p.kind == "attack" and marks.ChargeAt and r.char == player.Character and not p.chargeDone then
@@ -546,11 +556,12 @@ local function sourcePose(r, t)
 			if r.guardMode == "parry" and frame > marks.ParryEnd + 1 then
 				r.guardMode = "block"
 				stopPlay(r, ACFG.Block.RaiseFrames)
-				return stancePose(r), 0, 0, 0, false
+				return stancePose(r), 0, 0, stanceSink(r), false
 			end
 		end
 		local pose, roll, yaw = CLIPS.sample(clip, math.min(frame, clip.len), clipScratch)
 		local drop = clip.drop and CLIPS.track(clip.drop, frame) or 0
+		if clip.alive and frame > clip.len then CLIPS.breathe(clip, pose, frame - clip.len) end
 		if p.holdAt then
 			-- a held charge trembles with the strain
 			local s = math.sin(t * 38) * 1.4
@@ -559,7 +570,7 @@ local function sourcePose(r, t)
 		end
 		return pose, roll, yaw, drop, clip.full == true
 	end
-	return stancePose(r), 0, 0, 0, false
+	return stancePose(r), 0, 0, stanceSink(r), false
 end
 
 RunService.PreSimulation:Connect(function(dt)
@@ -585,7 +596,16 @@ RunService.PreSimulation:Connect(function(dt)
 		end
 		r.relaxed = relaxed
 
-		-- movement layer ------------------------------------------------------------
+		-- combat layer: stance or clip, blended over what the last one left ------------------
+		local src, roll, yaw, cdrop, full = sourcePose(r, t)
+		local shown
+		shown, roll, yaw, cdrop = CLIPS.blendApply(r, src, roll, yaw, cdrop, t)
+		local attackingNow = r.play ~= nil and r.play.kind == "attack"
+		-- how far a whole-body clip has taken over from the movement layer
+		r.fullW += ((full and 1 or 0) - r.fullW) * (1 - math.exp(-22 * dt))
+		if math.abs((full and 1 or 0) - r.fullW) < 0.01 then r.fullW = full and 1 or 0 end
+
+		-- movement layer (its feet are solved under the hips of the combat layer) ------------
 		local pose, drop, weights
 		local riding = false
 		local sprinting = char:GetAttribute("Sprinting") == true
@@ -600,8 +620,13 @@ RunService.PreSimulation:Connect(function(dt)
 			opts.armed = (not w and "none") or ((not relaxed) and (w.LeftHand or w.OffHand or (set and set.Guard and set.Guard.LS)) and "two")
 				or ((w.Class == "fists") and "none") or "one"
 			opts.carry = wantCarry and carryClass or nil
+			opts.hold = carryClass
 			opts.build = char:GetAttribute("Build")
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
+			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop
+			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
+			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
+			opts.scale = r.scale
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
 			local seat = hum.SeatPart
 			if RIDING and seat and seat:GetAttribute("MountSeat") then
@@ -614,40 +639,18 @@ RunService.PreSimulation:Connect(function(dt)
 		drop = drop or 0
 		r.riding = riding
 
-		-- combat layer: stance or clip, crossfaded -------------------------------------
-		local src, roll, yaw, cdrop, full = sourcePose(r, t)
-		table.clear(outPose)
-		local shown = outPose
-		if r.snap then
-			local k = (t - r.fadeT0) / r.fadeDur
-			if k >= 1 then
-				r.snap = nil
-			else
-				k = k * k * (3 - 2 * k)
-				CLIPS.lerpPose(r.snap, src, k, shown)
-				roll = r.snapRoll + (roll - r.snapRoll) * k
-				yaw = r.snapYaw + (yaw - r.snapYaw) * k
-				cdrop = r.snapDrop + (cdrop - r.snapDrop) * k
-			end
-		end
-		if not r.snap then
-			for key, v in pairs(src) do shown[key] = { v[1], v[2], v[3] } end
-		end
-		-- keep what is on screen for the next crossfade
-		local keep = r.shown
-		table.clear(keep)
-		for key, v in pairs(shown) do keep[key] = { v[1], v[2], v[3] } end
-		r.shownRoll, r.shownYaw, r.shownDrop = roll, yaw, cdrop
-
 		-- carry: travelling out of guard, the weapon is carried, not presented
 		local carryTarget = wantCarry and (relaxed and weights.move or weights.run) or 0
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 
-		local attackingNow = r.play ~= nil and r.play.kind == "attack"
 		local combatW = 1 - (weights.full or 0)
-		local moveW = full and 0 or 1
-		local legFade = full and 1 or (1 - math.max(weights.move, weights.air) * (attackingNow and 0.55 or 1))
+		local moveW = 1 - r.fullW
+		-- whose legs: the movement layer's (its feet stand on the ground, stance included), a
+		-- clip's while it plays, shared when you strike on the move
+		local wantLegs = full and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
+		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
+		if math.abs(wantLegs - r.legW) < 0.01 then r.legW = wantLegs end
 		-- the upper body of the stride gives way to an attack so the blade goes where the clip says
 		local upperMove = attackingNow and 0.35 or 1
 
@@ -659,46 +662,60 @@ RunService.PreSimulation:Connect(function(dt)
 				local cw = r.carryW
 				cx, cy, cz = cx + (cp[1] - cx) * cw, cy + (cp[2] - cy) * cw, cz + (cp[3] - cz) * cw
 			end
-			local cw = combatW
-			if LEGS[key] then cw *= legFade end
-			if riding and UPPER[key] and not r.play and r.guardMode == "off" then cw = 0 end
-			local combat = CFrame.identity
-			if cw > 0.001 and (cx ~= 0 or cy ~= 0 or cz ~= 0) then
-				clipScratch.tmp = clipScratch.tmp or { 0, 0, 0 }
-				local a = clipScratch.tmp
-				a[1], a[2], a[3] = cx * cw, cy * cw, cz * cw
-				combat = ANIM.toJoint(joint, a)
-			end
-			local move = CFrame.identity
 			local mp = pose and pose[key]
-			if mp and moveW > 0 then
-				local mw = moveW * ((UPPER[key] or key == "R") and upperMove or 1)
-				if mw >= 0.999 then
-					move = ANIM.toJoint(joint, mp)
-				else
-					move = ANIM.toJoint(joint, { mp[1] * mw, mp[2] * mw, mp[3] * mw })
+			local result
+			if LEGS[key] and not riding then
+				result = mp and ANIM.toJoint(joint, mp) or CFrame.identity
+				local cw = mp and r.legW * combatW or 1
+				if cw > 0.001 then
+					scratchAngles[1], scratchAngles[2], scratchAngles[3] = cx, cy, cz
+					result = result:Lerp(ANIM.toJoint(joint, scratchAngles), cw)
+				end
+			else
+				local cw = combatW
+				if riding and (LEGS[key] or key == "R" or not r.play and r.guardMode == "off") then cw = 0 end
+				local combat = CFrame.identity
+				if cw > 0.001 and (cx ~= 0 or cy ~= 0 or cz ~= 0) then
+					scratchAngles[1], scratchAngles[2], scratchAngles[3] = cx * cw, cy * cw, cz * cw
+					combat = ANIM.toJoint(joint, scratchAngles)
+				end
+				result = combat
+				local mw = moveW * ((riding and key == "R") and 1 or upperMove)
+				if mp and mw > 0 then
+					scratchAngles[1], scratchAngles[2], scratchAngles[3] = mp[1] * mw, mp[2] * mw, mp[3] * mw
+					result = ANIM.toJoint(joint, scratchAngles) * combat
+				end
+				if key == "R" then
+					if yaw ~= 0 and cw > 0 then
+						local move = mp and mw > 0 and ANIM.toJoint(joint, scratchAngles) or CFrame.identity
+						scratchAngles[1], scratchAngles[2], scratchAngles[3] = 0, yaw * cw, 0
+						result = move * ANIM.toJoint(joint, scratchAngles) * combat
+					end
+					local d = drop * moveW + (riding and 0 or cdrop * r.scale)
+					local sx, sz = (weights.swayX or 0) * moveW, (weights.swayZ or 0) * moveW
+					if d ~= 0 or sx ~= 0 or sz ~= 0 then result = ANIM.offset(joint, Vector3.new(sx, -d, sz)) * result end
 				end
 			end
-			if key == "R" then
-				if yaw ~= 0 then combat = ANIM.toJoint(joint, { 0, yaw * combatW, 0 }) * combat end
-				local d = drop * moveW + cdrop
-				if d ~= 0 then move = ANIM.offset(joint, Vector3.new(0, -d, 0)) * move end
-			end
-			joint.Transform = LAYERS.apply(char, key, joint, move * combat) -- [ElysiumFight]
+			joint.Transform = LAYERS.apply(char, key, joint, result) -- [ElysiumFight]
 		end
 
 		-- two-handed weapons: the left hand finds the shaft --------------------------
 		local p = r.play
-		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed
+		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed and not LAYERS.casting(char)
 			and not (p and ((p.move and p.move.lhFree) or p.clip.full)) and (weights.full or 0) < 0.5
+		if p and p.clip.free then wantIK = false end -- the technique gives this hand its own job
 		r.ikW += ((wantIK and 1 or 0) - r.ikW) * (1 - math.exp(-14 * dt))
 		if r.ikW > 0.02 and w and w.LeftHand and r.joints.LS and r.joints.LE then
 			local shoulderT, elbowT = ANIM.leftArmIK(char, w.LeftHand)
 			if shoulderT then
 				local ls, le = r.joints.LS, r.joints.LE
+				shoulderT, elbowT = ANIM.turnToward(r.ikS, shoulderT, dt), ANIM.turnToward(r.ikE, elbowT, dt)
+				r.ikS, r.ikE = shoulderT, elbowT
 				ls.Transform = ls.Transform:Lerp(shoulderT, r.ikW)
 				le.Transform = le.Transform:Lerp(elbowT, r.ikW)
 			end
+		else
+			r.ikS, r.ikE = nil, nil
 		end
 
 		-- the weapon turns in the fist so the edge leads the cut ------------------------
@@ -756,7 +773,7 @@ end)
 local slides = {} -- { dir, dist, frames, t0, last }
 local dashMove = nil -- { kind, dir, def, t0, last, teleported }
 local dashAttackUntil = 0
-local afterimages, fovKick
+local fovKick
 
 local function blinkFx(from, to)
 	local mid = (from + to) / 2
@@ -839,61 +856,8 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 ---------------------------------------------------------------------------
--- Dash effects
+-- Camera feel
 ---------------------------------------------------------------------------
-local ghostFolder = Instance.new("Folder")
-ghostFolder.Name = "DashGhosts"
-ghostFolder.Parent = workspace
-
--- A fading copy of the body left behind along the dash.
-local function ghost(char, color, transparency)
-	local fade = {}
-	for _, part in ipairs(char:GetDescendants()) do
-		if part:IsA("BasePart") and part.Name ~= "HumanoidRootPart" and part.Transparency < 0.9 then
-			local g = part:Clone()
-			for _, c in ipairs(g:GetChildren()) do
-				if not (c:IsA("SpecialMesh") or c:IsA("DataModelMesh")) then c:Destroy() end
-			end
-			g.Anchored = true
-			g.CanCollide, g.CanQuery, g.CanTouch = false, false, false
-			g.CastShadow = false
-			g.Material = color and Enum.Material.Neon or Enum.Material.SmoothPlastic
-			g.Color = color or ACFG.Hue.fog
-			g.Transparency = transparency or 0.45
-			if g:IsA("MeshPart") then g.TextureID = "" end
-			g.CFrame = part.CFrame
-			g.Parent = ghostFolder
-			table.insert(fade, g)
-		end
-	end
-	local info = TweenInfo.new(0.32, Enum.EasingStyle.Quad, Enum.EasingDirection.Out)
-	for _, g in ipairs(fade) do
-		TweenService:Create(g, info, { Transparency = 1 }):Play()
-	end
-	task.delay(0.35, function()
-		for _, g in ipairs(fade) do g:Destroy() end
-	end)
-end
-
-afterimages = function(char, kind)
-	if kind == "blink" then
-		-- a trail at the start and at the end of the step
-		local def = ACFG.Dash.Kinds.blink
-		local color = ACFG.Hue.tide
-		ghost(char, color, 0.3)
-		playSound(ACFG.Sounds.Blink, char:FindFirstChild("HumanoidRootPart"))
-		task.delay((def.teleportAt + 1) / FPS, function()
-			if char.Parent then ghost(char, color, 0.3) end
-		end)
-		return
-	end
-	for i = 0, (kind == "charge" and 1 or 2) do
-		task.delay(i * 0.06, function()
-			if char.Parent then ghost(char) end
-		end)
-	end
-end
-
 local sprintFov = 0
 fovKick = function()
 	local cam = workspace.CurrentCamera
@@ -1148,7 +1112,8 @@ handlers.Dash = function(char, kind, dir, frames, fwd, side)
 	if r.play then stopPlay(r, K.CancelBlend) end
 	r.guardMode = "off"
 	LOCO.dash(r.loco, def.frames / FPS, kind, fwd, side)
-	afterimages(char, kind)
+	GHOSTS.dash(char, kind, def.teleportAt and (def.teleportAt + 1) / FPS)
+	if kind == "blink" then playSound(ACFG.Sounds.Blink, char:FindFirstChild("HumanoidRootPart")) end
 	if char == player.Character then
 		dashMove = { kind = kind, dir = dir, def = def, t0 = clock(), last = 0 }
 		fovKick()

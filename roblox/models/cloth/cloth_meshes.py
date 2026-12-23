@@ -95,22 +95,25 @@ def hunt_skirt_points(rows, step):
     return points
 
 
-# Arming coat skirts (ore armours, Dec 22): open over the shins so the plates show, one riding vent up the back.
-COAT_ANGLES = (-50, -20, 8, 36, 63, 90, 90, 117, 144, 172, 200, 230)
+# Arming coat skirts (ore armours, Dec 22): open over the shins so the plates show, one half lapped over the other behind.
+COAT_ANGLES = (-50, -20, 8, 36, 63, 90, 117, 144, 172, 200, 230)
 
 
 def coat_skirt_points(rows, step, flare=0.32):
-    """An arming coat's skirt, hung from under the waist plates."""
+    """An arming coat's skirt. Its pinned edge sits up under the belt and it stays close to the hips under the waist plates,
+    then opens: step and rows still set where the hem falls."""
+    top, hem = 0.22, 0.02 - step * (rows - 1)
+
     def points():
         grid = []
         for row in range(rows):
             t = row / (rows - 1)
-            half_w, half_d = 1.02 * (1 + flare * t), 0.565 * (1 + flare * 1.8 * t)
+            wide = t ** 1.6
+            half_w, half_d = 0.985 * (1 + (flare + 0.045) * wide), 0.560 * (1 + (flare + 0.01) * 1.8 * wide)
             ring = []
-            for k, deg in enumerate(COAT_ANGLES):
-                deg += 1.0 * t * (1 if k == 6 else -1 if k == 5 else 0)  # the squared ring widens a degree a lot at the back
+            for deg in COAT_ANGLES:
                 c, s = math.cos(math.radians(deg)), math.sin(math.radians(deg))
-                ring.append((half_w * math.copysign(abs(c) ** SKIRT_POWER, c), half_d * math.copysign(abs(s) ** SKIRT_POWER, s), 0.02 - step * row))
+                ring.append((half_w * math.copysign(abs(c) ** SKIRT_POWER, c), half_d * math.copysign(abs(s) ** SKIRT_POWER, s), top + (hem - top) * t))
             grid.append(ring)
         return grid
     return points
@@ -193,7 +196,7 @@ def arm_cloak_points():
         ring = []
         for deg in np.linspace(-36, 220, 7):
             a = math.radians(float(deg))
-            half = (0.585, 0.69, 0.82, 0.87)[row]  # close under the cap, clear of the elbow plate below it
+            half = (0.52, 0.665, 0.82, 0.87)[row]  # pinned inside the cap's rim, clear of the elbow plate below it
             k = half * (abs(math.sin(a)) ** 3.4 + abs(math.cos(a)) ** 3.4) ** (-1 / 3.4)
             fall = 1.46 - 0.44 * max(0.0, min(1.0, (62 - deg) / 90)) - 0.10 * max(0.0, (deg - 150) / 70)
             ring.append((k * math.sin(a), -k * math.cos(a), 0.34 - fall * t))
@@ -243,9 +246,9 @@ KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": ski
          "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points,
          "GownSkirt": gown_points(5, 2.1, 2.45), "SweptSkirt": gown_points(5, 0.95, 2.45, 0.46), "FinTrain": gown_points(6, 1.9, 2.66, 0.52, 1.8, 1.9), "CoatTails": coat_tail_points, "LadyGown": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
-FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.02, 0.13), "ArmingSkirtVine": (10, 0.02, 0.13), "ArmingSkirtStep": (10, 0.02, 0.13), "ArmingSkirtLace": (10, 0.02, 0.13), "ArmingSkirtPleat": (10, 0.02, 0.13), "ArmingSkirtLong": (10, 0.02, 0.16), "FoldedTabard": (3, 0.05, 0.11),
+FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.0, 0.13), "ArmingSkirtVine": (10, 0.0, 0.13), "ArmingSkirtStep": (10, 0.0, 0.13), "ArmingSkirtLace": (10, 0.0, 0.13), "ArmingSkirtPleat": (10, 0.0, 0.13), "ArmingSkirtLong": (10, 0.0, 0.16), "FoldedTabard": (3, 0.05, 0.11),
          "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21),
-         "TornCape": (5, 0.035, 0.20), "GownSkirt": (14, 0.02, 0.17), "SweptSkirt": (14, 0.02, 0.17), "FinTrain": (14, 0.02, 0.17), "CoatTails": (6, 0.015, 0.09), "LadyUnder": (17, 0.01, 0.17), "LadyOver": (11, 0.01, 0.16), "ArmingSkirtCoins": (10, 0.02, 0.16),
+         "TornCape": (5, 0.035, 0.20), "GownSkirt": (14, 0.02, 0.17), "SweptSkirt": (14, 0.02, 0.17), "FinTrain": (14, 0.02, 0.17), "CoatTails": (6, 0.015, 0.09), "LadyUnder": (17, 0.01, 0.17), "LadyOver": (11, 0.01, 0.16), "ArmingSkirtCoins": (10, 0.0, 0.16),
          "SplitSkirtKnee": (8, 0.02, 0.12), "SplitSkirt": (8, 0.02, 0.14), "SplitSkirtLong": (8, 0.02, 0.15)}
 HEMMED = {"ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace", "ArmingSkirtPleat"}  # arming skirts with a worked hem 84 px high
 QUILTED = {"ArmingSkirt", "ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace"}  # stitched lozenges in the map
@@ -464,7 +467,7 @@ def fold(kind: str, u: float, v: float) -> tuple[float, float]:
     """Share 0..1 of the fold's height at (u, v) and that height in studs."""
     count, top, hem = FOLDS[kind]
     wave = 0.5 - 0.5 * math.cos(2 * math.pi * (count * u + 0.10 * math.sin(math.pi * u) * v))
-    return wave, top + (hem - top) * v ** 0.8
+    return wave, top + (hem - top) * v ** (1.4 if kind.startswith("ArmingSkirt") else 0.8)  # flat under the waist plates
 
 
 def sheet(kind: str) -> dict:

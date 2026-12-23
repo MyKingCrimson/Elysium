@@ -1,9 +1,9 @@
-// THREE_DIR=... node film.cjs OUT(.mp4|.jpg) '{"files":["before.json","after.json"],"names":["Before","After"],"w":640,"h":640,"az":35,"stills":[..],"cols":4,"range":[0,100],"step":2,"fps":30}' (az 0 = from behind)
+// THREE_DIR=... node film.cjs OUT(.mp4|.jpg) '{"files":["before.json","after.json"],"names":["Before","After"],"w":640,"h":640,"az":35,"stills":[..],"cols":4,"range":[0,100],"step":2,"fps":30}' (az 0 = from behind; "wear":[...] = dressed bodies from dress.py; "azs":[...] = one camera a panel; "dyes":[{kind:colour}] = one dye a panel)
 const http=require('http'),fs=require('fs'),path=require('path'),{execFileSync}=require('child_process');const {chromium}=require('playwright');
 const [,,out,js]=process.argv,o={w:640,h:640,step:2,fps:30,...JSON.parse(js)};
 (async()=>{const srv=http.createServer((q,r)=>{const u=q.url.startsWith('/three/')?path.join(process.env.THREE_DIR,q.url.slice(7)):path.join(__dirname,'cloth.html');r.setHeader('content-type',u.endsWith('.js')?'text/javascript':'text/html');fs.createReadStream(u).on('error',()=>r.end()).pipe(r)}).listen(0);
 const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}),pg=await b.newPage();pg.on('pageerror',e=>console.error(e));await pg.goto('http://127.0.0.1:'+srv.address().port+'/');await pg.waitForFunction('window.ready');
-const list=o.files.map(f=>JSON.parse(fs.readFileSync(f)));await pg.evaluate(([l,o])=>setup(l,o),[list,o]);
+const list=o.files.map((f,i)=>({...JSON.parse(fs.readFileSync(f)),wear:o.wear&&o.wear[i]?JSON.parse(fs.readFileSync(o.wear[i])):null}));await pg.evaluate(([l,o])=>setup(l,o),[list,o]);
 let fr=o.stills;if(!fr){fr=[];const[a,z]=o.range||[0,list[0].frames.length];for(let f=a;f<z;f+=o.step)fr.push(f)}
 const dir=fs.mkdtempSync('/tmp/cloth-');let i=0;for(const f of fr)fs.writeFileSync(`${dir}/${String(i++).padStart(5,'0')}.jpg`,Buffer.from((await pg.evaluate(([f,o])=>draw(f,o),[f,o])).split(',')[1],'base64'));
 await b.close();srv.close();

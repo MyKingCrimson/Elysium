@@ -41,7 +41,7 @@ function T.run(S, HUNT, SPELL, player)
 	if not player then return "no player" end
 	local k, c = S.data(player)
 	if not k then return "no character slot playing: press Play on a slot first" end
-	local saved = table.clone(k.xp)
+	local saved, savedWeapons = table.clone(k.xp), table.clone(k.weapons or {}) -- [ElysiumMastery]
 	local made = {}
 	local function xpOf(skill) return k.xp[skill] end
 	local function setLevel(skill, l) k.xp[skill] = D.xpForLevel(skill, l) end
@@ -66,6 +66,31 @@ function T.run(S, HUNT, SPELL, player)
 		hit(dummy, "Greataxe", 60, 20)
 		check("dummy at level 10+ gives 0 XP", xpOf("Strength") == x0)
 		setLevel("Strength", 1)
+
+		-- [ElysiumMastery] weapon levels
+		k.weapons = {}
+		for _, class in ipairs(K.Skills.Weapons) do setLevel(class, 1) end
+		local wm, wh = fakeModel("Deer", 100, {})
+		table.insert(made, wm)
+		local prey = { char = wm, hum = wh, creature = "Deer" }
+		hit(prey, "Katana", 100, 60)
+		check("a katana hit trains the katana and Medium only", near(k.weapons.Katana or 0, 40 * rate) and near(xpOf("Medium"), 40 * rate)
+			and xpOf("Light") == 0 and xpOf("Heavy") == 0 and next(k.weapons, "Katana") == nil and next(k.weapons) == "Katana")
+		x0 = xpOf("Medium")
+		hit(prey, "Katana", 60, 40, 20, { Tag = { MAG = 100 } })
+		check("a spell trains no weapon", xpOf("Medium") == x0 and near(k.weapons.Katana, 40 * rate))
+		hit({ char = wm, hum = wh, player = { Name = "Other", Parent = Players } }, "Katana", 40, 0)
+		check("PvP trains no weapon", xpOf("Medium") == x0)
+		setLevel("Medium", 40)
+		k.weapons.Katana = D.xpForLevel("Weapon", 20)
+		check("weapon 20 and class 40 make mastery 30", S.weaponLevel(player, "Katana") == 30, tostring(S.weaponLevel(player, "Katana")))
+		check("another medium weapon starts from the class", S.weaponLevel(player, "Sabre") == 20 and S.weaponLevel(player, "Dagger") == 1)
+		local covered = true
+		for id, def in pairs(require(game:GetService("ReplicatedStorage").WeaponData)) do
+			if type(def) == "table" and def.Moveset and not K.Mastery.Class[id] then covered = false end
+		end
+		check("every weapon has a class", covered)
+		for _, class in ipairs(K.Skills.Weapons) do setLevel(class, 1) end
 
 		-- 2. healing loop: a creature healed back to full gives nothing more
 		local cm, ch = fakeModel("Deer", 100, {})
@@ -239,6 +264,7 @@ function T.run(S, HUNT, SPELL, player)
 
 	-- restore
 	for skill, v in pairs(saved) do k.xp[skill] = v end
+	k.weapons = savedWeapons
 	S.publish(player)
 	for _, m in ipairs(made) do if m.Parent then m:Destroy() end end
 	table.insert(out, 1, ("%d passed, %d failed"):format(pass, fail))

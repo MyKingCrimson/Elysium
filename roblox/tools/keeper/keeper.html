@@ -1,0 +1,42 @@
+<!doctype html><meta charset=utf8><style>body{margin:0;background:#14110f}</style><canvas id=c></canvas>
+<script type="importmap">{"imports":{"three":"/three/build/three.module.js","three/addons/":"/three/examples/jsm/"}}</script>
+<script type=module>
+import * as T from 'three'; import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js';
+const P={R:[2,.4,1],W:[2,1.6,1],N:[1.2,1.2,1.2],RS:[1,1.17,1],RE:[1,1.05,1],RW:[1,.3,1],RH:[1,1.22,1],RK:[1,1.19,1],RA:[1,.3,1]};
+for(const k of ['S','E','W','H','K','A'])P['L'+k]=P['R'+k];
+const ORDER=['R','W','N','RS','RE','RW','LS','LE','LW','RH','RK','RA','LH','LK','LA'];
+const skin='#d2a98a',cloth='#7d6a58',legs='#4b4740',shoe='#2f2923';
+const COL={R:legs,W:cloth,N:skin,RS:cloth,RE:cloth,RW:skin,RH:legs,RK:legs,RA:shoe,LS:cloth,LE:cloth,LW:skin,LH:legs,LK:legs,LA:shoe};
+const mat=(c,o={})=>new T.MeshStandardMaterial({color:c,roughness:.85,...o});
+let R,S,cam,man=[],beast=[],D,sun,other,rim,mats=[];
+function sleeper(tint){const g=[];for(const k of ORDER){const s=P[k];const o=new T.Mesh(new RoundedBoxGeometry(s[0]*.985,s[1]+(/^[RL][EKSH]$/.test(k)?.1:0),s[2]*.985,2,.09),mat(tint||COL[k]));o.castShadow=o.receiveShadow=true;g.push(o)}
+ for(const x of[-.26,.26]){const e=new T.Mesh(new T.BoxGeometry(.22,.035,.03),mat('#3a2a24'));e.position.set(x,.03,-.6);g[2].add(e)}
+ const m=new T.Mesh(new T.BoxGeometry(.2,.03,.03),mat('#8a5f50'));m.position.set(0,-.3,-.6);g[2].add(m);return g}
+window.setup=async(d,geo,o)=>{D=d;const tex={};for(const k of ['Color','Normal','Roughness']){tex[k]=await new T.TextureLoader().loadAsync('/model/FieldKeeper_'+k+'.png');tex[k].anisotropy=4}tex.Color.colorSpace=T.SRGBColorSpace;R=new T.WebGLRenderer({canvas:document.getElementById('c'),antialias:true,preserveDrawingBuffer:true});R.setSize(o.w,o.h);R.shadowMap.enabled=true;R.shadowMap.type=T.PCFSoftShadowMap;R.toneMapping=T.ACESFilmicToneMapping;R.toneMappingExposure=o.dark?1.25:1.1;
+ S=new T.Scene();const bg=o.dark?'#0d1216':'#59636a';S.background=new T.Color(bg);S.fog=new T.Fog(bg,o.dark?9:30,o.dark?34:80);
+ S.add(new T.HemisphereLight(o.dark?'#4a6472':'#dfe8f2',o.dark?'#14100c':'#4b4238',o.dark?.75:1.5));
+ sun=new T.DirectionalLight(o.dark?'#8fb0c4':'#ffeeda',o.dark?1.1:2.4);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-10,right:10,top:11,bottom:-6});sun.shadow.bias=-.0006;sun.shadow.normalBias=.03;sun.position.set(o.lx??-5,12,o.lz??-7);S.add(sun,sun.target);
+ if(o.dark){const l=new T.PointLight('#ffb877',45,16,1.8);l.position.set(4,3.4,-6);S.add(l);if(o.fill){const k=new T.PointLight('#a9c4d2',o.fill,30,1.6);k.position.set(...(o.fillAt||[9,6,4]));S.add(k)}}
+ const g=new T.Mesh(new T.PlaneGeometry(400,400).rotateX(-Math.PI/2),mat(o.dark?'#3c3a36':'#6c6d6a'));g.receiveShadow=true;S.add(g);
+ if(!o.bare){man=sleeper();man.forEach(x=>S.add(x))}
+ if(o.foe){other=sleeper('#6d7680');const G=new T.Group();const F=d.frames[0];other.forEach((m,k)=>{const j=k*7;m.position.set(F[j],F[j+1],F[j+2]);m.quaternion.set(F[j+4],F[j+5],F[j+6],F[j+3]);G.add(m)});const y=F[1];G.rotation.y=Math.PI;G.position.set(o.foe[0],0,o.foe[1]);S.add(G)}
+ for(const[k,n]of d.names.entries()){const q=geo[n];if(!q)continue;const b=new T.BufferGeometry();b.setAttribute('position',new T.Float32BufferAttribute(q.v,3));b.setAttribute('normal',new T.Float32BufferAttribute(q.n,3));b.setAttribute('uv',new T.Float32BufferAttribute(q.uv,2));b.setIndex(q.i);
+  const m=new T.Mesh(b,mat('#fff',{map:tex.Color,normalMap:tex.Normal,roughnessMap:tex.Roughness,roughness:1,side:T.DoubleSide}));m.castShadow=m.receiveShadow=true;m.name=n;m.k=k;if(q.w){m.rest=Float32Array.from(q.v);m.flat=Float32Array.from(q.n);m.weld=weld(q);m.w=Object.entries(q.w).map(([b,w])=>[d.names.indexOf(b),d.names.indexOf(d.rig[b].parent),d.rig[b].pivot.map((v,i)=>v-d.rig[d.rig[b].parent].pivot[i]),w])}S.add(m);beast.push(m);mats.push(m.material)}
+ rim=new T.PointLight('#8fb0d6',0,9.5,1.2);S.add(rim);
+ cam=new T.PerspectiveCamera(o.fov||34,o.w/o.h,.1,200)};
+// the skin follows its swelling bones: each vertex by its weight, as in a skinned mesh
+const at=(F,k)=>{const j=(k+15)*7;return[new T.Vector3(F[j],F[j+1],F[j+2]),new T.Quaternion(F[j+4],F[j+5],F[j+6],F[j+3])]};
+// normals of the swollen skin, smooth across texture seams: corners that shared a place and a normal at rest stay one
+const weld=q=>{const seen=new Map(),of=[];for(let i=0;i<q.v.length;i+=3){const k=[...q.v.slice(i,i+3).map(x=>x.toFixed(3)),...q.n.slice(i,i+3).map(x=>x.toFixed(1))].join();if(!seen.has(k))seen.set(k,seen.size);of.push(seen.get(k))}return of};
+function relight(m,any){const N=m.geometry.attributes.normal,a=N.array;N.needsUpdate=true;a.set(m.flat);if(!any)return;const p=m.geometry.attributes.position.array,ix=m.geometry.index.array,sum=q=>{const s=new Float32Array(m.weld.length*3),A=new T.Vector3(),B=new T.Vector3(),C=new T.Vector3();for(let t=0;t<ix.length;t+=3){A.fromArray(q,ix[t]*3);B.fromArray(q,ix[t+1]*3).sub(A);C.fromArray(q,ix[t+2]*3).sub(A);B.cross(C);for(let e=0;e<3;e++){const j=m.weld[ix[t+e]]*3;s[j]+=B.x;s[j+1]+=B.y;s[j+2]+=B.z}}return s};
+ m.still??=sum(m.rest);const now=sum(p),A=new T.Vector3(),B=new T.Vector3(),Q=new T.Quaternion();for(let i=0;i<m.weld.length;i++){const j=m.weld[i]*3;A.fromArray(m.still,j).normalize();B.fromArray(now,j).normalize();Q.setFromUnitVectors(A,B);A.fromArray(m.flat,i*3).applyQuaternion(Q).toArray(a,i*3)}}
+function swell(m,F){const p=m.geometry.attributes.position,a=p.array;a.set(m.rest);let any=false;
+ for(const[b,up,off,w]of m.w){const[bp]=at(F,b),[q,r]=at(F,up);const d=bp.sub(q).applyQuaternion(r.invert());d.x-=off[0];d.y-=off[1];d.z-=off[2];if(d.lengthSq()<1e-5)continue;any=true;for(let i=0;i<w.length;i++)if(w[i]>.01){a[i*3]+=d.x*w[i];a[i*3+1]+=d.y*w[i];a[i*3+2]+=d.z*w[i]}}
+ if(any||m.was){p.needsUpdate=true;relight(m,any)}m.was=any}
+window.draw=(f,o)=>{const F=D.frames[Math.min(f,D.frames.length-1)];const put=(m,k)=>{const j=k*7;m.position.set(F[j],F[j+1],F[j+2]);m.quaternion.set(F[j+4],F[j+5],F[j+6],F[j+3])};
+ man.forEach((m,k)=>put(m,k));beast.forEach(m=>{put(m,m.k+15);if(m.w)swell(m,F)});const [dark,gone,fade]=F.slice(-3);for(const b of beast){const m=b.material,eye=/^(Eye|Lid)/.test(b.name),g=eye?gone:fade;m.transparent=g>0;m.opacity=1-g;b.castShadow=g<.98;if(!eye)m.color.setScalar(1-dark);if(b.name=='Eye'){m.emissive.set('#b9b48f');m.emissiveIntensity=.22*dark}}
+ // as KeeperClient's CFG.Rim: behind the trunk, only while it is dark
+ const tk=D.names.indexOf('Trunk'),[tp,tq]=at(F,tk),pv=D.rig.Trunk.pivot;rim.position.set(.6-pv[0],6.6-pv[1],5-pv[2]).applyQuaternion(tq).add(tp);rim.intensity=(o.rim??260)*dark*(1-fade);
+ const a=(o.az??25)*Math.PI/180,e=(o.el??6)*Math.PI/180,L=o.dist||19,y=o.ty??4.2,z=o.tz??.3;cam.position.set(Math.sin(a)*Math.cos(e)*L,y+Math.sin(e)*L,z-Math.cos(a)*Math.cos(e)*L);cam.lookAt(0,y,z);R.render(S,cam);return document.getElementById('c').toDataURL('image/jpeg',.92)};
+window.ready=1;
+</script>
