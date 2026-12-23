@@ -390,7 +390,7 @@ def obsidian_helm():
         tip = root + np.array((0.16, long, up))
         parts.append(shard(f"Shard{i}", tuple(root), tuple(tip), wide, OB, (1, -0.2, 0.25), thick=0.06, belly=0.35, us=5, vs=(0, 0.25, 0.6, 1), rims="btlr", back=True, relief=A.chipped(600 + i, 3, 0.30), layers=A.scarred))
     # the loose end of the cloth hangs from under the cord down the right side, ready to be drawn over the face in a storm
-    parts.append(limb("Drape", [(0.30, 0.770, 0.712), (0.05, 0.800, 0.760), (-0.25, 0.835, 0.810), (-0.56, 0.885, 0.870)], (-168, -72), 2.3, us=13, vs=6, sides=lambda v: 20 * v ** 1.3, tone=WRAP, at=Y.SNUG, rims="btlr", back=True, thick=0.03,
+    parts.append(limb("Drape", [(0.30, 0.770, 0.712), (0.05, 0.800, 0.760), (-0.25, 0.835, 0.810), (-0.56, 0.885, 0.870)], (-168, -72), 2.3, us=9, vs=4, sides=lambda v: 20 * v ** 1.3, tone=WRAP, at=Y.SNUG, rims="btlr", back=True, thick=0.03,
                       bulge=lambda th, z: 0.040 * np.sin(np.radians(th) * 15) * smooth(0.30, -0.45, z), relief=lambda c: 0.012 * np.abs(np.sin(c.x * 11 + c.y * 2)), layers=lambda c, h: [(0.8 * smooth(0.012, 0.006, np.abs(c.eb - 0.10)), CORD)]))
     parts += [disc("GemRim", (0, -0.625, 0.290), (0, -1, 0.05), 0.090, [(1, -0.02), (1, 0.03), (0.72, 0.035), (0, 0.0)], SOOT, 8), disc("Gem", (0, -0.635, 0.290), (0, -1, 0.05), 0.064, [(1, 0), (0.7, 0.035), (0, 0.05)], A.GEM, 6)]
     return parts

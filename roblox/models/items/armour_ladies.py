@@ -82,7 +82,7 @@ def copper_helm():
     for k in np.linspace(0, 1, 34):
         q, r = 2 * math.pi * 2.1 * k - 0.6, 0.03 + 0.315 * k
         coil.append(tuple(heart + out * (0.36 - 0.26 * k ** 1.3) + side * r * math.sin(q) + up * r * math.cos(q)))
-    parts.append(roll("Coil", coil, lambda u: 0.060 + 0.075 * np.asarray(u) * smooth(1.0, 0.94, np.asarray(u)) + 0.002, SCARF, us=34, sides=7, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 13 + c.u * 6)), layers=lambda c, h: [(0.85 * smooth(0.035, 0.022, np.abs(c.u - 0.50)), OCHRE)]))
+    parts.append(roll("Coil", coil, lambda u: 0.060 + 0.075 * np.asarray(u) * smooth(1.0, 0.94, np.asarray(u)) + 0.002, SCARF, us=24, sides=5, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 13 + c.u * 6)), layers=lambda c, h: [(0.85 * smooth(0.035, 0.022, np.abs(c.u - 0.50)), OCHRE)]))
     parts.append(small_coil("CoilPin", tuple(heart + out * 0.42), tuple(out), 0.110))
     parts.append(disc("Knot", (0.10, 0.86, 0.10), (0.1, 1, 0.1), 0.13, [(1, -0.06), (0.8, 0.05), (0, 0.09)], SCARF, 8, relief=lambda c: 0.02 * np.abs(np.sin(c.u * 19))))
     for i, (tip, wide) in enumerate((((0.34, 0.98, -0.42), 0.20), ((0.02, 1.02, -0.30), 0.17))):
@@ -107,7 +107,7 @@ def copper_torso():
     # the long scarf, wound twice round the neck over the shoulders
     for i, (z, a, b, r) in enumerate(((0.70, 0.78, 0.565, 0.115), (0.80, 0.66, 0.545, 0.095))):
         ring_ = [(a * math.sin(t), -b * math.cos(t) + 0.02, z + 0.05 * math.sin(t + 1.5 * i) - 0.03 * math.cos(t)) for t in np.linspace(-math.pi, math.pi, 21)]
-        parts.append(roll(f"Wrap{i}", ring_, r, SCARF, us=21, sides=7, relief=lambda c: 0.016 * np.abs(np.sin(c.u * 16 + c.y * 5)), layers=lambda c, h: [(0.85 * smooth(0.035, 0.022, np.abs(c.u - 0.62)), OCHRE)]))
+        parts.append(roll(f"Wrap{i}", ring_, r, SCARF, us=18, sides=6, relief=lambda c: 0.016 * np.abs(np.sin(c.u * 16 + c.y * 5)), layers=lambda c, h: [(0.85 * smooth(0.035, 0.022, np.abs(c.u - 0.62)), OCHRE)]))
     return parts
 
 
