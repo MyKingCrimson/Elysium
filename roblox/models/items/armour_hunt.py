@@ -426,9 +426,9 @@ def boar_pauldron(p, left=False):
     return parts
 
 
-def wolf_helm(p):
-    """A skinned wolf's head laced over its old bones, the neck fur falling on the shoulders."""
-    return W.trophy(p, pelt)
+def wolf_helm(p, her=False):
+    """A skinned wolf's head laced over its old bones, the neck fur falling on the shoulders. her: drawn in to her skull."""
+    return W.trophy(p, pelt, W.SNUG if her else 1.0)
 
 
 def rounded(start, rise=0.42, over=30):
@@ -500,11 +500,12 @@ def wool(c):
     return 0.002 * np.sin(c.x * 95) * np.sin(c.y * 95) + 0.05 * (noise(c.x, c.y, 1.4, 5) - 0.5)
 
 
-def alpha_helm(p):
-    """The pack leader's head: clawed across one eye and sewn shut again, frosted white, with a second mane down the back."""
+def alpha_helm(p, her=False):
+    """The pack leader's head: larger, clawed across one eye and sewn shut again, frosted white, with a second mane down the back."""
     pale = replace(p, tip=hair("#F4F0E8"))
-    mane = pelt("Mane", [(-1.70, 0.86, 1.14), (-1.10, 0.84, 1.00), (-0.40, 0.76, 0.84)], (96, 264), pale, us=21, n=2.6, ragged=0.20, size=0.30)
-    return W.trophy(pale, pelt, W.SNUG, 0.85, True) + [mane]
+    rows = [(-1.70, 0.86, 1.14), (-1.10, 0.84, 1.00), (-0.40, 0.76, 0.84)] if her else [(-1.70, 0.90, 1.26), (-1.10, 0.90, 1.14), (-0.40, 0.84, 0.94)]
+    mane = pelt("Mane", rows, (96, 264), pale, us=21, n=2.6, ragged=0.20, size=0.30)
+    return W.trophy(pale, pelt, W.SNUG if her else 1.10, 0.85, True) + [mane]
 
 
 def alpha_torso(p):

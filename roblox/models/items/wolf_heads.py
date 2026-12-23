@@ -80,21 +80,26 @@ SKULL = [(0.86, 0.30, 0.90, 0.30, 1.0), (0.74, 0.56, 1.06, 0.12, 1.0), (0.46, 0.
          (-0.62, 0.64, 1.06, 0.29, 0.80), (-0.76, 0.51, 0.93, 0.29, 0.74), (-0.96, 0.385, 0.84, 0.28, 0.68), (-1.20, 0.345, 0.79, 0.27, 0.66), (-1.44, 0.315, 0.745, 0.28, 0.68), (-1.60, 0.245, 0.69, 0.33, 0.74), (-1.68, 0.12, 0.62, 0.42, 0.8)]
 
 
-SNUG = 0.85  # the skull sits on the wearer's head: 1.45 studs wide at most, as every closed helmet of hers (critic, Dec 23)
-FLAT = 0.80  # and its crown lies lower than a real wolf's
+SNUG = 0.85  # on her body the skull is 1.45 studs wide at most, as every closed helmet of hers (critic, Dec 23); his keep the owner's size
+FLAT = 0.80  # and its crown lies lower
+HER_EAR = 1.10  # her ears stay a tenth larger than the drawn-in head would make them
+
+
+def flat(z, grow):
+    return np.where(np.asarray(z) > 0.45, FLAT if grow == SNUG else 1.0, 1.0)
 
 
 def lifted(z, grow):
     """Height on the shrunken skull: the crown above the brow is pressed down."""
-    return 0.45 + (z - 0.45) * grow * np.where(np.asarray(z) > 0.45, FLAT, 1.0)
+    return 0.45 + (z - 0.45) * grow * flat(z, grow)
 
 
 def drawn(z, grow):
     """The way back: the height it was drawn at."""
-    return 0.45 + (z - 0.45) / grow / np.where(np.asarray(z) > 0.45, FLAT, 1.0)
+    return 0.45 + (z - 0.45) / grow / flat(z, grow)
 
 
-def trophy_head(p, grow=SNUG, frost=0.0, scars=False):
+def trophy_head(p, grow=1.0, frost=0.0, scars=False):
     """A skinned wolf's head worked by a hunter: the dry hide is laced with cord over the old skull, which holds the fierce shape of brow
     and snout over the wearer's forehead. Only the upper jaw shows as bone; the eyes are empty and sewn shut (owner's pick, Dec 22)."""
     dark = soft(replace(p.fur, base=p.fur.dark, light=p.fur.base))
@@ -173,7 +178,7 @@ def trophy_head(p, grow=SNUG, frost=0.0, scars=False):
             on = [grid.reshape(-1, 3)[np.argmin(((grid[..., 0] / grow - x - d) ** 2 + (back - y) ** 2 + 0.2 * (grid[..., 2] < lifted(0.9, grow))).ravel())] for d in (-0.085, 0, 0.085)]
             parts.append(roll(f"ScarStitch{i}", [on[0], on[1] + np.array((0, -0.01, 0.045)), on[2]], grow * 0.017, cord, us=5, sides=5, thick=0))
     for s in (-1, 1):
-        parts += proud_ear(p, s, spot, frost)
+        parts += proud_ear(p, s, spot, frost, HER_EAR if grow == SNUG else 1.0)
         # an empty eye: a dry dark hollow under the brow
         parts.append(K.shard(f"Hollow{s}", spot(s * 0.235, -0.925, 0.760), spot(s * 0.475, -0.715, 0.875), 0.150 * grow, soft(NOSE), (s * 0.50, -1.0, 0.16), thick=0.012, belly=0.50, us=5, vs=(0, 0.25, 0.5, 0.75, 1), rims="", back=True, blunt=0.25))
         for i, k in enumerate((0.0, 0.5, 1.0)):  # the empty eye sewn over with three crossed thongs
@@ -197,16 +202,17 @@ def tuft(name, root, tip, wide, p, out, thick=0.05, curl=0.05, glow=0.55):
                    layers=lambda c, h: [(np.clip(0.10 + glow * smooth(0.1, 1.0, c.v) * (0.3 + 1.1 * hair(c)) + 0.45 * (hair(c) - 0.4), 0, 0.75), soft(p.tip))])
 
 
-def proud_ear(p, s, spot, frost=0.0):
+def proud_ear(p, s, spot, frost=0.0, big=1.0):
     """An upright ear turned forward, thick and furred, its hollow dark."""
     hair = lambda c: noise(c.x * 34, c.y * 4, 1.0, 4)
     root, tip = np.array(spot(s * 0.48, -0.10, 1.02)), np.array(spot(s * 0.60, -0.02, 1.74))
+    tip = root + (tip - root) * big
     out = np.array((s * 0.36, -1.0, 0.10))
     shape = dict(belly=0.36, us=7, vs=(0, 0.2, 0.4, 0.6, 0.8, 1), back=True, blunt=0.08)
     coat = p.tip if frost > 0.5 else p.fur  # a frosted ear is white in front too, only its hollow is grey
-    parts = [K.shard(f"Ear{s}", root, tip, 0.50, soft(coat), tuple(out), thick=-0.12, curl=-0.05, rims="btlr", relief=lambda c: 0.024 * hair(c), **shape,
+    parts = [K.shard(f"Ear{s}", root, tip, 0.50 * big, soft(coat), tuple(out), thick=-0.12, curl=-0.05, rims="btlr", relief=lambda c: 0.024 * hair(c), **shape,
                      layers=lambda c, h: [(np.clip((0.95 * smooth(0.15 + 0.06 * frost, 0.05 + 0.05 * frost, c.e) + 0.85 * frost) * (0.45 + 0.9 * hair(c)), 0, 0.88), soft(p.tip)), ((0.92 - 0.55 * frost) * smooth(0.075 + 0.05 * frost, 0.14 + 0.05 * frost, c.e), soft(p.fur if frost > 0.5 else replace(p.fur, base=p.fur.dark, light=p.fur.dark)))]),
-             K.shard(f"EarBack{s}", root + np.array((0, 0.08, 0)), tip + np.array((0, 0.05, -0.02)), 0.49, soft(p.fur), tuple(-out), thick=0.19, curl=0.02, rims="", relief=lambda c: 0.030 * hair(c), layers=lambda c, h: [(np.clip((0.5 + 0.4 * frost) * hair(c), 0, 0.7), soft(p.tip))], **shape)]
+             K.shard(f"EarBack{s}", root + np.array((0, 0.08, 0)), tip + np.array((0, 0.05, -0.02)), 0.49 * big, soft(p.fur), tuple(-out), thick=0.19, curl=0.02, rims="", relief=lambda c: 0.030 * hair(c), layers=lambda c, h: [(np.clip((0.5 + 0.4 * frost) * hair(c), 0, 0.7), soft(p.tip))], **shape)]
     for i, (x, y, z, lean) in enumerate(((0.30, -0.24, 1.17, 0.10), (0.50, -0.30, 1.10, 0.14), (0.70, -0.16, 1.02, 0.20), (0.74, 0.10, 1.00, 0.24), (0.42, 0.16, 1.18, 0.12))):  # fur closing round the root, combed back
         parts.append(tuft(f"EarFur{s}{i}", spot(s * x, y - 0.04, z), spot(s * (x + 0.4 * lean), y + 0.36, z - lean), 0.26, p, (s * x, -0.2, 1.0), 0.06, 0.04))
     return parts
@@ -221,11 +227,11 @@ def ruff_locks(p, s, spot, glow=0.55):
     return made
 
 
-def trophy(p, pelt, grow=SNUG, frost=0.0, scars=False):
+def trophy(p, pelt, grow=1.0, frost=0.0, scars=False):
     """Head, cheek ruffs and the fur of the neck in three uneven falls."""
     size = lambda x, y, z: (x * grow, (y - 0.2) * grow + 0.2, float(lifted(z, grow)))
     wander = lambda th, z: 0.035 * np.sin(np.radians(np.asarray(th)) * 13) + 0.022 * np.sin(np.radians(np.asarray(th)) * 29)
-    fall = lambda name, rows, span, us, ragged, wide: pelt(name, [(float(lifted(z, grow)), a * grow, b * grow * 0.94) for z, a, b in rows], span, p, us=us, n=2.5, ragged=ragged, size=wide, bulge=wander)
+    fall = lambda name, rows, span, us, ragged, wide: pelt(name, [(float(lifted(z, grow)), a * grow, b * grow * (0.94 if grow == SNUG else 1.0)) for z, a, b in rows], span, p, us=us, n=2.5, ragged=ragged, size=wide, bulge=wander)
     parts = trophy_head(p, grow, frost, scars)
     parts += [fall("Neck", [(-1.10, 0.92, 1.10), (-0.60, 0.92, 1.06), (-0.10, 0.84, 0.96), (0.30, 0.72, 0.80)], (44, 316), 35, 0.26, 0.27),
               fall("Scruff", [(-0.56, 1.00, 1.16), (-0.12, 0.96, 1.12), (0.30, 0.88, 1.02), (0.62, 0.74, 0.84)], (50, 310), 35, 0.24, 0.25),

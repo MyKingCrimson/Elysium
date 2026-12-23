@@ -174,8 +174,8 @@ def alpha_greave():
 
 
 BUILDERS = {
-    "WolfLady": dict(Helm=lambda: H.wolf_helm(WOLF), Torso=wolf_torso, Pauldron=wolf_pauldron, Bracer=wolf_bracer, Glove=L.gloved(WOLF.trim), Cuisse=wolf_cuisse, Greave=wolf_greave, Boot=lambda: H.shoes(WOLF)),
-    "AlphaWolfLady": dict(Helm=lambda: H.alpha_helm(ALPHA), Torso=alpha_torso, Pauldron=alpha_arm, PauldronL=lambda: alpha_arm(True), Bracer=alpha_bracer, Glove=L.gloved(ALPHA.trim), Cuisse=alpha_cuisse, Greave=alpha_greave, Boot=lambda: H.shoes(ALPHA)),
+    "WolfLady": dict(Helm=lambda: H.wolf_helm(WOLF, her=True), Torso=wolf_torso, Pauldron=wolf_pauldron, Bracer=wolf_bracer, Glove=L.gloved(WOLF.trim), Cuisse=wolf_cuisse, Greave=wolf_greave, Boot=lambda: H.shoes(WOLF)),
+    "AlphaWolfLady": dict(Helm=lambda: H.alpha_helm(ALPHA, her=True), Torso=alpha_torso, Pauldron=alpha_arm, PauldronL=lambda: alpha_arm(True), Bracer=alpha_bracer, Glove=L.gloved(ALPHA.trim), Cuisse=alpha_cuisse, Greave=alpha_greave, Boot=lambda: H.shoes(ALPHA)),
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"WolfLady": [("WolfCoat", "#FFFFFF"), ("WolfPelt", "#FFFFFF")], "AlphaWolfLady": [("AlphaCoat", "#FFFFFF"), ("AlphaPelt", "#FFFFFF")]}
