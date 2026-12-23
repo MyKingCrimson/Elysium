@@ -15,6 +15,7 @@ export type Input = {
 	move: string?, -- a name in Moves, while an attack plays
 	frame: number?, -- its frame, 60 a second
 	hurt: boolean?, -- true on the frame a blow lands on it
+	lit: boolean?, -- by day: its eye goes with the body, a lone eye only hangs in the dark
 	torso: CFrame?, -- how the sleeper's upper body has moved from rest; the creature goes with it
 }
 
@@ -29,10 +30,10 @@ local CFG = {
 	SwallowAt = 4, -- it starts this far into the round
 	SwallowStep = 0.5, -- seconds from one row of plates to the next, head to tail
 	SwallowWide = 0.95, -- seconds before and after its middle that a row feels the mouthful: neighbours move together
-	SwallowOpen = 4, -- degrees a row of plates opens as the skin under it swells; little, so it is not taken for a warning
+	SwallowOpen = 3, -- degrees a row of plates opens as the skin under it swells; little, so it is not taken for a warning
 	-- how far plates may open, as roblox/models/creatures/test_plates.py proves that none cuts another: never quite flat, ...
-	Shut = 1, Open = 14, -- ...never further than a plate overlaps the next row (degrees)
-	OpenMiddle = 3, -- ...and the middle one of three, which lies on top of its two neighbours, hardly at all
+	Shut = 1, Open = 5, -- ...and never so far that you see under it (degrees; tools/keeper/gaps.py)
+	OpenMiddle = 2, -- ...and the middle one of three, which lies on top of its two neighbours, hardly at all
 	Wave = 24, -- how fast a piece of the listening arm follows the piece before it
 	Down = 26, Side = 22, -- how fast a row of plates follows the row before it, and a side plate the middle of its row
 	Dark = 0.86, -- how far its colours go toward black as it leaves: never flat black, the shell keeps its shape
@@ -110,8 +111,12 @@ local function shape(list: { { number } }): Shape
 end
 
 local SHAPES: { [string]: Shape } = {
-	-- raised beside the head and curled forward over itself, like something about to drop; clear of the broad crown
-	Coil = shape({ { 1, 0.3, -0.1 }, { 1, 0.5, 0.05 }, { 0.55, 0.75, -0.4 }, { 0, 0.4, -1 }, { -0.15, -0.5, -0.85 }, { -0.1, -0.95, -0.05 }, { 0, -0.5, 0.85 } }),
+	-- drawn back like a whip: one even round curve, out from the shoulder, up, and over above the crown; the tip trails behind
+	Coil = shape({ { 0.98, 0.17, -0.12 }, { 0.87, 0.47, 0 }, { 0.6, 0.78, 0.18 }, { 0.22, 0.93, 0.3 }, { -0.2, 0.9, 0.38 }, { -0.5, 0.78, 0.4 }, { -0.7, 0.6, 0.4 } }),
+	-- on its way up there: swung out to the side, bent a little downward
+	Lift = shape({ { 0.96, 0.05, -0.28 }, { 0.98, 0.1, -0.2 }, { 0.98, 0, -0.18 }, { 0.95, -0.2, -0.15 }, { 0.93, -0.33, -0.12 }, { 0.92, -0.4, -0.05 }, { 0.95, -0.3, 0 } }),
+	-- raised a little, while it waits for its turn
+	Ready = shape({ { 1, 0.3, -0.1 }, { 1, 0.5, 0.05 }, { 0.55, 0.75, -0.4 }, { 0, 0.4, -1 }, { -0.15, -0.5, -0.85 }, { -0.1, -0.95, -0.05 }, { 0, -0.5, 0.85 } }),
 	-- past the side of the head and then straight out in front at chest height
 	Reach = shape({ { 0.95, 0, -0.3 }, { 0.72, -0.15, -0.72 }, { 0, -0.35, -0.95 }, { -0.33, -0.3, -0.95 }, { -0.35, -0.1, -0.95 }, { -0.2, 0, -1 }, { 0, 0.05, -1 } }),
 	-- far out to the side, low, all of it in sight from the front
@@ -135,15 +140,20 @@ local SHAPES: { [string]: Shape } = {
 -- Attacks. Each opens the plates first, and holds its last warning pose
 -- perfectly still (still = from, to) before it strikes: that is what a player reads.
 -- keys: frame, shape of the striking arm (nil = rest), lag in frames from one
--- piece to the next (the tip comes last, like a whip).
+-- piece to the next (the tip comes last, like a whip), via = a shape it swings past on the way there.
 ---------------------------------------------------------------------------
-type Key = { at: number, to: string?, lag: number }
+-- An arm is grown with a bend; where a shape bends the other way it has to roll about itself as it goes, or it looks like
+-- bent wire. Degrees each piece has rolled, by shape.
+local ROLLED = { 20, 70, 125, 165, 180, 180, 180 }
+local ROLL: { [string]: { number } } = { Coil = ROLLED, Reach = ROLLED } -- it only rolls back on the way home
+
+type Key = { at: number, to: string?, via: string?, lag: number }
 type Move = { frames: number, hit: { number }, arms: string, keys: { Key }, flare: { number }, lean: { { number } }, still: { number } }
 
 local MOVES: { [string]: Move } = { -- lean: frame, pitch, twist, turn of the head
 	Lash = { -- one arm rears up over the head, hangs there, and strikes straight out
 		frames = 98, hit = { 46, 56 }, arms = "right", still = { 31, 42 },
-		keys = { { at = 0, lag = 0.6 }, { at = 27, to = "Coil", lag = 0.6 }, { at = 42, to = "Coil", lag = 0 }, { at = 50, to = "Reach", lag = 0.7 }, { at = 60, to = "Reach", lag = 0.4 }, { at = 92, lag = 1 } },
+		keys = { { at = 0, lag = 0.6 }, { at = 27, to = "Coil", via = "Lift", lag = 0.6 }, { at = 42, to = "Coil", lag = 0 }, { at = 50, to = "Reach", lag = 0.7 }, { at = 60, to = "Reach", lag = 0.4 }, { at = 92, lag = 1 } },
 		flare = { 4, 28, 48, 76 },
 		lean = { { 0, 0, 0, 0 }, { 30, 7, -10, 0 }, { 42, 7, -10, 0 }, { 56, -13, 12, 0 }, { 67, -9, 8, 0 }, { 96, 0, 0, 0 } },
 	},
@@ -363,14 +373,19 @@ local function mix(a: Vector3, b: Vector3, u: number): Vector3
 	return CFrame.fromAxisAngle(axis.Unit, u * math.acos(math.clamp(a:Dot(b), -1, 1))) * a
 end
 
-local function strikeAt(limb: Limb, move: Move, frame: number, k: number): Vector3
+local function apart(a: Vector3, b: Vector3): number
+	return math.acos(math.clamp(a:Dot(b), -1, 1))
+end
+
+-- Where piece k is in the keys of an attack: from this key to the next, and how far.
+local function keyAt(move: Move, frame: number, k: number): (Key, Key?, number)
 	local keys = move.keys
 	for i = #keys, 1, -1 do
 		local key = keys[i]
 		local late = key.lag * (k - 1)
 		if frame >= key.at + late or i == 1 then
 			local after = keys[i + 1]
-			if not after then return direction(limb, key.to, k) end
+			if not after then return key, nil, 0 end
 			local from, to = key.at + late, after.at + after.lag * (k - 1)
 			-- a strike speeds up all the way into the hit; everything else eases
 			local u = math.clamp((frame - from) / math.max(to - from, 1), 0, 1)
@@ -379,19 +394,43 @@ local function strikeAt(limb: Limb, move: Move, frame: number, k: number): Vecto
 				ease = u ^ 2.2
 			elseif key.at >= move.hit[1] and key.at < move.hit[2] and after.at <= move.hit[2] then
 				ease = 1 - (1 - u) ^ 1.6 -- and swings on without stopping
+			elseif after.via then
+				ease = u * u * (3 - 2 * u) -- a long way round: gentler in the middle
 			end
-			return mix(direction(limb, key.to, k), direction(limb, after.to, k), ease)
+			return key, after, ease
 		end
 	end
-	return limb.idle[k]
+	return keys[1], nil, 0
+end
+
+local function strikeAt(limb: Limb, move: Move, frame: number, k: number): (Vector3, number)
+	local key, after, ease = keyAt(move, frame, k)
+	local from = direction(limb, key.to, k)
+	local rolled = key.to and ROLL[key.to] and ROLL[key.to][k] or 0
+	if not after then return from, rolled end
+	local to = direction(limb, after.to, k)
+	local rollTo = after.to and ROLL[after.to] and ROLL[after.to][k] or 0
+	local roll = rolled + (rollTo - rolled) * ease
+	if after.via then
+		local past = direction(limb, after.via, k)
+		local first, second = apart(from, past), apart(past, to)
+		local gone = ease * (first + second) -- along both parts of the way, one after the other
+		if gone < first then return mix(from, past, gone / first), roll end
+		return mix(past, to, (gone - first) / math.max(second, 1e-3)), roll
+	end
+	return mix(from, to, ease), roll
 end
 
 -- The same, evened out over a few frames: an arm that lands or swings on does so without a jolt. The server counts with it too.
 local EVEN = { { -4, 1 }, { -2, 2 }, { 0, 3 }, { 2, 2 }, { 4, 1 } }
-local function strikeDirection(limb: Limb, move: Move, frame: number, k: number): Vector3
-	local sum = Vector3.new()
-	for _, e in EVEN do sum += strikeAt(limb, move, frame + e[1], k) * e[2] end
-	return sum.Unit
+local function strikeDirection(limb: Limb, move: Move, frame: number, k: number): (Vector3, number)
+	local sum, roll = Vector3.new(), 0
+	for _, e in EVEN do
+		local way, r = strikeAt(limb, move, frame + e[1], k)
+		sum += way * e[2]
+		roll += r * e[2] / 9
+	end
+	return sum.Unit, roll
 end
 
 -- Leans of an attack: frame -> pitch, twist, turn of the head (degrees), eased between keys.
@@ -633,20 +672,20 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	for index, limb in state.limbs do
 		local lead = if index == 1 then 1 else 0
 		local strikes = move ~= nil and (move.arms == "both" or (move.arms == "right") == limb.right)
-		local before = CFrame.new()
+		local before, rolled = CFrame.new(), 0
 		local heard = harking
 		local calmer = if strikes then 1 - 0.75 * strikeCalm else 1
 		for k, name in limb.names do
-			local aim = limb.idle[k]
+			local aim, roll = limb.idle[k], 0
 			if strikes and move then
-				aim = strikeDirection(limb, move, frame, k)
+				aim, roll = strikeDirection(limb, move, frame, k)
 			else
 				if lead > 0 then
 					heard = follow(state.hark[k], heard, CFG.Wave, dt) -- from the shoulder to the tip, one piece after the other
 					aim = mix(aim, direction(limb, "Hark", k), heard)
 				end
 				local ready = fight * (0.32 + 0.06 * sin(w * 1.3 - k * 0.5 + index))
-				aim = mix(aim, direction(limb, "Coil", k), ready)
+				aim = mix(aim, direction(limb, "Ready", k), ready)
 			end
 			if gone then
 				aim = mix(aim, direction(limb, "Part", k), between(go, 0.6 + 0.08 * k, 2.6 + 0.1 * k))
@@ -656,7 +695,10 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 			local sway = CFrame.Angles(rad(size * sin(w * 0.8 - k * 0.55 + index * 2)), rad(size * 0.7 * sin(w * 0.61 - k * 0.5 + index)), 0)
 			if which == 2 and lead == 0 and k > 4 then sway *= CFrame.Angles(rad(16 * once), 0, 0) end
 			-- the least turn from where the piece before it already points
-			local world = align(before * limb.rest[k], sway * aim) * before
+			local way = sway * aim
+			local world = align(before * limb.rest[k], way) * before
+			if roll ~= rolled then world = CFrame.fromAxisAngle(way, rad((roll - rolled) * limb.side)) * world end
+			rolled = roll
 			state.pose[name] = before:Inverse() * world
 			before = world
 		end
@@ -695,7 +737,7 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	-- it goes dark as it backs away, not see-through; the eye is the last of it
 	s.dark = CFG.Dark * between(go, 5.7, 7.7)
 	s.fade = between(go, 7.9, 8.35)
-	s.eyeFade = between(go, 8.75, KeeperMotion.ReleaseSeconds)
+	s.eyeFade = if input.lit then s.fade else between(go, 8.75, KeeperMotion.ReleaseSeconds)
 	s.swallow = swallow
 	return state.pose, s
 end

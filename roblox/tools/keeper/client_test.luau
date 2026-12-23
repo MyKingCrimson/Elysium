@@ -66,6 +66,8 @@ local services = {
 }
 game = { GetService = function(_, n) return services[n] end }
 task = { spawn = function(f, ...) f(...) end }
+local hour = 22
+MODS.WorldTime = function() return { clock = function() return hour end } end
 MODS.QualityService = function() return { GetLevel = function() return level end } end
 CACHE.ElysiumTheme = { Color = { Tide = Color3.fromRGB(143, 176, 214) } }
 MODS.AnimConfig = nil CACHE.AnimConfig = { Sounds = { SwingHeavy = { id = "x", volume = 1, speed = 1 } } }
@@ -166,7 +168,7 @@ for _, id in { "Lash", "Sweep", "Embrace" } do
 			off = math.max(off, d)
 		end
 	end
-	assert(sounds == before + 1, "one swing sound") print(string.format("%s: tip on screen within %.2f studs of the server's", id, off)) assert(off < 0.7)
+	assert(sounds == before + 1, "one swing sound") print(string.format("%s: tip on screen within %.2f studs of the server's", id, off)) assert(off < 0.8) -- half a frame of the fastest tip
 	run(3)
 end
 -- a blow that lands stops the striking arm for its frames, then it goes on where it was
@@ -210,6 +212,9 @@ assert(skin.Color.r > 5 and skin.Color.r < 40 and rim and rim:FindFirstChild("Po
 run(1) assert(skin.Transparency == 1 and root:FindFirstChild("KeeperRim") == nil and rim.dead and eye.Transparency < 1, "the light goes with the shell, the eye stays")
 run(KM.ReleaseSeconds - 8.7)
 assert(skin.Transparency == 1 and eye.Transparency == 1, "gone") assert(eye.Color.r == 200, "the eye keeps its colour")
+-- by day the eye goes with the shell
+rig.attrs.KeeperState = "still" run(1) assert(eye.Transparency == 0, "back") hour = 12
+rig.attrs.KeeperState = "letting_go" run(8.7) assert(eye.Transparency == 1, "no lone eye in the light")
 -- everything is given back
 for _, pair in { { rig, m }, { far, fm }, { gone, gm }, { behind, bm } } do removed:Fire(pair[2]) assert(LAYERS.peek(pair[1]).puppet == nil) end
 assert(live == base - 2, "connections left: " .. live - base + 2)

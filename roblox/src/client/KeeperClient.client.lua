@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: moves every FieldKeeper this player can see: the creature's pieces and the sleeper under it. Looks only.
--- Dependencies: KeeperMotion (the motion), KeeperRig (the bones), CharacterLayers (holds the sleeper), QualityService, ElysiumTheme, AnimConfig (sounds),
+-- Dependencies: KeeperMotion (the motion), KeeperRig (the bones), CharacterLayers (holds the sleeper), QualityService, WorldTime (day or night), ElysiumTheme, AnimConfig (sounds),
 --   the tag KeeperBody on the creature's model inside the sleeper's rig (CreatureVisuals.attach: skinned meshes in up to three details), the rig's attribute KeeperState, CombatRemote "Swing", "SwingCancel", "Hit", "React".
 -- Public: none.
 local CollectionService = game:GetService("CollectionService")
@@ -12,11 +12,13 @@ local RIG = require(ReplicatedStorage:WaitForChild("KeeperRig")) :: any
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers")) :: any
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime")) :: any
 local THEME = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local SOUNDS = (require(ReplicatedStorage:WaitForChild("AnimConfig")) :: any).Sounds
 
 local CFG = {
 	Tag = "KeeperBody",
+	Day = { 6, 18 }, -- game hours with the sun up
 	Far = 140, -- studs from the camera; beyond it nothing moves
 	Near = 60, -- closer than this it moves every frame, further away at FarHz
 	FarHz = 20,
@@ -39,7 +41,7 @@ type Set = { bones: { [string]: { Bone } }, pieces: { BasePart }, eyes: { BasePa
 type Body = {
 	model: Model, rig: Model, root: BasePart, chest: BasePart, rest: CFrame, state: any,
 	sets: { [string]: Set }, detail: string, joints: { [string]: Motor6D },
-	puppet: any, legs: number, waited: number, swing: Swing?, hurt: boolean, shown: { number },
+	puppet: any, legs: number, waited: number, swing: Swing?, hurt: boolean, lit: boolean?, shown: { number },
 	tints: { Look }, sound: Sound?, rim: PointLight?, links: { RBXScriptConnection },
 }
 
@@ -164,6 +166,12 @@ end
 ---------------------------------------------------------------------------
 -- One body, one update
 ---------------------------------------------------------------------------
+-- A lone eye hangs in the dark at the end; in the light it goes with the body.
+local function daylight(): boolean
+	local hour = WorldTime.clock() % 24
+	return hour > CFG.Day[1] and hour < CFG.Day[2]
+end
+
 local function nearestHead(from: Vector3): Vector3?
 	local best: Vector3? = nil
 	local least = CFG.LookFrom
@@ -244,11 +252,12 @@ local function update(body: Body, dt: number, now: number)
 			end
 		end
 	end
+	if mode ~= "letting_go" then body.lit = nil elseif body.lit == nil then body.lit = daylight() end
 	local head = nearestHead(root.Position)
 	local pose, s = MOTION.update(body.state, dt, {
 		mode = if type(mode) == "string" then mode else "still",
 		look = if head then root.CFrame:PointToObjectSpace(head) else nil,
-		move = move, frame = frame, hurt = body.hurt,
+		move = move, frame = frame, hurt = body.hurt, lit = body.lit,
 		torso = root.CFrame:Inverse() * body.chest.CFrame * body.rest,
 	})
 	body.hurt = false

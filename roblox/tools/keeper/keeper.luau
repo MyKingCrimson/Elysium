@@ -93,6 +93,7 @@ local S = {
 	hark = function() mark("It notices you") run(5, function(_, t) return { mode = "still", look = Vector3.new(6 - 2.4 * t, 1, -12) } end) end,
 	speak = function() mark("Speaking, then listening") run(8, { mode = "speaking" }) end,
 	fight = function() run(1.2, { mode = "fighting" }) for _, n in ipairs({ "Lash", "Sweep", "Embrace" }) do attack(n) end end,
+	letgoday = function() run(0.5, { mode = "still" }) mark("Letting go") run(KM.ReleaseSeconds, { mode = "letting_go", lit = true }) end,
 	letgo = function() run(0.5, { mode = "still" }) mark("Letting go") run(KM.ReleaseSeconds, { mode = "letting_go" }) end,
 }
 S.all = function() S.feed() S.hark() S.speak() S.fight() mark("") S.letgo() end
