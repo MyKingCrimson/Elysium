@@ -488,6 +488,11 @@ local function lay(s: any, name: string, free: number, breath: number)
 	s.hips *= CFrame.new(at[1], at[2], at[3]) * lying
 end
 StooperMotion.lay = lay
+-- Where the head of a sleeper is in this pose, from the middle of its root part (an R15 body).
+function StooperMotion.headOf(s: any): CFrame
+	local w, n = s.W, s.N
+	return CFrame.new(0, -1, 0) * s.hips * CFrame.new(0, 0.4, 0) * CFrame.Angles(rad(w[1]), rad(w[2]), rad(w[3])) * CFrame.new(0, 1.6, 0) * CFrame.Angles(rad(n[1]), rad(n[2]), rad(n[3])) * CFrame.new(0, 0.5, 0)
+end
 
 local function dress(state: State, name: string, since: number, breath: number, fed: number)
 	local s, free, go = state.sleepers[name], state.free[name], CFG.Go

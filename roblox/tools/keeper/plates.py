@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 """python3 plates.py CREATURES_DIR SCENE.json [STEP] : does any plate show through another in the frames of a scene?
-CREATURE=stooper (or stooper.BROW_PLATES: its head): another creature than the FieldKeeper.
+CREATURE=stooper (or stooper.BROW_PLATES: its head): another creature than the FieldKeeper. GROUP=1: the second model of the scene.
 
 Poses the model's own skin (CREATURES_DIR = roblox/models/creatures of the models branch) as run.py wrote it and looks at it from all sides, as
 test_plates.py does for random poses. Prints the worst frames; fails above LIMIT. Also prints how far neighbouring rows of plates open apart."""
@@ -13,8 +13,9 @@ sys.argv = [sys.argv[0], os.environ.get("CREATURE", "field_keeper")]  # test_pla
 from test_plates import LIMIT, Body, creature
 
 D = json.load(open(args[0]))
-if D.get("groups"): D.update({k: D["groups"][0][k] for k in ("names", "pivots")})  # several models in one scene: the first is the creature
-_first = 15 * 7 * D.get("men", 1)
+_group = int(os.environ.get("GROUP", 0))  # several models in one scene: which of them is the creature
+if D.get("groups"): D.update({k: D["groups"][_group][k] for k in ("names", "pivots")})
+_first = 15 * 7 * D.get("men", 1) + 7 * sum(len(g["names"]) * g["copies"] for g in D.get("groups", [])[:_group])
 F = np.array([f[_first:_first + 7 * len(D["names"])] for f in D["frames"]], dtype=np.float32).reshape(len(D["frames"]), -1, 7)
 PLATES = [creature.plate_name(*p) for p in creature.SKIN.plates]
 

@@ -56,9 +56,9 @@ function LegGait.tread(state: any, cfg: any, velocity: Vector3, turn: number, ly
 	local lifted, side, fore, up = false, 0, 0, 0
 	for _, leg in state.legs do if leg.since < 0.6 * leg.long then lifted = true end end
 	for _, leg in state.legs do
-		local home = state.parts[leg.names[3]].pivot
+		local home = state.parts[leg.names[4]].centre
 		local over = velocity + Vector3.new(0, turn, 0):Cross(flat(home - Vector3.new(0, 0, cfg.Middle)))
-		local moved = over * dt
+		local moved = (over + Vector3.new(0, turn, 0):Cross(leg.at)) * dt -- where the foot is now, the ground goes by a little differently
 		if leg.since >= leg.long then
 			local phase = (state.stride + leg.phase) % 1
 			if phase >= cfg.Air then leg.stepped = false end

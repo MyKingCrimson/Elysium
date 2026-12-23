@@ -32,8 +32,12 @@ local function cf(x, y, z, a, b, c, d, e, f, g, h, i)
 	return setmetatable({ X = x, Y = y, Z = z, a = a, b = b, c = c, d = d, e = e, f = f, g = g, h = h, i = i }, C)
 end
 CFrame = {}
-function CFrame.new(x, y, z)
+function CFrame.new(x, y, z, a, b, c, d) -- a, b, c, d: a quaternion, of any length
 	if type(x) == "table" then x, y, z = x.X, x.Y, x.Z end
+	if d then
+		local s = 2 / (a * a + b * b + c * c + d * d)
+		return cf(x, y, z, 1 - s * (b * b + c * c), s * (a * b - c * d), s * (a * c + b * d), s * (a * b + c * d), 1 - s * (a * a + c * c), s * (b * c - a * d), s * (a * c - b * d), s * (b * c + a * d), 1 - s * (a * a + b * b))
+	end
 	return cf(x or 0, y or 0, z or 0, 1, 0, 0, 0, 1, 0, 0, 0, 1)
 end
 CFrame.identity = CFrame.new()
