@@ -521,7 +521,7 @@ def deep_helm():
         parts.append(disc(f"Hinge{s}", tuple(W.skin(s * 86, 0.10, 0.030)), (s, 0, 0), 0.150, [(1, -0.06), (0.95, 0.035), (0.6, 0.050), (0.5, 0.030), (0, 0.040)], RUNE, 8, back=True))
     # the mask: from ear to ear below the eyes, a fine nose, a calm mouth line
     tress = lambda c: smooth(0.30, 0.42, np.abs(c.P[..., 0]) + 0.5 * (c.P[..., 2] + 0.35))
-    mask = limb("Mask", [(-0.665, 0.640, 0.665), (-0.46, 0.665, 0.690), (-0.24, 0.680, 0.690), (-0.12, 0.685, 0.680)], (-84, 84), 2.3, us=17, vs=7, tone=RUNE, rims="btlr", back=True, thick=0.04, high=lambda th: 0.10 * smooth(38, 84, near(th, 0)) + 0.10 * np.clip(1 - near(th, 0) / 9, 0, 1), bulge=lambda th, z: 0.050 * np.clip(1 - near(th, 0) / 11, 0, 1) * smooth(-0.44, -0.18, z),
+    mask = limb("Mask", [(-0.665, 0.640, 0.665), (-0.46, 0.665, 0.690), (-0.24, 0.680, 0.690), (-0.12, 0.685, 0.680)], (-84, 84), 2.3, us=17, vs=7, tone=RUNE, rims="btlr", back=True, thick=0.04, high=lambda th: 0.10 * smooth(38, 84, near(th, 0)) + 0.10 * np.clip(1 - near(th, 0) / 9, 0, 1), bulge=lambda th, z: 0.030 * np.clip(1 - near(th, 0) / 16, 0, 1) * smooth(-0.62, -0.12, z),
                 relief=lambda c: 0.012 * rim_of(c, 0.028, "btlr") + 0.016 * tress(c) * np.abs(np.sin((c.P[..., 2] + 0.35 * np.abs(c.P[..., 0])) * 28)), layers=lambda c, h: [(rim_of(c, 0.024, "btlr"), DEEP)])
     parts.append(mask)
     def plaited(c):  # three strands laid over one another, flat
