@@ -545,8 +545,8 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	for index, name in SIDES do
 		local names, f = ARMS[name], state.free[name]
 		local down = CFG.Sink * MM.between(f, G.Lower[1], G.Lower[2])
-		hold(state, names, 1, 3, 5, parts[names[5]].pivot + Vector3.new(0, 1.1 * MM.between(f, G.Open[1], G.Open[2] + 0.2) - down, 0), CFrame.new(), rad(3.5 * sin(state.lung * 0.62 + index * 2)))
-		local loose = MM.between(f, G.Open[1] + 0.6, G.Lift[2]) -- straight up off the brow first, then away
+		hold(state, names, 1, 3, 5, parts[names[5]].pivot + Vector3.new(0, 0.9 * MM.between(f, G.Open[1], G.Open[2] + 0.2) - down, 0), CFrame.new(), rad(3.5 * sin(state.lung * 0.62 + index * 2)))
+		local loose = MM.between(f, G.Open[1] + 0.5, G.Lift[2]) -- straight up off the brow first, then away
 		if loose > 0 then
 			local mirror = if name == "Left" then -1 else 1
 			local calm = soft(state, "calm", if mode == "fighting" then 0 else 1, 3, dt / 2)

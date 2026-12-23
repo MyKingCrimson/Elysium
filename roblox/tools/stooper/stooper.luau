@@ -12,10 +12,7 @@ for _, who in ipairs({ "Middle", "Right", "Left" }) do
 	local b = Body.new(nil)
 	b:solve()
 	local seat = SEATS[who]
-	if seat then -- each of the outer two faces the pad on its brow
-		local to = parts["Pad" .. who].centre - v(seat.root)
-		b.root.CFrame = b.root.CFrame * CFrame.new(v(seat.root)) * CFrame.Angles(0, math.atan2(-to.X, -to.Z), 0)
-	end
+	if seat then b.root.CFrame = b.root.CFrame * CFrame.new(v(seat.root)) * CFrame.Angles(0, math.rad(seat.turn), 0) end
 	table.insert(bodies, { who = who, body = b })
 end
 local base, ground = bodies[1].body.root.CFrame, CFrame.new() -- ground: where its root has walked to
