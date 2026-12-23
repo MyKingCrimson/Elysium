@@ -191,6 +191,18 @@ local function equipmentFor(outfitId: string): any
 	return eq
 end
 
+-- Dresses a body like a player, without the Ringbearer's ring: only players wear one, and ArmorVisuals always adds it.
+local function dress(rig: Model, eq: any, look: any)
+	ArmorVisuals.apply(rig, eq, look)
+	local worn = rig:FindFirstChild(ArmorVisuals.CFG.ModelName)
+	for _, name in ipairs({ "Ring1", "Ring1Gem" }) do
+		local p = worn and worn:FindFirstChild(name)
+		if p then
+			p:Destroy()
+		end
+	end
+end
+
 local function quiet(hum: Humanoid)
 	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
 	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
@@ -283,7 +295,7 @@ local function buildRig(id: string, race: string, look: any, outfitId: string, c
 	end
 	if not wearCreature(rig, creature, "still") then
 		RaceBodies.decorate(rig, race, clean)
-		local okDress, err = pcall(ArmorVisuals.apply, rig, equipmentFor(outfitId), clean)
+		local okDress, err = pcall(dress, rig, equipmentFor(outfitId), clean)
 		if not okDress then
 			warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
 		end
@@ -551,7 +563,7 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 			local creature = wearCreature(m, def.creature, "fighting")
 			if not creature then
 				pcall(RaceBodies.decorate, m, def.race or "Human", look)
-				pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
+				pcall(dress, m, equipmentFor(def.outfit), look)
 			end
 			m.Name = def.name
 			m:SetAttribute("FoeId", id)
