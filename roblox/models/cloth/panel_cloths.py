@@ -124,8 +124,8 @@ PANELS = {
     "WallSurcoat": Cloth(7, (Panel(-80, 80, 1.84, 1.84, grow=1.18, flare=0.38, cols=5, look="sun", dye="#C8BC9C", thread="#B8903A", folds=3, depth=0.03), Panel(84, 276, 1.88, 1.88, grow=1.22, flare=0.46, cols=5, look="sun", dye="#C8BC9C", thread="#B8903A", folds=4, depth=0.03))),
     # her Inquisitor: narrow black tails, split before, behind and at the sides, lined in red
     "SealCoat": Cloth(7, (*pair(lo=6, hi=84, left=1.90, right=1.90, grow=1.04, flare=0.20, cols=4, look="seal", dye="#26232A", thread="#7E2430"), *pair(lo=88, hi=178, left=1.90, right=1.94, grow=1.08, flare=0.28, cols=4, look="seal", dye="#26232A", thread="#7E2430"))),
-    # her Viatic Pilgrim: a striped travelling skirt, every coin of the road stitched to its hem
-    "CoinSkirt": Cloth(6, (Panel(-70, 70, 1.44, 1.44, grow=1.24, flare=0.40, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=5, depth=0.05), Panel(74, 286, 1.50, 1.50, grow=1.26, flare=0.46, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=7, depth=0.05))),
+    # her Viatic Pilgrim: a striped travelling skirt, rows of bronze discs stitched to its hem
+    "DiscSkirt": Cloth(6, (Panel(-70, 70, 1.44, 1.44, grow=1.24, flare=0.40, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=5, depth=0.05), Panel(74, 286, 1.50, 1.50, grow=1.26, flare=0.46, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=7, depth=0.05))),
     # her Leviathan: the open coat goes on below the belt, rib after rib laced to oilskin
     "OilSkirt": Cloth(7, (*pair(lo=30, hi=104, left=1.56, right=1.70, grow=1.20, flare=0.40, cols=4, look="ribs", dye="#2F5254", thread="#C8BC9C"), *pair(lo=106, hi=180, left=1.70, right=1.80, grow=1.24, flare=0.46, cols=4, look="ribs", dye="#2F5254", thread="#C8BC9C"))),
     # her StormWall: the skirt of the bell, copper tiles down to the knee
@@ -180,7 +180,7 @@ def gown(cut: str, look: dict) -> tuple[Panel, ...]:
 for _metal, (_look, _dye, _thread, _folds, _cut) in METAL_LOOKS.items():
     _own = dict(look=_look, dye=_dye, thread=_thread, folds=_folds, depth=0.035)
     PANELS[f"{_metal}MedLadySkirt"] = Cloth(4, (*pair(lo=4, hi=88, left=0.96, right=1.04, grow=1.16, flare=0.28, cols=3, **_own), *pair(lo=91, hi=179, left=1.06, right=1.14, grow=1.18, flare=0.32, cols=3, **_own)))  # a coat's skirt to the knee, four panels
-    PANELS[f"{_metal}DexLadySkirt"] = Cloth(4, (*pair(lo=38, hi=112, left=0.52, right=0.92, grow=1.08, flare=0.24, cols=3, **_own), *pair(lo=116, hi=179, left=1.10, right=1.30, grow=1.06, flare=0.30, cols=3, **_own)))  # two short tails, the thighs free
+    PANELS[f"{_metal}DexLadySkirt"] = Cloth(4, (*pair(lo=62, hi=112, left=0.66, right=0.96, grow=1.08, flare=0.24, cols=3, **_own), *pair(lo=116, hi=179, left=1.10, right=1.30, grow=1.06, flare=0.30, cols=3, **_own)))  # two short tails, the thighs free
     PANELS[f"{_metal}ArcaneLadySkirt"] = Cloth(7, gown(_cut, _own))
 
 
@@ -661,7 +661,7 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         q = np.sin(x * 30) + 0.6 * np.sin(x * 71 + 1)
         ink = 0.50 * np.clip((q - 0.5) / 0.3, 0, 1)
         field = 0.92 + 0.08 * np.sin(y * 120)
-        for k, (row_, size) in enumerate(((0.44, 0.052), (0.33, 0.062), (0.20, 0.074), (0.085, 0.080))):  # four rows of coins, larger toward the hem
+        for k, (row_, size) in enumerate(((0.44, 0.052), (0.33, 0.062), (0.20, 0.074), (0.085, 0.080))):  # four rows of discs, larger toward the hem
             n = max(int(wide / (size * 2.12)), 2)
             cx = (np.round((x / wide + 0.5) * n - 0.5 - 0.5 * (k % 2)) + 0.5 + 0.5 * (k % 2) - 0.5 * n) / n * wide
             r = np.hypot(x - cx, foot - row_)
