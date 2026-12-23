@@ -16,6 +16,7 @@ import numpy as np
 import armour_cuts as CU
 import armour_ladies_cutsuits as LS
 import armour_ladies_hunt as L
+import armour_raised as R
 import armour_shapes as S
 import armour_smith as A
 import lady_kit as Y
@@ -86,6 +87,24 @@ def metal(m, build, *names):
     return CU.keep(build(m), names)
 
 
+def back_plate(m, push=0.0):
+    """The approved plate between the shoulders, moved out over a thicker coat."""
+    parts = metal(m, CU.dex_torso, "BackPlate")
+    for part in parts:
+        part.moves.append(lambda p: p + np.array([0, push, 0]))
+    return parts
+
+
+def knee_plate(m):
+    """The approved knee plate, drawn in to the leg so it does not stand off when the knee bends."""
+    return R.snug_knee(metal(m, CU.dex_greave, "Knee"))
+
+
+def smoothed(tone):
+    """A dye without the grain that reads as wood on wide folds."""
+    return replace(tone, streak=0.0, mottle=0.08)
+
+
 def heart(m, turn=0):
     """The plate over the heart with its stone; turned a little outward where the coat stands open."""
     if not turn:
@@ -132,27 +151,27 @@ def copper_light_torso(m):
     parts.append(coat("Waistcoat", m.leather, 0.078, -0.80, 0.85, relief=lambda c: 0.6 * CU.seams(c) + trim(c), layers=paint, span=(20, 340), sides=lambda v: 9 * v ** 1.3, rims="blr"))
     parts += [girdle("Sash", -0.74, 0.40, 0.100, SASH, relief=folded_band(4)), disc("SashKnot", at(0.50, -0.56, 0.17), (0.2, -1, 0), 0.165, [(1, -0.06), (0.78, 0.05), (0.35, 0.09), (0, 0.075)], SASH, 12, relief=lambda c: 0.016 * np.sin(c.u * 19 + c.v * 9))]
     parts += [disc("BaldricRing", at(0.50, -0.56, 0.225), (0.2, -1, 0), 0.095, [(1, 0), (0.9, 0.04), (0.6, 0.04), (0.5, 0.0), (0, 0)], m.rim, max(m.segs, 6))]
-    return parts + hip_belt(m, shade(m.leather, 0.72), -0.84) + heart(m, 16) + metal(m, CU.dex_torso, "BackPlate")
+    return parts + hip_belt(m, shade(m.leather, 0.72), -0.84) + heart(m, 9) + back_plate(m, 0.055)
 
 
 def copper_light_arm(m, left=False):
-    """A full shirt sleeve, only the narrow shoulder of the waistcoat over it."""
-    puff = limb("Puff", [(-0.62, 0.590, 0.590), (-0.44, 0.690, 0.680), (-0.05, 0.680, 0.670), (0.34, 0.620, 0.615), (0.60, 0.565, 0.565), (0.735, 0.40, 0.40), (0.760, 0.004, 0.004)], FULL, 4, us=25, vs=9, tone=m.cloth, rims="b", back=True, thick=0.03, low=lambda th: 0.16 * A.window(th, -90, 50, 24), relief=ruffled(12, 0.044))
+    """A full shirt sleeve rolled up over the elbow, thick, twice; only the narrow shoulder of the waistcoat lies over it."""
+    shirt = smoothed(m.cloth)
+    puff = limb("Puff", [(-0.26, 0.600, 0.600), (-0.12, 0.690, 0.680), (0.10, 0.680, 0.670), (0.38, 0.615, 0.610), (0.60, 0.565, 0.565), (0.735, 0.40, 0.40), (0.760, 0.004, 0.004)], FULL, 4, us=25, vs=9, tone=shirt, rims="b", back=True, thick=0.03, relief=ruffled(12, 0.040))
+    rolls = [limb(f"Rolled{i}", [(z - 0.095, r - 0.090, r - 0.090), (z - 0.055, r - 0.012, r - 0.012), (z + 0.01, r + 0.012, r + 0.012), (z + 0.08, r - 0.020, r - 0.020), (z + 0.11, 0.570, 0.570)], FULL, 5, us=BOX, vs=5, tone=shade(shirt, 1.12 - 0.10 * i), rims="b", back=True, thick=0.05,
+                  relief=lambda c: 0.022 * np.abs(np.sin(c.x * 6.5 + 1.2 * np.sin(c.y * 14)))) for i, (z, r) in enumerate(((-0.36, 0.650), (-0.21, 0.675)))]
     trim, paint = woven_edge(SASH, m.rim, 0.080, "b")
-    return [Y.sleeve(m.cloth), puff, L.shoulder("Cap", m.leather, 0.46, 0.0, relief=lambda c: 0.5 * CU.seams(c) + trim(c), layers=paint)] + shoulder_metal(m, left)
+    return [puff, *rolls, L.shoulder("Cap", m.leather, 0.46, 0.0, relief=lambda c: 0.5 * CU.seams(c) + trim(c), layers=paint)] + shoulder_metal(m, left)
 
 
 def copper_light_forearm(m):
-    """The sleeve is rolled up over the elbow, thick, twice; below it the arm is bare but for the copper guard on its straps."""
-    parts = []
-    for i, (z, r) in enumerate(((0.36, 0.665), (0.18, 0.640))):
-        parts.append(limb(f"Rolled{i}", [(z - 0.12, r - 0.060, r - 0.060), (z - 0.075, r - 0.004, r - 0.004), (z, r + 0.018, r + 0.018), (z + 0.085, r - 0.010, r - 0.010), (z + 0.13, 0.565, 0.565)], FULL, 5, us=BOX, vs=5, tone=shade(m.cloth, 1.0 if i else 0.90), rims="b", back=True, thick=0.05, relief=lambda c: 0.022 * np.abs(np.sin(c.x * 6.5 + 1.2 * np.sin(c.y * 14))) + 0.008 * smooth(0.03, 0.02, c.eb)))
-    return parts + straps(shade(m.leather, 0.8), (-0.28, 0.0), 0.545) + metal(m, CU.dex_bracer, "Guard")
+    """The sleeves are rolled up over the elbow; below them the arm is bare but for the copper guard on its straps."""
+    return straps(shade(m.leather, 0.8), (-0.26, 0.10), 0.545) + metal(m, CU.dex_bracer, "Guard")
 
 
 def copper_mystic_torso(m):
     """One long cloth wrapped across the body from the right shoulder to the left hip; the left shoulder is free. The green border runs along the fold."""
-    robe, deep = shade(m.cloth, 0.95), shade(m.leather, 0.75)
+    robe, deep = smoothed(shade(m.cloth, 0.95)), shade(m.leather, 0.75)
 
     def edge(c):  # studs from the upper edge of the wrap; below it is cloth
         x, z = c.P[..., 0], c.P[..., 2]
@@ -203,8 +222,9 @@ def copper_mystic_arm(m, left=False):
     keep = metal(m, CU.arcane_pauldron, "Shoulder", "Gem")
     if left:
         hide = shade(m.leather, 0.55)
-        return [Y.sleeve(hide), coil("Coil", m.main, -0.58, 0.20, 5.0, 0.575, 0.062), limb("Bed", [(0.18, 0.60, 0.60), (0.44, 0.62, 0.62), (0.64, 0.585, 0.585), (0.75, 0.40, 0.40), (0.79, 0.004, 0.004)], FULL, 5, us=BOX, vs=5, tone=hide, rims="b", back=True, low=lambda th: 0.10 * A.window(th, -90, 50, 24), relief=plain())] + keep
-    robe = shade(m.cloth, 0.95)
+        cap = L.shoulder("Bed", hide, 0.52, -0.020, relief=plain())
+        return [Y.sleeve(hide), cap, coil("Coil", m.main, -0.58, 0.56, 6.6, 0.590, 0.072)] + keep
+    robe = smoothed(shade(m.cloth, 0.95))
     trim, paint = woven_edge(SASH, m.rim, 0.12, "b")
     fall = limb("Fall", [(-0.62, 0.730, 0.715), (-0.25, 0.680, 0.670), (0.20, 0.645, 0.640), (0.60, 0.60, 0.60), (0.74, 0.46, 0.46), (0.800, 0.004, 0.004)], FULL, 5, us=25, vs=7, tone=robe, rims="b", back=True, thick=0.035, low=lambda th: 0.20 * A.window(th, -90, 50, 24), relief=lambda c: 0.040 * np.abs(np.sin(c.u * math.pi * 7 + 0.4)) * smooth(0.80, 0.30, c.v) * smooth(0.10, 0.16, c.eb) + trim(c), layers=paint)
     return [Y.sleeve(shade(m.cloth, 0.62)), fall] + keep
@@ -215,8 +235,8 @@ def copper_mystic_forearm(m, left=False):
     cuff = metal(m, CU.arcane_bracer, "Cuff")
     if left:
         hide = shade(m.leather, 0.55)
-        return [limb("Under", [(-0.52, 0.515, 0.515), (0.53, 0.520, 0.520)], FULL, 14, us=BOX, vs=2, tone=hide, rims="", relief=plain()), Y.drum(A.ELBOW, hide), coil("Coil", m.main, -0.26, 0.50, 4.6, 0.565, 0.062)] + cuff
-    robe = shade(m.cloth, 0.95)
+        return [limb("Under", [(-0.52, 0.515, 0.515), (0.53, 0.520, 0.520)], FULL, 14, us=BOX, vs=2, tone=hide, rims="", relief=plain()), Y.drum(A.ELBOW, hide), coil("Coil", m.main, -0.26, 0.52, 4.4, 0.580, 0.070)] + cuff
+    robe = smoothed(shade(m.cloth, 0.95))
     trim, paint = woven_edge(SASH, m.rim, 0.13, "b")
     bell = limb("Bell", [(-0.46, 0.860, 0.845), (-0.20, 0.770, 0.760), (0.10, 0.665, 0.660), (0.34, 0.600, 0.600), (0.46, 0.570, 0.570)], FULL, 5, us=25, vs=6, tone=robe, rims="b", back=True, thick=0.035, low=lambda th: -0.12 * np.clip(1 - near(th, 180) / 80, 0, 1), relief=lambda c: 0.036 * np.abs(np.sin(c.u * math.pi * 7)) * smooth(1.0, 0.2, c.v) * smooth(0.10, 0.18, c.eb) + trim(c), layers=paint)
     return [*Y.under(shade(m.cloth, 0.62), relief=wound(0.15)), Y.drum(A.ELBOW, robe), bell] + cuff
@@ -287,7 +307,7 @@ def crimson_mystic_torso(m):
     for s in (-1, 1):  # each lapel starts at the waist and runs out over the shoulder's edge in a point
         path = [at(s * 0.08, -0.40, 0.085), at(s * 0.34, 0.06, 0.110), at(s * 0.62, 0.48, 0.125), (s * 0.94, -0.56, 0.86)]
         parts.append(ribbon(f"Lapel{s}", path, lambda u: 0.03 + 0.46 * np.sin(np.pi * np.clip(u, 0, 1) ** 1.3) ** 0.9 * (1 - 0.35 * u), body, across=(s * 0.80, 0, -0.60), us=11, vs=5, bow=0.02 * s, thick=0.04, rims="btlr", back=True, flip=s > 0, relief=lambda c: 0.012 * smooth(0.044, 0.036, c.e), layers=lambda c, h: [(smooth(0.038, 0.030, c.e), RED)]))
-    parts += [standing(body, RED, 1.04, 28, 0.03, 0.20), girdle("Belt", -0.70, 0.17, 0.075, dark(m, 0.75), relief=lambda c: 0.010 * smooth(0.030, 0.022, np.minimum(c.eb, c.et)))]
+    parts += [standing(body, RED, 1.10, 30, 0.12, 0.16), girdle("Belt", -0.70, 0.17, 0.075, dark(m, 0.75), relief=lambda c: 0.010 * smooth(0.030, 0.022, np.minimum(c.eb, c.et)))]
     for i, z in enumerate((-0.90, -1.06)):
         parts.append(disc(f"LowSeal{i}", at(0, z, 0.075), (0, -1, 0), 0.075, [(1, -0.02), (0.92, 0.024), (0, 0.040)], CU.bright(m), 5))
     seals = []
@@ -316,7 +336,7 @@ def crimson_mystic_forearm(m):
 
 
 # ===================================================================================== Platinum
-PALE = replace(LILAC, base="#A895B2", light="#E6DCEA", dark="#4E3E58")
+PALE = replace(LILAC, streak=0.0, base="#A895B2", light="#E6DCEA", dark="#4E3E58")
 
 
 def platinum_light_torso(m):
@@ -338,7 +358,7 @@ def platinum_light_torso(m):
         parts.append(panel(f"Fall{i}", (0.03 * (1 - 2 * i), -0.640 - 0.03 * i, 0), [(foot, w, 0.0), ((foot + 0.74) / 2, w * 0.92, -0.015), (0.76, w * 0.60, 0.03)], linen, us=7, bow=0.03, thick=0.03, rims="btlr", back=True, relief=lambda c: 0.022 * np.abs(np.sin(c.u * math.pi * 3))))
     parts.append(standing(m.cloth, m.rim, 1.02, 50, 0.05))
     parts += hip_belt(m, shade(m.leather, 0.72), -0.72)
-    return parts + heart(m, 14) + metal(m, CU.dex_torso, "BackPlate")
+    return parts + heart(m, 9) + back_plate(m, 0.060)
 
 
 def platinum_light_arm(m, left=False):
@@ -352,7 +372,7 @@ def platinum_light_forearm(m):
     """A deep turned-back cuff with silver buttons, a hand's breadth of white linen under it."""
     trim, paint = edged(m.rim, 0.034, "bt")
     cuff = limb("Turned", [(-0.30, 0.615, 0.615), (-0.02, 0.640, 0.640), (0.16, 0.652, 0.652)], FULL, 9, us=BOX, vs=3, tone=shade(m.cloth, 0.62), rims="bt", back=True, thick=0.04, relief=trim, layers=paint)
-    linen = limb("Linen", [(-0.53, 0.600, 0.600), (-0.40, 0.590, 0.590), (-0.24, 0.560, 0.560)], FULL, 8, us=21, vs=3, tone=LS.LACE, rims="b", back=True, thick=0.025, relief=lambda c: 0.024 * np.abs(np.sin(c.u * math.pi * 14)))
+    linen = limb("Linen", [(-0.52, 0.635, 0.635), (-0.40, 0.612, 0.612), (-0.24, 0.570, 0.570)], FULL, 8, us=21, vs=3, tone=LS.LACE, rims="b", back=True, thick=0.025, relief=lambda c: 0.024 * np.abs(np.sin(c.u * math.pi * 14)))
     guard = plate(m, "Guard", [(-0.36, 0.655, 0.655), (0.0, 0.680, 0.680), (0.30, 0.670, 0.670)], 90, 32, n=5, us=5, belly=0.03)  # a little wider than the approved one, to lie on the cuff
     return [*Y.under(m.cloth), Y.drum(A.ELBOW, m.cloth), linen, cuff, guard]
 
@@ -365,8 +385,8 @@ def platinum_boots(m, piece):
         return [limb("Quilt", [(-0.60, 0.532, 0.532), (0.58, 0.522, 0.522)], FULL, 14, us=BOX, vs=2, tone=PALE, rims="", relief=plain(0.7)),
                 limb("BootTop", [(-0.60, 0.575, 0.575), (-0.36, 0.590, 0.590), (-0.12, 0.610, 0.612)], FULL, 8, us=BOX, vs=3, tone=hide, rims="t", back=True, thick=0.04, relief=plain()),
                 limb("Fold", [(-0.38, 0.655, 0.660), (-0.16, 0.640, 0.645), (-0.08, 0.605, 0.608)], FULL, 8, us=BOX, vs=3, tone=PALE, rims="b", back=True, thick=0.035, relief=trim, layers=paint)]
-    shaft = limb("Shaft", [(-0.60, 0.548, 0.556), (-0.10, 0.560, 0.575), (0.58, 0.560, 0.566)], FULL, 9, us=BOX, vs=4, tone=hide, rims="", relief=lambda c: plain()(c) + 0.020 * np.abs(np.sin(c.P[..., 2] * 17 + 1.4 * np.sin(c.x * 3))) * smooth(0.24, 0.06, np.abs(c.P[..., 2] + 0.44)))
-    return [Y.hose(hide, True), shaft, Y.drum(A.KNEE, hide), *straps(shade(hide, 0.7), (-0.36,), 0.585)] + metal(m, CU.dex_greave, "Knee")
+    shaft = limb("Shaft", [(-0.60, 0.548, 0.556), (-0.10, 0.560, 0.575), (0.46, 0.560, 0.566)], FULL, 9, us=BOX, vs=4, tone=hide, rims="", relief=lambda c: plain()(c) + 0.020 * np.abs(np.sin(c.P[..., 2] * 17 + 1.4 * np.sin(c.x * 3))) * smooth(0.24, 0.06, np.abs(c.P[..., 2] + 0.44)))
+    return [Y.hose(hide, True), shaft, Y.drum(A.KNEE, hide), *straps(shade(hide, 0.7), (-0.36,), 0.585)] + knee_plate(m)
 
 
 def chapel(c, tall, foot=0.10, half=None):
@@ -388,7 +408,7 @@ GLASS = K.Tone("#4C3E86", "#9C8AD8", "#1C1438", rough=0.25, metal=0.0, streak=0.
 
 def platinum_mystic_torso(m):
     """A priest's plain robe under a broad pale stole; each end of the stole is a row of chapel windows in violet glass."""
-    robe, deep = shade(m.cloth, 0.95), shade(m.cloth, 0.66)
+    robe, deep = smoothed(shade(m.cloth, 0.95)), shade(m.cloth, 0.66)
     parts = [coat("Jack", robe, 0.036, -1.22, relief=lambda c: ruffled(17, 0.026)(c), rims=""), limb("NeckBand", [(0.72, 0.78, 0.580), (0.83, 0.715, 0.575), (0.93, 0.68, 0.550)], FULL, 2.7, us=17, vs=3, tone=deep, rims="t", back=True, thick=0.03, relief=plain())]
     for s in (-1, 1):
         def work(c):
@@ -408,7 +428,7 @@ def platinum_mystic_torso(m):
 
 def platinum_mystic_arm(m):
     """The robe's sleeve is slit from the shoulder down; the pale undersleeve shows, held together by two silver bands."""
-    silk = limb("CoatSleeve", [(-0.62, 0.565, 0.565), (-0.30, 0.600, 0.595), (0.30, 0.600, 0.595), (0.62, 0.56, 0.56)], FULL, 6, us=21, vs=5, tone=PALE, rims="", relief=ruffled(13, 0.030))
+    silk = limb("CoatSleeve", [(-0.62, 0.565, 0.565), (-0.30, 0.600, 0.595), (0.30, 0.600, 0.595), (0.58, 0.575, 0.575), (0.72, 0.44, 0.44), (0.765, 0.004, 0.004)], FULL, 6, us=21, vs=7, tone=PALE, rims="", relief=ruffled(13, 0.030))
     outer = LS.split_sleeve([(-0.60, 0.730, 0.720), (-0.20, 0.705, 0.695), (0.26, 0.670, 0.665), (0.62, 0.612, 0.612), (0.75, 0.47, 0.47), (0.810, 0.03, 0.03)], 20, m.cloth, m.rim, n=5, vs=8, sides=lambda v: 24 * (1 - v) ** 0.8, low=lambda th: 0.16 * A.window(th, -90, 50, 24))
     ties = [roll(f"Tie{i}", [(-0.36, -0.625, z), (0.0, -0.700, z - 0.02), (0.36, -0.625, z)], 0.030, m.rim, us=7, sides=5) for i, z in enumerate((-0.12, 0.26))]
     return [Y.sleeve(PALE), silk, outer, *ties] + metal(m, CU.arcane_pauldron, "Shoulder", "Gem")
@@ -417,9 +437,9 @@ def platinum_mystic_arm(m):
 def platinum_mystic_forearm(m):
     """From the elbow the slit sleeve hangs loose behind the arm; under it the pale sleeve closes in the silver cuff."""
     drop = lambda th: -0.30 * np.clip(1 - near(th, 180) / 90, 0, 1)
-    rows = [(-0.44, 0.840, 0.860), (-0.16, 0.770, 0.785), (0.16, 0.690, 0.695), (0.42, 0.610, 0.615)]
-    outer = LS.split_sleeve(rows, 58, m.cloth, m.rim, name="Hanging", vs=5, low=drop)
-    lining = limb("PaleLining", [(z, a - 0.038, b - 0.038) for z, a, b in rows], (60, 300), 5, us=19, vs=4, tone=shade(PALE, 0.8), rims="", flip=True, low=drop)
+    rows = [(-0.44, 0.840, 0.860), (-0.16, 0.770, 0.785), (0.12, 0.690, 0.695), (0.34, 0.620, 0.625)]
+    outer = LS.split_sleeve(rows, 72, m.cloth, m.rim, name="Hanging", vs=5, low=drop)
+    lining = limb("PaleLining", [(z, a - 0.038, b - 0.038) for z, a, b in rows], (74, 286), 5, us=19, vs=4, tone=shade(PALE, 0.8), rims="", flip=True, low=drop)
     silk = Y.full("Silk", [(-0.36, 0.530, 0.530), (-0.16, 0.585, 0.580), (0.16, 0.590, 0.585), (0.42, 0.545, 0.545)], PALE, 0.0, 11, 0.034)
     return [*Y.under(PALE), Y.drum(A.ELBOW, PALE), silk, outer, lining] + metal(m, CU.arcane_bracer, "Cuff")
 
@@ -429,12 +449,12 @@ _trouser, _shin = LS.full_trousers(lambda m: shade(m.leather, 0.80))
 
 
 def _copper_shin(m):
-    return _shin(m) + metal(m, CU.dex_greave, "Knee")
+    return _shin(m) + knee_plate(m)
 
 
 def _crimson_legs():
     made = LS.legs(lambda m: m.cloth, lambda m: dark(m, 0.8), 0.16, lambda c: 0.5 * CU.seams(c))
-    return dict(Cuisse=made["Cuisse"], Greave=lambda m: made["Greave"](m) + metal(m, CU.dex_greave, "Knee"))
+    return dict(Cuisse=made["Cuisse"], Greave=lambda m: made["Greave"](m) + knee_plate(m))
 
 
 def both(build):
@@ -444,11 +464,11 @@ def both(build):
 
 _dress = lambda build: dict(zip(("Pauldron", "PauldronL"), both(build)))
 SUITS = {
-    ("Copper", "Dex"): dict(Torso=copper_light_torso, **_dress(copper_light_arm), Bracer=copper_light_forearm, Cuisse=_trouser, Greave=_copper_shin),
+    ("Copper", "Dex"): dict(Torso=copper_light_torso, **_dress(copper_light_arm), Bracer=copper_light_forearm, Glove=lambda m: [S.glove(shade(m.leather, 0.8))], Cuisse=_trouser, Greave=_copper_shin),
     ("Copper", "Arcane"): dict(Torso=copper_mystic_torso, **_dress(copper_mystic_arm), **dict(zip(("Bracer", "BracerL"), both(copper_mystic_forearm)))),
     ("CrimsonSteel", "Dex"): dict(Torso=crimson_light_torso, **_dress(crimson_light_arm), Bracer=crimson_light_forearm, **_crimson_legs()),
     ("CrimsonSteel", "Arcane"): dict(Torso=crimson_mystic_torso, Pauldron=crimson_mystic_arm, Bracer=crimson_mystic_forearm),
-    ("Platinum", "Dex"): dict(Torso=platinum_light_torso, **_dress(platinum_light_arm), Bracer=platinum_light_forearm, Cuisse=lambda m: platinum_boots(m, "Cuisse"), Greave=lambda m: platinum_boots(m, "Greave")),
+    ("Platinum", "Dex"): dict(Torso=platinum_light_torso, **_dress(platinum_light_arm), Bracer=platinum_light_forearm, Glove=lambda m: [S.glove(shade(m.leather, 0.8))], Cuisse=lambda m: platinum_boots(m, "Cuisse"), Greave=lambda m: platinum_boots(m, "Greave")),
     ("Platinum", "Arcane"): dict(Torso=platinum_mystic_torso, Pauldron=platinum_mystic_arm, Bracer=platinum_mystic_forearm),
 }
 
@@ -456,9 +476,10 @@ SUITS = {
 def suit(name, cut):
     smith = CU.SMITHS[name]
     m = replace(smith, leather=CU.hide_of(name)) if cut == "Dex" else smith
+    fresh = replace(m, cloth=smoothed(m.cloth), leather=smoothed(m.leather))  # the kept pieces keep their own grain
     new = SUITS[name, cut]
     old = {piece: build for piece, build in CU.PATTERNS[cut].items() if piece.removesuffix("L") not in new}
-    return {piece: (lambda b=build: b(m)) for piece, build in {**old, **new}.items()}
+    return {piece: (lambda b=build, q=smith: b(q)) for smith, pieces in ((m, old), (fresh, new)) for piece, build in pieces.items()}
 
 
 BUILDERS = {name + cut: suit(name, cut) for name, cut in SUITS}

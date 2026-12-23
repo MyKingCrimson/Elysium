@@ -21,11 +21,20 @@ swap("OPEN_CAP", [==[local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = 
 	BoarLady = "deep", BearLady = "deep", WolfLady = "deep", AlphaWolfLady = "deep", UrukLady = "all", ThaneLady = "deep",
 	TideLady = "all", FirstFlameLady = "all", BornBetweenLady = "all", NoctyrLady = "all", NailwardenLady = "all", UnnamedKingLady = "all",
 	InquisitorLady = "all", ViaticLady = "cap", LeviathanLady = "deep", AstorreLady = "all", FellLegionLady = "all", VessinaLady = "all",
-	ArrendellLady = "all", AesirLady = "deep", GladiatorLady = "deep" }]==])
+	ArrendellLady = "all", AesirLady = "deep", GladiatorLady = "deep",
+	CopperMedLady = "deep", CopperDexLady = "all", CopperArcaneLady = "all", IronMedLady = "cap", IronDexLady = "cap", SteelMedLady = "cap",
+	SteelDexLady = "all", SteelArcaneLady = "all", ColdIronMedLady = "cap", ColdIronDexLady = "all", CrimsonSteelMedLady = "all", CrimsonSteelDexLady = "all",
+	MithralMedLady = "all", MithralDexLady = "all", MithralArcaneLady = "all", AdamantineMedLady = "deep", AdamantineDexLady = "all", AdamantineArcaneLady = "all",
+	SilverMedLady = "deep", SilverDexLady = "all", SilverArcaneLady = "all", GoldMedLady = "all", GoldDexLady = "all", GoldArcaneLady = "all",
+	PlatinumMedLady = "cap", PlatinumDexLady = "cap", PlatinumArcaneLady = "all", ObsidianMedLady = "cap", ObsidianDexLady = "all", ObsidianArcaneLady = "all" }]==])
 swap("OPEN_EARS", [==[local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true,
 	DeerLady = "ears", MoonmarkedLady = "ears",
 	UrukLady = "ears", TideLady = "ears", FirstFlameLady = "ears", BornBetweenLady = "ears", NoctyrLady = "ears", UnnamedKingLady = "ears",
-	InquisitorLady = "ears", AstorreLady = "ears", FellLegionLady = "ears", VessinaLady = "ears", ArrendellLady = "ears" }]==])
+	InquisitorLady = "ears", AstorreLady = "ears", FellLegionLady = "ears", VessinaLady = "ears", ArrendellLady = "ears",
+	CopperDexLady = "ears", CopperArcaneLady = "ears", IronMedLady = "ears", IronDexLady = "ears", SteelDexLady = "ears", SteelArcaneLady = "ears",
+	CrimsonSteelMedLady = "ears", CrimsonSteelDexLady = "ears", MithralMedLady = "ears", MithralDexLady = "ears", MithralArcaneLady = "ears", AdamantineDexLady = "ears",
+	AdamantineArcaneLady = "ears", SilverDexLady = "ears", SilverArcaneLady = "ears", GoldMedLady = "ears", GoldDexLady = "ears", GoldArcaneLady = "ears",
+	PlatinumMedLady = "ears", PlatinumDexLady = "ears", PlatinumArcaneLady = "ears", ObsidianDexLady = "ears", ObsidianArcaneLady = "ears" }]==])
 swap("OVER_BRACE", [==[local OVER_BRACE = { PlatinumLady = true, WayfarerLady = true, CrimsonSteelLady = true }]==])
 swap("OVER_TAIL", [==[local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
 	ArmingSkirtVine = true, ArmingSkirtStep = true, ArmingSkirtLace = true, ArmingSkirtPleat = true, LadyGown = true,
@@ -45,7 +54,13 @@ swap("OVER_TAIL", [==[local OVER_TAIL = { FoldedCape = true, TornCape = true, Ar
 	AshRobe = true, LeafCloak = true, HourCoat = true, FinSkirt = true, FlameRobe = true, WaveSkirt = true, ButtressSkirt = true,
 	GiantCoat = true, UnitTails = true, DrivingCoat = true, KingRobe = true, LeafTrain = true, WyrmCoat = true, WyrmTail = true,
 	WallSurcoat = true, SealCoat = true, SealCape = true, DiscSkirt = true, OilSkirt = true, TileBell = true, RuneKilt = true,
-	ParadeCoat = true, PinnedSkirt = true, LivingSkirt = true, ScaleCoat = true, FurMantle = true, PlatedKilt = true }]==])
+	ParadeCoat = true, PinnedSkirt = true, LivingSkirt = true, ScaleCoat = true, FurMantle = true, PlatedKilt = true,
+	CopperMedLadySkirt = true, CopperDexLadySkirt = true, CopperArcaneLadySkirt = true, IronMedLadySkirt = true, IronDexLadySkirt = true, IronArcaneLadySkirt = true,
+	SteelMedLadySkirt = true, SteelDexLadySkirt = true, SteelArcaneLadySkirt = true, ColdIronMedLadySkirt = true, ColdIronDexLadySkirt = true, ColdIronArcaneLadySkirt = true,
+	CrimsonSteelMedLadySkirt = true, CrimsonSteelDexLadySkirt = true, CrimsonSteelArcaneLadySkirt = true, MithralMedLadySkirt = true, MithralDexLadySkirt = true, MithralArcaneLadySkirt = true,
+	AdamantineMedLadySkirt = true, AdamantineDexLadySkirt = true, AdamantineArcaneLadySkirt = true, SilverMedLadySkirt = true, SilverDexLadySkirt = true, SilverArcaneLadySkirt = true,
+	GoldMedLadySkirt = true, GoldDexLadySkirt = true, GoldArcaneLadySkirt = true, PlatinumMedLadySkirt = true, PlatinumDexLadySkirt = true, PlatinumArcaneLadySkirt = true,
+	ObsidianMedLadySkirt = true, ObsidianDexLadySkirt = true, ObsidianArcaneLadySkirt = true }]==])
 
 local models = RS:FindFirstChild("ItemModels")
 local function patch(before: string, added: string)
