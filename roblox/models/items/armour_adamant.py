@@ -123,18 +123,6 @@ def gem(at, out, r=0.10):
 
 
 # ===================================================================================== the pieces
-def helm():
-    """A stepped crown like the top of a tower, snug on the head and open at the face; it steps down before the ears, hair and braids stay free."""
-    def foot(x, y):  # down past the temples, up again behind them where the braids leave
-        return 0.0 if y < -0.40 else (-0.22 if y < 0.12 else -0.08)
-    parts = [block("Base", slab(0.25, 0.47, 0.735, 0.606, 0.770, lid=0.24), AD, cut=0.30, sy=(0.12,), foot=foot, back=True, thick=0.045, **band(0.350, 0.12, 0.25)),
-             block("Mid", slab(0.45, 0.64, 0.665, 0.535, 0.690, lid=0.22, bevel=0.035), AD, cut=0.24, thick=0.04, relief=lambda c: C.ground(c, 0.03, 0.010, "b") - 0.018 * smooth(0.012, 0.0, np.abs(c.x % 0.34 - 0.17)) * (c.P[..., 2] < 0.60)),
-             block("Top", slab(0.62, 0.79, 0.515, 0.445, 0.530, lid=0.512, bevel=0.035), KEY, cut=0.17, thick=0.04)]
-    # the keystone rises over the brow in the same steps
-    parts.append(panel("Keystone", (0, -0.604, 0), [(0.215, 0.08, 0.0), (0.25, 0.125, -0.016), (0.50, 0.125, -0.016), (0.525, 0.090, 0.04), (0.70, 0.090, 0.11), (0.74, 0.05, 0.13)], KEY, us=2, bow=0.0, vs=6, thick=0.10, rims="btlr", back=True, relief=lambda c: C.ground(c, 0.024, 0.010)))
-    return parts + gem((0, -0.628, 0.375), (0, -1, 0), 0.055)
-
-
 def torso():
     parts = [limb("Bodice", L.BODICE, FULL, 7, us=L.G.TORSO_US, vs=8, **hide())]
     chest = [(0.10, 0.985, 0.605, 0.560), (0.24, 1.010, 0.665, 0.590), (0.42, 1.015, 0.655, 0.600), (0.64, 1.000, 0.585, 0.580), (0.735, 0.930, 0.530, 0.535), (0.775, 0.80, 0.45, 0.46)]
@@ -211,7 +199,7 @@ def greave():
     return parts
 
 
-HER = {"Helm": helm, "Torso": torso, "Pauldron": pauldron, "Bracer": bracer, "Glove": glove, "Cuisse": cuisse, "Greave": greave, "Boot": C.adamantine_boot}
+HER = {"Torso": torso, "Pauldron": pauldron, "Bracer": bracer, "Glove": glove, "Cuisse": cuisse, "Greave": greave, "Boot": C.adamantine_boot}
 BUILDERS = {"AdamantineLady": {piece: M.woven(build, True) for piece, build in HER.items()}}
 DRAPES = {}
 HINGES = {}

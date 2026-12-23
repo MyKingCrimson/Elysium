@@ -4,7 +4,7 @@ Purpose: Steel = open tourney helm with great wings; Mithral = a crown of twigs;
 folds run into the ponytail; Obsidian = wrap, veil and glass splinters; Gold = the sun behind the head; Platinum = a tilted helm with one long
 plume; Silver = a deep star hood; Cold Iron = a fur hat with slit goggles; Iron = a smith's face shield pushed up; Copper = a scarf between two spirals.
 Dependencies: plate.py, lady_kit.py (Y), armour_ladies.py (L), armour_ladies_noble.py (Q), armour_raised.py (R), armour_adamant.py, armour_mithral.py, armour_lady.py.
-Public API: HELMS {set name: builder}, HAIR {set name: "all" | "cap" | "hidden"} = how much hair stays in sight.
+Public API: HELMS {set name: builder}, HAIR {set name: "all" | "cap"} = all the hair shows, or only what is below the band; EARS_HIDDEN.
 Space: as armour_smith.py; the face is a cylinder of radius 0.60 in front of the middle, the hair reaches Y.SNUG +- 0.75. Nothing stands
 out over the forehead by more than its own thickness.
 """
@@ -138,10 +138,10 @@ def copper_helm():
     for s, foot in ((1, 0.245), (-1, 0.265)):
         parts.append(ribbon(f"Cross{s}", [(-92 * s, foot, 0.02, 0.20), (-40 * s, foot + 0.07, 0.025, 0.20), (0, foot + 0.13, 0.035, 0.19), (40 * s, foot + 0.22, 0.03, 0.20), (92 * s, foot + 0.20, 0.01, 0.16)], L.SCARF, us=5, count=9, swell=0.060, back=False, rims="tb", relief=lambda c: 0.012 * np.abs(np.sin((c.u + 0.10 * np.sin(c.v * 7)) * 9.4))))
     for s in (-1, 1):
-        at, out = np.array((s * 0.785, 0.075, 0.13)), np.array((s, -0.30, 0.06))
+        at, out = np.array((s * 0.800, 0.095, 0.13)), np.array((s, -0.06, 0.05))
         parts.append(disc(f"Plate{s}", tuple(at - out * 0.03), tuple(out), 0.455, [(1, -0.06), (0.98, 0.005), (0.80, 0.015), (0, 0.025)], A.CU_DEEP, 16, back=True, relief=lambda c: 0.5 * A.beaten(c, 3)))
-        parts.append(spiral_disc(f"Spiral{s}", at + out * 0.01, out, 0.410, A.CU, 2.6, 0.056, 0.05, hand=s))
-        parts.append(disc(f"Heart{s}", tuple(at + out * 0.08), tuple(out), 0.085, [(1, -0.05), (0.8, 0.025), (0, 0.045)], A.WIRE, 8))
+        parts.append(spiral_disc(f"Spiral{s}", at + out * 0.040, out, 0.405, A.CU, 2.6, 0.060, 0.035, hand=s))
+        parts.append(disc(f"Heart{s}", tuple(at + out * 0.095), tuple(out), 0.085, [(1, -0.05), (0.8, 0.025), (0, 0.045)], A.WIRE, 8))
         parts.append(roll(f"Chain{s}", [tuple(at + out * 0.05 + (0, -0.24, 0.32)), tuple(skin(s * 38, 0.285, 0.045)), tuple(skin(s * 2, 0.235, 0.035))], 0.020, A.WIRE, us=9, sides=4, relief=lambda c: 0.010 * np.abs(np.sin(c.y * 60))))
         for i, z in enumerate((-0.42, -0.56)):  # two coins swing under each spiral
             parts.append(disc(f"Drop{s}{i}", tuple(at + out * 0.03 + (0, -0.10 + 0.20 * i, z + 0.10 * i)), tuple(out), 0.070, [(1, -0.012), (0.85, 0.014), (0.5, 0.006), (0, 0.014)], A.WIRE, 8))
@@ -204,8 +204,8 @@ def coldiron_helm():
         c.slit = np.maximum(np.abs(c.y - 0.140 - 0.03 * (a - 0.27)) - 0.020, np.abs(a - 0.285) - 0.155)
         return 0.040 * smooth(0.012, -0.012, lens) - 0.045 * smooth(0.005, -0.005, c.slit) + ridge(lens - 0.012, 0.018, 0.014) + border(c, 0.02, 0.014, 0.008)[0]
     nose = lambda th: 0.085 * np.clip(1 - near(th, 0) / 9, 0, 1)
-    parts.append(limb("Goggles", [(0.275, 0.870, 0.768), (0.42, 0.892, 0.788), (0.61, 0.840, 0.755)], (-47, 47), 2.3, us=13, vs=4, tone=R.COLD_DEEP, at=SNUG, rims="btlr", back=True, thick=0.06, low=nose, relief=goggles, layers=lambda c, h: [(smooth(0.005, -0.005, c.slit), A.BLACK)]))
-    parts.append(limb("Strap", [(0.38, 0.895, 0.788), (0.49, 0.892, 0.786)], (46, 314), 2.3, us=13, vs=2, tone=A.HIDE, at=SNUG, rims="bt", thick=0.03))
+    parts.append(limb("Goggles", [(0.275, 0.898, 0.796), (0.42, 0.922, 0.818), (0.61, 0.872, 0.786)], (-47, 47), 2.3, us=13, vs=4, tone=R.COLD_DEEP, at=SNUG, rims="btlr", back=True, thick=0.06, low=nose, relief=goggles, layers=lambda c, h: [(smooth(0.005, -0.005, c.slit), A.BLACK)]))
+    parts.append(limb("Strap", [(0.38, 0.918, 0.812), (0.49, 0.916, 0.812)], (46, 314), 2.3, us=13, vs=2, tone=A.HIDE, at=SNUG, rims="bt", thick=0.03))
     parts += [disc("GemRim", tuple(skin(0, 0.665, 0.140)), (0, -1, 0.35), 0.085, [(1, -0.05), (0.95, 0.03), (0.7, 0.03), (0, 0.0)], COLD, 6), disc("Gem", tuple(skin(0, 0.665, 0.150)), (0, -1, 0.35), 0.058, [(1, 0), (0.7, 0.03), (0, 0.045)], A.GEM, 6)]
     return parts
 
@@ -245,7 +245,7 @@ def silver_helm():
 
     def back(p):  # the crown leans back into a soft point
         k = np.clip((p[..., 2] - 0.50) / 0.96, 0, 1)
-        return p + np.stack([0.62 * k ** 2.2, 0.52 * k ** 1.6, -0.42 * k ** 3], -1)
+        return p + np.stack([0.62 * k ** 2.2, 0.52 * k ** 1.6, -0.32 * k ** 3], -1)
     hood = limb("Hood", rows, FULL, 2.3, us=mouth(half), vs=[0, 0.12, 0.24, 0.36, 0.47, 0.57, 0.67, 0.77, 0.87, 0.95, 1], tone=Q.NIGHT, at=SNUG, rims="b", back=True, thick=0.04, low=opened(half, 0.29, -0.66, 0.30),
                 bulge=lambda th, z: 0.030 * np.sin(np.radians(th) * 11) * smooth(-0.15, -0.60, z), relief=lambda c: 0.010 * (K.noise3(c.P, 3, 4) - 0.5) + 0.020 * np.abs(np.sin((c.P[..., 1] * 0.9 - c.P[..., 2] * 0.5 + 0.5 * np.abs(c.P[..., 0])) * 8)) ** 0.8 * smooth(-0.2, 0.3, c.P[..., 1]), layers=stars)
     def close(p):  # the opening draws in along the cheeks toward the chin, as the face does
@@ -273,7 +273,7 @@ def silver_helm():
         out = (p - np.array([0, SNUG[1], 0])) * (1, 1, 0) + (0, 0, 0.02)
         out /= np.linalg.norm(out)
         r = (0.135, 0.092, 0.092, 0.084, 0.084, 0.078, 0.078)[i]
-        bite, way = (9, 1.45, 1.45, 0.95, 0.95, 0.50, 0.50)[i], 1 if v < 0.5 else -1
+        bite, way = (9, 1.60, 1.60, 1.15, 1.15, 0.72, 0.72)[i], 1 if v < 0.5 else -1
         lit = lambda c, h, r=r, bite=bite, way=way: [((bite < 9) * smooth(0.004, -0.004, np.hypot(np.sin(2 * math.pi * c.u) * (1 - c.v) * r + way * bite * r, np.cos(2 * math.pi * c.u) * (1 - c.v) * r) - r * 0.95), Q.NIELLO)]
         parts.append(disc(f"Moon{i}", tuple(p + out * 0.040), tuple(out), r, [(1, -0.02), (0.94, 0.012), (0.5, 0.018), (0, 0.020)], replace(Q.SI, base="#E6EAF0"), 12, layers=lit))
     parts.append(disc("Gem", tuple(band(np.array(0.5), np.array(0.5)) + (0, -0.065, 0)), (0, -1, 0.02), 0.055, [(1, 0), (0.7, 0.025), (0, 0.035)], A.GEM, 8))
@@ -308,7 +308,7 @@ def gold_helm():
     parts += [disc("GemRim", tuple(skin(0, 0.345, 0.035)), (0, -1, 0.05), 0.100, [(1, -0.02), (0.98, 0.03), (0.72, 0.035), (0, 0.0)], Q.GO, 12), disc("Gem", tuple(skin(0, 0.345, 0.045)), (0, -1, 0.05), 0.070, [(1, 0.0), (0.75, 0.035), (0, 0.05)], A.GEM, 10)]
     for s in (-1, 1):
         at = skin(s * 80, 0.27, 0.05)
-        parts.append(star := Q.star(f"Temple{s}", tuple(at), (s, -0.25, 0), 0.170, Q.GO))
+        parts.append(Q.star(f"Temple{s}", tuple(at), (s, -0.25, 0), 0.170, Q.GO))
         for i, (dy, long) in enumerate(((-0.10, 0.62), (-0.01, 0.78), (0.08, 0.62))):
             top = at + (s * 0.02, dy, -0.06)
             parts.append(roll(f"Beads{s}{i}", [tuple(top), tuple(top + (s * 0.05, -0.01, -long * 0.5)), tuple(top + (s * 0.07, -0.01, -long))], lambda u, n=round(long / 0.075): 0.010 + 0.030 * np.abs(np.sin(np.pi * n * np.asarray(u))), Q.GO, us=2 * round(long / 0.075) + 1, sides=5, layers=lambda c, h, n=round(long / 0.075): [((np.floor(c.v * n) % 3 == 1) * 1.0, R.LAPIS)]))
@@ -365,12 +365,12 @@ def obsidian_helm():
     parts = [Y.cap("Wrap", Q.WRAP, rows=[(0.24, 0.755, 0.702), (0.42, 0.760, 0.710), (0.62, 0.690, 0.655), (0.80, 0.460, 0.445), (0.88, 0.004, 0.004)], relief=lambda c: 0.02 * (K.noise3(c.P, 3, 4) - 0.5))]
     fold = lambda c: 0.014 * np.abs(np.sin((c.u - 0.5) * 7 + 0.8 * np.sin(c.v * 11)))
     for i, (s, z0, z1, off, w) in enumerate(((1, 0.20, 0.45, -0.020, 0.25), (-1, 0.27, 0.45, -0.005, 0.25), (1, 0.44, 0.58, 0.0, 0.25))):  # wound round and round, crossing over the brow
-        parts.append(ribbon(f"Wind{i}", [(s * t, z0 + (z1 - z0) * (0.5 - 0.5 * math.cos(math.radians(t + 180))), off * (0.4 if abs(t) < 50 else 1.0), w) for t in (-190, -135, -90, -45, 0, 45, 90, 135, 190)], Q.WRAP, us=6, count=17, swell=0.070, back=False, rims="", relief=fold))
+        parts.append(ribbon(f"Wind{i}", [(s * t, z0 + (z1 - z0) * (0.5 - 0.5 * math.cos(math.radians(t + 180))), off - (0.06 if abs(t) > 180 else 0.0), w) for t in (-190, -135, -90, -45, 0, 45, 90, 135, 190)], Q.WRAP, us=6, count=17, swell=0.070, back=False, rims="", relief=fold))
     veil = lambda c: 0.022 * np.abs(np.sin(c.P[..., 0] * 7 + c.y * 5)) ** 0.7 + 0.010 * smooth(0.03, 0.02, c.et)
     parts.append(limb("Veil", [(-0.70, 0.790, 0.750), (-0.44, 0.720, 0.690), (-0.18, 0.690, 0.665), (-0.02, 0.690, 0.660)], (-82, 82), 2.1, us=17, vs=5, tone=replace(Q.WRAP, base="#4A4456"), at=(0, 0.045), rims="btlr", back=True, thick=0.03, high=lambda th: -0.045 * np.clip(1 - near(th, 0) / 80, 0, 1) + 0.20 * smooth(48, 80, near(th, 0)) - 0.02, low=lambda th: -0.10 * np.clip(1 - near(th, 0) / 45, 0, 1),
                       bulge=lambda th, z: 0.025 * np.cos(np.radians(th) * 11) * smooth(-0.2, -0.65, z), relief=veil, layers=lambda c, h: [(0.85 * smooth(0.014, 0.007, np.abs(c.et - 0.050)), A.CORD), (0.85 * smooth(0.010, 0.005, np.abs(c.eb - 0.07)), A.CORD)]))
     parts.append(Y.circlet("Cord", A.SOOT, z=0.250, tall=0.080, out=0.020, relief=lambda c: 0.026 * np.abs(np.sin((c.x + c.y * 0.9) * 34)), layers=lambda c, h: [(0.95 + 0 * c.x, A.CORD)]))
-    for i, (th, long, wide, lean) in enumerate(((14, 0.52, 0.32, 0.02), (30, 0.88, 0.38, 0.10), (47, 1.16, 0.42, 0.20), (65, 0.84, 0.38, 0.30), (82, 0.52, 0.33, 0.34))):
+    for i, (th, long, wide, lean) in enumerate(((13, 0.56, 0.36, 0.0), (30, 0.88, 0.38, 0.10), (47, 1.16, 0.42, 0.20), (65, 0.84, 0.38, 0.30), (82, 0.52, 0.33, 0.34))):
         root = skin(th, 0.29, 0.045)
         tip = root + np.array((lean, 0.20 + 0.10 * long, long)) - (root - (0, SNUG[1], root[2])) * 0.10
         mid = (root * 0.55 + tip * 0.45) + (root - (0, SNUG[1], root[2])) * 0.05
@@ -414,7 +414,7 @@ def adamantine_helm():
 
 def panel_block(name, at, rows, y, deep, tone):
     """A square post: front and both sides in one bent sheet. rows = [(z, half width)]."""
-    x, wide, side = at[0], rows[0][1], [0, 0.32, 0.36, 0.64, 0.68, 1]
+    x, side = at[0], [0, 0.32, 0.36, 0.64, 0.68, 1]
     z0, z1 = rows[0][0], rows[-1][0]
 
     def base(u, v):
@@ -473,7 +473,8 @@ def steel_helm():
 HELMS = {name: M.woven(build) for name, build in {"SteelLady": steel_helm, "MithralLady": mithral_helm, "AdamantineLady": adamantine_helm, "CrimsonSteelLady": crimson_helm, "ObsidianLady": obsidian_helm, "GoldLady": gold_helm,
          "PlatinumLady": platinum_helm, "SilverLady": silver_helm, "ColdIronLady": coldiron_helm, "IronLady": iron_helm, "CopperLady": copper_helm}.items()}
 HAIR = {"SteelLady": "all", "MithralLady": "all", "CrimsonSteelLady": "all", "GoldLady": "all"} | {k: "cap" for k in ("AdamantineLady", "ObsidianLady", "PlatinumLady", "SilverLady", "ColdIronLady", "IronLady", "CopperLady")}
-# each head as a set of its own, so that build.py and the previews can read them apart from the armour
+EARS_HIDDEN = ("SteelLady", "AdamantineLady", "ObsidianLady", "SilverLady", "ColdIronLady", "CopperLady")  # what covers the side of the head covers long ears too
+# the armour modules hold no helm for these sets; pack the heads from here
 BUILDERS = {name: {"Helm": build} for name, build in HELMS.items()}
 WORKSHOP, OUTER_LEFT, DRAPES, HINGES = A.WORKSHOP, True, {}, {}
 ITEMS = {name + "Helm": build for name, build in HELMS.items()}

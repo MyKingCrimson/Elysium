@@ -24,7 +24,7 @@ import armour_smith as A
 import lady_kit as Y
 from armour_shapes import lobe
 from armour_smith import BOX, FULL, border, near
-from plate import disc, groove, limb, noise, ridge, roll, shard, smooth, whorl
+from plate import disc, groove, limb, noise, ridge, roll, smooth, whorl
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "cloth"))
 import panel_cloths  # noqa: E402,F401  (adds the panel cloths to cloth_meshes)
@@ -66,28 +66,6 @@ def shell(name, at, reach, turns=1.9, us=34):
         path.append((at[0] + 0.17 * (1 - k) ** 0.8 - 0.05 * k, at[1] + r * math.sin(a), at[2] + r * math.cos(a)))
     lines = lambda c: 0.012 * np.abs(np.sin(c.y * 24)) + 0.012 * smooth(0.10, 0.0, np.abs(c.u - 0.5)) + 0.4 * A.beaten(c, 9)
     return roll(name, path, thick, CU, us=us, sides=9, relief=lines, layers=lambda c, h: [(smooth(0.93, 0.96, c.v), WIRE), (0.6 * smooth(0.45, 0.30, np.abs(np.sin(c.y * 24))), A.CU_DEEP)])
-
-
-def copper_helm():
-    """A headscarf knotted behind, held by a copper band with a coil at the brow and one on each temple."""
-    folds = lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 7 + c.v * 2.4)) ** 0.7 * smooth(1.0, 0.6, c.v) + 0.01 * (noise(c.x, c.y, 2.2, 4) - 0.5)
-    parts = [Y.cap("Scarf", SCARF, rows=[(0.27, 0.755, 0.704), (0.42, 0.750, 0.710), (0.55, 0.670, 0.645), (0.65, 0.475, 0.460), (0.70, 0.004, 0.004)], relief=folds, layers=lambda c, h: [(0.9 * smooth(0.012, 0.006, np.abs(c.eb - 0.05)), OCHRE)]),
-             Y.circlet("Band", CU, tall=0.10, relief=lambda c: 0.35 * A.beaten(c, 3) + ridge(np.minimum(c.eb, c.et) - 0.012, 0.018, 0.010), layers=lambda c, h: [(smooth(0.024, 0.018, np.minimum(c.eb, c.et)), WIRE)])]
-    parts.append(small_coil("Brow", (0, -0.628, 0.292), (0, -1, 0.05), 0.085))
-    parts += [small_coil(f"Temple{s}", (s * 0.690, -0.245, 0.275), (s, -0.45, 0), 0.085) for s in (-1, 1)]
-    # the end of the scarf is wound into a coil high at the back, the same shell she carries on her shoulder
-    out, side, up = np.array((0, 0.80, 0.60)), np.array((1.0, 0, 0)), np.array((0, -0.60, 0.80))
-    coil = []
-    heart = np.array((0, 0.60, 0.46))
-    for k in np.linspace(0, 1, 34):
-        q, r = 2 * math.pi * 2.1 * k - 0.6, 0.03 + 0.315 * k
-        coil.append(tuple(heart + out * (0.36 - 0.26 * k ** 1.3) + side * r * math.sin(q) + up * r * math.cos(q)))
-    parts.append(roll("Coil", coil, lambda u: 0.003 + (0.058 + 0.075 * np.asarray(u)) * smooth(1.0, 0.90, np.asarray(u)), SCARF, us=24, sides=5, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 13 + c.u * 6)), layers=lambda c, h: [(0.85 * smooth(0.035, 0.022, np.abs(c.u - 0.50)), OCHRE)]))
-    parts.append(small_coil("CoilPin", tuple(heart + out * 0.42), tuple(out), 0.110))
-    parts.append(disc("Knot", (0.10, 0.86, 0.10), (0.1, 1, 0.1), 0.13, [(1, -0.06), (0.8, 0.05), (0, 0.09)], SCARF, 8, relief=lambda c: 0.02 * np.abs(np.sin(c.u * 19))))
-    for i, (tip, wide) in enumerate((((0.34, 0.98, -0.42), 0.20), ((0.02, 1.02, -0.30), 0.17))):
-        parts.append(shard(f"End{i}", (0.10, 0.90, 0.08), tip, wide, SCARF, (0.1, 1, 0.2), thick=0.035, belly=0.75, curl=0.03, blunt=0.7, back=True, rims="btlr", relief=lambda c: 0.012 * np.sin(c.x * 40), layers=lambda c, h: [(smooth(0.86, 0.90, c.v) * smooth(0.97, 0.94, c.v), OCHRE)]))
-    return parts
 
 
 def copper_torso():
@@ -171,20 +149,6 @@ def forged(c, seed=3, pitch=0.24, sides="btlr"):
     along = np.where(c.eb < 0.12, c.x, c.y)
     off = 0.018 * np.sin(np.round(along / pitch) * 2.4 + seed)
     return 0.45 * I.drawn(c, seed, 0.15, 20) + 0.012 * smooth(0.10, 0.09, d) - 0.008 * smooth(0.012, 0.0, np.abs(d - 0.105)) + 0.024 * np.clip((1 - np.maximum(np.abs(along / pitch - np.round(along / pitch)) * pitch, np.abs(d - 0.052 + off)) / 0.030) * 2.0, 0, 1)
-
-
-def iron_helm():
-    """A red kerchief tied over the hair with its two ends standing up in front, one riveted plate across the brow. The bun stays free behind."""
-    folds = lambda c: 0.022 * np.abs(np.sin(c.u * math.pi * 5 + c.v * 1.8)) ** 0.7 * smooth(1.0, 0.6, c.v) + 0.01 * (noise(c.x, c.y, 2.2, 4) - 0.5)
-    up = [(0.30, 0.755, 0.702), (0.42, 0.745, 0.692), (0.55, 0.670, 0.632), (0.655, 0.480, 0.460), (0.700, 0.004, 0.004)]
-    parts = [Y.cap("Kerchief", KERCHIEF, rows=up, deep=0.03, relief=folds, layers=lambda c, h: [(0.7 * smooth(0.024, 0.016, np.hypot(((c.u * 20 + 0.5 * np.floor(c.y / 0.13)) % 1 - 0.5) * c.width / 20 * np.interp(c.v, [0, 0.35, 1], [1, 1, 0.1]), c.y % 0.13 - 0.065)) * smooth(0.60, 0.55, c.v), LINEN)])]
-    crest = lambda th: 0.07 * np.clip(1 - near(th, 0) / 40, 0, 1)
-    parts.append(limb("Brow", [(0.225, 0.768, 0.712), (0.31, 0.778, 0.722), (0.40, 0.768, 0.714)], (-98, 98), 2.2, us=[-98, -72, -48, -24, 0, 24, 48, 72, 98], vs=3, tone=IR, rims="btlr", back=True, thick=0.045, at=Y.SNUG, high=crest, relief=lambda c: forged(c, 5, 0.21, "t") + border(c, 0.024, 0.016, 0.010, "b")[0]))
-    # tied in front, over the brow, as one does with both hands free: the two ends stand up
-    parts.append(disc("Knot", (0.13, -0.480, 0.575), (0.1, -0.75, 0.65), 0.120, [(1, -0.05), (0.8, 0.055), (0, 0.090)], KERCHIEF, 8, relief=lambda c: 0.02 * np.abs(np.sin(c.u * 19))))
-    for s, tip in ((-1, (-0.27, -0.50, 0.93)), (1, (0.50, -0.42, 0.98))):
-        parts.append(shard(f"Tail{s}", (0.13 + s * 0.04, -0.485, 0.590), tip, 0.27, KERCHIEF, (s * 0.15, -1, 0.35), thick=0.035, belly=0.72, curl=0.02, blunt=0.55, back=True, rims="btlr", relief=lambda c: 0.012 * np.sin(c.x * 40)))
-    return parts
 
 
 def stamp(c, x, y):
@@ -288,14 +252,6 @@ def icy(tone=CI, sides="btlr", seed=0, **kw):
     return dict(tone=tone, relief=lambda c: ice(c, sides, seed), layers=lambda c, h: [(0.8 * c.frost, ICE)], **kw)
 
 
-def coldiron_helm():
-    """A steep cap of flat plates running up to a point, its brim a soft roll of fur."""
-    rows = [(0.29, 0.755, 0.705), (0.38, 0.750, 0.700), (0.50, 0.680, 0.645), (0.72, 0.470, 0.460), (0.94, 0.235, 0.235), (1.13, 0.004, 0.004)]
-    parts = [I.cut(limb("Cap", rows, FULL, 2.2, us=SIDES, vs=6, at=Y.SNUG, low=Y.nape(0.13), rims="b", back=True, thick=0.035, **icy(sides="b", seed=0.2)))]
-    parts.append(limb("Brim", [(0.17, 0.750, 0.692), (0.21, 0.800, 0.742), (0.29, 0.815, 0.757), (0.37, 0.790, 0.732), (0.43, 0.690, 0.635)], FULL, 2.2, us=25, vs=5, tone=FUR, at=Y.SNUG, low=Y.nape(0.13), high=Y.nape(0.13), rims="", **SOFT))
-    return parts
-
-
 def coldiron_torso():
     parts = [Y.bodice(WOOLEN)]
     for name, centre, out in (("Breast", 0, 0.0), ("Backplate", 180, -0.01)):
@@ -386,18 +342,6 @@ def drops(name, rows, count, deep, span, tone=CR, shift=0.0, n=4.0, curl=0.05, s
     return limb(name, rows, span, n, us=stations, vs=3, tone=tone, relief=relief, layers=DEEP, low=foot, bulge=lambda q, z: curl * smooth(rows[0][0] + 0.12, rows[0][0] - deep, z), rims="blr", back=True, thick=0.045)
 
 
-def crimson_helm():
-    """No cap: a poured diadem across the brow, its drops swept back into the hair, so the high tail swings free."""
-    parts = [limb("Band", [(0.245, 0.768, 0.712), (0.29, 0.786, 0.730), (0.335, 0.768, 0.712)], (-128, 128), 2.2, us=17, vs=3, tone=CR, at=Y.SNUG, rims="btlr", back=True, thick=0.035, relief=lambda c: C.lip(c, "bt", 0.012))]
-    for i, (side, long, wide) in enumerate(((0, 0.60, 0.24), (24, 0.50, 0.20), (-24, 0.50, 0.20), (47, 0.42, 0.18), (-47, 0.42, 0.18), (70, 0.34, 0.16), (-70, 0.34, 0.16))):
-        a = math.radians(side)
-        root = np.array([0.785 * math.sin(a), 0.10 - 0.735 * math.cos(a), 0.30])
-        tip = np.array([0.785 * math.sin(a) * 0.90, 0.10 - 0.735 * math.cos(a) * 0.72, 0.30 + long]) + np.array([0, 0.18, -0.05])
-        parts.append(shard(f"Drop{i}", tuple(root), tuple(tip), wide, CR if i % 2 == 0 else LIT, (math.sin(a), -math.cos(a), 0.5), thick=0.05, belly=0.24, curl=-0.02, us=5, vs=(0, 0.2, 0.45, 0.75, 1), rims="btlr", back=True, relief=lambda c: 0.030 * np.clip(1 - np.abs(c.u - 0.5) * 2, 0, 1) ** 0.6 + C.lip(c, "lr", 0.008)))
-    parts.append(disc("Gem", (0, -0.645, 0.29), (0, -1, 0.05), 0.062, [(1, -0.02), (0.75, 0.035), (0, 0.055)], A.GEM, 8, edge=lambda a: 1 + 0.45 * np.clip(np.cos(np.radians(a)), 0, 1) ** 4))
-    return parts
-
-
 def crimson_torso():
     """A short fitted coat; on it a breast poured in one, and folded plates that all wrap to her left hip."""
     piping = replace(CR, base="#A8323A", metal=0.0, rough=0.8)
@@ -456,13 +400,12 @@ def crimson_greave():
 
 # =====================================================================================
 BUILDERS = {
-    "CopperLady": dict(Helm=copper_helm, Torso=copper_torso, **Y.two_sided(copper_arm, copper_shoulder), Bracer=copper_bracer, Glove=copper_glove, Cuisse=copper_cuisse, Greave=copper_greave, Boot=A.copper_boot),
-    "IronLady": dict(Helm=iron_helm, Torso=iron_torso, Pauldron=iron_pauldron, Bracer=iron_bracer, Glove=iron_glove, Cuisse=iron_cuisse, Greave=iron_greave, Boot=I.iron_boot),
-    "ColdIronLady": dict(Helm=coldiron_helm, Torso=coldiron_torso, Pauldron=coldiron_pauldron, Bracer=coldiron_bracer, Glove=coldiron_glove, Cuisse=coldiron_cuisse, Greave=coldiron_greave, Boot=I.coldiron_boot),
-    "CrimsonSteelLady": dict(Helm=crimson_helm, Torso=crimson_torso, **Y.two_sided(crimson_cape, crimson_pauldron), Bracer=crimson_bracer, Glove=crimson_glove, Cuisse=crimson_cuisse, Greave=crimson_greave, Boot=C.crimson_boot),
+    "CopperLady": dict(Torso=copper_torso, **Y.two_sided(copper_arm, copper_shoulder), Bracer=copper_bracer, Glove=copper_glove, Cuisse=copper_cuisse, Greave=copper_greave, Boot=A.copper_boot),
+    "IronLady": dict(Torso=iron_torso, Pauldron=iron_pauldron, Bracer=iron_bracer, Glove=iron_glove, Cuisse=iron_cuisse, Greave=iron_greave, Boot=I.iron_boot),
+    "ColdIronLady": dict(Torso=coldiron_torso, Pauldron=coldiron_pauldron, Bracer=coldiron_bracer, Glove=coldiron_glove, Cuisse=coldiron_cuisse, Greave=coldiron_greave, Boot=I.coldiron_boot),
+    "CrimsonSteelLady": dict(Torso=crimson_torso, **Y.two_sided(crimson_cape, crimson_pauldron), Bracer=crimson_bracer, Glove=crimson_glove, Cuisse=crimson_cuisse, Greave=crimson_greave, Boot=C.crimson_boot),
 }
 DRAPES = {"CopperLady": [("CaravanTunic", "#FFFFFF"), ("ScarfCape", "#FFFFFF")], "IronLady": [("SmithApron", "#FFFFFF")], "ColdIronLady": [("SentinelCoat", "#FFFFFF")], "CrimsonSteelLady": [("DuellistCoat", "#FFFFFF")]}
 HINGES = {}
 _T = S.tables(BUILDERS)
-_T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
