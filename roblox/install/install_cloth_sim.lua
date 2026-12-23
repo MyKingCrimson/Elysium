@@ -390,9 +390,13 @@ return {
 	Tide = { { kind = "ArmingSkirtLong", color = hex("#2C5A6C") }, { kind = "FoldedCape", color = hex("#3E8088") } },
 	UnnamedKing = { { kind = "ArmingSkirtLong", color = hex("#D2CEC2") }, { kind = "FoldedCape", color = hex("#D8D4C8") } },
 	Uruk = { { kind = "ArmingSkirtLong", color = hex("#CDBE9C") }, { kind = "FoldedCape", color = hex("#7E3A30") } },
+	Vanguard = { { kind = "ArmingSkirt", color = hex("#8E2636") }, { kind = "FoldedCape", color = hex("#8E2636") } },
 	Vessina = { { kind = "SplitSkirtLong", color = hex("#6A2234") } },
 	Viatic = { { kind = "ArmingSkirtCoins", color = hex("#FFFFFF") } },
 	WallPaladin = { { kind = "ArmingSkirt", color = hex("#D8CCA8") }, { kind = "FoldedTabard", color = hex("#E4DAC0") }, { kind = "FoldedCape", color = hex("#D8CCA8") } },
+	Warden = { { kind = "ArmingSkirt", color = hex("#74876A") }, { kind = "FoldedTabard", color = hex("#74876A") } },
+	Warlord = { { kind = "ArmingSkirtLong", color = hex("#54202E") }, { kind = "TornCape", color = hex("#5E2232") } },
+	Wayfarer = { { kind = "SplitSkirtKnee", color = hex("#8A6240") } },
 	Wolf = { { kind = "SplitSkirt", color = hex("#6A6864") } },
 	Wyrmscale = { { kind = "ArmingSkirt", color = hex("#5A4034") }, { kind = "ArmCloakTorn", color = hex("#7A5A48") } },
 } :: { [string]: { { kind: string, color: Color3 } } }

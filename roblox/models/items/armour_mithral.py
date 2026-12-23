@@ -403,6 +403,11 @@ def his_pauldron():
         leaf = leaf_ring(f"Rosette{i}", rows, 1, 0.09, MI, phase=0, n=3.6, vs=3, curl=0.02, steps=2, veins=False, tall=0.5, span=span)
         leaf.relief, leaf.layers = rosette, lambda c, h: [(0.90 * smooth(0.18, 0.5, c.y), ROOT), (c.bright, PALE), (0.7 * c.gap, SHADE)]
         parts.append(leaf)
+    def closer(p):  # the leaves over the front of the arm lie flatter, or their points come through a fist raised in a sprint
+        y = p[..., 1:2]
+        return np.concatenate([p[..., :1], np.where(y < -0.62, -0.62 + 0.35 * (y + 0.62), y), p[..., 2:]], -1)
+    for part in parts:
+        part.moves.append(closer)
     lean(named(parts, "CoatSleeve")[0])
     knot = named(parts, "Knot")[0]
     parts[parts.index(knot)] = disc("Knot", (0, 0, 0.800), (0, 0.02, 1), 0.17, [(1, -0.03), (0.8, 0.04), (0, 0.05)], WIRE, 8, relief=lambda c: 0.010 * np.sqrt(np.abs(np.sin(c.v * math.pi * 4))))
@@ -420,13 +425,19 @@ def ribbed(c):
 
 
 def his_bracer():
-    parts = worked(C.mithral_bracer(), 0.045)
-    parts = [A.lining(SAGE), limb("Sleeve", [(-0.50, 0.535, 0.535), (0.54, 0.555, 0.555)], FULL, 7, us=BOX, vs=2, tone=SAGE, rims="", relief=ribbed, layers=lambda c, h: cloth_leaves(c, scale=1.6)), bend(A.ELBOW)] + [p for p in K._list(parts) if not p.name.startswith(("Wire", "Sleeve", "Joint"))] + [C.bound("WireLow", -0.38, 0.605, 0.605, 4, us=RING), C.bound("WireTop", 0.14, 0.645, 0.645, 3, us=RING)]
-    return parts + berries("Bud", [((0.665, 0.0, 0.14), (1, 0, 0)), ((0.630, 0.0, -0.38), (1, 0, 0))], 0.055)
+    parts = K._list([worked(C.mithral_bracer(), 0.045)])
+
+    def shorter(p):  # the points end above the wrist, or a bent hand comes up through them
+        return np.concatenate([p[..., :2], np.where(p[..., 2:] < 0.2, 0.2 - (0.2 - p[..., 2:]) * 0.80, p[..., 2:])], -1)
+    for part in parts:
+        if part.name.startswith("Leaf"):
+            part.moves.append(shorter)
+    parts = [A.lining(SAGE), limb("Sleeve", [(-0.50, 0.535, 0.535), (0.54, 0.555, 0.555)], FULL, 7, us=BOX, vs=2, tone=SAGE, rims="", relief=ribbed, layers=lambda c, h: cloth_leaves(c, scale=1.6)), bend(A.ELBOW)] + [p for p in K._list(parts) if not p.name.startswith(("Wire", "Sleeve", "Joint"))] + [C.bound("WireTop", 0.14, 0.645, 0.645, 3, us=RING)]  # the lower wire is the cuff, see his_glove
+    return parts + berries("Bud", [((0.665, 0.0, 0.14), (1, 0, 0)), ((0.635, 0.0, -0.26), (1, 0, 0))], 0.055)
 
 
 def his_glove():
-    return [C.bound("Cuff", 0.10, 0.608, 0.608, 5, us=RING) if p.name == "Cuff" else p for p in K._list([worked(C.mithral_glove(), 0.03)])]
+    return [C.bound("Cuff", 0.30, 0.612, 0.612, 5, us=RING) if p.name == "Cuff" else p for p in K._list([worked(C.mithral_glove(), 0.03)])]
 
 
 def his_cuisse():

@@ -1165,6 +1165,27 @@ do
 		end
 	end
 end
+
+do
+	local m, meshes = find("EquipmentData"), game:GetService("ReplicatedStorage"):FindFirstChild("ItemMeshes")
+	if m then
+		local out, set, named = {}, nil, 0
+		for _, line in ipairs(string.split(m.Source, "\n")) do
+			if string.find(line, "kind = ", 1, true) then set = if string.find(line, 'slot = "Belt"', 1, true) then nil else string.match(line, 'kind = "armor".- set = "(%w+)"') end
+			if (set == "Wayfarer" or set == "Warden" or set == "Vanguard") and meshes and meshes:FindFirstChild(set .. "Torso") then
+				local a, b = string.find(line, "look = { ", 1, true)
+				if a and not string.find(line, "set = ", b, true) then
+					local helm = if meshes:FindFirstChild(set .. "Helm") then string.format('helm = "%sHelm", ', set) else ""
+					line = string.sub(line, 1, b) .. string.format('set = "%s", ', set) .. helm .. string.sub(line, b + 1)
+					named += 1
+				end
+			end
+			table.insert(out, line)
+		end
+		if named > 0 then m.Source = table.concat(out, "\n") end
+		note("EquipmentData: " .. named .. " looks of the first sets named (15 the first time, 0 after that or while their pack is not imported)")
+	end
+end
 hunk("CraftConfig", 1, [==[
 
 -- Every metal that can be forged into armour: each has its own smithing look in three cuts
