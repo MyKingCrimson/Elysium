@@ -2746,10 +2746,106 @@ def smoke_pot():
     return _prop([pot, lid, holes, _rod("Grip", (0, -0.28, 0), (0, 0.42, 0), 0.085, "Cloth#8E5E34~s0.8", segs=8)])
 
 
-WOODFOLK = {"NpcFoWomanScarf": wood_woman_scarf, "NpcFoWoman": wood_woman, "NpcFoWomanSkirt": wood_woman_skirt, "NpcFoBindHat": binder_hat, "NpcFoBind": binder, "NpcFoBindSkirt": binder_skirt, "NpcFoLoadHat": loader_hat, "NpcFoLoad": loader, "NpcFoLoadBelt": loader_belt,
+# --------------------------------------------------------------------------
+# The old war's wood: a woman of Brewham brings the flowers, as her mother did and her grandmother before her
+# --------------------------------------------------------------------------
+INK_WOOL, INK_WOOL_DARK, CREAM_WOOL = "Cloth#39425F~s2~h1.1", "Cloth#262C44~s2~h1.1", "Cloth#EADFC6~s1.8"
+DAISY, STEM = "Cloth#F4EFE2~s1.5", "Cloth#5E8A4A~s2"
+
+
+def _bloom(name: str, at, family: str, r: float, rot=(0, 0, 0), eye: str = "Cloth#E0B040~s1.5") -> list:
+    """A flower of one piece, five petals, its face along z."""
+    a = np.radians(np.arange(5) * 72)
+    petals = [_moved(S.turned(f"{name}{k}", "Cloth", [(0, 0.05 * r / 0.12), (0.5 * r, 0.03), (0.62 * r, 0), (0, -0.02)], 6, fine_family=family), (0.58 * r * np.cos(t), 0.58 * r * np.sin(t), 0.0), (0, 0, 0)) for k, t in enumerate(a)]
+    return _moved([*petals, S.stud((0, 0, 0.03), 0.34 * r, eye, 0)], at, rot)
+
+
+def flower_shawl():
+    """Her grandmother's shawl: one stitched flower for every year somebody went. Three hands, three wools; the last row is not full yet."""
+    FRONT, BACK, OPEN, WIDE, N = -0.42, -1.0, 0.045, 1.22, 34  # 34 + 34 + 22 flowers: the war ended 90 years ago
+    # v runs along the hem in studs, not by angle: every flower is as wide as the next
+    def surf(u, t):
+        a = 2 * np.pi * (OPEN + (1 - 2 * OPEN) * t)
+        out = np.interp(u, (0, 0.14, 0.3, 1), (0.5, 0.92, 1.13, WIDE))
+        low = FRONT + (BACK - FRONT) * np.clip(-np.cos(a), 0, 1) ** 0.8
+        z = np.where(u < 0.3, np.interp(u, (0, 0.14, 0.3), (0.98, 0.93, 0.7)), 0.7 + (low - 0.7) * (u - 0.3) / 0.7)
+        deep = np.interp(u, (0, 0.14, 0.3, 1), (0.9, 0.68, 0.58, 0.68))
+        fold = 1 + 0.035 * np.clip((u - 0.25) / 0.75, 0, 1) * np.cos(t * 8 * np.pi)
+        return -out * fold * _round(np.sin(a), 0.5), -out * deep * fold * _round(np.cos(a), 0.5), z
+    way = np.linspace(-1, 1, 8001)
+    ts = 0.5 + 0.5 * np.sign(way) * np.abs(way) ** 3  # close steps at the middle of the back, where the square outline runs fastest
+    x, y, _ = surf(np.ones_like(ts), ts)
+    along = np.concatenate([[0], np.cumsum(np.hypot(np.diff(x), np.diff(y)))])
+    even = along / along[-1]
+    cell = along[-1] / N
+    def paint(u, v):
+        low = FRONT + (BACK - FRONT) * np.clip(-np.cos(2 * np.pi * (OPEN + (1 - 2 * OPEN) * np.interp(v, even, ts))), 0, 1) ** 0.8
+        up, way = (1 - u) * (0.7 - low) / 0.7, v * N  # studs above the hem
+        out = np.where(up < 0.075, np.where(np.abs((way * 3) % 1 - 0.5) > 0.3, 1, 0), np.where(np.abs(up - 0.1) < 0.014, 2, 0))
+        for k, (at, first, color) in enumerate(((0.76, 0, 4), (0.51, 0, 5), (0.26, 12, 6))):
+            n = np.floor(way)
+            dx, dy = (way % 1 - 0.5) * cell, up - at - 0.02 * np.sin(2.1 * n + k)
+            r, t = np.hypot(dx, dy), np.arctan2(dy, dx)
+            out = np.where((n >= first) & (r < 0.07 + 0.024 * np.cos(5 * t + 1.3 * n)), color, out)
+            out = np.where((n >= first) & (r < 0.03), 3, out)
+        return out
+    colors = [INK_WOOL, INK_WOOL_DARK, CREAM_WOOL, "Cloth#E0B040~s1.5", "Cloth#A9A0A8~s1.8", "Cloth#C98468~s1.8", "Cloth#E8604A~s1.6"]
+    shawl = S.skin("Shawl", "Cloth", lambda u, v: surf(u, np.interp(v, even, ts)), (0, 0.14, 0.3, 0.6, 1), np.interp(np.linspace(0, 1, 20), ts, even), 0.04, None, colors, paint, fine=(220, 640))
+    # both ends drawn together under the pin
+    ends = [S.bar(f"End{s}", "Cloth", [(0.98 * s, -0.53, 0.66), (0.86 * s, -0.7, 0.6), (0.54 * s, -0.8, 0.42), (0.2 * s, -0.87, 0.2), (0.05 * s, -0.88, 0.08), (0.13 * s, -0.86, -0.18), (0.2 * s, -0.84, -0.42)],
+                  [(0.1, 0.015), (0.2, 0.04), (0.2, 0.045), (0.13, 0.05), (0.09, 0.05), (0.13, 0.04), (0.17, 0.028)], side=(0.45 * s, 0, 0.9), square=3, fine_family=(INK_WOOL, "Cloth#313956~s2~h1.1")[s > 0], smooth=1) for s in (-1, 1)]
+    pin = [S.turned("Pin", "Bone", [(0, 0.05), (0.11, 0.03), (0.13, 0), (0, -0.05)], 9, at=(0, -0.96, 0.12), rot=(90, 0, 0), fine_family="Bone#C9A24A~r0.4~h0.15"), S.stud((0, -1.01, 0.12), 0.05, "Bone#F4EFE2~r0.6", 0)]
+    return _on("UpperTorso", [shawl, ends, pin])
+
+
+def flower_hair():
+    """What was left of the bunch, over one ear."""
+    a = np.radians(58)
+    at = lambda z, out=0.0, turn=0.0: ((0.68 + out) * np.sin(a + turn), -(0.68 + out) * np.cos(a + turn), z)
+    return _on("Head", [_bloom("Poppy", at(0.34), POPPY, 0.2, (90, 0, 58), SOOT_DARK), _bloom("Daisy", at(0.42, 0.0, -0.3), DAISY, 0.16, (90, 0, 41)), _bloom("Corn", at(0.24, 0.0, 0.3), CORNFLOWER, 0.15, (90, 0, 75), "Cloth#33497A~s1.5")])
+
+
+def flower_skirt():
+    """An oat-coloured Sunday skirt with a madder hem, damp and green at the knees from kneeling."""
+    band = lambda u: (u > 0.86) & (u < 0.945)
+    def paint(u, v):
+        wave = np.abs(u - 0.9 - 0.016 * np.sin(2 * np.pi * v * 26)) < 0.008
+        knees = np.exp(-(((v - 0.42) / 0.05) ** 2 + ((u - 0.55) / 0.1) ** 2)) + np.exp(-(((v - 0.58) / 0.05) ** 2 + ((u - 0.57) / 0.1) ** 2))
+        stain = knees > 0.55 + 0.3 * np.sin(u * 40 + v * 50) * np.sin(v * 90)
+        return np.where(wave, 2, np.where(band(u), 1, np.where(stain, 3, np.where(np.abs((v * 23) % 1 - 0.5) > 0.47, 4, 0))))
+    skirt = _skirt("Skirt", WAIST, (1.28, 1.1), 2.68, 7, ["Cloth#CDB98E~s1.6", MADDER, CREAM_WOOL, "Cloth#BFB07F~s1.6", "Cloth#A8946A~s1.6"], paint, lambda u, v: 0.012 * band(u), train=0.08)
+    ribbon = [S.bar(f"Ribbon{k}", "Cloth", [(0.62, -0.72, 0.14), (0.62 + 0.05 * k, -0.84, -0.1), (0.66 + 0.1 * k, -0.9, -0.62 + 0.14 * k)], [(0.06, 0.025), (0.07, 0.02), (0.06, 0.012)], side=(1, 0, 0), square=3, fine_family=f) for k, f in enumerate((DAISY, POPPY, CORNFLOWER))]
+    return _on("LowerTorso", [_waist(LINEN), skirt, _sash("Cloth#6E3A30~s1.6", 0.12, 0.1, WAISTBAND), ribbon])
+
+
+def _bunch_of(n: int, spread_: float, tall: float, seed: int) -> list:
+    out, colors = [], ((POPPY, SOOT_DARK), (DAISY, "Cloth#E0B040~s1.5"), (CORNFLOWER, "Cloth#33497A~s1.5"))
+    for k in range(n):
+        t, d = 2.4 * k + seed, spread_ * np.sqrt((k + 0.4) / n)
+        x, y, z = d * np.cos(t), d * np.sin(t) * 0.8, tall - 0.9 * d * d + 0.05 * ((k * 7) % 3)
+        out += _bloom(f"Bloom{k}", (x, y, z), colors[k % 3][0], (0.2, 0.17, 0.155)[k % 3], (58 * -y / max(spread_, 0.1), 58 * x / max(spread_, 0.1), 40 * k), colors[k % 3][1])
+    return out
+
+
+def flower_basket():
+    """The basket at its handle (0, 0, 0): red, white and blue flowers of the meadow heaped over the rim, two stems hanging out."""
+    down = 1.02
+    base = _moved([_basket(0.62, 0.46), S.turned("Lining", "Cloth", [(0, 0.05), (0.54, 0.02)], 12, squash=0.78, fine_family=STEM), _bunch_of(16, 0.56, 0.3, 1),
+                   *[_rod(f"Stem{k}", (x, -0.3, 0.05), (x * 1.5, -0.66, -0.12), 0.025, STEM, "Cloth", 5) for k, x in enumerate((-0.25, 0.1, 0.3))]], (0, 0, -down), (0, 0, 0))
+    handle = S.bar("Handle", "Bone", [(-0.57, 0, -down - 0.04), (-0.52, 0, -0.36), (0, 0, 0), (0.52, 0, -0.36), (0.57, 0, -down - 0.04)], [(0.045, 0.035)] * 5, segs=5, square=2, fine_family=WICKER_DARK, smooth=1)
+    return _prop([base, handle])
+
+
+def posy():
+    """One bunch, tied with a white thread, held at the stems (0, 0, 0)."""
+    stems = [_rod(f"Stem{k}", (0.07 * np.cos(a), 0.07 * np.sin(a), -0.42 + 0.05 * (k % 2)), (0.17 * np.cos(a + 0.5), 0.15 * np.sin(a + 0.5), 0.5), 0.026, STEM, "Cloth", 5) for k, a in enumerate(np.arange(7) * 0.9)]
+    return _prop([stems, S.turned("Thread", "Cloth", [(0.06, 0.07), (0.12, 0.05), (0.12, -0.05), (0.06, -0.07)], 8, at=(0, 0, 0.16), fine_family=DAISY), _bunch_of(9, 0.3, 0.58, 2)])
+
+
+WOODFOLK = {"NpcFoFlowerShawl": flower_shawl, "NpcFoFlowerHair": flower_hair, "NpcFoFlowerSkirt": flower_skirt, "NpcFoWomanScarf": wood_woman_scarf, "NpcFoWoman": wood_woman, "NpcFoWomanSkirt": wood_woman_skirt, "NpcFoBindHat": binder_hat, "NpcFoBind": binder, "NpcFoBindSkirt": binder_skirt, "NpcFoLoadHat": loader_hat, "NpcFoLoad": loader, "NpcFoLoadBelt": loader_belt,
             "NpcFoCoal": coal_neck, "NpcFoCoalUp": lambda: coal_neck(1.0), "NpcFoStackCap": stacker_cap, "NpcFoStack": stacker, "NpcFoStackBelt": stacker_belt, "NpcFoWatchScarf": watcher_scarf, "NpcFoWatch": watcher, "NpcFoWatchSkirt": watcher_skirt, "NpcFoRake": raker, "NpcFoRakeCap": raker_cap, "NpcFoRakeCuff": raker_cuff, "NpcFoRakeBelt": raker_belt,
             "NpcFoKeepHat": keeper_hat, "NpcFoKeep": keeper, "NpcFoKeepBelt": keeper_belt}
-WOODFOLK_PROPS = {"PropWoodStick": wood_stick, "PropSheaf": sheaf, "PropBillets": billets, "PropTurf": turf_sod, "PropCoalRake": coal_rake, "PropCoalHeap": coal_heap, "PropSmokePot": smoke_pot}
+WOODFOLK_PROPS = {"PropFlowerBasket": flower_basket, "PropPosy": posy, "PropWoodStick": wood_stick, "PropSheaf": sheaf, "PropBillets": billets, "PropTurf": turf_sod, "PropCoalRake": coal_rake, "PropCoalHeap": coal_heap, "PropSmokePot": smoke_pot}
 
 ITEMS = {**ASTORRE, **WOODFOLK, "NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "NpcTiSawBelt": sawyer_belt, "NpcTiSawBeltTwo": sawyer_belt_two, "NpcTiBandCap": sawyer_band, "NpcTiSawTwo": sawyer_two, "NpcTiPeelHat": barker_hat, "NpcTiPeel": barker, "NpcTiPeelApron": barker_apron,
          "NpcTiRoll": roller, "NpcTiRollBelt": roller_belt, "NpcTiCalk": calks, "NpcTiRaftHat": rafter_hat, "NpcTiRaft": rafter, "NpcTiRaftBelt": rafter_belt, "NpcTiCookCap": cook_hat, "NpcTiCook": cook, "NpcTiCookApron": cook_apron,
