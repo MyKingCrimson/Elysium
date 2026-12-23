@@ -163,7 +163,7 @@ CROWN_AT, CROWN_SIZE, CROWN_TILT = LARVA_AT + K * np.array((.35, -1.1, 2.0)), K 
 BUDS = ((-70, 2.3, .5), (-38, 3.1, -.6), (-14, 1.7, .4), (22, 2.8, .7), (58, 2.1, -.5))
 CURL_NAILS = (.5, .62, .74)
 VEIL_SIZE = K * np.array((5.0, 4.0, 4.75))
-BANDS = (150, 200, 255, 300, 20)  # degrees round the veil where a soft band holds it
+BANDS = (150, 192, 270, 318, 20)  # degrees round the veil where a soft band holds it
 
 
 def curl_flesh(u, an):
@@ -191,6 +191,9 @@ CURL_PLATES = SimpleNamespace(SKIN=CURL, skin_weights=curl_weights, skeleton=lam
                               plate_name=curl_name, swell_spots=lambda: {})
 
 
+OVER_THE_BODY = np.array((.90, .14, -.56)) / np.linalg.norm((.90, .14, -.56))
+
+
 def crown(u, t):
     """The larva's head, far too big for it: a long blunt hood in heavy folds that sag one over the next, with no face. Arrays in, points and shade out."""
     ph, th = np.pi * np.asarray(u, float), 2 * np.pi * np.asarray(t, float)
@@ -203,6 +206,8 @@ def crown(u, t):
         f = f + np.where(q < .7, (q / .7) ** .8, ((1 - q) / .3) ** .5) / 5
     low = np.clip(.75 - z, 0, 1) * np.clip(1.3 - .9 * np.clip(y, 0, 1), .3, 1)
     h = 1 + .17 * low * (f - .4) + .12 * np.clip(-y, 0, 1) * np.clip(-z, -1, 1)
+    over = np.exp(-(np.arccos(np.clip(d @ OVER_THE_BODY, -1, 1)) / .62) ** 2.6)  # its lowest fold hangs over the first plate, so the body grows out from under it
+    h = h + .47 * over
     v = d * h[..., None] * CROWN_SIZE
     v[..., 0] *= 1 - .20 * np.clip(z, 0, 1)
     c, s = math.cos(CROWN_TILT), math.sin(CROWN_TILT)
@@ -248,22 +253,33 @@ def _veil_table():
     return p, n * np.sign(((p - LARVA_AT) * n).sum(1))[:, None]
 
 
+BAND_FEET = ((.785, -4), (.492, -28), (.342, -28), (.199, 20), (.121, 4))  # (share, degrees from the middle of the belly to the front): between the hollows
+
+
+@functools.cache
+def band_end(i):
+    """Where the cup of a band lies on the veil, and the way out of it."""
+    t = math.radians(BANDS[i])
+    lean = np.array((math.cos(t), -.35, math.sin(t)))
+    p, ways = _veil_table()
+    k = np.argmax((p - LARVA_AT) @ lean / np.linalg.norm(p - LARVA_AT, axis=1))
+    return p[k], ways[k]
+
+
+def band_path(foot, out, rim, off):
+    """One easy bow, straight out of the skin and straight onto the veil."""
+    pull = .9 * np.linalg.norm(foot - rim)
+    t = np.linspace(0, 1, 7)[:, None]
+    a, b = foot + out * .1, rim + off * .7
+    bow = (2 * t ** 3 - 3 * t ** 2 + 1) * a + (t ** 3 - 2 * t ** 2 + t) * out * pull + (3 * t ** 2 - 2 * t ** 3) * b - (t ** 3 - t ** 2) * off * pull
+    return [foot - out * .6, *bow, rim + off * .3, rim + off * .02]
+
+
 def band(i):
     """A soft band from the belly to the veil; its round cup lies flat against it."""
-    t = math.radians(BANDS[i])
-    way = np.array((math.cos(t), 0, math.sin(t)))
-    shares = np.linspace(.05, .9, 60)
-    d = SKIN.frame(shares)[0] - LARVA_AT
-    u = shares[np.argmax(d @ way / np.linalg.norm(d, axis=1))]
-    foot, out, *_ = on_the_skin(u, math.pi / 2)
-    p, ways = _veil_table()
-    lean = way + np.array((0, -.35, 0))
-    k = np.argmax((p - LARVA_AT) @ lean / np.linalg.norm(p - LARVA_AT, axis=1))
-    rim, off = p[k], ways[k]
-    near = rim + off * min(2.2, .45 * np.linalg.norm(foot - rim))
-    mid = (foot + near) / 2 + np.array((0, -.3, -.4))
-    path = [foot - out * .6, foot + out * .2, (foot * 2 + mid) / 3, mid, (near + mid) / 2, near, rim + off * .9, rim + off * .35, rim + off * .02]
-    return u, Limb(path, [1.2, .85, .55, .40, .38, .42, .62, .98, 1.12], .75, "arm")
+    u, turn = BAND_FEET[i]
+    foot, out, *_ = on_the_skin(u, math.pi / 2 + math.radians(turn))
+    return u, Limb(band_path(foot, out, *band_end(i)), [1.3, .98, .66, .50, .44, .42, .48, .70, 1.0, 1.12], .75, "arm")
 
 
 BAND_BONES = 4
@@ -528,7 +544,7 @@ def parts() -> list[dict]:
         v, g = crown(np.linspace(.0005, .9995, nu)[:, None], np.arange(nv)[None] / nv)
         m.grid(nu, nv, lambda i, j: (v[i, j], mix(LARVA, g[i, j]), ROUGH["flesh"]), (0, 0, 9, 15), closed=True, flip=True)
         if not fine:
-            simplify(m, 1700)
+            simplify(m, 1900)
     add("Crown", "Larva", draw_crown, lambda v: "Crown")
     for i in range(len(BUDS)):
         limb = bud(i)

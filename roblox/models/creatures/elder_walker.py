@@ -127,7 +127,7 @@ def head_place(v):
     """Where the stooper's folds sit here. Nobody is under them, so their hem is drawn together into a crumpled slit."""
     v = np.array(v, float)
     shut = smooth_step(stooper.HEM + 1.7, stooper.HEM - .05, v[..., 2])
-    for k, share in ((0, .52), (1, .86)):
+    for k, share in ((0, .80), (1, .94)):
         v[..., k] += (stooper.ROOT[k] - v[..., k]) * share * shut
     c, s = math.cos(HEAD_TURN), math.sin(HEAD_TURN)
     return HEAD_AT + HEAD_SCALE * np.stack([v[..., 0], v[..., 1] * c - v[..., 2] * s, v[..., 1] * s + v[..., 2] * c], -1)
@@ -265,8 +265,8 @@ def crook(k, s):
 
 
 # ---- the lances: four soft arms that strike from under the hood
-LANCES = {"UpperLeft": ((1.1, -13.0, 20.6), (6.0, -27, 20), (7.4, -38.0, 11.0), .74), "UpperRight": ((-1.1, -13.0, 20.6), (-6.8, -24, 23), (-9.0, -33.0, 21.4), .64),
-          "LowerLeft": ((1.9, -14.5, 16.2), (5.0, -24, 12.6), (3.4, -31.0, 5.0), .64), "LowerRight": ((-1.9, -14.5, 16.2), (-5.4, -21.5, 11.0), (-4.4, -27.4, 7.4), .58)}
+LANCES = {"UpperLeft": ((.9, -15.0, 21.2), (6.0, -27, 20), (7.4, -38.0, 11.0), .74), "UpperRight": ((-.8, -15.0, 21.2), (-6.8, -24, 23), (-9.0, -33.0, 21.4), .64),
+          "LowerLeft": ((1.0, -15.6, 20.2), (5.0, -24, 12.6), (3.4, -31.0, 5.0), .64), "LowerRight": ((-.8, -15.6, 20.2), (-5.4, -21.5, 11.0), (-4.4, -27.4, 7.4), .58)}
 LANCE_BONES = 6
 
 
