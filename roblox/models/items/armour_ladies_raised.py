@@ -170,7 +170,7 @@ def _frost(ferns, mirror=True, x=None, y=None, keep=0.03):
 def coldiron_helm():
     turn = lambda c: R.heading(c) / 57.3 * 0.72
     cap = R.frosted([((0.0, 0.42), (0.0, 0.92), 0.42), ((0.75, 0.42), (0.55, 0.88), 0.50), ((1.50, 0.34), (1.45, 0.86), 0.50)], x=turn)
-    return dressed(L.coldiron_helm(), {"Cap": cap, "Brim": pelt(5)})
+    return dressed(L.coldiron_helm(), {"Cap": _cleft(0.2, "b", cap), "Brim": pelt(5)})
 
 
 def coldiron_torso():
@@ -223,7 +223,7 @@ def _drop_line(count, shift):
         w = c.width / count
         d = np.minimum((0.5 - np.abs(q)) * w, c.eb)
         low = smooth(c.height * 0.95, c.height * 0.70, c.y)
-        curl = np.minimum(spiral(np.abs(q) * w, c.y, 0.045, c.height * 0.42, 0.040, 1.6, 1), np.where(np.abs(c.y - c.height * 0.28) < 0.06, np.abs(q) * w, 9.0))
+        curl = np.minimum(spiral(np.abs(q) * w, c.y, 0.064, c.height * 0.40, 0.056, 1.7, 1), np.where(np.abs(c.y - c.height * 0.24) < 0.09, np.abs(q) * w, 9.0))
         c.orn = np.maximum(ink(np.abs(d - 0.060), 0.011), ink(curl, 0.010)) * low
         return -0.010 * c.orn
     return relief, painted(R.CR_INK)
@@ -282,6 +282,17 @@ def _sky(marks, centre=None):
     if centre is None:
         return lambda c: R.sky(c, c.x, c.y, marks), STARS
     return lambda c: R.sky(c, around(c, centre), c.P[..., 2], marks), STARS
+
+
+def silver_helm():
+    def crown(c):  # one large star sewn on the crown and a ring of small ones, one in every gore
+        x, y = c.P[..., 0], c.P[..., 1] - 0.08
+        far, turn = np.hypot(x, y), np.arctan2(y, x) / (2 * np.pi) * 6
+        a = (turn % 1 - 0.5) / 6 * 2 * np.pi
+        px, py = far * np.cos(a), far * np.sin(a)
+        c.orn = np.maximum.reduce([R.star(x, y, 0.200), R.star(px - 0.38, py, 0.085), smooth(0.020, 0.012, np.hypot(px - 0.50, np.abs(py) - 0.14))]) * (c.P[..., 2] > 0.62)
+        return 0.006 * c.orn
+    return dressed(Q.silver_helm(), {"Cap": (crown, painted(Q.SI))})
 
 
 def silver_torso():
@@ -454,7 +465,7 @@ BUILDERS = {
     "IronLady": _set(L, "IronLady", Helm=iron_helm, Torso=iron_torso, Pauldron=iron_pauldron, Bracer=iron_bracer, Glove=iron_glove, Greave=iron_greave),
     "ColdIronLady": _set(L, "ColdIronLady", Helm=coldiron_helm, Torso=coldiron_torso, Pauldron=coldiron_pauldron, Bracer=coldiron_bracer, Cuisse=coldiron_cuisse, Greave=coldiron_greave),
     "CrimsonSteelLady": _set(L, "CrimsonSteelLady", Torso=crimson_torso, **L.Y.two_sided(crimson_cape, crimson_pauldron), Bracer=crimson_bracer, Cuisse=crimson_cuisse, Greave=crimson_greave),
-    "SilverLady": _set(Q, "SilverLady", Torso=silver_torso, **L.Y.two_sided(silver_shoulder, lambda: silver_shoulder(False)), Bracer=silver_bracer, Cuisse=silver_cuisse, Greave=silver_greave),
+    "SilverLady": _set(Q, "SilverLady", Helm=silver_helm, Torso=silver_torso, **L.Y.two_sided(silver_shoulder, lambda: silver_shoulder(False)), Bracer=silver_bracer, Cuisse=silver_cuisse, Greave=silver_greave),
     "GoldLady": _set(Q, "GoldLady", Helm=gold_helm, Torso=gold_torso, Pauldron=gold_pauldron, Bracer=gold_bracer, Cuisse=gold_cuisse, Greave=gold_greave),
     "PlatinumLady": _set(Q, "PlatinumLady", Torso=platinum_torso, Pauldron=platinum_shoulder, Bracer=platinum_bracer, Cuisse=platinum_cuisse, Greave=platinum_greave),
     "ObsidianLady": {piece: _glass(build) for piece, build in Q.BUILDERS["ObsidianLady"].items()} | dict(Torso=obsidian_torso),

@@ -48,6 +48,8 @@ def block(name, rows, tone, cut=0.13, fx=(), sy=(), span=None, foot=None, at=0.0
     pairs = [k for x in fx for k in (x - 0.003, x + 0.003)]
     rings = [outline(a, f, b, min(cut, 0.45 * min(a, f, b)), pairs if a > max(pairs, default=0) + cut else [a * 0.3 * k / max(pairs) for k in pairs], sy) for _, a, f, b in rows]
     grid = np.stack([np.concatenate([ring, np.full((len(ring), 1), z)], 1) for ring, (z, *_) in zip(rings, rows)], 1)  # stations round, rows up, xyz
+    if rows[-1][1] < 0.01:  # a lid that closes in its middle: the mottling would run round it like the rings of a tree
+        tone = replace(tone, mottle=0.0)
     if foot:
         grid[:, 0, 2] += [foot(x, y) for x, y in grid[:, 0, :2]]
     if span:
@@ -195,8 +197,8 @@ def cuisse():
     parts.append(block("Step0", [(0.16, 0.505, 0.600, 0.585), (0.48, 0.500, 0.570, 0.560), (0.54, 0.47, 0.50, 0.50)], AD, cut=0.12, at=0.015, thick=0.05, relief=lambda c: C.ground(c, 0.035, 0.016, "b")))
     parts.append(block("Step1", [(-0.10, 0.515, 0.690, 0.640), (0.20, 0.512, 0.675, 0.630), (0.245, 0.47, 0.60, 0.57)], KEY, cut=0.14, at=0.022, thick=0.05, relief=lambda c: C.ground(c, 0.035, 0.016, "b")))
     # over the knee: open behind, where the calf comes up
-    knee = [(-0.72, 0.655, 0.800, 0.30), (-0.68, 0.675, 0.825, 0.32), (-0.13, 0.665, 0.800, 0.32), (-0.075, 0.60, 0.73, 0.27), (-0.071, 0.50, 0.52, 0.10)]
-    parts.append(block("Step2", knee, AD, cut=0.17, span=(-42, 150), at=0.175, thick=0.07, back=True, rims="blr", **band(-0.42, 0.21, 0.34)))
+    knee = [(-0.72, 0.600, 0.735, 0.30), (-0.68, 0.618, 0.757, 0.32), (-0.13, 0.612, 0.742, 0.32), (-0.075, 0.56, 0.69, 0.27), (-0.071, 0.50, 0.52, 0.10)]
+    parts.append(block("Step2", knee, AD, cut=0.17, span=(-42, 150), at=0.125, thick=0.07, back=True, rims="blr", **band(-0.42, 0.21, 0.34)))
     return parts + small([C.key("Key", 0.13, 0.20, 0.045)], (0.10, -0.700, 0.05))
 
 

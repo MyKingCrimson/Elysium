@@ -120,12 +120,12 @@ def copper_arm():
 
 def copper_bracer():
     """A drawn bar of copper wound round the forearm, both ends turned into coils."""
-    path = []
-    for k in np.linspace(0, 1, 40):
-        a, r = math.radians(90) + 3 * 2 * math.pi * k, 0.535
-        q = (abs(math.sin(a)) ** 7 + abs(math.cos(a)) ** 7) ** (-1 / 7) * r
+    path = []  # two points at every corner of the arm, so the bar lies on the sleeve all the way round
+    turns = [90 + 360 * n + q for n in range(3) for q in (0, 39, 51, 90, 129, 141, 180, 219, 231, 270, 309, 321)] + [90 + 360 * 3]
+    for k, a in zip(np.linspace(0, 1, len(turns)), np.radians(turns)):
+        q = (abs(math.sin(a)) ** 14 + abs(math.cos(a)) ** 14) ** (-1 / 14) * 0.545
         path.append((q * math.sin(a), -q * math.cos(a), -0.34 + 0.56 * k))
-    return [*Y.under(A.TAN, layers=thread(OCHRE)), Y.drum(A.ELBOW, OCHRE), roll("Wound", path, lambda u: 0.058 - 0.012 * np.abs(2 * np.asarray(u) - 1), CU, us=40, sides=6, relief=lambda c: 0.3 * A.beaten(c, 3)),
+    return [*Y.under(A.TAN, layers=thread(OCHRE)), Y.drum(A.ELBOW, OCHRE), roll("Wound", path, lambda u: 0.058 - 0.012 * np.abs(2 * np.asarray(u) - 1), CU, us=37, sides=6, relief=lambda c: 0.3 * A.beaten(c, 3)),
             small_coil("Low", (0.555, 0, -0.34), (1, 0, 0), 0.125), small_coil("High", (0.560, 0, 0.24), (1, 0, 0), 0.125)]
 
 

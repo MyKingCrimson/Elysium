@@ -181,9 +181,10 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = ink * (0.72 + 0.34 * hair)
     elif p.look == "piped":
         ink = np.maximum(band(edge, 0.045, 0.026), 0.8 * band(edge, 0.115, 0.008))
-        drop = lambda cx, cy, s: np.hypot((x - cx) / (0.42 + 0.5 * np.clip((y - cy) / s + 0.5, 0, 1)), y - cy) - s * 0.42
-        for cx in np.arange(-0.6, 0.61, 0.24):
-            ink = np.maximum(ink, 0.9 * np.clip(-drop(cx, long - 0.24, 0.16) / 0.008, 0, 1) * (np.abs(cx) < wide / 2 - 0.16))
+        # a curling wave over the hem, one line without breaks: loose red drops on dark cloth would read as blood
+        turn = x / 0.24 * 2 * np.pi
+        wave = np.abs(foot - 0.20 - 0.030 * np.sin(turn)) / np.sqrt(1 + (0.030 * 2 * np.pi / 0.24 * np.cos(turn)) ** 2)
+        ink = np.maximum(ink, 0.9 * np.clip((0.011 - wave) / 0.006, 0, 1) * (np.abs(x) < wide / 2 - 0.13))
     elif p.look == "stars":
         ink = np.maximum(band(edge, 0.035, 0.014), 0.7 * band(edge, 0.080, 0.006))
         set_ = []  # stars that keep their distance: many small ones, a few large, thicker toward the hem
