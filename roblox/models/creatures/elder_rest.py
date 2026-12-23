@@ -417,7 +417,7 @@ def skeleton() -> dict:
 
 
 # ---- shelling up
-SHELL_TIMES = {"feelers": (0, .5), "draw_in": (.12, .62), "together": (.12, .55), "slide": (.38, .92), "ridge": (.10, .86)}
+SHELL_TIMES = {"feelers": (0, .5), "draw_in": (.12, .62), "together": (.12, .55), "slide": (.38, .92), "ridge": (.10, .48), "ridge_up": (.46, .84)}  # the ridge first lies down on the lids; the closing shell then lifts it into its seam
 
 
 def _turn(axis, a):
@@ -501,17 +501,24 @@ def shelling(t) -> dict:
                 late = float(smooth_step(0, 1, np.clip(q["slide"] * 1.25 - .25 * abs(j - 2.5) / 2.5, 0, 1)))  # the middle rings lead
                 up = math.radians((shut(k) - folded(k, j, s)) * late)
                 out[name] = _turn((0, -s, 0), up), middle + np.array((0, rest[name][1], 0))
-    over = _ridge_when_shut()
-    share = [(k + .5) / RIDGE_BONES for k in range(RIDGE_BONES)]
+    lines = RIDGE_LINE, _ridge_on_lids(), _ridge_when_shut()
     for k in range(RIDGE_BONES):
-        i, i_ = int(round(share[k] * (len(RIDGE_LINE) - 1))), int(round(share[k] * (len(over) - 1)))
-        d, d_ = RIDGE_LINE[min(i + 9, len(RIDGE_LINE) - 1)] - RIDGE_LINE[max(i - 9, 0)], over[min(i_ + 9, len(over) - 1)] - over[max(i_ - 9, 0)]
-        full = _turn_between(d, d_)
-        w = q["ridge"]
-        a = math.acos(np.clip((np.trace(full) - 1) / 2, -1, 1))
-        axis = np.array((full[2, 1] - full[1, 2], full[0, 2] - full[2, 0], full[1, 0] - full[0, 1]))
-        out[f"Ridge{k + 1}"] = _turn(axis, a * w) if a > 1e-6 else np.eye(3), RIDGE_LINE[i] * (1 - w) + over[i_] * w
+        at = [int(round((k + .5) / RIDGE_BONES * (len(line) - 1))) for line in lines]
+        ways = [line[min(i + 9, len(line) - 1)] - line[max(i - 9, 0)] for line, i in zip(lines, at)]
+        ways = [w / np.linalg.norm(w) for w in ways]
+        down, up = q["ridge"], q["ridge_up"]
+        place, way = ((x[0] * (1 - down) + x[1] * down) * (1 - up) + x[2] * up for x in ([line[i] for line, i in zip(lines, at)], ways))
+        out[f"Ridge{k + 1}"] = _turn_between(ways[0], way), place
     return out
+
+
+@functools.lru_cache(None)
+def _ridge_on_lids():
+    """Over the lids, between their pairs, and down the drawn-in body to the floor."""
+    line = smooth_path([np.array((0, y, z)) for y, z in ((-21.2, -.2), (-20.8, 4), (-19.2, 9.0), (-15.6, 14.0), (-10, 18.4), (-4, 20.8), (0, 21.3), (4, 20.8), (10, 18.4), (15.6, 14.0), (19.2, 9.0), (20.8, 4), (21.2, -.2))], 12)
+    run = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(line, axis=0), axis=1))])
+    even = np.linspace(0, run[-1], 500)
+    return np.stack([np.interp(even, run, line[:, c]) for c in range(3)], 1)
 
 
 @functools.lru_cache(None)
@@ -520,8 +527,8 @@ def _ridge_when_shut():
     y = np.linspace(-DOME_LONG, DOME_LONG, 600)
     u = np.linspace(0, 1, 200)
     high = np.max([np.interp(y, *_ring_line(j, u)[:2], left=0, right=0) for j in range(RINGS)], 0)
-    wide = np.hanning(121) / np.hanning(121).sum()
-    even = np.convolve(np.pad(high, 60, "edge"), wide, "valid") - RIDGE_SUNK
+    wide = np.hanning(241) / np.hanning(241).sum()  # wider than a ring, so the steps leave no dip
+    even = np.convolve(np.pad(high, 120, "edge"), wide, "valid") - RIDGE_SUNK
     keep = slice(40, -40, 8)
     ends = np.array((0, -DOME_LONG - 1.1, -.2)), np.array((0, -DOME_LONG - .9, 3.2)), np.array((0, DOME_LONG + .9, 3.2)), np.array((0, DOME_LONG + 1.1, -.2))
     line = smooth_path([*ends[:2], *np.stack([0 * y, y, np.minimum(even, high + .3)], 1)[keep], *ends[2:]], 8)
