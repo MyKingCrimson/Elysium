@@ -27,7 +27,7 @@ def inside(body):
 
 
 def shown(body, fold, points):
-    flat = points.reshape(-1, 3)
+    flat = np.concatenate([points.reshape(-1, 3), points[0].mean(0)[None], points[-1].mean(0)[None]])  # with the middles of both ends, as Looker does
     tree = BVHTree.FromPolygons(flat.tolist(), body.looker.faces.tolist())
     middle, far = (flat.max(0) + flat.min(0)) / 2, np.linalg.norm(flat.max(0) - flat.min(0)) / 2
     grid, worst = np.linspace(-far, far, ACROSS), (0, None, [])
