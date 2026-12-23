@@ -40,6 +40,7 @@ GROWTH = .79  # of every stretch of the lash from the third joint on
 PLATES = 12
 SHEATH = (.355, .972)  # shares of the arm between which the plates lie
 SHEATH_FULL = .385  # from here the plates stand out all the way
+LIP = (.903, .972)  # and between which the last one closes in on the stinger
 HIDDEN = (.77, .40)  # half width and half thickness of the plates inside the arm, in radii of the arm
 OUT = (.95, .46)  # how far they come out, sideways and up
 THORNS, THORN_OUT = 7, .66
@@ -249,13 +250,32 @@ def _sheath_weights(arm, s, c, si):
         for sector, q in parts.items():
             out[f"Sheath{sector}{k}"] = w * q * (stand if k == 3 else 1)
     out[f"Arm{arm.side}3"] = 1 - sum(out.values())
+    round_ = smooth_step(*LIP, s)  # its end closes in on the stinger and leaves with it
+    for sector in SECTORS:
+        w = out[f"Sheath{sector}7"]
+        out[f"Tip{ {'Back': 'Under', 'Belly': 'Over'}.get(sector, sector) }1"] = w * round_
+        out[f"Sheath{sector}7"] = w * (1 - round_)
     return out
+
+
+def _plate_rows():
+    """Where the light mesh has its rows, counted in plates."""
+    return np.concatenate([[k + .03, k + .50, k + .90] for k in range(PLATES - 1)] + [[PLATES + q for q in (-.97, -.60, -.36, -.18, -.06, 0)]])
+
+
+def _on_stinger(arm, v):
+    """The places v brought onto the stinger, a little under its surface, so that no edge stands off from it."""
+    us = np.linspace(0, .6, 121)
+    middles = np.array([_head_spot(arm, u)[0] for u in us])
+    near = np.linalg.norm(v[:, None] - middles, axis=2).argmin(1)
+    out = v - middles[near]
+    return middles[near] + out / np.linalg.norm(out, axis=1)[:, None] * (_head_radius(us[near]) * .93)[:, None]
 
 
 def _draw_sheath(m, fine, arm):
     line, long = _plate_line(arm)
     cols = 72 if fine else 12
-    qs = np.linspace(0, PLATES, 560) if fine else np.concatenate([[k + .03, k + .50, k + .90] for k in range(PLATES)] + [[PLATES]])
+    qs = np.linspace(0, PLATES, 560) if fine else _plate_rows()
     s = line(qs / PLATES)
     p, r, a, b = _frames(arm.limb, s)
     an = 2 * math.pi * np.arange(cols) / cols
@@ -263,9 +283,11 @@ def _draw_sheath(m, fine, arm):
     f = qs % 1
     f[-1] = 1
     saw = np.where(f < .90, (f / .90) ** 1.3, (1 - f) / .10)  # every plate rises towards its lower edge and drops onto the next one
-    shut = smooth_step(1, .985, qs / PLATES) * .35 + .65  # its last edge draws in over the head
+    saw = np.where(qs > PLATES - 1, np.minimum(f / .9, 1) ** 1.3, saw)
+    shut = 1 - .72 * np.clip(qs - PLATES + 1, 0, 1) ** 2  # the last one rounds off over the stinger
+    close = smooth_step(PLATES - .7, PLATES, qs)
     points, colours = np.zeros((len(s), cols, 3)), np.zeros((len(s), cols, 3))
-    ways = _sector_frames(arm)
+    ways, lip = _sector_frames(arm), {name: way for name, way in _slid(_head_ways(arm)).items() if name.startswith("Tip") and name.endswith("1")}
     for j in range(cols):
         w = _sheath_weights(arm, s, np.full(len(s), c[j]), np.full(len(s), si[j]))
         x, y = HIDDEN[0] * r * (1 + .14 * (saw - .6)) * shut * c[j], HIDDEN[1] * r * (1 + .18 * (saw - .6)) * shut * si[j]
@@ -273,6 +295,9 @@ def _draw_sheath(m, fine, arm):
         for k, (_, way) in ways.items():
             for sector, far in way.items():
                 v = v + w[f"Sheath{sector}{k}"][:, None] * far
+        for name, far in lip.items():
+            v = v + w[name][:, None] * far
+        v = v + (_on_stinger(arm, v) - v) * close[:, None]
         dark = float(max(abs(c[j]) ** 3, smooth_step(.25, -.15, si[j])))
         g = .10 + .52 * saw + .12 * clouds(v, 3, 4) + .22 * smooth_step(.80, .90, f) * (f < .97)
         points[:, j] = v
@@ -285,7 +310,7 @@ def _draw_sheath(m, fine, arm):
 def _weigh_sheath(v, arm):
     cols = 12
     line, _ = _plate_line(arm)
-    qs = np.concatenate([[k + .03, k + .50, k + .90] for k in range(PLATES)] + [[PLATES]])
+    qs = _plate_rows()
     an = 2 * math.pi * np.arange(cols) / cols
     s = np.append(np.repeat(line(qs / PLATES), cols), SHEATH[1])
     w = _sheath_weights(arm, s, np.append(np.tile(np.cos(an), len(qs)), 1), np.append(np.tile(np.sin(an), len(qs)), 0))
@@ -392,6 +417,10 @@ def _weigh_head(v, arm):
     return out
 
 
+def _slid(ways):
+    return {name: places[-1] - places[0] for name, (places, _) in ways.items()}
+
+
 def _turn(station):
     """When the plates there come out: one after another down the arm, so it darkens from the shoulder to the tip."""
     start = .10 + .13 * (station - 3)
@@ -426,7 +455,7 @@ def bones(arm) -> dict:
 
 def tuck(arm) -> dict:
     """{bone: how far it has gone in the fight}, while the arm itself has not grown."""
-    return {name: places[-1] - places[0] for name, (places, _) in _ways(arm).items()}
+    return _slid(_ways(arm))
 
 
 def moves(arm) -> dict:

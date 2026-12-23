@@ -73,6 +73,7 @@ HOLLOW = ("#0f1213", "#8d867b")  # inside the hood, darker the deeper
 ARM = ("#6d7174", "#cfc8bc")
 PAD = ("#8f8c86", "#cdc6ba")
 BONE = ("#8f8d87", "#e4dfd3")
+FOOT, FOOT_FROM = ("#1b1f22", "#4c5358"), .925  # the points of the legs, and the share of the leg where they begin
 ROUGH = {"shell": .45, "pearl": .4, "flesh": .8, "leg": .5, "arm": .76}
 
 
@@ -159,8 +160,9 @@ def _bony(limb, soft=0):
         middle = limb.axis(s)[0]
         step = (s * limb.length * 1.5) % 1
         g = .32 + .52 * step ** .7 + .17 * clouds(v, 1.3, 7)
+        foot = float(smooth_step(FOOT_FROM, 1, s)) if soft else 0  # legs end in a blunt, dark point
         skin = 1 - float(smooth_step(soft * .3, soft, s)) if soft else 0
-        return middle + (v - middle) * (.98 + .035 * step), mix(BONE, g) * (1 - skin) + mix(FLESH, .45 + .2 * math.sin(s * 260)) * skin, ROUGH["leg"] * (1 - skin) + ROUGH["flesh"] * skin
+        return middle + (v - middle) * (.98 + .035 * step) * (1 - .78 * foot), (mix(BONE, g) * (1 - foot) + mix(FOOT, .25 + .5 * step) * foot) * (1 - skin) + mix(FLESH, .45 + .2 * math.sin(s * 260)) * skin, ROUGH["leg"] * (1 - skin) + ROUGH["flesh"] * skin
     return point
 
 
@@ -467,7 +469,7 @@ def parts() -> list[dict]:
         fine_rows, fine_segs = rows[0], segs[0]
 
         def draw(m, fine, shape=limb):
-            tube(m, _bony(shape, soft), shape.radius, shape.axis, 0, 1, fine_rows, fine_segs if fine else segs[1], limb.length, girth, False, True, stops=None if fine else limb.rows(rows[1]))
+            tube(m, _bony(shape, soft), shape.radius, shape.axis, 0, 1, fine_rows, fine_segs if fine else segs[1], limb.length, girth, False, True, stops=None if fine else sorted([*limb.rows(rows[1]), *((.945, .968, .986) if soft else ())]))
         add(name, mesh, draw, weigh, share, functools.partial(draw, shape=limb.straight()))  # baked straight, so no ray meets the next bend
 
     add("Skin", "Body", SKIN.draw, lambda v: SKIN.weigh(skin_weights))
