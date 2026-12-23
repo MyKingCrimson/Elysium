@@ -238,6 +238,8 @@ handlers.SpawnCreature = function(player, id, fights)
 		model:Destroy()
 		return { ok = false, msg = "It could not be put together: " .. tostring(err) }
 	end
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then hum.DisplayName = listed.name end -- SpawnDummy names it after its weapon
 	if not armed then -- SpawnDummy hands out a random weapon; a host's hands are empty
 		for _, n in ipairs({ "EquippedWeapon", "OffHandWeapon" }) do
 			local held = model:FindFirstChild(n)

@@ -1,7 +1,7 @@
 """Bends a creature as far as its movements may go and proves that no plate shows through another.
 
 Purpose: the check behind "plates never clip". Dependencies: bpy, numpy, the creature's builder, seen_through.py.
-Usage: python test_plates.py [field_keeper | stooper | stooper.BROW_PLATES ...]   200 random poses inside the limits in its BENDS
+Usage: python test_plates.py [field_keeper | stooper | stooper.BROW_PLATES | cradle | cradle.CURL_PLATES ...]   200 random poses inside the limits in its BENDS (about BEND_AXIS)
 Prints the share of what a viewer sees that lies the wrong way round; more than LIMIT fails.
 """
 from __future__ import annotations
@@ -63,7 +63,7 @@ class Body:
 def random_pose(body: Body, seed: int) -> dict:
     """Any mix of what the movements may do at once; neighbouring plates open alike."""
     rs = np.random.RandomState(seed)
-    local = {name: (turn((-1, 0, 0), rs.uniform(*limit)), np.zeros(3)) for name, limit in creature.BENDS.items()}
+    local = {name: (turn(getattr(creature, "BEND_AXIS", (-1, 0, 0)), rs.uniform(*limit)), np.zeros(3)) for name, limit in creature.BENDS.items()}
     phase, amount = rs.rand() * 6.28, rs.rand()
     for i, a, b in creature.SKIN.plates:
         if i < creature.STIFF_ROWS:

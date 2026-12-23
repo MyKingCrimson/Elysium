@@ -13,6 +13,7 @@ from __future__ import annotations
 import functools
 import math
 import sys
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -72,21 +73,15 @@ BONE = ("#8f8d87", "#e4dfd3")
 ROUGH = {"shell": .45, "pearl": .4, "flesh": .8, "leg": .5, "arm": .76}
 
 
-def _shell(pale):
-    pair = [tuple(rgb(d) * (1 - pale) + rgb(p) * pale) for d, p in zip(SHELL_DARK, SHELL_PALE)]
-    lo, hi = np.array(pair[0]), np.array(pair[1])
-    return lambda v, g: (lo + (hi - lo) * min(1, max(0, g + .1 * clouds(v, .9, 3))), ROUGH["shell"])
+def shell_tone(pale):
+    """pale = 0 (slate) to 1 (bone). Returns (points, shade) -> colour."""
+    lo, hi = (rgb(d) * (1 - pale) + rgb(p) * pale for d, p in zip(SHELL_DARK, SHELL_PALE))
+    return lambda points, shade: lo + (hi - lo) * np.clip(shade + .1 * clouds(points, .9, 3), 0, 1)[:, None]
 
 
 def _back_shell(row, points, shade):
     """Pale at the tail, darker towards the head."""
-    pale = .95 - .8 * row / ROWS
-    lo, hi = (rgb(d) * (1 - pale) + rgb(p) * pale for d, p in zip(SHELL_DARK, SHELL_PALE))
-    return lo + (hi - lo) * np.clip(shade + .1 * clouds(points, .9, 3), 0, 1)[:, None]
-
-
-def _pearl(v, g):
-    return mix(PEARL, .25 + .6 * g), ROUGH["pearl"]
+    return shell_tone(.95 - .8 * row / ROWS)(points, shade)
 
 
 SPINE_PATH, NECK_PATH = Course(SPINE), Course(NECK, 60)
@@ -186,12 +181,32 @@ def _brow_skin(u, an):
     """What lies under the plates of the head; the folds cover all of it."""
     p, n, _, si = BROW.frame(u)
     wide, high = _nose(2 * u - 1)
-    return p + si * (wide * .86 * np.cos(an))[..., None] + n * (high * .25 * np.sin(an) + .02)[..., None], mix(FLESH, .4 + 0 * u)
+    return p + si * (wide * (.86 - .34 * smooth_step(.45, .12, u)) * np.cos(an))[..., None] + n * (high * .25 * np.sin(an) + .02)[..., None], mix(FLESH, .4 + 0 * u)
 
 
 BROW = TiledBody(np.array([HEAD_MIDDLE + _tilted(np.array((0, y * HEAD_SIZE[1] * .985, 0))) for y in np.linspace(-1, 1, 200)]), lambda u: _nose(2 * u - 1)[0], lambda u: _nose(2 * u - 1)[1] * 1.03 + .05, _brow_skin,
                  KEEL_ROWS, lambda i: [(-1, .02), (.02, 1)], spread=.05, brim=lambda u, x: 1.02 + 0 * x, swell=lambda u: 1 + 0 * u, bulk=.62, wear=1.5, calm=.2, seed=5, right=(-1, 0, 0),
                  shell=lambda row, points, shade: _back_shell(ROWS - .5 * (KEEL_ROWS - row), points, shade), pearl=PEARL, flesh=FLESH)
+
+
+def worn_brow(place, size, right, shell) -> TiledBody:
+    """The plates of this head for a bigger creature that wears it. place = moves points there, size = how much bigger, shell = (row, points, shade) -> colour."""
+    def skin(u, an):
+        q, c = BROW.belly(u, an)
+        return place(q), c
+    return replace(BROW, spine=place(BROW.spine), width=lambda u: size * BROW.width(u), depth=lambda u: size * BROW.depth(u), belly=skin, bulk=BROW.bulk * size, right=right, shell=shell, plates=[])
+
+
+def worn_bones(brow, place) -> dict:
+    """{bone: (point, parent)} below "Head" for such a head."""
+    bones = {keel_name(i, a, b): (brow.root(i, (a + b) / 2), "Head") for i, a, b in brow.plates if i}
+    return bones | {f"Knead{r + 1}{'ABCDEF'[c]}": (place(mantle(u, 2 * math.pi * c / KNEAD_COLUMNS)[0]), "Head") for r, u in enumerate(KNEAD_ROWS) for c in range(KNEAD_COLUMNS)}
+
+
+def add_worn_head(add, mesh, brow, place, size):
+    """Its two parts, for a parts() with add(name, mesh, draw, weigh)."""
+    add("Brow", mesh, brow.draw, lambda v: brow.weigh(lambda *q: brow.weights(*q, [("Head", 0)], .05, keel_name, lambda *_: "Head", 1, {}, 1.0)))
+    add("Mantle", mesh, functools.partial(draw_mantle, place=place, size=size, triangles=2600), functools.partial(weigh_mantle, place=place))
 
 
 def keel_name(i, a, b):
@@ -278,9 +293,8 @@ def weigh_mantle(v, place=lambda v: v):
 
 
 # ---- the flat feelers
-def _brow(side):
-    """Middle of an outer sleeper's bowed head, the way up out of the crown, and the head's own axes."""
-    x, y, turn, bow = SLEEPERS[side]
+def brow_at(x, y, turn, bow):
+    """Middle of a sleeper's bowed head, the way up out of the crown, and the head's own axes."""
     a, b = math.radians(turn), math.radians(bow)
     fwd = np.array((math.sin(a), -math.cos(a), 0))
     up = np.array((0, 0, 1.0)) * math.cos(b) + fwd * math.sin(b)
@@ -290,10 +304,18 @@ def _brow(side):
     return np.array((x, y, 4.48)) + fwd * .3 * math.sin(b), crown, (right, np.cross(up, right), up)
 
 
+def _brow(side):
+    return brow_at(*SLEEPERS[side])
+
+
 def pad(side):
+    return pad_at(*SLEEPERS[side], 4 if side == "Right" else 5)
+
+
+def pad_at(x, y, turn, bow, seed):
     """A thin broad skin stretched over the crown and the brow; in the middle it rises into the feeler, so there is no seam."""
-    centre, crown, box = _brow(side)
-    ph = np.random.RandomState(4 if side == "Right" else 5).rand(4) * 6.28
+    centre, crown, box = brow_at(x, y, turn, bow)
+    ph = np.random.RandomState(seed).rand(4) * 6.28
     s_ = np.cross(crown, X)
     s_ /= np.linalg.norm(s_)
     t_ = np.cross(crown, s_)
@@ -380,7 +402,7 @@ def _swells():
     for k, u in enumerate(SWELLS_NECK):
         p, n, d, si = NECK_PATH.frame(u)
         for side, way in (("Left", si), ("Right", -si), ("Under", n), ("Upper", -n)):
-            out.append((f"Swell{k + 1}{side}", p + way * .5, way, f"Neck{int(np.clip(np.searchsorted(stops, u), 1, NECK_BONES))}", (p, d, .55, .5)))
+            out.append((f"Swell{k + 1}{side}", p + way * .5, way, f"Neck{int(np.clip(np.searchsorted(stops, u), 1, NECK_BONES))}", (p, d, .75, .5)))
     for name, (spot, way, middle, d) in swell_spots().items():
         out.append((name, spot, way, _segment(SPINE_PATH.share([middle])[0]), (middle, d, 1.0, 1.0)))
     return out
@@ -408,7 +430,7 @@ def _bulging(weights, points, names):
         far = np.linalg.norm(out, axis=1) + 1e-6
         pushes[name] = np.exp(-(v @ along / long) ** 2) * np.clip(out @ way / far, 0, 1) ** .8
     spread = np.array(list(pushes.values()))
-    spread = np.where(np.argsort(np.argsort(-spread, axis=0), axis=0) < 2, spread, 0)
+    spread = np.maximum(0, spread - np.sort(spread, axis=0)[-3])  # the third strongest fades out evenly, so no point jumps beside its neighbour
     if names[0] == "Swell1":
         spread *= smooth_step(.97, .80, NECK_PATH.share(points))  # the last pleats stay on the head
     spread[spread < .03] = 0

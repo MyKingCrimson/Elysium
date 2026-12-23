@@ -159,12 +159,13 @@ def slab(m: Mesh, surface, na, nb, thick, size, at=0.0, outward=None, paint=None
 
 
 def tube(m: Mesh, point, radius, axis, s0, s1, rows, segs, length, girth, dome0=True, dome1=True, at=0.0, flip=False, stops=None):
-    """A limb piece from s0 to s1 with rounded ends that sit inside its neighbours, so a bent joint shows no gap."""
+    """A limb piece from s0 to s1 with rounded ends that sit inside its neighbours, so a bent joint shows no gap.
+    dome1 may also be rings (share of the radius, how far out) that close its end in another shape; a cup goes back in."""
     stops = [(s, 1.0, 0.0) for s in (np.linspace(s0, s1, rows) if stops is None else stops)]
     if dome0:
         stops.insert(0, (s0, .72, -.45))
-    if dome1:
-        stops.append((s1, .72, .45))
+    cup = dome1 if isinstance(dome1, tuple) else ((.72, .45),) if dome1 else ()
+    stops += [(s1, *ring) for ring in cup]
 
     def at_(i, j):
         s, k, push = stops[i]
@@ -173,7 +174,7 @@ def tube(m: Mesh, point, radius, axis, s0, s1, rows, segs, length, girth, dome0=
         return mid[0] + (np.asarray(p) - mid[0]) * k + mid[1] * push * radius(s), c, r
 
     g = m.grid(len(stops), segs, at_, (at, 0, at + length, girth), closed=True, flip=flip)
-    for i, push in ((0, -.7 if dome0 else 0), (len(stops) - 1, .7 if dome1 else 0)):
+    for i, push in ((0, -.7 if dome0 else 0), (len(stops) - 1, cup[-1][1] if isinstance(dome1, tuple) else .7 if dome1 else 0)):
         s = stops[i][0]
         ring = [g(i, j) for j in range(segs)]
         ring = ring[::-1] if (i == 0) != flip else ring
@@ -685,11 +686,12 @@ def _as_one(bpy, objects, names, share):
 
 
 def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root, map_size: dict, cage_of, sharp, more: dict, along: dict | None = None,
-                  lighter: dict | None = None, halves: tuple = ()) -> dict:
+                  lighter: dict | None = None, halves: tuple = (), bare: dict | None = None) -> dict:
     """Bakes the parts and joins them into one skinned mesh for each value of their "mesh", all on one skeleton that rests unrotated around root.
     map_size = {mesh: pixels}. along = {bone: from its joint to its far end}, for whoever aims it. lighter = {"Mid": .4}: the same body with that
     share of its triangles for further away, in <name>_<mesh>Mid.fbx.
-    halves = names of meshes that are pieces of one skin: the light runs on over the cut, and it stays closed further away. Writes <name>_<mesh>.fbx, <name>.json (with `more` in it), <name>.blend and the texture sheets."""
+    halves = names of meshes that are pieces of one skin: the light runs on over the cut, and it stays closed further away.
+    bare = {mesh: (Mesh, weights)} that need no bake; its sheet is drawn elsewhere. Writes <name>_<mesh>.fbx, <name>.json (with `more` in it), <name>.blend and the texture sheets."""
     import bpy
 
     folder.mkdir(parents=True, exist_ok=True)
@@ -715,13 +717,15 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
 
     turn = roblox_axes
     listing, home, finished, carried = {}, {}, [], {}
-    for mesh in meshes:
+    bare = {m: {"name": m, "mesh": m, "low": low, "share": None, "weights": w} for m, (low, w) in (bare or {}).items()}
+    for mesh in [*meshes, *bare]:
         stem = f"{name}_{mesh}"
-        mat = _material(bpy, folder, stem)
+        mat = bpy.data.materials.new(stem) if mesh in bare else _material(bpy, folder, stem)
         objects = []
-        for p in (p for p in pieces if p["mesh"] == mesh):
+        for p in [p for p in pieces if p["mesh"] == mesh] or [bare[mesh]]:
             ob = make_object(bpy, p["name"], p["low"], -root)
-            ob.data.uv_layers[0].data.foreach_set("uv", sheets[p["share"] or p["name"]])
+            if mesh not in bare:
+                ob.data.uv_layers[0].data.foreach_set("uv", sheets[p["share"] or p["name"]])
             ob.data.set_sharp_from_angle(angle=math.radians(sharp(p["name"])))
             for extra in ("tone", "rough"):
                 ob.data.attributes.remove(ob.data.attributes[extra])
@@ -769,7 +773,7 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
             bpy.data.objects.remove(ob)
     data = {"about": "Studs, Roblox axes, measured from the HumanoidRootPart of the sleeper it sits on (forward = -Z, unrotated at rest). pivot = joint, centre = middle of the skin a bone carries. Every bone rests unrotated; `in` = the meshes that have it: "
                      "a bone that is in more than one gets the same Transform in each.",
-            **more, "triangles": sum(listing[m]["triangles"] for m in meshes), "meshes": listing,
+            **more, "triangles": sum(listing[m]["triangles"] for m in [*meshes, *bare]), "meshes": listing,
             "parts": {bone: {"parent": bones[bone][1], "pivot": turn(bones[bone][0] - root),
                              "centre": turn((carried[bone][:3] / carried[bone][3] if bone in carried else bones[bone][0]) - root), "in": [f"{name}_{m}" for m in dict.fromkeys(home[bone])],
                              **({"along": turn(along[bone])} if along and bone in along else {})} for bone in order if bone in home}}

@@ -59,6 +59,7 @@ class TiledBody:
     flesh: tuple = FLESH
     right: tuple = tuple(X)  # turn it round for a body whose belly would come out on top
     seam: tuple = (-.13, -.045, 0, .045, .13)  # where the light mesh has lines beside a seam between two plates
+    small: bool = False  # a narrow strip of plates that needs few points
     plates: list = field(default_factory=list)
 
     def __post_init__(self):
@@ -152,7 +153,7 @@ class TiledBody:
         return weights(pick(skin.share), pick(skin.lift), pick(skin.plate), pick(skin.base))
 
     def weights(self, share, lift, plate, base, joints: list, soft: float, name_of: Callable, parent_of: Callable, stiff: int, swells: dict, reach: float) -> dict:
-        """{bone: weights}. joints = [(segment, where it begins)], swells = {bone: (point, way out, middle, along)} that reach `reach` studs.
+        """{bone: weights}. joints = [(segment, where it begins)], stiff = rows without bones of their own, or (row, from, to) -> bool, swells = {bone: (point, way out, middle, along)} that reach `reach` studs.
         A swelling moves plate and skin alike, by about half, so they never meet; what is left opens the plates; the rest follows the spine."""
         body = chain(share, [u for _, u in joints], [n for n, _ in joints], soft)
         swell = {}
@@ -168,7 +169,7 @@ class TiledBody:
         left = 1 - sum(swell.values())
         weights = dict(swell)
         for n, (i, a, b) in enumerate(self.plates):
-            if i >= stiff:
+            if not (stiff(i, a, b) if callable(stiff) else i < stiff):
                 own = parent_of(i, a, b)  # a plate takes over only what its own segment holds, so bending carries it exactly like the skin below
                 taken = np.where(plate == n, lift, 0) * body[own]
                 weights[name_of(i, a, b)] = taken * left
@@ -187,6 +188,10 @@ class TiledBody:
         rim = full(0, np.pi, 13 if fine else 4)[1:]
         under = full(0, 1, 9)[1:] if fine else np.array((.5, 1))
         belly = full(.45, np.pi - .45, 130 if fine else 11)
+        if self.small:
+            steps = (full(0, 1, 28, False), full(0, np.pi, 9), full(0, 1, 5)[1:], full(0, 1, 6)[1:-1]) if fine else ((0, .4, 1 - self.back), (0, np.pi), (1,), ())
+            x, belly = (full(-1, 1, 120), full(.45, np.pi - .45, 50)) if fine else (np.array((-1, -.9, -.55, 0, .55, .9, 1)), full(.45, np.pi - .45, 5))
+            rim, under = full(0, np.pi, 9 if fine else 3)[1:], full(0, 1, 5)[1:] if fine else np.ones(1)
         out = [[] for _ in range(7)]
         first = {}
         for n, (i, a, b) in enumerate(self.plates):
