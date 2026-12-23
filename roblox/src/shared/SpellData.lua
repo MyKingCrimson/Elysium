@@ -901,8 +901,8 @@ return {
 				Bands = { { At = -0.36, Lean = 3, Starts = 0.92, Flip = 1 }, { At = 0.36, Lean = 2, Starts = 1.12, Flip = -1 }, { At = 0, Lean = -2.5, Starts = 1.32, Flip = 1 } },
 				Most = { [0] = 2, 4, 8, 12 }, -- limbs healing in full at once on this client, by quality; more play as on Lowest
 				Front = 0.95, Pane = 0.84, Walls = 0.32, -- how clear the limb itself, the dark near sides and the dark far walls are
-				Dark = Color3.fromRGB(28, 21, 40), Bone = Color3.fromRGB(178, 156, 108), BoneMaterial = Enum.Material.Neon, CordMaterial = Enum.Material.Neon,
-				-- glowing pieces burn out to white in the game long before they look bright here: resting bands in Gold, CastGold only while one is pulled tight; cords well under the bands
+				Dark = Color3.fromRGB(28, 21, 40), Bone = Color3.fromRGB(174, 142, 78), BoneMaterial = Enum.Material.Neon, CordMaterial = Enum.Material.Neon,
+				-- glowing pieces burn out to white in the game long before they look bright here: resting bands in Gold, CastGold only while one is pulled tight; from bright to dim: bands (skin edge and ring the same), bones, cords
 				Gold = "Gold", Hot = "CastGold", Settle = "Verdigris", CordDim = 0.32,
 				InnerTop = 0.12, -- studs bone and cords stay under the shoulder or hip end
 				LevelTo = { 25, 50 }, -- degrees the joint is bent: up to the first the lower band lies parallel to the others, from the second on square to its own part

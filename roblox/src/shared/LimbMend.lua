@@ -342,10 +342,10 @@ function Limbs.new(options: Options): Limb
 	for _, segment in segments do
 		if quality == 0 then break end
 		table.insert(skins, add("MendSkin", segment.host, upper.Color))
-		table.insert(hems, sidesFor("MendSkinEdge", segment.host, hot, Enum.Material.Neon))
+		table.insert(hems, sidesFor("MendSkinEdge", segment.host, gold, Enum.Material.Neon))
 	end
 
-	local ring = add(RING, lower, hot, Enum.Material.Neon)
+	local ring = add(RING, lower, gold, Enum.Material.Neon)
 
 	local lamp: Piece? = nil
 	if quality >= CFG.LampFrom and lampsLit < CFG.Lamps then
