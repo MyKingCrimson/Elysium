@@ -265,23 +265,30 @@ for id, r in RB.Races do
 	end
 end
 local circlets = 0
--- ears: in sight bare-headed and under an open cap, hidden under a closed helmet; horns too (critic, Dec 23)
+-- under a helmet the ears stay in sight with OpenCap and the horns with OpenCrown, each on its own (critic, Dec 23)
+local KEY = { Ears = "OpenCap", Horns = "OpenCrown" }
 for id, r in RB.Races do
 	local char = body()
-	local function check(helmet, open, when)
+	local function check(helmet, keys, when)
 		char:SetAttribute(RB.CFG.HeadCoveredAttr, helmet)
 		for _, again in { false, true } do
-			RB.setCovered(char, { OpenCap = open })
+			RB.setCovered(char, keys)
 			if again then RB.decorate(char, id, {}) end
 			for _, p in char:FindFirstChild(RB.CFG.PartsModel) and char:FindFirstChild(RB.CFG.PartsModel):GetChildren() or {} do
 				local slot = p:GetAttribute("RaceSlot")
-				local hidden = helmet and RB.CFG.HideUnderHelm[slot] == true and not (open and (slot == "Ears" or slot == "Horns"))
+				local hidden = helmet and RB.CFG.HideUnderHelm[slot] == true and not (KEY[slot] and keys[KEY[slot]])
 				assert((p.Transparency == 1) == hidden, id .. " " .. slot .. " " .. when)
 			end
 		end
 	end
 	RB.decorate(char, id, {})
-	check(false, false, "bare") check(true, false, "closed helmet") check(true, true, "open cap") check(false, false, "bare again")
+	check(false, {}, "bare")
+	check(true, {}, "closed helmet")
+	check(true, { OpenCap = true }, "ears only")
+	check(true, { OpenCrown = true }, "horns only")
+	check(true, { OpenCap = true, OpenCrown = true }, "open cap")
+	check(true, {}, "closed again")
+	check(false, {}, "bare again")
 	local model = char:FindFirstChild(RB.CFG.PartsModel)
 	for _, p in model and model:GetChildren() or {} do
 		if p:GetAttribute("RaceSlot") == "Circlet" then

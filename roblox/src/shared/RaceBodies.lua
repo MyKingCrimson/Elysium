@@ -43,9 +43,10 @@ RaceBodies.CFG = {
 	-- what setCovered can cover: forearms, slots hidden by some armour only (tusks: masks over the mouth; ruff:
 	-- collars and shoulder caps), Tail (changes its pose)
 	-- and Torso (a chest piece: the body under it takes the shape armour is fitted to)
-	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap" },
-	-- OpenCap = the helmet is an open cap: these slots stay in sight although it hides the hair
-	ShowUnderOpenCap = { Ears = true, Horns = true },
+	CoverKeys = { "LeftLowerArm", "RightLowerArm", "Tusks", "Ruff", "Tail", "Torso", "OpenCap", "OpenCrown" },
+	-- slots that stay in sight although the helmet hides the hair, and the cover key that says so:
+	-- OpenCap = the ears are free, OpenCrown = nothing stands where the horns grow
+	ShowUnderOpenCap = { Ears = "OpenCap", Horns = "OpenCrown" },
 	HideWhenCovered = { Tusks = true, Ruff = true },
 	ClothColliderSlots = { Tail = true },
 	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);
@@ -531,8 +532,8 @@ end
 local function isCovered(char: Model, p: Instance): boolean
 	if p:GetAttribute("UnderFaceItem") == true then return true end -- a face item is worn over it
 	if p:GetAttribute("HideUnderHelm") == true and char:GetAttribute(CFG.HeadCoveredAttr) == true then
-		local open = CFG.ShowUnderOpenCap[p:GetAttribute("RaceSlot")] and char:GetAttribute(CFG.CoveredAttr .. "OpenCap") == true
-		if not open then return true end
+		local key = CFG.ShowUnderOpenCap[p:GetAttribute("RaceSlot")]
+		if not (key and char:GetAttribute(CFG.CoveredAttr .. key) == true) then return true end
 	end
 	local under = p:GetAttribute("HideUnder")
 	return under ~= nil and char:GetAttribute(CFG.CoveredAttr .. under) == true
@@ -631,7 +632,8 @@ end
 
 -- Tell a body what armour covers now ({ LeftLowerArm = true, RightLowerArm = true, Tail = true }; what is left out is
 -- open). Race parts on covered forearms hide, Tusks and Ruff hide those slots. Tail = a cape or coat skirt hangs over it: a tail with a second pose
--- changes to it, as a new part in the same slot. OpenCap = the helmet leaves the ears free. Call it after
+-- changes to it, as a new part in the same slot. OpenCap = the helmet leaves the ears free, OpenCrown the
+-- horns. Call it after
 -- ElysiumHeadCovered is set.
 function RaceBodies.setCovered(char: Model, covered: { [string]: boolean })
 	for _, name in ipairs(CFG.CoverKeys) do
