@@ -71,7 +71,7 @@ for _, s in b.clip.strips do
 	if s.frame.Visible ~= false then print(s.frame.Position[1], s.frame.Position[2], s.frame.Size[1], s.frame.Size[2]) end
 end
 """
-MODULES = ("ElysiumTheme", "WeatherData", "ConstellationData", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkySystem")
+MODULES = ("ElysiumTheme", "WeatherData", "ConstellationData", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem")
 
 
 def mask(shape):
@@ -84,7 +84,7 @@ def mask(shape):
 def cut(shape, quality, rev=None, moving=False):
     """-> rays, microseconds, strips, picture of what is left open"""
     import re
-    names = [n for n in MODULES if not (rev and n == "SkyOutline")]
+    names = [n for n in MODULES if not (rev and n in ("SkyOutline", "SkyDisc"))]
     src = "".join(module(n, rev if n == "SkySystem" else None, "CFG.Horizon.Enabled = false Sky._bodies, Sky._measure = bodies, measureBody" if n == "SkySystem" else "") for n in names)
     src = re.sub(r'require\(ReplicatedStorage:WaitForChild\("(\w+)"\)\)', r"\1", src)
     bits = "".join("1" if v else "0" for v in (mask(shape) > 0.5).ravel())

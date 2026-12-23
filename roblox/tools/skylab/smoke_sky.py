@@ -84,7 +84,11 @@ local NumberRange, NumberSequenceKeypoint, ColorSequenceKeypoint, Rect = Any, An
 local Content = { fromObject = function(o) return { object = o } end }
 local RaycastParams = { new = function() return {} end }
 local Random = { new = function()
-	return { NextNumber = function(_, a, b) a, b = a or 0, b or 1 return a + (b - a) * math.random() end }
+	return {
+		NextNumber = function(_, a, b) a, b = a or 0, b or 1 return a + (b - a) * math.random() end,
+		NextInteger = function(_, a, b) return math.random(a, b) end,
+		Shuffle = function(_, t) for i = #t, 2, -1 do local k = math.random(i) t[i], t[k] = t[k], t[i] end end,
+	}
 end }
 local signal = { Connect = function() return { Disconnect = function() end } end }
 local alive = 0
@@ -132,13 +136,13 @@ workspace.CurrentCamera, workspace.Terrain = camera, Instance.new("Terrain")
 workspace.Raycast = function() return nil end
 workspace.GetServerTimeNow = function() return 1000 end
 workspace.BulkMoveTo = function() end
-local stepped
+local stepped, cloudsStepped
 local images = 0
 local services = {
 	Lighting = Lighting,
 	ReplicatedStorage = Instance.new("ReplicatedStorage"),
 	Players = { LocalPlayer = { WaitForChild = function() return Instance.new("PlayerGui") end } },
-	RunService = { BindToRenderStep = function(_, _, _, f) stepped = f end, UnbindFromRenderStep = function() end },
+	RunService = { BindToRenderStep = function(_, name, _, f) if name == "ElysiumCloudCards" then cloudsStepped = f else stepped = f end end, UnbindFromRenderStep = function() end },
 	AssetService = { CreateEditableImage = function(_, o)
 		images += 1
 		local e = { Size = o.Size }
@@ -157,18 +161,24 @@ local function warn(m) table.insert(warned, m) end
 local now = { clock = 12, phase = 4, season = 1, seasonProgress = 0.5, yearFraction = 0.1, moonLight = 1, cycle = 1 }
 local WorldTime = { CFG = { DayStart = 6, DayEnd = 18, SeasonCycles = 4, Phases = 4 }, state = function() return now end }
 local fog = { Thick = 0.1, Density = 0.3, Haze = 1, Offset = 0, StartDistance = 60, Color = Color3.new(0.7, 0.7, 0.7), Tint = 0.2 }
+local WindField = { direction = function() return 1, 0 end, mean = function() return 9 end }
+local QualityService = { GetLevel = function() return 3 end, OnChanged = function() return { Disconnect = function() end } end }
 local FogService = { atmosphere = function() return fog end, hasStartDistance = function() return true end, setContribution = function() end }
 """
 
 DRIVE = r"""
 local mods = 0
 SkySystem.start()
+CloudCards.start(SkySystem)
+local covered = { RedGiant = 0, BlueDwarf = 0, Moon = 0 }
 local slow, frames, heavy = 0, 0, 0
 local function frame(yaw, pitch)
 	local a = math.rad(yaw)
 	camera.CFrame = CFrame.lookAt(v3(-2910, 300, 1917), v3(-2910 + math.sin(a) * math.cos(pitch), 300 + math.sin(pitch), 1917 - math.cos(a) * math.cos(pitch)))
 	local t = os.clock()
 	stepped(1 / 60)
+	cloudsStepped(1 / 60)
+	for name, b in SkySystem._bodies do if b.inView and b.cover > 0.02 then covered[name] += 1 end end
 	local took = os.clock() - t
 	slow = math.max(slow, took)
 	if took > 0.0045 then heavy += 1 end -- more than both painters' budgets plus the sky's own work
@@ -197,20 +207,22 @@ end
 assert(HorizonRing.blocked(v3(0, -0.02, -1).Unit), "the far land should hide the sky just under level")
 assert(not HorizonRing.blocked(v3(0, 0.5, -1).Unit), "open sky reads as blocked")
 assert(images > 10, "pictures not painted")
+CloudCards.stop()
 SkySystem.stop()
+assert(covered.RedGiant > 0 and covered.Moon > 0, "no cloud ever crossed a sun or the moon")
 assert(images == 0, images .. " pictures left behind after stop()")
 assert(#warned == 0, warned[1])
-print(string.format("ok: %d frames, slowest %.1f ms, %d over 4.5 ms; suns apart (degrees) %s", frames, slow * 1000, heavy, table.concat(gaps, " ")))
+print(string.format("ok: %d frames (behind a cloud: red sun %d, blue sun %d, moon %d), slowest %.1f ms, %d over 4.5 ms; suns apart (degrees) %s", frames, covered.RedGiant, covered.BlueDwarf, covered.Moon, slow * 1000, heavy, table.concat(gaps, " ")))
 """
 
 
-def sources():
-    parts = [module(n) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkySystem")]
+def sources(tails={}, more=()):
+    parts = [module(n, tail=tails.get(n, "")) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem", *more)]
     return re.sub(r'require\(ReplicatedStorage:WaitForChild\("(\w+)"\)\)', r"\1", "".join(parts))
 
 
 def bundle():
-    return MOCK + sources() + DRIVE
+    return MOCK + sources({"SkySystem": "Sky._bodies = bodies"}, ("CloudShapes", "CloudCards")) + DRIVE
 
 
 if __name__ == "__main__":
