@@ -10,6 +10,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local StarterGui = game:GetService("StarterGui")
 
 local function shared_(name: string): any return require(ReplicatedStorage:WaitForChild(name) :: ModuleScript) end
 local UI = shared_("ElysiumUI")
@@ -262,12 +263,14 @@ function Creator.open(opts: any): any
 		Name = "ElysiumCreator",
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, -- clear of a phone's notch
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, -- clear of a phone's notch and of Roblox's own buttons
 		DisplayOrder = BASE_Z,
 		Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
 	})
 	self.root = UI.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = self.gui })
 	self.scale = UI.new("UIScale", { Parent = self.root })
+	self.playerList = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) -- it would lie over the tabs
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 	self:_layout()
 	self:_bind()
 	self:_getFace()
@@ -563,11 +566,11 @@ function Creator._viewButtons(self: any)
 	})
 	UI.list(bar, self.size.gap, if compact then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal)
 	local function add(order: number, text: string, width: number, fn: () -> ()): (TextButton, any)
-		local b, set = UI.tabButton(text, bar)
-		b.LayoutOrder = order
-		b.Size = UDim2.fromOffset(if compact then 104 else width, 44)
-		local ground = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.HudPlate, BackgroundTransparency = UI.Alpha.HudPlate, BorderSizePixel = 0, ZIndex = 0, Parent = b })
+		-- the button on a dark plate: a plate inside the button would cover its words
+		local ground = UI.new("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(if compact then 104 else width, 44), BackgroundColor3 = C.HudPlate, BackgroundTransparency = UI.Alpha.HudPlate, BorderSizePixel = 0, Parent = bar })
 		UI.corner(ground, UI.RadiusXS)
+		local b, set = UI.tabButton(text, ground)
+		b.Size = UDim2.fromScale(1, 1)
 		b.Activated:Connect(fn)
 		return b, set
 	end
@@ -903,6 +906,7 @@ function Creator.destroy(self: any)
 	self.tiles:destroy()
 	self.gui:Destroy()
 	self.stage:destroy()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, self.playerList)
 end
 
 return Creator

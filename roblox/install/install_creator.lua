@@ -1043,13 +1043,13 @@ Stage.CFG = {
 	Cloth = Color3.fromRGB(58, 72, 62),
 	Brass = Color3.fromRGB(140, 112, 66),
 	Coach = Color3.fromRGB(94, 40, 38),
-	Window = Color3.fromRGB(255, 196, 112),
+	Window = Color3.fromRGB(150, 98, 50), -- a neon part draws far brighter than its colour
 	Dusk = { Color3.fromRGB(185, 138, 102), Color3.fromRGB(143, 108, 105), Color3.fromRGB(91, 86, 103), Color3.fromRGB(60, 64, 84) },
 	SkyBands = 24,
 	-- the figure faces the camera (+Z); key from its upper left as the design system asks, cool light on the far edge
-	Key = { at = Vector3.new(-7, 9, 11), color = Color3.fromRGB(255, 226, 194), brightness = 5, range = 26, angle = 46, shadows = true },
-	Fill = { at = Vector3.new(9, 4, 12), color = Color3.fromRGB(206, 200, 196), brightness = 1.1, range = 26, angle = 60, shadows = false },
-	Rim = { at = Vector3.new(6, 8, -7), color = Color3.fromRGB(158, 178, 214), brightness = 4, range = 20, angle = 55, shadows = false },
+	Key = { at = Vector3.new(-7, 9, 11), color = Color3.fromRGB(255, 226, 194), brightness = 1.1, range = 26, angle = 46, shadows = true },
+	Fill = { at = Vector3.new(9, 4, 12), color = Color3.fromRGB(206, 200, 196), brightness = 0.5, range = 26, angle = 60, shadows = false },
+	Rim = { at = Vector3.new(6, 8, -7), color = Color3.fromRGB(158, 178, 214), brightness = 1.2, range = 20, angle = 55, shadows = false },
 	Lantern = { color = Color3.fromRGB(255, 178, 96), brightness = 0.7, range = 9 },
 	Blur = { FarIntensity = 0.28, NearIntensity = 0, InFocusRadius = 5 },
 	BlurFromQuality = 2, -- depth of field only on the higher graphics levels
@@ -1205,6 +1205,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local GuiService = game:GetService("GuiService")
+local StarterGui = game:GetService("StarterGui")
 
 local function shared_(name: string): any return require(ReplicatedStorage:WaitForChild(name) :: ModuleScript) end
 local UI = shared_("ElysiumUI")
@@ -1457,12 +1458,14 @@ function Creator.open(opts: any): any
 		Name = "ElysiumCreator",
 		ResetOnSpawn = false,
 		ZIndexBehavior = Enum.ZIndexBehavior.Sibling,
-		ScreenInsets = Enum.ScreenInsets.DeviceSafeInsets, -- clear of a phone's notch
+		ScreenInsets = Enum.ScreenInsets.CoreUISafeInsets, -- clear of a phone's notch and of Roblox's own buttons
 		DisplayOrder = BASE_Z,
 		Parent = Players.LocalPlayer:WaitForChild("PlayerGui"),
 	})
 	self.root = UI.new("Frame", { Name = "Root", BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1), Parent = self.gui })
 	self.scale = UI.new("UIScale", { Parent = self.root })
+	self.playerList = StarterGui:GetCoreGuiEnabled(Enum.CoreGuiType.PlayerList) -- it would lie over the tabs
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, false)
 	self:_layout()
 	self:_bind()
 	self:_getFace()
@@ -1758,11 +1761,11 @@ function Creator._viewButtons(self: any)
 	})
 	UI.list(bar, self.size.gap, if compact then Enum.FillDirection.Vertical else Enum.FillDirection.Horizontal)
 	local function add(order: number, text: string, width: number, fn: () -> ()): (TextButton, any)
-		local b, set = UI.tabButton(text, bar)
-		b.LayoutOrder = order
-		b.Size = UDim2.fromOffset(if compact then 104 else width, 44)
-		local ground = UI.new("Frame", { Size = UDim2.fromScale(1, 1), BackgroundColor3 = C.HudPlate, BackgroundTransparency = UI.Alpha.HudPlate, BorderSizePixel = 0, ZIndex = 0, Parent = b })
+		-- the button on a dark plate: a plate inside the button would cover its words
+		local ground = UI.new("Frame", { LayoutOrder = order, Size = UDim2.fromOffset(if compact then 104 else width, 44), BackgroundColor3 = C.HudPlate, BackgroundTransparency = UI.Alpha.HudPlate, BorderSizePixel = 0, Parent = bar })
 		UI.corner(ground, UI.RadiusXS)
+		local b, set = UI.tabButton(text, ground)
+		b.Size = UDim2.fromScale(1, 1)
 		b.Activated:Connect(fn)
 		return b, set
 	end
@@ -2098,6 +2101,7 @@ function Creator.destroy(self: any)
 	self.tiles:destroy()
 	self.gui:Destroy()
 	self.stage:destroy()
+	StarterGui:SetCoreGuiEnabled(Enum.CoreGuiType.PlayerList, self.playerList)
 end
 
 return Creator

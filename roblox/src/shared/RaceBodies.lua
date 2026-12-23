@@ -65,6 +65,7 @@ RaceBodies.CFG = {
 	-- classic-shaped shell (SpecialMesh Head) is welded over it and the dynamic head is hidden.
 	HeadShell = {
 		Name = "ElysiumHeadShell",
+		Holder = "ElysiumHead", -- [ElysiumHead] a model around it: the engine stretches loose parts right under a scaled body when it enters the world
 		MeshScale = 1.2, -- classic head mesh scale that draws a head HeadRefHeight studs tall
 		PartSize = Vector3.new(2, 1, 1), -- classic head part box at that scale
 	},
@@ -307,7 +308,7 @@ local function clearFace(head: BasePart, char: Model)
 	for _, d in ipairs(head:GetChildren()) do
 		if d:IsA("Decal") and (d.Name:lower() == "face" or d.Name:sub(1, #CFG.FacePrefix) == CFG.FacePrefix) then d:Destroy() end
 	end
-	for _, name in ipairs({ "ElysiumFace", CFG.HeadShell.Name }) do
+	for _, name in ipairs({ "ElysiumFace", CFG.HeadShell.Holder, CFG.HeadShell.Name }) do
 		local old = char:FindFirstChild(name)
 		if old then old:Destroy() end
 	end
@@ -329,9 +330,11 @@ local function faceSurface(char: Model, head: BasePart, skin: Color3): BasePart
 	mesh.MeshType = Enum.MeshType.Head
 	mesh.Scale = Vector3.one * H.MeshScale * s
 	mesh.Parent = shell
-	weld(shell, head, head.CFrame, char)
+	local holder = Instance.new("Model") -- [ElysiumHead]
+	holder.Name = H.Holder
+	weld(shell, head, head.CFrame, holder)
 	shell.CastShadow = true
-	shell.Parent = char
+	holder.Parent = char
 	head.Transparency = 1
 	head.TextureID = "" -- the baked dynamic face would show through X-ray views
 	for _, d in ipairs(head:GetChildren()) do

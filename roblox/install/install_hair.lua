@@ -634,6 +634,28 @@ end
 		end
 	end -- [ElysiumHair] end
 ]=] },
+	{ where = "ReplicatedStorage.RaceBodies", anchor = [=[
+		Name = "ElysiumHeadShell",
+]=], mode = "after", text = [=[
+		Holder = "ElysiumHead", -- [ElysiumHead] a model around it: the engine stretches loose parts right under a scaled body when it enters the world
+]=] },
+	{ where = "ReplicatedStorage.RaceBodies", anchor = [=[
+ipairs({ "ElysiumFace", CFG.HeadShell.Name })]=], mode = "replace", text = [=[
+ipairs({ "ElysiumFace", CFG.HeadShell.Holder, CFG.HeadShell.Name })]=] },
+	{ where = "ReplicatedStorage.RaceBodies", anchor = [=[
+	weld(shell, head, head.CFrame, char)
+	shell.CastShadow = true
+	shell.Parent = char
+]=], mode = "replace", text = [=[
+	local holder = Instance.new("Model") -- [ElysiumHead]
+	holder.Name = H.Holder
+	weld(shell, head, head.CFrame, holder)
+	shell.CastShadow = true
+	holder.Parent = char
+]=] },
+	{ where = "ReplicatedStorage.SpellFX", anchor = [=[
+(shell and character:FindFirstChild(shell))]=], mode = "replace", text = [=[
+(shell and character:FindFirstChild(shell, true))]=] },
 }
 local function find(path)
 	local inst = game

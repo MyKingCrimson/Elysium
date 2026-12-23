@@ -19,7 +19,8 @@ OUT = ROOT / "install" / "install_hair.lua"
 RACE, ARMOR = "ReplicatedStorage.RaceBodies", "ReplicatedStorage.ArmorVisuals"
 EQUIP, ADMIN = "ServerScriptService.EquipmentService", "ServerScriptService.AdminServer"
 PLAYER = "StarterPlayer.StarterPlayerScripts."
-FILES = {RACE: "shared/RaceBodies.lua", ARMOR: "shared/ArmorVisuals.lua", EQUIP: "server/EquipmentService.lua",
+FILES = {
+    "ReplicatedStorage.SpellFX": "shared/SpellFX.lua",RACE: "shared/RaceBodies.lua", ARMOR: "shared/ArmorVisuals.lua", EQUIP: "server/EquipmentService.lua",
          ADMIN: "server/AdminServer.server.lua", PLAYER + "MenuClient": "client/MenuClient.client.lua",
          PLAYER + "AdminClient": "client/AdminClient.client.lua"}
 
@@ -154,6 +155,11 @@ PATCHES = [
     (PLAYER + "MenuClient", "\t\tlocal r = RB.get(chosen)\n\t\tfaceRow()\n", "after", "\t\thairRows() -- [ElysiumHair]\n"),
     (ADMIN, "handlers.Heal = function(player)\n", "before", ADMIN_HANDLER),
     (PLAYER + "AdminClient", "\tshowTab(\"Items\")\n\tbuilt = true\n", "before", ADMIN_TAB),
+    # [ElysiumHead] the drawn head one level deeper, or the engine stretches it with the body's width (dwarf, orc, elves)
+    (RACE, '\t\tName = "ElysiumHeadShell",\n', "after", '\t\tHolder = "ElysiumHead", -- [ElysiumHead] a model around it: the engine stretches loose parts right under a scaled body when it enters the world\n'),
+    (RACE, 'ipairs({ "ElysiumFace", CFG.HeadShell.Name })', "replace", 'ipairs({ "ElysiumFace", CFG.HeadShell.Holder, CFG.HeadShell.Name })'),
+    (RACE, '\tweld(shell, head, head.CFrame, char)\n\tshell.CastShadow = true\n\tshell.Parent = char\n', "replace", '\tlocal holder = Instance.new("Model") -- [ElysiumHead]\n\tholder.Name = H.Holder\n\tweld(shell, head, head.CFrame, holder)\n\tshell.CastShadow = true\n\tholder.Parent = char\n'),
+    ("ReplicatedStorage.SpellFX", '(shell and character:FindFirstChild(shell))', "replace", '(shell and character:FindFirstChild(shell, true))'),
 ]
 
 

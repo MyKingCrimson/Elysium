@@ -264,6 +264,7 @@ local SERVICE = {}
 local EXTRA = {
 	UserInputService = { GetLastInputType = function() return Enum.UserInputType.MouseMovement end, GetFocusedTextBox = function() return nil end, GetMouseLocation = function() return v2() end, TouchEnabled = false, GetStringForKeyCode = function() return "" end },
 	GuiService = { GetGuiInset = function() return v2(), v2() end },
+	StarterGui = { GetCoreGuiEnabled = function() return true end, SetCoreGuiEnabled = function() end },
 	RunService = { IsServer = function() return false end, IsClient = function() return true end, IsStudio = function() return false end },
 	CollectionService = { GetTagged = function() return {} end, HasTag = function() return false end, AddTag = function() end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal },
 	TweenService = { Create = function(_, inst, _, goal) return { Completed = signal(), Cancel = function() end, Play = function() for k, v in pairs(goal) do inst[k] = v end end } end },
