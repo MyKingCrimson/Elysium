@@ -1,19 +1,19 @@
 #!/usr/bin/env python3
 """python3 plates.py CREATURES_DIR SCENE.json [STEP] : does any plate show through another in the frames of a scene?
+CREATURE=stooper (or stooper.BROW_PLATES: its head): another creature than the FieldKeeper.
 
 Poses the model's own skin (CREATURES_DIR = roblox/models/creatures of the models branch) as run.py wrote it and looks at it from all sides, as
 test_plates.py does for random poses. Prints the worst frames; fails above LIMIT. Also prints how far neighbouring rows of plates open apart."""
-import json, sys
+import json, os, sys
 from concurrent.futures import ProcessPoolExecutor
 import numpy as np
 folder, *args = sys.argv[1:]
 sys.path.insert(0, folder)
-sys.argv = sys.argv[:1]  # test_plates.py reads its own
-import field_keeper as creature
-from test_plates import LIMIT, Body
+sys.argv = [sys.argv[0], os.environ.get("CREATURE", "field_keeper")]  # test_plates.py takes the creature from here
+from test_plates import LIMIT, Body, creature
 
 D = json.load(open(args[0]))
-F = np.array(D["frames"], dtype=np.float32)[:, 15 * 7:-3].reshape(len(D["frames"]), -1, 7)
+F = np.array(D["frames"], dtype=np.float32)[:, 15 * 7 * D.get("men", 1):-3].reshape(len(D["frames"]), -1, 7)
 PLATES = [creature.plate_name(*p) for p in creature.SKIN.plates]
 
 
@@ -25,7 +25,7 @@ def matrices(q):
 
 def pose(body, f):
     v = body.skin.points.reshape(-1, 3)
-    v = np.stack([-v[:, 0], v[:, 2] - 3, v[:, 1]], 1)  # building axes -> the root's
+    v = (v - getattr(creature, "ROOT", (0, 0, 3)))[:, (0, 2, 1)] * (-1, 1, 1)  # building axes -> the root's
     turns, out = matrices(F[f, :, 3:]), np.zeros_like(v)
     for name, w in body.weights.items():
         k = D["names"].index(name)
