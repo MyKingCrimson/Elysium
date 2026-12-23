@@ -186,11 +186,11 @@ def hare_helm():
     bonnet = limb("Bonnet", [(0.26, 0.780, 0.722), (0.42, 0.775, 0.720), (0.58, 0.705, 0.665), (0.71, 0.515, 0.495), (0.785, 0.004, 0.004)], FULL, 2.2, us=19, vs=6, tone=p.coat, at=Y.SNUG, rims="b", thick=0.04, low=lambda th: Y.nape(0.62)(th) + 0.10 * np.clip(1 - near(th, 0) / 60, 0, 1), relief=relief, layers=R.SEWN)
     arch = [(62, -0.58), (66, -0.30), (64, 0.0), (54, 0.24), (36, 0.36), (18, 0.395), (0, 0.405)]  # white winter fur round the whole face
     way = [tuple(on_face(-t, z, 0.030 + 0.025 * t / 60)) for t, z in arch] + [tuple(on_face(t, z, 0.030 + 0.025 * t / 60)) for t, z in arch[-2::-1]]
-    rim = fringe_of("Rim", way, lambda u: np.interp(np.minimum(u, 1 - u), [0, 0.03, 0.12, 0.5], [0.01, 0.110, 0.115, 0.056]), SNOW, LINEN, 25, 8)
+    rim = fringe_of("Rim", way, lambda u: np.interp(np.minimum(u, 1 - u), [0, 0.03, 0.12, 0.5], [0.01, 0.110, 0.115, 0.066]), SNOW, LINEN, 25, 8)
 
     def pressed(q):  # over the brow the fur is brushed flat against the forehead
         r = np.hypot(q[..., 0], q[..., 1])
-        k = 1 - (1 - np.clip((0.655 + 0.34 * (r - 0.655)) / np.maximum(r, 1e-6), 0, 1)) * smooth(0.12, 0.30, q[..., 2]) * (q[..., 1] < 0)
+        k = 1 - (1 - np.clip((0.655 + 0.34 * (r - 0.655)) / np.maximum(r, 1e-6), 0, 1)) * smooth(0.16, 0.34, q[..., 2]) * smooth(0.60, 0.44, np.abs(q[..., 0])) * (q[..., 1] < 0)
         return q * np.stack([k, k, np.ones_like(k)], -1)
     rim.moves.append(pressed)
     parts = [bonnet, rim]

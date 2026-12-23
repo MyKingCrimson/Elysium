@@ -53,7 +53,23 @@ def arm_plate(name, tone, rows, relief=None, layers=None, low=None, half=None, *
     return limb(name, rows, span, 5, us=BOX if half is None else 13, vs=len(rows), tone=tone, rims="b" if half is None else "btlr", back=True, thick=0.045, relief=relief, layers=layers, low=low or (L.CLEAR if half is None else None), **kw)
 
 
+def flat_top(paint, z=0.735):
+    """A pattern that runs up the sides of a shoulder would close in rings on its top; there it is laid flat, running on from the outer side."""
+    if paint is None:
+        return None
+
+    def laid(c, *rest):
+        top = c.P[..., 2] > z
+        x, y = c.x, c.y
+        c.x, c.y = np.where(top, c.P[..., 1], x), np.where(top, 0.95 + 0.55 - c.P[..., 0], y)
+        out = paint(c, *rest)
+        c.x, c.y = x, y
+        return out
+    return laid
+
+
 def cap(tone, relief=None, layers=None, foot=0.28, out=0.02, name="Cap", **kw):
+    relief, layers = flat_top(relief), flat_top(layers)
     return L.shoulder(name, tone, foot, out, relief=relief, layers=layers, **kw)
 
 
@@ -279,7 +295,7 @@ def mourner_helm():
     hang = lambda th: 0.34 * smooth(70, 180, near(th, 0)) * (0.35 + 0.65 * np.abs(np.sin(np.radians(np.asarray(th)) * 3.5))) - 0.30 * smooth(120, 66, near(th, 0))  # short beside the face, falling in points behind
     soft = lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 17 + 0.5 * np.sin(c.v * 4))) * smooth(0.95, 0.45, c.v) + 0.008 * noise(c.x, c.y, 2, 4)
     rows = [(-1.00, 0.860, 0.900), (-0.55, 0.890, 0.880), (0.0, 0.855, 0.810), (0.40, 0.805, 0.745), (0.62, 0.715, 0.670), (0.755, 0.500, 0.480), (0.815, 0.240, 0.235), (0.830, 0.004, 0.004)]
-    lifted = lambda th: 1.40 * smooth(66, 50, near(th, 0))  # parted before the face
+    lifted = lambda th: 1.10 * smooth(66, 50, near(th, 0))  # parted before the face
     parts = [limb("Veil", rows, FULL, 2.3, us=[-180, -160, -140, -120, -100, -84, -70, -58, -46, -30, -15, 0, 15, 30, 46, 58, 70, 84, 100, 120, 140, 160, 180], vs=[0, 0.12, 0.26, 0.42, 0.58, 0.72, 0.84, 0.93, 1], tone=VEIL, at=SNUG, rims="b", back=True, thick=0.035, low=lambda th: lifted(th) - hang(th), relief=soft, layers=lambda c, h: [(0.6 * smooth(0.10, 0.0, c.eb), COAL)])]
     parts.append(limb("Shade", [(-0.60, 0.830, 0.790), (-0.20, 0.815, 0.765), (0.26, 0.780, 0.715)], (54, 306), 2.3, us=15, vs=3, tone=shade(ASH, 0.6), at=SNUG, rims="", back=True, thick=0.02))
     # the boughs: two great ones sweep out to the sides, smaller ones between, all burnt

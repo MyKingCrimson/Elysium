@@ -15,6 +15,7 @@ import math
 from dataclasses import replace
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 
 import armour_cuts as Q
 import armour_ladies_hunt as L
@@ -172,9 +173,8 @@ tongue = G.tongue
 
 
 def flame_helm():
-    """One tall flame of beaten brass, three sheets deep, standing on a narrow band; a white veil falls straight behind it."""
-    parts = [limb("Veil", [(-0.95, 0.990, 1.010), (-0.45, 0.920, 0.900), (0.05, 0.850, 0.800), (0.34, 0.800, 0.745), (0.56, 0.735, 0.685), (0.72, 0.50, 0.48), (0.775, 0.004, 0.004)], FULL, 2.2, us=[-180, -160, -140, -120, -100, -82, -68, -56, -36, -18, 0, 18, 36, 56, 68, 82, 100, 120, 140, 160, 180], vs=[0, 0.2, 0.4, 0.58, 0.74, 0.85, 0.94, 1], tone=WHITE, at=SNUG, rims="b", back=True, thick=0.035,
-                  low=lambda th: 1.24 * smooth(66, 54, near(th, 0)) - 0.05 * np.abs(np.sin(np.radians(np.asarray(th)) * 6)), relief=lambda c: 0.026 * np.abs(np.sin(c.u * math.pi * 18)) * smooth(0.90, 0.40, c.v), layers=lambda c, h: [(smooth(0.030, 0.022, c.eb), BRASS), (0.8 * smooth(0.010, 0.005, np.abs(c.eb - 0.055)), BRASS)])]
+    """One tall flame of beaten brass, three sheets deep, standing on a narrow band; low fire runs all round. Her own hair falls free behind it."""
+    parts = []
     parts.append(limb("Band", [(0.255, 0.785, 0.727), (0.315, 0.800, 0.742), (0.375, 0.785, 0.728)], FULL, 2.2, us=21, vs=3, tone=BRASS, at=SNUG, rims="bt", back=True, thick=0.04, low=Y.nape(0.06), high=Y.nape(0.06), relief=lambda c: 0.018 * np.abs(np.sin(c.x * 13)) * smooth(0.0, 0.03, c.e)))
     # the flame: seven tongues behind one another, the middle one highest, all bent a little to her left
     lean = 0.10
@@ -254,20 +254,36 @@ def leaf(name, root, tip, wide, out, curl=0.05, tone=WILD):
     return shard(name, root, tip, wide, tone, out, thick=0.045, belly=0.42, curl=curl, us=5, vs=(0, 0.25, 0.5, 0.75, 1), rims="btlr", back=True, relief=lambda c: 0.014 * np.abs(np.sin((c.v * 7 + np.abs(c.u - 0.5) * 5) * math.pi)) + ridge(np.abs(c.u - 0.5) * c.width, 0.020, 0.020), layers=lambda c, h: [(0.6 * smooth(0.020, 0.008, c.e), G.metal("#A6C088", A.ST))])
 
 
-def comber(name, path, r, us=15):
-    """A wave about to break: thick at its foot, running out into the curl, foam along its back."""
-    return roll(name, path, lambda u: r * (1.10 - 0.95 * np.asarray(u) ** 1.3), SEA, us=us, sides=9, relief=lambda c: 0.022 * np.abs(np.sin(c.v * 2 * math.pi * 2 + c.y * 3)), layers=lambda c, h: [(0.85 * smooth(0.35, 0.80, np.cos(c.v * 2 * math.pi - 1.5)), FOAM)])
+def breaker(name, foot, lo, hi, high, reach, us=17):
+    """A wave about to break, one sheet of water standing on a curve: foot(t) gives its root and the way outward at angle t; it leans out, rises, and curls back in over what it stands on.
+    high = studs at its tallest, reach = how far the crest comes back over; both die away toward its ends."""
+    #        outward, up, back over
+    line = np.array([(0.00, 0.00, 0.00), (0.10, 0.26, 0.00), (0.13, 0.55, 0.00), (0.06, 0.82, 0.10), (-0.02, 0.97, 0.42), (-0.02, 0.96, 0.80), (0.00, 0.80, 1.02), (0.00, 0.66, 0.96)])
+    path = PchipInterpolator(np.linspace(0, 1, len(line)), line)
+
+    def base(u, v):
+        t = lo + (hi - lo) * u
+        root, out = foot(t)
+        size = (0.24 + 0.76 * np.sin(np.pi * np.clip(0.06 + 0.88 * u, 0, 1)) ** 0.8) * (1 + 0.07 * np.sin(u * 19))
+        q = path(v)
+        r = (q[..., 0] * high - q[..., 2] * reach) * size
+        return root + out * r[..., None] + np.stack([0 * r, 0 * r, q[..., 1] * high * size], -1)
+    comb = lambda c: smooth(0.74 + 0.10 * np.sin(c.u * 34), 0.80 + 0.10 * np.sin(c.u * 34), c.v)  # torn foam along the crest
+    lines = lambda c: 0.7 * smooth(0.35, 0.75, np.sin(c.u * math.pi * 11 + 3.2 * c.v)) * smooth(0.10, 0.35, c.v)
+    return K.surface(name, base, us, [0, 0.14, 0.28, 0.42, 0.55, 0.68, 0.80, 0.91, 1], SEA, thick=0.05, rims="btlr", back=True, relief=lambda c: 0.020 * np.sin(c.u * math.pi * 11 + 3.2 * c.v) + 0.030 * comb(c), layers=lambda c, h: [(0.55 * lines(c), FOAM), (comb(c), FOAM)])
 
 
 def between_helm():
     """No helm at all: on her left a wave rises out of the band and breaks over her hair, on her right a wing of leaves; lightning joins them on the brow."""
     parts = [limb("Band", [(0.255, 0.782, 0.724), (0.310, 0.797, 0.739), (0.362, 0.783, 0.727)], FULL, 2.2, us=25, vs=3, tone=CLOUD, at=SNUG, rims="bt", back=True, thick=0.04, low=Y.nape(0.08), high=Y.nape(0.08), relief=lambda c: border(c, 0.018, 0.010, 0.008, "bt")[0], layers=lambda c, h: [(rim_of(c, 0.020), BOLT), ((c.P[..., 0] > 0) * (1 - rim_of(c, 0.020)), SEA), ((c.P[..., 0] <= 0) * (1 - rim_of(c, 0.020)), WILD)])]
-    # the wave: three rolls of water, each behind the other, breaking toward the middle
-    curl = lambda t0, x1, z1, x2, z2, y: [tuple(W.skin(t0, 0.18, 0.06)), tuple(W.skin(t0 - 2, 0.44, 0.13)), (x1, y, z1), (x1 * 0.80, y - 0.02, z1 + 0.18), (x2 + 0.10, y - 0.05, z2 + 0.10), (x2, y - 0.07, z2 - 0.04), (x2 + 0.08, y - 0.06, z2 - 0.17), (x2 + 0.20, y - 0.04, z2 - 0.13)]
-    parts.append(comber("Wave0", curl(58, 0.84, 0.86, 0.30, 1.04, -0.12), 0.170, 21))
-    parts.append(comber("Wave1", curl(92, 0.98, 0.74, 0.52, 0.94, 0.20), 0.165, 21))
-    parts.append(comber("Wave2", curl(128, 0.88, 0.56, 0.44, 0.78, 0.52), 0.150, 19))
-    for i, (x, y, z, r) in enumerate(((0.14, -0.22, 1.16, 0.050), (0.02, -0.18, 1.04, 0.035), (0.34, 0.06, 1.22, 0.040))):  # spray
+    # the great wave stands on the band from her brow to behind the ear; a smaller one follows it
+    def foot(t, off=0.030):
+        root = W.skin(t, 0.26, off)
+        out = np.stack([np.sin(np.radians(t)), -np.cos(np.radians(t)), 0 * t], -1)
+        return root, out
+    parts.append(breaker("Wave0", foot, 30, 128, 0.88, 0.36, 19))
+    parts.append(breaker("Wave1", lambda t: foot(t, 0.045), 108, 172, 0.52, 0.24, 11))
+    for i, (x, y, z, r) in enumerate(((0.20, -0.28, 1.02, 0.045), (0.10, -0.12, 1.14, 0.034), (0.30, 0.10, 1.20, 0.040))):  # spray
         parts.append(disc(f"Spray{i}", (x, y, z), (0, -1, 0.2), r, [(1, -0.02), (0.8, 0.025), (0, 0.045)], FOAM, 7, back=True))
     # the leaves: a wing swept back in three rows
     for row, (z, long, n) in enumerate(((0.32, 0.62, 5), (0.20, 0.56, 5), (0.44, 0.48, 4))):
@@ -306,9 +322,10 @@ def between_arm(left=False):
     parts = [Y.sleeve(NIGHT if left else GREEN, relief=fold)]
     if left:
         parts.append(cap(SEA, lambda c: 0.034 * shingle(c, 0.17, 0.085), lambda c, h: [(smooth(0.036, 0.028, c.eb), BOLT)], 0.22, 0.03))
-        for i, (t, z) in enumerate(((48, 0.52), (90, 0.58), (132, 0.52))):
-            s, k = math.sin(rad(t)), -math.cos(rad(t))
-            parts.append(comber(f"Wave{i}", [(0.62 * s, 0.62 * k, 0.26), (0.74 * s, 0.74 * k, z), (0.70 * s, 0.70 * k, z + 0.24), (0.50 * s, 0.50 * k, z + 0.36), (0.36 * s, 0.36 * k, z + 0.24), (0.44 * s, 0.44 * k, z + 0.16)], 0.115, 13))
+        def foot(t):
+            a = np.radians(t)
+            return np.stack([0.675 * np.sin(a), -0.675 * np.cos(a), 0.34 + 0 * t], -1), np.stack([np.sin(a), -np.cos(a), 0 * t], -1)
+        parts.append(breaker("Wave", foot, 22, 158, 0.58, 0.26, 19))
         return parts
     parts.append(cap(WILD, lambda c: 0.7 * G.C_leaves(c), None, 0.40, 0.0))
     for i, (t, foot, w) in enumerate(((14, 0.10, 0.42), (166, 0.10, 0.42), (52, -0.08, 0.46), (128, -0.08, 0.46), (90, -0.24, 0.50))):
@@ -434,9 +451,9 @@ BUILDERS = {
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"TideLady": [("FinSkirt", "#FFFFFF")], "FirstFlameLady": [("FlameRobe", "#FFFFFF")], "BornBetweenLady": [("WaveSkirt", "#FFFFFF")], "NoctyrLady": [("ButtressSkirt", "#FFFFFF")]}
-HAIR = {"TideLady": "all", "FirstFlameLady": "deep", "BornBetweenLady": "all", "NoctyrLady": "all"}
-EARS_HIDDEN = ("FirstFlameLady",)
-EARS_ONLY = ("TideLady", "BornBetweenLady", "NoctyrLady")
+HAIR = {"TideLady": "all", "FirstFlameLady": "all", "BornBetweenLady": "all", "NoctyrLady": "all"}
+EARS_HIDDEN = ()
+EARS_ONLY = ("TideLady", "FirstFlameLady", "BornBetweenLady", "NoctyrLady")
 HINGES = {}
 _T = S.tables(BUILDERS)
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})

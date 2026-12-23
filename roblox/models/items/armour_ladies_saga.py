@@ -229,7 +229,7 @@ def coach_helm():
     for i, t in enumerate(range(-160, 181, 32)):
         parts.append(G.coin(f"Coin{i}", tuple(W.skin(t, 0.42, 0.085)), out_at(t, 0.1), 0.082, i))
     plume = [tuple(W.skin(-62, 0.42, 0.09)), (-0.86, -0.06, 0.86), (-0.96, 0.24, 1.14), (-0.92, 0.62, 1.22), (-0.78, 0.94, 1.08)]
-    parts.append(W.feather("Feather", plume, 0.27, JET, (-1, -0.1, 0.2)))
+    parts.append(W.feather("Feather", plume, 0.34, JET, (-0.55, -0.9, 0.2)))
     parts = tilted(parts, -11, "y", (0, 0, 0.32), (0.02, 0.0, 0.0))
     parts = parts if isinstance(parts, list) else [parts]
     # no face: the dark between collar and hat, and a scarf wound to the brow behind
@@ -253,9 +253,8 @@ def coach_torso():
             parts.append(G.coin(f"Button{i}{x > 0}", body(x, z, 0.110), (x * 0.3, -1, 0), 0.066, i * 2 + (x > 0)))
     line = lambda c: smooth(0.040, 0.032, np.minimum(c.eb, c.es))
     for i, (foot, out) in enumerate(((0.10, 0.075), (0.30, 0.060), (0.50, 0.045))):
-        rows = [(foot, 1.010 + out, 0.750 + out), (foot + 0.14, 1.000 + out, 0.745 + out), (0.74, 0.900 + out * 0.6, 0.660 + out * 0.6), (0.87, 0.700, 0.580)]
-        c0 = limb(f"Cape{i}", rows, (13 + 4 * i, 347 - 4 * i), 5, us=23, vs=5, tone=COACH_GREEN, rims="blr", back=True, thick=0.04, relief=lambda c: 0.026 * np.abs(np.sin(c.u * math.pi * 9)) * smooth(0.9, 0.2, c.v) + 0.010 * line(c), layers=lambda c, h: [(line(c), COIN)])
-        c0.moves.append(lambda q: q - np.stack([0 * q[..., 0], 0.080 * np.exp(-((q[..., 2] - 0.20) / 0.26) ** 2) * (q[..., 1] < 0) * smooth(0.95, 0.55, np.abs(q[..., 0])), 0 * q[..., 0]], -1))
+        c0 = L.fitted(f"Cape{i}", COACH_GREEN, 0.110 + 0.035 * i, foot, 0.84, rims="blr", back=True, thick=0.04, span=(13 + 4 * i, 347 - 4 * i), us=[13 + 4 * i, 30, 45, 62, 76, 90, 104, 118, 133, 149, 165, 180, 195, 211, 227, 242, 256, 270, 284, 298, 315, 330, 347 - 4 * i],
+                      relief=lambda c: 0.026 * np.abs(np.sin(c.u * math.pi * 9)) * smooth(0.9, 0.2, c.v) + 0.010 * line(c), layers=lambda c, h: [(line(c), COIN)])
         parts.append(c0)
     parts.append(limb("Collar", [(0.80, 0.720, 0.600), (0.98, 0.760, 0.700), (1.18, 0.850, 0.815)], (30, 330), 2.6, us=19, vs=4, tone=COACH_GREEN, rims="btlr", back=True, thick=0.05, high=lambda th: -0.10 * smooth(100, 150, near(th, 180)), relief=lambda c: 0.012 * line(c), layers=lambda c, h: [(np.maximum(smooth(0.036, 0.028, c.et), smooth(0.036, 0.028, c.es)), COIN)]))
     parts += [disc("Clasp", (0, -0.735, 0.70), (0, -1, 0.3), 0.110, [(1, -0.04), (0.95, 0.034), (0.76, 0.038), (0.68, 0.014), (0, 0.016)], COIN, 14), disc("ClaspGem", (0, -0.745, 0.703), (0, -1, 0.3), 0.074, [(1, 0.0), (0.75, 0.035), (0, 0.050)], A.GEM, 10)]
@@ -349,7 +348,7 @@ def king_torso():
     parts.append(L.fitted("RobeBack", SILK, 0.068, -0.60, 0.80, span=(74, 286), rims="lr", us=[74, 90, 118, 149, 180, 211, 242, 270, 286], relief=lambda c: 0.018 * np.abs(np.sin(c.u * math.pi * 14))))
     for i in range(3):  # a leaf spine down the back
         parts.append(leaf(f"Spine{i}", body(0, 0.72 - 0.34 * i, 0.10, True), body(0, 0.30 - 0.36 * i, 0.135, True), 0.36 - 0.04 * i, (0, 1, 0.1), LEAF if i % 2 else STEEL))
-    parts.append(limb("Collar", [(0.78, 0.700, 0.580), (0.92, 0.720, 0.660), (1.06, 0.790, 0.750)], (52, 308), 2.6, us=17, vs=4, tone=SILK, rims="btlr", back=True, thick=0.045, high=lambda th: 0.05 * np.abs(np.sin(np.radians(np.asarray(th) - 180) * 3.5)), relief=lambda c: 0.012 * rim_of(c, 0.030, "tlr"), layers=lambda c, h: [(rim_of(c, 0.030, "tlr"), GILT)]))
+    parts.append(limb("Collar", [(0.76, 0.660, 0.550), (0.84, 0.650, 0.560), (0.92, 0.670, 0.600)], (52, 308), 2.6, us=17, vs=4, tone=SILK, rims="btlr", back=True, thick=0.045, high=lambda th: 0.05 * np.abs(np.sin(np.radians(np.asarray(th) - 180) * 3.5)), relief=lambda c: 0.012 * rim_of(c, 0.030, "tlr"), layers=lambda c, h: [(rim_of(c, 0.030, "tlr"), GILT)]))
     parts.append(Y.yoke(SILK))
     girdle = [leaf(f"Girdle{s}{i}", body(s * (0.10 + 0.27 * i), -0.52, 0.09), body(s * (0.40 + 0.27 * i), -0.50, 0.105), 0.20, (0, -1, 0), LEAF if i % 2 else STEEL, 0.0) for s in (-1, 1) for i in range(2)]
     return parts + [Y.ring("Belt", -0.60, 0.13, 0.082, GILT, lip=0.0, rims="bt", back=True, thick=0.04, relief=lambda c: 0.014 * np.sin(c.x * 34 + c.v * 5)), *girdle, disc("Clasp", body(0, -0.52, 0.12), (0, -1, 0), 0.095, [(1, -0.03), (0.95, 0.034), (0.7, 0.038), (0.6, 0.02), (0, 0.055)], GILT, 14, layers=lambda c, h: [(smooth(0.50, 0.58, c.v), A.GEM)])]
@@ -357,10 +356,13 @@ def king_torso():
 
 def king_pauldron():
     """The robe's full sleeve under three leaves."""
-    parts = [Y.sleeve(SILK), Y.full("Sleeve", [(-0.60, 0.565, 0.565), (-0.26, 0.625, 0.620), (0.14, 0.605, 0.600), (0.42, 0.560, 0.560)], SILK, 0.03, 11, 0.040), cap(SILK, None, None, 0.42, 0.0)]
-    for i, (t, foot, w) in enumerate(((30, 0.10, 0.44), (150, 0.10, 0.44), (62, -0.08, 0.46), (118, -0.08, 0.46), (90, -0.26, 0.48))):
+    parts = [Y.sleeve(SILK), Y.full("Sleeve", [(-0.60, 0.565, 0.565), (-0.26, 0.625, 0.620), (0.14, 0.605, 0.600), (0.42, 0.560, 0.560)], SILK, 0.03, 11, 0.040), cap(SILK, None, None, 0.46, -0.025)]
+    for i, (t, foot, w) in enumerate(((22, 0.06, 0.42), (158, 0.06, 0.42), (56, -0.10, 0.46), (124, -0.10, 0.46), (90, -0.26, 0.52))):  # hanging leaves
         s, k = math.sin(rad(t)), -math.cos(rad(t))
-        parts.append(leaf(f"Leaf{i}", (0.34 * s, 0.34 * k, 0.765 + 0.010 * i), (0.735 * s, 0.735 * k, foot), w, (s, k, 0.60), LEAF if i % 2 else STEEL))
+        parts.append(leaf(f"Leaf{i}", (0.655 * s, 0.655 * k, 0.700), (0.725 * s, 0.725 * k, foot), w, (s, k, 0.10), LEAF if i % 2 else STEEL))
+    for i, t in enumerate((-10, 38, 90, 142, 190)):  # and five lying on the shoulder, tips over the edge
+        s, k = math.sin(rad(t)), -math.cos(rad(t))
+        parts.append(leaf(f"Top{i}", (0.05 * s, 0.05 * k, 0.800 + 0.006 * i), (0.690 * s, 0.690 * k, 0.742), 0.42, (0.1 * s, 0.1 * k, 1), STEEL if i % 2 else LEAF, 0.02))
     return parts
 
 
@@ -398,7 +400,7 @@ def ridged(name, path, r, us=12):
 def wyrm_helm():
     """The skin of a dragon's brow drawn back over the hair: two long horns sweep behind her, two short ones under them, spines stand from the jaw."""
     peak = lambda th: 0.10 * np.clip(1 - near(th, 0) / 16, 0, 1) * -1 + 0.10 * np.clip(1 - np.abs(near(th, 0) - 34) / 16, 0, 1)
-    side = lambda th: -0.46 * smooth(56, 68, near(th, 0)) * smooth(112, 98, near(th, 0)) - 0.30 * smooth(112, 150, near(th, 0))
+    side = lambda th: -0.46 * smooth(56, 68, near(th, 0)) * smooth(112, 98, near(th, 0)) - 0.44 * smooth(104, 150, near(th, 0))
     cowl = limb("Cowl", [(0.270, 0.790, 0.730), (0.44, 0.785, 0.730), (0.60, 0.705, 0.665), (0.725, 0.500, 0.480), (0.790, 0.004, 0.004)], FULL, 2.3, us=[-180, -156, -132, -112, -98, -84, -68, -56, -44, -34, -22, -11, 0, 11, 22, 34, 44, 56, 68, 84, 98, 112, 132, 156, 180], vs=[0, 0.15, 0.32, 0.5, 0.68, 0.85, 1], tone=SCALE, at=SNUG, rims="b", back=True, thick=0.045, low=lambda th: peak(th) + side(th), relief=lambda c: keeled(c, 0.17, 0.085), layers=G.SCALED)
     parts = [cowl]
     for s in (-1, 1):
