@@ -596,7 +596,7 @@ local function startIdle(m, root)
 	for key, j in pairs(ANIM.Joints) do
 		local part = m:FindFirstChild(j[1])
 		local joint = part and part:FindFirstChild(j[2])
-		if joint and joint:IsA("Motor6D") then r.joints[key] = joint end
+		if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then r.joints[key] = joint end
 	end
 	-- each NPC starts at its own point of the breathing and look cycles, so a crowd never moves in step
 	r.loco.time = (#(m:GetAttribute("SpawnId") or m.Name) * 7.31 + root.Position.X * 0.37) % 60
