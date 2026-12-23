@@ -298,8 +298,10 @@ end
 local HAIR_CAP = "ElysiumHairCap"
 local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
 	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep",
-	WayfarerLady = "cap", WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep" }
-local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true }
+	WayfarerLady = "cap", WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep",
+	HareLady = "cap", DeerLady = "cap", MoonmarkedLady = "cap", BoarLady = "deep", BearLady = "deep" }
+local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true,
+	DeerLady = "ears", MoonmarkedLady = "ears" }
 
 -- Under these the lower end of the Aesir antler's brace would hang out like a loose strap: it hides, the antler stays.
 local OVER_BRACE = { PlatinumLady = true, WayfarerLady = true, CrimsonSteelLady = true }
@@ -333,7 +335,9 @@ local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true,
 	ArmingSkirtVine = true, ArmingSkirtStep = true, ArmingSkirtLace = true, ArmingSkirtPleat = true, LadyGown = true,
 	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true,
 	LeafPetals = true, CaravanTunic = true, SmithApron = true, SentinelCoat = true, DuellistCoat = true, NightCoat = true, TemplePleats = true,
-	CourtTails = true, GlassWrap = true, ScarfCape = true, RidingSkirt = true, PathSurcoat = true, CrestCoat = true, BannerCoat = true } -- cloth kinds that hang behind the hips
+	CourtTails = true, GlassWrap = true, ScarfCape = true, RidingSkirt = true, PathSurcoat = true, CrestCoat = true, BannerCoat = true,
+	HareCoat = true, DeerCoat = true, BoarCoat = true, BearCoat = true, MoonCoat = true,
+	RiderTails = true, FawnTunic = true, BeaterJacket = true, ClawCoat = true, BearPelt = true, CrescentCoat = true } -- cloth kinds that hang behind the hips
 
 local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
 
