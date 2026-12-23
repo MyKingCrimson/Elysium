@@ -65,16 +65,6 @@ def _breast_waves(c):
     return np.minimum.reduce([spiral(x, c.y, 0.0, 0.40, 0.235, 2.4, 1), spiral(x, c.y, 0.47, 0.52, 0.13, 2.4, -1), spiral(x, c.y, 0.78, 0.50, 0.11, 2.0, 1), spiral(x, c.y, 0.30, 0.17, 0.075, 1.8, -1)])
 
 
-def _brow_spiral(c):
-    """One great copper spiral sewn on the front of the scarf, over the brow."""
-    c.orn = ink(spiral(c.P[..., 0], c.P[..., 2], 0.0, 0.475, 0.135, 2.4, 1), 0.024) * (c.P[..., 1] < -0.2)
-    return 0.030 * c.orn
-
-
-def copper_helm():
-    return dressed(L.copper_helm(), {"Scarf": (_brow_spiral, painted(A.CU, 0.95)), "Band": raised(lambda c: running(c, c.y - c.height / 2, 0.105, 0.030), None)})
-
-
 def copper_torso():
     inside = lambda c: smooth(0.045, 0.065, c.e)
     ring_ = raised(lambda c: running(c, c.y - c.height * 0.56, 0.155, 0.050), lambda c: smooth(0.02, 0.035, c.eb))
@@ -114,10 +104,6 @@ def _hammered(seed, sides="b", inset=0.135, spots=None, bare=True):
         rivet = np.maximum(np.abs(along - (k + 0.5) * 0.24 - 0.02 * np.sin(k * 5.1)), np.abs(d - 0.050 + 0.008 * np.sin(k * 3.3))) / (0.026 + 0.006 * np.sin(k * 2.3))
         return h * (1 - 0.7 * c.strap) + 0.016 * c.strap + 0.030 * np.clip((1 - rivet) * 2.2, 0, 1)
     return (relief, lambda c, h: [(c.strap, L.BAND)] + paint(c, h), BARE) if bare else (relief, paint)
-
-
-def iron_helm():
-    return dressed(L.iron_helm(), {"Brow": (lambda c: struck(c, 3, 0.8), None)})
 
 
 def iron_torso():
@@ -171,12 +157,6 @@ def pelt(seed=5, deep=0.050):
 
 def _frost(ferns, mirror=True, x=None, y=None, keep=0.03):
     return R.frosted(ferns, x=x or (lambda c: c.x), y=y or (lambda c: c.y), mirror=mirror, keep=lambda c: smooth(keep, keep + 0.02, c.e))
-
-
-def coldiron_helm():
-    turn = lambda c: R.heading(c) / 57.3 * 0.72
-    cap = R.frosted([((0.0, 0.42), (0.0, 0.92), 0.42), ((0.75, 0.42), (0.55, 0.88), 0.50), ((1.50, 0.34), (1.45, 0.86), 0.50)], x=turn)
-    return dressed(L.coldiron_helm(), {"Cap": _cleft(0.2, "b", cap), "Brim": pelt(5)})
 
 
 def coldiron_torso():
@@ -373,10 +353,6 @@ def _enamel_leaf(c, count, foot):
     return -0.008 * c.orn
 
 
-def gold_helm():
-    return dressed(Q.gold_helm(), {"Ray*": R.beaded("blr", 0.022, 0.012, 0.040, spine=False)})
-
-
 def gold_pauldron():
     return dressed(Q.gold_pauldron(), {"Ray*": R.beaded("blr", 0.026, 0.016, 0.048)})
 
@@ -456,12 +432,12 @@ def _set(module, name, **own):
 
 
 BUILDERS = {
-    "CopperLady": _set(L, "CopperLady", Helm=copper_helm, Torso=copper_torso, **L.Y.two_sided(copper_arm, copper_shoulder), Greave=copper_greave, Boot=R.copper_boot),
-    "IronLady": _set(L, "IronLady", Helm=iron_helm, Torso=iron_torso, Pauldron=iron_pauldron, Bracer=iron_bracer, Glove=iron_glove, Greave=iron_greave),
-    "ColdIronLady": _set(L, "ColdIronLady", Helm=coldiron_helm, Torso=coldiron_torso, Pauldron=coldiron_pauldron, Bracer=coldiron_bracer, Cuisse=coldiron_cuisse, Greave=coldiron_greave),
+    "CopperLady": _set(L, "CopperLady", Torso=copper_torso, **L.Y.two_sided(copper_arm, copper_shoulder), Greave=copper_greave, Boot=R.copper_boot),
+    "IronLady": _set(L, "IronLady", Torso=iron_torso, Pauldron=iron_pauldron, Bracer=iron_bracer, Glove=iron_glove, Greave=iron_greave),
+    "ColdIronLady": _set(L, "ColdIronLady", Torso=coldiron_torso, Pauldron=coldiron_pauldron, Bracer=coldiron_bracer, Cuisse=coldiron_cuisse, Greave=coldiron_greave),
     "CrimsonSteelLady": _set(L, "CrimsonSteelLady", Torso=crimson_torso, **L.Y.two_sided(crimson_cape, crimson_pauldron), Bracer=crimson_bracer, Cuisse=crimson_cuisse, Greave=crimson_greave),
     "SilverLady": _set(Q, "SilverLady", Torso=silver_torso, **L.Y.two_sided(silver_shoulder, lambda: silver_shoulder(False)), Bracer=silver_bracer, Cuisse=silver_cuisse, Greave=silver_greave),
-    "GoldLady": _set(Q, "GoldLady", Helm=gold_helm, Torso=gold_torso, Pauldron=gold_pauldron, Bracer=gold_bracer, Cuisse=gold_cuisse, Greave=gold_greave),
+    "GoldLady": _set(Q, "GoldLady", Torso=gold_torso, Pauldron=gold_pauldron, Bracer=gold_bracer, Cuisse=gold_cuisse, Greave=gold_greave),
     "PlatinumLady": _set(Q, "PlatinumLady", Torso=platinum_torso, Pauldron=platinum_shoulder, Bracer=platinum_bracer, Cuisse=platinum_cuisse, Greave=platinum_greave),
     "ObsidianLady": {piece: _glass(build) for piece, build in Q.BUILDERS["ObsidianLady"].items()} | dict(Torso=obsidian_torso),
 }
@@ -469,5 +445,4 @@ BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for
 DRAPES = L.DRAPES | Q.DRAPES
 HINGES = {}
 _T = S.tables(BUILDERS)
-_T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
