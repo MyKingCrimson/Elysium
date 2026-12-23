@@ -444,7 +444,7 @@ def parted(wide):
 def ruff(p, foot=0.42, high=0.98):
     """Fur lying round the shoulders, up behind the neck and down over the collarbones, clear of the chin."""
     tip = lambda th: smooth(48, 12, near(th, 0)) ** 1.5  # each front end narrows to a rounded tongue of fur
-    return [pelt("Ruff", [(foot, 1.05, 0.72), (0.62, 1.03, 0.78), (0.84, 0.90, 0.79), (high, 0.80, 0.74)], (12, 348), p, us=41, n=4.0, ragged=0.15, size=0.20,
+    return [pelt("Ruff", [(foot, 1.05, 0.72), (0.62, 1.03, 0.78), (0.84, 0.90, 0.79), (high, 0.80, 0.74)], (12, 348), p, us=33, n=4.0, ragged=0.09, size=0.27,
                  low=lambda th: -0.16 * smooth(100, 40, near(th, 0)) + (0.58 - foot) * tip(th), high=lambda th: below_chin(0.27)(th) - 0.24 * tip(th), thick=0.06, rims="btlr")]
 
 

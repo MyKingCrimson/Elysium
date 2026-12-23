@@ -381,7 +381,7 @@ def sea_greave():
 
 
 # ===================================================================================== the First Flame
-FL_WHITE, FL_BRASS, FL_EMBER, FL_CHAR = cloth("#C9BDA6"), metal("#A8662A", N.GO, light="#E8B060", dark="#3E1E0C"), cloth("#B2481E"), cloth("#33261F")
+FL_WHITE, FL_BRASS, FL_EMBER, FL_CHAR = replace(cloth("#C9BDA6"), streak=0, mottle=0.06), metal("#A8662A", N.GO, light="#E8B060", dark="#3E1E0C"), cloth("#B2481E"), cloth("#33261F")
 FLAME = look(FL_BRASS, FL_BRASS, FL_BRASS, FL_WHITE, leather("#5A3420"), "drop", edged(), 12)
 
 
@@ -701,6 +701,7 @@ def unit_torso():
     parts = G.robe(UNIT, ribbed, OD_GRAPH, collar=False) + [limb("NeckRing", [(0.76, 0.76, 0.60), (0.88, 0.70, 0.58), (0.91, 0.56, 0.46)], FULL, 3, us=17, vs=3, tone=OD_GRAPH, rims="", relief=ribbed)]
     gold = lambda c: np.maximum(mended(c, 5), 0)
     parts.append(G.shell(OD_WHITE, lambda c: fitted(c) - 0.010 * gold(c) + groove(np.abs(c.P[..., 0]), 0.010, 0.010), lambda c, h: [(np.maximum(gold(c), smooth(0.020, 0.012, np.minimum(c.eb, c.et))), OD_SEAM)], [(-0.16, 0.99, 0.61), (0.10, 1.03, 0.665), (0.42, 1.03, 0.675), (0.70, 1.0, 0.61), (0.83, 0.80, 0.50)], low=lambda th: -0.12 * np.clip(1 - near(th, 0) / 30, 0, 1) + 0.10 * A.window(th, 90, 10, 40) + 0.10 * A.window(th, -90, 10, 40), keel=0.05))
+    parts += [disc(f"Clasp{s}", (s * 0.36, 0.74, 0.50), (0, 1, 0), 0.15, [(1, -0.09), (0.95, 0.03), (0.60, 0.04), (0, 0.045)], OD_SEAM, 16) for s in (-1, 1)]  # hold the two straps at the shoulder blades
     for i, z in enumerate((-0.34, -0.58)):  # the waist in fitted rings
         parts.append(limb(f"Waist{i}", [(z - 0.11, 0.985, 0.60 + 0.01 * i), (z, 1.0, 0.625), (z + 0.09, 0.985, 0.60)], (-64, 64), 5, us=9, vs=3, tone=OD_WHITE, rims="btlr", thick=0.04, sides=lambda v: 6 * abs(2 * v - 1), relief=fitted, layers=lambda c, h: [(smooth(0.016, 0.010, c.e), OD_SEAM)]))
     parts.append(disc("SealPlate", (0, -0.745, 0.30), (0, -1, 0), 0.25, [(1, -0.02), (0.97, 0.03), (0, 0.045)], OD_WHITE, 24, relief=lambda c: 0.022 * unit_seal(c), layers=lambda c, h: [(np.maximum(unit_seal(c), smooth(0.022, 0.014, c.eb)), OD_SEAM)]))
@@ -731,7 +732,7 @@ def unit_trophy():
     def beat(c):
         dents = -0.030 * smooth(0.13, 0.0, np.hypot(c.x + 0.34, c.y - 0.42)) - 0.024 * smooth(0.10, 0.0, np.hypot(c.x - 0.46, c.y - 0.60))
         return A.beaten(c, 6) + dents + border(c, 0.055, 0.030, 0.016)[0] + 0.012 * split(c) + rivets(np.abs(c.x) - c.width / 2 + 0.09, (c.y % 0.24) - 0.12, [(0, 0)], 0.026, 0.020)
-    guard = limb("Trophy", [(-0.06, 0.80, 0.78), (0.30, 0.79, 0.78), (0.58, 0.69, 0.69), (0.80, 0.42, 0.42), (0.92, 0.22, 0.22)], (-4, 184), 3.2, us=13, vs=6, tone=TROPHY, rims="btlr", back=True, thick=0.06, relief=beat, layers=lambda c, h: [(G.rim_of(c, 0.055), TROPHY_RIM), (split(c), OD_SEAM)])
+    guard = limb("Trophy", [(-0.06, 0.80, 0.78), (0.30, 0.80, 0.79), (0.50, 0.775, 0.765), (0.70, 0.665, 0.665), (0.85, 0.42, 0.42), (0.925, 0.20, 0.20)], (-4, 184), 3.4, us=17, vs=6, tone=TROPHY, rims="btlr", back=True, thick=0.06, relief=beat, layers=lambda c, h: [(G.rim_of(c, 0.055), TROPHY_RIM), (split(c), OD_SEAM)])
     return unit_pauldron() + [guard]
 
 
@@ -773,8 +774,8 @@ def coach_helm():
 def coach_torso():
     """The long green driving coat, three capes deep; the Path itself runs down the front in coins."""
     parts = [H.core(COAT, "double"), H.stand(COAT, 1.24, 40, CO_GREEN)]
-    for i, (foot, wide) in enumerate(((-0.02, 0.05), (0.24, 0.035), (0.48, 0.02))):
-        parts.append(limb(f"Cape{i}", [(foot, 1.045 + wide, 0.67 + wide), (max(foot + 0.12, 0.58), 1.04 + wide * 0.8, 0.665 + wide * 0.8), (0.76, 1.0, 0.62), (0.88, 0.76, 0.52)], (20, 340), 5, us=17, vs=4, tone=CO_GREEN, rims="blr", back=True, thick=0.04, relief=lambda c: groove(c.eb - 0.045, 0.012, 0.009) + 0.030 * (noise(c.x * 0.8, c.y * 0.4, 2.0, 6) - 0.5), layers=lambda c, h: [(smooth(0.030, 0.022, c.eb), CO_COIN)]))
+    for i, (foot, wide) in enumerate(((-0.02, 0.02), (0.24, 0.045), (0.48, 0.07))):
+        parts.append(limb(f"Cape{i}", [(foot, 1.045 + wide, 0.67 + wide), (max(foot + 0.12, 0.58), 1.04 + wide * 0.8, 0.665 + wide * 0.8), (0.76, 1.0, 0.62), (0.88, 0.76, 0.52)], (20, 340), 5, us=17, vs=4, tone=CO_GREEN, rims="blr", back=True, thick=0.04, relief=lambda c: groove(c.eb - 0.066, 0.012, 0.009) + 0.030 * (noise(c.x * 0.8, c.y * 0.4, 2.0, 6) - 0.5), layers=lambda c, h: [(smooth(0.052, 0.044, c.eb), CO_COIN)]))
     seed = 0
     for i, z in enumerate(np.arange(0.62, -1.20, -0.105)):
         for x in ((-0.055, 0.055) if i % 2 else (0.0,)):
@@ -788,8 +789,8 @@ def coach_torso():
 
 def coach_pauldron():
     parts = [H.arm(COAT), H.cap(COAT, CO_GREEN)]
-    for i, (foot, r) in enumerate(((-0.18, 0.755), (0.08, 0.735), (0.32, 0.715))):
-        parts.append(limb(f"Cape{i}", [(foot, r, r - 0.01), (0.46, 0.70 + 0.01 * (2 - i), 0.69 + 0.01 * (2 - i)), (0.68, 0.57, 0.57), (0.82, 0.28, 0.28), (0.86, 0.004, 0.004)], FULL, 3.4, us=17, vs=5, tone=CO_GREEN, rims="b", back=True, thick=0.04, low=lambda th: 0.42 * A.window(th, -90, 38, 24), relief=lambda c: groove(c.eb - 0.045, 0.012, 0.009) + 0.03 * (noise(c.x, c.y, 1.3, 3) - 0.5), layers=lambda c, h: [(smooth(0.030, 0.022, c.eb), CO_COIN)]))
+    for i, (foot, r) in enumerate(((-0.18, 0.725), (0.08, 0.742), (0.32, 0.758))):
+        parts.append(limb(f"Cape{i}", [(foot, r, r - 0.01), (0.46, 0.70 + 0.017 * i, 0.69 + 0.017 * i), (0.68, 0.57 + 0.017 * i, 0.57 + 0.017 * i), (0.82 + 0.012 * i, 0.28, 0.28), (0.86 + 0.014 * i, 0.004, 0.004)], FULL, 3.4, us=17, vs=5, tone=CO_GREEN, rims="b", back=True, thick=0.04, low=lambda th: 0.42 * A.window(th, -90, 38, 24), relief=lambda c: groove(c.eb - 0.066, 0.012, 0.009) + 0.03 * (noise(c.x, c.y, 1.3, 3) - 0.5), layers=lambda c, h: [(smooth(0.052, 0.044, c.eb), CO_COIN)]))
     return parts
 
 
@@ -799,7 +800,7 @@ def coach_bracer():
 
 
 # ===================================================================================== the unnamed king of Lumengard
-KI_SILVER, KI_GOLD, KI_CLOTH, KI_LEAF = metal("#A9ADB4", A.ST, light="#F0F3F6", dark="#4A505C"), metal("#C09A4A", N.GO), cloth("#C9C6BC"), metal("#8FA9A0", A.ST, light="#D8EAE2", dark="#3A4C48")
+KI_SILVER, KI_GOLD, KI_CLOTH, KI_LEAF = metal("#A9ADB4", A.ST, light="#F0F3F6", dark="#4A505C"), metal("#C09A4A", N.GO), replace(cloth("#C9C6BC"), streak=0, mottle=0.06), metal("#8FA9A0", A.ST, light="#D8EAE2", dark="#3A4C48")
 KING = look(KI_SILVER, KI_SILVER, KI_GOLD, KI_CLOTH, leather("#7A6A54"), "leaf", lambda c: C_vein(c) + border(c, 0.030, 0.016, 0.011)[0], 12)
 
 
@@ -884,7 +885,7 @@ def dragon_helm():
 
 
 def dragon_torso():
-    """Belly plates before, keeled scale on the flanks, a row of back spines."""
+    """Belly plates before, keeled scale on the flanks; the spine behind is cloth (SpineCape)."""
     front = lambda c: smooth(0.47, 0.43, np.abs(c.P[..., 0]) + 0.18 * np.clip(-c.P[..., 2], 0, 1)) * (c.P[..., 1] < 0)
 
     def relief(c):
@@ -892,7 +893,6 @@ def dragon_torso():
         k = ((c.P[..., 2] + 0.10 * np.abs(c.P[..., 0])) / 0.17) % 1
         return hide_scales(c) * (1 - c.front) + c.front * (0.050 * (1 - k) + 0.015) + border(c, 0.045, 0.02, 0.014, "bt")[0]
     parts = G.robe(DRAGON, small_scales, layers=SCALED) + [G.shell(DR_SCALE, relief, lambda c, h: [(m * (1 - c.front), t) for m, t in SCALED(c, h)] + [(c.front, DR_BELLY)], keel=0.07)]
-    parts += [shard(f"Spine{i}", (0, 0.66 + 0.02 * (i == 1), z + 0.12), (0, 1.02 - 0.05 * i, z - 0.02), 0.26, DR_HORN, (0.99, 0, 0), thick=0.05, belly=0.3, back=True) for i, z in enumerate((0.56, 0.30, 0.04, -0.20))]
     parts += [horn(f"Rib{s}{i}", [(s * 0.96, 0.10, z), (s * 0.94, -0.52, z - 0.02), (s * 0.66, -0.76, z - 0.07), (s * 0.44, -0.80, z - 0.13)], 0.060, DR_HORN, 8, 6) for s in (-1, 1) for i, z in enumerate((0.50, 0.24, -0.02))]
     parts += stone(DRAGON, (0, -0.80, 0.32), (0, -1, 0), 0.13, 1.3) + [plate(DRAGON, f"Hip{t}", [(-1.16, 1.06, 0.70), (-0.84, 1.05, 0.69), (-0.56, 1.02, 0.63)], t, 24, "lancet", n=5, belly=0.05, layers=SCALED) for t in (-136, -84, 84, 136, 180)]
     return parts + G.belt(DRAGON.leather, DR_HORN, segs=6)
@@ -930,7 +930,7 @@ SOURCES = {  # set: (name in the game, the sourcebook's entry, colours of its cl
     "OdinUnit": ("Odin-Unit", "Book VIII, The Aesir and the Vanir", [("PorcelainSkirt", "#FFFFFF"), ("StrapCape", "#FFFFFF")], "Built towards perfect form for its own sake. The gold marks where it met something better."),
     "Coachman": ("Coachman of the Way", "Book II, The Warden of the Way; Book X, Ringbearers and the Carriage", [("BoxCoat", "#FFFFFF")], "Bottle green, cut for long roads and bad weather. The coins on it are worn smooth, every one."),
     "UnnamedKing": ("The Unnamed King", "Book VI, Awen Divarvel", [("TwigRobe", "#FFFFFF"), ("TrainCape", "#FFFFFF")], "Elven silver from the city that no longer says his name. The name on the crown has been sanded away."),
-    "Wyrmscale": ("Shed Scale of the Colum", "Book XI, Dragons", [("ScaleSkirt", "#FFFFFF"), ("SpineCape", "#FFFFFF"), ("ArmCloakWing", "#FFFFFF")], "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell."),
+    "Wyrmscale": ("Shed Scale of the Colum", "Book XI, Dragons", [("ShedSkirt", "#FFFFFF"), ("SpineCape", "#FFFFFF"), ("ArmCloakWing", "#FFFFFF")], "Nobody took it from a dragon. A dragon turned over in its sleep, and somebody was brave enough to pick up what fell."),
 }
 _robe_glove = lambda m: G.soft_glove(m.leather, shade(m.leather, 0.72))
 _plate = lambda m, sole: G.shoe(m.leather, plates=sole)

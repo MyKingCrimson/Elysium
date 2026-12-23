@@ -130,7 +130,7 @@ PANELS = {
     # his Unnamed King: pale silk to the ankle, golden twigs sewn up from the hem
     "TwigRobe": Cloth(6, tails(lo=36, hi=178, left=1.86, right=1.86, grow=1.20, flare=0.30, cols=5, look="garland", dye="#C2C2BC", thread="#B08A3C", pleats=(0.17, 0.62))),
     # his Shed Scale: a skirt of keeled scales to the knee
-    "ScaleSkirt": Cloth(4, tails(lo=36, hi=178, left=1.40, right=1.40, grow=1.18, flare=0.25, cols=4, look="wyrm", dye="#5E3024", thread="#D08A54")),
+    "ShedSkirt": Cloth(4, tails(lo=36, hi=178, left=1.40, right=1.40, grow=1.18, flare=0.25, cols=4, look="wyrm", dye="#5E3024", thread="#D08A54")),
     # her Bear: a slim coat of green felt to the ankle, a row of claws over the hem
     "ClawCoat": Cloth(7, (*pair(lo=6, hi=90, left=1.72, right=1.74, grow=1.04, flare=0.16, look="claws", dye="#2F5048", thread="#B99A6E"), *pair(lo=92, hi=179, left=1.74, right=1.76, grow=1.04, flare=0.20, look="claws", dye="#2F5048", thread="#B99A6E"))),
     # her Moonmarked: open in front, the hem one long crescent from the hip to the calf, the month along it in tin
@@ -253,6 +253,7 @@ class Pelt:
     side: float = 0.0  # studs its middle lies to her left
     depth: float = 0.0  # studs its folds stand open at the hem; how many there are is the drawing's `folds`
     points: int = 0  # the hem ends in so many points
+    bow: float = 0.16  # how far its sides bend round the back
     twin: Panel | None = None  # a second strip, as far to her right as `side` puts the first one to her left
 
 
@@ -281,13 +282,13 @@ PELTS |= {
     # his Born Between: sea on the left, leaves on the right, a gold seam where they meet
     "ClaimedCape": Pelt(0.54, 0.80, 2.70, Panel(0, 0, 2.70, 2.70, cols=5, look="halves", dye="#2A4E70", thread="#BFE0E0", wide=1.36), flare=0.26, point=0.05, ragged=0.07),
     # his Crimson King's Harness: three church windows in wine glass, each ending in its point
-    "WindowCape": Pelt(0.52, 0.80, 2.92, Panel(0, 0, 2.92, 2.92, cols=7, look="gothic", dye="#2C2830", thread="#A8A0B0", wide=1.36), flare=0.30, point=0.0, ragged=0.0, points=3),
+    "WindowCape": Pelt(0.52, 0.80, 2.92, Panel(0, 0, 2.92, 2.92, cols=7, look="windows", dye="#2C2830", thread="#A8A0B0", wide=1.36), flare=0.30, point=0.0, ragged=0.0, points=3),
     # his Odin-Unit: two white straps from the shoulders
-    "StrapCape": Pelt(0.17, 0.21, 2.70, Panel(0, 0, 2.70, 2.70, cols=3, look="circuit", dye="#D4D6D8", thread="#B98A34", wide=0.40), flare=0.24, point=0.0, ragged=0.0, points=1, side=0.30, twin=Panel(20, 20, 2.70, 2.70, cols=3, look="circuit", dye="#D4D6D8", thread="#B98A34", wide=0.40)),
+    "StrapCape": Pelt(0.19, 0.20, 2.55, Panel(0, 0, 2.55, 2.55, cols=3, look="strap", dye="#D4D6D8", thread="#B98A34", wide=0.40), lift=0.56, flare=0.14, point=0.0, ragged=0.0, side=0.36, bow=0.0, twin=Panel(20, 20, 2.55, 2.55, cols=3, look="strap", dye="#D4D6D8", thread="#B98A34", wide=0.40)),
     # his Unnamed King: a train of silver leaves edged in gold
     "TrainCape": Pelt(0.62, 1.04, 3.10, Panel(0, 0, 3.10, 3.10, cols=5, look="leaves", dye="#A6ACAE", thread="#D8B45E", wide=1.60), flare=0.42, point=0.02, ragged=0.13),
     # his Shed Scale: the skin of the spine running on as a tail
-    "SpineCape": Pelt(0.40, 0.12, 2.90, Panel(0, 0, 2.90, 3.10, cols=5, look="spine", dye="#5E3024", thread="#D9C39A"), flare=0.56, point=0.08, ragged=0.0, tail=0.20),
+    "SpineCape": Pelt(0.36, 0.13, 2.90, Panel(0, 0, 2.90, 3.10, cols=5, look="spine", dye="#5E3024", thread="#D9C39A"), flare=0.34, point=0.08, ragged=0.0, tail=0.20, bow=0.02),
 }
 CAPES = ("ScarfCape", *PELTS)
 
@@ -380,7 +381,7 @@ def pelt_point(q: Pelt, a: float, t: float):
         long -= 0.22 * abs(((a + 1) / 2 * q.points) % 1 - 0.5) * 2 * t ** 4
     long += q.tail * math.exp(-((a / 0.17) ** 4)) * min(1.0, t * 1.2) ** 2
     wide = q.top + (q.foot - q.top) * t
-    return q.side + a * wide, q.off + fold_at(q.drawing, a, t, q.depth) + q.flare * t - 0.16 * a * a * (1 - 0.5 * t), q.lift - long * t - 0.10 * a * a * (1 - t)
+    return q.side + a * wide, q.off + fold_at(q.drawing, a, t, q.depth) + q.flare * t - q.bow * a * a * (1 - 0.5 * t), q.lift - long * t - 0.10 * a * a * (1 - t)
 
 
 def sheet(kind: str) -> dict:
@@ -796,9 +797,26 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.maximum(band(edge, 0.040, 0.014), 0.8 * band(np.abs(x), 0.0, 0.008) * (foot > 0.34))
         r = np.abs(x) + np.abs(foot - 0.26) * 0.8
         ink = np.maximum(ink, band(r, 0.080, 0.012))
+    elif p.look == "strap":  # stiff white webbing between two gold edges
+        ink = np.maximum(np.clip((0.050 - np.abs(edge - 0.045)) / 0.006, 0, 1) * (edge > 0.012), 0.8 * band(np.abs(x), 0.0, 0.007))
+        field = 1 - 0.35 * band(edge, 0.105, 0.012)
+    elif p.look == "windows":  # three tall lancets side by side, wine glass between silver bars
+        n, tall = 3, 0.68 * long
+        q = np.abs((x / wide + 0.5) * n % 1 - 0.5) * wide / n
+        up, half = foot - 0.13, wide / n / 2 - 0.040
+        cut = half * np.clip(1 - np.clip((up - tall * 0.72) / (tall * 0.28), 0, 1) ** 1.7, 0, 1)
+        d = np.minimum(cut - q, up) * (up < tall)
+        rose = np.clip(d / 0.010, 0, 1) * (up < tall)
+        inside = d > 0
+        bars = np.maximum(np.clip((0.008 - q) / 0.004, 0, 1), np.clip((0.010 - np.abs((up / (tall * 0.72) * 5 + 0.5) % 1 - 0.5) * tall * 0.72 / 5) / 0.004, 0, 1) * (up < tall * 0.76))
+        ink = np.maximum(0.75 * bars * inside, np.clip((0.022 - np.abs(cut + 0.008 - q)) / 0.007, 0, 1) * (up > -0.02) * (up < tall + 0.02))
+        ink = np.maximum(ink, np.maximum(np.clip((0.022 - np.abs(up)) / 0.007, 0, 1), band(foot, 0.035, 0.014)))
+        rose = rose * (0.72 + 0.45 * np.clip(up / tall, 0, 1))  # the glass is lighter toward the point
     elif p.look == "coins":
         ink = np.maximum(band(edge, 0.035, 0.014), 0.8 * band(foot, 0.16, 0.007))
         inner = np.where(p.lo < 90, x + wide / 2, wide / 2 - x) if p.hi <= 180 else np.where(p.hi > 270, wide / 2 - x, x + wide / 2)
+        if p.back:  # a row down the split behind as well
+            inner = wide / 2 - np.abs(x)
         for k in range(int(long / 0.21)):
             r = np.hypot(inner - 0.115, foot - 0.30 - 0.21 * k)
             coin_ = np.clip((0.054 - r) / 0.008, 0, 1) * (0.80 + 0.35 * (np.abs(r - 0.044) < 0.007)) * np.where((np.abs(inner - 0.115) < 0.012) & (np.abs(foot - 0.30 - 0.21 * k) < 0.012), 0.35, 1.0)
@@ -993,8 +1011,8 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.maximum(ink, 0.8 * np.maximum(sewn, tack))
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]
     out = base + (rgb(p.thread) - base) * (0.92 * np.clip(ink, 0, 1))[..., None]
-    out = out + (rgb({"gothic": "#5E1830", "bronze": "#2E3E5E"}.get(p.look, "#E9C4BE")) - out) * rose[..., None]
-    if p.look == "gothic":
+    out = out + (rgb({"gothic": "#5E1830", "windows": "#74203A", "bronze": "#2E3E5E"}.get(p.look, "#E9C4BE")) - out) * rose[..., None]
+    if p.look in ("gothic", "windows"):
         out = out + (rgb(p.thread) - out) * (0.92 * np.clip(ink, 0, 1))[..., None]
     if p.look == "flames":  # white, then ember, then gold at the points nearest the hem
         glow = np.clip(1.15 - foot / 0.5, 0, 1)[..., None]

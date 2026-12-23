@@ -104,5 +104,5 @@ return {
 	Wayfarer = { { kind = "SplitSkirtKnee", color = hex("#8A6240") } },
 	WayfarerLady = { { kind = "RidingSkirt", color = hex("#FFFFFF") } },
 	Wolf = { { kind = "PackCoat", color = hex("#FFFFFF") } },
-	Wyrmscale = { { kind = "ScaleSkirt", color = hex("#FFFFFF") }, { kind = "SpineCape", color = hex("#FFFFFF") }, { kind = "ArmCloakWing", color = hex("#FFFFFF") } },
+	Wyrmscale = { { kind = "ShedSkirt", color = hex("#FFFFFF") }, { kind = "SpineCape", color = hex("#FFFFFF") }, { kind = "ArmCloakWing", color = hex("#FFFFFF") } },
 } :: { [string]: { { kind: string, color: Color3 } } }
