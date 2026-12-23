@@ -1,0 +1,31 @@
+<!doctype html><html><body style="margin:0"><script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script><script src="limb.data.js"></script><script src="mend.data.js"></script>
+<script type="module">
+// What the game's own LimbMend shows, frame by frame. ?mode=day|night &view=arm|leg|back|chest|far &cover=bare|plate ; renderAt(seconds). ?view=pieces shows the grey pieces.
+// limb.data.js: test/run_check.py --limb ; mend.data.js: "window.PIECES=" + models/mend/out/pieces.json merged with GoldRing of models/wounds/out/pieces.json
+import * as THREE from 'three';
+const P = new URLSearchParams(location.search), NIGHT = P.get('mode') === 'night', VIEW = P.get('view') || 'arm', SHOW = window.SCENES.find((s) => s.head.cover === (P.get('cover') || 'bare'));
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }), W = +(P.get('w') || 1280), H = 720; r.setSize(W, H); document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(NIGHT ? 0x1b2136 : 0x978c9c); scene.add(new THREE.HemisphereLight(NIGHT ? 0x7488b8 : 0xe9e2f0, NIGHT ? 0x1c1c22 : 0x5c5040, NIGHT ? 1.6 : 1.5));
+const sun = new THREE.DirectionalLight(NIGHT ? 0x9db4e6 : 0xffdfba, NIGHT ? 1.2 : 2.4); sun.position.set(-5, 9, VIEW === 'pieces' ? 7 : -6); scene.add(sun);
+const shapes = {};
+for (const [name, d] of Object.entries(window.PIECES)) {
+  const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(d.v.flat(), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n.flat(), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(d.c.flatMap((c) => { const l = c ** 2.2; return [l, l, l]; }), 3)); g.setIndex(d.f.flat());
+  g.computeBoundingBox(); const size = g.boundingBox.getSize(new THREE.Vector3()), mid = g.boundingBox.getCenter(new THREE.Vector3()); if (VIEW !== 'pieces') g.translate(-mid.x, -mid.y, -mid.z).scale(1 / size.x, 1 / size.y, 1 / size.z); shapes[name] = g; // Roblox: a mesh fills its part's box
+}
+const box = new THREE.BoxGeometry(1, 1, 1); box.setAttribute('color', new THREE.Float32BufferAttribute(new Array(72).fill(1), 3));
+const V = { arm: [[-4.6, 4.3, -5.4], [-1.5, 3.45, 0], 22], leg: [[2.3, 2, -6], [0.5, 1.5, 0], 24], back: [[-5, 4, 5], [-1.5, 3.45, 0], 22], chest: [[-2.2, 4.2, -7], [0, 3.4, 0], 26], far: [[-4, 4.4, -14], [0, 3, 0], 30], pieces: [[1.6, 1.2, 9], [0, 0, 0], 26] }, [eye, look, fov] = V[VIEW], cam = new THREE.PerspectiveCamera(fov, W / H, 0.1, 100); cam.position.set(...eye); cam.lookAt(...look);
+const live = [];
+if (VIEW === 'pieces') Object.entries(shapes).forEach(([n, g], i) => { const k = { MendWedge: 3.5, MendBand: 1.3, MendSkinEdge: 1.3 }[n] || 1.1, m = new THREE.Mesh(g, new THREE.MeshStandardMaterial({ vertexColors: true, color: '#c8c4bc', roughness: 0.8 })); m.position.set((i % 5 - 2) * 1.5, i > 4 ? -1 : 0.9, 0); m.scale.setScalar(k); scene.add(m); });
+window.renderAt = (t) => {
+  for (const o of live.splice(0)) { scene.remove(o); o.material?.dispose(); }
+  if (VIEW !== 'pieces') for (const p of SHOW.frames[Math.max(0, Math.min(SHOW.frames.length - 1, Math.round(t * 30)))].p) {
+    if (p.n === 'MendLamp') { const l = new THREE.PointLight(new THREE.Color().setRGB(...p.c, THREE.SRGBColorSpace), p.l * 6, 5); l.position.set(p.m[12], p.m[13], p.m[14]); scene.add(l); live.push(l); continue; }
+    if (p.o < 0.01) continue;
+    const c = new THREE.Color().setRGB(...p.c, THREE.SRGBColorSpace), opts = { vertexColors: true, color: c, transparent: p.o < 0.99, opacity: p.o, depthWrite: p.o >= 0.99 };
+    const m = new THREE.Mesh(shapes[p.n] || box, p.neon ? new THREE.MeshBasicMaterial(opts) : new THREE.MeshStandardMaterial({ ...opts, roughness: 0.75 }));
+    m.matrixAutoUpdate = false; m.matrix.fromArray(p.m).scale(new THREE.Vector3(...p.s)); scene.add(m); live.push(m);
+  }
+  r.render(scene, cam);
+};
+document.title = 'ready';
+</script></body></html>

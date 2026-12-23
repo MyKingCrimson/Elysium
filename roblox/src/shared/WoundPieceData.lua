@@ -199,8 +199,8 @@ return {
 		},
 		Flap = { 0.12, -0.0217, 0.0449 },
 	},
-	PuncturedPlate = {
-		Size = Vector3.new(0.7904, 0.7824, 0.1338), Middle = Vector3.new(-0.0036, -0.0048, 0.0679),
+	StabbedPlate = {
+		Size = Vector3.new(1, 0.342, 0.01), Middle = Vector3.new(0, -0.009, 0.007),
 	},
 	InjuryInkLine = {
 		Size = Vector3.new(1, 0.0575, 0.004), Middle = Vector3.new(0, 0.0385, 0.002),

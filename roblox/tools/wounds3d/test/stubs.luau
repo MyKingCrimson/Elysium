@@ -101,7 +101,7 @@ function Inst:Clear() end
 function Inst:Emit() end
 function Inst:Destroy() self.Parent = nil end
 local Instance = {}
-Instance.new = function(class) return setmetatable({ _kids = {}, _attrs = {}, ClassName = class, Name = class }, Inst) end
+Instance.new = function(class) return setmetatable({ _kids = {}, _attrs = {}, ClassName = class, Name = class, C0 = if class == "Weld" then CFrame.identity else nil }, Inst) end
 function Inst:Clone()
 	local copy = Instance.new(self.ClassName)
 	for k, v in self do if string.sub(k, 1, 1) ~= "_" then rawset(copy, k, v) end end

@@ -51,6 +51,7 @@ export type Mark = {
 	face: string, at: { number }, size: { number }, shade: string, t: { number },
 	thick: number?, turn: number?, grow: string?, from: number?, go: string?, slide: number?,
 	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, on: string?, off: number?, hang: boolean?, line: number?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
+	mesh: string?, -- a piece of MendPieceData in place of a plain block, once those meshes are in the place
 	-- drawn marks: draw = image kind, variant = which drawing, single = one image without stages, tint = "cloth" | "piece",
 	-- layer = order above the surface; blocks = an old block mark that only stands in while the images are missing
 	draw: string?, variant: number?, single: boolean?, tint: string?, layer: number?, blocks: boolean?,
@@ -260,70 +261,28 @@ local function battered(spots: { { any } }, split: { any }): Recipe
 	return { Time = 1.6, Marks = marks }
 end
 
--- Shared ending of the trunk and head recipes: bare skin closes over, then gives way to the body.
-local function skinOver(marks: { Mark }, faces: { string }, from: number)
-	for _, face in faces do
-		mark(marks, { face = face, at = { 0, 0 }, size = { 1, 1 }, shade = "Skin", thick = 0.1, grow = "up", from = 1,
-			t = { from, 0.88, 0.9, 1 }, go = "fade", min = if face == "Front" then 0 else 1 })
+-- Chest and hips: nothing is laid bare. Three gold bands are drawn across one after another, a wedge locks each, they turn verdigris and go.
+local BAND_TIME = 2.8 -- seconds, as long as a limb takes
+local function boundTrunk(bands: { { any } }): Recipe
+	local marks: { Mark } = {}
+	for index, band in bands do
+		local face, x, y, wide, turn = band[1], band[2], band[3], band[4], band[5]
+		local starts = band[6] / BAND_TIME
+		local least = if index == 1 then 0 else 1
+		mark(marks, { face = face, at = { x, y }, size = { wide, 0.05 }, square = true, turn = turn, shade = "Stitch", shadeTo = "Glow", shift = { 0.68, 0.8 }, neon = true, mesh = "MendBand",
+			thick = 0.035, grow = "across", from = if index % 2 == 0 then 1 else -1, t = { starts, starts + 0.13, 0.82, 0.97 }, go = "fade", min = least })
+		mark(marks, { face = face, at = { x, y }, size = { 0.09, 0.235 }, square = true, turn = turn + 90, shade = "Stitch", shadeTo = "Glow", shift = { 0.68, 0.8 }, neon = true, mesh = "MendWedge",
+			thick = 0.06, slide = 0.2, t = { starts + 0.1, starts + 0.17, 0.82, 0.97 }, go = "fade", min = least })
 	end
+	return { Time = BAND_TIME, Marks = marks }
 end
 
--- Chest: breastbone and spine first, ribs reach round one pair after another, muscle lays over, skin closes.
 local function brokenTorso(): Recipe
-	local marks: { Mark } = {}
-	mark(marks, { face = "Front", at = { 0, 0.05 }, size = { 0.1, 0.8 }, shade = "Bone", thick = 0.06, grow = "up", from = 1, t = { 0, 0.16, 0.6, 0.66 }, go = "fade" })
-	mark(marks, { face = "Back", at = { 0, 0 }, size = { 0.12, 1 }, shade = "Bone", thick = 0.06, grow = "up", from = 1, t = { 0, 0.2, 0.6, 0.66 }, go = "fade", min = 1 })
-	for rib = 1, 4 do
-		local y = 0.42 - rib * 0.17
-		local starts = 0.05 + rib * 0.045
-		for side = -1, 1, 2 do
-			mark(marks, { face = "Front", at = { side * 0.27, y }, size = { 0.44 - rib * 0.02, 0.07 }, turn = side * -7, shade = "Bone", thick = 0.05,
-				grow = "across", from = -side, t = { starts, starts + 0.14, 0.6, 0.66 }, go = "fade", min = if rib % 2 == 0 then 1 else 0 })
-			mark(marks, { face = "Back", at = { side * 0.27, y }, size = { 0.44, 0.07 }, turn = side * 7, shade = "Bone", thick = 0.05,
-				grow = "across", from = -side, t = { starts, starts + 0.14, 0.6, 0.66 }, go = "fade", min = 3 })
-		end
-	end
-	for side = -1, 1, 2 do
-		mark(marks, { face = "Front", at = { side * 0.25, 0.24 }, size = { 0.46, 0.42 }, shade = "Muscle", thick = 0.08, grow = "across", from = side,
-			t = { 0.32, 0.5, 0.86, 0.9 }, go = "fade" })
-		for band = 1, 3 do
-			mark(marks, { face = "Front", at = { side * 0.13, 0.08 - band * 0.17 }, size = { 0.22, 0.14 }, shade = if band % 2 == 0 then "Muscle" else "MuscleDark",
-				thick = 0.08, grow = "up", from = 1, t = { 0.36 + band * 0.05, 0.5 + band * 0.05, 0.86, 0.9 }, go = "fade", min = 1 })
-		end
-		mark(marks, { face = "Back", at = { side * 0.25, 0.1 }, size = { 0.46, 0.75 }, shade = if side < 0 then "Muscle" else "MuscleDark", thick = 0.08,
-			grow = "up", from = 1, t = { 0.34, 0.6, 0.86, 0.9 }, go = "fade", min = 2 })
-	end
-	skinOver(marks, { "Front", "Back" }, 0.6)
-	-- bone and muscle are not drawn over hard armour: there the trunk knits out of sight under its cuts and dents
-	for _, made in marks do
-		made.on = "skin"
-	end
-	return { Time = 2.8, Marks = marks }
+	return boundTrunk({ { "Front", 0, 0.02, 0.62, -4, 0 }, { "Front", 0, 0.24, 0.62, 4, 0.42 }, { "Front", 0, -0.2, 0.62, 3, 0.84 } })
 end
 
--- Hips (a low, wide part): the base of the spine sets, the hip bones spread from it, two bands of muscle wrap, skin closes.
 local function brokenCore(): Recipe
-	local marks: { Mark } = {}
-	mark(marks, { face = "Back", at = { 0, 0 }, size = { 0.16, 0.9 }, shade = "Bone", thick = 0.07, grow = "up", from = 1, t = { 0, 0.14, 0.6, 0.66 }, go = "fade" })
-	mark(marks, { face = "Front", at = { 0, -0.1 }, size = { 0.12, 0.7 }, shade = "Bone", thick = 0.06, grow = "up", from = 1, t = { 0.04, 0.18, 0.6, 0.66 }, go = "fade", min = 1 })
-	for side = -1, 1, 2 do
-		mark(marks, { face = "Front", at = { side * 0.27, 0.05 }, size = { 0.44, 0.55 }, turn = side * 5, shade = "Bone", thick = 0.05, grow = "across", from = -side,
-			t = { 0.1, 0.3, 0.6, 0.66 }, go = "fade" })
-		mark(marks, { face = "Back", at = { side * 0.28, 0.1 }, size = { 0.42, 0.5 }, shade = "Bone", thick = 0.05, grow = "across", from = -side,
-			t = { 0.12, 0.32, 0.6, 0.66 }, go = "fade", min = 1 })
-	end
-	for band = 1, 2 do
-		mark(marks, { face = "Front", at = { 0, 0.75 - band * 0.5 }, size = { 0.96, 0.46 }, shade = if band == 1 then "Muscle" else "MuscleDark", thick = 0.08,
-			grow = "across", from = if band == 1 then -1 else 1, t = { 0.3 + band * 0.06, 0.52 + band * 0.06, 0.86, 0.9 }, go = "fade" })
-		mark(marks, { face = "Back", at = { 0, 0.75 - band * 0.5 }, size = { 0.96, 0.46 }, shade = if band == 1 then "MuscleDark" else "Muscle", thick = 0.08,
-			grow = "across", from = if band == 1 then 1 else -1, t = { 0.32 + band * 0.06, 0.54 + band * 0.06, 0.86, 0.9 }, go = "fade", min = 2 })
-	end
-	skinOver(marks, { "Front", "Back" }, 0.6)
-	-- bone and muscle are not drawn over hard armour: there the trunk knits out of sight under its cuts and dents
-	for _, made in marks do
-		made.on = "skin"
-	end
-	return { Time = 2.8, Marks = marks }
+	return boundTrunk({ { "Front", 0, 0.32, 0.56, -2, 0 }, { "Front", 0, -0.32, 0.56, 2, 0.5 } })
 end
 
 -- One crack: a crooked dark line over a face. Gold light runs along it from its first point, the dark closes
@@ -607,7 +566,7 @@ local MEND = {
 			-- burst rings show the dark padding under them, not skin
 			Mail = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Stitches = true },
 			Plate = { Edge = "SplitPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
-			PlateHole = { Edge = "PuncturedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.3 },
+			PlateHole = { Edge = "StabbedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.16 },
 			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
 			Dot = { Ink = "InjuryInkDot", Stitches = true, Reach = 0.25 },
 			Ring = { Ring = true },
@@ -889,7 +848,7 @@ return {
 			GrassImpulse = { Scale = 1.7, Strength = 0.9, Time = 0.7 },
 			GrassBloom = { Scale = 1.2, Time = 9 }, -- flowers open in the grass around the healed for this long
 		},
-		-- A broken region knitting back, in four clear stages: bone, muscle, skin, then the limb itself.
+		-- A broken region knitting back. Glass is what plays once its meshes are in the place (LimbMend); the block stages below stand in until then.
 		-- Stages are { from, until } as shares of Time; they overlap a little so nothing pops.
 		Regrow = {
 			Time = 2.8, -- seconds per region
@@ -915,6 +874,27 @@ return {
 			Outline = "Wine",
 			Gore = true, -- inward flecks of the muscle colour while it knits; false turns them off for everyone
 			GoreMotes = { [0] = 0, 6, 12, 18 }, -- per second per region
+			-- The see-through limb (owner's pick, Dec 23): it stays in place, heals inside in gold light, and three bands pull it straight.
+			Glass = {
+				Folder = "MendPieceMeshes", RingFolder = "WoundPieceMeshes", -- in ReplicatedStorage: one MeshPart per entry of MendPieceData; the ring comes from the wound pieces
+				Time = { -- seconds after the strands land
+					Away = { 0, 0.2 }, Bone = { 0.1, 0.72 }, Cord = { 0.5, 1.4 }, Wind = 0.3, Pull = 0.12, Snap = 1.62, Snapped = 1.7,
+					Skin = { 1.72, 2.16 }, Limb = { 2.14, 2.34 }, Ring = { 1.68, 2.1 }, Cool = { 2, 2.28 }, Sink = { 2.28, 2.72 }, All = 2.8,
+				},
+				-- At = place from the elbow or knee, as a share of the part above (+) or below (-) it; the last one is the only one on Lowest
+				Bands = { { At = -0.34, Lean = 3, Starts = 0.92, Flip = 1 }, { At = 0.36, Lean = 2, Starts = 1.12, Flip = -1 }, { At = 0, Lean = -2.5, Starts = 1.32, Flip = 1 } },
+				Most = { [0] = 2, 4, 8, 12 }, -- limbs healing in full at once on this client, by quality; more play as on Lowest
+				Front = 0.84, Walls = 0.32, -- how clear the near side and the dark far walls are
+				Dark = Color3.fromRGB(28, 21, 40), Bone = Color3.fromRGB(226, 214, 184), BoneMaterial = Enum.Material.Neon, CordMaterial = Enum.Material.Neon,
+				Gold = "CastGold", Settle = "Verdigris", HotWhite = 0.35, CordDim = 0.22,
+				BoneWide = 0.2, KnobWide = 0.36, KnobTall = 0.62, -- shares of the limb's thickness; Tall = of the knob's own width
+				Cords = { [0] = 0, 3, 5, 5 }, CordWide = 0.12, CordOut = 0.68, CordTurn = 0.7, CordStagger = 0.4, -- Wide in studs, Out = share of the half width, Turn in radians per part
+				BandOff = 0.012, BandLoose = 0.13, SinkDeep = 0.05, WedgeSize = 1.4, WedgeOver = 0.024, SkinWide = 0.975,
+				RingFrom = 1.2, RingTo = 2.3, RingThick = 0.8, RingLean = 8, -- widths of the limb; degrees
+				Lamps = 4, LampFrom = 2, LampRange = 5, LampLight = 0.9, -- lights alive at once, all without shadows
+				Crooked = { Arm = 26, Leg = 14 }, Past = 0.14, -- degrees the lower part stands off while it is broken; how far past straight it gives on the snap
+				Spare = 32,
+			},
 		},
 		Mend = MEND,
 	},

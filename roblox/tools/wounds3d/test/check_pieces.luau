@@ -105,6 +105,102 @@ local function sweep(label, level)
 	end
 	print(string.format("%s, level %d: %d looks, %d to %d parts on the body for one injury", label, level, runs, least, most))
 end
+-- A broken arm or leg mending (LimbMend): the limb goes see-through, everything grows in it, and it comes back exactly as it was.
+local mendMeshes = Instance.new("Folder")
+mendMeshes.Name = "MendPieceMeshes"
+local function installMend()
+	for name, data in MendPieceData do
+		local part = Instance.new("MeshPart")
+		part.Name, part.Size, part.CFrame = name, data.Size, CFrame.new()
+		part.Parent = mendMeshes
+	end
+	mendMeshes.Parent = ReplicatedStorage
+end
+local function wait(seconds) for _ = 1, math.ceil(seconds * 30) do tick(1 / 30) end end
+local function hiddenPart(char) for _, p in char:GetDescendants() do if (p:IsA("BasePart") or p:IsA("Decal")) and p.LocalTransparencyModifier ~= 0 then return p.Name end end return nil end
+local function limbs()
+	local kinds = { "bare", "garment", "plate", "mail", "leather", "cloth" }
+	local function around() -- the old blocks (no meshes yet) and the new limb: both must leave nothing
+		for level = 0, 3 do
+			quality = level
+			local most = 0
+			for _, cover in kinds do
+				for _, region in { "LeftArm", "RightLeg", "Head", "Torso", "Core" } do
+					local char = body(cover)
+					local where = string.format("mending q%d %s %s", level, cover, region)
+					if region == "LeftArm" or region == "RightLeg" then SpellFX.regrow(char, region, 0.1) else SpellFX.mend(char, region, 3) end
+					for _ = 1, 24 do
+						wait(0.12)
+						most = math.max(most, fxParts())
+						check(not mirrored(), where .. " is inside out: " .. tostring(mirrored()))
+					end
+					wait(2.5)
+					check(fxParts() == 0, where .. " leaves " .. fxParts() .. " parts")
+					check(not hiddenPart(char), where .. " leaves hidden " .. tostring(hiddenPart(char)))
+					check(next(moved) == nil, where .. " leaves the limb bent")
+					char.Parent = nil
+				end
+			end
+			print(string.format("broken regions, level %d: up to %d parts", level, most))
+		end
+	end
+	around()
+	installMend()
+	check(LimbMend.ready(), "the mend meshes are found")
+	around()
+	quality = 3
+	-- halfway: see-through skin, armour out of the way, hand and the rest untouched
+	local char = body("plate")
+	local lower, hand = char:FindFirstChild("LeftLowerArm"), char:FindFirstChild("LeftHand")
+	local plate, chest = char:FindFirstChild("ElysiumArmor"):FindFirstChild("LeftLowerArmPiece"), char:FindFirstChild("UpperTorso")
+	local trim = Instance.new("Decal") trim.Parent = plate
+	SpellFX.regrow(char, "LeftArm", 0)
+	wait(1)
+	check(math.abs(lower.LocalTransparencyModifier - 0.84) < 0.01 and plate.LocalTransparencyModifier > 0.99 and trim.LocalTransparencyModifier > 0.99, "the limb is see-through, its armour and trim out of the way")
+	check(hand.LocalTransparencyModifier == 0 and chest.LocalTransparencyModifier == 0, "the hand and the body stay")
+	SpellFX.regrow(char, "LeftArm", 0) -- a second Mend on the same limb must not start over it
+	wait(3)
+	check(not hiddenPart(char) and trim.LocalTransparencyModifier == 0 and fxParts() == 0, "a second call on the same limb leaves nothing")
+	-- first person: the camera hides the body meanwhile, and shows it again later
+	local function camera(v) for _, p in char:GetDescendants() do if p:IsA("BasePart") then p.LocalTransparencyModifier = v end end end
+	SpellFX.regrow(char, "LeftArm", 0)
+	wait(1) camera(1) wait(0.2)
+	check(lower.LocalTransparencyModifier == 1, "first person keeps the limb hidden")
+	for _, f in workspace._kids do if f.ClassName == "Folder" then for _, p in f:GetDescendants() do if p:IsA("BasePart") then check(p.LocalTransparencyModifier == 1, p.Name .. " stays in view in first person") end end end end
+	wait(3)
+	check(lower.LocalTransparencyModifier == 1 and plate.LocalTransparencyModifier == 1, "and it is still hidden after")
+	camera(0)
+	SpellFX.regrow(char, "LeftArm", 0)
+	wait(0.6) camera(1) wait(0.4) camera(0) wait(3)
+	check(not hiddenPart(char) and fxParts() == 0, "in and out of first person gives the limb back")
+	-- the armour comes off, the limb goes, the player leaves
+	SpellFX.regrow(char, "LeftArm", 0)
+	wait(1) plate.Parent = nil wait(3)
+	check(plate.LocalTransparencyModifier == 0 and fxParts() == 0, "armour taken off meanwhile is given back too")
+	SpellFX.regrow(char, "LeftArm", 0) SpellFX.regrow(char, "RightLeg", 0)
+	wait(1) char.Parent = nil wait(0.1)
+	check(fxParts() == 0 and not hiddenPart(char) and next(moved) == nil, "a player who leaves leaves nothing")
+	char = body("cloth")
+	SpellFX.regrow(char, "LeftArm", 0)
+	wait(1) char:FindFirstChild("LeftLowerArm").Parent = nil wait(0.1)
+	check(fxParts() == 0 and not hiddenPart(char) and next(moved) == nil, "a limb that goes gives the rest back")
+	char.Parent = nil
+	-- a crowd: all limbs at once, twice; the second time makes nothing new
+	local crowd = {}
+	for i = 1, 10 do crowd[i] = body("leather") end
+	local made
+	for round = 1, 2 do
+		for _, c in crowd do for _, region in { "LeftArm", "RightArm", "LeftLeg", "RightLeg" } do SpellFX.regrow(c, region, 0) end end
+		wait(1)
+		local n = fxParts()
+		wait(3)
+		check(fxParts() == 0, "a crowd leaves nothing")
+		print(string.format("forty limbs at once: %d parts, %d kept in the pools", n, LimbMend.pooled()))
+		if round == 2 then check(LimbMend.pooled() == made, "the pools do not grow") end
+		made = LimbMend.pooled()
+	end
+	for _, c in crowd do c.Parent = nil end
+end
 if not DUMP then
 	sweep("drawings only", 3)
 	install()
@@ -160,8 +256,9 @@ if not DUMP then
 		check(seen > 10 and worst < 0.01, cover .. ": the tear follows the waist, off by " .. worst .. " at most over " .. seen)
 		char2.Parent = nil
 	end
+	limbs()
 	print(string.format("pieces check: %d failures", fails))
-else
+elseif DUMP == "wounds" then
 	install()
 	quality = 3
 	local function hex(c) return string.format("[%.4f,%.4f,%.4f]", c.R, c.G, c.B) end
@@ -196,6 +293,48 @@ else
 		strandsLand(char, 0.3)
 		for i = 1, 78 do tick(1 / 30) show(char, i / 30 - 0.3) end
 		for _ = 1, 30 do tick(1 / 30) end
+		char.Parent = nil
+	end
+else
+	install()
+	installMend()
+	quality = 3
+	local function mat(c) local p, x, y, z = c.Position, c.XVector, c.YVector, c.ZVector
+		return string.format("[%.4f,%.4f,%.4f,0,%.4f,%.4f,%.4f,0,%.4f,%.4f,%.4f,0,%.4f,%.4f,%.4f,1]", x.X, x.Y, x.Z, y.X, y.Y, y.Z, z.X, z.Y, z.Z, p.X, p.Y, p.Z) end
+	local function row(part, at)
+		local light = part:FindFirstChild("Light")
+		return string.format('{"n":"%s","k":"%s","m":%s,"s":[%.4f,%.4f,%.4f],"c":[%.4f,%.4f,%.4f],"o":%.3f,"neon":%s,"l":%.3f}', part.Name, part.ClassName, mat(at), part.Size.X, part.Size.Y, part.Size.Z, part.Color.R, part.Color.G, part.Color.B,
+			(1 - part.Transparency) * (1 - part.LocalTransparencyModifier), tostring(part.Material == "Material.Neon"), light and light.Brightness or 0)
+	end
+	for _, cover in { "bare", "plate" } do
+		local char = body(cover)
+		local rest = {}
+		for _, p in char:GetDescendants() do if p:IsA("BasePart") then rest[p] = p.CFrame end end
+		print('#{"cover":"' .. cover .. '"}')
+		SpellFX.regrow(char, "LeftArm", 0) SpellFX.regrow(char, "RightLeg", 0)
+		SpellFX.mend(char, "Torso", 3) SpellFX.mend(char, "Core", 3) strandsLand(char, 0)
+		for i = 0, 90 do
+			-- what CharacterLayers would do with the angles: the lower part turns in the joint
+			for _, add in moved do
+				for key, a in add do
+					local limb, low, last = if key == "LE" then "LeftLowerArm" else "RightLowerLeg", 0, 0
+					local at = rest[char:FindFirstChild(limb)].Position + vec(0, char:FindFirstChild(limb).Size.Y / 2, 0)
+					local turn = CFrame.new(at) * CFrame.Angles(0, 0, math.rad(a[3])) * CFrame.new(-at)
+					for p, frame in rest do local on = p:GetAttribute("BodyPart") or p.Name if on == limb or (key == "LE" and on == "LeftHand") then p.CFrame = turn * frame end end
+				end
+			end
+			local rows = {}
+			for p in rest do if p.Name ~= "HumanoidRootPart" then table.insert(rows, row(p, p.CFrame)) end end
+			for _, f in workspace._kids do
+				if f.ClassName ~= "Folder" then continue end
+				for _, p in f:GetDescendants() do
+					local weld = p:IsA("BasePart") and p:FindFirstChild("Hold")
+					if weld and (p.Transparency < 1 or p:FindFirstChild("Light")) then table.insert(rows, row(p, weld.Part0.CFrame * weld.C0)) end
+				end
+			end
+			print("@" .. string.format('{"t":%.3f,"p":[%s]}', i / 30, table.concat(rows, ",")))
+			tick(1 / 30)
+		end
 		char.Parent = nil
 	end
 end

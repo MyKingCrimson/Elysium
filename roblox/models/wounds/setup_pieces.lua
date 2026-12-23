@@ -1,72 +1,76 @@
--- Studio, once after importing out/fbx/*.fbx with the 3D Importer: moves the pieces into ReplicatedStorage.WoundPieceMeshes as the game expects them.
--- Can be run again after more files are imported; it says what is still missing and what does not match WoundPieceData.
+-- Studio, once after importing out/fbx/*.fbx with the 3D Importer: moves the pieces into the folders the game expects:
+-- WoundPieceData's into ReplicatedStorage.WoundPieceMeshes, MendPieceData's (models/mend) into ReplicatedStorage.MendPieceMeshes.
+-- Can be run again after more files are imported; it says what is still missing and what does not match the data.
 local RS = game:GetService("ReplicatedStorage")
-local module = RS:FindFirstChild("WoundPieceData")
-local Data = require(assert(module, "install the game code first: ReplicatedStorage.WoundPieceData is missing"):Clone())
-local folder = RS:FindFirstChild("WoundPieceMeshes") or Instance.new("Folder")
-folder.Name = "WoundPieceMeshes"
+local SETS = { WoundPieceData = "WoundPieceMeshes", MendPieceData = "MendPieceMeshes" }
 local lines = {}
 local missing = 0
 local shells: { [Instance]: boolean } = {} -- the importer's own models, empty once their pieces have moved
-for name, data in Data do
-	local part = folder:FindFirstChild(name)
-	local source = nil
-	if not part then
-		for _, found in workspace:GetDescendants() do
-			if found:IsA("MeshPart") and found.Name == name then
-				part, source = found, found
-				break
+for moduleName, folderName in SETS do
+	local module = assert(RS:FindFirstChild(moduleName), "install the game code first: ReplicatedStorage." .. moduleName .. " is missing")
+	local Data = require(module:Clone())
+	local folder = RS:FindFirstChild(folderName) or Instance.new("Folder")
+	folder.Name = folderName
+	for name, data in Data do
+		local part = folder:FindFirstChild(name)
+		local source = nil
+		if not part then
+			for _, found in workspace:GetDescendants() do
+				if found:IsA("MeshPart") and found.Name == name then
+					part, source = found, found
+					break
+				end
 			end
 		end
-	end
-	if not part then
-		missing += 1
-		table.insert(lines, "MISSING " .. name)
-		continue
-	end
-	if source then
-		-- every bone hangs straight on the part, at the same place as before
-		local bones = {}
-		local root = part:FindFirstAncestorOfClass("Model")
-		if root then shells[root] = true end
-		for _, holder in { part, root } do
-			for _, bone in holder:GetDescendants() do
-				if bone:IsA("Bone") and not bones[bone.Name] then bones[bone.Name] = { bone = bone, at = part.CFrame:ToObjectSpace(bone.WorldCFrame) } end
-			end
+		if not part then
+			missing += 1
+			table.insert(lines, "MISSING " .. name)
+			continue
 		end
-		for _, entry in data.Bones or {} do
-			local held = bones[entry[1]]
-			if held then
-				held.bone.Parent = part
-				held.bone.CFrame = held.at
+		if source then
+			-- every bone hangs straight on the part, at the same place as before
+			local bones = {}
+			local root = part:FindFirstAncestorOfClass("Model")
+			if root then shells[root] = true end
+			for _, holder in { part, root } do
+				for _, bone in holder:GetDescendants() do
+					if bone:IsA("Bone") and not bones[bone.Name] then bones[bone.Name] = { bone = bone, at = part.CFrame:ToObjectSpace(bone.WorldCFrame) } end
+				end
 			end
-		end
-		for _, child in part:GetChildren() do
-			local keep = false
 			for _, entry in data.Bones or {} do
-				if child.Name == entry[1] and child:IsA("Bone") then keep = true end
+				local held = bones[entry[1]]
+				if held then
+					held.bone.Parent = part
+					held.bone.CFrame = held.at
+				end
 			end
-			if not keep then child.Parent = nil end
+			for _, child in part:GetChildren() do
+				local keep = false
+				for _, entry in data.Bones or {} do
+					if child.Name == entry[1] and child:IsA("Bone") then keep = true end
+				end
+				if not keep then child.Parent = nil end
+			end
 		end
-	end
-	part.Anchored = true
-	part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
-	part.Color = Color3.new(1, 1, 1)
-	part.TextureID = ""
-	local off, bad = 0, 0
-	for _, entry in data.Bones or {} do
-		local bone = part:FindFirstChild(entry[1])
-		if bone then
-			off = math.max(off, (bone.CFrame.Position - (Vector3.new(entry[2], entry[3], 0) - data.Middle)).Magnitude)
-		else
-			bad += 1
+		part.Anchored = true
+		part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = false, false, false, false
+		part.Color = Color3.new(1, 1, 1)
+		part.TextureID = ""
+		local off, bad = 0, 0
+		for _, entry in data.Bones or {} do
+			local bone = part:FindFirstChild(entry[1])
+			if bone then
+				off = math.max(off, (bone.CFrame.Position - (Vector3.new(entry[2], entry[3], 0) - data.Middle)).Magnitude)
+			else
+				bad += 1
+			end
 		end
+		local wrong = (part.Size - data.Size).Magnitude
+		table.insert(lines, string.format("%s %s size off %.3f, bones missing %d, bones off %.3f", if wrong > 0.02 or bad > 0 or off > 0.02 then "CHECK" else "ok", name, wrong, bad, off))
+		part.Parent = folder
 	end
-	local wrong = (part.Size - data.Size).Magnitude
-	table.insert(lines, string.format("%s %s size off %.3f, bones missing %d, bones off %.3f", if wrong > 0.02 or bad > 0 or off > 0.02 then "CHECK" else "ok", name, wrong, bad, off))
-	part.Parent = folder
+	folder.Parent = RS
 end
-folder.Parent = RS
 for shell in shells do
 	if not shell:FindFirstChildWhichIsA("BasePart", true) then shell:Destroy() end
 end

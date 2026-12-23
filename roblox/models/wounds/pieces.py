@@ -101,22 +101,22 @@ def flap(name, t):
         rows.append(row)
     p.grid(rows); n = len(p.v); p.v += p.v[:]; p.c += p.c[:]; p.w += p.w[:]; p.f += [tuple(i + n for i in q[::-1]) for q in p.f]; return p # both faces, with their own normals: it is seen from either side as it folds
 
-def puncture(name, seed=4, teeth=5):
-    """A hole punched through plate: five flat, hard metal points standing up round a small star. One stud wide, no smooth shading."""
+def puncture(name):
+    """A blade went through plate: a narrow slot, three uneven lips of metal pushed inward. One stud long, hard facets, no rim round it."""
     p = Piece(name); p.hard = True
-    at = lambda a, d, z: (math.cos(a) * d, math.sin(a) * d, z)
-    def tri(a, b, c, shade):
-        k = [p.point(q, shade) for q in (a, b, c)]; p.f.append(tuple(k))
-    turn = [(i + .22 * noise(i * 3.1, seed)) / teeth * math.tau for i in range(teeth)] + [math.tau + .22 * noise(0, seed) / teeth * math.tau]
-    far = [.27 * (1 + .22 * noise(i * 2.3 + 1, seed + 2)) for i in range(teeth)]; far.append(far[0])
-    for i in range(teeth):
-        a, b, mid = turn[i], turn[i + 1], (turn[i] + turn[i + 1]) / 2; tall = .13 * (1 + .35 * noise(i * 1.7, seed + 5))
-        left, right, tip = at(a, far[i], .012), at(b, far[i + 1], .012), at(mid + .1 * noise(i * 4.1, seed + 6), .13, tall)
-        fold = at(mid, (far[i] + far[i + 1]) / 2 * math.cos((b - a) / 2) + .02, .03) # the crease where the point was bent up
-        tri((0, 0, .003), at(a, far[i], .003), at(b, far[i + 1], .003), .05)
-        for q in ((left, fold, tip), (fold, right, tip)): tri(*q, 1); tri(*q[::-1], .3)
-        for d, e in ((a, mid), (mid, b)):
-            u, v = (left, fold) if d == a else (fold, right); tri(u, at(d, .4, .001), at(e, .4, .001), .9); tri(u, at(e, .4, .001), v, .9)
+    def tri(a, b, c, shade): p.f.append(tuple(p.point(q, shade) for q in (a, b, c)))
+    # the slot's outline, tip to tip; the lips start on it, slope down to the dark middle and end in torn edges
+    top, low = [(-.5, .0), (-.26, .1), (.04, .15), (.28, .105), (.5, .03)], [(-.5, .0), (-.2, -.1), (.08, -.13), (.3, -.075), (.5, .03)]
+    for a, b, c, d in zip(top, top[1:], low, low[1:]):
+        for q in (((*c, .003), (*d, .003), (*b, .003)), ((*c, .003), (*b, .003), (*a, .003))): tri(*q, .04)
+    lip = lambda a, b, tip, s: (tri((*a, .012), (*tip, .005), (*b, .012), s), tri((*b, .012), (*tip, .005), (*a, .012), s))
+    [lip(top[i], top[i + 1], tip, k) for i, tip, k in ((0, (-.17, .02), .5), (1, (-.17, .02), .36), (2, (.25, .055), .3), (3, (.25, .055), .44))] # upper lips lie in shadow
+    [lip(low[i], low[i + 1], (.12, -.012), k) for i, k in ((1, .7), (2, .95), (3, .6))] # lower ones catch the light
+    # the plate round the slot is pulled in: a thin bright bent edge, broad on one side only
+    for line, sign, wide in ((top, 1, (.004, .02, .012, .026, .004)), (low, -1, (.004, .03, .05, .018, .004))):
+        for i in range(4):
+            a, b = line[i], line[i + 1]; c, d = (a[0], a[1] + sign * wide[i]), (b[0], b[1] + sign * wide[i + 1])
+            for q in ((( *a, .012), (*b, .012), (*d, .002)), ((*a, .012), (*d, .002), (*c, .002))): tri(*(q if sign < 0 else q[::-1])[::-1], 1 if sign < 0 else .8)
     return p
 
 def ink_line(name, seed=3, n=40):
@@ -172,7 +172,7 @@ def pieces():
     stitch = [(-.05 * math.sin(math.tau * (i / 20 - .5)) + .05 * math.cos(math.pi * (i / 20 - .5)), -.5 + i / 20, .02 + .11 * math.sin(math.pi * i / 20) ** .7) for i in range(21)]
     return [strands(lips('TornClothEdge', cloth, .042, .05, .5), cloth), hole('TornClothHole', cloth), flap('TornClothFlap', cloth),
         lips('TornLeatherEdge', hide, .036, .035, .3), hole('TornLeatherHole', hide), flap('TornLeatherFlap', hide),
-        facets(lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=.13)), puncture('PuncturedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
+        facets(lips('SplitPlateEdge', plate, .04, .035, .4, floor=True, corner=.13)), puncture('StabbedPlate'), ink_line('InjuryInkLine'), ink_dot('InjuryInkDot'),
         tube(Piece('GoldStitch'), stitch, .018), tube(Piece('GoldRing'), [(math.cos(a) * .5, math.sin(a) * .5, 0) for a in np.linspace(0, math.tau, 48, endpoint=False)], .02, closed=True)], \
         {'TornClothEdge': cloth, 'TornLeatherEdge': hide, 'SplitPlateEdge': plate}
 
@@ -212,14 +212,15 @@ def lua(ps, tears):
 
 # The importer turns Blender's (x, y, z) into (-x, z, y), and reads a Blender metre as 100 studs without this scale.
 STUDIO_SCALE = 0.01
-SOLO = ('TornClothEdge', 'TornClothHole', 'TornLeatherEdge', 'TornLeatherHole', 'SplitPlateEdge') # each has its own bones, so its own file
+SOLO = ('TornClothEdge', 'TornClothHole', 'TornLeatherEdge', 'TornLeatherHole', 'SplitPlateEdge', 'StabbedPlate') # each has its own bones, so its own file
 
-def fbx(data):
+def fbx(data, solo=SOLO):
     """One file per piece with bones, one for the rest. Vertex colours carry the grey shading, so there is no image to upload."""
     import bpy
     out = os.path.join(OUT, 'fbx'); os.makedirs(out, exist_ok=True)
     turn = lambda q: (-q[0], q[2], q[1])
-    for name, names in [(n, [n]) for n in SOLO] + [('SmallPieces', [n for n in data if n not in SOLO])]:
+    for name, names in [(n, [n]) for n in solo] + [('SmallPieces', [n for n in data if n not in solo])]:
+        if not names: continue
         bpy.ops.wm.read_factory_settings(use_empty=True)
         for i, n in enumerate(names):
             d = data[n]; me = bpy.data.meshes.new(n); me.from_pydata([turn(v) for v in d['v']], [], d['f'])

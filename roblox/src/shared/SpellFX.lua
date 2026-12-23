@@ -14,6 +14,7 @@ local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
 local SigilFX = require(ReplicatedStorage:WaitForChild("SigilFX"))
 local MendBody = require(ReplicatedStorage:WaitForChild("MendBody"))
 local WoundPieces = require(ReplicatedStorage:WaitForChild("WoundPieces"))
+local LimbMend = require(ReplicatedStorage:WaitForChild("LimbMend"))
 local Layers = (require :: any)(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local LimbData = (require :: any)(ReplicatedStorage:WaitForChild("LimbData"))
 local RaceBodies = (require :: any)(ReplicatedStorage:WaitForChild("RaceBodies"))
@@ -149,7 +150,7 @@ local function giveMark(part: BasePart)
 			(part:FindFirstChild(stage) :: Decal).Transparency = 1
 		end
 		cardPool:give(part)
-	else
+	elseif not LimbMend.keep(part) then
 		blockPool:give(part)
 	end
 end
@@ -821,6 +822,7 @@ type Segment = {
 }
 
 local STAGES = REGROW.Stages
+local GLASS = REGROW.Glass
 -- corner offsets of the muscle strands round the bone, in units of StrandSpread
 local STRAND_SPOTS = { Vector2.new(1, 1), Vector2.new(-1, -1), Vector2.new(1, -1), Vector2.new(-1, 1) }
 
@@ -951,12 +953,76 @@ local function releaseSegments(segments: { Segment })
 	end
 end
 
+-- An arm or leg mends inside its own see-through shape (LimbMend). It is one effect, so whatever ends it gives the limb back.
+local mending: { [BasePart]: boolean } = {}
+
+local function mendLimb(character: Model, regionId: string, delay: number)
+	local limbs: { BasePart } = {}
+	for _, name in LimbData.Parts[regionId] do
+		local limb = character:FindFirstChild(name)
+		if limb and limb:IsA("BasePart") then table.insert(limbs, limb) end
+	end
+	local key = limbs[1]
+	if #limbs < 2 or mending[key] then return end
+	mending[key] = true
+	local quality = level()
+	local t0 = os.clock() + delay
+	local limb: LimbMend.Limb? = nil
+	local outline: Highlight? = nil
+	local isArm = string.find(regionId, "Arm") ~= nil
+	local side = LimbData.Side[regionId] or 1
+	local joint = (if side < 0 then "L" else "R") .. (if isArm then "E" else "K")
+	local degrees = (if isArm then GLASS.Crooked.Arm else GLASS.Crooked.Leg) * side
+	local effect: Effect
+	effect = {
+		update = function(now: number): boolean
+			if not character.Parent or not limbs[1].Parent or not limbs[2].Parent then return false end
+			local t = now - t0
+			if t < 0 then return true end
+			if t >= GLASS.Time.All then return false end
+			local live = limb
+			if not live then
+				live = LimbMend.new({ character = character, limbs = limbs, quality = quality, parent = fxFolder() })
+				limb = live
+				if quality >= 2 then
+					local made = highlightPool:take() :: Highlight
+					made.FillTransparency = 1
+					made.OutlineColor = colour(GLASS.Gold)
+					made.OutlineTransparency = 1
+					made.Adornee = live.outline
+					made.Parent = fxFolder()
+					outline = made
+				end
+			end
+			live.draw(t)
+			-- the lower part stands crooked until the bands have pulled it straight
+			Layers.move(character, effect, { [joint] = { 0, 0, degrees * live.bend(t) } })
+			if outline then outline.OutlineTransparency = 1 - 0.7 * stage(t, GLASS.Time.Away) * (1 - stage(t, GLASS.Time.Limb)) end
+			return true
+		end,
+		cleanup = function()
+			mending[key] = nil
+			Layers.move(character, effect, nil)
+			if outline then
+				outline.Adornee = nil
+				highlightPool:give(outline)
+			end
+			if limb then limb.cleanup() end
+		end,
+	}
+	run(effect)
+end
+
 -- One region of a character mends: bone grows out, muscle strands cover it, skin closes over, the limb returns.
 -- Head and trunk regions keep their shape and only show the outline and flecks.
 function Fx.regrow(character: Model, regionId: string, delay: number?)
 	local names = LimbData.Parts[regionId]
 	local root = rootOf(character)
 	if not names or not root or tooFar(root.Position) then return end
+	if LIMB_REGIONS[regionId] and LimbMend.ready() then
+		mendLimb(character, regionId, delay or 0)
+		return
+	end
 	local quality = level()
 	local t0 = os.clock() + (delay or 0)
 	local isLimb = LIMB_REGIONS[regionId] == true
@@ -1296,6 +1362,11 @@ local function drawMark(live: LiveMark, u: number)
 	else
 		part.Size = Vector3.new(w * sx, h * sy, thick)
 	end
+	if part:IsA("MeshPart") then
+		-- a mesh in a left-handed frame is inside out: it lies along -across, its turn counted the other way
+		place(live, CFrame.fromMatrix(spot, -across, up, out) * CFrame.Angles(0, 0, -lean))
+		return
+	end
 	place(live, CFrame.fromMatrix(spot, across, up, out) * CFrame.Angles(0, 0, lean))
 end
 
@@ -1581,7 +1652,13 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	else
 		shade = shadeOf(def.shade, host)
 	end
-	local part = takeLayer(shade)
+	local mesh = def.mesh ~= nil and LimbMend.ready()
+	local part = if mesh then LimbMend.loose(def.mesh) :: any else takeLayer(shade)
+	if mesh then
+		part.Color = shade
+		part.Material = Enum.Material.SmoothPlastic
+		part.Parent = fxFolder()
+	end
 	if def.neon then part.Material = Enum.Material.Neon end
 	if def.ball then part.Shape = Enum.PartType.Ball elseif def.disc then part.Shape = Enum.PartType.Cylinder end
 	return { part = part, host = host, axes = axes, def = def, alpha = def.alpha or 0, shade = shade,
@@ -1842,7 +1919,7 @@ local function onFx(phase: unknown, caster: unknown, spellId: unknown, target: u
 end
 
 function Fx.stats(): { active: number, pooled: number }
-	local pooled = blockPool:size() + leafPool:size() + ringPool:size() + kitPool:size() + pillarPool:size() + highlightPool:size() + SigilFX.pooled() + WoundPieces.pooled()
+	local pooled = blockPool:size() + leafPool:size() + ringPool:size() + kitPool:size() + pillarPool:size() + highlightPool:size() + SigilFX.pooled() + WoundPieces.pooled() + LimbMend.pooled()
 	return { active = #active, pooled = pooled }
 end
 
