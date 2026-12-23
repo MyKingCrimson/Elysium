@@ -172,6 +172,8 @@ def laces(name, y, zs, half=0.11, out=0.0, tone=None):
 def core(p, close="single"):
     """The coat's chest: long panels, sewn seams, a front that laces, buttons or buckles over."""
     rows = [(-1.34, 1.03, 0.60), (-1.10, 1.0, 0.565), (-0.45, 1.01, 0.565), (0.0, 1.02, 0.58), (0.35, 1.02, 0.585), (0.62, 1.01, 0.57), (0.80, 0.985, 0.535), (0.845, 0.82, 0.43), (0.85, 0.45, 0.25)]
+    if p.thread:  # the shoulders slope up under the collar: no corner of cloth beside the neck
+        rows = rows[:-4] + [(0.60, 1.01, 0.57), (0.74, 0.97, 0.545), (0.81, 0.89, 0.52), (0.945, 0.67, 0.455), (0.95, 0.45, 0.25)]
     edge_x = 0.02 if close == "single" else 0.30
 
     def relief(c):
@@ -232,9 +234,11 @@ def arm(p):
                 **sew(p, lambda c: seams(c) + 0.045 * (creases(c, 5) - 0.5), beside))
 
 
-def cap(p, tone=None, low=0.0):
+def cap(p, tone=None, low=0.0, bare=True):
     """The sleeve head: a leather cap over the shoulder."""
     rows = [(0.20 + low, 0.64, 0.64), (0.50, 0.65, 0.645), (0.68, 0.54, 0.54), (0.80, 0.28, 0.28), (0.835, 0.004, 0.004)]
+    if p.thread and bare:  # full enough to close over the corner of the chest
+        rows[2:] = [(0.72, 0.625, 0.60), (0.85, 0.45, 0.43), (0.89, 0.004, 0.004)]
     return limb("LeatherCap", rows, FULL, 4.2 if p.thread else 3.2, us=17 if p.thread else 15, vs=5, tone=tone or p.coat, rims="b", thick=0.045, low=lambda th: 0.36 * A.window(th, -90, 38, 24), **sew(p, lambda c: groove(c.eb - 0.045, 0.012, 0.009) + groove(c.eb - 0.08, 0.010, 0.007) + 0.02 * (noise(c.x, c.y, 1.3, 3) - 0.5), hem_of, twice))
 
 
@@ -372,7 +376,7 @@ def deer_pauldron(p, left=False):
     fringe = limb("Fringe", [(-0.30, 0.74, 0.73), (0.10, 0.70, 0.69), (0.40, 0.68, 0.67)], (-20, 200), 3.4, us=27, vs=3, tone=p.trim, rims="b", back=True, thick=0.03, low=lambda th: np.where(np.round((np.asarray(th) + 20) / 220 * 26).astype(int) % 2, -0.10, 0.06), relief=lambda c: groove(np.abs(((c.u * 13) % 1) - 0.5) * c.width / 13, 0.012, 0.014) * (c.v < 0.7))
     if not left:
         return [arm(p), cap(p, p.trim), fringe]
-    return [arm(p), cap(p, p.trim), fringe, limb("Drape", [(0.10, 0.735, 0.72), (0.44, 0.715, 0.70), (0.68, 0.58, 0.58), (0.82, 0.29, 0.29), (0.855, 0.004, 0.004)], FULL, 3.4, us=17, vs=5, tone=p.fur, rims="b", back=True, thick=0.045, low=lambda th: 0.34 * A.window(th, -90, 38, 24),
+    return [arm(p), cap(p, p.trim, bare=False), fringe, limb("Drape", [(0.10, 0.735, 0.72), (0.44, 0.715, 0.70), (0.68, 0.58, 0.58), (0.82, 0.29, 0.29), (0.855, 0.004, 0.004)], FULL, 3.4, us=17, vs=5, tone=p.fur, rims="b", back=True, thick=0.045, low=lambda th: 0.34 * A.window(th, -90, 38, 24),
             relief=lambda c: 0.03 * (noise(c.x, c.y, 1.3, 3) - 0.5), layers=lambda c, h: [(smooth(0.052, 0.036, np.min([np.hypot(((c.x + o) % 0.34) - 0.17, ((c.y + o * 0.7) % 0.30) - 0.15) for o in (0.0, 0.17)], axis=0)), p.tip)])]
 
 
@@ -406,7 +410,7 @@ def boar_torso(p):
 def boar_pauldron(p, left=False):
     if not left:
         return [arm(p), cap(p, p.trim), disc("Stud", (0.66, 0, 0.42), (1, 0, 0.2), 0.10, [(1, -0.02), (0.9, 0.03), (0, 0.06)], p.fit, 6)]
-    parts = [arm(p), cap(p, p.trim)]
+    parts = [arm(p), cap(p, p.trim, bare=False)]
     for i, (z, r) in enumerate(((-0.02, 0.72), (0.24, 0.735), (0.48, 0.70))):
         parts.append(limb(f"Lame{i}", [(z, r, r - 0.01), (z + 0.18, r, r - 0.01), (z + 0.34, r - 0.10 - 0.14 * (i == 2), r - 0.11 - 0.14 * (i == 2))], (0, 180), 3.4, us=11, vs=3, tone=p.trim, rims="blr", thick=0.05, sides=lambda v: 10 * (1 - v) ** 2, relief=lambda c: groove(c.eb - 0.04, 0.012, 0.009) + 0.026 * ((c.x % 0.3 - 0.15) ** 2 + (c.y - 0.09) ** 2 < 0.0011)))
     parts.append(pelt("Bristles", [(0.52, 0.70, 0.69), (0.70, 0.56, 0.56), (0.84, 0.28, 0.28), (0.88, 0.004, 0.004)], FULL, p, us=25, ragged=0.10, n=3.2))
