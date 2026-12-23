@@ -38,7 +38,7 @@ local CFG = {
 	Draw = 0.75, -- seconds before the jolt that the folds begin to tighten
 	RowStep = 0.27, -- seconds the mouthful takes from one row of the neck to the next
 	RowWide = 0.5, -- and how long before and after its middle a row feels it
-	Swell = { 0.1, 0.45, 0.72, 0.72, 0.72, 0.34, 0.34, 0.34 }, -- studs the skin comes out, row by row: one lump, almost twice as wide as the neck.
+	Swell = { 0.1, 0.75, 1.15, 1.15, 1.1, 0.34, 0.34, 0.34 }, -- studs the skin comes out, row by row (the skin of the neck follows 0.7 of it): one lump, almost twice as wide as the neck.
 	-- The first row lies against the folds of the head and has no room
 	Knead = 0.11, -- studs the folds go in and out, one ring after the other
 	KneadTime = 2.1, -- seconds a wave
