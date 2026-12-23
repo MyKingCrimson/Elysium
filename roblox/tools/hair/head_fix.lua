@@ -1,8 +1,20 @@
 -- Purpose: puts the drawn head one level deeper, so the engine no longer stretches it with a wide or slim body (hair disappeared into dwarf heads).
---   Studio, EDIT mode, once; safe to run again. Same patches as the last five in install_hair.lua, without its other steps.
+--   Studio, EDIT mode, once; safe to run again. Same patches as the last six in install_hair.lua, without its other steps.
 -- Dependencies: ReplicatedStorage.RaceBodies, SpellFX. Report: ServerStorage.HeadFixReport.
 local RS, report = game:GetService("ReplicatedStorage"), {}
 local PATCHES = {
+	{ [=[
+RaceBodies]=], [=[
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = target
+	w.Part1 = p
+	w.Parent = p
+]=], [=[
+replace]=], [=[
+	local w = Instance.new("Weld") -- [ElysiumHead] fixed offset: a WeldConstraint takes its offset later, when the rig has already moved the head
+	w.Part0, w.Part1, w.C0 = target, p, target.CFrame:ToObjectSpace(cf)
+	w.Parent = p
+]=] },
 	{ [=[
 RaceBodies]=], [=[
 	mesh.Scale = Vector3.one * H.MeshScale * s

@@ -297,9 +297,8 @@ end
 local function weld(p: BasePart, target: BasePart, cf: CFrame, parent: Instance)
 	quiet(p)
 	p.CFrame = cf
-	local w = Instance.new("WeldConstraint")
-	w.Part0 = target
-	w.Part1 = p
+	local w = Instance.new("Weld") -- [ElysiumHead] fixed offset: a WeldConstraint takes its offset later, when the rig has already moved the head
+	w.Part0, w.Part1, w.C0 = target, p, target.CFrame:ToObjectSpace(cf)
 	w.Parent = p
 	p.Parent = parent
 end

@@ -658,6 +658,16 @@ ipairs({ "ElysiumFace", CFG.HeadShell.Holder, CFG.HeadShell.Name })]=] },
 ]=], mode = "replace", text = [=[
 	mesh.Scale = Vector3.one * H.MeshScale -- [ElysiumHead] a Head mesh grows with its part already; times s drew it s twice
 ]=] },
+	{ where = "ReplicatedStorage.RaceBodies", anchor = [=[
+	local w = Instance.new("WeldConstraint")
+	w.Part0 = target
+	w.Part1 = p
+	w.Parent = p
+]=], mode = "replace", text = [=[
+	local w = Instance.new("Weld") -- [ElysiumHead] fixed offset: a WeldConstraint takes its offset later, when the rig has already moved the head
+	w.Part0, w.Part1, w.C0 = target, p, target.CFrame:ToObjectSpace(cf)
+	w.Parent = p
+]=] },
 	{ where = "ReplicatedStorage.SpellFX", anchor = [=[
 (shell and character:FindFirstChild(shell))]=], mode = "replace", text = [=[
 (shell and character:FindFirstChild(shell, true))]=] },

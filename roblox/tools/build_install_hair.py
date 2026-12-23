@@ -160,6 +160,7 @@ PATCHES = [
     (RACE, 'ipairs({ "ElysiumFace", CFG.HeadShell.Name })', "replace", 'ipairs({ "ElysiumFace", CFG.HeadShell.Holder, CFG.HeadShell.Name })'),
     (RACE, '\tweld(shell, head, head.CFrame, char)\n\tshell.CastShadow = true\n\tshell.Parent = char\n', "replace", '\tlocal holder = Instance.new("Model") -- [ElysiumHead]\n\tholder.Name = H.Holder\n\tweld(shell, head, head.CFrame, holder)\n\tshell.CastShadow = true\n\tholder.Parent = char\n'),
     (RACE, '\tmesh.Scale = Vector3.one * H.MeshScale * s\n', "replace", '\tmesh.Scale = Vector3.one * H.MeshScale -- [ElysiumHead] a Head mesh grows with its part already; times s drew it s twice\n'),
+    (RACE, '\tlocal w = Instance.new("WeldConstraint")\n\tw.Part0 = target\n\tw.Part1 = p\n\tw.Parent = p\n', "replace", '\tlocal w = Instance.new("Weld") -- [ElysiumHead] fixed offset: a WeldConstraint takes its offset later, when the rig has already moved the head\n\tw.Part0, w.Part1, w.C0 = target, p, target.CFrame:ToObjectSpace(cf)\n\tw.Parent = p\n'),
     ("ReplicatedStorage.SpellFX", '(shell and character:FindFirstChild(shell))', "replace", '(shell and character:FindFirstChild(shell, true))'),
 ]
 
