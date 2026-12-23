@@ -7446,7 +7446,7 @@ local towns: { [string]: Town } = {
 		needs = "timber_river.camp",
 		work = { trunk = { by = "ti_roller", act = "roll_log", model = "timber.log" }, peel = { by = "ti_barker", act = "peel_bark", model = "timber.peel_log" },
 			raft = { by = "ti_raftsman", act = "pole_raft", model = "timber.raft" }, mark = { by = "ti_forewoman", act = "stamp_log" },
-			saw = { by = "ti_sawyer_1", act = "saw_near" }, steam = { by = "ti_cook", act = "stir_pot" } },
+			saw = { by = "ti_sawyer_1", act = "saw_near" }, steam = { by = "ti_cook", act = "stir_pot", at = "cook_fire" } },
 		people = {
 			-- the second one is there first: nobody pulls a two-handed saw alone
 			ti_sawyer_1 = { speed = WALK, side = 1, day = {
@@ -7471,9 +7471,9 @@ local towns: { [string]: Town } = {
 			} },
 			-- from one row of ends to the next with the hammer, and a look at everybody in between
 			ti_forewoman = { speed = WALK, side = 1, day = {
-				{ 6.8, "mark", "stamp_log" }, { 7.5, "mark_2", "stamp_log" }, { 8.3, "camp_way", "fold" }, { 9.4, "mark", "stamp_log" }, { 10.1, "mark_2", "stamp_log" },
-				{ 10.9, "landing", "fold" }, { 13, "bench_3", "drink" }, { 14, "mark", "stamp_log" }, { 14.7, "mark_2", "stamp_log" }, { 15.5, "look", "fold" }, { 16.8, "mark", "stamp_log" },
-				{ 17.6, "landing", "fold" }, { 19.4, "door_1", "home" },
+				{ 6.8, "mark", "stamp_log" }, { 7.4, "mark_4", "stamp_log" }, { 8.2, "mark_2", "stamp_log" }, { 9.1, "camp_way", "fold" }, { 10.1, "mark_4", "stamp_log" },
+				{ 10.9, "landing", "fold" }, { 12.6, "mark_3", "stamp_log" }, { 13.2, "bench_3", "drink" }, { 14, "mark_3", "stamp_log" }, { 15.4, "look", "fold" },
+				{ 16.6, "mark", "stamp_log" }, { 17.6, "landing", "fold" }, { 19.4, "door_1", "home" },
 			} },
 		},
 	},
@@ -8774,43 +8774,47 @@ return {
 	},
 	timber_river = {
 		spots = {
-			{ id = "saw_1", x = -7856.4, y = 101.4, z = -4326.1, yaw = 225 },
-			{ id = "saw_2", x = -7851.6, y = 101.6, z = -4321.3, yaw = 45 },
-			{ id = "peel", x = -7884.4, y = 102.2, z = -4310.2, yaw = 225 },
-			{ id = "peel_end", x = -7888.7, y = 102, z = -4305.9, yaw = 225 },
-			{ id = "roll_from", x = -7843.1, y = 95.7, z = -4366.3, yaw = 45 },
+			{ id = "saw_1", x = -7857, y = 102.1, z = -4326.7, yaw = 225 },
+			{ id = "saw_2", x = -7851, y = 102.1, z = -4320.7, yaw = 45 },
+			{ id = "peel", x = -7887, y = 103, z = -4307.5, yaw = 225 },
+			{ id = "peel_end", x = -7892, y = 103, z = -4302.6, yaw = 225 },
+			{ id = "roll_from", x = -7843.4, y = 95.9, z = -4364.9, yaw = 45 },
 			{ id = "roll_to", x = -7856.4, y = 92, z = -4379.5, yaw = 45 },
 			{ id = "landing", x = -7877.2, y = 93.7, z = -4363.5, yaw = 45 },
 			{ id = "landing_plank", x = -7884.3, y = 92, z = -4370.6, yaw = 45 },
-			{ id = "cook_fire", x = -7763.9, y = 106.2, z = -4336.6, yaw = 315 },
+			{ id = "cook_fire", x = -7762.2, y = 106.3, z = -4339, yaw = 315 },
 			{ id = "bench_1", x = -7751.8, y = 107.9, z = -4336.8, yaw = 67, seat = 2 },
 			{ id = "bench_2", x = -7764.7, y = 106.3, z = -4332.7, yaw = 329, seat = 2 },
 			{ id = "bench_3", x = -7766.5, y = 105.1, z = -4346.7, yaw = 226, seat = 2 },
-			{ id = "mark", x = -7820.1, y = 101.2, z = -4343.1, yaw = 322 },
-			{ id = "mark_2", x = -7816.9, y = 101.7, z = -4340.6, yaw = 322 },
+			{ id = "mark", x = -7821.6, y = 100.7, z = -4346.6, yaw = 322 },
+			{ id = "mark_2", x = -7797.5, y = 98, z = -4375.5, yaw = 142 },
+			{ id = "mark_3", x = -7790.5, y = 100.1, z = -4369.8, yaw = 142 },
+			{ id = "mark_4", x = -7816, y = 101.6, z = -4342.1, yaw = 322 },
 			{ id = "door_1", x = -7702.3, y = 111.6, z = -4390.2, yaw = 187 },
 			{ id = "door_2", x = -7701.7, y = 111.7, z = -4335.4, yaw = 125 },
 			{ id = "camp_way", x = -7910.5, y = 100.2, z = -4300.8, yaw = 112 },
 			{ id = "look", x = -7899.3, y = 97.1, z = -4337.6, yaw = 22 },
 		},
 		lanes = {
-			{ { -7910, 100.3, -4301 }, { -7892, 101.3, -4319 }, { -7886, 101.7, -4325 }, { -7867, 101, -4334 }, { -7864, 100.8, -4336 }, { -7852, 98.7, -4348 }, { -7851, 98.4, -4349 } },
-			{ { -7702, 111.7, -4335 }, { -7707, 112, -4344 }, { -7711, 112, -4346 }, { -7716, 111.9, -4346 }, { -7727, 111.1, -4337 }, { -7731, 110.8, -4335 }, { -7749, 109.4, -4318 }, { -7754, 109, -4315 }, { -7762, 108.3, -4309 }, { -7802, 105.6, -4309 }, { -7830, 103.6, -4310 }, { -7833, 103.1, -4314 }, { -7835, 101.9, -4326 }, { -7838, 101.5, -4329 }, { -7838, 101, -4335 }, { -7851, 99, -4347 }, { -7852, 98.7, -4348 } },
+			{ { -7910, 100.3, -4301 }, { -7895, 101.2, -4316 }, { -7886, 101.7, -4325 }, { -7867, 101, -4334 }, { -7864, 100.8, -4336 }, { -7852, 98.7, -4348 }, { -7851, 98.4, -4349 } },
+			{ { -7702, 111.7, -4335 }, { -7707, 112, -4344 }, { -7711, 112, -4346 }, { -7716, 111.9, -4346 }, { -7727, 111.1, -4337 }, { -7731, 110.8, -4335 }, { -7749, 109.4, -4318 }, { -7750, 109.4, -4318 }, { -7762, 108.3, -4309 }, { -7802, 105.6, -4309 }, { -7830, 103.6, -4310 }, { -7833, 103.1, -4314 }, { -7835, 101.9, -4326 }, { -7838, 101.5, -4329 }, { -7838, 101, -4335 }, { -7851, 99, -4347 }, { -7852, 98.7, -4348 } },
 			{ { -7702, 111.7, -4390 }, { -7717, 109.7, -4389 }, { -7720, 109.5, -4385 }, { -7719, 112, -4349 }, { -7716, 111.9, -4346 } },
-			{ { -7764, 106.1, -4337 }, { -7764, 106.2, -4336 }, { -7764, 106.3, -4334 }, { -7764, 106.8, -4326 }, { -7754, 109, -4315 } },
-			{ { -7856, 101.4, -4326 }, { -7864, 100.8, -4336 } },
-			{ { -7852, 101.7, -4321 }, { -7845, 101.6, -4322 }, { -7838, 101.5, -4329 } },
-			{ { -7884, 102.3, -4310 }, { -7886, 102, -4313 }, { -7892, 101.3, -4319 } },
-			{ { -7889, 101.9, -4306 }, { -7888, 101.9, -4311 }, { -7886, 102, -4313 } },
-			{ { -7843, 95.7, -4366 }, { -7851, 97.8, -4352 }, { -7851, 98.4, -4349 } },
-			{ { -7856, 91.8, -4380 }, { -7856, 92.3, -4379 }, { -7843, 95.7, -4366 } },
+			{ { -7762, 106.3, -4339 }, { -7761, 106.5, -4337 }, { -7758, 107.2, -4334 }, { -7756, 108, -4326 }, { -7751, 109.2, -4319 }, { -7750, 109.4, -4318 } },
+			{ { -7857, 102.1, -4327 }, { -7862, 100.9, -4334 }, { -7864, 100.8, -4336 } },
+			{ { -7851, 102.1, -4321 }, { -7845, 101.6, -4322 }, { -7838, 101.5, -4329 } },
+			{ { -7887, 103, -4308 }, { -7888, 103, -4309 }, { -7890, 101.7, -4311 }, { -7895, 101.2, -4316 } },
+			{ { -7892, 103, -4303 }, { -7889, 103, -4308 }, { -7888, 103, -4309 } },
+			{ { -7843, 95.9, -4365 }, { -7850, 97.5, -4354 }, { -7851, 98.4, -4349 } },
+			{ { -7856, 91.8, -4380 }, { -7856, 92.3, -4379 }, { -7843, 95.7, -4366 }, { -7843, 95.9, -4365 } },
 			{ { -7877, 93.6, -4364 }, { -7870, 93.1, -4369 }, { -7865, 93.3, -4370 }, { -7856, 92.3, -4379 } },
 			{ { -7884, 91.5, -4371 }, { -7877, 93.6, -4364 } },
-			{ { -7752, 107.9, -4337 }, { -7759, 106.9, -4335 }, { -7764, 106.3, -4334 } },
-			{ { -7765, 106.2, -4333 }, { -7764, 106.3, -4334 } },
-			{ { -7767, 105, -4347 }, { -7766, 105.8, -4338 }, { -7764, 106.2, -4336 } },
-			{ { -7820, 101.3, -4343 }, { -7821, 101.3, -4342 }, { -7832, 100.9, -4341 }, { -7838, 101, -4335 } },
-			{ { -7817, 101.7, -4341 }, { -7821, 101.3, -4342 } },
+			{ { -7752, 107.9, -4337 }, { -7758, 107.2, -4334 } },
+			{ { -7765, 106.2, -4333 }, { -7763, 106.4, -4335 }, { -7761, 106.5, -4337 } },
+			{ { -7767, 105, -4347 }, { -7766, 105.8, -4338 }, { -7763, 106.4, -4335 } },
+			{ { -7822, 100.6, -4347 }, { -7825, 100.9, -4344 }, { -7831, 100.9, -4342 }, { -7838, 101, -4335 } },
+			{ { -7797, 98.1, -4376 }, { -7802, 96.2, -4383 }, { -7808, 95.3, -4384 }, { -7821, 95.9, -4373 }, { -7837, 95.3, -4371 }, { -7843, 95.7, -4366 } },
+			{ { -7790, 100.1, -4370 }, { -7767, 105, -4347 } },
+			{ { -7816, 101.6, -4342 }, { -7824, 101.1, -4343 }, { -7825, 100.9, -4344 } },
 			{ { -7899, 97, -4338 }, { -7886, 101.7, -4325 } },
 		},
 		graze = {
@@ -8818,8 +8822,8 @@ return {
 		smoke = {
 		},
 		work = {
-			roll = { { -7845.8, 97.8, -4369 }, { -7850.7, 96.6, -4373.9 }, { -7855, 95.4, -4378.1 }, { -7858.5, 94, -4381.6 }, { -7861.4, 92.7, -4384.5 }, { -7864.9, 89.9, -4388 } },
-			feed = { -7830.2, 97.8, -4384.6 },
+			roll = { { -7845.8, 98, -4369 }, { -7850.7, 96.6, -4373.9 }, { -7855, 95.4, -4378.1 }, { -7858.5, 94, -4381.6 }, { -7861.4, 92.7, -4384.5 }, { -7864.9, 89.9, -4388 } },
+			feed = { -7830.3, 98, -4384.6 },
 			raft = { { -7891.8, 89, -4377.9 }, { -7936.6, 89, -4360.5 }, { -7959.7, 89, -4353.6 }, { -7984.8, 88.9, -4353.6 }, { -8009.9, 88.9, -4353.8 }, { -8033.6, 88.9, -4349.4 }, { -8057, 88.8, -4342.3 }, { -8081, 88.8, -4337.3 }, { -8105.7, 88.8, -4333.4 }, { -8129.3, 88.7, -4324.4 }, { -8150.7, 88.7, -4307.5 }, { -8172.4, 88.7, -4289.5 } },
 		},
 	},
@@ -9544,6 +9548,7 @@ local props: { [string]: Prop } = {
 	camp_ladle = { model = "PropCampLadle", part = "HumanoidRootPart", at = { 0.007, -0.325, -0.25 }, turn = { 0, 180, 0 } },
 	camp_bowl = { model = "PropCampBowl", part = "HumanoidRootPart", at = { 0.009, -0.02, 0 }, turn = { 0, 180, 0 } },
 	bark_strip = { model = "PropBarkStrip", part = "", at = { 0.42, 0.534, 0 }, turn = { 0, 180, 0 } },
+	cook_pot = { model = "PropCookPot", part = "", at = { 0, -0.839, 0 }, turn = { 0, 180, 0 } }, -- its zero: the middle of the soup
 	log_mark = { model = "PropLogMark", part = "", at = { 0, 0.016, 0 }, turn = { 0, 180, 0 } },
 }
 
@@ -10507,11 +10512,20 @@ local function saw(site: Site, w: any, now: number)
 	end
 end
 
+-- The pot hangs over its fire all day, whether somebody stirs it or not.
+local function hangPot(at: any)
+	local pot = Fx.loose("cook_pot")
+	if pot then
+		local p = WORK.Pot
+		pot.CFrame = CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, math.rad(at.yaw or 0), 0) * CFrame.new(p[1], p[2], p[3]) * Fx.seat("cook_pot", 1)
+	end
+end
+
 local function steam(site: Site, w: any, now: number)
 	if w and not w.moving and w.act == site.work.steam.act and now >= site.steam then
 		site.steam = now + WORK.SteamSeconds
 		local p = WORK.Pot
-		Fx.burst("steam", frameOf(w) * CFrame.new(p[1], p[2], p[3]) * CFrame.Angles(math.pi / 2, 0, 0))
+		Fx.burst("steam", frameOf(w) * CFrame.new(p[1], p[2] + 0.3, p[3]) * CFrame.Angles(math.pi / 2, 0, 0))
 	end
 end
 
@@ -10528,6 +10542,11 @@ function M.town(id: string)
 		CollectionService:GetInstanceRemovedSignal("LifeWork"):Connect(drop)
 	end
 	local one = Maps[id].spots[1]
+	for _, spot in ipairs(Maps[id].spots) do
+		if work.steam and spot.id == work.steam.at then
+			hangPot(spot)
+		end
+	end
 	local feed = map and map.feed
 	table.insert(sites, { work = work, roll = map and way(map.roll), feed = feed and Vector3.new(feed[1], feed[2], feed[3]), raft = map and way(map.raft),
 		middle = Vector3.new(one.x, one.y, one.z), trunk = {}, marks = {}, bare = {}, strips = {}, dust = -1, steam = 0 })
@@ -10663,10 +10682,10 @@ C.Life = {
 		PaleWood = Color3.fromRGB(222, 184, 128),
 		Trunk = { Radius = 1.4, Free = 9.9, Pull = 2, Arrives = 5.6, Drifts = 9 }, -- seconds into the round it leaves the pole, studs/s2 down the skids, seconds before the round the next one comes, seconds it is seen in the river
 		Peel = { Log = { 0, 1.2, -3.1 }, Radius = 1.3, Edge = -1.9, Reach = 1.1, Step = -1.1, Push = 1.6, Bench = 5.8, Angles = { 22, 41, 60 }, Turn = 120 },
-		Raft = { Speed = 1.5, Rest = 9, Walk = 4, Bend = 9, Stand = { 7.5, 2, 11 } }, -- the raftsman's place: studs right of the raft's middle, up, back
+		Raft = { Speed = 1.5, Rest = 9, Walk = 4, Bend = 9, Stand = { 6.9, 2, 11 } }, -- the raftsman's place: studs right of the raft's middle, up, back
 		Mark = { Hit = 1.5, At = { -0.25, 3.45, -2.1 } },
 		Saw = { Stroke = 0.85, Stops = 8.4, At = { 2.1, 4.25 } }, -- seconds, height of the cut, half the way between the two
-		Pot = { 0.55, 2.2, -2.45 }, SteamSeconds = 0.55,
+		Pot = { 0.55, 1.9, -2.45 }, SteamSeconds = 0.55,
 	},
 	SmokeRange = 380, SmokeSeconds = 1.5, SmokeMax = { 3, 5, 8, 10 },
 	Smoke = { Rate = { 1, 1.5, 2.2, 3 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(226, 224, 220),

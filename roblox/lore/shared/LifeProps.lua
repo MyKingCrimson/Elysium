@@ -59,6 +59,7 @@ local props: { [string]: Prop } = {
 	camp_ladle = { model = "PropCampLadle", part = "HumanoidRootPart", at = { 0.007, -0.325, -0.25 }, turn = { 0, 180, 0 } },
 	camp_bowl = { model = "PropCampBowl", part = "HumanoidRootPart", at = { 0.009, -0.02, 0 }, turn = { 0, 180, 0 } },
 	bark_strip = { model = "PropBarkStrip", part = "", at = { 0.42, 0.534, 0 }, turn = { 0, 180, 0 } },
+	cook_pot = { model = "PropCookPot", part = "", at = { 0, -0.839, 0 }, turn = { 0, 180, 0 } }, -- its zero: the middle of the soup
 	log_mark = { model = "PropLogMark", part = "", at = { 0, 0.016, 0 }, turn = { 0, 180, 0 } },
 }
 

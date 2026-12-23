@@ -295,7 +295,7 @@ local towns: { [string]: Town } = {
 		needs = "timber_river.camp",
 		work = { trunk = { by = "ti_roller", act = "roll_log", model = "timber.log" }, peel = { by = "ti_barker", act = "peel_bark", model = "timber.peel_log" },
 			raft = { by = "ti_raftsman", act = "pole_raft", model = "timber.raft" }, mark = { by = "ti_forewoman", act = "stamp_log" },
-			saw = { by = "ti_sawyer_1", act = "saw_near" }, steam = { by = "ti_cook", act = "stir_pot" } },
+			saw = { by = "ti_sawyer_1", act = "saw_near" }, steam = { by = "ti_cook", act = "stir_pot", at = "cook_fire" } },
 		people = {
 			-- the second one is there first: nobody pulls a two-handed saw alone
 			ti_sawyer_1 = { speed = WALK, side = 1, day = {
@@ -320,9 +320,9 @@ local towns: { [string]: Town } = {
 			} },
 			-- from one row of ends to the next with the hammer, and a look at everybody in between
 			ti_forewoman = { speed = WALK, side = 1, day = {
-				{ 6.8, "mark", "stamp_log" }, { 7.5, "mark_2", "stamp_log" }, { 8.3, "camp_way", "fold" }, { 9.4, "mark", "stamp_log" }, { 10.1, "mark_2", "stamp_log" },
-				{ 10.9, "landing", "fold" }, { 13, "bench_3", "drink" }, { 14, "mark", "stamp_log" }, { 14.7, "mark_2", "stamp_log" }, { 15.5, "look", "fold" }, { 16.8, "mark", "stamp_log" },
-				{ 17.6, "landing", "fold" }, { 19.4, "door_1", "home" },
+				{ 6.8, "mark", "stamp_log" }, { 7.4, "mark_4", "stamp_log" }, { 8.2, "mark_2", "stamp_log" }, { 9.1, "camp_way", "fold" }, { 10.1, "mark_4", "stamp_log" },
+				{ 10.9, "landing", "fold" }, { 12.6, "mark_3", "stamp_log" }, { 13.2, "bench_3", "drink" }, { 14, "mark_3", "stamp_log" }, { 15.4, "look", "fold" },
+				{ 16.6, "mark", "stamp_log" }, { 17.6, "landing", "fold" }, { 19.4, "door_1", "home" },
 			} },
 		},
 	},

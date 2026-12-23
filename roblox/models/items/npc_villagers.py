@@ -1763,12 +1763,12 @@ def roll_log():
 
 
 def cook_pot():
-    """The camp's iron pot on three legs, pease soup in it; (0, 0, 0) in the middle of the soup, 2.2 studs over the ground."""
+    """The camp's iron pot on three legs, pease soup in it; (0, 0, 0) in the middle of the soup, 1.9 studs over the ground."""
     iron = "Bone#55524E~r1~h0.4"
     pot = S.turned("Pot", "Iron", [(0.0, -1.42), (0.62, -1.3), (1.0, -0.86), (1.04, -0.42), (0.86, 0.06), (0.98, 0.16), (0.9, 0.2), (0.78, 0.06), (0.76, -0.1)], 14, fine_family=iron)
     soup = S.turned("Soup", "Bone", [(0, 0.0), (0.8, 0.0), (0.78, -0.05)], 14, fine_family="Bone#B9A24A~r0.6~h0.3")
     bits = [S.turned(f"Bit{k}", "Bone", [(0, 0.05), (0.09, 0.02), (0.1, -0.03)], 6, at=(x, y, 0.0), fine_family=fam) for k, (x, y, fam) in enumerate(((0.3, 0.2, "Bone#D8602E~r1"), (-0.35, -0.15, "Bone#6E8A46~r1"), (0.05, -0.45, "Bone#D8602E~r1"), (-0.2, 0.4, "Bone#E6D7A0~r1")))]
-    legs = [_rod(f"Leg{a}", (0.66 * np.cos(np.radians(a)), 0.66 * np.sin(np.radians(a)), -1.1), (0.86 * np.cos(np.radians(a)), 0.86 * np.sin(np.radians(a)), -2.2), 0.09, iron, "Iron", 6) for a in (90, 210, 330)]
+    legs = [_rod(f"Leg{a}", (0.66 * np.cos(np.radians(a)), 0.66 * np.sin(np.radians(a)), -1.1), (0.86 * np.cos(np.radians(a)), 0.86 * np.sin(np.radians(a)), -1.9), 0.09, iron, "Iron", 6) for a in (90, 210, 330)]
     ears = [S.loop(f"Ear{s}", "Iron", lambda u, s=s: (1.02 * s + 0.0 * u, 0.2 * np.sin(2 * np.pi * u), 0.0 + 0.2 * np.cos(2 * np.pi * u)), (0.05, 0.05), 10, 5, side=(1, 0, 0), families=[iron]) for s in (-1, 1)]
     return _prop([pot, soup, bits, legs, ears])
 

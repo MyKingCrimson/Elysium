@@ -382,11 +382,20 @@ local function saw(site: Site, w: any, now: number)
 	end
 end
 
+-- The pot hangs over its fire all day, whether somebody stirs it or not.
+local function hangPot(at: any)
+	local pot = Fx.loose("cook_pot")
+	if pot then
+		local p = WORK.Pot
+		pot.CFrame = CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, math.rad(at.yaw or 0), 0) * CFrame.new(p[1], p[2], p[3]) * Fx.seat("cook_pot", 1)
+	end
+end
+
 local function steam(site: Site, w: any, now: number)
 	if w and not w.moving and w.act == site.work.steam.act and now >= site.steam then
 		site.steam = now + WORK.SteamSeconds
 		local p = WORK.Pot
-		Fx.burst("steam", frameOf(w) * CFrame.new(p[1], p[2], p[3]) * CFrame.Angles(math.pi / 2, 0, 0))
+		Fx.burst("steam", frameOf(w) * CFrame.new(p[1], p[2] + 0.3, p[3]) * CFrame.Angles(math.pi / 2, 0, 0))
 	end
 end
 
@@ -403,6 +412,11 @@ function M.town(id: string)
 		CollectionService:GetInstanceRemovedSignal("LifeWork"):Connect(drop)
 	end
 	local one = Maps[id].spots[1]
+	for _, spot in ipairs(Maps[id].spots) do
+		if work.steam and spot.id == work.steam.at then
+			hangPot(spot)
+		end
+	end
 	local feed = map and map.feed
 	table.insert(sites, { work = work, roll = map and way(map.roll), feed = feed and Vector3.new(feed[1], feed[2], feed[3]), raft = map and way(map.raft),
 		middle = Vector3.new(one.x, one.y, one.z), trunk = {}, marks = {}, bare = {}, strips = {}, dust = -1, steam = 0 })

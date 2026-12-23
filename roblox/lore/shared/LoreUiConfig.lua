@@ -65,10 +65,10 @@ C.Life = {
 		PaleWood = Color3.fromRGB(222, 184, 128),
 		Trunk = { Radius = 1.4, Free = 9.9, Pull = 2, Arrives = 5.6, Drifts = 9 }, -- seconds into the round it leaves the pole, studs/s2 down the skids, seconds before the round the next one comes, seconds it is seen in the river
 		Peel = { Log = { 0, 1.2, -3.1 }, Radius = 1.3, Edge = -1.9, Reach = 1.1, Step = -1.1, Push = 1.6, Bench = 5.8, Angles = { 22, 41, 60 }, Turn = 120 },
-		Raft = { Speed = 1.5, Rest = 9, Walk = 4, Bend = 9, Stand = { 7.5, 2, 11 } }, -- the raftsman's place: studs right of the raft's middle, up, back
+		Raft = { Speed = 1.5, Rest = 9, Walk = 4, Bend = 9, Stand = { 6.9, 2, 11 } }, -- the raftsman's place: studs right of the raft's middle, up, back
 		Mark = { Hit = 1.5, At = { -0.25, 3.45, -2.1 } },
 		Saw = { Stroke = 0.85, Stops = 8.4, At = { 2.1, 4.25 } }, -- seconds, height of the cut, half the way between the two
-		Pot = { 0.55, 2.2, -2.45 }, SteamSeconds = 0.55,
+		Pot = { 0.55, 1.9, -2.45 }, SteamSeconds = 0.55,
 	},
 	SmokeRange = 380, SmokeSeconds = 1.5, SmokeMax = { 3, 5, 8, 10 },
 	Smoke = { Rate = { 1, 1.5, 2.2, 3 }, Texture = "rbxasset://textures/particles/smoke_main.dds", Color = Color3.fromRGB(226, 224, 220),

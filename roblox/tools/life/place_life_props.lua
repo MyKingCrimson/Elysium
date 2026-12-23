@@ -12,6 +12,7 @@ local SIZES = {
 	PropCrossSaw = Vector3.new(5.75, 2.16, 0.25), PropBarkIron = Vector3.new(0.54, 5.21, 0.231), PropHookPole = Vector3.new(0.32, 5.319, 1.224),
 	PropRaftPole = Vector3.new(0.207, 8.201, 0.38), PropMarkHammer = Vector3.new(0.49, 1.898, 0.8), PropCampLadle = Vector3.new(0.64, 2.25, 0.647),
 	PropCampBowl = Vector3.new(1.2, 0.48, 1.209), PropBarkStrip = Vector3.new(0.832, 1.161, 0.469), PropLogMark = Vector3.new(0.457, 0.471, 0.024),
+	PropCookPot = Vector3.new(2.135, 2.159, 2.107),
 }
 
 local RS, report = game:GetService("ReplicatedStorage"), {}

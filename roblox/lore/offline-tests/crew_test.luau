@@ -8,7 +8,7 @@ store:SetAttribute("WT_Epoch", 0)
 store:SetAttribute("Life_timber_river", true)
 local folder = Instance.new("Folder", store)
 folder.Name = "LifePropModels"
-for _, n in ipairs({ "PropCrossSaw", "PropBarkIron", "PropHookPole", "PropRaftPole", "PropMarkHammer", "PropCampLadle", "PropCampBowl", "PropBarkStrip", "PropLogMark", "PropBowl" }) do Instance.new("MeshPart", folder).Name = n end
+for _, n in ipairs({ "PropCrossSaw", "PropBarkIron", "PropHookPole", "PropRaftPole", "PropMarkHammer", "PropCampLadle", "PropCampBowl", "PropBarkStrip", "PropLogMark", "PropCookPot", "PropBowl" }) do Instance.new("MeshPart", folder).Name = n end
 
 local HEIGHT = { ti_sawyer_1 = 1.14, ti_sawyer_2 = 1, ti_barker = 0.8, ti_roller = 1.08, ti_raftsman = 1.05, ti_cook = 1, ti_forewoman = 1 }
 local people, bad = {}, {}
@@ -112,6 +112,8 @@ end)
 for k, a in pairs(worst) do print(k, string.format("%.2f at %.1f", a[1], a[2])) check(a[1] < 0.55, k .. " lets go: " .. a[1]) end
 for id, d in pairs(jumps) do print(id, string.format("%.1f studs/s", d)) check(d < 7.5, id .. " jumps: " .. d) end
 print("trunk", log.PrimaryPart.CFrame.Position.X, "emitted", EMITTED.splash, EMITTED.dust, EMITTED.steam)
+local pot, fire = workspace:FindFirstChild("cook_pot"), Vector3.new(-7760.1, 106.4, -4340.4) -- the map's campfire
+check(pot and ((pot.CFrame.Position - fire) * Vector3.new(1, 0, 1)).Magnitude < 0.3, "the pot over the fire")
 -- the raft goes down and comes back, he stands on it all the while
 local far, off, home = 0, 0, v(work.raft[1])
 jumps = {}
