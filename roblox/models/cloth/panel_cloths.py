@@ -99,7 +99,7 @@ PANELS = {
     # her Long Grudge: what is left of a quilted arming skirt
     "GrudgeSkirt": Cloth(4, (*pair(lo=5, hi=90, left=0.86, right=0.78, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"), *pair(lo=94, hi=179, left=0.80, right=0.88, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"))),
     # her Mourner: long grey linen, the hem burnt
-    "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=179, left=1.74, right=1.78, grow=1.14, flare=0.30, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
+    "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=146, left=1.70, right=1.50, grow=1.06, flare=0.14, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
     # her Appointed Hour: a straight coat to the ankle, ruled like a ledger
     "HourCoat": Cloth(7, (*pair(lo=2, hi=90, left=1.90, right=1.90, grow=1.02, flare=0.12, look="ruled", dye="#242226", thread="#A9ACB4"), *pair(lo=91, hi=179, left=1.90, right=1.90, grow=1.03, flare=0.16, look="ruled", dye="#242226", thread="#A9ACB4"))),
     # her Drowning Light: fins opening one over the other from the front to a long tail behind, each edged with pearls
@@ -205,7 +205,7 @@ PELTS = {
     "WolfPelt": Pelt(0.74, 0.86, 2.30, Panel(0, 0, 2.30, 2.75, cols=5, look="pelt", dye="#5A5754", thread="#B4B0A8"), point=0.42, ragged=0.12, tail=0.45),  # her Wolf: head and back are one hide, the tail behind her knees
     "AlphaPelt": Pelt(0.78, 0.98, 2.75, Panel(0, 0, 2.75, 3.25, cols=5, look="pelt", dye="#8E8A86", thread="#F4F0E8"), flare=0.34, point=0.38, ragged=0.12, tail=0.50),  # her Alpha Wolf: the white one, trailing to the ankle
     "MendedCloak": Pelt(0.84, 1.10, 2.95, Panel(0, 0, 2.95, 2.95, cols=5, look="patched", dye="#4A4034", thread="#A8906A"), flare=0.30, point=0.06, ragged=0.10),  # her Long Grudge: more mending than cloak
-    "LeafCloak": Pelt(0.96, 1.42, 3.25, Panel(0, 0, 3.25, 3.25, cols=5, look="leaves", dye="#5A5046", thread="#A6A19A"), flare=0.42, point=0.14, ragged=0.15),  # her Mourner: dead leaves almost to the ground
+    "LeafCloak": Pelt(0.96, 1.42, 3.25, Panel(0, 0, 3.25, 3.25, cols=5, look="leaves", dye="#5A5046", thread="#A6A19A"), flare=0.60, point=0.14, ragged=0.15),  # her Mourner: dead leaves almost to the ground
     "LeafTrain": Pelt(0.80, 1.24, 3.20, Panel(0, 0, 3.20, 3.20, cols=5, look="leaves", dye="#8FA398", thread="#D8B45E"), flare=0.50, point=-0.02, ragged=0.13),  # her Unnamed King: silver leaves edged in gold, just clear of the ground
     "WyrmTail": Pelt(0.44, 0.13, 3.05, Panel(0, 0, 3.05, 3.25, cols=5, look="spine", dye="#5E3024", thread="#D9C39A"), flare=0.62, point=0.08, ragged=0.0, tail=0.20),  # her Shed Scale: the skin of the spine, tapering into a tail
     "SealCape": Pelt(0.40, 0.66, 2.10, Panel(0, 0, 2.10, 2.10, cols=5, look="seal", dye="#221F25", thread="#7E2430"), flare=0.30, point=-0.04, ragged=0.0, side=0.52),  # her Inquisitor: a cape on the left shoulder only

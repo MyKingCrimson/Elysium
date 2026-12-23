@@ -319,7 +319,7 @@ def mourner_helm():
         w = np.clip((v - 0.36) / 0.64, 0, 1)  # from the ears down it hangs free
         deep = 0.074 * smooth(0.0, 0.7, w) * (np.cos(s * 9.5 * np.pi + 1.1 * np.sin(s * 5 + 0.6) + 0.5 * w) + 0.45 * np.cos(s * 5.3 * np.pi + 1.0)) / 1.2
         side = np.abs(flat[..., 0]) ** 1.4
-        wide = 0.50 * smooth(0.38, 1.0, w) * side + 0.18 * w * np.clip(flat[..., 1], 0, 1) + 0.075 * smooth(0.0, 0.35, w)
+        wide = 0.50 * smooth(0.38, 1.0, w) * side + 0.28 * w * np.clip(flat[..., 1], 0, 1) + 0.075 * smooth(0.0, 0.35, w)
         foot = 0.94 + 0.42 * np.clip(flat[..., 1], 0, 1) ** 1.5 + 0.10 * np.sin(s * 7 + 0.8) + 0.05 * np.sin(s * 17)
         return dome + flat * (wide + deep)[..., None] + np.stack([0 * u, 0 * u, -foot * w], -1)
     seam = lambda c: np.minimum(c.eb, c.es)
@@ -366,7 +366,7 @@ def mourner_torso():
     for i, (x, z, tx, tz, w) in enumerate(((0.34, 0.74, 0.92, 0.50, 0.34), (0.28, 0.66, 0.74, 0.24, 0.34), (0.16, 0.60, 0.40, 0.08, 0.32), (0.05, 0.58, 0.10, 0.02, 0.30))):
         for s in (-1, 1):
             for back in (False, True):
-                if back and i == 3 and s > 0:
+                if back and (i == 0 or i == 3 and s > 0):  # behind, the veil lies where the outer leaves would stand
                     continue
                 a, b = np.array(body(s * x, z, 0.075 + 0.016 * (3 - i), back)), np.array(body(s * min(tx, 0.86), tz, 0.100 + 0.020 * (3 - i), back))
                 parts.append(G.jungle(f"Leaf{i}{s}{int(back)}", tuple(a), tuple(b), w, (s * 0.2, 1 if back else -1, 0.1)))
@@ -382,7 +382,7 @@ def mourner_pauldron():
     """A thin grey sleeve under four dead leaves folded over the shoulder."""
     linen = shade(ASH, 0.85)
     parts = [Y.sleeve(linen, relief=lambda c: 0.020 * np.abs(np.sin(c.u * math.pi * 15 + np.sin(c.v * 5)))), cap(COAL, lambda c: G.bark(c) * smooth(0.62, 0.40, c.v), G.ASHY, 0.44, 0.0)]
-    for i, (t, foot, w) in enumerate(((90, -0.30, 0.44), (48, -0.14, 0.40), (132, -0.14, 0.40), (12, 0.06, 0.34), (168, 0.06, 0.34))):
+    for i, (t, foot, w) in enumerate(((90, -0.30, 0.44), (48, -0.14, 0.40), (132, -0.14, 0.40), (14, 0.08, 0.32), (150, 0.10, 0.30))):
         s, k = math.sin(rad(t)), -math.cos(rad(t))
         parts.append(G.jungle(f"Leaf{i}", (0.46 * s, 0.46 * k, 0.735 + 0.02 * (i == 0)), (0.735 * s, 0.735 * k, foot + 0.10), w, (s, k, 0.45)))
     return parts
