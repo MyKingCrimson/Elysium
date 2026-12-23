@@ -63,13 +63,13 @@ PANELS = {
     # Cold Iron, sentinel of the snow line: a heavy coat to the ankle, open in front, fur along every edge
     "SentinelCoat": Cloth(6, (*pair(lo=34, hi=104, left=2.32, right=2.36, grow=1.30, flare=0.50, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04), *pair(lo=104, hi=179, left=2.36, right=2.42, grow=1.34, flare=0.62, look="furred", dye="#5E6C7C", thread="#E6E2D8", folds=2, depth=0.04))),
     # Crimson, duellist: a short fitted coat, longer behind, cut into two swallow points
-    "DuellistCoat": Cloth(4, (*pair(lo=16, hi=88, left=0.62, right=0.98, grow=1.16, flare=0.28, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=90, hi=179, left=1.02, right=1.30, grow=1.12, flare=0.34, look="piped", dye="#3A2A2E", thread="#A8323A"))),
+    "DuellistCoat": Cloth(4, (*pair(lo=16, hi=88, left=0.78, right=1.08, grow=1.06, flare=0.12, look="piped", dye="#3A2A2E", thread="#A8323A"), *pair(lo=90, hi=179, left=1.10, right=1.38, grow=1.08, flare=0.24, look="piped", dye="#3A2A2E", thread="#A8323A"))),
     # Silver, night watcher: a long narrow coat with no sleeves, split before and behind, stars toward the hem
     "NightCoat": Cloth(6, (*pair(lo=7, hi=88, left=2.24, right=2.28, grow=1.05, flare=0.20, look="stars", dye="#2A2E42", thread="#D6DCEA"), *pair(lo=90, hi=179, left=2.28, right=2.34, grow=1.07, flare=0.26, look="stars", dye="#2A2E42", thread="#D6DCEA"))),
     # Gold, temple champion: two long pleated panels, one before and one behind, the legs free beside them
     "TemplePleats": Cloth(6, (Panel(-27, 27, 2.10, 2.10, grow=1.12, flare=0.34, cols=3, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=7, depth=0.045), Panel(147, 213, 2.24, 2.24, grow=1.20, flare=0.36, cols=3, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=8, depth=0.045))),
     # Platinum, officer of the court: a tailcoat, nothing before the thighs, two long tails sweeping out behind
-    "CourtTails": Cloth(6, (*pair(lo=62, hi=112, left=0.50, right=1.05, grow=1.05, flare=0.22, look="scaled", dye="#5E4064", thread="#D8D4D0"), *pair(lo=113, hi=179, left=1.50, right=2.40, grow=1.02, flare=0.80, look="scaled", dye="#5E4064", thread="#D8D4D0"))),
+    "CourtTails": Cloth(6, (*pair(lo=62, hi=112, left=0.50, right=1.05, grow=1.05, flare=0.22, look="scaled", dye="#5E4064", thread="#D8D4D0"), *pair(lo=113, hi=179, left=1.45, right=2.16, grow=1.02, flare=0.72, look="scaled", dye="#5E4064", thread="#D8D4D0"))),
     # Obsidian, walker of the glass desert: one wrap closed over the right hip, falling long on the left, shards sewn along its edge
     "GlassWrap": Cloth(5, (Panel(-62, 26, 0.55, 1.25, grow=1.10, flare=0.24, out=0.05, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(26, 112, 1.25, 2.02, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(112, 200, 2.02, 1.10, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03))),
 }
@@ -181,15 +181,21 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = ink * (0.72 + 0.34 * hair)
     elif p.look == "piped":
         ink = np.maximum(band(edge, 0.045, 0.026), 0.8 * band(edge, 0.115, 0.008))
-        drop = lambda cx, cy, s: np.hypot((x - cx) / (0.42 + 0.5 * np.clip((y - cy) / s + 0.5, 0, 1)), y - cy) - s * 0.42
-        for cx in np.arange(-0.6, 0.61, 0.24):
-            ink = np.maximum(ink, 0.9 * np.clip(-drop(cx, long - 0.24, 0.16) / 0.008, 0, 1) * (np.abs(cx) < wide / 2 - 0.16))
+        # a curling wave over the hem, one line without breaks: loose red drops on dark cloth would read as blood
+        turn = x / 0.24 * 2 * np.pi
+        wave = np.abs(foot - 0.20 - 0.030 * np.sin(turn)) / np.sqrt(1 + (0.030 * 2 * np.pi / 0.24 * np.cos(turn)) ** 2)
+        ink = np.maximum(ink, 0.9 * np.clip((0.011 - wave) / 0.006, 0, 1) * (np.abs(x) < wide / 2 - 0.13))
     elif p.look == "stars":
         ink = np.maximum(band(edge, 0.035, 0.014), 0.7 * band(edge, 0.080, 0.006))
-        for _ in range(int(46 * wide * long / 3)):
-            cx, cy = rng.uniform(-wide / 2 + 0.14, wide / 2 - 0.14), long * rng.uniform(0.25, 0.95) ** 0.6 - 0.13
-            r = np.abs(x - cx) ** 0.55 + np.abs(y - cy) ** 0.55
-            ink = np.maximum(ink, np.clip(1.6 - r / (0.16 + 0.12 * rng.random()), 0, 1))
+        set_ = []  # stars that keep their distance: many small ones, a few large, thicker toward the hem
+        for _ in range(900):
+            cx, cy = rng.uniform(-wide / 2 + 0.15, wide / 2 - 0.15), long * rng.uniform(0.10, 0.95) ** 0.6 - 0.10
+            size = rng.choice((0.030, 0.048, 0.085), p=(0.55, 0.30, 0.15))
+            if np.hypot(cx, long - cy - 0.34) > 0.20 + size and all(np.hypot(cx - a, cy - b) > 0.09 + size + s for a, b, s in set_):
+                set_.append((cx, cy, size))
+        for cx, cy, size in set_:
+            px, py = np.abs(x - cx) / size, np.abs(y - cy) / size
+            ink = np.maximum(ink, np.clip((1.0 - px ** 0.5 - py ** 0.5) / 0.12, 0, 1) if size > 0.04 else np.clip((0.45 - np.hypot(px, py)) / 0.25, 0, 1))
         r = np.hypot(x, foot - 0.34)
         ink = np.maximum(ink, np.clip((0.125 - r) / 0.008, 0, 1) * np.clip((np.hypot(x - 0.055, foot - 0.37) - 0.10) / 0.008, 0, 1))
     elif p.look == "pleats":

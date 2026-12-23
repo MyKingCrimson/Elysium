@@ -71,10 +71,19 @@ def shell(name, at, reach, turns=1.9, us=34):
 def copper_helm():
     """A headscarf knotted behind, held by a copper band with a coil at the brow and one on each temple."""
     folds = lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 7 + c.v * 2.4)) ** 0.7 * smooth(1.0, 0.6, c.v) + 0.01 * (noise(c.x, c.y, 2.2, 4) - 0.5)
-    parts = [Y.cap("Scarf", SCARF, relief=folds, layers=lambda c, h: [(0.9 * smooth(0.012, 0.006, np.abs(c.eb - 0.05)), OCHRE)]),
+    parts = [Y.cap("Scarf", SCARF, rows=[(0.27, 0.755, 0.704), (0.42, 0.750, 0.710), (0.55, 0.670, 0.645), (0.65, 0.475, 0.460), (0.70, 0.004, 0.004)], relief=folds, layers=lambda c, h: [(0.9 * smooth(0.012, 0.006, np.abs(c.eb - 0.05)), OCHRE)]),
              Y.circlet("Band", CU, tall=0.10, relief=lambda c: 0.35 * A.beaten(c, 3) + ridge(np.minimum(c.eb, c.et) - 0.012, 0.018, 0.010), layers=lambda c, h: [(smooth(0.024, 0.018, np.minimum(c.eb, c.et)), WIRE)])]
-    parts.append(small_coil("Brow", (0, -0.650, 0.300), (0, -1, 0.05), 0.095))
-    parts += [small_coil(f"Temple{s}", (s * 0.705, -0.250, 0.275), (s, -0.45, 0), 0.105) for s in (-1, 1)]
+    parts.append(small_coil("Brow", (0, -0.628, 0.292), (0, -1, 0.05), 0.085))
+    parts += [small_coil(f"Temple{s}", (s * 0.690, -0.245, 0.275), (s, -0.45, 0), 0.085) for s in (-1, 1)]
+    # the end of the scarf is wound into a coil high at the back, the same shell she carries on her shoulder
+    out, side, up = np.array((0, 0.80, 0.60)), np.array((1.0, 0, 0)), np.array((0, -0.60, 0.80))
+    coil = []
+    heart = np.array((0, 0.60, 0.46))
+    for k in np.linspace(0, 1, 34):
+        q, r = 2 * math.pi * 2.1 * k - 0.6, 0.03 + 0.315 * k
+        coil.append(tuple(heart + out * (0.36 - 0.26 * k ** 1.3) + side * r * math.sin(q) + up * r * math.cos(q)))
+    parts.append(roll("Coil", coil, lambda u: 0.003 + (0.058 + 0.075 * np.asarray(u)) * smooth(1.0, 0.90, np.asarray(u)), SCARF, us=24, sides=5, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 13 + c.u * 6)), layers=lambda c, h: [(0.85 * smooth(0.035, 0.022, np.abs(c.u - 0.50)), OCHRE)]))
+    parts.append(small_coil("CoilPin", tuple(heart + out * 0.42), tuple(out), 0.110))
     parts.append(disc("Knot", (0.10, 0.86, 0.10), (0.1, 1, 0.1), 0.13, [(1, -0.06), (0.8, 0.05), (0, 0.09)], SCARF, 8, relief=lambda c: 0.02 * np.abs(np.sin(c.u * 19))))
     for i, (tip, wide) in enumerate((((0.34, 0.98, -0.42), 0.20), ((0.02, 1.02, -0.30), 0.17))):
         parts.append(shard(f"End{i}", (0.10, 0.90, 0.08), tip, wide, SCARF, (0.1, 1, 0.2), thick=0.035, belly=0.75, curl=0.03, blunt=0.7, back=True, rims="btlr", relief=lambda c: 0.012 * np.sin(c.x * 40), layers=lambda c, h: [(smooth(0.86, 0.90, c.v) * smooth(0.97, 0.94, c.v), OCHRE)]))
@@ -98,7 +107,7 @@ def copper_torso():
     # the long scarf, wound twice round the neck over the shoulders
     for i, (z, a, b, r) in enumerate(((0.70, 0.78, 0.565, 0.115), (0.80, 0.66, 0.545, 0.095))):
         ring_ = [(a * math.sin(t), -b * math.cos(t) + 0.02, z + 0.05 * math.sin(t + 1.5 * i) - 0.03 * math.cos(t)) for t in np.linspace(-math.pi, math.pi, 21)]
-        parts.append(roll(f"Wrap{i}", ring_, r, SCARF, us=21, sides=7, relief=lambda c: 0.016 * np.abs(np.sin(c.u * 16 + c.y * 5)), layers=lambda c, h: [(0.85 * smooth(0.035, 0.022, np.abs(c.u - 0.62)), OCHRE)]))
+        parts.append(roll(f"Wrap{i}", ring_, r, SCARF, us=18, sides=6, relief=lambda c: 0.016 * np.abs(np.sin(c.u * 16 + c.y * 5)), layers=lambda c, h: [(0.85 * smooth(0.035, 0.022, np.abs(c.u - 0.62)), OCHRE)]))
     return parts
 
 
@@ -120,12 +129,12 @@ def copper_arm():
 
 def copper_bracer():
     """A drawn bar of copper wound round the forearm, both ends turned into coils."""
-    path = []
-    for k in np.linspace(0, 1, 40):
-        a, r = math.radians(90) + 3 * 2 * math.pi * k, 0.535
-        q = (abs(math.sin(a)) ** 7 + abs(math.cos(a)) ** 7) ** (-1 / 7) * r
+    path = []  # two points at every corner of the arm, so the bar lies on the sleeve all the way round
+    turns = [90 + 360 * n + q for n in range(3) for q in (0, 39, 51, 90, 129, 141, 180, 219, 231, 270, 309, 321)] + [90 + 360 * 3]
+    for k, a in zip(np.linspace(0, 1, len(turns)), np.radians(turns)):
+        q = (abs(math.sin(a)) ** 14 + abs(math.cos(a)) ** 14) ** (-1 / 14) * 0.545
         path.append((q * math.sin(a), -q * math.cos(a), -0.34 + 0.56 * k))
-    return [*Y.under(A.TAN, layers=thread(OCHRE)), Y.drum(A.ELBOW, OCHRE), roll("Wound", path, lambda u: 0.058 - 0.012 * np.abs(2 * np.asarray(u) - 1), CU, us=40, sides=6, relief=lambda c: 0.3 * A.beaten(c, 3)),
+    return [*Y.under(A.TAN, layers=thread(OCHRE)), Y.drum(A.ELBOW, OCHRE), roll("Wound", path, lambda u: 0.058 - 0.012 * np.abs(2 * np.asarray(u) - 1), CU, us=37, sides=6, relief=lambda c: 0.3 * A.beaten(c, 3)),
             small_coil("Low", (0.555, 0, -0.34), (1, 0, 0), 0.125), small_coil("High", (0.560, 0, 0.24), (1, 0, 0), 0.125)]
 
 
@@ -165,15 +174,16 @@ def forged(c, seed=3, pitch=0.24, sides="btlr"):
 
 
 def iron_helm():
-    """A red kerchief tied over the hair, one riveted plate across the brow. The bun stays free behind."""
+    """A red kerchief tied over the hair with its two ends standing up in front, one riveted plate across the brow. The bun stays free behind."""
     folds = lambda c: 0.022 * np.abs(np.sin(c.u * math.pi * 5 + c.v * 1.8)) ** 0.7 * smooth(1.0, 0.6, c.v) + 0.01 * (noise(c.x, c.y, 2.2, 4) - 0.5)
-    up = [(0.30, 0.755, 0.702)] + Y.CAP[1:]
+    up = [(0.30, 0.755, 0.702), (0.42, 0.745, 0.692), (0.55, 0.670, 0.632), (0.655, 0.480, 0.460), (0.700, 0.004, 0.004)]
     parts = [Y.cap("Kerchief", KERCHIEF, rows=up, deep=0.03, relief=folds, layers=lambda c, h: [(0.7 * smooth(0.024, 0.016, np.hypot(((c.u * 20 + 0.5 * np.floor(c.y / 0.13)) % 1 - 0.5) * c.width / 20 * np.interp(c.v, [0, 0.35, 1], [1, 1, 0.1]), c.y % 0.13 - 0.065)) * smooth(0.60, 0.55, c.v), LINEN)])]
-    crest = lambda th: 0.10 * np.clip(1 - near(th, 0) / 40, 0, 1)
-    parts.append(limb("Brow", [(0.225, 0.768, 0.712), (0.32, 0.795, 0.800), (0.42, 0.815, 0.822)], (-98, 98), 2.2, us=[-98, -72, -48, -24, 0, 24, 48, 72, 98], vs=3, tone=IR, rims="btlr", back=True, thick=0.045, at=Y.SNUG, high=crest, relief=lambda c: forged(c, 5, 0.21, "t") + border(c, 0.024, 0.016, 0.010, "b")[0]))
-    parts.append(disc("Knot", (0, 0.845, 0.36), (0, 1, 0.1), 0.10, [(1, -0.05), (0.8, 0.045), (0, 0.075)], KERCHIEF, 8))
-    for s in (-1, 1):
-        parts.append(shard(f"Tail{s}", (s * 0.03, 0.87, 0.36), (s * 0.40, 0.93, 0.26 + 0.05 * s), 0.17, KERCHIEF, (0, 1, 0.3), thick=0.03, belly=0.8, blunt=0.75, back=True, rims="btlr", relief=lambda c: 0.012 * np.sin(c.x * 44)))
+    crest = lambda th: 0.07 * np.clip(1 - near(th, 0) / 40, 0, 1)
+    parts.append(limb("Brow", [(0.225, 0.768, 0.712), (0.31, 0.778, 0.722), (0.40, 0.768, 0.714)], (-98, 98), 2.2, us=[-98, -72, -48, -24, 0, 24, 48, 72, 98], vs=3, tone=IR, rims="btlr", back=True, thick=0.045, at=Y.SNUG, high=crest, relief=lambda c: forged(c, 5, 0.21, "t") + border(c, 0.024, 0.016, 0.010, "b")[0]))
+    # tied in front, over the brow, as one does with both hands free: the two ends stand up
+    parts.append(disc("Knot", (0.13, -0.480, 0.575), (0.1, -0.75, 0.65), 0.120, [(1, -0.05), (0.8, 0.055), (0, 0.090)], KERCHIEF, 8, relief=lambda c: 0.02 * np.abs(np.sin(c.u * 19))))
+    for s, tip in ((-1, (-0.27, -0.50, 0.93)), (1, (0.50, -0.42, 0.98))):
+        parts.append(shard(f"Tail{s}", (0.13 + s * 0.04, -0.485, 0.590), tip, 0.27, KERCHIEF, (s * 0.15, -1, 0.35), thick=0.035, belly=0.72, curl=0.02, blunt=0.55, back=True, rims="btlr", relief=lambda c: 0.012 * np.sin(c.x * 40)))
     return parts
 
 
@@ -280,9 +290,9 @@ def icy(tone=CI, sides="btlr", seed=0, **kw):
 
 def coldiron_helm():
     """A steep cap of flat plates running up to a point, its brim a soft roll of fur."""
-    rows = [(0.29, 0.755, 0.705), (0.37, 0.775, 0.775), (0.48, 0.755, 0.770), (0.70, 0.560, 0.575), (0.91, 0.290, 0.300), (1.09, 0.004, 0.004)]
+    rows = [(0.29, 0.755, 0.705), (0.38, 0.750, 0.700), (0.50, 0.680, 0.645), (0.72, 0.470, 0.460), (0.94, 0.235, 0.235), (1.13, 0.004, 0.004)]
     parts = [I.cut(limb("Cap", rows, FULL, 2.2, us=SIDES, vs=6, at=Y.SNUG, low=Y.nape(0.13), rims="b", back=True, thick=0.035, **icy(sides="b", seed=0.2)))]
-    parts.append(limb("Brim", [(0.17, 0.750, 0.692), (0.21, 0.815, 0.757), (0.30, 0.840, 0.790), (0.38, 0.820, 0.800), (0.43, 0.755, 0.750)], FULL, 2.2, us=25, vs=5, tone=FUR, at=Y.SNUG, low=Y.nape(0.13), high=Y.nape(0.13), rims="", **SOFT))
+    parts.append(limb("Brim", [(0.17, 0.750, 0.692), (0.21, 0.800, 0.742), (0.29, 0.815, 0.757), (0.37, 0.790, 0.732), (0.43, 0.690, 0.635)], FULL, 2.2, us=25, vs=5, tone=FUR, at=Y.SNUG, low=Y.nape(0.13), high=Y.nape(0.13), rims="", **SOFT))
     return parts
 
 
@@ -440,7 +450,7 @@ def crimson_cuisse():
 def crimson_greave():
     parts = [Y.hose(BLACKED, True), Y.drum(A.KNEE, BLACKED), limb("Shaft", [(-0.60, 0.520, 0.525), (-0.05, 0.535, 0.550), (0.40, 0.535, 0.550)], FULL, 9, us=BOX, vs=3, tone=BLACKED, rims="t", thick=0.035, relief=lambda c: 0.014 * (noise(c.x, c.y * 2, 2, 5) - 0.5))]
     parts.append(lobe("Shin", [(-0.56, 0.550, 0.570), (0.0, 0.565, 0.595), (0.52, 0.560, 0.640)], 0, 44, "drop", CR, n=7, us=7, belly=0.035, thick=0.045, relief=lambda c: poured(c, 3, 1.0, 0.036), layers=DEEP))
-    parts.append(disc("Spur", (0.560, 0.0, -0.40), (1, 0, 0), 0.085, [(1, -0.02), (0.7, 0.03), (0, 0.045)], LIT, 10))
+    parts.append(disc("Spur", (0.560, 0.0, -0.40), (1, 0, 0), 0.085, [(1, -0.02), (0.7, 0.03), (0, 0.045)], BLACKED, 10))
     return parts
 
 

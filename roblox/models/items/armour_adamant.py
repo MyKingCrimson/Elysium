@@ -48,6 +48,8 @@ def block(name, rows, tone, cut=0.13, fx=(), sy=(), span=None, foot=None, at=0.0
     pairs = [k for x in fx for k in (x - 0.003, x + 0.003)]
     rings = [outline(a, f, b, min(cut, 0.45 * min(a, f, b)), pairs if a > max(pairs, default=0) + cut else [a * 0.3 * k / max(pairs) for k in pairs], sy) for _, a, f, b in rows]
     grid = np.stack([np.concatenate([ring, np.full((len(ring), 1), z)], 1) for ring, (z, *_) in zip(rings, rows)], 1)  # stations round, rows up, xyz
+    if rows[-1][1] < 0.01:  # a lid that closes in its middle: the mottling would run round it like the rings of a tree
+        tone = replace(tone, mottle=0.0)
     if foot:
         grid[:, 0, 2] += [foot(x, y) for x, y in grid[:, 0, :2]]
     if span:
@@ -125,12 +127,12 @@ def helm():
     """A stepped crown like the top of a tower, snug on the head and open at the face; it steps down before the ears, hair and braids stay free."""
     def foot(x, y):  # down past the temples, up again behind them where the braids leave
         return 0.0 if y < -0.40 else (-0.22 if y < 0.12 else -0.08)
-    parts = [block("Base", slab(0.25, 0.47, 0.770, 0.650, 0.800, lid=0.24), AD, cut=0.30, sy=(0.12,), foot=foot, back=True, thick=0.045, **band(0.350, 0.12, 0.25)),
-             block("Mid", slab(0.45, 0.64, 0.665, 0.570, 0.690, lid=0.22, bevel=0.035), AD, cut=0.24, thick=0.04, relief=lambda c: C.ground(c, 0.03, 0.010, "b") - 0.018 * smooth(0.012, 0.0, np.abs(c.x % 0.34 - 0.17)) * (c.P[..., 2] < 0.60)),
+    parts = [block("Base", slab(0.25, 0.47, 0.735, 0.606, 0.770, lid=0.24), AD, cut=0.30, sy=(0.12,), foot=foot, back=True, thick=0.045, **band(0.350, 0.12, 0.25)),
+             block("Mid", slab(0.45, 0.64, 0.665, 0.535, 0.690, lid=0.22, bevel=0.035), AD, cut=0.24, thick=0.04, relief=lambda c: C.ground(c, 0.03, 0.010, "b") - 0.018 * smooth(0.012, 0.0, np.abs(c.x % 0.34 - 0.17)) * (c.P[..., 2] < 0.60)),
              block("Top", slab(0.62, 0.79, 0.515, 0.445, 0.530, lid=0.512, bevel=0.035), KEY, cut=0.17, thick=0.04)]
     # the keystone rises over the brow in the same steps
-    parts.append(panel("Keystone", (0, -0.650, 0), [(0.205, 0.08, 0.0), (0.25, 0.135, -0.025), (0.52, 0.135, -0.025), (0.545, 0.090, 0.03), (0.70, 0.090, 0.09), (0.74, 0.05, 0.11)], KEY, us=2, bow=0.0, vs=6, thick=0.10, rims="btlr", back=True, relief=lambda c: C.ground(c, 0.024, 0.010)))
-    return parts + gem((0, -0.682, 0.375), (0, -1, 0), 0.062)
+    parts.append(panel("Keystone", (0, -0.604, 0), [(0.215, 0.08, 0.0), (0.25, 0.125, -0.016), (0.50, 0.125, -0.016), (0.525, 0.090, 0.04), (0.70, 0.090, 0.11), (0.74, 0.05, 0.13)], KEY, us=2, bow=0.0, vs=6, thick=0.10, rims="btlr", back=True, relief=lambda c: C.ground(c, 0.024, 0.010)))
+    return parts + gem((0, -0.628, 0.375), (0, -1, 0), 0.055)
 
 
 def torso():
@@ -195,8 +197,8 @@ def cuisse():
     parts.append(block("Step0", [(0.16, 0.505, 0.600, 0.585), (0.48, 0.500, 0.570, 0.560), (0.54, 0.47, 0.50, 0.50)], AD, cut=0.12, at=0.015, thick=0.05, relief=lambda c: C.ground(c, 0.035, 0.016, "b")))
     parts.append(block("Step1", [(-0.10, 0.515, 0.690, 0.640), (0.20, 0.512, 0.675, 0.630), (0.245, 0.47, 0.60, 0.57)], KEY, cut=0.14, at=0.022, thick=0.05, relief=lambda c: C.ground(c, 0.035, 0.016, "b")))
     # over the knee: open behind, where the calf comes up
-    knee = [(-0.72, 0.655, 0.800, 0.30), (-0.68, 0.675, 0.825, 0.32), (-0.13, 0.665, 0.800, 0.32), (-0.075, 0.60, 0.73, 0.27), (-0.071, 0.50, 0.52, 0.10)]
-    parts.append(block("Step2", knee, AD, cut=0.17, span=(-42, 150), at=0.175, thick=0.07, back=True, rims="blr", **band(-0.42, 0.21, 0.34)))
+    knee = [(-0.72, 0.600, 0.735, 0.30), (-0.68, 0.618, 0.757, 0.32), (-0.13, 0.612, 0.742, 0.32), (-0.075, 0.56, 0.69, 0.27), (-0.071, 0.50, 0.52, 0.10)]
+    parts.append(block("Step2", knee, AD, cut=0.17, span=(-42, 150), at=0.125, thick=0.07, back=True, rims="blr", **band(-0.42, 0.21, 0.34)))
     return parts + small([C.key("Key", 0.13, 0.20, 0.045)], (0.10, -0.700, 0.05))
 
 
@@ -210,7 +212,7 @@ def greave():
 
 
 HER = {"Helm": helm, "Torso": torso, "Pauldron": pauldron, "Bracer": bracer, "Glove": glove, "Cuisse": cuisse, "Greave": greave, "Boot": C.adamantine_boot}
-BUILDERS = {"AdamantineLady": HER}
+BUILDERS = {"AdamantineLady": {piece: M.woven(build, True) for piece, build in HER.items()}}
 DRAPES = {}
 HINGES = {}
 _T = S.tables(BUILDERS)

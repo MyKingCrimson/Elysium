@@ -12,6 +12,7 @@ import math
 from dataclasses import replace
 
 import numpy as np
+from scipy.interpolate import PchipInterpolator
 
 import armour_lady as L
 import armour_mithral as M
@@ -21,7 +22,7 @@ from plate import limb, noise, roll, smooth
 
 SNUG, WAIST, girth = M.SNUG, L.WAIST, L.girth
 TORSO_US = L.G.TORSO_US
-CAP = [(0.27, 0.755, 0.702), (0.33, 0.772, 0.772), (0.46, 0.785, 0.788), (0.61, 0.720, 0.735), (0.73, 0.515, 0.530), (0.805, 0.004, 0.004)]  # a finger outside the fullest hair at the brow
+CAP = [(0.27, 0.755, 0.702), (0.42, 0.745, 0.695), (0.57, 0.675, 0.638), (0.69, 0.485, 0.465), (0.755, 0.004, 0.004)]  # from the band only inward: a cap wider than its band looks like a bowler hat
 
 
 def cloth(depth=0.012):
@@ -38,7 +39,7 @@ def neck(tone, high=0.79):
 
 def sleeve(tone, relief=None, **kw):
     """The upper arm."""
-    return limb("Sleeve", [(-0.62, 0.530, 0.530), (-0.20, 0.508, 0.508), (0.28, 0.490, 0.490)], FULL, 16, us=BOX, vs=3, tone=tone, rims="", relief=relief or cloth(), **kw)
+    return limb("Sleeve", [(-0.62, 0.533, 0.533), (-0.20, 0.523, 0.523), (0.28, 0.521, 0.521)], FULL, 16, us=BOX, vs=3, tone=tone, rims="", relief=relief or cloth(), **kw)
 
 
 def under(tone, relief=None, **kw):
@@ -48,7 +49,7 @@ def under(tone, relief=None, **kw):
 
 def hose(tone, lower=False, relief=None, **kw):
     """Thigh or, lower, shin."""
-    rows = [(-0.60, 0.494, 0.494), (0.58, 0.500, 0.500)] if lower else [(-0.60, 0.530, 0.530), (-0.10, 0.500, 0.500), (0.58, 0.486, 0.486)]
+    rows = [(-0.60, 0.514, 0.514), (0.58, 0.516, 0.516)] if lower else [(-0.60, 0.532, 0.532), (-0.10, 0.519, 0.519), (0.58, 0.518, 0.518)]  # just over the closed layer that armour_smith.clothed() lays on the limb at 0.509
     return limb("Hose", rows, FULL, 16, us=BOX, vs=len(rows), tone=tone, rims="", relief=relief or cloth(), **kw)
 
 
@@ -70,10 +71,12 @@ def glove(tone, relief=0.5):
 wrist = M.fist
 
 
-def drum(z, tone):
+def drum(z, tone, relief=None, layers=None):
     """Cloth round a hinge, so a bent elbow or knee opens on cloth."""
     part = M.bend(z, 0.518, 14)
     part.tone = tone
+    if relief:
+        part.relief, part.layers = relief, layers
     return part
 
 
@@ -87,6 +90,24 @@ def cap(name, tone, rows=CAP, deep=0.13, n=2.2, us=17, **kw):
     kw.setdefault("thick", 0.035)
     kw.setdefault("vs", len(rows))
     return limb(name, rows, FULL, n, us=us, tone=tone, back=True, at=SNUG, low=nape(deep), **kw)
+
+
+def swept(part, z0, turn, shift):
+    """Draws a tall cap out behind the head. From z0 up a height is a length along a middle line that leans over by turn = [(length, radians)];
+    shift = [(length, studs back)] pushes the rows back without tilting them. A wide row must turn slowly, or the plate folds into itself."""
+    t = np.linspace(0, turn[-1][0], 200)
+    lean = PchipInterpolator(*zip(*turn))(t)
+    step = t[1] - t[0]
+    back = np.concatenate([[0], np.cumsum(np.sin(lean[:-1]) * step)]) + PchipInterpolator(*zip(*shift))(t)
+    up = np.concatenate([[0], np.cumsum(np.cos(lean[:-1]) * step)])
+
+    def move(p):
+        q = np.clip(p[..., 2] - z0, 0, t[-1])
+        a, y = np.interp(q, t, lean), p[..., 1] - SNUG[1]
+        bent = np.stack([p[..., 0], SNUG[1] + np.interp(q, t, back) + np.cos(a) * y, z0 + np.interp(q, t, up) - np.sin(a) * y], -1)
+        return np.where((p[..., 2] > z0)[..., None], bent, p)
+    part.moves.append(move)
+    return part
 
 
 def circlet(name, tone, z=0.285, tall=0.08, out=0.0, deep=0.13, span=FULL, **kw):
@@ -129,14 +150,14 @@ def yoke(tone, out=0.030, **kw):
     return limb("Yoke", [(z, girth(z, 1, out), girth(z, 2, out)) for z in (-0.98, -0.82, -0.66, -0.50)], FULL, 6, us=TORSO_US, vs=4, tone=tone, rims="", **kw)
 
 
-def roll_round(name, z, out, thick, tone, us=21, n=6, **kw):
+def roll_round(name, z, out, thick, tone, us=21, n=6, sides=6, **kw):
     """A cord or rolled hem round the body."""
     a, b = girth(z, 1, out), girth(z, 2, out)
     path = []
     for th in np.radians(np.linspace(-180, 180, us)):
         k = (abs(math.sin(th) / a) ** n + abs(math.cos(th) / b) ** n) ** (-1 / n)
         path.append((k * math.sin(th), -k * math.cos(th), z))
-    return roll(name, path, thick, tone, us=us, sides=6, **kw)
+    return roll(name, path, thick, tone, us=us, sides=sides, **kw)
 
 
 def two_sided(right, left):
