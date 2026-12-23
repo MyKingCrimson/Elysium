@@ -324,7 +324,9 @@ end
 ---------------------------------------------------------------------------
 local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
 	ArmingSkirtVine = true, ArmingSkirtStep = true, ArmingSkirtLace = true, ArmingSkirtPleat = true, LadyGown = true,
-	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true } -- cloth kinds that hang behind the hips
+	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true,
+	LeafPetals = true, CaravanTunic = true, SmithApron = true, SentinelCoat = true, DuellistCoat = true, NightCoat = true, TemplePleats = true,
+	CourtTails = true, GlassWrap = true, ScarfCape = true } -- cloth kinds that hang behind the hips
 
 local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
 

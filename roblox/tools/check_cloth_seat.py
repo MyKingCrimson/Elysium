@@ -11,4 +11,4 @@ for l in open(sys.argv[1]):
     R0=np.linalg.qr(rng.normal(size=(3,3)))[0]; R0*=np.sign(np.linalg.det(R0)); I=(q@R0.T+rng.normal(size=3))+rng.normal(size=q.shape)*2e-4
     a,b,c=I[0],I[int(m[5])-1],I[C]; x=u(b-a); y=a-c; y=u(y-x*y.dot(x)); seat=fm(x,y); mid=(a+b)/2; E=fm(V(m[3]),V(m[4]))
     out=(I-mid)@seat@E.T+V(m[2]); d=np.linalg.norm(out-q,axis=1).max(); worst=max(worst,d); print(f'{m[1]:18s} far {m[5]} off by {d:.4f}')
-print("worst",round(worst,4)); sys.exit(worst>0.02)
+print("worst",round(worst,4)); sys.exit(1 if worst > 0.02 else 0)
