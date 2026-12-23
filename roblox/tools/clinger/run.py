@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 run.py LUAU Clinger.json SCENE [check] > scene.json   (scenes: rest, skitter, notice, fight, climb, feed, letgo, cost)
+"""python3 run.py LUAU Clinger.json SCENE [check] > scene.json   (scenes: rest, skitter, notice, fight, hold, climb, feed, letgo, cost)
 Clinger.json: the model's own list of joints. Film it with tools/keeper/film.cjs."""
 import json, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parent.parent

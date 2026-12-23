@@ -54,7 +54,7 @@ local function record(pearl)
 	end
 	table.insert(show, "[" .. table.concat(sizes, ",") .. "]")
 	local g = pearl or { 0, V() }
-	table.insert(glow, string.format("[%.3f,%.3f,%.3f,%.3f]", g[1], g[2].X, g[2].Y, g[2].Z))
+	table.insert(glow, string.format("[%.3f,%.3f,%.3f,%.3f,%.3f]", g[1], g[2].X, g[2].Y, g[2].Z, g[3] or 0))
 	for _ = 1, 3 do table.insert(out, "0") end
 	table.insert(frames, quiet and "" or "[" .. table.concat(out, ",") .. "]")
 end
@@ -108,6 +108,13 @@ local function hold(o, mode)
 	o.root, o.input.ground, o.input.on, o.input.mode = root, ground, b.parts.W.CFrame, mode
 	o.input.head = root:Inverse() * b.parts.N.CFrame
 	o.floor = false
+end
+-- what hits them in the back throws the chest forward, the head lags behind and then nods, the arms fly; on top of whatever the body does
+local function jolt(t)
+	local p, late = MM.pulse(t, 0.09, 0.5), MM.pulse(t - 0.13, 0.12, 0.45)
+	local add = { R = { -7 * p, 0, 0 }, W = { -30 * p, 0, 0 }, N = { 24 * p - 26 * late, 0, 0 }, RS = { -26 * p + 34 * late, 0, 16 * p }, LS = { -26 * p + 34 * late, 0, -16 * p }, RE = { 26 * p, 0, 0 }, LE = { 26 * p, 0, 0 } }
+	for key, a in pairs(add) do b.joints[key].Transform = b.joints[key].Transform * ANIM.toJoint(b.joints[key], a) end
+	b:solve()
 end
 local function away() b.pos = V(0, -40, 0) b.root.CFrame = CFrame.new(0, -40, 0) b:solve() end
 
@@ -193,9 +200,10 @@ function SCENES.fight()
 		end
 	end)
 	mark("It holds on and slows them")
-	b:react("stagger", 0.5)
 	run(2.9, function(t)
-		b:step(DT, V(0, 0, -5.2 + 3 * MM.between(t, 0, 0.2)))
+		-- a stumble of two quick steps, then slow
+		b:step(DT, V(0, 0, -5.2 - 4 * MM.pulse(t, 0.08, 0.4) + 3 * MM.between(t, 0.2, 0.6)))
+		jolt(t)
 		hold(o, "holding")
 	end)
 	mark("A roll shakes it off")
@@ -210,7 +218,10 @@ function SCENES.fight()
 			local x = CL.track(AC.Dash.Curve, f / d.frames)
 			vel = V(0, 0, -(x - last) * d.dist / DT)
 			last = x
-		else vel = V(0, 0, -7 * MM.between(t, d.frames / 60, d.frames / 60 + 0.3) * (1 - MM.between(t, 1.4, 2))) end
+		else
+			vel = V(0, 0, -3 * (1 - MM.between(t, d.frames / 60, d.frames / 60 + 0.5)))
+			b.head = -2.6 * MM.between(t, 0.75, 1.35) -- and they look round for it
+		end
 		b:step(DT, vel)
 		if not ball then
 			hold(o, "holding")
@@ -262,16 +273,33 @@ local function climber(o, s)
 	o.input.ground = function(a) return (inv * wall(s + a)):Lerp(chest(a), w) end
 	o.floor = false
 end
-local function fed(o, t) -- the pearl light: up out of the head, along the feelers, into it
-	local n = math.floor(t / 2.6)
-	local a = t - n * 2.6
+local PLATES = 7
+local function fed(o, t) -- the dull light: at the tips of the two feelers, then down its back from plate to plate
+	local a = t % 2.6
 	sleep.nod = MM.pulse(a - 0.2, 0.25, 0.7)
-	sleep.finger = (n % 3 == 1) and MM.swell(a, 1.3, 1.45, 1.5, 2) or 0
-	local u = MM.between(a, 0.35, 1.75)
-	local head, body = b.parts.N.CFrame * V(0, 0.1, 0.62), o.root * V(0, 0.45, 0.1)
-	return { 0.6 * MM.swell(a, 0.2, 0.6, 1.3, 1.9), head:Lerp(body, u) }
+	sleep.finger = (math.floor(t / 2.6) % 3 == 1) and MM.swell(a, 1.3, 1.45, 1.5, 2) or 0
+	local tip = o.input.head and b.parts.N.CFrame * V(0, -0.1, 0.72)
+	local x = math.clamp((a - 0.85) / 1.1, 0, 1) * PLATES
+	local plate = math.floor(x) + MM.between(x % 1, 0.45, 1) -- it waits a moment on each
+	local back = o.root * V(0, 0.62 - 0.012 * (plate - 3) ^ 2, -0.95 + 1.9 * plate / PLATES)
+	local down = MM.between(a, 0.7, 0.95)
+	return { MM.swell(a, 0.2, 0.5, 1.7, 2.05), tip:Lerp(back, down), 0.36 * (1 - down) + 0.12 * down }
 end
 local function asleep() b.pos = V(0, 3, 0) for _ = 1, 2 do dream(DT) end TOP = onBack().Position.Y end
+function SCENES.hold() -- it holds on to someone who walks, seen from the side
+	LOW = 0.35
+	b.stance = "Idle"
+	b.pos, b.head = V(0, 3, 0), 0
+	for _ = 1, 40 do b:step(DT, V(0, 0, -2.6)) end
+	local o = beast(6, CFrame.new())
+	for _ = 1, 30 do b:step(DT, V(0, 0, -2.6)) hold(o, "holding") o.input.root = o.root CM.update(o.s, DT, o.input) end
+	run(4, function()
+		b:step(DT, V(0, 0, -2.6))
+		b.joints.RS.Transform = b.joints.RS.Transform * ANIM.toJoint(b.joints.RS, { 24, 0, 0 }) -- the near arm held forward, or it hides what there is to see
+		b:solve()
+		hold(o, "holding")
+	end)
+end
 function SCENES.climb()
 	asleep()
 	local o = beast(7, wall(-4.4))
@@ -344,4 +372,4 @@ if quiet then
 end
 local n, p = {}, {}
 for _, name in ipairs(names) do table.insert(n, '"' .. name .. '"') local q = parts[name].pivot table.insert(p, string.format('"%s":[%g,%g,%g]', name, q.X, q.Y, q.Z)) end
-print('{"model":"Clinger","men":1,"halo":1.3,"copies":' .. #beasts .. ',"names":[' .. table.concat(n, ",") .. '],"pivots":{' .. table.concat(p, ",") .. '},"marks":[' .. table.concat(marks, ",") .. '],"show":[' .. table.concat(show, ",") .. '],"glow":[' .. table.concat(glow, ",") .. '],"frames":[' .. table.concat(frames, ",") .. "]}")
+print('{"model":"Clinger","men":1,"halo":0.9,"copies":' .. #beasts .. ',"names":[' .. table.concat(n, ",") .. '],"pivots":{' .. table.concat(p, ",") .. '},"marks":[' .. table.concat(marks, ",") .. '],"show":[' .. table.concat(show, ",") .. '],"glow":[' .. table.concat(glow, ",") .. '],"frames":[' .. table.concat(frames, ",") .. "]}")

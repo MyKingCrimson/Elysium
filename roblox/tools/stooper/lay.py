@@ -26,11 +26,11 @@ KNEEL = {.4: {}, 1.3: dict(RHx=30, RKx=-58, RAx=22, LHx=20, LKx=-38, LAx=16, Wx=
          3.6: dict(RHx=12, RKx=-103, RAx=-36, LHx=16, LKx=-106, LAx=-36, Wx=-7, Nx=2, REx=12, LEx=12)}
 # seconds, then what changes; what is not named goes on evenly to its next key (name it with 0 to hold it back)
 FALLS = {
-    # onto its right side and on, till it lies on its back, one knee fallen a little outward
-    "Middle": {4.1: dict(tilt=5, Nx=-10, Nz=-8, Wz=-3), 4.42: dict(tilt=22, yaw=22, RSz=0, LSz=0, twist=3, Nz=-15, Wz=-6, RHx=22, LHx=30), 4.68: dict(tilt=54, twist=10, Nz=-12, RSx=25, LSx=12, LSz=10),
-               4.9: dict(tilt=86, yaw=54, twist=24, Nz=-16, Wz=-7, RKx=-84, LKx=-90, Nx=-8), 5.2: dict(tilt=90, twist=52, Nz=-18, Wz=-4, RSx=30, RSz=30, LSx=22, LSz=8, RHx=20, LHx=34, RKx=-52, LKx=-74),
-               5.7: dict(tilt=90, twist=86, Nz=-4, Ny=4, Wz=0, Wx=0, Nx=0, RSx=5, RSz=42, LSx=12, LSz=-8, RHx=6, RKx=-12, LHx=24, LKx=-46, LHz=-16, RAx=-22, LAx=-20),
-               6.3: dict(tilt=90, yaw=58, twist=90, Nz=0, Ny=9, Nx=0, Wx=0, Wz=0, RSx=0, RSz=40, LSx=6, LSz=-16, REx=16, LEx=18, RHx=0, RHz=9, RKx=0, LHx=17, LHz=-24, LKx=-34, RAx=-30, LAx=-26)},
+    # hip and shoulder come down first, the shoulder on its arm (a chest flat on its side has no room for the arm under it); then, on the ground, it rolls onto its back, one knee fallen a little outward
+    "Middle": {4.1: dict(tilt=7, yaw=12, Nx=-10, Nz=-6, Wz=-3), 4.45: dict(tilt=26, yaw=25, RSz=0, LSz=0, twist=0, Nz=-10, Wz=-6, RHx=24, LHx=30), 4.75: dict(tilt=60, yaw=38, twist=0, Nz=-6, RSx=52, LSx=14, LSz=6),
+               5.0: dict(tilt=70, yaw=46, twist=2, Nz=2, Wz=-3, RKx=-88, LKx=-92, Nx=12, RSx=40, LSx=20), 5.25: dict(tilt=70, Nx=14, yaw=49, twist=6, Nz=6, Wz=0, RSx=20, RSz=0, LSx=26, LSz=2, RHx=30, LHx=36, RKx=-72, LKx=-82),
+               5.75: dict(tilt=80, twist=54, Nz=2, Ny=2, Wx=0, Nx=4, RSx=-10, RSz=30, LSx=20, LSz=-4, RHx=14, RKx=-24, LHx=40, LKx=-58, LHz=-8, RAx=-22, LAx=-20),
+               6.15: dict(tilt=90, yaw=58, twist=90, Nz=0, Ny=9, Nx=0, Wx=0, Wz=0, RSx=0, RSz=40, LSx=6, LSz=-16, REx=4, LEx=6, RHx=0, RHz=9, RKx=0, LHx=17, LHz=-24, LKx=-34, RAx=-30, LAx=-26)},
     # onto its left side, a little curled up
     "Right": {4.1: dict(tilt=-5, Nz=8, Nx=-14, Wx=-10), 4.5: dict(tilt=-24, yaw=4, Nz=16, Wz=6, RHx=26, LHx=32), 4.77: dict(tilt=-55, Nz=12, LSx=44, RSx=30, RSz=-10),
               5.0: dict(tilt=-87, yaw=10, Nz=18, Wz=6, LSx=72, RSx=46), 5.35: dict(tilt=-90, twist=-3, Nz=25, Wz=4, RHx=40, LHx=42, RKx=-88, LKx=-78),
@@ -69,6 +69,7 @@ def body(p, who):
 
 
 STIFF = {"Middle": 1, "Right": 2, "Left": 2}  # how much each sample keeps to the one before; found by trying: no hop on the way
+WIDE, SOFT = {"Middle": 1, "Right": 1, "Left": 1}, {"Middle": .7, "Right": .7, "Left": .7}  # how evenly the hips go down: wider, and it floats as it tips over
 FLAT = np.zeros(len(CHANNELS))
 corners = lambda b, k: b[k][1] + CORNERS * half(k) @ b[k][0].T
 FLOOR = min(corners(body(FLAT, "Middle"), k)[:, 1].min() for k in ("RA", "LA"))
@@ -117,7 +118,7 @@ def make(who):
     B = [body(p, who) for p in S]
     lows = np.array([min(corners(b, k)[:, 1].min() + (.12 * np.clip((abs(p[0]) - 60) / 30, 0, 1) if k == "N" else 0) for k in JOINTS) for p, b in zip(S, B)])  # the back of a lying head sinks in a little, so the chest does not float
     y = FLOOR - lows
-    y = np.where(t[at] > HELD, gaussian_filter1d(maximum_filter1d(y, 3), .9, mode="nearest"), y)  # an elbow in the way must not make it hop
+    y = np.where(t[at] > HELD, gaussian_filter1d(maximum_filter1d(y, WIDE[who]), SOFT[who], mode="nearest"), y)  # an elbow in the way must not make it hop
     # while it is held it goes down evenly, never under the floor and never up again on the way
     held = t[at] <= HELD; even = np.minimum.accumulate(y[held]); even = gaussian_filter1d(even, 3, mode="nearest"); y[held] = even + max(0, (y[held] - even)[-1])*np.linspace(0, 1, held.sum())
     hips = np.zeros((len(at), 3)); hips[:, 1] = y
@@ -129,6 +130,7 @@ def make(who):
         hips[n, [0, 2]] = ((a - b)[:, [0, 2]] * w[:, None]).sum(0) / w.sum()
     head = np.array([b["N"][1] for b in B]) + hips - REST[who]
     under = min((corners(b, k) + h)[:, 1].min() - FLOOR for b, h in zip(B, hips) for k in JOINTS)
+    air = [round(min((corners(b, k) + h)[:, 1].min() for k in JOINTS) - FLOOR, 2) for b, h in zip(B, hips)]; print(who, "above the floor at most", float(max(air[at_(HELD):])), "- hips rise again by", round(float((hips[:, 1] - np.minimum.accumulate(hips[:, 1])).max()), 2))
     last = B[-1]; print(f"{who}: hips sink {-hips[-1, 1]:.2f}, lowest {under:.3f} under the floor, limbs in the body at the end {max(inside(last, *p, 0.05) for p in PAIRS):.2f}, on the way {max(inside(b, *p, 0.05) for b in B for p in PAIRS):.2f}; "
         f"resting heights: " + " ".join(f"{k} {(corners(last, k) + hips[-1])[:, 1].min() - FLOOR:.2f}" for k in JOINTS) + f"; head on its way {head[at_(HELD)].round(2)}")
     return S, hips, head, B

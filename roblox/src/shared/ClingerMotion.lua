@@ -29,7 +29,7 @@ local ClingerMotion = {}
 
 local CFG = {
 	Breath = 3.4, BreathHigh = 0.035, Later = 0.7, -- seconds a breath, studs the back rises, seconds behind the sleeper's
-	Low = -0.045, Walk = 0.035, -- studs its body lies lower at rest and higher on its way
+	Low = -0.045, Grip = -0.085, Walk = 0.035, -- studs its body lies lower at rest, lower still as it holds on (its belly touches), and higher on its way
 	Cycle = 1.0, Swing = 0.4, StepHigh = 0.13, Least = 0.075, -- studs in which every leg steps once, the share of it a leg is up, studs up, and never quicker than so many seconds
 	Wave = 0.2, -- of a cycle from one leg to the next: the steps run along the body in a wave
 	Lead = 0.17, -- studs a foot comes down ahead of its spot at most
@@ -38,14 +38,15 @@ local CFG = {
 	Bend = 0.16, BendMax = 0.42, -- radians the front turns into a curve for each radian a second, the tail the other way
 	Roll = 0.035, -- radians it rocks as it runs
 	Feel = { 0.9, 2.6 }, -- seconds between two touches of a feeler
-	Fill = 0.11, -- studs the back stands higher when it is full
+	Fill = 0, -- studs the back stands higher when it is full; a fed body of its own comes from the models
 	Curl = 0.2, Uncurl = 0.75, -- seconds
 	CurlTurn = 1.95, -- radians the front and the tail turn under
 	Ball = 0.78, BallFrom = 1.32, -- the ball takes over at this share of the curl, so many times its size, and draws tight
+	Short = 0.17, Long = 0.13, -- studs nose and tail each draw in before a leap, and reach out in the air
 	Press = 2.6, -- seconds from one press of the feelers to the next as it feeds
 }
 -- seconds: it shrinks down, holds dead still, flies, and settles
-ClingerMotion.Leap = { Shrink = 0.28, Still = 0.62, Land = 1.04, Settled = 1.4, High = 1.1 }
+ClingerMotion.Leap = { Shrink = 0.26, Still = 0.62, Land = 1.04, Settled = 1.4, High = 1.1 }
 local LEAP = ClingerMotion.Leap
 
 local pi, sin, cos, exp = math.pi, math.sin, math.cos, math.exp
@@ -126,7 +127,7 @@ function ClingerMotion.leap(from: CFrame, to: CFrame, t: number): CFrame
 	local u = math.clamp((t - LEAP.Still) / (LEAP.Land - LEAP.Still), 0, 1)
 	if u <= 0 then return from end
 	local spot = from.Position:Lerp(to.Position, u) + Vector3.new(0, 4 * LEAP.High * u * (1 - u), 0)
-	return from.Rotation:Lerp(to.Rotation, MM.smooth(u * 1.1 - 0.05)) + spot
+	return from.Rotation:Lerp(to.Rotation, MM.smooth(u ^ 0.72)) + spot
 end
 
 -- Its place high on someone's back, and the surface there: the chest, and below it the hips and legs. All in world axes.
@@ -285,23 +286,33 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	if input.breath then breath = follow(state, "breath", input.breath, 2 / CFG.Later, dt) end
 	local full = input.full or 0
 	local arch = CFG.BreathHigh * breath * (1 - run) + CFG.Fill * full
-	local lift = follow(state, "lift", CFG.Low + (CFG.Walk - CFG.Low) * run, 12, dt)
-	local nose, rump, high = 0, 0, 0
+	local low = if state.held > 0 then CFG.Grip else CFG.Low
+	local lift = follow(state, "lift", low + (CFG.Walk - low) * run, 12, dt)
+	local nose, rump, high, long, quick = 0, 0, 0, 0, 26
 	if mode == "alert" then
 		local seen = MM.between(state.alertFor, 0, 0.3)
 		nose, high = 0.13 * seen, 0.05 * seen
 	elseif mode == "leaping" then
 		local s = input.since or 0
-		local down = MM.between(s, 0, LEAP.Shrink) * (1 - MM.between(s, LEAP.Still - 0.03, LEAP.Still + 0.07))
-		local open = MM.swell(s, LEAP.Still, LEAP.Still + 0.16, LEAP.Land - 0.12, LEAP.Land)
-		nose, rump, high = 0.3 * down + 0.3 * open, 0.2 * open - 0.16 * down, -0.035 * down
+		-- pressed flat, tail drawn in: the warning
+		local down = MM.between(s, 0, LEAP.Shrink) * (1 - MM.between(s, LEAP.Still - 0.04, LEAP.Still + 0.05))
+		-- the front goes up first and the tail trails; then the whole body stretches, back hollow; then it bends round what it lands on
+		local off = MM.swell(s, LEAP.Still - 0.03, LEAP.Still + 0.06, LEAP.Still + 0.1, LEAP.Still + 0.24)
+		local open = MM.swell(s, LEAP.Still + 0.04, LEAP.Still + 0.18, LEAP.Land - 0.2, LEAP.Land - 0.07)
+		local round = MM.between(s, LEAP.Land - 0.2, LEAP.Land - 0.03)
+		nose, rump = 0.5 * off + 0.34 * open, -0.3 * off + 0.42 * open
+		high = -0.04 * down + 0.3 * round
+		long = -CFG.Short * down + CFG.Long * math.max(off, open)
+		quick = 40
 	elseif state.held > 0 then
 		-- it lands, gives, and draws itself tight
-		high = -0.05 * MM.swell(state.held, 0, 0.06, 0.08, 0.3)
+		high = 0.3 * (1 - MM.between(state.held, 0, 0.11)) - 0.03 * MM.swell(state.held, 0.08, 0.14, 0.16, 0.34)
+		quick = 40
 	end
-	nose = follow(state, "nose", nose, 26, dt)
-	rump = follow(state, "rump", rump, 26, dt)
-	high = follow(state, "high", high, 26, dt)
+	nose = follow(state, "nose", nose, quick, dt)
+	rump = follow(state, "rump", rump, quick, dt)
+	high = follow(state, "high", high, quick, dt)
+	long = follow(state, "long", long, quick, dt)
 	local bend = math.clamp(state.turn * CFG.Bend, -CFG.BendMax, CFG.BendMax)
 	local late = follow(state, "late", bend, 9, dt)
 	local rock = CFG.Roll * run * sin(state.stride * 2 * pi)
@@ -325,8 +336,9 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local aft = lieTo(mid * (parts.Tail.pivot - pm), ground(-1.05) * tip, -1, middle)
 	local front = middle:Inverse() * fore * CFrame.Angles(0, bend, 0) * CFrame.Angles(nose, 0, 0)
 	local tail = middle:Inverse() * aft * CFrame.Angles(0, -late, 0) * CFrame.Angles(-rump, 0, 0)
-	pose.Front = front:Lerp(CFrame.Angles(-CFG.CurlTurn, 0, 0), curl)
-	pose.Tail = tail:Lerp(CFrame.Angles(CFG.CurlTurn, 0, 0), curl)
+	-- drawn in, its ends slide under the plates of the middle; stretched, they slide out
+	pose.Front = CFrame.new(0, 0, -long) * front:Lerp(CFrame.Angles(-CFG.CurlTurn, 0, 0), curl)
+	pose.Tail = CFrame.new(0, 0, 1.15 * long) * tail:Lerp(CFrame.Angles(CFG.CurlTurn, 0, 0), curl)
 	local frontNow = mid * CFrame.new(parts.Front.pivot - pm) * pose.Front
 	local tailNow = mid * CFrame.new(parts.Tail.pivot - pm) * pose.Tail
 
