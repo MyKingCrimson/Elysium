@@ -588,8 +588,8 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	for _, f in state.folds do
 		local w = sin(state.wave * 2 * pi / CFG.KneadTime - (3 - f.ring) * 1.15 - f.column * 0.42)
 		local open = MM.swell(since, 0.04, 0.2, 0.3, 0.75) * (if f.ring == 1 then 1 else 0.35) * fed -- the mouthful goes up through them
-		local late = (3 - f.ring) * 0.18
-		local part = MM.swell(free, G.Open[1] + late, G.Open[2] + late, G.Shut[1], G.Shut[2]) * (if f.ring == 1 then 0.4 else 0.75)
+		local late = (3 - f.ring) * 0.06
+		local part = MM.swell(free, G.Open[1] + late, G.Open[2] + late, G.Shut[1], G.Shut[2]) * (0.35 + 0.13 * f.ring) -- one after the other but close, or the dark inside comes through between two folds
 		local inward = CFG.Knead * (w - 0.35) * (0.55 + 0.45 * go) * (0.4 + 0.6 * fed) + CFG.Squeeze * draw - 0.2 * open - part
 		place(state, f.name, CFrame.new(f.inward * inward + Vector3.new(0, 0.4 * CFG.Knead * w + 0.06 * draw + 0.25 * part, 0)))
 	end
