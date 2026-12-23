@@ -719,12 +719,25 @@ def _as_one(bpy, objects, names, share):
     return [part for _, part in sorted(out, key=lambda q: q[0])]
 
 
+def _tuck(ob, ways):
+    """Moves every point back by the ways its bones have gone. Its light stays as it is out there, because sliding bones do not turn it."""
+    me = ob.data
+    light = [tuple(q.vector) for q in me.corner_normals]
+    back = {g.index: np.asarray(ways[g.name], float) for g in ob.vertex_groups if g.name in ways}
+    for v in me.vertices:
+        step = sum((back[g.group] * g.weight for g in v.groups if g.group in back), np.zeros(3))
+        if step.any():
+            v.co = tuple(np.array(v.co) - step)
+    me.normals_split_custom_set(light)
+
+
 def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root, map_size: dict, cage_of, sharp, more: dict, along: dict | None = None,
-                  lighter: dict | None = None, halves: tuple = (), bare: dict | None = None) -> dict:
+                  lighter: dict | None = None, halves: tuple = (), bare: dict | None = None, tuck: dict | None = None) -> dict:
     """Bakes the parts and joins them into one skinned mesh for each value of their "mesh", all on one skeleton that rests unrotated around root.
     map_size = {mesh: pixels}. along = {bone: from its joint to its far end}, for whoever aims it. lighter = {"Mid": .4}: the same body with that
     share of its triangles for further away, in <name>_<mesh>Mid.fbx.
     halves = names of meshes that are pieces of one skin: the light runs on over the cut, and it stays closed further away.
+    tuck = {bone: way}: parts are drawn with this bone already gone that way; every finished mesh is moved back by it, so it rests hidden and keeps the light it has out there.
     bare = {mesh: (Mesh, weights)} that need no bake; its sheet is drawn elsewhere. Writes <name>_<mesh>.fbx, <name>.json (with `more` in it), <name>.blend and the texture sheets."""
     import bpy
 
@@ -807,6 +820,15 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
                 finished.append((f"{name}_{mesh}{far}", thin, thin.parent))
         for ob in cut:
             bpy.data.objects.remove(ob)
+    if tuck:
+        for stem, ob, _ in finished:
+            _tuck(ob, tuck)
+            v = np.array([w.co for w in ob.data.vertices])
+            lo, hi = v.min(0), v.max(0)
+            listing[stem.removeprefix(f"{name}_")] |= {"size": [round(float((hi - lo)[i]), 4) for i in (0, 2, 1)], "centre": turn((lo + hi) / 2)}
+        for bone, way in tuck.items():
+            if bone in carried:
+                carried[bone][:3] -= way * carried[bone][3]
     data = {"about": "Studs, Roblox axes, measured from the HumanoidRootPart of the sleeper it sits on (forward = -Z, unrotated at rest). pivot = joint, centre = middle of the skin a bone carries. Every bone rests unrotated; `in` = the meshes that have it: "
                      "a bone that is in more than one gets the same Transform in each.",
             **more, "triangles": sum(listing[m]["triangles"] for m in [*meshes, *bare]), "meshes": listing,

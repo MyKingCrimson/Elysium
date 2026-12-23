@@ -21,14 +21,15 @@ import numpy as np
 
 from creature_kit import GAP, Course, Limb, Pleats, X, build_skinned, chain, clouds, crooked, draw_all, mix, pick, rgb, ringed, roblox_axes, simplify, smooth_step, tube
 from tiled_body import TiledBody
+import stooper_arms as fight
 
 NAME = "Stooper"
 MAP_SIZE = 1024
 LIGHTER = {"Mid": .4, "Far": .13}  # shares of the triangles for further away
 ROOT = np.array((.2, -6.6, 3.0))  # the middle sleeper's HumanoidRootPart
-CAGE = {"Leg": .17, "Palp": .05, "Arm": .14, "Keel": .10, "Pad": .14, "Skin": .24, "Brow": .12}  # studs the bake rays start outside a piece
+CAGE = {"Leg": .17, "Palp": .05, "Arm": .14, "Keel": .10, "Pad": .14, "Skin": .24, "Brow": .12, "Blade": .05, "Spine": .04, "Thorn": .04, "Barb": .04, "Tip": .05, "Sheath": .06, "Lining": .03}  # studs the bake rays start outside a piece
 CAGE_REST = .30
-SHARP = {"Skin": 180, "Brow": 180, "Leg": 88, "Palp": 100}  # degrees from where an edge stays crisp
+SHARP = {"Skin": 180, "Brow": 180, "Leg": 88, "Palp": 100, "Blade": 60, "Tip": 60}  # degrees from where an edge stays crisp
 SHARP_REST = 80
 
 # the spine from the tail end up, over and down to the chest, and the half width and half depth along it
@@ -352,6 +353,15 @@ def arm(side):
     return limb, ringed(limb, ARM)
 
 
+@functools.lru_cache
+def weapon_arm(side):
+    """What stooper_arms.py needs to know of an arm."""
+    skin = pad(side)
+    centre, crown, _ = _brow(side)
+    skin.middle = centre
+    return SimpleNamespace(side=side, limb=arm(side)[0], stops=[*_arm_stops(), .965], centre=centre, crown=crown, pad=skin)
+
+
 # ---- the skeleton
 def skeleton() -> dict:
     """{bone: (point, parent)} in building axes."""
@@ -387,6 +397,7 @@ def skeleton() -> dict:
         for k, stop in enumerate(_arm_stops()):
             bones[f"Arm{side}{k + 1}"] = limb.axis(stop)[0], f"Arm{side}{k}" if k else "Hump"
         bones[f"Pad{side}"] = _brow(side)[0] + _brow(side)[1] * .75, f"Arm{side}{ARM_BONES}"
+        bones |= fight.bones(weapon_arm(side))
     for name, spot, _, parent, _ in _swells():
         bones[name] = spot, parent
     return bones
@@ -514,13 +525,15 @@ def parts() -> list[dict]:
         near = lambda v, line=line: np.array([np.argmin(((line - q) ** 2).sum(1)) for q in v]) / 300  # noqa: E731
         chain_names = [f"Arm{side}{k + 1}" for k in range(ARM_BONES)]
         add(f"Arm{side}", "Front", lambda m, fine, limb=limb, point=point: tube(m, point, limb.radius, limb.axis, 0, 1, 420 if fine else 44, 40 if fine else 9, limb.length, 2.0, False, False),
-            lambda v, near=near, names=chain_names, side=side: chain(near(v), [0, *_arm_stops()[1:], .965], [*names, f"Pad{side}"], .035))
+            lambda v, near=near, names=chain_names, side=side: fight.rises(weapon_arm(side), near(v)) if side == fight.LASH else chain(near(v), [0, *_arm_stops()[1:], .965], [*names, f"Pad{side}"], .035))
 
         def draw_pad(m, fine, side=side):
             skin = pad(side)
             na, nb = (80, 160) if fine else (10, 28)
-            m.grid(na, nb, lambda i, j: skin(i / (na - 1), j / nb), (0, 0, 1.5, 3.6), closed=True, flip=True)
-        add(f"Pad{side}", "Front", draw_pad, lambda v, side=side: f"Pad{side}")
+            m.grid(na, nb, lambda i, j: skin(i / (na - 1), j / nb), (0, 0, 1.5, 3.6), closed=True, flip=True, split=True)
+        u, t = np.repeat(np.linspace(0, 1, 10), 28), np.tile(np.arange(28) / 28, 10)
+        add(f"Pad{side}", "Front", draw_pad, lambda v, side=side, u=u, t=t: fight.pad_weights(weapon_arm(side), u, t))
+        fight.add_parts(add, "Front", weapon_arm(side))
     return draw_all(jobs)
 
 
@@ -529,8 +542,15 @@ def build(folder: Path) -> dict:
     turn = roblox_axes
     seats = {side: {"root": turn(np.array((x, y, ROOT[2])) - ROOT), "turn": t, "bow": b} for side, (x, y, t, b) in SLEEPERS.items()}
     reach = {f"Arm{side}{k + 1}": np.diff([arm(side)[0].axis(q)[0] for q in (*_arm_stops(), .965)], axis=0)[k] for side in ARMS for k in range(ARM_BONES)}
+    tuck, ways = {}, {}
+    for side in ARMS:
+        tuck |= fight.tuck(weapon_arm(side))
+        ways[side] = {bone: {k: [turn(p) for p in q] if k == "slide" else {"axis": turn(q["axis"]), "degrees": [round(d, 2) for d in q["degrees"]]} for k, q in way.items()} for bone, way in fight.moves(weapon_arm(side)).items()}
     return build_skinned(folder, NAME, parts(), skeleton(), ROOT, {"Body": MAP_SIZE, "Front": MAP_SIZE}, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n),
-                         {"rootAboveGround": float(ROOT[2]), "seats": seats, "aboutSeats": "where the outer sleepers stand: root position, turn about +Y and how far the head bows, in degrees"}, reach, LIGHTER)
+                         {"rootAboveGround": float(ROOT[2]), "seats": seats, "aboutSeats": "where the outer sleepers stand: root position, turn about +Y and how far the head bows, in degrees",
+                          "fight": {"about": "How a gripping arm becomes a weapon, each arm by itself: at the shares of the change in `at`, how far every bone has slid (studs) and turned (degrees about axis, right-handed) from rest, "
+                                             "straight in between. At 0 the arm is the gripping one. The pad stays unturned from its arm while the change is above 0.", "at": list(fight.KEYS), "kinds": {fight.SICKLE: "Sickle", fight.LASH: "Lash"}, "arms": ways}},
+                         reach, LIGHTER, tuck=tuck)
 
 
 if __name__ == "__main__":
