@@ -283,8 +283,6 @@ def between_helm():
         return root, out
     parts.append(breaker("Wave0", foot, 30, 128, 0.88, 0.36, 19))
     parts.append(breaker("Wave1", lambda t: foot(t, 0.045), 108, 172, 0.52, 0.24, 11))
-    for i, (x, y, z, r) in enumerate(((0.20, -0.28, 1.02, 0.045), (0.10, -0.12, 1.14, 0.034), (0.30, 0.10, 1.20, 0.040))):  # spray
-        parts.append(disc(f"Spray{i}", (x, y, z), (0, -1, 0.2), r, [(1, -0.02), (0.8, 0.025), (0, 0.045)], FOAM, 7, back=True))
     # the leaves: a wing swept back in three rows
     for row, (z, long, n) in enumerate(((0.32, 0.62, 5), (0.20, 0.56, 5), (0.44, 0.48, 4))):
         for i in range(n):

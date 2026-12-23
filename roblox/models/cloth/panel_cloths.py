@@ -105,7 +105,7 @@ PANELS = {
     # her Drowning Light: fins opening one over the other from the front to a long tail behind, each edged with pearls
     "FinSkirt": Cloth(7, (*pair(lo=10, hi=66, left=0.62, right=1.06, grow=1.26, flare=0.38, look="fins", dye="#1F6474", thread="#DCEBE8"), *pair(lo=62, hi=124, left=1.02, right=1.46, grow=1.26, flare=0.42, out=0.04, look="fins", dye="#1C586A", thread="#DCEBE8"), *pair(lo=120, hi=181, left=1.42, right=1.92, grow=1.28, flare=0.48, out=0.08, look="fins", dye="#184A5C", thread="#DCEBE8"))),
     # her First Flame: a long white robe whose hem burns, under the end of a tall stole
-    "FlameRobe": Cloth(7, (Panel(-92, 92, 1.84, 1.84, grow=1.16, flare=0.36, cols=5, look="flames", dye="#CDC2AC", thread="#C8541E", folds=5, depth=0.04), Panel(94, 266, 1.88, 1.88, grow=1.22, flare=0.46, cols=5, look="flames", dye="#CDC2AC", thread="#C8541E", folds=5, depth=0.04), Panel(-19, 19, 1.60, 1.60, grow=1.04, flare=0.42, out=0.17, cols=3, tip=0.10, look="stole", dye="#A8431C", thread="#D89A44"))),
+    "FlameRobe": Cloth(7, (*pair(lo=17, hi=92, left=1.84, right=1.84, grow=1.14, flare=0.36, look="flames", dye="#CDC2AC", thread="#C8541E", folds=3, depth=0.04), Panel(94, 266, 1.88, 1.88, grow=1.22, flare=0.46, cols=5, look="flames", dye="#CDC2AC", thread="#C8541E", folds=5, depth=0.04), Panel(-19, 19, 1.66, 1.66, grow=1.16, flare=0.40, out=0.03, cols=3, tip=0.10, look="stole", dye="#A8431C", thread="#D89A44"))),
     # her Born Between: one long wave falls down her left leg; on the other the leaves are armour
     "WaveSkirt": Cloth(7, (Panel(4, 96, 0.80, 1.72, grow=1.26, flare=0.40, cols=4, look="waves", dye="#2A4E70", thread="#BFE0E0", folds=3, depth=0.05), Panel(94, 186, 1.74, 1.86, grow=1.30, flare=0.48, out=0.02, cols=4, look="waves", dye="#2A4E70", thread="#BFE0E0", folds=3, depth=0.05), Panel(184, 262, 1.50, 0.70, grow=1.16, flare=0.34, cols=3, look="leaves", dye="#4F6A3C", thread="#A6C088"))),
     # her Crimson King's Harness: narrow gores between silver ribs, opening over wine cloth like buttresses
@@ -146,6 +146,42 @@ PANELS = {
 RISE = 0.24  # they hang from just under the belt, so a thigh raised in a sprint lifts them instead of passing through their top edge
 PANELS = {kind: replace(cloth, lift=cloth.lift + RISE, panels=tuple(replace(p, left=p.left + RISE, right=p.right + RISE) for p in cloth.panels)) for kind, cloth in PANELS.items()}
 SCARF = Panel(0, 0, 2.35, 2.35, look="scarf", dye=GREEN, thread="#E0C070")  # Copper's scarf: one tail down the back from the left shoulder
+
+# the Medium, Light and Mystic skirts of the eleven metals: the metal's own drawing, cut three ways
+METAL_LOOKS = {  # drawing, dye and thread of each metal's cloth, folds, and how its gown is cut
+    "Copper": ("woven", OCHRE, "#4E7A62", 3, "crossed"),
+    "Iron": ("nailed", "#7A3A2E", "#8C8882", 0, "aprons"),
+    "Steel": ("piped", "#3C528A", "#C8A24A", 2, "petals"),
+    "ColdIron": ("furred", "#5E6C7C", "#E6E2D8", 2, "closed"),
+    "CrimsonSteel": ("piped", "#3A2A2E", "#A8323A", 3, "swallow"),
+    "Mithral": ("vine", "#8FA486", "#E9F0EE", 2, "petals"),
+    "Adamantine": ("runebands", "#5E4632", "#3E7A5E", 0, "aprons"),
+    "Silver": ("stars", "#2A2E42", "#D6DCEA", 0, "swallow"),
+    "Gold": ("pleats", "#D9CBA6", "#C08E2E", 9, "aprons"),
+    "Platinum": ("scaled", "#5E4064", "#D8D4D0", 0, "closed"),
+    "Obsidian": ("shards", "#4E4A58", "#B0A2D8", 2, "crossed"),
+}
+
+
+def gown(cut: str, look: dict) -> tuple[Panel, ...]:
+    """The long skirts of the Mystic sets. All end just clear of the ground."""
+    if cut == "closed":  # a full robe, open only down the front
+        return (*pair(lo=6, hi=92, left=1.86, right=1.90, grow=1.24, flare=0.44, cols=4, **look), *pair(lo=92, hi=179, left=1.90, right=1.94, grow=1.28, flare=0.52, cols=4, **look))
+    if cut == "aprons":  # one broad panel before and one behind, narrow ones at the hips
+        return (Panel(-44, 44, 1.88, 1.88, grow=1.20, flare=0.42, cols=4, **look), *pair(lo=50, hi=128, left=1.62, right=1.62, grow=1.16, flare=0.32, cols=3, **look), Panel(134, 226, 1.94, 1.94, grow=1.24, flare=0.50, cols=4, **look))
+    if cut == "petals":  # eight pointed panels
+        return (Panel(-24, 24, 1.70, 1.70, grow=1.24, flare=0.40, tip=0.20, **look), *pair(lo=24, hi=74, left=1.60, right=1.60, grow=1.24, flare=0.42, tip=0.26, **look), *pair(lo=74, hi=126, left=1.60, right=1.66, grow=1.24, flare=0.44, tip=0.26, **look), Panel(126, 234, 1.72, 1.72, grow=1.20, flare=0.50, cols=5, tip=0.22, **look))
+    if cut == "swallow":  # knee high in front, sweeping down to two long points behind
+        return (*pair(lo=5, hi=88, left=1.20, right=1.66, grow=1.18, flare=0.38, cols=4, **look), *pair(lo=88, hi=179, left=1.66, right=1.98, grow=1.18, flare=0.52, cols=4, **look))
+    # crossed: one side lies over the other and climbs to the right hip
+    return (Panel(-70, 34, 1.10, 1.88, grow=1.16, flare=0.42, out=0.05, cols=5, **look), Panel(34, 140, 1.88, 1.90, grow=1.22, flare=0.44, cols=5, **look), Panel(140, 290, 1.90, 1.62, grow=1.22, flare=0.46, cols=6, **look))
+
+
+for _metal, (_look, _dye, _thread, _folds, _cut) in METAL_LOOKS.items():
+    _own = dict(look=_look, dye=_dye, thread=_thread, folds=_folds, depth=0.035)
+    PANELS[f"{_metal}LadyMedSkirt"] = Cloth(4, (*pair(lo=4, hi=88, left=0.96, right=1.04, grow=1.16, flare=0.28, cols=3, **_own), *pair(lo=91, hi=179, left=1.06, right=1.14, grow=1.18, flare=0.32, cols=3, **_own)))  # a coat's skirt to the knee, four panels
+    PANELS[f"{_metal}LadyDexSkirt"] = Cloth(4, (*pair(lo=38, hi=112, left=0.52, right=0.92, grow=1.08, flare=0.24, cols=3, **_own), *pair(lo=116, hi=179, left=1.10, right=1.30, grow=1.06, flare=0.30, cols=3, **_own)))  # two short tails, the thighs free
+    PANELS[f"{_metal}LadyArcaneSkirt"] = Cloth(7, gown(_cut, _own))
 
 
 @dataclass(frozen=True)

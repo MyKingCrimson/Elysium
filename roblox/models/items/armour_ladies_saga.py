@@ -75,7 +75,8 @@ def nail_helm():
         parts.append(limb(f"Cheek{s}", [(-0.42, 0.770, 0.730), (-0.20, 0.795, 0.745), (0.02, 0.795, 0.740)], tuple(sorted((s * 64, s * 104))), 2.6, us=5, vs=3, tone=IRON, at=SNUG, rims="blr", back=True, thick=0.05, sides=lambda v: 8 * (1 - v), relief=lambda c: forged(c, "blr"), layers=lambda c, h: [(0.75 * rim_of(c, 0.036, "blr"), EDGE)]))
     knot = np.array((0, 0.80, 0.42))
     parts += spike("NailA", tuple(knot + (-0.86, 0.02, 0.62)), tuple(knot + (0.80, 0.06, -0.52)))
-    parts += spike("NailB", tuple(knot + (0.86, 0.10, 0.62)), tuple(knot + (-0.80, 0.14, -0.52)))
+    parts += spike("NailB", tuple(knot + (0.86, 0.08, 0.62)), tuple(knot + (-0.80, 0.12, -0.52)))
+    parts.append(disc("Clamp", tuple(knot + (0, 0.17, 0.03)), (0, 1, 0), 0.200, [(1, -0.14), (0.94, 0.0), (0.60, 0.030), (0, 0.045)], IRON, 4, up=(1, 0, 1), back=True, relief=lambda c: 0.5 * forged(c, "b"), layers=BRIGHT))  # the plate that holds them to the band
     return parts
 
 
@@ -228,7 +229,7 @@ def coach_helm():
     parts.append(limb("Ribbon", [(0.325, 0.785, 0.730), (0.42, 0.775, 0.722), (0.52, 0.758, 0.706)], FULL, 2.2, us=21, vs=3, tone=G.COACH.cloth, at=SNUG, rims="bt", back=True, thick=0.03, relief=lambda c: 0.012 * np.abs(np.sin(c.y * 40))))
     for i, t in enumerate(range(-160, 181, 32)):
         parts.append(G.coin(f"Coin{i}", tuple(W.skin(t, 0.42, 0.085)), out_at(t, 0.1), 0.082, i))
-    plume = [tuple(W.skin(-62, 0.42, 0.09)), (-0.86, -0.06, 0.86), (-0.96, 0.24, 1.14), (-0.92, 0.62, 1.22), (-0.78, 0.94, 1.08)]
+    plume = [tuple(W.skin(-62, 0.42, 0.09)), (-0.86, -0.06, 0.86), (-0.96, 0.24, 1.14), (-0.94, 0.56, 1.32), (-0.88, 0.88, 1.40)]
     parts.append(W.feather("Feather", plume, 0.34, JET, (-0.55, -0.9, 0.2)))
     parts = tilted(parts, -11, "y", (0, 0, 0.32), (0.02, 0.0, 0.0))
     parts = parts if isinstance(parts, list) else [parts]
@@ -348,7 +349,7 @@ def king_torso():
     parts.append(L.fitted("RobeBack", SILK, 0.068, -0.60, 0.80, span=(74, 286), rims="lr", us=[74, 90, 118, 149, 180, 211, 242, 270, 286], relief=lambda c: 0.018 * np.abs(np.sin(c.u * math.pi * 14))))
     for i in range(3):  # a leaf spine down the back
         parts.append(leaf(f"Spine{i}", body(0, 0.72 - 0.34 * i, 0.10, True), body(0, 0.30 - 0.36 * i, 0.135, True), 0.36 - 0.04 * i, (0, 1, 0.1), LEAF if i % 2 else STEEL))
-    parts.append(limb("Collar", [(0.76, 0.660, 0.550), (0.84, 0.650, 0.560), (0.92, 0.670, 0.600)], (52, 308), 2.6, us=17, vs=4, tone=SILK, rims="btlr", back=True, thick=0.045, high=lambda th: 0.05 * np.abs(np.sin(np.radians(np.asarray(th) - 180) * 3.5)), relief=lambda c: 0.012 * rim_of(c, 0.030, "tlr"), layers=lambda c, h: [(rim_of(c, 0.030, "tlr"), GILT)]))
+    parts.append(limb("Collar", [(0.76, 0.660, 0.550), (0.82, 0.620, 0.530), (0.88, 0.600, 0.530)], (52, 308), 2.6, us=17, vs=4, tone=SILK, rims="btlr", back=True, thick=0.045, high=lambda th: 0.05 * np.abs(np.sin(np.radians(np.asarray(th) - 180) * 3.5)), relief=lambda c: 0.012 * rim_of(c, 0.030, "tlr"), layers=lambda c, h: [(rim_of(c, 0.030, "tlr"), GILT)]))
     parts.append(Y.yoke(SILK))
     girdle = [leaf(f"Girdle{s}{i}", body(s * (0.10 + 0.27 * i), -0.52, 0.09), body(s * (0.40 + 0.27 * i), -0.50, 0.105), 0.20, (0, -1, 0), LEAF if i % 2 else STEEL, 0.0) for s in (-1, 1) for i in range(2)]
     return parts + [Y.ring("Belt", -0.60, 0.13, 0.082, GILT, lip=0.0, rims="bt", back=True, thick=0.04, relief=lambda c: 0.014 * np.sin(c.x * 34 + c.v * 5)), *girdle, disc("Clasp", body(0, -0.52, 0.12), (0, -1, 0), 0.095, [(1, -0.03), (0.95, 0.034), (0.7, 0.038), (0.6, 0.02), (0, 0.055)], GILT, 14, layers=lambda c, h: [(smooth(0.50, 0.58, c.v), A.GEM)])]
