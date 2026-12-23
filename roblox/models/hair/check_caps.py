@@ -1,6 +1,6 @@
 """Checks the hair under open helms against the real helms: where does a style stand out through the metal?
 
-Usage: python check_caps.py helms <roblox/models/items of a checkout with the ladies' sets> <helm-dir>   (once, ~10 s)
+Usage: python check_caps.py helms <roblox/models/items of a checkout with the ladies' sets> <helm-dir> [Set ...]   (once, ~30 s)
        python check_caps.py <helm-dir> [Style ...]
 Prints one line per style that pokes out: helm, points, studs. A few points on hanging side ornaments are fine (hair lies
 over them); anything on the brow or the crown is not. Helms that show all the hair (armour_lady_helms.HAIR) are measured against the
@@ -23,7 +23,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import caps  # noqa: E402
 import styles  # noqa: E402
 
-LADIES = ("CopperLady", "IronLady", "ColdIronLady", "MithralLady", "AdamantineLady", "SilverLady", "GoldLady", "PlatinumLady", "ObsidianLady", "SteelLady", "CrimsonSteelLady")
+LADIES = ("CopperLady", "IronLady", "ColdIronLady", "MithralLady", "AdamantineLady", "SilverLady", "GoldLady", "PlatinumLady", "ObsidianLady", "SteelLady", "CrimsonSteelLady", "WayfarerLady", "WardenLady")
 MODE = {"SteelLady": "cap", "AdamantineLady": "deep", "SilverLady": "deep", "CopperLady": "deep"}  # as ArmorVisuals OPEN_CAP must say it
 FROM = {"all": -.1, "cap": -.1, "deep": -.47}  # lower than this hair hangs free
 SLACK = .005  # studs that do not show
@@ -33,11 +33,13 @@ _helms: dict = {}  # name: (tree, "all" | "cap" | "deep")
 def save_helm(job: tuple):
     items, out, name = job
     sys.path.insert(0, items)
+    import armour_ladies_road
     import armour_lady_helms
     import plate
-    mesh = plate.finish(name + "Helm", armour_lady_helms.HELMS[name]()).data
+    source = next(m for m in (armour_lady_helms, armour_ladies_road) if name in m.HAIR)
+    mesh = plate.finish(name + "Helm", source.BUILDERS[name]["Helm"]()).data
     tris = [(p.vertices[0], p.vertices[i], p.vertices[i + 1]) for p in mesh.polygons for i in range(1, len(p.vertices) - 1)]
-    np.savez(Path(out) / f"{name}.npz", v=np.array([tuple(v.co) for v in mesh.vertices]), f=np.array(tris), mode=MODE.get(name, armour_lady_helms.HAIR[name]))
+    np.savez(Path(out) / f"{name}.npz", v=np.array([tuple(v.co) for v in mesh.vertices]), f=np.array(tris), mode=MODE.get(name, source.HAIR[name]))
 
 
 def load(folder: str):
@@ -102,7 +104,7 @@ def main():
     if sys.argv[1] == "helms":
         Path(sys.argv[3]).mkdir(parents=True, exist_ok=True)
         with Pool(4) as pool:
-            pool.map(save_helm, [(sys.argv[2], sys.argv[3], n) for n in LADIES])
+            pool.map(save_helm, [(sys.argv[2], sys.argv[3], n) for n in sys.argv[4:] or LADIES])
         return
     load(sys.argv[1])
     for name, (tree, worn) in _helms.items():
