@@ -46,8 +46,8 @@ local CFG = {
 	Lower = 1.4, -- studs it stays lower than on a sleeper: the tail lies on the ground
 	Rear = { Neck = 14, Crown = 26, Head = 8, Tail = -48, TailEnd = 14 }, -- degrees added to the pose on a sleeper
 	Ahead = 2.1, -- studs it stands further forward than the root when up
-	Rise = 0.55, Sink = 0.6, -- seconds each part takes to go up, and to pour down again
-	RiseLater = { Tail = 0.08, TailEnd = 0.1, Trunk = 0.12, Neck = 0.24, Crown = 0.34, Head = 0.42 }, -- seconds: it rolls up from the tail...
+	Rise = 0.85, Sink = 0.6, -- seconds each part takes to go up, and to pour down again
+	RiseLater = { Tail = 0.08, TailEnd = 0.1, Trunk = 0.12, Neck = 0.3, Crown = 0.46, Head = 0.58 }, -- seconds: it rolls up from the tail...
 	SinkLater = { Head = 0, Crown = 0.06, Neck = 0.13, Trunk = 0.18, Tail = 0.26, TailEnd = 0.32 }, -- ...and pours down head first
 	-- a strike runs through it from the tail to the head. Degrees each part draws back into an S, and then throws forward; to the side: it winds up away from the blow and unwinds with it
 	Draw = { TailEnd = 4, Tail = -2, Trunk = 9, Neck = 15, Crown = -16, Head = -7 }, Throw = { TailEnd = -8, Tail = 12, Trunk = -15, Neck = -17, Crown = 6, Head = 17 },

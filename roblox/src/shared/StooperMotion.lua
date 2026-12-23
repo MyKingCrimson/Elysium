@@ -71,6 +71,7 @@ local CFG = {
 	Turn = { Chest = 9, Head = 40, Trunk = -9, Tail = { -12, -16, -20 } }, -- degrees for each radian a second it turns: the front looks into the turn, the rest comes after
 	Trail = { Speed = { 6, 5, 4.2, 3.6 }, Damp = 0.42, Yaw = 12, Nod = 15, Most = 9, Joint = 0.65, Tip = 0.4, Carry = 0.35, Over = { 1.9, 4 } }, -- Joint, Tip: studs the joint of its end and its tip stay over the ground (it is that thick), Carry: more when it walks, Over: and so many more above somebody who lies there, from so far away; the tail, part by part: how fast it follows the part before, degrees for each stud it is behind, never more
 	Head = { Speed = 5, Damp = 0.42, Most = 2.2, Tip = 7, Dip = 0.3, Swing = 0.9 }, -- Dip, Swing: studs it goes down after each step, and out to the side; the free head: how fast it follows the chest, studs it may be off, degrees it tips for each stud
+	Ebb = 11, -- degrees the end of an arm sways after its blow
 	Swing = { Speed = { 10, 9, 8, 7.2, 6.5, 5.9, 5.4, 5 }, Damp = 0.4, Far = 30, Most = 24, Step = { Left = 13, Right = 9 }, Beat = { Left = 0, Right = 2.1 }, Back = 0.25 }, -- the free arms, piece by piece, the same; Back: share of it they swing back, where the first legs are; Step: degrees they swing with the legs, Beat: each at its own moment
 	OverHigh = 2.4, Beside = 2.5, -- studs a foot goes up where someone lies on its way, and how far beside them it comes down
 	Careful = 1.8, -- times as long as a plain step
@@ -823,6 +824,8 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 				local grown = 1
 				if strike and mine > 0 then
 					local to, l, turn = strikeDirection(MOVES[strike.move], strike.frame, k)
+					local ebb = CFG.Ebb * k / 8 * MM.between(strike.frame, MOVES[strike.move].hit[2] + 4, MOVES[strike.move].hit[2] + 34) -- the blow is spent: it goes on swaying as it comes back
+					if ebb > 0 then to = CFrame.Angles(rad(ebb * sin(2.6 * state.t - 0.5 * k)), 0, rad(0.8 * ebb * sin(1.9 * state.t - 0.5 * k + index))) * to end
 					way = mix(way, CFrame.Angles(0, aim * mirror * (if k == 1 then 0.5 else 1), 0) * to, mine)
 					grown = 1 + (l - 1) * mine
 					roll += (turn - roll) * mine

@@ -8,6 +8,8 @@ for name, p in pairs(RIG) do parts[name] = { parent = p.parent, pivot = v(p.pivo
 local function visit(name) if seen[name] then return end seen[name] = true if parts[name].parent then visit(parts[name].parent) end table.insert(names, name) end
 local all = {} for name in pairs(parts) do table.insert(all, name) end table.sort(all) for _, name in ipairs(all) do visit(name) end
 local state, bodies = SM.new(parts), {}
+local man = Body.new(nil) -- somebody awake before it, where its blows land; far away unless a scene brings them
+man.root.CFrame = CFrame.new(0, -500, 0) man:solve()
 for _, who in ipairs({ "Middle", "Right", "Left" }) do
 	local b = Body.new(nil)
 	b:solve()
@@ -93,6 +95,7 @@ local function run(seconds, input, title)
 			b:solve()
 			for _, key in ipairs(Body.ORDER) do put(b.parts[key].CFrame) end
 		end
+		for _, key in ipairs(Body.ORDER) do put(man.parts[key].CFrame) end
 		for _, name in ipairs(names) do
 			local p = parts[name]
 			local up = p.parent and parts[p.parent]
@@ -147,6 +150,7 @@ local SCENES = {
 	flow = function() -- it comes on, and lash and sickle swing in turn without a pause
 		state.free = { Middle = 6.4, Right = 6.4, Left = 6.4 }
 		ground = CFrame.new(0, 0, -40)
+		man.root.CFrame = CFrame.new(3, 3, -61.5) * CFrame.Angles(0, math.pi, 0) man:solve()
 		run(3.4, function(s) return { mode = "fighting", loose = true, look = V(0, 1, -12), walk = V(0, 0, s > 1.8 and -2.6 * math.min(1, (s - 1.8) * 2) or 0) } end)
 		for i, n in ipairs({ { "Sweep", 104 }, { "Reap", 90 }, { "Sweep", 104 }, { "Reap", 134 } }) do
 			local m = SM.Moves[n[1]]
@@ -194,4 +198,4 @@ if quiet then
 end
 local n, p = {}, {}
 for _, name in ipairs(names) do table.insert(n, '"' .. name .. '"') local q = parts[name].pivot table.insert(p, string.format('"%s":[%g,%g,%g]', name, q.X, q.Y, q.Z)) end
-print('{"model":"Stooper","men":3,"names":[' .. table.concat(n, ",") .. '],"pivots":{' .. table.concat(p, ",") .. '},"marks":[' .. table.concat(marks, ",") .. '],"glow":[' .. table.concat(glow, ",") .. '],"frames":[' .. table.concat(frames, ",") .. "]}")
+print('{"model":"Stooper","men":4,"names":[' .. table.concat(n, ",") .. '],"pivots":{' .. table.concat(p, ",") .. '},"marks":[' .. table.concat(marks, ",") .. '],"glow":[' .. table.concat(glow, ",") .. '],"frames":[' .. table.concat(frames, ",") .. "]}")

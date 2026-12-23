@@ -77,7 +77,7 @@ local S = {
 		go(0.3, 0, 0, who) go(0.7, 8, 0, who) go(0.12, 0, 0, who) go(0.85, 7.5, 0, who)
 		up = true go(KC.RiseSeconds + 0.1, 0, 0, who)
 		for _, n in ipairs({ { "Lash", 80 }, { "Sweep", 88 }, { "Lash", 80 }, { "Embrace", 106 } }) do mark(n[1]) for f = 1, n[2] do step(n[1], f, who()) end end
-		up = false go(0.35, 0, 0.8, who) go(1, 4.5, 2.3, who) go(1, 8.5, 0.4, who) go(0.3, 0, 0, who)
+		up = false go(0.35, 0, 0.8, who) go(1.4, 5, 1.6, who) go(0.8, 8.5, 0.3, who) go(0.3, 0, 0, who)
 	end,
 }
 if ARGS[1] == "cost" then

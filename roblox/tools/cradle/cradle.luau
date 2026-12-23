@@ -23,6 +23,8 @@ end
 for k, p in ipairs(POCKETS) do pockets[k] = { name = p.name, out = v(p.out), size = p.size } end
 local state = CM.new(parts, feelers, pockets)
 local bodies = {}
+local man = Body.new(nil) -- somebody awake before her, where her strikes come down; far away unless a scene brings them
+man.root.CFrame = CFrame.new(0, -500, 0) man:solve()
 for k, f in ipairs(feelers) do
 	local b = Body.new(nil)
 	b.root.CFrame = base * CFrame.new(f.root) * CFrame.Angles(0, math.rad(f.turn), 0)
@@ -169,6 +171,7 @@ local function run(seconds, input, title)
 				solve(b, s)
 				for _, key in ipairs(Body.ORDER) do put(b.parts[key].CFrame) end
 			end
+			for _, key in ipairs(Body.ORDER) do put(man.parts[key].CFrame) end
 		end
 		local world = {}
 		for _, name in ipairs(names) do
@@ -257,6 +260,11 @@ local SCENES = {
 		run(3, fight(), "")
 		run(5, still, "")
 	end,
+	waves = function() -- her feelers strike one after another, like waves on a beach
+		man.root.CFrame = base * CFrame.new(1.6, FLOOR + 3, -30.5) * CFrame.Angles(0, math.pi, 0) man:solve()
+		run(2, still, "") run(4, fight(), "")
+		run(7.5, fight(hits({ { 3, "Slam", 0.2 }, { 2, "Slam", 0.85, 0.22 }, { 1, "Slam", 1.5 }, { 4, "Slam", 2.15, 0.36 }, { 1, "Sweep", 4.1 } })), "")
+	end,
 	["end"] = function()
 		run(2, still) run(4, fight())
 		run(CM.EndSeconds, function() return { mode = "ending" } end)
@@ -294,5 +302,5 @@ local function group(model, parts_, names_, copies, show)
 	for _, name in ipairs(names_) do table.insert(n, '"' .. name .. '"') local q = parts_[name].pivot table.insert(p, string.format('"%s":[%g,%g,%g]', name, q.X, q.Y, q.Z)) end
 	return '{"model":"' .. model .. '","copies":' .. copies .. ',"names":[' .. table.concat(n, ",") .. '],"pivots":{' .. table.concat(p, ",") .. "}" .. (show and ',"show":[' .. table.concat(shows, ",") .. "]" or "") .. "}"
 end
-print('{"men":' .. #bodies .. ',"groups":[' .. group("Cradle", parts, names, 1) .. "," .. group("CradleFeeler", (rigOf(FEELER)), fnames, #feelers) .. "," .. group("Clinger", cparts, cnames, #crawlers, true)
+print('{"men":' .. #bodies + 1 .. ',"groups":[' .. group("Cradle", parts, names, 1) .. "," .. group("CradleFeeler", (rigOf(FEELER)), fnames, #feelers) .. "," .. group("Clinger", cparts, cnames, #crawlers, true)
 	.. '],"marks":[' .. table.concat(marks, ",") .. '],"halo":7,"glow":[' .. table.concat(glow, ",") .. '],"beads":[' .. table.concat(beads, ",") .. '],"frames":[' .. table.concat(frames, ",") .. "]}")

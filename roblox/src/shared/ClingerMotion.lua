@@ -46,6 +46,10 @@ local CFG = {
 	CurlTurn = 1.95, -- radians the front and the tail turn under
 	Ball = 0.78, BallFrom = 1.32, -- the ball takes over at this share of the curl, so many times its size, and draws tight
 	Short = 0.17, Long = 0.13, -- studs nose and tail each draw in before a leap, and reach out in the air
+	Spring = { 0.2, 0.26, 0.12 }, -- radians nose and tail are drawn under before a leap, studs the back rises with it: bent like a spring
+	Bow = { 0.72, 0.85 }, -- radians nose and tail bend back in the air, belly first
+	Slap = { 0.5, 0.75, 0.13, 0.1 }, -- radians the middle and the tail still stand off as the front takes hold, seconds the middle takes to come down, and the tail after it
+	Close = 0.26, Whip = { 0.55, 8, 21 }, -- seconds from the first legs taking hold to the last; radians the feelers whip on, how fast that dies down, swings
 	Press = 2.6, -- seconds from one press of the feelers to the next as it feeds
 }
 -- seconds: it shrinks down, holds dead still, flies, and settles
@@ -60,7 +64,7 @@ type Leg = { name: string, side: number, index: number, parent: string, hip: Vec
 type Feeler = { name: string, side: number, base: Vector3, tip: Vector3, nextAt: number, began: number, kind: number, yaw: any, pitch: any, lay: any }
 export type State = {
 	parts: { [string]: Part }, pose: { [string]: CFrame }, legs: { Leg }, feelers: { Feeler }, springs: { [string]: any },
-	t: number, seed: number, count: number, stride: number, last: CFrame?, speed: number, way: Vector3, turn: number, tidyAt: number, curl: number, alertFor: number, held: number, air: number, fed: number, wobble: number, wobbling: number, pace: number,
+	t: number, seed: number, count: number, stride: number, last: CFrame?, speed: number, way: Vector3, turn: number, tidyAt: number, curl: number, alertFor: number, held: number, air: number, leapt: boolean, fed: number, wobble: number, wobbling: number, pace: number,
 }
 
 -- The fed body stands wider.
@@ -77,7 +81,7 @@ function ClingerMotion.new(parts: { [string]: Part }, seed: number?, fed: boolea
 	local n = seed or 1
 	local state: State = {
 		parts = parts, pose = {}, legs = {}, feelers = {}, springs = {},
-		t = 20 * MM.chance(n), seed = n, count = 0, stride = 0, last = nil, speed = 0, way = Vector3.new(), turn = 0, tidyAt = 0, curl = 0, alertFor = 0, held = 0, air = 0, fed = 0, wobble = 0, wobbling = 0, pace = 0,
+		t = 20 * MM.chance(n), seed = n, count = 0, stride = 0, last = nil, speed = 0, way = Vector3.new(), turn = 0, tidyAt = 0, curl = 0, alertFor = 0, held = 0, air = 0, leapt = false, fed = 0, wobble = 0, wobbling = 0, pace = 0,
 	}
 	for name, part in parts do
 		state.pose[name] = CFrame.new()
@@ -175,7 +179,9 @@ local function walkLegs(state: State, dt: number, input: Input, on: CFrame, grou
 	local rate = state.speed / CFG.Cycle -- cycles a second
 	local moving = state.speed > 0.25
 	local toRoot = base:Inverse()
+	local all = spread
 	for _, leg in state.legs do
+		local spread = if input.mode == "leaping" then all else MM.smooth(math.clamp(2.2 * all - 0.3 * (leg.index - 1), 0, 1))
 		local lead = if moving then state.way * math.min(CFG.Lead, state.speed * 0.5) else Vector3.new()
 		local at = leg.spot + lead
 		local spot = ground(-at.Z) * Vector3.new(at.X, 0, 0)
@@ -203,7 +209,7 @@ local function walkLegs(state: State, dt: number, input: Input, on: CFrame, grou
 		if spread > 0 then -- in the air: wide open, ready to close
 			local t = (input.since or 0)
 			local push = MM.swell(t, LEAP.Still - 0.05, LEAP.Still + 0.05, LEAP.Still + 0.06, LEAP.Still + 0.2)
-			local open = Vector3.new(0.86 * leg.side, -0.16 * MM.between(t, LEAP.Still + 0.06, LEAP.Still + 0.2) * (1 - MM.between(t, LEAP.Land - 0.14, LEAP.Land)) + 0.03 * leg.side * sin(t * 31 + leg.index), leg.spot.Z * 1.12 + 0.24 * push - 0.07 * (1 - push))
+			local open = Vector3.new(0.86 * leg.side, -0.16 * MM.between(t, LEAP.Still + 0.06, LEAP.Still + 0.2) * (1 - MM.between(t, LEAP.Land - 0.14, LEAP.Land)) + 0.03 * leg.side * sin(t * 31 + leg.index), leg.spot.Z * 1.12 + 0.24 * push - 0.07 * (1 - push) - (if leg.index > 3 then 0.16 * MM.between(t, LEAP.Land - 0.2, LEAP.Land - 0.04) else 0))
 			foot = foot:Lerp(open, spread)
 			if spread > 0.99 then leg.foot, leg.up = base * foot, false end
 		end
@@ -240,7 +246,7 @@ local function feel(state: State, dt: number, input: Input, front: CFrame, groun
 			speed = 16
 		elseif mode == "leaping" then -- laid back along its sides, then reaching
 			local s = input.since or 0
-			local back = 1 - MM.between(s, LEAP.Still + 0.08, LEAP.Land - 0.05)
+			local back = 1 - MM.between(s, LEAP.Land - 0.06, LEAP.Land + 0.1)
 			yaw, pitch, speed = -0.75 * f.side * back + 0.2 * f.side * (1 - back), 0.1 * back + 0.5 * (1 - back), 22
 		elseif mode == "feeding" and input.head then
 			lay = 1
@@ -252,6 +258,11 @@ local function feel(state: State, dt: number, input: Input, front: CFrame, groun
 			if f.kind < 0.5 then yaw = 0.5 * go * (if f.kind < 0.25 then 1 else -1) pitch = 0.22 * go
 			else pitch = 0.3 * MM.swell(a, 0, 0.12, 0.13, 0.24) + 0.24 * MM.swell(a, 0.26, 0.36, 0.37, 0.5) end
 			if mode == "holding" then yaw, pitch = 0.35 * go * f.side, 0.25 + 0.2 * go end
+			if state.leapt and state.held < 0.6 then -- they whip on over its head as it stops
+				local w = CFG.Whip
+				local a = state.held - 0.03 * k
+				pitch, speed = pitch - w[1] * exp(-w[2] * math.max(0, a)) * sin(w[3] * math.max(0, a)), 34
+			end
 		end
 		if state.curl > 0 then -- folded in under the shell, and the last thing to come out again
 			local fold = MM.between(state.curl, 0.05, 0.6)
@@ -291,6 +302,7 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	if not free and gone.Magnitude > 0.05 then state.way = gone.Unit end
 	state.stride += (if free then 0 else speed) * dt / CFG.Cycle
 	state.alertFor = if mode == "alert" then state.alertFor + dt else 0
+	if mode == "leaping" then state.leapt = true elseif mode ~= "holding" then state.leapt = false end
 	state.held = if mode == "holding" or mode == "feeding" then state.held + dt else 0
 	state.curl = math.clamp(state.curl + dt / (if input.curl then CFG.Curl else -CFG.Uncurl), 0, 1)
 	local curl = MM.smooth(state.curl)
@@ -302,25 +314,31 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local arch = CFG.BreathHigh * breath * (1 - run)
 	local low = if state.held > 0 then CFG.Grip else CFG.Low
 	local lift = follow(state, "lift", low + (CFG.Walk - low) * run, 12, dt)
-	local nose, rump, high, long, quick = 0, 0, 0, 0, 26
+	local nose, rump, high, long, quick, tilt = 0, 0, 0, 0, 26, 0 -- tilt: radians its middle stands off, hinged at the front
 	if mode == "alert" then
 		local seen = MM.between(state.alertFor, 0, 0.3)
 		nose, high = 0.13 * seen, 0.05 * seen
 	elseif mode == "leaping" then
 		local s = input.since or 0
 		-- pressed flat, tail drawn in: the warning
-		local down = MM.between(s, 0, LEAP.Shrink) * (1 - MM.between(s, LEAP.Still - 0.04, LEAP.Still + 0.05))
-		-- the front goes up first and the tail trails; then the whole body stretches, back hollow; then it bends round what it lands on
-		local off = MM.swell(s, LEAP.Still - 0.03, LEAP.Still + 0.06, LEAP.Still + 0.1, LEAP.Still + 0.24)
-		local open = MM.swell(s, LEAP.Still + 0.04, LEAP.Still + 0.18, LEAP.Land - 0.2, LEAP.Land - 0.07)
-		local round = MM.between(s, LEAP.Land - 0.2, LEAP.Land - 0.03)
-		nose, rump = 0.5 * off + 0.34 * open, -0.3 * off + 0.42 * open
-		high = -0.04 * down + 0.3 * round
-		long = -CFG.Short * down + CFG.Long * math.max(off, open)
+		local down = MM.between(s, 0, LEAP.Shrink) * (1 - MM.between(s, LEAP.Still - 0.02, LEAP.Still + 0.05))
+		-- the front goes up first and the tail pushes after it; then the whole body is one bow, belly first; the front comes to the back first
+		local off = MM.swell(s, LEAP.Still - 0.02, LEAP.Still + 0.05, LEAP.Still + 0.08, LEAP.Still + 0.2)
+		local bow = MM.swell(s, LEAP.Still + 0.04, LEAP.Still + 0.17, LEAP.Land - 0.16, LEAP.Land)
+		tilt = MM.between(s, LEAP.Land - 0.2, LEAP.Land)
+		nose = -CFG.Spring[1] * down + 0.45 * off + CFG.Bow[1] * bow
+		rump = -CFG.Spring[2] * down - 0.3 * off + CFG.Bow[2] * bow + CFG.Slap[2] * tilt
+		tilt *= CFG.Slap[1]
+		high = CFG.Spring[3] * down
+		long = -CFG.Short * down + CFG.Long * math.max(off, bow)
 		quick = 40
 	elseif state.held > 0 then
-		-- it lands, gives, and draws itself tight
-		high = 0.3 * (1 - MM.between(state.held, 0, 0.11)) - 0.03 * MM.swell(state.held, 0.08, 0.14, 0.16, 0.34)
+		-- the front holds; the middle slaps down, then the tail; it gives, and draws itself tight
+		local slap = CFG.Slap
+		local from = if state.leapt then 1 else 0
+		tilt = from * slap[1] * (1 - MM.between(state.held, 0, slap[3]))
+		rump = from * slap[2] * (1 - MM.between(state.held, 0.6 * slap[3], slap[3] + slap[4]))
+		high = 0.3 * (1 - from) * (1 - MM.between(state.held, 0, 0.11)) - 0.03 * MM.swell(state.held, 0.08 + 0.05 * from, 0.14 + 0.04 * from, 0.16 + 0.07 * from, 0.34 + 0.08 * from)
 		quick = 40
 	end
 	if state.fed > 0 then -- every start and stop sends a swing through its soft rolls
@@ -337,15 +355,16 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	rump = follow(state, "rump", rump, quick, dt)
 	high = follow(state, "high", high, quick, dt)
 	long = follow(state, "long", long, quick, dt)
+	tilt = follow(state, "tilt", tilt, quick, dt)
 	local bend = math.clamp(state.turn * CFG.Bend, -CFG.BendMax, CFG.BendMax)
 	local late = follow(state, "late", bend, 9, dt)
 	local rock = CFG.Roll * (1 + 0.8 * state.fed) * run * sin(state.stride * 2 * pi)
 	local shake = 0.03 * run * sin(state.stride * 2 * pi + 0.9)
 
-	local middle = along(ground, -0.42, 0.42) * CFrame.Angles(0, shake, rock)
+	local middle = along(ground, -0.42, 0.42) * CFrame.Angles(-tilt, shake, rock)
 	local pm = parts.Middle.pivot
 	local seat = (ground(0.42).Position + ground(-0.42).Position) / 2
-	local spot = seat + middle * Vector3.new(0, pm.Y + lift + high + arch, pm.Z)
+	local spot = seat + middle * Vector3.new(0, pm.Y + lift + high + arch, pm.Z) + Vector3.new(0, 0.42 * sin(tilt), 0)
 	-- rolled up, the middle rides on top of the ball
 	spot = spot:Lerp(Vector3.new(0, 0.66, 0.06), curl)
 	-- and rises in time, so nose and tail do not go through the ground as they turn under
@@ -373,8 +392,8 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 		state.air = spread
 	else
 		-- after the landing the legs close, from the front to the back
-		state.air = math.max(0, state.air - dt / 0.12)
-		spread = MM.smooth(state.air)
+		state.air = math.max(0, state.air - dt / CFG.Close)
+		spread = state.air
 	end
 	walkLegs(state, dt, input, on, ground, { Middle = mid, Front = frontNow, Tail = tailNow }, spread)
 	feel(state, dt, input, frontNow, ground)

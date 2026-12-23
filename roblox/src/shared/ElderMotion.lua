@@ -339,7 +339,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 			for _, one in move.lances do
 				if one.arm == k then
 					x, strike = f - one.at, move
-					fan = math.clamp((f - 0.3 * one.at) / (move.still[1] - 14), 0, 1) -- one after the other they open like a fan
+					fan = math.clamp((f - 0.3 * one.at) / (move.still[1] - 0.3 * one.at), 0, 1) -- one after the other they open like a fan, and all of them stand as the warning begins
 					drawn = MM.smooth(fan) * (1 - MM.between(f, move.hit[1] + one.at + 12, move.hit[1] + one.at + 50))
 					shot = MM.between(x, move.still[2], move.hit[1]) * (1 - MM.between(x, move.hit[1] + 5, move.hit[1] + 42))
 				end
