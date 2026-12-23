@@ -26,6 +26,7 @@ local function creature(model, motion, list)
 end
 local rest = creature("ElderRest", RM, REST)
 local walker = WM and creature("ElderWalker", WM, WALKER)
+local path = {} -- how high its head goes, four times a second
 local TIPS, deep, slip, high = {}, {}, {}, {}
 if walker then
 	local function tip(name, at) TIPS[name] = CFrame.new(at - walker.parts[name].pivot) * V() end
@@ -75,10 +76,11 @@ local function run(seconds, input)
 				end
 				last[key] = here and world[name] or nil
 			end
+			if here and n == 2 and quiet and done % 15 == 0 then local p = world.Head.Position table.insert(path, string.format("%.1f:%.1f", at, p.Y)) end
 			if here and n == 2 and quiet then -- tips against the ground, and feet that should stand
 				for name, tip in pairs(TIPS) do
 					local p = world[name] * tip
-					note(deep, name, -p.Y)
+	note(deep, name, -p.Y)
 				end
 				for _, leg in ipairs(c.state.legs) do
 					local name = leg.names[#leg.names]
@@ -125,6 +127,33 @@ local SCENES = {
 		end)
 	end,
 	still = function() run(14, function() return nil, {} end) end,
+	hunt = function() -- one breath: it stalks, bends round, bursts forward, four lances, steps round its prey, stamps and stalks on
+		local far, about, was, hit = 100, 0.9, nil, false
+		local keys = { -- seconds, studs a second nearer, and round its prey, degrees it looks aside from it
+			{ 0, 6, 8, 52 }, { 3, 6, 8, 52 }, { 4.6, 8, 11, 50 }, { 5.4, 9, 13, 44 }, { 6.3, 17, 26, 32 }, { 7.0, 12, 20, 16 }, { 8.1, 0, 0, 0 }, { 9.3, 0, 0, 0 }, { 10.4, -1, 9, 4 }, { 11.2, 0, 17, 14 }, { 12.0, 1, 12, 10 }, { 12.8, 0, 0, 0 },
+			{ 14.2, 0, 0, 0 }, { 15.2, 0, 10, 26 }, { 16.5, -2, 11, 60 }, { 18, -2, 11, 70 } }
+		run(18, function(s)
+			local n = 1 while n < #keys - 1 and s >= keys[n + 1][1] do n = n + 1 end
+			local a, b = keys[n], keys[n + 1]
+			local u = MM.between(s, a[1], b[1])
+			local near, round, aside = a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u, math.rad(a[4] + (b[4] - a[4]) * u)
+			far, about = far - near / 60, about + round / far / 60
+			local place = Vector3.new(math.sin(about) * far, 0, math.cos(about) * far)
+			local cf = CFrame.new(0, base.Y, 0) * CFrame.new(place.X, 0, place.Z) * CFrame.Angles(0, about - aside, 0)
+			local walk, turn = V(), 0
+			if was then
+				local go = cf:VectorToObjectSpace(cf.Position - was.Position) * 60
+				walk, turn = V(go.X, 0, go.Z), select(2, (was.Rotation:Inverse() * cf.Rotation):ToEulerAnglesXYZ()) * 60
+			end
+			was = cf
+			local g = { mode = s > 4 and s < 15 and "fighting" or nil, look = cf:PointToObjectSpace(V(0, 3, 0)), walk = walk, turn = turn }
+			for _, m in ipairs({ { "Volley", 7.7 }, { "Stamp", 12.0 } }) do local f = (s - m[2]) * 60 if f >= 0 and f < WM.Moves[m[1]].frames then g.move, g.frame = m[1], f end end
+			local ago = g.move == "Stamp" and (g.frame - WM.Moves.Stamp.hit[1]) / 60 or -1
+			local stand = CFrame.new(0, 3, 0) * CFrame.Angles(0, about + math.pi, 0)
+			if ago >= 0 and not hit then hit = true return nil, g, cf, stand, "stagger" end
+			return nil, g, cf, stand * CFrame.new(0, 0, hit and (ago >= 0 and 4.5 * MM.between(ago, 0.05, 0.9) or 4.5) or 0), "on"
+		end)
+	end,
 	fight = function()
 		local foe = V(3, -11, -41)
 		local hit = false
@@ -160,6 +189,7 @@ if quiet then
 		for i, x in ipairs(l) do l[i] = x[2] end
 		print(title .. ": " .. table.concat(l, ", ", 1, math.min(#l, 12)))
 	end
+	print("its head: " .. table.concat(path, " "))
 	print(string.format("%d frames", done))
 	return
 end

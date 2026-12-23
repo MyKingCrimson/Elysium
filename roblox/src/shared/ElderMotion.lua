@@ -21,17 +21,23 @@ local ElderMotion = {}
 local CFG = {
 	Floor = -14, Hangs = 0.8, -- Hangs: at rest its foreleg claws hang this far over the ground
 	-- LegGait's: studs a foot stays down for, share of a stride it is up, seconds a stride, studs a foot lifts
-	Far = 5.6, Stride = 8.5, Air = 0.36, Pace = { 0.62, 1.9 }, WalkHigh = 3.2, StepHigh = 2.4, Middle = 0, Toe = 5, -- Toe: degrees a foot tips as it lifts, for each stud
+	Far = 5, Stride = 8, Longer = 0.13, Longest = 10, Air = 0.45, RushAir = 0.13, Pace = { 0.5, 1.9 }, WalkHigh = 2.6, StepHigh = 2.4, Middle = 0, Settle = 0.4, Toe = 5, -- Longer: studs more for every stud a second, up to Longest; RushAir: how much more of a stride they are up in a burst. Settle: seconds a step takes when it stands. Toe: degrees a foot tips as it lifts, for each stud
 	OverHigh = 6.5, -- as it climbs out of its shell
 	Breath = 6.5,
 	-- the body as it walks: studs and degrees; every part a little after the one before it, from the hood to the end of the tail
-	Sink = 2.8, Dip = 4, Stop = 1.6, TailSink = 5, -- its weight: studs it sinks onto each foreleg that lands, degrees its front dips, studs it is held back for a moment, degrees its tail follows
-	Bob = 1.1, Surge = 0.8, Roll = 3.2, Yaw = 3.5, Pitch = 2.2, Later = 0.75,
-	Spine = { Tail1 = { 3, 4.5 }, Tail2 = { 5, 6.5 }, Tail3 = { 6, 7 }, TailEnd = { 7, 8 }, Waist = { 3, 2.5 }, Chest = { 3.5, 2.5 }, Neck = { 4, 3 }, Hood = { 5, 4 } }, -- degrees up and down, and to the side
+	-- It swims: the legs serve the body. Its head keeps to one smooth line, never in the rhythm of its steps
+	Sway = 1.3, Roll = 2.4, Bank = 9, Yaw = 4.5, Surge = 0.5, Later = 0.75,
+	Spine = { Tail1 = { 3, 7 }, Tail2 = { 5, 9 }, Tail3 = { 6, 11 }, TailEnd = { 7, 13 }, Waist = { 3, 5 }, Chest = { 3.5, 5 }, Neck = { 4, 0 }, Hood = { 5, 0 } }, -- degrees up and down, and to the side
+	Bend = { Tail1 = -5, Tail2 = -7, Tail3 = -8, TailEnd = -9, Waist = 5, Chest = 7, Neck = 8, Hood = 6 }, -- degrees in a bend: its head turns first, then one part after the other
+	BendLater = { 7, 1.4 }, -- how fast the head turns into a bend, and how fast the end of its tail does
+	Steady = 2.2, SteadyBy = Vector3.new(0.95, 1, 0.95), -- how fast the line of its head follows; how much of everything else is taken out of it
+	Rush = { 15, 27, Low = 2.4, Calm = 0.45, Rise = 1.3 }, -- a burst: from and to which speed; studs it goes lower; how much of its waves is left out, it is stretched; how slowly it comes up again
+	Prowl = 1.4, -- studs it goes lower when it hunts
+	-- a strike runs through it like a whip, from the end of its tail to its head: degrees each part coils to the side, frames from part to part
+	Coil = { Tail1 = -7, Tail2 = -8, Tail3 = -8, TailEnd = -9, Waist = 4, Chest = 6, Neck = 6, Hood = 5 }, CoilLater = 1.7, Lunge = 2.4,
 	Rest = 0.6, -- how much of its up and down is left when it only breathes
-	Heed = { Neck = 7, Hood = 9, Head = 8 }, -- degrees it turns to whoever it watches
+	Heed = { Neck = 11, Hood = 13, Head = 14 }, -- degrees it turns to whoever it watches
 	Give = 0.85, GiveMost = 32, -- a foot leans to where its hip has gone: the share of the way its leg need not stretch, and degrees at most
-	Load = 0.35, -- studs it sinks on the side whose foot is up
 	Crouch = 6, Out = { 0.9, 3.4 }, -- born: studs it lies lower, and between which seconds it stands up
 	Tuck = { 0.3, 1.5, Tail = 31, Claw = Vector3.new(5, 0, 11), Foot = Vector3.new(5, 0, -8), Step = 2.5, Wide = 48 }, -- as the shell bursts it lies folded up inside: seconds from when to when it unfolds; degrees a part of its tail curls in; studs its foreleg claws and its last feet are pulled in, and how high those step out; degrees a lance swings out to its side on its way
 	Plate = 1.5, PlateWave = 2.5, PlateWary = 4, PlateMax = 12,
@@ -39,16 +45,16 @@ local CFG = {
 	Knead = 0.22, KneadTime = 3.2,
 	Mane = { Speed = 5, Damp = 0.4, Drag = 1.5, Wave = 9, Fast = 8 }, -- how the feelers on its neck stream back: spring, degrees for each stud a second, degrees they wave, seconds a wave takes... turned faster as it runs
 	Beat = 1.9, Second = 0.32, -- seconds between two double beats of the light in its seams
-	Weave = 9, WeaveTime = 3.4, -- degrees the lances weave, seconds
+	Weave = 10, WeaveTime = 4.4, Fold = 2.2, -- Fold: how fast the upper two are laid back over its shoulders and the lower two curled under its chin when it sets off; Weave: degrees they weave, seconds
 	Dust = 1.3, Ring = 30, StepDust = 0.5, -- seconds the dust of a stamp runs, how far (in the game this is the reach of the hit: the ring shows it, to the stud); seconds the dust of a step hangs
 }
 ElderMotion.BirthSeconds = 4
 
 -- rear: how far it draws itself up before the strike (1: all the way); wide: how far the shell at its chest opens
 local MOVES: { [string]: Move } = {
-	Lance = { frames = 110, hit = { 52, 60 }, still = { 30, 39 }, lances = { { arm = 1, at = 0 } }, rear = 0.35, wide = 0.5 },
-	Volley = { frames = 180, hit = { 64, 118 }, still = { 38, 51 }, lances = { { arm = 1, at = 12 }, { arm = 4, at = 28 }, { arm = 2, at = 44 }, { arm = 3, at = 60 } }, rear = 0.7, wide = 1 },
-	Stamp = { frames = 156, hit = { 82, 88 }, still = { 44, 74 }, rear = 1.4, wide = 0.8 },
+	Lance = { frames = 128, hit = { 74, 82 }, still = { 32, 62 }, lances = { { arm = 1, at = 0 } }, rear = 0.1, wide = 0.5 },
+	Volley = { frames = 186, hit = { 82, 136 }, still = { 40, 70 }, lances = { { arm = 1, at = 0 }, { arm = 4, at = 15 }, { arm = 3, at = 30 }, { arm = 2, at = 45 } }, rear = 0.08, wide = 1 },
+	Stamp = { frames = 168, hit = { 94, 100 }, still = { 52, 82 }, rear = 1.4, wide = 0.8 },
 }
 ElderMotion.Moves = MOVES
 
@@ -60,6 +66,11 @@ local LINKS = { "1", "2", "3", "4", "5", "6", "Claw" }
 local DRAWN = {
 	{ up = { 38, 78, 118, 100, 30, -14, -20 }, side = { 38, 52, 60, 40, 8, 0, 0 } },
 	{ up = { 8, 44, 104, 118, 44, -4, -12 }, side = { 62, 78, 72, 48, 14, 2, 0 } },
+}
+-- folded back along its body as it walks, in the same degrees as TUCKED
+local FOLDED = {
+	{ round = { 25, 72, 150, 184, 194, 192, 186 }, out = { 38, 48, 40, 18, 4, -4, -6 } },
+	{ round = { -38, -72, -92, -74, -38, -10, 0 }, out = { 16, 18, 10, 2, -4, -8, -8 } },
 }
 -- folded under its body, as it lies in the shell: degrees round (below 0: down, below -90: back under itself), and out to its side
 local TUCKED = {
@@ -87,6 +98,7 @@ function ElderMotion.new(parts: any): any
 	local state: any = RIG.new(parts)
 	state.t, state.stride, state.shine, state.out = 0, 0, 0, 0
 	state.beads, state.puffs, state.legs = {}, {}, {}
+	state.turns, state.swum = {}, 0
 	state.plates, state.folds, state.mane, state.lances = {}, {}, {}, {}
 	state.gait = table.clone(CFG)
 	for s, side in { "Left", "Right" } do
@@ -116,7 +128,7 @@ function ElderMotion.new(parts: any): any
 	end
 	for _, list in { state.plates, state.folds, state.mane } do table.sort(list, function(a, b) return a.name < b.name end) end
 	for k, lance in LANCES do
-		local one: any = { names = {}, ways = {}, long = {}, goes = {}, side = if k % 2 == 1 then 1 else -1, low = if k > 2 then 2 else 1, seed = k }
+		local one: any = { names = {}, ways = {}, long = {}, goes = {}, side = if k % 2 == 1 then 1 else -1, low = if k > 2 then 2 else 1, seed = if k == 3 then 3 elseif k == 4 then 2 else k - 1 }
 		for i, link in LINKS do one.names[i] = lance .. link end
 		for i = 1, 6 do
 			local off = parts[one.names[i + 1]].pivot - parts[one.names[i]].pivot
@@ -146,8 +158,8 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 	if move then
 		local lands = if move.lances then move.hit[1] + 22 else move.hit[1]
 		rear = move.rear * MM.swell(f, 0, move.still[1], move.still[2], lands)
-		down = move.rear * (if move.lances then 0.5 else 1) * MM.swell(f, move.still[2], lands, lands + 8, move.frames - 24)
-		poise = MM.swell(f, move.still[1] - 10, move.still[1], move.still[2], move.still[2] + 6) -- even its breath stops
+		down = move.rear * (if move.lances then 0.5 else 1) * MM.swell(f, move.still[2], lands, lands + 8, move.frames - 12)
+		poise = MM.swell(f, move.still[1] - 26, move.still[1], move.still[2], move.still[2] + 6) -- even its breath stops
 		wide = move.wide * MM.swell(f, 4, move.still[1], move.hit[2] + 4, move.frames - 10)
 	end
 	rear, down = soft(state, "rear", rear, 22, dt), soft(state, "down", down, 26, dt)
@@ -159,38 +171,72 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 	local over, turn = input.walk or Vector3.new(), input.turn or 0
 	local gait = state.gait
 	gait.WalkHigh = CFG.WalkHigh + (CFG.OverHigh - CFG.WalkHigh) * (if born then 1 else 0)
-	local side = GAIT.tread(state, gait, over, turn, nil, dt)
-	local walk = soft(state, "walk", math.min(1, over.Magnitude / 6 + math.abs(turn)), 4, dt)
+	gait.Stride = math.min(CFG.Stride + CFG.Longer * over.Magnitude, CFG.Longest)
+	gait.Air = CFG.Air + CFG.RushAir * (state.rush or 0)
+	gait.Frozen = poise > 0.3
+	GAIT.tread(state, gait, over, turn, nil, dt)
+	local walk = soft(state, "walk", math.min(1, over.Magnitude / 6 + math.abs(turn)), 3, dt) * go
 	local fast = soft(state, "fast", over.Magnitude, 3, dt)
-	local lean = swung(state, "lean", bounded(side, 1.5), 5, 0.5, dt)
+	local rush = MM.between(fast, CFG.Rush[1], CFG.Rush[2])
+	rush = soft(state, "rush", rush, if rush > (state.rush or 0) then 9 else CFG.Rush.Rise, dt)
+	state.rush = rush
 	local g = state.stride * 2 * pi
 	local breath = 2 * pi * calm / CFG.Breath
 	local still = (1 - walk) * CFG.Rest * go
 
+	-- how a strike coils it: to the other side of the first lance, then from side to side with each. The end of one is the wind-up of the next
+	local function coil(at: number): number
+		if not move or not move.lances then return 0 end
+		local sum, was = 0, 0
+		local function go(to: number, from: number, till: number) sum += (to - was) * MM.between(at, from, till) was = to end
+		for i, one in move.lances do
+			local side = if one.arm % 2 == 1 then 1 else -1
+			if i == 1 then go(-side, 2, move.still[1]) end
+			go(side, (if i == 1 then move.still[2] else move.hit[1] + one.at - 13), move.hit[1] + one.at + 3)
+		end
+		go(0, move.hit[2] + 4, move.frames)
+		return sum
+	end
+	local thrust = if move and move.lances then MM.swell(f, move.still[2], move.hit[1] + 2, move.hit[2], move.frames - 6) - 0.7 * MM.swell(f, 4, move.still[1], move.still[2], move.hit[1]) else 0
+
 	-- its whole body: a wave runs through it from the hood to the end of its tail
 	place(state, "Root", RIG.Stay)
-	local landed = 2 * (state.stride - 0.11) -- whole numbers: a foreleg lands
-	local x = (landed + 0.2) % 1
-	local heavy = walk * MM.between(x, 0, 0.38) * (1 - MM.between(x, 0.4, 0.97)) -- onto every foreleg as it lands, up again as it pulls
-	local bob = 0.4 * CFG.Bob * walk * sin(2 * g) - CFG.Sink * (heavy - 0.4 * walk) + 0.9 * still * sin(breath - 1) - CFG.Crouch * low - 0.8 * wary + 2.6 * rear - 2.4 * down
-	place(state, "Trunk", CFrame.new(-CFG.Load * lean + 0.6 * walk * sin(g), bob, CFG.Surge * walk * sin(2 * g + 1) + CFG.Stop * heavy + 2.4 * rear - 3 * down)
-		* CFrame.Angles(rad(CFG.Pitch * walk * sin(2 * g - 0.6) - CFG.Dip * (heavy - 0.4 * walk) + 5 * rear - 5 * down + 1.5 * still * sin(breath - 1.3) - 3 * low), rad(CFG.Yaw * walk * sin(g + 0.4) + 6 * turn), rad(CFG.Roll * walk * sin(g - 0.4) + 0.8 * lean)))
+	local swim = walk * (1 - CFG.Rush.Calm * rush)
+	local bend = soft(state, "bend", bounded(turn / 0.4, 1.3), CFG.BendLater[1] * 0.6, dt)
+	local high = 0.35 * still * sin(breath - 1) - CFG.Crouch * low - CFG.Prowl * wary - CFG.Rush.Low * rush + 2.6 * rear - 2.4 * down
+	local pitch = 5 * rear - 5 * down + 1.2 * still * sin(breath - 1.3) - 3 * low
+	local yaw = CFG.Yaw * swim * sin(g + 0.4) + 2 * coil(f - 2 * CFG.CoilLater)
+	local trunk = CFrame.Angles(rad(pitch), rad(yaw), rad(CFG.Roll * swim * sin(g - 0.4) + CFG.Bank * bend * walk))
+	local ahead = CFG.Surge * swim * sin(2 * g + 1) + 2.4 * rear - 3 * down - CFG.Lunge * thrust
 	local heed = 0
-	if input.look then heed = math.clamp(math.atan2(-input.look.X, -input.look.Z - 10), -0.6, 0.6) end
-	heed = soft(state, "heed", heed, 4, dt)
+	if input.look then heed = math.clamp(math.atan2(-input.look.X, -input.look.Z - 10), -0.75, 0.75) end
+	heed = soft(state, "heed", heed, 5, dt)
+	local turns = state.turns
 	for _, one in SPINE do
-		local name, late = one[1] :: string, (one[2] :: number) * CFG.Later
+		local name, order = one[1] :: string, one[2] :: number
+		local late = order * CFG.Later
 		local up, wag = CFG.Spine[name][1], CFG.Spine[name][2]
 		local tail = late > 1
-		local x = up * (walk * 0.8 * sin(2 * g - late * 1.6) + still * sin(breath - late * 1.4))
-		local y = wag * (walk * sin(g - late * 1.5) + 0.7 * still * sin(0.5 * breath - late))
-		local ahead = if tail then 0.55 * up else up
-		x += (if tail then -0.6 else 1) * ahead * (1.1 * rear - 1.1 * down) - 0.7 * up * low * (if tail then -0.3 else 1)
-		if tail then x += CFG.TailSink * 0.5 * walk * cos(2 * pi * (landed - 0.2 - 0.09 * (one[2] :: number))) end
-		y += (CFG.Heed[name] or 0) * heed / 0.6 + (if tail then 3 * bounded(-turn, 1) else 2 * bounded(turn, 1))
+		local x = up * (0.2 * swim * sin(2 * g - late * 1.6) + still * sin(breath - late * 1.4))
+		local wave = wag * swim * sin(g - late * 1.5)
+		local y = wave + 0.5 * wag * still * sin(0.5 * breath - late)
+		x += (if tail then -0.6 * 0.55 else 1) * up * (1.1 * rear - 1.1 * down) - 0.7 * up * low * (if tail then -0.3 else 1)
+		y += CFG.Bend[name] * soft(state, name .. "Bend", bounded(turn / 0.4, 1.3), CFG.BendLater[1] + (CFG.BendLater[2] - CFG.BendLater[1]) * order / 3.7, dt)
+		y += CFG.Coil[name] * coil(f - (3.7 - order) * CFG.CoilLater)
+		if name == "Neck" or name == "Hood" then y -= 0.5 * (yaw + state.swum) + 0.5 * wag * swim * sin(g) elseif not tail then state.swum = (if name == "Waist" then 0 else state.swum) + wave end -- what swims behind it does not turn its head
+		y += (CFG.Heed[name] or 0) * heed / 0.75
 		if tail then y += CFG.Tuck.Tail * tuck end
-		place(state, name, CFrame.Angles(rad(x), rad(y), rad((if tail then 0.25 else -0.2) * y)))
+		turns[name] = CFrame.Angles(rad(x), rad(y), rad((if tail then 0.25 else -0.2) * y))
 	end
+	-- where its head then is, against the smooth line it keeps to: the whole body gives way by that much
+	local struck = soft(state, "struck", if not move then 0 elseif move.lances then 0.1 else 1, 5, dt)
+	local shift = Vector3.new(CFG.Sway * swim * sin(g + 0.9), high, ahead)
+	place(state, "Trunk", CFrame.new(shift) * trunk)
+	for i = 1, 4 do place(state, SPINE[i][1], turns[SPINE[i][1]]) end
+	local head = RIG.carry(state, "Hood") * parts.Head.pivot - parts.Head.pivot - Vector3.new(0, high, ahead)
+	local line = Vector3.new(soft(state, "lineX", head.X, CFG.Steady, dt), soft(state, "lineY", head.Y, CFG.Steady, dt), soft(state, "lineZ", head.Z, CFG.Steady, dt))
+	place(state, "Trunk", CFrame.new(shift + (line - head) * CFG.SteadyBy * (1 - struck)) * trunk)
+	for _, one in SPINE do place(state, one[1], turns[one[1]]) end
 	-- the end of its tail never goes into the ground: its last three parts bend up, just enough
 	local tail = parts.TailEnd.centre * 2 - parts.TailEnd.pivot * 2
 	local deep = CFG.Floor + 0.7 - (world.TailEnd * tail).Y
@@ -198,7 +244,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		deep = math.log(1 + math.exp(3 * deep)) / 3
 		for _, name in { "Tail2", "Tail3", "TailEnd" } do place(state, name, CFrame.Angles(-deep / 17, 0, 0) * state.pose[name]) end
 	end
-	place(state, "Head", CFrame.Angles(rad(2 * still * sin(breath + 0.4) + 6 * rear - 8 * down), rad(CFG.Heed.Head * heed / 0.6), 0))
+	place(state, "Head", CFrame.Angles(rad(2 * still * sin(breath + 0.4) + 6 * rear - 8 * down), rad(CFG.Heed.Head * heed / 0.75), 0))
 
 	-- legs. The forelegs too, unless they are lifted to stamp
 	local stamp = if move and input.move == "Stamp" then MM.swell(f, 0, move.still[1], move.still[2], move.hit[1]) else 0
@@ -228,7 +274,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 			way = CFrame.fromAxisAngle(axis, rad(CFG.GiveMost) * bounded(CFG.Give * stretch / -sole.Y / rad(CFG.GiveMost), 1)) * way
 			to = ground - way * sole
 		end
-		RIG.hold(state, leg.names, 1, n - 1, n, to, way, 0, leg.knee, 0.95, 1)
+		RIG.hold(state, leg.names, 1, n - 1, n, to, way, 0, leg.knee, 0.985, 1)
 	end
 	if move and input.move == "Stamp" and f > move.hit[1] then
 		local ago = (f - move.hit[1]) / 60
@@ -276,14 +322,15 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 
 	-- the lances weave; before a strike one is drawn back like a snake, hangs dead still, and shoots out straight
 	local hood = RIG.carry(state, "Hood").Rotation
+	local fold = soft(state, "fold", math.max(math.min(1, over.Magnitude / 4), wary), CFG.Fold, dt) * (1 - tuck)
 	for k, l in state.lances do
 		local drawn, shot, x, strike = 0, 0, 0, nil :: Move?
 		if move and move.lances then
 			for _, one in move.lances do
 				if one.arm == k then
 					x, strike = f - one.at, move
-					drawn = MM.swell(f, 2, move.still[1], move.hit[1] + one.at + 22, move.hit[1] + one.at + 54)
-					shot = MM.between(x, move.still[2], move.hit[1]) * (1 - MM.between(x, move.hit[1] + 10, move.hit[1] + 40))
+					drawn = MM.swell(f, 2 + 0.3 * one.at, move.still[1], move.hit[1] + one.at + 12, move.hit[1] + one.at + 50)
+					shot = MM.between(x, move.still[2], move.hit[1]) * (1 - MM.between(x, move.hit[1] + 5, move.hit[1] + 42))
 				end
 			end
 		end
@@ -292,25 +339,31 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		local shape = DRAWN[l.low]
 		for i, name in l.names do
 			local late = (i - 1) / 6
-			local w = 2 * pi * calm / CFG.WeaveTime + l.seed * 1.7 - 2.6 * late
+			local w = 2 * pi * calm / CFG.WeaveTime + l.seed * pi / 2 - 2.6 * late -- a quarter apart, round and round: four that move like one
 			local much = CFG.Weave * (0.35 + late) * (1 - drawn) * (1 + 0.5 * wary)
-			local own = hood * CFrame.Angles(rad(much * sin(w) + 10 * walk * late), rad(much * 0.8 * cos(0.8 * w)), 0)
-			local way = own * l.ways[i]
+			local own = hood * CFrame.Angles(rad(much * sin(w)), rad(much * 0.9 * cos(w)), 0)
+			local round, out = swing(own * l.ways[i])
+			if l.low == 1 and round < -90 then round += 360 end -- the upper two always go over the top
+			if fold > 0.001 then
+				local drift = 0.5 * much
+				round += (FOLDED[l.low].round[i] + drift * sin(w) - round) * fold
+				out += ((FOLDED[l.low].out[i] + drift * cos(w)) * l.side - out) * fold
+			end
 			if drawn > 0 then -- by angles, not by the shortest turn: it always swings over the top, never flips
-				local drawnBy, shotBy = MM.smooth(math.clamp(drawn * 1.3 - 0.3 * late, 0, 1)), if strike then MM.between(x, strike.still[2] + 2 * late, strike.hit[1] - 2 + 2 * late) * (1 - MM.between(x, strike.hit[1] + 10 + 4 * late, strike.hit[1] + 40)) else 0
-				local round, out = swing(way)
+				local drawnBy, shotBy = MM.smooth(math.clamp(drawn * 1.3 - 0.3 * late, 0, 1)), if strike then MM.between(x, strike.still[2] + 2 * late, strike.hit[1] - 2 + 2 * late) * (1 - MM.between(x, strike.hit[1] + 5 + 5 * late, strike.hit[1] + 42)) else 0
 				local toRound, toOut = swing(heading(shape.up[i], shape.side[i] * l.side))
 				if toRound < -90 then toRound += 360 end
 				round, out = round + (toRound - round) * drawnBy, out + (toOut - out) * drawnBy
 				local aimRound, aimOut = swing(aim)
-				way = swingWay(round + (aimRound - round) * shotBy, out + (aimOut - out) * shotBy)
+				round, out = round + (aimRound - round) * shotBy, out + (aimOut - out) * shotBy
 			end
 			if tuck > 0 then
-				local round, out = swing(way)
+				if round > 90 then round -= 360 end -- and under itself
 				local by = MM.smooth(math.clamp(tuck * 1.1 - 0.1 * (1 - late), 0, 1))
-				way = swingWay(round + (TUCKED[l.low].round[i] - round) * by, out + (TUCKED[l.low].out[i] * l.side - out) * by + CFG.Tuck.Wide * l.side * 4 * by * (1 - by))
+				round += (TUCKED[l.low].round[i] - round) * by
+				out += (TUCKED[l.low].out[i] * l.side - out) * by + CFG.Tuck.Wide * l.side * 4 * by * (1 - by)
 			end
-			l.goes[i] = way
+			l.goes[i] = swingWay(round, out)
 		end
 		-- its claw stays over the ground: all of it lifts, the end more
 		for _ = 1, 2 do

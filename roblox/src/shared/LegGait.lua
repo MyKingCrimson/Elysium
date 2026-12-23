@@ -3,7 +3,7 @@
 -- Dependencies: MotionMath.
 -- Public: leg(names, side, fore, phase) -> leg; step(leg, to, long, high); tread(state, cfg, velocity, turn, lying, dt) -> side, fore, up.
 --
--- state: legs, stride, parts (name -> { pivot, centre }). cfg: Stride, Air, Pace, WalkHigh, StepHigh, Middle, Far (studs a foot may stay behind; none: as far as it goes); and for whoever lies in the way Beside, OverHigh, Careful.
+-- state: legs, stride, parts (name -> { pivot, centre }). cfg: Stride, Air, Pace, WalkHigh, StepHigh, Middle, Far (studs a foot may stay behind; none: as far as it goes), Frozen (no foot sets off), Settle (seconds a step takes when it stands); and for whoever lies in the way Beside, OverHigh, Careful.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 
 local LegGait = {}
@@ -62,7 +62,7 @@ function LegGait.tread(state: any, cfg: any, velocity: Vector3, turn: number, ly
 		if leg.since >= leg.long then
 			local phase = (state.stride + leg.phase) % 1
 			if phase >= cfg.Air then leg.stepped = false end
-			local left = cfg.Far and -flat(leg.at):Dot(velocity) / math.max(speed, 0.01) > cfg.Far -- as it sets off: left too far behind to wait for its turn
+			local left = cfg.Far and (-flat(leg.at):Dot(velocity) / math.max(speed, 0.01) > cfg.Far or flat(leg.at).Magnitude > 1.2 * cfg.Far) -- as it sets off: left too far behind to wait for its turn
 			if walking and (left or phase < cfg.Air and not leg.stepped) then
 				leg.stepped = true
 				local long = cfg.Air * pace
@@ -72,10 +72,10 @@ function LegGait.tread(state: any, cfg: any, velocity: Vector3, turn: number, ly
 					to, high = clear(cfg, state.parts[leg.names[4]].centre, leg.at, over * (0.5 * (1 - cfg.Air) * pace), over * long, high, lying)
 				end
 				LegGait.step(leg, to, long, high)
-			elseif not walking and not lifted and (leg.at - leg.spot).Magnitude > 0.25 then
+			elseif not walking and not cfg.Frozen and (left or not lifted) and (leg.at - leg.spot).Magnitude > 0.25 then
 				lifted = true
 				local to, high = clear(cfg, state.parts[leg.names[4]].centre, leg.at, leg.spot, Vector3.new(), cfg.StepHigh, lying)
-				if (leg.at - to).Magnitude > 0.25 then LegGait.step(leg, to, 0.8, high) end
+				if (leg.at - to).Magnitude > 0.25 then LegGait.step(leg, to, cfg.Settle or 0.8, high) end
 			end
 		end
 		if leg.since < leg.long then
