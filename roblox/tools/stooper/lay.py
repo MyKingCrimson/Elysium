@@ -24,20 +24,20 @@ CHANNELS = ["tilt", "twist", "pitch", "yaw", "Wx", "Wy", "Wz", "Nx", "Ny", "Nz",
 KNEEL = {.4: {}, 1.3: dict(RHx=30, RKx=-58, RAx=22, LHx=20, LKx=-38, LAx=16, Wx=-3, Nx=3), 2.1: dict(RHx=20, RKx=-104, RAx=-20, LHx=30, LKx=-88, LAx=-6, Wx=-5, Nx=5),
          2.8: dict(RHx=10, RKx=-100, RAx=-36, LHx=14, LKx=-104, LAx=-36, Wx=-4, Nx=4, REx=10, LEx=10),
          3.6: dict(RHx=12, RKx=-103, RAx=-36, LHx=16, LKx=-106, LAx=-36, Wx=-7, Nx=2, REx=12, LEx=12)}
-# seconds, then what changes; what is not named goes on to its next key
+# seconds, then what changes; what is not named goes on evenly to its next key (name it with 0 to hold it back)
 FALLS = {
     # onto its right side and on, till it lies on its back, one knee fallen a little outward
-    "Middle": {4.1: dict(tilt=5, Nx=-10, Nz=-8, Wz=-3), 4.42: dict(tilt=22, yaw=22, twist=3, Nz=-15, Wz=-6, RHx=22, LHx=30), 4.68: dict(tilt=54, twist=10, Nz=-12, RSx=25, LSx=12, LSz=10),
+    "Middle": {4.1: dict(tilt=5, Nx=-10, Nz=-8, Wz=-3), 4.42: dict(tilt=22, yaw=22, RSz=0, LSz=0, twist=3, Nz=-15, Wz=-6, RHx=22, LHx=30), 4.68: dict(tilt=54, twist=10, Nz=-12, RSx=25, LSx=12, LSz=10),
                4.9: dict(tilt=86, yaw=54, twist=24, Nz=-16, Wz=-7, RKx=-84, LKx=-90, Nx=-8), 5.2: dict(tilt=90, twist=52, Nz=-18, Wz=-4, RSx=30, RSz=30, LSx=22, LSz=8, RHx=20, LHx=34, RKx=-52, LKx=-74),
-               5.7: dict(tilt=90, twist=86, Nz=-4, Ny=16, Wz=0, Wx=0, Nx=0, RSx=5, RSz=42, LSx=12, LSz=-8, RHx=6, RKx=-12, LHx=24, LKx=-46, LHz=-16, RAx=-22, LAx=-20),
-               6.3: dict(tilt=90, yaw=58, twist=90, Nz=0, Ny=26, Nx=0, Wx=0, Wz=0, RSx=0, RSz=40, LSx=6, LSz=-16, REx=16, LEx=18, RHx=0, RHz=9, RKx=0, LHx=17, LHz=-24, LKx=-34, RAx=-30, LAx=-26)},
+               5.7: dict(tilt=90, twist=86, Nz=-4, Ny=4, Wz=0, Wx=0, Nx=0, RSx=5, RSz=42, LSx=12, LSz=-8, RHx=6, RKx=-12, LHx=24, LKx=-46, LHz=-16, RAx=-22, LAx=-20),
+               6.3: dict(tilt=90, yaw=58, twist=90, Nz=0, Ny=9, Nx=0, Wx=0, Wz=0, RSx=0, RSz=40, LSx=6, LSz=-16, REx=16, LEx=18, RHx=0, RHz=9, RKx=0, LHx=17, LHz=-24, LKx=-34, RAx=-30, LAx=-26)},
     # onto its left side, a little curled up
     "Right": {4.1: dict(tilt=-5, Nz=8, Nx=-14, Wx=-10), 4.5: dict(tilt=-24, yaw=4, Nz=16, Wz=6, RHx=26, LHx=32), 4.77: dict(tilt=-55, Nz=12, LSx=44, RSx=30, RSz=-10),
               5.0: dict(tilt=-87, yaw=10, Nz=18, Wz=6, LSx=72, RSx=46), 5.35: dict(tilt=-90, twist=-3, Nz=25, Wz=4, RHx=40, LHx=42, RKx=-88, LKx=-78),
               6.2: dict(tilt=-90, twist=0, yaw=10, Wx=-8, Wy=0, Wz=3, Nx=-14, Nz=25, Ny=0, LSx=84, LSz=0, LEx=24, RSx=52, RSz=-22, REx=30, RHx=50, LHx=38, RHz=0, LHz=0, RKx=-70, LKx=-58, RAx=-14, LAx=-14)},
     # to its right and onto its back, one arm beside its head, both knees fallen to the side
-    "Left": {4.0: dict(tilt=4, Nz=-10, Nx=-8, Wx=-3), 4.45: dict(tilt=20, yaw=5, Nz=-18, Wz=-8, LHx=34, RHx=22), 4.75: dict(tilt=50, Nz=-14, RSx=50, LSx=20),
-             5.0: dict(tilt=86, yaw=12, twist=8, Wy=6, Nz=-18, Wz=-8, RSx=80, LSx=24), 5.4: dict(tilt=90, twist=22, Wy=26, Nz=-14, Wz=-2, LHx=46, RHx=36, LKx=-88, RKx=-84),
+    "Left": {4.0: dict(tilt=4, Nz=-10, Nx=-8, Wx=-3), 4.45: dict(RSz=0, LSz=0, tilt=20, yaw=5, Nz=-18, Wz=-8, LHx=34, RHx=22), 4.75: dict(tilt=50, Nz=-14, RSx=50, LSx=20),
+             5.0: dict(RSz=0, LSz=0, tilt=86, yaw=12, twist=8, Wy=6, Nz=-18, Wz=-8, RSx=80, LSx=24), 5.4: dict(tilt=90, twist=22, Wy=26, Nz=-14, Wz=-2, LHx=46, RHx=36, LKx=-88, RKx=-84),
              5.95: dict(twist=56, Wy=30, Nz=-2), 6.3: dict(tilt=90, twist=62, yaw=12, Wx=4, Wy=28, Wz=-0, Nx=0, Nz=-0, Ny=16, RSx=150, RSz=20, REx=30, LSx=4, LSz=-28, LEx=20, LHx=38, RHx=30, LHz=16, RHz=20, LKx=-72, RKx=-66, LAx=-20, RAx=-20)},
 }
 SEATS = {"Middle": ((0, 0), 0), "Right": ((4.1, 3), 60), "Left": ((-3.8, 3.4), -62)}  # Stooper.json
@@ -91,7 +91,8 @@ def settle(p, who, before, free):
         ground = min(corners(b, k)[:, 1].min() for k in ("R", "W"))  # the trunk lies on the ground, or the knees hold it up
         knees = min(corners(b, k)[:, 1].min() for k in ("RK", "LK", "RH", "LH"))
         ground = min(ground, knees)
-        low = [max(0, ground - corners(b, k)[:, 1].min()) * 60 for k in ("N", "RS", "RE", "RW", "LS", "LE", "LW", "RA", "LA")]
+        low = [max(0, ground - corners(b, k)[:, 1].min() - (.12 if k == "N" else 0)) * 60  # a head is a little deeper than a chest: better a hair above the ground than the chin on the chest
+                for k in ("N", "RS", "RE", "RW", "LS", "LE", "LW", "RA", "LA")]
         trunk = min(corners(b, k)[:, 1].min() for k in ("R", "W")); tipped = np.clip((abs(p[0]) - 70) / 15, 0, 1)
         arms = [.25 * np.clip((abs(p[C['twist']]) - 50) / 20, 0, 1) * tipped * max(0, corners(b, k)[:, 1].min() - trunk) * 25 for k in ('RS', 'LS')]
         rest = [tipped * max(0, trunk - corners(b, k)[:, 1].min()) * 60 for k in ("RK", "LK", "RH", "LH")]
@@ -114,7 +115,7 @@ def make(who):
         free = t[i] > HELD; before = settle(P[i], who, before, free) if t[i] > .4 else P[i]; S.append(before)
     S = np.array(S); S[:at_(HELD)] = gaussian_filter1d(S, 1.5, axis=0, mode="nearest")[:at_(HELD)]; S = np.where((t[at] > HELD)[:, None], gaussian_filter1d(S, .8, axis=0, mode="nearest"), S)
     B = [body(p, who) for p in S]
-    lows = np.array([min(corners(b, k)[:, 1].min() for k in JOINTS) for b in B])
+    lows = np.array([min(corners(b, k)[:, 1].min() + (.12 * np.clip((abs(p[0]) - 60) / 30, 0, 1) if k == "N" else 0) for k in JOINTS) for p, b in zip(S, B)])  # the back of a lying head sinks in a little, so the chest does not float
     y = FLOOR - lows
     y = np.where(t[at] > HELD, gaussian_filter1d(maximum_filter1d(y, 3), .9, mode="nearest"), y)  # an elbow in the way must not make it hop
     # while it is held it goes down evenly, never under the floor and never up again on the way

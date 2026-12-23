@@ -84,6 +84,8 @@ local function run(seconds, input, title)
 			for _, key in ipairs(Body.ORDER) do b.joints[key].Transform = s[key] and ANIM.toJoint(b.joints[key], s[key]) or CFrame.identity end
 			local frame = b.joints.R.C0.Rotation
 			b.joints.R.Transform = frame:Inverse() * s.hips * frame
+			b.joints.W.Transform = b.joints.W.Transform * CFrame.new(b.joints.W.C0.Rotation:Inverse() * s.chest)
+			for _, key in ipairs({ "N", "RS", "LS" }) do b.joints[key].Transform = ANIM.offset(b.joints[key], s.chest * -1) * b.joints[key].Transform end
 			for key, y in pairs({ RS = s.shrugR, LS = s.shrugL }) do b.joints[key].Transform = ANIM.offset(b.joints[key], Vector3.new(0, y, 0)) * b.joints[key].Transform end
 			b:solve()
 			for _, key in ipairs(Body.ORDER) do put(b.parts[key].CFrame) end

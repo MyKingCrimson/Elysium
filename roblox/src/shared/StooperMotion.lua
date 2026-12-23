@@ -5,7 +5,8 @@
 --
 -- parts: name -> { parent, pivot, centre, hinge? }, in studs from the middle sleeper's HumanoidRootPart, at rest (= feeding).
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's Transform. sleepers: Middle, Right, Left -> R15 joint -> degrees; hips, a CFrame about
--- the hip joint in the axes of its root (R is not in it); shrugR and shrugL, studs a shoulder rises. state.pearl (0 to 1) at state.pearlAt is the light that runs up out of the sleeper;
+-- the hip joint in the axes of its root (R is not in it); shrugR and shrugL, studs a shoulder rises;
+-- chest, studs the chest alone comes out (its own axes; head and arms stay). state.pearl (0 to 1) at state.pearlAt is the light that runs up out of the sleeper;
 -- state.dark and state.fade: how far it is gone into the dark.
 -- What stays where it is, whatever the body does: feet on the floor, the head on the head it holds, a pad on the brow of each other one.
 -- Letting go is one line of time for each sleeper (CFG.Go), laid down first and only then left; backward, it takes the sleeper up again.
@@ -29,6 +30,7 @@ local StooperMotion = {}
 local CFG = {
 	Breath = 6.4, -- seconds a breath; slower than the Keeper, it is twice as tall
 	SleeperBreath = 4.6,
+	Chest = { Middle = Vector3.new(0, 0, -0.17), Right = Vector3.new(0.17, 0, 0), Left = Vector3.new(0, 0, -0.17) }, -- studs the chest of each comes up with a breath as it lies, in its own axes: to the front on their backs, to its upper side for the other
 	Meal = { 3.4, 5 }, -- seconds from one swallow to the next, never even
 	Second = 0.55, -- a smaller jerk straight after the first, this share of it
 	Again = 0.36, -- seconds between the two
@@ -394,7 +396,7 @@ local function dress(state: State, name: string, since: number, breath: number, 
 	local lazy = 1 - MM.between(free, go.Lower[1], go.Lower[2])
 	s.shrugR, s.shrugL = CFG.Shrug * j.shrug * right, CFG.Shrug * j.shrug * left
 	s.hips = CFrame.new(0, -0.03 * (1 - breath) * lazy - 0.5 * knee, 0) * CFrame.Angles(0, 0, rad(-tip))
-	s.W = { (if name == "Middle" then 2.2 else 1.3) * breath * (0.5 + 0.5 * lazy) + CFG.Arch * j.shrug * mid, CFG.Twist * j.twist * way * mid, tip }
+	s.W = { (if name == "Middle" then 2.2 else 1.3) * breath * lazy + CFG.Arch * j.shrug * mid, CFG.Twist * j.twist * way * mid, tip }
 	-- the heads stay under the folds and under the pads, whatever the chest does
 	s.N = { -s.W[1] * lazy - (CFG.Bow[name] or 0), -s.W[2], 0 }
 	s.RS = { 2 + 12 * j.arms * right, 0, 3 + 1.8 * breath * lazy + 46 * j.arms * right }
@@ -404,6 +406,7 @@ local function dress(state: State, name: string, since: number, breath: number, 
 	s.RH, s.LH = { h * r, 0, 2 + tip }, { h * l, 0, -2 + tip }
 	s.RK, s.LK = { k * r, 0, 0 }, { k * l, 0, 0 }
 	s.RA, s.LA = { a * r, 0, -2 }, { a * l, 0, 2 }
+	s.chest = Vector3.new()
 	if free <= 0 then return end
 	-- laid down: onto its knees while head or pad still carry it, then over onto the ground, asleep
 	local fall = FALLS[name]
@@ -416,6 +419,9 @@ local function dress(state: State, name: string, since: number, breath: number, 
 		local to = ADDS[i]
 		s[to[1]][to[2]] += p[i]
 	end
+	-- asleep, not dead: the chest lifts and sinks, clearly enough to be seen from above, while head and arms stay on the ground
+	local rise = (0.5 + 0.5 * breath) * MM.between(free, go.Lift[2], go.End)
+	s.chest = CFG.Chest[name] * rise
 	local at = along(fall.Hips, free, 0.001)
 	s.hips *= CFrame.new(at[1], at[2], at[3]) * lying
 end
