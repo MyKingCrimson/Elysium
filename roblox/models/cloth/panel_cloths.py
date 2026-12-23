@@ -304,7 +304,7 @@ class Sleeve:
 
 SLEEVES = {
     "ArmCloakMended": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="mended", dye="#4A4238", thread="#A8906A", folds=3, depth=0.13, wide=2.6), ragged=0.04),  # his Thane: more mending than cloak
-    "ArmCloakAsh": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=6, depth=0.15, wide=2.6), ragged=0.06),  # his Mourner: burnt linen
+    "ArmCloakAsh": Sleeve(Panel(0, 0, 1.34, 1.34, cols=7, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.10, wide=2.6), ragged=0.07),  # his Mourner: burnt linen
     "ArmCloakWing": Sleeve(Panel(0, 0, 1.40, 1.40, cols=7, look="wing", dye="#6E3E28", thread="#C99A66", wide=2.6), long=1.40, ribs=6),  # his Shed Scale: the skin of a wing over its long bones
 }
 ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, **{kind: "UpperTorso" for kind in CAPES}, **{kind: "UpperArm" for kind in SLEEVES}}
@@ -647,7 +647,9 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.maximum(ink * 0.92, 0.35 * np.clip((0.75 - foot) / 0.6, 0, 1) * soft)
         field = 1 + 0.06 * np.sin(x * 150) * (soft - 0.3)
         if p.wide and long < 2:  # short cloth over an arm: a turned hem still shows under the scorch
-            field = field * (1 - 0.35 * band(foot, 0.10, 0.012))
+            ink = np.clip((0.09 + 0.16 * soft - foot) / 0.05, 0, 1)
+            gap = np.abs(((x / wide + 0.5) * 9 + 0.5) % 1 - 0.5) * wide / 9  # studs from the nearest fold's valley
+            field = (1 - 0.45 * np.clip((0.016 - gap) / 0.010, 0, 1)) * (1 - 0.28 * np.clip(1 - gap / 0.09, 0, 1)) * (1 + 0.10 * np.clip(1 - np.abs(gap - 0.13) / 0.03, 0, 1)) * (1 - 0.4 * band(foot, 0.17, 0.012))
     elif p.look == "ruled":
         ink = np.maximum(band(edge, 0.035, 0.016), 0.7 * band(edge, 0.075, 0.005))
         row = foot / 0.085
@@ -981,7 +983,7 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         rows_ = np.minimum(np.abs(((x + y) / 0.30 + 0.5) % 1 - 0.5), np.abs(((x - y) / 0.30 + 0.5) % 1 - 0.5)) * 0.30
         field = field * (0.70 + 0.38 * np.clip(rows_ / 0.05, 0, 1) ** 0.6)
     if p.folds and p.wide:  # the valleys lie in shade
-        field = field * (1 - (0.55 if long < 2 else 0.34) * (1 - np.sin((x / wide + 0.5) * np.pi * p.folds) ** 2) ** 3 * np.clip(y / long * 2.2 - 0.1, 0, 1))
+        field = field * (1 - 0.34 * (1 - np.sin((x / wide + 0.5) * np.pi * p.folds) ** 2) ** 3 * np.clip(y / long * 2.2 - 0.1, 0, 1))
     if p.pleats:
         t = y / long
         gap = np.min([np.abs(wide / 2 - x * p.back - f * wide) for f in p.pleats], axis=0)  # studs from the nearest valley

@@ -478,7 +478,7 @@ def _paint(surf: Surf):
     t = cloud(2.3, surf.seed) * 0.6 + cloud(6.1, surf.seed + 1) * 0.4
     grain = (noise(ctx.x * 1.5, ctx.y * 46, 1.0, surf.seed + 2) - 0.5) * smooth(0.35, 0.95, run[-1] / max(run[-1].max(), 1e-6))  # brushed the long way, polished out where a dome closes
     scuff = cloud(21, surf.seed + 4)
-    rim = 1 - smooth(0.0, 0.03, ctx.e) if surf.rims else 0 * h
+    rim = 1 - smooth(0.0, 0.03, ctx.e) if surf.rims and not surf.inside else 0 * h  # the edge of a pelt is not rubbed bright
 
     colour, rough, metal = np.zeros(u.shape + (3,)), np.zeros_like(u), np.zeros_like(u)
     for mask, tone in [(np.ones_like(u), surf.tone)] + (surf.layers(ctx, h) if surf.layers else []):
