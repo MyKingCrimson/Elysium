@@ -41,7 +41,7 @@ def check(t) -> tuple:
     """(t, plates that meet, share of the hill's faces that fold over, parts that show outside the shell and by how much)."""
     pose = rest.shelling(t)
     now = {name: (rest.posed(v, w, pose), f, v) for name, (v, f, w) in _pieces().items()}
-    trees = {name: BVHTree.FromPolygons(v.tolist(), f) for name, (v, f, _) in now.items() if name.startswith("Plate")}
+    trees = {name: BVHTree.FromPolygons(v.tolist(), f) for name, (v, f, _) in now.items() if name.startswith(("Plate", "Pad") if t > .5 else "Plate")}  # the lids lie from then on
     boxes = {name: (now[name][0].min(0), now[name][0].max(0)) for name in trees}
     names, meet = list(trees), []
     for i, a in enumerate(names):

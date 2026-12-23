@@ -3,7 +3,7 @@
 Purpose: every surface is one function drawn twice, fine for the bake and coarse for the game, so both always match.
 Dependencies: bpy (Blender as a module), numpy, creature_kit.py, tiled_body.py, elder_walker.py (colours of the shell: it is the same creature).
 Public API: parts(), skeleton(), shelling(t), command line.
-Usage: python elder_rest.py <out-dir>   writes ElderRest_<Mesh>.fbx (HillLeft, HillRight, ShellLeft, ShellRight, Limbs, Glow), ElderRest.json and the texture sheets
+Usage: python elder_rest.py <out-dir>   writes ElderRest_<Mesh>.fbx (HillLeft, HillRight, ShellLeft, ShellRight, Limbs), ElderRest.json and the texture sheets, with ElderRest_Limbs_Emissive.png: the glow in the skin of the feelers
 Rest pose: open and listening. shelling(0 .. 1) = where every bone goes while it closes; the JSON holds it in eleven steps.
 Building axes: X left, Y back, Z up, the floor at Z = 0. The JSON uses Roblox axes, measured from ROOT: building (x, y, z) is (-x, z, y) there.
 Left and Right are the creature's own. The shell is a dome of rings round the Y axis. Every plate is a piece of one ring and only turns about that axis,
@@ -195,12 +195,12 @@ def weigh_hill(v):
 
 
 # ---- the shell: nine rings, each side of a ring in four plates that slide out from under one another
-RINGS, PLATES, DOME_WIDE, DOME_LONG = 9, 4, 27.0, 28.4
-OVER = 1.44  # a ring is this much longer than its share, so it covers the start of the next
-ARC, STEP, FIRST = 25.0, 22.0, -2.5  # degrees: length of a plate, from one to the next when shut, where the lowest begins
-FOLDED, FOLD_STEP = -13.0, 1.6  # degrees: where the plates begin when folded away, partly in the ground
+RINGS, PLATES, DOME_WIDE, DOME_LONG = 6, 3, 27.0, 28.4
+OVER = 1.36  # a ring is this much longer than its share, so it covers the start of the next
+ARC, STEP, FIRST = 33.0, 29.0, -2.5  # degrees: length of a plate, from one to the next when shut, where the lowest begins
+FOLDED, FOLD_STEP = -23.5, 3.4  # degrees: where the plates begin when folded away, partly in the ground; each looks out over the one before it
 APART = 9.0  # studs each half stands aside when open
-UNDER, THICK, STAND = .60, .48, 3.0  # studs: a plate lies this far under the one below it; its thickness; how high a ring stands over the next
+UNDER, THICK, STAND = .95, .80, 3.4  # studs: a plate lies this far under the one below it; its thickness; how high a ring stands over the next
 
 
 def dome(y):
@@ -220,16 +220,17 @@ def _ring_line(j, u):
     return y, dome(y) + (stand + .30 * groove * smooth_step(0, .08, u) * smooth_step(.86, .78, u)) * small, small, groove
 
 
-def folded(k):
-    return FOLDED + FOLD_STEP * k
+def folded(k, j=0, side=1):
+    """Uneven steps: no two plates end at the same height."""
+    return FOLDED + FOLD_STEP * k + 1.1 * math.sin(2.3 * j + 1.7 * k + side)
 
 
 def shut(k):
     return FIRST + STEP * k
 
 
-PLATE_US = np.array((0, .13, .26, .40, .55, .70, .78, .86, 1))  # the game mesh; the sculpted one breaks off along the same lines, so its rim is painted where the game's rim is
-PLATE_TS = np.array((0, .05, .17, .29, .41, .53, .65, .77, .88, .96, 1))
+PLATE_US = np.array((0, .045, .13, .26, .40, .55, .70, .78, .86, .955, 1))  # the game mesh; the sculpted one breaks off along the same lines, so its rim is painted where the game's rim is
+PLATE_TS = np.array((0, .05, .18, .31, .44, .57, .70, .82, .90, .945, .98, 1))
 
 
 def _chipped(x, at, scale, shift, seed):
@@ -241,10 +242,11 @@ def plate(side, j, k, u, t, inner):
     u, t = np.broadcast_arrays(np.asarray(u, float), np.asarray(t, float))
     u = u - (.11 * (1 - _chipped(t, PLATE_TS, .8, .23 * k, 3 * j + side)) * smooth_step(.85, 1, u) if j < RINGS - 2 else 0)  # its free edge is broken off unevenly; what is left still lies on the same ring
     y, r, small, groove = _ring_line(j, u)
-    rag = 2.6 * (1 - _chipped(u, PLATE_US, .9, 0, 2 * j + 1))  # degrees its high edge is uneven
+    rag = 3.0 * (1 - _chipped(u, PLATE_US, .9, 0, 2 * j + 1))  # degrees its high edge is uneven
     rag = rag * (.35 if k == PLATES - 1 else 1)  # the highest ones meet under the ridge
-    an = np.radians(folded(k) + ARC * t - np.maximum(0, rag) * t ** 3 - 2.2 * (1 - (4 * u * (1 - u)) ** .25) * t ** 6)
-    r = r - (UNDER * k + (THICK * np.clip(np.sin(np.pi * t) * 3, 0, 1) ** .6 if inner else 0)) * small
+    an = np.radians(folded(k, j, side) + ARC * t - np.maximum(0, rag) * t ** 3 - 2.2 * (1 - (4 * u * (1 - u)) ** .25) * t ** 6)
+    round_ = np.where(t < .5, np.clip(np.sin(np.pi * np.minimum(t, .5)) * 3, 0, 1) ** .6, np.sqrt(np.maximum(0, 1 - (np.maximum(0, t - .92) / .08) ** 2)))  # the high edge is as thick as the plate and rounded
+    r = r - (UNDER * k + THICK * (.5 + .5 * round_ if inner else .5 - .5 * round_)) * small
     p = np.stack([side * (r * np.cos(an) + APART), y, r * np.sin(an)], -1)
     return p, (.30 + .35 * groove + .1 * np.sin(6 * t + j) if inner else .08 + .56 * groove * (.45 + .55 * u) + .10 * t)
 
@@ -263,7 +265,7 @@ def draw_plate(m, fine, side, j, k):
     for a, b, d in ((top[:, -1], low[:, 0], 1), (low[:, -1], top[:, 0], -1)):
         way = np.array((0, d, 0)) * (np.linalg.norm(a - b, axis=1) / 2)[:, None]
         lips.append(np.stack([(a + b) / 2 + (a - b) / 2 * math.cos(w) + way * math.sin(w) for w in (np.linspace(0, np.pi, 9)[1:-1] if fine else (np.pi / 2,))], 1))
-    tone = _tone(.25 + .4 * abs(j - 3) / 5)
+    tone = _tone(.25 + .4 * abs(j - 2) / 4)
     outside = tone(top.reshape(-1, 3), g1.ravel()).reshape(top.shape)
     edge = smooth_step(.955, .99, us)[None, :, None] * .7 + smooth_step(.95, .99, ts)[:, None, None] * .45  # the pale rim of a growing shell
     outside = outside * (1 - np.clip(edge, 0, .8)) + mix(PEARL, .5) * np.clip(edge, 0, .8)
@@ -337,56 +339,51 @@ def feeler(k):
     return joints, limb.knuckles(joints[1:4], (.42, .40, .38))
 
 
+PAD_HIGH, PAD_THICK = 1.3, 1.05
+
+
 def draw_pad(m, fine, k):
-    """A flat cushion that is one with the end of its feeler: the skin flares out from it and lies against the ceiling."""
-    *_, r = FEELERS[k]
+    """A thick, slightly domed plate that is one with the end of its feeler. Its ribs grow from its back (+Y) to a broken edge in front, like a plate of the shell: it holds on to the ceiling, and lies as a lid on the folded body."""
     end = feeler(k)[0][-1]
     seed = np.random.RandomState(k + 40).rand(3) * 6.28
-    wide = 4.4 * r
-    # (share of the way out, studs under the ceiling): up the neck, along the underside, round the rim, back over the top
-    line = [(.17, 3.2), (.18, 2.5), (.22, 1.8), (.32, 1.15), (.50, .72), (.72, .50), (.90, .40), (.985, .28), (1.0, .12), (.96, 0), (.5, 0), (.04, 0)]
-    line = smooth_path(line, 14 if fine else 1)
-    rows, cols = len(line), 150 if fine else 22
+    wide = 5.6
+    # (share of the way out, studs under its own top): up the neck, along the underside, round the rim, back over the top
+    line = [(.15, 3.3), (.17, 2.6), (.24, 1.9), (.45, PAD_THICK + .1), (.75, PAD_THICK), (.93, PAD_THICK * .92), (.99, PAD_THICK * .6), (1.0, PAD_THICK * .3), (.965, .05), (.88, 0), (.72, 0), (.55, 0), (.38, 0), (.20, 0)]
+    line = smooth_path(line, 12 if fine else 1)
+    rows, cols = len(line), 170 if fine else 26
+    tone = _tone(.30)
+
+    def top_of(x, y):
+        """Studs under the ceiling, and how deep in a groove, at shares x, y of the way out."""
+        far = np.hypot(x * .85, y - 1.05) / 2.05  # 0 at its back edge to 1 at the front edge
+        rib = abs(math.sin(math.pi * (far * 5 + .10 * math.sin(4 * x + seed[2])))) ** .6
+        return PAD_HIGH * min(1.0, x * x + y * y) ** 1.2 - .16 * rib, rib
 
     def at(i, j):
         a, h = line[i]
-        an = 2 * math.pi * j / cols
-        uneven = (1 + (.10 * math.sin(3 * an + seed[0]) + .05 * math.sin(7 * an + seed[1])) * float(smooth_step(.3, .9, a)))
-        under = i < rows * .7
-        ring = abs(math.sin(a * 13 + .5 * math.sin(3 * an + seed[2])))
-        h = h + (.07 * ring + .10 * math.sin(11 * an + 3 * a) * a * (1 - a)) * float(smooth_step(.25, .45, a)) if under and h > .3 else h
-        p = np.array((end[0] + wide * a * uneven * math.cos(an), end[1] + wide * a * uneven * math.sin(an), CEILING - max(h, 0)))
-        crease = abs(math.sin(5.5 * an + 2 * math.sin(4 * a + seed[2]))) ** .7  # the side that lay against the rock is creased from the middle outwards
-        return p, mix(ARM, .28 + (.42 * ring if under else .30 * crease * a) + .1 * clouds(p, 1.2, 6)), ROUGH["flesh"]
-    f = m.grid(rows, cols, at, (0, 0, wide * 1.3, wide * 2.6), closed=True)
-    m.fan([f(rows - 1, j) for j in range(cols)], np.array((end[0], end[1], CEILING)), mix(ARM, .4), ROUGH["flesh"], (60, 0, .3))
-    m.fan([f(0, j) for j in range(cols)][::-1], np.array((end[0], end[1], CEILING - 3.2)), mix(ARM, .4), ROUGH["flesh"], (120, 0, .3))
+        an = 2 * math.pi * round(j) / cols
+        front = float(smooth_step(.2, -.6, math.sin(an)))  # 1 at the free edge
+        chip = float(np.interp(an, _PAD_TURNS, np.clip(broken(_PAD_TURNS * .35, 3), 0, 1), period=2 * math.pi))
+        size = a * (1 - (.05 + .13 * front) * (1 - chip) * float(smooth_step(.45, 1, a)))
+        x, y = size * math.cos(an), size * math.sin(an) * 1.12
+        sunk, rib = top_of(x, y)
+        under = i < rows * .45
+        p = np.array((end[0] + wide * x, end[1] + wide * y, CEILING - max(0.0, sunk + (h if a > .3 else h * 1.0))))
+        if under:
+            ring = abs(math.sin(a * 13 + .5 * math.sin(3 * an + seed[2])))
+            return p, mix(ARM, .28 + .42 * ring + .1 * clouds(p, 1.2, 6)), ROUGH["flesh"]
+        shade = tone(p[None] * 1.0, np.array([.10 + .60 * rib]))[0]
+        pale = float(smooth_step(.93, 1.0, a)) * .55
+        return p, np.asarray(shade) * (1 - pale) + np.asarray(mix(PEARL, .5)) * pale, ROUGH["shell"]
+    f = m.grid(rows, cols, at, (0, 0, wide * 1.6, wide * 2.6), closed=True)
+    m.fan([f(rows - 1, j) for j in range(cols)], np.array((end[0], end[1], CEILING - max(0.0, top_of(0, 0)[0]))), tone(end[None], np.array([.4]))[0], ROUGH["shell"], (60, 0, .3))
+    m.fan([f(0, j) for j in range(cols)][::-1], np.array((end[0], end[1], CEILING - 3.4)), mix(ARM, .4), ROUGH["flesh"], (120, 0, .3))
 
 
-def glow_mesh() -> tuple:
-    """(Mesh, weights): a soft lump of light inside each feeler, a little thicker than it. It travels up to the pad and goes out before the shell closes; the game draws it as light, so it needs no texture."""
-    m, w, rows, cols = Mesh(), {}, 9, 12
-    count = 0
-    for k in range(len(FEELERS)):
-        limb = feeler(k)[1]
-        for i in range(rows):
-            for j in range(cols):
-                q = -1 + 2 * i / (rows - 1)
-                middle, r, d, a = limb._at(PULSE_AT + q * 2.6 / limb.length)
-                an = 2 * math.pi * j / cols
-                out = (a * math.cos(an) + np.cross(d, a) * math.sin(an)) * r * (.72 + .40 * (1 - q * q))
-                m.v.append(tuple(middle + out)), m.c.append((.8, .9, .84)), m.r.append(.4)
-        for i in range(rows - 1):
-            for j in range(cols):
-                a, b = count + i * cols + j, count + i * cols + (j + 1) % cols
-                m.f.append((a, b, b + cols, a + cols)), m.uv.append([(j, i), (j + 1, i), (j + 1, i + 1), (j, i + 1)])
-        count = len(m.v)
-        w[f"Pulse{k + 1}"] = (k, count)
-    begin = [0, *(e for _, e in w.values())]
-    return m, {name: ((np.arange(count) >= begin[k]) & (np.arange(count) < end)).astype(float) for name, (k, end) in w.items()}
+_PAD_TURNS = np.linspace(0, 2 * math.pi, 26, endpoint=False)  # the corners of the game mesh: the sculpted pad breaks off between the same ones
 
 
-PULSE_AT = .40  # share of a feeler
+GLOW_AT, GLOW_LONG = .42, .17  # share of a feeler: where its skin glows brightest, and how far it takes to fade
 
 
 # ---- the skeleton
@@ -409,7 +406,6 @@ def skeleton() -> dict:
         for i in range(FEELER_BONES):
             bones[f"Feeler{k + 1}{'ABCDE'[i]}"] = joints[i], f"Feeler{k + 1}{'ABCDE'[i - 1]}" if i else f"Foot{k + 1}"
         bones[f"Pad{k + 1}"] = joints[-1], f"Feeler{k + 1}E"
-        bones[f"Pulse{k + 1}"] = limb.axis(PULSE_AT)[0], "Root"
     for k in range(RIDGE_BONES):
         bones[f"Ridge{k + 1}"] = ridge_place(k), "Root"
     for s, side in ((1, "Left"), (-1, "Right")):
@@ -438,7 +434,18 @@ def _turn_between(a, b):
     return _turn(axis, math.atan2(np.linalg.norm(axis), a @ b))
 
 
-DRAWN_WIDE, DRAWN_LONG, DRAWN_UP = .56, .62, -2.0
+DRAWN_WIDE, DRAWN_LONG, DRAWN_UP = .56, .62, -4.0
+FEET_SINK = 1.6  # studs: the skin that was drawn up round a feeler goes down when it is gone
+LID_PLACES = {5: (-1, 0), 1: (1, 0), 0: (-1, 1), 3: (1, 1), 2: (-1, 2), 4: (1, 2)}  # feeler: (side, row from the front)
+LID_ACROSS, LID_ROWS = 5.9, ((-9.4, 17.6, 11, 0), (-.8, 20.3, 0, 0), (7.8, 17.6, 11, 180))  # studs from the middle; for each row (y, height, slope outward, turn: the row behind looks back)
+
+
+def _lid(k):
+    """(place, turn): the middle pair lies on top; the pairs before and behind it slip under its edges and slope down with the body, free edges outward."""
+    side, row = LID_PLACES[k]
+    y, high, slope, turn = LID_ROWS[row]
+    return np.array((side * LID_ACROSS, y, high)), math.radians(slope), math.radians(15 * side), math.radians(turn)
+
 
 
 def _drawn_in(p, q):
@@ -467,12 +474,12 @@ def shelling(t) -> dict:
     out = {"Root": (np.eye(3), rest["Root"]), "Hill": (np.eye(3), rest["Hill"] + np.array((0, 0, DRAWN_UP * q["draw_in"])))}
     for name, p in rest.items():
         if name.startswith(("Rim", "Body", "Foot")):
-            out[name] = np.eye(3), _drawn_in(p, q["draw_in"])
+            out[name] = np.eye(3), _drawn_in(p, q["draw_in"]) - np.array((0, 0, FEET_SINK * q["feelers"] * name.startswith("Foot")))
     for k in range(len(FEELERS)):
         joints, _ = feeler(k)
         line, foot_at = _way_in(k)
         move = out[f"Foot{k + 1}"][1] - rest[f"Foot{k + 1}"]
-        pulled = q["feelers"] * (foot_at - 2.0)
+        pulled = q["feelers"] * (foot_at + 1.0)
         at = lambda s: np.array([np.interp(s * 2, np.arange(len(line)), line[:, c]) for c in range(3)]) + move * np.clip(s / foot_at, 0, 1)  # noqa: E731
         run = [0.0]
         for a, b in zip(joints[::-1][:-1], joints[::-1][1:]):
@@ -481,18 +488,18 @@ def shelling(t) -> dict:
         now = [at(s + pulled) for s in run]
         for i in range(FEELER_BONES):
             out[f"Feeler{k + 1}{'ABCDE'[i]}"] = _turn_between(joints[i + 1] - joints[i], now[i + 1] - now[i]), now[i]
-        lid = joints[0] + np.array((0, 0, 3.0)) + move
-        share = float(smooth_step(.75, 1, q["feelers"]))
-        out[f"Pad{k + 1}"] = _turn_between((0, 0, 1), np.array((lid[0] * share, lid[1] * share, 26.0))), now[-1] * (1 - share) + lid * share  # it ends as a lid on its own foot
-        out[f"Pulse{k + 1}"] = np.eye(3), rest[f"Pulse{k + 1}"] * (1 - q["feelers"]) + (joints[0] - np.array((0, 0, 6.0))) * q["feelers"]
+        lid, slope, roll, turn = _lid(k)
+        share = float(smooth_step(.55, 1, q["feelers"]))
+        about = _turn((0, 0, 1), turn * share)
+        out[f"Pad{k + 1}"] = _turn((0, 1, 0), roll * share) @ about @ _turn((1, 0, 0), slope * share), now[-1] * (1 - share) + lid * share  # it ends as one of six lids
     for s, side in ((1, "Left"), (-1, "Right")):
         middle = np.array((s * APART * (1 - q["together"]), 0, 0))
         out[f"Shell{side}"] = np.eye(3), middle
         for j in range(RINGS):
             for k in range(PLATES):
                 name = plate_name(s, j, k)
-                late = float(smooth_step(0, 1, np.clip(q["slide"] * 1.25 - .25 * abs(j - 4) / 4, 0, 1)))  # the middle rings lead
-                up = math.radians((shut(k) - folded(k)) * late)
+                late = float(smooth_step(0, 1, np.clip(q["slide"] * 1.25 - .25 * abs(j - 2.5) / 2.5, 0, 1)))  # the middle rings lead
+                up = math.radians((shut(k) - folded(k, j, s)) * late)
                 out[name] = _turn((0, -s, 0), up), middle + np.array((0, rest[name][1], 0))
     over = _ridge_when_shut()
     share = [(k + .5) / RIDGE_BONES for k in range(RIDGE_BONES)]
@@ -587,8 +594,56 @@ def build(folder: Path) -> dict:
     more = {"rootAboveGround": float(ROOT[2]), "ceilingAboveGround": CEILING,
             "aboutShelling": "eleven even steps from open to shut: each bone's CFrame measured from the root, not from its parent. Between two steps turn the plates about their own joint, never in a straight line.",
             "shelling": {name: [_as_cframe(*step[name]) for step in steps] for name in steps[0] if name != "Root"},
-            "aboutGlow": "the mesh Glow is a lump of light in each feeler (Neon, half see-through); PulseN slides up the feeler to its pad, one after the other. Dark before the shell closes"}
-    return build_skinned(folder, NAME, parts(), skeleton(), ROOT, MAP_SIZE, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n), more, None, LIGHTER, ("HillLeft", "HillRight"), {"Glow": glow_mesh()})
+            "glowAt": [np.round(np.array((-1, 1, 1)) * (feeler(k)[1].axis(GLOW_AT)[0] - ROOT)[[0, 2, 1]], 3).tolist() for k in range(len(FEELERS))],
+            "aboutGlow": "the skin of the feelers glows by itself: ElderRest_Limbs_Emissive.png is the EmissiveMaskContent of the Limbs' SurfaceAppearance; let EmissiveStrength breathe slowly, and to 0 before the shell closes. glowAt = where each feeler is brightest, for a small light without shadows"}
+    made = build_skinned(folder, NAME, parts(), skeleton(), ROOT, MAP_SIZE, lambda n: pick(CAGE, CAGE_REST, n), lambda n: pick(SHARP, SHARP_REST, n), more, None, LIGHTER, ("HillLeft", "HillRight"))
+    glow_mask(folder)
+    return made
+
+
+def glow_mask(folder: Path):
+    """The glow of the feelers on the sheet of the Limbs: brightest in the middle, gone at both ends without an edge, a little darker in the creases, as if the light lay under the skin."""
+    import bpy
+
+    size = MAP_SIZE["Limbs"]
+    ob = bpy.data.objects[f"{NAME}_Limbs"]
+    names = {g.index: g.name for g in ob.vertex_groups}
+    points = np.array([v.co for v in ob.data.vertices]) + ROOT
+    of = [max(v.groups, key=lambda g: g.weight).group for v in ob.data.vertices]
+    share = np.full(len(points), np.nan)
+    for k in range(len(FEELERS)):
+        own = [i for i, g in enumerate(of) if names[g].startswith(f"Feeler{k + 1}")]
+        share[own] = _nearest(feeler(k)[1], 900)(points[own])
+    uv = ob.data.uv_layers[0].data
+    glow = np.zeros((size, size))
+    ob.data.calc_loop_triangles()
+    for tri in ob.data.loop_triangles:
+        q = share[list(tri.vertices)]
+        if np.isnan(q).any() or abs(q - GLOW_AT).min() > 2 * GLOW_LONG:
+            continue
+        a, b, c = (np.array(uv[i].uv) * size - .5 for i in tri.loops)
+        lo, hi = np.floor(np.min((a, b, c), 0)).astype(int) - 2, np.ceil(np.max((a, b, c), 0)).astype(int) + 3
+        x, y = np.meshgrid(np.arange(max(lo[0], 0), min(hi[0], size)), np.arange(max(lo[1], 0), min(hi[1], size)))
+        area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0])
+        if abs(area) < 1e-9 or not x.size:
+            continue
+        wb = ((x - a[0]) * (c[1] - a[1]) - (y - a[1]) * (c[0] - a[0])) / area
+        wc = ((b[0] - a[0]) * (y - a[1]) - (b[1] - a[1]) * (x - a[0])) / area
+        reach = 2.0 / math.sqrt(abs(area))  # two pixels over the edge, so no seam shows
+        inside = (wb > -reach) & (wc > -reach) & (wb + wc < 1 + reach)
+        along = (q[0] + wb * (q[1] - q[0]) + wc * (q[2] - q[0]) - GLOW_AT) / GLOW_LONG
+        light = np.where(np.abs(along) < 1, np.cos(np.clip(along, -1, 1) * np.pi / 2) ** 2, 0)
+        cell = glow[y, x]
+        glow[y, x] = np.where(inside, np.maximum(cell, light), cell)
+    colour = bpy.data.images.load(str(folder / f"{NAME}_Limbs_Color.png"))
+    skin = np.array(colour.pixels[:]).reshape(size, size, -1)[..., :3].mean(-1)
+    lit = skin[glow > .3]
+    glow *= np.clip((skin - np.percentile(lit, 2)) / (np.percentile(lit, 90) - np.percentile(lit, 2)), 0, 1) * .55 + .45
+    image = bpy.data.images.new("glow", size, size)
+    image.colorspace_settings.name = "Non-Color"
+    image.pixels = np.dstack([glow, glow, glow, np.ones_like(glow)]).ravel().tolist()
+    image.filepath_raw, image.file_format = str(folder / f"{NAME}_Limbs_Emissive.png"), "PNG"
+    image.save()
 
 
 if __name__ == "__main__":

@@ -193,7 +193,10 @@ def broken(t, seed):
 def bow(side, along, round_, inner):
     """A half at along (0 = the rim in front, 1 = at the body) and round_ (0 = the split above, 1 = the split below). Arrays in, points and shade out."""
     a, t = np.broadcast_arrays(np.asarray(along, float), np.asarray(round_, float))
-    edge = np.clip(np.sin(np.pi * np.clip(t, 0, 1)) * 7, 0, 1) ** .6  # as thick as a crab's shell right up to the split
+    split = np.minimum(t, 1 - t) + .035 * np.sin(31 * a + 4 * t + side)
+    edge = np.clip(np.sin(np.pi * np.clip(t, 0, 1)) * 7, 0, 1) ** .6 * (.10 + .90 * smooth_step(-.01, .30, split))  # as thick as a crab's shell; it runs out thinner towards the splits
+    front = (1 - a) ** 3
+    a = a + (.42 * np.maximum(0, 1 - t / .26) ** 1.4 + .24 * np.maximum(0, (t - .80) / .20) ** 1.4) * (.80 + .20 * np.sin(45 * t + side)) * front  # its two front corners are broken away
     a = a + .115 * (1 - np.clip(broken(t, 2 + side), 0, 1)) * (1 - a) ** 3  # the rim in front and both splits are broken off unevenly
     t = .055 * (1 - broken(a, 5 + side)) * (1 - t) ** 6 + t - .05 * (1 - broken(a, 8 + side)) * t ** 6
     wave = .035 * np.sin(4 * t + 1 + side) + .02 * np.sin(11 * t + 2 * side)
@@ -209,7 +212,7 @@ def bow(side, along, round_, inner):
     wide, tall = 7.1 - 1.6 * back, 6.3 - 1.0 * back
     y = -20.4 + 3.2 * (2 * t - .75) ** 2 * (1 - .8 * back) + BOW_LONG * a * (1 - .30 * a * np.abs(2 * t - 1) ** 2.2) + .5 * a * np.sin(7 * t + 2 * side)
     out_x, out_z = np.sin(an), np.cos(an)
-    lift = (.80 * lip * (1 + .25 * np.sin(5 * t + 3 * np.floor(q))) + .07 * ring * (1 - lip)) * taper if not inner else -(BOW_THICK * (1 + .5 * smooth_step(.16, .03, a)) + .55 * rib + .09 * fine) * edge
+    lift = (.80 * lip * (1 + .25 * np.sin(5 * t + 3 * np.floor(q))) + .07 * ring * (1 - lip)) * taper if not inner else -(BOW_THICK * (1 + .5 * smooth_step(.16, .03, a)) * (1 + .20 * np.sin(13 * t + 2 * side) + .10 * np.sin(29 * t)) + .55 * rib + .09 * fine) * edge
     points = np.stack([side * out_x * (wide + lift) - 4.3 * back, y, 14.4 + .8 * back + out_z * (tall + lift)], -1)
     return points, (.12 + .55 * rib + .16 * fine + .10 * np.sin(9 * t + 3 * a) if inner else .10 + .62 * ring * (.4 + .6 * f))
 
