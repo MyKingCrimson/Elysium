@@ -17,7 +17,7 @@ end
 local folder = RS:FindFirstChild("ClothMeshes") or Instance.new("Folder")
 folder.Name = "ClothMeshes"
 folder.Parent = RS
-for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLace", "ArmingSkirtLong", "ArmingSkirtPleat", "ArmingSkirtStep", "ArmingSkirtVine", "BackTabard", "Cape", "CoatSkirt", "FinTrain", "FoldedCape", "FoldedTabard", "GownSkirt", "LadyGown", "Pennant", "SaddleDrape", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "SweptSkirt", "Tabard", "TornCape" }) do
+for _, name in ipairs({ "ArmCloak", "ArmCloakGilt", "ArmCloakTorn", "ArmingSkirt", "ArmingSkirtCoins", "ArmingSkirtLace", "ArmingSkirtLong", "ArmingSkirtPleat", "ArmingSkirtStep", "ArmingSkirtVine", "BackTabard", "Cape", "CaravanTunic", "CoatSkirt", "CourtTails", "DuellistCoat", "FinTrain", "FoldedCape", "FoldedTabard", "GlassWrap", "GownSkirt", "LadyGown", "LeafPetals", "NightCoat", "Pennant", "SaddleDrape", "ScarfCape", "SentinelCoat", "SmithApron", "SplitSkirt", "SplitSkirtKnee", "SplitSkirtLong", "SweptSkirt", "Tabard", "TemplePleats", "TornCape" }) do
 	local found
 	for _, d in ipairs(workspace:GetDescendants()) do
 		if d:IsA("MeshPart") and d.Name == name and d:FindFirstChildWhichIsA("Bone", true) then found = d break end
@@ -117,6 +117,38 @@ local ClothData = {
 		LadyGown = { Mesh = "LadyGown", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		-- The ladies' own hems (petal_cloths.py, panel_cloths.py), one per metal, worn untinted. The first group is open in front and parts for a knee;
+		-- the temple pleats and the glass wrap lie across the front as one piece, so they do not part.
+		LeafPetals = { Mesh = "LeafPetals", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		CaravanTunic = { Mesh = "CaravanTunic", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		SmithApron = { Mesh = "SmithApron", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		SentinelCoat = { Mesh = "SentinelCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		DuellistCoat = { Mesh = "DuellistCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		NightCoat = { Mesh = "NightCoat", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		CourtTails = { Mesh = "CourtTails", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		TemplePleats = { Mesh = "TemplePleats", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		GlassWrap = { Mesh = "GlassWrap", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
+			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
+		-- Copper's scarf: one tail down the back from the left shoulder.
+		ScarfCape = { Mesh = "ScarfCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CaravanTunic",
+			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Skirts short in front and long behind, open over the shins.
 		GownSkirt = { Mesh = "GownSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
@@ -235,36 +267,46 @@ return ClothData
 script("ModuleScript", RS, "ClothShapeData", [==[--!strict
 -- ClothShapeData: where each cloth's pinned edge sits on its body part. GENERATED by roblox/models/cloth/cloth_meshes.py.
 -- Dependencies: none. Read by ClothWear to place a mesh whatever axes the importer gave it.
--- Public API: [kind] = { PinMid = middle of the pinned edge, Across = unit vector from its first to its last column } in the body part's space, in studs for a Human; Width and Length of the cloth at scale 1.
+-- Public API: [kind] = { PinMid = middle between the first pinned point and the farthest one (column Far), Across = unit vector to that one, Up = from the first column's second point to its pin } in the body part's space, in studs for a Human; Width and Length of the cloth at scale 1.
 
 return {
-	Cape = { PinMid = Vector3.new(0.0000, 0.7000, 0.6000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.680, Length = 3.372 },
-	FoldedCape = { PinMid = Vector3.new(0.0000, 0.7000, 0.5750), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.320, Length = 3.051 },
-	CoatSkirt = { PinMid = Vector3.new(0.0000, 0.0500, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 9, Rows = 5, Width = 1.046, Length = 2.257 },
-	Tabard = { PinMid = Vector3.new(0.0000, 0.1200, -0.5600), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
-	BackTabard = { PinMid = Vector3.new(0.0000, 0.1200, 0.5600), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
-	SaddleDrape = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 4, Rows = 4, Width = 1.800, Length = 1.502 },
-	Pennant = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.700, Length = 2.200 },
-	SplitSkirtKnee = { PinMid = Vector3.new(0.0000, 0.1300, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.046, Length = 1.619 },
-	SplitSkirt = { PinMid = Vector3.new(0.0000, 0.1300, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 1.046, Length = 2.347 },
-	SplitSkirtLong = { PinMid = Vector3.new(0.0000, 0.1300, -0.5941), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 6, Width = 1.046, Length = 2.802 },
-	FoldedTabard = { PinMid = Vector3.new(0.0000, 0.0500, -0.7100), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 3, Rows = 5, Width = 0.800, Length = 1.249 },
-	ArmingSkirt = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
-	ArmingSkirtVine = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
-	ArmingSkirtStep = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
-	ArmingSkirtLace = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
-	ArmingSkirtPleat = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
-	ArmingSkirtLong = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 1.615, Length = 2.323 },
-	ArmCloak = { PinMid = Vector3.new(0.3652, 0.3400, -0.0102), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 0.935, Length = 1.105 },
-	ArmCloakTorn = { PinMid = Vector3.new(0.3652, 0.3400, -0.0102), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 0.935, Length = 1.105 },
-	ArmCloakGilt = { PinMid = Vector3.new(0.3652, 0.3400, -0.0102), Across = Vector3.new(0.0392, 0.0000, 0.9992), Columns = 7, Rows = 4, Width = 0.935, Length = 1.105 },
-	GownSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 0.622, Length = 2.149 },
-	SweptSkirt = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 0.622, Length = 1.084 },
-	FinTrain = { PinMid = Vector3.new(0.0000, 0.0200, -0.5744), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 6, Width = 0.622, Length = 2.012 },
-	CoatTails = { PinMid = Vector3.new(0.0000, 0.0200, 0.2388), Across = Vector3.new(1.0000, 0.0000, -0.0000), Columns = 8, Rows = 5, Width = 2.051, Length = 1.117 },
-	LadyGown = { PinMid = Vector3.new(-0.0000, 0.1300, -0.5501), Across = Vector3.new(1.0000, 0.0000, -0.0000), Columns = 13, Rows = 6, Width = 1.120, Length = 2.127 },
-	TornCape = { PinMid = Vector3.new(0.0000, 0.7000, 0.5950), Across = Vector3.new(-1.0000, 0.0000, 0.0000), Columns = 5, Rows = 7, Width = 1.452, Length = 3.350 },
-	ArmingSkirtCoins = { PinMid = Vector3.new(0.0000, 0.2200, -0.4967), Across = Vector3.new(1.0000, 0.0000, 0.0000), Columns = 11, Rows = 5, Width = 1.615, Length = 2.323 },
+	Cape = { PinMid = Vector3.new(0.0000, 0.7000, 0.6000), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99887, -0.04757), Far = 5, Columns = 5, Rows = 7, Width = 1.680, Length = 3.372 },
+	FoldedCape = { PinMid = Vector3.new(0.0000, 0.7000, 0.5750), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99428, -0.10683), Far = 5, Columns = 5, Rows = 7, Width = 1.320, Length = 3.051 },
+	CoatSkirt = { PinMid = Vector3.new(0.1809, 0.0500, -0.0345), Across = Vector3.new(0.78275, 0.00000, 0.62233), Up = Vector3.new(-0.02814, 0.99898, 0.03540), Far = 6, Columns = 9, Rows = 5, Width = 1.046, Length = 2.257 },
+	Tabard = { PinMid = Vector3.new(0.0000, 0.1200, -0.5600), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99887, 0.04757), Far = 3, Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
+	BackTabard = { PinMid = Vector3.new(0.0000, 0.1200, 0.5600), Across = Vector3.new(1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99887, -0.04757), Far = 3, Columns = 3, Rows = 5, Width = 0.840, Length = 1.683 },
+	SaddleDrape = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99964, -0.02666), Far = 4, Columns = 4, Rows = 4, Width = 1.800, Length = 1.502 },
+	Pennant = { PinMid = Vector3.new(0.0000, -0.0000, 0.0000), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99983, -0.01818), Far = 3, Columns = 3, Rows = 5, Width = 0.700, Length = 2.200 },
+	SplitSkirtKnee = { PinMid = Vector3.new(0.1921, 0.1300, -0.0404), Across = Vector3.new(0.79059, 0.00000, 0.61235), Up = Vector3.new(-0.10448, 0.98534, 0.13489), Far = 8, Columns = 11, Rows = 4, Width = 1.046, Length = 1.619 },
+	SplitSkirt = { PinMid = Vector3.new(0.1921, 0.1300, -0.0404), Across = Vector3.new(0.79059, 0.00000, 0.61235), Up = Vector3.new(-0.07146, 0.99317, 0.09226), Far = 8, Columns = 11, Rows = 5, Width = 1.046, Length = 2.347 },
+	SplitSkirtLong = { PinMid = Vector3.new(0.1921, 0.1300, -0.0404), Across = Vector3.new(0.79059, 0.00000, 0.61235), Up = Vector3.new(-0.05963, 0.99525, 0.07699), Far = 8, Columns = 11, Rows = 6, Width = 1.046, Length = 2.802 },
+	FoldedTabard = { PinMid = Vector3.new(0.0000, 0.0500, -0.7100), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99535, 0.09632), Far = 3, Columns = 3, Rows = 5, Width = 0.800, Length = 1.249 },
+	ArmingSkirt = { PinMid = Vector3.new(0.0440, 0.2200, -0.0279), Across = Vector3.new(0.87598, 0.00000, 0.48235), Up = Vector3.new(-0.01648, 0.99942, 0.02993), Far = 8, Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtVine = { PinMid = Vector3.new(0.0440, 0.2200, -0.0279), Across = Vector3.new(0.87598, 0.00000, 0.48235), Up = Vector3.new(-0.01648, 0.99942, 0.02993), Far = 8, Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtStep = { PinMid = Vector3.new(0.0440, 0.2200, -0.0279), Across = Vector3.new(0.87598, 0.00000, 0.48235), Up = Vector3.new(-0.01648, 0.99942, 0.02993), Far = 8, Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtLace = { PinMid = Vector3.new(0.0440, 0.2200, -0.0279), Across = Vector3.new(0.87598, 0.00000, 0.48235), Up = Vector3.new(-0.01648, 0.99942, 0.02993), Far = 8, Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtPleat = { PinMid = Vector3.new(0.0440, 0.2200, -0.0279), Across = Vector3.new(0.87598, 0.00000, 0.48235), Up = Vector3.new(-0.01648, 0.99942, 0.02993), Far = 8, Columns = 11, Rows = 4, Width = 1.615, Length = 1.815 },
+	ArmingSkirtLong = { PinMid = Vector3.new(0.0440, 0.2200, -0.0279), Across = Vector3.new(0.87598, 0.00000, 0.48235), Up = Vector3.new(-0.01071, 0.99975, 0.01945), Far = 8, Columns = 11, Rows = 5, Width = 1.615, Length = 2.323 },
+	ArmCloak = { PinMid = Vector3.new(-0.0399, 0.3400, -0.0279), Across = Vector3.new(-0.65216, 0.00000, 0.75808), Up = Vector3.new(0.03007, 0.99921, 0.02587), Far = 5, Columns = 7, Rows = 4, Width = 0.935, Length = 1.105 },
+	ArmCloakTorn = { PinMid = Vector3.new(-0.0399, 0.3400, -0.0279), Across = Vector3.new(-0.65216, 0.00000, 0.75808), Up = Vector3.new(0.03007, 0.99921, 0.02587), Far = 5, Columns = 7, Rows = 4, Width = 0.935, Length = 1.105 },
+	ArmCloakGilt = { PinMid = Vector3.new(-0.0399, 0.3400, -0.0279), Across = Vector3.new(-0.65216, 0.00000, 0.75808), Up = Vector3.new(0.03007, 0.99921, 0.02587), Far = 5, Columns = 7, Rows = 4, Width = 0.935, Length = 1.105 },
+	GownSkirt = { PinMid = Vector3.new(0.3481, 0.0200, -0.1177), Across = Vector3.new(0.82189, 0.00000, 0.56964), Up = Vector3.new(-0.07739, 0.99073, 0.11165), Far = 8, Columns = 11, Rows = 5, Width = 0.622, Length = 2.149 },
+	SweptSkirt = { PinMid = Vector3.new(0.3481, 0.0200, -0.1177), Across = Vector3.new(0.82189, 0.00000, 0.56964), Up = Vector3.new(-0.18746, 0.94430, 0.27047), Far = 8, Columns = 11, Rows = 5, Width = 0.622, Length = 1.084 },
+	FinTrain = { PinMid = Vector3.new(0.3481, 0.0200, -0.1177), Across = Vector3.new(0.82189, 0.00000, 0.56964), Up = Vector3.new(-0.02634, 0.99893, 0.03800), Far = 8, Columns = 11, Rows = 6, Width = 0.622, Length = 2.012 },
+	CoatTails = { PinMid = Vector3.new(0.0000, 0.0200, 0.2388), Across = Vector3.new(1.00000, 0.00000, -0.00000), Up = Vector3.new(0.00000, 0.99300, -0.11808), Far = 8, Columns = 8, Rows = 5, Width = 2.051, Length = 1.117 },
+	LadyGown = { PinMid = Vector3.new(0.1745, 0.1300, -0.0546), Across = Vector3.new(0.82899, 0.00000, 0.55926), Up = Vector3.new(-0.10764, 0.98130, 0.15955), Far = 9, Columns = 13, Rows = 6, Width = 1.120, Length = 2.127 },
+	TornCape = { PinMid = Vector3.new(0.0000, 0.7000, 0.5950), Across = Vector3.new(-1.00000, 0.00000, 0.00000), Up = Vector3.new(0.00000, 0.99517, -0.09814), Far = 5, Columns = 5, Rows = 7, Width = 1.452, Length = 3.350 },
+	ArmingSkirtCoins = { PinMid = Vector3.new(0.0440, 0.2200, -0.0279), Across = Vector3.new(0.87598, 0.00000, 0.48235), Up = Vector3.new(-0.01071, 0.99975, 0.01945), Far = 8, Columns = 11, Rows = 5, Width = 1.615, Length = 2.323 },
+	LeafPetals = { PinMid = Vector3.new(0.3631, 0.0600, -0.0624), Across = Vector3.new(0.75475, 0.00000, 0.65602), Up = Vector3.new(-0.10348, 0.98748, 0.11905), Far = 11, Columns = 15, Rows = 5, Width = 0.419, Length = 1.982 },
+	CaravanTunic = { PinMid = Vector3.new(0.3176, 0.3000, -0.0113), Across = Vector3.new(0.56848, 0.00000, 0.82270), Up = Vector3.new(-0.24347, 0.95521, 0.16824), Far = 8, Columns = 12, Rows = 4, Width = 0.053, Length = 1.164 },
+	SmithApron = { PinMid = Vector3.new(0.3554, 0.3000, -0.0195), Across = Vector3.new(0.60586, 0.00000, 0.79557), Up = Vector3.new(-0.11151, 0.99013, 0.08492), Far = 8, Columns = 12, Rows = 5, Width = 0.036, Length = 2.214 },
+	SentinelCoat = { PinMid = Vector3.new(0.2818, 0.3000, -0.1414), Across = Vector3.new(0.86206, 0.00000, 0.50681), Up = Vector3.new(-0.10775, 0.97714, 0.18328), Far = 10, Columns = 12, Rows = 6, Width = 0.686, Length = 2.623 },
+	DuellistCoat = { PinMid = Vector3.new(0.2501, 0.3000, -0.0099), Across = Vector3.new(0.62131, 0.00000, 0.78356), Up = Vector3.new(-0.10630, 0.99076, 0.08429), Far = 8, Columns = 12, Rows = 4, Width = 0.292, Length = 1.032 },
+	NightCoat = { PinMid = Vector3.new(0.2918, 0.3000, -0.0100), Across = Vector3.new(0.57855, 0.00000, 0.81565), Up = Vector3.new(-0.07595, 0.99566, 0.05387), Far = 8, Columns = 12, Rows = 6, Width = 0.125, Length = 2.494 },
+	TemplePleats = { PinMid = Vector3.new(-0.0355, 0.3000, -0.0002), Across = Vector3.new(-0.50135, 0.00000, 0.86524), Up = Vector3.new(0.04272, 0.99878, 0.02475), Far = 6, Columns = 8, Rows = 6, Width = 1.021, Length = 2.375 },
+	CourtTails = { PinMid = Vector3.new(0.0313, 0.3000, -0.0347), Across = Vector3.new(0.90475, 0.00000, 0.42594), Up = Vector3.new(-0.04563, 0.99425, 0.09692), Far = 10, Columns = 12, Rows = 6, Width = 1.623, Length = 0.782 },
+	GlassWrap = { PinMid = Vector3.new(-0.0332, 0.3000, -0.0384), Across = Vector3.new(-0.90664, 0.00000, 0.42191), Up = Vector3.new(0.04204, 0.99502, 0.09034), Far = 7, Columns = 9, Rows = 5, Width = 1.130, Length = 0.865 },
+	ScarfCape = { PinMid = Vector3.new(-0.4200, 0.7200, 0.7000), Across = Vector3.new(-0.99990, 0.00000, 0.01411), Up = Vector3.new(-0.00060, 0.99910, -0.04251), Far = 3, Columns = 3, Rows = 6, Width = 0.600, Length = 2.352 },
 }
 ]==])
 script("ModuleScript", RS, "ClothSetDrapes", [==[--!strict
@@ -290,14 +332,17 @@ return {
 	ColdIron = { { kind = "ArmingSkirt", color = hex("#C4BAA6") } },
 	ColdIronArcane = { { kind = "ArmingSkirtLong", color = hex("#8E98A2") }, { kind = "FoldedCape", color = hex("#D8D4C8") } },
 	ColdIronDex = { { kind = "ArmingSkirt", color = hex("#C4BAA6") }, { kind = "ArmCloak", color = hex("#A9B4BE") } },
+	ColdIronLady = { { kind = "SentinelCoat", color = hex("#FFFFFF") } },
 	ColdIronMed = { { kind = "ArmingSkirt", color = hex("#C4BAA6") } },
 	Copper = { { kind = "ArmingSkirt", color = hex("#C08E48") }, { kind = "ArmCloak", color = hex("#83C4AE") } },
 	CopperArcane = { { kind = "ArmingSkirtLong", color = hex("#8E5A34") }, { kind = "FoldedCape", color = hex("#5E9484") } },
 	CopperDex = { { kind = "ArmingSkirt", color = hex("#C08E48") }, { kind = "ArmCloak", color = hex("#83C4AE") } },
+	CopperLady = { { kind = "CaravanTunic", color = hex("#FFFFFF") }, { kind = "ScarfCape", color = hex("#FFFFFF") } },
 	CopperMed = { { kind = "ArmingSkirt", color = hex("#C08E48") } },
 	CrimsonSteel = { { kind = "ArmingSkirt", color = hex("#40363A") } },
 	CrimsonSteelArcane = { { kind = "ArmingSkirtLong", color = hex("#40363A") }, { kind = "FoldedCape", color = hex("#4A2026") } },
 	CrimsonSteelDex = { { kind = "ArmingSkirt", color = hex("#40363A") }, { kind = "ArmCloak", color = hex("#5A2A30") } },
+	CrimsonSteelLady = { { kind = "DuellistCoat", color = hex("#FFFFFF") } },
 	CrimsonSteelMed = { { kind = "ArmingSkirt", color = hex("#40363A") } },
 	Deer = { { kind = "SplitSkirtKnee", color = hex("#A07850") } },
 	FellLegion = { { kind = "ArmingSkirtLong", color = hex("#38423E") }, { kind = "FoldedCape", color = hex("#38483F") } },
@@ -306,18 +351,21 @@ return {
 	Gold = { { kind = "ArmingSkirtPleat", color = hex("#E4D8BA") } },
 	GoldArcane = { { kind = "ArmingSkirtLong", color = hex("#D8C89A") }, { kind = "FoldedCape", color = hex("#C79A3E") } },
 	GoldDex = { { kind = "ArmingSkirt", color = hex("#E4D8BA") }, { kind = "ArmCloak", color = hex("#FFC24A") } },
+	GoldLady = { { kind = "TemplePleats", color = hex("#FFFFFF") } },
 	GoldMed = { { kind = "ArmingSkirt", color = hex("#E4D8BA") } },
 	Hare = { { kind = "ArmingSkirt", color = hex("#8A7450") } },
 	Inquisitor = { { kind = "SplitSkirtLong", color = hex("#2E2A2E") } },
 	Iron = { { kind = "ArmingSkirt", color = hex("#96483A") } },
 	IronArcane = { { kind = "ArmingSkirtLong", color = hex("#6A3228") }, { kind = "FoldedCape", color = hex("#7C3A2C") } },
 	IronDex = { { kind = "ArmingSkirt", color = hex("#96483A") }, { kind = "ArmCloak", color = hex("#7C3A2C") } },
+	IronLady = { { kind = "SmithApron", color = hex("#FFFFFF") } },
 	IronMed = { { kind = "ArmingSkirt", color = hex("#96483A") } },
 	Ledger = { { kind = "ArmingSkirtLong", color = hex("#3A383E") }, { kind = "FoldedCape", color = hex("#3A383E") } },
 	Leviathan = { { kind = "ArmingSkirt", color = hex("#3E6264") }, { kind = "ArmCloakTorn", color = hex("#6A7E78") } },
-	Mithral = { { kind = "ArmingSkirt", color = hex("#B4C4A8") } },
+	Mithral = { { kind = "ArmingSkirtVine", color = hex("#B4C4A8") } },
 	MithralArcane = { { kind = "ArmingSkirtLong", color = hex("#7E927A") }, { kind = "FoldedCape", color = hex("#A8BCA0") } },
 	MithralDex = { { kind = "ArmingSkirt", color = hex("#B4C4A8") }, { kind = "ArmCloak", color = hex("#8FA486") } },
+	MithralLady = { { kind = "LeafPetals", color = hex("#FFFFFF") } },
 	MithralMed = { { kind = "ArmingSkirt", color = hex("#B4C4A8") } },
 	Moonmarked = { { kind = "SplitSkirtLong", color = hex("#66748A") } },
 	Mourner = { { kind = "ArmingSkirtLong", color = hex("#7A756E") }, { kind = "TornCape", color = hex("#A8A29A") }, { kind = "ArmCloakTorn", color = hex("#8A857E") } },
@@ -326,15 +374,18 @@ return {
 	Obsidian = { { kind = "ArmingSkirtLong", color = hex("#6B696B") }, { kind = "ArmCloakTorn", color = hex("#6B696B") } },
 	ObsidianArcane = { { kind = "ArmingSkirtLong", color = hex("#5A565E") }, { kind = "FoldedCape", color = hex("#4A4452") } },
 	ObsidianDex = { { kind = "ArmingSkirt", color = hex("#6B696B") }, { kind = "ArmCloak", color = hex("#6B696B") } },
+	ObsidianLady = { { kind = "GlassWrap", color = hex("#FFFFFF") } },
 	ObsidianMed = { { kind = "ArmingSkirt", color = hex("#6B696B") } },
 	OdinUnit = { { kind = "ArmingSkirt", color = hex("#4A4E58") }, { kind = "FoldedCape", color = hex("#C8CACC") } },
 	Platinum = { { kind = "ArmingSkirtLace", color = hex("#A871B2") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
 	PlatinumArcane = { { kind = "ArmingSkirtLong", color = hex("#4E3254") }, { kind = "FoldedCape", color = hex("#C9BFCB") } },
 	PlatinumDex = { { kind = "ArmingSkirt", color = hex("#5E3E64") }, { kind = "ArmCloak", color = hex("#8A5E92") } },
+	PlatinumLady = { { kind = "CourtTails", color = hex("#FFFFFF") } },
 	PlatinumMed = { { kind = "ArmingSkirt", color = hex("#5E3E64") } },
 	Silver = { { kind = "ArmingSkirt", color = hex("#3A3A44") }, { kind = "ArmCloak", color = hex("#5A5C68") } },
 	SilverArcane = { { kind = "ArmingSkirtLong", color = hex("#33333E") }, { kind = "FoldedCape", color = hex("#6A6C7A") } },
 	SilverDex = { { kind = "ArmingSkirt", color = hex("#3A3A44") }, { kind = "ArmCloak", color = hex("#5A5C68") } },
+	SilverLady = { { kind = "NightCoat", color = hex("#FFFFFF") } },
 	SilverMed = { { kind = "ArmingSkirt", color = hex("#3A3A44") } },
 	Steel = { { kind = "FoldedCape", color = hex("#2A3C66") }, { kind = "ArmingSkirtVine", color = hex("#4E6CB8") }, { kind = "FoldedTabard", color = hex("#2A3C66") }, { kind = "ArmCloakGilt", color = hex("#FFFFFF") } },
 	SteelArcane = { { kind = "ArmingSkirtLong", color = hex("#2A3C66") }, { kind = "FoldedCape", color = hex("#2A3C66") } },
@@ -738,7 +789,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = require(script.Parent:WaitForChild("ClothData"))
-local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Columns: number, Rows: number, Width: number, Length: number } }
+local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Up: Vector3, Far: number, Columns: number, Rows: number, Width: number, Length: number } }
 local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
 local ItemModels = require(script.Parent:WaitForChild("ItemModels")) :: any
 local SetDrapes = require(script.Parent:WaitForChild("ClothSetDrapes")) :: { [string]: { { kind: string, color: Color3 } } }
@@ -789,9 +840,10 @@ function ClothWear.drapesFor(def: ItemDef?, char: Instance?): { Drape }
 	return list
 end
 
--- The frame of the mesh's pinned edge in the part's own space: origin at its middle, X along it, Y up from the cloth.
-local function pinFrame(cloth: MeshPart, shape: { Columns: number }): CFrame?
-	local first, last, below = cloth:FindFirstChild("C1_1", true), cloth:FindFirstChild("C" .. shape.Columns .. "_1", true), cloth:FindFirstChild("C1_2", true)
+-- The frame of the mesh's pinned edge in the part's own space: origin between the first pinned bone and the farthest one, X from one to the
+-- other, Y along the slope of the first column. ClothShapeData holds the same frame in the body part's space (PinMid, Across, Up).
+local function pinFrame(cloth: MeshPart, shape: { Far: number }): CFrame?
+	local first, last, below = cloth:FindFirstChild("C1_1", true), cloth:FindFirstChild("C" .. shape.Far .. "_1", true), cloth:FindFirstChild("C1_2", true)
 	if not (first and last and below and first:IsA("Bone") and last:IsA("Bone") and below:IsA("Bone")) then return nil end
 	local function inPart(bone: Bone): Vector3
 		local point = cloth.CFrame:PointToObjectSpace(bone.WorldPosition)
@@ -845,7 +897,7 @@ function ClothWear.attach(parent: Instance, char: Model, kind: string, color: Co
 	local torso = char:FindFirstChild("UpperTorso")
 	if not (shape and anchor and anchor:IsA("BasePart") and torso and torso:IsA("BasePart")) then return nil end
 	local scale = torso.Size.Y / Data.HumanTorsoHeight
-	local cloth = place(parent, anchor, kind, CFrame.fromMatrix(shape.PinMid * scale, shape.Across, Vector3.yAxis), scale, color, shadows)
+	local cloth = place(parent, anchor, kind, CFrame.fromMatrix(shape.PinMid * scale, shape.Across, shape.Up), scale, color, shadows)
 	if cloth then CollectionService:AddTag(cloth, Data.Tag) end
 	return cloth
 end
