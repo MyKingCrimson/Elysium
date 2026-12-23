@@ -105,6 +105,58 @@ PANELS = {
     "ClawCoat": Cloth(7, (*pair(lo=6, hi=90, left=1.72, right=1.74, grow=1.04, flare=0.16, look="claws", dye="#2F5048", thread="#B99A6E"), *pair(lo=92, hi=179, left=1.74, right=1.76, grow=1.04, flare=0.20, look="claws", dye="#2F5048", thread="#B99A6E"))),
     # her Moonmarked: open in front, the hem one long crescent from the hip to the calf, the month along it in tin
     "CrescentCoat": Cloth(7, (*pair(lo=20, hi=100, left=0.42, right=1.22, grow=1.24, flare=0.36, look="moons", dye="#5E7086", thread="#C4CCDA", folds=2, depth=0.04), *pair(lo=98, hi=179, left=1.20, right=1.74, grow=1.30, flare=0.44, out=0.02, look="moons", dye="#5E7086", thread="#C4CCDA", folds=2, depth=0.04))),
+    # her Wolf: a short coat, open in front, edged with the wolf's own fur
+    "WolfCoat": Cloth(4, (*pair(lo=12, hi=92, left=0.62, right=0.76, grow=1.16, flare=0.28, look="furred", dye="#4A4A48", thread="#A8A49C"), *pair(lo=94, hi=179, left=0.78, right=0.70, grow=1.16, flare=0.28, look="furred", dye="#4A4A48", thread="#A8A49C"))),
+    # her Alpha Wolf: a long narrow black coat, the three scars of the old leader sewn into its hem
+    "AlphaCoat": Cloth(7, (*pair(lo=5, hi=90, left=1.70, right=1.76, grow=1.03, flare=0.15, look="scars", dye="#2C282C", thread="#B8B4B8"), *pair(lo=92, hi=179, left=1.76, right=1.80, grow=1.04, flare=0.20, look="scars", dye="#2C282C", thread="#B8B4B8"))),
+    # her Uruk: a skirt of fleece in tiers, one lock under the other
+    "FleeceSkirt": Cloth(6, (Panel(-88, 88, 1.40, 1.40, grow=1.18, flare=0.36, cols=5, look="fleece", dye="#CDBE9C", thread="#F2E8CE"), Panel(92, 268, 1.44, 1.44, grow=1.20, flare=0.40, cols=5, look="fleece", dye="#CDBE9C", thread="#F2E8CE"))),
+    # her Long Grudge: what is left of a quilted arming skirt
+    "GrudgeSkirt": Cloth(4, (*pair(lo=5, hi=90, left=0.86, right=0.78, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"), *pair(lo=94, hi=179, left=0.80, right=0.88, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"))),
+    # her Mourner: long grey linen, the hem burnt
+    "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=179, left=1.74, right=1.78, grow=1.14, flare=0.30, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
+    # her Appointed Hour: a straight coat to the ankle, ruled like a ledger
+    "HourCoat": Cloth(7, (*pair(lo=2, hi=90, left=1.90, right=1.90, grow=1.02, flare=0.12, look="ruled", dye="#242226", thread="#A9ACB4"), *pair(lo=91, hi=179, left=1.90, right=1.90, grow=1.03, flare=0.16, look="ruled", dye="#242226", thread="#A9ACB4"))),
+    # her Drowning Light: fins opening one over the other from the front to a long tail behind, each edged with pearls
+    "FinSkirt": Cloth(7, (*pair(lo=10, hi=66, left=0.62, right=1.06, grow=1.26, flare=0.38, look="fins", dye="#1F6474", thread="#DCEBE8"), *pair(lo=62, hi=124, left=1.02, right=1.46, grow=1.26, flare=0.42, out=0.04, look="fins", dye="#1C586A", thread="#DCEBE8"), *pair(lo=120, hi=181, left=1.42, right=1.92, grow=1.28, flare=0.48, out=0.08, look="fins", dye="#184A5C", thread="#DCEBE8"))),
+    # her First Flame: a long white robe whose hem burns, under the end of a tall stole
+    "FlameRobe": Cloth(7, (*pair(lo=17, hi=92, left=1.84, right=1.84, grow=1.14, flare=0.36, look="flames", dye="#CDC2AC", thread="#C8541E", folds=3, depth=0.04), Panel(94, 266, 1.88, 1.88, grow=1.22, flare=0.46, cols=5, look="flames", dye="#CDC2AC", thread="#C8541E", folds=5, depth=0.04), Panel(-19, 19, 1.66, 1.66, grow=1.16, flare=0.40, out=0.03, cols=3, tip=0.10, look="stole", dye="#A8431C", thread="#D89A44"))),
+    # her Born Between: one long wave falls down her left leg; on the other the leaves are armour
+    "WaveSkirt": Cloth(7, (Panel(4, 96, 0.80, 1.72, grow=1.26, flare=0.40, cols=4, look="waves", dye="#2A4E70", thread="#BFE0E0", folds=3, depth=0.05), Panel(94, 186, 1.74, 1.86, grow=1.30, flare=0.48, out=0.02, cols=4, look="waves", dye="#2A4E70", thread="#BFE0E0", folds=3, depth=0.05), Panel(184, 262, 1.50, 0.70, grow=1.16, flare=0.34, cols=3, look="leaves", dye="#4F6A3C", thread="#A6C088"))),
+    # her Crimson King's Harness: narrow gores between silver ribs, opening over wine cloth like buttresses
+    "ButtressSkirt": Cloth(6, (*pair(lo=5, hi=64, left=1.02, right=1.30, grow=1.30, flare=0.44, tip=0.12, look="gothic", dye="#2C2830", thread="#A8A0B0"), *pair(lo=64, hi=122, left=1.30, right=1.50, grow=1.30, flare=0.44, out=0.03, tip=0.12, look="gothic", dye="#2C2830", thread="#A8A0B0"), *pair(lo=122, hi=180, left=1.50, right=1.66, grow=1.30, flare=0.46, out=0.06, tip=0.12, look="gothic", dye="#2C2830", thread="#A8A0B0"))),
+    # her Nail-Warden: a giant's coat folded up to her size; the turned-up hem is nailed fast and one side laps far over the other
+    "GiantCoat": Cloth(5, (Panel(-40, 96, 1.62, 1.44, grow=1.18, flare=0.36, out=0.05, cols=5, look="nailed", dye="#6B5540", thread="#A89C90"), Panel(100, 260, 1.62, 1.62, grow=1.20, flare=0.42, cols=5, look="nailed", dye="#6B5540", thread="#A89C90"), Panel(264, 344, 1.44, 1.20, grow=1.12, flare=0.30, cols=4, look="nailed", dye="#5C4836", thread="#A89C90"))),
+    # her Odin-Unit: two narrow tails behind, the only cloth it was given
+    "UnitTails": Cloth(6, (*pair(lo=140, hi=176, left=1.30, right=1.72, grow=1.10, flare=0.34, look="circuit", dye="#D4D6D8", thread="#B98A34"),)),
+    # her Coachman: a driving coat to the ankle, split before and behind for the box, coins down both edges
+    "DrivingCoat": Cloth(7, (*pair(lo=5, hi=90, left=1.86, right=1.88, grow=1.20, flare=0.40, cols=4, look="coins", dye="#2A4236", thread="#B08A3C", folds=2, depth=0.04), *pair(lo=92, hi=178, left=1.90, right=1.92, grow=1.30, flare=0.52, cols=4, look="coins", dye="#2A4236", thread="#B08A3C", folds=3, depth=0.05))),
+    # her Unnamed King: an open robe of silver cloth, gold leaves climbing from its hem
+    "KingRobe": Cloth(7, (*pair(lo=24, hi=104, left=1.80, right=1.88, grow=1.24, flare=0.44, cols=4, look="garland", dye="#C2C2BC", thread="#B08A3C", folds=3, depth=0.05), Panel(106, 254, 1.88, 1.88, grow=1.26, flare=0.50, cols=5, look="garland", dye="#C2C2BC", thread="#B08A3C", folds=5, depth=0.05))),
+    # her Shed Scale: the cast skin worn as a coat, short in front, long behind, its hem torn into points
+    "WyrmCoat": Cloth(6, (*pair(lo=8, hi=66, left=0.62, right=1.02, grow=1.14, flare=0.30, tip=0.14, look="wyrm", dye="#5E3024", thread="#D08A54"), *pair(lo=66, hi=122, left=1.02, right=1.44, grow=1.20, flare=0.38, tip=0.16, look="wyrm", dye="#5E3024", thread="#D08A54"), *pair(lo=122, hi=180, left=1.44, right=1.72, grow=1.24, flare=0.44, tip=0.18, look="wyrm", dye="#5E3024", thread="#D08A54"))),
+    # her Wall Paladin: a quilted surcoat to the ankle, split at both sides, the Wall's sun low on the front
+    "WallSurcoat": Cloth(7, (Panel(-80, 80, 1.84, 1.84, grow=1.18, flare=0.38, cols=5, look="sun", dye="#C8BC9C", thread="#B8903A", folds=3, depth=0.03), Panel(84, 276, 1.88, 1.88, grow=1.22, flare=0.46, cols=5, look="sun", dye="#C8BC9C", thread="#B8903A", folds=4, depth=0.03))),
+    # her Inquisitor: narrow black tails, split before, behind and at the sides, lined in red
+    "SealCoat": Cloth(7, (*pair(lo=6, hi=84, left=1.90, right=1.90, grow=1.04, flare=0.20, cols=4, look="seal", dye="#26232A", thread="#7E2430"), *pair(lo=88, hi=178, left=1.90, right=1.94, grow=1.08, flare=0.28, cols=4, look="seal", dye="#26232A", thread="#7E2430"))),
+    # her Viatic Pilgrim: a striped travelling skirt, every coin of the road stitched to its hem
+    "CoinSkirt": Cloth(6, (Panel(-70, 70, 1.44, 1.44, grow=1.24, flare=0.40, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=5, depth=0.05), Panel(74, 286, 1.50, 1.50, grow=1.26, flare=0.46, cols=5, look="tokens", dye="#8E7450", thread="#5E6B58", folds=7, depth=0.05))),
+    # her Leviathan: the open coat goes on below the belt, rib after rib laced to oilskin
+    "OilSkirt": Cloth(7, (*pair(lo=30, hi=104, left=1.56, right=1.70, grow=1.20, flare=0.40, cols=4, look="ribs", dye="#2F5254", thread="#C8BC9C"), *pair(lo=106, hi=180, left=1.70, right=1.80, grow=1.24, flare=0.46, cols=4, look="ribs", dye="#2F5254", thread="#C8BC9C"))),
+    # her StormWall: the skirt of the bell, copper tiles down to the knee
+    "TileBell": Cloth(5, (Panel(-60, 60, 0.98, 0.98, grow=1.34, flare=0.62, cols=5, look="tiles", dye="#4E8A74", thread="#A8603A"), *pair(lo=60, hi=180, left=0.98, right=1.04, grow=1.36, flare=0.64, cols=5, look="tiles", dye="#4E8A74", thread="#A8603A"))),
+    # her Astorre: four bands of runes, one below the other, wide and square to the knee
+    "RuneKilt": Cloth(5, (Panel(-34, 34, 1.16, 1.16, grow=1.10, flare=0.36, out=0.06, cols=3, look="runebands", dye="#4C4A50", thread="#B07A34"), *pair(lo=36, hi=106, left=1.04, right=1.04, grow=1.20, flare=0.42, cols=4, look="runebands", dye="#5A4A3C", thread="#B07A34"), Panel(108, 252, 1.10, 1.10, grow=1.24, flare=0.44, cols=5, look="runebands", dye="#4C4A50", thread="#B07A34"))),
+    # her Fell-Legion: a parade coat to the ankle, green thread in every seam, rib bones down its open edges
+    "ParadeCoat": Cloth(7, (*pair(lo=8, hi=92, left=1.86, right=1.88, grow=1.12, flare=0.32, cols=4, look="fell", dye="#262D2A", thread="#3C9A66"), *pair(lo=92, hi=178, left=1.88, right=1.92, grow=1.22, flare=0.44, cols=4, look="fell", dye="#262D2A", thread="#3C9A66"))),
+    # her Vessina: a wine skirt drawn up on her right with a rose, long on the other side, lace along the hem
+    "PinnedSkirt": Cloth(7, (Panel(-32, 100, 0.66, 1.72, grow=1.32, flare=0.46, cols=6, look="lacehem", dye="#6A2234", thread="#C9A25A", folds=6, depth=0.06), Panel(100, 230, 1.74, 1.86, grow=1.30, flare=0.54, cols=6, look="lacehem", dye="#6A2234", thread="#C9A25A", folds=6, depth=0.06), Panel(230, 326, 1.76, 0.66, grow=1.28, flare=0.46, cols=5, look="lacehem", dye="#6A2234", thread="#C9A25A", folds=5, depth=0.06))),
+    # her Arrendell: a skirt of living leaves, winding down from her left hip in one long turn
+    "LivingSkirt": Cloth(6, (Panel(-60, 40, 1.34, 0.86, grow=1.24, flare=0.40, out=0.05, cols=4, tip=0.08, look="leaves", dye="#5A7F36", thread="#CFE69A"), Panel(42, 150, 1.10, 1.46, grow=1.26, flare=0.42, cols=4, tip=0.08, look="leaves", dye="#4E7032", thread="#B8DC80"), Panel(152, 298, 1.56, 1.76, grow=1.28, flare=0.46, cols=5, tip=0.08, look="leaves", dye="#5A7F36", thread="#CFE69A"))),
+    # her Aesir: the scale coat to the knee, split for riding, blue wool under its hem
+    "ScaleCoat": Cloth(6, (*pair(lo=6, hi=90, left=1.30, right=1.34, grow=1.18, flare=0.36, cols=4, look="bronze", dye="#8E6230", thread="#E8BC74"), *pair(lo=90, hi=178, left=1.34, right=1.38, grow=1.22, flare=0.42, cols=4, look="bronze", dye="#8E6230", thread="#E8BC74"))),
+    # her Gladiator: a kilt of leather tongues with bronze plates, and the long end of her sash
+    "PlatedKilt": Cloth(6, (Panel(-88, 88, 0.92, 0.92, grow=1.24, flare=0.40, cols=6, look="pteruges", dye="#6A4026", thread="#C99A4E"), Panel(92, 268, 0.96, 0.96, grow=1.26, flare=0.44, cols=6, look="pteruges", dye="#6A4026", thread="#C99A4E"), Panel(-62, -36, 1.62, 1.70, grow=1.30, flare=0.44, out=0.17, cols=3, tip=0.08, look="sash", dye="#8A2A22", thread="#D8A850"))),
 }
 RISE = 0.24  # they hang from just under the belt, so a thigh raised in a sprint lifts them instead of passing through their top edge
 TAILS_RISE = 0.14  # a coat open in front stays clear of the thighs, and higher up its edge would show above the belt behind
@@ -117,6 +169,42 @@ def raised(cloth: Cloth) -> Cloth:
 
 PANELS = {kind: raised(cloth) for kind, cloth in PANELS.items()}
 SCARF = Panel(0, 0, 2.35, 2.35, look="scarf", dye=GREEN, thread="#E0C070")  # Copper's scarf: one tail down the back from the left shoulder
+
+# the Medium, Light and Mystic skirts of the eleven metals: the metal's own drawing, cut three ways
+METAL_LOOKS = {  # drawing, dye and thread of each metal's cloth, folds, and how its gown is cut
+    "Copper": ("woven", OCHRE, "#4E7A62", 3, "crossed"),
+    "Iron": ("nailed", "#7A3A2E", "#8C8882", 0, "aprons"),
+    "Steel": ("piped", "#3C528A", "#C8A24A", 2, "petals"),
+    "ColdIron": ("furred", "#5E6C7C", "#E6E2D8", 2, "closed"),
+    "CrimsonSteel": ("piped", "#3A2A2E", "#A8323A", 3, "swallow"),
+    "Mithral": ("vine", "#8FA486", "#E9F0EE", 2, "petals"),
+    "Adamantine": ("runebands", "#5E4632", "#3E7A5E", 0, "aprons"),
+    "Silver": ("stars", "#2A2E42", "#D6DCEA", 0, "swallow"),
+    "Gold": ("pleats", "#D9CBA6", "#C08E2E", 9, "aprons"),
+    "Platinum": ("scaled", "#5E4064", "#D8D4D0", 0, "closed"),
+    "Obsidian": ("shards", "#4E4A58", "#B0A2D8", 2, "crossed"),
+}
+
+
+def gown(cut: str, look: dict) -> tuple[Panel, ...]:
+    """The long skirts of the Mystic sets. All end just clear of the ground."""
+    if cut == "closed":  # a full robe, open only down the front
+        return (*pair(lo=6, hi=92, left=1.86, right=1.90, grow=1.24, flare=0.44, cols=4, **look), *pair(lo=92, hi=179, left=1.90, right=1.94, grow=1.28, flare=0.52, cols=4, **look))
+    if cut == "aprons":  # one broad panel before and one behind, narrow ones at the hips
+        return (Panel(-44, 44, 1.88, 1.88, grow=1.20, flare=0.42, cols=4, **look), *pair(lo=50, hi=128, left=1.62, right=1.62, grow=1.16, flare=0.32, cols=3, **look), Panel(134, 226, 1.94, 1.94, grow=1.24, flare=0.50, cols=4, **look))
+    if cut == "petals":  # eight pointed panels
+        return (Panel(-24, 24, 1.70, 1.70, grow=1.24, flare=0.40, tip=0.20, **look), *pair(lo=24, hi=74, left=1.60, right=1.60, grow=1.24, flare=0.42, tip=0.26, **look), *pair(lo=74, hi=126, left=1.60, right=1.66, grow=1.24, flare=0.44, tip=0.26, **look), Panel(126, 234, 1.72, 1.72, grow=1.20, flare=0.50, cols=5, tip=0.22, **look))
+    if cut == "swallow":  # knee high in front, sweeping down to two long points behind
+        return (*pair(lo=5, hi=88, left=1.20, right=1.66, grow=1.18, flare=0.38, cols=4, **look), *pair(lo=88, hi=179, left=1.66, right=1.98, grow=1.18, flare=0.52, cols=4, **look))
+    # crossed: one side lies over the other and climbs to the right hip
+    return (Panel(-70, 34, 1.10, 1.88, grow=1.16, flare=0.42, out=0.05, cols=5, **look), Panel(34, 140, 1.88, 1.90, grow=1.22, flare=0.44, cols=5, **look), Panel(140, 290, 1.90, 1.62, grow=1.22, flare=0.46, cols=6, **look))
+
+
+for _metal, (_look, _dye, _thread, _folds, _cut) in METAL_LOOKS.items():
+    _own = dict(look=_look, dye=_dye, thread=_thread, folds=_folds, depth=0.035)
+    PANELS[f"{_metal}MedLadySkirt"] = Cloth(4, (*pair(lo=4, hi=88, left=0.96, right=1.04, grow=1.16, flare=0.28, cols=3, **_own), *pair(lo=91, hi=179, left=1.06, right=1.14, grow=1.18, flare=0.32, cols=3, **_own)))  # a coat's skirt to the knee, four panels
+    PANELS[f"{_metal}DexLadySkirt"] = Cloth(4, (*pair(lo=38, hi=112, left=0.52, right=0.92, grow=1.08, flare=0.24, cols=3, **_own), *pair(lo=116, hi=179, left=1.10, right=1.30, grow=1.06, flare=0.30, cols=3, **_own)))  # two short tails, the thighs free
+    PANELS[f"{_metal}ArcaneLadySkirt"] = Cloth(7, gown(_cut, _own))
 
 
 @dataclass(frozen=True)
@@ -131,10 +219,20 @@ class Pelt:
     flare: float = 0.16
     point: float = 0.25  # how much longer its middle hangs than its edges
     ragged: float = 0.09
+    tail: float = 0.0  # studs the beast's tail hangs on below the middle
+    side: float = 0.0  # studs its middle lies to her left
 
 
 PELTS = {
     "BearPelt": Pelt(0.86, 1.02, 2.50, Panel(0, 0, 2.50, 2.50, cols=5, look="pelt", dye="#35231A", thread="#7A5A3E")),  # her Bear: the beast's back, down to the knee
+    "WolfPelt": Pelt(0.74, 0.86, 2.30, Panel(0, 0, 2.30, 2.75, cols=5, look="pelt", dye="#5A5754", thread="#B4B0A8"), point=0.42, ragged=0.12, tail=0.45),  # her Wolf: head and back are one hide, the tail behind her knees
+    "AlphaPelt": Pelt(0.78, 0.98, 2.75, Panel(0, 0, 2.75, 3.25, cols=5, look="pelt", dye="#8E8A86", thread="#F4F0E8"), flare=0.34, point=0.38, ragged=0.12, tail=0.50),  # her Alpha Wolf: the white one, trailing to the ankle
+    "MendedCloak": Pelt(0.84, 1.10, 2.95, Panel(0, 0, 2.95, 2.95, cols=5, look="patched", dye="#4A4034", thread="#A8906A"), flare=0.30, point=0.06, ragged=0.10),  # her Long Grudge: more mending than cloak
+    "LeafCloak": Pelt(0.96, 1.42, 3.25, Panel(0, 0, 3.25, 3.25, cols=5, look="leaves", dye="#5A5046", thread="#A6A19A"), flare=0.42, point=0.14, ragged=0.15),  # her Mourner: dead leaves almost to the ground
+    "LeafTrain": Pelt(0.80, 1.24, 3.20, Panel(0, 0, 3.20, 3.20, cols=5, look="leaves", dye="#8FA398", thread="#D8B45E"), flare=0.50, point=-0.02, ragged=0.13),  # her Unnamed King: silver leaves edged in gold, just clear of the ground
+    "WyrmTail": Pelt(0.44, 0.13, 3.05, Panel(0, 0, 3.05, 3.25, cols=5, look="spine", dye="#5E3024", thread="#D9C39A"), flare=0.62, point=0.08, ragged=0.0, tail=0.20),  # her Shed Scale: the skin of the spine, tapering into a tail
+    "SealCape": Pelt(0.40, 0.66, 2.10, Panel(0, 0, 2.10, 2.10, cols=5, look="seal", dye="#221F25", thread="#7E2430"), flare=0.30, point=-0.04, ragged=0.0, side=0.52),  # her Inquisitor: a cape on the left shoulder only
+    "FurMantle": Pelt(0.92, 1.04, 1.66, Panel(0, 0, 1.66, 1.66, cols=5, look="pelt", dye="#7E7466", thread="#E4DACA"), flare=0.26, point=0.16, ragged=0.12),  # her Aesir: deep fur to below the belt
 }
 CAPES = ("ScarfCape", *PELTS)
 ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, **{kind: "UpperTorso" for kind in CAPES}}
@@ -186,8 +284,9 @@ def pelt_point(q: Pelt, a: float, t: float):
     long = q.long * (1 - q.point * abs(a) ** 2.2)
     lock = math.sin(round((a + 1) * 8) * 12.9898) * 43758.5453 % 1
     long -= q.ragged * (0.4 + lock) * (round((a + 1) * 8) % 2) * t ** 3
+    long += q.tail * math.exp(-((a / 0.17) ** 4)) * min(1.0, t * 1.2) ** 2
     wide = q.top + (q.foot - q.top) * t
-    return a * wide, q.off + q.flare * t - 0.16 * a * a * (1 - 0.5 * t), q.lift - long * t - 0.10 * a * a * (1 - t)
+    return q.side + a * wide, q.off + q.flare * t - 0.16 * a * a * (1 - 0.5 * t), q.lift - long * t - 0.10 * a * a * (1 - t)
 
 
 def sheet(kind: str) -> dict:
@@ -420,6 +519,302 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         strand = soft(60, 5, 6)
         field = 0.42 + 0.85 * best + 0.30 * (strand - 0.5)
         ink = np.clip(0.34 * np.clip((best - 0.3) / 0.6, 0, 1) + 0.25 * (strand - 0.4) - 0.45 * np.clip((0.22 - np.abs(x)) / 0.16, 0, 1), 0, 0.7)  # darker along the spine
+    elif p.look == "scars":
+        ink = np.maximum(0.75 * band(edge, 0.040, 0.012), 0.45 * band(edge, 0.085, 0.006))
+        for k in range(3):  # three long cuts closed with silver thread
+            along = np.clip((foot - 0.22 - 0.07 * k) / (0.62 - 0.05 * k), 0, 1)
+            line = x - 0.14 * (k - 1) - 0.16 * (foot - 0.5) - 0.05 * np.sin(along * np.pi)
+            on = (along > 0) & (along < 1)
+            ink = np.maximum(ink, on * np.clip((0.012 - np.abs(line)) / 0.006, 0, 1))
+            rung = np.abs((foot / 0.075) % 1 - 0.5) * 0.075
+            ink = np.maximum(ink, 0.85 * on * np.clip((0.009 - np.abs(rung - 0.0)) / 0.005, 0, 1) * (np.abs(line) < 0.042))
+        field = 1 + 0.03 * np.sin(x * 170) * np.sin(y * 170)
+    elif p.look == "fleece":
+        tier = 0.27
+        k = np.floor(foot / tier)
+        up = foot / tier - k  # 0 at the points of a tier, 1 where the next one covers it
+        q = (x / 0.085 + 0.5 * k + 0.22 * np.sin(up * 4 + k)) % 1 - 0.5
+        lock = np.clip((1.02 - np.abs(q) * 2 / (0.25 + 1.2 * np.clip(up, 0, 0.6))) / 0.25, 0, 1)
+        field = (0.52 + 0.55 * lock) * (1.08 - 0.42 * np.clip((up - 0.55) / 0.45, 0, 1))
+        ink = 0.55 * lock * np.clip((0.7 - up) / 0.5, 0, 1) * (0.7 + 0.3 * np.sin(x * 190 + 8 * up))
+        ink = np.where(y < 0.10, 0, ink)
+    elif p.look == "burnt":
+        soft = np.asarray(Image.fromarray((np.random.default_rng(4).random((max(h // 22, 3), max(w // 14, 3))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float) / 255
+        ink = np.clip((0.30 + 0.34 * soft - foot) / 0.20, 0, 1)
+        ink = np.maximum(ink * 0.92, 0.35 * np.clip((0.75 - foot) / 0.6, 0, 1) * soft)
+        field = 1 + 0.06 * np.sin(x * 150) * (soft - 0.3)
+    elif p.look == "ruled":
+        ink = np.maximum(band(edge, 0.035, 0.016), 0.7 * band(edge, 0.075, 0.005))
+        row = foot / 0.085
+        n = np.floor(row)
+        word = (np.sin(x * 60 + n * 9) + np.sin(x * 23 + n * 4)) > -0.7
+        full = np.where(n % 7 == 3, x < 0, True)  # one line in seven was never written to its end
+        ink = np.maximum(ink, 0.75 * band(np.abs(row % 1 - 0.5) * 0.085, 0.0, 0.0055) * (edge > 0.13))
+        ink = np.maximum(ink, 0.55 * band(np.abs(row % 1 - 0.80) * 0.085, 0.0, 0.0085) * word * full * (edge > 0.15) * (foot < 1.0))
+    elif p.look == "patched":
+        best, tone_ = np.full((h, w), 9.0), np.ones((h, w))
+        for k in range(17):  # patch over patch, each sewn on with big stitches
+            cx, cy, a, b, turn = rng.uniform(-wide / 2, wide / 2), rng.uniform(0.35, long - 0.05), rng.uniform(0.12, 0.26), rng.uniform(0.12, 0.24), rng.uniform(-0.35, 0.35)
+            px, py = (x - cx) * np.cos(turn) + (y - cy) * np.sin(turn), (y - cy) * np.cos(turn) - (x - cx) * np.sin(turn)
+            d = np.minimum(a - np.abs(px), b - np.abs(py))
+            best = np.where(d > 0, d, best)
+            tone_ = np.where(d > 0, rng.choice((0.66, 0.82, 1.22, 1.42)), tone_)
+            ink = np.where(d > 0, 0, ink)
+            run = np.where(a - np.abs(px) < b - np.abs(py), py, px)
+            ink = np.maximum(ink, 0.9 * band(d, 0.0, 0.026) * (np.abs(run / 0.062 % 1 - 0.5) < 0.16))
+        field = tone_ * (0.72 + 0.28 * np.clip(best / 0.02, 0, 1)) * (1 + 0.05 * np.sin(x * 200) * np.sin(y * 200))
+        ink = np.maximum(ink, 0.6 * band(edge, 0.05, 0.007) * (np.abs((x + y) / 0.06 % 1 - 0.5) < 0.3))
+    elif p.look == "leaves":
+        size, tall = 0.30, 0.34
+        field = np.full((h, w), 0.35)
+        for r in range(int(long / 0.21) + 2, -1, -1):  # rows of dead leaves, each over the one below
+            for k in range(-7, 8):
+                cx = (k + 0.5 * (r % 2)) * size + 0.05 * np.sin(r * 3.3 + k * 5.1)
+                top = r * 0.21 - 0.12 + 0.04 * np.sin(k * 7.7 + r)
+                t = (y - top) / tall
+                lean = x - cx - 0.10 * np.sin(k * 2.9 + r * 1.7) * t
+                half = 0.155 * np.clip(np.sin(np.pi * np.clip(t, 0, 1) ** 0.75), 0, 1) ** 0.8
+                on = (t > 0) & (t < 1) & (np.abs(lean) < half)
+                vein = np.maximum(band(np.abs(lean), 0, 0.007), 0.5 * band(np.abs(((t * 6 - np.abs(lean) * 14) % 1) - 0.5) * 0.05, 0, 0.004))
+                field = np.where(on, (0.62 + 0.50 * t) * (0.85 + 0.25 * np.sin(k * 3.7 + r * 2.1)), field)
+                ink = np.where(on, np.maximum(0.55 * vein, 0.7 * np.clip((0.014 - (half - np.abs(lean))) / 0.008, 0, 1)), ink)
+    elif p.look == "fins":
+        n = 6
+        q = (x / wide + 0.5) * n
+        d = np.abs(q - np.round(q)) * wide / n  # ribs fan out from the belt
+        ink = 0.55 * np.clip((0.014 - d) / 0.006, 0, 1)
+        row, k = foot / 0.105, np.floor(foot / 0.105)
+        sx, sy = (x / 0.15 + 0.5 * (k % 2)) % 1 - 0.5, row - k
+        arc = np.hypot(sx * 2, 1 - sy)
+        field = 0.80 + 0.36 * np.clip(arc, 0, 1) * (y / long)
+        ink = np.maximum(ink, 0.34 * np.clip((0.10 - np.abs(arc - 0.92)) / 0.08, 0, 1) * np.clip((y / long - 0.35) / 0.4, 0, 1))
+        along = np.where(foot < side, x, y)
+        bead = np.hypot((along / 0.075) % 1 - 0.5, (edge - 0.045) / 0.075)
+        ink = np.maximum(ink * (edge > 0.09), np.clip((0.46 - bead) / 0.10, 0, 1))
+        field = np.where(edge < 0.09, 0.62, field)
+    elif p.look in ("flames", "stole"):
+        if p.look == "stole":
+            ink = np.maximum(band(edge, 0.034, 0.022), 0.75 * np.clip((np.sin(y * 13 + 2.4 * np.sin(x * 15)) - 0.35) / 0.4, 0, 1) * (edge > 0.09))
+        else:
+            for cut, high in ((0.26, 0.62), (0.17, 0.40)):  # two rows of fire, the nearer one brighter
+                k = np.floor(x / cut)
+                q = x / cut - k - 0.5
+                tall = high * (0.66 + 0.34 * np.sin(k * 2.7 + cut * 40))
+                t = np.clip(foot / tall, 0, 1)
+                half = 0.52 * (1 - t) ** 0.75 * (0.80 + 0.20 * np.cos(t * 4))
+                on = np.clip((half - np.abs(q - 0.14 * np.sin(t * 4.5 + k))) / 0.05, 0, 1) * (foot < tall)
+                metal = np.maximum(metal, on * (0.55 if cut > 0.2 else 1.0))
+            ink = 0.0 * x
+            field = 0.92 + 0.08 * np.abs(np.sin(x * 26))
+    elif p.look == "waves":
+        for k in range(5):  # crests rolling up from the hem
+            at = 0.10 + 0.21 * k
+            crest = foot - at - 0.045 * np.abs(np.sin((x + 0.13 * k) / 0.34 * np.pi)) ** 0.7
+            ink = np.maximum(ink, (0.95 - 0.15 * k) * np.clip((0.012 - np.abs(crest)) / 0.006, 0, 1))
+            ink = np.maximum(ink, (0.34 - 0.05 * k) * np.clip(1 + crest / 0.08, 0, 1) * (crest < 0))
+        ink = np.maximum(ink, 0.8 * band(side, 0.030, 0.010))
+    elif p.look == "gothic":
+        n = 3
+        q = (x / wide + 0.5) * n % 1 - 0.5
+        rim = (0.5 - np.abs(q)) * wide / n
+        ink = np.maximum(np.clip((0.018 - rim) / 0.006, 0, 1), band(foot, 0.040, 0.020))
+        half, top = wide / n / 2 - 0.045, long - 0.62
+        for base_, tall in ((0.10, 0.62), (0.82, 0.42)):  # pointed windows, wine glass in them
+            up = foot - base_
+            cut = half * np.clip(1 - np.clip((up - tall * 0.55) / (tall * 0.45), 0, 1) ** 1.8, 0, 1)
+            d = np.minimum(cut - np.abs(q) * wide / n, up) * (up < tall)
+            rose = np.maximum(rose, np.clip(d / 0.010, 0, 1) * (up > 0) * (up < tall))
+            ink = np.maximum(ink, 0.9 * np.clip((0.010 - np.abs(d)) / 0.005, 0, 1) * (up > -0.01) * (up < tall + 0.02) * (np.abs(q) * wide / n < cut + 0.012))
+    elif p.look == "nailed":
+        turn = 0.40
+        up = foot < turn  # the hem is folded up and shows its paler inside
+        field = np.where(up, 1.30, 1.0) * (1 - 0.55 * np.clip(1 - np.abs(foot - turn - 0.012) / 0.028, 0, 1)) * (1 + 0.05 * np.sin(x * 160) * np.sin(y * 160))
+        field = field * (1 - 0.22 * np.clip(1 - np.abs(np.abs(x - 0.06) - 0.36) / 0.02, 0, 1) * (foot > turn))  # creases where it was folded away
+        ink = 0.6 * band(edge, 0.05, 0.009) * (np.abs((x + y) / 0.075 % 1 - 0.5) < 0.30)
+        for cx in np.arange(-wide / 2 + 0.16, wide / 2 - 0.10, 0.27):
+            r = np.maximum(np.abs(x - cx), np.abs(foot - turn + 0.085))  # square nail heads
+            metal = np.maximum(metal, np.clip((0.040 - r) / 0.008, 0, 1) * (0.75 + 0.45 * np.clip((foot - turn + 0.085) / 0.04, -1, 1)))
+            field = np.where((r > 0.040) & (r < 0.058), field * 0.6, field)
+    elif p.look == "circuit":
+        ink = np.maximum(band(edge, 0.040, 0.014), 0.8 * band(np.abs(x), 0.0, 0.008) * (foot > 0.34))
+        r = np.abs(x) + np.abs(foot - 0.26) * 0.8
+        ink = np.maximum(ink, band(r, 0.080, 0.012))
+    elif p.look == "coins":
+        ink = np.maximum(band(edge, 0.035, 0.014), 0.8 * band(foot, 0.16, 0.007))
+        inner = np.where(p.lo < 90, x + wide / 2, wide / 2 - x) if p.hi <= 180 else np.where(p.hi > 270, wide / 2 - x, x + wide / 2)
+        for k in range(int(long / 0.21)):
+            r = np.hypot(inner - 0.115, foot - 0.30 - 0.21 * k)
+            coin_ = np.clip((0.054 - r) / 0.008, 0, 1) * (0.80 + 0.35 * (np.abs(r - 0.044) < 0.007)) * np.where((np.abs(inner - 0.115) < 0.012) & (np.abs(foot - 0.30 - 0.21 * k) < 0.012), 0.35, 1.0)
+            ink = np.where(r < 0.054, coin_, ink)
+            field = np.where((r > 0.054) & (r < 0.074), 0.55, field)
+    elif p.look == "garland":
+        ink = np.maximum(band(edge, 0.030, 0.014), 0.7 * band(edge, 0.075, 0.005))
+        n = max(2, round(wide / 0.36))
+        q = (x / wide + 0.5) * n % 1 - 0.5
+        k = np.floor((x / wide + 0.5) * n)
+        tall = 0.95 + 0.30 * np.sin(k * 2.4 + p.lo)
+        stem = q * wide / n - 0.045 * np.sin(foot * 9 + k * 2)
+        ink = np.maximum(ink, 0.95 * np.clip((0.010 - np.abs(stem)) / 0.006, 0, 1) * (foot > 0.10) * (foot < tall))
+        for side_ in (-1, 1):  # paired leaves climbing a thin stalk, smaller toward the top
+            t = ((foot - 0.13 + 0.055 * (side_ > 0)) / 0.115)
+            step = np.floor(t)
+            size = np.clip(1.1 - 0.75 * (step * 0.115) / tall, 0.2, 1.1)
+            a = side_ * stem / (0.115 * size)
+            b = (t % 1) - 0.25 - 0.55 * a
+            leaf_ = np.clip((0.21 * np.sin(np.pi * np.clip(a, 0, 1)) - np.abs(b)) / 0.08, 0, 1) * (a > 0) * (a < 1) * (foot > 0.14) * (foot < tall)
+            ink = np.maximum(ink, leaf_)
+        field = 0.94 + 0.06 * np.sin(x * 120)
+    elif p.look in ("wyrm", "spine"):
+        across, tall = (0.17 if p.look == "wyrm" else 0.42, 0.115)  # the tail is drawn wide and hangs narrow
+        best = np.zeros((h, w))
+        row = np.floor(y / tall)
+        for r in (0, 1):  # each row lies over the one below it, rounded keeled scales
+            k = row - r
+            px = (x / across + 0.5 * (k % 2)) % 1 - 0.5
+            t = (y - k * tall) / (2 * tall)
+            half = 0.5 * np.clip(np.sin(np.pi * np.clip(0.5 + 0.5 * t, 0, 1)), 0, 1) ** 0.6
+            on = (t >= 0) & (t < 1) & (np.abs(px) < half)
+            rim_ = np.clip((half - np.abs(px)) / 0.10, 0, 1)
+            best = np.where(on, (0.62 + 0.42 * t) * (0.55 + 0.45 * rim_), best)
+            ink = np.where(on, np.maximum(0.55 * np.clip(1 - np.abs(px) / 0.05, 0, 1) * (0.3 + t), 0.40 * np.clip(t * 1.6 - 0.8, 0, 1)), ink)
+        field = 0.35 + 0.95 * best
+        if p.look == "spine":  # the belly-pale plates of the ridge run down its middle
+            half = 0.46
+            t = (y / 0.23) % 1
+            on = np.abs(x) < half * (0.55 + 0.45 * t)
+            field = np.where(on, 0.75 + 0.45 * t, field)
+            ink = np.where(on, 0.72 * (0.6 + 0.4 * t) * np.clip((half * (0.55 + 0.45 * t) - np.abs(x)) / 0.03, 0, 1), ink)
+        ink = np.maximum(ink, 0.6 * band(edge, 0.02, 0.016))
+    elif p.look == "sun":
+        a, b = (x + y) / 0.20, (x - y) / 0.20
+        pad = np.sqrt(np.abs(np.sin(np.pi * a) * np.sin(np.pi * b)))
+        field = 0.72 + 0.36 * pad
+        ink = np.maximum(band(edge, 0.045, 0.026), 0.8 * band(edge, 0.110, 0.008))
+        if p.lo < 0:  # the sun of the Wall over its battlements
+            px, py = x, foot - 0.62
+            r, th = np.hypot(px, py), np.arctan2(px, py)
+            plain_ = np.clip((0.40 - r) / 0.02, 0, 1)
+            field = field + (0.98 - field) * plain_
+            ink = np.maximum(ink * (1 - plain_), np.maximum.reduce([band(r, 0.385, 0.014), np.clip((0.125 - r) / 0.008, 0, 1), np.clip((np.abs(np.cos(th * 6)) ** 3 * 0.20 + 0.13 - r) / 0.012, 0, 1) * (r > 0.15)]))
+    elif p.look == "seal":
+        ink = np.maximum(band(edge, 0.034, 0.020), 0.7 * band(edge, 0.085, 0.006))
+        field = 0.94 + 0.06 * np.sin(x * 150) * np.sin(y * 150)
+        for cy in np.arange(0.30, long - 0.7, 0.30):  # a buttoned pleat
+            r = np.hypot(np.abs(x) - wide * 0.28, y - cy)
+            metal = np.maximum(metal, np.clip((0.030 - r) / 0.008, 0, 1))
+    elif p.look == "tokens":
+        q = np.sin(x * 30) + 0.6 * np.sin(x * 71 + 1)
+        ink = 0.50 * np.clip((q - 0.5) / 0.3, 0, 1)
+        field = 0.92 + 0.08 * np.sin(y * 120)
+        for k, (row_, size) in enumerate(((0.44, 0.052), (0.33, 0.062), (0.20, 0.074), (0.085, 0.080))):  # four rows of coins, larger toward the hem
+            n = max(int(wide / (size * 2.12)), 2)
+            cx = (np.round((x / wide + 0.5) * n - 0.5 - 0.5 * (k % 2)) + 0.5 + 0.5 * (k % 2) - 0.5 * n) / n * wide
+            r = np.hypot(x - cx, foot - row_)
+            on = r < size
+            kind_ = (np.round(cx / wide * n) * 7 + k * 3) % 5
+            tone_ = np.where(kind_ == 0, 0.80, np.where(kind_ == 3, 1.18, 1.0))
+            coin_ = tone_ * (0.80 + 0.30 * (np.abs(r - size * 0.80) < 0.008) + 0.22 * (np.hypot(x - cx + 0.015, foot - row_ - 0.015) < size * 0.42))
+            metal = np.where(on, coin_, metal)
+            field = np.where((r >= size) & (r < size + 0.014), field * 0.6, field)
+    elif p.look == "ribs":
+        k = np.floor(y / 0.11)
+        px = (x / 0.16 + 0.5 * (k % 2)) % 1 - 0.5
+        arc = np.hypot(px * 2, 1 - (y / 0.11 - k))
+        field = 0.80 + 0.30 * np.clip(arc, 0, 1)
+        front = x + wide / 2 if p.hi <= 180 else wide / 2 - x  # from the open edge backward
+        for j in range(6):
+            at = 0.26 + 0.27 * j + 0.16 * np.clip(front / wide, 0, 1) ** 1.4 * -1 + 0.05
+            half = np.interp(front / wide, [0.02, 0.10, 0.9, 1], [0.004, 0.040, 0.034, 0.034])
+            d = np.abs(y - at) / half
+            on = (d < 1) & (front > 0.04)
+            field = np.where((d >= 1) & (d < 1.5) & (front > 0.04), field * 0.55, field)
+            ink = np.where(on, 0.60 + 0.42 * np.sqrt(np.clip(1 - d ** 2, 0, 1)), ink)
+            lash = (np.abs((front / wide * 4) % 1 - 0.5) < 0.05) & (d < 1.3)
+            ink, field = np.where(lash, 0.35, ink), np.where(lash, 0.8, field)
+        ink = np.maximum(ink, 0.55 * band(foot, 0.05, 0.016) * (np.abs((x / 0.045 + foot * 18) % 1 - 0.5) < 0.34))
+    elif p.look == "tiles":
+        tall = 0.125
+        k = np.floor(foot / tall)
+        t = foot / tall - k
+        px = (x / 0.17 + 0.5 * (k % 2)) % 1 - 0.5
+        lip = 0.16 + 0.60 * np.abs(px * 2) ** 2.4  # each tile hangs in a round lip over the next
+        over = t > lip * 0.55
+        field = np.where(over, 0.86 + 0.34 * np.clip(1 - (t - lip * 0.55) / 0.5, 0, 1), 0.42) * (0.90 + 0.20 * (np.sin(np.floor(x / 0.17 + 0.5 * (k % 2)) * 3.1 + k * 5.3) * 0.5 + 0.5))
+        field = field * np.where(np.abs(np.abs(px) - 0.5) < 0.035, 0.6, 1)
+        ink = np.maximum(band(foot, 0.030, 0.030), 0.0)
+    elif p.look == "runebands":
+        tall = long / 4
+        k = np.floor(foot / tall)
+        t = foot - k * tall
+        rim_ = np.minimum(np.minimum(t, tall - t), side)
+        field = np.where(rim_ < 0.012, 0.35, 1.0) * np.where(k % 2 == 0, 1.0, 1.22)
+        ink = band(rim_, 0.040, 0.014)
+        cell_ = 0.115
+        i_ = np.floor(x / cell_)
+        px, py = (x / cell_ - i_ - 0.5) * cell_, t - tall / 2
+        h1, h2 = np.sin(i_ * 12.9 + k * 78.2) * 43758.5 % 1, np.sin(i_ * 39.3 + k * 11.1) * 24634.6 % 1
+        stem = np.abs(px + 0.024)
+        arm = np.where(h1 < 0.33, np.abs(py - 0.03 - 0.8 * (px + 0.024)), np.where(h1 < 0.66, np.abs(np.abs(py) - (0.036 - (px + 0.024))), np.abs(py + 0.02 + 0.8 * (px + 0.024))))
+        arm = np.where((px > -0.024) & (px < 0.028), arm * 0.75, 9)
+        stem2 = np.where(h2 > 0.6, np.abs(px - 0.026), 9)
+        ink = np.maximum(ink, np.clip((0.0095 - np.minimum(np.minimum(stem, stem2), arm)) / 0.004, 0, 1) * (np.abs(py) < 0.068) * (side > 0.09))
+    elif p.look == "fell":
+        ink = np.maximum(band(edge, 0.030, 0.012), 0.85 * band(np.abs(x), wide * 0.16, 0.006))
+        field = 0.94 + 0.06 * np.sin(x * 160) * np.sin(y * 160)
+        front = np.where(p.lo < 90, x + wide / 2, wide / 2 - x) if p.hi <= 180 else np.where(p.hi > 270, wide / 2 - x, x + wide / 2)
+        for cy in np.arange(0.24, long - 0.30, 0.19):  # rib bones along the open edge
+            t = np.clip((front - 0.05) / 0.26, 0, 1)
+            half = 0.020 + 0.010 * np.clip(1 - np.minimum(t, 1 - t) / 0.12, 0, 1)
+            d = np.abs(y - cy + 0.07 * t ** 1.5) / half
+            on = (d < 1) & (front > 0.05) & (front < 0.31)
+            metal = np.where(on, 0.62 + 0.42 * np.sqrt(np.clip(1 - d ** 2, 0, 1)), metal)
+            field = np.where((d >= 1) & (d < 1.6) & (front > 0.05) & (front < 0.31), field * 0.6, field)
+    elif p.look == "lacehem":
+        q = np.abs(((x / wide + 0.5) * max(p.folds, 1)) % 1 - 0.5) * 2
+        field = 0.80 + 0.26 * (1 - q ** 2)
+        squeeze = np.interp(x, [-wide / 2, wide / 2], [p.left, p.right]) / long
+        up = foot * squeeze
+        size = 0.11
+        px, py = ((x / size) % 1 - 0.5) * size, ((up / size) % 1 - 0.5) * size
+        net = np.minimum(np.abs(np.abs(px) + np.abs(py) - size * 0.5), np.abs(np.hypot(px, py) - size * 0.22))
+        scallop = 0.24 + 0.035 * np.abs(np.sin(x / 0.16 * np.pi))
+        lace_ = up < scallop
+        field = np.where(lace_, field * 0.42, field)
+        ink = np.where(lace_, 0.62 * np.clip((0.011 - net) / 0.006, 0, 1), 0)
+        ink = np.maximum(ink, np.maximum(band(up, scallop, 0.012), band(up, 0.018, 0.014)))
+        ink = np.maximum(ink, 0.8 * band(up, scallop + 0.055, 0.005))
+    elif p.look == "bronze":
+        size, tall = 0.15, 0.115
+        k = np.floor(foot / tall)
+        for r in (0, 1):
+            j = k + r
+            px = (x / size + 0.5 * (j % 2)) % 1 - 0.5
+            t = (foot - (j - 1) * tall) / (2 * tall)  # 0 at the point of a scale, 1 where it is sewn on
+            half = 0.5 * np.clip(t * 2.4, 0, 1) ** 0.5
+            on = (np.abs(px) < half) & (t >= 0) & (t < 1)
+            shine = (1.25 - 0.75 * t) * (0.70 + 0.30 * np.clip((half - np.abs(px)) / 0.10, 0, 1))
+            field = np.where(on, shine, field if r else 0.4)
+            ink = np.where(on, 0.55 * np.clip(1 - np.abs(t - 0.12 - 0.35 * np.abs(px) ** 2) / 0.10, 0, 1), ink)
+        cuff = foot < 0.10  # the wool below the last scales
+        rose = np.where(cuff, 1.0, rose)
+        ink = np.where(cuff, 0, ink)
+        ink = np.maximum(ink, 0.8 * band(side, 0.030, 0.016))
+    elif p.look in ("pteruges", "sash"):
+        if p.look == "sash":
+            field = 0.86 + 0.18 * np.abs(np.sin(x * 40))
+            ink = np.maximum.reduce([band(side, 0.030, 0.012), band(foot, 0.20, 0.014), band(foot, 0.26, 0.007), (foot < 0.13) * (np.abs((x / 0.045) % 1 - 0.5) < 0.30) * 0.9])
+        else:
+            n = max(int(round(wide / 0.24)), 1)
+            q = ((x / wide + 0.5) * n) % 1 - 0.5
+            gap = (0.5 - np.abs(q)) * wide / n
+            field = np.where(gap < 0.014, 0.30, 1.0 - 0.35 * np.clip((0.035 - gap) / 0.02, 0, 1))
+            ink = 0.55 * band(gap, 0.036, 0.005) * (np.abs((y / 0.045) % 1 - 0.5) < 0.30)
+            for cy, tall in ((0.24, 0.16), (0.46, 0.16), (0.68, 0.16)):
+                e_ = np.minimum(gap - 0.046, tall / 2 - np.abs(foot - cy))
+                metal = np.maximum(metal, np.where(e_ > 0, 0.80 + 0.45 * np.clip(1 - np.abs(e_ - 0.014) / 0.012, 0, 1) + 0.25 * np.clip((foot - cy) / tall, -0.5, 0.5), 0))
+                field = np.where((e_ <= 0) & (e_ > -0.014), field * 0.6, field)
+            tassel = np.clip((0.022 - np.abs(q) * wide / n * 0.5) / 0.01, 0, 1)
+            ink = np.maximum(ink, 0.8 * (foot < 0.12) * (np.abs((x / 0.030) % 1 - 0.5) < 0.28) * (gap > 0.02) + 0 * tassel)
     elif p.look == "scarf":
         ink = np.maximum.reduce([band((foot - 0.16) % 0.62, 0.05, 0.022) * (foot < 1.6), 0.8 * band((foot - 0.16) % 0.62, 0.13, 0.010) * (foot < 1.6), band(side, 0.03, 0.012), np.where(foot < 0.12, (np.abs((x / 0.05) % 1 - 0.5) < 0.28) * 1.0, 0)])
     elif p.look == "bound":  # a broad strip of darker hide round every edge, sewn on with two rows of pale thread
@@ -439,9 +834,18 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.maximum(ink, 0.8 * np.maximum(sewn, tack))
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]
     out = base + (rgb(p.thread) - base) * (0.92 * np.clip(ink, 0, 1))[..., None]
-    out = out + (rgb("#E9C4BE") - out) * rose[..., None]
+    out = out + (rgb({"gothic": "#5E1830", "bronze": "#2E3E5E"}.get(p.look, "#E9C4BE")) - out) * rose[..., None]
+    if p.look == "gothic":
+        out = out + (rgb(p.thread) - out) * (0.92 * np.clip(ink, 0, 1))[..., None]
+    if p.look == "flames":  # white, then ember, then gold at the points nearest the hem
+        glow = np.clip(1.15 - foot / 0.5, 0, 1)[..., None]
+        out = out + (rgb(p.thread) * (1 - 0.55 * glow) + rgb("#E8A040") * 0.55 * glow - out) * np.clip(metal, 0, 1)[..., None]
     if p.look == "lamellar":
         out = out + (rgb("#B48A44") - out) * brass[..., None]
+    if p.look in ("tokens", "seal", "fell", "pteruges"):
+        out = np.where(metal[..., None] > 0.02, rgb({"tokens": "#B88C3E", "seal": "#77747C", "fell": "#A9AB9C", "pteruges": "#A47A40"}[p.look]) * metal[..., None], out)
+    if p.look == "nailed":
+        out = np.where(metal[..., None] > 0.02, rgb("#6E6863") * metal[..., None], out)
     if p.look in ("plated", "shards"):
         tone = rgb("#86827E") if p.look == "plated" else rgb("#8A7CC0")
         out = np.where(metal[..., None] > 0.02, tone * metal[..., None] * (0.92 if p.look == "plated" else 0.55), out)

@@ -149,20 +149,29 @@ SNOW = replace(HARE.tip, dark="#A09276")  # winter fur: a dark this pale keeps t
 
 
 def lop_ear(s, p):
-    """One long soft ear. The left one folds over at once and hangs beside the face down to the collar."""
-    way = [(s * 0.34, -0.06, 0.70), (s * 0.52, -0.09, 0.82), (s * 0.74, -0.14, 0.80), (s * 0.90, -0.20, 0.58), (s * 0.965, -0.27, 0.22), (s * 0.970, -0.33, -0.14), (s * 0.945, -0.38, -0.46), (s * 0.915, -0.40, -0.70), (s * 0.900, -0.41, -0.84)]
-    if s < 0:  # the right one is pricked up and only its tip falls over: a hare that has heard something
-        way = [(-0.32, 0.00, 0.66), (-0.40, 0.02, 0.84), (-0.50, 0.03, 1.04), (-0.62, 0.01, 1.22), (-0.78, -0.05, 1.32), (-0.96, -0.13, 1.25), (-1.07, -0.19, 1.06), (-1.10, -0.22, 0.84)]
-    wide = lambda u: np.interp(u, [0, 0.12, 0.30, 0.52, 0.76, 0.92, 1.0], [0.20, 0.25, 0.36, 0.47, 0.45, 0.31, 0.06])
-    face = np.array((0.84, -0.54, 0.0)) * (s, 1, 1)  # turned half forward, so the hollow shows beside the face
+    """One long soft ear. The left one folds over at once and hangs beside the face down to the collar; the right one is pricked up
+    and only its last quarter tips forward: a hare that has heard something."""
+    if s > 0:
+        way = [(0.34, -0.06, 0.70), (0.52, -0.09, 0.82), (0.74, -0.14, 0.80), (0.90, -0.20, 0.58), (0.965, -0.27, 0.22), (0.970, -0.33, -0.14), (0.945, -0.38, -0.46), (0.915, -0.40, -0.70), (0.900, -0.41, -0.84)]
+        wide, face, thick, bow, inside = [0.20, 0.25, 0.36, 0.47, 0.45, 0.31, 0.06], (0.84, -0.54, 0.0), 0.11, 0.085, (-0.030, -0.050, -0.045)  # turned half forward, so the hollow shows
+    else:
+        way = [(-0.34, 0.10, 0.62), (-0.38, 0.14, 0.84), (-0.43, 0.16, 1.06), (-0.48, 0.13, 1.26), (-0.53, 0.03, 1.40), (-0.57, -0.11, 1.40), (-0.60, -0.20, 1.28), (-0.61, -0.22, 1.14)]
+        wide, face, thick, bow, inside = [0.18, 0.27, 0.38, 0.42, 0.36, 0.22, 0.04], (1.0, 0.0, 0.15), 0.05, 0.060, (0.0, -0.045, -0.02)
+    across = lambda u: np.interp(u, [0, 0.12, 0.30, 0.52, 0.76, 0.92, 1.0], wide)
     fur, rose = down(p.tip, 0.55), H.hair("#D9A894")
     hollow = lambda c: smooth(0.02, 0.09, np.minimum(c.eb, c.et)) * smooth(0.10, 0.24, c.u) * smooth(0.98, 0.88, c.u)
     path = K.PchipInterpolator(np.linspace(0, 1, len(way)), np.array(way))
     dense = [tuple(path(t)) for t in np.linspace(0, 1, 25)]
-    us = [0, 0.05, 0.11, 0.17, 0.23, 0.29, 0.36, 0.46, 0.57, 0.68, 0.79, 0.88, 0.95, 1]
-    out = K.ribbon(f"Ear{s}", dense, wide, p.fur, across=face, us=us, vs=5, bow=0.085 * s, rims="bt", thick=0.045, back=True, flip=s < 0, relief=fur["relief"], layers=lambda c, h: [*fur["layers"](c, h), (0.6 * smooth(0.86, 1.0, c.u), p.tip)])
-    inner = K.ribbon(f"EarInner{s}", [(x - s * 0.030, y - 0.050 * min(1, i / 6), z - 0.045 * (i < 7)) for i, (x, y, z) in enumerate(dense)], lambda u: wide(u) * 0.86, p.tip, across=face, us=us, vs=3, bow=0.05 * s, rims="", flip=s > 0, back=True, layers=lambda c, h: [(0.95 * hollow(c), rose)])
+    us = [0, 0.05, 0.11, 0.17, 0.23, 0.29, 0.36, 0.46, 0.57, 0.68, 0.79, 0.88, 0.95, 1] if s > 0 else [0, 0.15, 0.30, 0.42, 0.50, 0.56, 0.62, 0.68, 0.74, 0.82, 0.91, 1]
+    out = K.ribbon(f"Ear{s}", dense, across, p.fur, across=face, us=us, vs=5, bow=bow, rims="bt", thick=thick, back=True, relief=fur["relief"], layers=lambda c, h: [*fur["layers"](c, h), (0.6 * smooth(0.86, 1.0, c.u), p.tip)])
+    inner = K.ribbon(f"EarInner{s}", [np.array(q) + np.array(inside) * (1, min(1, i / 6), (i < 7) * (s > 0)) for i, q in enumerate(dense)], lambda u: across(u) * 0.86, p.tip, across=face, us=us, vs=3, bow=bow * 0.6, rims="", flip=s > 0, back=True, layers=lambda c, h: [(0.95 * hollow(c), rose)])
     return [out, inner]
+
+
+def on_face(th, z, off=0.0):
+    """A point on the face itself, a cylinder that lies closer than the hair W.skin() follows."""
+    r = math.radians(th)
+    return np.array(((0.60 + off) * math.sin(r), -(0.60 + off) * math.cos(r), z))
 
 
 def hare_helm():
@@ -176,17 +185,19 @@ def hare_helm():
         return groove(d, 0.016, 0.014) * smooth(0.98, 0.85, c.v) + 0.010 * c.stitch + 0.018 * (K.noise3(c.P, 1.6, 4) - 0.5)
     bonnet = limb("Bonnet", [(0.26, 0.780, 0.722), (0.42, 0.775, 0.720), (0.58, 0.705, 0.665), (0.71, 0.515, 0.495), (0.785, 0.004, 0.004)], FULL, 2.2, us=19, vs=6, tone=p.coat, at=Y.SNUG, rims="b", thick=0.04, low=lambda th: Y.nape(0.62)(th) + 0.10 * np.clip(1 - near(th, 0) / 60, 0, 1), relief=relief, layers=R.SEWN)
     arch = [(62, -0.58), (66, -0.30), (64, 0.0), (54, 0.24), (36, 0.36), (18, 0.395), (0, 0.405)]  # white winter fur round the whole face
-    way = [tuple(W.skin(-t, z, 0.040)) for t, z in arch] + [tuple(W.skin(t, z, 0.040)) for t, z in arch[-2::-1]]
-    rim = fringe_of("Rim", way, lambda u: np.interp(np.minimum(u, 1 - u), [0, 0.03, 0.12, 0.5], [0.01, 0.070, 0.090, 0.068]), SNOW, LINEN, 25, 8)
+    way = [tuple(on_face(-t, z, 0.030 + 0.025 * t / 60)) for t, z in arch] + [tuple(on_face(t, z, 0.030 + 0.025 * t / 60)) for t, z in arch[-2::-1]]
+    rim = fringe_of("Rim", way, lambda u: np.interp(np.minimum(u, 1 - u), [0, 0.03, 0.12, 0.5], [0.01, 0.110, 0.115, 0.066]), SNOW, LINEN, 25, 8)
+
+    def pressed(q):  # over the brow the fur is brushed flat against the forehead
+        r = np.hypot(q[..., 0], q[..., 1])
+        k = 1 - (1 - np.clip((0.655 + 0.34 * (r - 0.655)) / np.maximum(r, 1e-6), 0, 1)) * smooth(0.16, 0.34, q[..., 2]) * smooth(0.60, 0.44, np.abs(q[..., 0])) * (q[..., 1] < 0)
+        return q * np.stack([k, k, np.ones_like(k)], -1)
+    rim.moves.append(pressed)
     parts = [bonnet, rim]
     for s in (-1, 1):
         parts += lop_ear(s, p)
-        a, b = sorted((s * 66, s * 118))
+        a, b = sorted((s * 48, s * 118))
         parts.append(limb(f"Flap{s}", [(-0.52, 0.775, 0.735), (-0.20, 0.800, 0.745), (0.28, 0.790, 0.728)], (a, b), 2.2, us=6, vs=4, tone=p.coat, at=Y.SNUG, rims="blr", back=True, thick=0.04, sides=lambda v: 13 * (1 - v) ** 2, relief=R.sewn, layers=R.SEWN))
-    # the bonnet's crown strap with its tin buckle, a button where each ear is sewn on
-    for s in (-1, 1):
-        at = W.skin(s * 90, 0.62, 0.05)
-        parts.append(disc(f"EarButton{s}", tuple(at + (0, -0.06, 0.02)), (s, -0.5, 0.7), 0.060, [(1, -0.02), (0.9, 0.024), (0.5, 0.016), (0, 0.030)], p.fit, 9))
     return parts
 
 
@@ -227,7 +238,7 @@ def hare_torso():
 def hare_pauldron():
     """The jacket's sleeve, gathered at the shoulder, with a cuff of winter fur above the elbow."""
     p = HARE
-    return [leather_sleeve(p.coat), Y.full("Puff", [(-0.10, 0.545, 0.545), (0.10, 0.585, 0.585), (0.36, 0.603, 0.600), (0.60, 0.603, 0.600), (0.72, 0.48, 0.48), (0.765, 0.004, 0.004)], p.coat, at=0.01, count=13, depth=0.024, vs=6, rims=""),
+    return [leather_sleeve(p.coat), Y.full("Puff", [(-0.10, 0.545, 0.545), (0.10, 0.585, 0.585), (0.36, 0.603, 0.600), (0.60, 0.603, 0.600), (0.72, 0.48, 0.48), (0.765, 0.004, 0.004)], p.coat, at=0.01, count=6, depth=0.014, vs=6, rims=""),
             H.pelt("SleeveFur", [(-0.22, 0.575, 0.575), (-0.13, 0.625, 0.625), (-0.03, 0.585, 0.585)], FULL, p, us=25, n=6, ragged=0.03, size=0.13, tone=SNOW, tip=LINEN)]
 
 
@@ -389,7 +400,8 @@ def boar_helm():
         long = 0.38 + 0.12 * math.sin(math.pi * k) + 0.03 * (i % 2)
         for s, lean in ((-1, 0.20), (0, 0.0), (1, 0.20)):
             tip = root + out * (long if s == 0 else long * 0.80) + back * (0.24 + 0.05 * (i % 3)) + np.array((s * lean, 0, 0))
-            parts.append(K.shard(f"Bristle{i}{s}", tuple(root + (s * 0.075, 0, -0.03) - out * 0.02), tuple(tip), 0.25, p.fur, (s if s else 0.02, 0, 0.12 if s else 0), thick=0.065, belly=0.30, us=3, vs=(0, 0.35, 0.7, 1), rims="", back=True, relief=lambda c: 0.022 * np.abs(np.sin(c.x * 60 + 3 * noise(c.x, c.y, 2, 3))), layers=lambda c, h: [(smooth(0.55, 0.98, c.v) * 0.85, p.tip)]))
+            foot = root + (s * 0.075, 0, -0.03) - out * 0.02
+            parts.append(roll(f"Bristle{i}{s}", [tuple(foot), tuple(foot * 0.45 + tip * 0.55 + out * 0.03), tuple(tip)], lambda u: 0.085 * (1 - u) ** 0.8 + 0.001, p.fur, us=4, sides=5, relief=lambda c: 0.012 * np.abs(np.sin(c.u * math.pi * 7)) * smooth(1.0, 0.5, c.v), layers=lambda c, h: [(smooth(0.45, 0.95, c.v) * 0.85, p.tip)]))
     for s in (-1, 1):
         # the cheek of thick hide that holds the tusk
         a, b = sorted((s * 60, s * 112))
@@ -435,7 +447,7 @@ def boar_arm(left=False):
     p = BRISTLE
     quilt = diamonds(0.21, 0.030)
     parts = [Y.sleeve(QUILTED, relief=lambda c: quilt(c) * 0.7), limb("CoatSleeve", [(-0.30, 0.600, 0.596), (0.0, 0.612, 0.608), (0.30, 0.612, 0.610)], FULL, 6, us=BOX, vs=3, tone=OXBLOOD, rims="b", back=True, thick=0.045, low=lambda th: 0.0 * th, relief=lambda c: R.sewn_edge(c, "b"), layers=R.SEWN)]
-    parts.append(shoulder("Cap", OXBLOOD, relief=lambda c: R.sewn_edge(c, "b"), layers=R.SEWN))
+    parts.append(shoulder("Cap", p.fur if left else OXBLOOD, relief=lambda c: R.sewn_edge(c, "b"), layers=R.SEWN))
     if not left:
         return parts + [disc("Stud", (0.660, 0, 0.42), (1, 0, 0.12), 0.095, [(1, -0.02), (0.9, 0.03), (0.6, 0.02), (0, 0.055)], p.fit, 6)]
     for i, (z, r) in enumerate(((-0.10, 0.690), (0.10, 0.695), (0.30, 0.690))):
@@ -479,23 +491,28 @@ def bear_helm():
     """The bear's own scalp as a deep hood: round ears, thick fur round the whole face, its claws on a cord over the brow."""
     p = BEAR
     y0 = Y.SNUG[1]
-    dome = H.pelt("Hood", [(0.26, 0.905, 0.780), (0.44, 0.925, 0.850), (0.66, 0.830, 0.800), (0.86, 0.570, 0.580), (0.96, 0.280, 0.290), (0.985, 0.004, 0.004)], FULL, p, us=27, n=2.3, ragged=0.04, size=0.27, at=Y.SNUG)
-    wander = lambda th, z: 0.028 * np.sin(np.radians(np.asarray(th)) * 11)
-    sides_ = H.pelt("HoodSides", [(-0.78, 1.080, 1.040), (-0.40, 1.010, 0.980), (0.00, 0.950, 0.900), (0.34, 0.900, 0.800)], (58, 302), p, us=29, n=2.4, ragged=0.14, size=0.27, at=Y.SNUG, bulge=wander)
+    wander = lambda th, z: 0.028 * np.sin(np.radians(np.asarray(th)) * 11) * smooth(0.30, 0.0, z)
+    lie = lambda th, z: wander(th, z) - 0.115 * smooth(75, 30, near(th, 0)) * smooth(0.95, 0.45, z) + 0.17 * smooth(0.40, -0.90, z)  # close to the forehead, wide over the shoulders
+    long_ = lambda th: -1.02 * smooth(44, 60, near(th, 0))
+    # one hide from the brow over the head to the shoulders, so nothing steps
+    hood = H.pelt("Hood", [(0.27, 0.935, 0.840), (0.36, 0.930, 0.840), (0.48, 0.915, 0.845), (0.62, 0.855, 0.815), (0.76, 0.720, 0.715), (0.88, 0.530, 0.545), (0.96, 0.280, 0.290), (0.985, 0.004, 0.004)], FULL, p, us=35, n=2.3, ragged=0.10, size=0.27, at=Y.SNUG, bulge=lie, low=long_)
+    hood.vs = np.array([0, 0.18, 0.34, 0.48, 0.60, 0.70, 0.80, 0.90, 1.0])
     lining = limb("HoodLining", [(-0.70, 0.900, 0.860), (-0.30, 0.860, 0.820), (0.24, 0.800, 0.735)], (54, 306), 2.3, us=15, vs=3, tone=H.hair("#7A5A3E"), at=Y.SNUG, rims="", back=True, thick=0.03, relief=lambda c: 0.02 * noise(c.x * 14, c.y * 3, 1, 3))
-    parts = [dome, sides_, lining]
+    parts = [hood, lining]
     for s in (-1, 1):  # a thick lock of fur framing the face
-        way = [tuple(W.skin(s * t, z, off)) for t, z, off in ((34, 0.36, 0.070), (50, 0.18, 0.105), (60, -0.12, 0.130), (62, -0.44, 0.145), (60, -0.74, 0.150), (57, -0.96, 0.130))]
-        parts.append(roll(f"Edge{s}", way, lambda u: np.interp(u, [0, 0.15, 0.5, 0.85, 1], [0.060, 0.110, 0.130, 0.110, 0.012]), p.fur, us=11, sides=8, **H.coat_of(p, p.tip, 0.20)))
-        at = (s * 0.66, y0 - 0.02, 0.86)
-        parts.append(disc(f"Ear{s}", at, (s * 0.35, -1, 0.10), 0.240, [(1, -0.10), (0.98, 0.04), (0.66, 0.045), (0.55, -0.02), (0, -0.04)], p.fur, 14, relief=down(p.tip)["relief"], layers=lambda c, h: [(0.9 * smooth(0.42, 0.56, c.v), H.hair("#8E6A48"))]))
-        parts.append(disc(f"EarBack{s}", tuple(np.array(at) + (0, 0.05, 0)), (-s * 0.35, 1, 0.0), 0.245, [(1, 0.02), (0.85, 0.09), (0, 0.13)], p.fur, 14, **down(p.tip)))
+        way = [tuple(W.skin(s * t, z, off)) for t, z, off in ((46, 0.24, 0.020), (54, 0.12, 0.070), (60, -0.12, 0.130), (62, -0.44, 0.145), (60, -0.74, 0.150), (57, -0.96, 0.130))]
+        parts.append(roll(f"Edge{s}", way, lambda u: np.interp(u, [0, 0.12, 0.30, 0.55, 0.85, 1], [0.010, 0.045, 0.100, 0.130, 0.110, 0.012]), p.fur, us=11, sides=8, **H.coat_of(p, p.tip, 0.20)))
+        at = np.array((s * 0.60, y0 - 0.02, 0.84))
+        ragged = lambda q, s=s: 0.92 + 0.12 * (np.sin(np.round(np.asarray(q) / 20) * 5.17 + s) * 43758.5453 % 1)
+        coat = down(H.hair("#8E6A48"), 0.7)
+        parts.append(disc(f"Ear{s}", tuple(at), (s * 0.35, -1, 0.10), 0.190, [(1, -0.12), (1.0, 0.0), (0.80, 0.055), (0.56, 0.030), (0, 0.0)], p.fur, 18, edge=ragged, relief=lambda c, coat=coat: 2.2 * coat["relief"](c), layers=lambda c, h, coat=coat: [(0.8 * smooth(0.35, 0.60, c.v), H.hair("#7A5A40")), *coat["layers"](c, h)]))
+        parts.append(disc(f"EarBack{s}", tuple(at + (0, 0.05, 0)), (-s * 0.35, 1, 0.0), 0.195, [(1, 0.0), (0.88, 0.12), (0, 0.18)], p.fur, 18, edge=ragged, relief=lambda c, coat=coat: 2.2 * coat["relief"](c), layers=down(p.tip)["layers"]))
     # five claws on a cord across the brow, lying flat
-    parts.append(roll("ClawCord", [tuple(W.skin(t, 0.315 - 0.00010 * t * t, 0.085)) for t in np.linspace(-46, 46, 11)], 0.026, BEAR.trim, us=11, sides=5))
+    parts.append(roll("ClawCord", [tuple(W.skin(t, 0.315 - 0.00010 * t * t, 0.045)) for t in np.linspace(-46, 46, 11)], 0.026, BEAR.trim, us=11, sides=5))
     for i, t in enumerate((-34, -17, 0, 17, 34)):
         z = 0.315 - 0.00010 * t * t
         long = 0.21 if i == 2 else 0.18 if i in (1, 3) else 0.15
-        parts.append(H.tusk(f"Claw{i}", [tuple(W.skin(t, z + 0.045, 0.080)), tuple(W.skin(t, z - 0.06, 0.100)), tuple(W.skin(t * 1.02, z - long, 0.060))], 0.050, CLAW))
+        parts.append(H.tusk(f"Claw{i}", [tuple(W.skin(t, z + 0.045, 0.040)), tuple(W.skin(t, z - 0.06, 0.042)), tuple(W.skin(t * 1.02, z - long, 0.018))], 0.046, CLAW))
     return parts
 
 
@@ -521,11 +538,13 @@ def bear_torso():
     # the mantle, wide over the shoulders, open in front
     parted = lambda v: 9 * (1 - v) ** 1.2
     parts.append(H.pelt("Mantle", [(0.02, 1.065, 0.800), (0.30, 1.065, 0.800), (0.58, 1.040, 0.775), (0.80, 0.930, 0.720), (0.92, 0.780, 0.690)], (30, 330), p, us=33, n=4.4, ragged=0.15, size=0.30, sides=parted))
-    parts.append(H.pelt("MantleHigh", [(0.50, 1.020, 0.880), (0.72, 0.970, 0.840), (0.90, 0.830, 0.760), (1.02, 0.760, 0.740)], (38, 322), p, us=29, n=3.6, ragged=0.13, size=0.27, sides=parted))
+    parts[-1].rims = "blr"
+    parts.append(H.pelt("MantleHigh", [(0.50, 1.020, 0.880), (0.72, 0.970, 0.840), (0.90, 0.830, 0.760), (1.02, 0.760, 0.740)], (38, 322), p, us=29, n=3.6, ragged=0.13, size=0.27, sides=parted, high=lambda th: -0.20 * smooth(95, 45, near(th, 0))))
+    parts[-1].rims = "blr"
     # the great paws tied across the breast
     for s in (-1, 1):
         way = [(s * 0.62, -0.72, 0.70), (s * 0.42, -0.80, 0.52), (s * 0.22, -0.835, 0.36), (s * 0.10, -0.845, 0.25)] if s > 0 else [(s * 0.62, -0.72, 0.70), (s * 0.40, -0.79, 0.50), (s * 0.18, -0.815, 0.33), (s * 0.06, -0.80, 0.15)]
-        parts.append(roll(f"Paw{s}", way, lambda u: np.interp(u, [0, 0.5, 0.85, 0.97, 1], [0.150, 0.110, 0.130, 0.095, 0.02]), p.fur, us=9, sides=9, **H.coat_of(p, p.tip, 0.17)))
+        parts.append(roll(f"Paw{s}", way, lambda u: np.interp(u, [0, 0.08, 0.5, 0.85, 0.97, 1], [0.01, 0.140, 0.110, 0.130, 0.095, 0.01]), p.fur, us=9, sides=9, **H.coat_of(p, p.tip, 0.17)))
         end = np.array(way[-1])
         for i, d in enumerate((-0.075, -0.025, 0.025, 0.075)):
             parts.append(H.tusk(f"PawClaw{s}{i}", [tuple(end + (d, -0.070, 0.03)), tuple(end + (d * 1.25, -0.115, -0.07)), tuple(end + (d * 1.25, -0.070, -0.18))], 0.028, CLAW))
@@ -583,9 +602,9 @@ def starry(c, size=0.26, seed=2):
 def moon_helm():
     """A hat cut from the moon: the brim is one crescent, a hand wide over her left shoulder and gone over the right brow; the month hangs from its edge in tin."""
     y0 = Y.SNUG[1]
-    crown = limb("Crown", [(0.25, 0.785, 0.726), (0.42, 0.775, 0.720), (0.58, 0.700, 0.660), (0.70, 0.520, 0.500), (0.755, 0.260, 0.250), (0.765, 0.004, 0.004)], FULL, 2.2, us=21, vs=7, tone=DUSK, at=Y.SNUG, rims="", thick=0.04, relief=lambda c: 0.024 * (K.noise3(c.P, 1.5, 4) - 0.5), layers=lambda c, h: [(starry(c) * smooth(0.80, 0.60, c.v), TIN)])
+    crown = limb("Crown", [(0.40, 0.800, 0.742), (0.54, 0.795, 0.738), (0.67, 0.755, 0.705), (0.745, 0.640, 0.605), (0.775, 0.320, 0.310), (0.780, 0.004, 0.004)], FULL, 2.2, us=21, vs=7, tone=DUSK, at=Y.SNUG, rims="", thick=0.04, relief=lambda c: 0.024 * (K.noise3(c.P, 1.5, 4) - 0.5), layers=lambda c, h: [(starry(c) * smooth(0.80, 0.60, c.v), TIN)])
     way = math.radians(112)  # the heading of its widest place: her left, a little behind
-    mid, big = 0.60, 1.25
+    mid, big = 0.66, 1.36
 
     def reach(th):  # from the head to the rim of a circle whose middle lies beside the head
         a = np.radians(th) - way
@@ -594,7 +613,7 @@ def moon_helm():
 
     def brim(u, v):
         th = u * 360 - 180
-        root = W.skin(th, 0.270, 0.020)
+        root = W.skin(th, 0.270, 0.020) + (0, 0, 0.165)
         out = (root - (0, y0, 0)) * (1, 1, 0)
         out /= np.linalg.norm(out, axis=-1, keepdims=True)
         long = reach(th)
@@ -605,10 +624,10 @@ def moon_helm():
         c.ring = smooth(0.010, 0.005, np.abs(c.et - 0.130)) * smooth(0.12, 0.2, c.eb)
         return 0.018 * c.rim + 0.008 * c.ring + 0.016 * (noise(c.x, c.y, 1.4, 6) - 0.5)
     rim = K.surface("Brim", brim, 37, [0, 0.35, 0.7, 1], DUSK, closed=True, rims="t", back=True, thick=0.045, relief=silver, layers=lambda c, h: [(c.rim, TIN), (0.8 * c.ring, TIN), (starry(c, 0.24, 5) * smooth(0.17, 0.20, c.et) * smooth(0.04, 0.08, c.eb), TIN)])
-    band = limb("Band", [(0.285, 0.802, 0.742), (0.355, 0.812, 0.752), (0.425, 0.796, 0.738)], FULL, 2.2, us=21, vs=3, tone=NIGHT, at=Y.SNUG, rims="t", back=True, thick=0.03, relief=lambda c: 0.012 * np.abs(np.sin(c.v * math.pi * 3)))
+    band = limb("Band", [(0.185, 0.785, 0.724), (0.300, 0.802, 0.742), (0.450, 0.790, 0.732)], FULL, 2.2, us=21, vs=3, tone=NIGHT, at=Y.SNUG, low=Y.nape(0.12), rims="b", back=True, thick=0.03, relief=lambda c: 0.012 * np.abs(np.sin(c.v * math.pi * 3)))
     parts = [crown, rim, band]
     # the lying moon over her right temple, where the brim is gone
-    at = W.skin(-34, 0.415, 0.080)
+    at = W.skin(-34, 0.330, 0.080)
     out = (at - (0, y0, 0)) * (1, 1, 0) + np.array((0, 0, 0.10))
     parts.append(Q.crescent("Moon", TIN, 0.215, 110, 0.075, tuple(at), tuple(out)))
     # the month: seven moons on short chains along the wide edge

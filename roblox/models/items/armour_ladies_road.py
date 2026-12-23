@@ -96,7 +96,8 @@ def wayfarer_helm():
         return p + np.stack([0 * k, 0.07 * k, -dent], -1)
     crown.moves.append(worn)
     pinned = lambda th: smooth(78, 30, near(th, -14))  # 1 where the brim is turned up: the brow, a little more to her right
-    lengths = lambda th: 0.40 + 0.26 * smooth(70, 170, near(th, 0)) - 0.02 * pinned(th)
+    notch = lambda th: np.exp(-(np.minimum(near(th, 122), near(th, -122)) / 21.0) ** 2)  # a shallow curve where a ram's horns come down past the brim
+    lengths = lambda th: 0.40 + 0.26 * smooth(70, 170, near(th, 0)) - 0.02 * pinned(th) - 0.21 * notch(th)
 
     def brim(u, v):
         th = u * 360 - 180
@@ -110,7 +111,8 @@ def wayfarer_helm():
         z = (1 - up) * long * v * np.sin(flat + 0.30 * v) + up * long * (v ** 1.15)
         return root + out * r[..., None] + np.stack([0 * z, 0 * z, z], -1)
     line = lambda c: sewn_edge(c, "t")
-    rim = K.surface("Brim", brim, 31, [0, 0.14, 0.4, 0.72, 1], COAT, closed=True, rims="t", back=True, thick=0.045, flip=False, relief=line, layers=lambda c, h: [(0.9 * c.stitch, OAT)])
+    around = sorted({*np.linspace(0, 1, 31), *[(k + s * t) / 360 for k, s in ((180, 1), (180, -1)) for t in (98, 110, 122, 134, 146)]})
+    rim = K.surface("Brim", brim, around, [0, 0.14, 0.4, 0.72, 1], COAT, closed=True, rims="t", back=True, thick=0.045, flip=False, relief=line, layers=lambda c, h: [(0.9 * c.stitch, OAT)])
     band = limb("Band", [(0.335, 0.800, 0.742), (0.40, 0.812, 0.754), (0.465, 0.792, 0.736)], (24, 316), 2.3, us=15, vs=3, tone=DARK, at=Y.SNUG, rims="bt", back=True, thick=0.03, relief=lambda c: groove(np.abs(c.y - c.height / 2) - 0.035, 0.010, 0.007))
     parts = [lining, crown, rim, band]
     # the pin: the coin the Carriage gives to everyone it brings, and a sprig from the orchards along the road
