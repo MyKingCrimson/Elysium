@@ -425,8 +425,9 @@ def bake(bpy, lows, highs, folder: Path, stem: str, map_size: int, cage_of, shar
             image.pixels.foreach_get(px)
             layers.append((np.clip(px.reshape(image.size[1], image.size[0], 4)[::-1, :, :3], 0, 1) * 255 + .5).astype(np.uint8))
         if missed is None:
-            missed = [layer.max(2, keepdims=True) < 20 for layer in layers[:2]]  # nothing is that smooth
-        px = np.where(missed[0], np.where(missed[1], layers[2], layers[1]), layers[0])
+            missed = [layer.max(2, keepdims=True) < 20 for layer in layers]  # nothing is that smooth
+            nearest = _nearest_painted(~missed[0][..., 0] | ~missed[1][..., 0] | ~missed[2][..., 0])
+        px = np.where(missed[0], np.where(missed[1], layers[2], layers[1]), layers[0])[nearest]
         if channel == "Normal":  # leaning over this far, a ray has hit the back of a folded layer: such spots become flat, or they shine black
             wrong = Image.fromarray(((px[..., 2] < 170) * 255).astype(np.uint8)).filter(ImageFilter.MaxFilter(5)).filter(ImageFilter.GaussianBlur(2))
             flat = Image.new("RGB", wrong.size, (128, 128, 255))
@@ -437,6 +438,22 @@ def bake(bpy, lows, highs, folder: Path, stem: str, map_size: int, cage_of, shar
             small = Image.fromarray(lift(np.asarray(small), np.zeros((map_size, map_size), np.uint8), .55))
         small.convert("L" if channel == "Roughness" else "RGB").save(folder / f"{stem}_{channel}.png")
     return sheet
+
+
+def _nearest_painted(painted: np.ndarray) -> tuple:
+    """Rows and columns of a painted pixel close to each pixel. What no ray has reached, and all the room between the islands, takes its paint:
+    left black it shines through at the seams as soon as the sheet is seen smaller."""
+    size = painted.shape
+    for axis in (0, 1):  # the outermost pixels are half black already
+        painted = painted & np.roll(painted, 2, axis) & np.roll(painted, -2, axis)
+    row, col = (np.where(painted, k, -(1 << 20)).astype(np.int32) for k in np.indices(size))
+    here = np.indices(size)
+    for step in [1, *(1 << k for k in range(max(size).bit_length() - 1, -1, -1))]:
+        for down, right in ((0, step), (0, -step), (step, 0), (-step, 0), (step, step), (-step, -step), (step, -step), (-step, step)):
+            r2, c2 = (np.roll(k, (down, right), (0, 1)) for k in (row, col))
+            closer = (r2 - here[0]) ** 2.0 + (c2 - here[1]) ** 2.0 < (row - here[0]) ** 2.0 + (col - here[1]) ** 2.0
+            row, col = np.where(closer, r2, row), np.where(closer, c2, col)
+    return np.clip(row, 0, size[0] - 1), np.clip(col, 0, size[1] - 1)
 
 
 def smooth_step(a, b, x):
