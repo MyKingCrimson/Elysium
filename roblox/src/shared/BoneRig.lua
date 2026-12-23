@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the bones of a creature that is moved by code: puts each where its parent carries it, and keeps the springs its parts follow.
 -- Dependencies: MotionMath.
--- Public: new(parts) -> rig; place, stand, tilt (one bone); soft, swung (a named value that follows); bounded; carry (how far a bone has gone from rest).
+-- Public: new(parts) -> rig; place, stand, tilt (one bone); soft, swung (a named value that follows); bounded; carry (how far a bone has gone from rest); hold (a chain whose end stays put).
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 
 local BoneRig = {}
@@ -14,13 +14,14 @@ export type Rig = {
 	world: { [string]: CFrame }, -- where it then is, in the axes of the root
 	offsets: { [string]: Vector3 }, seated: { [string]: CFrame }, -- from the parent's pivot to its own
 	springs: { [string]: { x: number, v: number } },
+	limbs: { [string]: any },
 }
 
 local STAY = CFrame.new()
 BoneRig.Stay = STAY -- "as at rest", for place
 
 function BoneRig.new(parts: { [string]: Part }): Rig
-	local rig: Rig = { parts = parts, pose = {}, world = {}, offsets = {}, seated = {}, springs = {} }
+	local rig: Rig = { parts = parts, pose = {}, world = {}, offsets = {}, seated = {}, springs = {}, limbs = {} }
 	for name, part in parts do
 		rig.pose[name] = STAY
 		if part.parent then
@@ -90,6 +91,35 @@ end
 -- Where a bone's skin has gone from rest: times a point at rest (from the root), that is where the point is now.
 function BoneRig.carry(rig: Rig, name: string): CFrame
 	return rig.world[name] * CFrame.new(-rig.parts[name].pivot)
+end
+
+-- A chain whose end stays put: `first` starts at its joint, `second` halfway, and `last` is at `to`, turned as `way`.
+-- `knee` turns the side it bends to; it only matters where the limb is nearly straight along it.
+-- `taut`: the share of its length from which it straightens more and more slowly; `give`, 0 to 1: how much of that, so the limb never snaps tight.
+function BoneRig.hold(rig: Rig, names: { string }, first: number, second: number, last: number, to: Vector3, way: CFrame, roll: number, knee: CFrame?, taut: number?, give: number?)
+	local parts = rig.parts
+	local up = parts[names[first]].parent :: string
+	local held = rig.world[up]
+	local from = held * rig.offsets[names[first]]
+	local limb = rig.limbs[names[first]]
+	if not limb then
+		limb = MM.limb(parts[names[first]].pivot, parts[names[second]].pivot, parts[names[last]].pivot)
+		rig.limbs[names[first]] = limb
+	end
+	if taut then
+		local far, tight = (to - from).Magnitude, limb.l1 + limb.l2
+		local easy = taut * tight
+		if far > easy then
+			local room = tight - easy
+			local short = easy + room * (1 - math.exp((easy - far) / room))
+			to = to:Lerp(from + (to - from) * (short / far), give or 1)
+		end
+	end
+	local one, two = MM.bend(limb, from, to, if knee then held.Rotation * knee else held, roll)
+	for k, name in names do
+		if k == last then BoneRig.stand(rig, name, way) elseif k == second then BoneRig.stand(rig, name, two) elseif k == first then BoneRig.stand(rig, name, one)
+		else BoneRig.place(rig, name, STAY) end -- as the piece before it
+	end
 end
 
 return BoneRig

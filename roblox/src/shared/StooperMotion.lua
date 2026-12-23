@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how the Stooper moves: feeding on its three sleepers, letting them go, walking, its two arm attacks. Maths only.
--- Dependencies: MotionMath, BoneRig, StooperFalls (how a sleeper goes down), StooperArms (how a gripping arm becomes a weapon).
+-- Dependencies: MotionMath, BoneRig, LegGait, StooperFalls (how a sleeper goes down), StooperArms (how a gripping arm becomes a weapon).
 -- Public: StooperMotion.new(parts) -> state; StooperMotion.update(state, dt, input) -> pose, sleepers; StooperMotion.Moves, ReleaseSeconds; lay(sleeper, name, free, breath).
 --
 -- parts: name -> { parent, pivot, centre, hinge? }, in studs from the middle sleeper's HumanoidRootPart, at rest (= feeding).
@@ -13,6 +13,7 @@
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
 local ARMED = require(script.Parent:WaitForChild("StooperArms")) :: any
+local GAIT = require(script.Parent:WaitForChild("LegGait")) :: any
 local FALLS = require(script.Parent:WaitForChild("StooperFalls")) :: any
 
 export type Part = { parent: string?, pivot: Vector3, centre: Vector3, hinge: Vector3? }
@@ -78,6 +79,7 @@ local CFG = {
 	TailUp = 5, -- degrees each part of the tail is carried higher as it walks
 	Yield = 38, -- degrees a long arm swings forward for each stud of that
 	Over = { Lift = 0.4, Ahead = 25 }, -- a weapon while the knee behind it is up: this share of the way to its warning pose, and degrees forward
+	Middle = 9, -- where along its length it turns
 	Stride = 3, Air = 0.34, Pace = { 0.95, 2.2 }, WalkHigh = 0.9, -- walking: studs a foot stays down for, share of a stride it is up, seconds a stride
 	Shut = 0.35, -- seconds its pad takes to line up with the arm, before the change
 	Change = 1.1, Fast = 0.4, -- seconds an arm that let go takes to become a weapon, one arm after the other; and how fast it may change at all
@@ -102,10 +104,7 @@ local SIDES = { "Left", "Right" }
 type Swelling = { name: string, out: Vector3, row: number, last: number } -- last: how far it is out (degrees, for a plate), as its bone has it
 type Fold = { name: string, inward: Vector3, ring: number, column: number }
 type Plate = { name: string, axis: Vector3, row: number, share: number, keel: boolean, last: number }
-type Leg = { -- at: the foot, from its place at rest; spot: where it likes to stand; a step goes from -> to in `long` seconds, `high` studs up
-	names: { string }, side: number, fore: number, phase: number, stepped: boolean,
-	at: Vector3, spot: Vector3, from: Vector3, to: Vector3, since: number, long: number, high: number, up: number,
-}
+type Leg = any -- LegGait's
 type Palp = { base: string, tip: string, side: number, row: number, seed: number, rest: Vector3 }
 type Strike = { move: string, side: string, aim: number, frame: number }
 export type State = {
@@ -163,11 +162,7 @@ function StooperMotion.new(parts: { [string]: Part }): State
 		for s, side in SIDES do
 			local leg = "Leg" .. n .. side
 			if parts[leg .. "Foot"] then
-				table.insert(state.legs, {
-					names = { leg, leg .. "Knee", leg .. "Shin", leg .. "Foot" }, side = if s == 1 then -1 else 1, fore = 2 - n,
-					phase = (3 - n) / 3 + (s - 1) * 0.42, stepped = false, -- a wave from the back to the front; the other side a little less than half a stride later, so they go in three soft beats of two
-					at = Vector3.new(), spot = Vector3.new(), from = Vector3.new(), to = Vector3.new(), since = 1, long = 1, high = 0, up = 0,
-				})
+				table.insert(state.legs, GAIT.leg({ leg, leg .. "Knee", leg .. "Shin", leg .. "Foot" }, if s == 1 then -1 else 1, 2 - n, (3 - n) / 3 + (s - 1) * 0.42)) -- a wave from the back to the front; the other side a little less than half a stride later, so they go in three soft beats of two
 			end
 			local palp = "Palp" .. n .. side
 			if parts[palp] then table.insert(state.palps, { base = palp, tip = palp .. "Tip", side = if s == 1 then -1 else 1, row = 6 - n, seed = n * 2 + s, rest = (parts[palp .. "Tip"].pivot - parts[palp].pivot).Unit }) end
@@ -184,33 +179,8 @@ end
 
 local place, tilt, stand, soft, swung, bounded = RIG.place, RIG.tilt, RIG.stand, RIG.soft, RIG.swung, RIG.bounded
 
--- `knee` turns the side it bends to; it only matters where the limb is nearly straight along it.
--- `give`, 0 to 1: how far the end may stay short of its place, so the limb straightens softly and never snaps tight.
--- A chain whose end stays put: `first` starts at its joint, `second` halfway, and `last` is at `to`, turned as `way`.
 local function hold(state: State, names: { string }, first: number, second: number, last: number, to: Vector3, way: CFrame, roll: number, knee: CFrame?, give: number?)
-	local parts = state.parts
-	local up = parts[names[first]].parent :: string
-	local held = state.world[up]
-	local from = held * state.offsets[names[first]]
-	local limb = state.limbs[names[first]]
-	if not limb then
-		limb = MM.limb(parts[names[first]].pivot, parts[names[second]].pivot, parts[names[last]].pivot)
-		state.limbs[names[first]] = limb
-	end
-	if give and give > 0 then
-		local far, tight = (to - from).Magnitude, limb.l1 + limb.l2
-		local easy = CFG.Taut * tight
-		if far > easy then
-			local room = tight - easy
-			local short = easy + room * (1 - math.exp((easy - far) / room))
-			to = to:Lerp(from + (to - from) * (short / far), give)
-		end
-	end
-	local one, two = MM.bend(limb, from, to, if knee then held.Rotation * knee else held, roll)
-	for k, name in names do
-		if k == last then stand(state, name, way) elseif k == second then stand(state, name, two) elseif k == first then stand(state, name, one)
-		else place(state, name, STAY) end -- as the piece before it
-	end
+	RIG.hold(state, names, first, second, last, to, way, roll, knee, if give and give > 0 then CFG.Taut else nil, give)
 end
 
 local ARMS = { Left = {}, Right = {} } :: { [string]: { string } }
@@ -553,84 +523,6 @@ local function dress(state: State, name: string, since: number, breath: number, 
 end
 
 ---------------------------------------------------------------------------
--- Its legs. A foot that is down stays exactly where it is on the ground, however the body moves.
----------------------------------------------------------------------------
-local function step(leg: Leg, to: Vector3, long: number, high: number)
-	leg.from, leg.to, leg.since, leg.long, leg.high = leg.at, to, 0, long, high
-end
-
--- A step on the way: `high`, and where it lands, once whoever lies there is taken into account. `over`: how far the ground goes by meanwhile.
-local function clear(foot: Vector3, from: Vector3, to: Vector3, over: Vector3, high: number, lying: { Vector3 }?): (Vector3, number)
-	if not lying then return to, high end
-	local a, b = flat(foot + from), flat(foot + to + over)
-	for _ = 1, 2 do -- out of the way of one body may be into the next
-		for _, body in lying do
-			local off = b - flat(body)
-			if off.Magnitude < CFG.Beside then
-				local out = if off.Magnitude > 0.05 then off.Unit else Vector3.new(math.sign(foot.X), 0, 0)
-				b = flat(body) + out * CFG.Beside
-			end
-		end
-	end
-	local way = b - a
-	for _, body in lying do
-		local u = math.clamp((flat(body) - a):Dot(way) / math.max(way:Dot(way), 0.01), 0, 1)
-		if (a + way * u - flat(body)).Magnitude < CFG.Beside + 0.4 then high = CFG.OverHigh end
-	end
-	return b - flat(foot) - over, high
-end
-
--- velocity: studs a second the body goes over the ground, in its own axes. Returns which side is up, which end (front more), and how many legs.
-local function tread(state: State, velocity: Vector3, turn: number, lying: { Vector3 }?, dt: number): (number, number, number)
-	local speed = velocity.Magnitude + 6 * math.abs(turn)
-	local pace = math.clamp(CFG.Stride / math.max((1 - CFG.Air) * speed, 0.01), CFG.Pace[1], CFG.Pace[2])
-	local walking = speed > 0.3
-	if walking then state.stride += dt / pace end
-	local lifted, side, fore, up = false, 0, 0, 0
-	for _, leg in state.legs do if leg.since < 0.6 * leg.long then lifted = true end end
-	for _, leg in state.legs do
-		local home = state.parts[leg.names[3]].pivot
-		local over = velocity + Vector3.new(0, turn, 0):Cross(flat(home - Vector3.new(0, 0, 9)))
-		local moved = over * dt
-		if leg.since >= leg.long then
-			local phase = (state.stride + leg.phase) % 1
-			if phase >= CFG.Air then leg.stepped = false end
-			if walking and phase < CFG.Air and not leg.stepped then
-				leg.stepped = true
-				local long = CFG.Air * pace
-				local to, high = clear(state.parts[leg.names[4]].centre, leg.at, over * (0.5 * (1 - CFG.Air) * pace), over * long, CFG.WalkHigh * math.min(1, speed / 2), lying)
-				if high > CFG.WalkHigh then -- a careful step takes longer
-					long *= CFG.Careful
-					to, high = clear(state.parts[leg.names[4]].centre, leg.at, over * (0.5 * (1 - CFG.Air) * pace), over * long, high, lying)
-				end
-				step(leg, to, long, high)
-			elseif not walking and not lifted and (leg.at - leg.spot).Magnitude > 0.25 then
-				lifted = true
-				local to, high = clear(state.parts[leg.names[4]].centre, leg.at, leg.spot, Vector3.new(), CFG.StepHigh, lying)
-				if (leg.at - to).Magnitude > 0.25 then step(leg, to, 0.8, high) end
-			end
-		end
-		if leg.since < leg.long then
-			leg.since = math.min(leg.since + dt, leg.long)
-			leg.from -= moved -- both ends of a step are places on the ground
-			local tall = leg.high > CFG.WalkHigh -- up first, then across, then down
-			local u = if tall then MM.between(leg.since, 0.2 * leg.long, 0.8 * leg.long) else math.clamp((leg.since / leg.long - 0.06) / 0.88, 0, 1)
-			if not tall then u = u * u * (3 - 2 * u) end
-			leg.at = leg.from:Lerp(leg.to + over * (leg.long - leg.since), u)
-			leg.up = leg.high * MM.swell(leg.since, 0, (if tall then 0.38 else 0.45) * leg.long, (if tall then 0.6 else 0.5) * leg.long, leg.long)
-		else
-			leg.at -= moved
-			leg.up = 0
-		end
-		local off = math.min(1, leg.up * 2)
-		side -= leg.side * off
-		fore += leg.fore * off
-		up += off
-	end
-	return side, fore, up
-end
-
----------------------------------------------------------------------------
 -- One frame
 ---------------------------------------------------------------------------
 function StooperMotion.update(state: State, dt: number, input: Input): ({ [string]: CFrame }, { [string]: any })
@@ -670,7 +562,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 		if mode == "still" and state.meal % 2 == 1 and leg and leg.since >= leg.long then -- a leg takes its weight off and feels for its place, or another
 			local a = MM.chance(state.meal + 90) * 2 * pi
 			if state.meal % 4 == 1 then leg.spot = if leg.spot.Magnitude > 0 then Vector3.new() else Vector3.new(math.cos(a), 0, sin(a)) * CFG.StepFar end
-			step(leg, leg.spot, CFG.StepTime, CFG.StepHigh)
+			GAIT.step(leg, leg.spot, CFG.StepTime, CFG.StepHigh)
 		end
 	end
 	local coming = since - state.mealLong -- up to the next swallow (0)
@@ -721,7 +613,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local over = (input.walk or Vector3.new()) + Vector3.new(0, 0, if dt > 0 then (back - state.back) / dt else 0)
 	state.back = back
 	local L, strides = CFG.Load, state.stride
-	local stood, fore, up = tread(state, over, input.turn or 0, input.lying, dt)
+	local stood, fore, up = GAIT.tread(state, CFG, over, input.turn or 0, input.lying, dt)
 	local side = swung(state, "side", bounded(stood, 0.9), 5, 0.6, dt)
 	local high = 0
 	for _, leg in state.legs do if leg.since < leg.long and leg.high > CFG.WalkHigh then high = 1 end end
