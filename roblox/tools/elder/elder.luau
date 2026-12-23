@@ -45,9 +45,15 @@ local function run(seconds, input)
 		local write = not quiet and done >= from and done < to and (done - from) % every == 0
 		local out, b, s = {}, {}, {}
 		local function put(cf) if not write then return end local w, x, y, z = QuatOf(cf) table.insert(out, string.format("%.3f,%.3f,%.3f,%.4f,%.4f,%.4f,%.4f", cf.X, cf.Y, cf.Z, w, x, y, z)) end
+		if given[5] then -- somebody who is knocked off their feet
+			if given[5] == "stagger" then man:react("stagger", 1.1) end
+			man:step(1 / 60, V())
+			man.root.CFrame = given[4]
+			man:solve()
+		end
 		if write then
 			man.root.CFrame = given[4] or CFrame.new(-34, 3, -26) * CFrame.Angles(0, math.rad(-125), 0)
-			man:solve()
+			if not given[4] or not given[5] then man:solve() end
 			for _, key in ipairs(Body.ORDER) do put(man.parts[key].CFrame) end
 		end
 		for n, c in ipairs(creatures) do
@@ -113,21 +119,24 @@ local SCENES = {
 	walk = function() -- straight on, then round a bend
 		local cf = base * CFrame.new(0, 0, 70)
 		run(16, function(s)
-			local speed, turn = 15 * MM.between(s, 0.5, 2) * (1 - MM.between(s, 13.5, 15)), 0.32 * MM.swell(s, 6, 7.5, 10, 11.5)
+			local speed, turn = 13 * MM.between(s, 0.5, 2) * (1 - MM.between(s, 13.5, 15)), 0.32 * MM.swell(s, 6, 7.5, 10, 11.5)
 			cf = cf * CFrame.new(0, 0, -speed / 60) * CFrame.Angles(0, turn / 60, 0)
-			return nil, { walk = V(0, 0, -speed), turn = turn }, cf
+			return nil, { walk = V(0, 0, -speed), turn = turn }, cf, CFrame.new(36, 3, -34) * CFrame.Angles(0, math.rad(70), 0) -- out of its way
 		end)
 	end,
 	still = function() run(14, function() return nil, {} end) end,
 	fight = function()
 		local foe = V(3, -11, -41)
+		local hit = false
 		local stand = base * CFrame.new(foe) * CFrame.Angles(0, math.pi, 0)
 		local function play(seconds, list) run(seconds, function(s)
 			local g = { mode = "fighting", look = foe }
 			for _, m in ipairs(list) do local f = (s - m[2]) * 60 if f >= 0 and f < WM.Moves[m[1]].frames then g.move, g.frame = m[1], f end end
-			return nil, g, base, stand
+			local ago = g.move == "Stamp" and (g.frame - WM.Moves.Stamp.hit[1]) / 60 or -1 -- the stamp shakes him off his feet
+			if ago >= 0 and not hit then hit = true return nil, g, base, stand, "stagger" end
+			return nil, g, base, stand * CFrame.new(0, 0, 4.5 * MM.between(ago, 0.05, 0.9)), hit and "on"
 		end) end
-		play(3, { { "Lance", 1 } }) play(3.8, { { "Volley", 0.5 } }) play(3.2, { { "Stamp", 0.5 } }) play(2, {})
+		play(3, { { "Lance", 1 } }) play(3.8, { { "Volley", 0.5 } }) play(3.4, { { "Stamp", 0.5 } }) play(2, {})
 	end,
 }
 if ARGS[1] == "cost" then

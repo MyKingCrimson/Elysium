@@ -19,12 +19,13 @@ export type Move = { frames: number, hit: { number }, still: { number }, lances:
 local ElderMotion = {}
 
 local CFG = {
-	Floor = -14, Sink = 0.8, -- Sink: at rest its foreleg claws hang this far over the ground
+	Floor = -14, Hangs = 0.8, -- Hangs: at rest its foreleg claws hang this far over the ground
 	-- LegGait's: studs a foot stays down for, share of a stride it is up, seconds a stride, studs a foot lifts
-	Stride = 8.5, Air = 0.36, Pace = { 0.62, 1.7 }, WalkHigh = 3.2, StepHigh = 2.4, Middle = 0, Toe = 5, -- Toe: degrees a foot tips as it lifts, for each stud
+	Stride = 8.5, Air = 0.36, Pace = { 0.62, 1.9 }, WalkHigh = 3.2, StepHigh = 2.4, Middle = 0, Toe = 5, -- Toe: degrees a foot tips as it lifts, for each stud
 	OverHigh = 6.5, -- as it climbs out of its shell
 	Breath = 6.5,
 	-- the body as it walks: studs and degrees; every part a little after the one before it, from the hood to the end of the tail
+	Sink = 2.8, Dip = 4, Stop = 1.6, TailSink = 5, -- its weight: studs it sinks onto each foreleg that lands, degrees its front dips, studs it is held back for a moment, degrees its tail follows
 	Bob = 1.1, Surge = 0.8, Roll = 3.2, Yaw = 3.5, Pitch = 2.2, Later = 0.75,
 	Spine = { Tail1 = { 3, 4.5 }, Tail2 = { 5, 6.5 }, Tail3 = { 6, 7 }, TailEnd = { 7, 8 }, Waist = { 3, 2.5 }, Chest = { 3.5, 2.5 }, Neck = { 4, 3 }, Hood = { 5, 4 } }, -- degrees up and down, and to the side
 	Rest = 0.6, -- how much of its up and down is left when it only breathes
@@ -39,7 +40,7 @@ local CFG = {
 	Mane = { Speed = 5, Damp = 0.4, Drag = 1.5, Wave = 9, Fast = 8 }, -- how the feelers on its neck stream back: spring, degrees for each stud a second, degrees they wave, seconds a wave takes... turned faster as it runs
 	Beat = 1.9, Second = 0.32, -- seconds between two double beats of the light in its seams
 	Weave = 9, WeaveTime = 3.4, -- degrees the lances weave, seconds
-	Dust = 1.1,
+	Dust = 1.3, Ring = 30, StepDust = 0.5, -- seconds the dust of a stamp runs, how far; seconds the dust of a step hangs
 }
 ElderMotion.BirthSeconds = 4
 
@@ -47,7 +48,7 @@ ElderMotion.BirthSeconds = 4
 local MOVES: { [string]: Move } = {
 	Lance = { frames = 110, hit = { 52, 60 }, still = { 30, 39 }, lances = { { arm = 1, at = 0 } }, rear = 0.35, wide = 0.5 },
 	Volley = { frames = 180, hit = { 64, 118 }, still = { 38, 51 }, lances = { { arm = 1, at = 12 }, { arm = 4, at = 28 }, { arm = 2, at = 44 }, { arm = 3, at = 60 } }, rear = 0.7, wide = 1 },
-	Stamp = { frames = 132, hit = { 66, 72 }, still = { 38, 56 }, rear = 1, wide = 0.7 },
+	Stamp = { frames = 156, hit = { 82, 88 }, still = { 44, 74 }, rear = 1.4, wide = 0.8 },
 }
 ElderMotion.Moves = MOVES
 
@@ -168,9 +169,12 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 
 	-- its whole body: a wave runs through it from the hood to the end of its tail
 	place(state, "Root", RIG.Stay)
-	local bob = CFG.Bob * walk * sin(2 * g) + 0.9 * still * sin(breath - 1) - CFG.Crouch * low - 0.8 * wary + 2.6 * rear - 2.4 * down
-	place(state, "Trunk", CFrame.new(-CFG.Load * lean + 0.6 * walk * sin(g), bob, CFG.Surge * walk * sin(2 * g + 1) + 2.4 * rear - 3 * down)
-		* CFrame.Angles(rad(CFG.Pitch * walk * sin(2 * g - 0.6) + 5 * rear - 5 * down + 1.5 * still * sin(breath - 1.3) - 3 * low), rad(CFG.Yaw * walk * sin(g + 0.4) + 6 * turn), rad(CFG.Roll * walk * sin(g - 0.4) + 0.8 * lean)))
+	local landed = 2 * (state.stride - 0.11) -- whole numbers: a foreleg lands
+	local x = (landed + 0.2) % 1
+	local heavy = walk * MM.between(x, 0, 0.38) * (1 - MM.between(x, 0.4, 0.97)) -- onto every foreleg as it lands, up again as it pulls
+	local bob = 0.4 * CFG.Bob * walk * sin(2 * g) - CFG.Sink * (heavy - 0.4 * walk) + 0.9 * still * sin(breath - 1) - CFG.Crouch * low - 0.8 * wary + 2.6 * rear - 2.4 * down
+	place(state, "Trunk", CFrame.new(-CFG.Load * lean + 0.6 * walk * sin(g), bob, CFG.Surge * walk * sin(2 * g + 1) + CFG.Stop * heavy + 2.4 * rear - 3 * down)
+		* CFrame.Angles(rad(CFG.Pitch * walk * sin(2 * g - 0.6) - CFG.Dip * (heavy - 0.4 * walk) + 5 * rear - 5 * down + 1.5 * still * sin(breath - 1.3) - 3 * low), rad(CFG.Yaw * walk * sin(g + 0.4) + 6 * turn), rad(CFG.Roll * walk * sin(g - 0.4) + 0.8 * lean)))
 	local heed = 0
 	if input.look then heed = math.clamp(math.atan2(-input.look.X, -input.look.Z - 10), -0.6, 0.6) end
 	heed = soft(state, "heed", heed, 4, dt)
@@ -182,6 +186,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		local y = wag * (walk * sin(g - late * 1.5) + 0.7 * still * sin(0.5 * breath - late))
 		local ahead = if tail then 0.55 * up else up
 		x += (if tail then -0.6 else 1) * ahead * (1.1 * rear - 1.1 * down) - 0.7 * up * low * (if tail then -0.3 else 1)
+		if tail then x += CFG.TailSink * 0.5 * walk * cos(2 * pi * (landed - 0.2 - 0.09 * (one[2] :: number))) end
 		y += (CFG.Heed[name] or 0) * heed / 0.6 + (if tail then 3 * bounded(-turn, 1) else 2 * bounded(turn, 1))
 		if tail then y += CFG.Tuck.Tail * tuck end
 		place(state, name, CFrame.Angles(rad(x), rad(y), rad((if tail then 0.25 else -0.2) * y)))
@@ -203,13 +208,13 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		local joint = parts[leg.names[n]]
 		local swing = if leg.since < leg.long then cos(pi * leg.since / leg.long) else 0
 		local tip = CFG.Toe * leg.up * (1 - 0.7 * swing) * (if fore then 1 else -0.6)
-		local to = joint.pivot + leg.at + Vector3.new(-leg.side * 0.25 * leg.up * (if fore then 1 else 0), leg.up - (if fore then CFG.Sink else 0), 0)
+		local to = joint.pivot + leg.at + Vector3.new(-leg.side * 0.25 * leg.up * (if fore then 1 else 0), leg.up - (if fore then CFG.Hangs else 0), 0)
 		if fore and tuck > 0 then to += Vector3.new(-leg.side * CFG.Tuck.Claw.X, CFG.Tuck.Claw.Y, CFG.Tuck.Claw.Z) * tuck end
 		if leg.fore == -1 and tuck > 0 then to += Vector3.new(-leg.side * CFG.Tuck.Foot.X, 4 * CFG.Tuck.Step * (1 - tuck), CFG.Tuck.Foot.Z) * tuck end
 		local first = if born and fore then MM.swell(born - (if leg.side < 0 then 0.1 else 0.4), 0, 0.5, 0.9, 1.5) else 0
 		local lift = if fore then math.max(stamp, first) else 0
 		if lift > 0 then
-			to += Vector3.new(leg.side * 3.5, 15, -3) * lift
+			to += Vector3.new(leg.side * 3.5, if stamp > 0 then 20 else 15, -3) * lift
 			tip += 28 * lift
 		end
 		local way = CFrame.Angles(rad(tip), 0, 0)
@@ -229,11 +234,33 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		local ago = (f - move.hit[1]) / 60
 		if ago < CFG.Dust then
 			local s = ago / CFG.Dust
+			for k = 1, 22 do -- a ring that runs out over the ground
+				local a = k * 2 * pi / 22
+				local far = 6 + CFG.Ring * (1 - (1 - s) ^ 2)
+				table.insert(puffs, { Vector3.new(far * cos(a), CFG.Floor + 0.7 + 2 * s, -26 + far * sin(a)), 2 + 4 * math.sqrt(s), 0.8 * (1 - s) * math.min(1, ago * 20) })
+			end
 			for _, name in { "ForelegLeftClaw", "ForelegRightClaw" } do
 				local at = world[name].Position
-				for k = 1, 7 do
-					local a = k * 2 * pi / 7
+				for k = 1, 5 do
+					local a = k * 2 * pi / 5
 					table.insert(puffs, { Vector3.new(at.X + (1 + 8 * math.sqrt(s)) * cos(a), CFG.Floor + 0.6 + 2 * s, at.Z + (1 + 8 * math.sqrt(s)) * sin(a)), 1 + 3 * math.sqrt(s), 0.5 * (1 - s) * math.min(1, ago * 20) })
+				end
+			end
+		end
+	end
+
+	if walk > 0.2 then
+		for _, leg in state.legs do
+			if leg.fore == 2 then
+				leg.stood = if leg.since >= leg.long then (leg.stood or 0) + dt else 0
+				local s = leg.stood / CFG.StepDust
+				if s > 0 and s < 1 then
+					local at = world[leg.names[4]].Position
+					for k = 1, 5 do
+						local a = k * 2 * pi / 5 + leg.side
+						local far = 1 + 3.5 * math.sqrt(s)
+						table.insert(puffs, { Vector3.new(at.X + far * cos(a), CFG.Floor + 0.5 + s, at.Z + far * sin(a)), 0.9 + 1.8 * math.sqrt(s), 0.42 * (1 - s) * walk })
+					end
 				end
 			end
 		end

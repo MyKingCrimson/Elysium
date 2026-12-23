@@ -18,7 +18,11 @@ local CFG = {
 	Breath = 9, Later = 0.045, -- seconds; the wave of a breath, in turns a stud
 	Heave = 1.8, Lift = 3.2, Swing = 1.1, Tilt = 9, Plates = 0.4, -- studs the whole hill, and each body in it, rises; studs outward; degrees; how far the plates at the rim lift, of their first step
 	Turn = { Every = 5, Tilt = 22, Lift = 2.6 }, -- now and then one of them turns over in its sleep
-	Sway = 3.6, SwayTime = 6.5, -- studs a feeler sways in the middle, seconds
+	Sway = 3.2, SwayTime = 9, -- studs a feeler sways in the middle, seconds
+	Curve = { 22, 20 }, -- how hard a feeler leaves the hill upward and meets the rock upward: one soft bow between
+	Bead = { Size = 0.62, Off = 0.88, Turns = 1.4, Count = 3, Apart = 0.12 }, -- the light that climbs: studs, studs from the middle of the feeler, times it winds round it, beads one after another, share of the way between two
+	Rock = { Reach = 15, Seconds = 2.2, Dots = 6 }, -- where it reaches a pad a faint glow runs on along the rock: studs, seconds
+	Cling = 14, -- degrees the flaps of a pad press outward with each beat
 	Beat = 5.2, Second = 0.55, Climb = 1.7, -- seconds between two double beats; the second one after the first; seconds up a feeler
 	-- shelling up. { seconds, how far along the model's steps }: a jerk as the feelers let go of the rock, they are pulled in, the plates grind up in three heaves, and it falls shut
 	Shell = { { 0, 0 }, { 1.5, 0 }, { 2.0, 0.1 }, { 4.6, 0.5 }, { 5.3, 0.52 }, { 6.1, 0.62 }, { 6.6, 0.63 }, { 7.4, 0.72 }, { 7.9, 0.73 }, { 8.6, 0.8 }, { 9.1, 0.81 }, { 9.45, 1 } },
@@ -32,7 +36,6 @@ ElderRestMotion.BurstSeconds = CFG.Burst
 ElderRestMotion.HatchSeconds = CFG.Burst + 1.5
 
 local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
-local LETTERS = { "A", "B", "C", "D", "E" }
 
 -- Where a bone is at u = 0 to 1 of the closing, one flow through all steps.
 local function step(name: string, u: number): CFrame
@@ -86,10 +89,17 @@ function ElderRestMotion.new(parts: any): any
 				if string.match(other, "^Body") and far < near then near, on = far, other end
 			end
 			local line, ways = {}, {}
-			for i, letter in LETTERS do line[i] = parts["Feeler" .. n .. letter].pivot end
-			line[6] = parts["Pad" .. n].pivot
-			for i = 1, 6 do ways[i] = (line[math.min(i + 1, 6)] - line[math.max(i - 1, 1)]).Unit end
-			state.feelers[n] = { foot = name, on = on, line = line, ways = ways, points = table.clone(line), n = n }
+			local names, share = {}, { 0 } -- share: how far along it each piece begins
+			while parts["Feeler" .. n .. string.char(65 + #names)] do table.insert(names, "Feeler" .. n .. string.char(65 + #names)) end
+			for i, piece in names do line[i] = parts[piece].pivot end
+			local last = #names + 1
+			line[last] = parts["Pad" .. n].pivot
+			for i = 1, #names do
+				ways[i] = (line[i + 1] - line[i]).Unit
+				share[i + 1] = share[i] + (line[i + 1] - line[i]).Magnitude
+			end
+			for i = 2, last do share[i] /= share[last] end
+			state.feelers[n] = { foot = name, on = on, line = line, ways = ways, names = names, share = share, last = last, points = table.clone(line), n = n }
 		end
 	end
 	for _, list in { state.bodies, state.rims, state.plates, state.ridge } do table.sort(list, function(a, b) return a.name < b.name end) end
@@ -175,37 +185,59 @@ function ElderRestMotion.update(state: any, dt: number, input: Input): { [string
 
 	-- the feelers: the pads hold on to the rock, the feet go with the bodies under them, and what is between sways
 	local beat = t % CFG.Beat
-	local bright = 0.25 + 0.75 * (MM.pulse(beat, 0.25, 0.9) + MM.pulse(beat - CFG.Second, 0.25, 1.4))
-	state.shine = life * bright + 1.6 * MM.swell(shelling, 0.05, 0.5, 0.8, CFG.Strain)
+	local bright = 0.05 + 0.1 * (MM.pulse(beat, 0.25, 0.9) + MM.pulse(beat - CFG.Second, 0.25, 1.4)) -- the feelers themselves only glimmer
+	state.shine = life * bright + 0.5 * MM.swell(shelling, 0.05, 0.5, 0.8, CFG.Strain)
 	for _, f in state.feelers do
 		local on = RIG.carry(state, f.on)
 		put(state, f.foot, if life > 0 then step(f.foot, u):Lerp(on * CFrame.new(f.line[1]), life) else (if state.empty then CFrame.new(0, -85, 0) else step(f.foot, u)))
 		if state.empty then
-			for _, letter in LETTERS do RIG.place(state, "Feeler" .. f.n .. letter, RIG.Stay) end
+			for _, name in f.names do RIG.place(state, name, RIG.Stay) end
 			put(state, "Pad" .. f.n, CFrame.new(0, -85, 0))
 		elseif u > 0 then
-			for _, letter in LETTERS do local name = "Feeler" .. f.n .. letter put(state, name, step(name, u)) end
+			for _, name in f.names do put(state, name, step(name, u)) end
 			put(state, "Pad" .. f.n, step("Pad" .. f.n, u))
 		else
-			local moved = on * f.line[1] - f.line[1]
+			local last = f.last
+			local foot, pad = on * f.line[1], f.line[last]
 			local phase = 2 * pi * t / (CFG.SwayTime + 0.7 * MM.chance(f.n)) + f.n * 1.9
-			for i = 1, 6 do
-				local s = (f.line[i].Y - f.line[1].Y) / (f.line[6].Y - f.line[1].Y)
-				local bow = CFG.Sway * life * sin(pi * s)
-				f.points[i] = f.line[i] + moved * (1 - s) + Vector3.new(bow * sin(phase - s), 0, bow * cos(0.8 * phase - s)) - (f.line[i] - f.line[1]:Lerp(f.line[6], s)) * 0.8 * strain
+			local up, down = Vector3.new(0, CFG.Curve[1], 0), Vector3.new(0, CFG.Curve[2], 0)
+			for i = 1, last do -- one soft bow from the hill to the rock, and a slow wave that runs up it
+				local s = f.share[i]
+				local s2, s3 = s * s, s * s * s
+				local bow = CFG.Sway * sin(pi * s)
+				local soft = foot * (2 * s3 - 3 * s2 + 1) + up * (s3 - 2 * s2 + s) + pad * (3 * s2 - 2 * s3) + down * (s3 - s2)
+					+ Vector3.new(bow * sin(phase - 2.4 * s), 0, bow * cos(0.8 * phase - 2.4 * s))
+				f.points[i] = f.line[i]:Lerp(soft, life) - (f.line[i] - f.line[1]:Lerp(pad, s)) * 0.8 * strain
 			end
-			for i, letter in LETTERS do
-				local way = (f.points[i + 1] - f.points[math.max(i - 1, 1)]).Unit
-				put(state, "Feeler" .. f.n .. letter, MM.align(f.ways[i], way) + f.points[i])
-			end
-			put(state, "Pad" .. f.n, CFrame.new(f.line[6]))
-			for k = 0, 1 do -- light climbs them: twice, close together
-				local up = (beat - k * CFG.Second - 0.25 * MM.chance(f.n + 3)) / CFG.Climb
-				if up > 0 and up < 1 and life > 0 then
-					local x = 1 + up * 5
-					local i = math.min(math.floor(x), 5)
-					table.insert(beads, { f.points[i]:Lerp(f.points[i + 1], x - i), 1.5, 0.8 * life * MM.swell(up, 0, 0.15, 0.75, 1) })
+			for i, name in f.names do put(state, name, MM.align(f.ways[i], (f.points[i + 1] - f.points[i]).Unit) + f.points[i]) end
+			put(state, "Pad" .. f.n, CFrame.new(pad))
+			local late = 0.25 * MM.chance(f.n + 3)
+			for k = 0, 1 do -- light climbs them: twice, close together, small beads one after another
+				local since = beat - k * CFG.Second - late
+				for m = 0, CFG.Bead.Count - 1 do
+					local x = since / CFG.Climb - m * CFG.Bead.Apart
+					if x > 0 and x < 1 and life > 0 then
+						local i = 1
+						while i < last - 1 and f.share[i + 1] < x do i += 1 end
+						local at = f.points[i]:Lerp(f.points[i + 1], (x - f.share[i]) / (f.share[i + 1] - f.share[i]))
+						local a = 2 * pi * (CFG.Bead.Turns * x + 0.5 * k) + f.n
+						at += Vector3.new(CFG.Bead.Off * cos(a), 0, CFG.Bead.Off * sin(a))
+						table.insert(beads, { at, CFG.Bead.Size * (1 - 0.13 * m) * MM.swell(x, 0, 0.08, 0.93, 1), 0.6 * life * (1 - 0.15 * m), 1.2 })
+					end
 				end
+				local ago = (since - CFG.Climb) / CFG.Rock.Seconds
+				if ago > 0 and ago < 1 then
+					for d = 1, CFG.Rock.Dots do
+						local a = d * 2 * pi / CFG.Rock.Dots + f.n + 0.5 * k
+						local far = 3 + CFG.Rock.Reach * (1 - (1 - ago) ^ 2) * (0.7 + 0.3 * MM.chance(d + 7 * f.n))
+						table.insert(beads, { pad + Vector3.new(far * cos(a), -1, far * sin(a)), 3.4, 0.26 * life * MM.swell(ago, 0, 0.1, 0.25, 1) })
+					end
+				end
+			end
+			local cling = CFG.Cling * (0.6 + 0.4 * MM.pulse(beat - CFG.Climb - late, 0.3, 1.2)) * life
+			for d = 0, 3 do
+				local flap = "Pad" .. f.n .. "Rim" .. string.char(65 + d)
+				if parts[flap] then RIG.tilt(state, flap, CFrame.fromAxisAngle(parts[flap].hinge, rad(cling))) end
 			end
 		end
 	end
