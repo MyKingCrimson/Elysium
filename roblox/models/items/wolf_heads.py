@@ -80,7 +80,21 @@ SKULL = [(0.86, 0.30, 0.90, 0.30, 1.0), (0.74, 0.56, 1.06, 0.12, 1.0), (0.46, 0.
          (-0.62, 0.64, 1.06, 0.29, 0.80), (-0.76, 0.51, 0.93, 0.29, 0.74), (-0.96, 0.385, 0.84, 0.28, 0.68), (-1.20, 0.345, 0.79, 0.27, 0.66), (-1.44, 0.315, 0.745, 0.28, 0.68), (-1.60, 0.245, 0.69, 0.33, 0.74), (-1.68, 0.12, 0.62, 0.42, 0.8)]
 
 
-def trophy_head(p, grow=1.0, frost=0.0, scars=False):
+SNUG = 0.85  # the skull sits on the wearer's head: 1.45 studs wide at most, as every closed helmet of hers (critic, Dec 23)
+FLAT = 0.80  # and its crown lies lower than a real wolf's
+
+
+def lifted(z, grow):
+    """Height on the shrunken skull: the crown above the brow is pressed down."""
+    return 0.45 + (z - 0.45) * grow * np.where(np.asarray(z) > 0.45, FLAT, 1.0)
+
+
+def drawn(z, grow):
+    """The way back: the height it was drawn at."""
+    return 0.45 + (z - 0.45) / grow / np.where(np.asarray(z) > 0.45, FLAT, 1.0)
+
+
+def trophy_head(p, grow=SNUG, frost=0.0, scars=False):
     """A skinned wolf's head worked by a hunter: the dry hide is laced with cord over the old skull, which holds the fierce shape of brow
     and snout over the wearer's forehead. Only the upper jaw shows as bone; the eyes are empty and sewn shut (owner's pick, Dec 22)."""
     dark = soft(replace(p.fur, base=p.fur.dark, light=p.fur.base))
@@ -88,7 +102,7 @@ def trophy_head(p, grow=1.0, frost=0.0, scars=False):
     at = np.linspace(0, 1, len(rows))
     wide, top, foot, pinch = (K.PchipInterpolator(at, rows[:, k]) for k in (1, 2, 3, 4))
     deep = K.PchipInterpolator(at, rows[:, 0])
-    size = lambda q: np.stack([q[..., 0] * grow, (q[..., 1] - 0.2) * grow + 0.2, (q[..., 2] - 0.45) * grow + 0.45], -1)
+    size = lambda q: np.stack([q[..., 0] * grow, (q[..., 1] - 0.2) * grow + 0.2, lifted(q[..., 2], grow)], -1)
 
     def base(u, v):
         t, n = 2 * math.pi * u, 2.5
@@ -109,7 +123,7 @@ def trophy_head(p, grow=1.0, frost=0.0, scars=False):
 
     def marks(c):
         q = c.P
-        c.a, c.y3, c.z3 = np.abs(q[..., 0]) / grow, (q[..., 1] - 0.2) / grow + 0.2, (q[..., 2] - 0.45) / grow + 0.45
+        c.a, c.y3, c.z3 = np.abs(q[..., 0]) / grow, (q[..., 1] - 0.2) / grow + 0.2, drawn(q[..., 2], grow)
         c.front = smooth(-0.10, -0.42, c.y3)  # 1 = the bare, short-haired face
         c.lip = smooth(0.42, 0.36, c.z3) * smooth(-0.55, -0.75, c.y3)
         c.gum = smooth(0.325, 0.312, c.z3) * smooth(-0.40, -0.60, c.y3) * smooth(0.10, 0.02, np.abs(c.u - 0.5) * 0)
@@ -156,7 +170,7 @@ def trophy_head(p, grow=1.0, frost=0.0, scars=False):
         back = (grid[..., 1] - 0.2) / grow + 0.2
         for i, y in enumerate((-0.44, -0.33, -0.22)):
             x = 0.36 + 0.30 * (y + 0.80)
-            on = [grid.reshape(-1, 3)[np.argmin(((grid[..., 0] / grow - x - d) ** 2 + (back - y) ** 2 + 0.2 * (grid[..., 2] < 0.9)).ravel())] for d in (-0.085, 0, 0.085)]
+            on = [grid.reshape(-1, 3)[np.argmin(((grid[..., 0] / grow - x - d) ** 2 + (back - y) ** 2 + 0.2 * (grid[..., 2] < lifted(0.9, grow))).ravel())] for d in (-0.085, 0, 0.085)]
             parts.append(roll(f"ScarStitch{i}", [on[0], on[1] + np.array((0, -0.01, 0.045)), on[2]], grow * 0.017, cord, us=5, sides=5, thick=0))
     for s in (-1, 1):
         parts += proud_ear(p, s, spot, frost)
@@ -207,11 +221,11 @@ def ruff_locks(p, s, spot, glow=0.55):
     return made
 
 
-def trophy(p, pelt, grow=1.0, frost=0.0, scars=False):
+def trophy(p, pelt, grow=SNUG, frost=0.0, scars=False):
     """Head, cheek ruffs and the fur of the neck in three uneven falls."""
-    size = lambda x, y, z: (x * grow, (y - 0.2) * grow + 0.2, (z - 0.45) * grow + 0.45)
+    size = lambda x, y, z: (x * grow, (y - 0.2) * grow + 0.2, float(lifted(z, grow)))
     wander = lambda th, z: 0.035 * np.sin(np.radians(np.asarray(th)) * 13) + 0.022 * np.sin(np.radians(np.asarray(th)) * 29)
-    fall = lambda name, rows, span, us, ragged, wide: pelt(name, [(z, a * grow, b * grow) for z, a, b in rows], span, p, us=us, n=2.5, ragged=ragged, size=wide, bulge=wander)
+    fall = lambda name, rows, span, us, ragged, wide: pelt(name, [(float(lifted(z, grow)), a * grow, b * grow * 0.94) for z, a, b in rows], span, p, us=us, n=2.5, ragged=ragged, size=wide, bulge=wander)
     parts = trophy_head(p, grow, frost, scars)
     parts += [fall("Neck", [(-1.10, 0.92, 1.10), (-0.60, 0.92, 1.06), (-0.10, 0.84, 0.96), (0.30, 0.72, 0.80)], (44, 316), 35, 0.26, 0.27),
               fall("Scruff", [(-0.56, 1.00, 1.16), (-0.12, 0.96, 1.12), (0.30, 0.88, 1.02), (0.62, 0.74, 0.84)], (50, 310), 35, 0.24, 0.25),

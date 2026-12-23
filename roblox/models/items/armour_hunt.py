@@ -501,10 +501,10 @@ def wool(c):
 
 
 def alpha_helm(p):
-    """The pack leader's head: larger, clawed across one eye and sewn shut again, frosted white, with a second mane down the back."""
+    """The pack leader's head: clawed across one eye and sewn shut again, frosted white, with a second mane down the back."""
     pale = replace(p, tip=hair("#F4F0E8"))
-    mane = pelt("Mane", [(-1.70, 0.90, 1.26), (-1.10, 0.90, 1.14), (-0.40, 0.84, 0.94)], (96, 264), pale, us=21, n=2.6, ragged=0.20, size=0.30)
-    return W.trophy(pale, pelt, 1.10, 0.85, True) + [mane]
+    mane = pelt("Mane", [(-1.70, 0.86, 1.14), (-1.10, 0.84, 1.00), (-0.40, 0.76, 0.84)], (96, 264), pale, us=21, n=2.6, ragged=0.20, size=0.30)
+    return W.trophy(pale, pelt, W.SNUG, 0.85, True) + [mane]
 
 
 def alpha_torso(p):
