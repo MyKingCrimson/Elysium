@@ -72,6 +72,12 @@ PANELS = {
     "CourtTails": Cloth(6, (*pair(lo=62, hi=112, left=0.50, right=1.05, grow=1.05, flare=0.22, look="scaled", dye="#5E4064", thread="#D8D4D0"), *pair(lo=113, hi=179, left=1.45, right=2.00, grow=1.02, flare=0.72, look="scaled", dye="#5E4064", thread="#D8D4D0"))),
     # Obsidian, walker of the glass desert: one wrap closed over the right hip, falling long on the left, shards sewn along its edge
     "GlassWrap": Cloth(5, (Panel(-62, 26, 0.55, 1.25, grow=1.10, flare=0.24, out=0.05, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(26, 112, 1.25, 2.02, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03), Panel(112, 200, 2.02, 1.10, grow=1.12, flare=0.36, look="shards", dye="#4E4A58", thread="#B0A2D8", folds=2, depth=0.03))),
+    # Wayfarer, dressed for the rain: a riding skirt of moss wool, open in front over the breeches, a vine with orchard blossom sewn along the hem
+    "RidingSkirt": Cloth(5, (*pair(lo=16, hi=95, left=1.06, right=1.30, grow=1.42, flare=0.40, look="vine", dye="#66694F", thread="#D8C8A2", folds=3), *pair(lo=91, hi=179, left=1.28, right=1.48, grow=1.40, out=0.06, flare=0.46, look="vine", dye="#66694F", thread="#D8C8A2", folds=3))),
+    # Warden, who walks the Gilded Path: a long quilted surcoat to the middle of the shin, one cloth before and one behind, open only at the sides
+    "PathSurcoat": Cloth(7, (Panel(-84, 84, 1.74, 1.74, grow=1.16, flare=0.36, cols=5, look="path", dye="#7A907A", thread="#C49A4C", folds=4, depth=0.03), Panel(88, 272, 1.78, 1.78, grow=1.18, flare=0.44, out=0.03, cols=5, look="quilt", dye="#7A907A", thread="#C49A4C", folds=4, depth=0.03))),
+    # Vanguard, the first over the wall: short strips of crimson with gilt tongues in front, two long tails behind
+    "CrestCoat": Cloth(6, (Panel(-86, 86, left=0.88, right=0.88, grow=1.20, flare=0.30, cols=7, look="lappet", dye="#7E1C2C", thread="#C89C46"), *pair(lo=82, hi=180, left=1.20, right=1.72, grow=1.30, flare=0.46, out=0.06, look="crested", dye="#7E1C2C", thread="#C89C46", folds=3))),
 }
 RISE = 0.24  # they hang from just under the belt, so a thigh raised in a sprint lifts them instead of passing through their top edge
 PANELS = {kind: replace(cloth, lift=cloth.lift + RISE, panels=tuple(replace(p, left=p.left + RISE, right=p.right + RISE) for p in cloth.panels)) for kind, cloth in PANELS.items()}
@@ -151,7 +157,7 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
     x, y = np.meshgrid((np.arange(w) + 0.5) / w * wide - wide / 2, (np.arange(h) + 0.5) / h * long)
     side, foot = wide / 2 - np.abs(x), long - y
     edge = np.minimum(side, foot)
-    ink, metal = np.zeros((h, w)), np.zeros((h, w))
+    ink, metal, rose = np.zeros((h, w)), np.zeros((h, w)), np.zeros((h, w))
     band = lambda d, at, half: np.clip((half - np.abs(d - at)) / 0.006 + 0.5, 0, 1)
     rng = np.random.default_rng(3)
     field = np.ones((h, w))
@@ -220,10 +226,56 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         glass = (d <= 0) & (foot > 0.02) & (foot < tall)
         metal = np.where(glass, 0.35 + 1.0 * np.clip(px + 0.2, 0, 1), 0)
         ink = np.maximum(ink, 0.8 * np.clip((0.020 - np.hypot(px * 0.17, foot - tall - 0.03)) / 0.008, 0, 1))
+    elif p.look == "vine":
+        ink = np.maximum(band(edge, 0.040, 0.012), 0.8 * band(foot, 0.36, 0.008))
+        step = 0.42  # one swing of the vine
+        stem = 0.20 + 0.055 * np.sin(x / step * 2 * np.pi)
+        ink = np.maximum(ink, np.clip((0.010 - np.abs(foot - stem) * 0.8) / 0.006, 0, 1))
+        inside = np.abs(x) < wide / 2 - 0.09
+        for k in range(-12, 13):
+            cx, up = k * step / 2 + step / 4, 1 if k % 2 == 0 else -1
+            cy = 0.20 + 0.055 * up
+            fx, fy = x - cx, foot - cy + 0.075 * up
+            flower = np.hypot(fx, fy) / (0.050 * (0.66 + 0.34 * np.abs(np.cos(2.5 * np.arctan2(fx, fy)))))
+            rose = np.maximum(rose, np.clip((1 - flower) / 0.15, 0, 1) * inside)
+            for s in (-1, 1):  # a pair of leaves beside every flower
+                lx, ly = (fx - s * 0.085) * 0.8 + s * (fy + 0.0) * 0.6, -s * (fx - s * 0.085) * 0.6 + (fy + 0.0) * 0.8
+                ink = np.maximum(ink, 0.8 * np.clip((1 - np.hypot(lx / 0.040, ly / 0.017)) / 0.3, 0, 1) * inside)
+    elif p.look in ("path", "quilt"):
+        a, b = (x + y) / 0.30, (x - y) / 0.30  # quilted diamonds, as on his gambeson
+        seam = np.minimum(np.abs((a + 0.5) % 1 - 0.5), np.abs((b + 0.5) % 1 - 0.5)) * 0.30
+        field = 0.62 + 0.46 * np.clip(seam / 0.055, 0, 1) ** 0.6
+        ink = np.maximum(band(edge, 0.045, 0.022), 0.8 * band(foot, 0.115, 0.007))
+        if p.look == "path":
+            half, row = 0.17, y / 0.17
+            inside = np.abs(x) < half + 0.075
+            field = np.where(inside, 0.55, field)
+            ink = np.maximum(ink * ~(inside & (foot > 0.07)), band(np.abs(x), half + 0.045, 0.018) * (foot > 0.05))
+            k = np.floor(row)
+            joint = np.minimum(row % 1, 1 - row % 1) * 0.17
+            cells = (x + half) / half + 0.5 * (k % 2)
+            gap = np.minimum(cells % 1, 1 - cells % 1) * half
+            stone = (np.abs(x) < half) * np.clip((np.minimum(np.minimum(joint, gap), half - np.abs(x)) - 0.008) / 0.010, 0, 1) * (foot > 0.08)
+            ink = np.maximum(ink, stone * (0.72 + 0.28 * np.sin(k * 3.1 + np.floor(cells) * 5.3) ** 2))
+    elif p.look == "lappet":
+        n = max(2, round(wide / 0.24))
+        px = ((x / wide + 0.5) * n) % 1 - 0.5
+        rim = (0.5 - np.abs(px)) * wide / n
+        field = 0.35 + 0.75 * np.clip((rim - 0.006) / 0.020, 0, 1)
+        ink = 0.8 * band(rim, 0.030, 0.007) * (foot > 0.05)
+        # a gilt tongue at the foot of every strip, pointed upward
+        ink = np.maximum(ink, np.clip((0.27 - foot - np.abs(px) * wide / n * 1.1) / 0.008, 0, 1) * np.clip((rim - 0.016) / 0.008, 0, 1) * np.clip((foot - 0.02) / 0.008, 0, 1) * (0.80 + 0.20 * np.cos(px * 6)))
+        ink = np.maximum(ink, np.clip((0.026 - np.hypot(px * wide / n, foot - 0.40)) / 0.008, 0, 1))
+        ink = np.maximum(ink, np.clip((0.022 - np.hypot(px * wide / n, foot - 0.56)) / 0.008, 0, 1))
+    elif p.look == "crested":
+        ink = np.maximum(band(edge, 0.045, 0.024), 0.8 * band(edge, 0.110, 0.007))
+        k = (foot - 0.62 * np.abs(x)) / 0.17
+        ink = np.maximum(ink, 0.9 * np.clip((0.013 - np.abs(k % 1 - 0.5) * 0.17) / 0.006, 0, 1) * (k > 1) * (k < 4) * (edge > 0.14))
     elif p.look == "scarf":
         ink = np.maximum.reduce([band((foot - 0.16) % 0.62, 0.05, 0.022) * (foot < 1.6), 0.8 * band((foot - 0.16) % 0.62, 0.13, 0.010) * (foot < 1.6), band(side, 0.03, 0.012), np.where(foot < 0.12, (np.abs((x / 0.05) % 1 - 0.5) < 0.28) * 1.0, 0)])
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]
     out = base + (rgb(p.thread) - base) * (0.92 * np.clip(ink, 0, 1))[..., None]
+    out = out + (rgb("#E9C4BE") - out) * rose[..., None]
     if p.look in ("plated", "shards"):
         tone = rgb("#86827E") if p.look == "plated" else rgb("#8A7CC0")
         out = np.where(metal[..., None] > 0.02, tone * metal[..., None] * (0.92 if p.look == "plated" else 0.55), out)
