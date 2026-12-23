@@ -313,7 +313,7 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 | --- | --- | --- | --- | --- |
 | Lens effects | `src/shared/LensFX.lua` (client), started by `LensClient` | `start()`, `stop()`, `setQuality(level)`, `stats()` | none | `CFG` at the top: `Strength` (one number for how loud the flares are), `Sheet`, `Ghosts` by quality, `Eye` |
 
-- Flares follow the red giant and the blue dwarf from `SkySystem.directions()`, hidden by the same skyline measure as the discs (`SkySystem.visibility`, own ray as fallback), dimmed by `SkySystem.cloudLook()`, coloured from `ElysiumTheme.Sky`. One ScreenGui (`LensFX`, under the HUD), 3 to 9 labels per sun, disabled while no sun is in view.
+- Flares follow the red giant and the blue dwarf from `SkySystem.directions()`, shown by how open the middle of the disc is (`SkySystem.visibility`: 0 once a wall covers it or the weather hides the disc; own ray as fallback), dimmed by `SkySystem.cloudLook()`, coloured from `ElysiumTheme.Sky`. One ScreenGui (`LensFX`, under the HUD), 3 to 9 labels per sun, disabled while no sun is in view.
 - Ghosts (pieces off the sun) look for a wall or hill behind their screen spot (`CFG.GhostSight`, one ray per ghost every 3 frames) and fade out there.
 - Eye adaptation has its own `ColorCorrectionEffect` in Lighting (`EyeAdaptation`); `Lighting.ExposureCompensation` stays SkySystem's. Its light level is a guess from open sky above the camera and the suns' height, not from the picture.
 - Cost: one ray every `CFG.Tick` (0.1 s) in turn for sun sight and sky looks; label positions are written per frame only while a flare shows. Quality 0: no flares, no adaptation, no rays.

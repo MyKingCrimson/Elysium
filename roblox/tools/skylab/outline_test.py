@@ -63,7 +63,8 @@ SkySystem._measure(b, camera, 1)
 b.camAt = at + Vector3.new(MOVING, 0, 0)
 rays = 0
 SkySystem._measure(b, camera, 1)
-print(rays, b.clip.size, b.boxLeft, b.boxTop, b.share)
+b.measured = os.clock()
+print(rays, b.clip.size, b.boxLeft, b.boxTop, b.share, SkySystem.visibility("red"))
 local t = os.clock()
 for i = 1, 200 do b.camAt = at + Vector3.new(MOVING, 0, 0) SkySystem._measure(b, camera, i) end
 print((os.clock() - t) / 200 * 1e6)
@@ -100,7 +101,7 @@ def cut(shape, quality, rev=None, moving=False):
     for x, y, w, h in ([int(float(v)) for v in row] for row in rows[2:]):
         x0, y0 = left + x, top + y
         seen[max(0, y0):max(0, y0 + h), max(0, x0):max(0, x0 + w)] = True
-    return rays, float(rows[1][0]), len(rows) - 2, seen, (left, top, size)
+    return rays, float(rows[1][0]), len(rows) - 2, seen, (left, top, size), float(rows[0][5])
 
 
 def picture(shape, seen, box, pics, layers):
@@ -132,12 +133,14 @@ def main():
             if name == "before" and not rev:
                 continue
             for q in qs:
-                rays, us, strips, seen, box = cut(shape, q, r, name == "moving")
+                rays, us, strips, seen, box, flare = cut(shape, q, r, name == "moving")
                 wrong = (seen != clear)[disc].mean()
                 note = ""
                 if name != "before" and rays > RAYS[name][q] + SPARE or name == "now" and q >= 2 and wrong > WRONG.get(shape, 0.05):
                     bad, note = True, "  <-- over"
-                print(f"{shape:12} {name:6} quality {q}: {wrong * 100:5.1f}% of the disc wrong, {rays:3} rays, {us:5.0f} us, {strips:2} strips{note}")
+                if name != "before" and (flare > 0) != bool(clear[H // 2, W // 2]):
+                    bad, note = True, note + f"  <-- lens flare {flare:.2f}, wrong for this middle"
+                print(f"{shape:12} {name:6} quality {q}: {wrong * 100:5.1f}% of the disc wrong, {rays:3} rays, {us:5.0f} us, {strips:2} strips, flare {flare:.2f}{note}")
                 shots[shape, name] = seen, box  # the last one: quality 3
     if out:
         pics, _ = bodies.images()

@@ -3,7 +3,7 @@
 -- Also starts and steps HorizonRing (the far land painted round the camera, playtest point 17).
 -- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(),
 --   Sky.setContribution(name, t) (adds fog through FogService; city gates use it),
---   Sky.visibility(key) (open share of a sky disc, for LensFX), Sky.setCloudCover(test, near) (CloudCards' cover test and its cards near a direction).
+--   Sky.visibility(key) (how open the middle of a sky disc is, for LensFX), Sky.setCloudCover(test, near) (CloudCards' cover test and its cards near a direction).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
 -- Started by StarterPlayerScripts.WorldClient. Client only.
 --
@@ -542,6 +542,7 @@ local function makeBody(name, deg, scale, brightness)
 		px = 0, -- frame size in pixels
 		share = 1, -- measured share of the disc left open
 		shareShown = 1, -- eased, for the glow
+		middle = 1, -- how open the disc's middle and rim are, for the lens flares: 0 once the middle is covered
 		cover = 0, -- cloud card cover in front, 0..1
 		pending = 0, -- pictures still being painted (hidden until 0)
 		measured = -math.huge, -- os.clock() of the last measure
@@ -958,13 +959,17 @@ local function measureBody(b, cam, now)
 	local size = clip.size
 	local half = size / 2
 	local cx, cy = b.boxLeft + half, b.boxTop + half
-	local open = 0
+	local open, near, centre = 0, 0, false
 	for gy = -1, 1 do
 		for gx = -1, 1 do
-			local r = half * (if gx ~= 0 and gy ~= 0 then OCC.Grid else OCC.Near)
-			if openAt(cam, origin, cx + gx * r, cy + gy * r) then open += 1 end
+			local corner = gx ~= 0 and gy ~= 0
+			local r = half * (if corner then OCC.Grid else OCC.Near)
+			if not openAt(cam, origin, cx + gx * r, cy + gy * r) then continue end
+			open += 1
+			if gx == 0 and gy == 0 then centre = true elseif not corner then near += 1 end
 		end
 	end
+	b.middle = if centre then near / 4 else 0
 	if (open == 9 or open == 0) and not b.partly then
 		clip.runs, clip.runSize = if open == 9 then { WHOLE } else {}, 1
 		b.share = open / 9
@@ -1485,13 +1490,16 @@ function Sky.setCloudCover(test, near)
 	coverTest, cloudsNear = test, near
 end
 
--- How much of a sky disc ("red", "blue", "moon") the player can see: the open share
--- left by the land and buildings in front, times what the cloud cards let through.
+-- How strongly a sky disc ("red", "blue", "moon") can dazzle the player, 0..1: how open its
+-- middle is, times what the cloud cards let through. 0 once a wall covers the middle (a corona
+-- beside a tower throws no flare onto it) and while the weather hides the disc.
 -- nil while the disc is off screen or not measured lately (callers then use their own ray).
 function Sky.visibility(key: string): number?
 	local b = bodies[bodyKeys[key] or key]
-	if not b or not b.inView or not b.shown or os.clock() - b.measured > 2 * OCC.MaxAge then return nil end
-	return b.shareShown * (1 - OCC.CloudHide * b.cover)
+	if not b or not b.inView then return nil end
+	if b.shown == false then return 0 end
+	if not b.shown or os.clock() - b.measured > 2 * OCC.MaxAge then return nil end
+	return b.middle * (1 - OCC.CloudHide * b.cover)
 end
 
 function Sky.directions()
