@@ -1,4 +1,4 @@
--- Purpose: puts imported things of daily life (Prop*: harbour_props.fbx, fishing_bay_props.fbx, auramvale_props.fbx, timber_props.fbx, astorre_props.fbx) where it looks for them: MeshParts in
+-- Purpose: puts imported things of daily life (Prop*: harbour_props.fbx, fishing_bay_props.fbx, auramvale_props.fbx, timber_props.fbx, astorre_props.fbx, hand_tools.fbx) where it looks for them: MeshParts in
 --   ReplicatedStorage.LifePropModels. Studio, EDIT mode, after the 3D Importer; safe to run again.
 -- Dependencies: none. Report: ServerStorage.LifePropsReport.
 local SIZES = {
@@ -29,6 +29,9 @@ local SIZES = {
 	PropClothPiece = Vector3.new(1.8, 0.46, 0.024),
 	PropRingStaff = Vector3.new(1.155, 6.202, 0.284),
 	PropSquareGlass = Vector3.new(1.24, 1.44, 0.911),
+	PropHammer = Vector3.new(0.3, 1.72, 0.68), PropMallet = Vector3.new(0.491, 2.16, 0.72), PropBroom = Vector3.new(0.743, 5.194, 0.445), PropRake = Vector3.new(1.64, 5.66, 0.312),
+	PropReading = Vector3.new(0.94, 0.15, 0.68), PropBowl = Vector3.new(0.786, 0.32, 0.786), PropTrowel = Vector3.new(0.5, 1.33, 0.186), PropCoin = Vector3.new(0.288, 0.288, 0.024),
+	PropPail = Vector3.new(0.94, 1.201, 0.94), PropShopping = Vector3.new(1.179, 1.059, 0.92), PropCatch = Vector3.new(1.475, 0.515, 1.104), PropGrapes = Vector3.new(1.179, 1.059, 0.92),
 	PropGlassPost = Vector3.new(1.5, 2.65, 1.115),
 }
 

@@ -10,7 +10,7 @@ local WHERE = {
 	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
-	{ where = "shared", name = "LifeActs", known = { 94010113, 135277870, 1169361351, 1870370095 }, awake = [=[
+	{ where = "shared", name = "LifeActs", known = { 94010113, 536775657, 1034656369, 1870370095 }, awake = [=[
 return acts]=], asleep = [=[
 return { stand = acts.stand, greet = { pose = {} } }]=],
 		text = [=[
@@ -33,9 +33,9 @@ return { stand = acts.stand, greet = { pose = {} } }]=],
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
 export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, more: { string }?, stays: number?, stood: { string }?, burst: Burst?, together: boolean?, planted: boolean?, front: string?,
-	keys: { Key }?, every: number?, once: number?, hands: boolean?, rounds: number?, after: string?, rides: boolean?, walks: { from: number, to: number, studs: { number } }? }
+	keys: { Key }?, every: number?, once: number?, hands: boolean?, rounds: number?, after: string?, rides: boolean?, upright: boolean?, walks: { from: number, to: number, studs: { number } }? }
 export type Key = { at: number, pose: { [string]: { number } }, flow: boolean?, lid: number?, go: Vector3?, R: Vector3?, L: Vector3?, tools: { CFrame }?, turned: number? }
-export type Burst = { kind: string, every: number, phase: number, at: { number } }
+export type Burst = { kind: string, every: number, phase: number, till: number?, at: { number } }
 
 local Craft = require(script.Parent:WaitForChild("LifeCraft")) :: any
 
@@ -55,10 +55,6 @@ local acts: { [string]: Act } = {
 	-- hands low in front, a word now and then with one hand
 	talk = { pose = { RS = { 24, 14, 0 }, RE = { 62, 0, 0 }, LS = { 10, 0, -4 }, LE = { 16, 0, 0 } },
 		swing = { RS = { 9, 0, 0, 0.45, 0 }, RE = { 14, 0, 0, 0.7, 0.3 }, N = { 4, 6, 0, 0.31, 0.6 } } },
-	-- long pulls through the rows
-	rake = { pose = { RS = { 46, 10, 0 }, RE = { 40, 0, 0 }, LS = { 62, -12, 0 }, LE = { 24, 0, 0 }, W = { -14, 0, 0 }, N = { -8, 0, 0 } },
-		swing = { RS = { 16, 0, 0, 0.42, 0 }, LS = { 18, 0, 0, 0.42, 0 }, W = { 7, 5, 0, 0.42, 0.25 } },
-		tool = "rake", burst = { kind = "straw", every = 0.42, phase = 0.75, at = { -1.8, -2.9, -2.6 } } },
 	-- low beside the animal, hands in turn
 	milk = { pose = sitting({ RS = { 58, 0, 0 }, RE = { 26, 0, 0 }, LS = { 58, 0, 0 }, LE = { 26, 0, 0 }, W = { -16, 0, 0 }, N = { -10, 0, 0 } }),
 		swing = { RE = { 13, 0, 0, 1.1, 0 }, LE = { 13, 0, 0, 1.1, 0.5 } }, sit = true },
@@ -71,14 +67,8 @@ local acts: { [string]: Act } = {
 	-- net or cloth in the lap, small quick hands
 	mend = { pose = sitting({ RS = { 40, 16, 0 }, RE = { 64, 0, 0 }, LS = { 40, -16, 0 }, LE = { 64, 0, 0 }, W = { -8, 0, 0 }, N = { -20, 0, 0 } }),
 		swing = { RE = { 10, 0, 0, 0.8, 0 }, RS = { 6, 0, 0, 0.8, 0.25 } }, sit = true },
-	-- hammer up, then down hard: two swings of different speed never look like a clock
-	hammer = { pose = { RS = { 76, 44, 0 }, RE = { 60, 0, 0 }, LS = { 40, -8, 0 }, LE = { 34, 0, 0 }, W = { -10, 0, 0 }, N = { -14, 0, 0 } },
-		swing = { RS = { 32, 0, 0, 0.75, 0 }, RE = { 30, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } },
-		tool = "hammer", set = "iron", burst = { kind = "sparks", every = 0.75, phase = 0.72, at = { 0.25, 0.25, -1.85 } } },
-	sweep = { pose = { RS = { 44, 12, 0 }, RE = { 48, 0, 0 }, LS = { 36, -14, 0 }, LE = { 30, 0, 0 }, W = { -10, 0, 0 } },
-		swing = { W = { 0, 12, 0, 0.5, 0 }, RS = { 3, 8, 0, 0.5, 0 }, LS = { 3, 8, 0, 0.5, 0 } }, tool = "broom" },
 	-- a book open in both hands, and now and then a look up from the page
-	read = { pose = { RS = { 44, 18, 0 }, RE = { 50, 0, 0 }, LS = { 44, -18, 0 }, LE = { 50, 0, 0 }, N = { -16, 0, 0 } },
+	read = { pose = { RS = { 44, 31, 0 }, RE = { 30, 0, 0 }, LS = { 44, -31, 0 }, LE = { 30, 0, 0 }, N = { -16, 0, 0 } },
 		swing = { N = { 4, 5, 0, 0.08, 0 }, RE = { 3, 0, 0, 0.11, 0.4 } }, tool = "book" },
 	-- arms folded, weight on one foot: watching a gate or a gang at work
 	fold = { pose = { RS = { 34, 34, 0 }, RE = { 74, 0, 0 }, LS = { 34, -34, 0 }, LE = { 74, 0, 0 }, N = { 2, 0, 0 } },
@@ -92,19 +82,9 @@ local acts: { [string]: Act } = {
 	-- grapes under the feet: one knee up, then the other, arms out for balance
 	tread = { pose = { LH = { 20, 0, 0 }, LK = { -34, 0, 0 }, RH = { 20, 0, 0 }, RK = { -34, 0, 0 }, RS = { 20, 0, 30 }, RE = { 30, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, N = { -14, 0, 0 } },
 		swing = { LH = { 20, 0, 0, 0.7, 0 }, LK = { 34, 0, 0, 0.7, 0.5 }, RH = { 20, 0, 0, 0.7, 0.5 }, RK = { 34, 0, 0, 0.7, 0 }, W = { 0, 6, 0, 0.7, 0.25 } } },
-	-- a wooden mallet on wood or bone at the height of the chest: barrel hoops, ribs of a hull
-	knock = { pose = { RS = { 62, 20, 0 }, RE = { 56, 0, 0 }, LS = { 58, -8, 0 }, LE = { 20, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } },
-		swing = { RS = { 12, 0, 0, 1.1, 0 }, RE = { 26, 0, 0, 1.1, 0.08 }, N = { 3, 6, 0, 0.13, 0 } }, tool = "mallet" },
 	-- both hands round the mouth, out over the water
 	shout = { pose = { RS = { 46, 24, 0 }, RE = { 104, 0, 0 }, LS = { 46, -24, 0 }, LE = { 104, 0, 0 }, N = { 10, 0, 0 }, W = { 3, 0, 0 } },
 		swing = { W = { 5, 0, 0, 0.22, 0 }, N = { 4, 12, 0, 0.09, 0 } } },
-	-- on one knee, a coin pushed into the road with the thumb, and a moment more
-	press = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -22, 0, 0 }, N = { -14, 0, 0 },
-		RS = { 48, 12, 0 }, RE = { 30, 0, 0 }, LS = { 26, -6, 0 }, LE = { 34, 0, 0 } }, swing = { RS = { 7, 0, 0, 0.3, 0 }, W = { 4, 0, 0, 0.3, 0.1 } }, kneel = true, tool = "coin" },
-	-- on one knee at a wall: mortar on, stroke, and look at it
-	lay = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -8, 0, 0 }, N = { -10, 0, 0 },
-		RS = { 66, 8, 0 }, RE = { 26, 0, 0 }, LS = { 40, -8, 0 }, LE = { 30, 0, 0 } },
-		swing = { RS = { 6, 16, 0, 0.36, 0 }, W = { 3, 6, 0, 0.36, 0.1 }, N = { 3, 5, 0, 0.09, 0 } }, kneel = true, tool = "trowel" },
 	pray = { pose = { RS = { 44, 30, 0 }, RE = { 68, 0, 0 }, LS = { 44, -30, 0 }, LE = { 68, 0, 0 }, N = { -22, 0, 0 } },
 		swing = { N = { 3, 0, 0, 0.12, 0 } } },
 	sit = { pose = sitting({ RS = { 28, 6, 0 }, RE = { 26, 0, 0 }, LS = { 28, -6, 0 }, LE = { 26, 0, 0 } }), swing = { N = { 2, 12, 0, 0.09, 0 } }, sit = true },
@@ -112,8 +92,8 @@ local acts: { [string]: Act } = {
 	sit_ground = { pose = { RH = { 112, 0, 8 }, LH = { 104, 0, -8 }, RK = { -78, 0, 0 }, LK = { -66, 0, 0 }, W = { -12, 0, 0 }, N = { -14, 0, 0 },
 		RS = { 62, 6, 0 }, RE = { 22, 0, 0 }, LS = { 58, -6, 0 }, LE = { 24, 0, 0 } }, swing = { N = { 3, 7, 0, 0.06, 0 } }, ground = true },
 	-- a cup to the mouth, slowly, and down again
-	drink = { pose = sitting({ RS = { 42, 10, 0 }, RE = { 66, 0, 0 }, LS = { 26, -6, 0 }, LE = { 30, 0, 0 } }),
-		swing = { RS = { 22, 0, 0, 0.07, 0 }, RE = { 34, 0, 0, 0.07, 0 }, N = { 6, 5, 0, 0.07, 0 } }, sit = true, tool = "bowl" },
+	drink = { pose = sitting({ RS = { 28, 41.2, 0 }, RE = { 71.7, 0, 0 }, LS = { 26, -6, 0 }, LE = { 30, 0, 0 } }),
+		swing = { RS = { 11.2, 13.4, 0, 0.07, 0 }, RE = { 6, 0, 0, 0.07, 0 }, N = { 6, 5, 0, 0.07, 0 } }, sit = true, tool = "bowl" },
 	-- in front of the fire: both palms to the warmth, rubbed together now and then, weight from foot to foot
 	warm = { pose = { RS = { 58, 8, 0 }, RE = { 30, 0, 0 }, LS = { 56, -8, 0 }, LE = { 32, 0, 0 }, W = { -5, 0, 0 }, N = { -8, 0, 0 } },
 		swing = { RS = { 3, 7, 0, 0.16, 0 }, LS = { 3, -7, 0, 0.16, 0 }, W = { 0, 0, 2.5, 0.05, 0 }, N = { 3, 9, 0, 0.07, 0.4 } } },
@@ -148,9 +128,9 @@ acts.crab = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, 
 -- What the arms do on the way with something in them (LifeProps); the legs go on walking. A swing here counts per two steps
 -- of the walk (Locomotion), not per second: at 0.25 the right leg is in front.
 acts.carry_pail = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, W = { 0, 0, 4 } }, tool = "pail" }
-acts.carry_basket = { pose = { RS = { 40, 14, 0 }, RE = { 58, 0, 0 }, LS = { 40, -14, 0 }, LE = { 58, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
+acts.carry_basket = { pose = { RS = { 44, 29, 0 }, RE = { 24, 0, 0 }, LS = { 44, -29, 0 }, LE = { 24, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
 acts.carry_grapes = { pose = acts.carry_basket.pose, tool = "grapes" }
-acts.carry_catch = { pose = { RS = { 40, 14, 0 }, RE = { 56, 0, 0 }, LS = { 40, -14, 0 }, LE = { 56, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
+acts.carry_catch = { pose = { RS = { 44, 24, 0 }, RE = { 24, 0, 0 }, LS = { 44, -24, 0 }, LE = { 24, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
 -- A pole on the right shoulders of two: the right hand holds it in front at the height of the shoulder, the left arm swings with the
 -- walk. The first of the two has the pole (LifeProps lays it in line with the other), the one behind only holds on.
 acts.carry_pole = { pose = { RS = { 78, 15, 0 }, RE = { 34, 0, 0 }, W = { -3, 0, 0 }, N = { 0, 8, 0 } }, tool = "pole", set = "tub" }
@@ -323,6 +303,15 @@ acts.ring_bell = crafted("bell", { rounds = 2, after = "fold" })
 acts.show_cloth = crafted("cloth", { together = true })
 acts.feel_cloth = crafted("cust", { together = true })
 acts.turn_glass = crafted("ward", { stays = 2, rounds = 1, after = "guard_square" })
+
+-- Everyday tools, in every town: with one hand on it or two, the tool is where the work is. upright = the legs stay straight enough for a long skirt.
+acts.hammer = crafted("hammer", { upright = true, burst = { kind = "sparks", every = 1 / 1.1, phase = 0.65 / 1.1, till = 3, at = { 0.25, 0.25, -1.85 } } }) -- three blows, then a look at the bar
+acts.knock = crafted("knock", { upright = true })
+acts.sweep = crafted("sweep", { upright = true })
+acts.rake = crafted("rake", { upright = true, burst = { kind = "straw", every = 1 / 2.5, phase = 0.3, at = { -1.3, -2.9, -3 } } })
+-- on one knee: a coin set in the mortar of the road and pushed down twice; mortar drawn along a wall
+acts.press = crafted("press", { planted = false, kneel = true })
+acts.lay = crafted("lay", { planted = false, kneel = true })
 
 return acts
 ]=] },
@@ -2718,7 +2707,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeProps", known = { 510942321, 1388183724 }, awake = [=[
+	{ where = "shared", name = "LifeProps", known = { 510942321, 655372052 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -2737,21 +2726,21 @@ return M
 export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number }, partner: boolean?, middle: { number }?, sway: { number }?, roll: number?, stands: number?, clear: number?, across: string? }
 
 local props: { [string]: Prop } = {
-	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
-	broom = { model = "PropBroom", part = "RightHand", at = { 0, -0.45, 0.58 }, turn = { -57, 0, 0 } },
-	book = { model = "PropReading", part = "UpperTorso", at = { 0, -0.1, -1.4 }, turn = { 24, 0, 0 } },
-	hammer = { model = "PropHammer", part = "RightHand", at = { 0, -0.6, -0.29 }, turn = { 30, 0, 0 } },
-	mallet = { model = "PropMallet", part = "RightHand", at = { 0, 0.1, -0.36 }, turn = { 90, 0, 0 } }, -- through the fist: the head stands up when the forearm lies level
-	-- the bar on the anvil (its top 2.5 studs up, its middle 2 studs from the smith's spot): it lies in front of the smith, so it hangs on his middle and not on the arm that strikes it
-	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0.25, 0.16, -1.85 }, turn = { 0, 12, 0 } },
-	bowl = { model = "PropBowl", part = "RightHand", at = { 0, -0.3, -0.25 }, turn = { -100, 0, 0 } },
-	trowel = { model = "PropTrowel", part = "RightHand", at = { 0, -0.25, -0.05 }, turn = { 50, 0, 0 } },
-	coin = { model = "PropCoin", part = "RightHand", at = { 0, -0.24, 0 }, turn = { 0, 0, 0 } },
-	pail = { model = "PropPail", part = "LeftHand", at = { 0, -0.72, 0 }, turn = { 0, 0, 0 } },
+	-- LifeCraft says where these are, as with the timber crew's below
+	rake = { model = "PropRake", part = "HumanoidRootPart", at = { 0, -0.47, -0.086 }, turn = { 0, 180, 0 } },
+	broom = { model = "PropBroom", part = "HumanoidRootPart", at = { 0.05, -0.396, 0 }, turn = { 0, 180, 0 } },
+	book = { model = "PropReading", part = "UpperTorso", at = { 0, -0.1, -1.4 }, turn = { 24, 180, 0 } },
+	hammer = { model = "PropHammer", part = "HumanoidRootPart", at = { 0, -0.58, 0.09 }, turn = { 0, 180, 0 } },
+	mallet = { model = "PropMallet", part = "HumanoidRootPart", at = { 0, -0.36, 0 }, turn = { 0, 180, 0 } },
+	iron = { box = { size = { 0.9, 0.14, 0.2 }, color = "ff8a2e", glow = true }, part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 0, 0 } }, -- the bar on the anvil: LifeCraft says where
+	bowl = { model = "PropBowl", part = "RightHand", at = { -0.15, -0.31, -0.38 }, turn = { -84, -37, 12 } },
+	trowel = { model = "PropTrowel", part = "HumanoidRootPart", at = { 0, -0.385, -0.045 }, turn = { 0, 180, 0 } },
+	coin = { model = "PropCoin", part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 180, 0 } },
+	pail = { model = "PropPail", part = "LeftHand", at = { 0, -0.72, 0 }, turn = { 0, 180, 0 } },
 	-- two hands hold these: on the chest, so they stay level while the arms move
-	basket = { model = "PropShopping", part = "UpperTorso", at = { 0, -0.15, -1.45 }, turn = { 0, 0, 0 } },
-	grapes = { model = "PropGrapes", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 0, 0 } },
-	catch = { model = "PropCatch", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 0, 0 } },
+	basket = { model = "PropShopping", part = "UpperTorso", at = { 0, -0.15, -1.45 }, turn = { 0, 180, 0 } },
+	grapes = { model = "PropGrapes", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 180, 0 } },
+	catch = { model = "PropCatch", part = "UpperTorso", at = { 0, -0.2, -1.45 }, turn = { 0, 180, 0 } },
 	pole = { model = "PropPole", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.33 } }, -- on the right shoulder
 	tub = { model = "PropTub", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.3, 3.2 }, sway = { 5, 3 } }, -- the fish, hung in the middle of the pole
 	barrel = { model = "PropBarrel", part = "HumanoidRootPart", at = { 0, 0, -2.3 }, turn = { 0, 0, 0 }, roll = 0.98 },
@@ -2809,7 +2798,7 @@ local props: { [string]: Prop } = {
 
 return props
 ]=] },
-	{ where = "shared", name = "LifeShow", known = { 929811643, 1269933524 }, awake = [=[
+	{ where = "shared", name = "LifeShow", known = { 386178312, 1269933524 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3059,6 +3048,16 @@ local function workClock(act: any, w: any, now: number): (number, boolean)
 	return t, busy
 end
 
+-- Those with a post and no walk of their own (LifeData routines) work on without a plan: each in their own time.
+local atPost = { since = 0 }
+local function planOf(model: Model, a: any, b: any, w: any): any
+	if not b then
+		atPost.since = WorldTime.serverNow() + #model.Name * 1.7
+		return atPost
+	end
+	return if w and w.act == a.act then w else nil
+end
+
 local STEP = 6 -- studs per second: as fast as the work ever moves a body; one who is called away in the middle is not thrown back
 local function goes(b: Body, w: any, now: number, dt: number)
 	local act = not w.moving and Acts[w.act]
@@ -3214,6 +3213,12 @@ local function lay(pose: any, act: any, w: number, t: number, keep: number, stil
 	end
 end
 
+-- How high the middle of a standing body is.
+local function standing(model: Model): number
+	local hum, root = model:FindFirstChildOfClass("Humanoid"), model.PrimaryPart
+	return (hum and hum.HipHeight or 2) + (root and root.Size.Y / 2 or 1)
+end
+
 -- How far the hips sink so that the lower foot stands on the ground: measured on the body as it was drawn last, so it fits every build.
 local function planted(model: Model, a: Acting, floor: number, hip: number, settled: boolean, dt: number): number
 	local sunk = a.sunk or hip * 0.16
@@ -3308,18 +3313,18 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 	Fx.across(model)
 	recut(model, a, if act.sit then "Sit" elseif act.planted then "Work" else "", ease)
 	if ease > 0 then
-		local t = if act.hands then (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())) elseif act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
+		local t = if act.hands then (workClock(act, planOf(model, a, b, w), WorldTime.serverNow())) elseif act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
 		lay(pose, act, ease, t, 1, a.up)
 		if act.burst then
 			local u = (t * act.burst.every - act.burst.phase) % 1
-			if u < a.phase and ease > 0.95 and a.up < 0.3 then
+			if u < a.phase and ease > 0.95 and a.up < 0.3 and t < (act.burst.till or math.huge) then
 				Fx.burst(act.burst.kind, cf * CFrame.new(act.burst.at[1], act.burst.at[2], act.burst.at[3]))
 			end
 			a.phase = u
 		end
 		if act.planted then
 			local hum = model:FindFirstChildOfClass("Humanoid")
-			local floor = if b then b.cf.Y - b.lift else cf.Y - 3
+			local floor = if b then b.cf.Y - b.lift else cf.Y - standing(model)
 			drop = (drop or 0) * (1 - ease) + planted(model, a, floor, hum and hum.HipHeight or 2, ease > 0.9, dt) * ease
 		end
 		if act.sit or act.kneel or act.ground then
@@ -3330,12 +3335,13 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 			drop = (drop or 0) * (1 - ease) + down * ease
 		end
 	end
-	if act.hands and b and ease > 0.3 then
-		local moment = Hands.at(act, (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())))
-		Hands.reach(model, pose, drop or 0, b.cf, b.spot, moment, ease)
+	if act.hands and ease > 0.3 then
+		local moment = Hands.at(act, (workClock(act, planOf(model, a, b, w), WorldTime.serverNow())))
+		local spot = if b then b.spot else cf * CFrame.new(0, -standing(model), 0)
+		Hands.reach(model, pose, drop or 0, cf, spot, moment, ease)
 		if busy == act then
 			for _, part in ipairs(Fx.inHand(model)) do
-				Hands.place(part, b.spot, moment.tools[part:GetAttribute("Slot")] * Fx.seat(part:GetAttribute("Prop"), 1))
+				Hands.place(part, spot, moment.tools[part:GetAttribute("Slot")] * Fx.seat(part:GetAttribute("Prop"), 1))
 			end
 		end
 	end
@@ -7870,13 +7876,13 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeCraftTwo", known = { 1631090054 }, fresh = true, awake = [=[
+	{ where = "shared", name = "LifeCraftTwo", known = { 1509983310 }, fresh = true, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
 --!strict
 -- Purpose: work with tools as it was solved (Astorre's square): where the body, the hands and the tool are at every moment. Made by
---   tools/build_life_craft.py: never edit by hand. In two modules, because Roblox refuses a script of 200,000 characters or more.
+--   tools/build_life_craft.py: never edit by hand. In three modules, because Roblox refuses a script of 200,000 characters or more.
 -- Dependencies: none (pure data); read it through LifeCraft. LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraftTwo[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
 --   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
@@ -8301,14 +8307,186 @@ return {
 	} },
 }
 ]=] },
-	{ where = "shared", name = "LifeCraft", known = { 1102089949 }, fresh = true, awake = [=[
+	{ where = "shared", name = "LifeCraftThree", known = { 873775670 }, fresh = true, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
 --!strict
--- Purpose: work with tools as it was solved (the timber river; Astorre's square comes from LifeCraftTwo): where the body, the hands and the tool are at every moment. Made by
---   tools/build_life_craft.py: never edit by hand. In two modules, because Roblox refuses a script of 200,000 characters or more.
--- Dependencies: LifeCraftTwo (pure data, as this is). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
+-- Purpose: work with tools as it was solved (hammer, mallet, broom, rake, coin and trowel, in every town): where the body, the hands and the tool are at every moment. Made by
+--   tools/build_life_craft.py: never edit by hand. In three modules, because Roblox refuses a script of 200,000 characters or more.
+-- Dependencies: none (pure data); read it through LifeCraft. LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
+-- Public API: LifeCraftThree[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
+--   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
+return {
+	hammer = { every = 4.2, tools = { "hammer", "iron" }, keys = {
+		{ 0, 1.1, -5.7, 1.4, -16, -4, 0, 36.6, 79, 114.7, 35.8, -51.7, 62.1, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.15, -0.64, -0.72, 2.6, -1.2, 0.73, 3.15, -0.64, -0.9, 0, 0.43, 0.42, 0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.1, 1.1, -5.7, 1.4, -16, -4, 0, 36.6, 79, 114.8, 35.9, -51.7, 62, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.15, -0.64, -0.72, 2.6, -1.2, 0.73, 3.15, -0.64, -0.9, 0, 0.43, 0.42, 0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.15, 1.1, -5.8, 1.3, -16.1, -4, 0, 36.6, 78.7, 116.1, 35.4, -51.7, 62.8, 9.1, 0, 6, -25.8, 16.7, 18.3, 0, -5, -25.8, 7.5, 0, 0, 0.75, 3.16, -0.63, -0.72, 2.6, -1.2, 0.75, 3.16, -0.63, -0.9, -0.03, 0.43, 0.42, 0.15, 0.89, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.2, 0.9, -6.3, 1.3, -16.4, -4, 0, 36.8, 78.1, 119.8, 34, -51.7, 64.9, 8.9, 0, 6, -25.4, 16.6, 18.1, 0, -5, -25.4, 7.3, 0, 0, 0.81, 3.18, -0.62, -0.72, 2.6, -1.2, 0.81, 3.18, -0.62, -0.9, -0.09, 0.42, 0.42, 0, 0.91, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.25, 0.6, -6.7, 1.1, -16.9, -4, 0, 37.7, 77.3, 124.8, 32.4, -51.8, 67.5, 8.6, 0, 6, -24.9, 16.3, 17.8, 0, -5, -24.9, 7.1, 0, 0, 0.88, 3.21, -0.61, -0.72, 2.6, -1.2, 0.88, 3.21, -0.61, -0.9, -0.19, 0.39, 0.42, -0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.35, -0.2, -7, 0.6, -17.9, -4, 0, 44.7, 75.9, 135, 30.5, -52.1, 70.8, 7.8, 0, 6, -23.5, 15.6, 17.1, 0, -5, -23.5, 6.4, 0, 0, 1.06, 3.28, -0.58, -0.72, 2.6, -1.2, 1.06, 3.28, -0.58, -0.9, -0.36, 0.24, 0.42, -0.63, 0.66, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.4, -0.6, -7.4, -0.5, -18.4, -4, 0, 52.7, 75.2, 135.2, 28.2, -51.9, 73.2, 7.5, 0, 6, -22.8, 15.3, 16.7, 0, -5, -22.8, 6.1, 0, 0, 1.15, 3.31, -0.57, -0.72, 2.6, -1.2, 1.15, 3.31, -0.57, -0.9, -0.41, 0.14, 0.42, -0.77, 0.48, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.45, -0.7, -7.5, -0.9, -18.8, -4, 0, 58, 73.5, 135.2, 27.6, -51.8, 73.7, 7.2, 0, 6, -22.3, 15.1, 16.4, 0, -5, -22.3, 5.9, 0, 0, 1.21, 3.33, -0.56, -0.72, 2.6, -1.2, 1.21, 3.34, -0.56, -0.9, -0.43, 0.06, 0.42, -0.84, 0.33, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.5, -0.6, -7.5, -0.7, -19, -4, 0, 59.6, 71.1, 135.2, 27.8, -51.7, 73.2, 7.1, 0, 6, -22, 14.9, 16.3, 0, -5, -22, 5.8, 0, 0, 1.25, 3.35, -0.55, -0.72, 2.6, -1.2, 1.25, 3.35, -0.55, -0.9, -0.43, 0.02, 0.42, -0.87, 0.24, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.55, -0.7, -7.5, -0.8, -18.8, -4, 0, 58.6, 72.8, 135.2, 27.6, -51.8, 73.6, 7.2, 0, 6, -22.2, 15, 16.4, 0, -5, -22.2, 5.8, 0, 0, 1.22, 3.34, -0.56, -0.72, 2.6, -1.2, 1.22, 3.34, -0.55, -0.9, -0.43, 0.05, 0.42, -0.85, 0.3, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.6, -0.3, -7.2, 0.6, -17.9, -4, 0, 44.3, 76, 134.4, 30, -52.2, 71.6, 7.9, 0, 6, -23.6, 15.7, 17.1, 0, -5, -23.6, 6.5, 0, 0, 1.05, 3.27, -0.58, -0.72, 2.6, -1.2, 1.05, 3.28, -0.58, -0.9, -0.35, 0.25, 0.42, -0.61, 0.68, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 0.65, 1, -5.9, 1.5, -16, -4, 0, 36.7, 79.1, 114.8, 35.1, -51.8, 63.7, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.15, -0.64, -0.72, 2.6, -1.2, 0.73, 3.15, -0.64, -0.9, 0, 0.43, 0.42, 0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.2, 1.1, -5.7, 1.4, -16, -4, 0, 36.6, 79, 114.8, 35.9, -51.7, 61.9, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.15, -0.64, -0.72, 2.6, -1.2, 0.73, 3.15, -0.64, -0.9, 0, 0.43, 0.42, 0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.25, 1.1, -5.8, 1.3, -16.1, -4, 0, 36.6, 78.7, 116.1, 35.4, -51.7, 62.8, 9.1, 0, 6, -25.8, 16.7, 18.3, 0, -5, -25.8, 7.5, 0, 0, 0.75, 3.16, -0.63, -0.72, 2.6, -1.2, 0.75, 3.16, -0.63, -0.9, -0.03, 0.43, 0.42, 0.15, 0.89, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.3, 0.9, -6.3, 1.3, -16.4, -4, 0, 36.8, 78.1, 119.8, 34, -51.7, 64.9, 8.9, 0, 6, -25.4, 16.6, 18.1, 0, -5, -25.4, 7.3, 0, 0, 0.81, 3.18, -0.62, -0.72, 2.6, -1.2, 0.81, 3.18, -0.62, -0.9, -0.09, 0.42, 0.42, 0, 0.91, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.35, 0.6, -6.7, 1.1, -16.9, -4, 0, 37.7, 77.3, 124.8, 32.4, -51.8, 67.5, 8.6, 0, 6, -24.9, 16.3, 17.8, 0, -5, -24.9, 7.1, 0, 0, 0.88, 3.21, -0.61, -0.72, 2.6, -1.2, 0.88, 3.21, -0.61, -0.9, -0.19, 0.39, 0.42, -0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.45, -0.2, -7, 0.6, -17.9, -4, 0, 44.7, 75.9, 135, 30.5, -52.1, 70.8, 7.8, 0, 6, -23.5, 15.6, 17.1, 0, -5, -23.5, 6.4, 0, 0, 1.06, 3.28, -0.58, -0.72, 2.6, -1.2, 1.06, 3.28, -0.58, -0.9, -0.36, 0.24, 0.42, -0.63, 0.66, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.5, -0.6, -7.4, -0.5, -18.4, -4, 0, 52.7, 75.2, 135.2, 28.2, -51.9, 73.2, 7.5, 0, 6, -22.8, 15.3, 16.7, 0, -5, -22.8, 6.1, 0, 0, 1.15, 3.31, -0.57, -0.72, 2.6, -1.2, 1.15, 3.31, -0.57, -0.9, -0.41, 0.14, 0.42, -0.77, 0.48, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.55, -0.7, -7.5, -0.9, -18.8, -4, 0, 58, 73.5, 135.2, 27.6, -51.8, 73.7, 7.2, 0, 6, -22.3, 15.1, 16.4, 0, -5, -22.3, 5.9, 0, 0, 1.21, 3.33, -0.56, -0.72, 2.6, -1.2, 1.21, 3.34, -0.56, -0.9, -0.43, 0.06, 0.42, -0.84, 0.33, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.6, -0.6, -7.5, -0.7, -19, -4, 0, 59.6, 71.1, 135.2, 27.8, -51.7, 73.2, 7.1, 0, 6, -22, 14.9, 16.3, 0, -5, -22, 5.8, 0, 0, 1.25, 3.35, -0.55, -0.72, 2.6, -1.2, 1.25, 3.35, -0.55, -0.9, -0.43, 0.02, 0.42, -0.87, 0.24, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.65, -0.7, -7.5, -0.8, -18.8, -4, 0, 58.6, 72.8, 135.2, 27.6, -51.8, 73.6, 7.2, 0, 6, -22.2, 15, 16.4, 0, -5, -22.2, 5.8, 0, 0, 1.22, 3.34, -0.56, -0.72, 2.6, -1.2, 1.22, 3.34, -0.55, -0.9, -0.43, 0.05, 0.42, -0.85, 0.3, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.7, -0.3, -7.2, 0.6, -17.9, -4, 0, 44.3, 76, 134.4, 30, -52.2, 71.6, 7.9, 0, 6, -23.6, 15.7, 17.1, 0, -5, -23.6, 6.5, 0, 0, 1.05, 3.27, -0.58, -0.72, 2.6, -1.2, 1.05, 3.28, -0.58, -0.9, -0.35, 0.25, 0.42, -0.61, 0.68, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 1.75, 1, -5.9, 1.5, -16, -4, 0, 36.7, 79.1, 114.8, 35.1, -51.8, 63.7, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.15, -0.64, -0.72, 2.6, -1.2, 0.73, 3.15, -0.64, -0.9, 0, 0.43, 0.42, 0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.3, 1.1, -5.7, 1.4, -16, -4, 0, 36.6, 79, 114.8, 35.9, -51.7, 61.9, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.15, -0.64, -0.72, 2.6, -1.2, 0.73, 3.15, -0.64, -0.9, 0, 0.43, 0.42, 0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.35, 1.1, -5.8, 1.3, -16.1, -4, 0, 36.6, 78.7, 116.1, 35.4, -51.7, 62.8, 9.1, 0, 6, -25.8, 16.7, 18.3, 0, -5, -25.8, 7.5, 0, 0, 0.75, 3.16, -0.63, -0.72, 2.6, -1.2, 0.75, 3.16, -0.63, -0.9, -0.03, 0.43, 0.42, 0.15, 0.89, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.4, 0.9, -6.3, 1.3, -16.4, -4, 0, 36.8, 78.1, 119.8, 34, -51.7, 64.9, 8.9, 0, 6, -25.4, 16.6, 18.1, 0, -5, -25.4, 7.3, 0, 0, 0.81, 3.18, -0.62, -0.72, 2.6, -1.2, 0.81, 3.18, -0.62, -0.9, -0.09, 0.42, 0.42, 0, 0.91, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.45, 0.6, -6.7, 1.1, -16.9, -4, 0, 37.7, 77.3, 124.8, 32.4, -51.8, 67.5, 8.6, 0, 6, -24.9, 16.3, 17.8, 0, -5, -24.9, 7.1, 0, 0, 0.88, 3.21, -0.61, -0.72, 2.6, -1.2, 0.88, 3.21, -0.61, -0.9, -0.19, 0.39, 0.42, -0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.55, -0.2, -7, 0.6, -17.9, -4, 0, 44.7, 75.9, 135, 30.5, -52.1, 70.8, 7.8, 0, 6, -23.5, 15.6, 17.1, 0, -5, -23.5, 6.4, 0, 0, 1.06, 3.28, -0.58, -0.72, 2.6, -1.2, 1.06, 3.28, -0.58, -0.9, -0.36, 0.24, 0.42, -0.63, 0.66, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.6, -0.6, -7.4, -0.5, -18.4, -4, 0, 52.7, 75.2, 135.2, 28.2, -51.9, 73.2, 7.5, 0, 6, -22.8, 15.3, 16.7, 0, -5, -22.8, 6.1, 0, 0, 1.15, 3.31, -0.57, -0.72, 2.6, -1.2, 1.15, 3.31, -0.57, -0.9, -0.41, 0.14, 0.42, -0.77, 0.48, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.65, -0.7, -7.5, -0.9, -18.8, -4, 0, 58, 73.5, 135.2, 27.6, -51.8, 73.7, 7.2, 0, 6, -22.3, 15.1, 16.4, 0, -5, -22.3, 5.9, 0, 0, 1.21, 3.33, -0.56, -0.72, 2.6, -1.2, 1.21, 3.34, -0.56, -0.9, -0.43, 0.06, 0.42, -0.84, 0.33, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.7, -0.6, -7.5, -0.7, -19, -4, 0, 59.6, 71.1, 135.2, 27.8, -51.7, 73.2, 7.1, 0, 6, -22, 14.9, 16.3, 0, -5, -22, 5.8, 0, 0, 1.25, 3.35, -0.55, -0.72, 2.6, -1.2, 1.25, 3.35, -0.55, -0.9, -0.43, 0.02, 0.42, -0.87, 0.24, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.75, -0.7, -7.5, -0.8, -18.8, -4, 0, 58.6, 72.8, 135.2, 27.6, -51.8, 73.6, 7.2, 0, 6, -22.2, 15, 16.4, 0, -5, -22.2, 5.8, 0, 0, 1.22, 3.34, -0.56, -0.72, 2.6, -1.2, 1.22, 3.34, -0.55, -0.9, -0.43, 0.05, 0.42, -0.85, 0.3, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.8, -0.3, -7.2, 0.6, -17.9, -4, 0, 44.3, 76, 134.4, 30, -52.2, 71.6, 7.9, 0, 6, -23.6, 15.7, 17.1, 0, -5, -23.6, 6.5, 0, 0, 1.05, 3.27, -0.58, -0.72, 2.6, -1.2, 1.05, 3.28, -0.58, -0.9, -0.35, 0.25, 0.42, -0.61, 0.68, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 2.85, 1, -5.9, 1.5, -16, -4, 0, 36.7, 79.1, 114.8, 35.1, -51.8, 63.7, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.15, -0.64, -0.72, 2.6, -1.2, 0.73, 3.15, -0.64, -0.9, 0, 0.43, 0.42, 0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 3.1, 1.8, -6.1, 1.4, -16, -2.4, 0, 37.7, 79.2, 114.5, 34.8, -51.7, 63.9, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.17, -0.61, -0.72, 2.62, -1.19, 0.73, 3.17, -0.61, -0.9, -0.01, 0.43, 0.42, 0.17, 0.89, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 3.35, 4.4, -8, 1.7, -16, 4, 0, 43.1, 80.1, 112.7, 29.8, -52.1, 72.3, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.25, -0.52, -0.72, 2.68, -1.15, 0.73, 3.25, -0.52, -0.9, -0.07, 0.42, 0.42, 0.04, 0.91, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 4, 3.7, -7.7, 1.6, -16, 2.4, 0, 41.8, 79.9, 113, 30.6, -52, 71, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.23, -0.54, -0.72, 2.66, -1.16, 0.73, 3.23, -0.54, -0.9, -0.06, 0.43, 0.42, 0.08, 0.9, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+		{ 4.2, 1.1, -5.8, 1.3, -16, -4, 0, 36.8, 79, 114.5, 35.5, -51.7, 62.7, 9.1, 0, 6, -25.9, 16.8, 18.4, 0, -5, -25.9, 7.6, 0, 0, 0.73, 3.15, -0.64, -0.72, 2.6, -1.2, 0.73, 3.15, -0.64, -0.9, 0, 0.43, 0.42, 0.2, 0.88, 0.25, 2.56, -1.85, 0.98, 0, -0.21, 0, 1, 0 },
+	} },
+	knock = { every = 4.6, tools = { "mallet" }, keys = {
+		{ 0, -7, 6, 0, -8, -8, 0, -18.3, 48.6, 104, 32.9, -43.1, 56.5, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.85, -0.96, -0.62, 2.95, -1.3, 0.75, 2.85, -0.96, -0.94, -0.17, 0.29, 0.34, -0.42, 0.84 },
+		{ 0.1, -6.6, 5.6, 0, -8.1, -8, 0, -19.4, 48.2, 106.7, 32.7, -42.8, 56.4, 8.7, 0, 6, -23.4, 14.7, 16.1, 0, -5, -23.4, 7.3, 0, 0, 0.77, 2.89, -0.95, -0.62, 2.95, -1.3, 0.77, 2.89, -0.95, -0.94, -0.19, 0.29, 0.34, -0.46, 0.82 },
+		{ 0.2, -4.8, 3.4, 0, -8.9, -8, 0, -24.5, 44.1, 122.4, 31.5, -41.2, 55.4, 8.3, 0, 6, -22.5, 14.3, 15.6, 0, -5, -22.5, 6.9, 0, 0, 0.91, 3.12, -0.88, -0.62, 2.95, -1.3, 0.91, 3.12, -0.88, -0.94, -0.27, 0.21, 0.34, -0.69, 0.63 },
+		{ 0.3, -2.1, 0.2, 0.1, -9.9, -8, 0, -16.6, 33, 135.1, 29.7, -38.7, 53.9, 7.6, 0, 6, -21.3, 13.7, 15, 0, -5, -21.3, 6.3, 0, 0, 1.1, 3.43, -0.79, -0.62, 2.95, -1.3, 1.1, 3.43, -0.79, -0.94, -0.33, 0.08, 0.34, -0.9, 0.28 },
+		{ 0.4, 0, -2.3, 0.2, -10.8, -8, 0, 4.4, 21.5, 135.1, 28.2, -36.8, 52.7, 7.1, 0, 6, -20.3, 13.2, 14.4, 0, -5, -20.3, 5.9, 0, 0, 1.26, 3.68, -0.72, -0.62, 2.95, -1.3, 1.26, 3.68, -0.72, -0.94, -0.34, -0.04, 0.34, -0.94, -0.05 },
+		{ 0.45, 0.2, -2.4, 0.1, -11, -8, 0, 9.8, 18.9, 135, 28.3, -36.7, 52.2, 7, 0, 6, -20, 13.1, 14.3, 0, -5, -20, 5.8, 0, 0, 1.3, 3.74, -0.7, -0.62, 2.95, -1.3, 1.3, 3.74, -0.7, -0.94, -0.33, -0.07, 0.34, -0.93, -0.13 },
+		{ 0.5, 0.1, -2.4, 0.1, -10.8, -8, 0, 6.2, 20.8, 135.1, 28.2, -36.8, 52.5, 7, 0, 6, -20.2, 13.2, 14.4, 0, -5, -20.2, 5.8, 0, 0, 1.27, 3.7, -0.71, -0.62, 2.95, -1.3, 1.27, 3.7, -0.71, -0.94, -0.34, -0.05, 0.34, -0.94, -0.08 },
+		{ 0.55, -2.3, 0.3, 0, -9.9, -8, 0, -17.4, 34, 134.8, 29.6, -38.8, 54.2, 7.7, 0, 6, -21.4, 13.7, 15, 0, -5, -21.4, 6.4, 0, 0, 1.09, 3.41, -0.8, -0.62, 2.95, -1.3, 1.09, 3.41, -0.8, -0.94, -0.33, 0.09, 0.34, -0.89, 0.3 },
+		{ 0.6, -7.1, 6.2, -0.1, -8, -8, 0, -19, 48.8, 104.8, 33.1, -43.3, 56.4, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.85, -0.96, -0.62, 2.95, -1.3, 0.75, 2.85, -0.96, -0.94, -0.17, 0.29, 0.34, -0.42, 0.84 },
+		{ 0.85, -7, 6, 0, -8, -8, 0, -18.2, 48.6, 104, 32.9, -43.1, 56.5, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.85, -0.96, -0.62, 2.95, -1.3, 0.75, 2.85, -0.96, -0.94, -0.17, 0.29, 0.34, -0.42, 0.84 },
+		{ 0.9, -6.6, 5.6, 0, -8.1, -8, 0, -19.4, 48.2, 106.7, 32.7, -42.8, 56.4, 8.7, 0, 6, -23.4, 14.7, 16.1, 0, -5, -23.4, 7.3, 0, 0, 0.77, 2.89, -0.95, -0.62, 2.95, -1.3, 0.77, 2.89, -0.95, -0.94, -0.19, 0.29, 0.34, -0.46, 0.82 },
+		{ 1, -4.8, 3.4, 0, -8.9, -8, 0, -24.5, 44.1, 122.4, 31.5, -41.2, 55.4, 8.3, 0, 6, -22.5, 14.3, 15.6, 0, -5, -22.5, 6.9, 0, 0, 0.91, 3.12, -0.88, -0.62, 2.95, -1.3, 0.91, 3.12, -0.88, -0.94, -0.27, 0.21, 0.34, -0.69, 0.63 },
+		{ 1.1, -2.1, 0.2, 0.1, -9.9, -8, 0, -16.6, 33, 135.1, 29.7, -38.7, 53.9, 7.6, 0, 6, -21.3, 13.7, 15, 0, -5, -21.3, 6.3, 0, 0, 1.1, 3.43, -0.79, -0.62, 2.95, -1.3, 1.1, 3.43, -0.79, -0.94, -0.33, 0.08, 0.34, -0.9, 0.28 },
+		{ 1.2, 0, -2.3, 0.2, -10.8, -8, 0, 4.4, 21.5, 135.1, 28.2, -36.8, 52.7, 7.1, 0, 6, -20.3, 13.2, 14.4, 0, -5, -20.3, 5.9, 0, 0, 1.26, 3.68, -0.72, -0.62, 2.95, -1.3, 1.26, 3.68, -0.72, -0.94, -0.34, -0.04, 0.34, -0.94, -0.05 },
+		{ 1.25, 0.2, -2.4, 0.1, -11, -8, 0, 9.8, 18.9, 135, 28.3, -36.7, 52.2, 7, 0, 6, -20, 13.1, 14.3, 0, -5, -20, 5.8, 0, 0, 1.3, 3.74, -0.7, -0.62, 2.95, -1.3, 1.3, 3.74, -0.7, -0.94, -0.33, -0.07, 0.34, -0.93, -0.13 },
+		{ 1.3, 0.1, -2.4, 0.1, -10.8, -8, 0, 6.2, 20.8, 135.1, 28.2, -36.8, 52.5, 7, 0, 6, -20.2, 13.2, 14.4, 0, -5, -20.2, 5.8, 0, 0, 1.27, 3.7, -0.71, -0.62, 2.95, -1.3, 1.27, 3.7, -0.71, -0.94, -0.34, -0.05, 0.34, -0.94, -0.08 },
+		{ 1.35, -2.3, 0.3, 0, -9.9, -8, 0, -17.4, 34, 134.8, 29.6, -38.8, 54.2, 7.7, 0, 6, -21.4, 13.7, 15, 0, -5, -21.4, 6.4, 0, 0, 1.09, 3.41, -0.8, -0.62, 2.95, -1.3, 1.09, 3.41, -0.8, -0.94, -0.33, 0.09, 0.34, -0.89, 0.3 },
+		{ 1.4, -7.1, 6.2, -0.1, -8, -8, 0, -19, 48.8, 104.8, 33.1, -43.3, 56.4, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.85, -0.96, -0.62, 2.95, -1.3, 0.75, 2.85, -0.96, -0.94, -0.17, 0.29, 0.34, -0.42, 0.84 },
+		{ 1.65, -7, 6, 0, -8, -8, 0, -18.2, 48.6, 104, 32.9, -43.1, 56.5, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.85, -0.96, -0.62, 2.95, -1.3, 0.75, 2.85, -0.96, -0.94, -0.17, 0.29, 0.34, -0.42, 0.84 },
+		{ 1.7, -6.6, 5.6, 0, -8.1, -8, 0, -19.4, 48.2, 106.7, 32.7, -42.8, 56.4, 8.7, 0, 6, -23.4, 14.7, 16.1, 0, -5, -23.4, 7.3, 0, 0, 0.77, 2.89, -0.95, -0.62, 2.95, -1.3, 0.77, 2.89, -0.95, -0.94, -0.19, 0.29, 0.34, -0.46, 0.82 },
+		{ 1.8, -4.8, 3.4, 0, -8.9, -8, 0, -24.5, 44.1, 122.4, 31.5, -41.2, 55.4, 8.3, 0, 6, -22.5, 14.3, 15.6, 0, -5, -22.5, 6.9, 0, 0, 0.91, 3.12, -0.88, -0.62, 2.95, -1.3, 0.91, 3.12, -0.88, -0.94, -0.27, 0.21, 0.34, -0.69, 0.63 },
+		{ 1.9, -2.1, 0.2, 0.1, -9.9, -8, 0, -16.6, 33, 135.1, 29.7, -38.7, 53.9, 7.6, 0, 6, -21.3, 13.7, 15, 0, -5, -21.3, 6.3, 0, 0, 1.1, 3.43, -0.79, -0.62, 2.95, -1.3, 1.1, 3.43, -0.79, -0.94, -0.33, 0.08, 0.34, -0.9, 0.28 },
+		{ 2, 0, -2.3, 0.2, -10.8, -8, 0, 4.4, 21.5, 135.1, 28.2, -36.8, 52.7, 7.1, 0, 6, -20.3, 13.2, 14.4, 0, -5, -20.3, 5.9, 0, 0, 1.26, 3.68, -0.72, -0.62, 2.95, -1.3, 1.26, 3.68, -0.72, -0.94, -0.34, -0.04, 0.34, -0.94, -0.05 },
+		{ 2.05, 0.2, -2.4, 0.1, -11, -8, 0, 9.8, 18.9, 135, 28.3, -36.7, 52.2, 7, 0, 6, -20, 13.1, 14.3, 0, -5, -20, 5.8, 0, 0, 1.3, 3.74, -0.7, -0.62, 2.95, -1.3, 1.3, 3.74, -0.7, -0.94, -0.33, -0.07, 0.34, -0.93, -0.13 },
+		{ 2.1, 0.1, -2.4, 0.1, -10.8, -8, 0, 6.2, 20.8, 135.1, 28.2, -36.8, 52.5, 7, 0, 6, -20.2, 13.2, 14.4, 0, -5, -20.2, 5.8, 0, 0, 1.27, 3.7, -0.71, -0.62, 2.95, -1.3, 1.27, 3.7, -0.71, -0.94, -0.34, -0.05, 0.34, -0.94, -0.08 },
+		{ 2.15, -2.3, 0.3, 0, -9.9, -8, 0, -17.4, 34, 134.8, 29.6, -38.8, 54.2, 7.7, 0, 6, -21.4, 13.7, 15, 0, -5, -21.4, 6.4, 0, 0, 1.09, 3.41, -0.8, -0.62, 2.95, -1.3, 1.09, 3.41, -0.8, -0.94, -0.33, 0.09, 0.34, -0.89, 0.3 },
+		{ 2.2, -7.1, 6.2, -0.1, -8, -8, 0, -19, 48.8, 104.8, 33.1, -43.3, 56.4, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.85, -0.96, -0.62, 2.95, -1.3, 0.75, 2.85, -0.96, -0.94, -0.17, 0.29, 0.34, -0.42, 0.84 },
+		{ 2.45, -7, 6, 0, -8, -8, 0, -18.2, 48.6, 104, 32.9, -43.1, 56.5, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.85, -0.96, -0.62, 2.95, -1.3, 0.75, 2.85, -0.96, -0.94, -0.17, 0.29, 0.34, -0.42, 0.84 },
+		{ 2.5, -6.6, 5.6, 0, -8.1, -8, 0, -19.4, 48.2, 106.7, 32.7, -42.8, 56.4, 8.7, 0, 6, -23.4, 14.7, 16.1, 0, -5, -23.4, 7.3, 0, 0, 0.77, 2.89, -0.95, -0.62, 2.95, -1.3, 0.77, 2.89, -0.95, -0.94, -0.19, 0.29, 0.34, -0.46, 0.82 },
+		{ 2.6, -4.8, 3.4, 0, -8.9, -8, 0, -24.5, 44.1, 122.4, 31.5, -41.2, 55.4, 8.3, 0, 6, -22.5, 14.3, 15.6, 0, -5, -22.5, 6.9, 0, 0, 0.91, 3.12, -0.88, -0.62, 2.95, -1.3, 0.91, 3.12, -0.88, -0.94, -0.27, 0.21, 0.34, -0.69, 0.63 },
+		{ 2.7, -2.1, 0.2, 0.1, -9.9, -8, 0, -16.6, 33, 135.1, 29.7, -38.7, 53.9, 7.6, 0, 6, -21.3, 13.7, 15, 0, -5, -21.3, 6.3, 0, 0, 1.1, 3.43, -0.79, -0.62, 2.95, -1.3, 1.1, 3.43, -0.79, -0.94, -0.33, 0.08, 0.34, -0.9, 0.28 },
+		{ 2.8, 0, -2.3, 0.2, -10.8, -8, 0, 4.4, 21.5, 135.1, 28.2, -36.8, 52.7, 7.1, 0, 6, -20.3, 13.2, 14.4, 0, -5, -20.3, 5.9, 0, 0, 1.26, 3.68, -0.72, -0.62, 2.95, -1.3, 1.26, 3.68, -0.72, -0.94, -0.34, -0.04, 0.34, -0.94, -0.05 },
+		{ 2.85, 0.2, -2.4, 0.1, -11, -8, 0, 9.8, 18.9, 135, 28.3, -36.7, 52.2, 7, 0, 6, -20, 13.1, 14.3, 0, -5, -20, 5.8, 0, 0, 1.3, 3.74, -0.7, -0.62, 2.95, -1.3, 1.3, 3.74, -0.7, -0.94, -0.33, -0.07, 0.34, -0.93, -0.13 },
+		{ 2.9, 0.1, -2.4, 0.1, -10.8, -8, 0, 6.2, 20.8, 135.1, 28.2, -36.8, 52.5, 7, 0, 6, -20.2, 13.2, 14.4, 0, -5, -20.2, 5.8, 0, 0, 1.27, 3.7, -0.71, -0.62, 2.95, -1.3, 1.27, 3.7, -0.71, -0.94, -0.34, -0.05, 0.34, -0.94, -0.08 },
+		{ 2.95, -2.3, 0.3, 0, -9.9, -8, 0, -17.4, 34, 134.8, 29.6, -38.8, 54.2, 7.7, 0, 6, -21.4, 13.7, 15, 0, -5, -21.4, 6.4, 0, 0, 1.09, 3.41, -0.8, -0.62, 2.95, -1.3, 1.09, 3.41, -0.8, -0.94, -0.33, 0.09, 0.34, -0.89, 0.3 },
+		{ 3, -7.1, 6.2, -0.1, -8, -8, 0, -19, 48.8, 104.8, 33.1, -43.3, 56.4, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.85, -0.96, -0.62, 2.95, -1.3, 0.75, 2.85, -0.96, -0.94, -0.17, 0.29, 0.34, -0.42, 0.84 },
+		{ 3.2, -6.9, 5.9, 0, -8, -7.6, 0, -18.9, 49.1, 104.8, 33, -43.7, 56.8, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.86, -0.95, -0.61, 2.96, -1.3, 0.75, 2.86, -0.95, -0.94, -0.18, 0.29, 0.34, -0.43, 0.84 },
+		{ 3.5, -6.9, 5.9, 0, -8, 0, 0, -32.5, 59.9, 118.7, 36.3, -53.1, 58.9, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.95, -0.84, -0.37, 3.07, -1.25, 0.75, 2.95, -0.84, -0.94, -0.22, 0.26, 0.34, -0.56, 0.76 },
+		{ 4.35, -7, 6, 0, -8, -0.4, 0, -31.9, 59.2, 118.1, 36, -52.7, 58.9, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.95, -0.84, -0.38, 3.06, -1.25, 0.75, 2.95, -0.84, -0.94, -0.22, 0.26, 0.34, -0.55, 0.76 },
+		{ 4.6, -7, 6, 0, -8, -8, 0, -18.5, 48.6, 104.3, 33, -43.2, 56.5, 8.8, 0, 6, -23.5, 14.7, 16.1, 0, -5, -23.5, 7.4, 0, 0, 0.75, 2.85, -0.96, -0.62, 2.95, -1.3, 0.75, 2.85, -0.96, -0.94, -0.17, 0.29, 0.34, -0.42, 0.84 },
+	} },
+	sweep = { every = 1.9, tools = { "broom" }, keys = {
+		{ 0, -12.2, -4, 9.2, -14, -17, 0, 85.2, 86.8, 0.1, 52, -44.9, 0.1, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.74, 3.32, -0.85, -0.41, 2.36, -1.33, -0.45, 2.47, -1.27, 0.95, 0.32, 0, -0.29, 0.86, 0.43 },
+		{ 0.2, -10.8, -4.7, 7.7, -14, -14.5, 0, 83.6, 87.5, 0.1, 50.4, -42.9, 0, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.7, 3.32, -0.81, -0.45, 2.36, -1.33, -0.48, 2.47, -1.27, 0.97, 0.25, 0, -0.22, 0.86, 0.47 },
+		{ 0.5, -8.2, -9.9, 4, -14, -4.8, 0, 77.6, 88.5, 0.6, 44.6, -32.8, 0, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.54, 3.25, -0.75, -0.59, 2.31, -1.37, -0.59, 2.42, -1.29, 1, -0.06, 0, 0.05, 0.84, 0.55 },
+		{ 0.8, -9.4, -8.1, 4.1, -14, 5.4, 0, 56.6, 83.7, 35.7, 44.8, -26.2, 0.1, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.41, 3.2, -0.86, -0.77, 2.27, -1.38, -0.73, 2.38, -1.32, 0.93, -0.37, 0, 0.33, 0.82, 0.47 },
+		{ 1, -10.7, -7.6, 4, -14, 8.9, 0, 57.5, 81.4, 33.5, 45.2, -23.2, 0.1, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.38, 3.16, -0.93, -0.85, 2.25, -1.39, -0.79, 2.35, -1.33, 0.89, -0.46, 0, 0.42, 0.81, 0.41 },
+		{ 1.2, -7.1, -3.4, 2.5, -14, 6.7, 0, 49.2, 82.1, 52.2, 46.7, -30.6, 0.2, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.34, 3.31, -0.82, -0.77, 2.41, -1.34, -0.72, 2.52, -1.28, 0.91, -0.42, 0, 0.38, 0.8, 0.46 },
+		{ 1.4, -3.1, -0.5, 2.2, -14, -0.7, 0, 52.5, 86, 51.8, 48.3, -38.7, 0.2, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.44, 3.45, -0.64, -0.63, 2.55, -1.28, -0.61, 2.66, -1.21, 0.98, -0.21, 0, 0.17, 0.8, 0.57 },
+		{ 1.6, -3.9, 1.5, 2.6, -14, -9.6, 0, 75.1, 87, 17.2, 50.4, -44.2, 0.2, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.63, 3.5, -0.63, -0.53, 2.58, -1.25, -0.54, 2.69, -1.18, 0.99, 0.11, 0, -0.09, 0.82, 0.56 },
+		{ 1.8, -9.8, -0.2, 7.8, -14, -16, 0, 86.2, 86.1, 0.5, 52.9, -46.6, 0.1, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.75, 3.41, -0.79, -0.45, 2.46, -1.3, -0.48, 2.57, -1.24, 0.95, 0.3, 0, -0.27, 0.85, 0.46 },
+		{ 1.9, -12.2, -4, 9.2, -14, -17, 0, 85.2, 86.8, 0.1, 52, -44.9, 0, 7.9, 0, 7, -23, 15.2, 16.6, 0, -6, -23, 6.5, 0, 0, -0.74, 3.32, -0.85, -0.41, 2.36, -1.33, -0.45, 2.47, -1.27, 0.95, 0.32, 0, -0.29, 0.86, 0.43 },
+	} },
+	rake = { every = 2.5, tools = { "rake" }, keys = {
+		{ 0, -14.7, -10.7, 3.9, -10, 12, 0, 55.1, 87.9, 32, 53.1, -24.5, 0.1, 7.1, 0, 7, -24.8, 17.7, 19.2, 0, -5, -24.8, 5.6, 0, 0, -0.41, 3.03, -0.82, -0.67, 2.27, -1.57, -0.82, 1.83, -2.02, 0.95, 0, -0.32, -0.23, -0.69, -0.69 },
+		{ 0.3, -11.5, -9.6, 3.7, -10.4, 12, 0, 51.9, 88, 38.9, 50.7, -27.2, 0, 7.1, 0, 7, -24.8, 17.7, 19.2, 0, -5, -24.8, 5.6, 0, 0, -0.4, 3.11, -0.77, -0.66, 2.33, -1.5, -0.81, 1.87, -1.94, 0.94, 0, -0.33, -0.23, -0.71, -0.67 },
+		{ 1.1, 5.5, 3.3, 1.3, -13.4, 12, 0, 48.1, 81.7, 62.9, 45.3, -45.5, 1, 7.1, 0, 7, -24.8, 17.7, 19.2, 0, -5, -24.8, 5.6, 0, 0, -0.35, 3.6, -0.55, -0.6, 2.69, -1.11, -0.74, 2.15, -1.44, 0.91, 0, -0.4, -0.23, -0.83, -0.51 },
+		{ 1.5, 7.6, 4.2, 1.2, -14, 12, 0, 50.2, 80.8, 67, 27.3, -48.4, 35.7, 7.1, 0, 7, -24.8, 17.7, 19.2, 0, -5, -24.8, 5.6, 0, 0, -0.33, 3.73, -0.5, -0.58, 2.79, -1.03, -0.73, 2.25, -1.34, 0.9, 0, -0.43, -0.23, -0.84, -0.48 },
+		{ 1.7, 10, 3.4, 1.4, -13.4, 12, 0, 47.6, 82.2, 74.1, 24.5, -49.3, 43.4, 7.1, 0, 7, -24.8, 17.7, 19.2, 0, -5, -24.8, 5.6, 0, 0, -0.28, 3.77, -0.4, -0.55, 2.89, -1, -0.71, 2.37, -1.36, 0.91, 0, -0.41, -0.24, -0.8, -0.55 },
+		{ 1.9, 9.8, 2.5, 1.3, -12.4, 12, 0, 41.9, 84.2, 75.1, 32.3, -47.1, 28, 7.1, 0, 7, -24.8, 17.7, 19.2, 0, -5, -24.8, 5.6, 0, 0, -0.28, 3.65, -0.38, -0.55, 2.84, -1.06, -0.71, 2.35, -1.47, 0.93, 0, -0.37, -0.25, -0.74, -0.62 },
+		{ 2.2, -1.4, -4.6, 2.3, -10.8, 12, 0, 41.6, 88.4, 59.6, 47.5, -36, 0.8, 7.1, 0, 7, -24.8, 17.7, 19.2, 0, -5, -24.8, 5.6, 0, 0, -0.34, 3.31, -0.56, -0.61, 2.57, -1.33, -0.77, 2.13, -1.78, 0.94, 0, -0.33, -0.25, -0.68, -0.69 },
+		{ 2.5, -14.8, -10.5, 4, -10, 12, 0, 54.4, 87.9, 33.4, 53.3, -24.7, 0.2, 7.1, 0, 7, -24.8, 17.7, 19.2, 0, -5, -24.8, 5.6, 0, 0, -0.41, 3.03, -0.82, -0.67, 2.27, -1.57, -0.82, 1.83, -2.02, 0.95, 0, -0.32, -0.23, -0.69, -0.69 },
+	} },
+	press = { every = 6.4, tools = { "coin" }, keys = {
+		{ 0, -19.8, 1.4, 0.2, -6, 0, 0, -48.7, 28.1, 89.1, -6.8, -36.7, 92, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.42, 1.5, -0.35, -0.95, 1.62, -1.05, 1.42, 1.3, -0.35, 1, 0, 0, 0, 1, 0 },
+		{ 0.3, -20.3, 1.4, 0.2, -6.1, -0.1, 0, -48.9, 28.4, 89.3, -7.2, -36.8, 92.8, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.42, 1.5, -0.35, -0.95, 1.62, -1.05, 1.42, 1.3, -0.35, 1, 0, 0, 0, 1, 0 },
+		{ 0.4, -21.8, 1.3, 0.3, -6.3, -0.3, 0, -49.3, 29.4, 89.8, -8.1, -37.2, 95, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.42, 1.5, -0.36, -0.95, 1.61, -1.06, 1.32, 1.08, -0.46, 1, 0, 0, 0, 1, 0 },
+		{ 0.6, -27.5, 4.1, 0, -6.9, -0.9, 0, -43, 28, 93.4, -7.5, -39.3, 99.1, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.32, 1.41, -0.56, -0.95, 1.59, -1.07, 1.22, 0.99, -0.66, 1, 0, 0, 0, 1, 0 },
+		{ 1, -42.7, 8.1, -0.1, -8.7, -2.7, 0, 5.7, 21, 86.3, -11.9, -45.9, 115.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.96, 1.06, -1.35, -0.95, 1.54, -1.12, 0.86, 0.64, -1.45, 1, 0, 0, 0, 1, 0 },
+		{ 1.1, -46.3, 9, 0, -9.1, -3.1, 0, 18.7, 20.7, 80.9, -13.4, -47.8, 119.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.88, 0.98, -1.54, -0.95, 1.53, -1.13, 0.77, 0.56, -1.64, 1, 0, 0, 0, 0.99, 0.12 },
+		{ 1.2, -49.4, 9.7, 0, -9.5, -3.5, 0, 29.7, 20.6, 75.6, -15, -49.7, 123.3, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.81, 0.91, -1.69, -0.95, 1.52, -1.14, 0.7, 0.49, -1.79, 1, 0, 0, 0, 0.92, 0.4 },
+		{ 1.3, -51.7, 10.2, 0, -9.7, -3.7, 0, 37.3, 20.7, 72, -16.5, -51.3, 126.3, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.76, 0.87, -1.79, -0.95, 1.51, -1.14, 0.66, 0.45, -1.89, 1, 0, 0, 0, 0.71, 0.71 },
+		{ 1.4, -53.2, 10.2, 0, -9.9, -3.9, 0, 39.9, 21.2, 72, -17.9, -52.3, 128.5, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.74, 0.85, -1.83, -0.95, 1.5, -1.15, 0.64, 0.43, -1.93, 1, 0, 0, 0, 0.4, 0.92 },
+		{ 1.5, -53.9, 10.4, 0, -10, -4, 0, 41.3, 20.6, 69.2, -18.6, -52.9, 129.5, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.74, 0.8, -1.83, -0.95, 1.5, -1.15, 0.64, 0.38, -1.93, 1, 0, 0, 0, 0.12, 0.99 },
+		{ 1.6, -54.4, 10.8, -0.1, -10, -4, 0, 45.9, 18.6, 58.7, -18.4, -53.2, 129.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.74, 0.7, -1.83, -0.95, 1.5, -1.15, 0.64, 0.28, -1.93, 1, 0, 0, 0, 0, 1 },
+		{ 1.8, -54.7, 11.3, -0.1, -10, -4, 0, 56.8, 16.1, 35.8, -18.1, -53.3, 129.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.74, 0.55, -1.83, -0.95, 1.5, -1.15, 0.62, 0.05, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 2.4, -56.7, 10.4, 0, -10, -4, 0, 62.3, 16.4, 27.8, -23.9, -56.3, 135, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.74, 0.48, -1.83, -0.95, 1.5, -1.15, 0.62, 0.04, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 2.8, -54, 10.2, 0, -10, -4, 0, 61.7, 16.7, 25.9, -18.9, -53, 129.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.74, 0.55, -1.83, -0.95, 1.5, -1.15, 0.62, 0.03, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 3.3, -56.7, 10.3, 0, -10, -4, 0, 62.5, 16.5, 27.4, -24, -56.3, 135, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.74, 0.48, -1.83, -0.95, 1.5, -1.15, 0.62, 0.02, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 3.7, -53.6, 9.8, 0, -10, -4, 0, 59.3, 16.7, 29, -19.2, -52.8, 129.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.76, 0.57, -1.81, -0.95, 1.5, -1.15, 0.62, 0.02, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 4.2, -53.6, 9.6, 0.1, -6, -4, 0, 17.4, 11.4, 90.1, -19.4, -52.8, 129.9, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.07, 0.88, -1.55, -0.95, 1.5, -1.15, 0.62, 0.02, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 4.5, -53, 9.7, 0, -6.9, -3.9, 0, 9.5, 11, 96.4, -18.8, -52.4, 128.9, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.11, 0.93, -1.47, -0.95, 1.5, -1.15, 0.62, 0.02, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 4.8, -43.9, 7.4, 0, -8.8, -2.8, 0, -4, 12, 90.8, -14.2, -46.6, 118.4, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.19, 1.07, -1.19, -0.95, 1.54, -1.12, 0.62, 0.02, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 4.9, -39.4, 6.3, 0, -8.3, -2.3, 0, -8.6, 12.6, 87.5, -12.4, -44.3, 113.4, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.22, 1.14, -1.07, -0.95, 1.55, -1.11, 0.62, -0.45, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 5, -34.8, 5.2, 0.1, -7.7, -1.7, 0, -13.3, 13.4, 84.6, -10.8, -42.2, 108.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.25, 1.2, -0.94, -0.95, 1.57, -1.09, 0.62, -0.45, -1.95, 1, 0, 0, 0, 0, 1 },
+		{ 5.1, -30.3, 4.2, 0.1, -7.2, -1.2, 0, -18.3, 14.3, 82.8, -9.3, -40.4, 103.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.29, 1.26, -0.81, -0.95, 1.58, -1.08, 0.62, -0.45, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 5.2, -26.2, 3.2, 0.1, -6.7, -0.7, 0, -23.6, 15.4, 82.3, -8.2, -38.9, 98.8, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.32, 1.32, -0.69, -0.95, 1.6, -1.07, 0.62, -0.45, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 5.3, -22.9, 2.4, 0.2, -6.3, -0.3, 0, -29.1, 16.5, 83, -7.3, -37.8, 95.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.35, 1.38, -0.58, -0.95, 1.61, -1.06, 1.42, -0.5, -0.35, 1, 0, 0, 0, 1, 0 },
+		{ 5.5, -19.9, 1.6, 0.2, -6, 0, 0, -40.5, 20, 86.8, -6.5, -36.8, 91.8, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.4, 1.47, -0.41, -0.95, 1.62, -1.05, 1.42, -0.5, -0.35, 1, 0, 0, 0, 1, 0 },
+		{ 5.6, -19.8, 1.4, 0.3, -6, 0, 0, -45, 23.1, 88.2, -6.8, -36.8, 92.1, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.42, 1.49, -0.37, -0.95, 1.62, -1.05, 1.42, 1.3, -0.35, 1, 0, 0, 0, 1, 0 },
+		{ 6.4, -19.8, 1.4, 0.2, -6, 0, 0, -48.6, 28.1, 89.1, -6.8, -36.7, 92, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.42, 1.5, -0.35, -0.95, 1.62, -1.05, 1.42, 1.3, -0.35, 1, 0, 0, 0, 1, 0 },
+	} },
+	lay = { every = 5.2, tools = { "trowel" }, keys = {
+		{ 0, -13, 4, 0, -12, 4, 0, 11.4, 22.3, 104.5, 16.3, -38.3, 80.4, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.03, 2.15, -1.34, -0.8, 1.9, -1.25, 1.03, 2.16, -1.34, -0.84, -0.24, 0.49, 0.46, 0.2, 0.87 },
+		{ 0.2, -12.9, 3.4, 0, -12, 3.1, 0, 12.7, 27, 102.9, 15.4, -38.1, 81.5, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.94, 2.15, -1.34, -0.8, 1.9, -1.25, 0.94, 2.15, -1.34, -0.83, -0.24, 0.5, 0.46, 0.19, 0.86 },
+		{ 0.6, -13, -0.1, 0, -12, -1.7, 0, 28.1, 47.3, 82.8, 10.1, -36.7, 87.9, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.48, 2.15, -1.36, -0.8, 1.9, -1.25, 0.48, 2.15, -1.36, -0.81, -0.24, 0.54, 0.5, 0.19, 0.84 },
+		{ 0.9, -13.1, -2.7, 0.1, -12, -5.1, 0, 47.2, 57.2, 53.9, 6, -35.7, 92.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.15, 2.15, -1.38, -0.8, 1.9, -1.25, 0.15, 2.15, -1.38, -0.79, -0.24, 0.56, 0.53, 0.19, 0.83 },
+		{ 1.1, -13.1, -3.7, 0, -12, -6, 0, 54.7, 59.3, 41.5, 4.7, -35.3, 94, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.06, 2.15, -1.39, -0.8, 1.9, -1.25, 0.06, 2.14, -1.38, -0.79, -0.24, 0.57, 0.54, 0.19, 0.82 },
+		{ 1.2, -12.9, -3.8, 0, -12, -5.8, 0, 53.6, 58.9, 43.3, 4.5, -35.1, 93.9, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.09, 2.15, -1.38, -0.8, 1.9, -1.25, 0.09, 2.14, -1.38, -0.84, 0.24, 0.49, 0.53, 0.19, 0.82 },
+		{ 1.5, -12.8, -2.1, -0.1, -12, -3, 0, 36.1, 51.7, 70.9, 7.3, -35.7, 90.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.35, 2.15, -1.37, -0.8, 1.9, -1.25, 0.35, 2.15, -1.37, -0.85, 0.24, 0.47, 0.51, 0.19, 0.84 },
+		{ 1.9, -12.9, 2.2, 0, -12, 2.2, 0, 15.5, 32, 99.5, 13.6, -37.6, 83.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.85, 2.15, -1.35, -0.8, 1.9, -1.25, 0.85, 2.15, -1.35, -0.87, 0.24, 0.43, 0.47, 0.19, 0.86 },
+		{ 2.1, -13, 3.7, 0, -12, 3.8, 0, 12, 23.7, 103.8, 15.7, -38.2, 81.1, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.01, 2.15, -1.34, -0.8, 1.9, -1.25, 1.01, 2.15, -1.34, -0.88, 0.24, 0.41, 0.46, 0.2, 0.87 },
+		{ 2.2, -13, 3.9, 0, -12, 4, 0, 11.6, 22.4, 104.3, 16.1, -38.3, 80.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.03, 2.15, -1.34, -0.8, 1.9, -1.25, 1.03, 2.16, -1.34, -0.84, -0.24, 0.49, 0.46, 0.2, 0.87 },
+		{ 2.4, -12.9, 3.4, 0, -12, 3.1, 0, 12.7, 27, 102.9, 15.4, -38.1, 81.5, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.94, 2.15, -1.34, -0.8, 1.9, -1.25, 0.94, 2.15, -1.34, -0.83, -0.24, 0.5, 0.46, 0.19, 0.86 },
+		{ 2.8, -13, -0.1, 0, -12, -1.7, 0, 28.1, 47.3, 82.8, 10.1, -36.7, 87.9, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.48, 2.15, -1.36, -0.8, 1.9, -1.25, 0.48, 2.15, -1.36, -0.81, -0.24, 0.54, 0.5, 0.19, 0.84 },
+		{ 3.1, -13.1, -2.7, 0.1, -12, -5.1, 0, 47.2, 57.2, 53.9, 6, -35.7, 92.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.15, 2.15, -1.38, -0.8, 1.9, -1.25, 0.15, 2.15, -1.38, -0.79, -0.24, 0.56, 0.53, 0.19, 0.83 },
+		{ 3.3, -13.1, -3.7, 0, -12, -6, 0, 54.7, 59.3, 41.5, 4.7, -35.3, 94, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.06, 2.15, -1.39, -0.8, 1.9, -1.25, 0.06, 2.14, -1.38, -0.79, -0.24, 0.57, 0.54, 0.19, 0.82 },
+		{ 3.4, -12.9, -4.1, 0, -12, -6, 0, 55.3, 60.1, 46.1, 4.2, -35, 94.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.06, 2.24, -1.39, -0.8, 1.9, -1.25, 0.06, 2.24, -1.38, -0.79, -0.24, 0.57, 0.54, 0.19, 0.82 },
+		{ 3.5, -13, -3.9, 0, -12, -6, 0, 54.9, 59.8, 44.9, 4.3, -35.1, 94.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.06, 2.21, -1.39, -0.8, 1.9, -1.25, 0.06, 2.2, -1.38, -0.79, -0.24, 0.57, 0.54, 0.19, 0.82 },
+		{ 3.6, -12.9, -4, 0, -12, -6, 0, 55.3, 60.2, 47.6, 4.2, -35, 94.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.06, 2.26, -1.39, -0.8, 1.9, -1.25, 0.06, 2.26, -1.38, -0.79, -0.24, 0.57, 0.54, 0.19, 0.82 },
+		{ 3.7, -13.1, -3.8, 0, -12, -6, 0, 54.7, 59.5, 42.8, 4.5, -35.2, 94.1, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.06, 2.17, -1.39, -0.8, 1.9, -1.25, 0.06, 2.17, -1.38, -0.79, -0.24, 0.57, 0.54, 0.19, 0.82 },
+		{ 3.9, -12.4, -3.7, -0.1, -11.4, -5, 0, 46.2, 57.4, 55.8, 5.2, -34.9, 92.5, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.17, 2.17, -1.36, -0.8, 1.9, -1.25, 0.17, 2.17, -1.36, -0.8, -0.21, 0.56, 0.53, 0.19, 0.83 },
+		{ 4.3, -9.9, 0.6, -0.1, -6, 0.5, 0, 9.7, 42.4, 115.5, 14.2, -35.6, 79, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.79, 2.37, -1.15, -0.8, 1.9, -1.25, 0.79, 2.37, -1.15, -0.87, 0, 0.49, 0.49, 0.19, 0.85 },
+		{ 4.5, -10, 2.9, 0, -6, 3, 0, 3.3, 28.7, 122.8, 17.5, -36.7, 75, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.03, 2.37, -1.14, -0.8, 1.9, -1.25, 1.03, 2.37, -1.14, -0.88, 0, 0.47, 0.46, 0.19, 0.86 },
+		{ 4.7, -10, 3.9, 0, -6, 4, 0, 2.1, 21.7, 124, 19.1, -37.2, 73.1, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.13, 2.38, -1.14, -0.8, 1.9, -1.25, 1.13, 2.38, -1.14, -0.89, 0, 0.46, 0.46, 0.2, 0.87 },
+		{ 4.9, -10.3, 4, 0, -6.6, 4, 0, 2.7, 21.7, 122.4, 19, -37.3, 73.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.12, 2.35, -1.16, -0.8, 1.9, -1.25, 1.12, 2.35, -1.16, -0.88, -0.02, 0.47, 0.46, 0.2, 0.87 },
+		{ 5.2, -13, 4.3, 0, -12, 4, 0, 11, 22.2, 105.1, 16.7, -38.5, 80, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 1.03, 2.15, -1.34, -0.8, 1.9, -1.25, 1.03, 2.16, -1.34, -0.84, -0.24, 0.49, 0.46, 0.2, 0.87 },
+	} },
+}
+]=] },
+	{ where = "shared", name = "LifeCraft", known = { 1412083342 }, fresh = true, awake = [=[
+]=], asleep = [=[
+]=],
+		text = [=[
+--!strict
+-- Purpose: work with tools as it was solved (the timber river; Astorre's square comes from LifeCraftTwo, everyday tools from LifeCraftThree): where the body, the hands and the tool are at every moment. Made by
+--   tools/build_life_craft.py: never edit by hand. In three modules, because Roblox refuses a script of 200,000 characters or more.
+-- Dependencies: LifeCraftTwo, LifeCraftThree (pure data, as this is). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraft[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
 --   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
 local craft: { [string]: any } = {
@@ -8887,8 +9065,10 @@ local craft: { [string]: any } = {
 		{ 6.4, -1, 22.3, 0.1, 2, 0, 0, -36.4, 76.7, 13.1, -20, 0, 28, -3.9, 0, 4, -14.7, 18.6, 18.6, 0, -4, -1.2, -17.4, 0, 0, 1.62, 2.3, -1, 0, 0, 0, 1.62, 2.3, -1, 0.99, -0.1, 0, 0.1, 0.93, -0.34 },
 	} },
 }
-for act, work in pairs((require :: any)(script.Parent:WaitForChild("LifeCraftTwo"))) do
-	craft[act] = work
+for _, name in ipairs({ "LifeCraftTwo", "LifeCraftThree" }) do
+	for act, work in pairs((require :: any)(script.Parent:WaitForChild(name))) do
+		craft[act] = work
+	end
 end
 return craft
 ]=] },

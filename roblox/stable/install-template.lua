@@ -202,9 +202,9 @@ if not ok or not npc then
 	npc.PrimaryPart = r
 	Instance.new("Humanoid").Parent = npc
 end
-npc.Name = "Maren Holt"
+npc.Name = "Bettany Alder"
 local nh = npc:FindFirstChildOfClass("Humanoid")
-nh.DisplayName = "Maren Holt, Stablemaster"
+nh.DisplayName = "Bettany Alder, Stablemaster"
 nh.NameDisplayDistance = 40
 nh.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
 for _, p in ipairs(npc:GetDescendants()) do
@@ -236,7 +236,7 @@ end
 local prompt = Instance.new("ProximityPrompt")
 prompt.Name = "StablePrompt"
 prompt.ActionText = "Browse horses"
-prompt.ObjectText = "Maren Holt, Stablemaster"
+prompt.ObjectText = "Bettany Alder, Stablemaster"
 prompt.KeyboardKeyCode = Enum.KeyCode.E
 prompt.HoldDuration = 0
 prompt.MaxActivationDistance = 11

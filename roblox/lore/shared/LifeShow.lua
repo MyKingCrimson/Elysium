@@ -244,6 +244,16 @@ local function workClock(act: any, w: any, now: number): (number, boolean)
 	return t, busy
 end
 
+-- Those with a post and no walk of their own (LifeData routines) work on without a plan: each in their own time.
+local atPost = { since = 0 }
+local function planOf(model: Model, a: any, b: any, w: any): any
+	if not b then
+		atPost.since = WorldTime.serverNow() + #model.Name * 1.7
+		return atPost
+	end
+	return if w and w.act == a.act then w else nil
+end
+
 local STEP = 6 -- studs per second: as fast as the work ever moves a body; one who is called away in the middle is not thrown back
 local function goes(b: Body, w: any, now: number, dt: number)
 	local act = not w.moving and Acts[w.act]
@@ -399,6 +409,12 @@ local function lay(pose: any, act: any, w: number, t: number, keep: number, stil
 	end
 end
 
+-- How high the middle of a standing body is.
+local function standing(model: Model): number
+	local hum, root = model:FindFirstChildOfClass("Humanoid"), model.PrimaryPart
+	return (hum and hum.HipHeight or 2) + (root and root.Size.Y / 2 or 1)
+end
+
 -- How far the hips sink so that the lower foot stands on the ground: measured on the body as it was drawn last, so it fits every build.
 local function planted(model: Model, a: Acting, floor: number, hip: number, settled: boolean, dt: number): number
 	local sunk = a.sunk or hip * 0.16
@@ -493,18 +509,18 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 	Fx.across(model)
 	recut(model, a, if act.sit then "Sit" elseif act.planted then "Work" else "", ease)
 	if ease > 0 then
-		local t = if act.hands then (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())) elseif act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
+		local t = if act.hands then (workClock(act, planOf(model, a, b, w), WorldTime.serverNow())) elseif act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
 		lay(pose, act, ease, t, 1, a.up)
 		if act.burst then
 			local u = (t * act.burst.every - act.burst.phase) % 1
-			if u < a.phase and ease > 0.95 and a.up < 0.3 then
+			if u < a.phase and ease > 0.95 and a.up < 0.3 and t < (act.burst.till or math.huge) then
 				Fx.burst(act.burst.kind, cf * CFrame.new(act.burst.at[1], act.burst.at[2], act.burst.at[3]))
 			end
 			a.phase = u
 		end
 		if act.planted then
 			local hum = model:FindFirstChildOfClass("Humanoid")
-			local floor = if b then b.cf.Y - b.lift else cf.Y - 3
+			local floor = if b then b.cf.Y - b.lift else cf.Y - standing(model)
 			drop = (drop or 0) * (1 - ease) + planted(model, a, floor, hum and hum.HipHeight or 2, ease > 0.9, dt) * ease
 		end
 		if act.sit or act.kneel or act.ground then
@@ -515,12 +531,13 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 			drop = (drop or 0) * (1 - ease) + down * ease
 		end
 	end
-	if act.hands and b and ease > 0.3 then
-		local moment = Hands.at(act, (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())))
-		Hands.reach(model, pose, drop or 0, b.cf, b.spot, moment, ease)
+	if act.hands and ease > 0.3 then
+		local moment = Hands.at(act, (workClock(act, planOf(model, a, b, w), WorldTime.serverNow())))
+		local spot = if b then b.spot else cf * CFrame.new(0, -standing(model), 0)
+		Hands.reach(model, pose, drop or 0, cf, spot, moment, ease)
 		if busy == act then
 			for _, part in ipairs(Fx.inHand(model)) do
-				Hands.place(part, b.spot, moment.tools[part:GetAttribute("Slot")] * Fx.seat(part:GetAttribute("Prop"), 1))
+				Hands.place(part, spot, moment.tools[part:GetAttribute("Slot")] * Fx.seat(part:GetAttribute("Prop"), 1))
 			end
 		end
 	end

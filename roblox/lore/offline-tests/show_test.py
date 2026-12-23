@@ -12,7 +12,7 @@ import tempfile
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parents[1]
-FILES = {n: f"lore/shared/{n}.lua" for n in ("LifePath", "LifeData", "LifeMaps", "LifeActs", "LifeProps", "LoreUiConfig", "LifeFx", "LifeHands", "LifeWork", "LifeCraftTwo", "LifeCraft", "LifeShow")}
+FILES = {n: f"lore/shared/{n}.lua" for n in ("LifePath", "LifeData", "LifeMaps", "LifeActs", "LifeProps", "LoreUiConfig", "LifeFx", "LifeHands", "LifeWork", "LifeCraftTwo", "LifeCraftThree", "LifeCraft", "LifeShow")}
 FILES["WorldTime"] = "src/shared/WorldTime.lua"
 FILES["WeaponAnims"] = "src/shared/WeaponAnims.lua"
 out = [(ROOT / "creator" / "offline-tests" / "roblox_stub.luau").read_text(), (HERE / "show_stub.luau").read_text()]

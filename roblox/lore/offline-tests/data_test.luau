@@ -51,7 +51,7 @@ do
 				for _, day in ipairs((g.skirt or g.apron) and (p.days or { p.day or {} }) or {}) do
 					for _, row in ipairs(day) do
 						local a = Acts[row[3]]
-						local cut = a and (a.sit and "Sit" or a.planted and "Work") or nil
+						local cut = a and (a.sit and "Sit" or a.planted and not a.upright and "Work") or nil
 						if cut and not table.find(g.cuts or {}, cut) then table.insert(problems, ("%s %s: %s in %s has no cut %s"):format(town, id, g.model, row[3], cut)) end
 					end
 				end

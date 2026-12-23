@@ -36,7 +36,7 @@ CHECK = r'''
 local names = {}
 for _, c in ipairs(old.kids) do table.insert(names, c.Name) end
 table.sort(names)
-assert(table.concat(names, " ") == "LifeActs LifeCraft LifeCraftTwo LifeData LifeFx LifeHands LifeMaps LifePath LifeProps LifeShow LifeWork LoreItems LoreUiConfig", "ReplicatedStorage.Lore holds: " .. table.concat(names, " "))
+assert(table.concat(names, " ") == "LifeActs LifeCraft LifeCraftThree LifeCraftTwo LifeData LifeFx LifeHands LifeMaps LifePath LifeProps LifeShow LifeWork LoreItems LoreUiConfig", "ReplicatedStorage.Lore holds: " .. table.concat(names, " "))
 local story = game:GetService("ServerStorage"):FindFirstChild("Lore")
 assert(story.Data == nil and story:FindFirstChild("Data"):FindFirstChild("orchard"):FindFirstChild("Q_ThirtyNames"), "story not on the server")
 assert(story:FindFirstChild("LoreRegistry") and story:FindFirstChild("LoreConfig"), "registry not on the server")

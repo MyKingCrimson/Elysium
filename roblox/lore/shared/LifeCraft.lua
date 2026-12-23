@@ -1,7 +1,7 @@
 --!strict
--- Purpose: work with tools as it was solved (the timber river; Astorre's square comes from LifeCraftTwo): where the body, the hands and the tool are at every moment. Made by
---   tools/build_life_craft.py: never edit by hand. In two modules, because Roblox refuses a script of 200,000 characters or more.
--- Dependencies: LifeCraftTwo (pure data, as this is). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
+-- Purpose: work with tools as it was solved (the timber river; Astorre's square comes from LifeCraftTwo, everyday tools from LifeCraftThree): where the body, the hands and the tool are at every moment. Made by
+--   tools/build_life_craft.py: never edit by hand. In three modules, because Roblox refuses a script of 200,000 characters or more.
+-- Dependencies: LifeCraftTwo, LifeCraftThree (pure data, as this is). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraft[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
 --   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
 local craft: { [string]: any } = {
@@ -580,7 +580,9 @@ local craft: { [string]: any } = {
 		{ 6.4, -1, 22.3, 0.1, 2, 0, 0, -36.4, 76.7, 13.1, -20, 0, 28, -3.9, 0, 4, -14.7, 18.6, 18.6, 0, -4, -1.2, -17.4, 0, 0, 1.62, 2.3, -1, 0, 0, 0, 1.62, 2.3, -1, 0.99, -0.1, 0, 0.1, 0.93, -0.34 },
 	} },
 }
-for act, work in pairs((require :: any)(script.Parent:WaitForChild("LifeCraftTwo"))) do
-	craft[act] = work
+for _, name in ipairs({ "LifeCraftTwo", "LifeCraftThree" }) do
+	for act, work in pairs((require :: any)(script.Parent:WaitForChild(name))) do
+		craft[act] = work
+	end
 end
 return craft

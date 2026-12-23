@@ -54,7 +54,7 @@ UI.padding(panel, 22, 26)
 -- header
 local header = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 56), Parent = panel })
 UI.text("Title", "Stables", { Size = UDim2.new(0.5, 0, 0, 44), Parent = header })
-UI.text("Caption", "Maren Holt, Stablemaster of Hearthholm", { Position = UDim2.fromOffset(2, 42), Size = UDim2.new(0.6, 0, 0, 16), Parent = header })
+UI.text("Caption", "Bettany Alder, Stablemaster of Hearthholm", { Position = UDim2.fromOffset(2, 42), Size = UDim2.new(0.6, 0, 0, 16), Parent = header })
 local marksLabel = UI.text("Subheading", "", {
 	AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -44, 0, 6), Size = UDim2.fromOffset(300, 30),
 	TextXAlignment = Enum.TextXAlignment.Right, TextColor3 = C.Ink, Parent = header,

@@ -17,9 +17,9 @@
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
 export type Act = { pose: { [string]: { number } }, swing: { [string]: { number } }?, sit: boolean?, kneel: boolean?, ground: boolean?, tool: string?, set: string?, more: { string }?, stays: number?, stood: { string }?, burst: Burst?, together: boolean?, planted: boolean?, front: string?,
-	keys: { Key }?, every: number?, once: number?, hands: boolean?, rounds: number?, after: string?, rides: boolean?, walks: { from: number, to: number, studs: { number } }? }
+	keys: { Key }?, every: number?, once: number?, hands: boolean?, rounds: number?, after: string?, rides: boolean?, upright: boolean?, walks: { from: number, to: number, studs: { number } }? }
 export type Key = { at: number, pose: { [string]: { number } }, flow: boolean?, lid: number?, go: Vector3?, R: Vector3?, L: Vector3?, tools: { CFrame }?, turned: number? }
-export type Burst = { kind: string, every: number, phase: number, at: { number } }
+export type Burst = { kind: string, every: number, phase: number, till: number?, at: { number } }
 
 local Craft = require(script.Parent:WaitForChild("LifeCraft")) :: any
 
@@ -39,10 +39,6 @@ local acts: { [string]: Act } = {
 	-- hands low in front, a word now and then with one hand
 	talk = { pose = { RS = { 24, 14, 0 }, RE = { 62, 0, 0 }, LS = { 10, 0, -4 }, LE = { 16, 0, 0 } },
 		swing = { RS = { 9, 0, 0, 0.45, 0 }, RE = { 14, 0, 0, 0.7, 0.3 }, N = { 4, 6, 0, 0.31, 0.6 } } },
-	-- long pulls through the rows
-	rake = { pose = { RS = { 46, 10, 0 }, RE = { 40, 0, 0 }, LS = { 62, -12, 0 }, LE = { 24, 0, 0 }, W = { -14, 0, 0 }, N = { -8, 0, 0 } },
-		swing = { RS = { 16, 0, 0, 0.42, 0 }, LS = { 18, 0, 0, 0.42, 0 }, W = { 7, 5, 0, 0.42, 0.25 } },
-		tool = "rake", burst = { kind = "straw", every = 0.42, phase = 0.75, at = { -1.8, -2.9, -2.6 } } },
 	-- low beside the animal, hands in turn
 	milk = { pose = sitting({ RS = { 58, 0, 0 }, RE = { 26, 0, 0 }, LS = { 58, 0, 0 }, LE = { 26, 0, 0 }, W = { -16, 0, 0 }, N = { -10, 0, 0 } }),
 		swing = { RE = { 13, 0, 0, 1.1, 0 }, LE = { 13, 0, 0, 1.1, 0.5 } }, sit = true },
@@ -55,14 +51,8 @@ local acts: { [string]: Act } = {
 	-- net or cloth in the lap, small quick hands
 	mend = { pose = sitting({ RS = { 40, 16, 0 }, RE = { 64, 0, 0 }, LS = { 40, -16, 0 }, LE = { 64, 0, 0 }, W = { -8, 0, 0 }, N = { -20, 0, 0 } }),
 		swing = { RE = { 10, 0, 0, 0.8, 0 }, RS = { 6, 0, 0, 0.8, 0.25 } }, sit = true },
-	-- hammer up, then down hard: two swings of different speed never look like a clock
-	hammer = { pose = { RS = { 76, 44, 0 }, RE = { 60, 0, 0 }, LS = { 40, -8, 0 }, LE = { 34, 0, 0 }, W = { -10, 0, 0 }, N = { -14, 0, 0 } },
-		swing = { RS = { 32, 0, 0, 0.75, 0 }, RE = { 30, 0, 0, 0.75, 0.08 }, W = { 6, 0, 0, 0.75, 0.5 } },
-		tool = "hammer", set = "iron", burst = { kind = "sparks", every = 0.75, phase = 0.72, at = { 0.25, 0.25, -1.85 } } },
-	sweep = { pose = { RS = { 44, 12, 0 }, RE = { 48, 0, 0 }, LS = { 36, -14, 0 }, LE = { 30, 0, 0 }, W = { -10, 0, 0 } },
-		swing = { W = { 0, 12, 0, 0.5, 0 }, RS = { 3, 8, 0, 0.5, 0 }, LS = { 3, 8, 0, 0.5, 0 } }, tool = "broom" },
 	-- a book open in both hands, and now and then a look up from the page
-	read = { pose = { RS = { 44, 18, 0 }, RE = { 50, 0, 0 }, LS = { 44, -18, 0 }, LE = { 50, 0, 0 }, N = { -16, 0, 0 } },
+	read = { pose = { RS = { 44, 31, 0 }, RE = { 30, 0, 0 }, LS = { 44, -31, 0 }, LE = { 30, 0, 0 }, N = { -16, 0, 0 } },
 		swing = { N = { 4, 5, 0, 0.08, 0 }, RE = { 3, 0, 0, 0.11, 0.4 } }, tool = "book" },
 	-- arms folded, weight on one foot: watching a gate or a gang at work
 	fold = { pose = { RS = { 34, 34, 0 }, RE = { 74, 0, 0 }, LS = { 34, -34, 0 }, LE = { 74, 0, 0 }, N = { 2, 0, 0 } },
@@ -76,19 +66,9 @@ local acts: { [string]: Act } = {
 	-- grapes under the feet: one knee up, then the other, arms out for balance
 	tread = { pose = { LH = { 20, 0, 0 }, LK = { -34, 0, 0 }, RH = { 20, 0, 0 }, RK = { -34, 0, 0 }, RS = { 20, 0, 30 }, RE = { 30, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, N = { -14, 0, 0 } },
 		swing = { LH = { 20, 0, 0, 0.7, 0 }, LK = { 34, 0, 0, 0.7, 0.5 }, RH = { 20, 0, 0, 0.7, 0.5 }, RK = { 34, 0, 0, 0.7, 0 }, W = { 0, 6, 0, 0.7, 0.25 } } },
-	-- a wooden mallet on wood or bone at the height of the chest: barrel hoops, ribs of a hull
-	knock = { pose = { RS = { 62, 20, 0 }, RE = { 56, 0, 0 }, LS = { 58, -8, 0 }, LE = { 20, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } },
-		swing = { RS = { 12, 0, 0, 1.1, 0 }, RE = { 26, 0, 0, 1.1, 0.08 }, N = { 3, 6, 0, 0.13, 0 } }, tool = "mallet" },
 	-- both hands round the mouth, out over the water
 	shout = { pose = { RS = { 46, 24, 0 }, RE = { 104, 0, 0 }, LS = { 46, -24, 0 }, LE = { 104, 0, 0 }, N = { 10, 0, 0 }, W = { 3, 0, 0 } },
 		swing = { W = { 5, 0, 0, 0.22, 0 }, N = { 4, 12, 0, 0.09, 0 } } },
-	-- on one knee, a coin pushed into the road with the thumb, and a moment more
-	press = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -22, 0, 0 }, N = { -14, 0, 0 },
-		RS = { 48, 12, 0 }, RE = { 30, 0, 0 }, LS = { 26, -6, 0 }, LE = { 34, 0, 0 } }, swing = { RS = { 7, 0, 0, 0.3, 0 }, W = { 4, 0, 0, 0.3, 0.1 } }, kneel = true, tool = "coin" },
-	-- on one knee at a wall: mortar on, stroke, and look at it
-	lay = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, RK = { -88, 0, 0 }, W = { -8, 0, 0 }, N = { -10, 0, 0 },
-		RS = { 66, 8, 0 }, RE = { 26, 0, 0 }, LS = { 40, -8, 0 }, LE = { 30, 0, 0 } },
-		swing = { RS = { 6, 16, 0, 0.36, 0 }, W = { 3, 6, 0, 0.36, 0.1 }, N = { 3, 5, 0, 0.09, 0 } }, kneel = true, tool = "trowel" },
 	pray = { pose = { RS = { 44, 30, 0 }, RE = { 68, 0, 0 }, LS = { 44, -30, 0 }, LE = { 68, 0, 0 }, N = { -22, 0, 0 } },
 		swing = { N = { 3, 0, 0, 0.12, 0 } } },
 	sit = { pose = sitting({ RS = { 28, 6, 0 }, RE = { 26, 0, 0 }, LS = { 28, -6, 0 }, LE = { 26, 0, 0 } }), swing = { N = { 2, 12, 0, 0.09, 0 } }, sit = true },
@@ -96,8 +76,8 @@ local acts: { [string]: Act } = {
 	sit_ground = { pose = { RH = { 112, 0, 8 }, LH = { 104, 0, -8 }, RK = { -78, 0, 0 }, LK = { -66, 0, 0 }, W = { -12, 0, 0 }, N = { -14, 0, 0 },
 		RS = { 62, 6, 0 }, RE = { 22, 0, 0 }, LS = { 58, -6, 0 }, LE = { 24, 0, 0 } }, swing = { N = { 3, 7, 0, 0.06, 0 } }, ground = true },
 	-- a cup to the mouth, slowly, and down again
-	drink = { pose = sitting({ RS = { 42, 10, 0 }, RE = { 66, 0, 0 }, LS = { 26, -6, 0 }, LE = { 30, 0, 0 } }),
-		swing = { RS = { 22, 0, 0, 0.07, 0 }, RE = { 34, 0, 0, 0.07, 0 }, N = { 6, 5, 0, 0.07, 0 } }, sit = true, tool = "bowl" },
+	drink = { pose = sitting({ RS = { 28, 41.2, 0 }, RE = { 71.7, 0, 0 }, LS = { 26, -6, 0 }, LE = { 30, 0, 0 } }),
+		swing = { RS = { 11.2, 13.4, 0, 0.07, 0 }, RE = { 6, 0, 0, 0.07, 0 }, N = { 6, 5, 0, 0.07, 0 } }, sit = true, tool = "bowl" },
 	-- in front of the fire: both palms to the warmth, rubbed together now and then, weight from foot to foot
 	warm = { pose = { RS = { 58, 8, 0 }, RE = { 30, 0, 0 }, LS = { 56, -8, 0 }, LE = { 32, 0, 0 }, W = { -5, 0, 0 }, N = { -8, 0, 0 } },
 		swing = { RS = { 3, 7, 0, 0.16, 0 }, LS = { 3, -7, 0, 0.16, 0 }, W = { 0, 0, 2.5, 0.05, 0 }, N = { 3, 9, 0, 0.07, 0.4 } } },
@@ -132,9 +112,9 @@ acts.crab = { pose = { LH = { 90, 0, 8 }, LK = { -90, 0, 0 }, RH = { 2, 0, 0 }, 
 -- What the arms do on the way with something in them (LifeProps); the legs go on walking. A swing here counts per two steps
 -- of the walk (Locomotion), not per second: at 0.25 the right leg is in front.
 acts.carry_pail = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, W = { 0, 0, 4 } }, tool = "pail" }
-acts.carry_basket = { pose = { RS = { 40, 14, 0 }, RE = { 58, 0, 0 }, LS = { 40, -14, 0 }, LE = { 58, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
+acts.carry_basket = { pose = { RS = { 44, 29, 0 }, RE = { 24, 0, 0 }, LS = { 44, -29, 0 }, LE = { 24, 0, 0 }, W = { 4, 0, 0 } }, tool = "basket" }
 acts.carry_grapes = { pose = acts.carry_basket.pose, tool = "grapes" }
-acts.carry_catch = { pose = { RS = { 40, 14, 0 }, RE = { 56, 0, 0 }, LS = { 40, -14, 0 }, LE = { 56, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
+acts.carry_catch = { pose = { RS = { 44, 24, 0 }, RE = { 24, 0, 0 }, LS = { 44, -24, 0 }, LE = { 24, 0, 0 }, W = { 4, 0, 0 } }, tool = "catch" }
 -- A pole on the right shoulders of two: the right hand holds it in front at the height of the shoulder, the left arm swings with the
 -- walk. The first of the two has the pole (LifeProps lays it in line with the other), the one behind only holds on.
 acts.carry_pole = { pose = { RS = { 78, 15, 0 }, RE = { 34, 0, 0 }, W = { -3, 0, 0 }, N = { 0, 8, 0 } }, tool = "pole", set = "tub" }
@@ -307,5 +287,14 @@ acts.ring_bell = crafted("bell", { rounds = 2, after = "fold" })
 acts.show_cloth = crafted("cloth", { together = true })
 acts.feel_cloth = crafted("cust", { together = true })
 acts.turn_glass = crafted("ward", { stays = 2, rounds = 1, after = "guard_square" })
+
+-- Everyday tools, in every town: with one hand on it or two, the tool is where the work is. upright = the legs stay straight enough for a long skirt.
+acts.hammer = crafted("hammer", { upright = true, burst = { kind = "sparks", every = 1 / 1.1, phase = 0.65 / 1.1, till = 3, at = { 0.25, 0.25, -1.85 } } }) -- three blows, then a look at the bar
+acts.knock = crafted("knock", { upright = true })
+acts.sweep = crafted("sweep", { upright = true })
+acts.rake = crafted("rake", { upright = true, burst = { kind = "straw", every = 1 / 2.5, phase = 0.3, at = { -1.3, -2.9, -3 } } })
+-- on one knee: a coin set in the mortar of the road and pushed down twice; mortar drawn along a wall
+acts.press = crafted("press", { planted = false, kneel = true })
+acts.lay = crafted("lay", { planted = false, kneel = true })
 
 return acts
