@@ -22,6 +22,7 @@ local RaceBodies = require(ReplicatedStorage:WaitForChild("RaceBodies")) :: any
 local ArmorVisuals = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: any
 local ItemModels = require(ReplicatedStorage:WaitForChild("ItemModels")) :: any
 local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
+local BodyCloth = require(ReplicatedStorage:WaitForChild("BodyCloth")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
 local Life = require(ServerScriptService:WaitForChild("LifeService")) :: any
@@ -186,6 +187,9 @@ end
 ---------------------------------------------------------------------------------------------------------------------
 -- Building a dressed rig
 ---------------------------------------------------------------------------------------------------------------------
+local DRAWN_LEG = 6.5 -- a leg of the figure long cloth is drawn for, in heights of its lower torso (models/items/mannequin.py)
+local HEM_AIR = 0.12 -- how far a hem stays above the ground, in the same measure
+
 local function hashOf(s: string): number
 	local h = 7
 	for i = 1, #s do
@@ -326,7 +330,45 @@ local function loosenSkirt(rig: Model, model: Model, part: BasePart)
 	rig:SetAttribute("LongSkirt", true)
 end
 
--- Hangs a named person's own pieces (NpcOutfits.gear) on their body, over what they wear.
+-- Skirts and aprons are drawn for a figure with longer legs than a character has: shortened from the top, so the hem
+-- keeps its place on the leg and never sinks into the ground.
+local function hem(rig: Model, model: Model, part: BasePart)
+	local foot = rig:FindFirstChild("LeftFoot") :: BasePart?
+	if part.Name ~= "LowerTorso" or not foot then
+		return
+	end
+	local function height(p: BasePart): number
+		return part.CFrame:PointToObjectSpace(p.Position).Y
+	end
+	local ground = height(foot) - foot.Size.Y / 2
+	local share = math.min((-part.Size.Y / 2 - ground) / (part.Size.Y * DRAWN_LEG), 1)
+	for _, mesh in ipairs(model:GetChildren()) do
+		if mesh:IsA("BasePart") then
+			local top = height(mesh) + mesh.Size.Y / 2
+			local long = math.min(mesh.Size.Y * share, top - ground - part.Size.Y * HEM_AIR)
+			mesh.CFrame += part.CFrame.UpVector * ((mesh.Size.Y - long) / 2)
+			mesh.Size = Vector3.new(mesh.Size.X, long, mesh.Size.Z)
+		end
+	end
+end
+
+-- The same cloth cut for legs that sit or work: unseen until LifeShow takes one instead of the straight one.
+local function hangCuts(rig: Model, piece: any, part: BasePart)
+	for _, cut in ipairs(piece.cuts or {}) do
+		local name = piece.model .. "_" .. cut
+		local model = ItemModels.available(name) and ItemModels.wear(name, part) or nil
+		if model then
+			model.Name = "NpcGear"
+			model:SetAttribute("Cut", cut)
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("BasePart") then d.Transparency = 1 end
+			end
+			model.Parent = rig
+		end
+	end
+end
+
+-- Hangs somebody's own pieces (NpcOutfits.gear) on their body, over what they wear.
 local function hangGear(rig: Model, id: string)
 	for _, piece in ipairs(reg.gear[id] or {}) do
 		local part = rig:FindFirstChild(piece.part)
@@ -339,6 +381,13 @@ local function hangGear(rig: Model, id: string)
 				for _, d in ipairs(model:GetDescendants()) do
 					if d:IsA("BasePart") then d.CastShadow = false end
 				end
+			end
+			if piece.skirt or piece.apron then
+				hem(rig, model, part)
+			end
+			if piece.cuts then
+				model:SetAttribute("Cut", "") -- the straight cut
+				hangCuts(rig, piece, part)
 			end
 			model.Parent = rig
 			if piece.skirt then
@@ -359,10 +408,38 @@ local function personLook(id: string, worldLook: any): (any, any)
 	for key, value in pairs(person) do
 		look[key] = value
 	end
-	if reg.gear[id] then
-		look.body = nil -- their own pieces are cut for the standard torso; on the slimmer one straps and cords would float
+	if reg.gear[id] and reg.people[id] then
+		look.body = nil -- the named people's pieces are cut for the standard torso; on the slimmer one straps and cords would float
 	end
 	return person, look
+end
+
+-- Draws a townsperson's own shirt and trousers (NpcOutfits.drawn) in place of the outfit's, as far as the pictures are uploaded.
+local function drawOwn(rig: Model, id: string)
+	local own = reg.drawn[id]
+	if not own then
+		return
+	end
+	local sheets = ReplicatedStorage:FindFirstChild("OutfitSheets") -- [sheet name] = asset id
+	local ids = if sheets and sheets:IsA("ModuleScript") then require(sheets) :: any else {}
+	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", own.shirt, own.shirtDye }, { "Pants", "PantsTemplate", own.legs, own.legsDye } }) do
+		local sheet = BodyCloth.CFG.Sheets[layer[3]] or ids[layer[3]]
+		local cloth = rig:FindFirstChildOfClass(layer[1]) :: any
+		if cloth and sheet and sheet ~= 0 then
+			cloth[layer[2]] = BodyCloth.CFG.AssetPrefix .. sheet
+			cloth.Color3 = layer[4] or BodyCloth.CFG.NoTint
+		end
+	end
+end
+
+-- look.size = { height, width, depth, head } against their own people's: a child, a stout cook.
+local function resize(desc: HumanoidDescription, size: { number }?)
+	if size then
+		desc.HeightScale *= size[1]
+		desc.WidthScale *= size[2]
+		desc.DepthScale *= size[3]
+		desc.HeadScale *= size[4]
+	end
 end
 
 -- Paints a skin tone no people has over a body.
@@ -425,7 +502,9 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 		-- hair follows the brows (HairData.MATCH_BROWS), so a varied brow colour varies the hair with it
 		clean.brow = hashOf(id .. ":brow") % #RaceBodies.get(race).brows + 1
 	end
-	local ok, rig = rigFrom(RaceBodies.describe(race, clean, nil))
+	local desc = RaceBodies.describe(race, clean, nil)
+	resize(desc, look.size)
+	local ok, rig = rigFrom(desc)
 	if not ok then
 		warn("NpcService: could not build " .. id .. ": " .. tostring(rig))
 		return nil
@@ -453,6 +532,7 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 	if shirt and person.shirt then
 		shirt.Color3 = person.shirt
 	end
+	drawOwn(rig, id)
 	hangGear(rig, id)
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return rig

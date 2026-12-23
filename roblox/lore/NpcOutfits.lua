@@ -4,7 +4,7 @@
 -- drawn underarmour (BodyCloth), the armour meshes (ItemModels) and the cloth drapes (ClothWear) all apply.
 -- Public API: returns { outfits = { [outfitId] = { [slotId] = itemId } }, notes = { [outfitId] = string },
 --   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part, skirt? } } },
---   people = { [spawn or foe id] = { face, shirt?, parts? } } }.
+--   drawn = { [extra id] = { shirt, shirtDye?, legs, legsDye? } }, people = { [spawn or foe id] = { face, shirt?, parts? } } }.
 --
 -- Owner's rule (Dec 17): every NPC wears underarmour, or real armour where it suits them. Townsfolk get drawn
 -- underarmour and legwear only (no triangles); named fighters and officials wear full sets. Slots: Helmet, Chest,
@@ -90,7 +90,11 @@ local notes: { [string]: string } = {
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
 -- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py, npc_auramvale.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
-type Piece = { model: string, part: string, skirt: boolean?, apron: boolean? } -- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps
+type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }? }
+-- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps; cuts: the same cloth
+-- for bent legs, meshes <model>_Sit and <model>_Work (models/items/drape_cuts.py)
+
+local BENT = { "Sit", "Work" }
 
 local function both(model: string, part: string): { Piece }
 	return { { model = model, part = "Left" .. part }, { model = model, part = "Right" .. part } }
@@ -114,6 +118,16 @@ local harl = worn({ { model = "NpcHarlHood", part = "Head" }, { model = "NpcHarl
 local brannagh = worn({ { model = "NpcBrannagh", part = "UpperTorso" }, { model = "NpcBrannaghWall", part = "LeftUpperArm" }, { model = "NpcBrannaghBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
 
 local holt = { { model = "NpcHolt", part = "UpperTorso" }, { model = "NpcHoltSkirt", part = "LowerTorso", skirt = true } }
+
+-- pieces a whole place shares
+local shoes = both("NpcShoe", "Foot")
+local calks = both("NpcTiCalk", "Foot") -- the river crew's nailed soles
+local bayCord = { { model = "NpcBayCord", part = "UpperTorso" } } -- a shell on a cord, the bay family's sign
+local timberCord = { { model = "NpcTi", part = "UpperTorso" } }
+local thrones = { { model = "NpcAs", part = "UpperTorso" } } -- an iron and a copper ring, linked: Astorre's two thrones
+local armBand = { { model = "NpcAuPad", part = "LeftUpperArm" } } -- Auramvale's licence to trade
+local auWatch = worn({ { model = "NpcAuWatchHat", part = "Head" }, { model = "NpcAuWatch", part = "UpperTorso" }, { model = "NpcAuWatchBelt", part = "LowerTorso", apron = true } }, shoes)
+local carrier = worn({ { model = "NpcAuYoke", part = "UpperTorso" }, { model = "NpcAuCarryBelt", part = "LowerTorso", apron = true } }, armBand, shoes)
 
 local gear: { [string]: { Piece } } = {
 	-- apron, wooden tankard, a sword belt with nothing in it (he never says why); towel; rolled sleeves
@@ -185,7 +199,7 @@ local gear: { [string]: { Piece } } = {
 	orrin = worn({ { model = "NpcOrrinLoupe", part = "Head" }, { model = "NpcOrrin", part = "UpperTorso" }, { model = "NpcOrrinSkirt", part = "LowerTorso", skirt = true } }, both("NpcShoe", "Foot")),
 	haggler = worn({ { model = "NpcHaggler", part = "UpperTorso" }, { model = "NpcHagglerPad", part = "RightUpperArm" }, { model = "NpcHagglerKilt", part = "LowerTorso", apron = true } }, both("NpcShoe", "Foot")),
 	-- the Aesir whose shoulder is fitted: the same winter fur, without the empty bracket (that story is the haggler's)
-	as_aesir = worn({ { model = "NpcHaggler", part = "UpperTorso" }, { model = "NpcHagglerKilt", part = "LowerTorso", apron = true } }, both("NpcShoe", "Foot")),
+	as_aesir = worn({ { model = "NpcHaggler", part = "UpperTorso" }, { model = "NpcHagglerKilt", part = "LowerTorso", apron = true, cuts = BENT } }, both("NpcShoe", "Foot")),
 	-- cape with the city's jellyfish, three buttons, guest bell and a posy
 	hesper = { { model = "NpcHesper", part = "UpperTorso" }, { model = "NpcHesperSkirt", part = "LowerTorso", skirt = true } },
 	-- stovepipe hat, the Contract over one shoulder, pens and a stopped watch
@@ -203,6 +217,110 @@ local gear: { [string]: { Piece } } = {
 	lady_gate = isolde, -- she comes out to the keep's gate
 	lady = isolde, -- fan collar and keys, gown, long sleeves
 	lady_isolde = isolde, -- the same person as a foe
+
+	-- townsfolk (roblox/models/items/npc_villagers.py): as drawn on the sheets the owner saw ---------------------------
+	-- net shawl, patched skirt
+	bay_elder = worn({ { model = "NpcBay", part = "UpperTorso" }, { model = "NpcBaySkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } }, bayCord, shoes),
+	-- headscarf, patched skirt
+	bay_mender = worn({ { model = "NpcBayScarf", part = "Head" }, { model = "NpcBaySkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } }, bayCord, shoes),
+	-- a rope for a belt, a float and a net needle on it
+	bay_fisher = worn({ { model = "NpcBayBelt", part = "LowerTorso" } }, bayCord, shoes),
+	bay_woman = worn({ { model = "NpcBayBelt", part = "LowerTorso" } }, bayCord, shoes),
+	bay_orc = worn({ { model = "NpcBayBelt", part = "LowerTorso" } }, bayCord, shoes),
+	bay_youth = worn(bayCord, shoes),
+	bay_child_1 = bayCord,
+	bay_child_2 = bayCord,
+	-- cap knitted with pines, vest, wedges and a maul
+	ti_sawyer_1 = worn({ { model = "NpcTiSaw", part = "UpperTorso" }, { model = "NpcTiSawBelt", part = "LowerTorso" }, { model = "NpcTiSawCap", part = "Head" } }, timberCord, shoes),
+	-- head band, vest, whetstone and wedges
+	ti_sawyer_2 = worn({ { model = "NpcTiSawTwo", part = "UpperTorso" }, { model = "NpcTiSawBeltTwo", part = "LowerTorso" }, { model = "NpcTiBandCap", part = "Head" } }, timberCord, shoes),
+	-- broad hat, bark-stained apron
+	ti_barker = worn({ { model = "NpcTiPeel", part = "UpperTorso" }, { model = "NpcTiPeelApron", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcTiPeelHat", part = "Head" } }, timberCord, shoes),
+	-- fleece on one shoulder, braces
+	ti_roller = worn({ { model = "NpcTiRoll", part = "UpperTorso" }, { model = "NpcTiRollBelt", part = "LowerTorso" } }, timberCord, shoes, calks),
+	-- reed hat and cape, sash
+	ti_raftsman = worn({ { model = "NpcTiRaft", part = "UpperTorso" }, { model = "NpcTiRaftBelt", part = "LowerTorso" }, { model = "NpcTiRaftHat", part = "Head" } }, timberCord, shoes, calks),
+	-- cap with the big spoon, flour sack apron
+	ti_cook = worn({ { model = "NpcTiCook", part = "UpperTorso" }, { model = "NpcTiCookApron", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcTiCookCap", part = "Head" } }, timberCord, shoes),
+	-- hat and shoulder cape, wrap skirt with a tally stick for every raft
+	ti_forewoman = worn({ { model = "NpcTiFore", part = "UpperTorso" }, { model = "NpcTiForeBelt", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcTiForeHat", part = "Head" } }, timberCord, shoes),
+	-- hat with slips, checked waistcoat, a token for each fighter
+	au_bookmaker = worn({ { model = "NpcAuBookHat", part = "Head" }, { model = "NpcAuBook", part = "UpperTorso" }, { model = "NpcAuBookBelt", part = "LowerTorso" } }, armBand, shoes),
+	-- cap, skirt with a floury apron
+	au_baker = worn({ { model = "NpcAuBakerCap", part = "Head" }, { model = "NpcAuBakerSkirt", part = "LowerTorso", skirt = true } }, armBand, shoes),
+	-- shop collar with a tube of maps, inky apron
+	au_mapmaker = worn({ { model = "NpcAuShop", part = "UpperTorso" }, { model = "NpcAuShopBelt", part = "LowerTorso", apron = true, cuts = { "Work" } } }, armBand, shoes),
+	-- cap, neckerchief, patches, apron with the string of found coins
+	au_sweeper = worn({ { model = "NpcAuSweepCap", part = "Head" }, { model = "NpcAuSweep", part = "UpperTorso" }, { model = "NpcAuSweepBelt", part = "LowerTorso", apron = true, cuts = BENT } }, armBand, shoes),
+	-- padded collar for the pole, wine-stained apron
+	au_cask_1 = carrier,
+	au_cask_2 = carrier,
+	-- hood, a case of drawers on the back, sash; the licence inside out
+	au_trader = worn({ { model = "NpcAuTraderCap", part = "Head" }, { model = "NpcAuTrader", part = "UpperTorso" }, { model = "NpcAuTraderBelt", part = "LowerTorso" }, { model = "NpcAuTurnedPad", part = "LeftUpperArm" } }, shoes),
+	-- helmet, tabard with the half sun, keys of the street
+	au_watch_1 = auWatch,
+	au_watch_2 = auWatch,
+	-- cap in the copper roofs' green, slate cape, skirt with her weights
+	as_weigher = worn({ { model = "NpcAsWeigh", part = "UpperTorso" }, { model = "NpcAsWeighSkirt", part = "LowerTorso", skirt = true, cuts = BENT }, { model = "NpcAsWeighCap", part = "Head" } }, thrones, shoes),
+	-- cap, measuring ribbon, apron with metal samples
+	as_fitter = worn({ { model = "NpcAsFit", part = "UpperTorso" }, { model = "NpcAsFitApron", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcAsFitCap", part = "Head" } }, thrones, shoes),
+	-- cap wound like the cable spools, waistcoat, ticket box
+	as_liftman = worn({ { model = "NpcAsLift", part = "UpperTorso" }, { model = "NpcAsLiftBelt", part = "LowerTorso" }, { model = "NpcAsLiftHat", part = "Head" } }, thrones, shoes),
+	-- bib apron with a brush and a sponge
+	as_washer = worn({ { model = "NpcAsWash", part = "UpperTorso" }, { model = "NpcAsWashApron", part = "LowerTorso", apron = true, cuts = BENT } }, thrones, shoes),
+	-- fleece cap, scapular with the sun, rope belt
+	as_bellringer = worn({ { model = "NpcAsBell", part = "UpperTorso" }, { model = "NpcAsBellBelt", part = "LowerTorso", apron = true, cuts = { "Work" } }, { model = "NpcAsBellCap", part = "Head" } }, thrones, shoes),
+	-- hat with ribbons, a sash of swatches, layered skirts
+	as_clothseller = worn({ { model = "NpcAsCloth", part = "UpperTorso" }, { model = "NpcAsClothBelt", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcAsClothHat", part = "Head" } }, thrones, shoes),
+	-- stepped slate hat, iron and copper tabard, the square's gate keys, an hourglass
+	as_warden = worn({ { model = "NpcAsWard", part = "UpperTorso" }, { model = "NpcAsWardBelt", part = "LowerTorso", apron = true, cuts = { "Work" } }, { model = "NpcAsWardHat", part = "Head" } }, shoes),
+	-- kerchief, skirt
+	as_market = { { model = "NpcMarketScarf", part = "Head" }, { model = "NpcMarketSkirt", part = "LowerTorso", skirt = true } },
+	-- terrace vest and belt
+	as_terrace = worn({ { model = "NpcTerrace", part = "UpperTorso" }, { model = "NpcTerraceBelt", part = "LowerTorso" } }, shoes),
+	-- scarf and satchel
+	as_student = worn({ { model = "NpcStudent", part = "UpperTorso" }, { model = "NpcStudentBelt", part = "LowerTorso" } }, shoes),
+}
+
+-- What a townsperson has drawn on the body (a Shirt and a Pants sheet, the names of BodyCloth and OutfitSheets) instead of
+-- the outfit's own; dye = the colour it is multiplied with. A sheet that is not uploaded leaves the outfit's drawing.
+export type Drawn = { shirt: string, shirtDye: Color3?, legs: string, legsDye: Color3? }
+
+local drawn: { [string]: Drawn } = {
+	bay_elder = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("a89a84"), legs = "LowwardLegs" },
+	bay_mender = { shirt = "SmockShirt", legs = "SmockLegs" },
+	bay_fisher = { shirt = "LowwardShirt", legs = "LowwardLegs" },
+	bay_woman = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b8664a"), legs = "ClothTrousers", legsDye = Color3.fromHex("8a7c64") },
+	bay_orc = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("c9b993"), legs = "SmockLegs", legsDye = Color3.fromHex("d8ccb4") },
+	bay_youth = { shirt = "HandmeShirt", legs = "HandmeLegs" },
+	bay_child_1 = { shirt = "LowwardShirt", legs = "HandmeLegs", legsDye = Color3.fromHex("c8bca8") },
+	bay_child_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b8664a"), legs = "HandmeLegs" },
+	ti_sawyer_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a9a78"), legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5238") },
+	ti_sawyer_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("4e5a48") },
+	ti_barker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("7f95a0"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5a4634") },
+	ti_roller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("d8c8a0"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5e4a38") },
+	ti_raftsman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a9c8d8"), legs = "StiltLegs" },
+	ti_cook = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a8607a"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
+	ti_forewoman = { shirt = "WalkerShirt", legs = "WalkerLegs" },
+	au_bookmaker = { shirt = "SundayShirt", legs = "SundayLegs" },
+	au_baker = { shirt = "BakerShirt", legs = "BakerLegs" },
+	au_mapmaker = { shirt = "ScribeShirt", legs = "ScribeLegs" },
+	au_sweeper = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("d8cba8"), legs = "CoinroadLegs" },
+	au_cask_1 = { shirt = "MuleteerShirt", legs = "MuleteerLegs" },
+	au_cask_2 = { shirt = "CopperroofShirt", legs = "CopperroofLegs" },
+	au_trader = { shirt = "UnderroofShirt", legs = "UnderroofLegs" },
+	au_watch_1 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
+	au_watch_2 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
+	as_weigher = { shirt = "CopperroofShirt", legs = "CopperroofLegs" },
+	as_fitter = { shirt = "DeephallShirt", legs = "DeephallLegs" },
+	as_liftman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e2d6b8"), legs = "PaddedHose", legsDye = Color3.fromHex("4a5662") },
+	as_washer = { shirt = "BakerShirt", legs = "MuleteerLegs" },
+	as_bellringer = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6248"), legs = "ViaticBreeches" },
+	as_clothseller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("ead9bc"), legs = "PaddedHose", legsDye = Color3.fromHex("4a3e58") },
+	as_warden = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("a8b0b8"), legs = "LeatherBreeches", legsDye = Color3.fromHex("4e4640") },
+	as_market = { shirt = "BlouseShirt", legs = "BlouseLegs" },
+	as_terrace = { shirt = "DeephallShirt", legs = "DeephallLegs" },
+	as_student = { shirt = "StudentShirt", legs = "StudentLegs" },
 }
 
 -- How one named person looks beyond the outfit: a face (RaceBodies face style, over the one the server would roll),
@@ -210,10 +328,11 @@ local gear: { [string]: { Piece } } = {
 -- marks = false: without their people's markings. Who has pieces of their own (gear) always gets the standard torso.
 -- skin, brow, hairDye, beardDye = indices of RaceLookData skins and brows, and HairData.Dyes; hair = a HairData style, false = bald.
 -- goggles = degrees the forge goggles are pushed up, onto the brow.
+-- size = { height, width, depth, head } against their people's (Nell is a child).
 -- tone = a skin no people has (the dead of Kairos), painted over the body; skin is then only the nearest one.
 export type Person = {
 	face: string, shirt: Color3?, parts: { number }?, marks: boolean?, skin: number?, brow: number?, tone: Color3?,
-	hair: any, hairDye: number?, beard: string?, beardDye: number?, goggles: number?,
+	hair: any, hairDye: number?, beard: string?, beardDye: number?, goggles: number?, size: { number }?,
 }
 local people: { [string]: Person } = {
 	joe = { face = "Weary", skin = 3, brow = 5, hair = "SidePart", hairDye = 10, beard = "Walrus", beardDye = 10 },
@@ -245,7 +364,7 @@ local people: { [string]: Person } = {
 	champion = { face = "Steady", skin = 2, brow = 1, hair = "Cornrows", hairDye = 2 },
 	brannagh_bout = { face = "Steady", skin = 2, brow = 1, hair = "Cornrows", hairDye = 2 },
 	stallkeeper = { face = "Mismatched", skin = 4, brow = 1, hair = "Hime", hairDye = 12 },
-	nell = { face = "Bright", skin = 1, brow = 4, hair = "LowTwins", hairDye = 6 },
+	nell = { face = "Bright", size = { 0.72, 0.72, 0.74, 0.92 }, skin = 1, brow = 4, hair = "LowTwins", hairDye = 6 },
 	reeve = { face = "Gentle", skin = 2, brow = 5, hair = "Balding", hairDye = 11, beard = "Full", beardDye = 11 },
 	holt = { face = "Stern", skin = 1, brow = 5, hair = "Chignon", hairDye = 10 },
 	holt_hearthholm = { face = "Stern", skin = 1, brow = 5, hair = "Chignon", hairDye = 10 },
@@ -266,4 +385,4 @@ local people: { [string]: Person } = {
 	luprecal = { face = "Eclipse", skin = 1, brow = 5, hair = "LongStraight", hairDye = 11, tone = Color3.fromRGB(180, 194, 178) },
 }
 
-return { outfits = outfits, notes = notes, gear = gear, people = people }
+return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn }

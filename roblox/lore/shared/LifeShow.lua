@@ -7,6 +7,7 @@
 -- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
 --   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
 --   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open;
+--   loose(model) -> boolean: wears a cut of their long cloth that fits bent legs (NpcOutfits, cuts);
 --   low(model) -> boolean: sitting, kneeling or on a rope with others, so it must stay posed as far as it can be seen.
 --   ReplicatedStorage attribute LifePaused (set on this client by tools/life/measure.lua): nothing moves, for measuring.
 
@@ -31,7 +32,8 @@ type Body = { model: Model, id: string, root: BasePart, lift: number, where: any
 	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, ahead: number, go: Vector3, spot: CFrame, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
 
 type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
-	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number, sunk: number? }
+	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number, sunk: number?,
+	gear: { Instance }?, cut: string?, loose: boolean? }
 type Key = { at: number, pose: { [string]: { number } }, flow: boolean? }
 
 local movers: { [string]: any } = {}
@@ -409,6 +411,37 @@ local function planted(model: Model, a: Acting, floor: number, hip: number, sett
 	return sunk
 end
 
+-- Stiff cloth cannot bend with the legs: who sits or works wears another cut of it (NpcOutfits, cuts). cut "" = the straight one.
+local function recut(model: Model, a: Acting, cut: string, ease: number)
+	if a.gear == nil or #a.gear > 0 and a.gear[1].Parent == nil then
+		local list = {}
+		for _, d in ipairs(model:GetChildren()) do
+			if d:GetAttribute("Cut") then table.insert(list, d) end
+		end
+		a.gear = list
+	end
+	local has = false
+	for _, d in ipairs(a.gear :: { Instance }) do
+		has = has or d:GetAttribute("Cut") == cut
+	end
+	a.loose = has and cut ~= "" and ease > 0
+	local want = if a.loose and ease > 0.35 then cut else ""
+	if a.cut == want then
+		return
+	end
+	a.cut = want
+	for _, d in ipairs(a.gear :: { Instance }) do
+		for _, part in ipairs(d:GetDescendants()) do
+			if part:IsA("BasePart") then part.Transparency = if d:GetAttribute("Cut") == want then 0 else 1 end
+		end
+	end
+end
+
+-- True while somebody wears a cut that fits bent legs: their steps are not held short then (Locomotion.skirt).
+function M.loose(model: Model): boolean
+	return acting[model] ~= nil and acting[model].loose == true
+end
+
 -- Lays the act, the look at the player and a greeting over Locomotion's pose. stride = where its walk is in its two steps, in radians.
 -- Returns the new root drop.
 function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: number?): number
@@ -458,6 +491,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
 	end
 	Fx.across(model)
+	recut(model, a, if act.sit then "Sit" elseif act.planted then "Work" else "", ease)
 	if ease > 0 then
 		local t = if act.hands then (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())) elseif act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
 		lay(pose, act, ease, t, 1, a.up)

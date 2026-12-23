@@ -778,7 +778,7 @@ if idleOn then
 				if key == "R" and drop and drop ~= 0 then cf = ANIM.offset(joint, Vector3.new(0, -drop, 0)) * cf end
 				joint.Transform = cf
 			end
-			if LOCO.skirt then LOCO.skirt(m, r.joints, dt) end
+			if LOCO.skirt and not Life.loose(m) then LOCO.skirt(m, r.joints, dt) end
 		end
 	end)
 else

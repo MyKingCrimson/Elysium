@@ -49,8 +49,8 @@ SCRIPTS = [
 if TURN != "harbour":
     SCRIPTS += [("shared", "LoreUiConfig", "shared/LoreUiConfig.lua", INSTALLED), ("ambient", "Barks", "Data/ambient/Barks.lua", INSTALLED)]
 if TURN == "towns":
-    changed = {"LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow", "NpcWorld", "LoreUiConfig", "Barks", "NpcOutfits", "LoreCore", "LoreClient"}
-    SCRIPTS += [("story", "NpcOutfits", "NpcOutfits.lua", OUTFITS), ("story", "LoreCore", "LoreCore.lua", LIVE)]
+    changed = {"LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow", "NpcWorld", "LoreUiConfig", "Barks", "NpcOutfits", "NpcService", "LoreCore", "LoreRegistry", "LoreClient"}
+    SCRIPTS += [("story", "NpcOutfits", "NpcOutfits.lua", OUTFITS), ("story", "LoreCore", "LoreCore.lua", LIVE), ("story", "LoreRegistry", "LoreRegistry.lua", LIVE)]
     SCRIPTS = [(where, name, rel, OUTFITS if name == "NpcOutfits" else LIVE) for where, name, rel, _ in SCRIPTS if name in changed]
     SCRIPTS += [("shared", name, f"shared/{name}.lua", "") for name in ("LifeCraft", "LifeHands", "LifeWork")]  # these are new
 SLEEP = {  # as in tools/life/life_switch.lua

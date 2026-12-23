@@ -37,9 +37,26 @@ for place, list in pairs(reg.barks) do
 	end
 	for id, n in pairs(speakers) do if n == 0 then table.insert(problems, id .. " has no line of their own in " .. place) end end
 end
-for what, list in pairs({ gear = reg.gear, people = reg.people }) do
+for what, list in pairs({ gear = reg.gear, people = reg.people, drawn = reg.drawn }) do
 	for id in pairs(list) do
 		if not (reg.spawns[id] or reg.foes[id] or own[id]) then table.insert(problems, what .. " " .. id .. ": no such spawn, foe or extra") end
+	end
+end
+-- whoever works or sits in stiff cloth needs that cut of it, or the legs come through
+do
+	local Acts = require(ROOT:WaitForChild("LifeActs"))
+	for town, t in pairs(require(ROOT:WaitForChild("LifeData")).towns) do
+		for id, p in pairs(t.people) do
+			for _, g in ipairs(reg.gear[id] or {}) do
+				for _, day in ipairs((g.skirt or g.apron) and (p.days or { p.day or {} }) or {}) do
+					for _, row in ipairs(day) do
+						local a = Acts[row[3]]
+						local cut = a and (a.sit and "Sit" or a.planted and "Work") or nil
+						if cut and not table.find(g.cuts or {}, cut) then table.insert(problems, ("%s %s: %s in %s has no cut %s"):format(town, id, g.model, row[3], cut)) end
+					end
+				end
+			end
+		end
 	end
 end
 local n = 0

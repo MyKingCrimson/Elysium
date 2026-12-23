@@ -1,0 +1,222 @@
+"""Second cuts of stiff skirts and aprons: the same mesh laid over legs that sit or work.
+
+Purpose: worn cloth is one stiff mesh in the game, so a bent knee would come through it. For every pose in CUTS this lays the
+finished mesh over the legs of the game's own R15 body and saves it as a piece of its own. The faces and the UV map stay the
+same, so a cut needs no pictures: the installer gives it those of the piece it came from.
+Dependencies: bpy, numpy; a folder with the built <Piece>.fbx files (build.py). NpcOutfits.lua names the cuts, LifeShow.lua shows them.
+Usage: python drape_cuts.py <built-dir> <out-dir> [Piece ...]     writes <Piece>_<Cut>.fbx, cuts.json (triangles) and,
+when every piece is made, pack_town_cuts.fbx for Studio
+"""
+from __future__ import annotations
+
+import json
+import sys
+from pathlib import Path
+
+import bpy
+import bmesh  # only there once bpy is
+import numpy as np
+
+sys.path.insert(0, str(Path(__file__).parent))
+from pack import STUDIO_SCALE  # noqa: E402
+
+# the game's R15 body at height 1, in studs from the middle of the lower torso (x left, y back, z up)
+TORSO = np.array([2.06, 1.06, 0.46])  # with ItemModels' clearance: what a unit mesh is stretched to
+HIP, KNEE, ANKLE = (0.5, -0.2), -1.022, -1.95  # x and z of the hip, z of the knee and the ankle, legs straight
+GROUND = -2.2
+HALF = 0.5  # half a leg's width
+KIT = 0.77  # the leg of the game's body against the drawing kit's: NpcService shortens long cloth by it (NpcService.LEG_SHARE)
+WRAPS = {"NpcBaySkirt", "NpcAsWeighSkirt", "NpcAsClothBelt", "NpcTiForeBelt"}
+SEAT_DROP = 0.1  # how far the hips come down onto a seat of LoreUiConfig.Life.SeatHeight
+AIR = 0.05  # studs between leg and cloth
+PIECE = 0.45  # no edge of cloth that goes round the body is longer, in studs: a long one would cut across a knee; 0.6 of that on an apron
+
+# legs as in LifeActs / LifeCraft: hip and knee pitch in degrees (forward and bent back), spread of the left and right leg
+SIT = {"L": (86, -80, 6), "R": (88, -86, 5), "seat": True}
+CUTS = {
+    "NpcBaySkirt": {"Sit": SIT},
+    "NpcAsWeighSkirt": {"Sit": SIT, "Work": {"L": (16, -24, 4), "R": (9, -24, 4)}},
+    "NpcAsFitApron": {"Sit": SIT, "Work": {"L": (21, -28, 5), "R": (9, -28, 5)}},
+    "NpcAsWashApron": {"Sit": SIT, "Work": {"L": (36, -37, 5), "R": (4, -37, 6)}},
+    "NpcTiPeelApron": {"Sit": SIT, "Work": {"L": (40, -49, 8), "R": (9, -46, 8)}},
+    "NpcTiCookApron": {"Sit": SIT, "Work": {"L": (21, -26, 3), "R": (8, -27, 3)}},
+    "NpcAsBellBelt": {"Work": {"L": (14, -20, 4), "R": (7, -20, 4)}},
+    "NpcAsClothBelt": {"Sit": SIT, "Work": {"L": (13, -20, 4), "R": (7, -20, 4)}},
+    "NpcAsWardBelt": {"Work": {"L": (19, -26, 5), "R": (9, -26, 5)}},
+    "NpcAuShopBelt": {"Work": {"L": (40, -53, 3), "R": (22, -53, 3)}},
+    "NpcAuSweepBelt": {"Sit": SIT, "Work": {"L": (28, -32, 5), "R": (8, -32, 5)}},
+    "NpcTiForeBelt": {"Sit": SIT, "Work": {"L": (19, -4, 4), "R": (-4, -15, 4)}},
+    "NpcHagglerKilt": {"Sit": SIT, "Work": {"L": (14, -20, 4), "R": (7, -20, 4)}},
+}
+
+
+def about(at, m: np.ndarray) -> np.ndarray:
+    out = np.eye(4)
+    out[:3, :3] = m
+    out[:3, 3] = np.array(at) - m @ np.array(at)
+    return out
+
+
+def pitch(degrees: float) -> np.ndarray:  # positive = the leg swings forward
+    a = np.radians(-degrees)
+    return np.array([[1, 0, 0], [0, np.cos(a), -np.sin(a)], [0, np.sin(a), np.cos(a)]])
+
+
+def spread(degrees: float) -> np.ndarray:
+    a = np.radians(degrees)
+    return np.array([[np.cos(a), 0, np.sin(a)], [0, 1, 0], [-np.sin(a), 0, np.cos(a)]])
+
+
+def legs(pose: dict) -> dict[str, tuple[np.ndarray, np.ndarray]]:
+    """{side: (thigh, shin)} as 4 x 4 matrices that move points of the straight body."""
+    out = {}
+    for side, sign in (("L", 1), ("R", -1)):
+        hip, knee, wide = pose[side]
+        x = sign * HIP[0]
+        thigh = about((x, 0, HIP[1]), spread(-sign * wide) @ pitch(hip))
+        out[side] = (thigh, thigh @ about((x, 0, KNEE), pitch(knee)))
+    return out
+
+
+def smooth(t: np.ndarray) -> np.ndarray:
+    t = np.clip(t, 0, 1)
+    return t * t * (3 - 2 * t)
+
+
+def move(points: np.ndarray, m: np.ndarray) -> np.ndarray:
+    return points @ m[:3, :3].T + m[:3, 3]
+
+
+def push(points: np.ndarray, m: np.ndarray, x: float, top: float, low: float, loose: np.ndarray) -> np.ndarray:
+    """Takes every point that lies in a leg out of it, the shortest way that is not into the other leg."""
+    inv = np.linalg.inv(m)
+    local = move(points, inv)
+    room = HALF + AIR
+    dx, dy = local[:, 0] - x, local[:, 1]
+    within = (np.abs(dx) < room) & (np.abs(dy) < room) & (local[:, 2] < top) & (local[:, 2] > low) & loose
+    front, back = dy + room, room - dy  # the way out at the front (y down) and at the back
+    side = room - np.sign(x) * dx  # only outwards
+    ways = np.stack([front, back, side], 1)
+    way = ways.argmin(1)
+    out = local.copy()
+    out[within & (way == 0), 1] = -room
+    out[within & (way == 1), 1] = room
+    hit = within & (way == 2)
+    out[hit, 0] = x + np.sign(x) * room
+    return move(out, m)
+
+
+def on_lap(p: np.ndarray) -> np.ndarray:
+    """An apron or kilt over a seated lap: as far along the thighs as it hung below the belt, then down over the knees."""
+    room = HALF + AIR
+    along = np.maximum(-0.05 - p[:, 2], 0)
+    proud = np.clip(-p[:, 1] - room, 0, 0.8) * 0.35
+    edge = HIP[1] - KNEE + room  # from the hips to the front of the knees
+    out = p.copy()
+    out[:, 1] = -np.minimum(HALF + along, edge + proud)
+    out[:, 2] = HIP[1] + room + proud - np.maximum(HALF + along - edge, 0)
+    return out
+
+
+def drape(unit: np.ndarray, pose: dict, skirt: bool) -> np.ndarray:
+    """unit: the mesh's points in the space of a 1 x 1 x 1 lower torso. Returns them there again, laid over the legs."""
+    top = unit[:, 2].max()
+    p = unit.copy()
+    p[:, 2] = top + (p[:, 2] - top) * KIT
+    p *= TORSO
+    turned = legs(pose)
+    seat = bool(pose.get("seat"))
+    hang = smooth((HIP[1] + 0.12 - p[:, 2]) / 0.42)  # 0 on the hips, 1 on the leg
+    below = smooth((KNEE + 0.2 - p[:, 2]) / 0.4)
+    left = smooth(p[:, 0] / 0.8 + 0.5)
+    back = smooth((p[:, 1] + 0.1) / 0.45)  # what hangs behind stays there: it falls over the seat or trails
+    laid = np.zeros_like(p)
+    for side, share in (("L", left), ("R", 1 - left)):
+        thigh, shin = turned[side]
+        a, b = move(p, thigh), move(p, shin)
+        bend = float(smooth(np.array(pose[side][0] / 70)))
+        over = a * (1 - below * bend)[:, None] + b * (below * bend)[:, None]
+        if seat:
+            fall = p.copy()
+            fall[:, 1] += 0.12 * hang
+            if not skirt:
+                over = on_lap(p)
+            over = over * (1 - back)[:, None] + fall * back[:, None]
+        laid += share[:, None] * (p * (1 - hang)[:, None] + over * hang[:, None])
+    loose = hang > 0.15
+    for _ in range(3):
+        for side, x in (("L", HIP[0]), ("R", -HIP[0])):
+            thigh, shin = turned[side]
+            laid = push(laid, thigh, x, HIP[1] + 0.02, KNEE - 0.45, loose)
+            laid = push(laid, shin, x, KNEE + 0.45, GROUND, loose)
+    feet = np.array([(sx + dx, dy, GROUND) for sx in (HIP[0],) for dx in (-HALF, HALF) for dy in (-HALF, HALF)])
+    floor = GROUND + SEAT_DROP if seat else min(
+        move(feet * (1 if s == "L" else -1, 1, 1), about((0.0, 0.0, 0.0), np.eye(3)) @ turned[s][1])[:, 2].mean() for s in "LR")
+    low = laid[:, 2] < floor + 0.05
+    laid[low, 1] += (floor + 0.05 - laid[low, 2]) * 0.4 * np.sign(laid[low, 1])
+    laid[low, 2] = floor + 0.05
+    return laid / TORSO
+
+
+def refine(mesh, world: np.ndarray, piece: float) -> None:
+    """Cuts the long edges of what hangs over the legs; the UV map is cut with them."""
+    size = world[:3, :3] * TORSO[:, None]
+    bm = bmesh.new()
+    bm.from_mesh(mesh)
+    for _ in range(4):
+        long = []
+        for e in bm.edges:
+            a, b = (np.array(v.co) @ size.T for v in e.verts)
+            low = min((world[:3, :3] @ np.array(v.co) + world[:3, 3])[2] for v in e.verts) * TORSO[2]
+            if np.linalg.norm(a - b) > piece and low < HIP[1] - 0.1:
+                long.append(e)
+        if not long:
+            break
+        bmesh.ops.subdivide_edges(bm, edges=long, cuts=1)
+        bmesh.ops.triangulate(bm, faces=[f for f in bm.faces if len(f.verts) > 3])
+    bm.to_mesh(mesh)
+    bm.free()
+
+
+def main() -> None:
+    built, target, names = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3:] or list(CUTS)
+    target.mkdir(parents=True, exist_ok=True)
+    notes = {}
+    for name in names:
+        for cut, pose in CUTS[name].items():
+            bpy.ops.wm.read_factory_settings(use_empty=True)
+            bpy.ops.import_scene.fbx(filepath=str(built / f"{name}.fbx"))
+            triangles = 0
+            for obj in [o for o in bpy.data.objects if o.type == "MESH"]:
+                world = np.array(obj.matrix_world)
+                if obj.data.has_custom_normals:
+                    bpy.context.view_layer.objects.active = obj
+                    bpy.ops.mesh.customdata_custom_splitnormals_clear()
+                refine(obj.data, world, PIECE * (1 if name in WRAPS else 0.6))
+                co = np.empty(len(obj.data.vertices) * 3, np.float32)
+                obj.data.vertices.foreach_get("co", co)
+                laid = move(drape(move(co.reshape(-1, 3), world), pose, "Skirt" in name), np.linalg.inv(world))
+                obj.data.vertices.foreach_set("co", laid.astype(np.float32).ravel())
+                obj.data.update()
+                obj.data.shade_smooth()
+                obj.data.set_sharp_from_angle(angle=np.radians(50))
+                obj.data.materials.clear()
+                obj.name = obj.data.name = obj.name.replace(name, f"{name}_{cut}")
+                obj.data.calc_loop_triangles()
+                triangles += len(obj.data.loop_triangles)
+            bpy.ops.object.select_all(action="SELECT")
+            bpy.ops.export_scene.fbx(filepath=str(target / f"{name}_{cut}.fbx"), use_selection=True, object_types={"MESH"}, mesh_smooth_type="FACE", add_leaf_bones=False)
+            notes[f"{name}_{cut}"] = {"from": name, "triangles": triangles}
+    if not sys.argv[3:]:
+        bpy.ops.wm.read_factory_settings(use_empty=True)
+        for name in notes:
+            bpy.ops.import_scene.fbx(filepath=str(target / f"{name}.fbx"))
+        bpy.ops.object.select_all(action="SELECT")
+        bpy.ops.export_scene.fbx(filepath=str(target / "pack_town_cuts.fbx"), use_selection=True, object_types={"MESH"}, mesh_smooth_type="FACE",
+                                 bake_space_transform=True, add_leaf_bones=False, global_scale=STUDIO_SCALE)
+    (target / "cuts.json").write_text(json.dumps(notes, indent=1))
+    print(len(notes), "cuts,", sum(n["triangles"] for n in notes.values()), "triangles")
+
+
+if __name__ == "__main__":
+    main()

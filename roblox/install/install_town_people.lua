@@ -2809,7 +2809,7 @@ local props: { [string]: Prop } = {
 
 return props
 ]=] },
-	{ where = "shared", name = "LifeShow", known = { 876362711, 1269933524 }, awake = [=[
+	{ where = "shared", name = "LifeShow", known = { 929811643, 1269933524 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -2822,6 +2822,7 @@ return props
 -- Public API: start(shown): shown(model, visible) hides or shows somebody going indoors; inside(model) -> boolean;
 --   body(model) -> what the movement layer reads (CFrame, AssemblyLinearVelocity)?; pose(model, pose, drop, dt) -> drop
 --   (adds the act, the look and the greeting to Locomotion's pose); greet(model): one wave; freed(on): the keep is open;
+--   loose(model) -> boolean: wears a cut of their long cloth that fits bent legs (NpcOutfits, cuts);
 --   low(model) -> boolean: sitting, kneeling or on a rope with others, so it must stay posed as far as it can be seen.
 --   ReplicatedStorage attribute LifePaused (set on this client by tools/life/measure.lua): nothing moves, for measuring.
 
@@ -2846,7 +2847,8 @@ type Body = { model: Model, id: string, root: BasePart, lift: number, where: any
 	sideWant: number, fresh: boolean, near: boolean, rest: boolean, inside: boolean, rayAt: number, gait: number, ahead: number, go: Vector3, spot: CFrame, proxy: { CFrame: CFrame, AssemblyLinearVelocity: Vector3 } }
 
 type Acting = { act: string, w: number, look: number, wave: number, hushed: boolean, carry: string?, c: number, phase: number,
-	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number, sunk: number? }
+	nodAt: number, nodTo: Vector3?, upAt: number, up: number, rolled: number, sunk: number?,
+	gear: { Instance }?, cut: string?, loose: boolean? }
 type Key = { at: number, pose: { [string]: { number } }, flow: boolean? }
 
 local movers: { [string]: any } = {}
@@ -3224,6 +3226,37 @@ local function planted(model: Model, a: Acting, floor: number, hip: number, sett
 	return sunk
 end
 
+-- Stiff cloth cannot bend with the legs: who sits or works wears another cut of it (NpcOutfits, cuts). cut "" = the straight one.
+local function recut(model: Model, a: Acting, cut: string, ease: number)
+	if a.gear == nil or #a.gear > 0 and a.gear[1].Parent == nil then
+		local list = {}
+		for _, d in ipairs(model:GetChildren()) do
+			if d:GetAttribute("Cut") then table.insert(list, d) end
+		end
+		a.gear = list
+	end
+	local has = false
+	for _, d in ipairs(a.gear :: { Instance }) do
+		has = has or d:GetAttribute("Cut") == cut
+	end
+	a.loose = has and cut ~= "" and ease > 0
+	local want = if a.loose and ease > 0.35 then cut else ""
+	if a.cut == want then
+		return
+	end
+	a.cut = want
+	for _, d in ipairs(a.gear :: { Instance }) do
+		for _, part in ipairs(d:GetDescendants()) do
+			if part:IsA("BasePart") then part.Transparency = if d:GetAttribute("Cut") == want then 0 else 1 end
+		end
+	end
+end
+
+-- True while somebody wears a cut that fits bent legs: their steps are not held short then (Locomotion.skirt).
+function M.loose(model: Model): boolean
+	return acting[model] ~= nil and acting[model].loose == true
+end
+
 -- Lays the act, the look at the player and a greeting over Locomotion's pose. stride = where its walk is in its two steps, in radians.
 -- Returns the new root drop.
 function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: number?): number
@@ -3273,6 +3306,7 @@ function M.pose(model: Model, pose: any, drop: number?, dt: number, stride: numb
 		Fx.along(model, w.partner and modelOf[w.partner], a.rolled, stride or 0)
 	end
 	Fx.across(model)
+	recut(model, a, if act.sit then "Sit" elseif act.planted then "Work" else "", ease)
 	if ease > 0 then
 		local t = if act.hands then (workClock(act, if w and w.act == a.act then w else nil, WorldTime.serverNow())) elseif act.once then w and w.since or act.once elseif act.together or act.every then WorldTime.serverNow() else now + #model.Name * 1.7 -- on one rope they pull as one
 		lay(pose, act, ease, t, 1, a.up)
@@ -3385,7 +3419,7 @@ end
 
 return M
 ]=] },
-	{ where = "story", name = "NpcWorld", known = { 1110427338, 1768293076 }, awake = [=[
+	{ where = "story", name = "NpcWorld", known = { 1110427338, 1794191899 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3409,7 +3443,7 @@ export type Spawn = {
 	creature: string?,      -- a creature body (CreatureVisuals) worn instead of the outfit, once the place has it
 	creatureGreeting: string?, -- the greeting node when it wears its creature body (a scene the stand-in would not show)
 	race: string?,          -- RaceData id, when the lore people is not a playable people
-	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair, beard, wears: FaceItems ids); NpcOutfits.people wins for named people
+	look: { [string]: any }?, -- RaceBodies look fields (skin, body, hideHair, beard, wears: FaceItems ids; size: { height, width, depth, head } against their people's, for a child or a stout cook); NpcOutfits.people wins for named people
 	barks: string?,         -- Barks.places key
 	onlyWhen: { [string]: any }?, -- Condition: shown to (and talkable by) players for whom it holds
 	faction: string?,       -- Factions id, shown in the journal
@@ -3620,9 +3654,9 @@ local extras: { Extra } = {
 	{ id = "hh_oldman", name = "Old villager", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "villager_c", barks = "hearthholm",
 		look = { face = "Gentle", skin = 2, brow = 5, hair = "LowTied", hairDye = 12, beard = "Full", beardDye = 12 } },
 	{ id = "hh_child_1", name = "Child", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "child", barks = "hearthholm",
-		look = { face = "Bright", skin = 4, brow = 1, hair = "Tousled", hairDye = 3 } },
+		look = { size = { 0.7, 0.74, 0.76, 0.9 }, face = "Bright", skin = 4, brow = 1, hair = "Tousled", hairDye = 3 } },
 	{ id = "hh_child_2", name = "Child", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "child", barks = "hearthholm",
-		look = { face = "Bright", skin = 1, brow = 3, hair = "TwinBraids", hairDye = 8 } },
+		look = { size = { 0.64, 0.7, 0.72, 0.88 }, face = "Bright", skin = 1, brow = 3, hair = "TwinBraids", hairDye = 8 } },
 	{ id = "hh_carrier", name = "Carrier", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", onlyWhen = FREED, offset = { 0, 0, 0 }, outfit = "labourer", barks = "hearthholm",
 		look = { face = "Steady", skin = 6, brow = 2, hair = "Crew", hairDye = 2 } },
 	{ id = "hh_waller", name = "Waller", role = "Hearthholm", place = "hearthholm.green", needs = "hearthholm.graveyard", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "hearthholm",
@@ -3684,9 +3718,9 @@ local extras: { Extra } = {
 	{ id = "br_buyer", name = "Householder", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "villager", barks = "brewham",
 		look = { body = "Female", face = "Sly", skin = 5, brow = 2, hair = "CrownBraid", hairDye = 2 } },
 	{ id = "br_child_1", name = "Child", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "child", barks = "brewham",
-		look = { face = "Bright", skin = 2, brow = 1, hair = "Tousled", hairDye = 6 } },
+		look = { size = { 0.7, 0.74, 0.76, 0.9 }, face = "Bright", skin = 2, brow = 1, hair = "Tousled", hairDye = 6 } },
 	{ id = "br_child_2", name = "Child", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "child", barks = "brewham",
-		look = { face = "Bright", skin = 5, brow = 1, hair = "TwinBraids", hairDye = 2 } },
+		look = { size = { 0.64, 0.7, 0.72, 0.88 }, face = "Bright", skin = 5, brow = 1, hair = "TwinBraids", hairDye = 2 } },
 	{ id = "ve_picker_1", name = "Vine worker", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "labourer", barks = "vessina",
 		look = { body = "Female", face = "Bright", skin = 4, brow = 1, hair = "Pixie", hairDye = 2 } },
 	{ id = "ve_picker_2", name = "Vine worker", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "labourer", race = "Orc", barks = "vessina",
@@ -3712,9 +3746,9 @@ local extras: { Extra } = {
 	{ id = "se_caller", name = "Old sailor", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/pier_end", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "sirens_end",
 		look = { body = "Female", face = "Stern", skin = 4, brow = 5, hair = "LowBun", hairDye = 12 } },
 	{ id = "se_child_1", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/play_1", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
-		look = { face = "Bright", skin = 6, brow = 1, hair = "Crew", hairDye = 2 } },
+		look = { size = { 0.7, 0.74, 0.76, 0.9 }, face = "Bright", skin = 6, brow = 1, hair = "Crew", hairDye = 2 } },
 	{ id = "se_child_2", name = "Child", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/play_2", offset = { 0, 0, 0 }, outfit = "child", barks = "sirens_end",
-		look = { face = "Bright", skin = 3, brow = 1, hair = "TwinBraids", hairDye = 8 } },
+		look = { size = { 0.64, 0.7, 0.72, 0.88 }, face = "Bright", skin = 3, brow = 1, hair = "TwinBraids", hairDye = 8 } },
 	{ id = "se_bearer_1", name = "Fish carrier", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/fish_unload", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
 		look = { face = "Weary", skin = 6, brow = 5, hair = "Crew", hairDye = 12, beard = "Boxed", beardDye = 12 } },
 	{ id = "se_bearer_2", name = "Fish carrier", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", offset = { 0, 0, 0 }, outfit = "wharf", barks = "sirens_end",
@@ -3724,35 +3758,35 @@ local extras: { Extra } = {
 	{ id = "se_docker_2", name = "Docker", role = "Siren's End", place = "sirens_end.quay", needs = "sirens_end.quay", rest = "sirens_end/barrel_stack_2", offset = { 0, 0, 0 }, outfit = "labourer", race = "Vanir", barks = "sirens_end",
 		look = { face = "Keen", skin = 2, brow = 2, hair = "LowTied", hairDye = 5 } },
 	-- The fishing bay below the golden road: one family, an orange net float on a neck cord is their mark. Nobody of a quest.
-	{ id = "bay_woman", name = "Fisher", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/rack_1", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "fishing_bay",
+	{ id = "bay_woman", name = "Fisher", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/rack_1", offset = { 0, 0, 0 }, outfit = "wayfarer", barks = "fishing_bay",
 		look = { body = "Female", face = "Keen", skin = 6, brow = 1, hair = "CornrowTails", hairDye = 2 } },
 	{ id = "bay_fisher", name = "Fisher", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/boat_2_side", offset = { 0, 0, 0 }, outfit = "wharf", barks = "fishing_bay",
 		look = { face = "Steady", skin = 5, brow = 1, hair = "ShortLocs", hairDye = 2, beard = "Full", beardDye = 2 } },
 	{ id = "bay_youth", name = "Fisher's child", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/shore_look", offset = { 0, 0, 0 }, outfit = "villager", barks = "fishing_bay",
-		look = { face = "Hooded", skin = 5, brow = 2, hair = "CurlyCrop", hairDye = 3 } },
-	{ id = "bay_orc", name = "Fisher", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/boat_tarring", offset = { 0, 0, 0 }, outfit = "labourer", race = "Orc", barks = "fishing_bay",
+		look = { size = { 0.92, 0.92, 0.92, 0.96 }, face = "Hooded", skin = 5, brow = 2, hair = "CurlyCrop", hairDye = 3 } },
+	{ id = "bay_orc", name = "Fisher", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/boat_tarring", offset = { 0, 0, 0 }, outfit = "brannock", race = "Orc", barks = "fishing_bay",
 		look = { face = "Gentle", hair = "NapeTail", hairDye = 2, beard = "Stubble", beardDye = 2 } },
 	{ id = "bay_mender", name = "Net mender", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/net_mender", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "fishing_bay",
 		look = { body = "Female", face = "Gentle", skin = 2, brow = 4, hair = "SingleBraid", hairDye = 6 } },
 	{ id = "bay_elder", name = "Elder", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/door_3", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "fishing_bay",
 		look = { body = "Female", face = "Weary", skin = 6, brow = 5, hair = "BeadedElder", hairDye = 12 } },
 	{ id = "bay_child_1", name = "Child", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/crab_1", offset = { 0, 0, 0 }, outfit = "child", barks = "fishing_bay",
-		look = { face = "Bright", skin = 5, brow = 4, hair = "AfroPuffs", hairDye = 6 } },
+		look = { size = { 0.66, 0.72, 0.74, 0.88 }, face = "Bright", skin = 5, brow = 4, hair = "AfroPuffs", hairDye = 6 } },
 	{ id = "bay_child_2", name = "Child", role = "The fishing bay", place = "fishing_bay.beach", needs = "fishing_bay.beach", rest = "fishing_bay/crab_2", offset = { 0, 0, 0 }, outfit = "child", race = "Orc", barks = "fishing_bay",
-		look = { face = "Bright", hair = "Tousled", hairDye = 2 } },
+		look = { size = { 0.62, 0.74, 0.76, 0.88 }, face = "Bright", hair = "Tousled", hairDye = 2 } },
 	-- The logging crew on the river west of Astorre: the pine in a ring burnt into every log is also on their neck cords. Nobody of a quest.
-	{ id = "ti_sawyer_1", name = "Sawyer", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/saw_1", offset = { 0, 0, 0 }, outfit = "labourer", race = "Aesir", barks = "timber_river",
+	{ id = "ti_sawyer_1", name = "Sawyer", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/saw_1", offset = { 0, 0, 0 }, outfit = "brannock", race = "Aesir", barks = "timber_river",
 		look = { face = "Steady", skin = 2, brow = 2, hair = "LowTied", hairDye = 5, beard = "Full", beardDye = 5 } },
-	{ id = "ti_sawyer_2", name = "Sawyer", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/saw_2", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "timber_river",
-		look = { body = "Female", face = "Keen", skin = 6, brow = 1, hair = "CurlyTail", hairDye = 2 } },
-	{ id = "ti_barker", name = "Barker", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/peel", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "timber_river",
+	{ id = "ti_sawyer_2", name = "Sawyer", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/saw_2", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "timber_river",
+		look = { size = { 1, 1.1, 1.1, 1 }, body = "Female", face = "Keen", skin = 6, brow = 1, hair = "CurlyTail", hairDye = 2 } },
+	{ id = "ti_barker", name = "Barker", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/peel", offset = { 0, 0, 0 }, outfit = "brannock", race = "Dwarf", barks = "timber_river",
 		look = { face = "Weary", brow = 4, hair = "LowTied", hairDye = 8, beard = "Wild", beardDye = 8 } },
 	{ id = "ti_roller", name = "Log roller", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/roll_from", offset = { 0, 0, 0 }, outfit = "villager_c", race = "Orc", barks = "timber_river",
 		look = { body = "Female", face = "Keen", hair = "SweptUndercut", hairDye = 2 } },
 	{ id = "ti_raftsman", name = "Raftsman", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/landing", offset = { 0, 0, 0 }, outfit = "wharf", race = "WoodElf", barks = "timber_river",
 		look = { face = "Bright", hair = "NapeTail", hairDye = 6 } },
-	{ id = "ti_cook", name = "Camp cook", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/cook_fire", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "timber_river",
-		look = { face = "Gentle", skin = 4, brow = 2, hair = "Balding", hairDye = 12, beard = "Walrus", beardDye = 12 } },
+	{ id = "ti_cook", name = "Camp cook", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/cook_fire", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "timber_river",
+		look = { size = { 1, 1.16, 1.24, 1.02 }, face = "Gentle", skin = 4, brow = 2, hair = "Balding", hairDye = 12, beard = "Walrus", beardDye = 12 } },
 	{ id = "ti_forewoman", name = "Forewoman", role = "The timber river", place = "timber_river.camp", needs = "timber_river.camp", rest = "timber_river/mark", offset = { 0, 0, 0 }, outfit = "villager", barks = "timber_river",
 		look = { body = "Female", face = "Weary", skin = 4, brow = 5, hair = "SingleBraid", hairDye = 12 } },
 	{ id = "br_drinker", name = "Drinker", role = "Brewham", place = "brewham.barley_mow", offset = { -5, 0, 2 }, outfit = "villager_b", barks = "brewham" },
@@ -3762,22 +3796,22 @@ local extras: { Extra } = {
 	-- The coin road, in the walkable city: whoever trades there wears the Guild's band. Nobody of a quest.
 	{ id = "au_bookmaker", name = "Bookmaker", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_bets", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "guild", race = "Dwarf", barks = "auramvale",
 		look = { face = "Sly", skin = 1, brow = 5, hair = "LowTied", hairDye = 6, beard = "Handlebar", beardDye = 6 } },
-	{ id = "au_baker", name = "Baker", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_baker", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "auramvale",
-		look = { body = "Female", face = "Bright", skin = 5, brow = 1, hair = "LowBun", hairDye = 2 } },
+	{ id = "au_baker", name = "Baker", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_baker", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "auramvale",
+		look = { size = { 1, 1.1, 1.1, 1 }, body = "Female", face = "Bright", skin = 5, brow = 1, hair = "LowBun", hairDye = 2 } },
 	{ id = "au_mapmaker", name = "Mapmaker", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_mapmaker", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "scholar", race = "HighElf", barks = "auramvale",
 		look = { face = "Gentle", skin = 6, brow = 2, hair = "LowTied", hairDye = 10, wears = { "Loupe" } } },
-	{ id = "au_sweeper", name = "Sweeper", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/sweep", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "labourer", race = "Orc", barks = "auramvale",
+	{ id = "au_sweeper", name = "Sweeper", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/sweep", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "brannock", race = "Orc", barks = "auramvale",
 		look = { face = "Gentle", skin = 1, hair = "NapeTail", hairDye = 10 } },
-	{ id = "au_cask_1", name = "Carrier", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_jars_south", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "labourer", barks = "auramvale",
-		look = { body = "Female", face = "Steady", skin = 2, brow = 5, hair = "SingleBraid", hairDye = 6 } },
-	{ id = "au_cask_2", name = "Carrier", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_copper_south", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "labourer", barks = "auramvale",
-		look = { face = "Keen", skin = 6, brow = 1, hair = "ShortLocs", hairDye = 2, beard = "Circle", beardDye = 2 } },
+	{ id = "au_cask_1", name = "Carrier", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_jars_south", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "brannock", barks = "auramvale",
+		look = { size = { 1, 1.12, 1.1, 1 }, body = "Female", face = "Steady", skin = 2, brow = 5, hair = "SingleBraid", hairDye = 6 } },
+	{ id = "au_cask_2", name = "Carrier", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/door_copper_south", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "brannock", barks = "auramvale",
+		look = { size = { 1, 1.08, 1.08, 1 }, face = "Keen", skin = 6, brow = 1, hair = "ShortLocs", hairDye = 2, beard = "Circle", beardDye = 2 } },
 	{ id = "au_trader", name = "Trader", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/bazaar_back", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "villager_c", race = "WoodElf", barks = "auramvale",
 		look = { face = "Hooded", skin = 5, hair = "Pixie", hairDye = 11 } },
 	{ id = "au_watch_1", name = "City watch", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/road_west", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "guild", barks = "auramvale",
 		look = { body = "Female", face = "Steady", skin = 2, brow = 4, hair = "SingleBraid", hairDye = 8 } },
 	{ id = "au_watch_2", name = "City watch", role = "Auramvale", place = "auramvale.coin_road", needs = "auramvale.coin_road", rest = "auramvale/fountain", city = "Auramvale", offset = { 0, 0, 0 }, outfit = "guild", barks = "auramvale",
-		look = { face = "Gentle", skin = 5, brow = 1, hair = "Crew", hairDye = 2, beard = "Boxed", beardDye = 2 } },
+		look = { size = { 1, 1.14, 1.14, 1.02 }, face = "Gentle", skin = 5, brow = 1, hair = "Crew", hairDye = 2, beard = "Boxed", beardDye = 2 } },
 	{ id = "au_watch", name = "Guild watch", role = "Auramvale", place = "auramvale.guildhall", offset = { -6, 0, 5 }, outfit = "hired_blade", barks = "auramvale" },
 	-- Sedgecombe: they stand together and talk, fall silent while a player is near, and carry on afterwards. No lines of their own.
 	{ id = "sc_villager", name = "Villager", role = "Sedgecombe", place = "sedgecombe.green", offset = { 6, 0, 2 }, face = -117, outfit = "villager", act = "talk", hush = true,
@@ -3789,25 +3823,25 @@ local extras: { Extra } = {
 	-- The south square of Astorre, in the walkable city: two crowns and one market. Nobody of a quest; nobody hints at what lies below.
 	{ id = "as_weigher", name = "Weigher", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/scales_weigher", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "astorre",
 		look = { body = "Female", face = "Keen", skin = 5, brow = 5, hair = "Chignon", hairDye = 12 } },
-	{ id = "as_fitter", name = "Armour fitter", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/fitter", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "astorre",
+	{ id = "as_fitter", name = "Armour fitter", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/fitter", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "brannock", race = "Dwarf", barks = "astorre",
 		look = { body = "Female", face = "Bright", skin = 2, brow = 4, hair = "BubbleTail", hairDye = 6 } },
 	{ id = "as_aesir", name = "Customer", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/aesir_fit", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "aesir_trader", race = "Aesir", barks = "astorre",
 		look = { face = "Steady", skin = 1, brow = 3, hair = "SingleBraid", hairDye = 9, beard = "Full", beardDye = 9 } },
 	{ id = "as_liftman", name = "Lift ticket seller", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/lift_desk", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager", barks = "astorre",
-		look = { face = "Gentle", skin = 2, brow = 1, hair = "SidePart", hairDye = 3, beard = "Walrus", beardDye = 3 } },
-	{ id = "as_washer", name = "Street washer", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/wash_1", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager_b", race = "Tiefling", barks = "astorre",
+		look = { size = { 1, 0.94, 0.94, 0.99 }, face = "Gentle", skin = 2, brow = 1, hair = "SidePart", hairDye = 3, beard = "Walrus", beardDye = 3 } },
+	{ id = "as_washer", name = "Street washer", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/wash_1", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "innkeeper", race = "Tiefling", barks = "astorre",
 		look = { body = "Female", face = "Sly", skin = 1, brow = 1, hair = "Topknot", hairDye = 2 } },
 	{ id = "as_bellringer", name = "Bell-ringer", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/bell_porch", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "waystation", barks = "astorre",
-		look = { face = "Gentle", skin = 6, brow = 5, hair = "Buzz", hairDye = 11, beard = "Full", beardDye = 11 } },
-	{ id = "as_clothseller", name = "Cloth seller", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/keeper_cloth", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager_b", race = "HighElf", barks = "astorre",
+		look = { size = { 1, 1.1, 1.12, 1.02 }, face = "Gentle", skin = 6, brow = 5, hair = "Buzz", hairDye = 11, beard = "Full", beardDye = 11 } },
+	{ id = "as_clothseller", name = "Cloth seller", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/keeper_cloth", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "innkeeper", race = "HighElf", barks = "astorre",
 		look = { body = "Female", face = "Proud", skin = 6, brow = 1, hair = "SingleBraid", hairDye = 12 } },
 	{ id = "as_buyer", name = "Customer", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/stall_bread", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager", barks = "astorre",
 		look = { body = "Female", face = "Bright", skin = 3, brow = 2, hair = "LowTied", hairDye = 4 } },
-	{ id = "as_warden", name = "Warden of the square", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/warden_post", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "labourer", race = "Dwarf", barks = "astorre",
+	{ id = "as_warden", name = "Warden of the square", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/warden_post", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "brannock", race = "Dwarf", barks = "astorre",
 		look = { face = "Stern", skin = 3, brow = 5, hair = "LowTied", hairDye = 10, beard = "OnePlait", beardDye = 10 } },
-	{ id = "as_market", name = "Market woman", role = "Astorre", place = "astorre.lower_square", offset = { 7, 0, 3 }, outfit = "villager_b", barks = "astorre",
+	{ id = "as_market", name = "Market woman", role = "Astorre", place = "astorre.lower_square", offset = { 7, 0, 3 }, outfit = "innkeeper", barks = "astorre",
 		look = { face = "Proud", skin = 3, brow = 2, hair = "SlickBack", hairDye = 2 } },
-	{ id = "as_terrace", name = "Householder", role = "Astorre, the terraces", place = "astorre.lower_square", offset = { -7, 0, 5 }, outfit = "labourer", race = "Dwarf", barks = "astorre",
+	{ id = "as_terrace", name = "Householder", role = "Astorre, the terraces", place = "astorre.lower_square", offset = { -7, 0, 5 }, outfit = "brannock", race = "Dwarf", barks = "astorre",
 		look = { face = "Stern", skin = 2, brow = 3, hair = "SlickBack", hairDye = 2, beard = "OnePlait", beardDye = 2 } },
 	{ id = "as_student", name = "Student", role = "Astorre", place = "astorre.library", offset = { 6, 0, 3 }, outfit = "scholar", race = "Tiefling", barks = "astorre",
 		look = { face = "Keen", skin = 1, brow = 1, hair = "Tousled", hairDye = 2 } },
@@ -3840,7 +3874,7 @@ local objects: { Object } = {
 		toast = "Marta knows her own name. You walk her to the door.",
 		when = { stageIs = { quest = "sealed_keep", stage = "household" }, marked = "hearthholm.crypt_door" } },
 	{ id = "survivor_2", name = "A boy", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { 0, 0, 6 },
-		rig = { outfit = "child" }, effects = { { setFlag = "household_2" } }, once = true,
+		rig = { outfit = "child", look = { size = { 0.7, 0.74, 0.76, 0.9 } } }, effects = { { setFlag = "household_2" } }, once = true,
 		toast = "He asks for his mother. That is a good sign. You walk him to the door.",
 		when = { stageIs = { quest = "sealed_keep", stage = "household" }, marked = "hearthholm.crypt_door" } },
 	{ id = "survivor_3", name = "A wounded guard", prompt = "Lead out", quest = "sealed_keep", place = "hearthholm.keep", offset = { 6.5, 0, -2 },
@@ -3853,7 +3887,7 @@ local objects: { Object } = {
 		toast = "Marta knows her own name. You send her across the green to Joe.",
 		when = { stageIs = { quest = "sealed_keep", stage = "household" }, flag = "side_door_open", notMarked = "hearthholm.crypt_door" } },
 	{ id = "survivor_2_out", name = "A boy", prompt = "Lead away", quest = "sealed_keep", place = "hearthholm.keep_side_door", offset = { 0, 0, 5 },
-		rig = { outfit = "child" }, effects = { { setFlag = "household_2" } }, once = true,
+		rig = { outfit = "child", look = { size = { 0.7, 0.74, 0.76, 0.9 } } }, effects = { { setFlag = "household_2" } }, once = true,
 		toast = "He asks for his mother. That is a good sign. You send him across the green to Joe.",
 		when = { stageIs = { quest = "sealed_keep", stage = "household" }, flag = "side_door_open", notMarked = "hearthholm.crypt_door" } },
 	{ id = "survivor_3_out", name = "A wounded guard", prompt = "Lead away", quest = "sealed_keep", place = "hearthholm.keep_side_door", offset = { 4, 0, 4 },
@@ -3899,7 +3933,1209 @@ local scenery: { { id: string, goneWhen: { [string]: any } } } = {
 
 return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }
 ]=] },
-	{ where = "client", name = "LoreClient", known = { 205304292, 400734309 }, awake = [=[
+	{ where = "server", name = "NpcService", known = { 467487847, 875465894 }, awake = [=[
+]=], asleep = [=[
+]=],
+		text = [=[
+--!strict
+-- Purpose: puts the lore NPCs, townsfolk, quest objects and quest fights into the world. NPCs stand on their
+--   people's body (RaceBodies) and are dressed like players (ArmorVisuals: drawn underarmour, armour, cloth).
+--   Also runs the scene and foe checks, and the F2 admin hook ServerStorage.LoreAdmin.
+-- Dependencies: LoreRegistry, LoreConditions, LoreCore, LoreConfig; RaceBodies, ArmorVisuals, EquipmentData;
+--   QuestService, DialogueService; CombatServer's ServerStorage.SpawnDummy (quest foes); Workspace.ElysiumMap.Locations.
+-- Public API: start(), spawnAt(id, position) -> Model? (admin), placePosition(placeId) -> Vector3?, activeFoes().
+--   Tags: LoreNpc (attributes SpawnId, NpcName, NpcRole, Barks, Talks), LoreObject (ObjectId), LoreFoe (FoeId; WalksIn when it comes from afar).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local CollectionService = game:GetService("CollectionService")
+local RunService = game:GetService("RunService")
+
+local Lore = game:GetService("ServerStorage"):WaitForChild("Lore")
+local Config = require(Lore:WaitForChild("LoreConfig")) :: any
+local Conditions = require(Lore:WaitForChild("LoreConditions")) :: any
+local Core = require(Lore:WaitForChild("LoreCore")) :: any
+local RaceBodies = require(ReplicatedStorage:WaitForChild("RaceBodies")) :: any
+local ArmorVisuals = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: any
+local ItemModels = require(ReplicatedStorage:WaitForChild("ItemModels")) :: any
+local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
+local BodyCloth = require(ReplicatedStorage:WaitForChild("BodyCloth")) :: any
+local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
+local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
+local Life = require(ServerScriptService:WaitForChild("LifeService")) :: any
+local Hair = require(Lore:WaitForChild("NpcHair")) :: any
+local HairData = require(ReplicatedStorage:WaitForChild("HairData")) :: any
+
+local N = {}
+local CFG = Config.Npc
+local WCFG = Config.World
+
+local reg: any = nil
+local folder: Folder
+local placeCache: { [string]: Vector3 } = {}
+local exactPlace: { [string]: boolean } = {} -- places the map marks itself, by place id
+local posts: { [string]: CFrame } = {}
+local built: { [string]: Model | BasePart } = {}
+
+local groundParams = RaycastParams.new()
+groundParams.FilterType = Enum.RaycastFilterType.Exclude
+
+---------------------------------------------------------------------------------------------------------------------
+-- Where things stand
+---------------------------------------------------------------------------------------------------------------------
+local function groundAt(pos: Vector3, exact: boolean?, rayUp: number?): Vector3
+	local ignore: { Instance } = { folder }
+	for _, p in ipairs(Players:GetPlayers()) do
+		if p.Character then
+			table.insert(ignore, p.Character)
+		end
+	end
+	groundParams.FilterDescendantsInstances = ignore
+	local hit = workspace:Raycast(pos + Vector3.new(0, rayUp or (exact and CFG.ExactRayUp) or CFG.GroundRayUp, 0), Vector3.new(0, -CFG.GroundRayDown, 0), groundParams)
+	return hit and hit.Position or pos
+end
+
+local function anchorPosition(name: string): Vector3?
+	local map = workspace:FindFirstChild("ElysiumMap")
+	local loc = map and map:FindFirstChild("Locations")
+	local m = loc and loc:FindFirstChild(name)
+	if not m then
+		return nil
+	end
+	if m:IsA("BasePart") then
+		return m.Position
+	end
+	if m:IsA("Model") then
+		return m:GetPivot().Position
+	end
+	return nil
+end
+
+-- Is the village still the one with the hill over its marker (Config.Npc.Interim)?
+local function oldVillage(): boolean
+	local map = workspace:FindFirstChild("ElysiumMap")
+	local villages = map and map:FindFirstChild("RemakeVillages")
+	local village = villages and villages:FindFirstChild(CFG.Interim.Village)
+	return village ~= nil and village:FindFirstChild(CFG.Interim.Part) ~= nil
+end
+
+-- Which places the map marks itself: conditions `marked` / `notMarked` read it.
+local function readMarks()
+	local new = false
+	for id in pairs(reg.places) do
+		if not reg.marked[id] and anchorPosition(id) then
+			reg.marked[id], new = true, true
+		end
+	end
+	if new then
+		for _, player in ipairs(Players:GetPlayers()) do
+			Quests.push(player) -- what they see may change over with it
+		end
+	end
+end
+
+-- A place's position, cached once found: the marker named like the place id itself ("hearthholm.crypt") when the map
+-- has one, else a town marker + offset. nil while the map has neither.
+function N.placePosition(placeId: string): Vector3?
+	if placeCache[placeId] then
+		return placeCache[placeId]
+	end
+	local place = reg.places[placeId]
+	if not place then
+		return nil
+	end
+	local spot = anchorPosition(placeId)
+	if spot then
+		placeCache[placeId], exactPlace[placeId] = spot, true
+		return spot
+	end
+	local spare = oldVillage() and CFG.Interim.Places[placeId]
+	if spare then
+		local pos = Vector3.new(spare[1], spare[2], spare[3])
+		placeCache[placeId], exactPlace[placeId] = pos, true
+		return pos
+	end
+	for _, name in ipairs(place.anchors) do
+		local p = anchorPosition(name)
+		if p then
+			local o = place.offset
+			local pos = p + Vector3.new(o[1], o[2], o[3])
+			placeCache[placeId] = pos
+			return pos
+		end
+	end
+	return nil
+end
+
+-- A post stands an NPC on the bottom face of its part, facing the part's front. NpcId may be the spawn id ("smith")
+-- or one word of the NPC's name ("brannock"), any case: the map names people, the data names roles.
+local function addPost(part: Instance)
+	local id = part:GetAttribute("NpcId")
+	if type(id) == "string" and part:IsA("BasePart") then
+		posts[string.lower(id)] = part.CFrame * CFrame.new(0, -part.Size.Y / 2, 0)
+	end
+end
+
+local function readPosts()
+	for _, part in ipairs(CollectionService:GetTagged(CFG.PostTag)) do
+		addPost(part)
+	end
+end
+
+local function postFor(id: string): CFrame?
+	local s = reg and reg.spawns[id]
+	if s and s.post == false then
+		return nil
+	end
+	local direct = posts[string.lower(id)]
+	if direct then
+		return direct
+	end
+	for word in string.gmatch(string.lower(s and s.name or ""), "%a+") do
+		if posts[word] then
+			return posts[word]
+		end
+	end
+	return nil
+end
+
+-- The CFrame an entry stands at: its NpcPost if the map has one, else place + offset on the ground.
+local function standAt(id: string, placeId: string, offset: { number }, yaw: number?): CFrame?
+	local post = postFor(id)
+	if post then
+		local nudge = oldVillage() and CFG.Interim.Nudge[id]
+		local at = post.Position + (if nudge then Vector3.new(nudge[1], nudge[2], nudge[3]) else Vector3.zero)
+		return post.Rotation + groundAt(at, true, CFG.PostRayUp)
+	end
+	local base = N.placePosition(placeId)
+	if not base then
+		return nil
+	end
+	local pos = groundAt(base + Vector3.new(offset[1], 0, offset[3]), exactPlace[placeId])
+	return CFrame.new(pos + Vector3.new(0, offset[2], 0)) * CFrame.Angles(0, math.rad(yaw or 0), 0)
+end
+
+-- Where townsfolk stand while daily life is switched off.
+local function restAt(name: string): CFrame?
+	local cf = Life.spot(name)
+	return cf and cf.Rotation + groundAt(cf.Position, true) or nil
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Building a dressed rig
+---------------------------------------------------------------------------------------------------------------------
+local DRAWN_LEG = 6.5 -- a leg of the figure long cloth is drawn for, in heights of its lower torso (models/items/mannequin.py)
+local HEM_AIR = 0.12 -- how far a hem stays above the ground, in the same measure
+
+local function hashOf(s: string): number
+	local h = 7
+	for i = 1, #s do
+		h = (h * 31 + string.byte(s, i)) % 2147483647
+	end
+	return h
+end
+
+local function equipmentFor(outfitId: string): any
+	local eq = EquipmentData.newEquipment()
+	for slotId in pairs(eq) do
+		if slotId ~= "Ring1" then
+			eq[slotId] = false
+		end
+	end
+	local outfit = reg.outfits[outfitId] or {}
+	for slot, itemId in pairs(outfit) do
+		local def = EquipmentData.Items[itemId]
+		if def and eq[slot] ~= nil then
+			eq[slot] = { id = itemId }
+		elseif not def then
+			warn(string.format("NpcService: outfit %s names %s, which is not in EquipmentData (slot left empty)", outfitId, itemId))
+		end
+	end
+	return eq
+end
+
+-- Dresses a body like a player, without the Ringbearer's ring: only players wear one, and ArmorVisuals always adds it.
+local function dress(rig: Model, eq: any, look: any)
+	ArmorVisuals.apply(rig, eq, look)
+	local worn = rig:FindFirstChild(ArmorVisuals.CFG.ModelName)
+	for _, name in ipairs({ "Ring1", "Ring1Gem" }) do
+		local p = worn and worn:FindFirstChild(name)
+		if p then
+			p:Destroy()
+		end
+	end
+end
+
+local function quiet(hum: Humanoid)
+	hum.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+	hum.HealthDisplayType = Enum.HumanoidHealthDisplayType.AlwaysOff
+	hum.BreakJointsOnDeath = false
+	pcall(function()
+		(hum :: any).EvaluateStateMachine = false
+	end)
+end
+
+-- The hair of an NPC: its own look.hair (a HairData style, false = bald), else one from its people's pool by its id.
+local function hairStyleFor(id: string, race: string, look: any): string
+	local named = look and look.hair
+	if type(named) == "string" and HairData.isStyle(named) then
+		return named
+	end
+	local pool = Hair.pools[race] or Hair.pools.default
+	if named == false or #pool == 0 then
+		return HairData.BALD
+	end
+	return pool[hashOf(id .. ":hair") % #pool + 1]
+end
+
+-- An NPC owns every face item its data names (players earn theirs).
+local function npcLook(race: string, look: any): any
+	local raw = table.clone(look or {})
+	raw.earned = raw.wears
+	return RaceBodies.cleanLook(race, raw, true)
+end
+
+-- Puts every limb where its joints hold it. Outside the world no joint moves a limb, so a tall or short body still has
+-- its feet at an average person's height: what is fastened there would slip as soon as the body enters the world.
+local function assemble(rig: Model)
+	local joints: { [BasePart]: { { part: BasePart, rel: CFrame } } } = {}
+	local function join(a: Instance?, b: Instance?, rel: CFrame)
+		if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+			joints[a] = joints[a] or {}
+			table.insert(joints[a], { part = b, rel = rel })
+			joints[b] = joints[b] or {}
+			table.insert(joints[b], { part = a, rel = rel:Inverse() })
+		end
+	end
+	for _, d in ipairs(rig:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			join(d.Part0, d.Part1, d.C0 * d.C1:Inverse())
+		elseif d:IsA("AnimationConstraint") and d.Attachment0 and d.Attachment1 then
+			join(d.Attachment0.Parent, d.Attachment1.Parent, d.Attachment0.CFrame * d.Attachment1.CFrame:Inverse())
+		end
+	end
+	local root = rig:FindFirstChild("HumanoidRootPart")
+	local open: { BasePart } = if root and root:IsA("BasePart") then { root } else {}
+	local done: { [BasePart]: boolean } = {}
+	for _, first in ipairs(open) do
+		done[first] = true
+	end
+	while #open > 0 do
+		local part = table.remove(open) :: BasePart
+		for _, j in ipairs(joints[part] or {}) do
+			if not done[j.part] then
+				done[j.part] = true
+				j.part.CFrame = part.CFrame * j.rel
+				table.insert(open, j.part)
+			end
+		end
+	end
+end
+
+local function rigFrom(desc: HumanoidDescription): (boolean, any)
+	local ok, rig = pcall(function()
+		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
+	end)
+	if not ok then
+		ok, rig = pcall(function()
+			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
+		end)
+	end
+	if ok and rig then
+		assemble(rig)
+	end
+	return ok and rig ~= nil, rig
+end
+
+-- A long skirt hangs on a Weld the client may turn (Locomotion.skirt), and its wearer takes shorter steps.
+local function loosenSkirt(rig: Model, model: Model, part: BasePart)
+	model.Name = "NpcSkirt"
+	for _, mesh in ipairs(model:GetChildren()) do
+		if mesh:IsA("BasePart") then
+			local rest = part.CFrame:ToObjectSpace(mesh.CFrame)
+			for _, fixed in ipairs(mesh:GetChildren()) do
+				if fixed:IsA("JointInstance") or fixed:IsA("WeldConstraint") then
+					fixed:Destroy()
+				end
+			end
+			local weld = Instance.new("Weld")
+			weld.Name, weld.Part0, weld.Part1, weld.C0 = "SkirtWeld", part, mesh, rest
+			weld:SetAttribute("Rest", rest)
+			weld.Parent = mesh
+		end
+	end
+	rig:SetAttribute("LongSkirt", true)
+end
+
+-- Skirts and aprons are drawn for a figure with longer legs than a character has: shortened from the top, so the hem
+-- keeps its place on the leg and never sinks into the ground.
+local function hem(rig: Model, model: Model, part: BasePart)
+	local foot = rig:FindFirstChild("LeftFoot") :: BasePart?
+	if part.Name ~= "LowerTorso" or not foot then
+		return
+	end
+	local function height(p: BasePart): number
+		return part.CFrame:PointToObjectSpace(p.Position).Y
+	end
+	local ground = height(foot) - foot.Size.Y / 2
+	local share = math.min((-part.Size.Y / 2 - ground) / (part.Size.Y * DRAWN_LEG), 1)
+	for _, mesh in ipairs(model:GetChildren()) do
+		if mesh:IsA("BasePart") then
+			local top = height(mesh) + mesh.Size.Y / 2
+			local long = math.min(mesh.Size.Y * share, top - ground - part.Size.Y * HEM_AIR)
+			mesh.CFrame += part.CFrame.UpVector * ((mesh.Size.Y - long) / 2)
+			mesh.Size = Vector3.new(mesh.Size.X, long, mesh.Size.Z)
+		end
+	end
+end
+
+-- The same cloth cut for legs that sit or work: unseen until LifeShow takes one instead of the straight one.
+local function hangCuts(rig: Model, piece: any, part: BasePart)
+	for _, cut in ipairs(piece.cuts or {}) do
+		local name = piece.model .. "_" .. cut
+		local model = ItemModels.available(name) and ItemModels.wear(name, part) or nil
+		if model then
+			model.Name = "NpcGear"
+			model:SetAttribute("Cut", cut)
+			for _, d in ipairs(model:GetDescendants()) do
+				if d:IsA("BasePart") then d.Transparency = 1 end
+			end
+			model.Parent = rig
+		end
+	end
+end
+
+-- Hangs somebody's own pieces (NpcOutfits.gear) on their body, over what they wear.
+local function hangGear(rig: Model, id: string)
+	for _, piece in ipairs(reg.gear[id] or {}) do
+		local part = rig:FindFirstChild(piece.part)
+		local ok, model = pcall(function()
+			return part and ItemModels.available(piece.model) and ItemModels.wear(piece.model, part) or nil
+		end)
+		if ok and model then
+			model.Name = "NpcGear"
+			if piece.part == "Head" then -- a hat's shadow would paint the face and the hands two skins
+				for _, d in ipairs(model:GetDescendants()) do
+					if d:IsA("BasePart") then d.CastShadow = false end
+				end
+			end
+			if piece.skirt or piece.apron then
+				hem(rig, model, part)
+			end
+			if piece.cuts then
+				model:SetAttribute("Cut", "") -- the straight cut
+				hangCuts(rig, piece, part)
+			end
+			model.Parent = rig
+			if piece.skirt then
+				loosenSkirt(rig, model, part)
+			elseif piece.apron then
+				rig:SetAttribute("LongSkirt", true)
+			end
+		elseif not ok then
+			warn("NpcService: gear " .. piece.model .. " failed on " .. id .. ": " .. tostring(model))
+		end
+	end
+end
+
+-- A named person's look: what NpcOutfits.people fixes wins over the spawn's own look.
+local function personLook(id: string, worldLook: any): (any, any)
+	local person = reg.people[id] or {}
+	local look = table.clone(worldLook or {})
+	for key, value in pairs(person) do
+		look[key] = value
+	end
+	if reg.gear[id] and reg.people[id] then
+		look.body = nil -- the named people's pieces are cut for the standard torso; on the slimmer one straps and cords would float
+	end
+	return person, look
+end
+
+-- Draws a townsperson's own shirt and trousers (NpcOutfits.drawn) in place of the outfit's, as far as the pictures are uploaded.
+local function drawOwn(rig: Model, id: string)
+	local own = reg.drawn[id]
+	if not own then
+		return
+	end
+	local sheets = ReplicatedStorage:FindFirstChild("OutfitSheets") -- [sheet name] = asset id
+	local ids = if sheets and sheets:IsA("ModuleScript") then require(sheets) :: any else {}
+	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", own.shirt, own.shirtDye }, { "Pants", "PantsTemplate", own.legs, own.legsDye } }) do
+		local sheet = BodyCloth.CFG.Sheets[layer[3]] or ids[layer[3]]
+		local cloth = rig:FindFirstChildOfClass(layer[1]) :: any
+		if cloth and sheet and sheet ~= 0 then
+			cloth[layer[2]] = BodyCloth.CFG.AssetPrefix .. sheet
+			cloth.Color3 = layer[4] or BodyCloth.CFG.NoTint
+		end
+	end
+end
+
+-- look.size = { height, width, depth, head } against their own people's: a child, a stout cook.
+local function resize(desc: HumanoidDescription, size: { number }?)
+	if size then
+		desc.HeightScale *= size[1]
+		desc.WidthScale *= size[2]
+		desc.DepthScale *= size[3]
+		desc.HeadScale *= size[4]
+	end
+end
+
+-- Paints a skin tone no people has over a body.
+local function paintSkin(rig: Model, tone: Color3?)
+	local colors = tone and rig:FindFirstChildOfClass("BodyColors")
+	if tone and colors then
+		for _, part in ipairs({ "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }) do
+			(colors :: any)[part .. "Color3"] = tone
+		end
+	end
+	for _, part in ipairs(tone and rig:GetChildren() or {}) do
+		if tone and part:IsA("BasePart") then
+			part.Color = tone
+		end
+	end
+end
+
+-- Pushes the forge goggles up onto the brow: they turn about the middle of the head.
+local function liftGoggles(rig: Model, degrees: number?)
+	for _, weld in ipairs(degrees and rig:GetDescendants() or {}) do
+		if degrees and weld:IsA("Weld") and weld.Name == "FaceItemWeld" and weld.Part1
+			and string.match(weld.Part1.Name, "^Wear_ForgeGoggles") then
+			weld.C0 = CFrame.Angles(math.rad(degrees), 0, 0) * weld.C0
+		end
+	end
+end
+
+-- A creature's body on a rig: ReplicatedStorage.CreatureVisuals.attach(rig, id) hangs ReplicatedStorage.Creatures[id] on
+-- it and shows the attribute KeeperState ("still" | "speaking" | "fighting" | "letting_go"). false while the place does
+-- not have both: the caller then dresses the rig as before.
+local function hasCreature(id: string?): boolean
+	local creatures = ReplicatedStorage:FindFirstChild("Creatures")
+	return id ~= nil and creatures ~= nil and creatures:FindFirstChild(id) ~= nil and ReplicatedStorage:FindFirstChild("CreatureVisuals") ~= nil
+end
+
+local function wearCreature(rig: Model, id: string?, state: string): boolean
+	if not hasCreature(id) then
+		return false
+	end
+	rig:SetAttribute("KeeperState", state)
+	local ok, err = pcall(function()
+		(require(ReplicatedStorage:FindFirstChild("CreatureVisuals") :: any) :: any).attach(rig, id)
+	end)
+	if not ok then
+		rig:SetAttribute("KeeperState", nil)
+		warn("NpcService: creature " .. tostring(id) .. " failed: " .. tostring(err))
+	end
+	return ok
+end
+
+-- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
+local function buildRig(id: string, race: string, worldLook: any, outfitId: string, creature: string?): Model?
+	local person, look = personLook(id, worldLook)
+	local clean = npcLook(race, look)
+	if not (look and look.face) then
+		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
+	end
+	clean.hair = hairStyleFor(id, race, look)
+	if not (look and look.brow) then
+		-- hair follows the brows (HairData.MATCH_BROWS), so a varied brow colour varies the hair with it
+		clean.brow = hashOf(id .. ":brow") % #RaceBodies.get(race).brows + 1
+	end
+	local desc = RaceBodies.describe(race, clean, nil)
+	resize(desc, look.size)
+	local ok, rig = rigFrom(desc)
+	if not ok then
+		warn("NpcService: could not build " .. id .. ": " .. tostring(rig))
+		return nil
+	end
+	rig:SetAttribute("NpcHair", clean.hair)
+	for _, d in ipairs(rig:GetDescendants()) do
+		if d:IsA("Script") or d:IsA("LocalScript") then
+			d:Destroy()
+		end
+	end
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	if hum then
+		quiet(hum)
+	end
+	if not wearCreature(rig, creature, "still") then
+		RaceBodies.decorate(rig, race, clean)
+		paintSkin(rig, person.tone)
+		local okDress, err = pcall(dress, rig, equipmentFor(outfitId), clean)
+		if not okDress then
+			warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
+		end
+	end
+	liftGoggles(rig, person.goggles)
+	local shirt = rig:FindFirstChildOfClass("Shirt")
+	if shirt and person.shirt then
+		shirt.Color3 = person.shirt
+	end
+	drawOwn(rig, id)
+	hangGear(rig, id)
+	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
+	return rig
+end
+
+local function placeRig(rig: Model, cf: CFrame)
+	local root = rig:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	if root then
+		root.Anchored = true
+		rig.PrimaryPart = root
+		local lift = (hum and hum.HipHeight or 2) + root.Size.Y / 2
+		rig:PivotTo(cf + Vector3.new(0, lift, 0))
+	else
+		rig:PivotTo(cf)
+	end
+end
+
+local function addPrompt(parent: Instance, action: string, objectText: string): ProximityPrompt
+	local p = Instance.new("ProximityPrompt")
+	p.ActionText = action
+	p.ObjectText = objectText
+	p.MaxActivationDistance = Config.Talk.PromptRange
+	p.RequiresLineOfSight = false
+	p.KeyboardKeyCode = Config.Talk.Key
+	p.Style = Enum.ProximityPromptStyle.Custom
+	p.HoldDuration = 0
+	p.Parent = parent
+	return p
+end
+
+local function tagNpc(rig: Model, id: string, name: string, role: string, barks: string?, talks: boolean)
+	rig.Name = name
+	rig:SetAttribute("SpawnId", id)
+	rig:SetAttribute("NpcName", name)
+	rig:SetAttribute("NpcRole", role)
+	rig:SetAttribute("Barks", barks)
+	rig:SetAttribute("Talks", talks)
+	CollectionService:AddTag(rig, "LoreNpc")
+end
+
+-- A talking lore NPC (a world spawn) at cf.
+local function makeSpawn(id: string, cf: CFrame): Model?
+	local s = reg.spawns[id]
+	if not s then
+		return nil
+	end
+	local rig = buildRig(id, s.race, s.look, s.outfit, s.creature)
+	if not rig then
+		return nil
+	end
+	tagNpc(rig, id, s.name, s.role, s.barks, true)
+	placeRig(rig, cf)
+	local root = rig.PrimaryPart
+	if root then
+		local prompt = addPrompt(root, "Talk", s.name)
+		prompt.Triggered:Connect(function(player)
+			Dialogue.talk(player, id, rig)
+		end)
+	end
+	rig.Parent = folder
+	return rig
+end
+
+local function makeExtra(e: any, cf: CFrame): Model?
+	local rig = buildRig(e.id, e.race or "Human", e.look, e.outfit)
+	if not rig then
+		return nil
+	end
+	tagNpc(rig, e.id, e.name, e.role, e.barks, false)
+	rig:SetAttribute("Act", e.act) -- what they do where they stand; a day plan (LifeData) wins
+	rig:SetAttribute("Hush", e.hush)
+	placeRig(rig, cf)
+	rig.Parent = folder
+	return rig
+end
+
+local function makeObject(o: any, cf: CFrame): Instance?
+	local anchor: BasePart
+	local holder: Instance
+	if o.rig then
+		local rig = buildRig(o.id, o.rig.race or "Human", o.rig.look, o.rig.outfit)
+		if not rig then
+			return nil
+		end
+		tagNpc(rig, o.id, o.name, "", nil, false)
+		placeRig(rig, cf)
+		anchor = rig.PrimaryPart :: BasePart
+		holder = rig
+	else
+		local part = Instance.new("Part")
+		part.Name = o.id
+		part.Size = Vector3.new(1, 1, 1)
+		part.Transparency = 1
+		part.Anchored = true
+		part.CanCollide = false
+		part.CanTouch = false
+		part.CanQuery = false
+		part.CastShadow = false
+		part.CFrame = cf + Vector3.new(0, 1, 0)
+		anchor = part
+		holder = part
+	end
+	holder:SetAttribute("ObjectId", o.id)
+	CollectionService:AddTag(holder, "LoreObject")
+	local prompt = addPrompt(anchor, o.prompt, o.name)
+	prompt.Triggered:Connect(function(player)
+		Dialogue.useObject(player, o.id, anchor)
+	end)
+	holder.Parent = folder
+	return holder
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Start-up queue: a few rigs per tick, retried while the map's markers stream in
+---------------------------------------------------------------------------------------------------------------------
+type Job = { id: string, tries: number, run: (CFrame) -> Instance?, place: string, offset: { number }, yaw: number?, needs: string?, rest: string?, city: string? }
+
+local function jobs(): { Job }
+	local list: { Job } = {}
+	for _, id in ipairs(reg.spawnOrder) do
+		local s = reg.spawns[id]
+		table.insert(list, { id = id, tries = 0, place = s.place, offset = s.offset, yaw = s.face, run = function(cf)
+			return makeSpawn(id, cf)
+		end })
+	end
+	for _, e in ipairs(reg.extras) do
+		local own = e.needs == nil or e.offset[1] ~= 0 or e.offset[3] ~= 0 or Life.planned(e.id)
+		if not own and not e.rest then
+			continue -- daily life is switched off: only its plan knows where they are
+		end
+		table.insert(list, { id = e.id, tries = 0, place = e.place, offset = e.offset, yaw = e.face, needs = e.needs, rest = not own and e.rest or nil, city = e.city, run = function(cf)
+			return makeExtra(e, cf)
+		end })
+	end
+	for _, id in ipairs(reg.objectOrder) do
+		local o = reg.objects[id]
+		table.insert(list, { id = id, tries = 0, place = o.place, offset = o.offset or { 0, 0, 0 }, run = function(cf)
+			return makeObject(o, cf)
+		end })
+	end
+	return list
+end
+
+-- People of a walkable city come and go with its copy: without it they would stand in the empty sky, and nobody could see them.
+local cityPeople: { [Instance]: string } = {}
+local function withTheirCity()
+	local live = workspace:FindFirstChild("LiveCities")
+	for inst, city in pairs(cityPeople) do
+		local there = live == nil or live:FindFirstChild(city) ~= nil
+		if there ~= (inst.Parent ~= nil) then
+			inst.Parent = there and folder or nil
+		end
+	end
+end
+
+local function runQueue(list: { Job })
+	local waiting: { Job } = {}
+	local made = 0
+	for _, job in ipairs(list) do
+		local ready = job.needs == nil or reg.marked[job.needs]
+		local cf: CFrame? = nil
+		if ready then
+			cf = if job.rest then restAt(job.rest) else standAt(job.id, job.place, job.offset, job.yaw)
+		end
+		if cf then
+			local inst = job.run(cf)
+			if inst then
+				built[job.id] = inst :: any
+				if job.city then
+					cityPeople[inst] = job.city
+				end
+			end
+			made += 1
+			if made % CFG.SpawnPerTick == 0 then
+				task.wait(CFG.TickSeconds)
+			end
+		else
+			job.tries += 1
+			if job.tries <= CFG.RetryAnchorTimes then
+				table.insert(waiting, job)
+			elseif ready and #reg.places[job.place].anchors > 0 then -- places without a fallback simply wait for a later map
+				warn(string.format("NpcService: no map marker for %s (place %s); placed by F2 only", job.id, job.place))
+			end
+		end
+	end
+	if #waiting > 0 then
+		task.delay(CFG.RetryAnchorSeconds, runQueue, waiting)
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Quest fights
+---------------------------------------------------------------------------------------------------------------------
+type Group = { def: any, models: { Model }, alive: number, lastSeen: number, eligible: { [Player]: boolean }, from: Vector3?, walkers: { [Model]: Walker } }
+type Walker = { home: Vector3, last: Vector3, still: number } -- a foe on its way to its place
+local groups: { [string]: Group } = {}
+
+local function ctxFor(player: Player): any
+	local st = Quests.state(player)
+	return st and Core.context(Quests.registry(), st, Quests.race(player))
+end
+
+local function playerPos(player: Player): Vector3?
+	local char = player.Character
+	local r = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return r and r.Position
+end
+
+local function credit(group: Group)
+	local def = group.def
+	local at = N.placePosition(def.place)
+	for _, player in ipairs(Players:GetPlayers()) do
+		local ctx = ctxFor(player)
+		local pos = playerPos(player)
+		local near = pos and (at and (pos - at).Magnitude <= WCFG.FoeCreditRange or group.from and (pos - group.from).Magnitude <= WCFG.FoeCreditRange)
+		if ctx and near and Conditions.eval(def.when, ctx) then
+			if def.onDefeat then
+				Quests.apply(player, def.onDefeat, def.quest)
+			end
+			if def.play then
+				Dialogue.play(player, def.quest, def.play)
+			end
+		end
+	end
+end
+
+local function endGroup(id: string, won: boolean)
+	local group = groups[id]
+	if not group then
+		return
+	end
+	groups[id] = nil
+	if won then
+		credit(group)
+	else
+		for _, m in ipairs(group.models) do
+			if m.Parent then
+				m:Destroy()
+			end
+		end
+	end
+	for player in pairs(group.eligible) do
+		if player.Parent then
+			Quests.push(player)
+		end
+	end
+end
+
+local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean }): boolean
+	local def = reg.foes[id]
+	local hook = ServerStorage:FindFirstChild("SpawnDummy") :: BindableFunction?
+	if not hook then
+		warn("NpcService: CombatServer has no SpawnDummy hook; quest foe " .. id .. " cannot fight")
+		return false
+	end
+	local group: Group = { def = def, models = {}, alive = 0, lastSeen = os.clock(), eligible = eligible, from = def.from and N.placePosition(def.from), walkers = {} }
+	groups[id] = group
+	local count = def.count or 1
+	-- SpawnDummy gives an unknown weapon a random one, so a creature's own weapon is asked for only once it exists
+	local asCreature = hasCreature(def.creature)
+	local weapon = def.weapon or WCFG.FoeWeapon
+	if asCreature and def.creatureWeapon and (require(ReplicatedStorage:WaitForChild("WeaponData")) :: any)[def.creatureWeapon] then
+		weapon = def.creatureWeapon
+	end
+	for i = 1, count do
+		local a = (i - 1) / count * math.pi * 2
+		local ring = Vector3.new(math.cos(a), 0, math.sin(a)) * (count > 1 and 4 or 0)
+		local spot = groundAt(at + ring, exactPlace[def.place])
+		local ok, model = pcall(function()
+			return hook:Invoke(spot + Vector3.new(0, 3, 0), { mode = WCFG.FoeMode, weapon = weapon, respawn = false,
+				knockdown = not asCreature, yields = asCreature or nil, hit = asCreature and WCFG.CreatureHit[def.creature] or nil })
+		end)
+		if ok and model then
+			local m = model :: Model
+			if group.from then
+				-- CombatServer walks a fighter with no opponent back to the spot it was made for: made at its place and
+				-- set down here, it comes walking in
+				m:PivotTo(m:GetPivot().Rotation + groundAt(group.from + ring) + Vector3.new(0, 3, 0))
+				m:SetAttribute("WalksIn", true) -- the clients let it come out of the haze (LoreClient)
+				group.walkers[m] = { home = spot + Vector3.new(0, 3, 0), last = m:GetPivot().Position, still = 0 }
+			end
+			local person, own = personLook(id, def.look)
+			local look = npcLook(def.race or "Human", own)
+			local creature = wearCreature(m, def.creature, "fighting")
+			if not creature then
+				pcall(RaceBodies.decorate, m, def.race or "Human", look)
+				paintSkin(m, person.tone)
+				pcall(dress, m, equipmentFor(def.outfit), look)
+				hangGear(m, id)
+			end
+			m.Name = def.name
+			m:SetAttribute("FoeId", id)
+			CollectionService:AddTag(m, "LoreFoe")
+			local hum = m:FindFirstChildOfClass("Humanoid")
+			if hum then
+				hum.DisplayName = def.name
+				group.alive += 1
+				local beaten = false
+				local function fall()
+					if beaten then
+						return
+					end
+					beaten = true
+					if creature then
+						m:SetAttribute("KeeperState", "letting_go")
+						task.delay(WCFG.CreatureLinger, m.Destroy, m)
+					end
+					group.alive -= 1
+					if group.alive <= 0 and groups[id] == group then
+						endGroup(id, true)
+					end
+				end
+				hum.Died:Connect(fall)
+				if asCreature then
+					-- a creature is not killed: CombatServer takes it out of the fight at 1 health and marks it so
+					m:GetAttributeChangedSignal("Yielded"):Connect(function()
+						if m:GetAttribute("Yielded") then
+							fall()
+						end
+					end)
+				end
+			end
+			table.insert(group.models, m)
+		end
+	end
+	if group.alive == 0 then
+		groups[id] = nil
+		return false
+	end
+	for player in pairs(eligible) do
+		Quests.push(player) -- hides the peaceful twin (def.hides) for them
+	end
+	return true
+end
+
+-- Foes walking in go straight and can hang on a tree or a wall. One that stands still with nobody near is set down at
+-- its place, so the fight can always be finished. Called at CheckHz.
+local function helpWalkers(group: Group)
+	for m, w in pairs(group.walkers) do
+		local pos = m.Parent and m:GetPivot().Position
+		if not pos or (pos - w.home).Magnitude <= WCFG.FoeArrived then
+			group.walkers[m] = nil
+			continue
+		end
+		local near = false
+		for _, player in ipairs(Players:GetPlayers()) do
+			local p = playerPos(player)
+			near = near or p ~= nil and (p - pos).Magnitude <= WCFG.FoeStuckClear
+		end
+		w.still = if near or (pos - w.last).Magnitude > 2 then 0 else w.still + 1 / WCFG.CheckHz
+		w.last = pos
+		if w.still >= WCFG.FoeStuckSeconds then
+			m:PivotTo(m:GetPivot().Rotation + w.home)
+			group.walkers[m] = nil
+		end
+	end
+end
+
+-- Spawn ids the player must not see because a fight of theirs is on.
+local function hiddenByFights(player: Player): { string }
+	local out = {}
+	for _, g in pairs(groups) do
+		if g.def.hides and g.eligible[player] then
+			table.insert(out, g.def.hides)
+		end
+	end
+	return out
+end
+
+function N.activeFoes(): { string }
+	local out = {}
+	for id in pairs(groups) do
+		table.insert(out, id)
+	end
+	return out
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- The world check: scenes and foe triggers (CheckHz, one throttled Heartbeat; no shared Scheduler exists yet)
+---------------------------------------------------------------------------------------------------------------------
+local function check()
+	readMarks()
+	withTheirCity()
+	Life.tick()
+	local quest = Config.Quest
+	local now = os.clock()
+	local wanted: { [string]: { [Player]: boolean } } = {}
+	for _, player in ipairs(Players:GetPlayers()) do
+		local pos = playerPos(player)
+		local st = Quests.state(player)
+		if pos and st then
+			local ctx = Core.context(Quests.registry(), st, Quests.race(player))
+			if not Dialogue.busy(player) then
+				for _, sc in ipairs(reg.scenes) do
+					local flag = quest.SceneFlagPrefix .. sc.id
+					local at = not st.f[flag] and N.placePosition(sc.place)
+					if at and (pos - at).Magnitude <= (sc.radius or WCFG.SceneRadius) and Conditions.eval(sc.when, ctx) then
+						Quests.setFlag(player, flag)
+						Dialogue.play(player, sc.quest, sc.node)
+						break
+					end
+				end
+			end
+			for _, id in ipairs(reg.foeOrder) do
+				local def = reg.foes[id]
+				local at = N.placePosition(def.place)
+				if at and (pos - at).Magnitude <= WCFG.FoeTriggerRange and Conditions.eval(def.when, ctx) then
+					wanted[id] = wanted[id] or {}
+					wanted[id][player] = true
+				end
+			end
+		end
+	end
+	for id, eligible in pairs(wanted) do
+		local g = groups[id]
+		if g then
+			g.lastSeen = now
+			for p in pairs(eligible) do
+				if not g.eligible[p] then
+					g.eligible[p] = true
+					Quests.push(p)
+				end
+			end
+		else
+			local at = N.placePosition(reg.foes[id].place)
+			if at then
+				spawnGroup(id, at, eligible)
+			end
+		end
+	end
+	for id, g in pairs(groups) do
+		helpWalkers(g)
+		if not wanted[id] and now - g.lastSeen > WCFG.FoeDespawnSeconds then
+			endGroup(id, false)
+		end
+	end
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- F2 admin hook: ServerStorage.LoreAdmin:Invoke(op, player, args) -> { ok, msg }
+---------------------------------------------------------------------------------------------------------------------
+local function front(player: Player, dist: number): CFrame?
+	local char = player.Character
+	local r = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not r then
+		return nil
+	end
+	local look = Vector3.new(r.CFrame.LookVector.X, 0, r.CFrame.LookVector.Z)
+	if look.Magnitude < 0.1 then
+		look = Vector3.new(0, 0, -1)
+	end
+	local pos = groundAt(r.Position + look.Unit * dist)
+	return CFrame.lookAt(pos, Vector3.new(r.Position.X, pos.Y, r.Position.Z))
+end
+
+local function markAdmin(inst: Instance, player: Player)
+	CollectionService:AddTag(inst, "AdminSpawned")
+	inst:SetAttribute("SpawnedBy", player.UserId)
+end
+
+function N.spawnAt(id: string, player: Player): (boolean, string)
+	local cf = front(player, 8)
+	if not cf then
+		return false, "You have no character."
+	end
+	local inst: Instance? = nil
+	if reg.spawns[id] then
+		inst = makeSpawn(id, cf)
+	elseif reg.objects[id] then
+		inst = makeObject(reg.objects[id], cf)
+	else
+		for _, e in ipairs(reg.extras) do
+			if e.id == id then
+				inst = makeExtra(e, cf)
+			end
+		end
+	end
+	if not inst then
+		return false, "Could not spawn " .. id .. " (see the output)."
+	end
+	markAdmin(inst, player)
+	return true, "Spawned " .. ((inst :: any):GetAttribute("NpcName") or id) .. "."
+end
+
+local function adminFoe(player: Player, id: string): (boolean, string)
+	if not reg.foes[id] then
+		return false, "Unknown quest foe."
+	end
+	if groups[id] then
+		endGroup(id, false)
+	end
+	local cf = front(player, 14)
+	if not cf then
+		return false, "You have no character."
+	end
+	local ok = spawnGroup(id, cf.Position, { [player] = true })
+	if ok then
+		for _, m in ipairs(groups[id].models) do
+			markAdmin(m, player)
+		end
+	end
+	return ok, ok and ("Spawned " .. reg.foes[id].name .. ". Beat it to test the reward (only counts if your quest is at that point).") or "Could not spawn it."
+end
+
+local function adminStage(player: Player, quest: string, how: string): (boolean, string)
+	local q = reg.quests[quest]
+	if not q then
+		return false, "Unknown quest."
+	end
+	local msg = ""
+	Quests.mutate(player, function(st, out)
+		local cur = st.q[quest]
+		local idx = cur and reg.order[quest][cur.s] or 0
+		if how == "reset" then
+			st.q[quest] = nil
+			msg = q.title .. ": reset."
+			return
+		end
+		if how == "done" then
+			Core.setStage(reg, st, quest, q.stages[#q.stages].id, true, out)
+			st.q[quest].d = true
+			msg = q.title .. ": marked done."
+			return
+		end
+		local to = math.clamp(idx + (how == "back" and -1 or 1), 1, #q.stages)
+		Core.setStage(reg, st, quest, q.stages[to].id, true, out)
+		msg = q.title .. ": " .. q.stages[to].title .. "."
+	end)
+	Quests.push(player)
+	return true, msg
+end
+
+local function catalog(): any
+	local quests, factions, foes, npcs = {}, {}, {}, {}
+	for _, id in ipairs(reg.questOrder) do
+		table.insert(quests, { id = id, title = reg.quests[id].title, region = reg.quests[id].region })
+	end
+	for _, id in ipairs(reg.factionOrder) do
+		table.insert(factions, { id = id, name = reg.factions[id].name, bloc = reg.factions[id].bloc })
+	end
+	for _, id in ipairs(reg.foeOrder) do
+		table.insert(foes, { id = id, name = reg.foes[id].name, quest = reg.foes[id].quest })
+	end
+	for _, id in ipairs(reg.spawnOrder) do
+		local s = reg.spawns[id]
+		table.insert(npcs, { id = id, name = s.name, desc = (s.role ~= "" and s.role or "Lore NPC") .. " · " .. tostring(s.quest) })
+	end
+	for _, e in ipairs(reg.extras) do
+		table.insert(npcs, { id = e.id, name = e.name, desc = e.role .. " · townsfolk (barks only)" })
+	end
+	for _, id in ipairs(reg.objectOrder) do
+		local o = reg.objects[id]
+		table.insert(npcs, { id = id, name = o.name, desc = "Quest object · " .. o.prompt .. " · " .. o.quest })
+	end
+	local feuds = {}
+	for _, id in ipairs(reg.feudOrder) do
+		local f = reg.feuds[id]
+		table.insert(feuds, { id = id, title = f.title, faction = reg.factions[f.faction].name, marks = f.marks })
+	end
+	return { quests = quests, factions = factions, foes = foes, npcs = npcs, feuds = feuds }
+end
+
+local function admin(op: string, player: Player, args: any): any
+	if op == "catalog" then
+		return catalog()
+	end
+	if typeof(player) ~= "Instance" or not player:IsA("Player") then
+		return { ok = false, msg = "No player." }
+	end
+	args = type(args) == "table" and args or {}
+	if op == "spawn" then
+		local ok, msg = N.spawnAt(tostring(args.id), player)
+		return { ok = ok, msg = msg }
+	elseif op == "foe" then
+		local ok, msg = adminFoe(player, tostring(args.id))
+		return { ok = ok, msg = msg }
+	end
+	if not Quests.state(player) then
+		return { ok = false, msg = "Play a character first." }
+	end
+	if op == "stage" then
+		local ok, msg = adminStage(player, tostring(args.quest), tostring(args.how))
+		return { ok = ok, msg = msg }
+	elseif op == "rep" then
+		local f = reg.factions[tostring(args.faction)]
+		local amount = math.clamp(math.floor(tonumber(args.amount) or 0), -10000, 10000)
+		if not f or amount == 0 then
+			return { ok = false, msg = "Pick a faction and an amount." }
+		end
+		Quests.mutate(player, function(st, out, race)
+			Core.addRep(reg, st, f.id, amount, race, out)
+		end)
+		local race = Quests.race(player)
+		local st = Quests.state(player)
+		local t = Core.tier(reg, st, f.id, race)
+		return { ok = true, msg = string.format("%s: %d (%s).", f.name, Core.points(reg, st, f.id, race), (reg.tiers[f.tiers] or {})[t] or "") }
+	elseif op == "swear" then
+		local ok, msg = false, ""
+		Quests.mutate(player, function(st, out, race)
+			ok, msg = Core.swear(reg, st, tostring(args.faction), race, os.time() + 10 ^ 7, out) -- admin: no cooldown
+		end)
+		return { ok = ok, msg = msg }
+	elseif op == "feud" then
+		local Feuds = require(ServerScriptService:WaitForChild("FeudService")) :: any
+		return Feuds.admin(player, args)
+	elseif op == "resetAll" then
+		Quests.mutate(player, function(st)
+			st.q, st.f, st.r, st.sw, st.pm, st.nf = {}, {}, {}, {}, { n = 0, t = 0, c = 0 }, 0
+		end)
+		Quests.push(player)
+		return { ok = true, msg = "Your character's quests, flags and standing are cleared. Respawn to meet the Carriage again." }
+	end
+	return { ok = false, msg = "Unknown lore tool." }
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Setup
+---------------------------------------------------------------------------------------------------------------------
+function N.start()
+	reg = Quests.registry()
+	folder = workspace:FindFirstChild(CFG.Folder) :: Folder
+	if not folder then
+		folder = Instance.new("Folder")
+		folder.Name = CFG.Folder
+		folder.Parent = workspace
+	end
+	readMarks()
+	readPosts()
+	CollectionService:GetInstanceAddedSignal(CFG.PostTag):Connect(addPost)
+	Quests.extraHidden(hiddenByFights)
+
+	local hook = ServerStorage:FindFirstChild("LoreAdmin") :: BindableFunction?
+	if not hook then
+		hook = Instance.new("BindableFunction")
+		hook.Name = "LoreAdmin"
+		hook.Parent = ServerStorage
+	end
+	(hook :: BindableFunction).OnInvoke = admin
+
+	task.spawn(runQueue, jobs())
+	Life.start({
+		marked = function(id)
+			return reg.marked[id] == true
+		end,
+		rig = function(id)
+			local rig = built[id]
+			return rig and rig:IsA("Model") and rig or nil
+		end,
+	})
+
+	local acc = 0
+	RunService.Heartbeat:Connect(function(dt)
+		acc += dt
+		if acc >= 1 / WCFG.CheckHz then
+			acc = 0
+			check()
+		end
+	end)
+end
+
+return N
+]=] },
+	{ where = "client", name = "LoreClient", known = { 400734309, 510371119 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -4683,7 +5919,7 @@ if idleOn then
 				if key == "R" and drop and drop ~= 0 then cf = ANIM.offset(joint, Vector3.new(0, -drop, 0)) * cf end
 				joint.Transform = cf
 			end
-			if LOCO.skirt then LOCO.skirt(m, r.joints, dt) end
+			if LOCO.skirt and not Life.loose(m) then LOCO.skirt(m, r.joints, dt) end
 		end
 	end)
 else
@@ -5085,7 +6321,7 @@ local places: { [string]: { Bark } } = {
 
 return { rules = rules, places = places }
 ]=] },
-	{ where = "story", name = "NpcOutfits", known = { 1762796573, 1931766191 }, awake = [=[
+	{ where = "story", name = "NpcOutfits", known = { 1272775172, 1931766191 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -5095,7 +6331,7 @@ return { rules = rules, places = places }
 -- drawn underarmour (BodyCloth), the armour meshes (ItemModels) and the cloth drapes (ClothWear) all apply.
 -- Public API: returns { outfits = { [outfitId] = { [slotId] = itemId } }, notes = { [outfitId] = string },
 --   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part, skirt? } } },
---   people = { [spawn or foe id] = { face, shirt?, parts? } } }.
+--   drawn = { [extra id] = { shirt, shirtDye?, legs, legsDye? } }, people = { [spawn or foe id] = { face, shirt?, parts? } } }.
 --
 -- Owner's rule (Dec 17): every NPC wears underarmour, or real armour where it suits them. Townsfolk get drawn
 -- underarmour and legwear only (no triangles); named fighters and officials wear full sets. Slots: Helmet, Chest,
@@ -5181,7 +6417,11 @@ local notes: { [string]: string } = {
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
 -- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py, npc_auramvale.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
-type Piece = { model: string, part: string, skirt: boolean?, apron: boolean? } -- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps
+type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }? }
+-- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps; cuts: the same cloth
+-- for bent legs, meshes <model>_Sit and <model>_Work (models/items/drape_cuts.py)
+
+local BENT = { "Sit", "Work" }
 
 local function both(model: string, part: string): { Piece }
 	return { { model = model, part = "Left" .. part }, { model = model, part = "Right" .. part } }
@@ -5205,6 +6445,16 @@ local harl = worn({ { model = "NpcHarlHood", part = "Head" }, { model = "NpcHarl
 local brannagh = worn({ { model = "NpcBrannagh", part = "UpperTorso" }, { model = "NpcBrannaghWall", part = "LeftUpperArm" }, { model = "NpcBrannaghBelt", part = "LowerTorso" } }, both("NpcShoe", "Foot"))
 
 local holt = { { model = "NpcHolt", part = "UpperTorso" }, { model = "NpcHoltSkirt", part = "LowerTorso", skirt = true } }
+
+-- pieces a whole place shares
+local shoes = both("NpcShoe", "Foot")
+local calks = both("NpcTiCalk", "Foot") -- the river crew's nailed soles
+local bayCord = { { model = "NpcBayCord", part = "UpperTorso" } } -- a shell on a cord, the bay family's sign
+local timberCord = { { model = "NpcTi", part = "UpperTorso" } }
+local thrones = { { model = "NpcAs", part = "UpperTorso" } } -- an iron and a copper ring, linked: Astorre's two thrones
+local armBand = { { model = "NpcAuPad", part = "LeftUpperArm" } } -- Auramvale's licence to trade
+local auWatch = worn({ { model = "NpcAuWatchHat", part = "Head" }, { model = "NpcAuWatch", part = "UpperTorso" }, { model = "NpcAuWatchBelt", part = "LowerTorso", apron = true } }, shoes)
+local carrier = worn({ { model = "NpcAuYoke", part = "UpperTorso" }, { model = "NpcAuCarryBelt", part = "LowerTorso", apron = true } }, armBand, shoes)
 
 local gear: { [string]: { Piece } } = {
 	-- apron, wooden tankard, a sword belt with nothing in it (he never says why); towel; rolled sleeves
@@ -5276,7 +6526,7 @@ local gear: { [string]: { Piece } } = {
 	orrin = worn({ { model = "NpcOrrinLoupe", part = "Head" }, { model = "NpcOrrin", part = "UpperTorso" }, { model = "NpcOrrinSkirt", part = "LowerTorso", skirt = true } }, both("NpcShoe", "Foot")),
 	haggler = worn({ { model = "NpcHaggler", part = "UpperTorso" }, { model = "NpcHagglerPad", part = "RightUpperArm" }, { model = "NpcHagglerKilt", part = "LowerTorso", apron = true } }, both("NpcShoe", "Foot")),
 	-- the Aesir whose shoulder is fitted: the same winter fur, without the empty bracket (that story is the haggler's)
-	as_aesir = worn({ { model = "NpcHaggler", part = "UpperTorso" }, { model = "NpcHagglerKilt", part = "LowerTorso", apron = true } }, both("NpcShoe", "Foot")),
+	as_aesir = worn({ { model = "NpcHaggler", part = "UpperTorso" }, { model = "NpcHagglerKilt", part = "LowerTorso", apron = true, cuts = BENT } }, both("NpcShoe", "Foot")),
 	-- cape with the city's jellyfish, three buttons, guest bell and a posy
 	hesper = { { model = "NpcHesper", part = "UpperTorso" }, { model = "NpcHesperSkirt", part = "LowerTorso", skirt = true } },
 	-- stovepipe hat, the Contract over one shoulder, pens and a stopped watch
@@ -5294,6 +6544,110 @@ local gear: { [string]: { Piece } } = {
 	lady_gate = isolde, -- she comes out to the keep's gate
 	lady = isolde, -- fan collar and keys, gown, long sleeves
 	lady_isolde = isolde, -- the same person as a foe
+
+	-- townsfolk (roblox/models/items/npc_villagers.py): as drawn on the sheets the owner saw ---------------------------
+	-- net shawl, patched skirt
+	bay_elder = worn({ { model = "NpcBay", part = "UpperTorso" }, { model = "NpcBaySkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } }, bayCord, shoes),
+	-- headscarf, patched skirt
+	bay_mender = worn({ { model = "NpcBayScarf", part = "Head" }, { model = "NpcBaySkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } }, bayCord, shoes),
+	-- a rope for a belt, a float and a net needle on it
+	bay_fisher = worn({ { model = "NpcBayBelt", part = "LowerTorso" } }, bayCord, shoes),
+	bay_woman = worn({ { model = "NpcBayBelt", part = "LowerTorso" } }, bayCord, shoes),
+	bay_orc = worn({ { model = "NpcBayBelt", part = "LowerTorso" } }, bayCord, shoes),
+	bay_youth = worn(bayCord, shoes),
+	bay_child_1 = bayCord,
+	bay_child_2 = bayCord,
+	-- cap knitted with pines, vest, wedges and a maul
+	ti_sawyer_1 = worn({ { model = "NpcTiSaw", part = "UpperTorso" }, { model = "NpcTiSawBelt", part = "LowerTorso" }, { model = "NpcTiSawCap", part = "Head" } }, timberCord, shoes),
+	-- head band, vest, whetstone and wedges
+	ti_sawyer_2 = worn({ { model = "NpcTiSawTwo", part = "UpperTorso" }, { model = "NpcTiSawBeltTwo", part = "LowerTorso" }, { model = "NpcTiBandCap", part = "Head" } }, timberCord, shoes),
+	-- broad hat, bark-stained apron
+	ti_barker = worn({ { model = "NpcTiPeel", part = "UpperTorso" }, { model = "NpcTiPeelApron", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcTiPeelHat", part = "Head" } }, timberCord, shoes),
+	-- fleece on one shoulder, braces
+	ti_roller = worn({ { model = "NpcTiRoll", part = "UpperTorso" }, { model = "NpcTiRollBelt", part = "LowerTorso" } }, timberCord, shoes, calks),
+	-- reed hat and cape, sash
+	ti_raftsman = worn({ { model = "NpcTiRaft", part = "UpperTorso" }, { model = "NpcTiRaftBelt", part = "LowerTorso" }, { model = "NpcTiRaftHat", part = "Head" } }, timberCord, shoes, calks),
+	-- cap with the big spoon, flour sack apron
+	ti_cook = worn({ { model = "NpcTiCook", part = "UpperTorso" }, { model = "NpcTiCookApron", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcTiCookCap", part = "Head" } }, timberCord, shoes),
+	-- hat and shoulder cape, wrap skirt with a tally stick for every raft
+	ti_forewoman = worn({ { model = "NpcTiFore", part = "UpperTorso" }, { model = "NpcTiForeBelt", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcTiForeHat", part = "Head" } }, timberCord, shoes),
+	-- hat with slips, checked waistcoat, a token for each fighter
+	au_bookmaker = worn({ { model = "NpcAuBookHat", part = "Head" }, { model = "NpcAuBook", part = "UpperTorso" }, { model = "NpcAuBookBelt", part = "LowerTorso" } }, armBand, shoes),
+	-- cap, skirt with a floury apron
+	au_baker = worn({ { model = "NpcAuBakerCap", part = "Head" }, { model = "NpcAuBakerSkirt", part = "LowerTorso", skirt = true } }, armBand, shoes),
+	-- shop collar with a tube of maps, inky apron
+	au_mapmaker = worn({ { model = "NpcAuShop", part = "UpperTorso" }, { model = "NpcAuShopBelt", part = "LowerTorso", apron = true, cuts = { "Work" } } }, armBand, shoes),
+	-- cap, neckerchief, patches, apron with the string of found coins
+	au_sweeper = worn({ { model = "NpcAuSweepCap", part = "Head" }, { model = "NpcAuSweep", part = "UpperTorso" }, { model = "NpcAuSweepBelt", part = "LowerTorso", apron = true, cuts = BENT } }, armBand, shoes),
+	-- padded collar for the pole, wine-stained apron
+	au_cask_1 = carrier,
+	au_cask_2 = carrier,
+	-- hood, a case of drawers on the back, sash; the licence inside out
+	au_trader = worn({ { model = "NpcAuTraderCap", part = "Head" }, { model = "NpcAuTrader", part = "UpperTorso" }, { model = "NpcAuTraderBelt", part = "LowerTorso" }, { model = "NpcAuTurnedPad", part = "LeftUpperArm" } }, shoes),
+	-- helmet, tabard with the half sun, keys of the street
+	au_watch_1 = auWatch,
+	au_watch_2 = auWatch,
+	-- cap in the copper roofs' green, slate cape, skirt with her weights
+	as_weigher = worn({ { model = "NpcAsWeigh", part = "UpperTorso" }, { model = "NpcAsWeighSkirt", part = "LowerTorso", skirt = true, cuts = BENT }, { model = "NpcAsWeighCap", part = "Head" } }, thrones, shoes),
+	-- cap, measuring ribbon, apron with metal samples
+	as_fitter = worn({ { model = "NpcAsFit", part = "UpperTorso" }, { model = "NpcAsFitApron", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcAsFitCap", part = "Head" } }, thrones, shoes),
+	-- cap wound like the cable spools, waistcoat, ticket box
+	as_liftman = worn({ { model = "NpcAsLift", part = "UpperTorso" }, { model = "NpcAsLiftBelt", part = "LowerTorso" }, { model = "NpcAsLiftHat", part = "Head" } }, thrones, shoes),
+	-- bib apron with a brush and a sponge
+	as_washer = worn({ { model = "NpcAsWash", part = "UpperTorso" }, { model = "NpcAsWashApron", part = "LowerTorso", apron = true, cuts = BENT } }, thrones, shoes),
+	-- fleece cap, scapular with the sun, rope belt
+	as_bellringer = worn({ { model = "NpcAsBell", part = "UpperTorso" }, { model = "NpcAsBellBelt", part = "LowerTorso", apron = true, cuts = { "Work" } }, { model = "NpcAsBellCap", part = "Head" } }, thrones, shoes),
+	-- hat with ribbons, a sash of swatches, layered skirts
+	as_clothseller = worn({ { model = "NpcAsCloth", part = "UpperTorso" }, { model = "NpcAsClothBelt", part = "LowerTorso", apron = true, cuts = BENT }, { model = "NpcAsClothHat", part = "Head" } }, thrones, shoes),
+	-- stepped slate hat, iron and copper tabard, the square's gate keys, an hourglass
+	as_warden = worn({ { model = "NpcAsWard", part = "UpperTorso" }, { model = "NpcAsWardBelt", part = "LowerTorso", apron = true, cuts = { "Work" } }, { model = "NpcAsWardHat", part = "Head" } }, shoes),
+	-- kerchief, skirt
+	as_market = { { model = "NpcMarketScarf", part = "Head" }, { model = "NpcMarketSkirt", part = "LowerTorso", skirt = true } },
+	-- terrace vest and belt
+	as_terrace = worn({ { model = "NpcTerrace", part = "UpperTorso" }, { model = "NpcTerraceBelt", part = "LowerTorso" } }, shoes),
+	-- scarf and satchel
+	as_student = worn({ { model = "NpcStudent", part = "UpperTorso" }, { model = "NpcStudentBelt", part = "LowerTorso" } }, shoes),
+}
+
+-- What a townsperson has drawn on the body (a Shirt and a Pants sheet, the names of BodyCloth and OutfitSheets) instead of
+-- the outfit's own; dye = the colour it is multiplied with. A sheet that is not uploaded leaves the outfit's drawing.
+export type Drawn = { shirt: string, shirtDye: Color3?, legs: string, legsDye: Color3? }
+
+local drawn: { [string]: Drawn } = {
+	bay_elder = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("a89a84"), legs = "LowwardLegs" },
+	bay_mender = { shirt = "SmockShirt", legs = "SmockLegs" },
+	bay_fisher = { shirt = "LowwardShirt", legs = "LowwardLegs" },
+	bay_woman = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b8664a"), legs = "ClothTrousers", legsDye = Color3.fromHex("8a7c64") },
+	bay_orc = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("c9b993"), legs = "SmockLegs", legsDye = Color3.fromHex("d8ccb4") },
+	bay_youth = { shirt = "HandmeShirt", legs = "HandmeLegs" },
+	bay_child_1 = { shirt = "LowwardShirt", legs = "HandmeLegs", legsDye = Color3.fromHex("c8bca8") },
+	bay_child_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b8664a"), legs = "HandmeLegs" },
+	ti_sawyer_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a9a78"), legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5238") },
+	ti_sawyer_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("4e5a48") },
+	ti_barker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("7f95a0"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5a4634") },
+	ti_roller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("d8c8a0"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5e4a38") },
+	ti_raftsman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a9c8d8"), legs = "StiltLegs" },
+	ti_cook = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a8607a"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
+	ti_forewoman = { shirt = "WalkerShirt", legs = "WalkerLegs" },
+	au_bookmaker = { shirt = "SundayShirt", legs = "SundayLegs" },
+	au_baker = { shirt = "BakerShirt", legs = "BakerLegs" },
+	au_mapmaker = { shirt = "ScribeShirt", legs = "ScribeLegs" },
+	au_sweeper = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("d8cba8"), legs = "CoinroadLegs" },
+	au_cask_1 = { shirt = "MuleteerShirt", legs = "MuleteerLegs" },
+	au_cask_2 = { shirt = "CopperroofShirt", legs = "CopperroofLegs" },
+	au_trader = { shirt = "UnderroofShirt", legs = "UnderroofLegs" },
+	au_watch_1 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
+	au_watch_2 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
+	as_weigher = { shirt = "CopperroofShirt", legs = "CopperroofLegs" },
+	as_fitter = { shirt = "DeephallShirt", legs = "DeephallLegs" },
+	as_liftman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e2d6b8"), legs = "PaddedHose", legsDye = Color3.fromHex("4a5662") },
+	as_washer = { shirt = "BakerShirt", legs = "MuleteerLegs" },
+	as_bellringer = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6248"), legs = "ViaticBreeches" },
+	as_clothseller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("ead9bc"), legs = "PaddedHose", legsDye = Color3.fromHex("4a3e58") },
+	as_warden = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("a8b0b8"), legs = "LeatherBreeches", legsDye = Color3.fromHex("4e4640") },
+	as_market = { shirt = "BlouseShirt", legs = "BlouseLegs" },
+	as_terrace = { shirt = "DeephallShirt", legs = "DeephallLegs" },
+	as_student = { shirt = "StudentShirt", legs = "StudentLegs" },
 }
 
 -- How one named person looks beyond the outfit: a face (RaceBodies face style, over the one the server would roll),
@@ -5301,10 +6655,11 @@ local gear: { [string]: { Piece } } = {
 -- marks = false: without their people's markings. Who has pieces of their own (gear) always gets the standard torso.
 -- skin, brow, hairDye, beardDye = indices of RaceLookData skins and brows, and HairData.Dyes; hair = a HairData style, false = bald.
 -- goggles = degrees the forge goggles are pushed up, onto the brow.
+-- size = { height, width, depth, head } against their people's (Nell is a child).
 -- tone = a skin no people has (the dead of Kairos), painted over the body; skin is then only the nearest one.
 export type Person = {
 	face: string, shirt: Color3?, parts: { number }?, marks: boolean?, skin: number?, brow: number?, tone: Color3?,
-	hair: any, hairDye: number?, beard: string?, beardDye: number?, goggles: number?,
+	hair: any, hairDye: number?, beard: string?, beardDye: number?, goggles: number?, size: { number }?,
 }
 local people: { [string]: Person } = {
 	joe = { face = "Weary", skin = 3, brow = 5, hair = "SidePart", hairDye = 10, beard = "Walrus", beardDye = 10 },
@@ -5336,7 +6691,7 @@ local people: { [string]: Person } = {
 	champion = { face = "Steady", skin = 2, brow = 1, hair = "Cornrows", hairDye = 2 },
 	brannagh_bout = { face = "Steady", skin = 2, brow = 1, hair = "Cornrows", hairDye = 2 },
 	stallkeeper = { face = "Mismatched", skin = 4, brow = 1, hair = "Hime", hairDye = 12 },
-	nell = { face = "Bright", skin = 1, brow = 4, hair = "LowTwins", hairDye = 6 },
+	nell = { face = "Bright", size = { 0.72, 0.72, 0.74, 0.92 }, skin = 1, brow = 4, hair = "LowTwins", hairDye = 6 },
 	reeve = { face = "Gentle", skin = 2, brow = 5, hair = "Balding", hairDye = 11, beard = "Full", beardDye = 11 },
 	holt = { face = "Stern", skin = 1, brow = 5, hair = "Chignon", hairDye = 10 },
 	holt_hearthholm = { face = "Stern", skin = 1, brow = 5, hair = "Chignon", hairDye = 10 },
@@ -5357,7 +6712,7 @@ local people: { [string]: Person } = {
 	luprecal = { face = "Eclipse", skin = 1, brow = 5, hair = "LongStraight", hairDye = 11, tone = Color3.fromRGB(180, 194, 178) },
 }
 
-return { outfits = outfits, notes = notes, gear = gear, people = people }
+return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn }
 ]=] },
 	{ where = "story", name = "LoreCore", known = { 276984524, 810672746 }, awake = [=[
 ]=], asleep = [=[
@@ -5986,6 +7341,530 @@ function M.hidden(reg: any, st: State, raceId: string?): { string }
 		end
 	end
 	return out
+end
+
+return M
+]=] },
+	{ where = "story", name = "LoreRegistry", known = { 284504501, 1355388678 }, awake = [=[
+]=], asleep = [=[
+]=],
+		text = [=[
+--!strict
+-- Purpose: loads every lore data module once and indexes it (questlines, stage order, NPCs, world spawns, objects,
+--   scenes, foes, rules, factions, feuds, barks) and checks the data for broken references.
+-- Dependencies: the data modules beside it in ServerStorage.Lore (Data folder, NpcWorld, NpcOutfits, LoreConfig). Server only.
+-- Public API: LoreRegistry.get(items) -> registry (loads on first call; items = the LoreItems table); LoreRegistry.build(data) -> registry (pure, for
+--   tests); registry fields below; LoreRegistry.validate(reg, itemExists?) -> { string } problems.
+
+local M = {}
+
+export type Registry = {
+	config: any,
+	quests: { [string]: any },
+	questOrder: { string },
+	order: { [string]: { [string]: number } },
+	npcs: { [string]: { def: any, quest: string } },
+	spawns: { [string]: any },
+	spawnOrder: { string },
+	extras: { any },
+	scenery: { any },
+	objects: { [string]: any },
+	objectOrder: { string },
+	places: { [string]: any },
+	outfits: { [string]: { [string]: string } },
+	gear: { [string]: { { model: string, part: string, skirt: boolean? } } },
+	people: { [string]: any }, -- NpcOutfits.Person
+	drawn: { [string]: any }, -- NpcOutfits.Drawn
+	greetings: { [string]: any },
+	marked: { [string]: boolean },
+	scenes: { any },
+	gates: { [string]: any }, -- gate id -> condition
+	foes: { [string]: any },
+	foeOrder: { string },
+	rules: { any },
+	factions: { [string]: any },
+	factionOrder: { string },
+	blocs: { [string]: any },
+	blocOrder: { string },
+	tiers: { [string]: { string } },
+	relations: { any },
+	feuds: { [string]: any },
+	feudOrder: { string },
+	barks: { [string]: { any } },
+	items: { [string]: any },
+	peoples: { [string]: string },
+}
+
+local function copy(t: { number }?): { number }
+	return t and { t[1] or 0, t[2] or 0, t[3] or 0 } or { 0, 0, 0 }
+end
+
+function M.build(data: any): Registry
+	local reg: Registry = {
+		config = data.config,
+		quests = {}, questOrder = {}, order = {}, npcs = {},
+		spawns = {}, spawnOrder = {}, extras = data.world.extras or {}, scenery = data.world.scenery or {},
+		objects = {}, objectOrder = {}, places = data.world.places or {},
+		outfits = data.outfits.outfits or {}, gear = data.outfits.gear or {}, people = data.outfits.people or {}, drawn = data.outfits.drawn or {},
+		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
+		marked = {}, -- place ids the map marks itself; NpcService fills it
+		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
+		factions = {}, factionOrder = {}, blocs = {}, blocOrder = {},
+		tiers = data.factions.tiers or {}, relations = data.factions.relations or {},
+		feuds = {}, feudOrder = {},
+		barks = (data.barks and data.barks.places) or {},
+		items = data.items or {},
+		peoples = data.world.peoples or {},
+	}
+
+	for _, q in ipairs(data.quests) do
+		reg.quests[q.id] = q
+		table.insert(reg.questOrder, q.id)
+		local order = {}
+		for i, st in ipairs(q.stages) do
+			order[st.id] = i
+		end
+		reg.order[q.id] = order
+		for _, n in ipairs(q.npcs) do
+			if not reg.npcs[n.id] then
+				reg.npcs[n.id] = { def = n, quest = q.id }
+			end
+		end
+	end
+
+	for _, s in ipairs(data.world.spawns) do
+		local npcId = s.npc or s.id
+		local entry = reg.npcs[npcId]
+		local quest = s.quest or (entry and entry.quest)
+		local def = entry and entry.def
+		if quest and reg.quests[quest] then
+			for _, n in ipairs(reg.quests[quest].npcs) do
+				if n.id == npcId then
+					def = n
+				end
+			end
+		end
+		local resolved = {
+			id = s.id, npc = npcId, quest = quest, def = def,
+			name = def and def.name or s.id, role = def and def.role or "",
+			people = def and def.people or "Human",
+			race = s.race or reg.peoples[def and def.people or "Human"] or "Human",
+			place = s.place or (def and def.place), offset = copy(s.offset),
+			outfit = s.outfit, creature = s.creature, creatureGreeting = s.creatureGreeting, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
+			faction = s.faction, face = s.face, greeting = def and def.greeting, post = s.post,
+			talks = true,
+		}
+		reg.spawns[s.id] = resolved
+		table.insert(reg.spawnOrder, s.id)
+	end
+
+	for _, o in ipairs(data.world.objects) do
+		reg.objects[o.id] = o
+		table.insert(reg.objectOrder, o.id)
+	end
+	for _, f in ipairs(data.flow.foes) do
+		reg.foes[f.id] = f
+		table.insert(reg.foeOrder, f.id)
+	end
+
+	for _, b in ipairs(data.factions.blocs) do
+		reg.blocs[b.id] = b
+		table.insert(reg.blocOrder, b.id)
+	end
+	for _, f in ipairs(data.factions.factions) do
+		reg.factions[f.id] = f
+		table.insert(reg.factionOrder, f.id)
+	end
+	for _, f in ipairs((data.feuds and data.feuds.feuds) or {}) do
+		reg.feuds[f.id] = f
+		table.insert(reg.feudOrder, f.id)
+	end
+	return reg
+end
+
+-- True when two plain faction ids stand as rivals or enemies in the relations (either order, blocs expanded).
+function M.hostilePair(reg: Registry, a: string, b: string): boolean
+	for _, rel in ipairs(reg.relations) do
+		if rel.kind == "rival" or rel.kind == "enemy" then
+			local xs, ys = M.factionsOf(reg, rel.a), M.factionsOf(reg, rel.b)
+			if (table.find(xs, a) and table.find(ys, b)) or (table.find(xs, b) and table.find(ys, a)) then
+				return true
+			end
+		end
+	end
+	return false
+end
+
+-- The node a dialogue id names in a quest, or nil.
+function M.node(reg: Registry, quest: string, nodeId: string): any
+	local q = reg.quests[quest]
+	return q and q.dialogue[nodeId]
+end
+
+function M.document(reg: Registry, quest: string, docId: string): any
+	local q = reg.quests[quest]
+	return q and q.documents and q.documents[docId]
+end
+
+-- Factions a "bloc:<id>" or plain id names.
+function M.factionsOf(reg: Registry, key: string): { string }
+	local bloc = string.match(key, "^bloc:(.+)$")
+	if not bloc then
+		return reg.factions[key] and { key } or {}
+	end
+	local out = {}
+	for _, id in ipairs(reg.factionOrder) do
+		if reg.factions[id].bloc == bloc then
+			table.insert(out, id)
+		end
+	end
+	return out
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Validation: every reference must resolve. Returns a list of problems (empty = clean).
+---------------------------------------------------------------------------------------------------------------------
+function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string }
+	local problems: { string } = {}
+	local function bad(fmt: string, ...: any)
+		table.insert(problems, string.format(fmt, ...))
+	end
+	local cfg = reg.config
+
+	local function checkCond(where: string, cond: any)
+		if type(cond) ~= "table" then
+			return
+		end
+		for _, key in ipairs({ "stageIs", "stageAtLeast", "stageBefore" }) do
+			local s = cond[key]
+			if s and not (reg.order[s.quest] and reg.order[s.quest][s.stage]) then
+				bad("%s: %s names unknown stage %s/%s", where, key, tostring(s.quest), tostring(s.stage))
+			end
+		end
+		for _, key in ipairs({ "marked", "notMarked" }) do
+			if cond[key] and not reg.places[cond[key]] then
+				bad("%s: %s names unknown place %s", where, key, tostring(cond[key]))
+			end
+		end
+		if cond.questDone and not reg.quests[cond.questDone] then
+			bad("%s: questDone names unknown quest %s", where, cond.questDone)
+		end
+		if cond.repAtLeast and not reg.factions[cond.repAtLeast.faction] then
+			bad("%s: repAtLeast names unknown faction %s", where, tostring(cond.repAtLeast.faction))
+		end
+		if cond.any then
+			for i, sub in ipairs(cond.any) do
+				checkCond(where .. ".any[" .. i .. "]", sub)
+			end
+		end
+	end
+
+	local function checkEffects(where: string, quest: string, effects: any)
+		if type(effects) ~= "table" then
+			return
+		end
+		for _, e in ipairs(effects) do
+			checkCond(where .. " effect", { marked = e.marked, notMarked = e.notMarked })
+			if e.setStage and not (reg.order[e.setStage.quest] and reg.order[e.setStage.quest][e.setStage.stage]) then
+				bad("%s: setStage to unknown %s/%s", where, tostring(e.setStage.quest), tostring(e.setStage.stage))
+			end
+			if e.startQuest and not reg.quests[e.startQuest] and not cfg.Quest.Aliases[e.startQuest] then
+				bad("%s: startQuest names unknown quest %s", where, e.startQuest)
+			end
+			if e.openDocument and not M.document(reg, quest, e.openDocument) then
+				bad("%s: openDocument %s is not in %s", where, e.openDocument, quest)
+			end
+			if e.reward and not cfg.Rewards[e.reward] then
+				bad("%s: reward key %s has no entry in LoreConfig.Rewards", where, e.reward)
+			end
+			if e.giveItem then
+				local alias = cfg.Quest.ItemAliases[e.giveItem]
+				local id = alias == nil and e.giveItem or alias
+				if id ~= false and not (reg.items[id] or (itemExists and itemExists(id))) then
+					bad("%s: giveItem %s is not an item", where, tostring(e.giveItem))
+				end
+			end
+			if e.play then
+				local pq = type(e.play) == "table" and e.play.quest or quest
+				local pn = type(e.play) == "table" and e.play.node or e.play
+				if not M.node(reg, pq, pn) then
+					bad("%s: play names unknown node %s/%s", where, tostring(pq), tostring(pn))
+				end
+			end
+			if e.swear and not reg.factions[e.swear] then
+				bad("%s: swear names unknown faction %s", where, tostring(e.swear))
+			end
+		end
+	end
+
+	-- questlines
+	for _, qid in ipairs(reg.questOrder) do
+		local q = reg.quests[qid]
+		for _, stage in ipairs(q.stages) do
+			for _, v in ipairs(stage.variants or {}) do
+				checkCond(qid .. "." .. stage.id .. ".variant", v.when)
+			end
+		end
+		for nodeId, node in pairs(q.dialogue) do
+			local where = qid .. "." .. nodeId
+			if node.speaker ~= "self" and not reg.npcs[node.speaker] then
+				bad("%s: speaker %s is no NPC", where, tostring(node.speaker))
+			end
+			if node.next and not q.dialogue[node.next] then
+				bad("%s: next %s missing", where, node.next)
+			end
+			if node.replies and #node.replies > cfg.Talk.MaxReplies then
+				bad("%s: %d replies (max %d)", where, #node.replies, cfg.Talk.MaxReplies)
+			end
+			for _, v in ipairs(node.variants or {}) do
+				checkCond(where .. ".variant", v.when)
+			end
+			checkEffects(where, qid, node.effects)
+			for i, r in ipairs(node.replies or {}) do
+				if r.go and not q.dialogue[r.go] then
+					bad("%s.reply[%d]: go %s missing", where, i, r.go)
+				end
+				checkCond(where .. ".reply[" .. i .. "]", r.when)
+				checkEffects(where .. ".reply[" .. i .. "]", qid, r.effects)
+			end
+		end
+		for _, n in ipairs(q.npcs) do
+			if n.greeting and not q.dialogue[n.greeting] then
+				bad("%s: NPC %s greeting %s missing", qid, n.id, n.greeting)
+			end
+		end
+	end
+
+	local function checkPlace(where: string, place: string?)
+		if not place or not reg.places[place] then
+			bad("%s: place %s is not in NpcWorld.places", where, tostring(place))
+		end
+	end
+	local function checkOutfit(where: string, outfit: string?)
+		if not outfit or not reg.outfits[outfit] then
+			bad("%s: outfit %s is not in NpcOutfits", where, tostring(outfit))
+		end
+	end
+
+	for _, id in ipairs(reg.spawnOrder) do
+		local s = reg.spawns[id]
+		local where = "spawn " .. id
+		if not s.def then
+			bad("%s: no lore NPC %s", where, s.npc)
+		end
+		checkPlace(where, s.place)
+		checkOutfit(where, s.outfit)
+		checkCond(where .. ".onlyWhen", s.onlyWhen)
+		if s.barks and not reg.barks[s.barks] then
+			bad("%s: barks %s is not a Barks place", where, s.barks)
+		end
+		if s.faction and not reg.factions[s.faction] then
+			bad("%s: faction %s unknown", where, s.faction)
+		end
+	end
+	for _, e in ipairs(reg.extras) do
+		checkPlace("extra " .. e.id, e.place)
+		checkOutfit("extra " .. e.id, e.outfit)
+		checkCond("extra " .. e.id .. ".onlyWhen", e.onlyWhen)
+		if e.barks and not reg.barks[e.barks] then
+			bad("extra %s: barks %s unknown", e.id, e.barks)
+		end
+	end
+	for _, e in ipairs(reg.scenery) do
+		checkCond("scenery " .. e.id .. ".goneWhen", e.goneWhen)
+	end
+	for _, id in ipairs(reg.objectOrder) do
+		local o = reg.objects[id]
+		local where = "object " .. id
+		checkPlace(where, o.place)
+		if not reg.quests[o.quest] then
+			bad("%s: quest %s unknown", where, tostring(o.quest))
+		else
+			if o.node and not M.node(reg, o.quest, o.node) then
+				bad("%s: node %s missing", where, o.node)
+			end
+			if o.doc and not M.document(reg, o.quest, o.doc) then
+				bad("%s: document %s missing", where, o.doc)
+			end
+			checkEffects(where, o.quest, o.effects)
+		end
+		if o.rig then
+			checkOutfit(where, o.rig.outfit)
+		end
+		checkCond(where .. ".when", o.when)
+	end
+	for spawnId, list in pairs(reg.greetings) do
+		if not reg.spawns[spawnId] then
+			bad("greetings: %s is not a world spawn", spawnId)
+		end
+		for i, g in ipairs(list) do
+			if not M.node(reg, g.quest, g.node) then
+				bad("greetings.%s[%d]: node %s/%s missing", spawnId, i, tostring(g.quest), tostring(g.node))
+			end
+			checkCond("greetings." .. spawnId, g.when)
+		end
+	end
+	for _, id in ipairs(reg.spawnOrder) do
+		local s = reg.spawns[id]
+		if s.creatureGreeting and not M.node(reg, s.quest, s.creatureGreeting) then
+			bad("spawn %s: creatureGreeting %s missing", id, s.creatureGreeting)
+		end
+	end
+	for _, sc in ipairs(reg.scenes) do
+		checkPlace("scene " .. sc.id, sc.place)
+		if not M.node(reg, sc.quest, sc.node) then
+			bad("scene %s: node %s missing", sc.id, sc.node)
+		end
+		checkCond("scene " .. sc.id, sc.when)
+	end
+	for id, when in pairs(reg.gates) do
+		checkCond("gate " .. id, when)
+	end
+	for _, id in ipairs(reg.foeOrder) do
+		local f = reg.foes[id]
+		checkPlace("foe " .. id, f.place)
+		if f.from then
+			checkPlace("foe " .. id .. ".from", f.from)
+		end
+		checkOutfit("foe " .. id, f.outfit)
+		checkCond("foe " .. id, f.when)
+		checkEffects("foe " .. id, f.quest, f.onDefeat)
+		if f.play and not M.node(reg, f.quest, f.play) then
+			bad("foe %s: play node %s missing", id, f.play)
+		end
+		if f.hides and not reg.spawns[f.hides] then
+			bad("foe %s: hides %s is not a spawn", id, f.hides)
+		end
+	end
+	local ruleIds: { [string]: boolean } = {}
+	for _, r in ipairs(reg.rules) do
+		if ruleIds[r.id] then
+			bad("rule %s: duplicate id", r.id)
+		end
+		ruleIds[r.id] = true
+		checkCond("rule " .. r.id, r.when)
+		checkEffects("rule " .. r.id, "", r.effects)
+	end
+
+	-- factions and rewards
+	for _, id in ipairs(reg.factionOrder) do
+		local f = reg.factions[id]
+		if not reg.blocs[f.bloc] then
+			bad("faction %s: bloc %s unknown", id, tostring(f.bloc))
+		end
+		if not reg.tiers[f.tiers] then
+			bad("faction %s: tier ladder %s unknown", id, tostring(f.tiers))
+		end
+	end
+	for _, rel in ipairs(reg.relations) do
+		for _, side in ipairs({ rel.a, rel.b }) do
+			if #M.factionsOf(reg, side) == 0 then
+				bad("relation %s-%s: %s names no faction", rel.a, rel.b, side)
+			end
+		end
+		if not cfg.Rep.Ripple[rel.kind] then
+			bad("relation %s-%s: kind %s has no ripple", rel.a, rel.b, rel.kind)
+		end
+	end
+	for key, r in pairs(cfg.Rewards) do
+		for _, e in ipairs(r.rep or {}) do
+			if #M.factionsOf(reg, e[1]) == 0 then
+				bad("reward %s: faction %s unknown", key, e[1])
+			end
+		end
+		for _, e in ipairs(r.repIf or {}) do
+			if not reg.factions[e.faction] then
+				bad("reward %s: repIf faction %s unknown", key, tostring(e.faction))
+			end
+		end
+		if r.completes and not reg.quests[r.completes] then
+			bad("reward %s: completes unknown quest %s", key, r.completes)
+		end
+		for _, list in ipairs({ r.items or {}, r.take or {} }) do
+			for _, e in ipairs(list) do
+				if not (reg.items[e[1]] or (itemExists and itemExists(e[1]))) then
+					bad("reward %s: item %s unknown", key, tostring(e[1]))
+				end
+			end
+		end
+	end
+	for _, id in ipairs(reg.feudOrder) do
+		local f = reg.feuds[id]
+		if not reg.factions[f.faction] then
+			bad("feud %s: faction %s unknown", id, tostring(f.faction))
+		end
+		if type(f.against) ~= "table" or #f.against == 0 then
+			bad("feud %s: no against list", id)
+		end
+		for _, a in ipairs(f.against or {}) do
+			if not reg.factions[a] then
+				bad("feud %s: against faction %s unknown", id, tostring(a))
+			elseif reg.factions[f.faction] and not M.hostilePair(reg, f.faction, a) then
+				bad("feud %s: %s and %s are not rivals or enemies", id, f.faction, a)
+			end
+		end
+		if not (cfg.Feud and cfg.Feud.Rewards[f.reward]) then
+			bad("feud %s: reward %s not in LoreConfig.Feud.Rewards", id, tostring(f.reward))
+		end
+		if type(f.marks) ~= "number" or f.marks < 1 then
+			bad("feud %s: marks must be a whole number of at least 1", id)
+		end
+		if #f.brief > cfg.Feud.BriefMax then
+			bad("feud %s: brief is %d characters (Dialogue panel: at most %d)", id, #f.brief, cfg.Feud.BriefMax)
+		end
+	end
+	for _, s in ipairs(cfg.Quest.Start) do
+		if not (reg.order[s.quest] and reg.order[s.quest][s.stage]) then
+			bad("Quest.Start: %s/%s unknown", s.quest, s.stage)
+		end
+		if s.play and not M.node(reg, s.quest, s.play) then
+			bad("Quest.Start: play %s missing", s.play)
+		end
+	end
+	table.sort(problems)
+	return problems
+end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Loading from the place (ServerStorage.Lore)
+---------------------------------------------------------------------------------------------------------------------
+local cached: Registry? = nil
+
+local function requireAll(folder: Instance, out: { any })
+	for _, child in ipairs(folder:GetChildren()) do
+		if child:IsA("ModuleScript") and string.sub(child.Name, 1, 2) == "Q_" then
+			table.insert(out, (require :: any)(child))
+		elseif child:IsA("Folder") then
+			requireAll(child, out)
+		end
+	end
+end
+
+function M.get(items: { [string]: any }): Registry
+	if cached then
+		return cached
+	end
+	local root = script.Parent
+	local dataFolder = root:WaitForChild("Data")
+	local quests = {}
+	requireAll(dataFolder, quests)
+	table.sort(quests, function(a, b)
+		return (a.levels[1] or 0) < (b.levels[1] or 0)
+	end)
+	local req = require :: any
+	local reg = M.build({
+		config = req(root:WaitForChild("LoreConfig")),
+		quests = quests,
+		world = req(root:WaitForChild("NpcWorld")),
+		outfits = req(root:WaitForChild("NpcOutfits")),
+		items = items,
+		flow = req(dataFolder:WaitForChild("flow"):WaitForChild("QuestFlow")),
+		factions = req(dataFolder:WaitForChild("factions"):WaitForChild("Factions")),
+		feuds = req(dataFolder:WaitForChild("factions"):WaitForChild("Feuds")),
+		barks = req(dataFolder:WaitForChild("ambient"):WaitForChild("Barks")),
+	})
+	cached = reg
+	return reg
 end
 
 return M
