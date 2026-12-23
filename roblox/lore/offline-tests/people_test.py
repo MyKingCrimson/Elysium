@@ -18,12 +18,14 @@ FILE, REPORT, TOWN, MARKER, AWAKE, RESTING = {  # AWAKE, RESTING = how many of t
     "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "auramvale", "auramvale.coin_road", 9, 9),
 }[TURN]
 FROZEN = {"harbour": "b0dfc04", "bay": "7f250ac"}  # as they were handed over
+BAY_MAPS = "62dc0ad"  # LifeMaps of the bay: newer lanes
 
 
 def source(rel: str) -> str:  # what the add-on brings
     if TURN not in FROZEN:
         return (ROOT / "lore" / rel).read_text()
-    return subprocess.run(["git", "show", f"{FROZEN[TURN]}:roblox/lore/{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    commit = BAY_MAPS if TURN == "bay" and rel == "shared/LifeMaps.lua" else FROZEN[TURN]
+    return subprocess.run(["git", "show", f"{commit}:roblox/lore/{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
 stub = re.search(r"STUB = r'''(.*?)'''", (ROOT / "lore/offline-tests/install_test.py").read_text(), re.S).group(1)
