@@ -258,7 +258,7 @@ local towns: { [string]: Town } = {
 			-- her shutter is the one that sticks: she pushes it up herself, and down again at night (LoreUiConfig.Life.KeeperHours follows these hours)
 			au_mapmaker = { speed = WALK, side = 1, cover = "door_mapmaker", day = {
 				{ 6, "shutter", "shutter_up" }, { 6.5, "door_mapmaker", "read" }, { 11.6, "shop_bookseller", "trade" }, { 13, "door_mapmaker", "read" },
-				{ 16.4, "road_mid", "stand" }, { 17.4, "door_mapmaker", "fold" }, { 19.4, "shutter", "shutter_down" }, { 20.1, "door_mapmaker", "home" },
+				{ 16.4, "road_mid", "stand" }, { 17.4, "door_mapmaker", "fold" }, { 19.4, "shutter_evening", "shutter_down" }, { 20.1, "door_mapmaker", "home" },
 			} },
 			au_sweeper = { speed = 4, side = 1.4, cover = "door_cloth_south", day = {
 				{ 5.4, "sweep", "sweep_street" }, { 9, "bench_1", "sit" }, { 10, "sweep", "sweep_street" }, { 12.2, "door_cloth_south", "home" },

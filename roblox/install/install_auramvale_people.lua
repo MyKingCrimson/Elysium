@@ -10,7 +10,7 @@ local WHERE = {
 	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
-	{ where = "shared", name = "LifeActs", known = { 25904825, 242991897, 331870461, 574596423, 835812184, 904715353, 1081367836, 1097222594 }, awake = [=[
+	{ where = "shared", name = "LifeActs", known = { 25904825, 94010113, 242991897, 331870461, 574596423, 835812184, 904715353, 1081367836, 1097222594, 1870370095 }, awake = [=[
 return acts]=], asleep = [=[
 return { stand = acts.stand, greet = { pose = {} } }]=],
 		text = [=[
@@ -25,7 +25,7 @@ return { stand = acts.stand, greet = { pose = {} } }]=],
 --   are on the ground; front = the hand nearer to the net.
 -- keys = poses on a timeline instead of swings, for work with a beginning and an end: every key names all joints it shares with `pose`; flow = passes
 --   through without stopping. every = seconds until it begins again, on the shared clock; once = it is done one time from the moment they arrive, then
---   they just stand. walks = { from, to, { studs forward, one per round } }: a step between two seconds of the round. lid = how far the shutter they
+--   they just stand. walks = { from, to, { studs forward, one per round } }: a step between two seconds of the round (with once: the one step). lid = how far the shutter they
 --   push stands open, in degrees (LifeFx.shutters).
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
 
@@ -189,25 +189,34 @@ do
 		walks = { from = step, to = step + STEP, studs = { 0.85, 0.85, -0.85, -0.85 } } }
 end
 
--- A shop's shutter pushed up with a forked pole in three pushes, out of the knees and with a step back (measured on the hinge: the fork stays on its
--- edge). In the evening the same the other way round.
+-- A shop's shutter pushed up with a forked pole over the counter in three pushes, two steps back while it swings out (solved on the mapmaker's own
+-- hinge, 8.08 studs up, leaf 3.6: the fork stays on its edge, the pole runs along the right side). In the evening the same the other way round.
 local PUSH: { Key } = {
-	{ at = 0, lid = 10, pose = { LS = { 50.3, -47.7, 0 }, LE = { 56.5, 0, 0 }, RS = { 52.3, 52.9, 0 }, RE = { 21.3, 0, 0 }, N = { 8, 0, 0 }, RH = { 40.1, 0, 3 }, RK = { -64.5, 0, 0 }, LH = { 28.1, 0, -3 }, LK = { -61.5, 0, 0 }, RA = { 24.3, 0, 0 }, LA = { 33.3, 0, 0 }, W = { -3.0, -4, 0 } } },
-	{ at = 0.5, lid = 10, flow = true, pose = { LS = { 50.3, -47.7, 0 }, LE = { 56.5, 0, 0 }, RS = { 52.3, 52.9, 0 }, RE = { 21.3, 0, 0 }, N = { 8, 0, 0 }, RH = { 40.1, 0, 3 }, RK = { -64.5, 0, 0 }, LH = { 28.1, 0, -3 }, LK = { -61.5, 0, 0 }, RA = { 24.3, 0, 0 }, LA = { 33.3, 0, 0 }, W = { -3.0, -4, 0 } } },
-	{ at = 0.75, lid = 14, flow = true, pose = { LS = { 50, -47.3, 0 }, LE = { 54.5, 0, 0 }, RS = { 63.1, 51.9, 0 }, RE = { 0.2, 0, 0 }, N = { 9.4, 0, 0 }, RH = { 38.2, 0, 3 }, RK = { -61.2, 0, 0 }, LH = { 26.2, 0, -3 }, LK = { -58.2, 0, 0 }, RA = { 23, 0, 0 }, LA = { 32, 0, 0 }, W = { -2.5, -4, 0 } } },
-	{ at = 1.05, lid = 18, flow = true, pose = { LS = { 50.2, -47, 0 }, LE = { 52.9, 0, 0 }, RS = { 62.8, 51.1, 0 }, RE = { 0, 0, 0 }, N = { 10.8, 0, 0 }, RH = { 36.3, 0, 3 }, RK = { -57.9, 0, 0 }, LH = { 24.3, 0, -3 }, LK = { -54.9, 0, 0 }, RA = { 21.7, 0, 0 }, LA = { 30.7, 0, 0 }, W = { -2.0, -4, 0 } } },
-	{ at = 1.3, lid = 22, flow = true, pose = { LS = { 50.8, -46.6, 0 }, LE = { 51.8, 0, 0 }, RS = { 63, 50.3, 0 }, RE = { 0, 0, 0 }, N = { 12.3, 0, 0 }, RH = { 34.2, 0, 3 }, RK = { -54.5, 0, 0 }, LH = { 22.2, 0, -3 }, LK = { -51.5, 0, 0 }, RA = { 20.3, 0, 0 }, LA = { 29.3, 0, 0 }, W = { -1.5, -4, 0 } } },
-	{ at = 1.5, lid = 28, flow = true, pose = { LS = { 52.7, -46.1, 0 }, LE = { 50.9, 0, 0 }, RS = { 64.6, 49, 0 }, RE = { 0, 0, 0 }, N = { 14.8, 0, 0 }, RH = { 30.5, 0, 3 }, RK = { -49.4, 0, 0 }, LH = { 18.8, 0, -3 }, LK = { -45.6, 0, 0 }, RA = { 18.8, 0, 0 }, LA = { 26.9, 0, 0 }, W = { -0.6, -4, 0 } } },
-	{ at = 1.7, lid = 35, flow = true, pose = { LS = { 55.9, -45.6, 0 }, LE = { 50.5, 0, 0 }, RS = { 67.1, 48.5, 0 }, RE = { 0, 0, 0 }, N = { 17.3, 0, 0 }, RH = { 18.3, 0, 3 }, RK = { -72.3, 0, 0 }, LH = { 15.1, 0, -3 }, LK = { -39.4, 0, 0 }, RA = { 54, 0, 0 }, LA = { 24.3, 0, 0 }, W = { 0.3, -4, 0 } } },
-	{ at = 1.95, lid = 39, flow = true, pose = { LS = { 58.5, -45.2, 0 }, LE = { 49.9, 0, 0 }, RS = { 69, 48.4, 0 }, RE = { 0, 0, 0 }, N = { 18.8, 0, 0 }, RH = { 24.8, 0, 3 }, RK = { -38.5, 0, 0 }, LH = { 11.9, 0, -3 }, LK = { -38.4, 0, 0 }, RA = { 13.7, 0, 0 }, LA = { 26.5, 0, 0 }, W = { 0.8, -4, 0 } } },
-	{ at = 2.1, lid = 39, flow = true, pose = { LS = { 58.5, -45.2, 0 }, LE = { 49.9, 0, 0 }, RS = { 69, 48.4, 0 }, RE = { 0, 0, 0 }, N = { 18.8, 0, 0 }, RH = { 24.8, 0, 3 }, RK = { -38.5, 0, 0 }, LH = { 11.9, 0, -3 }, LK = { -38.4, 0, 0 }, RA = { 13.7, 0, 0 }, LA = { 26.5, 0, 0 }, W = { 0.8, -4, 0 } } },
-	{ at = 2.35, lid = 44, flow = true, pose = { LS = { 62.3, -44.7, 0 }, LE = { 48.6, 0, 0 }, RS = { 71.6, 48.3, 0 }, RE = { 0, 0, 0 }, N = { 20.5, 0, 0 }, RH = { 22, 0, 3 }, RK = { -33.7, 0, 0 }, LH = { 1.8, 0, -3 }, LK = { -58.8, 0, 0 }, RA = { 11.7, 0, 0 }, LA = { 57, 0, 0 }, W = { 1.4, -4, 0 } } },
-	{ at = 2.55, lid = 52, flow = true, pose = { LS = { 71.2, -43.8, 0 }, LE = { 43.4, 0, 0 }, RS = { 73.2, 47.3, 0 }, RE = { 7.3, 0, 0 }, N = { 23.4, 0, 0 }, RH = { 17.1, 0, 3 }, RK = { -25.2, 0, 0 }, LH = { 5.1, 0, -3 }, LK = { -22.2, 0, 0 }, RA = { 8.1, 0, 0 }, LA = { 17.1, 0, 0 }, W = { 2.4, -4, 0 } } },
-	{ at = 2.75, lid = 59, flow = true, pose = { LS = { 85.8, -42.7, 0 }, LE = { 30.1, 0, 0 }, RS = { 84.3, 45.9, 0 }, RE = { 0, 0, 0 }, N = { 26.3, 0, 0 }, RH = { 11.4, 0, 3 }, RK = { -15.3, 0, 0 }, LH = { -0.6, 0, -3 }, LK = { -12.3, 0, 0 }, RA = { 3.9, 0, 0 }, LA = { 12.9, 0, 0 }, W = { 3.4, -4, 0 } } },
-	{ at = 3, lid = 64, pose = { LS = { 104.8, -41.9, 0 }, LE = { 4.1, 0, 0 }, RS = { 89.2, 45, 0 }, RE = { 0, 0, 0 }, N = { 28, 0, 0 }, RH = { 6, 0, 3 }, RK = { -6, 0, 0 }, LH = { -6, 0, -3 }, LK = { -3, 0, 0 }, RA = { 0, 0, 0 }, LA = { 9, 0, 0 }, W = { 4.0, -4, 0 } } },
+	{ at = 0, lid = 6.9, pose = { LS = { 79.5, -36.9, 0 }, LE = { 0.4, 0, 0 }, RS = { 10.5, 41.5, 0 }, RE = { 88.2, 0, 0 }, N = { 15.4, 34.9, 4.6 }, RH = { 21.8, 0, 3 }, RK = { -53.5, 0, 0 }, LH = { 40.5, 0, -3 }, LK = { -53.5, 0, 0 }, RA = { 31.6, 0, 0 }, LA = { 13, 0, 0 }, W = { -12.4, -46.5, -7.7 } } },
+	{ at = 0.5, lid = 6.9, flow = true, pose = { LS = { 79.5, -36.9, 0 }, LE = { 0.4, 0, 0 }, RS = { 10.5, 41.5, 0 }, RE = { 88.2, 0, 0 }, N = { 15.4, 34.9, 4.6 }, RH = { 21.8, 0, 3 }, RK = { -53.5, 0, 0 }, LH = { 40.5, 0, -3 }, LK = { -53.5, 0, 0 }, RA = { 31.6, 0, 0 }, LA = { 13, 0, 0 }, W = { -12.4, -46.5, -7.7 } } },
+	{ at = 0.62, lid = 8.6, flow = true, pose = { LS = { 77.9, -38.6, 0 }, LE = { 0, 0, 0 }, RS = { 8.2, 40.6, 0 }, RE = { 87.5, 0, 0 }, N = { 16.3, 35.7, 4.6 }, RH = { 22.3, 0, 3 }, RK = { -54.3, 0, 0 }, LH = { 40.5, 0, -3 }, LK = { -53.5, 0, 0 }, RA = { 32, 0, 0 }, LA = { 13, 0, 0 }, W = { -12.4, -47.6, -7.7 } } },
+	{ at = 0.75, lid = 12.3, flow = true, pose = { LS = { 76.4, -43.3, 0 }, LE = { 0, 0, 0 }, RS = { 1.9, 40.1, 0 }, RE = { 91.8, 0, 0 }, N = { 17.1, 35.7, 4.7 }, RH = { 28.6, 0, 3 }, RK = { -69.8, 0, 0 }, LH = { 40.9, 0, -3 }, LK = { -53, 0, 0 }, RA = { 41.2, 0, 0 }, LA = { 12.1, 0, 0 }, W = { -12.1, -47.7, -7.9 } } },
+	{ at = 0.88, lid = 16, flow = true, pose = { LS = { 75.1, -45.6, 0 }, LE = { 0, 0, 0 }, RS = { -0.6, 38.3, 0 }, RE = { 91.8, 0, 0 }, N = { 17.9, 37.4, 5 }, RH = { 25.4, 0, 3 }, RK = { -73.4, 0, 0 }, LH = { 41.7, 0, -3 }, LK = { -51.8, 0, 0 }, RA = { 48, 0, 0 }, LA = { 10.1, 0, 0 }, W = { -12, -49.9, -8.3 } } },
+	{ at = 1, lid = 17.7, flow = true, pose = { LS = { 75.2, -45.6, 0 }, LE = { 0, 0, 0 }, RS = { -0.7, 38.4, 0 }, RE = { 91.5, 0, 0 }, N = { 18.8, 37.2, 5 }, RH = { 16.5, 0, 3 }, RK = { -65, 0, 0 }, LH = { 42.6, 0, -3 }, LK = { -49.6, 0, 0 }, RA = { 48.5, 0, 0 }, LA = { 7, 0, 0 }, W = { -12, -49.6, -8.3 } } },
+	{ at = 1.12, lid = 18.3, flow = true, pose = { LS = { 75.5, -44.2, 0 }, LE = { 0.3, 0, 0 }, RS = { 0.3, 39.5, 0 }, RE = { 90.5, 0, 0 }, N = { 19.7, 36.1, 4.8 }, RH = { 6.4, 0, 3 }, RK = { -47.5, 0, 0 }, LH = { 43.2, 0, -3 }, LK = { -46.1, 0, 0 }, RA = { 41.1, 0, 0 }, LA = { 2.9, 0, 0 }, W = { -12.1, -48.1, -8 } } },
+	{ at = 1.25, lid = 21.6, flow = true, pose = { LS = { 75.3, -44.8, 0 }, LE = { 0.2, 0, 0 }, RS = { -0, 39.2, 0 }, RE = { 90.2, 0, 0 }, N = { 20.4, 36.3, 4.9 }, RH = { 6.9, 0, 3 }, RK = { -42.9, 0, 0 }, LH = { 49, 0, -3 }, LK = { -50.9, 0, 0 }, RA = { 36, 0, 0 }, LA = { 1.9, 0, 0 }, W = { -11.7, -48.4, -8.2 } } },
+	{ at = 1.38, lid = 26.8, flow = true, pose = { LS = { 74.5, -46.5, 0 }, LE = { 0, 0, 0 }, RS = { -1.3, 38.3, 0 }, RE = { 89.1, 0, 0 }, N = { 21.1, 37.3, 5.1 }, RH = { 12.4, 0, 3 }, RK = { -46.6, 0, 0 }, LH = { 57.7, 0, -3 }, LK = { -68.4, 0, 0 }, RA = { 34.2, 0, 0 }, LA = { 10.7, 0, 0 }, W = { -11.3, -49.8, -8.5 } } },
+	{ at = 1.5, lid = 33.1, flow = true, pose = { LS = { 73.5, -48.4, 0 }, LE = { 0, 0, 0 }, RS = { -3.2, 37.5, 0 }, RE = { 86.8, 0, 0 }, N = { 21.8, 38.4, 5.2 }, RH = { 17.2, 0, 3 }, RK = { -48.9, 0, 0 }, LH = { 55.6, 0, -3 }, LK = { -75.8, 0, 0 }, RA = { 31.6, 0, 0 }, LA = { 20.2, 0, 0 }, W = { -11.1, -51.2, -8.7 } } },
+	{ at = 1.62, lid = 39.3, flow = true, pose = { LS = { 73.4, -49.8, 0 }, LE = { 0, 0, 0 }, RS = { -3.5, 37.3, 0 }, RE = { 83.5, 0, 0 }, N = { 22.8, 38.5, 5.2 }, RH = { 21.3, 0, 3 }, RK = { -49.9, 0, 0 }, LH = { 45, 0, -3 }, LK = { -69.4, 0, 0 }, RA = { 28.6, 0, 0 }, LA = { 24.4, 0, 0 }, W = { -11.2, -51.4, -8.7 } } },
+	{ at = 1.75, lid = 44.6, flow = true, pose = { LS = { 74.2, -50.3, 0 }, LE = { 0.2, 0, 0 }, RS = { -3.4, 37.2, 0 }, RE = { 83, 0, 0 }, N = { 23.5, 37.9, 5.2 }, RH = { 24.5, 0, 3 }, RK = { -49.7, 0, 0 }, LH = { 32.3, 0, -3 }, LK = { -50.1, 0, 0 }, RA = { 25.2, 0, 0 }, LA = { 17.9, 0, 0 }, W = { -10.8, -50.5, -8.6 } } },
+	{ at = 1.88, lid = 47.9, flow = true, pose = { LS = { 75.2, -49.9, 0 }, LE = { 0.7, 0, 0 }, RS = { -3, 37.2, 0 }, RE = { 82.8, 0, 0 }, N = { 24.3, 37, 5 }, RH = { 33.7, 0, 3 }, RK = { -61.8, 0, 0 }, LH = { 33.4, 0, -3 }, LK = { -47.2, 0, 0 }, RA = { 28.1, 0, 0 }, LA = { 13.8, 0, 0 }, W = { -10.7, -49.4, -8.3 } } },
+	{ at = 2, lid = 48.5, flow = true, pose = { LS = { 76, -48.9, 0 }, LE = { 1.2, 0, 0 }, RS = { -2, 37.6, 0 }, RE = { 83, 0, 0 }, N = { 25.4, 36, 4.8 }, RH = { 38.6, 0, 3 }, RK = { -72.5, 0, 0 }, LH = { 33.6, 0, -3 }, LK = { -43.8, 0, 0 }, RA = { 33.9, 0, 0 }, LA = { 10.2, 0, 0 }, W = { -11, -48.1, -8.1 } } },
+	{ at = 2.12, lid = 48.6, flow = true, pose = { LS = { 76.7, -48.4, 0 }, LE = { 1.3, 0, 0 }, RS = { -0.1, 38.6, 0 }, RE = { 83.3, 0, 0 }, N = { 26.7, 35, 5 }, RH = { 33.2, 0, 3 }, RK = { -68.7, 0, 0 }, LH = { 33.1, 0, -3 }, LK = { -40.2, 0, 0 }, RA = { 35.6, 0, 0 }, LA = { 7.1, 0, 0 }, W = { -11.6, -46.6, -8.3 } } },
+	{ at = 2.25, lid = 51.1, flow = true, pose = { LS = { 77.2, -48.7, 0 }, LE = { 1.4, 0, 0 }, RS = { 0.6, 38.4, 0 }, RE = { 81.8, 0, 0 }, N = { 27.8, 34.7, 5.1 }, RH = { 20.2, 0, 3 }, RK = { -50, 0, 0 }, LH = { 32, 0, -3 }, LK = { -37.1, 0, 0 }, RA = { 29.8, 0, 0 }, LA = { 5.1, 0, 0 }, W = { -12, -46.3, -8.4 } } },
+	{ at = 2.38, lid = 56.4, flow = true, pose = { LS = { 77.5, -49.2, 0 }, LE = { 0.4, 0, 0 }, RS = { 4.3, 40, 0 }, RE = { 73.3, 0, 0 }, N = { 28.8, 33.4, 5 }, RH = { 12.4, 0, 3 }, RK = { -36.6, 0, 0 }, LH = { 30.6, 0, -3 }, LK = { -34.7, 0, 0 }, RA = { 24.1, 0, 0 }, LA = { 4.1, 0, 0 }, W = { -12.2, -44.5, -8.3 } } },
+	{ at = 2.5, lid = 63.3, flow = true, pose = { LS = { 80.2, -49.9, 0 }, LE = { 1.8, 0, 0 }, RS = { 3.2, 39.3, 0 }, RE = { 79.2, 0, 0 }, N = { 28.2, 32.3, 5 }, RH = { 11.2, 0, 3 }, RK = { -34.5, 0, 0 }, LH = { 29.3, 0, -3 }, LK = { -32.5, 0, 0 }, RA = { 23.2, 0, 0 }, LA = { 3.2, 0, 0 }, W = { -9.6, -43.1, -8.3 } } },
+	{ at = 2.62, lid = 70.6, flow = true, pose = { LS = { 84.4, -49.8, 0 }, LE = { 4.7, 0, 0 }, RS = { 4.6, 39, 0 }, RE = { 81.8, 0, 0 }, N = { 28.9, 30.7, 4.8 }, RH = { 10.2, 0, 3 }, RK = { -32.6, 0, 0 }, LH = { 28.1, 0, -3 }, LK = { -30.5, 0, 0 }, RA = { 22.4, 0, 0 }, LA = { 2.5, 0, 0 }, W = { -9.3, -41, -8 } } },
+	{ at = 2.75, lid = 77.2, flow = true, pose = { LS = { 90.1, -49, 0 }, LE = { 7.4, 0, 0 }, RS = { 6.2, 39.5, 0 }, RE = { 78.6, 0, 0 }, N = { 30.7, 29.5, 4.4 }, RH = { 9.3, 0, 3 }, RK = { -31.1, 0, 0 }, LH = { 27.1, 0, -3 }, LK = { -28.9, 0, 0 }, RA = { 21.7, 0, 0 }, LA = { 1.8, 0, 0 }, W = { -10.9, -39.3, -7.4 } } },
+	{ at = 2.88, lid = 82, flow = true, pose = { LS = { 94.9, -47.3, 0 }, LE = { 9.3, 0, 0 }, RS = { 8.6, 41.3, 0 }, RE = { 77.8, 0, 0 }, N = { 31.4, 29, 4.3 }, RH = { 8.8, 0, 3 }, RK = { -30.1, 0, 0 }, LH = { 26.4, 0, -3 }, LK = { -27.8, 0, 0 }, RA = { 21.3, 0, 0 }, LA = { 1.4, 0, 0 }, W = { -10.4, -38.7, -7.2 } } },
+	{ at = 3, lid = 83.9, pose = { LS = { 97.1, -46.2, 0 }, LE = { 9.6, 0, 0 }, RS = { 10, 42.1, 0 }, RE = { 77.6, 0, 0 }, N = { 32, 29.1, 4.4 }, RH = { 8.6, 0, 3 }, RK = { -29.7, 0, 0 }, LH = { 26.2, 0, -3 }, LK = { -27.4, 0, 0 }, RA = { 21.1, 0, 0 }, LA = { 1.2, 0, 0 }, W = { -10.1, -38.7, -7.3 } } },
 }
-local function shutter(keys: { Key }): Act
-	return { pose = keys[1].pose, keys = keys, once = 4.4, planted = true, tool = "shutter_pole" }
+local function shutter(keys: { Key }, from: number, to: number, studs: number): Act
+	return { pose = keys[1].pose, keys = keys, once = 4.4, planted = true, tool = "shutter_pole", walks = { from = from, to = to, studs = { studs } } }
 end
 local LOWER: { Key } = {}
 for i = #PUSH, 1, -1 do
@@ -215,7 +224,7 @@ for i = #PUSH, 1, -1 do
 	k.at = PUSH[#PUSH].at - k.at
 	table.insert(LOWER, k)
 end
-acts.shutter_up, acts.shutter_down = shutter(PUSH), shutter(LOWER)
+acts.shutter_up, acts.shutter_down = shutter(PUSH, 0.6, 2.3, -1.4), shutter(LOWER, 0.7, 2.4, 1.4) -- lowered from a spot 1.4 further out
 
 -- A tray of loaves held by its two ends: to customers, and on the way to them.
 acts.offer = { pose = { RS = { 21, 0, 0 }, RE = { 53.8, 0, 0 }, LS = { 21, 0, 0 }, LE = { 53.8, 0, 0 }, W = { 3, 0, 0 }, N = { 2, 0, 0 } },
@@ -247,7 +256,7 @@ end
 
 return acts
 ]=] },
-	{ where = "shared", name = "LifeData", known = { 5651449, 247436796, 705674070, 1150113289, 1232565242, 1689866140, 1690677912, 1986865402 }, awake = [=[
+	{ where = "shared", name = "LifeData", known = { 5651449, 247436796, 534702336, 537958795, 705674070, 1150113289, 1232565242, 1689866140, 1690677912, 1986865402 }, awake = [=[
 return { towns = towns, standing = standing, walk = WALK }]=], asleep = [=[
 return { towns = {}, standing = {}, walk = WALK }]=],
 		text = [=[
@@ -511,7 +520,7 @@ local towns: { [string]: Town } = {
 			-- her shutter is the one that sticks: she pushes it up herself, and down again at night (LoreUiConfig.Life.KeeperHours follows these hours)
 			au_mapmaker = { speed = WALK, side = 1, cover = "door_mapmaker", day = {
 				{ 6, "shutter", "shutter_up" }, { 6.5, "door_mapmaker", "read" }, { 11.6, "shop_bookseller", "trade" }, { 13, "door_mapmaker", "read" },
-				{ 16.4, "road_mid", "stand" }, { 17.4, "door_mapmaker", "fold" }, { 19.4, "shutter", "shutter_down" }, { 20.1, "door_mapmaker", "home" },
+				{ 16.4, "road_mid", "stand" }, { 17.4, "door_mapmaker", "fold" }, { 19.4, "shutter_evening", "shutter_down" }, { 20.1, "door_mapmaker", "home" },
 			} },
 			au_sweeper = { speed = 4, side = 1.4, cover = "door_cloth_south", day = {
 				{ 5.4, "sweep", "sweep_street" }, { 9, "bench_1", "sit" }, { 10, "sweep", "sweep_street" }, { 12.2, "door_cloth_south", "home" },
@@ -1163,7 +1172,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeMaps", known = { 160388788, 503342340, 1297645337, 1878764404, 2046164965 }, awake = [=[
+	{ where = "shared", name = "LifeMaps", known = { 160388788, 503342340, 1297645337, 1878764404, 2046164965, 2136119855 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -1206,7 +1215,7 @@ return {
 			{ id = "shop_bets", x = -17603.7, y = 41, z = 23248, yaw = 179 },
 			{ id = "keeper_bets", x = -17605.2, y = 41.1, z = 23253.9, yaw = 359 },
 			{ id = "door_bets", x = -17594.8, y = 41, z = 23250.9, yaw = 359 },
-			{ id = "shutter", x = -17642.2, y = 41, z = 23201.7, yaw = 359 },
+			{ id = "shutter", x = -17643.6, y = 41, z = 23202.3, yaw = 359 },
 			{ id = "sweep", x = -17641.7, y = 41, z = 23248, yaw = 103 },
 			{ id = "cart_driver", x = -17679.4, y = 40.7, z = 23216.2, yaw = 60 },
 			{ id = "cask_from", x = -17659.9, y = 40.7, z = 23217.6, yaw = 353 },
@@ -1224,6 +1233,7 @@ return {
 			{ id = "alley", x = -17633.7, y = 40.8, z = 23193.5, yaw = 342 },
 			{ id = "road_west", x = -17718, y = 40.7, z = 23223.2, yaw = 269 },
 			{ id = "road_arena", x = -17500.3, y = 40.7, z = 23241.7, yaw = 269 },
+			{ id = "shutter_evening", x = -17643.6, y = 41, z = 23203.7, yaw = 359 },
 		},
 		lanes = {
 			{ { -17718, 40.7, 23223 }, { -17717, 40.7, 23224 }, { -17694, 40.7, 23224 }, { -17679, 40.7, 23224 }, { -17657, 40.7, 23224 }, { -17654, 40.7, 23227 }, { -17647, 40.7, 23234 }, { -17625, 40.7, 23235 } },
@@ -2341,7 +2351,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeProps", known = { 40572146, 967859961, 1324046632, 1335946545 }, awake = [=[
+	{ where = "shared", name = "LifeProps", known = { 40572146, 510942321, 967859961, 1324046632, 1335946545 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -2385,7 +2395,7 @@ local props: { [string]: Prop } = {
 	slate = { model = "PropSlate", part = "UpperTorso", at = { -0.6, 0.36, -1.24 }, turn = { 166, 0, 180 } },
 	chalk = { model = "PropChalk", part = "RightHand", at = { 0, -0.42, -0.1 }, turn = { 0, 0, 0 } },
 	watch_staff = { model = "PropWatchStaff", part = "UpperTorso", at = { 1.55, -0.79, -1.25 }, turn = { 0, 180, 0 } }, -- its foot a hair off the paving
-	shutter_pole = { model = "PropShutterPole", part = "RightHand", at = { 0, 0, 0 }, turn = { 0, 0, 0 }, across = "LeftHand", middle = { 0, 0.725, 0 } },
+	shutter_pole = { model = "PropShutterPole", part = "RightHand", at = { 0, 0, 0 }, turn = { 0, 0, 0 }, across = "LeftHand", middle = { 0, 0.575, 0 } },
 	cask_pole = { model = "PropPole", part = "UpperTorso", at = { 1.46, 1.08, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.2 } },
 	cask = { model = "PropSlungCask", part = "UpperTorso", at = { 1.46, 1.08, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.102, 2.8 }, sway = { 2, 3 } },
 	stool = { model = "PropStool", part = "HumanoidRootPart", at = { 0, 0, 0.05 }, turn = { 0, 180, 0 }, stands = 0.7 }, -- as high as LoreUiConfig.Life.SeatHeight
@@ -2401,7 +2411,7 @@ local props: { [string]: Prop } = {
 
 return props
 ]=] },
-	{ where = "shared", name = "LifeShow", known = { 37157267, 375772358, 768096538, 916495787 }, awake = [=[
+	{ where = "shared", name = "LifeShow", known = { 37157267, 375772358, 768096538, 916495787, 1269933524 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -2617,12 +2627,16 @@ local function handsOn(haul: any): { BasePart }
 	return out
 end
 
--- Studs in front of their spot after so many steps of their work (LifeActs walks); without a round they take one step and stay.
+-- Studs in front of their spot after so many steps of their work (LifeActs walks).
 local function ahead(w: any, now: number): number
 	local act = not w.moving and Acts[w.act]
 	local walks = act and act.walks
 	if not walks then
 		return 0
+	end
+	if act.once then -- since they came; afterwards they stay where the step ended
+		local u = math.clamp(((w.since or act.once) - walks.from) / (walks.to - walks.from), 0, 1)
+		return walks.studs[1] * u * u * (3 - 2 * u)
 	end
 	local round = math.floor(now / act.every)
 	local u = math.clamp((now - round * act.every - walks.from) / (walks.to - walks.from), 0, 1)

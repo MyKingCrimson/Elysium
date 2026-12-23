@@ -1,4 +1,4 @@
-{"about":"Auramvale, the walkable city (ServerStorage.CityInstances, copied to Workspace.LiveCities while somebody is there): the coin road west of the Crossroads at sunrise. Drawing stage, not in the game. Positions are in the walkable city's own space. y = the floor the feet stand on; facing = Orientation.Y in degrees (0 looks along -Z); seat = height of the seat top above y. keeper_* stand inside the arch behind their counter: no lane leads there, they stay. shop_* is the customer in front. shutter: one person pushes the mapmaker's shutter up with a pole. cask_from to cask_to: two people carry a cask on a pole. board_1..4: betting on the day's bouts. alley: a night trader packs up. Lanes are 4 studs wide; every lane ends on a point of another lane. People here must come and go with the city copy.","town":"auramvale","version":2,"width":4,"fits":"the redrawn street only","needs":["the redrawn street, bazaar gate, crossroads fountain and Arena front"],"spots":[
+{"about":"Auramvale, the walkable city (ServerStorage.CityInstances, copied to Workspace.LiveCities while somebody is there): the coin road west of the Crossroads at sunrise. Drawing stage, not in the game. Positions are in the walkable city's own space. y = the floor the feet stand on; facing = Orientation.Y in degrees (0 looks along -Z); seat = height of the seat top above y. keeper_* stand inside the arch behind their counter: no lane leads there, they stay. shop_* is the customer in front. shutter: one person pushes the mapmaker's shutter up with a pole. cask_from to cask_to: two people carry a cask on a pole. board_1..4: betting on the day's bouts. alley: a night trader packs up. Lanes are 4 studs wide; every lane ends on a point of another lane. People here must come and go with the city copy.","town":"auramvale","version":3,"width":4,"fits":"the redrawn street only","needs":["the redrawn street, bazaar gate, crossroads fountain and Arena front"],"spots":[
 {"id":"shop_potter","x":-17717.3,"y":41,"z":23200.8,"facing":359},
 {"id":"keeper_potter","x":-17715.8,"y":41.1,"z":23194.8,"facing":179},
 {"id":"door_potter","x":-17708.3,"y":41,"z":23198.2,"facing":179},
@@ -30,7 +30,7 @@
 {"id":"shop_bets","x":-17603.7,"y":41,"z":23248,"facing":179},
 {"id":"keeper_bets","x":-17605.2,"y":41.1,"z":23253.9,"facing":359},
 {"id":"door_bets","x":-17594.8,"y":41,"z":23250.9,"facing":359},
-{"id":"shutter","x":-17642.2,"y":41,"z":23201.7,"facing":359},
+{"id":"shutter","x":-17642.2,"y":41,"z":23202.2,"facing":359},
 {"id":"sweep","x":-17641.7,"y":41,"z":23248,"facing":103},
 {"id":"cart_driver","x":-17679.4,"y":40.7,"z":23216.2,"facing":60},
 {"id":"cask_from","x":-17659.9,"y":40.7,"z":23217.6,"facing":353},

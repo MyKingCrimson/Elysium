@@ -1,0 +1,18 @@
+{
+ "about": "The mapmaker stands left of the gap between her globes, so that the long pole runs over the counter on her right (LifeActs shutter_up). In the evening she begins where the push ended, 1.4 studs further out.",
+ "move": {
+  "shutter": [
+   -17643.6,
+   23202.3
+  ]
+ },
+ "spots": [
+  {
+   "id": "shutter_evening",
+   "x": -17643.6,
+   "y": 41,
+   "z": 23203.7,
+   "facing": 359
+  }
+ ]
+}

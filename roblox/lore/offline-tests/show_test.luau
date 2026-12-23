@@ -237,7 +237,7 @@ play(10.72, 40, corner, function()
 	broom = broom or has("au_sweeper", 1)
 end)
 check(broom and out > 1.4 and out < 1.8 and back > -0.1, ("sweeping, two steps on and two back: %.2f to %.2f"):format(back, out))
-local pole, half, straight = false, false, 0
+local pole, half, straight, z0, z1 = false, false, 0, 1e6, -1e6
 play(6, 75, corner, function()
 	local m = people.au_mapmaker
 	if has("au_mapmaker", 1) then
@@ -252,8 +252,12 @@ play(6, 75, corner, function()
 	end
 	local a = shut(hers, hersOpen)
 	half = half or (a > 15 and a < 45)
+	if a > 1 and a < 53 and m.PrimaryPart.Position.X > -17645 then
+		z0, z1 = math.min(z0, m.PrimaryPart.Position.Z), math.max(z1, m.PrimaryPart.Position.Z)
+	end
 end)
 check(pole and half and straight > 0.999, "she pushes it up with the pole in both hands: " .. tostring(pole) .. " " .. tostring(half) .. " " .. straight)
+check(z1 - z0 > 1.3 and z1 - z0 < 1.5, ("two steps back while it swings out: %.2f"):format(z1 - z0))
 check(shut(hers, hersOpen) < 0.5 and shut(shop, shopOpen) < 0.5, ("all open after sunrise: %.1f %.1f"):format(shut(shop, shopOpen), shut(hers, hersOpen)))
 play(6.35, 6, corner)
 check(has("au_mapmaker", 0), "the pole is put away")

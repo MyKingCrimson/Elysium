@@ -210,12 +210,16 @@ local function handsOn(haul: any): { BasePart }
 	return out
 end
 
--- Studs in front of their spot after so many steps of their work (LifeActs walks); without a round they take one step and stay.
+-- Studs in front of their spot after so many steps of their work (LifeActs walks).
 local function ahead(w: any, now: number): number
 	local act = not w.moving and Acts[w.act]
 	local walks = act and act.walks
 	if not walks then
 		return 0
+	end
+	if act.once then -- since they came; afterwards they stay where the step ended
+		local u = math.clamp(((w.since or act.once) - walks.from) / (walks.to - walks.from), 0, 1)
+		return walks.studs[1] * u * u * (3 - 2 * u)
 	end
 	local round = math.floor(now / act.every)
 	local u = math.clamp((now - round * act.every - walks.from) / (walks.to - walks.from), 0, 1)
