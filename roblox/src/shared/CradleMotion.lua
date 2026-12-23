@@ -48,11 +48,11 @@ local CFG = {
 	-- the loose feelers
 	Arms = { 1, 12, 13, 27 }, -- which feelers let go in a fight: the two at each side of the gap before her
 	Haste = 1.6, Let = 1.5, Take = 2.2, -- in a fight a sleeper is laid down so much faster; seconds in which a feeler then rises, or lies down again
-	Aim = { -0.42, 0.02 }, -- radians a strike turns inward and outward at most: further out the sleepers lie
+	Aim = { -0.42, -0.08 }, -- radians a strike turns inward and outward at most: further out the sleepers lie
 	Weave = 5, -- degrees they weave
 	Swing = 0.05, -- seconds each piece comes after the one before it
 	Birth = { Each = 0.75, Push = 1.1, Rest = 0.35, Gravity = 55, Out = 3.2 }, -- seconds between two, seconds to squeeze out, to hang in the rim; studs a second squared; studs a second away from her
-	End = { Shut = 0.5, Hold = 2.6, Sink = 6.5, Low = 3.75, Roll = 5, Go = 3.4, Each = 3.6, Dark = 0.55 }, -- all plates shut at once; for one breath; she has sunk so many studs and rolled over so many degrees by then; the first sleeper is let go, and one after another, round her on both sides, within so many seconds
+	End = { Shut = 0.5, Hold = 2.6, Sink = 6.5, Arms = 5.4, Low = 3.75, Roll = 5, Go = 3.4, Each = 3.6, Dark = 0.55 }, -- all plates shut at once; for one breath; she has sunk so many studs and rolled over so many degrees by then, her loose feelers lie on the floor sooner; the first sleeper is let go, and one after another, round her on both sides, within so many seconds
 }
 CradleMotion.EndSeconds = 13
 local BIRTH, END = CFG.Birth, CFG.End
@@ -101,8 +101,8 @@ local SHAPES: { [string]: Shape } = {
 	Aside = { up = { -14, 26, 86, 88, 20 }, side = { 24, 24, 16, 10, 4 } },
 	-- after the call: all of it hangs
 	-- at her end: on the floor before her, curled up
-	Fallen = { up = { -38, -26, -6, 0, 0 }, side = { 0, 30, 110, 190, 270 } },
-	FallenOut = { up = { -38, -26, -6, 0, 0 }, side = { -26, -22, 40, 130, 230 } },
+	Fallen = { up = { -38, -26, -6, 0, 0 }, side = { -20, -16, 100, 220, 290 } },
+	FallenOut = { up = { -38, -26, -6, 0, 0 }, side = { -30, -20, 130, 260, 400 } },
 	Droop = { up = { -20, 6, 60, -40, -80 }, side = { 26, 30, 20, 10, 0 } },
 }
 type Key = { at: number, to: string }
@@ -573,7 +573,7 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 		if s.loose == 0 or s.loose == 1 then s.sinks = s.loose == 1 end -- up: from her body on, the end trailing; down again: its end lies down last
 		local start = 0.35 * MM.chance(k + state.meal * 3)
 		local light = (since - start) / (CFG.Run - 0.35)
-		strand(state, s, dt, input, not let, if fed > 0.3 and light > 0 and light < 1 then light else 0, silent, fighting, ending, spent)
+		strand(state, s, dt, input, not let, if fed > 0.3 and light > 0 and light < 1 then light else 0, silent, fighting, ending, MM.between(gone, END.Hold, END.Arms))
 		s.pad = s.at[1] * s.padRest
 		if fed > 0.05 and light > 0 and light < 1 then
 			local x = 1 + light * LINKS
