@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import replace
+from functools import partial
 
 import numpy as np
 from scipy.interpolate import PchipInterpolator
@@ -190,7 +191,7 @@ def iron_helm():
 def coldiron_helm():
     """A broad fur hat with ear flaps under a faceted iron crown, slit snow goggles pushed up on the fur."""
     COLD, SNOW = R.COLD, R.SNOW
-    rows = [(0.36, 0.800, 0.750), (0.58, 0.770, 0.725), (0.84, 0.540, 0.515), (1.06, 0.250, 0.240), (1.15, 0.004, 0.004)]
+    rows = [(0.36, 0.720, 0.650), (0.58, 0.742, 0.668), (0.84, 0.540, 0.515), (1.06, 0.250, 0.240), (1.15, 0.004, 0.004)]
     parts = [L.I.cut(limb("Crown", rows, FULL, 2.4, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], tone=COLD, at=SNUG, rims="", relief=lambda c: 0.004 * (K.noise3(c.P, 5, 2) - 0.5),
                           layers=lambda c, h: [(0.9 * np.maximum.reduce([R.fern(((c.u * 8 + 0.5) % 1 - 0.5) * c.width / 8, c.y, (0, 0.16), (0, 0.62), 0.7)]), R.FROST)]))]
     parts.append(R.fur("Fur", [(0.18, 0.735, 0.680), (0.21, 0.775, 0.700), (0.34, 0.810, 0.715), (0.50, 0.810, 0.715), (0.60, 0.770, 0.690), (0.66, 0.620, 0.580)], 5, 0.05, n=2.3, at=SNUG, bulge=lambda th, z: -0.030 * smooth(62, 44, near(th, 0)) * smooth(0.22, 0.32, z)))
@@ -361,8 +362,8 @@ def platinum_helm():
 
 
 # ===================================================================================== Obsidian: a walker of the glass desert
-def obsidian_helm():
-    """A thick wound head cloth, a veil under the eyes and a crest of black glass splinters standing over the brow."""
+def obsidian_helm(tusks=False):
+    """A thick wound head cloth, a veil under the eyes and a crest of black glass splinters over the left temple. The veil is closed; only wearers with tusks get the slits."""
     parts = [Y.cap("Wrap", Q.WRAP, rows=[(0.24, 0.755, 0.702), (0.42, 0.760, 0.710), (0.62, 0.690, 0.655), (0.80, 0.460, 0.445), (0.88, 0.004, 0.004)], relief=lambda c: 0.02 * (K.noise3(c.P, 3, 4) - 0.5))]
     fold = lambda c: 0.014 * np.abs(np.sin((c.u - 0.5) * 7 + 0.8 * np.sin(c.v * 11)))
     for i, (s, z0, z1, off, w) in enumerate(((1, 0.20, 0.45, -0.020, 0.25), (-1, 0.27, 0.45, -0.005, 0.25), (1, 0.44, 0.58, 0.0, 0.25))):  # wound round and round, crossing over the brow
@@ -374,9 +375,12 @@ def obsidian_helm():
         c.sewn = smooth(0.010, 0.005, np.abs(np.hypot(along / 0.150, off / 0.072) - 1) * 0.08) * (np.abs((np.arctan2(off, along) * 4) % 1 - 0.5) < 0.30)
 
     def veil(c):
-        slits(c)
+        if tusks:
+            slits(c)
+        else:
+            c.cut = c.sewn = 0 * c.x
         return 0.022 * np.abs(np.sin(c.P[..., 0] * 7 + c.y * 5)) ** 0.7 + 0.010 * smooth(0.03, 0.02, c.et) - 0.020 * c.cut + 0.008 * c.sewn
-    parts.append(limb("Veil", [(-0.70, 0.790, 0.750), (-0.44, 0.720, 0.690), (-0.18, 0.690, 0.665), (-0.02, 0.690, 0.660)], (-82, 82), 2.1, us=17, vs=5, tone=replace(Q.WRAP, base="#4A4456"), at=(0, 0.045), rims="btlr", back=True, thick=0.03, high=lambda th: -0.045 * np.clip(1 - near(th, 0) / 80, 0, 1) + 0.20 * smooth(48, 80, near(th, 0)) - 0.02, low=lambda th: -0.10 * np.clip(1 - near(th, 0) / 45, 0, 1),
+    parts.append(limb("Veil", [(-0.70, 0.815, 0.785), (-0.46, 0.765, 0.735), (-0.18, 0.690, 0.665), (-0.02, 0.690, 0.660)], (-82, 82), 2.1, us=17, vs=5, tone=replace(Q.WRAP, base="#4A4456"), at=(0, 0.045), rims="btlr", back=True, thick=0.03, high=lambda th: -0.045 * np.clip(1 - near(th, 0) / 80, 0, 1) + 0.20 * smooth(48, 80, near(th, 0)) - 0.02, low=lambda th: -0.10 * np.clip(1 - near(th, 0) / 45, 0, 1),
                       bulge=lambda th, z: 0.025 * np.cos(np.radians(th) * 11) * smooth(-0.2, -0.65, z), relief=veil, layers=lambda c, h: [(c.cut, A.BLACK), (0.9 * c.sewn, A.CORD), (0.85 * smooth(0.014, 0.007, np.abs(c.et - 0.050)), A.CORD), (0.85 * smooth(0.010, 0.005, np.abs(c.eb - 0.07)), A.CORD)]))
     parts.append(Y.circlet("Cord", A.SOOT, z=0.250, tall=0.080, out=0.004, relief=lambda c: 0.026 * np.abs(np.sin((c.x + c.y * 0.9) * 34)), layers=lambda c, h: [(0.95 + 0 * c.x, A.CORD)]))
     for i, (th, long, wide, lean) in enumerate(((50, 0.60, 0.32, 0.06), (66, 0.98, 0.37, 0.14), (84, 1.18, 0.41, 0.20), (103, 0.84, 0.37, 0.22), (121, 0.52, 0.32, 0.20))):
@@ -485,10 +489,11 @@ def steel_helm():
     return parts
 
 
-HELMS = {name: M.woven(build) for name, build in {"SteelLady": steel_helm, "MithralLady": mithral_helm, "AdamantineLady": adamantine_helm, "CrimsonSteelLady": crimson_helm, "ObsidianLady": obsidian_helm, "GoldLady": gold_helm,
+TUSKED = "ObsidianLadyTusks"  # the same headpiece with slits in the veil, for a wearer with tusks
+HELMS = {name: M.woven(build) for name, build in {"SteelLady": steel_helm, "MithralLady": mithral_helm, "AdamantineLady": adamantine_helm, "CrimsonSteelLady": crimson_helm, "ObsidianLady": obsidian_helm, TUSKED: partial(obsidian_helm, True), "GoldLady": gold_helm,
          "PlatinumLady": platinum_helm, "SilverLady": silver_helm, "ColdIronLady": coldiron_helm, "IronLady": iron_helm, "CopperLady": copper_helm}.items()}
-HAIR = {"SteelLady": "all", "MithralLady": "all", "CrimsonSteelLady": "all", "GoldLady": "all"} | {k: "cap" for k in ("AdamantineLady", "ObsidianLady", "PlatinumLady", "SilverLady", "ColdIronLady", "IronLady", "CopperLady")}
-EARS_HIDDEN = ("SteelLady", "AdamantineLady", "ObsidianLady", "SilverLady", "ColdIronLady", "CopperLady")  # what covers the side of the head covers long ears too
+HAIR = {"SteelLady": "all", "MithralLady": "all", "CrimsonSteelLady": "all", "GoldLady": "all"} | {k: "cap" for k in ("AdamantineLady", "ObsidianLady", "PlatinumLady", "SilverLady", "ColdIronLady", "IronLady", "CopperLady", TUSKED)}
+EARS_HIDDEN = ("SteelLady", "AdamantineLady", "ObsidianLady", "SilverLady", "ColdIronLady", "CopperLady", TUSKED)  # what covers the side of the head covers long ears too
 # the armour modules hold no helm for these sets; pack the heads from here
 BUILDERS = {name: {"Helm": build} for name, build in HELMS.items()}
 WORKSHOP, OUTER_LEFT, DRAPES, HINGES = A.WORKSHOP, True, {}, {}
