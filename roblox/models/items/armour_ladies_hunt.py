@@ -723,7 +723,7 @@ BUILDERS = {
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"HareLady": [("RiderTails", "#FFFFFF")], "DeerLady": [("FawnTunic", "#FFFFFF")], "BoarLady": [("BeaterJacket", "#FFFFFF")], "BearLady": [("ClawCoat", "#FFFFFF"), ("BearPelt", "#FFFFFF")], "MoonmarkedLady": [("CrescentCoat", "#FFFFFF")]}
-HAIR = {"HareLady": "cap", "DeerLady": "cap", "BoarLady": "deep", "BearLady": "deep", "MoonmarkedLady": "cap"}
+HAIR = {"HareLady": "deep", "DeerLady": "cap", "BoarLady": "deep", "BearLady": "deep", "MoonmarkedLady": "cap"}
 EARS_HIDDEN = ("HareLady", "BoarLady", "BearLady")
 EARS_ONLY = ("DeerLady", "MoonmarkedLady")  # long ears stay in sight, horns and branches do not
 HINGES = {}

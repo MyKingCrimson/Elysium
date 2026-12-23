@@ -55,6 +55,14 @@ FITS = {
     "FellLegionLady": OPEN, "VessinaLady": replace(OPEN, side=0.735, back=0.702, near=1.0, far=0.98), "ArrendellLady": OPEN, "AesirLady": replace(CLOSED, height=0.77, near=0.68), "GladiatorLady": replace(CLOSED, height=0.77),
 }
 
+METALS = ("Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine", "Silver", "Gold", "Platinum", "Obsidian")
+FITS |= {f"{metal}MedLady": FITS[f"{metal}Lady"] for metal in METALS}  # the medium cut wears the heavy one's helm with less on it
+# the light and mystic cuts wear threads and thin bands that already lie on the hair at 1.46 to 1.53 studs; only these stood off:
+FITS |= {
+    "ColdIronDexLady": OPEN, "IronDexLady": replace(CLOSED, height=0.75, near=0.70), "PlatinumDexLady": replace(CLOSED, height=0.70), "IronArcaneLady": CLOSED, "CrimsonSteelArcaneLady": CLOSED,
+    "ColdIronArcaneLady": replace(CLOSED, height=0.70, near=0.60, far=0.30), "AdamantineArcaneLady": replace(CLOSED, side=0.640, near=0.60, far=0.10),
+}
+
 
 def _reach(theta, side, front, back):
     """How far the head reaches from MIDDLE in direction theta (radians, 0 = front)."""

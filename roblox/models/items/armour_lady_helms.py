@@ -526,7 +526,7 @@ TUSKED = "ObsidianLadyTusks"  # the same headpiece with slits in the veil, for a
 HELMS = {name: M.woven(build) for name, build in {"SteelLady": steel_helm, "MithralLady": mithral_helm, "AdamantineLady": adamantine_helm, "CrimsonSteelLady": crimson_helm, "ObsidianLady": obsidian_helm, TUSKED: partial(obsidian_helm, True), "GoldLady": gold_helm,
          "PlatinumLady": platinum_helm, "SilverLady": silver_helm, "ColdIronLady": coldiron_helm, "IronLady": iron_helm, "CopperLady": copper_helm}.items()}
 RINGS = {f"PlatinumLady{shape}Rings": partial(platinum_rings, shape) for shape in HORN_FEET}  # own pieces, worn with the Platinum helm by a tiefling with that horn shape
-HAIR = {"SteelLady": "all", "MithralLady": "all", "CrimsonSteelLady": "all", "GoldLady": "all"} | {k: "cap" for k in ("AdamantineLady", "ObsidianLady", "PlatinumLady", "SilverLady", "ColdIronLady", "IronLady", "CopperLady", TUSKED)}
+HAIR = {"SteelLady": "cap", "MithralLady": "all", "CrimsonSteelLady": "all", "GoldLady": "all"} | {k: "cap" for k in ("ObsidianLady", "PlatinumLady", "ColdIronLady", "IronLady", TUSKED)} | {k: "deep" for k in ("AdamantineLady", "SilverLady", "CopperLady")}
 EARS_HIDDEN = ("SteelLady", "AdamantineLady", "ObsidianLady", "SilverLady", "ColdIronLady", "CopperLady", TUSKED)  # what covers the side of the head covers long ears too
 # the armour modules hold no helm for these sets; pack the heads from here
 BUILDERS = {name: {"Helm": build} for name, build in (HELMS | RINGS).items()}

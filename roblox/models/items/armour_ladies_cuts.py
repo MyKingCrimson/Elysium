@@ -700,7 +700,7 @@ BUILDERS = {f"{metal}{cut}Lady": {piece: M.woven(build) for piece, build in patt
 DRAPES = {f"{metal}{cut}Lady": [(f"{metal}{cut}LadySkirt", "#FFFFFF")] for metal in SMITHS for cut in CUT_NAMES}
 CLOSED = ("IronDexLady", "PlatinumDexLady", "ColdIronArcaneLady", "AdamantineArcaneLady")  # a hat or hood: only the hair below its edge shows
 HAIR = {f"{metal}{cut}Lady": W.HAIR.get(f"{metal}Lady", "all") if cut == "Med" else "cap" if f"{metal}{cut}Lady" in CLOSED else "all" for metal in SMITHS for cut in CUT_NAMES}
-HAIR.update(IronArcaneLady="deep", ColdIronArcaneLady="deep")  # a veil and a hood fall close behind the head
+HAIR.update(IronArcaneLady="deep", ColdIronArcaneLady="deep", CrimsonSteelArcaneLady="deep")  # a veil and a hood fall close behind the head
 EARS_HIDDEN = ("ColdIronArcaneLady", "ColdIronDexLady", *(f"{metal}MedLady" for metal in SMITHS if f"{metal}Lady" in W.EARS_HIDDEN))
 EARS_ONLY = tuple(name for name in BUILDERS if name not in EARS_HIDDEN)
 HINGES = {}

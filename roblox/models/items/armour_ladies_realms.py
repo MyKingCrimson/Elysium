@@ -590,7 +590,7 @@ BUILDERS = {
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
 DRAPES = {"WallPaladinLady": [("WallSurcoat", "#FFFFFF")], "InquisitorLady": [("SealCoat", "#FFFFFF"), ("SealCape", "#FFFFFF")], "ViaticLady": [("DiscSkirt", "#FFFFFF")], "LeviathanLady": [("OilSkirt", "#FFFFFF")], "StormWallLady": [("TileBell", "#FFFFFF")], "AstorreLady": [("RuneKilt", "#FFFFFF")]}
-HAIR = {"WallPaladinLady": "deep", "InquisitorLady": "all", "ViaticLady": "cap", "LeviathanLady": "cap", "StormWallLady": "deep", "AstorreLady": "all"}
+HAIR = {"WallPaladinLady": "deep", "InquisitorLady": "all", "ViaticLady": "cap", "LeviathanLady": "deep", "StormWallLady": "deep", "AstorreLady": "all"}
 EARS_HIDDEN = ("WallPaladinLady", "ViaticLady", "LeviathanLady", "StormWallLady")
 EARS_ONLY = ("InquisitorLady", "AstorreLady")
 HINGES = {}
