@@ -31,30 +31,40 @@ local CFG = {
 	Floor = -20.5, Lie = 0.24, -- studs from the root, and how high a feeler's middle lies over the floor
 	-- breath
 	Breath = 7.4, SleeperBreath = 4.4, -- seconds
-	Bob = 0.22, Sway = 0.16, Yaw = 0.7, -- studs she rises, studs to the side, degrees she turns, all slowly
-	Open = 0.32, Later = 0.5, -- how much of a full curl a breath opens and shuts it, and by how much of a turn each coil comes after the one before it
+	Bob = 0.75, Sway = 0.4, Yaw = 1.8, Roll = 1.1, -- studs she rises, studs to the side, degrees she turns and tips, all slowly
+	Later = 0.3, -- by how much of a breath the hood comes after the tail: every movement goes through her as a wave
 	-- the curl drawn tight: degrees each coil turns (+ is towards the hollow)
-	Tight = { Coil1 = 7, Coil2 = 6, Coil3 = 4.5, Coil5 = 1.3, Coil6 = 1.6, Coil7 = 1.9, Coil8 = 2.4 },
-	Ready = 0.45, Asleep = 0, Guard = 1, -- shares of that: in a fight, at rest, drawn shut
+	Tight = { Coil1 = 7, Coil2 = 6, Coil3 = 4.5, Coil5 = 3, Coil6 = 3.4, Coil7 = 3.8, Coil8 = 4 },
+	-- shares of that, for the tail and for the neck; the third, how much a breath adds and takes. The plates were looked at from -8 to 3.5
+	Curls = { Asleep = { -0.5, -0.45, 0.7 }, Feeding = { 0, 0.1, 0.25 }, Ready = { 0.95, 0.1, 0.35 }, Guard = { 3.3, 0.45, 0 }, Hum = { -0.4, -1.5, 0 }, Open = { -1.5, -1.1, 0 }, Limp = { -2.4, -3, 0 } },
+	Jerk = { 1.3, 0.22 }, -- struck: so much of a curl at once, and the seconds it takes from the tail to the hood
 	-- feeding, in seconds of one meal
-	Meal = { 9.5, 12 }, Draw = 2.6, Run = 3.4, Gulp = 5.7, Squeeze = 6.3, Drop = 6.75, Fall = 1.7, Stir = 8.1, -- the light leaves the brows; has reached her; runs along her; goes up the neck; the folds draw tight; a drop falls; the unborn moves
-	Plate = 1.2, PlateWave = 4.2, PlateBreath = 0.7, PlateMax = 9, Wary = 3, Call = { Hum = 2.6, Silent = 2.9, Over = 6, Lift = 6 }, -- degrees the plates stand open: always, more as the light passes, breathing, in a fight; seconds and degrees of the call
-	Hood = 0.3, -- studs the hood rises off the clear skin with a breath
+	Meal = { 9.5, 12 }, Draw = 2.8, Gulp = 6.2, Squeeze = 6.8, Drop = 7.3, Fall = 1.5, Stir = 8.7, -- the light runs along her; goes up the neck; the folds draw tight; a drop falls; the unborn moves
+	Plate = 1, PlateWave = 4.2, PlateBreath = 2.6, PlateMax = 9, Wary = 3, Call = { Hum = 2.6, Silent = 2.9, Over = 6, Lift = 6 }, -- degrees the plates stand open: always, more as the light passes, breathing, in a fight; seconds and degrees of the call
+	Wake = 0.9, Heed = { 9, 12 }, -- someone comes near: seconds her hood looks before she curls, and degrees each part of the neck and the head turn to who it is
+	Glow = 1, -- the light under her skin
+	Hood = 1.3, -- studs the hood rises off the clear skin with a breath
 	Knead = 0.26, KneadTime = 4.4, KneadDraw = 0.3, -- studs, seconds, studs
 	Lash = { 9, 0.62, 2.9 }, -- degrees the thin legs stroke, radians from one to the next, seconds a stroke
 	-- the unborn
 	Lag = 3.1, Damp = 0.35, Hang = 0.55, -- it hangs in its skin and comes after her: speed, how soon that dies down, how much of her own sway it leaves behind
-	Curl = 7, Nod = 6, Bud = 9, -- degrees it moves in its sleep
+	Curl = 14, Nod = 16, Bud = 9, -- degrees it moves in its sleep
 	-- the loose feelers
 	Arms = { 1, 12, 13, 27 }, -- which feelers let go in a fight: the two at each side of the gap before her
 	Haste = 1.6, Let = 1.5, Take = 2.2, -- in a fight a sleeper is laid down so much faster; seconds in which a feeler then rises, or lies down again
 	Aim = { -0.42, -0.08 }, -- radians a strike turns inward and outward at most: further out the sleepers lie
 	Weave = 5, -- degrees they weave
 	Swing = 0.05, -- seconds each piece comes after the one before it
-	Birth = { Each = 0.75, Push = 1.1, Rest = 0.35, Gravity = 55, Out = 3.2 }, -- seconds between two, seconds to squeeze out, to hang in the rim; studs a second squared; studs a second away from her
-	End = { Shut = 0.5, Hold = 2.6, Sink = 6.5, Arms = 5.4, Low = 3.75, Roll = 5, Go = 3.4, Each = 3.6, Dark = 0.55 }, -- all plates shut at once; for one breath; she has sunk so many studs and rolled over so many degrees by then, her loose feelers lie on the floor sooner; the first sleeper is let go, and one after another, round her on both sides, within so many seconds
+	Dust = 1.1, -- seconds the dust of a blow hangs
+	Birth = { Each = 0.75, Push = 1.1, Rest = 0.35, Gravity = 55, Out = 3.6, Apart = { -0.9, 1.2, 0.2, -1.6 } }, -- seconds between two, seconds to squeeze out, to hang in the rim; studs a second squared; studs a second away from her; and to which side each goes
+	End = { Shut = 0.5, Hold = 2.6, Unroll = { 0.45, 5 }, Out = { 6.5, 1.8 }, Settle = 1.2, Droop = 0.6, Hang = { 5.2, 10.5 }, Sink = 7.5, Arms = 5.4, Low = 3.75, Roll = 5, Go = 3.4, Each = 3.6, Gently = 0.85, Dark = 0.55 }, -- all plates shut at once; for one breath; then she opens like a fern that dies, each coil so many seconds after the one before it and for so long; her light goes out in the time it takes from tail to hood, and each part for so long; studs the unborn settles into her hollow, radians her neck gives way, between those seconds; she has sunk so many studs and rolled over so many degrees by then, her loose feelers lie on the floor sooner; the first sleeper is let go, and one after another, round her on both sides, within so many seconds, laid down so much slower
 }
-CradleMotion.EndSeconds = 13
+CFG.Under = {} :: any -- where that light lies: on the skin of the hollow, in the axes of each coil
+for k, name in { "Coil1", "Coil2", "Coil3", "Coil4", "Coil5", "Coil6", "Coil7", "Coil8" } do
+	local a = math.rad(({ -165, -140, -105, -82, -55, -25, 0, 35 })[k])
+	CFG.Under[name] = Vector3.new(-2.4 * math.cos(a), -2.4 * math.sin(a), -1.2)
+end
+CradleMotion.EndSeconds = 15
 local BIRTH, END = CFG.Birth, CFG.End
 CradleMotion.BirthSeconds = 5
 
@@ -63,10 +73,10 @@ local place, tilt, soft, swung, bounded, carry = RIG.place, RIG.tilt, RIG.soft, 
 local GO = STOOPER.LayTimes -- a sleeper goes down on its knees and over, the pad on its brow all the way; then the pad opens
 local COILS = { "Coil4", "Coil3", "Coil2", "Coil1", "Coil5", "Coil6", "Coil7", "Coil8" } -- parents first
 local ALONG = { Coil1 = 0.05, Coil2 = 0.17, Coil3 = 0.29, Coil4 = 0.41, Coil5 = 0.55, Coil6 = 0.69, Coil7 = 0.83, Coil8 = 0.95 } -- from the end of the tail to the neck
-local TURN = -1
+local KEY_CURL, KEY_WIDE = {}, {}
+for name in ALONG do KEY_CURL[name], KEY_WIDE[name] = name .. "Curl", name .. "Wide" end
 local LINKS = 16 -- pieces of a feeler
 local LONG = 26 / LINKS -- studs each
-local WAYS = { "Right", "Right", "Right", "Left", "Middle", "Left", "Middle", "Middle", "Middle", "Middle", "Left", "Middle", "Left", "Middle", "Left", "Middle", "Middle", "Middle", "Middle", "Left", "Middle", "Left", "Middle", "Left", "Middle", "Middle", "Middle" } -- how each sleeper goes down, so no two end up in each other: from tools/cradle, scene "ways"
 
 type Strand = {
 	seat: CFrame, path: { Vector3 }, rest: { CFrame }, home: CFrame, padRest: CFrame, coil: string,
@@ -94,9 +104,9 @@ local SHAPES: { [string]: Shape } = {
 	Lie = { up = { -34, -22, -4, 0, 0 }, side = { 0, -2, -4, -3, 1 } },
 	-- far out to its own side and high, bent back like a hook
 	SweepWarn = { up = { -20, 14, 40, 30, 12 }, side = { 30, 52, 74, 96, 122 } },
-	SweepIn = { up = { -12, -2, 0, -8, -8 }, side = { 12, 16, 24, 36, 52 } },
-	Sweep = { up = { -14, -10, -4, 2, 4 }, side = { 4, -4, -12, -10, 8 } },
-	SweepOut = { up = { -12, -6, 8, 22, 30 }, side = { -8, -16, -28, -40, -50 } },
+	SweepIn = { up = { -12, -4, -2, -8, -10 }, side = { 2, 12, 36, 66, 96 } },
+	Sweep = { up = { -14, -10, -4, 0, -2 }, side = { -8, -14, -8, 18, 56 } },
+	SweepOut = { up = { -12, -6, 6, 16, 18 }, side = { -12, -26, -42, -48, -40 } },
 	-- out of the way of another that swings low: straight up, close to her
 	Aside = { up = { -14, 26, 86, 88, 20 }, side = { 24, 24, 16, 10, 4 } },
 	-- after the call: all of it hangs
@@ -152,7 +162,8 @@ local PAD = CFrame.new(0, 5.1848, -0.3927) -- the pad on it: the model's
 function CradleMotion.new(parts: any, feelers: { Feeler }, brood: { Pocket }): any
 	local state: any = RIG.new(parts)
 	state.t, state.meal, state.mealAt, state.calm = 0, 0, 0, 0
-	state.beads, state.born, state.dark, state.ending = {}, {}, 0, 0
+	state.woke = 0
+	state.beads, state.puffs, state.born, state.dark, state.ending = {}, {}, {}, 0, 0
 	state.sleepers, state.feelers, state.brood = {}, {}, brood
 	state.plates, state.lashes, state.balls, state.folds, state.bands, state.buds, state.scales, state.spring = {}, {}, {}, {}, {}, {}, {}, {}
 	local mouth, count = Vector3.new(), 0
@@ -179,6 +190,16 @@ function CradleMotion.new(parts: any, feelers: { Feeler }, brood: { Pocket }): a
 	for _, list in { state.plates, state.lashes, state.folds, state.bands, state.buds, state.balls, state.scales } do table.sort(list, function(a, b) return (a.name or a.names[1]) < (b.name or b.names[1]) end) end
 	for _, one in brood do state.born[one.name] = { at = parts[one.name].pivot, down = false, out = 0 } end
 	for k, f in feelers do
+		local path = table.clone(f.path)
+		for _ = 1, 4 do -- no corners
+			local before = path[1]
+			for i = 2, LINKS do
+				local here = path[i]
+				path[i] = (before + here * 2 + path[i + 1]) / 4
+				before = here
+			end
+		end
+		f = { root = f.root, turn = f.turn, path = path }
 		local seat = CFrame.new(f.root.X, CFG.Floor, f.root.Z) * -- on the floor under it: that is where the feeler's own model is measured from
 			 CFrame.Angles(0, rad(f.turn), 0)
 		local base, near, coil = f.path[LINKS + 1], math.huge, "Coil4"
@@ -188,7 +209,7 @@ function CradleMotion.new(parts: any, feelers: { Feeler }, brood: { Pocket }): a
 		end
 		local s: Strand = {
 			seat = seat, path = f.path, rest = {}, home = CFrame.new(), padRest = CFrame.new(), coil = coil, grip = {}, floor = 7,
-			at = {}, pad = CFrame.new(), points = table.clone(f.path), held = {}, ways = {}, long = {}, limp = {}, free = 0, turn = math.abs(math.atan2(f.root.X, f.root.Z)) / pi, way = WAYS[(k - 1) % #WAYS + 1], side = if f.root.X < 0 then 1 else -1, loose = 0, seed = k,
+			at = {}, pad = CFrame.new(), points = table.clone(f.path), held = {}, ways = {}, long = {}, limp = {}, free = 0, turn = math.abs(math.atan2(f.root.X, f.root.Z)) / pi, way = "Middle", side = if f.root.X < 0 then 1 else -1, loose = 0, seed = k,
 		}
 		s.arm = table.find(CFG.Arms, k)
 		local lies = 1
@@ -200,7 +221,7 @@ function CradleMotion.new(parts: any, feelers: { Feeler }, brood: { Pocket }): a
 			s.ways[i], s.long[i] = way.Unit, way.Magnitude
 		end
 		-- let go, its end lies curled on the floor
-		local turn = if s.way == "Left" then TURN elseif s.way == "Right" then -TURN elseif k % 2 == 0 then 1 else -1
+		local turn = if k % 2 == 0 then 1 else -1
 		for i = 1, LINKS do
 			s.limp[i] = s.ways[i]
 			if i < s.floor then
@@ -267,7 +288,7 @@ local function lieDown(p: Vector3): Vector3 -- never below the floor, and withou
 	return Vector3.new(p.X, CFG.Floor + CFG.Lie + (if over > 1 then over else math.log(1 + math.exp(6 * over)) / 6), p.Z)
 end
 
-local function strand(state: any, s: any, dt: number, input: Input, held: boolean, ripple: number, droop: number, fighting: boolean, ending: boolean, fallen: number)
+local function strand(state: any, s: any, dt: number, input: Input, hum: number, held: boolean, ripple: number, droop: number, fighting: boolean, ending: boolean, fallen: number)
 	local moved = carry(state, s.coil)
 	local first = moved.Rotation * s.home
 	local lies = MM.between(s.free, GO.Open[1], GO.Lift[2]) * (if s.arm and (not ending or s.loose > 0) then MM.smooth(1.5 * s.loose) else 1) -- how far it has forgotten where it held on
@@ -314,6 +335,7 @@ local function strand(state: any, s: any, dt: number, input: Input, held: boolea
 			local t = state.t * 1.5 + s.seed * 1.9
 			up += CFG.Weave * along * sin(t - 4 * along) * (1 - act)
 			side += 1.6 * CFG.Weave * along * sin(0.62 * t - 3.2 * along + 1) * (1 - act)
+			if hum > 0 then up += 5 * hum * along * sin(state.t * 2 * pi * 6 - 5 * along) end -- all of them tremble with the call
 			if aside > 0 then
 				local u, v = across(SHAPES.Aside.up, along), across(SHAPES.Aside.side, along)
 				up, side = up + (u - up) * aside, side + (v - side) * aside
@@ -392,53 +414,77 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 	local breath = 2 * pi * calm / CFG.Breath
 	local sink = END.Low * spent
 	local alive = 1 - spent
-	local rise = CFG.Bob * alive * sin(breath - 0.9) + 0.35 * wary * alive - 0.25 * hurt
+	local rise = CFG.Bob * alive * (1 - 0.6 * wary) * sin(breath - 0.9) + 0.35 * wary * alive - 0.9 * hurt + 0.8 * hum - 1.3 * silent - 0.5 * shut * alive
 	local sway = CFG.Sway * alive * sin(breath * 0.43)
 	-- she draws back before a strike and gives herself into it; the coils follow
-	local heave, swingTo = 0, 0
+	local heave, swingTo, jar = 0, 0, 0
+	local puffs = state.puffs
+	table.clear(puffs)
 	for arm, one in input.strikes or {} do
 		local move = MOVES[one.move]
 		local f = one.frame
 		local go = MM.swell(f, move.still[2], move.hit[1] + 3, move.hit[1] + 6, move.frames - 40) - 0.6 * MM.swell(f, 4, move.still[1], move.still[2], move.hit[1])
 		heave += go
+		if one.move == "Slam" and f > move.hit[1] then -- it lands: the floor jars her, and dust goes up along it
+			local ago = (f - move.hit[1]) / 60
+			jar += MM.pulse(ago, 0.03, 0.5) * sin(ago * 2 * pi * 11)
+			local s = state.feelers[CFG.Arms[arm]]
+			if ago < CFG.Dust then for i = 1, 9, 2 do table.insert(puffs, { s.points[i], 0.8 + 2.6 * math.sqrt(ago / CFG.Dust), 0.5 * (1 - ago / CFG.Dust) * math.min(1, ago * 20) }) end end
+		end
 		swingTo += go * (if one.move == "Sweep" then -1.6 else 0.7) * state.feelers[CFG.Arms[arm]].side
 	end
 	heave = soft(state, "heave", math.clamp(heave, -1, 1), 13, dt)
 	swingTo = soft(state, "swingTo", math.clamp(swingTo, -2, 2), 13, dt)
-	local lean = Vector3.new(sway, rise - sink, 0.7 * CFG.Sway * alive * sin(breath * 0.31 + 1) + 0.5 * hurt) + Vector3.new(0, -0.35, -0.8) * heave
-	place(state, "Root", CFrame.new(lean) * CFrame.Angles(rad(0.5 * alive * sin(breath * 0.31 + 0.4) - 1.2 * hurt - 2.4 * heave), rad(CFG.Yaw * alive * sin(breath * 0.37) + 1.6 * swingTo), rad(-END.Roll * spent)))
-	local curl = soft(state, "curl", if shut > 0.5 then CFG.Guard elseif call then 0.1 elseif fighting then CFG.Ready elseif gone > END.Hold then 0.75 else CFG.Asleep, if input.guard then 6 else 2.6, dt) + 0.4 * hurt
+	local lean = Vector3.new(sway + 0.12 * jar, rise - sink + 0.3 * jar, 0.7 * CFG.Sway * alive * sin(breath * 0.31 + 1) + 1.6 * hurt) + Vector3.new(0, -0.35, -0.8) * heave
+	place(state, "Root", CFrame.new(lean) * CFrame.Angles(rad(0.5 * alive * sin(breath * 0.31 + 0.4) + 4 * hurt - 2.4 * heave), rad(CFG.Yaw * alive * sin(breath * 0.37) + 1.6 * swingTo), rad(CFG.Roll * alive * sin(breath - 1.6) - 2.5 * hurt - END.Roll * spent)))
+	local C = CFG.Curls
+	state.woke = if fighting then state.woke + dt else 0
+	local goal = if shut > 0.5 then C.Guard elseif hum > 0.5 then C.Hum elseif silent > 0.5 then C.Open elseif state.woke > CFG.Wake then C.Ready else C.Asleep
+	local drip = fed * MM.swell(since, CFG.Gulp - 1.4, CFG.Gulp, CFG.Drop + CFG.Fall, CFG.Drop + CFG.Fall + 2) -- she bends over it to feed it
+	local quick = if shut > 0.5 or call then 5 else 2.2
 	for _, name in COILS do
 		local far = CFG.Tight[name]
-		if far then
-			local late = CFG.Later * 2 * pi * math.abs(ALONG[name] - 0.41)
-			local open = -CFG.Open * alive * (1 - 0.5 * wary) * (0.5 + 0.5 * sin(breath - late))
-			local bend = far * math.clamp(curl + open + 0.14 * passing(ALONG[name], 0.3) + 0.22 * heave, -0.6, 1)
-			place(state, name, CFrame.Angles(0, 0, rad(if ALONG[name] < 0.41 then -bend else bend)))
-		else
-			place(state, name, RIG.Stay)
+		if not far then place(state, name, RIG.Stay) continue end
+		local along = ALONG[name]
+		local tail = along < 0.41
+		local k = if tail then 1 else 2
+		local base, depth = goal[k], goal[3]
+		base += (C.Feeding[k] - base) * drip
+		depth += (C.Feeding[3] - depth) * drip
+		-- the ends lead and the middle follows
+		local at = soft(state, KEY_CURL[name], base, quick * (0.75 + 0.6 * math.abs(along - 0.41)), dt)
+		local wide = soft(state, KEY_WIDE[name], depth, 2, dt)
+		if gone > END.Hold then
+			local start = END.Hold + END.Unroll[1] * (if tail then (0.41 - along) else (along - 0.41)) * 9
+			at += (C.Limp[k] - at) * MM.between(gone, start, start + END.Unroll[2])
 		end
+		at += wide * alive * (1 - still) * sin(breath - CFG.Later * 2 * pi * along)
+		if input.hurt then at += CFG.Jerk[1] * MM.pulse(input.hurt - CFG.Jerk[2] * along, 0.09, 0.55) end
+		local bend = far * (at + 0.3 * passing(along, 0.25) + 0.3 * heave)
+		place(state, name, CFrame.Angles(0, 0, rad(if tail then -bend else bend)))
 	end
 	-- the unborn hangs in its skin and comes after her
 	local lagX = swung(state, "lagX", lean.X, CFG.Lag, CFG.Damp, dt) - lean.X
 	local lagY = swung(state, "lagY", lean.Y, CFG.Lag * 1.4, CFG.Damp, dt) - lean.Y
 	local lagZ = swung(state, "lagZ", lean.Z, CFG.Lag, CFG.Damp, dt) - lean.Z
 	local lag = Vector3.new(bounded(lagX, 0.3), bounded(lagY, 0.25), bounded(lagZ, 0.3)) * CFG.Hang * 2
-	place(state, "Veil", CFrame.new(lag * 0.6) * CFrame.Angles(0, 0, rad(-5 * lagX)))
+	place(state, "Veil", CFrame.new(lag * 0.6 + Vector3.new(0, 0.45 * alive * (1 - wary) * sin(breath - 1.7) - END.Settle * spent, 0)) * CFrame.Angles(0, 0, rad(-5 * lagX)))
 	local veil = carry(state, "Veil")
 	local pulse = 0.5 + 0.5 * sin(breath * 1.6)
 	local small = -0.1 * shut
-	tilt(state, "VeilTop", CFrame.new(0, -0.1 * squeeze + small, 0))
+	local struck = since - CFG.Drop - 0.55 * CFG.Fall -- where the drop goes through it the skin rings
+	local ring = if struck > 0 and struck < 3 then 0.32 * fed * math.exp(-1.7 * struck) * sin(struck * 9) else 0
+	tilt(state, "VeilTop", CFrame.new(0, -0.1 * squeeze + small - ring, 0))
 	tilt(state, "VeilUnder", CFrame.new(0, -0.05 * pulse + 0.05 * squeeze - small, 0))
-	tilt(state, "VeilLeft", CFrame.new(-0.07 * pulse - small, 0, 0))
-	tilt(state, "VeilRight", CFrame.new(0.07 * pulse + small, 0, 0))
-	tilt(state, "VeilFront", CFrame.new(0, 0, -0.09 * pulse - 0.06 * squeeze - small))
+	tilt(state, "VeilLeft", CFrame.new(-0.07 * pulse - small - 0.6 * ring, 0, 0))
+	tilt(state, "VeilRight", CFrame.new(0.07 * pulse + small + 0.6 * ring, 0, 0))
+	tilt(state, "VeilFront", CFrame.new(0, 0, -0.09 * pulse - 0.06 * squeeze - small - 0.6 * ring))
 	tilt(state, "VeilBack", CFrame.new(0, 0, 0.06 * pulse + small))
 	-- it stirs once after a drop, and shrinks into itself when she is struck
 	local stir = fed * (MM.swell(since, CFG.Stir - 0.2, CFG.Stir + 0.35, CFG.Stir + 0.6, CFG.Stir + 2) - 0.45 * MM.swell(since, CFG.Stir + 0.5, CFG.Stir + 1.1, CFG.Stir + 1.2, CFG.Stir + 2.6))
 	local cower = soft(state, "cower", math.max(0.45 * wary, shut) * (1 - spent), 4, dt) + 0.5 * hurt
 	local curled = stir + 0.8 * cower
-	place(state, "Larva", CFrame.new(lag * 1.3 + Vector3.new(0, 0.08 * sin(breath - 1.2) - 0.5 * spent, 0)) * CFrame.Angles(0, rad(2 * sin(breath * 0.5)), rad(1.5 * sin(breath * 0.7) + 3 * stir)))
+	place(state, "Larva", CFrame.new(state.world.Root:VectorToObjectSpace(state.world.Veil.Position - state.world.Root * parts.Veil.pivot) + lag * 0.7 + Vector3.new(0, 0.2 * alive * sin(breath - 2) - 0.5 * spent, 0)) * CFrame.Angles(0, rad(2 * sin(breath * 0.5)), rad(1.5 * sin(breath * 0.7) + 7 * stir)))
 	place(state, "Crown", CFrame.Angles(rad(CFG.Nod * 0.5 * stir), rad(CFG.Nod * stir), rad(-CFG.Nod * 0.4 * cower + sin(breath * 0.7 + 1))))
 	for k = 4, 1, -1 do
 		place(state, "Curl" .. k, CFrame.Angles(0, 0, rad((CFG.Curl * 0.5) * (5 - k) / 4 * (curled - 0.3 * MM.swell(since, CFG.Stir + 0.12 * k, CFG.Stir + 0.4 + 0.12 * k, CFG.Stir + 0.6, CFG.Stir + 1.6) * fed) + 0.8 * sin(breath * 0.9 - k))))
@@ -453,19 +499,24 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 		tilt(state, p.name, CFrame.fromAxisAngle(p.axis, rad(math.clamp(open, 0, 5))))
 	end
 	-- neck and hood: the swallow goes through, she nods over the unborn. However the coils move, the folds stay just over the clear skin
-	local turn = if look and wary > 0 then math.clamp(math.atan2(look.X, -look.Z), -0.6, 0.6) else 0
-	turn = soft(state, "turn", turn * (1 - silent), 2.2, dt)
-	local over = CFG.Hood * alive * (0.5 + 0.5 * sin(breath - 2.3)) * (1 - squeeze) + 0.15 + 0.1 * wary + 0.5 * hurt + 1.5 * hum - 0.08 * squeeze - 0.1 * spent
+	local turn = 0
+	if look and fighting then -- her hood points to -X, and turns to who came near
+		local h = state.world.Coil8 and state.world.Coil8.Position or Vector3.new()
+		turn = math.clamp(math.atan2(-(look.Z - h.Z), h.X - look.X + 14), -1, 1)
+	end
+	turn = soft(state, "turn", turn * (1 - silent) * (1 - 0.6 * shut), 3.4, dt)
+	local over = CFG.Hood * alive * (0.5 + 0.5 * sin(breath - 2.3)) * (1 - squeeze) * (1 - 0.7 * wary) + 0.15 + 0.6 * wary * (1 - shut) + 0.8 * hurt + 7 * hum + 0.5 * silent - 0.08 * squeeze
+	local limp = MM.between(gone, END.Hang[1], END.Hang[2])
 	local back = 0
 	for pass = 1, 2 do
 		for k = 1, 3 do
 			local swell = fed * MM.smooth(1 - math.abs(since - CFG.Gulp - 0.16 * k) / 0.45)
-			place(state, "Neck" .. k, CFrame.Angles(rad(-5 * turn * wary), 0, rad(-1.6 * swell * (if k == 2 then -1 else 1)) - back / 3))
+			place(state, "Neck" .. k, CFrame.Angles(0, rad(-CFG.Heed[1] * turn), 0) * CFrame.Angles(0, 0, rad(-1.6 * swell * (if k == 2 then -1 else 1)) - back / 3))
 		end
-		place(state, "Head", CFrame.Angles(rad(-4 * wary * turn), 0, -0.25 * back + rad(1.2 * silent)))
+		place(state, "Head", CFrame.Angles(0, rad(-CFG.Heed[2] * turn), 0) * CFrame.Angles(0, 0, -0.25 * back + rad(1.2 * silent)))
 		if pass == 1 then
 			local now, want = carry(state, "Head") * state.mouth, veil * state.mouth + Vector3.new(0, over, 0)
-			back = (want.Y - now.Y) / math.max(state.world.Neck2.Position.X - now.X, 4) * 0.87 -- the head turns further than the neck that carries it
+			back = (want.Y - now.Y) * (1 - limp) / math.max(state.world.Neck2.Position.X - now.X, 4) * 0.87 - END.Droop * limp -- the head turns further than the neck that carries it
 		end
 	end
 
@@ -489,7 +540,7 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 	end
 	-- plates: open behind the light, stand up as she calls, all shut when she guards
 	for _, p in state.plates do
-		local open = CFG.Plate + CFG.PlateBreath * alive * (1 + sin(breath - 5 * math.abs(p.along - 0.4))) + CFG.PlateWave * passing(p.along, 0.16) + CFG.Wary * wary
+		local open = CFG.Plate + CFG.PlateBreath * alive * (1 - 0.6 * wary) * (1 + sin(breath - 0.6 - CFG.Later * 2 * pi * p.along)) + CFG.PlateWave * passing(p.along, 0.16) + CFG.Wary * wary
 		if call then open += CFG.Call.Lift * hum * (0.5 + 0.5 * sin(11 * (call :: number) - 16 * math.abs(p.along - 0.4) + 0.7 * p.side)) end
 		open += 2 * silent
 		open = math.clamp(open * (1 - shut) * (1 - 0.8 * spent) - 4 * hurt, 0, CFG.PlateMax)
@@ -530,7 +581,7 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 		local fall = at - BIRTH.Push - BIRTH.Rest
 		if fall <= 0 then
 			out.at = rim
-			out.speed = Vector3.new(way.X * 0.6, 1.5, -1).Unit * BIRTH.Out
+			out.speed = Vector3.new(way.X * 0.6 + BIRTH.Apart[(k - 1) % #BIRTH.Apart + 1], 1.5, -1).Unit * BIRTH.Out
 			out.spin = 5 * pushed
 		elseif not out.down then
 			out.speed += Vector3.new(0, -BIRTH.Gravity * dt, 0)
@@ -566,21 +617,28 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 		local let = false
 		if s.arm and fighting then let = true end
 		if ending and gone > END.Go + END.Each * state.feelers[k].turn then let = true end
-		if let then s.free = math.min(s.free + dt * (if fighting then CFG.Haste else 1), 60)
+		if let then s.free = math.min(s.free + dt * (if fighting then CFG.Haste else END.Gently), 60)
 		elseif s.loose == 0 then s.free = math.max(0, math.min(s.free, GO.End) - dt * CFG.Haste) end -- first it lies down again, then it takes its sleeper up
 		-- a loose one rises once its sleeper lies
 		s.loose = math.clamp(s.loose + (if s.arm and fighting and s.free > GO.Open[1] then dt / CFG.Let elseif ending then 0 else -dt / CFG.Take), 0, 1)
 		if s.loose == 0 or s.loose == 1 then s.sinks = s.loose == 1 end -- up: from her body on, the end trailing; down again: its end lies down last
-		local start = 0.35 * MM.chance(k + state.meal * 3)
-		local light = (since - start) / (CFG.Run - 0.35)
-		strand(state, s, dt, input, not let, if fed > 0.3 and light > 0 and light < 1 then light else 0, silent, fighting, ending, MM.between(gone, END.Hold, END.Arms))
+		local start = 2.4 * MM.chance(k + state.meal * 3)
+		local light = (since - start) / 2.6
+		strand(state, s, dt, input, hum, not let, if fed > 0.3 and light > 0 and light < 1 then light else 0, silent, fighting, ending, MM.between(gone, END.Hold, END.Arms))
 		s.pad = s.at[1] * s.padRest
 		if fed > 0.05 and light > 0 and light < 1 then
 			local x = 1 + light * LINKS
 			local i = math.min(math.floor(x), LINKS)
-			table.insert(beads, { s.points[i]:Lerp(s.points[i + 1], x - i), 0.75, 0.55 * fed * MM.swell(light, 0, 0.1, 0.9, 1) })
+			table.insert(beads, { s.points[i]:Lerp(s.points[i + 1], x - i) + Vector3.new(0, 0.1, 0), 0.34 * MM.swell(light, 0, 0.1, 0.92, 1), fed, 1.2 })
 		end
 		dress(state, k, 27)
+	end
+	-- a pale light under her own skin, breathing from the tail to the hood; at her end it goes out the same way
+	for _, name in COILS do
+		local along = ALONG[name]
+		local lit = CFG.Glow * (0.55 + 0.45 * sin(breath - CFG.Later * 2 * pi * along)) + 0.6 * passing(along, 0.12)
+		lit *= 1 - MM.between(gone, END.Hold + END.Out[1] * along, END.Hold + END.Out[1] * along + END.Out[2])
+		if lit > 0.02 then table.insert(beads, { state.world[name] * CFG.Under[name], 2.2, lit }) end
 	end
 	-- in the neck, then a drop from the hood into the unborn
 	local head = carry(state, "Head")
@@ -590,8 +648,8 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 		local at = since - CFG.Drop - 0.55 * k
 		if fed > 0.05 and at > -0.6 and at < CFG.Fall + 0.5 then
 			local u = math.clamp(at / CFG.Fall, 0, 1)
-			local size = (0.42 - 0.12 * k) * MM.between(at, -0.6, 0) * (1 - MM.between(at, CFG.Fall - 0.1, CFG.Fall + 0.4))
-			table.insert(beads, { from:Lerp(crown + Vector3.new(0.5 * k, 0, 0), u ^ 1.6), size, fed, true })
+			local size = (0.55 - 0.18 * k) * MM.between(at, -0.7, 0.1) * (1 - MM.between(at, CFG.Fall - 0.1, CFG.Fall + 0.4))
+			table.insert(beads, { from:Lerp(crown + Vector3.new(0.5 * k, 0, 0), u ^ 2.2) - Vector3.new(0, 0.35 * MM.between(at, -0.7, 0), 0), size, fed, 1 + 1.1 * MM.swell(at, -0.5, 0.15, 0.5, CFG.Fall) })
 		end
 	end
 	state.glow = fed * MM.swell(since, CFG.Drop + CFG.Fall - 0.3, CFG.Stir + 0.3, CFG.Stir + 0.5, CFG.Stir + 1.9) * alive -- the unborn, from within

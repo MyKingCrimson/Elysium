@@ -219,7 +219,8 @@ local function run(seconds, input, title)
 			table.insert(frames, "[" .. table.concat(out, ",") .. "]")
 			table.insert(shows, "[" .. table.concat(shown, ",") .. "]")
 			local b = {}
-			for _, q in ipairs(state.beads) do local p = base * q[1] table.insert(b, string.format("[%.2f,%.2f,%.2f,%.2f,%.2f,%d]", p.X, p.Y, p.Z, q[2], q[3], q[4] and 1 or 0)) end
+			for _, q in ipairs(state.beads) do local p = base * q[1] table.insert(b, string.format("[%.2f,%.2f,%.2f,%.2f,%.2f,%.2f]", p.X, p.Y, p.Z, q[2], q[3], q[4] or 0)) end
+			for _, q in ipairs(state.puffs) do local p = base * q[1] table.insert(b, string.format("[%.2f,%.2f,%.2f,%.2f,%.2f,-1]", p.X, p.Y, p.Z, q[2], q[3])) end
 			table.insert(beads, "[" .. table.concat(b, ",") .. "]")
 			local g = base * state.glowAt
 			table.insert(glow, string.format("[%.3f,%.2f,%.2f,%.2f]", state.glow, g.X, g.Y, g.Z))
@@ -272,30 +273,6 @@ if ARGS[1] == "cost" then
 		end
 		print(string.format("%s: %.0f us a frame", case[1], best))
 	end
-	return
-end
-if ARGS[1] == "ways" then -- in which way each sleeper should go down so no two end up in each other: CradleMotion's WAYS
-	local kinds, lying = { "Middle", "Right", "Left" }, {}
-	for k, s in ipairs(state.feelers) do lying[k] = {} for w, kind in ipairs(kinds) do
-		s.way, s.free = kind, 7
-		local men = select(2, CM.update(state, 0, { mode = "ending" }))
-		local b = Body.new(nil) b.root.CFrame = bodies[k].root.CFrame
-		solve(b, men[k])
-		lying[k][w] = b
-	end end
-	local function clash(k, a, j, b)
-		local best, p, q = math.huge, lying[k][a], lying[j][b]
-		if (p.root.CFrame.Position - q.root.CFrame.Position).Magnitude > 13 then return 0 end
-		for _, key in ipairs({ "W", "N", "R", "RE", "LE", "RK", "LK", "RA", "LA", "RW", "LW" }) do best = math.min(best, boxGap(p.parts[key].CFrame.Position, q), boxGap(q.parts[key].CFrame.Position, p)) end
-		return math.max(0, 1.1 - best)
-	end
-	local memo, pick, n = {}, {}, #bodies
-	local function c(k, a, j, b) local key = k * 1e4 + a * 1e3 + j * 10 + b memo[key] = memo[key] or clash(k, a, j, b) return memo[key] end
-	local function cost(k, a) local x = a == (k * 7 + k // 3) % 3 + 1 and 0 or 0.01 for j = 1, n do if j ~= k then x = x + c(k, a, j, pick[j]) end end return x end
-	for k = 1, n do pick[k] = 1 + k % 3 end
-	for _ = 1, 40 do for k = 1, n do local best, x = 1, math.huge for a = 1, 3 do local y = cost(k, a) if y < x then best, x = a, y end end pick[k] = best end end
-	local sum, out = 0, {} for k = 1, n do sum = sum + cost(k, pick[k]) out[k] = '"' .. kinds[pick[k]] .. '"' end
-	print("overlap left " .. sum) print(table.concat(out, ", "))
 	return
 end
 SCENES[ARGS[1]]()
