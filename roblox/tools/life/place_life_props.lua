@@ -5,6 +5,7 @@ local SIZES = {
 	PropPole = Vector3.new(0.185, 0.185, 10.15), PropTub = Vector3.new(1.62, 2.835, 1.62), PropBarrel = Vector3.new(2.5, 1.958, 1.985),
 	PropHaulNet = Vector3.new(4.458, 2.079, 6.3), PropHaulRope = Vector3.new(0.107, 0.124, 4), PropHaulCoil = Vector3.new(2.05, 0.212, 2.181),
 	PropHaulPost = Vector3.new(0.594, 3.3, 0.566), PropHaulTrail = Vector3.new(3.007, 0.004, 4), PropHaulFish = Vector3.new(1.287, 0.34, 0.19),
+	PropStool = Vector3.new(1.27, 1.41, 1.33),
 }
 
 local RS, report = game:GetService("ReplicatedStorage"), {}

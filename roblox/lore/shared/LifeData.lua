@@ -224,7 +224,7 @@ local towns: { [string]: Town } = {
 			} },
 			bay_fisher = { speed = WALK, side = 1, cover = "door_2", day = {
 				{ 5.4, "jetty_end", "stand" }, { 7, "haul_2", "haul_net_left" }, { 9.1, "boat_2_side", "knock" }, { 12.1, "door_2", "home" }, { 13.2, "nets_ribs", "pick" },
-				{ 15.4, "haul_2", "haul_net_left" }, { 17.5, "jetty_middle", "stand" }, { 19.1, "fire_3", "sit" }, { 22, "door_2", "home" },
+				{ 15.4, "haul_2", "haul_net_left" }, { 17.5, "jetty_middle", "stand" }, { 19.1, "fire_3", "sit_stool" }, { 22, "door_2", "home" },
 			} },
 			bay_youth = { speed = 5.4, side = 1, cover = "door_1", day = {
 				{ 6.4, "shore_look", "stand" }, { 7, "haul_3", "haul_net" }, { 9.2, "rack_3", "pick" }, { 11.8, "door_1", "home" }, { 13, "shore_look", "stand" },
@@ -235,11 +235,11 @@ local towns: { [string]: Town } = {
 				{ 15.4, "haul_4", "haul_net_left" }, { 17.6, "boat_1_bow", "fold" }, { 20, "door_3", "home" },
 			} },
 			bay_mender = { speed = 4, side = 1, cover = "door_2", day = {
-				{ 7.2, "net_mender", "mend" }, { 12, "door_2", "home" }, { 13.4, "net_mender", "mend" }, { 18, "nets_ribs", "pick" }, { 19.4, "door_2", "home" },
+				{ 7.2, "net_mender", "mend_stool" }, { 12, "door_2", "home" }, { 13.4, "net_mender", "mend_stool" }, { 18, "nets_ribs", "pick" }, { 19.4, "door_2", "home" },
 			} },
 			-- worked the boats once: down to the water in the morning, by the fire until the last of them is in
 			bay_elder = { speed = 3, side = 1, cover = "door_3", day = {
-				{ 8.4, "fire_1", "sit" }, { 11.6, "door_3", "home" }, { 16.4, "fire_1", "sit_talk" }, { 21.8, "door_3", "home" },
+				{ 8.4, "fire_1", "sit_stool" }, { 11.6, "door_3", "home" }, { 16.4, "fire_1", "sit_talk_stool" }, { 21.8, "door_3", "home" },
 			} },
 			bay_child_1 = { speed = 6, side = 1, cover = "door_1", day = { { 8.6, "crab_1", "crab" }, { 11.7, "door_1", "home" }, { 13.6, "crab_1", "crab" }, { 18.4, "door_1", "home" } } },
 			bay_child_2 = { speed = 6, side = 1, cover = "door_3", day = { { 8.7, "crab_2", "crab" }, { 11.9, "door_3", "home" }, { 13.7, "crab_2", "crab" }, { 18.2, "door_3", "home" } } },

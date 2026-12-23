@@ -10,7 +10,7 @@ local WHERE = {
 	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
-	{ where = "shared", name = "LifeActs", known = { 331870461, 458678599, 904715353, 1081367836, 1097222594, 1635481816 }, awake = [=[
+	{ where = "shared", name = "LifeActs", known = { 242991897, 331870461, 835812184, 904715353, 1081367836, 1097222594 }, awake = [=[
 return acts]=], asleep = [=[
 return { stand = acts.stand, greet = { pose = {} } }]=],
 		text = [=[
@@ -153,9 +153,16 @@ acts.carry_barrel = { pose = { RS = { 50, 20, 0 }, RE = { 28, 0, 0 }, LS = { 50,
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
 
+-- the same, where the place has nothing to sit on: they bring a stool
+for _, name in ipairs({ "mend", "sit", "sit_talk" }) do
+	local own = table.clone(acts[name])
+	own.set = "stool"
+	acts[name .. "_stool"] = own
+end
+
 return acts
 ]=] },
-	{ where = "shared", name = "LifeData", known = { 72471611, 705674070, 1232565242, 1292476161, 1689866140, 1986865402 }, awake = [=[
+	{ where = "shared", name = "LifeData", known = { 247436796, 705674070, 1150113289, 1232565242, 1689866140, 1986865402 }, awake = [=[
 return { towns = towns, standing = standing, walk = WALK }]=], asleep = [=[
 return { towns = {}, standing = {}, walk = WALK }]=],
 		text = [=[
@@ -385,7 +392,7 @@ local towns: { [string]: Town } = {
 			} },
 			bay_fisher = { speed = WALK, side = 1, cover = "door_2", day = {
 				{ 5.4, "jetty_end", "stand" }, { 7, "haul_2", "haul_net_left" }, { 9.1, "boat_2_side", "knock" }, { 12.1, "door_2", "home" }, { 13.2, "nets_ribs", "pick" },
-				{ 15.4, "haul_2", "haul_net_left" }, { 17.5, "jetty_middle", "stand" }, { 19.1, "fire_3", "sit" }, { 22, "door_2", "home" },
+				{ 15.4, "haul_2", "haul_net_left" }, { 17.5, "jetty_middle", "stand" }, { 19.1, "fire_3", "sit_stool" }, { 22, "door_2", "home" },
 			} },
 			bay_youth = { speed = 5.4, side = 1, cover = "door_1", day = {
 				{ 6.4, "shore_look", "stand" }, { 7, "haul_3", "haul_net" }, { 9.2, "rack_3", "pick" }, { 11.8, "door_1", "home" }, { 13, "shore_look", "stand" },
@@ -396,11 +403,11 @@ local towns: { [string]: Town } = {
 				{ 15.4, "haul_4", "haul_net_left" }, { 17.6, "boat_1_bow", "fold" }, { 20, "door_3", "home" },
 			} },
 			bay_mender = { speed = 4, side = 1, cover = "door_2", day = {
-				{ 7.2, "net_mender", "mend" }, { 12, "door_2", "home" }, { 13.4, "net_mender", "mend" }, { 18, "nets_ribs", "pick" }, { 19.4, "door_2", "home" },
+				{ 7.2, "net_mender", "mend_stool" }, { 12, "door_2", "home" }, { 13.4, "net_mender", "mend_stool" }, { 18, "nets_ribs", "pick" }, { 19.4, "door_2", "home" },
 			} },
 			-- worked the boats once: down to the water in the morning, by the fire until the last of them is in
 			bay_elder = { speed = 3, side = 1, cover = "door_3", day = {
-				{ 8.4, "fire_1", "sit" }, { 11.6, "door_3", "home" }, { 16.4, "fire_1", "sit_talk" }, { 21.8, "door_3", "home" },
+				{ 8.4, "fire_1", "sit_stool" }, { 11.6, "door_3", "home" }, { 16.4, "fire_1", "sit_talk_stool" }, { 21.8, "door_3", "home" },
 			} },
 			bay_child_1 = { speed = 6, side = 1, cover = "door_1", day = { { 8.6, "crab_1", "crab" }, { 11.7, "door_1", "home" }, { 13.6, "crab_1", "crab" }, { 18.4, "door_1", "home" } } },
 			bay_child_2 = { speed = 6, side = 1, cover = "door_3", day = { { 8.7, "crab_2", "crab" }, { 11.9, "door_3", "home" }, { 13.7, "crab_2", "crab" }, { 18.2, "door_3", "home" } } },
@@ -481,7 +488,7 @@ local standing: { [string]: { { any } } } = {
 
 return { towns = towns, standing = standing, walk = WALK }
 ]=] },
-	{ where = "shared", name = "LifeFx", known = { 501487888, 824733791, 1280340790 }, awake = [=[
+	{ where = "shared", name = "LifeFx", known = { 501487888, 1280340790, 1717477536 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -529,6 +536,10 @@ local function make(name: string, model: Model): BasePart?
 	local weld = Instance.new("Weld")
 	weld.Part0, weld.Part1 = on, p
 	weld.C0 = CFrame.new(table.unpack(def.at)) * CFrame.Angles(math.rad(def.turn[1]), math.rad(def.turn[2]), math.rad(def.turn[3]))
+	if def.stands then
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		weld.C0 += Vector3.new(0, def.stands - on.Size.Y / 2 - (hum and hum.HipHeight or 2), 0)
+	end
 	weld.Parent = p
 	p.Parent = model
 	return p
@@ -938,7 +949,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeMaps", known = { 160388788, 503342340, 507209770, 2046164965 }, awake = [=[
+	{ where = "shared", name = "LifeMaps", known = { 160388788, 503342340, 1163570959, 2046164965 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -1041,9 +1052,9 @@ return {
 			{ id = "crab_2", x = 301.4, y = 1.2, z = -2543.7, yaw = 297 },
 			{ id = "jetty_middle", x = 291.3, y = 3.1, z = -2587, yaw = 308 },
 			{ id = "jetty_end", x = 281, y = 3.1, z = -2599.9, yaw = 39 },
-			{ id = "fire_1", x = 373.2, y = 3.2, z = -2582.9, yaw = 73, seat = 2 },
-			{ id = "fire_2", x = 361.1, y = 2.9, z = -2580.9, yaw = 307, seat = 2 },
-			{ id = "fire_3", x = 365.1, y = 2.3, z = -2591.5, yaw = 192, seat = 2 },
+			{ id = "fire_1", x = 373.2, y = 3.2, z = -2582.9, yaw = 73 },
+			{ id = "fire_2", x = 361.1, y = 2.9, z = -2580.9, yaw = 307 },
+			{ id = "fire_3", x = 365.1, y = 2.3, z = -2591.5, yaw = 192 },
 			{ id = "door_1", x = 341.9, y = 5, z = -2540.9, yaw = 229 },
 			{ id = "door_2", x = 377.4, y = 3.9, z = -2577.7, yaw = 240 },
 			{ id = "door_3", x = 397.2, y = 2.5, z = -2615, yaw = 252 },
@@ -2014,7 +2025,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeProps", known = { 967859961, 1324046632, 1851454380 }, awake = [=[
+	{ where = "shared", name = "LifeProps", known = { 40572146, 967859961, 1324046632 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -2025,10 +2036,11 @@ return M
 -- partner = its middle hangs `middle` studs from `at`, and it lies in line with the same place on the one who carries it with them.
 -- sway = it hangs there: degrees it swings forward and back with every step, and sideways with every second one.
 -- roll = a round thing on the ground in front of them, its axis from left to right: the radius; it turns with their steps.
+-- stands = it stands on the ground under them: half its height.
 -- clear = how see-through it is.
--- Public API: LifeProps[name] = { model? | box = { size = { x, y, z }, color, glow }, part, at, turn (degrees x, y, z), partner?, middle?, sway?, roll? }.
+-- Public API: LifeProps[name] = { model? | box = { size = { x, y, z }, color, glow }, part, at, turn (degrees x, y, z), partner?, middle?, sway?, roll?, stands? }.
 
-export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number }, partner: boolean?, middle: { number }?, sway: { number }?, roll: number?, clear: number? }
+export type Prop = { model: string?, box: { size: { number }, color: string, glow: boolean }?, part: string, at: { number }, turn: { number }, partner: boolean?, middle: { number }?, sway: { number }?, roll: number?, stands: number?, clear: number? }
 
 local props: { [string]: Prop } = {
 	rake = { model = "PropRake", part = "LeftHand", at = { 0, -0.1, 0.06 }, turn = { 148, 0, 0 } }, -- modelled standing on its handle: head down
@@ -2049,6 +2061,7 @@ local props: { [string]: Prop } = {
 	pole = { model = "PropPole", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.33 } }, -- on the right shoulder
 	tub = { model = "PropTub", part = "UpperTorso", at = { 0.98, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.3, 3.2 }, sway = { 5, 3 } }, -- the fish, hung in the middle of the pole
 	barrel = { model = "PropBarrel", part = "HumanoidRootPart", at = { 0, 0, -2.3 }, turn = { 0, 0, 0 }, roll = 0.98 },
+	stool = { model = "PropStool", part = "HumanoidRootPart", at = { 0, 0, 0.05 }, turn = { 0, 180, 0 }, stands = 0.7 }, -- as high as LoreUiConfig.Life.SeatHeight
 	-- A net on a rope (LifeFx.haul) is in nobody's hand: `at` = from its own zero (the net's knot, the ground under the others) to its middle, `turn` undoes
 	-- how Studio lands these files (back to front, as with the hair)
 	haul_net = { model = "PropHaulNet", part = "", at = { -0.03, -0.924, -3.03 }, turn = { 0, 180, 0 } },

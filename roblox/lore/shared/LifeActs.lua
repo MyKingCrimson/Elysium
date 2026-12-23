@@ -137,4 +137,11 @@ acts.carry_barrel = { pose = { RS = { 50, 20, 0 }, RE = { 28, 0, 0 }, LS = { 50,
 -- A passer-by greeted: the right hand goes up once (LoreClient fades it in and out over whatever else is going on).
 acts.greet = { pose = { RS = { 128, 0, 16 }, RE = { 34, 0, 0 } }, swing = { RE = { 14, 0, 8, 1.6, 0 } } }
 
+-- the same, where the place has nothing to sit on: they bring a stool
+for _, name in ipairs({ "mend", "sit", "sit_talk" }) do
+	local own = table.clone(acts[name])
+	own.set = "stool"
+	acts[name .. "_stool"] = own
+end
+
 return acts

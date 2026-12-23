@@ -42,6 +42,10 @@ local function make(name: string, model: Model): BasePart?
 	local weld = Instance.new("Weld")
 	weld.Part0, weld.Part1 = on, p
 	weld.C0 = CFrame.new(table.unpack(def.at)) * CFrame.Angles(math.rad(def.turn[1]), math.rad(def.turn[2]), math.rad(def.turn[3]))
+	if def.stands then
+		local hum = model:FindFirstChildOfClass("Humanoid")
+		weld.C0 += Vector3.new(0, def.stands - on.Size.Y / 2 - (hum and hum.HipHeight or 2), 0)
+	end
 	weld.Parent = p
 	p.Parent = model
 	return p

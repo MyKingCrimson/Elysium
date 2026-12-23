@@ -122,7 +122,7 @@ play(10, 4, Vector3.new(0, 5, 0))
 check(has("rosamund", 0), "the broom is gone at ten")
 check(not Show.low(rosamund), "she stands")
 -- the fishing bay: four on one rope, the net comes up the sand, lies there made fast to its post and goes when nobody looks
-for name, size in pairs({ PropHaulNet = { 4.4, 2.1, 6.3 }, PropHaulRope = { 0.1, 0.1, 4 }, PropHaulCoil = { 2, 0.2, 2.2 }, PropHaulPost = { 0.6, 3.3, 0.6 }, PropHaulTrail = { 3, 0.05, 4 }, PropHaulFish = { 1.3, 0.3, 0.2 } }) do
+for name, size in pairs({ PropHaulNet = { 4.4, 2.1, 6.3 }, PropHaulRope = { 0.1, 0.1, 4 }, PropHaulCoil = { 2, 0.2, 2.2 }, PropHaulPost = { 0.6, 3.3, 0.6 }, PropHaulTrail = { 3, 0.05, 4 }, PropHaulFish = { 1.3, 0.3, 0.2 }, PropStool = { 1.3, 1.4, 1.3 } }) do
 	local p = Instance.new("MeshPart", folder)
 	p.Name, p.Size, p.Transparency = name, Vector3.new(table.unpack(size)), 0
 end
@@ -192,6 +192,13 @@ check(bag().Transparency == 0, "it does not vanish before somebody's eyes")
 SEEN = false
 play(13.7, 2, at, hands)
 check(bag().Transparency == 1 and #shownRope() == 0, "gone when nobody looks, the rope with it")
+-- nothing to sit on by the nets: she brings a stool, and it stands on the ground
+play(9, 6, at, hands)
+local stool
+for _, p in ipairs(people.bay_mender:GetChildren()) do if p:GetAttribute("Prop") == "stool" then stool = p end end
+check(stool ~= nil, "a stool under the net mender")
+local hip, on = people.bay_mender:FindFirstChildOfClass("Humanoid"), people.bay_mender.HumanoidRootPart
+check(math.abs(stool:FindFirstChildOfClass("Weld").C0.Position.Y + on.Size.Y / 2 + hip.HipHeight - 0.7) < 0.01, "its feet are on the ground")
 play(13.8, 2, Vector3.new(0, 5, 0))
 check(workspace:FindFirstChild("LifeHaul") == nil, "nothing of it is left far away")
 -- paused for measuring: nothing moves

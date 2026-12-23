@@ -49,6 +49,7 @@ for path in sorted(KEEP.glob("*.json")):
         for s in data["spots"]:  # turn = a better way to face at one of the map's spots, move = a step aside from it (x, z)
             s["x"], s["z"] = own.get("move", {}).get(s["id"], (s["x"], s["z"]))
             s["facing"] = own.get("turn", {}).get(s["id"], s.get("facing"))
+            s["seat"] = own.get("seat", {}).get(s["id"], s.get("seat"))  # 0 = nothing to sit on there
         data["spots"] += own["spots"]
         data["lanes"] += own.get("lanes", [])
     out.append(f"\t{path.stem} = {{\n\t\tspots = {{")
