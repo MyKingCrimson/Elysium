@@ -61,6 +61,7 @@ SLEEPERS = {"Right": (-3.9, -3.6, 60, 24), "Left": (4.0, -3.2, -62, 28)}  # wher
 ARMS = {"Right": ((-1.6, 1.4, 13.2), (-3.9, -.6, 12.6), (-5.0, -3.0, 9.8), (-4.4, -3.9, 7.6)), "Left": ((1.6, 1.6, 13.2), (4.3, -.2, 12.4), (5.4, -2.6, 9.4), (4.5, -3.5, 7.6))}
 ARM_RADIUS, ARM_BONES = .36, 7
 SWELLS_NECK = (.90, .72, .54, .36, .18)  # along the neck, from the head on; what is swallowed travels through these
+SWELL_SHARE = .70  # how much of a bulge bone's way the skin of the neck follows
 SWELLS_BODY = (.93, .84, .73)  # and on along the spine into the hump
 
 SHELL_DARK, SHELL_PALE = ("#1f2327", "#6a7076"), ("#85837d", "#dcd6c8")  # head to tail
@@ -116,7 +117,7 @@ def _big(u):
 SKIN = TiledBody(SPINE_PATH.p, width, depth, flesh, ROWS, plate_columns, spread=SPREAD,
                  brim=lambda u, x: (1.03 + .05 * _big(u)) * np.where(x > 0, 1.07, .95 + .03 * _big(u)),
                  swell=lambda u: .96 + .2 * _big(u), flare=lambda u: .2 * BULK * smooth_step(.28, .52, u),
-                 bulk=BULK, wear=2.6, calm=.12, rise=lambda i: 1 + .55 * float(smooth_step(6, 9, i)), pillow=.07, ragged=.08, ridge=.03, front_cap=False, seed=37, shell=_back_shell, pearl=PEARL, flesh=FLESH)
+                 bulk=BULK, wear=2.6, calm=.12, rise=lambda i: 1 + .55 * float(smooth_step(6, 9, i)), pillow=.07, ragged=.08, ridge=.03, front_cap=False, round_tip=True, seed=37, shell=_back_shell, pearl=PEARL, flesh=FLESH)
 
 
 def plate_name(i, a, b):
@@ -186,7 +187,7 @@ def _brow_skin(u, an):
 
 
 BROW = TiledBody(np.array([HEAD_MIDDLE + _tilted(np.array((0, y * HEAD_SIZE[1] * .985, 0))) for y in np.linspace(-1, 1, 200)]), lambda u: _nose(2 * u - 1)[0], lambda u: _nose(2 * u - 1)[1] * 1.03 + .05, _brow_skin,
-                 KEEL_ROWS, lambda i: [(-1, .02), (.02, 1)], spread=.05, brim=lambda u, x: 1.02 + 0 * x, swell=lambda u: 1 + 0 * u, bulk=.62, wear=1.5, calm=.2, seed=5, right=(-1, 0, 0),
+                 KEEL_ROWS, lambda i: [(-1, .02), (.02, 1)] if i else [(-1, 1)], round_tip=True, spread=.05, brim=lambda u, x: 1.02 + 0 * x, swell=lambda u: 1 + 0 * u, bulk=.62, wear=1.5, calm=.2, seed=5, right=(-1, 0, 0),
                  shell=lambda row, points, shade: _back_shell(ROWS - .5 * (KEEL_ROWS - row), points, shade), pearl=PEARL, flesh=FLESH)
 
 
@@ -256,7 +257,7 @@ def mantle(u, th):
     return np.stack([x + s * h, y - c * h * 1.05, z - .10 * f * smooth_step(.05, .3, u) * (1 - low)], -1), np.clip(g, 0, 1)
 
 
-LINING = ((.03, 1.01, .0), (.25, .90, .40), (.6, .92, 1.0), (.85, .80, 1.45), (1, .40, 1.7))  # shade, share of the hem's width, height above it
+LINING = ((.03, 1.01, .0), (.25, .86, .40), (.6, .84, 1.0), (.85, .74, 1.45), (1, .40, 1.7))  # shade, share of the hem's width, height above it
 
 
 def draw_mantle(m, fine, place=lambda v: v, size=1.0, triangles=MANTLE_TRIANGLES):
@@ -281,7 +282,10 @@ def weigh_mantle(v, place=lambda v: v):
     dense = place(mantle(np.linspace(MANTLE_FROM, 1, nu)[:, None], 2 * math.pi * np.arange(nv)[None] / nv)[0]).reshape(-1, 3)
     inside = len(LINING) * 16 + 1
     near = np.array([np.argmin(((dense - q) ** 2).sum(1)) for q in v[:-inside]])
-    u = np.concatenate([MANTLE_FROM + (1 - MANTLE_FROM) * (near // nv) / (nu - 1), np.repeat([1, .95, .8, .6, .45], 16), [.4]])
+    down = np.linspace(0, 1, 200)
+    folds = mantle(down[:, None], 2 * math.pi * np.arange(16)[None] / 16)[0][..., 2]
+    lining = [down[np.argmin(np.abs(folds - HEM - high), axis=0)] for _, _, high in LINING]  # each piece moves with the fold in front of it
+    u = np.concatenate([MANTLE_FROM + (1 - MANTLE_FROM) * (near // nv) / (nu - 1), *lining, [lining[-1].mean()]])
     t = np.concatenate([near % nv / nv, np.tile(np.arange(16) / 16, len(LINING)), [0]])
     levels = (0, *KNEAD_ROWS)
     w = {"Head": np.interp(u, levels, (1, 0, 0, 0))}
@@ -420,24 +424,24 @@ def swell_spots():
     return out
 
 
-def _bulging(weights, points, names):
-    """Adds the bulges that lie near: each vertex keeps its two strongest, so it never follows more than four bones."""
+def _bulging(weights, points):
+    """Adds the bulges of the neck. Two ways and two places of them share each point, each by its part, so the lump is round from all sides;
+    a point on the slant between two ways then hangs on them entirely, which is why no way may take more than SWELL_SHARE."""
+    share = NECK_PATH.share(points)
+    p, _, d, _ = (np.array(q) for q in zip(*(NECK_PATH.frame(u) for u in share)))
+    out = points - p
+    out -= d * (out * d).sum(1)[:, None]
+    out /= np.linalg.norm(out, axis=1)[:, None] + 1e-6
+    gap = SWELLS_NECK[0] - SWELLS_NECK[1]
     pushes = {}
-    for name, _, way, _, (middle, along, long, _) in _swells():
-        if not name.startswith(names):
-            continue
-        v = points - middle
-        out = v - np.outer(v @ along, along)
-        far = np.linalg.norm(out, axis=1) + 1e-6
-        pushes[name] = np.exp(-(v @ along / long) ** 2) * np.clip(out @ way / far, 0, 1) ** .8
+    for name, _, way, _, _ in _swells()[:4 * len(SWELLS_NECK)]:
+        place = smooth_step(0, 1, 1 - np.abs(share - SWELLS_NECK[int(name[5]) - 1]) / gap)
+        pushes[name] = SWELL_SHARE * place * np.clip(out @ way, 0, 1) * smooth_step(.97, .80, share)  # the last pleats stay on the head
     spread = np.array(list(pushes.values()))
-    spread = np.maximum(0, spread - np.sort(spread, axis=0)[-3])  # the third strongest fades out evenly, so no point jumps beside its neighbour
-    if names[0] == "Swell1":
-        spread *= smooth_step(.97, .80, NECK_PATH.share(points))  # the last pleats stay on the head
-    spread[spread < .03] = 0
-    spread /= np.maximum(1, spread.sum(0))
-    rest = 1 - spread.sum(0)
-    return {**{k: w * rest for k, w in weights.items()}, **dict(zip(pushes, spread))}
+    rest = np.maximum(0, 1 - spread.sum(0))
+    names, stack = [*weights, *pushes], np.concatenate([np.array(list(weights.values())) * rest, spread])
+    stack = np.maximum(0, stack - np.sort(stack, axis=0)[-5])  # four bones for each point; the fifth fades out evenly, so no point jumps beside its neighbour
+    return dict(zip(names, stack / stack.sum(0)))
 
 
 # ---- the parts
@@ -488,7 +492,7 @@ def parts() -> list[dict]:
         keep = np.argsort(np.argsort(-np.array(list(w.values())), axis=0), axis=0) < 2
         w = {k: q * m for (k, q), m in zip(w.items(), keep)}
         total = sum(w.values())
-        return _bulging({k: q / total for k, q in w.items()}, v, tuple(f"Swell{k + 1}" for k in range(len(SWELLS_NECK))))
+        return _bulging({k: q / total for k, q in w.items()}, v)
     add("Neck", "Front", draw_neck, weigh_neck)
 
     add("Brow", "Front", BROW.draw, lambda v: BROW.weigh(brow_weights))

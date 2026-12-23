@@ -64,6 +64,7 @@ class TiledBody:
     right: tuple = tuple(X)  # turn it round for a body whose belly would come out on top
     seam: tuple = (-.13, -.045, 0, .045, .13)  # where the light mesh has lines beside a seam between two plates
     front_cap: bool = True  # the end beside the head closes to the end of the spine; False = to its own middle, for one with a bare neck
+    round_tip: bool = False  # the last plate itself draws in to the round end of the tail, without an edge around it
     small: bool = False  # a narrow strip of plates that needs few points
     plates: list = field(default_factory=list)
 
@@ -147,7 +148,10 @@ class TiledBody:
         for row, ring in ((0, range(cols - 1, -1, -1)), (rows - 1, range(cols))):
             if low if row else high not in (None, self.rows):
                 continue
-            m.fan([row * cols + j for j in ring], (self.frame(np.array(1.0))[0] if self.front_cap else skin.points[0].mean(0)) if row == 0 else skin.points[-1].mean(0), rgb(self.flesh[0]), ROUGH["flesh"], (GAP * (1 + (row > 0)), 0, .1))
+            tip = (self.frame(np.array(1.0))[0] if self.front_cap else skin.points[0].mean(0)) if row == 0 else skin.points[-1].mean(0)
+            part_of = int(skin.patch[-1, 0]) if row and self.round_tip else -1
+            m.fan([row * cols + j for j in ring], tip, rgb(self.flesh[0]) if part_of < 0 else skin.colours[-1].mean(0), ROUGH["flesh" if part_of < 0 else "shell"], (GAP * (1 + (row > 0)), 0, .1))
+            m.patch += [part_of] * cols
 
     def weigh(self, weights: Callable, low=0, high=None) -> dict:
         """For draw_all: weights(share, lift, plate, base) of every point the light mesh has."""
@@ -210,11 +214,16 @@ class TiledBody:
         per = len(steps[0]) + len(steps[1]) + len(steps[2]) + len(steps[3])
         rows = np.arange(self.rows * per + 1)
         down = np.minimum(rows // per, self.rows - 1) * 2 + (rows - np.minimum(rows // per, self.rows - 1) * per >= upper)
+        if self.round_tip:
+            down = np.minimum(down, 2 * self.rows - 2)  # the last plate has no underside
         n_rim, n_side = len(rim) * 2 // 3, len(rim) + len(under) - 1
         across = np.full(len(x) + 2 * n_side + len(belly), 1)
         across[:len(x) - 1 + n_rim], across[len(across) - n_rim:] = 0, 0
         across[len(x) + n_side:len(x) + n_side + len(belly) - 1] = 2
-        return Skin(*(np.concatenate(v) for v in out), down[:, None] * 3 + across[None])
+        patch = down[:, None] * 3 + across[None]
+        if self.round_tip:  # its round end is one piece all the way round
+            patch[per * (self.rows - 1) + next(k for k, s in enumerate(steps[0]) if s >= .5):] = down[-1] * 3
+        return Skin(*(np.concatenate(v) for v in out), patch)
 
     def soft_belly(self, u, an, roll=(.22, .32, .72, .64), colours=FLESH):
         """Bare, folded skin at shares u of the spine and angles an: 0 and pi are the sides, half pi is the belly. Arrays in, points and shade out.
@@ -263,6 +272,9 @@ class TiledBody:
         run = np.linalg.norm(np.diff(self.base(np.linspace(self.edges[i], self.edges[i + 1], 12), 0.0), axis=0), axis=1).sum() / 1.26  # studs per share of a plate
         begin, end = self._along(i, 1.0, 0 * x), self._along(i - 1, 1.0, 0 * x) if i else np.full(len(x), self.edges[0] * .3)
         on_top, on_lip, on_under, on_skin = steps
+        round_tip = self.round_tip and i == 0
+        if round_tip:  # fine and light begin the round end at the same place
+            on_top = [.5 if s == 1 - self.back else s for s in on_top]
         stages = []
         drift = lambda a: x + .022 * (1 - x ** 4) * np.sin(5.2 * a + q[3] + 2.5 * x)  # noqa: E731  seams wander a little, as if grown
         for s in on_top:
@@ -279,7 +291,8 @@ class TiledBody:
         q_next = self.phase[i - 1] if i else q
         drift_next = x + .022 * (1 - x ** 4) * np.sin(5.2 + q_next[3] + 2.5 * x)
         rim_ring = None
-        for a, h, lift, kind, gone in stages:
+        first_round = next(n for n, stage in enumerate(stages) if stage[4] >= .80 * .5 - 1e-9)
+        for n_stage, (a, h, lift, kind, gone) in enumerate(stages):
             if kind == "skin":
                 last, s = a
                 goal = self._along(i - 1, 1.0, x) if i else np.full(len(x), self.edges[0] * .3)
@@ -331,7 +344,19 @@ class TiledBody:
                 sides.append((line, c, np.concatenate([u[j] * (1 - turn) + ub * turn, np.full(len(under) - 1, ub)]), (lift[j] if np.ndim(lift) else lift) * np.concatenate([1 - turn, np.zeros(len(under) - 1)]), number[j], np.concatenate([under_it, np.repeat(under_it[-1:], len(under) - 1, 0)]) * (1 - f)[:, None] + goal * f[:, None]))
             (p1, c1, u1, l1, n1, b1), (p2, c2, u2, l2, n2, b2) = sides
             flat = np.full(len(belly), ROUGH["flesh"])
-            if i == 0:  # the tip of the tail is closed: behind its edge the skin draws in to a blunt round end
+            if round_tip:
+                if n_stage == first_round:
+                    rim_ring = (points, p1, skin, p2), (colour, c1, tone, c2)
+                    rim_middle = np.concatenate(rim_ring[0]).mean(0)
+                    tip = self.frame(np.array(self.edges[0] * .3))
+                    ahead = tip[0] - tip[2] * TIP - self.frame(np.array(ub))[0]
+                if n_stage > first_round:
+                    f = (n_stage - first_round) / (len(stages) - 1 - first_round) * .97 * np.pi / 2
+                    points, p1, skin, p2 = (rim_middle + (r - rim_middle) * np.cos(f) + ahead * np.sin(f) for r in rim_ring[0])
+                    colour, c1, tone, c2 = rim_ring[1]
+                    colour = colour * np.cos(f) + self.shell(0, points, np.full(len(x), .45)) * (1 - np.cos(f))
+                    rough = np.full(len(x), ROUGH["shell"])
+            elif i == 0:  # the tip of the tail is closed: behind its edge the skin draws in to a blunt round end
                 if kind in ("top", "lip"):
                     rim_ring = points, p1, skin, p2
                     rim_middle = np.concatenate(rim_ring).mean(0)

@@ -69,7 +69,7 @@ def plate_columns(i):
 
 
 SPINE_PATH = Course(SPINE, 60)
-SKIN = TiledBody(SPINE_PATH.p, lambda u: np.interp(u, *WIDTH), lambda u: np.interp(u, *DEPTH), flesh, ROWS, plate_columns, spread=.25,
+SKIN = TiledBody(SPINE_PATH.p, lambda u: np.interp(u, *WIDTH), lambda u: np.interp(u, *DEPTH), flesh, ROWS, plate_columns, spread=.25, round_tip=True,
                  brim=lambda u, x: 1.05 + 0 * x, swell=lambda u: .98 + 0 * u, flare=lambda u: .4 * smooth_step(.25, .5, u), bulk=2.2, wear=2.4, calm=.35,
                  pillow=.06, ragged=.07, ridge=.03, seed=83, seam=(-.05, 0, .05), shell=lambda row, p, g: _tone(.9 * (1 - row / (ROWS - 1)) ** 1.3)(p, g), pearl=PEARL, flesh=FLESH)
 
@@ -115,7 +115,7 @@ def _keel_skin(u, an):
     return p + si * (_ridge_wide(u) * .9 * np.cos(an))[..., None] + n * (.35 * np.sin(an))[..., None], mix(FLESH, .3 + 0 * u)
 
 
-RIDGE_SKIN = TiledBody(RIDGE_LINE, _ridge_wide, lambda u: 1.15 * _ridge_wide(u), _keel_skin, RIDGE_ROWS, lambda i: [(-1, 1)], spread=.05, brim=lambda u, x: 1.0 + 0 * x, swell=lambda u: 1 + 0 * u,
+RIDGE_SKIN = TiledBody(RIDGE_LINE, _ridge_wide, lambda u: 1.15 * _ridge_wide(u), _keel_skin, RIDGE_ROWS, lambda i: [(-1, 1)], spread=.05, round_tip=True, brim=lambda u, x: 1.0 + 0 * x, swell=lambda u: 1 + 0 * u,
                        bulk=1.7, wear=2.2, calm=.2, rise=lambda i: 1.5, ragged=.06, ridge=.03, seed=11, small=True, seam=(), shell=lambda row, p, g: mix(RIDGE, .25 + .75 * g + .1 * clouds(p, 1.1, 3)), pearl=PEARL, flesh=FLESH)
 
 

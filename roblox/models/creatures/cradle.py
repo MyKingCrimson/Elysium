@@ -76,7 +76,7 @@ def plate_columns(i):
 SPINE_PATH = smooth_path(SPINE)
 SKIN = TiledBody(SPINE_PATH, lambda u: np.interp(u, *WIDTH), lambda u: np.interp(u, *DEPTH), flesh, ROWS, plate_columns, spread=.2, right=(0, 1, 0),
                  brim=lambda u, x: 1.03 + 0 * x, swell=lambda u: .96 + .1 * smooth_step(.6, .9, u), flare=lambda u: .5 * smooth_step(.28, .52, u),
-                 bulk=2.46, wear=2, calm=.4, seed=61, seam=(-.05, 0, .05), shell=lambda row, p, g: _shell(math.sin(math.pi * row / ROWS))(p, g), pearl=PEARL, flesh=SKIN_TONE, pillow=.05, ragged=.05, ridge=.02, front_cap=False)
+                 bulk=2.46, wear=2, calm=.4, seed=61, seam=(-.05, 0, .05), shell=lambda row, p, g: _shell(math.sin(math.pi * row / ROWS))(p, g), pearl=PEARL, flesh=SKIN_TONE, pillow=.05, ragged=.05, ridge=.02, front_cap=False, round_tip=True)
 
 
 def plate_name(i, a, b):
@@ -169,7 +169,7 @@ def curl_flesh(u, an):
     return CURL.soft_belly(u, an, (.05, .2, .95, .85), MILK)
 
 
-CURL = TiledBody(smooth_path(CURL_SPINE), lambda u: np.interp(u, *CURL_WIDTH), lambda u: np.interp(u, *CURL_DEPTH), curl_flesh, CURL_ROWS, lambda i: [(-1, 1)], spread=.2, right=(0, -1, 0),
+CURL = TiledBody(smooth_path(CURL_SPINE), lambda u: np.interp(u, *CURL_WIDTH), lambda u: np.interp(u, *CURL_DEPTH), curl_flesh, CURL_ROWS, lambda i: [(-1, 1)], spread=.2, round_tip=True, right=(0, -1, 0),
                  brim=lambda u, x: 1.03 + 0 * x, swell=lambda u: .98 + 0 * u, bulk=.84, wear=1.5, calm=.2, seed=71, seam=(), shell=lambda row, p, g: _shell(.7 + .3 * row / CURL_ROWS)(p, g), pearl=PEARL, flesh=MILK)
 
 
