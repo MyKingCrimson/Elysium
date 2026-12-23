@@ -63,9 +63,9 @@ PELTS = {
     "Hare": Pelt(leather("#8E6A48"), leather("#5E4432"), cloth("#7A8A5E"), hair("#B8A688"), hair("#EDE4D0"), TIN, (("HareCoat", "#FFFFFF"),), thread=cloth("#E0D2B4")),
     "Deer": Pelt(leather("#86592F"), leather("#4E3522"), cloth("#5E6A44"), hair("#A07A54"), hair("#E2CDAE"), TIN, (("DeerCoat", "#FFFFFF"),), thread=cloth("#E6D6B4")),
     "Boar": Pelt(leather("#5A2420"), leather("#3E2A22"), cloth("#4A3C30"), hair("#2E2622"), hair("#6E5C4E"), BLACKENED, (("BoarCoat", "#FFFFFF"),), thread=cloth("#D8BC94")),
-    "Wolf": Pelt(leather("#55544F"), leather("#33302E"), cloth("#3E4650"), hair("#4C4A48"), hair("#9A9790"), TIN, (("SplitSkirt", "#6A6864"),), True),
+    "Wolf": Pelt(leather("#55544F"), leather("#33302E"), cloth("#3E4650"), hair("#4C4A48"), hair("#9A9790"), TIN, (("PackCoat", "#FFFFFF"),), True),
     "Bear": Pelt(leather("#46301F"), leather("#5E4632"), cloth("#2F5048"), hair("#3E2A1D"), hair("#7A5638"), BLACKENED, (("BearCoat", "#FFFFFF"),), wild=True, thread=cloth("#C0A070")),
-    "AlphaWolf": Pelt(leather("#2A2629"), leather("#443B3E"), cloth("#5A1E2A"), hair("#3C383C"), hair("#E4E0D8"), BLACKENED, (("SplitSkirtLong", "#2E2A2C"),), True),
+    "AlphaWolf": Pelt(leather("#2A2629"), leather("#443B3E"), cloth("#5A1E2A"), hair("#3C383C"), hair("#E4E0D8"), BLACKENED, (("ScarCoat", "#FFFFFF"),), True),
     "Moonmarked": Pelt(leather("#52606E"), leather("#36404C"), cloth("#2C3650"), hair("#8E9AAE"), hair("#DCE4F0"), TIN, (("MoonCoat", "#FFFFFF"),), thread=cloth("#C8D2E0")),
 }
 
@@ -107,7 +107,7 @@ def pelt(name, rows, span, p, us=25, n=3.0, ragged=0.10, size=0.24, tone=None, t
         dice = lambda a, b: np.sin(k * a + ragged * 40 + b) * 43758.5453 % 1
         long = 0.20 + 2.1 * dice(5.17, 0.0) ** 1.7  # most locks are short, a few hang far down
         return np.where(k % 2 == 1, -ragged * long, -ragged * 0.9 * np.clip(dice(3.3, 2.0) - 0.55, 0, 1) + 0.03 * dice(7.7, 1.0)) + (low(th) if low else 0.0)
-    return limb(name, rows, span, n, us=us, vs=len(rows), tone=tone or p.fur, low=wild, rims="b", back=True, thick=0.05, **coat_of(p, tip or p.tip, size), **kw)
+    return limb(name, rows, span, n, us=us, vs=len(rows), tone=tone or p.fur, low=wild, rims="b", back=True, thick=0.05, inside=0.95, **coat_of(p, tip or p.tip, size), **kw)
 
 
 # ===================================================================================== shared leather
@@ -284,6 +284,15 @@ def tall_boot(p, straps=2, fur=False, top=0.36, laced=False):
         parts.append(limb(f"BootStrap{i}", [(z - 0.045, 0.585, 0.60), (z + 0.045, 0.588, 0.603)], FULL, 6, us=BOX, vs=2, tone=shade(p.trim, 0.65), rims="bt", thick=0.022))
         parts.append(disc(f"BootBuckle{i}", (0.60, 0, z), (1, 0, 0), 0.06, [(1, 0), (0.95, 0.03), (0.6, 0.03), (0.5, 0.005), (0, 0.0)], p.fit, 4))
     return parts
+
+
+def wolf_boot():
+    """The tracker's boot: the fur outside, bound crosswise with cord."""
+    from armour_ladies_wolf import lashing  # here, because that module is built on this one
+    p = PELTS["Wolf"]
+    cord = replace(p.trim, base="#A08A5E", light="#D8C598", dark="#5A4A2E")
+    return [*tall_boot(p, 0, True)[:2], pelt("Legging", [(-0.46, 0.600, 0.610), (-0.16, 0.620, 0.632), (0.14, 0.640, 0.655), (0.30, 0.590, 0.600)], FULL, p, us=25, n=6.0, ragged=0.08, size=0.20),
+            *lashing("Thong", -0.42, 0.15, (0.632, 0.675), (0.645, 0.695), 2, cord, 0.026)]
 
 
 def shoes(p):
@@ -541,6 +550,7 @@ ARMS = dict(Hare=guarded, Deer=guarded, Boar=lambda p: cuffed(p, 0.42, 3), Wolf=
 BOOTS = dict(Hare=(1, True, 0.36, True), Deer=(2, False), Boar=(3, False), Wolf=(2, True), Bear=(2, True), AlphaWolf=(3, True), Moonmarked=(3, False))
 BUILDERS = {name: {"Helm": lambda n=name, p=p: HELMS[n](p), "Torso": lambda n=name, p=p: TORSOS[n](p), "Pauldron": lambda n=name, p=p: SHOULDERS[n](p), "Bracer": lambda n=name, p=p: ARMS[n](p), "Glove": lambda p=p: gloves(p),
                    "Cuisse": lambda p=p: breeches(p), "Greave": lambda n=name, p=p: tall_boot(p, *BOOTS[n]), "Boot": lambda p=p: shoes(p)} for name, p in PELTS.items()}
+BUILDERS["Wolf"]["Greave"] = wolf_boot
 for _name, _build in (("Deer", deer_pauldron), ("Boar", boar_pauldron)):
     BUILDERS[_name]["PauldronL"] = lambda b=_build, p=PELTS[_name]: b(p, True)
 DRAPES = {name: list(p.skirt) for name, p in PELTS.items()}

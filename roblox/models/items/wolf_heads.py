@@ -179,7 +179,7 @@ def trophy_head(p, grow=1.0, frost=0.0, scars=False):
 def tuft(name, root, tip, wide, p, out, thick=0.05, curl=0.05, glow=0.55):
     """One loose lock of fur growing out of the hide: thin, bent, the coat's own colour, a little paler toward the point."""
     hair = lambda c: noise(c.x * 34, c.y * 3, 1.0, 4)
-    return K.shard(name, root, tip, wide, soft(p.fur), out, thick=thick, belly=0.22, curl=curl, us=3, vs=(0, 0.35, 1), rims="lr", back=True, relief=lambda c: 0.030 * hair(c),
+    return K.shard(name, root, tip, wide, soft(p.fur), out, thick=thick, belly=0.22, curl=curl, us=3, vs=(0, 0.35, 1), rims="lr", back=True, inside=0.95, relief=lambda c: 0.030 * hair(c),
                    layers=lambda c, h: [(np.clip(0.10 + glow * smooth(0.1, 1.0, c.v) * (0.3 + 1.1 * hair(c)) + 0.45 * (hair(c) - 0.4), 0, 0.75), soft(p.tip))])
 
 
