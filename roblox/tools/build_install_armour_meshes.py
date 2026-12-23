@@ -49,6 +49,7 @@ for _, pack in ipairs(workspace:GetChildren()) do
 				d.Anchored, d.CanCollide, d.CanTouch, d.CanQuery, d.Massless = true, false, false, false, true
 				d.DoubleSided = true -- plates are thin sheets: looked into from below or behind they show metal, not a hole
 				pcall(function() d.CollisionFidelity = Enum.CollisionFidelity.Box end)
+				pcall(function() d.RenderFidelity = Enum.RenderFidelity.Automatic end) -- the engine's own lighter versions from 250 and 500 studs
 				d.CFrame = CFrame.identity
 				d.Parent = meshes
 				filed += 1

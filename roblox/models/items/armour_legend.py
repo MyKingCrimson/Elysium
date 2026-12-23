@@ -954,3 +954,5 @@ HINGES = {name + "Helm": A.hinge(0.14) for name in BUILDERS if name != "Coachman
 G.seated(BUILDERS, DRAPES, ("FirstFlame",))  # its mantle already covers the cape's top
 _T = S.tables(BUILDERS, DRAPES)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
+PACKED = ("Uruk", "Thane", "Mourner", "Ledger")  # packed before the triangle count was cut: their files stay as the user approved them
+ITEMS = {name: build if name.startswith(PACKED) else K.thrift(build) for name, build in ITEMS.items()}

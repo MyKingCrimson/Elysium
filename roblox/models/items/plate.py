@@ -248,6 +248,29 @@ def _list(parts):
     return [s for p in parts for s in (_list(p) if isinstance(p, (list, tuple)) else [p])]
 
 
+def thrift(build, tube=5, leaf=9, keep=()):
+    """The same piece from fewer triangles: a sheet has one side (the game draws it from both), a tube the piece
+    repeats three times or more is `tube`-cornered,
+    a small sheet it repeats has at most `leaf` steps each way. What is carved on them is in the picture and stays. `keep` = names left alone."""
+    family = lambda part: part.name.removesuffix("True").removesuffix("False").rstrip("0123456789-.")
+
+    def lighter():
+        parts = _list(build())
+        times = {}
+        for part in parts:
+            times[family(part)] = times.get(family(part), 0) + 1
+        for part in parts:
+            if family(part) in keep:
+                continue
+            if part.closed and not part.back and times[family(part)] > 2:
+                part.us = np.linspace(part.us[0], part.us[-1], min(tube + 1, len(part.us)))
+            elif not part.closed and times[family(part)] > 2:
+                part.us, part.vs = (np.linspace(line[0], line[-1], min(leaf + 1, len(line))) for line in (part.us, part.vs))
+            part.back = False
+        return parts
+    return lighter
+
+
 def surface(name, base, us, vs, tone, relief=None, layers=None, thick=0.04, rims="btlr", back=False, closed=False, weight=1.0, seed=0, flip=False, inside=0.0):
     """base(u, v) -> (..., 3). us, vs = station count or list. relief(ctx) -> studs along the
     normal; layers(ctx, h) -> [(mask 0..1, Tone)] painted over `tone` in order.

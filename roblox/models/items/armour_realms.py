@@ -753,3 +753,4 @@ for _name, _tint in (("WallPaladin", "#C8BC9C"), ("FellLegion", "#262D2A"), ("Gl
     BUILDERS[_name]["Torso"] = lambda torso=BUILDERS[_name]["Torso"], tint=_tint: torso() + G.cape_seat(tint)
 _T = S.tables(BUILDERS, DRAPES)
 ITEMS, UNIT_OF, MAP_SIZE, MIRRORED, LEFT_ONLY = _T.items, _T.unit, _T.size, _T.mirrored, _T.left
+ITEMS = {name: K.thrift(build, leaf=3) if name.startswith("Arrendell") else K.thrift(build) for name, build in ITEMS.items()}
