@@ -273,6 +273,38 @@ PANELS |= {  # his Light and Mystic suits with a cut of their own (armour_cutsui
     # Platinum, mystic: the robe to the ankle, open beside the two ends of the stole, a window in each
     "PlatinumArcaneSkirt": Cloth(6, (Panel(-9, 9, 1.80, 1.80, grow=1.10, flare=0.32, cols=2, look="piped", dye="#4E3254", thread="#D8D4D0"), *pair(lo=10, hi=44, left=1.62, right=1.62, grow=1.12, flare=0.36, out=0.03, cols=3, look="chapel", dye="#A895B2", thread="#DDD9D6"), *pair(lo=45, hi=108, left=1.80, right=1.84, grow=1.18, flare=0.36, cols=4, look="piped", dye="#4E3254", thread="#D8D4D0", folds=4, depth=0.05), Panel(109, 251, 1.86, 1.86, grow=1.18, flare=0.40, cols=6, look="piped", dye="#4E3254", thread="#D8D4D0", folds=7, depth=0.05))),
 }
+PANELS |= {  # the rest of his Light and Mystic suits (armour_cutsuits_two.py)
+    # Steel, light: the riding coat to the shin, open over both knees, split behind for the saddle
+    "SteelDexSkirt": Cloth(6, (*pair(lo=36, hi=104, left=1.62, right=1.68, grow=1.12, flare=0.34, cols=4, look="piped", dye="#2C4070", thread="#C8A24A"), *pair(lo=104, hi=178, left=1.68, right=1.72, grow=1.12, flare=0.36, cols=4, look="piped", dye="#2C4070", thread="#C8A24A"))),
+    # Iron, light: the apron goes on to the shins in one broad hide, nothing behind
+    "IronDexSkirt": Cloth(6, (Panel(-76, 76, 1.62, 1.62, grow=1.06, flare=0.36, out=0.10, cols=6, tip=0.05, look="nailed", dye="#4E4138", thread="#A08C78"),)),
+    # Iron, mystic: the tabard straight down before and behind, dark folds at the sides
+    "IronArcaneSkirt": Cloth(6, (Panel(-52, 52, 1.84, 1.84, grow=1.02, flare=0.34, out=0.06, cols=4, look="nailed", dye="#7C3A2C", thread="#66615E"), *pair(lo=48, hi=144, left=1.76, right=1.76, grow=1.12, flare=0.30, cols=5, look="plain", dye="#3A1E18", thread="#66615E", folds=6, depth=0.05), Panel(140, 220, 1.88, 1.88, grow=1.02, flare=0.40, out=0.06, cols=4, look="nailed", dye="#7C3A2C", thread="#66615E"))),
+    # Cold Iron, light: the fur coat goes on wrapping, heavy to below the knee
+    "ColdIronDexSkirt": Cloth(5, (Panel(-60, 44, 0.66, 0.90, grow=1.14, flare=0.32, out=0.07, cols=5, look="furred", dye="#5C666E", thread="#E6E0D2"), Panel(44, 180, 1.40, 1.46, grow=1.16, flare=0.36, cols=6, look="furred", dye="#5C666E", thread="#E6E0D2"), Panel(180, 300, 1.46, 1.20, grow=1.16, flare=0.36, cols=6, look="furred", dye="#5C666E", thread="#E6E0D2"))),
+    # Cold Iron, mystic: the long coat, open in front over a slate gown
+    "ColdIronArcaneSkirt": Cloth(6, (Panel(-26, 26, 1.80, 1.80, grow=1.10, flare=0.30, cols=3, look="plain", dye="#4A5664", thread="#A9B4BE", folds=4, depth=0.04), *pair(lo=18, hi=96, left=1.86, right=1.88, grow=1.18, flare=0.38, out=0.06, cols=4, look="furred", dye="#B0A690", thread="#EFE9DA"), Panel(96, 264, 1.90, 1.90, grow=1.18, flare=0.44, out=0.06, cols=6, look="furred", dye="#B0A690", thread="#EFE9DA", folds=5, depth=0.045))),
+    # Adamantine, light: the vest's skirt in four square flaps
+    "AdamantineDexSkirt": Cloth(4, (*pair(lo=8, hi=84, left=0.66, right=0.70, grow=1.05, flare=0.24, cols=4, look="piped", dye="#443E38", thread="#4E7A66"), *pair(lo=92, hi=174, left=0.72, right=0.72, grow=1.05, flare=0.26, cols=4, look="piped", dye="#443E38", thread="#4E7A66"))),
+    # Adamantine, mystic: the stole's two bands to the shin over an earth robe
+    "AdamantineArcaneSkirt": Cloth(6, (Panel(-20, 20, 1.84, 1.84, grow=1.08, flare=0.30, cols=3, look="plain", dye="#6E5038", thread="#4A6A58", folds=3, depth=0.04), *pair(lo=18, hi=58, left=1.66, right=1.66, grow=1.03, flare=0.38, out=0.06, cols=3, look="runebands", dye="#2E2825", thread="#5E9A80"), *pair(lo=54, hi=116, left=1.84, right=1.86, grow=1.14, flare=0.34, cols=4, look="plain", dye="#6E5038", thread="#4A6A58", folds=4, depth=0.05), Panel(116, 244, 1.88, 1.88, grow=1.16, flare=0.40, cols=5, look="plain", dye="#6E5038", thread="#4A6A58", folds=7, depth=0.05))),
+    # Silver, light: the slim coat to the knee, open in front and behind, stars at its foot
+    "SilverDexSkirt": Cloth(5, (*pair(lo=14, hi=92, left=1.24, right=1.34, grow=1.06, flare=0.22, cols=4, look="stars", dye="#2A2E42", thread="#D6DCEA"), *pair(lo=92, hi=178, left=1.34, right=1.46, grow=1.08, flare=0.28, cols=4, look="stars", dye="#2A2E42", thread="#D6DCEA"))),
+    # Silver, mystic: a plain round gown under the cape
+    "SilverArcaneSkirt": Cloth(6, tuple(Panel(-60 + 120 * k, 60 + 120 * k, 1.88, 1.88, grow=1.18, flare=0.40, cols=5, look="piped", dye="#40465E", thread="#D6DCEA", folds=6, depth=0.055) for k in range(3))),
+    # Gold, light: the pleated kilt, the sash's end hanging on his left hip
+    "GoldDexSkirt": Cloth(5, (Panel(26, 56, 1.30, 1.44, grow=1.08, flare=0.36, out=0.07, cols=3, look="pleats", dye="#A8772A", thread="#F0D08A", folds=4, depth=0.035), Panel(-90, 30, 1.00, 1.00, grow=1.18, flare=0.32, cols=6, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=13, depth=0.035), Panel(52, 270, 1.00, 1.00, grow=1.18, flare=0.36, cols=9, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=23, depth=0.035))),
+    # Gold, mystic: fine pleats to the floor, a black and gold fall in the middle
+    "GoldArcaneSkirt": Cloth(6, (Panel(-16, 16, 1.70, 1.70, grow=1.04, flare=0.42, out=0.06, cols=3, look="scaled", dye="#3A3428", thread="#E0B45A"), *pair(lo=10, hi=92, left=1.86, right=1.86, grow=1.16, flare=0.36, cols=5, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=9, depth=0.04), Panel(92, 268, 1.88, 1.88, grow=1.18, flare=0.42, cols=8, look="pleats", dye="#D9CBA6", thread="#C08E2E", folds=20, depth=0.04))),
+    # Obsidian, light: the straps' loose ends, no two alike
+    "ObsidianDexSkirt": Cloth(5, tuple(Panel(lo, hi, a, b, grow=0.94, flare=0.24, out=0.05 * (k % 2), cols=2, look="hide" if k % 3 == 1 else "plain", dye=("#4F4E50", "#28262C", "#77747A")[k % 3], thread="#A8A4AE") for k, (lo, hi, a, b) in enumerate(((22, 50, 0.70, 0.96), (52, 80, 1.30, 1.06), (88, 118, 0.80, 0.62), (124, 150, 1.12, 1.34), (156, 180, 0.76, 0.98), (188, 214, 1.44, 1.16), (220, 248, 0.74, 0.92), (254, 280, 1.20, 0.94), (288, 322, 0.58, 0.82))))),
+    # Obsidian, mystic: torn lengths of soot, char and ash
+    "ObsidianArcaneSkirt": Cloth(6, tuple(Panel(lo, hi, a, b, grow=1.14, flare=0.38, out=0.06 * (k % 2), cols=3, tip=0.12, look="burnt", dye=("#38353C", "#5A565C", "#77747A")[k % 3], thread="#1A181C", folds=3, depth=0.05) for k, (lo, hi, a, b) in enumerate(((-28, 30, 1.46, 1.74), (24, 84, 1.80, 1.50), (78, 136, 1.56, 1.82), (130, 186, 1.86, 1.62), (180, 238, 1.66, 1.84), (232, 290, 1.78, 1.46), (284, 338, 1.54, 1.78))))),
+    # Mithral, light: two rows of the jerkin's leaves, the second showing between the first
+    "MithralDexSkirt": Cloth(4, tuple(Panel(-28 + 40 * k, 14 + 40 * k, 0.56 + 0.16 * (k % 2 == 0), 0.56 + 0.16 * (k % 2 == 0), grow=1.10, flare=0.28, out=0.05 * (k % 2), cols=3, tip=0.30, look="leaves", dye=("#5A6B4A", "#74906C")[k % 2], thread="#C6D6BC") for k in range(9))),
+    # Mithral, mystic: a plain sage robe under the cloak
+    "MithralArcaneSkirt": Cloth(6, (Panel(-60, 60, 1.84, 1.84, grow=1.18, flare=0.36, cols=5, look="piped", dye="#94A488", thread="#E9F0EE", folds=5, depth=0.05), *pair(lo=60, hi=180, left=1.86, right=1.86, grow=1.18, flare=0.38, cols=5, look="plain", dye="#94A488", thread="#E9F0EE", folds=6, depth=0.05))),
+}
 PANELS |= {  # the metals whose Light and Mystic suits have a cut of their own (armour_ladies_cutsuits.py)
     # Copper, light: the waistcoat's short skirts, and the two ends of the sash on her left
     "CopperDexLadySkirt": Cloth(5, (Panel(20, 40, 1.10, 1.30, grow=1.25, flare=0.36, out=0.10, look="woven", dye="#4E7A62", thread="#D8A44E"), Panel(40, 58, 1.42, 1.30, grow=1.25, flare=0.34, out=0.08, look="woven", dye="#4E7A62", thread="#D8A44E"), Panel(62, 298, 0.62, 0.62, grow=1.16, flare=0.36, cols=7, look="woven", dye="#6E4A32", thread="#C98A4A", folds=5, depth=0.04))),
@@ -384,6 +416,12 @@ PELTS |= {
     # his Gladiator: sand red, a laurel climbing from the hem
     "LaurelCape": Pelt(0.52, 0.76, 2.62, Panel(0, 0, 2.62, 2.62, cols=5, look="garland", dye="#8A2A22", thread="#D0A048", folds=4, wide=1.30), flare=0.24, point=0.0, ragged=0.0, depth=0.07),
 }
+PELTS |= {
+    # his Obsidian, light: the torn end of the scarf, down the back from the left shoulder
+    "TornScarf": Pelt(0.27, 0.36, 2.10, Panel(0, 0, 2.10, 2.10, cols=3, look="burnt", dye="#77747A", thread="#201E24", wide=0.66), flare=0.18, point=0.0, ragged=0.22, side=0.40, bow=0.02),
+    # his Mithral, mystic: the long cloak, leaf over leaf from the shoulders to the heel
+    "LeafMantle": Pelt(0.90, 1.22, 3.10, Panel(0, 0, 3.10, 3.10, cols=5, look="leaves", dye="#6E8A68", thread="#DCE8D8", wide=2.10), lift=0.74, off=0.76, flare=0.34, point=0.06, ragged=0.14),
+}
 CAPES = ("ScarfCape", *PELTS)
 
 
@@ -407,6 +445,7 @@ SLEEVES = {
     "ArmCloakRib": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="wing", dye="#3E6A66", thread="#D6CBAC", wide=2.6), long=1.36, ribs=5),  # his Leviathan: one fin over its own bones
     "ArmCloakLace": Sleeve(Panel(0, 0, 1.62, 1.62, cols=7, look="lacehem", dye="#5A1C2C", thread="#C9A25A", folds=3, depth=0.12, wide=2.6), long=1.62, lift=0.66, top=0.74),  # his Vessina: a courtier's half cloak from the shoulder, lace along it
     "ArmCloakLeaf": Sleeve(Panel(0, 0, 1.36, 1.36, cols=7, look="leaves", dye="#4E7032", thread="#B8D880", wide=2.6), ragged=0.09),  # his Arrendell: a branch in full leaf
+    "ArmCloakNight": Sleeve(Panel(0, 0, 1.44, 1.44, cols=7, look="stars", dye="#2A2E42", thread="#D6DCEA", folds=3, depth=0.11, wide=2.6), long=1.44),  # his Silver: half a cape with the night sky on it
 }
 ANCHORS = {**{kind: "LowerTorso" for kind in PANELS}, **{kind: "UpperTorso" for kind in CAPES}, **{kind: "UpperArm" for kind in SLEEVES}}
 

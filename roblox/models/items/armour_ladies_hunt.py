@@ -136,7 +136,7 @@ def shoulder(name, tone, foot=0.28, out=0.0, **kw):
 
 def boot(tone, top, wide=0.0, laces=0, relief=None, layers=None):
     """A tall riding boot up to `top`."""
-    parts = [limb("Shaft", [(-0.60, 0.530, 0.535), (-0.10, 0.548 + wide * 0.5, 0.562 + wide * 0.5), (top, 0.562 + wide, 0.580 + wide)], FULL, 14, us=BOX, vs=3, tone=tone, rims="t", back=True, thick=0.04, relief=relief or (lambda c: H.seams(c) * 0.7), layers=layers)]
+    parts = [limb("Shaft", [(-0.60, 0.530, 0.535), (min(-0.10, (top - 0.60) / 2), 0.548 + wide * 0.5, 0.562 + wide * 0.5), (top, 0.562 + wide, 0.580 + wide)], FULL, 14, us=BOX, vs=3, tone=tone, rims="t", back=True, thick=0.04, relief=relief or (lambda c: H.seams(c) * 0.7), layers=layers)]
     for i in range(laces):
         z = -0.52 + 0.145 * i
         y = 0.575 + wide * 0.6 + 0.012 * i
