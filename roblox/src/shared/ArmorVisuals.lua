@@ -301,6 +301,9 @@ local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "al
 	WayfarerLady = "cap", WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep" }
 local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true }
 
+-- Under these the lower end of the Aesir antler's brace would hang out like a loose strap: it hides, the antler stays.
+local OVER_BRACE = { PlatinumLady = true, WayfarerLady = true, CrimsonSteelLady = true }
+
 -- The set name this character wears the helmet in ("SteelLady" on a female body), or nil for a helmet without a set.
 -- A female cut whose own helm is not in the game yet wears the set's helm, so it hides hair like that one.
 local function helmCut(char, helm)
@@ -352,7 +355,7 @@ local function tellRace(char, equipment)
 	-- every key in one call: a key left out counts as open. A visor hinge marks a closed helm.
 	Races.setCovered(char, { Torso = chest ~= nil, LeftLowerArm = chest ~= nil, RightLowerArm = chest ~= nil, Ruff = chest ~= nil,
 		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
-		OpenCap = open == true or open == "ears", OpenCrown = open == true })
+		OpenCap = open == true or open == "ears", OpenCrown = open == true, Graft = OVER_BRACE[cut or ""] == true })
 end
 
 ---------------------------------------------------------------------------
