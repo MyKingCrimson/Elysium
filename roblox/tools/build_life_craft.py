@@ -1,4 +1,5 @@
-"""Turns solved work (town-people/source/tim_game.py and as_game.py -> tim_game.json, as_game.json) into roblox/lore/shared/LifeCraft.lua.
+"""Turns solved work (town-people/source/tim_game.py and as_game.py -> tim_game.json, as_game.json) into roblox/lore/shared/LifeCraft.lua and, for the second
+file, LifeCraftTwo.lua, which LifeCraft reads in: Roblox refuses a script of 200,000 characters or more.
 
 python3 roblox/tools/build_life_craft.py <tim_game.json> <as_game.json>
 Keys that lie on the straight line between their neighbours are left out: what is lost stays under TOL.
@@ -20,7 +21,7 @@ MORE = {"peel": "turn", "roll": "roll"}  # what else runs on the act's clock: de
 BACK = {"roll": 4.5}  # studs from the solver's zero (the trunk) back to where they stand
 SAW = (4.25, 3.0)  # half the way between the two sawyers, height of the blade
 
-data = {act: a for path in sys.argv[1:] for act, a in json.loads(pathlib.Path(path).read_text()).items()}
+parts = [json.loads(pathlib.Path(path).read_text()) for path in sys.argv[1:3]]
 
 
 def flat(act: str, key: dict, tools: list[str]) -> list[tuple[str, float]]:
@@ -54,26 +55,39 @@ def thin(times: list[float], rows: list[list[tuple[str, float]]]) -> list[int]:
 
 
 num = lambda v, kind: f"{round(v, 1 if kind in ('pose', 'arm', 'more') else 2) + 0:g}"
-out = ["""--!strict
--- Purpose: work with tools as it was solved (the timber river, Astorre's square): where the body, the hands and the tool are at every moment. Made by
---   tools/build_life_craft.py: never edit by hand.
--- Dependencies: none (pure data). LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
--- Public API: LifeCraft[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
---   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? } } }.
-return {"""]
-for act, a in data.items():
-    tools = ["PropCrossSaw"] if act == "saw_a" else sorted(a["keys"][0].get("tool", {}), key=lambda t: (t in LAST, t))
-    rows = [flat(act, k, tools) for k in a["keys"]]
-    times = [k["t"] for k in a["keys"]]
-    kept = thin(times, rows)
-    held = a["keys"][0]["hand"]
-    free = [s for s in "RL" if s not in held]
-    names = ", ".join(f'"{NAMES[t.rstrip("0123456789")]}"' for t in tools)
-    out.append(f"\t{act} = {{ every = {round(a['every'], 2):g}, tools = {{ {names} }}," + (f' free = "{free[0]}",' if free else "") + " keys = {")
-    out += ["\t\t{ " + ", ".join([f"{times[i]:g}"] + [num(v, kind) for kind, v in rows[i]]) + " }," for i in kept]
-    out.append("\t} },")
-    print(act, len(rows), "->", len(kept))
-out.append("}\n")
-target = pathlib.Path(__file__).resolve().parents[1] / "lore" / "shared" / "LifeCraft.lua"
-target.write_text("\n".join(out))
-print(target.stat().st_size, "bytes")
+HEAD = """--!strict
+-- Purpose: work with tools as it was solved ({what}): where the body, the hands and the tool are at every moment. Made by
+--   tools/build_life_craft.py: never edit by hand. In two modules, because Roblox refuses a script of 200,000 characters or more.
+-- Dependencies: {needs}. LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
+-- Public API: {name}[act] = {{ every, tools, free = hands that hold nothing (R, L)?, keys = {{ {{ at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
+--   go x z, right hand 3, left hand 3, per tool: middle 3, its x 3, its y 3, trunk turned? }} }} }}.
+"""
+FILES = (("LifeCraft", "the timber river; Astorre's square comes from LifeCraftTwo", "LifeCraftTwo (pure data, as this is)"),
+         ("LifeCraftTwo", "Astorre's square", "none (pure data); read it through LifeCraft"))
+LIMIT = 190_000
+
+
+def rows_of(data: dict) -> list[str]:
+    out = []
+    for act, a in data.items():
+        tools = ["PropCrossSaw"] if act == "saw_a" else sorted(a["keys"][0].get("tool", {}), key=lambda t: (t in LAST, t))
+        rows = [flat(act, k, tools) for k in a["keys"]]
+        times = [k["t"] for k in a["keys"]]
+        kept = thin(times, rows)
+        held = a["keys"][0]["hand"]
+        free = [s for s in "RL" if s not in held]
+        names = ", ".join(f'"{NAMES[t.rstrip("0123456789")]}"' for t in tools)
+        out.append(f"\t{act} = {{ every = {round(a['every'], 2):g}, tools = {{ {names} }}," + (f' free = "{free[0]}",' if free else "") + " keys = {")
+        out += ["\t\t{ " + ", ".join([f"{times[i]:g}"] + [num(v, kind) for kind, v in rows[i]]) + " }," for i in kept]
+        out.append("\t} },")
+        print(act, len(rows), "->", len(kept))
+    return out
+
+
+for (name, what, needs), data in zip(FILES, parts, strict=True):
+    first = name == "LifeCraft"
+    end = "}\nfor act, work in pairs((require :: any)(script.Parent:WaitForChild(\"LifeCraftTwo\"))) do\n\tcraft[act] = work\nend\nreturn craft\n" if first else "}\n"
+    text = HEAD.format(name=name, what=what, needs=needs) + ("local craft: { [string]: any } = {\n" if first else "return {\n") + "\n".join(rows_of(data)) + "\n" + end
+    assert len(text) < LIMIT, f"{name}: {len(text)} characters, Roblox would refuse it"
+    (pathlib.Path(__file__).resolve().parents[1] / "lore" / "shared" / f"{name}.lua").write_text(text)
+    print(name, len(text), "characters")

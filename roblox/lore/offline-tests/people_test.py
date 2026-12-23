@@ -52,7 +52,7 @@ if TURN != "harbour":
 LATE = TURN in ("timber", "astorre")
 if LATE:
     FILES |= {"NpcOutfits": "NpcOutfits.lua", "LoreCore": "LoreCore.lua"}
-    FILES |= {n: f"shared/{n}.lua" for n in ("LifeCraft", "LifeHands", "LifeWork")}
+    FILES |= {n: f"shared/{n}.lua" for n in ("LifeCraftTwo", "LifeCraft", "LifeHands", "LifeWork")}
 check = "local WANT = {" + ", ".join(f"{n} = {quote(source(f))}" for n, f in FILES.items()) + "}\n" + r'''
 local SS, SSS = game:GetService("ServerStorage"), game:GetService("ServerScriptService")
 local function holds(name)

@@ -309,6 +309,7 @@ local shared = folder(RS, "Lore")
 end
 """)
     for path in shared:
+        assert len(path.read_text()) < 199_000, f"{path.name}: Roblox refuses a script of 200,000 characters"
         parts.append(f'script(shared, "ModuleScript", "{path.stem}", {long_string(path.read_text())})\n')
     parts.append(f'note("wrote ReplicatedStorage.Lore ({len(shared)} modules)")\n')
     for path in sorted((LORE / "server").glob("*.lua")):

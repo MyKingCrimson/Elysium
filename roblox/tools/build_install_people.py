@@ -52,7 +52,7 @@ if TURN == "towns":
     changed = {"LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow", "NpcWorld", "LoreUiConfig", "Barks", "NpcOutfits", "NpcService", "LoreCore", "LoreRegistry", "LoreClient"}
     SCRIPTS += [("story", "NpcOutfits", "NpcOutfits.lua", OUTFITS), ("story", "LoreCore", "LoreCore.lua", LIVE), ("story", "LoreRegistry", "LoreRegistry.lua", LIVE)]
     SCRIPTS = [(where, name, rel, OUTFITS if name == "NpcOutfits" else LIVE) for where, name, rel, _ in SCRIPTS if name in changed]
-    SCRIPTS += [("shared", name, f"shared/{name}.lua", "") for name in ("LifeCraft", "LifeHands", "LifeWork")]  # these are new
+    SCRIPTS += [("shared", name, f"shared/{name}.lua", "") for name in ("LifeCraftTwo", "LifeCraft", "LifeHands", "LifeWork")]  # these are new
 SLEEP = {  # as in tools/life/life_switch.lua
     "LifeData": ("return { towns = towns, standing = standing, walk = WALK }", "return { towns = {}, standing = {}, walk = WALK }"),
     "LifeActs": ("return acts", "return { stand = acts.stand, greet = { pose = {} } }"),
@@ -89,6 +89,7 @@ for where, name, rel, commit in SCRIPTS:
     else:  # LoreClient: only the notice words came later, not the step of the walk
         old = was(rel, REPAIRED).replace("drop = Life.pose(m, pose, drop, dt, r.loco.phase)", "drop = Life.pose(m, pose, drop, dt)")
     assert old != new, f"{name} did not change: take it out"
+    assert len(new) < 199_000, f"{name}: Roblox refuses a script of 200,000 characters"
     awake, asleep = SLEEP.get(name, ("", ""))
     if TURN == "towns":
         texts = [old, new] if old else [new]
