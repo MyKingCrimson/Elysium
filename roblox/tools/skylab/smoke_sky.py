@@ -204,10 +204,13 @@ print(string.format("ok: %d frames, slowest %.1f ms, %d over 4.5 ms; suns apart 
 """
 
 
+def sources():
+    parts = [module(n) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkySystem")]
+    return re.sub(r'require\(ReplicatedStorage:WaitForChild\("(\w+)"\)\)', r"\1", "".join(parts))
+
+
 def bundle():
-    parts = [module(n) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "HorizonData", "HorizonRing", "SkyPainter")]
-    src = re.sub(r'require\(ReplicatedStorage:WaitForChild\("(\w+)"\)\)', r"\1", "".join(parts) + module("SkySystem"))
-    return MOCK + src + DRIVE
+    return MOCK + sources() + DRIVE
 
 
 if __name__ == "__main__":
