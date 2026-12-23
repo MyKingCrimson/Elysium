@@ -1,9 +1,10 @@
-"""The first armours of the road, the female versions: her Wayfarer, Warden and Vanguard (Warlord follows here).
+"""The first armours of the road, the female versions: her Wayfarer, Warden, Vanguard and Warlord.
 
 Purpose: each set of the road gets a wearer of her own (owner, Dec 22), headpiece included, and no head repeats one of the eleven metals.
 Wayfarer = a traveller dressed for the rain: a hat turned up over the brow, a mantle cut into leaves, a riding skirt, tall laced boots.
 Warden = she walks the Gilded Path: its paving stands as a comb on her sallet, across her breast as a sash and down the front of her surcoat, on mail.
-Vanguard = the first over the wall: an open helm with a crimson crest standing from ear to ear, plates drawn to points like feathers, red strips with gilt tongues.
+Vanguard = the first over the wall: an open helm with a crimson crest standing across it, plates drawn to points like feathers, red strips with gilt tongues.
+Warlord = her own standard: two tall horns that close like a lyre over a flat black crown, laced black lacquer, a grey wolf on one shoulder.
 Dependencies: lady_kit.py (the shared cloth and breast), panel_cloths.py (their cloths), armour_road.py (the colours of the male sets), armour_lady_helms.py (skin).
 Public API: ITEMS, UNIT_OF, HINGES, MAP_SIZE, MIRRORED, LEFT_ONLY, WORKSHOP, DRAPES, HAIR, EARS_HIDDEN (read by build.py, pack.py and mannequin.py).
 Space: as armour_smith.py. Limbs are modelled as left limbs, see pack.py; a name ending in L is the left arm's own piece.
@@ -263,7 +264,7 @@ def warden_helm():
     def comb(u, v):
         q = v * STONES
         gap = np.minimum(q % 1, 1 - q % 1)
-        high = np.interp(v, [0, 0.10, 0.45, 0.80, 1], [0.075, 0.135, 0.185, 0.165, 0.075]) * np.interp(gap, [0, 0.10, 0.16], [0.70, 0.74, 1.0])
+        high = np.interp(v, [0, 0.225, 0.245, 0.32, 0.45, 0.80, 1], [0.030, 0.034, 0.075, 0.150, 0.185, 0.165, 0.075]) * np.interp(gap, [0, 0.10, 0.16], [0.70, 0.74, 1.0])
         wide = np.interp(v, [0, 0.2, 0.7, 1], [0.090, 0.125, 0.140, 0.085]) * np.interp(gap, [0, 0.10, 0.16], [0.86, 0.88, 1.0])
         p, t = mid(v), mid(v, 1)
         out = np.stack([0 * t[..., 0], -t[..., 2], t[..., 1]], -1)
@@ -369,24 +370,28 @@ def armoury(sides="btlr", inset=0.030, step=0.17, **kw):
     return dict(tone=VAN, relief=relief, layers=lambda c, h: [(c.ray, GILT), (paint(c)[0], GILT)], **kw)
 
 
-def crest(name, rows, thick, tone, lower, y, z=0.10, count=21):
-    """A crest of horsehair standing across the head from ear to ear. rows = [(degrees from upright, inner radius, height)], one side; the other mirrors it."""
+def crest(name, rows, thick, tone, lower, y, z=0.10, count=43):
+    """A brush of horsehair standing across the top of the head, cut uneven. rows = [(degrees from upright, inner radius, height)], one side; the other mirrors it."""
     rows = [(-a, r, h) for a, r, h in rows[:0:-1]] + rows
     t = np.linspace(0, 1, len(rows))
     ang, inner, high = (K.PchipInterpolator(t, [q[k] for q in rows]) for k in range(3))
+    lock = lambda v: np.interp(np.asarray(v) * (count - 1), np.arange(count), 0.80 + 0.20 * (np.sin(np.arange(count) * 5.17 + 1) * 43758.5453 % 1) + 0.07 * (np.arange(count) % 2))
 
-    def base(u, v):  # u runs round the cross section, v from her right ear to her left
-        a, q = np.radians(ang(v)), 2 * math.pi * u
-        out = inner(v) + high(v) * (0.5 - 0.5 * np.cos(q))
-        side = thick * np.sin(q) * (0.70 + 0.30 * np.cos(q / 2) ** 2)
-        return np.stack([out * np.sin(a), y + side + 0.10 * high(v) * (1 - np.cos(q)), z + out * np.cos(a)], -1)
+    def base(u, v):  # u runs round the cross section, v from her right side to her left
+        q = 2 * math.pi * u
+        tip = 0.5 - 0.5 * np.cos(q)
+        a = np.radians(ang(v) * (1 - 0.10 * tip))
+        out = inner(v) + high(v) * tip * (1 + (lock(v) - 1) * tip)
+        side = thick * np.sin(q) * (0.55 + 0.45 * np.cos(q / 2) ** 2)
+        return np.stack([out * np.sin(a), y + side + 0.14 * high(v) * tip * lock(v), z + out * np.cos(a)], -1)
     rim = lambda c: np.minimum(c.u, 1 - c.u)
-    hair = lambda c: 0.012 * np.abs(np.sin(c.v * 330 + 2.5 * noise(c.x, c.y, 1.5, 3))) ** 0.7 * smooth(lower, lower + 0.05, rim(c))
-    return K.surface(name, base, 11, count, tone, closed=True, rims="", relief=hair, layers=lambda c, h: [(0.45 * smooth(0.40, 0.49, rim(c)), replace(RED, base="#B04450")), (smooth(lower + 0.02, lower, rim(c)), GILT)])
+    strand = lambda c: np.abs(np.sin(c.v * 210 + 5 * noise(c.x, c.y, 1.2, 3) + 3 * rim(c))) ** 0.6
+    hair = lambda c: (0.022 * strand(c) + 0.018 * noise(c.x, c.y, 5, 4)) * smooth(lower, lower + 0.05, rim(c))
+    return K.surface(name, base, 9, count, tone, closed=True, rims="", relief=hair, layers=lambda c, h: [(0.35 * smooth(0.36, 0.49, rim(c)) * strand(c), replace(RED, base="#B04450")), (smooth(lower + 0.02, lower, rim(c)), GILT)])
 
 
 def vanguard_helm():
-    """An open helm of the old armouries: a pointed brow, shaped cheek plates, and a crimson crest standing across the head like a rising sun."""
+    """An open helm of the old armouries: a pointed brow, shaped cheek plates, and a crimson crest standing across the head from temple to temple."""
     flute = lambda c: 0.022 * np.abs(np.cos(c.u * math.pi * 14)) ** 0.7 * smooth(0.05, 0.16, c.eb) * smooth(0.85, 0.5, c.v) + 0.016 * smooth(0.034, 0.026, c.eb)
     skull = limb("Skull", [(0.20, 0.798, 0.738), (0.38, 0.800, 0.740), (0.60, 0.715, 0.672), (0.78, 0.500, 0.480), (0.86, 0.250, 0.250), (0.885, 0.004, 0.004)], FULL, 2.2, us=23, vs=7, tone=VAN, at=Y.SNUG, rims="b", back=True, thick=0.03,
                  low=lambda th: 0.045 * smooth(60, 20, near(th, 0)) - 0.22 * smooth(105, 180, near(th, 0)), bulge=lambda th, z: 0.09 * smooth(120, 180, near(th, 0)) * smooth(0.18, 0.0, z), relief=flute, layers=lambda c, h: [(smooth(0.032, 0.026, c.eb), GILT)])
@@ -395,16 +400,16 @@ def vanguard_helm():
     def brow(c):
         c.ray = rays(c, c.x, -c.y, 0.115, 0.55, 0.012) * smooth(0.05, 0.07, c.e)
         return lip(c) + 0.012 * c.ray
-    parts = [skull, limb("Brow", [(0.215, 0.822, 0.760), (0.31, 0.830, 0.768), (0.40, 0.820, 0.758)], (-88, 88), 2.2, us=17, vs=4, tone=VAN, at=Y.SNUG, rims="btlr", back=True, thick=0.035,
-                          high=lambda th: 0.17 * np.clip(1 - near(th, 0) / 42, 0, 1) - 0.06 * smooth(45, 88, near(th, 0)), low=lambda th: 0.030 * smooth(50, 15, near(th, 0)) - 0.055 * np.clip(1 - near(th, 0) / 11, 0, 1), relief=brow, layers=lambda c, h: [(c.ray, GILT), paint(c)])]
+    parts = [skull, limb("Brow", [(0.215, 0.814, 0.752), (0.31, 0.818, 0.756), (0.40, 0.812, 0.750)], (-88, 88), 2.2, us=17, vs=4, tone=VAN, at=Y.SNUG, rims="btlr", back=True, thick=0.035,
+                          high=lambda th: 0.17 * np.clip(1 - near(th, 0) / 42, 0, 1) - 0.06 * smooth(45, 88, near(th, 0)), low=lambda th: 0.030 * smooth(50, 15, near(th, 0)) - 0.055 * np.clip(1 - near(th, 0) / 11, 0, 1), bulge=lambda th, z: -0.33 * np.clip(z - 0.39, 0, 1), relief=brow, layers=lambda c, h: [(c.ray, GILT), paint(c)])]
     for s in (-1, 1):  # cheek plates cut in two curves, as on the old statues
         cut = lambda v: np.interp(v, [0, 0.12, 0.30, 0.48, 0.62, 0.80, 1.0], [17, 9, 3, 5, 9, 4, 0])
         a, b = sorted((s * 44, s * 92))
         parts.append(limb(f"Cheek{s}", [(-0.43, 0.835, 0.785), (-0.15, 0.830, 0.765), (0.22, 0.822, 0.755)], (a, b), 2.2, us=7, vs=[0, 0.12, 0.3, 0.48, 0.62, 0.8, 1], at=Y.SNUG, rims="btlr", back=True, thick=0.035, sides=cut, **armoury(step=0.14, inset=0.026)))
         parts.append(disc(f"Sun{s}", tuple(W.skin(s * 80, 0.285, 0.105)), tuple((W.skin(s * 80, 0, 1) - (0, Y.SNUG[1], 0)) * (1, 1, 0)), 0.130, [(1, -0.03), (0.70, 0.020), (0.46, 0.024), (0, 0.055)], GILT, 24, edge=lambda q: 0.72 + 0.28 * np.abs(np.cos(np.radians(np.asarray(q) * 6)))))
-    parts.append(crest("Crest", [(0, 0.745, 0.50), (18, 0.760, 0.50), (36, 0.800, 0.47), (55, 0.830, 0.39), (71, 0.805, 0.27), (82, 0.775, 0.14)], 0.125, RED, 0.17, Y.SNUG[1] + 0.02))
-    at = W.skin(0, 0.330, 0.090)
-    return parts + [disc("SunRim", tuple(at), (0, -1, 0.05), 0.120, [(1, -0.03), (0.72, 0.022), (0.50, 0.026), (0, 0.0)], GILT, 24, edge=lambda q: 0.72 + 0.28 * np.abs(np.cos(np.radians(np.asarray(q) * 6)))), disc("Gem", tuple(at + (0, -0.012, 0)), (0, -1, 0.05), 0.058, [(1, 0), (0.7, 0.032), (0, 0.045)], A.GEM, 8)]
+    parts.append(crest("Crest", [(0, 0.745, 0.60), (14, 0.755, 0.57), (28, 0.785, 0.49), (40, 0.815, 0.37), (50, 0.835, 0.22), (56, 0.835, 0.08)], 0.130, RED, 0.15, Y.SNUG[1] + 0.02))
+    at = W.skin(0, 0.330, 0.058)
+    return parts + [disc("SunRim", tuple(at), (0, -1, 0.05), 0.110, [(1, -0.02), (0.72, 0.012), (0.50, 0.014), (0, 0.0)], GILT, 24, edge=lambda q: 0.72 + 0.28 * np.abs(np.cos(np.radians(np.asarray(q) * 6)))), disc("Gem", tuple(at + (0, -0.006, 0)), (0, -1, 0.05), 0.050, [(1, 0), (0.7, 0.016), (0, 0.022)], A.GEM, 8)]
 
 
 def vanguard_torso():
@@ -460,7 +465,7 @@ def vanguard_bracer():
         c.ray = c.ray * (np.abs(c.x) < 0.5)
         c.x = x
         return h
-    return [*Y.under(MAIL, **mail()), Y.drum(A.ELBOW, MAIL, **mail()), limb("Vambrace", [(-0.46, 0.550, 0.550), (-0.14, 0.566, 0.586), (0.13, 0.595, 0.630)], FULL, 14, us=BOX, vs=4, rims="bt", back=True, thick=0.04, high=point, relief=relief, **plate_)]
+    return [*Y.under(MAIL, **mail()), Y.drum(A.ELBOW, MAIL, **mail()), limb("Vambrace", [(-0.46, 0.562, 0.550), (-0.14, 0.602, 0.590), (0.13, 0.626, 0.632)], FULL, 14, us=BOX, vs=4, rims="bt", back=True, thick=0.04, high=point, relief=relief, **plate_)]
 
 
 def vanguard_glove():
@@ -486,14 +491,162 @@ def vanguard_greave():
             S.poleyn("Knee", [(0.26, 0.570, 0.620), (0.58, 0.580, 0.660), (0.94, 0.530, 0.575)], "lancet", VAN, half=32, keel=0.10, edge=lambda c: knee[0](c), layers=lambda c, h: [knee[1](c)])]
 
 
+# ===================================================================================== Warlord: she is the standard
+INK, BRASS, WINE, NIGHT = replace(O.WL_BLACK, base="#3A3A42", light="#A2A2B0"), replace(O.WL_BRASS, base="#B48A44"), replace(O.WL_WINE, base="#5E1E30", light="#A85A6A", dark="#220810"), O.WL_HIDE
+LACE = replace(WINE, base="#8A2C40")
+WOLF = H.Pelt(NIGHT, NIGHT, WINE, H.hair("#6A6460"), H.hair("#B9B0A4"), BRASS, (), True)
+rings_ = lambda: O.links(replace(O.WL_BLACK, base="#4A4A52", light="#A8A8B4"))
+HORN = replace(O.WL_BONE, base="#2E2A2C", light="#8A827C", dark="#0E0C0E")
+RINGS = replace(O.WL_BLACK, base="#4A4A52", light="#A8A8B4")
+
+
+def brassed(inset=0.030, sides="btlr"):
+    """As gilt(), in brass."""
+    lip, paint = gilt(inset, sides)
+    return lip, (lambda c: (paint(c)[0], BRASS))
+
+
+def lamellar(tone=INK, row=0.150, wide=0.105, sides="btlr", inset=0.028, around=None, **kw):
+    """Small lacquered plates laid in rows, every row over the one above it, laced with wine cord."""
+    lip, paint = brassed(inset, sides)
+
+    def relief(c):
+        k = c.y / row
+        x = (np.degrees(np.arctan2(c.P[..., 0], -c.P[..., 1])) / 57.3 * around if around else c.x) / wide
+        q, up = x % 1 - 0.5, k % 1
+        keep = smooth(inset + 0.004, inset + 0.018, np.minimum.reduce([v for n, v in (("b", c.eb), ("t", c.et), ("l", c.es)) if n in sides] or [np.full_like(c.x, 9.0)]))
+        foot = 0.10 + 0.14 * (2 * np.abs(q)) ** 2.5  # each plate has a round foot
+        c.lace = keep * smooth(0.020, 0.012, np.abs(np.abs(q) - 0.17) * wide) * smooth(0.40, 0.46, up) * smooth(0.86, 0.80, up)
+        gap = smooth(0.012, 0.004, (0.5 - np.abs(q)) * wide)
+        return lip(c) + keep * (0.034 * smooth(foot - 0.03, foot + 0.03, up) * (1 - 0.65 * up) - 0.012 * gap + 0.010 * c.lace)
+    return dict(tone=tone, relief=relief, layers=lambda c, h: [(0.95 * c.lace, LACE), paint(c)], **kw)
+
+
+def fangs(c, d, deep=0.075, wide=0.085, x=None):
+    """A row of brass teeth standing on an edge; d = the distance from it."""
+    q = np.abs(((c.x if x is None else x) / wide) % 1 - 0.5) * 2
+    return smooth(0.0, 0.10, (1 - d / deep) - q)
+
+
+def strands(c):
+    """Horsehair along a roll."""
+    return 0.024 * np.abs(np.sin(c.u * math.pi * 11 + 0.8 * np.sin(c.y * 5))) ** 0.7
+
+
+def warlord_helm():
+    """Two tall horns rise from the temples and close toward each other like a lyre; between them a low crown of black lames laid flat over the head, and a horsetail bound at the back: her army rallies to it, so she is her own standard."""
+    rows = [(0.20, 0.802, 0.740), (0.38, 0.806, 0.748), (0.53, 0.770, 0.720), (0.645, 0.665, 0.625), (0.705, 0.480, 0.460), (0.725, 0.004, 0.004)]
+
+    def lames(c):  # long plates from brow to nape, each lying over the next one outward
+        k = np.abs(c.P[..., 0]) / 0.155
+        c.seam = smooth(0.16, 0.08, np.minimum(k % 1, 1 - k % 1) * (k > 0.5) + (k <= 0.5)) * smooth(0.40, 0.44, c.P[..., 2])
+        return 0.040 * (1 - k % 1) * smooth(0.38, 0.46, c.P[..., 2])
+    skull = limb("Crown", rows, FULL, 2.2, us=25, vs=[0, 0.15, 0.32, 0.5, 0.7, 0.86, 1], tone=INK, at=Y.SNUG, rims="b", back=True, thick=0.03, relief=lames, layers=lambda c, h: [(0.9 * c.seam, BRASS)])
+    lip, paint = brassed(0.024, "bt")
+
+    def band(c):
+        c.tooth = fangs(c, c.eb - 0.030, 0.105, 0.105) * (c.eb > 0.028)
+        return lip(c) + 0.014 * c.tooth
+    parts = [skull, limb("Brow", [(0.215, 0.824, 0.762), (0.30, 0.830, 0.768), (0.39, 0.824, 0.764)], FULL, 2.2, us=21, vs=3, tone=WINE, at=Y.SNUG, rims="bt", back=True, thick=0.035, low=lambda th: 0.030 * smooth(50, 15, near(th, 0)) - 0.050 * smooth(90, 180, near(th, 0)), high=lambda th: 0.10 * np.clip(1 - near(th, 0) / 26, 0, 1),
+                          relief=band, layers=lambda c, h: [(c.tooth, BRASS), paint(c)])]
+    for s in (-1, 1):  # black horn, ringed, tipped with brass
+        way = [(s * 0.62, -0.10, 0.44), (s * 0.92, -0.10, 0.66), (s * 1.06, -0.08, 1.02), (s * 1.00, -0.03, 1.42), (s * 0.78, 0.04, 1.76), (s * 0.60, 0.10, 1.98)]
+        parts.append(O.horn(f"Horn{s}", way, 0.200, HORN, 13, 9, relief=lambda c: 0.022 * np.abs(np.sin(c.y * 19)) * smooth(0.80, 0.55, c.v), layers=lambda c, h: [(smooth(0.80, 0.82, c.v), BRASS)]))
+        parts.append(roll(f"HornCollar{s}", [(s * 0.655, -0.10, 0.465), (s * 0.80, -0.10, 0.560)], 0.232, BRASS, us=3, sides=12, relief=lambda c: 0.012 * np.abs(np.sin(c.u * math.pi * 12))))
+    # the horsetail, bound with brass at the back of the crown
+    y0 = Y.SNUG[1]
+    tail = [(0, y0 + 0.50, 0.66), (0, y0 + 0.72, 0.84), (0.02, y0 + 0.98, 0.78), (0.05, y0 + 1.12, 0.48), (0.08, y0 + 1.14, 0.12), (0.10, y0 + 1.18, -0.20)]
+    parts.append(roll("Horsetail", tail, lambda u: np.interp(u, [0, 0.12, 0.40, 0.70, 0.90, 1.0], [0.075, 0.115, 0.165, 0.165, 0.095, 0.012]), replace(LACE, base="#6E2234"), us=12, sides=10, relief=strands))
+    parts.append(roll("Binding", [(0, y0 + 0.50, 0.65), (0, y0 + 0.625, 0.775)], 0.112, BRASS, us=3, sides=10))
+    for s in (-1, 1):  # three laced lames beside each cheek
+        a, b = sorted((s * 47, s * 98))
+        parts.append(limb(f"Cheek{s}", [(-0.40, 0.838, 0.790), (-0.10, 0.830, 0.765), (0.24, 0.816, 0.748)], (a, b), 2.2, us=7, vs=4, at=Y.SNUG, rims="blr", back=True, thick=0.03, low=lambda th: -0.10 * np.clip(1 - near(th, s * 70) / 26, 0, 1), **lamellar(sides="blr", inset=0.024, row=0.165)))
+        parts.append(disc(f"Boss{s}", tuple(W.skin(s * 72, 0.300, 0.100)), tuple((W.skin(s * 72, 0, 1) - (0, Y.SNUG[1], 0)) * (1, 1, 0)), 0.105, [(1, -0.04), (0.94, 0.024), (0.66, 0.028), (0.56, 0.010), (0, 0.045)], BRASS, 12))
+    parts.append(limb("Nape", [(-0.20, 1.040, 1.060), (0.02, 0.900, 0.890), (0.24, 0.806, 0.744)], (100, 260), 2.2, us=13, vs=4, at=Y.SNUG, rims="blr", back=True, thick=0.03, **lamellar(sides="blr", inset=0.024, row=0.150)))
+    at = W.skin(0, 0.350, 0.082)
+    return parts + [disc("GemRim", tuple(at), (0, -1, 0.06), 0.085, [(1, -0.03), (0.95, 0.024), (0.70, 0.028), (0, 0.0)], BRASS, 6), disc("Gem", tuple(at + (0, -0.008, 0)), (0, -1, 0.06), 0.055, [(1, 0), (0.7, 0.028), (0, 0.040)], replace(A.GEM, base="#A8303E"), 6)]
+
+
+def warlord_torso():
+    """Laced lacquer from the breast to the waist, black hoops below it, a chain of office from shoulder to shoulder."""
+    parts = [Y.bodice(WINE), Y.neck(WINE, 0.82)]
+    for name, centre, out in (("Breast", 0, 0.0), ("Backplate", 180, -0.01)):
+        parts.append(Y.breast(name, centre, out=out, point=0.10, **lamellar()))
+    for i, (foot, out) in enumerate(((-0.015, 0.082), (-0.155, 0.062), (-0.295, 0.042))):
+        dip = lambda th, k=i: 0.10 * np.clip(1 - near(th, 0) / 45, 0, 1) - 0.05 * np.clip(1 - near(th, 180) / 50, 0, 1)
+        lip, paint = brassed(0.026, "b")
+        parts.append(Y.ring(f"Hoop{i}", foot, 0.18, out, INK, low=dip, high=dip, relief=lambda c, lip=lip: lip(c) + 0.024 * smooth(c.height, 0, c.y), layers=lambda c, h, paint=paint: [paint(c)]))
+    parts.append(Y.yoke(WINE))
+
+    def girdle(c):
+        c.tooth = fangs(c, c.eb - 0.024, 0.115, 0.100) * (c.eb > 0.022)
+        return 0.014 * c.tooth + 0.012 * smooth(0.026, 0.018, np.minimum(c.eb, c.et))
+    parts.append(Y.ring("Girdle", -0.565, 0.20, 0.056, NIGHT, lip=0.0, rims="bt", relief=girdle, layers=lambda c, h: [(np.maximum(c.tooth, smooth(0.024, 0.018, np.minimum(c.eb, c.et))), BRASS)]))
+    parts += [disc("Buckle", (0, -0.560, -0.470), (0, -1, 0), 0.165, [(1, -0.04), (0.95, 0.034), (0.70, 0.038), (0.62, 0.010), (0, 0.045)], BRASS, 6)]
+    # the chain of office: brass links from shoulder to shoulder, a wolf's tooth of brass at its middle
+    way = [(-0.70, -0.42, 0.80), (-0.52, -0.660, 0.58), (-0.24, -0.790, 0.38), (0, -0.815, 0.31), (0.24, -0.790, 0.38), (0.52, -0.660, 0.58), (0.70, -0.42, 0.80)]
+    parts.append(roll("Chain", way, 0.040, BRASS, us=29, sides=6, relief=lambda c: 0.030 * np.abs(np.sin(c.x * 24)) ** 0.6))
+    parts += [disc("Pendant", (0, -0.845, 0.25), (0, -1, 0.05), 0.120, [(1, -0.03), (0.94, 0.026), (0.66, 0.030), (0.58, 0.006), (0, 0.040)], BRASS, 6)] + O.spike("Tooth", (0, -0.850, 0.17), (0, -0.815, -0.06), 0.050, BRASS)
+    parts.append(limb("Collar", [(0.70, 0.90, 0.590), (0.80, 0.755, 0.590), (0.98, 0.800, 0.700)], (34, 326), 3, us=17, vs=3, tone=INK, rims="btlr", back=True, thick=0.045, **{k: v for k, v in lamellar(sides="btlr", inset=0.034, row=0.14).items() if k != "tone"}))
+    return parts
+
+
+def warlord_arm(left=False):
+    """Laced lames over fine mail. A grey wolf lies over her left shoulder; the right one bears three brass teeth."""
+    m = rings_()
+    clear = lambda th: 0.30 * A.window(th, -90, 50, 24)
+    skirt = lambda th: -0.06 * np.clip(1 - near(th, 90) / 60, 0, 1)
+    parts = [Y.sleeve(RINGS, relief=m["relief"], layers=m["layers"]),
+             limb("Lames", [(-0.27, 0.690, 0.672), (0.02, 0.665, 0.650), (0.34, 0.628, 0.620)], (-38, 218), 5, us=[-38, -20, 0, 31, 45, 59, 90, 121, 135, 149, 180, 200, 218], vs=4, rims="blr", back=True, thick=0.04, low=skirt, **lamellar(sides="blr"))]
+    lip, paint = brassed(0.034, "b")
+
+    def cap(c):
+        c.tooth = fangs(c, c.eb - 0.036, 0.125, 0.125) * (c.eb > 0.034)
+        return lip(c) + 0.014 * c.tooth
+    parts.append(limb("Cap", [(0.30, 0.672, 0.660), (0.48, 0.650, 0.642), (0.655, 0.607, 0.607), (0.735, 0.44, 0.44), (0.775, 0.004, 0.004)], FULL, 5, us=BOX, vs=5, tone=INK, rims="b", back=True, thick=0.045, low=clear, relief=cap, layers=lambda c, h: [(c.tooth, BRASS), paint(c)]))
+    if left:
+        parts.append(H.pelt("Wolf", [(0.16, 0.775, 0.755), (0.40, 0.735, 0.720), (0.64, 0.680, 0.675), (0.80, 0.50, 0.50), (0.845, 0.004, 0.004)], FULL, WOLF, us=25, n=4.5, ragged=0.13, size=0.22, low=lambda th: 0.22 * A.window(th, -90, 50, 24)))
+        parts.append(disc("Clasp", (0.40, -0.700, 0.50), (0.35, -1, 0.1), 0.115, [(1, -0.04), (0.94, 0.030), (0.66, 0.034), (0.56, 0.010), (0, 0.045)], BRASS, 6))
+    else:
+        for i, (y, z, r_) in enumerate(((-0.27, 0.30, 0.060), (0.0, 0.34, 0.078), (0.27, 0.30, 0.060))):
+            parts += O.spike(f"Tooth{i}", (0.60, y, z + 0.22), (0.80 if i != 1 else 0.86, y * 1.1, z + 0.44 + 0.04 * (i == 1)), r_, BRASS)
+    return parts
+
+
+def warlord_bracer():
+    m = rings_()
+    lip, paint = brassed(0.026, "bt")
+    return [*Y.under(RINGS, relief=m["relief"], layers=m["layers"]), Y.drum(A.ELBOW, RINGS, **m), limb("Vambrace", [(-0.46, 0.562, 0.550), (-0.14, 0.602, 0.594), (0.13, 0.626, 0.636)], FULL, 14, us=BOX, vs=4, tone=INK, rims="bt", back=True, thick=0.04, high=lambda th: 0.22 * np.clip(1 - near(th, 90) / 52, 0, 1),
+            relief=lambda c: lip(c) + 0.034 * (1 - (c.y / 0.15) % 1) * smooth(0.03, 0.06, np.minimum(c.eb, c.et)), layers=lambda c, h: [paint(c)]), limb("Cord", [(-0.27, 0.616, 0.608), (-0.18, 0.628, 0.616)], FULL, 14, us=BOX, vs=2, tone=LACE, rims="bt", thick=0.022, relief=lambda c: 0.012 * np.abs(np.sin(c.x * 34 + c.y * 26)))]
+
+
+def warlord_glove():
+    return [Y.glove(NIGHT), Y.wrist(NIGHT), lobe("Back", [(-0.15, 0.532, 0.532), (0.0, 0.546, 0.546), (0.13, 0.546, 0.546)], 90, 36, "shield", n=8, us=5, thick=0.03, **lamellar(row=0.10, wide=0.09, inset=0.022))]
+
+
+def warlord_cuisse():
+    return [Y.hose(WINE), lobe("Thigh", [(-0.50, 0.560, 0.600), (-0.04, 0.555, 0.595), (0.42, 0.522, 0.550)], 14, 50, "shield", n=7, us=7, belly=0.02, thick=0.04, **lamellar())]
+
+
+def warlord_greave():
+    """Black hoops down the shin, wolf fur over the edge of the boot, a brass-edged point on the knee."""
+    lip, paint = brassed(0.028, "bt")
+    knee = brassed(0.030)
+    return [Y.hose(WINE, True), Y.drum(A.KNEE, WINE), limb("Shin", [(-0.60, 0.540, 0.545), (-0.12, 0.556, 0.576), (0.16, 0.566, 0.590)], FULL, 12, us=[-180, -146, -124, -56, -34, -17, 0, 17, 34, 56, 124, 146, 180], vs=4, tone=INK, rims="t", back=True, thick=0.04, at=(0.01, 0),
+            relief=lambda c: lip(c) + 0.034 * (1 - ((c.y + 0.25 * np.abs(c.P[..., 0]) * (c.P[..., 1] < 0)) / 0.17) % 1) * smooth(0.03, 0.06, np.minimum(c.eb, c.et)), layers=lambda c, h: [paint(c)]),
+            H.pelt("BootFur", [(0.10, 0.630, 0.655), (0.22, 0.640, 0.665), (0.33, 0.590, 0.605)], FULL, WOLF, us=17, n=6.0, ragged=0.06, size=0.20),
+            S.poleyn("Knee", [(0.28, 0.570, 0.625), (0.58, 0.580, 0.665), (0.96, 0.530, 0.580)], "spire", INK, half=32, keel=0.10, edge=lambda c: knee[0](c), layers=lambda c, h: [knee[1](c)])]
+
+
 # =====================================================================================
 BUILDERS = {
     "WayfarerLady": dict(Helm=M.woven(wayfarer_helm), Torso=M.woven(wayfarer_torso), Pauldron=M.woven(wayfarer_pauldron), Bracer=M.woven(wayfarer_bracer), Glove=wayfarer_glove, Cuisse=M.woven(wayfarer_cuisse), Greave=M.woven(wayfarer_greave), Boot=lambda: H.shoes(O.WAYFARER)),
     "WardenLady": dict(Helm=warden_helm, Torso=M.woven(warden_torso), Pauldron=M.woven(warden_pauldron), Bracer=M.woven(warden_bracer), Glove=warden_glove, Cuisse=warden_cuisse, Greave=M.woven(warden_greave), Boot=lambda: O.G.shoe(HIDE)),
     "VanguardLady": dict(Helm=M.woven(vanguard_helm), Torso=M.woven(vanguard_torso), Pauldron=M.woven(vanguard_pauldron), Bracer=M.woven(vanguard_bracer), Glove=vanguard_glove, Cuisse=M.woven(vanguard_cuisse), Greave=M.woven(vanguard_greave), Boot=O._iron_shoe(O.VANGUARD, VAN)),
+    "WarlordLady": dict(Helm=M.woven(warlord_helm), Torso=M.woven(warlord_torso), Pauldron=M.woven(warlord_arm), PauldronL=M.woven(lambda: warlord_arm(True)), Bracer=M.woven(warlord_bracer), Glove=warlord_glove, Cuisse=M.woven(warlord_cuisse), Greave=M.woven(warlord_greave), Boot=O._iron_shoe(O.WARLORD, INK)),
 }
-DRAPES = {"WayfarerLady": [("RidingSkirt", "#FFFFFF")], "WardenLady": [("PathSurcoat", "#FFFFFF")], "VanguardLady": [("CrestCoat", "#FFFFFF")]}
-HAIR, EARS_HIDDEN = {"WayfarerLady": "cap", "WardenLady": "deep", "VanguardLady": "cap"}, ("WardenLady",)
+DRAPES = {"WayfarerLady": [("RidingSkirt", "#FFFFFF")], "WardenLady": [("PathSurcoat", "#FFFFFF")], "VanguardLady": [("CrestCoat", "#FFFFFF")], "WarlordLady": [("BannerCoat", "#FFFFFF")]}
+HAIR, EARS_HIDDEN = {"WayfarerLady": "cap", "WardenLady": "deep", "VanguardLady": "cap", "WarlordLady": "deep"}, ("WardenLady", "VanguardLady", "WarlordLady")
 HINGES = {}
 _T = S.tables(BUILDERS)
 _T.size.update({name: 1024 for name in _T.items if name.endswith("Helm")})
