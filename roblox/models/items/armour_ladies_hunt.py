@@ -187,6 +187,12 @@ def hare_helm():
     arch = [(62, -0.58), (66, -0.30), (64, 0.0), (54, 0.24), (36, 0.36), (18, 0.395), (0, 0.405)]  # white winter fur round the whole face
     way = [tuple(on_face(-t, z, 0.030 + 0.025 * t / 60)) for t, z in arch] + [tuple(on_face(t, z, 0.030 + 0.025 * t / 60)) for t, z in arch[-2::-1]]
     rim = fringe_of("Rim", way, lambda u: np.interp(np.minimum(u, 1 - u), [0, 0.03, 0.12, 0.5], [0.01, 0.110, 0.115, 0.056]), SNOW, LINEN, 25, 8)
+
+    def pressed(q):  # over the brow the fur is brushed flat against the forehead
+        r = np.hypot(q[..., 0], q[..., 1])
+        k = 1 - (1 - np.clip((0.655 + 0.34 * (r - 0.655)) / np.maximum(r, 1e-6), 0, 1)) * smooth(0.12, 0.30, q[..., 2]) * (q[..., 1] < 0)
+        return q * np.stack([k, k, np.ones_like(k)], -1)
+    rim.moves.append(pressed)
     parts = [bonnet, rim]
     for s in (-1, 1):
         parts += lop_ear(s, p)
@@ -494,8 +500,8 @@ def bear_helm():
     lining = limb("HoodLining", [(-0.70, 0.900, 0.860), (-0.30, 0.860, 0.820), (0.24, 0.800, 0.735)], (54, 306), 2.3, us=15, vs=3, tone=H.hair("#7A5A3E"), at=Y.SNUG, rims="", back=True, thick=0.03, relief=lambda c: 0.02 * noise(c.x * 14, c.y * 3, 1, 3))
     parts = [hood, lining]
     for s in (-1, 1):  # a thick lock of fur framing the face
-        way = [tuple(W.skin(s * t, z, off)) for t, z, off in ((34, 0.36, 0.070), (50, 0.18, 0.105), (60, -0.12, 0.130), (62, -0.44, 0.145), (60, -0.74, 0.150), (57, -0.96, 0.130))]
-        parts.append(roll(f"Edge{s}", way, lambda u: np.interp(u, [0, 0.15, 0.5, 0.85, 1], [0.060, 0.110, 0.130, 0.110, 0.012]), p.fur, us=11, sides=8, **H.coat_of(p, p.tip, 0.20)))
+        way = [tuple(W.skin(s * t, z, off)) for t, z, off in ((46, 0.24, 0.020), (54, 0.12, 0.070), (60, -0.12, 0.130), (62, -0.44, 0.145), (60, -0.74, 0.150), (57, -0.96, 0.130))]
+        parts.append(roll(f"Edge{s}", way, lambda u: np.interp(u, [0, 0.12, 0.30, 0.55, 0.85, 1], [0.010, 0.045, 0.100, 0.130, 0.110, 0.012]), p.fur, us=11, sides=8, **H.coat_of(p, p.tip, 0.20)))
         at = np.array((s * 0.60, y0 - 0.02, 0.84))
         ragged = lambda q, s=s: 0.92 + 0.12 * (np.sin(np.round(np.asarray(q) / 20) * 5.17 + s) * 43758.5453 % 1)
         coat = down(H.hair("#8E6A48"), 0.7)
