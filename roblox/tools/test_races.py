@@ -30,7 +30,7 @@ local CF = {}
 -- positions only: nothing here is turned
 CF.new = function(x, y, z)
 	local p = if type(x) == "table" then x else V.new(x, y, z)
-	return setmetatable({ Position = p }, { __mul = function(a, b) return CF.new(a.Position.X + b.Position.X, a.Position.Y + b.Position.Y, a.Position.Z + b.Position.Z) end })
+	return setmetatable({ Position = p, ToObjectSpace = function(a, b) return CF.new(b.Position.X - a.Position.X, b.Position.Y - a.Position.Y, b.Position.Z - a.Position.Z) end }, { __mul = function(a, b) return CF.new(a.Position.X + b.Position.X, a.Position.Y + b.Position.Y, a.Position.Z + b.Position.Z) end })
 end
 CF.identity = CF.new()
 CF.Angles = function() return CF.identity end
@@ -92,7 +92,8 @@ local function body()
 	return char
 end
 local function decals(char)
-	local out, shell = {}, char:FindFirstChild("ElysiumHeadShell")
+	local out, holder = {}, char:FindFirstChild("ElysiumHead")
+	local shell = holder and holder:FindFirstChild("ElysiumHeadShell")
 	assert(shell, "no drawn face")
 	for _, d in shell:GetChildren() do if d.ClassName == "Decal" then out[string.gsub(d.Name, "ElysiumFace_", "")] = d end end
 	return out
@@ -130,7 +131,7 @@ assert(not decals(hidden).Marks, "hidden markings")
 modules.RaceAssetIds.Faces.Face2_Steady_Face = 0
 local bare = body()
 RB.decorate(bare, "Human", { face = "Steady" })
-assert(not bare:FindFirstChild("ElysiumHeadShell") and #bare:FindFirstChild("ElysiumFace"):GetChildren() == 4, "fallback face")
+assert(not bare:FindFirstChild("ElysiumHead") and #bare:FindFirstChild("ElysiumFace"):GetChildren() == 4, "fallback face")
 print(("ok: %d looks"):format(checked))
 
 -- race parts
@@ -170,7 +171,7 @@ for id, r in RB.Races do
 			for _, m in shape.meshes do
 				used[m.name] = true
 				local p = mine[m.name]
-				local on = p:FindFirstChild("WeldConstraint").Part0.Name
+				local on = p:FindFirstChild("Weld").Part0.Name
 				assert(on == (m.on or (slot.anchor == "Waist" and "LowerTorso") or "Head"), m.name .. " welded to " .. on)
 				if m.on then assert((p.CFrame.Position.X < 0) == (m.on == "LeftLowerArm"), m.name .. " side") end
 				if slot.anchor == "Waist" then assert(p.CFrame.Position.Z > 0.5, m.name .. " behind the back") end

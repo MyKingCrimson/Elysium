@@ -649,6 +649,7 @@ RaceBodies.CFG = {
 	-- classic-shaped shell (SpecialMesh Head) is welded over it and the dynamic head is hidden.
 	HeadShell = {
 		Name = "ElysiumHeadShell",
+		Holder = "ElysiumHead", -- [ElysiumHead] a model around it: the engine stretches loose parts right under a scaled body when it enters the world
 		MeshScale = 1.2, -- classic head mesh scale that draws a head HeadRefHeight studs tall
 		PartSize = Vector3.new(2, 1, 1), -- classic head part box at that scale
 	},
@@ -681,6 +682,11 @@ RaceBodies.CFG = {
 	BrowContrast = 1.45,
 	BrowStep = 0.05,
 	BrowDarkest = 0.3,
+	-- [ElysiumFaceGuard] FaceGuard (client) shows the first of these that is not the own face while a picture does not load
+	StandInFaces = { "Steady", "Gentle" },
+	FaceTag = "ElysiumDrawnFace",
+	StandInAttr = "StandIn", -- + layer: picture id
+	StandInColorAttr = "StandInColor", -- + layer: its dye
 	LitEye = 235 / 255, -- faces with lit = true lift the eye colour until its strongest channel is this
 	-- fallback face (old drawn eyes and brows) while the face images are not uploaded
 	Fallback = {
@@ -884,9 +890,8 @@ end
 local function weld(p: BasePart, target: BasePart, cf: CFrame, parent: Instance)
 	quiet(p)
 	p.CFrame = cf
-	local w = Instance.new("WeldConstraint")
-	w.Part0 = target
-	w.Part1 = p
+	local w = Instance.new("Weld") -- [ElysiumHead] fixed offset: a WeldConstraint takes its offset later, when the rig has already moved the head
+	w.Part0, w.Part1, w.C0 = target, p, target.CFrame:ToObjectSpace(cf)
 	w.Parent = p
 	p.Parent = parent
 end
@@ -895,7 +900,7 @@ local function clearFace(head: BasePart, char: Model)
 	for _, d in ipairs(head:GetChildren()) do
 		if d:IsA("Decal") and (d.Name:lower() == "face" or d.Name:sub(1, #CFG.FacePrefix) == CFG.FacePrefix) then d:Destroy() end
 	end
-	for _, name in ipairs({ "ElysiumFace", CFG.HeadShell.Name }) do
+	for _, name in ipairs({ "ElysiumFace", CFG.HeadShell.Holder, CFG.HeadShell.Name }) do
 		local old = char:FindFirstChild(name)
 		if old then old:Destroy() end
 	end
@@ -915,11 +920,13 @@ local function faceSurface(char: Model, head: BasePart, skin: Color3): BasePart
 	shell.Material = Enum.Material.SmoothPlastic
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Head
-	mesh.Scale = Vector3.one * H.MeshScale * s
+	mesh.Scale = Vector3.one * H.MeshScale -- [ElysiumHead] a Head mesh grows with its part already; times s drew it s twice
 	mesh.Parent = shell
-	weld(shell, head, head.CFrame, char)
+	local holder = Instance.new("Model") -- [ElysiumHead]
+	holder.Name = H.Holder
+	weld(shell, head, head.CFrame, holder)
 	shell.CastShadow = true
-	shell.Parent = char
+	holder.Parent = char
 	head.Transparency = 1
 	head.TextureID = "" -- the baked dynamic face would show through X-ray views
 	for _, d in ipairs(head:GetChildren()) do
@@ -1038,6 +1045,20 @@ local function extraDecals(head: BasePart, l: any)
 		local color = (RaceBodies.ExtraColors[e.color] or RaceBodies.ExtraColors[1]).color
 		faceDecal(head, "Extra" .. i, CFG.ExtraImagePrefix .. e.id, color)
 	end
+end
+
+-- [ElysiumFaceGuard] writes the stand-in face on the head, so that a client can show it without knowing the look
+local function standInFace(head: BasePart, r: any, l: any)
+	local other = table.clone(l)
+	other.face = if l.face == CFG.StandInFaces[1] then CFG.StandInFaces[2] else CFG.StandInFaces[1]
+	for _, f in ipairs(r.faces) do
+		local id = if f.style then imageId(imageName(r, other, f)) else 0
+		if id ~= 0 then
+			head:SetAttribute(CFG.StandInAttr .. f.layer, id)
+			head:SetAttribute(CFG.StandInColorAttr .. f.layer, layerColor(r, other, f.tint))
+		end
+	end
+	CollectionService:AddTag(head, CFG.FaceTag)
 end
 
 -- The old face: two eye parts and two brow parts, used until the images are uploaded
@@ -1255,6 +1276,7 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 		local surface = faceSurface(char, head, skin)
 		faceDecals(surface, r, l)
 		extraDecals(surface, l)
+		standInFace(surface, r, l) -- [ElysiumFaceGuard]
 		eyeTargets(char, surface, r, l)
 	else
 		fallbackFace(char, head, r, l)
