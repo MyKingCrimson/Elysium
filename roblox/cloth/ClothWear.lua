@@ -8,7 +8,7 @@ local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Data = require(script.Parent:WaitForChild("ClothData"))
-local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Columns: number, Rows: number, Width: number, Length: number } }
+local Shapes = require(script.Parent:WaitForChild("ClothShapeData")) :: { [string]: { PinMid: Vector3, Across: Vector3, Up: Vector3, Far: number, Columns: number, Rows: number, Width: number, Length: number } }
 local EQ = require(script.Parent:WaitForChild("EquipmentData")) :: any
 local ItemModels = require(script.Parent:WaitForChild("ItemModels")) :: any
 local SetDrapes = require(script.Parent:WaitForChild("ClothSetDrapes")) :: { [string]: { { kind: string, color: Color3 } } }
@@ -59,9 +59,10 @@ function ClothWear.drapesFor(def: ItemDef?, char: Instance?): { Drape }
 	return list
 end
 
--- The frame of the mesh's pinned edge in the part's own space: origin at its middle, X along it, Y up from the cloth.
-local function pinFrame(cloth: MeshPart, shape: { Columns: number }): CFrame?
-	local first, last, below = cloth:FindFirstChild("C1_1", true), cloth:FindFirstChild("C" .. shape.Columns .. "_1", true), cloth:FindFirstChild("C1_2", true)
+-- The frame of the mesh's pinned edge in the part's own space: origin between the first pinned bone and the farthest one, X from one to the
+-- other, Y along the slope of the first column. ClothShapeData holds the same frame in the body part's space (PinMid, Across, Up).
+local function pinFrame(cloth: MeshPart, shape: { Far: number }): CFrame?
+	local first, last, below = cloth:FindFirstChild("C1_1", true), cloth:FindFirstChild("C" .. shape.Far .. "_1", true), cloth:FindFirstChild("C1_2", true)
 	if not (first and last and below and first:IsA("Bone") and last:IsA("Bone") and below:IsA("Bone")) then return nil end
 	local function inPart(bone: Bone): Vector3
 		local point = cloth.CFrame:PointToObjectSpace(bone.WorldPosition)
@@ -115,7 +116,7 @@ function ClothWear.attach(parent: Instance, char: Model, kind: string, color: Co
 	local torso = char:FindFirstChild("UpperTorso")
 	if not (shape and anchor and anchor:IsA("BasePart") and torso and torso:IsA("BasePart")) then return nil end
 	local scale = torso.Size.Y / Data.HumanTorsoHeight
-	local cloth = place(parent, anchor, kind, CFrame.fromMatrix(shape.PinMid * scale, shape.Across, Vector3.yAxis), scale, color, shadows)
+	local cloth = place(parent, anchor, kind, CFrame.fromMatrix(shape.PinMid * scale, shape.Across, shape.Up), scale, color, shadows)
 	if cloth then CollectionService:AddTag(cloth, Data.Tag) end
 	return cloth
 end

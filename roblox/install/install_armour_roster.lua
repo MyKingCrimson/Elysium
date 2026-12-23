@@ -1242,25 +1242,9 @@ function Recipes.award(rec, gemId, share, give)
 	return xp + rec.also.xp * share
 end
 ]==])
-hunk("SkillConfig", 1, [==[	Order = { "Strength", "Dexterity", "Magic", "Hunting" },
-	Names = { Strength = "Strength", Dexterity = "Dexterity", Magic = "Magic Attunement", Hunting = "Hunting" },
-	-- Shown in the Skills window too, read from their player attributes when present
-]==], [==[	Order = { "Strength", "Dexterity", "Magic", "Hunting" },
-	-- [ElysiumMastery] weapon classes level like skills, but stay out of Order (and so out of the HUD list)
-	Weapons = { "Light", "Medium", "Heavy" },
-	Names = { Light = "Light Weapons", Medium = "Medium Weapons", Heavy = "Heavy Weapons", Strength = "Strength", Dexterity = "Dexterity", Magic = "Magic Attunement", Hunting = "Hunting" },
-	-- Shown in the Skills window too, read from their player attributes when present
-]==])
-hunk("SkillConfig", 2, [==[	-- curve speed: XP needed for a level is divided by this (proposed: Hunting levels early and naturally)
-	Speed = { Hunting = 1.3 },
-	-- tag letters used by scaling tags -> skill
-]==], [==[	-- curve speed: XP needed for a level is divided by this (proposed: Hunting levels early and naturally)
-	Speed = { Weapon = 2, Hunting = 1.3 },
-	-- tag letters used by scaling tags -> skill
-]==])
-hunk("SkillConfig", 3, [==[		Rare = { Max = 1.5, Exp = 1 }, -- rare part chance x (1 + bonus)
+hunk("SkillConfig", 1, [==[		Double = { Max = 0.16, Exp = 1 }, -- "fine bloom" (double pick) chance on top of 4 %
 	},
-]==], [==[		Rare = { Max = 1.5, Exp = 1 }, -- rare part chance x (1 + bonus)
+]==], [==[		Double = { Max = 0.16, Exp = 1 }, -- "fine bloom" (double pick) chance on top of 4 %
 	},
 }
 ---------------------------------------------------------------------------
@@ -1278,38 +1262,20 @@ K.Mastery = {
 		Greatsword = "Heavy", Greataxe = "Heavy", Battleaxe = "Heavy", Twinsun = "Heavy",
 	},
 ]==])
-hunk("SkillConfig", 4, [==[K.Gates = {
+hunk("SkillConfig", 2, [==[K.Gates = {
 	-- forged armour by metal: the level needed in the cut's skill (Strength for plate, Dexterity for
 	-- the Duelist cut, Magic for the Spellward cut)
 ]==], [==[K.Gates = {
 	-- forged armour by metal: the level needed in the cut's skill (Strength for plate and medium, Dexterity for
 	-- the Duelist cut, Magic for the Spellward cut)
 ]==])
-hunk("SkillData", 1, [==[local function speed(skill) return K.Skills.Speed[skill] or 1 end
-
-]==], [==[local function speed(skill) return K.Skills.Speed[skill] or 1 end
-
--- [ElysiumMastery] a fighter's level with a weapon, from its own level and its class level
-function D.mastery(ownLevel, classLevel)
-	local own = K.Mastery.Own
-	return math.floor(own * ownLevel + (1 - own) * classLevel)
-end
-
-]==])
-hunk("SkillData", 2, [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
+hunk("SkillData", 1, [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
 	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
 ]==], [==[	Helm = "Strength", Cuirass = "Strength", Gauntlets = "Strength", Greaves = "Strength", Sabatons = "Strength",
 	MedHelm = "Strength", MedCuirass = "Strength", MedGauntlets = "Strength", MedGreaves = "Strength", MedBoots = "Strength",
 	DexHelm = "Dexterity", DexCuirass = "Dexterity", DexBracers = "Dexterity", DexGreaves = "Dexterity", DexBoots = "Dexterity",
 ]==])
-hunk("ItemModels", 1, [==[-- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
--- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
-
-]==], [==[-- Dependencies: ItemModelData (generated), meshes in ReplicatedStorage.ItemMeshes (one MeshPart per mesh name, with a SurfaceAppearance).
--- Public API: ItemModels.CFG, .nameFor(def), .available(name), .build(def), .weapon(name), .tint(model, color), .tintHeld(char, color), .wear(name, bodyPart, tint), .cutOf(char, set), .dress(folder, char, slotType, def, shadows), .hinged(char), .setHinge(model, open)
-
-]==])
-hunk("ItemModels", 2, [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
+hunk("ItemModels", 1, [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
 	-- Worn armour: slot type to the pieces it covers, each { piece, body part, sided }.
 	Worn = {
 ]==], [==[	LeftSuffix = "L", -- left-limb twin of a model; a MeshPart cannot be mirrored
@@ -1317,21 +1283,21 @@ hunk("ItemModels", 2, [==[	LeftSuffix = "L", -- left-limb twin of a model; a Mes
 	-- An optional piece is worn when the set has it (the older sets have no thigh guards).
 	Worn = {
 ]==])
-hunk("ItemModels", 3, [==[		Gloves = { { "Glove", "Hand", true } },
+hunk("ItemModels", 2, [==[		Gloves = { { "Glove", "Hand", true } },
 		Pants = { { "Greave", "LowerLeg", true } },
 		Boots = { { "Boot", "Foot", true } },
 ]==], [==[		Gloves = { { "Glove", "Hand", true } },
 		Pants = { { "Greave", "LowerLeg", true }, { "Cuisse", "UpperLeg", true, true } },
 		Boots = { { "Boot", "Foot", true } },
 ]==])
-hunk("ItemModels", 4, [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
+hunk("ItemModels", 3, [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
 	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035, Foot = 0.025 },
-	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
+	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses. "<model><metal>" (SwordSilver) is that
 ]==], [==[	-- the pauldron (UpperArm) sits over the chestpiece's shoulder even as the arm swings.
 	Clearance = { Default = 0.03, Head = 0.025, UpperTorso = 0.04, UpperArm = 0.075, LowerArm = 0.035, Hand = 0.025, UpperLeg = 0.02, LowerLeg = 0.035, Foot = 0.025 },
-	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses.
+	-- Forged item types (CraftConfig.Smithing.Types) and the model each uses. "<model><metal>" (SwordSilver) is that
 ]==])
-hunk("ItemModels", 5, [==[	EmptySocket = Color3.fromRGB(38, 32, 30),
+hunk("ItemModels", 4, [==[	EmptySocket = Color3.fromRGB(38, 32, 30),
 	-- Items whose model is not the default of their icon.
 ]==], [==[	EmptySocket = Color3.fromRGB(38, 32, 30),
 	-- A female body wears the set's own female cut ("SteelLady..."), when there is one. Same item, same stats, looks only.
@@ -1339,7 +1305,7 @@ hunk("ItemModels", 5, [==[	EmptySocket = Color3.fromRGB(38, 32, 30),
 	FemaleAttr = "ElysiumTorso", -- set by RaceBodies on a body with the female torso
 	-- Items whose model is not the default of their icon.
 ]==])
-hunk("ItemModels", 6, [==[	return (set and Data[set .. "Torso"]) and set or nil
+hunk("ItemModels", 5, [==[	return (set and Data[set .. "Torso"]) and set or nil
 end
 ]==], [==[	return (set and Data[set .. "Torso"]) and set or nil
 end
@@ -1350,13 +1316,13 @@ function ItemModels.cutOf(char: Instance?, set: string): string
 	return (char and char:GetAttribute(CFG.FemaleAttr) ~= nil and Data[lady .. "Torso"]) and lady or set
 end
 ]==])
-hunk("ItemModels", 7, [==[	if not (pieces and style and look) then return false end
+hunk("ItemModels", 6, [==[	if not (pieces and style and look) then return false end
 	local wanted = {}
 ]==], [==[	if not (pieces and style and look) then return false end
 	local cut = ItemModels.cutOf(char, style)
 	local wanted = {}
 ]==])
-hunk("ItemModels", 8, [==[	for _, piece in ipairs(pieces) do
+hunk("ItemModels", 7, [==[	for _, piece in ipairs(pieces) do
 		local base = (slotType == "Helmet" and ((look.helm and Data[look.helm] and look.helm) or CFG.Helmet[look.style])) or (style .. piece[1])
 		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
 ]==], [==[	for _, piece in ipairs(pieces) do
@@ -1366,7 +1332,7 @@ hunk("ItemModels", 8, [==[	for _, piece in ipairs(pieces) do
 		end
 		for _, side in ipairs(piece[3] and { "Right", "Left" } or { "" }) do
 ]==])
-hunk("ItemModels", 9, [==[			local bodyPart = char:FindFirstChild(side .. piece[2])
+hunk("ItemModels", 8, [==[			local bodyPart = char:FindFirstChild(side .. piece[2])
 			if not (bodyPart and bodyPart:IsA("BasePart") and ItemModels.available(name)) then return false end
 			table.insert(wanted, { name = name, part = bodyPart })
 		end
@@ -1379,13 +1345,7 @@ hunk("ItemModels", 9, [==[			local bodyPart = char:FindFirstChild(side .. piece[
 			end
 		end
 ]==])
-hunk("ItemModels", 10, [==[					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
-					d:SetAttribute("BodyPart", entry.part.Name)
-]==], [==[					d:SetAttribute("ArmorStyle", look.style) -- InjuryFX picks a tear or a rent by it
-					d:SetAttribute("ArmorColor", look.color) -- painted meshes stay white: the torn edge takes its colour from here
-					d:SetAttribute("BodyPart", entry.part.Name)
-]==])
-hunk("ItemModels", 11, [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
+hunk("ItemModels", 9, [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
 	for _, d in ipairs(model:GetChildren()) do
 ]==], [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], math.rad(hinge.open * fraction))
 	local slide = CFrame.identity
@@ -1395,7 +1355,7 @@ hunk("ItemModels", 11, [==[	local turn = CFrame.fromAxisAngle(AXES[hinge.axis], 
 	end
 	for _, d in ipairs(model:GetChildren()) do
 ]==])
-hunk("ItemModels", 12, [==[			if joint then joint.Enabled = false end
+hunk("ItemModels", 10, [==[			if joint then joint.Enabled = false end
 			d.CFrame = pivot * turn * pivot:ToObjectSpace(closed)
 			if joint then joint.Enabled = true end
 ]==], [==[			if joint then joint.Enabled = false end
@@ -1451,7 +1411,9 @@ end
 ---------------------------------------------------------------------------
 local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true, Cape = true, ArmingSkirt = true, ArmingSkirtLong = true, CoatSkirt = true, BackTabard = true,
 	ArmingSkirtVine = true, ArmingSkirtStep = true, ArmingSkirtLace = true, ArmingSkirtPleat = true, LadyGown = true,
-	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true } -- cloth kinds that hang behind the hips
+	SplitSkirt = true, SplitSkirtKnee = true, SplitSkirtLong = true,
+	LeafPetals = true, CaravanTunic = true, SmithApron = true, SentinelCoat = true, DuellistCoat = true, NightCoat = true, TemplePleats = true,
+	CourtTails = true, GlassWrap = true, ScarfCape = true } -- cloth kinds that hang behind the hips
 
 local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
 
@@ -1472,15 +1434,6 @@ local function tellRace(char, equipment)
 		Tusks = helmModel ~= nil and (helmModel.hinge ~= nil or FIXED_MASK[helmName] == true), Tail = tail,
 		OpenCap = helm ~= nil and (helm.openCap == true or OPEN_CAP[cut or ""] ~= nil) })
 end
-]==])
-hunk("ArmorVisuals", 3, [==[	model.Parent = char
-	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look))
-	return model
-]==], [==[	model.Parent = char
-	char:SetAttribute(HAIR_CAP, hairCap(equipment, char))
-	ArmorVisuals.setHairHidden(char, ArmorVisuals.hairHidden(equipment, look, char))
-	tellRace(char, equipment)
-	return model
 ]==])
 hunk("EquipmentClient", 1, [==[	remote:FireServer("HideHair", look.hideHair)
 	if pv and pv.model then VIS.setHairHidden(pv.model, VIS.hairHidden(shownEquipment(), look)) end

@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "install" / "armour_items.lua.txt"
 DRAPES_OUT = ROOT / "cloth" / "ClothSetDrapes.lua"
 sys.path.insert(0, str(ROOT / "models" / "items"))
-MODELS = [importlib.import_module(f"armour_{name}") for name in ("smith", "irons", "cast", "noble", "raised", "cuts", "hunt", "steelmaw", "lady", "legend", "realms")]
+MODELS = [importlib.import_module(f"armour_{name}") for name in ("smith", "irons", "cast", "noble", "raised", "cuts", "hunt", "steelmaw", "mithral", "adamant", "lady", "ladies_raised", "legend", "realms")]
 
 # slot: (id suffix, caption word, share of the set's armour, of its poise, of its weight)
 SLOTS = [("Helmet", "Helm", "Helmet", 0.2, 0.2, 0.15), ("Chest", "Chest", "Chestpiece", 0.42, 0.42, 0.45),

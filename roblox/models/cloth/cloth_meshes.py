@@ -162,10 +162,10 @@ def lady_points(angles, rows, front, back, wide, train, out=0.0, power=1.3):
 
 LADY_ANGLES = (-74, -48, -20, 8, 36, 63, 90, 117, 144, 172, 200, 228, 254)
 LADY_OVER_ANGLES = (-40, -16, 8, 36, 63, 90, 117, 144, 172, 196, 220)
-LADY_UNDER = (2.00, 2.42, 0.52, 0.62)  # front, back, wide, train
+LADY_UNDER = (1.94, 2.12, 0.52, 0.62)  # front, back, wide, train
 # Two layers sewn into one cloth: one simulation, one mesh, and the upper layer can never sink through the lower one.
 LAYERED = {"LadyGown": (("LadyUnder", "#C4D0EA"), ("LadyOver", "#4E6CB8"))}  # each layer with its own dye, so the cloth is worn untinted
-LAYERS = {"LadyUnder": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "LadyOver": lady_points(LADY_OVER_ANGLES, 6, 0.95, 2.10, 0.62, 0.58, 0.055, 1.6)}
+LAYERS = {"LadyUnder": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "LadyOver": lady_points(LADY_OVER_ANGLES, 6, 0.95, 1.84, 0.62, 0.58, 0.055, 1.6)}
 
 
 def coat_tail_points():
@@ -240,10 +240,10 @@ def tabard_points(side):
 # name -> grid builder. Cape, CoatSkirt and the tabards are worn by people; the panels are placed by the caller (ClothWear.attachTo).
 KINDS = {"Cape": cape_points, "FoldedCape": folded_cape_points, "CoatSkirt": skirt_points, "Tabard": tabard_points(-1), "BackTabard": tabard_points(1),
          "SaddleDrape": panel_points(4, 4, 1.8, 1.5, 0.08), "Pennant": panel_points(3, 5, 0.7, 2.2),
-         "SplitSkirtKnee": hunt_skirt_points(4, 0.5), "SplitSkirt": hunt_skirt_points(5, 0.56), "SplitSkirtLong": hunt_skirt_points(6, 0.54),
-         "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), **{kind: coat_skirt_points(4, 0.52) for kind in ("ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace", "ArmingSkirtPleat")}, "ArmingSkirtLong": coat_skirt_points(5, 0.52),
+         "SplitSkirtKnee": hunt_skirt_points(4, 0.5), "SplitSkirt": hunt_skirt_points(5, 0.50), "SplitSkirtLong": hunt_skirt_points(6, 0.40),
+         "FoldedTabard": folded_tabard_points, "ArmingSkirt": coat_skirt_points(4, 0.52), **{kind: coat_skirt_points(4, 0.52) for kind in ("ArmingSkirtVine", "ArmingSkirtStep", "ArmingSkirtLace", "ArmingSkirtPleat")}, "ArmingSkirtLong": coat_skirt_points(5, 0.50),
          "ArmCloak": arm_cloak_points, "ArmCloakTorn": arm_cloak_points, "ArmCloakGilt": arm_cloak_points,
-         "GownSkirt": gown_points(5, 2.1, 2.45), "SweptSkirt": gown_points(5, 0.95, 2.45, 0.46), "FinTrain": gown_points(6, 1.9, 2.66, 0.52, 1.8, 1.9), "CoatTails": coat_tail_points, "LadyGown": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.52)}
+         "GownSkirt": gown_points(5, 1.98, 2.24), "SweptSkirt": gown_points(5, 0.95, 2.24, 0.46), "FinTrain": gown_points(6, 1.86, 2.22, 0.52, 1.8, 1.9), "CoatTails": coat_tail_points, "LadyGown": lady_points(LADY_ANGLES, 6, *LADY_UNDER), "TornCape": torn_cape_points, "ArmingSkirtCoins": coat_skirt_points(5, 0.50)}
 # Soft folds modelled into the sheet: (number, depth at the clasps, depth at the hem). They ride on the same few bones, so they cost nothing to simulate.
 FOLDS = {"FoldedCape": (4, 0.035, 0.17), "ArmingSkirt": (10, 0.0, 0.13), "ArmingSkirtVine": (10, 0.0, 0.13), "ArmingSkirtStep": (10, 0.0, 0.13), "ArmingSkirtLace": (10, 0.0, 0.13), "ArmingSkirtPleat": (10, 0.0, 0.13), "ArmingSkirtLong": (10, 0.0, 0.16), "FoldedTabard": (3, 0.05, 0.11),
          "ArmCloak": (6, 0.0, 0.21), "ArmCloakTorn": (6, 0.0, 0.21), "ArmCloakGilt": (6, 0.0, 0.21),
@@ -622,12 +622,18 @@ def build(kind: str, out: Path) -> dict:
     def studio(p):
         return (-p[0], p[2], p[1])
 
-    first, last = studio(grid[0][0]), studio(grid[0][-1])
-    mid = tuple((first[k] + last[k]) / 2 for k in range(3))
-    span = math.dist(first, last)
-    across = tuple((last[k] - first[k]) / span for k in range(3))
+    # The seat: two pinned points as far apart as they come (a closed skirt's first and last nearly touch) and the slope of the first
+    # column. ClothWear.pinFrame takes the same three bones, so a skirt that flares from its belt is not laid on tilted.
+    pins = [np.array(studio(p)) for p in grid[0]]
+    first = pins[0]
+    far = max(range(cols), key=lambda c: (round(math.dist(first, pins[c]), 4), c))
+    mid, across = (first + pins[far]) / 2, (pins[far] - first) / math.dist(first, pins[far])
+    up = first - np.array(studio(grid[1][0]))
+    up = up - across * up.dot(across)
+    up = up / np.linalg.norm(up)
+    span = math.dist(first, pins[-1])
     length = sum(math.dist(grid[r][0], grid[r + 1][0]) for r in range(rows - 1))
-    return {"cols": cols, "rows": rows, "triangles": len(faces) * 2, "mid": mid, "across": across, "object": obj, "width": span, "length": length}
+    return {"cols": cols, "rows": rows, "triangles": len(faces) * 2, "mid": mid, "across": across, "up": up, "far": far + 1, "object": obj, "width": span, "length": length}
 
 
 def main() -> None:
@@ -636,16 +642,19 @@ def main() -> None:
     bpy.ops.wm.read_factory_settings(use_empty=True)
     lines = ["--!strict", "-- ClothShapeData: where each cloth's pinned edge sits on its body part. GENERATED by roblox/models/cloth/cloth_meshes.py.",
              "-- Dependencies: none. Read by ClothWear to place a mesh whatever axes the importer gave it.",
-             "-- Public API: [kind] = { PinMid = middle of the pinned edge, Across = unit vector from its first to its last column } in the body part's space, in studs for a Human; Width and Length of the cloth at scale 1.",
+             "-- Public API: [kind] = { PinMid = middle between the first pinned point and the farthest one (column Far), Across = unit vector to that one, Up = from the first column's second point to its pin } in the body part's space, in studs for a Human; Width and Length of the cloth at scale 1.",
              "", "return {"]
     for kind in KINDS:
         info = build(kind, out)
         print(kind, info["cols"], "x", info["rows"], "bones,", info["triangles"], "triangles")
-        lines.append("\t%s = { PinMid = Vector3.new(%.4f, %.4f, %.4f), Across = Vector3.new(%.4f, %.4f, %.4f), Columns = %d, Rows = %d, Width = %.3f, Length = %.3f },"
-                     % (kind, *info["mid"], *info["across"], info["cols"], info["rows"], info["width"], info["length"]))
+        lines.append("\t%s = { PinMid = Vector3.new(%.4f, %.4f, %.4f), Across = Vector3.new(%.5f, %.5f, %.5f), Up = Vector3.new(%.5f, %.5f, %.5f), Far = %d, Columns = %d, Rows = %d, Width = %.3f, Length = %.3f },"
+                     % (kind, *info["mid"], *info["across"], *info["up"], info["far"], info["cols"], info["rows"], info["width"], info["length"]))
     lines += ["}", ""]
     (out / "ClothShapeData.lua").write_text("\n".join(lines))
 
 
 if __name__ == "__main__":
-    main()
+    import cloth_meshes  # the module by its name: the ladies' panels and petals add their kinds to that one
+    import panel_cloths  # noqa: F401
+    import petal_cloths  # noqa: F401
+    cloth_meshes.main()

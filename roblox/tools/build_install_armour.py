@@ -5,18 +5,25 @@ cuts (recipes, looks, skill gates) are patched into the live crafting and skill 
 hunk by hunk, so other threads' newer code in the place is kept.
 Dependencies: git (the hunks are this branch's changes since BASE), roblox/install/armour_items.lua.txt.
 The outfits come in on their own (their sheets are uploaded separately, install/upload_outfits.lua), so either can go first.
-Usage: python roblox/tools/build_install_armour.py [base-commit]
+Usage: python roblox/tools/build_install_armour.py [base-commit] [--place <scripts of the main .rbxl, from rbxl_scripts.py>]
+With --place the changes are merged into the place's own modules first, so newer work of other threads there does not stop a hunk; where
+both changed the same lines the place's stay (ALSO holds what must still go in there).
 Run in Studio (edit mode) after install_armour_refresh.lua and install_cloth_sim.lua. Safe to run again.
 """
 from __future__ import annotations
 
 import difflib
+import json
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-BASE = sys.argv[1] if len(sys.argv) > 1 else "origin/claude/elysium-world-database-ysdxud"
+ARGS = sys.argv[1:]
+PLACE = Path(ARGS.pop(ARGS.index("--place") + 1)) if "--place" in ARGS else None
+BASE = next((a for a in ARGS if a != "--place"), "origin/claude/elysium-world-database-ysdxud")
+ALSO = {"ItemModels": [("LowerArm = 0.035, Hand = 0.025, LowerLeg = 0.035,", "LowerArm = 0.035, Hand = 0.025, UpperLeg = 0.02, LowerLeg = 0.035,")]}
 PATCHED = ["craft/CraftConfig.lua", "craft/CraftData.lua", "craft/Recipes.lua", "craft/ForgeClient.lua", "skills/SkillConfig.lua", "skills/SkillData.lua",
            "src/shared/ItemModels.lua", "src/shared/ArmorVisuals.lua", "src/client/EquipmentClient.client.lua",
            "craft/RecipeConfig.lua", "craft/CraftFramework.lua", "craft/BulkService.lua", "craft/CraftBookClient.lua"]
@@ -115,12 +122,35 @@ def hunks(old: str, new: str) -> list[tuple[str, str]]:
     return out
 
 
+def merged(name: str, base: str, ours: str) -> tuple[str, str]:
+    """The module as it is in the place, and the same with this branch's changes in it."""
+    index = json.loads((PLACE / "_index.json").read_text())
+    found = [e for e in index if e["path"].split(".")[-1] == name and not e["path"].startswith("ServerStorage")]
+    if len(found) != 1:
+        raise SystemExit(f"{name}: {len(found)} copies in the place")
+    place = (PLACE / found[0]["file"]).read_text()
+    with tempfile.TemporaryDirectory() as tmp:
+        files = [Path(tmp, part) for part in ("place", "base", "ours")]
+        for file, text in zip(files, (place, base, ours)):
+            file.write_text(text)
+        new = subprocess.run(["git", "merge-file", "-p", "--ours", *map(str, files)], capture_output=True, text=True, check=True).stdout
+    for old, more in ALSO.get(name, []):
+        if new.count(old) == 1:
+            new = new.replace(old, more)
+        elif more not in new:
+            raise SystemExit(f"{name}: no place for {more}")
+    return place, new
+
+
 def patches(paths: list[str], outfits: bool) -> list[str]:
     """The hunk calls of these files; of the recipe list, only the outfits' rows or only the rest."""
     calls = []
     for path in paths:
         old = subprocess.run(["git", "show", f"{BASE}:roblox/{path}"], capture_output=True, text=True, check=True, cwd=ROOT).stdout
-        for index, (was, now) in enumerate(hunks(old, (ROOT / path).read_text()), 1):
+        new = (ROOT / path).read_text()
+        if PLACE:
+            old, new = merged(Path(path).name.split(".")[0], old, new)
+        for index, (was, now) in enumerate(hunks(old, new), 1):
             if path.endswith("RecipeConfig.lua") and (OUTFIT_ROW in now) != outfits:
                 continue
             calls.append(f'hunk("{Path(path).name.split('.')[0]}", {index}, {long_string(was)}, {long_string(now)})\n')
