@@ -189,8 +189,11 @@ local places: { [string]: { Bark } } = {
 		{ text = "The coins stay. People gave them to the road. I keep them bright.", by = { "as_washer" }, canon = "new", src = "Astorre's square (the washer; the coins are offerings, IX the Golden Road)" },
 		{ text = "There. Now they know the hour up on the terraces, too.", by = { "as_bellringer" }, canon = "new", src = "Astorre's square (the bell-ringer of the waystation)" },
 		{ text = "Feel the edge. Go on. Cheap cloth goes soft there first.", by = { "as_clothseller" }, canon = "new", src = "Astorre's square (the cloth seller)" },
+		{ text = "Mind your toes! It rolls where it likes on these stones.", by = { "as_porter" }, canon = "new", src = "Astorre's square (the porter's barrels)" },
+		{ text = "Water, iron, water again. One day I hold the hammer.", by = { "as_apprentice" }, canon = "new", src = "Astorre's square (the armour fitter's apprentice)" },
+		{ text = "Still warm. The end piece goes to whoever asks nicely.", by = { "as_baker" }, canon = "new", src = "Astorre's square (the bread stall)" },
 		{ text = "I turn the glass and I shut the gates. In between I look stern.", by = { "as_warden" }, canon = "new", src = "Astorre's square (the warden: the square's gates, never doors below)" },
-		{ text = "Welcome home, kin of the Colum!", when = { people = { "Dwarf" } }, never = { "haggler", "as_aesir", "as_student", "as_washer", "as_clothseller", "as_market", "as_buyer", "as_weigher", "as_bellringer", "as_liftman" }, canon = "derived", src = "Owner's ruling: kin welcome kin" },
+		{ text = "Welcome home, kin of the Colum!", when = { people = { "Dwarf" } }, never = { "haggler", "as_aesir", "as_student", "as_washer", "as_clothseller", "as_market", "as_buyer", "as_weigher", "as_bellringer", "as_liftman", "as_baker", "as_porter", "as_apprentice", "as_neighbour" }, canon = "derived", src = "Owner's ruling: kin welcome kin" },
 	},
 }
 

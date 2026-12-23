@@ -21,6 +21,7 @@ BAY = "7f250ac"  # the fishing bay add-on
 BAY_MAPS = "62dc0ad"  # its lanes from bay-life-v5; the coin road's spots in the same file rest until its own add-on
 AURAMVALE = "3b07b36"  # the coin road add-on
 LIVE = "388bf1c"  # what install_lore_combined.lua wrote: the outfits of the named people, daily life on
+TOWNS = "473d156"  # what install_town_people.lua wrote on Dec 23 2026, 22:38 Brussels
 OUTFITS = "20ec030"  # NpcOutfits as it went in with it
 TURNS = {
     "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "harbour people", "Siren's End people for the harbour turn", "sirens_end.quay"),
@@ -93,6 +94,8 @@ for where, name, rel, commit in SCRIPTS:
     awake, asleep = SLEEP.get(name, ("", ""))
     if TURN == "towns":
         texts = [old, new] if old else [new]
+        if name != "LifeCraftThree":  # came later
+            texts.append(was(rel, TOWNS))
     else:
         texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN != "harbour" else []) + ([was(rel, BAY)] if TURN != "harbour" else []) + ([was(rel, BAY_MAPS)] if TURN == "auramvale" else [])
     known = {number(t) for t in texts}

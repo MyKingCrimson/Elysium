@@ -10,7 +10,7 @@ local WHERE = {
 	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
-	{ where = "shared", name = "LifeActs", known = { 94010113, 536775657, 1034656369, 1870370095 }, awake = [=[
+	{ where = "shared", name = "LifeActs", known = { 94010113, 135277870, 536775657, 1034656369, 1169361351, 1870370095 }, awake = [=[
 return acts]=], asleep = [=[
 return { stand = acts.stand, greet = { pose = {} } }]=],
 		text = [=[
@@ -315,7 +315,7 @@ acts.lay = crafted("lay", { planted = false, kneel = true })
 
 return acts
 ]=] },
-	{ where = "shared", name = "LifeData", known = { 534702336, 537958795, 796931988, 1693019559 }, awake = [=[
+	{ where = "shared", name = "LifeData", known = { 460122665, 534702336, 537958795, 796931988, 1365553677, 1693019559 }, awake = [=[
 return { towns = towns, standing = standing, walk = WALK }]=], asleep = [=[
 return { towns = {}, standing = {}, walk = WALK }]=],
 		text = [=[
@@ -689,6 +689,34 @@ local towns: { [string]: Town } = {
 				{ 11, "fire", "guard_square", "ward_staff" }, { 12.4, "warden_post", "turn_glass", "ward_staff" }, { 14, "lane_square", "guard_square", "ward_staff" },
 				{ 15.4, "warden_post", "turn_glass", "ward_staff" }, { 17, "fire", "guard_square", "ward_staff" }, { 18.4, "warden_post", "turn_glass", "ward_staff" }, { 21.4, "door_8", "home", "ward_staff" },
 			} },
+			-- who passes through: stalls with somebody behind them, and errands that cross the square instead of ending at its edge
+			as_baker = { speed = 4.2, side = 1, cover = "door_10", day = { -- the round loaf the buyer comes for at eight
+				{ 5.2, "keeper_bread", "trade", "tray" }, { 10.6, "trophies", "offer", "tray" }, { 11.2, "keeper_bread", "trade", "tray" }, { 16.2, "door_10", "home", "tray" },
+			} },
+			as_market = { speed = 4.2, side = 1, cover = "door_7", day = {
+				{ 6.2, "keeper_fruit", "trade", "basket" }, { 12, "tree_seat_1", "stand" }, { 13, "keeper_fruit", "trade" }, { 17.8, "door_7", "home", "basket" },
+			} },
+			as_porter = { speed = 4.4, side = 1, cover = "door_4", day = { -- barrels from the wagon to the inn's tables, back with empty hands
+				{ 6.6, "carry_from", "fold" }, { 7.8, "fire", "fold", "barrel" }, { 8.8, "carry_from", "fold" }, { 10, "carry_to", "fold", "barrel" }, { 11.6, "table_8", "drink" },
+				{ 13.2, "carry_from", "fold" }, { 14.4, "fire", "fold", "barrel" }, { 15.4, "carry_from", "fold" }, { 16.4, "carry_to", "fold", "barrel" }, { 18.6, "table_7", "sit_talk" },
+				{ 21.6, "door_4", "home" },
+			} },
+			as_apprentice = { speed = 4.6, side = 1, cover = "door_5", day = { -- the fitter's: water for the forge, a word at the tool stall, lunch across from her
+				{ 6.9, "trough", "stand", "pail" }, { 7.6, "aesir", "fold", "pail" }, { 9, "stall_tools", "trade" }, { 10.2, "iron", "fold" }, { 11.4, "table_1", "sit" },
+				{ 11.75, "trough", "stand", "pail" }, { 12.6, "aesir", "fold", "pail" }, { 14.8, "stall_lamps", "trade" }, { 16.8, "stall_bread", "trade" }, { 18, "table_4", "sit_talk" }, { 19, "door_5", "home" },
+			} },
+			as_terrace = { speed = 4, side = 1, cover = "door_1", day = { -- down from the terraces with the basket
+				{ 8.6, "stall_fruit", "trade", "basket" }, { 9.8, "stall_cheese", "trade", "basket" }, { 11, "scales_owner", "fold", "basket" }, { 12.4, "door_1", "home", "basket" },
+				{ 15, "stall_tools", "trade" }, { 16.2, "table_2", "drink" }, { 17.3, "door_1", "home" },
+			} },
+			as_neighbour = { speed = 3.8, side = 1, cover = "door_3", day = {
+				{ 7.4, "stall_cheese", "trade", "basket" }, { 8.6, "tree_seat_1", "stand", "basket" }, { 10.2, "stall_bread", "trade", "basket" }, { 11.4, "door_3", "home", "basket" },
+				{ 14.2, "stall_fruit", "trade", "basket" }, { 15.4, "lane_street", "stand", "basket" }, { 17, "door_3", "home", "basket" },
+			} },
+			as_student = { speed = 4.6, side = 1, cover = "door_6", day = {
+				{ 7.8, "stall_lamps", "read" }, { 10.6, "tree_seat_1", "read" }, { 11.7, "stall_cheese", "trade" }, { 12.6, "table_6", "sit" }, { 14.2, "tree_seat_1", "read" }, { 16.6, "trophies", "read" },
+				{ 18.4, "stall_lamps", "read" }, { 20.4, "door_6", "home" },
+			} },
 		},
 	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
@@ -758,7 +786,7 @@ local standing: { [string]: { { any } } } = {
 	ws_priest = PRIEST, ws_paladin = GUARD, gp_pilgrim = ROADHAND,
 	rosamund = SWEEPER, br_maltster = { { 0, "stand" }, { 6, "rake" }, { 11.5, "stand" }, { 13, "rake" }, { 17.5, "stand" } },
 	stallkeeper = TRADER, au_clerk = SCHOLAR, au_watch = GUARD,
-	as_market = TRADER, as_student = SCHOLAR, as_terrace = SWEEPER, orrin = SCHOLAR,
+	orrin = SCHOLAR,
 	ve_guard = GUARD, ve_servant = SWEEPER,
 	lu_guard = GUARD, lu_guard_2 = { { 0, "fold" }, { 6, "stand" }, { 10, "fold" }, { 13, "stand" }, { 18, "fold" } }, lu_cleric = PRIEST, pell = PRIEST,
 	hesper = SCHOLAR,
@@ -2707,7 +2735,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeProps", known = { 510942321, 655372052 }, awake = [=[
+	{ where = "shared", name = "LifeProps", known = { 510942321, 655372052, 1388183724 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -2798,7 +2826,7 @@ local props: { [string]: Prop } = {
 
 return props
 ]=] },
-	{ where = "shared", name = "LifeShow", known = { 386178312, 1269933524 }, awake = [=[
+	{ where = "shared", name = "LifeShow", known = { 386178312, 929811643, 1269933524 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3425,7 +3453,7 @@ end
 
 return M
 ]=] },
-	{ where = "story", name = "NpcWorld", known = { 1110427338, 1794191899 }, awake = [=[
+	{ where = "story", name = "NpcWorld", known = { 1110427338, 1790287382, 1794191899 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3845,12 +3873,20 @@ local extras: { Extra } = {
 		look = { body = "Female", face = "Bright", skin = 3, brow = 2, hair = "LowTied", hairDye = 4 } },
 	{ id = "as_warden", name = "Warden of the square", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/warden_post", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "brannock", race = "Dwarf", barks = "astorre",
 		look = { face = "Stern", skin = 3, brow = 5, hair = "LowTied", hairDye = 10, beard = "OnePlait", beardDye = 10 } },
-	{ id = "as_market", name = "Market woman", role = "Astorre", place = "astorre.lower_square", offset = { 7, 0, 3 }, outfit = "innkeeper", barks = "astorre",
+	{ id = "as_market", name = "Market woman", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/keeper_fruit", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "astorre",
 		look = { face = "Proud", skin = 3, brow = 2, hair = "SlickBack", hairDye = 2 } },
-	{ id = "as_terrace", name = "Householder", role = "Astorre, the terraces", place = "astorre.lower_square", offset = { -7, 0, 5 }, outfit = "brannock", race = "Dwarf", barks = "astorre",
+	{ id = "as_terrace", name = "Householder", role = "Astorre, the terraces", place = "astorre.square", needs = "astorre.square", rest = "astorre/stall_fruit", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "brannock", race = "Dwarf", barks = "astorre",
 		look = { face = "Stern", skin = 2, brow = 3, hair = "SlickBack", hairDye = 2, beard = "OnePlait", beardDye = 2 } },
-	{ id = "as_student", name = "Student", role = "Astorre", place = "astorre.library", offset = { 6, 0, 3 }, outfit = "scholar", race = "Tiefling", barks = "astorre",
+	{ id = "as_student", name = "Student", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/tree_seat_1", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "scholar", race = "Tiefling", barks = "astorre",
 		look = { face = "Keen", skin = 1, brow = 1, hair = "Tousled", hairDye = 2 } },
+	{ id = "as_baker", name = "Baker", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/keeper_bread", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "astorre",
+		look = { body = "Female", face = "Gentle", skin = 5, brow = 3, hair = "LowBun", hairDye = 2 } },
+	{ id = "as_porter", name = "Porter", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/carry_to", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "labourer", race = "Orc", barks = "astorre",
+		look = { face = "Steady", skin = 2, brow = 4, hair = "Crew", hairDye = 2 } },
+	{ id = "as_apprentice", name = "Apprentice", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/aesir", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager", barks = "astorre",
+		look = { size = { 0.95, 0.94, 0.94, 0.99 }, face = "Bright", skin = 6, brow = 2, hair = "Tousled", hairDye = 3 } },
+	{ id = "as_neighbour", name = "Householder", role = "Astorre", place = "astorre.square", needs = "astorre.square", rest = "astorre/stall_cheese", city = "Astorre City", offset = { 0, 0, 0 }, outfit = "villager_b", barks = "astorre",
+		look = { face = "Weary", skin = 3, brow = 5, hair = "Balding", hairDye = 11, beard = "Chops", beardDye = 11 } },
 	{ id = "ve_guard", name = "House guard", role = "Vessina Sangrata", place = "vessina.wine_gate", offset = { 6, 0, 0 }, outfit = "vessina_guard", race = "Vampire", barks = "vessina" },
 	{ id = "ve_servant", name = "Servant", role = "Vessina Sangrata", place = "vessina.wine_gate", offset = { -6, 0, 2 }, outfit = "vessina_servant", barks = "vessina", look = { wears = { "DuskVeil" } } },
 	{ id = "lu_guard", name = "Paladin of the Wall", role = "Lumengard", place = "lumengard.gate", offset = { 6, 0, 0 }, outfit = "wall_guard", barks = "lumengard", look = { wears = { "WallGuard" } } },
@@ -3939,7 +3975,7 @@ local scenery: { { id: string, goneWhen: { [string]: any } } } = {
 
 return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }
 ]=] },
-	{ where = "server", name = "NpcService", known = { 459179261, 467487847 }, awake = [=[
+	{ where = "server", name = "NpcService", known = { 209517093, 459179261, 467487847 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -4360,15 +4396,20 @@ local function personLook(id: string, worldLook: any): (any, any)
 end
 
 -- Draws a townsperson's own shirt and trousers (NpcOutfits.drawn) in place of the outfit's, as far as the pictures are uploaded.
-local function drawOwn(rig: Model, id: string)
-	local own = reg.drawn[id]
-	if not own then
-		return
-	end
+-- Without trousers of their own, ordinary people get plain cloth (NpcOutfits.plain) instead of the quilted hose of the outfit.
+local function drawOwn(rig: Model, id: string, outfitId: string)
+	local own = reg.drawn[id] or {}
 	local sheets = ReplicatedStorage:FindFirstChild("OutfitSheets") -- [sheet name] = asset id
 	local ids = if sheets and sheets:IsA("ModuleScript") then require(sheets) :: any else {}
-	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", own.shirt, own.shirtDye }, { "Pants", "PantsTemplate", own.legs, own.legsDye } }) do
-		local sheet = BodyCloth.CFG.Sheets[layer[3]] or ids[layer[3]]
+	local function sheetOf(name: string?): number?
+		return if name then BodyCloth.CFG.Sheets[name] or ids[name] else nil
+	end
+	local lower = own
+	if reg.plain.outfits and reg.plain.outfits[outfitId] and not sheetOf(own.legs) then
+		lower = reg.plain.legs[hashOf(id .. ":legs") % #reg.plain.legs + 1]
+	end
+	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", own.shirt, own.shirtDye }, { "Pants", "PantsTemplate", lower.legs, lower.legsDye } }) do
+		local sheet = sheetOf(layer[3])
 		local cloth = rig:FindFirstChildOfClass(layer[1]) :: any
 		if cloth and sheet and sheet ~= 0 then
 			cloth[layer[2]] = BodyCloth.CFG.AssetPrefix .. sheet
@@ -4477,7 +4518,7 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 	if shirt and person.shirt then
 		shirt.Color3 = person.shirt
 	end
-	drawOwn(rig, id)
+	drawOwn(rig, id, outfitId)
 	hangGear(rig, id)
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return rig
@@ -6126,7 +6167,7 @@ C.WalkIn = {
 
 return C
 ]=] },
-	{ where = "ambient", name = "Barks", known = { 1153380278, 2018357344 }, awake = [=[
+	{ where = "ambient", name = "Barks", known = { 1153380278, 1915368868, 2018357344 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -6321,14 +6362,17 @@ local places: { [string]: { Bark } } = {
 		{ text = "The coins stay. People gave them to the road. I keep them bright.", by = { "as_washer" }, canon = "new", src = "Astorre's square (the washer; the coins are offerings, IX the Golden Road)" },
 		{ text = "There. Now they know the hour up on the terraces, too.", by = { "as_bellringer" }, canon = "new", src = "Astorre's square (the bell-ringer of the waystation)" },
 		{ text = "Feel the edge. Go on. Cheap cloth goes soft there first.", by = { "as_clothseller" }, canon = "new", src = "Astorre's square (the cloth seller)" },
+		{ text = "Mind your toes! It rolls where it likes on these stones.", by = { "as_porter" }, canon = "new", src = "Astorre's square (the porter's barrels)" },
+		{ text = "Water, iron, water again. One day I hold the hammer.", by = { "as_apprentice" }, canon = "new", src = "Astorre's square (the armour fitter's apprentice)" },
+		{ text = "Still warm. The end piece goes to whoever asks nicely.", by = { "as_baker" }, canon = "new", src = "Astorre's square (the bread stall)" },
 		{ text = "I turn the glass and I shut the gates. In between I look stern.", by = { "as_warden" }, canon = "new", src = "Astorre's square (the warden: the square's gates, never doors below)" },
-		{ text = "Welcome home, kin of the Colum!", when = { people = { "Dwarf" } }, never = { "haggler", "as_aesir", "as_student", "as_washer", "as_clothseller", "as_market", "as_buyer", "as_weigher", "as_bellringer", "as_liftman" }, canon = "derived", src = "Owner's ruling: kin welcome kin" },
+		{ text = "Welcome home, kin of the Colum!", when = { people = { "Dwarf" } }, never = { "haggler", "as_aesir", "as_student", "as_washer", "as_clothseller", "as_market", "as_buyer", "as_weigher", "as_bellringer", "as_liftman", "as_baker", "as_porter", "as_apprentice", "as_neighbour" }, canon = "derived", src = "Owner's ruling: kin welcome kin" },
 	},
 }
 
 return { rules = rules, places = places }
 ]=] },
-	{ where = "story", name = "NpcOutfits", known = { 1272775172, 1931766191 }, awake = [=[
+	{ where = "story", name = "NpcOutfits", known = { 1272775172, 1403079906, 1931766191 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -6338,7 +6382,8 @@ return { rules = rules, places = places }
 -- drawn underarmour (BodyCloth), the armour meshes (ItemModels) and the cloth drapes (ClothWear) all apply.
 -- Public API: returns { outfits = { [outfitId] = { [slotId] = itemId } }, notes = { [outfitId] = string },
 --   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part, skirt? } } },
---   drawn = { [extra id] = { shirt, shirtDye?, legs, legsDye? } }, people = { [spawn or foe id] = { face, shirt?, parts? } } }.
+--   drawn = { [extra id] = { shirt, shirtDye?, legs, legsDye? } }, people = { [spawn or foe id] = { face, shirt?, parts? } },
+--   plain = { outfits = { [outfitId] = true }, legs = { { legs, legsDye? } } } }.
 --
 -- Owner's rule (Dec 17): every NPC wears underarmour, or real armour where it suits them. Townsfolk get drawn
 -- underarmour and legwear only (no triangles); named fighters and officials wear full sets. Slots: Helmet, Chest,
@@ -6612,13 +6657,18 @@ local gear: { [string]: { Piece } } = {
 	as_market = { { model = "NpcMarketScarf", part = "Head" }, { model = "NpcMarketSkirt", part = "LowerTorso", skirt = true } },
 	-- terrace vest and belt
 	as_terrace = worn({ { model = "NpcTerrace", part = "UpperTorso" }, { model = "NpcTerraceBelt", part = "LowerTorso" } }, shoes),
+	-- a skirt with a floury apron
+	as_baker = worn({ { model = "NpcAuBakerSkirt", part = "LowerTorso", skirt = true } }, thrones, shoes),
+	as_porter = worn({ { model = "NpcTerraceBelt", part = "LowerTorso" } }, thrones, shoes),
+	as_apprentice = worn(thrones, shoes),
+	as_neighbour = worn(thrones, shoes),
 	-- scarf and satchel
 	as_student = worn({ { model = "NpcStudent", part = "UpperTorso" }, { model = "NpcStudentBelt", part = "LowerTorso" } }, shoes),
 }
 
 -- What a townsperson has drawn on the body (a Shirt and a Pants sheet, the names of BodyCloth and OutfitSheets) instead of
 -- the outfit's own; dye = the colour it is multiplied with. A sheet that is not uploaded leaves the outfit's drawing.
-export type Drawn = { shirt: string, shirtDye: Color3?, legs: string, legsDye: Color3? }
+export type Drawn = { shirt: string?, shirtDye: Color3?, legs: string?, legsDye: Color3? }
 
 local drawn: { [string]: Drawn } = {
 	bay_elder = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("a89a84"), legs = "LowwardLegs" },
@@ -6630,11 +6680,11 @@ local drawn: { [string]: Drawn } = {
 	bay_child_1 = { shirt = "LowwardShirt", legs = "HandmeLegs", legsDye = Color3.fromHex("c8bca8") },
 	bay_child_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b8664a"), legs = "HandmeLegs" },
 	ti_sawyer_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a9a78"), legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5238") },
-	ti_sawyer_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("4e5a48") },
+	ti_sawyer_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "ClothTrousers", legsDye = Color3.fromHex("4e5a48") },
 	ti_barker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("7f95a0"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5a4634") },
 	ti_roller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("d8c8a0"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5e4a38") },
 	ti_raftsman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a9c8d8"), legs = "StiltLegs" },
-	ti_cook = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a8607a"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
+	ti_cook = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a8607a"), legs = "ClothTrousers", legsDye = Color3.fromHex("5a5246") },
 	ti_forewoman = { shirt = "WalkerShirt", legs = "WalkerLegs" },
 	au_bookmaker = { shirt = "SundayShirt", legs = "SundayLegs" },
 	au_baker = { shirt = "BakerShirt", legs = "BakerLegs" },
@@ -6647,11 +6697,15 @@ local drawn: { [string]: Drawn } = {
 	au_watch_2 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
 	as_weigher = { shirt = "CopperroofShirt", legs = "CopperroofLegs" },
 	as_fitter = { shirt = "DeephallShirt", legs = "DeephallLegs" },
-	as_liftman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e2d6b8"), legs = "PaddedHose", legsDye = Color3.fromHex("4a5662") },
+	as_liftman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e2d6b8"), legs = "ClothTrousers", legsDye = Color3.fromHex("4a5662") },
 	as_washer = { shirt = "BakerShirt", legs = "MuleteerLegs" },
 	as_bellringer = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6248"), legs = "ViaticBreeches" },
-	as_clothseller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("ead9bc"), legs = "PaddedHose", legsDye = Color3.fromHex("4a3e58") },
+	as_clothseller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("ead9bc"), legs = "ClothTrousers", legsDye = Color3.fromHex("4a3e58") },
 	as_warden = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("a8b0b8"), legs = "LeatherBreeches", legsDye = Color3.fromHex("4e4640") },
+	as_baker = { shirt = "LinenShirt", shirtDye = Color3.fromHex("e6d3ae"), legs = "ClothTrousers", legsDye = Color3.fromHex("7a6248") },
+	as_porter = { shirt = "LinenShirt", shirtDye = Color3.fromHex("a97b52"), legs = "BelethLegwraps" },
+	as_apprentice = { shirt = "LinenShirt", shirtDye = Color3.fromHex("9fb0b8"), legs = "ClothTrousers", legsDye = Color3.fromHex("5c6874") },
+	as_neighbour = { shirt = "WoolTunic", shirtDye = Color3.fromHex("8f7f9a"), legs = "ClothTrousers", legsDye = Color3.fromHex("a08c6a") },
 	as_market = { shirt = "BlouseShirt", legs = "BlouseLegs" },
 	as_terrace = { shirt = "DeephallShirt", legs = "DeephallLegs" },
 	as_student = { shirt = "StudentShirt", legs = "StudentLegs" },
@@ -6719,7 +6773,23 @@ local people: { [string]: Person } = {
 	luprecal = { face = "Eclipse", skin = 1, brow = 5, hair = "LongStraight", hairDye = 11, tone = Color3.fromRGB(180, 194, 178) },
 }
 
-return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn }
+-- Trousers of ordinary people. The outfit brings the quilted hose, whose stitched squares made half the world look dressed by one tailor:
+-- everybody in one of these outfits without trousers of their own gets plain cloth instead, always the same for the same person.
+local plain = {
+	outfits = { villager = true, villager_c = true, child = true, shrine = true, sister = true, scholar = true, tavern = true, innkeeper = true, kairos_clerk = true, asthopholean = true },
+	legs = {
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7a6248") }, -- walnut
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("5c6874") }, -- slate
+		{ legs = "BelethLegwraps" }, -- brown wool
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("a08c6a") }, -- oat
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("66704e") }, -- moss
+		{ legs = "ViaticBreeches", legsDye = Color3.fromHex("e8dcc8") }, -- ochre
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7c5650") }, -- faded madder
+		{ legs = "AshLegBindings" }, -- grey, bound
+	},
+}
+
+return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn, plain = plain }
 ]=] },
 	{ where = "story", name = "LoreCore", known = { 276984524, 810672746 }, awake = [=[
 ]=], asleep = [=[
@@ -7352,7 +7422,7 @@ end
 
 return M
 ]=] },
-	{ where = "story", name = "LoreRegistry", known = { 284504501, 1355388678 }, awake = [=[
+	{ where = "story", name = "LoreRegistry", known = { 284504501, 791351183, 1355388678 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -7382,6 +7452,7 @@ export type Registry = {
 	gear: { [string]: { { model: string, part: string, skirt: boolean? } } },
 	people: { [string]: any }, -- NpcOutfits.Person
 	drawn: { [string]: any }, -- NpcOutfits.Drawn
+	plain: any, -- NpcOutfits: plain trousers for ordinary outfits
 	greetings: { [string]: any },
 	marked: { [string]: boolean },
 	scenes: { any },
@@ -7412,7 +7483,7 @@ function M.build(data: any): Registry
 		quests = {}, questOrder = {}, order = {}, npcs = {},
 		spawns = {}, spawnOrder = {}, extras = data.world.extras or {}, scenery = data.world.scenery or {},
 		objects = {}, objectOrder = {}, places = data.world.places or {},
-		outfits = data.outfits.outfits or {}, gear = data.outfits.gear or {}, people = data.outfits.people or {}, drawn = data.outfits.drawn or {},
+		outfits = data.outfits.outfits or {}, gear = data.outfits.gear or {}, people = data.outfits.people or {}, drawn = data.outfits.drawn or {}, plain = data.outfits.plain or {},
 		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
 		marked = {}, -- place ids the map marks itself; NpcService fills it
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
@@ -7876,7 +7947,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeCraftTwo", known = { 1509983310 }, fresh = true, awake = [=[
+	{ where = "shared", name = "LifeCraftTwo", known = { 1509983310, 1631090054 }, fresh = true, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -8479,7 +8550,7 @@ return {
 	} },
 }
 ]=] },
-	{ where = "shared", name = "LifeCraft", known = { 1412083342 }, fresh = true, awake = [=[
+	{ where = "shared", name = "LifeCraft", known = { 1102089949, 1412083342 }, fresh = true, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[

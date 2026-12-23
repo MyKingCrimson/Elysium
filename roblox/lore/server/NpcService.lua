@@ -415,15 +415,20 @@ local function personLook(id: string, worldLook: any): (any, any)
 end
 
 -- Draws a townsperson's own shirt and trousers (NpcOutfits.drawn) in place of the outfit's, as far as the pictures are uploaded.
-local function drawOwn(rig: Model, id: string)
-	local own = reg.drawn[id]
-	if not own then
-		return
-	end
+-- Without trousers of their own, ordinary people get plain cloth (NpcOutfits.plain) instead of the quilted hose of the outfit.
+local function drawOwn(rig: Model, id: string, outfitId: string)
+	local own = reg.drawn[id] or {}
 	local sheets = ReplicatedStorage:FindFirstChild("OutfitSheets") -- [sheet name] = asset id
 	local ids = if sheets and sheets:IsA("ModuleScript") then require(sheets) :: any else {}
-	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", own.shirt, own.shirtDye }, { "Pants", "PantsTemplate", own.legs, own.legsDye } }) do
-		local sheet = BodyCloth.CFG.Sheets[layer[3]] or ids[layer[3]]
+	local function sheetOf(name: string?): number?
+		return if name then BodyCloth.CFG.Sheets[name] or ids[name] else nil
+	end
+	local lower = own
+	if reg.plain.outfits and reg.plain.outfits[outfitId] and not sheetOf(own.legs) then
+		lower = reg.plain.legs[hashOf(id .. ":legs") % #reg.plain.legs + 1]
+	end
+	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", own.shirt, own.shirtDye }, { "Pants", "PantsTemplate", lower.legs, lower.legsDye } }) do
+		local sheet = sheetOf(layer[3])
 		local cloth = rig:FindFirstChildOfClass(layer[1]) :: any
 		if cloth and sheet and sheet ~= 0 then
 			cloth[layer[2]] = BodyCloth.CFG.AssetPrefix .. sheet
@@ -532,7 +537,7 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 	if shirt and person.shirt then
 		shirt.Color3 = person.shirt
 	end
-	drawOwn(rig, id)
+	drawOwn(rig, id, outfitId)
 	hangGear(rig, id)
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return rig

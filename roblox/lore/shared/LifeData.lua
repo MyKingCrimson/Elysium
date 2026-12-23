@@ -368,6 +368,34 @@ local towns: { [string]: Town } = {
 				{ 11, "fire", "guard_square", "ward_staff" }, { 12.4, "warden_post", "turn_glass", "ward_staff" }, { 14, "lane_square", "guard_square", "ward_staff" },
 				{ 15.4, "warden_post", "turn_glass", "ward_staff" }, { 17, "fire", "guard_square", "ward_staff" }, { 18.4, "warden_post", "turn_glass", "ward_staff" }, { 21.4, "door_8", "home", "ward_staff" },
 			} },
+			-- who passes through: stalls with somebody behind them, and errands that cross the square instead of ending at its edge
+			as_baker = { speed = 4.2, side = 1, cover = "door_10", day = { -- the round loaf the buyer comes for at eight
+				{ 5.2, "keeper_bread", "trade", "tray" }, { 10.6, "trophies", "offer", "tray" }, { 11.2, "keeper_bread", "trade", "tray" }, { 16.2, "door_10", "home", "tray" },
+			} },
+			as_market = { speed = 4.2, side = 1, cover = "door_7", day = {
+				{ 6.2, "keeper_fruit", "trade", "basket" }, { 12, "tree_seat_1", "stand" }, { 13, "keeper_fruit", "trade" }, { 17.8, "door_7", "home", "basket" },
+			} },
+			as_porter = { speed = 4.4, side = 1, cover = "door_4", day = { -- barrels from the wagon to the inn's tables, back with empty hands
+				{ 6.6, "carry_from", "fold" }, { 7.8, "fire", "fold", "barrel" }, { 8.8, "carry_from", "fold" }, { 10, "carry_to", "fold", "barrel" }, { 11.6, "table_8", "drink" },
+				{ 13.2, "carry_from", "fold" }, { 14.4, "fire", "fold", "barrel" }, { 15.4, "carry_from", "fold" }, { 16.4, "carry_to", "fold", "barrel" }, { 18.6, "table_7", "sit_talk" },
+				{ 21.6, "door_4", "home" },
+			} },
+			as_apprentice = { speed = 4.6, side = 1, cover = "door_5", day = { -- the fitter's: water for the forge, a word at the tool stall, lunch across from her
+				{ 6.9, "trough", "stand", "pail" }, { 7.6, "aesir", "fold", "pail" }, { 9, "stall_tools", "trade" }, { 10.2, "iron", "fold" }, { 11.4, "table_1", "sit" },
+				{ 11.75, "trough", "stand", "pail" }, { 12.6, "aesir", "fold", "pail" }, { 14.8, "stall_lamps", "trade" }, { 16.8, "stall_bread", "trade" }, { 18, "table_4", "sit_talk" }, { 19, "door_5", "home" },
+			} },
+			as_terrace = { speed = 4, side = 1, cover = "door_1", day = { -- down from the terraces with the basket
+				{ 8.6, "stall_fruit", "trade", "basket" }, { 9.8, "stall_cheese", "trade", "basket" }, { 11, "scales_owner", "fold", "basket" }, { 12.4, "door_1", "home", "basket" },
+				{ 15, "stall_tools", "trade" }, { 16.2, "table_2", "drink" }, { 17.3, "door_1", "home" },
+			} },
+			as_neighbour = { speed = 3.8, side = 1, cover = "door_3", day = {
+				{ 7.4, "stall_cheese", "trade", "basket" }, { 8.6, "tree_seat_1", "stand", "basket" }, { 10.2, "stall_bread", "trade", "basket" }, { 11.4, "door_3", "home", "basket" },
+				{ 14.2, "stall_fruit", "trade", "basket" }, { 15.4, "lane_street", "stand", "basket" }, { 17, "door_3", "home", "basket" },
+			} },
+			as_student = { speed = 4.6, side = 1, cover = "door_6", day = {
+				{ 7.8, "stall_lamps", "read" }, { 10.6, "tree_seat_1", "read" }, { 11.7, "stall_cheese", "trade" }, { 12.6, "table_6", "sit" }, { 14.2, "tree_seat_1", "read" }, { 16.6, "trophies", "read" },
+				{ 18.4, "stall_lamps", "read" }, { 20.4, "door_6", "home" },
+			} },
 		},
 	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
@@ -437,7 +465,7 @@ local standing: { [string]: { { any } } } = {
 	ws_priest = PRIEST, ws_paladin = GUARD, gp_pilgrim = ROADHAND,
 	rosamund = SWEEPER, br_maltster = { { 0, "stand" }, { 6, "rake" }, { 11.5, "stand" }, { 13, "rake" }, { 17.5, "stand" } },
 	stallkeeper = TRADER, au_clerk = SCHOLAR, au_watch = GUARD,
-	as_market = TRADER, as_student = SCHOLAR, as_terrace = SWEEPER, orrin = SCHOLAR,
+	orrin = SCHOLAR,
 	ve_guard = GUARD, ve_servant = SWEEPER,
 	lu_guard = GUARD, lu_guard_2 = { { 0, "fold" }, { 6, "stand" }, { 10, "fold" }, { 13, "stand" }, { 18, "fold" } }, lu_cleric = PRIEST, pell = PRIEST,
 	hesper = SCHOLAR,

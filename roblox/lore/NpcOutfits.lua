@@ -4,7 +4,8 @@
 -- drawn underarmour (BodyCloth), the armour meshes (ItemModels) and the cloth drapes (ClothWear) all apply.
 -- Public API: returns { outfits = { [outfitId] = { [slotId] = itemId } }, notes = { [outfitId] = string },
 --   gear = { [spawn or foe id] = { { model = ItemModels name, part = rig part, skirt? } } },
---   drawn = { [extra id] = { shirt, shirtDye?, legs, legsDye? } }, people = { [spawn or foe id] = { face, shirt?, parts? } } }.
+--   drawn = { [extra id] = { shirt, shirtDye?, legs, legsDye? } }, people = { [spawn or foe id] = { face, shirt?, parts? } },
+--   plain = { outfits = { [outfitId] = true }, legs = { { legs, legsDye? } } } }.
 --
 -- Owner's rule (Dec 17): every NPC wears underarmour, or real armour where it suits them. Townsfolk get drawn
 -- underarmour and legwear only (no triangles); named fighters and officials wear full sets. Slots: Helmet, Chest,
@@ -278,13 +279,18 @@ local gear: { [string]: { Piece } } = {
 	as_market = { { model = "NpcMarketScarf", part = "Head" }, { model = "NpcMarketSkirt", part = "LowerTorso", skirt = true } },
 	-- terrace vest and belt
 	as_terrace = worn({ { model = "NpcTerrace", part = "UpperTorso" }, { model = "NpcTerraceBelt", part = "LowerTorso" } }, shoes),
+	-- a skirt with a floury apron
+	as_baker = worn({ { model = "NpcAuBakerSkirt", part = "LowerTorso", skirt = true } }, thrones, shoes),
+	as_porter = worn({ { model = "NpcTerraceBelt", part = "LowerTorso" } }, thrones, shoes),
+	as_apprentice = worn(thrones, shoes),
+	as_neighbour = worn(thrones, shoes),
 	-- scarf and satchel
 	as_student = worn({ { model = "NpcStudent", part = "UpperTorso" }, { model = "NpcStudentBelt", part = "LowerTorso" } }, shoes),
 }
 
 -- What a townsperson has drawn on the body (a Shirt and a Pants sheet, the names of BodyCloth and OutfitSheets) instead of
 -- the outfit's own; dye = the colour it is multiplied with. A sheet that is not uploaded leaves the outfit's drawing.
-export type Drawn = { shirt: string, shirtDye: Color3?, legs: string, legsDye: Color3? }
+export type Drawn = { shirt: string?, shirtDye: Color3?, legs: string?, legsDye: Color3? }
 
 local drawn: { [string]: Drawn } = {
 	bay_elder = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("a89a84"), legs = "LowwardLegs" },
@@ -296,11 +302,11 @@ local drawn: { [string]: Drawn } = {
 	bay_child_1 = { shirt = "LowwardShirt", legs = "HandmeLegs", legsDye = Color3.fromHex("c8bca8") },
 	bay_child_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b8664a"), legs = "HandmeLegs" },
 	ti_sawyer_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a9a78"), legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5238") },
-	ti_sawyer_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("4e5a48") },
+	ti_sawyer_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "ClothTrousers", legsDye = Color3.fromHex("4e5a48") },
 	ti_barker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("7f95a0"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5a4634") },
 	ti_roller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("d8c8a0"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5e4a38") },
 	ti_raftsman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a9c8d8"), legs = "StiltLegs" },
-	ti_cook = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a8607a"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
+	ti_cook = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a8607a"), legs = "ClothTrousers", legsDye = Color3.fromHex("5a5246") },
 	ti_forewoman = { shirt = "WalkerShirt", legs = "WalkerLegs" },
 	au_bookmaker = { shirt = "SundayShirt", legs = "SundayLegs" },
 	au_baker = { shirt = "BakerShirt", legs = "BakerLegs" },
@@ -313,11 +319,15 @@ local drawn: { [string]: Drawn } = {
 	au_watch_2 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
 	as_weigher = { shirt = "CopperroofShirt", legs = "CopperroofLegs" },
 	as_fitter = { shirt = "DeephallShirt", legs = "DeephallLegs" },
-	as_liftman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e2d6b8"), legs = "PaddedHose", legsDye = Color3.fromHex("4a5662") },
+	as_liftman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e2d6b8"), legs = "ClothTrousers", legsDye = Color3.fromHex("4a5662") },
 	as_washer = { shirt = "BakerShirt", legs = "MuleteerLegs" },
 	as_bellringer = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6248"), legs = "ViaticBreeches" },
-	as_clothseller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("ead9bc"), legs = "PaddedHose", legsDye = Color3.fromHex("4a3e58") },
+	as_clothseller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("ead9bc"), legs = "ClothTrousers", legsDye = Color3.fromHex("4a3e58") },
 	as_warden = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("a8b0b8"), legs = "LeatherBreeches", legsDye = Color3.fromHex("4e4640") },
+	as_baker = { shirt = "LinenShirt", shirtDye = Color3.fromHex("e6d3ae"), legs = "ClothTrousers", legsDye = Color3.fromHex("7a6248") },
+	as_porter = { shirt = "LinenShirt", shirtDye = Color3.fromHex("a97b52"), legs = "BelethLegwraps" },
+	as_apprentice = { shirt = "LinenShirt", shirtDye = Color3.fromHex("9fb0b8"), legs = "ClothTrousers", legsDye = Color3.fromHex("5c6874") },
+	as_neighbour = { shirt = "WoolTunic", shirtDye = Color3.fromHex("8f7f9a"), legs = "ClothTrousers", legsDye = Color3.fromHex("a08c6a") },
 	as_market = { shirt = "BlouseShirt", legs = "BlouseLegs" },
 	as_terrace = { shirt = "DeephallShirt", legs = "DeephallLegs" },
 	as_student = { shirt = "StudentShirt", legs = "StudentLegs" },
@@ -385,4 +395,20 @@ local people: { [string]: Person } = {
 	luprecal = { face = "Eclipse", skin = 1, brow = 5, hair = "LongStraight", hairDye = 11, tone = Color3.fromRGB(180, 194, 178) },
 }
 
-return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn }
+-- Trousers of ordinary people. The outfit brings the quilted hose, whose stitched squares made half the world look dressed by one tailor:
+-- everybody in one of these outfits without trousers of their own gets plain cloth instead, always the same for the same person.
+local plain = {
+	outfits = { villager = true, villager_c = true, child = true, shrine = true, sister = true, scholar = true, tavern = true, innkeeper = true, kairos_clerk = true, asthopholean = true },
+	legs = {
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7a6248") }, -- walnut
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("5c6874") }, -- slate
+		{ legs = "BelethLegwraps" }, -- brown wool
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("a08c6a") }, -- oat
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("66704e") }, -- moss
+		{ legs = "ViaticBreeches", legsDye = Color3.fromHex("e8dcc8") }, -- ochre
+		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7c5650") }, -- faded madder
+		{ legs = "AshLegBindings" }, -- grey, bound
+	},
+}
+
+return { outfits = outfits, notes = notes, gear = gear, people = people, drawn = drawn, plain = plain }

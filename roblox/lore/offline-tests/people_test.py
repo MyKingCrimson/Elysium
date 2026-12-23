@@ -18,7 +18,7 @@ FILE, REPORT, TOWN, MARKER, AWAKE, RESTING = {  # AWAKE, RESTING = how many of t
     "bay": ("install_fishing_bay.lua", "FishingBayReport", "fishing_bay", "fishing_bay.beach", 8, 8),
     "auramvale": ("install_auramvale_people.lua", "AuramvalePeopleReport", "auramvale", "auramvale.coin_road", 9, 9),
     "timber": ("install_town_people.lua", "TownPeopleReport", "timber_river", "timber_river.camp", 7, 7),
-    "astorre": ("install_town_people.lua", "TownPeopleReport", "astorre", "astorre.square", 9, 9),
+    "astorre": ("install_town_people.lua", "TownPeopleReport", "astorre", "astorre.square", 16, 16),
 }[TURN]
 FROZEN = {"harbour": "b0dfc04", "bay": "7f250ac", "auramvale": "3b07b36"}  # as they were handed over
 BAY_MAPS = "62dc0ad"  # LifeMaps of the bay: newer lanes
@@ -134,6 +134,9 @@ texts = [text, stand]
 order = ["install_harbour_people.lua", "install_fishing_bay.lua", "install_auramvale_people.lua"]
 if TURN in ("bay", "auramvale"):  # the way it will most likely go: the earlier ones first
     texts.append(before + "".join(run((ROOT / "install" / n).read_text()) for n in order[:order.index(FILE)]) + check + run(new) + 'reported("LifeShow written") reported("daily life is off") same(true) print("AFTER THE EARLIER ONES OK")')
+if LATE:  # over what the same add-on brought on Dec 23, 22:38
+    first = subprocess.run(["git", "show", f"473d156:roblox/install/{FILE}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
+    texts.append(before + run(first) + check + run(new) + 'reported("LifeData written") reported("LifeCraftThree written") reported("daily life is on") same(false) print("OVER THE FIRST TOWNS OK")')
 bad = 0
 for one in texts:
     with tempfile.NamedTemporaryFile("w", suffix=".luau", delete=False) as f:
