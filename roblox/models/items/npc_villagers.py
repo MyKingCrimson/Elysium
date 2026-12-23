@@ -1424,6 +1424,11 @@ def _slice(name: str, at, r: float, thick: float = 0.07, turn=(0, 0, 0)) -> list
     return _moved([face, rim], at, turn)
 
 
+def _waist(family: str, top: float = 0.17) -> object:
+    """The shirt inside the belt: whoever bends or turns at the waist shows cloth there and no hollow."""
+    return S.skin("Waist", "Cloth", lambda u, v: (-1.03 * u * np.sin(2 * np.pi * v), -0.56 * u * np.cos(2 * np.pi * v), top + 0.07 * (1 - u * u)), (0, 0.5, 1), np.linspace(0, 1, 13), 0.0, None, [family], lambda u, v: np.zeros(np.shape(u), int), fine=(24, 60))
+
+
 def timber_neck():
     """The red neckcloth with its spots, and the slice of wood on a cord. Everybody in the crew."""
     neck = lambda u: (0.67 * np.sin(2 * np.pi * u), 0.06 - 0.62 * np.cos(2 * np.pi * u), 0.9 - 0.14 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
@@ -1497,7 +1502,7 @@ def sawyer_belt():
     wedges = [_moved(S.bar(f"Wedge{i}", "Timber", [(0, 0, 0.24), (0, 0, 0.2), (0, 0, -0.42)], [(0.09, 0.075), (0.1, 0.085), (0.075, 0.012)], side=(1, 0, 0), square=8, fine_family=("Cloth#D9AE6E~s0.8", "Cloth#C99A58~s0.8")[i % 2]), (-0.44 - 0.23 * i, -0.72 + 0.03 * i, 0.12), (0, 6 - 6 * i, 0)) for i in range(3)]
     maul = [_rod("MaulHandle", (0.66, -0.76, 0.22), (0.68, -0.78, -0.74), 0.048, "Cloth#C2915A~s0.8"), S.turned("MaulHead", "Timber", [(0, 0.2), (0.14, 0.2), (0.16, 0), (0.14, -0.2), (0, -0.2)], 10, at=(0.66, -0.77, 0.36), rot=(0, 90, 0), fine_family="Cloth#8A5E34~s0.8")]
     rag = S.bar("Rag", "Cloth", [(0.96, -0.36, 0.14), (1.04, -0.4, -0.2), (1.06, -0.4, -0.6)], [(0.09, 0.04), (0.17, 0.05), (0.19, 0.03)], side=(0.3, 0.95, 0), square=3, fine_family=LINEN)
-    return _on("LowerTorso", [_belt("Belt", 0.1, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.13, 0.64), _buckle(0, 0.1, y=-0.685), wedges, maul, rag])
+    return _on("LowerTorso", [_waist("Cloth#8A5A36~s0.8"), _belt("Belt", 0.1, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.13, 0.64), _buckle(0, 0.1, y=-0.685), wedges, maul, rag])
 
 
 def sawyer_belt_two():
@@ -1507,7 +1512,7 @@ def sawyer_belt_two():
     horn = [S.bar("OilHorn", "Bone", [(0.52, -0.76, 0.06), (0.56, -0.8, -0.2), (0.7, -0.79, -0.44), (0.88, -0.74, -0.54)], [(0.13, 0.12), (0.11, 0.1), (0.075, 0.07), (0.03, 0.03)], side=(1, 0, 0), segs=8, fine_family="Bone#E2CF9E~r0.7", smooth=2),
             S.turned("HornCap", "Bone", [(0, 0.05), (0.15, 0.04), (0.155, -0.05), (0, -0.05)], 9, at=(0.52, -0.755, 0.1), fine_family="Cloth#8A5E34~s0.8"), _rod("HornCord", (0.52, -0.73, 0.2), (0.52, -0.75, 0.08), 0.025, HIDE_RIM, "Cloth", 5)]
     rag = S.bar("Rag", "Cloth", [(0.96, -0.36, 0.14), (1.04, -0.4, -0.2), (1.06, -0.4, -0.6)], [(0.09, 0.04), (0.17, 0.05), (0.19, 0.03)], side=(0.3, 0.95, 0), square=3, fine_family=LINEN)
-    return _on("LowerTorso", [_belt("Belt", 0.1, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.13, 0.64), _buckle(0, 0.1, y=-0.685), stone, horn, rag])
+    return _on("LowerTorso", [_waist("Cloth#5E3C28~s0.8"), _belt("Belt", 0.1, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.13, 0.64), _buckle(0, 0.1, y=-0.685), stone, horn, rag])
 
 
 def _curl(name: str, at, size: float, turn, family: str = "Cloth#D8A45E~s0.8") -> list:
@@ -1532,7 +1537,7 @@ def barker_apron():
     apron = S.skin("Apron", "Leather", _drop(0.12, 2.05, lambda u: 0.94 + 0.08 * u, folds=0.02), (0, 0.35, 1), np.linspace(0, 1, 9), 0.05, lambda u, v: 0.012 * (edge(u, v) < 0.05) - 0.014 * slit(u, v) + 0.012 * resin(u, v), [HIDE, HIDE_RIM, RESIN],
                    lambda u, v: np.where((edge(u, v) < 0.05) | slit(u, v), 1, np.where(resin(u, v), 2, 0)), fine=(260, 240))
     curls = [_curl(f"Curl{i}", at, r, turn, fam) for i, (at, r, turn, fam) in enumerate((((-0.62, -0.8, 0.12), 0.15, (0, 0, 15), "Cloth#D8A45E~s0.8"), ((0.55, -0.8, -0.02), 0.13, (0, 30, -10), "Cloth#B9834A~s0.8"), ((-0.3, -0.84, -0.7), 0.11, (0, 50, 0), "Cloth#E2B878~s0.8")))]
-    return _on("LowerTorso", [apron, _belt("Belt", 0.12, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.11, 0.68), curls])
+    return _on("LowerTorso", [_waist("Cloth#7F95A0~s0.8"), apron, _belt("Belt", 0.12, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.11, 0.68), curls])
 
 
 def barker():
@@ -1561,7 +1566,7 @@ def roller_belt():
     coil = [S.loop(f"Coil{i}", "Cloth", lambda u, i=i: (1.12 + 0.07 * (i % 2), 0.02 + (0.32 + 0.03 * i) * np.sin(2 * np.pi * u), -0.36 + (0.4 + 0.03 * i) * np.cos(2 * np.pi * u)), (0.05, 0.05), 14, 5, relief=lambda u, v: 0.012 * np.sin(2 * np.pi * (2 * v + 30 * u)), families=[TWINE]) for i in range(3)]
     tie = _rod("CoilTie", (1.02, 0.02, 0.12), (1.22, 0.02, -0.06), 0.045, TARRED, "Cloth", 6)
     dogs = [S.bar(f"Dog{i}", "Iron", [(-0.4 - 0.05 * i, -0.76 - 0.05 * i, -0.24), (-0.4 - 0.05 * i, -0.76 - 0.05 * i, 0.06 - 0.12 * i), (-0.86 - 0.05 * i, -0.72 - 0.05 * i, 0.06 - 0.12 * i), (-0.86 - 0.05 * i, -0.72 - 0.05 * i, -0.24)], [(0.012, 0.012), (0.045, 0.045), (0.045, 0.045), (0.012, 0.012)], side=(0, 1, 0), segs=4, square=4, fine_family=CAMP_IRON) for i in range(2)]
-    return _on("LowerTorso", [_belt("Belt", 0.1, "Leather#7A4E30~s3~h0.6", "Leather#3E281C~s4~h0.5", 0.2, 0.64), _buckle(0, 0.1, CAMP_IRON, -0.685), coil, tie, dogs])
+    return _on("LowerTorso", [_waist("Cloth#CFC09A~s0.8"), _belt("Belt", 0.1, "Leather#7A4E30~s3~h0.6", "Leather#3E281C~s4~h0.5", 0.2, 0.64), _buckle(0, 0.1, CAMP_IRON, -0.685), coil, tie, dogs])
 
 
 def calks():
@@ -1602,7 +1607,7 @@ def rafter_belt():
     sash = S.loop("Sash", "Cloth", lambda u: (*_hug(u, 1.06, 0.6, 0.57), 0.08 + 0 * u), (0.17, 0.035), 24, 4, side=(0, 0, 1), square=4, families=["Cloth#2F7A74~s1.5", "Cloth#1E524E~s1.5"], relief=lambda u, v: 0.014 * np.sin(2 * np.pi * 7 * v), region=lambda u, v: (np.sin(2 * np.pi * 7 * v) < -0.6).astype(int))
     ends = [S.bar(f"SashEnd{i}", "Cloth", [(0.66, -0.68, 0.1), (0.7 + 0.1 * i, -0.78, -0.2), (0.7 + 0.14 * i, -0.8, -0.86 + 0.2 * i)], [(0.07, 0.03), (0.13, 0.025), (0.16, 0.016)], side=(1, 0, 0), square=3, fine_family="Cloth#2F7A74~s1.5", smooth=2) for i in (-1, 1)]
     whistle = [_rod("WhistleCord", (-0.54, -0.66, 0.1), (-0.56, -0.76, -0.26), 0.018, TARRED, "Cloth", 5), _rod("Whistle", (-0.56, -0.77, -0.22), (-0.6, -0.8, -0.66), 0.06, "Cloth#E2BE84~s0.8"), S.detail(S.stud((-0.575, -0.84, -0.36), 0.03, BURNT, 0))]
-    return _on("LowerTorso", [sash, ends, whistle, _rod("Line", (-0.8, -0.6, 0.08), (-0.88, -0.66, -0.3), 0.018, TWINE, "Cloth", 5), _float("LineFloat", (-0.89, -0.67, -0.4), 0, 0.12, (0, 0, 0))])
+    return _on("LowerTorso", [_waist("Cloth#A9C8D8~s0.8"), sash, ends, whistle, _rod("Line", (-0.8, -0.6, 0.08), (-0.88, -0.66, -0.3), 0.018, TWINE, "Cloth", 5), _float("LineFloat", (-0.89, -0.67, -0.4), 0, 0.12, (0, 0, 0))])
 
 
 def cook_hat():
@@ -1632,7 +1637,7 @@ def cook_apron():
     string = _rod("OnionString", (0.72, -0.7, 0.12), (0.76, -0.8, -0.86), 0.03, TWINE, "Cloth", 5)
     onions = [S.turned(f"Onion{i}", "Bone", [(0, 0.2), (0.03, 0.15), (0.12, 0.07), (0.15, -0.02), (0.1, -0.12), (0, -0.14)], 9, at=(0.76 + 0.1 * (-1) ** i, -0.84, -0.14 - 0.17 * i), rot=(0, 20 * (-1) ** i, 0), fine_family=("Bone#C98A3E~r0.7~h0.2", "Bone#B5713A~r0.7~h0.2")[i % 2]) for i in range(5)]
     cloth = S.bar("PotCloth", "Cloth", [(-0.86, -0.46, 0.14), (-0.95, -0.56, -0.18), (-0.99, -0.58, -0.66)], [(0.1, 0.04), (0.18, 0.05), (0.21, 0.03)], side=(-0.6, 0.8, 0), square=3, fine_family=MADDER)
-    return _on("LowerTorso", [apron, _belt("Belt", 0.12, "Leather#6E4E34~s3~h0.6", "Leather#46301F~s4~h0.5", 0.1, 0.66), string, onions, cloth])
+    return _on("LowerTorso", [_waist("Cloth#7A3E58~s0.8"), apron, _belt("Belt", 0.12, "Leather#6E4E34~s3~h0.6", "Leather#46301F~s4~h0.5", 0.1, 0.66), string, onions, cloth])
 
 
 JAY = "Cloth#3E86B8~s2"
@@ -1675,7 +1680,7 @@ def forewoman_belt():
         spot = lambda d, off=0.0: (0.6 + 0.1 * np.sin(lean) + d * np.sin(lean), y + off, -0.18 - d * np.cos(lean))
         sticks.append(_box(f"Tally{k}", "Timber", (0.105, 0.045, long_), spot(long_ / 2), ("Cloth#E6C48C~s0.8", "Cloth#C99A58~s0.8", "Cloth#D8B074~s0.8")[k % 3], (0, -np.degrees(lean), 0)))
         sticks += [S.detail(o) for i in range(4) for o in _box(f"Notch{k}{i}", "Timber", (0.11, 0.014, 0.022), spot(0.2 + 0.1 * i, -0.022), BURNT, (0, -np.degrees(lean), 0))[1:]]
-    return _on("LowerTorso", [coat, _belt("Belt", 0.1, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.12, 0.62), _buckle(0, 0.1, y=-0.665), cord, knots, chalk_, sticks])
+    return _on("LowerTorso", [_waist("Cloth#7F8E6A~s0.8"), coat, _belt("Belt", 0.1, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.12, 0.62), _buckle(0, 0.1, y=-0.665), cord, knots, chalk_, sticks])
 
 
 # The camp's tools. None of them is a weapon: a saw for two, a blunt iron for bark, a hook that turns logs, a pole, a stamp
