@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how the Stooper moves: feeding on its three sleepers, letting them go, walking, its two arm attacks. Maths only.
--- Dependencies: MotionMath, StooperFalls (how a sleeper goes down).
+-- Dependencies: MotionMath, StooperFalls (how a sleeper goes down), StooperArms (how a gripping arm becomes a weapon).
 -- Public: StooperMotion.new(parts) -> state; StooperMotion.update(state, dt, input) -> pose, sleepers; StooperMotion.Moves, ReleaseSeconds; lay(sleeper, name, free, breath).
 --
 -- parts: name -> { parent, pivot, centre, hinge? }, in studs from the middle sleeper's HumanoidRootPart, at rest (= feeding).
@@ -11,18 +11,20 @@
 -- What stays where it is, whatever the body does: feet on the floor, the head on the head it holds, a pad on the brow of each other one.
 -- Letting go is one line of time for each sleeper (CFG.Go), laid down first and only then left; backward, it takes the sleeper up again.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+local ARMED = require(script.Parent:WaitForChild("StooperArms")) :: any
 local FALLS = require(script.Parent:WaitForChild("StooperFalls")) :: any
 
 export type Part = { parent: string?, pivot: Vector3, centre: Vector3, hinge: Vector3? }
 export type Input = {
 	mode: string?, -- "still" (feeding, nil too) | "fighting" (the outer two are laid down) | "walking" (it holds nobody) | "letting_go" (all, and it leaves)
+	keep: { [string]: boolean }?, -- while fighting: Left or Right that it still holds, while the other arm fights
 	loose: boolean?, -- while fighting: its posture broke, it lays the middle one down too
 	look: Vector3?, -- the nearest player's head, in the axes of the root
 	walk: Vector3?, -- studs a second the root moves, in its own axes
 	turn: number?, -- radians a second it turns about Y
 	lying: { Vector3 }?, -- where bodies lie (their hips, chest, head, elbows and knees), in the axes of the root: its feet go high over them and never down on them
 	move: string?, frame: number?, -- a name in Moves and its frame, 60 a second, while an attack plays
-	aim: number?, -- radians about Y from straight ahead (left is more) to whom it strikes; it picks the arm on that side
+	aim: number?, -- radians about Y from straight ahead (left is more) to whom it strikes; Grab picks the arm on that side, Reap is the sickle's (left), Sweep the lash's (right)
 }
 
 local StooperMotion = {}
@@ -74,6 +76,8 @@ local CFG = {
 	TailUp = 5, -- degrees each part of the tail is carried higher as it walks
 	Yield = 38, -- degrees a long arm swings forward for each stud of that
 	Stride = 3, Air = 0.34, Pace = { 0.95, 2.2 }, WalkHigh = 0.9, -- walking: studs a foot stays down for, share of a stride it is up, seconds a stride
+	Shut = 0.35, -- seconds its pad takes to line up with the arm, before the change
+	Change = 1.1, Fast = 0.4, -- seconds an arm that let go takes to become a weapon, one arm after the other; and how fast it may change at all
 	Bow = { Right = 24, Left = 28 }, -- degrees the heads of the outer two hang (the model's `seats`)
 	Bend = 0.25, -- and how far the hump goes down with the middle one
 	Go = { Lower = { 0.4, 2.9 }, Open = { 2.7, 3.7 }, Lift = { 3.5, 5.2 }, Shut = { 5, 6 }, End = 6.4 }, -- seconds: letting one sleeper go
@@ -87,6 +91,7 @@ StooperMotion.ReleaseSeconds = 10
 
 local rad, sin, pi = math.rad, math.sin, math.pi
 local opened = { 0, 0, 0 } -- how far each ring of folds is open, this frame
+local STILL, DOWN = Vector3.new(), Vector3.new(0, -1, 0)
 local ROWS = 8 -- rows of swelling skin: 5 in the neck, 3 in the body
 local SIDES = { "Left", "Right" }
 
@@ -103,7 +108,8 @@ export type State = {
 	parts: { [string]: Part }, pose: { [string]: CFrame }, world: { [string]: CFrame }, sleepers: { [string]: any },
 	swells: { Swelling }, folds: { Fold }, plates: { Plate }, legs: { Leg }, palps: { Palp }, springs: { [string]: any },
 	t: number, lung: number, wave: number, meal: number, mealAt: number, mealLong: number, stopped: number, near: boolean, nearFor: number,
-	free: { [string]: number }, leaving: number, back: number, stride: number, strike: Strike?, rows: { { bone: string, centre: Vector3 } },
+	free: { [string]: number }, form: { [string]: number }, shut: { [string]: number }, shown: { [string]: number }, slides: { [string]: Vector3 }, -- form: how far each arm is a weapon; shown: the same as its bones last had it; slides: where that moved the pieces of the arms
+	leaving: number, back: number, stride: number, strike: Strike?, rows: { { bone: string, centre: Vector3 } },
 	pearl: number, pearlAt: Vector3, dark: number, fade: number,
 	offsets: { [string]: Vector3 }, -- from the parent's pivot to its own
 	tail: { Vector3 }, -- degrees each part of the tail bends and turns, this frame
@@ -119,7 +125,7 @@ function StooperMotion.new(parts: { [string]: Part }): State
 		parts = parts, pose = {}, world = {}, sleepers = { Middle = {}, Right = {}, Left = {} },
 		swells = {}, folds = {}, plates = {}, legs = {}, palps = {}, springs = {},
 		t = 0, lung = 0, wave = 0, meal = 0, mealAt = 1.2, mealLong = CFG.Meal[1], stopped = 0, near = false, nearFor = 0,
-		free = { Middle = 0, Right = 0, Left = 0 }, leaving = 0, back = 0, stride = 0, strike = nil, rows = {},
+		free = { Middle = 0, Right = 0, Left = 0 }, form = { Right = 0, Left = 0 }, shut = { Right = 0, Left = 0 }, shown = { Right = 0, Left = 0 }, slides = {}, leaving = 0, back = 0, stride = 0, strike = nil, rows = {},
 		pearl = 0, pearlAt = Vector3.new(), dark = 0, fade = 0, offsets = {}, felt = table.create(ROWS, 0), tail = {},
 	}
 	local middle: { [string]: Vector3 }, count: { [string]: number } = {}, {}
@@ -276,6 +282,29 @@ local function above(x: number): number
 	return math.log(1 + math.exp(8 * math.min(x, 20))) / 8
 end
 
+local HANDLED: { [string]: boolean } = {} -- the pieces of the arms: their slides are added where they are placed
+for _, names in ARMS do for _, name in names do HANDLED[name] = true end end
+
+-- Shows one arm as `form` says: hard plates and hooks, or the blade, slide out of it. Its bones keep that until it changes again.
+local function arm(state: State, side: string, form: number)
+	if math.abs(form - state.shown[side]) < 1e-4 then return end
+	state.shown[side] = form
+	local at = math.clamp(form, 0, 1) * ARMED.Steps
+	local i = math.min(math.floor(at), ARMED.Steps - 1)
+	local u = at - i
+	for name, change in ARMED.Arms[side] do
+		local v = change.slide
+		if v then
+			local a = 3 * i
+			local slide = Vector3.new(v[a + 1] + (v[a + 4] - v[a + 1]) * u, v[a + 2] + (v[a + 5] - v[a + 2]) * u, v[a + 3] + (v[a + 6] - v[a + 3]) * u)
+			if HANDLED[name] then state.slides[name] = slide else tilt(state, name, CFrame.new(slide)) end
+		else
+			local d, x = change.degrees, change.axis
+			tilt(state, name, CFrame.fromAxisAngle(Vector3.new(x[1], x[2], x[3]), rad(d[i + 1] + (d[i + 2] - d[i + 1]) * u)))
+		end
+	end
+end
+
 local NECK = { "Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6", "Head" }
 
 ---------------------------------------------------------------------------
@@ -295,14 +324,18 @@ local SHAPES: { [string]: Shape } = {
 	Hang = shape({ { 0.75, -0.1, -0.65 }, { 0.8, -0.25, -0.6 }, { 0.4, -0.85, -0.35 }, { 0.05, -0.95, -0.15 }, { -0.05, -0.9, -0.3 }, { -0.05, -0.6, -0.7 }, { 0, -0.35, -0.95 }, { 0, -0.2, -1 } }),
 	-- raised, the pads open at the height of a head
 	Ready = shape({ { 0.7, 0.1, -0.7 }, { 0.75, 0.2, -0.6 }, { 0.5, -0.5, -0.65 }, { 0.1, -0.78, -0.6 }, { -0.1, -0.7, -0.7 }, { -0.1, -0.3, -0.95 }, { 0, 0.1, -1 }, { 0, 0.3, -0.95 } }),
-	-- far out to the side, hanging in the air
-	Wide = shape({ { 0.5, 0.05, -0.85 }, { 0.65, 0.15, -0.75 }, { 0.92, -0.2, -0.15 }, { 0.95, -0.3, 0.08 }, { 0.95, -0.2, 0.15 }, { 0.95, 0.05, 0.1 }, { 0.88, 0.35, 0 }, { 0.8, 0.55, 0 } }),
-	-- halfway round, low
-	Round = shape({ { 0.5, -0.1, -0.85 }, { 0.6, -0.4, -0.7 }, { 0.52, -0.8, -0.4 }, { 0.5, -0.82, -0.38 }, { 0.55, -0.76, -0.4 }, { 0.6, -0.55, -0.5 }, { 0.65, -0.3, -0.6 }, { 0.65, -0.1, -0.7 } }),
-	-- all the way: in front, the end bent inward
-	Across = shape({ { 0.4, -0.15, -0.9 }, { 0.36, -0.5, -0.82 }, { 0.02, -0.8, -0.6 }, { -0.22, -0.78, -0.6 }, { -0.5, -0.66, -0.6 }, { -0.75, -0.4, -0.55 }, { -0.88, -0.12, -0.45 }, { -0.92, 0.05, -0.35 } }),
-	-- and carried on by its own weight
-	Past = shape({ { 0.41, -0.12, -0.9 }, { 0.37, -0.46, -0.83 }, { 0.03, -0.77, -0.64 }, { -0.22, -0.74, -0.64 }, { -0.52, -0.58, -0.64 }, { -0.8, -0.28, -0.56 }, { -0.93, 0.02, -0.42 }, { -0.96, 0.18, -0.3 } }),
+	-- the weapons. The sickle (left): held close by; high and spread, before it falls; down; and across its front
+	SickleReady = shape({ { 0.65, 0.21, -0.73 }, { 0.62, 0.06, -0.78 }, { 0.31, -0.49, -0.82 }, { -0.06, -0.7, -0.71 }, { -0.1, -0.7, -0.7 }, { -0.15, -0.7, -0.7 }, { -0.15, -0.7, -0.7 }, { -0.15, -0.7, -0.7 } }),
+	SickleWarn = shape({ { 0.69, 0.69, -0.21 }, { 0.76, 0.57, -0.31 }, { 0.85, 0.05, -0.52 }, { 0.72, -0.43, -0.54 }, { 0.59, -0.64, -0.5 }, { 0.44, -0.78, -0.44 }, { 0.44, -0.79, -0.44 }, { 0.44, -0.79, -0.44 } }),
+	Fall = shape({ { 0.6, 0.15, -0.8 }, { 0.5, 0.05, -0.86 }, { 0.35, -0.35, -0.87 }, { 0.2, -0.58, -0.8 }, { 0.08, -0.66, -0.75 }, { 0, -0.68, -0.73 }, { -0.03, -0.68, -0.73 }, { -0.03, -0.68, -0.73 } }),
+	Cut = shape({ { 0.45, -0.1, -0.89 }, { 0.36, -0.4, -0.84 }, { 0, -0.75, -0.66 }, { -0.25, -0.66, -0.72 }, { -0.42, -0.55, -0.74 }, { -0.55, -0.42, -0.74 }, { -0.6, -0.32, -0.74 }, { -0.6, -0.32, -0.74 } }),
+	-- the lash (right): reaching out before it; high and spread, while its plates run dark
+	LashReady = shape({ { 0.76, -0.05, -0.65 }, { 0.69, -0.19, -0.7 }, { 0.23, -0.57, -0.79 }, { 0.07, -0.58, -0.81 }, { 0.37, -0.54, -0.76 }, { 0.59, -0.4, -0.7 }, { 0.61, -0.39, -0.69 }, { 0.61, -0.39, -0.69 } }),
+	LashWarn = shape({ { 0.72, 0.67, -0.2 }, { 0.78, 0.55, -0.28 }, { 0.83, -0.19, -0.53 }, { 0.51, -0.73, -0.46 }, { 0.46, -0.79, -0.4 }, { 0.53, -0.76, -0.38 }, { 0.53, -0.76, -0.38 }, { 0.53, -0.76, -0.38 } }),
+	-- it comes round at the height of a chest, its end trailing, and swings out past
+	LashRound = shape({ { 0.5, -0.1, -0.85 }, { 0.6, -0.35, -0.7 }, { 0.6, -0.6, -0.5 }, { 0.62, -0.62, -0.48 }, { 0.68, -0.5, -0.52 }, { 0.72, -0.35, -0.6 }, { 0.72, -0.2, -0.66 }, { 0.72, -0.2, -0.66 } }),
+	LashAcross = shape({ { 0.4, -0.1, -0.9 }, { 0.36, -0.35, -0.85 }, { 0.05, -0.62, -0.78 }, { -0.2, -0.64, -0.74 }, { -0.48, -0.5, -0.72 }, { -0.7, -0.32, -0.62 }, { -0.82, -0.15, -0.55 }, { -0.82, -0.15, -0.55 } }),
+	LashPast = shape({ { 0.41, -0.08, -0.9 }, { 0.37, -0.3, -0.87 }, { 0.03, -0.58, -0.8 }, { -0.22, -0.58, -0.78 }, { -0.5, -0.42, -0.75 }, { -0.76, -0.2, -0.62 }, { -0.9, -0.02, -0.42 }, { -0.9, -0.02, -0.42 } }),
 	-- high over its own back, the pad looking down at you
 	Rear = shape({ { 0.95, 0.15, -0.4 }, { 0.85, 0.5, -0.35 }, { 0.3, 0.95, -0.15 }, { -0.1, 0.8, -0.55 }, { -0.2, 0.2, -0.95 }, { -0.15, -0.4, -0.9 }, { 0, -0.7, -0.7 }, { 0, -0.6, -0.8 } }),
 	-- straight out and down
@@ -316,19 +349,29 @@ local SHAPES: { [string]: Shape } = {
 -- keys: frame, shape (nil = raised), stretch (an arm is soft: it grows this much longer as it strikes).
 -- lean: frame, studs the hump goes down, studs forward, degrees it turns to the side that strikes. lag: frames from one piece to the next.
 ---------------------------------------------------------------------------
-type Key = { at: number, to: string?, long: number }
-export type Move = { frames: number, hit: { number }, still: { number }, lag: number, keys: { Key }, lean: { { number } } }
+type Key = { at: number, to: string?, long: number, roll: number? }
+-- side: whose weapon it is. rest: how that arm is held between attacks. form: frame, how far the arm is a weapon (straight in between): the strike comes when it is one.
+-- roll: degrees the arm turns about its own length, spread over its five outer pieces.
+export type Move = { frames: number, hit: { number }, still: { number }, lag: number, keys: { Key }, lean: { { number } }, form: { { number } }, side: string?, rest: string }
 
 local MOVES: { [string]: Move } = {
-	Sweep = { -- far out to the side, then round and low in front of it
-		frames = 138, hit = { 62, 80 }, still = { 42, 56 }, lag = 0.9,
-		keys = { { at = 0, long = 1 }, { at = 36, to = "Wide", long = 1.05 }, { at = 54, to = "Wide", long = 1.05 }, { at = 66, to = "Round", long = 1.3 }, { at = 76, to = "Across", long = 1.36 }, { at = 90, to = "Past", long = 1.25 }, { at = 134, long = 1 } },
-		lean = { { 0, 0, 0, 0 }, { 38, -0.3, -0.3, 6 }, { 54, -0.3, -0.3, 6 }, { 74, 1.9, 0.9, -8 }, { 86, 1.8, 0.8, -7 }, { 134, 0, 0, 0 } },
+	Sweep = { -- the lash: far out and high; its plates run dark from the shoulder to the tip, steadily, and as the tip is dark it comes round low
+		frames = 162, hit = { 76, 94 }, still = { 38, 70 }, lag = 0.9, side = "Right", rest = "LashReady",
+		keys = { { at = 0, long = 1, roll = 100 }, { at = 34, to = "LashWarn", long = 1, roll = 100 }, { at = 66, to = "LashWarn", long = 1, roll = 100 }, { at = 80, to = "LashRound", long = 1, roll = 100 }, { at = 90, to = "LashAcross", long = 1, roll = 100 }, { at = 104, to = "LashPast", long = 1, roll = 100 }, { at = 154, long = 1, roll = 100 } },
+		lean = { { 0, 0, 0, 0 }, { 36, 0.2, -0.4, 7 }, { 66, 0.2, -0.4, 7 }, { 88, 1.7, 0.9, -9 }, { 102, 1.5, 0.7, -7 }, { 154, 0, 0, 0 } },
+		form = { { 0, 1 }, { 26, 0.3 }, { 34, 0.3 }, { 67, 1 }, { 162, 1 } },
 	},
-	Grab = { -- high over its back, then straight out; the pad closes and the arm curls in
-		frames = 156, hit = { 72, 84 }, still = { 48, 64 }, lag = 0.8,
+	Reap = { -- the sickle: up and out, the blade slides out to its point, then it falls and cuts across
+		frames = 132, hit = { 60, 78 }, still = { 36, 54 }, lag = 0.7, side = "Left", rest = "SickleReady",
+		keys = { { at = 0, long = 1, roll = 130 }, { at = 32, to = "SickleWarn", long = 1, roll = 55 }, { at = 52, to = "SickleWarn", long = 1, roll = 55 }, { at = 64, to = "Fall", long = 1, roll = 90 }, { at = 76, to = "Cut", long = 1, roll = 120 }, { at = 124, long = 1, roll = 130 } },
+		lean = { { 0, 0, 0, 0 }, { 34, 0.3, -0.4, 6 }, { 52, 0.3, -0.4, 6 }, { 72, 1.6, 0.9, -8 }, { 84, 1.4, 0.7, -6 }, { 126, 0, 0, 0 } },
+		form = { { 0, 1 }, { 24, 0.4 }, { 32, 0.4 }, { 52, 1 }, { 132, 1 } },
+	},
+	Grab = { -- to grip, the arm changes back first: high over its back, then straight out; the pad closes and the arm curls in
+		frames = 156, hit = { 72, 84 }, still = { 48, 64 }, lag = 0.8, rest = "Ready",
 		keys = { { at = 0, long = 1 }, { at = 42, to = "Rear", long = 1 }, { at = 62, to = "Rear", long = 1 }, { at = 74, to = "Reach", long = 1.36 }, { at = 84, to = "Reach", long = 1.34 }, { at = 112, to = "Pull", long = 1.05 }, { at = 150, long = 1 } },
 		lean = { { 0, 0, 0, 0 }, { 44, 0.3, -0.5, 0 }, { 62, 0.3, -0.5, 0 }, { 76, 1.9, 1.1, 0 }, { 88, 1.8, 1, 0 }, { 112, 0.4, 0, 0 }, { 150, 0, 0, 0 } },
+		form = { { 0, 1 }, { 42, 0 }, { 124, 0 }, { 156, 0.8 } },
 	},
 }
 StooperMotion.Moves = MOVES
@@ -352,27 +395,37 @@ local function flow(a: any, b: any, c: any, d: any, p: number, q: number, r: num
 	return b * (2 * u3 - 3 * u2 + 1) + out * (u3 - 2 * u2 + u) + c * (3 * u2 - 2 * u3) + into * (u3 - u2)
 end
 
-local STILL = Vector3.new()
-local function strikeAt(move: Move, frame: number, k: number): (Vector3, number)
+local function strikeAt(move: Move, frame: number, k: number): (Vector3, number, number)
 	local f = frame - move.lag * (k - 1)
 	local keys = move.keys
 	local i = #keys - 1
 	while i > 1 and f < keys[i].at do i -= 1 end
 	local a, b, c, d = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, #keys)]
-	local way = flow(SHAPES[a.to or "Ready"][k], SHAPES[b.to or "Ready"][k], SHAPES[c.to or "Ready"][k], SHAPES[d.to or "Ready"][k], a.at, b.at, c.at, d.at, f, STILL)
-	return way.Unit, flow(a.long, b.long, c.long, d.long, a.at, b.at, c.at, d.at, f, 0)
+	local way = flow(SHAPES[a.to or move.rest][k], SHAPES[b.to or move.rest][k], SHAPES[c.to or move.rest][k], SHAPES[d.to or move.rest][k], a.at, b.at, c.at, d.at, f, STILL)
+	return way.Unit, flow(a.long, b.long, c.long, d.long, a.at, b.at, c.at, d.at, f, 0), flow(a.roll or 0, b.roll or 0, c.roll or 0, d.roll or 0, a.at, b.at, c.at, d.at, f, 0)
 end
 
 -- The same, evened out over a few frames, so an arm that swings on does not stop between two keys.
 local EVEN = { { -4, 1 }, { -2, 2 }, { 0, 3 }, { 2, 2 }, { 4, 1 } }
-local function strikeDirection(move: Move, frame: number, k: number): (Vector3, number)
-	local sum, long = Vector3.new(), 0
+local function strikeDirection(move: Move, frame: number, k: number): (Vector3, number, number)
+	local sum, long, roll = Vector3.new(), 0, 0
 	for _, e in EVEN do
-		local way, l = strikeAt(move, frame + e[1], k)
+		local way, l, turn = strikeAt(move, frame + e[1], k)
 		sum += way * e[2]
 		long += l * e[2] / 9
+		roll += turn * e[2] / 9
 	end
-	return sum.Unit, long
+	return sum.Unit, long, roll
+end
+
+-- How far the arm is a weapon at a frame of the attack.
+local function formed(move: Move, frame: number): number
+	local keys = move.form
+	for i = #keys - 1, 1, -1 do
+		local a, b = keys[i], keys[i + 1]
+		if frame >= a[1] then return a[2] + (b[2] - a[2]) * math.clamp((frame - a[1]) / (b[1] - a[1]), 0, 1) end
+	end
+	return keys[1][2]
 end
 
 local function lean(move: Move, frame: number, k: number): number
@@ -588,8 +641,9 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local look = input.look
 	-- whom it holds: one line of time for each sleeper, forward to let go, backward to take up
 	for name, at in state.free do
-		local open = mode == "walking" or mode == "letting_go" or (mode == "fighting" and (name ~= "Middle" or input.loose == true))
+		local open = mode == "walking" or mode == "letting_go" or (mode == "fighting" and (if name == "Middle" then input.loose == true else not (input.keep and input.keep[name])))
 		local pace = if mode == "letting_go" or mode == "still" then 1 else CFG.Haste
+		if not open and (state.shut[name] or 0) > 0 then continue end -- it changes back before it grips
 		state.free[name] = math.clamp(at + (if open then dt else -dt) * pace * CFG.Own[name], 0, G.End)
 	end
 	state.leaving = if mode == "letting_go" then state.leaving + dt else 0
@@ -637,7 +691,7 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 		local s = state.strike
 		if not s or s.move ~= input.move or (input.frame or 0) < s.frame then
 			local aim = input.aim or 0
-			s = { move = input.move, side = if aim > 0.01 then "Left" else "Right", aim = aim, frame = 0 }
+			s = { move = input.move, side = moving.side or (if aim > 0.01 then "Left" else "Right"), aim = aim, frame = 0 }
 			state.strike = s
 		end
 		s.frame = input.frame or 0
@@ -747,7 +801,31 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local face = CFrame.new():Lerp(CFrame.Angles(0, yaw, 0) * CFrame.Angles(rad(9 + 2.5 * later + D.Tip * drag.Z), 0, rad(2 * shift - D.Tip * drag.X)), lift)
 	hold(state, NECK, 1, 3, 5, at, face, rad(5 * sin(state.lung * 0.8) + 3 * haul), CFrame.Angles(rad(35 * lift), 0, 0), MM.between(free, G.Open[1], G.Lift[1])) -- hanging, its first part points almost at the head
 
-	-- the arms: a pad on a brow, or free
+	-- the arms: a pad on a brow, or free, and then a weapon: the lash first, the sickle once that is done
+	local warned = { Left = 0, Right = 0 }
+	local waits = false
+	for _, name in { "Right", "Left" } do
+		local open = (mode == "fighting" and not (input.keep and input.keep[name])) or mode == "walking"
+		local was = state.form[name]
+		local goal, pace = 0, 1 / CFG.Fast
+		if open and state.free[name] >= G.End then
+			goal = 1
+			if strike and strike.side == name and moving then
+				goal = formed(MOVES[strike.move], strike.frame)
+			else
+				pace = 1 / CFG.Change
+				if waits then goal = was end
+				warned[name] = MM.swell(was, 0, 0.35, 0.75, 1)
+			end
+			if was < 0.99 and not moving then waits = true end
+		elseif open and state.free[name] > 0 then waits = true end
+		-- the pad lines up with the arm before anything comes out of it, and opens again only when all of it is back
+		local shut = math.clamp(state.shut[name] + (if goal > 0 or was > 0 then dt else -dt) / CFG.Shut, 0, 1)
+		state.shut[name] = shut
+		state.form[name] = if shut < 1 and was == 0 then 0 else was + math.clamp(goal - was, -pace * dt, pace * dt)
+		arm(state, name, state.form[name])
+	end
+	-- a pad on a brow, or free
 	for index, name in SIDES do
 		local names, f = ARMS[name], state.free[name]
 		local loose = MM.between(f, G.Open[1] + 0.5, G.Lift[2]) -- straight up off the brow first, then away
@@ -759,7 +837,8 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 			for _, leg in state.legs do
 				if leg.names[1] == "Leg1" .. name then tall = math.max(0, leg.up - CFG.WalkHigh) end
 			end
-			local yield = CFrame.Angles(rad(CFG.Yield * soft(state, "yield" .. name, tall, 9, dt)), 0, 0) -- forward, out of the way of the knee that comes up behind it
+			local knee = soft(state, "yield" .. name, tall, 12, dt)
+			local yield = CFrame.Angles(rad(CFG.Yield * knee * (1 - state.form[name])), 0, 0) -- forward, out of the way of the knee that comes up behind it; a weapon is lifted over it
 			local mine = if strike and strike.side == name then act else 0
 			local aim = 0
 			if strike then -- it draws back the same way every time and turns toward you only as it strikes
@@ -771,10 +850,13 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 			local x, z = hump.X + 2 * behindX, hump.Z + 2 * behindZ
 			local fromX, fromZ = x, z
 			local paced = S.Step * walk * (1 - mine)
+			local armed = state.form[name]
+			local weapon, warning = if name == "Left" then "SickleReady" else "LashReady", if name == "Left" then "SickleWarn" else "LashWarn"
 			for k, piece in names do
 				local part = parts[piece]
 				local after = names[k + 1]
-				local rest = (if after then parts[after].pivot else part.centre) - part.pivot
+				local slid = state.slides[piece] or STILL
+				local rest = if after then parts[after].pivot + (state.slides[after] or STILL) - part.pivot else DOWN -- the pad lies on a brow
 				local size = (0.7 + 0.5 * k) * (1.3 - 0.6 * calm) * (1 - poise)
 				-- each piece hangs from the one before and comes after it
 				x, z = swung(state, piece .. "X", x, S.Speed[k], S.Damp, dt), swung(state, piece .. "Z", z, S.Speed[k], S.Damp, dt)
@@ -783,22 +865,31 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 				if fore < 0 then fore *= S.Back end
 				local fall = CFrame.Angles(rad(fore), 0, rad(bounded(S.Far * (x - fromX), S.Most) * loosed * mirror))
 				local sway = fall * CFrame.Angles(rad(size * sin(state.lung * 1.1 - k * 0.55 + index * 2)), rad(size * 0.7 * sin(state.lung * 0.83 - k * 0.5 + index)), 0)
-				local way = yield * sway * mix(SHAPES.Ready[k], SHAPES.Hang[k], calm)
+				local way = mix(SHAPES.Ready[k], SHAPES.Hang[k], calm)
+				local roll = 0
+				if armed > 0 then
+					way = mix(mix(way, SHAPES[weapon][k], math.min(1, armed * 2)), SHAPES[warning][k], math.max(warned[name], 0.4 * MM.smooth(0.9 * knee)))
+					roll = (if name == "Right" then 100 else 130 - 75 * warned[name]) * MM.smooth(armed * 2)
+				end
+				way = yield * sway * way
 				local grown = 1
 				if strike and mine > 0 then
-					local to, l = strikeDirection(MOVES[strike.move], strike.frame, k)
+					local to, l, turn = strikeDirection(MOVES[strike.move], strike.frame, k)
 					way = mix(way, CFrame.Angles(0, aim * mirror * (if k == 1 then 0.5 else 1), 0) * to, mine)
 					grown = 1 + (l - 1) * mine
+					roll += (turn - roll) * mine
 				end
 				way = Vector3.new(way.X * mirror, way.Y, way.Z)
 				-- from where the pad held it, to there
 				local held = if loose < 1 then state.world[piece].Rotation else nil
 				if held then way = mix(held * rest.Unit, way, loose) end
 				local turned = MM.align((before * rest).Unit, way) * before
+				if k == 8 then turned = turned:Lerp(before, MM.smooth(state.shut[name])) -- blade and tip sit on the last piece; the pad stays with it
+				elseif k > 2 and roll ~= 0 then turned = CFrame.fromAxisAngle(way.Unit, rad(roll / 5)) * turned end
 				if held then turned = held:Lerp(turned, math.min(1, loose * 3)) end
 				local up = if last then state.world[last] else state.world.Hump
 				local grow = if last then (part.pivot - parts[last].pivot) * (long - 1) else Vector3.new()
-				place(state, piece, CFrame.new(grow) * (up.Rotation:Inverse() * turned))
+				place(state, piece, CFrame.new(slid + grow) * (up.Rotation:Inverse() * turned))
 				before, last, long = turned, piece, grown
 			end
 		end

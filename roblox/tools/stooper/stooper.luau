@@ -43,6 +43,9 @@ local function touch(world)
 			table.insert(lines, { limb, world[name].Position, world[name] * (tip - parts[name].pivot), THICK[kind], kind })
 		end
 	end
+	for tool, arm in pairs({ BladeEdge3 = "ArmLeft", BladeEdge6 = "ArmLeft", TipLeft3 = "ArmRight" }) do -- the weapons
+		if world[tool] then table.insert(lines, { arm, world[arm .. 7].Position, world[tool].Position, 0.2, "Arm" }) end
+	end
 	local function low(key, gap) if not gaps[key] or gap < gaps[key][1] then gaps[key] = { gap, at } end end
 	for _, a in ipairs(lines) do
 		if a[5] == "Arm" then
@@ -128,17 +131,18 @@ local function run(seconds, input, title)
 end
 local V = Vector3.new
 local function still() return {} end
-local function fight(move, aim, loose) return function(s) local f = s * 60 return { mode = "fighting", loose = loose, look = V(2, 1, -8), move = move and f <= SM.Moves[move].frames and move or nil, frame = f, aim = aim } end end
+local function fight(move, aim, loose, keep) return function(s) local f = s * 60 return { mode = "fighting", loose = loose, keep = keep, look = V(2, 1, -8), move = move and f <= SM.Moves[move].frames and move or nil, frame = f, aim = aim } end end
 local SCENES = {
 	feed = function() run(tonumber(ARGS[2] or "20"), still) end,
 	notice = function() run(6, still) run(8, function() return { look = V(6, 1, -14) } end) end,
 	fight = function()
 		run(2, still)
-		run(5, fight(), "It lays the outer two down")
-		run(3, fight("Sweep"), "Sweep") run(3, fight("Grab"), "Grab")
+		local keep = { Left = true }
+		run(6.4, fight(nil, nil, false, keep), "One arm lets go and becomes the lash") run(3.4, fight("Sweep", nil, false, keep), "Sweep, while the other still holds")
+		run(6.6, fight(), "The other becomes the sickle") run(3, fight("Reap"), "Reap") run(3, fight("Grab"), "Grab")
 		run(5, fight(nil, nil, true), "Its posture breaks: it lets the middle one go")
-		run(3, fight("Sweep", 0.7, true), "Sweep") run(3.2, fight("Grab", -0.6, true), "Grab")
-		run(7, fight(), "It takes the middle one up again")
+		run(3.4, fight("Sweep", 0.7, true), "Sweep") run(3, fight("Reap", 0.3, true), "Reap") run(3.2, fight("Grab", -0.6, true), "Grab")
+		run(7, function() return {} end, "It takes them up again")
 	end,
 	letgo = function() run(3, still) run(10.2, function() return { mode = "letting_go" } end, "Beaten: it lays all three down") end,
 	walk = function()
