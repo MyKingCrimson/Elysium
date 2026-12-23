@@ -78,6 +78,8 @@ PANELS = {
     "PathSurcoat": Cloth(7, (Panel(-84, 84, 1.74, 1.74, grow=1.16, flare=0.36, cols=5, look="path", dye="#7A907A", thread="#C49A4C", folds=4, depth=0.03), Panel(88, 272, 1.78, 1.78, grow=1.18, flare=0.44, out=0.03, cols=5, look="quilt", dye="#7A907A", thread="#C49A4C", folds=4, depth=0.03))),
     # Vanguard, the first over the wall: short strips of crimson with gilt tongues in front, two long tails behind
     "CrestCoat": Cloth(6, (Panel(-86, 86, left=0.88, right=0.88, grow=1.20, flare=0.30, cols=7, look="lappet", dye="#7E1C2C", thread="#C89C46"), *pair(lo=82, hi=180, left=1.20, right=1.72, grow=1.30, flare=0.46, out=0.06, look="crested", dye="#7E1C2C", thread="#C89C46", folds=3))),
+    # Warlord, her own standard: a long wine banner before and behind, black laced lamellae over the hips
+    "BannerCoat": Cloth(6, (Panel(-30, 30, 1.62, 1.62, grow=1.12, flare=0.30, cols=3, tip=0.12, look="banner", dye="#5E1E30", thread="#B48A44"), *pair(lo=26, hi=128, left=0.86, right=0.98, grow=1.16, flare=0.30, out=0.07, cols=4, look="lamellar", dye="#3A3A42", thread="#8A2C40"), Panel(124, 236, 1.80, 1.80, grow=1.30, flare=0.50, cols=5, look="banner", dye="#5E1E30", thread="#B48A44", folds=5))),
 }
 RISE = 0.24  # they hang from just under the belt, so a thigh raised in a sprint lifts them instead of passing through their top edge
 PANELS = {kind: replace(cloth, lift=cloth.lift + RISE, panels=tuple(replace(p, left=p.left + RISE, right=p.right + RISE) for p in cloth.panels)) for kind, cloth in PANELS.items()}
@@ -271,11 +273,29 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         ink = np.maximum(band(edge, 0.045, 0.024), 0.8 * band(edge, 0.110, 0.007))
         k = (foot - 0.62 * np.abs(x)) / 0.17
         ink = np.maximum(ink, 0.9 * np.clip((0.013 - np.abs(k % 1 - 0.5) * 0.17) / 0.006, 0, 1) * (k > 1) * (k < 4) * (edge > 0.14))
+    elif p.look == "banner":
+        ink = np.maximum.reduce([band(edge, 0.040, 0.020), 0.8 * band(foot, 0.42, 0.010), 0.8 * band(foot, 0.16, 0.008)])
+        tooth = np.abs((x / 0.17) % 1 - 0.5) * 2
+        ink = np.maximum(ink, np.clip(((foot - 0.18) / 0.20 - tooth) / 0.06, 0, 1) * (foot < 0.40) * (foot > 0.18) * (np.abs(x) < wide / 2 - 0.08))  # wolf's teeth
+        cy = 0.80  # her mark: a horsetail standard under a crescent
+        ring_ = np.hypot(x, foot - cy - 0.20)
+        ink = np.maximum(ink, np.clip((0.130 - ring_) / 0.008, 0, 1) * np.clip((np.hypot(x, foot - cy - 0.255) - 0.112) / 0.008, 0, 1))
+        ink = np.maximum(ink, np.clip((0.014 - np.abs(x)) / 0.006, 0, 1) * (np.abs(foot - cy + 0.04) < 0.17))
+        ink = np.maximum(ink, 0.9 * np.clip((0.045 + 0.05 * (cy + 0.06 - foot) / 0.18 - np.abs(np.abs(x) - 0.05)) / 0.008 - 1.6, 0, 1) * (foot < cy + 0.06) * (foot > cy - 0.14))
+    elif p.look == "lamellar":
+        high, broad = 0.165, 0.115
+        up, q = (foot / high) % 1, (x / broad) % 1 - 0.5
+        tile = np.clip((up - 0.06 - 0.12 * (2 * np.abs(q)) ** 2.5) / 0.05, 0, 1) * np.clip((0.5 - np.abs(q)) * broad / 0.008, 0, 1)
+        field = 0.45 + tile * (0.55 + 0.75 * np.clip(1 - up, 0, 1) ** 2)
+        ink = np.clip((0.013 - np.abs(np.abs(q) - 0.17) * broad) / 0.005, 0, 1) * (up > 0.45) * (up < 0.86) * (edge > 0.06)
+        brass = band(edge, 0.030, 0.020)
     elif p.look == "scarf":
         ink = np.maximum.reduce([band((foot - 0.16) % 0.62, 0.05, 0.022) * (foot < 1.6), 0.8 * band((foot - 0.16) % 0.62, 0.13, 0.010) * (foot < 1.6), band(side, 0.03, 0.012), np.where(foot < 0.12, (np.abs((x / 0.05) % 1 - 0.5) < 0.28) * 1.0, 0)])
     base = rgb(p.dye) * ((0.80 + 0.24 * y / long) * field)[..., None]
     out = base + (rgb(p.thread) - base) * (0.92 * np.clip(ink, 0, 1))[..., None]
     out = out + (rgb("#E9C4BE") - out) * rose[..., None]
+    if p.look == "lamellar":
+        out = out + (rgb("#B48A44") - out) * brass[..., None]
     if p.look in ("plated", "shards"):
         tone = rgb("#86827E") if p.look == "plated" else rgb("#8A7CC0")
         out = np.where(metal[..., None] > 0.02, tone * metal[..., None] * (0.92 if p.look == "plated" else 0.55), out)
