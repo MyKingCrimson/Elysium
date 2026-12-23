@@ -610,7 +610,7 @@ local MEND = {
 		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
 	},
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
-	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.6, Shadow = Color3.fromRGB(46, 30, 24), -- torn weave: the garment colour, this far towards Shadow
+	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.6, TearMax = 0.3, Shadow = Color3.fromRGB(46, 30, 24), -- torn weave: the garment colour, this far towards Shadow
 		Names = { Shirt = "ElysiumShirt", Pants = "ElysiumPants" } }, -- Names: BodyCloth's drawn garments, looked for before any other Shirt / Pants.
 	-- so no two injuries sit alike: each one is shifted and turned a little, the same way while held and while it mends
 	Vary = { Shift = 0.07, Turn = 16, Fixed = { Eyes = true } }, -- shares of the face, degrees; regions that must stay put
