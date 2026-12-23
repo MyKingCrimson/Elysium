@@ -1488,9 +1488,8 @@ def sawyer():
 
 
 def sawyer_two():
-    """The other end of the saw: the same jerkin in darker hide, a whetstone in its case on a strap."""
-    case = [_box("Case", "Leather", (0.26, 0.14, 0.44), (0.5, -0.66, -0.4), HIDE_DARK, (0, -28, 0)), _box("Stone", "Rock", (0.17, 0.09, 0.2), (0.38, -0.66, -0.17), "Bone#9FB0B6~r1.2~h0.2", (0, -28, 0))]
-    return _on("UpperTorso", [_jerkin("Cloth#7E563A~s0.7", "Cloth#432C1E~s0.7", 9), _strap("CaseStrap", -0.62, 0.7, -0.5, HIDE_DARK, 0.055, 0.02), case])
+    """The other end of the saw: the same jerkin in darker hide. Her whetstone hangs on the belt."""
+    return _on("UpperTorso", [_jerkin("Cloth#7E563A~s0.7", "Cloth#432C1E~s0.7", 9)])
 
 
 def sawyer_belt():
@@ -1499,6 +1498,16 @@ def sawyer_belt():
     maul = [_rod("MaulHandle", (0.66, -0.76, 0.22), (0.68, -0.78, -0.74), 0.048, "Cloth#C2915A~s0.8"), S.turned("MaulHead", "Timber", [(0, 0.2), (0.14, 0.2), (0.16, 0), (0.14, -0.2), (0, -0.2)], 10, at=(0.66, -0.77, 0.36), rot=(0, 90, 0), fine_family="Cloth#8A5E34~s0.8")]
     rag = S.bar("Rag", "Cloth", [(0.96, -0.36, 0.14), (1.04, -0.4, -0.2), (1.06, -0.4, -0.6)], [(0.09, 0.04), (0.17, 0.05), (0.19, 0.03)], side=(0.3, 0.95, 0), square=3, fine_family=LINEN)
     return _on("LowerTorso", [_belt("Belt", 0.1, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.13, 0.64), _buckle(0, 0.1, y=-0.685), wedges, maul, rag])
+
+
+def sawyer_belt_two():
+    """She keeps the saw sharp: a long whetstone in its leather holder, an oil horn, and the rag that wipes the teeth."""
+    stone = _moved([_box("Whetstone", "Bone", (0.24, 0.13, 0.98), (0, 0, 0.06), "Bone#A9ADA8~r0.9~h0.25"), _box("Holder", "Cloth", (0.38, 0.25, 0.6), (0, 0, -0.24), HIDE), _box("HolderRim", "Cloth", (0.43, 0.3, 0.09), (0, 0, 0.07), HIDE_RIM),
+                    _box("HolderToe", "Cloth", (0.43, 0.3, 0.1), (0, 0, -0.52), HIDE_RIM), [S.stud((x, -0.13, z), 0.022, "Bone#E6D3A6~r0.8", 0) for x in (-0.13, 0.13) for z in (-0.06, -0.2, -0.34)]], (-0.62, -0.77, 0.02), (0, 9, 0))
+    horn = [S.bar("OilHorn", "Bone", [(0.52, -0.76, 0.06), (0.56, -0.8, -0.2), (0.7, -0.79, -0.44), (0.88, -0.74, -0.54)], [(0.13, 0.12), (0.11, 0.1), (0.075, 0.07), (0.03, 0.03)], side=(1, 0, 0), segs=8, fine_family="Bone#E2CF9E~r0.7", smooth=2),
+            S.turned("HornCap", "Bone", [(0, 0.05), (0.15, 0.04), (0.155, -0.05), (0, -0.05)], 9, at=(0.52, -0.755, 0.1), fine_family="Cloth#8A5E34~s0.8"), _rod("HornCord", (0.52, -0.73, 0.2), (0.52, -0.75, 0.08), 0.025, HIDE_RIM, "Cloth", 5)]
+    rag = S.bar("Rag", "Cloth", [(0.96, -0.36, 0.14), (1.04, -0.4, -0.2), (1.06, -0.4, -0.6)], [(0.09, 0.04), (0.17, 0.05), (0.19, 0.03)], side=(0.3, 0.95, 0), square=3, fine_family=LINEN)
+    return _on("LowerTorso", [_belt("Belt", 0.1, "Leather#5E4030~s3~h0.6", "Leather#36261C~s4~h0.5", 0.13, 0.64), _buckle(0, 0.1, y=-0.685), stone, horn, rag])
 
 
 def _curl(name: str, at, size: float, turn, family: str = "Cloth#D8A45E~s0.8") -> list:
@@ -1599,7 +1608,9 @@ def rafter_belt():
 def cook_hat():
     """A soft round cap of old blanket, the big wooden spoon stuck through its band where it can be found."""
     cap = _knit("Cloth#8A7A9A~s1.8", "Cloth#5E5070~s1.8")
-    spoon = _moved([S.bar("Spoon", "Timber", [(0, 0, -0.62), (0, 0, 0.42)], [(0.035, 0.028), (0.045, 0.03)], side=(1, 0, 0), segs=6, square=2, fine_family="Cloth#C2915A~s0.8"), S.turned("SpoonBowl", "Timber", [(0, 0.2), (0.12, 0.14), (0.16, 0), (0.11, -0.15), (0, -0.2)], 9, squash=0.4, at=(0, 0, 0.58), fine_family="Cloth#C2915A~s0.8")], (0.84, 0.02, 0.42), (16, 14, 0))
+    wood = "Cloth#C2915A~s0.8"
+    spoon = _moved([S.bar("Spoon", "Timber", [(0, 0, -0.78), (0, 0, 0.62)], [(0.045, 0.036), (0.055, 0.036)], side=(1, 0, 0), segs=6, square=2, fine_family=wood),
+                    S.turned("SpoonBowl", "Timber", [(0, 0.26), (0.16, 0.18), (0.21, 0), (0.15, -0.19), (0, -0.26)], 9, squash=0.4, at=(0, 0, 0.8), fine_family=wood)], (0.3, -0.12, 0.56), (0, -48, 0))  # in at the rolled edge, out through the crown
     return _on("Head", [cap, spoon])
 
 
@@ -1757,7 +1768,21 @@ def cook_pot():
     return _prop([pot, soup, bits, legs, ears])
 
 
-ITEMS = {"NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "NpcTiSawBelt": sawyer_belt, "NpcTiBandCap": sawyer_band, "NpcTiSawTwo": sawyer_two, "NpcTiPeelHat": barker_hat, "NpcTiPeel": barker, "NpcTiPeelApron": barker_apron,
+def camp_ladle():
+    """The camp's ladle, for a crew that eats a pot at a time."""
+    wood = "Cloth#A8743E~s0.8"
+    return _prop([S.bar("Ladle", "Timber", [(0, 0, 0.8), (0, 0, 0), (0, -0.05, -1.1)], [(0.075, 0.05), (0.06, 0.045), (0.065, 0.05)], side=(1, 0, 0), fine_family=wood, smooth=2),
+                  S.turned("Scoop", "Timber", [(0, -0.23), (0.24, -0.15), (0.32, 0.09), (0.26, 0.09), (0, 0.03)], 11, at=(0, -0.25, -1.22), fine_family=wood)])
+
+
+def camp_bowl():
+    """Pease soup in a deep wooden bowl."""
+    return _prop([S.turned("Bowl", "Timber", [(0, -0.26), (0.27, -0.26), (0.51, 0.0), (0.6, 0.22), (0.52, 0.22), (0, 0.12)], 13, fine_family="Cloth#B8844A~s0.8"),
+                  S.turned("Soup", "Bone", [(0, 0.15), (0.53, 0.15), (0.5, 0.08)], 13, fine_family="Bone#B9A24A~r0.6~h0.3"),
+                  [S.stud((x, y, 0.15), 0.075, fam, 0) for x, y, fam in ((0.15, 0.08, "Bone#D8602E~r1"), (-0.18, 0.15, "Bone#6E8A46~r1"), (-0.05, -0.22, "Bone#E6D7A0~r1"))]])
+
+
+ITEMS = {"NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "NpcTiSawBelt": sawyer_belt, "NpcTiSawBeltTwo": sawyer_belt_two, "NpcTiBandCap": sawyer_band, "NpcTiSawTwo": sawyer_two, "NpcTiPeelHat": barker_hat, "NpcTiPeel": barker, "NpcTiPeelApron": barker_apron,
          "NpcTiRoll": roller, "NpcTiRollBelt": roller_belt, "NpcTiCalk": calks, "NpcTiRaftHat": rafter_hat, "NpcTiRaft": rafter, "NpcTiRaftBelt": rafter_belt, "NpcTiCookCap": cook_hat, "NpcTiCook": cook, "NpcTiCookApron": cook_apron,
          "NpcTiForeHat": forewoman_hat, "NpcTiFore": forewoman, "NpcTiForeBelt": forewoman_belt,
          "NpcBayCord": bay_cord, "NpcBayScarf": bay_scarf, "NpcBay": bay_shawl, "NpcBaySkirt": bay_skirt, "NpcBayBelt": bay_belt,
@@ -1772,7 +1797,7 @@ ITEMS = {"NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "N
          "NpcShepherd": shepherd, "NpcShepherdScarf": shepherd_hood, "NpcShepherdBelt": shepherd_belt,
          "NpcCaptainSkull": captain_skull, "NpcCaptainHat": captain_hat, "NpcCaptain": captain_coat, "NpcCaptainPad": captain_shoulder, "NpcCaptainCuff": captain_cuff, "NpcCaptainHand": captain_hand, "NpcCaptainSkirt": captain_skirts,
          "NpcDrinker": drinker_vest, "NpcSummerSkirt": summer_skirt, "NpcOilskin": oilskin, "NpcOilskinSkirt": oilskin_skirt, "NpcGuardHat": guard_hat, "NpcGuard": guard, "NpcSlip": slip_harness}
-PROPS = {"PropSawLog": saw_log, "PropPeelLog": peel_log, "PropRollLog": roll_log, "PropCookPot": cook_pot, "PropCrossSaw": cross_saw, "PropBarkIron": bark_iron, "PropHookPole": hook_pole, "PropRaftPole": raft_pole, "PropMarkHammer": mark_hammer, "PropStool": stool, "PropWatchStaff": watch_staff, "PropSlate": slate_board, "PropChalk": chalk, "PropTray": bread_tray, "PropShutterPole": shutter_pole, "PropStreetBroom": street_broom, "PropSlungCask": slung_cask, "PropClothRoll": folded_cloth, "PropHaulRope": haul_rope, "PropHaulNet": haul_net, "PropHaulFish": haul_fish, "PropHaulCoil": haul_coil, "PropHaulTrail": haul_trail, "PropHaulPost": haul_post, "PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
+PROPS = {"PropSawLog": saw_log, "PropPeelLog": peel_log, "PropRollLog": roll_log, "PropCookPot": cook_pot, "PropCampLadle": camp_ladle, "PropCampBowl": camp_bowl, "PropCrossSaw": cross_saw, "PropBarkIron": bark_iron, "PropHookPole": hook_pole, "PropRaftPole": raft_pole, "PropMarkHammer": mark_hammer, "PropStool": stool, "PropWatchStaff": watch_staff, "PropSlate": slate_board, "PropChalk": chalk, "PropTray": bread_tray, "PropShutterPole": shutter_pole, "PropStreetBroom": street_broom, "PropSlungCask": slung_cask, "PropClothRoll": folded_cloth, "PropHaulRope": haul_rope, "PropHaulNet": haul_net, "PropHaulFish": haul_fish, "PropHaulCoil": haul_coil, "PropHaulTrail": haul_trail, "PropHaulPost": haul_post, "PropPole": pole, "PropTub": tub, "PropBarrel": barrel, "PropMallet": mallet, "PropBunch": bunch, "PropNet": net, "PropCrook": crook, "PropShopping": shopping, "PropCatch": catch, "PropGrapes": grapes, "PropHammer": hammer, "PropRake": rake, "PropBroom": broom, "PropPail": pail, "PropLoaf": loaf, "PropReading": reading}
 UNIT_OF = {n: "Head" if n.endswith(("Cap", "Scarf", "Hat", "Skull")) else "UpperArm" if n.endswith("Pad") else "LowerArm" if n.endswith("Cuff") else "Hand" if n.endswith(("Hand", "Glove")) else "Foot" if n.endswith("Calk") else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt")) else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}

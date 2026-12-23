@@ -10,6 +10,7 @@ Dependencies: bpy, numpy, caps.py, styles.py; for "helms" also plate.py and the 
 from __future__ import annotations
 
 import collections
+import importlib
 import sys
 from multiprocessing import Pool
 from pathlib import Path
@@ -24,7 +25,9 @@ import caps  # noqa: E402
 import styles  # noqa: E402
 
 LADIES = ("CopperLady", "IronLady", "ColdIronLady", "MithralLady", "AdamantineLady", "SilverLady", "GoldLady", "PlatinumLady", "ObsidianLady", "SteelLady", "CrimsonSteelLady", "WayfarerLady", "WardenLady", "VanguardLady", "WarlordLady")
-MODE = {"SteelLady": "cap", "AdamantineLady": "deep", "SilverLady": "deep", "CopperLady": "deep"}  # as ArmorVisuals OPEN_CAP must say it
+SOURCES = ("armour_lady_helms", "armour_ladies_road", "armour_ladies_hunt", "armour_ladies_legend", "armour_ladies_realms", "armour_ladies_cuts", "armour_ladies_crowns")
+DEEP = ("Adamantine", "Silver", "Copper", "Warden", "Warlord", "Hare", "Boar", "Bear", "Thane", "Leviathan", "Aesir", "Gladiator")  # as ArmorVisuals OPEN_CAP must say it
+WHOLE = ("Mithral", "CrimsonSteel", "Gold")
 FROM = {"all": -.1, "cap": -.1, "deep": -.47}  # lower than this hair hangs free
 SLACK = .005  # studs that do not show
 _helms: dict = {}  # name: (tree, "all" | "cap" | "deep")
@@ -33,13 +36,11 @@ _helms: dict = {}  # name: (tree, "all" | "cap" | "deep")
 def save_helm(job: tuple):
     items, out, name = job
     sys.path.insert(0, items)
-    import armour_ladies_road
-    import armour_lady_helms
     import plate
-    source = next(m for m in (armour_lady_helms, armour_ladies_road) if name in m.HAIR)
-    mesh = plate.finish(name + "Helm", source.BUILDERS[name]["Helm"]()).data
+    source = next(m for m in map(importlib.import_module, SOURCES) if name + "Helm" in m.ITEMS)
+    mesh = plate.finish(name + "Helm", source.ITEMS[name + "Helm"]()).data
     tris = [(p.vertices[0], p.vertices[i], p.vertices[i + 1]) for p in mesh.polygons for i in range(1, len(p.vertices) - 1)]
-    np.savez(Path(out) / f"{name}.npz", v=np.array([tuple(v.co) for v in mesh.vertices]), f=np.array(tris), mode=MODE.get(name, source.HAIR[name]))
+    np.savez(Path(out) / f"{name}.npz", v=np.array([tuple(v.co) for v in mesh.vertices]), f=np.array(tris), mode="deep" if name.removesuffix("Lady") in DEEP else "all" if name.removesuffix("Lady") in WHOLE else "cap")
 
 
 def load(folder: str):
@@ -76,13 +77,13 @@ def over(v: np.ndarray, tree: BVHTree, low: float) -> list[float]:
     return out
 
 
-def trimmed(style: str) -> tuple:
+def trimmed(style: str, deep: bool = False) -> tuple:
     hair = styles.build(style)
     cap = caps.capped(hair)
     if cap.mode == "as":
-        return cap.mode, trimmed(cap.other)[1]
+        return cap.mode, trimmed(cap.other, deep)[1]
     whole = [np.array(p, float) for p in hair.v.values() if len(p)]
-    shown = [cap.v] if cap.v is not None else []
+    shown = [caps.deep_cap(cap) if deep else cap.v] if cap.v is not None else []
     return cap.mode, shown + (whole if cap.mode == "all" else [np.array(hair.v[c], float) for c in cap.keep if len(hair.v[c])])
 
 
@@ -90,7 +91,7 @@ def pokes(style: str) -> tuple:
     mode, shown = trimmed(style)
     other = caps.DEEP.get(style, style)
     by_mode = {"all": [np.array(p, float) for p in styles.build(style).v.values() if len(p)], "cap": shown,
-               "deep": shown if other == style else trimmed(other)[1] if other else []}
+               "deep": trimmed(other, True)[1] if other else []}
     out = {}
     for name, (tree, worn) in _helms.items():
         parts = by_mode[worn]

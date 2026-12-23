@@ -1,6 +1,6 @@
 """Hair as it looks under an open helm: only what shows below the brow band, pressed in where the helm sits.
 
-Purpose: capped(hair) -> Cap. Dependencies: numpy, kit.py. API: capped, Cap, inside, shell_radius, polar, BAND, CUT, SHELL.
+Purpose: capped(hair) -> Cap. Dependencies: numpy, kit.py. API: capped, deep_cap, Cap, inside, shell_radius, polar, BAND, CUT, SHELL.
 The helm is the shell the armour uses (roblox/models/items): an oval of SHELL round the head that starts at BAND.
 Everything above CUT is gone (it is inside the helm), and hair just below the band is drawn in to it over a hand's breadth.
 """
@@ -12,16 +12,16 @@ import numpy as np
 
 import kit
 
-SHELL = (0.735, 0.69, 0.095)  # half width, half depth, how far its middle lies behind the head's: what the snuggest cap leaves
+SHELL = (0.69, 0.655, 0.06)  # half width, half depth, how far its middle lies behind the head's: what the snuggest cap leaves
 BAND = 0.22  # height of the lower edge of the helm
 CUT = 0.32  # hair is cut here, a little inside the helm
-LOW = -0.32  # from here down hair hangs as it always does
+LOW = -0.40  # from here down hair hangs as it always does
 ROOM = 0.03  # between the hair and the inside of the helm
 DOME = 0.79  # height where the helm closes
 SMALL = 140  # fewer points than this below the band is a stray tuft (a crest, a loc): better nothing at all
 # Nobody pulls a helm over a high tail: these are tied low instead, and borrow the whole low style (its tail still sways). The others
 # would come out through cheek plates: they borrow a calmer style of the same kind
-TIED_LOW = {"HighTail": "LowTail", "HighBraid": "SingleBraid", "SideTail": "LowTail", "TwinTails": "LowTwins", "DrillCurls": "LongCurls", "Afro": "ShortAfro"}
+TIED_LOW = {"HighTail": "LowTail", "HighBraid": "SingleBraid", "SideTail": "LowTail", "TwinTails": "LowTwins", "DrillCurls": "LongCurls", "Afro": "ShortAfro", "BeadedElder": "LongLocs"}
 # Plaits that start in a star of combed locks get a round knot over it, (azimuth, polar angle, lift), as the low twin tails have
 KNOTS = {"TwinBraids": ((112, 96, .08), (-112, 96, .08)), "SideBraid": ((112, 98, .09),)}
 # Helms that reach down to the nape ("deep"): most hair would come out through the back plate. Long styles (measured with check_caps.py) are
@@ -35,6 +35,8 @@ DEEP = dict.fromkeys((
 ), "NapeTail") | dict.fromkeys((
     "Shag", "ChinBob", "AsymBob", "Lob", "Waves", "LowBun", "Chignon", "BraidBob", "CurlyBob", "Feathered", "CurlyTail", "SideBun",
 ))
+NAPE = -0.47  # a deep helm covers everything above this
+TIGHT = (0.603, 0.645)  # under a deep helm no hair lies further from the head's axis than this: at the brow, at the sides and back
 AZ, ZS = 36, 14  # cells of the thickness map: round the head, and from LOW to CUT
 
 
@@ -71,13 +73,18 @@ def inside(v: np.ndarray, room: float = ROOM) -> bool:
     return bool((r <= shell_radius(az, room) * np.sqrt(1 - share ** 2)).all())
 
 
-def press(v: np.ndarray) -> np.ndarray:
-    """Draws the hair in towards the head near the band, keeping the order of its layers."""
+def tight(az: np.ndarray) -> np.ndarray:
+    """The same for a deep helm: it lies close to the head all round."""
+    return TIGHT[0] + (TIGHT[1] - TIGHT[0]) * kit.smooth(65, 95, np.degrees(np.abs(az)))
+
+
+def press(v: np.ndarray, helm=shell_radius, low: float = LOW, full: float = -.08) -> np.ndarray:
+    """Draws the hair in towards the head near the band, keeping the order of its layers: not below `low`, wholly from `full` up."""
     az, r = polar(v)
     z = v[:, 2]
-    near = z > LOW
+    near = z > low
     cell_a = (az + np.pi) / (2 * np.pi) * AZ
-    cell_z = np.clip((z - LOW) / (CUT + .1 - LOW), 0, 1) * (ZS - 1)
+    cell_z = np.clip((z - low) / (CUT + .1 - low), 0, 1) * (ZS - 1)
     most = np.full((AZ, ZS), kit.HEAD_R)
     np.maximum.at(most, (cell_a[near].astype(int) % AZ, np.round(cell_z[near]).astype(int)), r[near])
     wide = np.max([np.roll(most, (i, 0), (0, 1)) for i in (-1, 0, 1)], 0)
@@ -88,8 +95,8 @@ def press(v: np.ndarray) -> np.ndarray:
     t = cell_a - a0
     row = np.round(cell_z).astype(int)
     thick = wide[a0 % AZ, row] * (1 - t) + wide[(a0 + 1) % AZ, row] * t
-    free = 1 - kit.smooth(LOW, BAND - .03, z)  # 0 at the helm, 1 where the hair hangs free
-    limit = shell_radius(az)
+    free = 1 - kit.smooth(low, full, z)  # 0 at the helm, 1 where the hair hangs free
+    limit = helm(az)
     base = kit.HEAD_R - .02
     k = np.minimum(1, (limit - base) / np.maximum(thick - base, 1e-6))
     pressed = np.where(r > base, base + (r - base) * k, r)
@@ -158,3 +165,8 @@ def capped(hair: kit.Hair) -> Cap:
     fit = np.where(pv[:, 2] > BAND, np.minimum(1, shell_radius(az) / np.maximum(r, 1e-9)), 1)
     pv[:, :2] *= fit[:, None]
     return Cap("low", keep, pv, pf, pc)
+
+
+def deep_cap(cap: Cap) -> np.ndarray:
+    """The points of a trimmed style under a deep helm: drawn in close to the head down to the nape, free below it."""
+    return press(cap.v, tight, NAPE - .13, NAPE)

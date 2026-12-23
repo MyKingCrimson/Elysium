@@ -64,12 +64,16 @@ local function hang(head: BasePart, template: BasePart, shape: any, pivotAt: { n
 end
 
 -- The meshes that stand in for a style under an open helm, by name: its own trimmed one, or all that shows of a low-tied style.
-local function standIns(styleId: string, cap: any): { [string]: { shape: any, pivot: { number }? } }
+local function standIns(styleId: string, cap: any, deep: boolean): { [string]: { shape: any, pivot: { number }? } }
 	local out = {}
 	local source = cap.as or styleId
 	if cap.tucked then return out end
 	local trimmed = HairCaps[source]
-	if trimmed and trimmed.size then out[CFG.CapPrefix .. source] = { shape = trimmed } end
+	if deep and trimmed and type(trimmed.deep) == "table" then
+		out[CFG.CapPrefix .. source .. "Deep"] = { shape = trimmed.deep }
+	elseif trimmed and trimmed.size then
+		out[CFG.CapPrefix .. source] = { shape = trimmed }
+	end
 	if cap.as then
 		local style = HairData.ById[source]
 		for _, shape in ipairs(style.meshes) do
@@ -85,7 +89,7 @@ end
 local function capOf(char: Model, styleId: string): any
 	local mode, cap = char:GetAttribute(CFG.CapAttribute), HairCaps[styleId]
 	if not cap or (mode ~= "cap" and mode ~= "deep") then return nil end
-	if mode == "deep" and cap.deep ~= nil then
+	if mode == "deep" and cap.deep ~= nil and type(cap.deep) ~= "table" then
 		return { keep = {}, as = cap.deep or nil, tucked = not cap.deep }
 	end
 	return cap
@@ -96,7 +100,7 @@ local function refresh(char: Model, model: Model)
 	local styleId = model:GetAttribute("Style") :: string
 	local hidden = model:GetAttribute("Hidden") == true
 	local cap = if hidden then nil else capOf(char, styleId)
-	local wanted = if cap then standIns(styleId, cap) else {}
+	local wanted = if cap then standIns(styleId, cap, char:GetAttribute(CFG.CapAttribute) == "deep") else {}
 	local own = "^Hair_" .. styleId .. "_(%a+)$"
 	for _, p in ipairs(model:GetChildren()) do
 		if p:IsA("BasePart") then

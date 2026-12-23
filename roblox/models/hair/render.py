@@ -198,7 +198,7 @@ def helm():
 
 
 def under_helm(hair: kit.Hair) -> kit.Hair:
-    """The style as HairVisuals shows it with ElysiumHairCap = "cap"."""
+    """The style as HairVisuals shows it with ElysiumHairCap = "cap" or, with HAIR_CAP=deep, "deep"."""
     cap = caps.capped(hair)
     if cap.mode == "as":
         return under_helm(styles.build(cap.other))
@@ -208,7 +208,7 @@ def under_helm(hair: kit.Hair) -> kit.Hair:
         if c not in cap.keep:
             hair.v[c], hair.f[c], hair.c[c] = [], [], []
     if cap.mode == "low":
-        hair.v["Hair"], hair.f["Hair"], hair.c["Hair"] = cap.v.tolist(), cap.f, cap.c.tolist()
+        hair.v["Hair"], hair.f["Hair"], hair.c["Hair"] = (caps.deep_cap(cap) if os.environ.get("HAIR_CAP") == "deep" else cap.v).tolist(), cap.f, cap.c.tolist()
     return hair
 
 
