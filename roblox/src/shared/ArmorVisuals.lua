@@ -297,14 +297,12 @@ end
 -- the horns grow); a helmet item can say openCap = true for the same.
 local HAIR_CAP = "ElysiumHairCap"
 local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
-	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep",
-	WayfarerLady = "cap", WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep",
-	DeerLady = "cap", MoonmarkedLady = "cap", HareLady = "deep", BoarLady = "deep", BearLady = "deep",
-	WolfLady = "deep", AlphaWolfLady = "deep", UrukLady = "all", ThaneLady = "cap", MournerLady = "cap", LedgerLady = "deep",
-	TideLady = "all", FirstFlameLady = "all", BornBetweenLady = "all", NoctyrLady = "all", NailwardenLady = "all", OdinUnitLady = "deep",
-	CoachmanLady = "deep", UnnamedKingLady = "all", WyrmscaleLady = "deep", WallPaladinLady = "deep", InquisitorLady = "all", ViaticLady = "cap",
-	LeviathanLady = "cap", StormWallLady = "deep", AstorreLady = "all", FellLegionLady = "all", VessinaLady = "all", ArrendellLady = "all",
-	AesirLady = "cap", GladiatorLady = "cap" }
+	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep", WayfarerLady = "cap",
+	WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep", DeerLady = "cap", MoonmarkedLady = "cap", HareLady = "deep",
+	BoarLady = "deep", BearLady = "deep", WolfLady = "deep", AlphaWolfLady = "deep", UrukLady = "all", ThaneLady = "deep",
+	TideLady = "all", FirstFlameLady = "all", BornBetweenLady = "all", NoctyrLady = "all", NailwardenLady = "all", UnnamedKingLady = "all",
+	InquisitorLady = "all", ViaticLady = "cap", LeviathanLady = "deep", AstorreLady = "all", FellLegionLady = "all", VessinaLady = "all",
+	ArrendellLady = "all", AesirLady = "deep", GladiatorLady = "deep" }
 local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true,
 	DeerLady = "ears", MoonmarkedLady = "ears",
 	UrukLady = "ears", TideLady = "ears", FirstFlameLady = "ears", BornBetweenLady = "ears", NoctyrLady = "ears", UnnamedKingLady = "ears",

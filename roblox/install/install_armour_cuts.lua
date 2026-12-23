@@ -16,14 +16,12 @@ local function swap(name: string, body: string)
 end
 
 swap("OPEN_CAP", [==[local OPEN_CAP = { MithralLady = "all", CrimsonSteelLady = "all", GoldLady = "all", SteelLady = "cap", IronLady = "cap", PlatinumLady = "cap",
-	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep",
-	WayfarerLady = "cap", WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep",
-	DeerLady = "cap", MoonmarkedLady = "cap", HareLady = "deep", BoarLady = "deep", BearLady = "deep",
-	WolfLady = "deep", AlphaWolfLady = "deep", UrukLady = "all", ThaneLady = "cap", MournerLady = "cap", LedgerLady = "deep",
-	TideLady = "all", FirstFlameLady = "all", BornBetweenLady = "all", NoctyrLady = "all", NailwardenLady = "all", OdinUnitLady = "deep",
-	CoachmanLady = "deep", UnnamedKingLady = "all", WyrmscaleLady = "deep", WallPaladinLady = "deep", InquisitorLady = "all", ViaticLady = "cap",
-	LeviathanLady = "cap", StormWallLady = "deep", AstorreLady = "all", FellLegionLady = "all", VessinaLady = "all", ArrendellLady = "all",
-	AesirLady = "cap", GladiatorLady = "cap" }]==])
+	ColdIronLady = "cap", ObsidianLady = "cap", AdamantineLady = "deep", SilverLady = "deep", CopperLady = "deep", WayfarerLady = "cap",
+	WardenLady = "deep", VanguardLady = "cap", WarlordLady = "deep", DeerLady = "cap", MoonmarkedLady = "cap", HareLady = "deep",
+	BoarLady = "deep", BearLady = "deep", WolfLady = "deep", AlphaWolfLady = "deep", UrukLady = "all", ThaneLady = "deep",
+	TideLady = "all", FirstFlameLady = "all", BornBetweenLady = "all", NoctyrLady = "all", NailwardenLady = "all", UnnamedKingLady = "all",
+	InquisitorLady = "all", ViaticLady = "cap", LeviathanLady = "deep", AstorreLady = "all", FellLegionLady = "all", VessinaLady = "all",
+	ArrendellLady = "all", AesirLady = "deep", GladiatorLady = "deep" }]==])
 swap("OPEN_EARS", [==[local OPEN_EARS = { MithralLady = true, GoldLady = true, PlatinumLady = true, CrimsonSteelLady = true, IronLady = "ears", WayfarerLady = true,
 	DeerLady = "ears", MoonmarkedLady = "ears",
 	UrukLady = "ears", TideLady = "ears", FirstFlameLady = "ears", BornBetweenLady = "ears", NoctyrLady = "ears", UnnamedKingLady = "ears",
@@ -48,6 +46,39 @@ swap("OVER_TAIL", [==[local OVER_TAIL = { FoldedCape = true, TornCape = true, Ar
 	GiantCoat = true, UnitTails = true, DrivingCoat = true, KingRobe = true, LeafTrain = true, WyrmCoat = true, WyrmTail = true,
 	WallSurcoat = true, SealCoat = true, SealCape = true, DiscSkirt = true, OilSkirt = true, TileBell = true, RuneKilt = true,
 	ParadeCoat = true, PinnedSkirt = true, LivingSkirt = true, ScaleCoat = true, FurMantle = true, PlatedKilt = true }]==])
+
+local models = RS:FindFirstChild("ItemModels")
+local function patch(before: string, added: string)
+	if not models then table.insert(lines, "ItemModels: SCRIPT MISSING") return end
+	local source = models.Source
+	if string.find(source, added, 1, true) then table.insert(lines, "ItemModels: already in place") return end
+	local at, stop = string.find(source, before, 1, true)
+	if not at or string.find(source, before, stop + 1, true) then table.insert(lines, "ItemModels: NOT APPLIED") return end
+	models.Source = string.sub(source, 1, at - 1) .. added .. string.sub(source, at)
+	table.insert(lines, "ItemModels: applied")
+end
+patch([==[
+-- Dresses one equipment slot in mesh armour. Returns false when any piece is
+-- missing, having added nothing, so the caller draws its own shapes instead.
+function ItemModels.dress]==], [==[
+-- A tiefling's horns come through an open helm that is made for it with a ring round the foot of each ("PlatinumLadyRamRingsHelm").
+local function hornRings(char: Instance, helm: string): string?
+	for _, d in ipairs(char:GetDescendants()) do
+		local shape = d:GetAttribute("RaceSlot") == "Horns" and string.match(d.Name, "Horns_(%a+)")
+		if shape then
+			local name = string.gsub(helm, "Helm$", shape .. "RingsHelm")
+			return ItemModels.available(name) and name or nil
+		end
+	end
+	return nil
+end
+
+]==])
+patch([==[
+	for _, entry in ipairs(wanted) do]==], [==[
+	local rings = slotType == "Helmet" and wanted[1] and hornRings(char, wanted[1].name)
+	if rings then table.insert(wanted, { name = rings, part = wanted[1].part }) end
+]==])
 
 local report = SS:FindFirstChild("ArmourCutsReport") or Instance.new("StringValue")
 report.Name = "ArmourCutsReport"

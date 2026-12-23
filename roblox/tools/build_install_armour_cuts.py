@@ -1,4 +1,4 @@
-"""Builds roblox/install/install_armour_cuts.lua: ArmorVisuals' tables on her helms (hair, ears, brace) and on the cloths that hang over a tail.
+"""Builds roblox/install/install_armour_cuts.lua: ArmorVisuals' tables on her helms (hair, ears, brace) on the cloths that hang over a tail, and ItemModels' rings round horns.
 
 Purpose: a new pair of sets needs only new rows in these tables; the installer swaps the whole tables and leaves every other line of the place's script alone.
 Dependencies: roblox/src/shared/ArmorVisuals.lua (the tables as they should be).
@@ -30,6 +30,17 @@ end
 
 """
 FOOT = """
+local models = RS:FindFirstChild("ItemModels")
+local function patch(before: string, added: string)
+	if not models then table.insert(lines, "ItemModels: SCRIPT MISSING") return end
+	local source = models.Source
+	if string.find(source, added, 1, true) then table.insert(lines, "ItemModels: already in place") return end
+	local at, stop = string.find(source, before, 1, true)
+	if not at or string.find(source, before, stop + 1, true) then table.insert(lines, "ItemModels: NOT APPLIED") return end
+	models.Source = string.sub(source, 1, at - 1) .. added .. string.sub(source, at)
+	table.insert(lines, "ItemModels: applied")
+end
+%PATCHES%
 local report = SS:FindFirstChild("ArmourCutsReport") or Instance.new("StringValue")
 report.Name = "ArmourCutsReport"
 report.Value = table.concat(lines, "\\n")
@@ -43,9 +54,20 @@ def table_of(source: str, name: str) -> str:
     return source[start:source.index("}", start) + 1]
 
 
+def rings() -> str:
+    """The two places of ItemModels that put the rings on, cut from the source so both stay one text."""
+    source = (ROOT / "src/shared/ItemModels.lua").read_text()
+    start = source.index("-- A tiefling's horns come through")
+    helper = source[start:source.index("\nend\n\n", start) + 6]
+    after = source[start + len(helper):]
+    call = source[source.index("\tlocal rings = slotType"):source.index("\tfor _, entry in ipairs(wanted) do")]
+    calls = ((after[:after.index("(parent: Instance")], helper), ("\tfor _, entry in ipairs(wanted) do", call))
+    return "".join(f"patch([==[\n{before}]==], [==[\n{added}]==])\n" for before, added in calls)
+
+
 if __name__ == "__main__":
     source = (ROOT / "src/shared/ArmorVisuals.lua").read_text()
     body = "".join(f'swap("{name}", [==[{table_of(source, name)}]==])\n' for name in TABLES)
     out = ROOT / "install/install_armour_cuts.lua"
-    out.write_text(HEAD + body + FOOT)
+    out.write_text(HEAD + body + FOOT.replace("%PATCHES%", rings()))
     print(out, len(out.read_text()), "bytes")

@@ -284,6 +284,18 @@ local function wornTint(look: { [string]: any }): Color3?
 	return look.gem or (look.socket and CFG.EmptySocket) or look.color
 end
 
+-- A tiefling's horns come through an open helm that is made for it with a ring round the foot of each ("PlatinumLadyRamRingsHelm").
+local function hornRings(char: Instance, helm: string): string?
+	for _, d in ipairs(char:GetDescendants()) do
+		local shape = d:GetAttribute("RaceSlot") == "Horns" and string.match(d.Name, "Horns_(%a+)")
+		if shape then
+			local name = string.gsub(helm, "Helm$", shape .. "RingsHelm")
+			return ItemModels.available(name) and name or nil
+		end
+	end
+	return nil
+end
+
 -- Dresses one equipment slot in mesh armour. Returns false when any piece is
 -- missing, having added nothing, so the caller draws its own shapes instead.
 function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: ItemDef, shadows: boolean): boolean
@@ -308,6 +320,8 @@ function ItemModels.dress(parent: Instance, char: Model, slotType: string, def: 
 			end
 		end
 	end
+	local rings = slotType == "Helmet" and wanted[1] and hornRings(char, wanted[1].name)
+	if rings then table.insert(wanted, { name = rings, part = wanted[1].part }) end
 	for _, entry in ipairs(wanted) do
 		local model = ItemModels.wear(entry.name, entry.part, wornTint(look))
 		if model then
