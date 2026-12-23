@@ -351,7 +351,12 @@ local OVER_TAIL = { FoldedCape = true, TornCape = true, ArmingSkirtCoins = true,
 	WindowCape = true, StrapCape = true, TrainCape = true, SpineCape = true,
 	SunSurcoat = true, OathCoat = true, CoinCoat = true, RibCoat = true, TileSkirt = true, RuneApron = true, BoneCoat = true,
 	LaceCoat = true, LeafSkirt = true, BronzeCoat = true, TonguedKilt = true, SunCape = true, OathCape = true, StormCape = true,
-	BoneCape = true, RuneCape = true, LaurelCape = true } -- cloth kinds that hang behind the hips
+	BoneCape = true, RuneCape = true, LaurelCape = true,
+	WolfCoat = true, WolfPelt = true, AlphaCoat = true, AlphaPelt = true, FleeceSkirt = true, GrudgeSkirt = true, MendedCloak = true,
+	AshRobe = true, LeafCloak = true, HourCoat = true, FinSkirt = true, FlameRobe = true, WaveSkirt = true, ButtressSkirt = true,
+	GiantCoat = true, UnitTails = true, DrivingCoat = true, KingRobe = true, LeafTrain = true, WyrmCoat = true, WyrmTail = true,
+	WallSurcoat = true, SealCoat = true, SealCape = true, DiscSkirt = true, OilSkirt = true, TileBell = true, RuneKilt = true,
+	ParadeCoat = true, PinnedSkirt = true, LivingSkirt = true, ScaleCoat = true, FurMantle = true, PlatedKilt = true } -- cloth kinds that hang behind the hips
 
 local FIXED_MASK = { CopperHelm = true, CoachmanHelm = true } -- closed over the mouth with no visor to lift
 
