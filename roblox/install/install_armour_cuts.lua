@@ -55,6 +55,7 @@ swap("OVER_TAIL", [==[local OVER_TAIL = { FoldedCape = true, TornCape = true, Ar
 	GiantCoat = true, UnitTails = true, DrivingCoat = true, KingRobe = true, LeafTrain = true, WyrmCoat = true, WyrmTail = true,
 	WallSurcoat = true, SealCoat = true, SealCape = true, DiscSkirt = true, OilSkirt = true, TileBell = true, RuneKilt = true,
 	ParadeCoat = true, PinnedSkirt = true, LivingSkirt = true, ScaleCoat = true, FurMantle = true, PlatedKilt = true,
+	CopperDexSkirt = true, CopperArcaneSkirt = true, CrimsonSteelDexSkirt = true, CrimsonSteelArcaneSkirt = true, PlatinumDexSkirt = true, PlatinumArcaneSkirt = true,
 	CopperMedLadySkirt = true, CopperDexLadySkirt = true, CopperArcaneLadySkirt = true, IronMedLadySkirt = true, IronDexLadySkirt = true, IronArcaneLadySkirt = true,
 	SteelMedLadySkirt = true, SteelDexLadySkirt = true, SteelArcaneLadySkirt = true, ColdIronMedLadySkirt = true, ColdIronDexLadySkirt = true, ColdIronArcaneLadySkirt = true,
 	CrimsonSteelMedLadySkirt = true, CrimsonSteelDexLadySkirt = true, CrimsonSteelArcaneLadySkirt = true, MithralMedLadySkirt = true, MithralDexLadySkirt = true, MithralArcaneLadySkirt = true,
