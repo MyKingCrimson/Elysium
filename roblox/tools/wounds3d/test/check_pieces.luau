@@ -156,7 +156,7 @@ local function limbs()
 	local trim = Instance.new("Decal") trim.Parent = plate
 	SpellFX.regrow(char, "LeftArm", 0)
 	wait(1)
-	check(math.abs(lower.LocalTransparencyModifier - 0.84) < 0.01 and plate.LocalTransparencyModifier > 0.99 and trim.LocalTransparencyModifier > 0.99, "the limb is see-through, its armour and trim out of the way")
+	check(math.abs(lower.LocalTransparencyModifier - 0.95) < 0.01 and plate.LocalTransparencyModifier > 0.99 and trim.LocalTransparencyModifier > 0.99, "the limb is see-through, its armour and trim out of the way")
 	check(hand.LocalTransparencyModifier == 0 and chest.LocalTransparencyModifier == 0, "the hand and the body stay")
 	SpellFX.regrow(char, "LeftArm", 0) -- a second Mend on the same limb must not start over it
 	wait(3)

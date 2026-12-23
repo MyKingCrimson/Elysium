@@ -261,12 +261,21 @@ function Limbs.new(options: Options): Limb
 	end
 
 	local walls: { Piece } = {}
+	local panes: { Piece } = {}
 	for _, segment in segments do
 		local wall = add("MendLimbWalls", segment.host, CFG.Dark)
 		local size = segment.host.Size
 		wall.part.Size = Vector3.new(size.X * 0.99, size.Y, size.Z * 0.99)
 		wall.weld.C0 = CFrame.identity
 		wall.part.Parent = outline
+		-- the near sides: a faint dark pane, so the limb reads as glass and not as an open box
+		if quality >= 1 then
+			local pane = add("MendLimbPane", segment.host, CFG.Dark)
+			pane.part.Size = Vector3.new(size.X * 1.004, size.Y, size.Z * 1.004)
+			pane.weld.C0 = CFrame.identity
+			pane.part.Parent = outline
+			table.insert(panes, pane)
+		end
 		table.insert(walls, wall)
 	end
 
@@ -435,6 +444,9 @@ function Limbs.new(options: Options): Limb
 		local open = skin < 1
 		for _, wall in walls do
 			wall.part.Transparency = if t < TIME.Away[1] or back >= 1 then 1 else 1 - (1 - CFG.Walls) * glass
+		end
+		for _, pane in panes do
+			pane.part.Transparency = if t < TIME.Away[1] or back >= 1 then 1 else 1 - (1 - CFG.Pane) * glass
 		end
 		local grown, corded = span(t, TIME.Bone), span(t, TIME.Cord)
 		for _, b in bones do

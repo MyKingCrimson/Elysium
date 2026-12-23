@@ -30,8 +30,15 @@ def bone_end(v, a):
     lobe = .72 + .28 * abs(math.cos(a)) ** 1.4 - .1 * abs(math.sin(a)) ** 3; swell = W.ramp(v, 0, .6); swell = swell * swell * (3 - 2 * swell)
     r = .5 * (.52 + (lobe - .52) * swell); close = math.sqrt(max(0, 1 - max(0, (v - .62) / .38) ** 2.2)); dip = .07 * abs(math.sin(a)) ** 4 * W.ramp(v, .6, .95)
     return r * close, v - .5 - dip, .7 + .3 * swell - .3 * abs(math.sin(a)) ** 6 * swell
-def cord(v, a):
-    ply = abs(math.cos(a - v * math.pi * 3)); return .5 * (.72 + .28 * ply), v - .5, .58 + .42 * ply
+def cord(name, rows=26, around=8):
+    """Two strands laid round each other. The mesh turns with them, so light and dark follow the twist and nothing else."""
+    p = Piece(name); grid = []
+    for i in range(rows + 1):
+        v, row = i / rows, []
+        for j in range(around + 1):
+            a = j / around * TAU; ply = abs(math.cos(a)); q = .5 * (.72 + .28 * ply); row.append(p.point((math.cos(a + v * math.pi * 3) * q, v - .5, math.sin(a + v * math.pi * 3) * q), .5 + .5 * ply))
+        grid.append(row)
+    p.grid(grid); return p
 
 PROFILE = [(-1, 0, .3), (-.84, 1, .96), (-.6, .38, .45), (0, .95, 1), (.6, .38, .45), (.84, 1, .96), (1, 0, .3)] # across the band: rim, groove, raised middle
 def band(name, wide=.048, high=.03):
@@ -53,15 +60,13 @@ def wedge(name):
     return p
 
 def skin_edge(name):
-    """The gold hem skin grows behind: a thin rim with small wedges hanging from it, two to a side, one stud wide."""
+    """The gold hem skin grows behind: one zigzag of small wedges, four to a side, one stud wide."""
     p = Piece(name); p.hard = True
     def tri(q, s):
         n = np.cross(np.subtract(q[1], q[0]), np.subtract(q[2], q[0])); q = q if n[2] > 0 else q[::-1]; p.f.append(tuple(p.point(k, s) for k in q))
-    top, z = .012, .012
-    for x0 in (-.5, 0):
-        for a, b in ((0, .11), (.39, .5)): # the rim between the wedges
-            for q in (((x0 + a, top, 0), (x0 + b, top, 0), (x0 + b, 0, z)), ((x0 + a, top, 0), (x0 + b, 0, z), (x0 + a, 0, z)), ((x0 + a, 0, z), (x0 + b, 0, z), (x0 + b, -top, 0)), ((x0 + a, 0, z), (x0 + b, -top, 0), (x0 + a, -top, 0))): tri(q, .95)
-        l, r, m = x0 + .11, x0 + .39, x0 + .25; tip, peak = (m, -.115, .002), (m, -.012, .024)
+    top = .012
+    for l in (-.5, -.25, 0, .25):
+        r = l + .25; m = l + .125; tip, peak = (m, -.1, .002), (m, -.008, .024)
         for q, s in ((((l, top, 0), (r, top, 0), peak), .9), (((l, top, 0), peak, (l, -top, 0)), 1), (((r, top, 0), (r, -top, 0), peak), .85), (((l, -top, 0), peak, tip), 1), (((r, -top, 0), tip, peak), .8)): tri(q, s)
     return p
 
@@ -75,7 +80,7 @@ def walls(name):
     return p
 
 def pieces():
-    return [lathe('MendBoneShaft', 6, 18, bone_shaft), lathe('MendBoneEnd', 14, 22, bone_end), lathe('MendCord', 26, 8, cord),
+    return [lathe('MendBoneShaft', 6, 18, bone_shaft), lathe('MendBoneEnd', 14, 22, bone_end), cord('MendCord'),
         band('MendBand'), wedge('MendWedge'), skin_edge('MendSkinEdge'), walls('MendLimbWalls')]
 
 def outward(p):

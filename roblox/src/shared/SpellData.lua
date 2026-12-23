@@ -884,10 +884,10 @@ return {
 				-- At = place from the elbow or knee, as a share of the part above (+) or below (-) it; the last one is the only one on Lowest
 				Bands = { { At = -0.34, Lean = 3, Starts = 0.92, Flip = 1 }, { At = 0.36, Lean = 2, Starts = 1.12, Flip = -1 }, { At = 0, Lean = -2.5, Starts = 1.32, Flip = 1 } },
 				Most = { [0] = 2, 4, 8, 12 }, -- limbs healing in full at once on this client, by quality; more play as on Lowest
-				Front = 0.84, Walls = 0.32, -- how clear the near side and the dark far walls are
-				Dark = Color3.fromRGB(28, 21, 40), Bone = Color3.fromRGB(226, 214, 184), BoneMaterial = Enum.Material.Neon, CordMaterial = Enum.Material.Neon,
+				Front = 0.95, Pane = 0.84, Walls = 0.32, -- how clear the limb itself, the dark near sides and the dark far walls are
+				Dark = Color3.fromRGB(28, 21, 40), Bone = Color3.fromRGB(250, 226, 164), BoneMaterial = Enum.Material.Neon, CordMaterial = Enum.Material.Neon,
 				Gold = "CastGold", Settle = "Verdigris", HotWhite = 0.35, CordDim = 0.22,
-				BoneWide = 0.2, KnobWide = 0.36, KnobTall = 0.62, -- shares of the limb's thickness; Tall = of the knob's own width
+				BoneWide = 0.175, KnobWide = 0.36, KnobTall = 0.62, -- shares of the limb's thickness; Tall = of the knob's own width
 				Cords = { [0] = 0, 3, 5, 5 }, CordWide = 0.12, CordOut = 0.68, CordTurn = 0.7, CordStagger = 0.4, -- Wide in studs, Out = share of the half width, Turn in radians per part
 				BandOff = 0.012, BandLoose = 0.13, SinkDeep = 0.05, WedgeSize = 1.4, WedgeOver = 0.024, SkinWide = 0.975,
 				RingFrom = 1.2, RingTo = 2.3, RingThick = 0.8, RingLean = 8, -- widths of the limb; degrees
