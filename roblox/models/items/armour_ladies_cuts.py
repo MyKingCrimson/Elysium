@@ -194,7 +194,11 @@ def dex_pauldron(m, left=False):
     rows = [(0.10, 0.735, 0.720), (0.44, 0.710, 0.700), (0.70, 0.590, 0.590), (0.85, 0.30, 0.30)]
     if m.flat:
         rows = [(z, a + 0.05, b + 0.05) for z, a, b in rows]
-    return parts + [CU.plate(m, "Shoulder", rows, 90, 82, n=4.2, us=11, belly=0.03, thick=0.05)] + ([] if m.name == "Adamantine" else CU.sign(m, (0.80 if m.flat else 0.755, 0, 0.36), 90, 0.72))
+    badge = [] if m.name == "Adamantine" else CU.sign(m, (0.80 if m.flat else 0.685 if m.name == "Iron" else 0.755, 0, 0.36), 90, 0.72)
+    if m.name == "Iron":
+        for bar in badge:  # crossed bars show their flat edges from behind: matt, or they flash white
+            bar.tone = replace(bar.tone, rough=0.75)
+    return parts + [CU.plate(m, "Shoulder", rows, 90, 82, n=4.2, us=11, belly=0.03, thick=0.05)] + badge
 
 
 def dex_bracer(m):
@@ -506,6 +510,12 @@ def veil(tone, trim, span=(58, 302), foot=-0.62, wide=1.0, top=0.30, name="Veil"
     return limb(name, rows, span, 2.3, us=19, vs=5, tone=tone, at=SNUG, rims="blr", back=True, thick=0.03, low=lambda th: -0.16 * np.clip(1 - near(th, 180) / 90, 0, 1), relief=lambda c: 0.030 * np.abs(np.sin(c.u * math.pi * 11)) * smooth(1.0, 0.4, c.v) + 0.010 * at(c), layers=lambda c, h: [(at(c), trim)])
 
 
+def cloth_cap(tone):
+    """Closes the crown inside a ring or a gable whose veil hides all hair: the same cloth, pulled smooth over the skull."""
+    rows = [(0.20, 0.758, 0.705), (0.42, 0.754, 0.702), (0.58, 0.668, 0.634), (0.70, 0.480, 0.466), (0.755, 0.240, 0.236), (0.766, 0.004, 0.004)]
+    return limb("Cap", rows, FULL, 2.3, us=19, vs=6, tone=tone, at=SNUG, rims="", relief=lambda c: 0.026 * np.abs(np.sin(c.u * math.pi * 11)) * smooth(1.0, 0.5, c.v))
+
+
 def mystic_copper(m):
     """One great spring of copper wire standing behind the head, as wide as the shoulders."""
     parts = [circlet("Band", m.rim, 0.275, 0.08, 0.004), *brow_stone(m, 0.28, 0.06)]
@@ -525,7 +535,7 @@ def mystic_iron(m):
         a, o = np.array(skin(t, 0.22, 0.055)), np.array(out_at(t))
         parts.append(I.cut(roll(f"Nail{i}", [tuple(a), tuple(a + o * 0.02 + (0, 0, 0.12 + tall * 0.6)), tuple(a + o * 0.05 + (0, 0, 0.12 + tall))], lambda u: 0.058 * np.clip((1 - u) / 0.45, 0.06, 1), m.main, us=[0, 0.35, 0.58, 1], sides=4)))
         parts.append(disc(f"Head{i}", tuple(a + o * 0.02 + (0, 0, -0.01)), tuple(o), 0.066, [(1, -0.03), (0.85, 0.024), (0, 0.040)], m.deep, 4))
-    return parts + [veil(shade(m.cloth, 0.95), m.main, (64, 296))]
+    return parts + [cloth_cap(shade(m.cloth, 0.95)), veil(shade(m.cloth, 0.95), m.main, (64, 296))]
 
 
 def mystic_steel(m):
@@ -569,7 +579,7 @@ def mystic_crimson(m):
         for s in (-1, 1):
             way = [(s * w * 0.96, y + 0.16, foot - 0.22), (s * w, y + 0.08, foot + 0.12), (s * w * 0.62, y, foot + 0.12 + (top - foot - 0.12) * 0.42), (s * -0.012, y, top)]
             parts.append(K.ribbon(f"Gable{i}{s}", way, 0.17, m.main, across=(s * 0.70, 0, 0.72), us=9, vs=4, bow=0.03, thick=0.045, rims="btlr", back=True, flip=s > 0, relief=lambda c: C.lip(c, "bt", 0.016) + 0.012 * np.sin(c.x * 9)))
-    return parts + [veil(shade(m.cloth, 0.8), m.main, (72, 288), -0.62, 1.0, 0.42)]
+    return parts + [cloth_cap(shade(m.cloth, 0.8)), veil(shade(m.cloth, 0.8), m.main, (72, 288), -0.62, 1.0, 0.42)]
 
 
 def mystic_silver(m):
@@ -660,9 +670,9 @@ def mystic_adamant(m):
     """The stepped mountain her people dig: three squared terraces, a lit doorway in the lowest."""
     parts = []
     turn = [-180, -146, -124, -90, -56, -34, 0, 34, 56, 90, 124, 146, 180]
-    for i, (z, tall, a, b) in enumerate(((0.24, 0.30, 0.800, 0.745), (0.54, 0.22, 0.600, 0.560), (0.76, 0.20, 0.400, 0.375))):
+    for i, (z, tall, a, b) in enumerate(((0.24, 0.35, 0.800, 0.745), (0.59, 0.20, 0.655, 0.650), (0.79, 0.22, 0.430, 0.400))):
         rows = [(z, a, b), (z + tall - 0.05, a, b), (z + tall, a - 0.05, b - 0.05), (z + tall + 0.002, 0.004, 0.004)]
-        parts.append(I.cut(limb(f"Terrace{i}", rows, FULL, 8 if i else 4.5, us=turn, vs=4, tone=m.main, at=(0, SNUG[1] + 0.03 * i), rims="b", back=True, thick=0.05, relief=lambda c: C.ground(c, 0.06, 0.028) * smooth(0.98, 0.9, c.v))))
+        parts.append(I.cut(limb(f"Terrace{i}", rows, FULL, 8 if i else 4.5, us=turn, vs=4, tone=m.main, at=(0, SNUG[1] + 0.03 * (i == 2)), rims="b", back=True, thick=0.05, relief=lambda c: C.ground(c, 0.06, 0.028) * smooth(0.98, 0.9, c.v))))
     door = [(-0.13, 0.27), (-0.13, 0.50), (0.13, 0.50), (0.13, 0.27)]
     y = -0.665
     parts.append(roll("Door", [(x, y - 0.02, z) for x, z in door], 0.034, m.rim, us=[0, 0.34, 0.36, 0.64, 0.66, 1], sides=4))
