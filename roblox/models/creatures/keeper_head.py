@@ -28,7 +28,8 @@ SKIN = ("#46484a", "#dccfbd")
 INSIDE = ("#1c2429", "#4d5f65")  # the shell from below
 PALE_EDGE = "#93a5a6"
 SHELL_THICK = .13
-OPEN_HALVES = 50  # degrees each half swings out at most
+WINGS_AT = .6, -.6, .6  # s (each half on its own side), f, u: the line each half of the shell turns about goes through here, near the neck
+WINGS = 25, 60, 20  # degrees at most: how far the tip rises, spreads to the side, and the half leans outwards; like the wing cases of a scarab
 EYES_AT, EYES_FACE = (.02, .925, -.40), (0, .97, -.16)
 EYES = dict(size=.30, sizes=(1, .82, .68, .52, .40), seed=5, shape=(.85, 1.2), shut=(3,), raised=.16)
 
@@ -134,6 +135,8 @@ def _plate(k: int, half: int) -> list[Sheet]:
 
 
 # ---- the folds
+CREST = ((.42, .06, .50), (.35, .08, .67), (.17, .12, .79), (-.12, .11, .74), (-.33, .07, .56), (-.42, .15, .32))  # s, f, u: just under the edge of the skin round the topmost eye
+SCALP_FROM, SCALP_TO = .052, .064  # shares of a turn from the front where the scalp begins, to the right and to the left
 TIP_FROM = .3  # share of a fold's length where its lower joint begins to take over
 
 
@@ -194,10 +197,21 @@ def _bag(shut: float = 0.0, rows=330, cols=480) -> list[Sheet]:
     roof[..., 2] += .10 * pleat * np.sin(math.pi * np.clip(v * 1.05, 0, 1))
     roof_carried = {b: np.ones_like(v) * w[first][None] * (1 - v) for b, w in carried.items()}
     roof_carried["Head"] = 1 - sum(w for b, w in roof_carried.items() if b != "Head")
+    from scipy.interpolate import PchipInterpolator  # the scalp: from behind the topmost eye down to the rim of the bag, seen when the shell is open
+    w, x = np.linspace(0, 1, 90)[:, None], np.linspace(0, 1, 240)[None]
+    crest = at(*PchipInterpolator(np.linspace(0, 1, len(CREST)), CREST)(x[0]).T)[None]
+    turn = (SCALP_FROM + (1 - SCALP_FROM - SCALP_TO) * x[0]) * cols
+    row = (p - out * .05)[round(.10 / 1.12 * (rows - 1))]
+    rim = np.stack([np.interp(turn, np.arange(cols), row[:, k]) for k in range(3)], -1)[None]
+    crease = np.abs(np.sin(x * 15 + 2.1 * w + .8 * np.sin(x * 9 + 1))) ** .7
+    scalp = crest * (1 - w[..., None]) + rim * w[..., None]
+    scalp = scalp + ((.10 - .06 * crease) * np.sin(math.pi * w) * np.sin(math.pi * np.clip(x * 6, 0, .5)) * np.sin(math.pi * np.clip(6 - x * 6, 0, .5)))[..., None] * UP
     some = np.arange(0, cols, 10)
     sheets = [Sheet(p, mix(SKIN, shade), .8, carried, out, _pick(rows, np.linspace(0, 1, 42)), some, True),
               Sheet(inner[first:], mix(SKIN, .30 + .42 * (1 - shade) * (1 - .3 * u))[first:], .8, {b: w[first:] for b, w in carried.items()}, -out[first:], _pick(rows - first, np.linspace(0, 1, 13)), np.arange(0, cols, 16), True, .6),
-              Sheet(roof, mix(SKIN, (.12 + .50 * pleat) * (1 - .55 * v) + .05), .8, roof_carried, np.array((0, 0, -1.0)), _pick(90, (0, .3, .7, 1)), np.arange(0, cols, 16), True, .5)]
+              Sheet(roof, mix(SKIN, (.12 + .50 * pleat) * (1 - .55 * v) + .05), .8, roof_carried, np.array((0, 0, -1.0)), _pick(90, (0, .3, .7, 1)), np.arange(0, cols, 16), True, .5),
+              Sheet(scalp, mix(SKIN, .30 + .36 * (1 - crease) - .10 * np.sin(math.pi * w)), .8, {"Fold1": np.zeros(scalp.shape[:2]), "Head": np.ones(scalp.shape[:2])}, UP,
+                    _pick(90, (0, .2, .45, .7, 1)), _pick(240, np.linspace(0, 1, 25)), False, .7)]
     return sheets
 
 
@@ -213,8 +227,9 @@ def eyes() -> Cluster:
 
 @functools.lru_cache(None)
 def _folds() -> list[Sheet]:
-    skin, *rest = (eyes().sink(sheet, .75) for sheet in _bag())
-    return [replace(skin, thin=FOLD_TRIANGLES, bent=(skin.points + eyes().sink(_bag(1.0)[0], .75).points) / 2), *rest]
+    *bag, scalp = _bag()
+    skin, *rest = (eyes().sink(sheet, .75) for sheet in bag)
+    return [replace(skin, thin=FOLD_TRIANGLES, bent=(skin.points + eyes().sink(_bag(1.0)[0], .75).points) / 2), *rest, scalp]
 
 
 # ---- into meshes
@@ -222,9 +237,9 @@ def _folds() -> list[Sheet]:
 def pieces() -> dict:
     """{part: its sheets}. The Folds belong to the body's mesh, the rest to the head's."""
     out = {f"Shell{k + 1}{'Right' if half > 0 else 'Left'}": _plate(k, half) for half in (-1, 1) for k in range(len(PLATES))}
-    skin, inner, roof = _folds()
+    skin, inner, roof, scalp = _folds()
     out |= {f"Eye{k + 1}": eyes().sheets(k) for k in range(len(EYES["sizes"]))}
-    return {**out, "Folds": [skin], "FoldsInner": [inner], "FoldsRoof": [roof]}
+    return {**out, "Folds": [skin], "FoldsInner": [inner], "FoldsRoof": [roof], "Scalp": [scalp]}
 
 
 # ---- the joints
@@ -246,10 +261,17 @@ def joints(root) -> dict:
 
 
 def hinges() -> dict:
-    """{half: axis in building axes}: turned by up to OPEN_HALVES degrees about it, the half swings out and up."""
-    axis = UP * .90 + FRONT * .42
-    axis = axis / np.linalg.norm(axis)
-    return {"HalfRight": axis, "HalfLeft": -axis}
+    """{half: (point on its line, axis, degrees)} in building axes: one turn that opens it all the way."""
+    out = {}
+    for half, side in (("HalfRight", 1), ("HalfLeft", -1)):
+        def turn(axis, to, what, degrees):
+            return _turned((axis * np.sign(np.cross(axis, what) @ to) * math.radians(degrees))[None])[0]
+        rise, spread, lean = WINGS
+        both = turn(UP, SIDE * side, FRONT, spread) @ turn(SIDE, UP, FRONT, rise) @ turn(FRONT, UP, -SIDE * side, lean)
+        angle = math.acos((np.trace(both) - 1) / 2)
+        axis = np.array((both[2, 1] - both[1, 2], both[0, 2] - both[2, 0], both[1, 0] - both[0, 1])) / (2 * math.sin(angle))
+        out[half] = at(WINGS_AT[0] * side, *WINGS_AT[1:]), axis, math.degrees(angle)
+    return out
 
 
 def _turned(v) -> np.ndarray:
@@ -307,8 +329,8 @@ def told(root) -> dict:
     def pose(turn, slide):
         angle = float(np.linalg.norm(turn))
         return {"slide": roblox_axes(slide), "axis": roblox_axes(turn / max(angle, 1e-9)), "degrees": round(math.degrees(angle), 2)}
-    return {"head": {"about": "0 = the resting pose on a sleeper. Halves turn about their axis from 0 to `open` degrees. eyeLight: FieldKeeper_Head_Emissive.png is the EmissiveMaskContent of the Head's SurfaceAppearance, its strength is the light. eyes, in the order they notice somebody: `looks` = where each looks at rest, `most` = degrees each of its joints may turn, lightRise = how far its Light joint slides until all of it shows (0 = dark). foldsShut = every fold joint when nobody is under the folds; blend it from 0 to 1.",
-                     "halves": {b: {"axis": roblox_axes(axis), "open": OPEN_HALVES} for b, axis in hinges().items()},
+    return {"head": {"about": "0 = the resting pose on a sleeper. Each half turns from 0 to `degrees` about the line through `pivot` along `axis` (CFrame.fromAxisAngle); its bone lies elsewhere. eyeLight: FieldKeeper_Head_Emissive.png is the EmissiveMaskContent of the Head's SurfaceAppearance, its strength is the light. eyes, in the order they notice somebody: `looks` = where each looks at rest, `most` = degrees each of its joints may turn, lightRise = how far its Light joint slides until all of it shows (0 = dark). foldsShut = every fold joint when nobody is under the folds; blend it from 0 to 1.",
+                     "halves": {b: {"pivot": roblox_axes(point - root), "axis": roblox_axes(axis), "degrees": round(degrees, 2)} for b, (point, axis, degrees) in hinges().items()},
                      "foldsShut": {b: pose(*q) for b, q in drawn_shut(root).items()}, "eyes": eyes().told()}}
 
 
