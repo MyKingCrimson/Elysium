@@ -261,13 +261,21 @@ def ore_glass(kind: str):
 
 
 def ore_coal(kind: str):
-    """A seam of coal: brittle slabs lying in layers."""
-    parts, rng = [], np.random.default_rng(5)
-    for i, (point, out) in enumerate(_seats(kind, 9, 0.2, 0.2, 2, 0.85)):
-        flat = Vector((out.x, out.y, 0)).normalized()
-        for k in range(2):
-            half = (rng.uniform(0.42, 0.62), rng.uniform(0.34, 0.48), rng.uniform(0.14, 0.22))
-            parts.append(boulder("Coal#FFFFFF~s1.2~r0.8", point - flat * 0.08 + Vector((0, 0, (k - 0.5) * 0.4)), half, 60 + 2 * i + k, count=14, turn=math.atan2(flat.y, flat.x) + math.pi / 2 + rng.uniform(-0.3, 0.3), lean=rng.uniform(-0.12, 0.12), soft=0.02, grain=0.02, cuts=4))
+    """One slanting seam of coal round the rock, brittle slabs in layers. (Loose pairs of slabs looked like eyes.)"""
+    parts, rng, trees = [], np.random.default_rng(5), _trees(kind)
+    steps = 13
+    for j in range(steps):
+        around = 2 * math.pi * j / steps
+        way = Vector((math.cos(around), math.sin(around), 0))
+        level = 1.35 + 0.55 * math.sin(around + 0.7)
+        for layer in range(1 + (j % 3 == 0)):
+            start = way * 7 + Vector((0, 0, level - 0.34 * layer))
+            hits = [h for h in (t.ray_cast(start, -way, 7) for t in trees) if h[0]]
+            if not hits:
+                continue
+            point = min(hits, key=lambda h: h[3])[0]
+            half = (rng.uniform(0.5, 0.72), rng.uniform(0.3, 0.42), rng.uniform(0.15, 0.24))
+            parts.append(boulder("Coal#FFFFFF~s1.2~r0.8", point - way * 0.12, half, 60 + 2 * j + layer, count=12, turn=around + math.pi / 2 + rng.uniform(-0.2, 0.2), lean=rng.uniform(-0.15, 0.15), soft=0.02, grain=0.02, cuts=4))
     return parts
 
 
