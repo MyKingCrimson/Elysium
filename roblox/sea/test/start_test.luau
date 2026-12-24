@@ -59,7 +59,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			}
 		end
 		-- an instance: unknown names are errors, as in the engine
-		local PLAIN = { Parent = true, PrimaryPart = true, Texture = true, TextureContent = true, Attachment0 = true, OnInvoke = true, Character = true, SkySystem = true, late = true }
+		local PLAIN = { Parent = true, PrimaryPart = true, Texture = true, TextureContent = true, Attachment0 = true, OnInvoke = true, Character = true, SkySystem = true, late = true, gone = true }
 		local function node(class: string, name: string?): any
 			local kids, props, attr, watch = {}, { Name = name or class, ClassName = class, order = {} } :: any, {}, {}
 			local me: any = {}
@@ -109,8 +109,8 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			s.Parent = parent
 			s.late = client -- only WaitForChild finds it: it may still be on its way
 		end
-		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
-		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
+		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
+		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaPools", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
 		services.ReplicatedStorage = storage
 
 		-- meshes and pictures ---------------------------------------------
@@ -198,7 +198,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		ws.CurrentCamera.CFrame = cfNew(-14784, 40, 1792)
 		local S: any
 		ws.Raycast = function(_, from) -- the ground as the sea knows it
-			local y = S and S.bed(from.X, from.Z) or -200
+			local y = if env.ground then env.ground(from.X, from.Z) else S and S.bed(from.X, from.Z) or -200
 			return { Position = v3(from.X, y, from.Z) }
 		end
 		services.Workspace = ws
@@ -301,6 +301,40 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 				list[1].y = 200
 				env.frame()(1 / 60)
 				assert(not gui.Enabled, "a heart in the air")
+			end)
+			attempt("a hollow keeps its water at ebb, only where the map has built it", function()
+				local pool, Clock = env.shared("SeaPoolData")[1], env.shared("SeaClock")
+				local folder = env.services.Workspace.ClientSea
+				local function count()
+					local n = 0
+					for _, kid in folder.order do
+						if kid.Name == "Pool" and not kid.gone then n += 1 end
+					end
+					return n
+				end
+				env.services.Workspace.CurrentCamera.CFrame = cfNew(pool.x, 20, pool.z)
+				local built = false
+				env.ground = function(x, z)
+					for _, p in env.shared("SeaPoolData") do
+						if p.x == x and p.z == z then return p.y - p.deep - (if built then 0 else 20) end
+					end
+					return -200
+				end
+				local function wait(state)
+					for _ = 1, 4000 do
+						if select(3, Clock.tide()) == state then break end
+						env.now += 1
+					end
+					env.now += 20
+					for _ = 1, 4 do env.frame()(0.5) end
+				end
+				wait("low")
+				assert(count() == 0, "water on ground that is not there")
+				built = true
+				for _ = 1, 4 do env.frame()(0.5) end
+				assert(count() > 0, "no pool at low water")
+				wait("high")
+				assert(count() == 0, "a pool under the sea")
 			end)
 			attempt("the quality may change", function() env.quality(1) env.frame()(1 / 60) end)
 			check("nothing to warn of", #env.warnings == 0, env.warnings[1])

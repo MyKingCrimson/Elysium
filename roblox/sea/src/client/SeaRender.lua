@@ -23,6 +23,7 @@ local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
 local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
 local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
 local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
+local SeaPools = require((script.Parent :: any):WaitForChild("SeaPools"))
 local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
 
@@ -55,7 +56,7 @@ local ships: any = nil
 local lives: { [any]: { any } } = {} -- who swims below, by owner
 local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
 local shining: { [any]: { any } } = {} -- what has a bright heart below, by owner
-local collars: any, spray: any, glints: any, hearts: any = nil, nil, nil, nil
+local collars: any, spray: any, glints: any, hearts: any, pools: any = nil, nil, nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -535,6 +536,9 @@ function SeaRender.step(dt: number)
 	if hearts then
 		hearts:step(surface, eye, shining, now)
 	end
+	if pools then
+		pools:step(dt, surface, eye, now)
+	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
@@ -553,7 +557,10 @@ local function clear()
 	if hearts then
 		hearts:destroy()
 	end
-	collars, spray, glints, hearts = nil, nil, nil, nil
+	if pools then
+		pools:destroy()
+	end
+	collars, spray, glints, hearts, pools = nil, nil, nil, nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -655,6 +662,7 @@ local function build(level: number): boolean
 		spray = SeaSpray.new(folder, level)
 		glints = SeaGlint.new(folder, level)
 		hearts = glowLook and SeaHeart.new(folder, glowLook, level)
+		pools = SeaPools.new(folder, tones, rays)
 	end
 	lightUp()
 	buildFar()

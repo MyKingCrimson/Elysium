@@ -199,6 +199,10 @@ Config.Look = {
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
 
+-- Still pools on the bared beaches (SeaPoolData). Range = studs from the eye, Every = seconds in which each is looked at once, Over = the sea takes them back once it stands this much above them,
+-- Match = studs by which the real ground may differ from the planned hollow, Under = studs below the brim, Thick, Shine and Clear = thickness, reflectance and transparency, Pale = how far their colour goes from the shelf's to the shallows'.
+Config.Pools = { Range = 900, Every = 1.5, Over = 0.5, Match = 1.5, Under = 0.15, Thick = 0.3, Shine = 0.22, Clear = 0.3, Pale = 0.35 }
+
 -- SeaHeart: the bright hearts of jellyfish and the light at the foot of corals, one picture each. Count per quality level; Texture = pixels of the picture; Range and Fade = studs to where they are gone;
 -- Core = size of the pale heart in the soft glow, Pale = how far it goes to white, Soft and Bright = strength of the two, Day = share left by day, Pulse and Beat = its breathing,
 -- Lift = studs above the still water, Pull = how far it may move towards the eye at most, Beside = width of the soft edge at a ship's side.

@@ -204,6 +204,10 @@ Config.Look = {
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
 
+-- Still pools on the bared beaches (SeaPoolData). Range = studs from the eye, Every = seconds in which each is looked at once, Over = the sea takes them back once it stands this much above them,
+-- Match = studs by which the real ground may differ from the planned hollow, Under = studs below the brim, Thick, Shine and Clear = thickness, reflectance and transparency, Pale = how far their colour goes from the shelf's to the shallows'.
+Config.Pools = { Range = 900, Every = 1.5, Over = 0.5, Match = 1.5, Under = 0.15, Thick = 0.3, Shine = 0.22, Clear = 0.3, Pale = 0.35 }
+
 -- SeaHeart: the bright hearts of jellyfish and the light at the foot of corals, one picture each. Count per quality level; Texture = pixels of the picture; Range and Fade = studs to where they are gone;
 -- Core = size of the pale heart in the soft glow, Pale = how far it goes to white, Soft and Bright = strength of the two, Day = share left by day, Pulse and Beat = its breathing,
 -- Lift = studs above the still water, Pull = how far it may move towards the eye at most, Beside = width of the soft edge at a ship's side.
@@ -1001,6 +1005,121 @@ jAjAjAjAjAjAjBjGjPjdjwkHkjlDlnmPm7nqocpRqKrFsCtCuEvCvsv+wAv/wAwGwOwawqw8xGwhvcuV
 ////3r2p1g0YzSyNxLwKvLuOtUscrnq1qGpaowoJnlnEmnmPl6lqlelXlTlPlLlJlEkykekOkDj8j6j8kDkPkekkkikhkhkhkhkhkhkhkiknkvk9lPllmAmenBnnoRo/pvqjrasTtOuMvNwOxExdxhxgxhxmxvx7yKyayZxmwhvbuXtVsWrYqdplown9nOmjl7lWk2kakDjwjhjXjTjRjNjEi/i9jAjGjPjXjgjukAkXkjkYkKkAj7j5j5j5j6j/kIkOkOkPkUkeksk/lXlymRmxnFnAm2mwmumvm1m/nNngn2oKoZoqo/pYp1qVq4resIs0tjuUvJv5wLwBvwvUu1uYt/tqtYtJs/s3s0szs2s7tFtStit2uOupvHvpwOw1xgyNy9zu0Z0g0T0H
 z+z4z2z2z5z/0G0J0J0J0J0J0M0R0Z0k0z1E1Z1x2L2o3I3r4Q445i6P697u8h9W+N/G////////////////////////////]],
 }
+]=] },
+{ place = "ReplicatedStorage", name = "SeaPoolData", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: the hollows of the tidal beaches that keep their water at ebb. Written by tools/pools.py, do not edit.
+-- Dependencies: none. Public: a list; x, z = the deepest spot, y = the water's height, deep = its depth there, boxes = { middle x, middle z, width, length }.
+return {
+	{ x = -10490, z = -3250, y = -25.2, deep = 2.5, boxes = { { -10480, -3270, 120, 20 }, { -10490, -3240, 100, 40 }, { -10470, -3210, 100, 20 } } },
+	{ x = -10350, z = -2830, y = -13.7, deep = 1.7, boxes = { { -10320, -2850, 120, 20 }, { -10310, -2820, 100, 40 }, { -10370, -2810, 20, 20 } } },
+	{ x = -10410, z = -2730, y = -14.1, deep = 2.6, boxes = { { -10420, -2770, 40, 100 }, { -10390, -2740, 20, 120 }, { -10450, -2750, 20, 60 }, { -10370, -2720, 20, 80 }, { -10330, -2710, 60, 60 }, { -10410, -2700, 20, 40 } } },
+	{ x = -10750, z = -2710, y = -13.9, deep = 1.3, boxes = { { -10740, -2720, 40, 80 }, { -10770, -2720, 20, 40 }, { -10710, -2710, 20, 60 } } },
+	{ x = -10830, z = -2690, y = -13.9, deep = 1.2, boxes = { { -10810, -2690, 100, 60 }, { -10870, -2680, 20, 40 }, { -10750, -2680, 20, 40 } } },
+	{ x = -11050, z = -2530, y = -20.7, deep = 0.8, boxes = { { -11060, -2540, 120, 40 }, { -11070, -2510, 100, 20 } } },
+	{ x = -10990, z = -2490, y = -20.7, deep = 0.8, boxes = { { -10990, -2510, 60, 60 }, { -11030, -2500, 20, 40 }, { -11000, -2470, 40, 20 } } },
+	{ x = -10970, z = -2450, y = -20.7, deep = 2.2, boxes = { { -10960, -2460, 40, 80 }, { -10990, -2440, 20, 80 }, { -10950, -2410, 20, 20 } } },
+	{ x = -10250, z = -2450, y = -10.3, deep = 1.4, boxes = { { -10260, -2470, 40, 60 }, { -10230, -2450, 20, 60 }, { -10250, -2430, 20, 20 } } },
+	{ x = -10270, z = -2390, y = -11.8, deep = 1.4, boxes = { { -10270, -2400, 60, 80 }, { -10290, -2350, 20, 20 }, { -10250, -2350, 20, 20 } } },
+	{ x = -10710, z = -2330, y = -24.3, deep = 0.8, boxes = { { -10700, -2340, 120, 40 }, { -10690, -2310, 100, 20 } } },
+	{ x = -10270, z = -2270, y = -12.7, deep = 2.0, boxes = { { -10270, -2280, 60, 80 }, { -10230, -2250, 20, 60 }, { -10260, -2220, 40, 40 } } },
+	{ x = -10810, z = -2250, y = -24.6, deep = 1.2, boxes = { { -10820, -2250, 40, 100 }, { -10790, -2240, 20, 80 }, { -10850, -2220, 20, 80 }, { -10830, -2190, 20, 20 } } },
+	{ x = -10810, z = -2150, y = -24.6, deep = 1.4, boxes = { { -10800, -2180, 40, 80 }, { -10830, -2160, 20, 80 }, { -10790, -2130, 20, 20 } } },
+	{ x = -10490, z = -2170, y = -18.7, deep = 1.1, boxes = { { -10480, -2160, 40, 80 }, { -10510, -2150, 20, 60 } } },
+	{ x = -10790, z = -2090, y = -24.9, deep = 1.2, boxes = { { -10790, -2110, 60, 60 }, { -10790, -2070, 20, 20 } } },
+	{ x = -10770, z = -2050, y = -24.9, deep = 1.1, boxes = { { -10760, -2070, 40, 60 }, { -10790, -2050, 20, 60 }, { -10770, -2030, 20, 20 } } },
+	{ x = -10450, z = -2030, y = -16.7, deep = 1.9, boxes = { { -10450, -2060, 60, 40 }, { -10490, -2000, 20, 80 }, { -10440, -2010, 40, 60 }, { -10470, -1990, 20, 60 }, { -10450, -1970, 20, 20 } } },
+	{ x = -10430, z = -1910, y = -17.7, deep = 1.2, boxes = { { -10450, -1920, 20, 80 }, { -10410, -1910, 20, 100 }, { -10430, -1900, 20, 80 } } },
+	{ x = -10250, z = -1810, y = -12.5, deep = 2.0, boxes = { { -10250, -1840, 60, 120 }, { -10250, -1770, 20, 20 } } },
+	{ x = -10550, z = -1790, y = -20.3, deep = 1.5, boxes = { { -10540, -1790, 80, 60 }, { -10590, -1780, 20, 40 } } },
+	{ x = -10050, z = -1770, y = -10.5, deep = 1.7, boxes = { { -10050, -1780, 100, 40 }, { -10040, -1750, 80, 20 } } },
+	{ x = -10190, z = -1750, y = -12.5, deep = 1.0, boxes = { { -10160, -1770, 120, 20 }, { -10150, -1740, 100, 40 }, { -10210, -1730, 20, 20 } } },
+	{ x = -9970, z = -1650, y = -10.4, deep = 1.1, boxes = { { -9980, -1670, 40, 60 }, { -9950, -1650, 20, 60 }, { -9970, -1630, 20, 20 } } },
+	{ x = -10590, z = -1610, y = -23.4, deep = 1.2, boxes = { { -10580, -1630, 80, 20 }, { -10570, -1600, 60, 40 }, { -10610, -1590, 20, 20 } } },
+	{ x = -10110, z = -1510, y = -15.8, deep = 1.3, boxes = { { -10110, -1510, 60, 60 }, { -10100, -1470, 40, 20 } } },
+	{ x = -10110, z = -1350, y = -16.1, deep = 1.0, boxes = { { -10100, -1350, 40, 100 }, { -10130, -1340, 20, 80 } } },
+	{ x = -9790, z = -1250, y = -8.2, deep = 0.9, boxes = { { -9780, -1270, 80, 20 }, { -9770, -1240, 60, 40 }, { -9810, -1230, 20, 20 } } },
+	{ x = -10070, z = -1210, y = -12.4, deep = 2.2, boxes = { { -10090, -1200, 20, 80 }, { -10050, -1210, 20, 60 }, { -10070, -1190, 20, 60 } } },
+	{ x = -10050, z = -1150, y = -12.4, deep = 2.1, boxes = { { -10040, -1170, 40, 60 }, { -10070, -1150, 20, 60 }, { -10050, -1130, 20, 20 } } },
+	{ x = -10030, z = -1130, y = -12.4, deep = 1.9, boxes = { { -10010, -1130, 60, 60 }, { -10050, -1120, 20, 40 } } },
+	{ x = -9950, z = -1130, y = -12.2, deep = 0.8, boxes = { { -9950, -1150, 60, 20 }, { -9930, -1120, 60, 40 }, { -9970, -1110, 20, 20 } } },
+	{ x = -10410, z = -990, y = -23.6, deep = 1.0, boxes = { { -10390, -1030, 100, 20 }, { -10400, -1000, 80, 40 }, { -10400, -970, 40, 20 } } },
+	{ x = -10430, z = -950, y = -23.6, deep = 0.9, boxes = { { -10440, -970, 40, 60 }, { -10410, -950, 20, 60 }, { -10430, -930, 20, 20 } } },
+	{ x = -9830, z = -910, y = -10.7, deep = 1.5, boxes = { { -9850, -950, 60, 100 }, { -9810, -900, 20, 80 }, { -9780, -890, 40, 60 }, { -9840, -880, 40, 40 } } },
+	{ x = -10310, z = -930, y = -22.5, deep = 1.5, boxes = { { -10300, -920, 40, 80 }, { -10330, -910, 20, 60 } } },
+	{ x = -10290, z = -870, y = -21.5, deep = 2.2, boxes = { { -10310, -860, 20, 80 }, { -10270, -870, 20, 60 }, { -10290, -850, 20, 60 } } },
+	{ x = -9990, z = -850, y = -13.3, deep = 1.2, boxes = { { -9970, -860, 60, 40 }, { -10010, -840, 20, 40 }, { -9980, -830, 40, 20 } } },
+	{ x = -10270, z = -810, y = -21.5, deep = 2.6, boxes = { { -10260, -820, 40, 80 }, { -10290, -800, 20, 80 }, { -10270, -770, 20, 20 } } },
+	{ x = -9930, z = -830, y = -13.3, deep = 0.9, boxes = { { -9930, -840, 60, 40 }, { -9970, -820, 20, 40 }, { -9940, -810, 40, 20 } } },
+	{ x = -9530, z = -690, y = -4.6, deep = 1.4, boxes = { { -9500, -790, 40, 60 }, { -9530, -770, 20, 60 }, { -9510, -700, 20, 120 }, { -9470, -720, 60, 40 }, { -9540, -680, 40, 80 } } },
+	{ x = -10250, z = -770, y = -21.5, deep = 2.5, boxes = { { -10240, -770, 40, 60 }, { -10270, -750, 20, 60 }, { -10210, -760, 20, 40 }, { -10250, -730, 20, 20 } } },
+	{ x = -9890, z = -770, y = -12.6, deep = 1.4, boxes = { { -9870, -760, 20, 80 }, { -9900, -750, 40, 60 } } },
+	{ x = -9870, z = -710, y = -12.1, deep = 1.8, boxes = { { -9890, -700, 20, 80 }, { -9850, -710, 20, 60 }, { -9870, -690, 20, 60 } } },
+	{ x = -9850, z = -650, y = -12.1, deep = 1.1, boxes = { { -9840, -670, 40, 60 }, { -9870, -650, 20, 60 }, { -9850, -630, 20, 20 } } },
+	{ x = -9870, z = -310, y = -9.1, deep = 0.8, boxes = { { -9880, -310, 40, 60 }, { -9850, -290, 20, 60 }, { -9870, -270, 20, 20 } } },
+	{ x = -10190, z = -190, y = -11.3, deep = 2.5, boxes = { { -10190, -270, 60, 20 }, { -10190, -200, 20, 120 }, { -10150, -200, 20, 120 }, { -10220, -190, 40, 100 }, { -10170, -190, 20, 100 }, { -10130, -200, 20, 80 } } },
+	{ x = -10050, z = -70, y = -10.0, deep = 1.2, boxes = { { -10060, -70, 40, 100 }, { -10030, -70, 20, 60 } } },
+	{ x = -9430, z = 1770, y = -12.3, deep = 1.3, boxes = { { -9440, 1700, 40, 40 }, { -9410, 1770, 20, 140 }, { -9470, 1760, 20, 80 }, { -9430, 1780, 20, 120 }, { -9450, 1780, 20, 80 }, { -9390, 1790, 20, 60 } } },
+	{ x = -9330, z = 2330, y = -8.3, deep = 1.6, boxes = { { -9350, 2310, 20, 180 }, { -9310, 2310, 20, 180 }, { -9330, 2320, 20, 160 } } },
+	{ x = -9590, z = 2330, y = -17.9, deep = 2.8, boxes = { { -9580, 2320, 40, 80 }, { -9610, 2340, 20, 40 } } },
+	{ x = -9390, z = 2650, y = -14.4, deep = 3.0, boxes = { { -9430, 2560, 140, 40 }, { -9520, 2580, 40, 40 }, { -9350, 2610, 20, 100 }, { -9470, 2640, 60, 120 }, { -9390, 2590, 60, 20 }, { -9550, 2620, 20, 40 }, { -9510, 2650, 20, 100 }, { -9430, 2650, 20, 100 }, { -9380, 2640, 40, 80 }, { -9530, 2650, 20, 60 }, { -9410, 2660, 20, 80 }, { -9390, 2690, 20, 20 } } },
+	{ x = -9350, z = 2790, y = -16.0, deep = 1.9, boxes = { { -9350, 2790, 60, 60 }, { -9340, 2830, 40, 20 } } },
+	{ x = -9510, z = 3350, y = -22.3, deep = 2.0, boxes = { { -9450, 3290, 140, 60 }, { -9530, 3340, 20, 120 }, { -9490, 3350, 60, 60 }, { -9500, 3400, 40, 40 }, { -9470, 3410, 20, 20 } } },
+	{ x = -8950, z = 3390, y = -9.4, deep = 1.9, boxes = { { -8960, 3370, 80, 60 }, { -8900, 3420, 40, 80 }, { -8950, 3420, 60, 40 }, { -8870, 3410, 20, 20 }, { -8930, 3450, 20, 20 }, { -8870, 3450, 20, 20 } } },
+	{ x = -9410, z = 3430, y = -22.6, deep = 0.8, boxes = { { -9410, 3420, 60, 40 }, { -9450, 3440, 20, 40 }, { -9420, 3450, 40, 20 } } },
+	{ x = -9350, z = 3510, y = -22.6, deep = 0.8, boxes = { { -9340, 3510, 40, 100 }, { -9370, 3510, 20, 60 } } },
+	{ x = -9190, z = 3850, y = -14.8, deep = 0.9, boxes = { { -9190, 3840, 20, 80 }, { -9210, 3850, 20, 60 }, { -9170, 3850, 20, 60 } } },
+	{ x = -8610, z = 3910, y = -13.4, deep = 1.4, boxes = { { -8590, 3890, 100, 60 }, { -8660, 3920, 40, 80 }, { -8690, 3920, 20, 40 }, { -8610, 3930, 60, 20 }, { -8620, 3950, 40, 20 } } },
+	{ x = -8690, z = 3950, y = -13.4, deep = 0.9, boxes = { { -8710, 3940, 60, 40 }, { -8670, 3960, 20, 40 }, { -8700, 3970, 40, 20 } } },
+	{ x = -13170, z = -8470, y = -21.1, deep = 0.8, boxes = { { -13160, -8470, 40, 100 }, { -13190, -8460, 20, 80 } } },
+	{ x = -13350, z = -8350, y = -24.8, deep = 1.2, boxes = { { -13370, -8360, 20, 80 }, { -13330, -8360, 20, 80 }, { -13350, -8350, 20, 60 } } },
+	{ x = -13490, z = -8070, y = -23.2, deep = 1.2, boxes = { { -13480, -8070, 80, 60 }, { -13530, -8060, 20, 40 } } },
+	{ x = -13150, z = -8050, y = -10.7, deep = 0.7, boxes = { { -13140, -8070, 120, 20 }, { -13140, -8040, 80, 40 }, { -13190, -8030, 20, 20 }, { -13090, -8030, 20, 20 } } },
+	{ x = -13310, z = -7630, y = -13.0, deep = 0.8, boxes = { { -13300, -7640, 80, 40 }, { -13290, -7610, 60, 20 } } },
+	{ x = -13370, z = -7590, y = -13.0, deep = 1.4, boxes = { { -13390, -7620, 60, 40 }, { -13370, -7580, 60, 40 }, { -13410, -7570, 20, 20 } } },
+	{ x = -13330, z = -7610, y = -13.0, deep = 1.4, boxes = { { -13350, -7620, 60, 40 }, { -13310, -7600, 20, 40 }, { -13340, -7590, 40, 20 } } },
+	{ x = -13830, z = -7350, y = -25.3, deep = 1.0, boxes = { { -13830, -7350, 100, 60 }, { -13890, -7340, 20, 40 } } },
+	{ x = -13550, z = -7110, y = -9.7, deep = 2.3, boxes = { { -13510, -7150, 60, 60 }, { -13560, -7060, 40, 200 }, { -13590, -7060, 20, 120 }, { -13520, -7110, 40, 20 }, { -13530, -7040, 20, 120 } } },
+	{ x = -3450, z = -14670, y = -11.9, deep = 2.1, boxes = { { -3440, -14680, 40, 120 }, { -3470, -14670, 20, 100 } } },
+	{ x = -3250, z = -14570, y = -10.9, deep = 2.0, boxes = { { -3270, -14570, 20, 100 }, { -3230, -14570, 20, 100 }, { -3250, -14560, 20, 80 } } },
+	{ x = -2630, z = -14590, y = -15.7, deep = 1.6, boxes = { { -2660, -14590, 80, 60 }, { -2610, -14580, 20, 40 } } },
+	{ x = -2510, z = -14290, y = -9.3, deep = 2.4, boxes = { { -2510, -14280, 20, 120 }, { -2530, -14270, 20, 100 }, { -2490, -14260, 20, 80 } } },
+	{ x = -1730, z = -14190, y = -10.7, deep = 1.8, boxes = { { -1700, -14200, 40, 80 }, { -1730, -14170, 20, 100 }, { -1670, -14190, 20, 60 }, { -1760, -14110, 40, 180 }, { -1790, -14110, 20, 140 }, { -1710, -14150, 20, 20 }, { -1730, -14060, 20, 80 } } },
+	{ x = 14250, z = -6370, y = -14.6, deep = 0.8, boxes = { { 14260, -6360, 40, 80 }, { 14230, -6350, 20, 60 } } },
+	{ x = 14270, z = -6250, y = -13.8, deep = 1.4, boxes = { { 14250, -6230, 20, 140 }, { 14290, -6220, 20, 160 }, { 14270, -6210, 20, 140 } } },
+	{ x = 14550, z = -6230, y = -8.6, deep = 1.9, boxes = { { 14550, -6250, 60, 100 }, { 14530, -6190, 20, 20 }, { 14570, -6190, 20, 20 } } },
+	{ x = 14530, z = -6150, y = -9.0, deep = 1.1, boxes = { { 14530, -6170, 60, 60 }, { 14540, -6130, 40, 20 } } },
+	{ x = 14010, z = -6090, y = -14.8, deep = 2.4, boxes = { { 14070, -6160, 60, 40 }, { 14030, -6090, 20, 100 }, { 14080, -6070, 40, 140 }, { 13980, -6110, 80, 20 }, { 14050, -6060, 20, 120 }, { 14130, -6110, 60, 20 }, { 13990, -6080, 60, 40 }, { 14120, -6080, 40, 40 }, { 13950, -6070, 20, 20 }, { 14150, -6070, 20, 20 }, { 14110, -6050, 20, 20 } } },
+	{ x = 14490, z = -6130, y = -9.0, deep = 2.1, boxes = { { 14500, -6130, 40, 60 }, { 14470, -6120, 20, 40 }, { 14530, -6120, 20, 40 } } },
+	{ x = 14210, z = -6110, y = -13.8, deep = 1.0, boxes = { { 14190, -6130, 60, 20 }, { 14210, -6100, 60, 40 }, { 14170, -6090, 20, 20 } } },
+	{ x = 14430, z = -6110, y = -10.7, deep = 1.5, boxes = { { 14420, -6130, 80, 20 }, { 14430, -6100, 60, 40 }, { 14390, -6090, 20, 20 } } },
+	{ x = 14350, z = -6090, y = -10.7, deep = 2.5, boxes = { { 14350, -6090, 60, 60 }, { 14300, -6050, 40, 100 }, { 14390, -6080, 20, 40 }, { 14340, -6050, 40, 20 }, { 14330, -6020, 20, 40 } } },
+	{ x = 14690, z = -6090, y = -8.0, deep = 1.1, boxes = { { 14700, -6100, 80, 40 }, { 14710, -6070, 60, 20 } } },
+	{ x = 13890, z = -6070, y = -16.2, deep = 1.5, boxes = { { 13900, -6080, 80, 40 }, { 13910, -6050, 60, 20 } } },
+	{ x = 14650, z = -6070, y = -8.0, deep = 2.5, boxes = { { 14660, -6070, 40, 60 }, { 14630, -6070, 20, 20 }, { 14690, -6060, 20, 40 } } },
+	{ x = 15070, z = -6070, y = -9.4, deep = 1.0, boxes = { { 15060, -6080, 80, 40 }, { 15050, -6050, 60, 20 } } },
+	{ x = 13850, z = -6030, y = -16.2, deep = 1.3, boxes = { { 13860, -6040, 40, 80 }, { 13830, -6030, 20, 60 }, { 13890, -6040, 20, 40 } } },
+	{ x = 15110, z = -6050, y = -9.4, deep = 0.8, boxes = { { 15110, -6060, 60, 40 }, { 15070, -6040, 20, 40 }, { 15090, -6030, 20, 20 } } },
+	{ x = 14610, z = -6010, y = -8.0, deep = 1.8, boxes = { { 14600, -6010, 40, 100 }, { 14630, -6000, 20, 80 } } },
+	{ x = 14930, z = -6030, y = -8.2, deep = 1.3, boxes = { { 14920, -6030, 40, 60 }, { 14950, -6020, 20, 40 }, { 14930, -5990, 20, 20 } } },
+	{ x = 15310, z = -5890, y = -13.4, deep = 2.4, boxes = { { 15310, -5940, 60, 120 }, { 15260, -5870, 40, 220 }, { 15370, -5950, 60, 60 }, { 15230, -5850, 20, 220 }, { 15210, -5920, 20, 40 }, { 15350, -5900, 20, 40 }, { 15390, -5890, 20, 60 }, { 15190, -5850, 20, 100 }, { 15370, -5880, 20, 40 }, { 15210, -5830, 20, 100 }, { 15300, -5850, 40, 60 }, { 15290, -5790, 20, 60 }, { 15270, -5750, 20, 20 } } },
+	{ x = 13850, z = -5930, y = -15.8, deep = 1.3, boxes = { { 13860, -5950, 40, 60 }, { 13830, -5930, 20, 60 }, { 13850, -5910, 20, 20 } } },
+	{ x = 13890, z = -5670, y = -12.8, deep = 0.8, boxes = { { 13870, -5640, 20, 120 }, { 13910, -5640, 20, 120 }, { 13890, -5630, 20, 100 } } },
+	{ x = 13430, z = -5510, y = -13.5, deep = 1.7, boxes = { { 13420, -5530, 80, 20 }, { 13430, -5510, 60, 20 }, { 13410, -5490, 60, 20 } } },
+	{ x = 13910, z = -5350, y = -9.0, deep = 3.1, boxes = { { 14040, -5450, 80, 60 }, { 13990, -5410, 20, 100 }, { 13970, -5410, 20, 60 }, { 13940, -5410, 40, 20 }, { 14010, -5390, 20, 60 }, { 14050, -5410, 20, 20 }, { 13950, -5360, 20, 80 }, { 14030, -5390, 20, 20 }, { 13910, -5340, 60, 80 }, { 13970, -5350, 20, 20 }, { 13860, -5290, 40, 100 }, { 13830, -5270, 20, 100 }, { 13810, -5260, 20, 80 }, { 13900, -5290, 40, 20 }, { 13780, -5250, 40, 60 }, { 13890, -5270, 20, 20 }, { 13850, -5230, 20, 20 } } },
+	{ x = 13650, z = -5350, y = -12.4, deep = 1.7, boxes = { { 13640, -5360, 40, 80 }, { 13610, -5360, 20, 40 }, { 13670, -5360, 20, 40 } } },
+	{ x = 15450, z = -5250, y = -11.8, deep = 5.2, boxes = { { 15440, -5300, 40, 160 }, { 15410, -5310, 20, 100 }, { 15470, -5280, 20, 160 }, { 15490, -5300, 20, 40 }, { 15390, -5220, 20, 80 }, { 15360, -5210, 40, 60 }, { 15410, -5210, 20, 60 }, { 15490, -5230, 20, 20 }, { 15430, -5200, 20, 40 }, { 15450, -5190, 20, 20 } } },
+	{ x = 15430, z = -4610, y = -11.2, deep = 2.1, boxes = { { 15410, -4600, 20, 160 }, { 15450, -4640, 20, 80 }, { 15430, -4590, 20, 140 }, { 15450, -4540, 20, 40 } } },
+	{ x = 5950, z = 12150, y = -8.6, deep = 2.0, boxes = { { 5950, 12130, 60, 60 }, { 5930, 12170, 20, 20 }, { 5970, 12170, 20, 20 } } },
+	{ x = 5450, z = 12210, y = -12.0, deep = 0.9, boxes = { { 5480, 12150, 80, 20 }, { 5460, 12190, 80, 60 }, { 5510, 12190, 20, 20 }, { 5460, 12230, 40, 20 } } },
+	{ x = 5430, z = 12250, y = -12.0, deep = 1.0, boxes = { { 5420, 12240, 40, 80 }, { 5450, 12250, 20, 60 } } },
+	{ x = 6030, z = 12230, y = -12.4, deep = 0.8, boxes = { { 6040, 12210, 80, 20 }, { 6030, 12240, 60, 40 }, { 6070, 12250, 20, 20 } } },
+	{ x = 5410, z = 12310, y = -12.0, deep = 0.9, boxes = { { 5410, 12300, 60, 80 }, { 5420, 12350, 40, 20 } } },
+	{ x = 6470, z = 12370, y = -10.2, deep = 1.3, boxes = { { 6470, 12370, 60, 60 }, { 6480, 12410, 40, 20 } } },
+	{ x = 5710, z = 12750, y = -11.9, deep = 1.5, boxes = { { 5680, 12730, 120, 20 }, { 5670, 12760, 100, 40 }, { 5730, 12770, 20, 20 } } },
+	{ x = 5750, z = 12770, y = -12.4, deep = 0.9, boxes = { { 5760, 12760, 80, 40 }, { 5750, 12790, 60, 20 } } },
+	{ x = 5850, z = 12850, y = -12.8, deep = 1.2, boxes = { { 5860, 12830, 40, 60 }, { 5830, 12850, 20, 60 }, { 5850, 12870, 20, 20 } } },
+} :: { { x: number, z: number, y: number, deep: number, boxes: { { number } } } }
 ]=] },
 { place = "ReplicatedStorage", name = "SeaField", class = "ModuleScript", source = [=[
 --!strict
@@ -3770,6 +3889,103 @@ end
 
 return SeaGlint
 ]=] },
+{ place = "StarterPlayerScripts", name = "SeaPools", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: still water left behind in the hollows of the tidal beaches while the sea is out.
+-- Dependencies: SeaPoolData, SeaConfig.Pools, Sea, SeaFar.colour (the same light as the flat sea). Client only.
+-- Public: new(folder, tones, params) -> pools; pools:step(dt, surface, eye, now), pools:destroy(). A hollow the map has not built stays empty: the ground is asked first.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage :: any
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Data = require(shared:WaitForChild("SeaPoolData"))
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaFar = require(shared:WaitForChild("SeaFar"))
+local POOLS = Config.Pools
+
+type Pool = { at: any, parts: { Part }?, tile: any }
+
+local SeaPools = {}
+SeaPools.__index = SeaPools
+
+function SeaPools.new(folder: Instance, tones: any, params: RaycastParams): any
+	local list: { Pool } = {}
+	for i, at in Data do
+		list[i] = { at = at, parts = nil, tile = nil }
+	end
+	return setmetatable({ folder = folder, tones = tones, params = params, list = list, turn = 0, due = 0 }, SeaPools)
+end
+
+local function lay(self: any, pool: Pool)
+	local parts = {}
+	for i, box in pool.at.boxes do
+		local p = Instance.new("Part")
+		p.Name = "Pool"
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+		p.Material = Enum.Material.SmoothPlastic
+		p.Reflectance, p.Transparency = POOLS.Shine, POOLS.Clear
+		p.Size = Vector3.new(box[3], POOLS.Thick, box[4])
+		p.CFrame = CFrame.new(box[1], pool.at.y - POOLS.Under - POOLS.Thick / 2, box[2])
+		p.Parent = self.folder
+		parts[i] = p
+	end
+	local tone = self.tones[Sea.region(pool.at.x, pool.at.z)]
+	local function mix(c: number): number
+		return tone.mid[c] + (tone.shallow[c] - tone.mid[c]) * POOLS.Pale
+	end
+	pool.parts, pool.tile = parts, { x = pool.at.x, z = pool.at.z, r = mix(1), g = mix(2), b = mix(3) }
+end
+
+local function drain(pool: Pool)
+	for _, p in pool.parts or {} do
+		p:Destroy()
+	end
+	pool.parts = nil
+end
+
+-- True when the sea has left the hollow and the ground there really is one.
+local function holds(self: any, pool: Pool, eye: Vector3, now: number): boolean
+	local at = pool.at
+	if (Vector3.new(at.x, at.y, at.z) - eye).Magnitude > POOLS.Range or Sea.level(at.x, at.z, now) > at.y + POOLS.Over then
+		return false
+	end
+	local hit = workspace:Raycast(Vector3.new(at.x, at.y + 30, at.z), Vector3.new(0, -60, 0), self.params)
+	return hit ~= nil and math.abs(hit.Position.Y - (at.y - at.deep)) < POOLS.Match
+end
+
+-- A few pools a frame: each is looked at once in POOLS.Every seconds.
+function SeaPools.step(self: any, dt: number, surface: any, eye: Vector3, now: number)
+	local list: { Pool } = self.list
+	self.due = math.min(self.due + dt * #list / POOLS.Every, #list)
+	while self.due >= 1 do
+		self.due -= 1
+		self.turn = self.turn % #list + 1
+		local pool = list[self.turn]
+		if not holds(self, pool, eye, now) then
+			drain(pool)
+			continue
+		end
+		if not pool.parts then
+			lay(self, pool)
+		end
+		if pool.tile then
+			local colour = Color3.new(SeaFar.colour(pool.tile, pool.at.y, surface.air, surface.eye))
+			for _, p in pool.parts or {} do
+				p.Color = colour
+			end
+		end
+	end
+end
+
+function SeaPools.destroy(self: any)
+	for _, pool in self.list do
+		drain(pool)
+	end
+end
+
+return SeaPools
+]=] },
 { place = "StarterPlayerScripts", name = "SeaHeart", class = "ModuleScript", source = [=[
 --!strict
 -- Purpose: the bright soft heart of what shines below: a glow laid on the water at the very spot where the eye looks through it at a jellyfish or a coral.
@@ -3917,6 +4133,7 @@ local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
 local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
 local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
 local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
+local SeaPools = require((script.Parent :: any):WaitForChild("SeaPools"))
 local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
 
@@ -3949,7 +4166,7 @@ local ships: any = nil
 local lives: { [any]: { any } } = {} -- who swims below, by owner
 local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
 local shining: { [any]: { any } } = {} -- what has a bright heart below, by owner
-local collars: any, spray: any, glints: any, hearts: any = nil, nil, nil, nil
+local collars: any, spray: any, glints: any, hearts: any, pools: any = nil, nil, nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -4429,6 +4646,9 @@ function SeaRender.step(dt: number)
 	if hearts then
 		hearts:step(surface, eye, shining, now)
 	end
+	if pools then
+		pools:step(dt, surface, eye, now)
+	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
@@ -4447,7 +4667,10 @@ local function clear()
 	if hearts then
 		hearts:destroy()
 	end
-	collars, spray, glints, hearts = nil, nil, nil, nil
+	if pools then
+		pools:destroy()
+	end
+	collars, spray, glints, hearts, pools = nil, nil, nil, nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -4549,6 +4772,7 @@ local function build(level: number): boolean
 		spray = SeaSpray.new(folder, level)
 		glints = SeaGlint.new(folder, level)
 		hearts = glowLook and SeaHeart.new(folder, glowLook, level)
+		pools = SeaPools.new(folder, tones, rays)
 	end
 	lightUp()
 	buildFar()
