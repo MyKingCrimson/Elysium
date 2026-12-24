@@ -38,7 +38,7 @@ export type Foot = {
 	ground: number, pitch: number, -- its ground against the body's floor (studs), its slope toward the toes (degrees)
 	floor: number, floorTo: number, pitchTo: number, sampled: boolean, -- height of that ground, as the height a body standing on it has
 	step: number, -- 0..1 through a step on the spot, -1 none
-	sx: number, sz: number, su: number, st: number, len: number, -- where that step began, its seconds
+	sx: number, sz: number, su: number, st: number, sy: number, len: number, -- where that step began (sy: the way it pointed), its seconds
 	due: number, -- seconds it has stood off its place
 }
 export type State = {
@@ -79,7 +79,7 @@ end
 local function newFoot(side: number): Foot
 	return { side = side, x = 0, z = 0, up = 0, toe = 0, ox = 0, oz = 0, ou = 0, ot = 0, vx = 0, vz = 0, vu = 0, vt = 0,
 		down = false, load = 0, yaw = 0, ground = 0, pitch = 0, floor = 0, floorTo = 0, pitchTo = 0, sampled = false,
-		step = -1, sx = 0, sz = 0, su = 0, st = 0, len = 0.2, due = 0 }
+		step = -1, sx = 0, sz = 0, su = 0, st = 0, sy = 0, len = 0.2, due = 0 }
 end
 
 function Footwork.new(): State
@@ -188,6 +188,28 @@ local function sample(ft: Foot, f: Frame, x: number, z: number)
 	ft.pitchTo = math.clamp(pitch, -FC.PitchMost, FC.PitchMost)
 end
 
+-- A step on the spot goes round the body, not through it, and turns only so far: a half turn takes two steps.
+-- Returns where it ends, the way it points there, and where it is at k (0..1).
+local function round(ft: Foot, f: Frame, hx: number, hz: number, k: number): (number, number, number, number, number)
+	local turn = wrap(f.face - ft.sy)
+	local rest = turn - math.clamp(turn, -FC.StepTurn, FC.StepTurn)
+	local c, s = math.cos(-rest), math.sin(-rest)
+	local dx, dz = hx - f.x, hz - f.z
+	local ex, ez = dx * c + dz * s, dz * c - dx * s
+	local ax, az = ft.sx - f.x, ft.sz - f.z
+	local r0, r1 = math.sqrt(ax * ax + az * az), math.sqrt(ex * ex + ez * ez)
+	local straightX, straightZ = ax + (ex - ax) * k, az + (ez - az) * k
+	-- (only a turn goes round: a sideways or long step is a straight one)
+	local bend = smooth((math.abs(turn) - 0.3) / 0.5) * smooth((r1 * 2.2 - r0) / math.max(r1, 0.1))
+	if bend > 0 then
+		local r = math.sqrt(straightX * straightX + straightZ * straightZ)
+		local grow = (r0 + (r1 - r0) * k) / math.max(r, 0.12)
+		straightX *= 1 + (grow - 1) * bend
+		straightZ *= 1 + (grow - 1) * bend
+	end
+	return f.x + ex, f.z + ez, f.face - rest, f.x + straightX, f.z + straightZ
+end
+
 local function decay(o: number, v: number, w: number, dt: number): (number, number)
 	-- critically damped, solved exactly: no wobble at any frame rate
 	local e = math.exp(-w * dt)
@@ -293,24 +315,25 @@ function Footwork.feet(s: State, dt: number, f: Frame, g: Gait)
 					ft.step = -1
 				else
 					ft.step, ft.len = 0, FC.StepTime * 0.9
-					ft.sx, ft.sz, ft.su, ft.st = ft.x, ft.z, ft.up, ft.toe
+					ft.sx, ft.sz, ft.su, ft.st, ft.sy = ft.x, ft.z, ft.up, ft.toe, ft.yaw
 				end
 				ft.due = 0
 			end
 			if ft.step >= 0 then
 				ft.step = math.min(1, ft.step + dt / ft.len)
 				local k = smooth(ft.step)
-				ft.x, ft.z = ft.sx + (hx - ft.sx) * k, ft.sz + (hz - ft.sz) * k
-				local dx, dz = hx - ft.sx, hz - ft.sz
+				local ex, ez, face, px, pz = round(ft, f, hx, hz, k)
+				ft.x, ft.z = px, pz
+				local dx, dz = ex - ft.sx, ez - ft.sz
 				local far = math.min(1, math.sqrt(dx * dx + dz * dz) / sc)
 				local arc = math.sin(math.pi * ft.step ^ 0.85)
 				ft.up = ft.su * (1 - k) + (FC.StepLift + FC.StepLiftFar * far) * arc
 				ft.toe = ft.st * (1 - smooth(ft.step * 1.6)) + (10 + 16 * far) * math.sin(math.pi * math.min(1, ft.step * 1.5))
-				ft.yaw += wrap(f.face - ft.yaw) * (1 - math.exp(-16 * dt))
-				if ft.step > 0.4 and not ft.sampled then sample(ft, f, hx, hz) end
+				ft.yaw = ft.sy + wrap(face - ft.sy) * k
+				if ft.step > 0.4 and not ft.sampled then sample(ft, f, ex, ez) end
 				if ft.step >= 1 then
 					ft.step, ft.down, ft.due, ft.up, ft.toe = -1, true, 0, 0, 0
-					ft.yaw = f.face
+					ft.yaw = face
 					say(f, ft, "step", 0.2 + 0.15 * far)
 				end
 			else
@@ -323,11 +346,13 @@ function Footwork.feet(s: State, dt: number, f: Frame, g: Gait)
 				local tidy = off > FC.Tidy or turned > FC.TidyTurn
 				ft.due = if tidy then ft.due + dt else 0
 				local must = off > FC.Off or turned > FC.OffTurn
-				local waits = other.step >= 0 and other.step < 0.75 and off < FC.OffBoth
+				-- (the wider the body turns, the sooner the second foot follows, so the legs never wind round each other)
+				local spun = smooth((turned - 0.8) / 0.8)
+				local waits = other.step >= 0 and other.step < 0.75 - 0.45 * spun and (off < FC.OffBoth or spun > 0)
 				if (must or ft.due > FC.TidyAfter) and not waits then
 					ft.step, ft.down, ft.sampled = 0, false, false
-					ft.len = FC.StepTime * (if off > FC.OffBoth or turned > 1.4 then 0.7 else 1)
-					ft.sx, ft.sz, ft.su, ft.st = ft.x, ft.z, ft.up, ft.toe
+					ft.len = FC.StepTime * math.min(if off > FC.OffBoth then 0.7 else 1, 1 - 0.38 * spun)
+					ft.sx, ft.sz, ft.su, ft.st, ft.sy = ft.x, ft.z, ft.up, ft.toe, ft.yaw
 				end
 				if w.homeUp > 0 then ft.up = math.max(ft.up, w.homeUp) end
 			end
@@ -531,6 +556,7 @@ local BANK = require(ReplicatedStorage:WaitForChild("MoveBank"))
 local LC = CFG.Loco
 local LEG = KIN.Leg
 ]=] }, { [=[
+local function approach(cur, target, rate, dt) return cur + (target - cur) * (1 - math.exp(-rate * dt)) end
 local function smooth(t) t = math.clamp(t, 0, 1) return t * t * (3 - 2 * t) end
 local TAU = math.pi * 2
 local function wrapDeg(a) return (a + 180) % 360 - 180 end
@@ -538,8 +564,11 @@ local function wrapDeg(a) return (a + 180) % 360 - 180 end
 ---------------------------------------------------------------------------
 -- CARRY POSES: the upper body while travelling with a weapon out of guard.
 ]=], [=[
+local function approach(cur, target, rate, dt) return cur + (target - cur) * (1 - math.exp(-rate * dt)) end
 local function smooth(t) t = math.clamp(t, 0, 1) return t * t * (3 - 2 * t) end
 local TAU = math.pi * 2
+-- close to x while small, never past `most`
+local function soft(x, most) return most * math.tanh(x / most) end
 local function wrapDeg(a) return (a + 180) % 360 - 180 end
 local function wrapRad(a) return (a + math.pi) % TAU - math.pi end
 
@@ -568,7 +597,7 @@ function L.new()
 		time = 0, sideS = 0, fwdS = 1, vy = 0, lastVy = 0,
 		lead = 1, leap = 0, landHard = 0, landPow = 0, skid = 0, exert = 0, low = 0,
 		dashT = 0, dashDur = 0.3, dashKind = nil, dashF = 1, dashS = 0,
-		pkState = nil, pkT = 0, pkW = 0,
+		pkState = nil, pkT = 0, pkW = 0, pkOut = 0,
 		move = {}, pkShown = {}, pkLast = {}, moveArms = {}, pkArms = {}, -- poses reused every frame
 		seed = math.random() * 40,
 		fw = FOOT.new(),
@@ -607,18 +636,18 @@ local LAND_HARD = { R = { -20, 0, 0 }, W = { -20, 0, 0 }, N = { 18, 0, 0 },
 -- one, chest, then the arm opposite the leading leg (shoulder, out, elbow) and the other arm.
 local AIR_AT = { 1, 0.45, 0, -0.5, -1, -1.8 }
 local LEAP = {
-	{ 64, -84, 4, -34, -10, -42, -7, 52, 8, 78, -46, 12, 58 },
-	{ 74, -80, 0, -32, -34, -40, -3, 58, 16, 70, -50, 24, 46 },
-	{ 62, -52, -12, -30, -58, -34, 5, 46, 34, 48, -34, 42, 34 },
-	{ 44, -28, -8, -18, -68, -28, 1, 36, 44, 40, -14, 46, 36 },
-	{ 27, -17, 5, -4, -66, -22, -5, 28, 36, 44, -8, 34, 44 },
+	{ 60, -74, 2, -36, -6, -46, -8, 56, 8, 64, -50, 12, 50 },
+	{ 82, -42, -14, -40, -16, -48, 5, 66, 22, 40, -58, 26, 34 },
+	{ 92, -100, -16, 46, -108, -34, -16, 44, 42, 46, -26, 46, 44 },
+	{ 66, -40, -4, 34, -92, -28, -12, 30, 50, 40, -12, 52, 40 },
+	{ 31, -15, 9, -4, -66, -22, -7, 26, 38, 44, -10, 36, 46 },
 	{ 24, -26, 0, 2, -58, -20, -10, 52, 62, 34, 28, 66, 36 },
 }
 local HOP = {
 	{ -6, -8, -40, -10, -6, -42, 5, 96, 12, 34, 84, 14, 40 },
-	{ 26, -50, -26, 10, -40, -34, 3, 92, 22, 36, 76, 24, 42 },
-	{ 38, -58, -16, 22, -54, -24, -4, 62, 34, 40, 50, 36, 44 },
-	{ 28, -38, -8, 14, -38, -14, -3, 38, 44, 38, 30, 46, 40 },
+	{ 2, -14, -46, -10, -12, -46, 8, 118, 20, 26, 104, 22, 30 },
+	{ 62, -92, -20, 46, -88, -26, -13, 66, 38, 44, 56, 40, 48 },
+	{ 40, -44, -6, 26, -42, -12, -9, 34, 50, 40, 26, 52, 42 },
 	{ 16, -22, 4, 8, -22, 2, -3, 26, 38, 40, 20, 40, 40 },
 	{ 26, -40, -4, 4, -34, -12, -8, 50, 64, 34, 44, 66, 36 },
 }
@@ -656,10 +685,10 @@ end
 -- the move was made for (the wall's side in a wall run).
 MOVES.wallrun.swing = function(u, own)
 	local c = math.cos(u * TAU)
-	if own then return 34 + 26 * c, 34 - 6 * c, 48 + 14 * c, 12 end -- fingertips along the stone
-	return -14 - 40 * c, 26 + 8 * c, 74 - 16 * c, 0 -- the free arm drives against the leading leg
+	if own then return 22 - 38 * c, 8 + 4 * c, 60 - 14 * c, 12 end -- fingertips along the stone
+	return -16 + 56 * c, 30 - 8 * c, 66 + 10 * c, 0 -- the free arm drives against the leading leg
 end
-MOVES.wallrun.trail = function(u, own) -- a blade in each hand: low and back, clear of the stone
+MOVES.wallrun.trail = function(u, own) -- a blade in the hand: low and back, clear of the stone
 	local c = math.cos(u * TAU) * (own and 1 or -1)
 	return -34 + 10 * c, own and 6 or 22, 40 + 6 * c, 196
 end
@@ -683,7 +712,7 @@ local i0, i1, i2, i3, w0, w1, w2, w3 = 1, 1, 1, 1, 0, 1, 0, 0
 			local blade = sg > 0 and bladeR or sg < 0 and bladeL or false
 			local arm = (own and m.armR or m.armL)[blade] or m.armL[blade]
 			-- arms are kept as angles of their own side: + is always outward
-			if m.swing and (not blade or bladeL == true and bladeR and m.trail) then
+			if m.swing and (not blade or blade == true and m.trail) then
 				local x, z, e, h = m.swing(u, own)
 				if blade then x, z, e, h = m.trail(u, own) end
 				put(out, side .. "S", x, 0, z * sg)
@@ -735,6 +764,38 @@ local function soften(store, pose, dt, fresh)
 	end
 end
 
+]=] }, { [=[
+
+-- Parkour poses -----------------------------------------------------------------
+-- The moves of the Parkour system, by the name of their state: seconds of a one-shot (nil: held).
+local PK_TIME = { vault = 0.36, vaultside = 0.3, vaultstep = 0.22, airdash = 0.35, kick = 0.3, roll = 0.45 }
+local PK_MOVE = { climb = "climb", airdash = "airdash", slide = "slide", vault = "vault", vaultside = "vaultside", vaultstep = "vaultstep", roll = "roll" }
+-- the move, its mirror, and u at `t` seconds. from: the state before (a kick-off depends on the wall it leaves)
+local function parkourMove(state, t, from)
+]=], [=[
+
+-- Parkour poses -----------------------------------------------------------------
+-- The moves of the Parkour system, by the name of their state: seconds of a one-shot (nil: held).
+local PK_TIME = { vault = 0.36, vaultside = 0.3, vaultstep = 0.22, airdash = 0.35, kick = 0.43, roll = 0.45 }
+local PK_MOVE = { climb = "climb", airdash = "airdash", slide = "slide", vault = "vault", vaultside = "vaultside", vaultstep = "vaultstep", roll = "roll" }
+-- the move, its mirror, and u at `t` seconds. from: the state before (a kick-off depends on the wall it leaves)
+local function parkourMove(state, t, from)
+]=] }, { [=[
+	end
+	local m = MOVES[PK_MOVE[state] or ""]
+	if not m then return nil end
+	if state == "slide" then return m, 1, 0.5 * smooth(0.1 + t / 0.3) end -- down, and it stays there
+	return m, 1, m.loop and t / m.seconds or t / PK_TIME[state]
+end
+-- Poses written here: fn(pose, t, u, w, lean) adds itself with weight w and returns the sink.
+]=], [=[
+	end
+	local m = MOVES[PK_MOVE[state] or ""]
+	if not m then return nil end
+	if state == "slide" then return m, 1, 0.5 * smooth(0.2 + t / 0.26) end -- down at once, and it stays there
+	return m, 1, m.loop and t / m.seconds or t / PK_TIME[state]
+end
+-- Poses written here: fn(pose, t, u, w, lean) adds itself with weight w and returns the sink.
 ]=] }, { [=[
 	return (BALL * (1 - cs) + SOLE * sn) * (toe < 0 and -1 or 1), BALL * sn + SOLE * (cs - 1)
 end
@@ -817,12 +878,31 @@ end
 	end
 end
 ]=] }, { [=[
+}
+
+local NONE = { 1, 1 }
+local weightsOut = { move = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
+
+-- st: state from L.new; root: HumanoidRootPart; grounded: bool.
+-- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
+]=], [=[
+}
+
+local NONE = { 1, 1 }
+local weightsOut = { move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0, phase = 0, land = 0 }
+
+-- st: state from L.new; root: HumanoidRootPart; grounded: bool.
+-- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
+]=] }, { [=[
 --       combat layer adds under this pose: the feet are solved for the sum;
 --     feet = { R = { x, z }, L = { x, z } } where the stance's ankles stand;
 --     quiet = 0..1, how far a clip owns the hips and legs; upper = share of this pose the torso keeps;
 --     guard = bool (ready stance: a light bounce, no gestures), scale = leg length over a stock body's }
 -- Returns pose { key = { x, y, z } }, rootDrop (studs), weights
 --   { move, run, air, full (a dash pose owns the whole body), phase, land,
+--     swayX, swayZ (studs to shift the root sideways and back), legs (1 = the leg angles are final) }.
+function L.update(st, dt, root, grounded, opts)
+	local armed, carry, build
 ]=], [=[
 --       combat layer adds under this pose: the feet are solved for the sum;
 --     feet = { R = { x, z }, L = { x, z } } where the stance's ankles stand;
@@ -832,7 +912,10 @@ end
 --     skirt = bool (a long stiff skirt: see L.skirt);
 --     guard = bool (ready stance: a light bounce, no gestures), scale = leg length over a stock body's }
 -- Returns pose { key = { x, y, z } }, rootDrop (studs), weights
---   { move, run, air, full (a dash pose owns the whole body), phase, land,
+--   { move, travel (the same, kept through a jump), run, air, full (a dash pose owns the whole body), phase, land,
+--     swayX, swayZ (studs to shift the root sideways and back), legs (1 = the leg angles are final) }.
+function L.update(st, dt, root, grounded, opts)
+	local armed, carry, build
 ]=] }, { [=[
 	local fl = LC.Flavour[build or ""]
 	st.time += dt
@@ -1093,8 +1176,10 @@ end
 	local lean = (g.lean * leanMul * math.max(0, f) + BP.lean * back) * w
 	-- the push of the legs: the body leans into every change of speed and swings back past it, the hips arrive last
 	local free = (1 - quiet) * (1 - dw)
-	local pushF = math.clamp(-(fw.leanX * fr.bx + fw.leanZ * fr.bz), -WT.LeanMost, WT.LeanMost) * free
-	local pushR = math.clamp(fw.leanX * fr.rx + fw.leanZ * fr.rz, -WT.LeanSide, WT.LeanSide) * free
+	local pushF = soft(-(fw.leanX * fr.bx + fw.leanZ * fr.bz), WT.LeanMost) * free
+	local pushR = soft(fw.leanX * fr.rx + fw.leanZ * fr.rz, WT.LeanSide) * free
+	-- a hard push is made from low hips
+	sink += WT.Brace * smooth((math.sqrt(pushF * pushF + pushR * pushR) - 4) / 14) * (1 - st.air)
 	local lagHip, lagChest = math.deg(wrapRad(fw.hip - fr.yaw)) * free, math.deg(wrapRad(fw.chest - fw.hip)) * free
 	add(pose, "R", 0, lagHip, 0, 1)
 	add(pose, "W", 0, lagChest, 0, 1)
@@ -1114,10 +1199,10 @@ end
 	local armAmp = g.arm * wa * armMul * lerp(1, BP.arm, back) * lerp(1, 0.55, sa)
 	local elbow = g.elbow * wa * lerp(1, 0.75, sa)
 	-- (the arm swings further back than forward at the elbow's height: the hand travels a curve)
-	add(pose, "RS", -armAmp * aR - 5 * run * wa, 0, (6 - 5 * math.max(0, -aR) * run) * wa, rArm)
-	add(pose, "LS", armAmp * aR - 5 * run * wa, 0, -(6 - 5 * math.max(0, aR) * run) * wa, lArm)
-	add(pose, "RE", elbow - (10 + 12 * run) * eR * wa, 0, 0, rArm)
-	add(pose, "LE", elbow + (10 + 12 * run) * eR * wa, 0, 0, lArm)
+	add(pose, "RS", -armAmp * aR - LC.ArmBack * run * wa, 0, (6 - 5 * math.max(0, -aR) * run) * wa, rArm)
+	add(pose, "LS", armAmp * aR - LC.ArmBack * run * wa, 0, -(6 - 5 * math.max(0, aR) * run) * wa, lArm)
+	add(pose, "RE", elbow - 8 * eR * wa, 0, 0, rArm)
+	add(pose, "LE", elbow + 8 * eR * wa, 0, 0, lArm)
 	-- they are the last to hear of a start or a stop
 	local tuck = pushF * pushF / WT.LeanMost
 	add(pose, "RS", -pushF * 1.3, 0, tuck * 0.5, rArm)
@@ -1238,7 +1323,7 @@ end
 	end
 
 	-- landings: the knees give, the chest and the arms come after, then all of it rises again --
-	local dip = math.clamp(fw.dip, -0.1, WT.DipDeep) * free
+	local dip = math.max(soft(fw.dip, WT.DipDeep), -0.1) * free
 	local lh = st.landHard > 0 and envelope(1 - st.landHard, 0.14, 0.6) * st.landPow or 0
 	addPose(pose, LAND_HARD, lh)
 	add(pose, "R", -16 * dip, 0, 0, 1)
@@ -1288,7 +1373,15 @@ end
 		st.pkT += dt
 	end
 	-- (eased at both ends: no limb starts or stops with a jerk)
-	st.pkW = math.clamp((st.pkW or 0) + (pk and dt / 0.12 or -dt / 0.2), 0, 1)
+	-- a slide on the ground is got up from: its own way back onto the feet runs into the stride
+	local rising = not pk and st.pkState == "slide" and grounded
+	if rising then
+		if st.pkOut == 0 then st.phase = TAU * 0.3 FOOT.free(fw) end
+		st.pkOut += dt
+	else
+		st.pkOut = 0
+	end
+	st.pkW = math.clamp((st.pkW or 0) + (pk and dt / 0.12 or -dt / (rising and 0.32 or 0.2)), 0, 1)
 	if st.pkW <= 0 and not pk then st.pkState = nil end
 	if st.pkState and st.pkW > 0 then
 		local pw = smooth(st.pkW)
@@ -1297,6 +1390,7 @@ end
 		local d
 		local m, mir, u = parkourMove(st.pkState, st.pkT or 0, st.pkFrom)
 		if m then
+			if rising then u += 0.36 * smooth(st.pkOut / 0.28) end
 			d = readMove(shownPose, m, u, mir, bladeR, bladeL) * scale
 			soften(st.pkArms, shownPose, dt, st.pkT <= dt * 1.5)
 			if st.pkState == "slide" then
@@ -1399,6 +1493,7 @@ end
 			local u = sg > 0 and uR or uL
 			local ahead, up, toe = stride(u, duty, contact, g, tip)
 			-- a run comes in under the middle
+			up *= 1 - 0.6 * math.clamp(dip, 0, 1) -- (low hips leave the swinging foot less room)
 			local half = lerp(0.48, 0.4, run) * sg
 			wish.x, wish.z, wish.up, wish.toe, wish.u, wish.ahead = half * cy + alongX * ahead, -half * sy + alongZ * ahead, up, toe, u, ahead
 			wish.homeX, wish.homeZ = home[1] + wide * sg, home[2] + (sg > 0 and -0.5 or 0.42) * split
@@ -1444,15 +1539,8 @@ end
 
 	weightsOut.move = math.max(move, dw)
 	weightsOut.run = run
-]=], [=[
-	-- and the share fades with `full` instead of switching, so the head never snaps as a move ends
-	local hs = LC.HeadStable * (1 - full)
-	local rx, ry, rz = wrapDeg(r[1]) * (1 - full), wrapDeg(r[2]), wrapDeg(r[3])
-	add(pose, "N", -(rx + wst[1]) * hs, math.clamp(-(ry + wst[2]) * (hs + 0.1), -70, 70) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
-
-	weightsOut.move = math.max(move, dw)
-	weightsOut.run = run
-]=] }, { [=[
+	weightsOut.air = st.air
+	weightsOut.full = full
 	weightsOut.phase = p
 	weightsOut.swayX, weightsOut.swayZ = swayX * scale * (1 - a) * (1 - full), swayZ * scale * (1 - a) * (1 - full)
 	weightsOut.legs = own
@@ -1468,6 +1556,16 @@ local SKIRT_LIMIT = { RH = L.Skirt.Hip, LH = L.Skirt.Hip, RK = { L.Skirt.Knee, 0
 	RA = { L.Skirt.Ankle, 4, 4 }, LA = { L.Skirt.Ankle, 4, 4 } }
 local skirtTurn = setmetatable({}, { __mode = "k" }) -- [weld] = shown twist
 ]=], [=[
+	-- and the share fades with `full` instead of switching, so the head never snaps as a move ends
+	local hs = LC.HeadStable * (1 - full)
+	local rx, ry, rz = wrapDeg(r[1]) * (1 - full), wrapDeg(r[2]), wrapDeg(r[3])
+	add(pose, "N", -(rx + wst[1]) * hs, math.clamp(-(ry + wst[2]) * (hs + 0.1), -70, 70) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
+
+	weightsOut.move = math.max(move, dw)
+	weightsOut.travel = math.max(going, st.leap * st.air) -- also off the ground: a carried weapon stays carried
+	weightsOut.run = run
+	weightsOut.air = st.air
+	weightsOut.full = full
 	weightsOut.phase = p
 	weightsOut.swayX, weightsOut.swayZ = swayX * scale * (1 - a) * (1 - full), swayZ * scale * (1 - a) * (1 - full)
 	weightsOut.legs = own
@@ -1482,6 +1580,39 @@ L.Skirt = { Hip = { 4.5, 2, 1.5 }, Knee = 2, Ankle = 8, Twist = 2, Ease = 10, Si
 local SKIRT_LIMIT = { RH = L.Skirt.Hip, LH = L.Skirt.Hip, RK = { L.Skirt.Knee, 0, 0 }, LK = { L.Skirt.Knee, 0, 0 },
 	RA = { L.Skirt.Ankle, 4, 4 }, LA = { L.Skirt.Ankle, 4, 4 } }
 local skirtTurn = setmetatable({}, { __mode = "k" }) -- [weld] = shown twist
+]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.MoveBank', hunks = { { [=[
+-- tools/animlab/moveplan.luau: do not edit. ModuleScript in ReplicatedStorage, read by Locomotion.
+-- One list per angle (degrees), n + 1 samples from the first frame to the last; a plain number never moves.
+return {
+	roll = { frames = 26, n = 13, loop = false, full = true, tr = { LA1={-11.8,32.2,33.6,-19.6,-25.2,-25.9,-22.6,-10.7,1.7,13.4,6.2,0.8,21.2,12.8}, LA3={-1.9,-0.5,0,0,0,0,0,0,0,0,-0.3,-0.1,-1,0.7}, LH1={61.8,97.4,91.3,75.2,82.9,102,103.8,103.1,103.1,103.8,110.2,111.1,75.5,35.1}, LH2={4.7,-1.7,-3.1,-0.2,0,0,0,0,0,0,0.2,-0.3,0.8,3.9}, LH3={-1.8,-0.9,-1.1,-3.5,-5.4,-6.9,-7,-7,-6.9,-6.2,-3.2,0.4,-0.5,-1.4}, LK1={-35.8,-116.8,-118.8,-86.5,-98.2,-128.8,-132,-132,-129.6,-118.7,-103.4,-88.9,-76.8,-33.5}, N1={12,13.5,6.2,-30.5,-36.3,-37.9,-37,-32.5,-21.9,-0.1,17.9,25.8,20.1,14}, R1={-14,-32.1,-59.6,-98.4,-136,-173.6,-211.6,-249.4,-283,-314.1,-359.4,-383.8,-379.1,-374}, R3={0,2.3,5.6,9.5,11.1,11.9,10.9,7.3,4.5,2.4,0.7,0,0,0}, RA1={19.5,39,30.3,-25.7,-29.4,-27,-22.7,-14.3,-1.1,18.3,34.4,40.6,21.2,0}, RA3={-0.3,0.2,-0.3,0,0,0,0,0,0,0,0,0,0,0}, RH1={59.8,59.6,46.9,34.8,52.6,93.2,99.1,99.9,98.9,93.6,80,61.7,48.1,38}, RH2={0.1,-2,-2.3,-0.2,0,0,0,0,0,0,0,0,0,0}, RH3={0,-1.2,-1.8,3.2,5.5,6.9,7,7,6.9,6.2,3,0.3,1.1,2}, RK1={-76.8,-111,-93.3,-41.9,-66.7,-128.9,-136.9,-137.7,-138.8,-139.9,-137.4,-128.5,-100,-72}, W1={-10,-19.7,-31.5,-43.3,-43,-40.6,-39.3,-38.4,-37.5,-36.4,-31.1,-22.5,-15.4,-10}, l01={-46,-25,16,25,16,-21,-24,-38,-45,-60,-77,-80,-67,-49}, l02={13,32,43,45,46,56,54,45,41,39,32,11,18,10}, l03={-15,19,15,21,27,50,51,61,66,72,15,-37,-27,-12}, l04={115,130,125,109,93,73,73,93,95,84,113,141,126,108}, l05={8,16,21,18,10,5,3,2,-2,-3,-1,-2,-1,-7}, l06={-2,-1,-4,-1,-5,-5,-8,-4,-4,-3,-7,-17,-4,1}, l11={-40,-2,15,25,17,4,4,4,7,13,-36,-80,-68,-48}, l12={11,34,47,52,46,30,27,27,21,4,-6,-29,1,11}, l13={-14,10,20,29,24,4,0,0,-4,-3,3,17,-5,-12}, l14={106,109,118,98,96,100,101,99,98,60,96,132,121,107}, l15={31,50,55,71,72,47,41,42,33,47,34,-4,-6,-8}, l16={0,-17,-1,20,37,45,45,45,45,12,-2,-26,-13,5}, l17={-69,-55,-49,-53,-60,-70,-70,-70,-70,-70,-50,-27,-22,-14}, l21={-71,-31,-14,-25,-24,-46,-48,-49,-48,-41,-60,-80,-80,-80}, l22={40,18,6,15,21,20,19,23,21,33,12,-7,11,28}, l23={34,57,67,55,58,85,85,85,82,48,43,52,46,42}, l24={94,124,133,122,118,97,99,96,97,82,99,105,105,105}, l25={9,3,-1,12,-2,11,10,9,6,2,1,8,6,4}, l26={-1,-4,-6,2,0,2,2,1,0,-1,0,-5,-4,-2}, r01={-46,-26,-11,25,13,-25,-36,-39,-45,-59,-77,-80,-69,-52}, r02={13,22,27,42,46,48,47,48,47,46,21,-11,7,10}, r03={-15,5,28,19,28,46,55,58,64,73,30,-14,-18,-14}, r04={115,134,135,110,97,90,90,90,89,85,106,128,118,106}, r05={8,3,10,16,11,1,2,3,0,-4,1,5,3,-4}, r06={-2,0,-1,-1,-4,-5,-4,-2,-3,-4,-5,-11,-2,0}, r11={-41,-11,15,26,23,11,9,6,10,11,-34,-80,-67,-52}, r12={13,25,39,51,42,29,24,26,21,2,-14,-23,-6,8}, r13={-14,6,11,27,17,5,0,0,-2,-12,-3,11,-4,-15}, r14={107,112,116,98,90,85,89,93,88,83,100,119,114,106}, r15={35,65,59,70,63,60,47,53,39,20,10,11,0,-8}, r16={5,2,-5,18,25,45,45,45,45,32,1,-15,-8,2}, r17={-68,-62,-57,-56,-59,-64,-66,-70,-70,-70,-56,-30,-20,-14}, y={0.29,0.66,0.55,-0.62,-1.18,-0.7,0.47,1.34,1.5,1.29,0.91,0.78,0.43,0.07} } },
+	backflip = { frames = 28, n = 14, loop = false, full = true, tr = { LA1={41.2,32.2,4.4,-31.9,-31.5,-26.5,-26,-26,-23.8,-13,3.6,29,40.5,31,11.2}, LA3={0.5,0.3,-0.3,0,0,0,0,0,0,0,0.2,1.5,2.5,2.2,1.6}, LH1={9.8,55.7,64.6,2.1,29.7,95.7,108.2,111.6,103.4,72.2,62.8,61.2,74.1,94.2,59.9}, LH2={1.8,-0.6,0,0,0,0,0,0,0,0,-0.1,-0.7,-0.9,-2.1,-0.3}, LH3={-1,0.8,-0.1,-2.5,-4.5,-5.9,-6,-6,-5.9,-5.4,-4.4,-2.8,-3.2,-1.6,-2.1}, LK1={-55.2,-96.6,-90.1,-18.7,-47.3,-115.9,-127.2,-129.7,-116.6,-69.1,-61.8,-83.7,-101.7,-104.9,-64.6}, N1={4,6.1,9.3,13.8,12.4,7.7,0.5,-8.7,-7.4,3.3,10.9,16.2,22.7,24.6,10}, R1={4,8.7,18.2,41.7,77.1,123.7,167.6,210.8,251.6,290.1,319.4,341.9,341.3,339.4,354}, RA1={42.8,35.4,8.3,-31.7,-31.5,-26.5,-26,-26,-23.9,-13.2,4.5,33.4,45,44.2,21.8}, RA3={-0.8,0.1,0.3,0,0,0,0,0,0,0,-0.3,-1.8,-2.8,-2.5,-2.2}, RH1={5.6,52.7,62.7,-3.6,23.1,89,104.2,109.4,104,79.9,63.7,53.5,64.2,85,55.6}, RH2={-1.8,0.1,0,0,0,0,0,0,0,0,0.1,0.7,1.1,2.6,2.5}, RH3={1,-0.3,0.1,2.5,4.5,5.9,6,6,5.9,5.4,4.5,2.9,3.1,1,0.6}, RK1={-52.5,-97.6,-92.7,-15.2,-41.5,-108.5,-125.1,-131.3,-119.7,-76.1,-68.7,-85,-101.4,-108.1,-70.8}, W1={-10,-18.4,-17.8,13.9,4.3,-21.6,-30.9,-35.5,-33.6,-24.7,-21.2,-20.1,-22.7,-24.6,-10}, l01={-69,-56,-17,101,74,-2,-26,-44,-23,-10,-10,-46,-72,-80,-47}, l02={12,8,9,15,20,43,52,53,48,19,-18,-70,-58,-27,15}, l03={-16,15,23,-23,-20,24,49,67,48,16,11,34,20,13,-8}, l04={96,130,139,101,92,88,77,79,81,111,129,144,148,143,107}, l05={-14,-12,-10,-11,-10,-9,-2,3,0,-6,-6,2,3,2,-10}, l06={0,3,3,-11,-10,-9,-7,-3,-5,3,4,8,1,-5,1}, l07={0,0,0,1,1,0,0,0,0,0,0,0,0,0,0}, l11={-65,-31,12,103,77,14,7,13,10,16,9,-35,-63,-76,-42}, l12={-11,2,17,15,15,25,23,20,18,1,-24,-62,-60,-33,9}, l13={-1,-12,-7,-25,-23,-2,-4,-2,-7,-14,-5,44,45,8,-10}, l14={90,129,140,98,92,87,97,91,101,118,135,146,148,148,107}, l15={-28,-24,-33,-35,-14,35,34,28,12,-60,-79,-80,-66,-26,-20}, l16={-20,-4,-7,-27,-7,37,45,45,28,1,-1,15,5,-9,3}, l17={-48,-64,-70,-47,-53,-70,-70,-70,-70,-69,-65,-49,-45,-26,-20}, l21={-67,-53,-7,99,68,-2,-6,-10,-8,-17,-22,-40,-46,-49,-80}, l22={27,15,7,12,16,50,46,44,39,19,-14,-59,-60,-45,23}, l23={-15,15,18,-21,-15,44,43,45,46,44,34,40,43,46,46}, l24={75,116,134,100,84,61,69,78,80,102,121,132,133,123,106}, l25={6,5,0,3,0,5,0,-1,3,2,0,0,0,0,3}, l26={-1,-1,-1,-1,-1,-5,0,-3,-6,-1,0,1,1,-4,-2}, r01={-69,-56,-17,101,76,0,-32,-33,-16,-8,-10,-47,-73,-80,-48}, r02={12,8,9,16,19,41,47,55,48,19,-18,-70,-58,-20,7}, r03={-16,15,23,-23,-20,22,49,57,42,14,9,31,17,-6,-12}, r04={96,130,139,101,91,87,88,75,79,111,129,142,145,142,107}, r05={-14,-12,-9,-10,-11,-8,-4,4,-2,-7,-6,3,2,0,-11}, r06={0,3,3,-11,-11,-9,-6,-6,-6,3,5,10,5,-4,-1}, r07={0,0,0,1,1,1,0,0,0,0,0,0,0,0,0}, r11={-65,-31,12,103,78,14,11,14,9,16,8,-37,-62,-80,-47}, r12={-11,2,18,15,14,24,21,20,20,2,-22,-58,-57,-24,6}, r13={-1,-12,-7,-25,-24,-4,-4,-1,-5,-13,-5,40,30,-3,-15}, r14={90,129,141,98,91,90,88,88,99,118,135,145,148,146,112}, r15={-28,-24,-32,-35,-15,31,41,33,23,-60,-78,-80,-64,-21,-30}, r16={-20,-6,-4,-27,-7,41,45,45,36,2,3,28,8,0,4}, r17={-48,-64,-70,-47,-53,-70,-69,-70,-70,-69,-66,-50,-35,-27,-13}, y={0.26,0.6,0.68,-0.34,-1.24,-1.98,-2.25,-2.38,-2.3,-1.82,-1.05,0.18,0.59,0.73,0.35} } },
+	slide = { frames = 30, n = 15, loop = false, full = true, tr = { LA1={-16.8,30.2,43.2,1.6,-33.9,-34,-34,-34,-32.9,-25,-12.7,12,42.5,38.8,17.9,0}, LA3={-0.4,-0.8,-9.8,-4.5,0,0,0,0,0,0,0,0.2,0.6,0.5,0.2,0}, LH1={39.6,33.1,2.5,39.3,71.8,73.6,74.5,75.3,77.3,81.2,83.9,76,57.2,45.7,36.6,30}, LH2={-0.6,0.8,0,0,0,0,0,0,0,0,0,1,3,2.7,1.2,0}, LH3={1.5,2.3,14.9,-0.4,-13.9,-15,-15.6,-16,-15.6,-13.4,-10.5,-7.7,-4.9,-3.5,-2.6,-2}, LK1={-3.6,-72.4,-101.8,-125.2,-137.9,-139.7,-140.8,-141.6,-142.5,-143.4,-144,-143.2,-140.3,-128.2,-96.6,-70}, N1={12,6.2,-1.8,-13.8,-21.9,-22.9,-23.6,-24,-23,-16.8,-7.8,5.1,18.9,18.9,15.2,12}, N2={0,1.9,4.6,9.1,12,12,12,12,11.8,10.5,8.4,4.7,0.4,0,0,0}, N3={0,0,-0.3,-8.2,-15.9,-17.8,-19.2,-19.9,-18.2,-8.3,-0.3,0,0,0,0,0}, R1={-14,0.6,17,33.6,43.9,45.9,47.2,47.9,47.2,41.4,32.1,11.8,-13.8,-15.7,-14.8,-14}, R2={0,-4,-9,-15.3,-19.9,-21.7,-23.1,-23.9,-23.6,-20.7,-16.8,-12.2,-7.1,-4,-1.7,0}, R3={0,0,0.4,9.3,17.9,19.8,21.2,21.9,20.6,12.6,4.8,1.8,0.1,0,0,0}, RA1={6,12.5,16,14.9,14,14,14,14,14,14,14,5.9,-9.6,0.9,19.1,14}, RA3={0,0,0,0,0,0,0,0,0,0,0,0.2,0.6,-1.4,0.6,0.6}, RH1={42,62.8,73.2,53.6,36.1,34.6,33.6,33.1,33.9,40.6,51.5,77.9,112.7,100.9,72.5,43.4}, RH2={0,0,0,0,0,0,0,0,0,0,0,-1.1,-3.2,0.9,-0.1,-0.2}, RH3={0,1.1,2.1,2.7,3,3,3,3,3,3,3,0.7,-3.9,-5.5,-1.1,0}, RK1={-62,-39.8,-22.1,-14.2,-10.1,-8.6,-7.6,-7.1,-8.8,-20.3,-36.7,-60.5,-85.9,-87.7,-82,-50.8}, W1={-8,-9,-10.3,-12.1,-13.9,-15.1,-16.1,-17.2,-19.3,-23.2,-25.9,-25.2,-22.8,-19,-12.9,-8}, W2={0,2,4.5,7.4,9.9,11.6,13,13.9,13.8,12.4,10.4,7.8,4.7,2.7,1.1,0}, W3={0,0,0.1,2.2,4,4,4,4,3.6,1.7,0.1,0,0,0,0,0}, l01={-54,-74,-80,-58,-43,-42,-42,-41,-40,-28,-19,-37,-72,-72,-62,-52}, l02={9,-14,-32,-18,2,-7,-7,-9,3,18,33,32,6,8,14,17}, l03={-18,20,42,14,-13,-7,-7,-6,-12,-12,-12,-14,-17,-16,-14,-9}, l04={115,106,91,39,2,2,2,2,2,2,4,40,119,123,115,107}, l05={10,-9,-22,-10,-2,-2,-2,-1,-2,-2,0,3,3,3,-1,-5}, l06={-4,5,7,8,7,6,6,6,7,8,5,5,-3,-3,1,1}, l07={0,0,-1,-1,0,0,0,0,0,0,0,0,0,0,0,0}, l11={-52,-54,-44,-22,-21,-21,-21,-22,-21,0,10,-17,-73,-73,-61,-48}, l12={1,-42,-67,-70,-70,-70,-70,-70,-70,-65,-70,-39,-11,0,6,9}, l13={-8,10,16,18,23,23,23,23,21,8,-3,3,-1,1,-2,-4}, l14={120,110,99,44,10,10,10,10,12,2,2,24,115,117,110,101}, l15={-36,-7,29,48,47,48,48,48,44,37,38,42,8,2,-7,-6}, l16={-20,0,29,42,34,34,34,33,29,45,45,30,-8,-15,-14,-11}, l17={-11,-51,-70,-68,-70,-70,-70,-70,-70,-70,-70,-61,-31,-27,-24,-20}, l21={-79,-79,-80,-63,-49,-52,-45,-44,-40,-27,-14,-22,-57,-77,-78,-79}, l22={35,15,4,0,-3,-3,-3,-3,0,4,2,-15,-18,2,20,36}, l23={30,22,13,0,-8,-8,-8,-8,-10,-7,-3,8,23,33,29,29}, l24={102,93,78,39,13,17,2,2,4,6,2,32,98,96,99,102}, l25={6,2,0,0,0,1,2,1,0,0,0,0,1,7,6,3}, l26={-3,-1,0,0,0,0,-1,-1,-1,1,1,-1,-2,-4,-3,-2}, r01={-54,-42,-28,2,22,25,28,29,30,28,24,-11,-76,-78,-65,-54}, r02={-2,2,9,13,15,15,14,11,9,12,13,9,14,13,9,7}, r03={-9,0,6,3,2,3,3,2,1,3,4,0,-23,-23,-18,-14}, r04={84,110,122,68,23,24,23,24,24,27,35,68,132,132,117,103}, r05={3,-7,-11,-8,-3,-1,0,0,0,1,0,3,4,4,-1,-4}, r06={-4,2,5,5,4,4,3,3,3,5,5,-1,-9,-8,-3,0}, r11={-51,-44,-31,2,34,38,45,48,49,48,46,5,-76,-78,-63,-52}, r12={-10,-1,12,22,25,26,15,14,13,11,13,1,-3,-3,-3,0}, r13={-3,20,30,25,9,9,0,0,1,-1,3,2,-8,-8,-8,-11}, r14={82,112,121,63,14,14,8,6,4,7,11,54,133,134,118,103}, r15={-5,-58,-80,-69,-61,-63,-64,-64,-63,-59,-53,-36,-12,-10,-12,-13}, r16={-20,-22,-24,-14,6,5,8,12,14,11,8,-6,-18,-20,-14,-9}, r17={-5,-28,-39,-28,-11,-7,-3,-3,-4,-12,-19,-16,-8,-7,-5,-5}, y={0.05,0.28,0.55,0.62,0.88,0.91,0.91,0.91,0.89,0.74,0.6,0.67,0.86,0.75,0.42,0.1} } },
+	charge = { frames = 20, n = 10, loop = false, full = true, tr = { LA1={18,11.6,0,45,6.8,-7,4.8,-12,28.9,40.2,32.5}, LA3={0.9,0.1,0.7,-0.5,-6.2,0,-6.8,3.6,2.7,2.2,0.1}, LH1={68.7,75.8,104,63.8,-9.6,18.8,94.3,100.9,97.5,82.8,45.4}, LH2={1.6,0.4,-19.4,13.5,5.4,0,-6,-30,-13,2.8,6.5}, LH3={-11.5,-2.6,-34.2,-29.1,8,-2.9,-15.8,-60,-57.5,-35.9,-7.9}, LK1={-72.1,-94.6,-91,-104.9,-60.2,-82.3,-85.3,-80.3,-111.4,-107.4,-67.4}, N1={10,22.8,25.7,26,26,26,25.8,24,21.4,16.4,10}, N2={20,45.5,51.5,49.8,46.5,49.6,58.4,62,51.8,36.6,22}, R1={-14,-28.3,-33.4,-34,-34,-34.9,-35.2,-30,-22.9,-15.8,-10}, R2={-18,-41.3,-49.2,-48,-43.3,-45.6,-54.4,-58,-49.2,-34.9,-20}, RA1={24.2,-1.4,-7.6,-1.9,-9.3,-33,-35.5,-16,28.3,42,21}, RA3={0.5,3.7,-0.5,0,-1.8,-5.1,10.1,0,-7.5,-8.4,-7.1}, RH1={55.2,37.2,5.6,35,73.9,68,68.2,-6,61.4,40.3,-22.9}, RH2={8.1,16.9,5.3,0,-0.8,-1.5,-25.6,0,21.6,30,5.6}, RH3={-11.4,-11.4,-4.1,2,-21.9,-40,-30.9,6,-14.8,-8.9,13.5}, RK1={-80.2,-47,-78.8,-92.7,-46.6,-3,-55.9,-54,-112.6,-96.6,-10.8}, W1={-8,-13.6,-12.5,-12,-12,-12,-12.4,-14,-14,-12.4,-8}, W2={-8,-14.9,-19.4,-18.7,-18,-20.3,-24.9,-26,-19.2,-12.5,-8}, l01={-9,-9,-14,-9,-9,-9,-9,-4,-10,-8,-8}, l02={66,66,67,65,66,66,65,61,65,65,65}, l03={20,20,28,20,20,20,21,22,22,18,18}, l04={90,90,90,90,90,90,90,86,90,90,90}, l05={17,17,18,17,17,17,17,21,18,18,18}, l06={0,0,-2,-1,0,0,0,0,-1,-1,-1}, l11={-4,-5,-10,-11,-6,-9,-6,-6,-6,-10,-10}, l12={63,67,67,67,64,66,65,63,64,67,67}, l13={20,27,28,24,27,25,25,28,25,24,23}, l14={88,82,88,93,91,91,87,86,89,90,89}, l15={9,16,5,4,-16,1,10,4,-10,4,14}, l16={-6,-10,-12,1,-22,-2,2,-8,-22,-12,0}, l17={-19,-26,-37,-31,-33,-28,-24,-44,-41,-45,-32}, l21={-47,-53,-49,-43,-43,-32,-40,-38,-40,-42,-42}, l22={65,67,68,70,65,67,68,67,70,70,70}, l23={79,85,76,65,80,67,74,64,62,63,63}, l24={95,83,93,96,91,90,81,90,95,96,96}, l25={0,7,0,0,5,2,3,1,1,0,0}, l26={0,0,1,1,0,0,-1,0,0,0,0}, r01={-77,-76,-77,-76,-77,-77,-77,-77,-77,-69,-48}, r02={1,6,8,9,7,8,9,9,9,13,31}, r03={-12,-13,-14,-15,-14,-15,-15,-15,-15,-10,2}, r04={108,107,107,107,107,107,107,107,107,106,103}, r05={-16,-19,-19,-20,-20,-20,-19,-19,-19,-20,-16}, r06={4,2,2,3,3,3,3,3,3,3,1}, r07={0,0,0,-1,0,0,0,0,0,0,0}, r11={-42,-56,-61,-62,-60,-59,-60,-62,-62,-65,-58}, r12={27,18,15,14,7,4,14,26,16,20,45}, r13={-14,-13,-12,-12,-9,-8,-11,-16,-14,0,8}, r14={50,92,102,103,102,103,104,104,102,101,93}, r15={182,246,260,260,260,260,260,260,260,206,13}, r16={16,2,-3,-6,0,2,-2,-5,-2,-8,-7}, r17={-27,-67,-64,-63,-60,-56,-57,-67,-70,-69,-51}, y={0.33,0.11,0.39,0.45,0.29,0.38,0.18,0.66,0.68,0.64,0.26} } },
+	sidehop = { frames = 26, n = 13, loop = false, full = false, tr = { N1={0,0,0,0,0,0,0,0,0,0.3,1.8,1.1,0,0}, R1={-8,-12.2,-13.8,-11.4,-10,-10,-10,-10.4,-12.6,-15.1,-17.6,-16.9,-12.1,-4}, R3={-4,-12.3,-15.9,-15.2,-13.8,-10.2,-4.7,1,7.6,11,12.8,11,5.7,2}, W1={-6,-7.4,-7.9,-6.7,-6,-6.5,-7.5,-8.4,-9.3,-10.9,-13.6,-12.8,-8.7,-4}, W3={2,4.1,5,5,5,4.3,2.8,0.8,-2.6,-4.7,-5.9,-5,-2.3,0}, lf1={-0.2,-1.1,-1.51,-1.54,-1.55,-1.24,-0.83,-0.75,-0.75,-0.74,-0.67,-0.62,-0.74,-1}, lf2={0.05,0.05,0.06,0.22,0.36,0.41,0.45,0.45,0.42,0.39,0.36,0.32,0.3,0.3}, lf3={0,0,0.02,0.22,0.47,0.71,0.92,0.92,0.72,0.52,0.3,0.09,0,0}, lf4={0,26.8,41.2,44.1,45,42.3,37.4,32.8,27.9,22.9,17.7,7,0,0}, rf1={0.7,1.21,1.55,1.68,1.76,1.8,1.83,1.88,1.94,1.89,1.46,1.19,0.76,0.5}, rf2={0,-0.16,-0.27,-0.33,-0.35,-0.31,-0.24,-0.16,-0.08,-0.03,0,0,0,0}, rf3={0,0.23,0.46,0.67,0.75,0.7,0.6,0.49,0.36,0.21,0.03,0,0,0}, y={0.35,0.49,0.52,0.18,-0.05,-0.08,-0.1,-0.06,0.19,0.48,0.81,0.79,0.57,0.25} } },
+	blink = { frames = 18, n = 9, loop = false, full = false, tr = { N1={0,2.3,11.6,17.5,12,12,10.8,7.3,3.6,0}, N2={0,21.2,21.4,-7.5,-17.1,-14.6,-11.5,-7.5,-3.5,0}, R1={-4,-7.4,-21,-15.3,7.4,1,-2.9,-5.7,-4.4,0}, R2={0,-13.1,-14.2,3.9,13.6,12.3,10.3,7.2,3.6,0}, W1={-4,-10,-12.8,-17.8,-21.2,-18.6,-15,-9.9,-4.7,0}, W2={0,-14.7,-10.6,8.5,9.6,8.3,6,2.8,1.1,0}, lf1={-0.5,-0.5,-0.48,-0.47,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5}, lf2={-0.25,-0.25,-0.26,-0.81,-1.33,-1.27,-1.13,-0.89,-0.65,-0.45}, lf3={0,0,0.13,0.19,0,0,0,0,0,0}, lf4={0,0,0,-6.3,-9.4,-0.5,0,0,0,0}, rf1={0.5,0.5,0.5,0.57,0.65,0.65,0.63,0.57,0.53,0.5}, rf2={0.25,0.25,0.53,0.94,0.82,0.81,0.7,0.51,0.38,0.3}, rf4={0,0,19.4,47.7,40,38.6,30.3,15.6,8.6,5}, y={0.2,0.69,0.69,0.7,0.94,0.91,0.77,0.49,0.27,0.1} } },
+	wallrun = { frames = 24, n = 12, loop = true, full = true, tr = { LA1={45,41,13.5,-14,-17,-24,-10,36,31,23,45,45,45}, LA3={-40,-12.5,-23.1,-12.5,-8.8,-3.8,6.9,-0.6,1.9,-11.2,-9.7,-25.9,-40}, LH1={54.6,122.5,135,135,121.2,90,82.6,59.9,-10,-12.1,0.1,24,54.6}, LH2={26.6,30,25,14.7,10.6,11.2,14.7,11.9,-1.9,-4.7,4.1,1.2,26.2}, LH3={40,9.5,0.5,0.1,-2.5,8,10.2,25.2,26,24.5,13.6,35.8,40}, LK1={-139.5,-148,-126,-99.6,-81.1,-39.8,-44.6,-70.8,-3,-19.9,-73.5,-109.9,-139.5}, N1=12, N2={-1,-1.9,-4.5,-8,-11.5,-14.1,-15,-14.1,-11.5,-8,-4.5,-1.9,-1}, N3=-13, R1=-14, R2={-10,-10.9,-13.5,-17,-20.5,-23.1,-24,-23.1,-20.5,-17,-13.5,-10.9,-10}, R3={30,29.6,28.5,27,25.5,24.4,24,24.4,25.5,27,28.5,29.6,30}, RA1={-28.5,22,24.5,14.5,28.5,45,45,37,9.5,-14.5,-26.5,-34,-30}, RA3={24.1,30.3,21.6,14.1,10.9,13.4,20.9,13.1,9.7,7.2,8.8,8.4,23.1}, RH1={53.8,46.9,-9.5,-12.2,5.8,36.4,73.9,106.7,114.8,107.9,83.8,61.3,53.6}, RH2={1.9,0.6,1.2,1.6,-1.2,3.8,1.2,-10.6,-10,-6.2,-6.2,3.8,4.7}, RH3={-5.8,-8,-4.2,-4.2,-2.8,-11.4,-33.1,-19.6,-14.8,-11.8,-8.4,-7.6,-6.1}, RK1={-6.9,-55.6,-3.7,-12.6,-52.9,-96.9,-123.1,-123.7,-103.2,-72.9,-37.8,-3,-6.1}, W1=-8, W2={6,7.7,12.5,19,25.5,30.3,32,30.3,25.5,19,12.5,7.7,6}, W3={-12,-11.6,-10.5,-9,-7.5,-6.4,-6,-6.4,-7.5,-9,-10.5,-11.6,-12}, l01={195,195,195,188,195,195,192,189,189,189,180,176,195}, l02={-6,-7,-12,25,9,-1,-7,-5,6,23,42,46,-5}, l03={-27,-24,-3,85,85,85,85,85,85,85,85,85,-27}, l04={148,147,147,125,110,99,94,98,111,124,140,145,148}, l05={18,14,11,-36,-41,-44,-47,-49,-47,-41,-37,-39,13}, l06={4,7,21,2,7,8,5,3,3,0,-2,-19,4}, l07={0,1,1,0,-2,-2,-1,-1,-1,0,0,4,0}, l11={195,195,195,195,-28,-35,-50,-56,-55,-56,-62,-69,-79}, l12={-9,-9,-1,2,4,13,18,21,18,23,28,10,8}, l13={68,70,85,85,7,2,-2,-5,-4,-7,-10,-5,-8}, l14={130,126,116,107,22,20,36,47,53,60,76,98,111}, l15={175,178,193,204,212,214,211,206,198,190,176,164,161}, l16={24,23,30,41,24,27,29,27,30,29,17,13,14}, l17={-21,-20,-6,-7,-40,-35,-35,-34,-35,-33,-32,-44,-46}, l21={172,173,192,195,195,195,195,195,195,195,195,182,169}, l22={-2,-3,0,11,13,5,-2,-1,6,14,12,4,1}, l23={1,2,6,39,73,81,76,71,67,56,33,13,7}, l24={148,148,144,130,111,97,93,97,108,122,136,148,148}, l25={2,1,0,0,0,0,0,0,0,0,0,0,1}, l26={-1,-1,0,1,2,1,1,1,2,2,1,0,-1}, r01={-20,-24,-37,-52,-63,-64,-64,-64,-62,-52,-38,-26,-20}, r02={-25,-27,-28,-30,-42,-51,-58,-56,-47,-31,-25,-24,-25}, r03={-2,1,6,12,11,12,16,16,14,13,4,0,-1}, r04={123,124,125,124,129,129,129,130,130,124,123,122,122}, r05={3,4,8,15,15,17,19,18,16,16,9,6,3}, r06={8,8,11,14,10,10,10,10,9,13,11,9,8}, r07={0,0,0,1,1,1,1,1,1,1,1,0,0}, r11={16,14,13,13,13,13,12,12,15,13,13,14,14}, r12={-69,-68,-68,-67,-67,-67,-62,-63,-68,-67,-69,-69,-68}, r13={4,4,3,1,3,4,6,6,4,1,2,3,4}, r14={3,6,7,7,7,6,3,3,2,6,7,6,6}, r15={229,225,221,217,215,207,205,206,215,218,224,226,225}, r16={-42,-44,-44,-45,-45,-45,-45,-45,-45,-45,-44,-43,-43}, r17={-59,-56,-53,-52,-47,-42,-35,-37,-47,-52,-55,-57,-58}, y={0.05,0.05,0.01,-0.05,-0.05,-0.01,0.05,0.05,0.01,-0.05,-0.05,-0.01,0.05} } },
+	climb = { frames = 22, n = 11, loop = true, full = true, tr = { LA1={12,37.6,45,45,44.5,44.1,45,45,40.2,25.4,26,13.5}, LA3={-2.2,-1.9,-2.3,-2.9,-3.1,-2.9,-2.3,-2.2,-1.8,-0.1,-0.8,-2.2}, LH1={50.5,64.8,75.5,100.4,125.2,129.5,118.8,95.8,75.2,51.3,50.1,50.3}, LH2={-3.4,-2.7,-0.5,2.5,3.6,2.8,2.7,2.6,2.3,2,-0.1,-2.8}, LH3={1.6,3.2,3.9,2.8,-2.5,-4.6,-3.6,-0.5,0.8,0.9,0.9,1.2}, LK1={-59.1,-87.8,-107.3,-122.7,-129.3,-122.6,-109.5,-91.1,-66.3,-30.2,-39.2,-59.1}, N1=24, N2={4,3.4,1.7,-0.6,-2.6,-3.8,-3.8,-2.6,-0.6,1.7,3.4,4}, R1=-4, R2={5,4.2,2.1,-0.7,-3.3,-4.8,-4.8,-3.3,-0.7,2.1,4.2,5}, R3={4,3.4,1.7,-0.6,-2.6,-3.8,-3.8,-2.6,-0.6,1.7,3.4,4}, RA1={43.5,45,44.6,33.8,24.9,20.6,24.9,43.5,45,45,43.5,45}, RA3={2.2,2.2,2.2,1.1,0.2,1.6,2,2,2.7,3.1,3.1,2.5}, RH1={127.5,106.5,85.2,63.6,50.1,50.2,56.6,69.2,86.6,116.3,130.1,127.4}, RH2={-1.9,-2.8,-2.4,-2.1,-1.3,1.7,2.8,1.8,-1.2,-3.6,-3.2,-2.5}, RH3={3.6,1.9,-0.3,-0.9,-0.9,-1,-2.2,-3.7,-3.7,0.2,4.3,4.8}, RK1={-115.8,-101.2,-79.3,-49.6,-30.7,-48.1,-73.8,-98.3,-115.3,-129.2,-126.9,-116.1}, W1=-6, W2={-10,-8.5,-4.2,1.4,6.6,9.5,9.5,6.6,1.4,-4.2,-8.5,-10}, W3={-5,-4.2,-2.1,0.7,3.3,4.8,4.8,3.3,0.7,-2.1,-4.2,-5}, l01={97,84,53,35,7,2,-10,-5,1,9,85,97}, l02={14,13,21,50,47,47,50,50,50,38,28,22}, l03={-36,-35,-24,12,13,8,12,6,12,85,-20,-26}, l04={89,100,111,114,115,111,118,118,125,144,104,89}, l05={-9,-12,3,-8,4,9,16,34,30,-10,-7,-9}, l06={2,6,0,7,6,5,0,-7,-5,1,-5,1}, l07={0,-1,0,0,0,0,0,-1,-1,0,0,0}, l11={-48,-42,-26,-5,8,5,10,7,8,-20,-46,-53}, l12={-6,-1,14,31,32,40,31,30,23,10,10,9}, l13={-6,-7,-4,0,2,5,3,1,-1,-4,-9,-12}, l14={90,83,58,23,6,11,9,10,2,50,83,91}, l15={151,152,161,175,176,173,171,173,183,165,156,154}, l16={-17,-13,-12,0,29,40,40,31,0,-10,-13,-12}, l17={-29,-27,-11,4,0,5,-4,-1,-3,-13,-17,-21}, l21={96,80,67,62,60,58,63,-19,-13,8,9,11}, l22={15,12,12,14,13,11,16,28,45,20,20,26}, l23={-31,-33,-28,-25,-23,-29,-26,55,48,70,72,76}, l24={87,99,99,92,72,71,62,115,122,146,144,138}, l25={0,1,1,1,0,-4,-4,3,8,3,2,1}, l26={-1,-1,-2,-2,-2,2,-3,-1,-3,0,2,3}, r01={0,-8,-2,10,25,94,93,68,21,10,5,1}, r02={48,49,50,52,27,27,21,20,51,49,46,47}, r03={8,6,8,23,60,-27,-29,-26,27,18,9,7}, r04={112,113,122,126,136,94,94,105,120,119,110,112}, r05={14,33,33,18,-8,-10,-12,1,1,1,5,14}, r06={2,-6,-8,-7,5,-3,6,0,7,6,7,2}, r07={0,-1,-1,-1,0,0,0,0,0,0,0,0}, r11={12,9,9,3,-35,-50,-50,-37,-18,-2,0,6}, r12={29,33,23,16,8,9,8,13,29,40,45,40}, r13={2,3,0,-2,-5,-10,-11,-9,-3,2,5,5}, r14={8,7,6,11,70,88,89,74,42,15,15,12}, r15={169,174,177,180,159,155,154,157,170,178,176,173}, r16={39,40,17,-8,-13,-13,-11,-7,-3,16,42,40}, r17={-6,-1,-5,-8,-17,-19,-21,-15,3,11,11,4}, y={0.05,0.02,-0.03,-0.05,-0.01,0.04,0.04,-0.01,-0.05,-0.03,0.02,0.05} } },
+	kick = { frames = 18, n = 9, loop = false, full = true, tr = { LA1={-10,-12.3,-14.2,-15.3,-15.9,-15.8,-14.7,-13,-11.2,-10}, LH1={50,70.8,81.9,80,76.2,71.1,61.6,49.8,38.4,30}, LH3={-4,-5.1,-6.2,-7.2,-7.9,-7.9,-7.4,-6.5,-5.6,-5}, LK1={-90,-99.1,-103.9,-100.8,-95.1,-88.4,-78.1,-66,-54.5,-46}, N1={10,6.1,4,4,4,4.1,4.4,5,5.6,6}, N2={6,6,6,5.4,4.5,3.6,2.6,1.6,0.7,0}, N3={-10,-16.5,-19.9,-17.4,-13.6,-10.7,-8.1,-5.7,-3.6,-2}, R1={-12,-8.1,-6.1,-7.7,-9.6,-9.9,-9.6,-9,-8.4,-8}, R2={0,3.9,6,5.4,4.5,3.6,2.6,1.6,0.7,0}, R3={24,34.4,39.8,34.8,27.1,21.6,16.9,12.6,8.9,6}, RA1={45,-6.3,-34,-34,-34,-33.3,-28.8,-22,-15,-10}, RA3={27.8,9.8,0,0,0,0,0,0,0,0}, RH1={50.5,13.9,-12.1,-20.6,-25.4,-24.6,-15.3,-1,13.7,24}, RH2={-1.2,-0.4,0,0,0,0,0,0,0,0}, RH3={5.5,24,33.8,29.4,22.6,17.9,14,10.4,7.4,5}, RK1={-85.2,-33.2,-5.3,-14.9,-28.9,-37.6,-44,-49.6,-54.3,-58}, W1={-10,1.7,8,8,8,7.7,5.4,2,-1.5,-4}, W2={0,6.5,10,8.8,6.8,5.3,3.8,2.3,1,0}, W3={-8,-11.9,-14,-12.8,-10.9,-9.1,-7.2,-5.2,-3.4,-2}, l01={-78,-43,15,17,18,16,-11,-40,-57,-68}, l02={29,-2,-38,-38,-39,-38,-29,-16,-6,-4}, l03={-55,-12,-19,-20,-24,-24,-7,-3,-7,-8}, l04={145,148,148,148,148,148,142,141,137,135}, l05={1,21,6,7,7,5,13,9,4,-2}, l06={-19,13,6,7,7,8,15,17,12,9}, l07={0,2,0,0,0,0,1,1,0,0}, l11={-53,-38,-24,-21,-18,-20,-30,-46,-60,-73}, l12={24,-11,-35,-35,-36,-35,-29,-20,-10,-4}, l13={-19,5,17,16,14,14,11,10,7,8}, l14={120,139,148,148,148,148,148,146,144,143}, l15={114,87,59,55,49,43,21,-3,-32,-46}, l16={-18,10,18,17,15,15,12,8,6,5}, l17={-26,-47,-65,-67,-69,-68,-64,-58,-47,-43}, l21={195,179,153,149,147,149,161,181,195,195}, l22={47,43,40,38,35,35,40,45,47,55}, l23={44,-1,-19,-23,-24,-23,-14,-4,11,29}, l24=148, l25={12,4,3,4,4,4,3,2,3,5}, l26={1,0,1,0,1,1,1,1,1,2}, r01={-20,-3,9,10,10,9,0,-24,-37,-46}, r02={-24,-43,-54,-54,-54,-53,-48,-37,-27,-22}, r03={0,-3,-9,-10,-11,-10,-6,7,6,5}, r04={25,105,148,148,148,147,138,128,118,111}, r05={8,5,2,2,3,2,-1,2,-3,-5}, r06={-3,3,5,5,6,6,6,9,7,7}, r11={-22,38,65,65,66,64,50,26,1,-17}, r12={65,16,-16,-16,-16,-17,-21,-26,-28,-29}, r13={-22,14,38,38,37,35,26,14,5,-1}, r14={14,103,148,148,148,148,142,133,123,117}, r15={260,244,227,223,221,225,234,249,253,260}, r16={45,34,18,16,15,14,15,15,12,8}, r17={51,-25,-70,-70,-70,-68,-57,-38,-21,-13}, y={0.15,-0.01,-0.1,-0.1,-0.1,-0.1,-0.08,-0.05,-0.02,0} } },
+	kickback = { frames = 18, n = 9, loop = false, full = true, tr = { LA1={45,-2.1,-36,-34.8,-32.1,-28.9,-24.5,-19,-13.8,-10}, LA3={-4.4,-1.8,0,0,0,0,0,0,0,0}, LH1={24.4,9,-2,7.8,24.2,30.6,31.9,32.8,33.5,34}, LH2={1.6,0.7,0,0,0,0,0,0,0,0}, LH3={6.9,1.1,-3,-3,-3,-3,-3.4,-4,-4.6,-5}, LK1={-125.9,-60.8,-14,-30,-56.1,-63.8,-60.7,-55.4,-49.9,-46}, N1={26,29.5,32,31.6,30.8,29.4,25.6,19.9,14.1,10}, R1={-16,-39.3,-56,-53.5,-48,-42.1,-34.6,-26.1,-18,-12}, RA1={45,-2.1,-36,-36,-36,-35.7,-31.2,-23.6,-15.7,-10}, RA3={2.5,1.1,0,0,0,0,0,0,0,0}, RH1={29.7,4.3,-14,-12.4,-8.8,-4.5,2.1,10.3,18.2,24}, RH2={-2.5,-1.1,0,0,0,0,0,0,0,0}, RH3={-1.6,1.1,3,3,3,3,3.4,4,4.6,5}, RK1={-116.1,-52,-6,-13.2,-26.8,-36.3,-43.1,-49.1,-54.1,-58}, W1={-26,-2.7,14,13.7,12.8,11.4,7.9,2.9,-2.3,-6}, l01={-35,29,72,59,35,12,-24,-45,-56,-64}, l02={-21,-9,3,-4,-31,-39,-34,-26,-20,-20}, l03={2,-4,-9,-10,-21,-21,1,6,5,6}, l04={31,80,123,138,146,146,139,135,130,125}, l05={9,0,-5,-2,4,7,18,11,3,-1}, l06={-2,-1,0,4,7,9,20,18,13,8}, l07={0,0,0,0,0,0,2,1,0,0}, l11={12,61,113,142,167,178,186,191,191,195}, l12={-67,-24,-8,-3,30,39,39,39,39,38}, l13={13,17,-5,-22,6,25,41,56,77,85}, l14={6,52,95,129,145,148,141,132,114,110}, l15={256,216,180,198,197,200,192,177,161,149}, l16={-44,-38,-39,-15,-8,5,15,29,32,41}, l17={-44,-42,-33,-22,-8,3,7,9,12,10}, l21={-40,22,68,56,29,9,-10,-32,-54,-62}, l22={-15,-3,2,-3,-20,-30,-28,-25,-18,-18}, l23={0,-1,-7,-4,-1,-5,-4,12,40,33}, l24={39,83,122,138,148,148,143,130,108,102}, l25={0,0,0,0,1,2,0,0,4,3}, l26={0,0,0,0,1,1,1,0,-2,-2}, r01={-35,17,68,105,141,142,102,44,-14,-63}, r02={-21,-14,0,10,20,24,13,5,-8,-18}, r03={2,-5,-7,-17,-24,-20,-19,-9,-9,5}, r04={31,82,126,139,146,148,145,136,130,125}, r05={9,1,-5,-3,-5,-3,0,-1,-4,-2}, r06={-2,2,5,5,2,3,6,6,5,9}, r11={12,66,110,90,77,56,34,5,-9,-28}, r12={-67,-20,-5,-10,-20,-26,-34,-32,-31,-28}, r13={13,19,4,13,31,33,18,13,3,3}, r14={6,53,93,132,144,147,146,142,135,132}, r15={256,221,184,208,199,205,220,242,249,260}, r16={-44,-36,-28,-26,-16,-9,-7,1,3,-1}, r17={-44,-42,-28,-53,-65,-70,-63,-44,-24,-19}, y={0.4,0.11,-0.1,-0.1,-0.1,-0.1,-0.08,-0.05,-0.02,0} } },
+	airdash = { frames = 21, n = 11, loop = false, full = true, tr = { LA1={-10,-26.3,-38,-38,-38,-38,-38,-37.3,-33.8,-28.7,-23.6,-20}, LH1={56,26,1.9,-3,-6.5,-8.8,-9.9,-9.4,-6.7,-2.8,1.2,4}, LH3={-3,-3,-3,-3,-3,-3,-3,-3,-3.2,-3.5,-3.8,-4}, LK1={-96,-55.8,-23.9,-18.1,-14,-11.3,-10.1,-10.8,-14.7,-20.3,-26,-30}, N1={16,30,40,40,40,40,40,39,33.9,26.6,19.2,14}, N2={0,8.2,14,13.5,12.1,10.4,8.6,7,5.1,3.1,1.3,0}, N3={0,3.5,6,4.6,1.6,-1.7,-3.8,-3.8,-3.1,-1.9,-0.8,0}, R1={-18,-45.9,-66,-65.8,-65.1,-64,-62.6,-59.4,-50.1,-37.4,-24.9,-16}, R3={0,-9.3,-16,-12.5,-4.6,3.9,9.4,9.7,8.1,5.9,3.6,2}, RA1={-10,-26.3,-38,-38,-38,-38,-38,-36.9,-31.4,-23.5,-15.6,-10}, RH1={40,9.8,-12,-11.4,-9.9,-7.8,-5.1,-1.3,6,15,23.7,30}, RH3={3,3,3,3,3,3,3,3,3.2,3.5,3.8,4}, RK1={-84,-39.8,-8,-9.1,-12,-15.9,-20.3,-25.3,-32.5,-40.7,-48.3,-54}, W1={-20,-4,8,8.9,9.5,9.8,10,9.4,6.7,2.8,-1.2,-4}, W2={0,-9.3,-16,-15.5,-14.2,-12.5,-10.7,-8.8,-6.5,-4,-1.7,0}, l01={-63,29,101,103,104,104,105,98,64,7,-45,-78}, l02={37,70,17,16,14,13,13,15,19,21,8,-9}, l03={-44,11,-43,-43,-44,-44,-44,-41,-32,-6,-17,-3}, l04={148,106,94,94,95,95,95,98,107,113,131,139}, l05={30,28,-1,-3,-6,-6,-6,-7,-7,12,4,6}, l06={-22,-20,-25,-25,-24,-24,-23,-19,-10,2,9,12}, l07={-3,-3,0,0,1,1,1,0,0,0,0,0}, l11={-62,57,132,132,132,132,132,133,145,163,182,195}, l12={43,36,-2,-1,-3,-9,-12,-10,8,20,28,34}, l13={-27,-25,-57,-55,-55,-57,-59,-50,-27,11,45,70}, l14={135,90,80,81,81,81,83,86,97,106,112,119}, l15={85,183,256,254,253,253,250,246,220,189,157,136}, l16={-18,-37,-22,-19,-18,-20,-16,-18,5,14,24,33}, l17={-25,-3,-10,-10,-11,-12,-13,-12,-10,-5,-3,-2}, l21={195,143,103,102,100,100,100,102,136,151,185,195}, l22={67,42,25,24,23,22,21,19,29,33,39,44}, l23={32,-7,-22,-24,-26,-26,-26,-24,-17,-9,3,25}, l24={148,122,92,91,92,93,95,99,102,127,141,148}, l25={14,1,1,1,1,1,0,1,1,0,0,4}, l26={0,2,-5,-5,-5,-5,-5,-5,1,1,2,2}, r01={-42,-54,-64,-65,-64,-64,-65,-64,-65,-66,-65,-65}, r02={-9,-4,5,8,7,7,8,4,-3,-11,-25,-31}, r03={-4,-4,-4,-6,-5,-7,-8,-6,-1,5,13,17}, r04={57,72,83,84,84,85,85,86,89,91,94,96}, r05={10,-3,-13,-14,-15,-17,-16,-17,-14,-9,-4,-2}, r06={0,1,0,1,-1,0,0,1,3,6,9,10}, r11={14,-2,-8,-9,-9,-10,-10,-9,-9,-11,-11,-12}, r12={-70,-54,-46,-43,-42,-39,-39,-38,-42,-45,-51,-51}, r13={-2,6,8,8,8,8,8,8,9,12,13,14}, r14={7,35,49,45,43,40,38,37,44,55,66,72}, r15={246,234,228,225,222,219,219,219,217,215,217,216}, r16={-42,-44,-28,-28,-31,-33,-34,-34,-34,-35,-34,-34}, r17={-57,-48,-47,-44,-41,-37,-35,-35,-40,-47,-54,-59}, y={0.1,0.04,0,0,0,0,0,0,0,0,0,0} } },
+	vaultstep = { frames = 13, n = 7, loop = false, full = true, tr = { LA1={-34,-34,-34,-28.8,-15.4,-7.1,-0.7,4}, LH1={-24,-22.2,-19.1,2,44.1,59.8,68.3,74}, LH3={0,-6.5,-15.6,-30.1,-46.4,-42.7,-23,-6}, LK1={-14,-26.3,-43.4,-70.7,-101,-103.5,-101.6,-100}, N1={12,19,25.6,25.2,22.9,19.8,15.5,12}, N2={6,7,8,6,1.1,-1.3,-2.9,-4}, R1={-14,-19,-23.7,-23.6,-22.5,-20.5,-16.9,-14}, R2={8,10,11.9,8.4,-0.2,-4,-6.4,-8}, RA1={0,5,9.7,9.3,6.9,3.2,-3,-8}, RH1={40,74.1,106.2,102.9,87.4,69.8,47.6,30}, RH3={0,1,1.9,2,2,1.8,0.8,0}, RK1={-88,-82.6,-74.5,-56.9,-32.4,-23.6,-19.1,-16}, W1={-8,-13,-17.7,-17.2,-14.8,-12.5,-9.9,-8}, W2={-14,-17,-19.9,-13.9,0.9,7.4,11.3,14}, l01={-54,-33,8,-16,-38,-44,-46,-47}, l02={29,34,43,27,-6,-6,4,12}, l03={-26,7,9,13,-8,-7,-7,-7}, l04={140,135,127,126,107,90,75,63}, l05={13,17,25,14,7,4,-1,-4}, l06={-7,-1,-3,0,4,4,3,0}, l07={-1,0,0,0,0,0,0,0}, l11={-45,-18,8,1,-31,-32,-9,7}, l12={13,26,42,30,0,-5,-33,-58}, l13={-18,11,23,11,-10,-6,-2,0}, l14={134,124,122,110,92,66,32,26}, l15={4,18,12,30,78,140,186,230}, l16={-22,-26,-31,-17,29,25,-3,-41}, l17={-12,-22,-35,-48,-70,-53,-58,-70}, l21={-54,-39,-3,-20,-69,-63,-57,-45}, l22={8,17,40,36,25,16,18,2}, l23={43,56,42,41,45,19,4,-3}, l24={121,127,121,115,93,82,67,61}, l25={3,3,8,4,8,3,4,0}, l26={-4,-1,-3,-3,-5,-1,-1,-1}, r01={-47,-29,-13,-20,-38,-49,-58,-64}, r02={-4,8,13,-1,-18,-16,-4,3}, r03={-3,-3,-3,-1,4,2,-8,-14}, r04={62,29,2,15,47,71,93,109}, r05={-5,0,3,5,6,9,14,17}, r06={2,0,0,3,1,0,0,-3}, r11={16,14,14,18,15,10,-7,-22}, r12={-70,-70,-70,-70,-70,-61,-29,-9}, r13={0,-1,-2,0,6,6,-1,-6}, r14={6,11,12,5,14,21,37,59}, r15={251,255,256,255,248,231,190,153}, r16={-41,-42,-45,-45,-44,-41,-19,-8}, r17={-68,-65,-63,-60,-55,-48,-36,-32}, y={0.1,0,-0.1,-0.09,-0.06,-0.02,0.05,0.1} } },
+]=], [=[
+-- tools/animlab/moveplan.luau: do not edit. ModuleScript in ReplicatedStorage, read by Locomotion.
+-- One list per angle (degrees), n + 1 samples from the first frame to the last; a plain number never moves.
+return {
+	roll = { frames = 26, n = 13, loop = false, full = true, tr = { LA1={-11.8,32.2,33.6,-19.6,-25.2,-25.9,-22.6,-10.7,1.7,13.4,6.2,0.8,21.2,12.8}, LA3={-1.9,-0.5,0,0,0,0,0,0,0,0,-0.3,-0.1,-1,0.7}, LH1={61.8,97.4,91.3,75.2,82.9,102,103.8,103.1,103.1,103.8,110.2,111.1,75.5,35.1}, LH2={4.7,-1.7,-3.1,-0.2,0,0,0,0,0,0,0.2,-0.3,0.8,3.9}, LH3={-1.8,-0.9,-1.1,-3.5,-5.4,-6.9,-7,-7,-6.9,-6.2,-3.2,0.4,-0.5,-1.4}, LK1={-35.8,-116.8,-118.8,-86.5,-98.2,-128.8,-132,-132,-129.6,-118.7,-103.4,-88.9,-76.8,-33.5}, N1={12,13.5,6.2,-30.5,-36.3,-37.9,-37,-32.5,-21.9,-0.1,17.9,25.8,20.1,14}, R1={-14,-32.1,-59.6,-98.4,-136,-173.6,-211.6,-249.4,-283,-314.1,-359.4,-383.8,-379.1,-374}, R3={0,2.3,5.6,9.5,11.1,11.9,10.9,7.3,4.5,2.4,0.7,0,0,0}, RA1={19.5,39,30.3,-25.7,-29.4,-27,-22.7,-14.3,-1.1,18.3,34.4,40.6,21.2,0}, RA3={-0.3,0.2,-0.3,0,0,0,0,0,0,0,0,0,0,0}, RH1={59.8,59.6,46.9,34.8,52.6,93.2,99.1,99.9,98.9,93.6,80,61.7,48.1,38}, RH2={0.1,-2,-2.3,-0.2,0,0,0,0,0,0,0,0,0,0}, RH3={0,-1.2,-1.8,3.2,5.5,6.9,7,7,6.9,6.2,3,0.3,1.1,2}, RK1={-76.8,-111,-93.3,-41.9,-66.7,-128.9,-136.9,-137.7,-138.8,-139.9,-137.4,-128.5,-100,-72}, W1={-10,-19.7,-31.5,-43.3,-43,-40.6,-39.3,-38.4,-37.5,-36.4,-31.1,-22.5,-15.4,-10}, l01={-46,-25,16,25,16,-21,-24,-38,-45,-60,-77,-80,-67,-49}, l02={13,32,43,45,46,56,54,45,41,39,32,11,18,10}, l03={-15,19,15,21,27,50,51,61,66,72,15,-37,-27,-12}, l04={115,130,125,109,93,73,73,93,95,84,113,141,126,108}, l05={8,16,21,18,10,5,3,2,-2,-3,-1,-2,-1,-7}, l06={-2,-1,-4,-1,-5,-5,-8,-4,-4,-3,-7,-17,-4,1}, l11={-40,-2,15,25,17,4,4,4,7,13,-36,-80,-68,-48}, l12={11,34,47,52,46,30,27,27,21,4,-6,-29,1,11}, l13={-14,10,20,29,24,4,0,0,-4,-3,3,17,-5,-12}, l14={106,109,118,98,96,100,101,99,98,60,96,132,121,107}, l15={31,50,55,71,72,47,41,42,33,47,34,-4,-6,-8}, l16={0,-17,-1,20,37,45,45,45,45,12,-2,-26,-13,5}, l17={-69,-55,-49,-53,-60,-70,-70,-70,-70,-70,-50,-27,-22,-14}, l21={-71,-31,-13,-24,-18,-45,-47,-48,-48,-42,-60,-80,-80,-80}, l22={40,17,4,18,23,23,24,26,24,34,12,-6,10,28}, l23={34,57,70,53,58,85,85,85,84,47,43,52,47,42}, l24={94,124,132,118,113,94,95,93,95,81,98,105,105,105}, l25={9,4,0,15,-3,11,10,9,4,1,1,8,6,4}, l26={-1,-4,-7,2,-5,2,2,2,0,0,0,-5,-3,-2}, r01={-46,-26,-11,25,13,-25,-36,-39,-45,-59,-77,-80,-69,-52}, r02={13,22,27,42,46,48,47,48,47,46,21,-11,7,10}, r03={-15,5,28,19,28,46,55,58,64,73,30,-14,-18,-14}, r04={115,134,135,110,97,90,90,90,89,85,106,128,118,106}, r05={8,3,10,16,11,1,2,3,0,-4,1,5,3,-4}, r06={-2,0,-1,-1,-4,-5,-4,-2,-3,-4,-5,-11,-2,0}, r11={-41,-11,15,26,23,11,9,6,10,11,-34,-80,-67,-52}, r12={13,25,39,51,42,29,24,26,21,2,-14,-23,-6,8}, r13={-14,6,11,27,17,5,0,0,-2,-12,-3,11,-4,-15}, r14={107,112,116,98,90,85,89,93,88,83,100,119,114,106}, r15={35,65,59,70,63,60,47,53,39,20,10,11,0,-8}, r16={5,2,-5,18,25,45,45,45,45,32,1,-15,-8,2}, r17={-68,-62,-57,-56,-59,-64,-66,-70,-70,-70,-56,-30,-20,-14}, y={0.29,0.66,0.55,-0.62,-1.18,-0.7,0.47,1.34,1.5,1.29,0.91,0.78,0.43,0.07} } },
+	backflip = { frames = 28, n = 14, loop = false, full = true, tr = { LA1={41.2,32.2,4.4,-31.9,-31.5,-26.5,-26,-26,-23.8,-13,3.6,29,40.5,31,11.2}, LA3={0.5,0.3,-0.3,0,0,0,0,0,0,0,0.2,1.5,2.5,2.2,1.6}, LH1={9.8,55.7,64.6,2.1,29.7,95.7,108.2,111.6,103.4,72.2,62.8,61.2,74.1,94.2,59.9}, LH2={1.8,-0.6,0,0,0,0,0,0,0,0,-0.1,-0.7,-0.9,-2.1,-0.3}, LH3={-1,0.8,-0.1,-2.5,-4.5,-5.9,-6,-6,-5.9,-5.4,-4.4,-2.8,-3.2,-1.6,-2.1}, LK1={-55.2,-96.6,-90.1,-18.7,-47.3,-115.9,-127.2,-129.7,-116.6,-69.1,-61.8,-83.7,-101.7,-104.9,-64.6}, N1={4,6.1,9.3,13.8,12.4,7.7,0.5,-8.7,-7.4,3.3,10.9,16.2,22.7,24.6,10}, R1={4,8.7,18.2,41.7,77.1,123.7,167.6,210.8,251.6,290.1,319.4,341.9,341.3,339.4,354}, RA1={42.8,35.4,8.3,-31.7,-31.5,-26.5,-26,-26,-23.9,-13.2,4.5,33.4,45,44.2,21.8}, RA3={-0.8,0.1,0.3,0,0,0,0,0,0,0,-0.3,-1.8,-2.8,-2.5,-2.2}, RH1={5.6,52.7,62.7,-3.6,23.1,89,104.2,109.4,104,79.9,63.7,53.5,64.2,85,55.6}, RH2={-1.8,0.1,0,0,0,0,0,0,0,0,0.1,0.7,1.1,2.6,2.5}, RH3={1,-0.3,0.1,2.5,4.5,5.9,6,6,5.9,5.4,4.5,2.9,3.1,1,0.6}, RK1={-52.5,-97.6,-92.7,-15.2,-41.5,-108.5,-125.1,-131.3,-119.7,-76.1,-68.7,-85,-101.4,-108.1,-70.8}, W1={-10,-18.4,-17.8,13.9,4.3,-21.6,-30.9,-35.5,-33.6,-24.7,-21.2,-20.1,-22.7,-24.6,-10}, l01={-69,-56,-17,101,74,-2,-26,-44,-23,-10,-10,-46,-72,-80,-47}, l02={12,8,9,15,20,43,52,53,48,19,-18,-70,-58,-27,15}, l03={-16,15,23,-23,-20,24,49,67,48,16,11,34,20,13,-8}, l04={96,130,139,101,92,88,77,79,81,111,129,144,148,143,107}, l05={-14,-12,-10,-11,-10,-9,-2,3,0,-6,-6,2,3,2,-10}, l06={0,3,3,-11,-10,-9,-7,-3,-5,3,4,8,1,-5,1}, l07={0,0,0,1,1,0,0,0,0,0,0,0,0,0,0}, l11={-65,-31,12,103,77,14,7,13,10,16,9,-35,-63,-76,-42}, l12={-11,2,17,15,15,25,23,20,18,1,-24,-62,-60,-33,9}, l13={-1,-12,-7,-25,-23,-2,-4,-2,-7,-14,-5,44,45,8,-10}, l14={90,129,140,98,92,87,97,91,101,118,135,146,148,148,107}, l15={-28,-24,-33,-35,-14,35,34,28,12,-60,-79,-80,-66,-26,-20}, l16={-20,-4,-7,-27,-7,37,45,45,28,1,-1,15,5,-9,3}, l17={-48,-64,-70,-47,-53,-70,-70,-70,-70,-69,-65,-49,-45,-26,-20}, l21={-67,-53,-7,99,68,-2,-6,-10,-8,-17,-22,-40,-46,-49,-80}, l22={27,15,7,12,16,50,46,44,39,19,-14,-59,-60,-45,23}, l23={-15,15,18,-21,-15,44,43,45,46,44,34,40,43,46,46}, l24={75,116,134,100,84,61,69,78,80,102,121,132,133,123,106}, l25={6,5,0,3,0,5,0,-1,3,2,0,0,0,0,3}, l26={-1,-1,-1,-1,-1,-5,0,-3,-6,-1,0,1,1,-4,-2}, r01={-69,-56,-17,101,76,0,-32,-33,-16,-8,-10,-47,-73,-80,-48}, r02={12,8,9,16,19,41,47,55,48,19,-18,-70,-58,-20,7}, r03={-16,15,23,-23,-20,22,49,57,42,14,9,31,17,-6,-12}, r04={96,130,139,101,91,87,88,75,79,111,129,142,145,142,107}, r05={-14,-12,-9,-10,-11,-8,-4,4,-2,-7,-6,3,2,0,-11}, r06={0,3,3,-11,-11,-9,-6,-6,-6,3,5,10,5,-4,-1}, r07={0,0,0,1,1,1,0,0,0,0,0,0,0,0,0}, r11={-65,-31,12,103,78,14,11,14,9,16,8,-37,-62,-80,-47}, r12={-11,2,18,15,14,24,21,20,20,2,-22,-58,-57,-24,6}, r13={-1,-12,-7,-25,-24,-4,-4,-1,-5,-13,-5,40,30,-3,-15}, r14={90,129,141,98,91,90,88,88,99,118,135,145,148,146,112}, r15={-28,-24,-32,-35,-15,31,41,33,23,-60,-78,-80,-64,-21,-30}, r16={-20,-6,-4,-27,-7,41,45,45,36,2,3,28,8,0,4}, r17={-48,-64,-70,-47,-53,-70,-69,-70,-70,-69,-66,-50,-35,-27,-13}, y={0.26,0.6,0.68,-0.34,-1.24,-1.98,-2.25,-2.38,-2.3,-1.82,-1.05,0.18,0.59,0.73,0.35} } },
+	slide = { frames = 30, n = 15, loop = false, full = true, tr = { LA1={-16.8,33,43.1,-1.7,-39.9,-40,-40,-40,-38.5,-28.4,-13.2,12.7,42.5,38.8,17.9,0}, LA3={-0.4,-2.4,-17.4,-8,0,0,0,0,0,0,0,0.2,0.6,0.5,0.2,0}, LH1={39.6,33.5,-1.7,32.7,61.9,62,62,62,64,74.8,83.7,76,57.2,45.7,36.6,30}, LH2={-0.6,4.5,0.3,0.1,0,0,0,0,0,0,0,1,3,2.7,1.2,0}, LH3={1.5,-2.6,19.6,0.7,-15.9,-17,-17.6,-18,-17.5,-14.4,-10.6,-7.6,-4.9,-3.5,-2.6,-2}, LK1={-3.6,-77,-110.5,-131.1,-141.9,-143.9,-145.2,-145.9,-145.9,-145.3,-144.2,-142.8,-140.3,-128.2,-96.6,-70}, N1={12,5.3,-4.2,-18.9,-29.8,-32.7,-34.8,-35.9,-34.2,-22.9,-8.5,6,19,18.9,15.2,12}, N2={0,1.9,4.6,9.1,12,12,12,12,11.8,10.5,8.4,4.7,0.4,0,0,0}, N3={0,-1.8,-4.8,-10.8,-15.9,-17.7,-19.1,-19.9,-18.2,-8.3,-0.3,0,0,0,0,0}, R1={-14,2.4,21.8,43.6,57.8,60.8,62.8,63.9,62.1,50.2,33.3,10.1,-14.1,-15.7,-14.8,-14}, R2={0,-5.1,-11.1,-17.4,-21.9,-23.7,-25.1,-25.9,-25.4,-21.7,-16.9,-12.1,-7.1,-4,-1.7,0}, R3={0,1.8,4.8,11.9,17.9,19.8,21.1,21.9,20.6,12.6,4.8,1.8,0.1,0,0,0}, RA1={6,12.5,15.8,10,4.1,2.3,0.9,0.1,1.3,8.2,13.8,5.9,-9.6,0.9,19.1,14}, RA3={0,0,0,0,0,0,0,0,0,0,0,0.2,0.6,-1.4,0.6,0.6}, RH1={42,62.8,73,47.9,25.2,22.6,20.9,20.1,21.7,33.2,50.4,79.5,112.9,100.9,72.5,43.4}, RH2={0,0,0,0,0,0,0,0,0,0,0,-1.1,-3.2,0.9,-0.1,-0.2}, RH3={0,1.1,2.1,2.7,3,3,3,3,3,3,3,0.7,-3.9,-5.5,-1.1,0}, RK1={-62,-40.1,-21.8,-12,-7.1,-6.1,-5.4,-5,-6.9,-19.2,-36.6,-60.7,-85.9,-87.7,-82,-50.8}, W1={-8,-11.5,-14.3,-15.2,-15.9,-16.9,-18,-19.3,-21.1,-24,-25.9,-25.2,-22.8,-19,-12.9,-8}, W2={0,3.2,6.6,9.6,11.9,13.6,15,15.9,15.7,13.4,10.5,7.7,4.7,2.7,1.1,0}, W3={0,0,0.1,2.2,4,4,4,4,3.6,1.7,0.1,0,0,0,0,0}, l01={-54,-68,-62,-53,-43,-43,-45,-46,-44,-30,-20,-38,-73,-73,-61,-52}, l02={9,-40,-70,-48,-23,-16,-8,-5,0,22,39,37,9,9,13,16}, l03={-18,26,34,20,4,-3,-11,-12,-11,-14,-14,-16,-18,-16,-14,-10}, l04={115,117,118,56,2,2,2,2,2,2,4,40,119,123,115,107}, l05={10,-7,-24,-10,-6,-5,-4,-4,-2,-2,1,4,4,3,-2,-5}, l06={-4,11,16,9,4,3,1,1,7,7,6,5,-3,-3,0,1}, l07={0,0,-2,0,0,0,0,0,0,0,0,0,0,0,0,0}, l11={-26,-55,-68,-37,-22,-22,-22,-24,-25,2,10,6,-28,-20,-15,-9}, l12={22,14,0,-38,-70,-70,-70,-70,-70,-70,-70,-55,-16,-13,3,13}, l13={-4,1,7,18,26,26,26,26,23,10,-3,-2,1,-3,1,4}, l14={69,72,70,22,4,3,3,5,9,2,2,12,83,80,63,46}, l15={148,161,166,114,53,51,50,51,56,26,39,91,151,155,156,158}, l16={-3,6,16,28,33,32,32,34,41,45,45,22,-16,-21,-31,-36}, l17={-12,-13,-18,-50,-70,-70,-70,-70,-70,-68,-70,-65,-37,-41,-26,-16}, l21={-79,-79,-80,-74,-69,-68,-68,-50,-41,-25,-13,-29,-56,-74,-77,-79}, l22={35,2,-8,-9,-23,-20,-20,-5,-8,-7,-2,-2,-17,0,22,37}, l23={30,33,19,5,2,-3,-3,-8,-4,-2,-2,5,22,31,27,29}, l24={102,96,86,57,40,35,33,3,2,4,3,35,97,95,98,102}, l25={6,4,0,0,1,1,1,0,0,0,0,0,1,7,5,2}, l26={-3,-3,0,0,2,1,2,-3,0,0,0,0,-2,-5,-3,-2}, r01={-54,-46,-32,4,31,36,40,42,42,36,27,-14,-76,-78,-65,-54}, r02={-2,2,5,7,8,9,5,1,2,7,9,8,13,13,9,7}, r03={-9,15,27,15,5,7,7,6,7,5,2,-1,-23,-23,-18,-14}, r04={84,110,120,63,11,7,4,3,4,14,31,72,133,132,117,103}, r05={3,-8,-13,-8,-1,1,2,2,3,2,1,3,3,4,-1,-4}, r06={-4,3,5,5,5,4,3,2,2,4,5,-1,-9,-8,-3,0}, r11={2,0,1,17,34,34,34,35,35,35,34,34,-40,-40,-26,-14}, r12={-10,1,5,-19,-40,-38,-35,-37,-36,-36,-33,-32,6,5,14,9}, r13={2,7,9,-20,-47,-46,-44,-46,-45,-44,-41,-31,-13,-10,-3,1}, r14={3,53,78,38,2,3,4,2,3,5,13,3,101,100,68,43}, r15={195,138,93,79,73,72,73,74,75,85,97,147,140,149,157,166}, r16={-40,-19,1,27,43,40,39,38,38,41,45,-3,-1,-1,-20,-37}, r17={-28,-28,-29,-36,-45,-46,-46,-46,-45,-41,-35,-24,-30,-36,-18,-19}, y={0.05,0.31,0.63,0.68,0.83,0.79,0.76,0.74,0.74,0.69,0.59,0.67,0.86,0.75,0.42,0.1} } },
+	charge = { frames = 20, n = 10, loop = false, full = true, tr = { LA1={18,11.6,0,45,6.8,-7,4.8,-12,28.9,40.2,32.5}, LA3={0.9,0.1,0.7,-0.5,-6.2,0,-6.8,3.6,2.7,2.2,0.1}, LH1={68.7,75.8,104,63.8,-9.6,18.8,94.3,100.9,97.5,82.8,45.4}, LH2={1.6,0.4,-19.4,13.5,5.4,0,-6,-30,-13,2.8,6.5}, LH3={-11.5,-2.6,-34.2,-29.1,8,-2.9,-15.8,-60,-57.5,-35.9,-7.9}, LK1={-72.1,-94.6,-91,-104.9,-60.2,-82.3,-85.3,-80.3,-111.4,-107.4,-67.4}, N1={10,22.8,25.7,26,26,26,25.8,24,21.4,16.4,10}, N2={20,45.5,51.5,49.8,46.5,49.6,58.4,62,51.8,36.6,22}, R1={-14,-28.3,-33.4,-34,-34,-34.9,-35.2,-30,-22.9,-15.8,-10}, R2={-18,-41.3,-49.2,-48,-43.3,-45.6,-54.4,-58,-49.2,-34.9,-20}, RA1={24.2,-1.4,-7.6,-1.9,-9.3,-33,-35.5,-16,28.3,42,21}, RA3={0.5,3.7,-0.5,0,-1.8,-5.1,10.1,0,-7.5,-8.4,-7.1}, RH1={55.2,37.2,5.6,35,73.9,68,68.2,-6,61.4,40.3,-22.9}, RH2={8.1,16.9,5.3,0,-0.8,-1.5,-25.6,0,21.6,30,5.6}, RH3={-11.4,-11.4,-4.1,2,-21.9,-40,-30.9,6,-14.8,-8.9,13.5}, RK1={-80.2,-47,-78.8,-92.7,-46.6,-3,-55.9,-54,-112.6,-96.6,-10.8}, W1={-8,-13.6,-12.5,-12,-12,-12,-12.4,-14,-14,-12.4,-8}, W2={-8,-14.9,-19.4,-18.7,-18,-20.3,-24.9,-26,-19.2,-12.5,-8}, l01={-9,-9,-14,-9,-9,-9,-9,-4,-10,-8,-8}, l02={66,66,67,65,66,66,65,61,65,65,65}, l03={20,20,28,20,20,20,21,22,22,18,18}, l04={90,90,90,90,90,90,90,86,90,90,90}, l05={17,17,18,17,17,17,17,21,18,18,18}, l06={0,0,-2,-1,0,0,0,0,-1,-1,-1}, l11={-4,-5,-10,-11,-6,-9,-6,-6,-6,-10,-10}, l12={63,67,67,67,64,66,65,63,64,67,67}, l13={20,27,28,24,27,25,25,28,25,24,23}, l14={88,82,88,93,91,91,87,86,89,90,89}, l15={9,16,5,4,-16,1,10,4,-10,4,14}, l16={-6,-10,-12,1,-22,-2,2,-8,-22,-12,0}, l17={-19,-26,-37,-31,-33,-28,-24,-44,-41,-45,-32}, l21={-47,-53,-49,-43,-43,-32,-40,-38,-40,-42,-42}, l22={65,67,68,70,65,67,68,67,70,70,70}, l23={79,85,76,65,80,67,74,64,62,63,63}, l24={95,83,93,96,91,90,81,90,95,96,96}, l25={0,7,0,0,5,2,3,1,1,0,0}, l26={0,0,1,1,0,0,-1,0,0,0,0}, r01={-77,-76,-77,-76,-77,-77,-77,-77,-77,-69,-48}, r02={1,6,8,9,7,8,9,9,9,13,31}, r03={-12,-13,-14,-15,-14,-15,-15,-15,-15,-10,2}, r04={108,107,107,107,107,107,107,107,107,106,103}, r05={-16,-19,-19,-20,-20,-20,-19,-19,-19,-20,-16}, r06={4,2,2,3,3,3,3,3,3,3,1}, r07={0,0,0,-1,0,0,0,0,0,0,0}, r11={-42,-56,-61,-62,-60,-59,-60,-62,-62,-65,-58}, r12={27,18,15,14,7,4,14,26,16,20,45}, r13={-14,-13,-12,-12,-9,-8,-11,-16,-14,0,8}, r14={50,92,102,103,102,103,104,104,102,101,93}, r15={182,246,260,260,260,260,260,260,260,206,13}, r16={16,2,-3,-6,0,2,-2,-5,-2,-8,-7}, r17={-27,-67,-64,-63,-60,-56,-57,-67,-70,-69,-51}, y={0.33,0.11,0.39,0.45,0.29,0.38,0.18,0.66,0.68,0.64,0.26} } },
+	sidehop = { frames = 26, n = 13, loop = false, full = false, tr = { N1={0,0,0,0,0,0,0,0,0,0.3,1.8,1.1,0,0}, R1={-8,-12.2,-13.8,-11.4,-10,-10,-10,-10.4,-12.6,-15.1,-17.6,-16.9,-12.1,-4}, R3={-4,-12.3,-15.9,-15.2,-13.8,-10.2,-4.7,1,7.6,11,12.8,11,5.7,2}, W1={-6,-7.4,-7.9,-6.7,-6,-6.5,-7.5,-8.4,-9.3,-10.9,-13.6,-12.8,-8.7,-4}, W3={2,4.1,5,5,5,4.3,2.8,0.8,-2.6,-4.7,-5.9,-5,-2.3,0}, lf1={-0.2,-1.1,-1.51,-1.54,-1.55,-1.24,-0.83,-0.75,-0.75,-0.74,-0.67,-0.62,-0.74,-1}, lf2={0.05,0.05,0.06,0.22,0.36,0.41,0.45,0.45,0.42,0.39,0.36,0.32,0.3,0.3}, lf3={0,0,0.02,0.22,0.47,0.71,0.92,0.92,0.72,0.52,0.3,0.09,0,0}, lf4={0,26.8,41.2,44.1,45,42.3,37.4,32.8,27.9,22.9,17.7,7,0,0}, rf1={0.7,1.21,1.55,1.68,1.76,1.8,1.83,1.88,1.94,1.89,1.46,1.19,0.76,0.5}, rf2={0,-0.16,-0.27,-0.33,-0.35,-0.31,-0.24,-0.16,-0.08,-0.03,0,0,0,0}, rf3={0,0.23,0.46,0.67,0.75,0.7,0.6,0.49,0.36,0.21,0.03,0,0,0}, y={0.35,0.49,0.52,0.18,-0.05,-0.08,-0.1,-0.06,0.19,0.48,0.81,0.79,0.57,0.25} } },
+	blink = { frames = 18, n = 9, loop = false, full = false, tr = { N1={0,2.3,11.6,17.5,12,12,10.8,7.3,3.6,0}, N2={0,21.2,21.4,-7.5,-17.1,-14.6,-11.5,-7.5,-3.5,0}, R1={-4,-7.4,-21,-15.3,7.4,1,-2.9,-5.7,-4.4,0}, R2={0,-13.1,-14.2,3.9,13.6,12.3,10.3,7.2,3.6,0}, W1={-4,-10,-12.8,-17.8,-21.2,-18.6,-15,-9.9,-4.7,0}, W2={0,-14.7,-10.6,8.5,9.6,8.3,6,2.8,1.1,0}, lf1={-0.5,-0.5,-0.48,-0.47,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5}, lf2={-0.25,-0.25,-0.26,-0.81,-1.33,-1.27,-1.13,-0.89,-0.65,-0.45}, lf3={0,0,0.13,0.19,0,0,0,0,0,0}, lf4={0,0,0,-6.3,-9.4,-0.5,0,0,0,0}, rf1={0.5,0.5,0.5,0.57,0.65,0.65,0.63,0.57,0.53,0.5}, rf2={0.25,0.25,0.53,0.94,0.82,0.81,0.7,0.51,0.38,0.3}, rf4={0,0,19.4,47.7,40,38.6,30.3,15.6,8.6,5}, y={0.2,0.69,0.69,0.7,0.94,0.91,0.77,0.49,0.27,0.1} } },
+	wallrun = { frames = 28, n = 14, loop = true, full = true, tr = { LA1={-12,-3.4,1.7,4.6,7.1,9.3,8.4,6,4.4,-21.3,-35.4,-34.2,-27.9,-20.3,-12}, LA3={0,0,1.7,4.6,8.8,14.2,17.6,20,20,20,16.2,9.4,5,1.1,0}, LH1={56,78.9,90.9,95.6,91.4,78.2,61.9,44,11.3,-22.6,-32.3,-22.1,2.9,31.4,56}, LH3={-4,-4,-1.9,1.7,6.9,13.8,18,21,21,21,16.3,7.7,2.2,-2.6,-4}, LK1={-113.3,-106.7,-92,-72,-53.2,-35.6,-26.8,-22,-25.3,-15.9,-33.9,-77.3,-98.2,-113.4,-113.3}, N1=18, N2={1,0.1,-2.4,-6,-10,-13.6,-16.1,-17,-16.1,-13.6,-10,-6,-2.4,0.1,1}, N3=-16, R1={-21.4,-22.9,-22.3,-19.9,-17.6,-17.1,-18.8,-21.4,-22.9,-22.3,-19.9,-17.6,-17.1,-18.8,-21.4}, R2={1,-0.3,-3.9,-9.1,-14.9,-20.1,-23.7,-25,-23.7,-20.1,-14.9,-9.1,-3.9,-0.3,1}, R3={36,35.6,34.5,32.9,31.1,29.5,28.4,28,28.4,29.5,31.1,32.9,34.5,35.6,36}, RA1={6,4.4,-21.3,-35.4,-34.2,-27.9,-20.3,-12,-3.4,1.7,4.6,7.1,9.3,8.4,6}, RA3={20,20,20,16.2,9.4,5,1.1,0,0,1.7,4.6,8.8,14.2,17.6,20}, RH1={44,11.3,-22.6,-32.3,-22.1,2.9,31.4,56,78.9,90.9,95.6,91.4,78.2,61.9,44}, RH3={-12,-12,-12,-9.2,-4,-0.7,2.1,3,3,1.7,-0.4,-3.6,-7.7,-10.2,-12}, RK1={-22,-25.3,-15.9,-33.9,-77.3,-98.2,-113.4,-113.3,-106.7,-92,-72,-53.2,-35.6,-26.8,-22}, W1={-9.4,-10.9,-10.3,-7.9,-5.6,-5.1,-6.8,-9.4,-10.9,-10.3,-7.9,-5.6,-5.1,-6.8,-9.4}, W2={-7,-4.8,1.3,10.1,19.9,28.7,34.8,37,34.8,28.7,19.9,10.1,1.3,-4.8,-7}, W3={-15,-14.6,-13.5,-11.9,-10.1,-8.5,-7.4,-7,-7.4,-8.5,-10.1,-11.9,-13.5,-14.6,-15}, l01={175,188,195,195,187,195,195,195,195,193,182,180,180,177,173}, l02={-18,-11,-22,-14,24,15,3,-12,-23,-19,9,38,53,46,-19}, l03={-23,-45,-13,0,85,85,85,85,85,85,85,85,85,85,-22}, l04={147,127,123,141,126,113,100,85,77,88,120,142,147,148,148}, l05={21,28,45,11,-38,-42,-40,-39,-42,-53,-47,-39,-31,-33,16}, l06={-1,-4,17,21,0,6,15,19,17,5,0,-8,-19,-34,-1}, l07={0,-1,4,1,0,-1,-4,-4,-4,-1,0,2,3,6,0}, l11={186,194,193,195,195,-20,-23,-27,-37,-40,-56,-66,-67,-75,-80}, l12={-9,-19,-20,-9,6,-5,6,16,16,24,26,27,25,12,-17}, l13={71,62,70,85,85,13,8,2,-1,-9,-9,-14,-11,-15,-8}, l14={134,130,120,113,112,31,13,2,10,4,44,84,93,111,127}, l15={174,177,182,189,199,204,219,253,249,240,213,167,158,147,151}, l16={-1,-20,5,20,42,4,20,17,19,29,16,19,11,19,27}, l17={-19,-38,-23,-7,-4,-47,-42,-64,-64,-68,-70,-39,-36,-49,-62}, l21={170,172,182,195,195,195,195,195,195,195,195,195,195,180,171}, l22={-14,-13,-16,-6,9,17,8,-4,-14,-11,1,5,4,0,-12}, l23={-10,-8,2,9,37,70,84,85,84,78,55,25,12,7,-4}, l24={148,139,133,136,131,114,97,85,78,88,115,139,148,148,148}, l25={0,0,0,0,0,0,0,0,0,0,0,0,1,3,0}, l26={-2,0,0,0,1,2,2,1,1,1,1,1,-1,-2,-2}, r01={-10,-15,-26,-39,-50,-55,-55,-57,-55,-52,-56,-34,-19,-11,-10}, r02={-34,-39,-42,-40,-38,-51,-67,-70,-70,-70,-51,-33,-27,-29,-35}, r03={-2,5,13,17,18,17,24,26,28,26,33,8,-1,-3,-2}, r04={107,112,113,112,108,111,110,107,102,111,111,106,100,101,107}, r05={2,2,6,12,17,18,22,34,43,29,21,13,9,6,3}, r06={6,6,9,10,14,10,11,29,35,23,16,10,9,8,6}, r07={0,0,0,1,1,1,1,5,7,4,2,1,0,0,0}, r11={12,8,12,-19,-27,-32,-34,-40,-42,-40,-29,-22,-22,-24,-22}, r12={-70,-70,-70,70,70,70,70,70,70,70,69,70,70,70,70}, r13={2,8,-1,-22,-26,-27,-30,-36,-38,-34,-26,-21,-25,-25,-25}, r14={2,2,2,8,22,31,32,44,49,46,28,15,12,15,10}, r15={-80,-72,-79,-21,-36,-50,-47,-60,-69,-68,-41,-21,-15,-19,-24}, r16={-45,-45,-45,37,45,45,45,45,45,45,40,33,38,39,40}, r17={-70,-70,-70,70,70,70,64,51,47,51,65,70,70,70,70}, y={0.09,0.17,0.14,0.02,-0.1,-0.12,-0.04,0.09,0.17,0.14,0.02,-0.1,-0.12,-0.04,0.09} } },
+	climb = { frames = 22, n = 11, loop = true, full = true, tr = { LA1={12,37.6,45,45,44.5,44.1,45,45,40.2,25.4,26,13.5}, LA3={-2.2,-1.9,-2.3,-2.9,-3.1,-2.9,-2.3,-2.2,-1.8,-0.1,-0.8,-2.2}, LH1={50.5,64.8,75.5,100.4,125.2,129.5,118.8,95.8,75.2,51.3,50.1,50.3}, LH2={-3.4,-2.7,-0.5,2.5,3.6,2.8,2.7,2.6,2.3,2,-0.1,-2.8}, LH3={1.6,3.2,3.9,2.8,-2.5,-4.6,-3.6,-0.5,0.8,0.9,0.9,1.2}, LK1={-59.1,-87.8,-107.3,-122.7,-129.3,-122.6,-109.5,-91.1,-66.3,-30.2,-39.2,-59.1}, N1=24, N2={4,3.4,1.7,-0.6,-2.6,-3.8,-3.8,-2.6,-0.6,1.7,3.4,4}, R1=-4, R2={5,4.2,2.1,-0.7,-3.3,-4.8,-4.8,-3.3,-0.7,2.1,4.2,5}, R3={4,3.4,1.7,-0.6,-2.6,-3.8,-3.8,-2.6,-0.6,1.7,3.4,4}, RA1={43.5,45,44.6,33.8,24.9,20.6,24.9,43.5,45,45,43.5,45}, RA3={2.2,2.2,2.2,1.1,0.2,1.6,2,2,2.7,3.1,3.1,2.5}, RH1={127.5,106.5,85.2,63.6,50.1,50.2,56.6,69.2,86.6,116.3,130.1,127.4}, RH2={-1.9,-2.8,-2.4,-2.1,-1.3,1.7,2.8,1.8,-1.2,-3.6,-3.2,-2.5}, RH3={3.6,1.9,-0.3,-0.9,-0.9,-1,-2.2,-3.7,-3.7,0.2,4.3,4.8}, RK1={-115.8,-101.2,-79.3,-49.6,-30.7,-48.1,-73.8,-98.3,-115.3,-129.2,-126.9,-116.1}, W1=-6, W2={-10,-8.5,-4.2,1.4,6.6,9.5,9.5,6.6,1.4,-4.2,-8.5,-10}, W3={-5,-4.2,-2.1,0.7,3.3,4.8,4.8,3.3,0.7,-2.1,-4.2,-5}, l01={97,84,53,35,7,2,-10,-5,1,9,85,97}, l02={14,13,21,50,47,47,50,50,50,38,28,22}, l03={-36,-35,-24,12,13,8,12,6,12,85,-20,-26}, l04={89,100,111,114,115,111,118,118,125,144,104,89}, l05={-9,-12,3,-8,4,9,16,34,30,-10,-7,-9}, l06={2,6,0,7,6,5,0,-7,-5,1,-5,1}, l07={0,-1,0,0,0,0,0,-1,-1,0,0,0}, l11={-48,-42,-26,-5,8,5,10,7,8,-20,-46,-53}, l12={-6,-1,14,31,32,40,31,30,23,10,10,9}, l13={-6,-7,-4,0,2,5,3,1,-1,-4,-9,-12}, l14={90,83,58,23,6,11,9,10,2,50,83,91}, l15={151,152,161,175,176,173,171,173,183,165,156,154}, l16={-17,-13,-12,0,29,40,40,31,0,-10,-13,-12}, l17={-29,-27,-11,4,0,5,-4,-1,-3,-13,-17,-21}, l21={96,80,67,62,60,58,63,-19,-13,8,9,11}, l22={15,12,12,14,13,11,16,28,45,20,20,26}, l23={-31,-33,-28,-25,-23,-29,-26,55,48,70,72,76}, l24={87,99,99,92,72,71,62,115,122,146,144,138}, l25={0,1,1,1,0,-4,-4,3,8,3,2,1}, l26={-1,-1,-2,-2,-2,2,-3,-1,-3,0,2,3}, r01={0,-8,-2,10,25,94,93,68,21,10,5,1}, r02={48,49,50,52,27,27,21,20,51,49,46,47}, r03={8,6,8,23,60,-27,-29,-26,27,18,9,7}, r04={112,113,122,126,136,94,94,105,120,119,110,112}, r05={14,33,33,18,-8,-10,-12,1,1,1,5,14}, r06={2,-6,-8,-7,5,-3,6,0,7,6,7,2}, r07={0,-1,-1,-1,0,0,0,0,0,0,0,0}, r11={12,9,9,3,-35,-50,-50,-37,-18,-2,0,6}, r12={29,33,23,16,8,9,8,13,29,40,45,40}, r13={2,3,0,-2,-5,-10,-11,-9,-3,2,5,5}, r14={8,7,6,11,70,88,89,74,42,15,15,12}, r15={169,174,177,180,159,155,154,157,170,178,176,173}, r16={39,40,17,-8,-13,-13,-11,-7,-3,16,42,40}, r17={-6,-1,-5,-8,-17,-19,-21,-15,3,11,11,4}, y={0.05,0.02,-0.03,-0.05,-0.01,0.04,0.04,-0.01,-0.05,-0.03,0.02,0.05} } },
+	kick = { frames = 26, n = 13, loop = false, full = true, tr = { LA1={-10,-11.6,-13.6,-16,-19,-21.4,-21.9,-20.7,-18.3,-15.6,-13,-9.8,-6.5,-4}, LH1={62,80.4,97.3,96.5,91.8,86.5,83.4,82,80.9,79.4,76.3,67,55,46}, LH3={-4,-6.8,-9.7,-10.7,-11.5,-11.9,-11.9,-11,-9.3,-7.7,-6.7,-6,-5.4,-5}, LK1={-110,-111,-112,-107.1,-92.4,-78.1,-74.1,-75,-76.5,-77.7,-76.8,-64.6,-47.1,-34}, N1={12,9.3,6.4,4.7,3.2,2.2,2.1,3.5,5.8,7.6,8,8,8,8}, N2={10,11,12,11.6,10.4,8.9,7.7,6.7,5.7,4.7,3.6,2.2,1,0}, N3={-12,-20.2,-27.7,-26.9,-23.1,-18.6,-15.2,-12.3,-9.6,-7.2,-5.3,-3.6,-2.1,-1}, R1={-18,-16.2,-14.2,-13.4,-12.8,-12.4,-11.8,-11.3,-10.8,-10.3,-9.8,-9.1,-8.5,-8}, R2={-8,1.7,11.2,13.5,15,15.8,15.9,14.6,12.2,9.5,7.1,4.5,1.9,0}, R3={30,40.2,49.6,47.8,40.9,32.7,26.6,22,17.8,14.1,10.8,7.7,5,3}, RA1={45,0.6,-40.2,-42,-42,-42,-41.8,-38.6,-33.4,-28.2,-25.1,-23,-21.3,-20}, RA3={16.2,8,0.3,0,0,0,0,0,0,0,0,0,0,0}, RH1={68,27.9,-12.3,-24.2,-32.2,-36.9,-36.9,-19.8,7,29.1,33.4,27.9,20,14}, RH2={11.2,5.5,0.2,0,0,0,0,0,0,0,0,0,0,0}, RH3={1.4,21.1,39.2,38.2,32.5,25.7,20.9,17.3,14.1,11.4,9.3,7.5,6.1,5}, RK1={-116.1,-58.9,-6.3,-7.6,-19.5,-34.5,-47.4,-61.7,-76,-86,-87.5,-82.5,-75.4,-70}, W1={-14,-2.3,9.1,11.6,13,13.8,13.7,8.4,0.2,-6.5,-7.9,-7.4,-6.6,-6}, W2={4,9.1,13.8,13.4,11.6,9.4,7.5,5.8,4.1,2.6,1.7,1,0.4,0}, W3={-10,-13.1,-15.9,-15.7,-14.6,-13.1,-11.6,-9.8,-7.9,-6,-4.5,-3.1,-1.9,-1}, l01={-80,5,83,78,61,39,18,-9,-36,-49,-55,-60,-64,-66}, l02={-52,-30,2,-2,-13,-37,-43,-37,-26,-16,-11,-10,-9,-10}, l03={8,-9,-16,-13,-8,-15,-15,-5,3,-1,-3,-4,-4,-3}, l04={74,88,102,115,127,135,139,141,145,148,148,144,137,131}, l05={17,5,-4,-5,-7,-7,-6,1,13,17,17,10,3,-2}, l06={9,8,13,12,14,15,15,18,16,8,5,6,8,9}, l07={1,0,0,0,-1,0,0,0,1,1,1,0,0,0}, l11={-38,18,80,78,61,38,20,-10,-34,-42,-46,-47,-48,-47}, l12={-8,17,1,-2,-12,-34,-41,-24,-2,11,15,12,10,6}, l13={-9,7,-5,-3,1,-8,-15,-7,-11,-18,-21,-18,-15,-14}, l14={7,49,93,112,128,137,142,142,145,146,147,136,120,108}, l15={235,124,6,0,-1,1,-1,37,61,72,84,100,115,123}, l16={-45,-19,-14,-4,12,20,21,32,29,18,17,23,31,37}, l17={-37,-16,-18,-23,-36,-50,-53,-50,-40,-37,-34,-32,-28,-29}, l21={-80,-13,71,70,55,33,17,4,-10,-28,-41,-35,-60,-65}, l22={-8,2,0,-3,-11,-25,-36,-35,-28,-26,-26,-25,-21,-22}, l23={-24,-12,-11,-6,5,13,8,0,-4,4,13,12,46,42}, l24={72,97,106,115,122,128,133,140,146,147,146,132,113,108}, l25={0,1,0,0,0,0,0,0,0,0,0,-4,5,3}, l26={0,-1,-1,0,0,1,1,1,1,0,-1,-4,-4,-2}, r01={-13,-3,11,13,13,13,12,7,-35,-41,-46,-55,-53,-53}, r02={-21,-45,-70,-70,-70,-70,-68,-67,-60,-63,-62,-46,-31,-21}, r03={2,-2,-21,-22,-20,-20,-17,-9,37,33,31,29,15,6}, r04={4,74,145,148,144,142,141,130,114,103,101,105,112,118}, r05={3,-3,-10,-12,-15,-15,-16,-18,-2,0,0,0,-2,-4}, r06={1,12,34,32,24,16,13,12,19,8,7,11,9,6}, r07={0,0,-2,-2,-2,-1,-1,-1,0,0,0,0,0,0}, r11={16,6,25,30,25,24,21,6,-18,-40,-44,-43,-41,-42}, r12={-70,-63,-50,-38,-32,-26,-23,-21,-19,-13,-7,1,5,10}, r13={9,29,47,56,65,68,68,58,42,26,15,9,4,-1}, r14={2,64,108,111,108,105,102,93,77,62,58,65,77,87}, r15={-80,59,159,165,156,151,150,157,169,182,185,175,158,145}, r16={-44,-18,-25,-20,-29,-32,-32,-17,9,28,32,31,34,38}, r17={-56,-57,-64,-66,-60,-56,-53,-43,-28,-11,-6,-6,-12,-15}, y={0.3,0.07,-0.14,-0.15,-0.15,-0.15,-0.15,-0.13,-0.1,-0.07,-0.04,-0.03,-0.01,0} } },
+	kickback = { frames = 18, n = 9, loop = false, full = true, tr = { LA1={45,-2.1,-36,-34.8,-32.1,-28.9,-24.5,-19,-13.8,-10}, LA3={-4.4,-1.8,0,0,0,0,0,0,0,0}, LH1={24.4,9,-2,7.8,24.2,30.6,31.9,32.8,33.5,34}, LH2={1.6,0.7,0,0,0,0,0,0,0,0}, LH3={6.9,1.1,-3,-3,-3,-3,-3.4,-4,-4.6,-5}, LK1={-125.9,-60.8,-14,-30,-56.1,-63.8,-60.7,-55.4,-49.9,-46}, N1={26,29.5,32,31.6,30.8,29.4,25.6,19.9,14.1,10}, R1={-16,-39.3,-56,-53.5,-48,-42.1,-34.6,-26.1,-18,-12}, RA1={45,-2.1,-36,-36,-36,-35.7,-31.2,-23.6,-15.7,-10}, RA3={2.5,1.1,0,0,0,0,0,0,0,0}, RH1={29.7,4.3,-14,-12.4,-8.8,-4.5,2.1,10.3,18.2,24}, RH2={-2.5,-1.1,0,0,0,0,0,0,0,0}, RH3={-1.6,1.1,3,3,3,3,3.4,4,4.6,5}, RK1={-116.1,-52,-6,-13.2,-26.8,-36.3,-43.1,-49.1,-54.1,-58}, W1={-26,-2.7,14,13.7,12.8,11.4,7.9,2.9,-2.3,-6}, l01={-35,29,72,59,35,12,-24,-45,-56,-64}, l02={-21,-9,3,-4,-31,-39,-34,-26,-20,-20}, l03={2,-4,-9,-10,-21,-21,1,6,5,6}, l04={31,80,123,138,146,146,139,135,130,125}, l05={9,0,-5,-2,4,7,18,11,3,-1}, l06={-2,-1,0,4,7,9,20,18,13,8}, l07={0,0,0,0,0,0,2,1,0,0}, l11={12,61,113,142,167,178,186,191,191,195}, l12={-67,-24,-8,-3,30,39,39,39,39,38}, l13={13,17,-5,-22,6,25,41,56,77,85}, l14={6,52,95,129,145,148,141,132,114,110}, l15={256,216,180,198,197,200,192,177,161,149}, l16={-44,-38,-39,-15,-8,5,15,29,32,41}, l17={-44,-42,-33,-22,-8,3,7,9,12,10}, l21={-40,22,68,56,29,9,-10,-32,-54,-62}, l22={-15,-3,2,-3,-20,-30,-28,-25,-18,-18}, l23={0,-1,-7,-4,-1,-5,-4,12,40,33}, l24={39,83,122,138,148,148,143,130,108,102}, l25={0,0,0,0,1,2,0,0,4,3}, l26={0,0,0,0,1,1,1,0,-2,-2}, r01={-35,17,68,105,141,142,102,44,-14,-63}, r02={-21,-14,0,10,20,24,13,5,-8,-18}, r03={2,-5,-7,-17,-24,-20,-19,-9,-9,5}, r04={31,82,126,139,146,148,145,136,130,125}, r05={9,1,-5,-3,-5,-3,0,-1,-4,-2}, r06={-2,2,5,5,2,3,6,6,5,9}, r11={12,66,110,90,77,56,34,5,-9,-28}, r12={-67,-20,-5,-10,-20,-26,-34,-32,-31,-28}, r13={13,19,4,13,31,33,18,13,3,3}, r14={6,53,93,132,144,147,146,142,135,132}, r15={256,221,184,208,199,205,220,242,249,260}, r16={-44,-36,-28,-26,-16,-9,-7,1,3,-1}, r17={-44,-42,-28,-53,-65,-70,-63,-44,-24,-19}, y={0.4,0.11,-0.1,-0.1,-0.1,-0.1,-0.08,-0.05,-0.02,0} } },
+	airdash = { frames = 21, n = 11, loop = false, full = true, tr = { LA1={-10,-26.3,-38,-38,-38,-38,-38,-37.3,-33.8,-28.7,-23.6,-20}, LH1={56,26,1.9,-3,-6.5,-8.8,-9.9,-9.4,-6.7,-2.8,1.2,4}, LH3={-3,-3,-3,-3,-3,-3,-3,-3,-3.2,-3.5,-3.8,-4}, LK1={-96,-55.8,-23.9,-18.1,-14,-11.3,-10.1,-10.8,-14.7,-20.3,-26,-30}, N1={16,30,40,40,40,40,40,39,33.9,26.6,19.2,14}, N2={0,8.2,14,13.5,12.1,10.4,8.6,7,5.1,3.1,1.3,0}, N3={0,3.5,6,4.6,1.6,-1.7,-3.8,-3.8,-3.1,-1.9,-0.8,0}, R1={-18,-45.9,-66,-65.8,-65.1,-64,-62.6,-59.4,-50.1,-37.4,-24.9,-16}, R3={0,-9.3,-16,-12.5,-4.6,3.9,9.4,9.7,8.1,5.9,3.6,2}, RA1={-10,-26.3,-38,-38,-38,-38,-38,-36.9,-31.4,-23.5,-15.6,-10}, RH1={40,9.8,-12,-11.4,-9.9,-7.8,-5.1,-1.3,6,15,23.7,30}, RH3={3,3,3,3,3,3,3,3,3.2,3.5,3.8,4}, RK1={-84,-39.8,-8,-9.1,-12,-15.9,-20.3,-25.3,-32.5,-40.7,-48.3,-54}, W1={-20,-4,8,8.9,9.5,9.8,10,9.4,6.7,2.8,-1.2,-4}, W2={0,-9.3,-16,-15.5,-14.2,-12.5,-10.7,-8.8,-6.5,-4,-1.7,0}, l01={-63,29,101,103,104,104,105,98,64,7,-45,-78}, l02={37,70,17,16,14,13,13,15,19,21,8,-9}, l03={-44,11,-43,-43,-44,-44,-44,-41,-32,-6,-17,-3}, l04={148,106,94,94,95,95,95,98,107,113,131,139}, l05={30,28,-1,-3,-6,-6,-6,-7,-7,12,4,6}, l06={-22,-20,-25,-25,-24,-24,-23,-19,-10,2,9,12}, l07={-3,-3,0,0,1,1,1,0,0,0,0,0}, l11={-62,57,132,132,132,132,132,133,145,163,182,195}, l12={43,36,-2,-1,-3,-9,-12,-10,8,20,28,34}, l13={-27,-25,-57,-55,-55,-57,-59,-50,-27,11,45,70}, l14={135,90,80,81,81,81,83,86,97,106,112,119}, l15={85,183,256,254,253,253,250,246,220,189,157,136}, l16={-18,-37,-22,-19,-18,-20,-16,-18,5,14,24,33}, l17={-25,-3,-10,-10,-11,-12,-13,-12,-10,-5,-3,-2}, l21={195,143,103,102,100,100,100,102,136,151,185,195}, l22={67,42,25,24,23,22,21,19,29,33,39,44}, l23={32,-7,-22,-24,-26,-26,-26,-24,-17,-9,3,25}, l24={148,122,92,91,92,93,95,99,102,127,141,148}, l25={14,1,1,1,1,1,0,1,1,0,0,4}, l26={0,2,-5,-5,-5,-5,-5,-5,1,1,2,2}, r01={-42,-54,-64,-65,-64,-64,-65,-64,-65,-66,-65,-65}, r02={-9,-4,5,8,7,7,8,4,-3,-11,-25,-31}, r03={-4,-4,-4,-6,-5,-7,-8,-6,-1,5,13,17}, r04={57,72,83,84,84,85,85,86,89,91,94,96}, r05={10,-3,-13,-14,-15,-17,-16,-17,-14,-9,-4,-2}, r06={0,1,0,1,-1,0,0,1,3,6,9,10}, r11={14,-2,-8,-9,-9,-10,-10,-9,-9,-11,-11,-12}, r12={-70,-54,-46,-43,-42,-39,-39,-38,-42,-45,-51,-51}, r13={-2,6,8,8,8,8,8,8,9,12,13,14}, r14={7,35,49,45,43,40,38,37,44,55,66,72}, r15={246,234,228,225,222,219,219,219,217,215,217,216}, r16={-42,-44,-28,-28,-31,-33,-34,-34,-34,-35,-34,-34}, r17={-57,-48,-47,-44,-41,-37,-35,-35,-40,-47,-54,-59}, y={0.1,0.04,0,0,0,0,0,0,0,0,0,0} } },
+	vaultstep = { frames = 13, n = 7, loop = false, full = true, tr = { LA1={-34,-34,-34,-28.8,-15.4,-7.1,-0.7,4}, LH1={-24,-22.2,-19.1,2,44.1,59.8,68.3,74}, LH3={0,-6.5,-15.6,-30.1,-46.4,-42.7,-23,-6}, LK1={-14,-26.3,-43.4,-70.7,-101,-103.5,-101.6,-100}, N1={12,19,25.6,25.2,22.9,19.8,15.5,12}, N2={6,7,8,6,1.1,-1.3,-2.9,-4}, R1={-14,-19,-23.7,-23.6,-22.5,-20.5,-16.9,-14}, R2={8,10,11.9,8.4,-0.2,-4,-6.4,-8}, RA1={0,5,9.7,9.3,6.9,3.2,-3,-8}, RH1={40,74.1,106.2,102.9,87.4,69.8,47.6,30}, RH3={0,1,1.9,2,2,1.8,0.8,0}, RK1={-88,-82.6,-74.5,-56.9,-32.4,-23.6,-19.1,-16}, W1={-8,-13,-17.7,-17.2,-14.8,-12.5,-9.9,-8}, W2={-14,-17,-19.9,-13.9,0.9,7.4,11.3,14}, l01={-54,-33,8,-16,-38,-44,-46,-47}, l02={29,34,43,27,-6,-6,4,12}, l03={-26,7,9,13,-8,-7,-7,-7}, l04={140,135,127,126,107,90,75,63}, l05={13,17,25,14,7,4,-1,-4}, l06={-7,-1,-3,0,4,4,3,0}, l07={-1,0,0,0,0,0,0,0}, l11={-45,-18,8,1,-31,-32,-9,7}, l12={13,26,42,30,0,-5,-33,-58}, l13={-18,11,23,11,-10,-6,-2,0}, l14={134,124,122,110,92,66,32,26}, l15={4,18,12,30,78,140,186,230}, l16={-22,-26,-31,-17,29,25,-3,-41}, l17={-12,-22,-35,-48,-70,-53,-58,-70}, l21={-54,-39,-3,-20,-69,-63,-57,-45}, l22={8,17,40,36,25,16,18,2}, l23={43,56,42,41,45,19,4,-3}, l24={121,127,121,115,93,82,67,61}, l25={3,3,8,4,8,3,4,0}, l26={-4,-1,-3,-3,-5,-1,-1,-1}, r01={-47,-29,-13,-20,-38,-49,-58,-64}, r02={-4,8,13,-1,-18,-16,-4,3}, r03={-3,-3,-3,-1,4,2,-8,-14}, r04={62,29,2,15,47,71,93,109}, r05={-5,0,3,5,6,9,14,17}, r06={2,0,0,3,1,0,0,-3}, r11={16,14,14,18,15,10,-7,-22}, r12={-70,-70,-70,-70,-70,-61,-29,-9}, r13={0,-1,-2,0,6,6,-1,-6}, r14={6,11,12,5,14,21,37,59}, r15={251,255,256,255,248,231,190,153}, r16={-41,-42,-45,-45,-44,-41,-19,-8}, r17={-68,-65,-63,-60,-55,-48,-36,-32}, y={0.1,0,-0.1,-0.09,-0.06,-0.02,0.05,0.1} } },
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.AnimConfig', hunks = { { [=[
 	-- The hips: sink and bob in studs (bob > 0 rises over the standing leg, < 0 drops
@@ -1514,14 +1645,15 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.AnimConfig', hunks = { { [=[
 	-- into it), sway in studs over the standing foot, roll and twist in degrees.
 	Gaits = {
 		walk = { speed = 8, cadence = 1.95, duty = 0.56, lift = 0.24, toe = 36, strike = 16, sink = 0.13, bob = 0.06, sway = 0.12, roll = 4, twist = 8, lean = 3, arm = 26, elbow = 16 },
-		jog = { speed = 14, cadence = 2.3, duty = 0.37, lift = 0.62, toe = 48, strike = 5, sink = 0.14, bob = -0.1, sway = 0.07, roll = 4, twist = 10, lean = 7, arm = 38, elbow = 66 },
-		run = { speed = 19, cadence = 2.5, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 10, arm = 50, elbow = 82 },
-		sprint = { speed = 26, cadence = 2.8, duty = 0.24, lift = 1.12, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 15, arm = 62, elbow = 92 },
+		jog = { speed = 14, cadence = 2.3, duty = 0.37, lift = 0.62, toe = 48, strike = 5, sink = 0.14, bob = -0.1, sway = 0.07, roll = 4, twist = 10, lean = 7, arm = 36, elbow = 60 },
+		run = { speed = 19, cadence = 2.5, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 10, arm = 46, elbow = 70 },
+		sprint = { speed = 26, cadence = 2.8, duty = 0.24, lift = 1.12, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 15, arm = 56, elbow = 76 },
 	},
 	MaxContact = 2.35, -- studs a planted foot may pass under the body: the legs reach no further
 	FootFront = 0.45, -- share of that in front of the hips at landing
 	Backpedal = { stride = 0.72, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
 	Strafe = { stride = 0.5, open = 38 }, -- sideways steps: shorter, with the hips opened this far toward the way you go
+	ArmBack = 22, -- degrees a run holds the elbows behind the ribs: the hands stay under the chest
 	ArmLag = 0.4, -- radians the arms trail the legs, the forearms twice that
 	Idle = { feet = { R = { 0.52, 0.08 }, L = { -0.5, -0.14 } }, sink = 0.05, sway = 0.15, every = { 7, 13 } }, -- every = seconds between small idle gestures
 	Ready = { bounce = 0.05, rate = 1.05 }, -- in guard: a light bounce on the knees
@@ -1535,18 +1667,20 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.AnimConfig', hunks = { { [=[
 		Slack = 0.85, -- studs a standing foot may fall behind the stride before it slips along
 		StepTime = 0.2, StepLift = 0.1, StepLiftFar = 0.16, -- a step on the spot: seconds, height, extra height of a wide one
 		Off = 0.42, OffTurn = 0.7, OffBoth = 1.15, -- studs or radians off its place that make a foot step; from OffBoth on it does not wait for the other
+		StepTurn = 1.5, -- radians one step on the spot turns at most: a half turn is two small steps
 		Tidy = 0.12, TidyTurn = 0.2, TidyAfter = 0.22, -- smaller gaps are closed after this many seconds
-		GroundUp = 0.75, GroundDown = 0.6, PitchMost = 32, -- how far feet follow steps (body studs) and slopes (degrees)
+		GroundUp = 1.05, GroundDown = 0.6, PitchMost = 32, -- how far feet follow steps (body studs) and slopes (degrees)
 		Turn = 30, -- degrees a planted foot may point away from the hips
 	},
 	-- Where the weight goes. Springs: rate (radians/s), damp (1 = no overshoot), kick per stud/s of change
 	Weight = {
-		LeanRate = 10, LeanDamp = 0.5, LeanKick = 8.5, LeanMost = 15, LeanSide = 13, -- degrees toward the push
+		LeanRate = 13, LeanDamp = 0.55, LeanKick = 17, LeanMost = 21, LeanSide = 19, -- degrees toward the push
+		Brace = 0.36, -- studs the hips drop into a hard push: a sharp turn, a stop, a start
 		ShiftRate = 12, ShiftDamp = 0.55, ShiftKick = 0.24, ShiftMost = 0.32, -- studs the hips trail
-		DipRate = 14, DipDamp = 0.55, DipKick = 0.24, DipMoving = 0.3, DipMost = 100, DipDeep = 0.95, -- knees under a landing
+		DipRate = 12.5, DipDamp = 0.6, DipKick = 0.38, DipMoving = 0.2, DipMost = 100, DipDeep = 1.15, -- knees under a landing
 		HipRate = 17, ChestRate = 25, AimRate = 45, TurnDamp = 0.8, HipMost = 1.75, TwistMost = 0.8, -- turning: head, chest, then hips
 		JoltMost = 14, AirGrip = 0.12, -- a bigger change of speed in one frame is no push of the legs
-		StairRate = 11, StairMost = 0.55,
+		StairRate = 12, StairMost = 0.9,
 	},
 	Skid = { speed = 17, brake = 90 }, -- slowing this hard from this pace scrapes the ground
 	Breath = { after = 3, calm = 7 }, -- seconds of sprinting until it is heard in the chest, seconds to calm down
@@ -1579,6 +1713,22 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.Parkour', hunks = { { [=[
 	JumpGap = 0.12, -- two jump requests closer than this are one held press
 
 	-- CollectionService tags the map can put on parts:
+]=] }, { [=[
+P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, vaultstep = true, vaultside = true, airdash = true, kick = true, roll = true }
+
+-- how long the one-shot poses last (the others last as long as the move)
+P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime, kick = 0.3, roll = P.Config.Roll.Time }
+
+-- The local player's own state, written by ParkourClient and read by CombatClient
+-- so their own body never waits for the server (same module instance on a client).
+]=], [=[
+P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, vaultstep = true, vaultside = true, airdash = true, kick = true, roll = true }
+
+-- how long the one-shot poses last (the others last as long as the move)
+P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime, kick = 0.43, roll = P.Config.Roll.Time }
+
+-- The local player's own state, written by ParkourClient and read by CombatClient
+-- so their own body never waits for the server (same module instance on a client).
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.ParkourClient', hunks = { { [=[
 local lastJumpAt = 0
@@ -1777,6 +1927,22 @@ local scratchAngles = { 0, 0, 0 }
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
 			local seat = hum.SeatPart
 			if RIDING and seat and seat:GetAttribute("MountSeat") then
+]=] }, { [=[
+		r.riding = riding
+
+		-- carry: travelling out of guard, the weapon is carried, not presented
+		local carryTarget = wantCarry and (relaxed and weights.move or weights.run) or 0
+		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
+		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
+
+]=], [=[
+		r.riding = riding
+
+		-- carry: travelling out of guard, the weapon is carried, not presented
+		local carryTarget = wantCarry and (relaxed and weights.travel or weights.run) or 0
+		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
+		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
+
 ]=] } } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install

@@ -56,19 +56,19 @@ P.backflip = { frames = 28, full = true, travel = dash(0, 13), keys = {
 local SKIM = { -1.5, -2.86, 1.05, dir = { -0.6, 0.12, 1 }, fing = { -0.35, -1, 0.35 } }
 P.slide = { frames = 30, full = true, travel = dash(0, -19), keys = {
 	{ u = 0, R = { -14, 0, 0 }, W = { -8, 0, 0 }, N = { 12, 0, 0 }, y = 0.25, lf = { -0.45, -0.75 }, rf = { h = { 42, 0, 0 }, k = -62, a = { 6 } },
-		r = { 1.3, -0.8, 0.0, dir = { 0.3, 0.1, -1 }, fing = { 0, -1, -0.3 } }, l = { -1.3, -0.6, -0.5, dir = { -0.4, 0.2, -1 }, fing = { 0, -0.6, -1 } } },
-	{ u = 0.12, R = { 14, -8, 0 }, W = { -10, 4, 0 }, N = { 0, 4, 0 }, y = 0.8, lf = { hold = true, toe = 12 }, rf = { h = { 74, 0, 2 }, k = -24, a = { 16 } },
-		r = { 1.5, -0.6, -0.5, dir = { 0.3, 0.12, -1 }, fing = { 0.4, -0.5, -1 } }, l = { -1.75, -1.0, 0.5, dir = { -0.6, 0.1, 1 }, fing = { -0.6, -1, 0.4 } } },
-	{ u = 0.27, R = { 44, -20, 18 }, W = { -14, 10, 4 }, N = { -22, 12, -16 }, y = "g", rf = { h = { 36, 0, 3 }, k = -10, a = { 14 } }, lf = { h = { 72, 0, -14 }, k = -138, a = { -34 } },
-		r = { 1.4, -0.95, -0.35, dir = { 0.25, 0.1, -1 }, fing = { 0.4, -0.3, -1 } }, l = SKIM },
-	{ u = 0.5, R = { 48, -24, 22 }, W = { -18, 14, 4 }, N = { -24, 12, -20 }, y = "g", rf = { h = { 33, 0, 3 }, k = -7, a = { 14 } }, lf = { h = { 76, 0, -16 }, k = -142, a = { -34 } },
-		r = { 1.4, -0.8, -0.35, dir = { 0.22, 0.12, -1 }, fing = { 0.4, -0.2, -1 } }, l = SKIM },
+		r = { 1.3, -0.8, 0.0, dir = { 0.55, 0.1, 1 }, fing = { 0, -1, -0.3 } }, l = { -1.3, -0.6, -0.5, dir = { -0.6, 0.12, 1 }, fing = { 0, -0.6, -1 } } },
+	{ u = 0.12, R = { 18, -10, 4 }, W = { -14, 6, 0 }, N = { -2, 4, -4 }, y = 0.95, lf = { hold = true, toe = 12 }, rf = { h = { 74, 0, 2 }, k = -24, a = { 16 } },
+		r = { 1.5, -0.6, -0.5, dir = { 0.55, 0.1, 1 }, fing = { 0.4, -0.5, -1 } }, l = { -1.75, -1.0, 0.5, dir = { -0.6, 0.12, 1 }, fing = { -0.6, -1, 0.4 } } },
+	{ u = 0.27, R = { 58, -22, 18 }, W = { -16, 12, 4 }, N = { -30, 12, -16 }, y = "g", rf = { h = { 25, 0, 3 }, k = -7, a = { 4 } }, lf = { h = { 62, 0, -16 }, k = -142, a = { -40 } },
+		r = { 1.65, -0.9, -0.15, dir = { 0.55, 0.1, 1 }, fing = { 0.4, -0.1, -1 } }, r1 = { 1.4, -0.95, -0.35, dir = { 0.55, 0.1, 1 } }, l = SKIM },
+	{ u = 0.5, R = { 64, -26, 22 }, W = { -20, 16, 4 }, N = { -36, 12, -20 }, y = "g", rf = { h = { 20, 0, 3 }, k = -5, a = { 0 } }, lf = { h = { 62, 0, -18 }, k = -146, a = { -40 } },
+		r = { 1.75, -0.7, 0.05, dir = { 0.55, 0.1, 1 }, fing = { 0.4, 0, -1 } }, r1 = { 1.4, -0.8, -0.35, dir = { 0.55, 0.1, 1 } }, l = SKIM },
 	{ u = 0.68, R = { 30, -16, 4 }, W = { -26, 10, 0 }, N = { -6, 8, 0 }, y = "g", rf = { h = { 54, 0, 3 }, k = -40, a = { 14 } }, lf = { h = { 84, 0, -10 }, k = -144, a = { -10 } },
-		r = { 1.45, -1.1, -0.9, dir = { 0.3, 0.14, -1 }, fing = { 0.3, -0.5, -1 } }, l = { -1.5, -1.95, 0.45, dir = { -0.7, 0.1, 0.9 }, fing = { -0.4, -1, 0.3 } } },
+		r = { 1.45, -1.1, -0.9, dir = { 0.55, 0.1, 1 }, fing = { 0.3, -0.5, -1 } }, l = { -1.5, -1.95, 0.45, dir = { -0.6, 0.12, 1 }, fing = { -0.4, -1, 0.3 } } },
 	{ u = 0.82, R = { -16, -6, 0 }, W = { -22, 4, 0 }, N = { 20, 0, 0 }, y = 1.0, rf = { 0.5, -0.95 }, lf = { -0.5, 0.75, toe = 50 },
-		r = { 1.4, -1.1, -0.5, dir = { 0.35, 0.2, -1 }, fing = { 0, -1, -0.4 } }, l = { -1.4, -1.2, -0.5, dir = { -0.5, 0.2, -0.8 }, fing = { 0, -1, -0.3 } } },
+		r = { 1.4, -1.1, -0.5, dir = { 0.55, 0.1, 1 }, fing = { 0, -1, -0.4 } }, l = { -1.4, -1.2, -0.5, dir = { -0.6, 0.12, 1 }, fing = { 0, -1, -0.3 } } },
 	{ u = 1, R = { -14, 0, 0 }, W = { -8, 0, 0 }, N = { 12, 0, 0 }, y = 0.3, rf = { hold = true, toe = 8 }, lf = { h = { 30, 0, -2 }, k = -70, a = { 0 } },
-		r = { 1.3, -0.8, -0.3, dir = { 0.3, 0.3, -1 }, fing = { 0, -1, -0.3 } }, l = { -1.3, -0.8, -0.5, dir = { -0.4, 0.3, -0.8 }, fing = { 0, -1, -0.3 } } },
+		r = { 1.3, -0.8, -0.3, dir = { 0.55, 0.1, 1 }, fing = { 0, -1, -0.3 } }, l = { -1.3, -0.8, -0.5, dir = { -0.6, 0.12, 1 }, fing = { 0, -1, -0.3 } } },
 } }
 -- left shoulder first, the forearm across the chest, the weapon trailing; three driving steps and a braced stop
 local TRAIL, RAM = { 1.4, -0.55, 0.3, sp = "W", flat = true, dir = { 0.5, 0.1, 1 }, fing = { 0.2, -1, 0.3 } }, { -0.35, -0.05, -1.05, sp = "W", dir = { 0.1, 1, -0.25 }, fing = { 0.7, 0.7, 0 } }
@@ -107,37 +107,39 @@ P.blink = { frames = 18, feet = true, travel = function() return { 0, 0, 0 } end
 } }
 
 ---------------------------------------------------------------- parkour
--- running along a wall on the right, 1.45 from the middle of the body. One cycle of both feet in 24 frames.
+-- running along a wall on the right, 1.45 from the middle of the body. One cycle of both feet in 28 frames: long bounds.
 do
-	local D = 1.45
-	-- one foot over its cycle: x, y, z and the sole's normal
+	local D, ON = 1.45, 0.175 -- share of the cycle a foot is on the stone: 2.45 studs at 30 studs/s
+	-- one leg over its cycle, as a sprinter's: hip, knee, ankle, then how far it leans to the stone and the sole's tilt onto it.
+	-- Down in front, a long push behind, the heel to the seat, the knee driven through.
+	local PTS = { { 0, 44, -22, 6, 1 }, { ON / 2, 4, -26, 4, 1 }, { ON, -38, -10, -36, 1 }, { 0.3, -20, -86, -34, 0.4 }, { 0.45, 40, -118, -18, 0 }, { 0.6, 88, -104, 0, 0 }, { 0.75, 98, -62, 6, 0.3 }, { 0.88, 74, -30, 10, 0.8 }, { 1, 44, -22, 6, 1 } }
 	local function foot(ph, left)
 		ph = ph % 1
-		local pts = { { 0, D - 0.3, -2.2, -0.95 }, { 0.16, D - 0.3, -2.3, 0.95 }, { 0.3, D - 0.65, -1.95, 1.35 }, { 0.45, D - 0.8, -1.65, 0.75 }, { 0.6, D - 0.75, -1.65, -0.25 }, { 0.76, D - 0.65, -1.65, -1.05 }, { 0.9, D - 0.45, -2.05, -1.25 }, { 1, D - 0.3, -2.2, -0.95 } }
-		for i = 1, #pts - 1 do
-			local a, b = pts[i], pts[i + 1]
+		for i = 1, #PTS - 1 do
+			local a, b = PTS[i], PTS[i + 1]
 			if ph <= b[1] then
 				local k = (ph - a[1]) / (b[1] - a[1])
-				local on = ph <= 0.16 and 1 or math.clamp(math.min((ph - 0.16) / 0.12, (1 - ph) / 0.12), 0, 1) * -0.45 + 1
-				local s = left and (ph > 0.3 and ph < 0.9 and -0.6 or -0.3) or 0
-				local pitch = ph <= 0.16 and 0 or ph < 0.5 and -math.sin((ph - 0.16) / 0.34 * math.pi) * 0.75 or 0
-				return { at = { a[2] + (b[2] - a[2]) * k + s, a[3] + (b[3] - a[3]) * k + (left and 0.12 or 0), a[4] + (b[4] - a[4]) * k }, sole = { -0.85 * on, 1 - 0.45 * on, pitch }, path = true }
+				local function at(c) return a[c] + (b[c] - a[c]) * k end
+				local on = at(5)
+				-- (the outer leg crosses to the stone)
+				return { h = { at(2), 0, left and -4 + 25 * on or 3 - 15 * on }, k = at(3), a = { at(4), 0, 20 * on } }
 			end
 		end
 	end
 	local keys = {}
-	for i = 0, 12 do
-		local ph = i / 12
-		local c, s = math.cos(ph * 2 * math.pi), math.sin(ph * 2 * math.pi)
-		local c2 = math.cos(ph * 4 * math.pi - 0.6)
-		table.insert(keys, { u = ph, R = { -14, 7 * c - 17, 27 + 3 * c }, W = { -8, 19 - 13 * c, -9 - 3 * c }, N = { 12, -8 + 7 * c, -13 }, y = 0.06 * c2,
+	local N = 14 -- one key a sample
+	for i = 0, N do
+		local ph = i / N
+		local c = math.cos(ph * 2 * math.pi)
+		local c2 = math.cos((ph - ON / 2) * 4 * math.pi) -- 1 over a pushing foot, -1 in the air between two
+		table.insert(keys, { u = ph, R = { -20 - 3 * c2, 13 * c - 12, 32 + 4 * c }, W = { -8 - 3 * c2, 15 - 22 * c, -11 - 4 * c }, N = { 18, -8 + 9 * c, -16 }, y = 0.02 + 0.15 * c2,
 			rf = foot(ph), lf = foot(ph + 0.5, true),
 			r = { D - 0.12, 0.35 + 0.08 * c, -0.75 - 0.12 * c, fing = { 0.8, 0.25, -0.6 }, path = true },
 			r1 = { 0.8, -0.6, 0.2 + 0.2 * c, dir = { -0.35, 0.12, 1 }, path = true },
 			l = { -1.95, 0.05 + 0.12 * c2, 0.15 - 0.4 * c, dir = { -0.45, -0.12, 0.9 }, fing = { -1, -0.25, 0.1 }, path = true },
 			l1 = { -1.9, -0.4 + 0.1 * c2, 0.1 - 0.3 * c, dir = { -0.8, -0.2, 0.55 }, path = true } })
 	end
-	P.wallrun = { frames = 24, loop = true, full = true, floor = false, wall = { 1, D }, travel = function() return { 0, 0, 0 } end, keys = keys }
+	P.wallrun = { frames = 28, loop = true, full = true, floor = false, wall = { 1, D }, travel = function() return { 0, 0, 0 } end, keys = keys }
 end
 -- up a wall in front, 1.35 from the middle of the body. One cycle in 22 frames.
 do
@@ -172,13 +174,19 @@ do
 end
 -- off a wall on the right
 local WIDE_R, WIDE_L = { 1.65, 0.75, 0.1, sp = "W", dir = { 0.6, 0.25, 0.75 }, fing = { 1, 0.35, 0.2 } }, { -1.65, 0.75, -0.1, sp = "W", dir = { -0.6, 0.25, 0.75 }, fing = { -1, 0.35, 0 } }
-P.kick = { frames = 18, full = true, floor = false, travel = function(u) return { -6.6 * u, 8 * u, -8.1 * u } end, keys = {
-	{ u = 0, R = { -12, 0, 24 }, W = { -10, 0, -8 }, N = { 10, 6, -10 }, y = 0.15, rf = { at = { 1.12, -2.15, 0.1 }, sole = { -0.85, 0.55, 0 } }, lf = { h = { 50, 0, -4 }, k = -90, a = { -10 } },
-		r = { 1.2, -0.6, 0.3, dir = { -0.1, 0.05, 1 }, fing = { 0.5, -1, 0 } }, l = { -1.5, -0.4, -0.4, dir = { -0.6, 0, 0.8 }, fing = { -0.6, -1, 0 } } },
-	{ u = 0.2, R = { -6, 6, 40 }, W = { 8, 10, -14 }, N = { 4, 6, -20 }, y = -0.1, rf = { h = { -10, 0, 34 }, k = -5, a = { -34 } }, lf = { h = { 82, 0, -6 }, k = -104, a = { -14 } }, r = WIDE_R, l = WIDE_L },
-	{ u = 0.5, R = { -10, 4, 24 }, W = { 8, 6, -10 }, N = { 4, 4, -12 }, y = -0.1, rf = { h = { -26, 0, 20 }, k = -34, a = { -34 } }, lf = { h = { 74, 0, -8 }, k = -92, a = { -16 } }, r = WIDE_R, l = WIDE_L },
-	{ u = 1, R = { -8, 0, 6 }, W = { -4, 0, -2 }, N = { 6, 0, -2 }, y = 0, rf = { h = { 24, 0, 5 }, k = -58, a = { -10 } }, lf = { h = { 30, 0, -5 }, k = -46, a = { -10 } },
-		r = { 1.6, -0.1, -0.35, dir = { 0.6, 0.1, -0.6 }, fing = { 0.7, -0.6, -0.4 } }, l = { -1.6, -0.1, -0.35, dir = { -0.6, 0.1, -0.6 }, fing = { -0.7, -0.6, -0.4 } } },
+P.kick = { frames = 26, full = true, floor = false, travel = function(u) return { -9.5 * u, 11 * u, -11.7 * u } end, keys = {
+	{ u = 0, R = { -18, -8, 30 }, W = { -14, 4, -10 }, N = { 12, 10, -12 }, y = 0.3, rf = { at = { 1.12, -1.75, 0.25 }, sole = { -0.85, 0.55, 0 } }, lf = { h = { 62, 0, -4 }, k = -110, a = { -10 } },
+		r = { 1.2, -0.6, 0.6, dir = { 0.45, 0.05, 1 }, fing = { 0.2, -1, 0.5 } }, l = { -1.3, -0.6, 0.5, dir = { -0.45, 0.05, 1 }, fing = { -0.4, -1, 0.5 } } },
+	-- the whole body one long line away from the stone, the free knee thrown up ahead of it
+	{ u = 0.17, R = { -14, 12, 50 }, W = { 10, 14, -16 }, N = { 6, 12, -28 }, y = -0.15, rf = { h = { -16, 0, 40 }, k = -4, a = { -42 } }, lf = { h = { 98, 0, -10 }, k = -112, a = { -14 } },
+		r = { 1.75, 0.5, 0.45, sp = "W", dir = { 0.45, 0.05, 1 }, fing = { 1, 0.1, 0.4 } }, l = { -1.35, 1.5, -0.7, sp = "W", dir = { -0.45, 0.05, 1 }, fing = { -0.6, 1, -0.4 } } },
+	-- it floats: chest open, arms wide, the pushing leg trailing
+	{ u = 0.44, R = { -12, 16, 28 }, W = { 14, 8, -12 }, N = { 2, 8, -16 }, y = -0.15, rf = { h = { -38, 0, 22 }, k = -44, a = { -42 } }, lf = { h = { 84, 0, -12 }, k = -74, a = { -22 } },
+		r = { 1.85, 0.6, 0.2, sp = "W", dir = { 0.45, 0.05, 1 }, fing = { 1, 0.2, 0.2 } }, l = { -1.85, 0.8, -0.2, sp = "W", dir = { -0.45, 0.05, 1 }, fing = { -1, 0.35, 0 } } },
+	{ u = 0.74, R = { -10, 8, 12 }, W = { -8, 2, -5 }, N = { 8, 4, -6 }, y = -0.05, rf = { h = { 34, 0, 10 }, k = -88, a = { -26 } }, lf = { h = { 78, 0, -7 }, k = -78, a = { -14 } },
+		r = { 1.75, 0.2, -0.2, dir = { 0.45, 0.05, 1 }, fing = { 1, -0.3, -0.2 } }, l = { -1.75, 0.3, -0.35, dir = { -0.45, 0.05, 1 }, fing = { -1, -0.2, -0.3 } } },
+	{ u = 1, R = { -8, 0, 3 }, W = { -6, 0, -1 }, N = { 8, 0, -1 }, y = 0, rf = { h = { 14, 0, 5 }, k = -70, a = { -20 } }, lf = { h = { 46, 0, -5 }, k = -34, a = { -4 } },
+		r = { 1.6, -0.1, -0.35, dir = { 0.45, 0.05, 1 }, fing = { 0.7, -0.6, -0.4 } }, l = { -1.6, -0.1, -0.35, dir = { -0.45, 0.05, 1 }, fing = { -0.7, -0.6, -0.4 } } },
 } }
 -- off a wall behind you, both feet
 P.kickback = { frames = 18, full = true, floor = false, travel = function(u) return { 0, 8 * u, -9 * u } end, keys = {

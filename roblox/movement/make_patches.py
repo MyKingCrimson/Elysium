@@ -4,6 +4,7 @@ import difflib, json, pathlib, sys
 here = pathlib.Path(__file__).resolve().parent; root = here.parent; live = pathlib.Path(sys.argv[1])
 FILES = {
     "ReplicatedStorage.Locomotion": "src/shared/Locomotion.lua",
+    "ReplicatedStorage.MoveBank": "src/shared/MoveBank.lua",
     "ReplicatedStorage.AnimConfig": "combat/AnimConfig.lua",
     "ReplicatedStorage.Parkour": "parkour/Parkour.lua",
     "StarterPlayer.StarterPlayerScripts.ParkourClient": "parkour/ParkourClient.client.lua",

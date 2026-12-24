@@ -249,14 +249,15 @@ C.Loco = {
 	-- into it), sway in studs over the standing foot, roll and twist in degrees.
 	Gaits = {
 		walk = { speed = 8, cadence = 1.95, duty = 0.56, lift = 0.24, toe = 36, strike = 16, sink = 0.13, bob = 0.06, sway = 0.12, roll = 4, twist = 8, lean = 3, arm = 26, elbow = 16 },
-		jog = { speed = 14, cadence = 2.3, duty = 0.37, lift = 0.62, toe = 48, strike = 5, sink = 0.14, bob = -0.1, sway = 0.07, roll = 4, twist = 10, lean = 7, arm = 38, elbow = 66 },
-		run = { speed = 19, cadence = 2.5, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 10, arm = 50, elbow = 82 },
-		sprint = { speed = 26, cadence = 2.8, duty = 0.24, lift = 1.12, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 15, arm = 62, elbow = 92 },
+		jog = { speed = 14, cadence = 2.3, duty = 0.37, lift = 0.62, toe = 48, strike = 5, sink = 0.14, bob = -0.1, sway = 0.07, roll = 4, twist = 10, lean = 7, arm = 36, elbow = 60 },
+		run = { speed = 19, cadence = 2.5, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 10, arm = 46, elbow = 70 },
+		sprint = { speed = 26, cadence = 2.8, duty = 0.24, lift = 1.12, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 15, arm = 56, elbow = 76 },
 	},
 	MaxContact = 2.35, -- studs a planted foot may pass under the body: the legs reach no further
 	FootFront = 0.45, -- share of that in front of the hips at landing
 	Backpedal = { stride = 0.72, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
 	Strafe = { stride = 0.5, open = 38 }, -- sideways steps: shorter, with the hips opened this far toward the way you go
+	ArmBack = 22, -- degrees a run holds the elbows behind the ribs: the hands stay under the chest
 	ArmLag = 0.4, -- radians the arms trail the legs, the forearms twice that
 	Idle = { feet = { R = { 0.52, 0.08 }, L = { -0.5, -0.14 } }, sink = 0.05, sway = 0.15, every = { 7, 13 } }, -- every = seconds between small idle gestures
 	Ready = { bounce = 0.05, rate = 1.05 }, -- in guard: a light bounce on the knees
@@ -270,18 +271,20 @@ C.Loco = {
 		Slack = 0.85, -- studs a standing foot may fall behind the stride before it slips along
 		StepTime = 0.2, StepLift = 0.1, StepLiftFar = 0.16, -- a step on the spot: seconds, height, extra height of a wide one
 		Off = 0.42, OffTurn = 0.7, OffBoth = 1.15, -- studs or radians off its place that make a foot step; from OffBoth on it does not wait for the other
+		StepTurn = 1.5, -- radians one step on the spot turns at most: a half turn is two small steps
 		Tidy = 0.12, TidyTurn = 0.2, TidyAfter = 0.22, -- smaller gaps are closed after this many seconds
-		GroundUp = 0.75, GroundDown = 0.6, PitchMost = 32, -- how far feet follow steps (body studs) and slopes (degrees)
+		GroundUp = 1.05, GroundDown = 0.6, PitchMost = 32, -- how far feet follow steps (body studs) and slopes (degrees)
 		Turn = 30, -- degrees a planted foot may point away from the hips
 	},
 	-- Where the weight goes. Springs: rate (radians/s), damp (1 = no overshoot), kick per stud/s of change
 	Weight = {
-		LeanRate = 10, LeanDamp = 0.5, LeanKick = 8.5, LeanMost = 15, LeanSide = 13, -- degrees toward the push
+		LeanRate = 13, LeanDamp = 0.55, LeanKick = 17, LeanMost = 21, LeanSide = 19, -- degrees toward the push
+		Brace = 0.36, -- studs the hips drop into a hard push: a sharp turn, a stop, a start
 		ShiftRate = 12, ShiftDamp = 0.55, ShiftKick = 0.24, ShiftMost = 0.32, -- studs the hips trail
-		DipRate = 14, DipDamp = 0.55, DipKick = 0.24, DipMoving = 0.3, DipMost = 100, DipDeep = 0.95, -- knees under a landing
+		DipRate = 12.5, DipDamp = 0.6, DipKick = 0.38, DipMoving = 0.2, DipMost = 100, DipDeep = 1.15, -- knees under a landing
 		HipRate = 17, ChestRate = 25, AimRate = 45, TurnDamp = 0.8, HipMost = 1.75, TwistMost = 0.8, -- turning: head, chest, then hips
 		JoltMost = 14, AirGrip = 0.12, -- a bigger change of speed in one frame is no push of the legs
-		StairRate = 11, StairMost = 0.55,
+		StairRate = 12, StairMost = 0.9,
 	},
 	Skid = { speed = 17, brake = 90 }, -- slowing this hard from this pace scrapes the ground
 	Breath = { after = 3, calm = 7 }, -- seconds of sprinting until it is heard in the chest, seconds to calm down

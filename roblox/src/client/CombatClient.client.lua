@@ -667,7 +667,7 @@ RunService.PreSimulation:Connect(function(dt)
 		r.riding = riding
 
 		-- carry: travelling out of guard, the weapon is carried, not presented
-		local carryTarget = wantCarry and (relaxed and weights.move or weights.run) or 0
+		local carryTarget = wantCarry and (relaxed and weights.travel or weights.run) or 0
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 

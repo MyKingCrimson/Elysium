@@ -72,8 +72,8 @@ S.spot = function() b.stance = "Idle" run(20) local a = 0
 	for _, turn in ipairs({ 40, -90, 170 }) do local from = a a += math.rad(turn) run(10, function(u) b.head = from + (a - from) * u end) run(45) end
 	local ahead = CFrame.Angles(0, a, 0).LookVector for _, d in ipairs({ { 16, 9 }, { 25, 20 }, { 6, 30 } }) do go(d[1], ahead, d[2]) go(0, nil, 45) end end
 -- ground that is not flat: a ramp up, a landing, stairs down, stairs up, a ramp down (along -Z), props to match
-local function hills(b)
-	local list = { { "ramp", 10, 6, 0, 3.4 }, { "flat", 6 }, { "stairs", 8, 1.2, 3.4, 0 }, { "flat", 6 }, { "stairs", 8, 1.2, 0, 3.4 }, { "flat", 6 }, { "ramp", 10, 6, 3.4, 0 } }
+local function hills(b, own)
+	local list = own or { { "ramp", 10, 6, 0, 3.4 }, { "flat", 6 }, { "stairs", 8, 1.2, 3.4, 0 }, { "flat", 6 }, { "stairs", 8, 1.2, 0, 3.4 }, { "flat", 6 }, { "ramp", 10, 6, 3.4, 0 } }
 	local z, h, segs = 8, 0, {}
 	for _, e in ipairs(list) do
 		local to = e[1] == "flat" and h or e[5]
@@ -98,6 +98,8 @@ local function hills(b)
 	end
 end
 S.hills = function() b.stance = "Idle" hills(b) go(8, nil, 40) go(tonumber(ARGS[3] or "16"), nil, ARGS[3] and math.floor(4200 / tonumber(ARGS[3])) or 262) go(0, nil, 30) end
+-- the map's worst: city stairs (steps 1.5 high, 3.1 deep) and an elven path of 44 degrees
+S.steep = function() b.stance = "Idle" hills(b, { { "stairs", 24.8, 1.5, 0, 12 }, { "flat", 8 }, { "stairs", 24.8, 1.5, 12, 0 }, { "flat", 8 }, { "ramp", 12, 1, 0, 11.6 }, { "flat", 8 }, { "ramp", 12, 1, 11.6, 0 } }) go(8, nil, 40) go(16, nil, 400) go(0, nil, 30) end
 S.hillstand = function() b.stance = "Idle" hills(b) b.pos = Vector3.new(0, 4.7, -13) run(60) b.pos = Vector3.new(0, 5, -28.5) run(60) end
 S.hop = function() b.stance = "Idle" run(20) for _, v in ipairs({ 50, 50 }) do b.vy = v b.grounded = false
 	run(75, function() if b.grounded then return end b.vy -= 196 * DT if b.pos.Y <= 3 and b.vy < 0 then b.pos = Vector3.new(b.pos.X, 3, b.pos.Z) b.vy = 0 b.grounded = true end end) end end
@@ -181,7 +183,7 @@ local function wallRun(side)
 	mark("Wall run")
 	local vy = air(0, 5, -30, 62, side > 0 and "wallrunR" or "wallrunL", 13)
 	mark("Kick-off")
-	vy = air(-22 * side, 30, -27, 18, "kick", 120)
+	vy = air(-22 * side, 30, -27, 24, "kick", 120)
 	mark("Air dash")
 	air(-4 * side, 10, -38, 21, "airdash", 30)
 	mark("") air(-2 * side, -10, -30, 60, nil, 196, 3)
@@ -231,7 +233,7 @@ S.traverse = function()
 	vault("vaultstep", "Step-over", 1.6, 1.2, 26)
 	vault("vaultside", "Speed vault", 3, 1.6, 26)
 	vault("vault", "Two-hand vault", 4.4, 2.2, 24)
-	wallRun(1)
+	wallRun(-1)
 	mark("Slide") for i = 1, 60 do run(1, function() b.parkour = "slide" vel = Vector3.new(0, 0, -(30 - 11 * i / 60)) end) end
 	b.parkour = nil mark("") go(24, nil, 30, true)
 	local z = b.pos.Z - 10

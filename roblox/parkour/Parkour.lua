@@ -94,7 +94,7 @@ P.Config = {
 P.States = { wallrunL = true, wallrunR = true, climb = true, slide = true, vault = true, vaultstep = true, vaultside = true, airdash = true, kick = true, roll = true }
 
 -- how long the one-shot poses last (the others last as long as the move)
-P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime, kick = 0.3, roll = P.Config.Roll.Time }
+P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime, kick = 0.43, roll = P.Config.Roll.Time }
 
 -- The local player's own state, written by ParkourClient and read by CombatClient
 -- so their own body never waits for the server (same module instance on a client).
