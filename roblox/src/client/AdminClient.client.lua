@@ -561,6 +561,57 @@ local function build()
 	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)
 	-- [ElysiumLoot] a bag of random items on the ground, to test dropping and looting
 	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
+	-- [ElysiumShips] every hull in ShipConfig is listed here by itself
+	local okShips, shipConfig = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("ShipConfig", 20)) end)
+	if okShips and type(shipConfig) == "table" then
+		for i, id in ipairs(shipConfig.HullOrder) do
+			row(tl, "Ship: " .. shipConfig.Hulls[id].name, nil, "SAIL PUTS YOU ABOARD AT THE WHEEL; MINE AND FOE LIE IN THE DEEP WATER YOU FACE", {
+				{ text = "Sail", variant = "primary", width = 80, onClick = function() call("Ship", "sail", { id = id }) end },
+				{ text = "Mine", width = 80, onClick = function() call("Ship", "spawn", { id = id }) end },
+				{ text = "Foe", width = 80, onClick = function() call("Ship", "spawn", { id = id, foe = true }) end },
+			}, 40 + i)
+		end
+		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, BREAK HER MAST, OR MAKE HER WHOLE", {
+			{ text = "Hit", width = 80, onClick = function() call("Ship", "hit") end },
+			{ text = "Mast", width = 80, onClick = function() call("Ship", "mast") end },
+			{ text = "Mend", width = 80, onClick = function() call("Ship", "mend") end },
+			{ text = "Clear all", width = 100, onClick = function() call("Ship", "clear") end },
+		}, 49)
+	end
+	-- [ElysiumShips] the ship's company, a tab of its own: every hull, officer and part in CompanyData is listed by itself
+	local okCrew, company = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("CompanyData", 20)) end)
+	if okShips and okCrew and type(company) == "table" then
+		local ct = addTab("Ship", 10)
+		local cl = scroller(ct, { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		local function nextO() o += 1 return o end
+		local function tool(text, op, args, width, variant) return { text = text, width = width or 80, variant = variant, onClick = function() call("Company", op, args) end } end
+		row(cl, "Ship's book", nil, "OPEN IT WHEREVER YOU STAND; PUT YOUR SHIP TO SEA OFF THE NEAREST PIER", { { text = "Open", width = 80, onClick = function()
+			require(game:GetService("ReplicatedStorage").Ships.CompanyClient).open("ship")
+		end }, tool("To sea", "launch", nil, 80, "primary") }, nextO())
+		for _, id in ipairs(shipConfig.HullOrder) do
+			row(cl, "Own: " .. shipConfig.Hulls[id].name, nil, "YOURS, WHOLE, WITH A FULL CREW", { tool("Take", "ship", { id = id }, 80, "primary") }, nextO())
+		end
+		row(cl, "Crew and hold", nil, "FILL HANDS AND HOLD; EVERY UPGRADE ON OR OFF; FIVE MORE PAGES IN THE LOG", {
+			tool("Fill", "fill"), tool("Upgrade", "level"), tool("Log", "log"),
+		}, nextO())
+		row(cl, "Dread", nil, "HOW AFRAID THE CREW IS, 0 TO 100", { tool("-25", "dread", { by = -25 }, 64), tool("+25", "dread", { by = 25 }, 64) }, nextO())
+		for _, id in ipairs(company.OfficerOrder) do
+			local officer = company.Officers[id]
+			row(cl, "Officer: " .. officer.name, nil, string.upper(company.Posts[officer.post].name), {
+				tool("Sign on", "officer", { id = id }, 90, "primary"), tool("Chapter", "chapter", { id = id }, 90),
+			}, nextO())
+		end
+		local okPosts, muster = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("Muster", 20)) end)
+		for _, id in ipairs(okPosts and muster.Order or {}) do
+			row(cl, "Post: " .. muster.Posts[id].name, nil, "PUTS YOU THERE ON THE SHIP UNDER YOUR FEET, SIGNED ON; THEN PRESS E", { tool("Stand", "post", { id = id }, 80, "primary") }, nextO())
+		end
+		row(cl, "Crew of players", nil, "NO HIRED HANDS AT ALL; OVER THE SIDE; SHARE OUT A PRIZE AS IF TAKEN", {
+			tool("No hands", "nohands", nil, 100), tool("Overboard", "over", nil, 100), tool("Prize", "prize"),
+		}, nextO())
+		row(cl, "Reset my ships", C.Danger, "SHIPS, CREW, OFFICERS AND LOG OF THIS CHARACTER", { tool("Reset", "reset") }, nextO())
+	end
+	-- [ElysiumShips] end
 
 	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
 	if cat.lore then

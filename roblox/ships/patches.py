@@ -1,0 +1,50 @@
+"""Ships: new modules, saving, items, the F2 menu rows and the F1 key list. Build: python3 roblox/loot/build_install.py --set ships
+ReplicatedStorage.Sea (the sea thread's module) must be installed first."""
+import os, re
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, '..', 'src')
+NAME, OUT = "Ships", "install_ships.lua"
+
+def block(path, start, end):
+    """the piece between two marks, read from the repo's own source, so it is written once"""
+    s = open(os.path.join(SRC, path), encoding='utf-8').read()
+    a = s.index(start)
+    return s[a:s.index(end, a)]
+
+G = 'server/GameServer.server.lua'
+def line(path, mark):
+    """one marked line of the source, put behind the line that stands before it"""
+    l = open(os.path.join(SRC, path), encoding='utf-8').read().split("\n")
+    n = next(i for i, x in enumerate(l) if mark in x)
+    # the leviathans' line may stand in between: anchor on what the live game has
+    a = next(i for i in range(n - 1, -1, -1) if "[Elysium" not in l[i] or "[ElysiumLore]" in l[i])
+    return (l[a] + "\n", l[a] + "\n" + l[n] + "\n")
+
+ITEMS_ANCHOR = "\n-- What a new Ringbearer starts with."
+SERVER_END = "local lastCall = {}\nlocal function invoke("
+CLIENT_ANCHOR = """{ { text = "Spawn", onClick = function() call("LootBag") end } }, 33)\n"""
+CONTROLS_ANCHOR = """	{
+		name = "World","""
+LAYER_HEAD = "function L.apply(char, key, joint, cf)\n\tlocal s = states[char]\n\tif not s then return cf end\n"
+def INSTALLED(text):
+    """in the game a module waits for its neighbours: on a player's machine they arrive one by one"""
+    return re.sub(r'require\("\./(\w+)"\)', r'require(script.Parent:WaitForChild("\1")) :: any', text)
+
+PATCHES = [
+    ("ReplicatedStorage.CharacterLayers", [(LAYER_HEAD, LAYER_HEAD + block('shared/CharacterLayers.lua', "\t-- [ElysiumShips]", "\tlocal w = s.overW[key]"))]),
+    ("ServerScriptService.AdminServer", [(SERVER_END, block('server/AdminServer.server.lua', "-- [ElysiumShips]", SERVER_END) + SERVER_END)]),
+    ("StarterPlayer.StarterPlayerScripts.AdminClient", [(CLIENT_ANCHOR, CLIENT_ANCHOR + block('client/AdminClient.client.lua', "	-- [ElysiumShips]", "\n	-- [ElysiumLore] Lore"))]),
+    ("ReplicatedStorage.ItemData", [(ITEMS_ANCHOR, block('shared/ItemData.lua', "\n-- [ElysiumShips]", ITEMS_ANCHOR) + ITEMS_ANCHOR)]),
+    ("ServerScriptService.GameServer", [line(G, "ship = c.ship,"), line(G, "ship = type(c.ship)"), line(G, 'WaitForChild("CompanyService")')]),
+    ("ReplicatedStorage.ControlsData", [(CONTROLS_ANCHOR, block('shared/ControlsData.lua', "	{ -- [ElysiumShips]", CONTROLS_ANCHOR) + CONTROLS_ANCHOR)]),
+]
+SHARED = ["ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "SailorData", "SailorPose", "ShipCrew", "ShipHands", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient"]
+NEW = [("ReplicatedStorage.Ships", "ModuleScript", "roblox/ships/Ships.lua")]
+NEW += [("ReplicatedStorage.Ships." + n, "ModuleScript", "roblox/ships/%s.lua" % n) for n in SHARED]
+NEW += [
+    ("ServerScriptService.ShipService", "ModuleScript", "roblox/ships/ShipService.lua"),
+    ("ServerScriptService.MusterService", "ModuleScript", "roblox/ships/MusterService.lua"),
+    ("ServerScriptService.CompanyService", "ModuleScript", "roblox/ships/CompanyService.lua"),
+    ("ServerScriptService.ShipServer", "Script", "roblox/ships/ShipServer.server.lua"),
+    ("StarterPlayer.StarterPlayerScripts.ShipBoot", "LocalScript", "roblox/ships/ShipBoot.client.lua"),
+]

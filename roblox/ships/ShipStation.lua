@@ -1,0 +1,599 @@
+--!strict
+-- Purpose: a player's side of a post that is not the wheel: the prompt beside it, the keys, the view along the bows, the work the post asks for, marks on the sea.
+-- Dependencies: ShipClient (through .init), ReplicatedStorage.Ships (Muster, ShipConfig, ShipCrew, ShipGunnery, ShipSim, ShipView), Sea, ElysiumUI.
+-- Public: ShipStation.init(client), .start(), .frame(now, dt, ship?, helm), .post() -> id?, .muster() -> the roll?, .on (events from MusterService and ShipService), .leave().
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+
+local Ships = script.Parent :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
+local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipView = require(Ships:WaitForChild("ShipView")) :: any
+local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+
+local player = Players.LocalPlayer
+local K, C = Enum.KeyCode, UI.Color
+local PASS, SINK = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
+
+local CFG = {
+	Priority = 2900, -- over walking and fighting, under the wheel
+	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second: the same as at the wheel
+	Level = 0.17, -- level sight is a shot at middle range, as at the wheel
+	Behind = 8.5, Above = 8.5, -- where a gunner's eye is, from the post: straight behind, over the head
+	Turn = math.rad(58), -- how far a gunner may look to each side of the bows
+	Knock = 0.75, -- seconds between two blows of the hammer
+	Marks = 8,
+	Settle = 0.6, -- seconds without a step after which I am back at the work
+}
+
+-- What the keys do at each post: { main, second }. Words of the plate; nil: that key does nothing there.
+local WORK: { [string]: { main: string, second: string?, quiet: string } } = {
+	sails = { main = "Haul", quiet = "The sails stand well" },
+	port = { main = "Loose", second = "Oil bolts", quiet = "Ready" },
+	starboard = { main = "Loose", second = "Oil bolts", quiet = "Ready" },
+	fore = { main = "Throw", second = "Cut the line", quiet = "Ready" },
+	oil = { main = "Drop a cask", quiet = "Ready" },
+	mend = { main = "Strike", quiet = "Hammer, nails and planks lie here" },
+	watch = { main = "Call it out", quiet = "Look at a thing on the water and call it out" },
+}
+
+local ShipStation = {}
+local client: any
+local post: string? = nil
+local roll: any = nil -- the server's last word on the crew of the ship under my feet
+local near: any = nil -- the post I could take
+local look = { yaw = 0, pitch = -0.1 }
+local haulUntil, orderUntil, knockAt = 0, 0, 0
+local order = ""
+local plate: any
+local steppedAt, overside = -10, false
+local settle: (ship: any) -> ()
+local cameraWas: Enum.CameraType? = nil
+local points = table.create(64, Vector3.zero)
+local marks: { any } = {} -- { gui, label, key, x, z, till, ship?, userId? }
+
+local function me(): number
+	return player.UserId
+end
+
+local function battery(ship: any): string?
+	for _, b in post and Muster.Posts[post].batteries or {} do
+		if ShipConfig.hull(ship.hull).batteries[b] then
+			return b
+		end
+	end
+	return nil
+end
+
+---------------------------------------------------------------------- the plate over the action bar
+
+local function buildPlate()
+	local screen, gui = UI.screen("ShipPost", 6)
+	local box = UI.panel({ Name = "Post", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(340, 84), Parent = screen }, { plate = true })
+	UI.padding(box, 10, 14)
+	local title = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 18), Parent = box })
+	local line = UI.text("Small", "", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 20), Parent = box })
+	local keys = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 44), Parent = box })
+	UI.list(keys, 6, Enum.FillDirection.Horizontal, nil, Enum.VerticalAlignment.Center)
+	plate = { gui = gui, box = box, title = title, line = line, keys = keys, shown = "", hints = "" }
+	gui.Enabled = false
+end
+
+local PAD = { E = "X", LMB = "RT", R = "RB", X = "B" }
+local function hints(list: { { string } })
+	local gamepad = UI.isGamepad()
+	local key = (gamepad and "pad" or "kb")
+	for _, h in list do
+		key ..= h[1] .. h[2]
+	end
+	if key == plate.hints then
+		return
+	end
+	plate.hints = key
+	for _, child in plate.keys:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for i, h in list do
+		if not UI.isTouch() then -- on a phone the buttons carry their names themselves
+			UI.keycap(gamepad and PAD[h[1]] or h[1], { LayoutOrder = i * 2, Parent = plate.keys })
+		end
+		UI.text("HudLabel", h[2], { LayoutOrder = i * 2 + 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Parent = plate.keys })
+	end
+end
+
+-- texts change when what they say changes, not every frame
+local function show(title: string?, line: string, keys: { { string } }, warn: boolean?)
+	plate.gui.Enabled = title ~= nil
+	if not title then
+		return
+	end
+	local key = title .. line .. tostring(warn)
+	if key ~= plate.shown then
+		plate.shown = key
+		plate.title.Text, plate.line.Text = title, line
+		plate.line.TextColor3 = warn and C.Ink or C.InkSoft
+	end
+	hints(keys)
+end
+
+local function nameOf(userId: number): string
+	for _, s in roll and roll.roll or {} do
+		if s.id == userId then
+			return s.name
+		end
+	end
+	return "Somebody"
+end
+
+local function rankOf(): string?
+	for _, s in roll and roll.roll or {} do
+		if s.id == me() then
+			return s.rank
+		end
+	end
+	return nil
+end
+ShipStation.rank = rankOf
+
+---------------------------------------------------------------------- the work
+
+local function fire(weapon: string?)
+	local ship = client.ship()
+	local b = ship and battery(ship)
+	if b then
+		local yaw, pitch = ShipGunnery.aim(ship.hull, b, look.yaw, look.pitch + CFG.Level)
+		client.send("fire", b, yaw, pitch, weapon)
+	end
+end
+
+local function main()
+	local now = os.clock()
+	if post == "sails" then
+		if haulUntil > 0 then
+			client.send("haul")
+		end
+	elseif post == "mend" then
+		if now >= knockAt then
+			knockAt = now + CFG.Knock
+			client.send("stroke")
+		end
+	elseif post == "watch" then
+		local lens = workspace.CurrentCamera
+		if lens then
+			local v = lens.CFrame.LookVector
+			client.send("sight", math.atan2(-v.X, -v.Z))
+		end
+	else
+		fire(nil)
+	end
+end
+
+local function action(name: string, state: Enum.UserInputState, _input: InputObject?): Enum.ContextActionResult
+	if not post then
+		return PASS
+	elseif client.reading() then
+		return PASS
+	elseif state == Enum.UserInputState.Begin then
+		if name == "PostMain" then
+			main()
+		elseif name == "PostSecond" then
+			if post == "fore" then
+				client.send("cut")
+			elseif post == "port" or post == "starboard" then
+				fire("OilBolt")
+			end
+		elseif name == "PostLeave" then
+			client.send("unpost")
+		elseif name == "PostBook" then
+			client.book()
+		end
+	end
+	return SINK
+end
+
+local ACTIONS: { { any } } = {
+	{ "PostMain", "Work", Enum.UserInputType.MouseButton1, K.ButtonR2 }, { "PostSecond", "Second", K.R, K.ButtonR1 },
+	{ "PostLeave", "Leave", K.X, K.ButtonB }, { "PostBook", "Crew", K.C, K.ButtonY },
+}
+
+local function letGo()
+	if not post then
+		return
+	end
+	post, haulUntil, orderUntil = nil, 0, 0
+	client.hold(nil)
+	for _, a in ACTIONS do
+		ContextActionService:UnbindAction(a[1])
+	end
+	ShipView.hideAim()
+	local lens = workspace.CurrentCamera
+	if lens and cameraWas then
+		lens.CameraType, cameraWas = cameraWas, nil
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+end
+
+local function take(id: string, ship: any)
+	letGo()
+	post, steppedAt = id, -10
+	local work = WORK[id]
+	for _, a in ACTIONS do
+		if a[1] ~= "PostSecond" or work.second then
+			local touch = UI.isTouch()
+			ContextActionService:BindActionAtPriority(a[1], action, touch, CFG.Priority, table.unpack(a, 3))
+			if touch then
+				ContextActionService:SetTitle(a[1], a[1] == "PostMain" and work.main or a[1] == "PostSecond" and work.second or a[2])
+			end
+		end
+	end
+	local b = battery(ship)
+	if b then
+		look.yaw, look.pitch = ShipGunnery.Facing[b], -0.1
+		local lens = workspace.CurrentCamera
+		cameraWas = lens and lens.CameraType or Enum.CameraType.Custom
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	end
+end
+
+function ShipStation.leave()
+	if post then
+		client.send("unpost")
+	end
+	letGo()
+end
+
+function ShipStation.post(): string?
+	return post
+end
+
+function ShipStation.muster(): any
+	return roll
+end
+
+-- E beside a post. Whoever is not on the roll asks to be.
+local function use(input: InputObject, taken: boolean)
+	if taken or post or not near or input.KeyCode ~= K.E and input.KeyCode ~= K.ButtonX then
+		return
+	end
+	if roll and not rankOf() then
+		client.send("sign")
+	elseif near.id == "helm" then
+		client.takeHelm()
+	elseif not near.holder then
+		client.send("post", near.id)
+	end
+end
+
+---------------------------------------------------------------------- marks on the sea
+
+local function mark(key: string, text: string, x: number, z: number, seconds: number, shipId: number?, userId: number?)
+	local m = nil
+	for _, other in marks do
+		if other.key == key then
+			m = other
+		end
+	end
+	if not m then
+		if #marks >= CFG.Marks then
+			m = table.remove(marks, 1) -- the oldest makes room
+		else
+			local anchor = Instance.new("Attachment")
+			local gui = Instance.new("BillboardGui")
+			gui.Name, gui.Size, gui.AlwaysOnTop, gui.LightInfluence = "ShipMark", UDim2.fromOffset(260, 40), true, 0
+			gui.Adornee, gui.ResetOnSpawn = anchor, false
+			local label = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = gui })
+			local far = UI.text("HudLabel", "", {
+				Size = UDim2.fromOffset(74, 16), Position = UDim2.new(0.5, -37, 0, 20), TextXAlignment = Enum.TextXAlignment.Center,
+				BackgroundColor3 = UI.Color.HudPlate, BackgroundTransparency = 0.35, Parent = gui, -- readable on bright foam
+			})
+			UI.halo(label)
+			anchor.Parent = workspace.Terrain
+			gui.Parent = player:WaitForChild("PlayerGui")
+			m = { anchor = anchor, gui = gui, label = label, far = far }
+		end
+		table.insert(marks, m)
+	end
+	m.key, m.x, m.z, m.ship, m.userId = key, x, z, shipId, userId
+	m.till = workspace:GetServerTimeNow() + seconds
+	m.label.Text, m.gui.Enabled, m.told = text, true, nil
+end
+
+local function drop(m: any)
+	m.gui:Destroy()
+	m.anchor:Destroy()
+end
+
+local function drawMarks(now: number)
+	local lens = workspace.CurrentCamera
+	for i = #marks, 1, -1 do
+		local m = marks[i]
+		local ship = m.ship and client.byId(m.ship)
+		local other = m.userId and Players:GetPlayerByUserId(m.userId)
+		local root = other and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if now > m.till or m.userId and not root then
+			drop(m)
+			table.remove(marks, i)
+		else
+			if ship then
+				m.x, m.z = ship.predict.pose.x, ship.predict.pose.z
+			elseif root then
+				m.x, m.z = root.Position.X, root.Position.Z
+			end
+			-- over somebody in the water it follows the body, also when they dive
+			local at = root and root.Position + Vector3.new(0, 5, 0) or Vector3.new(m.x, Sea.height(m.x, m.z, now) + 34, m.z)
+			m.anchor.WorldPosition = at
+			local far = lens and math.round((at - lens.CFrame.Position).Magnitude / 10) * 10 or 0
+			if far ~= m.told then
+				m.told = far
+				m.far.Text = far .. " studs"
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------- what the server says
+
+local on: { [string]: (...any) -> () } = {}
+ShipStation.on = on
+
+function on.muster(now: any)
+	roll = now
+	local ship = client.ship()
+	if ship and now then
+		ship.crew:held(now.at) -- also for somebody who came aboard after the posts were dealt out
+	end
+	local mine: string? = nil
+	for id, userId in now and now.at or {} do
+		if userId == me() and id ~= "helm" then
+			mine = id
+		end
+	end
+	if mine ~= post then
+		if mine and ship then
+			take(mine, ship)
+		else
+			letGo()
+		end
+	end
+	if client.changed then
+		client.changed()
+	end
+end
+
+function on.posts(shipId: number, at: { [string]: number })
+	local ship = client.byId(shipId)
+	if ship then
+		ship.crew:held(at)
+	end
+end
+
+function on.word(title: string, text: string, warn: boolean)
+	UI.toast("ShipWord", title, text, warn and "warn" or nil, 5)
+end
+
+function on.order(kind: string, what: any)
+	local now = workspace:GetServerTimeNow()
+	if kind == "haul" then
+		haulUntil = now + what
+	elseif kind == "hauled" then
+		haulUntil = 0
+		if what == "late" then
+			order, orderUntil = "The hands hauled for you", now + 3
+		end
+	elseif kind == "loose" then
+		order, orderUntil = "The captain calls for a volley", now + 3
+	elseif kind == "sail" then
+		order, orderUntil = "The captain calls: " .. string.lower(what), now + 4
+	elseif kind == "mend" then
+		order, orderUntil = "The captain wants her mended", now + 6
+	elseif kind == "post" then
+		UI.toast("ShipOrder", "The captain sends you", Muster.Posts[what].name .. ". " .. Muster.Posts[what].does, nil, 6)
+	end
+end
+
+function on.sighted(key: string, name: string, x: number, z: number, where: string, by: string?, warn: boolean, shipId: number?)
+	mark(key, name, x, z, Muster.Rules.MarkLives, shipId, nil)
+	UI.toast("ShipSight", name .. ", " .. where, (by or "The lookout") .. " calls it out.", warn and "warn" or nil, 5)
+end
+
+-- dive: they went on purpose (the attribute SeaDive of the diving code)
+function on.overboard(userId: number, name: string, where: string, dive: boolean?)
+	mark("p" .. userId, name, 0, 0, 180, nil, userId)
+	if dive then
+		UI.toast("ShipOver", name .. " goes down", "The mark shows where. Lie still for them.", nil, 5)
+		return
+	end
+	UI.toast("ShipOver", name .. " is overboard", "They are " .. where .. ". Take the way off her and let them climb.", "warn", 7)
+end
+
+function on.share(items: { [string]: number })
+	local out = {}
+	for id, n in items do
+		table.insert(out, n .. " " .. (Items[id] and Items[id].name or id))
+	end
+	table.sort(out)
+	UI.toast("ShipShare", "Your share", table.concat(out, ", "), nil, 7)
+end
+
+function on.signing(userId: number, name: string)
+	if client.signing then
+		client.signing(userId, name)
+	end
+end
+
+---------------------------------------------------------------------- one frame
+
+local function aimCamera(ship: any, dt: number)
+	local lens = workspace.CurrentCamera
+	local b = battery(ship)
+	if not lens or not b then
+		return
+	end
+	local busy = client.reading()
+	UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	if not busy then
+		local d = client.lookDelta()
+		local lx, ly = 0, 0
+		for _, pad in UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1) do
+			if pad.KeyCode == K.Thumbstick2 and pad.Position.Magnitude > 0.15 then
+				lx, ly = pad.Position.X, pad.Position.Y
+			end
+		end
+		look.yaw -= d.X * CFG.Mouse + lx * CFG.Pad * dt
+		look.pitch = math.clamp(look.pitch - d.Y * CFG.Mouse + ly * CFG.Pad * 0.6 * dt, -0.6, 0.35)
+	end
+	local face = ShipGunnery.Facing[b]
+	look.yaw = math.clamp(look.yaw, face - CFG.Turn, face + CFG.Turn)
+	local place, pose = Muster.post(ship.hull, post), ship.predict.pose
+	-- the eye goes with the deck, the sight stays level: the ship rolls under the gunner
+	local sin, cos = math.sin(look.yaw), math.cos(look.yaw)
+	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind, place.y + CFG.Above, place.z + cos * CFG.Behind)
+	lens.CameraType = Enum.CameraType.Scriptable
+	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, pose.yaw + look.yaw, 0) * CFrame.Angles(look.pitch, 0, pose.roll * 0.15)
+	local w = ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)
+	if w.kind == "drop" then
+		return
+	end
+	local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, look.pitch + CFG.Level, Sea.height, points, Vector3.new)
+	ShipView.aim(points, n, workspace:GetServerTimeNow() >= client.readyAt(b))
+end
+
+local function plateOf(ship: any, now: number)
+	local work = WORK[post :: string]
+	local line, warn = work.quiet, false
+	local b = battery(ship)
+	if post == "sails" and haulUntil > 0 then
+		line, warn = "The wind shifts. Haul", true
+	elseif post == "mend" and ship.health >= ship.maxHealth * 0.7 then
+		line = "Sound enough. The rest needs a yard"
+	elseif b then
+		local left = client.readyAt(b) - now
+		if left > 0 then
+			line = ("Loading %d"):format(math.ceil(left))
+		end
+	end
+	if now < orderUntil then
+		line, warn = order, true
+	end
+	local keys = { { "LMB", work.main } }
+	if work.second then
+		table.insert(keys, { "R", work.second })
+	end
+	table.insert(keys, { "X", "Leave" })
+	show(Muster.Posts[post :: string].name, line, keys, warn)
+end
+
+local function promptOf(ship: any)
+	near = nil
+	local char = player.Character
+	local r = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not r then
+		return show(nil, "", {})
+	end
+	local x, _, z = ShipSim.toShip(ship.predict.pose, r.Position.X, r.Position.Y, r.Position.Z)
+	local place = Muster.nearest(ship.hull, x, z, Muster.Rules.Reach)
+	if not place then
+		return show(nil, "", {})
+	end
+	local def, holder = Muster.Posts[place.id], roll and roll.at[place.id]
+	near = { id = place.id, holder = holder } :: any
+	if not roll then
+		near.id = "helm" -- a ship without a roll has only her wheel
+		if place.id ~= "helm" then
+			near = nil
+			return show(nil, "", {})
+		end
+		return show(def.name, "", { { "E", "Take it" } })
+	elseif not rankOf() then
+		return show(def.name, "You are not one of this crew.", { { "E", "Ask to sign on" } })
+	elseif holder and not (place.id == "helm" and roll.captain == me()) then
+		return show(def.name, nameOf(holder) .. " stands here.", {})
+	elseif def.mate and rankOf() == "hand" then
+		near = nil
+		return show(def.name, "For the captain and the mate.", {})
+	end
+	return show(def.name, def.does, { { "E", holder and "Take it back" or "Take the post" } })
+end
+
+-- To work is to stand at the post: whoever takes one walks the last steps by themselves, and any step of their own lets them go again.
+-- A gunner sees along the bow and has no steps to take.
+function settle(ship: any)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local r = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local place = Muster.post(ship.hull, post :: string)
+	if not r or not place then
+		return
+	end
+	if not battery(ship) and hum and hum.MoveDirection.Magnitude > 0.2 then
+		client.hold(nil)
+		steppedAt = workspace:GetServerTimeNow()
+	elseif workspace:GetServerTimeNow() - steppedAt > CFG.Settle then
+		local x, _, z = ShipSim.toShip(ship.predict.pose, r.Position.X, r.Position.Y, r.Position.Z)
+		if (x - place.x) ^ 2 + (z - place.z) ^ 2 < Muster.Rules.Reach ^ 2 then
+			client.hold(place.x, place.y, place.z, place.yaw)
+		end
+	end
+end
+
+-- ship: the one under my feet, or nil. helm: I am at the wheel, which has its own plate.
+function ShipStation.frame(now: number, dt: number, ship: any, helm: boolean)
+	drawMarks(now)
+	if ship and post == "mend" then
+		local stage = client.stage(ship)
+		if stage then -- over the side, beside the hired hand
+			client.hold(stage.x, stage.y, stage.z + ShipCrew.Apart, stage.side * math.pi / 2, true)
+			overside = true
+		else
+			if overside then
+				client.hold(nil)
+			end
+			overside = false
+			settle(ship)
+		end
+	elseif ship and post then
+		settle(ship)
+	end
+	if not ship then
+		if post then
+			letGo()
+		end
+		near = nil
+		show(nil, "", {})
+	elseif helm or client.reading() then
+		near = nil
+		show(nil, "", {})
+		if post then
+			aimCamera(ship, dt)
+		end
+	elseif post then
+		if haulUntil > 0 and now > haulUntil + 12 then
+			haulUntil = 0
+		end
+		plateOf(ship, now)
+		aimCamera(ship, dt)
+	else
+		promptOf(ship)
+	end
+end
+
+function ShipStation.init(api: any)
+	client = api
+end
+
+function ShipStation.start()
+	buildPlate()
+	UserInputService.InputBegan:Connect(use)
+end
+
+return ShipStation

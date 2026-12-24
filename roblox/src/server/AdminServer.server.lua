@@ -705,6 +705,21 @@ handlers.LootBag = function(player)
 	return { ok = id ~= nil, msg = id and "A loot bag lies ahead of you." or "Could not make a bag." }
 end
 
+-- [ElysiumShips] ships from ShipConfig: spawn yours or a foe, wound her, mend her, clear the sea
+handlers.Ship = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("ShipAdmin")
+	if not hook then return { ok = false, msg = "Ships are not installed." } end
+	if type(op) ~= "string" or op == "catalog" then return { ok = false, msg = "Unknown ship tool." } end
+	return hook:Invoke(op, player, args)
+end
+-- [ElysiumShips] the ship's company: own a hull, sign an officer on, fill the hold, set the dread
+handlers.Company = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("CompanyAdmin")
+	if not hook then return { ok = false, msg = "Ships' companies are not installed." } end
+	if type(op) ~= "string" or op == "catalog" then return { ok = false, msg = "Unknown crew tool." } end
+	return hook:Invoke(op, player, args)
+end
+
 local lastCall = {}
 local function invoke(player, action, a, b)
 	if not isAdmin(player) then return { ok = false, msg = "Admins only." } end

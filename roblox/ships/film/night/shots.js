@@ -1,0 +1,36 @@
+// node shots.js name... : pictures and films of the ship's company, drawn with the sea thread's tool (project files sea/viewer/viewer-painted.tar.gz, unpacked in ~/w).
+// Copy this folder's files and jaeger.glb, jaeger.json, jaeger-fits.glb into ~/w/film, serve it on 8123. N=<frames> writes 24 a second into f_<name>/.
+const fs=require('fs');const {execFileSync}=require('child_process');const {chromium}=require('playwright');const S=require('./voyage_scenes.js');
+const BAKE=(process.env.SHIPS||process.env.HOME+'/../home/user/Elysium/roblox/ships')+'/film/night/bake.py'; // moves the hands with the game's own SailorPose
+const W=+(process.env.W||1280),H=+(process.env.H||720),N=+(process.env.N||0);
+(async()=>{const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader','--ignore-gpu-blocklist']});
+const game=fs.readFileSync('game.js','utf8').replace("uniform vec2 gridC;uniform float ring;'","uniform vec2 gridC;uniform float ring;uniform vec4 lampP[2];uniform vec3 lampC;uniform float lampR;vec3 lampLight(vec3 p,vec3 n){vec3 s=vec3(0.);for(int i=0;i<2;i++){vec3 d=lampP[i].xyz-p;float D=length(d);float a=max(1.-D/lampR,0.);s+=lampC*lampP[i].w*a*max(dot(n,d/D)*.7+.3,0.);}return s;}'")
+ .replace('vec3 rel=vW-cameraPosition;','li+=lampLight(vW,n);vec3 rel=vW-cameraPosition;').replace('const U={...k.U,','const U={...k.U,...window.lampU,');
+for(const name of process.argv.slice(2)){const s={...S[name]};
+// the fine water is 256 studs wide: its middle is the middle of the voyage, or the ship sails out of it. She rides on the game's own ShipSim (ride.luau).
+{const g=s.ship,m=g.v*(s.long||0)/2;s.cx=s.cx??g.x+Math.cos(g.yaw)*m;s.cz=s.cz??g.z-Math.sin(g.yaw)*m;if(m+48>126)console.log(name+': leaves the fine water')}
+s.ride=execFileSync(process.env.HOME+'/w/luau/luau',['-O2','ride.luau','-a',s.ship.x,s.ship.z,s.ship.yaw,s.ship.v,s.t,s.long||1,s.rough||1].map(String),{cwd:process.env.HOME+'/w'}).toString().trim().split('\n').map(l=>l.split(' ').map(Number));
+const p=await b.newPage();await p.exposeFunction('bakeCrew',j=>{fs.writeFileSync(name+'.crew.json',j);execFileSync('python3',[BAKE,name+'.crew.json',name+'.crew']);return fs.readFileSync(name+'.crew').toString('base64')});p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()=='error')console.log(m.text().slice(0,500))});
+// the closing fog takes the sky with it (hz.w), as Roblox's Atmosphere does
+await p.route('**/scene.js*',async r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('scene.js','utf8').replace('smoothstep(.17,-.01,d.y)*.75','mix(smoothstep(.17,-.01,d.y)*.75,smoothstep(.95+.6*step(.99,hz.w),.02,d.y)*.97,hz.w)')}));
+await p.route('**/sea.js*',async r=>r.fulfill({contentType:'text/javascript',body:fs.readFileSync('sea.js','utf8').replace('const p=Math.atan2(f-b','let p=Math.atan2(f-b').replace('g.position.set(o.sx,y,o.sz);window.shipG','if(window.ride){const R=ride[Math.max(0,Math.min(ride.length-1,Math.round((t||0)*24)))];y=R[0];p=R[1];q=R[2]}g.position.set(o.sx,y,o.sz);window.shipG')}));
+await p.goto(`http://localhost:8123/index.html?w=${W}&h=${H}`);await p.waitForFunction('window.ready');for(const f of['round2.js','crew.js?'+Math.random(),'voyage.js?'+Math.random(),'strand.js','beachview.js','sea.js'])await p.addScriptTag({url:f});await p.addScriptTag({content:game});
+const a=s.az*Math.PI/180,e=s.el*Math.PI/180,sun=[Math.cos(a)*Math.cos(e),Math.sin(e),Math.sin(a)*Math.cos(e)];const q=s.ship,c=Math.cos(q.yaw),n=Math.sin(q.yaw),[B,,Sd]=s.helm,T0=+(process.env.AT||0);
+const eye=[q.x-c*B-n*Sd,30,q.z+n*B-c*Sd],go=(s.helm2||s.helm).map((v,i)=>(v-s.helm[i])/s.long/24||0),drift=[c*q.v/24-c*go[0]-n*go[2],-n*q.v/24+n*go[0]-c*go[2]] // the water you see through follows the camera
+;const L=process.env.HOME+'/w/luau/luau',o={cwd:process.env.HOME+'/w',maxBuffer:4e9};
+// AT=<seconds>: one still from the middle of the scene
+const now=[q.x+c*q.v*T0,q.z-n*q.v*T0];const cx=s.cx??q.x,cz=s.cz??q.z;
+const args=['--codegen','-O2','dump.luau','-a',40,6.4,5,cx,cz,s.t+T0,1/24,N||1,0,s.rough||1,1,0,now[0],now[1],Math.PI*1.5+q.yaw,q.v,...eye,s.hour,...sun,...drift,s.grey||0,''].map(String);
+fs.writeFileSync(name+'.w',execFileSync(L,args,o));fs.writeFileSync(name+'.csv',execFileSync(L,['fartiles.luau','-a',cx,cz,s.t,...eye,s.hour,...sun,s.grey||0,0].map(String),o));
+if(s.gl)fs.writeFileSync(name+'.gl',execFileSync(L,['--codegen','-O2','glints.luau','-a',6.4,eye[0]+drift[0]*24*T0,s.gl,eye[2]+drift[1]*24*T0,s.hour,...sun,s.t+T0,110,0,N||1,...drift].map(String),o));
+await p.evaluate(()=>{window.lampU={lampP:{value:[new K.T.Vector4(),new K.T.Vector4()]},lampC:{value:new K.T.Vector3()},lampR:{value:60}};let sm=null;
+ window.shoot=(s,t)=>{const at=K.attrs().position,a=at.array,q=shipPose,y=s.ship.yaw,c=Math.cos(y),n=Math.sin(y),d0=0;for(let i=0;i<a.length;i+=3){const x=a[i]-q[0],z=a[i+2]-q[2],l=(x*c-z*n)/48,w=(x*n+z*c)/14;const r=l*l*l*l+w*w;if(r<2.1){const y1=Math.min(a[i+1],deck(a[i],a[i+2],5));a[i+1]+=(y1-a[i+1])*Math.min(1,(2.1-r)/.9)}}at.needsUpdate=true;
+  let u=Math.max(0,Math.min(1,t/s.long));u=u*u*(3-2*u);const m=(p,r)=>p+(r-p)*u,h=s.helm.map((v,i)=>m(v,(s.helm2||s.helm)[i])),A=s.at||[60,0],A2=s.at2||A,ah=m(A[0],A2[0]),sd=m(A[1],A2[1]);const [B,U,S,Lk]=h;if(s.fog){const f=m(0,1),[a0,b0]=s.fog[0],[a1,b1]=s.fog[1]||s.fog[0];K.U.hz.value.set(a0+(a1-a0)*f,1/(b0*Math.pow(b1/b0,f)),s.fogMax||1,(s.fog[0][2]||0)*(1-f)+((s.fog[1]||s.fog[0])[2]||0)*f)}
+  const w=s.aboard?q[1]-Math.sin(q[3])*B:s.stick?q[1]:q[1]*.8+q[4]*.2;sm=sm===null?w:sm+(w-sm)*(s.stick||.10);const ex=q[0]-c*B-n*S,ez=q[2]+n*B-c*S;let hi=-1e9;for(let i=0;i<a.length;i+=3)if(Math.hypot(a[i]-ex,a[i+2]-ez)<14)hi=Math.max(hi,a[i+1]);
+  view(ex,s.aboard?sm+U:Math.max(sm+U,hi+5),ez,q[0]+c*ah-n*sd,sm+Lk,q[2]-n*ah-c*sd,s.fov)}});
+const r=await p.evaluate(async([s,name,T0,NF])=>{const k=K;window.ride=s.ride;k.U.storm.value=s.storm||0;k.U.cloudK.value=0;const g0=k.glb;let ship;k.glb=async u=>{const r=await g0(u);if(u=='jaeger.glb')ship=r;return r};
+ await openSea({sky:s.sky,az:s.az,el:s.el,cx:s.cx??s.ship.x,cz:s.cz??s.ship.z,sx:s.ship.x,sz:s.ship.z,yaw:s.ship.yaw,v:s.ship.v,n:40,c:6.4,low:-900,deep:'#0c1626',...s.o});
+ if(s.hemi)k.hemi.intensity=s.hemi;k.sunL.color.set(s.sunCol||'#ffe2b8');const v={...s.voyage};if(v.each)v.each=eval(v.each);await voyage({ship,...v});
+ await k.setWater(name+'.w');k.showWater(0);step2(T0);shoot(s,T0);await gameWater({far:name+'.csv',glints:s.gl?name+'.gl':null,grid:[Math.round(k.cam.position.x/51.2)*51.2,Math.round(k.cam.position.z/51.2)*51.2],window:[Math.floor((s.cx??s.ship.x)/51.2+.5)*51.2,Math.floor((s.cz??s.ship.z)/51.2+.5)*51.2],deep:s.deep||'#1A3C4B',...s.g});if(s.extra)eval(s.extra);await crewWork.load(NF||1,T0,i=>{k.showWater(i);step2(T0+i/24)});k.showWater(0);step2(T0);shoot(s,T0);k.U.cloudK.value=0;return k.shot(.95)},[s,name,T0,N]);
+if(N){const D='f_'+name;fs.rmSync(D,{recursive:true,force:true});fs.mkdirSync(D);for(let i=0;i<N;i++){const u=await p.evaluate(([i,s])=>{K.showWater(i);if(window.glintAt)glintAt(i/24);step2(i/24);shoot(s,i/24);return K.shot(.93)},[i,s]);fs.writeFileSync(D+'/'+String(i).padStart(4,'0')+'.jpg',Buffer.from(u.split(',')[1],'base64'))}}
+else fs.writeFileSync('v_'+name+(T0?'_'+T0:'')+'.jpg',Buffer.from(r.split(',')[1],'base64'));await p.close()}await b.close()})()

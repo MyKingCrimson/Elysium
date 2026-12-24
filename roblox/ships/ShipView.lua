@@ -1,0 +1,642 @@
+--!strict
+-- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
+-- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ships = script.Parent :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+
+local CFG = {
+	BoltRange = 1500, -- studs from the camera within which bolts are drawn
+	BoltLife = 5, -- seconds
+	AimDots = { [0] = 8, 12, 18, 24 }, -- by quality; level 0 still shows where the volley falls
+	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
+	Lamp = { [0] = 0, 1.2, 1.8, 2.4 }, -- brightness of the lantern's light by quality; level 0 keeps only the glowing glass
+	LampRange = 60,
+	SailStep = 0.012, BreathStep = 0.03, -- the smallest change of a sail that is drawn
+	SailSwing = 0.09, -- how much a full sail breathes
+	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
+	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
+	MastDrop = 1.6, -- studs/s2 it sinks with
+	ClearSail = 0.78, ClearMast = 0.6, ClearEase = 6, ClearStep = 0.02, ClearRoom = 5, -- how see-through what hides the bow or the horizon from the wheel becomes, how fast (1/s), the smallest change drawn, studs of free sight above the horizon
+}
+
+local ShipView = {}
+ShipView.__index = ShipView
+
+local folder = Instance.new("Folder")
+folder.Name = "ClientShips"
+local quality = 2
+local flying: { { shot: any, part: BasePart } } = {}
+local dots: { BasePart } = {}
+
+local function plain(size: Vector3, color: Color3, name: string): Part
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Color = name, size, color
+	p.Anchored, p.CanTouch, p.CanQuery, p.CanCollide, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.SmoothPlastic
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	return p
+end
+
+local boltPool = ObjectPool.new(function(): Instance
+	local p = plain(Vector3.new(0.35, 0.35, 7), Theme.Color.Ink, "Bolt")
+	local a0, a1 = Instance.new("Attachment"), Instance.new("Attachment")
+	a0.Position, a1.Position = Vector3.new(0, 0.25, 2.5), Vector3.new(0, -0.25, 2.5)
+	a0.Parent, a1.Parent = p, p
+	local trail = Instance.new("Trail")
+	trail.Attachment0, trail.Attachment1, trail.Lifetime, trail.LightInfluence = a0, a1, 0.3, 1
+	trail.Transparency = NumberSequence.new(0.5, 1)
+	trail.Parent = p
+	return p
+end, 48)
+
+local burstPool = ObjectPool.new(function(): Instance
+	local p = plain(Vector3.one, Theme.Color.Ink, "Burst")
+	p.Transparency = 1
+	local e = Instance.new("ParticleEmitter")
+	e.Enabled, e.Drag, e.LightInfluence = false, 1.2, 1
+	e.Acceleration = Vector3.new(0, -46, 0)
+	e.EmissionDirection = Enum.NormalId.Top
+	e.Parent = p
+	return p
+end, 12)
+
+local STAND = { RampRun = 1.3, RampWide = 4, Rail = 3 } -- the stand-in hull, in studs (the run: per stud of rise)
+
+-- What stands in for a hull whose meshes are not in the place: decks and sides one can really stand on.
+local function standIn(hullId: string): Model
+	local hull = ShipConfig.hull(hullId)
+	local m = Instance.new("Model")
+	local wood = Color3.fromHex(ShipConfig.NewWood)
+	local dark = wood:Lerp(Theme.Color.Surface, 0.55)
+	local function board(name: string, color: Color3, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, walk: boolean)
+		local p = plain(Vector3.new(x1 - x0, y1 - y0, z1 - z0), color, name)
+		p.Material = Enum.Material.WoodPlanks
+		p.CFrame = CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+		p.CanCollide, p.CanQuery = true, walk
+		p.Parent = m
+	end
+	local floors = ShipDeck.floors(hullId)
+	local first, last = floors[1], floors[1] -- the decks nearest the bow and the stern
+	for _, f in floors do
+		board("Deck", wood, f.x0, f.x1, f.y - 0.8, f.y, f.z0, f.z1, true)
+		first, last = f.z0 < first.z0 and f or first, f.z1 > last.z1 and f or last
+		-- a ramp up to the next deck, on the port side, so that nobody is stuck on the lower one
+		for _, up in floors do
+			local rise = up.y - f.y
+			local aft = up.z0 == f.z1
+			if rise > 0 and (aft or up.z1 == f.z0) then
+				local run = rise * STAND.RampRun
+				local ramp = Instance.new("WedgePart")
+				ramp.Name, ramp.Anchored, ramp.Material, ramp.Color = "Ramp", true, Enum.Material.WoodPlanks, dark
+				ramp.CanTouch, ramp.Size = false, Vector3.new(STAND.RampWide, rise, run)
+				-- a wedge is high at its +Z end
+				ramp.CFrame = CFrame.new(up.x0 + STAND.RampWide / 2 + 0.5, f.y + rise / 2, aft and f.z1 - run / 2 or f.z0 + run / 2) * CFrame.Angles(0, aft and 0 or math.pi, 0)
+				ramp.Parent = m
+			end
+		end
+	end
+	local nose, tail = hull.sections[1], hull.sections[#hull.sections]
+	for i, s in hull.sections do
+		local a, b, nextOne = s.min, s.max, hull.sections[i + 1]
+		for side = -1, 1, 2 do
+			board("Side", dark, side * b.x - 0.4, side * b.x + 0.4, a.y, b.y, a.z, b.z, false)
+			-- close the step where the next length of hull is wider or narrower
+			if nextOne and nextOne.max.x ~= b.x then
+				local inner, outer = math.min(b.x, nextOne.max.x), math.max(b.x, nextOne.max.x)
+				board("Step", dark, side < 0 and -outer or inner, side < 0 and -inner or outer, a.y, math.min(b.y, nextOne.max.y), b.z - 0.4, b.z + 0.4, false)
+			end
+		end
+	end
+	board("Stem", dark, -nose.max.x, nose.max.x, nose.min.y, nose.max.y, nose.min.z, nose.min.z + 0.8, false)
+	board("Transom", dark, -tail.max.x, tail.max.x, tail.min.y, tail.max.y, tail.max.z - 0.8, tail.max.z, false)
+	-- rails where the walking decks end, and planks beyond them out to the hull's ends
+	board("Rail", dark, first.x0, first.x1, first.y, first.y + STAND.Rail, first.z0 - 0.6, first.z0, false)
+	board("Rail", dark, last.x0, last.x1, last.y, last.y + STAND.Rail, last.z1, last.z1 + 0.6, false)
+	board("Foredeck", wood, first.x0, first.x1, first.y - 0.8, first.y, nose.min.z, first.z0, false)
+	board("Afterdeck", wood, last.x0, last.x1, last.y - 0.8, last.y, last.z1, tail.max.z, false)
+	-- the wheel, and a block where each great bow of the broadside stands
+	local w = ShipDeck.wheel(hullId)
+	board("WheelPost", dark, w.x - 0.3, w.x + 0.3, w.y, w.y + 3, w.z - 1, w.z - 0.4, false)
+	board("Wheel", wood, w.x - 1.5, w.x + 1.5, w.y + 1.6, w.y + 4.6, w.z - 0.4, w.z - 0.1, false)
+	for side, key in { [-1] = "port", [1] = "starboard" } do
+		local battery = hull.batteries[key]
+		for i = 1, battery and battery.count or 0 do
+			local z = battery.from + (battery.to - battery.from) * (battery.count > 1 and (i - 1) / (battery.count - 1) or 0)
+			board("BowBlock", wood, side * hull.beam / 2 - 1, side * hull.beam / 2 + 1, battery.y - 0.6, battery.y + 0.6, z - 1.8, z + 1.8, false)
+		end
+	end
+	-- the main mast with one plain sail, so that the breaking is seen on it too
+	local at = hull.mast
+	local mast = plain(Vector3.new(1.4, at.top - at.foot, 1.4), dark, "Mast")
+	mast.CFrame = CFrame.new(0, (at.foot + at.top) / 2, at.z)
+	mast:SetAttribute("Falls", true)
+	mast.Parent = m
+	local stump = plain(Vector3.new(1.6, at.foot - hull.deck, 1.6), dark, "Stump")
+	stump.CFrame = CFrame.new(0, (at.foot + hull.deck) / 2, at.z)
+	stump.Parent = m
+	local sail = plain(Vector3.new(hull.beam * 1.15, (at.top - at.foot) * 0.7, 0.3), Theme.Color.InkSoft, "SailMain")
+	sail.CFrame = CFrame.new(0, at.top - (at.top - at.foot) * 0.4, at.z - 1.6)
+	sail:SetAttribute("OpensFrom", 0)
+	sail:SetAttribute("OpensTo", 1)
+	sail:SetAttribute("Falls", true)
+	sail.Parent = m
+	return m
+end
+
+-- How far a mast has turned `age` seconds after the crack: it hangs, tips, then comes down in a rush.
+local function fallen(age: number): number
+	return math.min(CFG.MastFlat, 0.05 * (math.exp(1.62 * math.max(age, 0)) - 1))
+end
+
+function ShipView.new(id: number, hullId: string): any
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	local source = meshes and meshes:FindFirstChild(hullId)
+	local model = source and (source :: Model):Clone() or standIn(hullId)
+	model.Name = "Ship" .. id
+	local parts, rel, sails, spars = {}, {}, {}, {}
+	-- the mesh model is stored in ship space: a part's CFrame is its place on the ship
+	local cloth, marks = {}, {}
+	local hiding = {} -- cloth and masts that can stand between the captain and the bow
+	for _, p in model:GetDescendants() do
+		if p:IsA("BasePart") then
+			p.Anchored = true
+			local mast = string.find(p.Name, "^Mast") ~= nil or p:GetAttribute("Falls") == true
+			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Mark") then
+				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearSail, now = 0, drawn = 0 })
+			elseif mast then
+				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearMast, now = 0, drawn = 0 })
+			end
+			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Furled") or p.Name == "Pennant" then
+				table.insert(cloth, p)
+			elseif string.find(p.Name, "^Mark") then -- the house mark, painted on the sail of the same name: it goes where that goes
+				marks[string.sub(p.Name, 5)] = { part = p, rel = p.CFrame, size = p.Size }
+				p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+				continue
+			end
+			local opens = p:GetAttribute("OpensFrom")
+			if opens then
+				table.insert(sails, { part = p, falls = p:GetAttribute("Falls") == true, torn = false, rel = p.CFrame, size = p.Size, from = opens, to = p:GetAttribute("OpensTo") or 1, furled = model:FindFirstChild("Furled" .. string.sub(p.Name, 5), true) })
+			else
+				table.insert(parts, p)
+				table.insert(rel, p.CFrame)
+				if p:GetAttribute("Falls") then
+					p.CanCollide = false -- nobody is pushed about by a falling mast
+					table.insert(spars, { index = #parts, part = p, clear = p.Transparency })
+				end
+			end
+		end
+	end
+	-- which sail is shot away first: the high ones, and those of the main mast last, because they go with it
+	table.sort(sails, function(a, b)
+		if a.falls ~= b.falls then
+			return b.falls
+		end
+		return (a.rel :: CFrame).Y > (b.rel :: CFrame).Y
+	end)
+	local loose = 0
+	for _, s in sails do
+		s.mark = marks[string.sub(s.part.Name, 5)]
+		loose += s.falls and 0 or 1
+	end
+	folder.Parent = workspace
+	model.Parent = folder
+	return setmetatable({
+		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0,
+	}, ShipView)
+end
+
+-- Dyed cloth or other bow wood: the pale picture in the wanted colour over the part's own.
+local function dye(self: any, part: BasePart, color: string)
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	local pale = meshes and meshes:FindFirstChild("Pale")
+	if pale then
+		local coat = pale:Clone() :: SurfaceAppearance
+		coat.Color = Color3.fromHex(color)
+		coat.Parent = part
+		table.insert(self.dyed, coat)
+	else
+		part.Color = Color3.fromHex(color)
+	end
+end
+
+-- The parts her owner has had fitted: meshes of their own that travel with the hull, dyed sails, another lantern.
+function ShipView.fit(self: any, ids: { string })
+	local planked, holed = self.planked, self.holed
+	self.planked, self.holed = 0, 0
+	for i = #self.parts, self.bare + 1, -1 do
+		self.parts[i]:Destroy()
+		self.parts[i], self.rel[i], self.frames[i] = nil, nil, nil
+	end
+	for _, coat in self.dyed do
+		coat:Destroy()
+	end
+	table.clear(self.dyed)
+	table.clear(self.glass)
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	local source = meshes and meshes:FindFirstChild(self.hull .. "Fits")
+	local color, at = "Alarm", "stern"
+	local wear = ShipConfig.Cloth
+	for _, id in ids do
+		for _, tail in { "", "Dark", "Light", "Edge" } do
+			local mesh = source and source:FindFirstChild("Fit_" .. id .. tail) :: BasePart?
+			if mesh then
+				local p = mesh:Clone()
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+				table.insert(self.parts, p)
+				table.insert(self.rel, p.CFrame)
+				if tail == "Light" then
+					table.insert(self.glass, p)
+				end
+				p.Parent = self.model
+			end
+		end
+		local look = ShipConfig.Looks[id]
+		if look then
+			if look.light then
+				color, at = look.light, "prow"
+			end
+			wear = look.sails or wear
+			for i = 1, self.bare do
+				if look.bows and self.parts[i].Name == "RibBow" then
+					dye(self, self.parts[i], look.bows)
+				end
+			end
+		end
+	end
+	for _, p in self.cloth do
+		dye(self, p, p.Name == "Pennant" and ShipConfig.Cloth or wear)
+	end
+	local hull = self.model:FindFirstChild("Lamp", true) or self.parts[1]
+	if self.lamp then
+		self.lamp.Parent:Destroy()
+		self.lamp = nil
+	end
+	if hull then
+		local spot = ShipConfig.Lamps[self.hull][at]
+		local holder = Instance.new("Attachment")
+		holder.Name = "Lantern"
+		holder.Position = self.rel[table.find(self.parts, hull) or 1]:PointToObjectSpace(Vector3.new(spot.x, spot.y, spot.z))
+		local light = Instance.new("PointLight")
+		light.Shadows, light.Range, light.Color = false, CFG.LampRange, color == "Alarm" and Color3.fromHex(ShipConfig.LampCast) or Theme.Color[color]
+		light.Parent, holder.Parent = holder, hull
+		self.lamp = light
+		if hull.Name == "Lamp" then
+			table.insert(self.glass, hull)
+		end
+	end
+	ShipView.planks(self, planked, holed)
+	ShipView.lantern(self, self.lit)
+end
+
+local NEW, NAIL = Color3.fromHex(ShipConfig.NewWood), Color3.fromHex(ShipConfig.Nails)
+local function sideBoard(self: any, size: Vector3, color: Color3, at: CFrame)
+	local p = plain(size, color, "SideBoard")
+	p.Material = Enum.Material.Wood
+	table.insert(self.parts, p)
+	table.insert(self.rel, at)
+	p.Parent = self.model
+end
+
+-- Her sides, at the places in ShipConfig.Planks: first the new planks from repairs at sea (three thick boards each, nailed on crooked), then holes where
+-- three boards are stove in. They ride with her other parts.
+function ShipView.planks(self: any, planks: number, holes: number)
+	local spots = ShipConfig.Planks[self.hull] or {}
+	planks = math.min(planks, #spots)
+	holes = math.min(holes, #spots - planks)
+	if planks == self.planked and holes == self.holed then
+		return
+	end
+	for i = #self.parts, self.bare + 1, -1 do
+		if self.parts[i].Name == "SideBoard" then
+			self.parts[i]:Destroy()
+			table.remove(self.parts, i)
+			table.remove(self.rel, i)
+			self.frames[#self.parts + 1] = nil
+		end
+	end
+	self.planked, self.holed = planks, holes
+	for i = 1, planks + holes do
+		local s, new = spots[i], i <= planks
+		local at, side = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.turn, 0), math.sign(s.x)
+		for row, b in ShipConfig.Boards[i % 2 + 1] do
+			if new then
+				local board = at * CFrame.new(side * (0.1 + b[5]), b[1], b[2]) * CFrame.Angles(math.rad(b[4]), 0, 0)
+				sideBoard(self, Vector3.new(0.62, 1.15, b[3]), NEW, board)
+				if quality > 0 then -- an iron nail head near each end
+					sideBoard(self, Vector3.new(0.74, 0.26, 0.26), NAIL, board * CFrame.new(0, 0.2, b[3] / 2 - 0.55))
+					sideBoard(self, Vector3.new(0.74, 0.26, 0.26), NAIL, board * CFrame.new(0, -0.15, 0.6 - b[3] / 2))
+				end
+			else
+				sideBoard(self, Vector3.new(0.2, 1.05, 2.2 + (row + i) % 2 * 1.9), Theme.Color.Bg, at * CFrame.new(0, b[1], b[2]))
+			end
+		end
+	end
+end
+
+function ShipView.lantern(self: any, lit: boolean)
+	self.lit = lit
+	if self.lamp then
+		self.lamp.Enabled = lit and quality > 0
+		self.lamp.Brightness = CFG.Lamp[quality]
+	end
+	for _, p in self.glass do
+		p.Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	end
+end
+
+local function showSpars(self: any, shown: boolean)
+	for _, s in self.spars do
+		s.part.Transparency = shown and s.clear or 1
+	end
+end
+
+-- The mast groans and sways before it gives way (at = nil: it held after all).
+function ShipView.creak(self: any, at: number?)
+	self.creakAt = at
+end
+
+-- side: 1 starboard, -1 port. at: when it cracked, on the server's clock; long ago for somebody who comes by later.
+function ShipView.mastDown(self: any, side: number, at: number)
+	if not self.mast then
+		self.mast = { side = side, at = at, landed = workspace:GetServerTimeNow() - at > ShipConfig.Combat.MastFall + 1, cutAt = nil, gone = false }
+	end
+end
+
+function ShipView.mastUp(self: any)
+	if self.mast then
+		self.mast = nil
+		showSpars(self, true)
+	end
+end
+
+-- What stands between the eye at the wheel and the bow or the horizon ahead turns see-through, for this player only. eye: in ship space, nil when nobody here steers or looks ahead.
+function ShipView.clear(self: any, eye: Vector3?, dt: number)
+	if not eye and not self.cleared then
+		return
+	end
+	local hull = ShipConfig.hull(self.hull)
+	local bow = -hull.length / 2
+	self.cleared = eye ~= nil
+	for _, h in self.hiding do
+		local goal = 0
+		if eye then
+			local at: Vector3 = h.rel.Position
+			local k = math.clamp((eye.Z - at.Z) / math.max(eye.Z - bow, 1), 0, 1)
+			local low = eye.Y + (hull.deck - eye.Y) * k -- the line of sight down to the bow
+			if at.Z < eye.Z and at.Y - h.size.Y / 2 < eye.Y + CFG.ClearRoom and at.Y + h.size.Y / 2 > low then
+				goal = h.most
+			end
+		end
+		h.now += (goal - h.now) * (1 - math.exp(-dt * CFG.ClearEase))
+		if math.abs(h.now - goal) < CFG.ClearStep then
+			h.now = goal
+		end
+		if math.abs(h.now - h.drawn) >= CFG.ClearStep or (h.now == goal and h.drawn ~= goal) then
+			h.drawn = h.now
+			h.part.LocalTransparencyModifier = h.now
+		end
+		self.cleared = self.cleared or h.drawn > 0
+	end
+end
+
+function ShipView.cutLoose(self: any, at: number)
+	if self.mast and not self.mast.cutAt then
+		self.mast.cutAt = at
+	end
+end
+
+-- share: what is left of her sails. They go one by one; the main mast's stay until it breaks.
+function ShipView.tear(self: any, share: number)
+	local last = ShipConfig.Combat.MastSails
+	local gone = math.floor((1 - math.clamp((share - last) / (1 - last), 0, 1)) * (self.loose + 0.99))
+	for i, s in self.sails do
+		s.torn = not s.falls and i <= gone
+	end
+end
+
+-- The frame that carries everything on the broken mast, or nil while it stands.
+local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
+	local m = self.mast
+	local at = ShipConfig.hull(self.hull).mast
+	if not m then
+		if not self.creakAt then
+			return nil
+		end
+		local grow = math.clamp((now - self.creakAt) / ShipConfig.Combat.MastCreak, 0, 1)
+		local sway = 0.045 * grow * math.sin((now - self.creakAt) * 9)
+		return cf * CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(0, -at.foot, -at.z)
+	end
+	local turn = fallen(now - m.at)
+	if turn >= CFG.MastFlat then
+		turn += 0.03 * math.sin(now * 1.3) -- the water lifts its top
+	end
+	local down = CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, -m.side * turn)
+	if not m.landed and turn >= CFG.MastFlat then
+		m.landed = true
+		for _, k in { 0.45, 0.72, 1 } do
+			ShipView.burst("splash", cf * down * Vector3.new(0, (at.top - at.foot) * k, 0))
+		end
+	elseif not m.cracked and now - m.at < 1 then
+		m.cracked = true
+		ShipView.burst("wood", cf * Vector3.new(0, at.foot, at.z))
+	end
+	if m.cutAt then
+		local since = now - m.cutAt
+		if since > CFG.MastGone and not m.gone then
+			m.gone = true
+			showSpars(self, false)
+		end
+		down = CFrame.new(m.side * since * 1.5, -CFG.MastDrop * since * since, since * since * 3) * down
+	end
+	return cf * down * CFrame.new(0, -at.foot, -at.z)
+end
+
+function ShipView.cframe(p: any): CFrame
+	return CFrame.new(p.x, p.y, p.z) * CFrame.fromEulerAnglesYXZ(p.pitch, p.yaw, p.roll)
+end
+
+-- Every part of a ship moves in one BulkMoveTo call; sails also change size.
+function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
+	local cf = ShipView.cframe(pose)
+	local frames = self.frames
+	for i, r in self.rel do
+		frames[i] = cf * r
+	end
+	local broken = mastFrame(self, cf, now)
+	if broken then
+		for _, s in self.spars do
+			frames[s.index] = broken * self.rel[s.index]
+		end
+	end
+	workspace:BulkMoveTo(self.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	local set = ShipSim.stage(sim.sail, "set")
+	for _, s in self.sails do
+		local k = math.clamp((set - s.from) / (s.to - s.from), 0, 1)
+		k = k * k * (3 - 2 * k)
+		local over = s.falls and self.mast ~= nil
+		if s.torn or over then
+			-- shot away; on the broken mast it hangs in a heap until the sea has it
+			k = s.torn and 0 or self.mast.gone and 0 or math.max(k * 0.4, 0.15)
+		end
+		local base = s.falls and broken or cf
+		local shown = k > 0.03
+		s.part.Transparency = shown and 0 or 1
+		if shown then
+			local breath = 1 + CFG.SailSwing * math.sin(now * 2.3 + s.rel.Z)
+			-- a new size is dear for the engine (it rebuilds the part): only when the eye could see the difference
+			if math.abs(k - (s.setAt or -1)) > CFG.SailStep or math.abs(breath - (s.breathAt or 0)) > CFG.BreathStep or (k == 1 and s.setAt ~= 1) then
+				s.setAt, s.breathAt = k, breath
+				s.part.Size = Vector3.new(s.size.X * (0.97 + 0.03 * k), s.size.Y * k, s.size.Z * k * breath)
+				if s.mark then
+					s.mark.part.Size = s.mark.size * (s.part.Size / s.size)
+				end
+			end
+			-- it hangs from its yard: the top edge stays, the foot rises
+			s.part.CFrame = base * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
+		end
+		if s.mark then
+			local m = s.mark
+			m.part.Transparency = s.part.Transparency
+			if shown then
+				m.part.CFrame = base * m.rel * CFrame.new(0, m.size.Y * (1 - k) / 2, 0)
+			end
+		end
+		if s.furled then
+			s.furled.Transparency = (k < 0.35 and not s.torn and not over) and 0 or 1
+		end
+	end
+	if sim.slam > 0.3 and now > self.sprayAt then
+		self.sprayAt = now + 0.8
+		local hull = ShipConfig.hull(self.hull)
+		for side = -1, 1, 2 do
+			ShipView.burst("spray", cf * Vector3.new(side * hull.beam * 0.25, 1, -hull.length * 0.42))
+		end
+	end
+	return cf
+end
+
+function ShipView.destroy(self: any)
+	self.model:Destroy()
+end
+
+function ShipView.setQuality(level: number)
+	quality = math.clamp(level, 0, 3)
+end
+
+function ShipView.volley(shots: { any })
+	local cam = workspace.CurrentCamera
+	for _, shot in shots do
+		if cam and (cam.CFrame.Position - Vector3.new(shot.x, shot.y, shot.z)).Magnitude < CFG.BoltRange then
+			local part = boltPool:take() :: BasePart
+			local oil = ShipConfig.weapon(shot.weapon).burn ~= nil
+			part.Color = oil and Theme.Color.Alarm or Theme.Color.Ink
+			local trail = part:FindFirstChildOfClass("Trail") :: Trail
+			trail.Color = ColorSequence.new(part.Color)
+			trail:Clear()
+			table.insert(flying, { shot = shot, part = part })
+		end
+	end
+end
+
+-- A bolt the server says has struck: it stops being drawn.
+function ShipView.stopBolt(born: number)
+	for i, f in flying do
+		if math.abs(f.shot.born - born) < 1e-3 then
+			boltPool:give(f.part)
+			table.remove(flying, i)
+			return
+		end
+	end
+end
+
+function ShipView.frame(now: number)
+	for i = #flying, 1, -1 do
+		local f = flying[i]
+		local s = f.shot
+		if now >= s.born then
+			local x, y, z = ShipGunnery.at(s, now)
+			local at = Vector3.new(x, y, z)
+			if y < Sea.height(x, z, now) or now - s.born > CFG.BoltLife then
+				if now - s.born <= CFG.BoltLife then
+					ShipView.burst("splash", at)
+				end
+				boltPool:give(f.part)
+				table.remove(flying, i)
+			else
+				local k = now - s.born
+				f.part.CFrame = CFrame.lookAlong(at, Vector3.new(s.vx, s.vy - s.g * k, s.vz))
+				if not f.part.Parent then
+					f.part.Parent = folder
+				end
+			end
+		end
+	end
+end
+
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local LOOK: { [string]: { color: string, picture: string?, size: number, speed: number, life: number } } = {
+	splash = { color = "Ink", picture = SMOKE, size = 5, speed = 46, life = 1.5 },
+	spray = { color = "Ink", picture = SMOKE, size = 7, speed = 34, life = 1.7 },
+	wood = { color = "Surface2", size = 1.6, speed = 30, life = 1.2 },
+	oil = { color = "Alarm", size = 5, speed = 18, life = 1.0 },
+}
+function ShipView.burst(kind: string, at: Vector3)
+	local cam = workspace.CurrentCamera
+	if not cam or (cam.CFrame.Position - at).Magnitude > CFG.BoltRange then
+		return
+	end
+	local look = LOOK[kind] or LOOK.splash
+	local part = burstPool:take() :: BasePart
+	part.Position = at
+	part.Parent = folder
+	local e = part:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
+	e.Color = ColorSequence.new(Theme.Color[look.color])
+	e.Texture = look.picture or "rbxasset://textures/particles/sparkles_main.dds"
+	e.Size = NumberSequence.new(look.size * 0.4, look.size)
+	e.Transparency = NumberSequence.new(0.35, 1)
+	e.Speed = NumberRange.new(look.speed * 0.4, look.speed)
+	e.SpreadAngle = Vector2.new(35, 35)
+	e.Lifetime = NumberRange.new(look.life * 0.6, look.life)
+	e:Emit(CFG.Burst[quality])
+	task.delay(look.life + 0.1, function()
+		burstPool:give(part)
+	end)
+end
+
+-- The line the volley will take: dots that lie on its path, brighter towards where it falls.
+function ShipView.aim(points: { Vector3 }, n: number, ready: boolean)
+	local count = CFG.AimDots[quality]
+	for i = 1, count do
+		local dot = dots[i]
+		if not dot then
+			dot = plain(Vector3.new(0.6, 0.6, 0.6), Theme.Color.Ink, "Aim")
+			dot.Shape = Enum.PartType.Ball
+			dots[i] = dot
+		end
+		local k = math.max(1, math.round(n * i / count))
+		dot.Position = points[k]
+		dot.Size = Vector3.one * (0.5 + 1.1 * i / count)
+		dot.Color = ready and Theme.Color.Ink or Theme.Color.InkSoft
+		dot.Transparency = ready and 0.75 - 0.55 * i / count or 0.85
+		dot.Parent = folder
+	end
+end
+
+function ShipView.hideAim()
+	for _, dot in dots do
+		dot.Parent = nil
+	end
+end
+
+return ShipView
