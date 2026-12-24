@@ -8,6 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Grass = require(ReplicatedStorage:WaitForChild("GrassSystem")) :: any
 local WeaponData = require(ReplicatedStorage:WaitForChild("WeaponData")) :: any
 
+local touchModule = ReplicatedStorage:FindFirstChild("WorldTouch")
+local WorldTouch = (touchModule and require(touchModule :: any)) :: any -- there whenever the meadow is
+
 local CFG = {
 	Remote = "CombatRemote",
 	Range = 110, -- studs from the camera beyond which fights do not touch the grass
@@ -21,6 +24,14 @@ local CFG = {
 	-- classes whose heavy swing crops the grass
 	Cuts = { sword = true, greatsword = true, axe = true, greataxe = true, dual = true },
 	Cut = { Ahead = 4.5, Radius = 3.2 },
+	-- in the meadow (Grass.meadow()) an ordinary swing only bends the grass and nicks a few blades: the owner wants it
+	-- subtle. Power moves send their own WorldTouch.
+	Meadow = {
+		Light = { Length = 7, Width = 6, Strength = 0.35 },
+		Heavy = { Length = 10, Width = 8, Strength = 0.6 },
+		Blunt = 0.35, -- bend only, for weapons without an edge
+		Dash = 0.55,
+	},
 	Dash = { Length = 12, Width = 4, Strength = 0.8, Time = 0.5 },
 	MaxPending = 16, -- swings waiting for their wind-up at one time
 }
@@ -54,6 +65,15 @@ local function swing(character: any, weaponId: any, kind: any)
 	local reach = CFG.Reach[class] or 1
 	local feet = root.Position - Vector3.new(0, CFG.FeetBelow, 0)
 	local forward = root.CFrame.LookVector
+	if Grass.meadow and Grass.meadow() then
+		local soft = heavy and CFG.Meadow.Heavy or CFG.Meadow.Light
+		if CFG.Cuts[class] or class == "dagger" then
+			WorldTouch.send("Cut", feet, { Size = soft.Width / 2, Strength = soft.Strength, Direction = forward, Length = soft.Length * reach })
+		else
+			Grass.sweep(feet, forward, soft.Length * reach, soft.Width, if heavy then soft.Strength else CFG.Meadow.Blunt, 0.5)
+		end
+		return
+	end
 	Grass.sweep(feet, forward, look.Length * reach, look.Width, look.Strength, look.Time)
 	if heavy and CFG.Cuts[class] then
 		Grass.cut(feet + Vector3.new(forward.X, 0, forward.Z) * CFG.Cut.Ahead * reach, CFG.Cut.Radius * reach)
@@ -75,7 +95,7 @@ local function onCombat(what: any, character: any, a: any, b: any, _c: any, d: a
 		local root = rootOf(character)
 		if not root or typeof(b) ~= "Vector3" then return end
 		local look = CFG.Dash
-		Grass.sweep(root.Position - Vector3.new(0, CFG.FeetBelow, 0), b, look.Length, look.Width, look.Strength, look.Time)
+		Grass.sweep(root.Position - Vector3.new(0, CFG.FeetBelow, 0), b, look.Length, look.Width, if Grass.meadow and Grass.meadow() then CFG.Meadow.Dash else look.Strength, look.Time)
 	end
 end
 
