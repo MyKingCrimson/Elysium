@@ -1,5 +1,5 @@
 {
- "about": "From forest-people-places-v2.json (wood 3, the working wood east of Auramvale). Spots only: ways home and back come from the map later. Heaps at the hands: town-people/source/wood_game.py.",
+ "about": "From forest-people-places-v4.json (wood 3, the working wood east of Auramvale). The burners sleep in the tent by the mounds, the beekeeper in the small house. No lane yet from burner_stack to the tent. Heaps at the hands: town-people/source/wood_game.py.",
  "spots": [
   {
    "id": "wood3.burner_stack",
@@ -28,7 +28,109 @@
    "y": 210.84,
    "z": -1472.76,
    "facing": 171
+  },
+  {
+   "id": "wood3.tent",
+   "x": -2592,
+   "y": 208.84,
+   "z": -1564,
+   "facing": 90
+  },
+  {
+   "id": "wood3.hive_house",
+   "x": -2570,
+   "y": 213.27,
+   "z": -1480,
+   "facing": -90
   }
  ],
- "lanes": []
+ "lanes": [
+  [
+   [
+    -2612,
+    206.65,
+    -1558
+   ],
+   [
+    -2592,
+    208.84,
+    -1564
+   ]
+  ],
+  [
+   [
+    -2594,
+    207.95,
+    -1604
+   ],
+   [
+    -2590,
+    208.55,
+    -1594
+   ],
+   [
+    -2580,
+    209.87,
+    -1580
+   ],
+   [
+    -2584,
+    209.7,
+    -1564
+   ],
+   [
+    -2590,
+    209.05,
+    -1564
+   ]
+  ],
+  [
+   [
+    -2588,
+    210.83,
+    -1474
+   ],
+   [
+    -2570,
+    213.27,
+    -1480
+   ]
+  ],
+  [
+   [
+    -2611.93,
+    206.71,
+    -1554.69
+   ],
+   [
+    -2612,
+    206.65,
+    -1558
+   ]
+  ],
+  [
+   [
+    -2617.86,
+    205.91,
+    -1564.16
+   ],
+   [
+    -2612,
+    206.65,
+    -1558
+   ]
+  ],
+  [
+   [
+    -2587.92,
+    210.84,
+    -1472.76
+   ],
+   [
+    -2588,
+    210.83,
+    -1474
+   ]
+  ]
+ ]
 }

@@ -167,6 +167,26 @@ for town, def in pairs(Data.towns) do
 			for _, h in ipairs({ 12, 19, 23, 1, 4 }) do table.insert(out, Path.at(tm.ve_dusk_1, 3, clock.posFromClock(h)).inside and "in" or "out") end
 			check(table.concat(out, " ") == "in out out out in", "vampires by night: " .. table.concat(out, " "))
 		end
+		if town == "working_wood" and #Path.problems(tm) == 0 then -- a burning mound is never alone
+			for h = 0, 23.9, 0.1 do
+				local there = 0
+				for _, id in ipairs({ "ww_watcher", "ww_raker" }) do
+					local a = Path.at(tm[id], 3, clock.posFromClock(h))
+					there += if a.inside or a.moving then 0 else 1
+				end
+				if there == 0 then check(false, string.format("nobody at the mound at %.1f", h)) end
+			end
+		end
+		if town == "fields" and #Path.problems(tm) == 0 then
+			for id, m in pairs(tm) do
+				local line = id
+				for _, h in ipairs({ 5, 6.5, 7, 7.5, 8, 12, 17, 18, 19, 20, 21, 23 }) do
+					local a = Path.at(m, 3, clock.posFromClock(h))
+					line ..= " " .. h .. (if a.inside then "in" elseif a.moving then "walk" else "work")
+				end
+				print(line)
+			end
+		end
 		if town == "brewham" and #Path.problems(tm) == 0 then -- three by the lantern while the street sleeps, nobody before dawn
 			local out = {}
 			for _, h in ipairs({ 23, 0, 4 }) do

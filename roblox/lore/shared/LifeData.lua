@@ -459,6 +459,30 @@ local towns: { [string]: Town } = {
 	},
 	-- The golden road between the cities. It takes a walker about four hours of the game's day from Astorre to Auramvale.
 	-- They come out of one gate in the morning and are gone behind the other by dusk; the next day they walk back.
+	-- Harvesters and shepherd live at Orchard Watchfort, five minutes along the hedges.
+	fields = {
+		needs = "golden_road.fields",
+		people = {
+			fi_shepherd = { speed = WALK, side = 1, day = { { 6.05, "shepherd", "lean_crook" }, { 18.6, "door", "home" } } },
+			fi_binder = { speed = WALK, side = 1, day = { { 6.2, "harvest_binder", "bind_sheaf" }, { 12, "harvest_binder", "fold" }, { 13, "harvest_binder", "bind_sheaf" }, { 17.6, "door", "home" } } },
+			fi_loader = { speed = WALK, side = 2, day = { { 6.3, "harvest_loader", "load_sheaf" }, { 12, "harvest_loader", "fold" }, { 13.2, "harvest_loader", "load_sheaf" }, { 17.7, "door", "home" } } },
+		},
+	},
+	-- A burning mound is never alone: the watcher has the night, the raker the middle of the day while the watcher sleeps in the tent.
+	-- The stacker has no measured way to the tent yet and stays with the wood (standing, below).
+	working_wood = {
+		needs = "golden_road.working_wood",
+		people = {
+			ww_watcher = { speed = WALK, side = 1, day = {
+				{ 8, "burner_watch", "lay_turf" }, { 9.5, "tent", "home" }, { 14.5, "burner_watch", "lay_turf" }, { 17, "burner_watch", "fold" },
+				{ 22, "burner_watch", "lay_turf" }, { 23, "burner_watch", "fold" }, { 27, "burner_watch", "lay_turf" }, { 28, "burner_watch", "fold" },
+			} },
+			ww_raker = { speed = WALK, side = 1, day = { { 7, "burner_rake", "rake_coal" }, { 12, "burner_rake", "fold" }, { 13.3, "burner_rake", "rake_coal" }, { 17.5, "tent", "home" } } },
+			ww_beekeeper = { speed = WALK, side = 1, day = {
+				{ 7.5, "beekeeper", "tend_hives" }, { 11.5, "hive_house", "home" }, { 14, "beekeeper", "tend_hives" }, { 17.5, "hive_house", "home" },
+			} },
+		},
+	},
 	gilded_path = {
 		needs = "gilded_path.vessina_road",
 		people = {
@@ -528,7 +552,7 @@ local standing: { [string]: { { any } } } = {
 	ve_guard = GUARD, ve_servant = SWEEPER,
 	lu_guard = GUARD, lu_guard_2 = { { 0, "fold" }, { 6, "stand" }, { 10, "fold" }, { 13, "stand" }, { 18, "fold" } }, lu_cleric = PRIEST, pell = PRIEST,
 	hesper = SCHOLAR,
-	-- Woods and fields: no lanes there yet, so nobody walks home. She is there at every hour, and a burning mound is watched day and night.
+	-- Woods and fields: the old woman and the stacker have no lanes, the others have a day plan above and do this only until it runs. She is there at every hour, and a burning mound is watched day and night.
 	wo_warner = { { 0, "warn_off" } },
 	fi_shepherd = { { 0, "stand" }, { 5.5, "lean_crook" }, { 20.5, "stand" } },
 	fi_binder = { { 0, "stand" }, { 6, "bind_sheaf" }, { 12, "fold" }, { 13, "bind_sheaf" }, { 18.5, "stand" } },
