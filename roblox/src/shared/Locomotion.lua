@@ -84,7 +84,7 @@ function L.new()
 		time = 0, sideS = 0, fwdS = 1, vy = 0, lastVy = 0,
 		lead = 1, leap = 0, landHard = 0, landPow = 0, skid = 0, exert = 0, low = 0,
 		dashT = 0, dashDur = 0.3, dashKind = nil, dashF = 1, dashS = 0,
-		pkState = nil, pkT = 0, pkW = 0, pkOut = 0,
+		pkState = nil, pkT = 0, pkW = 0, pkOut = 0, pkSlow = 0,
 		move = {}, pkShown = {}, pkLast = {}, moveArms = {}, pkArms = {}, -- poses reused every frame
 		seed = math.random() * 40,
 		fw = FOOT.new(),
@@ -370,7 +370,7 @@ local function parkourMove(state, t, from)
 	end
 	local m = MOVES[PK_MOVE[state] or ""]
 	if not m then return nil end
-	if state == "slide" then return m, 1, 0.5 * smooth(0.2 + t / 0.26) end -- down at once, and it stays there
+	if state == "slide" then return m, 1, 0.36 * smooth(0.2 + t / 0.24) end -- down at once; the rest of the way as it slows
 	return m, 1, m.loop and t / m.seconds or t / PK_TIME[state]
 end
 -- Poses written here: fn(pose, t, u, w, lean) adds itself with weight w and returns the sink.
@@ -831,7 +831,7 @@ function L.update(st, dt, root, grounded, opts)
 		add(pose, "W", q[7], 0, 0, a)
 		add(pose, "R", -4 * st.leap, 7 * st.lead * st.leap * math.clamp(c + 0.6, 0, 1), 0, a)
 		add(pose, "W", 0, -12 * st.lead * st.leap * math.clamp(c + 0.6, 0, 1), 0, a)
-		local mineR, mineL = armed == "none" and 1 or 0.2, armed == "two" and 0 or 1
+		local mineR, mineL = armed == "none" and 1 or 0.08, armed == "two" and 0 or 1
 		-- the arm across from the leading leg goes forward with it
 		local rA, lA = st.lead > 0 and 11 or 8, st.lead > 0 and 8 or 11
 		add(pose, "RS", q[rA] + r2, 0, q[rA + 1] + r1, aa * mineR)
@@ -885,7 +885,7 @@ function L.update(st, dt, root, grounded, opts)
 			st.pkFade = (st.pkW or 0) > 0.3 and 1 or 0
 			if st.pkFade > 0 then
 				for key, v in pairs(st.pkShown) do put(st.pkLast, key, v[1], v[2], v[3]) end
-				st.pkLastDrop = st.pkDrop or 0
+				st.pkLastDrop, st.pkNew = st.pkDrop or 0, true
 			end
 		end
 		st.pkT += dt
@@ -899,16 +899,21 @@ function L.update(st, dt, root, grounded, opts)
 	else
 		st.pkOut = 0
 	end
-	st.pkW = math.clamp((st.pkW or 0) + (pk and dt / 0.12 or -dt / (rising and 0.32 or 0.2)), 0, 1)
+	st.pkW = math.clamp((st.pkW or 0) + (pk and dt / 0.12 or -dt / (rising and 0.36 or 0.2)), 0, 1)
 	if st.pkW <= 0 and not pk then st.pkState = nil end
 	if st.pkState and st.pkW > 0 then
-		local pw = smooth(st.pkW)
+		local pw = smooth(rising and st.pkW * 1.5 or st.pkW) -- (the hand has to finish its push)
 		st.pkLean = approach(st.pkLean or 0, math.deg(type(opts) == "table" and tonumber(opts.lean) or 0), 14, dt)
 		local shownPose = st.pkShown
 		local d
 		local m, mir, u = parkourMove(st.pkState, st.pkT or 0, st.pkFrom)
 		if m then
-			if rising then u += 0.36 * smooth(st.pkOut / 0.28) end
+			if st.pkState == "slide" then
+				-- the slower it gets the further it sinks back; then up off the hand
+				if pk then st.pkSlow = approach(st.pkT <= dt * 1.5 and 0 or st.pkSlow, 0.14 * (1 - math.clamp((speed - 16) / 13, 0, 1)), 9, dt) end
+				u += st.pkSlow
+				if rising then u += (0.86 - u) * smooth(st.pkOut / 0.3) end
+			end
 			d = readMove(shownPose, m, u, mir, bladeR, bladeL) * scale
 			soften(st.pkArms, shownPose, dt, st.pkT <= dt * 1.5)
 			if st.pkState == "slide" then
@@ -918,19 +923,41 @@ function L.update(st, dt, root, grounded, opts)
 					onFoot(1, at.X, at.Z, at.Y, "slide", 0.8)
 				end
 				-- the ground rattles through the body
-				local rt = st.pkT * 23
-				d += 0.03 * math.sin(rt)
-				shownPose.W[1] += 1.2 * math.sin(rt + 0.8)
-				shownPose.N[1] -= 0.8 * math.sin(rt + 1.4)
+				local rt, hard = st.pkT * 27, math.clamp(speed / 28, 0, 1) * (rising and 0 or 1)
+				d += (0.03 * math.sin(rt) + 0.02 * math.sin(rt * 1.73)) * hard
+				shownPose.W[1] += (1.4 * math.sin(rt + 0.8) + 0.9 * math.sin(rt * 1.61)) * hard
+				shownPose.N[1] -= 1.1 * math.sin(rt + 1.4) * hard
+				shownPose.R[3] += 3.5 * math.sin(st.pkT * 5.3) * hard -- and it balances on its hip
+				shownPose.W[2] += 5 * math.sin(st.pkT * 5.3 - 0.5) * hard
+				shownPose.RS[1] += 12 * math.sin(st.pkT * 5.3 + 0.7) * hard
+				shownPose.RS[3] += (5 + 5 * math.sin(st.pkT * 5.3 - 0.6)) * hard
 			end
 		else
 			for _, v in pairs(shownPose) do v[1], v[2], v[3] = 0, 0, 0 end
 			d = PK[st.pkState](shownPose, st.pkT or 0, 0, 1, st.pkLean)
 		end
 		if (st.pkFade or 0) > 0 then
-			st.pkFade = math.max(0, st.pkFade - dt / 0.09)
+			st.pkFade = math.max(0, st.pkFade - dt / (st.pkState == "kick" and 0.13 or 0.09))
+			if st.pkNew then
+				-- (a blade held behind reads the same a whole turn on: the wrist takes the short way over)
+				st.pkNew = false
+				for _, key in ipairs({ "RW", "LW" }) do
+					local v, p = st.pkLast[key], shownPose[key]
+					if v and p then v[1] = p[1] + wrapDeg(v[1] - p[1]) end
+				end
+			end
 			local k = smooth(st.pkFade)
-			toward(shownPose, st.pkLast, k)
+			local kb = st.pkState == "kick" and smooth(st.pkFade * 2.9 - 1.9) or k -- the push off a wall is short: legs and body show all of it, the arms swing over
+			for key, v in pairs(st.pkLast) do
+				local p = shownPose[key]
+				if p then
+					local e = L.CarryJoints[key] and k or kb
+					p[1] += (v[1] - p[1]) * e
+					p[2] += (v[2] - p[2]) * e
+					p[3] += (v[3] - p[3]) * e
+				end
+			end
+			k = kb
 			d += (st.pkLastDrop - d) * k
 		end
 		st.pkDrop = d
@@ -948,6 +975,7 @@ function L.update(st, dt, root, grounded, opts)
 	local drop = (sink * scale - st.low * scale - fw.stairs) * (1 - a) * (1 - full) + dashDrop
 	-- feet on the ground: solved from where they stand -------------------------------
 	local own = (1 - full) * (spots and 1 or 1 - (st.dashKind and dw or 0)) * (1 - smooth(a * 1.3))
+	if rising then own = math.max(own, smooth((1 - full) * 2.2)) end -- the feet find the ground before the body is all the way up
 	if spots then own = math.max(own, spotK) end
 	if own > 0.01 then
 		local r, br = pose.R, full_.baseR
@@ -985,6 +1013,15 @@ function L.update(st, dt, root, grounded, opts)
 			local side, ft = sg > 0 and "R" or "L", sg > 0 and R_ or L_
 			local wx, wz = (ft.x - fr.x) / scale, (ft.z - fr.z) / scale
 			local toe, rise = ft.toe, ft.up + ft.ground
+			if not fw.gait then
+				-- a leg never crosses the other under a turning body
+				local px, pz = wx * fr.rx + wz * fr.rz, wx * fr.bx + wz * fr.bz
+				local over = LC.Feet.Apart - (px * cy - pz * sy) * sg
+				if over > 0 then
+					px, pz = over * sg * cy, -over * sg * sy
+					wx, wz = wx + px * fr.rx + pz * fr.bx, wz + px * fr.rz + pz * fr.bz
+				end
+			end
 			local turn = wrapRad(ft.yaw - fr.yaw)
 			if not grounded then
 				-- pushing off: the toes are the last to leave
@@ -1015,7 +1052,7 @@ function L.update(st, dt, root, grounded, opts)
 	add(pose, "N", -(rx + wst[1]) * hs, math.clamp(-(ry + wst[2]) * (hs + 0.1), -70, 70) + headLook, -(rz + wst[3]) * hs * 0.85, 1)
 
 	weightsOut.move = math.max(move, dw)
-	weightsOut.travel = math.max(going, st.leap * st.air) -- also off the ground: a carried weapon stays carried
+	weightsOut.travel = math.max(going, st.air) -- also off the ground: a carried weapon stays carried
 	weightsOut.run = run
 	weightsOut.air = st.air
 	weightsOut.full = full

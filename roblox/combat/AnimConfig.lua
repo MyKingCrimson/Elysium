@@ -271,6 +271,7 @@ C.Loco = {
 		Slack = 0.85, -- studs a standing foot may fall behind the stride before it slips along
 		StepTime = 0.2, StepLift = 0.1, StepLiftFar = 0.16, -- a step on the spot: seconds, height, extra height of a wide one
 		Off = 0.42, OffTurn = 0.7, OffBoth = 1.15, -- studs or radians off its place that make a foot step; from OffBoth on it does not wait for the other
+		Apart = 0.26, -- studs each foot keeps to its own side while the body turns on the spot
 		StepTurn = 1.5, -- radians one step on the spot turns at most: a half turn is two small steps
 		Tidy = 0.12, TidyTurn = 0.2, TidyAfter = 0.22, -- smaller gaps are closed after this many seconds
 		GroundUp = 1.05, GroundDown = 0.6, PitchMost = 32, -- how far feet follow steps (body studs) and slopes (degrees)

@@ -306,14 +306,14 @@ local function bake(name, P)
 	end
 	-- the spot of a hand at a key in root space
 	local function spec(k, id, blade)
-		local s = blade and k[id .. "1"] or k[id]
+		local s = blade == "shield" and k[id .. "2"] or blade == true and k[id .. "1"] or k[id]
 		return s
 	end
 	for _, A in ipairs(ARMS) do
 		local tag = A[2] .. (A[4] == "shield" and "2" or A[4] and "1" or "0")
 		local base
 		for i, k in ipairs(keys) do
-			local s = spec(k, A[2], A[4] == true)
+			local s = spec(k, A[2], A[4])
 			local R, W, N = trunk(k)
 			local limbs = {}
 			for _, L in ipairs(LEGS) do for _, l in ipairs({ legParts(R, L[1], k.leg[L[1]]) }) do table.insert(limbs, l) end end
