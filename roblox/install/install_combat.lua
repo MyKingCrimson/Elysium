@@ -8125,25 +8125,228 @@ end
 return DashGhosts
 ]==========])
 
+put(SERVICES.RS, "ModuleScript", "MotionMath", [==========[
+--!strict
+-- Purpose: small tools for creatures that are moved by code: easing, soft following, turns, and a limb of two parts that reaches a point.
+-- Dependencies: none.
+-- Public: smooth, between, swell, pulse, chance, follow, align, limb, bend (see each).
+
+local MotionMath = {}
+
+export type Spring = { x: number, v: number }
+
+-- 0 to 1 without a jerk: speed and acceleration are nothing at both ends.
+function MotionMath.smooth(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * u * (u * (6 * u - 15) + 10)
+end
+
+function MotionMath.between(t: number, from: number, to: number): number
+	return MotionMath.smooth((t - from) / (to - from))
+end
+
+-- Up and down again: 0 at the ends, 1 in the middle part.
+function MotionMath.swell(t: number, from: number, hold: number, release: number, to: number): number
+	return MotionMath.between(t, from, hold) * (1 - MotionMath.between(t, release, to))
+end
+
+-- A start: up at once, down slowly. 0 before 0 and after rise + fall.
+function MotionMath.pulse(t: number, rise: number, fall: number): number
+	if t <= 0 or t >= rise + fall then return 0 end
+	if t < rise then return MotionMath.smooth(t / rise) end
+	return 1 - MotionMath.smooth((t - rise) / fall)
+end
+
+-- The same number between 0 and 1 for the same n, every time.
+function MotionMath.chance(n: number): number
+	return (math.sin(n * 127.1 + 3421.4) * 43758.5453) % 1
+end
+
+-- A value that follows another softly: it never starts, stops or turns round at once.
+function MotionMath.follow(s: Spring, goal: number, speed: number, dt: number): number
+	local off, fade = s.x - goal, math.exp(-speed * dt)
+	local push = (s.v + speed * off) * dt
+	s.v = (s.v - speed * push) * fade
+	s.x = goal + (off + push) * fade
+	return s.x
+end
+
+-- The shortest turn that brings direction a onto direction b.
+function MotionMath.align(a: Vector3, b: Vector3): CFrame
+	local axis = a:Cross(b)
+	local size = axis.Magnitude
+	if size < 1e-6 then return CFrame.new() end
+	return CFrame.fromAxisAngle(axis / size, math.atan2(size, a:Dot(b)))
+end
+
+-- A frame with x along `way`, and the bend in its xy plane.
+local function plane(way: Vector3, bend: Vector3): CFrame
+	local x = way.Unit
+	local z = x:Cross(bend).Unit
+	return CFrame.fromMatrix(Vector3.new(), x, z:Cross(x), z)
+end
+
+export type Limb = { upper: Vector3, lower: Vector3, l1: number, l2: number, back: CFrame }
+
+-- What stays the same of a limb a-b-c (points, at rest), for `bend`: made once.
+function MotionMath.limb(a: Vector3, b: Vector3, c: Vector3): Limb
+	local upper, lower = b - a, c - b
+	return { upper = upper, lower = lower, l1 = upper.Magnitude, l2 = lower.Magnitude, back = plane(c - a, upper):Inverse() }
+end
+
+-- A limb whose first joint is now at `from` and whose end must be at `to`. `held` is how its parent has turned
+-- (it carries the bend along), `roll` swings the bend round the straight line from end to end. Returns how each part turns from rest.
+function MotionMath.bend(limb: Limb, from: Vector3, to: Vector3, held: CFrame, roll: number): (CFrame, CFrame)
+	local upper, l1, l2 = limb.upper, limb.l1, limb.l2
+	local way = to - from
+	local far = math.clamp(way.Magnitude, math.abs(l1 - l2) + 0.01, l1 + l2 - 0.01) -- out of reach: as far as it goes
+	local unit = way.Unit
+	local bend = held:VectorToWorldSpace(upper)
+	if roll ~= 0 then bend = CFrame.fromAxisAngle(unit, roll) * bend end
+	local now = plane(way, bend)
+	local along = (l1 * l1 + far * far - l2 * l2) / (2 * far)
+	local knee = now * Vector3.new(along, math.sqrt(math.max(l1 * l1 - along * along, 0)), 0)
+	local carried = now * limb.back
+	local first = MotionMath.align((carried * upper).Unit, knee.Unit) * carried
+	local second = MotionMath.align((carried * limb.lower).Unit, (unit * far - knee).Unit) * carried
+	return first, second
+end
+
+return MotionMath
+]==========])
+
+put(SERVICES.RS, "ModuleScript", "EyeCluster", [==========[
+--!strict
+-- Purpose: the eyes of a mindflayer: a small cluster that finds you one after another, and whose cold lights come on in the same order as a strike builds up. Maths only.
+-- Dependencies: MotionMath.
+-- Public: EyeCluster.new(parts, seed?) -> state; EyeCluster.update(state, dt, pose, look?, wind?, lit?) writes the eyes and lights into pose.
+--
+-- What it needs is in the parts: `eye` (which eye a joint belongs to, 1 notices first), `most` (degrees it may turn), `looks` (where the eye looks at rest);
+-- `light` (whose light it is) and `rise` (how far it slides until all of it shows). The first eye is the deepest, a chain of joints from its rim down to its floor.
+-- look: whom it watches, in the axes of what the eyes sit on and from where the pivots count; nil: nobody. wind: 0 to 1, how near a strike is.
+-- lit: 1, or less as they go out: the last to notice first, the deepest last.
+local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+
+export type Part = { parent: string?, pivot: Vector3, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3? }
+
+local EyeCluster = {}
+
+local CFG = {
+	Later = 0.13, -- seconds from one eye noticing you to the next
+	Step = 2.5, StepMore = 0.8, -- degrees you move before an eye turns after you, and more for each later eye: they never turn all at once
+	Hold = 0.16, -- seconds it looks before it turns again
+	Quick = 19, Slow = 0.62, -- how fast the floor of an eye turns, and each ring above it as a share of the one below
+	Wander = { 1.3, 3.1 }, WanderWide = 0.7, -- alone: seconds from one look to the next, and how far, in shares of the most
+	Calm = 0.16, CalmBreath = 0.07, Breath = 5.2, -- how much of its light the deepest eye shows with nobody near; the others are dark
+	Seen = 0.42, -- how much of its light an eye shows once it has found you
+	Light = 9, -- how fast a light comes and goes
+}
+
+type Joint = { name: string, most: number, x: { any } }
+type Eye = { n: number, joints: { Joint }, pivot: Vector3, looks: Vector3, most: number, aim: Vector3, at: number, wait: number, glow: any, light: string?, rise: Vector3 }
+export type State = { eyes: { Eye }, t: number, seed: number, seen: boolean, since: number }
+
+function EyeCluster.new(parts: { [string]: Part }, seed: number?): State
+	local found: { [number]: Eye } = {}
+	local function eyeOf(n: number): Eye
+		local known = found[n]
+		if known then return known end
+		local e: Eye = { n = n, joints = {}, pivot = Vector3.new(), looks = Vector3.new(0, 0, -1), most = 0, aim = Vector3.new(0, 0, -1), at = 0, wait = 0, glow = { x = 0, v = 0 }, light = nil, rise = Vector3.new() }
+		found[n] = e
+		return e
+	end
+	for name, part in parts do
+		if part.eye and part.most and part.looks then
+			local e = eyeOf(part.eye)
+			table.insert(e.joints, { name = name, most = part.most, x = { { x = 0, v = 0 }, { x = 0, v = 0 }, { x = 0, v = 0 } } })
+			e.most += part.most
+			e.looks, e.aim = part.looks.Unit, part.looks.Unit
+			e.pivot = part.pivot
+		elseif part.light and part.rise then
+			local e = eyeOf(part.light)
+			e.light, e.rise = name, part.rise
+		end
+	end
+	local state: State = { eyes = {}, t = 0, seed = seed or 1, seen = false, since = -10 }
+	for _, e in found do
+		table.sort(e.joints, function(a, b) return a.name < b.name end) -- from the rim to the floor
+		table.insert(state.eyes, e)
+	end
+	table.sort(state.eyes, function(a, b) return a.n < b.n end)
+	return state
+end
+
+-- Where an eye with nobody to look at turns next.
+local function somewhere(state: State, e: Eye): Vector3
+	local n = state.seed * 7 + e.n * 13 + math.floor(state.t * 10)
+	local side = e.looks:Cross(Vector3.new(0, 1, 0)).Unit
+	local around = CFrame.fromAxisAngle(e.looks, 2 * math.pi * MM.chance(n)) * side
+	return CFrame.fromAxisAngle(around, math.rad(e.most * CFG.WanderWide * MM.chance(n + 0.5))) * e.looks
+end
+
+function EyeCluster.update(state: State, dt: number, pose: { [string]: CFrame }, look: Vector3?, wind: number?, lit: number?)
+	state.t += dt
+	local t, count = state.t, #state.eyes
+	local sees = look ~= nil
+	if sees ~= state.seen then state.seen, state.since = sees, t end
+	for i, e in state.eyes do
+		-- it has found you, or lost you, a moment after the eye before it
+		local found = sees == (t - state.since >= CFG.Later * (i - 1))
+		if found and look then
+			local way = (look - e.pivot).Unit
+			local off = math.deg(math.acos(math.clamp(way:Dot(e.aim), -1, 1)))
+			if off > CFG.Step + CFG.StepMore * (i - 1) and t - e.at > CFG.Hold then e.aim, e.at, e.wait = way, t, 0 end
+		elseif t - e.at > e.wait then
+			e.aim, e.at = somewhere(state, e), t
+			e.wait = CFG.Wander[1] + (CFG.Wander[2] - CFG.Wander[1]) * MM.chance(state.seed + e.n + t)
+		end
+		local axis = e.looks:Cross(e.aim)
+		local size = axis.Magnitude
+		local turn = if size > 1e-5 then axis / size * math.min(math.deg(math.atan2(size, e.looks:Dot(e.aim))) / e.most, 1) else Vector3.new()
+		-- the floor of the eye turns first, ring after ring follows
+		local quick = CFG.Quick
+		for k = #e.joints, 1, -1 do
+			local j = e.joints[k]
+			local now = Vector3.new(MM.follow(j.x[1], turn.X, quick, dt), MM.follow(j.x[2], turn.Y, quick, dt), MM.follow(j.x[3], turn.Z, quick, dt))
+			local far = now.Magnitude
+			pose[j.name] = if far > 1e-5 then CFrame.fromAxisAngle(now / far, math.rad(j.most * far)) else CFrame.new()
+			quick *= CFG.Slow
+		end
+		if e.light then
+			local calm = if i == 1 then CFG.Calm + CFG.CalmBreath * math.sin(t * 2 * math.pi / CFG.Breath) else 0
+			local glow = if found then CFG.Seen else calm
+			glow += (1 - glow) * MM.smooth(((wind or 0) * (count + 1) - (i - 1)) / 2)
+			glow *= math.clamp((lit or 1) * count - (i - 1), 0, 1)
+			pose[e.light] = CFrame.new(e.rise * MM.follow(e.glow, glow, CFG.Light, dt))
+		end
+	end
+end
+
+return EyeCluster
+]==========])
+
 put(SERVICES.RS, "ModuleScript", "KeeperMotion", [==========[
 --!strict
 -- Purpose: how the FieldKeeper moves: feeding, listening, speaking through its sleeper, attacking, letting go. Maths only.
--- Dependencies: none.
+-- Dependencies: EyeCluster.
 -- Public: KeeperMotion.new(parts) -> state; KeeperMotion.update(state, dt, input) -> pose, sleeper; KeeperMotion.reach(state, move, frame); KeeperMotion.Moves, ReleaseSeconds.
 --
--- parts: name -> { parent, pivot, centre, along?, hinge? }, in studs from the sleeper's HumanoidRootPart, at rest (= feeding).
+-- parts: name -> { parent, pivot, centre, along?, hinge? and what EyeCluster needs }, in studs from the sleeper's HumanoidRootPart, at rest (= feeding).
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's or a Motor6D's Transform. sleeper: R15 joint -> degrees, drop (studs), and for
--- the creature: dark (0 to Dark, tint toward black), fade and eyeFade (transparency), swallow (0 to 1 while a mouthful goes down, else nil).
+-- the creature: dark (0 to Dark, tint toward black), fade (transparency), swallow (0 to 1 while a mouthful goes down, else nil).
 -- A piece that is missing is skipped, so a lighter model still moves.
 
-export type Part = { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3? }
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
+
+export type Part = { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, light: number?, open: number? }
 export type Input = {
 	mode: string, -- "still" | "speaking" | "fighting" | "letting_go"
 	look: Vector3?, -- the nearest player's head, from the sleeper's root in its own axes
 	move: string?, -- a name in Moves, while an attack plays
+	flare: number?, -- 0 to 1: how far the plates open for an attack somebody else plays (KeeperCrawl)
+	wind: number?, -- 0 to 1: and how far that one has built up; the eyes light up with it
 	frame: number?, -- its frame, 60 a second
 	hurt: boolean?, -- true on the frame a blow lands on it
-	lit: boolean?, -- by day: its eye goes with the body, a lone eye only hangs in the dark
 	torso: CFrame?, -- how the sleeper's upper body has moved from rest; the creature goes with it
 }
 
@@ -8169,15 +8372,12 @@ local CFG = {
 	SwallowSide = 0.8, -- ...and beside and behind, with the plates riding on it; far less down the trunk
 	Flinch = 0.45, -- seconds a blow shakes it: plates clap shut, it ducks; the sleeper does not feel it
 	Cut = 13, -- how fast the pose left behind by an attack that begins, ends or is cut short dies away
-	EyeReach = 34, -- degrees the open eye can turn
-	EyeStep = 5, -- degrees you move before it turns after you
-	EyeSpeed = 15,
 	Talk = 3.2, -- seconds of speech, then...
 	Listen = 3.4, -- ...it waits for the answer
 	SpareLift = 11, -- degrees the idle legs stand off the sleeper's shoulders
 	LegsBelow = 4, -- pairs of legs above this one hold the sleeper's arms, the rest its legs
 	Clear = { 0.4, 0.22, -0.1, -0.06 }, -- how much further out the first pieces of a resting arm point than the model has them: clear of the crown
-	Round = 6.5, -- degrees the folds at the back stand off, round the back of the sleeper's head
+	Round = 8, -- degrees the folds at the back stand off, round the back of the sleeper's head
 	Seed = 11,
 	Neck = Vector3.new(0, 0.97, 0), Nod = -8.4, -- where the sleeper's neck turns, from its root, and how far its head hangs while the creature feeds
 }
@@ -8311,7 +8511,7 @@ export type State = {
 	plates: { Hinge }, folds: { Hinge }, grips: { Hinge }, tips: { Hinge }, spares: { Hinge }, limbs: { Limb },
 	swells: { { name: string, out: Vector3, row: number, size: number } }, sway: number, lung: number,
 	springs: { [string]: Spring }, rows: { Spring }, hark: { Spring }, carried: { string }, off: { [string]: Carry }, was: { [string]: CFrame }, before: { [string]: CFrame },
-	lean: { [string]: number }, t: number, letGo: number?, hurt: number, move: string?, eye: Vector3, eyeAt: number, talkAt: number, mode: string,
+	lean: { [string]: number }, t: number, letGo: number?, hurt: number, move: string?, eyes: any, talkAt: number, mode: string,
 }
 
 -- The axis a piece turns about to swing its free end outward.
@@ -8330,11 +8530,11 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 		parts = parts, pose = {}, sleeper = {}, plates = {}, folds = {}, grips = {}, tips = {}, spares = {}, limbs = {},
 		swells = {}, sway = 0, lung = 0,
 		springs = {}, rows = {}, hark = {}, carried = {}, off = {}, was = {}, before = {}, lean = { pitch = 0, twist = 0, head = 0 },
-		t = 0, letGo = nil, hurt = 0, move = nil, eye = Vector3.new(0, 0, -1), eyeAt = 0, talkAt = 0, mode = "still",
+		t = 0, letGo = nil, hurt = 0, move = nil, eyes = EYES.new(parts), talkAt = 0, mode = "still",
 	}
 	local rim, count = Vector3.new(), 0
 	for name, part in parts do
-		if string.match(name, "^Fold%d") then
+		if string.match(name, "^Fold%d$") then
 			rim += part.pivot
 			count += 1
 		end
@@ -8348,7 +8548,7 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 			local parent = part.parent and parts[part.parent]
 			outward = part.centre - (if parent then parent.centre else Vector3.new())
 			middleOne = string.match(name, "Mid$") ~= nil
-		elseif string.match(name, "^Fold%d") then
+		elseif string.match(name, "^Fold%d$") then
 			list, outward = state.folds, flat(part.pivot - rim)
 		elseif string.match(name, "^Grip") then
 			-- the far half opens forward, clear of the arm, and only then the near half swings out
@@ -8412,8 +8612,8 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 	end
 	for row = 1, ROWS do state.rows[row] = { x = CFG.Shut, v = 0 } end
 	for k = 1, ARM do state.hark[k] = { x = 0, v = 0 } end
-	for name in parts do
-		if not (string.match(name, "^Plate") or string.match(name, "^Swell") or name == "Eye" or name == "Head") then table.insert(state.carried, name) end
+	for name, part in parts do
+		if not (string.match(name, "^Plate") or string.match(name, "^Swell") or part.eye or part.light or part.open or name == "Head") then table.insert(state.carried, name) end
 	end
 	return state
 end
@@ -8437,7 +8637,7 @@ local function toTurn(cf: CFrame): Vector3
 end
 
 -- An attack begins, ends or is cut short: the new motion runs at once, and the difference with the pose and the
--- speed on screen dies away, so nothing jumps. Plates, skin and eye follow softly by themselves.
+-- speed on screen dies away, so nothing jumps. Plates, skin and eyes follow softly by themselves.
 local function carry(state: State, changed: boolean, dt: number)
 	local fade = math.exp(-CFG.Cut * dt)
 	for _, name in state.carried do
@@ -8582,27 +8782,6 @@ local function syllables(t: number): number
 	return word * (0.5 + 0.5 * sin(t * 13 + 2.2 * sin(t * 3.1)))
 end
 
-local EYE_REST = Vector3.new(0, 0, -1)
-
-local function turnEye(state: State, look: Vector3?, dt: number)
-	local eye = state.parts.Eye
-	if not eye then return end
-	local goal = EYE_REST
-	if look then
-		local to = look - eye.pivot
-		if to.Magnitude > 0.1 then goal = to.Unit end
-	end
-	local off = math.deg(math.acos(math.clamp(goal:Dot(EYE_REST), -1, 1)))
-	if off > CFG.EyeReach then goal = mix(EYE_REST, goal, CFG.EyeReach / off) end
-	-- it holds, then turns to where you are now
-	local gap = math.deg(math.acos(math.clamp(goal:Dot(state.eye), -1, 1)))
-	if gap > CFG.EyeStep or (state.t - state.eyeAt > 1.3 and gap > 0.5) then
-		state.eye, state.eyeAt = goal, state.t
-	end
-	local to = Vector3.new(soft(state, "eyeX", state.eye.X, CFG.EyeSpeed, dt), soft(state, "eyeY", state.eye.Y, CFG.EyeSpeed, dt), -1)
-	state.pose.Eye = align(EYE_REST, Vector3.new(to.X, to.Y, -math.sqrt(math.max(1 - to.X * to.X - to.Y * to.Y, 0.1))).Unit)
-end
-
 -- When a leg lets go: the lowest pair first.
 local function releaseAt(h: Hinge): number
 	return 2.7 + 0.35 * (4 - h.rank)
@@ -8702,7 +8881,7 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 
 	-- plates: what opens them starts at the head and runs down the back, each row after the one before it
 	local flare = 0
-	if move then flare = swell(frame, move.flare[1], move.flare[2], move.flare[3], move.flare[4]) end
+	if move then flare = swell(frame, move.flare[1], move.flare[2], move.flare[3], move.flare[4]) elseif input.flare then flare = input.flare end
 	local slack = if gone then swell(go, 0.4, 1.6, 4.6, 6.2) else 0
 	local wanted = 1.2 + 1.2 * echo + 6 * harking + talking * (3 + 1.5 * sin(w * 0.9)) + fight * (3 + 1.2 * sin(w * 1.4)) + 6 * slack
 	local lead = math.clamp(wanted + (CFG.Open - wanted) * flare, CFG.Shut, CFG.Open) * (1 - math.min(hurt, 1))
@@ -8779,14 +8958,9 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	turn(state, "Crown", 1.2 * sin(phase - 1) * calm - 3 * headUp - 4 * away - 5 * hurt + 0.35 * (crownLate - neckLate), 0, 0)
 	local tilt = (if which == 4 then 2.5 * once else 0) + 5 * harking
 	turn(state, "Head", -7 * headUp, headTo, tilt)
-	turnEye(state, look, dt)
-	-- it opens wide after every swallow, before a strike, and as it leaves; it closes last of all
-	local wide = soft(state, "wide", math.max(held, 0.5 * harking, if move then swell(frame, 4, move.still[1], move.hit[2], move.frames) else 0, headUp), 16, dt)
-	local closing = between(go, 8.35, 8.75)
-	local blink = swell(stir, 3.2, 3.4, 3.46, 3.8) * quiet
-	local lid = (9 * wide - 47 * blink) * (1 - closing) - 47 * closing -- mostly open at rest; -47 is shut
-	turn(state, "LidUpper", lid, 0, 0)
-	turn(state, "LidLower", -0.6 * lid, 0, 0)
+	-- its eyes light up one by one with whatever is coming, and go out one by one before the dark takes it
+	local wind = if move then swell(frame, 4, move.still[2], move.hit[1], move.hit[2] + 10) else input.wind or 0
+	EYES.update(state.eyes, dt, state.pose, if close then look else nil, math.max(wind, 0.3 * voice), 1 - between(go, 7.2, 8.5))
 
 	-- the mouthful: the skin swells and sinks back, row after row, and less toward the tail
 	local swallow: number? = nil
@@ -8862,10 +9036,9 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	s.RH, s.LH = { 14 * lower - 0.35 * pitchTo, 0, 2 + 4 * lower }, { 14 * lower - 0.35 * pitchTo, 0, -2 - 4 * lower }
 	s.RK, s.LK = { -knee, 0, 0 }, { -knee, 0, 0 }
 	s.RA, s.LA = { -45 * lower, 0, 0 }, { -45 * lower, 0, 0 }
-	-- it goes dark as it backs away, not see-through; the eye is the last of it
+	-- it goes dark as it backs away, not see-through; the light in its deepest eye is the last of it
 	s.dark = CFG.Dark * between(go, 5.7, 7.7)
-	s.fade = between(go, 7.9, 8.35)
-	s.eyeFade = if input.lit then s.fade else between(go, 8.75, KeeperMotion.ReleaseSeconds)
+	s.fade = between(go, 8.45, KeeperMotion.ReleaseSeconds)
 	s.swallow = swallow
 	return state.pose, s
 end
@@ -8876,7 +9049,7 @@ return KeeperMotion
 put(SERVICES.RS, "ModuleScript", "KeeperRig", [==========[
 --!strict
 -- Purpose: the pieces of the FieldKeeper: what each hangs on, its pivot and its middle, in studs from the sleeper's HumanoidRootPart, at rest.
--- Dependencies: none. Made by tools/keeper/rig.py from keeper-v2/FieldKeeper.json; do not edit.
+-- Dependencies: none. Made by tools/keeper/rig.py from keeper-v3/FieldKeeper.json; do not edit.
 -- Public: KeeperRig.Parts (what KeeperMotion.new takes).
 return {
 	Parts = {
@@ -8895,16 +9068,41 @@ return {
 		ArmRight6 = { parent = "ArmRight5", pivot = Vector3.new(-2.0972, -0.5494, -0.8004), centre = Vector3.new(-1.9332, -0.9852, -0.7723), along = Vector3.new(0.351, -0.7972, 0.0488) },
 		ArmRight7 = { parent = "ArmRight6", pivot = Vector3.new(-1.7462, -1.3466, -0.7516), centre = Vector3.new(-1.505, -1.4861, -0.7787), along = Vector3.new(0.3962, -0.2034, -0.0484) },
 		Crown = { parent = "Neck", pivot = Vector3.new(-0.2288, 4.6844, 0.6437), centre = Vector3.new(-0.1885, 3.3655, -0.0075) },
-		Eye = { parent = "Head", pivot = Vector3.new(-0.7687, 1.9898, -1.1983), centre = Vector3.new(-0.7687, 1.9898, -1.1983) },
-		Fold1 = { parent = "Head", pivot = Vector3.new(-0.0535, 1.3935, -1.2747), centre = Vector3.new(-0.0863, 0.7958, -0.9536) },
-		Fold2 = { parent = "Head", pivot = Vector3.new(-0.8533, 1.5454, -1.0897), centre = Vector3.new(-0.6156, 0.8703, -0.7802) },
-		Fold3 = { parent = "Head", pivot = Vector3.new(-1.0302, 2.2584, -0.4592), centre = Vector3.new(-0.797, 1.0657, -0.2988) },
-		Fold4 = { parent = "Head", pivot = Vector3.new(-0.9622, 2.2613, 0.2735), centre = Vector3.new(-0.6795, 1.1084, 0.2156) },
-		Fold5 = { parent = "Head", pivot = Vector3.new(-0.424, 2.2562, 0.6928), centre = Vector3.new(-0.275, 1.0638, 0.4648) },
-		Fold6 = { parent = "Head", pivot = Vector3.new(0.2864, 2.2565, 0.6997), centre = Vector3.new(0.27, 1.0494, 0.4296) },
-		Fold7 = { parent = "Head", pivot = Vector3.new(0.8663, 2.2549, 0.2618), centre = Vector3.new(0.6412, 1.0007, 0.0894) },
-		Fold8 = { parent = "Head", pivot = Vector3.new(0.9334, 2.256, -0.4263), centre = Vector3.new(0.6602, 1.0023, -0.52) },
-		Fold9 = { parent = "Head", pivot = Vector3.new(0.6774, 1.5099, -1.1365), centre = Vector3.new(0.3683, 0.8608, -0.8569) },
+		Eye1_1 = { parent = "Head", pivot = Vector3.new(-0.0771, 1.6324, -1.7251), centre = Vector3.new(-0.0869, 1.6624, -1.6473), eye = 1, most = 3, looks = Vector3.new(0.0619, -0.3336, -0.9407) },
+		Eye1_2 = { parent = "Eye1_1", pivot = Vector3.new(-0.0868, 1.6861, -1.5528), centre = Vector3.new(-0.0824, 1.6927, -1.5213), eye = 1, most = 6, looks = Vector3.new(0.0619, -0.3336, -0.9407) },
+		Eye1_3 = { parent = "Eye1_2", pivot = Vector3.new(-0.0755, 1.7073, -1.4626), centre = Vector3.new(-0.0897, 1.7328, -1.419), eye = 1, most = 6, looks = Vector3.new(0.0619, -0.3336, -0.9407) },
+		Eye1_4 = { parent = "Eye1_3", pivot = Vector3.new(-0.1161, 1.7753, -1.3575), centre = Vector3.new(-0.1162, 1.7861, -1.3269), eye = 1, most = 6, looks = Vector3.new(0.0619, -0.3336, -0.9407) },
+		Eye2 = { parent = "Head", pivot = Vector3.new(-0.0786, 2.6033, -1.3097), centre = Vector3.new(-0.0708, 2.619, -1.1006), eye = 2, most = 8, looks = Vector3.new(-0.0335, -0.0689, -0.9971) },
+		Eye3 = { parent = "Head", pivot = Vector3.new(-0.1206, 1.1189, -1.4572), centre = Vector3.new(-0.1318, 1.2192, -1.3135), eye = 3, most = 8, looks = Vector3.new(0.0667, -0.5721, -0.8175) },
+		Eye4 = { parent = "Head", pivot = Vector3.new(-0.5123, 1.4496, -1.4835), centre = Vector3.new(-0.4915, 1.5186, -1.3724), eye = 4, most = 8, looks = Vector3.new(-0.1606, -0.5223, -0.8375) },
+		Eye5 = { parent = "Head", pivot = Vector3.new(0.2237, 1.2842, -1.512), centre = Vector3.new(0.2213, 1.3484, -1.4305), eye = 5, most = 8, looks = Vector3.new(0.0241, -0.6143, -0.7887) },
+		Fold1 = { parent = "Head", pivot = Vector3.new(-0.0535, 1.3935, -1.2747), centre = Vector3.new(0.1055, 1.3493, -1.4122), shut = Vector3.new(-0.0002, -0.0641, 0.0977) },
+		Fold1Hem = { parent = "Fold1Tip", pivot = Vector3.new(-0.05, 0.5335, -1.1284), centre = Vector3.new(-0.0546, 0.5833, -1.1918), shut = Vector3.new(-0.0087, -0.13, 0.4536) },
+		Fold1Tip = { parent = "Fold1", pivot = Vector3.new(-0.05, 0.8586, -1.3194), centre = Vector3.new(-0.0414, 0.8354, -1.2039), shut = Vector3.new(-0.0024, -0.1896, 0.3514) },
+		Fold2 = { parent = "Head", pivot = Vector3.new(-0.8533, 1.5454, -1.0897), centre = Vector3.new(-0.8673, 1.5173, -1.1734), shut = Vector3.new(0.0047, -0.0335, 0.0167) },
+		Fold2Hem = { parent = "Fold2Tip", pivot = Vector3.new(-0.7552, 0.645, -1.1077), centre = Vector3.new(-0.6935, 0.6962, -1.012), shut = Vector3.new(0.3531, -0.1504, 0.4263) },
+		Fold2Tip = { parent = "Fold2", pivot = Vector3.new(-0.8968, 0.9511, -1.278), centre = Vector3.new(-0.7824, 1.0449, -1.0432), shut = Vector3.new(0.2766, -0.1178, 0.33) },
+		Fold3 = { parent = "Head", pivot = Vector3.new(-1.0302, 2.2584, -0.4592), centre = Vector3.new(-1.0723, 1.701, -0.6298), shut = Vector3.new(0.0151, -0.0136, 0.013) },
+		Fold3Hem = { parent = "Fold3Tip", pivot = Vector3.new(-0.885, 0.8666, -0.4952), centre = Vector3.new(-0.8899, 0.8709, -0.4911), shut = Vector3.new(0.4134, -0.0645, 0.1498) },
+		Fold3Tip = { parent = "Fold3", pivot = Vector3.new(-0.9718, 1.199, -0.5101), centre = Vector3.new(-0.9759, 1.252, -0.5212), shut = Vector3.new(0.3303, -0.0511, 0.0963) },
+		Fold4 = { parent = "Head", pivot = Vector3.new(-0.9622, 2.2613, 0.2735), centre = Vector3.new(-0.9966, 1.85, 0.0383), shut = Vector3.new(0.0322, -0.0128, 0.0005) },
+		Fold4Hem = { parent = "Fold4Tip", pivot = Vector3.new(-0.9478, 0.8966, 0.3476), centre = Vector3.new(-0.824, 0.9314, 0.2401), shut = Vector3.new(0.4776, -0.0584, -0.3055) },
+		Fold4Tip = { parent = "Fold4", pivot = Vector3.new(-0.8549, 1.2958, 0.294), centre = Vector3.new(-0.8759, 1.3777, 0.2588), shut = Vector3.new(0.2565, -0.0468, -0.1891) },
+		Fold5 = { parent = "Head", pivot = Vector3.new(-0.424, 2.2562, 0.6928), centre = Vector3.new(-0.4311, 1.9473, 0.4557), shut = Vector3.new(0.0048, -0.013, -0.0054) },
+		Fold5Hem = { parent = "Fold5Tip", pivot = Vector3.new(-0.4814, 0.9044, 0.7161), centre = Vector3.new(-0.3595, 0.9505, 0.6301), shut = Vector3.new(0.2178, -0.0598, -0.4543) },
+		Fold5Tip = { parent = "Fold5", pivot = Vector3.new(-0.4478, 1.3205, 0.625), centre = Vector3.new(-0.4312, 1.386, 0.6365), shut = Vector3.new(0.1518, -0.0475, -0.3148) },
+		Fold6 = { parent = "Head", pivot = Vector3.new(0.2864, 2.2565, 0.6997), centre = Vector3.new(0.3296, 1.9603, 0.4075), shut = Vector3.new(-0.005, -0.0129, 0.0044) },
+		Fold6Hem = { parent = "Fold6Tip", pivot = Vector3.new(0.3839, 0.9027, 0.7227), centre = Vector3.new(0.3041, 0.9532, 0.614), shut = Vector3.new(-0.2195, -0.0598, -0.4378) },
+		Fold6Tip = { parent = "Fold6", pivot = Vector3.new(0.3652, 1.3091, 0.6721), centre = Vector3.new(0.3353, 1.3626, 0.6284), shut = Vector3.new(-0.148, -0.0477, -0.3268) },
+		Fold7 = { parent = "Head", pivot = Vector3.new(0.8663, 2.2549, 0.2618), centre = Vector3.new(0.8532, 1.836, 0.0325), shut = Vector3.new(-0.0105, -0.0129, 0.0115) },
+		Fold7Hem = { parent = "Fold7Tip", pivot = Vector3.new(0.6881, 0.9005, 0.2554), centre = Vector3.new(0.7356, 0.9347, 0.2975), shut = Vector3.new(-0.4297, -0.0597, -0.2714) },
+		Fold7Tip = { parent = "Fold7", pivot = Vector3.new(0.7536, 1.289, 0.2932), centre = Vector3.new(0.8143, 1.3511, 0.2754), shut = Vector3.new(-0.3294, -0.046, -0.2303) },
+		Fold8 = { parent = "Head", pivot = Vector3.new(0.9334, 2.256, -0.4263), centre = Vector3.new(0.9766, 1.6908, -0.6856), shut = Vector3.new(-0.022, -0.0131, 0.0155) },
+		Fold8Hem = { parent = "Fold8Tip", pivot = Vector3.new(0.8668, 0.8631, -0.5092), centre = Vector3.new(0.7964, 0.8796, -0.4573), shut = Vector3.new(-0.4409, -0.062, 0.13) },
+		Fold8Tip = { parent = "Fold8", pivot = Vector3.new(1.1926, 1.1609, -0.5652), centre = Vector3.new(0.915, 1.2276, -0.4964), shut = Vector3.new(-0.336, -0.0535, 0.1012) },
+		Fold9 = { parent = "Head", pivot = Vector3.new(0.6774, 1.5099, -1.1365), centre = Vector3.new(0.7554, 1.5164, -1.2269), shut = Vector3.new(-0.0088, -0.0354, 0.0227) },
+		Fold9Hem = { parent = "Fold9Tip", pivot = Vector3.new(0.5465, 0.6496, -0.977), centre = Vector3.new(0.5502, 0.694, -1.0007), shut = Vector3.new(-0.3053, -0.159, 0.4091) },
+		Fold9Tip = { parent = "Fold9", pivot = Vector3.new(0.7257, 0.9507, -1.1925), centre = Vector3.new(0.6654, 1.0292, -1.0443), shut = Vector3.new(-0.272, -0.1089, 0.3204) },
 		Grip1Left = { parent = "Trunk", pivot = Vector3.new(0.557, 0.4391, 1.005), centre = Vector3.new(1.4086, 0.7251, 0.7266) },
 		Grip1LeftTip = { parent = "Grip1Left", pivot = Vector3.new(2.2, 0.55, 0.35), centre = Vector3.new(1.5297, 0.2676, -0.4874) },
 		Grip1Right = { parent = "Trunk", pivot = Vector3.new(-0.5744, 0.4572, 0.9786), centre = Vector3.new(-1.4664, 0.7283, 0.7234) },
@@ -8921,9 +9119,14 @@ return {
 		Grip4LeftTip = { parent = "Grip4Left", pivot = Vector3.new(2, -2.05, 0.5), centre = Vector3.new(1.3239, -2.0627, -0.2881) },
 		Grip4Right = { parent = "Tail", pivot = Vector3.new(-0.4092, -1.8268, 1.2002), centre = Vector3.new(-1.404, -1.894, 0.7986) },
 		Grip4RightTip = { parent = "Grip4Right", pivot = Vector3.new(-2, -2.05, 0.5), centre = Vector3.new(-1.3153, -2.0636, -0.2932) },
-		Head = { parent = "Crown", pivot = Vector3.new(-0.0545, 2.5891, -0.4759), centre = Vector3.new(-0.0035, 2.5105, -0.4936) },
-		LidLower = { parent = "Head", pivot = Vector3.new(-0.7687, 1.9898, -1.1983), centre = Vector3.new(-0.7687, 1.8404, -1.2336) },
-		LidUpper = { parent = "Head", pivot = Vector3.new(-0.7687, 1.9898, -1.1983), centre = Vector3.new(-0.7687, 2.1439, -1.2256) },
+		HalfLeft = { parent = "Head", pivot = Vector3.new(0.3728, 3.1877, -0.4532), centre = Vector3.new(0.6248, 2.2952, -1.5279), axis = Vector3.new(0.0127, -0.6925, 0.7213), open = -50 },
+		HalfRight = { parent = "Head", pivot = Vector3.new(-0.4668, 3.1968, -0.4297), centre = Vector3.new(-0.7933, 2.31, -1.4893), axis = Vector3.new(-0.0127, 0.6925, -0.7213), open = -50 },
+		Head = { parent = "Crown", pivot = Vector3.new(-0.0545, 2.5891, -0.4759), centre = Vector3.new(-0.0896, 1.925, -1.0187) },
+		Light1 = { parent = "Eye1_4", pivot = Vector3.new(-0.1151, 1.7883, -1.3205), centre = Vector3.new(-0.1176, 1.8015, -1.2832), light = 1, rise = Vector3.new(0.0024, -0.0132, -0.0371) },
+		Light2 = { parent = "Eye2", pivot = Vector3.new(-0.0618, 2.6195, -0.9537), centre = Vector3.new(-0.0607, 2.6216, -0.9221), light = 2, rise = Vector3.new(-0.0011, -0.0022, -0.0314) },
+		Light3 = { parent = "Eye3", pivot = Vector3.new(-0.1378, 1.2861, -1.2137), centre = Vector3.new(-0.1403, 1.302, -1.1899), light = 3, rise = Vector3.new(0.0019, -0.0164, -0.0234) },
+		Light4 = { parent = "Eye4", pivot = Vector3.new(-0.4783, 1.5747, -1.298), centre = Vector3.new(-0.4765, 1.5832, -1.2849), light = 4, rise = Vector3.new(-0.0025, -0.0082, -0.0131) },
+		Light5 = { parent = "Eye5", pivot = Vector3.new(0.224, 1.3897, -1.3736), centre = Vector3.new(0.223, 1.4, -1.3599), light = 5, rise = Vector3.new(0.0004, -0.0105, -0.0134) },
 		Neck = { parent = "Trunk", pivot = Vector3.new(-0.1532, 3.2484, 2.1928), centre = Vector3.new(-0.3585, 4.4322, 1.4053) },
 		Plate1 = { parent = "Tail", pivot = Vector3.new(-0.0501, 0.1796, 1.674), centre = Vector3.new(-0.0771, -1.2344, 1.5524), hinge = Vector3.new(-1, 0.009, 0.0022) },
 		Plate2 = { parent = "Trunk", pivot = Vector3.new(-0.0772, 1.6783, 2.2718), centre = Vector3.new(-0.0986, 0.2316, 1.5866), hinge = Vector3.new(-0.9989, -0.042, -0.0184) },
@@ -8966,7 +9169,7 @@ return {
 		Tail = { parent = "Trunk", pivot = Vector3.new(-0.0515, 0.089, 1.3046), centre = Vector3.new(-0.0299, -1.1227, 1.4338) },
 		TailEnd = { parent = "Tail", pivot = Vector3.new(0.0938, -2.2056, 2.0031), centre = Vector3.new(0.2213, -2.6363, 2.9197) },
 		Trunk = { parent = "Root", pivot = Vector3.new(-0.0689, 1.679, 1.8036), centre = Vector3.new(-0.1467, 1.8205, 1.769) },
-	} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3? } },
+	} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3?, shut: Vector3?, axis: Vector3?, open: number? } },
 }
 ]==========])
 

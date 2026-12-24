@@ -3,7 +3,7 @@ local KC, KM = require({ __mod = "KeeperCrawl" }), require({ __mod = "KeeperMoti
 local V, DT, pi = Vector3.new, 1 / 60, math.pi
 local v = function(a) return a and V(a[1], a[2], a[3]) or nil end
 local parts, names, seen = {}, {}, {}
-for name, p in pairs(RIG) do parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), along = v(p.along), hinge = v(p.hinge) } end
+for name, p in pairs(RIG) do parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), along = v(p.along), hinge = v(p.hinge), eye = p.eye, most = p.most, looks = v(p.looks), light = p.light, rise = v(p.rise), shut = v(p.shut), axis = v(p.axis), open = p.open } end
 local function visit(name) if seen[name] then return end seen[name] = true if parts[name].parent then visit(parts[name].parent) end table.insert(names, name) end
 local all = {} for name in pairs(parts) do table.insert(all, name) end table.sort(all) for _, name in ipairs(all) do visit(name) end
 local quiet = ARGS[#ARGS] == "check"
@@ -26,7 +26,7 @@ local function step(move, frame, look)
 		world[name] = (up and world[p.parent] * CFrame.new(p.pivot - up.pivot) or r * CFrame.new(p.pivot)) * pose[name]
 		assert(world[name].X == world[name].X, name .. " is not a number")
 		put(world[name])
-		if last[name] and name ~= "Eye" then
+		if last[name] and not (parts[name].eye or parts[name].light) then
 			local a = math.deg(math.abs((select(2, (last[name].Rotation:Inverse() * pose[name].Rotation):ToAxisAngle()))))
 			local kind = name:gsub("%d.*$", ""):gsub("Left", ""):gsub("Right", "")
 			if not worst[kind] or a > worst[kind][1] then worst[kind] = { a, at, name } end

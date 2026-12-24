@@ -1,15 +1,16 @@
 --!strict
 -- Purpose: how the Clinger moves: resting, skittering, noticing, leaping, holding on, feeding, rolling up. Maths only.
--- Dependencies: MotionMath, StrikeFlow.
+-- Dependencies: MotionMath, StrikeFlow, EyeCluster.
 -- Public: ClingerMotion.new(parts, seed, fed) -> state; update(state, dt, input) -> pose, ball, fed; leap(from, to, t) -> root; onBack(chest, hips) -> root, ground; carry(state, was, now); Leap.
 --
--- parts: name -> { parent, pivot, centre }, studs from the spot under its middle, forward -Z, up away from what it sits on.
+-- parts: name -> { parent, pivot, centre and what EyeCluster needs }, studs from the spot under its middle, forward -Z, up away from what it sits on.
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's Transform.
 -- ball: 0 while the unrolled body shows; above 0 the rolled one shows instead, this many times its size.
 -- fed: 0 while the thin body or ball shows; above 0 the fed ones show instead, 1 once the ball has swollen (it then lies Radius.Fed - Radius.Thin higher).
 -- Its feet stay where they are on whatever it stands on (`on`), and its three body parts lie along the surface (`ground`), round corners too.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
 
 export type Part = { parent: string?, pivot: Vector3, centre: Vector3 }
 export type Ground = (ahead: number) -> CFrame -- the surface so many studs ahead of its middle, in the axes of the root
@@ -64,7 +65,7 @@ local SIDES = { Left = -1, Right = 1 }
 type Leg = { name: string, side: number, index: number, parent: string, hip: Vector3, tip: Vector3, spot: Vector3, foot: Vector3?, from: Vector3, since: number, long: number, up: boolean, phase: number }
 type Feeler = { name: string, side: number, base: Vector3, tip: Vector3, nextAt: number, began: number, kind: number, yaw: any, pitch: any, lay: any }
 export type State = {
-	parts: { [string]: Part }, pose: { [string]: CFrame }, legs: { Leg }, feelers: { Feeler }, springs: { [string]: any },
+	parts: { [string]: Part }, pose: { [string]: CFrame }, legs: { Leg }, feelers: { Feeler }, springs: { [string]: any }, eyes: any,
 	t: number, seed: number, count: number, stride: number, last: CFrame?, speed: number, way: Vector3, turn: number, tidyAt: number, curl: number, alertFor: number, held: number, air: number, leapt: boolean, fed: number, wobble: number, wobbling: number, pace: number,
 }
 
@@ -81,7 +82,7 @@ end
 function ClingerMotion.new(parts: { [string]: Part }, seed: number?, fed: boolean?): State
 	local n = seed or 1
 	local state: State = {
-		parts = parts, pose = {}, legs = {}, feelers = {}, springs = {},
+		parts = parts, pose = {}, legs = {}, feelers = {}, springs = {}, eyes = EYES.new(parts, n),
 		t = 20 * MM.chance(n), seed = n, count = 0, stride = 0, last = nil, speed = 0, way = Vector3.new(), turn = 0, tidyAt = 0, curl = 0, alertFor = 0, held = 0, air = 0, leapt = false, fed = 0, wobble = 0, wobbling = 0, pace = 0,
 	}
 	for name, part in parts do
@@ -315,6 +316,7 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	local arch = CFG.BreathHigh * breath * (1 - run)
 	local low = if state.held > 0 then CFG.Grip else CFG.Low
 	local lift = follow(state, "lift", low + (CFG.Walk - low) * run, 12, dt)
+	local down = 0 -- how far it has shrunk for the leap
 	local nose, rump, high, long, back, quick, tilt = 0, 0, 0, 0, 0, 26, 0 -- tilt: radians its middle stands off, hinged at the front
 	if mode == "alert" then
 		local seen = MM.between(state.alertFor, 0, 0.3)
@@ -322,7 +324,7 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	elseif mode == "leaping" then
 		local s = input.since or 0
 		-- lower and tighter, back on its hind legs, its tail trembling: the warning
-		local down = FLOW.drawn(s, 0, LEAP.Spring, LEAP.Spring + 0.07)
+		down = FLOW.drawn(s, 0, LEAP.Spring, LEAP.Spring + 0.07)
 		-- the front goes up first and the tail pushes after it; then the whole body is one bow, belly first; the front comes to the back first
 		local off = MM.swell(s, LEAP.Spring - 0.02, LEAP.Spring + 0.05, LEAP.Spring + 0.08, LEAP.Spring + 0.2)
 		local bow = MM.swell(s, LEAP.Spring + 0.04, LEAP.Spring + 0.17, LEAP.Land - 0.16, LEAP.Land)
@@ -399,6 +401,8 @@ function ClingerMotion.update(state: State, dt: number, input: Input): ({ [strin
 	end
 	walkLegs(state, dt, input, on, ground, { Middle = mid, Front = frontNow, Tail = tailNow }, spread)
 	feel(state, dt, input, frontNow, ground)
+	local sees = mode == "alert" or (mode == "leaping" and (input.since or 0) < LEAP.Land)
+	EYES.update(state.eyes, dt, pose, if sees and input.look then parts.Front.pivot + frontNow:PointToObjectSpace(input.look) else nil, down)
 
 	-- the ball takes over while everything is on the move
 	pose.Rolled = CFrame.Angles(input.spin or 0, 0, 0)

@@ -1,9 +1,9 @@
 --!strict
 -- Purpose: how the Stooper moves: feeding on its three sleepers, letting them go, walking, its two arm attacks. Maths only.
--- Dependencies: MotionMath, BoneRig, LegGait, StrikeFlow, StooperFalls (how a sleeper goes down), StooperArms (how a gripping arm becomes a weapon).
+-- Dependencies: MotionMath, BoneRig, LegGait, StrikeFlow, EyeCluster, StooperFalls (how a sleeper goes down), StooperArms (how a gripping arm becomes a weapon).
 -- Public: StooperMotion.new(parts) -> state; StooperMotion.update(state, dt, input) -> pose, sleepers; StooperMotion.Moves, ReleaseSeconds; lay(sleeper, name, free, breath).
 --
--- parts: name -> { parent, pivot, centre, hinge? }, in studs from the middle sleeper's HumanoidRootPart, at rest (= feeding).
+-- parts: name -> { parent, pivot, centre, hinge? and what EyeCluster needs }, in studs from the middle sleeper's HumanoidRootPart, at rest (= feeding).
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's Transform. sleepers: Middle, Right, Left -> R15 joint -> degrees; hips, a CFrame about
 -- the hip joint in the axes of its root (R is not in it); shrugR and shrugL, studs a shoulder rises;
 -- chest, studs the chest alone comes out (its own axes; head and arms stay). state.pearl (0 to 1) at state.pearlAt is the light that runs up out of the sleeper;
@@ -15,9 +15,10 @@ local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
 local ARMED = require(script.Parent:WaitForChild("StooperArms")) :: any
 local GAIT = require(script.Parent:WaitForChild("LegGait")) :: any
 local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
 local FALLS = require(script.Parent:WaitForChild("StooperFalls")) :: any
 
-export type Part = { parent: string?, pivot: Vector3, centre: Vector3, hinge: Vector3? }
+export type Part = { parent: string?, pivot: Vector3, centre: Vector3, hinge: Vector3?, eye: number?, light: number? }
 export type Input = {
 	mode: string?, -- "still" (feeding, nil too) | "fighting" (the outer two are laid down) | "walking" (it holds nobody) | "letting_go" (all, and it leaves)
 	keep: { [string]: boolean }?, -- while fighting: Left or Right that it still holds, while the other arm fights
@@ -120,6 +121,7 @@ export type State = {
 	tail: { Vector3 }, -- degrees each part of the tail bends and turns, this frame
 	whip: { number }, -- degrees its shoulders had turned when the wave reaches each part of its tail
 	felt: { number }, -- what each row of skin feels of the mouthful, this frame
+	eyes: any,
 }
 
 local function flat(v: Vector3): Vector3
@@ -131,7 +133,7 @@ function StooperMotion.new(parts: { [string]: Part }): State
 		parts = parts, pose = {}, world = {}, sleepers = { Middle = {}, Right = {}, Left = {} },
 		swells = {}, folds = {}, plates = {}, legs = {}, palps = {}, springs = {}, limbs = {},
 		t = 0, lung = 0, wave = 0, meal = 0, mealAt = 1.2, mealLong = CFG.Meal[1], stopped = 0, near = false, nearFor = 0,
-		free = { Middle = 0, Right = 0, Left = 0 }, form = { Right = 0, Left = 0 }, shut = { Right = 0, Left = 0 }, shown = { Right = 0, Left = 0 }, slides = {}, leaving = 0, back = 0, stride = 0, strike = nil, blows = {}, given = { Left = 0, Right = 0 }, rows = {},
+		free = { Middle = 0, Right = 0, Left = 0 }, form = { Right = 0, Left = 0 }, shut = { Right = 0, Left = 0 }, shown = { Right = 0, Left = 0 }, eyes = EYES.new(parts), slides = {}, leaving = 0, back = 0, stride = 0, strike = nil, blows = {}, given = { Left = 0, Right = 0 }, rows = {},
 		pearl = 0, pearlAt = Vector3.new(), dark = 0, fade = 0, offsets = {}, seated = {}, felt = table.create(ROWS, 0), tail = {}, whip = { 0, 0, 0, 0 },
 	}
 	for key, value in RIG.new(parts) do (state :: any)[key] = value end -- a state is a rig with more in it
@@ -871,6 +873,11 @@ function StooperMotion.update(state: State, dt: number, input: Input): ({ [strin
 		place(state, p.base, if toward then toward * spread else spread)
 		tilt(state, p.tip, if more then more * bent else bent)
 	end
+
+	-- its eyes: they find you one after another, light up in that order as a strike builds, and go out one by one as it leaves
+	local wind = if strike and moving then FLOW.drawn(strike.frame, 0, moving.strike, moving.hit[2]) else 0
+	local seen = if look and near then parts.Head.pivot + state.world.Head:PointToObjectSpace(look) else nil
+	EYES.update(state.eyes, dt, state.pose, seen, wind, 1 - MM.between(state.leaving, CFG.Away[2] - 2, CFG.Away[2] - 0.7))
 
 	-- the pearl light: out of the sleeper's brow as it jolts, through the folds, up with the mouthful, gone in the hump
 	local row = 1 + (since - 0.25) / CFG.RowStep

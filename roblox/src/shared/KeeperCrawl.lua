@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how the FieldKeeper moves without a sleeper: low over the ground like a bug, and up like a snake only to strike. Maths only.
--- Dependencies: MotionMath, StrikeFlow (attacks), KeeperMotion (plates, eye, arms at rest).
+-- Dependencies: MotionMath, StrikeFlow (attacks), KeeperMotion (plates, eyes, arms at rest).
 -- Public: KeeperCrawl.new(parts, seed?) -> state; update(state, dt, input) -> pose, extra; Moves, Lower, RiseSeconds.
 --
 -- parts and pose are KeeperMotion's: studs from the root, which here is an empty point 3 studs above the ground under its middle, forward -Z.
@@ -10,7 +10,7 @@ local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 local KM = require(script.Parent:WaitForChild("KeeperMotion")) :: any
 local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
 
-type Part = { parent: string?, pivot: Vector3, centre: Vector3 }
+type Part = { parent: string?, pivot: Vector3, centre: Vector3, shut: Vector3?, axis: Vector3?, open: number? }
 export type Input = {
 	root: CFrame, -- upright, in the world
 	look: Vector3?, -- the head of whoever is nearest, in the world
@@ -26,10 +26,12 @@ local CFG = {
 	Low = 1.36, Walk = 0.2, -- studs from the ground to the middle of the trunk at rest, and higher on its way
 	Middle = 1.6, -- studs the trunk's joint lies behind the root
 	-- how each part of the spine lies, degrees about the side axis against the horizon (90 = as on a sleeper, upright)
-	Lie = { Trunk = -96, Neck = -40, Crown = 56.5, Head = 74, Tail = -84, TailEnd = -66 },
-	Notice = 26, Stare = 9, -- studs: closer than the first it stops feeding its way and turns its head; degrees the head comes up then
-	Shut = 3.4, -- how far past their place the folds close in peace, in shares of how far a fight opens them
-	Blink = 5.5, Breath = 4.2, Heave = 0.05,
+	Lie = { Trunk = -96, Neck = -40, Crown = 56.5, Head = 34, Tail = -84, TailEnd = -66 },
+	Notice = 26, Stare = 9, Peer = 14, -- studs: closer than the first it stops feeding its way and turns its head; degrees the front comes up then, and how much more the head, until its eyes look out from under the shell
+	Part = 0.4, -- how far the folds, shut with no head between them, part again when its shell stands open, in shares
+	Tuck = { Tip = 0.46, Hem = 0.62 }, -- studs each length of a fold draws up into the one above it while the head lies low
+	Crack = 0.13, HalfLater = 0.07, HalfQuick = 24, -- how far the halves of its shell stand open while it is up, in shares; seconds the second comes after the first; how fast they are
+	Breath = 4.2, Heave = 0.05,
 	Cycle = 3.4, Swing = 0.38, StepHigh = 0.42, Lead = 0.62, -- studs in which every leg steps once, the share it is up, studs up, studs ahead of its spot
 	Wave = 0.17, -- of a cycle from one pair to the pair before it: the steps run from the tail to the head
 	Loose = 0.35, Tidy = 0.18, StepLeast = 0.13, StepMost = 0.32,
@@ -122,7 +124,7 @@ type Leg = {
 }
 type Arm = { names: { string }, rest: { Vector3 }, long: { number }, side: number, foot: Vector3?, from: Vector3, since: number, step: number, up: boolean, blow: Move?, frame: number, ways: { Vector3 }, was: { Vector3 }, line: { Vector3 }, over: number }
 export type State = {
-	parts: { [string]: Part }, motion: any, pose: { [string]: CFrame }, springs: { [string]: any }, yaw: { [string]: any }, legs: { Leg }, arms: { Arm }, folds: { string }, skin: { { name: string, out: Vector3, row: number } },
+	parts: { [string]: Part }, motion: any, pose: { [string]: CFrame }, springs: { [string]: any }, yaw: { [string]: any }, legs: { Leg }, arms: { Arm }, folds: { { name: string, shut: Vector3, tuck: Vector3 } }, halves: { { name: string, axis: Vector3, open: number } }, skin: { { name: string, out: Vector3, row: number } },
 	t: number, seed: number, stride: number, last: CFrame?, speed: number, way: Vector3, tidyAt: number, headAt: CFrame, heading: number,
 	move: Move?, frame: number, carry: { [string]: number }, carried: number, tall: boolean, tallAt: number, ups: { [string]: number },
 }
@@ -144,7 +146,7 @@ local FEEL = {
 
 function KeeperCrawl.new(parts: { [string]: Part }, seed: number?): State
 	local state: State = {
-		parts = parts, motion = KM.new(parts), pose = {}, springs = {}, yaw = {}, legs = {}, arms = {}, folds = {}, skin = {},
+		parts = parts, motion = KM.new(parts), pose = {}, springs = {}, yaw = {}, legs = {}, arms = {}, folds = {}, halves = {}, skin = {},
 		t = 0, seed = seed or 1, stride = 0, last = nil, speed = 0, way = Vector3.new(0, 0, -1), tidyAt = 0, headAt = CFrame.new(), heading = 0,
 		move = nil, frame = 0, carry = {}, carried = 1, tall = false, tallAt = -10, ups = {},
 	}
@@ -156,7 +158,8 @@ function KeeperCrawl.new(parts: { [string]: Part }, seed: number?): State
 			local out = part.pivot - (right.pivot + left.pivot) / 2
 			table.insert(state.skin, { name = name, out = (out.Unit * 0.6 + Vector3.new(0, 0, 1)).Unit, row = tonumber(row) :: number })
 		end
-		if string.match(name, "^Fold") then table.insert(state.folds, name) end
+		if part.shut then table.insert(state.folds, { name = name, shut = part.shut, tuck = Vector3.new(0, (CFG.Tuck :: any)[string.match(name, "%a+$")] or 0, 0) }) end
+		if part.axis and part.open then table.insert(state.halves, { name = name, axis = part.axis.Unit, open = part.open }) end
 		local kind, side = string.match(name, "^(%a+%d)(%a+)$")
 		local feet = kind and FEET[kind]
 		if kind and feet and (side == "Left" or side == "Right") then
@@ -171,6 +174,7 @@ function KeeperCrawl.new(parts: { [string]: Part }, seed: number?): State
 			})
 		end
 	end
+	table.sort(state.halves, function(a, b) return a.name < b.name end)
 	table.sort(state.legs, function(a, b) return a.near < b.near end)
 	for _, side in { "Right", "Left" } do
 		local names, rest, long = {}, {}, {}
@@ -350,21 +354,22 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	state.stride += state.speed * dt / CFG.Cycle
 	local run = math.clamp(state.speed / 5, 0, 1)
 
-	-- plates, eye, folds and the striking arms come from the motion on a sleeper
+	-- plates, eyes and the arms at rest come from the motion on a sleeper
 	local head = parts.Head
 	local look: Vector3? = nil
 	if input.look and head then look = head.pivot + state.headAt:PointToObjectSpace(root:PointToObjectSpace(input.look)) end
-	local awake = input.move ~= nil or input.hurt or (look ~= nil and (input.look :: Vector3 - root.Position).Magnitude < CFG.Notice)
-	local from, extra = KM.update(state.motion, dt, { mode = "fighting", look = look, flare = flare, hurt = input.hurt })
+	local wind = if move then FLOW.drawn(frame, 0, move.strike, move.hit[2]) else 0
+	local from, extra = KM.update(state.motion, dt, { mode = "fighting", look = look, flare = flare, wind = wind, hurt = input.hurt })
 	for name, cf in from do pose[name] = cf end
-	-- in peace the folds close to a point (no head is between them) and it blinks now and then ("still" would swallow, and there is nobody to swallow from)
-	local alert = soft(state, "alert", if awake then 1 else 0, 7, dt)
-	for _, name in state.folds do pose[name] = CFrame.new():Lerp(from[name], alert - CFG.Shut * (1 - alert)) end
-	if pose.LidUpper and pose.LidLower then
-		local shut = MM.pulse((t + 1.3 * state.seed) % CFG.Blink, 0.2, 0.3) * (1 - alert)
-		pose.LidUpper *= CFrame.Angles(rad(-47 * shut), 0, 0)
-		pose.LidLower *= CFrame.Angles(rad(28 * shut), 0, 0)
+	-- its head is a shut shell on the ground; up, it stands open a crack, and the two halves part all the way as a strike builds up
+	local gape = CFG.Crack * MM.smooth(state.ups.Head or 0)
+	gape += (1 - gape) * wind
+	for i, half in state.halves do
+		local open = soft(state, half.name, gape, CFG.HalfQuick / (1 + (i - 1) * CFG.HalfLater * CFG.HalfQuick), dt)
+		pose[half.name] = CFrame.fromAxisAngle(half.axis, rad(half.open * open))
 	end
+	local low = 1 - MM.smooth(state.ups.Head or 0)
+	for _, fold in state.folds do pose[fold.name] = CFrame.new(fold.shut * (1 - CFG.Part * gape) + fold.tuck * low) end
 
 	-- lying low: each part of the spine by its own angle against the ground; to the sides they follow the head one after the other
 	local breath = sin(t * 2 * pi / CFG.Breath)
@@ -400,6 +405,7 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 		local rise = if name == "Head" then 1 elseif name == "Crown" or name == "Neck" then 0.3 else 0
 		lift += rise * (CFG.Stare * near + 2 * quest * sin(t * 0.8 + 1) + 1.5 * breath)
 		lift += (CFG.Ripple :: any)[name] * run * sin(state.stride * 2 * pi + place)
+		if name == "Head" then lift += CFG.Peer * near * (1 - 0.6 * run) end
 		if rise > 0 then lift += rise * CFG.PressHead * press end
 		if name == "TailEnd" then lift -= 5 * sin(t * 0.7) * (1 - run) end
 		local rock = rad(2.2) * run * sin(state.stride * 2 * pi - place * 0.5)

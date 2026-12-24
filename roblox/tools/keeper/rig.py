@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """python3 rig.py RIG.json "where it comes from" > ../../src/shared/KeeperRig.lua : the Keeper's pieces as a data module."""
-import json, sys
-rig = json.load(open(sys.argv[1])); rig = rig.get("parts", rig)
+import sys
+from parts import keep, load
+rig = load(sys.argv[1])["parts"]
 v = lambda a: "Vector3.new(" + ", ".join(f"{x:g}" for x in a) + ")"
 print(f"""--!strict
 -- Purpose: the pieces of the FieldKeeper: what each hangs on, its pivot and its middle, in studs from the sleeper's HumanoidRootPart, at rest.
@@ -9,7 +10,6 @@ print(f"""--!strict
 -- Public: KeeperRig.Parts (what KeeperMotion.new takes).
 return {{
 	Parts = {{""")
-for n in sorted(rig):
-    p = rig[n]
-    print(f'\t\t{n} = {{ ' + (f'parent = "{p["parent"]}", ' if p.get("parent") else "") + f'pivot = {v(p["pivot"])}, centre = {v(p["centre"])}' + (f', along = {v(p["along"])}' if p.get("along") else "") + (f', hinge = {v(p["hinge"])}' if p.get("hinge") else "") + " },")
-print("\t} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3? } },\n}")
+write = lambda x: v(x) if isinstance(x, list) else f'"{x}"' if isinstance(x, str) else f"{x:g}"
+for n in sorted(rig): print(f"\t\t{n} = {{ " + ", ".join(f"{k} = {write(x)}" for k, x in keep(rig[n]).items()) + " },")
+print("\t} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3?, shut: Vector3?, axis: Vector3?, open: number? } },\n}")

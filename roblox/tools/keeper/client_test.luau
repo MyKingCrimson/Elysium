@@ -66,8 +66,6 @@ local services = {
 }
 game = { GetService = function(_, n) return services[n] end }
 task = { spawn = function(f, ...) f(...) end }
-local hour = 22
-MODS.WorldTime = function() return { clock = function() return hour end } end
 MODS.QualityService = function() return { GetLevel = function() return level end } end
 CACHE.ElysiumTheme = { Color = { Tide = Color3.fromRGB(143, 176, 214) } }
 MODS.AnimConfig = nil CACHE.AnimConfig = { Sounds = { SwingHeavy = { id = "x", volume = 1, speed = 1 } } }
@@ -87,12 +85,12 @@ local function keeper(x, z)
 	local m = new("Model", "FieldKeeper", rig)
 	m.attrs.MidFrom, m.attrs.FarFrom = 45, 90
 	for _, detail in { "Near", "Mid", "Far" } do
-		for _, kind in { "Body", "Eye" } do
+		for _, kind in { "Body", "Head" } do
 			local mesh = new("MeshPart", "FieldKeeper_" .. kind .. (detail == "Near" and "" or detail), m, { Color = Color3.fromRGB(200, 200, 200), Transparency = detail == "Near" and 0 or 1, CFrame = root.CFrame })
 			mesh.attrs.Detail = detail
-			for name in require({ __mod = "KeeperRig" }).Parts do
-				local own = name == "Eye" or string.match(name, "^Lid") ~= nil
-				if own == (kind == "Eye") or name == "Head" then new("Bone", name, mesh, { Transform = CFrame.identity }) end
+			for name, part in require({ __mod = "KeeperRig" }).Parts do
+				local own = (part.eye or part.light or part.open) ~= nil
+				if own == (kind == "Head") or name == "Head" then new("Bone", name, mesh, { Transform = CFrame.identity }) end
 			end
 		end
 	end
@@ -197,24 +195,23 @@ assert(slow / 2 <= 31 and a / 2 <= 21 and a / 2 >= 15 and b == 0 and c == 0)
 -- only the set for the distance shows and moves; both meshes of it share the head
 local function shows(m) local r = {} for _, d in { "", "Mid", "Far" } do if m:FindFirstChild("FieldKeeper_Body" .. d).Transparency < 1 then table.insert(r, d) end end return table.concat(r, "+") end
 assert(shows(m) == "" and m:FindFirstChild("FieldKeeper_Body").Transparency == 0 and shows(fm) == "Far" and moved(fm, "Neck", 1) == 0, "one set shows")
-assert(motor(m, "Head").Transform == m:FindFirstChild("FieldKeeper_Eye"):FindFirstChild("Head").Transform, "the head in both meshes")
+assert(motor(m, "Head").Transform == m:FindFirstChild("FieldKeeper_Head"):FindFirstChild("Head").Transform, "the head in both meshes")
 root.CFrame = CFrame.new(0, 3, -30) run(0.2) assert(shows(m) == "Mid") -- 50 studs from the camera
 root.CFrame = CFrame.new(0, 3, -22) run(0.2) assert(shows(m) == "Mid", "no flicker at the border")
-root.CFrame = CFrame.new(0, 3, 0) run(0.2) assert(shows(m) == "" and m:FindFirstChild("FieldKeeper_EyeMid").Transparency == 1)
+root.CFrame = CFrame.new(0, 3, 0) run(0.2) assert(shows(m) == "" and m:FindFirstChild("FieldKeeper_HeadMid").Transparency == 1)
 -- a mesh streams out and comes back: the next one stands in
 local mesh = fm:FindFirstChild("FieldKeeper_BodyFar") mesh:take() for _, k in mesh.kids do fm.DescendantRemoving:Fire(k) end run(0.5) assert(fm:FindFirstChild("FieldKeeper_BodyMid").Transparency == 0)
 I.put(mesh, fm) for _, k in mesh.kids do fm.DescendantAdded:Fire(k) end run(0.5) assert(shows(fm) == "Far" and moved(fm, "Neck", 1, "Far") > 10)
--- letting go: dark, then gone, the eye last
+-- letting go: dark, the lights in its eyes one by one, then gone
 rig.attrs.KeeperState = "letting_go" run(7.7)
-local skin, eye = m:FindFirstChild("FieldKeeper_Body"), m:FindFirstChild("FieldKeeper_Eye")
+local skin, head = m:FindFirstChild("FieldKeeper_Body"), m:FindFirstChild("FieldKeeper_Head")
+local function lights() local n = 0 for k = 1, 5 do if head:FindFirstChild("Light" .. k).Transform.Position.Magnitude > 1e-3 then n += 1 end end return n end
 local rim = root:FindFirstChild("KeeperRim")
 assert(skin.Color.r > 5 and skin.Color.r < 40 and rim and rim:FindFirstChild("PointLight").Brightness > 4 and rim.CFrame.Z > 9, "dark with a rim of light behind it")
-run(1) assert(skin.Transparency == 1 and root:FindFirstChild("KeeperRim") == nil and rim.dead and eye.Transparency < 1, "the light goes with the shell, the eye stays")
-run(KM.ReleaseSeconds - 8.7)
-assert(skin.Transparency == 1 and eye.Transparency == 1, "gone") assert(eye.Color.r == 200, "the eye keeps its colour")
--- by day the eye goes with the shell
-rig.attrs.KeeperState = "still" run(1) assert(eye.Transparency == 0, "back") hour = 12
-rig.attrs.KeeperState = "letting_go" run(8.7) assert(eye.Transparency == 1, "no lone eye in the light")
+run(0.4) assert(lights() > 0 and lights() < 5, "the lights go out one by one")
+run(KM.ReleaseSeconds - 8)
+assert(skin.Transparency == 1 and head.Transparency == 1 and lights() == 0 and root:FindFirstChild("KeeperRim") == nil and rim.dead, "gone, and the light behind it")
+rig.attrs.KeeperState = "still" run(1) assert(head.Transparency == 0, "back")
 -- everything is given back
 for _, pair in { { rig, m }, { far, fm }, { gone, gm }, { behind, bm } } do removed:Fire(pair[2]) assert(LAYERS.peek(pair[1]).puppet == nil) end
 assert(live == base - 2, "connections left: " .. live - base + 2)

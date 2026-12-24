@@ -2,7 +2,8 @@
 """python3 ground.py SCENE.json GEO.json [STEP]: how near each part of a Keeper without a sleeper comes to the ground, and how high it stands (studs)."""
 import json, re, sys
 import numpy as np
-d, mesh = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))["Body"]
+from parts import skin
+d, mesh = json.load(open(sys.argv[1])), skin(sys.argv[2])
 step = int(sys.argv[3]) if len(sys.argv) > 3 else 3
 F = np.array(d["frames"])[::step, 15 * 7:-3].reshape(-1, len(d["names"]), 7)
 v, sw, si = (np.array(mesh[k]).reshape(-1, n) for k, n in (("v", 3), ("sw", 4), ("si", 4)))

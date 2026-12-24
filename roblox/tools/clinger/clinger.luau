@@ -6,7 +6,7 @@ local ANIM, LO, CL, AC = require({ __mod = "WeaponAnims" }), require({ __mod = "
 local V, DT, pi = Vector3.new, 1 / 60, math.pi
 local v = function(a) return a and V(a[1], a[2], a[3]) or nil end
 local parts, names, seen = {}, {}, {}
-for name, p in pairs(RIG) do parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre) } end
+for name, p in pairs(RIG) do parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), eye = p.eye, most = p.most, looks = v(p.looks), light = p.light, rise = v(p.rise) } end
 local function visit(name) if seen[name] then return end seen[name] = true if parts[name].parent then visit(parts[name].parent) end table.insert(names, name) end
 local all = {} for name in pairs(parts) do table.insert(all, name) end table.sort(all) for _, name in ipairs(all) do visit(name) end
 local quiet = ARGS[#ARGS] == "check"

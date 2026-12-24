@@ -4,6 +4,8 @@ the same file (tools/keeper/rig.py). The CombatServer part also carries the Spaw
 NAME = 'Keeper'
 OUT = 'install_keeper.lua'
 NEW = [
+	('ReplicatedStorage.MotionMath', 'ModuleScript', 'roblox/src/shared/MotionMath.lua'),
+	('ReplicatedStorage.EyeCluster', 'ModuleScript', 'roblox/src/shared/EyeCluster.lua'),
 	('ReplicatedStorage.KeeperMotion', 'ModuleScript', 'roblox/src/shared/KeeperMotion.lua'),
 	('ReplicatedStorage.KeeperRig', 'ModuleScript', 'roblox/src/shared/KeeperRig.lua'),
 	('ReplicatedStorage.KeeperAttacks', 'ModuleScript', 'roblox/src/shared/KeeperAttacks.lua'),

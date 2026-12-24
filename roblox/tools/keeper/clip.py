@@ -2,7 +2,8 @@
 """python3 clip.py SCENE.json GEO.json: how deep pieces of the creature go into its sleeper, worst first (studs, frame)."""
 import json, sys
 import numpy as np
-d, geo = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+from parts import skin
+d, mesh = json.load(open(sys.argv[1])), skin(sys.argv[2])
 ORDER = ['R','W','N','RS','RE','RW','LS','LE','LW','RH','RK','RA','LH','LK','LA']
 SIZE = {'R':(2,.4,1),'W':(2,1.6,1),'N':(1.2,1.2,1.2),'S':(1,1.17,1),'E':(1,1.05,1),'w':(1,.3,1),'H':(1,1.22,1),'K':(1,1.19,1),'A':(1,.3,1)}
 size = lambda k: SIZE[k] if len(k) == 1 else SIZE['w' if k[1] == 'W' else k[1]]
@@ -10,7 +11,7 @@ F = np.array(d['frames'])[:, :-3].reshape(len(d['frames']), -1, 7)
 def mats(q):
     w, x, y, z = q.T
     return np.stack([1-2*(y*y+z*z),2*(x*y-w*z),2*(x*z+w*y),2*(x*y+w*z),1-2*(x*x+z*z),2*(y*z-w*x),2*(x*z-w*y),2*(y*z+w*x),1-2*(x*x+y*y)],1).reshape(-1,3,3)
-mesh, part = geo['Body'], {}
+part = {}
 sw, si = np.array(mesh['sw']).reshape(-1, 4), np.array(mesh['si']).reshape(-1, 4)
 main, points = si[np.arange(len(si)), sw.argmax(1)], np.array(mesh['v']).reshape(-1, 3)
 for k, bone in enumerate(mesh['bones']): part[bone] = points[main == k] - d['pivots'][bone]  # the skin that mostly follows this bone

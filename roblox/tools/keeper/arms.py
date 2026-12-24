@@ -6,13 +6,14 @@ which bone. Needs bpy (for mathutils) and numpy."""
 import json, sys
 import bpy  # noqa: F401  mathutils comes with it
 import numpy as np
+from parts import skin
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 RADIUS = .19
-d, geo = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+d, G = json.load(open(sys.argv[1])), skin(sys.argv[2])
 step = int(sys.argv[3]) if len(sys.argv) > 3 else 2
 F = np.array(d["frames"])[:, :-3].reshape(len(d["frames"]), -1, 7)
-G, N = geo["Body"], d["names"]
+N = d["names"]
 v, sw, si = np.array(G["v"]).reshape(-1, 3), np.array(G["sw"]).reshape(-1, 4), np.array(G["si"]).reshape(-1, 4)
 main = si[np.arange(len(si)), sw.argmax(1)]
 other = np.array([not b.startswith(("Arm", "Grip", "Spare", "Tail")) for b in G["bones"]])

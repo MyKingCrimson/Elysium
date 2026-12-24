@@ -4,7 +4,7 @@ local ANIM = require({ __mod = "WeaponAnims" })
 local parts = {}
 for name, p in pairs(RIG) do
 	local v = function(a) return a and Vector3.new(a[1], a[2], a[3]) or nil end
-	parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), along = v(p.along), hinge = v(p.hinge) }
+	parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), along = v(p.along), hinge = v(p.hinge), eye = p.eye, most = p.most, looks = v(p.looks), light = p.light, rise = v(p.rise) }
 end
 local state = KM.new(parts)
 local b = Body.new(nil)
@@ -39,7 +39,7 @@ local function record(sleeper)
 		put(world[name])
 	end
 	state.world = world
-	for _, n in ipairs({ sleeper.dark, sleeper.eyeFade, sleeper.fade }) do table.insert(out, string.format("%.3f", n)) end
+	for _, n in ipairs({ sleeper.dark, sleeper.fade, sleeper.fade }) do table.insert(out, string.format("%.3f", n)) end
 	return "[" .. table.concat(out, ",") .. "]"
 end
 local last = {}
@@ -72,7 +72,7 @@ local function run(seconds, input)
 		b:solve()
 		-- the largest turn of any piece in one frame: a jump shows here
 		for name, cf in pairs(pose) do
-			if last[name] and name ~= "Eye" then
+			if last[name] and not (parts[name].eye or parts[name].light) then
 				local _, a = (last[name]:Inverse() * cf):ToAxisAngle()
 				if a > worst then worst = a state.worstName = name .. " at " .. at end
 			end
@@ -93,7 +93,6 @@ local S = {
 	hark = function() mark("It notices you") run(5, function(_, t) return { mode = "still", look = Vector3.new(6 - 2.4 * t, 1, -12) } end) end,
 	speak = function() mark("Speaking, then listening") run(8, { mode = "speaking" }) end,
 	fight = function() run(1.2, { mode = "fighting" }) for _, n in ipairs({ "Lash", "Sweep", "Embrace" }) do attack(n) end end,
-	letgoday = function() run(0.5, { mode = "still" }) mark("Letting go") run(KM.ReleaseSeconds, { mode = "letting_go", lit = true }) end,
 	letgo = function() run(0.5, { mode = "still" }) mark("Letting go") run(KM.ReleaseSeconds, { mode = "letting_go" }) end,
 }
 S.all = function() S.feed() S.hark() S.speak() S.fight() mark("") S.letgo() end
@@ -139,7 +138,7 @@ if ARGS[1] == "hits" then -- whom each attack strikes, and whether the server's 
 		run(1, { mode = "fighting" })
 		run(m.hit[2] / 60, function(i)
 			if i > m.hit[1] then -- the pose now on screen is frame i - 1
-				record({ dark = 0, eyeFade = 0, fade = 0 })
+				record({ dark = 0, fade = 0 })
 				local limbs = {}
 				for _, limb in ipairs(state.limbs) do
 					if m.arms == "both" or (m.arms == "right") == limb.right then table.insert(limbs, limb) end

@@ -6,14 +6,14 @@ the head stands out of the collar. Prints the worst frames: studs, spots. Needs 
 import json, sys
 import bpy  # noqa: F401  mathutils comes with it
 import numpy as np
+from parts import skin
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
-d, geo = json.load(open(sys.argv[1])), json.load(open(sys.argv[2]))
+d, G = json.load(open(sys.argv[1])), skin(sys.argv[2])
 F = np.array(d["frames"])[:, :-3].reshape(len(d["frames"]), -1, 7)
-G = geo["Body"]
 v, sw, si = np.array(G["v"]).reshape(-1, 3), np.array(G["sw"]).reshape(-1, 4), np.array(G["si"]).reshape(-1, 4)
 ids = np.array([d["names"].index(b) for b in G["bones"]])
-fold = np.array([b.startswith(("Fold", "Head")) for b in G["bones"]])
+fold = np.array([b.startswith(("Fold", "Head", "Half", "Eye", "Crown")) for b in G["bones"]])
 faces = np.array(G["i"]).reshape(-1, 3)
 faces = faces[(fold[si[np.arange(len(si)), sw.argmax(1)]])[faces].all(1)]
 used, faces = np.unique(faces, return_inverse=True); faces = faces.reshape(-1, 3)

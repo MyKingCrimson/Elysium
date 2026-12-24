@@ -4,7 +4,7 @@ local SM = require({ __mod = "StooperMotion" })
 local ANIM = require({ __mod = "WeaponAnims" })
 local v = function(a) return a and Vector3.new(a[1], a[2], a[3]) or nil end
 local parts, names, seen = {}, {}, {}
-for name, p in pairs(RIG) do parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), hinge = v(p.hinge) } end
+for name, p in pairs(RIG) do parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), hinge = v(p.hinge), eye = p.eye, most = p.most, looks = v(p.looks), light = p.light, rise = v(p.rise) } end
 local function visit(name) if seen[name] then return end seen[name] = true if parts[name].parent then visit(parts[name].parent) end table.insert(names, name) end
 local all = {} for name in pairs(parts) do table.insert(all, name) end table.sort(all) for _, name in ipairs(all) do visit(name) end
 local state, bodies = SM.new(parts), {}

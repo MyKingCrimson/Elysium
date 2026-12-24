@@ -1,22 +1,24 @@
 --!strict
 -- Purpose: how the FieldKeeper moves: feeding, listening, speaking through its sleeper, attacking, letting go. Maths only.
--- Dependencies: none.
+-- Dependencies: EyeCluster.
 -- Public: KeeperMotion.new(parts) -> state; KeeperMotion.update(state, dt, input) -> pose, sleeper; KeeperMotion.reach(state, move, frame); KeeperMotion.Moves, ReleaseSeconds.
 --
--- parts: name -> { parent, pivot, centre, along?, hinge? }, in studs from the sleeper's HumanoidRootPart, at rest (= feeding).
+-- parts: name -> { parent, pivot, centre, along?, hinge? and what EyeCluster needs }, in studs from the sleeper's HumanoidRootPart, at rest (= feeding).
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's or a Motor6D's Transform. sleeper: R15 joint -> degrees, drop (studs), and for
--- the creature: dark (0 to Dark, tint toward black), fade and eyeFade (transparency), swallow (0 to 1 while a mouthful goes down, else nil).
+-- the creature: dark (0 to Dark, tint toward black), fade (transparency), swallow (0 to 1 while a mouthful goes down, else nil).
 -- A piece that is missing is skipped, so a lighter model still moves.
 
-export type Part = { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3? }
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
+
+export type Part = { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, light: number?, open: number? }
 export type Input = {
 	mode: string, -- "still" | "speaking" | "fighting" | "letting_go"
 	look: Vector3?, -- the nearest player's head, from the sleeper's root in its own axes
 	move: string?, -- a name in Moves, while an attack plays
-	flare: number?, -- 0 to 1: how far the plates and the eye open for an attack somebody else plays (KeeperCrawl)
+	flare: number?, -- 0 to 1: how far the plates open for an attack somebody else plays (KeeperCrawl)
+	wind: number?, -- 0 to 1: and how far that one has built up; the eyes light up with it
 	frame: number?, -- its frame, 60 a second
 	hurt: boolean?, -- true on the frame a blow lands on it
-	lit: boolean?, -- by day: its eye goes with the body, a lone eye only hangs in the dark
 	torso: CFrame?, -- how the sleeper's upper body has moved from rest; the creature goes with it
 }
 
@@ -42,15 +44,12 @@ local CFG = {
 	SwallowSide = 0.8, -- ...and beside and behind, with the plates riding on it; far less down the trunk
 	Flinch = 0.45, -- seconds a blow shakes it: plates clap shut, it ducks; the sleeper does not feel it
 	Cut = 13, -- how fast the pose left behind by an attack that begins, ends or is cut short dies away
-	EyeReach = 34, -- degrees the open eye can turn
-	EyeStep = 5, -- degrees you move before it turns after you
-	EyeSpeed = 15,
 	Talk = 3.2, -- seconds of speech, then...
 	Listen = 3.4, -- ...it waits for the answer
 	SpareLift = 11, -- degrees the idle legs stand off the sleeper's shoulders
 	LegsBelow = 4, -- pairs of legs above this one hold the sleeper's arms, the rest its legs
 	Clear = { 0.4, 0.22, -0.1, -0.06 }, -- how much further out the first pieces of a resting arm point than the model has them: clear of the crown
-	Round = 6.5, -- degrees the folds at the back stand off, round the back of the sleeper's head
+	Round = 8, -- degrees the folds at the back stand off, round the back of the sleeper's head
 	Seed = 11,
 	Neck = Vector3.new(0, 0.97, 0), Nod = -8.4, -- where the sleeper's neck turns, from its root, and how far its head hangs while the creature feeds
 }
@@ -184,7 +183,7 @@ export type State = {
 	plates: { Hinge }, folds: { Hinge }, grips: { Hinge }, tips: { Hinge }, spares: { Hinge }, limbs: { Limb },
 	swells: { { name: string, out: Vector3, row: number, size: number } }, sway: number, lung: number,
 	springs: { [string]: Spring }, rows: { Spring }, hark: { Spring }, carried: { string }, off: { [string]: Carry }, was: { [string]: CFrame }, before: { [string]: CFrame },
-	lean: { [string]: number }, t: number, letGo: number?, hurt: number, move: string?, eye: Vector3, eyeAt: number, talkAt: number, mode: string,
+	lean: { [string]: number }, t: number, letGo: number?, hurt: number, move: string?, eyes: any, talkAt: number, mode: string,
 }
 
 -- The axis a piece turns about to swing its free end outward.
@@ -203,11 +202,11 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 		parts = parts, pose = {}, sleeper = {}, plates = {}, folds = {}, grips = {}, tips = {}, spares = {}, limbs = {},
 		swells = {}, sway = 0, lung = 0,
 		springs = {}, rows = {}, hark = {}, carried = {}, off = {}, was = {}, before = {}, lean = { pitch = 0, twist = 0, head = 0 },
-		t = 0, letGo = nil, hurt = 0, move = nil, eye = Vector3.new(0, 0, -1), eyeAt = 0, talkAt = 0, mode = "still",
+		t = 0, letGo = nil, hurt = 0, move = nil, eyes = EYES.new(parts), talkAt = 0, mode = "still",
 	}
 	local rim, count = Vector3.new(), 0
 	for name, part in parts do
-		if string.match(name, "^Fold%d") then
+		if string.match(name, "^Fold%d$") then
 			rim += part.pivot
 			count += 1
 		end
@@ -221,7 +220,7 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 			local parent = part.parent and parts[part.parent]
 			outward = part.centre - (if parent then parent.centre else Vector3.new())
 			middleOne = string.match(name, "Mid$") ~= nil
-		elseif string.match(name, "^Fold%d") then
+		elseif string.match(name, "^Fold%d$") then
 			list, outward = state.folds, flat(part.pivot - rim)
 		elseif string.match(name, "^Grip") then
 			-- the far half opens forward, clear of the arm, and only then the near half swings out
@@ -285,8 +284,8 @@ function KeeperMotion.new(parts: { [string]: Part }): State
 	end
 	for row = 1, ROWS do state.rows[row] = { x = CFG.Shut, v = 0 } end
 	for k = 1, ARM do state.hark[k] = { x = 0, v = 0 } end
-	for name in parts do
-		if not (string.match(name, "^Plate") or string.match(name, "^Swell") or name == "Eye" or name == "Head") then table.insert(state.carried, name) end
+	for name, part in parts do
+		if not (string.match(name, "^Plate") or string.match(name, "^Swell") or part.eye or part.light or part.open or name == "Head") then table.insert(state.carried, name) end
 	end
 	return state
 end
@@ -310,7 +309,7 @@ local function toTurn(cf: CFrame): Vector3
 end
 
 -- An attack begins, ends or is cut short: the new motion runs at once, and the difference with the pose and the
--- speed on screen dies away, so nothing jumps. Plates, skin and eye follow softly by themselves.
+-- speed on screen dies away, so nothing jumps. Plates, skin and eyes follow softly by themselves.
 local function carry(state: State, changed: boolean, dt: number)
 	local fade = math.exp(-CFG.Cut * dt)
 	for _, name in state.carried do
@@ -453,27 +452,6 @@ end
 local function syllables(t: number): number
 	local word = math.clamp(sin(t * 2.3) + sin(t * 1.13 + 1) + 0.9, 0, 1)
 	return word * (0.5 + 0.5 * sin(t * 13 + 2.2 * sin(t * 3.1)))
-end
-
-local EYE_REST = Vector3.new(0, 0, -1)
-
-local function turnEye(state: State, look: Vector3?, dt: number)
-	local eye = state.parts.Eye
-	if not eye then return end
-	local goal = EYE_REST
-	if look then
-		local to = look - eye.pivot
-		if to.Magnitude > 0.1 then goal = to.Unit end
-	end
-	local off = math.deg(math.acos(math.clamp(goal:Dot(EYE_REST), -1, 1)))
-	if off > CFG.EyeReach then goal = mix(EYE_REST, goal, CFG.EyeReach / off) end
-	-- it holds, then turns to where you are now
-	local gap = math.deg(math.acos(math.clamp(goal:Dot(state.eye), -1, 1)))
-	if gap > CFG.EyeStep or (state.t - state.eyeAt > 1.3 and gap > 0.5) then
-		state.eye, state.eyeAt = goal, state.t
-	end
-	local to = Vector3.new(soft(state, "eyeX", state.eye.X, CFG.EyeSpeed, dt), soft(state, "eyeY", state.eye.Y, CFG.EyeSpeed, dt), -1)
-	state.pose.Eye = align(EYE_REST, Vector3.new(to.X, to.Y, -math.sqrt(math.max(1 - to.X * to.X - to.Y * to.Y, 0.1))).Unit)
 end
 
 -- When a leg lets go: the lowest pair first.
@@ -652,14 +630,9 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	turn(state, "Crown", 1.2 * sin(phase - 1) * calm - 3 * headUp - 4 * away - 5 * hurt + 0.35 * (crownLate - neckLate), 0, 0)
 	local tilt = (if which == 4 then 2.5 * once else 0) + 5 * harking
 	turn(state, "Head", -7 * headUp, headTo, tilt)
-	turnEye(state, look, dt)
-	-- it opens wide after every swallow, before a strike, and as it leaves; it closes last of all
-	local wide = soft(state, "wide", math.max(held, 0.5 * harking, if move then swell(frame, 4, move.still[1], move.hit[2], move.frames) else input.flare or 0, headUp), 16, dt)
-	local closing = between(go, 8.35, 8.75)
-	local blink = swell(stir, 3.2, 3.4, 3.46, 3.8) * quiet
-	local lid = (9 * wide - 47 * blink) * (1 - closing) - 47 * closing -- mostly open at rest; -47 is shut
-	turn(state, "LidUpper", lid, 0, 0)
-	turn(state, "LidLower", -0.6 * lid, 0, 0)
+	-- its eyes light up one by one with whatever is coming, and go out one by one before the dark takes it
+	local wind = if move then swell(frame, 4, move.still[2], move.hit[1], move.hit[2] + 10) else input.wind or 0
+	EYES.update(state.eyes, dt, state.pose, if close then look else nil, math.max(wind, 0.3 * voice), 1 - between(go, 7.2, 8.5))
 
 	-- the mouthful: the skin swells and sinks back, row after row, and less toward the tail
 	local swallow: number? = nil
@@ -735,10 +708,9 @@ function KeeperMotion.update(state: State, dt: number, input: Input): ({ [string
 	s.RH, s.LH = { 14 * lower - 0.35 * pitchTo, 0, 2 + 4 * lower }, { 14 * lower - 0.35 * pitchTo, 0, -2 - 4 * lower }
 	s.RK, s.LK = { -knee, 0, 0 }, { -knee, 0, 0 }
 	s.RA, s.LA = { -45 * lower, 0, 0 }, { -45 * lower, 0, 0 }
-	-- it goes dark as it backs away, not see-through; the eye is the last of it
+	-- it goes dark as it backs away, not see-through; the light in its deepest eye is the last of it
 	s.dark = CFG.Dark * between(go, 5.7, 7.7)
-	s.fade = between(go, 7.9, 8.35)
-	s.eyeFade = if input.lit then s.fade else between(go, 8.75, KeeperMotion.ReleaseSeconds)
+	s.fade = between(go, 8.45, KeeperMotion.ReleaseSeconds)
 	s.swallow = swallow
 	return state.pose, s
 end
