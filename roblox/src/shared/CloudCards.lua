@@ -67,6 +67,7 @@ local CFG = {
 	Night = {
 		Tone = Color3.new(0.36, 0.32, 0.62), -- the billows, as a share of the cloud's colour
 		Alpha = 1, -- their opacity as a share of the card's own
+		Moonless = 0.5, -- share of a card's opacity left where no moon lights the clouds: they lay like cut paper before the painted ones
 	},
 	Paint = { MinQuality = 1, Budget = 0.001 }, -- quality level from which these pictures are shown; seconds a frame may spend painting them
 	MaxDistance = 6000, -- studs a card's gui is drawn from
@@ -344,6 +345,7 @@ local function step(dt: number)
 	local hide = 1 - veil * CFG.VeilHide
 	local origin = cam.CFrame.Position
 	local moon, light, night = sky.moonlight()
+	local dim = 1 - (1 - CFG.Night.Moonless) * night * (1 - light)
 	paintSome()
 	for i, card in ipairs(cards) do
 		local layer = card.layer
@@ -354,7 +356,7 @@ local function step(dt: number)
 		local flat = math.sqrt(card.x * card.x + card.z * card.z)
 		local band = (layer.Far - layer.Near) * CFG.Fade
 		local edge = smooth(layer.Near, layer.Near + band, flat) * (1 - smooth(layer.Far - band, layer.Far, flat))
-		local alpha = layer.Opacity * card.opacity * card.shown * edge * hide
+		local alpha = layer.Opacity * card.opacity * card.shown * edge * hide * dim
 		card.image.ImageTransparency = 1 - alpha
 		local at = Vector3.new(card.x, layer.Height + card.lift, card.z)
 		local pos = origin + at

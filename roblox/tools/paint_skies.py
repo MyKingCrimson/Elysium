@@ -18,7 +18,7 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from PIL import Image, ImageDraw
+from PIL import Image, ImageDraw, ImageFilter
 
 sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parent / "skylab")]
 from clouds import ceiling, layer, march  # noqa: E402
@@ -111,10 +111,18 @@ COLOURS = {
 MIST_COLOURS = {
     "MistClearDawn": "6F75A8 AC9AC0 F4D2B8 75689C C6A4BC FBDCC0 DDBEC6",
     "MistClearDay": "7288AE A8AAC8 EADCD4 7A6FA4 C2B4CC FAEBD8 DACEDA",
-    "MistClearDusk": "3A2A6A 885A8C F8A468 4C386C A8688A FFBC82 CE8E8A",
+    "MistClearDusk": "3A688D 9B96B1 FAC486 4D7396 88A3BF FADD9F FAB689",
     "MistCloudyDawn": "7072A0 A294BA EACBBC 685C90 B296B8 F6D6C0 D2B6C4",
     "MistCloudyDay": "7488AA A0A0C0 E0D4D2 6C6298 B2A5C4 F4E5D4 CCC0D2",
-    "MistCloudyDusk": "342A62 785082 EA9458 42325E 905A80 FBAA70 BA7C80",
+    "MistCloudyDusk": "356384 8B8FB3 FAB984 456C89 7F9CB8 FAD296 E7AB86",
+}
+# An evening has a sun side: the colours above are painted round the suns, these on the side away from them.
+# Az: degrees of the painting (from its own north, turning right) where the suns go down; SkySystem turns the
+# painting so that this point stays under the red sun (Theme.Sky.MistSkies.<Sky>.SunAt). Wide: degrees over which
+# the warm side runs out.
+SUNSET = {
+    "MistClearDusk": dict(Az=238, Wide=70, Away="3A688D 8A99B6 C3C6D5 486E96 7F9EBC A7C3DA 91ACCA"),
+    "MistCloudyDusk": dict(Az=222, Wide=70, Away="356384 7D8FB1 B2BBCE 426A89 7595B3 9EBAD3 88A6C3"),
 }
 # the clear nights keep their colours and their clouds; star dust is all that is new in them
 MIST_COLOURS.update(MistClearNight=COLOURS["ClearNight"], MistFullMoon=COLOURS["FullMoon"])
@@ -124,6 +132,7 @@ TIMES = ("Dawn", "Day", "Dusk", "Night")
 # Star dust in the pale band: grains far too fine for StarSky's own stars, painted behind the clouds.
 # Tries: directions thrown over the whole ball; how pale the band is there decides which stay.
 DUST = {"MistClearNight": dict(Tries=1_500_000, Light=135.0), "MistFullMoon": dict(Tries=800_000, Light=115.0)}
+PAD = 64  # pixels a sunset's faces are painted past their edges
 DUST_SIZE = 0.055  # degrees: the soft radius of a grain
 DUST_COLOURS = ("#FFF4E6", "#E4E6FF", "#CFC4FF", "#FFDCC8")
 
@@ -139,6 +148,8 @@ def build_skies():
         if name.removeprefix("Mist") in ("ClearNight", "FullMoon", "FogNight"):
             look["Nebula"] = 0.5 if name != "FogNight" else 0.0
             look["Wisp"] = 0.3
+        if name in SUNSET:
+            look["Sunset"] = SUNSET[name]
         if name in DUST:
             look["Dust"] = DUST[name]
         skies[name] = look
@@ -148,8 +159,33 @@ def build_skies():
 SKIES = build_skies()
 
 
-def sky_gradient(el, d, look, grid):
-    z, m, h = (rgb(c) for c in look["Sky"])
+def colours(look, az):
+    """The seven colours of a sky, each one colour or, with a sunset, one per pixel."""
+    near = [rgb(c) for c in (*look["Sky"], *look["Cloud"], look["Haze"])]
+    if not look.get("Sunset"):
+        return near, None
+    s = look["Sunset"]
+    turn = (np.degrees(az) - s["Az"] + 180) % 360 - 180
+    # warm round the suns, with a floor and a slope of zero opposite them, so no line shows there
+    warm = np.exp(-(1 - np.cos(np.radians(turn))) / (1 - np.cos(np.radians(s["Wide"]))))
+    return [mix(rgb(a), n, warm) for a, n in zip(s["Away"].split(), near)], warm
+
+
+def sunlit(d, m, sun):
+    """How far the cloud's face is turned to a low sun, 0..1, from the marched distances."""
+    at = d * m[..., 3:4]
+    across, down = np.gradient(at, axis=1), np.gradient(at, axis=0)
+    face = np.cross(across, down)
+    face *= np.where((face * d).sum(-1, keepdims=True) > 0, -1, 1)  # towards the camera
+    face /= np.linalg.norm(face, axis=-1, keepdims=True) + 1e-9
+    k = float(0.6 / np.degrees(np.linalg.norm(d[0, 1] - d[0, 0])))  # 0.6 degrees, in pixels
+    soft = Image.fromarray(np.round((face + 1) * 127.5).astype(np.uint8)).filter(ImageFilter.GaussianBlur(k))
+    face = np.asarray(soft, np.float32) / 127.5 - 1
+    return smooth(0.0, 0.7, face @ sun)
+
+
+def sky_gradient(el, d, tones, grid):
+    z, m, h = tones
     t = np.clip(el / (np.pi / 2), 0, 1)
     wob = fbm(d, 1.3, grid, 3) - 0.5  # large slow drift of colour so no flat gradient
     t = np.clip(t + wob * 0.18, 0, 1)
@@ -260,9 +296,9 @@ def paint(d, look):
     grids = [lattice(look["Seed"] * 7 + k) for k in range(6)]
     az = np.arctan2(d[..., 0], -d[..., 2])
     el = np.arcsin(np.clip(d[..., 1], -1, 1)) - HORIZON
-    shadow, body, lit = (rgb(c) for c in look["Cloud"])
-    haze = rgb(look["Haze"])
-    img = sky_gradient(el, d, look, grids[0])
+    tones, warm = colours(look, az)
+    shadow, body, lit, haze = tones[3:]
+    img = sky_gradient(el, d, tones[:3], grids[0])
 
     if look.get("Nebula"):
         neb = nebula(d, look, grids)
@@ -288,7 +324,16 @@ def paint(d, look):
 
     air = (img + haze) / 2  # what distance fades to: half haze, half the sky just there, so the far bank melts away
     for m in cloud_maps(d, look["Weather"]):
-        img = mix(img, cloud_colour(m, shadow, body, lit, air, look["Haze_km"]), m[..., 0])
+        if warm is None:
+            tops = lit
+        else:  # only what faces the suns is warm, the other tops keep the body's tone, a little lighter
+            a = np.radians(look["Sunset"]["Az"])
+            facing = np.maximum(sunlit(d, m, np.array((np.sin(a), 0.12, -np.cos(a)), np.float32)), 0.8 * smooth(0.75, 0.1, m[..., 0]) * warm)
+            # far from the suns only a breath of it, and none on the flat clouds overhead, where it lay in yellow spots
+            facing = facing * (0.35 + 0.65 * warm) * smooth(0.55, 0.15, el)
+            glow = lit * 0.3 + rgb(look["Cloud"][2]) * 0.7  # an edge that sees the suns is warm all round the sky
+            tops = mix(body * 0.75 + lit * 0.25, glow, facing)
+        img = mix(img, cloud_colour(m, shadow, body, tops, air, look["Haze_km"]), m[..., 0])
 
     if look.get("Veils"):
         lean = az + el * 0.5  # rain hangs in slanted curtains under the ceiling
@@ -328,7 +373,12 @@ def main():
         out.mkdir(parents=True, exist_ok=True)
         for name in names:
             for face in ("lf", "bk", "rt", "ft", "up"):
-                to_image(paint(face_dirs(face), SKIES[name])).save(out / f"{name}-{face}.png")
+                look = SKIES[name]
+                if look.get("Sunset"):  # its light is smoothed over neighbours: paint past the edges, or the faces part there
+                    picture = paint(face_dirs(face, pad=PAD), look)[PAD:-PAD, PAD:-PAD]
+                else:
+                    picture = paint(face_dirs(face), look)
+                to_image(picture).save(out / f"{name}-{face}.png")
 
 
 if __name__ == "__main__":

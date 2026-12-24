@@ -260,6 +260,7 @@ local CFG = {
 		Times = { { 5, "Dawn" }, { 8, "Day" }, { 17, "Dusk" }, { 20, "Night" } },
 		HazeTint = 0.65, -- how far the fog takes the painted sky's own horizon colour
 		HazeSpeed = 0.4, -- how fast (per second) the fog colour follows a new sky
+		SwapHazeSpeed = 4, -- the same under the full veil: the old sky's colour has to be gone from the hills before the veil lifts
 		PreloadTimeout = 8, -- seconds to wait for the next sky's images before swapping anyway
 		BlueHourFrom = 0.5, -- how alone the blue dwarf must be (0..1) for its sky
 		Events = { BlueHour = { Clear = true, Cloudy = true }, FullMoon = { Clear = true } }, -- weathers an event sky replaces
@@ -1700,6 +1701,10 @@ local function step(dt)
 	local veil = paintedSkies() and stepSwap(dt, wantedSky(st, w, blueAlone)) or 0
 	-- from server time, so every player sees the same sky
 	local drift = (workspace:GetServerTimeNow() * CFG.SkyDrift.DegreesPerMinute / 60) % 360
+	local sunAt = boxNow and boxNow.SunAt
+	if sunAt then -- a painted sunset has a warm side: it stays under the red sun and does not drift
+		drift = (sunAt - math.deg(math.atan2(redDir.X, -redDir.Z) + CFG.SkyDrift.North)) % 360
+	end
 	if math.abs(drift - skyDrift) > CFG.SkyDrift.Step then
 		skyDrift = drift
 		skyObj.SkyboxOrientation = Vector3.new(0, drift, 0)
@@ -1788,7 +1793,7 @@ local function step(dt)
 	local box = boxNow
 	if box and box.Haze then
 		-- the fog meets the painted horizon in its own colour, so land and sky join
-		hazeNow = (hazeNow or box.Haze):Lerp(box.Haze, math.min(1, dt * CFG.SkySet.HazeSpeed))
+		hazeNow = (hazeNow or box.Haze):Lerp(box.Haze, math.min(1, dt * lerp(CFG.SkySet.HazeSpeed, CFG.SkySet.SwapHazeSpeed, veil)))
 		ac = ac:Lerp(hazeNow, CFG.SkySet.HazeTint)
 	end
 	ac = ac:Lerp(fog.Color, fog.Tint)

@@ -96,10 +96,12 @@ local signal = { Connect = function() return { Disconnect = function() end } end
 local alive = 0
 local IM = {}
 local gradeEffect -- the last ColorCorrectionEffect made
+local skyObject -- the last Sky made
 local Instance = { new = function(class)
 	alive += 1
 	local made = setmetatable({ ClassName = class, _a = {} }, IM)
 	if class == "ColorCorrectionEffect" then gradeEffect = made end
+	if class == "Sky" then skyObject = made end
 	return made
 end }
 local methods = {
@@ -232,6 +234,28 @@ for _, hour in { 0.5, 6.3, 12, 17.6, 22 } do
 	end
 end
 Lighting:SetAttribute("ShadeStrength", nil)
+-- a painted sunset: its warm side stands where the red sun is, the hills take its colour before the veil lifts, and the next sky drifts again
+do
+	local sky = skyObject
+	local look = ElysiumTheme.Sky
+	local was = look.MistSkies.ClearDusk
+	local dusk = { Lf = "a", Bk = "b", Rt = "c", Ft = "d", Up = "e", Haze = Color3.new(0, 0, 1), Cloud = Color3.new(1, 1, 1), SunAt = 238 }
+	look.MistSkies.ClearDusk = dusk
+	Lighting:SetAttribute("MistSky", 1)
+	for _, hour in { 17.4, 17.9 } do
+		now.clock = hour
+		for _ = 1, 900 do frame(0, 0.05) end
+		local red = SkySystem.directions().red
+		local painted = (math.deg(math.atan2(red.X, -red.Z)) - 90 + sky.SkyboxOrientation.Y) % 360
+		assert(sky.SkyboxLf == "a", "the evening sky did not come at " .. hour)
+		assert(math.abs(painted - 238) < 0.1, "the painted sunset is not under the red sun: " .. painted)
+	end
+	now.clock = 12
+	for _ = 1, 900 do frame(0, 0.05) end
+	assert(sky.SkyboxLf ~= "a", "the evening sky stayed until noon")
+	look.MistSkies.ClearDusk = was
+	Lighting:SetAttribute("MistSky", nil)
+end
 -- how far apart the two suns stand through the day
 local gaps = {}
 for h = 6.25, 17.75, 0.5 do
