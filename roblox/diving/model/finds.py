@@ -21,7 +21,7 @@ def cask(s=1.0):
     return [m.move(scale=s) for m in out]
 
 
-def chest(open_=26):
+def chest(open_=104):
     W, H, D = 3.0, 1.35, 1.8; dark = (.72, .62, .54); out = []
     for i in range(3):
         out += [box(W, H / 3 - .04, .16, "wood_hull", .02, dark).move((0, H * (i + .5) / 3, s * D / 2)) for s in (1, -1)]
@@ -87,16 +87,16 @@ def red():
     return [fan(3.4, (.95, .30, .27), 3, 4, "coral", .5), fan(2.7, (.86, .26, .25), 8, 4, "coral", .55).move((.7, 0, .5), rot(70)), rock((.8, .3, .7), 1, .3, "stone", (.7, .66, .62))]
 
 
-def clam(C=(1, 1, 1), pearl=(.86, .96, 1.0), gape=28, size=2.3):
-    """A giant clam, wide as a diver is long: two deep folded shells, half open, one pale gleam between them."""
+def clam(C=(1, 1, 1), pearl=(.86, .96, 1.0), gape=50, size=2.3):
+    """A giant clam, wide as a diver is long: two deep folded shells, wide open, one pale gleam between them."""
     out = []; n, k = 44, 7; v, a = np.meshgrid(np.linspace(0, 1, k + 1), np.linspace(0, math.pi, n + 1), indexing="ij")
     fold = np.abs(np.sin(a * 5)) ** .8; r = v * (1.36 + .20 * fold * v) * (1 - .12 * np.abs(np.cos(a)) ** 3)
-    x, z = -np.cos(a) * r * 1.25, -np.sin(a) * r * .95; bowl = .74 * np.sin(np.clip(v * 1.12, 0, 1) * math.pi * .80) ** .8 * (.55 + .45 * np.sin(a)); lip = (fold - .5) * .22 * v ** 2
+    x, z = -np.cos(a) * r * 1.25, -np.sin(a) * r * .95; bowl = .74 * np.sin(np.clip(v * 1.12, 0, 1) * math.pi * .80) ** .8 * (-.02 + 1.02 * np.sin(a).clip(0) ** .6); lip = (fold - .5) * .22 * v ** 2 * np.sin(a).clip(0) ** .5
     for s in (-1, 1):
         for skin, tone in ((0, np.asarray(C) * .92), (.09, np.asarray(C) * (1.18, 1.10, 1.12))):  # rough outside, pale inside
             P = np.stack([x * (1 - skin * .4), s * (bowl * (1 - skin * 1.6)) + lip, z * (1 - skin * .3)], 2); m = quads(P, k, n, np.stack([a, v * 1.2], 2), "shell").tint(tone); m.C *= (.62 + .5 * np.clip(np.linalg.norm(m.P[:, ::2], axis=1) / 1.6, 0, 1))[:, None]
-            out.append(m.move((0, .66, .95)) if s < 0 else m.move((0, .70, .95), rot(0, gape, 0)))
-    out.append(rock((1.15, .26, .72), 2, .22, "coral", np.asarray(C) * (.70, .52, .62)).move((0, .50, .22))); out.append(rock(.27, 2, 0, "glow", pearl).move((0, .92, .05)))
+            out.append(m.move((0, .66, .95)) if s < 0 else m.move((0, .67, .95), rot(0, gape, 0)))
+    out.append(rock((1.15, .26, .72), 2, .22, "coral", np.asarray(C) * (.70, .52, .62)).move((0, .50, .22))); out.append(rock(.27, 2, 0, "glow", pearl).move((0, .90, -.30)))
     return [m.move(scale=size) for m in out]
 
 
@@ -127,4 +127,4 @@ def name():
 
 FINDS = {"amphorae": lambda: [amphora(1).move((0, .15, 0), rot(20, 0, 8)), amphora(.92, (1.12, 1.05, .95)).move((1.3, .55, .5), rot(60, 80, 0)), amphora(1.05, (.86, .84, .84)).move((-1.0, .5, 1.0), rot(-35, 74, 0)), amphora(.85, (1, .9, .8)).move((-.9, -.5, -.8), rot(0, -12, -14))],
          "iron": iron, "oak": oak, "copper": copper, "cask": lambda: [m.move((0, 1.0, 0), rot(25, 90, 0)) for m in cask()], "bell": bell, "chest": chest, "silver": silver, "red": red, "clam": clam,
-         "dark_clam": lambda: clam((.40, .42, .50), (.50, .54, .85), 26), "glass": glass, "toll": toll, "idol": idol, "hoard": hoard, "name": name}
+         "dark_clam": lambda: clam((.40, .42, .50), (.50, .54, .85), 48), "glass": glass, "toll": toll, "idol": idol, "hoard": hoard, "name": name}

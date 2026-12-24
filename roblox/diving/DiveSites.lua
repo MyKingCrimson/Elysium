@@ -17,7 +17,7 @@ Sites.Held = { Edge = 0.78, Clear = 45, Soft = 30, Push = 40 }
 -- the stream begins at this share of the radius, but at least Clear studs from the last find: a diver sees the place and cannot reach it; Soft = studs until it is at its strongest
 Sites.Edge = 120 -- studs over which the levelled ground runs out into the sea's own
 
--- hold = seconds to work it loose; sealed = a diver's hook helps; items = id, least, most, chance
+-- hold = seconds to work it loose; sealed = a diver's hook helps; hand = where a hand takes it, in the model's own space (front = it opens towards its -Z); items = id, least, most, chance
 Sites.Kinds = {
 	amphorae = { name = "Amphorae", hold = 0.8, items = { { "DrownedAmphora", 1, 3, 1 } } },
 	iron = { name = "Ship's iron", hold = 1.4, sealed = true, items = { { "OldShipIron", 3, 7, 1 } } },
@@ -25,17 +25,17 @@ Sites.Kinds = {
 	copper = { name = "Copper plates", hold = 1.6, sealed = true, items = { { "CopperSheathing", 2, 5, 1 } } },
 	cask = { name = "Sealed cask", hold = 1, items = { { "SealedCask", 1, 1, 1 } } },
 	bell = { name = "Ship's bell", hold = 3, sealed = true, items = { { "ShipsBell", 1, 1, 1 } } },
-	chest = { name = "Drowned chest", hold = 2.6, sealed = true, items = { { "PathCoin", 10, 26, 1 }, { "OldHackSilver", 1, 4, 0.7 }, { "BoneScrimshaw", 1, 1, 0.35 }, { "SeaPearl", 1, 2, 0.3 } } },
+	chest = { name = "Drowned chest", hand = { 0, 1.95, 0, front = true }, hold = 2.6, sealed = true, items = { { "PathCoin", 10, 26, 1 }, { "OldHackSilver", 1, 4, 0.7 }, { "BoneScrimshaw", 1, 1, 0.35 }, { "SeaPearl", 1, 2, 0.3 } } },
 	silver = { name = "Hack-silver", hold = 0.6, items = { { "OldHackSilver", 2, 6, 1 } } },
 	red = { name = "Red coral", hold = 1.1, items = { { "RedCoral", 1, 3, 1 } } },
-	clam = { name = "Giant clam", hold = 1.8, sealed = true, items = { { "SeaPearl", 1, 2, 1 }, { "BlackPearl", 1, 1, 0.22 } } },
-	dark_clam = { name = "Black clam", hold = 2.2, sealed = true, items = { { "BlackPearl", 1, 2, 1 }, { "AbyssalPearl", 1, 1, 0.04 } } },
+	clam = { name = "Giant clam", hand = { 0, 2.1, -0.7, front = true }, hold = 1.8, sealed = true, items = { { "SeaPearl", 1, 2, 1 }, { "BlackPearl", 1, 1, 0.22 } } },
+	dark_clam = { name = "Black clam", hand = { 0, 2.1, -0.7, front = true }, hold = 2.2, sealed = true, items = { { "BlackPearl", 1, 2, 1 }, { "AbyssalPearl", 1, 1, 0.04 } } },
 	glass = { name = "Storm-glass", hold = 1.2, items = { { "StormGlass", 1, 2, 1 } } },
 	toll = { name = "Tolled coins", hold = 1, robbed = true, items = { { "TollCoin", 4, 12, 1 } } },
-	idol = { name = "Lapis votive", hold = 3.5, robbed = true, items = { { "LapisIdol", 1, 1, 1 } } },
-	hoard = { name = "What she kept", hold = 4, sealed = true, items = { { "PathCoin", 40, 90, 1 }, { "OldHackSilver", 3, 8, 1 }, { "BlackPearl", 1, 2, 0.7 }, { "StormGlass", 1, 2, 0.5 }, { "LapisIdol", 1, 1, 0.12 }, { "AbyssalPearl", 1, 1, 0.12 } } }, -- only where a leviathan holds the place
+	idol = { name = "Lapis votive", hand = { 0, 2, 0 }, hold = 3.5, robbed = true, items = { { "LapisIdol", 1, 1, 1 } } },
+	hoard = { name = "What she kept", hand = { 0, 1.9, 0 }, hold = 4, sealed = true, items = { { "PathCoin", 40, 90, 1 }, { "OldHackSilver", 3, 8, 1 }, { "BlackPearl", 1, 2, 0.7 }, { "StormGlass", 1, 2, 0.5 }, { "LapisIdol", 1, 1, 0.12 }, { "AbyssalPearl", 1, 1, 0.12 } } }, -- only where a leviathan holds the place
 	name = { name = "A sailor's name", hold = 0.8, given = true, items = { { "DrownedName", 1, 1, 1 } } }, -- given: never counts as taking
-} :: { [string]: { name: string, hold: number, sealed: boolean?, robbed: boolean?, given: boolean?, items: { { any } } } }
+} :: { [string]: { name: string, hold: number, hand: any?, sealed: boolean?, robbed: boolean?, given: boolean?, items: { { any } } } }
 
 local function f(kind: string, x: number, y: number, z: number): Find
 	return { kind = kind, x = x, y = y, z = z }

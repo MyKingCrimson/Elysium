@@ -240,7 +240,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 	local night, still = if clear then clear.night(Lighting.ClockTime) else 0, Sea.level(eye.X, eye.Z, now)
 	local spots = {}
 	local function shine(x: number, y: number, z: number, radius: number, own: Color3)
-		if not under and #spots < LIFE.Glows then
+		if not under then
 			table.insert(spots, { x = x, y = y, z = z, radius = radius, colour = own, strength = (0.25 + 0.75 * night) * math.clamp(1.2 - (still - y) / 160, 0, 1) * LIFE.Shine, light = true })
 		end
 	end
@@ -258,16 +258,14 @@ local function tone(under: boolean, now: number, eye: Vector3)
 			for k, p in d.parts do
 				p.Color = Life.fromAbove(own:Lerp(Theme.Dive.Life.Deep, 0.12 * (k - 1)), true, d.j.x, d.j.y, d.j.z, under, now)
 			end
-			if d.j.r > 2.5 then
-				shine(d.j.x, d.j.y, d.j.z, d.j.r * 2.5, own)
-			end
 		end
 	end
 	local site = Sites.near(eye.X, eye.Z, LIFE.Near)
 	if site and site.glow then
-		for _, g in site.glow do
+		for i = 1, math.min(LIFE.Glows, #site.glow) do -- a light without a source looks wrong: few of them, each exactly on its own corals
+			local g = site.glow[i]
 			local x, z = Sites.place(site, g.x, g.z)
-			shine(x, site.floor + g.y, z, 14, Theme.Dive.Life.Glow[g.tint])
+			shine(x, site.floor + g.y, z, LIFE.GlowWide, Theme.Dive.Life.Glow[g.tint])
 		end
 	end
 	if clear and (handed or #spots > 0) then

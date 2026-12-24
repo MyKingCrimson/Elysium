@@ -1,12 +1,12 @@
 await import('./world.js');await import('./diver.js');const {T,S,sm,lerp}=K;
 const D=(await(await fetch('sites.json')).json()).Jaeger,J=await(await fetch('dive.json')).json(),M=J.marks,FPS=24,Y=D.floor;
-K.U.region.value.set('#6F9196');await floorMesh(Y,'#75766A');const g=await K.glb('Jaeger.glb');g.position.y=Y;g.traverse(m=>{if(m.isMesh&&m.material.name==='silt'){m.material=m.material.clone();K.patch(m.material);m.material.color.set('#75766A').multiplyScalar(1.86)}});D.finds=D.finds.map(f=>f[0]==='chest'?['chest',2,1,27,1.25]:f);await finds('Jaeger',Y,D.finds);K.mote();K.shaftField(18,14,70,95,125);
+K.U.region.value.set('#6F9196');await floorMesh(Y,'#75766A');const g=await K.glb('Jaeger.glb');g.position.y=Y;g.traverse(m=>{if(m.isMesh&&m.material.name==='silt'){m.material=m.material.clone();K.patch(m.material);m.material.color.set('#75766A').multiplyScalar(1.86)}});D.finds=D.finds.map(f=>f[0]==='chest'?['chest',2,1,27,.55]:f);await finds('Jaeger',Y,D.finds);K.mote();K.shaftField(18,14,70,95,125);
 const V=await makeDiver(),fr=t=>{const x=Math.max(0,Math.min(J.frames.length-1.001,t*FPS)),i=Math.floor(x);return J.frames[i]},pos=t=>{const F=fr(t).b;return new T.Vector3(F[0],F[1],F[2])};
 const smooth=(t,w=.35)=>{const p=new T.Vector3();let n=0;for(let i=-6;i<=6;i++){p.add(pos(t+i*w/6));n++}return p.divideScalar(n)};
 const bub=makeBubbles(t=>{const p=V.mouth(fr(t).b);return p.y<-2.5?p:null},1.2,40);const eel=await makeEel(),EJ=await(await fetch('eel.json')).json();
 const f1=makeFish(460,u=>[30+Math.cos(u*.22+.42)*26,-57+Math.sin(u*.4+.8)*4,-6+Math.sin(u*.22+.42)*22,11],.8,'#b9cdca',false,6),f2=makeFish(200,u=>[-6+Math.cos(-u*.3)*26,-64+Math.sin(u*.5)*3,28+Math.sin(-u*.3)*28,8],.6,'#c2a383',false,5);
 window.lightY=undefined;const hole=new T.Vector3(-17,Y+.2,25);
-const END=M.breach+2.2;window.nFrames=Math.floor((END-1.0)*FPS);const T0=1.0;const TAKEN=M.leave+3.1;const gift=(await finds('Jaeger',Y,[['idol',2.0,1.9,26.55,Math.PI,0]]))[0];const HI=K.hemi.intensity;const HR=new T.Vector3();
+const END=M.breach+2.2;window.nFrames=Math.floor((END-1.0)*FPS);const T0=1.0;const TAKEN=M.leave+3.1;const gift=(await finds('Jaeger',Y,[['idol',2.0,1.9,27,Math.PI,0]]))[0];const HI=K.hemi.intensity;const HR=new T.Vector3(),GS=.56,QH=new T.Quaternion().setFromEuler(new T.Euler(-Math.PI*.5,0,0)).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),Math.PI)),SEAT=new T.Vector3(2.0,Y+.95,27.1),SQ=new T.Quaternion().setFromEuler(new T.Euler(-.25,2.6,.12));
 // the game's camera: behind and above, 12.5 studs, turning after the swimmer
 const camAt=(t,dist=12.5,el=14)=>{const p=smooth(t,.3),a=smooth(t-.7,.4),b=smooth(t+.5,.4),d=b.clone().sub(a);d.y*=.72;d.normalize();const e=el*Math.PI/180;const back=d.clone().multiplyScalar(-Math.cos(e)*dist);back.y+=Math.sin(e)*dist;return[p.clone().add(back),p.clone().addScaledVector(d,4).add(new T.Vector3(0,.8,0))]};
 const v3=(x,y,z)=>new T.Vector3(x,y,z);const mix=(A,B,k)=>[A[0].clone().lerp(B[0],k),A[1].clone().lerp(B[1],k)];
@@ -26,7 +26,7 @@ window.frame=async(i,at)=>{const t=at??T0+i/FPS,f=fr(t),F=f.b;const lit=sm(M.alo
  // the eel: lies in its hole, comes out in a bend with its mouth open, one snap along an arc, back into the dark
  const p=pos(t);eel.mesh.visible=t>EJ.from+.1&&t>M.hole;if(eel.mesh.visible)eel.play(EJ,t,hole);
  // the find goes from the chest into the hand
- {const u=sm(TAKEN-.12,TAKEN+.12,t),qh=new T.Quaternion(F[39],F[40],F[41],F[38]);HR.set(0,-.62,0).applyQuaternion(qh).add(v3(F[35],F[36],F[37]));gift.position.lerpVectors(v3(2.0,Y+1.95,26.5),HR,u);gift.visible=t<M.leave+5.4;gift.scale.setScalar(.5*(1-sm(5.05,5.4,t-M.leave)));gift.rotation.set(u*.35,Math.PI*.75,0)}
+ {const u=sm(TAKEN-.12,TAKEN+.12,t),qh=new T.Quaternion(F[39],F[40],F[41],F[38]);const held=qh.clone().multiply(QH);HR.set(0,-.30,-.06).applyQuaternion(qh).add(v3(F[35],F[36],F[37])).sub(v3(0,1.73*GS,0).applyQuaternion(held));gift.position.lerpVectors(SEAT,HR,u);gift.quaternion.copy(SQ).slerp(held,u);gift.visible=t<M.leave+5.4;gift.scale.setScalar(GS*(1-sm(5.05,5.4,t-M.leave)))}
  {const d=t>M.in-.1&&t<M.up+1.5?1:0;K.lamp.intensity*=1+d*1.5;window.fill=t>M.hole+.1&&d?2.0:d?1.7:1}
  const [c,l,fov]=cams(t);K.look(c.toArray(),l.toArray(),fov);window.shyOf=p;f1.set(t);f2.set(t);window.shadowAt=v3(p.x*.5,Y+10,p.z*.5+5);K.last.uniforms.fade.value=sm(0,.4,t-T0)*(at===undefined?1:1);K.draw(t);
  const depth=Math.max(0,-p.y),br=f.br/55;let pr=null;const hs=M.leave+.5;if(t>M.leave&&t<M.leave+3.2){const w=v3(2.2,Y+4.1,26.6).project(K.cam);pr=['Drowned chest',sm(0,1,(t-hs)/2.6)*0+Math.max(0,Math.min(1,(t-hs)/2.6)),(w.x*.5+.5)*K.W,(-w.y*.5+.5)*K.H]}

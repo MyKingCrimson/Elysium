@@ -1,4 +1,5 @@
 local face
+local CHEST = 0.55 -- the way it stands
 -- one dive to the Broken Jaeger, in the site's own space; y = 0 is the still water
 local FLOOR=-89
 local d = Diver.new(74, -1.2, 66, 0)
@@ -25,7 +26,7 @@ while ticks < 48*34 do
 	local u = t / math.max(l,0.1)
 	local inp = { x=u.X, y=u.Y, z=u.Z, strong=w[5], kick=false, down=i==2 }
 	if i==1 then inp.y=0 end
-	if holdT>0 then holdT-=DT local find=Vector3.new(2,FLOOR+1.9,26.55) face=face or MOVE.facing(d.pos,find,d.move.yaw) d.lift=math.clamp((1.9-holdT)/0.7,0,1) MOVE.take(inp,d.pos,find,face,d.lift) else d.lift=nil end
+	if holdT>0 then holdT-=DT local find=Vector3.new(2,FLOOR+1.95,27) face=face or MOVE.facing(d.pos,find,d.move.yaw,Vector3.new(-math.sin(CHEST),0,-math.cos(CHEST))) d.lift=math.clamp((1.9-holdT)/0.7,0,1) MOVE.take(d.move,inp,d.pos,find,face,d.lift) else d.lift=nil end
 	if w[6]=="up" and ticks%60==0 then inp.kick=true end
 	if d.pos.Y < -3 then under+=DT breath-=DT*(w[5] and 2.1 or 1)*1.65 end
 	strain = math.clamp(1-breath/18,0,1)

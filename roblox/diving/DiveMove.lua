@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how a swimmer moves: strokes that push and let go, gliding, sinking, duck dives, waves that roll you, the leap out. Pure numbers.
 -- Dependencies: DiveConfig, DiveRules (drift, burden).
--- Public: new(), step(state, input, env, dt) -> vx, vy, vz (what the body's speed becomes); facing(from, find, yaw), take(input, from, find, yaw, lift) (sets the input so that both hands come to a find); state.mode, .phase, .pitch, .yaw, .roll for the pose.
+-- Public: new(), step(state, input, env, dt) -> vx, vy, vz (what the body's speed becomes); facing(from, find, yaw, front?), take(state, input, from, find, yaw, lift) (sets the input so that the hands come to a find and the body keeps away); state.mode, .phase, .pitch, .yaw, .roll for the pose.
 
 local Config = require("./DiveConfig")
 local Rules = require("./DiveRules")
@@ -46,18 +46,23 @@ local function turn(v: number, want: number, rate: number, dt: number): number
 	return v + d * (1 - math.exp(-rate * dt))
 end
 
--- The way to face a find, settled once: whoever is right over it keeps their own.
-function Move.facing(from: Vector3, find: Vector3, yaw: number): number
+-- The way to face a find, settled once: whoever is right over it keeps their own. front = the way it opens: nobody reaches through a lid.
+function Move.facing(from: Vector3, find: Vector3, yaw: number, front: Vector3?): number
 	local dx, dz = find.X - from.X, find.Z - from.Z
-	return if dx * dx + dz * dz > 0.8 then math.atan2(-dx, -dz) else yaw
+	local own = if dx * dx + dz * dz > 0.8 then math.atan2(-dx, -dz) else yaw
+	if front then
+		local before = math.atan2(front.X, front.Z)
+		return before + math.clamp((own - before + math.pi) % (2 * math.pi) - math.pi, -M.Take.Front, M.Take.Front)
+	end
+	return own
 end
 
--- Head down over a find, never feet first: the body hangs a little behind and above it, and comes upright as it lifts it (lift 0..1).
-function Move.take(input: Input, from: Vector3, find: Vector3, yaw: number, lift: number)
+-- Never feet first and never too close: the body hangs an arm's length behind and above the find, head over the rim, and comes upright as it lifts it (lift 0..1).
+function Move.take(s: State, input: Input, from: Vector3, find: Vector3, yaw: number, lift: number)
 	local T = M.Take
 	local back, up = T.Back[1] + (T.Back[2] - T.Back[1]) * lift, T.Up[1] + (T.Up[2] - T.Up[1]) * lift
-	local s, c = math.sin(yaw), math.cos(yaw)
-	local x, y, z = find.X + s * back - c * T.Side - from.X, find.Y + up - from.Y, find.Z + c * back + s * T.Side - from.Z
+	local sn, c = math.sin(yaw), math.cos(yaw)
+	local x, y, z = find.X + sn * back - c * T.Side - from.X - s.vx * T.Brake, find.Y + up - from.Y - s.vy * T.Brake, find.Z + c * back + sn * T.Side - from.Z - s.vz * T.Brake
 	local far = math.sqrt(x * x + y * y + z * z)
 	local k = math.min(1, far / T.Near) / math.max(far, 0.1)
 	input.x, input.y, input.z, input.take, input.lift = x * k, y * k, z * k, yaw, lift

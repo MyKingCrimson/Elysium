@@ -57,7 +57,7 @@ Config.Move = {
 	FastMost = 24, FastIdle = 3, Brake = 12, -- a plunge is braked down to these speeds
 	Belly = 1.9, -- the middle of the body stays this far off the ground
 	Leap = 15, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
-	Take = { Back = { 1.7, 2.5 }, Up = { 1.9, 3.3 }, Lie = { 2.2, 1.0 }, Side = 0.95, Near = 5, Lift = 0.7, Hold = 1 }, -- lifting a find: how far the middle of the body stays behind and above it and how it lies (from upright, radians), at the find and with it held up; Side = the right hand, not the head, is over it; Near = where it slows down; Lift, Hold = seconds
+	Take = { Hand = 1, Front = 0.9, Back = { 2.3, 2.8 }, Up = { 1.7, 2.6 }, Lie = { 1.0, 0.75 }, Side = 0.7, Near = 6, Brake = 0.45, Lift = 0.7, Hold = 1 }, -- lifting a find, always from the same arm's length, so that only a hand goes near it: Hand = where it is held above its foot unless DiveSites.Kinds says otherwise; Front = radians from straight before its opening; Brake = seconds it looks ahead so as not to drift into it; how far the middle of the body stays behind and above it and how it lies (from upright, radians), at the find and with it held up; Side = the right hand, not the head, is over it; Near = where it slows down; Lift, Hold = seconds
 	Turn = 7, TurnTop = 9, -- how fast the body follows where it is going
 	Current = 1, CurrentFades = 50, CurrentLeast = 0.12, -- the sea's stream weakens with depth
 	Cycle = { tread = 0.62, breast = 0.72, crawl = 1.02, under = 0.7, strong = 1.15 }, -- strokes a second
@@ -125,7 +125,7 @@ Config.Look = {
 -- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of eight fish; Trail = seconds from the first fish of a school to its last), Lights = jellyfish that light their surroundings.
 Config.Life = {
 	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
-	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 8, Shine = 0.8, -- Glows = large lights handed to the sea, which paints them into the far water
+	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 3, GlowWide = 33, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
 	Shallow = -14, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
 	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
 }

@@ -78,7 +78,7 @@ Config.Move = {
 	FastMost = 24, FastIdle = 3, Brake = 12, -- a plunge is braked down to these speeds
 	Belly = 1.9, -- the middle of the body stays this far off the ground
 	Leap = 15, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
-	Take = { Back = { 1.7, 2.5 }, Up = { 1.9, 3.3 }, Lie = { 2.2, 1.0 }, Side = 0.95, Near = 5, Lift = 0.7, Hold = 1 }, -- lifting a find: how far the middle of the body stays behind and above it and how it lies (from upright, radians), at the find and with it held up; Side = the right hand, not the head, is over it; Near = where it slows down; Lift, Hold = seconds
+	Take = { Hand = 1, Front = 0.9, Back = { 2.3, 2.8 }, Up = { 1.7, 2.6 }, Lie = { 1.0, 0.75 }, Side = 0.7, Near = 6, Brake = 0.45, Lift = 0.7, Hold = 1 }, -- lifting a find, always from the same arm's length, so that only a hand goes near it: Hand = where it is held above its foot unless DiveSites.Kinds says otherwise; Front = radians from straight before its opening; Brake = seconds it looks ahead so as not to drift into it; how far the middle of the body stays behind and above it and how it lies (from upright, radians), at the find and with it held up; Side = the right hand, not the head, is over it; Near = where it slows down; Lift, Hold = seconds
 	Turn = 7, TurnTop = 9, -- how fast the body follows where it is going
 	Current = 1, CurrentFades = 50, CurrentLeast = 0.12, -- the sea's stream weakens with depth
 	Cycle = { tread = 0.62, breast = 0.72, crawl = 1.02, under = 0.7, strong = 1.15 }, -- strokes a second
@@ -146,7 +146,7 @@ Config.Look = {
 -- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of eight fish; Trail = seconds from the first fish of a school to its last), Lights = jellyfish that light their surroundings.
 Config.Life = {
 	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
-	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 8, Shine = 0.8, -- Glows = large lights handed to the sea, which paints them into the far water
+	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 3, GlowWide = 33, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
 	Shallow = -14, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
 	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
 }
@@ -305,7 +305,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveMove', class = 'ModuleS
 --!strict
 -- Purpose: how a swimmer moves: strokes that push and let go, gliding, sinking, duck dives, waves that roll you, the leap out. Pure numbers.
 -- Dependencies: DiveConfig, DiveRules (drift, burden).
--- Public: new(), step(state, input, env, dt) -> vx, vy, vz (what the body's speed becomes); facing(from, find, yaw), take(input, from, find, yaw, lift) (sets the input so that both hands come to a find); state.mode, .phase, .pitch, .yaw, .roll for the pose.
+-- Public: new(), step(state, input, env, dt) -> vx, vy, vz (what the body's speed becomes); facing(from, find, yaw, front?), take(state, input, from, find, yaw, lift) (sets the input so that the hands come to a find and the body keeps away); state.mode, .phase, .pitch, .yaw, .roll for the pose.
 
 local Config = require("./DiveConfig")
 local Rules = require("./DiveRules")
@@ -350,18 +350,23 @@ local function turn(v: number, want: number, rate: number, dt: number): number
 	return v + d * (1 - math.exp(-rate * dt))
 end
 
--- The way to face a find, settled once: whoever is right over it keeps their own.
-function Move.facing(from: Vector3, find: Vector3, yaw: number): number
+-- The way to face a find, settled once: whoever is right over it keeps their own. front = the way it opens: nobody reaches through a lid.
+function Move.facing(from: Vector3, find: Vector3, yaw: number, front: Vector3?): number
 	local dx, dz = find.X - from.X, find.Z - from.Z
-	return if dx * dx + dz * dz > 0.8 then math.atan2(-dx, -dz) else yaw
+	local own = if dx * dx + dz * dz > 0.8 then math.atan2(-dx, -dz) else yaw
+	if front then
+		local before = math.atan2(front.X, front.Z)
+		return before + math.clamp((own - before + math.pi) % (2 * math.pi) - math.pi, -M.Take.Front, M.Take.Front)
+	end
+	return own
 end
 
--- Head down over a find, never feet first: the body hangs a little behind and above it, and comes upright as it lifts it (lift 0..1).
-function Move.take(input: Input, from: Vector3, find: Vector3, yaw: number, lift: number)
+-- Never feet first and never too close: the body hangs an arm's length behind and above the find, head over the rim, and comes upright as it lifts it (lift 0..1).
+function Move.take(s: State, input: Input, from: Vector3, find: Vector3, yaw: number, lift: number)
 	local T = M.Take
 	local back, up = T.Back[1] + (T.Back[2] - T.Back[1]) * lift, T.Up[1] + (T.Up[2] - T.Up[1]) * lift
-	local s, c = math.sin(yaw), math.cos(yaw)
-	local x, y, z = find.X + s * back - c * T.Side - from.X, find.Y + up - from.Y, find.Z + c * back + s * T.Side - from.Z
+	local sn, c = math.sin(yaw), math.cos(yaw)
+	local x, y, z = find.X + sn * back - c * T.Side - from.X - s.vx * T.Brake, find.Y + up - from.Y - s.vy * T.Brake, find.Z + c * back + sn * T.Side - from.Z - s.vz * T.Brake
 	local far = math.sqrt(x * x + y * y + z * z)
 	local k = math.min(1, far / T.Near) / math.max(far, 0.1)
 	input.x, input.y, input.z, input.take, input.lift = x * k, y * k, z * k, yaw, lift
@@ -705,13 +710,13 @@ local function take(w: { [string]: Angles }, t: number, lift: number)
 	local k = smooth(lift)
 	local feel = math.sin(t * 2.3) * (1 - k)
 	set(w, "R", 0, 0, 0)
-	set(w, "W", 4 - 6 * k, 6 * k, 0)
-	set(w, "N", -12 + 16 * k, 0, 0)
-	set(w, "RS", 158 - 56 * k + 5 * feel, 0, -22 + 4 * k)
-	set(w, "RE", 16 + 40 * k - 6 * feel, 0, 0)
-	set(w, "RW", 12 - 20 * k, 0, 8 * feel)
-	set(w, "LS", 142 - 88 * k, 0, -20 - 22 * k)
-	set(w, "LE", 34, 0, 0)
+	set(w, "W", -6, 16 - 10 * k, 0)
+	set(w, "N", 10 - 8 * k, -10 + 10 * k, 0)
+	set(w, "RS", 104 - 14 * k + 4 * feel, 0, -10)
+	set(w, "RE", 4 + 34 * k - 4 * feel, 0, 0)
+	set(w, "RW", 8, 0, 8 * feel)
+	set(w, "LS", 88 - 40 * k, 0, -8 - 14 * k)
+	set(w, "LE", 20, 0, 0)
 	set(w, "LW", -16, 0, 0)
 	for i, side in { "R", "L" } do
 		local own = math.sin(t * 1.7 + i * 2.6)
@@ -853,7 +858,7 @@ Sites.Held = { Edge = 0.78, Clear = 45, Soft = 30, Push = 40 }
 -- the stream begins at this share of the radius, but at least Clear studs from the last find: a diver sees the place and cannot reach it; Soft = studs until it is at its strongest
 Sites.Edge = 120 -- studs over which the levelled ground runs out into the sea's own
 
--- hold = seconds to work it loose; sealed = a diver's hook helps; items = id, least, most, chance
+-- hold = seconds to work it loose; sealed = a diver's hook helps; hand = where a hand takes it, in the model's own space (front = it opens towards its -Z); items = id, least, most, chance
 Sites.Kinds = {
 	amphorae = { name = "Amphorae", hold = 0.8, items = { { "DrownedAmphora", 1, 3, 1 } } },
 	iron = { name = "Ship's iron", hold = 1.4, sealed = true, items = { { "OldShipIron", 3, 7, 1 } } },
@@ -861,17 +866,17 @@ Sites.Kinds = {
 	copper = { name = "Copper plates", hold = 1.6, sealed = true, items = { { "CopperSheathing", 2, 5, 1 } } },
 	cask = { name = "Sealed cask", hold = 1, items = { { "SealedCask", 1, 1, 1 } } },
 	bell = { name = "Ship's bell", hold = 3, sealed = true, items = { { "ShipsBell", 1, 1, 1 } } },
-	chest = { name = "Drowned chest", hold = 2.6, sealed = true, items = { { "PathCoin", 10, 26, 1 }, { "OldHackSilver", 1, 4, 0.7 }, { "BoneScrimshaw", 1, 1, 0.35 }, { "SeaPearl", 1, 2, 0.3 } } },
+	chest = { name = "Drowned chest", hand = { 0, 1.95, 0, front = true }, hold = 2.6, sealed = true, items = { { "PathCoin", 10, 26, 1 }, { "OldHackSilver", 1, 4, 0.7 }, { "BoneScrimshaw", 1, 1, 0.35 }, { "SeaPearl", 1, 2, 0.3 } } },
 	silver = { name = "Hack-silver", hold = 0.6, items = { { "OldHackSilver", 2, 6, 1 } } },
 	red = { name = "Red coral", hold = 1.1, items = { { "RedCoral", 1, 3, 1 } } },
-	clam = { name = "Giant clam", hold = 1.8, sealed = true, items = { { "SeaPearl", 1, 2, 1 }, { "BlackPearl", 1, 1, 0.22 } } },
-	dark_clam = { name = "Black clam", hold = 2.2, sealed = true, items = { { "BlackPearl", 1, 2, 1 }, { "AbyssalPearl", 1, 1, 0.04 } } },
+	clam = { name = "Giant clam", hand = { 0, 2.1, -0.7, front = true }, hold = 1.8, sealed = true, items = { { "SeaPearl", 1, 2, 1 }, { "BlackPearl", 1, 1, 0.22 } } },
+	dark_clam = { name = "Black clam", hand = { 0, 2.1, -0.7, front = true }, hold = 2.2, sealed = true, items = { { "BlackPearl", 1, 2, 1 }, { "AbyssalPearl", 1, 1, 0.04 } } },
 	glass = { name = "Storm-glass", hold = 1.2, items = { { "StormGlass", 1, 2, 1 } } },
 	toll = { name = "Tolled coins", hold = 1, robbed = true, items = { { "TollCoin", 4, 12, 1 } } },
-	idol = { name = "Lapis votive", hold = 3.5, robbed = true, items = { { "LapisIdol", 1, 1, 1 } } },
-	hoard = { name = "What she kept", hold = 4, sealed = true, items = { { "PathCoin", 40, 90, 1 }, { "OldHackSilver", 3, 8, 1 }, { "BlackPearl", 1, 2, 0.7 }, { "StormGlass", 1, 2, 0.5 }, { "LapisIdol", 1, 1, 0.12 }, { "AbyssalPearl", 1, 1, 0.12 } } }, -- only where a leviathan holds the place
+	idol = { name = "Lapis votive", hand = { 0, 2, 0 }, hold = 3.5, robbed = true, items = { { "LapisIdol", 1, 1, 1 } } },
+	hoard = { name = "What she kept", hand = { 0, 1.9, 0 }, hold = 4, sealed = true, items = { { "PathCoin", 40, 90, 1 }, { "OldHackSilver", 3, 8, 1 }, { "BlackPearl", 1, 2, 0.7 }, { "StormGlass", 1, 2, 0.5 }, { "LapisIdol", 1, 1, 0.12 }, { "AbyssalPearl", 1, 1, 0.12 } } }, -- only where a leviathan holds the place
 	name = { name = "A sailor's name", hold = 0.8, given = true, items = { { "DrownedName", 1, 1, 1 } } }, -- given: never counts as taking
-} :: { [string]: { name: string, hold: number, sealed: boolean?, robbed: boolean?, given: boolean?, items: { { any } } } }
+} :: { [string]: { name: string, hold: number, hand: any?, sealed: boolean?, robbed: boolean?, given: boolean?, items: { { any } } } }
 
 local function f(kind: string, x: number, y: number, z: number): Find
 	return { kind = kind, x = x, y = y, z = z }
@@ -1558,7 +1563,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 	local night, still = if clear then clear.night(Lighting.ClockTime) else 0, Sea.level(eye.X, eye.Z, now)
 	local spots = {}
 	local function shine(x: number, y: number, z: number, radius: number, own: Color3)
-		if not under and #spots < LIFE.Glows then
+		if not under then
 			table.insert(spots, { x = x, y = y, z = z, radius = radius, colour = own, strength = (0.25 + 0.75 * night) * math.clamp(1.2 - (still - y) / 160, 0, 1) * LIFE.Shine, light = true })
 		end
 	end
@@ -1576,16 +1581,14 @@ local function tone(under: boolean, now: number, eye: Vector3)
 			for k, p in d.parts do
 				p.Color = Life.fromAbove(own:Lerp(Theme.Dive.Life.Deep, 0.12 * (k - 1)), true, d.j.x, d.j.y, d.j.z, under, now)
 			end
-			if d.j.r > 2.5 then
-				shine(d.j.x, d.j.y, d.j.z, d.j.r * 2.5, own)
-			end
 		end
 	end
 	local site = Sites.near(eye.X, eye.Z, LIFE.Near)
 	if site and site.glow then
-		for _, g in site.glow do
+		for i = 1, math.min(LIFE.Glows, #site.glow) do -- a light without a source looks wrong: few of them, each exactly on its own corals
+			local g = site.glow[i]
 			local x, z = Sites.place(site, g.x, g.z)
-			shine(x, site.floor + g.y, z, 14, Theme.Dive.Life.Glow[g.tint])
+			shine(x, site.floor + g.y, z, LIFE.GlowWide, Theme.Dive.Life.Glow[g.tint])
 		end
 	end
 	if clear and (handed or #spots > 0) then
@@ -2726,13 +2729,16 @@ end
 ---------------------------------------------------------------------- hands at a find
 
 local function reachFor(prompt: ProximityPrompt)
-	local d, finds, holder = driver, workspace:FindFirstChild("DiveFinds"), prompt.Parent
-	if not d or not finds or not holder or not prompt:IsDescendantOf(finds) then
+	local d, finds = driver, workspace:FindFirstChild("DiveFinds")
+	if not d or not finds or not prompt:IsDescendantOf(finds) then
 		return
 	end
-	local at: Vector3? = if holder:IsA("BasePart") then holder.Position elseif holder:IsA("Attachment") then holder.WorldPosition else nil
-	if at then
-		taking = { at = at, yaw = Move.facing(d.root.Position, at, move.yaw) }
+	local model = prompt:FindFirstAncestorOfClass("Model")
+	local kind = model and Sites.Kinds[model:GetAttribute("DiveFind")]
+	if model and kind then
+		local pivot, hand = model:GetPivot(), kind.hand or { 0, M.Take.Hand, 0 }
+		local at = pivot * Vector3.new(hand[1], hand[2], hand[3])
+		taking = { at = at, yaw = Move.facing(d.root.Position, at, move.yaw, if hand.front then pivot.LookVector else nil) }
 	end
 end
 
@@ -2751,7 +2757,7 @@ local function stepTaking(dt: number, from: Vector3)
 		taking = nil
 		return
 	end
-	Move.take(input, from, t.at, t.yaw, lift)
+	Move.take(move, input, from, t.at, t.yaw, lift)
 end
 
 ---------------------------------------------------------------------- hauling out

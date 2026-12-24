@@ -178,13 +178,16 @@ end
 ---------------------------------------------------------------------- hands at a find
 
 local function reachFor(prompt: ProximityPrompt)
-	local d, finds, holder = driver, workspace:FindFirstChild("DiveFinds"), prompt.Parent
-	if not d or not finds or not holder or not prompt:IsDescendantOf(finds) then
+	local d, finds = driver, workspace:FindFirstChild("DiveFinds")
+	if not d or not finds or not prompt:IsDescendantOf(finds) then
 		return
 	end
-	local at: Vector3? = if holder:IsA("BasePart") then holder.Position elseif holder:IsA("Attachment") then holder.WorldPosition else nil
-	if at then
-		taking = { at = at, yaw = Move.facing(d.root.Position, at, move.yaw) }
+	local model = prompt:FindFirstAncestorOfClass("Model")
+	local kind = model and Sites.Kinds[model:GetAttribute("DiveFind")]
+	if model and kind then
+		local pivot, hand = model:GetPivot(), kind.hand or { 0, M.Take.Hand, 0 }
+		local at = pivot * Vector3.new(hand[1], hand[2], hand[3])
+		taking = { at = at, yaw = Move.facing(d.root.Position, at, move.yaw, if hand.front then pivot.LookVector else nil) }
 	end
 end
 
@@ -203,7 +206,7 @@ local function stepTaking(dt: number, from: Vector3)
 		taking = nil
 		return
 	end
-	Move.take(input, from, t.at, t.yaw, lift)
+	Move.take(move, input, from, t.at, t.yaw, lift)
 end
 
 ---------------------------------------------------------------------- hauling out
