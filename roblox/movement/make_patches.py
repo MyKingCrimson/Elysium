@@ -9,12 +9,15 @@ FILES = {
     "ReplicatedStorage.Parkour": "parkour/Parkour.lua",
     "StarterPlayer.StarterPlayerScripts.ParkourClient": "parkour/ParkourClient.client.lua",
     "StarterPlayer.StarterPlayerScripts.CombatClient": "src/client/CombatClient.client.lua",
-    "ReplicatedStorage.ClothSim": "cloth/ClothSim.lua",
+    "ReplicatedStorage.ClothSim": "cloth/ClothSim.lua", # these two: the animation thread's, from PR 53
+    "ReplicatedStorage.ClothSolver": "cloth/ClothSolver.lua",
 }
 # lines the repo has ahead of the game that belong to other work: they stay out of this install, as long as the game lacks them
 KEEP = {"StarterPlayer.StarterPlayerScripts.CombatClient": [(
     "	if not (char and char.Parent and info) or info.creature then return end -- [ElysiumCreatures] creatures move by KeeperClient and CreatureClient\n",
     "	if not (char and char.Parent and info) then return end\n")]}
+# Modules where the game is ahead of this branch (ClothData holds every armour's hems): only the named lines of the repo go in, after the line before them.
+LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", ["	GroundGap = ", "	GroundTumble = "])}
 
 def hunks(old, new):
     a, b = old.splitlines(True), new.splitlines(True)
@@ -40,4 +43,12 @@ for path, file in FILES.items():
             got = got.replace(x, y)
     assert got.rstrip("\n") == new.rstrip("\n"), f"{path}: applying the hunks does not give the wanted text"
     patches.append([path, hs]); print(path, len(hs), "hunks")
+for path, (file, starts) in LINES.items():
+    old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); rows = (root / file).read_text(encoding="utf-8").splitlines(True)
+    at = [next(i for i, r in enumerate(rows) if r.startswith(s)) for s in starts]
+    assert at == list(range(at[0], at[0] + len(at))), path
+    new = "".join(rows[i] for i in at); before = rows[at[0] - 1]
+    if new in old: continue
+    assert old.count(before) == 1 and not any(s in old for s in starts), path
+    patches.append([path, [(before, before + new)]]); print(path, len(at), "lines")
 (here / "patches.json").write_text(json.dumps(patches, indent=0), encoding="utf-8")

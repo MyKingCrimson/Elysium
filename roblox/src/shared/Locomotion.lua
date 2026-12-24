@@ -220,9 +220,14 @@ MOVES.wallrun.swing = function(u, own)
 	if own then return 22 - 38 * c, 8 + 4 * c, 60 - 14 * c, 12 end -- fingertips along the stone
 	return -16 + 56 * c, 30 - 8 * c, 66 + 10 * c, 0 -- the free arm drives against the leading leg
 end
-MOVES.wallrun.trail = function(u, own) -- a blade in the hand: low and back, clear of the stone
-	local c = math.cos(u * TAU) * (own and 1 or -1)
-	return -34 + 10 * c, own and 6 or 22, 40 + 6 * c, 196
+-- A blade in the hand: low and back. On the wall's side it is carried along the body, tip and pommel clear of the
+-- stone: mean, cos and sin of the shoulder (x, y, out), the elbow and the wrist (x, y, z).
+local TRAIL = { { -25.9, 3.3, 2.4 }, { 27.9, 14, -10.4 }, { -19.4, -1.7, 3.5 }, { 27, -6.7, -5 }, { 214.9, -0.5, -2.6 }, { 17.3, 6.3, -4.8 }, { 31.9, 0, 0 } }
+MOVES.wallrun.trail = function(u, own)
+	local c, s = math.cos(u * TAU), math.sin(u * TAU)
+	if not own then return -34 - 10 * c, 22, 40 - 6 * c, 196, 0, 0, 0 end
+	local function at(i) local t = TRAIL[i] return t[1] + t[2] * c + t[3] * s end
+	return at(1), at(3), at(4), at(5), at(2), at(6), at(7)
 end
 MOVES.climb.swing = function(u, own)
 	local a = (u + (own and 0.5 or 0)) * TAU
@@ -268,11 +273,10 @@ local function readMove(out, m, u, mir, bladeR, bladeL)
 			local arm = (own and m.armR or m.armL)[blade] or m.armL[blade]
 			-- arms are kept as angles of their own side: + is always outward
 			if m.swing and (not blade or blade == true and m.trail) then
-				local x, z, e, h = m.swing(u, own)
-				if blade then x, z, e, h = m.trail(u, own) end
-				put(out, side .. "S", x, 0, z * sg)
+				local x, z, e, h, y, hy, hz = (blade and m.trail or m.swing)(u, own)
+				put(out, side .. "S", x, (y or 0) * sg, z * sg)
 				put(out, side .. "E", e, 0, 0)
-				put(out, side .. "W", h, 0, 0)
+				put(out, side .. "W", h, (hy or 0) * sg, (hz or 0) * sg)
 			else
 				put(out, side .. "S", chan(arm[1]), chan(arm[2]) * sg, chan(arm[3]) * sg)
 				put(out, side .. "E", chan(arm[4]), 0, 0)

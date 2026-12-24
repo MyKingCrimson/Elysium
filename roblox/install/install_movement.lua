@@ -695,9 +695,14 @@ MOVES.wallrun.swing = function(u, own)
 	if own then return 22 - 38 * c, 8 + 4 * c, 60 - 14 * c, 12 end -- fingertips along the stone
 	return -16 + 56 * c, 30 - 8 * c, 66 + 10 * c, 0 -- the free arm drives against the leading leg
 end
-MOVES.wallrun.trail = function(u, own) -- a blade in the hand: low and back, clear of the stone
-	local c = math.cos(u * TAU) * (own and 1 or -1)
-	return -34 + 10 * c, own and 6 or 22, 40 + 6 * c, 196
+-- A blade in the hand: low and back. On the wall's side it is carried along the body, tip and pommel clear of the
+-- stone: mean, cos and sin of the shoulder (x, y, out), the elbow and the wrist (x, y, z).
+local TRAIL = { { -25.9, 3.3, 2.4 }, { 27.9, 14, -10.4 }, { -19.4, -1.7, 3.5 }, { 27, -6.7, -5 }, { 214.9, -0.5, -2.6 }, { 17.3, 6.3, -4.8 }, { 31.9, 0, 0 } }
+MOVES.wallrun.trail = function(u, own)
+	local c, s = math.cos(u * TAU), math.sin(u * TAU)
+	if not own then return -34 - 10 * c, 22, 40 - 6 * c, 196, 0, 0, 0 end
+	local function at(i) local t = TRAIL[i] return t[1] + t[2] * c + t[3] * s end
+	return at(1), at(3), at(4), at(5), at(2), at(6), at(7)
 end
 MOVES.climb.swing = function(u, own)
 	local a = (u + (own and 0.5 or 0)) * TAU
@@ -720,11 +725,10 @@ local i0, i1, i2, i3, w0, w1, w2, w3 = 1, 1, 1, 1, 0, 1, 0, 0
 			local arm = (own and m.armR or m.armL)[blade] or m.armL[blade]
 			-- arms are kept as angles of their own side: + is always outward
 			if m.swing and (not blade or blade == true and m.trail) then
-				local x, z, e, h = m.swing(u, own)
-				if blade then x, z, e, h = m.trail(u, own) end
-				put(out, side .. "S", x, 0, z * sg)
+				local x, z, e, h, y, hy, hz = (blade and m.trail or m.swing)(u, own)
+				put(out, side .. "S", x, (y or 0) * sg, z * sg)
 				put(out, side .. "E", e, 0, 0)
-				put(out, side .. "W", h, 0, 0)
+				put(out, side .. "W", h, (hy or 0) * sg, (hz or 0) * sg)
 			else
 				put(out, side .. "S", chan(arm[1]), chan(arm[2]) * sg, chan(arm[3]) * sg)
 				put(out, side .. "E", chan(arm[4]), 0, 0)
@@ -1709,12 +1713,39 @@ return {
 	blink = { frames = 18, n = 9, loop = false, full = false, tr = { N1={0,2.3,11.6,17.5,12,12,10.8,7.3,3.6,0}, N2={0,21.2,21.4,-7.5,-17.1,-14.6,-11.5,-7.5,-3.5,0}, R1={-4,-7.4,-21,-15.3,7.4,1,-2.9,-5.7,-4.4,0}, R2={0,-13.1,-14.2,3.9,13.6,12.3,10.3,7.2,3.6,0}, W1={-4,-10,-12.8,-17.8,-21.2,-18.6,-15,-9.9,-4.7,0}, W2={0,-14.7,-10.6,8.5,9.6,8.3,6,2.8,1.1,0}, lf1={-0.5,-0.5,-0.48,-0.47,-0.5,-0.5,-0.5,-0.5,-0.5,-0.5}, lf2={-0.25,-0.25,-0.26,-0.81,-1.33,-1.27,-1.13,-0.89,-0.65,-0.45}, lf3={0,0,0.13,0.19,0,0,0,0,0,0}, lf4={0,0,0,-6.3,-9.4,-0.5,0,0,0,0}, rf1={0.5,0.5,0.5,0.57,0.65,0.65,0.63,0.57,0.53,0.5}, rf2={0.25,0.25,0.53,0.94,0.82,0.81,0.7,0.51,0.38,0.3}, rf4={0,0,19.4,47.7,40,38.6,30.3,15.6,8.6,5}, y={0.2,0.69,0.69,0.7,0.94,0.91,0.77,0.49,0.27,0.1} } },
 	wallrun = { frames = 28, n = 14, loop = true, full = true, tr = { LA1={-12,-3.4,1.7,4.6,7.1,9.3,8.4,6,4.4,-21.3,-35.4,-34.2,-27.9,-20.3,-12}, LA3={0,0,1.7,4.6,8.8,14.2,17.6,20,20,20,16.2,9.4,5,1.1,0}, LH1={56,78.9,90.9,95.6,91.4,78.2,61.9,44,11.3,-22.6,-32.3,-22.1,2.9,31.4,56}, LH3={-4,-4,-1.9,1.7,6.9,13.8,18,21,21,21,16.3,7.7,2.2,-2.6,-4}, LK1={-113.3,-106.7,-92,-72,-53.2,-35.6,-26.8,-22,-25.3,-15.9,-33.9,-77.3,-98.2,-113.4,-113.3}, N1=18, N2={1,0.1,-2.4,-6,-10,-13.6,-16.1,-17,-16.1,-13.6,-10,-6,-2.4,0.1,1}, N3=-16, R1={-21.4,-22.9,-22.3,-19.9,-17.6,-17.1,-18.8,-21.4,-22.9,-22.3,-19.9,-17.6,-17.1,-18.8,-21.4}, R2={1,-0.3,-3.9,-9.1,-14.9,-20.1,-23.7,-25,-23.7,-20.1,-14.9,-9.1,-3.9,-0.3,1}, R3={36,35.6,34.5,32.9,31.1,29.5,28.4,28,28.4,29.5,31.1,32.9,34.5,35.6,36}, RA1={6,4.4,-21.3,-35.4,-34.2,-27.9,-20.3,-12,-3.4,1.7,4.6,7.1,9.3,8.4,6}, RA3={20,20,20,16.2,9.4,5,1.1,0,0,1.7,4.6,8.8,14.2,17.6,20}, RH1={44,11.3,-22.6,-32.3,-22.1,2.9,31.4,56,78.9,90.9,95.6,91.4,78.2,61.9,44}, RH3={-12,-12,-12,-9.2,-4,-0.7,2.1,3,3,1.7,-0.4,-3.6,-7.7,-10.2,-12}, RK1={-22,-25.3,-15.9,-33.9,-77.3,-98.2,-113.4,-113.3,-106.7,-92,-72,-53.2,-35.6,-26.8,-22}, W1={-9.4,-10.9,-10.3,-7.9,-5.6,-5.1,-6.8,-9.4,-10.9,-10.3,-7.9,-5.6,-5.1,-6.8,-9.4}, W2={-7,-4.8,1.3,10.1,19.9,28.7,34.8,37,34.8,28.7,19.9,10.1,1.3,-4.8,-7}, W3={-15,-14.6,-13.5,-11.9,-10.1,-8.5,-7.4,-7,-7.4,-8.5,-10.1,-11.9,-13.5,-14.6,-15}, l01={175,188,195,195,187,195,195,195,195,193,182,180,180,177,173}, l02={-18,-11,-22,-14,24,15,3,-12,-23,-19,9,38,53,46,-19}, l03={-23,-45,-13,0,85,85,85,85,85,85,85,85,85,85,-22}, l04={147,127,123,141,126,113,100,85,77,88,120,142,147,148,148}, l05={21,28,45,11,-38,-42,-40,-39,-42,-53,-47,-39,-31,-33,16}, l06={-1,-4,17,21,0,6,15,19,17,5,0,-8,-19,-34,-1}, l07={0,-1,4,1,0,-1,-4,-4,-4,-1,0,2,3,6,0}, l11={186,194,193,195,195,-20,-23,-27,-37,-40,-56,-66,-67,-75,-80}, l12={-9,-19,-20,-9,6,-5,6,16,16,24,26,27,25,12,-17}, l13={71,62,70,85,85,13,8,2,-1,-9,-9,-14,-11,-15,-8}, l14={134,130,120,113,112,31,13,2,10,4,44,84,93,111,127}, l15={174,177,182,189,199,204,219,253,249,240,213,167,158,147,151}, l16={-1,-20,5,20,42,4,20,17,19,29,16,19,11,19,27}, l17={-19,-38,-23,-7,-4,-47,-42,-64,-64,-68,-70,-39,-36,-49,-62}, l21={170,172,182,195,195,195,195,195,195,195,195,195,195,180,171}, l22={-14,-13,-16,-6,9,17,8,-4,-14,-11,1,5,4,0,-12}, l23={-10,-8,2,9,37,70,84,85,84,78,55,25,12,7,-4}, l24={148,139,133,136,131,114,97,85,78,88,115,139,148,148,148}, l25={0,0,0,0,0,0,0,0,0,0,0,0,1,3,0}, l26={-2,0,0,0,1,2,2,1,1,1,1,1,-1,-2,-2}, r01={-10,-15,-26,-39,-50,-55,-55,-57,-55,-52,-56,-34,-19,-11,-10}, r02={-34,-39,-42,-40,-38,-51,-67,-70,-70,-70,-51,-33,-27,-29,-35}, r03={-2,5,13,17,18,17,24,26,28,26,33,8,-1,-3,-2}, r04={107,112,113,112,108,111,110,107,102,111,111,106,100,101,107}, r05={2,2,6,12,17,18,22,34,43,29,21,13,9,6,3}, r06={6,6,9,10,14,10,11,29,35,23,16,10,9,8,6}, r07={0,0,0,1,1,1,1,5,7,4,2,1,0,0,0}, r11={12,8,12,-19,-27,-32,-34,-40,-42,-40,-29,-22,-22,-24,-22}, r12={-70,-70,-70,70,70,70,70,70,70,70,69,70,70,70,70}, r13={2,8,-1,-22,-26,-27,-30,-36,-38,-34,-26,-21,-25,-25,-25}, r14={2,2,2,8,22,31,32,44,49,46,28,15,12,15,10}, r15={-80,-72,-79,-21,-36,-50,-47,-60,-69,-68,-41,-21,-15,-19,-24}, r16={-45,-45,-45,37,45,45,45,45,45,45,40,33,38,39,40}, r17={-70,-70,-70,70,70,70,64,51,47,51,65,70,70,70,70}, y={0.09,0.17,0.14,0.02,-0.1,-0.12,-0.04,0.09,0.17,0.14,0.02,-0.1,-0.12,-0.04,0.09} } },
 	climb = { frames = 22, n = 11, loop = true, full = true, tr = { LA1={12,37.6,45,45,44.5,44.1,45,45,40.2,25.4,26,13.5}, LA3={-2.2,-1.9,-2.3,-2.9,-3.1,-2.9,-2.3,-2.2,-1.8,-0.1,-0.8,-2.2}, LH1={50.5,64.8,75.5,100.4,125.2,129.5,118.8,95.8,75.2,51.3,50.1,50.3}, LH2={-3.4,-2.7,-0.5,2.5,3.6,2.8,2.7,2.6,2.3,2,-0.1,-2.8}, LH3={1.6,3.2,3.9,2.8,-2.5,-4.6,-3.6,-0.5,0.8,0.9,0.9,1.2}, LK1={-59.1,-87.8,-107.3,-122.7,-129.3,-122.6,-109.5,-91.1,-66.3,-30.2,-39.2,-59.1}, N1=24, N2={4,3.4,1.7,-0.6,-2.6,-3.8,-3.8,-2.6,-0.6,1.7,3.4,4}, R1=-4, R2={5,4.2,2.1,-0.7,-3.3,-4.8,-4.8,-3.3,-0.7,2.1,4.2,5}, R3={4,3.4,1.7,-0.6,-2.6,-3.8,-3.8,-2.6,-0.6,1.7,3.4,4}, RA1={43.5,45,44.6,33.8,24.9,20.6,24.9,43.5,45,45,43.5,45}, RA3={2.2,2.2,2.2,1.1,0.2,1.6,2,2,2.7,3.1,3.1,2.5}, RH1={127.5,106.5,85.2,63.6,50.1,50.2,56.6,69.2,86.6,116.3,130.1,127.4}, RH2={-1.9,-2.8,-2.4,-2.1,-1.3,1.7,2.8,1.8,-1.2,-3.6,-3.2,-2.5}, RH3={3.6,1.9,-0.3,-0.9,-0.9,-1,-2.2,-3.7,-3.7,0.2,4.3,4.8}, RK1={-115.8,-101.2,-79.3,-49.6,-30.7,-48.1,-73.8,-98.3,-115.3,-129.2,-126.9,-116.1}, W1=-6, W2={-10,-8.5,-4.2,1.4,6.6,9.5,9.5,6.6,1.4,-4.2,-8.5,-10}, W3={-5,-4.2,-2.1,0.7,3.3,4.8,4.8,3.3,0.7,-2.1,-4.2,-5}, l01={97,84,53,35,7,2,-10,-5,1,9,85,97}, l02={14,13,21,50,47,47,50,50,50,38,28,22}, l03={-36,-35,-24,12,13,8,12,6,12,85,-20,-26}, l04={89,100,111,114,115,111,118,118,125,144,104,89}, l05={-9,-12,3,-8,4,9,16,34,30,-10,-7,-9}, l06={2,6,0,7,6,5,0,-7,-5,1,-5,1}, l07={0,-1,0,0,0,0,0,-1,-1,0,0,0}, l11={-48,-42,-26,-5,8,5,10,7,8,-20,-46,-53}, l12={-6,-1,14,31,32,40,31,30,23,10,10,9}, l13={-6,-7,-4,0,2,5,3,1,-1,-4,-9,-12}, l14={90,83,58,23,6,11,9,10,2,50,83,91}, l15={151,152,161,175,176,173,171,173,183,165,156,154}, l16={-17,-13,-12,0,29,40,40,31,0,-10,-13,-12}, l17={-29,-27,-11,4,0,5,-4,-1,-3,-13,-17,-21}, l21={96,80,67,62,60,58,63,-19,-13,8,9,11}, l22={15,12,12,14,13,11,16,28,45,20,20,26}, l23={-31,-33,-28,-25,-23,-29,-26,55,48,70,72,76}, l24={87,99,99,92,72,71,62,115,122,146,144,138}, l25={0,1,1,1,0,-4,-4,3,8,3,2,1}, l26={-1,-1,-2,-2,-2,2,-3,-1,-3,0,2,3}, r01={0,-8,-2,10,25,94,93,68,21,10,5,1}, r02={48,49,50,52,27,27,21,20,51,49,46,47}, r03={8,6,8,23,60,-27,-29,-26,27,18,9,7}, r04={112,113,122,126,136,94,94,105,120,119,110,112}, r05={14,33,33,18,-8,-10,-12,1,1,1,5,14}, r06={2,-6,-8,-7,5,-3,6,0,7,6,7,2}, r07={0,-1,-1,-1,0,0,0,0,0,0,0,0}, r11={12,9,9,3,-35,-50,-50,-37,-18,-2,0,6}, r12={29,33,23,16,8,9,8,13,29,40,45,40}, r13={2,3,0,-2,-5,-10,-11,-9,-3,2,5,5}, r14={8,7,6,11,70,88,89,74,42,15,15,12}, r15={169,174,177,180,159,155,154,157,170,178,176,173}, r16={39,40,17,-8,-13,-13,-11,-7,-3,16,42,40}, r17={-6,-1,-5,-8,-17,-19,-21,-15,3,11,11,4}, y={0.05,0.02,-0.03,-0.05,-0.01,0.04,0.04,-0.01,-0.05,-0.03,0.02,0.05} } },
-	kick = { frames = 26, n = 13, loop = false, full = true, tr = { LA1={-1,0.9,-2.6,-11,-15.9,-19.4,-21.7,-21.7,-19.9,-17,-14,-10.7,-6.9,-4}, LA3={-22.8,-25.2,-18,-3.1,0,0,0,0,0,0,0,0,0,0}, LH1={90.2,64,73.4,95.5,99,93,86.1,82.9,81.5,80.2,78,69.9,56.5,46}, LH2={28.8,28,19.3,3.3,0,0,0,0,0,0,0,0,0,0}, LH3={36.9,39.9,26.7,-1.3,-9.2,-11,-11.9,-11.8,-10.4,-8.5,-7,-6.2,-5.5,-5}, LK1={-74.9,-53.9,-67.6,-97.8,-101.8,-89.1,-76.2,-74.2,-75.6,-77.2,-78,-68.7,-49.4,-34}, N1={14,15.9,12.8,5.8,3.4,2.5,2.1,2.3,4.3,6.8,8,8,8,8}, N2={14,15.9,14.5,11.1,9.5,8.9,8.4,7.5,6.5,5.3,4,2.6,1.1,0}, N3={-16,-19.4,-24.2,-29.1,-29.2,-24.4,-18.3,-14.3,-11.1,-8.3,-6,-4,-2.3,-1}, R1={-20,-23.8,-21.3,-15.6,-13.5,-12.8,-12.3,-11.7,-11.1,-10.6,-10,-9.3,-8.6,-8}, R2={-14,-12.4,-2.4,14.6,18,18,18,17.6,15.1,11.4,8,5.1,2.2,0}, R3={38,45,50.8,55.2,54.6,45.5,34.2,26.9,21.1,16.2,12,8.4,5.3,3}, RA1={45,45,19.4,-33.2,-43.9,-43.4,-42.5,-40.9,-36.2,-30.4,-26,-23.5,-21.5,-20}, RA3={14.4,2.7,0.8,0.1,0,0,0,0,0,0,0,0,0,0}, RH1={68.7,51,24.8,-4.4,-20,-30.6,-37.1,-34,-9.8,19.6,34,29.8,21,14}, RH2={15.6,4.3,1.5,0.2,0,0,0,0,0,0,0,0,0,0}, RH3={-2.8,20.8,30.1,35.2,35.3,30.5,24.4,20,16.2,12.7,10,8,6.2,5}, RK1={-121.6,-95.3,-54.3,-10.9,-5.1,-18.5,-36.4,-51.2,-67.7,-81.9,-88,-84.2,-76.3,-70}, W1={-20,-25.7,-15.3,7,12.6,13.5,13.9,12.8,5.4,-3.6,-8,-7.6,-6.7,-6}, W2={-6,-7.9,1.8,21.9,25.4,21.4,16.2,12.1,7.9,4.2,2,1.1,0.5,0}, W3={-12,-13.7,-15.7,-17.7,-17.7,-15.8,-13.1,-11,-8.9,-6.8,-5,-3.5,-2,-1}, l01={-80,-74,-31,53,64,51,33,14,-19,-42,-52,-58,-63,-66}, l02={-34,-46,-28,-16,-11,-24,-41,-41,-33,-21,-13,-10,-10,-10}, l03={-10,-3,4,-4,-3,-7,-15,-15,0,1,-2,-4,-3,-3}, l04={50,46,63,111,128,134,137,140,142,146,148,145,137,132}, l05={22,25,17,-2,-6,-7,-7,-7,5,15,18,11,4,-2}, l06={13,13,18,12,14,15,14,14,17,11,5,6,8,9}, l07={2,2,1,0,-1,-1,-1,-1,1,1,0,0,0,0}, l11={-39,-45,-30,0,2,-1,-11,-21,-38,-55,-63,-60,-55,-49}, l12={-70,-62,-39,-18,-17,-23,-32,-32,-17,2,12,11,12,11}, l13={23,14,33,76,84,74,61,48,35,21,9,2,-5,-12}, l14={19,24,43,93,109,109,111,116,124,134,138,130,117,107}, l15={258,260,218,135,118,120,122,122,120,117,116,120,125,128}, l16={-40,-41,-15,28,41,37,37,36,29,21,16,20,29,37}, l17={-42,-46,-32,-17,-12,-18,-22,-22,-19,-16,-14,-15,-18,-23}, l21={-49,-52,-50,-53,-53,-19,5,6,-7,-25,-41,-36,-58,-65}, l22={10,13,14,11,7,-12,-32,-34,-29,-25,-25,-25,-18,-22}, l23={51,38,33,40,45,17,11,7,3,3,12,12,43,42}, l24={108,117,118,118,117,125,134,140,145,148,148,135,112,108}, l25={3,1,1,0,2,0,0,0,0,1,0,-1,6,3}, l26={-2,0,0,0,1,1,1,1,1,0,-1,-4,-4,-2}, r01={-2,-2,2,10,13,13,12,11,-19,-42,-44,-56,-53,-53}, r02={1,10,-19,-64,-70,-70,-68,-67,-61,-59,-63,-49,-33,-21}, r03={2,-1,-2,-2,-5,-11,-15,-15,24,40,32,32,16,6}, r04={4,4,49,123,143,143,142,139,123,107,100,103,111,118}, r05={1,2,-5,-10,-14,-16,-17,-17,-7,0,0,1,-2,-4}, r06={3,4,5,14,23,18,14,13,19,16,8,12,9,7}, r07={0,0,0,-1,-2,-1,-1,-1,-1,0,0,0,0,0}, r11={19,17,11,2,-3,-13,-21,-29,-40,-53,-49,-47,-44,-42}, r12={-70,-70,-64,-62,-59,-57,-56,-52,-39,-15,-5,3,8,13}, r13={-12,-14,1,39,49,51,50,49,42,28,17,11,4,0}, r14={7,11,29,88,104,108,111,107,91,72,60,65,78,86}, r15={-80,-80,30,133,155,151,146,148,162,181,187,179,160,147}, r16={-45,-45,-4,14,23,29,34,33,32,30,31,32,37,36}, r17={-60,-60,-62,-45,-41,-38,-37,-31,-19,-3,-3,-5,-10,-12}, y={0.4,0.45,0.26,-0.12,-0.2,-0.18,-0.16,-0.14,-0.11,-0.08,-0.05,-0.03,-0.01,0} } },
+	kick = { frames = 26, n = 13, loop = false, full = true, tr = { LA1={-1,0.9,-2.6,-11,-15.9,-19.4,-21.7,-21.7,-19.9,-17,-14,-10.7,-6.9,-4}, LA3={-22.8,-25.2,-18,-3.1,0,0,0,0,0,0,0,0,0,0}, LH1={90.2,64,73.4,95.5,99,93,86.1,82.9,81.5,80.2,78,69.9,56.5,46}, LH2={28.8,28,19.3,3.3,0,0,0,0,0,0,0,0,0,0}, LH3={36.9,39.9,26.7,-1.3,-9.2,-11,-11.9,-11.8,-10.4,-8.5,-7,-6.2,-5.5,-5}, LK1={-74.9,-53.9,-67.6,-97.8,-101.8,-89.1,-76.2,-74.2,-75.6,-77.2,-78,-68.7,-49.4,-34}, N1={14,15.9,12.8,5.8,3.4,2.5,2.1,2.3,4.3,6.8,8,8,8,8}, N2={14,15.9,14.5,11.1,9.5,8.9,8.4,7.5,6.5,5.3,4,2.6,1.1,0}, N3={-16,-19.4,-24.2,-29.1,-29.2,-24.4,-18.3,-14.3,-11.1,-8.3,-6,-4,-2.3,-1}, R1={-20,-23.8,-21.3,-15.6,-13.5,-12.8,-12.3,-11.7,-11.1,-10.6,-10,-9.3,-8.6,-8}, R2={-14,-12.4,-2.4,14.6,18,18,18,17.6,15.1,11.4,8,5.1,2.2,0}, R3={38,45,50.8,55.2,54.6,45.5,34.2,26.9,21.1,16.2,12,8.4,5.3,3}, RA1={45,45,19.4,-33.2,-43.9,-43.4,-42.5,-40.9,-36.2,-30.4,-26,-23.5,-21.5,-20}, RA3={14.4,2.7,0.8,0.1,0,0,0,0,0,0,0,0,0,0}, RH1={68.7,51,24.8,-4.4,-20,-30.6,-37.1,-34,-9.8,19.6,34,29.8,21,14}, RH2={15.6,4.3,1.5,0.2,0,0,0,0,0,0,0,0,0,0}, RH3={-2.8,20.8,30.1,35.2,35.3,30.5,24.4,20,16.2,12.7,10,8,6.2,5}, RK1={-121.6,-95.3,-54.3,-10.9,-5.1,-18.5,-36.4,-51.2,-67.7,-81.9,-88,-84.2,-76.3,-70}, W1={-20,-25.7,-15.3,7,12.6,13.5,13.9,12.8,5.4,-3.6,-8,-7.6,-6.7,-6}, W2={-6,-7.9,1.8,21.9,25.4,21.4,16.2,12.1,7.9,4.2,2,1.1,0.5,0}, W3={-12,-13.7,-15.7,-17.7,-17.7,-15.8,-13.1,-11,-8.9,-6.8,-5,-3.5,-2,-1}, l01={-80,-74,-31,53,64,51,33,14,-19,-42,-52,-58,-63,-66}, l02={-34,-46,-28,-16,-11,-24,-41,-41,-33,-21,-13,-10,-10,-10}, l03={-10,-3,4,-4,-3,-7,-15,-15,0,1,-2,-4,-3,-3}, l04={50,46,63,111,128,134,137,140,142,146,148,145,137,132}, l05={22,25,17,-2,-6,-7,-7,-7,5,15,18,11,4,-2}, l06={13,13,18,12,14,15,14,14,17,11,5,6,8,9}, l07={2,2,1,0,-1,-1,-1,-1,1,1,0,0,0,0}, l11={-39,-45,-30,0,2,-1,-11,-21,-38,-55,-63,-60,-55,-49}, l12={-70,-62,-39,-18,-17,-23,-32,-32,-17,2,12,11,12,11}, l13={23,14,33,76,84,74,61,48,35,21,9,2,-5,-12}, l14={19,24,43,93,109,109,111,116,124,134,138,130,117,107}, l15={258,260,218,135,118,120,122,122,120,117,116,120,125,128}, l16={-40,-41,-15,28,41,37,37,36,29,21,16,20,29,37}, l17={-42,-46,-32,-17,-12,-18,-22,-22,-19,-16,-14,-15,-18,-23}, l21={-49,-52,-50,-53,-53,-19,5,6,-7,-25,-41,-36,-58,-65}, l22={10,13,14,11,7,-12,-32,-34,-29,-25,-25,-25,-18,-22}, l23={51,38,33,40,45,17,11,7,3,3,12,12,43,42}, l24={108,117,118,118,117,125,134,140,145,148,148,135,112,108}, l25={3,1,1,0,2,0,0,0,0,1,0,-1,6,3}, l26={-2,0,0,0,1,1,1,1,1,0,-1,-4,-4,-2}, r01={-2,-2,2,10,13,13,12,11,-19,-42,-44,-56,-53,-53}, r02={1,10,-19,-64,-70,-70,-68,-67,-61,-59,-63,-49,-33,-21}, r03={2,-1,-2,-2,-5,-11,-15,-15,24,40,32,32,16,6}, r04={4,4,49,123,143,143,142,139,123,107,100,103,111,118}, r05={1,2,-5,-10,-14,-16,-17,-17,-7,0,0,1,-2,-4}, r06={3,4,5,14,23,18,14,13,19,16,8,12,9,7}, r07={0,0,0,-1,-2,-1,-1,-1,-1,0,0,0,0,0}, r11={-25,-26,-30,-40,-45,-45,-45,-45,-50,-61,-65,-63,-60,-55}, r12={69,69,66,63,60,61,61,58,55,41,37,39,43,41}, r13={-22,-19,-31,-57,-60,-59,-56,-51,-38,-16,-6,-5,-7,-5}, r14={2,4,13,31,30,21,8,2,14,41,63,74,84,89}, r15={255,260,260,260,258,255,258,260,249,221,200,185,171,159}, r16={41,41,41,45,45,45,41,38,29,27,26,28,32,35}, r17={32,36,47,62,66,57,47,39,31,21,15,13,13,11}, y={0.4,0.45,0.26,-0.12,-0.2,-0.18,-0.16,-0.14,-0.11,-0.08,-0.05,-0.03,-0.01,0} } },
 	kickback = { frames = 18, n = 9, loop = false, full = true, tr = { LA1={45,-2.1,-36,-34.8,-32.1,-28.9,-24.5,-19,-13.8,-10}, LA3={-4.4,-1.8,0,0,0,0,0,0,0,0}, LH1={24.4,9,-2,7.8,24.2,30.6,31.9,32.8,33.5,34}, LH2={1.6,0.7,0,0,0,0,0,0,0,0}, LH3={6.9,1.1,-3,-3,-3,-3,-3.4,-4,-4.6,-5}, LK1={-125.9,-60.8,-14,-30,-56.1,-63.8,-60.7,-55.4,-49.9,-46}, N1={26,29.5,32,31.6,30.8,29.4,25.6,19.9,14.1,10}, R1={-16,-39.3,-56,-53.5,-48,-42.1,-34.6,-26.1,-18,-12}, RA1={45,-2.1,-36,-36,-36,-35.7,-31.2,-23.6,-15.7,-10}, RA3={2.5,1.1,0,0,0,0,0,0,0,0}, RH1={29.7,4.3,-14,-12.4,-8.8,-4.5,2.1,10.3,18.2,24}, RH2={-2.5,-1.1,0,0,0,0,0,0,0,0}, RH3={-1.6,1.1,3,3,3,3,3.4,4,4.6,5}, RK1={-116.1,-52,-6,-13.2,-26.8,-36.3,-43.1,-49.1,-54.1,-58}, W1={-26,-2.7,14,13.7,12.8,11.4,7.9,2.9,-2.3,-6}, l01={-35,29,72,59,35,12,-24,-45,-56,-64}, l02={-21,-9,3,-4,-31,-39,-34,-26,-20,-20}, l03={2,-4,-9,-10,-21,-21,1,6,5,6}, l04={31,80,123,138,146,146,139,135,130,125}, l05={9,0,-5,-2,4,7,18,11,3,-1}, l06={-2,-1,0,4,7,9,20,18,13,8}, l07={0,0,0,0,0,0,2,1,0,0}, l11={12,61,113,142,167,178,186,191,191,195}, l12={-67,-24,-8,-3,30,39,39,39,39,38}, l13={13,17,-5,-22,6,25,41,56,77,85}, l14={6,52,95,129,145,148,141,132,114,110}, l15={256,216,180,198,197,200,192,177,161,149}, l16={-44,-38,-39,-15,-8,5,15,29,32,41}, l17={-44,-42,-33,-22,-8,3,7,9,12,10}, l21={-40,22,68,56,29,9,-10,-32,-54,-62}, l22={-15,-3,2,-3,-20,-30,-28,-25,-18,-18}, l23={0,-1,-7,-4,-1,-5,-4,12,40,33}, l24={39,83,122,138,148,148,143,130,108,102}, l25={0,0,0,0,1,2,0,0,4,3}, l26={0,0,0,0,1,1,1,0,-2,-2}, r01={-35,17,68,105,141,142,102,44,-14,-63}, r02={-21,-14,0,10,20,24,13,5,-8,-18}, r03={2,-5,-7,-17,-24,-20,-19,-9,-9,5}, r04={31,82,126,139,146,148,145,136,130,125}, r05={9,1,-5,-3,-5,-3,0,-1,-4,-2}, r06={-2,2,5,5,2,3,6,6,5,9}, r11={12,66,110,90,77,56,34,5,-9,-28}, r12={-67,-20,-5,-10,-20,-26,-34,-32,-31,-28}, r13={13,19,4,13,31,33,18,13,3,3}, r14={6,53,93,132,144,147,146,142,135,132}, r15={256,221,184,208,199,205,220,242,249,260}, r16={-44,-36,-28,-26,-16,-9,-7,1,3,-1}, r17={-44,-42,-28,-53,-65,-70,-63,-44,-24,-19}, y={0.4,0.11,-0.1,-0.1,-0.1,-0.1,-0.08,-0.05,-0.02,0} } },
 	airdash = { frames = 21, n = 11, loop = false, full = true, tr = { LA1={-10,-26.3,-38,-38,-38,-38,-38,-37.3,-33.8,-28.7,-23.6,-20}, LH1={56,26,1.9,-3,-6.5,-8.8,-9.9,-9.4,-6.7,-2.8,1.2,4}, LH3={-3,-3,-3,-3,-3,-3,-3,-3,-3.2,-3.5,-3.8,-4}, LK1={-96,-55.8,-23.9,-18.1,-14,-11.3,-10.1,-10.8,-14.7,-20.3,-26,-30}, N1={16,30,40,40,40,40,40,39,33.9,26.6,19.2,14}, N2={0,8.2,14,13.5,12.1,10.4,8.6,7,5.1,3.1,1.3,0}, N3={0,3.5,6,4.6,1.6,-1.7,-3.8,-3.8,-3.1,-1.9,-0.8,0}, R1={-18,-45.9,-66,-65.8,-65.1,-64,-62.6,-59.4,-50.1,-37.4,-24.9,-16}, R3={0,-9.3,-16,-12.5,-4.6,3.9,9.4,9.7,8.1,5.9,3.6,2}, RA1={-10,-26.3,-38,-38,-38,-38,-38,-36.9,-31.4,-23.5,-15.6,-10}, RH1={40,9.8,-12,-11.4,-9.9,-7.8,-5.1,-1.3,6,15,23.7,30}, RH3={3,3,3,3,3,3,3,3,3.2,3.5,3.8,4}, RK1={-84,-39.8,-8,-9.1,-12,-15.9,-20.3,-25.3,-32.5,-40.7,-48.3,-54}, W1={-20,-4,8,8.9,9.5,9.8,10,9.4,6.7,2.8,-1.2,-4}, W2={0,-9.3,-16,-15.5,-14.2,-12.5,-10.7,-8.8,-6.5,-4,-1.7,0}, l01={-63,29,101,103,104,104,105,98,64,7,-45,-78}, l02={37,70,17,16,14,13,13,15,19,21,8,-9}, l03={-44,11,-43,-43,-44,-44,-44,-41,-32,-6,-17,-3}, l04={148,106,94,94,95,95,95,98,107,113,131,139}, l05={30,28,-1,-3,-6,-6,-6,-7,-7,12,4,6}, l06={-22,-20,-25,-25,-24,-24,-23,-19,-10,2,9,12}, l07={-3,-3,0,0,1,1,1,0,0,0,0,0}, l11={-62,57,132,132,132,132,132,133,145,163,182,195}, l12={43,36,-2,-1,-3,-9,-12,-10,8,20,28,34}, l13={-27,-25,-57,-55,-55,-57,-59,-50,-27,11,45,70}, l14={135,90,80,81,81,81,83,86,97,106,112,119}, l15={85,183,256,254,253,253,250,246,220,189,157,136}, l16={-18,-37,-22,-19,-18,-20,-16,-18,5,14,24,33}, l17={-25,-3,-10,-10,-11,-12,-13,-12,-10,-5,-3,-2}, l21={195,143,103,102,100,100,100,102,136,151,185,195}, l22={67,42,25,24,23,22,21,19,29,33,39,44}, l23={32,-7,-22,-24,-26,-26,-26,-24,-17,-9,3,25}, l24={148,122,92,91,92,93,95,99,102,127,141,148}, l25={14,1,1,1,1,1,0,1,1,0,0,4}, l26={0,2,-5,-5,-5,-5,-5,-5,1,1,2,2}, r01={-42,-54,-64,-65,-64,-64,-65,-64,-65,-66,-65,-65}, r02={-9,-4,5,8,7,7,8,4,-3,-11,-25,-31}, r03={-4,-4,-4,-6,-5,-7,-8,-6,-1,5,13,17}, r04={57,72,83,84,84,85,85,86,89,91,94,96}, r05={10,-3,-13,-14,-15,-17,-16,-17,-14,-9,-4,-2}, r06={0,1,0,1,-1,0,0,1,3,6,9,10}, r11={14,-2,-8,-9,-9,-10,-10,-9,-9,-11,-11,-12}, r12={-70,-54,-46,-43,-42,-39,-39,-38,-42,-45,-51,-51}, r13={-2,6,8,8,8,8,8,8,9,12,13,14}, r14={7,35,49,45,43,40,38,37,44,55,66,72}, r15={246,234,228,225,222,219,219,219,217,215,217,216}, r16={-42,-44,-28,-28,-31,-33,-34,-34,-34,-35,-34,-34}, r17={-57,-48,-47,-44,-41,-37,-35,-35,-40,-47,-54,-59}, y={0.1,0.04,0,0,0,0,0,0,0,0,0,0} } },
 	vaultstep = { frames = 13, n = 7, loop = false, full = true, tr = { LA1={-34,-34,-34,-28.8,-15.4,-7.1,-0.7,4}, LH1={-24,-22.2,-19.1,2,44.1,59.8,68.3,74}, LH3={0,-6.5,-15.6,-30.1,-46.4,-42.7,-23,-6}, LK1={-14,-26.3,-43.4,-70.7,-101,-103.5,-101.6,-100}, N1={12,19,25.6,25.2,22.9,19.8,15.5,12}, N2={6,7,8,6,1.1,-1.3,-2.9,-4}, R1={-14,-19,-23.7,-23.6,-22.5,-20.5,-16.9,-14}, R2={8,10,11.9,8.4,-0.2,-4,-6.4,-8}, RA1={0,5,9.7,9.3,6.9,3.2,-3,-8}, RH1={40,74.1,106.2,102.9,87.4,69.8,47.6,30}, RH3={0,1,1.9,2,2,1.8,0.8,0}, RK1={-88,-82.6,-74.5,-56.9,-32.4,-23.6,-19.1,-16}, W1={-8,-13,-17.7,-17.2,-14.8,-12.5,-9.9,-8}, W2={-14,-17,-19.9,-13.9,0.9,7.4,11.3,14}, l01={-54,-33,8,-16,-38,-44,-46,-47}, l02={29,34,43,27,-6,-6,4,12}, l03={-26,7,9,13,-8,-7,-7,-7}, l04={140,135,127,126,107,90,75,63}, l05={13,17,25,14,7,4,-1,-4}, l06={-7,-1,-3,0,4,4,3,0}, l07={-1,0,0,0,0,0,0,0}, l11={-45,-18,8,1,-31,-32,-9,7}, l12={13,26,42,30,0,-5,-33,-58}, l13={-18,11,23,11,-10,-6,-2,0}, l14={134,124,122,110,92,66,32,26}, l15={4,18,12,30,78,140,186,230}, l16={-22,-26,-31,-17,29,25,-3,-41}, l17={-12,-22,-35,-48,-70,-53,-58,-70}, l21={-54,-39,-3,-20,-69,-63,-57,-45}, l22={8,17,40,36,25,16,18,2}, l23={43,56,42,41,45,19,4,-3}, l24={121,127,121,115,93,82,67,61}, l25={3,3,8,4,8,3,4,0}, l26={-4,-1,-3,-3,-5,-1,-1,-1}, r01={-47,-29,-13,-20,-38,-49,-58,-64}, r02={-4,8,13,-1,-18,-16,-4,3}, r03={-3,-3,-3,-1,4,2,-8,-14}, r04={62,29,2,15,47,71,93,109}, r05={-5,0,3,5,6,9,14,17}, r06={2,0,0,3,1,0,0,-3}, r11={16,14,14,18,15,10,-7,-22}, r12={-70,-70,-70,-70,-70,-61,-29,-9}, r13={0,-1,-2,0,6,6,-1,-6}, r14={6,11,12,5,14,21,37,59}, r15={251,255,256,255,248,231,190,153}, r16={-41,-42,-45,-45,-44,-41,-19,-8}, r17={-68,-65,-63,-60,-55,-48,-36,-32}, y={0.1,0,-0.1,-0.09,-0.06,-0.02,0.05,0.1} } },
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.AnimConfig', hunks = { { [=[
+	SprintAttackSpeed = 20, -- flat speed above which a light is the sprint attack
+	SkillCooldown = 6, -- (proposed) seconds between uses of a weapon skill
+	AttackMove = 0.4, -- (proposed) share of walk speed you keep while an attack plays (full again once it can be cancelled)
+}
+
+---------------------------------------------------------------------------
+]=], [=[
+	SprintAttackSpeed = 20, -- flat speed above which a light is the sprint attack
+	SkillCooldown = 6, -- (proposed) seconds between uses of a weapon skill
+	AttackMove = 0.4, -- (proposed) share of walk speed you keep while an attack plays (full again once it can be cancelled)
+}
+
+---------------------------------------------------------------------------
+-- STEP. Where the step of an attack (and a push) ends before another body.
+---------------------------------------------------------------------------
+C.Step = {
+	Gap = 3, -- (proposed) studs between the middles of the two: an arm's length
+	GapOf = { -- what only wounds closer up: a move's id, or what it strikes with (Movesets `src`)
+		Shoulder = 1.8, Body = 2.1, Head = 2.2, LKnee = 1.9, RKnee = 1.9, LElbow = 2.4, RElbow = 2.2,
+		Dagger3 = 2.5, Silat3 = 2.6, SilatSprint = 2.7, KaliRedonda = 2.6, Fist3 = 2.7, Spear2 = 1.8,
+	},
+	Beside = 1.5, -- a body whose middle lies further beside the way than this doesn't stop it
+	Height = 4, -- nor does one this far above or below
+}
+
+---------------------------------------------------------------------------
+]=] }, { [=[
 	-- The hips: sink and bob in studs (bob > 0 rises over the standing leg, < 0 drops
 	-- into it), sway in studs over the standing foot, roll and twist in degrees.
 	Gaits = {
@@ -1746,8 +1777,8 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.AnimConfig', hunks = { { [=[
 	Gaits = {
 		walk = { speed = 8, cadence = 1.95, duty = 0.56, lift = 0.24, toe = 36, strike = 16, sink = 0.13, bob = 0.06, sway = 0.12, roll = 4, twist = 8, lean = 3, arm = 26, elbow = 16 },
 		jog = { speed = 14, cadence = 2.3, duty = 0.37, lift = 0.62, toe = 48, strike = 5, sink = 0.14, bob = -0.1, sway = 0.07, roll = 4, twist = 10, lean = 7, arm = 36, elbow = 60 },
-		run = { speed = 19, cadence = 2.5, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 10, arm = 46, elbow = 70 },
-		sprint = { speed = 26, cadence = 2.8, duty = 0.24, lift = 1.12, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 15, arm = 56, elbow = 76 },
+		run = { speed = 19, cadence = 2.4, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 12, arm = 46, elbow = 70 },
+		sprint = { speed = 26, cadence = 2.6, duty = 0.24, lift = 1.2, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 23, arm = 56, elbow = 76 },
 	},
 	MaxContact = 2.35, -- studs a planted foot may pass under the body: the legs reach no further
 	FootFront = 0.45, -- share of that in front of the hips at landing
@@ -2076,91 +2107,367 @@ local scratchAngles = { 0, 0, 0 }
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 
+]=] }, { [=[
+	flashLight(to + Vector3.new(0, 1, 0), color, 4)
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+]=], [=[
+	flashLight(to + Vector3.new(0, 1, 0), color, 4)
+end
+
+-- How much of a step is left before the walker stands `Gap` from somebody in the way (AnimConfig.Step).
+-- Great creatures are left to the ray: their root lies deep inside them.
+local STEP = ACFG.Step
+local bodyParams = OverlapParams.new()
+bodyParams.FilterType = Enum.RaycastFilterType.Exclude
+local function stopAtBodies(char, from, dir, dist, move)
+	local gap = move and (STEP.GapOf[move.id] or STEP.GapOf[move.src]) or STEP.Gap
+	bodyParams.FilterDescendantsInstances = { char }
+	for _, part in ipairs(workspace:GetPartBoundsInRadius(from, gap + dist, bodyParams)) do
+		local body = part.Name == "HumanoidRootPart" and part.Parent
+		local hum = body and body:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 and not body:HasTag("Creature") then
+			local to = part.Position - from
+			local ahead = to:Dot(dir)
+			local beside = (Vector3.new(to.X, 0, to.Z) - dir * ahead).Magnitude
+			if ahead > 0 and beside < STEP.Beside and math.abs(to.Y) < STEP.Height then
+				dist = math.min(dist, math.max(0, ahead - math.sqrt(gap * gap - beside * beside)))
+			end
+		end
+	end
+	return dist
+end
+
+RunService.Heartbeat:Connect(function(dt)
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart")
+]=] }, { [=[
+		rayParams.FilterDescendantsInstances = { char }
+		local hit = workspace:Raycast(root.Position, dir * (dist + 1.3), rayParams)
+		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
+		if dist > 0 then root.CFrame += dir * dist end
+	end
+end)
+]=], [=[
+		rayParams.FilterDescendantsInstances = { char }
+		local hit = workspace:Raycast(root.Position, dir * (dist + 1.3), rayParams)
+		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
+		if not d then dist = stopAtBodies(char, root.Position, dir, dist, p and p.kind == "attack" and p.move) end
+		if dist > 0 then root.CFrame += dir * dist end
+	end
+end)
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSim', hunks = { { [=[
-	aim: { [number]: number }, -- which way each corner column goes now, as an angle from the side to the front or back
-	gap: { [number]: number }, -- how far each column of an open front has parted, 0 to 1
-	speed: number, -- studs/s the wearer moves, evened out
-	down: Vector3, -- the body's own down while it rolls
-	fall: { vector }, -- which way each column falls while the body rolls
-	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
+	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
+	from: CFrame?, -- where the part was when this cloth was last stepped
+	share: number, -- 0..1 how much of the body's movement it shares now
+	distance: number,
+	wait: number, -- seconds since this cloth was last stepped
+	hanging: boolean, -- left in its rest shape (out of range or over the cap)
 ]=], [=[
-	aim: { [number]: number }, -- which way each corner column goes now, as an angle from the side to the front or back
-	gap: { [number]: number }, -- how far each column of an open front has parted, 0 to 1
-	speed: number, -- studs/s the wearer moves, evened out
-	stood: number?, -- when the wearer last stood on the ground
-	down: Vector3, -- the body's own down while it rolls
-	fall: { vector }, -- which way each column falls while the body rolls
-	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
+	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
+	from: CFrame?, -- where the part was when this cloth was last stepped
+	share: number, -- 0..1 how much of the body's movement it shares now
+	tumble: number, -- the part of that which comes from tipping over (a roll, a flip), not from speed
+	sunk: number, -- studs the ground lies lower for the sheet than it is: a roll drops it away, afterwards it comes back up
+	distance: number,
+	wait: number, -- seconds since this cloth was last stepped
+	hanging: boolean, -- left in its rest shape (out of range or over the cap)
 ]=] }, { [=[
+local sortClock = 0
+local simulated = 0
+local windField: any = nil
+
+-- The frame of a cloth point: Y up along the cloth toward the pin, X across it. The axes must be made square and one long here:
+-- CFrame.fromMatrix takes them as they are, and a bone with other axes shrinks and shears the mesh round it.
+]=], [=[
+local sortClock = 0
+local simulated = 0
+local windField: any = nil
+local groundRay = RaycastParams.new()
+groundRay.RespectCanCollide, groundRay.IgnoreWater = true, true
+
+-- The frame of a cloth point: Y up along the cloth toward the pin, X across it. The axes must be made square and one long here:
+-- CFrame.fromMatrix takes them as they are, and a bone with other axes shrinks and shears the mesh round it.
+]=] }, { [=[
+	local entry: Entry = {
+		part = part, kind = kind, char = characterOf(part), cloth = cloth,
+		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
+		offset = offset, shown = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+	}
+	entries[part] = entry
+	table.insert(order, entry)
+]=], [=[
+	local entry: Entry = {
+		part = part, kind = kind, char = characterOf(part), cloth = cloth,
+		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
+		offset = offset, shown = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, tumble = 0, sunk = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+	}
+	entries[part] = entry
+	table.insert(order, entry)
+]=] }, { [=[
+	local up = to.UpVector
+	local tipped = math.acos(math.clamp(up:Dot(from.UpVector), -1, 1))
+	local spin, speed = math.max(tipped, math.abs(turned) * Data.CarryTurn) / dt, (to.Position - from.Position).Magnitude / dt
+	local share = math.max(
+		math.clamp((spin - Data.CarrySpin[1]) / (Data.CarrySpin[2] - Data.CarrySpin[1]), 0, 1),
+		math.clamp((speed - Data.CarrySpeed[1]) / (Data.CarrySpeed[2] - Data.CarrySpeed[1]), 0, 1)
+	) * Data.CarryMost
+	share = math.clamp(share, entry.share - dt / Data.CarryFade, entry.share + dt / Data.CarryRise) -- never at once: that shows as a jerk
+	entry.share = math.max(share, 0)
+	if share <= 0 then return end
+	local cloth = entry.cloth
+	local calm = math.min(1, share * Data.CarryCalm * dt)
+]=], [=[
+	local up = to.UpVector
+	local tipped = math.acos(math.clamp(up:Dot(from.UpVector), -1, 1))
+	local spin, speed = math.max(tipped, math.abs(turned) * Data.CarryTurn) / dt, (to.Position - from.Position).Magnitude / dt
+	local function ease(was: number, by: number, range: { number }): number -- never at once: that shows as a jerk
+		local to = math.clamp((by - range[1]) / (range[2] - range[1]), 0, 1) * Data.CarryMost
+		return math.max(math.clamp(to, was - dt / Data.CarryFade, was + dt / Data.CarryRise), 0)
+	end
+	entry.tumble = ease(entry.tumble, spin, Data.CarrySpin)
+	local share = math.max(entry.tumble, ease(entry.share, speed, Data.CarrySpeed))
+	entry.share = share
+	if share <= 0 then return end
+	local cloth = entry.cloth
+	local calm = math.min(1, share * Data.CarryCalm * dt)
+]=] }, { [=[
+		was += ((move * (was :: any)) - was) * share
+		cloth.pos[i], cloth.prev[i] = p, was + (p - was) * calm
 	end
 end
 
 local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
-local function advance(entry: Entry, dt: number)
-	local part, cloth = entry.part, entry.cloth
 ]=], [=[
+		was += ((move * (was :: any)) - was) * share
+		cloth.pos[i], cloth.prev[i] = p, was + (p - was) * calm
 	end
 end
 
--- The ground under a body that stands or slides on it, as a height: a cape is longer than a sliding body is high, so it has to
--- lie on the ground there. Hold: the engine's word for "in the air" flickers, so it has to say so for this
--- many seconds (a slide always counts as standing). Gap: studs the cloth stays above the ground.
-local GROUND = { Hold = 0.1, Gap = 0.06 }
-local function floorOf(entry: Entry): number?
-	local char = entry.char
-	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+-- The ground under the wearer, when their cloth is long enough to reach it (a slide, a crouch, a train). Not in the saddle: there the horse is under them.
+local function floorOf(entry: Entry): Solver.Floor?
+	local char, cloth = entry.char, entry.cloth
+	local body = char and char:FindFirstChild("LowerTorso")
 	local hum = char and char:FindFirstChildOfClass("Humanoid")
-	if not char or not root or not hum then return nil end
-	local now = os.clock()
-	if hum.FloorMaterial ~= Enum.Material.Air or char:GetAttribute("Parkour") == "slide" then entry.stood = now end
-	if now - (entry.stood or 0) > GROUND.Hold then return nil end
-	return root.Position.Y - root.Size.Y / 2 - hum.HipHeight + GROUND.Gap
+	if not (char and body and body:IsA("BasePart") and hum) or hum.SeatPart then return nil end
+	local top, long = math.huge, 0
+	for col = 1, cloth.cols do top = math.min(top, (entry.pins[col] :: any).Y) end
+	for row = 2, cloth.rows do long += cloth.down[(row - 1) * cloth.cols + 1] end
+	local reach = body.Position.Y - top + long + Data.GroundGap
+	if reach <= 0 then return nil end
+	groundRay.FilterDescendantsInstances = { char }
+	local hit = workspace:Raycast(body.Position, Vector3.new(0, -reach, 0), groundRay)
+	if not hit or hit.Normal.Y < Data.GroundSteep then return nil end
+	return { at = (hit.Position + hit.Normal * Data.GroundGap) :: any, up = hit.Normal :: any, spread = Data.GroundSpread }
 end
 
 local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
-local function advance(entry: Entry, dt: number)
-	local part, cloth = entry.part, entry.cloth
 ]=] }, { [=[
+	end
+	if entry.hanging then
+		Solver.hang(cloth, entry.pins)
+		entry.hanging, entry.from, entry.share, entry.hang, entry.swung = false, nil, 0, nil, nil
+		table.clear(entry.shown)
+	end
+	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
+]=], [=[
+	end
+	if entry.hanging then
+		Solver.hang(cloth, entry.pins)
+		entry.hanging, entry.from, entry.share, entry.tumble, entry.sunk, entry.hang, entry.swung = false, nil, 0, 0, 0, nil, nil
+		table.clear(entry.shown)
+	end
+	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
+]=] }, { [=[
+	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
+	local outward = outwardOf(entry)
+	local fall, hold, boxes = fallOf(entry, outward), Data.Kinds[entry.kind].Hold, blocksOf(entry)
+	local hang = nil
+	local spec = Data.Kinds[entry.kind]
+	if outward and hold and spec.Lean then
+		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
+]=], [=[
+	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
+	local outward = outwardOf(entry)
+	local fall, hold, boxes = fallOf(entry, outward), Data.Kinds[entry.kind].Hold, blocksOf(entry)
+	local hang, ground = nil, floorOf(entry)
+	-- in a roll the body carries the sheet round: lying on the ground it would be left behind and whipped over the head after it,
+	-- so there the ground only holds back what is drawn, and it lifts the sheet again when the roll is over
+	entry.sunk = if entry.tumble > Data.GroundTumble then Data.GroundSink else math.max(entry.sunk - Data.GroundSink * dt / Data.GroundRise, 0)
+	local floor: Solver.Floor? = if ground then { at = ground.at - ground.up * entry.sunk, up = ground.up, spread = ground.spread } else nil
+	local spec = Data.Kinds[entry.kind]
+	if outward and hold and spec.Lean then
+		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
+]=] }, { [=[
+		aimCorners(entry, outward, boxes, partCFrame, dt)
+		-- standing still it sinks at once; in a run it stays out from stride to stride
+		local sink = Data.SinkStill + (Data.SinkTime - Data.SinkStill) * math.clamp(entry.speed / Data.SinkSpeed, 0, 1)
+		hang = Solver.drape(cloth, entry.pins, outward, down :: any, boxes, entry.shape, entry.snug, Data.LimbFade, hold, entry.hang, math.exp(-dt / sink), math.exp(-dt / Data.LiftTime))
+		entry.hang = hang
+	end
+	Solver.step(cloth, entry.pins, dt, {
+		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
 		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
 		hang = hang, boxes = if hang and not spec.Lean then nil else boxes,
 	})
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
-	-- body, but not when it only turns on its feet: the hem would be flung round with it.
 ]=], [=[
-		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
-		hang = hang, boxes = if hang and not spec.Lean then nil else boxes,
-	})
-	local floor = floorOf(entry)
-	if floor then
-		for i = cols + 1, #cloth.pos do
-			local p = cloth.pos[i] :: any
-			if p.Y < floor then
-				local was = cloth.prev[i] :: any
-				cloth.pos[i], cloth.prev[i] = Vector3.new(p.X, floor, p.Z) :: any, Vector3.new(was.X, floor, was.Z) :: any
-			end
-		end
+		aimCorners(entry, outward, boxes, partCFrame, dt)
+		-- standing still it sinks at once; in a run it stays out from stride to stride
+		local sink = Data.SinkStill + (Data.SinkTime - Data.SinkStill) * math.clamp(entry.speed / Data.SinkSpeed, 0, 1)
+		hang = Solver.drape(cloth, entry.pins, outward, down :: any, boxes, entry.shape, entry.snug, Data.LimbFade, hold, entry.hang, math.exp(-dt / sink), math.exp(-dt / Data.LiftTime), floor)
+		entry.hang = hang
 	end
+	Solver.step(cloth, entry.pins, dt, {
+		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
+		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
+		hang = hang, boxes = if hang and not spec.Lean then nil else boxes, floor = floor,
+	})
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
-	-- body, but not when it only turns on its feet: the hem would be flung round with it.
 ]=] }, { [=[
+				local least = hang.bare[i] - Data.LateMost - vector.dot(drawn[i] - entry.pins[col], hang.out[col])
 				if least > 0 then drawn[i] += hang.out[col] * least end
 			end
 		end
 	end
 	for row = 2, rows do
-		for col = 1, cols do
 ]=], [=[
+				local least = hang.bare[i] - Data.LateMost - vector.dot(drawn[i] - entry.pins[col], hang.out[col])
 				if least > 0 then drawn[i] += hang.out[col] * least end
 			end
 		end
-		local at = drawn[i] :: any
-		if floor and i > cols and at.Y < floor then drawn[i] = Vector3.new(at.X, floor, at.Z) :: any end
+		if ground and i > cols then
+			local under = vector.dot(drawn[i] - ground.at, ground.up)
+			if under < 0 then drawn[i] -= ground.up * under end
+		end
 	end
 	for row = 2, rows do
-		for col = 1, cols do
+]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSolver', hunks = { { [=[
+-- further in or lower than that, and `hold` draws the sheet to it.
+-- Blocks are also a last-pass check: they have the final word, the capsules shape the drape on the way there.
+export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector, room: number? } -- room: how much of `half` is air round the limb
+export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }?, hang: Hang? }
+-- Per column: `out` away from the body, `down` the way it falls, `along` across the two; per point how far along each it hangs.
+export type Hang = { out: { vector }, down: vector, along: { vector }, far: { number }, bare: { number }, low: { number }, aside: { number }, hold: number }
+export type Cloth = {
+]=], [=[
+-- further in or lower than that, and `hold` draws the sheet to it.
+-- Blocks are also a last-pass check: they have the final word, the capsules shape the drape on the way there.
+export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector, room: number? } -- room: how much of `half` is air round the limb
+-- floor: optional, the ground as a plane (a point on it and its way up): no point goes under it, and what is too long for its height lies on it.
+export type Floor = { at: vector, up: vector, spread: number } -- spread: the share of that length that goes outward; the rest lies in folds
+export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }?, hang: Hang?, floor: Floor? }
+-- Per column: `out` away from the body, `down` the way it falls, `along` across the two; per point how far along each it hangs.
+export type Hang = { out: { vector }, down: vector, along: { vector }, far: { number }, bare: { number }, low: { number }, aside: { number }, hold: number }
+export type Cloth = {
+]=] }, { [=[
+-- standing hip itself reaches past the pin (at the corners of the body). near: studs beside a limb
+-- over which its push fades, so neighbouring columns follow one another. was, keep: the fall a frame ago and the share of it
+-- that stays: cloth goes out with a knee at once but sinks back slowly, so in a run it rides on the stride and does not beat.
+function ClothSolver.drape(cloth: Cloth, pins: { vector }, outward: { vector }, down: vector, boxes: { Box }, rest: { vector }, snug: { number }, near: number, hold: number, was: Hang?, keep: number, ease: number): Hang
+	local cols, rows = cloth.cols, cloth.rows
+	local hang: Hang = { out = table.create(cols), down = down, along = table.create(cols), far = table.create(cols * rows, 0), bare = table.create(cols * rows, 0), low = table.create(cols * rows, 0), aside = table.create(cols * rows, 0), hold = hold }
+	local lows: { number }, outs: { number } = {}, {}
+]=], [=[
+-- standing hip itself reaches past the pin (at the corners of the body). near: studs beside a limb
+-- over which its push fades, so neighbouring columns follow one another. was, keep: the fall a frame ago and the share of it
+-- that stays: cloth goes out with a knee at once but sinks back slowly, so in a run it rides on the stride and does not beat.
+function ClothSolver.drape(cloth: Cloth, pins: { vector }, outward: { vector }, down: vector, boxes: { Box }, rest: { vector }, snug: { number }, near: number, hold: number, was: Hang?, keep: number, ease: number, floor: Floor?): Hang
+	local cols, rows = cloth.cols, cloth.rows
+	local hang: Hang = { out = table.create(cols), down = down, along = table.create(cols), far = table.create(cols * rows, 0), bare = table.create(cols * rows, 0), low = table.create(cols * rows, 0), aside = table.create(cols * rows, 0), hold = hold }
+	local lows: { number }, outs: { number } = {}, {}
+]=] }, { [=[
+				end
+			end
+		end
+		local low, far = 0, 0
+		for row = 2, rows do
+			local i = at(cloth, col, row)
+]=], [=[
+				end
+			end
+		end
+		-- the ground, seen from the pin: its height, and how much of it a step down and a step out cost
+		local high, sinks, climbs = math.huge, 0, 0
+		if floor then
+			sinks, climbs = -vector.dot(down, floor.up), vector.dot(out, floor.up)
+			if sinks > 0.3 then high = math.max(vector.dot(pins[col] - floor.at, floor.up), 0) end
+		end
+		local low, far = 0, 0
+		for row = 2, rows do
+			local i = at(cloth, col, row)
+]=] }, { [=[
+				-- the sheet cannot bend between two points: it stands off a little more, so it does not cut the corner
+				cut = math.max(cut, math.min(dist, left) * math.sin(math.min(steepest, math.pi / 2)) * 0.5)
+			end
+			hang.low[i], hang.bare[i], hang.far[i], hang.aside[i] = low, far, far + cut, rest[i].z
+			if was then -- a knee does not throw it out in one frame either
+				hang.low[i] += (was.low[i] - low) * ease
+]=], [=[
+				-- the sheet cannot bend between two points: it stands off a little more, so it does not cut the corner
+				cut = math.max(cut, math.min(dist, left) * math.sin(math.min(steepest, math.pi / 2)) * 0.5)
+			end
+			if floor and low * sinks - far * climbs > high then -- on the ground: the rest of its length lies along it
+				local step = cloth.down[i]
+				low = math.max((high + far * climbs) / sinks, 0)
+				far = math.max(far, farWas + floor.spread * math.sqrt(math.max(step * step - (low - lowWas) ^ 2, 0)))
+				low = math.max((high + far * climbs) / sinks, 0)
+				cut = 0
+			end
+			hang.low[i], hang.bare[i], hang.far[i], hang.aside[i] = low, far, far + cut, rest[i].z
+			if was then -- a knee does not throw it out in one frame either
+				hang.low[i] += (was.low[i] - low) * ease
+]=] }, { [=[
+	local down, falls = vector.create(0, -pull, 0), env.fall
+	cloth.clock += h
+	local outward, slack = env.outward, env.inward or 0
+	local boxes, hang = env.boxes, env.hang
+	local hold = if hang then math.min(hang.hold * h * h, 0.5) else 0
+	local with: { vector } = table.create(cols) -- how far each column's pin moves in this substep
+	for col = 1, cols do
+]=], [=[
+	local down, falls = vector.create(0, -pull, 0), env.fall
+	cloth.clock += h
+	local outward, slack = env.outward, env.inward or 0
+	local boxes, hang, floor = env.boxes, env.hang, env.floor
+	local hold = if hang then math.min(hang.hold * h * h, 0.5) else 0
+	local with: { vector } = table.create(cols) -- how far each column's pin moves in this substep
+	for col = 1, cols do
+]=] }, { [=[
+					prev[i] += push * 0.9 -- a limb lifts the cloth, it does not throw it
+				end
+			end
+			pos[i] = p
+		end
+		if last and boxes and outward then
+]=], [=[
+					prev[i] += push * 0.9 -- a limb lifts the cloth, it does not throw it
+				end
+			end
+			if floor then
+				local under = vector.dot(p - floor.at, floor.up)
+				if under < 0 then
+					p -= floor.up * under
+					prev[i] -= floor.up * vector.dot(prev[i] - p, floor.up) -- it lies there, it does not bounce
+				end
+			end
+			pos[i] = p
+		end
+		if last and boxes and outward then
+]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.ClothData', hunks = { { [=[
+	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
+]=], [=[
+	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
+	GroundGap = 0.12, GroundSteep = 0.5, GroundSpread = 0.2, -- studs cloth stays above the ground it lies on; a steeper face than this (its way up, Y) is a wall, not ground; the share of a skirt too long for its height that goes outward, the rest lies in folds
+	GroundTumble = 0.35, GroundSink = 3, GroundRise = 0.25, -- from this share of tipping over the ground drops away by so many studs, and takes so many seconds to come back
 ]=] } } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install

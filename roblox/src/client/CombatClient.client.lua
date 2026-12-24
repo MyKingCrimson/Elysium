@@ -817,6 +817,29 @@ local function blinkFx(from, to)
 	flashLight(to + Vector3.new(0, 1, 0), color, 4)
 end
 
+-- How much of a step is left before the walker stands `Gap` from somebody in the way (AnimConfig.Step).
+-- Great creatures are left to the ray: their root lies deep inside them.
+local STEP = ACFG.Step
+local bodyParams = OverlapParams.new()
+bodyParams.FilterType = Enum.RaycastFilterType.Exclude
+local function stopAtBodies(char, from, dir, dist, move)
+	local gap = move and (STEP.GapOf[move.id] or STEP.GapOf[move.src]) or STEP.Gap
+	bodyParams.FilterDescendantsInstances = { char }
+	for _, part in ipairs(workspace:GetPartBoundsInRadius(from, gap + dist, bodyParams)) do
+		local body = part.Name == "HumanoidRootPart" and part.Parent
+		local hum = body and body:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 and not body:HasTag("Creature") then
+			local to = part.Position - from
+			local ahead = to:Dot(dir)
+			local beside = (Vector3.new(to.X, 0, to.Z) - dir * ahead).Magnitude
+			if ahead > 0 and beside < STEP.Beside and math.abs(to.Y) < STEP.Height then
+				dist = math.min(dist, math.max(0, ahead - math.sqrt(gap * gap - beside * beside)))
+			end
+		end
+	end
+	return dist
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -880,6 +903,7 @@ RunService.Heartbeat:Connect(function(dt)
 		rayParams.FilterDescendantsInstances = { char }
 		local hit = workspace:Raycast(root.Position, dir * (dist + 1.3), rayParams)
 		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
+		if not d then dist = stopAtBodies(char, root.Position, dir, dist, p and p.kind == "attack" and p.move) end
 		if dist > 0 then root.CFrame += dir * dist end
 	end
 end)

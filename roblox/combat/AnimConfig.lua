@@ -84,6 +84,19 @@ C.Input = {
 }
 
 ---------------------------------------------------------------------------
+-- STEP. Where the step of an attack (and a push) ends before another body.
+---------------------------------------------------------------------------
+C.Step = {
+	Gap = 3, -- (proposed) studs between the middles of the two: an arm's length
+	GapOf = { -- what only wounds closer up: a move's id, or what it strikes with (Movesets `src`)
+		Shoulder = 1.8, Body = 2.1, Head = 2.2, LKnee = 1.9, RKnee = 1.9, LElbow = 2.4, RElbow = 2.2,
+		Dagger3 = 2.5, Silat3 = 2.6, SilatSprint = 2.7, KaliRedonda = 2.6, Fist3 = 2.7, Spear2 = 1.8,
+	},
+	Beside = 1.5, -- a body whose middle lies further beside the way than this doesn't stop it
+	Height = 4, -- nor does one this far above or below
+}
+
+---------------------------------------------------------------------------
 -- HUES. The Elysium Game design system's Sunless palette: an effect's hue says
 -- what it is (ink = physical force, alarm = danger, wine = blood, tide = the
 -- arcane, gold = the divine only). These are copies of the design tokens; when
@@ -250,8 +263,8 @@ C.Loco = {
 	Gaits = {
 		walk = { speed = 8, cadence = 1.95, duty = 0.56, lift = 0.24, toe = 36, strike = 16, sink = 0.13, bob = 0.06, sway = 0.12, roll = 4, twist = 8, lean = 3, arm = 26, elbow = 16 },
 		jog = { speed = 14, cadence = 2.3, duty = 0.37, lift = 0.62, toe = 48, strike = 5, sink = 0.14, bob = -0.1, sway = 0.07, roll = 4, twist = 10, lean = 7, arm = 36, elbow = 60 },
-		run = { speed = 19, cadence = 2.5, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 10, arm = 46, elbow = 70 },
-		sprint = { speed = 26, cadence = 2.8, duty = 0.24, lift = 1.12, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 15, arm = 56, elbow = 76 },
+		run = { speed = 19, cadence = 2.4, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 12, arm = 46, elbow = 70 },
+		sprint = { speed = 26, cadence = 2.6, duty = 0.24, lift = 1.2, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 23, arm = 56, elbow = 76 },
 	},
 	MaxContact = 2.35, -- studs a planted foot may pass under the body: the legs reach no further
 	FootFront = 0.45, -- share of that in front of the hips at landing
