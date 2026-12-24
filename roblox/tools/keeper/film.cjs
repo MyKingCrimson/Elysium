@@ -1,6 +1,7 @@
 // THREE_DIR=... MODEL_DIR=(the folder with FieldKeeper_Body_*.png and FieldKeeper_Eye_*.png) node film.cjs OUT(.mp4|.jpg) SCENE.json GEO.json '{"w":720,"h":720,"az":25,"el":6,"dist":19,"ty":4.2,"dark":0,"stills":[0,30],"cols":4,"range":[0,100]}'
 // A scene with several models (`groups`: model, names, pivots, copies) takes one GEO.json for each, with commas between.
 // streak: [[inner, outer], ...], the trail a fast limb leaves (streakBy: how strong; streakFrom: studs a frame that count as fast; streakReach: studs from the outer part to the tip).
+// after: the part the camera goes along with (from above only; ride: 1 = up and down with it too, ty then counts from it; steady: pictures before and after that it averages).
 // to: where the camera ends (az, el, dist, tx, ty, tz); label: one caption; fps: pictures a second (60).
 const http=require('http'),fs=require('fs'),path=require('path'),{execFileSync}=require('child_process');const {chromium}=require('playwright');
 const [,,out,sf,gf,js]=process.argv,o={w:720,h:720,...JSON.parse(js||'{}')};
