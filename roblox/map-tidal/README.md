@@ -78,8 +78,18 @@ Files: `mesh.js` (heights to facets, `node mesh.js`), `draw.js` (drawings), `sea
 Sheets: `tidal-beaches-low-tide-from-the-sand-v2.png` and `tidal-beaches-low-tide-from-above-v2.png`. Drawn at the lowest water, not from the game, and not yet approved.
 - `beach.js` lays the bands, pools, rock heads and wrack on the floor from `mesh.js`; `places.js` holds the landmark of each beach.
 - Pools in the drawing are worked out from the hollows, to show the look. In the game the sea draws them.
-- Rock heads: `tidal-rock-heads-v1.json` (x, z, radius, top) for the sea's foam. None stands within 60 studs of the edge of a ship channel. Smaller stones round each head are not in the list.
+- Rock heads: `tidal-rock-heads-v2.json` (x, z, radius, top) for the sea's foam. None stands within 60 studs of the edge of a ship channel. Smaller stones round each head are not in the list.
 - Placed in the drawing: wine barge (-9390, 2770), arch (-10440, -1365), columns (6530, 12390), stone row from (-2470, -13770) to the low water, longship (-13430, -7370), ring (13650, -5070).
 - The arch street and the ring are stand-ins for what the sea and leviathan threads already drew. People are stand-ins for scale.
 - Everything on top of the floor comes to roughly 13,000 to 23,000 triangles per beach as drawn. Weed and driftwood should become a few repeated meshes, and appear only near the player.
 - To do: soften the 19 steep spots by lowering at most 3 studs, rim facets on a fresh export, wide patches without wrack for the sea's finds.
+
+## Version 3: life on the sea floor (24 December)
+Sheet: `tidal-beaches-low-tide-from-the-sand-v3.png`. Drawing only, not approved.
+- **Wet sand:** a clear dark band with a wavy, thin film of water that mirrors the sky at a flat angle, and low ripples. In the game: a darker floor colour with a smooth, slightly reflective material in patches. Try on the Wine Sands.
+- **Reef:** patches of low heads, branch coral, fans and weed on the reef ground of every beach, thickest on the Tables and the Wine Sands, sparse on the Silent Shore.
+- **Stranded creatures, whole and unharmed, beside or in a pool:** Wine Sands a ray, crabs, starfish. Long Strand a turtle, crabs, starfish, a dolphin, and the whale at (-9752, -1474). Skerries two dolphins. Dalbry four fish and crabs. Tables a turtle, crab and starfish. Silent Shore none.
+- **Half-buried finds:** Wine Sands a wine jar, Long Strand a stone hand, Skerries a shield, Dalbry an anchor, Tables a giant shell.
+- **Skerries:** the stone row ends at two gate stones and a small rocky islet in the water.
+- **Tables:** the ring's stones are uneven and lean inwards.
+- `sealife.js` holds these models. As drawn a beach has about 50,000 to 95,000 extra triangles, too much to keep: repeat a few meshes, and show them only near the player.
