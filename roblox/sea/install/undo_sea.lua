@@ -3041,7 +3041,7 @@ function SeaCollar.new(folder: Instance, lace: Content, level: number)
 end
 
 -- half: half the length and half the width of what stands in the water. The ring lies on a circle or along a hull.
-local function lay(c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number, lift: number, eye: Vector3?)
+local function lay(c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number, lift: number, eye: Vector3?, leanX: number, leanZ: number)
 	local s, k = math.sin(yaw), math.cos(yaw)
 	local hull = long > wide * 1.5
 	local middle = Sea.height(x, z, now)
@@ -3065,6 +3065,9 @@ local function lay(c: Collar, x: number, z: number, yaw: number, long: number, w
 			local side = sa * wide * (1 + out) * slim
 			local px, pz = -s * along + k * side, -k * along - s * side
 			local y = if hull then Sea.height(x + px, z + pz, now) - middle else 0
+			if hull and j < 2 then
+				y = math.min(y, wide * Config.Look.DeckShare * 1.75 + px * leanX + pz * leanZ) -- a wave beside the hull must not throw its foam through the deck
+			end
 			local n = j * (AROUND + 1) + i + 1
 			c.spots[n] = Vector3.new(px, y + lift + (if j == 0 and not hull then climb * (0.7 + 0.3 * math.sin(a * 7 + now * 1.3)) else 0), pz)
 			c.alphas[n] = POWER[j + 1] * power
@@ -3105,7 +3108,7 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 		kept[n.key] = true
 		local c = self.made[n.key]
 		if c then
-			lay(c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil)
+			lay(c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil, n.key.leanX or 0, n.key.leanZ or 0)
 		elseif not self.building[n.key] then
 			self.building[n.key] = true
 			task.spawn(function()
@@ -3642,7 +3645,8 @@ local function hidden(): boolean
 	return workspace.CurrentCamera.CFrame.Z > LOOK.HideZ or (player and player:GetAttribute("InCave") == true)
 end
 
--- The sailing thread's client hands over its list: { x, z, yaw, speed, length, beam, slam } per ship.
+-- The sailing thread's client hands over its list: { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } per ship.
+-- lean = how much her deck rises per stud towards +X and +Z; without it she counts as level.
 function SeaRender.useShips(client: any)
 	ships = client
 end
@@ -3658,16 +3662,18 @@ local function emptyHulls(now: number)
 		local dx, dz = ship.x - surface.cx, ship.z - surface.cz
 		if dx * dx + dz * dz < 160000 then
 			local top = Sea.height(ship.x, ship.z, now) + ship.beam * LOOK.DeckShare
+			local leanX, leanZ = ship.leanX or 0, ship.leanZ or 0
 			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
 			local long, wide = ship.length * 0.46, ship.beam * 0.5
 			for i = 1, last do
 				local v = shown[i]
-				if v.Y > top then
-					local px, pz = v.X - ship.x, v.Z - ship.z
+				local px, pz = v.X - ship.x, v.Z - ship.z
+				local deck = top + px * leanX + pz * leanZ
+				if v.Y > deck then
 					local along = (px * ax + pz * az) / long
 					local side = (px * az - pz * ax) / wide
 					if along * along * along * along + side * side < 1 then
-						shown[i] = Vector3.new(v.X, top, v.Z)
+						shown[i] = Vector3.new(v.X, deck, v.Z)
 					end
 				end
 			end

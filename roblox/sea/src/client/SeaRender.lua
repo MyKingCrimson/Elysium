@@ -349,7 +349,8 @@ local function hidden(): boolean
 	return workspace.CurrentCamera.CFrame.Z > LOOK.HideZ or (player and player:GetAttribute("InCave") == true)
 end
 
--- The sailing thread's client hands over its list: { x, z, yaw, speed, length, beam, slam } per ship.
+-- The sailing thread's client hands over its list: { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } per ship.
+-- lean = how much her deck rises per stud towards +X and +Z; without it she counts as level.
 function SeaRender.useShips(client: any)
 	ships = client
 end
@@ -365,16 +366,18 @@ local function emptyHulls(now: number)
 		local dx, dz = ship.x - surface.cx, ship.z - surface.cz
 		if dx * dx + dz * dz < 160000 then
 			local top = Sea.height(ship.x, ship.z, now) + ship.beam * LOOK.DeckShare
+			local leanX, leanZ = ship.leanX or 0, ship.leanZ or 0
 			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
 			local long, wide = ship.length * 0.46, ship.beam * 0.5
 			for i = 1, last do
 				local v = shown[i]
-				if v.Y > top then
-					local px, pz = v.X - ship.x, v.Z - ship.z
+				local px, pz = v.X - ship.x, v.Z - ship.z
+				local deck = top + px * leanX + pz * leanZ
+				if v.Y > deck then
 					local along = (px * ax + pz * az) / long
 					local side = (px * az - pz * ax) / wide
 					if along * along * along * along + side * side < 1 then
-						shown[i] = Vector3.new(v.X, top, v.Z)
+						shown[i] = Vector3.new(v.X, deck, v.Z)
 					end
 				end
 			end
