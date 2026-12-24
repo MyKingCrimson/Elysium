@@ -36,6 +36,7 @@ function SeaGlint.new(folder: Instance, level: number)
 		e.Squash = NumberSequence.new(GLINT.Flat) -- wide and low, as a ripple shows its lit side
 		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, GLINT.Clear), NumberSequenceKeypoint.new(1, 1) })
 		e.Lifetime = NumberRange.new(GLINT.Life[1], GLINT.Life[2])
+		e.EmissionDirection, e.SpreadAngle = Enum.NormalId.Top, Vector2.zero
 		e.Speed = NumberRange.new(0)
 		e.Parent = at
 		pool[i] = { at = at, emitter = e, near = near, far = far, red = -1 }
@@ -70,6 +71,8 @@ function SeaGlint.step(self: any, dt: number, surface: any, eye: Vector3, now: n
 				one.emitter.Color = ColorSequence.new(Color3.new(sun[1], sun[2], sun[3]):Lerp(Color3.new(1, 1, 1), GLINT.Pale))
 			end
 			one.at.WorldPosition = Vector3.new(x, y + 0.4, z)
+			-- it rides the wave for as long as it lives, instead of hanging in the air
+			one.emitter.Speed = NumberRange.new((Sea.height(x, z, now + GLINT.Life[2]) - y) / GLINT.Life[2])
 			one.emitter:Emit(1)
 		end
 	end

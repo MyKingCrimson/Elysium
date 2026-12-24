@@ -210,7 +210,7 @@ Config.Light = {
 	Sky = 0.85, SkyMost = 0.24, Rough = 0.035, Through = 0.8, ThroughSun = 1,
 	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid,
 	-- Soft = how soft their edges are (they are strokes of paint, not sparkle), Hollow = what is left of it where a wave turns away from the sun, Edge = its weaker parts are this much warmer, in full when the sun's colour lacks Red of its blue
-	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 5.5, Along = 2, Soft = 0.13, Drift = 0.35, Most = 0.8, Low = 0.6, Hollow = 0.3, Edge = { 1, 0.74, 0.5 }, Red = 0.42, Fade = { 1500, 2040 } },
+	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 5.5, Along = 2, Soft = 0.13, Drift = 0.35, Most = 0.95, Low = 0.7, Hollow = 0.3, Edge = { 1, 0.74, 0.5 }, Red = 0.42, Fade = { 1500, 2040 } },
 	-- three clear steps of colour, as if laid down with a broad brush: deep, middle, crest. Middle and Crest = height above the still water where they begin,
 	-- Soft = studs over which one turns into the next, Wander = how far the border strays, Glow = light in the crest, Ink = the dark line under it
 	Steps = { Middle = -3, Crest = 14, Soft = 6, Wander = 7, Glow = 0.55, Ink = 0.3 },
@@ -247,7 +247,7 @@ Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100
 Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, From = 0.18, Cruise = 0.45, Up = { 10, 34 }, Size = { 2.5, 9 }, Life = { 0.7, 1.5 }, Every = 0.1 }
 -- Glints on the path of light: how many places by quality level, from and to which distance, Size = studs per stud of distance, Flat = squashed low,
 -- High = share left when the sun stands high, Pale = towards white, Road = from which strength of the sun's path on.
-Config.Glint = { Count = { 8, 14, 22, 32 }, From = 28, To = 1500, Every = 0.55, Life = { 0.9, 1.6 }, Size = 0.034, Flat = -0.85, Aside = 1, Clear = 0.45, Brightness = 1,
+Config.Glint = { Count = { 8, 14, 22, 32 }, From = 28, To = 1500, Every = 0.55, Life = { 0.6, 1 }, Size = 0.034, Flat = -0.85, Aside = 1, Clear = 0.45, Brightness = 1,
 	High = 0.35, Pale = 0.1, Road = 0.4, Texture = "rbxasset://textures/particles/smoke_main.dds" }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
@@ -3374,6 +3374,7 @@ function SeaGlint.new(folder: Instance, level: number)
 		e.Squash = NumberSequence.new(GLINT.Flat) -- wide and low, as a ripple shows its lit side
 		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, GLINT.Clear), NumberSequenceKeypoint.new(1, 1) })
 		e.Lifetime = NumberRange.new(GLINT.Life[1], GLINT.Life[2])
+		e.EmissionDirection, e.SpreadAngle = Enum.NormalId.Top, Vector2.zero
 		e.Speed = NumberRange.new(0)
 		e.Parent = at
 		pool[i] = { at = at, emitter = e, near = near, far = far, red = -1 }
@@ -3408,6 +3409,8 @@ function SeaGlint.step(self: any, dt: number, surface: any, eye: Vector3, now: n
 				one.emitter.Color = ColorSequence.new(Color3.new(sun[1], sun[2], sun[3]):Lerp(Color3.new(1, 1, 1), GLINT.Pale))
 			end
 			one.at.WorldPosition = Vector3.new(x, y + 0.4, z)
+			-- it rides the wave for as long as it lives, instead of hanging in the air
+			one.emitter.Speed = NumberRange.new((Sea.height(x, z, now + GLINT.Life[2]) - y) / GLINT.Life[2])
 			one.emitter:Emit(1)
 		end
 	end
