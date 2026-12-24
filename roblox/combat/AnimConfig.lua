@@ -130,6 +130,7 @@ C.Feel = {
 	FxRange = 150, -- studs from the camera beyond which no combat effect is spawned (proposed)
 	AnimRange = 260, -- studs beyond which other characters are not posed at all (proposed)
 	HitStop = { light = 3, heavy = 6, finisher = 6, sprint = 4, air = 5, skill = 6, block = 2, parry = 8 }, -- frames (proposed)
+	HitStopIn = 0.3, HitStopAhead = 1.5, -- frames past the touch in which a hit-stop shows the weapon; the most a clip skips ahead for that
 	CameraKick = { light = 0, heavy = 0.45, finisher = 0.4, sprint = 0, air = 0.35, skill = 0.5 }, -- studs; one small kick on a heavy hit, nothing else moves the camera
 	CameraKickTime = 0.16,
 	ParrySlow = { scale = 0.35, time = 0.22 }, -- the parried attacker plays at this speed for this long (proposed)

@@ -436,11 +436,17 @@ local function setRate(p, rate, t)
 	p.t0 = t - frame / (FPS * rate)
 end
 
--- hit-stop: the clip freezes for a few frames on contact
-local function freeze(p, frames, t)
+-- hit-stop: the clip freezes for a few frames on contact. `touched` = the frame of the clip in which the server saw the
+-- weapon arrive: a fast blade that is still short of it here is shown in the target, and stands until its own time gets there.
+local function freeze(p, frames, t, touched)
 	if not p or p.holdAt then return end
-	p.freezeFrame = frameOf(p, t)
-	p.freezeUntil = t + frames / FPS
+	local feel, frame, ahead = ACFG.Feel, frameOf(p, t), 0
+	if touched and p.kind == "attack" then
+		ahead = math.min(touched + feel.HitStopIn, p.clip.marks.HitEnd) - frame
+		if ahead < 0 or ahead > feel.HitStopAhead then ahead = 0 end -- already past it, or a blow of an earlier clip
+	end
+	p.freezeFrame = frame + ahead
+	p.freezeUntil = t + (frames + ahead / p.rate) / FPS
 	p.t0 += frames / FPS
 end
 
@@ -1047,7 +1053,7 @@ handlers.Parry = function(a, b, slowScale, slowTime)
 	end
 end
 
-handlers.Blocked = function(a, b, heavy, stop)
+handlers.Blocked = function(a, b, heavy, stop, touched)
 	local pos, dir = midpoint(a, b)
 	if pos then
 		local off = a:FindFirstChild("OffHandWeapon")
@@ -1056,7 +1062,7 @@ handlers.Blocked = function(a, b, heavy, stop)
 		playSound(wood and ACFG.Sounds.HitWood or ACFG.Sounds.HitMetal, a:FindFirstChild("HumanoidRootPart"), heavy and 0.85 or 1)
 	end
 	local rb = b and rigs[b]
-	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock()) end
+	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock(), touched) end
 end
 
 handlers.Hit = function(a, b, _, _, finisher, info)
@@ -1071,7 +1077,7 @@ handlers.Hit = function(a, b, _, _, finisher, info)
 	end
 	local t = clock()
 	local rb = b and rigs[b]
-	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t) end
+	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t, info.frame) end
 	-- one small kick on a heavy hit, given or taken; the camera never shakes
 	if a == player.Character or b == player.Character then
 		cameraKick(ACFG.Feel.CameraKick[info.kind or "light"] or 0, ACFG.Feel.CameraKickTime)

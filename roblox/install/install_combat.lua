@@ -184,6 +184,7 @@ C.Feel = {
 	FxRange = 150, -- studs from the camera beyond which no combat effect is spawned (proposed)
 	AnimRange = 260, -- studs beyond which other characters are not posed at all (proposed)
 	HitStop = { light = 3, heavy = 6, finisher = 6, sprint = 4, air = 5, skill = 6, block = 2, parry = 8 }, -- frames (proposed)
+	HitStopIn = 0.3, HitStopAhead = 1.5, -- frames past the touch in which a hit-stop shows the weapon; the most a clip skips ahead for that
 	CameraKick = { light = 0, heavy = 0.45, finisher = 0.4, sprint = 0, air = 0.35, skill = 0.5 }, -- studs; one small kick on a heavy hit, nothing else moves the camera
 	CameraKickTime = 0.16,
 	ParrySlow = { scale = 0.35, time = 0.22 }, -- the parried attacker plays at this speed for this long (proposed)
@@ -12616,7 +12617,7 @@ local function resolveHit(attacker, target, a, th)
 		local heavy = HEAVY_KIND[kind] == true
 		applyDamage(target, atk.Damage * a.dmgMul * B.Chip, attacker, atk)
 		if not target.unhurt then LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) end -- [ElysiumFight]
-		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block)
+		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block, a.hits[target])
 		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "blocked") end
 		hitStop(a, ACFG.Feel.HitStop.block, attacker)
 		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
@@ -12681,7 +12682,7 @@ local function resolveHit(attacker, target, a, th)
 	local stop = ACFG.Feel.HitStop[kind] or ACFG.Feel.HitStop.light
 	hitStop(a, stop, attacker)
 	send("Hit", target.char, attacker.char, region, lk, atk.Finisher == true,
-		{ kind = kind, reaction = reaction, stop = stop, charge = a.charge or 0 })
+		{ kind = kind, reaction = reaction, stop = stop, charge = a.charge or 0, frame = a.hits[target] })
 	if a.creature then struck:Fire(attacker.char, target.char, a.creature, "hit") end
 end
 
@@ -14069,11 +14070,17 @@ local function setRate(p, rate, t)
 	p.t0 = t - frame / (FPS * rate)
 end
 
--- hit-stop: the clip freezes for a few frames on contact
-local function freeze(p, frames, t)
+-- hit-stop: the clip freezes for a few frames on contact. `touched` = the frame of the clip in which the server saw the
+-- weapon arrive: a fast blade that is still short of it here is shown in the target, and stands until its own time gets there.
+local function freeze(p, frames, t, touched)
 	if not p or p.holdAt then return end
-	p.freezeFrame = frameOf(p, t)
-	p.freezeUntil = t + frames / FPS
+	local feel, frame, ahead = ACFG.Feel, frameOf(p, t), 0
+	if touched and p.kind == "attack" then
+		ahead = math.min(touched + feel.HitStopIn, p.clip.marks.HitEnd) - frame
+		if ahead < 0 or ahead > feel.HitStopAhead then ahead = 0 end -- already past it, or a blow of an earlier clip
+	end
+	p.freezeFrame = frame + ahead
+	p.freezeUntil = t + (frames + ahead / p.rate) / FPS
 	p.t0 += frames / FPS
 end
 
@@ -14680,7 +14687,7 @@ handlers.Parry = function(a, b, slowScale, slowTime)
 	end
 end
 
-handlers.Blocked = function(a, b, heavy, stop)
+handlers.Blocked = function(a, b, heavy, stop, touched)
 	local pos, dir = midpoint(a, b)
 	if pos then
 		local off = a:FindFirstChild("OffHandWeapon")
@@ -14689,7 +14696,7 @@ handlers.Blocked = function(a, b, heavy, stop)
 		playSound(wood and ACFG.Sounds.HitWood or ACFG.Sounds.HitMetal, a:FindFirstChild("HumanoidRootPart"), heavy and 0.85 or 1)
 	end
 	local rb = b and rigs[b]
-	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock()) end
+	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock(), touched) end
 end
 
 handlers.Hit = function(a, b, _, _, finisher, info)
@@ -14704,7 +14711,7 @@ handlers.Hit = function(a, b, _, _, finisher, info)
 	end
 	local t = clock()
 	local rb = b and rigs[b]
-	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t) end
+	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t, info.frame) end
 	-- one small kick on a heavy hit, given or taken; the camera never shakes
 	if a == player.Character or b == player.Character then
 		cameraKick(ACFG.Feel.CameraKick[info.kind or "light"] or 0, ACFG.Feel.CameraKickTime)

@@ -706,7 +706,7 @@ local function resolveHit(attacker, target, a, th)
 		local heavy = HEAVY_KIND[kind] == true
 		applyDamage(target, atk.Damage * a.dmgMul * B.Chip, attacker, atk)
 		if not target.unhurt then LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) end -- [ElysiumFight]
-		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block)
+		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block, a.hits[target])
 		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "blocked") end
 		hitStop(a, ACFG.Feel.HitStop.block, attacker)
 		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
@@ -771,7 +771,7 @@ local function resolveHit(attacker, target, a, th)
 	local stop = ACFG.Feel.HitStop[kind] or ACFG.Feel.HitStop.light
 	hitStop(a, stop, attacker)
 	send("Hit", target.char, attacker.char, region, lk, atk.Finisher == true,
-		{ kind = kind, reaction = reaction, stop = stop, charge = a.charge or 0 })
+		{ kind = kind, reaction = reaction, stop = stop, charge = a.charge or 0, frame = a.hits[target] })
 	if a.creature then struck:Fire(attacker.char, target.char, a.creature, "hit") end
 end
 
