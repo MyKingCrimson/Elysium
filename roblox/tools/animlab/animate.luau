@@ -131,10 +131,11 @@ local function animate(name, wdef, set, move, take, final)
 			local g, w, h, fo = comp(guard, key, c), comp(pW, key, c), comp(pH, key, c), comp(pF, key, c)
 			-- a master's body and free arm coil further and are thrown further than the weapon needs
 			if ma and (key == "R" or key == "W" or role[key] == "F") then
+				local coil = move.plant and 0.3 or 1 -- on one leg there is little to coil against
 				local far = role[key] == "F" and 46 or key == "W" and 24 or 14
-				w += clampn((w - g) * ma.push * take.push, -far, far)
-				fo += clampn(((fo - g) * 0.6 + (fo - h)) * ma.push * take.push, -far, far)
-				if key == "W" and c == 1 then w += ma.arch * take.push fo -= ma.arch * 0.6 * take.push end
+				w += clampn((w - g) * ma.push * take.push * coil, -far, far)
+				fo += clampn(((fo - g) * 0.6 + (fo - h)) * ma.push * take.push * coil, -far, far)
+				if key == "W" and c == 1 then w += ma.arch * take.push * coil fo -= ma.arch * 0.6 * take.push * coil end
 			end
 			local pts = { { 0, g } }
 			for _, p in ipairs(keyed) do table.insert(pts, { p.f, comp(p.pose, key, c) }) end
@@ -255,6 +256,9 @@ local function animate(name, wdef, set, move, take, final)
 		local dW, dH = oldLift(pW), oldLift(pH)
 		local sinkHit = clampn(math.max(dH, g0 + 0.12 + 0.05 * math.min(top, 5) + 0.12 * heavy), 0, 0.95)
 		if ma then sinkHit = clampn(sinkHit + ma.deep, 0, 1.12) end
+		-- a kick stands tall on the other leg, and comes down onto its foot again: move.plant = { at, ahead }
+		local down = kick and move.plant and { from = su + ac + re * (move.plant.at - 0.22), at = su + ac + re * move.plant.at, ahead = move.plant.ahead or 0 }
+		if down then sinkHit = math.min(sinkHit, g0 + 0.1) end
 		local sinkWind = clampn(math.max(dW * 0.8, g0 + 0.07 + 0.14 * heavy), 0, 0.8)
 		local dropAt = curve({ { 0, g0 }, { windAt, sinkWind }, { su - 1.5, sinkWind + 0.03 }, { hitAt + 0.5, sinkHit }, { su + ac + 4, sinkHit * 0.94 },
 			{ su + ac + re * 0.3, sinkHit * 0.86 }, { su + ac + re * 0.82, math.max(0, g0 - 0.04) }, { len, g0 } })
@@ -276,6 +280,9 @@ local function animate(name, wdef, set, move, take, final)
 			dropAt = curve(pts)
 		end
 		for i = 0, N do drop[i] = dropAt(i * step) end
+		-- the standing leg pushes off: the body leaves the ground for a moment (move.hop, studs)
+		local hopAt = curve({ { su - 2, 0 }, { hitAt, move.hop or 0 }, { su + ac + 1, (move.hop or 0) * 0.7 }, { su + ac + 4, 0 } })
+		for i = 0, N do drop[i] -= hopAt(i * step) end
 		for s, p in pairs(plan) do
 			local isFront = s == front
 			local steps
@@ -289,6 +296,13 @@ local function animate(name, wdef, set, move, take, final)
 			else
 				-- the back foot stays, is pulled when the body has gone too far, and is drawn up after
 				steps = { { su + ac + re * 0.2, su + ac + re * 0.56, home, clampn(0.1 + (home - p.g).Magnitude * 0.12, 0, 0.42) } }
+			end
+			if down and s == kick then
+				steps = { { 0, 1, home - V3(0, 0, down.ahead), 0 } }
+				if down.ahead > 0 then table.insert(steps, { su + ac + re * 0.72, su + ac + re * 0.94, home, 0.16 }) end
+			elseif down then -- it stands until the other foot is down
+				steps = { { down.at + 0.5, down.at + re * 0.3, home, 0.18 } }
+				if move.hop then table.insert(steps, 1, { su - 2, su + ac + 4, V3(p.g.X, 0, 0.55 - moved(su + ac + 4)), 0 }) end
 			end
 			if tech then -- { foot, from, to, x, z, lift }: x and z from the middle of the body at the end of the step
 				steps = {}
@@ -311,6 +325,7 @@ local function animate(name, wdef, set, move, take, final)
 						up = math.max(up, st[4] * math.sin(math.pi * math.min(1, u ^ 0.8)))
 					end
 				end
+				if down and s ~= kick then up = math.max(up, hopAt(f) * 1.7) end
 				local pose = F[i]
 				local rel = V3(pos.X, 0, pos.Z + moved(f)) -- the body has gone forward: the foot falls behind (+Z)
 				if spun then
@@ -339,14 +354,21 @@ local function animate(name, wdef, set, move, take, final)
 				end
 				if up > 0 and toe == 0 then toe = up * 38 * (isFront and (f < hitAt and 0.4 or 1) or 1) end
 				local target = V3(hip.X + flat.X, GROUND + up, hip.Z + flat.Z)
+				local stood = 0 -- the kicking leg: 0 as its poses say, 1 standing on its spot
 				if kick == s then
 					for _, j in ipairs({ "H", "K", "A" }) do local tr = legTr[s .. j] pose[s .. j] = { tr[1](f), tr[2](f), tr[3](f) } end
-				else
+					stood = down and smooth((f - down.from) / (down.at - down.from)) or 0
+				end
+				if kick ~= s or stood > 0 then
 					local l = pel:PointToObjectSpace(target)
 					local side = s == "R" and 1 or -1
 					if l.X * side < 0.44 then l = V3(0.44 * side, l.Y, l.Z) end -- the legs do not go through each other
 					local hx, hz, k, ax, az = KIN.legIK(s == "R" and 1 or -1, l.X, l.Y, l.Z, pel, toe)
-					pose[s .. "H"], pose[s .. "K"], pose[s .. "A"] = { hx, 0, hz }, { k, 0, 0 }, { ax, 0, az }
+					local stand = { H = { hx, 0, hz }, K = { k, 0, 0 }, A = { ax, 0, az } }
+					for j, v in pairs(stand) do
+						local q = stood > 0 and pose[s .. j]
+						pose[s .. j] = q and { q[1] + (v[1] - q[1]) * stood, q[2] + (v[2] - q[2]) * stood, q[3] + (v[3] - q[3]) * stood } or v
+					end
 				end
 			end
 		end
