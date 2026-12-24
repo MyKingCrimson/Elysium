@@ -7,7 +7,7 @@ for i,(n,a,b) in enumerate(O):
     im=Image.new('RGBA',(1280,720),(0,0,0,0)); d=ImageDraw.Draw(im)
     g=Image.new('L',(1,720)); [g.putpixel((0,y),int(max(0,(y-560)/160)**1.4*120)) for y in range(720)]; im.putalpha(g.resize((1280,720))); d=ImageDraw.Draw(im)
     d.text((56,606),a,font=f1,fill=(238,233,223,255)); d.text((58,654),b,font=f2,fill=(208,202,192,255)); im.save(f'cap{i}.png')
-    L=len(glob.glob(f'film/{n}_*.jpg'))/24; inp+=['-framerate','24','-i',f'film/{n}_%05d.jpg','-loop','1','-framerate','24','-t',str(L),'-i',f'cap{i}.png']
+    L=len(glob.glob(f'film4/{n}_*.jpg'))/24; inp+=['-framerate','24','-i',f'film4/{n}_%05d.jpg','-loop','1','-framerate','24','-t',str(L),'-i',f'cap{i}.png']
     fc.append(f'[{2*i+1}]format=rgba,fade=in:st=0.5:d=0.5:alpha=1,fade=out:st={L-.9}:d=0.4:alpha=1[c{i}];[{2*i}]format=rgba[b{i}];[b{i}][c{i}]overlay=shortest=1,format=yuv420p,fps=24,settb=1/24[v{i}]')
     if prev is None: prev='v0'; off=L-X
     else: fc.append(f'[{prev}][v{i}]xfade=fade:duration={X}:offset={off:.4f}[x{i}]'); prev=f'x{i}'; off+=L-X

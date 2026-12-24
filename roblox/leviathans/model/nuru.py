@@ -7,9 +7,17 @@ n=230; S=40; th=np.linspace(0,2.62*2*np.pi,n); g=.182; R=np.exp(g*(th-th[-1])); 
 Rc=138*R; r=84*R; ang=A0-(th[-1]-th); cen=np.stack([0*th,cy-Rc*np.cos(ang),cz+Rc*np.sin(ang)],-1)
 def ringp(i): o=unit(cen[i]-V(0,cy,cz)); side=V(1,0,0); return o,side
 kn=1+.055*np.abs(np.sin(th*7.5))+.018*np.sin(th*41); Q=np.array([[cen[i]+(ringp(i)[0]*math.cos(q)*1.02*(1+.10*max(math.cos(q),0)**6)+V(1,0,0)*math.sin(q)*.98)*r[i]*(kn[i]) for q in ph] for i in range(n)]); UV=np.stack(np.meshgrid(th,ph/(2*np.pi),indexing='ij'),-1)
+gw=Q-np.array([cen[i] for i in range(n)])[:,None]; w_=noise(Q,.022,3,2)*.5; tq=UV[...,0]; back_=np.minimum(UV[...,1],1-UV[...,1])*2
+step=lambda t,k,w=0.: ((t*k+w)%1)                                                                                                # one season's growth: rises slowly, ends in a worn step
+crust=sm(.20,.40,noise(Q,.03,4,33)+.12*sm(.7,.1,back_)); lump=1-cells(Q+noise(Q,.2,2,51)[...,None]*4,.30)[...,0]*1.5
+Q=Q+gw*(.055*step(tq,5.,w_*1.2)+.016*step(tq,17.,w_*4))[...,None]*(1-.6*crust)[...,None]+gw/np.maximum(np.linalg.norm(gw,axis=-1,keepdims=True),1)*(crust*(2.2+3.4*np.clip(lump,0,1)))[...,None]
 def shell(p,x,n_):
-    t,v=x[:,0],np.minimum(x[:,1]%1,1-x[:,1]%1)*2; w=noise(p,.022,3,2)*.55; st=np.sin(t*7.5*2/2+w*4+v*2.6); m=sm(-.25,.25,st+noise(p,.09,2,7)*.5)*(1-sm(.55,.9,v)); c=lerp(CREAM*lerp(.62,1.,sm(-.5,.5,noise(p,.05,2,3)))[:,None],WINE*.95,m[:,None]); gr=np.abs(((t*30+w)%1)-.5)*2; c=c*(1-.28*sm(.7,1,gr))[:,None]
-    al=sm(.0,.45,noise(p,.045,3,5)+n_[:,1]*.45-.12); c=lerp(c,hx('#39422c')*.9,(al*.85)[:,None]); ba=cells(p,.16)[:,0]; k=(noise(p,.03,2,12)>.10)&(ba<.26); c=lerp(c,K.bone*.95,(k*.75)[:,None]); c=lerp(c,INK,(sm(.25,.6,noise(p,.02,2,21))*.45)[:,None]); return c,0.
+    t,v=x[:,0],np.minimum(x[:,1]%1,1-x[:,1]%1)*2; w=noise(p,.022,3,2)*.5; g1=step(t,5.,w*1.2); g2=step(t,17.,w*4); g3=step(t,61.,w*14); age=noise(p,.05,2,3)
+    c=lerp(hx('#6f6656'),hx('#9a9079'),sm(-.5,.5,age)[:,None]); c=lerp(c,WINE*1.35,(sm(.35,.95,g1)*.55*(.6+.4*sm(-.3,.3,noise(p*V(1,1,1),.09,2,17)))*(1-sm(.6,.95,v)))[:,None])
+    c=c*(1-.55*sm(.88,.98,g1)-.30*sm(.80,.97,g2)-.16*sm(.6,.95,g3))[:,None]; c=lerp(c,CREAM*1.15,(sm(.14,.02,g1)*.45)[:,None])
+    al=sm(.05,.5,noise(p,.045,3,5)+n_[:,1]*.45-.14); c=lerp(c,hx('#39422c')*.9,(al*.72)[:,None])
+    k=sm(.20,.40,noise(p,.03,4,33)+.12*sm(.7,.1,v)); ce=cells(p+noise(p,.2,2,51)[:,None]*4,.30); lime=lerp(hx('#a7a290'),hx('#d2ccb8'),sm(.5,.1,ce[:,0])[:,None])*(1-.6*sm(.16,.04,ce[:,1]-ce[:,0]))[:,None]*(.75+.5*noise(p,.07,3,9))[:,None]; c=lerp(c,lime*.78,(k*.72)[:,None])
+    return lerp(c,INK,(sm(.3,.65,noise(p,.02,2,21))*.35)[:,None]),0.
 B.grid(Q,UV,shell,close=True,flip=True,hard=.55,joint=0)
 li=Q[-1]; ln=np.array([li,li+(li-cen[-1])*.07+V(0,2,9),(cen[-1]+(li-cen[-1])*.80)+V(0,1,2),(cen[-1]+(li-cen[-1])*.55)+V(0,-8,-40)]); B.grid(ln,np.stack(np.meshgrid(np.arange(4)/3.,ph/(2*np.pi),indexing='ij'),-1),lambda p,x,n_:(lerp(CREAM*.9,INK,sm(.3,.9,x[:,0])[:,None]),0.),close=True,flip=True,joint=1)
 # spires along the coil: what sank and stuck. Broken masts, a chapel, chains of lamps nobody lit

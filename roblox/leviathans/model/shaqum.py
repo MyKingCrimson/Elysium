@@ -11,13 +11,24 @@ for s in (-1,1): C.chain([[s*50,10,120,14],[s*46,14,40,13],[s*36,12,-60,9]],14,n
 for i in range(7): C.cone((0,52-i*2.6,60-i*30),(0,58-i*3.6,44-i*30),7,3,8,sq=(.6,1,1))                                                       # knuckled spine
 C.bake(); rib=lambda p: np.sin((np.abs(np.arctan2(p[:,0],-p[:,1])))*22)*1.6*sm(-.1,.25,-p[:,1]/60)*sm(-120,-60,p[:,2])*sm(165,130,p[:,2])
 def dish(p): r=np.hypot(p[:,0],p[:,1]+4); a=np.arctan2(p[:,0],p[:,1]+4); return sm(170,185,p[:,2])*sm(66,56,r)*(1.8*np.sin(a*20)*sm(10,26,r)+1.3*np.sin(r*.55))
-C.push(lambda p:3.0*noise(p,.03,3,2)+2.2*(cells(p*V(1,1,.45),.05)[:,1]-cells(p*V(1,1,.45),.05)[:,0]-.3)*sm(165,120,p[:,2])+rib(p)*1.5+dish(p)*.9)
+SC=[]                                                                                                                              # old wounds healed white: from keels, ice and harpoons
+for a0,z0,a1,z1,w in ((1.9,120,1.2,-20,4.2),(1.55,60,1.75,-110,3.4),(2.3,40,1.5,-60,3.0),(1.1,-40,1.7,-170,3.2),(-1.9,110,-1.3,-30,4.),(-1.5,20,-1.9,-140,3.4),(1.35,140,1.9,70,3.),(1.45,133,2.0,60,2.6),(1.55,126,2.1,50,2.4),(.3,60,.8,-120,3.)):
+    u=np.linspace(0,1,26); a_=a0+(a1-a0)*u+.05*np.sin(u*9+z0); z_=z0+(z1-z0)*u; SC.append((np.stack([np.sin(a_)*rad(z_),np.cos(a_)*rad(z_)*.94,z_],-1),w))
+def scar(p):
+    f=p.reshape(-1,3); o=np.zeros(len(f)); e=np.zeros(len(f))
+    for S_,w in SC:
+        m=(f[:,2]>S_[:,2].min()-14)&(f[:,2]<S_[:,2].max()+14); q=np.where(m)[0]
+        if len(q)==0: continue
+        d=np.min(np.stack([np.linalg.norm(f[q]-s_,axis=1) for s_ in curve(S_,60)]),0)+noise(f[q],.12,2,3)*1.6; o[q]=np.maximum(o[q],np.exp(-(d/w)**2)); e[q]=np.maximum(e[q],np.exp(-((d-w*1.9)/(w*.7))**2))
+    return o.reshape(p.shape[:-1]),e.reshape(p.shape[:-1])
+def folds(p): w=noise(p,.03,2,41)*5; z=p[:,2]+w+p[:,1]*.25; q=(z/19.)%1; return (np.abs(q-.5)*2)**3*sm(-300,-230,p[:,2])*sm(150,110,p[:,2])*(.35+.65*sm(-.3,.3,noise(p,.018,2,43)))   # thick folds of skin across the body
+C.push(lambda p:-5.0*folds(p)-3.4*scar(p)[0]+2.0*scar(p)[1]+3.0*noise(p,.03,3,2)+2.2*(cells(p*V(1,1,.45),.05)[:,1]-cells(p*V(1,1,.45),.05)[:,0]-.3)*sm(165,120,p[:,2])+rib(p)*1.5+dish(p)*.9)
 def hide(p,n,sh):
     r=np.hypot(p[:,0],p[:,1]+4); a=np.arctan2(p[:,0],p[:,1]+4); v=np.clip(.5-p[:,1]/120,0,1); c=K.skin(p,sh*0,v,2.4); tr=sm(.2,.7,noise(p,.018,3,4)); c=lerp(c,DEEP*1.2,(tr*.45)[:,None])
     for i,(sd,w) in enumerate(((11,.030),(12,.022),(13,.03))): L=np.exp(-(noise(p*V(1,1,.35)+i*31,.022,2,sd)/w)**2); c=lerp(c,FROST*.8 if i!=1 else DEEP,(L*.15)[:,None])          # long old scars
     t=np.exp(-((np.abs(((p[:,2]/7.)%1)-.5)*2)/.22)**2)*(np.abs(p[:,1]-20)<9)*(np.abs(p[:,2]-40)<62)*(p[:,0]>0); c=lerp(c,DEEP*.6,(t*.7)[:,None])                                 # tally strokes, one per ship
     D=sm(172,184,p[:,2])*sm(68,60,r); ray=np.abs(((a*20/(2*np.pi))%1)-.5)*2; f=lerp(K.bone*1.05,hx('#8fa5a8'),sm(.35,.95,ray)[:,None]); f=lerp(f,DEEP*.9,(sm(26,8,r)*.9)[:,None]); f=lerp(f,hx('#7d6f66'),(np.exp(-((r-34)/5)**2)*.35)[:,None]); c=lerp(c,f,D[:,None]); g=D*np.exp(-((r-15)/7)**2)*.55+D*sm(.8,1,1-ray)*sm(12,30,r)*.16
-    bl=np.exp(-((a-np.round(a/.7)*.7)/.12)**2)*0; c=lerp(c,DEEP*.5,(np.clip(sm(20,9,r)*D,0,1))[:,None]); return c*(1-.5*sh)[:,None],g
+    bl=np.exp(-((a-np.round(a/.7)*.7)/.12)**2)*0; c=lerp(c,DEEP*.5,(np.clip(sm(20,9,r)*D,0,1))[:,None]); s0,s1=scar(p); c=c*(1-.62*folds(p)*(1-D))[:,None]; c=lerp(c,hx('#d9cfc6')*.8,(s0*.8*(1-D))[:,None]); c=lerp(c,DEEP*.55,(s1*.45*(1-D))[:,None]); rm=sm(.05,.35,noise(p,.026,3,61)+.35*n[:,2])*(1-D)*sm(-290,-200,p[:,2]); c=lerp(c,FROST*(.62+.2*noise(p,.4,2,7))[:,None],(rm*.55)[:,None]); return c*(1-.5*sh)[:,None],g
 B.clay(C,13000,hide,bones=['spine'],hard=.5,cell=2.0)
 # rows of plates down both flanks and a second row under them, faint light at the foot
 for s in (-1,1):
@@ -29,6 +40,10 @@ for k in range(14):
 def ice(p,x,n): c=lerp(ICEC*.34,FROST*.66,sm(-.4,.7,noise(p,.09,3,3)+n[:,2]*.3)[:,None]); return lerp(c,hx('#7fb0c2')*.8,(sm(.2,.6,noise(p,.05,2,9))*.6)[:,None]),0.
 for i in range(120):
     a=rng.uniform(-2.0,2.0)*rng.uniform(.3,1); z=rng.uniform(60,176); d=V(math.sin(a),math.cos(a),0); b=C.hit((0,0,z),d,130); q=rng.uniform(9,26)*(1-abs(a)*.22); slab(B,b+d*q*.02,(q*1.25,q*.26,q*rng.uniform(.9,1.7)),ice,rot((0,0,1),-a)@rot((0,1,0),rng.uniform(0,3)),taper=.62,jit=.42,rng=rng,bones=['spine'],cell=2)
+for i in range(60):                                                                                                                # flat sheets of ice frozen into the hide further down, half sunk, in fields
+    z=rng.uniform(-240,70); a=rng.uniform(-2.6,2.6); d=V(math.sin(a),math.cos(a),0)
+    if noise((d*60+V(0,0,z))[None],.016,2,77)[0]<-.06: continue
+    b=C.hit((0,0,z),d,130); q=rng.uniform(8,24)*np.interp(z,[-240,70],[.45,1]); slab(B,b-d*q*.13,(q*1.2,q*.30,q*rng.uniform(1.,2.)),lambda p,x,n:(ice(p,x,n)[0]*.42+K.skin(p,np.zeros(len(p)),np.full(len(p),.4),2)*.35,0.),rot((0,0,1),-a)@rot((0,1,0),rng.uniform(0,3)),taper=.7,jit=.45,rng=rng,bones=['spine'],cell=2)
 for i in range(70):
     a=rng.uniform(-2.5,2.5); z=rng.uniform(20,160); d=V(math.sin(a),math.cos(a),0); b=C.hit((0,0,z),d,130); L=rng.uniform(12,46); tube(B,[[*(b-d*2),rng.uniform(2.4,4.4)],[*(b+d*3+V(0,0,-L*.5)),1.8],[*(b+d*2+V(0,0,-L)),.1]],lambda u,v,p,n:(lerp(ICEC*.7,FROST,u[:,None]),0.),n=5,sides=5,bones=['spine'],cell=2.)
 # the horn: one spiral tusk from the brow, tip broken on some founder's keel

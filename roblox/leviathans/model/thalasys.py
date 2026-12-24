@@ -13,10 +13,10 @@ Lo=lambda *P:[(x*.64,y*.64+1040,*r) for x,y,*r in P]
 # ---- the painting ----------------------------------------------------------------------------------------------------------------
 im=Image.open(ART).convert('RGB').resize((1078,2000),Image.LANCZOS); A=(np.clip(np.asarray(im,np.float32)/255/.13,0,1)**.55)**2.2
 # front (left, lower) and back (right, upper) edge of the body, from the muzzle down
-E_=[(p[0][:2],p[1][:2]) for p in [Hd((377,500),(377,488)),Hd((388,528),(387,455)),Hd((415,547),(412,428)),Hd((455,549),(442,398)),Hd((495,512),(480,362)),Hd((545,494),(530,312)),Hd((592,472),(590,282)),Hd((640,462),(650,267)),Hd((672,441),(705,240)),Hd((703,447),(775,215)),Hd((722,478),(850,285)),Hd((722,512),(905,385)),Hd((690,542),(940,465)),Hd((650,572),(978,530))]]
+E_=[(p[0][:2],p[1][:2]) for p in [Hd((378,516),(376,476)),Hd((388,528),(387,455)),Hd((415,547),(412,428)),Hd((455,549),(442,398)),Hd((495,512),(480,362)),Hd((545,494),(530,312)),Hd((592,472),(590,282)),Hd((640,462),(650,267)),Hd((672,441),(705,240)),Hd((703,447),(775,215)),Hd((722,478),(850,285)),Hd((722,512),(905,385)),Hd((690,542),(940,465)),Hd((650,572),(978,530))]]
 E_+=[((405,425),(664,400)),((378,480),(652,452)),((368,540),(612,505)),((390,590),(604,552)),((418,640),(618,606)),((437,692),(655,655)),((452,755),(700,718)),((482,832),(738,792)),((502,920),(780,872)),((530,1005),(806,965)),((541,1100),(822,1062)),((540,1200),(828,1170)),((525,1290),(827,1280)),((495,1352),(816,1385)),((432,1400),(797,1480)),((365,1440),(768,1560)),((300,1492),(722,1635)),((262,1545),(668,1705))]
 E_+=[((262,1640),(616,1782)),((232,1760),(640,1860)),((222,1860),(800,1905)),((262,1960),(900,1990)),((300,2060),(900,2090))]; E_=np.array(E_,float); F,Bk=E_[:,0],E_[:,1]
-Wd=np.array([3,17,27,33,38,42,45,45,45,46,48,54,70,86,100,106,104,96,84,74,80,92,104,113,118,122,124,125,126,126,120,104,84,70,66,66,60],float)*1.0      # half thickness towards the viewer
+Wd=np.array([8,12,17,23,29,36,42,45,46,47,49,54,70,88,106,112,106,88,66,52,54,66,84,100,112,120,124,125,126,126,120,104,84,70,66,66,60],float)*1.0      # half thickness towards the viewer
 m0=len(E_); arc=np.r_[0,np.cumsum(np.linalg.norm(np.diff((F+Bk)/2,axis=0),axis=1))]
 NR=300; sN=np.linspace(0,arc[-1],NR); from scipy.interpolate import PchipInterpolator as PI
 fF,fB,fW=PI(arc,F)(sN),PI(arc,Bk)(sN),PI(arc,Wd)(sN)
@@ -44,17 +44,29 @@ S=72; a=np.linspace(0,2*np.pi,S,endpoint=False); C_=(fF+fB)/2; H=(fB-fF)/2; ca,s
 def smooth_path(P,n=120): return curve(np.asarray(P,float),n)[:,:2]
 def near(P,x,y,w): d=np.min(np.hypot(x[...,None]-P[:,0],y[...,None]-P[:,1]),-1); return np.exp(-(d/w)**2)
 band1=smooth_path([(500,860),(540,1000),(562,1120),(562,1230),(535,1320),(460,1390),(370,1450),(320,1490)]); band2=smooth_path([(700,700),(740,800),(765,930),(775,1040),(740,1085),(668,1120),(645,1200),(645,1300),(610,1390),(540,1450),(470,1520),(400,1570)]); flank=smooth_path([(790,1060),(745,1230),(740,1330),(700,1430)]); hollow=smooth_path([(640,760),(680,880),(700,980)]); ch=smooth_path([(480,470),(478,560),(500,680)])
+# the shoulder of the long smooth limb: strands of muscle in the skin itself, wide on the ribs, running together into the limb
+MUS=[smooth_path([(x,y),((x*1.1+hx_2)/2.1+(x-560)*.10,(y+712)/2-6),(hx_2,752+k*2)],40) for k,(x,y,hx_2) in enumerate(((482,640,571),(496,598,573),(522,566,576),(554,550,579),(588,554,583),(620,580,587),(640,626,590)))]
+def strands(x,y):
+    d=np.stack([np.min(np.hypot(x[...,None]-m[:,0],y[...,None]-m[:,1]),-1) for m in MUS]); t=np.clip((np.hypot(x-580,(y-752)*.92))/190.,0,1); w=4.5+9*t; return np.exp(-(d.min(0)/w)**2)*sm(1.,.72,t)*(y<770),t,np.exp(-(d.min(0)/(9.+9*t))**4)
+SW=smooth_path([(413,291),(447,277),(473,257),(503,257),(537,276),(555,303),(557,340),(549,380),(541,420),(531,455),(524,492),(520,530),(524,572)],160)
+BARB=[smooth_path([SW[i],SW[i]+V(-9,9),SW[i]+V(-22,14)],14) for i in range(74,150,9)]
+def sweep(x,y,g=1.): t=np.argmin(np.hypot(x[...,None]-SW[:,0],y[...,None]-SW[:,1]),-1)/159.; w=(3.+4.2*np.sin(np.pi*np.clip(t*1.02,0,1))**.7)*g; return np.exp(-(np.min(np.hypot(x[...,None]-SW[:,0],y[...,None]-SW[:,1]),-1)/w)**4)
 prof=np.sign(sa)*np.abs(sa)**.82; Q2=C_[:,None]-H[:,None]*ca[None,:,None]; X=fW[:,None]*prof[None]; ed=np.abs(sa)[None]**.7
-QX,QY=Q2[...,0],Q2[...,1]; dx=26*near(band1,QX,QY,30)+30*near(band2,QX,QY,30)-36*near(flank,QX,QY,52)-26*near(hollow,QX,QY,46)-18*near(ch,QX,QY,30)+70*mapc(REL,[np.clip(QY,0,1999),np.clip(QX,0,1077)],order=1)
+QX,QY=Q2[...,0],Q2[...,1]; dx=26*near(band1,QX,QY,30)+30*near(band2,QX,QY,30)-36*near(flank,QX,QY,52)-26*near(hollow,QX,QY,46)-18*near(ch,QX,QY,30)+34*np.exp(-(np.hypot((QX-580)/40,(QY-728)/70))**2)+22*strands(QX,QY)[0]+70*mapc(REL,[np.clip(QY,0,1999),np.clip(QX,0,1077)],order=1)
+dx=dx+9*np.where(QY<620,sweep(QX,QY,1.2),0)
 nz=noise(np.stack([QX,QY,X],-1),.03,3,4)*5; low=sm(1560,1700,QY); dx=dx*(1-.8*low); X=X+np.sign(sa)[None]*(dx+nz)*ed; P=W3(Q2); P[...,0]=X*U
 v=np.linspace(0,1,NR); UV=np.stack(np.meshgrid(v,a/(2*np.pi),indexing='ij'),-1)
 SOFT=np.stack([gauss(BODY[...,k],(26,9)) for k in range(3)],-1)
 def paint(p,x,n):
     X_,Y=px(p); u=x[:,0]*(NR-1); an=(x[:,1]%1)*2*np.pi; cx=np.interp(u,np.arange(NR),C_[:,0]); cy=np.interp(u,np.arange(NR),C_[:,1]); c=tex(BODY,X_,Y); g=c@V(.3,.6,.1); c=lerp(c,g[:,None]*V(.88,1.05,.98),sm(.07,.02,g)[:,None])
     e=1-sm(.22,.62,np.abs(np.sin(an))+noise(p,.06,2,5)*.10); s_=tex(SOFT,X_+(cx-X_)*.13,Y+(cy-Y)*.13); L=np.interp(u,np.arange(NR),sN); front=(np.cos(an)>0); sc=(L/31+.35*np.abs(np.sin(an))+noise(p,.02,2,7)*.5)%1; dark=sm(300,420,Y); s_=s_*(1-(.10+.45*sm(.55,.97,sc)*sm(1.,.985,sc))*dark*np.where(front,1,.7))[:,None]*np.where(front,.70,.85)[:,None]*(.9+.25*noise(p,.09,3,2))[:,None]; c=lerp(c,s_,e[:,None])
+    m=(np.abs(np.sin(an))>.25)&(Y<620); q=np.zeros(len(p))
+    if m.any(): q[m]=np.maximum(sweep(X_[m],Y[m]),.75*np.max([near(b,X_[m],Y[m],2.6) for b in BARB],0)); c=lerp(c,s_*.55,(sm(.12,.3,c.mean(1))*(np.min(np.hypot(X_[:,None]-SW[::4,0],Y[:,None]-SW[::4,1]),1)<34)*(1-q)*(Y<575))[:,None]); c=lerp(c,hx('#9aa9a4')*(.75+.35*noise(p,.25,2,31))[:,None],(q*.92)[:,None])
+    m=(np.abs(np.sin(an))>.3)&(Y>540)&(Y<775)&(np.abs(X_-556)<120)
+    if m.any(): g_,t_,e_=strands(X_[m],Y[m]); k_=(sm(.70,.12,t_)*.95+sm(.98,.7,t_)*.55*sm(.6,.2,g_)).clip(0,.96)*e_*sm(790,748,Y[m]); f_=np.sin(np.arctan2(X_[m]-580,752-Y[m])*34+noise(p[m],.1,2,4)*2); c[m]=lerp(c[m]*(1+e_*sm(1.,.8,t_)*(-.35+.6*g_))[:,None],lerp(BLACK,GREEN*.9,(g_*.85*(.7+.3*f_)).clip(0,1)[:,None]),k_[:,None])
     sp_=noise(p,.35,2,3); c=c*(1-.35*sm(.1,.5,sp_)*sm(.35,.1,c.mean(1)))[:,None]+.004; return c*(.86+.20*noise(p,.11,3,8))[:,None],0.
 B.grid(P,UV,paint,close=True,flip=True,bones=['spine'],hard=.25,smooth=True)
-# muzzle: closed, blunt; the low rows of folds of the drawing are paint. The hem of the skin hangs open over a dark hollow.
+# the hem of the skin hangs open over a dark hollow.
 def tb(rows,x,name,par,col,n=None,sides=9,sq=.8,rf=None,cell=1.3,glow=0.):
     rows=np.asarray(rows,float); x=np.broadcast_to(np.asarray(x,float),len(rows)); P=np.c_[W3(rows[:,:2],0)+np.c_[x*U,x*0,x*0],np.maximum(rows[:,2]*U,.12)]; n=n or len(rows)*5; m=max(2,int(round(len(rows)*.55))); bi=np.round(np.linspace(0,len(rows)-1,m)).astype(int); B.chain(name,P[bi,:3],P[bi,3]*.8,par); tube(B,P,lambda u,v,p,n_:(col(u,v,p),glow),n=n,sides=sides,sq=sq,up=V(1,0,0),bones=[name],hard=.3,cell=cell,rf=rf,smooth=True)
 def ink(k=.8,g=.8):                                                                                                             # black skin with long green strands, as on her limbs
@@ -62,26 +74,46 @@ def ink(k=.8,g=.8):                                                             
     return f
 def spur(at,to,x,r,name): q=[(*at,r),(*(np.array(at)*.45+np.array(to)*.55),r*.55),(*to,.15)]; q=np.array(q); P=np.c_[W3(q[:,:2])+V(x*U,0,0),q[:,2]*U]; tube(B,P,lambda u,v,p,n_:(np.tile(BLACK,(len(p),1)),0.),n=7,sides=6,bones=[name],cell=1.5,smooth=True)
 T2=lambda x,y:(x*TK+200,y*TK+320)
+def thorn(rows,xs,at,to,r,name):                                                                                               # rooted in the middle of the limb, wide where it breaks the skin
+    c=curve(np.c_[np.asarray(rows)[:,:2],xs,np.asarray(rows)[:,2]],160); i=int(np.argmin(np.hypot(c[:,0]-at[0],c[:,1]-at[1]))); d=unit(np.array(to)-c[i,:2]); e=c[i,3]; q=np.array([(*c[i,:2],r*1.9),(*(c[i,:2]+d*e*.95),r*1.35),(*(np.array(to)*.6+(c[i,:2]+d*e)*.4),r*.62),(*to,.12)]); P=np.c_[W3(q[:,:2])+V(c[i,2]*U,0,0),q[:,2]*U]
+    tube(B,P,lambda u,v,p,n_:(lerp(BLACK,GREEN*.5,sm(.4,0,u)[:,None]),0.),n=10,sides=7,bones=[name],cell=1.3,smooth=True)
 for sg,nm in ((1,'L'),(-1,'R')):
     k=1 if sg>0 else .96
-    tb(upL,np.array([6,34,58,76,90,96,98,98,98])*sg,'back0'+nm,sp(400),ink())
+    tb(upL,np.array([6,40,74,104,132,152,166,174,176])*sg,'back0'+nm,sp(400),ink())
     for j,h in enumerate(([(672,150,18),(705,192,17),(742,190,13),(771,163,1)],[(650,195,20),(692,240,18),(738,245,14),(776,214,1)],[(622,235,21),(672,292,19),(728,300,14),(765,271,1)],[(596,275,21),(630,335,17),(672,348,12),(713,333,1)])):
         q=[(*T2(x,y),r*TK) for x,y,r in h]; P=W3(np.array(q)[:,:2])+np.c_[np.array([30,36,40,42])*sg*U,np.zeros((4,2))]; tube(B,np.c_[P,np.array(q)[:,2]*U],lambda u,v,p,n_:(lerp(BLACK,BONE*.12,sm(.5,1,u)[:,None]),0.),n=14,sides=8,bones=['spine'],up=V(1,0,0),cell=1.4,smooth=True)
+HX=np.array([-10,30,84,130,146,158,166,170,166,158.]); 
+def onbody(x,y,k=1.,sg=1):                                                                                                     # the skin under a point of the drawing
+    D2=(QX[:,1:S//2]-x)**2+(QY[:,1:S//2]-y)**2; i,j=np.unravel_index(np.argmin(D2),D2.shape); return V(sg*P0[i,j+1,0]*k,(2000-y)*U,(533-x)*U)
+P0=np.array(W3(Q2)); P0[...,0]=X*U
+LX=np.array([4,44,88,128,152,170,184,190,188,180,170,160])
 # the far long limb and the near whip are one pair, half a step apart, as she stands in the drawing
-tb(longL,-np.array([4,34,66,92,96,98,98,96,92,86,80,76]),'back1R',sp(560),ink(1,1.1))
-for at,to,r in (((895,485),(912,466),9),((868,535),(872,570),8),((945,560),(976,572),8),((965,590),(1016,606),11)): spur(T2(*at),T2(*to),-96,r*TK,'back1R')
-tb(hipL,np.array([38,84,116,134,146,158,166,170,166,158]),'back1L',sp(690),ink(.7,.5))
+tb(longL,-LX,'back1R',sp(560),ink(1,1.1))
+for at,to,r in (((895,485),(912,466),9),((868,535),(872,570),8),((945,560),(976,572),8),((965,590),(1016,606),11)): thorn(longL,-LX,T2(*at),T2(*to),r*TK,'back1R')
+for sg in (1,-1): tb(hipL if sg>0 else [(x-26,y-14,q) for x,y,q in hipL],HX*sg,'back1L' if sg>0 else 'back2R',sp(690),ink(.7,.5))
 # arms
 def armc(u,v,p): X_,Y=px(p); c=tex(ARM,X_,Y); return c*(.9+.2*noise(p,.12,2,5))[:,None]+.004
 am=stroke(armN,-3); ii=edt(~am,return_indices=True,return_distances=False); ARM=A[ii[0],ii[1]]
-tb(armN,[8,46,82,102,108,110,110,110,110],'armL',sp(700),armc,sides=11); spur(T2(140,1062),T2(108,1052),110,13*TK,'armL')
+AX=[8,46,82,102,108,110,110,110,110]; tb(armN,AX,'armL',sp(700),armc,sides=11); thorn(armN,AX,T2(148,1062),T2(100,1048),12*TK,'armL')
 def fing(rows,x,nm,par,far): tb([(*T2(x_,y),r*TK) for x_,y,r in rows],np.asarray(x,float),nm,par,(lambda u,v,p:np.tile(BLACK,(len(p),1))) if far else armc if False else (lambda u,v,p:lerp(BLACK,GREEN*.7,(sm(.2,.8,noise(p,.2,2,3)*.5+.5)*.5)[:,None])),sides=7,n=16)
 w=sum(B.chains['armL'])-1
 fing([(140,1255,14),(118,1320,13),(126,1365,12),(152,1390,8),(184,1390,1)],[110,116,118,116,112],'fL0',w,0); fing([(142,1262,14),(158,1315,14),(182,1352,12),(212,1362,8),(246,1342,1)],[110,102,96,94,94],'fL1',w,0)
 fing([(152,1160,15),(188,1218,13),(222,1236,12),(255,1228,8),(281,1211,1)],[110,112,116,118,118],'fL2',w-1,0); fing([(166,1125,14),(190,1128,12),(212,1100,10),(240,1068,9),(262,1058,8),(267,1027,2)],[110,108,106,102,100,100],'fL3',w-1,0)
-tb(armF,-np.array([2,34,72,104,108,110,112]),'armR',sp(720),lambda u,v,p:np.tile(BLACK,(len(p),1))); spur(T2(245,690),T2(238,704),-104,14*TK,'armR'); w=sum(B.chains['armR'])-1
+FX=-np.array([2,34,72,104,108,110,112]); tb(armF,FX,'armR',sp(720),lambda u,v,p:np.tile(BLACK,(len(p),1))); thorn(armF,FX,T2(245,668),T2(236,712),10*TK,'armR'); w=sum(B.chains['armR'])-1
 fing([(140,600,12),(98,588,10),(66,560,9),(56,530,8),(73,507,1)],-np.array([112,120,124,126,124]),'fR0',w,1); fing([(135,598,11),(108,578,10),(94,545,9),(104,515,7),(129,504,1)],-np.array([112,112,112,112,110]),'fR1',w,1)
 fing([(186,618,11),(178,585,10),(184,560,9),(200,544,7),(221,539,1)],-np.array([110,100,94,92,90]),'fR2',w-1,1); fing([(205,628,11),(240,626,8),(284,625,7),(300,615,6),(327,623,1)],-np.array([108,116,122,124,124]),'fR3',w-1,1)
+# ---- mouth: small, split and ragged. A dark slit between narrow plates and folds that hang past the lip
+a_=np.linspace(0,2*np.pi,S,endpoint=False); lip=P0[0]; ctr=lip.mean(0); inn=P0[9].mean(0); fwd=unit(ctr-P0[6].mean(0))
+G=np.stack([lip,ctr+(lip-ctr)*.80-fwd*2,ctr*.7+inn*.3+(lip-ctr)*.62,ctr*.35+inn*.65+(lip-ctr)*.4,inn+(lip-ctr)*.05]); B.grid(G,np.stack(np.meshgrid(np.arange(5)/4,a_/(2*np.pi),indexing='ij'),-1),lambda p,x,n:(lerp(hx('#2a2a26'),BLACK*.3,sm(0,.35,x[:,0])[:,None]),0.),close=True,flip=False,bones=['spine'],cell=1.2,smooth=True)
+rg=np.random.default_rng(12)
+for ring_,(back,over,wide,n_p) in enumerate(((9,3,6.2,9),(5,13,5.4,11),(3,22,4.0,10))):
+    for j in range(n_p):
+        q=(j+.5*(ring_%2)+rg.uniform(-.18,.18))/n_p*2*np.pi; k=int(round(q/(2*np.pi)*S))%S; o=unit(lip[k]-ctr); low=.62+.75*max(math.cos(q),0); L=over*low*rg.uniform(.6,1.25)*U; r_=wide*U*rg.uniform(.8,1.2)
+        a0=P0[back][k]; a1=P0[max(back//2,1)][k]+o*1.0; a2=lip[k]+o*(1.3+.5*(2-ring_))+fwd*L*.15; a3=lip[k]+o*rg.uniform(-.5,1.5)+fwd*L*.7+V(0,-1.4,0); a4=lip[k]-o*rg.uniform(1.,3.)+fwd*L+V(rg.uniform(-1,1),-2.8,0)
+        tone=hx('#8d958f')*rg.uniform(.35,1.1) if ring_<2 or math.cos(q)>.2 else GREEN*.5
+        tube(B,[[*a0,r_*.5],[*a1,r_],[*a2,r_*1.05],[*a3,r_*.6],[*a4,.08]],lambda u,v,p,n_,tone=tone:(lerp(BLACK,tone,(sm(.25,.8,u)*(.35+.65*sm(-.3,.5,np.sin(v*2*np.pi*5+u*6))))[:,None]),0.),n=11,sides=8,sq=.34,up=unit(np.cross(fwd,o)),bones=['spine'],cell=1.,smooth=True)
+for j in range(12):                                                                                                               # a few thin teeth, uneven, inside the slit
+    sg=1 if j%2 else -1; k=int(np.clip(6+j*5+rg.integers(-1,2),0,S-1)); k=k if sg>0 else (S-k)%S; b=ctr+(lip[k]-ctr)*.86-fwd*1.0; e=ctr+(lip[k]-ctr)*.35+fwd*rg.uniform(1.,4.5)+V(0,-1,0); tube(B,[[*b,.75],[*(b*.5+e*.5+fwd*.8),.5],[*e,.05]],lambda u,v,p,n_:(lerp(BONE*.35,BONE*.8,u[:,None]),0.),n=5,sides=5,bones=['spine'],cell=1.,smooth=True)
 # ---- crest: one webbed blade, traced, thick at the skull and thin at its three points -----------------------------------------------------
 cr=np.array(Hd((725,235),(745,213),(790,155),(845,110),(900,90),(980,60),(1047,39),(990,70),(920,111),(870,146),(848,176),(851,195),(900,172),(960,153),(1010,150),(1062,167),(1010,175),(996,190),(1006,216),(1046,256),(1110,285),(1165,303),(1230,285),(1310,273),(1360,275),(1430,293),(1510,318),(1547,342),(1525,342),(1490,325),(1410,315),(1340,325),(1280,345),(1230,368),(1170,376),(1125,380),(1090,426),(1070,422),(1020,440),(985,455),(950,436),(915,408),(850,400),(770,330)),float)
 R_=4; lo=np.array([485,50]); q=Image.new('L',(520*R_,270*R_)); ImageDraw.Draw(q).polygon([tuple((p-lo)*R_) for p in cr],fill=1); mk=np.asarray(q)>0; d=(edt(mk)-edt(~mk))/R_; st=3; d=d[::st,::st]; h=st/R_
@@ -101,12 +133,12 @@ for sg,nm in ((1,'L'),(-1,'R')):
     g=1 if sg>0 else .97
     tb(hx_([(552,330,24),(560,270,16),(582,225,15),(610,195,15),(645,188,13),(676,197,12),(692,212,8),(697,219,2)]),np.array([12,18,25,30,32,33,33,33])*sg,'horn'+nm,at_(395,215),blk,sides=8)
     for j,L in enumerate(legs):
-        n=len(L); w0=[24,24,20,16,14,24,26,28][j]; out=[16,22,30,14,8,18,10,10][j]; tb(hx_(L),(w0*np.linspace(.35,1,n)+out*np.sin(np.linspace(0,2.2,n)))*sg,f'mouth{nm}{j}',at_(L[0][0]*KH+60,L[0][1]*KH+20),blk,sides=6,n=(n-1)*4+1,rf=lambda u,v,n=n:1+.28*np.cos(u*(n-1)*2*np.pi)*(u>.08)*(u<.92))
-    for j,(Wp,par) in enumerate(((whip0,at_(455,290)),(whip1,at_(425,295)))): m=len(Wp); tb(hx_([(*p,2.3-1.0*i/m) for i,p in enumerate(Wp)]),np.linspace(26,8,m)*sg,f'whip{nm}{j}',par,lambda u,v,p:np.tile(BLACK,(len(p),1)),sides=5,n=m*4,cell=3)
+        n=len(L); w0=abs(onbody(L[0][0]*KH+60,L[0][1]*KH+40,1.,1)[0])/U*[.72,.9,1.,1.,.8,1.,1.,1.][j]; out=[16,22,30,14,8,18,10,10][j]; rx=(w0*.72+(out+w0*.2)*np.sin(np.linspace(0,2.0,n)))*sg; c0=W3(np.array(hx_(L))[0,:2])+V(rx[0],0,0)*U; r0=L[0][2]*KH*U; tube(B,[[*(c0-fwd*r0*2.2),r0*.5],[*c0,r0*1.75],[*(c0+(W3(np.array(hx_(L))[1,:2])+V(rx[1],0,0)*U-c0)*.22),r0*1.45],[*(c0+(W3(np.array(hx_(L))[1,:2])+V(rx[1],0,0)*U-c0)*.34),r0*.5]],lambda u,v,p,n_:(blk(u,v,p),0.),n=9,sides=8,bones=['spine'],cell=1.2,smooth=True); tb(hx_(L),rx,f'mouth{nm}{j}',at_(L[0][0]*KH+60,L[0][1]*KH+20),blk,sides=6,n=(n-1)*4+1,rf=lambda u,v,n=n:1+.28*np.cos(u*(n-1)*2*np.pi)*(u>.08)*(u<.92))
+    for j,(Wp,par) in enumerate(((whip0,at_(455,290)),(whip1,at_(425,295)))):
+        m=len(Wp); Wq=np.array(Wp,float); t=np.linspace(0,1,m)
+        if sg<0: ro=[-.30,.24][j]*t**.8; g_=1-[.20,.26][j]*t; d_=Wq-Wq[0]; Wq=Wq[0]+np.c_[d_[:,0]*np.cos(ro)-d_[:,1]*np.sin(ro),d_[:,0]*np.sin(ro)+d_[:,1]*np.cos(ro)]*g_[:,None]+np.c_[14*np.sin(t*7+j*2),11*np.sin(t*5+1+j)]*t[:,None]
+        xs_=np.array([[16,46,70,60,30,4],[18,34,66,96,104,84]][j] if sg>0 else [[16,30,62,98,118,112],[18,52,74,66,40,22]][j],float); xs_=np.interp(t,np.linspace(0,1,6),xs_); tb(hx_([(*p,2.9*(1-t[i_])**.8+.45) for i_,p in enumerate(Wq)]),xs_*sg,f'whip{nm}{j}',par,lambda u,v,p:np.tile(BLACK,(len(p),1)),sides=5,n=m*4,cell=3)
 # ---- the open flank: rows of plates, the ribbed teeth of the second band ------------------------------------------------------------------------
-def onbody(x,y,k=1.,sg=1):                                                                                                     # the skin under a point of the drawing
-    D2=(QX[:,1:S//2]-x)**2+(QY[:,1:S//2]-y)**2; i,j=np.unravel_index(np.argmin(D2),D2.shape); return V(sg*P0[i,j+1,0]*k,(2000-y)*U,(533-x)*U)
-P0=np.array(W3(Q2)); P0[...,0]=X*U
 def plate(c,ang,L,W_,H_,sg,tone):
     d=V(0,-math.sin(ang),-math.cos(ang)); w=V(0,-math.cos(ang),math.sin(ang)); nn=V(sg,0,0); ph=np.linspace(0,2*np.pi,14,endpoint=False); rr=np.array([.02,.5,.85,1.,1.]); hh=np.array([1,.86,.5,.0,-.8])*H_
     G=np.stack([c+nn*hh[i]+(d*np.cos(ph)[:,None]*L*(1-.22*np.sin(ph))[:,None]+w*np.sin(ph)[:,None]*W_)*rr[i] for i in range(5)]); B.grid(G,np.stack(np.meshgrid(np.arange(5)/4,ph/(2*np.pi),indexing='ij'),-1),lambda p,x,n:((tone*(1-.55*sm(.45,.8,x[:,0]))[:,None])*(.80+.45*noise(p,.5,3,3))[:,None],0.),close=True,flip=sg>0,bones=['spine'],hard=.3,cell=.9,smooth=True)
