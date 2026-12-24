@@ -306,9 +306,9 @@ def told(root) -> dict:
 
     def pose(turn, slide):
         angle = float(np.linalg.norm(turn))
-        return {"slide": roblox_axes(slide), "axis": roblox_axes(turn / max(angle, 1e-9)), "degrees": round(-math.degrees(angle), 2)}  # these axes mirror building space, so a turn runs the other way
+        return {"slide": roblox_axes(slide), "axis": roblox_axes(turn / max(angle, 1e-9)), "degrees": round(math.degrees(angle), 2)}
     return {"head": {"about": "0 = the resting pose on a sleeper. Halves turn about their axis from 0 to `open` degrees. eyeLight: FieldKeeper_Head_Emissive.png is the EmissiveMaskContent of the Head's SurfaceAppearance, its strength is the light. eyes, in the order they notice somebody: `looks` = where each looks at rest, `most` = degrees each of its joints may turn, lightRise = how far its Light joint slides until all of it shows (0 = dark). foldsShut = every fold joint when nobody is under the folds; blend it from 0 to 1.",
-                     "halves": {b: {"axis": roblox_axes(axis), "open": -OPEN_HALVES} for b, axis in hinges().items()},
+                     "halves": {b: {"axis": roblox_axes(axis), "open": OPEN_HALVES} for b, axis in hinges().items()},
                      "foldsShut": {b: pose(*q) for b, q in drawn_shut(root).items()}, "eyes": eyes().told()}}
 
 
