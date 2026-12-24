@@ -64,6 +64,9 @@ WEATHER = {
                   Haze=45, Sheet=dict(seed=0.83, size=0.5, relief=1.0, rag=0.3, mass=1.0), Glow=0.45, Veils=0.5),
     "Fog": dict(Seed=6, Clouds=[layer(0.6, 3.6, 0.92, 3.2, 1.8, seed=17, clear=4, slope=1)], Haze=7, Wisp=0.35, Murk=0.5),
     # mist and awe: a few great soft masses high up, violet underneath, over a far bank
+    # its evening: the same masses with less than half the cover, so open sky shows (before "MistClear": the first name that fits is used)
+    "MistClearDusk": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.73, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
+                                          layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
     "MistClear": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.88, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
                                       layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
     "MistCloudy": dict(Seed=2, Clouds=[layer(3.5, 6.5, 0.95, 8, 3.6, detail=0.35, density=2.0, seed=4, slope=0.4, clear=0, reach=60),
@@ -124,6 +127,8 @@ SUNSET = {
     "MistClearDusk": dict(Az=238, Wide=70, Away="3A688D 8A99B6 C3C6D5 486E96 7F9EBC A7C3DA 91ACCA"),
     "MistCloudyDusk": dict(Az=222, Wide=70, Away="356384 7D8FB1 B2BBCE 426A89 7595B3 9EBAD3 88A6C3"),
 }
+# Opposite the suns: a pale pink band low over the horizon (At, Width: radians up; Tops: its share on the cloud tops there).
+PINK = dict(Colour="#F2D0DA", At=0.17, Width=0.085, Share=0.75, Tops=0.35)
 # the clear nights keep their colours and their clouds; star dust is all that is new in them
 MIST_COLOURS.update(MistClearNight=COLOURS["ClearNight"], MistFullMoon=COLOURS["FullMoon"])
 COLOURS.update(MIST_COLOURS)
@@ -322,6 +327,10 @@ def paint(d, look):
     # violet haze on the horizon, behind the clouds
     img = mix(img, haze, np.exp(-np.maximum(el, 0) / 0.09) * (0.2 if look.get("Band") else 0.75))
 
+    if warm is not None:
+        pink = np.exp(-(((el - PINK["At"]) / PINK["Width"]) ** 2)) * PINK["Share"] * (1 - warm)
+        img = mix(img, rgb(PINK["Colour"]), pink)
+
     air = (img + haze) / 2  # what distance fades to: half haze, half the sky just there, so the far bank melts away
     for m in cloud_maps(d, look["Weather"]):
         if warm is None:
@@ -332,7 +341,8 @@ def paint(d, look):
             # far from the suns only a breath of it, and none on the flat clouds overhead, where it lay in yellow spots
             facing = facing * (0.35 + 0.65 * warm) * smooth(0.55, 0.15, el)
             glow = lit * 0.3 + rgb(look["Cloud"][2]) * 0.7  # an edge that sees the suns is warm all round the sky
-            tops = mix(body * 0.75 + lit * 0.25, glow, facing)
+            cool = mix(body * 0.75 + lit * 0.25, rgb(PINK["Colour"]), PINK["Tops"] * (1 - warm))
+            tops = mix(cool, glow, facing)
         img = mix(img, cloud_colour(m, shadow, body, tops, air, look["Haze_km"]), m[..., 0])
 
     if look.get("Veils"):
