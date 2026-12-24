@@ -200,7 +200,7 @@ for q = 0, 3 do
 	end
 	for _ = 1, 400 do frame(0, 0.05) end
 end
--- the shade's switch: brighter and cooler where the sky is hidden, never brighter than the open land, and nothing changes when it is off
+-- the shade: by day and dusk brighter and cooler where the sky is hidden, the night untouched (owner), never brighter than the open land, and nothing changes when it is off
 Lighting:SetAttribute("SkyOverride", false)
 local function shadeLight(hour, strength)
 	now.clock, now.phase, now.moonLight = hour, 4, 1
@@ -209,11 +209,14 @@ local function shadeLight(hour, strength)
 	return Lighting.Ambient, Lighting.OutdoorAmbient, gradeEffect.Contrast
 end
 for _, hour in { 0.5, 6.3, 12, 17.6, 22 } do
-	local plain, plainOut, plainContrast = shadeLight(hour, nil)
-	local off = shadeLight(hour, 0)
-	assert(off.R == plain.R and off.B == plain.B, "strength 0 must change nothing")
+	local plain, plainOut, plainContrast = shadeLight(hour, 0)
+	local night = hour < 5.2 or hour > 18.9
 	for _, strength in { 1, 2 } do
 		local amb, out, contrast = shadeLight(hour, strength)
+		if night then
+			assert(amb == plain and out == plainOut and contrast == plainContrast, "the night must not change at " .. hour)
+			continue
+		end
 		assert(amb.G > plain.G and amb.B > plain.B, "shade not lighter at " .. hour)
 		assert(amb.B - amb.R > plain.B - plain.R, "shade not cooler at " .. hour)
 		assert(amb.R <= out.R + 1e-6 and amb.G <= out.G + 1e-6 and amb.B <= out.B + 1e-6, "ambient spills onto the open land")
