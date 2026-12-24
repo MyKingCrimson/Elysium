@@ -2273,7 +2273,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if p.move and p.move.kind == "sprint" then
 			local from = p.clip.marks.HitEnd - 1
 			local left = 1 - math.clamp((frame - from) / RUNOUT.Frames, 0, 1)
-			local gone = (1 - left * left * left) * RUNOUT.Speed * RUNOUT.Frames / FPS / 3
+			local gone = math.max(p.ranOut or 0, (1 - left * left * left) * RUNOUT.Speed * RUNOUT.Frames / FPS / 3) -- (a clip set back by the server never walks backwards)
 			local look = root.CFrame.LookVector
 			add += Vector3.new(look.X, 0, look.Z).Unit * (gone - (p.ranOut or 0))
 			p.ranOut = gone
