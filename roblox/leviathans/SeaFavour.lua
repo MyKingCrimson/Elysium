@@ -2,13 +2,14 @@
 -- Purpose: the sea goddess's favour as plain rules: points, steps, boons, skills, gifts and the captain's mark. No instances.
 -- Dependencies: LeviathanConfig.
 -- Public: new, clean(saved), tier(state) -> index, tierInfo, deed(state, name) -> points, can(state, id), carry(state, id, on) -> ok, why,
+--   owed(state) -> a blessing waits, bless(state) -> what it opened,
 --   get(state) -> { [stat] = mult }, peace(state, region, now, seconds), pass(state, kind, now, seconds?) -> left, left(state, region, now), giveGift; Boons, Order.
 local Config = require("./LeviathanConfig")
 local F = Config.Favour
 local CARRY: { [string]: number }, DEED: { [string]: number } = F.Carry :: any, F.Deed :: any
 
 export type Boon = { id: string, name: string, kind: string, tier: number, text: string, stats: { [string]: number }?, skill: string?, wait: number?, gift: string? }
-export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, w: { [string]: number }, o: number, n: number?, nt: number? }
+export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, w: { [string]: number }, b: number, h: { [string]: boolean }, o: number, n: number?, nt: number? }
 
 local Favour = {}
 
@@ -44,7 +45,7 @@ for _, b in Favour.List do
 end
 
 function Favour.new(): State
-	return { v = 1, p = 0, on = {}, g = {}, s = {}, m = nil, r = {}, w = {}, o = 0 }
+	return { v = 1, p = 0, on = {}, g = {}, s = {}, m = nil, r = {}, w = {}, b = 0, h = {}, o = 0 }
 end
 
 function Favour.tier(state: State): number
@@ -72,9 +73,34 @@ function Favour.can(state: State, id: string): (boolean, string?)
 		return false, "She knows no such boon."
 	elseif b.gift then
 		-- the gift comes with the heart-bone, whatever the step: it was given back
-		return state.g[id] == true, "Give that leviathan's heart-bone back to the sea first."
+		return state.g[id] == true, "Give that leviathan's heart-bone back to the sea, then go down to her."
 	end
-	return Favour.tier(state) >= b.tier, "Her favour does not reach that far yet."
+	if Favour.tier(state) < b.tier then
+		return false, "Her favour does not reach that far yet."
+	end
+	return state.b >= b.tier, "She gives this herself. Go down to her in deep water."
+end
+
+-- She blesses once for every step that offers something new, and for every heart-bone that came back to her.
+function Favour.owed(state: State): boolean
+	local tier = Favour.tier(state)
+	return next(state.h) ~= nil or (tier >= Favour.List[1].tier and tier > state.b)
+end
+
+-- The blessing itself: opens the boons of this step and the gifts of the hearts. Gives back their names.
+function Favour.bless(state: State): { string }
+	local was, names = state.b, {}
+	state.b = math.max(was, Favour.tier(state))
+	for _, b in Favour.List do
+		if b.gift and state.h[b.id] then
+			state.g[b.id] = true
+			table.insert(names, b.name)
+		elseif not b.gift and b.tier > was and b.tier <= state.b then
+			table.insert(names, b.name)
+		end
+	end
+	state.h = {}
+	return names
 end
 
 function Favour.carry(state: State, id: string, on: boolean): (boolean, string?)
@@ -181,10 +207,16 @@ function Favour.clean(raw: any): State
 	end
 	s.p, s.o = math.clamp(num(raw.p), F.Low, F.High), num(raw.o)
 	s.n, s.nt = num(raw.n), num(raw.nt)
+	s.b = math.clamp(num(raw.b), 0, #F.Tiers)
 	s.m = type(raw.m) == "string" and raw.m or nil
 	for id in type(raw.g) == "table" and raw.g or {} do
 		if Favour.Boons[id] and Favour.Boons[id].gift then
 			s.g[id] = true
+		end
+	end
+	for id in type(raw.h) == "table" and raw.h or {} do
+		if Favour.Boons[id] and Favour.Boons[id].gift then
+			s.h[id] = true
 		end
 	end
 	for k, v in type(raw.s) == "table" and raw.s or {} do

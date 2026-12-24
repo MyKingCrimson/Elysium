@@ -47,7 +47,11 @@ local function now(): number
 end
 
 local function captainOf(ship: any): Player?
-	return ship.helm or ship.owner
+	local owner = ship.owner
+	if owner and owner.Parent then
+		return owner -- the captain stays the captain, whoever stands at the wheel
+	end
+	return ship.helm
 end
 
 local function hear(ship: any): any
@@ -254,7 +258,8 @@ local function prompts(l: Live)
 	end)
 	local function choice(where: string)
 		return function(player: Player): boolean
-			if player ~= l.player then
+			-- with the captain gone the crew decides, or a heart would lie there for nobody
+			if l.player and player ~= l.player or not l.player and not table.find(aboard(l), player) then
 				Favour.say(player, "The heart-bone is the captain's to give.")
 				return false
 			end
@@ -266,9 +271,9 @@ local function prompts(l: Live)
 				Favour.deed(player, "heart")
 				local state = Favour.state(player)
 				if state then
-					state.g[kind.gift] = true
+					state.h[kind.gift] = true
 				end
-				Favour.say(player, "It sinks without a sound. Something of " .. kind.name .. " is yours to call now.")
+				Favour.say(player, "It sinks without a sound. Follow it down: she wants to see who gave it back.")
 			else
 				give(player, kind.bone, 1)
 				standing(player, "bloc:sirens_end", Config.Standing.heart)
@@ -537,15 +542,67 @@ local function hunted(player: Player): boolean
 	return false
 end
 
+---------------------------------------------------------------------- her blessing
+
+-- She shows herself only here. The swimmer hangs still in her keeping; the client darkens the sea and shows her.
+local function bless(player: Player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or Favour.blessing[player] then
+		return
+	end
+	local held = root.Anchored
+	local shield = Instance.new("ForceField")
+	shield.Visible, shield.Parent = false, player.Character
+	root.Anchored = true
+	Favour.blessing[player] = now() + Config.Bless.Seconds
+	Favour.touch(player) -- breath and cold stop now
+	event:FireClient(player, "blessing", 0, Config.Bless.Seconds, Favour.preview(player))
+	task.delay(Config.Bless.Seconds, function()
+		shield:Destroy()
+		if root.Parent then
+			root.Anchored = held
+		end
+		if Favour.blessing[player] then -- still here, so it counts
+			Favour.blessing[player] = nil
+			Favour.bless(player)
+			event:FireClient(player, "favour", 0, Favour.describe(player), false)
+		end
+	end)
+end
+
+local function called()
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and not Favour.blessing[player] and Favour.owed(player) then
+			local p = root.Position
+			if Sea.deepness(p.X, p.Z) >= Config.Bless.Deep and p.Y < Sea.height(p.X, p.Z, now()) - Config.Bless.Under and #Service.near(p.X, p.Z, Config.Bless.Clear) == 0 then
+				bless(player)
+			end
+		end
+	end
+end
+
+-- A captain who lost the line is captain again on return, as long as she still hunts the ship.
+local function returned()
+	for _, l in live do
+		local ship = not l.player and ships[l.hunt.ship]
+		local owner = ship and ship.owner
+		if owner and owner.Parent then
+			l.player = owner
+		end
+	end
+end
+
 -- Who has sailed too far out?
 local function watch(dt: number)
-	local n = 0
-	for _ in live do
+	local n, taken = 0, {}
+	for _, l in live do
 		n += 1
+		taken[l.hunt.ship] = true
 	end
 	for _, ship in ships do
 		local player = captainOf(ship)
-		if player and not hunted(player) then
+		if player and not taken[ship.id] and not hunted(player) then
 			local region = Sea.region(ship.x, ship.z)
 			local kind = Data.ofRegion(region)
 			local state = kind and Favour.state(player)
@@ -577,7 +634,9 @@ local function beat(dt: number)
 		look()
 	end
 	if watching then
+		returned()
 		watch(sinceWatch)
+		called()
 		sinceWatch = 0
 	end
 	local t = now()
@@ -653,6 +712,12 @@ local function admin(op: string, player: Player, args: any): any
 			state.g[Data.Kinds[id].gift] = true
 		end
 		return { ok = true, msg = "All five gifts are yours." }
+	elseif op == "bless" then
+		if not Favour.state(player) then
+			return { ok = false, msg = "Play a character first." }
+		end
+		bless(player)
+		return { ok = true, msg = "She has come for you." }
 	elseif op == "clear" then
 		for _, l in table.clone(live) do
 			l.hunt:finish("lost")

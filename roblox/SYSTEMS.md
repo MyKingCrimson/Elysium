@@ -376,9 +376,10 @@ Status Dec 24: written and tested offline only (`roblox/leviathans/offline-tests
 | Numbers and data | `leviathans/LeviathanConfig.lua`, `LeviathanData.lua` (`ReplicatedStorage.Leviathans.*`) | `Data.Order`, `Data.Kinds[id]`, `Data.ofRegion(region)` | none | all of it |
 | Salvage (data) | `leviathans/LeviathanItems.lua`, merged by ItemData | `Items`, `Fittings`, `share(kind, n)` | none | the module |
 | One hunt (pure) | `leviathans/LeviathanHunt.lua` | `new`, `step`, `hit`, `pull`, `give`, `lure`, `cut`, `words`, `heart`, `zones`, `along`, `force` | the `emit` it is given | `Stage`, `Shelf`, `Hit`, `Pull`, `Rage` |
-| Favour (pure) | `leviathans/SeaFavour.lua` | `new`, `clean`, `tier`, `can`, `carry`, `get`, `deed`, `List`, `Boons` | none | `Favour` |
-| Leviathans (server) | `leviathans/LeviathanService.lua`, started by `LeviathanServer` | `start`, `begin`, `hit`, `pull`, `near`, `lure`, `guard`; hook `ServerStorage.LeviathanAdmin` | `Ended`, `Slain`, `Stage`; remotes in `ReplicatedStorage.LeviathanRemotes`: `Ask`, `Event` | `Mark`, `MaxHunts`, `Net` |
-| Favour (server) | `leviathans/SeaFavourService.lua`, `init` from GameServer | `state`, `deed`, `pass`, `get`, `carry`, `use`, `offer`, `setTier`, `onSkill` | `Skill`, `Changed` | `Favour`, `Offerings` |
+| Her shape under water (pure) | `leviathans/LeviathanBelow.lua`, painted by `SeaRender.below` | `spots(kindId, back, zones, t, warn)` | none | the module |
+| Favour (pure) | `leviathans/SeaFavour.lua` | `new`, `clean`, `tier`, `can`, `carry`, `owed`, `bless`, `get`, `deed`, `List`, `Boons` | none | `Favour` |
+| Leviathans (server) | `leviathans/LeviathanService.lua`, started by `LeviathanServer` | `start`, `begin`, `hit`, `pull`, `near`, `lure`, `guard`; hook `ServerStorage.LeviathanAdmin` | `Ended`, `Slain`, `Stage`; remotes in `ReplicatedStorage.LeviathanRemotes`: `Ask`, `Event` | `Mark`, `MaxHunts`, `Net`, `Bless` |
+| Favour (server) | `leviathans/SeaFavourService.lua`, `init` from GameServer | `state`, `deed`, `pass`, `owed`, `bless`, `blessing`, `get`, `carry`, `use`, `offer`, `setTier`, `onSkill` | `Skill`, `Changed` | `Favour`, `Offerings` |
 | Client | `leviathans/LeviathanClient.lua`, started by `LeviathanBoot` | `start`, `toggle` (key U) | none | `CFG` |
 
 - Saved per character in the field `sea` (GameServer): points, carried boons, gifts, the mark, peace per sea, kills in the Rolls. Cleaned on first use.

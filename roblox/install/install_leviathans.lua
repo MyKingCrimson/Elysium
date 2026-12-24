@@ -67,6 +67,13 @@ C.Favour = {
 	LetGoPeace = 1800, -- seconds that sea leaves the captain alone
 	SlainPeace = 3600,
 }
+-- Her blessing is the only time she shows herself, and she stays in the sea: the swimmer goes to her.
+C.Bless = {
+	Deep = 0.3, -- Sea.deepness she needs
+	Under = 10, -- studs below the surface
+	Seconds = 14, -- how long the swimmer is hers; nothing can hurt them meanwhile
+	Clear = 900, -- no hunt this close
+}
 C.Standing = { heart = 400, pristane = 600, witnessed = 250 } -- with the bloc sirens_end and House Pristane
 C.Offerings = { "PathCoin", "Ration", "WhaleOil" } -- what the sea takes, first one carried
 C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the heart
@@ -794,18 +801,152 @@ end
 
 return Hunt
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanBelow', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how each leviathan reads from the deck while she is still under water: a few dark, pale and lit places for the sea to paint.
+-- Dependencies: none (pure). The sea draws them: SeaRender.below(owner, spots), at most 16 for one owner.
+-- Public: spots(kindId, back, zones, t, warn) -> { { x, y, z, radius, colour, strength } }; back = her back from head to tail, zones = her hit parts by id,
+--   warn 0..1 = how close the next blow is. Every kind has a shape of its own, and its lights always wake in the same order before a blow.
+
+type Place = { X: number, Y: number, Z: number }
+export type Spot = { x: number, y: number, z: number, radius: number, colour: string, strength: number }
+
+local MOST = 16
+local DARK, PALE = "#071216", "#B9CDD0"
+local Below = {}
+
+local function spot(p: Place, radius: number, colour: string, strength: number): Spot
+	return { x = p.X, y = p.Y, z = p.Z, radius = radius, colour = colour, strength = math.clamp(strength, 0, 1) }
+end
+
+-- a light that wakes in its turn: u is its place in the row, 0 first
+local function wake(warn: number, u: number, rest: number): number
+	return rest + (1 - rest) * math.clamp(warn * 1.6 - u * 0.6, 0, 1)
+end
+
+local function pick(back: { Place }, n: number): { Place }
+	local list = {}
+	for i = 1, math.min(n, #back) do
+		table.insert(list, back[math.max(1, math.floor((i - 0.5) / math.min(n, #back) * #back + 0.5))])
+	end
+	return list
+end
+
+local function row(zones: { [string]: Place }, group: string): { Place }
+	local names, list = {}, {}
+	for id in zones do
+		if string.match(id, "^" .. group .. "%d") then
+			table.insert(names, id)
+		end
+	end
+	table.sort(names)
+	for _, id in names do
+		table.insert(list, zones[id])
+	end
+	return list
+end
+
+local draw: { [string]: (any, { Place }, { [string]: Place }, number, number) -> () } = {}
+
+-- a long dark ribbon; sparks run along it from the tail to the head
+function draw.Lotan(add, back, _zones, _t, warn)
+	local body = pick(back, 9)
+	for i, p in body do
+		add(p, i == 1 and 46 or 34, DARK, 0.85)
+	end
+	for i = 1, 6 do
+		local p = body[math.min(#body, i + 1)]
+		if p then
+			add(p, 9, "#C9D2FF", wake(warn, 1 - i / 6, 0.12))
+		end
+	end
+end
+
+-- a drowned hill: one broad shape without an edge, and the feet that stand round it
+function draw.Kishar(add, back, zones, _t, warn)
+	for _, p in pick(back, 4) do
+		add(p, 135, DARK, 0.7)
+	end
+	local knees = row(zones, "knee")
+	for i, p in knees do
+		if i <= 8 then
+			add(p, 34, DARK, 0.8)
+		end
+	end
+	for i, p in pick(back, 3) do
+		add(p, 14, "#BFE6DD", wake(warn, i / 3, 0.08))
+	end
+end
+
+-- a pale disc that only grows larger, because she comes straight up
+function draw.Shaqum(add, back, zones, _t, warn)
+	local dish = zones.dish or back[1]
+	if dish then
+		add(dish, 70, PALE, 0.55 + 0.35 * warn)
+		add(dish, 22, "#9FD8E8", wake(warn, 0, 0.15))
+	end
+	for i, p in row(zones, "leg") do
+		if i <= 10 then
+			add(p, 13, DARK, 0.45 + 0.4 * wake(warn, i / 10, 0))
+		end
+	end
+end
+
+-- two quiet lamps, as if a harbour lay down there; the dark between them shows late
+function draw.Nuru(add, back, zones, t, warn)
+	local lamps = row(zones, "lantern")
+	for i, p in lamps do
+		add(p, 30, "#7FE6D8", 0.8 + 0.1 * math.sin(t * 0.7 + i * 2) - 0.7 * wake(warn, 0.5, 0)) -- they go out before she takes hold
+	end
+	for _, p in pick(back, 4) do
+		add(p, 60, DARK, 0.25 + 0.6 * warn)
+	end
+	for i, p in pick(back, 6) do
+		add(p, 10, "#7FE6D8", wake(warn, i / 6, 0)) -- lights run up the arms
+	end
+end
+
+-- a ring of dark stones with the ship in its middle; the pit in it opens last
+function draw.Labbu(add, _back, zones, _t, warn)
+	for i, p in row(zones, "stone") do
+		if i <= 13 then
+			add(p, 24, DARK, 0.75)
+		end
+	end
+	if zones.throat then
+		add(zones.throat, 60, DARK, 0.2 + 0.7 * warn)
+		add(zones.throat, 20, "#C9F2E6", wake(warn, 0.6, 0))
+	end
+end
+
+function Below.spots(kindId: string, back: { any }, zones: { [string]: any }, t: number, warn: number): { Spot }
+	local list: { Spot } = {}
+	local fn = draw[kindId]
+	if fn then
+		fn(function(p: Place, radius: number, colour: string, strength: number)
+			if #list < MOST and strength > 0.02 then
+				table.insert(list, spot(p, radius, colour, strength))
+			end
+		end, back, zones, t, warn)
+	end
+	return list
+end
+
+return Below
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.SeaFavour', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the sea goddess's favour as plain rules: points, steps, boons, skills, gifts and the captain's mark. No instances.
 -- Dependencies: LeviathanConfig.
 -- Public: new, clean(saved), tier(state) -> index, tierInfo, deed(state, name) -> points, can(state, id), carry(state, id, on) -> ok, why,
+--   owed(state) -> a blessing waits, bless(state) -> what it opened,
 --   get(state) -> { [stat] = mult }, peace(state, region, now, seconds), pass(state, kind, now, seconds?) -> left, left(state, region, now), giveGift; Boons, Order.
 local Config = require("./LeviathanConfig")
 local F = Config.Favour
 local CARRY: { [string]: number }, DEED: { [string]: number } = F.Carry :: any, F.Deed :: any
 
 export type Boon = { id: string, name: string, kind: string, tier: number, text: string, stats: { [string]: number }?, skill: string?, wait: number?, gift: string? }
-export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, w: { [string]: number }, o: number, n: number?, nt: number? }
+export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, w: { [string]: number }, b: number, h: { [string]: boolean }, o: number, n: number?, nt: number? }
 
 local Favour = {}
 
@@ -841,7 +982,7 @@ for _, b in Favour.List do
 end
 
 function Favour.new(): State
-	return { v = 1, p = 0, on = {}, g = {}, s = {}, m = nil, r = {}, w = {}, o = 0 }
+	return { v = 1, p = 0, on = {}, g = {}, s = {}, m = nil, r = {}, w = {}, b = 0, h = {}, o = 0 }
 end
 
 function Favour.tier(state: State): number
@@ -869,9 +1010,34 @@ function Favour.can(state: State, id: string): (boolean, string?)
 		return false, "She knows no such boon."
 	elseif b.gift then
 		-- the gift comes with the heart-bone, whatever the step: it was given back
-		return state.g[id] == true, "Give that leviathan's heart-bone back to the sea first."
+		return state.g[id] == true, "Give that leviathan's heart-bone back to the sea, then go down to her."
 	end
-	return Favour.tier(state) >= b.tier, "Her favour does not reach that far yet."
+	if Favour.tier(state) < b.tier then
+		return false, "Her favour does not reach that far yet."
+	end
+	return state.b >= b.tier, "She gives this herself. Go down to her in deep water."
+end
+
+-- She blesses once for every step that offers something new, and for every heart-bone that came back to her.
+function Favour.owed(state: State): boolean
+	local tier = Favour.tier(state)
+	return next(state.h) ~= nil or (tier >= Favour.List[1].tier and tier > state.b)
+end
+
+-- The blessing itself: opens the boons of this step and the gifts of the hearts. Gives back their names.
+function Favour.bless(state: State): { string }
+	local was, names = state.b, {}
+	state.b = math.max(was, Favour.tier(state))
+	for _, b in Favour.List do
+		if b.gift and state.h[b.id] then
+			state.g[b.id] = true
+			table.insert(names, b.name)
+		elseif not b.gift and b.tier > was and b.tier <= state.b then
+			table.insert(names, b.name)
+		end
+	end
+	state.h = {}
+	return names
 end
 
 function Favour.carry(state: State, id: string, on: boolean): (boolean, string?)
@@ -978,10 +1144,16 @@ function Favour.clean(raw: any): State
 	end
 	s.p, s.o = math.clamp(num(raw.p), F.Low, F.High), num(raw.o)
 	s.n, s.nt = num(raw.n), num(raw.nt)
+	s.b = math.clamp(num(raw.b), 0, #F.Tiers)
 	s.m = type(raw.m) == "string" and raw.m or nil
 	for id in type(raw.g) == "table" and raw.g or {} do
 		if Favour.Boons[id] and Favour.Boons[id].gift then
 			s.g[id] = true
+		end
+	end
+	for id in type(raw.h) == "table" and raw.h or {} do
+		if Favour.Boons[id] and Favour.Boons[id].gift then
+			s.h[id] = true
 		end
 	end
 	for k, v in type(raw.s) == "table" and raw.s or {} do
@@ -1011,18 +1183,21 @@ return Favour
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanClient', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: what a sailor sees and reads of a hunt: her question, the warning and its place on the water, and the panel of the sea's favour.
--- Dependencies: ElysiumUI, ElysiumTheme, Sea; SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
+-- Purpose: what a sailor sees and reads of a hunt: her shape under the water, her question, the warning and its place on the water, and the panel of the sea's favour.
+-- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
 -- Public: start(), toggle() opens or closes the favour panel.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Favour = require((script.Parent :: any):WaitForChild("SeaFavour")) :: any
 local Data = require((script.Parent :: any):WaitForChild("LeviathanData")) :: any
+local Below = require((script.Parent :: any):WaitForChild("LeviathanBelow")) :: any
 
 local CFG = {
 	Key = "U", -- printed letter, like the other menus
@@ -1030,10 +1205,12 @@ local CFG = {
 	Cold = Color3.fromHex("#A9D6DE"), -- her light is cold and pale, never gold
 	Fade = 0.6,
 	Shadow = { Seen = 900, Deep = 34, Size = Vector3.new(46, 14, 250), Speed = 16, Clear = 0.35 }, -- her shape circling a place she holds
+	Paint = 0.1, -- seconds between two pictures of her under the water
+	Dark = { Tint = Color3.fromHex("#5E8790"), Brightness = -0.32, In = 2.5, Out = 3 }, -- the sea while she holds you
 	Width = 400, Height = 620,
 }
 local LINES = {
-	hush = "The wind dies. Far out, something looks at you, and is pleased.",
+	hush = "The wind dies. Something under the sea knows you are here, and is pleased.",
 	mark = "You came further than most. She has marked you.",
 	shadow = "The water under the ship goes dark.",
 	slack = "She is tired. Now, across.",
@@ -1151,6 +1328,72 @@ local function watchPlaces()
 	wakeShadows()
 end
 
+---------------------------------------------------------------------- what the captain sees under the water
+
+type Coming = { from: number, till: number }
+local coming: { [number]: Coming } = {} -- leviathan id -> her next blow
+local painted: { [string]: boolean } = {}
+
+local function paint(world: Folder)
+	local module_ = ReplicatedStorage:FindFirstChild("SeaRender", true)
+	if not module_ then
+		return -- the clear water is not installed: her real body still shows
+	end
+	local render = require(module_) :: any
+	if not render.below then
+		return
+	end
+	local t = workspace:GetServerTimeNow()
+	local seen: { [string]: boolean } = {}
+	for _, model in world:GetChildren() do
+		local back: { any }, zones: { [string]: any }, id = {}, {}, nil
+		for _, p in model:GetChildren() do
+			if p:IsA("BasePart") then
+				local n = string.match(p.Name, "^Back(%d+)$")
+				if n then
+					table.insert(back, { n = tonumber(n), at = p.Position })
+				else
+					zones[p.Name] = p.Position
+				end
+				id = p:GetAttribute("LeviathanId")
+			end
+		end
+		table.sort(back, function(a, b)
+			return a.n < b.n
+		end)
+		for i, b in back do
+			back[i] = b.at
+		end
+		local blow = id and coming[id]
+		local warn = blow and t < blow.till and math.clamp((t - blow.from) / math.max(blow.till - blow.from, 0.1), 0, 1) or 0
+		local spots = Below.spots(string.match(model.Name, "^%a+") or "", back, zones, t, warn)
+		if #spots > 0 then
+			seen[model.Name], painted[model.Name] = true, true
+			render.below(model.Name, spots)
+		end
+	end
+	for name in painted do
+		if not seen[name] then
+			painted[name] = nil
+			render.below(name, {})
+		end
+	end
+end
+
+local function watchBelow()
+	local world = workspace:WaitForChild("Leviathans") :: Folder
+	local since = 0
+	RunService.Heartbeat:Connect(function(dt)
+		since += dt
+		if since >= CFG.Paint then
+			since = 0
+			if next(painted) or #world:GetChildren() > 0 then
+				paint(world)
+			end
+		end
+	end)
+end
+
 ---------------------------------------------------------------------- words on the screen
 
 local function say(text: string, small: string?, seconds: number)
@@ -1172,7 +1415,9 @@ function on.stage(_id, stage, kind, _ship, left, text)
 		say(LINES[stage] or "", nil, 7)
 	end
 end
-function on.windup(_id, _what, x, z, seconds, text, reach)
+function on.windup(id, _what, x, z, seconds, text, reach)
+	local t = workspace:GetServerTimeNow()
+	coming[id] = { from = t, till = t + seconds }
 	ring(x, z, reach, seconds)
 	say(text, nil, seconds)
 end
@@ -1195,11 +1440,29 @@ end
 function on.reef(_id, x, z, seconds)
 	ring(x, z, 45, seconds)
 end
-function on.ended(_id, how)
+function on.ended(id, how)
+	coming[id] = nil
 	offer.Visible = false
 	if ENDS[how] then
 		say(ENDS[how], nil, 7)
 	end
+end
+-- Her blessing. Until her body is built the sea goes dark and cold round the swimmer and the words carry it.
+function on.blessing(_id, seconds, names)
+	local dark = Instance.new("ColorCorrectionEffect")
+	dark.Name, dark.TintColor, dark.Brightness = "SeaBlessing", Color3.new(1, 1, 1), 0
+	dark.Parent = Lighting
+	TweenService:Create(dark, TweenInfo.new(CFG.Dark.In), { TintColor = CFG.Dark.Tint, Brightness = CFG.Dark.Brightness }):Play()
+	say("She has come to see who you are.", nil, seconds / 2)
+	task.delay(seconds / 2, function()
+		say("She gives you her leave.", #names > 0 and table.concat(names, ", ") or nil, seconds / 2)
+	end)
+	task.delay(seconds - CFG.Dark.Out, function()
+		TweenService:Create(dark, TweenInfo.new(CFG.Dark.Out), { TintColor = Color3.new(1, 1, 1), Brightness = 0 }):Play()
+	end)
+	task.delay(seconds, function()
+		dark:Destroy()
+	end)
 end
 -- Blue fire: open places glow for a while. Parts carry `Open` from the server.
 function on.reveal(_id, seconds)
@@ -1231,7 +1494,7 @@ function on.favour(_id, info, show)
 		return
 	end
 	step.Text = UI.styleText("Judgement", info.step)
-	points.Text = info.after and ("%d, the next step at %d"):format(info.points, info.after) or tostring(info.points)
+	points.Text = info.owed and "She is waiting for you in deep water." or info.after and ("%d, the next step at %d"):format(info.points, info.after) or tostring(info.points)
 	for _, b in info.list do
 		local r = rows[b.id]
 		r.on = b.on
@@ -1304,7 +1567,8 @@ function Client.start()
 	local remotes = ReplicatedStorage:WaitForChild("LeviathanRemotes")
 	ask = remotes:WaitForChild("Ask") :: RemoteEvent
 	build()
-	task.spawn(watchPlaces);
+	task.spawn(watchPlaces)
+	task.spawn(watchBelow);
 	(remotes:WaitForChild("Event") :: RemoteEvent).OnClientEvent:Connect(function(name: string, ...)
 		local fn = on[name]
 		if fn then
@@ -1331,6 +1595,7 @@ table.insert(NEW, { path = 'ServerScriptService.SeaFavourService', class = 'Modu
 -- Purpose: owns each character's favour with the sea goddess on the server: deeds, boons, skills, saving (field `sea` of the character).
 -- Dependencies: ReplicatedStorage.Leviathans (SeaFavour, LeviathanConfig); SeaService and ShipService for skills; LeviathanService hands in its share.
 -- Public: init({ current, notify }), state(player), deed(player, name), get(player) -> { [stat] = mult }, carry(player, id, on), use(player, id) -> ok, why,
+--   bless(player) -> names, blessing[player] = server time until which she holds them,
 --   pass(player, kindId, seconds?) -> seconds left, offer(player) -> ok, why, describe(player), setTier(player, i), onSkill[key] = fn(player, shipRecord) -> boolean, signal Skill (player, key, shipId), signal Changed (player).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1349,6 +1614,7 @@ Service.Changed = changed.Event
 
 local game_: { current: (Player) -> any, notify: (Player, string) -> () }? = nil
 local cleaned: { [Player]: any } = {} -- the character table whose `sea` was checked, so a loaded save is cleaned once
+Service.blessing = {} :: { [Player]: number }
 local ready: { [Player]: { [string]: number } } = {}
 
 function Service.init(host: any)
@@ -1389,13 +1655,42 @@ function Service.deed(player: Player, name: string): number
 	if now ~= was then
 		say(player, (now > was and "The sea thinks better of you: %s." or "The sea thinks less of you: %s."):format(stepName(state)))
 	end
+	if now > was and Favour.owed(state) then
+		say(player, "She wants to see you. Dive in deep water, away from every hunt.")
+	end
 	changed:Fire(player)
 	return got
 end
 
 function Service.get(player: Player): { [string]: number }
 	local state = Service.state(player)
-	return state and Favour.get(state) or {}
+	local got = state and Favour.get(state) or {}
+	if (Service.blessing[player] or 0) > workspace:GetServerTimeNow() then
+		got.breath, got.cold, got.press = 0, 0, 0 -- in her keeping nobody drowns
+	end
+	return got
+end
+
+function Service.owed(player: Player): boolean
+	local state = Service.state(player)
+	return state ~= nil and Favour.owed(state)
+end
+
+-- What she is about to give, for the words on the screen.
+function Service.preview(player: Player): { string }
+	local state = Service.state(player)
+	return state and Favour.bless(Favour.clean(state)) or {}
+end
+
+function Service.touch(player: Player)
+	changed:Fire(player)
+end
+
+function Service.bless(player: Player): { string }
+	local state = Service.state(player)
+	local names = state and Favour.bless(state) or {}
+	changed:Fire(player)
+	return names
 end
 
 -- Her leave to dive at the place that leviathan holds. With seconds it is given, without it is only read.
@@ -1516,7 +1811,7 @@ function Service.describe(player: Player): any
 		local ok, why = Favour.can(state, b.id)
 		table.insert(list, { id = b.id, can = ok, why = why, on = table.find(state.on, b.id) ~= nil, wait = math.max(0, ((ready[player] or {})[b.id] or 0) - now) })
 	end
-	return { step = name, points = state.p, after = after, list = list, mark = state.m, slain = state.r }
+	return { step = name, owed = Favour.owed(state), points = state.p, after = after, list = list, mark = state.m, slain = state.r }
 end
 
 function Service.setTier(player: Player, i: number): boolean
@@ -1525,13 +1820,14 @@ function Service.setTier(player: Player, i: number): boolean
 	if not state or not t then
 		return false
 	end
+	state.b = math.max(state.b, i) -- the F2 menu gives the step with its boons; the blessing has its own button
 	Favour.add(state, (i == 1 and Config.Favour.Low or i == Config.Favour.Unmet and 1 or t.from + 1) - state.p)
 	changed:Fire(player)
 	return true
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	cleaned[player], ready[player] = nil, nil
+	cleaned[player], ready[player], Service.blessing[player] = nil, nil, nil
 end)
 
 return Service
@@ -1586,7 +1882,11 @@ local function now(): number
 end
 
 local function captainOf(ship: any): Player?
-	return ship.helm or ship.owner
+	local owner = ship.owner
+	if owner and owner.Parent then
+		return owner -- the captain stays the captain, whoever stands at the wheel
+	end
+	return ship.helm
 end
 
 local function hear(ship: any): any
@@ -1793,7 +2093,8 @@ local function prompts(l: Live)
 	end)
 	local function choice(where: string)
 		return function(player: Player): boolean
-			if player ~= l.player then
+			-- with the captain gone the crew decides, or a heart would lie there for nobody
+			if l.player and player ~= l.player or not l.player and not table.find(aboard(l), player) then
 				Favour.say(player, "The heart-bone is the captain's to give.")
 				return false
 			end
@@ -1805,9 +2106,9 @@ local function prompts(l: Live)
 				Favour.deed(player, "heart")
 				local state = Favour.state(player)
 				if state then
-					state.g[kind.gift] = true
+					state.h[kind.gift] = true
 				end
-				Favour.say(player, "It sinks without a sound. Something of " .. kind.name .. " is yours to call now.")
+				Favour.say(player, "It sinks without a sound. Follow it down: she wants to see who gave it back.")
 			else
 				give(player, kind.bone, 1)
 				standing(player, "bloc:sirens_end", Config.Standing.heart)
@@ -2076,15 +2377,67 @@ local function hunted(player: Player): boolean
 	return false
 end
 
+---------------------------------------------------------------------- her blessing
+
+-- She shows herself only here. The swimmer hangs still in her keeping; the client darkens the sea and shows her.
+local function bless(player: Player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or Favour.blessing[player] then
+		return
+	end
+	local held = root.Anchored
+	local shield = Instance.new("ForceField")
+	shield.Visible, shield.Parent = false, player.Character
+	root.Anchored = true
+	Favour.blessing[player] = now() + Config.Bless.Seconds
+	Favour.touch(player) -- breath and cold stop now
+	event:FireClient(player, "blessing", 0, Config.Bless.Seconds, Favour.preview(player))
+	task.delay(Config.Bless.Seconds, function()
+		shield:Destroy()
+		if root.Parent then
+			root.Anchored = held
+		end
+		if Favour.blessing[player] then -- still here, so it counts
+			Favour.blessing[player] = nil
+			Favour.bless(player)
+			event:FireClient(player, "favour", 0, Favour.describe(player), false)
+		end
+	end)
+end
+
+local function called()
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and not Favour.blessing[player] and Favour.owed(player) then
+			local p = root.Position
+			if Sea.deepness(p.X, p.Z) >= Config.Bless.Deep and p.Y < Sea.height(p.X, p.Z, now()) - Config.Bless.Under and #Service.near(p.X, p.Z, Config.Bless.Clear) == 0 then
+				bless(player)
+			end
+		end
+	end
+end
+
+-- A captain who lost the line is captain again on return, as long as she still hunts the ship.
+local function returned()
+	for _, l in live do
+		local ship = not l.player and ships[l.hunt.ship]
+		local owner = ship and ship.owner
+		if owner and owner.Parent then
+			l.player = owner
+		end
+	end
+end
+
 -- Who has sailed too far out?
 local function watch(dt: number)
-	local n = 0
-	for _ in live do
+	local n, taken = 0, {}
+	for _, l in live do
 		n += 1
+		taken[l.hunt.ship] = true
 	end
 	for _, ship in ships do
 		local player = captainOf(ship)
-		if player and not hunted(player) then
+		if player and not taken[ship.id] and not hunted(player) then
 			local region = Sea.region(ship.x, ship.z)
 			local kind = Data.ofRegion(region)
 			local state = kind and Favour.state(player)
@@ -2116,7 +2469,9 @@ local function beat(dt: number)
 		look()
 	end
 	if watching then
+		returned()
 		watch(sinceWatch)
+		called()
 		sinceWatch = 0
 	end
 	local t = now()
@@ -2192,6 +2547,12 @@ local function admin(op: string, player: Player, args: any): any
 			state.g[Data.Kinds[id].gift] = true
 		end
 		return { ok = true, msg = "All five gifts are yours." }
+	elseif op == "bless" then
+		if not Favour.state(player) then
+			return { ok = false, msg = "Play a character first." }
+		end
+		bless(player)
+		return { ok = true, msg = "She has come for you." }
 	elseif op == "clear" then
 		for _, l in table.clone(live) do
 			l.hunt:finish("lost")
@@ -2370,6 +2731,9 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 				{ text = "Set", onClick = function() call("Leviathan", "favour", { tier = i }) end },
 			}, 30 + i)
 		end
+		row(ll, "Her blessing", nil, "SHE SHOWS HERSELF ONLY FOR THIS. BEST UNDER WATER", {
+			{ text = "Receive", width = 90, onClick = function() call("Leviathan", "bless") end },
+		}, 39)
 		row(ll, "The five gifts", nil, "AS IF EVERY HEART-BONE WENT BACK TO THE SEA", {
 			{ text = "Give", width = 80, onClick = function() call("Leviathan", "gifts") end },
 			{ text = "Panel", width = 80, onClick = function() if _G.SeaFavourUI then _G.SeaFavourUI.toggle() end end },

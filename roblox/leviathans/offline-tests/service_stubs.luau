@@ -17,7 +17,7 @@ local CFrame = { new = function(x, y, z) assert(x == x and y == y and z == z, "N
 local Color3 = { new = function(...) return { ... } end, fromHex = function(h) return h end }
 local UDim2 = { new = function(...) return { ... } end, fromOffset = function(...) return { ... } end, fromScale = function(...) return { ... } end }
 local Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, v) return k .. "." .. v end }) end })
-local PROPS = { MeshType = 0, Name = "", ClassName = "", Size = 0, Color = 0, Material = 0, Transparency = 0, Shape = 0, CFrame = 0, Anchored = 0, CanCollide = 0, CanQuery = true, CanTouch = 0, CastShadow = 0, ActionText = 0, ObjectText = 0, KeyboardKeyCode = 0, GamepadKeyCode = 0,
+local PROPS = { TintColor = 0, Brightness = 0, Visible = 0, MeshType = 0, Name = "", ClassName = "", Size = 0, Color = 0, Material = 0, Transparency = 0, Shape = 0, CFrame = 0, Anchored = 0, CanCollide = 0, CanQuery = true, CanTouch = 0, CastShadow = 0, ActionText = 0, ObjectText = 0, KeyboardKeyCode = 0, GamepadKeyCode = 0,
 	HoldDuration = 0, MaxActivationDistance = 0, RequiresLineOfSight = 0, Exclusivity = 0, UIOffset = 0, OnInvoke = 0, FillColor = 0, OutlineColor = 0, FillTransparency = 0, Adornee = 0, DisplayName = 0, Character = 0, UserId = 0 }
 local I = {}
 local tagged, tagOff = {}, 0
@@ -50,6 +50,8 @@ I.__newindex = function(t, k, v)
 end
 I.m = {}
 function I.m.FindFirstChild(t, n) for _, c in rawget(t, "d").kids do if c.Name == n then return c end end return nil end
+function I.m.GetChildren(t) return table.clone(rawget(t, "d").kids) end
+function I.m.IsA(t, c) return c == "BasePart" and rawget(t, "d").ClassName == "Part" or rawget(t, "d").ClassName == c end
 function I.m.WaitForChild(t, n) return assert(I.m.FindFirstChild(t, n), "waits for ever for " .. n) end
 function I.m.SetAttribute(t, k, v) local d = rawget(t, "d"); d.attrs[k] = v; if d.AttributeChanged then d.AttributeChanged:Fire(k) end end
 function I.m.GetAttribute(t, k) return rawget(t, "d").attrs[k] end
@@ -70,8 +72,11 @@ local players = { list = {}, PlayerRemoving = signal() }
 function players:GetPlayers() return players.list end
 services.Players = players
 services.RunService = { Heartbeat = signal() }
+services.Lighting = named("Folder", "Lighting")
+services.TweenService = { Create = function() return { Play = function() end } end }
 services.UserInputService = { InputBegan = signal() }
 services.CollectionService = { AddTag = function(_, p) tagged[p] = true end, GetTagged = function() local o = {} for p in tagged do table.insert(o, p) end return o end }
+local TweenInfo = { new = function() return {} end }
 local game = { GetService = function(_, n) return assert(services[n], n) end }
 local os = { time = function() return math.floor(clock) end, clock = function() return clock end }
 local later = {}

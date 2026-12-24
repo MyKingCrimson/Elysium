@@ -15,7 +15,8 @@ Start with "Leviathans" in `../SYSTEMS.md`. For other systems: `CONTRACT.md`.
 5. Labbu's sleeping ring (scenery) belongs at `SeaConfig.SleepingRing`; the model and the reef floor there are not built yet. A taken ship's goods wash ashore through the sea's own listener on `LeviathanService.Ended`.
 6. Who can be a witness needs the player attribute `House`. No system sets it yet.
 7. Strike, asked by the critic: a dark, ever wilder patch of water where the head will land, a second smaller roll of the ship after the first, a thick sheet of water that falls back in streaks. The roll goes through the ships' own motion, great waves through the sea.
-8. Goddess's game model (after the owner's yes), from the design critic: muscle strands where the front arm begins, fewer teeth along the neck's pale line, a slight turn of the chest against the waist, about six ship heights tall, and a light model.
+8. Goddess's game model (after the owner's yes), from the design critic: muscle strands where the front arm begins, fewer teeth along the neck's pale line, a slight turn of the chest against the waist, about six ship heights tall, and a light model. She is only ever built for the blessing: head out of the dark, coils and eyes behind her, the swimmer small in front (scene `blessing` in `model/scenes.js`, bodies in `model/deep.py`). Until then `LeviathanClient` darkens the sea and lets the words carry it.
+9. Movement in the game follows `creatures/MOVEMENT-RULES.md`: whole poses with rest between them (`K`, `W`, `br` in `model/scenes.js` hold the times), each joint a little after the one before it, eyes before head before neck, planted feet solved (`plant`). `model/clip.py` measures which limb goes into which.
 
 ## Install order in Studio
 Sea, ships, then `install/install_leviathans.lua` (built by `python3 roblox/loot/build_install.py --set leviathans`).

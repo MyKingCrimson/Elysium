@@ -46,6 +46,13 @@ C.Favour = {
 	LetGoPeace = 1800, -- seconds that sea leaves the captain alone
 	SlainPeace = 3600,
 }
+-- Her blessing is the only time she shows herself, and she stays in the sea: the swimmer goes to her.
+C.Bless = {
+	Deep = 0.3, -- Sea.deepness she needs
+	Under = 10, -- studs below the surface
+	Seconds = 14, -- how long the swimmer is hers; nothing can hurt them meanwhile
+	Clear = 900, -- no hunt this close
+}
 C.Standing = { heart = 400, pristane = 600, witnessed = 250 } -- with the bloc sirens_end and House Pristane
 C.Offerings = { "PathCoin", "Ration", "WhaleOil" } -- what the sea takes, first one carried
 C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the heart

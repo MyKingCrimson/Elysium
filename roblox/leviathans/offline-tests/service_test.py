@@ -3,7 +3,7 @@ Usage: python3 roblox/leviathans/offline-tests/service_test.py <path to luau>"""
 import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); SET = os.path.dirname(HERE)
 LUAU = sys.argv[1] if len(sys.argv) > 1 else 'luau'
-MODS = ["LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "SeaFavour", "LeviathanClient", "SeaFavourService", "LeviathanService"]
+MODS = ["LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "LeviathanBelow", "SeaFavour", "LeviathanClient", "SeaFavourService", "LeviathanService"]
 def src(n):
     s = open(os.path.join(SET, n + '.lua'), encoding='utf-8').read().replace('--!strict\n', '\n')
     return 'MODS["%s"] = function(script, game, workspace, require)\n%s\nend\n' % (n, s)

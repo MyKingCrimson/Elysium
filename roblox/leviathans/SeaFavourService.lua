@@ -2,6 +2,7 @@
 -- Purpose: owns each character's favour with the sea goddess on the server: deeds, boons, skills, saving (field `sea` of the character).
 -- Dependencies: ReplicatedStorage.Leviathans (SeaFavour, LeviathanConfig); SeaService and ShipService for skills; LeviathanService hands in its share.
 -- Public: init({ current, notify }), state(player), deed(player, name), get(player) -> { [stat] = mult }, carry(player, id, on), use(player, id) -> ok, why,
+--   bless(player) -> names, blessing[player] = server time until which she holds them,
 --   pass(player, kindId, seconds?) -> seconds left, offer(player) -> ok, why, describe(player), setTier(player, i), onSkill[key] = fn(player, shipRecord) -> boolean, signal Skill (player, key, shipId), signal Changed (player).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -20,6 +21,7 @@ Service.Changed = changed.Event
 
 local game_: { current: (Player) -> any, notify: (Player, string) -> () }? = nil
 local cleaned: { [Player]: any } = {} -- the character table whose `sea` was checked, so a loaded save is cleaned once
+Service.blessing = {} :: { [Player]: number }
 local ready: { [Player]: { [string]: number } } = {}
 
 function Service.init(host: any)
@@ -60,13 +62,42 @@ function Service.deed(player: Player, name: string): number
 	if now ~= was then
 		say(player, (now > was and "The sea thinks better of you: %s." or "The sea thinks less of you: %s."):format(stepName(state)))
 	end
+	if now > was and Favour.owed(state) then
+		say(player, "She wants to see you. Dive in deep water, away from every hunt.")
+	end
 	changed:Fire(player)
 	return got
 end
 
 function Service.get(player: Player): { [string]: number }
 	local state = Service.state(player)
-	return state and Favour.get(state) or {}
+	local got = state and Favour.get(state) or {}
+	if (Service.blessing[player] or 0) > workspace:GetServerTimeNow() then
+		got.breath, got.cold, got.press = 0, 0, 0 -- in her keeping nobody drowns
+	end
+	return got
+end
+
+function Service.owed(player: Player): boolean
+	local state = Service.state(player)
+	return state ~= nil and Favour.owed(state)
+end
+
+-- What she is about to give, for the words on the screen.
+function Service.preview(player: Player): { string }
+	local state = Service.state(player)
+	return state and Favour.bless(Favour.clean(state)) or {}
+end
+
+function Service.touch(player: Player)
+	changed:Fire(player)
+end
+
+function Service.bless(player: Player): { string }
+	local state = Service.state(player)
+	local names = state and Favour.bless(state) or {}
+	changed:Fire(player)
+	return names
 end
 
 -- Her leave to dive at the place that leviathan holds. With seconds it is given, without it is only read.
@@ -187,7 +218,7 @@ function Service.describe(player: Player): any
 		local ok, why = Favour.can(state, b.id)
 		table.insert(list, { id = b.id, can = ok, why = why, on = table.find(state.on, b.id) ~= nil, wait = math.max(0, ((ready[player] or {})[b.id] or 0) - now) })
 	end
-	return { step = name, points = state.p, after = after, list = list, mark = state.m, slain = state.r }
+	return { step = name, owed = Favour.owed(state), points = state.p, after = after, list = list, mark = state.m, slain = state.r }
 end
 
 function Service.setTier(player: Player, i: number): boolean
@@ -196,13 +227,14 @@ function Service.setTier(player: Player, i: number): boolean
 	if not state or not t then
 		return false
 	end
+	state.b = math.max(state.b, i) -- the F2 menu gives the step with its boons; the blessing has its own button
 	Favour.add(state, (i == 1 and Config.Favour.Low or i == Config.Favour.Unmet and 1 or t.from + 1) - state.p)
 	changed:Fire(player)
 	return true
 end
 
 Players.PlayerRemoving:Connect(function(player)
-	cleaned[player], ready[player] = nil, nil
+	cleaned[player], ready[player], Service.blessing[player] = nil, nil, nil
 end)
 
 return Service

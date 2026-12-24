@@ -1,16 +1,19 @@
 --!strict
--- Purpose: what a sailor sees and reads of a hunt: her question, the warning and its place on the water, and the panel of the sea's favour.
--- Dependencies: ElysiumUI, ElysiumTheme, Sea; SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
+-- Purpose: what a sailor sees and reads of a hunt: her shape under the water, her question, the warning and its place on the water, and the panel of the sea's favour.
+-- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
 -- Public: start(), toggle() opens or closes the favour panel.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
 local UserInputService = game:GetService("UserInputService")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Favour = require((script.Parent :: any):WaitForChild("SeaFavour")) :: any
 local Data = require((script.Parent :: any):WaitForChild("LeviathanData")) :: any
+local Below = require((script.Parent :: any):WaitForChild("LeviathanBelow")) :: any
 
 local CFG = {
 	Key = "U", -- printed letter, like the other menus
@@ -18,10 +21,12 @@ local CFG = {
 	Cold = Color3.fromHex("#A9D6DE"), -- her light is cold and pale, never gold
 	Fade = 0.6,
 	Shadow = { Seen = 900, Deep = 34, Size = Vector3.new(46, 14, 250), Speed = 16, Clear = 0.35 }, -- her shape circling a place she holds
+	Paint = 0.1, -- seconds between two pictures of her under the water
+	Dark = { Tint = Color3.fromHex("#5E8790"), Brightness = -0.32, In = 2.5, Out = 3 }, -- the sea while she holds you
 	Width = 400, Height = 620,
 }
 local LINES = {
-	hush = "The wind dies. Far out, something looks at you, and is pleased.",
+	hush = "The wind dies. Something under the sea knows you are here, and is pleased.",
 	mark = "You came further than most. She has marked you.",
 	shadow = "The water under the ship goes dark.",
 	slack = "She is tired. Now, across.",
@@ -139,6 +144,72 @@ local function watchPlaces()
 	wakeShadows()
 end
 
+---------------------------------------------------------------------- what the captain sees under the water
+
+type Coming = { from: number, till: number }
+local coming: { [number]: Coming } = {} -- leviathan id -> her next blow
+local painted: { [string]: boolean } = {}
+
+local function paint(world: Folder)
+	local module_ = ReplicatedStorage:FindFirstChild("SeaRender", true)
+	if not module_ then
+		return -- the clear water is not installed: her real body still shows
+	end
+	local render = require(module_) :: any
+	if not render.below then
+		return
+	end
+	local t = workspace:GetServerTimeNow()
+	local seen: { [string]: boolean } = {}
+	for _, model in world:GetChildren() do
+		local back: { any }, zones: { [string]: any }, id = {}, {}, nil
+		for _, p in model:GetChildren() do
+			if p:IsA("BasePart") then
+				local n = string.match(p.Name, "^Back(%d+)$")
+				if n then
+					table.insert(back, { n = tonumber(n), at = p.Position })
+				else
+					zones[p.Name] = p.Position
+				end
+				id = p:GetAttribute("LeviathanId")
+			end
+		end
+		table.sort(back, function(a, b)
+			return a.n < b.n
+		end)
+		for i, b in back do
+			back[i] = b.at
+		end
+		local blow = id and coming[id]
+		local warn = blow and t < blow.till and math.clamp((t - blow.from) / math.max(blow.till - blow.from, 0.1), 0, 1) or 0
+		local spots = Below.spots(string.match(model.Name, "^%a+") or "", back, zones, t, warn)
+		if #spots > 0 then
+			seen[model.Name], painted[model.Name] = true, true
+			render.below(model.Name, spots)
+		end
+	end
+	for name in painted do
+		if not seen[name] then
+			painted[name] = nil
+			render.below(name, {})
+		end
+	end
+end
+
+local function watchBelow()
+	local world = workspace:WaitForChild("Leviathans") :: Folder
+	local since = 0
+	RunService.Heartbeat:Connect(function(dt)
+		since += dt
+		if since >= CFG.Paint then
+			since = 0
+			if next(painted) or #world:GetChildren() > 0 then
+				paint(world)
+			end
+		end
+	end)
+end
+
 ---------------------------------------------------------------------- words on the screen
 
 local function say(text: string, small: string?, seconds: number)
@@ -160,7 +231,9 @@ function on.stage(_id, stage, kind, _ship, left, text)
 		say(LINES[stage] or "", nil, 7)
 	end
 end
-function on.windup(_id, _what, x, z, seconds, text, reach)
+function on.windup(id, _what, x, z, seconds, text, reach)
+	local t = workspace:GetServerTimeNow()
+	coming[id] = { from = t, till = t + seconds }
 	ring(x, z, reach, seconds)
 	say(text, nil, seconds)
 end
@@ -183,11 +256,29 @@ end
 function on.reef(_id, x, z, seconds)
 	ring(x, z, 45, seconds)
 end
-function on.ended(_id, how)
+function on.ended(id, how)
+	coming[id] = nil
 	offer.Visible = false
 	if ENDS[how] then
 		say(ENDS[how], nil, 7)
 	end
+end
+-- Her blessing. Until her body is built the sea goes dark and cold round the swimmer and the words carry it.
+function on.blessing(_id, seconds, names)
+	local dark = Instance.new("ColorCorrectionEffect")
+	dark.Name, dark.TintColor, dark.Brightness = "SeaBlessing", Color3.new(1, 1, 1), 0
+	dark.Parent = Lighting
+	TweenService:Create(dark, TweenInfo.new(CFG.Dark.In), { TintColor = CFG.Dark.Tint, Brightness = CFG.Dark.Brightness }):Play()
+	say("She has come to see who you are.", nil, seconds / 2)
+	task.delay(seconds / 2, function()
+		say("She gives you her leave.", #names > 0 and table.concat(names, ", ") or nil, seconds / 2)
+	end)
+	task.delay(seconds - CFG.Dark.Out, function()
+		TweenService:Create(dark, TweenInfo.new(CFG.Dark.Out), { TintColor = Color3.new(1, 1, 1), Brightness = 0 }):Play()
+	end)
+	task.delay(seconds, function()
+		dark:Destroy()
+	end)
 end
 -- Blue fire: open places glow for a while. Parts carry `Open` from the server.
 function on.reveal(_id, seconds)
@@ -219,7 +310,7 @@ function on.favour(_id, info, show)
 		return
 	end
 	step.Text = UI.styleText("Judgement", info.step)
-	points.Text = info.after and ("%d, the next step at %d"):format(info.points, info.after) or tostring(info.points)
+	points.Text = info.owed and "She is waiting for you in deep water." or info.after and ("%d, the next step at %d"):format(info.points, info.after) or tostring(info.points)
 	for _, b in info.list do
 		local r = rows[b.id]
 		r.on = b.on
@@ -292,7 +383,8 @@ function Client.start()
 	local remotes = ReplicatedStorage:WaitForChild("LeviathanRemotes")
 	ask = remotes:WaitForChild("Ask") :: RemoteEvent
 	build()
-	task.spawn(watchPlaces);
+	task.spawn(watchPlaces)
+	task.spawn(watchBelow);
 	(remotes:WaitForChild("Event") :: RemoteEvent).OnClientEvent:Connect(function(name: string, ...)
 		local fn = on[name]
 		if fn then

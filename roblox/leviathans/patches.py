@@ -27,7 +27,7 @@ PATCHES = [
     ("ServerScriptService.AdminServer", [hunk('server/AdminServer.server.lua', "-- Test hook: ServerStorage.AdminDebug", "-- [ElysiumLeviathans]", END + "\n", False)]),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", [hunk('client/AdminClient.client.lua', "\tend -- [ElysiumLore] end\n", "\t-- [ElysiumLeviathans]", END)]),
 ]
-SHARED = ["LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "SeaFavour", "LeviathanClient"]
+SHARED = ["LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "LeviathanBelow", "SeaFavour", "LeviathanClient"]
 NEW = [("ReplicatedStorage.Leviathans", "ModuleScript", "roblox/leviathans/Leviathans.lua")]
 NEW += [("ReplicatedStorage.Leviathans." + n, "ModuleScript", "roblox/leviathans/%s.lua" % n) for n in SHARED]
 NEW += [

@@ -2,7 +2,7 @@ local fails = 0
 local function check(name, ok, note) print((ok and "ok    " or "FAIL  ") .. name .. (note ~= nil and ("  [" .. tostring(note) .. "]") or "")); if not ok then fails += 1 end end
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = named("ModuleScript", "Leviathans", RS)
-for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "SeaFavour", "LeviathanClient" } do module(n, set) end
+for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "LeviathanBelow", "SeaFavour", "LeviathanClient" } do module(n, set) end
 
 -- the sea, the ships, standing, the bag
 local tide = "high"
@@ -25,10 +25,11 @@ local UI = loose(); UI.anyOverlay = function() return false end; UI.setOverlay =
 UI.text = function(_, s) return { Text = s, Visible = false } end; UI.button = function(_, fn) return { Visible = false, press = fn } end
 local toasts = {}; UI.styleText = function(_, s) assert(type(s) == "string"); table.insert(toasts, s); return s end; UI.toast = function() end
 module("ElysiumUI", RS, UI)
+local painted = {}; module("SeaRender", RS, { below = function(owner, spots) assert(#spots <= 16); for _, s in spots do assert(s.x == s.x and s.radius > 0 and s.strength >= 0 and s.strength <= 1) end; painted[owner] = #spots > 0 and spots or nil end })
 
-local chars = {}
+local chars, crowd = {}, named("Folder", "Players")
 local function player(name)
-	local p = named("Player", name); p.DisplayName = name
+	local p = named("Player", name, crowd); p.DisplayName = name
 	local c = named("Model", "Char"); named("Part", "HumanoidRootPart", c).CFrame = CFrame.new(0, 5, 0); p.Character = c
 	table.insert(players.list, p); chars[p] = {}; return p
 end
@@ -67,7 +68,7 @@ local admin = SS.LeviathanAdmin
 local function call(op, a) return admin:Invoke(op, ME, a) end
 check("F2 needs a ship", not call("call", { kind = "Lotan" }).ok)
 ship(2, ME); ship(3, other, 120)
-chars[other].sea = { v = 1, p = 0, s = { storm = 1e9 } } -- the sea leaves Bob in peace, he only watches
+chars[other].sea = { v = 1, p = 0, r = {}, b = 0, h = {}, w = {}, g = {}, on = {}, o = 0, s = { storm = 1e9 } } -- the sea leaves Bob in peace, he only watches
 for _, id in { "Kishar", "Shaqum", "Nuru", "Labbu", "Lotan" } do
 	assert(call("call", { kind = id, stage = "hunt" }).ok); run(40); check("F2 calls " .. id .. ", one at a time", count() == 1)
 end
@@ -93,7 +94,7 @@ atHeart(ME); atHeart(other)
 prompt("words"); for _ = 1, 6 do prompt("Cut") end
 check("shares are in the bag", bag.StormLimbBows == 1 and bag.CoilKeel == 1 and bag.LeviathanRib == 3, bag.LeviathanRib)
 prompt("back to the sea", other); check("only the captain gives the heart", not chars[ME].sea.g.thunder)
-prompt("back to the sea"); check("the gift follows the heart", chars[ME].sea.g.thunder == true and not prompt("Siren"), chars[ME].sea.p)
+prompt("back to the sea"); check("the gift waits for her blessing", chars[ME].sea.h.thunder and not chars[ME].sea.g.thunder and not prompt("Siren"), chars[ME].sea.p)
 for p in tagged do assert(p.CanCollide == true or p.CanQuery == false) end
 prompt("Cut"); prompt("Cut"); run(1); check("all shares gone and the heart given: she sinks", count() == 0 and next(tagged) == nil)
 
@@ -103,6 +104,19 @@ for i = 1, 5 do L.hit(id, "limb" .. i .. "R", 900, "bolt", 2, ME) end
 call("stage"); L.hit(id, "heart", 3999, "bolt", 2, ME); heart = rawget(world, "d").kids[1]:FindFirstChild("heart")
 check("killed in the open: written in the Rolls", chars[ME].sea.r.Lotan == 1 and rep["bloc:sirens_end"] == 250, rep["bloc:sirens_end"])
 atHeart(ME); prompt("Siren"); check("heart to Siren's End", bag.LotanHeartBone == 1 and rep.h_pristane == 600); call("clear")
+
+-- her blessing: only in deep water, under the surface, away from every hunt
+run(1); local root = ME.Character.HumanoidRootPart; local crew = ships[2].crew; ships[2].crew = {}
+check("on deck she does not come", Fav.owed(ME) and not Fav.blessing[ME]); root.CFrame = CFrame.new(-5000, -40, 0); run(4); check("nor on the shelf", not Fav.blessing[ME])
+root.CFrame = CFrame.new(5000, -40, 0); run(3); check("down there she comes, and nobody drowns", Fav.blessing[ME] ~= nil and Fav.get(ME).breath == 0 and root.Anchored == true)
+run(15); check("then the gift is given, once", chars[ME].sea.g.thunder and not Fav.owed(ME) and not Fav.blessing[ME] and not root.Anchored and not ME.Character:FindFirstChild("ForceField")); run(5); check("no second time", not Fav.blessing[ME])
+ships[2].crew = crew; assert(call("bless").ok); run(15)
+
+-- the captain loses the line: the hunt goes on, and the captain is captain again on return
+run(1); assert(call("call", { kind = "Lotan", stage = "hunt" }).ok); run(1); check("the water shows her shape", next(painted) ~= nil)
+ships[2].crew[other] = true; ships[2].helm = other; players.PlayerRemoving:Fire(ME); local parent = ME.Parent; rawget(ME, "d").Parent = nil; run(30)
+check("she hunts the ship without its captain, and only once", count() == 1); rawget(ME, "d").Parent = parent; run(3); ends = {}; call("clear"); check("back at the wheel: the hunt is the captain's again", #ends == 1 and ends[1][3] == ME); run(1); check("the water is empty", next(painted) == nil)
+ships[2].crew[other], ships[2].helm = nil, nil
 
 -- favour through the remotes
 local Ask = RS.LeviathanRemotes.Ask
