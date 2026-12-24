@@ -107,16 +107,18 @@ table.insert(sets, {
 	Light = {
 		L("Muay1", "LElbow", { 10, 3, 12 }),
 		L("Muay2", "RKnee", { 11, 3, 13 }),
-		L("Muay3", "RFoot", { 11, 4, 14 }),
+		L("Muay3", "RFoot", { 11, 4, 14 }, { plant = { at = 0.6 }, post = { { at = 0.3, pose = ANIM.Swings.Muay3.back } } }),
 		L("Muay4", "RElbow", { 12, 4, 15 }),
 		L("MuayTeep", "RFoot", { 15, 4, 31 }, { knockback = { 44, 12 } }),
 	},
 	Heavy = L("MuayFlyingKnee", "RKnee", { 23, 5, 26 }, { armor = true, knockdown = true }),
-	-- a running switch kick to the body
+	-- a running switch kick to the belly: off the back foot, down onto the kicking foot
 	Sprint = strike("MuaySprint", "LFoot", { 12, 5, 20 },
-		{ RS = { 70, 0, -5 }, RE = { 90, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, W = { 0, -28, 0 }, R = { 0, 25, 0 }, LH = { -22, 0, -8 }, LK = { -40, 0, 0 }, RK = { -14, 0, 0 } },
-		{ RS = { 70, 0, -5 }, RE = { 90, 0, 0 }, LS = { -35, 0, -40 }, LE = { 15, 0, 0 }, W = { 10, 18, 0 }, R = { 0, -78, -6 }, LH = { 62, 0, -58 }, LK = { -6, 0, 0 }, RK = { -12, 0, 0 } },
-		{ lunge = 4.5, zone = "mid" }),
+		{ RS = { 70, 0, -20 }, RE = { 110, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, W = { 0, -28, 0 }, R = { 0, 25, 0 }, LH = { -22, 0, -8 }, LK = { -62, 0, 0 }, RK = { -14, 0, 0 } },
+		{ RS = { 54, 0, -66 }, RE = { 84, 0, 0 }, LS = { -30, 0, -40 }, LE = { 20, 0, 0 }, W = { 4, 18, -12 }, R = { 4, -70, -8 }, LH = { 84, 0, -66 }, LK = { -6, 0, 0 }, RK = { -12, 0, 0 } },
+		{ lunge = 4.5, zone = "mid", hop = 0.35, plant = { at = 0.46, ahead = 0.8 }, post = {
+			{ at = 0.24, pose = { RS = { 60, 0, -36 }, RE = { 96, 0, 0 }, LS = { 30, 0, -20 }, LE = { 50, 0, 0 }, W = { -4, 10, -4 }, R = { 0, -36, -2 }, LH = { 74, 0, -30 }, LK = { -74, 0, 0 }, RK = { -20, 0, 0 } } },
+		} }),
 	-- a dropping elbow, the point of it coming down like an axe
 	Air = strike("MuayAir", "RElbow", { 10, 6, 19 },
 		{ RS = { 175, 0, 10 }, RE = { 140, 0, 0 }, LS = { 70, 0, 5 }, LE = { 80, 0, 0 }, W = { 12, -12, 0 }, RH = { 42, 0, 0 }, RK = { -72, 0, 0 }, LH = { 14, 0, 0 }, LK = { -46, 0, 0 } },

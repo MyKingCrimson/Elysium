@@ -23,6 +23,8 @@
 --   poses, pre / post extra keys, lunge / retreat (studs), spin (degrees),
 --   zone ("head" | "high" | "mid" | "low"), dmg / poise multipliers,
 --   knockback = { back, lift }, knockdown, armor (super armour in startup).
+--   For the picture of a kick only: plant = { at, ahead } (share of the recovery at which
+--   the kicking foot stands again, studs in front of the guard), hop (studs off the ground).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CFG = require(ReplicatedStorage:WaitForChild("AnimConfig"))
