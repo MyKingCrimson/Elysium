@@ -37,12 +37,13 @@ ShipConfig.Sim = {
 	Step = 1 / 30, -- fixed step in seconds; every machine runs the same steps
 	MaxSteps = 6, -- steps caught up in one frame before the ship jumps to the server's state
 	Gravity = 62, -- studs/s2 for ships: lighter than the world's 196, so 100 studs of hull move like a ship and not a toy
-	Buoyancy = 1.0, -- 1 = the hull floats at its drawn waterline
+	Buoyancy = 1.0, -- 1 = the hull carries exactly its own weight
+	Sit = 0.43, -- how far below its drawn waterline a hull rides, as a share of its draft: the stern must never hang over the foam
 	HeaveDamping = 1.5, -- 1/s against the water's own rise and fall
 	PitchDamping = 1.9,
 	RollDamping = 1.25,
 	Stations = 4, -- pairs of buoyancy points along the hull
-	SlopePull = 1.25, -- how hard a wave face drags the ship down it: labouring up a great wave, surfing down its back
+	SlopePull = 1.05, -- how hard a wave face drags the ship down it: labouring up a great wave, surfing down its back
 	AirDrag = 0.25, -- drag left while most of the hull is out of the water
 	SlamSpeed = 15, -- studs/s at which the bow meeting water counts as a slam
 	SlamLoss = 0.10, -- share of speed a full slam costs
@@ -66,11 +67,11 @@ ShipConfig.WindShare = { { 0, 0.58 }, { 40, 0.74 }, { 90, 0.98 }, { 130, 1.08 },
 
 ShipConfig.Weapons = {
 	RibBow = { -- the broadside
-		name = "Rib bows", kind = "volley", arc = 38, reload = 5.5, stagger = 0.11,
+		name = "Rib bows", kind = "volley", arc = 38, reload = 5.5, stagger = 0.07,
 		speed = 235, gravity = 62, damage = 34, sailDamage = 8, spread = 1.4, pitch = { min = -6, max = 16 },
 	},
 	OilBolt = { -- broadside again, heavier: close range, sets the hull alight
-		name = "Oil bolts", kind = "volley", arc = 30, reload = 9, stagger = 0.13,
+		name = "Oil bolts", kind = "volley", arc = 30, reload = 9, stagger = 0.08,
 		speed = 175, gravity = 62, damage = 46, sailDamage = 22, spread = 2.2, pitch = { min = -4, max = 12 }, burn = 6,
 	},
 	KeelHarpoon = { -- bow: a line that holds and drags
@@ -177,6 +178,8 @@ ShipConfig.Combat = {
 	BraceSpeed = 0.8, -- bracing costs a little way
 	BraceFrom = 0.2, -- seconds before a brace counts
 	Crippled = 0.22, -- share of hull health at which a ship stops fighting and can be boarded
+	CrippledSpeed = 0.12, -- share of speed left with the mast over the side
+	CrippledList = 0.17, -- radians she lies over
 	BoardRange = 26, -- studs between hulls to throw the lines
 	BoardSpeed = 14, -- and the most the two may differ in speed
 	WeakPointOpen = 5, -- seconds a weak point stays open after a full broadside lands

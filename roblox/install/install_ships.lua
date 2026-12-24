@@ -58,12 +58,13 @@ ShipConfig.Sim = {
 	Step = 1 / 30, -- fixed step in seconds; every machine runs the same steps
 	MaxSteps = 6, -- steps caught up in one frame before the ship jumps to the server's state
 	Gravity = 62, -- studs/s2 for ships: lighter than the world's 196, so 100 studs of hull move like a ship and not a toy
-	Buoyancy = 1.0, -- 1 = the hull floats at its drawn waterline
+	Buoyancy = 1.0, -- 1 = the hull carries exactly its own weight
+	Sit = 0.43, -- how far below its drawn waterline a hull rides, as a share of its draft: the stern must never hang over the foam
 	HeaveDamping = 1.5, -- 1/s against the water's own rise and fall
 	PitchDamping = 1.9,
 	RollDamping = 1.25,
 	Stations = 4, -- pairs of buoyancy points along the hull
-	SlopePull = 1.25, -- how hard a wave face drags the ship down it: labouring up a great wave, surfing down its back
+	SlopePull = 1.05, -- how hard a wave face drags the ship down it: labouring up a great wave, surfing down its back
 	AirDrag = 0.25, -- drag left while most of the hull is out of the water
 	SlamSpeed = 15, -- studs/s at which the bow meeting water counts as a slam
 	SlamLoss = 0.10, -- share of speed a full slam costs
@@ -87,11 +88,11 @@ ShipConfig.WindShare = { { 0, 0.58 }, { 40, 0.74 }, { 90, 0.98 }, { 130, 1.08 },
 
 ShipConfig.Weapons = {
 	RibBow = { -- the broadside
-		name = "Rib bows", kind = "volley", arc = 38, reload = 5.5, stagger = 0.11,
+		name = "Rib bows", kind = "volley", arc = 38, reload = 5.5, stagger = 0.07,
 		speed = 235, gravity = 62, damage = 34, sailDamage = 8, spread = 1.4, pitch = { min = -6, max = 16 },
 	},
 	OilBolt = { -- broadside again, heavier: close range, sets the hull alight
-		name = "Oil bolts", kind = "volley", arc = 30, reload = 9, stagger = 0.13,
+		name = "Oil bolts", kind = "volley", arc = 30, reload = 9, stagger = 0.08,
 		speed = 175, gravity = 62, damage = 46, sailDamage = 22, spread = 2.2, pitch = { min = -4, max = 12 }, burn = 6,
 	},
 	KeelHarpoon = { -- bow: a line that holds and drags
@@ -198,6 +199,8 @@ ShipConfig.Combat = {
 	BraceSpeed = 0.8, -- bracing costs a little way
 	BraceFrom = 0.2, -- seconds before a brace counts
 	Crippled = 0.22, -- share of hull health at which a ship stops fighting and can be boarded
+	CrippledSpeed = 0.12, -- share of speed left with the mast over the side
+	CrippledList = 0.17, -- radians she lies over
 	BoardRange = 26, -- studs between hulls to throw the lines
 	BoardSpeed = 14, -- and the most the two may differ in speed
 	WeakPointOpen = 5, -- seconds a weak point stays open after a full broadside lands
@@ -260,7 +263,7 @@ export type Sea = {
 }
 export type Wind = { x: number, z: number, strength: number } -- direction it blows TO, strength 0..1.5
 export type Input = { sail: number, rudder: number, brace: boolean }
-export type Mods = { speed: number?, turn: number?, sails: number?, drag: number?, flood: number? }
+export type Mods = { speed: number?, turn: number?, sails: number?, drag: number?, flood: number?, list: number? }
 export type State = {
 	hull: string, t: number, x: number, y: number, z: number,
 	yaw: number, pitch: number, roll: number,
@@ -352,13 +355,14 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local n = C.Stations
 	local lift, pitchPush, rollPush, wet, bowSlam = 0, 0, 0, 0, 0
 	local rest = hull.draft
+	local foot = -rest * (1 - C.Sit)
 	local lowest = math.huge
 	for i = 1, n do
 		local along = -1 + 2 * (i - 1) / (n - 1) -- -1 at the bow
 		local pz = along * halfL
 		for side = -1, 1, 2 do
 			local px = side * halfB
-			local wx, wy, wz = ShipSim.toWorld(s, px, -rest, pz)
+			local wx, wy, wz = ShipSim.toWorld(s, px, foot, pz)
 			local depth = sea.height(wx, wz, t) - wy
 			local push = clamp(depth / rest, 0, 2.6)
 			local v = s.vy - s.vp * along * halfL + s.vr * side * halfB
@@ -397,7 +401,8 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	windLean = (wind.x * rx + wind.z * rz) * C.HeelWind * set * wind.strength
 	local lean = -windLean + clamp(s.u * s.r * C.HeelTurn, -0.2, 0.2) * -1
 	-- roll is softer than pitch: the points give the wave's slope, the lean moves the rest position
-	s.vr += (g * rollPush / points / (halfB * 2.4) + (lean - s.roll * 0.35) * 2.2 - s.vr * C.RollDamping * (0.35 + wet)) * dt
+	local list = (mods.list or 0) * (g / (rest * 2.4) + 0.77) -- the push that holds a flooded hull at that angle
+	s.vr += (g * rollPush / points / (halfB * 2.4) + list + (lean - s.roll * 0.35) * 2.2 - s.vr * C.RollDamping * (0.35 + wet)) * dt
 
 	-- slam: the bow falls into the next wave
 	s.slam = max(0, s.slam - dt * 2.5)
@@ -416,7 +421,9 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local grip = wet > 0.4 and 1 or C.AirDrag
 	local rate = power > s.u and hull.accel or hull.drag * (1 + (mods.drag or 0))
 	s.u += (power - s.u) * rate * grip * dt
-	s.u -= slopeF * g * C.SlopePull * grip * dt * 0.35
+	-- a climb slows her to a crawl but never throws her back
+	local pull = slopeF > 0 and clamp(s.u / (hull.speed * 0.4), 0, 1) or 1
+	s.u -= slopeF * g * C.SlopePull * grip * pull * dt * 0.35
 	s.u -= abs(s.r) * s.u * 0.22 * dt -- turning scrubs speed
 
 	-- rudder: needs way to bite; heavy to start, heavy to stop
@@ -680,12 +687,13 @@ local clamp, max, min = math.clamp, math.max, math.min
 export type Hit = {
 	amount: number, kind: string, -- bolt, fire, harpoon, ram, grip, tail, jaw, wave
 	section: string?, brace: number?, sail: number?, burn: number?,
+	side: number?, -- 1 = struck on starboard, -1 on port
 }
 export type Damage = {
 	hull: string, health: number, maxHealth: number, sails: number, maxSails: number,
 	sections: { [string]: number }, share: number, leaks: number, burning: number,
 	openUntil: number, volley: number, volleyAt: number, lastHit: number,
-	crippled: boolean, sinkingAt: number?, stats: { [string]: number },
+	side: number, crippled: boolean, sinkingAt: number?, stats: { [string]: number },
 }
 
 -- how much a brace takes off, as a share of BraceCut
@@ -706,7 +714,7 @@ function ShipDamage.new(hullId: string, stats: { [string]: number }?): Damage
 		hull = hullId, health = health, maxHealth = health, sails = sails, maxSails = sails,
 		sections = sections, share = 1.6 / #hull.sections, leaks = 0, burning = 0,
 		openUntil = 0, volley = 0, volleyAt = -10, lastHit = -1000,
-		crippled = false, sinkingAt = nil, stats = st,
+		side = 1, crippled = false, sinkingAt = nil, stats = st,
 	}
 end
 
@@ -744,6 +752,9 @@ function ShipDamage.hit(d: Damage, hit: Hit, t: number): number
 	d.sails = max(0, d.sails - (hit.sail or 0) * (1 - cut))
 	d.burning = max(d.burning, hit.burn or 0)
 	d.lastHit = t
+	if hit.side and hit.side ~= 0 then
+		d.side = hit.side
+	end
 	if hit.kind == "bolt" then
 		-- several bolts of one volley together tear the planking open: a weak point shows
 		if t - d.volleyAt > 1.2 then
@@ -821,7 +832,9 @@ end
 -- What the damage does to the sailing, for ShipSim's mods.
 function ShipDamage.mods(d: Damage, out: { [string]: number })
 	out.sails = 0.45 + 0.55 * d.sails / d.maxSails
-	out.speed = (d.stats.speed or 1) * (d.crippled and 0.35 or 1)
+	-- crippled: her mast is over the side, she lies over and is as good as dead in the water
+	out.speed = (d.stats.speed or 1) * (d.crippled and C.CrippledSpeed or 1)
+	out.list = d.crippled and -C.CrippledList * d.side or 0 -- towards the side that was hit last
 	out.turn = (d.stats.turn or 1) * (0.6 + 0.4 * (d.sections.stern or 1))
 	out.drag = d.leaks * 0.25
 end
@@ -974,11 +987,9 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	return shots
 end
 
-local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): number
+-- Tells everyone when a ship is crippled or starts to sink, whatever did it: a bolt, a leak, the fire or a wave.
+local function tellFate(self: World, ship: Ship, wasCrippled: boolean, wasSinking: number?, by: number?)
 	local d = ship.damage
-	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
-	hit.brace = ship.state.brace
-	local taken = ShipDamage.hit(d, hit, ship.state.t)
 	if d.crippled and not wasCrippled then
 		self.emit("crippled", ship, by)
 	end
@@ -987,6 +998,14 @@ local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): 
 		self:unlash(ship.id)
 		self.emit("sinking", ship, by)
 	end
+end
+
+local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): number
+	local d = ship.damage
+	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
+	hit.brace = ship.state.brace
+	local taken = ShipDamage.hit(d, hit, ship.state.t)
+	tellFate(self, ship, wasCrippled, wasSinking, by)
 	return taken
 end
 
@@ -1006,7 +1025,7 @@ local function flyShots(self: World, t0: number, t1: number)
 						local w = ShipConfig.weapon(p.weapon)
 						local from = self.ships[f.from]
 						local taken = hurt(self, ship, {
-							amount = w.damage * (from and from.stats.damage or 1), kind = w.kind == "tether" and "harpoon" or w.burn and "fire" or "bolt",
+							amount = w.damage * (from and from.stats.damage or 1), side = math.sign(sx), kind = w.kind == "tether" and "harpoon" or w.burn and "fire" or "bolt",
 							section = section, sail = w.sailDamage, burn = w.burn,
 						}, f.from)
 						self.emit("hit", ship, section, sx, sy, sz, taken, p, t0 + (t1 - t0) * k, f.from)
@@ -1159,7 +1178,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		end
 	end
 	local m = s.mods
-	m.sails, m.drag = mods.sails, mods.drag
+	m.sails, m.drag, m.list = mods.sails, mods.drag, mods.list
 	m.speed, m.turn = mods.speed * (1 - slow), mods.turn * (1 - slow)
 	if ship.line then
 		tow(self, ship, dt)
@@ -1183,6 +1202,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		return
 	end
 	ShipSim.step(s, ship.input, self.sea, wind, dt)
+	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
 	ShipDamage.tick(d, dt, s.t)
 
 	-- a breaking wave square on the side
@@ -1202,6 +1222,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 			end
 		end
 	end
+	tellFate(self, ship, wasCrippled, wasSinking)
 end
 
 -- studs a sinking hull has gone down, by the share of the sinking that is over: slow, then quick
@@ -1263,7 +1284,7 @@ function ShipWorld.near(self: World, x: number, z: number, radius: number): { an
 			local hull = ShipConfig.hull(ship.hull)
 			table.insert(list, {
 				id = id, hull = ship.hull, x = s.x, z = s.z, yaw = s.yaw, speed = s.u, length = hull.length, beam = hull.beam,
-				crew = ship.crew, owner = ship.owner,
+				crew = ship.crew, owner = ship.owner, helm = ship.helm,
 				noise = clamp((0.15 + 0.25 * s.sail + (s.t - ship.damage.lastHit < 10 and 0.3 or 0)) * (ship.stats.noise or 1), 0, 1),
 			})
 		end
@@ -2095,7 +2116,7 @@ local function drop(id: number)
 	end
 end
 
-local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, sail: number, rudder: number, brace: boolean)
+local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, sail: number, rudder: number, brace: boolean)
 	local ship = ships[id]
 	if not ship then
 		return
@@ -2110,7 +2131,7 @@ local function onState(id: number, packed: { number }, lag: number, health: numb
 		-- somebody else steers: the same inputs give the same ship here
 		p:steer(sail, rudder, brace)
 	end
-	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag }, helm and mine == id and lag or 0)
+	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList }, helm and mine == id and lag or 0)
 end
 
 local function sinkOffset(ship: any, now: number): number
@@ -2950,7 +2971,7 @@ local function beat(dt: number)
 		local d, m, i = ship.damage, ship.state.mods, ship.input
 		local packed = ShipSim.pack(ship.state)
 		eachNear(ship, function(player)
-			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails, d.openUntil, m.sails, m.speed, m.turn, m.drag, i.sail, i.rudder, i.brace)
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, i.sail, i.rudder, i.brace)
 		end)
 	end
 end

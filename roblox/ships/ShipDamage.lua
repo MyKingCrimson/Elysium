@@ -11,12 +11,13 @@ local clamp, max, min = math.clamp, math.max, math.min
 export type Hit = {
 	amount: number, kind: string, -- bolt, fire, harpoon, ram, grip, tail, jaw, wave
 	section: string?, brace: number?, sail: number?, burn: number?,
+	side: number?, -- 1 = struck on starboard, -1 on port
 }
 export type Damage = {
 	hull: string, health: number, maxHealth: number, sails: number, maxSails: number,
 	sections: { [string]: number }, share: number, leaks: number, burning: number,
 	openUntil: number, volley: number, volleyAt: number, lastHit: number,
-	crippled: boolean, sinkingAt: number?, stats: { [string]: number },
+	side: number, crippled: boolean, sinkingAt: number?, stats: { [string]: number },
 }
 
 -- how much a brace takes off, as a share of BraceCut
@@ -37,7 +38,7 @@ function ShipDamage.new(hullId: string, stats: { [string]: number }?): Damage
 		hull = hullId, health = health, maxHealth = health, sails = sails, maxSails = sails,
 		sections = sections, share = 1.6 / #hull.sections, leaks = 0, burning = 0,
 		openUntil = 0, volley = 0, volleyAt = -10, lastHit = -1000,
-		crippled = false, sinkingAt = nil, stats = st,
+		side = 1, crippled = false, sinkingAt = nil, stats = st,
 	}
 end
 
@@ -75,6 +76,9 @@ function ShipDamage.hit(d: Damage, hit: Hit, t: number): number
 	d.sails = max(0, d.sails - (hit.sail or 0) * (1 - cut))
 	d.burning = max(d.burning, hit.burn or 0)
 	d.lastHit = t
+	if hit.side and hit.side ~= 0 then
+		d.side = hit.side
+	end
 	if hit.kind == "bolt" then
 		-- several bolts of one volley together tear the planking open: a weak point shows
 		if t - d.volleyAt > 1.2 then
@@ -152,7 +156,9 @@ end
 -- What the damage does to the sailing, for ShipSim's mods.
 function ShipDamage.mods(d: Damage, out: { [string]: number })
 	out.sails = 0.45 + 0.55 * d.sails / d.maxSails
-	out.speed = (d.stats.speed or 1) * (d.crippled and 0.35 or 1)
+	-- crippled: her mast is over the side, she lies over and is as good as dead in the water
+	out.speed = (d.stats.speed or 1) * (d.crippled and C.CrippledSpeed or 1)
+	out.list = d.crippled and -C.CrippledList * d.side or 0 -- towards the side that was hit last
 	out.turn = (d.stats.turn or 1) * (0.6 + 0.4 * (d.sections.stern or 1))
 	out.drag = d.leaks * 0.25
 end

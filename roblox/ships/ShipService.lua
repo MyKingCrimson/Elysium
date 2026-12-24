@@ -367,7 +367,7 @@ local function beat(dt: number)
 		local d, m, i = ship.damage, ship.state.mods, ship.input
 		local packed = ShipSim.pack(ship.state)
 		eachNear(ship, function(player)
-			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails, d.openUntil, m.sails, m.speed, m.turn, m.drag, i.sail, i.rudder, i.brace)
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, i.sail, i.rudder, i.brace)
 		end)
 	end
 end

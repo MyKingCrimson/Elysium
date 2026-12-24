@@ -19,7 +19,7 @@ for _, id in ShipConfig.HullOrder do
 	local flat = { height = function() return 0 end, ground = function() return -200 end }
 	local s = ShipSim.new(id, 0, 0, 0, 0)
 	run(s, flat, 30, { sail = 0, rudder = 0, brace = false })
-	check(id .. " floats at its waterline", math.abs(s.y) < 0.2 and math.abs(s.pitch) < 0.01, string.format("y %.2f", s.y))
+	check(id .. " floats a little below its drawn waterline", math.abs(s.y + ShipConfig.Sim.Sit * h.draft) < 0.2 and math.abs(s.pitch) < 0.01, string.format("y %.2f", s.y))
 	local t90
 	run(s, flat, 40, { sail = 3, rudder = 0, brace = false }, function(st, t) if not t90 and st.u > h.speed * 0.9 then t90 = t end end)
 	local full = s.u

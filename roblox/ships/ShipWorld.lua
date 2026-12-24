@@ -143,11 +143,9 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	return shots
 end
 
-local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): number
+-- Tells everyone when a ship is crippled or starts to sink, whatever did it: a bolt, a leak, the fire or a wave.
+local function tellFate(self: World, ship: Ship, wasCrippled: boolean, wasSinking: number?, by: number?)
 	local d = ship.damage
-	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
-	hit.brace = ship.state.brace
-	local taken = ShipDamage.hit(d, hit, ship.state.t)
 	if d.crippled and not wasCrippled then
 		self.emit("crippled", ship, by)
 	end
@@ -156,6 +154,14 @@ local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): 
 		self:unlash(ship.id)
 		self.emit("sinking", ship, by)
 	end
+end
+
+local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): number
+	local d = ship.damage
+	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
+	hit.brace = ship.state.brace
+	local taken = ShipDamage.hit(d, hit, ship.state.t)
+	tellFate(self, ship, wasCrippled, wasSinking, by)
 	return taken
 end
 
@@ -175,7 +181,7 @@ local function flyShots(self: World, t0: number, t1: number)
 						local w = ShipConfig.weapon(p.weapon)
 						local from = self.ships[f.from]
 						local taken = hurt(self, ship, {
-							amount = w.damage * (from and from.stats.damage or 1), kind = w.kind == "tether" and "harpoon" or w.burn and "fire" or "bolt",
+							amount = w.damage * (from and from.stats.damage or 1), side = math.sign(sx), kind = w.kind == "tether" and "harpoon" or w.burn and "fire" or "bolt",
 							section = section, sail = w.sailDamage, burn = w.burn,
 						}, f.from)
 						self.emit("hit", ship, section, sx, sy, sz, taken, p, t0 + (t1 - t0) * k, f.from)
@@ -328,7 +334,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		end
 	end
 	local m = s.mods
-	m.sails, m.drag = mods.sails, mods.drag
+	m.sails, m.drag, m.list = mods.sails, mods.drag, mods.list
 	m.speed, m.turn = mods.speed * (1 - slow), mods.turn * (1 - slow)
 	if ship.line then
 		tow(self, ship, dt)
@@ -352,6 +358,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		return
 	end
 	ShipSim.step(s, ship.input, self.sea, wind, dt)
+	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
 	ShipDamage.tick(d, dt, s.t)
 
 	-- a breaking wave square on the side
@@ -371,6 +378,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 			end
 		end
 	end
+	tellFate(self, ship, wasCrippled, wasSinking)
 end
 
 -- studs a sinking hull has gone down, by the share of the sinking that is over: slow, then quick
@@ -432,7 +440,7 @@ function ShipWorld.near(self: World, x: number, z: number, radius: number): { an
 			local hull = ShipConfig.hull(ship.hull)
 			table.insert(list, {
 				id = id, hull = ship.hull, x = s.x, z = s.z, yaw = s.yaw, speed = s.u, length = hull.length, beam = hull.beam,
-				crew = ship.crew, owner = ship.owner,
+				crew = ship.crew, owner = ship.owner, helm = ship.helm,
 				noise = clamp((0.15 + 0.25 * s.sail + (s.t - ship.damage.lastHit < 10 and 0.3 or 0)) * (ship.stats.noise or 1), 0, 1),
 			})
 		end

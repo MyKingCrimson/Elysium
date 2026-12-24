@@ -11,7 +11,7 @@ for _, place in SEAS do
 	for hull in ShipConfig.Hulls do
 		local roll, pitch, slowest = 0, 0, math.huge
 		for _, yaw in { math.pi, 0, math.pi / 2 } do
-			local sea = realSea(place[2], place[3], place[4], { z = 1200, t0 = 104, t1 = 190, radius = 290, height = 95, speed = 30 })
+			local sea = realSea(place[2], place[3], place[4], { x = 0, z = 1200, dx = 0, dz = -1, t0 = 104, t1 = 190, radius = 290, height = 114, speed = 30 })
 			local s = ShipSim.new(hull, 0, 0, yaw, 100)
 			local input = { sail = 3, rudder = 0, brace = false }
 			for step = 1, 60 / DT do

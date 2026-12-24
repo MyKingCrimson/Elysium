@@ -1,14 +1,14 @@
 -- Purpose: the sea thread's real waves turned into the film's axes (the film sails towards +Z). Offline only.
 -- Dependencies: a copy of /mnt/project-files/sea/code-offline as film/sea/ (not committed; the code lives in roblox/sea).
 -- Public: make(x0, z0, rough, rogue?) -> a Sea for ShipSim, with print() of the wave list for the renderer.
---         rogue = { z, t0, t1, radius, height, speed }: one wall of water rolling towards the bow, the sea's own "rogue" disturbance.
+--         rogue = { x, z, dx, dz, t0, t1, radius, height, speed } in film axes: one wall of water rolling along (dx, dz), the sea's own "rogue" disturbance.
 local Sea = require("./sea/Sea")
 local Config = require("./sea/SeaConfig")
 return function(x0, z0, rough, rogue)
 	Sea.setClock(0, 1)
 	Sea.setRough(rough, rough, 0, 1)
 	if rogue then
-		Sea.setDisturbances({ { kind = "rogue", x = x0 - rogue.z, z = z0, t0 = rogue.t0, t1 = rogue.t1, radius = rogue.radius, height = rogue.height, dirX = 1, dirZ = 0, speed = rogue.speed, span = 2600 } })
+		Sea.setDisturbances({ { kind = "rogue", x = x0 - rogue.z, z = z0 + rogue.x, t0 = rogue.t0, t1 = rogue.t1, radius = rogue.radius, height = rogue.height, dirX = -rogue.dz, dirZ = rogue.dx, speed = rogue.speed, span = 2600 } })
 	else
 		Sea.setDisturbances({})
 	end
@@ -30,7 +30,7 @@ return function(x0, z0, rough, rogue)
 			local q = w.Q / (k * w.A * n) * math.min(1, k * w.A * n)
 			print(string.format("W %.9f %.5f %.7f %.7f %.9f %.5f %.6f", k, w.A * rough, dz, -dx, turns * 2 * math.pi / Config.Wrap, q, ph % (2 * math.pi)))
 		end
-		if rogue then print(string.format("R %.1f %.3f %.3f %.1f %.1f %.2f", rogue.z, rogue.t0, rogue.t1, rogue.radius, rogue.height, rogue.speed)) end
+		if rogue then print(string.format("R %.1f %.1f %.3f %.1f %.1f %.2f %.4f %.4f", rogue.x, rogue.z, rogue.t0, rogue.radius, rogue.height, rogue.speed, rogue.dx, rogue.dz)) end
 	end
 	return sea
 end

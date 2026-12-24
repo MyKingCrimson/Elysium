@@ -91,7 +91,7 @@ local function drop(id: number)
 	end
 end
 
-local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, sail: number, rudder: number, brace: boolean)
+local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, sail: number, rudder: number, brace: boolean)
 	local ship = ships[id]
 	if not ship then
 		return
@@ -106,7 +106,7 @@ local function onState(id: number, packed: { number }, lag: number, health: numb
 		-- somebody else steers: the same inputs give the same ship here
 		p:steer(sail, rudder, brace)
 	end
-	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag }, helm and mine == id and lag or 0)
+	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList }, helm and mine == id and lag or 0)
 end
 
 local function sinkOffset(ship: any, now: number): number
