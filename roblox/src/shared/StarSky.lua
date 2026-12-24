@@ -22,6 +22,7 @@ export type View = {
 	level: number, -- 0..1: night, weather and moon together
 	year: number, -- 0..1: place in the year
 	turn: number, -- radians the sphere has turned
+	sun: Vector3?, -- the way to the red giant
 	pole: Vector3, east: Vector3, noon: Vector3, -- the frame it turns in: noon = where the red giant stands at midday
 }
 
@@ -62,6 +63,7 @@ local CFG = {
 		{ Tint = "GardenB", SizePx = 6, Swing = 83, PerYear = 2, Phase = 2.6, Dec = -4 },
 	},
 	GardenHalo = 6,
+	SunGlare = { 9, 24 }, -- degrees from the red giant, while it is up, between which a star comes out of its light: one of the Gardens hung before its rim as a red spark
 	HorizonFade = { 0.03, 0.20 }, -- direction.Y between which a star comes out of the haze
 	Twinkle = { 0.22, 0.65 }, -- share of a star's light that comes and goes: high up, and low over the land
 	TwinkleRate = { 0.7, 3.2 }, -- radians per second, each star its own
@@ -326,6 +328,9 @@ function StarSky.step(cam: Camera, dt: number, view: View)
 	local U = view.noon * c + view.east * s
 	local V = view.east * c - view.noon * s
 	local P = view.pole
+	local sun = view.sun
+	if sun and sun.Y < -0.12 then sun = nil end
+	local glareIn, glareOut = math.cos(math.rad(CFG.SunGlare[1])), math.cos(math.rad(CFG.SunGlare[2]))
 	local Q = CFG.Quality[quality]
 	local F = CFG.Figure
 	local ease = math.min(1, dt * CFG.SightEase * (if moving then 1 else 3))
@@ -370,6 +375,7 @@ function StarSky.step(cam: Camera, dt: number, view: View)
 			local a = 0
 			if on then
 				a = view.level * star.alpha * star.open * smooth(CFG.HorizonFade[1], CFG.HorizonFade[2], dir.Y)
+				if sun then a *= 1 - smooth(glareOut, glareIn, dir:Dot(sun)) end
 			end
 			star.steady = a
 			if star.twinkles and Q.Twinkle and a > 0 then

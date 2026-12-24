@@ -59,6 +59,11 @@ def giant(az, km, size, broad=1.0):
     return [(float((km + far) * np.sin(t)), float(-(km + far) * np.cos(t)), r * size * broad, tall) for t, (_, far, r, tall) in zip(turn, parts)]
 
 
+def bar(az, *parts):
+    """A long low cloud: heaps for a layer, each part (degrees from az, km, radius, height)."""
+    return [(float(km * np.sin(np.radians(az + a))), float(-km * np.cos(np.radians(az + a))), r, tall) for a, km, r, tall in parts]
+
+
 WEATHER = {
     "Clear": dict(Seed=1, Clouds=[layer(1.3, 2.3, 0.5, 3.0, 1.1, seed=2, clear=9), layer(1.0, 5.6, 0.5, 8.0, 2.2, seed=5, clear=9)], Haze=30, Wisp=0.5),
     "Cloudy": dict(Seed=2, Clouds=[layer(1.0, 8.0, 0.72, 11, 2.8, seed=2, clear=8), layer(1.3, 2.3, 0.5, 3.4, 1.2, seed=12, clear=6)], Haze=32, Wisp=0.45),
@@ -72,15 +77,20 @@ WEATHER = {
                   Haze=45, Sheet=dict(seed=0.83, size=0.5, relief=1.0, rag=0.3, mass=1.0), Glow=0.45, Veils=0.5),
     "Fog": dict(Seed=6, Clouds=[layer(0.6, 3.6, 0.92, 3.2, 1.8, seed=17, clear=4, slope=1)], Haze=7, Wisp=0.35, Murk=0.5),
     # mist and awe: a few great soft masses high up, violet underneath, over a far bank
-    # its evening: the same masses with less than half the cover, so open sky shows (before "MistClear": the first name that fits is used)
+    # its evening: the same masses with less than half the cover, so open sky shows, and one lone giant left of the suns, which
+    # sink behind a low cloud (before "MistClear": the first name that fits is used)
     "MistClearDusk": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.73, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
-                                          layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
+                                          layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5),
+                                          layer(0.9, 19, 1, 1, 6, detail=0.42, density=3, seed=4, heaps=giant(199, 42, 1.25, broad=1.2))],
+                          Haze=(30, 30, 80), Carve=(0, 0, 0.6), Foot=0.125),
     # its dawn: open sky and three lone giants a third of the sky apart, so a view holds one, the third far taller; small flat clouds between them
     "MistClearDawn": dict(Seed=1, Clouds=[layer(4.8, 7.5, 0.64, 8, 2.6, detail=0.7, density=5, seed=20, slope=0.5, clear=12, reach=60),
                                       layer(1.1, 4.0, 0.56, 9, 2.0, detail=0.5, density=8, seed=23, clear=24, slope=0.5),
                                       layer(0.9, 19, 1, 1, 6, detail=0.42, density=3, seed=4, heaps=giant(20, 42, 1.25) + giant(138, 48, 1.1)),
-                                      layer(0.9, 29, 1, 1, 6, detail=0.42, density=3, seed=9, heaps=giant(262, 46, 1.4, broad=1.3))],
-                      Haze=(40, 22, 80, 80), Carve=(0, 0, 0.6, 0.6), Foot=0.125, Wisp=0.3),
+                                      layer(0.9, 29, 1, 1, 6, detail=0.42, density=3, seed=9, heaps=giant(262, 46, 1.4, broad=1.3)),
+                                      layer(3.2, 5.4, 1, 1, 3.6, detail=0.45, density=4, seed=11,  # the suns rise out of this one
+                                            heaps=bar(46, (0, 33, 8, 0.5), (13, 31, 7, 0.6), (27, 35, 6, 0.3), (-9, 37, 5, 0.2)))],
+                      Haze=(40, 22, 80, 80, 40), Carve=(0, 0, 0.6, 0.6, 0), Foot=0.125, Wisp=0.3),
     # the clear day, as the owner approved it (Dec 24: "Beautiful")
     "MistClear": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.88, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
                                       layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
@@ -147,11 +157,11 @@ MIST_COLOURS = {
 # painting so that this point stays under the red sun (Theme.Sky.MistSkies.<Sky>.SunAt). Wide: degrees over which
 # the warm side runs out.
 SUNSET = {
-    "MistClearDusk": dict(Az=238, Wide=70, Away="3A688D 8A99B6 C3C6D5 486E96 7F9EBC A7C3DA 91ACCA"),
+    "MistClearDusk": dict(Az=264, Wide=70, Away="3A688D 8A99B6 C3C6D5 486E96 7F9EBC A7C3DA C9B3C4"),
     "MistCloudyDusk": dict(Az=222, Wide=70, Away="356384 7D8FB1 B2BBCE 426A89 7595B3 9EBAD3 88A6C3"),
 }
 # Where the suns come up in a dawn painting, kept there the same way: beside the first giant, or the tall one hid them for minutes.
-SUNRISE = {"MistClearDawn": 45}
+SUNRISE = {"MistClearDawn": 51}
 # A gale carries one slanting veil of rain; SkySystem keeps it on one side of the wind (Theme.Sky.MistSkies.<Sky>.RainAt).
 SHAFT = dict(Az=290, Wide=100, Lean=0.6, Top=30, Share=0.95)
 # The pale strip of sky under a mist storm's ceiling, on the rain's side and round the rest of the horizon: the rain, the

@@ -361,6 +361,13 @@ local function paintColumn(p: Paint, col: number)
 	p.crest[col + 1] = edge
 end
 
+-- The share of row y under a straight line that runs from height a to height b (in rows, counted down).
+local function under(y: number, a: number, b: number): number
+	if math.abs(a - b) < 0.02 then return math.clamp(y + 1 - (a + b) / 2, 0, 1) end
+	local function sum(t: number): number return if t <= 0 then 0 elseif t < 1 then t * t / 2 else t - 0.5 end
+	return (sum(y + 1 - math.min(a, b)) - sum(y + 1 - math.max(a, b))) / math.abs(a - b)
+end
+
 -- The skyline of one column, softened: the crest runs in a straight line to the next columns'
 -- crests, and each row is covered by the share of the column under that line. The land's
 -- colour goes on one row past its edge at no opacity, so no dark fringe is blended in.
@@ -379,11 +386,7 @@ local function softenCrest(p: Paint, col: number)
 	local rgb = buffer.readu32(p.land, from) % 16777216
 	local haze = buffer.readu8(p.haze, from + 3)
 	for y = first, last do
-		-- the share under the line in each half of the column, from its height at the quarter points
-		local cover = 0
-		for _, line in { (before * 3 + here) / 4, (before + here * 3) / 4, (after + here * 3) / 4, (after * 3 + here) / 4 } do
-			cover += math.clamp(y + 1 - line, 0, 1) / 4
-		end
+		local cover = (under(y, before, here) + under(y, here, after)) / 2 -- both halves of the column; exact, or a steep flank shows teeth
 		local i = (base + y * p.width) * 4
 		if y > filled then
 			rgb = buffer.readu32(p.land, i) % 16777216

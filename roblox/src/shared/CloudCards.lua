@@ -50,6 +50,8 @@ local CFG = {
 	-- no small cloud in front of a giant of the painted sky: it takes the giant's size away (VFX critic, Dec 24).
 	Giant = { 0.12, 0.4 }, -- share of a card's width over a giant: where it starts to fade, and where it is gone
 	Land = { 0.1, 0.5 }, -- the same for far mountains: share of a card's lower half with land behind it
+	-- the same for the crowded parts of a painted day: a crisp card before a soft painted cloud looks like a cutting
+	Crowd = { From = 0.4, To = 0.75, Left = 0.15 }, -- painted cloud behind a card: where it starts to fade, where it has, and the share that stays
 	Storm = 0.3, -- share of a card that stays under a painted storm (one with a veil of rain): its ceiling is closed already
 	LookEvery = 12, -- frames between two looks at what stands behind a card; the cards take turns
 	Fade = 0.22, -- share of a layer's reach over which a card fades in and out at its edges
@@ -376,6 +378,7 @@ local function step(dt: number)
 			local size = card.part.Size
 			card.open = (1 - smooth(CFG.Giant[1], CFG.Giant[2], sky.giantBehind(at, size.X, size.Y)))
 				* (1 - smooth(CFG.Land[1], CFG.Land[2], sky.landBehind(at, size.X, size.Y)))
+				* (1 - (1 - CFG.Crowd.Left) * (1 - night) * smooth(CFG.Crowd.From, CFG.Crowd.To, sky.cloudBehind(at, size.X, size.Y)))
 		end
 		card.clear += (card.open - card.clear) * math.min(1, dt * CFG.FadeSpeed * 2)
 		alpha *= card.clear

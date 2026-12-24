@@ -1,7 +1,7 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), StarSky, FogService.
 -- Also starts and steps HorizonRing (the far land painted round the camera, playtest point 17).
--- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(), Sky.giantBehind(at, width, height), Sky.landBehind(at, width, height), Sky.rainSide(),
+-- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(), Sky.giantBehind(at, width, height), Sky.landBehind(at, width, height), Sky.cloudBehind(at, width, height), Sky.rainSide(),
 --   Sky.setContribution(name, t) (adds fog through FogService; city gates use it),
 --   Sky.visibility(key) (how open the middle of a sky disc is, for LensFX), Sky.setCloudCover(test, near) (CloudCards' cover test and its cards near a direction).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
@@ -122,6 +122,7 @@ local CFG = {
 		Lift = 0.12,
 		High = { 0.1, 0.5 }, -- look.Y between which it turns from the red low sun to the sun of the day: red until about 7, full day from 8
 		MaxLift = { 0.72, 0.95 }, -- never asked brighter than this, { low, high in the sky }: at .95 a pale dawn burnt the face out to white, and it read as an eye (VFX critic, Dec 24)
+		Hold = 0.35, -- power on what fog leaves of the low sun (1 for the sun of the day): half see-through, a pale sky washed its red out
 		Clip = 0.6, -- share of the drawn frame cut at the skyline: the disc and its two inner glows
 		-- the painted look: layers bottom to top, Size in disc diameters. Tint names a colour in
 		-- Theme.Sky.RedGiant.Painted ({dusk, day} pairs, of Alpha too, follow the sun's height); Weight "high"
@@ -261,6 +262,7 @@ local CFG = {
 		Veil = { Rise = 5, Hold = 1.2, Fall = 6, Haze = 10 },
 		Times = { { 5, "Dawn" }, { 8, "Day" }, { 17, "Dusk" }, { 20, "Night" } },
 		StormTint = 0.88, -- the same under a painted storm, for the far land too: in pale fog the mountains shone brighter than the sky
+		StormLand = { 0.5, 0.66 }, -- the storm's far land and the haze over it, as shares of that colour: mountains stand dark against the sky
 		HazeTint = 0.65, -- how far the fog takes the painted sky's own horizon colour
 		HazeSpeed = 0.4, -- how fast (per second) the fog colour follows a new sky
 		SwapHazeSpeed = 4, -- the same under the full veil: the old sky's colour has to be gone from the hills before the veil lifts
@@ -1115,6 +1117,7 @@ local function stepStars(cam, dt, level, st)
 		year = st.yearFraction,
 		turn = (Lighting.ClockTime - noonClock) / 24 * 2 * math.pi - st.yearFraction * 2 * math.pi,
 		pole = poleP, east = poleE2, noon = poleE1,
+		sun = sunDirAt(sunClockFor(st.clock)),
 	})
 end
 
@@ -1369,6 +1372,19 @@ function Sky.giantBehind(at: Vector3, width: number, height: number): number
 		end
 	end
 	return most
+end
+
+-- For CloudCards: how much painted cloud a card has behind it, 0..1.
+local CLOUD_POINTS = { { -0.3, 0 }, { 0, 0 }, { 0.3, 0 }, { 0, 0.25 }, { 0, -0.25 } } -- shares of its width and height
+function Sky.cloudBehind(at: Vector3, width: number, height: number): number
+	if not paintedMap then return 0 end
+	local side = Vector3.new(-at.Z, 0, at.X).Unit
+	local sum = 0
+	for _, p in ipairs(CLOUD_POINTS) do
+		local to = at + side * (p[1] * width)
+		sum += paintedVeil(to.X, to.Y + p[2] * height, to.Z)
+	end
+	return sum / #CLOUD_POINTS
 end
 
 -- Where the painted storm's veil of rain hangs: a unit vector on the ground from the camera to its middle (it is about
@@ -1696,12 +1712,14 @@ local function step(dt)
 	if not override then
 		Lighting.ClockTime = engineClk
 	end
-	-- Roblox's own sun disc only shows while it is where the red giant truly is
-	local sunSize = engineTrue and CFG.RedGiant.SkySunAngularSize or 0
+	local redDir = sunDirAt(trueClk)
+	local high = math.floor(smoothstep(CFG.RedGiant.High[1], CFG.RedGiant.High[2], redDir.Y) * 50 + 0.5) / 50
+	-- Roblox's own sun disc only shows while it is where the red giant truly is, and never behind the low sun:
+	-- it burnt white through the red face wherever fog or a cloud made that see-through (VFX critic, Dec 24)
+	local sunSize = if engineTrue then CFG.RedGiant.SkySunAngularSize * high else 0
 	if skyObj.SunAngularSize ~= sunSize then skyObj.SunAngularSize = sunSize end
 
 	-- directions
-	local redDir = sunDirAt(trueClk)
 	local blueDir = blueDirAt(st.clock)
 	local moonDir = sunDirAt(trueClk + 12) -- the moon rides the sun's arc, half a day behind
 	local landLight = if redDir.Y > CFG.SkyLit.FlipAt then redDir else moonDir -- what the far land is lit by
@@ -1719,10 +1737,10 @@ local function step(dt)
 	local fog = FogService.atmosphere()
 
 	-- bodies
-	local visible = w.Sun * (1 - 0.85 * fog.Thick)
+	local clearing = 1 - 0.85 * fog.Thick
+	local visible = w.Sun * clearing
 	local r = bodies.RedGiant
 	placeBody(r, cam, redDir, dt)
-	local high = math.floor(smoothstep(CFG.RedGiant.High[1], CFG.RedGiant.High[2], redDir.Y) * 50 + 0.5) / 50
 	local skyLight = if hazeNow then math.floor(luminance(hazeNow) * 50 + 0.5) / 50 else 0
 	local low = math.floor((1 - smoothstep(CFG.Paint.LowSun[1], CFG.Paint.LowSun[2], redDir.Y)) * 50 + 0.5) / 50
 	if r.palette then
@@ -1744,7 +1762,7 @@ local function step(dt)
 	measureBodies(cam, os.clock())
 	pumpPainter()
 	stepDiscs(cam, os.clock())
-	setFade(r, visible * smoothstep(-0.08, 0.02, redDir.Y))
+	setFade(r, w.Sun * clearing ^ lerp(CFG.RedGiant.Hold, 1, high) * smoothstep(-0.08, 0.02, redDir.Y))
 	setFade(b, visible ^ CFG.BlueDwarf.Hold * smoothstep(-0.05, 0.01, blueDir.Y))
 	local dayGlow = math.max(redUp, blueUp * 0.6)
 	setFade(m, visible * smoothstep(-0.06, 0.03, moonDir.Y) * (1 - 0.75 * dayGlow))
@@ -1874,8 +1892,12 @@ local function step(dt)
 		local H = CFG.Horizon
 		local night = 1 - day
 		local landTint = out:Lerp(Color3.new(1, 1, 1), H.DayLight * day + H.NightLight * night)
-		if hazeNow then landTint = landTint:Lerp(hazeNow, stormTint) end
 		local hazeTint = ac:Lerp(LOOK.Horizon.NightFog, H.NightFog * night)
+		if hazeNow then
+			local S = CFG.SkySet.StormLand
+			landTint = landTint:Lerp(Color3.new(hazeNow.R * S[1], hazeNow.G * S[1], hazeNow.B * S[1]), stormTint)
+			hazeTint = hazeTint:Lerp(Color3.new(hazeNow.R * S[2], hazeNow.G * S[2], hazeNow.B * S[2]), stormTint)
+		end
 		local opacity = math.max(lerp(H.Haze[1], H.Haze[2], fog.Thick), H.NightHaze * night)
 		local sides = nil
 		if box and box.HazeSun and sunAt then -- a sunset: the far land is warm under the suns and cool away from them
