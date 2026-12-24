@@ -101,6 +101,7 @@ function m.FindFirstChildWhichIsA(t, n, deep) for _, c in rawget(t, "d").kids do
 function m.WaitForChild(t, n) return m.FindFirstChild(t, n) or error("waits for ever for " .. n) end
 function m.IsA(t, n) local c = t.ClassName return c == n or n == "BasePart" and (c == "Part" or c == "MeshPart" or c == "WedgePart") end
 function m.GetDescendants(t) local out = {} for _, c in rawget(t, "d").kids do table.insert(out, c) for _, g in m.GetDescendants(c) do table.insert(out, g) end end return out end
+function m.IsDescendantOf(t, of) local p = t.Parent while p do if p == of then return true end p = p.Parent end return false end
 function m.GetChildren(t) return table.clone(rawget(t, "d").kids) end
 function m.SetAttribute(t, k, v) rawget(t, "d").attrs[k] = v end
 function m.GetAttribute(t, k) return rawget(t, "d").attrs[k] end
@@ -132,6 +133,7 @@ function players:GetPlayers() return players.list end
 services.Players = players
 services.RunService = { Heartbeat = signal() }
 KEYS = {}
+services.ProximityPromptService = { PromptButtonHoldBegan = signal(), PromptButtonHoldEnded = signal(), PromptTriggered = signal() }
 services.UserInputService = { InputBegan = signal(), GetFocusedTextBox = function() return nil end, IsKeyDown = function(_, k) return KEYS[k] == true end, IsGamepadButtonDown = function() return false end }
 meshes = 0
 services.AssetService = {

@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how a swimmer moves: strokes that push and let go, gliding, sinking, duck dives, waves that roll you, the leap out. Pure numbers.
 -- Dependencies: DiveConfig, DiveRules (drift, burden).
--- Public: new(), step(state, input, env, dt) -> vx, vy, vz (what the body's speed becomes); state.mode, .phase, .pitch, .yaw, .roll for the pose.
+-- Public: new(), step(state, input, env, dt) -> vx, vy, vz (what the body's speed becomes); facing(from, find, yaw), take(input, from, find, yaw, lift) (sets the input so that both hands come to a find); state.mode, .phase, .pitch, .yaw, .roll for the pose.
 
 local Config = require("./DiveConfig")
 local Rules = require("./DiveRules")
@@ -10,6 +10,7 @@ local M, V = Config.Move, Config.Wave
 export type Input = {
 	x: number, y: number, z: number, -- where the player wants to go, world space, length 0..1; y from the look and the keys
 	strong: boolean, kick: boolean, down: boolean,
+	take: number?, lift: number?, -- both hands at a find: the way the body faces meanwhile; how far it is lifted
 }
 export type Env = {
 	y: number, -- the middle of the body
@@ -43,6 +44,24 @@ end
 local function turn(v: number, want: number, rate: number, dt: number): number
 	local d = (want - v + math.pi) % (2 * math.pi) - math.pi
 	return v + d * (1 - math.exp(-rate * dt))
+end
+
+-- The way to face a find, settled once: whoever is right over it keeps their own.
+function Move.facing(from: Vector3, find: Vector3, yaw: number): number
+	local dx, dz = find.X - from.X, find.Z - from.Z
+	return if dx * dx + dz * dz > 0.8 then math.atan2(-dx, -dz) else yaw
+end
+
+-- Head down over a find, never feet first: the body hangs a little behind and above it, and comes upright as it lifts it (lift 0..1).
+function Move.take(input: Input, from: Vector3, find: Vector3, yaw: number, lift: number)
+	local T = M.Take
+	local back, up = T.Back[1] + (T.Back[2] - T.Back[1]) * lift, T.Up[1] + (T.Up[2] - T.Up[1]) * lift
+	local s, c = math.sin(yaw), math.cos(yaw)
+	local x, y, z = find.X + s * back - c * T.Side - from.X, find.Y + up - from.Y, find.Z + c * back + s * T.Side - from.Z
+	local far = math.sqrt(x * x + y * y + z * z)
+	local k = math.min(1, far / T.Near) / math.max(far, 0.1)
+	input.x, input.y, input.z, input.take, input.lift = x * k, y * k, z * k, yaw, lift
+	input.strong, input.kick, input.down = false, false, false
 end
 
 -- A stroke pushes for part of its cycle: strongest where legs snap shut (breast, under), twice a cycle in the crawl.
@@ -100,6 +119,9 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 		end
 	else
 		mode = if wants < 0.15 then (if drift < -5 or env.stone then "sink" else "glide") elseif input.strong then "strong" else "under"
+	end
+	if input.take and not top then
+		mode = "take"
 	end
 	s.mode = mode
 
@@ -159,12 +181,16 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	local vx, vz = s.vx - cx, s.vz - cz
 	local going = math.sqrt(vx * vx + vz * vz)
 	local before = s.yaw
-	if flat > 0.15 or (going > 2.5 and not top) then
+	if mode == "take" then
+		s.yaw = turn(s.yaw, input.take :: number, M.Turn * 0.6, dt)
+	elseif flat > 0.15 or (going > 2.5 and not top) then
 		local tx, tz = if flat > 0.15 then input.x else vx, if flat > 0.15 then input.z else vz
 		s.yaw = turn(s.yaw, math.atan2(-tx, -tz), if top then M.TurnTop else M.Turn, dt)
 	end
 	local lie: number
-	if mode == "tread" then
+	if mode == "take" then
+		lie = M.Take.Lie[1] + (M.Take.Lie[2] - M.Take.Lie[1]) * (input.lift or 0)
+	elseif mode == "tread" then
 		lie = 0.1
 	elseif mode == "crawl" then
 		lie = 1.5

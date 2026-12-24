@@ -18,12 +18,15 @@ The user's words (24 December): "a proper swimming and diving mechanic that lets
 ## On the swell
 A swimmer moves with the speed of the water below and swims only on top of it (`state.rise`), so nobody hangs over a trough. Lying in the crawl the body rides higher than upright (`FloatLying`, `Float`). Somebody who leaps in gets the character attribute `SeaDive` before `SeaSwim`: the crew then hears of a dive, not of a man overboard.
 
+## Taking a find
+Holding the prompt brings the diver head down over the find (`DiveMove.facing`, `DiveMove.take`, pose `take` in `SwimPose`): one hand on the rim, the other lifts it out and holds it for a second. Swimming on lets go at once. Numbers: `Config.Move.Take`. The server knows nothing of it: what is given is still decided by `DiveService`.
+
 ## Triangles of the models
-Street 60,472, Barge 59,481, Jaeger 61,930, Gardens 193,151 (41 meshes, largest 8,201; the heavy one, to be thinned on low quality once measured in Studio), Press 31,664, TollFleet 57,967, Grave 22,438, Offering 79,904, all 16 finds together 23,286. Only one site is ever in sight. A piece of a shoal (eight fish) 280, a jellyfish 464, the moray 3,538 near and 1,618 far.
+Street 60,472, Barge 59,481, Jaeger 61,930, Gardens 193,151 (41 meshes, largest 8,201; the heavy one, to be thinned on low quality once measured in Studio), Press 31,664, TollFleet 57,967, Grave 22,438, Offering 82,784 all 16 finds together 23,286. Only one site is ever in sight. A piece of a shoal (eight fish) 280, a jellyfish 464, the moray 3,538 near and 1,618 far.
 
 ## Life
 `DiveLife`: the same squares of the sea hold the same shoals and jellyfish for everybody, worked out on each client, nothing sent. By quality level at most 12 / 30 / 50 / 72 pieces of eight fish and 4 / 8 / 14 / 20 jellyfish, moved with one BulkMoveTo; beyond 120 studs every fourth frame. Shoals part before a diver. One coral in five glows, in two colours (`model/sites.py`, `polyps`); `DiveSites.glow` says where the few real lights go.
-From a ship everything takes on the water's colour by the sea's rule (`SeaClear.tone`), glowing things deeper down go to `SeaRender.below`, and finds do not show at all.
+From a ship everything takes on the water's colour by the sea's rule (`SeaClear.tone`), glowing things deeper down go to `SeaRender.below` as a few separate lights with dark rock between them, a rose shine becomes violet or blue-green (it read as blood), and finds do not show at all.
 `DiveEel`: the moray, moved by `ReplicatedStorage.MorayMotion` (from PR 53, unchanged; needs MotionMath, StrikeFlow, BoneRig). The server judges the bite when the mouth arrives.
 
 ## The water's look

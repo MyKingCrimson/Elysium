@@ -1,9 +1,10 @@
 --!strict
 -- Purpose: your own body in the water: reads keys, pad and touch, asks DiveMove how to move, drives the root; and the swimming pose of every swimmer.
 -- Dependencies: DiveMove, DiveRules, SwimPose, DiveSites, DiveLook, DiveScene, DiveHud, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
--- Public: start(), step(dt), isSwimming(), pose(char, root, dt) -> pose? (CombatClient, for Locomotion), view (what the screen parts read).
+-- Public: start(), step(dt), isSwimming(), reaching() -> hands at a find?, pose(char, root, dt) -> pose? (CombatClient, for Locomotion), view (what the screen parts read).
 
 local Players = game:GetService("Players")
+local ProximityPromptService = game:GetService("ProximityPromptService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
@@ -34,7 +35,8 @@ local remote: RemoteEvent
 local rules: any = Rules.new(0)
 local ruleEnv = { under = false, wet = false, depth = 0, effort = 0, region = "", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 }
 local move: any = Move.new()
-local input = { x = 0, y = 0, z = 0, strong = false, kick = false, down = false }
+local input = { x = 0, y = 0, z = 0, strong = false, kick = false, down = false, take = nil :: number?, lift = nil :: number? }
+local taking: { at: Vector3, yaw: number, got: number? }? -- the find under the diver's hands; got = seconds since it came loose
 local env = { y = 0, surface = 0, level = 0, slope = 0, slopeX = 0, slopeZ = 0, cx = 0, cz = 0, hx = 0, hz = 0, floor = -1e3, load = 0, armour = 0, extra = 0, speed = 1, stone = false }
 
 local driver: { force: LinearVelocity, turn: AlignOrientation, at: Attachment, human: Humanoid, root: BasePart }?
@@ -70,7 +72,7 @@ local function leave(launch: Vector3?)
 	if not d then
 		return
 	end
-	driver, climb = nil, nil
+	driver, climb, taking = nil, nil, nil
 	d.force:Destroy()
 	d.turn:Destroy()
 	d.at:Destroy()
@@ -171,6 +173,37 @@ local function readInput(human: Humanoid, top: boolean)
 	end
 	input.x, input.y, input.z = v.X, v.Y, v.Z
 	input.kick, kickAsked = kickAsked, false
+end
+
+---------------------------------------------------------------------- hands at a find
+
+local function reachFor(prompt: ProximityPrompt)
+	local d, finds, holder = driver, workspace:FindFirstChild("DiveFinds"), prompt.Parent
+	if not d or not finds or not holder or not prompt:IsDescendantOf(finds) then
+		return
+	end
+	local at: Vector3? = if holder:IsA("BasePart") then holder.Position elseif holder:IsA("Attachment") then holder.WorldPosition else nil
+	if at then
+		taking = { at = at, yaw = Move.facing(d.root.Position, at, move.yaw) }
+	end
+end
+
+-- The body holds still while the hands work and shows for a moment what they brought up. Whoever swims on is let go at once.
+local function stepTaking(dt: number, from: Vector3)
+	input.take, input.lift = nil, nil
+	local t = taking
+	if not t then
+		return
+	end
+	if t.got then
+		t.got += dt
+	end
+	local lift = math.clamp((t.got or 0) / M.Take.Lift, 0, 1)
+	if input.x * input.x + input.y * input.y + input.z * input.z > 0.02 or input.kick or (t.got or 0) > M.Take.Lift + M.Take.Hold then
+		taking = nil
+		return
+	end
+	Move.take(input, from, t.at, t.yaw, lift)
 end
 
 ---------------------------------------------------------------------- hauling out
@@ -274,6 +307,10 @@ function Client.isSwimming(): boolean
 	return driver ~= nil
 end
 
+function Client.reaching(): boolean
+	return taking ~= nil
+end
+
 function Client.step(dt: number)
 	local now = SeaClock.now()
 	eye(dt, now)
@@ -335,6 +372,7 @@ function Client.step(dt: number)
 		env.hx, env.hz = Sites.stream(site, p.X, p.Z)
 	end
 	readInput(human, top)
+	stepTaking(dt, p)
 	if jumpAsked then
 		jumpAsked = false
 		if env.stone then
@@ -387,7 +425,7 @@ end
 
 type Seen = { pose: any, phase: number, turn: number, yaw: number, mode: string, at: number }
 local seen: { [Model]: Seen } = setmetatable({}, { __mode = "k" }) :: any
-local poseInput = { mode = "tread", phase = 0, speed = 0, turn = 0, strain = 0, stone = false, climb = nil :: number? }
+local poseInput = { mode = "tread", phase = 0, speed = 0, turn = 0, strain = 0, stone = false, climb = nil :: number?, lift = nil :: number? }
 
 -- Others only send where their body is and how it lies: the stroke is read from that.
 local function guess(root: BasePart, surface: number, stone: boolean): string
@@ -415,7 +453,7 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 	local speed = root.AssemblyLinearVelocity.Magnitude
 	if char == player.Character and driver then
 		s.mode, s.phase = move.mode, move.phase
-		poseInput.climb = climb and climb.t or nil
+		poseInput.climb, poseInput.lift = climb and climb.t or nil, input.lift
 		poseInput.strain = if view.under then math.clamp(1 - view.breath / view.full / Config.Breath.Low, 0, 1) else 0
 	else
 		s.at -= dt
@@ -424,7 +462,7 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 			s.mode = guess(root, Sea.height(root.Position.X, root.Position.Z, SeaClock.now()), char:GetAttribute("DiveStone") == true)
 		end
 		s.phase = (s.phase + ((M.Cycle :: any)[s.mode] or 0.35) * dt) % 1
-		poseInput.climb, poseInput.strain = nil, 0
+		poseInput.climb, poseInput.strain, poseInput.lift = nil, 0, nil
 	end
 	local _, yaw = root.CFrame:ToOrientation()
 	local rate = ((yaw - s.yaw + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-3)
@@ -482,8 +520,21 @@ function Client.start()
 			strongLatch = not strongLatch
 		end
 	end)
+	ProximityPromptService.PromptButtonHoldBegan:Connect(reachFor)
+	ProximityPromptService.PromptTriggered:Connect(function()
+		if taking then
+			taking.got = taking.got or 0
+		end
+	end)
+	ProximityPromptService.PromptButtonHoldEnded:Connect(function()
+		task.defer(function() -- a finished hold ends too: what it brought up is still shown
+			if taking and not taking.got then
+				taking = nil
+			end
+		end)
+	end)
 	player.CharacterRemoving:Connect(function()
-		driver, climb = nil, nil
+		driver, climb, taking = nil, nil, nil
 		view.swimming, view.under, view.taken = false, false, 0
 		hold(false)
 	end)

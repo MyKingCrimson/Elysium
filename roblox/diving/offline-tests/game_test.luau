@@ -114,6 +114,16 @@ grab("cask")
 check(d.taken == 5 and said[#said]:find("More than is given"), "the fifth is noticed")
 check(count("DrownedName") == 1, "carries a name")
 -- far away nothing can be taken
+do -- the hands go to what is being taken, show it, and let go
+	local hub, prompt = services.ProximityPromptService, nearFind("chest"):FindFirstChildWhichIsA("ProximityPrompt", true)
+	hub.PromptButtonHoldBegan:Fire(prompt) frame(1 / 30) check(Client.pose(char, root, 1 / 30), "a pose at the chest")
+	check(Client.reaching(), "reaches for the chest")
+	hub.PromptTriggered:Fire(prompt) hub.PromptButtonHoldEnded:Fire(prompt) frame(1 / 30) check(Client.reaching(), "holds it for a moment")
+	for _ = 1, 70 do frame(1 / 30) end check(not Client.reaching(), "and lets go")
+	hub.PromptButtonHoldBegan:Fire(prompt) frame(1 / 30) hub.PromptButtonHoldEnded:Fire(prompt) check(not Client.reaching(), "whoever lets the key go lets the chest go")
+	hub.PromptButtonHoldBegan:Fire(prompt) frame(1 / 30) human.MoveDirection = Vector3.new(1, 0, 0) frame(1 / 30) check(not Client.reaching(), "whoever swims on lets go") human.MoveDirection = Vector3.zero
+	hub.PromptButtonHoldBegan:Fire(human) check(not Client.reaching(), "other prompts are none of its business")
+end
 do local model = nearFind("chest") local was = root.CFrame root.CFrame = CFrame.new(root.Position + Vector3.new(60, 0, 0)) tick(0.2)
 	local prompt = model:FindFirstChildWhichIsA("ProximityPrompt", true) prompt.PromptButtonHoldBegan:Fire(ME) clock += 5 prompt.Triggered:Fire(ME)
 	check(count("PathCoin") == 0, "not from sixty studs away") root.CFrame = was end
@@ -181,6 +191,7 @@ local hole = finds:FindFirstChild("DiveEel")
 check(hole, "an eel lives here")
 root.CFrame = hole.CFrame * CFrame.new(0, 3, -9)
 local hp = human.Health
+for _ = 1, 100 do tick(0.2) if Service.state(ME).wet then break end end -- low water bares the street
 for _ = 1, 8 do tick(0.2) Client.step(0.03) end
 check(human.Health < hp - 5, "it bites whoever stays")
 check(typeof_(hole:GetAttribute("Aim")) and hole:GetAttribute("Reach") <= 12.2, "clients know where to and how far")

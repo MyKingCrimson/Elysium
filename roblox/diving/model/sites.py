@@ -439,7 +439,10 @@ def offering():
     for x, z, y in [(-22, 0, -90), (22, 0, 90), (-11, 26, -23), (11, 26, 23)]: S += put(devotee(True, "stone", (1.12, 1.12, 1.14)), (x, .8, z), y)
     out["Praying"] = S; O = []
     for i in range(260): a, r = g.uniform(0, 6.283), 17 * math.sqrt(g.random()); O.append(lathe([(0, 0), (.34, 0), (.34, .1), (0, .1)], 6, "silver", np.array((1, .9, .66)) * g.uniform(.6, 1.1)).move((math.cos(a) * r, .93, math.sin(a) * r), rot(g.uniform(0, 360), g.uniform(-14, 14), g.uniform(-14, 14))))
-    for i in range(26): a, r = g.uniform(0, 6.283), g.uniform(17, 31); O.append(amphora(g.uniform(.8, 1.4), np.array((.9, .92, .98)) * g.uniform(.7, 1.05)).move((math.cos(a) * r, .8, math.sin(a) * r), rot(g.uniform(0, 360), 84 if i % 3 == 0 else g.uniform(-5, 5), 0)))
+    for i in range(26):  # their points can't stand on stone: most lie, some lean in a hollow of silt
+        a, r, big = g.uniform(0, 6.283), g.uniform(17, 31), g.uniform(.8, 1.4); C2 = np.array((.9, .92, .98)) * g.uniform(.7, 1.05); x, z = math.cos(a) * r, math.sin(a) * r
+        if i % 3: O.append(amphora(big, C2).move((x, .8 + .72 * big, z), rot(g.uniform(0, 360), g.uniform(94, 99), 0)))
+        else: O.append(amphora(big, C2).move((x, .8 - .62 * big, z), rot(g.uniform(0, 360), g.uniform(20, 34), 0))); O.append(rock((1.5 * big, .55 * big, 1.4 * big), 2, .25, "silt", (1, 1, 1), i, .3).move((x, .78, z)))
     for i in range(40): a, r = g.uniform(0, 6.283), g.uniform(20, 33); O += put([m.move(scale=1.1) for m in FINDS["name"]()][:1] + [box(.5, .74, .09, "bone", .03, (1.2, 1.2, 1.15)).move((.3, .9, -.17))], (math.cos(a) * r, .7, math.sin(a) * r), g.uniform(0, 360))
     out["Given"] = O; out["Silt"] = mounds(18, 14, 25, [(38, 0), (-38, 10), (0, -84), (30, -30), (-30, -36), (-20, 70)], keep=3)
     out["Life"] = grow(C + D, 60, 27, ("coral", "barnacle", "barnacle"), size=1.2) + grow(R, 20, 28, ("coral",)); return out

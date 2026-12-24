@@ -23,7 +23,7 @@ function Diver:step(input, env, dt, strain)
 end
 function Diver:show(dt, speed, strain, stone, climb)
 	local m, b = self.move, self.body
-	local p = POSE.update(self.pose, dt, { mode = m.mode, phase = m.phase, speed = speed, turn = self.turn, strain = strain, stone = stone, climb = climb })
+	local p = POSE.update(self.pose, dt, { mode = m.mode, phase = m.phase, speed = speed, turn = self.turn, strain = strain, stone = stone, climb = climb, lift = self.lift })
 	b.pos = self.pos
 	b.root.CFrame = CFrame.new(self.pos) * CFrame.Angles(0, m.yaw, 0) * CFrame.Angles(-m.pitch, 0, 0) * CFrame.Angles(0, m.roll, 0)
 	for _, key in ipairs(b.ORDER) do b.joints[key].Transform = TOJOINT(b.joints[key], p[key]) end

@@ -9,6 +9,7 @@ export type Input = {
 	climb: number?, -- 0..1 through hauling out, else nil
 	strain: number, -- 0 calm, 1 out of breath
 	armed: boolean?, stone: boolean?,
+	lift: number?, -- mode take: 0 both hands at the find, 1 it is held up before the face
 }
 export type Angles = { number }
 export type State = { pose: { [string]: Angles }, want: { [string]: Angles }, time: number, seed: number, mode: string, since: number }
@@ -179,6 +180,27 @@ local function sink(w: { [string]: Angles }, t: number, stone: boolean)
 	pair(w, "A", -40, 0, 0)
 end
 
+-- Both hands at a find: the left holds on to the rim, the right goes in, closes, and brings it up before the eyes. The legs tread slowly behind.
+local function take(w: { [string]: Angles }, t: number, lift: number)
+	local k = smooth(lift)
+	local feel = math.sin(t * 2.3) * (1 - k)
+	set(w, "R", 0, 0, 0)
+	set(w, "W", 4 - 6 * k, 6 * k, 0)
+	set(w, "N", -12 + 16 * k, 0, 0)
+	set(w, "RS", 158 - 56 * k + 5 * feel, 0, -22 + 4 * k)
+	set(w, "RE", 16 + 40 * k - 6 * feel, 0, 0)
+	set(w, "RW", 12 - 20 * k, 0, 8 * feel)
+	set(w, "LS", 142 - 88 * k, 0, -20 - 22 * k)
+	set(w, "LE", 34, 0, 0)
+	set(w, "LW", -16, 0, 0)
+	for i, side in { "R", "L" } do
+		local own = math.sin(t * 1.7 + i * 2.6)
+		set(w, side .. "H", 4 + 11 * own, 0, if i == 1 then 9 else -9)
+		set(w, side .. "K", -30 - 14 * math.sin(t * 1.7 + i * 2.6 - 1), 0, 0)
+		set(w, side .. "A", -40, 0, 0)
+	end
+end
+
 local function tumble(w: { [string]: Angles }, t: number)
 	set(w, "R", 0, 0, 0)
 	set(w, "W", -26, 14 * math.sin(t * 7), 0)
@@ -225,7 +247,7 @@ local function climb(w: { [string]: Angles }, u: number)
 end
 
 -- how quickly the body goes over into each way of moving
-local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, climb = 22 }
+local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, climb = 22, take = 7 }
 
 function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles }
 	s.time += dt
@@ -257,6 +279,8 @@ function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles
 		dolphin(w, u, 1)
 	elseif mode == "sink" then
 		sink(w, t, input.stone == true)
+	elseif mode == "take" then
+		take(w, t, input.lift or 0)
 	elseif mode == "tumble" then
 		tumble(w, t)
 	else

@@ -254,7 +254,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 			end
 		end
 		for _, d in home.jellies do
-			local own = Theme.Dive.Life.Glow[d.j.tint]
+			local own = Theme.Dive.Life.Glow[if under then d.j.tint else 1 + d.j.tint % 2] -- from a ship a rose shine looks like blood in the water
 			for k, p in d.parts do
 				p.Color = Life.fromAbove(own:Lerp(Theme.Dive.Life.Deep, 0.12 * (k - 1)), true, d.j.x, d.j.y, d.j.z, under, now)
 			end

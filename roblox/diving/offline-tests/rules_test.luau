@@ -85,6 +85,26 @@ for _, site in Sites.Sites do -- nobody swims into a held place, not even with e
 	check(nearest > last + 15, site.id .. " held: came within " .. nearest .. ", last find at " .. last)
 	check(nearest < site.radius, site.id .. " can be seen from where the stream stops a diver")
 end
+for _, side in { 0, 1.1, 2.4, -2 } do -- both hands at a find: head down over it, still, then upright with what it lifted
+	local s, e, find = Move.new(), sea({ y = -36, floor = -42 }), Vector3.new(6 * math.cos(side), -41, 6 * math.sin(side))
+	local x, z, i = 0, 0, inp()
+	local yaw = Move.facing(Vector3.new(0, e.y, 0), find, s.yaw)
+	local function hands(seconds, lift)
+		for _ = 1, 60 * seconds do
+			Move.take(i, Vector3.new(x, e.y, z), find, yaw, lift)
+			local vx, vy, vz = Move.step(s, i, e, 1 / 60)
+			x += vx / 60 e.y += vy / 60 z += vz / 60
+		end
+	end
+	hands(5, 0)
+	local high, lies = e.y, s.pitch
+	check(s.mode == "take", "takes")
+	check(e.y > find.Y + 1, "above it, not in the floor")
+	check(math.sqrt((x - find.X) ^ 2 + (z - find.Z) ^ 2) < 3, "within reach of the hands")
+	check(math.sqrt(s.vx ^ 2 + s.vy ^ 2 + s.vz ^ 2) < 1.5, "still while the hands work")
+	hands(1.5, 1)
+	check(e.y > high + 0.5 and math.abs(s.pitch) < math.abs(lies) - 0.4, "comes upright as it lifts")
+end
 do -- a swimmer rides the swell up and down, and does not hang over the trough
 	local s, e = Move.new(), sea()
 	local worst = 0

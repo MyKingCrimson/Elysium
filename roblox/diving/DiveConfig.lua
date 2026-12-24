@@ -57,6 +57,7 @@ Config.Move = {
 	FastMost = 24, FastIdle = 3, Brake = 12, -- a plunge is braked down to these speeds
 	Belly = 1.9, -- the middle of the body stays this far off the ground
 	Leap = 15, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
+	Take = { Back = { 1.7, 2.5 }, Up = { 1.9, 3.3 }, Lie = { 2.2, 1.0 }, Side = 0.95, Near = 5, Lift = 0.7, Hold = 1 }, -- lifting a find: how far the middle of the body stays behind and above it and how it lies (from upright, radians), at the find and with it held up; Side = the right hand, not the head, is over it; Near = where it slows down; Lift, Hold = seconds
 	Turn = 7, TurnTop = 9, -- how fast the body follows where it is going
 	Current = 1, CurrentFades = 50, CurrentLeast = 0.12, -- the sea's stream weakens with depth
 	Cycle = { tread = 0.62, breast = 0.72, crawl = 1.02, under = 0.7, strong = 1.15 }, -- strokes a second
