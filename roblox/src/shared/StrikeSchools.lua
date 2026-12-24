@@ -270,12 +270,14 @@ local function emitterOf(node: Node, key: string, spec: any): ParticleEmitter?
 	e.Drag = spec.Drag or 0
 	e.ZOffset = spec.ZOffset or 0
 	e.EmissionDirection = Enum.NormalId.Top
+	if spec.Turn then e.Rotation = NumberRange.new(-spec.Turn, spec.Turn) end
 	e.Brightness = spec.Bright or 1
-	-- Hold: a flipbook that burns out by itself is only let in and out
+	-- Hold: a flipbook that burns out by itself is only let in and out (a number: the moment it is let out, before its last frames)
 	e.Transparency = NumberSequence.new(if spec.Hold then {
 		NumberSequenceKeypoint.new(0, 1),
 		NumberSequenceKeypoint.new(0.08, spec.Alpha[1]),
-		NumberSequenceKeypoint.new(0.8, spec.Alpha[2]),
+		NumberSequenceKeypoint.new(if spec.Hold == true then 0.8 else spec.Hold, spec.Alpha[2]),
+		NumberSequenceKeypoint.new(if spec.Hold == true then 0.99 else spec.Hold + 0.1, 1),
 		NumberSequenceKeypoint.new(1, 1),
 	} else {
 		NumberSequenceKeypoint.new(0, spec.Alpha[1]),

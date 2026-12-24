@@ -15,10 +15,10 @@ local bursts = {}
 M.onEmit(function(e, count)
 	local c = frameOf(e.Parent)
 	local a = e.Acceleration or vec()
-	table.insert(bursts, string.format('{"n":%d,"p":[%s],"d":[%s],"tex":"%s","life":[%s,%s],"speed":[%s,%s],"spread":%s,"drag":%s,"acc":[%s],"size":%s,"alpha":%s,"col":%s,"em":%s,"z":%s,"flip":%d,"vel":%d,"br":%s,"lit":%s}',
+	table.insert(bursts, string.format('{"n":%d,"p":[%s],"d":[%s],"tex":"%s","life":[%s,%s],"speed":[%s,%s],"spread":%s,"drag":%s,"acc":[%s],"size":%s,"alpha":%s,"col":%s,"em":%s,"z":%s,"flip":%d,"vel":%d,"br":%s,"lit":%s,"turn":%s}',
 		count, v3(c.Position), v3(c.UpVector), e.Texture, n(e.Lifetime.Min), n(e.Lifetime.Max), n(e.Speed.Min), n(e.Speed.Max), n(e.SpreadAngle.X), n(e.Drag or 0), v3(a),
 		keys(e.Size, n), keys(e.Transparency, n), keys(e.Color, rgb), n(e.LightEmission), n(e.ZOffset or 0),
-		if e.FlipbookLayout then (if tostring(e.FlipbookLayout):find("8x8") then 8 elseif tostring(e.FlipbookLayout):find("4x4") then 4 else 2) else 0, if tostring(e.Orientation):find("VelocityParallel") then 1 else 0, n(e.Brightness or 1), n(e.LightInfluence)))
+		if e.FlipbookLayout then (if tostring(e.FlipbookLayout):find("8x8") then 8 elseif tostring(e.FlipbookLayout):find("4x4") then 4 else 2) else 0, if tostring(e.Orientation):find("VelocityParallel") then 1 else 0, n(e.Brightness or 1), n(e.LightInfluence), if e.Rotation then n(e.Rotation.Max) else "0"))
 end)
 
 return {

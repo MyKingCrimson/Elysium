@@ -137,7 +137,8 @@ local function play(model: Model)
 	local blowing = true
 	local patches: { Patch } = {}
 	local ice: { Point } = {}
-	local looked, streamed, rolled, smoked, flamed = 0, 0, 0, 0, 0
+	local iceLit = false
+	local looked, streamed, rolled, smoked, flamed, rimed = 0, 0, 0, 0, 0, 0
 	local from, way = mouth.WorldPosition, mouth.WorldCFrame.LookVector
 	local landing, normal, long = from + way * reach, UP, reach
 	local landedAt: number? = nil
@@ -165,12 +166,18 @@ local function play(model: Model)
 		stain.a0.WorldCFrame = CFrame.fromMatrix(base - along * half, along, across)
 		stain.a1.WorldCFrame = CFrame.fromMatrix(base + along * half, along, across)
 		stain.beam.FaceCamera = false
-		stain.beam.LightInfluence = 1 -- lies on the ground, so it is as dark as the ground at night
+		stain.beam.LightInfluence = row.StainLit -- lies on the ground, so it is as dark as the ground at night
 		stain.beam.Width0, stain.beam.Width1 = half * 2, half * 2
 		stain.beam.Transparency = NumberSequence.new(1)
 		stain.beam.Enabled = true
 		touch(row.Touch, hit.Position, { Size = half, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
-		if row.Ice then growIce(row, ice, hit.Position, up, away, half * 0.85, now) end
+		if row.Ice then
+			growIce(row, ice, hit.Position, up, away, half * 0.85, now)
+			if #ice > 0 and not iceLit then -- a faint light among the points, or they are black shapes at night
+				iceLit = true
+				kit.shine(row.Ice, function(): Vector3? return if #ice > 0 and os.clock() < t0 + row.Ice.Stay[1] then patches[1] and patches[1].at + UP * 3.5 else nil end, true)
+			end
+		end
 	end
 
 	-- what the breath passes over: the ground under its low part, and around the place where it lands
@@ -230,8 +237,9 @@ local function play(model: Model)
 					local p = patches[math.max(1, #patches - math.floor(math.random() ^ 2 * 7))]
 					local a = (math.random() - 0.5) * 2 * (if row.Spread > 0 then math.pi * 0.8 else 0.5)
 					local go = p.away * math.cos(a) + p.away:Cross(UP) * math.sin(a)
-					local puff = row.Puffs[row.Roll[1]]
-					kit.burst(row, row.Roll, p.at + go * (width * 0.5 * math.random()) + UP * (puff.Size[1] * row.Lift), (go + UP * 0.12).Unit, Vector3.zero, 1, 1)
+					local names = row.Roll[math.random(#row.Roll)]
+					local puff = row.Puffs[names[1]]
+					kit.burst(row, names, p.at + go * (width * 0.5 * math.random()) + UP * (puff.Size[2] * row.Lift), (go + UP * 0.12).Unit, Vector3.zero, 1, 1)
 				end
 				smoked += row.SmokeRate[level] * dt
 				while smoked >= 1 do
@@ -250,8 +258,8 @@ local function play(model: Model)
 					if not p then break end
 					local old = (now - p.born) / row.Burn
 					local a, d = math.random() * 2 * math.pi, width * math.sqrt(math.random())
-					local names = row.Flames[if old < 0.5 and math.random() < 0.5 then 2 else 1]
-					kit.burst(row, names, p.at + Vector3.new(math.cos(a) * d, row.Puffs[names[1]].Size[1] * 0.3, math.sin(a) * d), UP, Vector3.zero, 1, 1)
+					local names = row.Flames[if blowing and old < 0.5 and math.random() < 0.5 then 2 else 1] -- the tall ones end with the breath
+					kit.burst(row, names, p.at + Vector3.new(math.cos(a) * d, row.Puffs[names[1]].Size[2] * row.Lift, math.sin(a) * d), UP, Vector3.zero, 1, 1)
 				end
 			end
 			for i = #patches, 1, -1 do
@@ -263,6 +271,14 @@ local function play(model: Model)
 				elseif t < 0.5 or t > row.StainStay then
 					local shown = math.clamp(t / 0.4, 0, 1) * (1 - math.clamp((t - row.StainStay) / row.StainOut, 0, 1))
 					p.stain.beam.Transparency = NumberSequence.new(1 - (1 - row.StainAlpha) * shown)
+				end
+			end
+			if row.Ice and #ice > 0 and not (landedAt and now - landedAt > row.Ice.Stay[1] + 1) then
+				rimed += row.Ice.RimeRate[level] * dt * math.min(1, #ice / row.Ice.Count[level] * 1.5)
+				while rimed >= 1 do
+					rimed -= 1
+					local p = ice[math.random(#ice)]
+					kit.burst(row, row.Ice.Rime, p.foot + p.turn.UpVector * (p.size.Y * (0.3 + 0.5 * math.random())), UP, Vector3.zero, 1, 1)
 				end
 			end
 			local standing = row.Ice ~= nil and keepIce(row, ice, now)
