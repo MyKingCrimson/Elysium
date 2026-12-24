@@ -51,6 +51,9 @@ local CFG = {
 	Beat = 1.9, Second = 0.32, -- seconds between two double beats of the light in its seams
 	Weave = 10, WeaveTime = 4.4, Fold = 2.2, -- Fold: how fast the upper two are laid back over its shoulders and the lower two curled under its chin when it sets off; Weave: degrees they weave, seconds
 	Back = 1, Past = 0.06, Tight = 34, Tremble = 2.5, -- how far it draws back before its lances fly, against how far it goes along; share of its way a lance goes past; degrees its end draws in, and trembles, as the strike comes nearer
+	-- a lance goes round its eyes, never over them: studs each eye reaches from the middle of its rim (the last number: all later ones), how thick a lance is link by link, how soon it begins to give way
+	Rims = { 1.05, 0.9, 0.75, 0.65, 0.55, 0.45 }, Thick = { 0.95, 0.9, 0.8 }, GiveWay = 5,
+	Follow = { 0.5, 0.8 }, -- how far its first links go along with a strike: the rest bends round them to whoever it aims at, so it comes over its face, not through it
 	Dust = 1.3, Ring = 30, StepDust = 0.5, -- seconds the dust of a stamp runs, how far (in the game this is the reach of the hit: the ring shows it, to the stud); seconds the dust of a step hangs
 }
 ElderMotion.BirthSeconds = 4
@@ -98,6 +101,25 @@ end
 local function swingWay(round: number, out: number): Vector3 -- the other way round
 	local a, o = rad(round), rad(out)
 	return Vector3.new(-sin(o), sin(a) * cos(o), -cos(a) * cos(o))
+end
+
+-- the first links of a lance, which grows right beside its eyes, bow outward round them. outward: to which side this lance always gives way, so it never changes its mind
+local function roundEyes(l: any, base: Vector3, middles: { Vector3 }, outward: Vector3)
+	for _ = 1, 3 do
+		local from = base
+		for i, thick in CFG.Thick do
+			local link = l.goes[i] * l.long[i]
+			for n, eye in middles do
+				local along = math.clamp((eye - from):Dot(link) / link:Dot(link), 0, 1)
+				local gap = from + link * along - eye
+				local clear = CFG.Rims[math.min(n, #CFG.Rims)] + thick
+				local short = math.log(1 + math.exp(CFG.GiveWay * (clear - gap.Magnitude))) / CFG.GiveWay
+				if short > 0.02 then link += (gap / clear + outward).Unit * (short * along) end
+			end
+			l.goes[i] = link.Unit
+			from += l.goes[i] * l.long[i]
+		end
+	end
 end
 
 function ElderMotion.new(parts: any): any
@@ -337,6 +359,11 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 
 	-- the lances weave; before a strike one is drawn back like a snake, tighter and tighter, and shoots out from its root to its tip, a little past, and settles
 	local hood = RIG.carry(state, "Hood").Rotation
+	local middles: { Vector3 } = {}
+	for _, group in state.eyes do
+		local head = RIG.carry(state, group.on)
+		for _, eye in group.eyes do middles[eye.n] = head * eye.pivot end
+	end
 	local fold = soft(state, "fold", math.max(math.min(1, over.Magnitude / 4), wary), CFG.Fold, dt) * (1 - tuck)
 	for k, l in state.lances do
 		local drawn, fan, shot, x, strike = 0, 0, 0, 0, nil :: Move?
@@ -351,7 +378,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 			end
 		end
 		local base = world[parts[l.names[1]].parent] * state.offsets[l.names[1]]
-		local aim = if input.look then (input.look - base).Unit else heading(-28, 0)
+		local from = base
 		local shape = DRAWN[l.low]
 		for i, name in l.names do
 			local late = (i - 1) / 6
@@ -372,7 +399,8 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 				local toRound, toOut = swing(heading(shape.up[i] + CFG.Tight * late * tight + shakes * sin(2.9 * f - 4 * late), shape.side[i] * l.side + shakes * cos(2.3 * f - 4 * late)))
 				if toRound < -90 then toRound += 360 end
 				round, out = round + (toRound - round) * drawnBy, out + (toOut - out) * drawnBy
-				local aimRound, aimOut = swing(aim)
+				local aimRound, aimOut = swing(if input.look then (input.look - from).Unit else heading(-28, 0))
+				shotBy *= CFG.Follow[i] or 1
 				round, out = round + (aimRound - round) * shotBy, out + (aimOut - out) * shotBy
 			end
 			if tuck > 0 then
@@ -382,6 +410,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 				out += (TUCKED[l.low].out[i] * l.side - out) * by + CFG.Tuck.Wide * l.side * 4 * by * (1 - by)
 			end
 			l.goes[i] = swingWay(round, out)
+			from += l.goes[i] * l.long[i]
 		end
 		-- its claw stays over the ground: all of it lifts, the end more
 		for _ = 1, 2 do
@@ -393,6 +422,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 				for i = 1, 7 do l.goes[i] = (l.goes[i] + Vector3.new(0, math.min(1.6 * under / 31, 0.7) * (i - 1) / 3, 0)).Unit end
 			end
 		end
+		roundEyes(l, base, middles, hood * Vector3.new(-l.side, if l.low == 1 then 0.3 else -0.3, 0.3).Unit)
 		local turned = hood
 		for i, name in l.names do -- each the shortest turn from the one before it, so nothing twists or flips
 			turned = MM.align(turned * l.ways[i], l.goes[i]) * turned
