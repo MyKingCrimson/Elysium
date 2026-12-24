@@ -15,14 +15,19 @@ local Schools = require(ReplicatedStorage:WaitForChild("StrikeSchools"))
 local LimbData = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
 
 local WIND, BLOOD, CRACK, DEBRIS = CFG.Wind, CFG.Blood, CFG.Crack, CFG.Debris
-local ASSETS, TRAIL, CRES, CONTACT, COLORS, RIB = CFG.Assets, CFG.Trail, CFG.Crescent, CFG.Contact, CFG.Colors, CFG.Ribbon
+local ASSETS, TRAIL, CRES, CONTACT, COLORS, RIB, CUT = CFG.Assets, CFG.Trail, CFG.Crescent, CFG.Contact, CFG.Colors, CFG.Ribbon, CFG.Cut
 local UP = Vector3.yAxis
 local TAU = math.pi * 2
 
 local StrikeFX = {}
 
 type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
-type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
+-- Everything a blade did while its trail was on, and which part of that is the cut (follow, below).
+-- speeds = of every step between two points; first, last = the cut's points; over = it has ended, and what follows is not
+-- drawn; round = how level the blade circled at its fastest moment (levelOf); waited = seconds since it last moved
+type Path = { tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, first: number, last: number, over: boolean, round: number, waited: number }
+-- tips, bases = the cut so far; fed = the last point of the path the school has been told about
+type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, root: BasePart?, path: Path, tips: { Vector3 }, bases: { Vector3 }, fed: number, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
 type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment }, grain: number } -- grain = where a burning cut opens first
 type Swing = { tip: Vector3, base: Vector3, dir: Vector3?, thrust: boolean, at: number }
 type Colours = { body: Color3, rim: Color3, cut: any } -- cut = the school's Cut table, nil for a plain strike
@@ -874,6 +879,108 @@ local function thrustWay(tips: { Vector3 }, bases: { Vector3 }): Vector3?
 	return if shaft.Magnitude > 1e-3 and shaft:Dot(tips[#tips] - tips[1]) > 0 then shaft.Unit else nil
 end
 
+-- How level the blade circles in one step of its way: 1 = flat round to the left, -1 = flat round to the right, 0 = up or down.
+local function levelOf(tips: { Vector3 }, bases: { Vector3 }, i: number): number
+	local axis = (tips[i] - bases[i]):Cross(tips[i + 1] - tips[i])
+	return if axis.Magnitude > 1e-3 then axis.Unit.Y else 0
+end
+
+-- The combat client keeps the trail on from before the cut until after the follow-through, and a heavy's blade draws almost
+-- a closed loop in that time. The cut is the part round its fastest moment: it ends where the blade slows down or has
+-- turned back; a whirl round the body keeps its circle. Returns its first and last sample (nil while nothing fast has happened), whether the cut is over, and how level it is.
+local function cutOf(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }): (number?, number?, boolean, number)
+	local peak = if #speeds > 0 then math.max(table.unpack(speeds)) else 0
+	if peak < CUT.Speed then return nil, nil, false, 0 end
+	-- the middle of its fastest frame, which can hold several steps
+	local from = 1
+	while speeds[from] < peak * 0.99 do from += 1 end
+	local to = from
+	while speeds[to + 1] and speeds[to + 1] >= peak * 0.99 do to += 1 end
+	local fastest = (from + to) // 2
+	local function wayAt(i: number): Vector3
+		local way = tips[i + 1] - tips[i]
+		return if way.Magnitude > 1e-3 then way.Unit else Vector3.zero
+	end
+	local main, round = wayAt(fastest), levelOf(tips, bases, fastest)
+	-- the last step that still belongs to the cut, going from the fastest one to its start (-1) or its end (1)
+	local function reach(side: number): number
+		local at, turned = fastest, 0
+		while speeds[at + side] and speeds[at + side] >= peak * CUT.Slow do
+			local way = wayAt(at + side)
+			turned += math.deg(math.acos(math.clamp(way:Dot(wayAt(at)), -1, 1)))
+			local whirls = math.abs(round) >= CUT.Whirl and levelOf(tips, bases, at + side) * math.sign(round) >= CUT.Whirl and turned <= CUT.Round
+			if way:Dot(main) < CUT.Turn and not whirls then break end
+			at += side
+		end
+		return at
+	end
+	local first, last = reach(-1), reach(1)
+	return first, last + 1, last < #speeds, round
+end
+
+-- After a cut: does its last step carry a whirl of that way round (round, from cutOf) into the next circle?
+local function whirlsOn(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, round: number): boolean
+	return math.abs(round) >= CUT.Whirl and levelOf(tips, bases, #speeds) * math.sign(round) >= CUT.Whirl
+		and speeds[#speeds] >= math.max(CUT.Speed, CUT.Again * math.max(table.unpack(speeds)))
+end
+
+-- One point between two, on the arc round the pivot.
+local function onArc(pivot: Vector3, a: Vector3, b: Vector3, share: number): Vector3
+	local from, to = a - pivot, b - pivot
+	if from.Magnitude < 1e-3 or to.Magnitude < 1e-3 then return a:Lerp(b, share) end
+	local angle = math.acos(math.clamp(from.Unit:Dot(to.Unit), -1, 1))
+	if angle < 0.02 or angle > 3.1 then return a:Lerp(b, share) end
+	local way = (from.Unit * math.sin((1 - share) * angle) + to.Unit * math.sin(share * angle)) / math.sin(angle)
+	return pivot + way * lerp(from.Magnitude, to.Magnitude, share)
+end
+
+local function newPath(): Path
+	return { tips = {}, bases = {}, speeds = {}, first = 0, last = 0, over = false, round = 0, waited = 0 }
+end
+
+-- The blade one frame on. Returns whether the cut (path.first to path.last) is another one than the last time ("new"), has
+-- changed ("more"), or that there is nothing to draw (nil).
+local function follow(path: Path, pivot: Vector3?, tip: Vector3, base: Vector3, dt: number): string?
+	local tips, bases, speeds = path.tips, path.bases, path.speeds
+	path.waited += dt
+	local before, hilt = tips[#tips], bases[#bases]
+	local steps = 1
+	if before then
+		if (tip - before).Magnitude < CUT.Still and path.waited < CUT.Wait then return nil end -- a frame in which the animation did not move is no end
+		local a, b = before - (pivot or before), tip - (pivot or tip)
+		if pivot and a.Magnitude > 1 and b.Magnitude > 1 then
+			local angle = math.deg(math.acos(math.clamp(a.Unit:Dot(b.Unit), -1, 1)))
+			if angle < 170 then steps = math.max(1, math.ceil(angle / CUT.Step), math.ceil((tip - before).Magnitude / CUT.Way)) end -- half a circle in one frame: no telling which way round
+		end
+		local at, way = before, 0
+		for i = 1, steps do
+			local share = i / steps
+			local point = if i < steps then onArc(pivot :: Vector3, before, tip, share) else tip
+			table.insert(tips, point)
+			table.insert(bases, if i < steps then onArc(pivot :: Vector3, hilt, base, share) else base)
+			way += (point - at).Magnitude
+			at = point
+		end
+		for _ = 1, steps do table.insert(speeds, way / path.waited) end
+	else
+		table.insert(tips, tip)
+		table.insert(bases, base)
+	end
+	path.waited = 0
+	if path.over and whirlsOn(tips, bases, speeds, path.round) then
+		-- the next round starts with this frame
+		tips = table.move(tips, #tips - steps, #tips, 1, {})
+		bases = table.move(bases, #bases - steps, #bases, 1, {})
+		speeds = table.move(speeds, #speeds - steps + 1, #speeds, 1, {})
+		path.tips, path.bases, path.speeds = tips, bases, speeds
+	end
+	local first, last, over, round = cutOf(tips, bases, speeds)
+	if not first or not last or path.over and over then return nil end -- after a cut only a faster one counts: that was its wind-up
+	local new = path.over or path.first == 0
+	path.first, path.last, path.over, path.round = first, last, over, round
+	return if new then "new" else "more"
+end
+
 -- When a school's own strike took over from the cut (storm: the bolt fell), or nil: from then on the cut fades.
 local function letGoOf(s: Sampling): number?
 	local cut, school = s.colours.cut, s.school
@@ -949,7 +1056,7 @@ local function emitWind(s: Sampling)
 	for i = 2, #tips do arc += (tips[i] - tips[i - 1]).Magnitude end
 	local thrust = isThrust(tips, s.bases)
 	if #tips < 3 or arc < WIND.MinArc or thrust then
-		local way = if thrust and #tips >= 3 and arc >= WIND.MinArc then thrustWay(tips, s.bases) else nil
+		local way = if thrust and arc >= WIND.MinArc then thrustWay(tips, s.bases) else nil
 		if way then lingerGust(s, ribbon, way) else giveRibbon(ribbon) end
 		return
 	end
@@ -990,7 +1097,7 @@ local function beginSwing(trail: Trail)
 	if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
 	local ribbon = if RIB.Enabled then takeRibbon() else nil
 	if ribbon then hideTrail(trail) end
-	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life, colours = colours, ribbon = ribbon, school = Schools.begin(body, strengthOf(life), a1.WorldPosition) }
+	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, root = if body then body:FindFirstChild("HumanoidRootPart") :: BasePart? else nil, path = newPath(), tips = {}, bases = {}, fed = 0, body = body, life = life, colours = colours, ribbon = ribbon, school = nil }
 end
 
 local function onTrailEnabled(trail: Trail)
@@ -1007,7 +1114,7 @@ local function onTrailEnabled(trail: Trail)
 			if swing then lastSwing[s.body] = swing end
 		end
 		sampling[trail] = nil
-		emitWind(s)
+		if not s.path.over then emitWind(s) end
 		if s.school then Schools.finish(s.school) end
 	end
 end
@@ -1521,28 +1628,50 @@ end
 ---------------------------------------------------------------------------
 -- The one loop: runs only while something is alive
 ---------------------------------------------------------------------------
+-- One more frame of a swing: follows the blade, and draws the part of its way that cuts.
+local function sample(s: Sampling, now: number, dt: number)
+	local tip, base = s.a1.WorldPosition, s.a0.WorldPosition
+	if s.ribbon then hideTrail(s.trail) end
+	local path, root = s.path, s.root
+	local whole = #path.tips
+	local change = follow(path, if root then root.Position + UP * CUT.Pivot else nil, tip, base, dt)
+	if path.tips[whole + 1] == nil then s.fed = 1 end -- a whirl's next round: the path starts anew
+	if not change then return end
+	if change == "new" and not s.ribbon and RIB.Enabled then s.ribbon = takeRibbon() end
+	local first, last = path.first, path.last
+	s.tips = table.move(path.tips, first, last, 1, {})
+	s.bases = table.move(path.bases, first, last, 1, {})
+	local school = s.school or Schools.begin(s.body, strengthOf(s.life), s.tips[1])
+	s.school = school
+	if school then
+		for i = math.max(first, s.fed + 1), last do
+			local before = path.tips[i - 1]
+			Schools.feed(school, path.tips[i], path.bases[i], if before then (path.tips[i] - before).Magnitude / math.max(path.speeds[i - 1], 1e-3) else dt)
+		end
+		s.fed = math.max(s.fed, last)
+	end
+	local ribbon = s.ribbon
+	if ribbon and #s.tips >= 2 then
+		local gone = letGoOf(s)
+		local u = if gone then math.min((now - gone) / s.colours.cut.Linger[1], 1) else 0
+		local way = if isThrust(s.tips, s.bases) then thrustWay(s.tips, s.bases) else nil
+		if way then
+			layGust(ribbon, s.tips[#s.tips], way, strengthOf(s.life), s.colours, u)
+		else
+			layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, u, nil, Vector3.zero)
+		end
+	end
+	if path.over then emitWind(s) end
+end
+
 local function step(dt: number)
 	local now = os.clock()
 	for trail, s in sampling do
 		-- a fighter removed mid-swing takes the trail along inside its model: the trail still has a parent then
 		if not trail:IsDescendantOf(workspace) then
 			dropSampling(trail)
-		elseif #s.tips < 60 then
-			table.insert(s.tips, s.a1.WorldPosition)
-			table.insert(s.bases, s.a0.WorldPosition)
-			if s.school then Schools.feed(s.school, s.a1.WorldPosition, s.a0.WorldPosition, dt) end
-			local ribbon = s.ribbon
-			if ribbon then hideTrail(trail) end
-			if ribbon and #s.tips >= 2 then
-				local gone = letGoOf(s)
-				local u = if gone then math.min((now - gone) / s.colours.cut.Linger[1], 1) else 0
-				local way = if isThrust(s.tips, s.bases) then thrustWay(s.tips, s.bases) else nil
-				if way then
-					layGust(ribbon, s.tips[#s.tips], way, strengthOf(s.life), s.colours, u)
-				else
-					layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, u, nil, Vector3.zero)
-				end
-			end
+		elseif #s.path.tips < CUT.Most then
+			sample(s, now, dt)
 		end
 	end
 	local i = 1
@@ -1619,6 +1748,8 @@ function StrikeFX.stop()
 	table.clear(slots)
 	table.clear(lastSwing)
 end
+
+StrikeFX.newPath, StrikeFX.follow = newPath, follow -- for the test on the real moves (strikeschools/test/moves)
 
 function StrikeFX.stats(): { effects: number, wind: number, drops: number, splats: number, cracks: number }
 	return { effects = #effects, wind = windAlive, drops = dropsAlive, splats = #splats, cracks = #cracks }

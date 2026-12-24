@@ -76,6 +76,17 @@ local StrikeData = {
 	-- exact path the blade swept, from the blade's root to just past its tip, smoothed between frames (Catmull-Rom
 	-- tangents as Bezier curves). Drawn live while the blade moves (the weapon's own trail is hidden then), then it
 	-- stays where it was cut and dissolves tail first. Thrusts still use the thrust mesh below.
+	-- Which part of the blade's way is the cut (StrikeFX.cutOf); measured on the real moves of 22 weapons (tools: strikeschools/test/moves).
+	Cut = {
+		Speed = 30, -- studs per second the tip must reach (the slowest real thrust peaks at 49, a heavy at 540)
+		Slow = 0.25, -- share of its fastest speed under which the cut is over
+		Turn = -0.2, -- it is also over once the tip travels this much against its fastest moment (cosine: -0.2 = 102 degrees)
+		Whirl = 0.8, Round = 150, -- except in a whirl, where the blade keeps circling level (cosine of its turning axis to straight up): so many degrees to each side of that moment
+		Again = 0.5, -- a whirl that goes on at this share of its fastest speed draws its next round as a cut of its own
+		Still = 0.02, Wait = 0.1, -- less than so many studs is a frame without movement, which counts as a stop only after so many seconds
+		Step = 25, Way = 2.5, Pivot = 0.9, Most = 120, -- a fast blade jumps 90 degrees and more in one frame: its way is filled in round the shoulder (so far over the root) in steps of at most so many degrees and studs; points kept
+	},
+
 	Ribbon = {
 		Enabled = true, -- false = the fitted crescent mesh and the weapon's own trail, as before
 		Keys = 8, -- points along the swept path (Keys - 1 beams per layer)

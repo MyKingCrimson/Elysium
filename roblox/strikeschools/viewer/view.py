@@ -6,6 +6,7 @@ HERE = os.path.dirname(os.path.abspath(__file__)); RB = os.path.join(HERE, '..',
 a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); a.add_argument('--q', type=int, default=3); a.add_argument('--night', action='store_true')
 a.add_argument('--view', default=''); a.add_argument('--t', default='0,0.05,0.1,0.18,0.25,0.35,0.45,0.6'); a.add_argument('--fps', type=int, default=60); a.add_argument('--movie', action='store_true')
 a.add_argument('--stab', action='store_true', help='a spear thrust instead of a cut, at 1.3 s when the arm is at rest: contact is --t 0.88')
+a.add_argument('--move', help='a real move of a weapon from ../test/moves/moves.json, such as Sword:SwordHeavy, starting at --t 0.8')
 a.add_argument('--grey', action='store_true')
 o = a.parse_args(); SCENE = os.environ.get('SCENE', '/tmp/fx3'); LUAU = os.environ.get('LUAU', '/tmp/luau/luau')
 src = os.path.join(RB, 'tools', 'strikepreview', 'scene3d')
@@ -28,6 +29,13 @@ if o.stab: # the point drives 2.6 studs along the shaft, at the chest
     for f in range(frames):
         k = min(max((f / o.fps - 1.3) / .1334, 0), 1); x = .3 + 2.6 * k * k * (3 - 2 * k)
         path.append([x, 3.3, 1.2, x + 3.4, 3.7, .7])
+if o.move:
+    m = next(r for r in json.load(open(os.path.join(HERE, '..', 'test', 'moves', 'moves.json'))) if r['w'] + ':' + r['id'] == o.move)
+    way, kind = m['p'], 'finisher' if m['life'] > .11 else 'light'
+    swings = ['{from=1.3,hit=%g,to=%g,kind="%s",life=%g}' % (1.3 + 4 / 60, 1.3 + len(way) / 120, kind, m['life'])]; path = []
+    for f in range(frames):
+        p = way[min(max(round((f / o.fps - 1.3) * 120), 0), len(way) - 1)]
+        path.append([-p[2], p[1], p[0], -p[5], p[4], p[3]]) # the attacker looks along x here, along -z in the list
 def source(name):
     """A module's text; pictures that still have to be uploaded get a made-up number, so that their schools are drawn."""
     import re
@@ -63,7 +71,7 @@ r = subprocess.run([LUAU, f], capture_output=True, text=True)
 lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]
 if len(lines) < len(path): sys.exit(r.stdout[-1500:] + r.stderr[-1500:])
 ids = {'rbxassetid://' + i: n for i, n in re.findall(r'(\d{9,}), -- \[([\w.]+)', source('StrikeData'))}
-name = '%s%s_q%d_%s%s' % (o.school, '_stab' if o.stab else '', o.q, 'night' if o.night else 'day', '_' + o.view if o.view else '')
-open(os.path.join(SCENE, 'g_%s.json' % name), 'w').write('{"fps":%d,"stick":%s,"tex":%s,"frames":[%s]}' % (o.fps, json.dumps(path if o.stab else None), json.dumps(ids), ',\n'.join(lines)))
+name = '%s%s_q%d_%s%s' % (o.school, '_stab' if o.stab else '_' + o.move.split(':')[1] if o.move else '', o.q, 'night' if o.night else 'day', '_' + o.view if o.view else '')
+open(os.path.join(SCENE, 'g_%s.json' % name), 'w').write('{"fps":%d,"stick":%s,"tex":%s,"frames":[%s]}' % (o.fps, json.dumps(path if o.stab or o.move else None), json.dumps(ids), ',\n'.join(lines)))
 os.makedirs(o.out, exist_ok=True)
 subprocess.check_call(['node', shot, SCENE, 'movie' if o.movie else 'stills', mode, 'g_%s.json' % name, '1' if o.night else '0', o.view, os.path.join(o.out, name), o.t if not o.movie else str(frames)])

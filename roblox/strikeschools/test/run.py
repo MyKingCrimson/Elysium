@@ -41,11 +41,17 @@ breath = parts[:-2] + ['do local m = M.new("ModuleScript") m.Name = %r m.Parent 
           'local get = function(n) return env.require(storage:FindFirstChild(n)) end',
           'local drake = setfenv(assert(loadstring(%s, "=drake")), env)(M, get("BreathData"))' % quote(read(HERE, '..', 'viewer', 'drake.luau')),
           'setfenv(assert(loadstring(%s, "=breath")), env)(M, fx, get("BreathFX"), get("BreathData"), get("ElysiumTheme"), drake)' % quote(read(HERE, 'breath.luau'))]
+import json
+rows = json.loads(read(HERE, 'moves', 'moves.json'))
+moves = parts[:-2] + ['local MOVES = {%s}' % ',\n'.join('{ name = "%s %s", motion = "%s", hs = %g, he = %g, life = %g, p = {%s} }' % (
+          r['w'], r['id'], r['kind'], r['hs'], r['he'], r['life'], ','.join('{%s}' % ','.join('%g' % v for v in q) for q in r['p'])) for r in rows),
+          'setfenv(assert(loadstring(%s, "=moves")), env)(M, fx, MOVES)' % quote(read(HERE, 'moves.luau'))]
 with tempfile.TemporaryDirectory() as d:
     f = os.path.join(d, 'breath.luau')
+    open(os.path.join(d, 'moves.luau'), 'w', encoding='utf-8').write('\n'.join(moves))
     open(f, 'w', encoding='utf-8').write('\n'.join(breath))
-    jobs = [subprocess.Popen([sys.argv[1], f])]
-    for k, group in enumerate(() if os.environ.get("ONLY") == "breath" else (('plain', 'fire'), ('storm', 'holy'), ('sea',), ('blood',))): # side by side: a quarter of the time
+    jobs = [subprocess.Popen([sys.argv[1], os.path.join(d, n + '.luau')]) for n in ('breath', 'moves') if os.environ.get('ONLY', n) == n]
+    for k, group in enumerate(() if os.environ.get("ONLY") else (('plain', 'fire'), ('storm', 'holy'), ('sea',), ('blood',))): # side by side: a quarter of the time
         f = os.path.join(d, 'part%d.luau' % k)
         open(f, 'w', encoding='utf-8').write('\n'.join(parts).replace('%ONLY%', ', '.join('"%s"' % g for g in group)))
         jobs.append(subprocess.Popen([sys.argv[1], f]))

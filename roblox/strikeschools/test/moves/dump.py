@@ -1,0 +1,49 @@
+"""Writes moves.json: the way every weapon's blade (or fist, foot, butt) really goes while its trail is on, in the attacker's own space
+(x right, y up from the ground, z backwards), 120 samples a second. Baked by the combat code itself, outside Studio.
+Usage: python3 dump.py <luau> <roblox folder of the branch with the newest combat/ and WeaponData> [weapon ...]"""
+import glob,json,os,re,subprocess,sys,tempfile
+R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..'); LUAU,SRC=sys.argv[1:3]; C=os.path.join(SRC,'combat'); D=tempfile.mkdtemp()
+read=lambda p:open(p,encoding='utf-8').read()
+def q(s):
+    n=1
+    while ']'+'='*n+']' in s:n+=1
+    return '[%s[\n%s]%s]'%('='*n,s,'='*n)
+mock=read(R+'/strikeschools/test/mock.luau')
+mock=mock.replace('	if k == "PointToObjectSpace"','	if k == "X" or k == "Y" or k == "Z" then return a.Position[k] end\n	if k == "PointToWorldSpace" then return function(c, v) return c * v end end\n	if k == "VectorToWorldSpace" then return function(c, v) return c.Rotation * v end end\n	if k == "VectorToObjectSpace" then return function(c, v) return c.Rotation:Inverse() * v end end\n	if k == "PointToObjectSpace"',1)
+o=['local M=(function()\n'+mock+'\nend)()','local env=setmetatable(M.env,{__index=getfenv()})','local storage=M.service("ReplicatedStorage")','local loaded,src={},{}',
+'env.warn=print',
+'env.Random={new=function() return {NextNumber=function() return .5 end} end}',
+'env.require=function(m) local n=m.Name if loaded[n]==nil then local f=assert(loadstring(src[n],"="..n)) loaded[n]=setfenv(f,setmetatable({script=m},{__index=env}))() end return loaded[n] end']
+def mod(n,p,par='storage'): o.append('do local m=M.new("ModuleScript") m.Name=%r m.Parent=%s src[%r]=%s end'%(n,par,n,q(read(p))))
+mod('WeaponAnims',SRC+'/src/shared/WeaponAnims.lua'); mod('Tech',C+'/Tech.lua')
+for n in ('AnimConfig','Kinematics','Clips','Movesets'): mod(n,C+'/%s.lua'%n)
+for f in sorted(os.listdir(C+'/movesets')): mod(f[:-4],C+'/movesets/'+f,'storage:FindFirstChild("Movesets")')
+mod('WeaponData',SRC+'/src/shared/WeaponData.lua')
+o.append('''
+local g=function(n) return env.require(storage:FindFirstChild(n)) end
+local W,Mv,Cl,K,CFG=g"WeaponData",g"Movesets",g"Clips",g"Kinematics",g"AnimConfig"
+local names={} for n,d in W do if type(d)=="table" and d.Moveset then table.insert(names,n) end end table.sort(names)
+for _,n in names do if n~=ONLY then continue end local def=W[n] local set=Mv.forWeapon(def) local rig=K.stockRig(1)
+ for _,mv in Mv.moves(set) do local ok,e=pcall(function()
+  local clip=Mv.clip(n,def,set,mv) local a,b=clip.marks.HitStart-2,clip.marks.HitEnd+CFG.Keying.FollowFrames
+  local T=CFG.Trail[mv.kind] or CFG.Trail.light
+  local out={}
+  local f=a while f<=b do
+   local pose,roll,yaw,lunge=Cl.sample(clip,f,{}) pose.yaw=yaw
+   local base,tip=K.striker(rig,pose,def,mv.src,roll)
+   local l=M.vec(0,3,-(lunge or 0)) local b2=tip+(base-tip)*T.width+l tip=tip+l
+   table.insert(out,string.format("[%.2f,%.2f,%.2f,%.2f,%.2f,%.2f]",b2.X,b2.Y,b2.Z,tip.X,tip.Y,tip.Z)) f+=0.5 end
+  print(string.format('P{"w":"%s","id":"%s","kind":"%s","motion":"%s","src":"%s","hs":%g,"he":%g,"life":%g,"p":[%s]}',n,tostring(mv.id),tostring(mv.kind),tostring(mv.motion or mv.path or ""),tostring(mv.src),clip.marks.HitStart,clip.marks.HitEnd,T.life,table.concat(out,",")))
+ end) if not ok then print("ERR",n,mv.id,e) end end end''')
+open('/tmp/cb/d.luau','w').write('\n'.join(o))
+from concurrent.futures import ThreadPoolExecutor
+def go(w):
+    f='%s/%s.luau'%(D,w); open(f,'w').write('local ONLY=%r\n'%w+'\n'.join(o))
+    r=subprocess.run(['timeout','170',LUAU,'--codegen','-O2',f],capture_output=True,text=True)
+    e=[l for l in r.stdout.splitlines() if l.startswith('ERR')]
+    return [l[1:] for l in r.stdout.splitlines() if l.startswith('P{')],e[:2],r.stderr[-200:]
+names=sys.argv[3:] or re.findall(r'^\t(\w+) = \{ Name =',read(SRC+'/src/shared/WeaponData.lua'),re.M)
+with ThreadPoolExecutor(4) as ex: rows=list(ex.map(go,names))
+out=[]
+for w,(l,e,x) in zip(names,rows): print(w,len(l),e,x); out+=l
+open(os.path.join(os.path.dirname(os.path.abspath(__file__)),'moves.json'),'w').write('[\n'+',\n'.join(out)+'\n]\n')

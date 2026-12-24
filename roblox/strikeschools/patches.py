@@ -4,6 +4,8 @@ OUT = 'install_strike_schools.lua'
 NEW = [('ReplicatedStorage.StrikeComboData', 'ModuleScript', 'roblox/src/shared/StrikeComboData.lua'), ('ReplicatedStorage.StrikeCombos', 'ModuleScript', 'roblox/src/shared/StrikeCombos.lua'), ('ReplicatedStorage.StrikeData', 'ModuleScript', 'roblox/src/shared/StrikeData.lua'), ('ReplicatedStorage.StrikeSchools', 'ModuleScript', 'roblox/src/shared/StrikeSchools.lua'), ('ReplicatedStorage.StrikeFX', 'ModuleScript', 'roblox/src/shared/StrikeFX.lua'), ('ServerScriptService.StrikeSchoolServer', 'Script', 'roblox/src/server/StrikeSchoolServer.server.lua')]
 PATCHES = [
 	('ReplicatedStorage.ElysiumTheme', [
+		('\tSeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),\n\tHoly = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle\n',
+		 '\tSeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),\n\tFrost = hex("#8CC4DC"), FrostPale = hex("#DCF0F7"), -- a creature\'s cold breath and its ice\n\tHoly = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle\n'),
 	]),
 	('ServerScriptService.AdminServer', [
 	]),
