@@ -15,7 +15,7 @@ Owner: thread "Create leviathans and sea goddess favour". Repo `roblox/leviathan
 - Used: `height`, `deepness`, `region`, `tide`, `disturb`, `calm`. She keeps at most three of your eight disturbances alive in a fight, one of them a ring or a whirlpool.
 - Every part of her body asks for `Sea.height` at its own place, so the big storm waves carry her along her length.
 - She needs `deepness` 0.12 or more to swim. Below that is the shelf, where a ship can wait for the tide.
-- Labbu's sleeping ring on the dry reef: thirteen worn stones, 118 studs from the middle, 26 to 132 high, a round pool in the middle about 60 across, in the Eastern Reefs. You choose the exact spot on a flat of the long beach there; tell me x and z. It is scenery: the hunting Labbu rises in deep water.
+- Labbu's sleeping ring on the dry reef: thirteen worn stones, 118 studs from the middle, 26 to 132 high, a round pool in the middle about 60 across, in the Eastern Reefs. Its place is `SeaConfig.SleepingRing`: x 13650, z -5070, ground about y -7.7. It is scenery: the hunting Labbu rises in deep water.
 - `LeviathanService.Ended(kind, how, player, x, z)`: with how = "taken" part of the cargo should wash up near there at the next low tide.
 
 ## Ends of a hunt

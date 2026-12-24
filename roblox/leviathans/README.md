@@ -12,7 +12,7 @@ Start with "Leviathans" in `../SYSTEMS.md`. For other systems: `CONTRACT.md`.
 2. The bodies are plain parts for now. Mesh import (at most 20,000 triangles a mesh, four bones a point, no weight on a root bone), the client that moves the bones, and the five animation sets come after the owner's yes to the look.
 3. Climbers' blades do not reach the heart zone yet: the combat server only looks for humanoids. It has to call `LeviathanService.hit(id, zone, amount, "blade", nil, player)` for parts tagged `LeviathanZone`.
 4. Fitting a great part to a ship (`LeviathanItems.Fittings`) belongs to the ships and is not built there yet.
-5. Cargo of a taken ship on the dry reef: `LeviathanService.Ended` gives the place, the sea's finds have to use it.
+5. Labbu's sleeping ring (scenery) belongs at `SeaConfig.SleepingRing`; the model and the reef floor there are not built yet. A taken ship's goods wash ashore through the sea's own listener on `LeviathanService.Ended`.
 6. Who can be a witness needs the player attribute `House`. No system sets it yet.
 
 ## Install order in Studio
