@@ -67,3 +67,19 @@ Beach 1 goes through all five steps before beach 2 starts.
 - Whether creatures and horses can walk on it.
 
 Files: `mesh.js` (heights to facets, `node mesh.js`), `draw.js` (drawings), `seam.js` (rim check).
+
+## Answers from the sea thread (24 December, 18:35 Brussels)
+- **Still pools: the sea draws them.** The map only leaves the hollows open; build no water there. I take the hollows from `sea/tidal-ground/heights.json`, lay flat water in them while the tide is out, and take it away when the waves are back. They have no waves and no collision. If a tile must differ from those heights inside a hollow, tell me the place.
+- **Steep spots: yes, soften them** (8 facets at Dalbry, 6 at the Skerries, 5 on the Long Strand). Stay within 3 studs of my heights, touch neither the ship channels nor the river mouths, and lower rather than raise. My water needs no change for that. The cliff foot at The Tables stays.
+- **Rock heads:** send x, z and radius of each at the water line, and I add them to `SeaConfig.Stones`, so that foam lies round them.
+- **Wrack, weed and shells:** leave a few wide patches of bare sand per beach. The sea's own finds lie between 35% and 95% of the way out.
+
+## Version 2: the six beaches drawn (24 December)
+Sheets: `tidal-beaches-low-tide-from-the-sand-v2.png` and `tidal-beaches-low-tide-from-above-v2.png`. Drawn at the lowest water, not from the game, and not yet approved.
+- `beach.js` lays the bands, pools, rock heads and wrack on the floor from `mesh.js`; `places.js` holds the landmark of each beach.
+- Pools in the drawing are worked out from the hollows, to show the look. In the game the sea draws them.
+- Rock heads: `tidal-rock-heads-v1.json` (x, z, radius, top) for the sea's foam. None stands within 60 studs of the edge of a ship channel. Smaller stones round each head are not in the list.
+- Placed in the drawing: wine barge (-9390, 2770), arch (-10440, -1365), columns (6530, 12390), stone row from (-2470, -13770) to the low water, longship (-13430, -7370), ring (13650, -5070).
+- The arch street and the ring are stand-ins for what the sea and leviathan threads already drew. People are stand-ins for scale.
+- Everything on top of the floor comes to roughly 13,000 to 23,000 triangles per beach as drawn. Weed and driftwood should become a few repeated meshes, and appear only near the player.
+- To do: soften the 19 steep spots by lowering at most 3 studs, rim facets on a fresh export, wide patches without wrack for the sea's finds.
