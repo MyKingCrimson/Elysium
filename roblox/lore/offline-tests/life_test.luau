@@ -167,6 +167,15 @@ for town, def in pairs(Data.towns) do
 			for _, h in ipairs({ 12, 19, 23, 1, 4 }) do table.insert(out, Path.at(tm.ve_dusk_1, 3, clock.posFromClock(h)).inside and "in" or "out") end
 			check(table.concat(out, " ") == "in out out out in", "vampires by night: " .. table.concat(out, " "))
 		end
+		if town == "brewham" and #Path.problems(tm) == 0 then -- three by the lantern while the street sleeps, nobody before dawn
+			local out = {}
+			for _, h in ipairs({ 23, 0, 4 }) do
+				local n = 0
+				for _, m in pairs(tm) do n += if Path.at(m, 3, clock.posFromClock(h)).inside then 0 else 1 end
+				table.insert(out, n)
+			end
+			check(table.concat(out, " ") == "3 3 0", "Brewham by night: " .. table.concat(out, " "))
+		end
 		for _, msg in ipairs(Path.problems(tm)) do check(false, town .. ": " .. msg) end
 		local clash = {}
 		if fails == 0 then

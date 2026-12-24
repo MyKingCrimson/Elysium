@@ -38,7 +38,7 @@ local function make(name: string, model: Model): BasePart?
 		p = Instance.new("Part")
 		p.Size = Vector3.new(table.unpack(def.box.size))
 		p.Color = Color3.fromHex(def.box.color)
-		p.Material = def.box.glow and Enum.Material.Neon or Enum.Material.SmoothPlastic
+		p.Material = def.box.glow and Enum.Material.Neon or def.box.wood and Enum.Material.WoodPlanks or Enum.Material.SmoothPlastic
 	end
 	p.Name = "LifeProp"
 	p:SetAttribute("Prop", name)

@@ -209,9 +209,9 @@ acts.guard = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 }, LS = { 4, 0, 
 acts.carry_staff = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 } }, tool = "watch_staff" }
 -- The folded stall in both arms.
 acts.carry_roll = { pose = { RS = { 34.4, 26.4, 0 }, RE = { 32.1, 0, 0 }, LS = { 34.4, -26.4, 0 }, LE = { 32.1, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } }, tool = "roll" }
--- A cask in two slings under the pole. Walked 5.6 studs apart, the fist closed round the pole in front of the shoulder.
-acts.carry_cask = { pose = { RS = { 53.1, 4.7, 0 }, RE = { 83, 0, 0 }, W = { -2, 0, 0 } }, tool = "cask_pole", set = "cask" }
-acts.carry_cask_rear = { pose = { RS = { 53.1, 2.4, 0 }, RE = { 83.2, 0, 0 }, W = { -2, 0, 0 } } }
+-- A cask in two slings under the pole, which lies between the neck and the shoulder. Walked 5.6 studs apart, the fist closed round the pole in front.
+acts.carry_cask = { pose = { RS = { 60, 21, 0 }, RE = { 85, 0, 0 }, W = { -2, 0, 0 } }, tool = "cask_pole", set = "cask" }
+acts.carry_cask_rear = { pose = acts.carry_cask.pose }
 acts.carry_cask_bare = { pose = acts.carry_cask.pose, tool = "cask_pole" }
 acts.carry_cask_bare_rear = acts.carry_cask_rear
 
@@ -295,6 +295,11 @@ acts.hammer = crafted("hammer", { upright = true, burst = { kind = "sparks", eve
 acts.knock = crafted("knock", { upright = true })
 acts.sweep = crafted("sweep", { upright = true })
 acts.rake = crafted("rake", { upright = true, burst = { kind = "straw", every = 1 / 2.5, phase = 0.3, at = { -1.3, -2.9, -3 } } })
+-- Brewham: the paddle slowly round an open vat, and the malt turned with a wide shovel. The map sets the vat and the heap in front of them (BREWHAM-PROPS.md).
+acts.stir_vat = crafted("vat", { upright = true, burst = { kind = "steam", every = 1 / 1.6, phase = 0.3, at = { 0, -0.7, -2.7 } } })
+acts.shovel_malt = crafted("shovel", { burst = { kind = "straw", every = 1 / 4.4, phase = 0.68, at = { -1.7, -1.9, -2.7 } } })
+-- The baker's tray and the greengrocer's basket, held out over the counter (acts.offer).
+acts.offer_basket = { pose = acts.carry_basket.pose, swing = acts.offer.swing, tool = "basket" }
 -- on one knee: a coin set in the mortar of the road and pushed down twice; mortar drawn along a wall
 acts.press = crafted("press", { planted = false, kneel = true })
 acts.lay = crafted("lay", { planted = false, kneel = true })

@@ -189,6 +189,8 @@ end
 -- Building a dressed rig
 ---------------------------------------------------------------------------------------------------------------------
 local DRAWN_LEG = 6.5 -- a leg of the figure long cloth is drawn for, in heights of its lower torso (models/items/mannequin.py)
+local SLIM = Vector3.new(0.88, 1, 0.86) -- how much of the standard waist the female body has, across and from front to back (RaceTorsoData, the lower torso's top row)
+local SLIM_BACK = 0.02 -- and how far its middle lies behind the standard one, in depths of the lower torso
 local HEM_AIR = 0.12 -- how far a hem stays above the ground, in the same measure
 
 local function hashOf(s: string): number
@@ -353,12 +355,28 @@ local function hem(rig: Model, model: Model, part: BasePart)
 	end
 end
 
+-- Belts and aprons are cut for the standard torso; round the slimmer waist of the female body (RaceTorsoData) they are drawn in, or they stand off it like a hoop.
+local function snug(rig: Model, piece: any, model: Model, part: BasePart)
+	if piece.skirt or part.Name ~= "LowerTorso" or not rig:GetAttribute(RaceBodies.CFG.TorsoAttr) then
+		return
+	end
+	for _, mesh in ipairs(model:GetChildren()) do
+		if mesh:IsA("BasePart") then
+			-- a mesh lies square to the body, at most half a turn round: its x stays x and its z stays z
+			local own = part.CFrame:ToObjectSpace(mesh.CFrame)
+			mesh.Size *= SLIM
+			mesh.CFrame = part.CFrame * (CFrame.new(own.Position * SLIM + Vector3.new(0, 0, part.Size.Z * SLIM_BACK)) * own.Rotation)
+		end
+	end
+end
+
 -- The same cloth cut for legs that sit or work: unseen until LifeShow takes one instead of the straight one.
 local function hangCuts(rig: Model, piece: any, part: BasePart)
 	for _, cut in ipairs(piece.cuts or {}) do
 		local name = piece.model .. "_" .. cut
 		local model = ItemModels.available(name) and ItemModels.wear(name, part) or nil
 		if model then
+			snug(rig, piece, model, part)
 			model.Name = "NpcGear"
 			model:SetAttribute("Cut", cut)
 			for _, d in ipairs(model:GetDescendants()) do
@@ -386,6 +404,7 @@ local function hangGear(rig: Model, id: string)
 			if piece.skirt or piece.apron then
 				hem(rig, model, part)
 			end
+			snug(rig, piece, model, part)
 			if piece.cuts then
 				model:SetAttribute("Cut", "") -- the straight cut
 				hangCuts(rig, piece, part)
