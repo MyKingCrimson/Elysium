@@ -681,7 +681,7 @@ for k in range(12):  # rope eyelets along the head and the foot
 save("canvas", c)
 if not OAK:  # the house mark, pale paint on nothing: a long beast of the sea from the side, in brush strokes
     from PIL import ImageDraw
-    K = 2; im = Image.new("L", (W * K, W * K), 0); dr = ImageDraw.Draw(im); at = lambda p: (p[0] * W * K, p[1] * W * K)
+    K = 2; im = Image.new("L", (W * K, W * K), 0); dr = ImageDraw.Draw(im); at = lambda p: ((.52 + (p[0] - .52) * .82) * W * K, (.42 + (p[1] - .46) * .82) * W * K)
     def curve(p, n=60):  # through the points
         p = [np.array(p[0])] + [np.array(q) for q in p] + [np.array(p[-1])]; out = []
         for i in range(1, len(p) - 2):
@@ -689,7 +689,7 @@ if not OAK:  # the house mark, pale paint on nothing: a long beast of the sea fr
         return out + [p[-2]]
     def stroke(p, r, ink=255):
         q = curve(p); k = np.interp(np.linspace(0, 1, len(q)), np.linspace(0, 1, len(r)), r)
-        for a, r_ in zip(q, k): x, y = at(a); dr.ellipse((x - r_ * W * K, y - r_ * W * K, x + r_ * W * K, y + r_ * W * K), fill=ink)
+        for a, r_ in zip(q, k): x, y = at(a); r_ *= .82; dr.ellipse((x - r_ * W * K, y - r_ * W * K, x + r_ * W * K, y + r_ * W * K), fill=ink)
     BACK = [(.315, .455), (.375, .405), (.46, .385), (.55, .425), (.62, .50), (.69, .545), (.765, .525), (.82, .455), (.845, .375)]
     stroke(BACK, (.030, .041, .046, .041, .033, .026, .018, .010, .005))
     stroke([(.33, .44), (.25, .432), (.18, .440), (.125, .475)], (.036, .026, .015, .004)); stroke([(.335, .475), (.265, .512), (.20, .540), (.155, .545)], (.024, .015, .009, .004))  # upper and lower jaw, open

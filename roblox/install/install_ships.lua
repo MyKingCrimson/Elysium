@@ -215,7 +215,7 @@ ShipConfig.Planks = {
 } :: { [string]: { { x: number, y: number, z: number, turn: number } } }
 
 -- The colour of the sails. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
-ShipConfig.Cloth = "#6B1A20"
+ShipConfig.Cloth = "#551523"
 
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
