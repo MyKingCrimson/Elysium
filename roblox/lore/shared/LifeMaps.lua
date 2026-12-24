@@ -7,11 +7,11 @@
 return {
 	astorre = {
 		spots = {
-			{ id = "keeper_bread", x = -2416.6, y = 40.4, z = 23813.3, yaw = 201 },
+			{ id = "keeper_bread", x = -2416.6, y = 41.7, z = 23813.3, yaw = 201 },
 			{ id = "stall_bread", x = -2412.6, y = 40.4, z = 23821.4, yaw = 21 },
-			{ id = "keeper_cloth", x = -2403.5, y = 40.4, z = 23808.3, yaw = 201 },
+			{ id = "keeper_cloth", x = -2403.5, y = 41.7, z = 23808.3, yaw = 201 },
 			{ id = "stall_cloth", x = -2399.6, y = 40.4, z = 23816.4, yaw = 21 },
-			{ id = "keeper_fruit", x = -2377.4, y = 40.4, z = 23798.3, yaw = 201 },
+			{ id = "keeper_fruit", x = -2377.4, y = 41.7, z = 23798.3, yaw = 201 },
 			{ id = "stall_fruit", x = -2373.4, y = 40.4, z = 23806.4, yaw = 21 },
 			{ id = "keeper_cheese", x = -2364.3, y = 40.4, z = 23793.3, yaw = 201 },
 			{ id = "stall_cheese", x = -2360.3, y = 40.4, z = 23801.4, yaw = 21 },
@@ -20,7 +20,7 @@ return {
 			{ id = "keeper_lamps", x = -2323.4, y = 40.4, z = 23866.7, yaw = 21 },
 			{ id = "stall_lamps", x = -2325.9, y = 40.4, z = 23858, yaw = 201 },
 			{ id = "aesir", x = -2400.8, y = 40.4, z = 23858.2, yaw = 277 },
-			{ id = "fitter", x = -2392.5, y = 41.5, z = 23857.2, yaw = 254 },
+			{ id = "fitter", x = -2392.8, y = 41.5, z = 23858.1, yaw = 254 },
 			{ id = "carry_from", x = -2337.6, y = 40.4, z = 23824, yaw = 297 },
 			{ id = "carry_to", x = -2353.6, y = 40.4, z = 23836.3, yaw = 111 },
 			{ id = "lane_square", x = -2408.8, y = 40, z = 23906.4, yaw = 291 },

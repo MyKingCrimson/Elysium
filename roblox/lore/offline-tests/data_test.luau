@@ -66,7 +66,7 @@ do
 		if not (reg.spawns[id] or own[id]) then table.insert(problems, "standing " .. id .. ": nobody of that name") end
 		for _, row in ipairs(plan) do
 			local a = Acts[row[2]]
-			if not a or a.sit or a.set then table.insert(problems, id .. " cannot " .. row[2] .. " where they stand") end
+			if not a or a.sit or (a.set and not a.hands) then table.insert(problems, id .. " cannot " .. row[2] .. " where they stand") end
 			for _, g in ipairs(a and a.planted and not a.upright and reg.gear[id] or {}) do
 				if (g.skirt or g.apron) and not table.find(g.cuts or {}, "Work") then table.insert(problems, id .. ": " .. g.model .. " has no cut for " .. row[2]) end
 			end

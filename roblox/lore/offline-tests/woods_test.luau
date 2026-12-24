@@ -101,12 +101,13 @@ for _, row in ipairs(WHO) do
 	print(string.format("%-13s hands %.2f off at most, arm %.1f studs/s, drop, things %d", id, miss, jump, props(m)))
 	check(miss < 0.55, id .. " lets go: " .. miss)
 	check(jump < 26, id .. " jerks: " .. jump)
-	check(props(m) == 1, id .. " holds " .. props(m))
+	check(props(m) == (if id == "wo_warner" then 3 else 1), id .. " holds " .. props(m))
 	if row[6] then check((EMITTED[row[6]] or 0) > before, id .. ": no " .. row[6]) end
 end
 -- at night the fields are empty-handed, and the mound is still watched
 NOW = Time.CycleSeconds + Time.posFromClock(1)
 for _ = 1, 80 do NOW += 0.05 FRAME(0.05) for id, m in pairs(people) do Show.pose(m, { N = { 0, 0, 0 } }, 0, 0.05) end end
 check(props(people.fi_loader) == 0 and props(people.ww_raker) == 0, "tools away at night")
-check(props(people.wo_warner) == 1, "she is there at every hour")
+check(props(people.wo_warner) == 3, -- the stick and the two bundles of strips on it
+	 "she is there at every hour")
 print(fails == 0 and "WOODS OK" or fails .. " FAILED")

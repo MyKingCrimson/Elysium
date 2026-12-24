@@ -504,7 +504,7 @@ local function wearCreature(rig: Model, id: string?, state: string): boolean
 	return ok
 end
 
--- look.brows = the brows of another face; look.calm = the face whose mouth they get while they do something solemn (LifeShow fades it in).
+-- look.iris = a colour of eyes the people's palette lacks (a wood elf's default reads as blind white); look.brows = the brows of another face; look.calm = the face whose mouth they get while they do something solemn (LifeShow fades it in).
 local function ownFace(rig: Model, look: any)
 	local function image(face: string, layer: string): string?
 		local id = RaceAssetIds.Faces["Face_" .. face .. "_" .. layer]
@@ -514,7 +514,9 @@ local function ownFace(rig: Model, look: any)
 		if not d:IsA("Decal") then
 			continue
 		end
-		if look.brows and d.Name == RaceBodies.CFG.FacePrefix .. "Brows" then
+		if look.iris and d.Name == RaceBodies.CFG.FacePrefix .. "Iris" then
+			d.Color3 = look.iris
+		elseif look.brows and d.Name == RaceBodies.CFG.FacePrefix .. "Brows" then
 			d.Texture = image(look.brows, "Brows") or d.Texture
 		elseif look.calm and d.Name == RaceBodies.CFG.FacePrefix .. "Mouth" and image(look.calm, "Mouth") then
 			local second = d:Clone()
@@ -558,7 +560,7 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 	end
 	if not wearCreature(rig, creature, "still") then
 		RaceBodies.decorate(rig, race, clean)
-		paintSkin(rig, person.tone)
+		paintSkin(rig, look and look.tone)
 		local okDress, err = pcall(dress, rig, equipmentFor(outfitId), clean)
 		if not okDress then
 			warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
@@ -569,7 +571,7 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 	if shirt and person.shirt then
 		shirt.Color3 = person.shirt
 	end
-	if look and (look.brows or look.calm) then
+	if look and (look.brows or look.calm or look.iris) then
 		ownFace(rig, look)
 	end
 	drawOwn(rig, id, outfitId)

@@ -124,7 +124,7 @@ local LINES = [==[
 	NpcFoWatchScarf = { meshes = { "NpcFoWatchScarf" }, triangles = 490, unit = "Head" },
 	NpcFoWatchSkirt = { meshes = { "NpcFoWatchSkirt" }, triangles = 800, unit = "LowerTorso" },
 	NpcFoWatchSkirt_Work = { meshes = { "NpcFoWatchSkirt_Work" }, triangles = 1930, unit = "LowerTorso" },
-	NpcFoWoman = { meshes = { "NpcFoWoman" }, triangles = 748, unit = "UpperTorso" },
+	NpcFoWoman = { meshes = { "NpcFoWoman" }, triangles = 720, unit = "UpperTorso" },
 	NpcFoWomanScarf = { meshes = { "NpcFoWomanScarf" }, triangles = 490, unit = "Head" },
 	NpcFoWomanSkirt = { meshes = { "NpcFoWomanSkirt" }, triangles = 1170, unit = "LowerTorso" },
 	NpcHagglerKilt_Sit = { meshes = { "NpcHagglerKilt_Sit" }, triangles = 1896, unit = "LowerTorso" },

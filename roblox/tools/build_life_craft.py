@@ -17,7 +17,7 @@ NAMES = {"PropCrossSaw": "cross_saw", "PropBarkIron": "bark_iron", "PropHookPole
          "PropScrubBrush": "scrub_brush", "PropSudsPail": "suds_pail", "PropHandBell": "hand_bell", "PropClothRod": "cloth_rod", "PropClothPiece": "cloth_piece",
          "PropHammer": "hammer", "PropIron": "iron", "PropMallet": "mallet", "PropBroom": "broom", "PropRake": "rake", "PropCoin": "coin", "PropTrowel": "trowel",
          "PropClothRoll": "cloth_bolt", "PropRingStaff": "ring_staff", "PropSquareGlass": "square_glass", "PropGlassPost": "glass_post",
-         "PropWoodStick": "wood_stick", "PropCrook": "crook", "PropSheaf": "sheaf", "PropBillets": "billets", "PropTurf": "turf", "PropCoalRake": "coal_rake", "PropSmokePot": "smoke_pot",
+         "PropWoodStick": "wood_stick", "PropWoodRagsA": "wood_rags_a", "PropWoodRagsB": "wood_rags_b", "PropCrook": "crook", "PropSheaf": "sheaf", "PropBillets": "billets", "PropTurf": "turf", "PropCoalRake": "coal_rake", "PropSmokePot": "smoke_pot",
          "PropFlowerBasket": "flower_basket", "PropEmptyBasket": "empty_basket", "PropPosy": "posy", "PropSpearRibbon": "spear_ribbon"}
 LAST = ("PropSquareGlass", "PropGlassPost")  # these stay standing when nobody is there (LifeWork stay): behind what is in the hands
 MORE = {"peel": "turn", "roll": "roll"}  # what else runs on the act's clock: degrees the trunk has turned

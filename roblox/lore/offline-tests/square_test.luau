@@ -122,7 +122,7 @@ play(10, 2, 0.05)
 local function local_(a, b) return people[a].PrimaryPart.CFrame:PointToObjectSpace(people[b].PrimaryPart.CFrame.Position) end
 local arm, edge = local_("as_fitter", "as_aesir"), local_("as_clothseller", "as_buyer")
 print(string.format("aesir %.2f %.2f, buyer %.2f %.2f", arm.X, arm.Z, edge.X, edge.Z))
-check((arm * Vector3.new(1, 0, 1) - Vector3.new(-1.44, 0, -3.35)).Magnitude < 0.4, "the Aesir at the fitter's hands")
+check((arm * Vector3.new(1, 0, 1) - Vector3.new(-2.39, 0, -3.35)).Magnitude < 0.4, "the Aesir at the fitter's hands")
 check((edge * Vector3.new(1, 0, 1) - Vector3.new(3.55, 0, -1.75)).Magnitude < 0.4, "the customer at the cloth")
 
 -- the hourglass stands in its post also while the warden is away

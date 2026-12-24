@@ -81,21 +81,23 @@ local props: { [string]: Prop } = {
 	square_glass = { model = "PropSquareGlass", part = "HumanoidRootPart", at = { 0, 0, 0 }, turn = { 0, 180, 0 } },
 	glass_post = { model = "PropGlassPost", part = "HumanoidRootPart", at = { 0, 1.32, 0 }, turn = { 0, 180, 0 } },
 	ward_staff = { model = "PropRingStaff", part = "HumanoidRootPart", at = { 1.87, 0, -0.92 }, turn = { 0, 180, 0 }, stands = 3.13 }, -- upright in a dwarf's fist, its foot on the ground
-	-- The woods and fields: the same way as the timber crew's
-	wood_stick = { model = "PropWoodStick", part = "HumanoidRootPart", at = { -0.567, -1.211, -0.016 }, turn = { 0, 180, 0 } },
-	crook = { model = "PropCrook", part = "HumanoidRootPart", at = { -0.287, -0.181, 0 }, turn = { 0, 180, 0 } },
-	sheaf = { model = "PropSheaf", part = "HumanoidRootPart", at = { -0.002, 0.385, 0.003 }, turn = { 0, 180, 0 } },
-	billets = { model = "PropBillets", part = "HumanoidRootPart", at = { 0.019, 0.321, -0.016 }, turn = { 0, 180, 0 } },
-	turf = { model = "PropTurf", part = "HumanoidRootPart", at = { 0.008, 0.22, -0.003 }, turn = { 0, 180, 0 } },
-	coal_rake = { model = "PropCoalRake", part = "HumanoidRootPart", at = { 0, -0.558, -0.135 }, turn = { 0, 180, 0 } },
+	-- The woods and fields: the same way as the timber crew's; their FBX files come in the other way round (turn 0 instead of 180)
+	wood_stick = { model = "PropWoodStick", part = "HumanoidRootPart", at = { -0.099, -1.211, 0 }, turn = { 0, 0, 0 } },
+	wood_rags_a = { model = "PropWoodRagsA", part = "HumanoidRootPart", at = { 0.23, -0.738, -0.104 }, turn = { 0, 0, 0 } },
+	wood_rags_b = { model = "PropWoodRagsB", part = "HumanoidRootPart", at = { 0.406, -0.912, -0.097 }, turn = { 0, 0, 0 } },
+	crook = { model = "PropCrook", part = "HumanoidRootPart", at = { -0.287, -0.181, 0 }, turn = { 0, 0, 0 } },
+	sheaf = { model = "PropSheaf", part = "HumanoidRootPart", at = { -0.002, 0.385, 0.003 }, turn = { 0, 0, 0 } },
+	billets = { model = "PropBillets", part = "HumanoidRootPart", at = { 0.019, 0.321, -0.016 }, turn = { 0, 0, 0 } },
+	turf = { model = "PropTurf", part = "HumanoidRootPart", at = { 0.008, 0.22, -0.003 }, turn = { 0, 0, 0 } },
+	coal_rake = { model = "PropCoalRake", part = "HumanoidRootPart", at = { 0, -0.558, -0.135 }, turn = { 0, 0, 0 } },
 	-- The woman with the flowers: `at` = from the middle of the basket's handle, of the bunch's stems, of the shaft
-	flower_basket = { model = "PropFlowerBasket", part = "HumanoidRootPart", at = { 0.019, -0.728, -0.09 }, turn = { 0, 180, 0 } },
-	empty_basket = { model = "PropEmptyBasket", part = "HumanoidRootPart", at = { 0, -0.728, 0 }, turn = { 0, 180, 0 } },
-	posy = { model = "PropPosy", part = "HumanoidRootPart", at = { -0.024, 0.171, 0.011 }, turn = { 0, 180, 0 } },
-	spear_ribbon = { model = "PropSpearRibbon", part = "HumanoidRootPart", at = { -0.001, -0.375, -0.042 }, turn = { 0, 180, 0 } },
-	flowers = { model = "PropFlowerBasket", part = "LeftHand", at = { 0.09, -0.868, 0.019 }, turn = { 0, 90, 0 } }, -- on the way, along the leg
-	flowers_bare = { model = "PropEmptyBasket", part = "LeftHand", at = { 0, -0.868, 0 }, turn = { 0, 90, 0 } },
-	smoke_pot = { model = "PropSmokePot", part = "HumanoidRootPart", at = { 0, 0.09, -0.297 }, turn = { 0, 180, 0 } },
+	flower_basket = { model = "PropFlowerBasket", part = "HumanoidRootPart", at = { 0.019, -0.728, -0.09 }, turn = { 0, 0, 0 } },
+	empty_basket = { model = "PropEmptyBasket", part = "HumanoidRootPart", at = { 0, -0.728, 0 }, turn = { 0, 0, 0 } },
+	posy = { model = "PropPosy", part = "HumanoidRootPart", at = { -0.024, 0.171, 0.011 }, turn = { 0, 0, 0 } },
+	spear_ribbon = { model = "PropSpearRibbon", part = "HumanoidRootPart", at = { -0.001, -0.375, -0.042 }, turn = { 0, 0, 0 } },
+	flowers = { model = "PropFlowerBasket", part = "LeftHand", at = { 0.09, -0.868, 0.019 }, turn = { 0, -90, 0 } }, -- on the way, along the leg
+	flowers_bare = { model = "PropEmptyBasket", part = "LeftHand", at = { 0, -0.868, 0 }, turn = { 0, -90, 0 } },
+	smoke_pot = { model = "PropSmokePot", part = "HumanoidRootPart", at = { 0, 0.09, -0.297 }, turn = { 0, 0, 0 } },
 }
 
 return props

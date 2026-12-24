@@ -35,7 +35,7 @@ local SIZES = {
 	PropReading = Vector3.new(0.94, 0.15, 0.68), PropBowl = Vector3.new(0.786, 0.32, 0.786), PropTrowel = Vector3.new(0.5, 1.33, 0.186), PropCoin = Vector3.new(0.288, 0.288, 0.024),
 	PropPail = Vector3.new(0.94, 1.201, 0.94), PropShopping = Vector3.new(1.179, 1.059, 0.92), PropCatch = Vector3.new(1.475, 0.515, 1.104), PropGrapes = Vector3.new(1.179, 1.059, 0.92),
 	PropGlassPost = Vector3.new(1.5, 2.65, 1.115),
-	PropWoodStick = Vector3.new(1.38, 4.292, 0.273), PropCrook = Vector3.new(0.737, 6.241, 0.163), PropSheaf = Vector3.new(1.432, 3.27, 1.44), PropBillets = Vector3.new(3.922, 0.731, 1.24),
+	PropWoodStick = Vector3.new(0.445, 4.292, 0.24), PropWoodRagsA = Vector3.new(1.931, 2.484, 0.144), PropWoodRagsB = Vector3.new(1.977, 2.566, 0.15), PropCrook = Vector3.new(0.737, 6.241, 0.163), PropSheaf = Vector3.new(1.432, 3.27, 1.44), PropBillets = Vector3.new(3.922, 0.731, 1.24),
 	PropTurf = Vector3.new(1.863, 1.05, 1.301), PropCoalRake = Vector3.new(1.9, 4.916, 0.469), PropSmokePot = Vector3.new(0.77, 0.86, 1.435),
 }
 
