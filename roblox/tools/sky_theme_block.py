@@ -30,8 +30,9 @@ def sky_rows(ids, cols, prefix):
         if name.startswith(MIST) != bool(prefix) or any(k not in faces for _, k in FACES):
             continue
         parts = [f'{lua} = "rbxassetid://{faces[k]}"' for lua, k in FACES]
-        parts.append(f'Haze = hex("#{cols[name][6]}")')
-        parts.append(f'Cloud = hex("#{cols[name][5]}")')
+        colour = cols.get(name) or cols[name[len(prefix):]]  # a mist night keeps the night's own colours
+        parts.append(f'Haze = hex("#{colour[6]}")')
+        parts.append(f'Cloud = hex("#{colour[5]}")')
         rows.append(f"\t\t{name[len(prefix):]} = {{ {', '.join(parts)} }},")
     return rows
 

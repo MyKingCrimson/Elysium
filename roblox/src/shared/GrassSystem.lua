@@ -194,12 +194,13 @@ local CFG = {
 	},
 	Motes = {
 		Texture = "", -- own glow-dot image once uploaded; empty = Roblox's built-in sparkle
-		Box = Vector3.new(56, 5, 56), -- volume around the player the motes appear in
+		Box = Vector3.new(56, 2.4, 56), -- volume around the player the motes appear in: low over the blades, never up at the roofs
 		Rate = { [0] = 0, 2, 4, 7 }, -- motes per second by quality level, at night over full grass
 		DayShare = 0.3, -- share of that rate in daylight (pollen instead of fireflies)
 		MinBlades = 300, -- fewer live blades than this: not a meadow, no motes
 		Lifetime = NumberRange.new(4, 7),
 		Size = 0.16,
+		Rise = 0, -- studs/s2 upwards: they stay down in the meadow
 		Follow = 6, -- studs the player moves before the emitter is re-centred
 	},
 	FarPushRange = 6, -- vertical studs between feet and ground that still count
@@ -1402,7 +1403,7 @@ local function tuneMotes(blades, ws, wx, wz)
 	if rate <= 0 and not moteEmitter then return end
 	ensureMotes()
 	moteEmitter.Rate = rate
-	moteEmitter.Acceleration = Vector3.new(wx * ws * 1.5, 0.15, wz * ws * 1.5)
+	moteEmitter.Acceleration = Vector3.new(wx * ws * 1.5, M.Rise, wz * ws * 1.5)
 end
 
 local function followMotes(here)

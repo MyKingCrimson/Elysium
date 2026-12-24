@@ -12,7 +12,7 @@ moving sun. The clouds of a weather are marched once and coloured per hour.
   python paint_skies.py --faces outdir [names...]      cube faces per sky
 
 The skies of the mist and awe look (Dec 24) are named Mist<Sky>: they stand in for <Sky> while
-that look is on (Theme.Sky.MistSkies). A sky without one keeps its picture, so every night does.
+that look is on (Theme.Sky.MistSkies). A sky without one keeps its picture; the clear nights only gain star dust.
 """
 import sys
 from pathlib import Path
@@ -116,9 +116,16 @@ MIST_COLOURS = {
     "MistCloudyDay": "7488AA A0A0C0 E0D4D2 6C6298 B2A5C4 F4E5D4 CCC0D2",
     "MistCloudyDusk": "342A62 785082 EA9458 42325E 905A80 FBAA70 BA7C80",
 }
+# the clear nights keep their colours and their clouds; star dust is all that is new in them
+MIST_COLOURS.update(MistClearNight=COLOURS["ClearNight"], MistFullMoon=COLOURS["FullMoon"])
 COLOURS.update(MIST_COLOURS)
-EVENT_WEATHER = {"BlueHour": "Clear", "FullMoon": "Clear", "Lightning": "Storm"}
+EVENT_WEATHER = {"BlueHour": "Clear", "FullMoon": "Clear", "Lightning": "Storm", "MistClearNight": "Clear", "MistFullMoon": "Clear"}
 TIMES = ("Dawn", "Day", "Dusk", "Night")
+# Star dust in the pale band: grains far too fine for StarSky's own stars, painted behind the clouds.
+# Tries: directions thrown over the whole ball; how pale the band is there decides which stay.
+DUST = {"MistClearNight": dict(Tries=1_500_000, Light=135.0), "MistFullMoon": dict(Tries=800_000, Light=115.0)}
+DUST_SIZE = 0.055  # degrees: the soft radius of a grain
+DUST_COLOURS = ("#FFF4E6", "#E4E6FF", "#CFC4FF", "#FFDCC8")
 
 
 def build_skies():
@@ -129,9 +136,11 @@ def build_skies():
         look = dict(WEATHER[weather], Weather=weather, Haze_km=WEATHER[weather]["Haze"], Sky=c[0:3], Cloud=c[3:6], Haze=c[6])
         if len(c) > 7:
             look["Band"] = c[7]
-        if name in ("ClearNight", "FullMoon", "FogNight"):
+        if name.removeprefix("Mist") in ("ClearNight", "FullMoon", "FogNight"):
             look["Nebula"] = 0.5 if name != "FogNight" else 0.0
             look["Wisp"] = 0.3
+        if name in DUST:
+            look["Dust"] = DUST[name]
         skies[name] = look
     return skies
 
@@ -191,6 +200,61 @@ def cloud_colour(m, shadow, body, lit, air, reach):
     return mix(col, air, 1 - np.exp(-(m[..., 3] / reach) ** 1.3))
 
 
+def nebula(d, look, grids):
+    """How pale the band of the night is here, 0..1."""
+    across = d[..., 0] * 0.5 + d[..., 1] * 0.8 - d[..., 2] * 0.33 + (fbm(d, 1.6, grids[1], 4) - 0.5) * 0.22
+    band = np.exp(-(across ** 2) / 0.022)
+    cloudy = fbm(d, 3.4, grids[1], 6)
+    lane = smooth(0.44, 0.62, fbm(d + 3.7, 4.2, grids[2], 6)) * np.exp(-(across ** 2) / 0.006)  # dark dust down the middle
+    return smooth(0.25, 0.8, cloudy) * band * (1 - 0.75 * lane) * look["Nebula"]
+
+
+_grains = {}
+
+
+def grains(look, grids):
+    """The dust as (direction, light rgb): the same grains for every face, so none is cut at an edge."""
+    key = (look["Seed"], look["Dust"]["Tries"])
+    if key not in _grains:
+        rng = np.random.default_rng(29)
+        v = rng.normal(size=(look["Dust"]["Tries"], 3)).astype(np.float32)
+        v[:, 1] = np.abs(v[:, 1])
+        v /= np.linalg.norm(v, axis=1, keepdims=True)
+        pale = nebula(v, look, grids) / look["Nebula"]
+        stay = rng.random(len(v)) < 0.0025 + 0.34 * np.clip(pale, 0, 1) ** 2.2
+        v = v[stay]
+        light = (0.13 + 0.87 * rng.random(len(v)) ** 8)[:, None]  # very many faint ones, few bright
+        tint = np.stack([rgb(c) for c in DUST_COLOURS])[rng.integers(0, len(DUST_COLOURS), len(v))] / 255
+        _grains[key] = v, (light * tint * look["Dust"]["Light"]).astype(np.float32)
+    return _grains[key]
+
+
+def dust(d, look, grids):
+    """The grains drawn as soft points into this flat picture (a cube face or a camera view)."""
+    h, w = d.shape[:2]
+    v, light = grains(look, grids)
+    # the picture's own axes from its corners: a pixel's direction is mid + x right + y down
+    mid = d[0, 0] + d[0, -1] + d[-1, 0] + d[-1, -1]
+    mid /= np.linalg.norm(mid)
+    flat = d / (d @ mid)[..., None]
+    right, down = (flat[0, -1] - flat[0, 0]) / (w - 1), (flat[-1, 0] - flat[0, 0]) / (h - 1)
+    z = v @ mid
+    ahead = z > 0.2
+    v, light = v[ahead] / z[ahead, None] - flat[0, 0], light[ahead]
+    x, y = v @ right / (right @ right), v @ down / (down @ down)
+    sigma = max(np.radians(DUST_SIZE) / np.linalg.norm(right), 0.5)
+    out = np.zeros((h + 8, w + 8, 3), np.float32)
+    inside = (x > -3) & (x < w + 2) & (y > -3) & (y < h + 2)
+    x, y, light = x[inside] + 4, y[inside] + 4, light[inside]
+    ix, iy = np.floor(x).astype(int), np.floor(y).astype(int)
+    for ox in range(-1, 3):
+        for oy in range(-1, 3):
+            g = np.exp(-((ix + ox - x) ** 2 + (iy + oy - y) ** 2) / (2 * sigma * sigma))
+            px, py = np.clip(ix + ox, 0, w + 7), np.clip(iy + oy, 0, h + 7)
+            np.add.at(out, (py, px), light * g[:, None])
+    return out[4:-4, 4:-4]
+
+
 def paint(d, look):
     d = d.astype(np.float32)
     grids = [lattice(look["Seed"] * 7 + k) for k in range(6)]
@@ -201,11 +265,7 @@ def paint(d, look):
     img = sky_gradient(el, d, look, grids[0])
 
     if look.get("Nebula"):
-        across = d[..., 0] * 0.5 + d[..., 1] * 0.8 - d[..., 2] * 0.33 + (fbm(d, 1.6, grids[1], 4) - 0.5) * 0.22
-        band = np.exp(-(across ** 2) / 0.022)
-        cloudy = fbm(d, 3.4, grids[1], 6)
-        lane = smooth(0.44, 0.62, fbm(d + 3.7, 4.2, grids[2], 6)) * np.exp(-(across ** 2) / 0.006)  # dark dust down the middle
-        neb = smooth(0.25, 0.8, cloudy) * band * (1 - 0.75 * lane) * look["Nebula"]
+        neb = nebula(d, look, grids)
         img = img + neb[..., None] * rgb("#5A48A8") * 0.62 + (neb ** 2)[..., None] * rgb("#B088C8") * 0.75
 
     if look.get("Sheet"):
@@ -219,6 +279,9 @@ def paint(d, look):
     if look.get("Wisp"):
         w = wisps(d, grids[3]) * look["Wisp"]
         img = mix(img, mix(body, lit, smooth(0.2, 0.9, w)), w)
+
+    if look.get("Dust"):
+        img = img + dust(d, look, grids) * smooth(0.03, 0.22, el)[..., None]
 
     # violet haze on the horizon, behind the clouds
     img = mix(img, haze, np.exp(-np.maximum(el, 0) / 0.09) * (0.2 if look.get("Band") else 0.75))

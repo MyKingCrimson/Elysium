@@ -109,6 +109,7 @@ local methods = {
 	WaitForChild = function(s, n) return n end,
 	Destroy = function(s) if not s.dead then s.dead = true alive -= 1 end end,
 	GetPropertyChangedSignal = function() return signal end,
+	Clone = function(s) local c = Instance.new(s.ClassName) for k, v in pairs(s) do if k ~= "_a" and k ~= "ClassName" then rawset(c, k, v) end end return c end,
 }
 IM.__index = function(_, k)
 	if k == "ChildAdded" or k == "ChildRemoved" then return signal end
@@ -251,7 +252,7 @@ print(string.format("ok: %d frames (behind a cloud: red sun %d, blue sun %d, moo
 
 
 def sources(tails={}, more=()):
-    parts = [module(n, tail=tails.get(n, "")) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "StarSky", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem", *more)]
+    parts = [module(n, tail=tails.get(n, "")) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "StarSky", "NightClouds", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem", *more)]
     return re.sub(r'require\(ReplicatedStorage:WaitForChild\("(\w+)"\)\)', r"\1", "".join(parts))
 
 

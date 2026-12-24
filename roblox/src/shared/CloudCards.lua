@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the moving clouds. Flat painted cloud cards that stay round the camera and drift with the wind, in place of the engine's cloud layer.
--- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), CloudShapes (how solid each image is), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil).
+-- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), CloudShapes (how solid each image is), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil; Sky.moonlight).
 -- Public: CloudCards.start(Sky), CloudCards.stop(), CloudCards.cover(origin, direction),
 --   CloudCards.near(origin, direction, angle) (the cards that may cover a sky disc, for SkyDisc), CloudCards.CFG.
 -- Put this ModuleScript in ReplicatedStorage, named "CloudCards". Client only; WorldClient starts it after SkySystem.
@@ -51,6 +51,14 @@ local CFG = {
 	FadeSpeed = 0.5, -- per second: how fast a card appears or leaves when the weather changes
 	ColourSpeed = 0.4, -- per second: how fast the cards take a new sky's cloud colour
 	VeilHide = 1, -- how far the sky-change veil hides the cards (they change colour under it)
+	-- moonlight: clouds near the moon grow paler, and each shows a thin lit edge on the side that faces it
+	Moon = {
+		Reach = { 52, 10 }, -- degrees from the moon: where its light on a card begins, and where it is full
+		Pale = 0.3, -- how far a card goes over to the moon's colour under a full moon beside it
+		Edge = 0.012, -- how far the lit copy behind a card looks out, as a share of the card's width
+		EdgeAlpha = 0.6, -- opacity of that copy as a share of the card's own
+		MinQuality = 1, -- below this level the cards only grow paler
+	},
 	MaxDistance = 6000, -- studs a card's gui is drawn from
 	-- cards fainter than this hide nothing: SkySystem asks where the suns, moon and stars are covered
 	MinAlpha = 0.02,
@@ -63,6 +71,7 @@ type Shape = { w: number, h: number, map: buffer } -- how solid the painted clou
 type Card = {
 	part: Part,
 	image: ImageLabel,
+	lit: ImageLabel, -- the same picture behind it, moved towards the moon
 	shape: Shape,
 	layer: Layer,
 	x: number, -- offset from the camera, studs
@@ -126,11 +135,18 @@ local function makeCard(layer: Layer, images: { string }, which: number, parent:
 	label.Size = UDim2.fromScale(1, 1)
 	label.Image = images[which]
 	label.ImageTransparency = 1
+	label.ZIndex = 2
 	label.Parent = gui
+	local lit = label:Clone()
+	lit.ZIndex = 1
+	lit.ImageColor3 = Theme.Sky.Moon.Glow
+	lit.Visible = false
+	lit.Parent = gui
 	part.Parent = parent
 	return {
 		part = part,
 		image = label,
+		lit = lit,
 		shape = shapeOf(which),
 		layer = layer,
 		x = x,
@@ -203,6 +219,25 @@ local function wrap(v: number, half: number): number
 	return (v + half) % (2 * half) - half
 end
 
+-- Moonlight on one card; `at` = the card from the camera, `alpha` = its own opacity.
+local function moonlight(card: Card, frame: CFrame, at: Vector3, alpha: number, moon: Vector3, light: number)
+	local M = CFG.Moon
+	local near = 0
+	if light > 0.01 and alpha > CFG.MinAlpha then
+		near = light * smooth(-M.Reach[1], -M.Reach[2], -math.deg(math.acos(math.clamp(at.Unit:Dot(moon), -1, 1))))
+	end
+	if colour then card.image.ImageColor3 = colour:Lerp(Theme.Sky.Moon.Glow, M.Pale * near) end
+	local on = near > 0.02 and quality >= M.MinQuality
+	if card.lit.Visible ~= on then card.lit.Visible = on end
+	if not on then return end
+	-- the way to the moon along the card; its front has the part's right on the camera's left
+	local to = moon * at.Magnitude - at
+	local x, y = -to:Dot(frame.RightVector), to:Dot(frame.UpVector)
+	local long = math.max(math.sqrt(x * x + y * y), 1e-3)
+	card.lit.Position = UDim2.fromScale(x / long * M.Edge, -y / long * M.Edge / CFG.Aspect)
+	card.lit.ImageTransparency = 1 - alpha * M.EdgeAlpha * near
+end
+
 local function step(dt: number)
 	local cam = workspace.CurrentCamera
 	if not cam or #cards == 0 then return end
@@ -215,6 +250,7 @@ local function step(dt: number)
 	local share = math.min(1, CFG.Share.Base + CFG.Share.PerCover * cover) * (CFG.QualityShare[quality] or 1)
 	local hide = 1 - veil * CFG.VeilHide
 	local origin = cam.CFrame.Position
+	local moon, light = sky.moonlight()
 	for i, card in ipairs(cards) do
 		local layer = card.layer
 		card.x = wrap(card.x + dirX * speed * layer.Speed * dt, layer.Far)
@@ -224,11 +260,13 @@ local function step(dt: number)
 		local flat = math.sqrt(card.x * card.x + card.z * card.z)
 		local band = (layer.Far - layer.Near) * CFG.Fade
 		local edge = smooth(layer.Near, layer.Near + band, flat) * (1 - smooth(layer.Far - band, layer.Far, flat))
-		card.image.ImageTransparency = 1 - layer.Opacity * card.opacity * card.shown * edge * hide
-		if colour then card.image.ImageColor3 = colour end
-		local pos = origin + Vector3.new(card.x, layer.Height + card.lift, card.z)
+		local alpha = layer.Opacity * card.opacity * card.shown * edge * hide
+		card.image.ImageTransparency = 1 - alpha
+		local at = Vector3.new(card.x, layer.Height + card.lift, card.z)
+		local pos = origin + at
 		-- upright and turned to the camera, so the flat side is never seen edge-on
 		frames[i] = CFrame.lookAt(pos, Vector3.new(origin.X, pos.Y, origin.Z))
+		moonlight(card, frames[i], at, alpha, moon, light)
 	end
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end

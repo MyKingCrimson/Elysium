@@ -1,7 +1,7 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), StarSky, FogService.
 -- Also starts and steps HorizonRing (the far land painted round the camera, playtest point 17).
--- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(),
+-- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(),
 --   Sky.setContribution(name, t) (adds fog through FogService; city gates use it),
 --   Sky.visibility(key) (how open the middle of a sky disc is, for LensFX), Sky.setCloudCover(test, near) (CloudCards' cover test and its cards near a direction).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
@@ -58,6 +58,7 @@ local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime"))
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local StarSky = require(ReplicatedStorage:WaitForChild("StarSky"))
+local NightClouds = require(ReplicatedStorage:WaitForChild("NightClouds"))
 local FogService = require(ReplicatedStorage:WaitForChild("FogService"))
 local SkyOutline = require(ReplicatedStorage:WaitForChild("SkyOutline"))
 local SkyDisc = require(ReplicatedStorage:WaitForChild("SkyDisc"))
@@ -167,6 +168,7 @@ local CFG = {
 		SkyAngularSize = 24, -- Sky.MoonAngularSize when the Sky moon is used (default 11)
 		Textures = {}, -- optional Sky.MoonTextureId per phase {crescent, half, gibbous, full}
 		LitFraction = { 0.22, 0.5, 0.78, 1 }, -- share of the disc lit per phase
+		Soft = 0.9, -- share of the disc from which its edge runs out into the glow
 		Resolution = 256, -- painted a few rows per frame (Paint.Budget)
 		Brightness = 1.4,
 		RimWidth = 0.06, -- plain gilt rim on the full moon without EditableImage, as a share of the disc
@@ -179,7 +181,7 @@ local CFG = {
 		Craters = 90,
 		-- pale moonlight in the air round it: one flat card in the world, so whatever stands nearer than
 		-- Distance (towers, trees) is dark against it without any ray
-		Glow = { Image = "MoonHalo", Distance = 1500, Angle = 46, Alpha = { 0.05, 0.17 } }, -- degrees across; opacity at crescent .. full
+		Glow = { Image = "MoonAir", Distance = 1500, Angle = 52, Alpha = { 0.08, 0.3 } }, -- degrees across; opacity at crescent .. full
 	},
 	-- The moving clouds in front of the suns and the moon (SkyDisc): the body turns see-through where the
 	-- cloud is, so the cloud in the world shows there (owner, Dec 23: the sun sits behind the clouds).
@@ -211,11 +213,12 @@ local CFG = {
 			DwarfCrown = { Kind = "crown", Size = 128, Disc = 0.5, Arches = 0, Seed = 4 },
 			DwarfFace = { Kind = "face", Size = 128, Seed = 21, Cells = 0.7, Scale = 3, Centre = Theme.Sky.BlueDwarf.Painted.Centre, Edge = Theme.Sky.BlueDwarf.Painted.Edge, Rim = Theme.Sky.BlueDwarf.Painted.Rim },
 			MoonHalo = { Kind = "bloom", Size = 128, Power = 2.2 },
+			MoonAir = { Kind = "corona", Size = 256, Ring = 0.6, Wide = 0.13, Share = 0.26 },
 			StarCore = { Kind = "star", Size = 16, Core = 0.35 },
 			StarWorld = { Kind = "star", Size = 32, Core = 0.72 },
 			StarGlow = { Kind = "starGlow", Size = 64 },
 			StarPoints = { Kind = "starPoints", Size = 128 },
-			MoonGilt = { Kind = "crown", Size = 128, Disc = 0.72, Arches = 0, Wild = 0, Seed = 3 },
+			MoonGilt = { Kind = "crown", Size = 128, Disc = 0.72, Arches = 0, Wild = 0, Skin = 0.08, Seed = 3 },
 		},
 	},
 	-- Density, Haze, Offset and StartDistance come from FogService (its Looks);
@@ -273,7 +276,7 @@ local CFG = {
 	Flash = { PerSecond = 3, Window = 1.05, Fade = 0.3, Most = 1.5, Reduced = 0.33 }, -- Window: the second PerSecond counts in, with a frame or two to spare; Fade: seconds from full to dark; Reduced: share under the player's reduced-motion setting
 	SkyTint = 0.4, -- share of the painted sky's haze colour in the outdoor light under a fully grey weather
 	GreyDesaturate = 0.28, -- saturation a fully grey weather takes off the grade
-	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02 }, -- Step: smallest turn (degrees) worth writing
+	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02, North = -math.pi / 2 }, -- Step: smallest turn (degrees) worth writing; North: from the world's -Z to the painting's (measured on photos, Dec 24)
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
 		MoonDim = 0.35, -- share of star light lost under a full moon
@@ -485,6 +488,7 @@ local occParams = RaycastParams.new()
 occParams.FilterType = Enum.RaycastFilterType.Exclude
 occParams.IgnoreWater = true
 local occQuality = 2 -- index of OCC.Still and OCC.Moving
+local moonDirNow, moonOnClouds = Vector3.yAxis, 0 -- for the cloud cards
 local coverTest = nil -- function(origin, direction): 0..1, set by CloudCards
 local cloudsNear = nil -- function(origin, direction, angle): the cards there, set by CloudCards
 local cosTurned = math.cos(math.rad(OCC.Turned))
@@ -512,6 +516,23 @@ end
 -- How much of the sky in this direction a cloud card covers, 0..1.
 local function cloudCover(origin, dir)
 	return if coverTest then coverTest(origin, dir) else 0
+end
+
+-- The same for the clouds painted into the night sky itself: 0..1 from NightClouds, turned with the painting.
+local paintedMap: string? = nil -- of the sky that is up now
+local paintedTurn = 0 -- radians the painting has turned (SkyDrift)
+local function paintedCover(dir)
+	local map = paintedMap
+	if not map or dir.Y < 0 then return 0 end
+	local row = math.floor(math.deg(math.asin(math.min(dir.Y, 1))) / NightClouds.Top * NightClouds.H)
+	if row >= NightClouds.H then return 0 end
+	local turn = (math.atan2(dir.X, -dir.Z) + paintedTurn + CFG.SkyDrift.North) / (2 * math.pi) % 1
+	local at = row * NightClouds.W + math.min(math.floor(turn * NightClouds.W), NightClouds.W - 1) + 1
+	return (string.byte(map, at) - NightClouds.First) / (NightClouds.Levels - 1)
+end
+
+local function starCover(origin, dir)
+	return 1 - (1 - paintedCover(dir)) * (1 - cloudCover(origin, dir))
 end
 
 local function makeBody(name, deg, scale, brightness)
@@ -1302,6 +1323,11 @@ function Sky.cloudLook(): (number, Color3?, number)
 	return cardCover, cardColour, cardVeil
 end
 
+-- For CloudCards: where the moon stands and how strongly it lights the clouds (0..1, 0 by day).
+function Sky.moonlight(): (Vector3, number)
+	return moonDirNow, moonOnClouds
+end
+
 -- For CloudCards: a function(origin, direction) giving how much of the sky that way a
 -- cloud card covers (0..1), so the suns, moon, stars and shooting stars sit behind the
 -- clouds. nil takes it away.
@@ -1463,7 +1489,7 @@ local function buildBodies()
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	folder = screen
 	-- first, so the suns and the moon draw over the stars
-	StarSky.start(screen, { useImage = if canPaint() then useImage else nil, blocked = skyBlocked, cover = cloudCover })
+	StarSky.start(screen, { useImage = if canPaint() then useImage else nil, blocked = skyBlocked, cover = starCover })
 	buildMeteors()
 
 	local paint = canPaint()
@@ -1564,6 +1590,7 @@ local function applyMoonPhase(phase)
 		local spec = {
 			Kind = "moon",
 			Size = CFG.Moon.Resolution,
+			Soft = CFG.Moon.Soft,
 			Lit = CFG.Moon.LitFraction[phase] or 1,
 			Tint = LOOK.Moon.Tint,
 			Sea = LOOK.Moon.Sea,
@@ -1659,7 +1686,9 @@ local function step(dt)
 	setFade(b, visible ^ CFG.BlueDwarf.Hold * smoothstep(-0.05, 0.01, blueDir.Y))
 	local dayGlow = math.max(redUp, blueUp * 0.6)
 	setFade(m, visible * smoothstep(-0.06, 0.03, moonDir.Y) * (1 - 0.75 * dayGlow))
-	stepMoonGlow(cam, moonDir, visible * smoothstep(-0.12, 0.1, moonDir.Y) * (1 - dayGlow)) -- by night only
+	local moonNight = visible * smoothstep(-0.12, 0.1, moonDir.Y) * (1 - dayGlow) -- by night only
+	stepMoonGlow(cam, moonDir, moonNight)
+	moonDirNow, moonOnClouds = moonDir, moonNight * CFG.Moon.LitFraction[st.phase]
 
 	-- seasons and stars
 	if st.season ~= seasonNow then
@@ -1673,7 +1702,9 @@ local function step(dt)
 	if math.abs(drift - skyDrift) > CFG.SkyDrift.Step then
 		skyDrift = drift
 		skyObj.SkyboxOrientation = Vector3.new(0, drift, 0)
+		paintedTurn = math.rad(drift)
 	end
+	paintedMap = if skyNow then NightClouds.Skies[skyNow] else nil
 	local nightLevel = smoothstep(0.03, 0.16, -redDir.Y) * (1 - 0.7 * blueUp)
 	local starLevel = visible * nightLevel * (1 - CFG.Stars.MoonDim * st.moonLight)
 	stepStars(cam, dt, starLevel, st)

@@ -64,6 +64,16 @@ KINDS.bloom = function(opts)
 	end
 end
 
+-- Moonlight in thin air: a wide soft light and one very faint broad ring in it (`Ring` = where, `Wide` = how broad, shares of the picture).
+KINDS.corona = function(opts)
+	local ring, wide, share = opts.Ring or 0.62, opts.Wide or 0.12, opts.Share or 0.3
+	return function(_, _, r)
+		if r >= 1 then return 1, 1, 1, 0 end
+		local off = (r - ring) / wide
+		return 1, 1, 1, ((1 - r) ^ 2.4 + share * math.exp(-off * off)) * (1 - smooth(0.8, 1, r))
+	end
+end
+
 -- Broad soft shafts (not lens spikes), already soft at their sides and ends.
 KINDS.rays = function(opts)
 	local count = opts.Count or 10
@@ -94,6 +104,7 @@ end
 KINDS.crown = function(opts)
 	local seed, disc = opts.Seed or 11, opts.Disc or 0.5
 	local count, wild = opts.Arches or 3, opts.Wild or 1
+	local skin = opts.Skin or 0.45 -- how bright the thin line on the rim is
 	local rnd = randoms(seed, math.max(1, count) * 4)
 	local arches = table.create(count)
 	for i = 1, count do
@@ -119,7 +130,7 @@ KINDS.crown = function(opts)
 		thin = 0.5 + (thin - 0.5) * wild
 		local length = 0.05 + (0.20 * math.clamp(broad, 0, 1) ^ 2 + 0.05 * thin) * wild + 0.05 * (1 - wild)
 		local a = math.exp(-out / length) * (0.42 + 0.3 * thin)
-		a += math.exp(-out / 0.018) * 0.45 -- the burning skin
+		a += math.exp(-out / 0.018) * skin -- the burning skin
 		for _, h in arches do
 			local dx, dy = x - h.x, y - h.y
 			local up = dx * h.c + dy * h.s
@@ -194,6 +205,7 @@ local BASINS = { -- the seas: middle x, y, half width, half height on the disc
 }
 KINDS.moon = function(opts)
 	local lit = opts.Lit or 1
+	local soft = opts.Soft or 0.975 -- where the edge begins to run out
 	local tint: Color3, sea: Color3, earth: Color3, seed = opts.Tint, opts.Sea or opts.Tint, opts.Earth, opts.Seed or 5
 	local a = math.acos(math.clamp(1 - 2 * lit, -1, 1))
 	local lx, lz = math.sin(a), -math.cos(a)
@@ -287,7 +299,7 @@ KINDS.moon = function(opts)
 		return (tint.R + (sea.R - tint.R) * s) * v + earthR * dark,
 			(tint.G + (sea.G - tint.G) * s) * v + earthG * dark,
 			(tint.B + (sea.B - tint.B) * s) * v + earthB * dark,
-			(1 - smooth(0.975, 1, r)) * (0.5 + 0.5 * day)
+			(1 - smooth(soft, 1, r)) * (0.5 + 0.5 * day)
 	end
 end
 

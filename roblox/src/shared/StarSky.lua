@@ -66,7 +66,7 @@ local CFG = {
 	Twinkle = { 0.22, 0.65 }, -- share of a star's light that comes and goes: high up, and low over the land
 	TwinkleRate = { 0.7, 3.2 }, -- radians per second, each star its own
 	SightEase = 6, -- per second: how fast a star goes out behind a roof
-	StarClouds = 0.9, -- how much a solid cloud card hides
+	Behind = { 0.04, 0.3 }, -- cloud cover (0..1) from which a star dims, and from which it is gone: a cloud is see-through, a star behind it is not seen
 	Moved = 0.25, -- pixels a star moves before it is placed again
 	Fast = 0.00002, -- change of the view (1 - cosine) from which every star is placed each frame; else a third of them
 	-- per quality level 0..3
@@ -291,7 +291,7 @@ local function look(origin: Vector3)
 		tries += 1
 		local star = all[cursor]
 		if star.onScreen then
-			star.openGoal = if h.blocked(origin, star.dir) then 0 else 1 - CFG.StarClouds * h.cover(origin, star.dir)
+			star.openGoal = if h.blocked(origin, star.dir) then 0 else 1 - smooth(CFG.Behind[1], CFG.Behind[2], h.cover(origin, star.dir))
 			left -= 1
 		end
 	end
