@@ -224,10 +224,11 @@ local function play(model: Model)
 					looked = now
 					look(now)
 				end
+				local thin = lerp(0.25, 1, math.clamp((numberOf(model, NAMES.End, 0) - workspace:GetServerTimeNow()) / DATA.Tail, 0, 1))
 				streamed += row.Rate[level] * dt
 				while streamed >= 1 do
 					streamed -= 1
-					kit.burst(row, row.Stream, from + way * (math.random() * 1.5), way, Vector3.zero, 1, 1)
+					kit.burst(row, row.Stream, from + way * (math.random() * 1.5 - row.Behind), way, Vector3.zero, 1, thin)
 				end
 				rolled += row.RollRate[level] * dt
 				while rolled >= 1 do
@@ -278,7 +279,8 @@ local function play(model: Model)
 				while rimed >= 1 do
 					rimed -= 1
 					local p = ice[math.random(#ice)]
-					kit.burst(row, row.Ice.Rime, p.foot + p.turn.UpVector * (p.size.Y * (0.3 + 0.5 * math.random())), UP, Vector3.zero, 1, 1)
+					local middle = patches[1] and patches[1].at or p.foot
+					kit.burst(row, row.Ice.Rime, p.foot:Lerp(middle, 0.15) + UP * (1.2 + math.random() * 1.2), UP, Vector3.zero, 1, 1)
 				end
 			end
 			local standing = row.Ice ~= nil and keepIce(row, ice, now)
