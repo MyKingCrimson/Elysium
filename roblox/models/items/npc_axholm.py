@@ -181,7 +181,8 @@ def flap_cap():
 
 def garden_skirt():
     """Moss-green wool with the border, a sacking apron over it with earth on the knees, a cloth and a hand hoe in the string."""
-    earth = lambda u, v: S.noise(v * 7, u * 6, 1.0, 5) + 1.6 * np.exp(-((u - 0.52) / 0.16) ** 2 - ((np.abs(v - 0.5) - 0.2) / 0.13) ** 2) > 1.15
+    spots = ((0.1, 0.66, 0.05), (-0.22, 0.6, 0.035), (0.26, 0.5, 0.03), (-0.1, 0.78, 0.04), (0.16, 0.84, 0.03))
+    earth = lambda u, v: (S.noise(v * 9, u * 7, 1.0, 5) + 2.2 * np.exp(-((u - 0.6) / 0.1) ** 2 - ((v - 0.44) / 0.2) ** 2) > 1.5) | np.any([np.hypot(v - 0.5 - x, (u - y) * 1.3) < k for x, y, k in spots], axis=0)
     weft = lambda u, v: np.abs((u * 34) % 1 - 0.5) > 0.4
     edge = lambda u, v: np.minimum((1 - u) * 1.7, (0.5 - np.abs(v - 0.5)) * 1.8)
     def hang(u, v):  # follows the wool under it, a finger's width in front
@@ -192,6 +193,13 @@ def garden_skirt():
                    lambda u, v: np.where(earth(u, v), 2, np.where((edge(u, v) < 0.05) | weft(u, v), 1, 0)), fine=(240, 240))
     hoe = [_rod("Handle", (0.86, -0.7, 0.34), (0.9, -0.76, -0.5), 0.045, PALE_WOOD_DARK), S.bar("Blade", "Iron", [(0.9, -0.76, -0.48), (0.9, -0.92, -0.62), (0.9, -0.98, -0.8)], [(0.05, 0.03), (0.13, 0.02), (0.15, 0.012)], side=(1, 0, 0), square=8, fine_family=IRON)]
     return _on("LowerTorso", [_waist(MOSS), _strap_dress("Skirt", MOSS, MOSS_DARK, True), apron, _sash(RED, 0.12, 0.08, WAISTBAND), hoe])
+
+
+def knitter_skirt():
+    """Brown sheep's wool with the border, two balls of yarn and the shears at the belt."""
+    yarn = [S.turned(f"Yarn{k}", "Cloth", [(0, 0.15), (0.11, 0.1), (0.15, 0), (0.11, -0.1), (0, -0.15)], 9, at=(0.6 + 0.2 * k, -0.78 + 0.1 * k, -0.2 - 0.1 * k), fine_family=(WOAD, RED)[k]) for k in range(2)]
+    shears = [_rod(f"Shear{s_}", (-0.6, -0.72, 0.1), (-0.6 + 0.05 * s_, -0.84, -0.42), 0.028, IRON, "Iron", 5) for s_ in (-1, 1)]
+    return _on("LowerTorso", [_waist(PEAT), _strap_dress("Skirt", PEAT, PEAT_DARK, True), _sash(WOAD_DARK, 0.12, 0.08, WAISTBAND), yarn, shears])
 
 
 def sea_cloak():
@@ -304,7 +312,7 @@ def seed_belt():
     return _on("LowerTorso", [_belt("Belt", 0.1, HIDE, HIDE_RIM, 0.12, 0.6), _buckle(0, 0.1, BRONZE, -0.645), basket, dibber])
 
 
-ITEMS = {"NpcAx": wedge_cord, "NpcAxFur": fur_cape, "NpcAxCap": fur_cap, "NpcAxKidCap": child_cap, "NpcAxHem": tunic_hem, "NpcAxHemTwo": tunic_hem_two, "NpcAxShawl": shawl, "NpcAxFeltCap": felt_cap, "NpcAxFlapCap": flap_cap, "NpcAxGardenSkirt": garden_skirt, "NpcAxSeaCloak": sea_cloak, "NpcAxSeaBoot": sea_boot,
+ITEMS = {"NpcAx": wedge_cord, "NpcAxFur": fur_cape, "NpcAxCap": fur_cap, "NpcAxKidCap": child_cap, "NpcAxHem": tunic_hem, "NpcAxHemTwo": tunic_hem_two, "NpcAxShawl": shawl, "NpcAxFeltCap": felt_cap, "NpcAxFlapCap": flap_cap, "NpcAxGardenSkirt": garden_skirt, "NpcAxKnitSkirt": knitter_skirt, "NpcAxSeaCloak": sea_cloak, "NpcAxSeaBoot": sea_boot,
          "NpcAxSkirt": strap_skirt, "NpcAxSkirtTwo": strap_skirt_two, "NpcAxStrap": strap_top, "NpcAxStrapTwo": strap_top_two,
          "NpcAxTarApron": tar_apron, "NpcAxToll": toll_sash, "NpcAxSeedBelt": seed_belt}
 
