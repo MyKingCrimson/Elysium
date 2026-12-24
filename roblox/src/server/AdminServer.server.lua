@@ -513,9 +513,10 @@ local function spawnCreatures(player, id, n)
 	local hook = ServerStorage:FindFirstChild("SpawnCreature")
 	if not hook then return { ok = false, msg = "The creatures are not installed." } end
 	local parts = string.split(id, ":")
+	local def = require(ReplicatedStorage:WaitForChild("CreatureData")).Kinds[parts[2]]
 	local made = 0
 	for i = 1, n do
-		local pos = spotFor(player, i, n, 12)
+		local pos = spotFor(player, i, n, def and def.room or 12)
 		if not pos then return { ok = false, msg = "You have no character." } end
 		local ok, model = pcall(function() return hook:Invoke(parts[2], pos + Vector3.new(0, 3, 0), { calm = parts[3] == "calm" }) end)
 		if ok and model then

@@ -28,6 +28,14 @@ function I:FindFirstChild(n) for _, k in ipairs(self.kids) do if k.Name == n the
 function I:FindFirstChildOfClass(n) for _, k in ipairs(self.kids) do if k.Class == n then return k end end return nil end
 function I:IsDescendantOf() return true end
 local world = inst("Workspace", "Workspace")
+-- the ground: flat at 0, or with HILL (rise a stud) climbing behind the wearer (+Z), as in a slide downhill
+local UP = Vector3.new(0, 1, -(HILL or 0)).Unit
+local HERE = Vector3.zero -- where the feet of the wearer are: the hill goes along with them
+function world:Raycast(from, way)
+	local far = (from - HERE):Dot(UP) / -way:Dot(UP)
+	return if far >= 0 and far <= 1 then { Position = from + way * far, Normal = UP } else nil
+end
+RaycastParams = { new = function() return {} end }
 workspace = world
 local char = inst("Model", "Tester", world)
 inst("Humanoid", "Humanoid", char)
@@ -137,6 +145,7 @@ for n, f in ipairs(FRAMES) do
 	blows = n >= WINDY
 	pose(f)
 	seat()
+	HERE = limbs[1].Position * Vector3.new(1, 0, 1)
 	world.CurrentCamera.CFrame = limbs[1].CFrame -- always near: far cloth is stepped less often
 	local t0 = os.clock()
 	tick(dt)
@@ -146,11 +155,13 @@ for n, f in ipairs(FRAMES) do
 		w.first = w.first or sheet({ shape = w.shape, bones = (function() local b = {} for i, p in ipairs(w.shape.rest) do b[i] = { WorldCFrame = CFrame.new(p) } end return b end)() })
 		w.frames = w.frames or {}
 		local flat = {}
+		local under = 9
 		local torn, poked, sunk, fast, jump, seen, going = 1, 0, 0, 0, 0, {}, {}
 		for i, p in ipairs(points) do
 			if (i - 1) % wide > 0 and not (w.shape.cuts and w.shape.cuts[((i - 1) % wide + FINE - 1) // FINE]) then torn = math.max(torn, (p - points[i - 1]).Magnitude / math.max((w.first[i] - w.first[i - 1]).Magnitude, 0.05)) end
 			if i > wide then torn = math.max(torn, (p - points[i - wide]).Magnitude / (w.first[i] - w.first[i - wide]).Magnitude) end
 			local deep = inside(p)
+			under = math.min(under, p:Dot(UP))
 			sunk = math.max(sunk, deep)
 			if deep > 0.02 and i > wide * FINE then poked += 1 end -- below the first row, where the body cannot hide it
 			-- a jump: how much the way a point moves beside its wearer (not turning with them) changes from one frame to the next, in studs a 60th of a second
@@ -170,10 +181,10 @@ for n, f in ipairs(FRAMES) do
 		end
 		table.insert(w.frames, "[" .. table.concat(flat, ",") .. "]")
 		w.stats = w.stats or {}
-		table.insert(w.stats, { torn, sunk, fast, poked / #points * 100, jump })
+		table.insert(w.stats, { torn, sunk, fast, poked / #points * 100, jump, -under })
 	end
 end
 local out = {}
 for _, w in ipairs(worn) do table.insert(out, string.format('"%s":{"cols":%d,"rows":%d,"frames":[%s],"stats":[%s]}', w.kind, (w.shape.cols - 1) * FINE + 1, (w.shape.rows - 1) * FINE + 1, table.concat(w.frames, ","),
-	(function() local s = {} for i, q in ipairs(w.stats) do s[i] = string.format("[%.2f,%.2f,%.1f,%.2f,%.3f]", q[1], q[2], q[3], q[4], q[5]) end return table.concat(s, ",") end)())) end
+	(function() local s = {} for i, q in ipairs(w.stats) do s[i] = string.format("[%.2f,%.2f,%.1f,%.2f,%.3f,%.2f]", q[1], q[2], q[3], q[4], q[5], q[6]) end return table.concat(s, ",") end)())) end
 print(string.format('{"us":%.1f,"cloth":{%s}}', spent / steps * 1e6, table.concat(out, ",")))

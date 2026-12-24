@@ -4,6 +4,9 @@ import json
 
 KEYS = ("parent", "pivot", "centre", "along", "hinge", "eye", "most", "looks", "light", "rise", "shut", "axis", "open", "at")
 
+# The way the shell opens, as passed by the critic on Dec 24: about upright axes, the halves lie along the shoulders. It counts instead of the model's own.
+HALVES = {"HalfRight": dict(axis=[0, 1, 0], open=88, at=[-0.75, 3, -0.46]), "HalfLeft": dict(axis=[0, -1, 0], open=88, at=[0.75, 3, -0.46])}
+
 def load(path):
     rig = json.load(open(path))
     if "parts" not in rig: rig = {"parts": rig}
@@ -12,7 +15,7 @@ def load(path):
         for joint, most in zip(e["joints"], e["most"]): parts[joint].update(eye=int(n), most=most, looks=e["looks"])
         parts[e["light"]].update(light=int(n), rise=e["lightRise"])
     for name, f in head.get("foldsShut", {}).items(): parts[name]["shut"] = f["slide"]  # its turn is under 0.1 degrees
-    for name, h in head.get("halves", {}).items(): parts[name].update(axis=h["axis"], open=h.get("degrees", h.get("open")), at=h.get("at") or h.get("pivot"))
+    for name in head.get("halves", {}): parts[name].update(HALVES[name])
     return rig
 
 def keep(part): return {k: part[k] for k in KEYS if part.get(k) is not None}

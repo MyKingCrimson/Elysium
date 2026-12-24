@@ -6,3 +6,5 @@
 - `inside.py SCENE.json GEO.json [STEP]`: hood, body and unborn against the clear skin.
 - Plates: `CREATURE=cradle python3 ../keeper/plates.py CREATURES_DIR SCENE.json`.
 - Film: `../keeper/film.cjs` with the geometry of Cradle, CradleFeeler and Clinger, commas between; `torch` and `torchLight` place the warm light of a dark shot.
+
+`rig.py WALKED.json CradleFeeler.json > ../../src/shared/CradleRig.lua` makes the game's list of her pieces; run `../creatures/reach.py` after it, and whenever a strike changes.

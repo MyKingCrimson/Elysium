@@ -1,7 +1,8 @@
 --!strict
 -- Purpose: how each creature of CreatureData looks at a moment on this client: from what the server says it does to its pose, its place and its shape.
 -- Dependencies: the creatures' motion and rig modules, MotionMath, CreatureData.
--- Public: CreaturePoses[kind] = { Parts, new(seed) -> state, update(body, dt, since) -> pose, origin?, shapes?, dark?, fade?, event? }.
+-- Public: CreaturePoses[kind] = { Parts, new(seed) -> state, update(body, dt, since) -> pose, origin?, shapes?, dark?, fade?, event?;
+--   show?(body, dt, now, dist, dark, fade), drop?(body): what it has beside its own meshes }.
 --
 -- body (CreatureClient): model, root, state, own (a free table), prey (character?), ground(at, up) -> RaycastResult?. since: seconds since its mode began, by the server's clock.
 -- origin: where the point is that the model was made about; shapes: which of its shapes show; dark, fade: 0 to 1; event: something that happens this once ("Stamp").
@@ -16,6 +17,13 @@ local STOOPER = require(ReplicatedStorage:WaitForChild("StooperMotion")) :: any
 local STOOPER_RIG = require(ReplicatedStorage:WaitForChild("StooperRig")) :: any
 local ELDER = require(ReplicatedStorage:WaitForChild("ElderMotion")) :: any
 local ELDER_RIG = require(ReplicatedStorage:WaitForChild("ElderRig")) :: any
+
+local NEST = require(ReplicatedStorage:WaitForChild("ElderRestMotion")) :: any
+local NEST_RIG = require(ReplicatedStorage:WaitForChild("ElderRestRig")) :: any
+local PEARLS = require(ReplicatedStorage:WaitForChild("CreaturePearls")) :: any
+local CRADLE = require(ReplicatedStorage:WaitForChild("CradleMotion")) :: any
+local CRADLE_RIG = require(ReplicatedStorage:WaitForChild("CradleRig")) :: any
+local CRADLE_VIEW = require(ReplicatedStorage:WaitForChild("CradleView")) :: any
 
 local CreaturePoses: { [string]: any } = {}
 
@@ -176,7 +184,7 @@ local function onGround(body: any, dt: number, long: number, wide: number): CFra
 	return CFrame.lookAt(Vector3.zero, ahead) * CFrame.Angles(lay[2], 0, lay[3]) + at + Vector3.new(0, lay[1] - body.lift, 0)
 end
 
-type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, hurt: boolean, dying: boolean }
+type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, near: number?, hurt: boolean, dying: boolean, born: number? }
 
 local function hunter(kind: string, rig: any, motion: any, long: number, wide: number, new: (() -> any)?, play: (state: any, dt: number, origin: CFrame, h: Hunted) -> ({ [string]: CFrame }, number?, number?))
 	local def = DATA.Kinds[kind]
@@ -206,6 +214,7 @@ local function hunter(kind: string, rig: any, motion: any, long: number, wide: n
 		local at = model:GetAttribute("At")
 		if mode == "strike" and at ~= own.struckAt then
 			own.struckAt, own.move, own.frame, own.stamped = at, model:GetAttribute("Move"), 0, false
+			own.near = model:GetAttribute("Near")
 		elseif dying or mode == "stunned" then
 			own.move = nil
 		end
@@ -223,7 +232,7 @@ local function hunter(kind: string, rig: any, motion: any, long: number, wide: n
 		local origin = foot * height
 		local pose, dark, fade = play(body.state, dt, origin, {
 			mode = mode, fighting = HUNT.Fight[mode] == true and not dying, look = if head and not dying then head.Position else nil,
-			walk = walk, turn = turn, move = own.move, frame = own.frame, hurt = own.hurt > 0 or mode == "stunned", dying = dying,
+			walk = walk, turn = turn, move = own.move, frame = own.frame, near = own.near, hurt = own.hurt > 0 or mode == "stunned", dying = dying, born = if mode == "birth" then since else nil,
 		})
 		if dying and not dark then
 			own.gone = (own.gone or 0) + dt
@@ -240,7 +249,7 @@ local function seen(origin: CFrame, look: Vector3?): Vector3?
 end
 
 CreaturePoses.Keeper = hunter("Keeper", KEEPER_RIG, KEEPER, 2.5, 1.5, nil, function(state, dt, origin, h)
-	return (KEEPER.update(state, dt, { root = origin, look = h.look, up = h.fighting, move = h.move, frame = h.frame, hurt = h.hurt }))
+	return (KEEPER.update(state, dt, { root = origin, look = h.look, up = h.fighting, move = h.move, frame = h.frame, near = h.near, hurt = h.hurt }))
 end)
 
 CreaturePoses.Stooper = hunter("Stooper", STOOPER_RIG, STOOPER, 9, 6, function()
@@ -256,7 +265,124 @@ end, function(state, dt, origin, h)
 end)
 
 CreaturePoses.ElderMind = hunter("ElderMind", ELDER_RIG, ELDER, 18, 12, nil, function(state, dt, origin, h)
-	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame }))
+	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame, birth = h.born }))
 end)
+
+---------------------------------------------------------------------------
+-- The Cradle: she stays where she is. Her feelers go on moving after the server has begun the next thing, each by itself.
+---------------------------------------------------------------------------
+local BROOD = {
+	Hard = 0.008, Again = 1.2, -- the share of her health a blow must take for her to flinch, and seconds until she may again
+	Fight = { fight = true, strike = true, call = true, birth = true, stunned = true },
+	Lands = 90, -- the frame of a slam at which the feeler lies on the ground
+	Hangs = 3, -- seconds into a call: how she hangs when she is stunned
+}
+local Cradle = { Parts = CRADLE_RIG.Parts }
+
+function Cradle.new(_seed: number): any
+	return CRADLE.new(CRADLE_RIG.Parts, CRADLE_RIG.Feelers, CRADLE_RIG.Pockets)
+end
+
+function Cradle.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame?, any, number?, number?, string?)
+	local own, state, model = body.own, body.state, body.model
+	local mode, at = model:GetAttribute("Mode") :: string, model:GetAttribute("At")
+	local dying = body.hum.Health <= 0
+	own.origin = own.origin or body.root.CFrame * CFrame.new(0, body.height - body.lift, 0)
+	own.strikes = own.strikes or {}
+	if mode == "strike" then
+		local id = model:GetAttribute("Move") :: string
+		local arm = tonumber(string.match(id, "%d")) :: number
+		local side = state.feelers[CRADLE.Arms[arm]].side
+		local one = own.strikes[arm]
+		if at ~= own.struckAt then
+			own.struckAt = at
+			one = { move = string.gsub(id, "%d", ""), frame = 0, aim = 0 }
+			own.strikes[arm] = one
+		end
+		if one then
+			one.aim = (model:GetAttribute("Near") or 0) :: number * side
+			one.frame = math.max(one.frame, since * 60 - dt * 60) -- what is added below brings it to now
+		end
+	elseif mode == "birth" and at ~= own.bornAt then
+		own.bornAt, own.birth = at, since - dt
+	elseif mode == "stunned" then
+		table.clear(own.strikes)
+	end
+	own.struck = nil
+	for arm, one in own.strikes do
+		local before, move = one.frame, CRADLE.Moves[one.move]
+		one.frame += dt * 60
+		if one.move == "Slam" and before < BROOD.Lands and one.frame >= BROOD.Lands then own.struck = CRADLE.Arms[arm] end
+		if one.frame > move.frames then own.strikes[arm] = nil end
+	end
+	if own.birth then
+		own.birth += dt
+		if own.birth > CRADLE.BirthSeconds then own.birth = nil end
+	end
+	local health = body.hum.Health
+	own.hurt = (own.hurt or math.huge) + dt
+	if health < (own.health or health) - BROOD.Hard * body.hum.MaxHealth and own.hurt > BROOD.Again then own.hurt = 0 end
+	own.health = health
+	local head = part(body.prey, "Head")
+	local pose, sleepers = CRADLE.update(state, dt, {
+		mode = if dying then "ending" elseif BROOD.Fight[mode] then "fighting" else "still",
+		look = if head and not dying then own.origin:PointToObjectSpace(head.Position) else nil,
+		hurt = if own.hurt < 1 then own.hurt else nil, strikes = if dying then nil else own.strikes, birth = own.birth,
+		call = if mode == "call" then since elseif mode == "stunned" then BROOD.Hangs else nil,
+	})
+	own.sleepers = sleepers
+	return pose, nil, nil, if dying then state.dark else nil
+end
+
+function Cradle.show(body: any, dt: number, now: number, dist: number, dark: number, fade: number)
+	local own = body.own
+	own.view = own.view or CRADLE_VIEW.new(own.origin, body.state)
+	CRADLE_VIEW.update(own.view, dt, now, { state = body.state, sleepers = own.sleepers, dist = dist, dark = dark, fade = fade, struck = own.struck })
+end
+
+function Cradle.drop(body: any)
+	if body.own.view then CRADLE_VIEW.drop(body.own.view) end
+end
+
+CreaturePoses.Cradle = Cradle
+
+---------------------------------------------------------------------------
+-- The resting Elder Mind: it breathes; shells up; breaks open, and the empty shell stays a moment.
+---------------------------------------------------------------------------
+local Nest = { Parts = NEST_RIG.Parts }
+local SHUT, PEARLS_FAR = 9.4, 130 -- seconds into its closing at which the shell falls shut; studs
+
+function Nest.new(_seed: number): any
+	return NEST.new(NEST_RIG.Parts)
+end
+
+function Nest.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame?, any, number?, number?, string?)
+	local own, mode = body.own, body.model:GetAttribute("Mode")
+	own.origin = own.origin or body.root.CFrame * CFrame.new(0, body.height - body.lift, 0)
+	local head = part(body.prey, "Head")
+	local pose = NEST.update(body.state, dt, {
+		look = if head then own.origin:PointToObjectSpace(head.Position) else nil,
+		shelling = if mode == "shelling" then since elseif mode == "hatching" then 60 else nil, hatch = if mode == "hatching" then since else nil,
+	})
+	-- dust all round it, as it falls shut and as it bursts
+	local before, event = own.since or since, nil
+	if mode == own.mode and ((mode == "shelling" and before < SHUT and since >= SHUT) or (mode == "hatching" and before < NEST.BurstSeconds and since >= NEST.BurstSeconds)) then event = "Round" end
+	own.since, own.mode = since, mode
+	if mode ~= "dying" then return pose, nil, nil, nil, nil, event end
+	own.gone = (own.gone or 0) + dt
+	return pose, nil, nil, HUNT.Dark * MM.smooth(math.min(1, own.gone / HUNT.Dying[1]))
+end
+
+function Nest.show(body: any, _dt: number, _now: number, dist: number, dark: number, fade: number)
+	local own = body.own
+	own.pearls = own.pearls or PEARLS.new(body.model)
+	PEARLS.draw(own.pearls, own.origin, if dist < PEARLS_FAR then body.state.beads else {}, math.max(dark, fade))
+end
+
+function Nest.drop(body: any)
+	if body.own.pearls then PEARLS.drop(body.own.pearls) end
+end
+
+CreaturePoses.ElderRest = Nest
 
 return CreaturePoses

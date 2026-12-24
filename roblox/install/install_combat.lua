@@ -8331,7 +8331,7 @@ local CFG = {
 	Hold = 0.16, -- seconds it looks before it turns again
 	Quick = 19, Slow = 0.62, -- how fast the floor of an eye turns, and each ring above it as a share of the one below
 	Wander = { 1.3, 3.1 }, WanderWide = 0.7, -- alone: seconds from one look to the next, and how far, in shares of the most
-	Calm = 0.16, CalmBreath = 0.07, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
+	Calm = 0.34, CalmBreath = 0.1, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
 	Seen = 0.42, -- how much of its light an eye shows once it has found you
 	Light = 9, -- how fast a light comes and goes
 }
@@ -9160,7 +9160,7 @@ return KeeperMotion
 put(SERVICES.RS, "ModuleScript", "KeeperRig", [==========[
 --!strict
 -- Purpose: the pieces of the FieldKeeper: what each hangs on, its pivot and its middle, in studs from the sleeper's HumanoidRootPart, at rest.
--- Dependencies: none. Made by tools/keeper/rig.py from FieldKeeper.json (keeper-v4, wing cases) after hinges.py; do not edit.
+-- Dependencies: none. Made by tools/keeper/rig.py from FieldKeeper.json (keeper-v6); do not edit.
 -- Public: KeeperRig.Parts (what KeeperMotion.new takes).
 return {
 	Parts = {
@@ -9185,35 +9185,35 @@ return {
 		Eye1_4 = { parent = "Eye1_3", pivot = Vector3.new(-0.1161, 1.7753, -1.3575), centre = Vector3.new(-0.1162, 1.7861, -1.3269), eye = 1, most = 6, looks = Vector3.new(0.0619, -0.3336, -0.9407) },
 		Eye2 = { parent = "Head", pivot = Vector3.new(-0.0786, 2.6033, -1.3097), centre = Vector3.new(-0.0708, 2.619, -1.1006), eye = 2, most = 8, looks = Vector3.new(-0.0335, -0.0689, -0.9971) },
 		Eye3 = { parent = "Head", pivot = Vector3.new(-0.1206, 1.1189, -1.4572), centre = Vector3.new(-0.1318, 1.2192, -1.3135), eye = 3, most = 8, looks = Vector3.new(0.0667, -0.5721, -0.8175) },
-		Eye4 = { parent = "Head", pivot = Vector3.new(-0.5123, 1.4496, -1.4835), centre = Vector3.new(-0.4915, 1.5186, -1.3724), eye = 4, most = 8, looks = Vector3.new(-0.1606, -0.5223, -0.8375) },
-		Eye5 = { parent = "Head", pivot = Vector3.new(0.2237, 1.2842, -1.512), centre = Vector3.new(0.2213, 1.3484, -1.4305), eye = 5, most = 8, looks = Vector3.new(0.0241, -0.6143, -0.7887) },
-		Fold1 = { parent = "Head", pivot = Vector3.new(-0.0535, 1.3935, -1.2747), centre = Vector3.new(0.1055, 1.3493, -1.4122), shut = Vector3.new(-0.0002, -0.0641, 0.0977) },
-		Fold1Hem = { parent = "Fold1Tip", pivot = Vector3.new(-0.05, 0.5335, -1.1284), centre = Vector3.new(-0.0546, 0.5833, -1.1918), shut = Vector3.new(-0.0087, -0.13, 0.4536) },
-		Fold1Tip = { parent = "Fold1", pivot = Vector3.new(-0.05, 0.8586, -1.3194), centre = Vector3.new(-0.0414, 0.8354, -1.2039), shut = Vector3.new(-0.0024, -0.1896, 0.3514) },
-		Fold2 = { parent = "Head", pivot = Vector3.new(-0.8533, 1.5454, -1.0897), centre = Vector3.new(-0.8673, 1.5173, -1.1734), shut = Vector3.new(0.0047, -0.0335, 0.0167) },
-		Fold2Hem = { parent = "Fold2Tip", pivot = Vector3.new(-0.7552, 0.645, -1.1077), centre = Vector3.new(-0.6935, 0.6962, -1.012), shut = Vector3.new(0.3531, -0.1504, 0.4263) },
-		Fold2Tip = { parent = "Fold2", pivot = Vector3.new(-0.8968, 0.9511, -1.278), centre = Vector3.new(-0.7824, 1.0449, -1.0432), shut = Vector3.new(0.2766, -0.1178, 0.33) },
-		Fold3 = { parent = "Head", pivot = Vector3.new(-1.0302, 2.2584, -0.4592), centre = Vector3.new(-1.0723, 1.701, -0.6298), shut = Vector3.new(0.0151, -0.0136, 0.013) },
-		Fold3Hem = { parent = "Fold3Tip", pivot = Vector3.new(-0.885, 0.8666, -0.4952), centre = Vector3.new(-0.8899, 0.8709, -0.4911), shut = Vector3.new(0.4134, -0.0645, 0.1498) },
-		Fold3Tip = { parent = "Fold3", pivot = Vector3.new(-0.9718, 1.199, -0.5101), centre = Vector3.new(-0.9759, 1.252, -0.5212), shut = Vector3.new(0.3303, -0.0511, 0.0963) },
-		Fold4 = { parent = "Head", pivot = Vector3.new(-0.9622, 2.2613, 0.2735), centre = Vector3.new(-0.9966, 1.85, 0.0383), shut = Vector3.new(0.0322, -0.0128, 0.0005) },
-		Fold4Hem = { parent = "Fold4Tip", pivot = Vector3.new(-0.9478, 0.8966, 0.3476), centre = Vector3.new(-0.824, 0.9314, 0.2401), shut = Vector3.new(0.4776, -0.0584, -0.3055) },
-		Fold4Tip = { parent = "Fold4", pivot = Vector3.new(-0.8549, 1.2958, 0.294), centre = Vector3.new(-0.8759, 1.3777, 0.2588), shut = Vector3.new(0.2565, -0.0468, -0.1891) },
-		Fold5 = { parent = "Head", pivot = Vector3.new(-0.424, 2.2562, 0.6928), centre = Vector3.new(-0.4311, 1.9473, 0.4557), shut = Vector3.new(0.0048, -0.013, -0.0054) },
-		Fold5Hem = { parent = "Fold5Tip", pivot = Vector3.new(-0.4814, 0.9044, 0.7161), centre = Vector3.new(-0.3595, 0.9505, 0.6301), shut = Vector3.new(0.2178, -0.0598, -0.4543) },
-		Fold5Tip = { parent = "Fold5", pivot = Vector3.new(-0.4478, 1.3205, 0.625), centre = Vector3.new(-0.4312, 1.386, 0.6365), shut = Vector3.new(0.1518, -0.0475, -0.3148) },
-		Fold6 = { parent = "Head", pivot = Vector3.new(0.2864, 2.2565, 0.6997), centre = Vector3.new(0.3296, 1.9603, 0.4075), shut = Vector3.new(-0.005, -0.0129, 0.0044) },
-		Fold6Hem = { parent = "Fold6Tip", pivot = Vector3.new(0.3839, 0.9027, 0.7227), centre = Vector3.new(0.3041, 0.9532, 0.614), shut = Vector3.new(-0.2195, -0.0598, -0.4378) },
-		Fold6Tip = { parent = "Fold6", pivot = Vector3.new(0.3652, 1.3091, 0.6721), centre = Vector3.new(0.3353, 1.3626, 0.6284), shut = Vector3.new(-0.148, -0.0477, -0.3268) },
-		Fold7 = { parent = "Head", pivot = Vector3.new(0.8663, 2.2549, 0.2618), centre = Vector3.new(0.8532, 1.836, 0.0325), shut = Vector3.new(-0.0105, -0.0129, 0.0115) },
+		Eye4 = { parent = "Head", pivot = Vector3.new(-0.5193, 1.4159, -1.5406), centre = Vector3.new(-0.4821, 1.4373, -1.5063), eye = 4, most = 8, looks = Vector3.new(-0.6834, -0.389, -0.6177) },
+		Eye5 = { parent = "Head", pivot = Vector3.new(0.2256, 1.2515, -1.5678), centre = Vector3.new(0.1981, 1.2744, -1.539), eye = 5, most = 8, looks = Vector3.new(0.6003, -0.4874, -0.6341) },
+		Fold1 = { parent = "Head", pivot = Vector3.new(-0.0535, 1.3935, -1.2747), centre = Vector3.new(0.2232, 1.3518, -1.4405), shut = Vector3.new(-0.0115, -0.05, 0.0808) },
+		Fold1Hem = { parent = "Fold1Tip", pivot = Vector3.new(-0.05, 0.5335, -1.1284), centre = Vector3.new(-0.0541, 0.5834, -1.1919), shut = Vector3.new(-0.0085, -0.1301, 0.4539) },
+		Fold1Tip = { parent = "Fold1", pivot = Vector3.new(-0.05, 0.8586, -1.3194), centre = Vector3.new(-0.0382, 0.8316, -1.2024), shut = Vector3.new(0.0087, -0.2036, 0.368) },
+		Fold2 = { parent = "Head", pivot = Vector3.new(-0.8533, 1.5454, -1.0897), centre = Vector3.new(-0.899, 1.5401, -1.1762), shut = Vector3.new(0.0049, -0.0325, 0.0176) },
+		Fold2Hem = { parent = "Fold2Tip", pivot = Vector3.new(-0.7552, 0.645, -1.1077), centre = Vector3.new(-0.6923, 0.6982, -1.0099), shut = Vector3.new(0.3522, -0.1494, 0.4247) },
+		Fold2Tip = { parent = "Fold2", pivot = Vector3.new(-0.8968, 0.9511, -1.278), centre = Vector3.new(-0.7853, 1.0372, -1.0391), shut = Vector3.new(0.2771, -0.1196, 0.3304) },
+		Fold3 = { parent = "Head", pivot = Vector3.new(-1.0302, 2.2584, -0.4592), centre = Vector3.new(-1.0729, 1.7017, -0.6292), shut = Vector3.new(0.0151, -0.0139, 0.0129) },
+		Fold3Hem = { parent = "Fold3Tip", pivot = Vector3.new(-0.885, 0.8666, -0.4952), centre = Vector3.new(-0.89, 0.8709, -0.4908), shut = Vector3.new(0.4137, -0.0648, 0.1503) },
+		Fold3Tip = { parent = "Fold3", pivot = Vector3.new(-0.9718, 1.199, -0.5101), centre = Vector3.new(-0.9762, 1.2517, -0.5204), shut = Vector3.new(0.3301, -0.0505, 0.0961) },
+		Fold4 = { parent = "Head", pivot = Vector3.new(-0.9622, 2.2613, 0.2735), centre = Vector3.new(-0.9967, 1.85, 0.0383), shut = Vector3.new(0.0322, -0.0127, 0.0005) },
+		Fold4Hem = { parent = "Fold4Tip", pivot = Vector3.new(-0.9478, 0.8966, 0.3476), centre = Vector3.new(-0.824, 0.9314, 0.2401), shut = Vector3.new(0.4776, -0.0584, -0.3056) },
+		Fold4Tip = { parent = "Fold4", pivot = Vector3.new(-0.8549, 1.2958, 0.294), centre = Vector3.new(-0.8759, 1.3777, 0.2588), shut = Vector3.new(0.2565, -0.047, -0.1891) },
+		Fold5 = { parent = "Head", pivot = Vector3.new(-0.424, 2.2562, 0.6928), centre = Vector3.new(-0.4311, 1.9472, 0.4558), shut = Vector3.new(0.0048, -0.013, -0.0054) },
+		Fold5Hem = { parent = "Fold5Tip", pivot = Vector3.new(-0.4814, 0.9044, 0.7161), centre = Vector3.new(-0.3598, 0.9503, 0.6302), shut = Vector3.new(0.2178, -0.0598, -0.4543) },
+		Fold5Tip = { parent = "Fold5", pivot = Vector3.new(-0.4478, 1.3205, 0.625), centre = Vector3.new(-0.4318, 1.3861, 0.6366), shut = Vector3.new(0.1518, -0.0475, -0.3148) },
+		Fold6 = { parent = "Head", pivot = Vector3.new(0.2864, 2.2565, 0.6997), centre = Vector3.new(0.3297, 1.9613, 0.4071), shut = Vector3.new(-0.005, -0.0129, 0.0043) },
+		Fold6Hem = { parent = "Fold6Tip", pivot = Vector3.new(0.3839, 0.9027, 0.7227), centre = Vector3.new(0.3043, 0.9524, 0.6144), shut = Vector3.new(-0.2195, -0.0598, -0.4378) },
+		Fold6Tip = { parent = "Fold6", pivot = Vector3.new(0.3652, 1.3091, 0.6721), centre = Vector3.new(0.336, 1.3627, 0.6297), shut = Vector3.new(-0.148, -0.0478, -0.3268) },
+		Fold7 = { parent = "Head", pivot = Vector3.new(0.8663, 2.2549, 0.2618), centre = Vector3.new(0.8532, 1.8361, 0.0324), shut = Vector3.new(-0.0104, -0.013, 0.0115) },
 		Fold7Hem = { parent = "Fold7Tip", pivot = Vector3.new(0.6881, 0.9005, 0.2554), centre = Vector3.new(0.7356, 0.9347, 0.2975), shut = Vector3.new(-0.4297, -0.0597, -0.2714) },
-		Fold7Tip = { parent = "Fold7", pivot = Vector3.new(0.7536, 1.289, 0.2932), centre = Vector3.new(0.8143, 1.3511, 0.2754), shut = Vector3.new(-0.3294, -0.046, -0.2303) },
-		Fold8 = { parent = "Head", pivot = Vector3.new(0.9334, 2.256, -0.4263), centre = Vector3.new(0.9766, 1.6908, -0.6856), shut = Vector3.new(-0.022, -0.0131, 0.0155) },
-		Fold8Hem = { parent = "Fold8Tip", pivot = Vector3.new(0.8668, 0.8631, -0.5092), centre = Vector3.new(0.7964, 0.8796, -0.4573), shut = Vector3.new(-0.4409, -0.062, 0.13) },
-		Fold8Tip = { parent = "Fold8", pivot = Vector3.new(1.1926, 1.1609, -0.5652), centre = Vector3.new(0.915, 1.2276, -0.4964), shut = Vector3.new(-0.336, -0.0535, 0.1012) },
-		Fold9 = { parent = "Head", pivot = Vector3.new(0.6774, 1.5099, -1.1365), centre = Vector3.new(0.7554, 1.5164, -1.2269), shut = Vector3.new(-0.0088, -0.0354, 0.0227) },
-		Fold9Hem = { parent = "Fold9Tip", pivot = Vector3.new(0.5465, 0.6496, -0.977), centre = Vector3.new(0.5502, 0.694, -1.0007), shut = Vector3.new(-0.3053, -0.159, 0.4091) },
-		Fold9Tip = { parent = "Fold9", pivot = Vector3.new(0.7257, 0.9507, -1.1925), centre = Vector3.new(0.6654, 1.0292, -1.0443), shut = Vector3.new(-0.272, -0.1089, 0.3204) },
+		Fold7Tip = { parent = "Fold7", pivot = Vector3.new(0.7536, 1.289, 0.2932), centre = Vector3.new(0.8129, 1.3514, 0.2768), shut = Vector3.new(-0.3294, -0.0459, -0.2303) },
+		Fold8 = { parent = "Head", pivot = Vector3.new(0.9334, 2.256, -0.4263), centre = Vector3.new(0.9775, 1.6915, -0.6837), shut = Vector3.new(-0.0222, -0.0129, 0.0152) },
+		Fold8Hem = { parent = "Fold8Tip", pivot = Vector3.new(0.8668, 0.8631, -0.5092), centre = Vector3.new(0.7964, 0.8796, -0.4573), shut = Vector3.new(-0.4408, -0.0621, 0.1301) },
+		Fold8Tip = { parent = "Fold8", pivot = Vector3.new(1.1926, 1.1609, -0.5652), centre = Vector3.new(0.913, 1.2273, -0.4986), shut = Vector3.new(-0.3358, -0.0537, 0.1015) },
+		Fold9 = { parent = "Head", pivot = Vector3.new(0.6774, 1.5099, -1.1365), centre = Vector3.new(0.7551, 1.5159, -1.2282), shut = Vector3.new(-0.008, -0.0364, 0.0238) },
+		Fold9Hem = { parent = "Fold9Tip", pivot = Vector3.new(0.5465, 0.6496, -0.977), centre = Vector3.new(0.5502, 0.694, -1.0007), shut = Vector3.new(-0.3055, -0.1588, 0.4088) },
+		Fold9Tip = { parent = "Fold9", pivot = Vector3.new(0.7257, 0.9507, -1.1925), centre = Vector3.new(0.6657, 1.0294, -1.0441), shut = Vector3.new(-0.2726, -0.1081, 0.3195) },
 		Grip1Left = { parent = "Trunk", pivot = Vector3.new(0.557, 0.4391, 1.005), centre = Vector3.new(1.4086, 0.7251, 0.7266) },
 		Grip1LeftTip = { parent = "Grip1Left", pivot = Vector3.new(2.2, 0.55, 0.35), centre = Vector3.new(1.5297, 0.2676, -0.4874) },
 		Grip1Right = { parent = "Trunk", pivot = Vector3.new(-0.5744, 0.4572, 0.9786), centre = Vector3.new(-1.4664, 0.7283, 0.7234) },
@@ -9230,14 +9230,14 @@ return {
 		Grip4LeftTip = { parent = "Grip4Left", pivot = Vector3.new(2, -2.05, 0.5), centre = Vector3.new(1.3239, -2.0627, -0.2881) },
 		Grip4Right = { parent = "Tail", pivot = Vector3.new(-0.4092, -1.8268, 1.2002), centre = Vector3.new(-1.404, -1.894, 0.7986) },
 		Grip4RightTip = { parent = "Grip4Right", pivot = Vector3.new(-2, -2.05, 0.5), centre = Vector3.new(-1.3153, -2.0636, -0.2932) },
-		HalfLeft = { parent = "Head", pivot = Vector3.new(0.3728, 3.1877, -0.4532), centre = Vector3.new(0.4742, 2.286, -1.5307), axis = Vector3.new(0.5111, -0.8302, 0.2226), open = 63.26, at = Vector3.new(0.5527, 3.2324, -0.4763) },
-		HalfRight = { parent = "Head", pivot = Vector3.new(-0.4668, 3.1968, -0.4297), centre = Vector3.new(-0.7718, 2.2962, -1.4995), axis = Vector3.new(0.5157, 0.8191, -0.2514), open = 63.26, at = Vector3.new(-0.6467, 3.2454, -0.4427) },
-		Head = { parent = "Crown", pivot = Vector3.new(-0.0545, 2.5891, -0.4759), centre = Vector3.new(-0.0896, 1.925, -1.0187) },
+		HalfLeft = { parent = "Head", pivot = Vector3.new(0.3728, 3.1877, -0.4532), centre = Vector3.new(0.4742, 2.286, -1.5307), axis = Vector3.new(0, -1, 0), open = 88, at = Vector3.new(0.75, 3, -0.46) },
+		HalfRight = { parent = "Head", pivot = Vector3.new(-0.4668, 3.1968, -0.4297), centre = Vector3.new(-0.7718, 2.2962, -1.4995), axis = Vector3.new(0, 1, 0), open = 88, at = Vector3.new(-0.75, 3, -0.46) },
+		Head = { parent = "Crown", pivot = Vector3.new(-0.0545, 2.5891, -0.4759), centre = Vector3.new(-0.0929, 1.9921, -1.0079) },
 		Light1 = { parent = "Eye1_4", pivot = Vector3.new(-0.1151, 1.7883, -1.3205), centre = Vector3.new(-0.1176, 1.8015, -1.2832), light = 1, rise = Vector3.new(0.0024, -0.0132, -0.0371) },
 		Light2 = { parent = "Eye2", pivot = Vector3.new(-0.0618, 2.6195, -0.9537), centre = Vector3.new(-0.0607, 2.6216, -0.9221), light = 2, rise = Vector3.new(-0.0011, -0.0022, -0.0314) },
 		Light3 = { parent = "Eye3", pivot = Vector3.new(-0.1378, 1.2861, -1.2137), centre = Vector3.new(-0.1403, 1.302, -1.1899), light = 3, rise = Vector3.new(0.0019, -0.0164, -0.0234) },
-		Light4 = { parent = "Eye4", pivot = Vector3.new(-0.4783, 1.5747, -1.298), centre = Vector3.new(-0.4765, 1.5832, -1.2849), light = 4, rise = Vector3.new(-0.0025, -0.0082, -0.0131) },
-		Light5 = { parent = "Eye5", pivot = Vector3.new(0.224, 1.3897, -1.3736), centre = Vector3.new(0.223, 1.4, -1.3599), light = 5, rise = Vector3.new(0.0004, -0.0105, -0.0134) },
+		Light4 = { parent = "Eye4", pivot = Vector3.new(-0.4618, 1.4567, -1.4911), centre = Vector3.new(-0.447, 1.4659, -1.4771), light = 4, rise = Vector3.new(-0.0152, -0.0086, -0.0137) },
+		Light5 = { parent = "Eye5", pivot = Vector3.new(0.1861, 1.2871, -1.519), centre = Vector3.new(0.1753, 1.2949, -1.5082), light = 5, rise = Vector3.new(0.0102, -0.0083, -0.0108) },
 		Neck = { parent = "Trunk", pivot = Vector3.new(-0.1532, 3.2484, 2.1928), centre = Vector3.new(-0.3585, 4.4322, 1.4053) },
 		Plate1 = { parent = "Tail", pivot = Vector3.new(-0.0501, 0.1796, 1.674), centre = Vector3.new(-0.0771, -1.2344, 1.5524), hinge = Vector3.new(-1, 0.009, 0.0022) },
 		Plate2 = { parent = "Trunk", pivot = Vector3.new(-0.0772, 1.6783, 2.2718), centre = Vector3.new(-0.0986, 0.2316, 1.5866), hinge = Vector3.new(-0.9989, -0.042, -0.0184) },
@@ -9828,6 +9828,12 @@ export type Kind = {
 	glow: number?, -- how strongly the lights in its eyes shine (none: CreatureMeshes)
 	height: number?, -- studs from the ground to the point its model was made about (none: 0)
 	turn: number?, -- radians a second it can turn at most; none: at once
+	rooted: boolean?, -- it never leaves its place
+	sleepers: boolean?, -- people sleep under its feelers (CreatureSleepers)
+	remains: number?, -- seconds a dead one lies there longer than the others
+	fades: number?, -- seconds it takes to go at the end of that (none: 1.2)
+	wide: number?, -- studs from its middle to the farthest of it, so it is still moved when only a side of it is in view (none: 8)
+	room: number?, -- studs from you at which the admin menu puts it (none: 12)
 	hit: { radius: number, below: number, above: number, back: number }?, -- its body for blades, studs from the middle of the root
 	bodies: { Body }?, -- the same for a large one: studs from the spot on the ground under it, forward -Z; only what a blade can reach counts
 	attacks: { [string]: Attack },
@@ -9882,7 +9888,7 @@ CreatureData.Kinds = {
 		attacks = {
 			Lash = { kind = "light", damage = 12, poise = 18, reach = { 5, 10 }, rest = { 0.2, 0.9 } },
 			Sweep = { kind = "light", damage = 10, poise = 22, reach = { 3, 9 }, rest = { 0.2, 0.9 } },
-			Embrace = { kind = "heavy", damage = 20, poise = 45, knockback = 30, reach = { 4, 10 }, rest = { 1.2, 2 }, aside = math.rad(18), armor = true },
+			Embrace = { kind = "heavy", damage = 20, poise = 45, knockback = 30, reach = { 5, 9 }, rest = { 1.2, 2 }, aside = math.rad(18), armor = true },
 		},
 		own = { Alert = 1.1, Engage = 9, Rouse = 1.5, Dash = { 6, 14 }, Pause = { 1.5, 4 }, Roam = 30 },
 	},
@@ -9890,7 +9896,7 @@ CreatureData.Kinds = {
 		name = "Stooper", desc = "Slow and high on its legs. A sickle on one arm, a lash on the other.",
 		mind = "Hunter", body = "Stooper",
 		health = 480, speed = 4.8, stroll = 2.6, notice = 45, giveUp = 80,
-		root = Vector3.new(5, 5, 8), float = 2, height = 3, turn = 0.9,
+		root = Vector3.new(5, 5, 8), float = 2, height = 3, turn = 0.9, room = 26, wide = 18,
 		bodies = {
 			{ from = Vector3.new(-6, 0.5, 4), to = Vector3.new(-4.5, 5, 6), radius = 1.1 }, { from = Vector3.new(6, 0.5, 4), to = Vector3.new(4.5, 5, 6), radius = 1.1 },
 			{ from = Vector3.new(-7.5, 0.5, 10), to = Vector3.new(-6, 5, 10.5), radius = 1.1 }, { from = Vector3.new(7.8, 0.5, 10), to = Vector3.new(6, 5, 10.5), radius = 1.1 },
@@ -9908,7 +9914,7 @@ CreatureData.Kinds = {
 		name = "Elder Mind", desc = "The greatest of them, on its legs. Four lances, and a stamp that runs through the ground: jump it.",
 		mind = "Hunter", body = "ElderWalker",
 		health = 2200, speed = 13, stroll = 6, notice = 90, giveUp = 170,
-		root = Vector3.new(9, 8, 16), float = 5, height = 14, turn = 0.75,
+		root = Vector3.new(9, 8, 16), float = 5, height = 14, turn = 0.75, room = 45, wide = 38,
 		bodies = {
 			{ from = Vector3.new(-10, 0.5, -25), to = Vector3.new(-12.5, 11, -20.5), radius = 1.7 }, { from = Vector3.new(10, 0.5, -25), to = Vector3.new(12.5, 11, -20.5), radius = 1.7 },
 			{ from = Vector3.new(-16.4, 0.5, 0.7), to = Vector3.new(-13, 13, 3.5), radius = 1.6 }, { from = Vector3.new(16.4, 0.5, 0.7), to = Vector3.new(13, 13, 3.5), radius = 1.6 },
@@ -9924,8 +9930,47 @@ CreatureData.Kinds = {
 		},
 		own = { Alert = 1.8, Engage = 28, Rouse = 0.8, Dash = { 20, 40 }, Pause = { 2, 6 }, Roam = 70 },
 	},
+	ElderRest = { -- the same Elder Mind before it has legs: a hill of bodies in its shell, its feelers holding on to the rock 52 studs over the ground
+		name = "Elder Mind, at rest", desc = "It sleeps under its shell. Whoever comes close or strikes it makes it close up, and what breaks out has legs.",
+		mind = "Chrysalis", body = "ElderRest",
+		health = 2200, speed = 0, stroll = 0, notice = 46, giveUp = 110,
+		root = Vector3.new(50, 18, 44), float = 0.1, height = 14, rooted = true, remains = 4, room = 64, wide = 40,
+		bodies = { -- its rim, a little before what one bumps into
+			{ from = Vector3.new(-28, 3.5, -16), to = Vector3.new(-28, 3.5, 16), radius = 4.5 }, { from = Vector3.new(28, 3.5, -16), to = Vector3.new(28, 3.5, 16), radius = 4.5 },
+			{ from = Vector3.new(-20, 3.5, -23), to = Vector3.new(20, 3.5, -23), radius = 4.5 }, { from = Vector3.new(-20, 3.5, 23), to = Vector3.new(20, 3.5, 23), radius = 4.5 },
+		},
+		attacks = {},
+		own = {
+			Child = "ElderMind", Ahead = 2, -- what breaks out, and studs before the middle at which it does
+			Dark = 3, -- seconds it stays shut before the first blow from within
+			Least = 0.5, -- the share of its health that what comes out has at least
+		},
+	},
+	Cradle = { -- with its feelers on 27 sleepers
+		name = "The Cradle", desc = "It never leaves its place. Four feelers slam and sweep before it, and its young come out for whoever they cannot reach.",
+		mind = "Brooder", body = "Cradle",
+		health = 1800, speed = 0, stroll = 0, notice = 42, giveUp = 70,
+		root = Vector3.new(24, 14, 5), float = 3.5, height = 20.5, rooted = true, sleepers = true, remains = 14, fades = 6, room = 42, wide = 26,
+		bodies = { -- the underside of its curl, over the heads of the people round it
+			{ from = Vector3.new(-14, 9, 1), to = Vector3.new(-9, 5.6, 1.4), radius = 2.8 },
+			{ from = Vector3.new(-9, 5.6, 1.4), to = Vector3.new(6.5, 5.6, 1), radius = 2.8 },
+			{ from = Vector3.new(6.5, 5.6, 1), to = Vector3.new(12, 9, 0), radius = 2.8 },
+		},
+		attacks = {},
+		own = {
+			Rouse = 5, -- seconds until its four feelers have laid their sleepers down and stand
+			Aims = { -0.25, -0.08, -0.42 }, -- radians a feeler turns inward: the rows of CreatureReach, the first that touches somebody counts
+			Birth = { First = 9, Every = 22, Below = 2, Roll = 5, Dazed = 1.2 }, -- seconds; only while fewer than Below of its young live; studs and seconds they roll on
+			Call = { First = 30, Every = 34 }, -- seconds between two calls: its young leap at once, then it hangs open and still
+		},
+	},
 } :: { [string]: Kind }
-CreatureData.Order = { "Clinger", "Keeper", "Stooper", "ElderMind" }
+for arm = 1, 4 do
+	local K = CreatureData.Kinds.Cradle.attacks
+	K["Slam" .. arm] = { kind = "heavy", damage = 26, poise = 50, knockback = 20, reach = { 0, 40 }, rest = { 0.3, 1 }, armor = true }
+	K["Sweep" .. arm] = { kind = "light", damage = 20, poise = 35, knockback = 14, reach = { 0, 40 }, rest = { 0.3, 1 }, armor = true }
+end
+CreatureData.Order = { "Clinger", "Keeper", "Stooper", "Cradle", "ElderRest", "ElderMind" }
 
 -- The ring a stamp sends out over the ground, from the spot `Ahead` studs before its middle: it starts `From` studs wide and runs `Far` studs further in
 -- `Seconds`, slower and slower (its speed halves `Halves` times a second). It wounds whoever stands on the ground where it passes.
@@ -9943,65 +9988,345 @@ put(SERVICES.SSS, "ModuleScript", "CreatureReach", [==========[
 --!strict
 -- Purpose: where the striking parts of the big creatures are, frame by frame, while they strike somebody straight ahead.
 -- Dependencies: none. Made by tools/creatures/reach.py from the motion modules; do not edit.
--- Public: CreatureReach[kind][attack] = { hit = { from, to }, free, frames, near = { [studs to whom it strikes] = { [frame - hit[1] + 1] = lines } } };
+-- Public: CreatureReach.Kinds[kind][attack] = { hit = { from, to }, free, frames, near = { [studs to whom it strikes; for the Cradle radians a feeler turns to its left] = { [frame - hit[1] + 1] = lines } } };
 -- a line is a row of x, y, z: studs from the spot on the ground under its middle, forward -Z.
-return {
+-- CreatureReach.Births: the seconds after which each of the Cradle's young lies on the ground, and where.
+local Kinds: { [string]: { [string]: { hit: { number }, free: number, frames: number, near: { [number]: { { { number } } } } } } } = {
 	Keeper = {
-		Embrace = { hit = { 82, 96 }, free = 116, frames = 158, near = {
+		Embrace = { hit = { 84, 102 }, free = 126, frames = 162, near = {
+			[5] = {
+				{ { -1.6, 3.9, -1.7, -2.3, 3.5, -2.8, -3, 3.2, -4, -3.8, 3, -5, -4.6, 3, -5.5, -5.1, 3, -5.6 }, { 1.6, 3.8, -1.7, 2.3, 3.5, -2.9, 3, 3.1, -4.1, 3.8, 2.9, -5, 4.5, 2.9, -5.4, 5.1, 3, -5.6 }, { -5.1, 3, -5.6, -5.1, 3, -5.6 } },
+				{ { -1.6, 3.8, -1.8, -2.2, 3.4, -2.9, -2.8, 3, -4.2, -3.5, 2.7, -5.2, -4.2, 2.6, -5.8, -4.7, 2.6, -6.1 }, { 1.6, 3.7, -1.8, 2.2, 3.3, -3, 2.8, 2.9, -4.2, 3.5, 2.6, -5.2, 4.1, 2.5, -5.8, 4.7, 2.6, -6.1 }, { -4.7, 2.6, -6.1, -4.7, 2.6, -6.1 } },
+				{ { -1.6, 3.7, -1.9, -2.2, 3.3, -3, -2.7, 2.8, -4.3, -3.3, 2.5, -5.4, -3.8, 2.3, -6.1, -4.3, 2.3, -6.4 }, { 1.5, 3.6, -1.9, 2.1, 3.2, -3.1, 2.7, 2.7, -4.4, 3.2, 2.4, -5.4, 3.7, 2.3, -6.1, 4.2, 2.2, -6.4 }, { -4.3, 2.3, -6.4, -4.3, 2.3, -6.4 } },
+				{ { -1.6, 3.6, -2, -2.1, 3.2, -3.1, -2.6, 2.7, -4.4, -3.1, 2.3, -5.6, -3.5, 2.1, -6.3, -3.9, 2.1, -6.7 }, { 1.5, 3.5, -2, 2.1, 3.1, -3.2, 2.6, 2.6, -4.5, 3, 2.3, -5.6, 3.4, 2.1, -6.3, 3.8, 2, -6.7 }, { -3.9, 2.1, -6.7, -3.9, 2.1, -6.7 } },
+				{ { -1.6, 3.5, -2.1, -2.1, 3.1, -3.2, -2.5, 2.6, -4.5, -2.8, 2.2, -5.7, -3.2, 2, -6.5, -3.5, 1.9, -6.9 }, { 1.5, 3.5, -2.1, 2, 3, -3.3, 2.4, 2.5, -4.6, 2.8, 2.1, -5.7, 3.1, 1.9, -6.5, 3.5, 1.8, -7.0 }, { -3.5, 1.9, -6.9, -3.5, 1.9, -6.9 } },
+				{ { -1.6, 3.5, -2.1, -2, 3, -3.3, -2.4, 2.5, -4.6, -2.6, 2.1, -5.8, -2.9, 1.9, -6.6, -3.1, 1.8, -7.1 }, { 1.5, 3.4, -2.1, 2, 2.9, -3.3, 2.3, 2.4, -4.7, 2.6, 2.1, -5.8, 2.8, 1.9, -6.6, 3.1, 1.7, -7.1 }, { -3.1, 1.8, -7.1, -3.1, 1.8, -7.1 } },
+				{ { -1.6, 3.5, -2.2, -2, 3, -3.3, -2.3, 2.5, -4.7, -2.5, 2.1, -5.9, -2.6, 1.9, -6.7, -2.8, 1.8, -7.2 }, { 1.5, 3.4, -2.2, 2, 2.9, -3.4, 2.2, 2.4, -4.7, 2.4, 2, -5.9, 2.5, 1.8, -6.7, 2.7, 1.7, -7.3 }, { -2.8, 1.8, -7.2, -2.8, 1.8, -7.2 } },
+				{ { -1.6, 3.5, -2.2, -2, 3, -3.4, -2.2, 2.5, -4.7, -2.3, 2.1, -6, -2.2, 1.9, -6.8, -2.4, 1.8, -7.3 }, { 1.5, 3.4, -2.2, 2, 2.9, -3.4, 2.2, 2.4, -4.8, 2.3, 2, -5.9, 2.2, 1.8, -6.8, 2.3, 1.7, -7.3 }, { -2.4, 1.8, -7.3, -2.4, 1.8, -7.3 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.4, -2.2, 2.5, -4.8, -2.2, 2.1, -6, -1.9, 1.9, -6.8, -1.9, 1.8, -7.3 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.4, 2.1, 2.4, -4.8, 2.1, 2, -6, 1.9, 1.9, -6.8, 1.9, 1.7, -7.4 }, { -1.9, 1.8, -7.3, -1.9, 1.8, -7.3 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.4, -2.2, 2.5, -4.8, -2.1, 2.1, -6, -1.6, 2, -6.7, -1.4, 1.8, -7.3 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.8, 2.1, 2.1, -6, 1.6, 1.9, -6.7, 1.4, 1.7, -7.3 }, { -1.4, 1.8, -7.3, -1.4, 1.8, -7.3 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.4, -2.1, 2.5, -4.8, -2, 2.1, -6.1, -1.4, 2, -6.6, -1, 1.9, -7.1 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 2, 2.1, -6, 1.4, 2, -6.6, 1, 1.8, -7.1 }, { -0, 3.5, -2.3, -0, 1.9, -7.1 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.8, -2, 2.2, -6.1, -1.3, 2.1, -6.5, -0.8, 2, -6.8 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 2, 2.1, -6, 1.2, 2, -6.5, 0.7, 1.9, -6.8 }, { -0, 3.5, -2.3, -0, 2, -6.8 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.8, -1.9, 2.2, -6.1, -1.2, 2.1, -6.5, -0.6, 2.1, -6.6 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.9, 2.1, -6, 1.2, 2, -6.4, 0.6, 2, -6.6 }, { -0, 3.5, -2.3, -0, 2, -6.6 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.8, -1.9, 2.2, -6.1, -1.1, 2.1, -6.4, -0.6, 2.1, -6.5 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.9, 2.1, -6, 1.1, 2, -6.4, 0.5, 2, -6.5 }, { -0, 3.5, -2.3, -0, 2.1, -6.5 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.8, -1.9, 2.2, -6.1, -1.1, 2.1, -6.4, -0.5, 2.1, -6.4 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.9, 2.1, -6, 1.1, 2, -6.4, 0.4, 2, -6.4 }, { -0, 3.5, -2.3, -0, 2.1, -6.4 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.9, -1.9, 2.2, -6.1, -1, 2.1, -6.4, -0.5, 2.1, -6.4 }, { 1.5, 3.4, -2.4, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.8, 2.1, -6, 1, 2, -6.4, 0.4, 2.1, -6.3 }, { -0, 3.5, -2.3, -0, 2.1, -6.4 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.9, -1.8, 2.2, -6.1, -1, 2.1, -6.4, -0.4, 2.1, -6.3 }, { 1.5, 3.4, -2.4, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.8, 2.1, -6, 1, 2.1, -6.3, 0.4, 2.1, -6.3 }, { -0, 3.5, -2.4, -0, 2.1, -6.3 } },
+				{ { -1.6, 3.5, -2.4, -2, 3, -3.5, -2.1, 2.5, -4.9, -1.8, 2.2, -6.1, -1, 2.1, -6.3, -0.4, 2.2, -6.3 }, { 1.5, 3.4, -2.4, 2, 2.9, -3.6, 2.1, 2.4, -4.9, 1.8, 2.1, -6, 1, 2.1, -6.3, 0.3, 2.1, -6.3 }, { -0, 3.5, -2.4, -0, 2.1, -6.3 } },
+				{ { -1.6, 3.5, -2.4, -2, 3, -3.5, -2.1, 2.5, -4.9, -1.8, 2.2, -6.1, -0.9, 2.2, -6.3, -0.4, 2.2, -6.3 }, { 1.5, 3.4, -2.4, 2, 2.9, -3.6, 2.1, 2.4, -4.9, 1.8, 2.1, -6, 0.9, 2.1, -6.3, 0.3, 2.1, -6.2 }, { -0, 3.5, -2.4, -0, 2.1, -6.3 } },
+			},
 			[6] = {
-				{ { -1.9, 4.1, -4.9, -2.8, 3.9, -5.9, -3.8, 3.8, -6.9, -4.9, 3.8, -7.6, -5.7, 4, -7.8, -6.2, 4.2, -7.9 }, { 1.9, 4, -4.9, 2.8, 3.8, -5.9, 3.8, 3.7, -6.9, 4.8, 3.8, -7.6, 5.6, 3.9, -7.8, 6.2, 4.1, -7.9 } },
-				{ { -1.9, 4, -5, -2.7, 3.7, -6, -3.6, 3.5, -7.2, -4.5, 3.4, -8, -5.3, 3.5, -8.4, -5.8, 3.7, -8.5 }, { 1.8, 3.9, -5, 2.7, 3.7, -6.1, 3.6, 3.4, -7.2, 4.4, 3.4, -8, 5.2, 3.5, -8.4, 5.8, 3.6, -8.5 } },
-				{ { -1.9, 3.9, -5.1, -2.6, 3.6, -6.2, -3.4, 3.3, -7.4, -4.2, 3.1, -8.4, -4.8, 3.1, -8.9, -5.4, 3.2, -9.1 }, { 1.8, 3.8, -5.1, 2.6, 3.5, -6.2, 3.4, 3.2, -7.4, 4.1, 3, -8.4, 4.8, 3, -8.9, 5.4, 3.1, -9.1 } },
-				{ { -1.9, 3.8, -5.2, -2.6, 3.4, -6.3, -3.2, 3, -7.5, -3.9, 2.8, -8.6, -4.4, 2.7, -9.3, -4.9, 2.8, -9.6 }, { 1.8, 3.7, -5.2, 2.6, 3.4, -6.3, 3.2, 3, -7.6, 3.8, 2.7, -8.6, 4.4, 2.6, -9.3, 4.9, 2.7, -9.6 } },
-				{ { -1.8, 3.7, -5.3, -2.5, 3.3, -6.4, -3.1, 2.8, -7.6, -3.6, 2.5, -8.8, -4, 2.4, -9.6, -4.4, 2.4, -9.9 }, { 1.8, 3.6, -5.3, 2.5, 3.2, -6.4, 3.1, 2.7, -7.7, 3.5, 2.4, -8.7, 4, 2.3, -9.5, 4.4, 2.3, -9.9 } },
-				{ { -1.8, 3.6, -5.4, -2.5, 3.2, -6.5, -3, 2.7, -7.7, -3.4, 2.3, -8.9, -3.6, 2.1, -9.7, -3.9, 2, -10.2 }, { 1.8, 3.6, -5.4, 2.5, 3.1, -6.5, 3, 2.6, -7.8, 3.3, 2.2, -8.8, 3.6, 2, -9.7, 3.9, 1.9, -10.2 } },
-				{ { -1.8, 3.6, -5.4, -2.5, 3.1, -6.5, -2.9, 2.5, -7.8, -3.1, 2.1, -9, -3.3, 1.8, -9.8, -3.5, 1.7, -10.3 }, { 1.8, 3.5, -5.4, 2.4, 3, -6.5, 2.9, 2.4, -7.8, 3.1, 2, -8.9, 3.3, 1.8, -9.7, 3.5, 1.7, -10.3 } },
-				{ { -1.8, 3.5, -5.5, -2.4, 3, -6.5, -2.7, 2.4, -7.8, -2.9, 1.9, -9, -3, 1.6, -9.8, -3.1, 1.5, -10.4 }, { 1.8, 3.5, -5.5, 2.4, 2.9, -6.6, 2.7, 2.3, -7.8, 2.9, 1.8, -9, 3, 1.6, -9.8, 3.1, 1.4, -10.4 } },
-				{ { -1.8, 3.5, -5.5, -2.4, 2.9, -6.6, -2.6, 2.3, -7.8, -2.7, 1.8, -9, -2.7, 1.5, -9.8, -2.7, 1.4, -10.4 }, { 1.8, 3.5, -5.5, 2.4, 2.8, -6.6, 2.6, 2.2, -7.9, 2.7, 1.7, -9, 2.7, 1.4, -9.8, 2.7, 1.3, -10.4 } },
-				{ { -1.8, 3.5, -5.5, -2.4, 2.9, -6.5, -2.5, 2.2, -7.8, -2.5, 1.7, -9, -2.4, 1.4, -9.8, -2.4, 1.2, -10.3 }, { 1.8, 3.4, -5.5, 2.3, 2.8, -6.6, 2.5, 2.1, -7.8, 2.5, 1.6, -8.9, 2.4, 1.3, -9.7, 2.4, 1.2, -10.3 } },
-				{ { -1.8, 3.5, -5.5, -2.3, 2.9, -6.5, -2.5, 2.2, -7.7, -2.3, 1.6, -8.9, -2.2, 1.3, -9.7, -2.1, 1.2, -10.3 }, { 1.8, 3.4, -5.5, 2.3, 2.8, -6.5, 2.5, 2.1, -7.8, 2.3, 1.5, -8.9, 2.2, 1.2, -9.7, 2.1, 1.1, -10.3 } },
-				{ { -1.8, 3.5, -5.4, -2.3, 2.9, -6.5, -2.4, 2.1, -7.7, -2.2, 1.5, -8.8, -2, 1.2, -9.6, -1.9, 1.1, -10.1 }, { 1.8, 3.5, -5.4, 2.3, 2.8, -6.5, 2.4, 2, -7.7, 2.2, 1.5, -8.8, 2, 1.2, -9.6, 1.9, 1, -10.2 } },
-				{ { -1.8, 3.5, -5.4, -2.3, 2.9, -6.4, -2.4, 2.1, -7.6, -2.1, 1.5, -8.7, -1.8, 1.2, -9.5, -1.7, 1, -10.0 }, { 1.8, 3.5, -5.4, 2.3, 2.8, -6.4, 2.4, 2, -7.7, 2.1, 1.4, -8.7, 1.9, 1.1, -9.5, 1.7, 1, -10.0 } },
-				{ { -1.8, 3.6, -5.3, -2.3, 2.9, -6.3, -2.4, 2.1, -7.5, -2.1, 1.5, -8.6, -1.8, 1.2, -9.4, -1.6, 1, -9.9 }, { 1.8, 3.5, -5.3, 2.3, 2.8, -6.4, 2.4, 2, -7.6, 2.1, 1.4, -8.6, 1.8, 1.1, -9.3, 1.5, 1, -9.9 } },
-				{ { -1.8, 3.6, -5.2, -2.3, 2.9, -6.3, -2.4, 2.1, -7.4, -2.1, 1.4, -8.5, -1.7, 1.1, -9.3, -1.5, 1, -9.8 }, { 1.8, 3.5, -5.2, 2.3, 2.8, -6.3, 2.4, 2, -7.5, 2.1, 1.4, -8.5, 1.7, 1.1, -9.2, 1.5, 0.9, -9.8 } },
+				{ { -1.6, 3.9, -2.7, -2.3, 3.5, -3.8, -3, 3.2, -5, -3.8, 3, -6, -4.6, 3, -6.5, -5.1, 3, -6.6 }, { 1.6, 3.8, -2.7, 2.3, 3.5, -3.9, 3, 3.1, -5.1, 3.8, 2.9, -6, 4.5, 2.9, -6.4, 5.1, 3, -6.6 }, { -5.1, 3, -6.6, -5.1, 3, -6.6 } },
+				{ { -1.6, 3.8, -2.8, -2.2, 3.4, -3.9, -2.8, 3, -5.2, -3.5, 2.7, -6.2, -4.2, 2.6, -6.8, -4.7, 2.6, -7.1 }, { 1.6, 3.7, -2.8, 2.2, 3.3, -4, 2.8, 2.9, -5.2, 3.5, 2.6, -6.2, 4.1, 2.5, -6.8, 4.7, 2.6, -7.1 }, { -4.7, 2.6, -7.1, -4.7, 2.6, -7.1 } },
+				{ { -1.6, 3.7, -2.9, -2.2, 3.3, -4, -2.7, 2.8, -5.3, -3.3, 2.5, -6.4, -3.8, 2.3, -7.1, -4.3, 2.3, -7.4 }, { 1.5, 3.6, -2.9, 2.1, 3.2, -4.1, 2.7, 2.7, -5.4, 3.2, 2.4, -6.4, 3.7, 2.3, -7.1, 4.2, 2.2, -7.4 }, { -4.3, 2.3, -7.4, -4.3, 2.3, -7.4 } },
+				{ { -1.6, 3.6, -3, -2.1, 3.2, -4.1, -2.6, 2.7, -5.4, -3.1, 2.3, -6.6, -3.5, 2.1, -7.3, -3.9, 2.1, -7.7 }, { 1.5, 3.5, -3, 2.1, 3.1, -4.2, 2.6, 2.6, -5.5, 3, 2.3, -6.6, 3.4, 2.1, -7.3, 3.8, 2, -7.7 }, { -3.9, 2.1, -7.7, -3.9, 2.1, -7.7 } },
+				{ { -1.6, 3.5, -3.1, -2.1, 3.1, -4.2, -2.5, 2.6, -5.5, -2.8, 2.2, -6.7, -3.2, 2, -7.5, -3.5, 1.9, -7.9 }, { 1.5, 3.5, -3.1, 2, 3, -4.3, 2.4, 2.5, -5.6, 2.8, 2.1, -6.7, 3.1, 1.9, -7.4, 3.5, 1.8, -8.0 }, { -3.5, 1.9, -7.9, -3.5, 1.9, -7.9 } },
+				{ { -1.6, 3.5, -3.1, -2, 3, -4.3, -2.4, 2.5, -5.6, -2.6, 2.1, -6.8, -2.9, 1.9, -7.6, -3.1, 1.8, -8.1 }, { 1.5, 3.4, -3.1, 2, 2.9, -4.3, 2.3, 2.4, -5.7, 2.6, 2.1, -6.8, 2.8, 1.9, -7.6, 3.1, 1.7, -8.1 }, { -3.1, 1.8, -8.1, -3.1, 1.8, -8.1 } },
+				{ { -1.6, 3.5, -3.2, -2, 3, -4.3, -2.3, 2.5, -5.7, -2.5, 2.1, -6.9, -2.6, 1.9, -7.7, -2.8, 1.8, -8.2 }, { 1.5, 3.4, -3.2, 2, 2.9, -4.4, 2.2, 2.4, -5.7, 2.4, 2, -6.9, 2.5, 1.8, -7.7, 2.7, 1.7, -8.3 }, { -2.8, 1.8, -8.2, -2.8, 1.8, -8.2 } },
+				{ { -1.6, 3.5, -3.2, -2, 3, -4.4, -2.2, 2.5, -5.7, -2.3, 2.1, -7, -2.2, 1.9, -7.8, -2.4, 1.8, -8.3 }, { 1.5, 3.4, -3.2, 2, 2.9, -4.4, 2.2, 2.4, -5.8, 2.3, 2, -6.9, 2.2, 1.8, -7.8, 2.3, 1.7, -8.3 }, { -2.4, 1.8, -8.3, -2.4, 1.8, -8.3 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.4, -2.2, 2.5, -5.7, -2.2, 2.1, -7, -1.9, 1.9, -7.8, -1.9, 1.8, -8.3 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.4, 2.1, 2.4, -5.8, 2.1, 2, -7, 1.9, 1.9, -7.8, 1.9, 1.7, -8.4 }, { -1.9, 1.8, -8.3, -1.9, 1.8, -8.3 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.4, -2.2, 2.5, -5.8, -2.1, 2.1, -7, -1.6, 2, -7.7, -1.4, 1.8, -8.3 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.8, 2.1, 2.1, -7, 1.6, 1.9, -7.7, 1.4, 1.7, -8.3 }, { -1.4, 1.8, -8.3, -1.4, 1.8, -8.3 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.4, -2.1, 2.5, -5.8, -2, 2.1, -7.1, -1.4, 2, -7.6, -1, 1.9, -8.1 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 2, 2.1, -7, 1.4, 2, -7.6, 1, 1.8, -8.1 }, { -0, 3.5, -3.3, -0, 1.9, -8.1 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.8, -2, 2.2, -7.1, -1.3, 2.1, -7.5, -0.8, 2, -7.8 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 2, 2.1, -7, 1.2, 2, -7.5, 0.7, 1.9, -7.8 }, { -0, 3.5, -3.3, -0, 2, -7.8 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.8, -1.9, 2.2, -7.1, -1.2, 2.1, -7.5, -0.6, 2.1, -7.6 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.9, 2.1, -7, 1.2, 2, -7.4, 0.6, 2, -7.6 }, { -0, 3.5, -3.3, -0, 2, -7.6 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.8, -1.9, 2.2, -7.1, -1.1, 2.1, -7.4, -0.6, 2.1, -7.5 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.9, 2.1, -7, 1.1, 2, -7.4, 0.5, 2, -7.5 }, { -0, 3.5, -3.3, -0, 2.1, -7.5 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.8, -1.9, 2.2, -7.1, -1.1, 2.1, -7.4, -0.5, 2.1, -7.4 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.9, 2.1, -7, 1.1, 2, -7.4, 0.4, 2, -7.4 }, { -0, 3.5, -3.3, -0, 2.1, -7.4 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.9, -1.9, 2.2, -7.1, -1, 2.1, -7.4, -0.5, 2.1, -7.4 }, { 1.5, 3.4, -3.4, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.8, 2.1, -7, 1, 2, -7.4, 0.4, 2.1, -7.3 }, { -0, 3.5, -3.3, -0, 2.1, -7.4 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.9, -1.8, 2.2, -7.1, -1, 2.1, -7.4, -0.4, 2.1, -7.3 }, { 1.5, 3.4, -3.4, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.8, 2.1, -7, 1, 2.1, -7.3, 0.4, 2.1, -7.3 }, { -0, 3.5, -3.4, -0, 2.1, -7.3 } },
+				{ { -1.6, 3.5, -3.4, -2, 3, -4.5, -2.1, 2.5, -5.9, -1.8, 2.2, -7.1, -1, 2.1, -7.3, -0.4, 2.2, -7.3 }, { 1.5, 3.4, -3.4, 2, 2.9, -4.6, 2.1, 2.4, -5.9, 1.8, 2.1, -7, 1, 2.1, -7.3, 0.3, 2.1, -7.3 }, { -0, 3.5, -3.4, -0, 2.1, -7.3 } },
+				{ { -1.6, 3.5, -3.4, -2, 3, -4.5, -2.1, 2.5, -5.9, -1.8, 2.2, -7.1, -0.9, 2.2, -7.3, -0.4, 2.2, -7.3 }, { 1.5, 3.4, -3.4, 2, 2.9, -4.6, 2.1, 2.4, -5.9, 1.8, 2.1, -7, 0.9, 2.1, -7.3, 0.3, 2.1, -7.2 }, { -0, 3.5, -3.4, -0, 2.1, -7.3 } },
+			},
+			[7] = {
+				{ { -1.6, 3.9, -3.7, -2.3, 3.5, -4.8, -3, 3.2, -6, -3.8, 3, -7, -4.6, 3, -7.5, -5.1, 3, -7.6 }, { 1.6, 3.8, -3.7, 2.3, 3.5, -4.8, 3, 3.1, -6.1, 3.8, 2.9, -7, 4.5, 2.9, -7.4, 5.1, 3, -7.6 }, { -5.1, 3, -7.6, -5.1, 3, -7.6 } },
+				{ { -1.6, 3.8, -3.8, -2.2, 3.4, -4.9, -2.8, 3, -6.2, -3.5, 2.7, -7.2, -4.2, 2.6, -7.8, -4.7, 2.6, -8.1 }, { 1.6, 3.7, -3.8, 2.2, 3.3, -5, 2.8, 2.9, -6.2, 3.5, 2.6, -7.2, 4.1, 2.5, -7.8, 4.7, 2.6, -8.1 }, { -4.7, 2.6, -8.1, -4.7, 2.6, -8.1 } },
+				{ { -1.6, 3.7, -3.9, -2.2, 3.3, -5, -2.7, 2.8, -6.3, -3.3, 2.5, -7.4, -3.8, 2.3, -8.1, -4.3, 2.3, -8.4 }, { 1.5, 3.6, -3.9, 2.1, 3.2, -5.1, 2.7, 2.7, -6.4, 3.2, 2.4, -7.4, 3.7, 2.3, -8.1, 4.2, 2.2, -8.4 }, { -4.3, 2.3, -8.4, -4.3, 2.3, -8.4 } },
+				{ { -1.6, 3.6, -4, -2.1, 3.2, -5.1, -2.6, 2.7, -6.4, -3.1, 2.3, -7.6, -3.5, 2.1, -8.3, -3.9, 2.1, -8.7 }, { 1.5, 3.5, -4, 2.1, 3.1, -5.2, 2.6, 2.6, -6.5, 3, 2.3, -7.6, 3.4, 2.1, -8.3, 3.8, 2, -8.7 }, { -3.9, 2.1, -8.7, -3.9, 2.1, -8.7 } },
+				{ { -1.6, 3.5, -4.1, -2.1, 3.1, -5.2, -2.5, 2.6, -6.5, -2.8, 2.2, -7.7, -3.2, 2, -8.5, -3.5, 1.9, -8.9 }, { 1.5, 3.5, -4.1, 2, 3, -5.3, 2.4, 2.5, -6.6, 2.8, 2.1, -7.7, 3.1, 1.9, -8.4, 3.5, 1.8, -8.9 }, { -3.5, 1.9, -8.9, -3.5, 1.9, -8.9 } },
+				{ { -1.6, 3.5, -4.1, -2, 3, -5.3, -2.4, 2.5, -6.6, -2.6, 2.1, -7.8, -2.9, 1.9, -8.6, -3.1, 1.8, -9.1 }, { 1.5, 3.4, -4.1, 2, 2.9, -5.3, 2.3, 2.4, -6.7, 2.6, 2.1, -7.8, 2.8, 1.9, -8.6, 3.1, 1.7, -9.1 }, { -3.1, 1.8, -9.1, -3.1, 1.8, -9.1 } },
+				{ { -1.6, 3.5, -4.2, -2, 3, -5.3, -2.3, 2.5, -6.7, -2.5, 2.1, -7.9, -2.6, 1.9, -8.7, -2.8, 1.8, -9.2 }, { 1.5, 3.4, -4.2, 2, 2.9, -5.4, 2.2, 2.4, -6.7, 2.4, 2, -7.9, 2.5, 1.8, -8.7, 2.7, 1.7, -9.3 }, { -2.8, 1.8, -9.2, -2.8, 1.8, -9.2 } },
+				{ { -1.6, 3.5, -4.2, -2, 3, -5.4, -2.2, 2.5, -6.7, -2.3, 2.1, -8, -2.2, 1.9, -8.8, -2.4, 1.8, -9.3 }, { 1.5, 3.4, -4.2, 2, 2.9, -5.4, 2.2, 2.4, -6.8, 2.3, 2, -7.9, 2.2, 1.8, -8.8, 2.3, 1.7, -9.3 }, { -2.4, 1.8, -9.3, -2.4, 1.8, -9.3 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.4, -2.2, 2.5, -6.7, -2.2, 2.1, -8, -1.9, 1.9, -8.8, -1.9, 1.8, -9.3 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.4, 2.1, 2.4, -6.8, 2.1, 2, -8, 1.9, 1.9, -8.8, 1.9, 1.7, -9.4 }, { -1.9, 1.8, -9.3, -1.9, 1.8, -9.3 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.4, -2.2, 2.5, -6.8, -2.1, 2.1, -8, -1.6, 2, -8.7, -1.4, 1.8, -9.3 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.8, 2.1, 2.1, -8, 1.6, 1.9, -8.7, 1.4, 1.7, -9.3 }, { -1.4, 1.8, -9.3, -1.4, 1.8, -9.3 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.4, -2.1, 2.5, -6.8, -2, 2.1, -8.1, -1.4, 2, -8.6, -1, 1.9, -9.1 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 2, 2.1, -8, 1.4, 2, -8.6, 1, 1.8, -9.1 }, { -0, 3.5, -4.3, -0, 1.9, -9.1 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -2, 2.2, -8.1, -1.3, 2.1, -8.5, -0.8, 2, -8.8 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 2, 2.1, -8, 1.2, 2, -8.5, 0.7, 1.9, -8.8 }, { -0, 3.5, -4.3, -0, 2, -8.8 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -1.9, 2.2, -8.1, -1.2, 2.1, -8.5, -0.6, 2.1, -8.6 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.9, 2.1, -8, 1.2, 2, -8.4, 0.6, 2, -8.6 }, { -0, 3.5, -4.3, -0, 2, -8.6 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -1.9, 2.2, -8.1, -1.1, 2.1, -8.4, -0.6, 2.1, -8.5 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.9, 2.1, -8, 1.1, 2, -8.4, 0.5, 2, -8.5 }, { -0, 3.5, -4.3, -0, 2.1, -8.5 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -1.9, 2.2, -8.1, -1.1, 2.1, -8.4, -0.5, 2.1, -8.4 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.9, 2.1, -8, 1.1, 2, -8.4, 0.4, 2, -8.4 }, { -0, 3.5, -4.3, -0, 2.1, -8.4 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -1.9, 2.2, -8.1, -1, 2.1, -8.4, -0.5, 2.1, -8.4 }, { 1.5, 3.4, -4.4, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.8, 2.1, -8, 1, 2, -8.4, 0.4, 2.1, -8.3 }, { -0, 3.5, -4.3, -0, 2.1, -8.4 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.9, -1.8, 2.2, -8.1, -1, 2.1, -8.4, -0.4, 2.1, -8.3 }, { 1.5, 3.4, -4.4, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.8, 2.1, -8, 1, 2.1, -8.3, 0.4, 2.1, -8.3 }, { -0, 3.5, -4.4, -0, 2.1, -8.3 } },
+				{ { -1.6, 3.5, -4.4, -2, 3, -5.5, -2.1, 2.5, -6.9, -1.8, 2.2, -8.1, -1, 2.1, -8.3, -0.4, 2.2, -8.3 }, { 1.5, 3.4, -4.4, 2, 2.9, -5.6, 2.1, 2.4, -6.9, 1.8, 2.1, -8, 1, 2.1, -8.3, 0.3, 2.1, -8.3 }, { -0, 3.5, -4.4, -0, 2.1, -8.3 } },
+				{ { -1.6, 3.5, -4.4, -2, 3, -5.5, -2.1, 2.5, -6.9, -1.8, 2.2, -8.1, -0.9, 2.2, -8.3, -0.4, 2.2, -8.3 }, { 1.5, 3.4, -4.4, 2, 2.9, -5.6, 2.1, 2.4, -6.9, 1.8, 2.1, -8, 0.9, 2.1, -8.3, 0.3, 2.1, -8.2 }, { -0, 3.5, -4.4, -0, 2.1, -8.3 } },
+			},
+			[8] = {
+				{ { -1.6, 3.9, -4.7, -2.3, 3.5, -5.8, -3, 3.2, -7, -3.8, 3, -8, -4.6, 3, -8.5, -5.1, 3, -8.6 }, { 1.6, 3.8, -4.7, 2.3, 3.5, -5.8, 3, 3.1, -7.1, 3.8, 2.9, -8, 4.5, 2.9, -8.4, 5.1, 3, -8.6 }, { -5.1, 3, -8.6, -5.1, 3, -8.6 } },
+				{ { -1.6, 3.8, -4.8, -2.2, 3.4, -5.9, -2.8, 3, -7.2, -3.5, 2.7, -8.2, -4.2, 2.6, -8.8, -4.7, 2.6, -9.1 }, { 1.6, 3.7, -4.8, 2.2, 3.3, -6, 2.8, 2.9, -7.2, 3.5, 2.6, -8.2, 4.1, 2.5, -8.8, 4.7, 2.6, -9.1 }, { -4.7, 2.6, -9.1, -4.7, 2.6, -9.1 } },
+				{ { -1.6, 3.7, -4.9, -2.2, 3.3, -6, -2.7, 2.8, -7.3, -3.3, 2.5, -8.4, -3.8, 2.3, -9.1, -4.3, 2.3, -9.4 }, { 1.5, 3.6, -4.9, 2.1, 3.2, -6.1, 2.7, 2.7, -7.4, 3.2, 2.4, -8.4, 3.7, 2.3, -9.1, 4.2, 2.2, -9.4 }, { -4.3, 2.3, -9.4, -4.3, 2.3, -9.4 } },
+				{ { -1.6, 3.6, -5, -2.1, 3.2, -6.1, -2.6, 2.7, -7.4, -3.1, 2.3, -8.6, -3.5, 2.1, -9.3, -3.9, 2.1, -9.7 }, { 1.5, 3.5, -5, 2.1, 3.1, -6.2, 2.6, 2.6, -7.5, 3, 2.3, -8.5, 3.4, 2.1, -9.3, 3.8, 2, -9.7 }, { -3.9, 2.1, -9.7, -3.9, 2.1, -9.7 } },
+				{ { -1.6, 3.5, -5.1, -2.1, 3.1, -6.2, -2.5, 2.6, -7.5, -2.8, 2.2, -8.7, -3.2, 2, -9.5, -3.5, 1.9, -9.9 }, { 1.5, 3.5, -5.1, 2, 3, -6.3, 2.4, 2.5, -7.6, 2.8, 2.1, -8.7, 3.1, 1.9, -9.4, 3.5, 1.8, -9.9 }, { -3.5, 1.9, -9.9, -3.5, 1.9, -9.9 } },
+				{ { -1.6, 3.5, -5.1, -2, 3, -6.3, -2.4, 2.5, -7.6, -2.6, 2.1, -8.8, -2.9, 1.9, -9.6, -3.1, 1.8, -10.1 }, { 1.5, 3.4, -5.1, 2, 2.9, -6.3, 2.3, 2.4, -7.7, 2.6, 2.1, -8.8, 2.8, 1.9, -9.6, 3.1, 1.7, -10.1 }, { -3.1, 1.8, -10.1, -3.1, 1.8, -10.1 } },
+				{ { -1.6, 3.5, -5.2, -2, 3, -6.3, -2.3, 2.5, -7.7, -2.5, 2.1, -8.9, -2.6, 1.9, -9.7, -2.8, 1.8, -10.2 }, { 1.5, 3.4, -5.2, 2, 2.9, -6.4, 2.2, 2.4, -7.7, 2.4, 2, -8.9, 2.5, 1.8, -9.7, 2.7, 1.7, -10.2 }, { -2.8, 1.8, -10.2, -2.8, 1.8, -10.2 } },
+				{ { -1.6, 3.5, -5.2, -2, 3, -6.4, -2.2, 2.5, -7.7, -2.3, 2.1, -9, -2.2, 1.9, -9.8, -2.4, 1.8, -10.3 }, { 1.5, 3.4, -5.2, 2, 2.9, -6.4, 2.2, 2.4, -7.8, 2.3, 2, -8.9, 2.2, 1.8, -9.8, 2.3, 1.7, -10.3 }, { -2.4, 1.8, -10.3, -2.4, 1.8, -10.3 } },
+				{ { -1.6, 3.5, -5.2, -2, 3, -6.4, -2.2, 2.5, -7.7, -2.2, 2.1, -9, -1.9, 1.9, -9.8, -1.9, 1.8, -10.3 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.4, 2.1, 2.4, -7.8, 2.1, 2, -9, 1.9, 1.9, -9.8, 1.9, 1.7, -10.4 }, { -1.9, 1.8, -10.3, -1.9, 1.8, -10.3 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.4, -2.2, 2.5, -7.8, -2.1, 2.1, -9, -1.6, 2, -9.7, -1.4, 1.8, -10.3 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.8, 2.1, 2.1, -9, 1.6, 1.9, -9.7, 1.4, 1.7, -10.3 }, { -1.4, 1.8, -10.3, -1.4, 1.8, -10.3 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.4, -2.1, 2.5, -7.8, -2, 2.1, -9, -1.4, 2, -9.6, -1, 1.9, -10.1 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.8, 2, 2.1, -9, 1.4, 2, -9.6, 1, 1.8, -10.1 }, { -0, 3.5, -5.3, -0, 1.9, -10.1 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -2, 2.2, -9.1, -1.3, 2.1, -9.5, -0.8, 2, -9.8 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 2, 2.1, -9, 1.2, 2, -9.5, 0.7, 1.9, -9.8 }, { -0, 3.5, -5.3, -0, 2, -9.8 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.9, 2.2, -9.1, -1.2, 2.1, -9.5, -0.6, 2.1, -9.6 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.9, 2.1, -9, 1.2, 2, -9.4, 0.6, 2, -9.6 }, { -0, 3.5, -5.3, -0, 2, -9.6 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.9, 2.2, -9.1, -1.1, 2.1, -9.4, -0.6, 2.1, -9.5 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.9, 2.1, -9, 1.1, 2, -9.4, 0.5, 2, -9.4 }, { -0, 3.5, -5.3, -0, 2.1, -9.5 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.9, 2.2, -9.1, -1.1, 2.1, -9.4, -0.5, 2.1, -9.4 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.9, 2.1, -9, 1.1, 2, -9.4, 0.4, 2, -9.4 }, { -0, 3.5, -5.3, -0, 2.1, -9.4 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.9, 2.2, -9.1, -1, 2.1, -9.4, -0.5, 2.1, -9.4 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.8, 2.1, -9, 1, 2, -9.3, 0.4, 2.1, -9.3 }, { -0, 3.5, -5.3, -0, 2.1, -9.4 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.8, 2.2, -9.1, -1, 2.1, -9.4, -0.4, 2.1, -9.3 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.8, 2.1, -9, 1, 2.1, -9.3, 0.4, 2.1, -9.3 }, { -0, 3.5, -5.3, -0, 2.1, -9.3 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.9, -1.8, 2.2, -9.1, -1, 2.1, -9.3, -0.4, 2.2, -9.3 }, { 1.5, 3.4, -5.4, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.8, 2.1, -9, 1, 2.1, -9.3, 0.3, 2.1, -9.3 }, { -0, 3.5, -5.3, -0, 2.1, -9.3 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.9, -1.8, 2.2, -9.1, -0.9, 2.2, -9.3, -0.4, 2.2, -9.3 }, { 1.5, 3.4, -5.4, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.8, 2.1, -9, 0.9, 2.1, -9.3, 0.3, 2.1, -9.2 }, { -0, 3.5, -5.3, -0, 2.1, -9.2 } },
+			},
+			[9] = {
+				{ { -1.6, 3.9, -5.6, -2.3, 3.5, -6.7, -3, 3.2, -8, -3.8, 3, -8.9, -4.6, 3, -9.4, -5.1, 3, -9.6 }, { 1.6, 3.8, -5.6, 2.3, 3.5, -6.8, 3, 3.1, -8, 3.8, 2.9, -8.9, 4.5, 2.9, -9.4, 5.1, 3, -9.6 }, { -5.1, 3, -9.6, -5.1, 3, -9.6 } },
+				{ { -1.6, 3.8, -5.7, -2.2, 3.4, -6.9, -2.8, 3, -8.1, -3.5, 2.7, -9.2, -4.2, 2.6, -9.8, -4.7, 2.6, -10.0 }, { 1.6, 3.7, -5.8, 2.2, 3.3, -6.9, 2.8, 2.9, -8.2, 3.5, 2.6, -9.2, 4.1, 2.5, -9.7, 4.7, 2.6, -10.0 }, { -4.7, 2.6, -10, -4.7, 2.6, -10.0 } },
+				{ { -1.6, 3.7, -5.8, -2.2, 3.3, -7, -2.7, 2.8, -8.3, -3.3, 2.5, -9.4, -3.8, 2.3, -10.1, -4.3, 2.3, -10.4 }, { 1.5, 3.6, -5.9, 2.1, 3.2, -7, 2.7, 2.7, -8.3, 3.2, 2.4, -9.3, 3.7, 2.3, -10, 4.2, 2.2, -10.4 }, { -4.3, 2.3, -10.4, -4.3, 2.3, -10.4 } },
+				{ { -1.6, 3.6, -5.9, -2.1, 3.2, -7.1, -2.6, 2.7, -8.4, -3.1, 2.3, -9.5, -3.5, 2.1, -10.3, -3.9, 2.1, -10.7 }, { 1.5, 3.5, -5.9, 2.1, 3.1, -7.1, 2.6, 2.6, -8.4, 3, 2.3, -9.5, 3.4, 2.1, -10.2, 3.8, 2, -10.7 }, { -3.9, 2.1, -10.7, -3.9, 2.1, -10.7 } },
+				{ { -1.6, 3.5, -6, -2.1, 3.1, -7.2, -2.5, 2.6, -8.5, -2.8, 2.2, -9.6, -3.2, 2, -10.4, -3.5, 1.9, -10.9 }, { 1.5, 3.5, -6, 2, 3, -7.2, 2.4, 2.5, -8.5, 2.8, 2.1, -9.6, 3.1, 1.9, -10.4, 3.5, 1.8, -10.9 }, { -3.5, 1.9, -10.9, -3.5, 1.9, -10.9 } },
+				{ { -1.6, 3.5, -6.1, -2, 3, -7.2, -2.4, 2.5, -8.5, -2.6, 2.1, -9.7, -2.9, 1.9, -10.6, -3.1, 1.8, -11.0 }, { 1.5, 3.4, -6.1, 2, 2.9, -7.3, 2.3, 2.4, -8.6, 2.6, 2.1, -9.7, 2.8, 1.9, -10.5, 3.1, 1.7, -11.1 }, { -3.1, 1.8, -11, -3.1, 1.8, -11.0 } },
+				{ { -1.6, 3.5, -6.1, -2, 3, -7.3, -2.3, 2.5, -8.6, -2.5, 2.1, -9.8, -2.6, 1.9, -10.7, -2.8, 1.8, -11.2 }, { 1.5, 3.4, -6.1, 2, 2.9, -7.3, 2.2, 2.4, -8.6, 2.4, 2, -9.8, 2.5, 1.8, -10.6, 2.7, 1.7, -11.2 }, { -2.8, 1.8, -11.2, -2.8, 1.8, -11.2 } },
+				{ { -1.6, 3.5, -6.1, -2, 3, -7.3, -2.2, 2.5, -8.6, -2.3, 2.1, -9.9, -2.2, 1.9, -10.7, -2.4, 1.8, -11.3 }, { 1.5, 3.4, -6.1, 2, 2.9, -7.3, 2.2, 2.4, -8.7, 2.3, 2, -9.8, 2.2, 1.8, -10.7, 2.3, 1.7, -11.3 }, { -2.4, 1.8, -11.3, -2.4, 1.8, -11.3 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.3, -2.2, 2.5, -8.7, -2.2, 2.1, -9.9, -1.9, 1.9, -10.7, -1.9, 1.8, -11.3 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.7, 2.1, 2, -9.9, 1.9, 1.9, -10.7, 1.9, 1.7, -11.3 }, { -1.9, 1.8, -11.3, -1.9, 1.8, -11.3 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.3, -2.2, 2.5, -8.7, -2.1, 2.1, -9.9, -1.6, 2, -10.6, -1.4, 1.8, -11.2 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.7, 2.1, 2.1, -9.9, 1.6, 1.9, -10.6, 1.4, 1.7, -11.2 }, { -1.4, 1.8, -11.2, -1.4, 1.8, -11.2 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.3, -2.1, 2.5, -8.7, -2, 2.1, -9.9, -1.4, 2, -10.5, -1, 1.9, -11.0 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 2, 2.1, -9.9, 1.4, 2, -10.5, 1, 1.8, -11.0 }, { -0, 3.5, -6.2, -0, 1.9, -11.0 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -2, 2.2, -10, -1.3, 2.1, -10.4, -0.8, 2, -10.7 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 2, 2.1, -9.9, 1.2, 2, -10.4, 0.7, 1.9, -10.7 }, { -0, 3.5, -6.2, -0, 2, -10.7 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.9, 2.2, -10, -1.2, 2.1, -10.4, -0.6, 2.1, -10.5 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.9, 2.1, -9.9, 1.2, 2, -10.3, 0.6, 2, -10.5 }, { -0, 3.5, -6.2, -0, 2, -10.5 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.9, 2.2, -10, -1.1, 2.1, -10.3, -0.6, 2.1, -10.4 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.9, 2.1, -9.9, 1.1, 2, -10.3, 0.5, 2, -10.3 }, { -0, 3.5, -6.2, -0, 2.1, -10.4 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.9, 2.2, -10, -1.1, 2.1, -10.3, -0.5, 2.1, -10.3 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.9, 2.1, -9.9, 1.1, 2, -10.3, 0.4, 2, -10.3 }, { -0, 3.5, -6.2, -0, 2.1, -10.3 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.9, 2.2, -10, -1, 2.1, -10.3, -0.5, 2.1, -10.3 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.8, 2.1, -9.9, 1, 2, -10.2, 0.4, 2.1, -10.2 }, { -0, 3.5, -6.2, -0, 2.1, -10.2 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.8, 2.2, -10, -1, 2.1, -10.2, -0.4, 2.1, -10.2 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.8, 2.1, -9.9, 1, 2.1, -10.2, 0.4, 2.1, -10.2 }, { -0, 3.5, -6.2, -0, 2.1, -10.2 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.8, 2.2, -9.9, -1, 2.1, -10.2, -0.4, 2.2, -10.2 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.8, 2.1, -9.9, 1, 2.1, -10.2, 0.3, 2.1, -10.1 }, { -0, 3.5, -6.2, -0, 2.1, -10.2 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.8, 2.2, -9.9, -0.9, 2.2, -10.2, -0.4, 2.2, -10.1 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.8, 2.1, -9.9, 0.9, 2.1, -10.1, 0.3, 2.1, -10.1 }, { -0, 3.5, -6.2, -0, 2.1, -10.1 } },
+			},
+			[10] = {
+				{ { -1.6, 3.9, -6.2, -2.3, 3.5, -7.3, -3, 3.2, -8.5, -3.8, 3, -9.5, -4.6, 3, -10, -5.1, 3, -10.1 }, { 1.6, 3.8, -6.2, 2.3, 3.5, -7.4, 3, 3.1, -8.6, 3.8, 2.9, -9.5, 4.5, 2.9, -10, 5.1, 3, -10.1 }, { -5.1, 3, -10.1, -5.1, 3, -10.1 } },
+				{ { -1.6, 3.8, -6.3, -2.2, 3.4, -7.5, -2.8, 3, -8.7, -3.5, 2.7, -9.8, -4.2, 2.6, -10.3, -4.7, 2.6, -10.6 }, { 1.6, 3.7, -6.3, 2.2, 3.3, -7.5, 2.8, 2.9, -8.8, 3.5, 2.6, -9.7, 4.1, 2.5, -10.3, 4.7, 2.6, -10.6 }, { -4.7, 2.6, -10.6, -4.7, 2.6, -10.6 } },
+				{ { -1.6, 3.7, -6.4, -2.2, 3.3, -7.6, -2.7, 2.8, -8.8, -3.3, 2.5, -9.9, -3.8, 2.3, -10.6, -4.3, 2.3, -10.9 }, { 1.5, 3.6, -6.4, 2.1, 3.2, -7.6, 2.7, 2.7, -8.9, 3.2, 2.4, -9.9, 3.7, 2.3, -10.6, 4.2, 2.2, -10.9 }, { -4.3, 2.3, -10.9, -4.3, 2.3, -10.9 } },
+				{ { -1.6, 3.6, -6.5, -2.1, 3.2, -7.6, -2.6, 2.7, -8.9, -3.1, 2.3, -10.1, -3.5, 2.1, -10.8, -3.9, 2.1, -11.2 }, { 1.5, 3.5, -6.5, 2.1, 3.1, -7.7, 2.6, 2.6, -9, 3, 2.3, -10.1, 3.4, 2.1, -10.8, 3.8, 2, -11.2 }, { -3.9, 2.1, -11.2, -3.9, 2.1, -11.2 } },
+				{ { -1.6, 3.5, -6.6, -2.1, 3.1, -7.7, -2.5, 2.6, -9, -2.8, 2.2, -10.2, -3.2, 2, -11, -3.5, 1.9, -11.4 }, { 1.5, 3.5, -6.6, 2, 3, -7.7, 2.4, 2.5, -9.1, 2.8, 2.1, -10.2, 3.1, 1.9, -10.9, 3.5, 1.8, -11.4 }, { -3.5, 1.9, -11.4, -3.5, 1.9, -11.4 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.4, 2.5, -9.1, -2.6, 2.1, -10.3, -2.9, 1.9, -11.1, -3.1, 1.8, -11.6 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.3, 2.4, -9.1, 2.6, 2.1, -10.2, 2.8, 1.9, -11, 3.1, 1.7, -11.6 }, { -3.1, 1.8, -11.6, -3.1, 1.8, -11.6 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.3, 2.5, -9.1, -2.5, 2.1, -10.3, -2.6, 1.9, -11.2, -2.8, 1.8, -11.7 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.2, 2.4, -9.2, 2.4, 2, -10.3, 2.5, 1.8, -11.1, 2.7, 1.7, -11.7 }, { -2.8, 1.8, -11.7, -2.8, 1.8, -11.7 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.2, 2.5, -9.1, -2.3, 2.1, -10.4, -2.2, 1.9, -11.2, -2.4, 1.8, -11.7 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.2, 2.4, -9.2, 2.3, 2, -10.3, 2.2, 1.8, -11.2, 2.3, 1.7, -11.7 }, { -2.4, 1.8, -11.7, -2.4, 1.8, -11.7 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.2, 2.5, -9.1, -2.2, 2.1, -10.4, -1.9, 1.9, -11.2, -1.9, 1.8, -11.7 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 2.1, 2, -10.3, 1.9, 1.9, -11.1, 1.9, 1.7, -11.7 }, { -1.9, 1.8, -11.7, -1.9, 1.8, -11.7 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.2, 2.5, -9.1, -2.1, 2.1, -10.4, -1.6, 2, -11.1, -1.4, 1.8, -11.6 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 2.1, 2.1, -10.3, 1.6, 1.9, -11, 1.4, 1.7, -11.6 }, { -1.4, 1.8, -11.6, -1.4, 1.8, -11.6 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -2, 2.1, -10.4, -1.4, 2, -11, -1, 1.9, -11.4 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 2, 2.1, -10.3, 1.4, 2, -10.9, 1, 1.8, -11.4 }, { -0, 3.5, -6.6, -0, 1.9, -11.4 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -2, 2.2, -10.4, -1.3, 2.1, -10.9, -0.8, 2, -11.1 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 2, 2.1, -10.3, 1.2, 2, -10.8, 0.7, 1.9, -11.1 }, { -0, 3.5, -6.6, -0, 2, -11.1 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -1.9, 2.2, -10.4, -1.2, 2.1, -10.8, -0.6, 2.1, -10.9 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 1.9, 2.1, -10.3, 1.2, 2, -10.7, 0.6, 2, -10.9 }, { -0, 3.5, -6.6, -0, 2, -10.9 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -1.9, 2.2, -10.4, -1.1, 2.1, -10.7, -0.6, 2.1, -10.8 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 1.9, 2.1, -10.3, 1.1, 2, -10.7, 0.5, 2, -10.7 }, { -0, 3.5, -6.6, -0, 2.1, -10.8 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -1.9, 2.2, -10.3, -1.1, 2.1, -10.7, -0.5, 2.1, -10.7 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 1.9, 2.1, -10.3, 1.1, 2, -10.6, 0.4, 2, -10.6 }, { -0, 3.5, -6.6, -0, 2.1, -10.7 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.1, 2.5, -9.1, -1.9, 2.2, -10.3, -1, 2.1, -10.6, -0.5, 2.1, -10.6 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 1.8, 2.1, -10.3, 1, 2, -10.6, 0.4, 2.1, -10.6 }, { -0, 3.5, -6.6, -0, 2.1, -10.6 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.1, 2.5, -9.1, -1.8, 2.2, -10.3, -1, 2.1, -10.6, -0.4, 2.1, -10.6 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.1, 1.8, 2.1, -10.3, 1, 2.1, -10.6, 0.4, 2.1, -10.5 }, { -0, 3.5, -6.6, -0, 2.1, -10.6 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.1, 2.5, -9.1, -1.8, 2.2, -10.3, -1, 2.1, -10.6, -0.4, 2.2, -10.5 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.1, 1.8, 2.1, -10.3, 1, 2.1, -10.5, 0.3, 2.1, -10.5 }, { -0, 3.5, -6.6, -0, 2.1, -10.5 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.1, 2.5, -9.1, -1.8, 2.2, -10.3, -0.9, 2.2, -10.5, -0.4, 2.2, -10.5 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.1, 1.8, 2.1, -10.2, 0.9, 2.1, -10.5, 0.3, 2.1, -10.4 }, { -0, 3.5, -6.6, -0, 2.1, -10.5 } },
 			},
 		} },
 		Lash = { hit = { 64, 76 }, free = 88, frames = 128, near = {
+			[5] = {
+				{ { 1.2, 3.5, 0.3, 1.1, 3, -1, 0.7, 2.7, -2.3, 0.4, 2.8, -3.5, 0.3, 3.3, -4.2, 0.3, 3.8, -4.5 } },
+				{ { 1.2, 3.3, 0.3, 1.1, 2.8, -1, 0.7, 2.2, -2.3, 0.4, 2, -3.4, 0.2, 2.3, -4.2, 0.1, 2.8, -4.6 } },
+				{ { 1.2, 3.2, 0.2, 1.1, 2.5, -1, 0.7, 1.9, -2.2, 0.3, 1.5, -3.3, 0.1, 1.5, -4.1, 0, 1.8, -4.6 } },
+				{ { 1.2, 3.1, 0.2, 1.1, 2.4, -0.9, 0.7, 1.6, -2.1, 0.3, 1.1, -3.1, 0.1, 0.9, -4, -0, 1.1, -4.5 } },
+				{ { 1.2, 3.1, 0.2, 1.1, 2.3, -0.9, 0.7, 1.5, -2.1, 0.3, 0.9, -3, -0, 0.6, -3.8, -0.1, 0.6, -4.4 } },
+				{ { 1.2, 3.1, 0.2, 1.1, 2.2, -0.9, 0.7, 1.4, -2, 0.2, 0.9, -3, -0.1, 0.6, -3.7, -0.2, 0.5, -4.3 } },
+				{ { 1.2, 3.1, 0.2, 1.2, 2.2, -0.8, 0.7, 1.4, -1.9, 0.2, 0.9, -2.9, -0.2, 0.6, -3.6, -0.4, 0.5, -4.2 } },
+				{ { 1.2, 3.1, 0.3, 1.2, 2.3, -0.8, 0.8, 1.4, -1.9, 0.1, 0.9, -2.8, -0.3, 0.6, -3.5, -0.5, 0.5, -4.0 } },
+				{ { 1.3, 3.2, 0.3, 1.3, 2.3, -0.7, 0.8, 1.4, -1.8, 0.1, 0.9, -2.6, -0.4, 0.6, -3.3, -0.6, 0.5, -3.8 } },
+				{ { 1.3, 3.2, 0.4, 1.3, 2.4, -0.7, 0.8, 1.5, -1.7, 0.1, 0.9, -2.5, -0.5, 0.6, -3, -0.8, 0.5, -3.6 } },
+				{ { 1.3, 3.3, 0.5, 1.4, 2.4, -0.6, 0.9, 1.5, -1.6, 0.2, 0.9, -2.4, -0.5, 0.6, -2.8, -0.9, 0.5, -3.3 } },
+				{ { 1.4, 3.3, 0.6, 1.5, 2.5, -0.4, 1, 1.6, -1.5, 0.3, 1, -2.2, -0.4, 0.6, -2.7, -0.9, 0.5, -3.0 } },
+				{ { 1.4, 3.4, 0.7, 1.5, 2.5, -0.3, 1.1, 1.6, -1.4, 0.4, 1, -2.1, -0.3, 0.6, -2.5, -0.8, 0.5, -2.8 } },
+			},
 			[6] = {
-				{ { 1.2, 3.5, -5.4, 1.1, 3, -6.7, 0.7, 2.7, -8.1, 0.4, 2.8, -9.2, 0.3, 3.3, -9.9, 0.3, 3.8, -10.2 } },
-				{ { 1.2, 3.3, -5.5, 1.1, 2.8, -6.7, 0.7, 2.2, -8, 0.4, 2, -9.2, 0.2, 2.3, -10, 0.1, 2.8, -10.4 } },
-				{ { 1.2, 3.2, -5.5, 1.1, 2.5, -6.7, 0.7, 1.9, -8, 0.3, 1.5, -9, 0.1, 1.5, -9.9, 0, 1.8, -10.4 } },
-				{ { 1.2, 3.1, -5.5, 1.1, 2.4, -6.7, 0.7, 1.6, -7.9, 0.3, 1.1, -8.9, 0.1, 0.9, -9.7, -0, 1.1, -10.3 } },
-				{ { 1.2, 3.1, -5.6, 1.1, 2.3, -6.7, 0.7, 1.5, -7.8, 0.3, 0.9, -8.8, -0, 0.6, -9.6, -0.1, 0.6, -10.2 } },
-				{ { 1.2, 3.1, -5.6, 1.1, 2.2, -6.6, 0.7, 1.4, -7.8, 0.2, 0.9, -8.7, -0.1, 0.6, -9.5, -0.2, 0.5, -10.1 } },
-				{ { 1.2, 3.1, -5.5, 1.2, 2.2, -6.6, 0.7, 1.4, -7.7, 0.2, 0.9, -8.7, -0.2, 0.6, -9.4, -0.4, 0.5, -10.0 } },
-				{ { 1.2, 3.1, -5.5, 1.2, 2.3, -6.6, 0.8, 1.4, -7.7, 0.1, 0.9, -8.5, -0.3, 0.6, -9.2, -0.5, 0.5, -9.8 } },
-				{ { 1.3, 3.2, -5.4, 1.3, 2.3, -6.5, 0.8, 1.4, -7.6, 0.1, 0.9, -8.4, -0.4, 0.6, -9, -0.6, 0.5, -9.6 } },
-				{ { 1.3, 3.2, -5.4, 1.3, 2.4, -6.4, 0.8, 1.5, -7.5, 0.1, 0.9, -8.3, -0.5, 0.6, -8.8, -0.8, 0.5, -9.3 } },
-				{ { 1.3, 3.3, -5.3, 1.4, 2.4, -6.3, 0.9, 1.5, -7.4, 0.2, 0.9, -8.1, -0.5, 0.6, -8.6, -0.9, 0.5, -9.1 } },
-				{ { 1.4, 3.3, -5.2, 1.5, 2.5, -6.2, 1, 1.6, -7.3, 0.3, 1, -8, -0.4, 0.6, -8.4, -0.9, 0.5, -8.8 } },
-				{ { 1.4, 3.4, -5, 1.5, 2.5, -6.1, 1.1, 1.6, -7.2, 0.4, 1, -7.9, -0.3, 0.6, -8.3, -0.8, 0.5, -8.6 } },
+				{ { 1.2, 3.5, -0.3, 1.1, 3, -1.6, 0.7, 2.7, -3, 0.4, 2.8, -4.1, 0.3, 3.3, -4.8, 0.3, 3.8, -5.1 } },
+				{ { 1.2, 3.3, -0.3, 1.1, 2.8, -1.5, 0.7, 2.2, -2.8, 0.4, 2, -4, 0.2, 2.3, -4.8, 0.1, 2.8, -5.2 } },
+				{ { 1.2, 3.2, -0.3, 1.1, 2.5, -1.5, 0.7, 1.9, -2.7, 0.3, 1.5, -3.8, 0.1, 1.5, -4.6, 0, 1.8, -5.1 } },
+				{ { 1.2, 3.1, -0.3, 1.1, 2.4, -1.4, 0.7, 1.6, -2.6, 0.3, 1.1, -3.6, 0.1, 0.9, -4.4, -0, 1.1, -5.0 } },
+				{ { 1.2, 3.1, -0.2, 1.1, 2.3, -1.4, 0.7, 1.5, -2.5, 0.3, 0.9, -3.5, -0, 0.6, -4.3, -0.1, 0.6, -4.9 } },
+				{ { 1.2, 3.1, -0.3, 1.1, 2.2, -1.3, 0.7, 1.4, -2.5, 0.2, 0.9, -3.4, -0.1, 0.6, -4.2, -0.2, 0.5, -4.8 } },
+				{ { 1.2, 3.1, -0.3, 1.2, 2.2, -1.3, 0.7, 1.4, -2.4, 0.2, 0.9, -3.4, -0.2, 0.6, -4.1, -0.4, 0.5, -4.7 } },
+				{ { 1.2, 3.1, -0.3, 1.2, 2.3, -1.3, 0.8, 1.4, -2.4, 0.1, 0.9, -3.3, -0.3, 0.6, -4, -0.5, 0.5, -4.6 } },
+				{ { 1.3, 3.2, -0.2, 1.3, 2.3, -1.3, 0.8, 1.4, -2.4, 0.1, 0.9, -3.2, -0.4, 0.6, -3.8, -0.6, 0.5, -4.4 } },
+				{ { 1.3, 3.2, -0.2, 1.3, 2.4, -1.3, 0.8, 1.5, -2.3, 0.1, 0.9, -3.1, -0.5, 0.6, -3.7, -0.8, 0.5, -4.2 } },
+				{ { 1.3, 3.3, -0.2, 1.4, 2.4, -1.3, 0.9, 1.5, -2.3, 0.2, 0.9, -3.1, -0.5, 0.6, -3.5, -0.9, 0.5, -4.0 } },
+				{ { 1.4, 3.3, -0.2, 1.5, 2.5, -1.2, 1, 1.6, -2.3, 0.3, 1, -3, -0.4, 0.6, -3.4, -0.9, 0.5, -3.8 } },
+				{ { 1.4, 3.4, -0.1, 1.5, 2.5, -1.2, 1.1, 1.6, -2.3, 0.4, 1, -3, -0.3, 0.6, -3.4, -0.8, 0.5, -3.7 } },
+			},
+			[7] = {
+				{ { 1.2, 3.5, -1.3, 1.1, 3, -2.6, 0.7, 2.7, -4, 0.4, 2.8, -5.1, 0.3, 3.3, -5.8, 0.3, 3.8, -6.1 } },
+				{ { 1.2, 3.3, -1.3, 1.1, 2.8, -2.5, 0.7, 2.2, -3.8, 0.4, 2, -5, 0.2, 2.3, -5.8, 0.1, 2.8, -6.2 } },
+				{ { 1.2, 3.2, -1.3, 1.1, 2.5, -2.5, 0.7, 1.9, -3.7, 0.3, 1.5, -4.8, 0.1, 1.5, -5.6, 0, 1.8, -6.1 } },
+				{ { 1.2, 3.1, -1.2, 1.1, 2.4, -2.4, 0.7, 1.6, -3.6, 0.3, 1.1, -4.6, 0.1, 0.9, -5.4, -0, 1.1, -6.0 } },
+				{ { 1.2, 3.1, -1.2, 1.1, 2.3, -2.3, 0.7, 1.5, -3.5, 0.3, 0.9, -4.5, -0, 0.6, -5.3, -0.1, 0.6, -5.9 } },
+				{ { 1.2, 3.1, -1.2, 1.1, 2.2, -2.3, 0.7, 1.4, -3.5, 0.2, 0.9, -4.4, -0.1, 0.6, -5.2, -0.2, 0.5, -5.8 } },
+				{ { 1.2, 3.1, -1.3, 1.2, 2.2, -2.3, 0.7, 1.4, -3.4, 0.2, 0.9, -4.4, -0.2, 0.6, -5.1, -0.4, 0.5, -5.7 } },
+				{ { 1.2, 3.1, -1.3, 1.2, 2.3, -2.3, 0.8, 1.4, -3.4, 0.1, 0.9, -4.3, -0.3, 0.6, -5, -0.5, 0.5, -5.6 } },
+				{ { 1.3, 3.2, -1.2, 1.3, 2.3, -2.3, 0.8, 1.4, -3.4, 0.1, 0.9, -4.2, -0.4, 0.6, -4.8, -0.6, 0.5, -5.4 } },
+				{ { 1.3, 3.2, -1.2, 1.3, 2.4, -2.3, 0.8, 1.5, -3.3, 0.1, 0.9, -4.1, -0.5, 0.6, -4.7, -0.8, 0.5, -5.2 } },
+				{ { 1.3, 3.3, -1.2, 1.4, 2.4, -2.3, 0.9, 1.5, -3.3, 0.2, 0.9, -4.1, -0.5, 0.6, -4.5, -0.9, 0.5, -5.0 } },
+				{ { 1.4, 3.3, -1.2, 1.5, 2.5, -2.2, 1, 1.6, -3.3, 0.3, 1, -4, -0.4, 0.6, -4.4, -0.9, 0.5, -4.8 } },
+				{ { 1.4, 3.4, -1.1, 1.5, 2.5, -2.2, 1.1, 1.6, -3.3, 0.4, 1, -4, -0.3, 0.6, -4.4, -0.8, 0.5, -4.7 } },
+			},
+			[8] = {
+				{ { 1.2, 3.5, -2.3, 1.1, 3, -3.6, 0.7, 2.7, -4.9, 0.4, 2.8, -6.1, 0.3, 3.3, -6.8, 0.3, 3.8, -7.1 } },
+				{ { 1.2, 3.3, -2.3, 1.1, 2.8, -3.5, 0.7, 2.2, -4.8, 0.4, 2, -6, 0.2, 2.3, -6.8, 0.1, 2.8, -7.2 } },
+				{ { 1.2, 3.2, -2.2, 1.1, 2.5, -3.4, 0.7, 1.9, -4.7, 0.3, 1.5, -5.8, 0.1, 1.5, -6.6, 0, 1.8, -7.1 } },
+				{ { 1.2, 3.1, -2.2, 1.1, 2.4, -3.4, 0.7, 1.6, -4.6, 0.3, 1.1, -5.6, 0.1, 0.9, -6.4, -0, 1.1, -7.0 } },
+				{ { 1.2, 3.1, -2.2, 1.1, 2.3, -3.3, 0.7, 1.5, -4.5, 0.3, 0.9, -5.5, -0, 0.6, -6.3, -0.1, 0.6, -6.9 } },
+				{ { 1.2, 3.1, -2.2, 1.1, 2.2, -3.3, 0.7, 1.4, -4.5, 0.2, 0.9, -5.4, -0.1, 0.6, -6.2, -0.2, 0.5, -6.8 } },
+				{ { 1.2, 3.1, -2.2, 1.2, 2.2, -3.3, 0.7, 1.4, -4.4, 0.2, 0.9, -5.4, -0.2, 0.6, -6.1, -0.4, 0.5, -6.7 } },
+				{ { 1.2, 3.1, -2.2, 1.2, 2.3, -3.3, 0.8, 1.4, -4.4, 0.1, 0.9, -5.3, -0.3, 0.6, -6, -0.5, 0.5, -6.6 } },
+				{ { 1.3, 3.2, -2.2, 1.3, 2.3, -3.3, 0.8, 1.4, -4.4, 0.1, 0.9, -5.2, -0.4, 0.6, -5.8, -0.6, 0.5, -6.4 } },
+				{ { 1.3, 3.2, -2.2, 1.3, 2.4, -3.3, 0.8, 1.5, -4.3, 0.1, 0.9, -5.1, -0.5, 0.6, -5.7, -0.8, 0.5, -6.2 } },
+				{ { 1.3, 3.3, -2.2, 1.4, 2.4, -3.3, 0.9, 1.5, -4.3, 0.2, 0.9, -5.1, -0.5, 0.6, -5.5, -0.9, 0.5, -6.0 } },
+				{ { 1.4, 3.3, -2.2, 1.5, 2.5, -3.2, 1, 1.6, -4.3, 0.3, 1, -5, -0.4, 0.6, -5.4, -0.9, 0.5, -5.8 } },
+				{ { 1.4, 3.4, -2.1, 1.5, 2.5, -3.2, 1.1, 1.6, -4.3, 0.4, 1, -5, -0.3, 0.6, -5.4, -0.8, 0.5, -5.7 } },
+			},
+			[9] = {
+				{ { 1.2, 3.5, -3.3, 1.1, 3, -4.6, 0.7, 2.7, -5.9, 0.4, 2.8, -7.1, 0.3, 3.3, -7.8, 0.3, 3.8, -8.1 } },
+				{ { 1.2, 3.3, -3.3, 1.1, 2.8, -4.5, 0.7, 2.2, -5.8, 0.4, 2, -6.9, 0.2, 2.3, -7.7, 0.1, 2.8, -8.2 } },
+				{ { 1.2, 3.2, -3.2, 1.1, 2.5, -4.4, 0.7, 1.9, -5.7, 0.3, 1.5, -6.8, 0.1, 1.5, -7.6, 0, 1.8, -8.1 } },
+				{ { 1.2, 3.1, -3.2, 1.1, 2.4, -4.4, 0.7, 1.6, -5.6, 0.3, 1.1, -6.6, 0.1, 0.9, -7.4, -0, 1.1, -8.0 } },
+				{ { 1.2, 3.1, -3.2, 1.1, 2.3, -4.3, 0.7, 1.5, -5.5, 0.3, 0.9, -6.5, -0, 0.6, -7.3, -0.1, 0.6, -7.9 } },
+				{ { 1.2, 3.1, -3.2, 1.1, 2.2, -4.3, 0.7, 1.4, -5.5, 0.2, 0.9, -6.4, -0.1, 0.6, -7.2, -0.2, 0.5, -7.8 } },
+				{ { 1.2, 3.1, -3.2, 1.2, 2.2, -4.3, 0.7, 1.4, -5.4, 0.2, 0.9, -6.4, -0.2, 0.6, -7.1, -0.4, 0.5, -7.7 } },
+				{ { 1.2, 3.1, -3.2, 1.2, 2.3, -4.3, 0.8, 1.4, -5.4, 0.1, 0.9, -6.3, -0.3, 0.6, -7, -0.5, 0.5, -7.5 } },
+				{ { 1.3, 3.2, -3.2, 1.3, 2.3, -4.3, 0.8, 1.4, -5.4, 0.1, 0.9, -6.2, -0.4, 0.6, -6.8, -0.6, 0.5, -7.4 } },
+				{ { 1.3, 3.2, -3.2, 1.3, 2.4, -4.3, 0.8, 1.5, -5.3, 0.1, 0.9, -6.1, -0.5, 0.6, -6.7, -0.8, 0.5, -7.2 } },
+				{ { 1.3, 3.3, -3.2, 1.4, 2.4, -4.3, 0.9, 1.5, -5.3, 0.2, 0.9, -6, -0.5, 0.6, -6.5, -0.9, 0.5, -7.0 } },
+				{ { 1.4, 3.3, -3.2, 1.5, 2.5, -4.2, 1, 1.6, -5.3, 0.3, 1, -6, -0.4, 0.6, -6.4, -0.9, 0.5, -6.8 } },
+				{ { 1.4, 3.4, -3.1, 1.5, 2.5, -4.2, 1.1, 1.6, -5.3, 0.4, 1, -6, -0.3, 0.6, -6.4, -0.8, 0.5, -6.7 } },
+			},
+			[10] = {
+				{ { 1.2, 3.5, -4.2, 1.1, 3, -5.5, 0.7, 2.7, -6.9, 0.4, 2.8, -8.1, 0.3, 3.3, -8.7, 0.3, 3.8, -9.1 } },
+				{ { 1.2, 3.3, -4.2, 1.1, 2.8, -5.5, 0.7, 2.2, -6.8, 0.4, 2, -7.9, 0.2, 2.3, -8.7, 0.1, 2.8, -9.1 } },
+				{ { 1.2, 3.2, -4.2, 1.1, 2.5, -5.4, 0.7, 1.9, -6.7, 0.3, 1.5, -7.7, 0.1, 1.5, -8.6, 0, 1.8, -9.1 } },
+				{ { 1.2, 3.1, -4.2, 1.1, 2.4, -5.4, 0.7, 1.6, -6.6, 0.3, 1.1, -7.6, 0.1, 0.9, -8.4, -0, 1.1, -9.0 } },
+				{ { 1.2, 3.1, -4.2, 1.1, 2.3, -5.3, 0.7, 1.5, -6.5, 0.3, 0.9, -7.5, -0, 0.6, -8.2, -0.1, 0.6, -8.9 } },
+				{ { 1.2, 3.1, -4.2, 1.1, 2.2, -5.3, 0.7, 1.4, -6.4, 0.2, 0.9, -7.4, -0.1, 0.6, -8.2, -0.2, 0.5, -8.8 } },
+				{ { 1.2, 3.1, -4.2, 1.2, 2.2, -5.3, 0.7, 1.4, -6.4, 0.2, 0.9, -7.3, -0.2, 0.6, -8.1, -0.4, 0.5, -8.7 } },
+				{ { 1.2, 3.1, -4.2, 1.2, 2.3, -5.3, 0.8, 1.4, -6.4, 0.1, 0.9, -7.3, -0.3, 0.6, -8, -0.5, 0.5, -8.5 } },
+				{ { 1.3, 3.2, -4.2, 1.3, 2.3, -5.3, 0.8, 1.4, -6.3, 0.1, 0.9, -7.2, -0.4, 0.6, -7.8, -0.6, 0.5, -8.4 } },
+				{ { 1.3, 3.2, -4.2, 1.3, 2.4, -5.3, 0.8, 1.5, -6.3, 0.1, 0.9, -7.1, -0.5, 0.6, -7.7, -0.8, 0.5, -8.2 } },
+				{ { 1.3, 3.3, -4.2, 1.4, 2.4, -5.2, 0.9, 1.5, -6.3, 0.2, 0.9, -7, -0.5, 0.6, -7.5, -0.9, 0.5, -8.0 } },
+				{ { 1.4, 3.3, -4.1, 1.5, 2.5, -5.2, 1, 1.6, -6.3, 0.3, 1, -7, -0.4, 0.6, -7.4, -0.9, 0.5, -7.8 } },
+				{ { 1.4, 3.4, -4.1, 1.5, 2.5, -5.2, 1.1, 1.6, -6.2, 0.4, 1, -7, -0.3, 0.6, -7.3, -0.8, 0.5, -7.6 } },
 			},
 		} },
 		Sweep = { hit = { 66, 82 }, free = 94, frames = 134, near = {
+			[5] = {
+				{ { -1.4, 3.9, 0.7, -1.9, 3.5, -0.4, -2.8, 3, -1.5, -4, 2.7, -2, -4.8, 2.5, -2.1, -5.4, 2.5, -2.1 } },
+				{ { -1.3, 3.9, 0.6, -1.6, 3.4, -0.6, -2.2, 3, -1.8, -3.2, 2.6, -2.6, -4, 2.4, -2.9, -4.6, 2.4, -2.9 } },
+				{ { -1.2, 3.8, 0.5, -1.4, 3.4, -0.7, -1.7, 2.9, -2, -2.4, 2.5, -3.1, -3.1, 2.3, -3.5, -3.7, 2.2, -3.6 } },
+				{ { -1.1, 3.8, 0.5, -1.2, 3.3, -0.8, -1.3, 2.8, -2.1, -1.7, 2.4, -3.3, -2.2, 2.2, -3.9, -2.8, 2.1, -4.1 } },
+				{ { -1, 3.8, 0.4, -1, 3.3, -0.9, -0.9, 2.7, -2.2, -1, 2.4, -3.4, -1.4, 2.1, -4.2, -1.9, 2, -4.5 } },
+				{ { -1, 3.7, 0.3, -0.8, 3.2, -0.9, -0.5, 2.7, -2.2, -0.5, 2.3, -3.5, -0.7, 2.1, -4.3, -1, 1.9, -4.7 } },
+				{ { -0.9, 3.7, 0.2, -0.6, 3.2, -1, -0.2, 2.6, -2.2, 0, 2.2, -3.4, 0, 2, -4.3, -0.2, 1.9, -4.8 } },
+				{ { -0.9, 3.7, 0.2, -0.5, 3.2, -1, 0.1, 2.6, -2.2, 0.5, 2.2, -3.3, 0.6, 2, -4.1, 0.5, 1.8, -4.7 } },
+				{ { -0.9, 3.7, 0.2, -0.5, 3.1, -1, 0.3, 2.6, -2.1, 0.9, 2.2, -3.1, 1.2, 1.9, -3.9, 1.2, 1.8, -4.5 } },
+				{ { -0.9, 3.7, 0.2, -0.4, 3.1, -1, 0.4, 2.6, -2, 1.2, 2.2, -2.9, 1.6, 1.9, -3.6, 1.7, 1.8, -4.2 } },
+				{ { -0.9, 3.7, 0.2, -0.5, 3.1, -0.9, 0.4, 2.5, -1.9, 1.4, 2.2, -2.7, 2, 2, -3.3, 2.2, 1.9, -3.8 } },
+				{ { -0.9, 3.7, 0.2, -0.5, 3.1, -0.9, 0.4, 2.5, -1.9, 1.5, 2.2, -2.5, 2.2, 2, -3, 2.5, 1.9, -3.5 } },
+				{ { -0.9, 3.7, 0.2, -0.6, 3.1, -0.9, 0.4, 2.5, -1.8, 1.5, 2.1, -2.4, 2.2, 2, -2.8, 2.7, 1.9, -3.1 } },
+				{ { -1, 3.8, 0.3, -0.6, 3.1, -0.9, 0.3, 2.5, -1.8, 1.4, 2.1, -2.4, 2.2, 2, -2.6, 2.7, 2, -2.9 } },
+				{ { -1, 3.8, 0.3, -0.7, 3.1, -0.8, 0.2, 2.5, -1.8, 1.3, 2.1, -2.3, 2.1, 2, -2.6, 2.7, 2, -2.7 } },
+				{ { -1.1, 3.8, 0.3, -0.8, 3.1, -0.8, 0, 2.5, -1.7, 1.1, 2, -2.3, 2, 1.9, -2.5, 2.5, 2, -2.6 } },
+				{ { -1.1, 3.8, 0.4, -0.9, 3.1, -0.7, -0.1, 2.4, -1.7, 1, 2, -2.3, 1.8, 1.9, -2.5, 2.4, 1.9, -2.6 } },
+			},
 			[6] = {
-				{ { -1.4, 3.9, -3.9, -1.9, 3.5, -5.1, -2.8, 3, -6.1, -4, 2.7, -6.6, -4.8, 2.5, -6.7, -5.4, 2.5, -6.8 } },
-				{ { -1.3, 3.9, -4.1, -1.6, 3.4, -5.3, -2.2, 3, -6.6, -3.2, 2.6, -7.4, -4, 2.4, -7.6, -4.6, 2.4, -7.7 } },
-				{ { -1.2, 3.8, -4.3, -1.4, 3.4, -5.5, -1.7, 2.9, -6.9, -2.4, 2.5, -7.9, -3.1, 2.3, -8.3, -3.7, 2.2, -8.5 } },
-				{ { -1.1, 3.8, -4.5, -1.2, 3.3, -5.7, -1.3, 2.8, -7.1, -1.7, 2.4, -8.3, -2.2, 2.2, -8.9, -2.8, 2.1, -9.1 } },
-				{ { -1, 3.8, -4.6, -1, 3.3, -5.9, -0.9, 2.7, -7.2, -1, 2.4, -8.5, -1.4, 2.1, -9.2, -1.9, 2, -9.5 } },
-				{ { -1, 3.7, -4.7, -0.8, 3.2, -6, -0.5, 2.7, -7.3, -0.5, 2.3, -8.5, -0.7, 2.1, -9.3, -1, 1.9, -9.8 } },
-				{ { -0.9, 3.7, -4.8, -0.6, 3.2, -6, -0.2, 2.6, -7.3, 0, 2.2, -8.5, 0, 2, -9.3, -0.2, 1.9, -9.8 } },
-				{ { -0.9, 3.7, -4.9, -0.5, 3.2, -6, 0.1, 2.6, -7.2, 0.5, 2.2, -8.4, 0.6, 2, -9.2, 0.5, 1.8, -9.8 } },
-				{ { -0.9, 3.7, -4.9, -0.5, 3.1, -6, 0.3, 2.6, -7.1, 0.9, 2.2, -8.2, 1.2, 1.9, -9, 1.2, 1.8, -9.5 } },
-				{ { -0.9, 3.7, -4.9, -0.4, 3.1, -6, 0.4, 2.6, -7, 1.2, 2.2, -7.9, 1.6, 1.9, -8.7, 1.7, 1.8, -9.2 } },
-				{ { -0.9, 3.7, -4.8, -0.5, 3.1, -6, 0.4, 2.5, -6.9, 1.4, 2.2, -7.7, 2, 2, -8.4, 2.2, 1.9, -8.9 } },
-				{ { -0.9, 3.7, -4.8, -0.5, 3.1, -5.9, 0.4, 2.5, -6.9, 1.5, 2.2, -7.5, 2.2, 2, -8, 2.5, 1.9, -8.5 } },
-				{ { -0.9, 3.7, -4.7, -0.6, 3.1, -5.9, 0.4, 2.5, -6.8, 1.5, 2.1, -7.4, 2.2, 2, -7.7, 2.7, 1.9, -8.1 } },
-				{ { -1, 3.8, -4.7, -0.6, 3.1, -5.8, 0.3, 2.5, -6.7, 1.4, 2.1, -7.3, 2.2, 2, -7.6, 2.7, 2, -7.8 } },
-				{ { -1, 3.8, -4.6, -0.7, 3.1, -5.7, 0.2, 2.5, -6.7, 1.3, 2.1, -7.2, 2.1, 2, -7.4, 2.7, 2, -7.6 } },
-				{ { -1.1, 3.8, -4.5, -0.8, 3.1, -5.6, 0, 2.5, -6.6, 1.1, 2, -7.2, 2, 1.9, -7.4, 2.5, 2, -7.4 } },
-				{ { -1.1, 3.8, -4.4, -0.9, 3.1, -5.5, -0.1, 2.4, -6.5, 1, 2, -7.1, 1.8, 1.9, -7.3, 2.4, 1.9, -7.3 } },
+				{ { -1.4, 3.9, -0.3, -1.9, 3.5, -1.4, -2.8, 3, -2.5, -4, 2.7, -2.9, -4.8, 2.5, -3.1, -5.4, 2.5, -3.1 } },
+				{ { -1.3, 3.9, -0.4, -1.6, 3.4, -1.6, -2.2, 3, -2.8, -3.2, 2.6, -3.6, -4, 2.4, -3.8, -4.6, 2.4, -3.9 } },
+				{ { -1.2, 3.8, -0.4, -1.4, 3.4, -1.7, -1.7, 2.9, -3, -2.4, 2.5, -4.1, -3.1, 2.3, -4.5, -3.7, 2.2, -4.6 } },
+				{ { -1.1, 3.8, -0.5, -1.2, 3.3, -1.8, -1.3, 2.8, -3.1, -1.7, 2.4, -4.3, -2.2, 2.2, -4.9, -2.8, 2.1, -5.1 } },
+				{ { -1, 3.8, -0.6, -1, 3.3, -1.8, -0.9, 2.7, -3.2, -1, 2.4, -4.4, -1.4, 2.1, -5.2, -1.9, 2, -5.5 } },
+				{ { -1, 3.7, -0.7, -0.8, 3.2, -1.9, -0.5, 2.7, -3.2, -0.5, 2.3, -4.5, -0.7, 2.1, -5.3, -1, 1.9, -5.7 } },
+				{ { -0.9, 3.7, -0.8, -0.6, 3.2, -1.9, -0.2, 2.6, -3.2, 0, 2.2, -4.4, 0, 2, -5.3, -0.2, 1.9, -5.8 } },
+				{ { -0.9, 3.7, -0.8, -0.5, 3.2, -2, 0.1, 2.6, -3.1, 0.5, 2.2, -4.3, 0.6, 2, -5.1, 0.5, 1.8, -5.7 } },
+				{ { -0.9, 3.7, -0.8, -0.5, 3.1, -2, 0.3, 2.6, -3.1, 0.9, 2.2, -4.1, 1.2, 1.9, -4.9, 1.2, 1.8, -5.5 } },
+				{ { -0.9, 3.7, -0.8, -0.4, 3.1, -2, 0.4, 2.6, -3, 1.2, 2.2, -3.9, 1.6, 1.9, -4.6, 1.7, 1.8, -5.2 } },
+				{ { -0.9, 3.7, -0.8, -0.5, 3.1, -1.9, 0.4, 2.5, -2.9, 1.4, 2.2, -3.7, 2, 2, -4.3, 2.2, 1.9, -4.8 } },
+				{ { -0.9, 3.7, -0.8, -0.5, 3.1, -1.9, 0.4, 2.5, -2.9, 1.5, 2.2, -3.5, 2.2, 2, -4, 2.5, 1.9, -4.5 } },
+				{ { -0.9, 3.7, -0.8, -0.6, 3.1, -1.9, 0.4, 2.5, -2.8, 1.5, 2.1, -3.4, 2.2, 2, -3.8, 2.7, 1.9, -4.1 } },
+				{ { -1, 3.8, -0.7, -0.6, 3.1, -1.9, 0.3, 2.5, -2.8, 1.4, 2.1, -3.4, 2.2, 2, -3.6, 2.7, 2, -3.9 } },
+				{ { -1, 3.8, -0.7, -0.7, 3.1, -1.8, 0.2, 2.5, -2.8, 1.3, 2.1, -3.3, 2.1, 2, -3.6, 2.7, 2, -3.7 } },
+				{ { -1.1, 3.8, -0.7, -0.8, 3.1, -1.8, 0, 2.5, -2.7, 1.1, 2, -3.3, 2, 1.9, -3.5, 2.5, 2, -3.6 } },
+				{ { -1.1, 3.8, -0.6, -0.9, 3.1, -1.7, -0.1, 2.4, -2.7, 1, 2, -3.3, 1.8, 1.9, -3.5, 2.4, 1.9, -3.6 } },
+			},
+			[7] = {
+				{ { -1.4, 3.9, -1.3, -1.9, 3.5, -2.4, -2.8, 3, -3.4, -4, 2.7, -3.9, -4.8, 2.5, -4.1, -5.4, 2.5, -4.1 } },
+				{ { -1.3, 3.9, -1.3, -1.6, 3.4, -2.6, -2.2, 3, -3.8, -3.2, 2.6, -4.6, -4, 2.4, -4.8, -4.6, 2.4, -4.9 } },
+				{ { -1.2, 3.8, -1.4, -1.4, 3.4, -2.7, -1.7, 2.9, -4, -2.4, 2.5, -5, -3.1, 2.3, -5.5, -3.7, 2.2, -5.6 } },
+				{ { -1.1, 3.8, -1.5, -1.2, 3.3, -2.8, -1.3, 2.8, -4.1, -1.7, 2.4, -5.3, -2.2, 2.2, -5.9, -2.8, 2.1, -6.1 } },
+				{ { -1, 3.8, -1.6, -1, 3.3, -2.8, -0.9, 2.7, -4.2, -1, 2.4, -5.4, -1.4, 2.1, -6.2, -1.9, 2, -6.5 } },
+				{ { -1, 3.7, -1.7, -0.8, 3.2, -2.9, -0.5, 2.7, -4.2, -0.5, 2.3, -5.5, -0.7, 2.1, -6.3, -1, 1.9, -6.7 } },
+				{ { -0.9, 3.7, -1.7, -0.6, 3.2, -2.9, -0.2, 2.6, -4.2, 0, 2.2, -5.4, 0, 2, -6.3, -0.2, 1.9, -6.8 } },
+				{ { -0.9, 3.7, -1.8, -0.5, 3.2, -3, 0.1, 2.6, -4.1, 0.5, 2.2, -5.3, 0.6, 2, -6.1, 0.5, 1.8, -6.7 } },
+				{ { -0.9, 3.7, -1.8, -0.5, 3.1, -3, 0.3, 2.6, -4.1, 0.9, 2.2, -5.1, 1.2, 1.9, -5.9, 1.2, 1.8, -6.5 } },
+				{ { -0.9, 3.7, -1.8, -0.4, 3.1, -3, 0.4, 2.6, -4, 1.2, 2.2, -4.9, 1.6, 1.9, -5.6, 1.7, 1.8, -6.2 } },
+				{ { -0.9, 3.7, -1.8, -0.5, 3.1, -2.9, 0.4, 2.5, -3.9, 1.4, 2.2, -4.7, 2, 2, -5.3, 2.2, 1.9, -5.8 } },
+				{ { -0.9, 3.7, -1.8, -0.5, 3.1, -2.9, 0.4, 2.5, -3.9, 1.5, 2.2, -4.5, 2.2, 2, -5, 2.5, 1.9, -5.5 } },
+				{ { -0.9, 3.7, -1.8, -0.6, 3.1, -2.9, 0.4, 2.5, -3.8, 1.5, 2.1, -4.4, 2.2, 2, -4.8, 2.7, 1.9, -5.1 } },
+				{ { -1, 3.8, -1.7, -0.6, 3.1, -2.9, 0.3, 2.5, -3.8, 1.4, 2.1, -4.4, 2.2, 2, -4.6, 2.7, 2, -4.9 } },
+				{ { -1, 3.8, -1.7, -0.7, 3.1, -2.8, 0.2, 2.5, -3.8, 1.3, 2.1, -4.3, 2.1, 2, -4.6, 2.7, 2, -4.7 } },
+				{ { -1.1, 3.8, -1.7, -0.8, 3.1, -2.8, 0, 2.5, -3.7, 1.1, 2, -4.3, 2, 1.9, -4.5, 2.5, 2, -4.6 } },
+				{ { -1.1, 3.8, -1.6, -0.9, 3.1, -2.7, -0.1, 2.4, -3.7, 1, 2, -4.3, 1.8, 1.9, -4.5, 2.4, 1.9, -4.6 } },
+			},
+			[8] = {
+				{ { -1.4, 3.9, -2.2, -1.9, 3.5, -3.4, -2.8, 3, -4.4, -4, 2.7, -4.9, -4.8, 2.5, -5, -5.4, 2.5, -5.1 } },
+				{ { -1.3, 3.9, -2.3, -1.6, 3.4, -3.5, -2.2, 3, -4.8, -3.2, 2.6, -5.6, -4, 2.4, -5.8, -4.6, 2.4, -5.9 } },
+				{ { -1.2, 3.8, -2.4, -1.4, 3.4, -3.7, -1.7, 2.9, -5, -2.4, 2.5, -6, -3.1, 2.3, -6.5, -3.7, 2.2, -6.6 } },
+				{ { -1.1, 3.8, -2.5, -1.2, 3.3, -3.8, -1.3, 2.8, -5.1, -1.7, 2.4, -6.3, -2.2, 2.2, -6.9, -2.8, 2.1, -7.1 } },
+				{ { -1, 3.8, -2.6, -1, 3.3, -3.8, -0.9, 2.7, -5.2, -1, 2.4, -6.4, -1.4, 2.1, -7.2, -1.9, 2, -7.5 } },
+				{ { -1, 3.7, -2.7, -0.8, 3.2, -3.9, -0.5, 2.7, -5.2, -0.5, 2.3, -6.5, -0.7, 2.1, -7.3, -1, 1.9, -7.7 } },
+				{ { -0.9, 3.7, -2.7, -0.6, 3.2, -3.9, -0.2, 2.6, -5.2, 0, 2.2, -6.4, 0, 2, -7.3, -0.2, 1.9, -7.8 } },
+				{ { -0.9, 3.7, -2.8, -0.5, 3.2, -4, 0.1, 2.6, -5.1, 0.5, 2.2, -6.3, 0.6, 2, -7.1, 0.5, 1.8, -7.7 } },
+				{ { -0.9, 3.7, -2.8, -0.5, 3.1, -4, 0.3, 2.6, -5.1, 0.9, 2.2, -6.1, 1.2, 1.9, -6.9, 1.2, 1.8, -7.5 } },
+				{ { -0.9, 3.7, -2.8, -0.4, 3.1, -4, 0.4, 2.6, -5, 1.2, 2.2, -5.9, 1.6, 1.9, -6.6, 1.7, 1.8, -7.2 } },
+				{ { -0.9, 3.7, -2.8, -0.5, 3.1, -3.9, 0.4, 2.5, -4.9, 1.4, 2.2, -5.7, 2, 2, -6.3, 2.2, 1.9, -6.8 } },
+				{ { -0.9, 3.7, -2.8, -0.5, 3.1, -3.9, 0.4, 2.5, -4.9, 1.5, 2.2, -5.5, 2.2, 2, -6, 2.5, 1.9, -6.5 } },
+				{ { -0.9, 3.7, -2.8, -0.6, 3.1, -3.9, 0.4, 2.5, -4.8, 1.5, 2.1, -5.4, 2.2, 2, -5.8, 2.7, 1.9, -6.1 } },
+				{ { -1, 3.8, -2.7, -0.6, 3.1, -3.9, 0.3, 2.5, -4.8, 1.4, 2.1, -5.4, 2.2, 2, -5.6, 2.7, 2, -5.9 } },
+				{ { -1, 3.8, -2.7, -0.7, 3.1, -3.8, 0.2, 2.5, -4.8, 1.3, 2.1, -5.3, 2.1, 2, -5.5, 2.7, 2, -5.7 } },
+				{ { -1.1, 3.8, -2.7, -0.8, 3.1, -3.8, 0, 2.5, -4.7, 1.1, 2, -5.3, 2, 1.9, -5.5, 2.5, 2, -5.6 } },
+				{ { -1.1, 3.8, -2.6, -0.9, 3.1, -3.7, -0.1, 2.4, -4.7, 1, 2, -5.3, 1.8, 1.9, -5.5, 2.4, 1.9, -5.6 } },
+			},
+			[9] = {
+				{ { -1.4, 3.9, -3.2, -1.9, 3.5, -4.3, -2.8, 3, -5.4, -4, 2.7, -5.9, -4.8, 2.5, -6, -5.4, 2.5, -6.0 } },
+				{ { -1.3, 3.9, -3.3, -1.6, 3.4, -4.5, -2.2, 3, -5.7, -3.2, 2.6, -6.5, -4, 2.4, -6.8, -4.6, 2.4, -6.8 } },
+				{ { -1.2, 3.8, -3.4, -1.4, 3.4, -4.6, -1.7, 2.9, -6, -2.4, 2.5, -7, -3.1, 2.3, -7.4, -3.7, 2.2, -7.5 } },
+				{ { -1.1, 3.8, -3.5, -1.2, 3.3, -4.7, -1.3, 2.8, -6.1, -1.7, 2.4, -7.3, -2.2, 2.2, -7.9, -2.8, 2.1, -8.1 } },
+				{ { -1, 3.8, -3.6, -1, 3.3, -4.8, -0.9, 2.7, -6.2, -1, 2.4, -7.4, -1.4, 2.1, -8.2, -1.9, 2, -8.5 } },
+				{ { -1, 3.7, -3.7, -0.8, 3.2, -4.9, -0.5, 2.7, -6.2, -0.5, 2.3, -7.4, -0.7, 2.1, -8.3, -1, 1.9, -8.7 } },
+				{ { -0.9, 3.7, -3.7, -0.6, 3.2, -4.9, -0.2, 2.6, -6.2, 0, 2.2, -7.4, 0, 2, -8.2, -0.2, 1.9, -8.7 } },
+				{ { -0.9, 3.7, -3.8, -0.5, 3.2, -4.9, 0.1, 2.6, -6.1, 0.5, 2.2, -7.3, 0.6, 2, -8.1, 0.5, 1.8, -8.7 } },
+				{ { -0.9, 3.7, -3.8, -0.5, 3.1, -4.9, 0.3, 2.6, -6, 0.9, 2.2, -7.1, 1.2, 1.9, -7.9, 1.2, 1.8, -8.5 } },
+				{ { -0.9, 3.7, -3.8, -0.4, 3.1, -4.9, 0.4, 2.6, -6, 1.2, 2.2, -6.9, 1.6, 1.9, -7.6, 1.7, 1.8, -8.2 } },
+				{ { -0.9, 3.7, -3.8, -0.5, 3.1, -4.9, 0.4, 2.5, -5.9, 1.4, 2.2, -6.7, 2, 2, -7.3, 2.2, 1.9, -7.8 } },
+				{ { -0.9, 3.7, -3.8, -0.5, 3.1, -4.9, 0.4, 2.5, -5.8, 1.5, 2.2, -6.5, 2.2, 2, -7, 2.5, 1.9, -7.5 } },
+				{ { -0.9, 3.7, -3.7, -0.6, 3.1, -4.9, 0.4, 2.5, -5.8, 1.5, 2.1, -6.4, 2.2, 2, -6.8, 2.7, 1.9, -7.1 } },
+				{ { -1, 3.8, -3.7, -0.6, 3.1, -4.8, 0.3, 2.5, -5.8, 1.4, 2.1, -6.3, 2.2, 2, -6.6, 2.7, 2, -6.8 } },
+				{ { -1, 3.8, -3.7, -0.7, 3.1, -4.8, 0.2, 2.5, -5.7, 1.3, 2.1, -6.3, 2.1, 2, -6.5, 2.7, 2, -6.6 } },
+				{ { -1.1, 3.8, -3.6, -0.8, 3.1, -4.7, 0, 2.5, -5.7, 1.1, 2, -6.3, 2, 1.9, -6.5, 2.5, 2, -6.6 } },
+				{ { -1.1, 3.8, -3.6, -0.9, 3.1, -4.7, -0.1, 2.4, -5.7, 1, 2, -6.3, 1.8, 1.9, -6.5, 2.4, 1.9, -6.5 } },
+			},
+			[10] = {
+				{ { -1.4, 3.9, -3.8, -1.9, 3.5, -5, -2.8, 3, -6, -4, 2.7, -6.5, -4.8, 2.5, -6.6, -5.4, 2.5, -6.6 } },
+				{ { -1.3, 3.9, -4, -1.6, 3.4, -5.2, -2.2, 3, -6.4, -3.2, 2.6, -7.2, -4, 2.4, -7.5, -4.6, 2.4, -7.5 } },
+				{ { -1.2, 3.8, -4.1, -1.4, 3.4, -5.4, -1.7, 2.9, -6.7, -2.4, 2.5, -7.7, -3.1, 2.3, -8.2, -3.7, 2.2, -8.3 } },
+				{ { -1.1, 3.8, -4.3, -1.2, 3.3, -5.5, -1.3, 2.8, -6.9, -1.7, 2.4, -8, -2.2, 2.2, -8.6, -2.8, 2.1, -8.9 } },
+				{ { -1, 3.8, -4.4, -1, 3.3, -5.6, -0.9, 2.7, -7, -1, 2.4, -8.2, -1.4, 2.1, -8.9, -1.9, 2, -9.3 } },
+				{ { -1, 3.7, -4.5, -0.8, 3.2, -5.7, -0.5, 2.7, -7, -0.5, 2.3, -8.2, -0.7, 2.1, -9.1, -1, 1.9, -9.5 } },
+				{ { -0.9, 3.7, -4.5, -0.6, 3.2, -5.7, -0.2, 2.6, -7, 0, 2.2, -8.2, 0, 2, -9, -0.2, 1.9, -9.6 } },
+				{ { -0.9, 3.7, -4.6, -0.5, 3.2, -5.8, 0.1, 2.6, -6.9, 0.5, 2.2, -8.1, 0.6, 2, -8.9, 0.5, 1.8, -9.5 } },
+				{ { -0.9, 3.7, -4.6, -0.5, 3.1, -5.8, 0.3, 2.6, -6.8, 0.9, 2.2, -7.9, 1.2, 1.9, -8.7, 1.2, 1.8, -9.3 } },
+				{ { -0.9, 3.7, -4.6, -0.4, 3.1, -5.7, 0.4, 2.6, -6.8, 1.2, 2.2, -7.7, 1.6, 1.9, -8.4, 1.7, 1.8, -9.0 } },
+				{ { -0.9, 3.7, -4.6, -0.5, 3.1, -5.7, 0.4, 2.5, -6.7, 1.4, 2.2, -7.5, 2, 2, -8.1, 2.2, 1.9, -8.6 } },
+				{ { -0.9, 3.7, -4.6, -0.5, 3.1, -5.7, 0.4, 2.5, -6.6, 1.5, 2.2, -7.3, 2.2, 2, -7.8, 2.5, 1.9, -8.2 } },
+				{ { -0.9, 3.7, -4.5, -0.6, 3.1, -5.6, 0.4, 2.5, -6.6, 1.5, 2.1, -7.2, 2.2, 2, -7.5, 2.7, 1.9, -7.9 } },
+				{ { -1, 3.8, -4.5, -0.6, 3.1, -5.6, 0.3, 2.5, -6.5, 1.4, 2.1, -7.1, 2.2, 2, -7.3, 2.7, 2, -7.6 } },
+				{ { -1, 3.8, -4.4, -0.7, 3.1, -5.5, 0.2, 2.5, -6.5, 1.3, 2.1, -7, 2.1, 2, -7.2, 2.7, 2, -7.4 } },
+				{ { -1.1, 3.8, -4.3, -0.8, 3.1, -5.4, 0, 2.5, -6.4, 1.1, 2, -7, 2, 1.9, -7.2, 2.5, 2, -7.2 } },
+				{ { -1.1, 3.8, -4.2, -0.9, 3.1, -5.4, -0.1, 2.4, -6.3, 1, 2, -6.9, 1.8, 1.9, -7.2, 2.4, 1.9, -7.2 } },
 			},
 		} },
 	},
@@ -10292,24 +10617,459 @@ return {
 			},
 		} },
 	},
-} :: { [string]: { [string]: { hit: { number }, free: number, frames: number, near: { [number]: { { { number } } } } } } }
+	Cradle = {
+		Slam1 = { hit = { 84, 94 }, free = 100, frames = 180, near = {
+			[-0.42] = {
+				{ { -2.4, 3, -6.9, -1.1, 1.7, -9.6, 0.4, 1.2, -12.4, 2, 1.8, -15.2, 3.4, 3.1, -17.8, 4.9, 4.2, -20.5, 6.5, 4.8, -23.3 } },
+				{ { -2.3, 3.1, -6.9, -1, 1.7, -9.6, 0.5, 1, -12.3, 2, 1.2, -15.2, 3.5, 2.2, -17.9, 5, 3.3, -20.6, 6.6, 3.9, -23.3 } },
+				{ { -2.3, 3, -6.9, -1, 1.7, -9.6, 0.5, 0.8, -12.3, 2, 0.7, -15.1, 3.6, 1.5, -17.9, 5.1, 2.4, -20.6, 6.6, 3.1, -23.4 } },
+				{ { -2.4, 2.7, -6.9, -1.2, 1.3, -9.6, 0.3, 0.4, -12.3, 1.9, 0.4, -15.1, 3.5, 0.9, -17.9, 5, 1.7, -20.7, 6.5, 2.4, -23.4 } },
+				{ { -2.5, 2.4, -6.9, -1.3, 1, -9.6, 0.2, 0.3, -12.3, 1.8, 0.3, -15.1, 3.4, 0.6, -17.9, 4.9, 1.4, -20.7, 6.4, 2.1, -23.5 } },
+				{ { -2.5, 2.5, -6.9, -1.2, 1.1, -9.6, 0.3, 0.3, -12.3, 1.8, 0.3, -15.1, 3.4, 0.5, -17.9, 5, 1.1, -20.7, 6.5, 1.9, -23.5 } },
+				{ { -2.3, 2.7, -6.9, -1.1, 1.4, -9.6, 0.4, 0.4, -12.3, 1.9, 0.3, -15.1, 3.5, 0.4, -17.9, 5.1, 1, -20.7, 6.6, 1.7, -23.5 } },
+				{ { -2.3, 2.8, -6.9, -1, 1.4, -9.6, 0.4, 0.5, -12.3, 2, 0.3, -15.1, 3.5, 0.4, -17.9, 5.1, 0.8, -20.7, 6.7, 1.6, -23.5 } },
+				{ { -2.4, 2.5, -7, -1.1, 1.2, -9.6, 0.3, 0.3, -12.3, 1.9, 0.3, -15.1, 3.4, 0.3, -17.9, 5, 0.7, -20.7, 6.5, 1.4, -23.5 } },
+				{ { -2.5, 2.2, -7, -1.3, 0.8, -9.6, 0.2, 0.3, -12.3, 1.7, 0.3, -15.1, 3.3, 0.3, -17.9, 4.9, 0.6, -20.8, 6.4, 1.3, -23.5 } },
+				{ { -2.5, 2.2, -7, -1.3, 0.8, -9.6, 0.2, 0.3, -12.3, 1.7, 0.3, -15.1, 3.3, 0.3, -17.9, 4.8, 0.5, -20.8, 6.4, 1.1, -23.6 } },
+			},
+			[-0.25] = {
+				{ { -2.7, 3, -7, -1.9, 1.7, -9.8, -0.9, 1.2, -12.8, 0.2, 1.8, -15.8, 1.2, 3.1, -18.7, 2.2, 4.2, -21.6, 3.3, 4.8, -24.6 } },
+				{ { -2.7, 3.1, -7, -1.8, 1.7, -9.8, -0.8, 1, -12.8, 0.3, 1.2, -15.8, 1.3, 2.2, -18.8, 2.3, 3.3, -21.7, 3.4, 3.9, -24.7 } },
+				{ { -2.7, 3, -7, -1.8, 1.7, -9.8, -0.8, 0.8, -12.8, 0.3, 0.7, -15.8, 1.3, 1.5, -18.8, 2.4, 2.4, -21.7, 3.4, 3.1, -24.7 } },
+				{ { -2.8, 2.7, -7, -1.9, 1.3, -9.8, -0.9, 0.4, -12.8, 0.1, 0.4, -15.8, 1.2, 0.9, -18.8, 2.2, 1.7, -21.8, 3.3, 2.4, -24.8 } },
+				{ { -2.9, 2.4, -7, -2, 1, -9.8, -1, 0.3, -12.8, 0, 0.3, -15.8, 1.1, 0.6, -18.8, 2.2, 1.4, -21.8, 3.2, 2.1, -24.8 } },
+				{ { -2.8, 2.5, -7, -2, 1.1, -9.8, -1, 0.3, -12.8, 0.1, 0.3, -15.8, 1.2, 0.5, -18.8, 2.2, 1.1, -21.8, 3.3, 1.9, -24.8 } },
+				{ { -2.7, 2.7, -7, -1.9, 1.4, -9.8, -0.9, 0.4, -12.8, 0.2, 0.3, -15.8, 1.3, 0.4, -18.8, 2.3, 1, -21.8, 3.4, 1.7, -24.8 } },
+				{ { -2.7, 2.8, -7, -1.8, 1.4, -9.8, -0.8, 0.5, -12.8, 0.2, 0.3, -15.8, 1.3, 0.4, -18.8, 2.4, 0.8, -21.9, 3.4, 1.6, -24.8 } },
+				{ { -2.7, 2.5, -7, -1.9, 1.2, -9.8, -0.9, 0.3, -12.8, 0.1, 0.3, -15.8, 1.2, 0.3, -18.8, 2.3, 0.7, -21.9, 3.3, 1.4, -24.8 } },
+				{ { -2.9, 2.2, -7, -2, 0.8, -9.8, -1, 0.3, -12.8, -0, 0.3, -15.8, 1.1, 0.3, -18.8, 2.1, 0.6, -21.9, 3.2, 1.3, -24.9 } },
+				{ { -2.9, 2.2, -7, -2, 0.8, -9.8, -1.1, 0.3, -12.8, -0, 0.3, -15.8, 1, 0.3, -18.8, 2.1, 0.5, -21.9, 3.1, 1.1, -24.9 } },
+			},
+			[-0.08] = {
+				{ { -3.1, 3, -7, -2.7, 1.7, -10, -2.2, 1.2, -13.1, -1.7, 1.8, -16.3, -1.2, 3.1, -19.2, -0.7, 4.2, -22.2, -0.1, 4.8, -25.4 } },
+				{ { -3, 3.1, -7, -2.6, 1.7, -9.9, -2.1, 1, -13.1, -1.6, 1.2, -16.2, -1.1, 2.2, -19.3, -0.6, 3.3, -22.3, -0, 3.9, -25.5 } },
+				{ { -3, 3.1, -7, -2.6, 1.7, -9.9, -2.1, 0.8, -13, -1.6, 0.7, -16.2, -1, 1.5, -19.3, -0.5, 2.4, -22.4, 0, 3.1, -25.5 } },
+				{ { -3.1, 2.7, -7, -2.7, 1.3, -10, -2.3, 0.4, -13, -1.7, 0.4, -16.2, -1.2, 0.9, -19.4, -0.6, 1.7, -22.5, -0.1, 2.4, -25.6 } },
+				{ { -3.2, 2.4, -7, -2.8, 1, -10, -2.3, 0.3, -13, -1.8, 0.3, -16.2, -1.3, 0.6, -19.4, -0.7, 1.4, -22.5, -0.2, 2.1, -25.6 } },
+				{ { -3.2, 2.5, -7, -2.8, 1.1, -10, -2.3, 0.3, -13, -1.8, 0.3, -16.2, -1.2, 0.5, -19.4, -0.7, 1.1, -22.5, -0.2, 1.9, -25.6 } },
+				{ { -3.1, 2.7, -7.1, -2.7, 1.4, -10, -2.2, 0.4, -13, -1.6, 0.3, -16.2, -1.1, 0.4, -19.4, -0.6, 1, -22.5, -0, 1.7, -25.6 } },
+				{ { -3, 2.8, -7.1, -2.6, 1.4, -10, -2.1, 0.5, -13, -1.6, 0.3, -16.2, -1.1, 0.4, -19.3, -0.5, 0.8, -22.5, -0, 1.6, -25.6 } },
+				{ { -3.1, 2.5, -7.1, -2.7, 1.2, -10, -2.2, 0.3, -13, -1.7, 0.3, -16.2, -1.2, 0.3, -19.3, -0.6, 0.7, -22.5, -0.1, 1.4, -25.7 } },
+				{ { -3.2, 2.2, -7.1, -2.8, 0.8, -10, -2.4, 0.3, -13, -1.8, 0.3, -16.2, -1.3, 0.3, -19.3, -0.8, 0.6, -22.5, -0.2, 1.3, -25.7 } },
+				{ { -3.2, 2.2, -7.1, -2.9, 0.8, -10, -2.4, 0.3, -13, -1.9, 0.3, -16.2, -1.3, 0.3, -19.3, -0.8, 0.5, -22.5, -0.3, 1.1, -25.7 } },
+			},
+		} },
+		Sweep1 = { hit = { 86, 104 }, free = 112, frames = 198, near = {
+			[-0.42] = {
+				{ { -2.3, 4, -7.4, -1.3, 3.4, -10.5, -0.8, 3.8, -13.6, -1.1, 4.6, -16.7, -2.4, 5.3, -19.6, -4.9, 5.5, -21.7, -8.1, 5.5, -22.4 } },
+				{ { -2.1, 3.9, -7.4, -1.1, 3.2, -10.4, -0.4, 3.5, -13.6, -0.4, 4.3, -16.7, -1.5, 5.1, -19.6, -3.7, 5.3, -21.9, -6.8, 5.4, -23.0 } },
+				{ { -2, 3.8, -7.4, -0.8, 3.1, -10.3, 0.1, 3.2, -13.5, 0.3, 4, -16.6, -0.6, 4.9, -19.6, -2.6, 5.3, -22.1, -5.5, 5.3, -23.5 } },
+				{ { -1.8, 3.7, -7.4, -0.6, 2.9, -10.3, 0.5, 2.9, -13.3, 0.9, 3.7, -16.5, 0.4, 4.7, -19.5, -1.4, 5.2, -22.2, -4.1, 5.2, -24.0 } },
+				{ { -1.7, 3.6, -7.4, -0.3, 2.8, -10.2, 0.9, 2.7, -13.2, 1.5, 3.4, -16.3, 1.3, 4.4, -19.4, -0.1, 5.1, -22.2, -2.6, 5.2, -24.3 } },
+				{ { -1.6, 3.6, -7.4, -0.1, 2.8, -10.1, 1.3, 2.6, -13.1, 2.2, 3.2, -16.1, 2.2, 4.2, -19.2, 1.1, 5, -22.2, -1.1, 5.2, -24.5 } },
+				{ { -1.4, 3.5, -7.3, 0.2, 2.7, -10, 1.7, 2.4, -12.9, 2.8, 2.9, -15.9, 3, 3.9, -19, 2.3, 4.8, -22, 0.4, 5.2, -24.6 } },
+				{ { -1.3, 3.5, -7.3, 0.5, 2.7, -9.9, 2.1, 2.4, -12.7, 3.4, 2.7, -15.7, 3.9, 3.7, -18.7, 3.5, 4.7, -21.8, 1.9, 5.2, -24.6 } },
+				{ { -1.1, 3.5, -7.3, 0.7, 2.7, -9.8, 2.5, 2.3, -12.5, 4, 2.6, -15.4, 4.8, 3.5, -18.4, 4.7, 4.5, -21.5, 3.5, 5.2, -24.4 } },
+				{ { -1, 3.5, -7.2, 1, 2.7, -9.7, 2.9, 2.3, -12.3, 4.6, 2.4, -15.1, 5.6, 3.3, -18, 5.8, 4.4, -21.1, 5, 5.1, -24.1 } },
+				{ { -0.8, 3.5, -7.2, 1.2, 2.7, -9.6, 3.3, 2.3, -12, 5.2, 2.3, -14.7, 6.4, 3.1, -17.6, 7, 4.2, -20.6, 6.5, 5.1, -23.7 } },
+				{ { -0.7, 3.5, -7.2, 1.4, 2.7, -9.5, 3.7, 2.3, -11.8, 5.7, 2.3, -14.3, 7.3, 2.9, -17.1, 8.1, 4, -20, 8, 5, -23.1 } },
+				{ { -0.6, 3.5, -7.1, 1.6, 2.7, -9.3, 4, 2.3, -11.5, 6.2, 2.3, -13.9, 8.1, 2.8, -16.5, 9.2, 3.8, -19.4, 9.5, 4.9, -22.4 } },
+				{ { -0.5, 3.5, -7.1, 1.8, 2.7, -9.2, 4.3, 2.3, -11.3, 6.7, 2.3, -13.4, 8.8, 2.7, -15.9, 10.2, 3.6, -18.7, 10.8, 4.8, -21.6 } },
+				{ { -0.4, 3.5, -7, 2, 2.7, -9.1, 4.6, 2.4, -11, 7.1, 2.3, -13, 9.4, 2.6, -15.3, 11.1, 3.5, -17.9, 12.2, 4.6, -20.8 } },
+				{ { -0.4, 3.5, -7, 2.1, 2.7, -9, 4.8, 2.4, -10.8, 7.4, 2.3, -12.6, 9.9, 2.5, -14.7, 12, 3.3, -17.1, 13.3, 4.5, -19.8 } },
+				{ { -0.3, 3.5, -7, 2.1, 2.8, -9, 4.9, 2.4, -10.6, 7.7, 2.4, -12.3, 10.4, 2.5, -14.1, 12.7, 3.2, -16.3, 14.4, 4.3, -18.8 } },
+				{ { -0.3, 3.5, -7, 2.2, 2.8, -8.9, 5, 2.4, -10.5, 7.9, 2.4, -12, 10.7, 2.5, -13.6, 13.2, 3.1, -15.6, 15.3, 4.1, -17.9 } },
+				{ { -0.3, 3.5, -7, 2.2, 2.8, -8.9, 5.1, 2.5, -10.4, 8, 2.4, -11.8, 10.9, 2.5, -13.2, 13.7, 3, -14.9, 16, 4, -17.0 } },
+			},
+			[-0.25] = {
+				{ { -2.7, 4, -7.5, -2.2, 3.4, -10.6, -2.2, 3.8, -13.9, -3, 4.6, -16.9, -4.8, 5.3, -19.5, -7.6, 5.5, -21.1, -10.9, 5.5, -21.2 } },
+				{ { -2.5, 3.9, -7.5, -1.9, 3.2, -10.6, -1.8, 3.5, -13.8, -2.3, 4.3, -16.9, -3.9, 5.1, -19.6, -6.5, 5.4, -21.5, -9.7, 5.4, -22.1 } },
+				{ { -2.4, 3.8, -7.5, -1.7, 3.1, -10.6, -1.3, 3.2, -13.8, -1.7, 4, -16.9, -3, 4.9, -19.7, -5.4, 5.3, -21.9, -8.5, 5.3, -22.8 } },
+				{ { -2.2, 3.7, -7.5, -1.4, 2.9, -10.5, -0.9, 2.9, -13.7, -1, 3.7, -16.9, -2.1, 4.7, -19.8, -4.2, 5.2, -22.2, -7.2, 5.2, -23.4 } },
+				{ { -2.1, 3.6, -7.5, -1.1, 2.8, -10.5, -0.4, 2.7, -13.7, -0.4, 3.4, -16.8, -1.1, 4.4, -19.8, -3, 5.1, -22.4, -5.8, 5.2, -24.0 } },
+				{ { -1.9, 3.6, -7.5, -0.9, 2.8, -10.5, -0, 2.6, -13.6, 0.3, 3.2, -16.7, -0.2, 4.2, -19.8, -1.8, 5, -22.5, -4.4, 5.2, -24.4 } },
+				{ { -1.8, 3.5, -7.5, -0.6, 2.7, -10.4, 0.4, 2.4, -13.5, 0.9, 2.9, -16.6, 0.7, 3.9, -19.7, -0.6, 4.8, -22.5, -2.9, 5.2, -24.8 } },
+				{ { -1.6, 3.5, -7.5, -0.3, 2.7, -10.3, 0.8, 2.4, -13.3, 1.6, 2.7, -16.5, 1.6, 3.7, -19.6, 0.6, 4.7, -22.5, -1.4, 5.2, -25.0 } },
+				{ { -1.5, 3.5, -7.4, -0.1, 2.7, -10.2, 1.3, 2.3, -13.2, 2.2, 2.6, -16.3, 2.5, 3.5, -19.4, 1.9, 4.5, -22.4, 0.2, 5.2, -25.1 } },
+				{ { -1.3, 3.5, -7.4, 0.2, 2.7, -10.1, 1.7, 2.3, -13, 2.8, 2.4, -16, 3.4, 3.3, -19.1, 3.1, 4.4, -22.2, 1.8, 5.1, -25.0 } },
+				{ { -1.2, 3.5, -7.4, 0.5, 2.7, -10, 2.1, 2.3, -12.8, 3.5, 2.3, -15.8, 4.3, 3.1, -18.8, 4.3, 4.2, -21.9, 3.3, 5.1, -24.8 } },
+				{ { -1.1, 3.5, -7.3, 0.7, 2.7, -9.9, 2.5, 2.3, -12.6, 4.1, 2.3, -15.4, 5.2, 2.9, -18.4, 5.5, 4, -21.5, 4.9, 5, -24.5 } },
+				{ { -0.9, 3.5, -7.3, 0.9, 2.7, -9.8, 2.9, 2.3, -12.4, 4.7, 2.3, -15.1, 6, 2.8, -18, 6.6, 3.8, -21, 6.4, 4.9, -24.1 } },
+				{ { -0.8, 3.5, -7.3, 1.1, 2.7, -9.7, 3.2, 2.3, -12.2, 5.2, 2.3, -14.7, 6.8, 2.7, -17.5, 7.8, 3.6, -20.5, 7.9, 4.8, -23.5 } },
+				{ { -0.8, 3.5, -7.3, 1.3, 2.7, -9.7, 3.5, 2.4, -12, 5.7, 2.3, -14.4, 7.6, 2.6, -17, 8.8, 3.5, -19.9, 9.4, 4.6, -22.9 } },
+				{ { -0.7, 3.5, -7.2, 1.4, 2.7, -9.6, 3.8, 2.4, -11.8, 6.1, 2.3, -14.1, 8.2, 2.5, -16.5, 9.8, 3.3, -19.2, 10.7, 4.5, -22.1 } },
+				{ { -0.7, 3.5, -7.2, 1.5, 2.8, -9.5, 3.9, 2.4, -11.7, 6.4, 2.4, -13.8, 8.7, 2.5, -16, 10.6, 3.2, -18.6, 11.9, 4.3, -21.3 } },
+				{ { -0.7, 3.5, -7.2, 1.5, 2.8, -9.5, 4, 2.4, -11.5, 6.6, 2.4, -13.5, 9.1, 2.5, -15.6, 11.3, 3.1, -17.9, 12.9, 4.1, -20.5 } },
+				{ { -0.7, 3.5, -7.2, 1.5, 2.8, -9.5, 4.1, 2.5, -11.5, 6.8, 2.4, -13.3, 9.4, 2.5, -15.2, 11.8, 3, -17.4, 13.7, 4, -19.8 } },
+			},
+			[-0.08] = {
+				{ { -3.1, 4, -7.5, -3.1, 3.4, -10.7, -3.6, 3.8, -13.9, -5, 4.6, -16.7, -7.2, 5.3, -19, -10.2, 5.5, -20.1, -13.4, 5.5, -19.7 } },
+				{ { -2.9, 3.9, -7.5, -2.8, 3.2, -10.7, -3.2, 3.5, -13.9, -4.3, 4.3, -16.8, -6.3, 5.1, -19.3, -9.2, 5.4, -20.7, -12.4, 5.4, -20.7 } },
+				{ { -2.8, 3.8, -7.6, -2.5, 3.1, -10.7, -2.7, 3.2, -13.9, -3.6, 4, -16.9, -5.4, 4.9, -19.5, -8.1, 5.3, -21.2, -11.3, 5.3, -21.6 } },
+				{ { -2.6, 3.7, -7.6, -2.3, 2.9, -10.7, -2.3, 2.9, -13.9, -2.9, 3.7, -17, -4.5, 4.7, -19.7, -7, 5.2, -21.7, -10.1, 5.2, -22.4 } },
+				{ { -2.5, 3.6, -7.6, -2, 2.8, -10.7, -1.8, 2.7, -13.9, -2.3, 3.4, -17.1, -3.6, 4.4, -19.9, -5.8, 5.1, -22.1, -8.9, 5.2, -23.2 } },
+				{ { -2.3, 3.6, -7.6, -1.7, 2.8, -10.7, -1.4, 2.6, -13.9, -1.6, 3.2, -17.1, -2.7, 4.2, -20, -4.7, 5, -22.4, -7.5, 5.2, -23.9 } },
+				{ { -2.2, 3.5, -7.6, -1.4, 2.7, -10.6, -1, 2.4, -13.8, -1, 2.9, -17, -1.8, 3.9, -20, -3.5, 4.8, -22.6, -6.1, 5.2, -24.4 } },
+				{ { -2, 3.5, -7.6, -1.2, 2.7, -10.6, -0.5, 2.4, -13.8, -0.3, 2.7, -17, -0.8, 3.7, -20, -2.3, 4.7, -22.8, -4.7, 5.2, -24.9 } },
+				{ { -1.9, 3.5, -7.6, -0.9, 2.7, -10.5, -0.1, 2.3, -13.7, 0.3, 2.6, -16.9, 0.1, 3.5, -20, -1.1, 4.5, -22.8, -3.1, 5.2, -25.2 } },
+				{ { -1.7, 3.5, -7.5, -0.6, 2.7, -10.5, 0.4, 2.3, -13.6, 1, 2.4, -16.7, 1, 3.3, -19.9, 0.2, 4.4, -22.8, -1.6, 5.1, -25.4 } },
+				{ { -1.6, 3.5, -7.5, -0.3, 2.7, -10.4, 0.8, 2.3, -13.4, 1.7, 2.3, -16.6, 1.9, 3.1, -19.7, 1.4, 4.2, -22.7, -0, 5.1, -25.5 } },
+				{ { -1.4, 3.5, -7.5, -0.1, 2.7, -10.3, 1.3, 2.3, -13.3, 2.3, 2.3, -16.3, 2.9, 2.9, -19.5, 2.7, 4, -22.5, 1.6, 5, -25.4 } },
+				{ { -1.3, 3.5, -7.5, 0.2, 2.7, -10.3, 1.7, 2.3, -13.1, 3, 2.3, -16.1, 3.8, 2.8, -19.2, 3.9, 3.8, -22.2, 3.2, 4.9, -25.2 } },
+				{ { -1.2, 3.5, -7.4, 0.4, 2.7, -10.2, 2, 2.3, -12.9, 3.6, 2.3, -15.8, 4.7, 2.7, -18.8, 5.1, 3.6, -21.9, 4.7, 4.8, -24.9 } },
+				{ { -1.1, 3.5, -7.4, 0.5, 2.7, -10.1, 2.3, 2.4, -12.8, 4.1, 2.3, -15.5, 5.5, 2.6, -18.4, 6.3, 3.5, -21.5, 6.3, 4.6, -24.5 } },
+				{ { -1.1, 3.5, -7.4, 0.7, 2.7, -10.1, 2.6, 2.4, -12.6, 4.5, 2.3, -15.3, 6.2, 2.5, -18, 7.3, 3.3, -21, 7.7, 4.5, -24.0 } },
+				{ { -1, 3.5, -7.4, 0.8, 2.8, -10, 2.8, 2.4, -12.5, 4.9, 2.4, -15, 6.8, 2.5, -17.6, 8.2, 3.2, -20.5, 9, 4.3, -23.4 } },
+				{ { -1, 3.5, -7.4, 0.8, 2.8, -10, 2.9, 2.4, -12.4, 5.1, 2.4, -14.8, 7.3, 2.5, -17.3, 9, 3.1, -20, 10.1, 4.1, -22.8 } },
+				{ { -1, 3.5, -7.4, 0.8, 2.8, -10, 3, 2.5, -12.4, 5.3, 2.4, -14.7, 7.6, 2.5, -17, 9.6, 3, -19.5, 11.1, 4, -22.2 } },
+			},
+		} },
+		Slam2 = { hit = { 84, 94 }, free = 100, frames = 180, near = {
+			[-0.42] = {
+				{ { 3.3, 3.2, -7.7, 2.1, 1.9, -10.4, 0.5, 1.4, -13.2, -1, 2.1, -16, -2.5, 3.3, -18.6, -4, 4.4, -21.3, -5.5, 5, -24.1 } },
+				{ { 3.4, 3.3, -7.7, 2.1, 2, -10.4, 0.6, 1.2, -13.1, -0.9, 1.5, -16, -2.5, 2.4, -18.7, -4, 3.5, -21.4, -5.5, 4.1, -24.1 } },
+				{ { 3.4, 3.3, -7.7, 2.2, 1.9, -10.4, 0.7, 1, -13.1, -0.9, 0.9, -15.9, -2.4, 1.7, -18.7, -4, 2.6, -21.4, -5.5, 3.3, -24.2 } },
+				{ { 3.3, 2.9, -7.7, 2.1, 1.5, -10.4, 0.6, 0.6, -13.1, -1, 0.4, -15.9, -2.6, 0.9, -18.7, -4.1, 1.7, -21.5, -5.6, 2.4, -24.2 } },
+				{ { 3.2, 2.6, -7.7, 2, 1.2, -10.4, 0.5, 0.4, -13.1, -1.1, 0.3, -15.9, -2.6, 0.6, -18.7, -4.2, 1.4, -21.5, -5.7, 2.1, -24.3 } },
+				{ { 3.3, 2.7, -7.7, 2, 1.3, -10.4, 0.6, 0.4, -13.1, -1, 0.3, -15.9, -2.6, 0.5, -18.7, -4.1, 1.1, -21.5, -5.7, 1.9, -24.3 } },
+				{ { 3.4, 3, -7.7, 2.2, 1.6, -10.4, 0.7, 0.6, -13.1, -0.8, 0.3, -15.9, -2.4, 0.4, -18.7, -4, 1, -21.5, -5.5, 1.7, -24.3 } },
+				{ { 3.5, 3, -7.7, 2.2, 1.6, -10.4, 0.8, 0.7, -13.1, -0.8, 0.3, -15.9, -2.4, 0.4, -18.7, -3.9, 0.8, -21.5, -5.5, 1.6, -24.3 } },
+				{ { 3.4, 2.8, -7.7, 2.2, 1.4, -10.4, 0.7, 0.4, -13.1, -0.9, 0.3, -15.9, -2.4, 0.3, -18.7, -4, 0.7, -21.5, -5.5, 1.4, -24.3 } },
+				{ { 3.3, 2.4, -7.7, 2.1, 1.1, -10.4, 0.6, 0.3, -13.1, -0.9, 0.3, -15.9, -2.5, 0.3, -18.7, -4.1, 0.6, -21.5, -5.6, 1.3, -24.3 } },
+				{ { 3.3, 2.4, -7.7, 2.1, 1, -10.4, 0.6, 0.3, -13.1, -0.9, 0.3, -15.9, -2.5, 0.3, -18.7, -4, 0.5, -21.5, -5.6, 1.1, -24.3 } },
+			},
+			[-0.25] = {
+				{ { 3.7, 3.2, -7.8, 2.8, 1.9, -10.6, 1.8, 1.4, -13.7, 0.8, 2.1, -16.7, -0.2, 3.3, -19.5, -1.3, 4.4, -22.4, -2.3, 5, -25.4 } },
+				{ { 3.8, 3.3, -7.8, 2.9, 2, -10.6, 1.9, 1.2, -13.6, 0.8, 1.5, -16.6, -0.2, 2.4, -19.6, -1.2, 3.5, -22.5, -2.3, 4.1, -25.5 } },
+				{ { 3.8, 3.3, -7.8, 2.9, 1.9, -10.6, 1.9, 1, -13.6, 0.9, 0.9, -16.6, -0.2, 1.7, -19.6, -1.2, 2.6, -22.5, -2.3, 3.3, -25.5 } },
+				{ { 3.7, 2.9, -7.8, 2.8, 1.5, -10.6, 1.8, 0.6, -13.5, 0.8, 0.4, -16.6, -0.3, 0.9, -19.6, -1.4, 1.8, -22.6, -2.4, 2.4, -25.6 } },
+				{ { 3.6, 2.6, -7.8, 2.8, 1.2, -10.6, 1.8, 0.4, -13.5, 0.7, 0.3, -16.6, -0.4, 0.6, -19.6, -1.4, 1.4, -22.6, -2.5, 2.1, -25.6 } },
+				{ { 3.7, 2.7, -7.8, 2.8, 1.3, -10.6, 1.8, 0.4, -13.5, 0.8, 0.3, -16.6, -0.3, 0.5, -19.6, -1.4, 1.1, -22.6, -2.4, 1.9, -25.6 } },
+				{ { 3.8, 3, -7.8, 3, 1.6, -10.6, 2, 0.6, -13.5, 0.9, 0.3, -16.5, -0.2, 0.4, -19.6, -1.2, 1, -22.6, -2.3, 1.7, -25.6 } },
+				{ { 3.8, 3, -7.8, 3, 1.6, -10.6, 2, 0.7, -13.5, 1, 0.3, -16.5, -0.1, 0.4, -19.6, -1.2, 0.8, -22.6, -2.2, 1.6, -25.6 } },
+				{ { 3.8, 2.8, -7.8, 2.9, 1.4, -10.6, 1.9, 0.4, -13.5, 0.9, 0.3, -16.5, -0.2, 0.3, -19.6, -1.2, 0.7, -22.6, -2.3, 1.4, -25.6 } },
+				{ { 3.7, 2.4, -7.8, 2.8, 1.1, -10.6, 1.8, 0.3, -13.6, 0.8, 0.3, -16.5, -0.3, 0.3, -19.6, -1.3, 0.6, -22.6, -2.4, 1.3, -25.6 } },
+				{ { 3.7, 2.4, -7.8, 2.8, 1, -10.6, 1.9, 0.3, -13.6, 0.8, 0.3, -16.5, -0.2, 0.3, -19.6, -1.3, 0.5, -22.7, -2.3, 1.1, -25.7 } },
+			},
+			[-0.08] = {
+				{ { 4, 3.2, -7.8, 3.6, 1.9, -10.8, 3.1, 1.4, -13.9, 2.6, 2.1, -17.1, 2.1, 3.3, -20, 1.6, 4.4, -23, 1.1, 5, -26.2 } },
+				{ { 4.1, 3.3, -7.8, 3.7, 2, -10.7, 3.2, 1.2, -13.9, 2.7, 1.5, -17, 2.2, 2.4, -20.1, 1.6, 3.5, -23.1, 1.1, 4.1, -26.3 } },
+				{ { 4.1, 3.3, -7.8, 3.8, 1.9, -10.7, 3.3, 1, -13.8, 2.7, 0.9, -17, 2.2, 1.7, -20.1, 1.7, 2.6, -23.2, 1.1, 3.3, -26.3 } },
+				{ { 4, 2.9, -7.8, 3.6, 1.5, -10.7, 3.1, 0.6, -13.8, 2.6, 0.4, -17, 2.1, 0.9, -20.2, 1.5, 1.8, -23.3, 1, 2.4, -26.4 } },
+				{ { 4, 2.6, -7.8, 3.6, 1.2, -10.8, 3.1, 0.4, -13.8, 2.5, 0.3, -17, 2, 0.6, -20.2, 1.5, 1.4, -23.3, 0.9, 2.1, -26.4 } },
+				{ { 4, 2.7, -7.8, 3.6, 1.3, -10.8, 3.1, 0.4, -13.8, 2.6, 0.3, -17, 2.1, 0.5, -20.2, 1.5, 1.1, -23.3, 1, 1.9, -26.4 } },
+				{ { 4.2, 3, -7.8, 3.8, 1.6, -10.8, 3.3, 0.6, -13.8, 2.7, 0.3, -16.9, 2.2, 0.4, -20.1, 1.7, 1, -23.3, 1.1, 1.7, -26.4 } },
+				{ { 4.2, 3, -7.8, 3.8, 1.6, -10.8, 3.3, 0.7, -13.8, 2.8, 0.3, -16.9, 2.3, 0.4, -20.1, 1.7, 0.8, -23.3, 1.2, 1.6, -26.4 } },
+				{ { 4.1, 2.8, -7.8, 3.7, 1.4, -10.8, 3.3, 0.4, -13.8, 2.7, 0.3, -16.9, 2.2, 0.3, -20.1, 1.7, 0.7, -23.3, 1.1, 1.4, -26.4 } },
+				{ { 4, 2.4, -7.8, 3.6, 1.1, -10.8, 3.2, 0.3, -13.8, 2.6, 0.3, -16.9, 2.1, 0.3, -20.1, 1.6, 0.6, -23.3, 1, 1.3, -26.4 } },
+				{ { 4, 2.4, -7.9, 3.6, 1, -10.8, 3.2, 0.3, -13.8, 2.6, 0.3, -16.9, 2.1, 0.3, -20.1, 1.6, 0.5, -23.3, 1.1, 1.1, -26.5 } },
+			},
+		} },
+		Sweep2 = { hit = { 86, 104 }, free = 112, frames = 198, near = {
+			[-0.42] = {
+				{ { 3.2, 4.2, -8.2, 2.3, 3.6, -11.3, 1.8, 4, -14.4, 2, 4.8, -17.6, 3.4, 5.5, -20.4, 5.9, 5.7, -22.5, 9, 5.8, -23.2 } },
+				{ { 3.1, 4.1, -8.2, 2, 3.4, -11.2, 1.3, 3.7, -14.4, 1.4, 4.5, -17.5, 2.4, 5.3, -20.4, 4.7, 5.6, -22.7, 7.7, 5.6, -23.8 } },
+				{ { 2.9, 4, -8.2, 1.7, 3.3, -11.2, 0.9, 3.4, -14.3, 0.7, 4.2, -17.4, 1.5, 5.1, -20.4, 3.5, 5.5, -22.9, 6.4, 5.5, -24.3 } },
+				{ { 2.8, 3.9, -8.2, 1.5, 3.2, -11.1, 0.4, 3.2, -14.2, 0, 3.9, -17.3, 0.6, 4.9, -20.3, 2.3, 5.4, -23, 5, 5.5, -24.8 } },
+				{ { 2.6, 3.9, -8.2, 1.2, 3.1, -11, 0, 3, -14, -0.6, 3.7, -17.1, -0.3, 4.6, -20.2, 1.1, 5.3, -23, 3.6, 5.4, -25.1 } },
+				{ { 2.5, 3.8, -8.2, 1, 3, -11, -0.4, 2.8, -13.9, -1.2, 3.4, -17, -1.2, 4.4, -20, -0.1, 5.2, -23, 2.1, 5.4, -25.4 } },
+				{ { 2.3, 3.8, -8.2, 0.7, 3, -10.9, -0.8, 2.7, -13.7, -1.8, 3.2, -16.8, -2.1, 4.2, -19.8, -1.3, 5, -22.8, 0.6, 5.4, -25.5 } },
+				{ { 2.2, 3.7, -8.2, 0.5, 2.9, -10.8, -1.2, 2.6, -13.6, -2.4, 3, -16.5, -3, 3.9, -19.6, -2.5, 4.9, -22.6, -1, 5.4, -25.4 } },
+				{ { 2.1, 3.7, -8.1, 0.2, 2.9, -10.7, -1.6, 2.5, -13.3, -3, 2.8, -16.2, -3.8, 3.7, -19.2, -3.7, 4.7, -22.3, -2.5, 5.4, -25.3 } },
+				{ { 1.9, 3.7, -8.1, -0, 2.9, -10.6, -2, 2.5, -13.1, -3.6, 2.6, -15.9, -4.7, 3.5, -18.9, -4.9, 4.6, -21.9, -4.1, 5.4, -25.0 } },
+				{ { 1.8, 3.7, -8, -0.3, 2.9, -10.4, -2.4, 2.5, -12.9, -4.2, 2.6, -15.5, -5.5, 3.3, -18.4, -6, 4.4, -21.4, -5.6, 5.3, -24.5 } },
+				{ { 1.7, 3.7, -8, -0.5, 2.9, -10.3, -2.7, 2.5, -12.6, -4.8, 2.5, -15.1, -6.3, 3.1, -17.9, -7.1, 4.2, -20.9, -7.1, 5.2, -23.9 } },
+				{ { 1.5, 3.7, -8, -0.7, 2.9, -10.2, -3.1, 2.5, -12.4, -5.3, 2.5, -14.7, -7.1, 3, -17.4, -8.2, 4, -20.2, -8.5, 5.1, -23.3 } },
+				{ { 1.5, 3.7, -7.9, -0.9, 2.9, -10.1, -3.4, 2.5, -12.1, -5.8, 2.5, -14.3, -7.8, 2.9, -16.8, -9.2, 3.9, -19.5, -9.9, 5, -22.5 } },
+				{ { 1.4, 3.7, -7.9, -1, 2.9, -10, -3.6, 2.6, -11.9, -6.2, 2.5, -13.9, -8.5, 2.8, -16.2, -10.2, 3.7, -18.7, -11.2, 4.9, -21.6 } },
+				{ { 1.3, 3.7, -7.9, -1.1, 3, -9.9, -3.8, 2.6, -11.7, -6.5, 2.5, -13.5, -9, 2.7, -15.5, -11, 3.5, -17.9, -12.4, 4.7, -20.7 } },
+				{ { 1.3, 3.7, -7.9, -1.2, 3, -9.8, -4, 2.6, -11.5, -6.7, 2.6, -13.1, -9.4, 2.7, -15, -11.7, 3.4, -17.2, -13.4, 4.5, -19.7 } },
+				{ { 1.3, 3.7, -7.9, -1.2, 3, -9.8, -4, 2.7, -11.4, -6.9, 2.6, -12.9, -9.7, 2.7, -14.5, -12.3, 3.3, -16.4, -14.3, 4.4, -18.7 } },
+				{ { 1.3, 3.7, -7.9, -1.2, 3, -9.8, -4.1, 2.7, -11.3, -7, 2.6, -12.7, -10, 2.8, -14.1, -12.7, 3.2, -15.8, -15, 4.2, -17.8 } },
+			},
+			[-0.25] = {
+				{ { 3.6, 4.2, -8.3, 3.2, 3.6, -11.5, 3.2, 4, -14.7, 4, 4.8, -17.7, 5.8, 5.5, -20.3, 8.6, 5.7, -21.9, 11.8, 5.8, -22.0 } },
+				{ { 3.5, 4.1, -8.3, 2.9, 3.4, -11.4, 2.7, 3.7, -14.7, 3.3, 4.5, -17.7, 4.9, 5.3, -20.4, 7.5, 5.6, -22.3, 10.7, 5.6, -22.9 } },
+				{ { 3.3, 4, -8.3, 2.6, 3.3, -11.4, 2.2, 3.4, -14.6, 2.6, 4.2, -17.7, 3.9, 5.1, -20.6, 6.3, 5.5, -22.7, 9.4, 5.5, -23.6 } },
+				{ { 3.2, 3.9, -8.3, 2.3, 3.2, -11.4, 1.8, 3.2, -14.6, 1.9, 3.9, -17.7, 3, 4.9, -20.6, 5.1, 5.4, -23, 8.1, 5.5, -24.3 } },
+				{ { 3, 3.9, -8.3, 2.1, 3.1, -11.3, 1.4, 3, -14.5, 1.3, 3.7, -17.7, 2.1, 4.6, -20.6, 3.9, 5.3, -23.2, 6.7, 5.4, -24.8 } },
+				{ { 2.9, 3.8, -8.3, 1.8, 3, -11.3, 0.9, 2.8, -14.4, 0.7, 3.4, -17.6, 1.2, 4.4, -20.6, 2.7, 5.2, -23.3, 5.3, 5.4, -25.3 } },
+				{ { 2.7, 3.8, -8.3, 1.5, 3, -11.2, 0.5, 2.7, -14.3, 0, 3.2, -17.5, 0.3, 4.2, -20.5, 1.5, 5, -23.4, 3.8, 5.4, -25.6 } },
+				{ { 2.6, 3.7, -8.3, 1.3, 2.9, -11.2, 0.1, 2.6, -14.2, -0.6, 3, -17.3, -0.6, 3.9, -20.4, 0.3, 4.9, -23.3, 2.3, 5.4, -25.8 } },
+				{ { 2.4, 3.7, -8.3, 1, 2.9, -11.1, -0.3, 2.5, -14, -1.3, 2.8, -17.1, -1.5, 3.7, -20.2, -0.9, 4.7, -23.2, 0.7, 5.4, -25.9 } },
+				{ { 2.3, 3.7, -8.2, 0.7, 2.9, -11, -0.8, 2.5, -13.8, -1.9, 2.6, -16.9, -2.4, 3.5, -20, -2.1, 4.6, -23, -0.8, 5.4, -25.9 } },
+				{ { 2.1, 3.7, -8.2, 0.5, 2.9, -10.9, -1.2, 2.5, -13.7, -2.5, 2.6, -16.6, -3.3, 3.3, -19.7, -3.3, 4.4, -22.7, -2.4, 5.3, -25.7 } },
+				{ { 2, 3.7, -8.2, 0.2, 2.9, -10.8, -1.6, 2.5, -13.4, -3.2, 2.5, -16.3, -4.2, 3.1, -19.3, -4.5, 4.2, -22.3, -3.9, 5.2, -25.4 } },
+				{ { 1.9, 3.7, -8.1, 0, 2.9, -10.7, -2, 2.5, -13.2, -3.7, 2.5, -15.9, -5.1, 3, -18.9, -5.7, 4, -21.9, -5.5, 5.1, -24.9 } },
+				{ { 1.8, 3.7, -8.1, -0.2, 2.9, -10.6, -2.3, 2.6, -13, -4.3, 2.5, -15.6, -5.9, 2.9, -18.4, -6.8, 3.9, -21.3, -7, 5, -24.4 } },
+				{ { 1.7, 3.7, -8.1, -0.3, 2.9, -10.5, -2.6, 2.6, -12.8, -4.7, 2.5, -15.2, -6.6, 2.8, -17.9, -7.9, 3.7, -20.7, -8.4, 4.9, -23.7 } },
+				{ { 1.7, 3.7, -8.1, -0.4, 3, -10.4, -2.8, 2.6, -12.6, -5.1, 2.5, -14.9, -7.2, 2.7, -17.4, -8.8, 3.5, -20.1, -9.7, 4.7, -23.0 } },
+				{ { 1.6, 3.7, -8.1, -0.5, 3, -10.4, -3, 2.6, -12.5, -5.4, 2.6, -14.6, -7.8, 2.7, -16.9, -9.7, 3.4, -19.4, -10.9, 4.5, -22.2 } },
+				{ { 1.6, 3.7, -8.1, -0.6, 3, -10.3, -3.1, 2.7, -12.4, -5.7, 2.6, -14.4, -8.2, 2.7, -16.4, -10.3, 3.3, -18.8, -11.9, 4.4, -21.4 } },
+				{ { 1.6, 3.7, -8.1, -0.6, 3, -10.3, -3.1, 2.7, -12.3, -5.8, 2.7, -14.2, -8.5, 2.8, -16.1, -10.9, 3.2, -18.2, -12.8, 4.2, -20.6 } },
+			},
+			[-0.08] = {
+				{ { 4, 4.2, -8.3, 4, 3.6, -11.5, 4.6, 4, -14.7, 5.9, 4.8, -17.5, 8.1, 5.5, -19.8, 11.2, 5.7, -20.9, 14.4, 5.8, -20.5 } },
+				{ { 3.9, 4.1, -8.4, 3.7, 3.4, -11.5, 4.1, 3.7, -14.7, 5.2, 4.5, -17.7, 7.2, 5.3, -20.1, 10.1, 5.6, -21.5, 13.4, 5.6, -21.5 } },
+				{ { 3.7, 4, -8.4, 3.5, 3.3, -11.5, 3.7, 3.4, -14.8, 4.6, 4.2, -17.8, 6.3, 5.1, -20.3, 9, 5.5, -22, 12.3, 5.5, -22.4 } },
+				{ { 3.6, 3.9, -8.4, 3.2, 3.2, -11.5, 3.2, 3.2, -14.8, 3.9, 3.9, -17.8, 5.4, 4.9, -20.5, 7.9, 5.4, -22.5, 11.1, 5.5, -23.2 } },
+				{ { 3.4, 3.9, -8.4, 2.9, 3.1, -11.5, 2.8, 3, -14.8, 3.2, 3.7, -17.9, 4.5, 4.6, -20.7, 6.8, 5.3, -22.9, 9.8, 5.4, -24.0 } },
+				{ { 3.3, 3.8, -8.4, 2.7, 3, -11.5, 2.3, 2.8, -14.7, 2.6, 3.4, -17.9, 3.6, 4.4, -20.8, 5.6, 5.2, -23.2, 8.5, 5.4, -24.7 } },
+				{ { 3.1, 3.8, -8.4, 2.4, 3, -11.5, 1.9, 2.7, -14.7, 1.9, 3.2, -17.9, 2.7, 4.2, -20.9, 4.4, 5, -23.5, 7.1, 5.4, -25.3 } },
+				{ { 3, 3.7, -8.4, 2.1, 2.9, -11.4, 1.5, 2.6, -14.6, 1.3, 3, -17.8, 1.8, 3.9, -20.9, 3.2, 4.9, -23.6, 5.6, 5.4, -25.7 } },
+				{ { 2.8, 3.7, -8.4, 1.8, 2.9, -11.4, 1, 2.5, -14.5, 0.6, 2.8, -17.7, 0.9, 3.7, -20.8, 2, 4.7, -23.7, 4.1, 5.4, -26.1 } },
+				{ { 2.6, 3.7, -8.4, 1.5, 2.9, -11.3, 0.5, 2.5, -14.4, -0.1, 2.7, -17.6, -0.1, 3.5, -20.7, 0.8, 4.6, -23.6, 2.5, 5.4, -26.3 } },
+				{ { 2.5, 3.7, -8.4, 1.3, 2.9, -11.3, 0.1, 2.5, -14.3, -0.7, 2.6, -17.4, -1, 3.3, -20.5, -0.5, 4.4, -23.5, 0.9, 5.3, -26.3 } },
+				{ { 2.4, 3.7, -8.3, 1, 2.9, -11.2, -0.3, 2.5, -14.1, -1.4, 2.5, -17.2, -1.9, 3.1, -20.3, -1.7, 4.2, -23.4, -0.6, 5.2, -26.2 } },
+				{ { 2.3, 3.7, -8.3, 0.8, 2.9, -11.1, -0.7, 2.5, -14, -2, 2.5, -16.9, -2.9, 3, -20, -2.9, 4, -23.1, -2.2, 5.1, -26.0 } },
+				{ { 2.2, 3.7, -8.3, 0.6, 2.9, -11, -1.1, 2.6, -13.8, -2.6, 2.5, -16.7, -3.7, 2.9, -19.7, -4.2, 3.9, -22.7, -3.8, 5, -25.7 } },
+				{ { 2.1, 3.7, -8.3, 0.4, 2.9, -11, -1.4, 2.6, -13.6, -3.1, 2.5, -16.4, -4.5, 2.8, -19.3, -5.3, 3.7, -22.3, -5.3, 4.9, -25.3 } },
+				{ { 2, 3.7, -8.3, 0.3, 3, -10.9, -1.7, 2.6, -13.5, -3.6, 2.5, -16.1, -5.2, 2.8, -18.9, -6.4, 3.5, -21.8, -6.7, 4.7, -24.8 } },
+				{ { 2, 3.7, -8.3, 0.2, 3, -10.9, -1.8, 2.6, -13.4, -3.9, 2.6, -15.9, -5.8, 2.7, -18.5, -7.3, 3.4, -21.3, -8, 4.5, -24.3 } },
+				{ { 2, 3.7, -8.3, 0.2, 3, -10.8, -2, 2.7, -13.3, -4.2, 2.6, -15.7, -6.3, 2.7, -18.1, -8, 3.3, -20.8, -9.2, 4.4, -23.6 } },
+				{ { 2, 3.7, -8.3, 0.1, 3, -10.8, -2, 2.7, -13.2, -4.4, 2.7, -15.5, -6.6, 2.8, -17.8, -8.7, 3.2, -20.3, -10.1, 4.2, -23.0 } },
+			},
+		} },
+		Slam3 = { hit = { 84, 94 }, free = 100, frames = 180, near = {
+			[-0.42] = {
+				{ { -4.8, 3.9, -6.7, -3.5, 2.7, -9.4, -2, 2.2, -12.2, -0.5, 2.8, -14.9, 1, 4, -17.6, 2.5, 5.1, -20.2, 4, 5.7, -23.0 } },
+				{ { -4.7, 4, -6.7, -3.5, 2.7, -9.3, -2, 1.9, -12.1, -0.4, 2.2, -14.9, 1.1, 3.2, -17.6, 2.6, 4.2, -20.3, 4.2, 4.8, -23.1 } },
+				{ { -4.7, 4, -6.7, -3.5, 2.6, -9.3, -2, 1.8, -12.1, -0.4, 1.7, -14.9, 1.2, 2.4, -17.7, 2.7, 3.3, -20.4, 4.2, 4, -23.2 } },
+				{ { -4.8, 3.6, -6.7, -3.6, 2.3, -9.4, -2.1, 1.3, -12.1, -0.5, 1, -14.9, 1, 1.4, -17.7, 2.6, 2.3, -20.4, 4.1, 3, -23.2 } },
+				{ { -4.9, 3.3, -6.7, -3.7, 2, -9.4, -2.2, 1, -12.1, -0.6, 0.5, -14.9, 1, 0.8, -17.7, 2.5, 1.6, -20.5, 4, 2.3, -23.2 } },
+				{ { -4.9, 3.4, -6.7, -3.6, 2.1, -9.4, -2.1, 1.1, -12.1, -0.6, 0.5, -14.9, 1, 0.6, -17.7, 2.6, 1.3, -20.5, 4.1, 2, -23.3 } },
+				{ { -4.7, 3.7, -6.7, -3.5, 2.3, -9.4, -2, 1.3, -12.1, -0.5, 0.7, -14.9, 1.1, 0.6, -17.7, 2.7, 1.2, -20.5, 4.2, 1.9, -23.3 } },
+				{ { -4.7, 3.8, -6.7, -3.5, 2.4, -9.4, -2, 1.4, -12.1, -0.4, 0.7, -14.9, 1.1, 0.5, -17.7, 2.7, 1, -20.5, 4.2, 1.7, -23.3 } },
+				{ { -4.8, 3.5, -6.7, -3.6, 2.1, -9.4, -2.1, 1.1, -12.1, -0.5, 0.5, -14.9, 1, 0.4, -17.7, 2.6, 0.7, -20.5, 4.1, 1.4, -23.3 } },
+				{ { -4.9, 3.2, -6.7, -3.7, 1.8, -9.4, -2.2, 0.8, -12.1, -0.7, 0.3, -14.9, 0.9, 0.3, -17.7, 2.5, 0.6, -20.5, 4, 1.3, -23.3 } },
+				{ { -4.9, 3.2, -6.7, -3.7, 1.8, -9.4, -2.2, 0.8, -12.1, -0.7, 0.3, -14.9, 0.9, 0.3, -17.7, 2.4, 0.5, -20.5, 4, 1.1, -23.3 } },
+			},
+			[-0.25] = {
+				{ { -5.2, 3.9, -6.7, -4.3, 2.7, -9.6, -3.3, 2.2, -12.6, -2.2, 2.8, -15.6, -1.2, 4, -18.5, -0.2, 5.1, -21.3, 0.8, 5.7, -24.3 } },
+				{ { -5.1, 4, -6.7, -4.2, 2.7, -9.6, -3.2, 1.9, -12.6, -2.2, 2.2, -15.6, -1.1, 3.2, -18.5, -0.1, 4.2, -21.4, 0.9, 4.8, -24.4 } },
+				{ { -5.1, 4, -6.7, -4.2, 2.6, -9.6, -3.2, 1.8, -12.5, -2.1, 1.7, -15.6, -1.1, 2.4, -18.6, -0.1, 3.3, -21.5, 1, 4, -24.5 } },
+				{ { -5.2, 3.6, -6.8, -4.4, 2.3, -9.6, -3.4, 1.3, -12.5, -2.3, 1, -15.6, -1.2, 1.4, -18.6, -0.2, 2.3, -21.6, 0.9, 3, -24.6 } },
+				{ { -5.3, 3.4, -6.8, -4.4, 2, -9.6, -3.4, 1, -12.5, -2.4, 0.6, -15.5, -1.3, 0.8, -18.6, -0.3, 1.6, -21.6, 0.8, 2.3, -24.6 } },
+				{ { -5.2, 3.4, -6.8, -4.4, 2.1, -9.6, -3.4, 1.1, -12.5, -2.3, 0.5, -15.5, -1.3, 0.6, -18.6, -0.2, 1.3, -21.6, 0.9, 2, -24.6 } },
+				{ { -5.1, 3.7, -6.8, -4.3, 2.3, -9.6, -3.3, 1.3, -12.5, -2.2, 0.7, -15.5, -1.1, 0.6, -18.6, -0.1, 1.2, -21.6, 1, 1.9, -24.6 } },
+				{ { -5.1, 3.8, -6.8, -4.2, 2.4, -9.6, -3.2, 1.4, -12.5, -2.2, 0.7, -15.5, -1.1, 0.5, -18.6, -0, 1, -21.6, 1, 1.7, -24.6 } },
+				{ { -5.2, 3.5, -6.8, -4.3, 2.1, -9.6, -3.3, 1.1, -12.5, -2.3, 0.5, -15.5, -1.2, 0.4, -18.6, -0.2, 0.7, -21.6, 0.9, 1.4, -24.6 } },
+				{ { -5.3, 3.2, -6.8, -4.4, 1.8, -9.6, -3.5, 0.8, -12.5, -2.4, 0.3, -15.5, -1.3, 0.3, -18.6, -0.3, 0.6, -21.6, 0.8, 1.3, -24.6 } },
+				{ { -5.3, 3.2, -6.8, -4.5, 1.8, -9.6, -3.5, 0.8, -12.5, -2.4, 0.3, -15.5, -1.4, 0.3, -18.6, -0.3, 0.5, -21.6, 0.7, 1.1, -24.7 } },
+			},
+			[-0.08] = {
+				{ { -5.5, 3.9, -6.8, -5.1, 2.7, -9.7, -4.6, 2.2, -12.9, -4.1, 2.8, -16, -3.6, 4, -19, -3.1, 5.1, -22, -2.5, 5.7, -25.1 } },
+				{ { -5.5, 4, -6.8, -5.1, 2.7, -9.7, -4.6, 1.9, -12.8, -4, 2.2, -16, -3.5, 3.2, -19.1, -3, 4.2, -22.1, -2.5, 4.8, -25.2 } },
+				{ { -5.4, 4, -6.8, -5, 2.7, -9.7, -4.5, 1.8, -12.8, -4, 1.7, -16, -3.5, 2.4, -19.1, -2.9, 3.3, -22.2, -2.4, 4, -25.3 } },
+				{ { -5.6, 3.6, -6.8, -5.2, 2.3, -9.7, -4.7, 1.3, -12.8, -4.1, 1, -16, -3.6, 1.4, -19.1, -3.1, 2.3, -22.2, -2.5, 3, -25.4 } },
+				{ { -5.6, 3.4, -6.8, -5.2, 2, -9.7, -4.8, 1, -12.8, -4.2, 0.6, -16, -3.7, 0.8, -19.1, -3.1, 1.6, -22.3, -2.6, 2.3, -25.4 } },
+				{ { -5.6, 3.4, -6.8, -5.2, 2.1, -9.7, -4.7, 1.1, -12.8, -4.2, 0.5, -15.9, -3.6, 0.6, -19.1, -3.1, 1.3, -22.3, -2.6, 2, -25.4 } },
+				{ { -5.5, 3.7, -6.8, -5.1, 2.3, -9.7, -4.6, 1.3, -12.8, -4, 0.7, -15.9, -3.5, 0.6, -19.1, -3, 1.2, -22.3, -2.4, 1.9, -25.4 } },
+				{ { -5.4, 3.8, -6.8, -5, 2.4, -9.7, -4.5, 1.4, -12.8, -4, 0.7, -15.9, -3.5, 0.5, -19.1, -2.9, 1, -22.3, -2.4, 1.7, -25.4 } },
+				{ { -5.5, 3.5, -6.8, -5.1, 2.1, -9.7, -4.6, 1.1, -12.8, -4.1, 0.5, -15.9, -3.6, 0.4, -19.1, -3, 0.7, -22.3, -2.5, 1.4, -25.4 } },
+				{ { -5.6, 3.2, -6.8, -5.2, 1.8, -9.7, -4.8, 0.8, -12.8, -4.2, 0.3, -15.9, -3.7, 0.3, -19.1, -3.2, 0.6, -22.3, -2.7, 1.3, -25.4 } },
+				{ { -5.6, 3.2, -6.8, -5.3, 1.8, -9.8, -4.8, 0.8, -12.8, -4.3, 0.3, -15.9, -3.7, 0.3, -19.1, -3.2, 0.5, -22.3, -2.7, 1.1, -25.4 } },
+			},
+		} },
+		Sweep3 = { hit = { 86, 104 }, free = 112, frames = 198, near = {
+			[-0.42] = {
+				{ { -4.7, 4.9, -7.2, -3.8, 4.3, -10.3, -3.2, 4.7, -13.4, -3.5, 5.5, -16.5, -4.9, 6.2, -19.4, -7.3, 6.4, -21.5, -10.5, 6.5, -22.2 } },
+				{ { -4.5, 4.8, -7.2, -3.5, 4.1, -10.2, -2.8, 4.4, -13.4, -2.8, 5.3, -16.5, -3.9, 6, -19.4, -6.2, 6.3, -21.7, -9.2, 6.3, -22.8 } },
+				{ { -4.4, 4.7, -7.2, -3.2, 4, -10.2, -2.3, 4.1, -13.3, -2.2, 5, -16.4, -3, 5.8, -19.4, -5, 6.2, -21.9, -7.9, 6.3, -23.4 } },
+				{ { -4.3, 4.7, -7.2, -3, 3.9, -10.1, -1.9, 3.9, -13.2, -1.5, 4.7, -16.3, -2.1, 5.6, -19.4, -3.8, 6.1, -22, -6.5, 6.2, -23.8 } },
+				{ { -4.1, 4.6, -7.2, -2.7, 3.8, -10.1, -1.5, 3.7, -13.1, -0.9, 4.4, -16.2, -1.2, 5.4, -19.2, -2.6, 6, -22.1, -5.1, 6.2, -24.1 } },
+				{ { -4, 4.6, -7.2, -2.5, 3.7, -10, -1.1, 3.5, -12.9, -0.3, 4.1, -16, -0.3, 5.1, -19.1, -1.4, 5.9, -22, -3.6, 6.1, -24.4 } },
+				{ { -3.8, 4.5, -7.2, -2.2, 3.7, -9.9, -0.7, 3.4, -12.8, 0.3, 3.9, -15.8, 0.6, 4.9, -18.9, -0.1, 5.8, -21.9, -2, 6.1, -24.5 } },
+				{ { -3.7, 4.5, -7.2, -2, 3.7, -9.8, -0.3, 3.3, -12.6, 0.9, 3.7, -15.6, 1.5, 4.7, -18.6, 1.1, 5.7, -21.7, -0.5, 6.1, -24.5 } },
+				{ { -3.5, 4.5, -7.2, -1.7, 3.7, -9.7, 0.1, 3.3, -12.4, 1.6, 3.5, -15.3, 2.3, 4.5, -18.3, 2.2, 5.5, -21.4, 1.1, 6.1, -24.3 } },
+				{ { -3.4, 4.5, -7.1, -1.4, 3.7, -9.6, 0.5, 3.3, -12.2, 2.2, 3.4, -15, 3.2, 4.2, -17.9, 3.4, 5.3, -21, 2.6, 6.1, -24.0 } },
+				{ { -3.2, 4.4, -7.1, -1.2, 3.7, -9.5, 0.9, 3.3, -11.9, 2.7, 3.3, -14.6, 4, 4.1, -17.5, 4.5, 5.2, -20.5, 4.1, 6.1, -23.6 } },
+				{ { -3.1, 4.4, -7.1, -1, 3.7, -9.4, 1.3, 3.3, -11.7, 3.3, 3.3, -14.2, 4.9, 3.9, -17, 5.7, 5, -19.9, 5.6, 6, -23.0 } },
+				{ { -3, 4.4, -7, -0.8, 3.7, -9.2, 1.6, 3.3, -11.4, 3.8, 3.2, -13.8, 5.6, 3.7, -16.4, 6.7, 4.8, -19.3, 7, 5.9, -22.3 } },
+				{ { -2.9, 4.4, -7, -0.6, 3.7, -9.1, 1.9, 3.3, -11.2, 4.3, 3.2, -13.4, 6.4, 3.6, -15.8, 7.8, 4.6, -18.6, 8.4, 5.8, -21.5 } },
+				{ { -2.8, 4.5, -7, -0.5, 3.7, -9, 2.2, 3.3, -10.9, 4.7, 3.3, -12.9, 7, 3.6, -15.2, 8.7, 4.5, -17.8, 9.7, 5.6, -20.7 } },
+				{ { -2.8, 4.5, -6.9, -0.3, 3.7, -8.9, 2.4, 3.4, -10.7, 5, 3.3, -12.6, 7.5, 3.5, -14.6, 9.6, 4.3, -17, 10.9, 5.5, -19.7 } },
+				{ { -2.8, 4.5, -6.9, -0.3, 3.7, -8.9, 2.5, 3.4, -10.6, 5.3, 3.3, -12.2, 8, 3.5, -14.1, 10.3, 4.2, -16.2, 12, 5.3, -18.8 } },
+				{ { -2.7, 4.5, -6.9, -0.2, 3.8, -8.8, 2.6, 3.4, -10.4, 5.5, 3.4, -11.9, 8.3, 3.5, -13.6, 10.8, 4.1, -15.5, 12.8, 5.1, -17.8 } },
+				{ { -2.7, 4.5, -6.9, -0.2, 3.8, -8.8, 2.6, 3.5, -10.4, 5.6, 3.4, -11.7, 8.5, 3.5, -13.1, 11.2, 4, -14.8, 13.6, 5, -16.9 } },
+			},
+			[-0.25] = {
+				{ { -5.1, 4.9, -7.3, -4.6, 4.3, -10.4, -4.6, 4.7, -13.7, -5.5, 5.5, -16.7, -7.3, 6.2, -19.3, -10.1, 6.4, -20.9, -13.3, 6.5, -21.0 } },
+				{ { -4.9, 4.8, -7.3, -4.3, 4.1, -10.4, -4.2, 4.4, -13.6, -4.8, 5.3, -16.7, -6.3, 6, -19.4, -8.9, 6.3, -21.3, -12.1, 6.3, -21.9 } },
+				{ { -4.8, 4.7, -7.3, -4.1, 4, -10.4, -3.7, 4.1, -13.6, -4.1, 5, -16.7, -5.4, 5.8, -19.6, -7.8, 6.2, -21.7, -10.9, 6.3, -22.6 } },
+				{ { -4.6, 4.7, -7.3, -3.8, 3.9, -10.4, -3.3, 3.9, -13.6, -3.4, 4.7, -16.7, -4.5, 5.6, -19.6, -6.6, 6.1, -22, -9.6, 6.2, -23.3 } },
+				{ { -4.5, 4.6, -7.4, -3.5, 3.8, -10.4, -2.9, 3.7, -13.5, -2.8, 4.4, -16.7, -3.6, 5.4, -19.7, -5.4, 6, -22.2, -8.2, 6.2, -23.8 } },
+				{ { -4.4, 4.6, -7.4, -3.3, 3.7, -10.3, -2.4, 3.5, -13.4, -2.1, 4.1, -16.6, -2.6, 5.1, -19.6, -4.2, 5.9, -22.4, -6.8, 6.1, -24.3 } },
+				{ { -4.2, 4.5, -7.3, -3, 3.7, -10.3, -2, 3.4, -13.3, -1.5, 3.9, -16.5, -1.7, 4.9, -19.6, -3, 5.8, -22.4, -5.3, 6.1, -24.7 } },
+				{ { -4, 4.5, -7.3, -2.7, 3.7, -10.2, -1.6, 3.3, -13.2, -0.9, 3.7, -16.3, -0.8, 4.7, -19.4, -1.8, 5.7, -22.4, -3.8, 6.1, -24.9 } },
+				{ { -3.9, 4.5, -7.3, -2.5, 3.7, -10.1, -1.1, 3.3, -13.1, -0.2, 3.5, -16.2, 0.1, 4.5, -19.3, -0.6, 5.5, -22.3, -2.2, 6.1, -25.0 } },
+				{ { -3.7, 4.5, -7.3, -2.2, 3.7, -10, -0.7, 3.3, -12.9, 0.4, 3.4, -15.9, 1, 4.2, -19, 0.6, 5.3, -22.1, -0.6, 6.1, -24.9 } },
+				{ { -3.6, 4.4, -7.3, -1.9, 3.7, -9.9, -0.3, 3.3, -12.7, 1.1, 3.3, -15.7, 1.9, 4.1, -18.7, 1.8, 5.2, -21.8, 0.9, 6.1, -24.7 } },
+				{ { -3.5, 4.4, -7.2, -1.7, 3.7, -9.8, 0.1, 3.3, -12.5, 1.7, 3.3, -15.3, 2.8, 3.9, -18.3, 3, 5, -21.4, 2.5, 6, -24.4 } },
+				{ { -3.4, 4.4, -7.2, -1.5, 3.7, -9.7, 0.5, 3.3, -12.3, 2.3, 3.2, -15, 3.6, 3.8, -17.9, 4.2, 4.8, -20.9, 4, 5.9, -24.0 } },
+				{ { -3.3, 4.5, -7.2, -1.3, 3.7, -9.7, 0.8, 3.3, -12.1, 2.8, 3.3, -14.7, 4.4, 3.6, -17.4, 5.4, 4.6, -20.4, 5.5, 5.8, -23.4 } },
+				{ { -3.2, 4.5, -7.2, -1.1, 3.7, -9.6, 1.1, 3.3, -11.9, 3.3, 3.3, -14.3, 5.2, 3.6, -16.9, 6.4, 4.5, -19.8, 6.9, 5.6, -22.8 } },
+				{ { -3.1, 4.5, -7.1, -1, 3.7, -9.5, 1.3, 3.4, -11.7, 3.7, 3.3, -14, 5.8, 3.5, -16.4, 7.4, 4.3, -19.1, 8.3, 5.5, -22.0 } },
+				{ { -3.1, 4.5, -7.1, -0.9, 3.7, -9.4, 1.5, 3.4, -11.6, 4, 3.3, -13.7, 6.3, 3.5, -15.9, 8.2, 4.2, -18.5, 9.5, 5.3, -21.3 } },
+				{ { -3.1, 4.5, -7.1, -0.9, 3.8, -9.4, 1.6, 3.4, -11.5, 4.2, 3.4, -13.4, 6.7, 3.5, -15.5, 8.9, 4.1, -17.8, 10.5, 5.1, -20.5 } },
+				{ { -3.1, 4.5, -7.2, -0.9, 3.8, -9.4, 1.7, 3.5, -11.4, 4.4, 3.4, -13.2, 7, 3.5, -15.1, 9.4, 4, -17.3, 11.3, 5, -19.7 } },
+			},
+			[-0.08] = {
+				{ { -5.5, 4.9, -7.3, -5.5, 4.3, -10.5, -6.1, 4.7, -13.7, -7.4, 5.5, -16.5, -9.6, 6.2, -18.8, -12.6, 6.4, -19.9, -15.8, 6.5, -19.5 } },
+				{ { -5.3, 4.8, -7.4, -5.2, 4.2, -10.5, -5.6, 4.4, -13.7, -6.7, 5.3, -16.7, -8.7, 6, -19.1, -11.6, 6.3, -20.5, -14.8, 6.3, -20.5 } },
+				{ { -5.2, 4.7, -7.4, -4.9, 4, -10.5, -5.1, 4.1, -13.8, -6, 5, -16.8, -7.8, 5.8, -19.3, -10.5, 6.2, -21, -13.7, 6.3, -21.4 } },
+				{ { -5, 4.7, -7.4, -4.7, 3.9, -10.5, -4.7, 3.9, -13.8, -5.4, 4.7, -16.9, -6.9, 5.6, -19.6, -9.4, 6.1, -21.5, -12.6, 6.2, -22.3 } },
+				{ { -4.9, 4.6, -7.4, -4.4, 3.8, -10.5, -4.3, 3.7, -13.8, -4.7, 4.4, -16.9, -6, 5.4, -19.7, -8.3, 6, -21.9, -11.3, 6.2, -23.0 } },
+				{ { -4.7, 4.6, -7.4, -4.1, 3.7, -10.5, -3.8, 3.5, -13.8, -4.1, 4.1, -16.9, -5.1, 5.2, -19.8, -7.1, 5.9, -22.2, -10, 6.2, -23.7 } },
+				{ { -4.6, 4.5, -7.5, -3.9, 3.7, -10.5, -3.4, 3.4, -13.7, -3.4, 3.9, -16.9, -4.2, 4.9, -19.9, -5.9, 5.8, -22.5, -8.5, 6.1, -24.3 } },
+				{ { -4.4, 4.5, -7.5, -3.6, 3.7, -10.5, -2.9, 3.3, -13.6, -2.8, 3.7, -16.9, -3.3, 4.7, -19.9, -4.7, 5.7, -22.6, -7.1, 6.1, -24.8 } },
+				{ { -4.3, 4.5, -7.4, -3.3, 3.7, -10.4, -2.5, 3.3, -13.6, -2.1, 3.5, -16.8, -2.3, 4.5, -19.9, -3.5, 5.5, -22.7, -5.6, 6.1, -25.1 } },
+				{ { -4.1, 4.5, -7.4, -3, 3.7, -10.4, -2, 3.3, -13.4, -1.4, 3.4, -16.6, -1.4, 4.3, -19.8, -2.2, 5.3, -22.7, -4, 6.1, -25.3 } },
+				{ { -4, 4.4, -7.4, -2.7, 3.7, -10.3, -1.6, 3.3, -13.3, -0.7, 3.3, -16.5, -0.5, 4.1, -19.6, -1, 5.2, -22.6, -2.4, 6.1, -25.4 } },
+				{ { -3.8, 4.4, -7.4, -2.5, 3.7, -10.2, -1.1, 3.3, -13.2, -0.1, 3.3, -16.2, 0.5, 3.9, -19.4, 0.2, 5, -22.4, -0.8, 6, -25.3 } },
+				{ { -3.7, 4.4, -7.4, -2.3, 3.7, -10.2, -0.7, 3.3, -13, 0.6, 3.3, -16, 1.4, 3.8, -19.1, 1.5, 4.8, -22.1, 0.7, 5.9, -25.1 } },
+				{ { -3.6, 4.5, -7.4, -2.1, 3.7, -10.1, -0.4, 3.3, -12.9, 1.1, 3.3, -15.7, 2.3, 3.6, -18.7, 2.7, 4.6, -21.8, 2.3, 5.8, -24.8 } },
+				{ { -3.5, 4.5, -7.3, -1.9, 3.7, -10, -0.1, 3.3, -12.7, 1.7, 3.3, -15.4, 3.1, 3.6, -18.4, 3.8, 4.5, -21.4, 3.8, 5.6, -24.4 } },
+				{ { -3.5, 4.5, -7.3, -1.8, 3.7, -10, 0.2, 3.4, -12.6, 2.1, 3.3, -15.2, 3.8, 3.5, -18, 4.9, 4.3, -20.9, 5.3, 5.5, -23.9 } },
+				{ { -3.5, 4.5, -7.3, -1.7, 3.7, -9.9, 0.4, 3.4, -12.4, 2.5, 3.3, -14.9, 4.4, 3.5, -17.6, 5.8, 4.2, -20.4, 6.6, 5.3, -23.3 } },
+				{ { -3.4, 4.5, -7.3, -1.6, 3.8, -9.9, 0.5, 3.4, -12.4, 2.7, 3.4, -14.7, 4.8, 3.5, -17.2, 6.6, 4.1, -19.9, 7.7, 5.1, -22.7 } },
+				{ { -3.4, 4.5, -7.3, -1.6, 3.8, -9.9, 0.6, 3.5, -12.3, 2.9, 3.4, -14.6, 5.2, 3.5, -16.9, 7.2, 4, -19.4, 8.7, 5, -22.1 } },
+			},
+		} },
+		Slam4 = { hit = { 84, 94 }, free = 100, frames = 180, near = {
+			[-0.42] = {
+				{ { 3.8, 2.3, -6.1, 2.5, 1, -8.8, 1, 0.6, -11.6, -0.6, 1.2, -14.4, -2, 2.4, -17, -3.5, 3.5, -19.7, -5.1, 4.1, -22.5 } },
+				{ { 3.8, 2.4, -6.1, 2.6, 1, -8.8, 1.1, 0.4, -11.6, -0.5, 0.7, -14.4, -2, 1.7, -17.1, -3.5, 2.7, -19.8, -5.1, 3.4, -22.6 } },
+				{ { 3.9, 2.4, -6.1, 2.6, 1, -8.8, 1.1, 0.3, -11.5, -0.5, 0.5, -14.4, -2, 1.2, -17.1, -3.5, 2.1, -19.8, -5.1, 2.8, -22.6 } },
+				{ { 3.7, 2, -6.1, 2.5, 0.6, -8.8, 1, 0.3, -11.5, -0.6, 0.3, -14.3, -2.1, 0.8, -17.1, -3.7, 1.7, -19.9, -5.2, 2.4, -22.6 } },
+				{ { 3.7, 1.7, -6.1, 2.4, 0.4, -8.8, 0.9, 0.3, -11.5, -0.6, 0.3, -14.3, -2.2, 0.6, -17.1, -3.7, 1.4, -19.9, -5.3, 2.1, -22.7 } },
+				{ { 3.7, 1.8, -6.1, 2.5, 0.5, -8.8, 1, 0.3, -11.5, -0.6, 0.3, -14.3, -2.1, 0.5, -17.1, -3.7, 1.1, -19.9, -5.2, 1.9, -22.7 } },
+				{ { 3.9, 2.1, -6.1, 2.6, 0.7, -8.8, 1.1, 0.3, -11.5, -0.4, 0.3, -14.3, -2, 0.4, -17.1, -3.5, 1, -19.9, -5.1, 1.7, -22.7 } },
+				{ { 3.9, 2.1, -6.1, 2.7, 0.8, -8.8, 1.2, 0.3, -11.5, -0.3, 0.3, -14.3, -1.9, 0.4, -17.1, -3.5, 0.8, -19.9, -5, 1.6, -22.7 } },
+				{ { 3.8, 1.9, -6.1, 2.6, 0.5, -8.8, 1.1, 0.3, -11.5, -0.4, 0.3, -14.3, -2, 0.3, -17.1, -3.6, 0.7, -19.9, -5.1, 1.4, -22.7 } },
+				{ { 3.7, 1.6, -6.1, 2.5, 0.3, -8.8, 1, 0.3, -11.5, -0.5, 0.3, -14.3, -2.1, 0.3, -17.1, -3.6, 0.6, -19.9, -5.2, 1.3, -22.7 } },
+				{ { 3.7, 1.5, -6.1, 2.5, 0.3, -8.8, 1, 0.3, -11.5, -0.5, 0.3, -14.3, -2.1, 0.3, -17.1, -3.6, 0.5, -19.9, -5.2, 1.1, -22.7 } },
+			},
+			[-0.25] = {
+				{ { 4.1, 2.3, -6.2, 3.3, 1, -9, 2.3, 0.6, -12.1, 1.2, 1.2, -15.1, 0.2, 2.4, -17.9, -0.8, 3.5, -20.8, -1.9, 4.1, -23.8 } },
+				{ { 4.2, 2.4, -6.2, 3.4, 1, -9, 2.3, 0.4, -12, 1.3, 0.7, -15.1, 0.2, 1.7, -18, -0.8, 2.7, -20.9, -1.8, 3.4, -23.9 } },
+				{ { 4.2, 2.4, -6.2, 3.4, 1, -9, 2.4, 0.3, -12, 1.3, 0.5, -15, 0.3, 1.2, -18, -0.8, 2.1, -20.9, -1.8, 2.8, -23.9 } },
+				{ { 4.1, 2, -6.2, 3.3, 0.6, -9, 2.3, 0.3, -12, 1.2, 0.3, -15, 0.1, 0.8, -18, -0.9, 1.7, -21, -2, 2.4, -24.0 } },
+				{ { 4, 1.7, -6.2, 3.2, 0.4, -9, 2.2, 0.3, -11.9, 1.1, 0.3, -15, 0, 0.6, -18, -1, 1.4, -21, -2, 2.1, -24.0 } },
+				{ { 4.1, 1.8, -6.2, 3.3, 0.5, -9, 2.3, 0.3, -11.9, 1.2, 0.3, -15, 0.1, 0.5, -18, -0.9, 1.1, -21, -2, 1.9, -24.0 } },
+				{ { 4.2, 2.1, -6.2, 3.4, 0.7, -9, 2.4, 0.3, -11.9, 1.3, 0.3, -14.9, 0.3, 0.4, -18, -0.8, 1, -21, -1.8, 1.7, -24.0 } },
+				{ { 4.3, 2.1, -6.2, 3.5, 0.8, -9, 2.5, 0.3, -11.9, 1.4, 0.3, -14.9, 0.3, 0.4, -18, -0.7, 0.8, -21, -1.8, 1.6, -24.0 } },
+				{ { 4.2, 1.9, -6.2, 3.4, 0.5, -9, 2.4, 0.3, -11.9, 1.3, 0.3, -14.9, 0.3, 0.3, -18, -0.8, 0.7, -21, -1.9, 1.4, -24.0 } },
+				{ { 4.1, 1.6, -6.2, 3.3, 0.3, -9, 2.3, 0.3, -11.9, 1.2, 0.3, -14.9, 0.2, 0.3, -18, -0.9, 0.6, -21, -1.9, 1.3, -24.0 } },
+				{ { 4.1, 1.5, -6.2, 3.3, 0.3, -9, 2.3, 0.3, -11.9, 1.2, 0.3, -14.9, 0.2, 0.3, -18, -0.9, 0.5, -21, -1.9, 1.1, -24.1 } },
+			},
+			[-0.08] = {
+				{ { 4.5, 2.3, -6.2, 4.1, 1, -9.2, 3.6, 0.6, -12.3, 3.1, 1.2, -15.5, 2.6, 2.4, -18.4, 2.1, 3.5, -21.5, 1.5, 4.1, -24.6 } },
+				{ { 4.6, 2.4, -6.2, 4.2, 1, -9.2, 3.7, 0.4, -12.3, 3.1, 0.7, -15.5, 2.6, 1.7, -18.5, 2.1, 2.7, -21.6, 1.6, 3.4, -24.7 } },
+				{ { 4.6, 2.4, -6.2, 4.2, 1, -9.2, 3.7, 0.3, -12.2, 3.2, 0.5, -15.4, 2.6, 1.2, -18.6, 2.1, 2.1, -21.6, 1.6, 2.8, -24.8 } },
+				{ { 4.5, 2, -6.2, 4.1, 0.6, -9.2, 3.6, 0.3, -12.2, 3, 0.3, -15.4, 2.5, 0.8, -18.6, 2, 1.7, -21.7, 1.4, 2.4, -24.8 } },
+				{ { 4.4, 1.7, -6.2, 4, 0.4, -9.2, 3.5, 0.3, -12.2, 3, 0.3, -15.4, 2.4, 0.6, -18.6, 1.9, 1.4, -21.7, 1.4, 2.1, -24.8 } },
+				{ { 4.5, 1.8, -6.2, 4.1, 0.5, -9.2, 3.6, 0.3, -12.2, 3, 0.3, -15.4, 2.5, 0.5, -18.6, 2, 1.1, -21.7, 1.4, 1.9, -24.8 } },
+				{ { 4.6, 2.1, -6.2, 4.2, 0.7, -9.2, 3.7, 0.3, -12.2, 3.2, 0.3, -15.3, 2.6, 0.4, -18.5, 2.1, 1, -21.7, 1.6, 1.7, -24.8 } },
+				{ { 4.6, 2.1, -6.2, 4.3, 0.8, -9.2, 3.8, 0.3, -12.2, 3.2, 0.3, -15.3, 2.7, 0.4, -18.5, 2.2, 0.8, -21.7, 1.6, 1.6, -24.8 } },
+				{ { 4.6, 1.9, -6.2, 4.2, 0.5, -9.2, 3.7, 0.3, -12.2, 3.2, 0.3, -15.3, 2.6, 0.3, -18.5, 2.1, 0.7, -21.7, 1.6, 1.4, -24.8 } },
+				{ { 4.4, 1.6, -6.2, 4.1, 0.3, -9.2, 3.6, 0.3, -12.2, 3.1, 0.3, -15.3, 2.5, 0.3, -18.5, 2, 0.6, -21.7, 1.5, 1.3, -24.8 } },
+				{ { 4.5, 1.5, -6.2, 4.1, 0.3, -9.2, 3.6, 0.3, -12.2, 3.1, 0.3, -15.3, 2.6, 0.3, -18.5, 2, 0.5, -21.7, 1.5, 1.1, -24.8 } },
+			},
+		} },
+		Sweep4 = { hit = { 86, 104 }, free = 112, frames = 198, near = {
+			[-0.42] = {
+				{ { 3.7, 3.3, -6.6, 2.8, 2.7, -9.7, 2.2, 3.1, -12.9, 2.5, 3.9, -16, 3.9, 4.6, -18.9, 6.3, 4.8, -20.9, 9.5, 4.8, -21.6 } },
+				{ { 3.5, 3.2, -6.7, 2.5, 2.5, -9.6, 1.8, 2.8, -12.8, 1.8, 3.6, -15.9, 2.9, 4.4, -18.9, 5.2, 4.7, -21.2, 8.2, 4.7, -22.2 } },
+				{ { 3.4, 3.1, -6.7, 2.2, 2.4, -9.6, 1.3, 2.5, -12.7, 1.2, 3.3, -15.8, 2, 4.2, -18.8, 4, 4.6, -21.3, 6.9, 4.6, -22.8 } },
+				{ { 3.3, 3, -6.6, 2, 2.3, -9.5, 0.9, 2.3, -12.6, 0.5, 3, -15.7, 1.1, 4, -18.8, 2.8, 4.5, -21.4, 5.5, 4.6, -23.2 } },
+				{ { 3.1, 3, -6.6, 1.7, 2.2, -9.5, 0.5, 2.1, -12.5, -0.1, 2.8, -15.6, 0.2, 3.7, -18.6, 1.6, 4.4, -21.5, 4.1, 4.5, -23.5 } },
+				{ { 3, 2.9, -6.6, 1.5, 2.1, -9.4, 0.1, 1.9, -12.3, -0.7, 2.5, -15.4, -0.7, 3.5, -18.5, 0.4, 4.3, -21.4, 2.6, 4.5, -23.8 } },
+				{ { 2.8, 2.9, -6.6, 1.2, 2.1, -9.3, -0.3, 1.8, -12.1, -1.3, 2.3, -15.2, -1.6, 3.3, -18.3, -0.8, 4.2, -21.3, 1.1, 4.5, -23.9 } },
+				{ { 2.7, 2.8, -6.6, 1, 2, -9.2, -0.7, 1.7, -12, -1.9, 2.1, -14.9, -2.5, 3, -18, -2, 4, -21, -0.5, 4.5, -23.8 } },
+				{ { 2.6, 2.8, -6.5, 0.7, 2, -9.1, -1.1, 1.6, -11.8, -2.5, 1.9, -14.7, -3.3, 2.8, -17.7, -3.2, 3.9, -20.7, -2, 4.5, -23.7 } },
+				{ { 2.4, 2.8, -6.5, 0.5, 2, -9, -1.5, 1.6, -11.5, -3.1, 1.8, -14.3, -4.2, 2.6, -17.3, -4.4, 3.7, -20.3, -3.6, 4.5, -23.4 } },
+				{ { 2.3, 2.8, -6.5, 0.2, 2, -8.8, -1.9, 1.6, -11.3, -3.7, 1.7, -14, -5, 2.4, -16.8, -5.5, 3.5, -19.8, -5.1, 4.4, -22.9 } },
+				{ { 2.2, 2.8, -6.4, 0, 2, -8.7, -2.2, 1.6, -11, -4.3, 1.6, -13.6, -5.8, 2.2, -16.3, -6.6, 3.3, -19.3, -6.6, 4.4, -22.4 } },
+				{ { 2.1, 2.8, -6.4, -0.2, 2, -8.6, -2.6, 1.6, -10.8, -4.8, 1.6, -13.1, -6.6, 2.1, -15.8, -7.7, 3.2, -18.6, -8, 4.3, -21.7 } },
+				{ { 2, 2.8, -6.3, -0.4, 2, -8.5, -2.9, 1.7, -10.5, -5.2, 1.6, -12.7, -7.3, 2, -15.2, -8.7, 3, -17.9, -9.4, 4.1, -20.9 } },
+				{ { 1.9, 2.8, -6.3, -0.5, 2.1, -8.4, -3.1, 1.7, -10.3, -5.6, 1.6, -12.3, -7.9, 1.9, -14.6, -9.7, 2.8, -17.1, -10.7, 4, -20.0 } },
+				{ { 1.8, 2.8, -6.3, -0.6, 2.1, -8.3, -3.3, 1.7, -10.1, -6, 1.7, -11.9, -8.5, 1.9, -14, -10.5, 2.7, -16.4, -11.9, 3.8, -19.1 } },
+				{ { 1.8, 2.8, -6.3, -0.7, 2.1, -8.2, -3.4, 1.8, -9.9, -6.2, 1.7, -11.6, -8.9, 1.9, -13.4, -11.2, 2.5, -15.6, -12.9, 3.7, -18.1 } },
+				{ { 1.8, 2.8, -6.3, -0.7, 2.1, -8.2, -3.5, 1.8, -9.8, -6.4, 1.7, -11.3, -9.2, 1.9, -12.9, -11.8, 2.4, -14.8, -13.8, 3.5, -17.1 } },
+				{ { 1.8, 2.8, -6.3, -0.7, 2.1, -8.2, -3.6, 1.8, -9.7, -6.5, 1.8, -11.1, -9.4, 1.9, -12.5, -12.2, 2.3, -14.2, -14.5, 3.3, -16.2 } },
+			},
+			[-0.25] = {
+				{ { 4.1, 3.3, -6.7, 3.6, 2.7, -9.9, 3.6, 3.1, -13.1, 4.4, 3.9, -16.1, 6.3, 4.6, -18.7, 9, 4.8, -20.3, 12.3, 4.8, -20.5 } },
+				{ { 3.9, 3.2, -6.7, 3.3, 2.5, -9.9, 3.2, 2.8, -13.1, 3.8, 3.6, -16.2, 5.3, 4.4, -18.9, 7.9, 4.7, -20.8, 11.1, 4.7, -21.3 } },
+				{ { 3.8, 3.1, -6.7, 3.1, 2.4, -9.8, 2.7, 2.5, -13, 3.1, 3.3, -16.2, 4.4, 4.2, -19, 6.8, 4.6, -21.1, 9.9, 4.6, -22.0 } },
+				{ { 3.7, 3, -6.8, 2.8, 2.3, -9.8, 2.3, 2.3, -13, 2.4, 3, -16.1, 3.5, 4, -19, 5.6, 4.5, -21.4, 8.6, 4.6, -22.7 } },
+				{ { 3.5, 3, -6.8, 2.6, 2.2, -9.8, 1.9, 2.1, -12.9, 1.8, 2.8, -16.1, 2.6, 3.7, -19.1, 4.4, 4.4, -21.6, 7.2, 4.5, -23.2 } },
+				{ { 3.4, 2.9, -6.7, 2.3, 2.1, -9.7, 1.4, 1.9, -12.8, 1.1, 2.5, -16, 1.7, 3.5, -19, 3.2, 4.3, -21.7, 5.8, 4.5, -23.7 } },
+				{ { 3.2, 2.9, -6.7, 2, 2.1, -9.6, 1, 1.8, -12.7, 0.5, 2.3, -15.9, 0.8, 3.3, -18.9, 2, 4.2, -21.8, 4.3, 4.5, -24.0 } },
+				{ { 3.1, 2.8, -6.7, 1.8, 2, -9.6, 0.6, 1.7, -12.6, -0.1, 2.1, -15.7, -0.1, 3, -18.8, 0.8, 4, -21.8, 2.8, 4.5, -24.3 } },
+				{ { 2.9, 2.8, -6.7, 1.5, 2, -9.5, 0.2, 1.6, -12.4, -0.8, 1.9, -15.5, -1, 2.8, -18.6, -0.4, 3.9, -21.6, 1.2, 4.5, -24.3 } },
+				{ { 2.8, 2.8, -6.7, 1.2, 2, -9.4, -0.3, 1.6, -12.3, -1.4, 1.8, -15.3, -1.9, 2.6, -18.4, -1.6, 3.7, -21.4, -0.3, 4.5, -24.3 } },
+				{ { 2.6, 2.8, -6.6, 1, 2, -9.3, -0.7, 1.6, -12.1, -2, 1.7, -15, -2.8, 2.4, -18.1, -2.8, 3.5, -21.1, -1.9, 4.4, -24.1 } },
+				{ { 2.5, 2.8, -6.6, 0.7, 2, -9.2, -1.1, 1.6, -11.9, -2.7, 1.6, -14.7, -3.7, 2.2, -17.7, -4, 3.3, -20.7, -3.4, 4.4, -23.8 } },
+				{ { 2.4, 2.8, -6.6, 0.5, 2, -9.1, -1.4, 1.7, -11.6, -3.2, 1.6, -14.4, -4.6, 2.1, -17.3, -5.2, 3.2, -20.3, -4.9, 4.3, -23.3 } },
+				{ { 2.3, 2.8, -6.5, 0.3, 2, -9, -1.8, 1.7, -11.4, -3.8, 1.6, -14, -5.4, 2, -16.8, -6.3, 3, -19.7, -6.4, 4.1, -22.8 } },
+				{ { 2.2, 2.8, -6.5, 0.2, 2.1, -8.9, -2.1, 1.7, -11.2, -4.2, 1.6, -13.6, -6.1, 1.9, -16.3, -7.4, 2.8, -19.1, -7.9, 4, -22.1 } },
+				{ { 2.2, 2.8, -6.5, 0.1, 2.1, -8.8, -2.3, 1.7, -11.1, -4.6, 1.7, -13.3, -6.7, 1.9, -15.8, -8.3, 2.7, -18.5, -9.2, 3.8, -21.4 } },
+				{ { 2.2, 2.8, -6.5, -0, 2.1, -8.8, -2.4, 1.8, -10.9, -4.9, 1.7, -13, -7.2, 1.9, -15.3, -9.1, 2.5, -17.8, -10.4, 3.7, -20.6 } },
+				{ { 2.2, 2.8, -6.5, -0.1, 2.1, -8.8, -2.6, 1.8, -10.8, -5.1, 1.7, -12.8, -7.6, 1.9, -14.8, -9.8, 2.4, -17.2, -11.4, 3.5, -19.8 } },
+				{ { 2.2, 2.8, -6.5, -0.1, 2.1, -8.8, -2.6, 1.8, -10.7, -5.3, 1.8, -12.6, -7.9, 1.9, -14.5, -10.3, 2.3, -16.6, -12.3, 3.3, -19.0 } },
+			},
+			[-0.08] = {
+				{ { 4.5, 3.3, -6.8, 4.5, 2.7, -9.9, 5.1, 3.1, -13.1, 6.4, 3.9, -16, 8.6, 4.6, -18.2, 11.6, 4.8, -19.3, 14.8, 4.8, -18.9 } },
+				{ { 4.3, 3.2, -6.8, 4.2, 2.5, -10, 4.6, 2.8, -13.2, 5.7, 3.6, -16.1, 7.7, 4.4, -18.5, 10.6, 4.7, -19.9, 13.8, 4.7, -19.9 } },
+				{ { 4.2, 3.1, -6.8, 3.9, 2.4, -10, 4.1, 2.5, -13.2, 5, 3.3, -16.2, 6.8, 4.2, -18.8, 9.5, 4.6, -20.5, 12.7, 4.6, -20.8 } },
+				{ { 4, 3, -6.8, 3.7, 2.3, -10, 3.7, 2.3, -13.2, 4.4, 3, -16.3, 5.9, 4, -19, 8.4, 4.5, -20.9, 11.6, 4.6, -21.7 } },
+				{ { 3.9, 3, -6.8, 3.4, 2.2, -9.9, 3.3, 2.1, -13.2, 3.7, 2.8, -16.3, 5, 3.7, -19.1, 7.3, 4.4, -21.3, 10.3, 4.5, -22.4 } },
+				{ { 3.8, 2.9, -6.8, 3.2, 2.1, -9.9, 2.8, 1.9, -13.1, 3.1, 2.5, -16.3, 4.1, 3.5, -19.2, 6.1, 4.3, -21.6, 9, 4.5, -23.1 } },
+				{ { 3.6, 2.9, -6.8, 2.9, 2.1, -9.9, 2.4, 1.8, -13.1, 2.4, 2.3, -16.3, 3.2, 3.3, -19.3, 4.9, 4.2, -21.9, 7.6, 4.5, -23.7 } },
+				{ { 3.5, 2.8, -6.8, 2.6, 2, -9.9, 2, 1.7, -13, 1.8, 2.1, -16.2, 2.3, 3, -19.3, 3.7, 4, -22, 6.1, 4.5, -24.2 } },
+				{ { 3.3, 2.8, -6.8, 2.3, 2, -9.8, 1.5, 1.6, -12.9, 1.1, 1.9, -16.1, 1.4, 2.8, -19.2, 2.5, 3.9, -22.1, 4.6, 4.5, -24.5 } },
+				{ { 3.2, 2.8, -6.8, 2, 2, -9.7, 1.1, 1.6, -12.8, 0.4, 1.8, -16, 0.5, 2.6, -19.1, 1.3, 3.7, -22.1, 3, 4.5, -24.7 } },
+				{ { 3, 2.8, -6.8, 1.8, 2, -9.7, 0.6, 1.6, -12.7, -0.2, 1.7, -15.8, -0.5, 2.4, -19, 0, 3.5, -22, 1.5, 4.4, -24.7 } },
+				{ { 2.9, 2.8, -6.7, 1.5, 2, -9.6, 0.2, 1.6, -12.5, -0.9, 1.6, -15.6, -1.4, 2.2, -18.7, -1.2, 3.3, -21.8, -0.1, 4.4, -24.7 } },
+				{ { 2.8, 2.8, -6.7, 1.3, 2, -9.5, -0.2, 1.7, -12.4, -1.5, 1.6, -15.3, -2.3, 2.1, -18.4, -2.4, 3.2, -21.5, -1.7, 4.3, -24.5 } },
+				{ { 2.7, 2.8, -6.7, 1.1, 2.1, -9.4, -0.6, 1.7, -12.2, -2.1, 1.6, -15.1, -3.2, 2, -18.1, -3.6, 3, -21.1, -3.3, 4.1, -24.2 } },
+				{ { 2.6, 2.8, -6.7, 0.9, 2.1, -9.4, -0.9, 1.7, -12, -2.6, 1.6, -14.8, -4, 1.9, -17.7, -4.8, 2.8, -20.7, -4.8, 4, -23.7 } },
+				{ { 2.5, 2.8, -6.7, 0.8, 2.1, -9.3, -1.1, 1.7, -11.9, -3.1, 1.7, -14.5, -4.7, 1.9, -17.3, -5.8, 2.7, -20.2, -6.2, 3.8, -23.2 } },
+				{ { 2.5, 2.8, -6.7, 0.7, 2.1, -9.3, -1.3, 1.8, -11.8, -3.4, 1.7, -14.3, -5.3, 1.9, -16.9, -6.8, 2.5, -19.7, -7.5, 3.7, -22.7 } },
+				{ { 2.5, 2.8, -6.7, 0.7, 2.1, -9.3, -1.5, 1.8, -11.7, -3.7, 1.7, -14.1, -5.8, 1.9, -16.5, -7.5, 2.4, -19.2, -8.7, 3.5, -22.1 } },
+				{ { 2.5, 2.8, -6.7, 0.7, 2.1, -9.2, -1.5, 1.8, -11.6, -3.8, 1.8, -13.9, -6.1, 1.9, -16.2, -8.1, 2.3, -18.7, -9.6, 3.3, -21.4 } },
+			},
+		} },
+	},
+}
+local Births: { { after: number, at: Vector3 } } = {
+	{ after = 2.10, at = Vector3.new(-3.4, 0, -4.5) },
+	{ after = 2.87, at = Vector3.new(5.8, 0, -5.6) },
+	{ after = 3.80, at = Vector3.new(10.3, 0, -7.2) },
+	{ after = 4.67, at = Vector3.new(7.9, 0, -7.4) },
+}
+return { Kinds = Kinds, Births = Births }
 ]==========])
 
 put(SERVICES.SSS, "ModuleScript", "CreatureStrikes", [==========[
 --!strict
 -- Purpose: the attacks of every creature of CreatureData as CombatServer fights them: numbers, frames, and what the striking parts touch.
 -- Dependencies: CreatureData, CreatureReach (where the parts are), Kinematics, ClingerMotion (its leap).
--- Public: CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale, char) -> frame? } | nil.
+-- Public: CreatureStrikes.reaches; CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale, char) -> frame? } | nil.
 --
--- char's attribute Near: studs to whom it strikes; the parts of some reach out to there.
+-- char's attribute Near: where between the rows of CreatureReach it strikes: studs to whom it strikes, as the parts of some reach out to there, or how far a feeler of the Cradle turns.
+-- reaches(kind, id, near, at) -> boolean: whether that attack passes through somebody who stands at `at`, studs from the middle of the root part.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local KIN = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
-local REACH = require(script.Parent:WaitForChild("CreatureReach")) :: any
+local REACH = require(script.Parent:WaitForChild("CreatureReach")).Kinds :: any
 
 local FPS = 60
-local THICK = { Clinger = 0.35, Keeper = 0.35, Stooper = 0.5, ElderMind = 0.7 } -- studs, half of what strikes
+local THICK = { Clinger = 0.35, Keeper = 0.35, Stooper = 0.5, ElderMind = 0.7, Cradle = 0.6 } -- studs, half of what strikes
+local PERSON = { Half = 1.5, Radius = 0.8 } -- somebody who stands there, a little slimmer than CombatServer counts them
 local AGAIN = { Volley = 13 } -- frames after which the next lance of a volley can wound the same person
 
 type Frames = { hit: { number }, free: number, frames: number } -- it strikes from..to, may begin another, ends
@@ -10326,7 +11086,7 @@ local WAYS: { [string]: Way } = {
 
 -- The large ones: from the table, seen from the middle of the root part.
 local function baked(kind: string): Way
-	local def, table_ = DATA.Kinds[kind], REACH[kind]
+	local def, table_ = DATA.Kinds[kind], REACH[kind] or {} -- some never strike
 	local down = Vector3.new(0, def.float + def.root.Y / 2, 0)
 	local rows: { [string]: { { near: number, at: { { Line } } } } } = {}
 	for id, attack in table_ do
@@ -10343,16 +11103,25 @@ local function baked(kind: string): Way
 			end
 			table.insert(rows[id], { near = near, at = at })
 		end
+		table.sort(rows[id], function(a, b) return a.near < b.near end)
 	end
 	return {
 		frames = table_,
 		lines = function(id: string, frame: number, near: number): { Line }?
-			local best, least = nil, math.huge
-			for _, row in rows[id] do
-				local off = math.abs(row.near - near)
-				if off < least then best, least = row, off end
+			local list, i = rows[id], frame - table_[id].hit[1] + 1
+			local over = 1
+			while over < #list and list[over].near < near do over += 1 end
+			local high, low = list[over], list[math.max(over - 1, 1)]
+			local a, b = low.at[i], high.at[i]
+			if not (a and b) or high == low then return b end
+			local share = math.clamp((near - low.near) / (high.near - low.near), 0, 1)
+			if share == 0 then return a elseif share == 1 then return b end
+			local lines: { Line } = table.create(#b)
+			for n, line in b do -- between two rows its parts are between them too
+				lines[n] = table.create(#line)
+				for k, point in line do lines[n][k] = a[n][k]:Lerp(point, share) end
 			end
-			return best and best.at[frame - table_[id].hit[1] + 1]
+			return lines
 		end,
 	}
 end
@@ -10388,6 +11157,12 @@ local function ring(kind: string, from: number, to: number, hit: number, a: Vect
 	return if far >= inner - R.Thick and far <= outer + R.Thick then to else nil
 end
 
+function CreatureStrikes.reaches(kind: string, id: string, near: number, at: Vector3): boolean
+	local f = CreatureStrikes.of(kind)
+	local hit = REACH[kind][id].hit
+	return f.reaches(id, hit[1], hit[2], at, near)
+end
+
 function CreatureStrikes.of(kind: string): any
 	local found = made[kind]
 	if found then return found end
@@ -10395,6 +11170,24 @@ function CreatureStrikes.of(kind: string): any
 	local way = WAYS[kind] or baked(kind)
 	local thick = THICK[kind]
 	local attacks: { [string]: any } = {}
+	-- the first frame between `from` and `to` at which a striking part meets the capsule a b (seen from the root), or nil
+	local function sweep(id: string, from: number, to: number, a: Vector3, b: Vector3, radius: number, near: number): number?
+		local before: { Line }? = nil
+		for frame = math.floor(from), math.floor(to) do
+			local lines = way.lines(id, frame, near)
+			for n, line in lines or {} do
+				local tip, was = line[#line], before and before[n]
+				local touched = was ~= nil and KIN.segDist(was[#was], tip, a, b) <= radius + thick -- the way its end came
+				for i = 1, #line - 1 do
+					if touched then break end
+					touched = KIN.segDist(line[i], line[i + 1], a, b) <= radius + thick
+				end
+				if touched then return math.clamp(frame, from, to) end
+			end
+			before = lines
+		end
+		return nil
+	end
 	found = {
 		start = function(id: string): any
 			if not way.frames[id] then return nil end
@@ -10405,22 +11198,10 @@ function CreatureStrikes.of(kind: string): any
 		touch = function(id: string, from: number, to: number, root: CFrame, q0: Vector3, q1: Vector3, radius: number, _scale: number?, char: Model): number?
 			local a, b = root:PointToObjectSpace(q0), root:PointToObjectSpace(q1)
 			if id == "Stamp" then return ring(kind, from, to, way.frames[id].hit[1], a, b) end
-			local near = (char:GetAttribute("Near") or 0) :: number
-			local before: { Line }? = nil
-			for frame = math.floor(from), math.floor(to) do
-				local lines = way.lines(id, frame, near)
-				for n, line in lines or {} do
-					local tip, was = line[#line], before and before[n]
-					local touched = was ~= nil and KIN.segDist(was[#was], tip, a, b) <= radius + thick -- the way its end came
-					for i = 1, #line - 1 do
-						if touched then break end
-						touched = KIN.segDist(line[i], line[i + 1], a, b) <= radius + thick
-					end
-					if touched then return math.clamp(frame, from, to) end
-				end
-				before = lines
-			end
-			return nil
+			return sweep(id, from, to, a, b, radius, (char:GetAttribute("Near") or 0) :: number)
+		end,
+		reaches = function(id: string, from: number, to: number, at: Vector3, near: number): boolean
+			return sweep(id, from, to, at - Vector3.new(0, PERSON.Half, 0), at + Vector3.new(0, PERSON.Half, 0), PERSON.Radius, near) ~= nil
 		end,
 	}
 	made[kind] = found

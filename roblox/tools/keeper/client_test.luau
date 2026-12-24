@@ -69,6 +69,7 @@ task = { spawn = function(f, ...) f(...) end }
 MODS.QualityService = function() return { GetLevel = function() return level end } end
 CACHE.ElysiumTheme = { Color = { Tide = Color3.fromRGB(143, 176, 214) } }
 MODS.AnimConfig = nil CACHE.AnimConfig = { Sounds = { SwingHeavy = { id = "x", volume = 1, speed = 1 } } }
+CACHE.CreatureEyeLights = { new = function() return {} end, draw = function() end, drop = function() end } -- tested in tools/creatures
 
 local solve = {}
 local function keeper(x, z)

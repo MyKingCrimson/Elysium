@@ -215,7 +215,7 @@ local CFG = {
 	Hold = 0.16, -- seconds it looks before it turns again
 	Quick = 19, Slow = 0.62, -- how fast the floor of an eye turns, and each ring above it as a share of the one below
 	Wander = { 1.3, 3.1 }, WanderWide = 0.7, -- alone: seconds from one look to the next, and how far, in shares of the most
-	Calm = 0.16, CalmBreath = 0.07, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
+	Calm = 0.34, CalmBreath = 0.1, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
 	Seen = 0.42, -- how much of its light an eye shows once it has found you
 	Light = 9, -- how fast a light comes and goes
 }
@@ -813,6 +813,12 @@ export type Kind = {
 	glow: number?, -- how strongly the lights in its eyes shine (none: CreatureMeshes)
 	height: number?, -- studs from the ground to the point its model was made about (none: 0)
 	turn: number?, -- radians a second it can turn at most; none: at once
+	rooted: boolean?, -- it never leaves its place
+	sleepers: boolean?, -- people sleep under its feelers (CreatureSleepers)
+	remains: number?, -- seconds a dead one lies there longer than the others
+	fades: number?, -- seconds it takes to go at the end of that (none: 1.2)
+	wide: number?, -- studs from its middle to the farthest of it, so it is still moved when only a side of it is in view (none: 8)
+	room: number?, -- studs from you at which the admin menu puts it (none: 12)
 	hit: { radius: number, below: number, above: number, back: number }?, -- its body for blades, studs from the middle of the root
 	bodies: { Body }?, -- the same for a large one: studs from the spot on the ground under it, forward -Z; only what a blade can reach counts
 	attacks: { [string]: Attack },
@@ -867,7 +873,7 @@ CreatureData.Kinds = {
 		attacks = {
 			Lash = { kind = "light", damage = 12, poise = 18, reach = { 5, 10 }, rest = { 0.2, 0.9 } },
 			Sweep = { kind = "light", damage = 10, poise = 22, reach = { 3, 9 }, rest = { 0.2, 0.9 } },
-			Embrace = { kind = "heavy", damage = 20, poise = 45, knockback = 30, reach = { 4, 10 }, rest = { 1.2, 2 }, aside = math.rad(18), armor = true },
+			Embrace = { kind = "heavy", damage = 20, poise = 45, knockback = 30, reach = { 5, 9 }, rest = { 1.2, 2 }, aside = math.rad(18), armor = true },
 		},
 		own = { Alert = 1.1, Engage = 9, Rouse = 1.5, Dash = { 6, 14 }, Pause = { 1.5, 4 }, Roam = 30 },
 	},
@@ -875,7 +881,7 @@ CreatureData.Kinds = {
 		name = "Stooper", desc = "Slow and high on its legs. A sickle on one arm, a lash on the other.",
 		mind = "Hunter", body = "Stooper",
 		health = 480, speed = 4.8, stroll = 2.6, notice = 45, giveUp = 80,
-		root = Vector3.new(5, 5, 8), float = 2, height = 3, turn = 0.9,
+		root = Vector3.new(5, 5, 8), float = 2, height = 3, turn = 0.9, room = 26, wide = 18,
 		bodies = {
 			{ from = Vector3.new(-6, 0.5, 4), to = Vector3.new(-4.5, 5, 6), radius = 1.1 }, { from = Vector3.new(6, 0.5, 4), to = Vector3.new(4.5, 5, 6), radius = 1.1 },
 			{ from = Vector3.new(-7.5, 0.5, 10), to = Vector3.new(-6, 5, 10.5), radius = 1.1 }, { from = Vector3.new(7.8, 0.5, 10), to = Vector3.new(6, 5, 10.5), radius = 1.1 },
@@ -893,7 +899,7 @@ CreatureData.Kinds = {
 		name = "Elder Mind", desc = "The greatest of them, on its legs. Four lances, and a stamp that runs through the ground: jump it.",
 		mind = "Hunter", body = "ElderWalker",
 		health = 2200, speed = 13, stroll = 6, notice = 90, giveUp = 170,
-		root = Vector3.new(9, 8, 16), float = 5, height = 14, turn = 0.75,
+		root = Vector3.new(9, 8, 16), float = 5, height = 14, turn = 0.75, room = 45, wide = 38,
 		bodies = {
 			{ from = Vector3.new(-10, 0.5, -25), to = Vector3.new(-12.5, 11, -20.5), radius = 1.7 }, { from = Vector3.new(10, 0.5, -25), to = Vector3.new(12.5, 11, -20.5), radius = 1.7 },
 			{ from = Vector3.new(-16.4, 0.5, 0.7), to = Vector3.new(-13, 13, 3.5), radius = 1.6 }, { from = Vector3.new(16.4, 0.5, 0.7), to = Vector3.new(13, 13, 3.5), radius = 1.6 },
@@ -909,8 +915,47 @@ CreatureData.Kinds = {
 		},
 		own = { Alert = 1.8, Engage = 28, Rouse = 0.8, Dash = { 20, 40 }, Pause = { 2, 6 }, Roam = 70 },
 	},
+	ElderRest = { -- the same Elder Mind before it has legs: a hill of bodies in its shell, its feelers holding on to the rock 52 studs over the ground
+		name = "Elder Mind, at rest", desc = "It sleeps under its shell. Whoever comes close or strikes it makes it close up, and what breaks out has legs.",
+		mind = "Chrysalis", body = "ElderRest",
+		health = 2200, speed = 0, stroll = 0, notice = 46, giveUp = 110,
+		root = Vector3.new(50, 18, 44), float = 0.1, height = 14, rooted = true, remains = 4, room = 64, wide = 40,
+		bodies = { -- its rim, a little before what one bumps into
+			{ from = Vector3.new(-28, 3.5, -16), to = Vector3.new(-28, 3.5, 16), radius = 4.5 }, { from = Vector3.new(28, 3.5, -16), to = Vector3.new(28, 3.5, 16), radius = 4.5 },
+			{ from = Vector3.new(-20, 3.5, -23), to = Vector3.new(20, 3.5, -23), radius = 4.5 }, { from = Vector3.new(-20, 3.5, 23), to = Vector3.new(20, 3.5, 23), radius = 4.5 },
+		},
+		attacks = {},
+		own = {
+			Child = "ElderMind", Ahead = 2, -- what breaks out, and studs before the middle at which it does
+			Dark = 3, -- seconds it stays shut before the first blow from within
+			Least = 0.5, -- the share of its health that what comes out has at least
+		},
+	},
+	Cradle = { -- with its feelers on 27 sleepers
+		name = "The Cradle", desc = "It never leaves its place. Four feelers slam and sweep before it, and its young come out for whoever they cannot reach.",
+		mind = "Brooder", body = "Cradle",
+		health = 1800, speed = 0, stroll = 0, notice = 42, giveUp = 70,
+		root = Vector3.new(24, 14, 5), float = 3.5, height = 20.5, rooted = true, sleepers = true, remains = 14, fades = 6, room = 42, wide = 26,
+		bodies = { -- the underside of its curl, over the heads of the people round it
+			{ from = Vector3.new(-14, 9, 1), to = Vector3.new(-9, 5.6, 1.4), radius = 2.8 },
+			{ from = Vector3.new(-9, 5.6, 1.4), to = Vector3.new(6.5, 5.6, 1), radius = 2.8 },
+			{ from = Vector3.new(6.5, 5.6, 1), to = Vector3.new(12, 9, 0), radius = 2.8 },
+		},
+		attacks = {},
+		own = {
+			Rouse = 5, -- seconds until its four feelers have laid their sleepers down and stand
+			Aims = { -0.25, -0.08, -0.42 }, -- radians a feeler turns inward: the rows of CreatureReach, the first that touches somebody counts
+			Birth = { First = 9, Every = 22, Below = 2, Roll = 5, Dazed = 1.2 }, -- seconds; only while fewer than Below of its young live; studs and seconds they roll on
+			Call = { First = 30, Every = 34 }, -- seconds between two calls: its young leap at once, then it hangs open and still
+		},
+	},
 } :: { [string]: Kind }
-CreatureData.Order = { "Clinger", "Keeper", "Stooper", "ElderMind" }
+for arm = 1, 4 do
+	local K = CreatureData.Kinds.Cradle.attacks
+	K["Slam" .. arm] = { kind = "heavy", damage = 26, poise = 50, knockback = 20, reach = { 0, 40 }, rest = { 0.3, 1 }, armor = true }
+	K["Sweep" .. arm] = { kind = "light", damage = 20, poise = 35, knockback = 14, reach = { 0, 40 }, rest = { 0.3, 1 }, armor = true }
+end
+CreatureData.Order = { "Clinger", "Keeper", "Stooper", "Cradle", "ElderRest", "ElderMind" }
 
 -- The ring a stamp sends out over the ground, from the spot `Ahead` studs before its middle: it starts `From` studs wide and runs `Far` studs further in
 -- `Seconds`, slower and slower (its speed halves `Halves` times a second). It wounds whoever stands on the ground where it passes.
@@ -926,16 +971,18 @@ return CreatureData
 table.insert(NEW, { path = 'ReplicatedStorage.CreatureMeshes', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the skinned meshes of one creature on this client: which of its shapes and details show, their bones, tint and fade. They may stream in later, or go.
--- Dependencies: QualityService. Meshes as roblox/install/install_creatures.lua files them (attributes Detail, Shape, Rest; the model's MidFrom, FarFrom).
+-- Dependencies: QualityService, CreatureEyeLights. Meshes as roblox/install/install_creatures.lua files them (attributes Detail, Shape, Rest; the model's MidFrom, FarFrom).
 -- Public: new(model, known, glow?) -> view; choose(view, dist); pose(view, pose); place(view, root, origin); shape(view, { [shape]: true }?); tint(view, dark); fade(view, fade); drop(view).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local LIGHTS = require(ReplicatedStorage:WaitForChild("CreatureEyeLights")) :: any
 
 local CFG = {
 	-- the lighter meshes come this much nearer on the lower quality levels; and a body changes back only when it is this much closer again
 	Detail = { [0] = 0.5, [1] = 0.75, [2] = 1, [3] = 1 }, Keep = 0.9,
-	Glow = 3, -- EmissiveStrength of the points of light in its eyes; not looked at in Studio yet
+	Glow = 3, -- EmissiveStrength of the points of light in its eyes; the engine shows nothing of it in this place, so CreatureEyeLights draws them
 }
+local NONE = {}
 local DETAILS = { "Near", "Mid", "Far" }
 
 type Look = { inst: BasePart | SurfaceAppearance, color: Color3, glow: number? } -- glow: its lights, drawn in its emissive mask
@@ -943,7 +990,7 @@ export type Set = { bones: { [string]: { Bone } }, pieces: { BasePart } }
 export type Shape = { sets: { [string]: Set }, detail: string }
 export type View = {
 	model: Model, known: { [string]: any }, shapes: { [string]: Shape }, on: { [string]: boolean }?,
-	glow: number, tints: { Look }, dark: number, faded: number, links: { RBXScriptConnection },
+	glow: number, lights: any, tints: { Look }, dark: number, faded: number, links: { RBXScriptConnection },
 }
 
 local CreatureMeshes = {}
@@ -1016,7 +1063,7 @@ end
 
 -- known: the names of the bones that will be moved. glow: how strongly its lights shine.
 function CreatureMeshes.new(model: Model, known: { [string]: any }, glow: number?): View
-	local view: View = { model = model, known = known, shapes = {}, on = nil, glow = glow or CFG.Glow, tints = {}, dark = 0, faded = 0, links = {} }
+	local view: View = { model = model, known = known, shapes = {}, on = nil, glow = glow or CFG.Glow, lights = LIGHTS.new(known), tints = {}, dark = 0, faded = 0, links = {} }
 	for _, inst in model:GetDescendants() do take(view, inst) end
 	table.insert(view.links, model.DescendantAdded:Connect(function(inst) take(view, inst) end))
 	table.insert(view.links, model.DescendantRemoving:Connect(function(inst) lose(view, inst) end))
@@ -1048,15 +1095,19 @@ end
 
 -- Every bone rests with the axes of the creature, so the pose is its Transform as it is. Only the meshes that show are moved.
 function CreatureMeshes.pose(view: View, pose: { [string]: CFrame })
+	local eyes: { [string]: { Bone } } = NONE
 	for name, shape in view.shapes do
 		if not shows(view, name) then continue end
-		for bone, list in shape.sets[shape.detail].bones do
+		local bones = shape.sets[shape.detail].bones
+		for bone, list in bones do
 			local cf = pose[bone]
 			if cf then
 				for _, one in list do one.Transform = cf end
 			end
 		end
+		if bones.Light1 then eyes = bones end
 	end
+	if view.lights then LIGHTS.draw(view.lights, eyes, pose, math.max(view.dark, view.faded)) end
 end
 
 -- Puts the meshes where this client sees the creature: `origin` is the point its model was made about. The server's own place of the root stays as it is.
@@ -1097,6 +1148,7 @@ end
 function CreatureMeshes.drop(view: View)
 	for _, link in view.links do link:Disconnect() end
 	table.clear(view.links)
+	if view.lights then LIGHTS.drop(view.lights) end
 end
 
 return CreatureMeshes
@@ -1105,7 +1157,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.CreaturePoses', class = 'ModuleScr
 --!strict
 -- Purpose: how each creature of CreatureData looks at a moment on this client: from what the server says it does to its pose, its place and its shape.
 -- Dependencies: the creatures' motion and rig modules, MotionMath, CreatureData.
--- Public: CreaturePoses[kind] = { Parts, new(seed) -> state, update(body, dt, since) -> pose, origin?, shapes?, dark?, fade?, event? }.
+-- Public: CreaturePoses[kind] = { Parts, new(seed) -> state, update(body, dt, since) -> pose, origin?, shapes?, dark?, fade?, event?;
+--   show?(body, dt, now, dist, dark, fade), drop?(body): what it has beside its own meshes }.
 --
 -- body (CreatureClient): model, root, state, own (a free table), prey (character?), ground(at, up) -> RaycastResult?. since: seconds since its mode began, by the server's clock.
 -- origin: where the point is that the model was made about; shapes: which of its shapes show; dark, fade: 0 to 1; event: something that happens this once ("Stamp").
@@ -1120,6 +1173,13 @@ local STOOPER = require(ReplicatedStorage:WaitForChild("StooperMotion")) :: any
 local STOOPER_RIG = require(ReplicatedStorage:WaitForChild("StooperRig")) :: any
 local ELDER = require(ReplicatedStorage:WaitForChild("ElderMotion")) :: any
 local ELDER_RIG = require(ReplicatedStorage:WaitForChild("ElderRig")) :: any
+
+local NEST = require(ReplicatedStorage:WaitForChild("ElderRestMotion")) :: any
+local NEST_RIG = require(ReplicatedStorage:WaitForChild("ElderRestRig")) :: any
+local PEARLS = require(ReplicatedStorage:WaitForChild("CreaturePearls")) :: any
+local CRADLE = require(ReplicatedStorage:WaitForChild("CradleMotion")) :: any
+local CRADLE_RIG = require(ReplicatedStorage:WaitForChild("CradleRig")) :: any
+local CRADLE_VIEW = require(ReplicatedStorage:WaitForChild("CradleView")) :: any
 
 local CreaturePoses: { [string]: any } = {}
 
@@ -1280,7 +1340,7 @@ local function onGround(body: any, dt: number, long: number, wide: number): CFra
 	return CFrame.lookAt(Vector3.zero, ahead) * CFrame.Angles(lay[2], 0, lay[3]) + at + Vector3.new(0, lay[1] - body.lift, 0)
 end
 
-type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, hurt: boolean, dying: boolean }
+type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, near: number?, hurt: boolean, dying: boolean, born: number? }
 
 local function hunter(kind: string, rig: any, motion: any, long: number, wide: number, new: (() -> any)?, play: (state: any, dt: number, origin: CFrame, h: Hunted) -> ({ [string]: CFrame }, number?, number?))
 	local def = DATA.Kinds[kind]
@@ -1310,6 +1370,7 @@ local function hunter(kind: string, rig: any, motion: any, long: number, wide: n
 		local at = model:GetAttribute("At")
 		if mode == "strike" and at ~= own.struckAt then
 			own.struckAt, own.move, own.frame, own.stamped = at, model:GetAttribute("Move"), 0, false
+			own.near = model:GetAttribute("Near")
 		elseif dying or mode == "stunned" then
 			own.move = nil
 		end
@@ -1327,7 +1388,7 @@ local function hunter(kind: string, rig: any, motion: any, long: number, wide: n
 		local origin = foot * height
 		local pose, dark, fade = play(body.state, dt, origin, {
 			mode = mode, fighting = HUNT.Fight[mode] == true and not dying, look = if head and not dying then head.Position else nil,
-			walk = walk, turn = turn, move = own.move, frame = own.frame, hurt = own.hurt > 0 or mode == "stunned", dying = dying,
+			walk = walk, turn = turn, move = own.move, frame = own.frame, near = own.near, hurt = own.hurt > 0 or mode == "stunned", dying = dying, born = if mode == "birth" then since else nil,
 		})
 		if dying and not dark then
 			own.gone = (own.gone or 0) + dt
@@ -1344,7 +1405,7 @@ local function seen(origin: CFrame, look: Vector3?): Vector3?
 end
 
 CreaturePoses.Keeper = hunter("Keeper", KEEPER_RIG, KEEPER, 2.5, 1.5, nil, function(state, dt, origin, h)
-	return (KEEPER.update(state, dt, { root = origin, look = h.look, up = h.fighting, move = h.move, frame = h.frame, hurt = h.hurt }))
+	return (KEEPER.update(state, dt, { root = origin, look = h.look, up = h.fighting, move = h.move, frame = h.frame, near = h.near, hurt = h.hurt }))
 end)
 
 CreaturePoses.Stooper = hunter("Stooper", STOOPER_RIG, STOOPER, 9, 6, function()
@@ -1360,16 +1421,133 @@ end, function(state, dt, origin, h)
 end)
 
 CreaturePoses.ElderMind = hunter("ElderMind", ELDER_RIG, ELDER, 18, 12, nil, function(state, dt, origin, h)
-	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame }))
+	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame, birth = h.born }))
 end)
+
+---------------------------------------------------------------------------
+-- The Cradle: she stays where she is. Her feelers go on moving after the server has begun the next thing, each by itself.
+---------------------------------------------------------------------------
+local BROOD = {
+	Hard = 0.008, Again = 1.2, -- the share of her health a blow must take for her to flinch, and seconds until she may again
+	Fight = { fight = true, strike = true, call = true, birth = true, stunned = true },
+	Lands = 90, -- the frame of a slam at which the feeler lies on the ground
+	Hangs = 3, -- seconds into a call: how she hangs when she is stunned
+}
+local Cradle = { Parts = CRADLE_RIG.Parts }
+
+function Cradle.new(_seed: number): any
+	return CRADLE.new(CRADLE_RIG.Parts, CRADLE_RIG.Feelers, CRADLE_RIG.Pockets)
+end
+
+function Cradle.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame?, any, number?, number?, string?)
+	local own, state, model = body.own, body.state, body.model
+	local mode, at = model:GetAttribute("Mode") :: string, model:GetAttribute("At")
+	local dying = body.hum.Health <= 0
+	own.origin = own.origin or body.root.CFrame * CFrame.new(0, body.height - body.lift, 0)
+	own.strikes = own.strikes or {}
+	if mode == "strike" then
+		local id = model:GetAttribute("Move") :: string
+		local arm = tonumber(string.match(id, "%d")) :: number
+		local side = state.feelers[CRADLE.Arms[arm]].side
+		local one = own.strikes[arm]
+		if at ~= own.struckAt then
+			own.struckAt = at
+			one = { move = string.gsub(id, "%d", ""), frame = 0, aim = 0 }
+			own.strikes[arm] = one
+		end
+		if one then
+			one.aim = (model:GetAttribute("Near") or 0) :: number * side
+			one.frame = math.max(one.frame, since * 60 - dt * 60) -- what is added below brings it to now
+		end
+	elseif mode == "birth" and at ~= own.bornAt then
+		own.bornAt, own.birth = at, since - dt
+	elseif mode == "stunned" then
+		table.clear(own.strikes)
+	end
+	own.struck = nil
+	for arm, one in own.strikes do
+		local before, move = one.frame, CRADLE.Moves[one.move]
+		one.frame += dt * 60
+		if one.move == "Slam" and before < BROOD.Lands and one.frame >= BROOD.Lands then own.struck = CRADLE.Arms[arm] end
+		if one.frame > move.frames then own.strikes[arm] = nil end
+	end
+	if own.birth then
+		own.birth += dt
+		if own.birth > CRADLE.BirthSeconds then own.birth = nil end
+	end
+	local health = body.hum.Health
+	own.hurt = (own.hurt or math.huge) + dt
+	if health < (own.health or health) - BROOD.Hard * body.hum.MaxHealth and own.hurt > BROOD.Again then own.hurt = 0 end
+	own.health = health
+	local head = part(body.prey, "Head")
+	local pose, sleepers = CRADLE.update(state, dt, {
+		mode = if dying then "ending" elseif BROOD.Fight[mode] then "fighting" else "still",
+		look = if head and not dying then own.origin:PointToObjectSpace(head.Position) else nil,
+		hurt = if own.hurt < 1 then own.hurt else nil, strikes = if dying then nil else own.strikes, birth = own.birth,
+		call = if mode == "call" then since elseif mode == "stunned" then BROOD.Hangs else nil,
+	})
+	own.sleepers = sleepers
+	return pose, nil, nil, if dying then state.dark else nil
+end
+
+function Cradle.show(body: any, dt: number, now: number, dist: number, dark: number, fade: number)
+	local own = body.own
+	own.view = own.view or CRADLE_VIEW.new(own.origin, body.state)
+	CRADLE_VIEW.update(own.view, dt, now, { state = body.state, sleepers = own.sleepers, dist = dist, dark = dark, fade = fade, struck = own.struck })
+end
+
+function Cradle.drop(body: any)
+	if body.own.view then CRADLE_VIEW.drop(body.own.view) end
+end
+
+CreaturePoses.Cradle = Cradle
+
+---------------------------------------------------------------------------
+-- The resting Elder Mind: it breathes; shells up; breaks open, and the empty shell stays a moment.
+---------------------------------------------------------------------------
+local Nest = { Parts = NEST_RIG.Parts }
+local SHUT, PEARLS_FAR = 9.4, 130 -- seconds into its closing at which the shell falls shut; studs
+
+function Nest.new(_seed: number): any
+	return NEST.new(NEST_RIG.Parts)
+end
+
+function Nest.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame?, any, number?, number?, string?)
+	local own, mode = body.own, body.model:GetAttribute("Mode")
+	own.origin = own.origin or body.root.CFrame * CFrame.new(0, body.height - body.lift, 0)
+	local head = part(body.prey, "Head")
+	local pose = NEST.update(body.state, dt, {
+		look = if head then own.origin:PointToObjectSpace(head.Position) else nil,
+		shelling = if mode == "shelling" then since elseif mode == "hatching" then 60 else nil, hatch = if mode == "hatching" then since else nil,
+	})
+	-- dust all round it, as it falls shut and as it bursts
+	local before, event = own.since or since, nil
+	if mode == own.mode and ((mode == "shelling" and before < SHUT and since >= SHUT) or (mode == "hatching" and before < NEST.BurstSeconds and since >= NEST.BurstSeconds)) then event = "Round" end
+	own.since, own.mode = since, mode
+	if mode ~= "dying" then return pose, nil, nil, nil, nil, event end
+	own.gone = (own.gone or 0) + dt
+	return pose, nil, nil, HUNT.Dark * MM.smooth(math.min(1, own.gone / HUNT.Dying[1]))
+end
+
+function Nest.show(body: any, _dt: number, _now: number, dist: number, dark: number, fade: number)
+	local own = body.own
+	own.pearls = own.pearls or PEARLS.new(body.model)
+	PEARLS.draw(own.pearls, own.origin, if dist < PEARLS_FAR then body.state.beads else {}, math.max(dark, fade))
+end
+
+function Nest.drop(body: any)
+	if body.own.pearls then PEARLS.drop(body.own.pearls) end
+end
+
+CreaturePoses.ElderRest = Nest
 
 return CreaturePoses
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.CreatureDust', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the ring of dust a stamp sends out over the ground. It is what the players jump over, so it shows on every quality level and where the server says it is.
--- Dependencies: ObjectPool, QualityService, CreatureData.Ring, StrikeData (the dust picture), ElysiumTheme.
--- Public: ring(at): at = the spot on the ground it runs out from.
+-- Dependencies: ObjectPool, QualityService, CreatureData.Ring, StrikeData (the dust picture), ElysiumTheme, WorldTouch (if the place has it).
+-- Public: ring(at): at = the spot on the ground it runs out from; line(from, to): what a feeler throws up along the ground it comes down on; round(at, radius); grass(kind, at, options).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
@@ -1380,13 +1558,15 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local CFG = {
 	Puffs = { [0] = 40, 60, 90, 120 }, -- per quality level
 	Size = { 2.2, 5.5 }, Alpha = { 0.35, 1 }, Tint = 0.5,
-	Spare = 2, -- emitters kept for the next one
+	Spare = 8, -- emitters kept for the next one
+	Round = 8, -- lines round something large
+	Line = { Puffs = { [0] = 8, 14, 22, 30 }, Speed = { 3, 9 }, Seconds = { 0.6, 1.2 }, Wide = 1.6, Grass = 0.6 },
 }
 
 -- A particle that begins this fast and loses half its speed `Halves` times a second runs `Far` studs in `Seconds`, as CreatureData.ringAt says.
 local SPEED = RING.Far * RING.Halves * math.log(2) / (1 - 2 ^ (-RING.Halves * RING.Seconds))
 
-local pool = POOL.new(function(): Instance
+local function emitter(): Instance
 	local part = Instance.new("Part")
 	part.Name, part.Anchored, part.Transparency = "StampRing", true, 1
 	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
@@ -1404,17 +1584,55 @@ local pool = POOL.new(function(): Instance
 	dust.LightInfluence = 1
 	dust.Parent = part
 	return part
+end
+local pool = POOL.new(emitter, 2)
+
+local lines = POOL.new(function(): Instance
+	local part = emitter() :: Part
+	part.Name = "BlowDust"
+	local dust = part:FindFirstChild("Dust") :: ParticleEmitter
+	dust.Shape, dust.ShapeStyle, dust.ShapePartial = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume, 1
+	dust.Speed, dust.Drag, dust.Lifetime = NumberRange.new(CFG.Line.Speed[1], CFG.Line.Speed[2]), 3, NumberRange.new(CFG.Line.Seconds[1], CFG.Line.Seconds[2])
+	dust.SpreadAngle, dust.EmissionDirection = Vector2.new(70, 70), Enum.NormalId.Top
+	return part
 end, CFG.Spare)
 
 local CreatureDust = {}
 
+-- The grass thread's WorldTouch, if the place has it: grass bends and lies down where something heavy comes down.
+function CreatureDust.grass(kind: string, at: Vector3, options: { [string]: any })
+	local module = ReplicatedStorage:FindFirstChild("WorldTouch")
+	if module then (require(module) :: any).send(kind, at, options) end
+end
+
 function CreatureDust.ring(at: CFrame)
+	CreatureDust.grass("Blast", at.Position, { Size = RING.From + RING.Far, Strength = 1, Seconds = RING.Seconds })
 	local part = pool:take() :: Part
 	part.CFrame = at * CFrame.new(0, 0.6, 0)
 	part.Parent = workspace
 	local dust = part:FindFirstChild("Dust") :: ParticleEmitter
 	dust:Emit(CFG.Puffs[QualityService.GetLevel()] or CFG.Puffs[3])
 	task.delay(RING.Seconds + 0.2, function() pool:give(part) end)
+end
+
+function CreatureDust.line(from: Vector3, to: Vector3)
+	CreatureDust.grass("Blast", from:Lerp(to, 0.5), { Size = (to - from).Magnitude / 2 + 2, Strength = CFG.Line.Grass })
+	local part = lines:take() :: Part
+	part.Size = Vector3.new(CFG.Line.Wide, 0.2, (to - from).Magnitude)
+	part.CFrame = CFrame.lookAt(from:Lerp(to, 0.5), to)
+	part.Parent = workspace
+	local dust = part:FindFirstChild("Dust") :: ParticleEmitter
+	dust:Emit(CFG.Line.Puffs[QualityService.GetLevel()] or CFG.Line.Puffs[3])
+	task.delay(CFG.Line.Seconds[2] + 0.2, function() lines:give(part) end)
+end
+
+-- All round something large that falls shut or bursts.
+function CreatureDust.round(at: CFrame, radius: number)
+	local sides = CFG.Round
+	for k = 1, sides do
+		local a, b = (k - 0.4) * 2 * math.pi / sides, (k + 0.4) * 2 * math.pi / sides
+		CreatureDust.line(at * Vector3.new(radius * math.cos(a), 0.3, radius * math.sin(a)), at * Vector3.new(radius * math.cos(b), 0.3, radius * math.sin(b)))
+	end
 end
 
 return CreatureDust
@@ -1672,6 +1890,7 @@ export type Input = {
 	look: Vector3?, -- the head of whoever is nearest, in the world
 	up: boolean?, -- it stands up to fight: from RiseSeconds before the first attack until after the last
 	move: string?, frame: number?, -- an attack of KeeperCrawl.Moves and its frame, 60 a second; the next may cut in from its `next` on, the arm that struck swings on by itself
+	near: number?, -- studs to whom the attack is meant for, as it began: the arms reach them, the head stops before them
 	hurt: boolean?,
 }
 
@@ -1687,6 +1906,8 @@ local CFG = {
 	Part = 0.4, -- how far the folds, shut with no head between them, part again when its shell stands open, in shares
 	Tuck = { Tip = 0.46, Hem = 0.62 }, -- studs each length of a fold draws up into the one above it while the head lies low
 	HalfLater = 0.015, HalfQuick = 24, -- seconds the second comes after the first; how fast they are
+	-- The shell parts slowly by this share, snaps wide open at this share of the wind-up within so many frames, and quivers: how much, how often a second, seconds until it is still
+	Shell = { Slow = 0.3, At = 0.5, Snap = 7, Quiver = 0.04, Often = 13, Still = 0.3 },
 	Breath = 4.2, Heave = 0.05,
 	Cycle = 3.4, Swing = 0.38, StepHigh = 0.42, Lead = 0.62, -- studs in which every leg steps once, the share it is up, studs up, studs ahead of its spot
 	Wave = 0.17, -- of a cycle from one pair to the pair before it: the steps run from the tail to the head
@@ -1721,15 +1942,20 @@ local CFG = {
 	Gather = 0.7, -- studs the front legs spread as it builds up, and close in as it strikes
 	Weave = { Trunk = 5, Neck = -7, Crown = -5, Head = 6, Tail = 5, TailEnd = 8 }, WeaveTime = 2.6, -- degrees it sways between two strikes; seconds
 	Spread = 1.1, -- studs the front legs stand away from where they hold a sleeper
+	Face = { Vector3.new(0.65, -1.2, -2.15), Vector3.new(-0.65, -1.2, -2.15) }, -- the front ends of its shut shell, from the joint of the head
+	Gap = 2.2, GapEase = 0.35, HoldBack = 5.8, -- studs its head stays before the middle of whoever it strikes; how softly it is stopped; the most all of it is held back for that
+	GapQuick = 11, -- how fast it is let go again
+	Curl = { Neck = 57, Crown = -20, Head = -83 }, CurlQuick = 20, -- degrees; how fast
+	Aside = { Head = 1, Crown = 0.4 }, -- shares of the attack's `aside`
 	Floor = 0.16, -- studs the long arms stay above the ground
 }
 -- Its attacks. Each builds up all the way to the strike, first fast, then slower and tighter; the strike runs from the tail through the back
 -- into the arm; the arm swings past, and settles into whatever comes next. arm: +1, -1 or 0 (both); turn: which way the body winds up, and how far; next: from here on another attack may begin. keys: when the first piece of the arm is
--- where (the last one is there 6 x CFG.Whip frames later); body: frame, drawn back (above 0) or thrown forward (below), wound up to the side, raised.
-type Move = { frames: number, hit: { number }, next: number, arm: number, turn: number, strike: number, keys: { any }, body: { { number } } }
+-- where (the last one is there 6 x CFG.Whip frames later); aside: degrees the head turns out of the way of its own arm as it strikes; curls: its neck arches back and its head bows (CFG.Curl) instead of thrusting forward, so that it stands over somebody; gap: instead of CFG.Gap; comes: studs it slides closer than it would, until the gap is that; body: frame, drawn back (above 0) or thrown forward (below), wound up to the side, raised.
+type Move = { frames: number, hit: { number }, next: number, arm: number, turn: number, strike: number, aside: number?, curls: boolean?, gap: number?, comes: number?, keys: { any }, body: { { number } } }
 local MOVES: { [string]: Move } = {
 	Lash = { -- the arm goes down and back, up behind it and over its head: a full circle, down on whoever stands before it
-		frames = 128, hit = { 64, 76 }, next = 88, arm = 1, turn = -1, strike = 46,
+		frames = 128, hit = { 64, 76 }, next = 88, arm = 1, turn = -1, strike = 46, aside = 16,
 		keys = { { at = 0 }, { at = 13, to = "Gather" }, { at = 27, to = "Rear" }, { at = 46, to = "Cock" }, { at = 53, to = "Over" }, { at = 60, to = "Hit" }, { at = 68, to = "Past" }, { at = 84, to = "Spent" }, { at = 118 } },
 		body = { { 0, 0, 0, 0 }, { 15, 0.55, 0.4, 0.2 }, { 30, 0.92, 0.85, 0.8 }, { 44, 1.12, 1.1, 1 }, { 57, -0.85, -0.6, 0 }, { 66, -1.12, -1, -0.6 }, { 80, -0.72, -0.7, -0.3 }, { 100, -0.15, -0.15, 0 }, { 118, 0, 0, 0 } },
 	},
@@ -1739,9 +1965,9 @@ local MOVES: { [string]: Move } = {
 		body = { { 0, 0, 0, 0 }, { 16, 0.4, 0.55, -0.4 }, { 32, 0.72, 0.95, -0.8 }, { 48, 0.85, 1.15, -1 }, { 61, -0.45, -0.5, -0.6 }, { 71, -0.8, -1.1, -0.5 }, { 86, -0.5, -0.75, -0.2 }, { 106, -0.1, -0.15, 0 }, { 124, 0, 0, 0 } },
 	},
 	Embrace = { -- both arms open like wings as it goes up to its full height; then it falls forward and they close from both sides
-		frames = 158, hit = { 82, 96 }, next = 116, arm = 0, turn = 0, strike = 64,
-		keys = { { at = 0 }, { at = 14, to = "Fold" }, { at = 34, to = "Wings" }, { at = 64, to = "High" }, { at = 72, to = "Open" }, { at = 80, to = "Clasp" }, { at = 89, to = "Close" }, { at = 108, to = "Spent" }, { at = 146 } },
-		body = { { 0, 0, 0, 0 }, { 14, -0.12, 0, -0.5 }, { 38, 0.9, 0, 0.8 }, { 62, 1.2, 0, 1.2 }, { 77, -0.9, 0, 0 }, { 87, -1.2, 0, -0.7 }, { 104, -0.8, 0, -0.4 }, { 128, -0.15, 0, 0 }, { 146, 0, 0, 0 } },
+		frames = 162, hit = { 84, 102 }, next = 126, arm = 0, turn = 0, strike = 64, curls = true, gap = 0.7, comes = 1,
+		keys = { { at = 0 }, { at = 14, to = "Fold" }, { at = 34, to = "Wings" }, { at = 64, to = "High" }, { at = 72, to = "Open" }, { at = 80, to = "Clasp" }, { at = 88, to = "Close" }, { at = 100, to = "Tight" }, { at = 110, to = "Clasp" }, { at = 124, to = "Spent" }, { at = 150 } },
+		body = { { 0, 0, 0, 0 }, { 14, -0.12, 0, -0.5 }, { 38, 0.9, 0, 0.8 }, { 62, 1.2, 0, 1.2 }, { 77, -0.9, 0, 0 }, { 87, -1.2, 0, -0.7 }, { 108, -1.1, 0, -0.7 }, { 122, -0.6, 0, -0.3 }, { 136, -0.15, 0, 0 }, { 150, 0, 0, 0 } },
 	},
 }
 -- where the seven pieces of the arm at +X point, -Z forward; the other arm mirrors it
@@ -1764,8 +1990,9 @@ local SHAPES = {
 	Wings = FLOW.shape({ { 0.95, 0.2, 0.05 }, { 0.95, 0.35, 0.1 }, { 0.92, 0.4, 0.1 }, { 0.9, 0.35, 0.1 }, { 0.9, 0.2, 0.05 }, { 0.9, 0, -0.1 }, { 0.85, -0.2, -0.2 } }),
 	High = FLOW.shape({ { 0.9, 0.4, 0.15 }, { 0.85, 0.55, 0.25 }, { 0.75, 0.6, 0.35 }, { 0.65, 0.65, 0.4 }, { 0.5, 0.75, 0.4 }, { 0.3, 0.9, 0.3 }, { 0.05, 1, 0.1 } }),
 	Open = FLOW.shape({ { 0.95, 0.15, -0.2 }, { 0.93, 0.25, -0.25 }, { 0.93, 0.3, -0.2 }, { 0.93, 0.3, -0.15 }, { 0.93, 0.3, -0.1 }, { 0.93, 0.3, -0.1 }, { 0.93, 0.3, -0.1 } }),
-	Clasp = FLOW.shape({ { 0.85, 0, -0.5 }, { 0.75, 0, -0.65 }, { 0.6, -0.1, -0.8 }, { 0.45, -0.15, -0.9 }, { 0.3, -0.15, -0.95 }, { 0.15, -0.1, -1 }, { 0, -0.1, -1 } }),
-	Close = FLOW.shape({ { 0.85, -0.15, -0.5 }, { 0.7, -0.2, -0.7 }, { 0.4, -0.35, -0.85 }, { 0.05, -0.4, -0.9 }, { -0.25, -0.35, -0.9 }, { -0.45, -0.25, -0.85 }, { -0.5, -0.15, -0.85 } }),
+	Clasp = FLOW.shape({ { 0.85, 0, -0.5 }, { 0.6, 0, -0.8 }, { 0.5, -0.1, -0.85 }, { 0.42, -0.15, -0.9 }, { 0.38, -0.15, -0.93 }, { 0.35, -0.1, -0.95 }, { 0.3, -0.1, -0.95 } }),
+	Close = FLOW.shape({ { 0.85, -0.15, -0.55 }, { 0.5, -0.2, -0.85 }, { 0.35, -0.24, -0.93 }, { 0.1, -0.2, -1 }, { -0.12, -0.1, -1 }, { -0.9, 0, -0.45 }, { -1, 0, 0 } }),
+	Tight = FLOW.shape({ { 0.85, -0.15, -0.55 }, { 0.5, -0.2, -0.85 }, { 0.34, -0.24, -0.93 }, { 0.08, -0.2, -1 }, { -0.3, -0.1, -1 }, { -1, 0, -0.15 }, { -1, 0, 0.1 } }),
 }
 KeeperCrawl.Moves = MOVES
 KeeperCrawl.Lower = CFG.Lower
@@ -2018,7 +2245,15 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	local from, extra = KM.update(state.motion, dt, { mode = "fighting", look = look, flare = flare, wind = wind, hurt = input.hurt })
 	for name, cf in from do pose[name] = cf end
 	-- its head is a shut shell; only as a strike builds up do the two halves part, and after it they shut again
-	local gape = wind
+	local gape = 0
+	if move then
+		local S = CFG.Shell
+		local snap = move.strike * S.At
+		local since = (frame - snap - S.Snap) / 60 -- it stands open
+		gape = S.Slow * MM.between(frame, 0, snap) + (1 - S.Slow) * MM.between(frame, snap, snap + S.Snap)
+		if since > 0 then gape += S.Quiver * math.exp(-4 * since / S.Still) * sin(2 * pi * S.Often * since) end
+		gape *= 1 - MM.between(frame, move.strike, move.hit[1])
+	end
 	for i, half in state.halves do
 		local open = soft(state, half.name, gape, CFG.HalfQuick / (1 + (i - 1) * CFG.HalfLater * CFG.HalfQuick), dt)
 		pose[half.name] = CFrame.new(half.at) * CFrame.fromAxisAngle(half.axis, rad(half.open * open)) * CFrame.new(-half.at)
@@ -2080,6 +2315,12 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	local sways = soft(state, "sways", if move and frame < move.next then 0 else 1, 4, dt)
 	local at = lieAt:Lerp(upAt, raise) + Vector3.new(0, 0.35 * sin(pi * raise), 0.5 * sin(pi * raise)) -- it draws back as it goes up
 	local world: { [string]: CFrame } = {}
+	local after = if move then 1 - MM.between(frame, move.next, move.next + 20) else 0
+	local struck = soft(state, "struck", if move then MM.between(frame, 0.4 * move.strike, 0.8 * move.strike) * after else 0, CFG.GapQuick, dt) -- ready while its head is still far back
+	local turns = soft(state, "turns", if move and move.aside then move.aside * MM.between(frame, move.strike, move.hit[1]) * after else 0, CFG.GapQuick, dt)
+	local curls = soft(state, "curls", if move and move.curls then MM.between(frame, move.strike, move.hit[1]) * (1 - MM.between(frame, move.hit[2] + 6, move.next + 14)) else 0, CFG.CurlQuick, dt)
+	local comes = soft(state, "comes", if move then move.comes or 0 else 0, CFG.GapQuick, dt)
+	local gap = soft(state, "gap", if move then move.gap or CFG.Gap else CFG.Gap, CFG.GapQuick, dt)
 	for _, name in SPINE do
 		local part = parts[name]
 		local up = if name == "Trunk" then nil else part.parent
@@ -2088,9 +2329,12 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 		local late = (CFG.Late :: any)[name]
 		local goes = flow("flow" .. name, late, 2)
 		local lean = if goes > 0 then (CFG.Draw :: any)[name] * goes else -(CFG.Throw :: any)[name] * goes
+		local curl = (CFG.Curl :: any)[name]
+		if curl then lean += (curl - lean) * curls end
 		local wind = (CFG.Wind :: any)[name] * flow("flowSide" .. name, late, 3)
 		local weave = (CFG.Weave :: any)[name] * sways
 		tall *= CFrame.Angles(rad(lean + 0.4 * weave * sin(2 * t * 2 * pi / CFG.WeaveTime - (CFG.Late :: any)[name] * 0.3)), rad(wind), rad(weave * sin(t * 2 * pi / CFG.WeaveTime - (CFG.Late :: any)[name] * 0.3)))
+		if (CFG.Aside :: any)[name] then tall = CFrame.Angles(0, rad(turns * (CFG.Aside :: any)[name]), 0) * tall end
 		local now = low:Lerp(tall, ups[name])
 		if up then
 			pose[name] = now
@@ -2099,6 +2343,14 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 			pose[name] = now + (at - part.pivot)
 			world[name] = now + at
 		end
+	end
+	if struck > 0.001 and input.near then -- all of it is held back as far as its head would come too near; the arms are long enough
+		local ahead = -math.min((world.Head * CFG.Face[1]).Z, (world.Head * CFG.Face[2]).Z)
+		local slides = comes * math.clamp(-drawn, 0, 1)
+		local over = ahead + slides - (input.near - gap)
+		local held = (math.min(CFG.GapEase * math.log(1 + math.exp(math.min(over / CFG.GapEase, 40))), CFG.HoldBack) - slides) * struck * raise
+		pose.Trunk += Vector3.new(0, 0, held)
+		for name, at in world do world[name] = at + Vector3.new(0, 0, held) end
 	end
 	state.headAt = world.Head
 
@@ -4870,69 +5122,2395 @@ return {
 	} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3?, shut: Vector3?, axis: Vector3?, open: number? } },
 }
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.CradleMotion', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how the Cradle moves: breathing and feeding what it holds, waking, curling tighter, striking with loose feelers, letting its brood out, its end. Maths only.
+-- Dependencies: MotionMath, BoneRig, StrikeFlow, EyeCluster, StooperMotion (how a sleeper is laid down).
+-- Public: CradleMotion.new(parts, feelers, brood) -> state; update(state, dt, input) -> pose, sleepers; Moves, EndSeconds, BirthSeconds, GrowSeconds, Call, Arms.
+--
+-- parts: name -> { parent, pivot, centre, hinge? }, studs from the middle of the curl, at rest (= feeding), forward -Z.
+-- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's Transform. sleepers[k]: joint -> degrees, as StooperMotion's.
+-- state.feelers[k].at[i] and .pad: where the bones of each feeler are, in the axes of the root.
+-- state.beads: { place, size (studs), strength }: pearl light that runs up the feelers and drops from the hood into the unborn. state.dark: how far its light is gone.
+-- state.born[k]: where a rolled up one that has left its pocket is; from `down` on it lies on the floor and is a creature of its own.
+-- A feeler has one end on a brow and one under a plate of her body: the floor between them keeps still while she breathes. Four at the front let go in a fight and strike.
+local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
+local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
+local STOOPER = require(script.Parent:WaitForChild("StooperMotion")) :: any
+
+export type Feeler = { root: Vector3, turn: number, bow: number, path: { Vector3 } } -- the model's: its sleeper, and where its bones lie, from the brow to the plate
+export type Pocket = { name: string, out: Vector3, size: number } -- a brood ball, the way out of its pocket and its radius
+export type Input = {
+	mode: string?, -- "still" (feeding, nil too) | "fighting" | "ending"
+	look: Vector3?, -- the nearest player's head, in the axes of the root
+	guard: boolean?, -- while fighting: drawn as tight as it goes, every plate shut
+	hurt: number?, -- seconds since it was struck hard
+	call: number?, -- seconds since it began to call; after CFG.Call.Silent it hangs still and open: the players' chance
+	birth: number?, -- seconds since it began to let a wave of its brood out
+	strikes: { [number]: { move: string, frame: number, aim: number } }?, -- arm 1 to 4 -> a name in Moves, its frame (60 a second), and radians about Y from straight ahead (left is more)
+}
+
+local CradleMotion = {}
+
+local CFG = {
+	Floor = -20.5, Lie = 0.24, -- studs from the root, and how high a feeler's middle lies over the floor
+	-- breath
+	Breath = 7.4, SleeperBreath = 4.4, -- seconds
+	Bob = 0.75, Sway = 0.4, Yaw = 1.8, Roll = 1.1, -- studs she rises, studs to the side, degrees she turns and tips, all slowly
+	Later = 0.3, -- by how much of a breath the hood comes after the tail: every movement goes through her as a wave
+	-- the curl drawn tight: degrees each coil turns (+ is towards the hollow)
+	Tight = { Coil1 = 7, Coil2 = 6, Coil3 = 4.5, Coil5 = 3, Coil6 = 3.4, Coil7 = 3.8, Coil8 = 4 },
+	-- shares of that, for the tail and for the neck; the third, how much a breath adds and takes. The plates were looked at from -8 to 3.5
+	Curls = { Asleep = { -0.5, -0.45, 0.7 }, Feeding = { 0, 0.1, 0.25 }, Ready = { 0.95, 0.1, 0.35 }, Guard = { 3.3, 0.45, 0 }, Hum = { -0.4, -1.5, 0 }, Open = { -1.5, -1.1, 0 }, Limp = { -2.4, -3, 0 }, Last = 1.1 },
+	Jerk = { 1.3, 0.22 }, -- struck: so much of a curl at once, and the seconds it takes from the tail to the hood
+	-- feeding, in seconds of one meal
+	Meal = { 9.5, 12 }, Draw = 2.8, Gulp = 6.2, Squeeze = 6.8, Drop = 7.3, Fall = 1.5, Stir = 8.7, -- the light runs along her; goes up the neck; the folds draw tight; a drop falls; the unborn moves
+	Plate = 1, PlateWave = 4.2, PlateBreath = 2.6, PlateMax = 9, Wary = 3, Call = { Hum = 2.6, Silent = 2.9, Over = 6, Lift = 6 }, -- degrees the plates stand open: always, more as the light passes, breathing, in a fight; seconds and degrees of the call
+	Wake = 0.9, Heed = { 9, 12 }, -- someone comes near: seconds her hood looks before she curls, and degrees each part of the neck and the head turn to who it is
+	Glow = 1, -- the light under her skin
+	Seat = CFrame.new(1.2, -1.2, 0.27), -- the collar sits this much deeper in the first plates than in the model, so no bend opens the joint
+	Hood = 1.3, -- studs the hood rises off the clear skin with a breath
+	Knead = 0.26, KneadTime = 4.4, KneadDraw = 0.3, -- studs, seconds, studs
+	Lash = { 9, 0.62, 2.9 }, -- degrees the thin legs stroke, radians from one to the next, seconds a stroke
+	Bow = 27, -- degrees the sleepers' heads hang
+	-- the unborn
+	Lag = 3.1, Damp = 0.35, Hang = 0.55, -- it hangs in its skin and comes after her: speed, how soon that dies down, how much of her own sway it leaves behind
+	Curl = 14, Nod = 16, Bud = 9, -- degrees it moves in its sleep
+	-- the loose feelers
+	Arms = { 1, 12, 13, 27 }, -- which feelers let go in a fight: the two at each side of the gap before her
+	Haste = 1.6, Let = 1.5, Take = 2.2, -- in a fight a sleeper is laid down so much faster; seconds in which a feeler then rises, or lies down again
+	Aim = { -0.42, -0.08 }, -- radians a strike turns inward and outward at most: further out the sleepers lie
+	HeldHz = { 20, 30 }, -- times a second a feeler that holds its sleeper is worked out, calm and in a fight: one after another, as they hardly move
+	Weave = 5, -- degrees they weave
+	Swing = 0.17, Crest = { 18, 0.34 }, -- a strike runs out along a feeler like a wave: seconds its end comes after its root; degrees the crest lifts it as it passes, and over which share of it
+	Teeter = 9, -- degrees the end of a raised feeler sways
+	Swell = { Curl = 1.1, Plates = 3.4, Ahead = 30, Wide = 15, Close = 0.55, Draw = 17 }, -- before that it runs through her, from her tail to her hood: how much of a curl, degrees the plates stand up with it, frames before the hit it sets out from the tail, frames each coil feels it; how much closer she curls while she strikes; degrees the other feelers draw back and come forward with her
+	Apart = 14, -- degrees the outer two rise further to their own side, clear of the inner two
+	Rear = 0.95, -- how far she draws back while a strike builds up, against how far she comes forward with it
+	Dust = 1.1, -- seconds the dust of a blow hangs
+	Birth = { Grow = 6, Each = 0.75, Push = 1.1, Rest = 0.35, Gravity = 55, Out = 3.6, Apart = { -0.9, 1.2, 0.2, -1.6 } }, -- seconds in which the next one grows in the pocket, seconds between two, seconds to squeeze out, to hang in the rim; studs a second squared; studs a second away from her; and to which side each goes
+	End = { Shut = 0.5, Hold = 2.6, Unroll = { 0.45, 5 }, Out = { 6.5, 1.8 }, Settle = 0.7, Lift = 3.2, Hang = { 6.2, 13 }, Sink = 7.5, Arms = 5.4, Low = 3.75, Roll = 5, Go = 3.4, Each = 0.25, Gently = 0.85, Dark = 0.55 }, -- all plates shut at once; for one breath; then she opens like a fern that dies, each coil so many seconds after the one before it and for so long; her light goes out in the time it takes from tail to hood, and each part for so long; studs the unborn settles into her hollow, studs her hood lifts as she opens, and the seconds in which it sinks again, last of all, until it rests just over the unborn; she has sunk so many studs and rolled over so many degrees by then, her loose feelers lie on the floor sooner; the first sleeper is let go, and one after another, from her tail to her hood, so many seconds apart, laid down so much slower
+}
+CFG.Under = {} :: any -- where that light lies: on the skin of the hollow, in the axes of each coil
+for k, name in { "Coil1", "Coil2", "Coil3", "Coil4", "Coil5", "Coil6", "Coil7", "Coil8" } do
+	local a = math.rad(({ -165, -140, -105, -82, -55, -25, 0, 35 })[k])
+	CFG.Under[name] = Vector3.new(-2.4 * math.cos(a), -2.4 * math.sin(a), -1.2)
+end
+CradleMotion.EndSeconds = 17.5
+local BIRTH, END = CFG.Birth, CFG.End
+CradleMotion.BirthSeconds, CradleMotion.GrowSeconds = 5, BIRTH.Grow
+CradleMotion.Call, CradleMotion.Arms = CFG.Call, CFG.Arms
+
+local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
+local place, tilt, soft, swung, bounded, carry = RIG.place, RIG.tilt, RIG.soft, RIG.swung, RIG.bounded, RIG.carry
+local GO = STOOPER.LayTimes -- a sleeper goes down on its knees and over, the pad on its brow all the way; then the pad opens
+local COILS = { "Coil4", "Coil3", "Coil2", "Coil1", "Coil5", "Coil6", "Coil7", "Coil8" } -- parents first
+local ALONG = { Coil1 = 0.05, Coil2 = 0.17, Coil3 = 0.29, Coil4 = 0.41, Coil5 = 0.55, Coil6 = 0.69, Coil7 = 0.83, Coil8 = 0.95 } -- from the end of the tail to the neck
+local KEY_CURL, KEY_WIDE = {}, {}
+for name in ALONG do KEY_CURL[name], KEY_WIDE[name] = name .. "Curl", name .. "Wide" end
+local LINKS = 16 -- pieces of a feeler
+local LONG = 26 / LINKS -- studs each
+
+type Strand = {
+	seat: CFrame, path: { Vector3 }, rest: { CFrame }, home: CFrame, padRest: CFrame, coil: string,
+	grip: { number }, -- how much each point goes along with her body: 0 on the floor and on the brow, 1 under her plate
+	floor: number, -- the piece that lies on the floor nearest the brow
+	at: { CFrame }, pad: CFrame, points: { Vector3 }, held: { Vector3 }, ways: { Vector3 }, goes: { Vector3 }, long: { number }, limp: { Vector3 },
+	turn: number, -- how many let go before it at her end
+	way: string, -- how its sleeper goes down
+	free: number, -- seconds since it let go of its sleeper
+	takes: boolean?, -- it takes its sleeper up again
+	arm: number?, side: number, loose: number, seed: number,
+	waited: number, -- seconds since it was last worked out while it holds on
+	fresh: boolean?, -- worked out since whoever draws it last looked, who then clears this
+}
+
+---------------------------------------------------------------------------
+-- Attacks of the loose feelers, 60 frames a second. A shape is how a feeler runs from her body to its end, at five places along it:
+-- degrees up from level, and degrees to its own side of straight ahead.
+---------------------------------------------------------------------------
+type Shape = { up: { number }, side: { number } }
+local SHAPES: { [string]: Shape } = {
+	-- risen like a snake before her, the pad looking down
+	Ready = { up = { -22, -4, 72, 58, -48 }, side = { 26, 34, 24, 14, 6 } },
+	-- risen in an S like a cobra, the neck bent back and the pad looking at whoever it is; then to its full height
+	Gather = { up = { -28, -2, 64, 40, -66 }, side = { 22, 30, 24, 10, 0 } },
+	SlamWarn = { up = { -26, 22, 116, 116, -8 }, side = { 10, 14, 10, -6, -14 } },
+	SlamHigh = { up = { -8, 64, 100, 84, -22 }, side = { 8, 12, 10, 0, -10 } },
+	SlamFall = { up = { -26, -8, 28, 22, 6 }, side = { 4, 0, -4, -5, -5 } },
+	Slam = { up = { -36, -28, -14, -8, -4 }, side = { 0, -3, -5, -5, -5 } },
+	Lie = { up = { -36, -29, -15, -8, -3 }, side = { 0, -2, -4, -3, 1 } },
+	-- far out to its own side and high, bent back like a hook
+	SweepWarn = { up = { -20, 16, 54, 50, 8 }, side = { 30, 44, 64, 100, 156 } },
+	SweepHigh = { up = { -14, 34, 66, 58, 14 }, side = { 38, 58, 84, 122, 176 } },
+	SweepIn = { up = { -28, -18, -4, 1, 0 }, side = { 6, 14, 32, 62, 100 } },
+	Sweep = { up = { -28, -18, -4, 2, 3 }, side = { -4, -8, -4, 8, 26 } },
+	SweepOut = { up = { -26, -16, -2, 3, 4 }, side = { -14, -28, -42, -50, -50 } },
+	-- out of the way of another that swings low: straight up, close to her
+	Aside = { up = { -14, 26, 84, 74, -6 }, side = { 24, 30, 22, 8, -8 } },
+	-- after the call: all of it hangs
+	-- at her end: on the floor before her, curled up
+	Fallen = { up = { -38, -26, -6, 0, 0 }, side = { -20, -16, 100, 220, 290 } },
+	FallenOut = { up = { -38, -26, -6, 0, 0 }, side = { -30, -20, 130, 260, 400 } },
+	Droop = { up = { -20, 6, 60, -40, -80 }, side = { 26, 30, 20, 10, 0 } },
+}
+type Key = { at: number, to: string }
+-- Each builds up all the way to `strike`, first fast, then slower and tighter; then it runs out along the feeler, and settles.
+export type Move = { frames: number, hit: { number }, strike: number, next: number, keys: { Key } }
+local MOVES: { [string]: Move } = {
+	Slam = { frames = 180, hit = { 84, 94 }, strike = 63, next = 100, keys = { { at = 0, to = "Ready" }, { at = 16, to = "Gather" }, { at = 38, to = "SlamWarn" }, { at = 63, to = "SlamHigh" }, { at = 73, to = "SlamFall" }, { at = 82, to = "Slam" }, { at = 98, to = "Lie" }, { at = 166, to = "Ready" } } },
+	Sweep = { frames = 198, hit = { 86, 104 }, strike = 66, next = 112, keys = { { at = 0, to = "Ready" }, { at = 36, to = "SweepWarn" }, { at = 66, to = "SweepHigh" }, { at = 78, to = "SweepIn" }, { at = 88, to = "Sweep" }, { at = 101, to = "SweepOut" }, { at = 184, to = "Ready" } } },
+}
+CradleMotion.Moves = MOVES
+
+local function across(list: { number }, s: number): number -- s: 0 at her body to 1 at its end
+	local x = math.clamp(s, 0, 1) * 4
+	local i = math.min(math.floor(x), 3)
+	local a, b, c, d = list[math.max(i, 1)], list[i + 1], list[i + 2], list[math.min(i + 3, 5)]
+	local u, p, q = x - i, (c - a) / 2, (d - b) / 2
+	return b + u * (p + u * (3 * (c - b) - 2 * p - q + u * (2 * (b - c) + p + q)))
+end
+
+-- Two angles at once, one flow through all keys.
+local function shaped(move: Move, frame: number, s: number): (number, number)
+	local keys = move.keys
+	local i = #keys - 1
+	while i > 1 and frame < keys[i].at do i -= 1 end
+	local ka, kb, kc, kd = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, #keys)]
+	local a, b, c, d = SHAPES[ka.to], SHAPES[kb.to], SHAPES[kc.to], SHAPES[kd.to]
+	local h0, h1, h2 = kb.at - ka.at, kc.at - kb.at, kd.at - kc.at
+	local u = math.clamp((frame - kb.at) / h1, 0, 1)
+	return FLOW.between(across(a.up, s), across(b.up, s), across(c.up, s), across(d.up, s), h0, h1, h2, u),
+		FLOW.between(across(a.side, s), across(b.side, s), across(c.side, s), across(d.side, s), h0, h1, h2, u)
+end
+
+local function heading(up: number, side: number): Vector3 -- degrees; side: + is to the left (-X)
+	local e, a = rad(up), rad(side)
+	return Vector3.new(-sin(a) * cos(e), sin(e), -cos(a) * cos(e))
+end
+
+---------------------------------------------------------------------------
+local CROWN = Vector3.new(0, cos(rad(20)), -sin(rad(20))) -- the way a feeler stands on a brow, in the axes of the sleeper
+local PAD = CFrame.new(0, 5.1848, -0.3927) -- the pad on it: the model's
+local MIDDLE = CFrame.new(0, 3, 0) -- the middle of a standing sleeper's root part, over its seat
+local STOOD = (MIDDLE * STOOPER.headOf({ hips = CFrame.new(), W = { 0, 0, 0 }, N = { -CFG.Bow, 0, 0 } })):Inverse()
+
+-- One round curve from a, leaving it along `out`, to b, coming in along `into`; its place and its way.
+local function curved(a: Vector3, out: Vector3, b: Vector3, into: Vector3, u: number): (Vector3, Vector3)
+	local far = (b - a).Magnitude
+	local p, q = out * far, into * far
+	local c, d = 3 * (b - a) - 2 * p - q, 2 * (a - b) + p + q
+	return a + u * (p + u * (c + u * d)), p + u * (2 * c + 3 * u * d)
+end
+
+function CradleMotion.new(parts: any, feelers: { Feeler }, brood: { Pocket }): any
+	local state: any = RIG.new(parts)
+	state.t, state.meal, state.mealAt, state.calm = 0, 0, 0, 0
+	state.woke, state.waves, state.heaves = 0, {}, 0
+	state.eyes = EYES.groups(parts)
+	state.beads, state.puffs, state.born, state.dark, state.ending = {}, {}, {}, 0, 0
+	state.sleepers, state.feelers, state.brood = {}, {}, brood
+	state.plates, state.lashes, state.balls, state.folds, state.bands, state.buds, state.scales, state.spring = {}, {}, {}, {}, {}, {}, {}, {}
+	local mouth, count = Vector3.new(), 0
+	for name, part in parts do
+		if string.match(name, "^Knead") then mouth += part.pivot count += 1 end
+	end
+	mouth /= math.max(count, 1)
+	state.mouth = mouth
+	for name, part in parts do
+		local n = tonumber(string.match(name, "%d+"))
+		if string.match(name, "^Plate") then table.insert(state.plates, { name = name, axis = part.hinge, along = (n - 1) / 23, last = 0, coil = part.parent, side = string.byte(name, -1) % 5 })
+		elseif string.match(name, "^Keel") then table.insert(state.plates, { name = name, axis = part.hinge, along = 1.02 + 0.05 * (4 - n), last = 0, keel = true, side = 0 })
+		elseif string.match(name, "^Scale") then table.insert(state.scales, { name = name, axis = part.hinge, row = n, last = 0 })
+		elseif string.match(name, "^Lash") then table.insert(state.lashes, { name = name, n = n, last = 99 })
+		elseif string.match(name, "^Knead") then
+			local inward = mouth - part.pivot
+			table.insert(state.folds, { name = name, ring = n, column = string.byte(name, -1) - 65, inward = Vector3.new(inward.X, 0, inward.Z).Unit })
+		elseif string.match(name, "^Band%dA$") then
+			local names = {} for i, letter in { "A", "B", "C", "D" } do names[i] = "Band" .. n .. letter end
+			local at, ways, off = {}, {}, {}
+			for i, one in names do at[i] = parts[one].pivot end
+			for i = 1, 4 do ways[i] = (at[math.min(i + 1, 4)] - at[math.max(i - 1, 1)]).Unit end
+			for i = 1, 4 do off[i] = at[i] - curved(at[1], ways[1], at[4], ways[4], (i - 1) / 3) end
+			table.insert(state.bands, { names = names, coil = part.parent, ways = ways, off = off })
+		elseif string.match(name, "^Bud%d$") then table.insert(state.buds, { name = name, tip = name .. "Tip", n = n, axis = (part.pivot - parts.Crown.pivot).Unit:Cross(Vector3.new(0, 1, 0)).Unit })
+		elseif string.match(name, "^Ball") then table.insert(state.balls, { name = name, n = n }) end
+	end
+	for _, list in { state.plates, state.lashes, state.folds, state.bands, state.buds, state.balls, state.scales } do table.sort(list, function(a, b) return (a.name or a.names[1]) < (b.name or b.names[1]) end) end
+	for _, one in brood do state.born[one.name] = { at = parts[one.name].pivot, down = false, out = 0 } end
+	for k, f in feelers do
+		local path = table.clone(f.path)
+		for _ = 1, 4 do -- no corners
+			local before = path[1]
+			for i = 2, LINKS do
+				local here = path[i]
+				path[i] = (before + here * 2 + path[i + 1]) / 4
+				before = here
+			end
+		end
+		f = { root = f.root, turn = f.turn, path = path }
+		local seat = CFrame.new(f.root.X, CFG.Floor, f.root.Z) * -- on the floor under it: that is where the feeler's own model is measured from
+			 CFrame.Angles(0, rad(f.turn), 0)
+		local base, near, coil = f.path[LINKS + 1], math.huge, "Coil4"
+		for _, plate in state.plates do -- it comes out from under the plate nearest to its end
+			local far = (parts[plate.name].centre - base).Magnitude
+			if plate.coil and far < near then near, coil = far, plate.coil end
+		end
+		local s: Strand = {
+			seat = seat, path = f.path, rest = {}, home = CFrame.new(), padRest = CFrame.new(), coil = coil, grip = {}, floor = 7,
+			at = {}, pad = CFrame.new(), points = table.clone(f.path), held = {}, ways = {}, goes = {}, long = {}, limp = {}, free = 0, turn = 0, way = "Middle", side = if f.root.X < 0 then 1 else -1, loose = 0, seed = k, waited = 1,
+		}
+		s.arm = table.find(CFG.Arms, k)
+		local lies = 1
+		for i, p in f.path do if p.Y < CFG.Floor + 0.9 then lies = math.max(lies, i) end end
+		for i = 1, LINKS + 1 do s.grip[i] = MM.between(i, lies, LINKS) end
+		for i, p in f.path do if p.Y < CFG.Floor + 0.6 then s.floor = i break end end
+		for i = 1, LINKS do -- from her to the brow
+			local way = f.path[i] - f.path[i + 1]
+			s.ways[i], s.long[i] = way.Unit, way.Magnitude
+		end
+		-- let go, its end lies curled on the floor
+		local turn = if k % 2 == 0 then 1 else -1
+		for i = 1, LINKS do
+			s.limp[i] = s.ways[i]
+			if i < s.floor then
+				local flatway = s.ways[s.floor]
+				s.limp[i] = CFrame.Angles(0, turn * rad(27 * (s.floor - i) + 14 * sin(k * 2.3)), 0) * Vector3.new(flatway.X, 0, flatway.Z).Unit
+			end
+		end
+		-- how its pieces are turned as it lies: each the shortest turn from the one before it, from the brow on
+		local before, way = seat.Rotation, seat.Rotation * CROWN
+		for i = 1, LINKS do
+			local to = -s.ways[i]
+			before = MM.align(way, to) * before
+			way = to
+			s.rest[i] = before
+		end
+		s.padRest = (s.rest[1] + f.path[1]):Inverse() * (seat * PAD)
+		s.home = s.rest[LINKS]
+		for i = 1, LINKS do s.at[i] = s.rest[i] + f.path[i] end
+		s.pad = seat * PAD
+		state.feelers[k] = s
+		state.sleepers[k] = {}
+	end
+	local order = table.clone(state.feelers)
+	table.sort(order, function(a, b) return a.seat.X < b.seat.X end) -- her tail is at -X
+	for i, s in order do s.turn = i - 1 end
+	return state
+end
+
+---------------------------------------------------------------------------
+-- The sleepers: they stand bowed and breathe; let go, they are laid down on the floor, asleep.
+---------------------------------------------------------------------------
+local function dress(state: any, k: number)
+	local s, f = state.sleepers[k], state.feelers[k]
+	local breath = 0.5 + 0.5 * sin(2 * pi * (state.t / CFG.SleeperBreath + 0.37 * k))
+	local lazy = 1 - MM.between(f.free, 0.4, 2.9)
+	local lean = 1.6 * breath * lazy
+	s.shrugR, s.shrugL = 0, 0
+	s.hips = CFrame.new(0, -0.03 * (1 - breath) * lazy, 0)
+	s.W, s.N = { lean, 0, 0 }, { -lean - CFG.Bow, 0, 0 }
+	s.RS, s.LS = { 3 + (k * 5) % 4, 0, 3 + 1.5 * breath * lazy }, { 3 + (k * 7) % 5, 0, -3 - 1.5 * breath * lazy }
+	s.RE, s.LE = { 7 + (k * 3) % 5, 0, 0 }, { 7 + (k * 11) % 6, 0, 0 }
+	-- now and then one of them moves a hand
+	local turn = state.t / 6.5 + MM.chance(k) * 9
+	local hand = if MM.chance(math.floor(turn) * 3 + k) < 0.2 then MM.swell(turn % 1, 0.4, 0.43, 0.45, 0.55) else 0
+	s.RW, s.LW = { 14 * hand * lazy, 0, 0 }, { 0, 0, 0 }
+	s.RH, s.LH, s.RK, s.LK, s.RA, s.LA = { 0, 0, 2 }, { 0, 0, -2 }, { 0, 0, 0 }, { 0, 0, 0 }, { 0, 0, -2 }, { 0, 0, 2 }
+	s.chest = Vector3.new()
+	STOOPER.lay(s, f.way, f.free, breath)
+end
+
+---------------------------------------------------------------------------
+-- The feelers
+---------------------------------------------------------------------------
+-- Turns the pieces so they run through the points, from her body to the end: each the shortest turn from the one before it, so nothing twists.
+local function dressStrand(s: any, first: CFrame)
+	local before, way = first, first * CROWN
+	for i = LINKS, 1, -1 do
+		local to = (s.points[i + 1] - s.points[i]).Unit -- a piece grows from its end towards her
+		before = MM.align(way, to) * before
+		way = to
+		s.at[i] = before + s.points[i]
+	end
+end
+
+local function lieDown(p: Vector3): Vector3 -- never below the floor, and without a corner where it comes to it
+	local over = p.Y - (CFG.Floor + CFG.Lie)
+	return Vector3.new(p.X, CFG.Floor + CFG.Lie + (if over > 1 then over else math.log(1 + math.exp(6 * over)) / 6), p.Z)
+end
+
+local function strand(state: any, s: any, dt: number, input: Input, hum: number, held: boolean, ripple: number, droop: number, fighting: boolean, ending: boolean, fallen: number)
+	local moved = carry(state, s.coil)
+	local first = moved.Rotation * s.home
+	local lies = MM.between(s.free, GO.Open[1], GO.Lift[2]) * (if s.arm and (not ending or s.loose > 0) then MM.smooth(1.5 * s.loose) else 1) -- how far it has forgotten where it held on
+	-- taking one up again it goes down to the head where that lies, holds on, and lifts it all the way
+	local onto = if s.takes then MM.between(s.free, 2.4, 3.4) else 0
+	local gone = if onto > 0 then s.seat * MIDDLE * STOOPER.headOf(state.sleepers[s.seed]) * STOOD * s.seat:Inverse() else s.seat
+	if lies < 1 then -- a brow at one end, her plate at the other
+		for i = 1, LINKS + 1 do
+			local g, p = s.grip[i], s.path[i]
+			if g > 0 then p = p:Lerp(moved * p, g) end
+			if ripple > 0 and i >= s.floor then -- the light lifts it a little as it passes under the skin
+				p += Vector3.new(0, 0.12 * MM.smooth(1 - math.abs(i - ((LINKS + 6) * ripple - 2)) / 2.5), 0)
+			end
+			if s.free > 0 and i < s.floor then -- the pad goes down with the head
+				local down = s.seat.Rotation * STOOPER.headGone(s.way, s.free)
+				if onto > 0 then down = down:Lerp(gone * p - p, onto) end
+				p += down * ((s.floor - i) / (s.floor - 1))
+				p = Vector3.new(p.X, math.max(p.Y, CFG.Floor + CFG.Lie), p.Z)
+			end
+			s.held[i] = p
+		end
+	end
+	if held and s.free == 0 then
+		for i = 1, LINKS + 1 do s.points[i] = s.held[i] end
+		dressStrand(s, first)
+		return
+	end
+	s.points[LINKS + 1] = moved * s.path[LINKS + 1]
+	local strike = s.arm and input.strikes and input.strikes[s.arm]
+	local own = s.strike
+	if strike then
+		if not own or own.move ~= strike.move or strike.frame < own.frame then own = { move = strike.move, aim = math.clamp(strike.aim * s.side, CFG.Aim[1], CFG.Aim[2]) } s.strike = own end
+		own.frame = strike.frame
+		if own.frame < MOVES[own.move].strike - 4 then own.aim = math.clamp(strike.aim * s.side, CFG.Aim[1], CFG.Aim[2]) end -- until it comes forward it may still follow whom it is meant for
+	end
+	local act = soft(state, "act" .. s.seed, if strike then 1 else 0, 14, dt)
+	local aside = 0
+	if s.arm then
+		local other = false
+		for arm, one in input.strikes or {} do if arm ~= s.arm and one.move == "Sweep" and one.frame < MOVES.Sweep.hit[2] + 20 then other = true end end
+		aside = soft(state, "aside" .. s.seed, if other then 1 else 0, 6, dt) * (1 - act)
+	end
+	for i = LINKS, 1, -1 do
+		local along = (LINKS - i + 0.5) / LINKS
+		local way = s.ways[i]:Lerp(s.limp[i], if s.arm and not ending then 0 else 1).Unit
+		if s.arm then
+			local up, side = across(SHAPES.Ready.up, along), across(SHAPES.Ready.side, along)
+			if s.arm > 2 then up, side = up - 10 * along, side + 10 else side *= 0.6 end -- the outer two stand lower and wider
+			-- it weaves, the wave runs outward
+			local t = state.t * 1.5 + s.seed * 1.9
+			up += CFG.Weave * along * sin(t - 4 * along) * (1 - act)
+			side += 1.6 * CFG.Weave * along * sin(0.62 * t - 3.2 * along + 1) * (1 - act)
+			up -= CFG.Swell.Draw * along * state.heaves * (1 - act)
+			if hum > 0 then up += 5 * hum * along * sin(state.t * 2 * pi * 6 - 5 * along) end -- all of them tremble with the call
+			if aside > 0 then
+				local u, v = across(SHAPES.Aside.up, along), across(SHAPES.Aside.side, along)
+				if s.arm > 2 then u, v = u - 16 * along, v + 37 end
+				up, side = up + (u - up) * aside, side + (v - side) * aside
+			end
+			if droop > 0 then
+				local u, v = across(SHAPES.Droop.up, along), across(SHAPES.Droop.side, along)
+				up, side = up + (u - up) * droop, side + (v - side) * droop
+			end
+			if fallen > 0 then
+				local shape = if s.arm > 2 then SHAPES.FallenOut else SHAPES.Fallen
+				local u, v = across(shape.up, along), across(shape.side, along)
+				up, side = up + (u - up) * fallen, side + (v - side) * fallen
+			end
+			if own and act > 0 then
+				local move = MOVES[own.move]
+				local u, v = shaped(move, own.frame - 60 * CFG.Swing * along, along)
+				local crest = (own.frame - move.strike) / (move.hit[2] + 6 - move.strike)
+				if crest > 0 and crest < 1.6 then u += CFG.Crest[1] * MM.smooth(1 - math.abs(along - 1.2 * crest) / CFG.Crest[2]) end
+				v += math.deg(own.aim) * MM.between(own.frame, move.strike - 4, move.hit[1]) * math.min(1, along * 3)
+				local swaying = along * MM.swell(own.frame, 4, 18, 24, move.strike) -- its end sways, less and less as it aims
+				u += CFG.Teeter * swaying * sin(0.24 * own.frame - 3 * along)
+				v += 1.6 * CFG.Teeter * swaying * cos(0.24 * own.frame - 3 * along)
+				if s.arm > 2 then v += CFG.Apart * along * FLOW.drawn(own.frame, 0, move.strike, move.hit[1]) end
+				up, side = up + (u - up) * act, side + (v - side) * act
+			end
+			local risen = s.loose
+			if risen > 0 then
+				local to = heading(up, side * s.side)
+				local axis, angle = MM.align(way, to):ToAxisAngle()
+				way = CFrame.fromAxisAngle(axis, angle * MM.smooth(math.clamp(risen * 1.35 - 0.35 * (if s.sinks then 1 - along else along), 0, 1))) * way
+			end
+		end
+		s.goes[i] = way
+	end
+	for i = LINKS, 1, -1 do -- each piece goes half the way of its neighbours: no corners
+		local way = (2 * s.goes[i] + s.goes[math.min(i + 1, LINKS)] + s.goes[math.max(i - 1, 1)]).Unit
+		s.points[i] = lieDown(s.points[i + 1] + way * (s.long[i] + (LONG - s.long[i]) * s.loose))
+	end
+	if lies < 1 then -- from there its end comes off the brow, up first
+		for i = 1, LINKS + 1 do s.points[i] = s.held[i]:Lerp(s.points[i], lies) end
+	end
+	local off = if s.takes then 0 else 1.1 * MM.swell(s.free, GO.Open[1], GO.Open[2], GO.Open[2] + 0.1, GO.Lift[2])
+	if off > 0 then for i = 1, s.floor do s.points[i] += Vector3.new(0, off * (1 - (i - 1) / s.floor), 0) end end
+	dressStrand(s, first)
+end
+
+---------------------------------------------------------------------------
+-- One frame
+---------------------------------------------------------------------------
+function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]: CFrame }, { any })
+	state.t += dt
+	local t, parts = state.t, state.parts
+	local mode = input.mode or "still"
+	local look = input.look
+	local fighting, ending = mode == "fighting", mode == "ending"
+	state.ending = if ending then state.ending + dt else 0
+	local gone = state.ending
+	local call = if fighting and input.call and input.call < CFG.Call.Over then input.call else nil
+	local hum = if call then MM.swell(call, 0, 0.5, CFG.Call.Hum - 0.3, CFG.Call.Hum) else 0
+	local silent = soft(state, "silent", if call and call > CFG.Call.Hum then 1 else 0, 7, dt)
+	local shut = soft(state, "shut", if input.guard or (gone > 0 and gone < END.Hold) then 1 else 0, 13, dt)
+	local still = math.max(silent, MM.swell(gone, 0.2, 0.6, END.Hold - 0.4, END.Hold)) -- even her breath stops
+	local spent = MM.between(gone, END.Hold, END.Sink)
+	local hurt = if input.hurt then MM.pulse(input.hurt, 0.09, 0.7) else 0
+	local wary = soft(state, "wary", if fighting then 1 else 0, 2.5, dt)
+	state.calm += dt * (1 - still) * (1 - 0.6 * spent)
+	local calm = state.calm
+
+	-- the meal
+	local since = calm - state.mealAt
+	if not state.mealLong then state.mealLong = CFG.Meal[1] end
+	if since > state.mealLong then
+		state.meal += 1
+		state.mealAt += state.mealLong
+		since -= state.mealLong
+		state.mealLong = CFG.Meal[1] + (CFG.Meal[2] - CFG.Meal[1]) * MM.chance(state.meal)
+	end
+	local fed = (1 - wary) * (1 - math.min(1, gone))
+	local runs = (since - CFG.Draw) / (CFG.Gulp - CFG.Draw) -- 0 at the end of her tail to 1 in the neck
+	local function passing(along: number, wide: number): number return fed * MM.smooth(1 - math.abs(runs * 1.25 - 0.12 - along) / wide) end
+	local gulp = fed * MM.swell(since, CFG.Gulp - 0.5, CFG.Gulp + 0.1, CFG.Gulp + 0.3, CFG.Squeeze + 0.2)
+	local squeeze = fed * MM.swell(since, CFG.Squeeze - 0.35, CFG.Squeeze + 0.25, CFG.Squeeze + 0.35, CFG.Drop + 0.5)
+
+	-- her body: it hangs just over the floor, and every coil breathes a little after the one before it
+	local breath = 2 * pi * calm / CFG.Breath
+	local sink = END.Low * spent
+	local alive = 1 - spent
+	local rise = CFG.Bob * alive * (1 - 0.6 * wary) * sin(breath - 0.9) + 0.35 * wary * alive - 0.9 * hurt + 0.8 * hum - 1.3 * silent - 0.5 * shut * alive
+	local sway = CFG.Sway * alive * sin(breath * 0.43)
+	-- she draws back before a strike and gives herself into it; the coils follow
+	local heave, swingTo, jar = 0, 0, 0
+	local W = CFG.Swell
+	local waves = state.waves -- when a swell set out from the end of her tail, frames ago
+	table.clear(waves)
+	local puffs = state.puffs
+	table.clear(puffs)
+	local wind = 0 -- how near the next strike is
+	for arm, one in input.strikes or {} do
+		local move = MOVES[one.move]
+		local f = one.frame
+		wind = math.max(wind, FLOW.drawn(f, 0, move.strike, move.hit[1]))
+		local go = MM.swell(f, move.strike, move.hit[1] + 3, move.hit[1] + 6, move.frames - 40) - CFG.Rear * MM.swell(f, 4, move.strike, move.strike, move.hit[1])
+		heave += go
+		table.insert(waves, f - move.hit[1] + W.Ahead)
+		if one.move == "Slam" and f > move.hit[1] then -- it lands: the floor jars her, and dust goes up along it
+			local ago = (f - move.hit[1]) / 60
+			jar += MM.pulse(ago, 0.03, 0.5) * sin(ago * 2 * pi * 11)
+			local s = state.feelers[CFG.Arms[arm]]
+			if ago < CFG.Dust then for i = 1, 9, 2 do table.insert(puffs, { s.points[i], 0.8 + 2.6 * math.sqrt(ago / CFG.Dust), 0.5 * (1 - ago / CFG.Dust) * math.min(1, ago * 20) }) end end
+		end
+		swingTo += go * (if one.move == "Sweep" then -1.6 else 0.7) * state.feelers[CFG.Arms[arm]].side
+	end
+	heave = soft(state, "heave", math.clamp(heave, -1, 1), 13, dt)
+	state.heaves = heave
+	local close = soft(state, "close", if #waves > 0 then W.Close else 0, 2.5, dt)
+	local function swelling(along: number): number -- how much of the swells before her strikes is here now
+		local most = 0
+		for _, f in waves do most = math.max(most, MM.smooth(1 - math.abs(f - W.Ahead * 0.85 * along) / W.Wide)) end
+		return most
+	end
+	swingTo = soft(state, "swingTo", math.clamp(swingTo, -2, 2), 13, dt)
+	local lean = Vector3.new(sway + 0.12 * jar, rise - sink + 0.3 * jar, 0.7 * CFG.Sway * alive * sin(breath * 0.31 + 1) + 1.6 * hurt) + Vector3.new(0, -0.9, -0.8) * heave
+	place(state, "Root", CFrame.new(lean) * CFrame.Angles(rad(0.5 * alive * sin(breath * 0.31 + 0.4) + 4 * hurt - 2.4 * heave), rad(CFG.Yaw * alive * sin(breath * 0.37) + 1.6 * swingTo), rad(CFG.Roll * alive * sin(breath - 1.6) - 2.5 * hurt - END.Roll * spent)))
+	local C = CFG.Curls
+	state.woke = if fighting then state.woke + dt else 0
+	local goal = if shut > 0.5 then C.Guard elseif hum > 0.5 then C.Hum elseif silent > 0.5 then C.Open elseif state.woke > CFG.Wake then C.Ready else C.Asleep
+	local drip = fed * MM.swell(since, CFG.Gulp - 1.4, CFG.Gulp, CFG.Drop + CFG.Fall, CFG.Drop + CFG.Fall + 2) -- she bends over it to feed it
+	local quick = if shut > 0.5 or call then 5 else 2.2
+	for _, name in COILS do
+		local far = CFG.Tight[name]
+		if not far then place(state, name, RIG.Stay) continue end
+		local along = ALONG[name]
+		local tail = along < 0.41
+		local k = if tail then 1 else 2
+		local base, depth = goal[k], goal[3]
+		base += (C.Feeding[k] - base) * drip
+		depth += (C.Feeding[3] - depth) * drip
+		-- the ends lead and the middle follows
+		local at = soft(state, KEY_CURL[name], base, quick * (0.75 + 0.6 * math.abs(along - 0.41)), dt)
+		local wide = soft(state, KEY_WIDE[name], depth, 2, dt)
+		if gone > END.Hold then
+			local start = END.Hold + END.Unroll[1] * (if tail then (0.41 - along) else (along - 0.41)) * 9
+			at += (C.Limp[k] - at) * MM.between(gone, start, start + END.Unroll[2])
+			if not tail then at += (C.Last - at) * MM.between(gone, END.Hang[1], END.Hang[2]) end -- last of all her neck sinks forward over it
+		end
+		at += wide * alive * (1 - still) * sin(breath - CFG.Later * 2 * pi * along)
+		if input.hurt then at += CFG.Jerk[1] * MM.pulse(input.hurt - CFG.Jerk[2] * along, 0.09, 0.55) end
+		local bend = far * (at + 0.3 * passing(along, 0.25) + 0.3 * heave + close + W.Curl * swelling(along))
+		place(state, name, CFrame.Angles(0, 0, rad(if tail then -bend else bend)))
+	end
+	-- the unborn hangs in its skin and comes after her
+	local lagX = swung(state, "lagX", lean.X, CFG.Lag, CFG.Damp, dt) - lean.X
+	local lagY = swung(state, "lagY", lean.Y, CFG.Lag * 1.4, CFG.Damp, dt) - lean.Y
+	local lagZ = swung(state, "lagZ", lean.Z, CFG.Lag, CFG.Damp, dt) - lean.Z
+	local lag = Vector3.new(bounded(lagX, 0.3), bounded(lagY, 0.25), bounded(lagZ, 0.3)) * CFG.Hang * 2
+	place(state, "Veil", CFrame.new(lag * 0.6 + Vector3.new(0, 0.45 * alive * (1 - wary) * sin(breath - 1.7) - END.Settle * spent, 0)) * CFrame.Angles(0, 0, rad(-5 * lagX)))
+	local veil = carry(state, "Veil")
+	local pulse = 0.5 + 0.5 * sin(breath * 1.6)
+	local small = -0.1 * shut
+	local struck = since - CFG.Drop - 0.55 * CFG.Fall -- where the drop goes through it the skin rings
+	local ring = if struck > 0 and struck < 3 then 0.32 * fed * math.exp(-1.7 * struck) * sin(struck * 9) else 0
+	tilt(state, "VeilTop", CFrame.new(0, -0.1 * squeeze + small - ring, 0))
+	tilt(state, "VeilUnder", CFrame.new(0, -0.05 * pulse + 0.05 * squeeze - small, 0))
+	tilt(state, "VeilLeft", CFrame.new(-0.07 * pulse - small - 0.6 * ring, 0, 0))
+	tilt(state, "VeilRight", CFrame.new(0.07 * pulse + small + 0.6 * ring, 0, 0))
+	tilt(state, "VeilFront", CFrame.new(0, 0, -0.09 * pulse - 0.06 * squeeze - small - 0.6 * ring))
+	tilt(state, "VeilBack", CFrame.new(0, 0, 0.06 * pulse + small))
+	-- it stirs once after a drop, and shrinks into itself when she is struck
+	local stir = fed * (MM.swell(since, CFG.Stir - 0.2, CFG.Stir + 0.35, CFG.Stir + 0.6, CFG.Stir + 2) - 0.45 * MM.swell(since, CFG.Stir + 0.5, CFG.Stir + 1.1, CFG.Stir + 1.2, CFG.Stir + 2.6))
+	local cower = soft(state, "cower", math.max(0.45 * wary, shut) * (1 - spent), 4, dt) + 0.5 * hurt
+	local curled = stir + 0.8 * cower
+	place(state, "Larva", CFrame.new(state.world.Root:VectorToObjectSpace(state.world.Veil.Position - state.world.Root * parts.Veil.pivot) + lag * 0.7 + Vector3.new(0, 0.2 * alive * sin(breath - 2) - 0.5 * spent, 0)) * CFrame.Angles(0, rad(2 * sin(breath * 0.5)), rad(1.5 * sin(breath * 0.7) + 7 * stir)))
+	place(state, "Crown", CFrame.Angles(rad(CFG.Nod * 0.5 * stir), rad(CFG.Nod * stir), rad(-CFG.Nod * 0.4 * cower + sin(breath * 0.7 + 1))))
+	for k = 4, 1, -1 do
+		place(state, "Curl" .. k, CFrame.Angles(0, 0, rad((CFG.Curl * 0.5) * (5 - k) / 4 * (curled - 0.3 * MM.swell(since, CFG.Stir + 0.12 * k, CFG.Stir + 0.4 + 0.12 * k, CFG.Stir + 0.6, CFG.Stir + 1.6) * fed) + 0.8 * sin(breath * 0.9 - k))))
+	end
+	for _, b in state.buds do
+		local reach = CFG.Bud * (stir * MM.chance(b.n * 3 + state.meal) - 0.6 * cower) + 2 * sin(calm * 0.8 + b.n * 1.7)
+		place(state, b.name, CFrame.fromAxisAngle(b.axis, rad(reach)))
+		tilt(state, b.tip, CFrame.fromAxisAngle(b.axis, rad(1.4 * reach + 3 * sin(calm * 1.1 + b.n * 2.4))))
+	end
+	for _, p in state.scales do
+		local open = 1.2 + 1.2 * sin(breath * 0.9 - 0.4 * p.row) + 3 * math.max(0, stir) - 2 * cower
+		tilt(state, p.name, CFrame.fromAxisAngle(p.axis, rad(math.clamp(open, 0, 5))))
+	end
+	-- neck and hood: the swallow goes through, she nods over the unborn. However the coils move, the folds stay just over the clear skin
+	local turn = 0
+	if look and fighting then -- her hood points to -X, and turns to who came near
+		local h = state.world.Coil8 and state.world.Coil8.Position or Vector3.new()
+		turn = math.clamp(math.atan2(-(look.Z - h.Z), h.X - look.X + 14), -1, 1)
+	end
+	turn = soft(state, "turn", turn * (1 - silent) * (1 - 0.6 * shut), 3.4, dt)
+	local over = CFG.Hood * alive * (0.5 + 0.5 * sin(breath - 2.3)) * (1 - squeeze) * (1 - 0.7 * wary) + 0.15 + 0.6 * wary * (1 - shut) + 0.8 * hurt + 7 * hum + 0.5 * silent - 0.08 * squeeze + END.Lift * MM.swell(gone, END.Hold, END.Hang[1], END.Hang[1], END.Hang[2]) - 0.15 * MM.between(gone, END.Hang[1], END.Hang[2])
+	local back = 0
+	for pass = 1, 2 do
+		for k = 1, 3 do
+			local swell = fed * MM.smooth(1 - math.abs(since - CFG.Gulp - 0.16 * k) / 0.45)
+			place(state, "Neck" .. k, (if k == 1 then CFG.Seat else RIG.Stay) * CFrame.Angles(0, rad(-CFG.Heed[1] * turn), 0) * CFrame.Angles(0, 0, rad(-1.6 * swell * (if k == 2 then -1 else 1)) - back / 3))
+		end
+		place(state, "Head", CFrame.Angles(0, rad(-CFG.Heed[2] * turn), 0) * CFrame.Angles(0, 0, -0.25 * back + rad(1.2 * silent)))
+		if pass == 1 then
+			local now, want = carry(state, "Head") * state.mouth, veil * state.mouth + Vector3.new(0, over, 0)
+			back = (want.Y - now.Y) / math.max(state.world.Neck2.Position.X - now.X, 4) * 0.87 -- the head turns further than the neck that carries it
+		end
+	end
+
+	-- the bands that hold the skin: one end grows out of her, the cup stays flat on the skin
+	for _, b in state.bands do
+		local body = carry(state, b.coil)
+		local first, last = body * parts[b.names[1]].pivot, veil * parts[b.names[4]].pivot
+		local out, into = body:VectorToWorldSpace(b.ways[1]), veil:VectorToWorldSpace(b.ways[4])
+		for k, name in b.names do
+			local turn = body:Lerp(veil, (k - 1) / 3).Rotation
+			local spot, way = curved(first, out, last, into, (k - 1) / 3)
+			local at = MM.align(turn * b.ways[k], way.Unit) * turn + spot + turn * b.off[k]
+			local up = state.world[parts[name].parent]
+			state.world[name] = at
+			state.pose[name] = (up * state.seated[name]):ToObjectSpace(at)
+		end
+	end
+
+	-- the folds of the hood knead; before a drop they draw tight, the ring at the top first
+	for _, f in state.folds do
+		local w = sin(2 * pi * calm / CFG.KneadTime + (3 - f.ring) * -1.1 - f.column * 0.5)
+		local tight = fed * MM.swell(since, CFG.Squeeze - 0.45 + 0.14 * f.ring, CFG.Squeeze + 0.05 + 0.14 * f.ring, CFG.Squeeze + 0.12 + 0.14 * f.ring, CFG.Drop + 0.35)
+		tilt(state, f.name, CFrame.new(f.inward * (CFG.Knead * alive * (w - 0.35) + CFG.KneadDraw * tight + 0.2 * shut - 0.2 * silent) + Vector3.new(0, 0.1 * w * alive + 0.12 * tight, 0)))
+	end
+	-- plates: open behind the light, stand up as she calls, all shut when she guards
+	for _, p in state.plates do
+		local open = CFG.Plate + CFG.PlateBreath * alive * (1 - 0.6 * wary) * (1 + sin(breath - 0.6 - CFG.Later * 2 * pi * p.along)) + CFG.PlateWave * passing(p.along, 0.16) + W.Plates * swelling(p.along) + CFG.Wary * wary
+		if call then open += CFG.Call.Lift * hum * (0.5 + 0.5 * sin(11 * (call :: number) - 16 * math.abs(p.along - 0.4) + 0.7 * p.side)) end
+		open += 2 * silent
+		open = math.clamp(open * (1 - shut) * (1 - 0.8 * spent) - 4 * hurt, 0, CFG.PlateMax)
+		if math.abs(open - p.last) > 0.02 then
+			p.last = open
+			tilt(state, p.name, CFrame.fromAxisAngle(p.axis, rad(open)))
+		end
+	end
+	-- the thin legs stroke the hollow in one long wave
+	local stroke = CFG.Lash
+	for _, l in state.lashes do
+		local phase = 2 * pi * calm / stroke[3] - l.n * stroke[2]
+		local far = stroke[1] * alive * (1 - 0.55 * wary)
+		tilt(state, l.name, CFrame.Angles(rad(0.45 * far * cos(phase) - 6 * shut), 0, rad(far * (sin(phase) + 0.25 * sin(2 * phase)))))
+	end
+
+	-- the brood turns over in its pockets, one here and one there; a wave of them is let out
+	for _, b in state.balls do
+		local out = state.born[b.name]
+		if not (out and (out.out > 0 or out.grown)) then
+			local turn = calm / 5 + MM.chance(b.n) * 7
+			local much = MM.chance(math.floor(turn) + b.n * 5)
+			local go = if much < 0.45 then MM.swell(turn % 1, 0.2, 0.34, 0.42, 0.7) else 0
+			local up = Vector3.new(0, 0.05 * sin(breath + b.n), 0)
+			place(state, b.name, CFrame.new(up) * CFrame.fromAxisAngle(Vector3.new(sin(b.n), cos(b.n * 2), cos(b.n)).Unit, rad(26 * go + 10 * fed * passing(b.n % 15 / 15, 0.1))))
+		end
+	end
+	for k, one in state.brood do
+		local out = state.born[one.name]
+		local at = if input.birth then input.birth - (k - 1) * BIRTH.Each else -1
+		if at <= 0 then
+			if out.down then out.grown = 0 end
+			out.out, out.down = 0, false
+			if out.grown then -- the next one comes up from deep in the pocket
+				out.grown += dt / BIRTH.Grow
+				place(state, one.name, CFrame.new(one.out * (-2.6 * one.size * (1 - MM.smooth(math.min(1, out.grown))))))
+				if out.grown >= 1 then out.grown = nil end
+			end
+			continue
+		end
+		out.out = at
+		local part = parts[one.name]
+		local body = carry(state, part.parent)
+		local way = body:VectorToWorldSpace(one.out)
+		local pushed = MM.between(at, 0, BIRTH.Push)
+		local rim = body * part.pivot + way * (1.75 * one.size * pushed) -- it squeezes up into the rim and hangs there
+		local fall = at - BIRTH.Push - BIRTH.Rest
+		if fall <= 0 then
+			out.at = rim
+			out.speed = Vector3.new(way.X * 0.6 + BIRTH.Apart[(k - 1) % #BIRTH.Apart + 1], 1.5, -1).Unit * BIRTH.Out
+			out.spin = 5 * pushed
+		elseif not out.down then
+			out.speed += Vector3.new(0, -BIRTH.Gravity * dt, 0)
+			out.at += out.speed * dt
+			out.spin += 7 * dt
+			local low = CFG.Floor + one.size
+			if out.at.Y < low then out.at = Vector3.new(out.at.X, low, out.at.Z) out.down = true end
+		end
+		if out.down then -- the ball on the floor is a creature of its own now: the one in the model hides deep in her body until she grows the next
+			place(state, one.name, CFrame.new(one.out * (-2.6 * one.size)))
+		else
+			place(state, one.name, CFrame.new(body:Inverse() * out.at - part.pivot) * CFrame.Angles(-out.spin, 0, 0))
+		end
+	end
+
+	-- the eyes in her hood find whoever is near one after another, and light up in that order as a strike builds; the unborn's only wander.
+	-- At her end the lights go out one by one
+	for _, on in state.eyes do
+		local hers = on.on == "Head"
+		EYES.update(on, dt, state.pose, if look and hers then RIG.carry(state, on.on):PointToObjectSpace(look) else nil, if hers then wind else 0, 1 - MM.between(gone, END.Hold, END.Sink))
+	end
+
+	-- the feelers
+	local beads = state.beads
+	table.clear(beads)
+	for k, s in state.feelers do
+		local let = false
+		if s.arm and fighting then let = true end
+		if ending and gone > END.Go + END.Each * s.turn then let = true end
+		if let then s.free = math.min(s.free + dt * (if fighting then CFG.Haste else END.Gently), 60)
+		elseif s.loose == 0 then s.free = math.max(0, math.min(s.free, GO.End) - dt * CFG.Haste) end -- first it lies down again, then it takes its sleeper up
+		-- a loose one rises once its sleeper lies
+		s.loose = math.clamp(s.loose + (if s.arm and fighting and s.free > GO.Open[1] then dt / CFG.Let elseif ending then 0 else -dt / CFG.Take), 0, 1)
+		if s.loose == 0 or s.loose == 1 then s.sinks = s.loose == 1 end -- up: from her body on, the end trailing; down again: its end lies down last
+		if s.free == 0 or let then s.takes = false elseif s.arm and s.free > GO.Open[1] then s.takes = true end
+		local start = 2.4 * MM.chance(k + state.meal * 3)
+		local light = (since - start) / 2.6
+		s.waited += dt
+		if let or s.free > 0 or hurt > 0 or s.waited >= 1 / CFG.HeldHz[if fighting then 2 else 1] then
+			-- the first time all of them, from then on each at its own moment
+			s.waited = if s.free > 0 then 1 elseif s.waited >= 1 then MM.chance(k) / CFG.HeldHz[2] else s.waited % (1 / CFG.HeldHz[2])
+			dress(state, k)
+			strand(state, s, dt, input, hum, not let, if fed > 0.3 and light > 0 and light < 1 then light else 0, silent, fighting, ending, MM.between(gone, END.Hold, END.Arms))
+			s.pad = s.at[1] * s.padRest
+			s.fresh = true
+		end
+		if fed > 0.05 and light > 0 and light < 1 then
+			local x = 1 + light * LINKS
+			local i = math.min(math.floor(x), LINKS)
+			table.insert(beads, { s.points[i]:Lerp(s.points[i + 1], x - i) + Vector3.new(0, 0.1, 0), 0.34 * MM.swell(light, 0, 0.1, 0.92, 1), fed, 1.2 })
+		end
+	end
+	-- a pale light under her own skin, breathing from the tail to the hood; at her end it goes out the same way
+	for _, name in COILS do
+		local along = ALONG[name]
+		local lit = CFG.Glow * (0.55 + 0.45 * sin(breath - CFG.Later * 2 * pi * along)) + 0.6 * passing(along, 0.12)
+		lit *= 1 - MM.between(gone, END.Hold + END.Out[1] * along, END.Hold + END.Out[1] * along + END.Out[2])
+		if lit > 0.02 then table.insert(beads, { state.world[name] * CFG.Under[name], 2.2, lit }) end
+	end
+	-- in the neck, then a drop from the hood into the unborn
+	local head = carry(state, "Head")
+	local from = head * (state.mouth - Vector3.new(0, 1.6, 0))
+	local crown = state.world.Crown * Vector3.new(0.2, 1.7, -0.6)
+	for k = 0, 1 do
+		local at = since - CFG.Drop - 0.55 * k
+		if fed > 0.05 and at > -0.6 and at < CFG.Fall + 0.5 then
+			local u = math.clamp(at / CFG.Fall, 0, 1)
+			local size = (0.55 - 0.18 * k) * MM.between(at, -0.7, 0.1) * (1 - MM.between(at, CFG.Fall - 0.1, CFG.Fall + 0.4))
+			table.insert(beads, { from:Lerp(crown + Vector3.new(0.5 * k, 0, 0), u ^ 2.2) - Vector3.new(0, 0.35 * MM.between(at, -0.7, 0), 0), size, fed, 1 + 1.1 * MM.swell(at, -0.5, 0.15, 0.5, CFG.Fall) })
+		end
+	end
+	state.glow = fed * MM.swell(since, CFG.Drop + CFG.Fall - 0.3, CFG.Stir + 0.3, CFG.Stir + 0.5, CFG.Stir + 1.9) * alive -- the unborn, from within
+	state.glowAt = state.world.Crown * Vector3.new(0, -0.5, -0.5)
+	state.dark = END.Dark * MM.between(gone, END.Sink - 1.5, END.Sink + 3)
+	return state.pose, state.sleepers
+end
+
+return CradleMotion
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.CradleRig', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the pieces of the Cradle in studs from the middle of her curl, how her feelers lie, and which balls of her brood come out.
+-- Dependencies: none. Made by tools/cradle/rig.py from the model's Cradle.json and CradleFeeler.json; do not edit.
+-- Public: CradleRig.Parts, Feelers, Pockets (what CradleMotion.new takes), Strand (the bones of one feeler, in studs from its sleeper's spot on the ground).
+return {
+	Parts = {
+		Ball10 = { parent = "Coil6", pivot = Vector3.new(10.0262, -3.6183, -2.1211), centre = Vector3.new(10.0262, -3.6183, -2.1211) },
+		Ball12 = { parent = "Coil7", pivot = Vector3.new(11.0675, -0.4015, -2.7757), centre = Vector3.new(11.0675, -0.4015, -2.7757) },
+		Ball13 = { parent = "Coil7", pivot = Vector3.new(10.8383, 1.7554, -3.0167), centre = Vector3.new(10.8383, 1.7554, -3.0167) },
+		Ball14 = { parent = "Coil7", pivot = Vector3.new(10.514, 3.9165, -3.4769), centre = Vector3.new(10.514, 3.9165, -3.4769) },
+		Ball15 = { parent = "Coil8", pivot = Vector3.new(9.9559, 5.2554, -3.6414), centre = Vector3.new(9.9559, 5.2554, -3.6414) },
+		Ball16 = { parent = "Coil3", pivot = Vector3.new(-6.4237, -10.4587, -2.0306), centre = Vector3.new(-6.4237, -10.4587, -2.0306) },
+		Ball18 = { parent = "Coil4", pivot = Vector3.new(-2.1501, -11.4138, -2.4883), centre = Vector3.new(-2.1501, -11.4138, -2.4883) },
+		Ball19 = { parent = "Coil4", pivot = Vector3.new(1.1513, -11.0062, -2.9994), centre = Vector3.new(1.1513, -11.0062, -2.9994) },
+		Ball2 = { parent = "Coil3", pivot = Vector3.new(-5.046, -10.1954, -0.1303), centre = Vector3.new(-5.046, -10.1954, -0.1303) },
+		Ball20 = { parent = "Coil4", pivot = Vector3.new(3.1583, -10.7479, -3.2249), centre = Vector3.new(3.1583, -10.7479, -3.2249) },
+		Ball21 = { parent = "Coil5", pivot = Vector3.new(5.0971, -10.0565, -3.595), centre = Vector3.new(5.0971, -10.0565, -3.595) },
+		Ball23 = { parent = "Coil5", pivot = Vector3.new(8.9139, -7.1639, -4.5701), centre = Vector3.new(8.9139, -7.1639, -4.5701) },
+		Ball24 = { parent = "Coil6", pivot = Vector3.new(10.2309, -5.683, -4.7029), centre = Vector3.new(10.2309, -5.683, -4.7029) },
+		Ball25 = { parent = "Coil6", pivot = Vector3.new(11.5566, -3.1907, -4.727), centre = Vector3.new(11.5566, -3.1907, -4.727) },
+		Ball26 = { parent = "Coil6", pivot = Vector3.new(11.8732, -1.4733, -5.2607), centre = Vector3.new(11.8732, -1.4733, -5.2607) },
+		Ball28 = { parent = "Coil7", pivot = Vector3.new(11.6316, 2.9751, -5.2705), centre = Vector3.new(11.6316, 2.9751, -5.2705) },
+		Ball29 = { parent = "Coil7", pivot = Vector3.new(10.981, 4.6625, -5.5022), centre = Vector3.new(10.981, 4.6625, -5.5022) },
+		Ball3 = { parent = "Coil3", pivot = Vector3.new(-3.304, -10.5488, -0.2585), centre = Vector3.new(-3.304, -10.5488, -0.2585) },
+		Ball30 = { parent = "Coil8", pivot = Vector3.new(9.8744, 6.3455, -5.627), centre = Vector3.new(9.8744, 6.3455, -5.627) },
+		Ball4 = { parent = "Coil4", pivot = Vector3.new(-0.4203, -10.3792, -0.4074), centre = Vector3.new(-0.4203, -10.3792, -0.4074) },
+		Ball5 = { parent = "Coil4", pivot = Vector3.new(2.1773, -9.54, -0.7335), centre = Vector3.new(2.1773, -9.54, -0.7335) },
+		Ball7 = { parent = "Coil5", pivot = Vector3.new(6.043, -8.1129, -1.1567), centre = Vector3.new(6.043, -8.1129, -1.1567) },
+		Ball8 = { parent = "Coil5", pivot = Vector3.new(7.8951, -6.6127, -1.7015), centre = Vector3.new(7.8951, -6.6127, -1.7015) },
+		Ball9 = { parent = "Coil5", pivot = Vector3.new(8.6821, -5.44, -1.8753), centre = Vector3.new(8.6821, -5.44, -1.8753) },
+		Band1A = { parent = "Coil7", pivot = Vector3.new(12.2582, 0.9394, -0.6782), centre = Vector3.new(11.4244, 0.8615, -0.9715) },
+		Band1B = { parent = "Band1A", pivot = Vector3.new(10.2145, 0.8075, -1.4774), centre = Vector3.new(8.9356, 0.8582, -2.2713) },
+		Band1C = { parent = "Band1B", pivot = Vector3.new(7.6862, 0.9114, -3.0589), centre = Vector3.new(6.5271, 0.7512, -3.4725) },
+		Band1D = { parent = "Band1C", pivot = Vector3.new(5.3796, 0.4519, -3.6332), centre = Vector3.new(4.8078, 0.1705, -3.4958) },
+		Band2A = { parent = "Coil5", pivot = Vector3.new(5.4131, -9.5564, 3.1612), centre = Vector3.new(5.1821, -8.8282, 2.827) },
+		Band2B = { parent = "Band2A", pivot = Vector3.new(5.0299, -7.7989, 2.1465), centre = Vector3.new(5.5639, -6.8164, 0.4433) },
+		Band2C = { parent = "Band2B", pivot = Vector3.new(6.208, -5.9463, -1.3868), centre = Vector3.new(6.3024, -5.3405, -2.6295) },
+		Band2D = { parent = "Band2C", pivot = Vector3.new(6.0243, -4.8669, -3.3382), centre = Vector3.new(5.5305, -4.6613, -3.3629) },
+		Band3A = { parent = "Coil3", pivot = Vector3.new(-2.5278, -11.4445, 3.5692), centre = Vector3.new(-2.454, -10.8578, 3.0754) },
+		Band3B = { parent = "Band3A", pivot = Vector3.new(-2.2861, -10.2195, 2.2294), centre = Vector3.new(-1.87, -10.262, 0.4433) },
+		Band3C = { parent = "Band3B", pivot = Vector3.new(-1.4084, -10.4801, -1.4403), centre = Vector3.new(-1.099, -10.3566, -2.6691) },
+		Band3D = { parent = "Band3C", pivot = Vector3.new(-0.9147, -9.9864, -3.3615), centre = Vector3.new(-0.9005, -9.4789, -3.4023) },
+		Band4A = { parent = "Coil2", pivot = Vector3.new(-10.5389, -9.4097, 0.1858), centre = Vector3.new(-10.1071, -8.908, 0.0117) },
+		Band4B = { parent = "Band4A", pivot = Vector3.new(-9.5471, -8.4278, -0.3284), centre = Vector3.new(-8.7794, -8.3818, -1.3163) },
+		Band4C = { parent = "Band4B", pivot = Vector3.new(-7.9689, -8.4866, -2.4352), centre = Vector3.new(-7.1984, -8.4273, -3.1794) },
+		Band4D = { parent = "Band4C", pivot = Vector3.new(-6.5016, -8.1983, -3.5941), centre = Vector3.new(-6.0791, -7.8458, -3.5678) },
+		Band5A = { parent = "Coil2", pivot = Vector3.new(-14.3216, -6.3886, 0.7403), centre = Vector3.new(-13.6392, -5.6822, 0.5435) },
+		Band5B = { parent = "Band5A", pivot = Vector3.new(-12.5549, -4.4854, 0.0648), centre = Vector3.new(-11.4601, -2.9626, -1.1513) },
+		Band5C = { parent = "Band5B", pivot = Vector3.new(-10.3788, -1.54, -2.442), centre = Vector3.new(-9.2204, -0.8447, -3.2565) },
+		Band5D = { parent = "Band5C", pivot = Vector3.new(-7.9923, -0.5962, -3.6617), centre = Vector3.new(-7.3711, -0.7859, -3.5542) },
+		Bud1 = { parent = "Crown", pivot = Vector3.new(1.18, -1.84, -3.5065), centre = Vector3.new(1.4038, -2.939, -3.7008) },
+		Bud1Tip = { parent = "Bud1", pivot = Vector3.new(1.3108, -4.2022, -4.0166), centre = Vector3.new(0.9052, -3.9079, -4.2581) },
+		Bud2 = { parent = "Crown", pivot = Vector3.new(0.2986, -1.84, -4.386), centre = Vector3.new(0.5939, -3.3237, -4.4807) },
+		Bud2Tip = { parent = "Bud2", pivot = Vector3.new(0.9162, -5.0538, -4.2475), centre = Vector3.new(1.0572, -4.6423, -3.7902) },
+		Bud3 = { parent = "Crown", pivot = Vector3.new(-0.718, -1.84, -4.7454), centre = Vector3.new(-0.758, -2.6458, -4.9743) },
+		Bud3Tip = { parent = "Bud3", pivot = Vector3.new(-1.0054, -3.5529, -5.062), centre = Vector3.new(-1.3314, -3.3507, -4.9005) },
+		Bud4 = { parent = "Crown", pivot = Vector3.new(-2.3949, -1.84, -4.6604), centre = Vector3.new(-2.6544, -3.1728, -4.8126) },
+		Bud4Tip = { parent = "Bud4", pivot = Vector3.new(-3.0958, -4.7374, -4.654), centre = Vector3.new(-3.4347, -4.3713, -4.2362) },
+		Bud5 = { parent = "Crown", pivot = Vector3.new(-3.6827, -1.84, -3.877), centre = Vector3.new(-3.8473, -2.8419, -4.1017) },
+		Bud5Tip = { parent = "Bud5", pivot = Vector3.new(-3.6989, -3.989, -4.391), centre = Vector3.new(-3.2594, -3.7232, -4.5528) },
+		Coil1 = { parent = "Coil2", pivot = Vector3.new(-15.2314, -6.106, 0.8153), centre = Vector3.new(-16.7552, -3.0966, 0.445) },
+		Coil2 = { parent = "Coil3", pivot = Vector3.new(-9.5632, -11.2162, 1.4232), centre = Vector3.new(-12.6282, -8.9766, 1.1567) },
+		Coil3 = { parent = "Coil4", pivot = Vector3.new(-2.283, -13.3438, 1.5348), centre = Vector3.new(-5.6515, -11.6695, 0.6068) },
+		Coil4 = { parent = "Root", pivot = Vector3.new(1.755, -13.1613, 1.3651), centre = Vector3.new(1.6246, -12.0299, 0.3072) },
+		Coil5 = { parent = "Coil4", pivot = Vector3.new(5.54, -12.0857, 1.0527), centre = Vector3.new(8.1529, -9.1161, -0.5554) },
+		Coil6 = { parent = "Coil5", pivot = Vector3.new(11.8054, -7.2233, 0.0639), centre = Vector3.new(12.4011, -3.5787, -1.5308) },
+		Coil7 = { parent = "Coil6", pivot = Vector3.new(14.1581, -0.2437, -0.9575), centre = Vector3.new(12.4944, 2.9976, -2.4913) },
+		Coil8 = { parent = "Coil7", pivot = Vector3.new(11.9411, 6.7173, -2.1005), centre = Vector3.new(10.6873, 7.4499, -2.9245) },
+		Crown = { parent = "Larva", pivot = Vector3.new(-1.376, -0.208, -1.472), centre = Vector3.new(-1.5609, -0.8758, -2.8359) },
+		Curl1 = { parent = "Curl2", pivot = Vector3.new(1.4334, -5.1191, -0.7693), centre = Vector3.new(0.8096, -3.4489, -0.9602) },
+		Curl2 = { parent = "Curl3", pivot = Vector3.new(-1.615, -7.1522, -1.0557), centre = Vector3.new(-0.1234, -6.152, -0.8769) },
+		Curl3 = { parent = "Curl4", pivot = Vector3.new(-4.8054, -4.048, -1.8383), centre = Vector3.new(-3.1314, -5.5489, -1.4551) },
+		Curl4 = { parent = "Larva", pivot = Vector3.new(-2.0337, -1.0547, -2.8711), centre = Vector3.new(-3.6568, -2.6002, -2.5497) },
+		Eye10 = { parent = "Head", pivot = Vector3.new(1.844, 9.4062, -4.2283), centre = Vector3.new(1.7946, 9.3796, -4.0947), eye = 10, most = 8, looks = Vector3.new(0.3377, 0.1836, -0.9232) },
+		Eye11 = { parent = "Crown", pivot = Vector3.new(-1.6028, 0.4213, -5.8604), centre = Vector3.new(-1.583, 0.2073, -5.2775), eye = 11, most = 8, looks = Vector3.new(-0.0415, 0.3468, -0.937) },
+		Eye1_1 = { parent = "Head", pivot = Vector3.new(-1.8743, 6.8003, -4.3848), centre = Vector3.new(-1.8743, 6.7787, -4.2127), eye = 1, most = 3, looks = Vector3.new(-0.0416, 0.1332, -0.9902) },
+		Eye1_2 = { parent = "Eye1_1", pivot = Vector3.new(-1.8465, 6.729, -4.0186), centre = Vector3.new(-1.8329, 6.7138, -3.9553), eye = 1, most = 6, looks = Vector3.new(-0.0416, 0.1332, -0.9902) },
+		Eye1_3 = { parent = "Eye1_2", pivot = Vector3.new(-1.8177, 6.6961, -3.8339), centre = Vector3.new(-1.8404, 6.7052, -3.7265), eye = 1, most = 6, looks = Vector3.new(-0.0416, 0.1332, -0.9902) },
+		Eye1_4 = { parent = "Eye1_3", pivot = Vector3.new(-1.8723, 6.7206, -3.5694), centre = Vector3.new(-1.8616, 6.7079, -3.504), eye = 1, most = 6, looks = Vector3.new(-0.0416, 0.1332, -0.9902) },
+		Eye2 = { parent = "Head", pivot = Vector3.new(-0.6081, 6.7579, -4.5366), centre = Vector3.new(-0.6163, 6.7708, -4.1136), eye = 2, most = 8, looks = Vector3.new(0.0235, -0.0254, -0.9994) },
+		Eye3 = { parent = "Head", pivot = Vector3.new(-3.0171, 6.7907, -3.9924), centre = Vector3.new(-2.9188, 6.7434, -3.6575), eye = 3, most = 8, looks = Vector3.new(-0.276, 0.131, -0.9522) },
+		Eye4 = { parent = "Head", pivot = Vector3.new(-1.1191, 7.606, -4.4119), centre = Vector3.new(-1.1411, 7.5429, -4.1258), eye = 4, most = 8, looks = Vector3.new(0.0721, 0.2149, -0.974) },
+		Eye5 = { parent = "Head", pivot = Vector3.new(-2.6149, 7.4814, -3.9956), centre = Vector3.new(-2.5248, 7.4449, -3.7967), eye = 5, most = 8, looks = Vector3.new(-0.4054, 0.1703, -0.8981) },
+		Eye6 = { parent = "Head", pivot = Vector3.new(-1.1608, 6.1687, -4.532), centre = Vector3.new(-1.1566, 6.1599, -4.3506), eye = 6, most = 8, looks = Vector3.new(-0.0199, 0.0451, -0.9988) },
+		Eye7_1 = { parent = "Head", pivot = Vector3.new(1.2755, 9.0866, -4.4357), centre = Vector3.new(1.2522, 9.0744, -4.3216), eye = 7, most = 3, looks = Vector3.new(0.1492, 0.1264, -0.9807) },
+		Eye7_2 = { parent = "Eye7_1", pivot = Vector3.new(1.2422, 9.043, -4.1886), centre = Vector3.new(1.244, 9.0317, -4.1449), eye = 7, most = 6, looks = Vector3.new(0.1492, 0.1264, -0.9807) },
+		Eye7_3 = { parent = "Eye7_2", pivot = Vector3.new(1.2434, 9.0155, -4.0618), centre = Vector3.new(1.2163, 9.0211, -3.9935), eye = 7, most = 6, looks = Vector3.new(0.1492, 0.1264, -0.9807) },
+		Eye7_4 = { parent = "Eye7_3", pivot = Vector3.new(1.172, 9.0349, -3.893), centre = Vector3.new(1.1689, 9.0281, -3.8484), eye = 7, most = 6, looks = Vector3.new(0.1492, 0.1264, -0.9807) },
+		Eye8 = { parent = "Head", pivot = Vector3.new(0.4574, 9.1635, -4.3826), centre = Vector3.new(0.4902, 9.1319, -4.1343), eye = 8, most = 8, looks = Vector3.new(-0.1306, 0.1308, -0.9828) },
+		Eye9 = { parent = "Head", pivot = Vector3.new(1.9825, 8.992, -4.2603), centre = Vector3.new(1.9405, 8.9575, -4.0906), eye = 9, most = 8, looks = Vector3.new(0.2364, 0.1896, -0.953) },
+		Gaze11 = { parent = "Coil6", pivot = Vector3.new(11.6887, -1.924, -2.9179), centre = Vector3.new(11.1627, -1.7661, -2.7371) },
+		Head = { parent = "Neck3", pivot = Vector3.new(7.175, 11.8315, -2.08), centre = Vector3.new(0.2799, 9.4917, -2.7887) },
+		Keel1Left = { parent = "Head", pivot = Vector3.new(7.5803, 14.0436, -1.6853), centre = Vector3.new(4.7971, 13.0464, -0.6651), hinge = Vector3.new(-0.0149, 0.5378, -0.843) },
+		Keel1Right = { parent = "Head", pivot = Vector3.new(7.583, 14.0313, -2.4922), centre = Vector3.new(4.8441, 13.0491, -3.5059), hinge = Vector3.new(-0.0328, -0.5451, -0.8377) },
+		Keel2Left = { parent = "Head", pivot = Vector3.new(4.6032, 13.6244, -1.1739), centre = Vector3.new(2.1675, 11.9919, -0.5396), hinge = Vector3.new(-0.2171, 0.602, -0.7684) },
+		Keel2Right = { parent = "Head", pivot = Vector3.new(4.614, 13.5945, -3.0232), centre = Vector3.new(2.1747, 11.9804, -3.658), hinge = Vector3.new(0.2245, -0.6248, -0.7478) },
+		Keel3Left = { parent = "Head", pivot = Vector3.new(1.9016, 12.5865, -1.0767), centre = Vector3.new(-0.4333, 10.7402, -0.5483), hinge = Vector3.new(-0.2222, 0.6026, -0.7665) },
+		Keel3Right = { parent = "Head", pivot = Vector3.new(1.9138, 12.5534, -3.1243), centre = Vector3.new(-0.4457, 10.7203, -3.6379), hinge = Vector3.new(0.2299, -0.6253, -0.7457) },
+		Keel4Left = { parent = "Head", pivot = Vector3.new(-0.6895, 11.3002, -1.0945), centre = Vector3.new(-3.1168, 9.3698, -0.8819), hinge = Vector3.new(-0.2133, 0.5868, -0.7812) },
+		Keel4Right = { parent = "Head", pivot = Vector3.new(-0.6782, 11.2693, -3.1056), centre = Vector3.new(-2.9955, 9.4104, -3.319), hinge = Vector3.new(0.221, -0.6099, -0.761) },
+		Knead1A = { parent = "Head", pivot = Vector3.new(-4.964, 6.028, -1.9944), centre = Vector3.new(-4.3158, 6.3089, -2.0614) },
+		Knead1B = { parent = "Head", pivot = Vector3.new(-2.2431, 7.0025, -0.0952), centre = Vector3.new(-1.7819, 7.3361, -0.1647) },
+		Knead1C = { parent = "Head", pivot = Vector3.new(2.8621, 9.0417, 0.1944), centre = Vector3.new(2.8029, 9.2791, -0.0403) },
+		Knead1D = { parent = "Head", pivot = Vector3.new(4.8768, 10.1919, -1.9944), centre = Vector3.new(5.1181, 10.3067, -1.9767) },
+		Knead1E = { parent = "Head", pivot = Vector3.new(2.6851, 9.1853, -3.8911), centre = Vector3.new(2.6897, 9.2459, -3.9516) },
+		Knead1F = { parent = "Head", pivot = Vector3.new(-2.4245, 7.0381, -4.1928), centre = Vector3.new(-1.8454, 7.6089, -3.7086) },
+		Knead2A = { parent = "Head", pivot = Vector3.new(-3.4211, 4.7975, -1.9033), centre = Vector3.new(-3.1959, 4.9681, -1.858) },
+		Knead2B = { parent = "Head", pivot = Vector3.new(-2.2707, 5.4109, 0.4438), centre = Vector3.new(-1.708, 5.5909, 0.1155) },
+		Knead2C = { parent = "Head", pivot = Vector3.new(1.2236, 6.6398, 0.9189), centre = Vector3.new(0.8161, 6.6246, 0.1749) },
+		Knead2D = { parent = "Head", pivot = Vector3.new(1.9872, 7.3514, -1.9033), centre = Vector3.new(1.8523, 7.0356, -1.8305) },
+		Knead2E = { parent = "Head", pivot = Vector3.new(0.8133, 6.7714, -4.0486), centre = Vector3.new(0.9146, 6.6241, -3.9353) },
+		Knead2F = { parent = "Head", pivot = Vector3.new(-2.1438, 5.5344, -4.0412), centre = Vector3.new(-1.9436, 5.3185, -4.0202) },
+		Knead3A = { parent = "Head", pivot = Vector3.new(-3.4191, 3.7326, -1.9), centre = Vector3.new(-2.9474, 3.7266, -1.877) },
+		Knead3B = { parent = "Head", pivot = Vector3.new(-2.2269, 3.9878, 0.3977), centre = Vector3.new(-1.8679, 4.0032, 0.0666) },
+		Knead3C = { parent = "Head", pivot = Vector3.new(0.7063, 4.4933, 0.1989), centre = Vector3.new(0.5432, 4.3246, 0.0204) },
+		Knead3D = { parent = "Head", pivot = Vector3.new(1.6993, 4.6798, -1.9), centre = Vector3.new(1.4679, 4.5162, -1.9413) },
+		Knead3E = { parent = "Head", pivot = Vector3.new(0.8818, 4.4174, -4.2883), centre = Vector3.new(0.5587, 4.3118, -3.8661) },
+		Knead3F = { parent = "Head", pivot = Vector3.new(-2.0001, 4.0523, -3.8237), centre = Vector3.new(-1.8264, 3.9784, -3.8991) },
+		Larva = { parent = "Root", pivot = Vector3.new(-0.9, -3.2, -1.2), centre = Vector3.new(-0.9, -3.2, -1.2) },
+		Lash1 = { parent = "Coil2", pivot = Vector3.new(-14.285, -6.0855, 1.8891), centre = Vector3.new(-12.1738, -4.5247, 1.891) },
+		Lash10 = { parent = "Coil3", pivot = Vector3.new(-3.1153, -11.4174, 3.2871), centre = Vector3.new(-2.4176, -8.3529, 3.2959) },
+		Lash11 = { parent = "Coil4", pivot = Vector3.new(-1.7456, -11.4069, 3.3456), centre = Vector3.new(-1.5241, -8.2501, 3.3498) },
+		Lash12 = { parent = "Coil4", pivot = Vector3.new(-0.4124, -11.2909, 3.4532), centre = Vector3.new(-0.7165, -8.1315, 3.444) },
+		Lash13 = { parent = "Coil4", pivot = Vector3.new(0.9117, -11.1335, 3.4543), centre = Vector3.new(0.1696, -8.0385, 3.4641) },
+		Lash14 = { parent = "Coil4", pivot = Vector3.new(2.1731, -10.7971, 3.3709), centre = Vector3.new(1.1301, -7.7715, 3.4152) },
+		Lash15 = { parent = "Coil4", pivot = Vector3.new(3.3719, -10.4124, 3.2043), centre = Vector3.new(2.1572, -7.4308, 3.2428) },
+		Lash16 = { parent = "Coil4", pivot = Vector3.new(4.5349, -9.922, 3.0636), centre = Vector3.new(3.2559, -6.9326, 3.0719) },
+		Lash17 = { parent = "Coil5", pivot = Vector3.new(5.6059, -9.3324, 3.0103), centre = Vector3.new(4.2956, -6.3414, 3.0013) },
+		Lash18 = { parent = "Coil5", pivot = Vector3.new(6.6204, -8.7058, 2.9302), centre = Vector3.new(5.2101, -5.7518, 2.901) },
+		Lash19 = { parent = "Coil5", pivot = Vector3.new(7.534, -7.9631, 2.8142), centre = Vector3.new(5.9222, -5.1202, 2.7498) },
+		Lash2 = { parent = "Coil2", pivot = Vector3.new(-13.3074, -7.131, 2.1718), centre = Vector3.new(-11.4842, -5.1767, 2.1307) },
+		Lash20 = { parent = "Coil5", pivot = Vector3.new(8.378, -7.2422, 2.5964), centre = Vector3.new(6.4546, -4.6303, 2.527) },
+		Lash21 = { parent = "Coil5", pivot = Vector3.new(9.1111, -6.4327, 2.3593), centre = Vector3.new(6.8144, -4.1772, 2.3342) },
+		Lash22 = { parent = "Coil5", pivot = Vector3.new(9.7687, -5.5851, 2.185), centre = Vector3.new(7.1359, -3.7762, 2.2063) },
+		Lash23 = { parent = "Coil6", pivot = Vector3.new(10.439, -4.7777, 2.0143), centre = Vector3.new(7.5707, -3.4347, 2.0601) },
+		Lash24 = { parent = "Coil6", pivot = Vector3.new(10.9189, -3.8638, 1.8876), centre = Vector3.new(7.93, -2.9126, 1.9635) },
+		Lash25 = { parent = "Coil6", pivot = Vector3.new(11.3318, -2.9425, 1.6771), centre = Vector3.new(8.3163, -2.2406, 1.7641) },
+		Lash26 = { parent = "Coil6", pivot = Vector3.new(11.661, -2.004, 1.4047), centre = Vector3.new(8.6642, -1.4443, 1.4451) },
+		Lash27 = { parent = "Coil6", pivot = Vector3.new(11.8415, -1.0546, 1.1883), centre = Vector3.new(8.8821, -0.5819, 1.1669) },
+		Lash28 = { parent = "Coil6", pivot = Vector3.new(11.9684, -0.0501, 1.0106), centre = Vector3.new(9.0633, 0.3215, 0.9649) },
+		Lash29 = { parent = "Coil7", pivot = Vector3.new(11.9289, 0.9851, 0.89), centre = Vector3.new(9.0605, 1.1421, 0.8171) },
+		Lash3 = { parent = "Coil2", pivot = Vector3.new(-12.251, -8.1059, 2.3736), centre = Vector3.new(-10.7198, -5.8525, 2.3178) },
+		Lash30 = { parent = "Coil7", pivot = Vector3.new(11.844, 1.994, 0.6591), centre = Vector3.new(9.0436, 1.7903, 0.5649) },
+		Lash31 = { parent = "Coil7", pivot = Vector3.new(11.6365, 3.0167, 0.3547), centre = Vector3.new(8.9607, 2.3588, 0.2981) },
+		Lash32 = { parent = "Coil7", pivot = Vector3.new(11.3031, 3.9949, 0.0355), centre = Vector3.new(8.8501, 2.8526, 0.0596) },
+		Lash33 = { parent = "Coil7", pivot = Vector3.new(10.9071, 4.9721, -0.2898), centre = Vector3.new(8.7721, 3.4301, -0.2088) },
+		Lash34 = { parent = "Coil8", pivot = Vector3.new(10.3332, 5.9146, -0.534), centre = Vector3.new(8.483, 4.1148, -0.4351) },
+		Lash4 = { parent = "Coil2", pivot = Vector3.new(-11.0601, -8.9219, 2.5716), centre = Vector3.new(-9.7129, -6.4833, 2.5178) },
+		Lash5 = { parent = "Coil2", pivot = Vector3.new(-9.8552, -9.6704, 2.7463), centre = Vector3.new(-8.5688, -7.1214, 2.7088) },
+		Lash6 = { parent = "Coil3", pivot = Vector3.new(-8.5663, -10.2731, 2.9373), centre = Vector3.new(-7.27, -7.637, 2.932) },
+		Lash7 = { parent = "Coil3", pivot = Vector3.new(-7.2248, -10.7274, 3.1315), centre = Vector3.new(-5.9072, -8.0316, 3.1535) },
+		Lash8 = { parent = "Coil3", pivot = Vector3.new(-5.873, -11.1109, 3.2188), centre = Vector3.new(-4.608, -8.3163, 3.2386) },
+		Lash9 = { parent = "Coil3", pivot = Vector3.new(-4.4926, -11.3091, 3.2653), centre = Vector3.new(-3.4377, -8.3737, 3.2726) },
+		Light1 = { parent = "Eye1_4", pivot = Vector3.new(-1.855, 6.7033, -3.4908), centre = Vector3.new(-1.8517, 6.6924, -3.4098), light = 1, rise = Vector3.new(-0.0034, 0.0109, -0.0807) },
+		Light10 = { parent = "Eye10", pivot = Vector3.new(1.7591, 9.3697, -4.0027), centre = Vector3.new(1.7507, 9.3658, -3.9824), light = 10, rise = Vector3.new(0.0075, 0.0041, -0.0205) },
+		Light11 = { parent = "Eye11", pivot = Vector3.new(-1.5914, 0.1221, -5.0122), centre = Vector3.new(-1.5931, 0.1, -4.9596), light = 11, rise = Vector3.new(-0.0025, 0.0211, -0.057) },
+		Light2 = { parent = "Eye2", pivot = Vector3.new(-0.6159, 6.7534, -3.817), centre = Vector3.new(-0.6174, 6.755, -3.7532), light = 2, rise = Vector3.new(0.0015, -0.0016, -0.0635) },
+		Light3 = { parent = "Eye3", pivot = Vector3.new(-2.8552, 6.7086, -3.4274), centre = Vector3.new(-2.8405, 6.6998, -3.3724), light = 3, rise = Vector3.new(-0.0158, 0.0075, -0.0547) },
+		Light4 = { parent = "Eye4", pivot = Vector3.new(-1.1578, 7.5151, -3.9272), centre = Vector3.new(-1.1628, 7.5051, -3.8798), light = 4, rise = Vector3.new(0.0035, 0.0104, -0.0473) },
+		Light5 = { parent = "Eye5", pivot = Vector3.new(-2.4513, 7.4119, -3.6622), centre = Vector3.new(-2.4407, 7.4075, -3.6387), light = 5, rise = Vector3.new(-0.0106, 0.0045, -0.0235) },
+		Light6 = { parent = "Eye6", pivot = Vector3.new(-1.1558, 6.1527, -4.2268), centre = Vector3.new(-1.1552, 6.1513, -4.197), light = 6, rise = Vector3.new(-0.0006, 0.0013, -0.0297) },
+		Light7 = { parent = "Eye7_4", pivot = Vector3.new(1.1703, 9.0261, -3.8386), centre = Vector3.new(1.1622, 9.0192, -3.7854), light = 7, rise = Vector3.new(0.0081, 0.0068, -0.053) },
+		Light8 = { parent = "Eye8", pivot = Vector3.new(0.5251, 9.1037, -3.9658), centre = Vector3.new(0.5292, 9.098, -3.927), light = 8, rise = Vector3.new(-0.0051, 0.0051, -0.0386) },
+		Light9 = { parent = "Eye9", pivot = Vector3.new(1.9091, 8.932, -3.971), centre = Vector3.new(1.9034, 8.9284, -3.9516), light = 9, rise = Vector3.new(0.0048, 0.0039, -0.0195) },
+		Neck1 = { parent = "Coil8", pivot = Vector3.new(9.5872, 9.0605, -2.6369), centre = Vector3.new(8.4278, 10.0317, -2.9084) },
+		Neck2 = { parent = "Neck1", pivot = Vector3.new(7.229, 10.7351, -2.5477), centre = Vector3.new(6.1779, 11.0914, -2.121) },
+		Neck3 = { parent = "Neck2", pivot = Vector3.new(5.2268, 11.4889, -2.1799), centre = Vector3.new(4.9683, 11.9262, -2.0249) },
+		Plate10A = { parent = "Coil4", pivot = Vector3.new(1.6425, -13.8776, -2.324), centre = Vector3.new(-0.9637, -13.4478, -2.8406), hinge = Vector3.new(0.1959, -0.7938, 0.5757) },
+		Plate10B = { parent = "Coil4", pivot = Vector3.new(2.0666, -15.3466, -0.3928), centre = Vector3.new(-0.547, -15.9103, -0.4679), hinge = Vector3.new(0.1212, -0.2957, 0.9476) },
+		Plate10C = { parent = "Coil4", pivot = Vector3.new(2.2312, -15.5039, 1.7027), centre = Vector3.new(-0.356, -16.1983, 1.716), hinge = Vector3.new(0.058, 0.0201, 0.9981) },
+		Plate10D = { parent = "Coil4", pivot = Vector3.new(2.2651, -15.0893, 3.64), centre = Vector3.new(-0.6909, -15.7061, 3.9162), hinge = Vector3.new(-0.0443, 0.4722, 0.8804) },
+		Plate10E = { parent = "Coil4", pivot = Vector3.new(2.043, -13.542, 5.2368), centre = Vector3.new(-0.3519, -13.2115, 5.9417), hinge = Vector3.new(-0.1354, 0.8319, 0.5382) },
+		Plate11A = { parent = "Coil4", pivot = Vector3.new(4.27, -14.0309, -2.0498), centre = Vector3.new(1.6175, -13.966, -2.6223), hinge = Vector3.new(0.2993, -0.6624, 0.6868) },
+		Plate11B = { parent = "Coil4", pivot = Vector3.new(4.8378, -14.9892, 0.3995), centre = Vector3.new(2.1833, -16.0653, 0.6381), hinge = Vector3.new(0.0983, -0.0228, 0.9949) },
+		Plate11C = { parent = "Coil4", pivot = Vector3.new(4.9876, -14.8898, 2.4831), centre = Vector3.new(2.5569, -15.884, 2.7575), hinge = Vector3.new(0.0228, 0.1769, 0.984) },
+		Plate11D = { parent = "Coil4", pivot = Vector3.new(4.7187, -13.6198, 4.6622), centre = Vector3.new(1.9033, -13.7359, 5.5502), hinge = Vector3.new(-0.2108, 0.742, 0.6364) },
+		Plate12A = { parent = "Coil4", pivot = Vector3.new(6.3043, -12.6966, -2.8359), centre = Vector3.new(3.6594, -12.9598, -3.3485), hinge = Vector3.new(0.4346, -0.7113, 0.5524) },
+		Plate12B = { parent = "Coil4", pivot = Vector3.new(7.2308, -14.0097, -0.8449), centre = Vector3.new(4.5678, -15.4162, -0.8068), hinge = Vector3.new(0.2278, -0.2185, 0.9489) },
+		Plate12C = { parent = "Coil4", pivot = Vector3.new(7.5081, -14.0548, 1.3176), centre = Vector3.new(5.1195, -15.4918, 1.4404), hinge = Vector3.new(0.0917, 0.0432, 0.9948) },
+		Plate12D = { parent = "Coil4", pivot = Vector3.new(7.5115, -13.6298, 3.3175), centre = Vector3.new(4.8911, -15.0929, 3.7318), hinge = Vector3.new(-0.138, 0.4491, 0.8828) },
+		Plate12E = { parent = "Coil4", pivot = Vector3.new(6.8888, -12.0934, 4.9679), centre = Vector3.new(4.1931, -12.5302, 5.9223), hinge = Vector3.new(-0.3496, 0.7842, 0.5126) },
+		Plate13A = { parent = "Coil5", pivot = Vector3.new(8.8522, -12.1208, -2.6289), centre = Vector3.new(6.3973, -12.6037, -3.1874), hinge = Vector3.new(0.5014, -0.5438, 0.673) },
+		Plate13B = { parent = "Coil5", pivot = Vector3.new(9.7827, -12.8619, -0.1046), centre = Vector3.new(7.6709, -14.5641, 0.1358), hinge = Vector3.new(0.1271, 0.031, 0.9914) },
+		Plate13C = { parent = "Coil5", pivot = Vector3.new(9.9669, -12.6768, 2.0439), centre = Vector3.new(7.9436, -14.3263, 2.476), hinge = Vector3.new(0.002, 0.1936, 0.9811) },
+		Plate13D = { parent = "Coil5", pivot = Vector3.new(9.3771, -11.4313, 4.2924), centre = Vector3.new(7.1008, -11.9827, 5.2907), hinge = Vector3.new(-0.4019, 0.6717, 0.6223) },
+		Plate14A = { parent = "Coil5", pivot = Vector3.new(10.3099, -10.2492, -3.495), centre = Vector3.new(7.8788, -11.1423, -3.9633), hinge = Vector3.new(0.6417, -0.5463, 0.5383) },
+		Plate14B = { parent = "Coil5", pivot = Vector3.new(11.7133, -11.2641, -1.4437), centre = Vector3.new(9.8522, -13.196, -1.3062), hinge = Vector3.new(0.3104, -0.1315, 0.9415) },
+		Plate14C = { parent = "Coil5", pivot = Vector3.new(12.0545, -11.1865, 0.7853), centre = Vector3.new(10.2088, -13.2512, 1.0113), hinge = Vector3.new(0.0944, 0.0893, 0.9915) },
+		Plate14D = { parent = "Coil5", pivot = Vector3.new(11.9562, -10.7101, 2.8472), centre = Vector3.new(10.1316, -12.7256, 3.2981), hinge = Vector3.new(-0.2578, 0.4153, 0.8724) },
+		Plate14E = { parent = "Coil5", pivot = Vector3.new(10.8645, -9.3072, 4.5497), centre = Vector3.new(8.6827, -10.2811, 5.5515), hinge = Vector3.new(-0.5608, 0.6595, 0.5006) },
+		Plate15A = { parent = "Coil5", pivot = Vector3.new(12.5694, -8.9668, -3.2828), centre = Vector3.new(10.3047, -10.2508, -3.8005), hinge = Vector3.new(0.6589, -0.3595, 0.6608) },
+		Plate15B = { parent = "Coil5", pivot = Vector3.new(13.7746, -9.3803, -0.7082), centre = Vector3.new(12.2768, -11.7225, -0.3085), hinge = Vector3.new(0.1272, 0.0817, 0.9885) },
+		Plate15C = { parent = "Coil5", pivot = Vector3.new(13.9195, -9.1048, 1.4818), centre = Vector3.new(12.508, -11.3767, 1.947), hinge = Vector3.new(-0.0525, 0.2058, 0.9772) },
+		Plate15D = { parent = "Coil5", pivot = Vector3.new(12.9447, -8.0106, 3.777), centre = Vector3.new(10.9469, -9.3753, 4.8504), hinge = Vector3.new(-0.5873, 0.5303, 0.6115) },
+		Plate16A = { parent = "Coil5", pivot = Vector3.new(13.3018, -6.7289, -4.0483), centre = Vector3.new(11.1134, -8.614, -4.629), hinge = Vector3.new(0.7894, -0.3086, 0.5306) },
+		Plate16B = { parent = "Coil5", pivot = Vector3.new(14.9789, -7.23, -2.0239), centre = Vector3.new(13.8429, -9.7533, -1.9775), hinge = Vector3.new(0.3464, -0.0197, 0.9379) },
+		Plate16C = { parent = "Coil5", pivot = Vector3.new(15.2873, -7.0325, 0.1724), centre = Vector3.new(14.2394, -9.7489, 0.555), hinge = Vector3.new(0.0647, 0.1236, 0.9902) },
+		Plate16D = { parent = "Coil5", pivot = Vector3.new(15.0438, -6.5963, 2.2047), centre = Vector3.new(13.8904, -9.3359, 2.9272), hinge = Vector3.new(-0.3813, 0.3212, 0.8669) },
+		Plate16E = { parent = "Coil5", pivot = Vector3.new(13.5525, -5.5983, 3.8865), centre = Vector3.new(11.9277, -7.2163, 5.0512), hinge = Vector3.new(-0.744, 0.4503, 0.4937) },
+		Plate17A = { parent = "Coil6", pivot = Vector3.new(14.9978, -4.7847, -3.7625), centre = Vector3.new(13.2523, -6.8181, -4.3427), hinge = Vector3.new(0.7479, -0.1251, 0.652) },
+		Plate17B = { parent = "Coil6", pivot = Vector3.new(16.2509, -4.7867, -1.2817), centre = Vector3.new(15.7535, -7.2233, -1.0218), hinge = Vector3.new(0.0933, 0.1176, 0.9887) },
+		Plate17C = { parent = "Coil6", pivot = Vector3.new(16.2926, -4.4927, 0.8284), centre = Vector3.new(15.708, -7.236, 1.2675), hinge = Vector3.new(-0.1218, 0.1763, 0.9768) },
+		Plate17D = { parent = "Coil6", pivot = Vector3.new(15.024, -3.8022, 3.0397), centre = Vector3.new(13.6881, -5.4818, 4.1589), hinge = Vector3.new(-0.7372, 0.3064, 0.6021) },
+		Plate18A = { parent = "Coil6", pivot = Vector3.new(14.949, -2.439, -4.4922), centre = Vector3.new(13.4989, -4.6, -5.1065), hinge = Vector3.new(0.854, -0.0294, 0.5194) },
+		Plate18B = { parent = "Coil6", pivot = Vector3.new(16.683, -2.3726, -2.5393), centre = Vector3.new(16.4052, -5.0722, -2.5747), hinge = Vector3.new(0.3401, 0.0854, 0.9365) },
+		Plate18C = { parent = "Coil6", pivot = Vector3.new(16.8988, -2.1229, -0.4209), centre = Vector3.new(16.8728, -4.5112, -0.1875), hinge = Vector3.new(0.0165, 0.1243, 0.9921) },
+		Plate18D = { parent = "Coil6", pivot = Vector3.new(16.5169, -1.8343, 1.539), centre = Vector3.new(16.3089, -4.5638, 2.2383), hinge = Vector3.new(-0.4825, 0.1601, 0.8611) },
+		Plate18E = { parent = "Coil6", pivot = Vector3.new(14.7783, -1.4366, 3.1603), centre = Vector3.new(13.7147, -3.15, 4.2756), hinge = Vector3.new(-0.861, 0.1624, 0.4819) },
+		Plate19A = { parent = "Coil6", pivot = Vector3.new(15.8647, -0.0867, -4.1854), centre = Vector3.new(14.839, -2.6985, -4.8382), hinge = Vector3.new(0.757, 0.1348, 0.6393) },
+		Plate19B = { parent = "Coil6", pivot = Vector3.new(17.0413, 0.3126, -1.7961), centre = Vector3.new(17.3709, -2.2814, -1.5806), hinge = Vector3.new(0.0492, 0.1349, 0.9896) },
+		Plate19C = { parent = "Coil6", pivot = Vector3.new(16.979, 0.5751, 0.2359), centre = Vector3.new(17.3144, -2.0829, 0.735), hinge = Vector3.new(-0.1821, 0.1144, 0.9766) },
+		Plate19D = { parent = "Coil6", pivot = Vector3.new(15.5514, 0.7512, 2.3655), centre = Vector3.new(14.8181, -1.518, 3.5218), hinge = Vector3.new(-0.8081, 0.0226, 0.5886) },
+		Plate20A = { parent = "Coil7", pivot = Vector3.new(15.0112, 2.007, -4.767), centre = Vector3.new(14.3157, -0.2093, -5.4768), hinge = Vector3.new(0.8201, 0.2815, 0.4982) },
+		Plate20B = { parent = "Coil7", pivot = Vector3.new(16.5715, 2.6865, -2.96), centre = Vector3.new(17.2542, 0.3252, -2.9745), hinge = Vector3.new(0.2992, 0.2216, 0.9281) },
+		Plate20C = { parent = "Coil7", pivot = Vector3.new(16.6766, 3.0163, -1.0036), centre = Vector3.new(17.5012, 0.7671, -0.7112), hinge = Vector3.new(-0.0321, 0.1429, 0.9892) },
+		Plate20D = { parent = "Coil7", pivot = Vector3.new(16.224, 3.1749, 0.8076), centre = Vector3.new(16.9567, 0.8268, 1.4922), hinge = Vector3.new(-0.5302, -0.0086, 0.8479) },
+		Plate20E = { parent = "Coil7", pivot = Vector3.new(14.4903, 2.9611, 2.3122), centre = Vector3.new(13.9735, 1.0788, 3.5026), hinge = Vector3.new(-0.8743, -0.1466, 0.4627) },
+		Plate21A = { parent = "Coil7", pivot = Vector3.new(14.9524, 4.5134, -4.4063), centre = Vector3.new(14.9144, 1.9862, -5.0959), hinge = Vector3.new(0.6677, 0.4135, 0.619) },
+		Plate21B = { parent = "Coil7", pivot = Vector3.new(15.8076, 5.2792, -2.3169), centre = Vector3.new(17.1682, 2.9579, -2.0239), hinge = Vector3.new(-0.0145, 0.1697, 0.9854) },
+		Plate21C = { parent = "Coil7", pivot = Vector3.new(15.6564, 5.5241, -0.5407), centre = Vector3.new(16.9213, 3.436, 0.0568), hinge = Vector3.new(-0.2232, 0.0682, 0.9724) },
+		Plate21D = { parent = "Coil7", pivot = Vector3.new(14.3626, 5.2581, 1.3262), centre = Vector3.new(14.5058, 2.977, 2.6404), hinge = Vector3.new(-0.7814, -0.2544, 0.5698) },
+		Plate22A = { parent = "Coil7", pivot = Vector3.new(13.3896, 6.236, -4.9411), centre = Vector3.new(13.7504, 3.9233, -5.5328), hinge = Vector3.new(0.6728, 0.5593, 0.4843) },
+		Plate22B = { parent = "Coil7", pivot = Vector3.new(14.4424, 7.286, -3.3961), centre = Vector3.new(16.1216, 5.1614, -3.3444), hinge = Vector3.new(0.1901, 0.3256, 0.9262) },
+		Plate22C = { parent = "Coil7", pivot = Vector3.new(14.4043, 7.6068, -1.7219), centre = Vector3.new(16.2161, 5.5741, -1.406), hinge = Vector3.new(-0.0848, 0.1425, 0.9862) },
+		Plate22D = { parent = "Coil7", pivot = Vector3.new(13.9866, 7.6312, -0.1709), centre = Vector3.new(15.5611, 5.8558, 0.4811), hinge = Vector3.new(-0.502, -0.178, 0.8464) },
+		Plate22E = { parent = "Coil7", pivot = Vector3.new(12.6185, 6.948, 1.1204), centre = Vector3.new(13.1406, 4.7596, 2.4461), hinge = Vector3.new(-0.778, -0.4382, 0.4502) },
+		Plate23A = { parent = "Coil7", pivot = Vector3.new(12.3718, 8.5393, -4.6894), centre = Vector3.new(13.4596, 6.0463, -5.2606), hinge = Vector3.new(0.4814, 0.6278, 0.6116) },
+		Plate23B = { parent = "Coil7", pivot = Vector3.new(12.7987, 9.4102, -2.9315), centre = Vector3.new(14.9131, 7.6841, -2.6639), hinge = Vector3.new(-0.0908, 0.16, 0.9829) },
+		Plate23C = { parent = "Coil7", pivot = Vector3.new(12.5957, 9.5833, -1.4362), centre = Vector3.new(14.8516, 7.7193, -0.7759), hinge = Vector3.new(-0.2342, 0.0081, 0.9722) },
+		Plate23D = { parent = "Coil7", pivot = Vector3.new(11.636, 9.0211, 0.1386), centre = Vector3.new(12.6624, 6.9817, 1.4374), hinge = Vector3.new(-0.6553, -0.5032, 0.5633) },
+		Plate24A = { parent = "Coil8", pivot = Vector3.new(10.4647, 9.5725, -5.1732), centre = Vector3.new(11.6218, 7.5695, -5.7047), hinge = Vector3.new(0.1944, 0.8845, 0.4242) },
+		Plate24B = { parent = "Coil8", pivot = Vector3.new(10.7677, 10.8567, -3.9161), centre = Vector3.new(12.9994, 9.5671, -3.814), hinge = Vector3.new(0.0454, 0.3715, 0.9273) },
+		Plate24C = { parent = "Coil8", pivot = Vector3.new(10.6226, 11.0941, -2.5367), centre = Vector3.new(12.9918, 9.8904, -2.1167), hinge = Vector3.new(-0.1341, 0.1181, 0.9839) },
+		Plate24D = { parent = "Coil8", pivot = Vector3.new(10.2909, 11.0144, -1.2577), centre = Vector3.new(12.4827, 9.8242, -0.489), hinge = Vector3.new(-0.3842, -0.3504, 0.8542) },
+		Plate24E = { parent = "Coil8", pivot = Vector3.new(9.6595, 9.8962, -0.0972), centre = Vector3.new(10.6761, 8.3422, 1.0895), hinge = Vector3.new(-0.3082, -0.8103, 0.4984) },
+		Plate7 = { parent = "Coil3", pivot = Vector3.new(-6.0226, -14.6849, 1.5546), centre = Vector3.new(-8.21, -13.143, 1.541), hinge = Vector3.new(-0.0093, 0.0024, 1) },
+		Plate8A = { parent = "Coil3", pivot = Vector3.new(-3.2504, -13.7697, -1.7483), centre = Vector3.new(-5.6925, -12.8539, -2.2527), hinge = Vector3.new(-0.0506, -0.8094, 0.585) },
+		Plate8B = { parent = "Coil3", pivot = Vector3.new(-3.3267, -15.1872, -0.0213), centre = Vector3.new(-6.0632, -14.9293, -0.1991), hinge = Vector3.new(-0.0122, -0.3506, 0.9364) },
+		Plate8C = { parent = "Coil3", pivot = Vector3.new(-3.3161, -15.3962, 1.855), centre = Vector3.new(-6.0887, -15.2318, 1.7748), hinge = Vector3.new(0.0161, 0.0255, 0.9995) },
+		Plate8D = { parent = "Coil3", pivot = Vector3.new(-3.2613, -14.9726, 3.5883), centre = Vector3.new(-6.2287, -14.6716, 3.7282), hinge = Vector3.new(0.0467, 0.5037, 0.8626) },
+		Plate8E = { parent = "Coil3", pivot = Vector3.new(-3.1446, -13.5476, 5.0102), centre = Vector3.new(-5.7156, -12.6487, 5.4776), hinge = Vector3.new(0.0655, 0.8316, 0.5515) },
+		Plate9A = { parent = "Coil3", pivot = Vector3.new(-0.7513, -14.5626, -1.5632), centre = Vector3.new(-3.6595, -13.889, -2.0741), hinge = Vector3.new(0.0751, -0.721, 0.6888) },
+		Plate9B = { parent = "Coil3", pivot = Vector3.new(-0.5876, -15.6472, 0.7429), centre = Vector3.new(-3.323, -15.933, 0.9214), hinge = Vector3.new(0.0439, -0.0769, 0.9961) },
+		Plate9C = { parent = "Coil3", pivot = Vector3.new(-0.5156, -15.5841, 2.7053), centre = Vector3.new(-3.8463, -15.7599, 2.9357), hinge = Vector3.new(0.0248, 0.1938, 0.9807) },
+		Plate9D = { parent = "Coil3", pivot = Vector3.new(-0.5261, -14.3162, 4.7524), centre = Vector3.new(-3.3396, -13.7924, 5.3046), hinge = Vector3.new(-0.0285, 0.7662, 0.642) },
+		Root = { pivot = Vector3.new(-0, 0, 0), centre = Vector3.new(-0, 0, 0) },
+		Scale10 = { parent = "Curl3", pivot = Vector3.new(-5.9936, -4.4455, -1.7948), centre = Vector3.new(-4.4453, -5.8148, -1.5745), hinge = Vector3.new(0.0358, -0.2019, -0.9788) },
+		Scale11 = { parent = "Curl3", pivot = Vector3.new(-5.6174, -2.1722, -2.4936), centre = Vector3.new(-5.0959, -4.3963, -1.8023), hinge = Vector3.new(-0.1822, -0.402, -0.8974) },
+		Scale12 = { parent = "Curl4", pivot = Vector3.new(-3.9669, -0.5988, -2.8731), centre = Vector3.new(-4.7943, -2.4984, -2.5017), hinge = Vector3.new(-0.0568, -0.0291, -0.998) },
+		Scale13 = { parent = "Curl4", pivot = Vector3.new(-2.3302, -0.0092, -2.8721), centre = Vector3.new(-3.6098, -1.3317, -2.8699), hinge = Vector3.new(0.0683, 0.0185, -0.9975) },
+		Scale4 = { parent = "Curl1", pivot = Vector3.new(1.8633, -5.9203, -0.7665), centre = Vector3.new(1.6948, -4.5425, -0.7909), hinge = Vector3.new(0.0044, 0.0086, -1) },
+		Scale5 = { parent = "Curl2", pivot = Vector3.new(1.036, -7.1257, -0.8098), centre = Vector3.new(1.3955, -5.731, -0.7558), hinge = Vector3.new(0.0516, 0.0412, -0.9978) },
+		Scale6 = { parent = "Curl2", pivot = Vector3.new(-0.3223, -7.9373, -0.9197), centre = Vector3.new(0.6717, -6.6693, -0.8206), hinge = Vector3.new(0.1094, 0.029, -0.9936) },
+		Scale7 = { parent = "Curl2", pivot = Vector3.new(-2.0079, -8.1361, -1.0907), centre = Vector3.new(-0.4807, -7.2931, -0.9327), hinge = Vector3.new(0.1456, -0.0221, -0.9891) },
+		Scale8 = { parent = "Curl3", pivot = Vector3.new(-3.7406, -7.6013, -1.3111), centre = Vector3.new(-2.0145, -7.3509, -1.1547), hinge = Vector3.new(0.1422, -0.0891, -0.9858) },
+		Scale9 = { parent = "Curl3", pivot = Vector3.new(-5.1982, -6.3389, -1.5645), centre = Vector3.new(-3.2991, -6.9008, -1.3214), hinge = Vector3.new(0.0989, -0.1437, -0.9847) },
+		Veil = { parent = "Root", pivot = Vector3.new(-0.9, -3.2, -1.2), centre = Vector3.new(-0.9, -3.2, -1.2) },
+		VeilBack = { parent = "Veil", pivot = Vector3.new(-0.9, -3.2, 2.608), centre = Vector3.new(-0.9704, -3.3008, 2.3299) },
+		VeilFront = { parent = "Veil", pivot = Vector3.new(-0.9, -3.2, -5.008), centre = Vector3.new(-0.9449, -3.2873, -5.6123) },
+		VeilLeft = { parent = "Veil", pivot = Vector3.new(-5.66, -3.2, -1.2), centre = Vector3.new(-5.9838, -3.3274, -1.6514) },
+		VeilRight = { parent = "Veil", pivot = Vector3.new(3.86, -3.2, -1.2), centre = Vector3.new(3.8799, -3.247, -1.6516) },
+		VeilTop = { parent = "Veil", pivot = Vector3.new(-0.9, 1.322, -1.2), centre = Vector3.new(-0.9055, 2.6009, -1.7293) },
+		VeilUnder = { parent = "Veil", pivot = Vector3.new(-0.9, -7.722, -1.2), centre = Vector3.new(-0.9512, -8.6712, -1.7184) },
+	} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3? } },
+	Feelers = {
+		{ root = Vector3.new(-7.8184, -17.5, -15.0954), turn = 207.381, bow = 27, path = { Vector3.new(-7.6048, -15.1179, -14.683), Vector3.new(-7.2039, -14.6773, -13.909), Vector3.new(-7.0858, -16.1247, -13.681), Vector3.new(-6.9636, -17.5719, -13.445), Vector3.new(-6.765, -18.9778, -13.0615), Vector3.new(-6.4061, -20.1859, -12.3687), Vector3.new(-5.6373, -20.2392, -11.1431), Vector3.new(-5.45, -20.2899, -9.6921), Vector3.new(-5.4619, -20.4035, -8.2248), Vector3.new(-5.528, -20.2336, -6.7704), Vector3.new(-5.6489, -19.4609, -5.5362), Vector3.new(-5.8122, -18.4104, -4.5187), Vector3.new(-5.9395, -17.3107, -3.5484), Vector3.new(-5.8651, -16.3561, -2.4369), Vector3.new(-5.4166, -15.3977, -1.4425), Vector3.new(-4.5881, -14.2525, -1.2952), Vector3.new(-3.1535, -14.497, -1.3985) } },
+		{ root = Vector3.new(-14.4016, -17.5, -9.0329), turn = 237.904, bow = 27, path = { Vector3.new(-14.0081, -15.1179, -8.7861), Vector3.new(-13.2939, -14.6119, -8.3381), Vector3.new(-13.0681, -15.9832, -8.1965), Vector3.new(-12.8663, -17.3629, -8.0713), Vector3.new(-12.5308, -18.7081, -7.8722), Vector3.new(-12.2521, -20.0281, -7.5207), Vector3.new(-11.1107, -20.2683, -6.8795), Vector3.new(-10.9585, -20.3413, -5.657), Vector3.new(-11.5916, -20.4485, -4.4205), Vector3.new(-11.8902, -19.6426, -3.3865), Vector3.new(-11.907, -18.3967, -2.7497), Vector3.new(-11.8445, -17.1038, -2.2141), Vector3.new(-11.69, -15.8273, -1.6603), Vector3.new(-11.2814, -14.6145, -1.0987), Vector3.new(-10.608, -13.4637, -0.679), Vector3.new(-9.5136, -12.716, -0.5878), Vector3.new(-8.2718, -13.3506, -0.6101) } },
+		{ root = Vector3.new(-16.9426, -17.5, -1.3952), turn = 265.292, bow = 27, path = { Vector3.new(-16.4797, -15.1179, -1.3571), Vector3.new(-15.6319, -14.6276, -1.2873), Vector3.new(-15.3693, -16.0177, -1.2657), Vector3.new(-15.124, -17.4136, -1.2457), Vector3.new(-14.7227, -18.7734, -1.214), Vector3.new(-14.3591, -20.1154, -1.1529), Vector3.new(-12.9769, -20.2912, -1.0692), Vector3.new(-11.8706, -20.3855, -0.9401), Vector3.new(-12.9097, -19.8658, -0.8535), Vector3.new(-13.422, -18.5437, -0.8252), Vector3.new(-13.8535, -17.1929, -0.8027), Vector3.new(-14.1712, -15.8116, -0.7762), Vector3.new(-14.1447, -14.4029, -0.731), Vector3.new(-13.6591, -13.0758, -0.6702), Vector3.new(-12.9554, -11.8468, -0.6089), Vector3.new(-11.7663, -11.2273, -0.5619), Vector3.new(-10.6141, -12.0411, -0.5485) } },
+		{ root = Vector3.new(-15.9824, -17.5, 5.7934), turn = 289.925, bow = 27, path = { Vector3.new(-15.5456, -15.1179, 5.6351), Vector3.new(-14.8038, -14.5225, 5.3662), Vector3.new(-14.5284, -15.7759, 5.2664), Vector3.new(-14.3457, -17.0574, 5.2002), Vector3.new(-14.0463, -18.3139, 5.0931), Vector3.new(-13.6518, -19.5378, 4.9325), Vector3.new(-12.7502, -20.2779, 4.6552), Vector3.new(-11.478, -20.2663, 4.4148), Vector3.new(-10.4938, -20.2883, 3.6967), Vector3.new(-10.3947, -20.2806, 2.4455), Vector3.new(-10.1908, -19.2178, 1.7626), Vector3.new(-10.0096, -18.016, 1.3122), Vector3.new(-9.7252, -16.8319, 0.8735), Vector3.new(-8.9702, -15.9186, 0.3912), Vector3.new(-8.1221, -14.9892, 0.1488), Vector3.new(-7.1247, -14.3114, 0.1226), Vector3.new(-5.9176, -14.7771, 0.1085) } },
+		{ root = Vector3.new(-11.8926, -17.5, 12.1477), turn = 315.608, bow = 27, path = { Vector3.new(-11.5676, -15.1179, 11.8157), Vector3.new(-11.0163, -14.5211, 11.2526), Vector3.new(-10.811, -15.7724, 11.0429), Vector3.new(-10.6755, -17.0522, 10.9045), Vector3.new(-10.4772, -18.3114, 10.6797), Vector3.new(-10.0375, -19.4781, 10.3614), Vector3.new(-9.2742, -20.2726, 9.7609), Vector3.new(-8.6918, -20.2216, 8.639), Vector3.new(-9.1181, -20.4056, 7.4466), Vector3.new(-9.5181, -20.0455, 6.3319), Vector3.new(-9.5049, -18.9642, 5.6284), Vector3.new(-9.401, -17.8094, 5.0528), Vector3.new(-9.22, -16.7031, 4.4105), Vector3.new(-8.7954, -15.8889, 3.5099), Vector3.new(-8.1467, -14.952, 2.9688), Vector3.new(-7.145, -14.3034, 2.9364), Vector3.new(-5.9417, -14.771, 3.0027) } },
+		{ root = Vector3.new(-4.4455, -17.5, 16.4085), turn = 344.841, bow = 27, path = { Vector3.new(-4.324, -15.1179, 15.9601), Vector3.new(-4.101, -14.6331, 15.1367), Vector3.new(-4.0323, -16.0298, 14.8831), Vector3.new(-3.972, -17.4323, 14.6462), Vector3.new(-3.8835, -18.8006, 14.2668), Vector3.new(-3.3534, -19.981, 13.7062), Vector3.new(-3.4682, -20.2693, 12.4165), Vector3.new(-3.6126, -20.2532, 11.0099), Vector3.new(-3.5042, -20.3766, 9.5954), Vector3.new(-3.6171, -20.1779, 8.2053), Vector3.new(-4.1822, -19.4207, 7.153), Vector3.new(-4.8684, -18.5049, 6.3052), Vector3.new(-5.5204, -17.5745, 5.4474), Vector3.new(-5.7995, -16.8998, 4.2559), Vector3.new(-5.4479, -16.1849, 3.1749), Vector3.new(-4.5797, -15.1722, 3.0609), Vector3.new(-3.1921, -15.4708, 3.1024) } },
+		{ root = Vector3.new(4.6023, -17.5, 16.3652), turn = 375.707, bow = 27, path = { Vector3.new(4.4765, -15.1179, 15.918), Vector3.new(4.2508, -14.5938, 15.1154), Vector3.new(4.1775, -15.9429, 14.855), Vector3.new(4.1156, -17.3039, 14.6362), Vector3.new(4.0104, -18.635, 14.2873), Vector3.new(3.9172, -19.8948, 13.7383), Vector3.new(3.8279, -20.279, 12.493), Vector3.new(3.5558, -20.2333, 11.1447), Vector3.new(3.1379, -20.3265, 9.8323), Vector3.new(2.6667, -20.2537, 8.5398), Vector3.new(2.1588, -19.7188, 7.3848), Vector3.new(1.6468, -18.8932, 6.4047), Vector3.new(1.1449, -18.0565, 5.429), Vector3.new(0.6538, -17.5795, 4.2406), Vector3.new(0.4514, -16.804, 3.2633), Vector3.new(1.0684, -15.6655, 3.1326), Vector3.new(2.4399, -15.5506, 3.0874) } },
+		{ root = Vector3.new(11.8642, -17.5, 12.1754), turn = 404.258, bow = 27, path = { Vector3.new(11.54, -15.1179, 11.8427), Vector3.new(10.984, -14.5334, 11.2721), Vector3.new(10.7824, -15.8023, 11.0652), Vector3.new(10.6434, -17.0964, 10.9226), Vector3.new(10.4376, -18.3688, 10.6917), Vector3.new(9.983, -19.5443, 10.3639), Vector3.new(9.2855, -20.2932, 9.6575), Vector3.new(8.6757, -20.2207, 8.5197), Vector3.new(7.6935, -20.3114, 7.6594), Vector3.new(6.6861, -20.2797, 6.8271), Vector3.new(5.8666, -19.7318, 5.9944), Vector3.new(5.2925, -18.805, 5.2705), Vector3.new(4.6847, -17.9168, 4.5316), Vector3.new(3.8511, -17.3581, 3.6929), Vector3.new(3.382, -16.3711, 3.1221), Vector3.new(3.9054, -15.2666, 3.0101), Vector3.new(5.1803, -14.985, 2.9386) } },
+		{ root = Vector3.new(15.9157, -17.5, 5.9741), turn = 429.426, bow = 27, path = { Vector3.new(15.4808, -15.1179, 5.8109), Vector3.new(14.7829, -14.4733, 5.5489), Vector3.new(14.4845, -15.6454, 5.4369), Vector3.new(14.3213, -16.8635, 5.3757), Vector3.new(14.081, -18.0662, 5.2768), Vector3.new(13.648, -19.2027, 5.136), Vector3.new(12.8356, -20.0907, 4.9485), Vector3.new(11.6976, -20.2941, 4.5835), Vector3.new(10.7322, -20.2826, 4.1233), Vector3.new(10.3315, -19.7166, 3.9531), Vector3.new(9.3516, -18.9779, 3.8605), Vector3.new(8.3816, -18.2291, 3.7485), Vector3.new(7.4585, -17.4486, 3.5257), Vector3.new(6.6293, -16.6223, 3.1529), Vector3.new(6.1908, -15.5155, 2.9338), Vector3.new(6.6336, -14.4565, 2.837), Vector3.new(7.7835, -14.0324, 2.7431) } },
+		{ root = Vector3.new(16.951, -17.5, -1.2896), turn = 454.351, bow = 27, path = { Vector3.new(16.4878, -15.1179, -1.2544), Vector3.new(15.7385, -14.4795, -1.1974), Vector3.new(15.4243, -15.6624, -1.1735), Vector3.new(15.2482, -16.8889, -1.1601), Vector3.new(14.9739, -18.097, -1.1385), Vector3.new(14.534, -19.2518, -1.1072), Vector3.new(13.7474, -20.1766, -1.0581), Vector3.new(12.5289, -20.2757, -0.96), Vector3.new(11.298, -20.2738, -0.9118), Vector3.new(10.1392, -20.025, -0.9353), Vector3.new(9.1906, -19.2299, -0.8948), Vector3.new(8.2881, -18.3822, -0.8445), Vector3.new(7.3572, -17.5682, -0.7739), Vector3.new(6.4032, -16.7859, -0.6675), Vector3.new(5.8815, -15.6907, -0.634), Vector3.new(6.2907, -14.6066, -0.7099), Vector3.new(7.4512, -14.1951, -0.8332) } },
+		{ root = Vector3.new(14.3415, -17.5, -9.128), turn = 482.476, bow = 27, path = { Vector3.new(13.9496, -15.1179, -8.8786), Vector3.new(13.2772, -14.534, -8.4506), Vector3.new(13.0337, -15.8037, -8.2956), Vector3.new(12.8655, -17.0986, -8.1885), Vector3.new(12.5788, -18.3653, -8.0162), Vector3.new(12.2508, -19.6061, -7.7543), Vector3.new(11.5311, -20.2962, -7.1021), Vector3.new(10.4973, -20.2289, -6.3034), Vector3.new(9.3956, -20.3588, -5.6064), Vector3.new(8.3496, -20.1303, -4.8841), Vector3.new(7.699, -19.2016, -4.2468), Vector3.new(7.2164, -18.1142, -3.6975), Vector3.new(6.6102, -17.093, -3.1491), Vector3.new(5.885, -16.1374, -2.6222), Vector3.new(5.3727, -15.0043, -2.26), Vector3.new(5.6293, -13.7849, -2.2796), Vector3.new(6.8421, -13.327, -2.4332) } },
+		{ root = Vector3.new(7.6483, -17.5, -15.1823), turn = 513.263, bow = 27, path = { Vector3.new(7.4393, -15.1179, -14.7675), Vector3.new(7.049, -14.6669, -13.9925), Vector3.new(6.933, -16.1028, -13.7623), Vector3.new(6.8089, -17.5389, -13.5294), Vector3.new(6.6183, -18.9364, -13.1524), Vector3.new(6.6731, -20.1753, -12.4586), Vector3.new(5.7472, -20.2542, -11.3627), Vector3.new(5.4986, -20.2628, -9.9613), Vector3.new(5.7361, -20.3584, -8.5231), Vector3.new(5.7331, -20.1662, -7.0909), Vector3.new(5.1623, -19.4778, -5.9472), Vector3.new(4.4281, -18.6342, -5.0074), Vector3.new(3.7019, -17.757, -4.0922), Vector3.new(3.1218, -16.916, -3.0484), Vector3.new(2.7609, -15.8733, -2.1219), Vector3.new(3.0581, -14.5024, -2.0155), Vector3.new(4.4521, -14.1412, -2.1576) } },
+		{ root = Vector3.new(-11.8761, -17.5, -20.8556), turn = 209.659, bow = 27, path = { Vector3.new(-11.6462, -15.1179, -20.452), Vector3.new(-11.1674, -15.0409, -19.6111), Vector3.new(-11.0329, -16.8696, -19.3748), Vector3.new(-10.8177, -18.6598, -18.9724), Vector3.new(-10.1477, -20.1671, -18.2183), Vector3.new(-9.9872, -20.2205, -16.4181), Vector3.new(-9.666, -20.3123, -14.5998), Vector3.new(-9.3314, -20.4123, -12.7841), Vector3.new(-9.0097, -20.4319, -10.9638), Vector3.new(-8.7279, -20.267, -9.1457), Vector3.new(-8.5587, -19.684, -7.4065), Vector3.new(-8.506, -18.7359, -5.8224), Vector3.new(-8.5009, -17.6133, -4.3537), Vector3.new(-8.4561, -16.4544, -2.9144), Vector3.new(-8.2516, -15.1431, -1.6453), Vector3.new(-7.4123, -13.6414, -1.1325), Vector3.new(-5.6856, -13.905, -1.1863) } },
+		{ root = Vector3.new(-19.4025, -17.5, -14.1259), turn = 233.944, bow = 27, path = { Vector3.new(-19.027, -15.1179, -13.8525), Vector3.new(-18.2405, -15.0673, -13.2799), Vector3.new(-18.0169, -16.9225, -13.1171), Vector3.new(-17.6197, -18.7326, -12.835), Vector3.new(-16.9211, -20.2515, -12.2337), Vector3.new(-15.348, -20.2251, -11.4257), Vector3.new(-15.491, -20.4136, -9.5868), Vector3.new(-15.9317, -20.5909, -7.7734), Vector3.new(-16.2872, -20.3087, -5.9684), Vector3.new(-16.284, -19.12, -4.5417), Vector3.new(-16.129, -17.5878, -3.4739), Vector3.new(-15.9264, -15.9577, -2.5687), Vector3.new(-15.7186, -14.289, -1.7374), Vector3.new(-15.5339, -12.5197, -1.153), Vector3.new(-15.274, -10.6917, -0.8288), Vector3.new(-14.1971, -9.3771, -0.5265), Vector3.new(-12.7276, -10.411, -0.4964) } },
+		{ root = Vector3.new(-23.3831, -17.5, -5.4065), turn = 256.981, bow = 27, path = { Vector3.new(-22.9305, -15.1179, -5.3019), Vector3.new(-22.0037, -14.9616, -5.0876), Vector3.new(-21.7492, -16.7099, -5.0287), Vector3.new(-21.3197, -18.4207, -4.9362), Vector3.new(-20.9353, -20.1011, -4.746), Vector3.new(-19.2114, -20.2843, -4.5939), Vector3.new(-17.6704, -20.3252, -3.9585), Vector3.new(-17.5036, -20.3017, -2.4096), Vector3.new(-17.5503, -18.6317, -1.8546), Vector3.new(-17.6513, -16.8999, -1.5143), Vector3.new(-17.7273, -15.1558, -1.2353), Vector3.new(-17.7145, -13.4063, -0.9844), Vector3.new(-17.5686, -11.6537, -0.8074), Vector3.new(-17.3318, -9.905, -0.7037), Vector3.new(-16.9691, -8.1776, -0.6185), Vector3.new(-15.7807, -7.2381, -0.489), Vector3.new(-14.5948, -8.4738, -0.4428) } },
+		{ root = Vector3.new(-23.8478, -17.5, 2.6987), turn = 276.456, bow = 27, path = { Vector3.new(-23.3862, -15.1179, 2.6464), Vector3.new(-22.4936, -14.7539, 2.5454), Vector3.new(-22.2434, -16.2855, 2.5171), Vector3.new(-21.934, -17.806, 2.4832), Vector3.new(-21.4802, -19.2902, 2.4265), Vector3.new(-20.5531, -20.2948, 2.2719), Vector3.new(-19.014, -20.2251, 2.1479), Vector3.new(-17.6949, -20.4203, 2.6809), Vector3.new(-17.1769, -18.9781, 2.8364), Vector3.new(-16.8821, -17.4543, 2.9007), Vector3.new(-16.6231, -15.923, 2.938), Vector3.new(-16.3432, -14.3951, 2.9511), Vector3.new(-16.0504, -12.8703, 2.9051), Vector3.new(-15.762, -11.3471, 2.8047), Vector3.new(-15.3157, -9.8667, 2.7075), Vector3.new(-14.0494, -9.2167, 2.7345), Vector3.new(-12.9286, -10.247, 2.9542) } },
+		{ root = Vector3.new(-21.8416, -17.5, 9.9472), turn = 294.486, bow = 27, path = { Vector3.new(-21.4188, -15.1179, 9.7546), Vector3.new(-20.619, -14.6963, 9.3904), Vector3.new(-20.387, -16.165, 9.2847), Vector3.new(-20.1397, -17.6317, 9.1708), Vector3.new(-19.7262, -19.0506, 8.9849), Vector3.new(-18.8887, -20.2098, 8.6528), Vector3.new(-17.7205, -20.2286, 7.7685), Vector3.new(-16.8201, -20.5306, 6.6204), Vector3.new(-15.9795, -19.9408, 5.6287), Vector3.new(-15.4068, -18.6754, 5.0889), Vector3.new(-14.9204, -17.3292, 4.6659), Vector3.new(-14.4636, -15.9625, 4.2768), Vector3.new(-14.0236, -14.594, 3.8753), Vector3.new(-13.6882, -13.1845, 3.5172), Vector3.new(-13.205, -11.8114, 3.2221), Vector3.new(-12.0021, -11.0858, 3.1821), Vector3.new(-10.7954, -11.9333, 3.3344) } },
+		{ root = Vector3.new(-16.9752, -17.5, 16.9659), turn = 314.984, bow = 27, path = { Vector3.new(-16.6466, -15.1179, 16.6375), Vector3.new(-15.9953, -14.8336, 15.9866), Vector3.new(-15.8169, -16.4496, 15.8083), Vector3.new(-15.5964, -18.052, 15.5659), Vector3.new(-15.0612, -19.5345, 15.181), Vector3.new(-13.908, -20.297, 14.4558), Vector3.new(-12.962, -20.23, 13.1559), Vector3.new(-12.3644, -20.3989, 11.6424), Vector3.new(-11.8501, -20.4719, 10.0923), Vector3.new(-11.4712, -20.1145, 8.5565), Vector3.new(-11.4129, -19.0706, 7.3106), Vector3.new(-11.5071, -17.7949, 6.2916), Vector3.new(-11.5913, -16.4586, 5.3514), Vector3.new(-11.4495, -15.1338, 4.4066), Vector3.new(-10.9529, -13.7564, 3.6896), Vector3.new(-9.8652, -12.6402, 3.4911), Vector3.new(-8.4, -13.2978, 3.6169) } },
+		{ root = Vector3.new(-8.6807, -17.5, 22.3751), turn = 338.796, bow = 27, path = { Vector3.new(-8.5127, -15.1179, 21.942), Vector3.new(-8.1688, -14.9592, 21.0556), Vector3.new(-8.0744, -16.705, 20.8124), Vector3.new(-7.9476, -18.4224, 20.4282), Vector3.new(-7.4534, -19.9673, 19.7763), Vector3.new(-6.4907, -20.2434, 18.437), Vector3.new(-6.5363, -20.268, 16.6828), Vector3.new(-6.8234, -20.394, 14.9456), Vector3.new(-7.1505, -20.4371, 13.2117), Vector3.new(-7.469, -20.2534, 11.4878), Vector3.new(-7.7298, -19.5724, 9.8887), Vector3.new(-7.9584, -18.5376, 8.4788), Vector3.new(-8.1549, -17.3646, 7.1744), Vector3.new(-8.2992, -16.1998, 5.8562), Vector3.new(-8.2284, -14.9345, 4.6404), Vector3.new(-7.3959, -13.5317, 4.2005), Vector3.new(-5.7313, -13.8934, 4.2974) } },
+		{ root = Vector3.new(1.1061, -17.5, 23.9745), turn = 362.642, bow = 27, path = { Vector3.new(1.0847, -15.1179, 23.5105), Vector3.new(1.0404, -15.0103, 22.5499), Vector3.new(1.0281, -16.8081, 22.2829), Vector3.new(1.0119, -18.5699, 21.8406), Vector3.new(0.9264, -20.1401, 20.9886), Vector3.new(0.4727, -20.2234, 19.2644), Vector3.new(0.1041, -20.2585, 17.485), Vector3.new(-0.2537, -20.323, 15.7039), Vector3.new(-0.6074, -20.3487, 13.9211), Vector3.new(-0.9573, -20.2829, 12.1389), Vector3.new(-1.2972, -19.9983, 10.3788), Vector3.new(-1.611, -19.396, 8.6944), Vector3.new(-1.9043, -18.6151, 7.0797), Vector3.new(-2.1966, -17.8163, 5.4736), Vector3.new(-2.5722, -17.3254, 3.7687), Vector3.new(-2.1313, -15.84, 3.1656), Vector3.new(-0.3774, -15.7214, 3.1418) } },
+		{ root = Vector3.new(9.4551, -17.5, 22.059), turn = 383.201, bow = 27, path = { Vector3.new(9.2721, -15.1179, 21.6321), Vector3.new(8.9019, -14.9101, 20.7684), Vector3.new(8.8009, -16.6056, 20.5327), Vector3.new(8.6754, -18.2785, 20.1798), Vector3.new(8.1877, -19.8022, 19.6092), Vector3.new(7.3476, -20.2547, 18.3127), Vector3.new(7.1049, -20.2441, 16.6213), Vector3.new(7.0813, -20.3299, 14.9085), Vector3.new(7.0272, -20.3565, 13.1948), Vector3.new(6.8033, -20.2099, 11.5043), Vector3.new(6.2061, -19.712, 9.9844), Vector3.new(5.3798, -18.9895, 8.668), Vector3.new(4.4976, -18.1668, 7.4489), Vector3.new(3.7319, -17.2901, 6.1918), Vector3.new(3.2911, -16.1237, 5.035), Vector3.new(3.4216, -14.5243, 4.6267), Vector3.new(4.992, -13.9667, 4.5138) } },
+		{ root = Vector3.new(15.8218, -17.5, 18.0464), turn = 401.242, bow = 27, path = { Vector3.new(15.5155, -15.1179, 17.6971), Vector3.new(14.9052, -14.8528, 17.0009), Vector3.new(14.7385, -16.4889, 16.8107), Vector3.new(14.5263, -18.1091, 16.5454), Vector3.new(13.9695, -19.5921, 16.1277), Vector3.new(13.2445, -20.2547, 15.0317), Vector3.new(12.8568, -20.2483, 13.4233), Vector3.new(12.4663, -20.3322, 11.816), Vector3.new(12.0609, -20.3515, 10.2106), Vector3.new(11.6155, -20.1857, 8.6264), Vector3.new(11.1032, -19.6405, 7.153), Vector3.new(10.5595, -18.8286, 5.8175), Vector3.new(10.0113, -17.859, 4.5926), Vector3.new(9.476, -16.6741, 3.5812), Vector3.new(9.02, -15.2056, 2.9719), Vector3.new(8.8563, -13.6211, 2.6737), Vector3.new(10.1896, -12.6998, 2.5106) } },
+		{ root = Vector3.new(20.9224, -17.5, 11.758), turn = 420.665, bow = 27, path = { Vector3.new(20.5175, -15.1179, 11.5305), Vector3.new(19.7381, -14.7411, 11.0924), Vector3.new(19.518, -16.2588, 10.9688), Vector3.new(19.2599, -17.769, 10.8238), Vector3.new(18.8333, -19.227, 10.5847), Vector3.new(17.9545, -20.2869, 10.1117), Vector3.new(16.6985, -20.2204, 9.2608), Vector3.new(15.7766, -20.3404, 8.0343), Vector3.new(14.9124, -20.3694, 6.762), Vector3.new(14.0888, -19.9169, 5.5631), Vector3.new(13.4381, -18.9213, 4.5922), Vector3.new(12.8859, -17.7202, 3.8043), Vector3.new(12.3567, -16.4037, 3.2145), Vector3.new(11.9059, -14.9707, 2.8794), Vector3.new(11.486, -13.5141, 2.6089), Vector3.new(11.2022, -12.0493, 2.4143), Vector3.new(12.3329, -11.0393, 2.2528) } },
+		{ root = Vector3.new(23.8528, -17.5, 2.6539), turn = 443.651, bow = 27, path = { Vector3.new(23.3911, -15.1179, 2.6025), Vector3.new(22.5004, -14.7477, 2.5034), Vector3.new(22.2498, -16.2727, 2.4756), Vector3.new(21.9411, -17.7866, 2.4426), Vector3.new(21.5112, -19.2699, 2.3871), Vector3.new(20.6717, -20.2815, 2.3041), Vector3.new(19.1269, -20.2577, 2.292), Vector3.new(17.7916, -20.2884, 1.6509), Vector3.new(16.9145, -20.2867, 0.4052), Vector3.new(15.6585, -19.6221, -0.1804), Vector3.new(14.3876, -18.8154, -0.5346), Vector3.new(13.1741, -17.9004, -0.8196), Vector3.new(12.1731, -16.7543, -1.0469), Vector3.new(11.5944, -15.3258, -1.1113), Vector3.new(11.16, -13.8423, -1.1379), Vector3.new(10.833, -12.3698, -1.2451), Vector3.new(11.979, -11.376, -1.4336) } },
+		{ root = Vector3.new(22.8319, -17.5, -7.3964), turn = 467.95, bow = 27, path = { Vector3.new(22.3899, -15.1179, -7.2532), Vector3.new(21.5278, -14.7809, -6.9739), Vector3.new(21.2885, -16.3413, -6.8964), Vector3.new(20.9734, -17.8865, -6.7995), Vector3.new(20.575, -19.4051, -6.6356), Vector3.new(19.6227, -20.2977, -6.3252), Vector3.new(18.1122, -20.2208, -5.8843), Vector3.new(16.7388, -20.2979, -5.1061), Vector3.new(15.4014, -20.3517, -4.2642), Vector3.new(14.0561, -20.1668, -3.461), Vector3.new(12.7527, -19.583, -2.7882), Vector3.new(11.521, -18.786, -2.1991), Vector3.new(10.3567, -17.8629, -1.6584), Vector3.new(9.3703, -16.7218, -1.2085), Vector3.new(8.7099, -15.3111, -0.9457), Vector3.new(8.5246, -13.7879, -0.9406), Vector3.new(9.8281, -12.9504, -1.1199) } },
+		{ root = Vector3.new(18.4719, -17.5, -15.3228), turn = 489.676, bow = 27, path = { Vector3.new(18.1144, -15.1179, -15.0262), Vector3.new(17.4014, -14.8551, -14.4348), Vector3.new(17.2067, -16.4935, -14.2732), Vector3.new(16.9316, -18.1123, -14.0478), Vector3.new(16.4752, -19.6594, -13.6724), Vector3.new(15.6015, -20.2411, -12.6117), Vector3.new(14.556, -20.2606, -11.3261), Vector3.new(13.4918, -20.3534, -10.0575), Vector3.new(12.4342, -20.3691, -8.7805), Vector3.new(11.4152, -20.1658, -7.4921), Vector3.new(10.5451, -19.5229, -6.2416), Vector3.new(9.8216, -18.5848, -5.0834), Vector3.new(9.1549, -17.4918, -4.0299), Vector3.new(8.5147, -16.2094, -3.2095), Vector3.new(8.018, -14.7096, -2.7101), Vector3.new(7.7584, -13.1123, -2.5478), Vector3.new(9.0483, -12.1706, -2.744) } },
+		{ root = Vector3.new(12.6659, -17.5, -20.3856), turn = 508.147, bow = 27, path = { Vector3.new(12.4208, -15.1179, -19.9911), Vector3.new(11.9052, -15.0889, -19.1612), Vector3.new(11.7571, -16.9657, -18.9228), Vector3.new(11.5103, -18.7972, -18.5021), Vector3.new(10.6804, -20.2321, -17.6923), Vector3.new(9.8675, -20.2201, -16.0314), Vector3.new(9.4492, -20.2678, -14.1812), Vector3.new(9.067, -20.3189, -12.323), Vector3.new(8.6443, -20.3232, -10.473), Vector3.new(8.1142, -20.226, -8.6544), Vector3.new(7.3536, -19.9128, -6.9484), Vector3.new(6.3937, -19.4012, -5.3946), Vector3.new(5.3456, -18.7846, -3.9378), Vector3.new(4.2941, -18.1256, -2.502), Vector3.new(3.3603, -17.4336, -1.0052), Vector3.new(3.2329, -15.763, -0.4482), Vector3.new(4.8954, -15.0771, -0.5824) } },
+	},
+	Pockets = {
+		{ name = "Ball18", out = Vector3.new(-0.084, 0.715, -0.695), size = 0.585 },
+		{ name = "Ball21", out = Vector3.new(-0.378, 0.595, -0.709), size = 0.538 },
+		{ name = "Ball25", out = Vector3.new(-0.561, 0.018, -0.828), size = 0.49 },
+		{ name = "Ball28", out = Vector3.new(-0.47, -0.252, -0.846), size = 0.486 },
+	},
+	Strand = {
+		Root = Vector3.new(-0, 0, 0),
+		Pad = Vector3.new(-0, 5.1848, -0.3927),
+		Feeler1 = Vector3.new(-0, 5.3821, -0.4645),
+		Feeler2 = Vector3.new(-0, 6.9091, -1.0203),
+		Feeler3 = Vector3.new(-0, 8.4361, -1.5761),
+		Feeler4 = Vector3.new(-0, 9.9631, -2.1319),
+		Feeler5 = Vector3.new(-0, 11.4901, -2.6877),
+		Feeler6 = Vector3.new(-0, 13.0171, -3.2435),
+		Feeler7 = Vector3.new(-0, 14.5441, -3.7992),
+		Feeler8 = Vector3.new(-0, 16.0711, -4.355),
+		Feeler9 = Vector3.new(-0, 17.5981, -4.9108),
+		Feeler10 = Vector3.new(-0, 19.1251, -5.4666),
+		Feeler11 = Vector3.new(-0, 20.6521, -6.0224),
+		Feeler12 = Vector3.new(-0, 22.1791, -6.5781),
+		Feeler13 = Vector3.new(-0, 23.7061, -7.1339),
+		Feeler14 = Vector3.new(-0, 25.2331, -7.6897),
+		Feeler15 = Vector3.new(-0, 26.7601, -8.2455),
+		Feeler16 = Vector3.new(-0, 28.2871, -8.8013),
+	} :: { [string]: Vector3 },
+}
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.CradleView', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what the Cradle has beside her own body, on this client only: her feelers, the people asleep under them, the light that runs up the feelers, dust and pressed grass.
+-- Dependencies: CradleRig, CreatureMeshes, CreatureDust, CreaturePearls, QualityService, WeaponAnims (joints), CreatureSleepers (the bodies).
+-- Public: new(origin, state) -> view; update(view, dt, now, { state, sleepers, dist, dark, fade, struck }); drop(view). She never moves, so all of it is anchored where she stands.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
+local MESHES = require(ReplicatedStorage:WaitForChild("CreatureMeshes")) :: any
+local DUST = require(ReplicatedStorage:WaitForChild("CreatureDust")) :: any
+local PEARLS = require(ReplicatedStorage:WaitForChild("CreaturePearls")) :: any
+local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local RIG = require(ReplicatedStorage:WaitForChild("CradleRig")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+
+local CFG = {
+	Pearl = Theme.Color.Ink, -- the light she draws from them
+	PearlsFar = 70, -- studs
+	Lamp = { 2.2, 14 }, -- brightness and reach of the light in the unborn; from quality level 1 on
+	Sleepers = { Hz = { [0] = 5, 8, 12, 15 }, Far = 60, Goes = 0.45 }, -- times a second those who only breathe are moved, studs from which on they are not, and the share of her fading in which one of them goes: one after another
+	Grass = { Size = 26, Every = 5, Seconds = 8 }, -- pressed down under her and the sleepers
+	Floor = -20.5, Blade = 9, -- studs from the middle of her curl to the ground; the piece of a feeler from which on it lies on the ground after a blow
+}
+local KEYS = { "R", "W", "N", "RS", "RE", "RW", "LS", "LE", "LW", "RH", "RK", "RA", "LH", "LK", "LA" }
+local STRAND: { { name: string, pivot: CFrame } } = {}
+for i = 1, 16 do table.insert(STRAND, { name = "Feeler" .. i, pivot = CFrame.new(RIG.Strand["Feeler" .. i]) }) end
+local PAD = CFrame.new(RIG.Strand.Pad)
+
+type Sleeper = { rig: Model, joints: { [string]: any }, age: number }
+export type View = {
+	folder: Folder, origin: CFrame, feelers: { any }, poses: { { [string]: CFrame } }, sleepers: { Sleeper }, looks: { any },
+	pearls: any, lamp: PointLight, lampPart: Part, pressed: number, gone: boolean, faded: number,
+}
+
+local NONE = {}
+local CradleView = {}
+
+local function feeler(view: View, template: Instance, seat: CFrame)
+	local body = template:Clone()
+	for _, piece in body:GetChildren() do
+		if not piece:IsA("BasePart") then continue end
+		piece.Anchored, piece.CanCollide, piece.CanTouch, piece.CanQuery = true, false, false, false
+		piece.CFrame = view.origin * seat * (piece:GetAttribute("Rest") :: CFrame)
+	end
+	body.Parent = view.folder
+	table.insert(view.feelers, MESHES.new(body, RIG.Strand))
+	table.insert(view.poses, {})
+end
+
+local function sleeper(view: View, template: Model, seat: CFrame)
+	local rig = template:Clone()
+	local base, hum = rig:FindFirstChild("HumanoidRootPart") :: BasePart, rig:FindFirstChildOfClass("Humanoid") :: Humanoid
+	base.CFrame = view.origin * seat * CFrame.new(0, hum.HipHeight + base.Size.Y / 2, 0)
+	local joints = {}
+	for _, key in KEYS do
+		local at = ANIM.Joints[key]
+		local part = rig:FindFirstChild(at[1])
+		joints[key] = part and part:FindFirstChild(at[2])
+	end
+	rig.Parent = view.folder
+	local goes = math.random() * (1 - CFG.Sleepers.Goes)
+	for _, inst in rig:GetDescendants() do
+		if inst:IsA("BasePart") or inst:IsA("Decal") then table.insert(view.looks, { inst = inst, clear = inst.Transparency, from = goes }) end
+	end
+	table.insert(view.sleepers, { rig = rig, joints = joints, age = math.random() })
+end
+
+local function people(view: View, state: any)
+	local bodies = ReplicatedStorage:WaitForChild("CreatureSleepers", 20)
+	if not bodies then return end
+	while not bodies:GetAttribute("Ready") do bodies:GetAttributeChangedSignal("Ready"):Wait() end
+	local kinds = bodies:GetChildren()
+	if #kinds == 0 then return end
+	table.sort(kinds, function(a, b) return a.Name < b.Name end)
+	for k, s in state.feelers do
+		if view.gone then return end
+		sleeper(view, kinds[(k * 7 + k // 4) % #kinds + 1] :: Model, s.seat)
+		if k % 3 == 0 then task.wait() end -- a few in each frame
+	end
+end
+
+-- origin: the middle of her curl; state: CradleMotion's.
+function CradleView.new(origin: CFrame, state: any): View
+	local folder = Instance.new("Folder")
+	folder.Name = "CradleView"
+	local lampPart = Instance.new("Part")
+	lampPart.Name, lampPart.Transparency, lampPart.Size = "Lamp", 1, Vector3.one
+	lampPart.Anchored, lampPart.CanCollide, lampPart.CanTouch, lampPart.CanQuery, lampPart.CastShadow = true, false, false, false, false
+	local lamp = Instance.new("PointLight")
+	lamp.Color, lamp.Brightness, lamp.Range, lamp.Shadows = CFG.Pearl, 0, CFG.Lamp[2], false
+	lamp.Parent = lampPart
+	lampPart.Parent = folder
+	local view: View = {
+		folder = folder, origin = origin, feelers = {}, poses = {}, sleepers = {}, looks = {},
+		pearls = PEARLS.new(folder), lamp = lamp, lampPart = lampPart, pressed = -math.huge, gone = false, faded = 0,
+	}
+	folder.Parent = workspace
+	local bodies = ReplicatedStorage:FindFirstChild("Creatures")
+	local template = bodies and bodies:FindFirstChild("CradleFeeler")
+	if template then
+		for _, s in state.feelers do feeler(view, template, s.seat) end
+	end
+	task.spawn(people, view, state)
+	return view
+end
+
+local function pose(one: Sleeper, s: any)
+	for _, key in KEYS do
+		local joint = one.joints[key]
+		if joint then joint.Transform = if s[key] then ANIM.toJoint(joint, s[key]) else CFrame.identity end
+	end
+	local hips, waist = one.joints.R, one.joints.W
+	if not (hips and waist and s.hips) then return end
+	local frame = (if hips:IsA("Motor6D") then hips.C0 else hips.Attachment0.CFrame).Rotation
+	hips.Transform = frame:Inverse() * s.hips * frame
+	if s.chest.Magnitude > 0.001 then -- the chest lifts alone: what hangs on it stays
+		waist.Transform *= ANIM.offset(waist, s.chest)
+		for _, key in { "N", "RS", "LS" } do
+			local joint = one.joints[key]
+			if joint then joint.Transform = ANIM.offset(joint, -s.chest) * joint.Transform end
+		end
+	end
+end
+
+local function light(view: View, state: any, near: boolean)
+	PEARLS.draw(view.pearls, view.origin, if near then state.beads else NONE, view.faded)
+	view.lamp.Brightness = if QualityService.GetLevel() > 0 then CFG.Lamp[1] * state.glow * (1 - view.faded) else 0
+	view.lampPart.CFrame = view.origin * CFrame.new(state.glowAt)
+end
+
+type Input = { state: any, sleepers: { any }, dist: number, dark: number, fade: number, struck: number? } -- struck: the feeler that comes down on the ground in this frame
+
+function CradleView.update(view: View, dt: number, now: number, input: Input)
+	local state, level = input.state, QualityService.GetLevel()
+	for k, meshes in view.feelers do
+		MESHES.choose(meshes, input.dist)
+		MESHES.tint(meshes, input.dark)
+		MESHES.fade(meshes, input.fade)
+		local s = state.feelers[k]
+		if not s.fresh then continue end
+		s.fresh = false
+		local bones, seat = view.poses[k], s.seat
+		bones.Pad = (seat * PAD):ToObjectSpace(s.pad)
+		for i, one in STRAND do bones[one.name] = (seat * one.pivot):ToObjectSpace(s.at[i]) end
+		MESHES.pose(meshes, bones)
+	end
+	local rate = 1 / (CFG.Sleepers.Hz[level] or 15)
+	for k, one in view.sleepers do
+		one.age += dt
+		local free = state.feelers[k].free
+		if free == 0 and (one.age < rate or input.dist > CFG.Sleepers.Far) and one.rig:GetAttribute("Posed") then continue end
+		one.age = if free > 0 then rate else one.age % rate
+		if input.sleepers[k].hips then
+			pose(one, input.sleepers[k])
+			one.rig:SetAttribute("Posed", true)
+		end
+	end
+	if input.fade ~= view.faded then
+		view.faded = input.fade
+		for _, look in view.looks do
+			local gone = math.clamp((input.fade - look.from) / CFG.Sleepers.Goes, 0, 1)
+			look.inst.Transparency = look.clear + (1 - look.clear) * gone * gone * (3 - 2 * gone)
+		end
+	end
+	light(view, state, input.dist < CFG.PearlsFar)
+	if now - view.pressed > CFG.Grass.Every and input.fade == 0 then
+		view.pressed = now
+		DUST.grass("Press", view.origin * Vector3.new(0, CFG.Floor, 0), { Size = CFG.Grass.Size, Strength = 0.8, Seconds = CFG.Grass.Seconds, Id = view.folder })
+	end
+	local struck = input.struck and state.feelers[input.struck]
+	if struck then
+		local from, to = view.origin * struck.points[CFG.Blade], view.origin * struck.points[1]
+		DUST.line(from, to)
+	end
+end
+
+function CradleView.drop(view: View)
+	view.gone = true
+	PEARLS.drop(view.pearls)
+	for _, meshes in view.feelers do MESHES.drop(meshes) end
+	view.folder:Destroy()
+end
+
+return CradleView
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.CreaturePearls', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: small balls of pale light that run along a creature's feelers, on this client only: pooled, capped by the quality level.
+-- Dependencies: ObjectPool, QualityService, ElysiumTheme.
+-- Public: new(folder) -> pearls; draw(pearls, origin, beads, faded): beads as the motion modules give them, { place, size, strength, 1.2 } (those without a fourth value are a glow under the skin and stay out); drop(pearls).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+
+local CFG = {
+	Most = { [0] = 0, 10, 28, 40 }, -- per quality level
+	Size = 1.5, Clear = 0.25, Faint = 0.05, -- against the size the motion gives; how clear the brightest still is; weaker than this is not drawn
+}
+export type Pearls = { folder: Instance, balls: { Part } }
+
+local pool = POOL.new(function(): Instance
+	local ball = Instance.new("Part")
+	ball.Name, ball.Shape, ball.Material, ball.Color = "Pearl", Enum.PartType.Ball, Enum.Material.Neon, Theme.Color.Ink
+	ball.Anchored, ball.CanCollide, ball.CanTouch, ball.CanQuery, ball.CastShadow = true, false, false, false, false
+	return ball
+end, CFG.Most[3])
+
+local CreaturePearls = {}
+
+function CreaturePearls.new(folder: Instance): Pearls
+	return { folder = folder, balls = {} }
+end
+
+function CreaturePearls.draw(pearls: Pearls, origin: CFrame, beads: { any }, faded: number)
+	local most, n = CFG.Most[QualityService.GetLevel()] or CFG.Most[3], 0
+	for _, bead in beads do
+		if n >= most then break end
+		if not bead[4] or bead[3] < CFG.Faint then continue end
+		n += 1
+		local ball = pearls.balls[n]
+		if not ball then
+			ball = pool:take() :: Part
+			ball.Parent = pearls.folder
+			pearls.balls[n] = ball
+		end
+		local size = CFG.Size * bead[2]
+		ball.Size = Vector3.new(size, size, size)
+		ball.CFrame = origin * CFrame.new(bead[1])
+		ball.Transparency = 1 - (1 - CFG.Clear) * math.min(1, bead[3]) * (1 - faded)
+	end
+	for i = #pearls.balls, n + 1, -1 do pool:give(table.remove(pearls.balls) :: Part) end
+end
+
+function CreaturePearls.drop(pearls: Pearls)
+	for _, ball in pearls.balls do pool:give(ball) end
+	table.clear(pearls.balls)
+end
+
+return CreaturePearls
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.ElderRestMotion', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the resting Elder Mind: it breathes through all its bodies, light climbs its feelers in double beats; frightened, it shells up, swells from within, and breaks open.
+-- Dependencies: MotionMath, BoneRig, EyeCluster, ElderShelling (the model's closing steps).
+-- Public: new(parts) -> state; update(state, dt, input) -> pose (bone -> Transform); state.shine, state.beads, state.puffs, state.empty; ShellSeconds, BurstSeconds, HatchSeconds.
+local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
+local STEPS = require(script.Parent:WaitForChild("ElderShelling")) :: { [string]: { { number } } }
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
+
+export type Input = {
+	look: Vector3?, -- whoever is near, in its own axes: all its eyes find them
+	shelling: number?, -- seconds since it began to shell up; it stays shut
+	hatch: number?, -- seconds since it began to break out
+}
+
+local ElderRestMotion = {}
+
+local CFG = {
+	Floor = -14,
+	Breath = 9, Later = 0.045, -- seconds; the wave of a breath, in turns a stud
+	Heave = 1.8, Lift = 3.2, Swing = 1.1, Tilt = 9, Plates = 0.4, -- studs the whole hill, and each body in it, rises; studs outward; degrees; how far the plates at the rim lift, of their first step
+	Turn = { Every = 5, Tilt = 22, Lift = 2.6 }, -- now and then one of them turns over in its sleep
+	Sway = 3.2, SwayTime = 9, -- studs a feeler sways in the middle, seconds
+	Curve = { 22, 20 }, -- how hard a feeler leaves the hill upward and meets the rock upward: one soft bow between
+	Bead = { Size = 0.62, Off = 0.88, Turns = 1.4, Count = 3, Apart = 0.12 }, -- the light that climbs: studs, studs from the middle of the feeler, times it winds round it, beads one after another, share of the way between two
+	Rock = { Reach = 15, Seconds = 2.2, Dots = 6 }, -- where it reaches a pad a faint glow runs on along the rock: studs, seconds
+	Cling = { 13, 22 }, -- degrees the rim of a pad lies spread, and pressed flat against the rock as the light reaches it (more would go into the rock)
+	Beat = 5.2, Second = 0.55, Climb = 1.7, -- seconds between two double beats; the second one after the first; seconds up a feeler
+	-- shelling up. { seconds, how far along the model's steps }: a jerk as the feelers let go of the rock, they are pulled in, the plates grind up in three heaves, and it falls shut
+	Shell = { { 0, 0 }, { 1.5, 0 }, { 2.0, 0.1 }, { 4.6, 0.5 }, { 5.3, 0.52 }, { 6.1, 0.62 }, { 6.6, 0.63 }, { 7.4, 0.72 }, { 7.9, 0.73 }, { 8.6, 0.8 }, { 9.1, 0.81 }, { 9.45, 1 } },
+	Strain = 1.5, Shut = 9.42, Dust = 1.6,
+	-- breaking out: three blows from within, each stronger, then it bursts
+	Seam = 0.92, Blows = { { 1.2, 0.06 }, { 2.7, 0.11 }, { 4.0, 0.18 } }, Blow = { 0.1, 0.75 },
+	Burst = 5.2, Open = 0.6, Bursts = 0.7, Past = 0.05, -- seconds; the step at which the shell stays behind; seconds it takes; how far it swings past. Seam: the step at which the edges just touch
+}
+ElderRestMotion.ShellSeconds = 10
+ElderRestMotion.BurstSeconds = CFG.Burst
+ElderRestMotion.HatchSeconds = CFG.Burst + 1.5
+
+local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
+
+-- Where a bone is at u = 0 to 1 of the closing, one flow through all steps.
+local function step(name: string, u: number): CFrame
+	local list = STEPS[name]
+	local x = math.clamp(u, 0, 1) * 10
+	local n = math.floor(x)
+	if n + 1 >= #list then
+		local e = list[#list]
+		return CFrame.new(e[1] / 1000, e[2] / 1000, e[3] / 1000, e[4], e[5], e[6], e[7])
+	end
+	local a, b, c, d = list[math.max(n, 1)], list[n + 1], list[n + 2], list[math.min(n + 3, #list)]
+	local w = x - n
+	local function at(k: number): number
+		local p, q = (c[k] - a[k]) / 2, (d[k] - b[k]) / 2
+		return b[k] + w * (p + w * (3 * (c[k] - b[k]) - 2 * p - q + w * (2 * (b[k] - c[k]) + p + q)))
+	end
+	return CFrame.new(at(1) / 1000, at(2) / 1000, at(3) / 1000, at(4), at(5), at(6), at(7))
+end
+
+-- How far the edge of the right half, `z` from the middle, has gone from where it was shut.
+local function held(z: number, u: number): CFrame
+	local ring = math.clamp((z + 22) / 9.14 + 1, 1, 6)
+	local n = math.min(math.floor(ring), 5)
+	local function gone(k: number): CFrame local name = "PlateRight" .. k .. "C" return step(name, u) * step(name, 1):Inverse() end
+	return gone(n):Lerp(gone(n + 1), ring - n)
+end
+
+local function put(state: any, name: string, at: CFrame) -- from the root, not from its parent
+	local up = state.world[state.parts[name].parent]
+	state.world[name] = at
+	state.pose[name] = (up * state.seated[name]):ToObjectSpace(at)
+end
+
+function ElderRestMotion.new(parts: any): any
+	local state: any = RIG.new(parts)
+	state.t, state.shine, state.empty = 0, 0, false
+	state.eyes = EYES.groups(parts)
+	state.beads, state.puffs = {}, {}
+	state.bodies, state.rims, state.plates, state.ridge, state.feelers = {}, {}, {}, {}, {}
+	for name, part in parts do
+		local n = tonumber(string.match(name, "%d+")) or 0
+		local one = { name = name, n = n, at = part.pivot, late = CFG.Later * (part.pivot.X * 0.8 + part.pivot.Z) }
+		if string.match(name, "^Body") then table.insert(state.bodies, one)
+		elseif string.match(name, "^Rim") then table.insert(state.rims, one)
+		elseif string.match(name, "^Plate") then table.insert(state.plates, one)
+		elseif string.match(name, "^Ridge") then table.insert(state.ridge, one)
+		elseif string.match(name, "^Foot") then
+			-- the body it grows from
+			local near, on = math.huge, ""
+			for other, p in parts do
+				local far = (p.pivot - part.pivot).Magnitude
+				if string.match(other, "^Body") and far < near then near, on = far, other end
+			end
+			local line, ways = {}, {}
+			local names, share = {}, { 0 } -- share: how far along it each piece begins
+			while parts["Feeler" .. n .. string.char(65 + #names)] do table.insert(names, "Feeler" .. n .. string.char(65 + #names)) end
+			for i, piece in names do line[i] = parts[piece].pivot end
+			local last = #names + 1
+			line[last] = parts["Pad" .. n].pivot
+			for i = 1, #names do
+				ways[i] = (line[i + 1] - line[i]).Unit
+				share[i + 1] = share[i] + (line[i + 1] - line[i]).Magnitude
+			end
+			for i = 2, last do share[i] /= share[last] end
+			state.feelers[n] = { foot = name, on = on, line = line, ways = ways, names = names, share = share, last = last, points = table.clone(line), n = n }
+		end
+	end
+	for _, list in { state.bodies, state.rims, state.plates, state.ridge } do table.sort(list, function(a, b) return a.name < b.name end) end
+	return state
+end
+
+local function along(keys: { { number } }, t: number): number -- eased between two keys
+	for i = #keys - 1, 1, -1 do
+		if t >= keys[i][1] then return keys[i][2] + (keys[i + 1][2] - keys[i][2]) * MM.between(t, keys[i][1], keys[i + 1][1]) end
+	end
+	return keys[1][2]
+end
+
+function ElderRestMotion.update(state: any, dt: number, input: Input): { [string]: CFrame }
+	state.t += dt
+	local t, parts = state.t, state.parts
+	local shelling, hatch = input.shelling or (if input.hatch then 60 else 0), input.hatch or 0
+	local strain = MM.swell(shelling, 0, CFG.Strain * 0.8, CFG.Strain, CFG.Strain + 0.4)
+	local life = 1 - MM.between(shelling, 0.1, CFG.Strain * 0.8)
+	local u = along(CFG.Shell, math.min(shelling, 9.45))
+	local open = 0
+	local beads, puffs = state.beads, state.puffs
+	table.clear(beads)
+	table.clear(puffs)
+
+	-- breaking out
+	local inside = 0 -- the light within, seen through the cracks
+	if hatch > 0 then
+		local blow = 0
+		for _, one in CFG.Blows do
+			local ago = hatch - one[1]
+			blow += one[2] * MM.pulse(ago, CFG.Blow[1], CFG.Blow[2])
+			inside += MM.pulse(ago, 0.12, 1)
+		end
+		open = MM.between(hatch, CFG.Burst - 0.12, CFG.Burst + CFG.Bursts)
+		local past = CFG.Past * MM.pulse(hatch - CFG.Burst - CFG.Bursts * 0.55, 0.25, 0.8)
+		u = 1 - (1 - CFG.Seam) * MM.between(hatch, 0, 0.6) - blow * (1 - open) - (CFG.Seam - CFG.Open) * open - past
+		inside += 1.4 * MM.swell(hatch, CFG.Burst - 0.5, CFG.Burst, CFG.Burst + 0.2, CFG.Burst + 1.4)
+	end
+	state.empty = shelling > CFG.Shut + 0.2 -- what was soft is gone from under the shell
+
+	-- the hill, and every body in it, a wave across all of them
+	local breath = 2 * pi * t / CFG.Breath
+	local shiver = 0.25 * strain * sin(t * 2 * pi * 9)
+	RIG.place(state, "Root", CFrame.new())
+	local heave = CFrame.new(shiver, CFG.Heave * life * sin(breath) - 0.8 * strain, 0)
+	put(state, "Hill", if state.empty then CFrame.new(0, -80, 0) else step("Hill", u) * heave)
+	for _, on in state.eyes do put(state, on.on, if state.empty then CFrame.new(0, -85, 0) else step(on.on, u) * heave) end
+	for _, b in state.bodies do
+		local wave = sin(breath - 2 * pi * b.late)
+		local turn = t / CFG.Turn.Every + MM.chance(b.n) * 7
+		local go = if MM.chance(math.floor(turn) * 3 + b.n * 5) < 0.2 then MM.swell(turn % 1, 0.1, 0.42, 0.5, 0.95) else 0
+		local out = Vector3.new(b.at.X, 0, b.at.Z).Unit
+		local about = out:Cross(Vector3.yAxis)
+		local at = step(b.name, u) * CFrame.new(out * (CFG.Swing * life * wave - 1.2 * strain) + Vector3.new(shiver, life * (CFG.Lift * wave + CFG.Turn.Lift * go) - 0.6 * strain, 0))
+			* CFrame.fromAxisAngle(about, rad(life * (CFG.Tilt * cos(breath - 2 * pi * b.late) + CFG.Turn.Tilt * go * (if b.n % 2 == 0 then 1 else -1))))
+		put(state, b.name, if state.empty then CFrame.new(b.at.X, -90, b.at.Z) else at)
+	end
+	for _, r in state.rims do
+		local out = Vector3.new(r.at.X, 0, r.at.Z).Unit
+		local at = step(r.name, u) * CFrame.new(out * (0.7 * life * sin(breath - 2 * pi * r.late - 0.6) - 1.2 * strain))
+		put(state, r.name, if state.empty then CFrame.new(r.at.X, -90, r.at.Z) else at)
+	end
+
+	-- the shell: folded round the rim it lifts a little with each breath; every plate turns about its own joint
+	for _, side in { "ShellLeft", "ShellRight" } do put(state, side, step(side, u)) end
+	for _, p in state.plates do
+		local at = step(p.name, u)
+		if life > 0 then
+			local lift = CFG.Plates * life * (0.5 + 0.5 * sin(breath - 2 * pi * p.late - 1))
+			at = CFrame.new(at.Position) * at.Rotation:Lerp(step(p.name, 0.6).Rotation, lift)
+		end
+		put(state, p.name, at)
+	end
+	-- the ridge; as the shell breaks open it stays on the right half
+	local flown = hatch - CFG.Burst
+	for _, r in state.ridge do
+		local at = step(r.name, if hatch > 0 then 1 else u)
+		if life > 0 then at *= CFrame.new(0, life * CFG.Heave * sin(breath - 2 * pi * r.late), 0) end
+		if hatch > 0 then at = held(at.Position.Z, u) * at end
+		put(state, r.name, at)
+	end
+
+	-- its eyes, in groups between the bodies; as it shells up the lights in them go out one by one
+	if not state.empty then
+		for _, on in state.eyes do
+			EYES.update(on, dt, state.pose, if input.look then RIG.carry(state, on.on):PointToObjectSpace(input.look) else nil, 0, 1 - MM.between(shelling, 0.2, 5))
+		end
+	end
+
+	-- the feelers: the pads hold on to the rock, the feet go with the bodies under them, and what is between sways
+	local beat = t % CFG.Beat
+	local bright = 0.05 + 0.1 * (MM.pulse(beat, 0.25, 0.9) + MM.pulse(beat - CFG.Second, 0.25, 1.4)) -- the feelers themselves only glimmer
+	state.shine = life * bright + 0.16 * MM.swell(shelling, 0.05, 0.5, 0.8, CFG.Strain)
+	for _, f in state.feelers do
+		local on = RIG.carry(state, f.on)
+		put(state, f.foot, if life > 0 then step(f.foot, u):Lerp(on * CFrame.new(f.line[1]), life) else (if state.empty then CFrame.new(0, -85, 0) else step(f.foot, u)))
+		if state.empty then
+			for _, name in f.names do RIG.place(state, name, RIG.Stay) end
+			put(state, "Pad" .. f.n, CFrame.new(0, -85, 0))
+		elseif u > 0 then
+			for _, name in f.names do put(state, name, step(name, u)) end
+			put(state, "Pad" .. f.n, step("Pad" .. f.n, u))
+		else
+			local last = f.last
+			local foot, pad = on * f.line[1], f.line[last]
+			local phase = 2 * pi * t / (CFG.SwayTime + 0.7 * MM.chance(f.n)) + f.n * 1.9
+			local up, down = Vector3.new(0, CFG.Curve[1], 0), Vector3.new(0, CFG.Curve[2], 0)
+			for i = 1, last do -- one soft bow from the hill to the rock, and a slow wave that runs up it
+				local s = f.share[i]
+				local s2, s3 = s * s, s * s * s
+				local bow = CFG.Sway * sin(pi * s)
+				local soft = foot * (2 * s3 - 3 * s2 + 1) + up * (s3 - 2 * s2 + s) + pad * (3 * s2 - 2 * s3) + down * (s3 - s2)
+					+ Vector3.new(bow * sin(phase - 2.4 * s), 0, bow * cos(0.8 * phase - 2.4 * s))
+				f.points[i] = f.line[i]:Lerp(soft, life) - (f.line[i] - f.line[1]:Lerp(pad, s)) * 0.8 * strain
+			end
+			for i, name in f.names do put(state, name, MM.align(f.ways[i], (f.points[i + 1] - f.points[i]).Unit) + f.points[i]) end
+			put(state, "Pad" .. f.n, CFrame.new(pad))
+			local late = 0.25 * MM.chance(f.n + 3)
+			for k = 0, 1 do -- light climbs them: twice, close together, small beads one after another
+				local since = beat - k * CFG.Second - late
+				for m = 0, CFG.Bead.Count - 1 do
+					local x = since / CFG.Climb - m * CFG.Bead.Apart
+					if x > 0 and x < 1 and life > 0 then
+						local i = 1
+						while i < last - 1 and f.share[i + 1] < x do i += 1 end
+						local at = f.points[i]:Lerp(f.points[i + 1], (x - f.share[i]) / (f.share[i + 1] - f.share[i]))
+						local a = 2 * pi * (CFG.Bead.Turns * x + 0.5 * k) + f.n
+						at += Vector3.new(CFG.Bead.Off * cos(a), 0, CFG.Bead.Off * sin(a))
+						table.insert(beads, { at, CFG.Bead.Size * (1 - 0.13 * m) * MM.swell(x, 0, 0.08, 0.93, 1), 0.6 * life * (1 - 0.15 * m), 1.2 })
+					end
+				end
+				local ago = (since - CFG.Climb) / CFG.Rock.Seconds
+				if ago > 0 and ago < 1 then
+					for d = 1, CFG.Rock.Dots do
+						local a = d * 2 * pi / CFG.Rock.Dots + f.n + 0.5 * k
+						local far = 3 + CFG.Rock.Reach * (1 - (1 - ago) ^ 2) * (0.7 + 0.3 * MM.chance(d + 7 * f.n))
+						table.insert(beads, { pad + Vector3.new(far * cos(a), -1.5, far * sin(a)), 6.5, 0.13 * life * MM.swell(ago, 0, 0.1, 0.25, 1) })
+					end
+				end
+			end
+			local cling = (CFG.Cling[1] + (CFG.Cling[2] - CFG.Cling[1]) * MM.pulse(beat - CFG.Climb - late, 0.35, 1.8)) * life
+			for d = 0, 3 do
+				local flap = "Pad" .. f.n .. "Rim" .. string.char(65 + d)
+				if parts[flap] then RIG.tilt(state, flap, CFrame.fromAxisAngle(parts[flap].hinge, rad(cling))) end
+			end
+		end
+	end
+
+	if inside > 0 then
+		for k = -1, 1 do table.insert(beads, { Vector3.new(0, 0, 13 * k), 9, 0.8 * math.min(inside, 1.5) }) end
+	end
+	-- dust: as it falls shut, at every blow, and as it bursts
+	local function dust(ago: number, much: number)
+		if ago <= 0 or ago >= CFG.Dust then return end
+		local s = ago / CFG.Dust
+		for k = 1, 16 do
+			local a = k * pi / 8 + 0.2
+			table.insert(puffs, { Vector3.new((31 + 6 * math.sqrt(s)) * cos(a), CFG.Floor + 0.8 + 2.5 * s, (29 + 6 * math.sqrt(s)) * sin(a)), much * (1.5 + 3.5 * math.sqrt(s)), 0.45 * (1 - s) * math.min(1, ago * 15) })
+		end
+	end
+	if hatch > 0 then
+		for _, one in CFG.Blows do dust(hatch - one[1], one[2] * 6) end
+		dust(flown, 1.6)
+	else
+		dust(shelling - CFG.Shut, 1.1)
+	end
+	return state.pose
+end
+
+return ElderRestMotion
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.ElderRestRig', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the pieces of the ElderRest: what each hangs on, its pivot and its middle, in studs, at rest.
+-- Dependencies: none. Made by tools/keeper/rig.py from the model's ElderRest.json; do not edit.
+-- Public: ElderRestRig.Parts (what ElderRestMotion.new takes).
+return {
+	Parts = {
+		Around1 = { parent = "Hill", pivot = Vector3.new(-13.5014, -4.4931, -25.1524), centre = Vector3.new(-13.0896, -4.99, -23.4379) },
+		Around2 = { parent = "Hill", pivot = Vector3.new(15.9872, -4.9615, -24.7179), centre = Vector3.new(15.9315, -4.9458, -24.4093) },
+		Around3 = { parent = "Hill", pivot = Vector3.new(-20.506, 4.0103, -10.5854), centre = Vector3.new(-20.3761, 3.9333, -10.0113) },
+		Body1 = { parent = "Hill", pivot = Vector3.new(13.0708, -1.4248, -18.9056), centre = Vector3.new(13.315, 0.944, -19.215) },
+		Body10 = { parent = "Hill", pivot = Vector3.new(-4.7999, -0.1499, 11.8219), centre = Vector3.new(-3.5253, 2.9108, 11.3895) },
+		Body11 = { parent = "Hill", pivot = Vector3.new(18.9786, -1.3181, -14.4754), centre = Vector3.new(19.4455, 1.9418, -14.2007) },
+		Body12 = { parent = "Hill", pivot = Vector3.new(-16.999, -3.0755, -17.0278), centre = Vector3.new(-16.9945, 0.3767, -17.12) },
+		Body13 = { parent = "Hill", pivot = Vector3.new(5.7033, -0.6869, -16.7676), centre = Vector3.new(3.6337, 1.2491, -17.6839) },
+		Body14 = { parent = "Hill", pivot = Vector3.new(-27.0503, -4.548, -10.0187), centre = Vector3.new(-28.2205, -2.3825, -10.5167) },
+		Body15 = { parent = "Hill", pivot = Vector3.new(28.9754, -4.7956, -0.9992), centre = Vector3.new(29.2121, -1.6891, -0.7072) },
+		Body16 = { parent = "Hill", pivot = Vector3.new(-14.009, 1.1181, -9.0295), centre = Vector3.new(-12.5824, 4.5646, -9.0579) },
+		Body17 = { parent = "Hill", pivot = Vector3.new(14.9628, 6.5303, -1.9984), centre = Vector3.new(14.7011, 7.4659, -4.7162) },
+		Body18 = { parent = "Hill", pivot = Vector3.new(13.953, -0.6628, 14.0343), centre = Vector3.new(13.558, 2.3749, 14.3849) },
+		Body19 = { parent = "Hill", pivot = Vector3.new(-16.9932, -1.5971, 13.9726), centre = Vector3.new(-16.9363, 1.3451, 13.9956) },
+		Body2 = { parent = "Hill", pivot = Vector3.new(-8.7486, -3.2399, -20.184), centre = Vector3.new(-7.6594, 0.7748, -17.7617) },
+		Body3 = { parent = "Hill", pivot = Vector3.new(2.4135, 1.9622, -9.3802), centre = Vector3.new(0.5601, 4.6303, -7.2634) },
+		Body4 = { parent = "Hill", pivot = Vector3.new(23.0504, -0.5648, -6.0131), centre = Vector3.new(22.9756, 2.7154, -6.3627) },
+		Body5 = { parent = "Hill", pivot = Vector3.new(-21.0381, -0.4259, -9.0171), centre = Vector3.new(-21.544, 2.8442, -8.7309) },
+		Body6 = { parent = "Hill", pivot = Vector3.new(-11.9696, 1.8648, 0.9869), centre = Vector3.new(-9.5333, 4.2491, 1.5147) },
+		Body7 = { parent = "Hill", pivot = Vector3.new(11.0093, 4.4005, 2.033), centre = Vector3.new(8.7712, 6.9711, 2.3623) },
+		Body8 = { parent = "Hill", pivot = Vector3.new(-26.0605, -2.2374, 3.007), centre = Vector3.new(-25.7942, 1.0048, 3.1562) },
+		Body9 = { parent = "Hill", pivot = Vector3.new(25.9515, -3.723, 6.987), centre = Vector3.new(25.847, -0.3397, 7.1756) },
+		Eye10 = { parent = "Around1", pivot = Vector3.new(-10.0625, -7.0095, -26.8847), centre = Vector3.new(-10.0547, -7.157, -26.333), eye = 10, most = 8, looks = Vector3.new(-0.0126, 0.263, -0.9647) },
+		Eye11_1 = { parent = "Around2", pivot = Vector3.new(16.5535, -4.9905, -24.7992), centre = Vector3.new(16.4881, -5.0932, -24.3991), eye = 11, most = 3, looks = Vector3.new(0.1459, 0.2045, -0.9679) },
+		Eye11_2 = { parent = "Eye11_1", pivot = Vector3.new(16.4514, -5.2708, -23.9407), centre = Vector3.new(16.4328, -5.2969, -23.7868), eye = 11, most = 6, looks = Vector3.new(0.1459, 0.2045, -0.9679) },
+		Eye11_3 = { parent = "Eye11_2", pivot = Vector3.new(16.3672, -5.2776, -23.4838), centre = Vector3.new(16.301, -5.2582, -23.2302), eye = 11, most = 6, looks = Vector3.new(0.1459, 0.2045, -0.9679) },
+		Eye11_4 = { parent = "Eye11_3", pivot = Vector3.new(16.247, -5.3132, -22.8686), centre = Vector3.new(16.2408, -5.3849, -22.7184), eye = 11, most = 6, looks = Vector3.new(0.1459, 0.2045, -0.9679) },
+		Eye12 = { parent = "Around2", pivot = Vector3.new(13.7238, -5.2972, -25.4043), centre = Vector3.new(13.6872, -5.5061, -24.5269), eye = 12, most = 8, looks = Vector3.new(0.0421, 0.2343, -0.9713) },
+		Eye13 = { parent = "Around2", pivot = Vector3.new(19.001, -4.9465, -23.5447), centre = Vector3.new(18.6657, -5.1768, -23.0119), eye = 13, most = 8, looks = Vector3.new(0.4988, 0.3385, -0.7979) },
+		Eye14 = { parent = "Around2", pivot = Vector3.new(14.3942, -3.6184, -24.7708), centre = Vector3.new(14.3428, -3.8051, -24.2981), eye = 14, most = 8, looks = Vector3.new(0.0984, 0.3686, -0.9243) },
+		Eye15_1 = { parent = "Around3", pivot = Vector3.new(-20.0168, 4.0733, -11.1881), centre = Vector3.new(-19.935, 3.9053, -10.9415), eye = 15, most = 3, looks = Vector3.new(-0.2879, 0.5331, -0.7956) },
+		Eye15_2 = { parent = "Eye15_1", pivot = Vector3.new(-19.8238, 3.6654, -10.6988), centre = Vector3.new(-19.7839, 3.5974, -10.6121), eye = 15, most = 6, looks = Vector3.new(-0.2879, 0.5331, -0.7956) },
+		Eye15_3 = { parent = "Eye15_2", pivot = Vector3.new(-19.7184, 3.5072, -10.4227), centre = Vector3.new(-19.6784, 3.4595, -10.2356), eye = 15, most = 6, looks = Vector3.new(-0.2879, 0.5331, -0.7956) },
+		Eye15_4 = { parent = "Eye15_3", pivot = Vector3.new(-19.6066, 3.3613, -9.9891), centre = Vector3.new(-19.5643, 3.2777, -9.9097), eye = 15, most = 6, looks = Vector3.new(-0.2879, 0.5331, -0.7956) },
+		Eye16 = { parent = "Around3", pivot = Vector3.new(-22.005, 3.4195, -10.0202), centre = Vector3.new(-21.6084, 3.1641, -9.4948), eye = 16, most = 8, looks = Vector3.new(-0.5579, 0.3649, -0.7454) },
+		Eye17 = { parent = "Around3", pivot = Vector3.new(-19.116, 5.0023, -9.2342), centre = Vector3.new(-19.1268, 4.6357, -8.9358), eye = 17, most = 8, looks = Vector3.new(0.0249, 0.7718, -0.6354) },
+		Eye1_1 = { parent = "Around1", pivot = Vector3.new(-13.2706, -4.7343, -25.3597), centre = Vector3.new(-12.9819, -5.0666, -24.6438), eye = 1, most = 3, looks = Vector3.new(-0.3017, 0.3396, -0.8909) },
+		Eye1_2 = { parent = "Eye1_1", pivot = Vector3.new(-12.6777, -5.3492, -23.7673), centre = Vector3.new(-12.6276, -5.3936, -23.4474), eye = 1, most = 6, looks = Vector3.new(-0.3017, 0.3396, -0.8909) },
+		Eye1_3 = { parent = "Eye1_2", pivot = Vector3.new(-12.5649, -5.457, -22.8231), centre = Vector3.new(-12.3715, -5.6917, -22.4128), eye = 1, most = 6, looks = Vector3.new(-0.3017, 0.3396, -0.8909) },
+		Eye1_4 = { parent = "Eye1_3", pivot = Vector3.new(-12.0012, -6.1595, -21.8891), centre = Vector3.new(-11.9013, -6.293, -21.611), eye = 1, most = 6, looks = Vector3.new(-0.3017, 0.3396, -0.8909) },
+		Eye2 = { parent = "Around1", pivot = Vector3.new(-19.2579, -6.1201, -22.5109), centre = Vector3.new(-18.5042, -7.0803, -20.6997), eye = 2, most = 8, looks = Vector3.new(-0.3424, 0.4355, -0.8326) },
+		Eye3 = { parent = "Around1", pivot = Vector3.new(-7.4164, -5.1798, -26.7431), centre = Vector3.new(-7.3292, -5.7868, -25.001), eye = 3, most = 8, looks = Vector3.new(-0.0499, 0.3284, -0.9432) },
+		Eye4 = { parent = "Around1", pivot = Vector3.new(-8.9654, -1.6061, -23.5743), centre = Vector3.new(-8.8358, -2.4275, -22.2124), eye = 4, most = 8, looks = Vector3.new(-0.0778, 0.5185, -0.8515) },
+		Eye5 = { parent = "Around1", pivot = Vector3.new(-17.1327, -2.0597, -21.0613), centre = Vector3.new(-16.6064, -2.6986, -20.0263), eye = 5, most = 8, looks = Vector3.new(-0.3965, 0.4775, -0.7841) },
+		Eye6 = { parent = "Around1", pivot = Vector3.new(-11.3204, -8.9207, -27.1026), centre = Vector3.new(-11.1411, -9.1836, -25.9886), eye = 6, most = 8, looks = Vector3.new(-0.1571, 0.2263, -0.9613) },
+		Eye7 = { parent = "Around1", pivot = Vector3.new(-16.4575, -8.4759, -24.9805), centre = Vector3.new(-16.2015, -8.7249, -24.062), eye = 7, most = 8, looks = Vector3.new(-0.2555, 0.2553, -0.9325) },
+		Eye8 = { parent = "Around1", pivot = Vector3.new(-12.1263, -1.1598, -22.3697), centre = Vector3.new(-11.9638, -1.7429, -21.8041), eye = 8, most = 8, looks = Vector3.new(-0.1977, 0.6998, -0.6864) },
+		Eye9 = { parent = "Around1", pivot = Vector3.new(-14.1975, -1.5513, -22.1181), centre = Vector3.new(-14.0609, -1.9381, -21.5594), eye = 9, most = 8, looks = Vector3.new(-0.1992, 0.5607, -0.8037) },
+		Feeler1A = { parent = "Foot1", pivot = Vector3.new(7.1463, 5.2689, -8.8985), centre = Vector3.new(7.1493, 6.9217, -8.901) },
+		Feeler1B = { parent = "Feeler1A", pivot = Vector3.new(7.1572, 8.5613, -8.9167), centre = Vector3.new(7.3132, 10.3998, -9.1105) },
+		Feeler1C = { parent = "Feeler1B", pivot = Vector3.new(7.4201, 11.8237, -9.2378), centre = Vector3.new(7.7491, 13.4129, -9.6319) },
+		Feeler1D = { parent = "Feeler1C", pivot = Vector3.new(8.0634, 14.957, -10.0048), centre = Vector3.new(8.4852, 16.4855, -10.4705) },
+		Feeler1E = { parent = "Feeler1D", pivot = Vector3.new(8.9019, 18.0028, -10.9338), centre = Vector3.new(9.2815, 19.5947, -11.2593) },
+		Feeler1F = { parent = "Feeler1E", pivot = Vector3.new(9.6517, 21.1386, -11.5884), centre = Vector3.new(9.9433, 22.807, -11.7117) },
+		Feeler1G = { parent = "Feeler1F", pivot = Vector3.new(10.2193, 24.371, -11.8372), centre = Vector3.new(10.5287, 26.0964, -11.8968) },
+		Feeler1H = { parent = "Feeler1G", pivot = Vector3.new(10.7907, 27.6117, -11.945), centre = Vector3.new(11.269, 29.2783, -12.13) },
+		Feeler1I = { parent = "Feeler1H", pivot = Vector3.new(11.6956, 30.754, -12.295), centre = Vector3.new(12.2276, 32.371, -12.5773) },
+		Feeler1J = { parent = "Feeler1I", pivot = Vector3.new(12.7164, 33.8353, -12.8346), centre = Vector3.new(12.8764, 35.4248, -12.928) },
+		Feeler2A = { parent = "Foot2", pivot = Vector3.new(-5.9912, 3.9465, -6.036), centre = Vector3.new(-5.9785, 5.6611, -6.0307) },
+		Feeler2B = { parent = "Feeler2A", pivot = Vector3.new(-5.9777, 7.356, -6.0256), centre = Vector3.new(-6.1301, 9.2948, -6.0785) },
+		Feeler2C = { parent = "Feeler2B", pivot = Vector3.new(-6.2236, 10.7537, -6.1137), centre = Vector3.new(-6.5503, 12.499, -6.2399) },
+		Feeler2D = { parent = "Feeler2C", pivot = Vector3.new(-6.8425, 14.0967, -6.3542), centre = Vector3.new(-7.2245, 15.819, -6.5509) },
+		Feeler2E = { parent = "Feeler2D", pivot = Vector3.new(-7.5786, 17.4047, -6.7282), centre = Vector3.new(-7.84, 19.1619, -6.9897) },
+		Feeler2F = { parent = "Feeler2E", pivot = Vector3.new(-8.0832, 20.7397, -7.2178), centre = Vector3.new(-8.2099, 22.5383, -7.5324) },
+		Feeler2G = { parent = "Feeler2F", pivot = Vector3.new(-8.321, 24.0904, -7.8006), centre = Vector3.new(-8.4856, 25.9238, -8.1644) },
+		Feeler2H = { parent = "Feeler2G", pivot = Vector3.new(-8.6012, 27.4234, -8.4566), centre = Vector3.new(-9.0718, 29.1607, -8.8657) },
+		Feeler2I = { parent = "Feeler2H", pivot = Vector3.new(-9.4705, 30.6229, -9.2145), centre = Vector3.new(-10.125, 32.2747, -9.5628) },
+		Feeler2J = { parent = "Feeler2I", pivot = Vector3.new(-10.7108, 33.7248, -9.8766), centre = Vector3.new(-10.8843, 35.3773, -9.951) },
+		Feeler3A = { parent = "Foot3", pivot = Vector3.new(14.9822, 6.0549, 0), centre = Vector3.new(14.9727, 7.8183, -0.0013) },
+		Feeler3B = { parent = "Feeler3A", pivot = Vector3.new(14.9737, 9.5185, -0.001), centre = Vector3.new(15.1776, 11.5483, -0.0228) },
+		Feeler3C = { parent = "Feeler3B", pivot = Vector3.new(15.2916, 12.9648, -0.0375), centre = Vector3.new(15.7459, 14.8186, -0.0832) },
+		Feeler3D = { parent = "Feeler3C", pivot = Vector3.new(16.1053, 16.328, -0.1203), centre = Vector3.new(16.7467, 18.1687, -0.1606) },
+		Feeler3E = { parent = "Feeler3D", pivot = Vector3.new(17.2389, 19.5998, -0.1943), centre = Vector3.new(17.9594, 21.4923, -0.1936) },
+		Feeler3F = { parent = "Feeler3E", pivot = Vector3.new(18.4637, 22.8398, -0.1953), centre = Vector3.new(19.274, 24.7872, -0.1697) },
+		Feeler3G = { parent = "Feeler3F", pivot = Vector3.new(19.775, 26.0451, -0.1494), centre = Vector3.new(20.8662, 27.9248, -0.1825) },
+		Feeler3H = { parent = "Feeler3G", pivot = Vector3.new(21.4715, 29.057, -0.1908), centre = Vector3.new(22.9943, 30.5571, -0.3726) },
+		Feeler3I = { parent = "Feeler3H", pivot = Vector3.new(23.9266, 31.4627, -0.4825), centre = Vector3.new(25.4211, 32.8431, -0.7297) },
+		Feeler3J = { parent = "Feeler3I", pivot = Vector3.new(26.4631, 33.7554, -0.9012), centre = Vector3.new(26.8269, 35.4426, -0.9672) },
+		Feeler4A = { parent = "Foot4", pivot = Vector3.new(-16.0284, 4.5059, -0), centre = Vector3.new(-16.0332, 6.3136, 0.0045) },
+		Feeler4B = { parent = "Feeler4A", pivot = Vector3.new(-16.0477, 8.0819, 0.0155), centre = Vector3.new(-16.3119, 10.1144, 0.1642) },
+		Feeler4C = { parent = "Feeler4B", pivot = Vector3.new(-16.481, 11.6187, 0.2592), centre = Vector3.new(-17.0165, 13.4058, 0.5489) },
+		Feeler4D = { parent = "Feeler4C", pivot = Vector3.new(-17.4851, 15.0047, 0.8008), centre = Vector3.new(-18.1809, 16.7542, 1.1321) },
+		Feeler4E = { parent = "Feeler4D", pivot = Vector3.new(-18.7826, 18.2792, 1.4222), centre = Vector3.new(-19.504, 20.1011, 1.6831) },
+		Feeler4F = { parent = "Feeler4E", pivot = Vector3.new(-20.0848, 21.5752, 1.9025), centre = Vector3.new(-20.8295, 23.4837, 2.0811) },
+		Feeler4G = { parent = "Feeler4F", pivot = Vector3.new(-21.37, 24.8977, 2.2202), centre = Vector3.new(-22.3016, 26.814, 2.32) },
+		Feeler4H = { parent = "Feeler4G", pivot = Vector3.new(-22.901, 28.1215, 2.3979), centre = Vector3.new(-24.1959, 29.7981, 2.361) },
+		Feeler4I = { parent = "Feeler4H", pivot = Vector3.new(-25.0849, 30.9401, 2.3397), centre = Vector3.new(-26.4129, 32.5027, 2.1954) },
+		Feeler4J = { parent = "Feeler4I", pivot = Vector3.new(-27.4128, 33.6286, 2.086), centre = Vector3.new(-27.7841, 35.3694, 2.0325) },
+		Feeler5A = { parent = "Foot5", pivot = Vector3.new(1.1598, 3.3967, 5.3084), centre = Vector3.new(1.1684, 5.1244, 5.3019) },
+		Feeler5B = { parent = "Feeler5A", pivot = Vector3.new(1.166, 6.8292, 5.3025), centre = Vector3.new(1.089, 8.7973, 5.346) },
+		Feeler5C = { parent = "Feeler5B", pivot = Vector3.new(1.0468, 10.2585, 5.3688), centre = Vector3.new(0.8902, 12.0635, 5.4601) },
+		Feeler5D = { parent = "Feeler5C", pivot = Vector3.new(0.7541, 13.674, 5.5384), centre = Vector3.new(0.6066, 15.4773, 5.6403) },
+		Feeler5E = { parent = "Feeler5D", pivot = Vector3.new(0.4705, 17.089, 5.7326), centre = Vector3.new(0.4539, 18.9207, 5.7851) },
+		Feeler5F = { parent = "Feeler5E", pivot = Vector3.new(0.4294, 20.5185, 5.8352), centre = Vector3.new(0.5461, 22.3805, 5.8417) },
+		Feeler5G = { parent = "Feeler5F", pivot = Vector3.new(0.635, 23.9444, 5.8445), centre = Vector3.new(0.8703, 25.8361, 5.9239) },
+		Feeler5H = { parent = "Feeler5G", pivot = Vector3.new(1.0425, 27.3485, 5.9672), centre = Vector3.new(1.4772, 29.1237, 6.3526) },
+		Feeler5I = { parent = "Feeler5H", pivot = Vector3.new(1.8418, 30.5983, 6.6757), centre = Vector3.new(2.3508, 32.2571, 7.2515) },
+		Feeler5J = { parent = "Feeler5I", pivot = Vector3.new(2.8055, 33.7038, 7.7639), centre = Vector3.new(2.9248, 35.3677, 7.9083) },
+		Feeler6A = { parent = "Foot6", pivot = Vector3.new(10.1985, 2.157, -15.8403), centre = Vector3.new(10.2216, 4.0296, -15.8248) },
+		Feeler6B = { parent = "Feeler6A", pivot = Vector3.new(10.2368, 5.8885, -15.8169), centre = Vector3.new(10.1165, 8.0049, -15.9089) },
+		Feeler6C = { parent = "Feeler6B", pivot = Vector3.new(10.0404, 9.6106, -15.9661), centre = Vector3.new(9.7699, 11.5229, -16.1619) },
+		Feeler6D = { parent = "Feeler6C", pivot = Vector3.new(9.5283, 13.2872, -16.3375), centre = Vector3.new(9.1002, 15.1509, -16.5934) },
+		Feeler6E = { parent = "Feeler6D", pivot = Vector3.new(8.7103, 16.8937, -16.8297), centre = Vector3.new(8.1036, 18.7203, -17.1088) },
+		Feeler6F = { parent = "Feeler6E", pivot = Vector3.new(7.5577, 20.4016, -17.3635), centre = Vector3.new(6.8167, 22.2081, -17.6627) },
+		Feeler6G = { parent = "Feeler6F", pivot = Vector3.new(6.1648, 23.8176, -17.9256), centre = Vector3.new(5.3349, 25.6255, -18.2888) },
+		Feeler6H = { parent = "Feeler6G", pivot = Vector3.new(4.6427, 27.1602, -18.584), centre = Vector3.new(3.717, 28.8602, -19.1225) },
+		Feeler6I = { parent = "Feeler6H", pivot = Vector3.new(2.9201, 30.3112, -19.584), centre = Vector3.new(2.0515, 31.9903, -20.216) },
+		Feeler6J = { parent = "Feeler6I", pivot = Vector3.new(1.2722, 33.4283, -20.7797), centre = Vector3.new(1.0945, 35.2374, -20.9226) },
+		Foot1 = { parent = "Hill", pivot = Vector3.new(7.1463, 5.2689, -8.8985), centre = Vector3.new(7.2468, 7.9689, -8.8721) },
+		Foot2 = { parent = "Hill", pivot = Vector3.new(-5.9912, 3.9465, -6.036), centre = Vector3.new(-5.8086, 6.3478, -5.7712) },
+		Foot3 = { parent = "Hill", pivot = Vector3.new(14.9822, 6.0549, 0), centre = Vector3.new(15.0462, 8.8445, 0.0961) },
+		Foot4 = { parent = "Hill", pivot = Vector3.new(-16.0284, 4.5059, -0), centre = Vector3.new(-16.2041, 7.134, -0.0172) },
+		Foot5 = { parent = "Hill", pivot = Vector3.new(1.1598, 3.3967, 5.3084), centre = Vector3.new(1.4884, 6.7369, 4.5333) },
+		Foot6 = { parent = "Hill", pivot = Vector3.new(10.1985, 2.157, -15.8403), centre = Vector3.new(9.8964, 5.1446, -15.6819) },
+		Hill = { parent = "Root", pivot = Vector3.new(-0, -6, 0), centre = Vector3.new(-0.3215, 4.3753, 0.3278) },
+		Light1 = { parent = "Eye1_4", pivot = Vector3.new(-11.8789, -6.3338, -21.5579), centre = Vector3.new(-11.7606, -6.4674, -21.2071), light = 1, rise = Vector3.new(-0.1183, 0.1332, -0.3494) },
+		Light10 = { parent = "Eye10", pivot = Vector3.new(-10.0157, -7.2708, -25.9645), centre = Vector3.new(-10.0146, -7.2951, -25.8754), light = 10, rise = Vector3.new(-0.0012, 0.0242, -0.0888) },
+		Light11 = { parent = "Eye11_4", pivot = Vector3.new(16.2487, -5.421, -22.689), centre = Vector3.new(16.2202, -5.4606, -22.5012), light = 11, rise = Vector3.new(0.0282, 0.0395, -0.1871) },
+		Light12 = { parent = "Eye12", pivot = Vector3.new(13.7073, -5.6784, -23.9294), centre = Vector3.new(13.6961, -5.7152, -23.7904), light = 12, rise = Vector3.new(0.006, 0.0337, -0.1395) },
+		Light13 = { parent = "Eye13", pivot = Vector3.new(18.4144, -5.3024, -22.6448), centre = Vector3.new(18.3576, -5.3372, -22.5634), light = 13, rise = Vector3.new(0.0522, 0.0354, -0.0836) },
+		Light14 = { parent = "Eye14", pivot = Vector3.new(14.3074, -3.932, -23.9639), centre = Vector3.new(14.2978, -3.9553, -23.9118), light = 14, rise = Vector3.new(0.0057, 0.0212, -0.0531) },
+		Light15 = { parent = "Eye15_4", pivot = Vector3.new(-19.5517, 3.2504, -9.903), centre = Vector3.new(-19.5087, 3.1706, -9.7837), light = 15, rise = Vector3.new(-0.043, 0.0796, -0.1188) },
+		Light16 = { parent = "Eye16", pivot = Vector3.new(-21.3351, 2.9428, -9.1501), centre = Vector3.new(-21.2714, 2.9011, -9.065), light = 16, rise = Vector3.new(-0.0635, 0.0415, -0.0848) },
+		Light17 = { parent = "Eye17", pivot = Vector3.new(-19.1521, 4.3884, -8.7262), centre = Vector3.new(-19.1571, 4.3296, -8.68), light = 17, rise = Vector3.new(0.0019, 0.0575, -0.0474) },
+		Light2 = { parent = "Eye2", pivot = Vector3.new(-18.0423, -7.741, -19.4174), centre = Vector3.new(-17.9348, -7.8984, -19.1289), light = 2, rise = Vector3.new(-0.1179, 0.15, -0.2867) },
+		Light3 = { parent = "Eye3", pivot = Vector3.new(-7.315, -6.1542, -23.7671), centre = Vector3.new(-7.3129, -6.2501, -23.5042), light = 3, rise = Vector3.new(-0.0139, 0.0915, -0.2628) },
+		Light4 = { parent = "Eye4", pivot = Vector3.new(-8.7022, -3.0761, -21.3262), centre = Vector3.new(-8.6819, -3.2083, -21.1092), light = 4, rise = Vector3.new(-0.0198, 0.1317, -0.2163) },
+		Light5 = { parent = "Eye5", pivot = Vector3.new(-16.2659, -3.139, -19.2721), centre = Vector3.new(-16.2127, -3.217, -19.1458), light = 5, rise = Vector3.new(-0.0622, 0.0748, -0.1229) },
+		Light6 = { parent = "Eye6", pivot = Vector3.new(-11.0573, -9.3464, -25.2095), centre = Vector3.new(-11.0301, -9.3855, -25.0431), light = 6, rise = Vector3.new(-0.0271, 0.039, -0.1659) },
+		Light7 = { parent = "Eye7", pivot = Vector3.new(-16.0093, -8.9506, -23.4606), centre = Vector3.new(-15.9771, -8.9909, -23.3093), light = 7, rise = Vector3.new(-0.0406, 0.0406, -0.1483) },
+		Light8 = { parent = "Eye8", pivot = Vector3.new(-11.8702, -2.1301, -21.4048), centre = Vector3.new(-11.8428, -2.2271, -21.3098), light = 8, rise = Vector3.new(-0.0273, 0.0966, -0.0948) },
+		Light9 = { parent = "Eye9", pivot = Vector3.new(-13.9597, -2.1858, -21.1584), centre = Vector3.new(-13.9504, -2.227, -21.0921), light = 9, rise = Vector3.new(-0.0155, 0.0437, -0.0626) },
+		Pad1 = { parent = "Feeler1J", pivot = Vector3.new(13, 37.1, -13), centre = Vector3.new(13, 36.5778, -13.0029) },
+		Pad1RimA = { parent = "Pad1", pivot = Vector3.new(13, 37.1, -15.8), centre = Vector3.new(13.0379, 36.8279, -17.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad1RimB = { parent = "Pad1", pivot = Vector3.new(10.2, 37.1, -13), centre = Vector3.new(9.1044, 36.8334, -12.9019), hinge = Vector3.new(0, 0, -1) },
+		Pad1RimC = { parent = "Pad1", pivot = Vector3.new(13, 37.1, -10.2), centre = Vector3.new(12.9796, 36.7016, -8.6575), hinge = Vector3.new(-1, 0, 0) },
+		Pad1RimD = { parent = "Pad1", pivot = Vector3.new(15.8, 37.1, -13), centre = Vector3.new(16.8775, 36.835, -12.955), hinge = Vector3.new(0, 0, 1) },
+		Pad2 = { parent = "Feeler2J", pivot = Vector3.new(-11, 37.1, -10), centre = Vector3.new(-11, 36.5777, -10.0029) },
+		Pad2RimA = { parent = "Pad2", pivot = Vector3.new(-11, 37.1, -12.8), centre = Vector3.new(-10.9621, 36.8271, -14.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad2RimB = { parent = "Pad2", pivot = Vector3.new(-13.8, 37.1, -10), centre = Vector3.new(-14.8956, 36.8318, -9.9019), hinge = Vector3.new(0, 0, -1) },
+		Pad2RimC = { parent = "Pad2", pivot = Vector3.new(-11, 37.1, -7.2), centre = Vector3.new(-11.0204, 36.7015, -5.6575), hinge = Vector3.new(-1, 0, 0) },
+		Pad2RimD = { parent = "Pad2", pivot = Vector3.new(-8.2, 37.1, -10), centre = Vector3.new(-7.1225, 36.836, -9.955), hinge = Vector3.new(0, 0, 1) },
+		Pad3 = { parent = "Feeler3J", pivot = Vector3.new(27, 37.1, -1), centre = Vector3.new(27, 36.5777, -1.0029) },
+		Pad3RimA = { parent = "Pad3", pivot = Vector3.new(27, 37.1, -3.8), centre = Vector3.new(27.0379, 36.8284, -5.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad3RimB = { parent = "Pad3", pivot = Vector3.new(24.2, 37.1, -1), centre = Vector3.new(23.1044, 36.8329, -0.9019), hinge = Vector3.new(0, 0, -1) },
+		Pad3RimC = { parent = "Pad3", pivot = Vector3.new(27, 37.1, 1.8), centre = Vector3.new(26.9796, 36.7017, 3.3425), hinge = Vector3.new(-1, 0, 0) },
+		Pad3RimD = { parent = "Pad3", pivot = Vector3.new(29.8, 37.1, -1), centre = Vector3.new(30.8775, 36.8359, -0.955), hinge = Vector3.new(0, 0, 1) },
+		Pad4 = { parent = "Feeler4J", pivot = Vector3.new(-28, 37.1, 2), centre = Vector3.new(-28, 36.5772, 1.9971) },
+		Pad4RimA = { parent = "Pad4", pivot = Vector3.new(-28, 37.1, -0.8), centre = Vector3.new(-27.9621, 36.8181, -2.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad4RimB = { parent = "Pad4", pivot = Vector3.new(-30.8, 37.1, 2), centre = Vector3.new(-31.8956, 36.829, 2.0981), hinge = Vector3.new(0, 0, -1) },
+		Pad4RimC = { parent = "Pad4", pivot = Vector3.new(-28, 37.1, 4.8), centre = Vector3.new(-28.0204, 36.7012, 6.3425), hinge = Vector3.new(-1, 0, 0) },
+		Pad4RimD = { parent = "Pad4", pivot = Vector3.new(-25.2, 37.1, 2), centre = Vector3.new(-24.1225, 36.8342, 2.045), hinge = Vector3.new(0, 0, 1) },
+		Pad5 = { parent = "Feeler5J", pivot = Vector3.new(3, 37.1, 8), centre = Vector3.new(3, 36.5778, 7.9971) },
+		Pad5RimA = { parent = "Pad5", pivot = Vector3.new(3, 37.1, 5.2), centre = Vector3.new(3.0379, 36.8284, 3.9651), hinge = Vector3.new(1, 0, 0) },
+		Pad5RimB = { parent = "Pad5", pivot = Vector3.new(0.2, 37.1, 8), centre = Vector3.new(-0.8956, 36.8331, 8.0981), hinge = Vector3.new(0, 0, -1) },
+		Pad5RimC = { parent = "Pad5", pivot = Vector3.new(3, 37.1, 10.8), centre = Vector3.new(2.9796, 36.7017, 12.3425), hinge = Vector3.new(-1, 0, 0) },
+		Pad5RimD = { parent = "Pad5", pivot = Vector3.new(5.8, 37.1, 8), centre = Vector3.new(6.8775, 36.8358, 8.045), hinge = Vector3.new(0, 0, 1) },
+		Pad6 = { parent = "Feeler6J", pivot = Vector3.new(1, 37.1, -21), centre = Vector3.new(1, 36.578, -21.0029) },
+		Pad6RimA = { parent = "Pad6", pivot = Vector3.new(1, 37.1, -23.8), centre = Vector3.new(1.0379, 36.8155, -25.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad6RimB = { parent = "Pad6", pivot = Vector3.new(-1.8, 37.1, -21), centre = Vector3.new(-2.8956, 36.8281, -20.9019), hinge = Vector3.new(0, 0, -1) },
+		Pad6RimC = { parent = "Pad6", pivot = Vector3.new(1, 37.1, -18.2), centre = Vector3.new(0.9796, 36.7014, -16.6575), hinge = Vector3.new(-1, 0, 0) },
+		Pad6RimD = { parent = "Pad6", pivot = Vector3.new(3.8, 37.1, -21), centre = Vector3.new(4.8775, 36.8332, -20.955), hinge = Vector3.new(0, 0, 1) },
+		PlateLeft1A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -21.9627), centre = Vector3.new(-25.5131, -15.2191, -21.8824) },
+		PlateLeft1B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -21.9627), centre = Vector3.new(-24.7559, -14.3416, -21.9007) },
+		PlateLeft1C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -21.9627), centre = Vector3.new(-23.953, -13.7458, -21.9028) },
+		PlateLeft2A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -12.496), centre = Vector3.new(-34.1461, -16.4839, -12.4734) },
+		PlateLeft2B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -12.496), centre = Vector3.new(-33.311, -15.3353, -12.4207) },
+		PlateLeft2C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -12.496), centre = Vector3.new(-32.3508, -13.0631, -12.4593) },
+		PlateLeft3A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -3.0293), centre = Vector3.new(-36.4835, -16.8934, -2.9627) },
+		PlateLeft3B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -3.0293), centre = Vector3.new(-35.6994, -14.4521, -2.9883) },
+		PlateLeft3C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -3.0293), centre = Vector3.new(-34.7172, -12.9418, -2.9769) },
+		PlateLeft4A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 6.4373), centre = Vector3.new(-36.091, -15.9394, 6.4674) },
+		PlateLeft4B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 6.4373), centre = Vector3.new(-35.2047, -14.9236, 6.4899) },
+		PlateLeft4C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 6.4373), centre = Vector3.new(-34.266, -13.6064, 6.4675) },
+		PlateLeft5A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 15.904), centre = Vector3.new(-32.0512, -16.5393, 16.0971) },
+		PlateLeft5B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 15.904), centre = Vector3.new(-31.231, -15.0856, 16.0971) },
+		PlateLeft5C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 15.904), centre = Vector3.new(-30.2688, -12.9844, 16.0971) },
+		PlateLeft6A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 23.6667), centre = Vector3.new(-21.6088, -15.2351, 23.7958) },
+		PlateLeft6B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 23.6667), centre = Vector3.new(-20.8905, -14.2132, 23.7958) },
+		PlateLeft6C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 23.6667), centre = Vector3.new(-20.0943, -13.6922, 23.7958) },
+		PlateRight1A = { parent = "ShellRight", pivot = Vector3.new(9, -14, -21.9627), centre = Vector3.new(25.4526, -15.7391, -21.9038) },
+		PlateRight1B = { parent = "ShellRight", pivot = Vector3.new(9, -14, -21.9627), centre = Vector3.new(24.7458, -14.2738, -21.9162) },
+		PlateRight1C = { parent = "ShellRight", pivot = Vector3.new(9, -14, -21.9627), centre = Vector3.new(23.9272, -13.2848, -21.9181) },
+		PlateRight2A = { parent = "ShellRight", pivot = Vector3.new(9, -14, -12.496), centre = Vector3.new(34.1997, -15.9448, -12.4446) },
+		PlateRight2B = { parent = "ShellRight", pivot = Vector3.new(9, -14, -12.496), centre = Vector3.new(33.3199, -14.8089, -12.4805) },
+		PlateRight2C = { parent = "ShellRight", pivot = Vector3.new(9, -14, -12.496), centre = Vector3.new(32.3617, -13.6912, -12.4815) },
+		PlateRight3A = { parent = "ShellRight", pivot = Vector3.new(9, -14, -3.0293), centre = Vector3.new(36.4958, -16.79, -3.0069) },
+		PlateRight3B = { parent = "ShellRight", pivot = Vector3.new(9, -14, -3.0293), centre = Vector3.new(35.6712, -15.3134, -2.9881) },
+		PlateRight3C = { parent = "ShellRight", pivot = Vector3.new(9, -14, -3.0293), centre = Vector3.new(34.7129, -12.8188, -3.0014) },
+		PlateRight4A = { parent = "ShellRight", pivot = Vector3.new(9, -14, 6.4373), centre = Vector3.new(36.0141, -16.667, 6.5101) },
+		PlateRight4B = { parent = "ShellRight", pivot = Vector3.new(9, -14, 6.4373), centre = Vector3.new(35.2265, -14.3277, 6.4621) },
+		PlateRight4C = { parent = "ShellRight", pivot = Vector3.new(9, -14, 6.4373), centre = Vector3.new(34.2561, -13.0744, 6.4568) },
+		PlateRight5A = { parent = "ShellRight", pivot = Vector3.new(9, -14, 15.904), centre = Vector3.new(32.1197, -15.8121, 16.0971) },
+		PlateRight5B = { parent = "ShellRight", pivot = Vector3.new(9, -14, 15.904), centre = Vector3.new(31.2342, -15.0171, 16.0971) },
+		PlateRight5C = { parent = "ShellRight", pivot = Vector3.new(9, -14, 15.904), centre = Vector3.new(30.2905, -13.6716, 16.0971) },
+		PlateRight6A = { parent = "ShellRight", pivot = Vector3.new(9, -14, 23.6667), centre = Vector3.new(21.5879, -15.4318, 23.7958) },
+		PlateRight6B = { parent = "ShellRight", pivot = Vector3.new(9, -14, 23.6667), centre = Vector3.new(20.8809, -14.5227, 23.7958) },
+		PlateRight6C = { parent = "ShellRight", pivot = Vector3.new(9, -14, 23.6667), centre = Vector3.new(20.0846, -13.4446, 23.7958) },
+		Ridge1 = { parent = "Root", pivot = Vector3.new(-0.0097, -11.4276, -29.5525), centre = Vector3.new(0.0028, -11.2325, -29.4119) },
+		Ridge10 = { parent = "Root", pivot = Vector3.new(-0.9564, 2.1845, 13.4779), centre = Vector3.new(-0.9335, 2.4309, 13.4873) },
+		Ridge11 = { parent = "Root", pivot = Vector3.new(-0.5158, 0.6647, 18.6699), centre = Vector3.new(-0.5028, 0.7166, 18.7464) },
+		Ridge12 = { parent = "Root", pivot = Vector3.new(0.0073, -2.4405, 23.2612), centre = Vector3.new(-0.0289, -2.4243, 23.2639) },
+		Ridge13 = { parent = "Root", pivot = Vector3.new(0.0834, -6.9658, 26.5414), centre = Vector3.new(0.0739, -6.8074, 26.6777) },
+		Ridge14 = { parent = "Root", pivot = Vector3.new(-0.0047, -11.427, 29.5585), centre = Vector3.new(0.0174, -9.9653, 28.9194) },
+		Ridge2 = { parent = "Root", pivot = Vector3.new(0.1472, -6.7538, -26.8421), centre = Vector3.new(0.1682, -6.6231, -26.9063) },
+		Ridge3 = { parent = "Root", pivot = Vector3.new(0.5637, -2.4729, -23.2922), centre = Vector3.new(0.5846, -2.5526, -23.2284) },
+		Ridge4 = { parent = "Root", pivot = Vector3.new(1.0742, -0.7393, -18.0521), centre = Vector3.new(1.0154, -0.4958, -18.1761) },
+		Ridge5 = { parent = "Root", pivot = Vector3.new(0.8111, 1.2932, -13.012), centre = Vector3.new(0.7976, 1.5181, -13.0531) },
+		Ridge6 = { parent = "Root", pivot = Vector3.new(0.3035, 3.7906, -8.0293), centre = Vector3.new(0.2901, 3.8848, -8.0756) },
+		Ridge7 = { parent = "Root", pivot = Vector3.new(-0.322, 4.7678, -2.639), centre = Vector3.new(-0.2993, 4.9232, -2.683) },
+		Ridge8 = { parent = "Root", pivot = Vector3.new(-0.8482, 4.7906, 2.725), centre = Vector3.new(-0.8382, 4.9538, 2.7607) },
+		Ridge9 = { parent = "Root", pivot = Vector3.new(-1.0888, 4.0433, 8.2076), centre = Vector3.new(-1.0751, 4.1687, 8.2402) },
+		Rim1 = { parent = "Root", pivot = Vector3.new(-32.3281, -6.3756, 0), centre = Vector3.new(-26.2945, -2.3006, 0.0826) },
+		Rim10 = { parent = "Root", pivot = Vector3.new(0.1758, -6.5506, -26.5031), centre = Vector3.new(0.9574, -2.891, -21.0099) },
+		Rim11 = { parent = "Root", pivot = Vector3.new(-14.128, -6.4968, -24.5293), centre = Vector3.new(-9.7964, -0.7005, -16.1176) },
+		Rim12 = { parent = "Root", pivot = Vector3.new(-27.1231, -6.4454, -15.6596), centre = Vector3.new(-22.5106, -2.1087, -11.7939) },
+		Rim2 = { parent = "Root", pivot = Vector3.new(-27.5686, -6.4959, 15.9167), centre = Vector3.new(-21.4207, -2.5208, 12.2099) },
+		Rim3 = { parent = "Root", pivot = Vector3.new(-14.5313, -6.5201, 25.1798), centre = Vector3.new(-11.6882, -2.7779, 20.0442) },
+		Rim4 = { parent = "Root", pivot = Vector3.new(0.0888, -6.4939, 26.1763), centre = Vector3.new(-0.0391, -3.017, 21.9062) },
+		Rim5 = { parent = "Root", pivot = Vector3.new(14.0817, -6.4996, 24.3805), centre = Vector3.new(11.8782, -2.7926, 20.4421) },
+		Rim6 = { parent = "Root", pivot = Vector3.new(27.5229, -6.4847, 15.8904), centre = Vector3.new(22.296, -2.4434, 12.8159) },
+		Rim7 = { parent = "Root", pivot = Vector3.new(31.7144, -6.3682, 0), centre = Vector3.new(26.4261, -2.0655, -0.0783) },
+		Rim8 = { parent = "Root", pivot = Vector3.new(28.3889, -6.4397, -16.3903), centre = Vector3.new(22.5319, -1.7143, -12.8479) },
+		Rim9 = { parent = "Root", pivot = Vector3.new(14.3691, -6.4545, -24.8369), centre = Vector3.new(11.6, -2.1869, -20.1697) },
+		Root = { pivot = Vector3.new(-0, 0, 0), centre = Vector3.new(-0, 0, 0) },
+		ShellLeft = { parent = "Root", pivot = Vector3.new(-9, -14, 0), centre = Vector3.new(-9, -14, 0) },
+		ShellRight = { parent = "Root", pivot = Vector3.new(9, -14, 0), centre = Vector3.new(9, -14, 0) },
+	} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3?, shut: Vector3?, axis: Vector3?, open: number?, at: Vector3? } },
+}
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.ElderShelling', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how the resting Elder Mind shells up: where each bone is at eleven even steps from open (1) to shut (11).
+-- Dependencies: none. Made by tools/elder/shelling.py from the model (never change it here); read by ElderRestMotion.
+-- Public: bone -> its steps, each { x, y, z } in thousandths of a stud from the root and its turn { x, y, z, w } in ten-thousandths. A bone that stops early has fewer steps.
+return {
+	Hill = { { 0, -6000, 0, 0, 0, 0, 10000 }, { 0, -6000, 0, 0, 0, 0, 10000 }, { 0, -6357, 0, 0, 0, 0, 10000 }, { 0, -7536, 0, 0, 0, 0, 10000 }, { 0, -9066, 0, 0, 0, 0, 10000 }, { 0, -10445, 0, 0, 0, 0, 10000 }, { 0, -11176, 0, 0, 0, 0, 10000 }, { 0, -11200, 0, 0, 0, 0, 10000 } },
+	Rim1 = { { -32328, -6376, 0, 0, 0, 0, 10000 }, { -32328, -6376, 0, 0, 0, 0, 10000 }, { -31352, -6602, 0, 0, 0, 0, 10000 }, { -28125, -7352, 0, 0, 0, 0, 10000 }, { -23942, -8324, 0, 0, 0, 0, 10000 }, { -20168, -9200, 0, 0, 0, 0, 10000 }, { -18170, -9664, 0, 0, 0, 0, 10000 }, { -18104, -9680, 0, 0, 0, 0, 10000 } },
+	Rim2 = { { -27569, -6496, 15917, 0, 0, 0, 10000 }, { -27569, -6496, 15917, 0, 0, 0, 10000 }, { -26736, -6719, 15502, 0, 0, 0, 10000 }, { -23984, -7457, 14130, 0, 0, 0, 10000 }, { -20417, -8413, 12351, 0, 0, 0, 10000 }, { -17199, -9276, 10746, 0, 0, 0, 10000 }, { -15495, -9732, 9897, 0, 0, 0, 10000 }, { -15438, -9748, 9868, 0, 0, 0, 10000 } },
+	Rim3 = { { -14531, -6520, 25180, 0, 0, 0, 10000 }, { -14531, -6520, 25180, 0, 0, 0, 10000 }, { -14093, -6742, 24523, 0, 0, 0, 10000 }, { -12642, -7478, 22352, 0, 0, 0, 10000 }, { -10762, -8431, 19539, 0, 0, 0, 10000 }, { -9066, -9291, 17000, 0, 0, 0, 10000 }, { -8167, -9746, 15656, 0, 0, 0, 10000 }, { -8137, -9761, 15611, 0, 0, 0, 10000 } },
+	Rim4 = { { 89, -6494, 26176, 0, 0, 0, 10000 }, { 89, -6494, 26176, 0, 0, 0, 10000 }, { 86, -6717, 25494, 0, 0, 0, 10000 }, { 77, -7455, 23237, 0, 0, 0, 10000 }, { 66, -8412, 20312, 0, 0, 0, 10000 }, { 55, -9274, 17673, 0, 0, 0, 10000 }, { 50, -9731, 16276, 0, 0, 0, 10000 }, { 50, -9747, 16229, 0, 0, 0, 10000 } },
+	Rim5 = { { 14082, -6500, 24380, 0, 0, 0, 10000 }, { 14082, -6500, 24380, 0, 0, 0, 10000 }, { 13657, -6723, 23745, 0, 0, 0, 10000 }, { 12251, -7460, 21643, 0, 0, 0, 10000 }, { 10429, -8416, 18918, 0, 0, 0, 10000 }, { 8785, -9278, 16461, 0, 0, 0, 10000 }, { 7915, -9735, 15159, 0, 0, 0, 10000 }, { 7886, -9750, 15116, 0, 0, 0, 10000 } },
+	Rim6 = { { 27523, -6485, 15890, 0, 0, 0, 10000 }, { 27523, -6485, 15890, 0, 0, 0, 10000 }, { 26692, -6708, 15476, 0, 0, 0, 10000 }, { 23944, -7447, 14106, 0, 0, 0, 10000 }, { 20383, -8405, 12330, 0, 0, 0, 10000 }, { 17171, -9269, 10728, 0, 0, 0, 10000 }, { 15469, -9726, 9880, 0, 0, 0, 10000 }, { 15413, -9741, 9852, 0, 0, 0, 10000 } },
+	Rim7 = { { 31714, -6368, 0, 0, 0, 0, 10000 }, { 31714, -6368, 0, 0, 0, 0, 10000 }, { 30757, -6595, 0, 0, 0, 0, 10000 }, { 27591, -7345, 0, 0, 0, 0, 10000 }, { 23487, -8318, 0, 0, 0, 0, 10000 }, { 19786, -9195, 0, 0, 0, 0, 10000 }, { 17825, -9660, 0, 0, 0, 0, 10000 }, { 17760, -9675, 0, 0, 0, 0, 10000 } },
+	Rim8 = { { 28389, -6440, -16390, 0, 0, 0, 10000 }, { 28389, -6440, -16390, 0, 0, 0, 10000 }, { 27532, -6664, -15963, 0, 0, 0, 10000 }, { 24698, -7408, -14550, 0, 0, 0, 10000 }, { 21024, -8371, -12718, 0, 0, 0, 10000 }, { 17711, -9240, -11066, 0, 0, 0, 10000 }, { 15956, -9700, -10191, 0, 0, 0, 10000 }, { 15898, -9716, -10162, 0, 0, 0, 10000 } },
+	Rim9 = { { 14369, -6454, -24837, 0, 0, 0, 10000 }, { 14369, -6454, -24837, 0, 0, 0, 10000 }, { 13935, -6679, -24189, 0, 0, 0, 10000 }, { 12501, -7421, -22048, 0, 0, 0, 10000 }, { 10642, -8382, -19273, 0, 0, 0, 10000 }, { 8964, -9250, -16769, 0, 0, 0, 10000 }, { 8076, -9709, -15443, 0, 0, 0, 10000 }, { 8047, -9724, -15399, 0, 0, 0, 10000 } },
+	Rim10 = { { 176, -6551, -26503, 0, 0, 0, 10000 }, { 176, -6551, -26503, 0, 0, 0, 10000 }, { 170, -6772, -25812, 0, 0, 0, 10000 }, { 153, -7504, -23527, 0, 0, 0, 10000 }, { 130, -8454, -20566, 0, 0, 0, 10000 }, { 110, -9310, -17894, 0, 0, 0, 10000 }, { 99, -9764, -16479, 0, 0, 0, 10000 }, { 98, -9779, -16432, 0, 0, 0, 10000 } },
+	Rim11 = { { -14128, -6497, -24529, 0, 0, 0, 10000 }, { -14128, -6497, -24529, 0, 0, 0, 10000 }, { -13702, -6720, -23890, 0, 0, 0, 10000 }, { -12291, -7458, -21775, 0, 0, 0, 10000 }, { -10463, -8414, -19034, 0, 0, 0, 10000 }, { -8814, -9276, -16561, 0, 0, 0, 10000 }, { -7941, -9733, -15252, 0, 0, 0, 10000 }, { -7912, -9748, -15208, 0, 0, 0, 10000 } },
+	Rim12 = { { -27123, -6445, -15660, 0, 0, 0, 10000 }, { -27123, -6445, -15660, 0, 0, 0, 10000 }, { -26304, -6670, -15251, 0, 0, 0, 10000 }, { -23597, -7413, -13901, 0, 0, 0, 10000 }, { -20087, -8375, -12151, 0, 0, 0, 10000 }, { -16921, -9244, -10573, 0, 0, 0, 10000 }, { -15245, -9704, -9737, 0, 0, 0, 10000 }, { -15189, -9719, -9709, 0, 0, 0, 10000 } },
+	Body1 = { { 13071, -1425, -18906, 0, 0, 0, 10000 }, { 13071, -1425, -18906, 0, 0, 0, 10000 }, { 12676, -1782, -18413, 0, 0, 0, 10000 }, { 11371, -2961, -16783, 0, 0, 0, 10000 }, { 9680, -4491, -14670, 0, 0, 0, 10000 }, { 8154, -5870, -12764, 0, 0, 0, 10000 }, { 7346, -6600, -11755, 0, 0, 0, 10000 }, { 7320, -6625, -11722, 0, 0, 0, 10000 } },
+	Body2 = { { -8749, -3240, -20184, 0, 0, 0, 10000 }, { -8749, -3240, -20184, 0, 0, 0, 10000 }, { -8484, -3560, -19658, 0, 0, 0, 10000 }, { -7611, -4618, -17918, 0, 0, 0, 10000 }, { -6479, -5989, -15662, 0, 0, 0, 10000 }, { -5458, -7226, -13627, 0, 0, 0, 10000 }, { -4917, -7881, -12550, 0, 0, 0, 10000 }, { -4899, -7903, -12514, 0, 0, 0, 10000 } },
+	Body3 = { { 2414, 1962, -9380, 0, 0, 0, 10000 }, { 2414, 1962, -9380, 0, 0, 0, 10000 }, { 2341, 1605, -9136, 0, 0, 0, 10000 }, { 2100, 426, -8327, 0, 0, 0, 10000 }, { 1787, -1104, -7279, 0, 0, 0, 10000 }, { 1506, -2483, -6333, 0, 0, 0, 10000 }, { 1356, -3214, -5832, 0, 0, 0, 10000 }, { 1352, -3238, -5816, 0, 0, 0, 10000 } },
+	Body4 = { { 23050, -565, -6013, 0, 0, 0, 10000 }, { 23050, -565, -6013, 0, 0, 0, 10000 }, { 22355, -922, -5856, 0, 0, 0, 10000 }, { 20054, -2101, -5338, 0, 0, 0, 10000 }, { 17071, -3630, -4666, 0, 0, 0, 10000 }, { 14380, -5010, -4060, 0, 0, 0, 10000 }, { 12956, -5740, -3739, 0, 0, 0, 10000 }, { 12908, -5765, -3728, 0, 0, 0, 10000 } },
+	Body5 = { { -21038, -426, -9017, 0, 0, 0, 10000 }, { -21038, -426, -9017, 0, 0, 0, 10000 }, { -20403, -783, -8782, 0, 0, 0, 10000 }, { -18303, -1962, -8005, 0, 0, 0, 10000 }, { -15581, -3492, -6997, 0, 0, 0, 10000 }, { -13125, -4871, -6088, 0, 0, 0, 10000 }, { -11825, -5602, -5607, 0, 0, 0, 10000 }, { -11781, -5626, -5591, 0, 0, 0, 10000 } },
+	Body6 = { { -11970, 1865, 987, 0, 0, 0, 10000 }, { -11970, 1865, 987, 0, 0, 0, 10000 }, { -11608, 1508, 961, 0, 0, 0, 10000 }, { -10413, 328, 876, 0, 0, 0, 10000 }, { -8864, -1201, 766, 0, 0, 0, 10000 }, { -7467, -2580, 666, 0, 0, 0, 10000 }, { -6728, -3311, 614, 0, 0, 0, 10000 }, { -6703, -3335, 612, 0, 0, 0, 10000 } },
+	Body7 = { { 11009, 4400, 2033, 0, 0, 0, 10000 }, { 11009, 4400, 2033, 0, 0, 0, 10000 }, { 10677, 4044, 1980, 0, 0, 0, 10000 }, { 9578, 2864, 1805, 0, 0, 0, 10000 }, { 8153, 1335, 1578, 0, 0, 0, 10000 }, { 6868, -45, 1373, 0, 0, 0, 10000 }, { 6188, -775, 1264, 0, 0, 0, 10000 }, { 6165, -800, 1260, 0, 0, 0, 10000 } },
+	Body8 = { { -26060, -2237, 3007, 0, 0, 0, 10000 }, { -26060, -2237, 3007, 0, 0, 0, 10000 }, { -25274, -2587, 2929, 0, 0, 0, 10000 }, { -22672, -3744, 2669, 0, 0, 0, 10000 }, { -19300, -5242, 2333, 0, 0, 0, 10000 }, { -16258, -6595, 2030, 0, 0, 0, 10000 }, { -14648, -7311, 1870, 0, 0, 0, 10000 }, { -14594, -7334, 1864, 0, 0, 0, 10000 } },
+	Body9 = { { 25952, -3723, 6987, 0, 0, 0, 10000 }, { 25952, -3723, 6987, 0, 0, 0, 10000 }, { 25168, -4028, 6805, 0, 0, 0, 10000 }, { 22578, -5039, 6202, 0, 0, 0, 10000 }, { 19220, -6349, 5422, 0, 0, 0, 10000 }, { 16190, -7530, 4717, 0, 0, 0, 10000 }, { 14586, -8156, 4344, 0, 0, 0, 10000 }, { 14533, -8176, 4332, 0, 0, 0, 10000 } },
+	Body10 = { { -4800, -150, 11822, 0, 0, 0, 10000 }, { -4800, -150, 11822, 0, 0, 0, 10000 }, { -4655, -507, 11514, 0, 0, 0, 10000 }, { -4176, -1686, 10494, 0, 0, 0, 10000 }, { -3555, -3216, 9173, 0, 0, 0, 10000 }, { -2994, -4595, 7982, 0, 0, 0, 10000 }, { -2698, -5326, 7351, 0, 0, 0, 10000 }, { -2688, -5350, 7330, 0, 0, 0, 10000 } },
+	Body11 = { { 18979, -1318, -14475, 0, 0, 0, 10000 }, { 18979, -1318, -14475, 0, 0, 0, 10000 }, { 18406, -1675, -14098, 0, 0, 0, 10000 }, { 16511, -2855, -12850, 0, 0, 0, 10000 }, { 14055, -4384, -11232, 0, 0, 0, 10000 }, { 11840, -5763, -9773, 0, 0, 0, 10000 }, { 10667, -6494, -9000, 0, 0, 0, 10000 }, { 10628, -6518, -8975, 0, 0, 0, 10000 } },
+	Body12 = { { -16999, -3076, -17028, 0, 0, 0, 10000 }, { -16999, -3076, -17028, 0, 0, 0, 10000 }, { -16486, -3400, -16584, 0, 0, 0, 10000 }, { -14789, -4474, -15116, 0, 0, 0, 10000 }, { -12589, -5866, -13213, 0, 0, 0, 10000 }, { -10605, -7122, -11496, 0, 0, 0, 10000 }, { -9554, -7787, -10588, 0, 0, 0, 10000 }, { -9519, -7809, -10557, 0, 0, 0, 10000 } },
+	Body13 = { { 5703, -687, -16768, 0, 0, 0, 10000 }, { 5703, -687, -16768, 0, 0, 0, 10000 }, { 5531, -1044, -16330, 0, 0, 0, 10000 }, { 4962, -2224, -14885, 0, 0, 0, 10000 }, { 4224, -3753, -13011, 0, 0, 0, 10000 }, { 3558, -5132, -11321, 0, 0, 0, 10000 }, { 3206, -5863, -10426, 0, 0, 0, 10000 }, { 3194, -5887, -10396, 0, 0, 0, 10000 } },
+	Body14 = { { -27050, -4548, -10019, 0, 0, 0, 10000 }, { -27050, -4548, -10019, 0, 0, 0, 10000 }, { -26234, -4829, -9758, 0, 0, 0, 10000 }, { -23533, -5758, -8894, 0, 0, 0, 10000 }, { -20033, -6963, -7774, 0, 0, 0, 10000 }, { -16876, -8049, -6764, 0, 0, 0, 10000 }, { -15204, -8625, -6229, 0, 0, 0, 10000 }, { -15148, -8644, -6212, 0, 0, 0, 10000 } },
+	Body15 = { { 28975, -4796, -999, 0, 0, 0, 10000 }, { 28975, -4796, -999, 0, 0, 0, 10000 }, { 28101, -5069, -973, 0, 0, 0, 10000 }, { 25208, -5974, -887, 0, 0, 0, 10000 }, { 21459, -7147, -775, 0, 0, 0, 10000 }, { 18077, -8205, -675, 0, 0, 0, 10000 }, { 16286, -8766, -621, 0, 0, 0, 10000 }, { 16226, -8784, -620, 0, 0, 0, 10000 } },
+	Body16 = { { -14009, 1118, -9030, 0, 0, 0, 10000 }, { -14009, 1118, -9030, 0, 0, 0, 10000 }, { -13586, 761, -8794, 0, 0, 0, 10000 }, { -12188, -418, -8016, 0, 0, 0, 10000 }, { -10375, -1948, -7007, 0, 0, 0, 10000 }, { -8740, -3327, -6096, 0, 0, 0, 10000 }, { -7874, -4058, -5614, 0, 0, 0, 10000 }, { -7845, -4082, -5598, 0, 0, 0, 10000 } },
+	Body17 = { { 14963, 6530, -1998, 0, 0, 0, 10000 }, { 14963, 6530, -1998, 0, 0, 0, 10000 }, { 14511, 6174, -1946, 0, 0, 0, 10000 }, { 13017, 4994, -1774, 0, 0, 0, 10000 }, { 11081, 3465, -1551, 0, 0, 0, 10000 }, { 9335, 2085, -1349, 0, 0, 0, 10000 }, { 8410, 1355, -1243, 0, 0, 0, 10000 }, { 8379, 1330, -1239, 0, 0, 0, 10000 } },
+	Body18 = { { 13953, -663, 14034, 0, 0, 0, 10000 }, { 13953, -663, 14034, 0, 0, 0, 10000 }, { 13532, -1020, 13668, 0, 0, 0, 10000 }, { 12139, -2199, 12458, 0, 0, 0, 10000 }, { 10334, -3728, 10890, 0, 0, 0, 10000 }, { 8705, -5108, 9475, 0, 0, 0, 10000 }, { 7842, -5838, 8726, 0, 0, 0, 10000 }, { 7814, -5863, 8701, 0, 0, 0, 10000 } },
+	Body19 = { { -16993, -1597, 13973, 0, 0, 0, 10000 }, { -16993, -1597, 13973, 0, 0, 0, 10000 }, { -16480, -1954, 13608, 0, 0, 0, 10000 }, { -14784, -3134, 12404, 0, 0, 0, 10000 }, { -12585, -4663, 10842, 0, 0, 0, 10000 }, { -10602, -6042, 9434, 0, 0, 0, 10000 }, { -9551, -6773, 8688, 0, 0, 0, 10000 }, { -9516, -6797, 8663, 0, 0, 0, 10000 } },
+	Foot1 = { { 7146, 5269, -8898, 0, 0, 0, 10000 }, { 7146, 5102, -8898, 0, 0, 0, 10000 }, { 6930, 4349, -8666, 0, 0, 0, 10000 }, { 6217, 2696, -7899, 0, 0, 0, 10000 }, { 5292, 770, -6905, 0, 0, 0, 10000 }, { 4458, -776, -6008, 0, 0, 0, 10000 }, { 4017, -1507, -5533, 0, 0, 0, 10000 }, { 4002, -1531, -5517, 0, 0, 0, 10000 } },
+	Foot2 = { { -5991, 3946, -6036, 0, 0, 0, 10000 }, { -5991, 3780, -6036, 0, 0, 0, 10000 }, { -5810, 3027, -5879, 0, 0, 0, 10000 }, { -5212, 1373, -5358, 0, 0, 0, 10000 }, { -4437, -553, -4684, 0, 0, 0, 10000 }, { -3738, -2099, -4075, 0, 0, 0, 10000 }, { -3367, -2829, -3753, 0, 0, 0, 10000 }, { -3355, -2854, -3742, 0, 0, 0, 10000 } },
+	Foot3 = { { 14982, 6055, 0, 0, 0, 0, 10000 }, { 14982, 5888, 0, 0, 0, 0, 10000 }, { 14530, 5135, 0, 0, 0, 0, 10000 }, { 13034, 3482, 0, 0, 0, 0, 10000 }, { 11096, 1556, 0, 0, 0, 0, 10000 }, { 9347, 10, 0, 0, 0, 0, 10000 }, { 8421, -721, 0, 0, 0, 0, 10000 }, { 8390, -745, 0, 0, 0, 0, 10000 } },
+	Foot4 = { { -16028, 4506, 0, 0, 0, 0, 10000 }, { -16028, 4340, 0, 0, 0, 0, 10000 }, { -15545, 3586, 0, 0, 0, 0, 10000 }, { -13944, 1933, 0, 0, 0, 0, 10000 }, { -11870, 7, 0, 0, 0, 0, 10000 }, { -10000, -1539, 0, 0, 0, 0, 10000 }, { -9009, -2270, 0, 0, 0, 0, 10000 }, { -8976, -2294, 0, 0, 0, 0, 10000 } },
+	Foot5 = { { 1160, 3397, 5308, 0, 0, 0, 10000 }, { 1160, 3230, 5308, 0, 0, 0, 10000 }, { 1125, 2477, 5170, 0, 0, 0, 10000 }, { 1009, 823, 4712, 0, 0, 0, 10000 }, { 859, -1103, 4119, 0, 0, 0, 10000 }, { 724, -2648, 3584, 0, 0, 0, 10000 }, { 652, -3379, 3301, 0, 0, 0, 10000 }, { 650, -3403, 3291, 0, 0, 0, 10000 } },
+	Foot6 = { { 10198, 2157, -15840, 0, 0, 0, 10000 }, { 10198, 1991, -15840, 0, 0, 0, 10000 }, { 9891, 1237, -15427, 0, 0, 0, 10000 }, { 8873, -416, -14062, 0, 0, 0, 10000 }, { 7553, -2342, -12292, 0, 0, 0, 10000 }, { 6362, -3888, -10695, 0, 0, 0, 10000 }, { 5732, -4619, -9849, 0, 0, 0, 10000 }, { 5711, -4643, -9821, 0, 0, 0, 10000 } },
+	Around1 = { { -13501, -4493, -25152, 0, 0, 0, 10000 }, { -13501, -4493, -25152, 0, 0, 0, 10000 }, { -13107, -4733, -24604, 0, 0, 0, 10000 }, { -11802, -5525, -22792, 0, 0, 0, 10000 }, { -10110, -6552, -20442, 0, 0, 0, 10000 }, { -8584, -7478, -18323, 0, 0, 0, 10000 }, { -7776, -7969, -17200, 0, 0, 0, 10000 }, { -7749, -7985, -17163, 0, 0, 0, 10000 } },
+	Eye1_1 = { { -13271, -4734, -25360, 0, 0, 0, 10000 }, { -13271, -4734, -25360, 0, 0, 0, 10000 }, { -12876, -4974, -24812, 0, 0, 0, 10000 }, { -11571, -5766, -22999, 0, 0, 0, 10000 }, { -9879, -6793, -20650, 0, 0, 0, 10000 }, { -8353, -7720, -18530, 0, 0, 0, 10000 }, { -7545, -8210, -17408, 0, 0, 0, 10000 }, { -7518, -8226, -17370, 0, 0, 0, 10000 } },
+	Eye1_2 = { { -12678, -5349, -23767, 0, 0, 0, 10000 }, { -12678, -5349, -23767, 0, 0, 0, 10000 }, { -12283, -5589, -23219, 0, 0, 0, 10000 }, { -10978, -6381, -21407, 0, 0, 0, 10000 }, { -9286, -7408, -19057, 0, 0, 0, 10000 }, { -7760, -8334, -16938, 0, 0, 0, 10000 }, { -6952, -8825, -15815, 0, 0, 0, 10000 }, { -6925, -8841, -15778, 0, 0, 0, 10000 } },
+	Eye1_3 = { { -12565, -5457, -22823, 0, 0, 0, 10000 }, { -12565, -5457, -22823, 0, 0, 0, 10000 }, { -12170, -5697, -22275, 0, 0, 0, 10000 }, { -10865, -6489, -20462, 0, 0, 0, 10000 }, { -9174, -7516, -18113, 0, 0, 0, 10000 }, { -7648, -8442, -15994, 0, 0, 0, 10000 }, { -6839, -8933, -14871, 0, 0, 0, 10000 }, { -6812, -8949, -14834, 0, 0, 0, 10000 } },
+	Eye1_4 = { { -12001, -6160, -21889, 0, 0, 0, 10000 }, { -12001, -6160, -21889, 0, 0, 0, 10000 }, { -11606, -6399, -21341, 0, 0, 0, 10000 }, { -10301, -7191, -19528, 0, 0, 0, 10000 }, { -8610, -8218, -17179, 0, 0, 0, 10000 }, { -7084, -9145, -15060, 0, 0, 0, 10000 }, { -6276, -9635, -13937, 0, 0, 0, 10000 }, { -6249, -9652, -13900, 0, 0, 0, 10000 } },
+	Light1 = { { -11879, -6334, -21558, 0, 0, 0, 10000 }, { -11879, -6334, -21558, 0, 0, 0, 10000 }, { -11484, -6573, -21010, 0, 0, 0, 10000 }, { -10179, -7366, -19197, 0, 0, 0, 10000 }, { -8488, -8393, -16848, 0, 0, 0, 10000 }, { -6962, -9319, -14728, 0, 0, 0, 10000 }, { -6153, -9810, -13606, 0, 0, 0, 10000 }, { -6126, -9826, -13569, 0, 0, 0, 10000 } },
+	Eye2 = { { -19258, -6120, -22511, 0, 0, 0, 10000 }, { -19258, -6120, -22511, 0, 0, 0, 10000 }, { -18863, -6360, -21963, 0, 0, 0, 10000 }, { -17558, -7152, -20150, 0, 0, 0, 10000 }, { -15866, -8179, -17801, 0, 0, 0, 10000 }, { -14340, -9105, -15681, 0, 0, 0, 10000 }, { -13532, -9596, -14559, 0, 0, 0, 10000 }, { -13506, -9612, -14522, 0, 0, 0, 10000 } },
+	Light2 = { { -18042, -7741, -19417, 0, 0, 0, 10000 }, { -18042, -7741, -19417, 0, 0, 0, 10000 }, { -17648, -7981, -18869, 0, 0, 0, 10000 }, { -16343, -8773, -17057, 0, 0, 0, 10000 }, { -14651, -9800, -14707, 0, 0, 0, 10000 }, { -13125, -10726, -12588, 0, 0, 0, 10000 }, { -12317, -11217, -11466, 0, 0, 0, 10000 }, { -12290, -11233, -11428, 0, 0, 0, 10000 } },
+	Eye3 = { { -7416, -5180, -26743, 0, 0, 0, 10000 }, { -7416, -5180, -26743, 0, 0, 0, 10000 }, { -7022, -5419, -26195, 0, 0, 0, 10000 }, { -5717, -6212, -24382, 0, 0, 0, 10000 }, { -4025, -7239, -22033, 0, 0, 0, 10000 }, { -2499, -8165, -19914, 0, 0, 0, 10000 }, { -1691, -8656, -18791, 0, 0, 0, 10000 }, { -1664, -8672, -18754, 0, 0, 0, 10000 } },
+	Light3 = { { -7315, -6154, -23767, 0, 0, 0, 10000 }, { -7315, -6154, -23767, 0, 0, 0, 10000 }, { -6920, -6394, -23219, 0, 0, 0, 10000 }, { -5615, -7186, -21406, 0, 0, 0, 10000 }, { -3924, -8213, -19057, 0, 0, 0, 10000 }, { -2398, -9140, -16938, 0, 0, 0, 10000 }, { -1590, -9630, -15815, 0, 0, 0, 10000 }, { -1563, -9646, -15778, 0, 0, 0, 10000 } },
+	Eye4 = { { -8965, -1606, -23574, 0, 0, 0, 10000 }, { -8965, -1606, -23574, 0, 0, 0, 10000 }, { -8571, -1846, -23026, 0, 0, 0, 10000 }, { -7266, -2638, -21214, 0, 0, 0, 10000 }, { -5574, -3665, -18864, 0, 0, 0, 10000 }, { -4048, -4591, -16745, 0, 0, 0, 10000 }, { -3240, -5082, -15622, 0, 0, 0, 10000 }, { -3213, -5098, -15585, 0, 0, 0, 10000 } },
+	Light4 = { { -8702, -3076, -21326, 0, 0, 0, 10000 }, { -8702, -3076, -21326, 0, 0, 0, 10000 }, { -8308, -3316, -20778, 0, 0, 0, 10000 }, { -7002, -4108, -18965, 0, 0, 0, 10000 }, { -5311, -5135, -16616, 0, 0, 0, 10000 }, { -3785, -6061, -14497, 0, 0, 0, 10000 }, { -2977, -6552, -13374, 0, 0, 0, 10000 }, { -2950, -6568, -13337, 0, 0, 0, 10000 } },
+	Eye5 = { { -17133, -2060, -21061, 0, 0, 0, 10000 }, { -17133, -2060, -21061, 0, 0, 0, 10000 }, { -16738, -2299, -20513, 0, 0, 0, 10000 }, { -15433, -3092, -18701, 0, 0, 0, 10000 }, { -13741, -4119, -16351, 0, 0, 0, 10000 }, { -12215, -5045, -14232, 0, 0, 0, 10000 }, { -11407, -5536, -13109, 0, 0, 0, 10000 }, { -11380, -5552, -13072, 0, 0, 0, 10000 } },
+	Light5 = { { -16266, -3139, -19272, 0, 0, 0, 10000 }, { -16266, -3139, -19272, 0, 0, 0, 10000 }, { -15871, -3379, -18724, 0, 0, 0, 10000 }, { -14566, -4171, -16911, 0, 0, 0, 10000 }, { -12874, -5198, -14562, 0, 0, 0, 10000 }, { -11348, -6124, -12442, 0, 0, 0, 10000 }, { -10540, -6615, -11320, 0, 0, 0, 10000 }, { -10514, -6631, -11283, 0, 0, 0, 10000 } },
+	Eye6 = { { -11320, -8921, -27103, 0, 0, 0, 10000 }, { -11320, -8921, -27103, 0, 0, 0, 10000 }, { -10926, -9160, -26554, 0, 0, 0, 10000 }, { -9621, -9953, -24742, 0, 0, 0, 10000 }, { -7929, -10980, -22392, 0, 0, 0, 10000 }, { -6403, -11906, -20273, 0, 0, 0, 10000 }, { -5595, -12396, -19151, 0, 0, 0, 10000 }, { -5568, -12413, -19113, 0, 0, 0, 10000 } },
+	Light6 = { { -11057, -9346, -25210, 0, 0, 0, 10000 }, { -11057, -9346, -25210, 0, 0, 0, 10000 }, { -10663, -9586, -24661, 0, 0, 0, 10000 }, { -9358, -10378, -22849, 0, 0, 0, 10000 }, { -7666, -11405, -20499, 0, 0, 0, 10000 }, { -6140, -12332, -18380, 0, 0, 0, 10000 }, { -5332, -12822, -17258, 0, 0, 0, 10000 }, { -5305, -12838, -17220, 0, 0, 0, 10000 } },
+	Eye7 = { { -16458, -8476, -24980, 0, 0, 0, 10000 }, { -16458, -8476, -24980, 0, 0, 0, 10000 }, { -16063, -8716, -24432, 0, 0, 0, 10000 }, { -14758, -9508, -22620, 0, 0, 0, 10000 }, { -13066, -10535, -20270, 0, 0, 0, 10000 }, { -11540, -11461, -18151, 0, 0, 0, 10000 }, { -10732, -11952, -17029, 0, 0, 0, 10000 }, { -10705, -11968, -16991, 0, 0, 0, 10000 } },
+	Light7 = { { -16009, -8951, -23461, 0, 0, 0, 10000 }, { -16009, -8951, -23461, 0, 0, 0, 10000 }, { -15615, -9190, -22912, 0, 0, 0, 10000 }, { -14310, -9982, -21100, 0, 0, 0, 10000 }, { -12618, -11010, -18750, 0, 0, 0, 10000 }, { -11092, -11936, -16631, 0, 0, 0, 10000 }, { -10284, -12426, -15509, 0, 0, 0, 10000 }, { -10257, -12443, -15471, 0, 0, 0, 10000 } },
+	Eye8 = { { -12126, -1160, -22370, 0, 0, 0, 10000 }, { -12126, -1160, -22370, 0, 0, 0, 10000 }, { -11732, -1399, -21822, 0, 0, 0, 10000 }, { -10426, -2192, -20009, 0, 0, 0, 10000 }, { -8735, -3219, -17660, 0, 0, 0, 10000 }, { -7209, -4145, -15540, 0, 0, 0, 10000 }, { -6401, -4636, -14418, 0, 0, 0, 10000 }, { -6374, -4652, -14380, 0, 0, 0, 10000 } },
+	Light8 = { { -11870, -2130, -21405, 0, 0, 0, 10000 }, { -11870, -2130, -21405, 0, 0, 0, 10000 }, { -11476, -2370, -20857, 0, 0, 0, 10000 }, { -10170, -3162, -19044, 0, 0, 0, 10000 }, { -8479, -4189, -16695, 0, 0, 0, 10000 }, { -6953, -5115, -14575, 0, 0, 0, 10000 }, { -6145, -5606, -13453, 0, 0, 0, 10000 }, { -6118, -5622, -13416, 0, 0, 0, 10000 } },
+	Eye9 = { { -14198, -1551, -22118, 0, 0, 0, 10000 }, { -14198, -1551, -22118, 0, 0, 0, 10000 }, { -13803, -1791, -21570, 0, 0, 0, 10000 }, { -12498, -2583, -19757, 0, 0, 0, 10000 }, { -10806, -3610, -17408, 0, 0, 0, 10000 }, { -9280, -4537, -15289, 0, 0, 0, 10000 }, { -8472, -5027, -14166, 0, 0, 0, 10000 }, { -8445, -5044, -14129, 0, 0, 0, 10000 } },
+	Light9 = { { -13960, -2186, -21158, 0, 0, 0, 10000 }, { -13960, -2186, -21158, 0, 0, 0, 10000 }, { -13565, -2425, -20610, 0, 0, 0, 10000 }, { -12260, -3218, -18798, 0, 0, 0, 10000 }, { -10568, -4245, -16448, 0, 0, 0, 10000 }, { -9042, -5171, -14329, 0, 0, 0, 10000 }, { -8234, -5662, -13206, 0, 0, 0, 10000 }, { -8207, -5678, -13169, 0, 0, 0, 10000 } },
+	Eye10 = { { -10062, -7010, -26885, 0, 0, 0, 10000 }, { -10062, -7010, -26885, 0, 0, 0, 10000 }, { -9668, -7249, -26337, 0, 0, 0, 10000 }, { -8363, -8041, -24524, 0, 0, 0, 10000 }, { -6671, -9068, -22174, 0, 0, 0, 10000 }, { -5145, -9995, -20055, 0, 0, 0, 10000 }, { -4337, -10485, -18933, 0, 0, 0, 10000 }, { -4310, -10502, -18896, 0, 0, 0, 10000 } },
+	Light10 = { { -10016, -7271, -25964, 0, 0, 0, 10000 }, { -10016, -7271, -25964, 0, 0, 0, 10000 }, { -9621, -7510, -25416, 0, 0, 0, 10000 }, { -8316, -8303, -23604, 0, 0, 0, 10000 }, { -6624, -9330, -21254, 0, 0, 0, 10000 }, { -5098, -10256, -19135, 0, 0, 0, 10000 }, { -4290, -10747, -18013, 0, 0, 0, 10000 }, { -4263, -10763, -17975, 0, 0, 0, 10000 } },
+	Around2 = { { 15987, -4962, -24718, 0, 0, 0, 10000 }, { 15987, -4962, -24718, 0, 0, 0, 10000 }, { 15511, -5219, -24105, 0, 0, 0, 10000 }, { 13936, -6071, -22080, 0, 0, 0, 10000 }, { 11895, -7175, -19454, 0, 0, 0, 10000 }, { 10053, -8171, -17085, 0, 0, 0, 10000 }, { 9078, -8698, -15831, 0, 0, 0, 10000 }, { 9046, -8716, -15789, 0, 0, 0, 10000 } },
+	Eye11_1 = { { 16554, -4990, -24799, 0, 0, 0, 10000 }, { 16554, -4990, -24799, 0, 0, 0, 10000 }, { 16077, -5248, -24187, 0, 0, 0, 10000 }, { 14502, -6100, -22161, 0, 0, 0, 10000 }, { 12461, -7204, -19535, 0, 0, 0, 10000 }, { 10620, -8200, -17166, 0, 0, 0, 10000 }, { 9644, -8727, -15912, 0, 0, 0, 10000 }, { 9612, -8745, -15870, 0, 0, 0, 10000 } },
+	Eye11_2 = { { 16451, -5271, -23941, 0, 0, 0, 10000 }, { 16451, -5271, -23941, 0, 0, 0, 10000 }, { 15975, -5528, -23328, 0, 0, 0, 10000 }, { 14400, -6380, -21302, 0, 0, 0, 10000 }, { 12359, -7484, -18676, 0, 0, 0, 10000 }, { 10517, -8480, -16308, 0, 0, 0, 10000 }, { 9542, -9008, -15053, 0, 0, 0, 10000 }, { 9510, -9025, -15012, 0, 0, 0, 10000 } },
+	Eye11_3 = { { 16367, -5278, -23484, 0, 0, 0, 10000 }, { 16367, -5278, -23484, 0, 0, 0, 10000 }, { 15891, -5535, -22871, 0, 0, 0, 10000 }, { 14316, -6387, -20845, 0, 0, 0, 10000 }, { 12275, -7491, -18220, 0, 0, 0, 10000 }, { 10433, -8487, -15851, 0, 0, 0, 10000 }, { 9458, -9014, -14596, 0, 0, 0, 10000 }, { 9426, -9032, -14555, 0, 0, 0, 10000 } },
+	Eye11_4 = { { 16247, -5313, -22869, 0, 0, 0, 10000 }, { 16247, -5313, -22869, 0, 0, 0, 10000 }, { 15771, -5571, -22256, 0, 0, 0, 10000 }, { 14196, -6423, -20230, 0, 0, 0, 10000 }, { 12154, -7527, -17604, 0, 0, 0, 10000 }, { 10313, -8523, -15236, 0, 0, 0, 10000 }, { 9338, -9050, -13981, 0, 0, 0, 10000 }, { 9305, -9068, -13940, 0, 0, 0, 10000 } },
+	Light11 = { { 16249, -5421, -22689, 0, 0, 0, 10000 }, { 16249, -5421, -22689, 0, 0, 0, 10000 }, { 15772, -5679, -22076, 0, 0, 0, 10000 }, { 14198, -6530, -20051, 0, 0, 0, 10000 }, { 12156, -7634, -17425, 0, 0, 0, 10000 }, { 10315, -8630, -15056, 0, 0, 0, 10000 }, { 9340, -9158, -13802, 0, 0, 0, 10000 }, { 9307, -9175, -13760, 0, 0, 0, 10000 } },
+	Eye12 = { { 13724, -5297, -25404, 0, 0, 0, 10000 }, { 13724, -5297, -25404, 0, 0, 0, 10000 }, { 13248, -5555, -24792, 0, 0, 0, 10000 }, { 11673, -6406, -22766, 0, 0, 0, 10000 }, { 9631, -7511, -20140, 0, 0, 0, 10000 }, { 7790, -8507, -17771, 0, 0, 0, 10000 }, { 6815, -9034, -16517, 0, 0, 0, 10000 }, { 6782, -9052, -16475, 0, 0, 0, 10000 } },
+	Light12 = { { 13707, -5678, -23929, 0, 0, 0, 10000 }, { 13707, -5678, -23929, 0, 0, 0, 10000 }, { 13231, -5936, -23317, 0, 0, 0, 10000 }, { 11656, -6788, -21291, 0, 0, 0, 10000 }, { 9615, -7892, -18665, 0, 0, 0, 10000 }, { 7773, -8888, -16296, 0, 0, 0, 10000 }, { 6798, -9415, -15042, 0, 0, 0, 10000 }, { 6766, -9433, -15000, 0, 0, 0, 10000 } },
+	Eye13 = { { 19001, -4946, -23545, 0, 0, 0, 10000 }, { 19001, -4946, -23545, 0, 0, 0, 10000 }, { 18525, -5204, -22932, 0, 0, 0, 10000 }, { 16950, -6056, -20906, 0, 0, 0, 10000 }, { 14908, -7160, -18280, 0, 0, 0, 10000 }, { 13067, -8156, -15912, 0, 0, 0, 10000 }, { 12092, -8683, -14657, 0, 0, 0, 10000 }, { 12059, -8701, -14616, 0, 0, 0, 10000 } },
+	Light13 = { { 18414, -5302, -22645, 0, 0, 0, 10000 }, { 18414, -5302, -22645, 0, 0, 0, 10000 }, { 17938, -5560, -22032, 0, 0, 0, 10000 }, { 16363, -6412, -20006, 0, 0, 0, 10000 }, { 14322, -7516, -17380, 0, 0, 0, 10000 }, { 12480, -8512, -15012, 0, 0, 0, 10000 }, { 11505, -9039, -13758, 0, 0, 0, 10000 }, { 11473, -9057, -13716, 0, 0, 0, 10000 } },
+	Eye14 = { { 14394, -3618, -24771, 0, 0, 0, 10000 }, { 14394, -3618, -24771, 0, 0, 0, 10000 }, { 13918, -3876, -24158, 0, 0, 0, 10000 }, { 12343, -4728, -22132, 0, 0, 0, 10000 }, { 10302, -5832, -19506, 0, 0, 0, 10000 }, { 8460, -6828, -17138, 0, 0, 0, 10000 }, { 7485, -7355, -15884, 0, 0, 0, 10000 }, { 7453, -7373, -15842, 0, 0, 0, 10000 } },
+	Light14 = { { 14307, -3932, -23964, 0, 0, 0, 10000 }, { 14307, -3932, -23964, 0, 0, 0, 10000 }, { 13831, -4190, -23351, 0, 0, 0, 10000 }, { 12256, -5041, -21326, 0, 0, 0, 10000 }, { 10215, -6146, -18700, 0, 0, 0, 10000 }, { 8373, -7141, -16331, 0, 0, 0, 10000 }, { 7398, -7669, -15077, 0, 0, 0, 10000 }, { 7366, -7686, -15035, 0, 0, 0, 10000 } },
+	Around3 = { { -20506, 4010, -10585, 0, 0, 0, 10000 }, { -20506, 4010, -10585, 0, 0, 0, 10000 }, { -19892, 3667, -10333, 0, 0, 0, 10000 }, { -17860, 2530, -9499, 0, 0, 0, 10000 }, { -15227, 1056, -8417, 0, 0, 0, 10000 }, { -12852, -272, -7442, 0, 0, 0, 10000 }, { -11594, -976, -6925, 0, 0, 0, 10000 }, { -11552, -1000, -6908, 0, 0, 0, 10000 } },
+	Eye15_1 = { { -20017, 4073, -11188, 0, 0, 0, 10000 }, { -20017, 4073, -11188, 0, 0, 0, 10000 }, { -19402, 3730, -10936, 0, 0, 0, 10000 }, { -17371, 2593, -10102, 0, 0, 0, 10000 }, { -14738, 1120, -9020, 0, 0, 0, 10000 }, { -12363, -210, -8045, 0, 0, 0, 10000 }, { -11105, -913, -7528, 0, 0, 0, 10000 }, { -11063, -937, -7511, 0, 0, 0, 10000 } },
+	Eye15_2 = { { -19824, 3665, -10699, 0, 0, 0, 10000 }, { -19824, 3665, -10699, 0, 0, 0, 10000 }, { -19210, 3322, -10446, 0, 0, 0, 10000 }, { -17178, 2185, -9612, 0, 0, 0, 10000 }, { -14545, 712, -8531, 0, 0, 0, 10000 }, { -12170, -618, -7555, 0, 0, 0, 10000 }, { -10912, -1321, -7039, 0, 0, 0, 10000 }, { -10870, -1345, -7022, 0, 0, 0, 10000 } },
+	Eye15_3 = { { -19718, 3507, -10423, 0, 0, 0, 10000 }, { -19718, 3507, -10423, 0, 0, 0, 10000 }, { -19104, 3164, -10170, 0, 0, 0, 10000 }, { -17073, 2027, -9336, 0, 0, 0, 10000 }, { -14440, 553, -8255, 0, 0, 0, 10000 }, { -12064, -776, -7279, 0, 0, 0, 10000 }, { -10807, -1480, -6763, 0, 0, 0, 10000 }, { -10765, -1503, -6746, 0, 0, 0, 10000 } },
+	Eye15_4 = { { -19607, 3361, -9989, 0, 0, 0, 10000 }, { -19607, 3361, -9989, 0, 0, 0, 10000 }, { -18992, 3018, -9737, 0, 0, 0, 10000 }, { -16961, 1881, -8902, 0, 0, 0, 10000 }, { -14328, 408, -7821, 0, 0, 0, 10000 }, { -11953, -922, -6846, 0, 0, 0, 10000 }, { -10695, -1625, -6329, 0, 0, 0, 10000 }, { -10653, -1649, -6312, 0, 0, 0, 10000 } },
+	Light15 = { { -19552, 3250, -9903, 0, 0, 0, 10000 }, { -19552, 3250, -9903, 0, 0, 0, 10000 }, { -18937, 2907, -9651, 0, 0, 0, 10000 }, { -16906, 1770, -8816, 0, 0, 0, 10000 }, { -14273, 297, -7735, 0, 0, 0, 10000 }, { -11898, -1032, -6760, 0, 0, 0, 10000 }, { -10640, -1736, -6243, 0, 0, 0, 10000 }, { -10598, -1760, -6226, 0, 0, 0, 10000 } },
+	Eye16 = { { -22005, 3420, -10020, 0, 0, 0, 10000 }, { -22005, 3420, -10020, 0, 0, 0, 10000 }, { -21391, 3076, -9768, 0, 0, 0, 10000 }, { -19359, 1939, -8934, 0, 0, 0, 10000 }, { -16726, 466, -7852, 0, 0, 0, 10000 }, { -14351, -863, -6877, 0, 0, 0, 10000 }, { -13093, -1567, -6360, 0, 0, 0, 10000 }, { -13051, -1591, -6343, 0, 0, 0, 10000 } },
+	Light16 = { { -21335, 2943, -9150, 0, 0, 0, 10000 }, { -21335, 2943, -9150, 0, 0, 0, 10000 }, { -20721, 2599, -8898, 0, 0, 0, 10000 }, { -18689, 1462, -8064, 0, 0, 0, 10000 }, { -16056, -11, -6982, 0, 0, 0, 10000 }, { -13681, -1340, -6007, 0, 0, 0, 10000 }, { -12423, -2044, -5490, 0, 0, 0, 10000 }, { -12381, -2067, -5473, 0, 0, 0, 10000 } },
+	Eye17 = { { -19116, 5002, -9234, 0, 0, 0, 10000 }, { -19116, 5002, -9234, 0, 0, 0, 10000 }, { -18502, 4658, -8982, 0, 0, 0, 10000 }, { -16470, 3522, -8148, 0, 0, 0, 10000 }, { -13837, 2048, -7066, 0, 0, 0, 10000 }, { -11462, 719, -6091, 0, 0, 0, 10000 }, { -10204, 16, -5574, 0, 0, 0, 10000 }, { -10162, -8, -5557, 0, 0, 0, 10000 } },
+	Light17 = { { -19152, 4388, -8726, 0, 0, 0, 10000 }, { -19152, 4388, -8726, 0, 0, 0, 10000 }, { -18538, 4045, -8474, 0, 0, 0, 10000 }, { -16506, 2908, -7640, 0, 0, 0, 10000 }, { -13873, 1435, -6558, 0, 0, 0, 10000 }, { -11498, 106, -5583, 0, 0, 0, 10000 }, { -10240, -598, -5066, 0, 0, 0, 10000 }, { -10198, -622, -5049, 0, 0, 0, 10000 } },
+	Feeler1A = { { 7150, 5269, -8899, -1, 0, 4, 10000 }, { 7599, 1708, -8980, 147, 3, 680, 9976 }, { 278, -3183, -7499, -936, -26, -5339, 8403 }, { -7987, -6256, -1526, -5758, -1, -3629, 7326 }, { -7205, -8742, 7241, -5784, 39, 3611, 7315 }, { -5088, -10522, 9992, -3536, 44, 5843, 7305 }, { -5529, -11253, 10467, -3536, 44, 5843, 7305 }, { -5544, -11277, 10483, -3536, 44, 5843, 7305 } },
+	Feeler1B = { { 7158, 8562, -8918, -1, 0, -1, 10000 }, { 7176, 4872, -8904, 484, 4, 441, 9979 }, { 3239, -1837, -8025, -585, -413, -4673, 8812 }, { -6249, -6037, -4283, -3720, -246, -5543, 7441 }, { -8930, -8523, 4475, -6428, 596, 796, 7596 }, { -7876, -10303, 8303, -5503, 810, 3727, 7428 }, { -8318, -11034, 8778, -5503, 810, 3727, 7428 }, { -8332, -11058, 8794, -5503, 810, 3727, 7428 } },
+	Feeler1C = { { 7422, 11823, -9240, 2, 0, 2, 10000 }, { 7150, 8175, -8907, 738, 2, 629, 9953 }, { 6094, -283, -8520, 647, -466, -1361, 9875 }, { -3582, -6080, -6071, -565, -990, -4518, 8848 }, { -9311, -8304, 1241, -5405, 685, -1735, 8204 }, { -9680, -10084, 5592, -5810, 1432, 978, 7952 }, { -10121, -10815, 6068, -5810, 1432, 978, 7952 }, { -10136, -10839, 6083, -5810, 1432, 978, 7952 } },
+	Feeler1D = { { 8063, 14956, -10005, 2, 0, 1, 10000 }, { 7390, 11458, -9201, 309, 21, 348, 9989 }, { 7490, 2376, -8766, 1584, 209, 2115, 9642 }, { -583, -4900, -6705, -183, -1172, -4008, 9084 }, { -8290, -8085, -1851, -3836, -53, -3637, 8488 }, { -10167, -9866, 2373, -5166, 975, -1466, 8379 }, { -10609, -10596, 2848, -5166, 975, -1466, 8379 }, { -10624, -10620, 2864, -5166, 975, -1466, 8379 } },
+	Feeler1E = { { 8902, 18004, -10933, -1, 0, 0, 10000 }, { 8011, 14620, -9944, -421, 70, -145, 9990 }, { 6931, 5616, -8668, 821, 13, 1001, 9916 }, { 2380, -3560, -7232, -279, -759, -3958, 9148 }, { -6049, -7866, -4218, -2017, -587, -5125, 8326 }, { -9239, -9646, -752, -4224, 231, -3734, 8256 }, { -9681, -10377, -278, -4224, 231, -3734, 8256 }, { -9696, -10401, -262, -4224, 231, -3734, 8256 } },
+	Feeler1F = { { 9652, 21140, -11588, 0, 0, 0, 10000 }, { 8844, 17682, -10875, -649, 90, -308, 9974 }, { 7035, 8994, -8796, -376, 84, 226, 9990 }, { 5247, -2024, -7729, -125, -118, -1815, 9832 }, { -3161, -7530, -5394, -773, -223, -4660, 8811 }, { -7075, -9427, -3187, -2440, 3, -5529, 7967 }, { -7517, -10158, -2712, -2440, 3, -5529, 7967 }, { -7532, -10182, -2696, -2440, 3, -5529, 7967 } },
+	Feeler1G = { { 10220, 24372, -11837, -2, 0, -2, 10000 }, { 9604, 20829, -11553, -243, 43, -6, 9997 }, { 7461, 12311, -9310, -1147, 192, -297, 9928 }, { 6805, 566, -8004, 281, 8, 1713, 9848 }, { -181, -6243, -5950, -785, -12, -4519, 8886 }, { -4207, -9166, -4453, -883, 0, -4682, 8792 }, { -4649, -9896, -3978, -883, 0, -4682, 8792 }, { -4663, -9920, -3962, -883, 0, -4682, 8792 } },
+	Feeler1H = { { 10793, 27614, -11946, 0, 0, 1, 10000 }, { 10180, 24076, -11825, 371, -46, 545, 9978 }, { 8225, 15492, -10200, -756, 227, 83, 9968 }, { 6242, 3852, -7926, 277, 50, 1161, 9928 }, { 2754, -4840, -6463, -422, -257, -3396, 9393 }, { -1225, -7883, -5015, -574, -285, -4038, 9126 }, { -1667, -8613, -4540, -574, -285, -4038, 9126 }, { -1682, -8638, -4524, -574, -285, -4038, 9126 } },
+	Feeler1I = { { 11697, 30757, -12296, 4, 0, 8, 10000 }, { 10741, 27332, -11931, 314, -63, 231, 9992 }, { 9076, 18648, -11086, 68, 70, 528, 9986 }, { 6405, 7396, -8116, 57, 138, 893, 9959 }, { 5456, -3051, -6934, 841, 3, 1609, 9834 }, { 1713, -6494, -5530, -263, -488, -3285, 9429 }, { 1271, -7224, -5055, -263, -488, -3285, 9429 }, { 1256, -7248, -5040, -263, -488, -3285, 9429 } },
+	Feeler1J = { { 12712, 33838, -12832, -3, 0, -7, 10000 }, { 11628, 30500, -12265, -585, -8, -1168, 9914 }, { 9778, 21918, -11609, -22, -19, -401, 9992 }, { 6883, 10883, -8684, -1100, 58, -744, 9911 }, { 5435, 32, -6930, 84, 15, 445, 9990 }, { 4458, -4761, -6008, 188, -13, 69, 9998 }, { 4016, -5491, -5533, 188, -13, 69, 9998 }, { 4001, -5515, -5517, 188, -13, 69, 9998 } },
+	Pad1 = { { 13000, 37100, -13000, 0, 0, 0, 10000 }, { 12662, 33583, -12805, 0, 0, 0, 10000 }, { 10338, 25244, -11793, 0, 0, 0, 10000 }, { 7483, 13261, -8560, 0, 0, -159, 9999 }, { 5836, 5940, -1647, 0, 0, -1129, 9936 }, { 5900, 6300, -800, 0, 0, -1305, 9914 } },
+	Pad1RimA = { { 13000, 37100, -15800, 0, 0, 0, 10000 }, { 12662, 33583, -15605, 0, 0, 0, 10000 }, { 10338, 25244, -14593, 0, 0, 0, 10000 }, { 7483, 13261, -11360, 0, 0, -159, 9999 }, { 5836, 5940, -4447, 0, 0, -1129, 9936 }, { 5900, 6300, -3600, 0, 0, -1305, 9914 } },
+	Pad1RimB = { { 10200, 37100, -13000, 0, 0, 0, 10000 }, { 9862, 33583, -12805, 0, 0, 0, 10000 }, { 7538, 25244, -11793, 0, 0, 0, 10000 }, { 4684, 13350, -8560, 0, 0, -159, 9999 }, { 3107, 6568, -1647, 0, 0, -1129, 9936 }, { 3195, 7025, -800, 0, 0, -1305, 9914 } },
+	Pad1RimC = { { 13000, 37100, -10200, 0, 0, 0, 10000 }, { 12662, 33583, -10005, 0, 0, 0, 10000 }, { 10338, 25244, -8993, 0, 0, 0, 10000 }, { 7483, 13261, -5760, 0, 0, -159, 9999 }, { 5836, 5940, 1153, 0, 0, -1129, 9936 }, { 5900, 6300, 2000, 0, 0, -1305, 9914 } },
+	Pad1RimD = { { 15800, 37100, -13000, 0, 0, 0, 10000 }, { 15462, 33583, -12805, 0, 0, 0, 10000 }, { 13138, 25244, -11793, 0, 0, 0, 10000 }, { 10282, 13172, -8560, 0, 0, -159, 9999 }, { 8564, 5312, -1647, 0, 0, -1129, 9936 }, { 8605, 5575, -800, 0, 0, -1305, 9914 } },
+	Feeler2A = { { -5990, 3947, -6042, 8, 0, 3, 10000 }, { -5932, 234, -6314, 367, -2, 101, 9993 }, { -7252, -5339, 824, -5032, 23, -968, 8587 }, { -150, -7744, 8115, -2353, -10, 6430, 7288 }, { 7995, -10249, 5192, 4927, -34, 4733, 7302 }, { 9739, -12038, 2352, 6558, -32, 1882, 7311 }, { 10109, -12768, 2674, 6558, -32, 1882, 7311 }, { 10121, -12793, 2685, 6558, -32, 1882, 7311 } },
+	Feeler2B = { { -5979, 7358, -6026, 0, 0, 1, 10000 }, { -5986, 3545, -6061, 184, 3, -382, 9991 }, { -6679, -3712, -2119, -4563, -364, -1298, 8796 }, { -3318, -7518, 6956, -4745, -225, 4545, 7535 }, { 5658, -10022, 7626, 2296, 327, 6192, 7502 }, { 8809, -11811, 5594, 5007, 478, 4463, 7402 }, { 9179, -12541, 5916, 5007, 478, 4463, 7402 }, { 9192, -12566, 5927, 5007, 478, 4463, 7402 } },
+	Feeler2C = { { -6226, 10756, -6114, 0, 0, -1, 10000 }, { -5972, 6969, -6024, 239, 2, -587, 9980 }, { -6032, -1868, -4910, -1922, -451, -1333, 9712 }, { -5657, -7291, 4526, -5974, -969, 1911, 7728 }, { 2493, -9796, 8788, -594, 327, 6073, 7916 }, { 6554, -11584, 8100, 2392, 857, 5759, 7770 }, { 6924, -12315, 8423, 2392, 857, 5759, 7770 }, { 6936, -12339, 8433, 2392, 857, 5759, 7770 } },
+	Feeler2D = { { -6844, 14100, -6355, 0, 0, -1, 10000 }, { -6195, 10386, -6103, 212, 24, -210, 9996 }, { -5716, 966, -6325, 1192, 157, -959, 9881 }, { -6669, -7060, 1479, -4513, -1174, -1501, 8718 }, { -862, -9569, 8448, -3112, -127, 5001, 8080 }, { 3427, -11357, 9365, -370, 588, 5928, 8023 }, { 3798, -12088, 9687, -370, 588, 5928, 8023 }, { 3810, -12112, 9698, -370, 588, 5928, 8023 } },
+	Feeler2E = { { -7579, 17410, -6729, 0, 0, 0, 10000 }, { -6796, 13752, -6334, 175, 76, 335, 9993 }, { -5802, 4357, -5877, 676, 9, -634, 9957 }, { -6109, -5441, -1470, -4046, -829, -1477, 8987 }, { -3728, -9342, 6670, -5152, -282, 3390, 7867 }, { 61, -11130, 9132, -3013, 315, 5249, 7954 }, { 431, -11861, 9455, -3013, 315, 5249, 7954 }, { 444, -11885, 9465, -3013, 315, 5249, 7954 } },
+	Feeler2F = { { -8084, 20746, -7219, 0, 0, 0, 10000 }, { -7534, 17078, -6699, 144, 81, 409, 9990 }, { -5880, 7858, -5910, 626, 84, 229, 9977 }, { -5461, -3611, -4271, -1679, -268, -853, 9817 }, { -5588, -9216, 3855, -5206, -364, 34, 8530 }, { -2859, -10903, 7443, -5091, 253, 3532, 7845 }, { -2488, -11634, 7765, -5091, 253, 3532, 7845 }, { -2476, -11658, 7776, -5091, 253, 3532, 7845 } },
+	Feeler2G = { { -8322, 24099, -7802, -1, 1, 5, 10000 }, { -8056, 20430, -7182, 122, 0, -50, 9999 }, { -6290, 11333, -6069, 508, 161, 600, 9968 }, { -5113, -834, -5829, 1615, 86, -251, 9865 }, { -5674, -8276, 812, -4061, -583, -1229, 9036 }, { -4777, -10729, 4666, -5274, -382, 311, 8482 }, { -4406, -11459, 4988, -5274, -382, 311, 8482 }, { -4394, -11484, 4999, -5274, -382, 311, 8482 } },
+	Feeler2H = { { -8605, 27431, -8459, 0, 0, 2, 10000 }, { -8305, 23798, -7759, 199, -158, -897, 9956 }, { -7005, 14750, -6378, 499, 61, -314, 9982 }, { -5226, 2604, -5375, 1023, 11, -1128, 9883 }, { -5041, -6584, -2080, -3203, -1287, -1758, 9219 }, { -5014, -9933, 1627, -3855, -1442, -1667, 8960 }, { -4644, -10664, 1949, -3855, -1442, -1667, 8960 }, { -4631, -10688, 1960, -3855, -1442, -1667, 8960 } },
+	Feeler2I = { { -9476, 30629, -9216, 4, 0, -10, 10000 }, { -8565, 27144, -8408, -90, -166, -610, 9980 }, { -7697, 18150, -6813, 249, -170, -1263, 9915 }, { -5352, 6263, -5455, 718, 18, -1260, 9894 }, { -4435, -4518, -4696, 852, -63, -1890, 9783 }, { -4389, -8258, -1268, -3333, -1784, -2118, 9013 }, { -4019, -8989, -946, -3333, -1784, -2118, 9013 }, { -4006, -9013, -935, -3333, -1784, -2118, 9013 } },
+	Feeler2J = { { -10708, 33730, -9875, -3, 0, 5, 10000 }, { -9399, 30373, -9165, -837, -19, 1452, 9859 }, { -8107, 21585, -7356, -712, -65, -98, 9974 }, { -5802, 9902, -5659, -303, -3, 623, 9976 }, { -4414, -1286, -4795, 209, 8, -271, 9994 }, { -3768, -6249, -3939, -302, -45, -528, 9981 }, { -3397, -6980, -3617, -302, -45, -528, 9981 }, { -3385, -7004, -3606, -302, -45, -528, 9981 } },
+	Pad2 = { { -11000, 37100, -10000, 0, 0, 0, 10000 }, { -10642, 33467, -9842, 0, 0, 0, 10000 }, { -8332, 25007, -7979, 0, 0, 0, 10000 }, { -6484, 12268, -6423, -117, -2, 159, 9998 }, { -5714, 3443, -8773, -824, -94, 1125, 9902 }, { -5900, 3600, -9400, -950, -125, 1299, 9869 } },
+	Pad2RimA = { { -11000, 37100, -12800, 0, 0, 0, 10000 }, { -10642, 33467, -12642, 0, 0, 0, 10000 }, { -8332, 25007, -10779, 0, 0, 0, 10000 }, { -6482, 12202, -9223, -117, -2, 159, 9998 }, { -5611, 2993, -11534, -824, -94, 1125, 9902 }, { -5762, 3084, -12149, -950, -125, 1299, 9869 } },
+	Pad2RimB = { { -13800, 37100, -10000, 0, 0, 0, 10000 }, { -13442, 33467, -9842, 0, 0, 0, 10000 }, { -11132, 25007, -7979, 0, 0, 0, 10000 }, { -9282, 12178, -6423, -117, -2, 159, 9998 }, { -8443, 2815, -8773, -824, -94, 1125, 9902 }, { -8605, 2875, -9400, -950, -125, 1299, 9869 } },
+	Pad2RimC = { { -11000, 37100, -7200, 0, 0, 0, 10000 }, { -10642, 33467, -7042, 0, 0, 0, 10000 }, { -8332, 25007, -5179, 0, 0, 0, 10000 }, { -6486, 12333, -3624, -117, -2, 159, 9998 }, { -5818, 3894, -6012, -824, -94, 1125, 9902 }, { -6038, 4116, -6651, -950, -125, 1299, 9869 } },
+	Pad2RimD = { { -8200, 37100, -10000, 0, 0, 0, 10000 }, { -7842, 33467, -9842, 0, 0, 0, 10000 }, { -5532, 25007, -7979, 0, 0, 0, 10000 }, { -3685, 12357, -6423, -117, -2, 159, 9998 }, { -2986, 4072, -8773, -824, -94, 1125, 9902 }, { -3195, 4325, -9400, -950, -125, 1299, 9869 } },
+	Feeler3A = { { 14991, 6056, 5, -7, 0, 11, 10000 }, { 15470, 2438, 277, -394, -1, 682, 9969 }, { 8075, -1880, -3673, 2868, 6, -5045, 8144 }, { -2653, -5351, -7462, 931, 0, -6777, 7295 }, { -11044, -7864, -2234, -5885, -15, -3473, 7301 }, { -12996, -9656, 1414, -6823, -17, -281, 7305 }, { -13922, -10387, 1414, -6823, -17, -281, 7305 }, { -13953, -10411, 1414, -6823, -17, -281, 7305 } },
+	Feeler3B = { { 14975, 9524, -1, 0, 0, -2, 10000 }, { 15017, 5662, 20, 24, 3, 533, 9986 }, { 10923, -740, -2052, 2693, -296, -4484, 8518 }, { 746, -5122, -6996, 3134, -346, -5398, 7805 }, { -9300, -7633, -5190, -3561, 271, -5456, 7581 }, { -12856, -9425, -2013, -5812, 502, -3157, 7484 }, { -13782, -10156, -2013, -5812, 502, -3157, 7484 }, { -13812, -10180, -2013, -5812, 502, -3157, 7484 } },
+	Feeler3C = { { 15295, 12975, -38, 0, 0, -1, 10000 }, { 14966, 9141, 0, 72, 2, 767, 9970 }, { 13705, 590, -470, 1449, -384, -1363, 9793 }, { 3607, -4638, -5366, 2701, -758, -4248, 8607 }, { -6424, -7402, -7056, -677, 19, -5873, 8065 }, { -11204, -9195, -5016, -3456, 716, -4895, 7974 }, { -12130, -9925, -5016, -3456, 716, -4895, 7974 }, { -12161, -9949, -5016, -3456, 716, -4895, 7974 } },
+	Feeler3D = { { 16110, 16342, -121, 0, 0, 0, 10000 }, { 15258, 12611, -34, -6, 14, 527, 9986 }, { 15174, 3166, 366, -412, 201, 2572, 9653 }, { 6474, -3573, -3733, 2532, -963, -3776, 8855 }, { -3017, -7172, -7448, 2068, -839, -5426, 8098 }, { -8388, -8964, -6971, -812, 157, -5462, 8335 }, { -9315, -9694, -6971, -812, 157, -5462, 8335 }, { -9345, -9718, -6971, -812, 157, -5462, 8335 } },
+	Feeler3E = { { 17246, 19619, -194, 0, 0, 0, 10000 }, { 16045, 16003, -115, -101, 38, 168, 9998 }, { 14530, 6521, 1, -14, 6, 1614, 9869 }, { 9324, -2437, -2111, 2363, -894, -3409, 9055 }, { 107, -7126, -6264, 2500, -946, -3764, 8871 }, { -4995, -8733, -7468, 1864, -706, -5405, 8174 }, { -5921, -9464, -7468, 1864, -706, -5405, 8174 }, { -5952, -9488, -7468, 1864, -706, -5405, 8174 } },
+	Feeler3F = { { 18473, 22865, -195, -1, 0, -4, 10000 }, { 17167, 19302, -192, -69, 26, 151, 9999 }, { 14663, 10081, -11, -140, 41, 1156, 9932 }, { 12112, -1118, -525, 1316, -526, -859, 9862 }, { 2979, -6083, -4619, 2400, -930, -3594, 8970 }, { -1833, -8726, -6379, 2445, -948, -3664, 8927 }, { -2759, -9456, -6379, 2445, -948, -3664, 8927 }, { -2790, -9481, -6379, 2445, -948, -3664, 8927 } },
+	Feeler3G = { { 19790, 26074, -150, -3, 1, -14, 10000 }, { 18389, 22566, -196, 114, -55, 652, 9978 }, { 15219, 13601, -67, -48, 43, 1128, 9936 }, { 13712, 1397, 385, -450, 300, 3385, 9394 }, { 5842, -4993, -2989, 2219, -1290, -2943, 9206 }, { 1040, -7699, -4728, 2259, -1315, -3094, 9143 }, { 113, -8429, -4728, 2259, -1315, -3094, 9143 }, { 83, -8454, -4728, 2259, -1315, -3094, 9143 } },
+	Feeler3H = { { 21494, 29080, -193, -2, 1, -6, 10000 }, { 19687, 25793, -150, 343, -172, 1473, 9884 }, { 16227, 17018, -153, 358, -100, 2191, 9750 }, { 13088, 4795, 1, 441, -22, 3527, 9347 }, { 8668, -3800, -1382, 1803, -1974, -1106, 9572 }, { 3898, -6616, -3100, 1871, -2120, -1732, 9434 }, { 2972, -7346, -3100, 1871, -2120, -1732, 9434 }, { 2942, -7370, -3100, 1871, -2120, -1732, 9434 } },
+	Feeler3I = { { 23953, 31482, -487, 4, 0, 26, 10000 }, { 21346, 28835, -182, 162, -129, 274, 9994 }, { 17454, 20356, -202, 608, -253, 2295, 9711 }, { 13358, 8506, -9, 581, -61, 3187, 9461 }, { 11324, -2220, 130, 612, 82, 4155, 9075 }, { 6722, -5436, -1494, 1834, -2219, -1040, 9520 }, { 5796, -6167, -1494, 1834, -2219, -1040, 9520 }, { 5765, -6191, -1494, 1834, -2219, -1040, 9520 } },
+	Feeler3J = { { 26463, 33775, -901, -1, 0, -5, 10000 }, { 23769, 31283, -460, -538, -13, -3367, 9401 }, { 18740, 23669, -177, 176, -67, -1313, 9912 }, { 14036, 12175, -63, 26, -26, -739, 9973 }, { 11239, 886, 81, 40, 12, 617, 9981 }, { 9412, -3930, 37, 314, -36, 496, 9983 }, { 8486, -4660, 37, 314, -36, 496, 9983 }, { 8455, -4685, 37, 314, -36, 496, 9983 } },
+	Pad3 = { { 27000, 37100, -1000, 0, 0, 0, 10000 }, { 26301, 33502, -873, 0, 0, 0, 10000 }, { 20172, 26855, -148, 0, 0, 0, 10000 }, { 14026, 14221, 819, -85, 1900, -134, 9816 }, { 6642, 3736, 6743, 926, 9698, 567, 2184 }, { 5900, 3600, 7800, 1299, 9869, 950, 125 } },
+	Pad3RimA = { { 27000, 37100, -3800, 0, 0, 0, 10000 }, { 26301, 33502, -3673, 0, 0, 0, 10000 }, { 20172, 26855, -2948, 0, 0, 0, 10000 }, { 12981, 14189, -1778, -85, 1900, -134, 9816 }, { 5426, 3542, 9258, 926, 9698, 567, 2184 }, { 5762, 3084, 10549, 1299, 9869, 950, 125 } },
+	Pad3RimB = { { 24200, 37100, -1000, 0, 0, 0, 10000 }, { 23501, 33502, -873, 0, 0, 0, 10000 }, { 17372, 26855, -148, 0, 0, 0, 10000 }, { 11429, 14304, 1863, -85, 1900, -134, 9816 }, { 9127, 3164, 7900, 926, 9698, 567, 2184 }, { 8605, 2875, 7800, 1299, 9869, 950, 125 } },
+	Pad3RimC = { { 27000, 37100, 1800, 0, 0, 0, 10000 }, { 26301, 33502, 1927, 0, 0, 0, 10000 }, { 20172, 26855, 2652, 0, 0, 0, 10000 }, { 15072, 14254, 3416, -85, 1900, -134, 9816 }, { 7857, 3931, 4228, 926, 9698, 567, 2184 }, { 6038, 4116, 5051, 1299, 9869, 950, 125 } },
+	Pad3RimD = { { 29800, 37100, -1000, 0, 0, 0, 10000 }, { 29101, 33502, -873, 0, 0, 0, 10000 }, { 22972, 26855, -148, 0, 0, 0, 10000 }, { 16623, 14139, -225, -85, 1900, -134, 9816 }, { 4157, 4309, 5586, 926, 9698, 567, 2184 }, { 3195, 4325, 7800, 1299, 9869, 950, 125 } },
+	Feeler4A = { { -16042, 4507, -7, 11, 0, -16, 10000 }, { -16527, 819, -258, 345, 5, -738, 9967 }, { -8602, -3366, 3580, -2702, -37, 5212, 8095 }, { 2586, -6886, 7481, -1181, -36, 6751, 7282 }, { 11337, -9418, 2158, 5874, 17, 3438, 7327 }, { 13352, -11218, -1608, 6811, 36, 150, 7320 }, { 14342, -11949, -1608, 6811, 36, 150, 7320 }, { 14375, -11973, -1608, 6811, 36, 150, 7320 } },
+	Feeler4B = { { -16049, 8086, 16, 0, 0, 0, 10000 }, { -16055, 4104, -15, -310, 6, -636, 9975 }, { -11630, -2264, 2018, -2650, -642, 4604, 8448 }, { -889, -6688, 6875, -3104, -742, 5257, 7885 }, { 9549, -9180, 5212, 3374, 46, 5325, 7763 }, { 13273, -10980, 1929, 5609, 479, 3017, 7695 }, { 14264, -11710, 1929, 5609, 479, 3017, 7695 }, { 14296, -11735, 1929, 5609, 479, 3017, 7695 } },
+	Feeler4C = { { -16483, 11623, 260, 0, 0, 0, 10000 }, { -16035, 7692, 8, -455, 4, -868, 9952 }, { -14596, -979, 490, -1970, -811, 1421, 9667 }, { -3844, -6090, 5214, -2711, -1486, 4265, 8500 }, { 6562, -8942, 7102, 443, -765, 5604, 8235 }, { 11583, -10742, 5033, 3135, 195, 4594, 8309 }, { 12574, -11473, 5033, 3135, 195, 4594, 8309 }, { 12607, -11497, 5033, 3135, 195, 4594, 8309 } },
+	Feeler4D = { { -17487, 15011, 802, 0, 0, 0, 10000 }, { -16437, 11253, 235, -154, 31, -485, 9987 }, { -16271, 1571, -377, -380, 384, -2816, 9580 }, { -6887, -5059, 3639, -2604, -1755, 3813, 8695 }, { 3041, -8704, 7413, -2244, -1864, 5139, 8068 }, { 8659, -10504, 7018, 579, -757, 5197, 8490 }, { 9650, -11234, 7018, 579, -757, 5197, 8490 }, { 9683, -11259, 7018, 579, -757, 5197, 8490 } },
+	Feeler4E = { { -18786, 18290, 1424, -1, 0, 0, 10000 }, { -17411, 14672, 763, 183, 75, -20, 9998 }, { -15551, 5011, -5, -571, 7, -1598, 9855 }, { -9916, -3961, 2076, -2494, -1507, 3584, 8869 }, { -117, -8572, 6082, -2570, -1584, 3904, 8697 }, { 5147, -10266, 7444, -2099, -1593, 5240, 8100 }, { 6138, -10996, 7444, -2099, -1593, 5240, 8100 }, { 6170, -11020, 7444, -2099, -1593, 5240, 8100 } },
+	Feeler4F = { { -20090, 21590, 1904, 0, 0, 2, 10000 }, { -18699, 17970, 1386, 225, 84, 30, 9997 }, { -15745, 8677, 81, 30, 94, -862, 9962 }, { -12890, -2685, 544, -1746, -797, 1271, 9731 }, { -3160, -7550, 4494, -2471, -1328, 3892, 8774 }, { 1956, -10183, 6191, -2506, -1345, 3927, 8746 }, { 2946, -10913, 6191, -2506, -1345, 3927, 8746 }, { 2979, -10938, 6191, -2506, -1345, 3927, 8746 } },
+	Feeler4G = { { -21378, 24916, 2221, -2, -1, 8, 10000 }, { -20004, 21286, 1877, 180, 107, -386, 9990 }, { -16453, 12263, 447, 504, 268, -524, 9970 }, { -14707, -202, -396, 264, 298, -3131, 9489 }, { -6200, -6496, 2923, -2255, -1261, 3437, 9028 }, { -1086, -9164, 4599, -2290, -1284, 3574, 8963 }, { -95, -9895, 4599, -2290, -1284, 3574, 8963 }, { -62, -9919, 4599, -2290, -1284, 3574, 8963 } },
+	Feeler4H = { { -22915, 28138, 2398, -1, -1, 1, 10000 }, { -21284, 24627, 2205, 284, 196, -1127, 9930 }, { -17653, 15688, 1045, 710, 523, -1347, 9870 }, { -14007, 3283, -5, 168, 72, -2816, 9594 }, { -9210, -5341, 1371, -1675, -1257, 1958, 9580 }, { -4125, -8115, 3028, -1793, -1338, 2492, 9423 }, { -3135, -8845, 3028, -1793, -1338, 2492, 9423 }, { -3102, -8870, 3028, -1793, -1338, 2492, 9423 } },
+	Feeler4I = { { -25100, 30957, 2338, 1, 0, -9, 10000 }, { -22786, 27875, 2393, 238, 174, -336, 9990 }, { -19020, 19047, 1627, 771, 509, -1685, 9814 }, { -14345, 7105, 73, 713, 388, -2431, 9666 }, { -12074, -3826, -105, 412, 21, -3561, 9335 }, { -7132, -6972, 1478, -1479, -1113, 1776, 9665 }, { -6142, -7703, 1478, -1479, -1113, 1776, 9665 }, { -6109, -7727, 1478, -1479, -1113, 1776, 9665 } },
+	Feeler4J = { { -27415, 33640, 2086, 0, 0, 0, 10000 }, { -24941, 30731, 2349, -262, 23, 2740, 9614 }, { -20351, 22444, 2044, 473, 107, 1099, 9928 }, { -15186, 10851, 424, 873, 171, 941, 9916 }, { -12024, -674, -81, 222, 22, -625, 9978 }, { -10019, -5511, -10, -85, -25, -436, 9990 }, { -9029, -6241, -10, -85, -25, -436, 9990 }, { -8996, -6266, -10, -85, -25, -436, 9990 } },
+	Pad4 = { { -28000, 37100, 2000, 0, 0, 0, 10000 }, { -27273, 33368, 2103, 0, 0, 0, 10000 }, { -21720, 25793, 2307, 0, 0, 0, 10000 }, { -15220, 13411, 789, 0, 0, 159, 9999 }, { -6752, 5877, -692, 0, 0, 1129, 9936 }, { -5900, 6300, -800, 0, 0, 1305, 9914 } },
+	Pad4RimA = { { -28000, 37100, -800, 0, 0, 0, 10000 }, { -27273, 33368, -697, 0, 0, 0, 10000 }, { -21720, 25793, -493, 0, 0, 0, 10000 }, { -15220, 13411, -2011, 0, 0, 159, 9999 }, { -6752, 5877, -3492, 0, 0, 1129, 9936 }, { -5900, 6300, -3600, 0, 0, 1305, 9914 } },
+	Pad4RimB = { { -30800, 37100, 2000, 0, 0, 0, 10000 }, { -30073, 33368, 2103, 0, 0, 0, 10000 }, { -24520, 25793, 2307, 0, 0, 0, 10000 }, { -18019, 13322, 789, 0, 0, 159, 9999 }, { -9481, 5249, -692, 0, 0, 1129, 9936 }, { -8605, 5575, -800, 0, 0, 1305, 9914 } },
+	Pad4RimC = { { -28000, 37100, 4800, 0, 0, 0, 10000 }, { -27273, 33368, 4903, 0, 0, 0, 10000 }, { -21720, 25793, 5107, 0, 0, 0, 10000 }, { -15220, 13411, 3589, 0, 0, 159, 9999 }, { -6752, 5877, 2108, 0, 0, 1129, 9936 }, { -5900, 6300, 2000, 0, 0, 1305, 9914 } },
+	Pad4RimD = { { -25200, 37100, 2000, 0, 0, 0, 10000 }, { -24473, 33368, 2103, 0, 0, 0, 10000 }, { -18920, 25793, 2307, 0, 0, 0, 10000 }, { -12422, 13501, 789, 0, 0, 159, 9999 }, { -4024, 6506, -692, 0, 0, 1129, 9936 }, { -3195, 7025, -800, 0, 0, 1305, 9914 } },
+	Feeler5A = { { 1156, 3397, 5310, -2, 0, -6, 10000 }, { 946, -367, 5385, -99, 0, -289, 9995 }, { 7216, -6293, 2612, 2411, 3, 4330, 8686 }, { 3810, -8362, -6960, 4831, -17, -4827, 7305 }, { -4585, -10870, -7342, -2529, -6, -6335, 7313 }, { -7106, -12660, -5147, -5204, 2, -4410, 7313 }, { -7178, -13390, -5430, -5204, 2, -4410, 7313 }, { -7180, -13415, -5440, -5204, 2, -4410, 7313 } },
+	Feeler5B = { { 1166, 6831, 5303, 0, 0, 0, 10000 }, { 1146, 2994, 5313, -114, 0, -206, 9997 }, { 4694, -4578, 4016, 1310, -34, 4134, 9011 }, { 6211, -8133, -4558, 6428, 266, -2213, 7329 }, { -1430, -10641, -8602, 528, 152, -6928, 7190 }, { -4911, -12432, -7738, -2788, 27, -6391, 7168 }, { -4982, -13162, -8021, -2788, 27, -6391, 7168 }, { -4985, -13186, -8030, -2788, 27, -6391, 7168 } },
+	Feeler5C = { { 1046, 10262, 5369, 0, 0, 0, 10000 }, { 1169, 6443, 5301, -160, 0, -269, 9995 }, { 2064, -2543, 4865, 454, -43, 1645, 9853 }, { 7307, -7904, -1345, 6924, 579, 300, 7186 }, { 1956, -10413, -8339, 3522, 601, -6025, 7137 }, { -1798, -12203, -9094, 298, 379, -7111, 7014 }, { -1870, -12934, -9378, 298, 379, -7111, 7014 }, { -1873, -12958, -9387, 298, 379, -7111, 7014 } },
+	Feeler5D = { { 754, 13680, 5539, 0, 0, -1, 10000 }, { 1060, 9892, 5361, -44, -3, 0, 10000 }, { 756, 394, 5303, -475, 15, -960, 9942 }, { 7167, -7973, 2029, 2341, -29, 3923, 8896 }, { 4878, -10185, -6608, 5655, 683, -3756, 7311 }, { 1593, -11975, -8940, 3319, 624, -6124, 7148 }, { 1522, -12705, -9223, 3319, 624, -6124, 7148 }, { 1519, -12730, -9233, 3319, 624, -6124, 7148 } },
+	Feeler5E = { { 471, 17097, 5733, 0, 0, -1, 10000 }, { 774, 13327, 5526, 135, -9, 362, 9993 }, { 1133, 3822, 5170, -109, -1, -23, 9999 }, { 4694, -6313, 3518, 1295, -112, 4251, 8958 }, { 6737, -9956, -3767, 6674, 105, -830, 7400 }, { 4569, -11746, -7304, 5528, 183, -3895, 7364 }, { 4497, -12477, -7588, 5528, 183, -3895, 7364 }, { 4495, -12501, -7597, 5528, 183, -3895, 7364 } },
+	Feeler5F = { { 430, 20528, 5835, 0, 0, 0, 10000 }, { 484, 16759, 5722, 145, -10, 385, 9992 }, { 1107, 7348, 5199, 158, -11, 565, 9983 }, { 2055, -4294, 4375, 745, -52, 2550, 9640 }, { 7152, -9728, -398, 6036, -369, 2571, 7538 }, { 6519, -11518, -4525, 6698, -399, -1016, 7344 }, { 6447, -12248, -4808, 6698, -399, -1016, 7344 }, { 6445, -12272, -4818, 6698, -399, -1016, 7344 } },
+	Feeler5G = { { 636, 23956, 5845, 5, 0, -3, 10000 }, { 425, 20207, 5831, -164, 8, 320, 9994 }, { 920, 10866, 5320, 109, -50, 1031, 9946 }, { 623, -1406, 4852, -352, 41, 27, 9994 }, { 6018, -9258, 2334, 1569, -365, 4917, 8557 }, { 7042, -11289, -1169, 6227, -826, 2222, 7457 }, { 6970, -12020, -1452, 6227, -826, 2222, 7457 }, { 6968, -12044, -1462, 6227, -826, 2222, 7457 } },
+	Feeler5H = { { 1046, 27358, 5971, 2, 0, -1, 10000 }, { 615, 23650, 5841, -896, 83, 630, 9940 }, { 611, 14372, 5524, -799, -122, 1461, 9860 }, { 1020, 2071, 4728, -955, -25, 1194, 9882 }, { 3334, -7367, 3330, 471, -1168, 4825, 8668 }, { 6063, -10930, 1707, 1024, -1385, 5198, 8367 }, { 5991, -11661, 1424, 1024, -1385, 5198, 8367 }, { 5989, -11685, 1414, 1024, -1385, 5198, 8367 } },
+	Feeler5I = { { 1846, 30605, 6680, -9, 0, 7, 10000 }, { 1002, 27064, 5941, -628, 84, 316, 9975 }, { 407, 17875, 5704, -1526, -3, 1359, 9789 }, { 1011, 5751, 4799, -1420, -136, 1645, 9760 }, { 882, -5130, 4111, -1572, -72, 1596, 9746 }, { 3392, -9056, 2732, 40, -1747, 4949, 8512 }, { 3321, -9787, 2449, 40, -1747, 4949, 8512 }, { 3318, -9811, 2440, 40, -1747, 4949, 8512 } },
+	Feeler5J = { { 2803, 33709, 7762, 4, 0, -3, 10000 }, { 1782, 30348, 6616, 1290, 8, -1173, 9847 }, { 465, 21396, 5776, -302, 25, -111, 9995 }, { 845, 9432, 4961, -11, -47, 685, 9976 }, { 772, -1836, 4150, -277, 7, 122, 9995 }, { 891, -6862, 3527, -179, -43, 761, 9969 }, { 819, -7592, 3244, -179, -43, 761, 9969 }, { 817, -7617, 3235, -179, -43, 761, 9969 } },
+	Pad5 = { { 3000, 37100, 8000, 0, 0, 0, 10000 }, { 2753, 33444, 7703, 0, 0, 0, 10000 }, { 743, 24888, 5806, 0, 0, 0, 10000 }, { -234, 11928, 5522, -145, 1897, 178, 9816 }, { -4979, 3372, 7312, -1274, 9658, 1043, 2001 }, { -5900, 3600, 7800, -1299, 9869, 950, -125 } },
+	Pad5RimA = { { 3000, 37100, 5200, 0, 0, 0, 10000 }, { 2753, 33444, 4903, 0, 0, 0, 10000 }, { 743, 24888, 3006, 0, 0, 0, 10000 }, { -1275, 11830, 2924, -145, 1897, 178, 9816 }, { -5987, 2666, 9827, -1274, 9658, 1043, 2001 }, { -5762, 3084, 10549, -1299, 9869, 950, -125 } },
+	Pad5RimB = { { 200, 37100, 8000, 0, 0, 0, 10000 }, { -47, 33444, 7703, 0, 0, 0, 10000 }, { -2057, 24888, 5806, 0, 0, 0, 10000 }, { -2831, 11846, 6566, -145, 1897, 178, 9816 }, { -2494, 3944, 8469, -1274, 9658, 1043, 2001 }, { -3195, 4325, 7800, -1299, 9869, 950, -125 } },
+	Pad5RimC = { { 3000, 37100, 10800, 0, 0, 0, 10000 }, { 2753, 33444, 10503, 0, 0, 0, 10000 }, { 743, 24888, 8606, 0, 0, 0, 10000 }, { 807, 12027, 8119, -145, 1897, 178, 9816 }, { -3971, 4079, 4798, -1274, 9658, 1043, 2001 }, { -6038, 4116, 5051, -1299, 9869, 950, -125 } },
+	Pad5RimD = { { 5800, 37100, 8000, 0, 0, 0, 10000 }, { 5553, 33444, 7703, 0, 0, 0, 10000 }, { 3543, 24888, 5806, 0, 0, 0, 10000 }, { 2363, 12011, 4478, -145, 1897, 178, 9816 }, { -7464, 2800, 6156, -1274, 9658, 1043, 2001 }, { -8605, 2875, 7800, -1299, 9869, 950, -125 } },
+	Feeler6A = { { 10209, 2158, -15847, 8, 0, 15, 10000 }, { 10723, -1553, -16204, 482, -10, 793, 9957 }, { 3097, -5424, -10697, -3467, 67, -4948, 7968 }, { -6895, -9121, -3239, -3788, 75, -5730, 7267 }, { -9113, -11679, 7339, -6590, 56, 1908, 7275 }, { -7502, -13490, 11686, -4732, 17, 4983, 7265 }, { -8132, -14220, 12532, -4732, 17, 4983, 7265 }, { -8153, -14244, 12560, -4732, 17, 4983, 7265 } },
+	Feeler6B = { { 10236, 5892, -15817, -1, 0, 1, 10000 }, { 10226, 1747, -15861, 262, 3, -281, 9993 }, { 6052, -4433, -12754, -3293, -372, -4940, 8038 }, { -3991, -8943, -5157, -3423, -389, -5193, 7820 }, { -10137, -11430, 3797, -6554, -404, -1460, 7399 }, { -10175, -13241, 9146, -6303, -251, 2034, 7488 }, { -10805, -13972, 9992, -6303, -251, 2034, 7488 }, { -10826, -13996, 10020, -6303, -251, 2034, 7488 } },
+	Feeler6C = { { 10039, 9616, -15967, 0, 0, 0, 10000 }, { 10240, 5492, -15814, 319, -1, -452, 9985 }, { 8962, -3268, -14782, -1563, -561, -3399, 9257 }, { -1000, -8032, -7197, -3369, -1006, -5310, 7710 }, { -9350, -11182, 196, -5112, -1170, -4531, 7209 }, { -11316, -12993, 5641, -6362, -1011, -1241, 7547 }, { -11946, -13723, 6487, -6362, -1011, -1241, 7547 }, { -11967, -13748, 6515, -6362, -1011, -1241, 7547 } },
+	Feeler6D = { { 9526, 13294, -16338, 0, 0, 1, 10000 }, { 10062, 9235, -15950, 187, -19, -448, 9988 }, { 10696, -789, -15988, 1394, 311, -37, 9897 }, { 1974, -7111, -9259, -3275, -1482, -5416, 7599 }, { -6960, -10981, -2553, -3223, -1550, -6001, 7155 }, { -10648, -12744, 2016, -5167, -1762, -4324, 7176 }, { -11278, -13475, 2862, -5167, -1762, -4324, 7176 }, { -11299, -13499, 2890, -5167, -1762, -4324, 7176 } },
+	Feeler6E = { { 8707, 16903, -16831, 0, 0, 0, 10000 }, { 9570, 12934, -16310, 82, -49, -496, 9987 }, { 9925, 2732, -15428, 640, -28, -1568, 9855 }, { 4930, -6123, -11316, -3110, -1862, -5522, 7508 }, { -3941, -10448, -4312, -3318, -1953, -5672, 7281 }, { -8333, -12496, -852, -3288, -2029, -6235, 6797 }, { -8963, -13226, -7, -3288, -2029, -6235, 6797 }, { -8984, -13251, 22, -3288, -2029, -6235, 6797 } },
+	Feeler6F = { { 7553, 20413, -17365, 0, 0, 0, 10000 }, { 8772, 16565, -16797, 60, -37, -374, 9993 }, { 9926, 6556, -15497, 420, -81, -1535, 9872 }, { 7843, -4969, -13346, -1438, -1331, -4528, 8698 }, { -958, -9542, -6369, -3274, -2282, -5758, 7136 }, { -5330, -12054, -2579, -3294, -2296, -5792, 7095 }, { -5960, -12785, -1734, -3294, -2296, -5792, 7095 }, { -5981, -12809, -1706, -3294, -2296, -5792, 7095 } },
+	Feeler6G = { { 6159, 23831, -17928, -3, -1, 2, 10000 }, { 7637, 20099, -17329, 142, 21, -221, 9997 }, { 9642, 10361, -15776, 315, -114, -1306, 9909 }, { 9712, -2566, -14646, 1530, 489, -1055, 9814 }, { 2009, -8597, -8430, -3091, -2535, -5724, 7160 }, { -2346, -11149, -4635, -3184, -2585, -5764, 7068 }, { -2976, -11879, -3790, -3184, -2585, -5764, 7068 }, { -2997, -11903, -3762, -3184, -2585, -5764, 7068 } },
+	Feeler6H = { { 4634, 27175, -18589, -2, -1, 1, 10000 }, { 6255, 23540, -17888, 477, 144, -370, 9981 }, { 9040, 14108, -16248, 678, -13, -1208, 9904 }, { 8940, 1004, -14112, 1174, -159, -2524, 9603 }, { 4952, -7555, -10481, -2333, -3017, -5487, 7440 }, { 623, -10207, -6697, -2737, -3264, -5570, 7129 }, { -8, -10938, -5852, -2737, -3264, -5570, 7129 }, { -29, -10962, -5824, -2737, -3264, -5570, 7129 } },
+	Feeler6I = { { 2910, 30327, -19591, 10, 0, -13, 10000 }, { 4743, 26905, -18534, 265, 156, 42, 9995 }, { 8120, 17769, -16804, 865, 179, -724, 9935 }, { 9050, 4991, -14311, 1206, -162, -2083, 9705 }, { 7783, -6162, -12451, 1738, 73, -2205, 9598 }, { 3565, -9176, -8747, -2208, -3208, -5318, 7520 }, { 2934, -9906, -7901, -2208, -3208, -5318, 7520 }, { 2914, -9931, -7873, -2208, -3208, -5318, 7520 } },
+	Feeler6J = { { 1276, 33441, -20777, -5, 0, 6, 10000 }, { 3028, 30079, -19515, -1414, 15, 2005, 9694 }, { 6893, 21326, -17387, -550, 51, 1533, 9866 }, { 8881, 8954, -14717, -460, -19, 245, 9986 }, { 7711, -3018, -12404, 122, -21, -490, 9987 }, { 6417, -7847, -10732, 39, -41, -734, 9973 }, { 5787, -8578, -9887, 39, -41, -734, 9973 }, { 5766, -8602, -9859, 39, -41, -734, 9973 } },
+	Pad6 = { { 1000, 37100, -21000, 0, 0, 0, 10000 }, { 1356, 33150, -20717, 0, 0, 0, 10000 }, { 5493, 24771, -18005, 0, 0, 0, 10000 }, { 8096, 11702, -14594, -117, 2, -159, 9998 }, { 6159, 3248, -9826, -824, 94, -1125, 9902 }, { 5900, 3600, -9400, -950, 125, -1299, 9869 } },
+	Pad6RimA = { { 1000, 37100, -23800, 0, 0, 0, 10000 }, { 1356, 33150, -23517, 0, 0, 0, 10000 }, { 5493, 24771, -20805, 0, 0, 0, 10000 }, { 8094, 11637, -17393, -117, 2, -159, 9998 }, { 6055, 2797, -12588, -824, 94, -1125, 9902 }, { 5762, 3084, -12149, -950, 125, -1299, 9869 } },
+	Pad6RimB = { { -1800, 37100, -21000, 0, 0, 0, 10000 }, { -1444, 33150, -20717, 0, 0, 0, 10000 }, { 2693, 24771, -18005, 0, 0, 0, 10000 }, { 5297, 11791, -14594, -117, 2, -159, 9998 }, { 3430, 3876, -9826, -824, 94, -1125, 9902 }, { 3195, 4325, -9400, -950, 125, -1299, 9869 } },
+	Pad6RimC = { { 1000, 37100, -18200, 0, 0, 0, 10000 }, { 1356, 33150, -17917, 0, 0, 0, 10000 }, { 5493, 24771, -15205, 0, 0, 0, 10000 }, { 8098, 11767, -11795, -117, 2, -159, 9998 }, { 6262, 3698, -7065, -824, 94, -1125, 9902 }, { 6038, 4116, -6651, -950, 125, -1299, 9869 } },
+	Pad6RimD = { { 3800, 37100, -21000, 0, 0, 0, 10000 }, { 4156, 33150, -20717, 0, 0, 0, 10000 }, { 8293, 24771, -18005, 0, 0, 0, 10000 }, { 10894, 11613, -14594, -117, 2, -159, 9998 }, { 8887, 2619, -9826, -824, 94, -1125, 9902 }, { 8605, 2875, -9400, -950, 125, -1299, 9869 } },
+	ShellLeft = { { -9000, -14000, 0, 0, 0, 0, 10000 }, { -9000, -14000, 0, 0, 0, 0, 10000 }, { -8181, -14000, 0, 0, 0, 0, 10000 }, { -5589, -14000, 0, 0, 0, 0, 10000 }, { -2522, -14000, 0, 0, 0, 0, 10000 }, { -337, -14000, 0, 0, 0, 0, 10000 }, { 0, -14000, 0, 0, 0, 0, 10000 } },
+	PlateLeft1A = { { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -8181, -14000, -21963, 0, 0, 0, 10000 }, { -5589, -14000, -21963, 0, 0, 0, 10000 }, { -2522, -14000, -21963, 0, 0, 0, 10000 }, { -337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, -188, 9998 }, { 0, -14000, -21963, 0, 0, -997, 9950 }, { 0, -14000, -21963, 0, 0, -1628, 9867 }, { 0, -14000, -21963, 0, 0, -1743, 9847 } },
+	PlateLeft1B = { { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -8181, -14000, -21963, 0, 0, 0, 10000 }, { -5589, -14000, -21963, 0, 0, 0, 10000 }, { -2522, -14000, -21963, 0, 0, 0, 10000 }, { -337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, -431, 9991 }, { 0, -14000, -21963, 0, 0, -2274, 9738 }, { 0, -14000, -21963, 0, 0, -3669, 9303 }, { 0, -14000, -21963, 0, 0, -3917, 9201 } },
+	PlateLeft1C = { { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -8181, -14000, -21963, 0, 0, 0, 10000 }, { -5589, -14000, -21963, 0, 0, 0, 10000 }, { -2522, -14000, -21963, 0, 0, 0, 10000 }, { -337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, -685, 9977 }, { 0, -14000, -21963, 0, 0, -3562, 9344 }, { 0, -14000, -21963, 0, 0, -5617, 8273 }, { 0, -14000, -21963, 0, 0, -5965, 8026 } },
+	PlateLeft2A = { { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -8181, -14000, -12496, 0, 0, 0, 10000 }, { -5589, -14000, -12496, 0, 0, 0, 10000 }, { -2522, -14000, -12496, 0, 0, 0, 10000 }, { -337, -14000, -12496, 0, 0, 0, 10000 }, { 0, -14000, -12496, 0, 0, -407, 9992 }, { 0, -14000, -12496, 0, 0, -1315, 9913 }, { 0, -14000, -12496, 0, 0, -1820, 9833 }, { 0, -14000, -12496, 0, 0, -1837, 9830 } },
+	PlateLeft2B = { { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -8181, -14000, -12496, 0, 0, 0, 10000 }, { -5589, -14000, -12496, 0, 0, 0, 10000 }, { -2522, -14000, -12496, 0, 0, 0, 10000 }, { -337, -14000, -12496, 0, 0, 0, 10000 }, { 0, -14000, -12496, 0, 0, -915, 9958 }, { 0, -14000, -12496, 0, 0, -2924, 9563 }, { 0, -14000, -12496, 0, 0, -4003, 9164 }, { 0, -14000, -12496, 0, 0, -4040, 9148 } },
+	PlateLeft2C = { { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -8181, -14000, -12496, 0, 0, 0, 10000 }, { -5589, -14000, -12496, 0, 0, 0, 10000 }, { -2522, -14000, -12496, 0, 0, 0, 10000 }, { -337, -14000, -12496, 0, 0, -1, 10000 }, { 0, -14000, -12496, 0, 0, -1375, 9905 }, { 0, -14000, -12496, 0, 0, -4321, 9018 }, { 0, -14000, -12496, 0, 0, -5812, 8138 }, { 0, -14000, -12496, 0, 0, -5860, 8103 } },
+	PlateLeft3A = { { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -8181, -14000, -3029, 0, 0, 0, 10000 }, { -5589, -14000, -3029, 0, 0, 0, 10000 }, { -2522, -14000, -3029, 0, 0, 0, 10000 }, { -337, -14000, -3029, 0, 0, -61, 10000 }, { 0, -14000, -3029, 0, 0, -675, 9977 }, { 0, -14000, -3029, 0, 0, -1583, 9874 }, { 0, -14000, -3029, 0, 0, -1882, 9821 } },
+	PlateLeft3B = { { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -8181, -14000, -3029, 0, 0, 0, 10000 }, { -5589, -14000, -3029, 0, 0, 0, 10000 }, { -2522, -14000, -3029, 0, 0, 0, 10000 }, { -337, -14000, -3029, 0, 0, -129, 9999 }, { 0, -14000, -3029, 0, 0, -1417, 9899 }, { 0, -14000, -3029, 0, 0, -3285, 9445 }, { 0, -14000, -3029, 0, 0, -3880, 9216 } },
+	PlateLeft3C = { { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -8181, -14000, -3029, 0, 0, 0, 10000 }, { -5589, -14000, -3029, 0, 0, 0, 10000 }, { -2522, -14000, -3029, 0, 0, 0, 10000 }, { -337, -14000, -3029, 0, 0, -203, 9998 }, { 0, -14000, -3029, 0, 0, -2216, 9751 }, { 0, -14000, -3029, 0, 0, -5020, 8649 }, { 0, -14000, -3029, 0, 0, -5860, 8103 } },
+	PlateLeft4A = { { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -8181, -14000, 6437, 0, 0, 0, 10000 }, { -5589, -14000, 6437, 0, 0, 0, 10000 }, { -2522, -14000, 6437, 0, 0, 0, 10000 }, { -337, -14000, 6437, 0, 0, -56, 10000 }, { 0, -14000, 6437, 0, 0, -619, 9981 }, { 0, -14000, 6437, 0, 0, -1454, 9894 }, { 0, -14000, 6437, 0, 0, -1728, 9850 } },
+	PlateLeft4B = { { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -8181, -14000, 6437, 0, 0, 0, 10000 }, { -5589, -14000, 6437, 0, 0, 0, 10000 }, { -2522, -14000, 6437, 0, 0, 0, 10000 }, { -337, -14000, 6437, 0, 0, -132, 9999 }, { 0, -14000, 6437, 0, 0, -1452, 9894 }, { 0, -14000, 6437, 0, 0, -3363, 9418 }, { 0, -14000, 6437, 0, 0, -3971, 9178 } },
+	PlateLeft4C = { { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -8181, -14000, 6437, 0, 0, 0, 10000 }, { -5589, -14000, 6437, 0, 0, 0, 10000 }, { -2522, -14000, 6437, 0, 0, 0, 10000 }, { -337, -14000, 6437, 0, 0, -207, 9998 }, { 0, -14000, 6437, 0, 0, -2262, 9741 }, { 0, -14000, 6437, 0, 0, -5115, 8593 }, { 0, -14000, 6437, 0, 0, -5966, 8026 } },
+	PlateLeft5A = { { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -8181, -14000, 15904, 0, 0, 0, 10000 }, { -5589, -14000, 15904, 0, 0, 0, 10000 }, { -2522, -14000, 15904, 0, 0, 0, 10000 }, { -337, -14000, 15904, 0, 0, 0, 10000 }, { 0, -14000, 15904, 0, 0, -418, 9991 }, { 0, -14000, 15904, 0, 0, -1351, 9908 }, { 0, -14000, 15904, 0, 0, -1871, 9823 }, { 0, -14000, 15904, 0, 0, -1888, 9820 } },
+	PlateLeft5B = { { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -8181, -14000, 15904, 0, 0, 0, 10000 }, { -5589, -14000, 15904, 0, 0, 0, 10000 }, { -2522, -14000, 15904, 0, 0, 0, 10000 }, { -337, -14000, 15904, 0, 0, 0, 10000 }, { 0, -14000, 15904, 0, 0, -908, 9959 }, { 0, -14000, 15904, 0, 0, -2902, 9570 }, { 0, -14000, 15904, 0, 0, -3974, 9177 }, { 0, -14000, 15904, 0, 0, -4010, 9161 } },
+	PlateLeft5C = { { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -8181, -14000, 15904, 0, 0, 0, 10000 }, { -5589, -14000, 15904, 0, 0, 0, 10000 }, { -2522, -14000, 15904, 0, 0, 0, 10000 }, { -337, -14000, 15904, 0, 0, -1, 10000 }, { 0, -14000, 15904, 0, 0, -1365, 9906 }, { 0, -14000, 15904, 0, 0, -4293, 9032 }, { 0, -14000, 15904, 0, 0, -5776, 8163 }, { 0, -14000, 15904, 0, 0, -5825, 8128 } },
+	PlateLeft6A = { { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -8181, -14000, 23667, 0, 0, 0, 10000 }, { -5589, -14000, 23667, 0, 0, 0, 10000 }, { -2522, -14000, 23667, 0, 0, 0, 10000 }, { -337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, -197, 9998 }, { 0, -14000, 23667, 0, 0, -1046, 9945 }, { 0, -14000, 23667, 0, 0, -1708, 9853 }, { 0, -14000, 23667, 0, 0, -1828, 9831 } },
+	PlateLeft6B = { { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -8181, -14000, 23667, 0, 0, 0, 10000 }, { -5589, -14000, 23667, 0, 0, 0, 10000 }, { -2522, -14000, 23667, 0, 0, 0, 10000 }, { -337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, -426, 9991 }, { 0, -14000, 23667, 0, 0, -2243, 9745 }, { 0, -14000, 23667, 0, 0, -3621, 9321 }, { 0, -14000, 23667, 0, 0, -3867, 9222 } },
+	PlateLeft6C = { { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -8181, -14000, 23667, 0, 0, 0, 10000 }, { -5589, -14000, 23667, 0, 0, 0, 10000 }, { -2522, -14000, 23667, 0, 0, 0, 10000 }, { -337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, -677, 9977 }, { 0, -14000, 23667, 0, 0, -3523, 9359 }, { 0, -14000, 23667, 0, 0, -5561, 8311 }, { 0, -14000, 23667, 0, 0, -5906, 8069 } },
+	ShellRight = { { 9000, -14000, 0, 0, 0, 0, 10000 }, { 9000, -14000, 0, 0, 0, 0, 10000 }, { 8181, -14000, 0, 0, 0, 0, 10000 }, { 5589, -14000, 0, 0, 0, 0, 10000 }, { 2522, -14000, 0, 0, 0, 0, 10000 }, { 337, -14000, 0, 0, 0, 0, 10000 }, { 0, -14000, 0, 0, 0, 0, 10000 } },
+	PlateRight1A = { { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 8181, -14000, -21963, 0, 0, 0, 10000 }, { 5589, -14000, -21963, 0, 0, 0, 10000 }, { 2522, -14000, -21963, 0, 0, 0, 10000 }, { 337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, 205, 9998 }, { 0, -14000, -21963, 0, 0, 1088, 9941 }, { 0, -14000, -21963, 0, 0, 1776, 9841 }, { 0, -14000, -21963, 0, 0, 1902, 9818 } },
+	PlateRight1B = { { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 8181, -14000, -21963, 0, 0, 0, 10000 }, { 5589, -14000, -21963, 0, 0, 0, 10000 }, { 2522, -14000, -21963, 0, 0, 0, 10000 }, { 337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, 429, 9991 }, { 0, -14000, -21963, 0, 0, 2262, 9741 }, { 0, -14000, -21963, 0, 0, 3651, 9310 }, { 0, -14000, -21963, 0, 0, 3898, 9209 } },
+	PlateRight1C = { { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 8181, -14000, -21963, 0, 0, 0, 10000 }, { 5589, -14000, -21963, 0, 0, 0, 10000 }, { 2522, -14000, -21963, 0, 0, 0, 10000 }, { 337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, 668, 9978 }, { 0, -14000, -21963, 0, 0, 3479, 9375 }, { 0, -14000, -21963, 0, 0, 5496, 8354 }, { 0, -14000, -21963, 0, 0, 5839, 8118 } },
+	PlateRight2A = { { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 8181, -14000, -12496, 0, 0, 0, 10000 }, { 5589, -14000, -12496, 0, 0, 0, 10000 }, { 2522, -14000, -12496, 0, 0, 0, 10000 }, { 337, -14000, -12496, 0, 0, 0, 10000 }, { 0, -14000, -12496, 0, 0, 383, 9993 }, { 0, -14000, -12496, 0, 0, 1239, 9923 }, { 0, -14000, -12496, 0, 0, 1715, 9852 }, { 0, -14000, -12496, 0, 0, 1731, 9849 } },
+	PlateRight2B = { { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 8181, -14000, -12496, 0, 0, 0, 10000 }, { 5589, -14000, -12496, 0, 0, 0, 10000 }, { 2522, -14000, -12496, 0, 0, 0, 10000 }, { 337, -14000, -12496, 0, 0, 0, 10000 }, { 0, -14000, -12496, 0, 0, 892, 9960 }, { 0, -14000, -12496, 0, 0, 2852, 9585 }, { 0, -14000, -12496, 0, 0, 3907, 9205 }, { 0, -14000, -12496, 0, 0, 3943, 9190 } },
+	PlateRight2C = { { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 8181, -14000, -12496, 0, 0, 0, 10000 }, { 5589, -14000, -12496, 0, 0, 0, 10000 }, { 2522, -14000, -12496, 0, 0, 0, 10000 }, { 337, -14000, -12496, 0, 0, 1, 10000 }, { 0, -14000, -12496, 0, 0, 1404, 9901 }, { 0, -14000, -12496, 0, 0, 4408, 8976 }, { 0, -14000, -12496, 0, 0, 5920, 8059 }, { 0, -14000, -12496, 0, 0, 5969, 8023 } },
+	PlateRight3A = { { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 8181, -14000, -3029, 0, 0, 0, 10000 }, { 5589, -14000, -3029, 0, 0, 0, 10000 }, { 2522, -14000, -3029, 0, 0, 0, 10000 }, { 337, -14000, -3029, 0, 0, 61, 10000 }, { 0, -14000, -3029, 0, 0, 668, 9978 }, { 0, -14000, -3029, 0, 0, 1568, 9876 }, { 0, -14000, -3029, 0, 0, 1864, 9825 } },
+	PlateRight3B = { { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 8181, -14000, -3029, 0, 0, 0, 10000 }, { 5589, -14000, -3029, 0, 0, 0, 10000 }, { 2522, -14000, -3029, 0, 0, 0, 10000 }, { 337, -14000, -3029, 0, 0, 134, 9999 }, { 0, -14000, -3029, 0, 0, 1474, 9891 }, { 0, -14000, -3029, 0, 0, 3413, 9400 }, { 0, -14000, -3029, 0, 0, 4029, 9153 } },
+	PlateRight3C = { { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 8181, -14000, -3029, 0, 0, 0, 10000 }, { 5589, -14000, -3029, 0, 0, 0, 10000 }, { 2522, -14000, -3029, 0, 0, 0, 10000 }, { 337, -14000, -3029, 0, 0, 202, 9998 }, { 0, -14000, -3029, 0, 0, 2208, 9753 }, { 0, -14000, -3029, 0, 0, 5003, 8659 }, { 0, -14000, -3029, 0, 0, 5841, 8117 } },
+	PlateRight4A = { { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 8181, -14000, 6437, 0, 0, 0, 10000 }, { 5589, -14000, 6437, 0, 0, 0, 10000 }, { 2522, -14000, 6437, 0, 0, 0, 10000 }, { 337, -14000, 6437, 0, 0, 61, 10000 }, { 0, -14000, 6437, 0, 0, 666, 9978 }, { 0, -14000, 6437, 0, 0, 1563, 9877 }, { 0, -14000, 6437, 0, 0, 1858, 9826 } },
+	PlateRight4B = { { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 8181, -14000, 6437, 0, 0, 0, 10000 }, { 5589, -14000, 6437, 0, 0, 0, 10000 }, { 2522, -14000, 6437, 0, 0, 0, 10000 }, { 337, -14000, 6437, 0, 0, 129, 9999 }, { 0, -14000, 6437, 0, 0, 1413, 9900 }, { 0, -14000, 6437, 0, 0, 3276, 9448 }, { 0, -14000, 6437, 0, 0, 3870, 9221 } },
+	PlateRight4C = { { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 8181, -14000, 6437, 0, 0, 0, 10000 }, { 5589, -14000, 6437, 0, 0, 0, 10000 }, { 2522, -14000, 6437, 0, 0, 0, 10000 }, { 337, -14000, 6437, 0, 0, 203, 9998 }, { 0, -14000, 6437, 0, 0, 2225, 9749 }, { 0, -14000, 6437, 0, 0, 5040, 8637 }, { 0, -14000, 6437, 0, 0, 5882, 8087 } },
+	PlateRight5A = { { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 8181, -14000, 15904, 0, 0, 0, 10000 }, { 5589, -14000, 15904, 0, 0, 0, 10000 }, { 2522, -14000, 15904, 0, 0, 0, 10000 }, { 337, -14000, 15904, 0, 0, 0, 10000 }, { 0, -14000, 15904, 0, 0, 384, 9993 }, { 0, -14000, 15904, 0, 0, 1240, 9923 }, { 0, -14000, 15904, 0, 0, 1717, 9851 }, { 0, -14000, 15904, 0, 0, 1733, 9849 } },
+	PlateRight5B = { { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 8181, -14000, 15904, 0, 0, 0, 10000 }, { 5589, -14000, 15904, 0, 0, 0, 10000 }, { 2522, -14000, 15904, 0, 0, 0, 10000 }, { 337, -14000, 15904, 0, 0, 0, 10000 }, { 0, -14000, 15904, 0, 0, 904, 9959 }, { 0, -14000, 15904, 0, 0, 2891, 9573 }, { 0, -14000, 15904, 0, 0, 3959, 9183 }, { 0, -14000, 15904, 0, 0, 3996, 9167 } },
+	PlateRight5C = { { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 8181, -14000, 15904, 0, 0, 0, 10000 }, { 5589, -14000, 15904, 0, 0, 0, 10000 }, { 2522, -14000, 15904, 0, 0, 0, 10000 }, { 337, -14000, 15904, 0, 0, 1, 10000 }, { 0, -14000, 15904, 0, 0, 1401, 9901 }, { 0, -14000, 15904, 0, 0, 4397, 8981 }, { 0, -14000, 15904, 0, 0, 5906, 8069 }, { 0, -14000, 15904, 0, 0, 5956, 8033 } },
+	PlateRight6A = { { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 8181, -14000, 23667, 0, 0, 0, 10000 }, { 5589, -14000, 23667, 0, 0, 0, 10000 }, { 2522, -14000, 23667, 0, 0, 0, 10000 }, { 337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, 206, 9998 }, { 0, -14000, 23667, 0, 0, 1090, 9940 }, { 0, -14000, 23667, 0, 0, 1779, 9840 }, { 0, -14000, 23667, 0, 0, 1905, 9817 } },
+	PlateRight6B = { { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 8181, -14000, 23667, 0, 0, 0, 10000 }, { 5589, -14000, 23667, 0, 0, 0, 10000 }, { 2522, -14000, 23667, 0, 0, 0, 10000 }, { 337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, 440, 9990 }, { 0, -14000, 23667, 0, 0, 2315, 9728 }, { 0, -14000, 23667, 0, 0, 3734, 9277 }, { 0, -14000, 23667, 0, 0, 3987, 9171 } },
+	PlateRight6C = { { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 8181, -14000, 23667, 0, 0, 0, 10000 }, { 5589, -14000, 23667, 0, 0, 0, 10000 }, { 2522, -14000, 23667, 0, 0, 0, 10000 }, { 337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, 666, 9978 }, { 0, -14000, 23667, 0, 0, 3463, 9381 }, { 0, -14000, 23667, 0, 0, 5474, 8369 }, { 0, -14000, 23667, 0, 0, 5816, 8135 } },
+	Ridge1 = { { -10, -11428, -29552, 0, 0, 0, 10000 }, { -10, -11428, -29552, 0, 0, 0, 10000 }, { -8, -11491, -28096, -145, 0, 6, 9999 }, { -4, -11628, -24967, -458, -2, 19, 9989 }, { -1, -11757, -22023, -752, -3, 32, 9972 }, { 0, -11774, -21308, -813, -3, 36, 9967 }, { 0, -11546, -23604, -499, -6, 35, 9987 }, { 0, -11227, -26808, -58, -9, 35, 10000 }, { 0, -10999, -29104, 256, -11, 34, 9997 }, { 0, -10973, -29360, 291, -11, 34, 9996 } },
+	Ridge2 = { { 147, -6754, -26842, 0, 0, 0, 10000 }, { 147, -6754, -26842, 0, 0, 0, 10000 }, { 122, -6835, -25687, -275, -13, 42, 9996 }, { 68, -7010, -23206, -874, -42, 132, 9961 }, { 17, -7175, -20872, -1434, -69, 217, 9894 }, { 0, -7169, -20298, -1585, -79, 243, 9870 }, { 0, -6628, -22058, -1321, -92, 238, 9909 }, { 0, -5873, -24513, -950, -109, 229, 9952 }, { 0, -5332, -26273, -683, -121, 223, 9973 }, { 0, -5271, -26469, -653, -122, 222, 9975 } },
+	Ridge3 = { { 564, -2473, -23292, 0, 0, 0, 10000 }, { 564, -2473, -23292, 0, 0, 0, 10000 }, { 467, -2552, -22381, -293, -46, 69, 9995 }, { 260, -2722, -20424, -933, -147, 220, 9953 }, { 64, -2882, -18582, -1529, -242, 361, 9873 }, { 0, -2828, -18140, -1733, -271, 406, 9837 }, { 0, -1879, -19614, -1838, -263, 413, 9817 }, { 0, -555, -21671, -1984, -251, 422, 9789 }, { 0, 394, -23145, -2088, -242, 428, 9767 }, { 0, 500, -23310, -2100, -242, 429, 9765 } },
+	Ridge4 = { { 1074, -739, -18052, 0, 0, 0, 10000 }, { 1074, -739, -18052, 0, 0, 0, 10000 }, { 890, -489, -17506, -371, -11, 11, 9993 }, { 495, 48, -16332, -1189, -36, 33, 9929 }, { 123, 553, -15227, -1947, -58, 55, 9808 }, { 0, 883, -15014, -2210, -65, 62, 9752 }, { 0, 2349, -16363, -2404, -63, 65, 9706 }, { 0, 4394, -18246, -2673, -60, 69, 9636 }, { 0, 5859, -19595, -2864, -57, 71, 9581 }, { 0, 6023, -19746, -2885, -57, 72, 9574 } },
+	Ridge5 = { { 811, 1293, -13012, 0, 0, 0, 10000 }, { 811, 1293, -13012, 0, 0, 0, 10000 }, { 672, 1694, -12703, -153, 55, -37, 9999 }, { 374, 2556, -12040, -483, 172, -116, 9986 }, { 93, 3366, -11416, -792, 283, -190, 9963 }, { 0, 3834, -11328, -890, 319, -214, 9953 }, { 0, 5629, -12375, -859, 321, -212, 9956 }, { 0, 8133, -13838, -815, 322, -209, 9959 }, { 0, 9928, -14885, -783, 323, -207, 9962 }, { 0, 10128, -15003, -780, 323, -207, 9962 } },
+	Ridge6 = { { 304, 3791, -8029, 0, 0, 0, 10000 }, { 304, 3791, -8029, 0, 0, 0, 10000 }, { 252, 4140, -7843, 66, 84, -32, 9999 }, { 140, 4889, -7443, 207, 266, -102, 9994 }, { 35, 5594, -7067, 341, 436, -167, 9983 }, { 0, 6046, -7010, 396, 493, -187, 9978 }, { 0, 8001, -7608, 495, 497, -178, 9974 }, { 0, 10731, -8442, 633, 502, -164, 9966 }, { 0, 12687, -9040, 732, 506, -154, 9959 }, { 0, 12905, -9107, 743, 506, -153, 9958 } },
+	Ridge7 = { { -322, 4768, -2639, 0, 0, 0, 10000 }, { -322, 4768, -2639, 0, 0, 0, 10000 }, { -267, 5180, -2586, -165, 98, -15, 9998 }, { -148, 6065, -2474, -521, 311, -46, 9981 }, { -37, 6898, -2368, -855, 510, -75, 9950 }, { 0, 7386, -2354, -957, 575, -84, 9937 }, { 0, 9299, -2546, -895, 576, -77, 9943 }, { 0, 11970, -2813, -809, 576, -67, 9950 }, { 0, 13882, -3005, -747, 577, -60, 9955 }, { 0, 14096, -3026, -741, 577, -59, 9956 } },
+	Ridge8 = { { -848, 4791, 2725, 0, 0, 0, 10000 }, { -848, 4791, 2725, 0, 0, 0, 10000 }, { -703, 5199, 2658, 170, 65, 9, 9998 }, { -391, 6076, 2513, 536, 204, 30, 9984 }, { -97, 6900, 2377, 879, 335, 49, 9956 }, { 0, 7372, 2357, 994, 378, 56, 9943 }, { 0, 9152, 2577, 1019, 377, 58, 9941 }, { 0, 11638, 2884, 1053, 377, 60, 9937 }, { 0, 13418, 3104, 1078, 377, 62, 9934 }, { 0, 13618, 3129, 1081, 377, 63, 9934 } },
+	Ridge9 = { { -1089, 4043, 8208, 0, 0, 0, 10000 }, { -1089, 4043, 8208, 0, 0, 0, 10000 }, { -902, 4349, 7991, 11, 5, 2, 10000 }, { -501, 5005, 7526, 36, 17, 6, 10000 }, { -124, 5623, 7088, 59, 28, 11, 10000 }, { 0, 6044, 7016, 57, 31, 12, 10000 }, { 0, 7987, 7663, -32, 32, 11, 10000 }, { 0, 10698, 8566, -156, 32, 11, 9999 }, { 0, 12640, 9214, -245, 32, 10, 9997 }, { 0, 12858, 9286, -255, 32, 10, 9997 } },
+	Ridge10 = { { -956, 2184, 13478, 0, 0, 0, 10000 }, { -956, 2184, 13478, 0, 0, 0, 10000 }, { -793, 2433, 13090, 299, -43, -29, 9995 }, { -440, 2966, 12255, 951, -135, -91, 9953 }, { -109, 3468, 11470, 1559, -222, -149, 9874 }, { 0, 3840, 11330, 1739, -250, -167, 9843 }, { 0, 5688, 12401, 1588, -254, -159, 9869 }, { 0, 8267, 13895, 1377, -260, -147, 9900 }, { 0, 10114, 14965, 1226, -264, -139, 9920 }, { 0, 10321, 15085, 1208, -264, -138, 9922 } },
+	Ridge11 = { { -516, 665, 18670, 0, 0, 0, 10000 }, { -516, 665, 18670, 0, 0, 0, 10000 }, { -428, 674, 18018, 272, -62, -58, 9996 }, { -238, 694, 16616, 865, -195, -184, 9959 }, { -59, 713, 15298, 1419, -320, -301, 9889 }, { 0, 882, 15014, 1620, -359, -341, 9855 }, { 0, 2338, 16364, 1821, -346, -356, 9820 }, { 0, 4370, 18249, 2100, -327, -378, 9764 }, { 0, 5826, 19599, 2299, -312, -393, 9719 }, { 0, 5989, 19750, 2321, -311, -395, 9714 } },
+	Ridge12 = { { 7, -2440, 23261, 0, 0, 0, 10000 }, { 7, -2440, 23261, 0, 0, 0, 10000 }, { 6, -2525, 22356, 155, -25, -36, 9999 }, { 3, -2707, 20410, 488, -77, -115, 9987 }, { 1, -2878, 18579, 801, -126, -188, 9965 }, { 0, -2829, 18140, 916, -142, -213, 9955 }, { 0, -1886, 19614, 1025, -137, -216, 9944 }, { 0, -570, 21671, 1177, -131, -221, 9927 }, { 0, 373, 23146, 1285, -126, -224, 9914 }, { 0, 479, 23310, 1298, -126, -224, 9912 } },
+	Ridge13 = { { 83, -6966, 26541, 0, 0, 0, 10000 }, { 83, -6966, 26541, 0, 0, 0, 10000 }, { 69, -7011, 25438, 282, 1, 4, 9996 }, { 38, -7108, 23068, 896, 4, 13, 9960 }, { 10, -7199, 20838, 1470, 7, 21, 9891 }, { 0, -7169, 20298, 1626, 8, 24, 9867 }, { 0, -6634, 22059, 1363, 9, 23, 9907 }, { 0, -5886, 24516, 994, 11, 22, 9950 }, { 0, -5351, 26277, 729, 12, 22, 9973 }, { 0, -5291, 26474, 700, 12, 22, 9975 } },
+	Ridge14 = { { -5, -11427, 29558, 0, 0, 0, 10000 }, { -5, -11427, 29558, 0, 0, 0, 10000 }, { -4, -11491, 28101, 156, 0, 4, 9999 }, { -2, -11628, 24969, 493, 1, 14, 9988 }, { 0, -11757, 22024, 808, 2, 22, 9967 }, { 0, -11774, 21308, 875, 2, 25, 9962 }, { 0, -11551, 23606, 539, 4, 24, 9985 }, { 0, -11239, 26814, 67, 6, 24, 10000 }, { 0, -11016, 29112, -270, 8, 23, 9996 }, { 0, -10991, 29370, -307, 8, 23, 9995 } },
+}
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.CreatureReach', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: where the striking parts of the big creatures are, frame by frame, while they strike somebody straight ahead.
 -- Dependencies: none. Made by tools/creatures/reach.py from the motion modules; do not edit.
--- Public: CreatureReach[kind][attack] = { hit = { from, to }, free, frames, near = { [studs to whom it strikes] = { [frame - hit[1] + 1] = lines } } };
+-- Public: CreatureReach.Kinds[kind][attack] = { hit = { from, to }, free, frames, near = { [studs to whom it strikes; for the Cradle radians a feeler turns to its left] = { [frame - hit[1] + 1] = lines } } };
 -- a line is a row of x, y, z: studs from the spot on the ground under its middle, forward -Z.
-return {
+-- CreatureReach.Births: the seconds after which each of the Cradle's young lies on the ground, and where.
+local Kinds: { [string]: { [string]: { hit: { number }, free: number, frames: number, near: { [number]: { { { number } } } } } } } = {
 	Keeper = {
-		Embrace = { hit = { 82, 96 }, free = 116, frames = 158, near = {
+		Embrace = { hit = { 84, 102 }, free = 126, frames = 162, near = {
+			[5] = {
+				{ { -1.6, 3.9, -1.7, -2.3, 3.5, -2.8, -3, 3.2, -4, -3.8, 3, -5, -4.6, 3, -5.5, -5.1, 3, -5.6 }, { 1.6, 3.8, -1.7, 2.3, 3.5, -2.9, 3, 3.1, -4.1, 3.8, 2.9, -5, 4.5, 2.9, -5.4, 5.1, 3, -5.6 }, { -5.1, 3, -5.6, -5.1, 3, -5.6 } },
+				{ { -1.6, 3.8, -1.8, -2.2, 3.4, -2.9, -2.8, 3, -4.2, -3.5, 2.7, -5.2, -4.2, 2.6, -5.8, -4.7, 2.6, -6.1 }, { 1.6, 3.7, -1.8, 2.2, 3.3, -3, 2.8, 2.9, -4.2, 3.5, 2.6, -5.2, 4.1, 2.5, -5.8, 4.7, 2.6, -6.1 }, { -4.7, 2.6, -6.1, -4.7, 2.6, -6.1 } },
+				{ { -1.6, 3.7, -1.9, -2.2, 3.3, -3, -2.7, 2.8, -4.3, -3.3, 2.5, -5.4, -3.8, 2.3, -6.1, -4.3, 2.3, -6.4 }, { 1.5, 3.6, -1.9, 2.1, 3.2, -3.1, 2.7, 2.7, -4.4, 3.2, 2.4, -5.4, 3.7, 2.3, -6.1, 4.2, 2.2, -6.4 }, { -4.3, 2.3, -6.4, -4.3, 2.3, -6.4 } },
+				{ { -1.6, 3.6, -2, -2.1, 3.2, -3.1, -2.6, 2.7, -4.4, -3.1, 2.3, -5.6, -3.5, 2.1, -6.3, -3.9, 2.1, -6.7 }, { 1.5, 3.5, -2, 2.1, 3.1, -3.2, 2.6, 2.6, -4.5, 3, 2.3, -5.6, 3.4, 2.1, -6.3, 3.8, 2, -6.7 }, { -3.9, 2.1, -6.7, -3.9, 2.1, -6.7 } },
+				{ { -1.6, 3.5, -2.1, -2.1, 3.1, -3.2, -2.5, 2.6, -4.5, -2.8, 2.2, -5.7, -3.2, 2, -6.5, -3.5, 1.9, -6.9 }, { 1.5, 3.5, -2.1, 2, 3, -3.3, 2.4, 2.5, -4.6, 2.8, 2.1, -5.7, 3.1, 1.9, -6.5, 3.5, 1.8, -7.0 }, { -3.5, 1.9, -6.9, -3.5, 1.9, -6.9 } },
+				{ { -1.6, 3.5, -2.1, -2, 3, -3.3, -2.4, 2.5, -4.6, -2.6, 2.1, -5.8, -2.9, 1.9, -6.6, -3.1, 1.8, -7.1 }, { 1.5, 3.4, -2.1, 2, 2.9, -3.3, 2.3, 2.4, -4.7, 2.6, 2.1, -5.8, 2.8, 1.9, -6.6, 3.1, 1.7, -7.1 }, { -3.1, 1.8, -7.1, -3.1, 1.8, -7.1 } },
+				{ { -1.6, 3.5, -2.2, -2, 3, -3.3, -2.3, 2.5, -4.7, -2.5, 2.1, -5.9, -2.6, 1.9, -6.7, -2.8, 1.8, -7.2 }, { 1.5, 3.4, -2.2, 2, 2.9, -3.4, 2.2, 2.4, -4.7, 2.4, 2, -5.9, 2.5, 1.8, -6.7, 2.7, 1.7, -7.3 }, { -2.8, 1.8, -7.2, -2.8, 1.8, -7.2 } },
+				{ { -1.6, 3.5, -2.2, -2, 3, -3.4, -2.2, 2.5, -4.7, -2.3, 2.1, -6, -2.2, 1.9, -6.8, -2.4, 1.8, -7.3 }, { 1.5, 3.4, -2.2, 2, 2.9, -3.4, 2.2, 2.4, -4.8, 2.3, 2, -5.9, 2.2, 1.8, -6.8, 2.3, 1.7, -7.3 }, { -2.4, 1.8, -7.3, -2.4, 1.8, -7.3 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.4, -2.2, 2.5, -4.8, -2.2, 2.1, -6, -1.9, 1.9, -6.8, -1.9, 1.8, -7.3 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.4, 2.1, 2.4, -4.8, 2.1, 2, -6, 1.9, 1.9, -6.8, 1.9, 1.7, -7.4 }, { -1.9, 1.8, -7.3, -1.9, 1.8, -7.3 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.4, -2.2, 2.5, -4.8, -2.1, 2.1, -6, -1.6, 2, -6.7, -1.4, 1.8, -7.3 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.8, 2.1, 2.1, -6, 1.6, 1.9, -6.7, 1.4, 1.7, -7.3 }, { -1.4, 1.8, -7.3, -1.4, 1.8, -7.3 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.4, -2.1, 2.5, -4.8, -2, 2.1, -6.1, -1.4, 2, -6.6, -1, 1.9, -7.1 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 2, 2.1, -6, 1.4, 2, -6.6, 1, 1.8, -7.1 }, { -0, 3.5, -2.3, -0, 1.9, -7.1 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.8, -2, 2.2, -6.1, -1.3, 2.1, -6.5, -0.8, 2, -6.8 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 2, 2.1, -6, 1.2, 2, -6.5, 0.7, 1.9, -6.8 }, { -0, 3.5, -2.3, -0, 2, -6.8 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.8, -1.9, 2.2, -6.1, -1.2, 2.1, -6.5, -0.6, 2.1, -6.6 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.9, 2.1, -6, 1.2, 2, -6.4, 0.6, 2, -6.6 }, { -0, 3.5, -2.3, -0, 2, -6.6 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.8, -1.9, 2.2, -6.1, -1.1, 2.1, -6.4, -0.6, 2.1, -6.5 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.9, 2.1, -6, 1.1, 2, -6.4, 0.5, 2, -6.5 }, { -0, 3.5, -2.3, -0, 2.1, -6.5 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.8, -1.9, 2.2, -6.1, -1.1, 2.1, -6.4, -0.5, 2.1, -6.4 }, { 1.5, 3.4, -2.3, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.9, 2.1, -6, 1.1, 2, -6.4, 0.4, 2, -6.4 }, { -0, 3.5, -2.3, -0, 2.1, -6.4 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.9, -1.9, 2.2, -6.1, -1, 2.1, -6.4, -0.5, 2.1, -6.4 }, { 1.5, 3.4, -2.4, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.8, 2.1, -6, 1, 2, -6.4, 0.4, 2.1, -6.3 }, { -0, 3.5, -2.3, -0, 2.1, -6.4 } },
+				{ { -1.6, 3.5, -2.3, -2, 3, -3.5, -2.1, 2.5, -4.9, -1.8, 2.2, -6.1, -1, 2.1, -6.4, -0.4, 2.1, -6.3 }, { 1.5, 3.4, -2.4, 2, 2.9, -3.5, 2.1, 2.4, -4.9, 1.8, 2.1, -6, 1, 2.1, -6.3, 0.4, 2.1, -6.3 }, { -0, 3.5, -2.4, -0, 2.1, -6.3 } },
+				{ { -1.6, 3.5, -2.4, -2, 3, -3.5, -2.1, 2.5, -4.9, -1.8, 2.2, -6.1, -1, 2.1, -6.3, -0.4, 2.2, -6.3 }, { 1.5, 3.4, -2.4, 2, 2.9, -3.6, 2.1, 2.4, -4.9, 1.8, 2.1, -6, 1, 2.1, -6.3, 0.3, 2.1, -6.3 }, { -0, 3.5, -2.4, -0, 2.1, -6.3 } },
+				{ { -1.6, 3.5, -2.4, -2, 3, -3.5, -2.1, 2.5, -4.9, -1.8, 2.2, -6.1, -0.9, 2.2, -6.3, -0.4, 2.2, -6.3 }, { 1.5, 3.4, -2.4, 2, 2.9, -3.6, 2.1, 2.4, -4.9, 1.8, 2.1, -6, 0.9, 2.1, -6.3, 0.3, 2.1, -6.2 }, { -0, 3.5, -2.4, -0, 2.1, -6.3 } },
+			},
 			[6] = {
-				{ { -1.9, 4.1, -4.9, -2.8, 3.9, -5.9, -3.8, 3.8, -6.9, -4.9, 3.8, -7.6, -5.7, 4, -7.8, -6.2, 4.2, -7.9 }, { 1.9, 4, -4.9, 2.8, 3.8, -5.9, 3.8, 3.7, -6.9, 4.8, 3.8, -7.6, 5.6, 3.9, -7.8, 6.2, 4.1, -7.9 } },
-				{ { -1.9, 4, -5, -2.7, 3.7, -6, -3.6, 3.5, -7.2, -4.5, 3.4, -8, -5.3, 3.5, -8.4, -5.8, 3.7, -8.5 }, { 1.8, 3.9, -5, 2.7, 3.7, -6.1, 3.6, 3.4, -7.2, 4.4, 3.4, -8, 5.2, 3.5, -8.4, 5.8, 3.6, -8.5 } },
-				{ { -1.9, 3.9, -5.1, -2.6, 3.6, -6.2, -3.4, 3.3, -7.4, -4.2, 3.1, -8.4, -4.8, 3.1, -8.9, -5.4, 3.2, -9.1 }, { 1.8, 3.8, -5.1, 2.6, 3.5, -6.2, 3.4, 3.2, -7.4, 4.1, 3, -8.4, 4.8, 3, -8.9, 5.4, 3.1, -9.1 } },
-				{ { -1.9, 3.8, -5.2, -2.6, 3.4, -6.3, -3.2, 3, -7.5, -3.9, 2.8, -8.6, -4.4, 2.7, -9.3, -4.9, 2.8, -9.6 }, { 1.8, 3.7, -5.2, 2.6, 3.4, -6.3, 3.2, 3, -7.6, 3.8, 2.7, -8.6, 4.4, 2.6, -9.3, 4.9, 2.7, -9.6 } },
-				{ { -1.8, 3.7, -5.3, -2.5, 3.3, -6.4, -3.1, 2.8, -7.6, -3.6, 2.5, -8.8, -4, 2.4, -9.6, -4.4, 2.4, -9.9 }, { 1.8, 3.6, -5.3, 2.5, 3.2, -6.4, 3.1, 2.7, -7.7, 3.5, 2.4, -8.7, 4, 2.3, -9.5, 4.4, 2.3, -9.9 } },
-				{ { -1.8, 3.6, -5.4, -2.5, 3.2, -6.5, -3, 2.7, -7.7, -3.4, 2.3, -8.9, -3.6, 2.1, -9.7, -3.9, 2, -10.2 }, { 1.8, 3.6, -5.4, 2.5, 3.1, -6.5, 3, 2.6, -7.8, 3.3, 2.2, -8.8, 3.6, 2, -9.7, 3.9, 1.9, -10.2 } },
-				{ { -1.8, 3.6, -5.4, -2.5, 3.1, -6.5, -2.9, 2.5, -7.8, -3.1, 2.1, -9, -3.3, 1.8, -9.8, -3.5, 1.7, -10.3 }, { 1.8, 3.5, -5.4, 2.4, 3, -6.5, 2.9, 2.4, -7.8, 3.1, 2, -8.9, 3.3, 1.8, -9.7, 3.5, 1.7, -10.3 } },
-				{ { -1.8, 3.5, -5.5, -2.4, 3, -6.5, -2.7, 2.4, -7.8, -2.9, 1.9, -9, -3, 1.6, -9.8, -3.1, 1.5, -10.4 }, { 1.8, 3.5, -5.5, 2.4, 2.9, -6.6, 2.7, 2.3, -7.8, 2.9, 1.8, -9, 3, 1.6, -9.8, 3.1, 1.4, -10.4 } },
-				{ { -1.8, 3.5, -5.5, -2.4, 2.9, -6.6, -2.6, 2.3, -7.8, -2.7, 1.8, -9, -2.7, 1.5, -9.8, -2.7, 1.4, -10.4 }, { 1.8, 3.5, -5.5, 2.4, 2.8, -6.6, 2.6, 2.2, -7.9, 2.7, 1.7, -9, 2.7, 1.4, -9.8, 2.7, 1.3, -10.4 } },
-				{ { -1.8, 3.5, -5.5, -2.4, 2.9, -6.5, -2.5, 2.2, -7.8, -2.5, 1.7, -9, -2.4, 1.4, -9.8, -2.4, 1.2, -10.3 }, { 1.8, 3.4, -5.5, 2.3, 2.8, -6.6, 2.5, 2.1, -7.8, 2.5, 1.6, -8.9, 2.4, 1.3, -9.7, 2.4, 1.2, -10.3 } },
-				{ { -1.8, 3.5, -5.5, -2.3, 2.9, -6.5, -2.5, 2.2, -7.7, -2.3, 1.6, -8.9, -2.2, 1.3, -9.7, -2.1, 1.2, -10.3 }, { 1.8, 3.4, -5.5, 2.3, 2.8, -6.5, 2.5, 2.1, -7.8, 2.3, 1.5, -8.9, 2.2, 1.2, -9.7, 2.1, 1.1, -10.3 } },
-				{ { -1.8, 3.5, -5.4, -2.3, 2.9, -6.5, -2.4, 2.1, -7.7, -2.2, 1.5, -8.8, -2, 1.2, -9.6, -1.9, 1.1, -10.1 }, { 1.8, 3.5, -5.4, 2.3, 2.8, -6.5, 2.4, 2, -7.7, 2.2, 1.5, -8.8, 2, 1.2, -9.6, 1.9, 1, -10.2 } },
-				{ { -1.8, 3.5, -5.4, -2.3, 2.9, -6.4, -2.4, 2.1, -7.6, -2.1, 1.5, -8.7, -1.8, 1.2, -9.5, -1.7, 1, -10.0 }, { 1.8, 3.5, -5.4, 2.3, 2.8, -6.4, 2.4, 2, -7.7, 2.1, 1.4, -8.7, 1.9, 1.1, -9.5, 1.7, 1, -10.0 } },
-				{ { -1.8, 3.6, -5.3, -2.3, 2.9, -6.3, -2.4, 2.1, -7.5, -2.1, 1.5, -8.6, -1.8, 1.2, -9.4, -1.6, 1, -9.9 }, { 1.8, 3.5, -5.3, 2.3, 2.8, -6.4, 2.4, 2, -7.6, 2.1, 1.4, -8.6, 1.8, 1.1, -9.3, 1.5, 1, -9.9 } },
-				{ { -1.8, 3.6, -5.2, -2.3, 2.9, -6.3, -2.4, 2.1, -7.4, -2.1, 1.4, -8.5, -1.7, 1.1, -9.3, -1.5, 1, -9.8 }, { 1.8, 3.5, -5.2, 2.3, 2.8, -6.3, 2.4, 2, -7.5, 2.1, 1.4, -8.5, 1.7, 1.1, -9.2, 1.5, 0.9, -9.8 } },
+				{ { -1.6, 3.9, -2.7, -2.3, 3.5, -3.8, -3, 3.2, -5, -3.8, 3, -6, -4.6, 3, -6.5, -5.1, 3, -6.6 }, { 1.6, 3.8, -2.7, 2.3, 3.5, -3.9, 3, 3.1, -5.1, 3.8, 2.9, -6, 4.5, 2.9, -6.4, 5.1, 3, -6.6 }, { -5.1, 3, -6.6, -5.1, 3, -6.6 } },
+				{ { -1.6, 3.8, -2.8, -2.2, 3.4, -3.9, -2.8, 3, -5.2, -3.5, 2.7, -6.2, -4.2, 2.6, -6.8, -4.7, 2.6, -7.1 }, { 1.6, 3.7, -2.8, 2.2, 3.3, -4, 2.8, 2.9, -5.2, 3.5, 2.6, -6.2, 4.1, 2.5, -6.8, 4.7, 2.6, -7.1 }, { -4.7, 2.6, -7.1, -4.7, 2.6, -7.1 } },
+				{ { -1.6, 3.7, -2.9, -2.2, 3.3, -4, -2.7, 2.8, -5.3, -3.3, 2.5, -6.4, -3.8, 2.3, -7.1, -4.3, 2.3, -7.4 }, { 1.5, 3.6, -2.9, 2.1, 3.2, -4.1, 2.7, 2.7, -5.4, 3.2, 2.4, -6.4, 3.7, 2.3, -7.1, 4.2, 2.2, -7.4 }, { -4.3, 2.3, -7.4, -4.3, 2.3, -7.4 } },
+				{ { -1.6, 3.6, -3, -2.1, 3.2, -4.1, -2.6, 2.7, -5.4, -3.1, 2.3, -6.6, -3.5, 2.1, -7.3, -3.9, 2.1, -7.7 }, { 1.5, 3.5, -3, 2.1, 3.1, -4.2, 2.6, 2.6, -5.5, 3, 2.3, -6.6, 3.4, 2.1, -7.3, 3.8, 2, -7.7 }, { -3.9, 2.1, -7.7, -3.9, 2.1, -7.7 } },
+				{ { -1.6, 3.5, -3.1, -2.1, 3.1, -4.2, -2.5, 2.6, -5.5, -2.8, 2.2, -6.7, -3.2, 2, -7.5, -3.5, 1.9, -7.9 }, { 1.5, 3.5, -3.1, 2, 3, -4.3, 2.4, 2.5, -5.6, 2.8, 2.1, -6.7, 3.1, 1.9, -7.4, 3.5, 1.8, -8.0 }, { -3.5, 1.9, -7.9, -3.5, 1.9, -7.9 } },
+				{ { -1.6, 3.5, -3.1, -2, 3, -4.3, -2.4, 2.5, -5.6, -2.6, 2.1, -6.8, -2.9, 1.9, -7.6, -3.1, 1.8, -8.1 }, { 1.5, 3.4, -3.1, 2, 2.9, -4.3, 2.3, 2.4, -5.7, 2.6, 2.1, -6.8, 2.8, 1.9, -7.6, 3.1, 1.7, -8.1 }, { -3.1, 1.8, -8.1, -3.1, 1.8, -8.1 } },
+				{ { -1.6, 3.5, -3.2, -2, 3, -4.3, -2.3, 2.5, -5.7, -2.5, 2.1, -6.9, -2.6, 1.9, -7.7, -2.8, 1.8, -8.2 }, { 1.5, 3.4, -3.2, 2, 2.9, -4.4, 2.2, 2.4, -5.7, 2.4, 2, -6.9, 2.5, 1.8, -7.7, 2.7, 1.7, -8.3 }, { -2.8, 1.8, -8.2, -2.8, 1.8, -8.2 } },
+				{ { -1.6, 3.5, -3.2, -2, 3, -4.4, -2.2, 2.5, -5.7, -2.3, 2.1, -7, -2.2, 1.9, -7.8, -2.4, 1.8, -8.3 }, { 1.5, 3.4, -3.2, 2, 2.9, -4.4, 2.2, 2.4, -5.8, 2.3, 2, -6.9, 2.2, 1.8, -7.8, 2.3, 1.7, -8.3 }, { -2.4, 1.8, -8.3, -2.4, 1.8, -8.3 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.4, -2.2, 2.5, -5.7, -2.2, 2.1, -7, -1.9, 1.9, -7.8, -1.9, 1.8, -8.3 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.4, 2.1, 2.4, -5.8, 2.1, 2, -7, 1.9, 1.9, -7.8, 1.9, 1.7, -8.4 }, { -1.9, 1.8, -8.3, -1.9, 1.8, -8.3 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.4, -2.2, 2.5, -5.8, -2.1, 2.1, -7, -1.6, 2, -7.7, -1.4, 1.8, -8.3 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.8, 2.1, 2.1, -7, 1.6, 1.9, -7.7, 1.4, 1.7, -8.3 }, { -1.4, 1.8, -8.3, -1.4, 1.8, -8.3 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.4, -2.1, 2.5, -5.8, -2, 2.1, -7.1, -1.4, 2, -7.6, -1, 1.9, -8.1 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 2, 2.1, -7, 1.4, 2, -7.6, 1, 1.8, -8.1 }, { -0, 3.5, -3.3, -0, 1.9, -8.1 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.8, -2, 2.2, -7.1, -1.3, 2.1, -7.5, -0.8, 2, -7.8 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 2, 2.1, -7, 1.2, 2, -7.5, 0.7, 1.9, -7.8 }, { -0, 3.5, -3.3, -0, 2, -7.8 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.8, -1.9, 2.2, -7.1, -1.2, 2.1, -7.5, -0.6, 2.1, -7.6 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.9, 2.1, -7, 1.2, 2, -7.4, 0.6, 2, -7.6 }, { -0, 3.5, -3.3, -0, 2, -7.6 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.8, -1.9, 2.2, -7.1, -1.1, 2.1, -7.4, -0.6, 2.1, -7.5 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.9, 2.1, -7, 1.1, 2, -7.4, 0.5, 2, -7.5 }, { -0, 3.5, -3.3, -0, 2.1, -7.5 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.8, -1.9, 2.2, -7.1, -1.1, 2.1, -7.4, -0.5, 2.1, -7.4 }, { 1.5, 3.4, -3.3, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.9, 2.1, -7, 1.1, 2, -7.4, 0.4, 2, -7.4 }, { -0, 3.5, -3.3, -0, 2.1, -7.4 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.9, -1.9, 2.2, -7.1, -1, 2.1, -7.4, -0.5, 2.1, -7.4 }, { 1.5, 3.4, -3.4, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.8, 2.1, -7, 1, 2, -7.4, 0.4, 2.1, -7.3 }, { -0, 3.5, -3.3, -0, 2.1, -7.4 } },
+				{ { -1.6, 3.5, -3.3, -2, 3, -4.5, -2.1, 2.5, -5.9, -1.8, 2.2, -7.1, -1, 2.1, -7.4, -0.4, 2.1, -7.3 }, { 1.5, 3.4, -3.4, 2, 2.9, -4.5, 2.1, 2.4, -5.9, 1.8, 2.1, -7, 1, 2.1, -7.3, 0.4, 2.1, -7.3 }, { -0, 3.5, -3.4, -0, 2.1, -7.3 } },
+				{ { -1.6, 3.5, -3.4, -2, 3, -4.5, -2.1, 2.5, -5.9, -1.8, 2.2, -7.1, -1, 2.1, -7.3, -0.4, 2.2, -7.3 }, { 1.5, 3.4, -3.4, 2, 2.9, -4.6, 2.1, 2.4, -5.9, 1.8, 2.1, -7, 1, 2.1, -7.3, 0.3, 2.1, -7.3 }, { -0, 3.5, -3.4, -0, 2.1, -7.3 } },
+				{ { -1.6, 3.5, -3.4, -2, 3, -4.5, -2.1, 2.5, -5.9, -1.8, 2.2, -7.1, -0.9, 2.2, -7.3, -0.4, 2.2, -7.3 }, { 1.5, 3.4, -3.4, 2, 2.9, -4.6, 2.1, 2.4, -5.9, 1.8, 2.1, -7, 0.9, 2.1, -7.3, 0.3, 2.1, -7.2 }, { -0, 3.5, -3.4, -0, 2.1, -7.3 } },
+			},
+			[7] = {
+				{ { -1.6, 3.9, -3.7, -2.3, 3.5, -4.8, -3, 3.2, -6, -3.8, 3, -7, -4.6, 3, -7.5, -5.1, 3, -7.6 }, { 1.6, 3.8, -3.7, 2.3, 3.5, -4.8, 3, 3.1, -6.1, 3.8, 2.9, -7, 4.5, 2.9, -7.4, 5.1, 3, -7.6 }, { -5.1, 3, -7.6, -5.1, 3, -7.6 } },
+				{ { -1.6, 3.8, -3.8, -2.2, 3.4, -4.9, -2.8, 3, -6.2, -3.5, 2.7, -7.2, -4.2, 2.6, -7.8, -4.7, 2.6, -8.1 }, { 1.6, 3.7, -3.8, 2.2, 3.3, -5, 2.8, 2.9, -6.2, 3.5, 2.6, -7.2, 4.1, 2.5, -7.8, 4.7, 2.6, -8.1 }, { -4.7, 2.6, -8.1, -4.7, 2.6, -8.1 } },
+				{ { -1.6, 3.7, -3.9, -2.2, 3.3, -5, -2.7, 2.8, -6.3, -3.3, 2.5, -7.4, -3.8, 2.3, -8.1, -4.3, 2.3, -8.4 }, { 1.5, 3.6, -3.9, 2.1, 3.2, -5.1, 2.7, 2.7, -6.4, 3.2, 2.4, -7.4, 3.7, 2.3, -8.1, 4.2, 2.2, -8.4 }, { -4.3, 2.3, -8.4, -4.3, 2.3, -8.4 } },
+				{ { -1.6, 3.6, -4, -2.1, 3.2, -5.1, -2.6, 2.7, -6.4, -3.1, 2.3, -7.6, -3.5, 2.1, -8.3, -3.9, 2.1, -8.7 }, { 1.5, 3.5, -4, 2.1, 3.1, -5.2, 2.6, 2.6, -6.5, 3, 2.3, -7.6, 3.4, 2.1, -8.3, 3.8, 2, -8.7 }, { -3.9, 2.1, -8.7, -3.9, 2.1, -8.7 } },
+				{ { -1.6, 3.5, -4.1, -2.1, 3.1, -5.2, -2.5, 2.6, -6.5, -2.8, 2.2, -7.7, -3.2, 2, -8.5, -3.5, 1.9, -8.9 }, { 1.5, 3.5, -4.1, 2, 3, -5.3, 2.4, 2.5, -6.6, 2.8, 2.1, -7.7, 3.1, 1.9, -8.4, 3.5, 1.8, -8.9 }, { -3.5, 1.9, -8.9, -3.5, 1.9, -8.9 } },
+				{ { -1.6, 3.5, -4.1, -2, 3, -5.3, -2.4, 2.5, -6.6, -2.6, 2.1, -7.8, -2.9, 1.9, -8.6, -3.1, 1.8, -9.1 }, { 1.5, 3.4, -4.1, 2, 2.9, -5.3, 2.3, 2.4, -6.7, 2.6, 2.1, -7.8, 2.8, 1.9, -8.6, 3.1, 1.7, -9.1 }, { -3.1, 1.8, -9.1, -3.1, 1.8, -9.1 } },
+				{ { -1.6, 3.5, -4.2, -2, 3, -5.3, -2.3, 2.5, -6.7, -2.5, 2.1, -7.9, -2.6, 1.9, -8.7, -2.8, 1.8, -9.2 }, { 1.5, 3.4, -4.2, 2, 2.9, -5.4, 2.2, 2.4, -6.7, 2.4, 2, -7.9, 2.5, 1.8, -8.7, 2.7, 1.7, -9.3 }, { -2.8, 1.8, -9.2, -2.8, 1.8, -9.2 } },
+				{ { -1.6, 3.5, -4.2, -2, 3, -5.4, -2.2, 2.5, -6.7, -2.3, 2.1, -8, -2.2, 1.9, -8.8, -2.4, 1.8, -9.3 }, { 1.5, 3.4, -4.2, 2, 2.9, -5.4, 2.2, 2.4, -6.8, 2.3, 2, -7.9, 2.2, 1.8, -8.8, 2.3, 1.7, -9.3 }, { -2.4, 1.8, -9.3, -2.4, 1.8, -9.3 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.4, -2.2, 2.5, -6.7, -2.2, 2.1, -8, -1.9, 1.9, -8.8, -1.9, 1.8, -9.3 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.4, 2.1, 2.4, -6.8, 2.1, 2, -8, 1.9, 1.9, -8.8, 1.9, 1.7, -9.4 }, { -1.9, 1.8, -9.3, -1.9, 1.8, -9.3 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.4, -2.2, 2.5, -6.8, -2.1, 2.1, -8, -1.6, 2, -8.7, -1.4, 1.8, -9.3 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.8, 2.1, 2.1, -8, 1.6, 1.9, -8.7, 1.4, 1.7, -9.3 }, { -1.4, 1.8, -9.3, -1.4, 1.8, -9.3 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.4, -2.1, 2.5, -6.8, -2, 2.1, -8.1, -1.4, 2, -8.6, -1, 1.9, -9.1 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 2, 2.1, -8, 1.4, 2, -8.6, 1, 1.8, -9.1 }, { -0, 3.5, -4.3, -0, 1.9, -9.1 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -2, 2.2, -8.1, -1.3, 2.1, -8.5, -0.8, 2, -8.8 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 2, 2.1, -8, 1.2, 2, -8.5, 0.7, 1.9, -8.8 }, { -0, 3.5, -4.3, -0, 2, -8.8 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -1.9, 2.2, -8.1, -1.2, 2.1, -8.5, -0.6, 2.1, -8.6 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.9, 2.1, -8, 1.2, 2, -8.4, 0.6, 2, -8.6 }, { -0, 3.5, -4.3, -0, 2, -8.6 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -1.9, 2.2, -8.1, -1.1, 2.1, -8.4, -0.6, 2.1, -8.5 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.9, 2.1, -8, 1.1, 2, -8.4, 0.5, 2, -8.5 }, { -0, 3.5, -4.3, -0, 2.1, -8.5 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -1.9, 2.2, -8.1, -1.1, 2.1, -8.4, -0.5, 2.1, -8.4 }, { 1.5, 3.4, -4.3, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.9, 2.1, -8, 1.1, 2, -8.4, 0.4, 2, -8.4 }, { -0, 3.5, -4.3, -0, 2.1, -8.4 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.8, -1.9, 2.2, -8.1, -1, 2.1, -8.4, -0.5, 2.1, -8.4 }, { 1.5, 3.4, -4.4, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.8, 2.1, -8, 1, 2, -8.4, 0.4, 2.1, -8.3 }, { -0, 3.5, -4.3, -0, 2.1, -8.4 } },
+				{ { -1.6, 3.5, -4.3, -2, 3, -5.5, -2.1, 2.5, -6.9, -1.8, 2.2, -8.1, -1, 2.1, -8.4, -0.4, 2.1, -8.3 }, { 1.5, 3.4, -4.4, 2, 2.9, -5.5, 2.1, 2.4, -6.9, 1.8, 2.1, -8, 1, 2.1, -8.3, 0.4, 2.1, -8.3 }, { -0, 3.5, -4.4, -0, 2.1, -8.3 } },
+				{ { -1.6, 3.5, -4.4, -2, 3, -5.5, -2.1, 2.5, -6.9, -1.8, 2.2, -8.1, -1, 2.1, -8.3, -0.4, 2.2, -8.3 }, { 1.5, 3.4, -4.4, 2, 2.9, -5.6, 2.1, 2.4, -6.9, 1.8, 2.1, -8, 1, 2.1, -8.3, 0.3, 2.1, -8.3 }, { -0, 3.5, -4.4, -0, 2.1, -8.3 } },
+				{ { -1.6, 3.5, -4.4, -2, 3, -5.5, -2.1, 2.5, -6.9, -1.8, 2.2, -8.1, -0.9, 2.2, -8.3, -0.4, 2.2, -8.3 }, { 1.5, 3.4, -4.4, 2, 2.9, -5.6, 2.1, 2.4, -6.9, 1.8, 2.1, -8, 0.9, 2.1, -8.3, 0.3, 2.1, -8.2 }, { -0, 3.5, -4.4, -0, 2.1, -8.3 } },
+			},
+			[8] = {
+				{ { -1.6, 3.9, -4.7, -2.3, 3.5, -5.8, -3, 3.2, -7, -3.8, 3, -8, -4.6, 3, -8.5, -5.1, 3, -8.6 }, { 1.6, 3.8, -4.7, 2.3, 3.5, -5.8, 3, 3.1, -7.1, 3.8, 2.9, -8, 4.5, 2.9, -8.4, 5.1, 3, -8.6 }, { -5.1, 3, -8.6, -5.1, 3, -8.6 } },
+				{ { -1.6, 3.8, -4.8, -2.2, 3.4, -5.9, -2.8, 3, -7.2, -3.5, 2.7, -8.2, -4.2, 2.6, -8.8, -4.7, 2.6, -9.1 }, { 1.6, 3.7, -4.8, 2.2, 3.3, -6, 2.8, 2.9, -7.2, 3.5, 2.6, -8.2, 4.1, 2.5, -8.8, 4.7, 2.6, -9.1 }, { -4.7, 2.6, -9.1, -4.7, 2.6, -9.1 } },
+				{ { -1.6, 3.7, -4.9, -2.2, 3.3, -6, -2.7, 2.8, -7.3, -3.3, 2.5, -8.4, -3.8, 2.3, -9.1, -4.3, 2.3, -9.4 }, { 1.5, 3.6, -4.9, 2.1, 3.2, -6.1, 2.7, 2.7, -7.4, 3.2, 2.4, -8.4, 3.7, 2.3, -9.1, 4.2, 2.2, -9.4 }, { -4.3, 2.3, -9.4, -4.3, 2.3, -9.4 } },
+				{ { -1.6, 3.6, -5, -2.1, 3.2, -6.1, -2.6, 2.7, -7.4, -3.1, 2.3, -8.6, -3.5, 2.1, -9.3, -3.9, 2.1, -9.7 }, { 1.5, 3.5, -5, 2.1, 3.1, -6.2, 2.6, 2.6, -7.5, 3, 2.3, -8.5, 3.4, 2.1, -9.3, 3.8, 2, -9.7 }, { -3.9, 2.1, -9.7, -3.9, 2.1, -9.7 } },
+				{ { -1.6, 3.5, -5.1, -2.1, 3.1, -6.2, -2.5, 2.6, -7.5, -2.8, 2.2, -8.7, -3.2, 2, -9.5, -3.5, 1.9, -9.9 }, { 1.5, 3.5, -5.1, 2, 3, -6.3, 2.4, 2.5, -7.6, 2.8, 2.1, -8.7, 3.1, 1.9, -9.4, 3.5, 1.8, -9.9 }, { -3.5, 1.9, -9.9, -3.5, 1.9, -9.9 } },
+				{ { -1.6, 3.5, -5.1, -2, 3, -6.3, -2.4, 2.5, -7.6, -2.6, 2.1, -8.8, -2.9, 1.9, -9.6, -3.1, 1.8, -10.1 }, { 1.5, 3.4, -5.1, 2, 2.9, -6.3, 2.3, 2.4, -7.7, 2.6, 2.1, -8.8, 2.8, 1.9, -9.6, 3.1, 1.7, -10.1 }, { -3.1, 1.8, -10.1, -3.1, 1.8, -10.1 } },
+				{ { -1.6, 3.5, -5.2, -2, 3, -6.3, -2.3, 2.5, -7.7, -2.5, 2.1, -8.9, -2.6, 1.9, -9.7, -2.8, 1.8, -10.2 }, { 1.5, 3.4, -5.2, 2, 2.9, -6.4, 2.2, 2.4, -7.7, 2.4, 2, -8.9, 2.5, 1.8, -9.7, 2.7, 1.7, -10.2 }, { -2.8, 1.8, -10.2, -2.8, 1.8, -10.2 } },
+				{ { -1.6, 3.5, -5.2, -2, 3, -6.4, -2.2, 2.5, -7.7, -2.3, 2.1, -9, -2.2, 1.9, -9.8, -2.4, 1.8, -10.3 }, { 1.5, 3.4, -5.2, 2, 2.9, -6.4, 2.2, 2.4, -7.8, 2.3, 2, -8.9, 2.2, 1.8, -9.8, 2.3, 1.7, -10.3 }, { -2.4, 1.8, -10.3, -2.4, 1.8, -10.3 } },
+				{ { -1.6, 3.5, -5.2, -2, 3, -6.4, -2.2, 2.5, -7.7, -2.2, 2.1, -9, -1.9, 1.9, -9.8, -1.9, 1.8, -10.3 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.4, 2.1, 2.4, -7.8, 2.1, 2, -9, 1.9, 1.9, -9.8, 1.9, 1.7, -10.4 }, { -1.9, 1.8, -10.3, -1.9, 1.8, -10.3 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.4, -2.2, 2.5, -7.8, -2.1, 2.1, -9, -1.6, 2, -9.7, -1.4, 1.8, -10.3 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.8, 2.1, 2.1, -9, 1.6, 1.9, -9.7, 1.4, 1.7, -10.3 }, { -1.4, 1.8, -10.3, -1.4, 1.8, -10.3 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.4, -2.1, 2.5, -7.8, -2, 2.1, -9, -1.4, 2, -9.6, -1, 1.9, -10.1 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.8, 2, 2.1, -9, 1.4, 2, -9.6, 1, 1.8, -10.1 }, { -0, 3.5, -5.3, -0, 1.9, -10.1 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -2, 2.2, -9.1, -1.3, 2.1, -9.5, -0.8, 2, -9.8 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 2, 2.1, -9, 1.2, 2, -9.5, 0.7, 1.9, -9.8 }, { -0, 3.5, -5.3, -0, 2, -9.8 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.9, 2.2, -9.1, -1.2, 2.1, -9.5, -0.6, 2.1, -9.6 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.9, 2.1, -9, 1.2, 2, -9.4, 0.6, 2, -9.6 }, { -0, 3.5, -5.3, -0, 2, -9.6 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.9, 2.2, -9.1, -1.1, 2.1, -9.4, -0.6, 2.1, -9.5 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.9, 2.1, -9, 1.1, 2, -9.4, 0.5, 2, -9.4 }, { -0, 3.5, -5.3, -0, 2.1, -9.5 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.9, 2.2, -9.1, -1.1, 2.1, -9.4, -0.5, 2.1, -9.4 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.9, 2.1, -9, 1.1, 2, -9.4, 0.4, 2, -9.4 }, { -0, 3.5, -5.3, -0, 2.1, -9.4 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.9, 2.2, -9.1, -1, 2.1, -9.4, -0.5, 2.1, -9.4 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.8, 2.1, -9, 1, 2, -9.3, 0.4, 2.1, -9.3 }, { -0, 3.5, -5.3, -0, 2.1, -9.4 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.8, -1.8, 2.2, -9.1, -1, 2.1, -9.4, -0.4, 2.1, -9.3 }, { 1.5, 3.4, -5.3, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.8, 2.1, -9, 1, 2.1, -9.3, 0.4, 2.1, -9.3 }, { -0, 3.5, -5.3, -0, 2.1, -9.3 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.9, -1.8, 2.2, -9.1, -1, 2.1, -9.3, -0.4, 2.2, -9.3 }, { 1.5, 3.4, -5.4, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.8, 2.1, -9, 1, 2.1, -9.3, 0.3, 2.1, -9.3 }, { -0, 3.5, -5.3, -0, 2.1, -9.3 } },
+				{ { -1.6, 3.5, -5.3, -2, 3, -6.5, -2.1, 2.5, -7.9, -1.8, 2.2, -9.1, -0.9, 2.2, -9.3, -0.4, 2.2, -9.3 }, { 1.5, 3.4, -5.4, 2, 2.9, -6.5, 2.1, 2.4, -7.9, 1.8, 2.1, -9, 0.9, 2.1, -9.3, 0.3, 2.1, -9.2 }, { -0, 3.5, -5.3, -0, 2.1, -9.2 } },
+			},
+			[9] = {
+				{ { -1.6, 3.9, -5.6, -2.3, 3.5, -6.7, -3, 3.2, -8, -3.8, 3, -8.9, -4.6, 3, -9.4, -5.1, 3, -9.6 }, { 1.6, 3.8, -5.6, 2.3, 3.5, -6.8, 3, 3.1, -8, 3.8, 2.9, -8.9, 4.5, 2.9, -9.4, 5.1, 3, -9.6 }, { -5.1, 3, -9.6, -5.1, 3, -9.6 } },
+				{ { -1.6, 3.8, -5.7, -2.2, 3.4, -6.9, -2.8, 3, -8.1, -3.5, 2.7, -9.2, -4.2, 2.6, -9.8, -4.7, 2.6, -10.0 }, { 1.6, 3.7, -5.8, 2.2, 3.3, -6.9, 2.8, 2.9, -8.2, 3.5, 2.6, -9.2, 4.1, 2.5, -9.7, 4.7, 2.6, -10.0 }, { -4.7, 2.6, -10, -4.7, 2.6, -10.0 } },
+				{ { -1.6, 3.7, -5.8, -2.2, 3.3, -7, -2.7, 2.8, -8.3, -3.3, 2.5, -9.4, -3.8, 2.3, -10.1, -4.3, 2.3, -10.4 }, { 1.5, 3.6, -5.9, 2.1, 3.2, -7, 2.7, 2.7, -8.3, 3.2, 2.4, -9.3, 3.7, 2.3, -10, 4.2, 2.2, -10.4 }, { -4.3, 2.3, -10.4, -4.3, 2.3, -10.4 } },
+				{ { -1.6, 3.6, -5.9, -2.1, 3.2, -7.1, -2.6, 2.7, -8.4, -3.1, 2.3, -9.5, -3.5, 2.1, -10.3, -3.9, 2.1, -10.7 }, { 1.5, 3.5, -5.9, 2.1, 3.1, -7.1, 2.6, 2.6, -8.4, 3, 2.3, -9.5, 3.4, 2.1, -10.2, 3.8, 2, -10.7 }, { -3.9, 2.1, -10.7, -3.9, 2.1, -10.7 } },
+				{ { -1.6, 3.5, -6, -2.1, 3.1, -7.2, -2.5, 2.6, -8.5, -2.8, 2.2, -9.6, -3.2, 2, -10.4, -3.5, 1.9, -10.9 }, { 1.5, 3.5, -6, 2, 3, -7.2, 2.4, 2.5, -8.5, 2.8, 2.1, -9.6, 3.1, 1.9, -10.4, 3.5, 1.8, -10.9 }, { -3.5, 1.9, -10.9, -3.5, 1.9, -10.9 } },
+				{ { -1.6, 3.5, -6.1, -2, 3, -7.2, -2.4, 2.5, -8.5, -2.6, 2.1, -9.7, -2.9, 1.9, -10.6, -3.1, 1.8, -11.0 }, { 1.5, 3.4, -6.1, 2, 2.9, -7.3, 2.3, 2.4, -8.6, 2.6, 2.1, -9.7, 2.8, 1.9, -10.5, 3.1, 1.7, -11.1 }, { -3.1, 1.8, -11, -3.1, 1.8, -11.0 } },
+				{ { -1.6, 3.5, -6.1, -2, 3, -7.3, -2.3, 2.5, -8.6, -2.5, 2.1, -9.8, -2.6, 1.9, -10.7, -2.8, 1.8, -11.2 }, { 1.5, 3.4, -6.1, 2, 2.9, -7.3, 2.2, 2.4, -8.6, 2.4, 2, -9.8, 2.5, 1.8, -10.6, 2.7, 1.7, -11.2 }, { -2.8, 1.8, -11.2, -2.8, 1.8, -11.2 } },
+				{ { -1.6, 3.5, -6.1, -2, 3, -7.3, -2.2, 2.5, -8.6, -2.3, 2.1, -9.9, -2.2, 1.9, -10.7, -2.4, 1.8, -11.3 }, { 1.5, 3.4, -6.1, 2, 2.9, -7.3, 2.2, 2.4, -8.7, 2.3, 2, -9.8, 2.2, 1.8, -10.7, 2.3, 1.7, -11.3 }, { -2.4, 1.8, -11.3, -2.4, 1.8, -11.3 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.3, -2.2, 2.5, -8.7, -2.2, 2.1, -9.9, -1.9, 1.9, -10.7, -1.9, 1.8, -11.3 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.7, 2.1, 2, -9.9, 1.9, 1.9, -10.7, 1.9, 1.7, -11.3 }, { -1.9, 1.8, -11.3, -1.9, 1.8, -11.3 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.3, -2.2, 2.5, -8.7, -2.1, 2.1, -9.9, -1.6, 2, -10.6, -1.4, 1.8, -11.2 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.7, 2.1, 2.1, -9.9, 1.6, 1.9, -10.6, 1.4, 1.7, -11.2 }, { -1.4, 1.8, -11.2, -1.4, 1.8, -11.2 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.3, -2.1, 2.5, -8.7, -2, 2.1, -9.9, -1.4, 2, -10.5, -1, 1.9, -11.0 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 2, 2.1, -9.9, 1.4, 2, -10.5, 1, 1.8, -11.0 }, { -0, 3.5, -6.2, -0, 1.9, -11.0 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -2, 2.2, -10, -1.3, 2.1, -10.4, -0.8, 2, -10.7 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 2, 2.1, -9.9, 1.2, 2, -10.4, 0.7, 1.9, -10.7 }, { -0, 3.5, -6.2, -0, 2, -10.7 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.9, 2.2, -10, -1.2, 2.1, -10.4, -0.6, 2.1, -10.5 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.9, 2.1, -9.9, 1.2, 2, -10.3, 0.6, 2, -10.5 }, { -0, 3.5, -6.2, -0, 2, -10.5 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.9, 2.2, -10, -1.1, 2.1, -10.3, -0.6, 2.1, -10.4 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.9, 2.1, -9.9, 1.1, 2, -10.3, 0.5, 2, -10.3 }, { -0, 3.5, -6.2, -0, 2.1, -10.4 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.9, 2.2, -10, -1.1, 2.1, -10.3, -0.5, 2.1, -10.3 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.9, 2.1, -9.9, 1.1, 2, -10.3, 0.4, 2, -10.3 }, { -0, 3.5, -6.2, -0, 2.1, -10.3 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.9, 2.2, -10, -1, 2.1, -10.3, -0.5, 2.1, -10.3 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.8, 2.1, -9.9, 1, 2, -10.2, 0.4, 2.1, -10.2 }, { -0, 3.5, -6.2, -0, 2.1, -10.2 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.8, 2.2, -10, -1, 2.1, -10.2, -0.4, 2.1, -10.2 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.8, 2.1, -9.9, 1, 2.1, -10.2, 0.4, 2.1, -10.2 }, { -0, 3.5, -6.2, -0, 2.1, -10.2 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.8, 2.2, -9.9, -1, 2.1, -10.2, -0.4, 2.2, -10.2 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.8, 2.1, -9.9, 1, 2.1, -10.2, 0.3, 2.1, -10.1 }, { -0, 3.5, -6.2, -0, 2.1, -10.2 } },
+				{ { -1.6, 3.5, -6.2, -2, 3, -7.4, -2.1, 2.5, -8.7, -1.8, 2.2, -9.9, -0.9, 2.2, -10.2, -0.4, 2.2, -10.1 }, { 1.5, 3.4, -6.2, 2, 2.9, -7.4, 2.1, 2.4, -8.8, 1.8, 2.1, -9.9, 0.9, 2.1, -10.1, 0.3, 2.1, -10.1 }, { -0, 3.5, -6.2, -0, 2.1, -10.1 } },
+			},
+			[10] = {
+				{ { -1.6, 3.9, -6.2, -2.3, 3.5, -7.3, -3, 3.2, -8.5, -3.8, 3, -9.5, -4.6, 3, -10, -5.1, 3, -10.1 }, { 1.6, 3.8, -6.2, 2.3, 3.5, -7.4, 3, 3.1, -8.6, 3.8, 2.9, -9.5, 4.5, 2.9, -10, 5.1, 3, -10.1 }, { -5.1, 3, -10.1, -5.1, 3, -10.1 } },
+				{ { -1.6, 3.8, -6.3, -2.2, 3.4, -7.5, -2.8, 3, -8.7, -3.5, 2.7, -9.8, -4.2, 2.6, -10.3, -4.7, 2.6, -10.6 }, { 1.6, 3.7, -6.3, 2.2, 3.3, -7.5, 2.8, 2.9, -8.8, 3.5, 2.6, -9.7, 4.1, 2.5, -10.3, 4.7, 2.6, -10.6 }, { -4.7, 2.6, -10.6, -4.7, 2.6, -10.6 } },
+				{ { -1.6, 3.7, -6.4, -2.2, 3.3, -7.6, -2.7, 2.8, -8.8, -3.3, 2.5, -9.9, -3.8, 2.3, -10.6, -4.3, 2.3, -10.9 }, { 1.5, 3.6, -6.4, 2.1, 3.2, -7.6, 2.7, 2.7, -8.9, 3.2, 2.4, -9.9, 3.7, 2.3, -10.6, 4.2, 2.2, -10.9 }, { -4.3, 2.3, -10.9, -4.3, 2.3, -10.9 } },
+				{ { -1.6, 3.6, -6.5, -2.1, 3.2, -7.6, -2.6, 2.7, -8.9, -3.1, 2.3, -10.1, -3.5, 2.1, -10.8, -3.9, 2.1, -11.2 }, { 1.5, 3.5, -6.5, 2.1, 3.1, -7.7, 2.6, 2.6, -9, 3, 2.3, -10.1, 3.4, 2.1, -10.8, 3.8, 2, -11.2 }, { -3.9, 2.1, -11.2, -3.9, 2.1, -11.2 } },
+				{ { -1.6, 3.5, -6.6, -2.1, 3.1, -7.7, -2.5, 2.6, -9, -2.8, 2.2, -10.2, -3.2, 2, -11, -3.5, 1.9, -11.4 }, { 1.5, 3.5, -6.6, 2, 3, -7.7, 2.4, 2.5, -9.1, 2.8, 2.1, -10.2, 3.1, 1.9, -10.9, 3.5, 1.8, -11.4 }, { -3.5, 1.9, -11.4, -3.5, 1.9, -11.4 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.4, 2.5, -9.1, -2.6, 2.1, -10.3, -2.9, 1.9, -11.1, -3.1, 1.8, -11.6 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.3, 2.4, -9.1, 2.6, 2.1, -10.2, 2.8, 1.9, -11, 3.1, 1.7, -11.6 }, { -3.1, 1.8, -11.6, -3.1, 1.8, -11.6 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.3, 2.5, -9.1, -2.5, 2.1, -10.3, -2.6, 1.9, -11.2, -2.8, 1.8, -11.7 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.2, 2.4, -9.2, 2.4, 2, -10.3, 2.5, 1.8, -11.1, 2.7, 1.7, -11.7 }, { -2.8, 1.8, -11.7, -2.8, 1.8, -11.7 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.2, 2.5, -9.1, -2.3, 2.1, -10.4, -2.2, 1.9, -11.2, -2.4, 1.8, -11.7 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.2, 2.4, -9.2, 2.3, 2, -10.3, 2.2, 1.8, -11.2, 2.3, 1.7, -11.7 }, { -2.4, 1.8, -11.7, -2.4, 1.8, -11.7 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.2, 2.5, -9.1, -2.2, 2.1, -10.4, -1.9, 1.9, -11.2, -1.9, 1.8, -11.7 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 2.1, 2, -10.3, 1.9, 1.9, -11.1, 1.9, 1.7, -11.7 }, { -1.9, 1.8, -11.7, -1.9, 1.8, -11.7 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.2, 2.5, -9.1, -2.1, 2.1, -10.4, -1.6, 2, -11.1, -1.4, 1.8, -11.6 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 2.1, 2.1, -10.3, 1.6, 1.9, -11, 1.4, 1.7, -11.6 }, { -1.4, 1.8, -11.6, -1.4, 1.8, -11.6 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -2, 2.1, -10.4, -1.4, 2, -11, -1, 1.9, -11.4 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 2, 2.1, -10.3, 1.4, 2, -10.9, 1, 1.8, -11.4 }, { -0, 3.5, -6.6, -0, 1.9, -11.4 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -2, 2.2, -10.4, -1.3, 2.1, -10.9, -0.8, 2, -11.1 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 2, 2.1, -10.3, 1.2, 2, -10.8, 0.7, 1.9, -11.1 }, { -0, 3.5, -6.6, -0, 2, -11.1 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -1.9, 2.2, -10.4, -1.2, 2.1, -10.8, -0.6, 2.1, -10.9 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 1.9, 2.1, -10.3, 1.2, 2, -10.7, 0.6, 2, -10.9 }, { -0, 3.5, -6.6, -0, 2, -10.9 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -1.9, 2.2, -10.4, -1.1, 2.1, -10.7, -0.6, 2.1, -10.8 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 1.9, 2.1, -10.3, 1.1, 2, -10.7, 0.5, 2, -10.7 }, { -0, 3.5, -6.6, -0, 2.1, -10.8 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.8, -2.1, 2.5, -9.1, -1.9, 2.2, -10.3, -1.1, 2.1, -10.7, -0.5, 2.1, -10.7 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 1.9, 2.1, -10.3, 1.1, 2, -10.6, 0.4, 2, -10.6 }, { -0, 3.5, -6.6, -0, 2.1, -10.7 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.1, 2.5, -9.1, -1.9, 2.2, -10.3, -1, 2.1, -10.6, -0.5, 2.1, -10.6 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.2, 1.8, 2.1, -10.3, 1, 2, -10.6, 0.4, 2.1, -10.6 }, { -0, 3.5, -6.6, -0, 2.1, -10.6 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.1, 2.5, -9.1, -1.8, 2.2, -10.3, -1, 2.1, -10.6, -0.4, 2.1, -10.6 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.1, 1.8, 2.1, -10.3, 1, 2.1, -10.6, 0.4, 2.1, -10.5 }, { -0, 3.5, -6.6, -0, 2.1, -10.6 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.1, 2.5, -9.1, -1.8, 2.2, -10.3, -1, 2.1, -10.6, -0.4, 2.2, -10.5 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.1, 1.8, 2.1, -10.3, 1, 2.1, -10.5, 0.3, 2.1, -10.5 }, { -0, 3.5, -6.6, -0, 2.1, -10.5 } },
+				{ { -1.6, 3.5, -6.6, -2, 3, -7.7, -2.1, 2.5, -9.1, -1.8, 2.2, -10.3, -0.9, 2.2, -10.5, -0.4, 2.2, -10.5 }, { 1.5, 3.4, -6.6, 2, 2.9, -7.8, 2.1, 2.4, -9.1, 1.8, 2.1, -10.2, 0.9, 2.1, -10.5, 0.3, 2.1, -10.4 }, { -0, 3.5, -6.6, -0, 2.1, -10.5 } },
 			},
 		} },
 		Lash = { hit = { 64, 76 }, free = 88, frames = 128, near = {
+			[5] = {
+				{ { 1.2, 3.5, 0.3, 1.1, 3, -1, 0.7, 2.7, -2.3, 0.4, 2.8, -3.5, 0.3, 3.3, -4.2, 0.3, 3.8, -4.5 } },
+				{ { 1.2, 3.3, 0.3, 1.1, 2.8, -1, 0.7, 2.2, -2.3, 0.4, 2, -3.4, 0.2, 2.3, -4.2, 0.1, 2.8, -4.6 } },
+				{ { 1.2, 3.2, 0.2, 1.1, 2.5, -1, 0.7, 1.9, -2.2, 0.3, 1.5, -3.3, 0.1, 1.5, -4.1, 0, 1.8, -4.6 } },
+				{ { 1.2, 3.1, 0.2, 1.1, 2.4, -0.9, 0.7, 1.6, -2.1, 0.3, 1.1, -3.1, 0.1, 0.9, -4, -0, 1.1, -4.5 } },
+				{ { 1.2, 3.1, 0.2, 1.1, 2.3, -0.9, 0.7, 1.5, -2.1, 0.3, 0.9, -3, -0, 0.6, -3.8, -0.1, 0.6, -4.4 } },
+				{ { 1.2, 3.1, 0.2, 1.1, 2.2, -0.9, 0.7, 1.4, -2, 0.2, 0.9, -3, -0.1, 0.6, -3.7, -0.2, 0.5, -4.3 } },
+				{ { 1.2, 3.1, 0.2, 1.2, 2.2, -0.8, 0.7, 1.4, -1.9, 0.2, 0.9, -2.9, -0.2, 0.6, -3.6, -0.4, 0.5, -4.2 } },
+				{ { 1.2, 3.1, 0.3, 1.2, 2.3, -0.8, 0.8, 1.4, -1.9, 0.1, 0.9, -2.8, -0.3, 0.6, -3.5, -0.5, 0.5, -4.0 } },
+				{ { 1.3, 3.2, 0.3, 1.3, 2.3, -0.7, 0.8, 1.4, -1.8, 0.1, 0.9, -2.6, -0.4, 0.6, -3.3, -0.6, 0.5, -3.8 } },
+				{ { 1.3, 3.2, 0.4, 1.3, 2.4, -0.7, 0.8, 1.5, -1.7, 0.1, 0.9, -2.5, -0.5, 0.6, -3, -0.8, 0.5, -3.6 } },
+				{ { 1.3, 3.3, 0.5, 1.4, 2.4, -0.6, 0.9, 1.5, -1.6, 0.2, 0.9, -2.4, -0.5, 0.6, -2.8, -0.9, 0.5, -3.3 } },
+				{ { 1.4, 3.3, 0.6, 1.5, 2.5, -0.4, 1, 1.6, -1.5, 0.3, 1, -2.2, -0.4, 0.6, -2.7, -0.9, 0.5, -3.0 } },
+				{ { 1.4, 3.4, 0.7, 1.5, 2.5, -0.3, 1.1, 1.6, -1.4, 0.4, 1, -2.1, -0.3, 0.6, -2.5, -0.8, 0.5, -2.8 } },
+			},
 			[6] = {
-				{ { 1.2, 3.5, -5.4, 1.1, 3, -6.7, 0.7, 2.7, -8.1, 0.4, 2.8, -9.2, 0.3, 3.3, -9.9, 0.3, 3.8, -10.2 } },
-				{ { 1.2, 3.3, -5.5, 1.1, 2.8, -6.7, 0.7, 2.2, -8, 0.4, 2, -9.2, 0.2, 2.3, -10, 0.1, 2.8, -10.4 } },
-				{ { 1.2, 3.2, -5.5, 1.1, 2.5, -6.7, 0.7, 1.9, -8, 0.3, 1.5, -9, 0.1, 1.5, -9.9, 0, 1.8, -10.4 } },
-				{ { 1.2, 3.1, -5.5, 1.1, 2.4, -6.7, 0.7, 1.6, -7.9, 0.3, 1.1, -8.9, 0.1, 0.9, -9.7, -0, 1.1, -10.3 } },
-				{ { 1.2, 3.1, -5.6, 1.1, 2.3, -6.7, 0.7, 1.5, -7.8, 0.3, 0.9, -8.8, -0, 0.6, -9.6, -0.1, 0.6, -10.2 } },
-				{ { 1.2, 3.1, -5.6, 1.1, 2.2, -6.6, 0.7, 1.4, -7.8, 0.2, 0.9, -8.7, -0.1, 0.6, -9.5, -0.2, 0.5, -10.1 } },
-				{ { 1.2, 3.1, -5.5, 1.2, 2.2, -6.6, 0.7, 1.4, -7.7, 0.2, 0.9, -8.7, -0.2, 0.6, -9.4, -0.4, 0.5, -10.0 } },
-				{ { 1.2, 3.1, -5.5, 1.2, 2.3, -6.6, 0.8, 1.4, -7.7, 0.1, 0.9, -8.5, -0.3, 0.6, -9.2, -0.5, 0.5, -9.8 } },
-				{ { 1.3, 3.2, -5.4, 1.3, 2.3, -6.5, 0.8, 1.4, -7.6, 0.1, 0.9, -8.4, -0.4, 0.6, -9, -0.6, 0.5, -9.6 } },
-				{ { 1.3, 3.2, -5.4, 1.3, 2.4, -6.4, 0.8, 1.5, -7.5, 0.1, 0.9, -8.3, -0.5, 0.6, -8.8, -0.8, 0.5, -9.3 } },
-				{ { 1.3, 3.3, -5.3, 1.4, 2.4, -6.3, 0.9, 1.5, -7.4, 0.2, 0.9, -8.1, -0.5, 0.6, -8.6, -0.9, 0.5, -9.1 } },
-				{ { 1.4, 3.3, -5.2, 1.5, 2.5, -6.2, 1, 1.6, -7.3, 0.3, 1, -8, -0.4, 0.6, -8.4, -0.9, 0.5, -8.8 } },
-				{ { 1.4, 3.4, -5, 1.5, 2.5, -6.1, 1.1, 1.6, -7.2, 0.4, 1, -7.9, -0.3, 0.6, -8.3, -0.8, 0.5, -8.6 } },
+				{ { 1.2, 3.5, -0.3, 1.1, 3, -1.6, 0.7, 2.7, -3, 0.4, 2.8, -4.1, 0.3, 3.3, -4.8, 0.3, 3.8, -5.1 } },
+				{ { 1.2, 3.3, -0.3, 1.1, 2.8, -1.5, 0.7, 2.2, -2.8, 0.4, 2, -4, 0.2, 2.3, -4.8, 0.1, 2.8, -5.2 } },
+				{ { 1.2, 3.2, -0.3, 1.1, 2.5, -1.5, 0.7, 1.9, -2.7, 0.3, 1.5, -3.8, 0.1, 1.5, -4.6, 0, 1.8, -5.1 } },
+				{ { 1.2, 3.1, -0.3, 1.1, 2.4, -1.4, 0.7, 1.6, -2.6, 0.3, 1.1, -3.6, 0.1, 0.9, -4.4, -0, 1.1, -5.0 } },
+				{ { 1.2, 3.1, -0.2, 1.1, 2.3, -1.4, 0.7, 1.5, -2.5, 0.3, 0.9, -3.5, -0, 0.6, -4.3, -0.1, 0.6, -4.9 } },
+				{ { 1.2, 3.1, -0.3, 1.1, 2.2, -1.3, 0.7, 1.4, -2.5, 0.2, 0.9, -3.4, -0.1, 0.6, -4.2, -0.2, 0.5, -4.8 } },
+				{ { 1.2, 3.1, -0.3, 1.2, 2.2, -1.3, 0.7, 1.4, -2.4, 0.2, 0.9, -3.4, -0.2, 0.6, -4.1, -0.4, 0.5, -4.7 } },
+				{ { 1.2, 3.1, -0.3, 1.2, 2.3, -1.3, 0.8, 1.4, -2.4, 0.1, 0.9, -3.3, -0.3, 0.6, -4, -0.5, 0.5, -4.6 } },
+				{ { 1.3, 3.2, -0.2, 1.3, 2.3, -1.3, 0.8, 1.4, -2.4, 0.1, 0.9, -3.2, -0.4, 0.6, -3.8, -0.6, 0.5, -4.4 } },
+				{ { 1.3, 3.2, -0.2, 1.3, 2.4, -1.3, 0.8, 1.5, -2.3, 0.1, 0.9, -3.1, -0.5, 0.6, -3.7, -0.8, 0.5, -4.2 } },
+				{ { 1.3, 3.3, -0.2, 1.4, 2.4, -1.3, 0.9, 1.5, -2.3, 0.2, 0.9, -3.1, -0.5, 0.6, -3.5, -0.9, 0.5, -4.0 } },
+				{ { 1.4, 3.3, -0.2, 1.5, 2.5, -1.2, 1, 1.6, -2.3, 0.3, 1, -3, -0.4, 0.6, -3.4, -0.9, 0.5, -3.8 } },
+				{ { 1.4, 3.4, -0.1, 1.5, 2.5, -1.2, 1.1, 1.6, -2.3, 0.4, 1, -3, -0.3, 0.6, -3.4, -0.8, 0.5, -3.7 } },
+			},
+			[7] = {
+				{ { 1.2, 3.5, -1.3, 1.1, 3, -2.6, 0.7, 2.7, -4, 0.4, 2.8, -5.1, 0.3, 3.3, -5.8, 0.3, 3.8, -6.1 } },
+				{ { 1.2, 3.3, -1.3, 1.1, 2.8, -2.5, 0.7, 2.2, -3.8, 0.4, 2, -5, 0.2, 2.3, -5.8, 0.1, 2.8, -6.2 } },
+				{ { 1.2, 3.2, -1.3, 1.1, 2.5, -2.5, 0.7, 1.9, -3.7, 0.3, 1.5, -4.8, 0.1, 1.5, -5.6, 0, 1.8, -6.1 } },
+				{ { 1.2, 3.1, -1.2, 1.1, 2.4, -2.4, 0.7, 1.6, -3.6, 0.3, 1.1, -4.6, 0.1, 0.9, -5.4, -0, 1.1, -6.0 } },
+				{ { 1.2, 3.1, -1.2, 1.1, 2.3, -2.3, 0.7, 1.5, -3.5, 0.3, 0.9, -4.5, -0, 0.6, -5.3, -0.1, 0.6, -5.9 } },
+				{ { 1.2, 3.1, -1.2, 1.1, 2.2, -2.3, 0.7, 1.4, -3.5, 0.2, 0.9, -4.4, -0.1, 0.6, -5.2, -0.2, 0.5, -5.8 } },
+				{ { 1.2, 3.1, -1.3, 1.2, 2.2, -2.3, 0.7, 1.4, -3.4, 0.2, 0.9, -4.4, -0.2, 0.6, -5.1, -0.4, 0.5, -5.7 } },
+				{ { 1.2, 3.1, -1.3, 1.2, 2.3, -2.3, 0.8, 1.4, -3.4, 0.1, 0.9, -4.3, -0.3, 0.6, -5, -0.5, 0.5, -5.6 } },
+				{ { 1.3, 3.2, -1.2, 1.3, 2.3, -2.3, 0.8, 1.4, -3.4, 0.1, 0.9, -4.2, -0.4, 0.6, -4.8, -0.6, 0.5, -5.4 } },
+				{ { 1.3, 3.2, -1.2, 1.3, 2.4, -2.3, 0.8, 1.5, -3.3, 0.1, 0.9, -4.1, -0.5, 0.6, -4.7, -0.8, 0.5, -5.2 } },
+				{ { 1.3, 3.3, -1.2, 1.4, 2.4, -2.3, 0.9, 1.5, -3.3, 0.2, 0.9, -4.1, -0.5, 0.6, -4.5, -0.9, 0.5, -5.0 } },
+				{ { 1.4, 3.3, -1.2, 1.5, 2.5, -2.2, 1, 1.6, -3.3, 0.3, 1, -4, -0.4, 0.6, -4.4, -0.9, 0.5, -4.8 } },
+				{ { 1.4, 3.4, -1.1, 1.5, 2.5, -2.2, 1.1, 1.6, -3.3, 0.4, 1, -4, -0.3, 0.6, -4.4, -0.8, 0.5, -4.7 } },
+			},
+			[8] = {
+				{ { 1.2, 3.5, -2.3, 1.1, 3, -3.6, 0.7, 2.7, -4.9, 0.4, 2.8, -6.1, 0.3, 3.3, -6.8, 0.3, 3.8, -7.1 } },
+				{ { 1.2, 3.3, -2.3, 1.1, 2.8, -3.5, 0.7, 2.2, -4.8, 0.4, 2, -6, 0.2, 2.3, -6.8, 0.1, 2.8, -7.2 } },
+				{ { 1.2, 3.2, -2.2, 1.1, 2.5, -3.4, 0.7, 1.9, -4.7, 0.3, 1.5, -5.8, 0.1, 1.5, -6.6, 0, 1.8, -7.1 } },
+				{ { 1.2, 3.1, -2.2, 1.1, 2.4, -3.4, 0.7, 1.6, -4.6, 0.3, 1.1, -5.6, 0.1, 0.9, -6.4, -0, 1.1, -7.0 } },
+				{ { 1.2, 3.1, -2.2, 1.1, 2.3, -3.3, 0.7, 1.5, -4.5, 0.3, 0.9, -5.5, -0, 0.6, -6.3, -0.1, 0.6, -6.9 } },
+				{ { 1.2, 3.1, -2.2, 1.1, 2.2, -3.3, 0.7, 1.4, -4.5, 0.2, 0.9, -5.4, -0.1, 0.6, -6.2, -0.2, 0.5, -6.8 } },
+				{ { 1.2, 3.1, -2.2, 1.2, 2.2, -3.3, 0.7, 1.4, -4.4, 0.2, 0.9, -5.4, -0.2, 0.6, -6.1, -0.4, 0.5, -6.7 } },
+				{ { 1.2, 3.1, -2.2, 1.2, 2.3, -3.3, 0.8, 1.4, -4.4, 0.1, 0.9, -5.3, -0.3, 0.6, -6, -0.5, 0.5, -6.6 } },
+				{ { 1.3, 3.2, -2.2, 1.3, 2.3, -3.3, 0.8, 1.4, -4.4, 0.1, 0.9, -5.2, -0.4, 0.6, -5.8, -0.6, 0.5, -6.4 } },
+				{ { 1.3, 3.2, -2.2, 1.3, 2.4, -3.3, 0.8, 1.5, -4.3, 0.1, 0.9, -5.1, -0.5, 0.6, -5.7, -0.8, 0.5, -6.2 } },
+				{ { 1.3, 3.3, -2.2, 1.4, 2.4, -3.3, 0.9, 1.5, -4.3, 0.2, 0.9, -5.1, -0.5, 0.6, -5.5, -0.9, 0.5, -6.0 } },
+				{ { 1.4, 3.3, -2.2, 1.5, 2.5, -3.2, 1, 1.6, -4.3, 0.3, 1, -5, -0.4, 0.6, -5.4, -0.9, 0.5, -5.8 } },
+				{ { 1.4, 3.4, -2.1, 1.5, 2.5, -3.2, 1.1, 1.6, -4.3, 0.4, 1, -5, -0.3, 0.6, -5.4, -0.8, 0.5, -5.7 } },
+			},
+			[9] = {
+				{ { 1.2, 3.5, -3.3, 1.1, 3, -4.6, 0.7, 2.7, -5.9, 0.4, 2.8, -7.1, 0.3, 3.3, -7.8, 0.3, 3.8, -8.1 } },
+				{ { 1.2, 3.3, -3.3, 1.1, 2.8, -4.5, 0.7, 2.2, -5.8, 0.4, 2, -6.9, 0.2, 2.3, -7.7, 0.1, 2.8, -8.2 } },
+				{ { 1.2, 3.2, -3.2, 1.1, 2.5, -4.4, 0.7, 1.9, -5.7, 0.3, 1.5, -6.8, 0.1, 1.5, -7.6, 0, 1.8, -8.1 } },
+				{ { 1.2, 3.1, -3.2, 1.1, 2.4, -4.4, 0.7, 1.6, -5.6, 0.3, 1.1, -6.6, 0.1, 0.9, -7.4, -0, 1.1, -8.0 } },
+				{ { 1.2, 3.1, -3.2, 1.1, 2.3, -4.3, 0.7, 1.5, -5.5, 0.3, 0.9, -6.5, -0, 0.6, -7.3, -0.1, 0.6, -7.9 } },
+				{ { 1.2, 3.1, -3.2, 1.1, 2.2, -4.3, 0.7, 1.4, -5.5, 0.2, 0.9, -6.4, -0.1, 0.6, -7.2, -0.2, 0.5, -7.8 } },
+				{ { 1.2, 3.1, -3.2, 1.2, 2.2, -4.3, 0.7, 1.4, -5.4, 0.2, 0.9, -6.4, -0.2, 0.6, -7.1, -0.4, 0.5, -7.7 } },
+				{ { 1.2, 3.1, -3.2, 1.2, 2.3, -4.3, 0.8, 1.4, -5.4, 0.1, 0.9, -6.3, -0.3, 0.6, -7, -0.5, 0.5, -7.5 } },
+				{ { 1.3, 3.2, -3.2, 1.3, 2.3, -4.3, 0.8, 1.4, -5.4, 0.1, 0.9, -6.2, -0.4, 0.6, -6.8, -0.6, 0.5, -7.4 } },
+				{ { 1.3, 3.2, -3.2, 1.3, 2.4, -4.3, 0.8, 1.5, -5.3, 0.1, 0.9, -6.1, -0.5, 0.6, -6.7, -0.8, 0.5, -7.2 } },
+				{ { 1.3, 3.3, -3.2, 1.4, 2.4, -4.3, 0.9, 1.5, -5.3, 0.2, 0.9, -6, -0.5, 0.6, -6.5, -0.9, 0.5, -7.0 } },
+				{ { 1.4, 3.3, -3.2, 1.5, 2.5, -4.2, 1, 1.6, -5.3, 0.3, 1, -6, -0.4, 0.6, -6.4, -0.9, 0.5, -6.8 } },
+				{ { 1.4, 3.4, -3.1, 1.5, 2.5, -4.2, 1.1, 1.6, -5.3, 0.4, 1, -6, -0.3, 0.6, -6.4, -0.8, 0.5, -6.7 } },
+			},
+			[10] = {
+				{ { 1.2, 3.5, -4.2, 1.1, 3, -5.5, 0.7, 2.7, -6.9, 0.4, 2.8, -8.1, 0.3, 3.3, -8.7, 0.3, 3.8, -9.1 } },
+				{ { 1.2, 3.3, -4.2, 1.1, 2.8, -5.5, 0.7, 2.2, -6.8, 0.4, 2, -7.9, 0.2, 2.3, -8.7, 0.1, 2.8, -9.1 } },
+				{ { 1.2, 3.2, -4.2, 1.1, 2.5, -5.4, 0.7, 1.9, -6.7, 0.3, 1.5, -7.7, 0.1, 1.5, -8.6, 0, 1.8, -9.1 } },
+				{ { 1.2, 3.1, -4.2, 1.1, 2.4, -5.4, 0.7, 1.6, -6.6, 0.3, 1.1, -7.6, 0.1, 0.9, -8.4, -0, 1.1, -9.0 } },
+				{ { 1.2, 3.1, -4.2, 1.1, 2.3, -5.3, 0.7, 1.5, -6.5, 0.3, 0.9, -7.5, -0, 0.6, -8.2, -0.1, 0.6, -8.9 } },
+				{ { 1.2, 3.1, -4.2, 1.1, 2.2, -5.3, 0.7, 1.4, -6.4, 0.2, 0.9, -7.4, -0.1, 0.6, -8.2, -0.2, 0.5, -8.8 } },
+				{ { 1.2, 3.1, -4.2, 1.2, 2.2, -5.3, 0.7, 1.4, -6.4, 0.2, 0.9, -7.3, -0.2, 0.6, -8.1, -0.4, 0.5, -8.7 } },
+				{ { 1.2, 3.1, -4.2, 1.2, 2.3, -5.3, 0.8, 1.4, -6.4, 0.1, 0.9, -7.3, -0.3, 0.6, -8, -0.5, 0.5, -8.5 } },
+				{ { 1.3, 3.2, -4.2, 1.3, 2.3, -5.3, 0.8, 1.4, -6.3, 0.1, 0.9, -7.2, -0.4, 0.6, -7.8, -0.6, 0.5, -8.4 } },
+				{ { 1.3, 3.2, -4.2, 1.3, 2.4, -5.3, 0.8, 1.5, -6.3, 0.1, 0.9, -7.1, -0.5, 0.6, -7.7, -0.8, 0.5, -8.2 } },
+				{ { 1.3, 3.3, -4.2, 1.4, 2.4, -5.2, 0.9, 1.5, -6.3, 0.2, 0.9, -7, -0.5, 0.6, -7.5, -0.9, 0.5, -8.0 } },
+				{ { 1.4, 3.3, -4.1, 1.5, 2.5, -5.2, 1, 1.6, -6.3, 0.3, 1, -7, -0.4, 0.6, -7.4, -0.9, 0.5, -7.8 } },
+				{ { 1.4, 3.4, -4.1, 1.5, 2.5, -5.2, 1.1, 1.6, -6.2, 0.4, 1, -7, -0.3, 0.6, -7.3, -0.8, 0.5, -7.6 } },
 			},
 		} },
 		Sweep = { hit = { 66, 82 }, free = 94, frames = 134, near = {
+			[5] = {
+				{ { -1.4, 3.9, 0.7, -1.9, 3.5, -0.4, -2.8, 3, -1.5, -4, 2.7, -2, -4.8, 2.5, -2.1, -5.4, 2.5, -2.1 } },
+				{ { -1.3, 3.9, 0.6, -1.6, 3.4, -0.6, -2.2, 3, -1.8, -3.2, 2.6, -2.6, -4, 2.4, -2.9, -4.6, 2.4, -2.9 } },
+				{ { -1.2, 3.8, 0.5, -1.4, 3.4, -0.7, -1.7, 2.9, -2, -2.4, 2.5, -3.1, -3.1, 2.3, -3.5, -3.7, 2.2, -3.6 } },
+				{ { -1.1, 3.8, 0.5, -1.2, 3.3, -0.8, -1.3, 2.8, -2.1, -1.7, 2.4, -3.3, -2.2, 2.2, -3.9, -2.8, 2.1, -4.1 } },
+				{ { -1, 3.8, 0.4, -1, 3.3, -0.9, -0.9, 2.7, -2.2, -1, 2.4, -3.4, -1.4, 2.1, -4.2, -1.9, 2, -4.5 } },
+				{ { -1, 3.7, 0.3, -0.8, 3.2, -0.9, -0.5, 2.7, -2.2, -0.5, 2.3, -3.5, -0.7, 2.1, -4.3, -1, 1.9, -4.7 } },
+				{ { -0.9, 3.7, 0.2, -0.6, 3.2, -1, -0.2, 2.6, -2.2, 0, 2.2, -3.4, 0, 2, -4.3, -0.2, 1.9, -4.8 } },
+				{ { -0.9, 3.7, 0.2, -0.5, 3.2, -1, 0.1, 2.6, -2.2, 0.5, 2.2, -3.3, 0.6, 2, -4.1, 0.5, 1.8, -4.7 } },
+				{ { -0.9, 3.7, 0.2, -0.5, 3.1, -1, 0.3, 2.6, -2.1, 0.9, 2.2, -3.1, 1.2, 1.9, -3.9, 1.2, 1.8, -4.5 } },
+				{ { -0.9, 3.7, 0.2, -0.4, 3.1, -1, 0.4, 2.6, -2, 1.2, 2.2, -2.9, 1.6, 1.9, -3.6, 1.7, 1.8, -4.2 } },
+				{ { -0.9, 3.7, 0.2, -0.5, 3.1, -0.9, 0.4, 2.5, -1.9, 1.4, 2.2, -2.7, 2, 2, -3.3, 2.2, 1.9, -3.8 } },
+				{ { -0.9, 3.7, 0.2, -0.5, 3.1, -0.9, 0.4, 2.5, -1.9, 1.5, 2.2, -2.5, 2.2, 2, -3, 2.5, 1.9, -3.5 } },
+				{ { -0.9, 3.7, 0.2, -0.6, 3.1, -0.9, 0.4, 2.5, -1.8, 1.5, 2.1, -2.4, 2.2, 2, -2.8, 2.7, 1.9, -3.1 } },
+				{ { -1, 3.8, 0.3, -0.6, 3.1, -0.9, 0.3, 2.5, -1.8, 1.4, 2.1, -2.4, 2.2, 2, -2.6, 2.7, 2, -2.9 } },
+				{ { -1, 3.8, 0.3, -0.7, 3.1, -0.8, 0.2, 2.5, -1.8, 1.3, 2.1, -2.3, 2.1, 2, -2.6, 2.7, 2, -2.7 } },
+				{ { -1.1, 3.8, 0.3, -0.8, 3.1, -0.8, 0, 2.5, -1.7, 1.1, 2, -2.3, 2, 1.9, -2.5, 2.5, 2, -2.6 } },
+				{ { -1.1, 3.8, 0.4, -0.9, 3.1, -0.7, -0.1, 2.4, -1.7, 1, 2, -2.3, 1.8, 1.9, -2.5, 2.4, 1.9, -2.6 } },
+			},
 			[6] = {
-				{ { -1.4, 3.9, -3.9, -1.9, 3.5, -5.1, -2.8, 3, -6.1, -4, 2.7, -6.6, -4.8, 2.5, -6.7, -5.4, 2.5, -6.8 } },
-				{ { -1.3, 3.9, -4.1, -1.6, 3.4, -5.3, -2.2, 3, -6.6, -3.2, 2.6, -7.4, -4, 2.4, -7.6, -4.6, 2.4, -7.7 } },
-				{ { -1.2, 3.8, -4.3, -1.4, 3.4, -5.5, -1.7, 2.9, -6.9, -2.4, 2.5, -7.9, -3.1, 2.3, -8.3, -3.7, 2.2, -8.5 } },
-				{ { -1.1, 3.8, -4.5, -1.2, 3.3, -5.7, -1.3, 2.8, -7.1, -1.7, 2.4, -8.3, -2.2, 2.2, -8.9, -2.8, 2.1, -9.1 } },
-				{ { -1, 3.8, -4.6, -1, 3.3, -5.9, -0.9, 2.7, -7.2, -1, 2.4, -8.5, -1.4, 2.1, -9.2, -1.9, 2, -9.5 } },
-				{ { -1, 3.7, -4.7, -0.8, 3.2, -6, -0.5, 2.7, -7.3, -0.5, 2.3, -8.5, -0.7, 2.1, -9.3, -1, 1.9, -9.8 } },
-				{ { -0.9, 3.7, -4.8, -0.6, 3.2, -6, -0.2, 2.6, -7.3, 0, 2.2, -8.5, 0, 2, -9.3, -0.2, 1.9, -9.8 } },
-				{ { -0.9, 3.7, -4.9, -0.5, 3.2, -6, 0.1, 2.6, -7.2, 0.5, 2.2, -8.4, 0.6, 2, -9.2, 0.5, 1.8, -9.8 } },
-				{ { -0.9, 3.7, -4.9, -0.5, 3.1, -6, 0.3, 2.6, -7.1, 0.9, 2.2, -8.2, 1.2, 1.9, -9, 1.2, 1.8, -9.5 } },
-				{ { -0.9, 3.7, -4.9, -0.4, 3.1, -6, 0.4, 2.6, -7, 1.2, 2.2, -7.9, 1.6, 1.9, -8.7, 1.7, 1.8, -9.2 } },
-				{ { -0.9, 3.7, -4.8, -0.5, 3.1, -6, 0.4, 2.5, -6.9, 1.4, 2.2, -7.7, 2, 2, -8.4, 2.2, 1.9, -8.9 } },
-				{ { -0.9, 3.7, -4.8, -0.5, 3.1, -5.9, 0.4, 2.5, -6.9, 1.5, 2.2, -7.5, 2.2, 2, -8, 2.5, 1.9, -8.5 } },
-				{ { -0.9, 3.7, -4.7, -0.6, 3.1, -5.9, 0.4, 2.5, -6.8, 1.5, 2.1, -7.4, 2.2, 2, -7.7, 2.7, 1.9, -8.1 } },
-				{ { -1, 3.8, -4.7, -0.6, 3.1, -5.8, 0.3, 2.5, -6.7, 1.4, 2.1, -7.3, 2.2, 2, -7.6, 2.7, 2, -7.8 } },
-				{ { -1, 3.8, -4.6, -0.7, 3.1, -5.7, 0.2, 2.5, -6.7, 1.3, 2.1, -7.2, 2.1, 2, -7.4, 2.7, 2, -7.6 } },
-				{ { -1.1, 3.8, -4.5, -0.8, 3.1, -5.6, 0, 2.5, -6.6, 1.1, 2, -7.2, 2, 1.9, -7.4, 2.5, 2, -7.4 } },
-				{ { -1.1, 3.8, -4.4, -0.9, 3.1, -5.5, -0.1, 2.4, -6.5, 1, 2, -7.1, 1.8, 1.9, -7.3, 2.4, 1.9, -7.3 } },
+				{ { -1.4, 3.9, -0.3, -1.9, 3.5, -1.4, -2.8, 3, -2.5, -4, 2.7, -2.9, -4.8, 2.5, -3.1, -5.4, 2.5, -3.1 } },
+				{ { -1.3, 3.9, -0.4, -1.6, 3.4, -1.6, -2.2, 3, -2.8, -3.2, 2.6, -3.6, -4, 2.4, -3.8, -4.6, 2.4, -3.9 } },
+				{ { -1.2, 3.8, -0.4, -1.4, 3.4, -1.7, -1.7, 2.9, -3, -2.4, 2.5, -4.1, -3.1, 2.3, -4.5, -3.7, 2.2, -4.6 } },
+				{ { -1.1, 3.8, -0.5, -1.2, 3.3, -1.8, -1.3, 2.8, -3.1, -1.7, 2.4, -4.3, -2.2, 2.2, -4.9, -2.8, 2.1, -5.1 } },
+				{ { -1, 3.8, -0.6, -1, 3.3, -1.8, -0.9, 2.7, -3.2, -1, 2.4, -4.4, -1.4, 2.1, -5.2, -1.9, 2, -5.5 } },
+				{ { -1, 3.7, -0.7, -0.8, 3.2, -1.9, -0.5, 2.7, -3.2, -0.5, 2.3, -4.5, -0.7, 2.1, -5.3, -1, 1.9, -5.7 } },
+				{ { -0.9, 3.7, -0.8, -0.6, 3.2, -1.9, -0.2, 2.6, -3.2, 0, 2.2, -4.4, 0, 2, -5.3, -0.2, 1.9, -5.8 } },
+				{ { -0.9, 3.7, -0.8, -0.5, 3.2, -2, 0.1, 2.6, -3.1, 0.5, 2.2, -4.3, 0.6, 2, -5.1, 0.5, 1.8, -5.7 } },
+				{ { -0.9, 3.7, -0.8, -0.5, 3.1, -2, 0.3, 2.6, -3.1, 0.9, 2.2, -4.1, 1.2, 1.9, -4.9, 1.2, 1.8, -5.5 } },
+				{ { -0.9, 3.7, -0.8, -0.4, 3.1, -2, 0.4, 2.6, -3, 1.2, 2.2, -3.9, 1.6, 1.9, -4.6, 1.7, 1.8, -5.2 } },
+				{ { -0.9, 3.7, -0.8, -0.5, 3.1, -1.9, 0.4, 2.5, -2.9, 1.4, 2.2, -3.7, 2, 2, -4.3, 2.2, 1.9, -4.8 } },
+				{ { -0.9, 3.7, -0.8, -0.5, 3.1, -1.9, 0.4, 2.5, -2.9, 1.5, 2.2, -3.5, 2.2, 2, -4, 2.5, 1.9, -4.5 } },
+				{ { -0.9, 3.7, -0.8, -0.6, 3.1, -1.9, 0.4, 2.5, -2.8, 1.5, 2.1, -3.4, 2.2, 2, -3.8, 2.7, 1.9, -4.1 } },
+				{ { -1, 3.8, -0.7, -0.6, 3.1, -1.9, 0.3, 2.5, -2.8, 1.4, 2.1, -3.4, 2.2, 2, -3.6, 2.7, 2, -3.9 } },
+				{ { -1, 3.8, -0.7, -0.7, 3.1, -1.8, 0.2, 2.5, -2.8, 1.3, 2.1, -3.3, 2.1, 2, -3.6, 2.7, 2, -3.7 } },
+				{ { -1.1, 3.8, -0.7, -0.8, 3.1, -1.8, 0, 2.5, -2.7, 1.1, 2, -3.3, 2, 1.9, -3.5, 2.5, 2, -3.6 } },
+				{ { -1.1, 3.8, -0.6, -0.9, 3.1, -1.7, -0.1, 2.4, -2.7, 1, 2, -3.3, 1.8, 1.9, -3.5, 2.4, 1.9, -3.6 } },
+			},
+			[7] = {
+				{ { -1.4, 3.9, -1.3, -1.9, 3.5, -2.4, -2.8, 3, -3.4, -4, 2.7, -3.9, -4.8, 2.5, -4.1, -5.4, 2.5, -4.1 } },
+				{ { -1.3, 3.9, -1.3, -1.6, 3.4, -2.6, -2.2, 3, -3.8, -3.2, 2.6, -4.6, -4, 2.4, -4.8, -4.6, 2.4, -4.9 } },
+				{ { -1.2, 3.8, -1.4, -1.4, 3.4, -2.7, -1.7, 2.9, -4, -2.4, 2.5, -5, -3.1, 2.3, -5.5, -3.7, 2.2, -5.6 } },
+				{ { -1.1, 3.8, -1.5, -1.2, 3.3, -2.8, -1.3, 2.8, -4.1, -1.7, 2.4, -5.3, -2.2, 2.2, -5.9, -2.8, 2.1, -6.1 } },
+				{ { -1, 3.8, -1.6, -1, 3.3, -2.8, -0.9, 2.7, -4.2, -1, 2.4, -5.4, -1.4, 2.1, -6.2, -1.9, 2, -6.5 } },
+				{ { -1, 3.7, -1.7, -0.8, 3.2, -2.9, -0.5, 2.7, -4.2, -0.5, 2.3, -5.5, -0.7, 2.1, -6.3, -1, 1.9, -6.7 } },
+				{ { -0.9, 3.7, -1.7, -0.6, 3.2, -2.9, -0.2, 2.6, -4.2, 0, 2.2, -5.4, 0, 2, -6.3, -0.2, 1.9, -6.8 } },
+				{ { -0.9, 3.7, -1.8, -0.5, 3.2, -3, 0.1, 2.6, -4.1, 0.5, 2.2, -5.3, 0.6, 2, -6.1, 0.5, 1.8, -6.7 } },
+				{ { -0.9, 3.7, -1.8, -0.5, 3.1, -3, 0.3, 2.6, -4.1, 0.9, 2.2, -5.1, 1.2, 1.9, -5.9, 1.2, 1.8, -6.5 } },
+				{ { -0.9, 3.7, -1.8, -0.4, 3.1, -3, 0.4, 2.6, -4, 1.2, 2.2, -4.9, 1.6, 1.9, -5.6, 1.7, 1.8, -6.2 } },
+				{ { -0.9, 3.7, -1.8, -0.5, 3.1, -2.9, 0.4, 2.5, -3.9, 1.4, 2.2, -4.7, 2, 2, -5.3, 2.2, 1.9, -5.8 } },
+				{ { -0.9, 3.7, -1.8, -0.5, 3.1, -2.9, 0.4, 2.5, -3.9, 1.5, 2.2, -4.5, 2.2, 2, -5, 2.5, 1.9, -5.5 } },
+				{ { -0.9, 3.7, -1.8, -0.6, 3.1, -2.9, 0.4, 2.5, -3.8, 1.5, 2.1, -4.4, 2.2, 2, -4.8, 2.7, 1.9, -5.1 } },
+				{ { -1, 3.8, -1.7, -0.6, 3.1, -2.9, 0.3, 2.5, -3.8, 1.4, 2.1, -4.4, 2.2, 2, -4.6, 2.7, 2, -4.9 } },
+				{ { -1, 3.8, -1.7, -0.7, 3.1, -2.8, 0.2, 2.5, -3.8, 1.3, 2.1, -4.3, 2.1, 2, -4.6, 2.7, 2, -4.7 } },
+				{ { -1.1, 3.8, -1.7, -0.8, 3.1, -2.8, 0, 2.5, -3.7, 1.1, 2, -4.3, 2, 1.9, -4.5, 2.5, 2, -4.6 } },
+				{ { -1.1, 3.8, -1.6, -0.9, 3.1, -2.7, -0.1, 2.4, -3.7, 1, 2, -4.3, 1.8, 1.9, -4.5, 2.4, 1.9, -4.6 } },
+			},
+			[8] = {
+				{ { -1.4, 3.9, -2.2, -1.9, 3.5, -3.4, -2.8, 3, -4.4, -4, 2.7, -4.9, -4.8, 2.5, -5, -5.4, 2.5, -5.1 } },
+				{ { -1.3, 3.9, -2.3, -1.6, 3.4, -3.5, -2.2, 3, -4.8, -3.2, 2.6, -5.6, -4, 2.4, -5.8, -4.6, 2.4, -5.9 } },
+				{ { -1.2, 3.8, -2.4, -1.4, 3.4, -3.7, -1.7, 2.9, -5, -2.4, 2.5, -6, -3.1, 2.3, -6.5, -3.7, 2.2, -6.6 } },
+				{ { -1.1, 3.8, -2.5, -1.2, 3.3, -3.8, -1.3, 2.8, -5.1, -1.7, 2.4, -6.3, -2.2, 2.2, -6.9, -2.8, 2.1, -7.1 } },
+				{ { -1, 3.8, -2.6, -1, 3.3, -3.8, -0.9, 2.7, -5.2, -1, 2.4, -6.4, -1.4, 2.1, -7.2, -1.9, 2, -7.5 } },
+				{ { -1, 3.7, -2.7, -0.8, 3.2, -3.9, -0.5, 2.7, -5.2, -0.5, 2.3, -6.5, -0.7, 2.1, -7.3, -1, 1.9, -7.7 } },
+				{ { -0.9, 3.7, -2.7, -0.6, 3.2, -3.9, -0.2, 2.6, -5.2, 0, 2.2, -6.4, 0, 2, -7.3, -0.2, 1.9, -7.8 } },
+				{ { -0.9, 3.7, -2.8, -0.5, 3.2, -4, 0.1, 2.6, -5.1, 0.5, 2.2, -6.3, 0.6, 2, -7.1, 0.5, 1.8, -7.7 } },
+				{ { -0.9, 3.7, -2.8, -0.5, 3.1, -4, 0.3, 2.6, -5.1, 0.9, 2.2, -6.1, 1.2, 1.9, -6.9, 1.2, 1.8, -7.5 } },
+				{ { -0.9, 3.7, -2.8, -0.4, 3.1, -4, 0.4, 2.6, -5, 1.2, 2.2, -5.9, 1.6, 1.9, -6.6, 1.7, 1.8, -7.2 } },
+				{ { -0.9, 3.7, -2.8, -0.5, 3.1, -3.9, 0.4, 2.5, -4.9, 1.4, 2.2, -5.7, 2, 2, -6.3, 2.2, 1.9, -6.8 } },
+				{ { -0.9, 3.7, -2.8, -0.5, 3.1, -3.9, 0.4, 2.5, -4.9, 1.5, 2.2, -5.5, 2.2, 2, -6, 2.5, 1.9, -6.5 } },
+				{ { -0.9, 3.7, -2.8, -0.6, 3.1, -3.9, 0.4, 2.5, -4.8, 1.5, 2.1, -5.4, 2.2, 2, -5.8, 2.7, 1.9, -6.1 } },
+				{ { -1, 3.8, -2.7, -0.6, 3.1, -3.9, 0.3, 2.5, -4.8, 1.4, 2.1, -5.4, 2.2, 2, -5.6, 2.7, 2, -5.9 } },
+				{ { -1, 3.8, -2.7, -0.7, 3.1, -3.8, 0.2, 2.5, -4.8, 1.3, 2.1, -5.3, 2.1, 2, -5.5, 2.7, 2, -5.7 } },
+				{ { -1.1, 3.8, -2.7, -0.8, 3.1, -3.8, 0, 2.5, -4.7, 1.1, 2, -5.3, 2, 1.9, -5.5, 2.5, 2, -5.6 } },
+				{ { -1.1, 3.8, -2.6, -0.9, 3.1, -3.7, -0.1, 2.4, -4.7, 1, 2, -5.3, 1.8, 1.9, -5.5, 2.4, 1.9, -5.6 } },
+			},
+			[9] = {
+				{ { -1.4, 3.9, -3.2, -1.9, 3.5, -4.3, -2.8, 3, -5.4, -4, 2.7, -5.9, -4.8, 2.5, -6, -5.4, 2.5, -6.0 } },
+				{ { -1.3, 3.9, -3.3, -1.6, 3.4, -4.5, -2.2, 3, -5.7, -3.2, 2.6, -6.5, -4, 2.4, -6.8, -4.6, 2.4, -6.8 } },
+				{ { -1.2, 3.8, -3.4, -1.4, 3.4, -4.6, -1.7, 2.9, -6, -2.4, 2.5, -7, -3.1, 2.3, -7.4, -3.7, 2.2, -7.5 } },
+				{ { -1.1, 3.8, -3.5, -1.2, 3.3, -4.7, -1.3, 2.8, -6.1, -1.7, 2.4, -7.3, -2.2, 2.2, -7.9, -2.8, 2.1, -8.1 } },
+				{ { -1, 3.8, -3.6, -1, 3.3, -4.8, -0.9, 2.7, -6.2, -1, 2.4, -7.4, -1.4, 2.1, -8.2, -1.9, 2, -8.5 } },
+				{ { -1, 3.7, -3.7, -0.8, 3.2, -4.9, -0.5, 2.7, -6.2, -0.5, 2.3, -7.4, -0.7, 2.1, -8.3, -1, 1.9, -8.7 } },
+				{ { -0.9, 3.7, -3.7, -0.6, 3.2, -4.9, -0.2, 2.6, -6.2, 0, 2.2, -7.4, 0, 2, -8.2, -0.2, 1.9, -8.7 } },
+				{ { -0.9, 3.7, -3.8, -0.5, 3.2, -4.9, 0.1, 2.6, -6.1, 0.5, 2.2, -7.3, 0.6, 2, -8.1, 0.5, 1.8, -8.7 } },
+				{ { -0.9, 3.7, -3.8, -0.5, 3.1, -4.9, 0.3, 2.6, -6, 0.9, 2.2, -7.1, 1.2, 1.9, -7.9, 1.2, 1.8, -8.5 } },
+				{ { -0.9, 3.7, -3.8, -0.4, 3.1, -4.9, 0.4, 2.6, -6, 1.2, 2.2, -6.9, 1.6, 1.9, -7.6, 1.7, 1.8, -8.2 } },
+				{ { -0.9, 3.7, -3.8, -0.5, 3.1, -4.9, 0.4, 2.5, -5.9, 1.4, 2.2, -6.7, 2, 2, -7.3, 2.2, 1.9, -7.8 } },
+				{ { -0.9, 3.7, -3.8, -0.5, 3.1, -4.9, 0.4, 2.5, -5.8, 1.5, 2.2, -6.5, 2.2, 2, -7, 2.5, 1.9, -7.5 } },
+				{ { -0.9, 3.7, -3.7, -0.6, 3.1, -4.9, 0.4, 2.5, -5.8, 1.5, 2.1, -6.4, 2.2, 2, -6.8, 2.7, 1.9, -7.1 } },
+				{ { -1, 3.8, -3.7, -0.6, 3.1, -4.8, 0.3, 2.5, -5.8, 1.4, 2.1, -6.3, 2.2, 2, -6.6, 2.7, 2, -6.8 } },
+				{ { -1, 3.8, -3.7, -0.7, 3.1, -4.8, 0.2, 2.5, -5.7, 1.3, 2.1, -6.3, 2.1, 2, -6.5, 2.7, 2, -6.6 } },
+				{ { -1.1, 3.8, -3.6, -0.8, 3.1, -4.7, 0, 2.5, -5.7, 1.1, 2, -6.3, 2, 1.9, -6.5, 2.5, 2, -6.6 } },
+				{ { -1.1, 3.8, -3.6, -0.9, 3.1, -4.7, -0.1, 2.4, -5.7, 1, 2, -6.3, 1.8, 1.9, -6.5, 2.4, 1.9, -6.5 } },
+			},
+			[10] = {
+				{ { -1.4, 3.9, -3.8, -1.9, 3.5, -5, -2.8, 3, -6, -4, 2.7, -6.5, -4.8, 2.5, -6.6, -5.4, 2.5, -6.6 } },
+				{ { -1.3, 3.9, -4, -1.6, 3.4, -5.2, -2.2, 3, -6.4, -3.2, 2.6, -7.2, -4, 2.4, -7.5, -4.6, 2.4, -7.5 } },
+				{ { -1.2, 3.8, -4.1, -1.4, 3.4, -5.4, -1.7, 2.9, -6.7, -2.4, 2.5, -7.7, -3.1, 2.3, -8.2, -3.7, 2.2, -8.3 } },
+				{ { -1.1, 3.8, -4.3, -1.2, 3.3, -5.5, -1.3, 2.8, -6.9, -1.7, 2.4, -8, -2.2, 2.2, -8.6, -2.8, 2.1, -8.9 } },
+				{ { -1, 3.8, -4.4, -1, 3.3, -5.6, -0.9, 2.7, -7, -1, 2.4, -8.2, -1.4, 2.1, -8.9, -1.9, 2, -9.3 } },
+				{ { -1, 3.7, -4.5, -0.8, 3.2, -5.7, -0.5, 2.7, -7, -0.5, 2.3, -8.2, -0.7, 2.1, -9.1, -1, 1.9, -9.5 } },
+				{ { -0.9, 3.7, -4.5, -0.6, 3.2, -5.7, -0.2, 2.6, -7, 0, 2.2, -8.2, 0, 2, -9, -0.2, 1.9, -9.6 } },
+				{ { -0.9, 3.7, -4.6, -0.5, 3.2, -5.8, 0.1, 2.6, -6.9, 0.5, 2.2, -8.1, 0.6, 2, -8.9, 0.5, 1.8, -9.5 } },
+				{ { -0.9, 3.7, -4.6, -0.5, 3.1, -5.8, 0.3, 2.6, -6.8, 0.9, 2.2, -7.9, 1.2, 1.9, -8.7, 1.2, 1.8, -9.3 } },
+				{ { -0.9, 3.7, -4.6, -0.4, 3.1, -5.7, 0.4, 2.6, -6.8, 1.2, 2.2, -7.7, 1.6, 1.9, -8.4, 1.7, 1.8, -9.0 } },
+				{ { -0.9, 3.7, -4.6, -0.5, 3.1, -5.7, 0.4, 2.5, -6.7, 1.4, 2.2, -7.5, 2, 2, -8.1, 2.2, 1.9, -8.6 } },
+				{ { -0.9, 3.7, -4.6, -0.5, 3.1, -5.7, 0.4, 2.5, -6.6, 1.5, 2.2, -7.3, 2.2, 2, -7.8, 2.5, 1.9, -8.2 } },
+				{ { -0.9, 3.7, -4.5, -0.6, 3.1, -5.6, 0.4, 2.5, -6.6, 1.5, 2.1, -7.2, 2.2, 2, -7.5, 2.7, 1.9, -7.9 } },
+				{ { -1, 3.8, -4.5, -0.6, 3.1, -5.6, 0.3, 2.5, -6.5, 1.4, 2.1, -7.1, 2.2, 2, -7.3, 2.7, 2, -7.6 } },
+				{ { -1, 3.8, -4.4, -0.7, 3.1, -5.5, 0.2, 2.5, -6.5, 1.3, 2.1, -7, 2.1, 2, -7.2, 2.7, 2, -7.4 } },
+				{ { -1.1, 3.8, -4.3, -0.8, 3.1, -5.4, 0, 2.5, -6.4, 1.1, 2, -7, 2, 1.9, -7.2, 2.5, 2, -7.2 } },
+				{ { -1.1, 3.8, -4.2, -0.9, 3.1, -5.4, -0.1, 2.4, -6.3, 1, 2, -6.9, 1.8, 1.9, -7.2, 2.4, 1.9, -7.2 } },
 			},
 		} },
 	},
@@ -5223,23 +7801,458 @@ return {
 			},
 		} },
 	},
-} :: { [string]: { [string]: { hit: { number }, free: number, frames: number, near: { [number]: { { { number } } } } } } }
+	Cradle = {
+		Slam1 = { hit = { 84, 94 }, free = 100, frames = 180, near = {
+			[-0.42] = {
+				{ { -2.4, 3, -6.9, -1.1, 1.7, -9.6, 0.4, 1.2, -12.4, 2, 1.8, -15.2, 3.4, 3.1, -17.8, 4.9, 4.2, -20.5, 6.5, 4.8, -23.3 } },
+				{ { -2.3, 3.1, -6.9, -1, 1.7, -9.6, 0.5, 1, -12.3, 2, 1.2, -15.2, 3.5, 2.2, -17.9, 5, 3.3, -20.6, 6.6, 3.9, -23.3 } },
+				{ { -2.3, 3, -6.9, -1, 1.7, -9.6, 0.5, 0.8, -12.3, 2, 0.7, -15.1, 3.6, 1.5, -17.9, 5.1, 2.4, -20.6, 6.6, 3.1, -23.4 } },
+				{ { -2.4, 2.7, -6.9, -1.2, 1.3, -9.6, 0.3, 0.4, -12.3, 1.9, 0.4, -15.1, 3.5, 0.9, -17.9, 5, 1.7, -20.7, 6.5, 2.4, -23.4 } },
+				{ { -2.5, 2.4, -6.9, -1.3, 1, -9.6, 0.2, 0.3, -12.3, 1.8, 0.3, -15.1, 3.4, 0.6, -17.9, 4.9, 1.4, -20.7, 6.4, 2.1, -23.5 } },
+				{ { -2.5, 2.5, -6.9, -1.2, 1.1, -9.6, 0.3, 0.3, -12.3, 1.8, 0.3, -15.1, 3.4, 0.5, -17.9, 5, 1.1, -20.7, 6.5, 1.9, -23.5 } },
+				{ { -2.3, 2.7, -6.9, -1.1, 1.4, -9.6, 0.4, 0.4, -12.3, 1.9, 0.3, -15.1, 3.5, 0.4, -17.9, 5.1, 1, -20.7, 6.6, 1.7, -23.5 } },
+				{ { -2.3, 2.8, -6.9, -1, 1.4, -9.6, 0.4, 0.5, -12.3, 2, 0.3, -15.1, 3.5, 0.4, -17.9, 5.1, 0.8, -20.7, 6.7, 1.6, -23.5 } },
+				{ { -2.4, 2.5, -7, -1.1, 1.2, -9.6, 0.3, 0.3, -12.3, 1.9, 0.3, -15.1, 3.4, 0.3, -17.9, 5, 0.7, -20.7, 6.5, 1.4, -23.5 } },
+				{ { -2.5, 2.2, -7, -1.3, 0.8, -9.6, 0.2, 0.3, -12.3, 1.7, 0.3, -15.1, 3.3, 0.3, -17.9, 4.9, 0.6, -20.8, 6.4, 1.3, -23.5 } },
+				{ { -2.5, 2.2, -7, -1.3, 0.8, -9.6, 0.2, 0.3, -12.3, 1.7, 0.3, -15.1, 3.3, 0.3, -17.9, 4.8, 0.5, -20.8, 6.4, 1.1, -23.6 } },
+			},
+			[-0.25] = {
+				{ { -2.7, 3, -7, -1.9, 1.7, -9.8, -0.9, 1.2, -12.8, 0.2, 1.8, -15.8, 1.2, 3.1, -18.7, 2.2, 4.2, -21.6, 3.3, 4.8, -24.6 } },
+				{ { -2.7, 3.1, -7, -1.8, 1.7, -9.8, -0.8, 1, -12.8, 0.3, 1.2, -15.8, 1.3, 2.2, -18.8, 2.3, 3.3, -21.7, 3.4, 3.9, -24.7 } },
+				{ { -2.7, 3, -7, -1.8, 1.7, -9.8, -0.8, 0.8, -12.8, 0.3, 0.7, -15.8, 1.3, 1.5, -18.8, 2.4, 2.4, -21.7, 3.4, 3.1, -24.7 } },
+				{ { -2.8, 2.7, -7, -1.9, 1.3, -9.8, -0.9, 0.4, -12.8, 0.1, 0.4, -15.8, 1.2, 0.9, -18.8, 2.2, 1.7, -21.8, 3.3, 2.4, -24.8 } },
+				{ { -2.9, 2.4, -7, -2, 1, -9.8, -1, 0.3, -12.8, 0, 0.3, -15.8, 1.1, 0.6, -18.8, 2.2, 1.4, -21.8, 3.2, 2.1, -24.8 } },
+				{ { -2.8, 2.5, -7, -2, 1.1, -9.8, -1, 0.3, -12.8, 0.1, 0.3, -15.8, 1.2, 0.5, -18.8, 2.2, 1.1, -21.8, 3.3, 1.9, -24.8 } },
+				{ { -2.7, 2.7, -7, -1.9, 1.4, -9.8, -0.9, 0.4, -12.8, 0.2, 0.3, -15.8, 1.3, 0.4, -18.8, 2.3, 1, -21.8, 3.4, 1.7, -24.8 } },
+				{ { -2.7, 2.8, -7, -1.8, 1.4, -9.8, -0.8, 0.5, -12.8, 0.2, 0.3, -15.8, 1.3, 0.4, -18.8, 2.4, 0.8, -21.9, 3.4, 1.6, -24.8 } },
+				{ { -2.7, 2.5, -7, -1.9, 1.2, -9.8, -0.9, 0.3, -12.8, 0.1, 0.3, -15.8, 1.2, 0.3, -18.8, 2.3, 0.7, -21.9, 3.3, 1.4, -24.8 } },
+				{ { -2.9, 2.2, -7, -2, 0.8, -9.8, -1, 0.3, -12.8, -0, 0.3, -15.8, 1.1, 0.3, -18.8, 2.1, 0.6, -21.9, 3.2, 1.3, -24.9 } },
+				{ { -2.9, 2.2, -7, -2, 0.8, -9.8, -1.1, 0.3, -12.8, -0, 0.3, -15.8, 1, 0.3, -18.8, 2.1, 0.5, -21.9, 3.1, 1.1, -24.9 } },
+			},
+			[-0.08] = {
+				{ { -3.1, 3, -7, -2.7, 1.7, -10, -2.2, 1.2, -13.1, -1.7, 1.8, -16.3, -1.2, 3.1, -19.2, -0.7, 4.2, -22.2, -0.1, 4.8, -25.4 } },
+				{ { -3, 3.1, -7, -2.6, 1.7, -9.9, -2.1, 1, -13.1, -1.6, 1.2, -16.2, -1.1, 2.2, -19.3, -0.6, 3.3, -22.3, -0, 3.9, -25.5 } },
+				{ { -3, 3.1, -7, -2.6, 1.7, -9.9, -2.1, 0.8, -13, -1.6, 0.7, -16.2, -1, 1.5, -19.3, -0.5, 2.4, -22.4, 0, 3.1, -25.5 } },
+				{ { -3.1, 2.7, -7, -2.7, 1.3, -10, -2.3, 0.4, -13, -1.7, 0.4, -16.2, -1.2, 0.9, -19.4, -0.6, 1.7, -22.5, -0.1, 2.4, -25.6 } },
+				{ { -3.2, 2.4, -7, -2.8, 1, -10, -2.3, 0.3, -13, -1.8, 0.3, -16.2, -1.3, 0.6, -19.4, -0.7, 1.4, -22.5, -0.2, 2.1, -25.6 } },
+				{ { -3.2, 2.5, -7, -2.8, 1.1, -10, -2.3, 0.3, -13, -1.8, 0.3, -16.2, -1.2, 0.5, -19.4, -0.7, 1.1, -22.5, -0.2, 1.9, -25.6 } },
+				{ { -3.1, 2.7, -7.1, -2.7, 1.4, -10, -2.2, 0.4, -13, -1.6, 0.3, -16.2, -1.1, 0.4, -19.4, -0.6, 1, -22.5, -0, 1.7, -25.6 } },
+				{ { -3, 2.8, -7.1, -2.6, 1.4, -10, -2.1, 0.5, -13, -1.6, 0.3, -16.2, -1.1, 0.4, -19.3, -0.5, 0.8, -22.5, -0, 1.6, -25.6 } },
+				{ { -3.1, 2.5, -7.1, -2.7, 1.2, -10, -2.2, 0.3, -13, -1.7, 0.3, -16.2, -1.2, 0.3, -19.3, -0.6, 0.7, -22.5, -0.1, 1.4, -25.7 } },
+				{ { -3.2, 2.2, -7.1, -2.8, 0.8, -10, -2.4, 0.3, -13, -1.8, 0.3, -16.2, -1.3, 0.3, -19.3, -0.8, 0.6, -22.5, -0.2, 1.3, -25.7 } },
+				{ { -3.2, 2.2, -7.1, -2.9, 0.8, -10, -2.4, 0.3, -13, -1.9, 0.3, -16.2, -1.3, 0.3, -19.3, -0.8, 0.5, -22.5, -0.3, 1.1, -25.7 } },
+			},
+		} },
+		Sweep1 = { hit = { 86, 104 }, free = 112, frames = 198, near = {
+			[-0.42] = {
+				{ { -2.3, 4, -7.4, -1.3, 3.4, -10.5, -0.8, 3.8, -13.6, -1.1, 4.6, -16.7, -2.4, 5.3, -19.6, -4.9, 5.5, -21.7, -8.1, 5.5, -22.4 } },
+				{ { -2.1, 3.9, -7.4, -1.1, 3.2, -10.4, -0.4, 3.5, -13.6, -0.4, 4.3, -16.7, -1.5, 5.1, -19.6, -3.7, 5.3, -21.9, -6.8, 5.4, -23.0 } },
+				{ { -2, 3.8, -7.4, -0.8, 3.1, -10.3, 0.1, 3.2, -13.5, 0.3, 4, -16.6, -0.6, 4.9, -19.6, -2.6, 5.3, -22.1, -5.5, 5.3, -23.5 } },
+				{ { -1.8, 3.7, -7.4, -0.6, 2.9, -10.3, 0.5, 2.9, -13.3, 0.9, 3.7, -16.5, 0.4, 4.7, -19.5, -1.4, 5.2, -22.2, -4.1, 5.2, -24.0 } },
+				{ { -1.7, 3.6, -7.4, -0.3, 2.8, -10.2, 0.9, 2.7, -13.2, 1.5, 3.4, -16.3, 1.3, 4.4, -19.4, -0.1, 5.1, -22.2, -2.6, 5.2, -24.3 } },
+				{ { -1.6, 3.6, -7.4, -0.1, 2.8, -10.1, 1.3, 2.6, -13.1, 2.2, 3.2, -16.1, 2.2, 4.2, -19.2, 1.1, 5, -22.2, -1.1, 5.2, -24.5 } },
+				{ { -1.4, 3.5, -7.3, 0.2, 2.7, -10, 1.7, 2.4, -12.9, 2.8, 2.9, -15.9, 3, 3.9, -19, 2.3, 4.8, -22, 0.4, 5.2, -24.6 } },
+				{ { -1.3, 3.5, -7.3, 0.5, 2.7, -9.9, 2.1, 2.4, -12.7, 3.4, 2.7, -15.7, 3.9, 3.7, -18.7, 3.5, 4.7, -21.8, 1.9, 5.2, -24.6 } },
+				{ { -1.1, 3.5, -7.3, 0.7, 2.7, -9.8, 2.5, 2.3, -12.5, 4, 2.6, -15.4, 4.8, 3.5, -18.4, 4.7, 4.5, -21.5, 3.5, 5.2, -24.4 } },
+				{ { -1, 3.5, -7.2, 1, 2.7, -9.7, 2.9, 2.3, -12.3, 4.6, 2.4, -15.1, 5.6, 3.3, -18, 5.8, 4.4, -21.1, 5, 5.1, -24.1 } },
+				{ { -0.8, 3.5, -7.2, 1.2, 2.7, -9.6, 3.3, 2.3, -12, 5.2, 2.3, -14.7, 6.4, 3.1, -17.6, 7, 4.2, -20.6, 6.5, 5.1, -23.7 } },
+				{ { -0.7, 3.5, -7.2, 1.4, 2.7, -9.5, 3.7, 2.3, -11.8, 5.7, 2.3, -14.3, 7.3, 2.9, -17.1, 8.1, 4, -20, 8, 5, -23.1 } },
+				{ { -0.6, 3.5, -7.1, 1.6, 2.7, -9.3, 4, 2.3, -11.5, 6.2, 2.3, -13.9, 8.1, 2.8, -16.5, 9.2, 3.8, -19.4, 9.5, 4.9, -22.4 } },
+				{ { -0.5, 3.5, -7.1, 1.8, 2.7, -9.2, 4.3, 2.3, -11.3, 6.7, 2.3, -13.4, 8.8, 2.7, -15.9, 10.2, 3.6, -18.7, 10.8, 4.8, -21.6 } },
+				{ { -0.4, 3.5, -7, 2, 2.7, -9.1, 4.6, 2.4, -11, 7.1, 2.3, -13, 9.4, 2.6, -15.3, 11.1, 3.5, -17.9, 12.2, 4.6, -20.8 } },
+				{ { -0.4, 3.5, -7, 2.1, 2.7, -9, 4.8, 2.4, -10.8, 7.4, 2.3, -12.6, 9.9, 2.5, -14.7, 12, 3.3, -17.1, 13.3, 4.5, -19.8 } },
+				{ { -0.3, 3.5, -7, 2.1, 2.8, -9, 4.9, 2.4, -10.6, 7.7, 2.4, -12.3, 10.4, 2.5, -14.1, 12.7, 3.2, -16.3, 14.4, 4.3, -18.8 } },
+				{ { -0.3, 3.5, -7, 2.2, 2.8, -8.9, 5, 2.4, -10.5, 7.9, 2.4, -12, 10.7, 2.5, -13.6, 13.2, 3.1, -15.6, 15.3, 4.1, -17.9 } },
+				{ { -0.3, 3.5, -7, 2.2, 2.8, -8.9, 5.1, 2.5, -10.4, 8, 2.4, -11.8, 10.9, 2.5, -13.2, 13.7, 3, -14.9, 16, 4, -17.0 } },
+			},
+			[-0.25] = {
+				{ { -2.7, 4, -7.5, -2.2, 3.4, -10.6, -2.2, 3.8, -13.9, -3, 4.6, -16.9, -4.8, 5.3, -19.5, -7.6, 5.5, -21.1, -10.9, 5.5, -21.2 } },
+				{ { -2.5, 3.9, -7.5, -1.9, 3.2, -10.6, -1.8, 3.5, -13.8, -2.3, 4.3, -16.9, -3.9, 5.1, -19.6, -6.5, 5.4, -21.5, -9.7, 5.4, -22.1 } },
+				{ { -2.4, 3.8, -7.5, -1.7, 3.1, -10.6, -1.3, 3.2, -13.8, -1.7, 4, -16.9, -3, 4.9, -19.7, -5.4, 5.3, -21.9, -8.5, 5.3, -22.8 } },
+				{ { -2.2, 3.7, -7.5, -1.4, 2.9, -10.5, -0.9, 2.9, -13.7, -1, 3.7, -16.9, -2.1, 4.7, -19.8, -4.2, 5.2, -22.2, -7.2, 5.2, -23.4 } },
+				{ { -2.1, 3.6, -7.5, -1.1, 2.8, -10.5, -0.4, 2.7, -13.7, -0.4, 3.4, -16.8, -1.1, 4.4, -19.8, -3, 5.1, -22.4, -5.8, 5.2, -24.0 } },
+				{ { -1.9, 3.6, -7.5, -0.9, 2.8, -10.5, -0, 2.6, -13.6, 0.3, 3.2, -16.7, -0.2, 4.2, -19.8, -1.8, 5, -22.5, -4.4, 5.2, -24.4 } },
+				{ { -1.8, 3.5, -7.5, -0.6, 2.7, -10.4, 0.4, 2.4, -13.5, 0.9, 2.9, -16.6, 0.7, 3.9, -19.7, -0.6, 4.8, -22.5, -2.9, 5.2, -24.8 } },
+				{ { -1.6, 3.5, -7.5, -0.3, 2.7, -10.3, 0.8, 2.4, -13.3, 1.6, 2.7, -16.5, 1.6, 3.7, -19.6, 0.6, 4.7, -22.5, -1.4, 5.2, -25.0 } },
+				{ { -1.5, 3.5, -7.4, -0.1, 2.7, -10.2, 1.3, 2.3, -13.2, 2.2, 2.6, -16.3, 2.5, 3.5, -19.4, 1.9, 4.5, -22.4, 0.2, 5.2, -25.1 } },
+				{ { -1.3, 3.5, -7.4, 0.2, 2.7, -10.1, 1.7, 2.3, -13, 2.8, 2.4, -16, 3.4, 3.3, -19.1, 3.1, 4.4, -22.2, 1.8, 5.1, -25.0 } },
+				{ { -1.2, 3.5, -7.4, 0.5, 2.7, -10, 2.1, 2.3, -12.8, 3.5, 2.3, -15.8, 4.3, 3.1, -18.8, 4.3, 4.2, -21.9, 3.3, 5.1, -24.8 } },
+				{ { -1.1, 3.5, -7.3, 0.7, 2.7, -9.9, 2.5, 2.3, -12.6, 4.1, 2.3, -15.4, 5.2, 2.9, -18.4, 5.5, 4, -21.5, 4.9, 5, -24.5 } },
+				{ { -0.9, 3.5, -7.3, 0.9, 2.7, -9.8, 2.9, 2.3, -12.4, 4.7, 2.3, -15.1, 6, 2.8, -18, 6.6, 3.8, -21, 6.4, 4.9, -24.1 } },
+				{ { -0.8, 3.5, -7.3, 1.1, 2.7, -9.7, 3.2, 2.3, -12.2, 5.2, 2.3, -14.7, 6.8, 2.7, -17.5, 7.8, 3.6, -20.5, 7.9, 4.8, -23.5 } },
+				{ { -0.8, 3.5, -7.3, 1.3, 2.7, -9.7, 3.5, 2.4, -12, 5.7, 2.3, -14.4, 7.6, 2.6, -17, 8.8, 3.5, -19.9, 9.4, 4.6, -22.9 } },
+				{ { -0.7, 3.5, -7.2, 1.4, 2.7, -9.6, 3.8, 2.4, -11.8, 6.1, 2.3, -14.1, 8.2, 2.5, -16.5, 9.8, 3.3, -19.2, 10.7, 4.5, -22.1 } },
+				{ { -0.7, 3.5, -7.2, 1.5, 2.8, -9.5, 3.9, 2.4, -11.7, 6.4, 2.4, -13.8, 8.7, 2.5, -16, 10.6, 3.2, -18.6, 11.9, 4.3, -21.3 } },
+				{ { -0.7, 3.5, -7.2, 1.5, 2.8, -9.5, 4, 2.4, -11.5, 6.6, 2.4, -13.5, 9.1, 2.5, -15.6, 11.3, 3.1, -17.9, 12.9, 4.1, -20.5 } },
+				{ { -0.7, 3.5, -7.2, 1.5, 2.8, -9.5, 4.1, 2.5, -11.5, 6.8, 2.4, -13.3, 9.4, 2.5, -15.2, 11.8, 3, -17.4, 13.7, 4, -19.8 } },
+			},
+			[-0.08] = {
+				{ { -3.1, 4, -7.5, -3.1, 3.4, -10.7, -3.6, 3.8, -13.9, -5, 4.6, -16.7, -7.2, 5.3, -19, -10.2, 5.5, -20.1, -13.4, 5.5, -19.7 } },
+				{ { -2.9, 3.9, -7.5, -2.8, 3.2, -10.7, -3.2, 3.5, -13.9, -4.3, 4.3, -16.8, -6.3, 5.1, -19.3, -9.2, 5.4, -20.7, -12.4, 5.4, -20.7 } },
+				{ { -2.8, 3.8, -7.6, -2.5, 3.1, -10.7, -2.7, 3.2, -13.9, -3.6, 4, -16.9, -5.4, 4.9, -19.5, -8.1, 5.3, -21.2, -11.3, 5.3, -21.6 } },
+				{ { -2.6, 3.7, -7.6, -2.3, 2.9, -10.7, -2.3, 2.9, -13.9, -2.9, 3.7, -17, -4.5, 4.7, -19.7, -7, 5.2, -21.7, -10.1, 5.2, -22.4 } },
+				{ { -2.5, 3.6, -7.6, -2, 2.8, -10.7, -1.8, 2.7, -13.9, -2.3, 3.4, -17.1, -3.6, 4.4, -19.9, -5.8, 5.1, -22.1, -8.9, 5.2, -23.2 } },
+				{ { -2.3, 3.6, -7.6, -1.7, 2.8, -10.7, -1.4, 2.6, -13.9, -1.6, 3.2, -17.1, -2.7, 4.2, -20, -4.7, 5, -22.4, -7.5, 5.2, -23.9 } },
+				{ { -2.2, 3.5, -7.6, -1.4, 2.7, -10.6, -1, 2.4, -13.8, -1, 2.9, -17, -1.8, 3.9, -20, -3.5, 4.8, -22.6, -6.1, 5.2, -24.4 } },
+				{ { -2, 3.5, -7.6, -1.2, 2.7, -10.6, -0.5, 2.4, -13.8, -0.3, 2.7, -17, -0.8, 3.7, -20, -2.3, 4.7, -22.8, -4.7, 5.2, -24.9 } },
+				{ { -1.9, 3.5, -7.6, -0.9, 2.7, -10.5, -0.1, 2.3, -13.7, 0.3, 2.6, -16.9, 0.1, 3.5, -20, -1.1, 4.5, -22.8, -3.1, 5.2, -25.2 } },
+				{ { -1.7, 3.5, -7.5, -0.6, 2.7, -10.5, 0.4, 2.3, -13.6, 1, 2.4, -16.7, 1, 3.3, -19.9, 0.2, 4.4, -22.8, -1.6, 5.1, -25.4 } },
+				{ { -1.6, 3.5, -7.5, -0.3, 2.7, -10.4, 0.8, 2.3, -13.4, 1.7, 2.3, -16.6, 1.9, 3.1, -19.7, 1.4, 4.2, -22.7, -0, 5.1, -25.5 } },
+				{ { -1.4, 3.5, -7.5, -0.1, 2.7, -10.3, 1.3, 2.3, -13.3, 2.3, 2.3, -16.3, 2.9, 2.9, -19.5, 2.7, 4, -22.5, 1.6, 5, -25.4 } },
+				{ { -1.3, 3.5, -7.5, 0.2, 2.7, -10.3, 1.7, 2.3, -13.1, 3, 2.3, -16.1, 3.8, 2.8, -19.2, 3.9, 3.8, -22.2, 3.2, 4.9, -25.2 } },
+				{ { -1.2, 3.5, -7.4, 0.4, 2.7, -10.2, 2, 2.3, -12.9, 3.6, 2.3, -15.8, 4.7, 2.7, -18.8, 5.1, 3.6, -21.9, 4.7, 4.8, -24.9 } },
+				{ { -1.1, 3.5, -7.4, 0.5, 2.7, -10.1, 2.3, 2.4, -12.8, 4.1, 2.3, -15.5, 5.5, 2.6, -18.4, 6.3, 3.5, -21.5, 6.3, 4.6, -24.5 } },
+				{ { -1.1, 3.5, -7.4, 0.7, 2.7, -10.1, 2.6, 2.4, -12.6, 4.5, 2.3, -15.3, 6.2, 2.5, -18, 7.3, 3.3, -21, 7.7, 4.5, -24.0 } },
+				{ { -1, 3.5, -7.4, 0.8, 2.8, -10, 2.8, 2.4, -12.5, 4.9, 2.4, -15, 6.8, 2.5, -17.6, 8.2, 3.2, -20.5, 9, 4.3, -23.4 } },
+				{ { -1, 3.5, -7.4, 0.8, 2.8, -10, 2.9, 2.4, -12.4, 5.1, 2.4, -14.8, 7.3, 2.5, -17.3, 9, 3.1, -20, 10.1, 4.1, -22.8 } },
+				{ { -1, 3.5, -7.4, 0.8, 2.8, -10, 3, 2.5, -12.4, 5.3, 2.4, -14.7, 7.6, 2.5, -17, 9.6, 3, -19.5, 11.1, 4, -22.2 } },
+			},
+		} },
+		Slam2 = { hit = { 84, 94 }, free = 100, frames = 180, near = {
+			[-0.42] = {
+				{ { 3.3, 3.2, -7.7, 2.1, 1.9, -10.4, 0.5, 1.4, -13.2, -1, 2.1, -16, -2.5, 3.3, -18.6, -4, 4.4, -21.3, -5.5, 5, -24.1 } },
+				{ { 3.4, 3.3, -7.7, 2.1, 2, -10.4, 0.6, 1.2, -13.1, -0.9, 1.5, -16, -2.5, 2.4, -18.7, -4, 3.5, -21.4, -5.5, 4.1, -24.1 } },
+				{ { 3.4, 3.3, -7.7, 2.2, 1.9, -10.4, 0.7, 1, -13.1, -0.9, 0.9, -15.9, -2.4, 1.7, -18.7, -4, 2.6, -21.4, -5.5, 3.3, -24.2 } },
+				{ { 3.3, 2.9, -7.7, 2.1, 1.5, -10.4, 0.6, 0.6, -13.1, -1, 0.4, -15.9, -2.6, 0.9, -18.7, -4.1, 1.7, -21.5, -5.6, 2.4, -24.2 } },
+				{ { 3.2, 2.6, -7.7, 2, 1.2, -10.4, 0.5, 0.4, -13.1, -1.1, 0.3, -15.9, -2.6, 0.6, -18.7, -4.2, 1.4, -21.5, -5.7, 2.1, -24.3 } },
+				{ { 3.3, 2.7, -7.7, 2, 1.3, -10.4, 0.6, 0.4, -13.1, -1, 0.3, -15.9, -2.6, 0.5, -18.7, -4.1, 1.1, -21.5, -5.7, 1.9, -24.3 } },
+				{ { 3.4, 3, -7.7, 2.2, 1.6, -10.4, 0.7, 0.6, -13.1, -0.8, 0.3, -15.9, -2.4, 0.4, -18.7, -4, 1, -21.5, -5.5, 1.7, -24.3 } },
+				{ { 3.5, 3, -7.7, 2.2, 1.6, -10.4, 0.8, 0.7, -13.1, -0.8, 0.3, -15.9, -2.4, 0.4, -18.7, -3.9, 0.8, -21.5, -5.5, 1.6, -24.3 } },
+				{ { 3.4, 2.8, -7.7, 2.2, 1.4, -10.4, 0.7, 0.4, -13.1, -0.9, 0.3, -15.9, -2.4, 0.3, -18.7, -4, 0.7, -21.5, -5.5, 1.4, -24.3 } },
+				{ { 3.3, 2.4, -7.7, 2.1, 1.1, -10.4, 0.6, 0.3, -13.1, -0.9, 0.3, -15.9, -2.5, 0.3, -18.7, -4.1, 0.6, -21.5, -5.6, 1.3, -24.3 } },
+				{ { 3.3, 2.4, -7.7, 2.1, 1, -10.4, 0.6, 0.3, -13.1, -0.9, 0.3, -15.9, -2.5, 0.3, -18.7, -4, 0.5, -21.5, -5.6, 1.1, -24.3 } },
+			},
+			[-0.25] = {
+				{ { 3.7, 3.2, -7.8, 2.8, 1.9, -10.6, 1.8, 1.4, -13.7, 0.8, 2.1, -16.7, -0.2, 3.3, -19.5, -1.3, 4.4, -22.4, -2.3, 5, -25.4 } },
+				{ { 3.8, 3.3, -7.8, 2.9, 2, -10.6, 1.9, 1.2, -13.6, 0.8, 1.5, -16.6, -0.2, 2.4, -19.6, -1.2, 3.5, -22.5, -2.3, 4.1, -25.5 } },
+				{ { 3.8, 3.3, -7.8, 2.9, 1.9, -10.6, 1.9, 1, -13.6, 0.9, 0.9, -16.6, -0.2, 1.7, -19.6, -1.2, 2.6, -22.5, -2.3, 3.3, -25.5 } },
+				{ { 3.7, 2.9, -7.8, 2.8, 1.5, -10.6, 1.8, 0.6, -13.5, 0.8, 0.4, -16.6, -0.3, 0.9, -19.6, -1.4, 1.8, -22.6, -2.4, 2.4, -25.6 } },
+				{ { 3.6, 2.6, -7.8, 2.8, 1.2, -10.6, 1.8, 0.4, -13.5, 0.7, 0.3, -16.6, -0.4, 0.6, -19.6, -1.4, 1.4, -22.6, -2.5, 2.1, -25.6 } },
+				{ { 3.7, 2.7, -7.8, 2.8, 1.3, -10.6, 1.8, 0.4, -13.5, 0.8, 0.3, -16.6, -0.3, 0.5, -19.6, -1.4, 1.1, -22.6, -2.4, 1.9, -25.6 } },
+				{ { 3.8, 3, -7.8, 3, 1.6, -10.6, 2, 0.6, -13.5, 0.9, 0.3, -16.5, -0.2, 0.4, -19.6, -1.2, 1, -22.6, -2.3, 1.7, -25.6 } },
+				{ { 3.8, 3, -7.8, 3, 1.6, -10.6, 2, 0.7, -13.5, 1, 0.3, -16.5, -0.1, 0.4, -19.6, -1.2, 0.8, -22.6, -2.2, 1.6, -25.6 } },
+				{ { 3.8, 2.8, -7.8, 2.9, 1.4, -10.6, 1.9, 0.4, -13.5, 0.9, 0.3, -16.5, -0.2, 0.3, -19.6, -1.2, 0.7, -22.6, -2.3, 1.4, -25.6 } },
+				{ { 3.7, 2.4, -7.8, 2.8, 1.1, -10.6, 1.8, 0.3, -13.6, 0.8, 0.3, -16.5, -0.3, 0.3, -19.6, -1.3, 0.6, -22.6, -2.4, 1.3, -25.6 } },
+				{ { 3.7, 2.4, -7.8, 2.8, 1, -10.6, 1.9, 0.3, -13.6, 0.8, 0.3, -16.5, -0.2, 0.3, -19.6, -1.3, 0.5, -22.7, -2.3, 1.1, -25.7 } },
+			},
+			[-0.08] = {
+				{ { 4, 3.2, -7.8, 3.6, 1.9, -10.8, 3.1, 1.4, -13.9, 2.6, 2.1, -17.1, 2.1, 3.3, -20, 1.6, 4.4, -23, 1.1, 5, -26.2 } },
+				{ { 4.1, 3.3, -7.8, 3.7, 2, -10.7, 3.2, 1.2, -13.9, 2.7, 1.5, -17, 2.2, 2.4, -20.1, 1.6, 3.5, -23.1, 1.1, 4.1, -26.3 } },
+				{ { 4.1, 3.3, -7.8, 3.8, 1.9, -10.7, 3.3, 1, -13.8, 2.7, 0.9, -17, 2.2, 1.7, -20.1, 1.7, 2.6, -23.2, 1.1, 3.3, -26.3 } },
+				{ { 4, 2.9, -7.8, 3.6, 1.5, -10.7, 3.1, 0.6, -13.8, 2.6, 0.4, -17, 2.1, 0.9, -20.2, 1.5, 1.8, -23.3, 1, 2.4, -26.4 } },
+				{ { 4, 2.6, -7.8, 3.6, 1.2, -10.8, 3.1, 0.4, -13.8, 2.5, 0.3, -17, 2, 0.6, -20.2, 1.5, 1.4, -23.3, 0.9, 2.1, -26.4 } },
+				{ { 4, 2.7, -7.8, 3.6, 1.3, -10.8, 3.1, 0.4, -13.8, 2.6, 0.3, -17, 2.1, 0.5, -20.2, 1.5, 1.1, -23.3, 1, 1.9, -26.4 } },
+				{ { 4.2, 3, -7.8, 3.8, 1.6, -10.8, 3.3, 0.6, -13.8, 2.7, 0.3, -16.9, 2.2, 0.4, -20.1, 1.7, 1, -23.3, 1.1, 1.7, -26.4 } },
+				{ { 4.2, 3, -7.8, 3.8, 1.6, -10.8, 3.3, 0.7, -13.8, 2.8, 0.3, -16.9, 2.3, 0.4, -20.1, 1.7, 0.8, -23.3, 1.2, 1.6, -26.4 } },
+				{ { 4.1, 2.8, -7.8, 3.7, 1.4, -10.8, 3.3, 0.4, -13.8, 2.7, 0.3, -16.9, 2.2, 0.3, -20.1, 1.7, 0.7, -23.3, 1.1, 1.4, -26.4 } },
+				{ { 4, 2.4, -7.8, 3.6, 1.1, -10.8, 3.2, 0.3, -13.8, 2.6, 0.3, -16.9, 2.1, 0.3, -20.1, 1.6, 0.6, -23.3, 1, 1.3, -26.4 } },
+				{ { 4, 2.4, -7.9, 3.6, 1, -10.8, 3.2, 0.3, -13.8, 2.6, 0.3, -16.9, 2.1, 0.3, -20.1, 1.6, 0.5, -23.3, 1.1, 1.1, -26.5 } },
+			},
+		} },
+		Sweep2 = { hit = { 86, 104 }, free = 112, frames = 198, near = {
+			[-0.42] = {
+				{ { 3.2, 4.2, -8.2, 2.3, 3.6, -11.3, 1.8, 4, -14.4, 2, 4.8, -17.6, 3.4, 5.5, -20.4, 5.9, 5.7, -22.5, 9, 5.8, -23.2 } },
+				{ { 3.1, 4.1, -8.2, 2, 3.4, -11.2, 1.3, 3.7, -14.4, 1.4, 4.5, -17.5, 2.4, 5.3, -20.4, 4.7, 5.6, -22.7, 7.7, 5.6, -23.8 } },
+				{ { 2.9, 4, -8.2, 1.7, 3.3, -11.2, 0.9, 3.4, -14.3, 0.7, 4.2, -17.4, 1.5, 5.1, -20.4, 3.5, 5.5, -22.9, 6.4, 5.5, -24.3 } },
+				{ { 2.8, 3.9, -8.2, 1.5, 3.2, -11.1, 0.4, 3.2, -14.2, 0, 3.9, -17.3, 0.6, 4.9, -20.3, 2.3, 5.4, -23, 5, 5.5, -24.8 } },
+				{ { 2.6, 3.9, -8.2, 1.2, 3.1, -11, 0, 3, -14, -0.6, 3.7, -17.1, -0.3, 4.6, -20.2, 1.1, 5.3, -23, 3.6, 5.4, -25.1 } },
+				{ { 2.5, 3.8, -8.2, 1, 3, -11, -0.4, 2.8, -13.9, -1.2, 3.4, -17, -1.2, 4.4, -20, -0.1, 5.2, -23, 2.1, 5.4, -25.4 } },
+				{ { 2.3, 3.8, -8.2, 0.7, 3, -10.9, -0.8, 2.7, -13.7, -1.8, 3.2, -16.8, -2.1, 4.2, -19.8, -1.3, 5, -22.8, 0.6, 5.4, -25.5 } },
+				{ { 2.2, 3.7, -8.2, 0.5, 2.9, -10.8, -1.2, 2.6, -13.6, -2.4, 3, -16.5, -3, 3.9, -19.6, -2.5, 4.9, -22.6, -1, 5.4, -25.4 } },
+				{ { 2.1, 3.7, -8.1, 0.2, 2.9, -10.7, -1.6, 2.5, -13.3, -3, 2.8, -16.2, -3.8, 3.7, -19.2, -3.7, 4.7, -22.3, -2.5, 5.4, -25.3 } },
+				{ { 1.9, 3.7, -8.1, -0, 2.9, -10.6, -2, 2.5, -13.1, -3.6, 2.6, -15.9, -4.7, 3.5, -18.9, -4.9, 4.6, -21.9, -4.1, 5.4, -25.0 } },
+				{ { 1.8, 3.7, -8, -0.3, 2.9, -10.4, -2.4, 2.5, -12.9, -4.2, 2.6, -15.5, -5.5, 3.3, -18.4, -6, 4.4, -21.4, -5.6, 5.3, -24.5 } },
+				{ { 1.7, 3.7, -8, -0.5, 2.9, -10.3, -2.7, 2.5, -12.6, -4.8, 2.5, -15.1, -6.3, 3.1, -17.9, -7.1, 4.2, -20.9, -7.1, 5.2, -23.9 } },
+				{ { 1.5, 3.7, -8, -0.7, 2.9, -10.2, -3.1, 2.5, -12.4, -5.3, 2.5, -14.7, -7.1, 3, -17.4, -8.2, 4, -20.2, -8.5, 5.1, -23.3 } },
+				{ { 1.5, 3.7, -7.9, -0.9, 2.9, -10.1, -3.4, 2.5, -12.1, -5.8, 2.5, -14.3, -7.8, 2.9, -16.8, -9.2, 3.9, -19.5, -9.9, 5, -22.5 } },
+				{ { 1.4, 3.7, -7.9, -1, 2.9, -10, -3.6, 2.6, -11.9, -6.2, 2.5, -13.9, -8.5, 2.8, -16.2, -10.2, 3.7, -18.7, -11.2, 4.9, -21.6 } },
+				{ { 1.3, 3.7, -7.9, -1.1, 3, -9.9, -3.8, 2.6, -11.7, -6.5, 2.5, -13.5, -9, 2.7, -15.5, -11, 3.5, -17.9, -12.4, 4.7, -20.7 } },
+				{ { 1.3, 3.7, -7.9, -1.2, 3, -9.8, -4, 2.6, -11.5, -6.7, 2.6, -13.1, -9.4, 2.7, -15, -11.7, 3.4, -17.2, -13.4, 4.5, -19.7 } },
+				{ { 1.3, 3.7, -7.9, -1.2, 3, -9.8, -4, 2.7, -11.4, -6.9, 2.6, -12.9, -9.7, 2.7, -14.5, -12.3, 3.3, -16.4, -14.3, 4.4, -18.7 } },
+				{ { 1.3, 3.7, -7.9, -1.2, 3, -9.8, -4.1, 2.7, -11.3, -7, 2.6, -12.7, -10, 2.8, -14.1, -12.7, 3.2, -15.8, -15, 4.2, -17.8 } },
+			},
+			[-0.25] = {
+				{ { 3.6, 4.2, -8.3, 3.2, 3.6, -11.5, 3.2, 4, -14.7, 4, 4.8, -17.7, 5.8, 5.5, -20.3, 8.6, 5.7, -21.9, 11.8, 5.8, -22.0 } },
+				{ { 3.5, 4.1, -8.3, 2.9, 3.4, -11.4, 2.7, 3.7, -14.7, 3.3, 4.5, -17.7, 4.9, 5.3, -20.4, 7.5, 5.6, -22.3, 10.7, 5.6, -22.9 } },
+				{ { 3.3, 4, -8.3, 2.6, 3.3, -11.4, 2.2, 3.4, -14.6, 2.6, 4.2, -17.7, 3.9, 5.1, -20.6, 6.3, 5.5, -22.7, 9.4, 5.5, -23.6 } },
+				{ { 3.2, 3.9, -8.3, 2.3, 3.2, -11.4, 1.8, 3.2, -14.6, 1.9, 3.9, -17.7, 3, 4.9, -20.6, 5.1, 5.4, -23, 8.1, 5.5, -24.3 } },
+				{ { 3, 3.9, -8.3, 2.1, 3.1, -11.3, 1.4, 3, -14.5, 1.3, 3.7, -17.7, 2.1, 4.6, -20.6, 3.9, 5.3, -23.2, 6.7, 5.4, -24.8 } },
+				{ { 2.9, 3.8, -8.3, 1.8, 3, -11.3, 0.9, 2.8, -14.4, 0.7, 3.4, -17.6, 1.2, 4.4, -20.6, 2.7, 5.2, -23.3, 5.3, 5.4, -25.3 } },
+				{ { 2.7, 3.8, -8.3, 1.5, 3, -11.2, 0.5, 2.7, -14.3, 0, 3.2, -17.5, 0.3, 4.2, -20.5, 1.5, 5, -23.4, 3.8, 5.4, -25.6 } },
+				{ { 2.6, 3.7, -8.3, 1.3, 2.9, -11.2, 0.1, 2.6, -14.2, -0.6, 3, -17.3, -0.6, 3.9, -20.4, 0.3, 4.9, -23.3, 2.3, 5.4, -25.8 } },
+				{ { 2.4, 3.7, -8.3, 1, 2.9, -11.1, -0.3, 2.5, -14, -1.3, 2.8, -17.1, -1.5, 3.7, -20.2, -0.9, 4.7, -23.2, 0.7, 5.4, -25.9 } },
+				{ { 2.3, 3.7, -8.2, 0.7, 2.9, -11, -0.8, 2.5, -13.8, -1.9, 2.6, -16.9, -2.4, 3.5, -20, -2.1, 4.6, -23, -0.8, 5.4, -25.9 } },
+				{ { 2.1, 3.7, -8.2, 0.5, 2.9, -10.9, -1.2, 2.5, -13.7, -2.5, 2.6, -16.6, -3.3, 3.3, -19.7, -3.3, 4.4, -22.7, -2.4, 5.3, -25.7 } },
+				{ { 2, 3.7, -8.2, 0.2, 2.9, -10.8, -1.6, 2.5, -13.4, -3.2, 2.5, -16.3, -4.2, 3.1, -19.3, -4.5, 4.2, -22.3, -3.9, 5.2, -25.4 } },
+				{ { 1.9, 3.7, -8.1, 0, 2.9, -10.7, -2, 2.5, -13.2, -3.7, 2.5, -15.9, -5.1, 3, -18.9, -5.7, 4, -21.9, -5.5, 5.1, -24.9 } },
+				{ { 1.8, 3.7, -8.1, -0.2, 2.9, -10.6, -2.3, 2.6, -13, -4.3, 2.5, -15.6, -5.9, 2.9, -18.4, -6.8, 3.9, -21.3, -7, 5, -24.4 } },
+				{ { 1.7, 3.7, -8.1, -0.3, 2.9, -10.5, -2.6, 2.6, -12.8, -4.7, 2.5, -15.2, -6.6, 2.8, -17.9, -7.9, 3.7, -20.7, -8.4, 4.9, -23.7 } },
+				{ { 1.7, 3.7, -8.1, -0.4, 3, -10.4, -2.8, 2.6, -12.6, -5.1, 2.5, -14.9, -7.2, 2.7, -17.4, -8.8, 3.5, -20.1, -9.7, 4.7, -23.0 } },
+				{ { 1.6, 3.7, -8.1, -0.5, 3, -10.4, -3, 2.6, -12.5, -5.4, 2.6, -14.6, -7.8, 2.7, -16.9, -9.7, 3.4, -19.4, -10.9, 4.5, -22.2 } },
+				{ { 1.6, 3.7, -8.1, -0.6, 3, -10.3, -3.1, 2.7, -12.4, -5.7, 2.6, -14.4, -8.2, 2.7, -16.4, -10.3, 3.3, -18.8, -11.9, 4.4, -21.4 } },
+				{ { 1.6, 3.7, -8.1, -0.6, 3, -10.3, -3.1, 2.7, -12.3, -5.8, 2.7, -14.2, -8.5, 2.8, -16.1, -10.9, 3.2, -18.2, -12.8, 4.2, -20.6 } },
+			},
+			[-0.08] = {
+				{ { 4, 4.2, -8.3, 4, 3.6, -11.5, 4.6, 4, -14.7, 5.9, 4.8, -17.5, 8.1, 5.5, -19.8, 11.2, 5.7, -20.9, 14.4, 5.8, -20.5 } },
+				{ { 3.9, 4.1, -8.4, 3.7, 3.4, -11.5, 4.1, 3.7, -14.7, 5.2, 4.5, -17.7, 7.2, 5.3, -20.1, 10.1, 5.6, -21.5, 13.4, 5.6, -21.5 } },
+				{ { 3.7, 4, -8.4, 3.5, 3.3, -11.5, 3.7, 3.4, -14.8, 4.6, 4.2, -17.8, 6.3, 5.1, -20.3, 9, 5.5, -22, 12.3, 5.5, -22.4 } },
+				{ { 3.6, 3.9, -8.4, 3.2, 3.2, -11.5, 3.2, 3.2, -14.8, 3.9, 3.9, -17.8, 5.4, 4.9, -20.5, 7.9, 5.4, -22.5, 11.1, 5.5, -23.2 } },
+				{ { 3.4, 3.9, -8.4, 2.9, 3.1, -11.5, 2.8, 3, -14.8, 3.2, 3.7, -17.9, 4.5, 4.6, -20.7, 6.8, 5.3, -22.9, 9.8, 5.4, -24.0 } },
+				{ { 3.3, 3.8, -8.4, 2.7, 3, -11.5, 2.3, 2.8, -14.7, 2.6, 3.4, -17.9, 3.6, 4.4, -20.8, 5.6, 5.2, -23.2, 8.5, 5.4, -24.7 } },
+				{ { 3.1, 3.8, -8.4, 2.4, 3, -11.5, 1.9, 2.7, -14.7, 1.9, 3.2, -17.9, 2.7, 4.2, -20.9, 4.4, 5, -23.5, 7.1, 5.4, -25.3 } },
+				{ { 3, 3.7, -8.4, 2.1, 2.9, -11.4, 1.5, 2.6, -14.6, 1.3, 3, -17.8, 1.8, 3.9, -20.9, 3.2, 4.9, -23.6, 5.6, 5.4, -25.7 } },
+				{ { 2.8, 3.7, -8.4, 1.8, 2.9, -11.4, 1, 2.5, -14.5, 0.6, 2.8, -17.7, 0.9, 3.7, -20.8, 2, 4.7, -23.7, 4.1, 5.4, -26.1 } },
+				{ { 2.6, 3.7, -8.4, 1.5, 2.9, -11.3, 0.5, 2.5, -14.4, -0.1, 2.7, -17.6, -0.1, 3.5, -20.7, 0.8, 4.6, -23.6, 2.5, 5.4, -26.3 } },
+				{ { 2.5, 3.7, -8.4, 1.3, 2.9, -11.3, 0.1, 2.5, -14.3, -0.7, 2.6, -17.4, -1, 3.3, -20.5, -0.5, 4.4, -23.5, 0.9, 5.3, -26.3 } },
+				{ { 2.4, 3.7, -8.3, 1, 2.9, -11.2, -0.3, 2.5, -14.1, -1.4, 2.5, -17.2, -1.9, 3.1, -20.3, -1.7, 4.2, -23.4, -0.6, 5.2, -26.2 } },
+				{ { 2.3, 3.7, -8.3, 0.8, 2.9, -11.1, -0.7, 2.5, -14, -2, 2.5, -16.9, -2.9, 3, -20, -2.9, 4, -23.1, -2.2, 5.1, -26.0 } },
+				{ { 2.2, 3.7, -8.3, 0.6, 2.9, -11, -1.1, 2.6, -13.8, -2.6, 2.5, -16.7, -3.7, 2.9, -19.7, -4.2, 3.9, -22.7, -3.8, 5, -25.7 } },
+				{ { 2.1, 3.7, -8.3, 0.4, 2.9, -11, -1.4, 2.6, -13.6, -3.1, 2.5, -16.4, -4.5, 2.8, -19.3, -5.3, 3.7, -22.3, -5.3, 4.9, -25.3 } },
+				{ { 2, 3.7, -8.3, 0.3, 3, -10.9, -1.7, 2.6, -13.5, -3.6, 2.5, -16.1, -5.2, 2.8, -18.9, -6.4, 3.5, -21.8, -6.7, 4.7, -24.8 } },
+				{ { 2, 3.7, -8.3, 0.2, 3, -10.9, -1.8, 2.6, -13.4, -3.9, 2.6, -15.9, -5.8, 2.7, -18.5, -7.3, 3.4, -21.3, -8, 4.5, -24.3 } },
+				{ { 2, 3.7, -8.3, 0.2, 3, -10.8, -2, 2.7, -13.3, -4.2, 2.6, -15.7, -6.3, 2.7, -18.1, -8, 3.3, -20.8, -9.2, 4.4, -23.6 } },
+				{ { 2, 3.7, -8.3, 0.1, 3, -10.8, -2, 2.7, -13.2, -4.4, 2.7, -15.5, -6.6, 2.8, -17.8, -8.7, 3.2, -20.3, -10.1, 4.2, -23.0 } },
+			},
+		} },
+		Slam3 = { hit = { 84, 94 }, free = 100, frames = 180, near = {
+			[-0.42] = {
+				{ { -4.8, 3.9, -6.7, -3.5, 2.7, -9.4, -2, 2.2, -12.2, -0.5, 2.8, -14.9, 1, 4, -17.6, 2.5, 5.1, -20.2, 4, 5.7, -23.0 } },
+				{ { -4.7, 4, -6.7, -3.5, 2.7, -9.3, -2, 1.9, -12.1, -0.4, 2.2, -14.9, 1.1, 3.2, -17.6, 2.6, 4.2, -20.3, 4.2, 4.8, -23.1 } },
+				{ { -4.7, 4, -6.7, -3.5, 2.6, -9.3, -2, 1.8, -12.1, -0.4, 1.7, -14.9, 1.2, 2.4, -17.7, 2.7, 3.3, -20.4, 4.2, 4, -23.2 } },
+				{ { -4.8, 3.6, -6.7, -3.6, 2.3, -9.4, -2.1, 1.3, -12.1, -0.5, 1, -14.9, 1, 1.4, -17.7, 2.6, 2.3, -20.4, 4.1, 3, -23.2 } },
+				{ { -4.9, 3.3, -6.7, -3.7, 2, -9.4, -2.2, 1, -12.1, -0.6, 0.5, -14.9, 1, 0.8, -17.7, 2.5, 1.6, -20.5, 4, 2.3, -23.2 } },
+				{ { -4.9, 3.4, -6.7, -3.6, 2.1, -9.4, -2.1, 1.1, -12.1, -0.6, 0.5, -14.9, 1, 0.6, -17.7, 2.6, 1.3, -20.5, 4.1, 2, -23.3 } },
+				{ { -4.7, 3.7, -6.7, -3.5, 2.3, -9.4, -2, 1.3, -12.1, -0.5, 0.7, -14.9, 1.1, 0.6, -17.7, 2.7, 1.2, -20.5, 4.2, 1.9, -23.3 } },
+				{ { -4.7, 3.8, -6.7, -3.5, 2.4, -9.4, -2, 1.4, -12.1, -0.4, 0.7, -14.9, 1.1, 0.5, -17.7, 2.7, 1, -20.5, 4.2, 1.7, -23.3 } },
+				{ { -4.8, 3.5, -6.7, -3.6, 2.1, -9.4, -2.1, 1.1, -12.1, -0.5, 0.5, -14.9, 1, 0.4, -17.7, 2.6, 0.7, -20.5, 4.1, 1.4, -23.3 } },
+				{ { -4.9, 3.2, -6.7, -3.7, 1.8, -9.4, -2.2, 0.8, -12.1, -0.7, 0.3, -14.9, 0.9, 0.3, -17.7, 2.5, 0.6, -20.5, 4, 1.3, -23.3 } },
+				{ { -4.9, 3.2, -6.7, -3.7, 1.8, -9.4, -2.2, 0.8, -12.1, -0.7, 0.3, -14.9, 0.9, 0.3, -17.7, 2.4, 0.5, -20.5, 4, 1.1, -23.3 } },
+			},
+			[-0.25] = {
+				{ { -5.2, 3.9, -6.7, -4.3, 2.7, -9.6, -3.3, 2.2, -12.6, -2.2, 2.8, -15.6, -1.2, 4, -18.5, -0.2, 5.1, -21.3, 0.8, 5.7, -24.3 } },
+				{ { -5.1, 4, -6.7, -4.2, 2.7, -9.6, -3.2, 1.9, -12.6, -2.2, 2.2, -15.6, -1.1, 3.2, -18.5, -0.1, 4.2, -21.4, 0.9, 4.8, -24.4 } },
+				{ { -5.1, 4, -6.7, -4.2, 2.6, -9.6, -3.2, 1.8, -12.5, -2.1, 1.7, -15.6, -1.1, 2.4, -18.6, -0.1, 3.3, -21.5, 1, 4, -24.5 } },
+				{ { -5.2, 3.6, -6.8, -4.4, 2.3, -9.6, -3.4, 1.3, -12.5, -2.3, 1, -15.6, -1.2, 1.4, -18.6, -0.2, 2.3, -21.6, 0.9, 3, -24.6 } },
+				{ { -5.3, 3.4, -6.8, -4.4, 2, -9.6, -3.4, 1, -12.5, -2.4, 0.6, -15.5, -1.3, 0.8, -18.6, -0.3, 1.6, -21.6, 0.8, 2.3, -24.6 } },
+				{ { -5.2, 3.4, -6.8, -4.4, 2.1, -9.6, -3.4, 1.1, -12.5, -2.3, 0.5, -15.5, -1.3, 0.6, -18.6, -0.2, 1.3, -21.6, 0.9, 2, -24.6 } },
+				{ { -5.1, 3.7, -6.8, -4.3, 2.3, -9.6, -3.3, 1.3, -12.5, -2.2, 0.7, -15.5, -1.1, 0.6, -18.6, -0.1, 1.2, -21.6, 1, 1.9, -24.6 } },
+				{ { -5.1, 3.8, -6.8, -4.2, 2.4, -9.6, -3.2, 1.4, -12.5, -2.2, 0.7, -15.5, -1.1, 0.5, -18.6, -0, 1, -21.6, 1, 1.7, -24.6 } },
+				{ { -5.2, 3.5, -6.8, -4.3, 2.1, -9.6, -3.3, 1.1, -12.5, -2.3, 0.5, -15.5, -1.2, 0.4, -18.6, -0.2, 0.7, -21.6, 0.9, 1.4, -24.6 } },
+				{ { -5.3, 3.2, -6.8, -4.4, 1.8, -9.6, -3.5, 0.8, -12.5, -2.4, 0.3, -15.5, -1.3, 0.3, -18.6, -0.3, 0.6, -21.6, 0.8, 1.3, -24.6 } },
+				{ { -5.3, 3.2, -6.8, -4.5, 1.8, -9.6, -3.5, 0.8, -12.5, -2.4, 0.3, -15.5, -1.4, 0.3, -18.6, -0.3, 0.5, -21.6, 0.7, 1.1, -24.7 } },
+			},
+			[-0.08] = {
+				{ { -5.5, 3.9, -6.8, -5.1, 2.7, -9.7, -4.6, 2.2, -12.9, -4.1, 2.8, -16, -3.6, 4, -19, -3.1, 5.1, -22, -2.5, 5.7, -25.1 } },
+				{ { -5.5, 4, -6.8, -5.1, 2.7, -9.7, -4.6, 1.9, -12.8, -4, 2.2, -16, -3.5, 3.2, -19.1, -3, 4.2, -22.1, -2.5, 4.8, -25.2 } },
+				{ { -5.4, 4, -6.8, -5, 2.7, -9.7, -4.5, 1.8, -12.8, -4, 1.7, -16, -3.5, 2.4, -19.1, -2.9, 3.3, -22.2, -2.4, 4, -25.3 } },
+				{ { -5.6, 3.6, -6.8, -5.2, 2.3, -9.7, -4.7, 1.3, -12.8, -4.1, 1, -16, -3.6, 1.4, -19.1, -3.1, 2.3, -22.2, -2.5, 3, -25.4 } },
+				{ { -5.6, 3.4, -6.8, -5.2, 2, -9.7, -4.8, 1, -12.8, -4.2, 0.6, -16, -3.7, 0.8, -19.1, -3.1, 1.6, -22.3, -2.6, 2.3, -25.4 } },
+				{ { -5.6, 3.4, -6.8, -5.2, 2.1, -9.7, -4.7, 1.1, -12.8, -4.2, 0.5, -15.9, -3.6, 0.6, -19.1, -3.1, 1.3, -22.3, -2.6, 2, -25.4 } },
+				{ { -5.5, 3.7, -6.8, -5.1, 2.3, -9.7, -4.6, 1.3, -12.8, -4, 0.7, -15.9, -3.5, 0.6, -19.1, -3, 1.2, -22.3, -2.4, 1.9, -25.4 } },
+				{ { -5.4, 3.8, -6.8, -5, 2.4, -9.7, -4.5, 1.4, -12.8, -4, 0.7, -15.9, -3.5, 0.5, -19.1, -2.9, 1, -22.3, -2.4, 1.7, -25.4 } },
+				{ { -5.5, 3.5, -6.8, -5.1, 2.1, -9.7, -4.6, 1.1, -12.8, -4.1, 0.5, -15.9, -3.6, 0.4, -19.1, -3, 0.7, -22.3, -2.5, 1.4, -25.4 } },
+				{ { -5.6, 3.2, -6.8, -5.2, 1.8, -9.7, -4.8, 0.8, -12.8, -4.2, 0.3, -15.9, -3.7, 0.3, -19.1, -3.2, 0.6, -22.3, -2.7, 1.3, -25.4 } },
+				{ { -5.6, 3.2, -6.8, -5.3, 1.8, -9.8, -4.8, 0.8, -12.8, -4.3, 0.3, -15.9, -3.7, 0.3, -19.1, -3.2, 0.5, -22.3, -2.7, 1.1, -25.4 } },
+			},
+		} },
+		Sweep3 = { hit = { 86, 104 }, free = 112, frames = 198, near = {
+			[-0.42] = {
+				{ { -4.7, 4.9, -7.2, -3.8, 4.3, -10.3, -3.2, 4.7, -13.4, -3.5, 5.5, -16.5, -4.9, 6.2, -19.4, -7.3, 6.4, -21.5, -10.5, 6.5, -22.2 } },
+				{ { -4.5, 4.8, -7.2, -3.5, 4.1, -10.2, -2.8, 4.4, -13.4, -2.8, 5.3, -16.5, -3.9, 6, -19.4, -6.2, 6.3, -21.7, -9.2, 6.3, -22.8 } },
+				{ { -4.4, 4.7, -7.2, -3.2, 4, -10.2, -2.3, 4.1, -13.3, -2.2, 5, -16.4, -3, 5.8, -19.4, -5, 6.2, -21.9, -7.9, 6.3, -23.4 } },
+				{ { -4.3, 4.7, -7.2, -3, 3.9, -10.1, -1.9, 3.9, -13.2, -1.5, 4.7, -16.3, -2.1, 5.6, -19.4, -3.8, 6.1, -22, -6.5, 6.2, -23.8 } },
+				{ { -4.1, 4.6, -7.2, -2.7, 3.8, -10.1, -1.5, 3.7, -13.1, -0.9, 4.4, -16.2, -1.2, 5.4, -19.2, -2.6, 6, -22.1, -5.1, 6.2, -24.1 } },
+				{ { -4, 4.6, -7.2, -2.5, 3.7, -10, -1.1, 3.5, -12.9, -0.3, 4.1, -16, -0.3, 5.1, -19.1, -1.4, 5.9, -22, -3.6, 6.1, -24.4 } },
+				{ { -3.8, 4.5, -7.2, -2.2, 3.7, -9.9, -0.7, 3.4, -12.8, 0.3, 3.9, -15.8, 0.6, 4.9, -18.9, -0.1, 5.8, -21.9, -2, 6.1, -24.5 } },
+				{ { -3.7, 4.5, -7.2, -2, 3.7, -9.8, -0.3, 3.3, -12.6, 0.9, 3.7, -15.6, 1.5, 4.7, -18.6, 1.1, 5.7, -21.7, -0.5, 6.1, -24.5 } },
+				{ { -3.5, 4.5, -7.2, -1.7, 3.7, -9.7, 0.1, 3.3, -12.4, 1.6, 3.5, -15.3, 2.3, 4.5, -18.3, 2.2, 5.5, -21.4, 1.1, 6.1, -24.3 } },
+				{ { -3.4, 4.5, -7.1, -1.4, 3.7, -9.6, 0.5, 3.3, -12.2, 2.2, 3.4, -15, 3.2, 4.2, -17.9, 3.4, 5.3, -21, 2.6, 6.1, -24.0 } },
+				{ { -3.2, 4.4, -7.1, -1.2, 3.7, -9.5, 0.9, 3.3, -11.9, 2.7, 3.3, -14.6, 4, 4.1, -17.5, 4.5, 5.2, -20.5, 4.1, 6.1, -23.6 } },
+				{ { -3.1, 4.4, -7.1, -1, 3.7, -9.4, 1.3, 3.3, -11.7, 3.3, 3.3, -14.2, 4.9, 3.9, -17, 5.7, 5, -19.9, 5.6, 6, -23.0 } },
+				{ { -3, 4.4, -7, -0.8, 3.7, -9.2, 1.6, 3.3, -11.4, 3.8, 3.2, -13.8, 5.6, 3.7, -16.4, 6.7, 4.8, -19.3, 7, 5.9, -22.3 } },
+				{ { -2.9, 4.4, -7, -0.6, 3.7, -9.1, 1.9, 3.3, -11.2, 4.3, 3.2, -13.4, 6.4, 3.6, -15.8, 7.8, 4.6, -18.6, 8.4, 5.8, -21.5 } },
+				{ { -2.8, 4.5, -7, -0.5, 3.7, -9, 2.2, 3.3, -10.9, 4.7, 3.3, -12.9, 7, 3.6, -15.2, 8.7, 4.5, -17.8, 9.7, 5.6, -20.7 } },
+				{ { -2.8, 4.5, -6.9, -0.3, 3.7, -8.9, 2.4, 3.4, -10.7, 5, 3.3, -12.6, 7.5, 3.5, -14.6, 9.6, 4.3, -17, 10.9, 5.5, -19.7 } },
+				{ { -2.8, 4.5, -6.9, -0.3, 3.7, -8.9, 2.5, 3.4, -10.6, 5.3, 3.3, -12.2, 8, 3.5, -14.1, 10.3, 4.2, -16.2, 12, 5.3, -18.8 } },
+				{ { -2.7, 4.5, -6.9, -0.2, 3.8, -8.8, 2.6, 3.4, -10.4, 5.5, 3.4, -11.9, 8.3, 3.5, -13.6, 10.8, 4.1, -15.5, 12.8, 5.1, -17.8 } },
+				{ { -2.7, 4.5, -6.9, -0.2, 3.8, -8.8, 2.6, 3.5, -10.4, 5.6, 3.4, -11.7, 8.5, 3.5, -13.1, 11.2, 4, -14.8, 13.6, 5, -16.9 } },
+			},
+			[-0.25] = {
+				{ { -5.1, 4.9, -7.3, -4.6, 4.3, -10.4, -4.6, 4.7, -13.7, -5.5, 5.5, -16.7, -7.3, 6.2, -19.3, -10.1, 6.4, -20.9, -13.3, 6.5, -21.0 } },
+				{ { -4.9, 4.8, -7.3, -4.3, 4.1, -10.4, -4.2, 4.4, -13.6, -4.8, 5.3, -16.7, -6.3, 6, -19.4, -8.9, 6.3, -21.3, -12.1, 6.3, -21.9 } },
+				{ { -4.8, 4.7, -7.3, -4.1, 4, -10.4, -3.7, 4.1, -13.6, -4.1, 5, -16.7, -5.4, 5.8, -19.6, -7.8, 6.2, -21.7, -10.9, 6.3, -22.6 } },
+				{ { -4.6, 4.7, -7.3, -3.8, 3.9, -10.4, -3.3, 3.9, -13.6, -3.4, 4.7, -16.7, -4.5, 5.6, -19.6, -6.6, 6.1, -22, -9.6, 6.2, -23.3 } },
+				{ { -4.5, 4.6, -7.4, -3.5, 3.8, -10.4, -2.9, 3.7, -13.5, -2.8, 4.4, -16.7, -3.6, 5.4, -19.7, -5.4, 6, -22.2, -8.2, 6.2, -23.8 } },
+				{ { -4.4, 4.6, -7.4, -3.3, 3.7, -10.3, -2.4, 3.5, -13.4, -2.1, 4.1, -16.6, -2.6, 5.1, -19.6, -4.2, 5.9, -22.4, -6.8, 6.1, -24.3 } },
+				{ { -4.2, 4.5, -7.3, -3, 3.7, -10.3, -2, 3.4, -13.3, -1.5, 3.9, -16.5, -1.7, 4.9, -19.6, -3, 5.8, -22.4, -5.3, 6.1, -24.7 } },
+				{ { -4, 4.5, -7.3, -2.7, 3.7, -10.2, -1.6, 3.3, -13.2, -0.9, 3.7, -16.3, -0.8, 4.7, -19.4, -1.8, 5.7, -22.4, -3.8, 6.1, -24.9 } },
+				{ { -3.9, 4.5, -7.3, -2.5, 3.7, -10.1, -1.1, 3.3, -13.1, -0.2, 3.5, -16.2, 0.1, 4.5, -19.3, -0.6, 5.5, -22.3, -2.2, 6.1, -25.0 } },
+				{ { -3.7, 4.5, -7.3, -2.2, 3.7, -10, -0.7, 3.3, -12.9, 0.4, 3.4, -15.9, 1, 4.2, -19, 0.6, 5.3, -22.1, -0.6, 6.1, -24.9 } },
+				{ { -3.6, 4.4, -7.3, -1.9, 3.7, -9.9, -0.3, 3.3, -12.7, 1.1, 3.3, -15.7, 1.9, 4.1, -18.7, 1.8, 5.2, -21.8, 0.9, 6.1, -24.7 } },
+				{ { -3.5, 4.4, -7.2, -1.7, 3.7, -9.8, 0.1, 3.3, -12.5, 1.7, 3.3, -15.3, 2.8, 3.9, -18.3, 3, 5, -21.4, 2.5, 6, -24.4 } },
+				{ { -3.4, 4.4, -7.2, -1.5, 3.7, -9.7, 0.5, 3.3, -12.3, 2.3, 3.2, -15, 3.6, 3.8, -17.9, 4.2, 4.8, -20.9, 4, 5.9, -24.0 } },
+				{ { -3.3, 4.5, -7.2, -1.3, 3.7, -9.7, 0.8, 3.3, -12.1, 2.8, 3.3, -14.7, 4.4, 3.6, -17.4, 5.4, 4.6, -20.4, 5.5, 5.8, -23.4 } },
+				{ { -3.2, 4.5, -7.2, -1.1, 3.7, -9.6, 1.1, 3.3, -11.9, 3.3, 3.3, -14.3, 5.2, 3.6, -16.9, 6.4, 4.5, -19.8, 6.9, 5.6, -22.8 } },
+				{ { -3.1, 4.5, -7.1, -1, 3.7, -9.5, 1.3, 3.4, -11.7, 3.7, 3.3, -14, 5.8, 3.5, -16.4, 7.4, 4.3, -19.1, 8.3, 5.5, -22.0 } },
+				{ { -3.1, 4.5, -7.1, -0.9, 3.7, -9.4, 1.5, 3.4, -11.6, 4, 3.3, -13.7, 6.3, 3.5, -15.9, 8.2, 4.2, -18.5, 9.5, 5.3, -21.3 } },
+				{ { -3.1, 4.5, -7.1, -0.9, 3.8, -9.4, 1.6, 3.4, -11.5, 4.2, 3.4, -13.4, 6.7, 3.5, -15.5, 8.9, 4.1, -17.8, 10.5, 5.1, -20.5 } },
+				{ { -3.1, 4.5, -7.2, -0.9, 3.8, -9.4, 1.7, 3.5, -11.4, 4.4, 3.4, -13.2, 7, 3.5, -15.1, 9.4, 4, -17.3, 11.3, 5, -19.7 } },
+			},
+			[-0.08] = {
+				{ { -5.5, 4.9, -7.3, -5.5, 4.3, -10.5, -6.1, 4.7, -13.7, -7.4, 5.5, -16.5, -9.6, 6.2, -18.8, -12.6, 6.4, -19.9, -15.8, 6.5, -19.5 } },
+				{ { -5.3, 4.8, -7.4, -5.2, 4.2, -10.5, -5.6, 4.4, -13.7, -6.7, 5.3, -16.7, -8.7, 6, -19.1, -11.6, 6.3, -20.5, -14.8, 6.3, -20.5 } },
+				{ { -5.2, 4.7, -7.4, -4.9, 4, -10.5, -5.1, 4.1, -13.8, -6, 5, -16.8, -7.8, 5.8, -19.3, -10.5, 6.2, -21, -13.7, 6.3, -21.4 } },
+				{ { -5, 4.7, -7.4, -4.7, 3.9, -10.5, -4.7, 3.9, -13.8, -5.4, 4.7, -16.9, -6.9, 5.6, -19.6, -9.4, 6.1, -21.5, -12.6, 6.2, -22.3 } },
+				{ { -4.9, 4.6, -7.4, -4.4, 3.8, -10.5, -4.3, 3.7, -13.8, -4.7, 4.4, -16.9, -6, 5.4, -19.7, -8.3, 6, -21.9, -11.3, 6.2, -23.0 } },
+				{ { -4.7, 4.6, -7.4, -4.1, 3.7, -10.5, -3.8, 3.5, -13.8, -4.1, 4.1, -16.9, -5.1, 5.2, -19.8, -7.1, 5.9, -22.2, -10, 6.2, -23.7 } },
+				{ { -4.6, 4.5, -7.5, -3.9, 3.7, -10.5, -3.4, 3.4, -13.7, -3.4, 3.9, -16.9, -4.2, 4.9, -19.9, -5.9, 5.8, -22.5, -8.5, 6.1, -24.3 } },
+				{ { -4.4, 4.5, -7.5, -3.6, 3.7, -10.5, -2.9, 3.3, -13.6, -2.8, 3.7, -16.9, -3.3, 4.7, -19.9, -4.7, 5.7, -22.6, -7.1, 6.1, -24.8 } },
+				{ { -4.3, 4.5, -7.4, -3.3, 3.7, -10.4, -2.5, 3.3, -13.6, -2.1, 3.5, -16.8, -2.3, 4.5, -19.9, -3.5, 5.5, -22.7, -5.6, 6.1, -25.1 } },
+				{ { -4.1, 4.5, -7.4, -3, 3.7, -10.4, -2, 3.3, -13.4, -1.4, 3.4, -16.6, -1.4, 4.3, -19.8, -2.2, 5.3, -22.7, -4, 6.1, -25.3 } },
+				{ { -4, 4.4, -7.4, -2.7, 3.7, -10.3, -1.6, 3.3, -13.3, -0.7, 3.3, -16.5, -0.5, 4.1, -19.6, -1, 5.2, -22.6, -2.4, 6.1, -25.4 } },
+				{ { -3.8, 4.4, -7.4, -2.5, 3.7, -10.2, -1.1, 3.3, -13.2, -0.1, 3.3, -16.2, 0.5, 3.9, -19.4, 0.2, 5, -22.4, -0.8, 6, -25.3 } },
+				{ { -3.7, 4.4, -7.4, -2.3, 3.7, -10.2, -0.7, 3.3, -13, 0.6, 3.3, -16, 1.4, 3.8, -19.1, 1.5, 4.8, -22.1, 0.7, 5.9, -25.1 } },
+				{ { -3.6, 4.5, -7.4, -2.1, 3.7, -10.1, -0.4, 3.3, -12.9, 1.1, 3.3, -15.7, 2.3, 3.6, -18.7, 2.7, 4.6, -21.8, 2.3, 5.8, -24.8 } },
+				{ { -3.5, 4.5, -7.3, -1.9, 3.7, -10, -0.1, 3.3, -12.7, 1.7, 3.3, -15.4, 3.1, 3.6, -18.4, 3.8, 4.5, -21.4, 3.8, 5.6, -24.4 } },
+				{ { -3.5, 4.5, -7.3, -1.8, 3.7, -10, 0.2, 3.4, -12.6, 2.1, 3.3, -15.2, 3.8, 3.5, -18, 4.9, 4.3, -20.9, 5.3, 5.5, -23.9 } },
+				{ { -3.5, 4.5, -7.3, -1.7, 3.7, -9.9, 0.4, 3.4, -12.4, 2.5, 3.3, -14.9, 4.4, 3.5, -17.6, 5.8, 4.2, -20.4, 6.6, 5.3, -23.3 } },
+				{ { -3.4, 4.5, -7.3, -1.6, 3.8, -9.9, 0.5, 3.4, -12.4, 2.7, 3.4, -14.7, 4.8, 3.5, -17.2, 6.6, 4.1, -19.9, 7.7, 5.1, -22.7 } },
+				{ { -3.4, 4.5, -7.3, -1.6, 3.8, -9.9, 0.6, 3.5, -12.3, 2.9, 3.4, -14.6, 5.2, 3.5, -16.9, 7.2, 4, -19.4, 8.7, 5, -22.1 } },
+			},
+		} },
+		Slam4 = { hit = { 84, 94 }, free = 100, frames = 180, near = {
+			[-0.42] = {
+				{ { 3.8, 2.3, -6.1, 2.5, 1, -8.8, 1, 0.6, -11.6, -0.6, 1.2, -14.4, -2, 2.4, -17, -3.5, 3.5, -19.7, -5.1, 4.1, -22.5 } },
+				{ { 3.8, 2.4, -6.1, 2.6, 1, -8.8, 1.1, 0.4, -11.6, -0.5, 0.7, -14.4, -2, 1.7, -17.1, -3.5, 2.7, -19.8, -5.1, 3.4, -22.6 } },
+				{ { 3.9, 2.4, -6.1, 2.6, 1, -8.8, 1.1, 0.3, -11.5, -0.5, 0.5, -14.4, -2, 1.2, -17.1, -3.5, 2.1, -19.8, -5.1, 2.8, -22.6 } },
+				{ { 3.7, 2, -6.1, 2.5, 0.6, -8.8, 1, 0.3, -11.5, -0.6, 0.3, -14.3, -2.1, 0.8, -17.1, -3.7, 1.7, -19.9, -5.2, 2.4, -22.6 } },
+				{ { 3.7, 1.7, -6.1, 2.4, 0.4, -8.8, 0.9, 0.3, -11.5, -0.6, 0.3, -14.3, -2.2, 0.6, -17.1, -3.7, 1.4, -19.9, -5.3, 2.1, -22.7 } },
+				{ { 3.7, 1.8, -6.1, 2.5, 0.5, -8.8, 1, 0.3, -11.5, -0.6, 0.3, -14.3, -2.1, 0.5, -17.1, -3.7, 1.1, -19.9, -5.2, 1.9, -22.7 } },
+				{ { 3.9, 2.1, -6.1, 2.6, 0.7, -8.8, 1.1, 0.3, -11.5, -0.4, 0.3, -14.3, -2, 0.4, -17.1, -3.5, 1, -19.9, -5.1, 1.7, -22.7 } },
+				{ { 3.9, 2.1, -6.1, 2.7, 0.8, -8.8, 1.2, 0.3, -11.5, -0.3, 0.3, -14.3, -1.9, 0.4, -17.1, -3.5, 0.8, -19.9, -5, 1.6, -22.7 } },
+				{ { 3.8, 1.9, -6.1, 2.6, 0.5, -8.8, 1.1, 0.3, -11.5, -0.4, 0.3, -14.3, -2, 0.3, -17.1, -3.6, 0.7, -19.9, -5.1, 1.4, -22.7 } },
+				{ { 3.7, 1.6, -6.1, 2.5, 0.3, -8.8, 1, 0.3, -11.5, -0.5, 0.3, -14.3, -2.1, 0.3, -17.1, -3.6, 0.6, -19.9, -5.2, 1.3, -22.7 } },
+				{ { 3.7, 1.5, -6.1, 2.5, 0.3, -8.8, 1, 0.3, -11.5, -0.5, 0.3, -14.3, -2.1, 0.3, -17.1, -3.6, 0.5, -19.9, -5.2, 1.1, -22.7 } },
+			},
+			[-0.25] = {
+				{ { 4.1, 2.3, -6.2, 3.3, 1, -9, 2.3, 0.6, -12.1, 1.2, 1.2, -15.1, 0.2, 2.4, -17.9, -0.8, 3.5, -20.8, -1.9, 4.1, -23.8 } },
+				{ { 4.2, 2.4, -6.2, 3.4, 1, -9, 2.3, 0.4, -12, 1.3, 0.7, -15.1, 0.2, 1.7, -18, -0.8, 2.7, -20.9, -1.8, 3.4, -23.9 } },
+				{ { 4.2, 2.4, -6.2, 3.4, 1, -9, 2.4, 0.3, -12, 1.3, 0.5, -15, 0.3, 1.2, -18, -0.8, 2.1, -20.9, -1.8, 2.8, -23.9 } },
+				{ { 4.1, 2, -6.2, 3.3, 0.6, -9, 2.3, 0.3, -12, 1.2, 0.3, -15, 0.1, 0.8, -18, -0.9, 1.7, -21, -2, 2.4, -24.0 } },
+				{ { 4, 1.7, -6.2, 3.2, 0.4, -9, 2.2, 0.3, -11.9, 1.1, 0.3, -15, 0, 0.6, -18, -1, 1.4, -21, -2, 2.1, -24.0 } },
+				{ { 4.1, 1.8, -6.2, 3.3, 0.5, -9, 2.3, 0.3, -11.9, 1.2, 0.3, -15, 0.1, 0.5, -18, -0.9, 1.1, -21, -2, 1.9, -24.0 } },
+				{ { 4.2, 2.1, -6.2, 3.4, 0.7, -9, 2.4, 0.3, -11.9, 1.3, 0.3, -14.9, 0.3, 0.4, -18, -0.8, 1, -21, -1.8, 1.7, -24.0 } },
+				{ { 4.3, 2.1, -6.2, 3.5, 0.8, -9, 2.5, 0.3, -11.9, 1.4, 0.3, -14.9, 0.3, 0.4, -18, -0.7, 0.8, -21, -1.8, 1.6, -24.0 } },
+				{ { 4.2, 1.9, -6.2, 3.4, 0.5, -9, 2.4, 0.3, -11.9, 1.3, 0.3, -14.9, 0.3, 0.3, -18, -0.8, 0.7, -21, -1.9, 1.4, -24.0 } },
+				{ { 4.1, 1.6, -6.2, 3.3, 0.3, -9, 2.3, 0.3, -11.9, 1.2, 0.3, -14.9, 0.2, 0.3, -18, -0.9, 0.6, -21, -1.9, 1.3, -24.0 } },
+				{ { 4.1, 1.5, -6.2, 3.3, 0.3, -9, 2.3, 0.3, -11.9, 1.2, 0.3, -14.9, 0.2, 0.3, -18, -0.9, 0.5, -21, -1.9, 1.1, -24.1 } },
+			},
+			[-0.08] = {
+				{ { 4.5, 2.3, -6.2, 4.1, 1, -9.2, 3.6, 0.6, -12.3, 3.1, 1.2, -15.5, 2.6, 2.4, -18.4, 2.1, 3.5, -21.5, 1.5, 4.1, -24.6 } },
+				{ { 4.6, 2.4, -6.2, 4.2, 1, -9.2, 3.7, 0.4, -12.3, 3.1, 0.7, -15.5, 2.6, 1.7, -18.5, 2.1, 2.7, -21.6, 1.6, 3.4, -24.7 } },
+				{ { 4.6, 2.4, -6.2, 4.2, 1, -9.2, 3.7, 0.3, -12.2, 3.2, 0.5, -15.4, 2.6, 1.2, -18.6, 2.1, 2.1, -21.6, 1.6, 2.8, -24.8 } },
+				{ { 4.5, 2, -6.2, 4.1, 0.6, -9.2, 3.6, 0.3, -12.2, 3, 0.3, -15.4, 2.5, 0.8, -18.6, 2, 1.7, -21.7, 1.4, 2.4, -24.8 } },
+				{ { 4.4, 1.7, -6.2, 4, 0.4, -9.2, 3.5, 0.3, -12.2, 3, 0.3, -15.4, 2.4, 0.6, -18.6, 1.9, 1.4, -21.7, 1.4, 2.1, -24.8 } },
+				{ { 4.5, 1.8, -6.2, 4.1, 0.5, -9.2, 3.6, 0.3, -12.2, 3, 0.3, -15.4, 2.5, 0.5, -18.6, 2, 1.1, -21.7, 1.4, 1.9, -24.8 } },
+				{ { 4.6, 2.1, -6.2, 4.2, 0.7, -9.2, 3.7, 0.3, -12.2, 3.2, 0.3, -15.3, 2.6, 0.4, -18.5, 2.1, 1, -21.7, 1.6, 1.7, -24.8 } },
+				{ { 4.6, 2.1, -6.2, 4.3, 0.8, -9.2, 3.8, 0.3, -12.2, 3.2, 0.3, -15.3, 2.7, 0.4, -18.5, 2.2, 0.8, -21.7, 1.6, 1.6, -24.8 } },
+				{ { 4.6, 1.9, -6.2, 4.2, 0.5, -9.2, 3.7, 0.3, -12.2, 3.2, 0.3, -15.3, 2.6, 0.3, -18.5, 2.1, 0.7, -21.7, 1.6, 1.4, -24.8 } },
+				{ { 4.4, 1.6, -6.2, 4.1, 0.3, -9.2, 3.6, 0.3, -12.2, 3.1, 0.3, -15.3, 2.5, 0.3, -18.5, 2, 0.6, -21.7, 1.5, 1.3, -24.8 } },
+				{ { 4.5, 1.5, -6.2, 4.1, 0.3, -9.2, 3.6, 0.3, -12.2, 3.1, 0.3, -15.3, 2.6, 0.3, -18.5, 2, 0.5, -21.7, 1.5, 1.1, -24.8 } },
+			},
+		} },
+		Sweep4 = { hit = { 86, 104 }, free = 112, frames = 198, near = {
+			[-0.42] = {
+				{ { 3.7, 3.3, -6.6, 2.8, 2.7, -9.7, 2.2, 3.1, -12.9, 2.5, 3.9, -16, 3.9, 4.6, -18.9, 6.3, 4.8, -20.9, 9.5, 4.8, -21.6 } },
+				{ { 3.5, 3.2, -6.7, 2.5, 2.5, -9.6, 1.8, 2.8, -12.8, 1.8, 3.6, -15.9, 2.9, 4.4, -18.9, 5.2, 4.7, -21.2, 8.2, 4.7, -22.2 } },
+				{ { 3.4, 3.1, -6.7, 2.2, 2.4, -9.6, 1.3, 2.5, -12.7, 1.2, 3.3, -15.8, 2, 4.2, -18.8, 4, 4.6, -21.3, 6.9, 4.6, -22.8 } },
+				{ { 3.3, 3, -6.6, 2, 2.3, -9.5, 0.9, 2.3, -12.6, 0.5, 3, -15.7, 1.1, 4, -18.8, 2.8, 4.5, -21.4, 5.5, 4.6, -23.2 } },
+				{ { 3.1, 3, -6.6, 1.7, 2.2, -9.5, 0.5, 2.1, -12.5, -0.1, 2.8, -15.6, 0.2, 3.7, -18.6, 1.6, 4.4, -21.5, 4.1, 4.5, -23.5 } },
+				{ { 3, 2.9, -6.6, 1.5, 2.1, -9.4, 0.1, 1.9, -12.3, -0.7, 2.5, -15.4, -0.7, 3.5, -18.5, 0.4, 4.3, -21.4, 2.6, 4.5, -23.8 } },
+				{ { 2.8, 2.9, -6.6, 1.2, 2.1, -9.3, -0.3, 1.8, -12.1, -1.3, 2.3, -15.2, -1.6, 3.3, -18.3, -0.8, 4.2, -21.3, 1.1, 4.5, -23.9 } },
+				{ { 2.7, 2.8, -6.6, 1, 2, -9.2, -0.7, 1.7, -12, -1.9, 2.1, -14.9, -2.5, 3, -18, -2, 4, -21, -0.5, 4.5, -23.8 } },
+				{ { 2.6, 2.8, -6.5, 0.7, 2, -9.1, -1.1, 1.6, -11.8, -2.5, 1.9, -14.7, -3.3, 2.8, -17.7, -3.2, 3.9, -20.7, -2, 4.5, -23.7 } },
+				{ { 2.4, 2.8, -6.5, 0.5, 2, -9, -1.5, 1.6, -11.5, -3.1, 1.8, -14.3, -4.2, 2.6, -17.3, -4.4, 3.7, -20.3, -3.6, 4.5, -23.4 } },
+				{ { 2.3, 2.8, -6.5, 0.2, 2, -8.8, -1.9, 1.6, -11.3, -3.7, 1.7, -14, -5, 2.4, -16.8, -5.5, 3.5, -19.8, -5.1, 4.4, -22.9 } },
+				{ { 2.2, 2.8, -6.4, 0, 2, -8.7, -2.2, 1.6, -11, -4.3, 1.6, -13.6, -5.8, 2.2, -16.3, -6.6, 3.3, -19.3, -6.6, 4.4, -22.4 } },
+				{ { 2.1, 2.8, -6.4, -0.2, 2, -8.6, -2.6, 1.6, -10.8, -4.8, 1.6, -13.1, -6.6, 2.1, -15.8, -7.7, 3.2, -18.6, -8, 4.3, -21.7 } },
+				{ { 2, 2.8, -6.3, -0.4, 2, -8.5, -2.9, 1.7, -10.5, -5.2, 1.6, -12.7, -7.3, 2, -15.2, -8.7, 3, -17.9, -9.4, 4.1, -20.9 } },
+				{ { 1.9, 2.8, -6.3, -0.5, 2.1, -8.4, -3.1, 1.7, -10.3, -5.6, 1.6, -12.3, -7.9, 1.9, -14.6, -9.7, 2.8, -17.1, -10.7, 4, -20.0 } },
+				{ { 1.8, 2.8, -6.3, -0.6, 2.1, -8.3, -3.3, 1.7, -10.1, -6, 1.7, -11.9, -8.5, 1.9, -14, -10.5, 2.7, -16.4, -11.9, 3.8, -19.1 } },
+				{ { 1.8, 2.8, -6.3, -0.7, 2.1, -8.2, -3.4, 1.8, -9.9, -6.2, 1.7, -11.6, -8.9, 1.9, -13.4, -11.2, 2.5, -15.6, -12.9, 3.7, -18.1 } },
+				{ { 1.8, 2.8, -6.3, -0.7, 2.1, -8.2, -3.5, 1.8, -9.8, -6.4, 1.7, -11.3, -9.2, 1.9, -12.9, -11.8, 2.4, -14.8, -13.8, 3.5, -17.1 } },
+				{ { 1.8, 2.8, -6.3, -0.7, 2.1, -8.2, -3.6, 1.8, -9.7, -6.5, 1.8, -11.1, -9.4, 1.9, -12.5, -12.2, 2.3, -14.2, -14.5, 3.3, -16.2 } },
+			},
+			[-0.25] = {
+				{ { 4.1, 3.3, -6.7, 3.6, 2.7, -9.9, 3.6, 3.1, -13.1, 4.4, 3.9, -16.1, 6.3, 4.6, -18.7, 9, 4.8, -20.3, 12.3, 4.8, -20.5 } },
+				{ { 3.9, 3.2, -6.7, 3.3, 2.5, -9.9, 3.2, 2.8, -13.1, 3.8, 3.6, -16.2, 5.3, 4.4, -18.9, 7.9, 4.7, -20.8, 11.1, 4.7, -21.3 } },
+				{ { 3.8, 3.1, -6.7, 3.1, 2.4, -9.8, 2.7, 2.5, -13, 3.1, 3.3, -16.2, 4.4, 4.2, -19, 6.8, 4.6, -21.1, 9.9, 4.6, -22.0 } },
+				{ { 3.7, 3, -6.8, 2.8, 2.3, -9.8, 2.3, 2.3, -13, 2.4, 3, -16.1, 3.5, 4, -19, 5.6, 4.5, -21.4, 8.6, 4.6, -22.7 } },
+				{ { 3.5, 3, -6.8, 2.6, 2.2, -9.8, 1.9, 2.1, -12.9, 1.8, 2.8, -16.1, 2.6, 3.7, -19.1, 4.4, 4.4, -21.6, 7.2, 4.5, -23.2 } },
+				{ { 3.4, 2.9, -6.7, 2.3, 2.1, -9.7, 1.4, 1.9, -12.8, 1.1, 2.5, -16, 1.7, 3.5, -19, 3.2, 4.3, -21.7, 5.8, 4.5, -23.7 } },
+				{ { 3.2, 2.9, -6.7, 2, 2.1, -9.6, 1, 1.8, -12.7, 0.5, 2.3, -15.9, 0.8, 3.3, -18.9, 2, 4.2, -21.8, 4.3, 4.5, -24.0 } },
+				{ { 3.1, 2.8, -6.7, 1.8, 2, -9.6, 0.6, 1.7, -12.6, -0.1, 2.1, -15.7, -0.1, 3, -18.8, 0.8, 4, -21.8, 2.8, 4.5, -24.3 } },
+				{ { 2.9, 2.8, -6.7, 1.5, 2, -9.5, 0.2, 1.6, -12.4, -0.8, 1.9, -15.5, -1, 2.8, -18.6, -0.4, 3.9, -21.6, 1.2, 4.5, -24.3 } },
+				{ { 2.8, 2.8, -6.7, 1.2, 2, -9.4, -0.3, 1.6, -12.3, -1.4, 1.8, -15.3, -1.9, 2.6, -18.4, -1.6, 3.7, -21.4, -0.3, 4.5, -24.3 } },
+				{ { 2.6, 2.8, -6.6, 1, 2, -9.3, -0.7, 1.6, -12.1, -2, 1.7, -15, -2.8, 2.4, -18.1, -2.8, 3.5, -21.1, -1.9, 4.4, -24.1 } },
+				{ { 2.5, 2.8, -6.6, 0.7, 2, -9.2, -1.1, 1.6, -11.9, -2.7, 1.6, -14.7, -3.7, 2.2, -17.7, -4, 3.3, -20.7, -3.4, 4.4, -23.8 } },
+				{ { 2.4, 2.8, -6.6, 0.5, 2, -9.1, -1.4, 1.7, -11.6, -3.2, 1.6, -14.4, -4.6, 2.1, -17.3, -5.2, 3.2, -20.3, -4.9, 4.3, -23.3 } },
+				{ { 2.3, 2.8, -6.5, 0.3, 2, -9, -1.8, 1.7, -11.4, -3.8, 1.6, -14, -5.4, 2, -16.8, -6.3, 3, -19.7, -6.4, 4.1, -22.8 } },
+				{ { 2.2, 2.8, -6.5, 0.2, 2.1, -8.9, -2.1, 1.7, -11.2, -4.2, 1.6, -13.6, -6.1, 1.9, -16.3, -7.4, 2.8, -19.1, -7.9, 4, -22.1 } },
+				{ { 2.2, 2.8, -6.5, 0.1, 2.1, -8.8, -2.3, 1.7, -11.1, -4.6, 1.7, -13.3, -6.7, 1.9, -15.8, -8.3, 2.7, -18.5, -9.2, 3.8, -21.4 } },
+				{ { 2.2, 2.8, -6.5, -0, 2.1, -8.8, -2.4, 1.8, -10.9, -4.9, 1.7, -13, -7.2, 1.9, -15.3, -9.1, 2.5, -17.8, -10.4, 3.7, -20.6 } },
+				{ { 2.2, 2.8, -6.5, -0.1, 2.1, -8.8, -2.6, 1.8, -10.8, -5.1, 1.7, -12.8, -7.6, 1.9, -14.8, -9.8, 2.4, -17.2, -11.4, 3.5, -19.8 } },
+				{ { 2.2, 2.8, -6.5, -0.1, 2.1, -8.8, -2.6, 1.8, -10.7, -5.3, 1.8, -12.6, -7.9, 1.9, -14.5, -10.3, 2.3, -16.6, -12.3, 3.3, -19.0 } },
+			},
+			[-0.08] = {
+				{ { 4.5, 3.3, -6.8, 4.5, 2.7, -9.9, 5.1, 3.1, -13.1, 6.4, 3.9, -16, 8.6, 4.6, -18.2, 11.6, 4.8, -19.3, 14.8, 4.8, -18.9 } },
+				{ { 4.3, 3.2, -6.8, 4.2, 2.5, -10, 4.6, 2.8, -13.2, 5.7, 3.6, -16.1, 7.7, 4.4, -18.5, 10.6, 4.7, -19.9, 13.8, 4.7, -19.9 } },
+				{ { 4.2, 3.1, -6.8, 3.9, 2.4, -10, 4.1, 2.5, -13.2, 5, 3.3, -16.2, 6.8, 4.2, -18.8, 9.5, 4.6, -20.5, 12.7, 4.6, -20.8 } },
+				{ { 4, 3, -6.8, 3.7, 2.3, -10, 3.7, 2.3, -13.2, 4.4, 3, -16.3, 5.9, 4, -19, 8.4, 4.5, -20.9, 11.6, 4.6, -21.7 } },
+				{ { 3.9, 3, -6.8, 3.4, 2.2, -9.9, 3.3, 2.1, -13.2, 3.7, 2.8, -16.3, 5, 3.7, -19.1, 7.3, 4.4, -21.3, 10.3, 4.5, -22.4 } },
+				{ { 3.8, 2.9, -6.8, 3.2, 2.1, -9.9, 2.8, 1.9, -13.1, 3.1, 2.5, -16.3, 4.1, 3.5, -19.2, 6.1, 4.3, -21.6, 9, 4.5, -23.1 } },
+				{ { 3.6, 2.9, -6.8, 2.9, 2.1, -9.9, 2.4, 1.8, -13.1, 2.4, 2.3, -16.3, 3.2, 3.3, -19.3, 4.9, 4.2, -21.9, 7.6, 4.5, -23.7 } },
+				{ { 3.5, 2.8, -6.8, 2.6, 2, -9.9, 2, 1.7, -13, 1.8, 2.1, -16.2, 2.3, 3, -19.3, 3.7, 4, -22, 6.1, 4.5, -24.2 } },
+				{ { 3.3, 2.8, -6.8, 2.3, 2, -9.8, 1.5, 1.6, -12.9, 1.1, 1.9, -16.1, 1.4, 2.8, -19.2, 2.5, 3.9, -22.1, 4.6, 4.5, -24.5 } },
+				{ { 3.2, 2.8, -6.8, 2, 2, -9.7, 1.1, 1.6, -12.8, 0.4, 1.8, -16, 0.5, 2.6, -19.1, 1.3, 3.7, -22.1, 3, 4.5, -24.7 } },
+				{ { 3, 2.8, -6.8, 1.8, 2, -9.7, 0.6, 1.6, -12.7, -0.2, 1.7, -15.8, -0.5, 2.4, -19, 0, 3.5, -22, 1.5, 4.4, -24.7 } },
+				{ { 2.9, 2.8, -6.7, 1.5, 2, -9.6, 0.2, 1.6, -12.5, -0.9, 1.6, -15.6, -1.4, 2.2, -18.7, -1.2, 3.3, -21.8, -0.1, 4.4, -24.7 } },
+				{ { 2.8, 2.8, -6.7, 1.3, 2, -9.5, -0.2, 1.7, -12.4, -1.5, 1.6, -15.3, -2.3, 2.1, -18.4, -2.4, 3.2, -21.5, -1.7, 4.3, -24.5 } },
+				{ { 2.7, 2.8, -6.7, 1.1, 2.1, -9.4, -0.6, 1.7, -12.2, -2.1, 1.6, -15.1, -3.2, 2, -18.1, -3.6, 3, -21.1, -3.3, 4.1, -24.2 } },
+				{ { 2.6, 2.8, -6.7, 0.9, 2.1, -9.4, -0.9, 1.7, -12, -2.6, 1.6, -14.8, -4, 1.9, -17.7, -4.8, 2.8, -20.7, -4.8, 4, -23.7 } },
+				{ { 2.5, 2.8, -6.7, 0.8, 2.1, -9.3, -1.1, 1.7, -11.9, -3.1, 1.7, -14.5, -4.7, 1.9, -17.3, -5.8, 2.7, -20.2, -6.2, 3.8, -23.2 } },
+				{ { 2.5, 2.8, -6.7, 0.7, 2.1, -9.3, -1.3, 1.8, -11.8, -3.4, 1.7, -14.3, -5.3, 1.9, -16.9, -6.8, 2.5, -19.7, -7.5, 3.7, -22.7 } },
+				{ { 2.5, 2.8, -6.7, 0.7, 2.1, -9.3, -1.5, 1.8, -11.7, -3.7, 1.7, -14.1, -5.8, 1.9, -16.5, -7.5, 2.4, -19.2, -8.7, 3.5, -22.1 } },
+				{ { 2.5, 2.8, -6.7, 0.7, 2.1, -9.2, -1.5, 1.8, -11.6, -3.8, 1.8, -13.9, -6.1, 1.9, -16.2, -8.1, 2.3, -18.7, -9.6, 3.3, -21.4 } },
+			},
+		} },
+	},
+}
+local Births: { { after: number, at: Vector3 } } = {
+	{ after = 2.10, at = Vector3.new(-3.4, 0, -4.5) },
+	{ after = 2.87, at = Vector3.new(5.8, 0, -5.6) },
+	{ after = 3.80, at = Vector3.new(10.3, 0, -7.2) },
+	{ after = 4.67, at = Vector3.new(7.9, 0, -7.4) },
+}
+return { Kinds = Kinds, Births = Births }
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.CreatureStrikes', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the attacks of every creature of CreatureData as CombatServer fights them: numbers, frames, and what the striking parts touch.
 -- Dependencies: CreatureData, CreatureReach (where the parts are), Kinematics, ClingerMotion (its leap).
--- Public: CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale, char) -> frame? } | nil.
+-- Public: CreatureStrikes.reaches; CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale, char) -> frame? } | nil.
 --
--- char's attribute Near: studs to whom it strikes; the parts of some reach out to there.
+-- char's attribute Near: where between the rows of CreatureReach it strikes: studs to whom it strikes, as the parts of some reach out to there, or how far a feeler of the Cradle turns.
+-- reaches(kind, id, near, at) -> boolean: whether that attack passes through somebody who stands at `at`, studs from the middle of the root part.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local KIN = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
-local REACH = require(script.Parent:WaitForChild("CreatureReach")) :: any
+local REACH = require(script.Parent:WaitForChild("CreatureReach")).Kinds :: any
 
 local FPS = 60
-local THICK = { Clinger = 0.35, Keeper = 0.35, Stooper = 0.5, ElderMind = 0.7 } -- studs, half of what strikes
+local THICK = { Clinger = 0.35, Keeper = 0.35, Stooper = 0.5, ElderMind = 0.7, Cradle = 0.6 } -- studs, half of what strikes
+local PERSON = { Half = 1.5, Radius = 0.8 } -- somebody who stands there, a little slimmer than CombatServer counts them
 local AGAIN = { Volley = 13 } -- frames after which the next lance of a volley can wound the same person
 
 type Frames = { hit: { number }, free: number, frames: number } -- it strikes from..to, may begin another, ends
@@ -5256,7 +8269,7 @@ local WAYS: { [string]: Way } = {
 
 -- The large ones: from the table, seen from the middle of the root part.
 local function baked(kind: string): Way
-	local def, table_ = DATA.Kinds[kind], REACH[kind]
+	local def, table_ = DATA.Kinds[kind], REACH[kind] or {} -- some never strike
 	local down = Vector3.new(0, def.float + def.root.Y / 2, 0)
 	local rows: { [string]: { { near: number, at: { { Line } } } } } = {}
 	for id, attack in table_ do
@@ -5273,16 +8286,25 @@ local function baked(kind: string): Way
 			end
 			table.insert(rows[id], { near = near, at = at })
 		end
+		table.sort(rows[id], function(a, b) return a.near < b.near end)
 	end
 	return {
 		frames = table_,
 		lines = function(id: string, frame: number, near: number): { Line }?
-			local best, least = nil, math.huge
-			for _, row in rows[id] do
-				local off = math.abs(row.near - near)
-				if off < least then best, least = row, off end
+			local list, i = rows[id], frame - table_[id].hit[1] + 1
+			local over = 1
+			while over < #list and list[over].near < near do over += 1 end
+			local high, low = list[over], list[math.max(over - 1, 1)]
+			local a, b = low.at[i], high.at[i]
+			if not (a and b) or high == low then return b end
+			local share = math.clamp((near - low.near) / (high.near - low.near), 0, 1)
+			if share == 0 then return a elseif share == 1 then return b end
+			local lines: { Line } = table.create(#b)
+			for n, line in b do -- between two rows its parts are between them too
+				lines[n] = table.create(#line)
+				for k, point in line do lines[n][k] = a[n][k]:Lerp(point, share) end
 			end
-			return best and best.at[frame - table_[id].hit[1] + 1]
+			return lines
 		end,
 	}
 end
@@ -5318,6 +8340,12 @@ local function ring(kind: string, from: number, to: number, hit: number, a: Vect
 	return if far >= inner - R.Thick and far <= outer + R.Thick then to else nil
 end
 
+function CreatureStrikes.reaches(kind: string, id: string, near: number, at: Vector3): boolean
+	local f = CreatureStrikes.of(kind)
+	local hit = REACH[kind][id].hit
+	return f.reaches(id, hit[1], hit[2], at, near)
+end
+
 function CreatureStrikes.of(kind: string): any
 	local found = made[kind]
 	if found then return found end
@@ -5325,6 +8353,24 @@ function CreatureStrikes.of(kind: string): any
 	local way = WAYS[kind] or baked(kind)
 	local thick = THICK[kind]
 	local attacks: { [string]: any } = {}
+	-- the first frame between `from` and `to` at which a striking part meets the capsule a b (seen from the root), or nil
+	local function sweep(id: string, from: number, to: number, a: Vector3, b: Vector3, radius: number, near: number): number?
+		local before: { Line }? = nil
+		for frame = math.floor(from), math.floor(to) do
+			local lines = way.lines(id, frame, near)
+			for n, line in lines or {} do
+				local tip, was = line[#line], before and before[n]
+				local touched = was ~= nil and KIN.segDist(was[#was], tip, a, b) <= radius + thick -- the way its end came
+				for i = 1, #line - 1 do
+					if touched then break end
+					touched = KIN.segDist(line[i], line[i + 1], a, b) <= radius + thick
+				end
+				if touched then return math.clamp(frame, from, to) end
+			end
+			before = lines
+		end
+		return nil
+	end
 	found = {
 		start = function(id: string): any
 			if not way.frames[id] then return nil end
@@ -5335,22 +8381,10 @@ function CreatureStrikes.of(kind: string): any
 		touch = function(id: string, from: number, to: number, root: CFrame, q0: Vector3, q1: Vector3, radius: number, _scale: number?, char: Model): number?
 			local a, b = root:PointToObjectSpace(q0), root:PointToObjectSpace(q1)
 			if id == "Stamp" then return ring(kind, from, to, way.frames[id].hit[1], a, b) end
-			local near = (char:GetAttribute("Near") or 0) :: number
-			local before: { Line }? = nil
-			for frame = math.floor(from), math.floor(to) do
-				local lines = way.lines(id, frame, near)
-				for n, line in lines or {} do
-					local tip, was = line[#line], before and before[n]
-					local touched = was ~= nil and KIN.segDist(was[#was], tip, a, b) <= radius + thick -- the way its end came
-					for i = 1, #line - 1 do
-						if touched then break end
-						touched = KIN.segDist(line[i], line[i + 1], a, b) <= radius + thick
-					end
-					if touched then return math.clamp(frame, from, to) end
-				end
-				before = lines
-			end
-			return nil
+			return sweep(id, from, to, a, b, radius, (char:GetAttribute("Near") or 0) :: number)
+		end,
+		reaches = function(id: string, from: number, to: number, at: Vector3, near: number): boolean
+			return sweep(id, from, to, at - Vector3.new(0, PERSON.Half, 0), at + Vector3.new(0, PERSON.Half, 0), PERSON.Radius, near) ~= nil
 		end,
 	}
 	made[kind] = found
@@ -5359,14 +8393,94 @@ end
 
 return CreatureStrikes
 ]=] })
+table.insert(NEW, { path = 'ServerScriptService.CreatureSleepers', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the plain townsfolk who sleep under a creature's feelers: a few dressed bodies, made once and shared; each client copies them for itself.
+-- Dependencies: RaceBodies, ArmorVisuals, EquipmentData, HairData (bodies and clothes as every NPC wears them).
+-- Public: ready() -> Folder: ReplicatedStorage.CreatureSleepers, filled when it returns (the first call takes a moment).
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local RACE = "Human"
+-- drawn clothes only: nothing of theirs costs a triangle
+local PEOPLE = {
+	{ body = "Male", skin = 1, brow = 2, clothes = { Underarmor = "WoolTunic", Pants = "PaddedHose" } },
+	{ body = "Female", skin = 2, brow = 1, clothes = { Underarmor = "LinenShirt", Pants = "LeatherBreeches" } },
+	{ body = "Male", skin = 3, brow = 1, clothes = { Underarmor = "LeatherJack", Pants = "LeatherBreeches" } },
+	{ body = "Female", skin = 1, brow = 3, clothes = { Underarmor = "PilgrimWrap", Pants = "PaddedHose" } },
+}
+
+local CreatureSleepers = {}
+local folder: Folder? = nil
+
+local function dressed(person: any): Model
+	local BODIES = require(ReplicatedStorage:WaitForChild("RaceBodies")) :: any
+	local ARMOUR = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: any
+	local EQUIPMENT = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
+	local HAIR = require(ReplicatedStorage:WaitForChild("HairData")) :: any
+	local look = BODIES.cleanLook(RACE, { body = person.body, skin = person.skin, brow = person.brow, hair = HAIR.BALD, marks = false }, true) -- the pad lies where the hair would be
+	local rig = Players:CreateHumanoidModelFromDescriptionAsync(BODIES.describe(RACE, look, nil), Enum.HumanoidRigType.R15)
+	for _, inst in rig:GetDescendants() do
+		if inst:IsA("BaseScript") then inst:Destroy() end
+	end
+	BODIES.decorate(rig, RACE, look)
+	local wears = {}
+	for _, slot in EQUIPMENT.Slots do
+		local id = person.clothes[slot.id]
+		wears[slot.id] = if id and EQUIPMENT.Items[id] then { id = id } else false
+	end
+	ARMOUR.apply(rig, wears, look, { shadows = false })
+	local hum = rig:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum.DisplayDistanceType, hum.HealthDisplayType = Enum.HumanoidDisplayDistanceType.None, Enum.HumanoidHealthDisplayType.AlwaysOff
+		hum.EvaluateStateMachine, hum.BreakJointsOnDeath = false, false
+	end
+	for _, inst in rig:GetDescendants() do
+		if inst:IsA("BasePart") then
+			inst.CanCollide, inst.CanTouch, inst.CanQuery, inst.CastShadow = false, false, false, false
+			inst.Anchored = inst.Name == "HumanoidRootPart"
+		end
+	end
+	return rig
+end
+
+function CreatureSleepers.ready(): Folder
+	local made = folder
+	if made then
+		while not made:GetAttribute("Ready") do made:GetAttributeChangedSignal("Ready"):Wait() end -- another one began it
+		return made
+	end
+	made = Instance.new("Folder")
+	folder = made
+	made.Name = "CreatureSleepers"
+	made.Parent = ReplicatedStorage
+	for i, person in PEOPLE do
+		local ok, rig = pcall(dressed, person)
+		if ok then
+			rig.Name = "Sleeper" .. i
+			rig.Parent = made
+		else
+			warn("CreatureSleepers: " .. tostring(rig))
+		end
+	end
+	made:SetAttribute("Ready", true)
+	return made
+end
+
+return CreatureSleepers
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.CreatureMinds', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what each creature of CreatureData does, and when: one table of functions per `mind`.
--- Dependencies: CreatureData, CreatureReach (when an attack begins to strike); CreatureService hands its World over (what a mind may do and ask); ClingerMotion (the leap players see).
+-- Dependencies: CreatureData, CreatureReach and CreatureStrikes (when and where an attack strikes); CreatureService hands its World over (what a mind may do and ask); ClingerMotion, CradleMotion, ElderRestMotion and ElderMotion (what players see, and how long it takes).
 -- Public: start(world); per mind think(b, now) up to ThinkHz times a second, beat(b, now) every frame, struck(b, target, attack, result), died(b), gone(b).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local REACH = require(script.Parent:WaitForChild("CreatureReach")) :: any
+local STRIKES = require(script.Parent:WaitForChild("CreatureStrikes")) :: any
+local NEST = require(ReplicatedStorage:WaitForChild("ElderRestMotion")) :: any
+local ELDER = require(ReplicatedStorage:WaitForChild("ElderMotion")) :: any
+local CRADLE = require(ReplicatedStorage:WaitForChild("CradleMotion")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
 
 local CreatureMinds: { [string]: any } = {}
@@ -5645,7 +8759,7 @@ local function strike(b: any, id: string, dist: number, now: number)
 	if b.model:GetAttribute("CombatState") ~= "windup" then return end
 	b.own.last, b.own.nextAt, b.own.plan = id, nil, nil
 	b.own.aside = (b.def.attacks[id].aside or 0) * (if math.random() < 0.5 then 1 else -1)
-	b.own.locksAt = now + (REACH[b.kind][id].hit[1] - LOCKS) / 60
+	b.own.locksAt = now + (REACH.Kinds[b.kind][id].hit[1] - LOCKS) / 60
 	b.own.rest = between(b.def.attacks[id].rest)
 	b.model:SetAttribute("Move", id)
 	World.show(b, "strike")
@@ -5676,7 +8790,9 @@ function Hunter.think(b: any, now: number)
 	local def, own, state = b.def, b.def.own, b.model:GetAttribute("CombatState")
 	local prey = b.prey
 	local target = prey and World.fair(prey)
-	if state == "stunned" then
+	if b.mode == "birth" and now - b.since < ELDER.BirthSeconds then -- it climbs out of its shell
+		return
+	elseif state == "stunned" then
 		show(b, "stunned")
 		World.halt(b)
 		World.keep(b)
@@ -5732,7 +8848,8 @@ function Hunter.think(b: any, now: number)
 	local plan = b.own.plan or another(b)
 	b.own.plan = plan
 	local reach = def.attacks[plan].reach
-	local ready = now >= (b.own.nextAt or 0) and math.abs(off) < 0.35
+	b.own.nextAt = b.own.nextAt or now -- none yet, when a blow stunned it before it had begun
+	local ready = now >= b.own.nextAt and math.abs(off) < 0.35
 	local id: string? = nil
 	if ready and dist >= reach[1] and dist <= reach[2] then
 		id = plan
@@ -5757,6 +8874,173 @@ end
 
 CreatureMinds.Hunter = Hunter
 
+---------------------------------------------------------------------------
+-- The Brooder: it stays where it is and feeds. When somebody comes near, four feelers lay their sleepers down and strike whoever stands before it, one
+-- after another; its young come out for everybody else; and now and then it calls them, and hangs open afterwards: that is the players' chance.
+---------------------------------------------------------------------------
+local Brooder = {}
+local MOVES, CALL = CRADLE.Moves, CRADLE.Call
+local FOLLOWS = 12 -- frames before a feeler comes forward from which on it no longer turns to whom it is meant for: what a client may learn too late
+
+local function moveOf(id: string): string
+	return (string.gsub(id, "%d", ""))
+end
+
+-- How far the feeler turns so that it passes through somebody there; nil: not at all.
+local function aimAt(b: any, id: string, at: Vector3): number?
+	local spot = b.root.CFrame:PointToObjectSpace(at)
+	for _, aim in b.def.own.Aims do
+		if STRIKES.reaches(b.kind, id, aim, spot) then return aim end
+	end
+	return nil
+end
+
+-- An attack that reaches somebody near it, not the last one again if there is another.
+local function within(b: any): (string?, number?, Model?)
+	local fits: { { id: string, aim: number, who: Model } } = {}
+	for _, who in World.around(b.root.Position, b.def.giveUp) do
+		local at = (World.fair(who) :: BasePart).Position
+		for id in b.def.attacks do
+			local aim = if id ~= b.own.last then aimAt(b, id, at) else nil
+			if aim then table.insert(fits, { id = id, aim = aim, who = who }) end
+		end
+	end
+	if #fits == 0 then return nil end
+	local one = fits[math.random(#fits)]
+	return one.id, one.aim, one.who
+end
+
+local function youngOf(b: any): number
+	local young = b.own.young
+	for i = #young, 1, -1 do
+		if not young[i].model.Parent or young[i].hum.Health <= 0 then table.remove(young, i) end
+	end
+	return #young
+end
+
+-- One of its young has come down on the ground: it rolls on, away from her, and opens.
+local function born(b: any, at: Vector3)
+	if b.hum.Health <= 0 or not b.model.Parent then return end
+	local spot = World.origin(b) * at
+	local one = World.bear("Clinger", CFrame.new(spot))
+	if not one then return end
+	table.insert(b.own.young, one)
+	local birth, away = b.def.own.Birth, flat(spot - b.root.Position)
+	thrown(one, if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis, birth.Roll, 0.8, birth.Dazed)
+end
+
+local function busy(b: any, mode: string, seconds: number, now: number)
+	b.own.busyUntil = now + seconds
+	World.show(b, mode)
+end
+
+function Brooder.think(b: any, now: number)
+	local def, own = b.def, b.def.own
+	b.own.young = b.own.young or {}
+	local state = b.model:GetAttribute("CombatState")
+	local prey = if b.calm then nil else World.nearest(b.root.Position, if b.mode == "roam" then def.notice else def.giveUp)
+	if b.mode ~= "strike" then World.after(b, prey) end
+	if state == "stunned" then
+		show(b, "stunned")
+		return
+	elseif b.mode == "strike" then
+		if state == "idle" then
+			World.show(b, "fight")
+			b.own.nextAt = now + b.own.rest
+		elseif now < b.own.followsUntil then
+			local target = World.fair(b.own.target)
+			local aim = target and aimAt(b, b.own.last, target.Position)
+			if aim and aim ~= b.model:GetAttribute("Near") then b.model:SetAttribute("Near", aim) end
+		end
+		return
+	elseif b.mode == "stunned" then
+		World.show(b, "fight")
+	elseif now < (b.own.busyUntil or 0) then
+		return
+	end
+	if not prey then
+		show(b, "roam")
+		return
+	elseif b.mode == "roam" then
+		World.show(b, "fight")
+		b.own.nextAt = now + own.Rouse
+		b.own.nextBirth, b.own.nextCall = now + own.Birth.First, now + own.Call.First
+		return
+	end
+	show(b, "fight")
+	if now < b.own.nextAt then return end
+	if now >= b.own.nextCall and youngOf(b) > 0 then
+		b.own.nextCall = now + own.Call.Every
+		busy(b, "call", CALL.Over, now)
+		task.delay(CALL.Hum, function()
+			for _, one in b.own.young do one.own.nextLeap = 0 end
+		end)
+		return
+	end
+	if now >= b.own.nextBirth and youngOf(b) < own.Birth.Below then
+		b.own.nextBirth = now + own.Birth.Every
+		busy(b, "birth", CRADLE.BirthSeconds, now)
+		for _, one in REACH.Births do task.delay(one.after, born, b, one.at) end
+		return
+	end
+	local id, aim, who = within(b)
+	if not id then return end
+	b.model:SetAttribute("Near", aim)
+	World.combat("attack", b.model, id)
+	if b.model:GetAttribute("CombatState") ~= "windup" then return end
+	b.own.last, b.own.target = id, who
+	b.own.followsUntil = now + (MOVES[moveOf(id)].strike - FOLLOWS) / 60
+	b.own.rest = between(def.attacks[id].rest)
+	b.model:SetAttribute("Move", id)
+	World.show(b, "strike")
+end
+
+function Brooder.died(b: any)
+	World.after(b, nil)
+	World.show(b, "dying")
+end
+
+CreatureMinds.Brooder = Brooder
+
+---------------------------------------------------------------------------
+-- The Chrysalis: it sleeps. Woken, it closes its shell for good, and what breaks out of it after a while is another creature. Its calm form only wakes when struck.
+---------------------------------------------------------------------------
+local Chrysalis = {}
+
+local function hatch(b: any)
+	local own, share = b.def.own, b.hum.Health / b.hum.MaxHealth
+	b.root.CanCollide = false
+	local one = World.bear(own.Child, World.origin(b) * CFrame.new(0, 0, -own.Ahead))
+	if one then
+		one.hum.Health = one.hum.MaxHealth * math.max(own.Least, share)
+		World.show(one, "birth")
+	end
+	b.own.hatched = true
+	b.hum.Health = 0 -- an empty shell is left
+end
+
+function Chrysalis.think(b: any, now: number)
+	local gone = now - b.since
+	if b.mode == "roam" then
+		local seen = if b.calm then nil else World.nearest(b.root.Position, b.def.notice)
+		if seen or b.hum.Health < b.hum.MaxHealth then
+			World.after(b, seen)
+			World.show(b, "shelling")
+		end
+	elseif b.mode == "shelling" and gone >= NEST.ShellSeconds + b.def.own.Dark then
+		World.show(b, "hatching")
+	elseif b.mode == "hatching" and gone >= NEST.BurstSeconds then
+		hatch(b)
+	end
+end
+
+function Chrysalis.died(b: any)
+	World.after(b, nil)
+	if not b.own.hatched then World.show(b, "dying") end
+end
+
+CreatureMinds.Chrysalis = Chrysalis
+
 function CreatureMinds.start(world: any)
 	World = world
 end
@@ -5766,8 +9050,8 @@ return CreatureMinds
 table.insert(NEW, { path = 'ServerScriptService.CreatureService', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: creatures with a body of their own (CreatureData): makes them, lets them think, carries them through a leap or a fall, takes them away.
--- Dependencies: CreatureData, CreatureVisuals, CreatureMinds, CombatServer (ServerStorage.CombatNPC, .CreatureStruck: every blow goes through it).
--- Public: start(), spawn(kind, position, { calm? }?) -> model?, clear() -> number, count() -> number; ServerStorage.SpawnCreature:Invoke(kind, position, options).
+-- Dependencies: CreatureData, CreatureVisuals, CreatureMinds, CreatureSleepers, CombatServer (ServerStorage.CombatNPC, .CreatureStruck: every blow goes through it).
+-- Public: start(), spawn(kind, position, { calm?, facing? }?) -> model?, clear() -> number, count() -> number; ServerStorage.SpawnCreature:Invoke(kind, position, options).
 --
 -- Clients work out every pose themselves (CreatureClient). For that the model carries: Kind, Mode, At (server time the mode began), From and To (CFrame,
 -- places of its origin: the spot on the ground under its middle), Span (seconds between them), Seed, and an ObjectValue Prey.
@@ -5779,6 +9063,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local VISUALS = require(ReplicatedStorage:WaitForChild("CreatureVisuals")) :: any
 local MINDS = require(script.Parent:WaitForChild("CreatureMinds")) :: any
+local SLEEPERS = require(script.Parent:WaitForChild("CreatureSleepers")) :: any
 
 local CFG = DATA.Service
 
@@ -5832,6 +9117,16 @@ function World.nearest(from: Vector3, within: number): (Model?, number)
 		if far < least then best, least = player.Character, far end
 	end
 	return best, least
+end
+
+-- Everybody it can hunt within so many studs.
+function World.around(from: Vector3, within: number): { Model }
+	local found = {}
+	for _, player in Players:GetPlayers() do
+		local root = World.fair(player.Character)
+		if root and (root.Position - from).Magnitude < within then table.insert(found, player.Character :: Model) end
+	end
+	return found
 end
 
 function World.combat(action: string, ...: any): any
@@ -5891,6 +9186,12 @@ end
 -- It stays turned as it is.
 function World.keep(b: Beast)
 	if b.facing then b.facing.CFrame = b.root.CFrame.Rotation end
+end
+
+-- Another one, made by this one; it is handed over at once.
+function World.bear(kind: string, at: CFrame): Beast?
+	local model = CreatureService.spawn(kind, at.Position, { facing = at.LookVector })
+	return model and beasts[model]
 end
 
 -- Out of the hands of physics: from now on it is where the service puts it. Or back again.
@@ -5987,14 +9288,24 @@ local function build(kind: string, def: any): (Model, BasePart, Humanoid)
 	return model, root, hum
 end
 
-function CreatureService.spawn(kind: string, position: Vector3, options: { calm: boolean? }?): Model?
+function CreatureService.spawn(kind: string, position: Vector3, options: { calm: boolean?, facing: Vector3? }?): Model?
 	local def = DATA.Kinds[kind]
 	local mind = def and MINDS[def.mind]
 	if not (def and mind and folder) or alive >= CFG.Most then return nil end
 	local ground = World.ground(position, 6) or position
 	local model, root, hum = build(kind, def)
 	local lift = CFrame.new(0, def.float + def.root.Y / 2, 0)
-	root.CFrame = CFrame.new(ground) * CFrame.Angles(0, math.random() * 2 * math.pi, 0) * lift
+	local yaw = math.random() * 2 * math.pi
+	local facing = options and options.facing
+	local witness = if def.rooted and not facing then World.nearest(ground, CFG.Far) else nil
+	if facing then
+		yaw = math.atan2(-facing.X, -facing.Z)
+	elseif witness then -- one that cannot turn has its front to who is there
+		local to = ground - witness:GetPivot().Position
+		yaw = math.atan2(to.X, to.Z)
+	end
+	root.CFrame = CFrame.new(ground) * CFrame.Angles(0, yaw, 0) * lift
+	if def.sleepers then task.spawn(SLEEPERS.ready) end
 	local preyValue = Instance.new("ObjectValue")
 	preyValue.Name = "Prey"
 	preyValue.Parent = model
@@ -6011,9 +9322,9 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 	for _, weld in model:GetDescendants() do
 		if weld:IsA("Weld") and weld.Part0 == root then weld.C0 = toOrigin * weld.C0 end
 	end
-	local facing = if def.turn then turner(root, def.turn) else nil
+	local turning = if def.turn then turner(root, def.turn) else nil
 	model.Parent = folder
-	root:SetNetworkOwner(nil)
+	if def.rooted then root.Anchored = true else root:SetNetworkOwner(nil) end
 	local bodies, size = bodiesOf(def)
 	local far = 0
 	for _, attack in def.attacks do far = math.max(far, attack.reach[2]) end
@@ -6024,7 +9335,7 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 	end
 	hum.WalkSpeed = def.stroll
 	local b: Beast = {
-		kind = kind, def = def, mind = mind, model = model, root = root, hum = hum, lift = lift, facing = facing,
+		kind = kind, def = def, mind = mind, model = model, root = root, hum = hum, lift = lift, facing = turning,
 		home = ground, calm = options ~= nil and options.calm == true, mode = "roam", since = os.clock(), prey = nil, preyValue = preyValue,
 		flight = nil, thinkAt = 0, own = {}, links = {},
 	}
@@ -6032,7 +9343,10 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 	alive += 1
 	table.insert(b.links, hum.Died:Connect(function()
 		mind.died(b)
-		task.delay(CFG.Remains, function() model:Destroy() end)
+		task.delay(CFG.Remains + (def.remains or 0), function() model:Destroy() end)
+	end))
+	table.insert(b.links, hum.HealthChanged:Connect(function(health)
+		if health <= 0 then hum.EvaluateStateMachine = true end -- one that is carried would never notice that it died
 	end))
 	table.insert(b.links, model.AncestryChanged:Connect(function(_, parent)
 		if not parent then forget(model) end
@@ -6094,11 +9408,12 @@ local DUST = require(ReplicatedStorage:WaitForChild("CreatureDust")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local VIEW = DATA.View
-local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains
+local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains (CreatureData: fades)
+local SEED = 0.05 -- how large what will break out of a creature lies in it, against its true size
 
 type Body = {
 	model: Model, root: BasePart, hum: Humanoid, looks: any, meshes: any, state: any, own: { [string]: any }, lift: number, height: number,
-	prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
+	remains: number, fades: number, wide: number, prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
 }
 local bodies: { [Model]: Body } = {}
 
@@ -6126,15 +9441,17 @@ local function drop(inst: Instance)
 	if not body then return end
 	bodies[inst :: Model] = nil
 	MESHES.drop(body.meshes)
+	if body.looks.drop then body.looks.drop(body) end
 end
 
-local function update(body: Body, dt: number, now: number)
+local function update(body: Body, dt: number, now: number, dist: number)
 	local model = body.model
 	local prey = model:FindFirstChild("Prey")
 	local char = if prey and prey:IsA("ObjectValue") then prey.Value else nil
 	body.prey = if char and char:IsA("Model") then char else nil
 	local since = math.max(0, now - ((model:GetAttribute("At") or now) :: number))
 	local pose, origin, shapes, dark, fade, event = body.looks.update(body, dt, since)
+	if event == "Round" then DUST.round(body.root.CFrame * CFrame.new(0, -body.lift, 0), body.wide * 0.8) end
 	if event == "Stamp" and origin then DUST.ring(origin * CFrame.new(0, -body.height, -DATA.Ring.Ahead)) end
 	if shapes then MESHES.shape(body.meshes, shapes) end
 	MESHES.pose(body.meshes, pose)
@@ -6144,7 +9461,27 @@ local function update(body: Body, dt: number, now: number)
 		MESHES.fade(body.meshes, fade)
 	elseif body.hum.Health <= 0 then
 		body.died = body.died or now
-		MESHES.fade(body.meshes, math.clamp((now - (body.died :: number) - DATA.Service.Remains + FADE) / FADE, 0, 1))
+		MESHES.fade(body.meshes, math.clamp((now - (body.died :: number) - DATA.Service.Remains - body.remains + body.fades) / body.fades, 0, 1))
+	end
+	if body.looks.show then body.looks.show(body, dt, now, dist, body.meshes.dark, body.meshes.faded) end
+end
+
+-- What will break out of this one lies in it already, tiny and still: the engine loads a texture only for what it draws, and preloading doesn't help,
+-- so without this the child would stand there white for a second. It goes with the model.
+local function sow(def: any, inst: Model, root: BasePart)
+	local child = def.own and def.own.Child and DATA.Kinds[def.own.Child]
+	local templates = ReplicatedStorage:FindFirstChild("Creatures")
+	local template = child and templates and templates:FindFirstChild(child.body)
+	if not template then return end
+	for _, piece in template:GetDescendants() do
+		if not piece:IsA("MeshPart") or piece:GetAttribute("Detail") ~= "Near" then continue end
+		local seed = piece:Clone()
+		for _, inner in seed:GetChildren() do
+			if not inner:IsA("SurfaceAppearance") then inner:Destroy() end
+		end
+		seed.Name, seed.Size, seed.CFrame = "Seed", piece.Size * SEED, root.CFrame
+		seed.Anchored, seed.CanCollide, seed.CanTouch, seed.CanQuery, seed.CastShadow, seed.Transparency = true, false, false, false, false, 0
+		seed.Parent = inst
 	end
 end
 
@@ -6160,11 +9497,12 @@ local function add(inst: Instance)
 	if bodies[inst] or not inst:IsDescendantOf(workspace) then return end
 	local body: Body = {
 		model = inst, root = root, hum = hum, looks = looks, meshes = MESHES.new(skin, looks.Parts, def.glow),
-		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0,
+		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0, remains = def.remains or 0, fades = def.fades or FADE, wide = def.wide or 8,
 		prey = nil, waited = math.random() / VIEW.FarHz, died = nil, ground = ground,
 	}
 	bodies[inst] = body
-	update(body, 1 / 60, workspace:GetServerTimeNow()) -- at once, however far: until then all its shapes would show
+	update(body, 1 / 60, workspace:GetServerTimeNow(), 0) -- at once, however far: until then all its shapes would show
+	sow(def, inst, root)
 end
 
 local function step(dt: number)
@@ -6182,13 +9520,15 @@ local function step(dt: number)
 		body.waited += dt
 		local at = body.root.Position
 		local dist = (at - eye.Position).Magnitude
-		if dist > VIEW.Far or (dist > VIEW.Behind and (at - eye.Position):Dot(eye.LookVector) < -8) then continue end
+		if dist > VIEW.Far then continue end
+		local behind = dist > math.max(VIEW.Behind, body.wide) and (at - eye.Position):Dot(eye.LookVector) < -body.wide
+		if behind and body.model:GetAttribute("Mode") ~= "strike" then continue end -- what its blow sends out reaches into view
 		-- a little early rather than a frame late
 		if body.waited < 1 / (if dist < VIEW.Near then nearHz else VIEW.FarHz) - 0.004 then continue end
 		local passed = math.min(body.waited, 0.25)
 		body.waited = 0
 		MESHES.choose(body.meshes, dist)
-		update(body, passed, now)
+		update(body, passed, now, dist)
 	end
 end
 
@@ -6601,9 +9941,10 @@ local function spawnCreatures(player, id, n)
 	local hook = ServerStorage:FindFirstChild("SpawnCreature")
 	if not hook then return { ok = false, msg = "The creatures are not installed." } end
 	local parts = string.split(id, ":")
+	local def = require(ReplicatedStorage:WaitForChild("CreatureData")).Kinds[parts[2]]
 	local made = 0
 	for i = 1, n do
-		local pos = spotFor(player, i, n, 12)
+		local pos = spotFor(player, i, n, def and def.room or 12)
 		if not pos then return { ok = false, msg = "You have no character." } end
 		local ok, model = pcall(function() return hook:Invoke(parts[2], pos + Vector3.new(0, 3, 0), { calm = parts[3] == "calm" }) end)
 		if ok and model then
