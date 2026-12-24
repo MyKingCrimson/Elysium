@@ -27,6 +27,8 @@ local PARKOUR = require(ReplicatedStorage:WaitForChild("Parkour"))
 local THEME = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local CFG = PARKOUR.Config
 local LOCAL = PARKOUR.Local
+local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam"))
+TRAVEL.Start()
 local INK = (THEME.Color and THEME.Color.Ink) or Color3.fromRGB(233, 227, 217)
 local remote = ReplicatedStorage:WaitForChild("ParkourRemote")
 
@@ -689,6 +691,7 @@ RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 
 		if math.abs(camDip) < 0.002 and math.abs(camDipV) < 0.02 then camDip, camDipV = 0, 0 end
 		if cam.CameraType == Enum.CameraType.Custom then cam.CFrame -= UP * camDip end
 	end
+	TRAVEL.step(dt, char, root, hum) -- the wide view while roaming comes last
 end)
 
 -- character ---------------------------------------------------------------------

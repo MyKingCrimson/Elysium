@@ -25,6 +25,17 @@ SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lu
 # Hit-stop shows the weapon in the target (PR 53, a1fd13e): the server tells the frame of the touch.
 TOUCHED = [("heavy, ACFG.Feel.HitStop.block)", "heavy, ACFG.Feel.HitStop.block, a.hits[target])"),
     ("stop = stop, charge = a.charge or 0 })", "stop = stop, charge = a.charge or 0, frame = a.hits[target] })")]
+MENU_AT = """	UI.choice("Menu camera", { { "Drift", true }, { "Still", false } }, UI.Settings.MenuMotion, function(v)
+		UI.setSetting("MenuMotion", v)
+	end, { LayoutOrder = 12, Parent = side })
+"""
+MENU_ROW = """	-- read by TravelCam: the view opens up while you roam, never in a fight
+	UI.choice("Roaming camera", { { "Wide", true }, { "Close", false } }, UI.Settings.TravelCamera ~= false, function(v)
+		UI.setSetting("TravelCamera", v)
+	end, { LayoutOrder = 12, Parent = side })
+"""
+# The menu's switch for the wide view (TravelCam); the game's menu is ahead of this branch, so only the row goes in, after "Menu camera".
+MENU = ("StarterPlayer.StarterPlayerScripts.MenuClient", MENU_AT, MENU_AT + MENU_ROW)
 # The hit check of running attacks: the function `sweep` and the two before it go in as they stand in the repo.
 SWEEP = ("ServerScriptService.CombatServer", "src/server/CombatServer.server.lua", "-- An attack out of a run: the attacker's own body")
 
@@ -98,6 +109,10 @@ for x, y in hunks(sweep(old, "local function sweep("), sweep(new, start)):
     assert old.count(x) == 1 and y not in old, path
     old = old.replace(x, y); patches[-1][1].append((x, y))
 assert sweep(old, start) == sweep(new, start), path
+path, x, y = MENU
+old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n")
+assert old.count(x) == 1 and y not in old, path
+patches.append([path, [(x, y)]])
 (here / "patches.json").write_text(json.dumps(patches, indent=0), encoding="utf-8")
 
 kicks = []
