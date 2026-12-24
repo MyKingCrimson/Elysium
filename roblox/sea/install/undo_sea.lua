@@ -148,7 +148,8 @@ Config.Weather = { Clear = 0.85, Cloudy = 1, Overcast = 1.1, Rain = 1.2, Storm =
 Config.WeatherSeconds = 40 -- the sea never changes faster than this
 
 -- A ship's white water: how long it lasts, the speed at which it is fullest, how wide it opens per stud behind her.
-Config.Wake = { Seconds = 7, Full = 40, Open = 0.17 }
+-- A ship's wake: how long it lasts, full strength from this speed, how fast it widens, size of the holes it breaks up in, how hard they bite.
+Config.Wake = { Seconds = 5, Full = 40, Open = 0.17, Hole = 22, Bite = 0.75 }
 
 -- Swimming in the open sea (it has no Terrain water of its own). Depths and heights in studs, speeds in studs/s.
 Config.Swim = {
@@ -1966,10 +1967,13 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 			local behind = -ahead + ship.length * 0.35
 			if behind > 0 then
 				local arm = ship.beam * 0.45 + behind * WAKE.Open
-				local age = 1 - smooth(behind / (ship.speed * WAKE.Seconds + 1))
+				local gone = behind / (ship.speed * WAKE.Seconds + 1)
+				local age = 1 - smooth(gone)
 				local ridge = 1 - smooth(math.abs(side - arm) / (ship.beam * 0.35 + behind * 0.05))
 				local churn = (1 - smooth(side / arm)) * 0.6
-				foam = max(foam, go * age * max(ridge, churn))
+				-- it opens in holes, wider with age, so the water shows through; the churned middle goes first
+				local whole = smooth(math.noise(x / WAKE.Hole, z / WAKE.Hole, 5.3) * 1.5 + 1.2 - WAKE.Bite * gone)
+				foam = max(foam, go * age * whole * max(ridge, churn * (0.4 + 0.6 * age)))
 			end
 		end
 	end

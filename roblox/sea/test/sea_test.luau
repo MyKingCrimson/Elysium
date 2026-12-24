@@ -123,6 +123,36 @@ for i = 1, s.first[2] - 1 do
 	off = math.max(off, math.abs(s.y[i] - Sea.height(s.x[i], s.z[i], t)))
 end
 check("drawn water and felt water agree near the camera", off < 1.2, ("largest gap %.2f studs"):format(off))
+-- 8. a ship at full sail trails a wake that breaks open and is gone after Config.Wake.Seconds
+do
+	local ship = { x = 4000, z = 17500, yaw = 0, speed = 56, length = 100, beam = 25, slam = 0 }
+	local function foamOf(ships: { any }): any
+		local s = Surface.new({ n = 96, cell = 8, levels = 1 }, tones)
+		s:follow(ship.x, ship.z + 200)
+		s.ships = ships
+		s:update(100, 1, 1)
+		return s
+	end
+	local with, without = foamOf({ ship }), foamOf({})
+	local function band(from: number, to: number): (number, number)
+		local n, foamy, open = 0, 0, 0
+		for i = 1, with.count do
+			local x, z = with.cx + with.gx[i] - ship.x, with.cz + with.gz[i] - ship.z
+			if z > from and z < to and math.abs(x) < 20 then
+				n += 1
+				local more = with.foam[i] - without.foam[i]
+				foamy += more
+				open += if more < 0.1 then 1 else 0
+			end
+		end
+		return foamy / math.max(n, 1), open / math.max(n, 1)
+	end
+	local near, nearOpen = band(50, 90)
+	local mid, midOpen = band(110, 170)
+	local last = band(275, 380)
+	check("a wake breaks open", near > 0.2 and near > mid * 1.5 and midOpen > nearOpen and last < 0.01,
+		("white %.2f, %.2f, %.2f along it; open water %.0f%%, then %.0f%%"):format(near, mid, last, nearOpen * 100, midOpen * 100))
+end
 local clock = os.clock()
 for i = 1, 40 do
 	Sea.height(x + i, z, t)

@@ -143,7 +143,8 @@ Config.Weather = { Clear = 0.85, Cloudy = 1, Overcast = 1.1, Rain = 1.2, Storm =
 Config.WeatherSeconds = 40 -- the sea never changes faster than this
 
 -- A ship's white water: how long it lasts, the speed at which it is fullest, how wide it opens per stud behind her.
-Config.Wake = { Seconds = 7, Full = 40, Open = 0.17 }
+-- A ship's wake: how long it lasts, full strength from this speed, how fast it widens, size of the holes it breaks up in, how hard they bite.
+Config.Wake = { Seconds = 5, Full = 40, Open = 0.17, Hole = 22, Bite = 0.75 }
 
 -- Swimming in the open sea (it has no Terrain water of its own). Depths and heights in studs, speeds in studs/s.
 Config.Swim = {
