@@ -11,6 +11,7 @@ s = f"HILL={os.environ.get('HILL', 0)}\n" + (lab / "shim.luau").read_text() + f'
 # the real meshes: their points, folds, weights and maps, from the script that builds them (it needs Blender only to write the files)
 sys.modules["bpy"] = types.ModuleType("bpy")
 spec = importlib.util.spec_from_file_location("cloth_meshes", root / "models/cloth/cloth_meshes.py"); meshes = importlib.util.module_from_spec(spec); sys.modules["cloth_meshes"] = meshes; spec.loader.exec_module(meshes)
+sys.path.append(str(root / "models/cloth")); import panel_cloths, petal_cloths  # noqa: E401,F401  they add the ladies' kinds to cloth_meshes
 studio = lambda p: f"Vector3.new({-p[0]:.4f},{p[2]:.4f},{p[1]:.4f})"
 if os.environ.get("ARMOUR"):
     span = lambda p, k: (min(p[k::3]), max(p[k::3]))

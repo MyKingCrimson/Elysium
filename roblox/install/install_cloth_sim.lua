@@ -79,14 +79,15 @@ local ClothData = {
 		-- Grow: blocks that keep their armour and stand off by this many studs before and behind instead of BlockMargin (the sides stay close).
 		-- Open: its front is open and parts for a knee.
 		-- Lean: it hangs on an arm and follows it at most this many degrees away from the body's own down.
-		-- Over: a cloth kind worn under this one on the same body; this one is kept outside it.
-		Cape = { Mesh = "Cape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CoatSkirt",
+		-- Over: it is worn over the skirt (Ring, Legs) of the same body, whichever that is, and always drawn outside it.
+		-- Thick: studs its mesh stands out beyond its points (two layers sewn into one), added to that room.
+		Cape = { Mesh = "Cape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = true,
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- A knight's cape: the same 5x7 points as Cape, with its folds modelled into the mesh and a rounded hem.
-		FoldedCape = { Mesh = "FoldedCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ArmingSkirt",
+		FoldedCape = { Mesh = "FoldedCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = true,
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The same cape grown long and torn into strips (the Mourner of the Wastes).
-		TornCape = { Mesh = "TornCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ArmingSkirtLong",
+		TornCape = { Mesh = "TornCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = true,
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		CoatSkirt = { Mesh = "CoatSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
@@ -114,7 +115,7 @@ local ClothData = {
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- A lady's open gown, two layers sewn into one cloth with their own dyes (worn untinted). It is wide, so its points lie far apart:
 		-- the lower legs stand off further, or the trailing heel comes through between them in a sprint.
-		LadyGown = { Mesh = "LadyGown", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
+		LadyGown = { Mesh = "LadyGown", Hold = 90, Thick = 0.25, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- The ladies' own hems (petal_cloths.py, panel_cloths.py), one per metal, worn untinted. The first group is open in front and parts for a knee;
@@ -139,7 +140,7 @@ local ClothData = {
 		GlassWrap = { Mesh = "GlassWrap", Hold = 90, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Copper's scarf: one tail down the back from the left shoulder.
-		ScarfCape = { Mesh = "ScarfCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CaravanTunic",
+		ScarfCape = { Mesh = "ScarfCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = true,
 			Blocks = { "UpperTorso", "LowerTorso", "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- Skirts short in front and long behind, open over the shins.
 		GownSkirt = { Mesh = "GownSkirt", Hold = 90, Open = true, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Ring",
@@ -166,11 +167,11 @@ local ClothData = {
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" },
 			Grow = { LeftLowerLeg = 0.38, RightLowerLeg = 0.38, LeftFoot = 0.55, RightFoot = 0.55 } },
 		-- Armour drapes (look.drapes on an armour item): a panel pinned along the belt, in front of or behind the legs.
-		Tabard = { Mesh = "Tabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
+		Tabard = { Mesh = "Tabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true, Over = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
-		BackTabard = { Mesh = "BackTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back", Thin = true,
+		BackTabard = { Mesh = "BackTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Back", Thin = true, Over = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
-		FoldedTabard = { Mesh = "FoldedTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true,
+		FoldedTabard = { Mesh = "FoldedTabard", Hold = 20, Anchor = "LowerTorso", Torso = false, Legs = true, Arms = false, Outward = "Front", Thin = true, Over = true,
 			Blocks = { "LeftUpperLeg", "RightUpperLeg", "LeftLowerLeg", "RightLowerLeg", "LeftFoot", "RightFoot" } },
 		-- The cloak over the left arm: pinned under the shoulder cap, so it falls back over the shoulder when the arm goes up.
 		ArmCloak = { Mesh = "ArmCloak", Hold = 200, Lean = 20, Anchor = "LeftUpperArm", Torso = false, Legs = false, Arms = false, Outward = "Ring",
@@ -183,7 +184,7 @@ local ClothData = {
 		-- the parts that push the cloth away. Outward "Side" = the cloth stays on the outer side of where it hangs.
 		SaddleDrape = { Mesh = "SaddleDrape", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "Side" },
 		Pennant = { Mesh = "Pennant", Anchor = "", Torso = false, Legs = false, Arms = false, Outward = "None", Thin = true },
-	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: string?, Thin: boolean?, Hold: number?, Lean: number?, Open: boolean? } },
+	} :: { [string]: { Mesh: string, Anchor: string, Torso: boolean, Legs: boolean, Arms: boolean, Outward: string, Blocks: { string }?, Bare: { [string]: number }?, Grow: { [string]: number }?, Over: boolean?, Thick: number?, Thin: boolean?, Hold: number?, Lean: number?, Open: boolean? } },
 	OutwardAttribute = "ClothOutward", -- Vector3 on a hung cloth: the outer side, in its anchor part's space
 	AnchorName = "ClothAnchor", -- ObjectValue under a hung cloth: the part it hangs from
 	ColliderName = "ClothCollider", -- ObjectValues under a hung cloth: parts that push it away (as capsules along their longest side)
@@ -243,7 +244,7 @@ local ClothData = {
 	ArmorPartAttribute = "BodyPart", -- on each worn piece: the limb it sits on
 	ArmorGap = 0.08, -- studs a skirt or cape keeps from worn armour that sticks out further than its own room round the limb
 	MaxArmorMargin = 0.6, -- studs of armour thickness counted at most (a pauldron's crest is not a wall)
-	OverRadius = 0.24, -- studs an outer cloth keeps from each point of the cloth under it
+	OverGap = 0.18, OverSink = 0.8, -- studs a cloth is drawn outside the skirt it is worn over; seconds in which it sinks back after the skirt has lifted it
 
 	-- Pay only for what can be seen: distances from the camera, in studs.
 	FullRange = 45, -- simulated every frame
@@ -407,7 +408,7 @@ script("ModuleScript", RS, "ClothSolver", [==[--!strict
 -- ClothSolver: the cloth mathematics, free of any instance: a grid of points hung from a pinned top row.
 -- Dependencies: the Luau vector library only (so it also runs in the offline tests).
 -- Public API: ClothSolver.new(rest, cols, rows, cfg) -> Cloth, ClothSolver.drape(...) -> Hang, ClothSolver.step(cloth, pins, dt, env), ClothSolver.hang(cloth, pins),
--- ClothSolver.tailBlocks(origin, x, y, z, lo, hi) -> { Box }
+-- ClothSolver.lay(pos, cols, rows, under, underCols, underRows, right, down, out, gap, lift, keep), ClothSolver.tailBlocks(origin, x, y, z, lo, hi) -> { Box }
 
 local ClothSolver = {}
 
@@ -429,7 +430,6 @@ export type Capsule = { a: vector, b: vector, radius: number }
 -- to the body's side of its own pin. This is what stops a cape wrapping round to the chest in a hard sidestep.
 -- boxes: optional solid blocks (limbs with their armour). A point whose outward line runs through a block is moved out
 -- of its far face, so a sheet can never end up inside a leg or on the body's side of it. Needs `outward`.
--- late: capsules checked on the last pass only (many small ones, such as the points of a cloth worn underneath).
 -- fall: optional, one vector per column: which way it falls and how hard (1 = Gravity), instead of straight down.
 -- hang: optional, how each column falls from its pin over the limbs (ClothSolver.drape), instead of `boxes`. No point may lie
 -- further in or lower than that, and `hold` draws the sheet to it.
@@ -437,7 +437,7 @@ export type Capsule = { a: vector, b: vector, radius: number }
 export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector, room: number? } -- room: how much of `half` is air round the limb
 -- floor: optional, the ground as a plane (a point on it and its way up): no point goes under it, and what is too long for its height lies on it.
 export type Floor = { at: vector, up: vector, spread: number } -- spread: the share of that length that goes outward; the rest lies in folds
-export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }?, hang: Hang?, floor: Floor? }
+export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, fall: { vector }?, hang: Hang?, floor: Floor? }
 -- Per column: `out` away from the body, `down` the way it falls, `along` across the two; per point how far along each it hangs.
 export type Hang = { out: { vector }, down: vector, along: { vector }, far: { number }, bare: { number }, low: { number }, aside: { number }, hold: number }
 export type Cloth = {
@@ -679,7 +679,6 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 			pos[i] += (pins[col] + hang.out[col] * hang.far[i] + hang.down * hang.low[i] + hang.along[col] * hang.aside[i] - p) * hold
 		end
 	end
-	local late = env.late
 	for pass = 1, cfg.Iterations do
 		local last = pass == cfg.Iterations
 		for row = 2, rows do
@@ -708,11 +707,6 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 				local col = (i - 1) % cols + 1
 				local depth = vector.dot(p - pos[col], outward[col]) + slack
 				if depth < 0 then p -= outward[col] * depth end
-				if last and late then
-					for _, capsule in ipairs(late) do
-						p = pushOut(p, capsule)
-					end
-				end
 				if last and boxes then
 					for _, box in ipairs(boxes) do
 						local out = exitDistance(p, outward[col], box)
@@ -761,6 +755,99 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 				end
 			end
 		end
+	end
+end
+
+type Seen = { x: { number }, y: { number }, z: { number } } -- a sheet as it is seen from outside: across, down, and how far out
+local laidOver: Seen, laidUnder: Seen = { x = {}, y = {}, z = {} }, { x = {}, y = {}, z = {} }
+
+local function look(into: Seen, pos: { vector }, count: number, right: vector, down: vector, out: vector)
+	for i = 1, count do
+		into.x[i], into.y[i], into.z[i] = vector.dot(pos[i], right), vector.dot(pos[i], down), vector.dot(pos[i], out)
+	end
+end
+
+-- For every triangle of `sheet` that covers a point of `points`: visit(point, corners a b c, their shares).
+-- Points and cells that lie further in than `least` are left out: the far side of a skirt is not looked at.
+local near: { number }, inCell: { number } = {}, {}
+local function covering(sheet: Seen, cols: number, rows: number, points: Seen, first: number, count: number, least: number, visit: (number, number, number, number, number, number, number) -> ())
+	local X, Y, Z, px, py, pz = sheet.x, sheet.y, sheet.z, points.x, points.y, points.z
+	local many = 0
+	for n = first, count do
+		if pz[n] >= least then
+			many += 1
+			near[many] = n
+		end
+	end
+	for row = 1, rows - 1 do
+		for col = 1, cols - 1 do
+			local a = (row - 1) * cols + col
+			local b, c, d = a + 1, a + cols, a + cols + 1
+			if math.max(Z[a], Z[b], Z[c], Z[d]) < least then continue end
+			local left, right = math.min(X[a], X[b], X[c], X[d]), math.max(X[a], X[b], X[c], X[d])
+			local top, low = math.min(Y[a], Y[b], Y[c], Y[d]), math.max(Y[a], Y[b], Y[c], Y[d])
+			local found = 0
+			for m = 1, many do
+				local n = near[m]
+				local x = px[n]
+				if x >= left and x <= right then
+					local y = py[n]
+					if y >= top and y <= low then
+						found += 1
+						inCell[found] = n
+					end
+				end
+			end
+			if found == 0 then continue end
+			for half = 1, 2 do
+				local i, j, k = if half == 1 then a else d, if half == 1 then b else c, if half == 1 then c else b
+				local ux, uy, vx, vy = X[j] - X[i], Y[j] - Y[i], X[k] - X[i], Y[k] - Y[i]
+				local area = ux * vy - uy * vx
+				if math.abs(area) < 1e-4 then continue end -- seen edge on, or a closed vent
+				for m = 1, found do
+					local n = inCell[m]
+					local x, y = px[n] - X[i], py[n] - Y[i]
+					local s, t = (x * vy - y * vx) / area, (ux * y - uy * x) / area
+					if s >= 0 and t >= 0 and s + t <= 1 then visit(n, i, j, k, 1 - s - t, s, t) end
+				end
+			end
+		end
+	end
+end
+
+-- Lays a sheet over the one worn under it: wherever the two cover each other, seen along `out`, `pos` ends up at least `gap`
+-- outside `under`, between the points as well as at them. The pinned row stays. `lift` is how far out each point was laid a frame
+-- ago and is written anew; `keep` is the share of it that remains, so the sheet does not beat with the skirt at every stride.
+function ClothSolver.lay(pos: { vector }, cols: number, rows: number, under: { vector }, underCols: number, underRows: number, right: vector, down: vector, out: vector, gap: number, lift: { number }, keep: number)
+	local count, beneath = cols * rows, underCols * underRows
+	look(laidOver, pos, count, right, down, out)
+	look(laidUnder, under, beneath, right, down, out)
+	local Z, low = laidOver.z, laidUnder.z
+	local least = math.huge
+	for i = 1, count do
+		lift[i] = if i > cols then (lift[i] or 0) * keep else 0
+		least = math.min(least, Z[i] - gap)
+	end
+	covering(laidUnder, underCols, underRows, laidOver, cols + 1, count, least, function(n, i, j, k, a, b, c)
+		lift[n] = math.max(lift[n], low[i] * a + low[j] * b + low[k] * c + gap - Z[n])
+	end)
+	covering(laidOver, cols, rows, laidUnder, 1, beneath, least, function(n, i, j, k, a, b, c)
+		local short = low[n] + gap - (Z[i] + lift[i]) * a - (Z[j] + lift[j]) * b - (Z[k] + lift[k]) * c
+		if short > 0 then
+			short /= a * a + b * b + c * c
+			lift[i] += short * a
+			lift[j] += short * b
+			lift[k] += short * c
+		end
+	end)
+	for i = cols + 1, count do -- a point does not stand out alone: it takes the ones beside, above and below along
+		local col = (i - 1) % cols
+		local beside = if col > 0 and col < cols - 1 then (lift[i - 1] + lift[i + 1]) * 0.5 else 0
+		local along = if i > cols and i <= count - cols then (lift[i - cols] + lift[i + cols]) * 0.5 else lift[i - cols]
+		lift[i] = math.max(lift[i], beside, along)
+	end
+	for i = cols + 1, count do
+		if lift[i] > 0 then pos[i] += out * lift[i] end
 	end
 end
 
@@ -999,6 +1086,8 @@ type Entry = {
 	bones: { Bone },
 	restLocal: { CFrame }, -- each bone's rest CFrame in the part's space
 	shown: { vector }, -- where each point is drawn, from the middle of the part (see Data.Follow)
+	drawn: { vector }, -- and where that is in the world
+	lift: { number }, -- how far out each point is laid over the skirt below
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
@@ -1016,7 +1105,7 @@ type Entry = {
 	side: Vector3?, -- their outer side in that part's space,
 	colliders: { BasePart }, -- and the parts that push them away
 	armor: { [string]: Reach }, -- studs worn armour stands off each limb, measured when cloths are re-ranked
-	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
+	under: Entry?, -- the skirt worn under this one on the same body (Data.Kinds[..].Over)
 	from: CFrame?, -- where the part was when this cloth was last stepped
 	share: number, -- 0..1 how much of the body's movement it shares now
 	tumble: number, -- the part of that which comes from tipping over (a roll, a flip), not from speed
@@ -1105,7 +1194,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, shown = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, tumble = 0, sunk = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, drawn = {}, lift = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, tumble = 0, sunk = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -1185,22 +1274,6 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 	if spec.Arms then -- so a cape blown sideways drapes over the arm, not through it
 		for _, side in ipairs({ "Left", "Right" }) do
 			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list, entry)
-		end
-	end
-	return list
-end
-
--- The points of the cloth worn underneath that face this cloth's side, as small balls to stay outside of.
-local function underOf(entry: Entry, outward: { vector }?): { Solver.Capsule }?
-	local under = entry.under
-	if not (under and outward and not under.hanging and under.part.Parent) then return nil end
-	local inner, facing = under.cloth, under.outward
-	local list: { Solver.Capsule } = {}
-	for i = inner.cols + 1, inner.cols * inner.rows do
-		local normal = facing[(i - 1) % inner.cols + 1]
-		if normal and (normal :: any):Dot(outward[1]) > 0.3 then
-			local at = inner.pos[i]
-			table.insert(list, { a = at, b = at, radius = Data.OverRadius })
 		end
 	end
 	return list
@@ -1467,7 +1540,6 @@ local function floorOf(entry: Entry): Solver.Floor?
 	return { at = (hit.Position + hit.Normal * Data.GroundGap) :: any, up = hit.Normal :: any, spread = Data.GroundSpread }
 end
 
-local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
 local function advance(entry: Entry, dt: number)
 	local part, cloth = entry.part, entry.cloth
 	local cols, rows = cloth.cols, cloth.rows
@@ -1479,6 +1551,7 @@ local function advance(entry: Entry, dt: number)
 		Solver.hang(cloth, entry.pins)
 		entry.hanging, entry.from, entry.share, entry.tumble, entry.sunk, entry.hang, entry.swung = false, nil, 0, 0, 0, nil, nil
 		table.clear(entry.shown)
+		table.clear(entry.lift)
 	end
 	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
 	if entry.from and dt > 0 then entry.speed += ((partCFrame.Position - entry.from.Position).Magnitude / dt - entry.speed) * (1 - math.exp(-20 * dt)) end
@@ -1508,13 +1581,13 @@ local function advance(entry: Entry, dt: number)
 	end
 	Solver.step(cloth, entry.pins, dt, {
 		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
-		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
+		outward = outward, inward = Data.InwardSlack, fall = fall,
 		hang = hang, boxes = if hang and not spec.Lean then nil else boxes, floor = floor,
 	})
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
 	-- body, but not when it only turns on its feet: the hem would be flung round with it.
-	local shown, follow, middle = entry.shown, 1 - math.exp(-Data.Follow * dt), here :: any
+	local shown, drawn, follow, middle = entry.shown, entry.drawn, 1 - math.exp(-Data.Follow * dt), here :: any
 	for i, p in ipairs(cloth.pos) do
 		local to = p - middle
 		local was = i > cols and shown[i] or to
@@ -1530,9 +1603,18 @@ local function advance(entry: Entry, dt: number)
 				if least > 0 then drawn[i] += hang.out[col] * least end
 			end
 		end
-		if ground and i > cols then
-			local under = vector.dot(drawn[i] - ground.at, ground.up)
-			if under < 0 then drawn[i] -= ground.up * under end
+	end
+	local under = entry.under
+	if under and outward and not under.hanging and under.part.Parent then
+		local out = outward[1]
+		local along: vector = -partCFrame.UpVector :: any
+		local gap = Data.OverGap + (Data.Kinds[under.kind].Thick or 0)
+		Solver.lay(drawn, cols, rows, under.drawn, under.cloth.cols, under.cloth.rows, vector.cross(along, out), along, out, gap, entry.lift, math.exp(-dt / Data.OverSink))
+	end
+	if ground then
+		for i = cols + 1, cols * rows do
+			local deep = vector.dot(ground.at - drawn[i], ground.up)
+			if deep > 0 then drawn[i] += ground.up * deep end
 		end
 	end
 	for row = 2, rows do
@@ -1556,19 +1638,19 @@ local function frame(dt: number)
 	sortClock += dt
 	if sortClock >= Data.SortEvery then
 		sortClock = 0
+		local skirts: { [Model]: Entry } = {}
 		for _, entry in ipairs(order) do
 			entry.distance = (entry.part.Position - eye).Magnitude
+			local spec = Data.Kinds[entry.kind]
+			if entry.char and spec.Outward == "Ring" and spec.Legs then skirts[entry.char] = entry end
+		end
+		for _, entry in ipairs(order) do
+			entry.under = if entry.char and Data.Kinds[entry.kind].Over then skirts[entry.char] else nil
+			if entry.under then entry.distance = math.max(entry.distance, entry.under.distance + 0.01) end -- its turn comes after the skirt's
 		end
 		table.sort(order, function(a: Entry, b: Entry) return a.distance < b.distance end)
 		for _, entry in ipairs(order) do
 			if entry.distance <= Data.SlowRange then measureArmor(entry) end
-			local inner = Data.Kinds[entry.kind].Over
-			entry.under = nil
-			if inner and entry.char then
-				for _, other in ipairs(order) do
-					if other.kind == inner and other.char == entry.char then entry.under = other break end
-				end
-			end
 		end
 		-- a cloth is tagged before its character reaches the workspace (or streams in), so look again for unbound ones
 		for _, part in ipairs(CollectionService:GetTagged(Data.Tag)) do
