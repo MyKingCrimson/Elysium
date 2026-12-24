@@ -1,0 +1,352 @@
+-- Purpose: proves the water function offline: same answer on two sides, no jumps, dry towns, gentle slopes, disturbances.
+-- Run: sh roblox/sea/test/run.sh <folder with the luau command>. Prints ok or FAIL per check.
+local Config = require("./SeaConfig")
+local Sea = require("./Sea")
+local Surface = require("./SeaSurface")
+local failed = 0
+local function check(name, good, note)
+	print((good and "ok    " or "FAIL  ") .. name .. (note and ("  " .. note) or ""))
+	failed += good and 0 or 1
+end
+Sea.setClock(0, 1)
+Sea.setRough(1, 1, 0, 1)
+local seed = 7
+local function rnd(a, b)
+	seed = (seed * 16807) % 2147483647
+	return a + (b - a) * seed / 2147483647
+end
+
+-- 1. the answer depends on place and time alone, not on what was asked before
+local worst = 0
+for _ = 1, 3000 do
+	local x, z, t = rnd(-24000, 24000), rnd(-18000, 19000), rnd(0, 1e6)
+	local a = Sea.height(x, z, t)
+	Sea.sample(rnd(-9000, 9000), rnd(-9000, 9000), rnd(0, 1e6))
+	Sea.current(rnd(-9000, 9000), rnd(-9000, 9000), t + 5)
+	worst = math.max(worst, math.abs(a - Sea.height(x, z, t)))
+end
+check("same place and time, same height", worst == 0, ("worst %.6f"):format(worst))
+
+-- 2. no jumps from one moment to the next, at real server times (about 1.8e9)
+local jump = 0
+for _ = 1, 400 do
+	local x, z, t = rnd(-24000, 24000), rnd(-18000, 19000), 1.7979e9 + rnd(0, 20000)
+	local last = Sea.height(x, z, t)
+	for i = 1, 40 do
+		local y = Sea.height(x, z, t + i / 30)
+		jump = math.max(jump, math.abs(y - last))
+		last = y
+	end
+end
+check("no jumps between frames", jump < 3.2, ("largest step %.2f studs in 1/30 s"):format(jump))
+
+-- 3. the sea never reaches the green land
+local high, where = -99, ""
+for _, b in Config.Beaches do
+	for _ = 1, 400 do
+		local x, z = b.x + rnd(-b.r, b.r), b.z + rnd(-b.r, b.r)
+		local d = Sea.shore(x, z)
+		if d > 0 or d < -40 then
+			continue
+		end
+		for t = 17000, 17300, 2 do
+			local y = Sea.height(x, z, t)
+			if y > high then
+				high, where = y, b.id
+			end
+		end
+	end
+end
+check("highest water at the shore stays under 5 studs", high < 5, ("%.2f at %s"):format(high, where))
+
+-- 4. a hull can climb what the open sea and the great wave throw at it
+for _, spot in { { "orchard", -14800, 1800 }, { "storm", -21500, -6500 }, { "north", 0, -18000 }, { "reefs", 20000, 0 }, { "south", 4000, 17500 }, { "great wave", -10700, -1500 } } do
+	local lo, hi, steep = 1e9, -1e9, 0
+	for t = 17085, 17185, 1.5 do
+		for i = -10, 10 do
+			local x = spot[2] + i * 60
+			local a, b = Sea.height(x, spot[3], t), Sea.height(x + 50, spot[3], t)
+			lo, hi, steep = math.min(lo, a), math.max(hi, a), math.max(steep, math.abs(a - b) / 50)
+		end
+	end
+	check("sailable: " .. spot[1], steep < 0.95, ("%.0f studs from trough to crest, steepest %.0f degrees under a hull"):format(hi - lo, math.deg(math.atan(steep))))
+end
+
+-- 5. disturbances come, stay in place and go
+local t = 100
+local x, z = -14800, 1800
+local calm = Sea.height(x, z, t)
+for _, d in {
+	{ kind = "swell", radius = 90, height = 30, dirX = 1, dirZ = 0, speed = 0 }, { kind = "hollow", radius = 200, height = 40, spin = 2 },
+	{ kind = "rogue", radius = 90, height = 60, dirX = 1, dirZ = 0, speed = 0, span = 900 }, { kind = "ring", radius = 60, height = 20, speed = 8 }, { kind = "hush", radius = 600, strength = 1 },
+} do
+	d.x, d.z, d.t0, d.t1 = x, z, t - 10, t + 10
+	Sea.setDisturbances({ d })
+	local best = 0
+	for i = 0, 40 do
+		best = math.max(best, math.abs(Sea.height(x + i * 10, z, t) - (function() Sea.setDisturbances({}) local y = Sea.height(x + i * 10, z, t) Sea.setDisturbances({ d }) return y end)()))
+	end
+	local after = Sea.height(x, z, t + 60)
+	Sea.setDisturbances({})
+	check("disturbance " .. d.kind, best > 1 and math.abs(after - Sea.height(x, z, t + 60)) < 1e-6, ("moves the water %.1f studs, gone afterwards"):format(best))
+end
+check("calm again", Sea.height(x, z, t) == calm)
+
+-- 6. the tide: every state comes, its end is right, and the flood gives time to walk home
+local seen, slip = {}, 0
+for s = 0, 18000, 7 do
+	local _, _, state, left = Sea.tide(s)
+	seen[state] = (seen[state] or 0) + 7
+	local _, _, still = Sea.tide(s + left - 0.05)
+	if still ~= state then
+		slip += 1
+	end
+end
+check("four states, right ends", seen.high and seen.ebb and seen.low and seen.flood and slip == 0, ("low water %.0f real minutes a day"):format((seen.low or 0) / 240))
+local fastest = 0
+for s = 0, 18000, 5 do
+	fastest = math.max(fastest, (Sea.level(-10400, -1400, s + 5) - Sea.level(-10400, -1400, s)) / 5)
+end
+-- the flattest beach rises 27 studs over 1000 studs of sand
+check("the flood walks slower than a player", fastest / (27 / 1000) < 14, ("front %.1f studs a second at most, a player walks 16"):format(fastest / (27 / 1000)))
+
+-- 7. the drawn surface shows the same water a ship feels
+local tones = { foam = { 1, 1, 1 }, sand = { 1, 1, 1 }, light = { 1, 1, 1 } }
+for _, r in Config.Regions do
+	tones[r.id] = { deep = { 0, 0, 0 }, mid = { 0, 0, 0 }, shallow = { 0, 0, 0 }, glow = { 0, 0, 0 } }
+end
+local s = Surface.new({ n = 40, cell = 6.4, levels = 5 }, tones)
+s:follow(x, z)
+s:update(t, 1, 5)
+local off = 0
+for i = 1, s.first[2] - 1 do
+	off = math.max(off, math.abs(s.y[i] - Sea.height(s.x[i], s.z[i], t)))
+end
+check("drawn water and felt water agree near the camera", off < 1.2, ("largest gap %.2f studs"):format(off))
+-- 8. a ship at full sail trails a wake that breaks open and is gone after Config.Wake.Seconds
+do
+	local ship = { x = 4000, z = 17500, yaw = 0, speed = 56, length = 100, beam = 25, slam = 0 }
+	local function foamOf(ships: { any }): any
+		local s = Surface.new({ n = 96, cell = 8, levels = 1 }, tones)
+		s:follow(ship.x, ship.z + 200)
+		s.ships = ships
+		s:update(100, 1, 1)
+		return s
+	end
+	local with, without = foamOf({ ship }), foamOf({})
+	local function band(from: number, to: number): (number, number)
+		local n, foamy, open = 0, 0, 0
+		for i = 1, with.count do
+			local x, z = with.cx + with.gx[i] - ship.x, with.cz + with.gz[i] - ship.z
+			if z > from and z < to and math.abs(x) < 20 then
+				n += 1
+				local more = with.foam[i] - without.foam[i]
+				foamy += more
+				open += if more < 0.1 then 1 else 0
+			end
+		end
+		return foamy / math.max(n, 1), open / math.max(n, 1)
+	end
+	local near, nearOpen = band(50, 90)
+	local mid, midOpen = band(110, 170)
+	local last = band(275, 380)
+	check("a wake breaks open", near > 0.2 and near > mid * 1.5 and midOpen > nearOpen and last < 0.01,
+		("white %.2f, %.2f, %.2f along it; open water %.0f%%, then %.0f%%"):format(near, mid, last, nearOpen * 100, midOpen * 100))
+end
+-- 9. the flat sea reaches the horizon from everywhere, leaves no gap to the waves and costs next to nothing
+do
+	local Far, Field = require("./SeaFar"), require("./SeaField")
+	local tiles = Far.tiles(tones)
+	local size = Config.Look.Tile
+	local lying: { [string]: boolean } = {}
+	for _, tile in tiles do
+		lying[tile.x .. "," .. tile.z] = true
+	end
+	local spots, bare, skirtShort, high = 0, 0, 0, -math.huge
+	for px = -30000, 30000, 500 do
+		for pz = -30000, 30000, 500 do
+			if Field.shore(px, pz) > 300 and Field.region(px, pz) ~= "sunless" then
+				spots += 1
+				if not lying[(math.floor(px / size) + 0.5) * size .. "," .. (math.floor(pz / size) + 0.5) * size] then
+					bare += 1
+				end
+			end
+		end
+	end
+	-- a fixed piece that makes room is always covered by the waves and the pieces that travel with them
+	for shift = 0, size, 128 do
+		for _, tile in tiles do
+			if Far.under(tile, shift, -shift) and math.max(math.abs(tile.x - shift), math.abs(tile.z + shift)) + size / 2 > size * 2 then
+				skirtShort += 1
+			end
+		end
+	end
+	for _, tile in tiles do
+		for _, s in tile.spots do
+			high = math.max(high, Far.level(tile, 100) - Sea.level(s[1], s[2], 100))
+		end
+	end
+	local clock = os.clock()
+	for _, tile in tiles do
+		Far.level(tile, 100)
+	end
+	local turn = (os.clock() - clock) * 1000
+	check("flat sea to the horizon", bare == 0 and skirtShort == 0 and high < 0 and #Far.skirt() == 12,
+		("%d pieces, %d triangles, %d spots without sea of %d, a full turn of the tide costs %.1f ms"):format(#tiles + 12, (#tiles + 12) * 12, bare, spots, turn))
+end
+-- 10. the old water that stays (rivers, the Sunless Sea) meets a sea that doesn't sink away from it
+do
+	local worst, name = 0, ""
+	local meets = { { "Astorre meltwater", -9694, -3361 }, { "River of Wine", -9590, 300 }, { "Ravine", 2752, 608 }, { "Arrendell", 2352, 5648 }, { "Bay stream", 993, -4973 } }
+	for a = 0, 350, 10 do
+		table.insert(meets, { "Sunless Sea", 9560 + 5150 * math.cos(math.rad(a)), 960 + 5150 * math.sin(math.rad(a)) })
+	end
+	for _, m in meets do
+		for time = 0, 86400, 300 do
+			local low = -Sea.level(m[2] :: number, m[3] :: number, time)
+			if low > worst then
+				worst, name = low, m[1] :: any
+			end
+		end
+	end
+	check("no step beside the old water", worst < 0.5, ("the sea sinks %.2f studs at most, %s"):format(worst, name))
+end
+-- 12. the time to the next great wave is true: its crest stands there then
+do
+	local bx, bz = -10900, 1790
+	local wait, strength = Sea.nextGreat(bx, bz, 1000)
+	local place, best, at = Sea.place(bx, bz), -1, 0
+	for s = 0, 96, 0.5 do
+		local lift = select(7, Sea.surface(place, bx, bz, 1000 + s, 0)) :: number
+		if lift > best then
+			best, at = lift, s
+		end
+	end
+	check("the next great wave comes when promised", strength > 0 and math.abs(at - wait) < 4, ("said %.1f s, crest of %.0f studs after %.1f s"):format(wait, best, at))
+end
+-- 13. everyone aboard stands on the same sea: a player's clock is off by some 30 ms, and the news of a storm reaches them 0.4 s late
+do
+	local X, Z, START = -21450, -6500, 4000
+	local worst, wild = 0, 0
+	for t = START - 10, START + 60, 0.1 do
+		Sea.setRough(1, 1.4, START, START + Config.WeatherSeconds)
+		local server = Sea.height(X, Z, t)
+		wild = math.max(wild, math.abs(server))
+		if t < START + 0.4 then
+			Sea.setRough(1, 1, 0, 1)
+		end
+		for _, off in { -0.03, 0.03 } do
+			worst = math.max(worst, math.abs(Sea.height(X, Z, t + off) - server))
+		end
+	end
+	Sea.setRough(1, 1, 0, 1)
+	check("the same sea for everyone aboard", worst < 1.5, ("at most %.2f studs apart in a storm with waves of %.0f studs"):format(worst, wild))
+end
+-- 11. light on the water: finite colours, the sun's road only on the sun's side, turquoise shallows left alone, a storm greyer than a clear day
+do
+	local Light = require("./SeaLight")
+	local day = { hour = 16, toward = { 0.98, 0.88, 0.73 }, away = { 0.57, 0.53, 0.72 }, high = { 0.48, 0.61, 0.72 }, sun = { 1, 0.9, 0.82 }, road = 0.85 }
+	local night = { hour = 0, toward = { 0.35, 0.42, 0.58 }, away = { 0.24, 0.3, 0.47 }, high = { 0.13, 0.17, 0.32 }, sun = { 0.7, 0.78, 0.94 }, road = 0.35 }
+	local bad = 0
+	local function look(air: any, side: number, c: { number }): (number, number, number)
+		local r, g, b = Light.shade(air, side * 0.97, 0.243, 0, 0, 1, 0, 0, 0.3, 0.7, 0.6, c[1], c[2], c[3], 0, 200, c[2] > 0.4 and 1 or 0, 0, Light.path(air, side * 0.97, 0.243, 0, 200, -200 * side, 3, 5, 6.4) * 0 + (side < 0 and 0.5 or 0))
+		for _, v in { r, g, b } do
+			if v ~= v or v < 0 or v > 1 then
+				bad += 1
+			end
+		end
+		return r, g, b
+	end
+	for hour = 0, 23.5, 0.5 do
+		for _, height in { -0.6, 0, 0.3, 1 } do
+			look(Light.air({ night, day }, hour, math.sqrt(1 - height * height), height, 0, hour / 24), 1, { 0.06, 0.16, 0.24 })
+		end
+	end
+	local deep, clear = { 0.06, 0.16, 0.24 }, { 0.3, 0.6, 0.56 }
+	local air = Light.air({ night, day }, 16, 0.97, 0.243, 0, 0)
+	local storm = Light.air({ night, day }, 16, 0.97, 0.243, 0, 1)
+	local to, from = (look(air, -1, deep)), (look(air, 1, deep))
+	local grey = (look(storm, -1, deep))
+	local shallow = (look(air, -1, clear)) - clear[1]
+	-- the veil of rain swallows what is far and under it, and nothing else
+	local function veil(side: number, away: number): number
+		local function red(a: any): number
+			return (Light.shade(a, 0, 0.1, side, 0, 1, 0, 0, 0.3, 0.7, 0.6, 0.06, 0.16, 0.24, 0, away, 0, 0, 0))
+		end
+		local wet: any = table.clone(storm)
+		wet.rain, wet.rainTone = { 0, 1 }, { 0.9, 0.9, 0.9 }
+		return red(wet) - red(storm)
+	end
+	check("rain veil", veil(-1, 1600) > 0.3 and veil(1, 1600) == 0 and veil(-1, 300) == 0, ("far water under it moves by %.2f"):format(veil(-1, 1600)))
+	check("light on the water", bad == 0 and to > from + 0.1 and grey < to and shallow < (to - deep[1]) * 0.5,
+		("towards the sun %.2f, away %.2f, in a storm %.2f; shallows change by %.2f; %d bad colours"):format(to, from, grey, shallow, bad))
+end
+do
+	-- clear water: open looking down, closed at a flat angle, under foam and at its edge
+	local Clear, Surface, Light = require("./SeaClear"), require("./SeaSurface"), require("./SeaLight")
+	local down, flat = Clear.opacity(1, 0, 0, 0, 0), Clear.opacity(0.03, 0, 0, 0, 0)
+	check("looking into the water", down > 0.45 and down < 0.65 and flat == 1 and Clear.opacity(1, 1, 0, 0, 0) == 1 and Clear.opacity(1, 0, 1, 0, 0) == 1 and Clear.opacity(1, 0, 0, 1, 0) > down,
+		("closed for %.2f straight down, %.2f at a flat angle, %.2f in a storm"):format(down, flat, Clear.opacity(1, 0, 0, 1, 0)))
+	local falls = true
+	for _, kind in { "detail", "shape", "light" } do
+		local last = 1
+		for depth = 0, 220, 5 do
+			local now = Clear.seen(depth, kind, 0.5, 0.3, 0)
+			falls = falls and now <= last and now >= 0
+			last = now
+		end
+		falls = falls and last == 0
+	end
+	check("the open sea closes sooner", Clear.opacity(1, 0, 0, 0, 1) > down and Clear.seen(30, "shape", 0, 0, 1) < Clear.seen(30, "shape", 0, 0, 0) and Sea.open(20060, 60, 100) < 0.1 and Sea.open(-14790, 1830, 100) > 0.9, ("reefs %.2f, Orchard's deep %.2f"):format(Sea.open(20060, 60, 100), Sea.open(-14790, 1830, 100)))
+	check("depth swallows everything", falls and Clear.seen(25, "light", 1, 0, 0) > Clear.seen(25, "light", 0, 0, 0) and Clear.seen(30, "shape", 1, 0, 0) < Clear.seen(30, "shape", 0, 0, 0) and Clear.seen(20, "detail", 0, 0, 0) < Clear.seen(20, "shape", 0, 0, 0), "lights reach further at night, shapes less far")
+	-- over the empty deep the painted look stays as it was
+	local tone = { deep = { 0.1, 0.24, 0.29 }, mid = { 0.16, 0.42, 0.45 }, shallow = { 0.5, 0.7, 0.65 }, glow = { 0.26, 0.7, 0.66 } }
+	local pal: any = { orchard = tone, foam = { 0.9, 0.95, 0.95 }, sand = { 0.5, 0.5, 0.4 }, light = { 0.7, 0.9, 0.9 }, coral = { 0.1, 0.25, 0.3 }, living = { { 0.2, 0.9, 0.8 }, { 0.5, 0.5, 1 } } }
+	local sky = { hour = 12, toward = { 0.9, 0.85, 0.8 }, away = { 0.6, 0.6, 0.75 }, high = { 0.5, 0.65, 0.75 }, sun = { 1, 0.9, 0.8 }, road = 1 }
+	local function drawn(window: number?, below: { any }?): any
+		local s = Surface.new({ n = 16, cell = 16, levels = 3 }, pal)
+		s.below = below or {}
+		s.window, s.eye, s.air = window, { -14790, 60, 1830 }, Light.air({ sky }, 12, 0.3, 0.9, 0.3, 0)
+		s:follow(-14790, 1830)
+		s:update(100, 1, 3)
+		return s
+	end
+	local shut, open = drawn(nil), drawn(128)
+	local worst, seen = 0, 0
+	for i = 1, shut.count do
+		local a = open.alpha[i]
+		seen += if a < 0.85 then 1 else 0
+		if a < 1 and open.shelf[i] < 0.01 then
+			for c, name in { "r", "g", "b" } do
+				worst = math.max(worst, math.abs(open[name][i] * a + open.under[c] * (1 - a) - shut[name][i]))
+			end
+		end
+	end
+	check("clear water keeps the painted look", worst < 0.04 and seen > 20, ("off by at most %.3f; %d corners let the eye through"):format(worst, seen))
+	-- a long body below: seen along the line of sight, never black, and no darker where two pieces meet
+	local y, dark = open.still - 30, { 0.02, 0.09, 0.12 }
+	local function piece(x0: number, x1: number): any
+		return { x = x0, y = y, z = 1830, radius = 14, colour = dark, strength = 1, light = false, to = { x = x1, z = 1830, radius = 14 } }
+	end
+	local whole, halves = drawn(128, { piece(-14850, -14730) }), drawn(128, { piece(-14850, -14790), piece(-14790, -14730) })
+	local on, off, joint, black = 0, 0, 0, 1
+	for i = 1, open.count do
+		local far = (open.y[i] - y) / math.max(60 - open.y[i], 1)
+		local z = open.z[i] + (open.z[i] - 1830) * far
+		local before, after = open.g[i], whole.g[i]
+		joint = math.max(joint, math.abs(after - halves.g[i]))
+		if math.abs(open.x[i] + 14790) < 20 and math.abs(z - 1830) < 10 and open.foam[i] < 0.1 then
+			on = math.max(on, before - after)
+			black = math.min(black, after)
+		elseif math.abs(z - 1830) > 60 then
+			off = math.max(off, math.abs(before - after))
+		end
+	end
+	check("a body below", on > 0.03 and black > 0.02 and off < 0.001 and joint < 0.001, ("%.2f darker over it, never below %.2f, %.3f beside it, %.3f where two pieces meet"):format(on, black, off, joint))
+end
+local clock = os.clock()
+for i = 1, 40 do
+	Sea.height(x + i, z, t)
+end
+print(("cost: %.2f microseconds a height"):format((os.clock() - clock) / 40 * 1e6))
+print(failed == 0 and "ALL OK" or (failed .. " FAILED"))

@@ -1,0 +1,364 @@
+-- Starts the real client and server scripts in a stand-in for the engine that is as strict as Roblox where the first playtest went wrong:
+-- pictures of the wrong size, colours the theme doesn't have, scripts that have not arrived yet, meshes that go on growing, the finds at low water.
+-- Built and started by start_test.sh; `mods` maps a script's name to a function that runs it.
+return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any)
+	local failed = 0
+	local function check(name: string, good: boolean, note: string?)
+		print((if good then "ok    " else "FAIL  ") .. name .. (if note then "  " .. note else ""))
+		failed += if good then 0 else 1
+	end
+
+	-- numbers with a shape ------------------------------------------------
+	local V3: any, V2: any, C3: any, CF: any = {}, {}, {}, {}
+	local function v3(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V3) end
+	V3.__index = function(v, k)
+		if k == "Magnitude" then return math.sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z) end
+		if k == "Unit" then return v / v.Magnitude end
+		return V3[k]
+	end
+	V3.__add = function(a, b) return v3(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+	V3.__sub = function(a, b) return v3(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+	V3.__unm = function(a) return v3(-a.X, -a.Y, -a.Z) end
+	V3.__mul = function(a, b)
+		if type(a) == "number" then return v3(a * b.X, a * b.Y, a * b.Z) end
+		return if type(b) == "number" then v3(a.X * b, a.Y * b, a.Z * b) else v3(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
+	end
+	V3.__div = function(a, b) return v3(a.X / b, a.Y / b, a.Z / b) end
+	function V3:Lerp(b, k) return self + (b - self) * k end
+	function V3:Dot(b) return self.X * b.X + self.Y * b.Y + self.Z * b.Z end
+	local function v2(x, y) return setmetatable({ X = x or 0, Y = y or 0 }, V2) end
+	V2.__index = V2
+	V2.__add = function(a, b) return v2(a.X + b.X, a.Y + b.Y) end
+	V2.__mul = function(a, b) return v2(a.X * b, a.Y * b) end
+	V2.__div = function(a, b) return v2(a.X / b, a.Y / b) end
+	local function c3(r, g, b)
+		assert(type(r) == "number" and type(g) == "number" and type(b) == "number", "a colour needs three numbers")
+		return setmetatable({ R = r, G = g, B = b }, C3)
+	end
+	C3.__index = C3
+	function C3:Lerp(b, k) return c3(self.R + (b.R - self.R) * k, self.G + (b.G - self.G) * k, self.B + (b.B - self.B) * k) end
+	local function hex(s)
+		local n = tonumber(string.gsub(s, "#", ""), 16) :: number
+		return c3(n // 65536 / 255, n // 256 % 256 / 255, n % 256 / 255)
+	end
+	-- turns are left out: only places matter here
+	local function cf(p) return setmetatable({ Position = p, X = p.X, Y = p.Y, Z = p.Z, LookVector = v3(0, 0, -1) }, CF) end
+	CF.__index = CF
+	CF.__mul = function(a, b) return cf(a.Position + b.Position) end
+	local function cfNew(x, y, z) return cf(if type(x) == "table" then x else v3(x, y, z)) end
+
+	local function world(client: boolean)
+		local growing, painted, reads = 0, 0, {}
+		local services: { [string]: any } = {}
+		local env: any = { now = 1000, warnings = {} :: { string } }
+		local function signal()
+			local list = {}
+			return {
+				Connect = function(_, fn) table.insert(list, fn) return { Disconnect = function() end } end,
+				Fire = function(_, ...) for _, fn in list do fn(...) end end,
+			}
+		end
+		-- an instance: unknown names are errors, as in the engine
+		local PLAIN = { Parent = true, PrimaryPart = true, Texture = true, TextureContent = true, Attachment0 = true, OnInvoke = true, Character = true, SkySystem = true, late = true, gone = true }
+		local function node(class: string, name: string?): any
+			local kids, props, attr, watch = {}, { Name = name or class, ClassName = class, order = {} } :: any, {}, {}
+			local me: any = {}
+			local m: any = {}
+			function m:FindFirstChild(k) return kids[k] end
+			function m:WaitForChild(k) return kids[k] or error(k .. " never arrives", 2) end
+			function m:FindFirstChildOfClass() return nil end
+			function m:FindFirstChildWhichIsA() for _, k in props.order do return k end return nil end
+			function m:IsA(c) return c == class or c == "BasePart" and (class == "Part" or class == "MeshPart") end
+			function m:GetAttribute(k) return attr[k] end
+			function m:GetAttributeChangedSignal(k) watch[k] = watch[k] or signal() return watch[k] end
+			function m:SetAttribute(k, v) attr[k] = v if watch[k] then watch[k]:Fire() end end
+			function m:Destroy() if props.Parent then props.Parent.drop(me) end props.Parent = nil props.gone = true end
+			function m:Emit() end
+			function m:GetPivot() return props.CFrame or cfNew(0, 0, 0) end
+			if class == "BindableEvent" then
+				props.Event = signal()
+				function m:Fire(...) props.Event:Fire(...) end
+			end
+			if class == "ProximityPrompt" then props.Triggered = signal() end
+			props.kids = kids
+			props.drop = function(kid) if kids[kid.Name] == kid then kids[kid.Name] = nil end end
+			return setmetatable(me, {
+				__index = function(_, k)
+					if props[k] ~= nil then return props[k] end
+					if m[k] then return m[k] end
+					if kids[k] and not kids[k].late then return kids[k] end
+					if PLAIN[k] then return nil end
+					return error(`{k} is not a valid member of {class} "{props.Name}"`, 2)
+				end,
+				__newindex = function(_, k, v)
+					if k == "Parent" then
+						if props.Parent then props.Parent.drop(me) end
+						if v then
+							v.kids[props.Name] = me
+							table.insert(v.order, me)
+						end
+					end
+					props[k] = v
+				end,
+			})
+		end
+		local storage = node("ReplicatedStorage")
+		local home = node("Folder", "home")
+		local function arrive(parent: any, name: string)
+			local s = node("ModuleScript", name)
+			s.Parent = parent
+			s.late = client -- only WaitForChild finds it: it may still be on its way
+		end
+		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "SeaPoolData", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
+		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaPools", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
+		services.ReplicatedStorage = storage
+
+		-- meshes and pictures ---------------------------------------------
+		local function mesh(from: any?): any
+			local base = if from then 1000000 else 0 -- a copy with other ids: nothing may lean on them staying the same
+			local me: any = { FixedSize = from ~= nil, lists = { v = {}, n = {}, c = {}, u = {} }, has = {} }
+			if from then
+				for key, list in from.lists do
+					for i, id in list do
+						me.lists[key][i] = id + base
+						me.has[id + base] = from.has[id]
+					end
+				end
+			else
+				growing += 1
+			end
+			local n = 0
+			local function add(key) return function(_, value)
+				assert(not me.FixedSize, "a mesh of fixed size cannot grow")
+				n += 1
+				table.insert(me.lists[key], n)
+				me.has[n] = value or true
+				return n
+			end end
+			me.AddVertex, me.AddNormal, me.AddColor, me.AddUV = add("v"), add("n"), add("c"), add("u")
+			function me:AddTriangle(a, b, c) assert(not me.FixedSize and me.has[a] and me.has[b] and me.has[c]) return 1 end
+			function me:SetFaceNormals() end
+			function me:SetFaceColors() end
+			function me:SetFaceUVs() end
+			function me:GetVertices() return table.clone(me.lists.v) end
+			function me:GetNormals() return table.clone(me.lists.n) end
+			function me:GetColors() return table.clone(me.lists.c) end
+			function me:GetUVs() return table.clone(me.lists.u) end
+			function me:GetPosition(id) return me.has[id] end
+			function me:BatchSetValues(ids, values)
+				assert(not me.gone, "a destroyed mesh")
+				for i, id in ids do
+					assert(me.has[id] ~= nil, "this mesh has no such id")
+					assert(values[i] ~= nil, "no value for a corner")
+				end
+				env.sets = (env.sets or 0) + 1
+			end
+			function me:Destroy()
+				if not me.FixedSize and not me.gone then growing -= 1 end
+				me.gone = true
+			end
+			return me
+		end
+		local assets: any = {}
+		function assets:CreateEditableMesh() return mesh() end
+		function assets:CreateEditableMeshAsync(content, options) assert(options.FixedSize) return mesh(content.object) end
+		function assets:CreateMeshPartAsync(content)
+			local p = node("MeshPart")
+			assert(not content.object.gone)
+			return p
+		end
+		function assets:CreateEditableImage(options)
+			local size = options.Size
+			assert(size.X % 1 == 0 and size.Y % 1 == 0, "a picture needs whole pixels")
+			return { Destroy = function() end, WritePixelsBuffer = function(_, _, area, pixels)
+				assert(buffer.len(pixels) == area.X * area.Y * 4, "the buffer does not fit the picture")
+				painted += 1
+			end }
+		end
+		services.AssetService = assets
+
+		-- the rest of the engine ------------------------------------------
+		services.Lighting = node("Lighting")
+		services.Lighting.ClockTime = 12
+		services.Lighting.GetSunDirection = function() return v3(0.3, 0.6, -0.74) end
+		services.Lighting.GetMoonDirection = services.Lighting.GetSunDirection
+		services.Players = node("Players")
+		services.Players.LocalPlayer = node("Player")
+		services.Players.LocalPlayer.CharacterAdded = signal()
+		services.HttpService = { JSONEncode = function() return "" end, JSONDecode = function() return {} end }
+		services.UserInputService = node("UserInputService")
+		services.ServerStorage = node("ServerStorage")
+		services.ServerScriptService = node("ServerScriptService")
+		local bound
+		services.RunService = { BindToRenderStep = function(_, _, _, fn) bound = fn end }
+		local ws = node("Workspace")
+		ws.Gravity, ws.GlobalWind = 196, v3(8, 0, 0)
+		ws.GetServerTimeNow = function() return env.now end
+		ws.CurrentCamera = node("Camera")
+		ws.CurrentCamera.CFrame = cfNew(-14784, 40, 1792)
+		local S: any
+		ws.Raycast = function(_, from) -- the ground as the sea knows it
+			local y = if env.ground then env.ground(from.X, from.Z) else S and S.bed(from.X, from.Z) or -200
+			return { Position = v3(from.X, y, from.Z) }
+		end
+		services.Workspace = ws
+		local later: { { at: number, run: () -> () } } = {}
+		local task: any = {
+			wait = function() return 0 end, -- time only moves with pass()
+			spawn = function(fn, ...) assert(coroutine.resume(coroutine.create(fn), ...)) end,
+			delay = function(s, fn, ...) local args = { ... } table.insert(later, { at = env.now + s, run = function() fn(table.unpack(args)) end }) end,
+		}
+		local loaded = {}
+		local G: any = {
+			game = { GetService = function(_, n) return services[n] or error("no service " .. n) end }, workspace = ws, task = task,
+			Vector3 = { new = v3, zero = v3(), one = v3(1, 1, 1), yAxis = v3(0, 1, 0) }, Vector2 = { new = v2, zero = v2() },
+			Color3 = { new = c3, fromHex = hex }, CFrame = { new = cfNew, Angles = function() return cfNew(0, 0, 0) end, lookAt = cfNew },
+			UDim2 = { fromScale = function(x, y) return { X = x, Y = y } end }, Instance = { new = function(c) return node(c) end }, Content = { fromObject = function(o) return { object = o } end },
+			RaycastParams = { new = function() return {} end },
+			NumberRange = { new = function(...) return { ... } end }, NumberSequence = { new = function(...) return { ... } end },
+			NumberSequenceKeypoint = { new = function(...) return { ... } end }, ColorSequence = { new = function(...) return { ... } end },
+			Random = { new = function(seed)
+				local state = seed or 5
+				local function draw() state = (state * 16807) % 2147483647 return state / 2147483647 end
+				return { NextNumber = function(_, a, b) return (a or 0) + ((b or 1) - (a or 0)) * draw() end, NextInteger = function(_, a, b) return a + math.floor(draw() * (b - a + 1)) end }
+			end },
+			warn = function(...) table.insert(env.warnings, tostring((select(2, ...) or (...)))) end,
+		}
+		local function enum(path) return setmetatable({}, { __index = function(t, k) local v = enum(path .. "." .. k) rawset(t, k, v) return v end }) end
+		G.Enum = enum("Enum")
+		G.Enum.RenderPriority.Camera.Value = 200
+		G.require = function(s: any)
+			local name = s.Name
+			if loaded[name] == nil then
+				if name == "ElysiumTheme" then loaded[name] = theme(G.Color3)
+				elseif name == "QualityService" then loaded[name] = { GetLevel = function() return env.level or 0 end, OnChanged = function(fn) env.quality = fn return {} end }
+				elseif name == "ElysiumUI" then loaded[name] = { toast = function(_, title) env.toast = title end }
+				else loaded[name] = mods[name](G) end
+			end
+			return loaded[name]
+		end
+		G.script = node("Script")
+		G.script.Parent = home
+		env.run = function(name, parent) G.script.Parent = parent return G.require({ Name = name }) end
+		env.G, env.storage, env.home, env.services = G, storage, home, services
+		env.growing = function() return growing end
+		env.painted = function() return painted end
+		env.frame = function() return bound end
+		env.pass = function(seconds) -- lets the clock run, with everything that was put off
+			local stop = env.now + seconds
+			while true do
+				table.sort(later, function(a, b) return a.at < b.at end)
+				local one = later[1]
+				if not one or one.at > stop then break end
+				table.remove(later, 1)
+				env.now = math.max(env.now, one.at)
+				one.run()
+			end
+			env.now = stop
+		end
+		env.shared = function(name)
+			G.script.Parent = storage
+			local m = G.require({ Name = name })
+			G.script.Parent = home
+			return m
+		end
+		for _, name in { "SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "Sea", "SeaLight", "SeaClear", "SeaSurface", "SeaFar", "SeaClock" } do env.shared(name) end
+		S = env.shared("Sea")
+		return env
+	end
+
+	local function attempt(name: string, fn: () -> ()): boolean
+		local ok, why = xpcall(fn, function(e) return tostring(e) .. "\n" .. debug.traceback() end)
+		check(name, ok, if ok then nil else why)
+		return ok
+	end
+
+	-- the client, on every quality level
+	for level = 0, 3, 3 do
+		local env = world(true)
+		env.level = level
+		if attempt(`the client starts on level {level}`, function() env.run("SeaClient", env.home) end) then
+			check("four pictures painted, each in its own size", env.painted() == 4)
+			check("no mesh goes on growing", env.growing() == 0, `{env.growing()} do`)
+			attempt("it draws sixty frames, by day and by night", function()
+				for i = 1, 60 do
+					env.now += 1 / 60
+					env.services.Lighting.ClockTime = if i > 30 then 0 else 12
+					env.services.Workspace.CurrentCamera.CFrame = cfNew(-14784 + i * 4, 40, 1792)
+					env.frame()(1 / 60)
+				end
+			end)
+			attempt("a jellyfish at night gets its heart, one in the air does not", function()
+				local eye = env.services.Workspace.CurrentCamera.CFrame.Position
+				local list = { { x = eye.X, y = -40, z = eye.Z - 60, radius = 9, colour = c3(0, 1, 1), strength = 1, core = true } }
+				env.run("SeaRender", env.home).hearts("test", list)
+				env.frame()(1 / 60)
+				local holder = env.services.Workspace.ClientSea.Hearts
+				local first = holder.order[1]
+				local gui = first.order[1]
+				assert(gui.Enabled, "no heart")
+				assert(first.WorldPosition.Y > -30 and first.WorldPosition.Y < eye.Y, "not on the water")
+				list[1].y = 200
+				env.frame()(1 / 60)
+				assert(not gui.Enabled, "a heart in the air")
+			end)
+			attempt("a hollow keeps its water at ebb, only where the map has built it", function()
+				local pool, Clock = env.shared("SeaPoolData")[1], env.shared("SeaClock")
+				local folder = env.services.Workspace.ClientSea
+				local function count()
+					local n = 0
+					for _, kid in folder.order do
+						if kid.Name == "Pool" and not kid.gone then n += 1 end
+					end
+					return n
+				end
+				env.services.Workspace.CurrentCamera.CFrame = cfNew(pool.x, 20, pool.z)
+				local built = false
+				env.ground = function(x, z)
+					for _, p in env.shared("SeaPoolData") do
+						if p.x == x and p.z == z then return p.y - p.deep - (if built then 0 else 20) end
+					end
+					return -200
+				end
+				local function wait(state)
+					for _ = 1, 4000 do
+						if select(3, Clock.tide()) == state then break end
+						env.now += 1
+					end
+					env.now += 20
+					for _ = 1, 4 do env.frame()(0.5) end
+				end
+				wait("low")
+				assert(count() == 0, "water on ground that is not there")
+				built = true
+				for _ = 1, 4 do env.frame()(0.5) end
+				assert(count() > 0, "no pool at low water")
+				wait("high")
+				assert(count() == 0, "a pool under the sea")
+			end)
+			attempt("the quality may change", function() env.quality(1) env.frame()(1 / 60) end)
+			check("nothing to warn of", #env.warnings == 0, env.warnings[1])
+			check("still no mesh goes on growing", env.growing() == 0)
+		end
+	end
+
+	-- the server, through a whole day of tides
+	local env = world(false)
+	local most, least = 0, math.huge
+	if attempt("the server starts", function() env.run("SeaServer", env.home) end) then
+		local finds, service, Config = env.run("SeaFinds", env.home), env.run("SeaService", env.home), env.shared("SeaConfig")
+		local seen = {}
+		service.DryChanged:Connect(function(state) seen[state] = true end)
+		attempt("a day and a night of tides", function()
+			for _ = 1, Config.Tide.DaySeconds + Config.Tide.NightSeconds, 5 do
+				env.pass(5)
+				most, least = math.max(most, finds.count()), if most > 0 then math.min(least, finds.count()) else least
+			end
+		end)
+		check("the tide went through low and high", seen.low and seen.high == true)
+		check("the sea leaves finds at low water", most > 0, `{most} at most`)
+		check("and takes them back", least == 0)
+	end
+	print(if failed == 0 then "START TEST OK" else `{failed} FAILED`)
+	if failed > 0 then error("start test failed") end
+end
