@@ -1335,7 +1335,13 @@ local CLOTH = {
 local function npcLook(mode)
 	local d = Instance.new("HumanoidDescription")
 	local cloth = CLOTH[mode]
-	if not cloth then return d end
+	if not cloth then
+		-- a practice dummy: straw head and hands, sacking body, bare wood below (without colours Roblox makes it solid black)
+		local straw, sacking, wood = Color3.fromHex("#c9a66b"), Color3.fromHex("#8d7552"), Color3.fromHex("#6b4f35")
+		d.HeadColor, d.LeftArmColor, d.RightArmColor = straw, straw, straw
+		d.TorsoColor, d.LeftLegColor, d.RightLegColor = sacking, wood, wood
+		return d
+	end
 	local skin = Color3.fromHex(SKIN[math.random(#SKIN)])
 	local top = Color3.fromHex(cloth[math.random(#cloth)])
 	local legs = Color3.fromHex(cloth[math.random(#cloth)])
