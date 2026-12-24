@@ -46,11 +46,13 @@ Config.Weight = {
 
 Config.Move = {
 	Enter = 4.2, Leave = 3.4, -- depth at which feet lose the ground, and find it again (as SeaConfig.Swim)
-	Float = 1.1, -- the chest rides this far under the surface
+	Float = 1.1, FloatBreast = 0.65, FloatLying = 0.3, -- the middle rides this far under the surface: upright, in the breaststroke, lying in the crawl
+	Gulp = 0.6, -- a mouth less far under than this still gets its breath between the strokes
 	Head = 1.7, -- the mouth is this far above the middle of the root
 	Surface = 13, Crawl = 19, Under = 14, Strong = 21, Kick = 31, KickEvery = 1.1,
 	Thrust = 3.4, Drag = 1.15, -- how fast the speed follows, with and without a stroke: letting go means gliding
 	Pulse = 0.38, -- how much of the speed comes and goes with each stroke
+	RideMost = 45, -- the swell lifts and lowers a swimmer no faster than this
 	Pull = 6, Plunge = 16, -- spring to the surface; first push of a duck dive
 	FastMost = 24, FastIdle = 3, Brake = 12, -- a plunge is braked down to these speeds
 	Belly = 1.9, -- the middle of the body stays this far off the ground
@@ -109,7 +111,7 @@ Config.Fight = { Rate = 0.72 }
 Config.Loot = { Sinks = 60 }
 
 -- The server's step and what a client may claim.
-Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashore = 2.5, NearShip = 80 } -- Pack = seconds between looks into the pack; Ashore = seconds dry before a dive is over
+Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashore = 2.5, NearShip = 80, LeapSpeed = 21, Leapt = 4 } -- Pack = seconds between looks into the pack; Ashore = seconds dry before a dive is over; whoever climbed at LeapSpeed at most Leapt seconds before the water meant to go in
 
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
 Config.Look = {

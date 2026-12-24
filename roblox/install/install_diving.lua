@@ -58,21 +58,24 @@ Config.Cold = {
 
 -- What a body weighs in the water. Close to the surface it rises, deeper it sinks, as every free diver knows.
 Config.Weight = {
-	Rise = 2.6, Even = 38, Sink = 2.2, -- drift up at the surface, none at Even, down below it
-	ArmourFrom = 20, ArmourFull = 40, Armour = 7, -- GearArmor as AnimConfig.Loco.Load reads it: full plate pulls down this fast
-	PackFrom = 0.5, Pack = 6, -- share of the carry limit at which the pack begins to pull, and how hard a full one does
+	Rise = 6, Even = 38, Sink = 2.2, -- drift up at the surface, none at Even, down below it
+	ArmourFrom = 20, ArmourFull = 40, Armour = 11, -- GearArmor as AnimConfig.Loco.Load reads it: full plate pulls down this fast
+	PackFrom = 0.5, Pack = 9, -- share of the carry limit at which the pack begins to pull, and how hard a full one does
 	Slow = 0.4, -- share of speed a fully laden body loses
 	Stone = 21, -- with a diving stone in the arms
 }
 
 Config.Move = {
 	Enter = 4.2, Leave = 3.4, -- depth at which feet lose the ground, and find it again (as SeaConfig.Swim)
-	Float = 1.1, -- the chest rides this far under the surface
+	Float = 1.1, FloatBreast = 0.65, FloatLying = 0.3, -- the middle rides this far under the surface: upright, in the breaststroke, lying in the crawl
+	Gulp = 0.6, -- a mouth less far under than this still gets its breath between the strokes
 	Head = 1.7, -- the mouth is this far above the middle of the root
 	Surface = 13, Crawl = 19, Under = 14, Strong = 21, Kick = 31, KickEvery = 1.1,
 	Thrust = 3.4, Drag = 1.15, -- how fast the speed follows, with and without a stroke: letting go means gliding
 	Pulse = 0.38, -- how much of the speed comes and goes with each stroke
+	RideMost = 45, -- the swell lifts and lowers a swimmer no faster than this
 	Pull = 6, Plunge = 16, -- spring to the surface; first push of a duck dive
+	FastMost = 24, FastIdle = 3, Brake = 12, -- a plunge is braked down to these speeds
 	Belly = 1.9, -- the middle of the body stays this far off the ground
 	Leap = 15, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
 	Turn = 7, TurnTop = 9, -- how fast the body follows where it is going
@@ -129,7 +132,7 @@ Config.Fight = { Rate = 0.72 }
 Config.Loot = { Sinks = 60 }
 
 -- The server's step and what a client may claim.
-Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashore = 2.5, NearShip = 80 } -- Pack = seconds between looks into the pack; Ashore = seconds dry before a dive is over
+Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashore = 2.5, NearShip = 80, LeapSpeed = 21, Leapt = 4 } -- Pack = seconds between looks into the pack; Ashore = seconds dry before a dive is over; whoever climbed at LeapSpeed at most Leapt seconds before the water meant to go in
 
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
 Config.Look = {
@@ -315,6 +318,7 @@ export type Env = {
 export type State = {
 	mode: string, vx: number, vy: number, vz: number, phase: number, pitch: number, yaw: number, roll: number,
 	tumble: number, again: number, kick: number, kicked: number, out: boolean, plunge: number, time: number,
+	was: number?, rise: number, riding: boolean, -- where the water stood a step ago, and how fast it climbs or falls under the swimmer
 }
 
 local Move = {}
@@ -322,7 +326,7 @@ local Move = {}
 function Move.new(): State
 	return {
 		mode = "tread", vx = 0, vy = 0, vz = 0, phase = 0, pitch = 0, yaw = 0, roll = 0,
-		tumble = 0, again = 0, kick = 0, kicked = 0, out = false, plunge = 0, time = 0,
+		tumble = 0, again = 0, kick = 0, kicked = 0, out = false, plunge = 0, time = 0, rise = 0, riding = false,
 	}
 end
 
@@ -354,6 +358,9 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 
 	local depth = env.level - env.y
 	local below = env.surface - env.y -- the middle of the body under the moving water
+	local rose = s.rise
+	s.rise = if s.was and dt > 0 then math.clamp((env.surface - s.was) / dt, -M.RideMost, M.RideMost) else 0
+	s.was = env.surface
 	local wants = math.sqrt(input.x * input.x + input.y * input.y + input.z * input.z)
 	local flat = math.sqrt(input.x * input.x + input.z * input.z)
 	local top = below < M.Float + 2.2 and s.plunge <= 0
@@ -364,14 +371,14 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	end
 	if s.tumble > 0 then
 		s.tumble -= dt
-		s.mode = "tumble"
+		s.mode, s.riding = "tumble", false
 		local k = s.tumble / V.Seconds
 		s.vx = toward(s.vx, env.slopeX * V.Push, 5, dt)
 		s.vz = toward(s.vz, env.slopeZ * V.Push, 5, dt)
 		s.vy = toward(s.vy, if k > 0.45 then -V.Down else 3, 5, dt)
 		s.pitch += dt * 9 * k
 		s.roll += dt * 5 * k
-		return s.vx, s.vy, s.vz
+		return s.vx + env.hx, s.vy, s.vz + env.hz
 	end
 
 	local slow = env.speed * Rules.burden(env.load, env.armour)
@@ -400,21 +407,23 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	s.phase = (s.phase + cycle * (if mode == "tread" then 1 else 0.75 + 0.25 * slow) * dt) % 1
 
 	local fade = math.max(M.CurrentLeast, 1 - math.max(0, depth) / M.CurrentFades) * M.Current
-	local cx, cz = env.cx * fade + env.hx, env.cz * fade + env.hz
+	local cx, cz = env.cx * fade, env.cz * fade
 	if top then
 		local speed = (if mode == "crawl" then M.Crawl else M.Surface) * slow * (1 + M.Pulse * 0.5 * pulse(mode, s.phase))
 		s.vx = toward(s.vx, input.x * speed + cx, M.Thrust, dt)
 		s.vz = toward(s.vz, input.z * speed + cz, M.Thrust, dt)
-		if s.vy > M.Leap and below < M.Float + 0.6 then
+		if s.vy - s.rise > M.Leap and below < M.Float + 0.6 then
 			s.vy = math.min(M.LeapMost, s.vy * M.LeapUp)
 			s.out, s.mode = true, "leap"
-			return s.vx, s.vy, s.vz
+			return s.vx + env.hx, s.vy, s.vz + env.hz
 		end
 		-- too heavy to float: the swimmer has to work, and sinks without it
 		local heavy = math.max(0, -drift - 3)
-		local sit = M.Float + (if flat > 0.15 then 0.25 else 0.6) * math.min(heavy, 5)
+		local sit = (if mode == "crawl" then M.FloatLying elseif mode == "breast" then M.FloatBreast else M.Float) + (if flat > 0.15 then 0.25 else 0.6) * math.min(heavy, 5)
 		local lift = math.clamp((below - sit) * M.Pull, -9, 12) - (if flat < 0.15 then heavy * 0.6 else 0)
-		s.vy = if s.vy > M.Leap then s.vy else toward(s.vy, lift, 9, dt)
+		-- the swell carries the swimmer: only what comes on top of its own speed has to be swum
+		local own = if s.riding then s.vy - rose else s.vy - s.rise
+		s.vy = (if own > M.Leap then own else toward(own, lift, 9, dt)) + s.rise
 	else
 		local speed = (if mode == "strong" then M.Strong else M.Under) * slow * (1 + M.Pulse * pulse(mode, s.phase))
 		local rate = if wants > 0.15 then M.Thrust else M.Drag
@@ -428,6 +437,12 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 		if s.plunge > 0 then
 			s.vy = math.min(s.vy, -M.Plunge * 0.6)
 		end
+	end
+	s.riding = top
+	-- water stops a falling body within a few lengths; a stroke or a stone may still go this fast
+	local free = if wants > 0.15 or env.stone or s.plunge > 0 then M.FastMost else M.FastIdle
+	if math.abs(s.vy) > free and s.kicked <= 0 and not top then
+		s.vy = toward(s.vy, if s.vy > 0 then free else -free, M.Brake, dt)
 	end
 	local room = env.y - env.floor - M.Belly
 	if s.vy < 0 and -s.vy * dt * 6 > room then
@@ -461,7 +476,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	s.pitch = turn(s.pitch, lie, if s.plunge > 0 then 6.5 else 4.2, dt)
 	local bank = ((s.yaw - before + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-4)
 	s.roll = turn(s.roll, if top then 0 else math.clamp(bank * 0.22, -0.75, 0.75), 4, dt)
-	return s.vx, s.vy, s.vz
+	return s.vx + env.hx, s.vy, s.vz + env.hz
 end
 
 return Move
@@ -762,7 +777,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveSites', class = 'Module
 --!strict
 -- Purpose: the eight dive sites: where they lie, who holds them, what stands there, what can be taken, where air is caught and where eels wait (data only).
 -- Dependencies: none. Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
--- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .stream(site, x, z) -> vx, vz (held places); .air(site, x, y, z) -> boolean
+-- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .held(site) -> studs, .stream(site, x, z) -> vx, vz (held places); .air(site, x, y, z) -> boolean
 
 export type Find = { kind: string, x: number, y: number, z: number } -- studs from the middle of the site; y above its floor
 export type Site = {
@@ -773,7 +788,8 @@ export type Site = {
 }
 
 local Sites = {}
-Sites.Held = { Edge = 1.25, Soft = 45, Push = 40 } -- share of the radius where the stream begins; studs until it is at its strongest
+Sites.Held = { Edge = 0.78, Clear = 45, Soft = 30, Push = 40 }
+-- the stream begins at this share of the radius, but at least Clear studs from the last find: a diver sees the place and cannot reach it; Soft = studs until it is at its strongest
 Sites.Edge = 120 -- studs over which the levelled ground runs out into the sea's own
 
 -- hold = seconds to work it loose; sealed = a diver's hook helps; items = id, least, most, chance
@@ -823,7 +839,7 @@ Sites.Sites = {
 		id = "jaeger", name = "The Broken Jaeger", line = "Siren's End buries its ships loudly. Not this one.", region = "cradle",
 		x = 6120, z = -3890, yaw = 0.5, floor = -89, radius = 150, model = "Jaeger",
 		finds = { f("chest", 2, 1, 27), f("iron", -16, 0, 8), f("cask", 7, 2, -12), f("cask", -11, 0, 36), f("copper", 14, 0, 18), f("bell", 0, 6, -34), f("oak", -6, 1, -26), f("name", 4, 1, 34), f("name", -20, 0, -16) },
-		air = { { x = 1, y = 13, z = 31, r = 5 } }, eels = { { x = 15, y = 2, z = -4, yaw = 1.5 }, { x = -14, y = 3, z = 24, yaw = -1.7 } },
+		air = { { x = 1, y = 13, z = 31, r = 5 } }, eels = { { x = 15, y = 2, z = -4, yaw = 1.5 }, { x = -17, y = 1, z = 25, yaw = -1.7 } },
 	},
 	{ -- the walking island crossed it once, and lies on it when she is not walking
 		id = "press", name = "The Drowned Press", line = "Kishar walked over it once. The cellars held.", guard = "Kishar", region = "orchard",
@@ -884,11 +900,25 @@ function Sites.floor(x: number, z: number, bed: number): number
 	return bed + (site.floor - bed) * k
 end
 
+local keeps: { [string]: number } = {}
+for _, site in Sites.Sites do
+	local most = 0
+	for _, find in site.finds do
+		most = math.max(most, math.sqrt(find.x * find.x + find.z * find.z))
+	end
+	keeps[site.id] = most
+end
+
+-- How far from its middle a held place starts to push.
+function Sites.held(site: Site): number
+	return math.max(site.radius * Sites.Held.Edge, keeps[site.id] + Sites.Held.Clear)
+end
+
 -- A held place breathes out: the water streams away from it faster than anyone swims. Returns the push there.
 function Sites.stream(site: Site, x: number, z: number): (number, number)
 	local dx, dz = x - site.x, z - site.z
 	local far = math.sqrt(dx * dx + dz * dz)
-	local edge = site.radius * Sites.Held.Edge
+	local edge = Sites.held(site)
 	if far > edge or far < 0.01 then
 		return 0, 0
 	end
@@ -1987,10 +2017,11 @@ local function enter(human: Humanoid, root: BasePart, surface: number)
 	local force = Instance.new("LinearVelocity")
 	force.Name, force.Attachment0, force.RelativeTo = "Swim", at, Enum.ActuatorRelativeTo.World
 	force.MaxForce = root.AssemblyMass * workspace.Gravity * 6
+	force.VectorVelocity = root.AssemblyLinearVelocity -- it goes in at the speed it came with
 	force.Parent = root
 	local turn = Instance.new("AlignOrientation")
 	turn.Name, turn.Mode, turn.Attachment0 = "Swim", Enum.OrientationAlignmentMode.OneAttachment, at
-	turn.Responsiveness, turn.MaxTorque = 45, math.huge
+	turn.Responsiveness, turn.MaxTorque, turn.CFrame = 45, math.huge, root.CFrame.Rotation
 	turn.Parent = root
 	driver = { force = force, turn = turn, at = at, human = human, root = root }
 	move = Move.new()
@@ -1999,7 +2030,7 @@ local function enter(human: Humanoid, root: BasePart, surface: number)
 	move.yaw, move.vx, move.vy, move.vz = yaw, v.X, v.Y, v.Z
 	if v.Y < -26 then
 		-- from a height the body goes in head first and carries on down
-		move.plunge, move.pitch = 0.5, 2.4
+		move.plunge, move.pitch = 0.2, 2.4
 		local p = parkour()
 		if p and p.dip then
 			p.dip(-v.Y)
@@ -2135,7 +2166,7 @@ local function feel(dt: number, p: Vector3, up: Vector3, wet: boolean)
 	local site = Sites.near(p.X, p.Z, 80)
 	local mouth = p + up * M.Head
 	ruleEnv.wet = wet
-	ruleEnv.under = wet and mouth.Y < env.surface - 0.1 and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
+	ruleEnv.under = wet and mouth.Y < env.surface - M.Gulp and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
 	ruleEnv.depth = if wet then math.max(0, env.level - p.Y) else 0
 	ruleEnv.effort = if not wet then 0 elseif move.mode == "strong" or move.mode == "crawl" then 2 elseif move.mode == "under" or move.mode == "breast" then 1 else 0
 	ruleEnv.extra = math.max(0, view.taken - Config.Given.Finds)
@@ -2371,7 +2402,7 @@ table.insert(NEW, { path = 'ServerScriptService.DiveService', class = 'ModuleScr
 -- Purpose: owns every swimmer on the server: breath, cold, pressure, harm, the finds of the dive sites, diver's kit, lift bladders, eels, names given back, places a leviathan holds.
 -- Dependencies: Sea, SeaClock, SeaService (SeaServer), GameServer's hooks; ShipService, SeaFavourService and LeviathanService when present.
 -- Public: init({ current, notify, carry }), start(), handles(def), use(player, list, index) (GameServer.useItem), state(player), sink(position) (LootService),
---   admin(op, player, arg) -> { ok, msg }. Character attributes: SeaSwim, Swim ("top" | "under"), CarryShare, DiveLamp (server time it goes out), DiveStone. Player attribute DivePass_<Leviathan>,
+--   admin(op, player, arg) -> { ok, msg }. Character attributes: SeaSwim, Swim ("top" | "under"), SeaDive (went in with a leap), CarryShare, DiveLamp (server time it goes out), DiveStone. Player attribute DivePass_<Leviathan>,
 --   ReplicatedStorage attribute DiveOpen_<Leviathan>: server time until which her place stands open for that player, or for everybody.
 
 local Players = game:GetService("Players")
@@ -2397,7 +2428,7 @@ type Host = { current: (Player) -> any, notify: (Player, string) -> (), carry: (
 type Diver = {
 	char: Model, root: BasePart, human: Humanoid, rules: any, env: any,
 	under: boolean, wet: boolean, depth: number, region: string,
-	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number,
+	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
 }
 type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3 }
@@ -2469,6 +2500,22 @@ end
 
 ---------------------------------------------------------------------- one swimmer
 
+-- a pass that was saved with the character
+local function readPasses(player: Player)
+	local favour = neighbour("SeaFavourService")
+	if not favour or not favour.pass then
+		return
+	end
+	for _, site in Sites.Sites do
+		if site.guard then
+			local left = favour.pass(player, site.guard)
+			if type(left) == "number" and left > 0 then
+				player:SetAttribute("DivePass_" .. site.guard, SeaClock.now() + left)
+			end
+		end
+	end
+end
+
 local function follow(player: Player): Diver?
 	local char = player.Character
 	local human = char and char:FindFirstChildOfClass("Humanoid")
@@ -2489,7 +2536,7 @@ local function follow(player: Player): Diver?
 	local made: Diver = {
 		char = char, root = root :: BasePart, human = human, rules = Rules.new(vigor),
 		env = { under = false, wet = false, depth = 0, effort = 0, region = "", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 },
-		under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0,
+		under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0, leapt = -math.huge,
 		last = (root :: BasePart).Position, tokens = NET.Burst, holding = {},
 	}
 	divers[player] = made
@@ -2543,6 +2590,7 @@ end
 
 local function leaveWater(d: Diver)
 	attribute(d.char, "SeaSwim", nil)
+	attribute(d.char, "SeaDive", nil)
 	attribute(d.char, "Swim", nil)
 	d.stone = false
 	attribute(d.char, "DiveStone", nil)
@@ -2571,6 +2619,9 @@ local function swim(player: Player, dt: number, now: number)
 	d.tokens = math.min(NET.Burst, d.tokens + NET.PerSecond * dt)
 	local p = d.root.Position
 	local moved = (p - d.last).Magnitude / dt
+	if math.max(d.root.AssemblyLinearVelocity.Y, (p.Y - d.last.Y) / dt) > NET.LeapSpeed then
+		d.leapt = now -- a leap is shorter than two looks here, so the way it climbed counts too
+	end
 	d.last = p
 	local surface = -math.huge
 	if not d.human.Sit and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then
@@ -2614,6 +2665,7 @@ local function swim(player: Player, dt: number, now: number)
 
 	if not d.wet then
 		d.wet, d.packAt = true, 0
+		attribute(d.char, "SeaDive", if now - d.leapt < NET.Leapt then true else nil) -- first, so that a crew hears of a dive and not of a man overboard
 		attribute(d.char, "SeaSwim", true)
 		attribute(d.char, "Sprinting", false)
 	end
@@ -2624,7 +2676,7 @@ local function swim(player: Player, dt: number, now: number)
 	end
 	local mouth = p + d.root.CFrame.UpVector * MOVE.Head
 	local site = Sites.near(p.X, p.Z, 0)
-	d.under = mouth.Y < surface - 0.1 and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
+	d.under = mouth.Y < surface - MOVE.Gulp and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
 	d.depth = math.max(0, Sea.level(p.X, p.Z, now) - p.Y)
 	d.region = Sea.region(p.X, p.Z)
 	env.under, env.wet, env.depth, env.region = d.under, true, d.depth, d.region
@@ -2716,22 +2768,6 @@ local function onEnded(kindId: string, how: string, player: Player?, _: number?,
 	for _, who in crew do
 		letPass(who, site.guard, Config.Guard.Pass)
 		say(who, ("%s will let you into %s."):format(kindId, site.name))
-	end
-end
-
--- a pass that was saved with the character
-local function readPasses(player: Player)
-	local favour = neighbour("SeaFavourService")
-	if not favour or not favour.pass then
-		return
-	end
-	for _, site in Sites.Sites do
-		if site.guard then
-			local left = favour.pass(player, site.guard)
-			if type(left) == "number" and left > 0 then
-				player:SetAttribute("DivePass_" .. site.guard, SeaClock.now() + left)
-			end
-		end
 	end
 end
 

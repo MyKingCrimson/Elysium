@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the eight dive sites: where they lie, who holds them, what stands there, what can be taken, where air is caught and where eels wait (data only).
 -- Dependencies: none. Heights follow Sea.bed, so the sea's own numbers stay true. The site models are built from this same list (diving/model/).
--- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .stream(site, x, z) -> vx, vz (held places); .air(site, x, y, z) -> boolean
+-- Public: .Sites, .ById, .Kinds (finds), .near(x, z, reach) -> Site?, .place(site, x, z) -> world x, z; .floor(x, z, bed) -> y; .held(site) -> studs, .stream(site, x, z) -> vx, vz (held places); .air(site, x, y, z) -> boolean
 
 export type Find = { kind: string, x: number, y: number, z: number } -- studs from the middle of the site; y above its floor
 export type Site = {
@@ -12,7 +12,8 @@ export type Site = {
 }
 
 local Sites = {}
-Sites.Held = { Edge = 1.25, Soft = 45, Push = 40 } -- share of the radius where the stream begins; studs until it is at its strongest
+Sites.Held = { Edge = 0.78, Clear = 45, Soft = 30, Push = 40 }
+-- the stream begins at this share of the radius, but at least Clear studs from the last find: a diver sees the place and cannot reach it; Soft = studs until it is at its strongest
 Sites.Edge = 120 -- studs over which the levelled ground runs out into the sea's own
 
 -- hold = seconds to work it loose; sealed = a diver's hook helps; items = id, least, most, chance
@@ -62,7 +63,7 @@ Sites.Sites = {
 		id = "jaeger", name = "The Broken Jaeger", line = "Siren's End buries its ships loudly. Not this one.", region = "cradle",
 		x = 6120, z = -3890, yaw = 0.5, floor = -89, radius = 150, model = "Jaeger",
 		finds = { f("chest", 2, 1, 27), f("iron", -16, 0, 8), f("cask", 7, 2, -12), f("cask", -11, 0, 36), f("copper", 14, 0, 18), f("bell", 0, 6, -34), f("oak", -6, 1, -26), f("name", 4, 1, 34), f("name", -20, 0, -16) },
-		air = { { x = 1, y = 13, z = 31, r = 5 } }, eels = { { x = 15, y = 2, z = -4, yaw = 1.5 }, { x = -14, y = 3, z = 24, yaw = -1.7 } },
+		air = { { x = 1, y = 13, z = 31, r = 5 } }, eels = { { x = 15, y = 2, z = -4, yaw = 1.5 }, { x = -17, y = 1, z = 25, yaw = -1.7 } },
 	},
 	{ -- the walking island crossed it once, and lies on it when she is not walking
 		id = "press", name = "The Drowned Press", line = "Kishar walked over it once. The cellars held.", guard = "Kishar", region = "orchard",
@@ -123,11 +124,25 @@ function Sites.floor(x: number, z: number, bed: number): number
 	return bed + (site.floor - bed) * k
 end
 
+local keeps: { [string]: number } = {}
+for _, site in Sites.Sites do
+	local most = 0
+	for _, find in site.finds do
+		most = math.max(most, math.sqrt(find.x * find.x + find.z * find.z))
+	end
+	keeps[site.id] = most
+end
+
+-- How far from its middle a held place starts to push.
+function Sites.held(site: Site): number
+	return math.max(site.radius * Sites.Held.Edge, keeps[site.id] + Sites.Held.Clear)
+end
+
 -- A held place breathes out: the water streams away from it faster than anyone swims. Returns the push there.
 function Sites.stream(site: Site, x: number, z: number): (number, number)
 	local dx, dz = x - site.x, z - site.z
 	local far = math.sqrt(dx * dx + dz * dz)
-	local edge = site.radius * Sites.Held.Edge
+	local edge = Sites.held(site)
 	if far > edge or far < 0.01 then
 		return 0, 0
 	end

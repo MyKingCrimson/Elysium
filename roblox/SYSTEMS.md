@@ -371,7 +371,7 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - Owner: `roblox/diving/` (README there). Installed after movement, sea, ships and leviathans; it replaces the sea's `SeaSwim`.
 - `ServerScriptService.DiveService`: breath, cold, pressure, finds, kit, lift bladders, eels, held places. `init({ current, notify, carry })`, `handles(def)`, `use(player, list, i)`, `state(player)`, `sink(position)`, `admin(op, player, arg)`.
 - `ReplicatedStorage.Diving`: `DiveConfig` (every number), `DiveRules` and `DiveMove` (pure), `SwimPose`, `DiveSites` (eight places, finds, who holds them), `DiveItems` (items, recipes, values), `DiveClient`, `DiveLook`, `DiveScene`, `DiveHud`.
-- Character attributes: `SeaSwim` (afloat), `Swim` ("top" | "under", server only: combat reads it), `CarryShare`, `DiveLamp`, `DiveStone`. Player `DivePass_<Leviathan>`, ReplicatedStorage `DiveOpen_<Leviathan>`: server time until which her place is open.
+- Character attributes: `SeaSwim` (afloat), `SeaDive` (went in with a leap; set just before `SeaSwim`), `Swim` ("top" | "under", server only: combat reads it), `CarryShare`, `DiveLamp`, `DiveStone`. Player `DivePass_<Leviathan>`, ReplicatedStorage `DiveOpen_<Leviathan>`: server time until which her place is open.
 - Remote `DiveRemote`: client asks "kick", "tumble", "stone", "board"; server sends "state", "bite". Rate limited (`DiveConfig.Net`).
 - Models: `ReplicatedStorage.DiveModels.<site.model>` (pivot on the floor, in the middle), `DiveMeshes.<find kind>`. Without them plain parts are drawn.
 - F2: tab "Diving". Sites and finds list themselves; items come through `ItemData`.

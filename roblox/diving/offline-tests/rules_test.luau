@@ -69,8 +69,10 @@ do -- a crest rolls the swimmer at the surface and passes over a diver
 	local s, e = Move.new(), sea({ y = 14, surface = 16, slope = 0.5, slopeX = 1 }) Move.step(s, inp(), e, 1 / 60) check(s.mode == "tumble", "rolled")
 	local d, f = Move.new(), sea({ y = 0, surface = 16, slope = 0.5, slopeX = 1 }) Move.step(d, inp(), f, 1 / 60) check(d.mode ~= "tumble", "passes overhead")
 end
-do -- nobody swims into a held place, not even with every burst
-	local site = Sites.ById.toll
+for _, site in Sites.Sites do -- nobody swims into a held place, not even with every burst, but everyone may see it
+	if not site.guard then continue end
+	local last = 0
+	for _, find in site.finds do last = math.max(last, math.sqrt(find.x ^ 2 + find.z ^ 2)) end
 	local s, e = Move.new(), sea({ y = -60, level = 0, surface = 0 })
 	local x = site.x - site.radius * 1.6
 	local nearest = math.huge
@@ -80,7 +82,20 @@ do -- nobody swims into a held place, not even with every burst
 		x += vx / 60 e.y = -60
 		nearest = math.min(nearest, site.x - x)
 	end
-	check(nearest > site.radius, "held: came within " .. nearest .. " of " .. site.radius)
+	check(nearest > last + 15, site.id .. " held: came within " .. nearest .. ", last find at " .. last)
+	check(nearest < site.radius, site.id .. " can be seen from where the stream stops a diver")
+end
+do -- a swimmer rides the swell up and down, and does not hang over the trough
+	local s, e = Move.new(), sea()
+	local worst = 0
+	for n = 1, 60 * 24 do
+		e.surface = 20 * math.sin(n / 60 * 2 * math.pi / 8)
+		local _, vy = Move.step(s, inp({ x = 1, strong = true }), e, 1 / 60)
+		e.y += vy / 60
+		if n > 60 then worst = math.max(worst, math.abs(e.surface - e.y - 0.3)) end
+		check(not s.out, "a rising crest is no leap")
+	end
+	check(worst < 0.8, "rides the swell: " .. worst)
 end
 
 ---- sites and things

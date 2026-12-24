@@ -2,7 +2,7 @@
 -- Purpose: owns every swimmer on the server: breath, cold, pressure, harm, the finds of the dive sites, diver's kit, lift bladders, eels, names given back, places a leviathan holds.
 -- Dependencies: Sea, SeaClock, SeaService (SeaServer), GameServer's hooks; ShipService, SeaFavourService and LeviathanService when present.
 -- Public: init({ current, notify, carry }), start(), handles(def), use(player, list, index) (GameServer.useItem), state(player), sink(position) (LootService),
---   admin(op, player, arg) -> { ok, msg }. Character attributes: SeaSwim, Swim ("top" | "under"), CarryShare, DiveLamp (server time it goes out), DiveStone. Player attribute DivePass_<Leviathan>,
+--   admin(op, player, arg) -> { ok, msg }. Character attributes: SeaSwim, Swim ("top" | "under"), SeaDive (went in with a leap), CarryShare, DiveLamp (server time it goes out), DiveStone. Player attribute DivePass_<Leviathan>,
 --   ReplicatedStorage attribute DiveOpen_<Leviathan>: server time until which her place stands open for that player, or for everybody.
 
 local Players = game:GetService("Players")
@@ -28,7 +28,7 @@ type Host = { current: (Player) -> any, notify: (Player, string) -> (), carry: (
 type Diver = {
 	char: Model, root: BasePart, human: Humanoid, rules: any, env: any,
 	under: boolean, wet: boolean, depth: number, region: string,
-	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number,
+	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
 }
 type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3 }
@@ -136,7 +136,7 @@ local function follow(player: Player): Diver?
 	local made: Diver = {
 		char = char, root = root :: BasePart, human = human, rules = Rules.new(vigor),
 		env = { under = false, wet = false, depth = 0, effort = 0, region = "", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 },
-		under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0,
+		under = false, wet = false, depth = 0, region = "", stone = false, lamp = 0, taken = 0, dry = 0, packAt = 0, tellAt = 0, lureAt = 0, leapt = -math.huge,
 		last = (root :: BasePart).Position, tokens = NET.Burst, holding = {},
 	}
 	divers[player] = made
@@ -190,6 +190,7 @@ end
 
 local function leaveWater(d: Diver)
 	attribute(d.char, "SeaSwim", nil)
+	attribute(d.char, "SeaDive", nil)
 	attribute(d.char, "Swim", nil)
 	d.stone = false
 	attribute(d.char, "DiveStone", nil)
@@ -218,6 +219,9 @@ local function swim(player: Player, dt: number, now: number)
 	d.tokens = math.min(NET.Burst, d.tokens + NET.PerSecond * dt)
 	local p = d.root.Position
 	local moved = (p - d.last).Magnitude / dt
+	if math.max(d.root.AssemblyLinearVelocity.Y, (p.Y - d.last.Y) / dt) > NET.LeapSpeed then
+		d.leapt = now -- a leap is shorter than two looks here, so the way it climbed counts too
+	end
 	d.last = p
 	local surface = -math.huge
 	if not d.human.Sit and p.Y < SeaConfig.Look.Reach and Sea.covers(p.X, p.Z) then
@@ -261,6 +265,7 @@ local function swim(player: Player, dt: number, now: number)
 
 	if not d.wet then
 		d.wet, d.packAt = true, 0
+		attribute(d.char, "SeaDive", if now - d.leapt < NET.Leapt then true else nil) -- first, so that a crew hears of a dive and not of a man overboard
 		attribute(d.char, "SeaSwim", true)
 		attribute(d.char, "Sprinting", false)
 	end
@@ -271,7 +276,7 @@ local function swim(player: Player, dt: number, now: number)
 	end
 	local mouth = p + d.root.CFrame.UpVector * MOVE.Head
 	local site = Sites.near(p.X, p.Z, 0)
-	d.under = mouth.Y < surface - 0.1 and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
+	d.under = mouth.Y < surface - MOVE.Gulp and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
 	d.depth = math.max(0, Sea.level(p.X, p.Z, now) - p.Y)
 	d.region = Sea.region(p.X, p.Z)
 	env.under, env.wet, env.depth, env.region = d.under, true, d.depth, d.region

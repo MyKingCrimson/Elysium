@@ -260,7 +260,7 @@ local function feel(dt: number, p: Vector3, up: Vector3, wet: boolean)
 	local site = Sites.near(p.X, p.Z, 80)
 	local mouth = p + up * M.Head
 	ruleEnv.wet = wet
-	ruleEnv.under = wet and mouth.Y < env.surface - 0.1 and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
+	ruleEnv.under = wet and mouth.Y < env.surface - M.Gulp and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
 	ruleEnv.depth = if wet then math.max(0, env.level - p.Y) else 0
 	ruleEnv.effort = if not wet then 0 elseif move.mode == "strong" or move.mode == "crawl" then 2 elseif move.mode == "under" or move.mode == "breast" then 1 else 0
 	ruleEnv.extra = math.max(0, view.taken - Config.Given.Finds)

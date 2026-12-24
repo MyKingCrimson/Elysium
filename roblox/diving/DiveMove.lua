@@ -24,6 +24,7 @@ export type Env = {
 export type State = {
 	mode: string, vx: number, vy: number, vz: number, phase: number, pitch: number, yaw: number, roll: number,
 	tumble: number, again: number, kick: number, kicked: number, out: boolean, plunge: number, time: number,
+	was: number?, rise: number, riding: boolean, -- where the water stood a step ago, and how fast it climbs or falls under the swimmer
 }
 
 local Move = {}
@@ -31,7 +32,7 @@ local Move = {}
 function Move.new(): State
 	return {
 		mode = "tread", vx = 0, vy = 0, vz = 0, phase = 0, pitch = 0, yaw = 0, roll = 0,
-		tumble = 0, again = 0, kick = 0, kicked = 0, out = false, plunge = 0, time = 0,
+		tumble = 0, again = 0, kick = 0, kicked = 0, out = false, plunge = 0, time = 0, rise = 0, riding = false,
 	}
 end
 
@@ -63,6 +64,9 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 
 	local depth = env.level - env.y
 	local below = env.surface - env.y -- the middle of the body under the moving water
+	local rose = s.rise
+	s.rise = if s.was and dt > 0 then math.clamp((env.surface - s.was) / dt, -M.RideMost, M.RideMost) else 0
+	s.was = env.surface
 	local wants = math.sqrt(input.x * input.x + input.y * input.y + input.z * input.z)
 	local flat = math.sqrt(input.x * input.x + input.z * input.z)
 	local top = below < M.Float + 2.2 and s.plunge <= 0
@@ -73,7 +77,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	end
 	if s.tumble > 0 then
 		s.tumble -= dt
-		s.mode = "tumble"
+		s.mode, s.riding = "tumble", false
 		local k = s.tumble / V.Seconds
 		s.vx = toward(s.vx, env.slopeX * V.Push, 5, dt)
 		s.vz = toward(s.vz, env.slopeZ * V.Push, 5, dt)
@@ -114,16 +118,18 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 		local speed = (if mode == "crawl" then M.Crawl else M.Surface) * slow * (1 + M.Pulse * 0.5 * pulse(mode, s.phase))
 		s.vx = toward(s.vx, input.x * speed + cx, M.Thrust, dt)
 		s.vz = toward(s.vz, input.z * speed + cz, M.Thrust, dt)
-		if s.vy > M.Leap and below < M.Float + 0.6 then
+		if s.vy - s.rise > M.Leap and below < M.Float + 0.6 then
 			s.vy = math.min(M.LeapMost, s.vy * M.LeapUp)
 			s.out, s.mode = true, "leap"
 			return s.vx + env.hx, s.vy, s.vz + env.hz
 		end
 		-- too heavy to float: the swimmer has to work, and sinks without it
 		local heavy = math.max(0, -drift - 3)
-		local sit = M.Float + (if flat > 0.15 then 0.25 else 0.6) * math.min(heavy, 5)
+		local sit = (if mode == "crawl" then M.FloatLying elseif mode == "breast" then M.FloatBreast else M.Float) + (if flat > 0.15 then 0.25 else 0.6) * math.min(heavy, 5)
 		local lift = math.clamp((below - sit) * M.Pull, -9, 12) - (if flat < 0.15 then heavy * 0.6 else 0)
-		s.vy = if s.vy > M.Leap then s.vy else toward(s.vy, lift, 9, dt)
+		-- the swell carries the swimmer: only what comes on top of its own speed has to be swum
+		local own = if s.riding then s.vy - rose else s.vy - s.rise
+		s.vy = (if own > M.Leap then own else toward(own, lift, 9, dt)) + s.rise
 	else
 		local speed = (if mode == "strong" then M.Strong else M.Under) * slow * (1 + M.Pulse * pulse(mode, s.phase))
 		local rate = if wants > 0.15 then M.Thrust else M.Drag
@@ -138,6 +144,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 			s.vy = math.min(s.vy, -M.Plunge * 0.6)
 		end
 	end
+	s.riding = top
 	-- water stops a falling body within a few lengths; a stroke or a stone may still go this fast
 	local free = if wants > 0.15 or env.stone or s.plunge > 0 then M.FastMost else M.FastIdle
 	if math.abs(s.vy) > free and s.kicked <= 0 and not top then
