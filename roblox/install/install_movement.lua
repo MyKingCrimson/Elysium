@@ -560,7 +560,8 @@ function TouchGuess.body(char: Model, root: BasePart, player: boolean?): Body?
 	if type(phase) ~= "string" or UNTOUCHED[phase] or (player and sheltered(root.Position)) then return nil end
 	local size, scale = if LYING_IN[phase] then LYING else STAND, char:GetScale()
 	local at = root.Position
-	return { char = char, from = at + Vector3.yAxis * size[1] * scale, to = at + Vector3.yAxis * size[2] * scale, radius = size[3] * scale + size[4] }
+	local up = if char:GetAttribute("Swim") then root.CFrame.UpVector else Vector3.yAxis -- a swimmer is met where the body lies
+	return { char = char, from = at + up * size[1] * scale, to = at + up * size[2] * scale, radius = size[3] * scale + size[4] }
 end
 
 local scratch = {}
