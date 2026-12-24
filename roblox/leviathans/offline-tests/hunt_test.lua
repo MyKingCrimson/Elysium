@@ -140,8 +140,9 @@ end
 do -- favour
 	local s = Favour.new(); check("everyone begins unmet", Favour.tierInfo(s) == "Unmet"); check("no boon yet", not Favour.carry(s, "follow", true))
 	Favour.deed(s, "letgo"); check("one leviathan met and left alive: not refused", Favour.tierInfo(s) == "Not refused", s.p)
+	check("no boon before her blessing", Favour.owed(s) and not Favour.carry(s, "follow", true)); check("she names what she gives", #Favour.bless(s) == 6 and not Favour.owed(s))
 	check("carry", Favour.carry(s, "follow", true) and Favour.get(s).speed == 1.06)
-	for _, d in { "slain", "words", "heart" } do Favour.deed(s, d) end; check("a rite with the heart given back: acknowledged", Favour.tierInfo(s) == "Acknowledged", s.p)
+	for _, d in { "slain", "words", "heart" } do Favour.deed(s, d) end; check("a rite with the heart given back: acknowledged", Favour.tierInfo(s) == "Acknowledged", s.p); check("a new step, a new blessing", Favour.owed(s) and #Favour.bless(s) > 0)
 	Favour.carry(s, "tight", true); Favour.carry(s, "climb", true); check("three quiet boons at most", not Favour.carry(s, "berth", true)); check("skills count apart", Favour.carry(s, "mend", true) and Favour.carry(s, "breath", true) and not Favour.carry(s, "blue", true))
 	check("no gift without the heart", not Favour.carry(s, "thunder", true)); Favour.giveGift(s, "thunder"); check("gift", Favour.carry(s, "thunder", true))
 	local back = Favour.clean(s); check("saves and loads the same", back.p == s.p and #back.on == #s.on and back.g.thunder)
