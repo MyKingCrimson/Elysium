@@ -28,7 +28,7 @@ local CFG = {
 	Reach = 42000, -- studs: farthest land painted (the whole continent)
 	Step = 20, -- studs: first march step, growing by Growth each step up to MaxStep
 	Growth = 1.012,
-	MaxStep = 200, -- studs: one height cell, so no ridge is stepped over
+	MaxStep = 160, -- studs: one height cell, so no ridge is stepped over
 	-- degrees the panels cover: a fine band round the skyline and a coarse one below it
 	-- (looking down from a peak), stacked in one picture
 	Elevation = { High = 20, Split = -4, Low = -35 },
@@ -41,7 +41,7 @@ local CFG = {
 	-- the ground is drawn in flat facets like the real low-poly ground
 	Snow = { Line = 980, Steep = 620, Ragged = 260 }, -- studs; lower on gentle slopes, wavering by Ragged
 	Rock = { Slope = 0.13, From = 520 }, -- 1 - normal.Y above which bare rock shows; or this high up
-	Basalt = { East = 4000, Feather = 3000 }, -- world X where the Colum turns to black basalt (design system)
+	Basalt = { East = 3200, Feather = 2400 }, -- world X where the Colum turns to black basalt (design system)
 	Woods = { From = 40, To = 620, Size = 1500, Share = 0.02 }, -- heights, patch size (studs), noise above this is wood
 	Earth = { Size = 900, Share = 0.22 }, -- bare earth patches in the grass
 	Vary = 0.09, -- brightness difference between neighbouring facets
@@ -49,7 +49,7 @@ local CFG = {
 	Shade = { Ambient = 0.56, Direct = 0.62, Relief = 1.5 }, -- light on a facet; Relief steepens it for the light only
 	Light = { MinHeight = 0.34, Turn = 0.94 }, -- lowest light (look.Y); repainted when it has turned past this cosine
 	-- the far Colum may be drawn taller than it is (design choice; 1 = true height)
-	Colum = { Scale = 1, North = -7500, Feather = 2500, From = 6000, FromFeather = 6000, Base = 300 },
+	Colum = { Scale = 1, North = -6000, Feather = 2000, From = 4800, FromFeather = 4800, Base = 300 },
 	Stacks = 2, -- the panels lie in this many rows in the picture (a picture is at most 1024 wide)
 	Gap = 2, -- empty rows between them, so one row never bleeds into the next
 	-- per QualityService level: columns per panel, rows in the fine band, rows in the coarse band
