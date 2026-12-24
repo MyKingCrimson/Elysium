@@ -128,6 +128,7 @@ ControlsData.Groups = {
 		{ text = "Fighting styles", kb = { "=K" } },
 		{ text = "Skills", kb = { "=J" } },
 		{ text = "Journal: quests and standing", kb = { "=O" }, pad = { "Menu, then Journal" } }, -- [ElysiumLore]
+		{ text = "The sea's favour: boons and skills", kb = { "=U" } }, -- [ElysiumLeviathans]
 		{ text = "Menu", kb = { "=M" }, pad = { K.DPadDown }, hud = true },
 		{ text = "This list of controls", kb = { "=L", K.F1 }, hud = "Controls" },
 		{ text = "Show or hide these hints", kb = { K.H }, hud = "Hide hints" },

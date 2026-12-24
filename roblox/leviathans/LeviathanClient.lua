@@ -1,0 +1,260 @@
+--!strict
+-- Purpose: what a sailor sees and reads of a hunt: her question, the warning and its place on the water, and the panel of the sea's favour.
+-- Dependencies: ElysiumUI, ElysiumTheme, Sea; SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
+-- Public: start(), toggle() opens or closes the favour panel.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local UserInputService = game:GetService("UserInputService")
+
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Favour = require((script.Parent :: any):WaitForChild("SeaFavour")) :: any
+local Data = require((script.Parent :: any):WaitForChild("LeviathanData")) :: any
+
+local CFG = {
+	Key = "U", -- printed letter, like the other menus
+	Rings = 6, -- places on the water shown at once
+	Cold = Color3.fromHex("#A9D6DE"), -- her light is cold and pale, never gold
+	Fade = 0.6,
+	Width = 400, Height = 620,
+}
+local LINES = {
+	hush = "The wind dies. Far out, something looks at you, and is pleased.",
+	mark = "You came further than most. She has marked you.",
+	shadow = "The water under the ship goes dark.",
+	slack = "She is tired. Now, across.",
+	carcass = "It is over. Say the words before the first cut.",
+}
+local ENDS = {
+	letgo = "She lets you go. That is not approval. It is the absence of refusal.",
+	escaped = "The tide turns, and she with it. She remembers that you ran.",
+	taken = "The sea has your ship.",
+	slain = "The water closes over her.",
+}
+
+local Client = {}
+local ask: RemoteEvent
+local line: TextLabel, under: TextLabel, offer: TextButton
+local lineTill = 0
+type Ring = { part: BasePart, x: number, z: number, till: number, born: number }
+local rings: { Ring } = {}
+local spare: { BasePart } = {}
+local beat: RBXScriptConnection? = nil
+
+---------------------------------------------------------------------- places on the water
+
+local function follow()
+	local t = workspace:GetServerTimeNow()
+	for i = #rings, 1, -1 do
+		local r = rings[i]
+		if t >= r.till then
+			r.part.Parent = nil
+			table.insert(spare, r.part)
+			table.remove(rings, i)
+		else
+			local k = math.clamp((t - r.born) / CFG.Fade, 0, 1)
+			r.part.Transparency = 1 - 0.38 * k
+			r.part.CFrame = CFrame.new(r.x, Sea.height(r.x, r.z, t) + 0.6, r.z) * CFrame.Angles(0, 0, math.rad(90))
+		end
+	end
+	if line.Visible and os.clock() > lineTill then
+		line.Visible, under.Visible = false, false
+	end
+	if #rings == 0 and not line.Visible and beat then
+		beat:Disconnect()
+		beat = nil
+	end
+end
+local function wake()
+	beat = beat or RunService.Heartbeat:Connect(follow)
+end
+
+local function ring(x: number, z: number, radius: number, seconds: number)
+	if #rings >= CFG.Rings then
+		rings[1].till = 0
+		follow()
+	end
+	local p = table.remove(spare) or Instance.new("Part")
+	p.Name, p.Shape, p.Material, p.Color = "SeaMark", Enum.PartType.Cylinder, Enum.Material.Neon, CFG.Cold
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Size, p.Transparency = Vector3.new(0.6, radius * 2, radius * 2), 1
+	p.Parent = workspace
+	local t = workspace:GetServerTimeNow()
+	table.insert(rings, { part = p, x = x, z = z, born = t, till = t + seconds })
+	wake()
+end
+
+---------------------------------------------------------------------- words on the screen
+
+local function say(text: string, small: string?, seconds: number)
+	line.Text, under.Text = UI.styleText("Judgement", text), small or ""
+	line.Visible, under.Visible = true, small ~= nil
+	lineTill = os.clock() + seconds
+	wake()
+end
+
+local on: { [string]: (...any) -> () } = {}
+function on.stage(_id, stage, kind, _ship, left, text)
+	local name = Data.Kinds[kind] and Data.Kinds[kind].name or ""
+	offer.Visible = stage == "hush" or stage == "mark" or stage == "shadow" or stage == "measure"
+	if stage == "measure" then
+		say(text, name .. " is waiting for an answer.", math.min(left, 14))
+	elseif stage == "hunt" then
+		say(name, text, 5)
+	else
+		say(LINES[stage] or "", nil, 7)
+	end
+end
+function on.windup(_id, _what, x, z, seconds, text, reach)
+	ring(x, z, reach, seconds)
+	say(text, nil, seconds)
+end
+function on.broke(_id, zone)
+	if zone ~= "heart" and zone ~= "throat" then
+		UI.toast("leviathan", "Broken", "She is weaker there.", nil, 2)
+	end
+end
+function on.words(_id, who)
+	say("The words are spoken", who, 5)
+end
+function on.slain(_id, witnesses)
+	if witnesses then
+		say("Written in the Rolls of the Cradle", "Witnessed by " .. table.concat(witnesses, ", "), 8)
+	end
+end
+function on.thunder(_id, x, _y, z)
+	ring(x, z, 14, 0.8)
+end
+function on.reef(_id, x, z, seconds)
+	ring(x, z, 45, seconds)
+end
+function on.ended(_id, how)
+	offer.Visible = false
+	if ENDS[how] then
+		say(ENDS[how], nil, 7)
+	end
+end
+-- Blue fire: open places glow for a while. Parts carry `Open` from the server.
+function on.reveal(_id, seconds)
+	local marks = {}
+	for _, p in game:GetService("CollectionService"):GetTagged("LeviathanZone") do
+		if p:GetAttribute("Open") and #marks < 12 then
+			local h = Instance.new("Highlight")
+			h.FillColor, h.OutlineColor, h.FillTransparency, h.Adornee = CFG.Cold, CFG.Cold, 0.55, p
+			h.Parent = p
+			table.insert(marks, h)
+		end
+	end
+	task.delay(seconds, function()
+		for _, h in marks do
+			h:Destroy()
+		end
+	end)
+end
+
+---------------------------------------------------------------------- the panel
+
+local panel: Frame, step: TextLabel, points: TextLabel, dock: any
+local rows: { [string]: { mark: TextLabel, button: any, use: any, on: boolean } } = {}
+local open = false
+
+function on.favour(_id, info, show)
+	if not info then
+		UI.setOverlay("Favour", open)
+		return
+	end
+	step.Text = UI.styleText("Judgement", info.step)
+	points.Text = info.after and ("%d, the next step at %d"):format(info.points, info.after) or tostring(info.points)
+	for _, b in info.list do
+		local r = rows[b.id]
+		r.on = b.on
+		r.mark.Text = b.on and "Carried" or b.can and "Offered" or "Not yet"
+		r.button.Visible = b.can
+		if r.use then
+			r.use.Visible = b.on
+		end
+	end
+	if show and not open then
+		open = true
+		dock.show()
+	end
+end
+
+local function build()
+	local root = UI.screen("LeviathanUI", 12)
+	line = UI.text("Judgement", "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.14, 0), Size = UDim2.new(0.7, 0, 0, 40), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Visible = false, Parent = root })
+	under = UI.text("Lede", "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.14, 48), Size = UDim2.new(0.6, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, Parent = root })
+	UI.halo(line)
+	UI.halo(under)
+	offer = UI.button("Give something to the sea", function()
+		ask:FireServer("offer")
+	end, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.8, 0), Size = UDim2.fromOffset(260, 38), Visible = false, Parent = root })
+
+	panel = UI.panel({ Name = "Favour", Visible = false, Parent = root }, { frieze = true })
+	UI.padding(panel, 20)
+	dock = UI.dock(panel, "right", CFG.Width, CFG.Height)
+	UI.text("Eyebrow", "The sea's favour", { Position = UDim2.fromOffset(0, 8), Parent = panel })
+	step = UI.text("Judgement", "Unmet", { Position = UDim2.fromOffset(0, 26), Parent = panel })
+	points = UI.text("Small", "", { Position = UDim2.fromOffset(0, 64), Parent = panel })
+	UI.button("Give to the sea", function()
+		ask:FireServer("offer")
+	end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 26), Size = UDim2.fromOffset(150, 34), Parent = panel })
+	local list = UI.new("ScrollingFrame", {
+		Position = UDim2.fromOffset(0, 96), Size = UDim2.new(1, 0, 1, -96), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = panel,
+	})
+	UI.list(list, 6)
+	for i, b in Favour.List do
+		local row = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 78), BackgroundTransparency = 1, LayoutOrder = i, Parent = list })
+		UI.text("CardTitle", b.name, { Size = UDim2.new(1, -170, 0, 22), Parent = row })
+		UI.text("Small", b.text, { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, -170, 0, 38), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = row })
+		local mark = UI.text("Eyebrow", "Not yet", { Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, -170, 0, 14), Parent = row })
+		local r: any = { mark = mark, on = false }
+		r.button = UI.button("Carry", function()
+			ask:FireServer("carry", b.id, not r.on)
+		end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(78, 32), Visible = false, Parent = row })
+		if b.skill then
+			r.use = UI.button("Use", function()
+				ask:FireServer("use", b.id)
+			end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -84, 0, 0), Size = UDim2.fromOffset(78, 32), Visible = false, Parent = row })
+		end
+		rows[b.id] = r
+	end
+end
+
+function Client.toggle()
+	if open then
+		open = false
+		UI.setOverlay("Favour", false)
+		dock.hide()
+	elseif not UI.anyOverlay("Favour") then
+		UI.setOverlay("Favour", true)
+		ask:FireServer("panel") -- the panel opens with the answer
+	end
+end
+
+function Client.start()
+	local remotes = ReplicatedStorage:WaitForChild("LeviathanRemotes")
+	ask = remotes:WaitForChild("Ask") :: RemoteEvent
+	build();
+	(remotes:WaitForChild("Event") :: RemoteEvent).OnClientEvent:Connect(function(name: string, ...)
+		local fn = on[name]
+		if fn then
+			fn(...)
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input, taken)
+		if taken then
+			return
+		end
+		if UI.keyIs(input, CFG.Key) or (open and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB)) then
+			Client.toggle()
+		end
+	end)
+	-- F2 has a button for it too
+	local g = _G :: any
+	g.SeaFavourUI = Client
+end
+
+return Client

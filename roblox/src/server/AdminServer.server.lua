@@ -724,6 +724,14 @@ local function invoke(player, action, a, b)
 end
 remote.OnServerInvoke = invoke
 
+-- [ElysiumLeviathans] call one of the five to your ship, step the hunt, set the sea's favour
+handlers.Leviathan = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("LeviathanAdmin")
+	if not hook then return { ok = false, msg = "Leviathans are not installed." } end
+	if type(op) ~= "string" then return { ok = false, msg = "Unknown leviathan tool." } end
+	return hook:Invoke(op, player, args)
+end -- [ElysiumLeviathans] end
+
 -- Test hook: ServerStorage.AdminDebug:Invoke(action, a, b) runs as the first player
 local dbg = ServerStorage:FindFirstChild("AdminDebug") or Instance.new("BindableFunction")
 dbg.Name = "AdminDebug"

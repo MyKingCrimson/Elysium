@@ -1,0 +1,19 @@
+# Leviathans and the sea goddess's favour
+
+Start with "Leviathans" in `../SYSTEMS.md`. For other systems: `CONTRACT.md`.
+
+- `LeviathanHunt.lua`, `SeaFavour.lua`, `LeviathanData.lua`, `LeviathanConfig.lua`, `LeviathanItems.lua`: rules and numbers, no Roblox calls in the first four.
+- `LeviathanService.lua`, `SeaFavourService.lua`: the server shell. `LeviathanClient.lua`: words, warnings on the water, favour panel (key U).
+- Tests: from this folder `luau offline-tests/hunt_test.lua`; from the repo root `python3 roblox/leviathans/offline-tests/service_test.py luau` (the real server code against stand-ins).
+- `model/`: the sculpt scripts and the picture engine behind the sheets and the film (Python with numpy, numba, scikit-image, fast_simplification; three.js). They write to `/tmp/L/out`.
+
+## Not there yet
+1. Nothing has run in Studio. Not measured: frame time, memory, network.
+2. The bodies are plain parts for now. Mesh import (at most 20,000 triangles a mesh, four bones a point, no weight on a root bone), the client that moves the bones, and the five animation sets come after the owner's yes to the look.
+3. Climbers' blades do not reach the heart zone yet: the combat server only looks for humanoids. It has to call `LeviathanService.hit(id, zone, amount, "blade", nil, player)` for parts tagged `LeviathanZone`.
+4. Fitting a great part to a ship (`LeviathanItems.Fittings`) belongs to the ships and is not built there yet.
+5. Cargo of a taken ship on the dry reef: `LeviathanService.Ended` gives the place, the sea's finds have to use it.
+6. Who can be a witness needs the player attribute `House`. No system sets it yet.
+
+## Install order in Studio
+Sea, ships, then `install/install_leviathans.lua` (built by `python3 roblox/loot/build_install.py --set leviathans`).

@@ -108,6 +108,18 @@ do
 	end
 end
 
+-- [ElysiumLeviathans] salvage, heart-bones and great ship parts (ReplicatedStorage.Leviathans.LeviathanItems)
+do
+	local set = script.Parent:WaitForChild("Leviathans", 5)
+	local m = set and set:FindFirstChild("LeviathanItems")
+	if m then
+		local ok, L = pcall(require, m)
+		if ok and type(L) == "table" then
+			for id, def in pairs(L.Items) do Items[id] = def end
+		end
+	end
+end -- [ElysiumLeviathans] end
+
 -- What a new Ringbearer starts with. bar = hotbar slots (keys 1-9), bag = backpack.
 local Starter = {
 	bar = { { "Dagger", 1 }, { "Sword", 1 }, { "Spear", 1 }, { "Greataxe", 1 }, { "Bandage", 5 } },

@@ -1,0 +1,681 @@
+--!strict
+-- Purpose: leviathans in the world: finds captains who sailed too far out, runs each hunt on one clock, moves the hit parts, pays out carcass and favour.
+-- Dependencies: ReplicatedStorage.Leviathans (LeviathanHunt, Data, Config, Items), Sea, SeaService, ShipService, SeaFavourService; optional ReputationService; hook GiveItem.
+-- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, signals Ended(kind, how, player, x, z), Slain(record).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local folder = ReplicatedStorage:WaitForChild("Leviathans")
+local Config = require(folder:WaitForChild("LeviathanConfig")) :: any
+local Data = require(folder:WaitForChild("LeviathanData")) :: any
+local Items = require(folder:WaitForChild("LeviathanItems")) :: any
+local Hunt = require(folder:WaitForChild("LeviathanHunt")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local SeaService = require(ServerScriptService:WaitForChild("SeaService")) :: any
+local Ships = require(ServerScriptService:WaitForChild("ShipService")) :: any
+local Favour = require(ServerScriptService:WaitForChild("SeaFavourService")) :: any
+
+local EVERYWHERE = 1e6 -- radius that takes in the whole sea
+local SEGMENT = 60 -- studs of back per stand-in part
+local BOLT = 420 -- borrowed thunder
+
+local Service = {}
+local ended, slain = Instance.new("BindableEvent"), Instance.new("BindableEvent")
+Service.Ended, Service.Slain = ended.Event, slain.Event
+
+type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean }
+local live: { [number]: Live } = {}
+local nextId = 0
+local ships: { [number]: any } = {}
+local sunk: { [number]: boolean } = {}
+local out: { [Player]: number } = {} -- seconds a captain has been in her open ocean
+local quiet: { [number]: number } = {} -- ship id -> unheard until (No echo)
+local thunder: { [Player]: number } = {} -- Borrowed thunder until
+local asks: { [Player]: { left: number, at: number } } = {}
+local event: RemoteEvent
+local world: Folder
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function captainOf(ship: any): Player?
+	return ship.helm or ship.owner
+end
+
+local function hear(ship: any): any
+	return { id = ship.id, x = ship.x, z = ship.z, yaw = ship.yaw, speed = ship.speed, noise = (quiet[ship.id] or 0) > now() and 0 or ship.noise }
+end
+
+---------------------------------------------------------------------- telling clients
+
+local function eachNear(l: Live, fn: (Player) -> ())
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and ((root.Position.X - l.hunt.x) ^ 2 + (root.Position.Z - l.hunt.z) ^ 2) < Config.Net.Interest ^ 2 then
+			fn(player)
+		end
+	end
+end
+local function tell(l: Live, name: string, ...)
+	local args = table.pack(...)
+	eachNear(l, function(player)
+		event:FireClient(player, name, l.id, table.unpack(args, 1, args.n))
+	end)
+end
+
+---------------------------------------------------------------------- her body as parts
+
+local PALE, HIDE = Color3.fromHex("#86A0AA"), Color3.fromHex("#39422F")
+local function part(l: Live, name: string, size: Vector3, zone: string, color: Color3): BasePart
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Color = name, size, color
+	p.Anchored, p.CanCollide, p.CanTouch, p.CastShadow = true, false, false, false
+	p.Material = Enum.Material.SmoothPlastic
+	-- with a finished body in place these parts only catch bolts
+	p.Transparency = ReplicatedStorage:FindFirstChild("LeviathanMeshes") and 1 or 0
+	p:SetAttribute("LeviathanId", l.id)
+	p:SetAttribute("Zone", zone)
+	p.Parent = l.model
+	CollectionService:AddTag(p, "LeviathanZone")
+	return p
+end
+
+local function build(l: Live)
+	local kind = l.hunt.kind
+	for _, z in kind.zones do
+		l.parts[z.id] = part(l, z.id, Vector3.new(z.size[1], z.size[2], z.size[3]), z.id, PALE)
+	end
+	if kind.girth > 0 then
+		for i = 1, math.floor(kind.length / SEGMENT) do
+			table.insert(l.back, part(l, "Back" .. i, Vector3.new(kind.girth, 40, SEGMENT + 6), "hide", HIDE))
+		end
+	end
+end
+
+local function move(l: Live)
+	local list, frames = {}, {}
+	for _, z in l.hunt:zones() do
+		local p = l.parts[z.id]
+		if z.broken then
+			p.CanQuery, p.Transparency = false, 1
+		end
+		p:SetAttribute("Open", z.open)
+		table.insert(list, p)
+		table.insert(frames, CFrame.new(z.x, z.y, z.z) * CFrame.Angles(0, z.yaw, 0))
+	end
+	for i, p in l.back do
+		local x, y, z, yaw = l.hunt:along((i - 0.5) * SEGMENT, 0, -10)
+		table.insert(list, p)
+		table.insert(frames, CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0))
+	end
+	workspace:BulkMoveTo(list, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	-- feet hold on her only while she lies still
+	local climb = l.hunt.stage == "slack" or l.hunt.stage == "carcass"
+	if climb ~= l.climb then
+		l.climb = climb
+		for _, p in list do
+			(p :: BasePart).CanCollide = climb and (p :: BasePart).CanQuery
+		end
+	end
+end
+
+---------------------------------------------------------------------- favour and standing
+
+local function give(player: Player, id: string, n: number)
+	local hook = ServerStorage:FindFirstChild("GiveItem") :: BindableFunction?
+	if hook then
+		local ok, why = pcall(hook.Invoke, hook, player, id, n)
+		if not ok then
+			warn("LeviathanService: salvage not given:", why)
+		end
+	end
+end
+
+local function standing(player: Player, faction: string, points: number)
+	local m = ServerScriptService:FindFirstChild("ReputationService")
+	if m then
+		local ok, why = pcall(function()
+			(require(m) :: any).add(player, faction, points)
+		end)
+		if not ok then
+			warn("LeviathanService: standing not changed:", why)
+		end
+	end
+end
+
+-- The rite: the master of another house has to see it.
+local function witnesses(l: Live): { Player }
+	local list = {}
+	local mine = l.player and l.player:GetAttribute("House")
+	for _, ship in ships do
+		local who = captainOf(ship)
+		if who and who ~= l.player and not l.helpers[who] and (ship.x - l.hunt.x) ^ 2 + (ship.z - l.hunt.z) ^ 2 < Config.Mark.Reach ^ 2 then
+			local house = who:GetAttribute("House")
+			if house and house ~= mine then
+				table.insert(list, who)
+			end
+		end
+	end
+	return list
+end
+
+local function close(player: Player?, how: string, region: string)
+	local state = player and Favour.state(player)
+	if not state then
+		return
+	end
+	if how ~= "lost" then
+		state.m = nil
+	end
+	if how == "letgo" then
+		state.s[region] = os.time() + Config.Favour.LetGoPeace
+	elseif how == "slain" then
+		state.s[region] = os.time() + Config.Favour.SlainPeace
+	elseif how == "escaped" then
+		state.s[region] = os.time() + Config.Shelf.Forget
+	end
+end
+
+---------------------------------------------------------------------- the carcass
+
+local function near(l: Live, player: Player): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local heart = l.parts.heart or l.parts.throat
+	return root ~= nil and (root.Position - heart.Position).Magnitude < Config.Carcass.Reach + heart.Size.Magnitude / 2
+end
+
+local function prompts(l: Live)
+	local heart = l.parts.heart or l.parts.throat
+	heart.CanQuery = true
+	local function prompt(name: string, key: Enum.KeyCode, pad: Enum.KeyCode, hold: number, row: number, fn: (Player) -> boolean)
+		local p = Instance.new("ProximityPrompt")
+		p.ActionText, p.ObjectText, p.KeyboardKeyCode, p.GamepadKeyCode, p.HoldDuration = name, l.hunt.kind.name, key, pad, hold
+		p.MaxActivationDistance, p.RequiresLineOfSight, p.Exclusivity = Config.Rail.Reach, false, Enum.ProximityPromptExclusivity.AlwaysShow
+		p.UIOffset = Vector2.new(0, row * 74)
+		p.Parent = heart
+		table.insert(l.prompts, p)
+		p.Triggered:Connect(function(player)
+			if near(l, player) and fn(player) then
+				p:Destroy()
+			end
+		end)
+	end
+	prompt("Speak the words", Enum.KeyCode.T, Enum.KeyCode.ButtonY, 1.5, -1, function(player)
+		if l.hunt:words(player) then
+			Favour.deed(player, "words")
+			tell(l, "words", player.DisplayName)
+		end
+		return true
+	end)
+	prompt("Cut a share", Enum.KeyCode.E, Enum.KeyCode.ButtonX, Config.Rail.Hold, 0, function(player)
+		local n, waste = l.hunt:cut(player)
+		if n then
+			for _, s in Items.share(l.hunt.kind, n) do
+				give(player, s.id, s.count)
+			end
+			if waste then
+				Favour.deed(player, "waste")
+				Favour.say(player, "That was more than was given.")
+			end
+		end
+		return l.hunt.shares <= 0
+	end)
+	local function choice(where: string)
+		return function(player: Player): boolean
+			if player ~= l.player then
+				Favour.say(player, "The heart-bone is the captain's to give.")
+				return false
+			end
+			if not l.hunt:heart(where) then
+				return true
+			end
+			local kind = l.hunt.kind
+			if where == "sea" then
+				Favour.deed(player, "heart")
+				local state = Favour.state(player)
+				if state then
+					state.g[kind.gift] = true
+				end
+				Favour.say(player, "It sinks without a sound. Something of " .. kind.name .. " is yours to call now.")
+			else
+				give(player, kind.bone, 1)
+				standing(player, "bloc:sirens_end", Config.Standing.heart)
+				standing(player, "h_pristane", Config.Standing.pristane)
+				Favour.say(player, "Siren's End will hear of this before you are home.")
+			end
+			tell(l, "heart", where)
+			for _, p in l.prompts do
+				if string.find(p.ActionText, "Heart-bone", 1, true) then
+					p:Destroy() -- one heart, one choice
+				end
+			end
+			return false
+		end
+	end
+	prompt("Heart-bone: give it back to the sea", Enum.KeyCode.Y, Enum.KeyCode.DPadUp, 2.5, 1, choice("sea"))
+	prompt("Heart-bone: carry it to Siren's End", Enum.KeyCode.G, Enum.KeyCode.DPadDown, 2.5, 2, choice("house"))
+end
+
+---------------------------------------------------------------------- what a hunt tells us
+
+local ctx = {
+	height = Sea.height, deepness = Sea.deepness,
+	tide = function(t: number): string
+		local _, _, state = Sea.tide(t)
+		return state
+	end,
+	ship = function(id: number): (any, string?)
+		if sunk[id] then
+			return nil, "sunk"
+		end
+		local s = ships[id]
+		return s and hear(s) or nil, "gone"
+	end,
+	near = function(x: number, z: number, r: number): { any }
+		return Ships.near(x, z, r)
+	end,
+	strike = function(id: number, hit: any)
+		Ships.damage(id, hit)
+	end,
+	push = function(id: number, x: number, y: number, z: number)
+		Ships.push(id, x, y, z)
+	end,
+	hold = function(id: number, holder: any, slow: number, seconds: number)
+		Ships.hold(id, holder, slow, seconds)
+	end,
+	disturb = SeaService.disturb, calm = SeaService.calm,
+} :: any
+
+local on: { [string]: (Live, ...any) -> () } = {}
+function on.stage(l, stage, left)
+	local kind = l.hunt.kind
+	local text = stage == "measure" and kind.question or stage == "hunt" and kind.title or nil
+	tell(l, "stage", stage, kind.id, l.hunt.ship, left, text)
+	if stage == "mark" and l.player then
+		local state = Favour.state(l.player)
+		if state then
+			state.m = kind.region
+		end
+	elseif stage == "carcass" then
+		prompts(l)
+	end
+end
+function on.windup(l, id, x, z, seconds, text, reach)
+	tell(l, "windup", id, x, z, seconds, text, reach)
+end
+function on.blow(l, id, x, z)
+	tell(l, "blow", id, x, z)
+end
+function on.broke(l, zone)
+	tell(l, "broke", zone)
+end
+function on.slain(l)
+	local seen = witnesses(l)
+	local names = {}
+	for _, who in seen do
+		table.insert(names, who.Name)
+	end
+	if l.player then
+		l.helpers[l.player] = true
+	end
+	for player in l.helpers do
+		Favour.deed(player, "slain")
+		local state = Favour.state(player)
+		if state and #seen > 0 then
+			state.r[l.hunt.kind.id] = (state.r[l.hunt.kind.id] or 0) + 1 -- the Rolls of the Cradle
+			standing(player, "bloc:sirens_end", Config.Standing.witnessed)
+		end
+	end
+	slain:Fire({ kind = l.hunt.kind.id, captain = l.player, witnesses = seen, at = os.time() })
+	tell(l, "slain", #seen > 0 and names or nil)
+end
+function on.ended(l, how)
+	local kind = l.hunt.kind
+	if how == "slain" and not l.hunt.spoken and l.player then
+		Favour.deed(l.player, "silent")
+	elseif how == "letgo" and l.player then
+		Favour.deed(l.player, "letgo")
+	end
+	close(l.player, how, kind.region)
+	tell(l, "ended", how, kind.id)
+	ended:Fire(kind.id, how, l.player, l.hunt.x, l.hunt.z)
+	live[l.id] = nil
+	l.model:Destroy() -- parts, tags and prompts go with it
+end
+
+---------------------------------------------------------------------- for ships and other systems
+
+function Service.begin(kindId: string, ship: any, player: Player?): number?
+	if not Data.Kinds[kindId] then
+		return nil
+	end
+	nextId += 1
+	local id = nextId
+	local model = Instance.new("Folder")
+	model.Name = kindId .. id
+	model.Parent = world
+	local l: any = { id = id, player = player, model = model, parts = {}, back = {}, helpers = {}, prompts = {}, climb = false }
+	local c = table.clone(ctx)
+	c.emit = function(name: string, hunt: any, ...)
+		l.hunt = hunt
+		local fn = on[name]
+		if fn then
+			fn(l, ...)
+		end
+	end
+	l.hunt = Hunt.new(c, kindId, hear(ship), now(), math.random(1, 2 ^ 30))
+	live[id] = l
+	build(l)
+	move(l)
+	return id
+end
+
+function Service.hit(id: number, zone: string, amount: number, kind: string, _shipId: number?, player: Player?): number
+	local l = live[id]
+	if not l or type(amount) ~= "number" then
+		return 0
+	end
+	if player then
+		l.helpers[player] = true
+		if (thunder[player] or 0) > now() and l.hunt.zone[zone] then
+			thunder[player] = nil
+			amount += BOLT
+			local p = l.parts[zone].Position
+			tell(l, "thunder", p.X, p.Y, p.Z)
+		end
+	end
+	local taken, how = l.hunt:hit(zone, amount, kind)
+	if live[id] and taken > 0 then
+		tell(l, "hit", zone, how)
+	end
+	return taken
+end
+
+function Service.pull(id: number): number
+	local l = live[id]
+	return l and l.hunt:pull() or 0
+end
+
+---------------------------------------------------------------------- skills that need a leviathan or a ship
+
+local function lureAll(x: number, z: number, seconds: number, reach: number)
+	for _, l in live do
+		if (l.hunt.x - x) ^ 2 + (l.hunt.z - z) ^ 2 < reach * reach then
+			l.hunt:lure(x, z, seconds)
+		end
+	end
+end
+local function skills()
+	local S = Favour.onSkill
+	function S.echo(_player, ship)
+		quiet[ship.id] = now() + 12
+		return true
+	end
+	function S.thunder(player)
+		thunder[player] = now() + 10
+		return true
+	end
+	function S.harbour(_player, ship)
+		lureAll(ship.x + math.sin(ship.yaw) * 160, ship.z + math.cos(ship.yaw) * 160, 20, Config.Net.Interest)
+		return true
+	end
+	function S.reveal(player)
+		event:FireClient(player, "reveal", 0, 15)
+		return true
+	end
+	-- the rock is a place ships run onto, not terrain: whoever comes near it is held
+	function S.reef(_player, ship)
+		local x, z = ship.x + math.sin(ship.yaw) * 90, ship.z + math.cos(ship.yaw) * 90
+		event:FireAllClients("reef", 0, x, z, 20)
+		task.spawn(function()
+			for _ = 1, 20 do
+				for _, other in Ships.near(x, z, 45) do
+					if other.id ~= ship.id then
+						Ships.hold(other.id, S, 0.85, 1.2)
+						Ships.damage(other.id, { amount = 14, kind = "ram", x = x, z = z })
+					end
+				end
+				task.wait(1)
+			end
+		end)
+		return true
+	end
+	function S.carry(player)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root or Ships.riderAt(player) then
+			return false
+		end
+		for _, ship in ships do
+			if ship.owner == player or ship.crew[player] then
+				local _, y = Ships.pose(ship.id)
+				root.CFrame = CFrame.new(ship.x, (y or 0) + 16, ship.z)
+				return true
+			end
+		end
+		return false
+	end
+end
+
+---------------------------------------------------------------------- the clock
+
+local function look()
+	table.clear(ships)
+	for _, s in Ships.near(0, 0, EVERYWHERE) do
+		ships[s.id] = s
+	end
+end
+
+local function hunted(player: Player): boolean
+	for _, l in live do
+		if l.player == player then
+			return true
+		end
+	end
+	return false
+end
+
+-- Who has sailed too far out?
+local function watch(dt: number)
+	local n = 0
+	for _ in live do
+		n += 1
+	end
+	for _, ship in ships do
+		local player = captainOf(ship)
+		if player and not hunted(player) then
+			local region = Sea.region(ship.x, ship.z)
+			local kind = Data.ofRegion(region)
+			local state = kind and Favour.state(player)
+			if state and Sea.deepness(ship.x, ship.z) >= Config.Mark.Deep and (state.s[region] or 0) < os.time() then
+				out[player] = (out[player] or 0) + dt
+				local need = (state.m == region or state.p < 0) and Config.Mark.Quick or Config.Mark.Need
+				if out[player] >= need and n < Config.MaxHunts then
+					out[player] = nil
+					n += 1
+					Service.begin(kind.id, ship, player)
+				end
+			else
+				out[player] = nil
+			end
+		end
+	end
+end
+
+local sinceTick, sinceWatch = 0, 0
+local function beat(dt: number)
+	sinceTick += dt
+	sinceWatch += dt
+	if sinceTick < Config.Tick then
+		return
+	end
+	sinceTick = 0
+	local watching = sinceWatch >= 2
+	if next(live) or watching then
+		look()
+	end
+	if watching then
+		watch(sinceWatch)
+		sinceWatch = 0
+	end
+	local t = now()
+	for id, l in table.clone(live) do
+		l.hunt:step(t)
+		if live[id] then
+			move(l)
+		end
+	end
+end
+
+---------------------------------------------------------------------- what clients ask
+
+local ask: { [string]: (Player, ...any) -> (boolean, string?) } = {}
+function ask.offer(player)
+	local ok, why = Favour.offer(player)
+	if ok then
+		for _, l in live do
+			if l.player == player then
+				l.hunt:give()
+			end
+		end
+	end
+	return ok, why
+end
+function ask.carry(player, id, on_)
+	if type(id) ~= "string" then
+		return false, nil
+	end
+	return Favour.carry(player, id, on_ == true)
+end
+function ask.use(player, id)
+	if type(id) ~= "string" then
+		return false, nil
+	end
+	return Favour.use(player, id)
+end
+function ask.panel()
+	return true, nil
+end
+
+local function onAsk(player: Player, what: any, ...)
+	local fn = type(what) == "string" and ask[what]
+	local b = asks[player] or { left = Config.Net.Asks, at = os.clock() }
+	asks[player] = b
+	b.left, b.at = math.min(Config.Net.Asks, b.left + (os.clock() - b.at) * 2), os.clock()
+	if not fn or b.left < 1 then
+		return
+	end
+	b.left -= 1
+	local ok, why = fn(player, ...)
+	if not ok and why then
+		Favour.say(player, why)
+	end
+	event:FireClient(player, "favour", 0, Favour.describe(player), what == "panel")
+end
+
+---------------------------------------------------------------------- F2
+
+local function admin(op: string, player: Player, args: any): any
+	local a = type(args) == "table" and args or {}
+	local mine: any
+	for _, l in live do
+		if l.player == player then
+			mine = l
+		end
+	end
+	if op == "favour" then
+		return { ok = Favour.setTier(player, a.tier), msg = "The sea has changed its mind about you." }
+	elseif op == "gifts" then
+		local state = Favour.state(player)
+		for _, id in Data.Order do
+			state.g[Data.Kinds[id].gift] = true
+		end
+		return { ok = true, msg = "All five gifts are yours." }
+	elseif op == "clear" then
+		for _, l in table.clone(live) do
+			l.hunt:finish("lost")
+		end
+		return { ok = true, msg = "The sea is empty." }
+	elseif op == "call" then
+		look()
+		local shipId = Ships.riderAt(player)
+		local ship = shipId and ships[shipId]
+		if not ship then
+			return { ok = false, msg = "Stand on a ship first." }
+		end
+		if mine then
+			mine.hunt:finish("lost")
+		end
+		local id = Service.begin(a.kind, ship, player)
+		if id and a.stage then
+			live[id].hunt:force(a.stage)
+		end
+		return { ok = id ~= nil, msg = id and (Data.Kinds[a.kind].name .. " has noticed you.") or "No such leviathan." }
+	elseif not mine then
+		return { ok = false, msg = "Nothing is hunting you." }
+	elseif op == "stage" then
+		local order = { "hush", "mark", "shadow", "measure", "hunt", "slack", "carcass" }
+		local i = table.find(order, mine.hunt.stage) or 1
+		mine.hunt:force(order[math.min(#order, i + 1)])
+		return { ok = true, msg = "Now: " .. mine.hunt.stage }
+	elseif op == "break" then
+		for _, id in mine.hunt.order do
+			if mine.hunt:open(id) then
+				mine.hunt:hit(id, mine.hunt.zone[id].hp + 1, "bolt")
+				return { ok = true, msg = id .. " is broken." }
+			end
+		end
+		return { ok = false, msg = "Nothing is open now." }
+	end
+	return { ok = false, msg = "Unknown leviathan tool." }
+end
+
+function Service.start()
+	if world then
+		return
+	end
+	world = Instance.new("Folder")
+	world.Name = "Leviathans"
+	world.Parent = workspace
+	local remotes = Instance.new("Folder")
+	remotes.Name = "LeviathanRemotes"
+	event = Instance.new("RemoteEvent")
+	event.Name = "Event"
+	event.Parent = remotes
+	local askRemote = Instance.new("RemoteEvent")
+	askRemote.Name = "Ask"
+	askRemote.Parent = remotes
+	askRemote.OnServerEvent:Connect(onAsk)
+	remotes.Parent = ReplicatedStorage
+	Ships.Sunk:Connect(function(id)
+		sunk[id] = true
+		task.delay(60, function()
+			sunk[id] = nil -- the ship is long gone from the list by then
+		end)
+	end)
+	Ships.OilDropped:Connect(function(x, z, _depth, seconds)
+		lureAll(x, z, seconds, 700)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		out[player], thunder[player], asks[player] = nil, nil, nil
+		for _, l in live do
+			l.helpers[player] = nil
+			if l.player == player then
+				l.player = nil -- the mark is saved with the captain; the beast stays with the ship
+			end
+		end
+	end)
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "LeviathanAdmin"
+	hook.OnInvoke = admin
+	hook.Parent = ServerStorage
+	skills()
+	RunService.Heartbeat:Connect(beat)
+end
+
+return Service

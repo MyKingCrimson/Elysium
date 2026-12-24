@@ -1,0 +1,521 @@
+--!strict
+-- Purpose: one hunt from the hush to the last cut: stages, movement, question, blows, weak zones, tiredness, carcass. The rules, no instances.
+-- Dependencies: LeviathanConfig, LeviathanData; the sea, the ships and an event sink come in as `ctx`.
+-- Public: Hunt.new(ctx, kindId, ship, t, seed) with :step(t), :hit(zone, amount, kind), :pull(), :give(), :cut(who), :words(who), :heart(where), :lure(x, z, seconds), :zones(), :along(at, side, up), :force(stage).
+--
+-- LeviathanService is a thin shell round this file, so the offline tests play whole hunts on the code the server runs.
+-- Yaw is the ships': forward is (-sin yaw, -cos yaw).
+
+local Config = require("./LeviathanConfig")
+local Data = require("./LeviathanData")
+local S: { [string]: number }, H, Shelf = Config.Stage :: any, Config.Hit, Config.Shelf
+local sin, cos, sqrt, min, max, clamp = math.sin, math.cos, math.sqrt, math.min, math.max, math.clamp
+
+export type Ship = { id: number, x: number, z: number, yaw: number, speed: number, noise: number }
+export type Ctx = {
+	height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
+	ship: (number) -> (Ship?, string?), near: (number, number, number) -> { Ship },
+	strike: (number, any) -> (), push: (number, number, number, number) -> (), hold: (number, any, number, number) -> (),
+	disturb: (any) -> number?, calm: (number) -> (), emit: (string, any, ...any) -> (),
+}
+export type ZoneState = { def: any, hp: number, broken: boolean }
+export type Hunt = any
+
+local Hunt = {}
+Hunt.__index = Hunt
+
+local GAP = 12 -- studs between two points of the trail her body follows
+local FOLLOW = { hush = false, mark = false, shadow = true, measure = true, hunt = true, slack = true }
+
+function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number): Hunt
+	local kind = Data.Kinds[kindId]
+	assert(kind, "no such leviathan: " .. tostring(kindId))
+	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
+	local gap = kind.body == "ring" and 300 or 620
+	-- ahead if that is deep water, else the first deep side
+	for turn = 0, 7 do
+		local a = ship.yaw + turn * math.pi / 4
+		if ctx.deepness(ship.x - sin(a) * gap, ship.z - cos(a) * gap) >= Shelf.Deep then
+			fx, fz = -sin(a), -cos(a)
+			break
+		end
+	end
+	local self = setmetatable({
+		ctx = ctx, kind = kind, ship = ship.id, seen = ship, t = t, stage = "", since = t, left = 0, rng = seed % 2147483647 + 1,
+		x = ship.x + fx * gap, z = ship.z + fz * gap, yaw = ship.yaw + math.pi, speed = 0, depth = kind.depth, wantDepth = kind.depth,
+		trail = {}, zone = {} :: { [string]: ZoneState }, order = {}, broken = {} :: { [string]: number }, tired = 0, line = -10, slacks = 0,
+		blow = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
+		shares = Config.Carcass.Shares, cuts = 0, spoken = nil :: any, heartGone = nil :: string?, over = nil :: string?,
+	}, Hunt)
+	for _, z in kind.zones do
+		self.zone[z.id] = { def = z, hp = z.hp, broken = false }
+		table.insert(self.order, z.id)
+	end
+	local bx, bz = -sin(self.yaw), -cos(self.yaw)
+	for i = 0, math.ceil(kind.length / GAP) do
+		table.insert(self.trail, { self.x - bx * i * GAP, self.z - bz * i * GAP })
+	end
+	self:force("hush")
+	return self
+end
+
+local function roll(self: Hunt): number
+	self.rng = self.rng * 16807 % 2147483647
+	return self.rng / 2147483647
+end
+
+local function wave(self: Hunt, record: any, seconds: number)
+	record.t0, record.t1 = self.t, self.t + seconds
+	local id = self.ctx.disturb(record)
+	if id then
+		table.insert(self.waves, { id = id, till = record.t1 })
+	end
+end
+
+local function away(ax: number, az: number, bx: number, bz: number): number
+	return sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
+end
+
+---------------------------------------------------------------------- stages
+
+function Hunt.finish(self: Hunt, how: string)
+	if self.over then
+		return
+	end
+	self.over = how
+	for _, w in self.waves do
+		self.ctx.calm(w.id)
+	end
+	table.clear(self.waves)
+	self.ctx.emit("ended", self, how)
+end
+
+-- Also the F2 menu's way to jump to a stage.
+function Hunt.force(self: Hunt, stage: string)
+	local kind, ship = self.kind, self.seen
+	self.stage, self.since, self.left, self.blow, self.asked = stage, self.t, S[stage] or math.huge, nil, 0
+	self.wantDepth = kind.depth
+	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
+	if stage == "hush" then
+		wave(self, { kind = "hush", x = ship.x, z = ship.z, radius = 1100, strength = 1 }, S.hush + S.mark + 8)
+	elseif stage == "shadow" and kind.body == "ring" then
+		self:place(ship.x + fx * 420, ship.z + fz * 420)
+	elseif stage == "measure" then
+		self.wantDepth, self.left = -kind.ride, kind.ask.time or S.measure
+		-- she rises where the captain has to do something about her: abeam, dead ahead for the lantern, ahead for the ring
+		if kind.ask.kind == "away" then
+			self.anchor = { ship.x + fx * 460, ship.z + fz * 460, fx, fz }
+			self:place(self.anchor[1], self.anchor[2]) -- she is still far under; only her lights are at the surface
+		elseif kind.body == "ring" then
+			self:place(ship.x + fx * 260, ship.z + fz * 260)
+		elseif kind.ask.kind == "headon" then
+			self.anchor = { ship.x - fz * 420 + fx * 120, ship.z + fx * 420 + fz * 120 }
+		else
+			self.anchor = nil
+		end
+	elseif stage == "hunt" then
+		self.wantDepth, self.nextBlow = -kind.ride, self.t + 3
+	elseif stage == "slack" then
+		self.slacks += 1
+		self.wantDepth = -kind.ride
+		self.left = self.slacks > 1 and S.slackAgain or S.slack
+	elseif stage == "carcass" then
+		self.wantDepth = -kind.ride
+	end
+	self.ctx.emit("stage", self, stage, self.left)
+end
+
+-- A ring has no way to swim after a ship: she goes down and comes up somewhere else.
+function Hunt.place(self: Hunt, x: number, z: number)
+	if self.ctx.deepness(x, z) >= Shelf.Deep then
+		self.x, self.z = x, z
+		self.depth = self.kind.depth
+	end
+end
+
+local ANSWER = {}
+-- Kishar: something of yours over the rail, before you touch anything of hers
+function ANSWER.give(self: Hunt, _ask: any, _ship: Ship, _dt: number): boolean
+	return self.given
+end
+-- Lotan: put the bow on her and do not flinch
+function ANSWER.headon(self: Hunt, ask: any, ship: Ship, dt: number): boolean
+	local dx, dz = self.x - ship.x, self.z - ship.z
+	local d = max(1, sqrt(dx * dx + dz * dz))
+	local facing = (dx * -sin(ship.yaw) + dz * -cos(ship.yaw)) / d
+	self.asked = (facing > cos(math.rad(ask.angle)) and ship.speed > 8) and self.asked + dt or max(0, self.asked - dt * 2)
+	return self.asked >= ask.need
+end
+-- Shaqum: nothing she can hear
+function ANSWER.quiet(self: Hunt, ask: any, ship: Ship, dt: number): boolean
+	self.asked = ship.noise <= ask.noise and self.asked + dt or 0
+	return self.asked >= ask.need
+end
+-- Nuru: turn your back on the harbour lights
+function ANSWER.away(self: Hunt, ask: any, ship: Ship, dt: number): boolean
+	local dx, dz = self.anchor[1] - ship.x, self.anchor[2] - ship.z
+	local d = max(1, sqrt(dx * dx + dz * dz))
+	local facing = (dx * -sin(ship.yaw) + dz * -cos(ship.yaw)) / d
+	self.asked = (facing < cos(math.rad(ask.angle)) and ship.speed > 8) and self.asked + dt or max(0, self.asked - dt)
+	return self.asked >= ask.need
+end
+-- Labbu: be gone when she begins to drink
+function ANSWER.leave(self: Hunt, ask: any, ship: Ship, _dt: number): boolean
+	return self.left <= 0.2 and away(self.x, self.z, ship.x, ship.z) > ask.radius
+end
+
+-- Burning oil or a false harbour: for a while she takes it for the ship.
+function Hunt.lure(self: Hunt, x: number, z: number, seconds: number)
+	self.decoy = { id = 0, x = x, z = z, yaw = 0, speed = 0, noise = 1, till = self.t + seconds }
+end
+
+function Hunt.give(self: Hunt): boolean
+	if self.over or self.stage == "carcass" or self.stage == "hunt" or self.stage == "slack" then
+		return false
+	end
+	self.given = true
+	return true
+end
+
+---------------------------------------------------------------------- body
+
+local function swim(self: Hunt, tx: number, tz: number, speed: number, dt: number)
+	local kind = self.kind
+	if kind.body == "ring" then
+		return
+	end
+	local want = math.atan2(-(tx - self.x), -(tz - self.z))
+	local turn = (want - self.yaw + math.pi) % (2 * math.pi) - math.pi
+	local gap = away(tx, tz, self.x, self.z)
+	self.speed += clamp(min(speed, gap * 0.8) - self.speed, -30 * dt, 22 * dt)
+	self.yaw += clamp(turn, -kind.turn * dt, kind.turn * dt)
+	local nx, nz = self.x - sin(self.yaw) * self.speed * dt, self.z - cos(self.yaw) * self.speed * dt
+	if self.ctx.deepness(nx, nz) < Shelf.Deep and self.ctx.deepness(nx, nz) < self.ctx.deepness(self.x, self.z) then
+		self.speed = 0 -- the shelf is not hers
+		return
+	end
+	self.x, self.z = nx, nz
+	local first = self.trail[1]
+	if away(first[1], first[2], nx, nz) >= GAP then
+		local last = table.remove(self.trail)
+		last[1], last[2] = nx, nz
+		table.insert(self.trail, 1, last)
+	end
+end
+
+-- World place of a point on her: along the trail for a serpent, stiff for an island, round the middle for a ring.
+function Hunt.along(self: Hunt, at: number, side: number, up: number): (number, number, number, number)
+	local x, z, yaw = self.x, self.z, self.yaw
+	if self.kind.body == "ring" then
+		x, z = x + at, z + side
+		return x, self.ctx.height(x, z, self.t) + up - self.depth, z, math.atan2(at, side)
+	elseif self.kind.body == "serpent" and at > 0 then
+		local n = at / GAP
+		local i = min(#self.trail - 1, math.floor(n) + 1)
+		local a, b = self.trail[i], self.trail[i + 1]
+		local f = min(1, n - math.floor(n))
+		x, z = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f
+		yaw = math.atan2(-(a[1] - b[1]), -(a[2] - b[2]))
+	else
+		x, z = x + sin(yaw) * at, z + cos(yaw) * at
+	end
+	x, z = x + cos(yaw) * side, z - sin(yaw) * side
+	return x, self.ctx.height(x, z, self.t) + up - self.depth, z, yaw
+end
+
+function Hunt.where(self: Hunt, id: string): (number, number, number, number)
+	local z = self.zone[id].def
+	return self:along(z.at, z.side, z.up)
+end
+
+function Hunt.open(self: Hunt, id: string): boolean
+	local s = self.zone[id]
+	local z = s.def
+	if s.broken or (z.after and (self.broken[z.after] or 0) < (z.needs or 1)) then
+		return false
+	end
+	return z.open == "always" or (z.open == "slack" and self.stage == "slack") or (z.open == "strike" and (self.blow ~= nil or self.stage == "slack"))
+end
+
+-- For the shell: every zone with its place and whether a blow counts there now.
+function Hunt.zones(self: Hunt): { any }
+	local out = {}
+	for _, id in self.order do
+		local x, y, z, yaw = self:where(id)
+		table.insert(out, { id = id, x = x, y = y, z = z, yaw = yaw, open = self:open(id), broken = self.zone[id].broken, size = self.zone[id].def.size })
+	end
+	return out
+end
+
+---------------------------------------------------------------------- hurting her
+
+function Hunt.hit(self: Hunt, zoneId: string, amount: number, kind: string): (number, string)
+	local s = self.zone[zoneId]
+	if self.over or not s or self.stage == "carcass" or amount ~= amount or amount <= 0 then
+		return 0, "none"
+	end
+	if self.stage ~= "hunt" and self.stage ~= "slack" then
+		self:force("hunt") -- fired first
+	end
+	amount = min(amount, H.Longest) * (s.def.weak and s.def.weak[kind] or 1)
+	local result = "hit"
+	if s.broken then
+		amount, result = 0, "broken"
+	elseif not self:open(zoneId) then
+		amount, result = amount * H.Closed, "shut"
+	end
+	-- a shut heart can be worn down but never stopped from outside
+	s.hp = max(result == "shut" and 1 or 0, s.hp - amount)
+	if s.hp <= 0 and not s.broken then
+		s.broken, result = true, "broke"
+		self.broken[s.def.group] = (self.broken[s.def.group] or 0) + 1
+		self.ctx.emit("broke", self, zoneId)
+		if s.def.heart then
+			self:force("carcass")
+			self.ctx.emit("slain", self)
+			return amount, "slain"
+		end
+		self.tired += H.TireBreak
+		if self.blow and self.blow.def.group == s.def.group then
+			self.blow, self.nextBlow = nil, self.t + 4 -- the limb she was lifting is gone
+		end
+	end
+	return amount, result
+end
+
+function Hunt.pull(self: Hunt): number
+	self.line = self.t
+	return self.stage == "slack" and Config.Pull.slack or self.stage == "hunt" and Config.Pull.hunt or Config.Pull.other
+end
+
+---------------------------------------------------------------------- her blows
+
+local function strength(self: Hunt, group: string?): number
+	if not group then
+		return 1
+	end
+	local n = 0
+	for _, id in self.order do
+		if self.zone[id].def.group == group then
+			n += 1
+		end
+	end
+	return n > 0 and 1 - (self.broken[group] or 0) / n or 1
+end
+
+local function choose(self: Hunt, ship: Ship): any
+	local d = away(self.x, self.z, ship.x, ship.z)
+	local fit, only = {}, nil
+	for _, a in self.kind.attacks do
+		if d >= a.near and d <= a.far and strength(self, a.group) > 0 then
+			if a.id == self.last then
+				only = a
+			else
+				table.insert(fit, a)
+			end
+		end
+	end
+	return fit[1 + math.floor(roll(self) * #fit)] or only
+end
+
+local function rage(self: Hunt): number
+	for _, id in self.order do
+		local s = self.zone[id]
+		if s.def.heart then
+			for _, r in Config.Rage do
+				if s.hp / s.def.hp <= r.left then
+					return r.rest
+				end
+			end
+		end
+	end
+	return 1
+end
+
+local function land(self: Hunt)
+	local a, x, z = self.blow.def, self.blow.x, self.blow.z
+	local k = max(0.35, strength(self, a.group))
+	self.blow, self.last, self.nextBlow = nil, a.id, self.t + a.rest * rage(self)
+	self.ctx.emit("blow", self, a.id, x, z)
+	if a.wave and a.id ~= "drink" then -- her whirlpool began with the warning
+		wave(self, { kind = a.wave.kind, x = x, z = z, radius = a.wave.radius, height = a.wave.height, speed = a.wave.speed, spin = a.wave.spin }, 7)
+	end
+	for _, ship in self.ctx.near(x, z, a.reach) do
+		local d = away(x, z, ship.x, ship.z)
+		self.ctx.strike(ship.id, { amount = a.amount * k * (1 - H.Edge * d / a.reach), kind = a.kind, x = x, z = z })
+		if a.push then
+			local dx, dz = ship.x - x, ship.z - z
+			if d < 1 then
+				dx, dz, d = -sin(self.yaw), -cos(self.yaw), 1
+			end
+			self.ctx.push(ship.id, dx / d * a.push, a.push * 0.2, dz / d * a.push)
+		end
+		if a.hold then
+			self.ctx.hold(ship.id, self, a.hold * k, 4)
+		end
+	end
+end
+
+local function fight(self: Hunt, ship: Ship, dt: number)
+	if self.blow then
+		if self.blow.def.kind == "ram" then
+			swim(self, self.blow.x, self.blow.z, self.kind.speed * 1.7, dt)
+		end
+		if self.t >= self.blow.at then
+			land(self)
+		end
+		return
+	end
+	-- circles the ship, always a little ahead of where it goes
+	local a = self.t * 0.16
+	swim(self, ship.x + cos(a) * 190 - sin(ship.yaw) * 60, ship.z + sin(a) * 190 - cos(ship.yaw) * 60, self.kind.speed, dt)
+	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > 700 and self.t >= self.nextBlow then
+		self:place(ship.x - sin(ship.yaw) * 380, ship.z - cos(ship.yaw) * 380)
+		self.nextBlow = self.t + 7
+		self.ctx.emit("moved", self)
+		return
+	end
+	if self.t < self.nextBlow then
+		return
+	end
+	local def = choose(self, ship)
+	if not def then
+		self.nextBlow = self.t + 1
+		return
+	end
+	-- the place is chosen now and does not move: a ship that turns or stops is not there any more
+	local lead = def.id == "drink" and 0 or def.windup * 0.8 * ship.speed
+	local x, z = ship.x - sin(ship.yaw) * lead, ship.z - cos(ship.yaw) * lead
+	if def.id == "drink" or def.id == "stones" then
+		x, z = self.x, self.z
+	end
+	self.blow = { def = def, x = x, z = z, at = self.t + def.windup }
+	if def.id == "drink" then
+		wave(self, { kind = "hollow", x = x, z = z, radius = def.wave.radius, height = def.wave.height, spin = def.wave.spin }, def.windup + 5)
+	end
+	self.ctx.emit("windup", self, def.id, x, z, def.windup, def.tell, def.reach)
+end
+
+---------------------------------------------------------------------- the clock
+
+function Hunt.step(self: Hunt, t: number)
+	local dt = min(0.5, t - self.t)
+	if dt <= 0 or self.over then
+		return
+	end
+	self.t = t
+	self.left -= dt
+	for i = #self.waves, 1, -1 do
+		if self.waves[i].till <= t then
+			table.remove(self.waves, i)
+		end
+	end
+	self.depth += clamp(self.wantDepth - self.depth, -26 * dt, 26 * dt)
+	if self.stage == "carcass" then
+		if self.left <= 0 or self.shares <= 0 and self.heartGone then
+			self:finish("slain")
+		end
+		return
+	end
+	local ship, why = self.ctx.ship(self.ship)
+	if not ship then
+		self:finish(why == "sunk" and "taken" or "lost")
+		return
+	end
+	self.seen = ship
+	local prey = self.decoy and self.decoy.till > t and self.decoy or ship
+
+	if FOLLOW[self.stage] then
+		if self.ctx.deepness(ship.x, ship.z) < Shelf.Deep then
+			local tide = self.ctx.tide(t)
+			self.shelf = self.shelf or { at = t, tide = tide }
+			if tide ~= self.shelf.tide or t - self.shelf.at > Shelf.Longest then
+				self:finish("escaped")
+				return
+			end
+		else
+			self.shelf = nil
+		end
+	end
+
+	if self.stage == "hush" then
+		if self.left <= 0 then
+			self:force("mark")
+		end
+	elseif self.stage == "mark" then
+		if self.left <= 0 then
+			self:force("shadow")
+		end
+	elseif self.stage == "shadow" then
+		if ship.noise > Config.Notice.Loud then
+			self.left -= dt * (Config.Notice.Quicken - 1)
+		end
+		local a = t * 0.12
+		swim(self, prey.x + cos(a) * 110, prey.z + sin(a) * 110, max(self.kind.speed * 0.7, prey.speed * 1.15), dt)
+		if self.left <= 0 then
+			self:force("measure")
+		end
+	elseif self.stage == "measure" then
+		local ax, az = ship.x + cos(ship.yaw) * 150 - sin(ship.yaw) * 40, ship.z - sin(ship.yaw) * 150 - cos(ship.yaw) * 40
+		if self.anchor then
+			local a = self.anchor
+			if a[3] then -- harbour lights keep their distance from whoever follows them
+				a[1], a[2] = a[1] + a[3] * ship.speed * dt, a[2] + a[4] * ship.speed * dt
+			end
+			ax, az = a[1], a[2]
+		end
+		swim(self, ax, az, max(self.kind.speed * 0.6, ship.speed * 1.1), dt)
+		if ANSWER[self.kind.ask.kind](self, self.kind.ask, ship, dt) then
+			self:finish("letgo")
+		elseif self.left <= 0 then
+			self:force("hunt")
+		end
+	else
+		local held = t - self.line < 1
+		if self.stage == "slack" then
+			self.speed = max(0, self.speed - 20 * dt)
+			if self.left <= 0 then
+				self.tired = 0
+				self:force("hunt")
+			end
+		else
+			self.tired = clamp(self.tired + (held and H.Tire or -H.Rest) * dt, 0, 2)
+			if self.tired >= 1 and not self.blow then
+				self:force("slack")
+			else
+				fight(self, prey, dt)
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------- the rite
+
+-- The words count only before the first cut.
+function Hunt.words(self: Hunt, who: any): boolean
+	if self.stage ~= "carcass" or self.over or self.cuts > 0 or self.spoken then
+		return false
+	end
+	self.spoken = who
+	return true
+end
+
+-- One of eight shares. Returns the number of the cut; from Free + 1 on it is waste.
+function Hunt.cut(self: Hunt, _who: any): (number?, boolean?)
+	if self.stage ~= "carcass" or self.over or self.shares <= 0 then
+		return nil, nil
+	end
+	self.shares -= 1
+	self.cuts += 1
+	return self.cuts, self.cuts > Config.Carcass.Free
+end
+
+function Hunt.heart(self: Hunt, where: string): boolean
+	if self.stage ~= "carcass" or self.over or self.heartGone or (where ~= "house" and where ~= "sea") then
+		return false
+	end
+	self.heartGone = where
+	return true
+end
+
+return Hunt
