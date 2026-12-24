@@ -19,7 +19,8 @@ KEEP = {"StarterPlayer.StarterPlayerScripts.CombatClient": [(
     "	if not (char and char.Parent and info) or info.creature then return end -- [ElysiumCreatures] creatures move by KeeperClient and CreatureClient\n",
     "	if not (char and char.Parent and info) then return end\n")]}
 # Modules where the game is ahead of this branch (ClothData holds every armour's hems): only the named lines of the repo go in, after the line before them, and what over_any_skirt changes.
-LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", ["	GroundGap = ", "	GroundTumble = "])}
+LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", [["	GroundGap = ", "	GroundTumble = "],
+    ["	-- Under water ", "	Water = ", "	WaterAttribute = ", "	WaterHold = ", "	WaterSway = "]])} # (cloth in water sleeps until a character has SeaSwim)
 
 SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
     ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.shown(def, hand.Size.Z) * ")])}
@@ -87,16 +88,17 @@ for path, file in FILES.items():
             got = got.replace(x, y)
     assert got.rstrip("\n") == new.rstrip("\n"), f"{path}: applying the hunks does not give the wanted text"
     patches.append([path, hs]); print(path, len(hs), "hunks")
-for path, (file, starts) in LINES.items():
+for path, (file, groups) in LINES.items():
     old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); rows = (root / file).read_text(encoding="utf-8").splitlines(True)
-    at = [next(i for i, r in enumerate(rows) if r.startswith(s)) for s in starts]
-    assert at == list(range(at[0], at[0] + len(at))), path
-    new = "".join(rows[i] for i in at); before = rows[at[0] - 1]
-    if new in old: continue
-    assert old.count(before) == 1 and not any(s in old for s in starts), path
-    hs = [(before, before + new)] + over_any_skirt(old)
+    hs = over_any_skirt(old)
+    for starts in groups:
+        at = [next(i for i, r in enumerate(rows) if r.startswith(s)) for s in starts]
+        assert at == list(range(at[0], at[0] + len(at))), path
+        new = "".join(rows[i] for i in at); before = rows[at[0] - 1]
+        assert not any(s in old for s in starts), path
+        hs.append((before, before + new))
     assert all(old.count(a) == 1 and b not in old for a, b in hs), path
-    patches.append([path, hs]); print(path, len(at), "lines,", len(hs) - 1, "kinds")
+    patches.append([path, hs]); print(path, len(groups), "groups of lines,", len(hs) - len(groups), "kinds")
 for path, (file, swaps) in SWAPS.items():
     old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); new = (root / file).read_text(encoding="utf-8")
     assert all(old.count(a) == 1 and a not in new and b in new for a, b in swaps), path

@@ -1,12 +1,13 @@
 #!/usr/bin/env python3
 """python3 run.py LUAU CLOTH_DIR SCENE WEAPON KINDS [WIND [30|uneven]] > out.json : the game's ClothSim on a body playing an animlab scene (dashes, traverse, gait ...).
+SCENE may also be a .json that animlab wrote; its "wet": [first, last] are the frames in which the body has the attribute SeaSwim.
 Env ARMOUR = a dressed body from dress.py: the cloth then hangs over that armour.
 CLOTH_DIR holds ClothSim, ClothSolver and ClothData (an older copy gives the "before"). Prints a table to stderr: per part of the scene
 the worst tear (length of a mesh edge over its length at rest), depth inside a limb, speed of the sheet, and the mean and most of it that is inside a limb below the first row."""
 import base64, importlib.util, json, math, os, pathlib, subprocess, sys, tempfile, types
 here = pathlib.Path(__file__).resolve().parent; root = here.parents[1]; lab = root / "tools/animlab"
 luau, cloth, scene, weapon, kinds = sys.argv[1:6]; wind = "".join(f',"{a}"' for a in sys.argv[6:8])
-body = json.loads(subprocess.run([sys.executable, str(lab / "run.py"), luau, str(root), "scenes.luau", scene, weapon], capture_output=True, text=True, check=True).stdout)
+body = json.load(open(scene)) if scene.endswith(".json") else json.loads(subprocess.run([sys.executable, str(lab / "run.py"), luau, str(root), "scenes.luau", scene, weapon], capture_output=True, text=True, check=True).stdout)
 s = f"HILL={os.environ.get('HILL', 0)}\n" + (lab / "shim.luau").read_text() + f'\nARGS={{"{kinds}"{wind}}}\n'
 # the real meshes: their points, folds, weights and maps, from the script that builds them (it needs Blender only to write the files)
 sys.modules["bpy"] = types.ModuleType("bpy")
@@ -29,6 +30,7 @@ for k in kinds.split(","):
     skins[k] = {"faces": [list(map(int, f)) for f in m["faces"]], "uvs": [[round(float(x), 4) for x in uv] for uv in m["uvs"]], "map": "data:image/png;base64," + png}
 for m in ("ClothData", "ClothSolver", "ClothSim"):
     s += f'MODS["{m}"]=function(script) local vector = VECTOR\n{(pathlib.Path(cloth) / f"{m}.lua").read_text()}\nend\n'
+s += "WET={%d,%d}\n" % tuple(body.get("wet", (0, -1)))
 s += f"WINDY={next((a for a, n in body['marks'] if n.endswith('wind')), 0)}\n"
 s += "FRAMES={" + ",".join("{" + ",".join(map(str, f[:105])) + "}" for f in body["frames"]) + "}\n" + (here / "worn.luau").read_text()
 with tempfile.TemporaryDirectory() as d:

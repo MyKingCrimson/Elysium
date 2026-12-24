@@ -143,6 +143,7 @@ for n, f in ipairs(FRAMES) do
 	steps += 1
 	due = n + PACE[steps % #PACE + 1]
 	blows = n >= WINDY
+	char.at.SeaSwim = n >= WET[1] and n <= WET[2] or nil
 	pose(f)
 	seat()
 	HERE = limbs[1].Position * Vector3.new(1, 0, 1)

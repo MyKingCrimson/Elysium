@@ -2814,6 +2814,9 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSim', hunks = { { [=[
 	from: CFrame?, -- where the part was when this cloth was last stepped
 	share: number, -- 0..1 how much of the body's movement it shares now
 	tumble: number, -- the part of that which comes from tipping over (a roll, a flip), not from speed
+	wet: number, -- 0..1 how far water has taken hold of it
+	dry: Solver.Config, -- how it hangs in air, and
+	soaked: Solver.Config, -- the same with as much of Data.Water as there is now
 	sunk: number, -- studs the ground lies lower for the sheet than it is: a roll drops it away, afterwards it comes back up
 	distance: number,
 	wait: number, -- seconds since this cloth was last stepped
@@ -2846,7 +2849,7 @@ groundRay.RespectCanCollide, groundRay.IgnoreWater = true, true
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, shown = {}, drawn = {}, lift = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, tumble = 0, sunk = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, drawn = {}, lift = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, tumble = 0, sunk = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {}, wet = 0, dry = cloth.cfg, soaked = table.clone(cloth.cfg),
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -2886,6 +2889,43 @@ end
 end
 
 -- How far worn armour stands off each limb, in studs: so cloth rides over a greave or a backplate, not through it.
+]=] }, { [=[
+	end
+end
+
+-- While the body rolls, down is not the ground: the cloth falls along the body and against it, so it wraps round the tucked legs.
+local function fallOf(entry: Entry, outward: { vector }?): { vector }?
+	if entry.share <= 0 or not outward then return nil end
+	local along = entry.part.CFrame * entry.restLocal[#entry.restLocal]
+	local body = (entry.part.CFrame * entry.restLocal[1]).Position
+	local down = along.Position - body
+]=], [=[
+	end
+end
+
+-- While the body rolls or swims, down is not the ground: the cloth falls along the body and against it, so it wraps round the tucked legs.
+local function fallOf(entry: Entry, outward: { vector }?): { vector }?
+	local share = math.max(entry.share, entry.wet)
+	if share <= 0 or not outward then return nil end
+	local along = entry.part.CFrame * entry.restLocal[#entry.restLocal]
+	local body = (entry.part.CFrame * entry.restLocal[1]).Position
+	local down = along.Position - body
+]=] }, { [=[
+	local weight = Data.CarryDown + (1 - Data.CarryDown) * math.max(0, -down.Y)
+	for col = 1, entry.cloth.cols do
+		local lean = down * weight - (outward[col] :: any) * Data.CarryCling
+		entry.fall[col] = (Vector3.yAxis * -(1 - entry.share) + lean * entry.share) :: any
+	end
+	return entry.fall
+end
+]=], [=[
+	local weight = Data.CarryDown + (1 - Data.CarryDown) * math.max(0, -down.Y)
+	for col = 1, entry.cloth.cols do
+		local lean = down * weight - (outward[col] :: any) * Data.CarryCling
+		entry.fall[col] = (Vector3.yAxis * -(1 - share) + lean * share) :: any
+	end
+	return entry.fall
+end
 ]=] }, { [=[
 	local up = to.UpVector
 	local tipped = math.acos(math.clamp(up:Dot(from.UpVector), -1, 1))
@@ -2942,6 +2982,21 @@ local function floorOf(entry: Entry): Solver.Floor?
 	return { at = (hit.Position + hit.Normal * Data.GroundGap) :: any, up = hit.Normal :: any, spread = Data.GroundSpread }
 end
 
+-- Water takes hold of the cloth of a swimmer, and lets go of it again: never at once. Returns how the water itself moves there.
+local function soak(entry: Entry, dt: number): Vector3
+	local char = entry.char
+	local goal = if char and char:GetAttribute(Data.WaterAttribute) then 1 else 0
+	if goal == entry.wet and goal == 0 then return Vector3.zero end
+	local wet = math.clamp(goal, entry.wet - dt / Data.WaterTime, entry.wet + dt / Data.WaterTime)
+	entry.wet = wet
+	for key, value in pairs(Data.Water) do
+		(entry.soaked :: any)[key] = (entry.dry :: any)[key] + (value - (entry.dry :: any)[key]) * wet
+	end
+	entry.cloth.cfg = if wet > 0 then entry.soaked else entry.dry
+	local t = entry.cloth.clock
+	return Vector3.new(math.sin(t * 0.9), 0.5 * math.sin(t * 0.63 + 1), math.sin(t * 0.74 + 2)) * Data.WaterSway * wet
+end
+
 local function advance(entry: Entry, dt: number)
 	local part, cloth = entry.part, entry.cloth
 	local cols, rows = cloth.cols, cloth.rows
@@ -2954,17 +3009,9 @@ local function advance(entry: Entry, dt: number)
 	end
 	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
 	if entry.from and dt > 0 then entry.speed += ((partCFrame.Position - entry.from.Position).Magnitude / dt - entry.speed) * (1 - math.exp(-20 * dt)) end
-]=], [=[
-	end
-	if entry.hanging then
-		Solver.hang(cloth, entry.pins)
-		entry.hanging, entry.from, entry.share, entry.tumble, entry.sunk, entry.hang, entry.swung = false, nil, 0, 0, 0, nil, nil
-		table.clear(entry.shown)
-		table.clear(entry.lift)
-	end
-	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
-	if entry.from and dt > 0 then entry.speed += ((partCFrame.Position - entry.from.Position).Magnitude / dt - entry.speed) * (1 - math.exp(-20 * dt)) end
-]=] }, { [=[
+	carry(entry, partCFrame, dt)
+	local with = math.max(entry.share, Data.FollowTurn)
+	local here = partCFrame.Position
 	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
 	local outward = outwardOf(entry)
 	local fall, hold, boxes = fallOf(entry, outward), Data.Kinds[entry.kind].Hold, blocksOf(entry)
@@ -2972,19 +3019,10 @@ local function advance(entry: Entry, dt: number)
 	local spec = Data.Kinds[entry.kind]
 	if outward and hold and spec.Lean then
 		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
-]=], [=[
-	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
-	local outward = outwardOf(entry)
-	local fall, hold, boxes = fallOf(entry, outward), Data.Kinds[entry.kind].Hold, blocksOf(entry)
-	local hang, ground = nil, floorOf(entry)
-	-- in a roll the body carries the sheet round: lying on the ground it would be left behind and whipped over the head after it,
-	-- so there the ground only holds back what is drawn, and it lifts the sheet again when the roll is over
-	entry.sunk = if entry.tumble > Data.GroundTumble then Data.GroundSink else math.max(entry.sunk - Data.GroundSink * dt / Data.GroundRise, 0)
-	local floor: Solver.Floor? = if ground then { at = ground.at - ground.up * entry.sunk, up = ground.up, spread = ground.spread } else nil
-	local spec = Data.Kinds[entry.kind]
-	if outward and hold and spec.Lean then
-		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
-]=] }, { [=[
+	elseif outward and boxes and hold then
+		-- the way it falls: the ground's, or the body's own while it rolls
+		local down = -Vector3.yAxis:Lerp(-entry.down, entry.share)
+		down = if down.Magnitude > 0.05 then down.Unit else entry.down
 		aimCorners(entry, outward, boxes, partCFrame, dt)
 		-- standing still it sinks at once; in a run it stays out from stride to stride
 		local sink = Data.SinkStill + (Data.SinkTime - Data.SinkStill) * math.clamp(entry.speed / Data.SinkSpeed, 0, 1)
@@ -3004,6 +3042,35 @@ local function advance(entry: Entry, dt: number)
 		local to = p - middle
 		local was = i > cols and shown[i] or to
 ]=], [=[
+	end
+	if entry.hanging then
+		Solver.hang(cloth, entry.pins)
+		entry.hanging, entry.from, entry.share, entry.tumble, entry.sunk, entry.hang, entry.swung = false, nil, 0, 0, 0, nil, nil
+		table.clear(entry.shown)
+		table.clear(entry.lift)
+	end
+	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
+	if entry.from and dt > 0 then entry.speed += ((partCFrame.Position - entry.from.Position).Magnitude / dt - entry.speed) * (1 - math.exp(-20 * dt)) end
+	carry(entry, partCFrame, dt)
+	local with = math.max(entry.share, Data.FollowTurn)
+	local here = partCFrame.Position
+	local sway, wet = soak(entry, dt), entry.wet
+	local wind = sway + (windField and (windField.vector(here.X, here.Z) * Data.WindScale * (1 - wet)) or Vector3.zero)
+	local outward = outwardOf(entry)
+	local fall, hold, boxes = fallOf(entry, outward), Data.Kinds[entry.kind].Hold, blocksOf(entry)
+	if hold then hold *= 1 + (Data.WaterHold - 1) * wet end
+	local hang, ground = nil, floorOf(entry)
+	-- in a roll the body carries the sheet round: lying on the ground it would be left behind and whipped over the head after it,
+	-- so there the ground only holds back what is drawn, and it lifts the sheet again when the roll is over
+	entry.sunk = if entry.tumble > Data.GroundTumble then Data.GroundSink else math.max(entry.sunk - Data.GroundSink * dt / Data.GroundRise, 0)
+	local floor: Solver.Floor? = if ground then { at = ground.at - ground.up * entry.sunk, up = ground.up, spread = ground.spread } else nil
+	local spec = Data.Kinds[entry.kind]
+	if outward and hold and spec.Lean then
+		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
+	elseif outward and boxes and hold then
+		-- the way it falls: the ground's, or the body's own while it rolls
+		local down = -Vector3.yAxis:Lerp(-entry.down, math.max(entry.share, wet))
+		down = if down.Magnitude > 0.05 then down.Unit else entry.down
 		aimCorners(entry, outward, boxes, partCFrame, dt)
 		-- standing still it sinks at once; in a run it stays out from stride to stride
 		local sink = Data.SinkStill + (Data.SinkTime - Data.SinkStill) * math.clamp(entry.speed / Data.SinkSpeed, 0, 1)
@@ -3018,7 +3085,7 @@ local function advance(entry: Entry, dt: number)
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
 	-- body, but not when it only turns on its feet: the hem would be flung round with it.
-	local shown, drawn, follow, middle = entry.shown, entry.drawn, 1 - math.exp(-Data.Follow * dt), here :: any
+	local shown, drawn, follow, middle = entry.shown, entry.drawn, 1 - math.exp(-(Data.Follow + (Data.WaterFollow - Data.Follow) * wet) * dt), here :: any
 	for i, p in ipairs(cloth.pos) do
 		local to = p - middle
 		local was = i > cols and shown[i] or to
@@ -3372,12 +3439,6 @@ end
 
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ClothData', hunks = { { [=[
-	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
-]=], [=[
-	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
-	GroundGap = 0.12, GroundSteep = 0.5, GroundSpread = 0.2, -- studs cloth stays above the ground it lies on; a steeper face than this (its way up, Y) is a wall, not ground; the share of a skirt too long for its height that goes outward, the rest lies in folds
-	GroundTumble = 0.35, GroundSink = 3, GroundRise = 0.25, -- from this share of tipping over the ground drops away by so many studs, and takes so many seconds to come back
-]=] }, { [=[
 Cape = { Mesh = "Cape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "CoatSkirt"]=], [=[
 Cape = { Mesh = "Cape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = true]=] }, { [=[
 FoldedCape = { Mesh = "FoldedCape", Hold = 15, Anchor = "UpperTorso", Torso = true, Legs = true, Arms = true, Outward = "Back", Over = "ArmingSkirt"]=], [=[
@@ -3454,7 +3515,22 @@ Over: boolean?, Thick: number?]=] }, { [=[
 		-- Over: it is worn over the skirt (Ring, Legs) of the same body, whichever that is, and always drawn outside it.
 		-- Thick: studs its mesh stands out beyond its points (two layers sewn into one), added to that room.]=] }, { [=[
 	OverRadius = 0.24, -- studs an outer cloth keeps from each point of the cloth under it]=], [=[
-	OverGap = 0.18, OverSink = 0.8, -- studs a cloth is drawn outside the skirt it is worn over; seconds in which it sinks back after the skirt has lifted it]=] } } })
+	OverGap = 0.18, OverSink = 0.8, -- studs a cloth is drawn outside the skirt it is worn over; seconds in which it sinks back after the skirt has lifted it]=] }, { [=[
+	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
+]=], [=[
+	LimbFade = 0.45, -- studs beside a limb over which its push on a cloth with Hold fades
+	GroundGap = 0.12, GroundSteep = 0.5, GroundSpread = 0.2, -- studs cloth stays above the ground it lies on; a steeper face than this (its way up, Y) is a wall, not ground; the share of a skirt too long for its height that goes outward, the rest lies in folds
+	GroundTumble = 0.35, GroundSink = 3, GroundRise = 0.25, -- from this share of tipping over the ground drops away by so many studs, and takes so many seconds to come back
+]=] }, { [=[
+	Thin = { Gravity = 95, Damping = 4, Drag = 1.2 } :: { [string]: number },
+]=], [=[
+	Thin = { Gravity = 95, Damping = 4, Drag = 1.2 } :: { [string]: number },
+	-- Under water (the wearer's attribute WaterAttribute): nearly weightless, it streams after the swimmer and settles slowly. Only what differs.
+	Water = { Gravity = 9, Damping = 2.2, Drag = 3.4, Bend = 0.6 } :: { [string]: number },
+	WaterAttribute = "SeaSwim", WaterTime = 0.5, -- seconds in which water takes hold of a cloth, and lets go of it
+	WaterHold = 0.12, WaterFollow = 14, -- the share of Kinds[..].Hold that is left there; Follow, there
+	WaterSway = 1.3, -- studs a second the water moves by itself, to and fro
+]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CombatServer', hunks = { { [=[
 -
 local GRIP_OFFSET = KIN.GRIP
