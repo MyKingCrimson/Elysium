@@ -20,6 +20,7 @@ local Conditions = require(Lore:WaitForChild("LoreConditions")) :: any
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local RaceBodies = require(ReplicatedStorage:WaitForChild("RaceBodies")) :: any
 local ArmorVisuals = require(ReplicatedStorage:WaitForChild("ArmorVisuals")) :: any
+local ItemModels = require(ReplicatedStorage:WaitForChild("ItemModels")) :: any
 local EquipmentData = require(ReplicatedStorage:WaitForChild("EquipmentData")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Dialogue = require(ServerScriptService:WaitForChild("DialogueService")) :: any
@@ -213,6 +214,43 @@ local function hasHair(rig: Model): boolean
 	return false
 end
 
+-- Puts every limb where its joints hold it. Outside the world no joint moves a limb, so a tall or short body still has
+-- its feet at an average person's height: what is fastened there would slip as soon as the body enters the world.
+local function assemble(rig: Model)
+	local joints: { [BasePart]: { { part: BasePart, rel: CFrame } } } = {}
+	local function join(a: Instance?, b: Instance?, rel: CFrame)
+		if a and b and a:IsA("BasePart") and b:IsA("BasePart") then
+			joints[a] = joints[a] or {}
+			table.insert(joints[a], { part = b, rel = rel })
+			joints[b] = joints[b] or {}
+			table.insert(joints[b], { part = a, rel = rel:Inverse() })
+		end
+	end
+	for _, d in ipairs(rig:GetDescendants()) do
+		if d:IsA("Motor6D") then
+			join(d.Part0, d.Part1, d.C0 * d.C1:Inverse())
+		elseif d:IsA("AnimationConstraint") and d.Attachment0 and d.Attachment1 then
+			join(d.Attachment0.Parent, d.Attachment1.Parent, d.Attachment0.CFrame * d.Attachment1.CFrame:Inverse())
+		end
+	end
+	local root = rig:FindFirstChild("HumanoidRootPart")
+	local open: { BasePart } = if root and root:IsA("BasePart") then { root } else {}
+	local done: { [BasePart]: boolean } = {}
+	for _, first in ipairs(open) do
+		done[first] = true
+	end
+	while #open > 0 do
+		local part = table.remove(open) :: BasePart
+		for _, j in ipairs(joints[part] or {}) do
+			if not done[j.part] then
+				done[j.part] = true
+				j.part.CFrame = part.CFrame * j.rel
+				table.insert(open, j.part)
+			end
+		end
+	end
+end
+
 local function rigFrom(desc: HumanoidDescription): (boolean, any)
 	local ok, rig = pcall(function()
 		return Players:CreateHumanoidModelFromDescriptionAsync(desc, Enum.HumanoidRigType.R15)
@@ -222,12 +260,97 @@ local function rigFrom(desc: HumanoidDescription): (boolean, any)
 			return Players:CreateHumanoidModelFromDescription(desc, Enum.HumanoidRigType.R15)
 		end)
 	end
+	if ok and rig then
+		assemble(rig)
+	end
 	return ok and rig ~= nil, rig
 end
 
+-- A long skirt hangs on a Weld the client may turn (Locomotion.skirt), and its wearer takes shorter steps.
+local function loosenSkirt(rig: Model, model: Model, part: BasePart)
+	model.Name = "NpcSkirt"
+	for _, mesh in ipairs(model:GetChildren()) do
+		if mesh:IsA("BasePart") then
+			local rest = part.CFrame:ToObjectSpace(mesh.CFrame)
+			for _, fixed in ipairs(mesh:GetChildren()) do
+				if fixed:IsA("JointInstance") or fixed:IsA("WeldConstraint") then
+					fixed:Destroy()
+				end
+			end
+			local weld = Instance.new("Weld")
+			weld.Name, weld.Part0, weld.Part1, weld.C0 = "SkirtWeld", part, mesh, rest
+			weld:SetAttribute("Rest", rest)
+			weld.Parent = mesh
+		end
+	end
+	rig:SetAttribute("LongSkirt", true)
+end
+
+-- Hangs a named person's own pieces (NpcOutfits.gear) on their body, over what they wear.
+local function hangGear(rig: Model, id: string)
+	for _, piece in ipairs(reg.gear[id] or {}) do
+		local part = rig:FindFirstChild(piece.part)
+		local ok, model = pcall(function()
+			return part and ItemModels.available(piece.model) and ItemModels.wear(piece.model, part) or nil
+		end)
+		if ok and model then
+			model.Name = "NpcGear"
+			if piece.part == "Head" then -- a hat's shadow would paint the face and the hands two skins
+				for _, d in ipairs(model:GetDescendants()) do
+					if d:IsA("BasePart") then d.CastShadow = false end
+				end
+			end
+			model.Parent = rig
+			if piece.skirt then
+				loosenSkirt(rig, model, part)
+			elseif piece.apron then
+				rig:SetAttribute("LongSkirt", true)
+			end
+		elseif not ok then
+			warn("NpcService: gear " .. piece.model .. " failed on " .. id .. ": " .. tostring(model))
+		end
+	end
+end
+
+-- A named person's look: what NpcOutfits.people fixes wins over the spawn's own look.
+local function personLook(id: string, worldLook: any): (any, any)
+	local person = reg.people[id] or {}
+	local look = table.clone(worldLook or {})
+	for key, value in pairs(person) do
+		look[key] = value
+	end
+	return person, look
+end
+
+-- Paints a skin tone no people has over a body.
+local function paintSkin(rig: Model, tone: Color3?)
+	local colors = tone and rig:FindFirstChildOfClass("BodyColors")
+	if tone and colors then
+		for _, part in ipairs({ "Head", "Torso", "LeftArm", "RightArm", "LeftLeg", "RightLeg" }) do
+			(colors :: any)[part .. "Color3"] = tone
+		end
+	end
+	for _, part in ipairs(tone and rig:GetChildren() or {}) do
+		if tone and part:IsA("BasePart") then
+			part.Color = tone
+		end
+	end
+end
+
+-- Pushes the forge goggles up onto the brow: they turn about the middle of the head.
+local function liftGoggles(rig: Model, degrees: number?)
+	for _, weld in ipairs(degrees and rig:GetDescendants() or {}) do
+		if degrees and weld:IsA("Weld") and weld.Name == "FaceItemWeld" and weld.Part1
+			and string.match(weld.Part1.Name, "^Wear_ForgeGoggles") then
+			weld.C0 = CFrame.Angles(math.rad(degrees), 0, 0) * weld.C0
+		end
+	end
+end
+
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
-local function buildRig(id: string, race: string, look: any, outfitId: string): Model?
-	local clean = RaceBodies.cleanLook(race, look or {}, true)
+local function buildRig(id: string, race: string, worldLook: any, outfitId: string): Model?
+	local person, look = personLook(id, worldLook)
+	local clean = RaceBodies.cleanLook(race, look, true)
 	if not (look and look.face) then
 		clean.face = RaceBodies.rollFace(Random.new(hashOf(id)))
 	end
@@ -262,10 +385,17 @@ local function buildRig(id: string, race: string, look: any, outfitId: string): 
 		quiet(hum)
 	end
 	RaceBodies.decorate(rig, race, clean)
+	paintSkin(rig, person.tone)
 	local okDress, err = pcall(ArmorVisuals.apply, rig, equipmentFor(outfitId), clean)
 	if not okDress then
 		warn("NpcService: dressing " .. id .. " failed: " .. tostring(err))
 	end
+	liftGoggles(rig, person.goggles)
+	local shirt = rig:FindFirstChildOfClass("Shirt")
+	if shirt and person.shirt then
+		shirt.Color3 = person.shirt
+	end
+	hangGear(rig, id)
 	rig.ModelStreamingMode = Enum.ModelStreamingMode.Atomic
 	return rig
 end
@@ -505,9 +635,12 @@ local function spawnGroup(id: string, at: Vector3, eligible: { [Player]: boolean
 		end)
 		if ok and model then
 			local m = model :: Model
-			local look = RaceBodies.cleanLook(def.race or "Human", def.look or {}, true)
+			local person, own = personLook(id, def.look)
+			local look = RaceBodies.cleanLook(def.race or "Human", own, true)
 			pcall(RaceBodies.decorate, m, def.race or "Human", look)
+			paintSkin(m, person.tone)
 			pcall(ArmorVisuals.apply, m, equipmentFor(def.outfit), look)
+			hangGear(m, id)
 			m.Name = def.name
 			m:SetAttribute("FoeId", id)
 			CollectionService:AddTag(m, "LoreFoe")

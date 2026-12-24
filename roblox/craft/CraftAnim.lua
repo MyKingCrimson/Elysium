@@ -65,15 +65,15 @@ A.Swings = {
 			contact = { RS = { 72, 0, -26 }, RE = { 6, 0, 0 }, RW = { -40, 0, 0 }, LS = { 68, 0, -40 }, LE = { 12, 0, 0 }, W = { -14, 30, 0 }, RK = { -36, 0, 0 }, LK = { -32, 0, 0 }, RH = { 26, 0, 0 }, LH = { 18, 0, 0 } },
 			recover = { RS = { 65, 0, -4 }, RE = { 30, 0, 0 }, RW = { -30, 0, 0 }, LS = { 60, 0, -20 }, LE = { 35, 0, 0 }, W = { -8, 12, 0 }, RK = { -20, 0, 0 }, LK = { -18, 0, 0 } } },
 	},
-	Hammer = {
+	Hammer = { -- shoulder + elbow + wrist + lean end near 0 at contact, so the face lands flat on the work
 		{ wind = { RS = { 150, 0, 25 }, RE = { 50, 0, 0 }, RW = { 10, 0, 0 }, W = { 6, 4, 0 } },
-			contact = { RS = { 55, 0, 4 }, RE = { 18, 0, 0 }, RW = { -30, 0, 0 }, W = { -16, 8, 0 } },
+			contact = { RS = { 55, 0, 4 }, RE = { 18, 0, 0 }, RW = { -55, 0, 0 }, W = { -16, 8, 0 } },
 			recover = { RS = { 75, 0, 10 }, RE = { 45, 0, 0 }, RW = { -15, 0, 0 }, W = { -12, 6, 0 } } },
 		{ wind = { RS = { 135, 0, 40 }, RE = { 60, 0, 0 }, RW = { 15, 0, 0 }, W = { 4, -6, 0 } },
-			contact = { RS = { 50, 0, 10 }, RE = { 22, 0, 0 }, RW = { -35, 0, 0 }, W = { -18, 10, 0 } },
+			contact = { RS = { 50, 0, 10 }, RE = { 22, 0, 0 }, RW = { -52, 0, 0 }, W = { -18, 10, 0 } },
 			recover = { RS = { 70, 0, 18 }, RE = { 50, 0, 0 }, RW = { -10, 0, 0 }, W = { -12, 6, 0 } } },
 		{ wind = { RS = { 160, 0, 12 }, RE = { 40, 0, 0 }, RW = { 5, 0, 0 }, W = { 10, 2, 0 } },
-			contact = { RS = { 60, 0, 0 }, RE = { 15, 0, 0 }, RW = { -28, 0, 0 }, W = { -20, 6, 0 } },
+			contact = { RS = { 60, 0, 0 }, RE = { 15, 0, 0 }, RW = { -53, 0, 0 }, W = { -20, 6, 0 } },
 			recover = { RS = { 80, 0, 6 }, RE = { 40, 0, 0 }, RW = { -18, 0, 0 }, W = { -14, 5, 0 } } },
 	},
 	Smelt = {
@@ -110,17 +110,37 @@ local function tp(model, size, cf, color, mat, name)
 	return p
 end
 
+local STATION_METAL = Color3.fromHex("#8d8a86")
+local TOOL_SCALE = 1.15 -- hammers and hatchets, against the size they have in a pack or on the ground
+
+local function weldTool(m, grip)
+	for _, p in ipairs(m:GetChildren()) do
+		if p ~= grip then
+			local w = Instance.new("WeldConstraint")
+			w.Part0 = grip
+			w.Part1 = p
+			w.Parent = p
+		end
+	end
+	m.PrimaryPart = grip
+	return m
+end
+
 -- tool built in grip space: grip at the origin, handle along -Z, head "up" (+Y)
 function A.buildTool(toolId)
 	local def = D.get(toolId)
 	if def and D.pickaxeOf(def) then return PICKS.build(toolId) end -- one model per tier
-	local metal = def and def.iconColor or Color3.fromHex("#8d8a86")
+	local metal = def and def.iconColor or STATION_METAL
 	local wood = Color3.fromHex("#6b4a2e")
 	local m = Instance.new("Model")
 	m.Name = "CraftTool"
 	local grip = tp(m, Vector3.new(0.3, 0.3, 0.3), CFrame.new(), wood, Enum.Material.Wood, "Grip")
 	grip.Transparency = 1
 	local kind = (toolId == "Hammer" and "hammer") or (toolId == "Tongs" and "tongs") or "pick"
+	-- the forge's own hammer has no item behind it; forged hammers and hatchets do
+	if kind ~= "tongs" and PICKS.sculpted(def or { craft = { type = toolId }, iconColor = STATION_METAL }, m, TOOL_SCALE) then
+		return weldTool(m, grip)
+	end
 	if kind == "pick" then
 		tp(m, Vector3.new(0.28, 0.28, 3.4), CFrame.new(0, 0, -1.2), wood, Enum.Material.Wood, "Handle")
 		local head = CFrame.new(0, 0, -2.85)
@@ -140,26 +160,39 @@ function A.buildTool(toolId)
 		l.Range = 6
 		l.Parent = hot
 	end
-	for _, p in ipairs(m:GetChildren()) do
-		if p ~= grip then
-			local w = Instance.new("WeldConstraint")
-			w.Part0 = grip
-			w.Part1 = p
-			w.Parent = p
-		end
-	end
-	m.PrimaryPart = grip
-	return m
+	return weldTool(m, grip)
 end
 
-local WEAPON_NAMES = { Dagger = true, Sword = true, Spear = true, Greataxe = true, Fists = true }
+-- What CombatServer puts in the hands; a sheath stays at the hip.
+local HELD = { "EquippedWeapon", "OffHandWeapon" }
 
-local function hideWeapon(char, hide)
-	for _, d in ipairs(char:GetDescendants()) do
-		if d:IsA("BasePart") and d.Name ~= "Grip" then
-			local m = d:FindFirstAncestorOfClass("Model")
-			if m and m ~= char and WEAPON_NAMES[m.Name] then d.LocalTransparencyModifier = hide and 1 or 0 end
+local function heldParts(char)
+	local parts = {}
+	for _, name in ipairs(HELD) do
+		local held = char:FindFirstChild(name)
+		if held and held:GetAttribute("OffHand") ~= "sheath" then
+			for _, d in ipairs(held:GetDescendants()) do
+				if d:IsA("BasePart") then table.insert(parts, d) end
+			end
 		end
+	end
+	return parts
+end
+
+local function hideWeapon(st)
+	st.hidden = heldParts(st.char)
+end
+
+local function showWeapon(st)
+	for _, p in ipairs(st.hidden or {}) do p.LocalTransparencyModifier = 0 end
+	st.hidden = nil
+end
+
+-- Roblox's camera shows every part of a character again when something new (the tool) joins it, so the hidden weapon is
+-- kept hidden on each frame.
+local function keepHidden(st)
+	for _, p in ipairs(st.hidden or {}) do
+		if p.LocalTransparencyModifier < 1 then p.LocalTransparencyModifier = 1 end
 	end
 end
 
@@ -263,11 +296,18 @@ end
 A.onContact = nil -- function(char, action, aim) set by CraftClient for sparks/chips
 
 local function attachTool(st, toolId)
-	if st.toolId == toolId then return end
+	local held = st.char:FindFirstChild(HELD[1])
+	if st.toolId == toolId then
+		if toolId and held ~= st.held then hideWeapon(st) end -- another weapon was drawn meanwhile
+		st.held = held
+		keepHidden(st)
+		return
+	end
+	st.held = held
 	if st.tool then st.tool:Destroy() st.tool = nil end
 	st.toolId = toolId
 	if not toolId then
-		hideWeapon(st.char, false)
+		showWeapon(st)
 		return
 	end
 	local hand = st.char:FindFirstChild("RightHand") or st.char:FindFirstChild("Right Arm")
@@ -281,7 +321,8 @@ local function attachTool(st, toolId)
 	weld.Parent = tool.PrimaryPart
 	tool.Parent = st.char
 	st.tool = tool
-	hideWeapon(st.char, true)
+	hideWeapon(st)
+	keepHidden(st)
 end
 
 local function stateOf(char)

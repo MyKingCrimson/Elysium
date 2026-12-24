@@ -686,6 +686,7 @@ RunService.PreSimulation:Connect(function(dt)
 			end
 			joint.Transform = LAYERS.apply(char, key, joint, move * combat) -- [ElysiumFight]
 		end
+		if LOCO.skirt then LOCO.skirt(char, r.joints, dt) end -- a long gown shortens the steps
 
 		-- two-handed weapons: the left hand finds the shaft --------------------------
 		local p = r.play

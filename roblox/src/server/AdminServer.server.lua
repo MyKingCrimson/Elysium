@@ -104,6 +104,11 @@ end
 
 -- Forged items are never listed in ItemData (the combinations resolve on
 -- demand), so the menu builds their ids from the smithing tables.
+local function metalsOf(typeId, T) -- also the metals a type has no recipe for
+	local ok, metals = pcall(function() return require(ReplicatedStorage.Craft.CraftData).metalsOf(typeId) end)
+	return ok and metals or T.metals
+end
+
 local function forgeCatalog()
 	local C = craftConfig()
 	if not (C and C.Smithing and C.Smithing.Types and C.Materials) then return nil end
@@ -112,7 +117,7 @@ local function forgeCatalog()
 	for id, T in pairs(C.Smithing.Types) do
 		if not T.cut and T.metals then
 			table.insert(types, { id = id, name = T.name or id })
-			for _, m in ipairs(T.metals) do
+			for _, m in ipairs(metalsOf(id, T)) do
 				if not seen[m] and C.Materials[m] then
 					seen[m] = true
 					table.insert(metals, { id = m, name = C.Materials[m].name or m, lvl = C.Materials[m].smith or 0 })
@@ -141,7 +146,7 @@ local function craftCatalog()
 		for typeId, T in pairs(C.Smithing.Types) do
 			if not T.cut and T.metals then
 				local group = { id = typeId, name = T.name or typeId, kind = T.kind or "material", gems = T.gems and true or false, rows = {} }
-				for _, m in ipairs(T.metals) do
+				for _, m in ipairs(metalsOf(typeId, T)) do
 					local base = typeId .. "_" .. m
 					local def = ItemData.Items[base .. "@Common"]
 					if def then
@@ -219,6 +224,21 @@ local function loreEntities()
 end
 -- [ElysiumLore] end
 
+-- [ElysiumCreatures] every creature that is worn by a host is listed here by itself; those that walk alone are listed by the creature service
+local CREATURE_STATES = { "still", "speaking", "fighting", "letting_go" }
+local CREATURE_LEAVES = 10 -- seconds it takes to let its host go
+
+local function creatureList()
+	local list = {}
+	local folder = ReplicatedStorage:FindFirstChild("Creatures")
+	for _, body in ipairs(folder and folder:GetChildren() or {}) do
+		if body:GetAttribute("BodyTag") ~= "CreatureBody" then table.insert(list, { id = body.Name, name = body:GetAttribute("DisplayName") or body.Name }) end
+	end
+	table.sort(list, function(a, b) return a.name < b.name end)
+	return list
+end
+-- [ElysiumCreatures] end
+
 local function currencyList()
 	local list = {}
 	if craftService() then table.insert(list, { id = "Gold", name = "Gold", attr = "Gold", desc = "Market and smithing money." }) end
@@ -283,6 +303,7 @@ local function catalog()
 		rarities = { "common", "uncommon", "rare", "legendary" },
 		entities = loreEntities(), -- [ElysiumLore]
 		lore = loreCatalog(),
+		creatures = creatureList(), -- [ElysiumCreatures]
 		weapons = weapons,
 		hooks = {
 			give = ServerStorage:FindFirstChild("GiveItem") ~= nil,
@@ -529,6 +550,65 @@ handlers.SpawnEntity = function(player, opts)
 	if made == 0 then return { ok = false, msg = "Nothing spawned (see the output)." } end
 	return { ok = true, msg = ("Spawned %d %s."):format(made, made == 1 and "NPC" or "NPCs") }
 end
+
+-- [ElysiumCreatures] a creature on a sleeping host (passive) or a fighting one; and the mood of those you spawned
+handlers.SpawnCreature = function(player, id, fights)
+	local listed = nil
+	for _, c in ipairs(creatureList()) do if c.id == id then listed = c end end
+	local module = ReplicatedStorage:FindFirstChild("CreatureVisuals")
+	local hook = ServerStorage:FindFirstChild("SpawnDummy")
+	if not (listed and module) then return { ok = false, msg = "This creature is not installed." } end
+	if not hook then return { ok = false, msg = "Combat (CombatServer) has no SpawnDummy hook." } end
+	local body = ReplicatedStorage.Creatures[id]
+	local pos, look = spotFor(player, 1, 1, 12)
+	if not pos then return { ok = false, msg = "You have no character." } end
+	local weapon = body:GetAttribute("Weapon")
+	local armed = weapon ~= nil and WEAPONS[weapon] ~= nil
+	local ok, model = pcall(function()
+		return hook:Invoke(pos + Vector3.new(0, 3, 0), { mode = fights and "bandit" or "passive", weapon = armed and weapon or nil, respawn = false,
+			knockdown = false, yields = true, hit = body:GetAttribute("HitRadius") and { radius = body:GetAttribute("HitRadius"), below = body:GetAttribute("HitBelow"),
+				above = body:GetAttribute("HitAbove"), back = body:GetAttribute("HitBack") } or nil })
+	end)
+	if not (ok and model) then return { ok = false, msg = "Nothing spawned: " .. tostring(model) } end
+	mark(model, player)
+	model:PivotTo(CFrame.lookAt(model:GetPivot().Position, model:GetPivot().Position - look)) -- it faces you
+	model:SetAttribute("KeeperState", fights and "fighting" or "still")
+	local worn, err = pcall(function() require(module).attach(model, id) end)
+	if not worn then
+		model:Destroy()
+		return { ok = false, msg = "It could not be put together: " .. tostring(err) }
+	end
+	local hum = model:FindFirstChildOfClass("Humanoid")
+	if hum then hum.DisplayName = listed.name end -- SpawnDummy names it after its weapon
+	if not armed then -- SpawnDummy hands out a random weapon; a host's hands are empty
+		for _, n in ipairs({ "EquippedWeapon", "OffHandWeapon" }) do
+			local held = model:FindFirstChild(n)
+			if held then held:Destroy() end
+		end
+	end
+	model:GetAttributeChangedSignal("KeeperState"):Connect(function()
+		if model:GetAttribute("KeeperState") ~= "letting_go" then return end
+		task.wait(CREATURE_LEAVES)
+		if model:GetAttribute("KeeperState") == "letting_go" then model:Destroy() end
+	end)
+	model:GetAttributeChangedSignal("Yielded"):Connect(function() -- beaten: CombatServer leaves it at 1 health
+		if model:GetAttribute("Yielded") then model:SetAttribute("KeeperState", "letting_go") end
+	end)
+	return { ok = true, msg = listed.name .. (fights and " spawned: it will attack." or " spawned.") }
+end
+
+handlers.CreatureMood = function(player, state)
+	if not table.find(CREATURE_STATES, state) then return { ok = false, msg = "Unknown mood." } end
+	local n = 0
+	for _, m in ipairs(CollectionService:GetTagged(TAG)) do
+		if m.Parent and m:GetAttribute("SpawnedBy") == player.UserId and m:GetAttribute("KeeperState") then
+			m:SetAttribute("KeeperState", state)
+			n += 1
+		end
+	end
+	return { ok = n > 0, msg = n > 0 and ("Changed %d."):format(n) or "Spawn a creature first." }
+end
+-- [ElysiumCreatures] end
 
 -- [ElysiumLore] quest stages, standing, oaths and quest fights for testing (Lore tab)
 handlers.Lore = function(player, op, args)

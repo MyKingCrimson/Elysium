@@ -27,6 +27,7 @@ TINTED = {"Metal", "Gem"}  # pale neutral families: their faces become a separat
 EDGE_LIGHTEN = {"metal": 0.45, "other": 0.12, "glassy": 0.0}
 CREASE_DARKEN = 0.6  # ambient occlusion painted in creases only (no cast light)
 GRIME = 0.28  # broad soot and handling dirt, heavier low on the piece, to sit with the worn drawn clothing
+RELIEF = 1.0  # strength of the swatches' own height in the normal map
 BEVEL_RADIUS = 0.03  # studs: the rounded edge baked into the normal map
 EDGE_WEAR_RADIUS = 0.05  # studs: how far wear reaches in from an edge
 MAP_SIZE = 512  # small props: 256 or 512
@@ -157,6 +158,19 @@ def _image(path: Path, data: bool) -> bpy.types.Image:
     return img
 
 
+def _options(text: str) -> tuple[bool, float, float, float, float, float]:
+    """Shader options after "~" in a family: g = grain along +Z, r0.5 = roughness
+    times 0.5, s2 = swatch twice as fine, w0.5 = half the edge wear,
+    h0.2 = a fifth of the swatch's own relief, a0.5 = half the crease dirt."""
+    grain, values = False, {"r": 1.0, "s": 1.0, "w": 1.0, "h": 1.0, "a": 1.0}
+    for option in filter(None, text.split("~")):
+        if option == "g":
+            grain = True
+        else:
+            values[option[0]] = float(option[1:])
+    return grain, values["r"], values["s"], values["w"], values["h"], values["a"]
+
+
 def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     """Painted family, box-projected in object space, with edge wear and crease
     dirt. `seam` adds veins of a second family through the first (ore)."""
@@ -164,6 +178,8 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     if key in bpy.data.materials:
         return bpy.data.materials[key]
     family = family.partition("@")[0]  # "@Visor" only names the mesh the faces end up in
+    family, _, options = family.partition("~")  # "Timber#8A6A4A~g~r0.8": shader options, see _options()
+    grain, polish, tile, wear, relief, crease = _options(options)
     family, _, dye = family.partition("#")  # "Cloth#8A3A3A": a pale family dyed with a plant or mineral colour
     mat = bpy.data.materials.new(key)
     mat.use_nodes = True
@@ -173,8 +189,18 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
 
     coord = new("ShaderNodeTexCoord")
     mapping = new("ShaderNodeMapping")
-    mapping.inputs["Scale"].default_value = (1 / SWATCH_TILE,) * 3
-    link(coord.outputs["Object"], mapping.inputs["Vector"])
+    mapping.inputs["Scale"].default_value = (tile / SWATCH_TILE,) * 3
+    if grain:  # the swatch's grain runs across the image: turn it to run up +Z on every side of a shaft
+        split, turned, across = new("ShaderNodeSeparateXYZ"), new("ShaderNodeCombineXYZ"), new("ShaderNodeMath")
+        link(coord.outputs["Object"], split.inputs[0])
+        link(split.outputs["X"], across.inputs[0])
+        link(split.outputs["Y"], across.inputs[1])
+        link(split.outputs["Z"], turned.inputs["X"])
+        link(split.outputs["Z"], turned.inputs["Y"])
+        link(across.outputs[0], turned.inputs["Z"])
+        link(turned.outputs[0], mapping.inputs["Vector"])
+    else:
+        link(coord.outputs["Object"], mapping.inputs["Vector"])
 
     def swatch(name: str, kind: str):
         node = new("ShaderNodeTexImage")
@@ -212,6 +238,8 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
 
     color, rough, height = swatch(family, "Color"), swatch(family, "Roughness"), swatch(family, "Height")
     metal: object = 1.0 if family in METALS else 0.0
+    if polish != 1:
+        rough = math_node("MULTIPLY", rough, polish)
     if dye:
         rgb = [(int(dye[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)]
         color = mix(color, (*rgb, 1), 1.0, "MULTIPLY")
@@ -243,7 +271,7 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     breakup.inputs["Scale"].default_value = 9
     link(coord.outputs["Object"], breakup.inputs["Vector"])
     edge = math_node("MULTIPLY", edge, math_node("ADD", breakup.outputs["Fac"], 0.25))
-    lighten = EDGE_LIGHTEN["metal" if family in METALS else "glassy" if family in GLASSY else "other"]
+    lighten = EDGE_LIGHTEN["metal" if family in METALS else "glassy" if family in GLASSY else "other"] * wear
     color = mix(color, (0.82, 0.78, 0.72, 1), math_node("MULTIPLY", edge, lighten))
     if family in METALS:
         rough = mix(rough, (0.15, 0.15, 0.15, 1), math_node("MULTIPLY", edge, 0.6))
@@ -252,7 +280,7 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     ao = new("ShaderNodeAmbientOcclusion")
     ao.samples = 8
     ao.inputs["Distance"].default_value = 0.25
-    shade = math_node("ADD", math_node("MULTIPLY", ao.outputs["AO"], CREASE_DARKEN), 1 - CREASE_DARKEN)
+    shade = math_node("ADD", math_node("MULTIPLY", ao.outputs["AO"], CREASE_DARKEN * crease), 1 - CREASE_DARKEN * crease)
     color = mix((0.06, 0.05, 0.045, 1), color, shade)
 
     # grime: large soft blotches, stronger toward the bottom of the piece
@@ -272,7 +300,7 @@ def family_material(family: str, seam: str | None = None) -> bpy.types.Material:
     small_bevel.samples = 8
     small_bevel.inputs["Radius"].default_value = BEVEL_RADIUS
     bump = new("ShaderNodeBump")
-    bump.inputs["Strength"].default_value = 0.35
+    bump.inputs["Strength"].default_value = 0.35 * relief * RELIEF
     bump.inputs["Distance"].default_value = 0.02
     link(height, bump.inputs["Height"])
     link(small_bevel.outputs["Normal"], bump.inputs["Normal"])
@@ -369,7 +397,7 @@ def split_meshes(item: bpy.types.Object) -> list[bpy.types.Object]:
     def suffix(material_name: str) -> str:
         family = material_name.split("+")[0]
         piece = family.partition("@")[2]
-        tinted = family.partition("@")[0].partition("#")[0] in TINTED
+        tinted = family.partition("@")[0].partition("~")[0].partition("#")[0] in TINTED
         return ("_" + piece if piece else "") + ("_Tint" if tinted else "")
 
     suffixes = [suffix(slot.material.name) for slot in item.material_slots]

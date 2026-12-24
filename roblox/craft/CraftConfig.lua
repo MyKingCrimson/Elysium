@@ -302,6 +302,12 @@ C.Smithing = {
 	BarValueMarkup = 1.15, -- bar guide value = inputs value x this (proposed)
 	ProductValueMarkup = 1.25,
 
+	-- Weapons and tools exist in every one of these metals. Where a type's own `metals` leaves one out there is no
+	-- recipe for it: it can be given (F2 menu, gifts, loot) but not smithed.
+	EveryMetal = {
+		Metals = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Gold", "Obsidian", "CrimsonSteel", "Platinum", "Mithral", "Adamantine" },
+		Types = { Pickaxe = true, Hammer = true, Hatchet = true, Dagger = true, Sword = true, Mace = true, Spear = true, Battleaxe = true },
+	},
 	-- Item types forged at the anvil or the jeweller's bench.
 	--   bars, comps: inputs; out: how many made; hits: hammer beats (complexity)
 	--   lvl: added to the material's smithing level; xpPerBar: smithing xp per bar used
@@ -318,8 +324,7 @@ C.Smithing = {
 		Sword = { name = "Sword", station = "Anvil", bars = 2, comps = { WoodenHandle = 1, LeatherStrap = 1 }, lvl = 4, hits = 7, kind = "weapon", weapon = "Sword",
 			metals = { "Copper", "Iron", "Silver", "Steel", "ColdIron", "Obsidian", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 14, Weight = 5 } },
 		Mace = { name = "Mace", station = "Anvil", bars = 2, comps = { WoodenHandle = 1 }, lvl = 3, hits = 6, kind = "weapon",
-			metals = { "Copper", "Lead", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 13, Weight = 6 },
-			note = "No mace fighting style yet: carried, not wielded" },
+			metals = { "Copper", "Lead", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 13, Weight = 6 }, weapon = "Mace" },
 		Spear = { name = "Spear", station = "Anvil", bars = 1, comps = { WoodenShaft = 1 }, lvl = 2, hits = 5, kind = "weapon", weapon = "Spear",
 			metals = { "Copper", "Iron", "Steel", "ColdIron", "Obsidian", "CrimsonSteel", "Mithral", "Adamantine" }, base = { Damage = 12, Weight = 7 } },
 		Battleaxe = { name = "Battleaxe", station = "Anvil", bars = 3, comps = { WoodenShaft = 1 }, lvl = 6, hits = 8, kind = "weapon", weapon = "Greataxe",
