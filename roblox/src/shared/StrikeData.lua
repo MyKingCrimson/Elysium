@@ -79,12 +79,16 @@ local StrikeData = {
 	-- Which part of the blade's way is the cut (StrikeFX.cutOf); measured on the real moves of 22 weapons (tools: strikeschools/test/moves).
 	Cut = {
 		Speed = 30, -- studs per second the tip must reach (the slowest real thrust peaks at 49, a heavy at 540)
+		Main = 0.6, More = 0.3, -- and this share of the move's fastest frame, where the animation is known: the first cut, and a further round. Smaller swings before and after it are not its cut
 		Slow = 0.25, -- share of its fastest speed under which the cut is over
 		Turn = -0.2, -- it is also over once the tip travels this much against its fastest moment (cosine: -0.2 = 102 degrees)
-		Whirl = 0.8, Round = 150, -- except in a whirl, where the blade keeps circling level (cosine of its turning axis to straight up): so many degrees to each side of that moment
-		Again = 0.5, -- a whirl that goes on at this share of its fastest speed draws its next round as a cut of its own
+		Short = 2.5, -- studs; of a shorter one (a jab) all that is fast is drawn, whichever way it wavers
+		Whirl = 0.9, Round = 150, -- except in a whirl, where the blade keeps circling level (cosine of its turning axis to straight up): so many degrees to each side of that moment
+		Again = 0.3, -- a whirl that goes on at this share of its fastest speed draws its next round as a cut of its own
 		Still = 0.02, Wait = 0.1, -- less than so many studs is a frame without movement, which counts as a stop only after so many seconds
-		Step = 25, Way = 2.5, Pivot = 0.9, Most = 120, -- a fast blade jumps 90 degrees and more in one frame: its way is filled in round the shoulder (so far over the root) in steps of at most so many degrees and studs; points kept
+		Fine = 6, FineMost = 12, -- a fast blade jumps 90 degrees and more in one frame: its way in between is read from the animation (SwingWay) in so many steps per animation frame, at most so many per frame on screen
+		Step = 25, Way = 2.5, Pivot = 0.9, -- where the animation is not known: an arc round the shoulder (so far over the root) in steps of at most so many degrees and studs
+		Most = 240, -- points kept of one swing
 	},
 
 	Ribbon = {
@@ -92,7 +96,7 @@ local StrikeData = {
 		Keys = 8, -- points along the swept path (Keys - 1 beams per layer)
 		Segments = 6, -- Beam.Segments per beam (curve smoothness)
 		Inner = 0, -- where the band starts along the blade (0 = trail base, 1 = tip): the whole blade cuts (critic Dec 17)
-		Outer = 1.12, -- where it ends: just past the tip (the air pushed)
+		Outer = 1.04, -- where it ends: just past the tip, under half a stud (critic Dec 24)
 		Taper = { 0.02, 0.75 }, -- band width share at the tail and at the head (the head is where the blade is); 0.75 keeps the opponent readable through a heavy (critic)
 		TaperCurve = 0.7,
 		Rim = 0.16, -- share of the band drawn as the rim along its outer edge
@@ -101,8 +105,8 @@ local StrikeData = {
 		FlatAlpha = 0.6, -- the same for the body while its texture (StrikeCut) is missing: a flat band must stay thin
 		LightEmission = 0.6, -- 1 = pure light (lost on bright ground), 0 = paint
 		Linger = { 0.15, 0.2 }, Close = 0.25, -- Close = share of it in which the head closes to a point; seconds it stays after the blade stops, light to heavy
-		Grow = { 1.04, 1.12 }, -- outward spread from the blade's turning point while it dissolves
-		Drift = { 0.3, 1.2 }, -- studs it drifts along the swing's facing while it dissolves
+		Grow = { 1, 1.03 }, -- outward spread from the blade's turning point while it dissolves
+		Drift = { 0, 0.2 }, -- studs it drifts along the swing's facing while it dissolves
 		WidthAxis = "Y", -- the attachment axis a Beam's width runs along (FaceCamera off): Y, seen in Studio Dec 17 (Z left the rim floating beside the band)
 		Textures = { Body = "StrikeCut" }, -- Assets key; the image fades from the edge to the root across the band
 		Mirror = true, -- the engine lays the right side of a beam's image toward the attachment's -Y: turned, or the band is bright at its root and empty at its edge (seen in Studio Dec 22)

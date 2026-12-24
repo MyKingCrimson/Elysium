@@ -60,6 +60,7 @@ for f, p in OPT.path do
 	local t = (f - 1) / FPS
 	now += 1 / FPS
 	M.set(now)
+	ws:SetAttribute("ViewTime", t)
 	rec.clear()
 	at.TrailBase, at.TrailTip = vec(p[1], p[2], p[3]), vec(p[4], p[5], p[6])
 	for _, s in OPT.swings do

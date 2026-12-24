@@ -1,5 +1,5 @@
 """Writes moves.json: the way every weapon's blade (or fist, foot, butt) really goes while its trail is on, in the attacker's own space
-(x right, y up from the ground, z backwards), 120 samples a second. Baked by the combat code itself, outside Studio.
+(x right, y up from the ground, z backwards), 360 samples a second. Baked by the combat code itself (SwingWay), outside Studio.
 Usage: python3 dump.py <luau> <roblox folder of the branch with the newest combat/ and WeaponData> [weapon ...]"""
 import glob,json,os,re,subprocess,sys,tempfile
 R=os.path.join(os.path.dirname(os.path.abspath(__file__)),'..','..','..'); LUAU,SRC=sys.argv[1:3]; C=os.path.join(SRC,'combat'); D=tempfile.mkdtemp()
@@ -17,22 +17,21 @@ o=['local M=(function()\n'+mock+'\nend)()','local env=setmetatable(M.env,{__inde
 def mod(n,p,par='storage'): o.append('do local m=M.new("ModuleScript") m.Name=%r m.Parent=%s src[%r]=%s end'%(n,par,n,q(read(p))))
 mod('WeaponAnims',SRC+'/src/shared/WeaponAnims.lua'); mod('Tech',C+'/Tech.lua')
 for n in ('AnimConfig','Kinematics','Clips','Movesets'): mod(n,C+'/%s.lua'%n)
+mod('SwingWay',R+'/combat/SwingWay.lua')
 for f in sorted(os.listdir(C+'/movesets')): mod(f[:-4],C+'/movesets/'+f,'storage:FindFirstChild("Movesets")')
 mod('WeaponData',SRC+'/src/shared/WeaponData.lua')
 o.append('''
 local g=function(n) return env.require(storage:FindFirstChild(n)) end
-local W,Mv,Cl,K,CFG=g"WeaponData",g"Movesets",g"Clips",g"Kinematics",g"AnimConfig"
+local W,Mv,Way,CFG=g"WeaponData",g"Movesets",g"SwingWay",g"AnimConfig"
 local names={} for n,d in W do if type(d)=="table" and d.Moveset then table.insert(names,n) end end table.sort(names)
-for _,n in names do if n~=ONLY then continue end local def=W[n] local set=Mv.forWeapon(def) local rig=K.stockRig(1)
+for _,n in names do if n~=ONLY then continue end local def=W[n] local set=Mv.forWeapon(def) local me={GetScale=function() return 1 end}
  for _,mv in Mv.moves(set) do local ok,e=pcall(function()
   local clip=Mv.clip(n,def,set,mv) local a,b=clip.marks.HitStart-2,clip.marks.HitEnd+CFG.Keying.FollowFrames
   local T=CFG.Trail[mv.kind] or CFG.Trail.light
   local out={}
-  local f=a while f<=b do
-   local pose,roll,yaw,lunge=Cl.sample(clip,f,{}) pose.yaw=yaw
-   local base,tip=K.striker(rig,pose,def,mv.src,roll)
-   local l=M.vec(0,3,-(lunge or 0)) local b2=tip+(base-tip)*T.width+l tip=tip+l
-   table.insert(out,string.format("[%.2f,%.2f,%.2f,%.2f,%.2f,%.2f]",b2.X,b2.Y,b2.Z,tip.X,tip.Y,tip.Z)) f+=0.5 end
+  Way.note(me,clip,mv,def,a)
+  for i=0,(b-a)*6 do local base,tip=Way.at(me,a+i/6)
+   table.insert(out,string.format("[%.2f,%.2f,%.2f,%.2f,%.2f,%.2f]",base.X,base.Y+3,base.Z,tip.X,tip.Y+3,tip.Z)) end
   print(string.format('P{"w":"%s","id":"%s","kind":"%s","motion":"%s","src":"%s","hs":%g,"he":%g,"life":%g,"p":[%s]}',n,tostring(mv.id),tostring(mv.kind),tostring(mv.motion or mv.path or ""),tostring(mv.src),clip.marks.HitStart,clip.marks.HitEnd,T.life,table.concat(out,",")))
  end) if not ok then print("ERR",n,mv.id,e) end end end''')
 open('/tmp/cb/d.luau','w').write('\n'.join(o))

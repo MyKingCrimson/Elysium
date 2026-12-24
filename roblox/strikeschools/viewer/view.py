@@ -7,6 +7,7 @@ a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); 
 a.add_argument('--view', default=''); a.add_argument('--t', default='0,0.05,0.1,0.18,0.25,0.35,0.45,0.6'); a.add_argument('--fps', type=int, default=60); a.add_argument('--movie', action='store_true')
 a.add_argument('--stab', action='store_true', help='a spear thrust instead of a cut, at 1.3 s when the arm is at rest: contact is --t 0.88')
 a.add_argument('--move', help='a real move of a weapon from ../test/moves/moves.json, such as Sword:SwordHeavy, starting at --t 0.8')
+a.add_argument('--data', action='store_true', help='only write the frames, no pictures')
 a.add_argument('--grey', action='store_true')
 o = a.parse_args(); SCENE = os.environ.get('SCENE', '/tmp/fx3'); LUAU = os.environ.get('LUAU', '/tmp/luau/luau')
 src = os.path.join(RB, 'tools', 'strikepreview', 'scene3d')
@@ -32,10 +33,16 @@ if o.stab: # the point drives 2.6 studs along the shaft, at the chest
 if o.move:
     m = next(r for r in json.load(open(os.path.join(HERE, '..', 'test', 'moves', 'moves.json'))) if r['w'] + ':' + r['id'] == o.move)
     way, kind = m['p'], 'finisher' if m['life'] > .11 else 'light'
-    swings = ['{from=1.3,hit=%g,to=%g,kind="%s",life=%g}' % (1.3 + 4 / 60, 1.3 + len(way) / 120, kind, m['life'])]; path = []
+    swings = ['{from=1.3,hit=%g,to=%g,kind="%s",life=%g}' % (1.3 + 4 / 60, 1.3 + len(way) / 360, kind, m['life'])]; path = []
     for f in range(frames):
-        p = way[min(max(round((f / o.fps - 1.3) * 120), 0), len(way) - 1)]
+        p = way[min(max(round((f / o.fps - 1.3) * 360), 0), len(way) - 1)]
         path.append([-p[2], p[1], p[0], -p[5], p[4], p[3]]) # the attacker looks along x here, along -z in the list
+    # the stand-in for the combat's SwingWay: the same move, seen from the attacker's root
+    seen = ','.join('{%g,%g,%g,%g,%g,%g}' % (p[0], p[1] - 3, p[2], p[3], p[4] - 3, p[5]) for p in way)
+    WAY = ('local P = {%s} local v = Vector3.new return { frame = function() return math.clamp((workspace:GetAttribute("ViewTime") - 1.3) * 60, 0, (#P - 1) / 6) end,'
+           ' at = function(_, f) local x = math.clamp(f * 6, 0, #P - 1) local a, b, k = P[math.floor(x) + 1], P[math.ceil(x) + 1], x %% 1'
+           ' return v(a[1], a[2], a[3]):Lerp(v(b[1], b[2], b[3]), k), v(a[4], a[5], a[6]):Lerp(v(b[4], b[5], b[6]), k) end,'
+           ' peak = function() local n = 0 for i = 4, #P, 3 do local a, b = P[i - 3], P[i] n = math.max(n, (v(b[4], b[5], b[6]) - v(a[4], a[5], a[6])).Magnitude * 2) end return n end }') % seen
 def source(name):
     """A module's text; pictures that still have to be uploaded get a made-up number, so that their schools are drawn."""
     import re
@@ -62,6 +69,7 @@ parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local e
   'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end']
 for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
     parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(source(name))))
+if o.move: parts.append('do local m = M.new("ModuleScript") m.Name = "SwingWay" m.Parent = storage end sources.SwingWay = %s' % quote(WAY))
 eye = {'': (-3, 6.6, 14.5), 'behind': (-7.5, 5.2, 3.2), 'side': (4.5, 4.5, 16)}[o.view] if not blood else {'': (-2.2, 7.4, 18.5), 'behind': (-11, 7.2, 4.6), 'side': (4.5, 4.5, 16)}[o.view]
 opt = 'math.randomseed(5) local OPT = { fps=%d, quality=%d, clock=%d, school=%r, eye=M.vec(%g,%g,%g), look=M.vec(2,3.5,0), swings={%s}, path={%s} }' % (o.fps, o.q, 23 if o.night else 12, o.school, *eye, ','.join(swings), ','.join('{%s}' % ','.join('%g' % v for v in p) for p in path))
 parts += [splashes(RB), 'M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()', 'local fx = env.require(storage:FindFirstChild("StrikeFX"))', opt,
@@ -73,5 +81,6 @@ if len(lines) < len(path): sys.exit(r.stdout[-1500:] + r.stderr[-1500:])
 ids = {'rbxassetid://' + i: n for i, n in re.findall(r'(\d{9,}), -- \[([\w.]+)', source('StrikeData'))}
 name = '%s%s_q%d_%s%s' % (o.school, '_stab' if o.stab else '_' + o.move.split(':')[1] if o.move else '', o.q, 'night' if o.night else 'day', '_' + o.view if o.view else '')
 open(os.path.join(SCENE, 'g_%s.json' % name), 'w').write('{"fps":%d,"stick":%s,"tex":%s,"frames":[%s]}' % (o.fps, json.dumps(path if o.stab or o.move else None), json.dumps(ids), ',\n'.join(lines)))
+if o.data: sys.exit()
 os.makedirs(o.out, exist_ok=True)
 subprocess.check_call(['node', shot, SCENE, 'movie' if o.movie else 'stills', mode, 'g_%s.json' % name, '1' if o.night else '0', o.view, os.path.join(o.out, name), o.t if not o.movie else str(frames)])

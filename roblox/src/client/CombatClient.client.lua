@@ -40,6 +40,7 @@ local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(Replicat
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
+local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade's exact way from it
 -- riding poses, when the horse system is installed
 local RIDING
 do
@@ -532,6 +533,7 @@ local function sourcePose(r, t)
 				glint(r.char, r.wdef, move)
 			end
 			local on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
+			if on and WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
 			if on and not p.fired.swing then
 				p.fired.swing = true
 				local heavy = move.kind ~= "light" and move.kind ~= "sprint"
