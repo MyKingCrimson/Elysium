@@ -26,8 +26,8 @@ if(s.gl)fs.writeFileSync(name+'.gl',execFileSync(L,['--codegen','-O2','glints.lu
 await p.evaluate(()=>{window.lampU={lampP:{value:[new K.T.Vector4(),new K.T.Vector4()]},lampC:{value:new K.T.Vector3()},lampR:{value:60}};let sm=null;
  window.shoot=(s,t)=>{const at=K.attrs().position,a=at.array,q=shipPose,y=s.ship.yaw,c=Math.cos(y),n=Math.sin(y),d0=0;for(let i=0;i<a.length;i+=3){const x=a[i]-q[0],z=a[i+2]-q[2],l=(x*c-z*n)/48,w=(x*n+z*c)/14;const r=l*l*l*l+w*w;if(r<2.1){const y1=Math.min(a[i+1],deck(a[i],a[i+2],5));a[i+1]+=(y1-a[i+1])*Math.min(1,(2.1-r)/.9)}}at.needsUpdate=true;
   let u=Math.max(0,Math.min(1,t/s.long));u=u*u*(3-2*u);const m=(p,r)=>p+(r-p)*u,h=s.helm.map((v,i)=>m(v,(s.helm2||s.helm)[i])),A=s.at||[60,0],A2=s.at2||A,ah=m(A[0],A2[0]),sd=m(A[1],A2[1]);const [B,U,S,Lk]=h;if(s.fog){const f=m(0,1),[a0,b0]=s.fog[0],[a1,b1]=s.fog[1]||s.fog[0];K.U.hz.value.set(a0+(a1-a0)*f,1/(b0*Math.pow(b1/b0,f)),s.fogMax||1,(s.fog[0][2]||0)*(1-f)+((s.fog[1]||s.fog[0])[2]||0)*f)}
-  const w=s.stick?q[1]:q[1]*.8+q[4]*.2;sm=sm===null?w:sm+(w-sm)*(s.stick||.10);const ex=q[0]-c*B-n*S,ez=q[2]+n*B-c*S;let hi=-1e9;for(let i=0;i<a.length;i+=3)if(Math.hypot(a[i]-ex,a[i+2]-ez)<14)hi=Math.max(hi,a[i+1]);
-  view(ex,Math.max(sm+U,hi+5),ez,q[0]+c*ah-n*sd,sm+Lk,q[2]-n*ah-c*sd,s.fov)}});
+  const w=s.aboard?q[1]-Math.sin(q[3])*B:s.stick?q[1]:q[1]*.8+q[4]*.2;sm=sm===null?w:sm+(w-sm)*(s.stick||.10);const ex=q[0]-c*B-n*S,ez=q[2]+n*B-c*S;let hi=-1e9;for(let i=0;i<a.length;i+=3)if(Math.hypot(a[i]-ex,a[i+2]-ez)<14)hi=Math.max(hi,a[i+1]);
+  view(ex,s.aboard?sm+U:Math.max(sm+U,hi+5),ez,q[0]+c*ah-n*sd,sm+Lk,q[2]-n*ah-c*sd,s.fov)}});
 const r=await p.evaluate(async([s,name,T0,NF])=>{const k=K;window.ride=s.ride;k.U.storm.value=s.storm||0;k.U.cloudK.value=0;const g0=k.glb;let ship;k.glb=async u=>{const r=await g0(u);if(u=='jaeger.glb')ship=r;return r};
  await openSea({sky:s.sky,az:s.az,el:s.el,cx:s.cx??s.ship.x,cz:s.cz??s.ship.z,sx:s.ship.x,sz:s.ship.z,yaw:s.ship.yaw,v:s.ship.v,n:40,c:6.4,low:-900,deep:'#0c1626',...s.o});
  if(s.hemi)k.hemi.intensity=s.hemi;k.sunL.color.set(s.sunCol||'#ffe2b8');const v={...s.voyage};if(v.each)v.each=eval(v.each);await voyage({ship,...v});
