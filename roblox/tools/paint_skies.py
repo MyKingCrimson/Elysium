@@ -142,6 +142,8 @@ SUNSET = {
     "MistClearDusk": dict(Az=238, Wide=70, Away="3A688D 8A99B6 C3C6D5 486E96 7F9EBC A7C3DA 91ACCA"),
     "MistCloudyDusk": dict(Az=222, Wide=70, Away="356384 7D8FB1 B2BBCE 426A89 7595B3 9EBAD3 88A6C3"),
 }
+# Where the suns come up in a dawn painting, kept there the same way: beside the first giant, or the tall one hid them for minutes.
+SUNRISE = {"MistClearDawn": 45}
 # Opposite the suns: a pale pink band low over the horizon (At, Width: radians up; Tops: its share on the cloud tops there).
 PINK = dict(Colour="#F2D0DA", At=0.17, Width=0.085, Share=0.75, Tops=0.35)
 # the clear nights keep their colours and their clouds; star dust is all that is new in them

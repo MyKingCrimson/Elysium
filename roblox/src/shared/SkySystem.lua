@@ -296,6 +296,7 @@ local CFG = {
 		NightLight = 0.3, -- by night the far land is lit like the moonlit ground in front, not black
 		NightFog = 0.7, -- by night the haze over it turns this far to Theme.Sky.Horizon.NightFog
 		NightHaze = 0.8, -- haze opacity by night at least this
+		SideHaze = 0.8, -- how far a painted sunset's own warm and cool haze tints the far land on its two sides
 	},
 }
 Sky.CFG = CFG
@@ -1752,7 +1753,7 @@ local function step(dt)
 	-- from server time, so every player sees the same sky
 	local drift = (workspace:GetServerTimeNow() * CFG.SkyDrift.DegreesPerMinute / 60) % 360
 	local sunAt = boxNow and boxNow.SunAt
-	if sunAt then -- a painted sunset has a warm side: it stays under the red sun and does not drift
+	if sunAt then -- a painted sunset has a warm side and a dawn its open place for the suns: it stays under the red sun and does not drift
 		drift = (sunAt - math.deg(math.atan2(redDir.X, -redDir.Z) + CFG.SkyDrift.North)) % 360
 	end
 	if math.abs(drift - skyDrift) > CFG.SkyDrift.Step then
@@ -1857,7 +1858,16 @@ local function step(dt)
 		local landTint = out:Lerp(Color3.new(1, 1, 1), H.DayLight * day + H.NightLight * night)
 		local hazeTint = ac:Lerp(LOOK.Horizon.NightFog, H.NightFog * night)
 		local opacity = math.max(lerp(H.Haze[1], H.Haze[2], fog.Thick), H.NightHaze * night)
-		HorizonRing.step(cam, quantise(landTint), quantise(hazeTint), opacity, landLight)
+		local sides = nil
+		if box and box.HazeSun and sunAt then -- a sunset: the far land is warm under the suns and cool away from them
+			local share = H.SideHaze * (1 - veil) * (1 - H.NightFog * night)
+			sides = {
+				sun = math.atan2(redDir.X, -redDir.Z),
+				toward = quantise(hazeTint:Lerp(box.HazeSun, share)),
+				away = quantise(hazeTint:Lerp(box.HazeAway, share)),
+			}
+		end
+		HorizonRing.step(cam, quantise(landTint), quantise(hazeTint), opacity, landLight, sides)
 	end
 
 	-- clouds and stars

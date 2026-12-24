@@ -270,7 +270,7 @@ UI.Sky = {
 	MistSkyOn = true,
 	-- BEGIN MIST SKIES (generated)
 	MistSkies = {
-		ClearDawn = { Lf = "rbxassetid://133955957613749", Bk = "rbxassetid://111527219458835", Rt = "rbxassetid://138819575527788", Ft = "rbxassetid://82401807157243", Up = "rbxassetid://104491257465344", Haze = hex("#DDBEC6"), Cloud = hex("#FBDCC0") },
+		ClearDawn = { Lf = "rbxassetid://133955957613749", Bk = "rbxassetid://111527219458835", Rt = "rbxassetid://138819575527788", Ft = "rbxassetid://82401807157243", Up = "rbxassetid://104491257465344", Haze = hex("#DDBEC6"), Cloud = hex("#FBDCC0"), SunAt = 45 },
 		ClearDay = { Lf = "rbxassetid://71310200564649", Bk = "rbxassetid://98357511775172", Rt = "rbxassetid://102620365402678", Ft = "rbxassetid://96291674584304", Up = "rbxassetid://110533616080710", Haze = hex("#DACEDA"), Cloud = hex("#FAEBD8") },
 		ClearNight = { Lf = "rbxassetid://71304353931598", Bk = "rbxassetid://123150287864566", Rt = "rbxassetid://103602777548815", Ft = "rbxassetid://91037204037621", Up = "rbxassetid://93804990711269", Haze = hex("#33276A"), Cloud = hex("#8478C8") },
 		CloudyDawn = { Lf = "rbxassetid://125305354472679", Bk = "rbxassetid://132294323697561", Rt = "rbxassetid://83743842803272", Ft = "rbxassetid://70934275640185", Up = "rbxassetid://113074170011872", Haze = hex("#D2B6C4"), Cloud = hex("#F6D6C0") },

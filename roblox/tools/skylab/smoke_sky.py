@@ -239,7 +239,7 @@ do
 	local sky = skyObject
 	local look = ElysiumTheme.Sky
 	local was = look.MistSkies.ClearDusk
-	local dusk = { Lf = "a", Bk = "b", Rt = "c", Ft = "d", Up = "e", Haze = Color3.new(0, 0, 1), Cloud = Color3.new(1, 1, 1), SunAt = 238 }
+	local dusk = { Lf = "a", Bk = "b", Rt = "c", Ft = "d", Up = "e", Haze = Color3.new(0, 0, 1), HazeSun = Color3.new(1, 0.5, 0), HazeAway = Color3.new(0.2, 0.2, 1), Cloud = Color3.new(1, 1, 1), SunAt = 238 }
 	look.MistSkies.ClearDusk = dusk
 	Lighting:SetAttribute("MistSky", 1)
 	for _, hour in { 17.4, 17.9 } do
@@ -257,6 +257,20 @@ do
 	-- at dawn: a card straight in front of a painted giant counts as over it, one in the open blue does not, and the giant hides the sun behind it
 	now.clock = 7.5
 	for _ = 1, 900 do frame(0, 0.05) end
+	-- the dawn keeps its open place for the suns: the red one is not gone behind clouds for long
+	local gone = 0
+	for hour = 6.3, 7.95, 0.05 do
+		now.clock = hour
+		frame(0, 0.05)
+		local d = SkySystem.directions().red
+		if SkySystem._veil(d.X, d.Y, d.Z) > 0.6 then gone += 3 end
+	end
+	print("red sun behind the dawn's painted clouds for " .. gone .. " game minutes of 99")
+	assert(gone <= 40, "the dawn hides its sun")
+	now.clock = 7.5
+	frame(0, 0.05)
+	local dawnAt = look.MistSkies.ClearDawn.SunAt
+	look.MistSkies.ClearDawn.SunAt = nil
 	local north = math.deg(SkySystem._cfg.SkyDrift.North)
 	local giant = NightClouds.Giants.MistClearDawn[1]
 	local function toward(painted, high)
@@ -278,6 +292,7 @@ do
 	turnTo(giant[1] + 60)
 	assert(hidden() < 0.2, "open sky hides the sun: " .. hidden())
 	workspace.GetServerTimeNow = time
+	look.MistSkies.ClearDawn.SunAt = dawnAt
 	Lighting:SetAttribute("MistSky", nil)
 end
 -- how far apart the two suns stand through the day

@@ -21,7 +21,8 @@ def colours():
     bodies = [part.split("\n}", 1)[0] for part in src.split("COLOURS = {")[1:]]
     cols = {m[0]: m[1].split() for body in bodies for m in re.findall(r'"(\w+)":\s*"([^"]+)"', body)}
     sunsets = {m[0]: (int(m[1]), m[2].split()) for m in re.findall(r'"(\w+)": dict\(Az=(\d+), .*?Away="([^"]+)"', src)}
-    return cols, sunsets
+    dawns = {n: int(a) for n, a in re.findall(r'"(\w+)": (\d+)', re.search(r"^SUNRISE = \{(.*?)\}", src, re.S | re.M)[1])}
+    return cols, sunsets, dawns
 
 
 def between(a, b):
@@ -29,7 +30,7 @@ def between(a, b):
     return "".join(f"{(int(a[i:i + 2], 16) + int(b[i:i + 2], 16)) // 2:02X}" for i in (0, 2, 4))
 
 
-def sky_rows(ids, cols, sunsets, prefix):
+def sky_rows(ids, cols, sunsets, dawns, prefix):
     """The table rows of the skies with this prefix ("" = those without one), named without it."""
     rows = []
     for name in sorted(ids):
@@ -38,22 +39,26 @@ def sky_rows(ids, cols, sunsets, prefix):
             continue
         parts = [f'{lua} = "rbxassetid://{faces[k]}"' for lua, k in FACES]
         colour = cols.get(name) or cols[name[len(prefix):]]  # a mist night keeps the night's own colours
-        at, away = sunsets.get(name, (None, colour))
+        warm = colour
+        at, away = sunsets.get(name, (dawns.get(name), colour))
         colour = [between(a, b) for a, b in zip(colour, away)]
         parts.append(f'Haze = hex("#{colour[6]}")')
         parts.append(f'Cloud = hex("#{colour[5]}")')
         if at is not None:
             parts.append(f"SunAt = {at}")
+        if name in sunsets:
+            parts.append(f'HazeSun = hex("#{warm[6]}")')
+            parts.append(f'HazeAway = hex("#{away[6]}")')
         rows.append(f"\t\t{name[len(prefix):]} = {{ {', '.join(parts)} }},")
     return rows
 
 
 def main():
     ids = json.loads((HERE / "sky_ids.json").read_text())
-    cols, sunsets = colours()
+    cols, sunsets, dawns = colours()
     new, count = THEME.read_text(), 0
     for mark, table, prefix in (("SKIES", "Skies", ""), ("MIST SKIES", "MistSkies", MIST)):
-        rows = sky_rows(ids, cols, sunsets, prefix)
+        rows = sky_rows(ids, cols, sunsets, dawns, prefix)
         count += len(rows)
         block = "\n".join([f"\t-- BEGIN {mark} (generated)", f"\t{table} = {{", *rows, "\t},", f"\t-- END {mark}"])
         new = re.sub(rf"\t-- BEGIN {mark} \(generated\).*?\t-- END {mark}", lambda _: block, new, flags=re.S)
