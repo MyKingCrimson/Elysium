@@ -20,6 +20,8 @@ local Theme = require(shared.ElysiumTheme) :: any
 local SeaPaint = require((script.Parent :: any).SeaPaint)
 local SeaCollar = require((script.Parent :: any).SeaCollar)
 local SeaSpray = require((script.Parent :: any).SeaSpray)
+local SeaGlint = require((script.Parent :: any).SeaGlint)
+local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
 
 local SeaRender = {}
 local LOOK = Config.Look
@@ -47,7 +49,7 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
-local collars: any, spray: any = nil, nil
+local collars: any, spray: any, glints: any = nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -227,6 +229,10 @@ local function lightUp()
 	local grey = math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1) * Config.Light.Grey
 	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
 	surface.eye = { eye.X, eye.Y, eye.Z }
+	local side: Vector3? = if SkySystem and SkySystem.rainSide then SkySystem.rainSide() else nil
+	if side then
+		surface.air.rain, surface.air.rainTone = { side.X, side.Z }, rgb(Theme.Sea.rain)
+	end
 end
 
 local function vectors(into: { Vector3 }, a: number, b: number)
@@ -239,6 +245,7 @@ end
 local function paint(target: Sheet, a: number, b: number, lace: boolean)
 	local s = surface
 	local nIds, nVals, cIds, cVals, aVals = {}, {}, {}, {}, {}
+	local storm = if s.air then s.air.grey else 0
 	local k = 0
 	for n, i in target.map do
 		if i >= a and i <= b then
@@ -248,7 +255,7 @@ local function paint(target: Sheet, a: number, b: number, lace: boolean)
 			if lace then
 				local m = s.light[i]
 				cVals[k] = Theme.Sea.foam:Lerp(Theme.Sea.light, m)
-				aVals[k] = math.clamp(s.foam[i], 0, 0.92)
+				aVals[k] = math.clamp(s.foam[i] * (1 + Config.Light.FoamLift * storm), 0, 0.95)
 			else
 				cVals[k] = Color3.new(s.r[i], s.g[i], s.b[i])
 			end
@@ -446,6 +453,9 @@ function SeaRender.step(dt: number)
 	if spray then
 		spray:step(dt, surface, eye, now)
 	end
+	if glints then
+		glints:step(dt, surface, eye, now)
+	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
@@ -458,7 +468,10 @@ local function clear()
 	if spray then
 		spray:destroy()
 	end
-	collars, spray = nil, nil
+	if glints then
+		glints:destroy()
+	end
+	collars, spray, glints = nil, nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -534,6 +547,7 @@ local function build(level: number): boolean
 	end
 	if folder then
 		spray = SeaSpray.new(folder, level)
+		glints = SeaGlint.new(folder, level)
 	end
 	lightUp()
 	buildFar()

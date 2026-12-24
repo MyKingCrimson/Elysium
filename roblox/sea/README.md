@@ -70,5 +70,6 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 10. Bow water at full sail and off a crest.
 11. Sail or fly straight ahead and watch the ripples: they must not hop when the grid jumps.
 12. Look up from below the surface.
+13. Glints (`SeaGlint`) at 17:50: thin, lying flat (`Config.Glint.Flat`), sitting on the water, none beside the path of light; fps with and without them (`Config.Glint.Count`).
 
 `sh test/run.sh <luau>` checks the height of the sea at every mouth, that flat sea lies everywhere, and the triangle count of the flat pieces.

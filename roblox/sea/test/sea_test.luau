@@ -250,6 +250,16 @@ do
 	local to, from = (look(air, -1, deep)), (look(air, 1, deep))
 	local grey = (look(storm, -1, deep))
 	local shallow = (look(air, -1, clear)) - clear[1]
+	-- the veil of rain swallows what is far and under it, and nothing else
+	local function veil(side: number, away: number): number
+		local function red(a: any): number
+			return (Light.shade(a, 0, 0.1, side, 0, 1, 0, 0, 0.3, 0.7, 0.6, 0.06, 0.16, 0.24, 0, away, 0, 0, 0))
+		end
+		local wet: any = table.clone(storm)
+		wet.rain, wet.rainTone = { 0, 1 }, { 0.9, 0.9, 0.9 }
+		return red(wet) - red(storm)
+	end
+	check("rain veil", veil(-1, 1600) > 0.3 and veil(1, 1600) == 0 and veil(-1, 300) == 0, ("far water under it moves by %.2f"):format(veil(-1, 1600)))
 	check("light on the water", bad == 0 and to > from + 0.1 and grey < to and shallow < (to - deep[1]) * 0.5,
 		("towards the sun %.2f, away %.2f, in a storm %.2f; shallows change by %.2f; %d bad colours"):format(to, from, grey, shallow, bad))
 end

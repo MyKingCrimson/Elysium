@@ -12,7 +12,7 @@ local sqrt, max, min, abs, clamp = math.sqrt, math.max, math.min, math.abs, math
 
 -- toward / away / high: the sky low beside the sun, low on the other side, and overhead. sun: colour of its road. r, g, b in 0..1
 export type Hour = { hour: number, toward: { number }, away: { number }, high: { number }, sun: { number }, road: number }
-export type Air = { toward: { number }, away: { number }, high: { number }, sun: { number }, road: number, x: number, y: number, z: number, fx: number, fz: number, low: number }
+export type Air = { toward: { number }, away: { number }, high: { number }, sun: { number }, road: number, x: number, y: number, z: number, fx: number, fz: number, low: number, grey: number, rain: { number }?, rainTone: { number }? }
 
 local function smooth(a: number): number
 	a = clamp(a, 0, 1)
@@ -44,7 +44,7 @@ function SeaLight.air(hours: { Hour }, hour: number, sx: number, sy: number, sz:
 	local road = (a.road + (b.road - a.road) * k) * (1 - 0.85 * grey) * smooth((sy + 0.08) / 0.12)
 	return {
 		toward = mix(a.toward, b.toward, grey * 0.6), away = mix(a.away, b.away, grey * 0.5), high = mix(a.high, b.high, grey * 0.6), sun = mix(a.sun, b.sun, 0),
-		road = road, x = sx, y = sy, z = sz, fx = sx / flat, fz = sz / flat, low = 1 - smooth((sy - 0.15) / 0.7),
+		road = road, x = sx, y = sy, z = sz, fx = sx / flat, fz = sz / flat, low = 1 - smooth((sy - 0.15) / 0.7), grey = grey, rain = nil, rainTone = nil,
 	}
 end
 
@@ -66,6 +66,11 @@ function SeaLight.path(air: Air, vx: number, vy: number, vz: number, away: numbe
 	local piece = math.noise(across, along, t * P.Drift) + 0.5 * math.noise(across * 2.3, along * 1.9, 7.7 + t * P.Drift)
 	-- whole at its heart, only single pieces at its sides
 	return smooth((piece + 0.36 + 0.1 * air.low - 0.62 * side) / 0.34) * (1 - smooth((side - 0.7) / 0.9)) * reach * (1 - smooth((away - P.Fade[1]) / (P.Fade[2] - P.Fade[1])))
+end
+
+-- The place on the water this far from the eye under the sun, aside = an angle to its left or right.
+function SeaLight.under(air: Air, x: number, z: number, away: number, aside: number): (number, number)
+	return x + (air.fx - air.fz * aside) * away, z + (air.fz + air.fx * aside) * away
 end
 
 -- v = unit vector to the eye, n = the surface, through = how thin the crest is (0..1), g = its glow, then the water's own colour, foam and distance,
@@ -102,6 +107,13 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 		r += (A[1] + (T[1] - A[1]) * towards - r) * mist
 		g += (A[2] + (T[2] - A[2]) * towards - g) * mist
 		b += (A[3] + (T[3] - A[3]) * towards - b) * mist
+	end
+	-- the veil of rain (air.rain = where the sky hangs it) swallows the far waves
+	local rain, tone = air.rain, air.rainTone
+	if rain and tone then
+		local W = LIGHT.Rain
+		local wet = W.Most * smooth((-(vx * rain[1] + vz * rain[2]) - W.Outer) / (W.Inner - W.Outer)) * smooth((away - W.From) / (W.Full - W.From))
+		r, g, b = r + (tone[1] - r) * wet, g + (tone[2] - g) * wet, b + (tone[3] - b) * wet
 	end
 	-- the sun's path keeps the sun's own colour: added light alone would turn white on blue water. On clear water only slopes that face the sun keep it
 	if path > 0 then

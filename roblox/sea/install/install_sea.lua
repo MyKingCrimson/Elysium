@@ -208,14 +208,16 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 Config.Light = {
 	Sky = 0.85, SkyMost = 0.36, Rough = 0.035, Through = 0.6, ThroughSun = 1.2,
 	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid
-	Path = { Wide = 0.15, Near = 7, Close = { 30, 170 }, Across = 4.2, Along = 1.5, Drift = 0.35, Most = 0.72, Low = 0.6, Fade = { 1500, 2040 } },
+	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 4.2, Along = 1.5, Drift = 0.35, Most = 0.72, Low = 0.6, Fade = { 1500, 2040 } },
 	-- pale mist that lies in the troughs between far crests
 	Mist = { From = 160, Full = 1100, Most = 0.55, High = 34 },
 	Shelf = 0.2, -- clear shallow water glows this much brighter: the light comes back from the sand
 	Clear = 0.92, -- how much of the mirrored sky and sun clear shallow water and the reefs leave out: there the floor's colour wins
 	Height = 0.16, HeightFull = 26, -- troughs darker and crests lighter by this share, in full from this many studs
 	Cloud = { Size = 1500, Dark = 0.18, Wind = { 9, 5 } }, -- drifting shadows: studs across, how dark, studs a second
-	Streak = { Across = 13, Along = { 60, 190 }, Gap = 230, From = 9, Full = 34, Most = 0.42 }, -- foam lines down the wind, short and long ones with gaps, on seas between these heights
+	Streak = { Across = 13, Along = { 60, 190 }, Gap = 230, From = 9, Full = 34, Most = 0.55 }, -- foam lines down the wind, short and long ones with gaps, on seas between these heights
+	Rain = { From = 350, Full = 1500, Most = 0.9, Inner = 0.966, Outer = 0.906 }, -- far waves disappear in the sky's veil of rain: distances, and the cosines of its half width
+	FoamLift = 0.3, -- foam keeps this much of its white in a storm's dark, so that a captain can read the waves
 	Grey = 1, -- how grey the sky on the water gets in a storm
 }
 
@@ -238,6 +240,10 @@ Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100
 -- Water torn off the crests by the wind: emitters by quality level, how far, from which foam on.
 -- Water a ship's bow throws: ships at once and particles a second by quality level, from which strength, how high at full force.
 Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, From = 0.18, Cruise = 0.45, Up = { 10, 34 }, Size = { 2.5, 9 }, Life = { 0.7, 1.5 }, Every = 0.1 }
+-- Glints on the path of light: how many places by quality level, from and to which distance, Size = studs per stud of distance, Flat = squashed low,
+-- High = share left when the sun stands high, Pale = towards white, Road = from which strength of the sun's path on.
+Config.Glint = { Count = { 16, 32, 56, 80 }, From = 28, To = 1500, Every = 0.55, Life = { 0.5, 1.1 }, Size = 0.02, Flat = -0.8, Aside = 1.2, Clear = 0.12, Brightness = 1.4,
+	High = 0.35, Pale = 0.35, Road = 0.4, Texture = "rbxasset://textures/particles/smoke_main.dds" }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 
@@ -1818,7 +1824,7 @@ local sqrt, max, min, abs, clamp = math.sqrt, math.max, math.min, math.abs, math
 
 -- toward / away / high: the sky low beside the sun, low on the other side, and overhead. sun: colour of its road. r, g, b in 0..1
 export type Hour = { hour: number, toward: { number }, away: { number }, high: { number }, sun: { number }, road: number }
-export type Air = { toward: { number }, away: { number }, high: { number }, sun: { number }, road: number, x: number, y: number, z: number, fx: number, fz: number, low: number }
+export type Air = { toward: { number }, away: { number }, high: { number }, sun: { number }, road: number, x: number, y: number, z: number, fx: number, fz: number, low: number, grey: number, rain: { number }?, rainTone: { number }? }
 
 local function smooth(a: number): number
 	a = clamp(a, 0, 1)
@@ -1850,7 +1856,7 @@ function SeaLight.air(hours: { Hour }, hour: number, sx: number, sy: number, sz:
 	local road = (a.road + (b.road - a.road) * k) * (1 - 0.85 * grey) * smooth((sy + 0.08) / 0.12)
 	return {
 		toward = mix(a.toward, b.toward, grey * 0.6), away = mix(a.away, b.away, grey * 0.5), high = mix(a.high, b.high, grey * 0.6), sun = mix(a.sun, b.sun, 0),
-		road = road, x = sx, y = sy, z = sz, fx = sx / flat, fz = sz / flat, low = 1 - smooth((sy - 0.15) / 0.7),
+		road = road, x = sx, y = sy, z = sz, fx = sx / flat, fz = sz / flat, low = 1 - smooth((sy - 0.15) / 0.7), grey = grey, rain = nil, rainTone = nil,
 	}
 end
 
@@ -1872,6 +1878,11 @@ function SeaLight.path(air: Air, vx: number, vy: number, vz: number, away: numbe
 	local piece = math.noise(across, along, t * P.Drift) + 0.5 * math.noise(across * 2.3, along * 1.9, 7.7 + t * P.Drift)
 	-- whole at its heart, only single pieces at its sides
 	return smooth((piece + 0.36 + 0.1 * air.low - 0.62 * side) / 0.34) * (1 - smooth((side - 0.7) / 0.9)) * reach * (1 - smooth((away - P.Fade[1]) / (P.Fade[2] - P.Fade[1])))
+end
+
+-- The place on the water this far from the eye under the sun, aside = an angle to its left or right.
+function SeaLight.under(air: Air, x: number, z: number, away: number, aside: number): (number, number)
+	return x + (air.fx - air.fz * aside) * away, z + (air.fz + air.fx * aside) * away
 end
 
 -- v = unit vector to the eye, n = the surface, through = how thin the crest is (0..1), g = its glow, then the water's own colour, foam and distance,
@@ -1908,6 +1919,13 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 		r += (A[1] + (T[1] - A[1]) * towards - r) * mist
 		g += (A[2] + (T[2] - A[2]) * towards - g) * mist
 		b += (A[3] + (T[3] - A[3]) * towards - b) * mist
+	end
+	-- the veil of rain (air.rain = where the sky hangs it) swallows the far waves
+	local rain, tone = air.rain, air.rainTone
+	if rain and tone then
+		local W = LIGHT.Rain
+		local wet = W.Most * smooth((-(vx * rain[1] + vz * rain[2]) - W.Outer) / (W.Inner - W.Outer)) * smooth((away - W.From) / (W.Full - W.From))
+		r, g, b = r + (tone[1] - r) * wet, g + (tone[2] - g) * wet, b + (tone[3] - b) * wet
 	end
 	-- the sun's path keeps the sun's own colour: added light alone would turn white on blue water. On clear water only slopes that face the sun keep it
 	if path > 0 then
@@ -3293,6 +3311,91 @@ end
 
 return SeaSpray
 ]=] },
+{ place = "StarterPlayerScripts", name = "SeaGlint", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: single glints on the path of light under the sun. They glow by themselves, because the water can't get brighter than the evening's light.
+-- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path, ElysiumTheme.Sea.Sky through SeaSurface's air. Client only.
+-- Public: new(folder, level) -> glint; glint:step(dt, surface, eye, now), glint:destroy()
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage :: any
+local Config = require(shared.SeaConfig)
+local Sea = require(shared.Sea)
+local SeaLight = require(shared.SeaLight)
+local GLINT, WIDE = Config.Glint, Config.Light.Path.Wide
+
+local SeaGlint = {}
+SeaGlint.__index = SeaGlint
+
+-- Every emitter keeps to its own stretch of distance, so its glints have one size: small near the eye, large far out.
+function SeaGlint.new(folder: Instance, level: number)
+	local holder = Instance.new("Part")
+	holder.Name = "Glints"
+	holder.Size = Vector3.one
+	holder.Transparency = 1
+	holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery, holder.CastShadow = true, false, false, false, false
+	local count = GLINT.Count[level + 1]
+	local pool = {}
+	local ratio = GLINT.To / GLINT.From
+	for i = 1, count do
+		local near, far = GLINT.From * ratio ^ ((i - 1) / count), GLINT.From * ratio ^ (i / count)
+		local at = Instance.new("Attachment")
+		at.Parent = holder
+		local e = Instance.new("ParticleEmitter")
+		e.Enabled = false
+		e.Texture = GLINT.Texture
+		e.LightInfluence, e.LightEmission, e.Brightness = 0, 1, GLINT.Brightness
+		e.Size = NumberSequence.new((near + far) / 2 * GLINT.Size)
+		e.Squash = NumberSequence.new(GLINT.Flat) -- wide and low, as a ripple shows its lit side
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, GLINT.Clear), NumberSequenceKeypoint.new(1, 1) })
+		e.Lifetime = NumberRange.new(GLINT.Life[1], GLINT.Life[2])
+		e.Speed = NumberRange.new(0)
+		e.Parent = at
+		pool[i] = { at = at, emitter = e, near = near, far = far, red = -1 }
+	end
+	holder.Parent = folder
+	return setmetatable({ holder = holder, pool = pool, due = 0, turn = 0, rng = Random.new() }, SeaGlint)
+end
+
+function SeaGlint.step(self: any, dt: number, surface: any, eye: Vector3, now: number)
+	local air = surface.air
+	if not air or air.road < GLINT.Road then
+		return
+	end
+	-- each emitter gets a new place Every seconds, one after the other
+	self.due = math.min(self.due + dt * #self.pool / GLINT.Every, #self.pool)
+	while self.due >= 1 do
+		self.due -= 1
+		self.turn = self.turn % #self.pool + 1
+		local one = self.pool[self.turn]
+		local away = self.rng:NextNumber(one.near, one.far)
+		local aside = (self.rng:NextNumber() + self.rng:NextNumber() - 1) * WIDE * GLINT.Aside
+		local x, z = SeaLight.under(air, eye.X, eye.Z, away, aside)
+		local y = Sea.height(x, z, now)
+		local dx, dy, dz = eye.X - x, eye.Y - y, eye.Z - z
+		local m = math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6
+		local ring = math.max(math.ceil(math.log(away / surface.cell / 20, 2)), 0)
+		local path = SeaLight.path(air, dx / m, dy / m, dz / m, m, x, z, now, surface.cell * 2 ^ ring)
+		if dy > 0 and self.rng:NextNumber() < path * math.min(air.road, 1) * (GLINT.High + (1 - GLINT.High) * air.low) then
+			local sun = air.sun
+			if math.abs(one.red - sun[2]) > 0.01 then
+				one.red = sun[2]
+				one.emitter.Color = ColorSequence.new(Color3.new(sun[1], sun[2], sun[3]):Lerp(Color3.new(1, 1, 1), GLINT.Pale))
+			end
+			one.at.WorldPosition = Vector3.new(x, y + 0.4, z)
+			one.emitter:Emit(1)
+		end
+	end
+end
+
+function SeaGlint.destroy(self: any)
+	self.holder:Destroy()
+	table.clear(self.pool)
+end
+
+return SeaGlint
+]=] },
 { place = "StarterPlayerScripts", name = "SeaRender", class = "ModuleScript", source = [=[
 --!strict
 --!native
@@ -3316,6 +3419,8 @@ local Theme = require(shared.ElysiumTheme) :: any
 local SeaPaint = require((script.Parent :: any).SeaPaint)
 local SeaCollar = require((script.Parent :: any).SeaCollar)
 local SeaSpray = require((script.Parent :: any).SeaSpray)
+local SeaGlint = require((script.Parent :: any).SeaGlint)
+local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
 
 local SeaRender = {}
 local LOOK = Config.Look
@@ -3343,7 +3448,7 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
-local collars: any, spray: any = nil, nil
+local collars: any, spray: any, glints: any = nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -3523,6 +3628,10 @@ local function lightUp()
 	local grey = math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1) * Config.Light.Grey
 	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
 	surface.eye = { eye.X, eye.Y, eye.Z }
+	local side: Vector3? = if SkySystem and SkySystem.rainSide then SkySystem.rainSide() else nil
+	if side then
+		surface.air.rain, surface.air.rainTone = { side.X, side.Z }, rgb(Theme.Sea.rain)
+	end
 end
 
 local function vectors(into: { Vector3 }, a: number, b: number)
@@ -3535,6 +3644,7 @@ end
 local function paint(target: Sheet, a: number, b: number, lace: boolean)
 	local s = surface
 	local nIds, nVals, cIds, cVals, aVals = {}, {}, {}, {}, {}
+	local storm = if s.air then s.air.grey else 0
 	local k = 0
 	for n, i in target.map do
 		if i >= a and i <= b then
@@ -3544,7 +3654,7 @@ local function paint(target: Sheet, a: number, b: number, lace: boolean)
 			if lace then
 				local m = s.light[i]
 				cVals[k] = Theme.Sea.foam:Lerp(Theme.Sea.light, m)
-				aVals[k] = math.clamp(s.foam[i], 0, 0.92)
+				aVals[k] = math.clamp(s.foam[i] * (1 + Config.Light.FoamLift * storm), 0, 0.95)
 			else
 				cVals[k] = Color3.new(s.r[i], s.g[i], s.b[i])
 			end
@@ -3742,6 +3852,9 @@ function SeaRender.step(dt: number)
 	if spray then
 		spray:step(dt, surface, eye, now)
 	end
+	if glints then
+		glints:step(dt, surface, eye, now)
+	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
@@ -3754,7 +3867,10 @@ local function clear()
 	if spray then
 		spray:destroy()
 	end
-	collars, spray = nil, nil
+	if glints then
+		glints:destroy()
+	end
+	collars, spray, glints = nil, nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -3830,6 +3946,7 @@ local function build(level: number): boolean
 	end
 	if folder then
 		spray = SeaSpray.new(folder, level)
+		glints = SeaGlint.new(folder, level)
 	end
 	lightUp()
 	buildFar()
@@ -4215,15 +4332,15 @@ UI.Sea = {
 	cradle = { deep = hex("#3A5560"), mid = hex("#6F9196"), shallow = hex("#B9C9B6"), glow = hex("#A9C6BB") },
 	bay = { deep = hex("#3A5A60"), mid = hex("#5F8A8C"), shallow = hex("#AEBFAE"), glow = hex("#9CC0B2") },
 	sunless = { deep = hex("#20303C"), mid = hex("#3A4F58"), shallow = hex("#7A8A88"), glow = hex("#6A8890") },
-	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"),
+	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"), rain = hex("#626B76"),
 	-- the sky as the water mirrors it, by the hour (the mist look's haze, a little greyer): low beside the sun, low away from it, overhead; road = strength of the sun's road
 	Sky = {
 		{ hour = 0, toward = hex("#5A6C94"), away = hex("#3E4C78"), high = hex("#222B52"), sun = hex("#B4C8F0"), road = 0.35 },
 		{ hour = 5.5, toward = hex("#8C86A8"), away = hex("#56628E"), high = hex("#36427A"), sun = hex("#D8C8D8"), road = 0.3 },
-		{ hour = 7.2, toward = hex("#ECDEC8"), away = hex("#7688C4"), high = hex("#7C82B8"), sun = hex("#FFE2BA"), road = 1 },
+		{ hour = 7.2, toward = hex("#ECDEC8"), away = hex("#7688C4"), high = hex("#7C82B8"), sun = hex("#FFEBCE"), road = 1 },
 		{ hour = 11, toward = hex("#F0E6D2"), away = hex("#9CA0C4"), high = hex("#7EA6BE"), sun = hex("#FFEED4"), road = 0.7 },
-		{ hour = 16, toward = hex("#FAE0BA"), away = hex("#9288B8"), high = hex("#7A9CB8"), sun = hex("#FFE0B4"), road = 1 },
-		{ hour = 17.9, toward = hex("#F6B28C"), away = hex("#7A68A4"), high = hex("#565C94"), sun = hex("#FFBE80"), road = 1.35 },
+		{ hour = 16, toward = hex("#FAE0BA"), away = hex("#9288B8"), high = hex("#7A9CB8"), sun = hex("#FFEBCE"), road = 1 },
+		{ hour = 17.9, toward = hex("#F6B28C"), away = hex("#7A68A4"), high = hex("#565C94"), sun = hex("#FFCB94"), road = 1.35 },
 		{ hour = 19.2, toward = hex("#8E86A4"), away = hex("#56628E"), high = hex("#36427A"), sun = hex("#CEC4DC"), road = 0.3 },
 	},
 	Under = { Tint = hex("#5C8C94"), Fog = hex("#2B5560") },

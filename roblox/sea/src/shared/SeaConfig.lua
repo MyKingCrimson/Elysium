@@ -203,14 +203,16 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 Config.Light = {
 	Sky = 0.85, SkyMost = 0.36, Rough = 0.035, Through = 0.6, ThroughSun = 1.2,
 	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid
-	Path = { Wide = 0.15, Near = 7, Close = { 30, 170 }, Across = 4.2, Along = 1.5, Drift = 0.35, Most = 0.72, Low = 0.6, Fade = { 1500, 2040 } },
+	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 4.2, Along = 1.5, Drift = 0.35, Most = 0.72, Low = 0.6, Fade = { 1500, 2040 } },
 	-- pale mist that lies in the troughs between far crests
 	Mist = { From = 160, Full = 1100, Most = 0.55, High = 34 },
 	Shelf = 0.2, -- clear shallow water glows this much brighter: the light comes back from the sand
 	Clear = 0.92, -- how much of the mirrored sky and sun clear shallow water and the reefs leave out: there the floor's colour wins
 	Height = 0.16, HeightFull = 26, -- troughs darker and crests lighter by this share, in full from this many studs
 	Cloud = { Size = 1500, Dark = 0.18, Wind = { 9, 5 } }, -- drifting shadows: studs across, how dark, studs a second
-	Streak = { Across = 13, Along = { 60, 190 }, Gap = 230, From = 9, Full = 34, Most = 0.42 }, -- foam lines down the wind, short and long ones with gaps, on seas between these heights
+	Streak = { Across = 13, Along = { 60, 190 }, Gap = 230, From = 9, Full = 34, Most = 0.55 }, -- foam lines down the wind, short and long ones with gaps, on seas between these heights
+	Rain = { From = 350, Full = 1500, Most = 0.9, Inner = 0.966, Outer = 0.906 }, -- far waves disappear in the sky's veil of rain: distances, and the cosines of its half width
+	FoamLift = 0.3, -- foam keeps this much of its white in a storm's dark, so that a captain can read the waves
 	Grey = 1, -- how grey the sky on the water gets in a storm
 }
 
@@ -233,6 +235,10 @@ Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100
 -- Water torn off the crests by the wind: emitters by quality level, how far, from which foam on.
 -- Water a ship's bow throws: ships at once and particles a second by quality level, from which strength, how high at full force.
 Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, From = 0.18, Cruise = 0.45, Up = { 10, 34 }, Size = { 2.5, 9 }, Life = { 0.7, 1.5 }, Every = 0.1 }
+-- Glints on the path of light: how many places by quality level, from and to which distance, Size = studs per stud of distance, Flat = squashed low,
+-- High = share left when the sun stands high, Pale = towards white, Road = from which strength of the sun's path on.
+Config.Glint = { Count = { 16, 32, 56, 80 }, From = 28, To = 1500, Every = 0.55, Life = { 0.5, 1.1 }, Size = 0.02, Flat = -0.8, Aside = 1.2, Clear = 0.12, Brightness = 1.4,
+	High = 0.35, Pale = 0.35, Road = 0.4, Texture = "rbxasset://textures/particles/smoke_main.dds" }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 
