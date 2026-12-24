@@ -5,7 +5,9 @@
 -- Public: opacity(facing, rim, foam, grey, open) -> 0..1, night(hour) -> 0..1, seen(depth, kind, night, grey, open) -> 0..1, tone(colour, deep, depth, light, night, grey, open) -> Color3
 
 local here = script.Parent :: any
-local CLEAR = require(here.SeaConfig).Clear
+local Config = require(here.SeaConfig)
+local CLEAR = Config.Clear
+local BEHIND = CLEAR.Tone * Config.Look.StrokeTone -- the dark behind the clear water against the region's deep colour; what fades must end in that, or it stays visible as a pale shape
 
 local SeaClear = {}
 local min, max = math.min, math.max
@@ -39,6 +41,9 @@ end
 -- The engine puts no fog inside the water, so whatever lives there takes on its colour by itself, in three steps:
 -- tinted just under the surface, then only a darker shape, then nothing but water. light = the thing shines by itself: it has no dark shape.
 function SeaClear.tone(colour: Color3, deep: Color3, depth: number, light: boolean, night: number, grey: number, open: number): Color3
+	-- a light's body takes no shade from the night around it, so what it fades into is darkened here
+	local k = if light then BEHIND * (1 - CLEAR.Dim * night) else BEHIND
+	deep = Color3.new(deep.R * k, deep.G * k, deep.B * k)
 	if light then
 		return deep:Lerp(colour, SeaClear.seen(depth, "light", night, grey, open))
 	end

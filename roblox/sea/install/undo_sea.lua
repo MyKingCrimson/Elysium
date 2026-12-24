@@ -209,13 +209,13 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 -- Most = how clear straight down, Open = share of it left over the open deep, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
 -- Drift = { studs across, studs a second, least share }: clearer and murkier patches that pass over what is below, so that it comes and goes,
 -- Drop = how far below the water the middle of its part hangs (drawing order), Floor = height of the dark that lies behind everything (under the deepest dive), Tone = its brightness against the region's deep colour,
--- Reach = the depth at which colour and detail, then the bare dark shape, then a light's own body are gone; open = share left in the open sea, storm = share a storm takes from it; Shape = brightness of that shape against the deep; Dusk = hours from noon between day and night.
+-- Reach = the depth at which colour and detail, then the bare dark shape, then a light's own body are gone; open = share left in the open sea, storm = share a storm takes from it; Shape = brightness of that shape against the deep; Dim = how much darker the water round a shining body is at night; Dusk = hours from noon between day and night.
 -- Glow = strength of the reefs' own light at night, Cluster = { studs across one group of shining corals, light left between the groups }, Violet = share of the second colour, Breath = studs across and seconds of its slow pulse; Spots = most things painted from below, Slide = how far the line of sight is followed below the water at most, in shares of the way from the eye to the water,
 -- Halo = share of a light's shine on the clear water above it at night (half of it by day) and Shine = how far it may close that water, Gloom = how strongly a dark body darkens the water above it, Veil = { share of the water's own light left over it, share of its own colour }, Feather = { studs its edge is soft, more of it per stud of depth }, Bend = how far the slope of a wave bends the sight of it, Through = how closed the water still is over such a body, FromBelow = how closed the surface is for a swimmer looking up.
 Config.Clear = {
 	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.54, Open = 0.64, Flat = 0.1, Steep = 0.62, Rim = 0.3, Storm = 0.5, Drift = { 46, 5, 0.35 }, Drop = 400, Floor = -230, Tone = 0.75,
 	Reach = { detail = { day = 62, night = 22, open = 0.4, storm = 0.5 }, shape = { day = 90, night = 50, open = 0.62, storm = 0.4 }, light = { day = 45, night = 72, open = 0.95, storm = 0.3 } },
-	Shape = 0.3, Dusk = { 5.4, 7 }, Glow = 0.4, Cluster = { 34, 0.12 }, Violet = 0.55, Breath = { 90, 6 }, Spots = 24, Slide = 1.5, Halo = 0.85, Shine = 0.86, Gloom = 1, Veil = { 0.34, 0.35 }, Feather = { 2, 0.1 }, Bend = 0.3, Through = 0.48, FromBelow = 0.55,
+	Shape = 0.3, Dim = 0.4, Dusk = { 5.4, 7 }, Glow = 0.4, Cluster = { 34, 0.12 }, Violet = 0.55, Breath = { 90, 6 }, Spots = 24, Slide = 1.5, Halo = 0.85, Shine = 0.86, Gloom = 1, Veil = { 0.34, 0.35 }, Feather = { 2, 0.1 }, Bend = 0.3, Through = 0.48, FromBelow = 0.55,
 }
 
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
@@ -1981,7 +1981,9 @@ return SeaLight
 -- Public: opacity(facing, rim, foam, grey, open) -> 0..1, night(hour) -> 0..1, seen(depth, kind, night, grey, open) -> 0..1, tone(colour, deep, depth, light, night, grey, open) -> Color3
 
 local here = script.Parent :: any
-local CLEAR = require(here.SeaConfig).Clear
+local Config = require(here.SeaConfig)
+local CLEAR = Config.Clear
+local BEHIND = CLEAR.Tone * Config.Look.StrokeTone -- the dark behind the clear water against the region's deep colour; what fades must end in that, or it stays visible as a pale shape
 
 local SeaClear = {}
 local min, max = math.min, math.max
@@ -2015,6 +2017,9 @@ end
 -- The engine puts no fog inside the water, so whatever lives there takes on its colour by itself, in three steps:
 -- tinted just under the surface, then only a darker shape, then nothing but water. light = the thing shines by itself: it has no dark shape.
 function SeaClear.tone(colour: Color3, deep: Color3, depth: number, light: boolean, night: number, grey: number, open: number): Color3
+	-- a light's body takes no shade from the night around it, so what it fades into is darkened here
+	local k = if light then BEHIND * (1 - CLEAR.Dim * night) else BEHIND
+	deep = Color3.new(deep.R * k, deep.G * k, deep.B * k)
 	if light then
 		return deep:Lerp(colour, SeaClear.seen(depth, "light", night, grey, open))
 	end
@@ -4708,7 +4713,7 @@ UI.Sea = {
 		{ hour = 17.9, toward = hex("#F6B28C"), away = hex("#7A68A4"), high = hex("#565C94"), sun = hex("#FFCB94"), road = 1.35 },
 		{ hour = 19.2, toward = hex("#8E86A4"), away = hex("#56628E"), high = hex("#36427A"), sun = hex("#CEC4DC"), road = 0.3 },
 	},
-	Glow = { hex("#3FE0C8"), hex("#8E7BFF") }, -- the living light of the reefs at night: two colours in patches
+	Glow = { hex("#3FE0C8"), hex("#7A80FF") }, -- the living light of the reefs at night: two colours in patches
 	Under = { Tint = hex("#5C8C94"), Fog = hex("#2B5560") },
 	Finds = {
 		Wood = hex("#5D4B3C"), Metal = hex("#6E6A5E"), Gold = hex("#C9A14A"),

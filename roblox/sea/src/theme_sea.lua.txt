@@ -19,7 +19,7 @@ UI.Sea = {
 		{ hour = 17.9, toward = hex("#F6B28C"), away = hex("#7A68A4"), high = hex("#565C94"), sun = hex("#FFCB94"), road = 1.35 },
 		{ hour = 19.2, toward = hex("#8E86A4"), away = hex("#56628E"), high = hex("#36427A"), sun = hex("#CEC4DC"), road = 0.3 },
 	},
-	Glow = { hex("#3FE0C8"), hex("#8E7BFF") }, -- the living light of the reefs at night: two colours in patches
+	Glow = { hex("#3FE0C8"), hex("#7A80FF") }, -- the living light of the reefs at night: two colours in patches
 	Under = { Tint = hex("#5C8C94"), Fog = hex("#2B5560") },
 	Finds = {
 		Wood = hex("#5D4B3C"), Metal = hex("#6E6A5E"), Gold = hex("#C9A14A"),
