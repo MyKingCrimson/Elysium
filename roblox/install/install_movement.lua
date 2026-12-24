@@ -2051,6 +2051,13 @@ end
 			-- air dash: hold height while it lasts
 			vel = Vector3.new(vel.X, 0, vel.Z)
 ]=] }, { [=[
+end)
+
+-- camera: wider at speed, tilted on a wall ------------------------------------------
+RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 2, function(dt)
+	local cam = workspace.CurrentCamera
+	if not (cam and root and root.Parent) then return end
+	local C = CFG.Camera
 	local speed = flat(root.AssemblyLinearVelocity).Magnitude
 	local k = 1 - math.exp(-C.Smooth * dt)
 	local wantFov = C.Fov * math.clamp((speed - C.FovFrom) / (C.FovTo - C.FovFrom), 0, 1)
@@ -2071,6 +2078,15 @@ end
 end)
 
 ]=], [=[
+end)
+
+-- camera: wider at speed, tilted on a wall ------------------------------------------
+-- Before the head-injury sway (ConditionClient, + 2) and the mining shake (+ 5): those take themselves off again next
+-- frame, and find the look they had only when nothing moves the camera after them.
+RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	local cam = workspace.CurrentCamera
+	if not (cam and root and root.Parent) then return end
+	local C = CFG.Camera
 	local speed = flat(root.AssemblyLinearVelocity).Magnitude
 	local k = 1 - math.exp(-C.Smooth * dt)
 	local wantFov = C.Fov * math.clamp((speed - C.FovFrom) / (C.FovTo - C.FovFrom), 0, 1)

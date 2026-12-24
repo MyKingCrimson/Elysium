@@ -633,7 +633,9 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 -- camera: wider at speed, tilted on a wall ------------------------------------------
-RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 2, function(dt)
+-- Before the head-injury sway (ConditionClient, + 2) and the mining shake (+ 5): those take themselves off again next
+-- frame, and find the look they had only when nothing moves the camera after them.
+RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local cam = workspace.CurrentCamera
 	if not (cam and root and root.Parent) then return end
 	local C = CFG.Camera
