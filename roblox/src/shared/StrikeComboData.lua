@@ -17,7 +17,7 @@ return {
 			Body = S.Cut:Lerp(S.FireHot, 0.35), Rim = S.FireHot, Linger = { 0.2, 0.24 }, Still = true, Width = 0.45, Emission = 0.6,
 			Burn = { Paper = S.Cut:Lerp(S.FireHot, 0.35), Lip = S.FireHot, Hot = S.Fire, Char = S.FireDeep:Lerp(Theme.Color.Bg, 0.6), Grain = 5.3, LipWide = 0.26, CharWide = 0.34 }, -- Grain = how many holes along the cut; shares of a spot's life its glowing lip and its char last
 		},
-		Light = { Color = S.Fire, Brightness = 2.6, Range = 15, Fade = 0.6 },
+		Light = { Color = S.Fire:Lerp(S.FireHot, 0.6), Brightness = 1.7, Day = 0.6, Range = 16, Fade = 0.6 },
 		Along = 0.95, Cap = { [0] = 1, 2, 3, 4 },
 		Reach = { 1.7, 2.7, 4.1 }, Spread = { 0.6, 0.7, 1.15 }, -- studs the ground fire has eaten after the first hit, the next ones, a power move; seconds it takes
 		Stone = 0.55, -- share of that on ground that is not grass, leaves or earth
@@ -27,12 +27,12 @@ return {
 		Burn = { 0.5, 1 }, Again = { 0.42, 0.55 }, -- seconds a spot feeds flames, seconds between two of its flames
 		Body = { [0] = 5, 9, 14, 19 }, Heat = { 0.8, 0.7, 1.1 }, Starve = 0.5, Cool = 1.3, -- flames per second on the victim at full heat; heat a hit adds; seconds after the last hit it starts to starve, heat lost per second then
 		Own = 0.4, -- share of that on the player's own body
-		CutFlames = { [0] = 4, 8, 13, 18 }, CutEmbers = { [0] = 0, 2, 4, 6 }, -- off the burning cut
+		CutFlames = { [0] = 5, 10, 16, 22 }, CutEmbers = { [0] = 0, 2, 4, 6 }, CutEarly = 0.85, CutEvery = 0.5, CutSize = { 0.5, 1.3 }, CutFeed = 0.06, -- off the burning cut: how many, the share that catches behind the blade, studs of cut for each, how big they are, seconds the rest takes
 		Limbs = { "UpperTorso", "LowerTorso", "RightUpperArm", "LeftUpperArm", "UpperTorso", "Head" },
 		Puffs = {
-			LickS = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.22, 0.34 }, Speed = { 0.4, 1.2 }, Spread = 20, Rise = 2, Drag = 1, Size = { 1.6, 1.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } }, -- off the burning cut
+			LickS = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.2, 0.3 }, Speed = { 0.4, 1.2 }, Spread = 20, Rise = 2, Drag = 1, Size = { 1.3, 1.1 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } }, -- off the burning cut
 			LickA = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.4, 0.55 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 2.1, 2.3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
-			LickB = { Asset = "FireStrikeLickB", Flipbook = 8, Upright = true, Life = { 0.42, 0.6 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 3, 3.3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
+			LickB = { Asset = "FireStrikeLickB", Flipbook = 8, Upright = true, Life = { 0.42, 0.6 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 2.6, 2.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
 			GroundS = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.6, 0.75 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 1.9, 1.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			GroundL = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.65, 0.85 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 3.6, 2.8 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			Ember = { Asset = "StrikeGlow", Life = { 0.6, 1.3 }, Speed = { 2, 7 }, Spread = 70, Rise = 2, Drag = 1.6, Size = { 0.11, 0.02 }, Alpha = { 0, 0.4 }, Emission = 1, Bright = 2, Colors = { S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 0, 2, 5, 8 } },
@@ -44,13 +44,13 @@ return {
 	storm = {
 		Name = "Storm", Element = "StormDelay", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Cut = { Body = S.Storm, Rim = S.StormCore, Linger = { 0.06, 0.08 }, Width = 0.28, Emission = 0.2 }, -- near silent
-		Light = { Color = S.StormLight, Brightness = 2.6, Range = 16, Fade = 0.24, Hard = 0.034, Rest = 0.5, Flash = true },
+		Light = { Color = S.StormLight:Lerp(S.StormCore, 0.5), Brightness = 2, Range = 16, Fade = 0.24, Hard = 0.034, Rest = 0.5, Flash = true },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 },
 		Delay = { 0.13, 0.27 }, -- seconds from the hit to the bolt: quick, power move. Looks only: the damage is the server's and already done
 		Send = { 0.35, 1 }, ChargeSize = 3.5, BoltSize = { 2, 4.5 },
 		-- stones that lift while it waits
 		Stones = { [0] = 0, 10, 18, 28 }, Stone = { 0.18, 0.62 }, Around = { 0.9, 3.6 }, Lift = { 2.4, 6 }, Fall = 70, Kick = 11, Rest = 0.7, -- edge length, studs from the victim, studs they rise, gravity, sideways push of a power bolt, seconds they lie before they fade
-		StoneColor = Theme.Color.Fog:Lerp(Theme.Color.Bg, 0.2), Material = Enum.Material.Slate,
+		StoneColor = Theme.Color.Fog:Lerp(S.Cut, 0.35), Material = Enum.Material.SmoothPlastic, -- the place's painted Slate and Rock turn them into black lumps
 		-- faint threads that feel their way up before a power bolt
 		Leaders = { [0] = 0, 2, 4, 6 }, LeaderAlpha = 0.45, LeaderWidth = 0.14, LeaderHigh = { 1.8, 3.8 },
 		-- quick hit: blade to body, over the shoulder, into the ground
@@ -73,7 +73,7 @@ return {
 		Needs = { "SeaStrikeSkin" }, Mesh = "SeaStrikeSheet", -- a skinned sheet in ReplicatedStorage.StrikeAssets (models/strikefx/sea_sheet.py), 1,760 triangles
 		Cut = { Body = S.SeaPale, Rim = S.SeaFoam, Linger = { 0.05, 0.06 }, Width = 0.32, Emission = 0.1 },
 		Along = 1, Cap = { [0] = 1, 1, 2, 3 },
-		Water = S.Sea:Lerp(S.SeaDeep, 0.6), Clear = 0.3, OwnClear = 0.6, WaveClear = 0.12, -- how see-through: on the leash, on the striker's or victim's own screen, as a wave
+		Water = S.Sea:Lerp(S.SeaDeep, 0.6), Clear = 0.3, OwnClear = 0.5, WaveClear = 0.12, -- how see-through: on the leash, on the striker's or victim's own screen, as a wave
 		-- the leash: one sheet on the path the blade has travelled, always late, outside the swing
 		Outside = 1.4, Chase = { 34, 8 }, Late = 0.12, -- studs beyond the blade's path; it runs after the blade at this many studs per second, plus this for each stud it is behind; seconds it waits before it follows the next cut
 		Long = { 7, 9.5 }, Wide = { 1.8, 2.7 }, Low = 1, High = 4.6, -- its length and width after the first hit and with all its water; never lower than this over the ground, never higher (heads stay clear)
@@ -90,7 +90,7 @@ return {
 		Puffs = {
 			Spray = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.5 }, Speed = { 2, 6 }, Spread = 40, Rise = -34, Size = { 0.14, 0.05 }, Alpha = { 0.1, 0.6 }, Emission = 0, Velocity = true, Colors = { S.SeaFoam, S.SeaPale }, ZOffset = 0.2, Count = { [0] = 0, 1, 1, 2 } },
 			Crown = { Asset = "SeaStrikeDrop", Life = { 0.4, 0.7 }, Speed = { 6, 14 }, Spread = 42, Rise = -36, Size = { 0.2, 0.06 }, Alpha = { 0.05, 0.6 }, Emission = 0, Velocity = true, Colors = { S.SeaFoam, S.SeaPale }, ZOffset = 0.3, Count = { [0] = 3, 5, 8, 11 } },
-			Mist = { Asset = "Dust", Lit = true, Life = { 0.5, 0.85 }, Speed = { 2, 6 }, Spread = 50, Drag = 2, Rise = -3, Size = { 0.9, 2.4 }, Alpha = { 0.6, 0.85 }, Emission = 0, Colors = { S.SeaFoam }, ZOffset = 0, Count = { [0] = 0, 1, 1, 2 } },
+			Mist = { Asset = "Dust", Lit = true, Life = { 0.5, 0.85 }, Speed = { 2, 6 }, Spread = 50, Drag = 2, Rise = -3, Size = { 0.8, 1.8 }, Alpha = { 0.72, 0.9 }, Emission = 0, Colors = { S.SeaFoam }, ZOffset = 0, Count = { [0] = 0, 1, 1, 2 } },
 		},
 	},
 
@@ -98,7 +98,7 @@ return {
 		Name = "Holy", Element = "HolyDrawing", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "HolyStrikeWedge", "HolyStrikeStar" },
 		Cut = { Body = S.HolyCore, Rim = S.Holy:Lerp(S.HolyLight, 0.6), Linger = { 0.16, 0.2 }, Still = true, Width = 0.4, Emission = 0.2 }, -- white with a gold edge (critic, Dec 24)
-		Light = { Color = S.HolyLight, Brightness = 1.7, Range = 16, Fade = 1.05, Rise = 0.12 },
+		Light = { Color = S.HolyLight:Lerp(S.HolyCore, 0.45), Brightness = 1.3, Range = 16, Fade = 1.05, Rise = 0.12 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 },
 		-- the Wholeness sign (owner's pick for holy magic): four wedges round a star, in units of Size; head x, y, tail x, y
 		Wedges = { { -0.86, 0.13, -0.12, 0.76 }, { 0.86, -0.13, 0.12, -0.76 }, { 0.13, 0.86, 0.76, 0.12 }, { -0.13, -0.86, -0.76, -0.12 } },

@@ -64,6 +64,12 @@ local function groundUnder(at: Vector3, ignore: { Instance }): (Vector3, Vector3
 	if not hit then return at - UP * 3, UP, false end
 	local m = hit.Material
 	local soft = m == Enum.Material.Grass or m == Enum.Material.LeafyGrass or m == Enum.Material.Ground or m == Enum.Material.Mud
+	if not soft then
+		-- the map's own ground is painted plastic: its facets say what they are, the older ones only show it by their colour
+		local kind, c = hit.Instance:GetAttribute("Ground"), hit.Instance.Color
+		if kind then soft = kind == "Grass" or kind == "Earth"
+		elseif m == Enum.Material.SmoothPlastic then soft = c.G > c.R * 0.85 and c.G > c.B * 1.25 end
+	end
 	return hit.Position, if hit.Normal.Y > 0.4 then hit.Normal else UP, soft
 end
 
@@ -89,9 +95,9 @@ local CUT_FLAME = { "LickS" }
 local LICK = { { "LickA" }, { "LickB" } }
 local FLOOR_FLAME = { { "GroundS" }, { "GroundL" } }
 
-local function flame(row: any, names: { string }, at: Vector3)
+local function flame(row: any, names: { string }, at: Vector3, size: number?)
 	-- a flame stands on the lower third of its picture
-	kit.burst(row, names, at + UP * (row.Puffs[names[1]].Size[1] * 0.36), UP, Vector3.zero, 1, 1)
+	kit.burst(row, names, at + UP * (row.Puffs[names[1]].Size[1] * (size or 1) * 0.36), UP, Vector3.zero, 1, size or 1)
 end
 
 -- WorldTouch owns the burn edge, so that flames stand on the scorch line; without it a plain ragged circle.
@@ -188,19 +194,37 @@ local function burn(row: any, f: Fire)
 end
 
 local fire = {
-	-- the cut that was left in the air feeds flames while it burns away (StrikeFX draws the burning, row.Cut.Burn)
+	-- the first flames catch right behind the blade, so that they sit on the cut and not where it has been
+	feed = function(s: any, at: Vector3)
+		local row = s.row
+		local before = s.points[#s.points - 1]
+		if not before then return end
+		local step, most = (at - before).Magnitude, row.CutFlames[kit.host.level()] * row.CutEarly
+		local fed = s.flames or 0
+		-- a fast blade is studs further each time: the flames are laid out evenly along the way in between
+		while fed < most and s.travelled >= row.CutEvery * (fed + 2) do
+			fed += 1
+			-- never in step: a row of equal flames reads as candles
+			local back = (s.travelled - row.CutEvery * (fed + 0.6 + 0.8 * math.random())) / math.max(step, 1e-3)
+			flame(row, CUT_FLAME, at:Lerp(before, math.clamp(back, 0, 1)) - UP * 0.15, between(row.CutSize))
+		end
+		s.flames = fed
+	end,
+	-- the cut that was left in the air feeds the rest while it burns away (StrikeFX draws the burning, row.Cut.Burn)
 	stop = function(s: any)
 		local row = s.row
 		local n = #s.points
 		local flames, embers = row.CutFlames[kit.host.level()], row.CutEmbers[kit.host.level()]
 		if n < 3 then return end
-		local t0, fed, thrown = os.clock(), 0, 0
+		local t0, fed, thrown = os.clock(), s.flames or 0, 0
 		kit.host.run({
 			step = function(now: number): boolean
-				local u = (now - t0) / 0.26
+				local u = (now - t0) / row.CutFeed
 				while fed < flames * math.min(u, 1) do
 					fed += 1
-					flame(row, CUT_FLAME, s.points[math.random(math.ceil(n * 0.4), math.max(1, math.floor(n * 0.9)))] - UP * 0.25)
+					local x = lerp(1, n - 0.01, 0.15 + 0.8 * math.random())
+					local k = math.floor(x)
+					flame(row, CUT_FLAME, s.points[k]:Lerp(s.points[k + 1], x - k) - UP * 0.15, row.CutSize[1])
 				end
 				while thrown < embers * math.min(u, 1) do
 					thrown += 1
@@ -867,7 +891,8 @@ local sea = {
 		local template = sheetTemplate(row)
 		if not template or not kit.claim(row) then return end
 		local skin = kit.takeSkin(template, if kit.isNight() then row.Water:Lerp(Color3.new(), 0.25) else row.Water, Enum.Material.SmoothPlastic, 0.12, sheetBones)
-		skin.part.TextureID = kit.image("SeaStrikeSkin") or ""
+		-- a see-through part shows only the painted streaks of a plain texture: the sheet in the place carries them as an overlay on its own colour
+		if not skin.part:FindFirstChildOfClass("SurfaceAppearance") then skin.part.TextureID = kit.image("SeaStrikeSkin") or "" end
 		skin.part.Transparency = 1
 		local lip, crest = {}, {}
 		if kit.host.level() >= row.Lip.From then
@@ -918,7 +943,7 @@ local sea = {
 -- Holy: a drawing. Nothing moves. Each hit presses straight lines of light into the air; the last completes the sign, and light comes down.
 ---------------------------------------------------------------------------
 type Stroke = { shade: any, lit: any, print: any, at: number, star: boolean, out: number? }
-type Sign = { target: Model, centre: Vector3, face: Vector3, side: Vector3, foot: Vector3, strokes: { [number]: Stroke }, last: number, whole: number?, shafts: { any }, gone: boolean, scale: number, moted: number }
+type Sign = { target: Model, centre: Vector3, face: Vector3, side: Vector3, foot: Vector3, fall: Vector3, strokes: { [number]: Stroke }, last: number, whole: number?, shafts: { any }, gone: boolean, scale: number, moted: number }
 local signs: { [Model]: Sign } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Places one flat picture from `tail` to `head` (its width lies along `across`).
@@ -966,18 +991,21 @@ end
 local function lightFalls(row: any, sign: Sign)
 	local camera = workspace.CurrentCamera
 	if not camera then return end
-	local look = unit((sign.foot - camera.CFrame.Position) * FLAT, Vector3.zAxis)
+	-- the light finds the victim, who may have been driven a step or two away from the sign
+	local root = kit.rootOf(sign.target)
+	if root and (root.Position - sign.foot).Magnitude <= row.Moved * sign.scale then sign.fall = groundUnder(root.Position, { sign.target }) + UP * 0.12 end
+	local look = unit((sign.fall - camera.CFrame.Position) * FLAT, Vector3.zAxis)
 	local side = look:Cross(UP)
 	for i = 1, row.Count[kit.host.level()] do
 		local spec = row.Shafts[i]
 		local link = kit.takeLink(kit.image("HolyStrikeShaft"), row.Shaft, if kit.isNight() then 1 else 0.6, 0, 1)
-		local base = sign.foot + side * (spec.Side * sign.scale) + look * 0.9
+		local base = sign.fall + side * (spec.Side * sign.scale) + look * 0.9
 		link.a0.WorldPosition, link.a1.WorldPosition = base, base + UP * row.High
 		link.beam.Width0, link.beam.Width1 = spec.Width * sign.scale, spec.Width * sign.scale
 		table.insert(sign.shafts, { link = link, spec = spec })
 	end
-	kit.shine(row, function(): Vector3? return sign.foot + UP * 6.5 end, true)
-	touch("Bless", sign.foot, { Size = row.Send.Size * sign.scale, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
+	kit.shine(row, function(): Vector3? return sign.fall + UP * 6.5 end, true)
+	touch("Bless", sign.fall, { Size = row.Send.Size * sign.scale, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
 end
 
 local function stand(row: any, sign: Sign)
@@ -1037,7 +1065,7 @@ local function stand(row: any, sign: Sign)
 				end
 				if light < row.After and now >= sign.moted then
 					sign.moted = now + 0.12
-					for _ = 1, 2 do kit.burst(row, { "Mote" }, sign.foot + sign.side * ((math.random() - 0.5) * 5) + sign.face * ((math.random() - 0.5) * 5) + UP * (math.random() * 4), UP, Vector3.zero, 1, 1) end
+					for _ = 1, 2 do kit.burst(row, { "Mote" }, sign.fall + sign.side * ((math.random() - 0.5) * 5) + sign.face * ((math.random() - 0.5) * 5) + UP * (math.random() * 4), UP, Vector3.zero, 1, 1) end
 				end
 			end
 			return alive
@@ -1066,7 +1094,7 @@ local holy = {
 			local scale = bulk(root)
 			local foot = groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
 			local made: Sign = {
-				target = info.target, centre = root.Position + UP * (row.Up * scale) + way * row.Behind, face = face, side = UP:Cross(face).Unit, foot = foot + UP * 0.12,
+				target = info.target, centre = root.Position + UP * (row.Up * scale) + way * row.Behind, face = face, side = UP:Cross(face).Unit, foot = foot + UP * 0.12, fall = foot + UP * 0.12,
 				strokes = {}, last = now, whole = nil, shafts = {}, gone = false, scale = scale, moted = 0,
 			}
 			signs[info.target] = made

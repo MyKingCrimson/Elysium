@@ -114,7 +114,7 @@ return {
 			Body = S.Cut:Lerp(S.FireHot, 0.35), Rim = S.FireHot, Linger = { 0.2, 0.24 }, Still = true, Width = 0.45, Emission = 0.6,
 			Burn = { Paper = S.Cut:Lerp(S.FireHot, 0.35), Lip = S.FireHot, Hot = S.Fire, Char = S.FireDeep:Lerp(Theme.Color.Bg, 0.6), Grain = 5.3, LipWide = 0.26, CharWide = 0.34 }, -- Grain = how many holes along the cut; shares of a spot's life its glowing lip and its char last
 		},
-		Light = { Color = S.Fire, Brightness = 2.6, Range = 15, Fade = 0.6 },
+		Light = { Color = S.Fire:Lerp(S.FireHot, 0.6), Brightness = 1.7, Day = 0.6, Range = 16, Fade = 0.6 },
 		Along = 0.95, Cap = { [0] = 1, 2, 3, 4 },
 		Reach = { 1.7, 2.7, 4.1 }, Spread = { 0.6, 0.7, 1.15 }, -- studs the ground fire has eaten after the first hit, the next ones, a power move; seconds it takes
 		Stone = 0.55, -- share of that on ground that is not grass, leaves or earth
@@ -124,12 +124,12 @@ return {
 		Burn = { 0.5, 1 }, Again = { 0.42, 0.55 }, -- seconds a spot feeds flames, seconds between two of its flames
 		Body = { [0] = 5, 9, 14, 19 }, Heat = { 0.8, 0.7, 1.1 }, Starve = 0.5, Cool = 1.3, -- flames per second on the victim at full heat; heat a hit adds; seconds after the last hit it starts to starve, heat lost per second then
 		Own = 0.4, -- share of that on the player's own body
-		CutFlames = { [0] = 4, 8, 13, 18 }, CutEmbers = { [0] = 0, 2, 4, 6 }, -- off the burning cut
+		CutFlames = { [0] = 5, 10, 16, 22 }, CutEmbers = { [0] = 0, 2, 4, 6 }, CutEarly = 0.85, CutEvery = 0.5, CutSize = { 0.5, 1.3 }, CutFeed = 0.06, -- off the burning cut: how many, the share that catches behind the blade, studs of cut for each, how big they are, seconds the rest takes
 		Limbs = { "UpperTorso", "LowerTorso", "RightUpperArm", "LeftUpperArm", "UpperTorso", "Head" },
 		Puffs = {
-			LickS = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.22, 0.34 }, Speed = { 0.4, 1.2 }, Spread = 20, Rise = 2, Drag = 1, Size = { 1.6, 1.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } }, -- off the burning cut
+			LickS = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.2, 0.3 }, Speed = { 0.4, 1.2 }, Spread = 20, Rise = 2, Drag = 1, Size = { 1.3, 1.1 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } }, -- off the burning cut
 			LickA = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.4, 0.55 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 2.1, 2.3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
-			LickB = { Asset = "FireStrikeLickB", Flipbook = 8, Upright = true, Life = { 0.42, 0.6 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 3, 3.3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
+			LickB = { Asset = "FireStrikeLickB", Flipbook = 8, Upright = true, Life = { 0.42, 0.6 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 2.6, 2.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
 			GroundS = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.6, 0.75 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 1.9, 1.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			GroundL = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.65, 0.85 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 3.6, 2.8 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			Ember = { Asset = "StrikeGlow", Life = { 0.6, 1.3 }, Speed = { 2, 7 }, Spread = 70, Rise = 2, Drag = 1.6, Size = { 0.11, 0.02 }, Alpha = { 0, 0.4 }, Emission = 1, Bright = 2, Colors = { S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 0, 2, 5, 8 } },
@@ -141,13 +141,13 @@ return {
 	storm = {
 		Name = "Storm", Element = "StormDelay", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Cut = { Body = S.Storm, Rim = S.StormCore, Linger = { 0.06, 0.08 }, Width = 0.28, Emission = 0.2 }, -- near silent
-		Light = { Color = S.StormLight, Brightness = 2.6, Range = 16, Fade = 0.24, Hard = 0.034, Rest = 0.5, Flash = true },
+		Light = { Color = S.StormLight:Lerp(S.StormCore, 0.5), Brightness = 2, Range = 16, Fade = 0.24, Hard = 0.034, Rest = 0.5, Flash = true },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 },
 		Delay = { 0.13, 0.27 }, -- seconds from the hit to the bolt: quick, power move. Looks only: the damage is the server's and already done
 		Send = { 0.35, 1 }, ChargeSize = 3.5, BoltSize = { 2, 4.5 },
 		-- stones that lift while it waits
 		Stones = { [0] = 0, 10, 18, 28 }, Stone = { 0.18, 0.62 }, Around = { 0.9, 3.6 }, Lift = { 2.4, 6 }, Fall = 70, Kick = 11, Rest = 0.7, -- edge length, studs from the victim, studs they rise, gravity, sideways push of a power bolt, seconds they lie before they fade
-		StoneColor = Theme.Color.Fog:Lerp(Theme.Color.Bg, 0.2), Material = Enum.Material.Slate,
+		StoneColor = Theme.Color.Fog:Lerp(S.Cut, 0.35), Material = Enum.Material.SmoothPlastic, -- the place's painted Slate and Rock turn them into black lumps
 		-- faint threads that feel their way up before a power bolt
 		Leaders = { [0] = 0, 2, 4, 6 }, LeaderAlpha = 0.45, LeaderWidth = 0.14, LeaderHigh = { 1.8, 3.8 },
 		-- quick hit: blade to body, over the shoulder, into the ground
@@ -170,7 +170,7 @@ return {
 		Needs = { "SeaStrikeSkin" }, Mesh = "SeaStrikeSheet", -- a skinned sheet in ReplicatedStorage.StrikeAssets (models/strikefx/sea_sheet.py), 1,760 triangles
 		Cut = { Body = S.SeaPale, Rim = S.SeaFoam, Linger = { 0.05, 0.06 }, Width = 0.32, Emission = 0.1 },
 		Along = 1, Cap = { [0] = 1, 1, 2, 3 },
-		Water = S.Sea:Lerp(S.SeaDeep, 0.6), Clear = 0.3, OwnClear = 0.6, WaveClear = 0.12, -- how see-through: on the leash, on the striker's or victim's own screen, as a wave
+		Water = S.Sea:Lerp(S.SeaDeep, 0.6), Clear = 0.3, OwnClear = 0.5, WaveClear = 0.12, -- how see-through: on the leash, on the striker's or victim's own screen, as a wave
 		-- the leash: one sheet on the path the blade has travelled, always late, outside the swing
 		Outside = 1.4, Chase = { 34, 8 }, Late = 0.12, -- studs beyond the blade's path; it runs after the blade at this many studs per second, plus this for each stud it is behind; seconds it waits before it follows the next cut
 		Long = { 7, 9.5 }, Wide = { 1.8, 2.7 }, Low = 1, High = 4.6, -- its length and width after the first hit and with all its water; never lower than this over the ground, never higher (heads stay clear)
@@ -187,7 +187,7 @@ return {
 		Puffs = {
 			Spray = { Asset = "SeaStrikeDrop", Life = { 0.3, 0.5 }, Speed = { 2, 6 }, Spread = 40, Rise = -34, Size = { 0.14, 0.05 }, Alpha = { 0.1, 0.6 }, Emission = 0, Velocity = true, Colors = { S.SeaFoam, S.SeaPale }, ZOffset = 0.2, Count = { [0] = 0, 1, 1, 2 } },
 			Crown = { Asset = "SeaStrikeDrop", Life = { 0.4, 0.7 }, Speed = { 6, 14 }, Spread = 42, Rise = -36, Size = { 0.2, 0.06 }, Alpha = { 0.05, 0.6 }, Emission = 0, Velocity = true, Colors = { S.SeaFoam, S.SeaPale }, ZOffset = 0.3, Count = { [0] = 3, 5, 8, 11 } },
-			Mist = { Asset = "Dust", Lit = true, Life = { 0.5, 0.85 }, Speed = { 2, 6 }, Spread = 50, Drag = 2, Rise = -3, Size = { 0.9, 2.4 }, Alpha = { 0.6, 0.85 }, Emission = 0, Colors = { S.SeaFoam }, ZOffset = 0, Count = { [0] = 0, 1, 1, 2 } },
+			Mist = { Asset = "Dust", Lit = true, Life = { 0.5, 0.85 }, Speed = { 2, 6 }, Spread = 50, Drag = 2, Rise = -3, Size = { 0.8, 1.8 }, Alpha = { 0.72, 0.9 }, Emission = 0, Colors = { S.SeaFoam }, ZOffset = 0, Count = { [0] = 0, 1, 1, 2 } },
 		},
 	},
 
@@ -195,7 +195,7 @@ return {
 		Name = "Holy", Element = "HolyDrawing", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Needs = { "HolyStrikeWedge", "HolyStrikeStar" },
 		Cut = { Body = S.HolyCore, Rim = S.Holy:Lerp(S.HolyLight, 0.6), Linger = { 0.16, 0.2 }, Still = true, Width = 0.4, Emission = 0.2 }, -- white with a gold edge (critic, Dec 24)
-		Light = { Color = S.HolyLight, Brightness = 1.7, Range = 16, Fade = 1.05, Rise = 0.12 },
+		Light = { Color = S.HolyLight:Lerp(S.HolyCore, 0.45), Brightness = 1.3, Range = 16, Fade = 1.05, Rise = 0.12 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 },
 		-- the Wholeness sign (owner's pick for holy magic): four wedges round a star, in units of Size; head x, y, tail x, y
 		Wedges = { { -0.86, 0.13, -0.12, 0.76 }, { 0.86, -0.13, 0.12, -0.76 }, { 0.13, 0.86, 0.76, 0.12 }, { -0.13, -0.86, -0.76, -0.12 } },
@@ -283,6 +283,12 @@ local function groundUnder(at: Vector3, ignore: { Instance }): (Vector3, Vector3
 	if not hit then return at - UP * 3, UP, false end
 	local m = hit.Material
 	local soft = m == Enum.Material.Grass or m == Enum.Material.LeafyGrass or m == Enum.Material.Ground or m == Enum.Material.Mud
+	if not soft then
+		-- the map's own ground is painted plastic: its facets say what they are, the older ones only show it by their colour
+		local kind, c = hit.Instance:GetAttribute("Ground"), hit.Instance.Color
+		if kind then soft = kind == "Grass" or kind == "Earth"
+		elseif m == Enum.Material.SmoothPlastic then soft = c.G > c.R * 0.85 and c.G > c.B * 1.25 end
+	end
 	return hit.Position, if hit.Normal.Y > 0.4 then hit.Normal else UP, soft
 end
 
@@ -308,9 +314,9 @@ local CUT_FLAME = { "LickS" }
 local LICK = { { "LickA" }, { "LickB" } }
 local FLOOR_FLAME = { { "GroundS" }, { "GroundL" } }
 
-local function flame(row: any, names: { string }, at: Vector3)
+local function flame(row: any, names: { string }, at: Vector3, size: number?)
 	-- a flame stands on the lower third of its picture
-	kit.burst(row, names, at + UP * (row.Puffs[names[1]].Size[1] * 0.36), UP, Vector3.zero, 1, 1)
+	kit.burst(row, names, at + UP * (row.Puffs[names[1]].Size[1] * (size or 1) * 0.36), UP, Vector3.zero, 1, size or 1)
 end
 
 -- WorldTouch owns the burn edge, so that flames stand on the scorch line; without it a plain ragged circle.
@@ -407,19 +413,37 @@ local function burn(row: any, f: Fire)
 end
 
 local fire = {
-	-- the cut that was left in the air feeds flames while it burns away (StrikeFX draws the burning, row.Cut.Burn)
+	-- the first flames catch right behind the blade, so that they sit on the cut and not where it has been
+	feed = function(s: any, at: Vector3)
+		local row = s.row
+		local before = s.points[#s.points - 1]
+		if not before then return end
+		local step, most = (at - before).Magnitude, row.CutFlames[kit.host.level()] * row.CutEarly
+		local fed = s.flames or 0
+		-- a fast blade is studs further each time: the flames are laid out evenly along the way in between
+		while fed < most and s.travelled >= row.CutEvery * (fed + 2) do
+			fed += 1
+			-- never in step: a row of equal flames reads as candles
+			local back = (s.travelled - row.CutEvery * (fed + 0.6 + 0.8 * math.random())) / math.max(step, 1e-3)
+			flame(row, CUT_FLAME, at:Lerp(before, math.clamp(back, 0, 1)) - UP * 0.15, between(row.CutSize))
+		end
+		s.flames = fed
+	end,
+	-- the cut that was left in the air feeds the rest while it burns away (StrikeFX draws the burning, row.Cut.Burn)
 	stop = function(s: any)
 		local row = s.row
 		local n = #s.points
 		local flames, embers = row.CutFlames[kit.host.level()], row.CutEmbers[kit.host.level()]
 		if n < 3 then return end
-		local t0, fed, thrown = os.clock(), 0, 0
+		local t0, fed, thrown = os.clock(), s.flames or 0, 0
 		kit.host.run({
 			step = function(now: number): boolean
-				local u = (now - t0) / 0.26
+				local u = (now - t0) / row.CutFeed
 				while fed < flames * math.min(u, 1) do
 					fed += 1
-					flame(row, CUT_FLAME, s.points[math.random(math.ceil(n * 0.4), math.max(1, math.floor(n * 0.9)))] - UP * 0.25)
+					local x = lerp(1, n - 0.01, 0.15 + 0.8 * math.random())
+					local k = math.floor(x)
+					flame(row, CUT_FLAME, s.points[k]:Lerp(s.points[k + 1], x - k) - UP * 0.15, row.CutSize[1])
 				end
 				while thrown < embers * math.min(u, 1) do
 					thrown += 1
@@ -1086,7 +1110,8 @@ local sea = {
 		local template = sheetTemplate(row)
 		if not template or not kit.claim(row) then return end
 		local skin = kit.takeSkin(template, if kit.isNight() then row.Water:Lerp(Color3.new(), 0.25) else row.Water, Enum.Material.SmoothPlastic, 0.12, sheetBones)
-		skin.part.TextureID = kit.image("SeaStrikeSkin") or ""
+		-- a see-through part shows only the painted streaks of a plain texture: the sheet in the place carries them as an overlay on its own colour
+		if not skin.part:FindFirstChildOfClass("SurfaceAppearance") then skin.part.TextureID = kit.image("SeaStrikeSkin") or "" end
 		skin.part.Transparency = 1
 		local lip, crest = {}, {}
 		if kit.host.level() >= row.Lip.From then
@@ -1137,7 +1162,7 @@ local sea = {
 -- Holy: a drawing. Nothing moves. Each hit presses straight lines of light into the air; the last completes the sign, and light comes down.
 ---------------------------------------------------------------------------
 type Stroke = { shade: any, lit: any, print: any, at: number, star: boolean, out: number? }
-type Sign = { target: Model, centre: Vector3, face: Vector3, side: Vector3, foot: Vector3, strokes: { [number]: Stroke }, last: number, whole: number?, shafts: { any }, gone: boolean, scale: number, moted: number }
+type Sign = { target: Model, centre: Vector3, face: Vector3, side: Vector3, foot: Vector3, fall: Vector3, strokes: { [number]: Stroke }, last: number, whole: number?, shafts: { any }, gone: boolean, scale: number, moted: number }
 local signs: { [Model]: Sign } = setmetatable({}, { __mode = "k" }) :: any
 
 -- Places one flat picture from `tail` to `head` (its width lies along `across`).
@@ -1185,18 +1210,21 @@ end
 local function lightFalls(row: any, sign: Sign)
 	local camera = workspace.CurrentCamera
 	if not camera then return end
-	local look = unit((sign.foot - camera.CFrame.Position) * FLAT, Vector3.zAxis)
+	-- the light finds the victim, who may have been driven a step or two away from the sign
+	local root = kit.rootOf(sign.target)
+	if root and (root.Position - sign.foot).Magnitude <= row.Moved * sign.scale then sign.fall = groundUnder(root.Position, { sign.target }) + UP * 0.12 end
+	local look = unit((sign.fall - camera.CFrame.Position) * FLAT, Vector3.zAxis)
 	local side = look:Cross(UP)
 	for i = 1, row.Count[kit.host.level()] do
 		local spec = row.Shafts[i]
 		local link = kit.takeLink(kit.image("HolyStrikeShaft"), row.Shaft, if kit.isNight() then 1 else 0.6, 0, 1)
-		local base = sign.foot + side * (spec.Side * sign.scale) + look * 0.9
+		local base = sign.fall + side * (spec.Side * sign.scale) + look * 0.9
 		link.a0.WorldPosition, link.a1.WorldPosition = base, base + UP * row.High
 		link.beam.Width0, link.beam.Width1 = spec.Width * sign.scale, spec.Width * sign.scale
 		table.insert(sign.shafts, { link = link, spec = spec })
 	end
-	kit.shine(row, function(): Vector3? return sign.foot + UP * 6.5 end, true)
-	touch("Bless", sign.foot, { Size = row.Send.Size * sign.scale, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
+	kit.shine(row, function(): Vector3? return sign.fall + UP * 6.5 end, true)
+	touch("Bless", sign.fall, { Size = row.Send.Size * sign.scale, Strength = row.Send.Strength, Seconds = row.Send.Seconds })
 end
 
 local function stand(row: any, sign: Sign)
@@ -1256,7 +1284,7 @@ local function stand(row: any, sign: Sign)
 				end
 				if light < row.After and now >= sign.moted then
 					sign.moted = now + 0.12
-					for _ = 1, 2 do kit.burst(row, { "Mote" }, sign.foot + sign.side * ((math.random() - 0.5) * 5) + sign.face * ((math.random() - 0.5) * 5) + UP * (math.random() * 4), UP, Vector3.zero, 1, 1) end
+					for _ = 1, 2 do kit.burst(row, { "Mote" }, sign.fall + sign.side * ((math.random() - 0.5) * 5) + sign.face * ((math.random() - 0.5) * 5) + UP * (math.random() * 4), UP, Vector3.zero, 1, 1) end
 				end
 			end
 			return alive
@@ -1285,7 +1313,7 @@ local holy = {
 			local scale = bulk(root)
 			local foot = groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
 			local made: Sign = {
-				target = info.target, centre = root.Position + UP * (row.Up * scale) + way * row.Behind, face = face, side = UP:Cross(face).Unit, foot = foot + UP * 0.12,
+				target = info.target, centre = root.Position + UP * (row.Up * scale) + way * row.Behind, face = face, side = UP:Cross(face).Unit, foot = foot + UP * 0.12, fall = foot + UP * 0.12,
 				strokes = {}, last = now, whole = nil, shafts = {}, gone = false, scale = scale, moted = 0,
 			}
 			signs[info.target] = made
@@ -2113,7 +2141,7 @@ local function shine(row: any, at: () -> Vector3?, bright: boolean)
 			else
 				k = math.min(1, (now - t0) / 0.06) * (1 - t / L.Fade)
 			end
-			light.Brightness = L.Brightness * math.max(0, k)
+			light.Brightness = L.Brightness * math.max(0, k) * (if L.Day and not isNight() then L.Day else 1)
 			return k > 0
 		end,
 		done = function()
@@ -4956,14 +4984,57 @@ hook.OnInvoke = set
 hook.Parent = ServerStorage
 ]=] })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
-	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
-	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
+	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
+	OnWine = hex("#14110F"), -- text on a wine fill
 ]=], [=[
+	Gold = hex("#C2A059"), -- hope. Rule 3: gold is earned
+	CastGold = hex("#FFD275"), -- magic being cast (owner, Dec 21: "ethereal gold"): Gold's hue lit from inside; effects only, not UI
+	OnWine = hex("#14110F"), -- text on a wine fill
+]=] }, { [=[
+	Wax = hex("#8F3C3C"),
+}
+]=], [=[
+	Wax = hex("#8F3C3C"),
+}
+-- Sword strikes (owner, Dec 21-22: plain white, with a look per school of magic). Effects only, never UI.
+UI.Strike = {
+	Cut = hex("#FFFFFF"), -- the plain strike
+	FireDeep = hex("#801405"), Fire = hex("#F25210"), FireHot = hex("#FFAE40"), FireCore = hex("#FFEBBF"),
+	Storm = hex("#B8B4E8"), StormGlow = hex("#9985FF"), StormCore = hex("#F7F5FF"), StormLight = hex("#7A55FF"),
 	SeaDeep = hex("#1A476B"), Sea = hex("#3D8AAD"), SeaPale = hex("#9ED6E6"), SeaFoam = hex("#F0F7F5"),
 	Frost = hex("#8CC4DC"), FrostPale = hex("#DCF0F7"), -- a creature's cold breath and its ice
 	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
+	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
+}
 ]=] } } })
-table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = {  } })
+table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = { { [=[
+
+-- [ElysiumMagic] for testing healing: breaks every limb region of your character
+]=], [=[
+
+-- [ElysiumStrikes] draws your sword strikes (or, with who = "npcs", those of every fighter without a player) in one school; "plain" = white
+handlers.StrikeSchool = function(player, school, who)
+	local hook = ServerStorage:FindFirstChild("StrikeSchool")
+	if not hook then return { ok = false, msg = "Strike schools are not installed." } end
+	local id = if school ~= "plain" then school else nil
+	if who ~= "npcs" then
+		local ok, reason = hook:Invoke(player, id)
+		return { ok = ok, msg = if ok then "Your strikes: " .. tostring(school) .. "." else reason }
+	end
+	local count = 0
+	for _, hum in ipairs(workspace:GetDescendants()) do
+		local model = hum:IsA("Humanoid") and hum.Parent
+		if model and model:GetAttribute("Weapon") and not game:GetService("Players"):GetPlayerFromCharacter(model) then
+			local ok, reason = hook:Invoke(model, id)
+			if not ok then return { ok = false, msg = reason } end
+			count += 1
+		end
+	end
+	return { ok = true, msg = ("%d fighters now strike: %s."):format(count, tostring(school)) }
+end
+
+-- [ElysiumMagic] for testing healing: breaks every limb region of your character
+]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient', hunks = { { [=[
 	end -- [ElysiumMagic] end
 ]=], [=[
@@ -4997,7 +5068,17 @@ local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedS
 			if WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
 			if on and not p.fired.swing then
 ]=] } } })
-table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', hunks = {  } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', hunks = { { [=[
+	end, { LayoutOrder = 13, Parent = side })
+	spacer(20, 6)
+]=], [=[
+	end, { LayoutOrder = 13, Parent = side })
+	-- read by StrikeSchools: reduced = no hard light flashes from strikes
+	UI.choice("Flashes", { { "Full", false }, { "Reduced", true } }, player:GetAttribute("ReducedFlashing") == true, function(v)
+		player:SetAttribute("ReducedFlashing", v)
+	end, { LayoutOrder = 14, Parent = side })
+	spacer(20, 6)
+]=] } } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}

@@ -358,7 +358,7 @@ local function shine(row: any, at: () -> Vector3?, bright: boolean)
 			else
 				k = math.min(1, (now - t0) / 0.06) * (1 - t / L.Fade)
 			end
-			light.Brightness = L.Brightness * math.max(0, k)
+			light.Brightness = L.Brightness * math.max(0, k) * (if L.Day and not isNight() then L.Day else 1)
 			return k > 0
 		end,
 		done = function()
