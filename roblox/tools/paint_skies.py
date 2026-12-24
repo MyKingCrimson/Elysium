@@ -84,6 +84,10 @@ WEATHER = {
     # the clear day, as the owner approved it (Dec 24: "Beautiful")
     "MistClear": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.88, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
                                       layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
+    # its storm: a low torn ceiling, one lone giant that looms in the dark, and a pale strip of open sky along the horizon
+    "MistStorm": dict(Seed=5, Clouds=[layer(0.9, 5.5, 0.75, 9, 2.6, seed=16, clear=17, slope=1),
+                                      layer(0.9, 25, 1, 1, 6, detail=0.42, density=3, seed=9, heaps=giant(110, 46, 1.7, broad=1.35))],
+                      Haze=(45, 170), Carve=(0, 0.6), Foot=0.16, Brood=0.8, Sheet=dict(seed=0.83, size=0.5, relief=1.0, rag=0.3, mass=1.0), Glow=0.45),
     "MistCloudy": dict(Seed=2, Clouds=[layer(3.5, 6.5, 0.95, 8, 3.6, detail=0.35, density=2.0, seed=4, slope=0.4, clear=0, reach=60),
                                        layer(1.1, 8.0, 0.78, 13, 3.6, detail=0.30, density=8, seed=31, clear=10, slope=0.35)], Haze=30),
 }
@@ -149,14 +153,17 @@ SUNSET = {
 # Where the suns come up in a dawn painting, kept there the same way: beside the first giant, or the tall one hid them for minutes.
 SUNRISE = {"MistClearDawn": 45}
 # A gale carries one slanting veil of rain; SkySystem keeps it on one side of the wind (Theme.Sky.MistSkies.<Sky>.RainAt).
-SHAFT = dict(Az=290, Wide=42, Lean=0.6, Top=36, Share=0.9)
+SHAFT = dict(Az=290, Wide=100, Lean=0.6, Top=30, Share=0.95)
+# The pale strip of sky under a mist storm's ceiling, on the rain's side and round the rest of the horizon: the rain, the
+# mountains and the towers stand dark against it.
+STRIP = {"MistStormDawn": ("#B4ACA4", "#94969C"), "MistStormDay": ("#A2ABB2", "#868F98"), "MistStormDusk": ("#957782", "#7C7682")}
 # Opposite the suns: a pale pink band low over the horizon (At, Width: radians up; Tops: its share on the cloud tops there).
 PINK = dict(Colour="#F2D0DA", At=0.17, Width=0.085, Share=0.75, Tops=0.35)
 # the clear nights keep their colours and their clouds; star dust is all that is new in them
 MIST_COLOURS.update(MistClearNight=COLOURS["ClearNight"], MistFullMoon=COLOURS["FullMoon"])
 COLOURS.update(MIST_COLOURS)
 EVENT_WEATHER = {"BlueHour": "Clear", "FullMoon": "Clear", "Lightning": "Storm", "MistClearNight": "Clear", "MistFullMoon": "Clear",
-                 "MistStormDawn": "Storm", "MistStormDay": "Storm", "MistStormDusk": "Storm"}
+                 "MistStormDawn": "MistStorm", "MistStormDay": "MistStorm", "MistStormDusk": "MistStorm"}
 TIMES = ("Dawn", "Day", "Dusk", "Night")
 # Star dust in the pale band: grains far too fine for StarSky's own stars, painted behind the clouds.
 # Tries: directions thrown over the whole ball; how pale the band is there decides which stay.
@@ -181,7 +188,7 @@ def build_skies():
             look["Sunset"] = SUNSET[name]
         if name.startswith("MistStorm"):
             look["Shaft"] = SHAFT
-            look["Veils"] = 0.25  # the one veil has the word
+            look["Strip"] = STRIP[name]
         if name in DUST:
             look["Dust"] = DUST[name]
         skies[name] = look
@@ -301,7 +308,8 @@ def rain_shaft(az, el, look, grids):
     half = s["Wide"] / 2
     veil = np.exp(-np.abs(across / half) ** 2)
     fine = smooth(0.28, 0.72, strands(0.4, 2, 0.03)) * 0.55 + smooth(0.25, 0.75, strands(0.16, 3, 0.04)) * 0.45
-    falling = veil * (0.6 + 0.4 * fine) * (0.4 + 0.6 * smooth(0.1, 0.55, veil * (0.5 + fine)))  # thinner and in single strands at its sides
+    fine = fine * (0.35 + 0.65 * smooth(0.35, 0.62, strands(0.06, 5, 0.02)))  # heavy showers with thin gaps between them
+    falling = veil * (0.35 + 0.65 * fine) * (0.4 + 0.6 * smooth(0.1, 0.55, veil * (0.5 + fine)))  # thinner and in single strands at its sides
     start = s["Top"] * (0.62 + 0.45 * strands(0.09, 4, 0.05)) + (strands(0.15, 1, 1.0) - 0.5) * 14  # every strand begins at its own height
     return falling * smooth(start * 1.25, start * 0.45, height) * smooth(-1, 1.5, height) * s["Share"]
 
@@ -389,8 +397,15 @@ def paint(d, look):
     if look.get("Dust"):
         img = img + dust(d, look, grids) * smooth(0.03, 0.22, el)[..., None]
 
+    strip = None
+    if look.get("Strip"):
+        side = smooth(-0.5, 0.9, np.cos(az - np.radians(look["Shaft"]["Az"])))
+        strip = mix(rgb(look["Strip"][1]), rgb(look["Strip"][0]), side)
+        ragged = el + (fbm(d, 3.0, grids[4], 4) - 0.5) * 0.09  # its upper edge is the torn rim of the ceiling
+        img = mix(img, strip, smooth(0.24 + 0.08 * side, 0.04, ragged) * (0.7 + 0.25 * side))
+
     # violet haze on the horizon, behind the clouds
-    img = mix(img, haze, np.exp(-np.maximum(el, 0) / 0.09) * (0.2 if look.get("Band") else 0.75))
+    img = mix(img, haze, np.exp(-np.maximum(el, 0) / 0.09) * (0.2 if look.get("Band") or strip is not None else 0.75))
 
     if warm is not None:
         pink = np.exp(-(((el - PINK["At"]) / PINK["Width"]) ** 2)) * PINK["Share"] * (1 - warm)
@@ -418,6 +433,10 @@ def paint(d, look):
             lit_side = sunlit(d, filled(m, float(np.linalg.norm(d[0, 1] - d[0, 0]))), key)
             lit_side = np.maximum(lit_side, 0.85 * smooth(0.45, 0.95, m[..., 2]))  # the crown stands above all shade
             m[..., 1] *= 1 - carve + carve * 1.15 * lit_side
+        if carve and look.get("Brood"):  # no sun is out: the giant is a dark mass, only its crown catches the light
+            crown = smooth(0.6, 0.98, m[..., 2])
+            dark = tops + (shadow * 0.7 + body * 0.3 - tops) * look["Brood"]
+            tops = mix(dark, lit, crown)
         reach = look["Haze_km"]
         col = cloud_colour(m, shadow, body, tops, air, reach[i] if isinstance(reach, tuple) else reach)
         there = m[..., 0]
@@ -433,7 +452,7 @@ def paint(d, look):
         img = mix(img, shadow * 0.7 + haze * 0.3, v * look["Veils"] * 0.75)
 
     if look.get("Shaft"):
-        img = mix(img, haze * 0.9 + lit * 0.1, rain_shaft(az, el, look, grids))
+        img = mix(img, mix(shadow, haze, 0.35 + 0.4 * smooth(0.12, 0.0, el)), rain_shaft(az, el, look, grids))
 
     if look.get("Murk"):
         m = look["Murk"] * (0.55 + 0.45 * smooth(0.6, 0.0, el))

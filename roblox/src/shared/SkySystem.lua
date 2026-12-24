@@ -1371,7 +1371,7 @@ function Sky.giantBehind(at: Vector3, width: number, height: number): number
 end
 
 -- Where the painted storm's veil of rain hangs: a unit vector on the ground from the camera to its middle (it is about
--- 40 degrees wide), nil without one. The sea raises the haze on its far waves there.
+-- 100 degrees wide, densest in its middle 60), nil without one. The sea raises the haze on its far waves there.
 function Sky.rainSide(): Vector3?
 	return rainNow
 end
