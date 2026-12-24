@@ -370,6 +370,15 @@ local function snug(rig: Model, piece: any, model: Model, part: BasePart)
 	end
 end
 
+-- Cloth that was painted too dark: the factor of the piece on its own colours.
+local function lighten(piece: any, model: Model)
+	for _, d in ipairs(if piece.light then model:GetDescendants() else {}) do
+		if d:IsA("SurfaceAppearance") then
+			d.Color = piece.light
+		end
+	end
+end
+
 -- The same cloth cut for legs that sit or work: unseen until LifeShow takes one instead of the straight one.
 local function hangCuts(rig: Model, piece: any, part: BasePart)
 	for _, cut in ipairs(piece.cuts or {}) do
@@ -377,6 +386,7 @@ local function hangCuts(rig: Model, piece: any, part: BasePart)
 		local model = ItemModels.available(name) and ItemModels.wear(name, part) or nil
 		if model then
 			snug(rig, piece, model, part)
+			lighten(piece, model)
 			model.Name = "NpcGear"
 			model:SetAttribute("Cut", cut)
 			for _, d in ipairs(model:GetDescendants()) do
@@ -405,6 +415,7 @@ local function hangGear(rig: Model, id: string)
 				hem(rig, model, part)
 			end
 			snug(rig, piece, model, part)
+			lighten(piece, model)
 			if piece.cuts then
 				model:SetAttribute("Cut", "") -- the straight cut
 				hangCuts(rig, piece, part)

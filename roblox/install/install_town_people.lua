@@ -10,7 +10,7 @@ local WHERE = {
 	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
-	{ where = "shared", name = "LifeActs", known = { 42840828, 94010113, 135277870, 447747688, 640581345, 1169361351, 1172537012, 1218409159, 1817619899, 1870370095, 1949808750, 2103390537 }, awake = [=[
+	{ where = "shared", name = "LifeActs", known = { 42840828, 94010113, 135277870, 204536541, 447747688, 640581345, 836655503, 1169361351, 1172537012, 1218409159, 1870370095, 2103390537 }, awake = [=[
 return acts]=], asleep = [=[
 return { stand = acts.stand, greet = { pose = {} } }]=],
 		text = [=[
@@ -225,8 +225,8 @@ acts.guard = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 }, LS = { 4, 0, 
 acts.carry_staff = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 } }, tool = "watch_staff" }
 -- The folded stall in both arms.
 acts.carry_roll = { pose = { RS = { 34.4, 26.4, 0 }, RE = { 32.1, 0, 0 }, LS = { 34.4, -26.4, 0 }, LE = { 32.1, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } }, tool = "roll" }
--- A cask in two slings under the pole, which lies between the neck and the shoulder. Walked 5.6 studs apart, the fist closed round the pole in front.
-acts.carry_cask = { pose = { RS = { 60, 21, 0 }, RE = { 85, 0, 0 }, W = { -2, 0, 0 } }, tool = "cask_pole", set = "cask" }
+-- A cask in two slings under the pole, which lies out on the shoulder, clear of the face. Walked 5.6 studs apart, that shoulder dipped, the fist closed round the pole close in front.
+acts.carry_cask = { pose = { RS = { 30.3, 12.1, 0 }, RE = { 130.4, 0, 0 }, W = { -2, 0, -4 }, N = { 0, 0, 4 } }, tool = "cask_pole", set = "cask" }
 acts.carry_cask_rear = { pose = acts.carry_cask.pose }
 acts.carry_cask_bare = { pose = acts.carry_cask.pose, tool = "cask_pole" }
 acts.carry_cask_bare_rear = acts.carry_cask_rear
@@ -1497,7 +1497,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeMaps", known = { 572014126, 1395685067, 1516425149, 1914299157, 2136119855, 2138197287 }, awake = [=[
+	{ where = "shared", name = "LifeMaps", known = { 164012398, 572014126, 1395685067, 1516425149, 1914299157, 2136119855 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -1744,7 +1744,7 @@ return {
 			{ id = "tavern_in", x = -6541.9, y = 159, z = -3070.6, yaw = 146 },
 			{ id = "stall_keeper", x = -6581.8, y = 159.4, z = -3000.5, yaw = 146 },
 			{ id = "stall_front", x = -6586.6, y = 159.4, z = -2993.4, yaw = 326 },
-			{ id = "stall_2", x = -6621.7, y = 159.4, z = -3027.3, yaw = 146 },
+			{ id = "stall_2", x = -6621.7, y = 159.9, z = -3027.3, yaw = 146 },
 			{ id = "stall_2_front", x = -6626.5, y = 159.4, z = -3020.1, yaw = 326 },
 			{ id = "stall_4_front", x = -6568.5, y = 159.4, z = -2980.8, yaw = 326 },
 			{ id = "stall_3", x = -6628.6, y = 159.4, z = -2973.9, yaw = 326 },
@@ -1825,7 +1825,7 @@ return {
 			{ { -6621.2, 159.4, -2961.4 }, { -6639.6, 159, -2933.9 }, { -6647.4, 159, -2939.2 } },
 			{ { -6669.8, 159.4, -3030.7 }, { -6735.8, 159, -2934.1 }, { -6798.2, 159, -2841.1 }, { -6787.9, 159, -2834.1 }, { -6775, 159, -2825.5 }, { -6778.3, 159, -2820.5 }, { -6782.2, 159, -2814.7 } },
 			{ { -6581.8, 159.4, -3000.5 }, { -6579.6, 159.4, -3003.9 } },
-			{ { -6621.7, 159.4, -3027.3 }, { -6619.4, 159.4, -3030.6 } },
+			{ { -6621.7, 159.9, -3027.3 }, { -6621.1, 159.9, -3028.1 }, { -6620.8, 159.4, -3028.6 }, { -6619.4, 159.4, -3030.6 } },
 			{ { -6628.6, 159.4, -2973.9 }, { -6632, 159.4, -2968.6 } },
 			{ { -6568.5, 159.4, -2980.8 }, { -6576.8, 159.4, -2968.3 } },
 			{ { -6586.6, 159.4, -2993.4 }, { -6595.2, 159.4, -2980.6 } },
@@ -2974,7 +2974,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeProps", known = { 510942321, 763594324, 1388183724, 1473714336, 1800858865 }, awake = [=[
+	{ where = "shared", name = "LifeProps", known = { 510942321, 763594324, 1388183724, 1473714336, 1899897740 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3025,8 +3025,8 @@ local props: { [string]: Prop } = {
 	chalk = { model = "PropChalk", part = "RightHand", at = { 0, -0.42, -0.1 }, turn = { 0, 0, 0 } },
 	watch_staff = { model = "PropWatchStaff", part = "UpperTorso", at = { 1.55, -0.13, -1.25 }, turn = { 0, 180, 0 } }, -- its foot a hair off the paving
 	shutter_pole = { model = "PropShutterPole", part = "RightHand", at = { 0, 0, 0 }, turn = { 0, 0, 0 }, across = "LeftHand", middle = { 0, 0.575, 0 } },
-	cask_pole = { model = "PropPole", part = "UpperTorso", at = { 1, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.2 } },
-	cask = { model = "PropSlungCask", part = "UpperTorso", at = { 1, 0.9, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.102, 2.8 }, sway = { 2, 3 } },
+	cask_pole = { model = "PropPole", part = "UpperTorso", at = { 1.35, 0.86, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.2 } },
+	cask = { model = "PropSlungCask", part = "UpperTorso", at = { 1.35, 0.86, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.102, 2.8 }, sway = { 2, 3 } },
 	stool = { model = "PropStool", part = "HumanoidRootPart", at = { 0, 0, 0.05 }, turn = { 0, 180, 0 }, stands = 0.7 }, -- as high as LoreUiConfig.Life.SeatHeight
 	-- A net on a rope (LifeFx.haul) is in nobody's hand: `at` = from its own zero (the net's knot, the ground under the others) to its middle, `turn` undoes
 	-- how Studio lands these files (back to front, as with the hair)
@@ -4305,7 +4305,7 @@ local scenery: { { id: string, goneWhen: { [string]: any } } } = {
 
 return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }
 ]=] },
-	{ where = "server", name = "NpcService", known = { 67784522, 459179261, 467487847, 1128358676, 1273454699, 1797844492 }, awake = [=[
+	{ where = "server", name = "NpcService", known = { 67784522, 459179261, 467487847, 546988293, 1128358676, 1273454699 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -4681,6 +4681,15 @@ local function snug(rig: Model, piece: any, model: Model, part: BasePart)
 	end
 end
 
+-- Cloth that was painted too dark: the factor of the piece on its own colours.
+local function lighten(piece: any, model: Model)
+	for _, d in ipairs(if piece.light then model:GetDescendants() else {}) do
+		if d:IsA("SurfaceAppearance") then
+			d.Color = piece.light
+		end
+	end
+end
+
 -- The same cloth cut for legs that sit or work: unseen until LifeShow takes one instead of the straight one.
 local function hangCuts(rig: Model, piece: any, part: BasePart)
 	for _, cut in ipairs(piece.cuts or {}) do
@@ -4688,6 +4697,7 @@ local function hangCuts(rig: Model, piece: any, part: BasePart)
 		local model = ItemModels.available(name) and ItemModels.wear(name, part) or nil
 		if model then
 			snug(rig, piece, model, part)
+			lighten(piece, model)
 			model.Name = "NpcGear"
 			model:SetAttribute("Cut", cut)
 			for _, d in ipairs(model:GetDescendants()) do
@@ -4716,6 +4726,7 @@ local function hangGear(rig: Model, id: string)
 				hem(rig, model, part)
 			end
 			snug(rig, piece, model, part)
+			lighten(piece, model)
 			if piece.cuts then
 				model:SetAttribute("Cut", "") -- the straight cut
 				hangCuts(rig, piece, part)
@@ -6794,7 +6805,7 @@ local places: { [string]: { Bark } } = {
 
 return { rules = rules, places = places }
 ]=] },
-	{ where = "story", name = "NpcOutfits", known = { 149616048, 510702417, 908993735, 937281174, 1272775172, 1374487949, 1931766191 }, awake = [=[
+	{ where = "story", name = "NpcOutfits", known = { 149616048, 908993735, 937281174, 1272775172, 1374487949, 1587173651, 1931766191 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -6891,9 +6902,9 @@ local notes: { [string]: string } = {
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
 -- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py, npc_auramvale.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
-type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }? }
+type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }?, light: Color3? }
 -- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps; cuts: the same cloth
--- for bent legs, meshes <model>_Sit, <model>_Work and <model>_Kneel (models/items/drape_cuts.py)
+-- for bent legs, meshes <model>_Sit, <model>_Work and <model>_Kneel (models/items/drape_cuts.py); light: a factor for the mesh's own colours, may be over 1
 
 local BENT = { "Sit", "Work" }
 
@@ -7067,8 +7078,8 @@ local gear: { [string]: { Piece } } = {
 	ow_flowers = worn({ { model = "NpcFoFlowerHair", part = "Head" }, { model = "NpcFoFlowerShawl", part = "UpperTorso" }, { model = "NpcFoFlowerSkirt", part = "LowerTorso", skirt = true, cuts = { "Kneel" } } }, shoes),
 	-- a whole sheepskin, felt hood, bell and flute
 	fi_shepherd = worn({ { model = "NpcShepherdScarf", part = "Head" }, { model = "NpcShepherd", part = "UpperTorso" }, { model = "NpcShepherdBelt", part = "LowerTorso" } }, shoes),
-	-- straw hat with the first ears, skirt tucked up out of the stubble
-	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" } } }, shoes),
+	-- straw hat with the first ears, skirt tucked up out of the stubble; the linen under it came out tan and read as bare legs at sunrise, hence the light
+	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" }, light = Color3.new(1.25, 1.3, 1.42) } }, shoes),
 	-- hat, a folded sack where the sheaves press, a gourd
 	fi_loader = worn({ { model = "NpcFoLoadHat", part = "Head" }, { model = "NpcFoLoad", part = "UpperTorso" }, { model = "NpcFoLoadBelt", part = "LowerTorso" } }, shoes),
 	-- the burners' sign: a lump of charcoal on a cord; hide on the shoulders, a string with a knot for each layer
@@ -7271,7 +7282,7 @@ local drawn: { [string]: Drawn } = {
 	br_maltster = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("9fb0a6") },
 	br_drinker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e6dcc4") },
 	br_child_1 = { shirt = "HandmeShirt", legs = "HandmeLegs" },
-	br_child_2 = { shirt = "SummerShirt", legs = "PlainLinen", legsDye = Color3.fromHex("a08c6a") },
+	br_child_2 = { shirt = "SummerShirt", legs = "PlainLinen", legsDye = Color3.fromHex("66704e") },
 	br_brewer = { shirt = "BakerShirt", legs = "PlainCord", legsDye = Color3.fromHex("6e5a44") },
 	br_roller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("b98a5a"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5e4a38") },
 	br_cask_1 = { shirt = "MuleteerShirt", legs = "MuleteerLegs" },

@@ -16,7 +16,7 @@ OUT = pathlib.Path(sys.argv[2])
 
 PRELUDE = r'''
 -- Roblox stand-ins (only what the data and pure modules touch)
-Color3 = { fromHex = function(s) return { hex = s } end, fromRGB = function(r, g, b) return { r, g, b } end }
+Color3 = { new = function(r, g, b) return { r, g, b } end, fromHex = function(s) return { hex = s } end, fromRGB = function(r, g, b) return { r, g, b } end }
 Enum = setmetatable({}, { __index = function(_, k)
 	return setmetatable({}, { __index = function(_, v) return k .. "." .. v end })
 end })

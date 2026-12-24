@@ -91,9 +91,9 @@ local notes: { [string]: string } = {
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
 -- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py, npc_auramvale.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
-type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }? }
+type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }?, light: Color3? }
 -- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps; cuts: the same cloth
--- for bent legs, meshes <model>_Sit, <model>_Work and <model>_Kneel (models/items/drape_cuts.py)
+-- for bent legs, meshes <model>_Sit, <model>_Work and <model>_Kneel (models/items/drape_cuts.py); light: a factor for the mesh's own colours, may be over 1
 
 local BENT = { "Sit", "Work" }
 
@@ -267,8 +267,8 @@ local gear: { [string]: { Piece } } = {
 	ow_flowers = worn({ { model = "NpcFoFlowerHair", part = "Head" }, { model = "NpcFoFlowerShawl", part = "UpperTorso" }, { model = "NpcFoFlowerSkirt", part = "LowerTorso", skirt = true, cuts = { "Kneel" } } }, shoes),
 	-- a whole sheepskin, felt hood, bell and flute
 	fi_shepherd = worn({ { model = "NpcShepherdScarf", part = "Head" }, { model = "NpcShepherd", part = "UpperTorso" }, { model = "NpcShepherdBelt", part = "LowerTorso" } }, shoes),
-	-- straw hat with the first ears, skirt tucked up out of the stubble
-	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" } } }, shoes),
+	-- straw hat with the first ears, skirt tucked up out of the stubble; the linen under it came out tan and read as bare legs at sunrise, hence the light
+	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" }, light = Color3.new(1.25, 1.3, 1.42) } }, shoes),
 	-- hat, a folded sack where the sheaves press, a gourd
 	fi_loader = worn({ { model = "NpcFoLoadHat", part = "Head" }, { model = "NpcFoLoad", part = "UpperTorso" }, { model = "NpcFoLoadBelt", part = "LowerTorso" } }, shoes),
 	-- the burners' sign: a lump of charcoal on a cord; hide on the shoulders, a string with a knot for each layer
@@ -471,7 +471,7 @@ local drawn: { [string]: Drawn } = {
 	br_maltster = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("9fb0a6") },
 	br_drinker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e6dcc4") },
 	br_child_1 = { shirt = "HandmeShirt", legs = "HandmeLegs" },
-	br_child_2 = { shirt = "SummerShirt", legs = "PlainLinen", legsDye = Color3.fromHex("a08c6a") },
+	br_child_2 = { shirt = "SummerShirt", legs = "PlainLinen", legsDye = Color3.fromHex("66704e") },
 	br_brewer = { shirt = "BakerShirt", legs = "PlainCord", legsDye = Color3.fromHex("6e5a44") },
 	br_roller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("b98a5a"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5e4a38") },
 	br_cask_1 = { shirt = "MuleteerShirt", legs = "MuleteerLegs" },

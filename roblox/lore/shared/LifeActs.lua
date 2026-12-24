@@ -209,8 +209,8 @@ acts.guard = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 }, LS = { 4, 0, 
 acts.carry_staff = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 } }, tool = "watch_staff" }
 -- The folded stall in both arms.
 acts.carry_roll = { pose = { RS = { 34.4, 26.4, 0 }, RE = { 32.1, 0, 0 }, LS = { 34.4, -26.4, 0 }, LE = { 32.1, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } }, tool = "roll" }
--- A cask in two slings under the pole, which lies between the neck and the shoulder. Walked 5.6 studs apart, the fist closed round the pole in front.
-acts.carry_cask = { pose = { RS = { 60, 21, 0 }, RE = { 85, 0, 0 }, W = { -2, 0, 0 } }, tool = "cask_pole", set = "cask" }
+-- A cask in two slings under the pole, which lies out on the shoulder, clear of the face. Walked 5.6 studs apart, that shoulder dipped, the fist closed round the pole close in front.
+acts.carry_cask = { pose = { RS = { 30.3, 12.1, 0 }, RE = { 130.4, 0, 0 }, W = { -2, 0, -4 }, N = { 0, 0, 4 } }, tool = "cask_pole", set = "cask" }
 acts.carry_cask_rear = { pose = acts.carry_cask.pose }
 acts.carry_cask_bare = { pose = acts.carry_cask.pose, tool = "cask_pole" }
 acts.carry_cask_bare_rear = acts.carry_cask_rear
