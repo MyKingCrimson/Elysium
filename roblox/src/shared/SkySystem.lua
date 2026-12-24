@@ -1,7 +1,7 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), StarSky, FogService.
 -- Also starts and steps HorizonRing (the far land painted round the camera, playtest point 17).
--- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(), Sky.giantBehind(at, width, height), Sky.landBehind(at, width, height),
+-- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(), Sky.giantBehind(at, width, height), Sky.landBehind(at, width, height), Sky.rainSide(),
 --   Sky.setContribution(name, t) (adds fog through FogService; city gates use it),
 --   Sky.visibility(key) (how open the middle of a sky disc is, for LensFX), Sky.setCloudCover(test, near) (CloudCards' cover test and its cards near a direction).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
@@ -65,6 +65,7 @@ local SkyDisc = require(ReplicatedStorage:WaitForChild("SkyDisc"))
 local SkyPainter = require(ReplicatedStorage:WaitForChild("SkyPainter"))
 local HorizonRing = require(ReplicatedStorage:WaitForChild("HorizonRing"))
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService"))
+local WindField = require(ReplicatedStorage:WaitForChild("WindField"))
 
 local Sky = {}
 
@@ -525,6 +526,7 @@ end
 -- The same for the clouds painted into the sky itself: 0..1 from NightClouds, turned with the painting.
 local paintedMap: string? = nil -- of the sky that is up now
 local paintedTurn = 0 -- radians the painting has turned (SkyDrift)
+local rainNow: Vector3? = nil -- the way to the painted storm's veil of rain
 local giantsNow: { { number } }? = nil -- the lone giant clouds painted into it
 local function paintedCover(dir)
 	local map = paintedMap
@@ -1368,6 +1370,12 @@ function Sky.giantBehind(at: Vector3, width: number, height: number): number
 	return most
 end
 
+-- Where the painted storm's veil of rain hangs: a unit vector on the ground from the camera to its middle (it is about
+-- 40 degrees wide), nil without one. The sea raises the haze on its far waves there.
+function Sky.rainSide(): Vector3?
+	return rainNow
+end
+
 -- For CloudCards: how much of a card's lower half has far land behind it, 0..1. A cloud in front of a mountain takes its
 -- size away, and one that passes through the horizon's panels is cut off in a straight line.
 local LAND_POINTS = { { -0.4, -0.35 }, { 0, -0.35 }, { 0.4, -0.35 }, { -0.25, -0.05 }, { 0.25, -0.05 } } -- shares of its width and height
@@ -1756,6 +1764,13 @@ local function step(dt)
 	if sunAt then -- a painted sunset has a warm side and a dawn its open place for the suns: it stays under the red sun and does not drift
 		drift = (sunAt - math.deg(math.atan2(redDir.X, -redDir.Z) + CFG.SkyDrift.North)) % 360
 	end
+	local rainAt = boxNow and boxNow.RainAt
+	rainNow = nil
+	if rainAt then -- a painted storm has one veil of rain: it stays to the right of the way the wind blows
+		local wx, wz = WindField.direction()
+		rainNow = Vector3.new(-wz, 0, wx)
+		drift = (rainAt - math.deg(math.atan2(-wz, -wx) + CFG.SkyDrift.North)) % 360
+	end
 	if math.abs(drift - skyDrift) > CFG.SkyDrift.Step then
 		skyDrift = drift
 		skyObj.SkyboxOrientation = Vector3.new(0, drift, 0)
@@ -1962,7 +1977,7 @@ function Sky.stop()
 	clearPainted()
 	lastPhase = 0
 	seasonNow = 0
-	skyNow, boxNow, swap, hazeNow = nil, nil, nil, nil
+	skyNow, boxNow, swap, hazeNow, rainNow = nil, nil, nil, nil, nil
 end
 
 return Sky

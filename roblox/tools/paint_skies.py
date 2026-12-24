@@ -133,6 +133,10 @@ MIST_COLOURS = {
     "MistCloudyDawn": "7072A0 A294BA EACBBC 685C90 B296B8 F6D6C0 D2B6C4",
     "MistCloudyDay": "7488AA A0A0C0 E0D4D2 6C6298 B2A5C4 F4E5D4 CCC0D2",
     "MistCloudyDusk": "356384 8B8FB3 FAB984 456C89 7F9CB8 FAD296 E7AB86",
+    # the storm in cold slate, for the sea above all (Dec 24): no lilac in a gale
+    "MistStormDawn": "3A3F4A 5A5E68 8E8A88 2D323C 4C525E 8A8A90 74767E",
+    "MistStormDay": "353B46 4E5661 737B85 2A303A 454D58 767F8A 626B76",
+    "MistStormDusk": "31353F 4C4F5B 86797A 272B35 434754 807A82 635F69",
 }
 # An evening has a sun side: the colours above are painted round the suns, these on the side away from them.
 # Az: degrees of the painting (from its own north, turning right) where the suns go down; SkySystem turns the
@@ -144,12 +148,15 @@ SUNSET = {
 }
 # Where the suns come up in a dawn painting, kept there the same way: beside the first giant, or the tall one hid them for minutes.
 SUNRISE = {"MistClearDawn": 45}
+# A gale carries one slanting veil of rain; SkySystem keeps it on one side of the wind (Theme.Sky.MistSkies.<Sky>.RainAt).
+SHAFT = dict(Az=290, Wide=42, Lean=0.6, Top=34, Share=0.95)
 # Opposite the suns: a pale pink band low over the horizon (At, Width: radians up; Tops: its share on the cloud tops there).
 PINK = dict(Colour="#F2D0DA", At=0.17, Width=0.085, Share=0.75, Tops=0.35)
 # the clear nights keep their colours and their clouds; star dust is all that is new in them
 MIST_COLOURS.update(MistClearNight=COLOURS["ClearNight"], MistFullMoon=COLOURS["FullMoon"])
 COLOURS.update(MIST_COLOURS)
-EVENT_WEATHER = {"BlueHour": "Clear", "FullMoon": "Clear", "Lightning": "Storm", "MistClearNight": "Clear", "MistFullMoon": "Clear"}
+EVENT_WEATHER = {"BlueHour": "Clear", "FullMoon": "Clear", "Lightning": "Storm", "MistClearNight": "Clear", "MistFullMoon": "Clear",
+                 "MistStormDawn": "Storm", "MistStormDay": "Storm", "MistStormDusk": "Storm"}
 TIMES = ("Dawn", "Day", "Dusk", "Night")
 # Star dust in the pale band: grains far too fine for StarSky's own stars, painted behind the clouds.
 # Tries: directions thrown over the whole ball; how pale the band is there decides which stay.
@@ -172,6 +179,9 @@ def build_skies():
             look["Wisp"] = 0.3
         if name in SUNSET:
             look["Sunset"] = SUNSET[name]
+        if name.startswith("MistStorm"):
+            look["Shaft"] = SHAFT
+            look["Veils"] = 0.25  # the one veil has the word
         if name in DUST:
             look["Dust"] = DUST[name]
         skies[name] = look
@@ -275,6 +285,24 @@ def cloud_colour(m, shadow, body, lit, air, reach):
     col = mix(shadow, body, smooth(0.10, 0.58, light))
     col = mix(col, lit, smooth(0.52, 0.90, light))
     return mix(col, air, 1 - np.exp(-(m[..., 3] / reach) ** 1.3))
+
+
+def rain_shaft(az, el, look, grids):
+    """One slanting veil of rain (Az, Wide in degrees; Lean: how far it leans per degree of height): it starts unevenly inside the
+    cloud, frays at its sides into single strands and fades at the foot into the haze."""
+    s = look["Shaft"]
+    across = (np.degrees(az) - s["Az"] + 180) % 360 - 180 - (np.degrees(el) - 6) * s["Lean"]
+
+    def strands(freq, k, tall):  # noise drawn out along the fall of the rain
+        return fbm(np.stack((across, np.degrees(el) * tall, np.zeros_like(el)), -1).astype(np.float32), freq, grids[k], 3)
+
+    half = s["Wide"] / 2
+    height = np.degrees(el)
+    veil = np.exp(-np.abs((across + (strands(0.05, 1, 0.3) - 0.5) * half) / half) ** 2.6)  # wanders a little on its way down
+    fine = smooth(0.32, 0.68, strands(0.45, 2, 0.004)) * 0.6 + smooth(0.35, 0.65, strands(0.13, 3, 0.01)) * 0.4
+    falling = veil * (0.68 + 0.32 * fine) * smooth(-0.05, 0.4, veil + (fine - 0.5) * 0.9)  # its sides fray into single strands
+    start = s["Top"] * (0.55 + 0.9 * strands(0.12, 4, 0.02)) + (strands(0.2, 1, 1.0) - 0.5) * 10  # every strand begins at its own height
+    return falling * smooth(start, start * 0.5, height) * smooth(-1, 1.5, height) * s["Share"]
 
 
 def nebula(d, look, grids):
@@ -402,6 +430,9 @@ def paint(d, look):
         ring = np.stack((np.cos(lean), np.zeros_like(el), np.sin(lean)), -1)
         v = smooth(0.40, 0.92, fbm(ring, 5.0, grids[4], 3)) * smooth(0.0, 0.03, el) * smooth(0.34, 0.06, el)
         img = mix(img, shadow * 0.7 + haze * 0.3, v * look["Veils"] * 0.75)
+
+    if look.get("Shaft"):
+        img = mix(img, haze * 0.75 + lit * 0.25, rain_shaft(az, el, look, grids))
 
     if look.get("Murk"):
         m = look["Murk"] * (0.55 + 0.45 * smooth(0.6, 0.0, el))

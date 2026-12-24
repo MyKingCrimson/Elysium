@@ -253,6 +253,20 @@ do
 	now.clock = 12
 	for _ = 1, 900 do frame(0, 0.05) end
 	assert(sky.SkyboxLf ~= "a", "the evening sky stayed until noon")
+	-- a painted storm: its rain hangs to the right of the wind
+	do
+		local row, wind = look.MistSkies.ClearDay, WindField.direction
+		row.RainAt = 290
+		WindField.direction = function() return 0.6, -0.8 end
+		frame(0, 0.05)
+		local side = assert(SkySystem.rainSide(), "no side for the rain")
+		assert(math.abs(side.X - 0.8) < 0.01 and math.abs(side.Z - 0.6) < 0.01, "the rain is not to the right of the wind")
+		local painted = (math.deg(math.atan2(side.X, -side.Z)) - 90 + sky.SkyboxOrientation.Y) % 360
+		assert(math.abs(painted - 290) < 0.1, "the painted rain is not at the rain side: " .. painted)
+		row.RainAt, WindField.direction = nil, wind
+		frame(0, 0.05)
+		assert(SkySystem.rainSide() == nil, "rain without a storm")
+	end
 	look.MistSkies.ClearDusk = was
 	-- at dawn: a card straight in front of a painted giant counts as over it, one in the open blue does not, and the giant hides the sun behind it
 	now.clock = 7.5
