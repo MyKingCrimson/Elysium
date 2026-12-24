@@ -17,6 +17,7 @@ local greetings = {
 		{ quest = "sealed_keep", node = "joe_after", when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "lady_defeated" } },
 	},
 	lady = { fallback = true },
+	lady_gate = { fallback = true },
 	aldith = {
 		{ quest = "road_remembers", node = "aldith_report", when = { stageIs = { quest = "road_remembers", stage = "report" } } },
 	},
@@ -136,7 +137,9 @@ local scenes = {
 	{ id = "mansion_enter", quest = "sealed_keep", node = "mansion_enter", place = "hearthholm.mansion",
 		when = { stageIs = { quest = "sealed_keep", stage = "hold_green" }, flag = "green_held" } },
 	{ id = "crypt_enter", quest = "sealed_keep", node = "crypt_enter", place = "hearthholm.crypt", radius = 14,
-		when = { stageIs = { quest = "sealed_keep", stage = "crypt" } } },
+		when = { stageIs = { quest = "sealed_keep", stage = "crypt" }, marked = "hearthholm.crypt_door" } },
+	{ id = "lady_comes_out", quest = "sealed_keep", node = "lady_comes_out", place = "hearthholm.keep_gate", radius = 24,
+		when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, notMarked = "hearthholm.crypt_door", notFlag = "lady_defeated" } },
 	{ id = "worn_feel", quest = "road_remembers", node = "worn_feel", place = "gilded_path.worn_stretch",
 		when = { stageIs = { quest = "road_remembers", stage = "worn_stretch" } } },
 	{ id = "tobin_trail", quest = "road_remembers", node = "tobin_trail", place = "orchard.wood_east_of_path", radius = 24,
@@ -151,26 +154,36 @@ local scenes = {
 		when = { stageIs = { quest = "eleventh_day", stage = "component" } } },
 	{ id = "axle_cut", quest = "eleventh_day", node = "axle_cut", place = "vessina.long_road", radius = 30,
 		when = { flag = "convoy_fought", notFlag = "met_thirteenth" } },
-	{ id = "angel_through_door", quest = "eleventh_day", node = "angel_through_door", place = "hearthholm.keep",
+	{ id = "angel_through_door", quest = "eleventh_day", node = "angel_through_door", place = "hearthholm.keep_gate",
 		when = { stageIs = { quest = "eleventh_day", stage = "convoy" } } },
 }
 
 -- Quest fights. A foe group appears (CombatServer fighters, dressed like any NPC) when an eligible player comes
 -- near its place; when the whole group has fallen, every eligible player near gets onDefeat, then `play` runs.
+-- from: where the group appears instead, when the map marks that place; it then walks to `place`.
+-- creature, creatureWeapon: a creature body and weapon used once the place has them; outfit and weapon until then.
 -- hides: a world spawn that the eligible players stop seeing while the fight is on.
 local foes = {
-	{ id = "green_fallen", quest = "sealed_keep", name = "One of the fallen", place = "hearthholm.green", count = 3,
+	{ id = "green_fallen", quest = "sealed_keep", name = "One of the fallen", place = "hearthholm.green",
+		from = "hearthholm.wharf_path", count = 3,
 		outfit = "corrupted", weapon = "Dagger",
 		when = { stageIs = { quest = "sealed_keep", stage = "hold_green" }, notFlag = "green_held" },
 		onDefeat = { { setFlag = "green_held" }, { reward = "green_held" } } },
 	{ id = "lord_guardian", quest = "sealed_keep", name = "Edmund Varrow", place = "hearthholm.crypt", outfit = "lord_varrow",
-		weapon = "Sword", when = { stageIs = { quest = "sealed_keep", stage = "crypt" }, flag = "scene_crypt_enter" },
+		weapon = "Sword", when = { stageIs = { quest = "sealed_keep", stage = "crypt" }, flag = "scene_crypt_enter", marked = "hearthholm.crypt_door" },
 		play = "lord_body" },
+	{ id = "lord_pyre", quest = "sealed_keep", name = "Edmund Varrow", place = "hearthholm.graveyard", outfit = "lord_varrow",
+		weapon = "Sword", when = { stageIs = { quest = "sealed_keep", stage = "crypt" }, notMarked = "hearthholm.crypt_door" },
+		play = "lord_pyre" },
 	{ id = "lady_isolde", quest = "sealed_keep", name = "Isolde Varrow", place = "hearthholm.keep.throne", outfit = "lady_varrow",
 		weapon = "Dagger", hides = "lady",
-		when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "lady_fight", notFlag = "lady_defeated" },
+		when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "lady_fight", notFlag = "lady_defeated", marked = "hearthholm.crypt_door" },
 		onDefeat = { { setFlag = "lady_defeated" } } },
-	{ id = "harl_band", quest = "road_remembers", name = "Harl", place = "gilded_path.worn_stretch", outfit = "bandit",
+	{ id = "lady_isolde_gate", quest = "sealed_keep", name = "Isolde Varrow", place = "hearthholm.keep_gate", outfit = "lady_varrow",
+		weapon = "Dagger", hides = "lady_gate",
+		when = { stageIs = { quest = "sealed_keep", stage = "throne_room" }, flag = "lady_fight", notFlag = "lady_defeated", notMarked = "hearthholm.crypt_door" },
+		onDefeat = { { setFlag = "lady_defeated" } } },
+	{ id = "harl_band", quest = "road_remembers", name = "Harl", place = "gilded_path.worn_stretch", outfit = "highwayman",
 		weapon = "Sword", count = 1,
 		when = { stageAtLeast = { quest = "road_remembers", stage = "worn_stretch" }, flag = "harl_fight", notFlag = "saw_seventh_step" },
 		onDefeat = { { reward = "harl_driven_off" } }, play = "harl_flees" },
@@ -179,14 +192,15 @@ local foes = {
 		when = { flag = "arena_win", notFlag = "arena_won" },
 		onDefeat = { { setFlag = "arena_won" }, { reward = "brannagh_beaten" } } },
 	{ id = "flayer_fight", quest = "quiet_village", name = "The one who keeps the field", place = "sedgecombe.tunnels.deep",
-		outfit = "mindflayer", look = { skin = 6, hideHair = true }, weapon = "Dagger",
+		outfit = "mindflayer", look = { skin = 6, hideHair = true }, weapon = "Dagger", -- both until the creature is in
+		creature = "FieldKeeper", creatureWeapon = "KeeperTendrils",
 		when = { stageAtLeast = { quest = "quiet_village", stage = "tunnels" }, flag = "flayer_fight", notFlag = "flayer_killed" },
 		onDefeat = { { setFlag = "flayer_killed" }, { reward = "flayer_killed" } } },
 	{ id = "convoy_raiders", quest = "eleventh_day", name = "Raider", place = "vessina.long_road", count = 3, outfit = "raider",
 		weapon = "Spear",
 		when = { stageAtLeast = { quest = "eleventh_day", stage = "paladin" }, flag = "talked_corwen", notFlag = "convoy_fought" },
 		onDefeat = { { setFlag = "convoy_fought" }, { reward = "convoy_held" } }, play = "corwen_glove" },
-	{ id = "keep_wave", quest = "eleventh_day", name = "One of the joyful", place = "hearthholm.keep", count = 3, outfit = "corrupted",
+	{ id = "keep_wave", quest = "eleventh_day", name = "One of the joyful", place = "hearthholm.keep_gate", count = 3, outfit = "corrupted",
 		weapon = "Dagger",
 		when = { stageIs = { quest = "eleventh_day", stage = "unmaking" }, notFlag = "keep_held" },
 		onDefeat = { { setFlag = "keep_held" } } },
@@ -219,4 +233,10 @@ local rules = {
 		effects = { { setStage = { quest = "eleventh_day", stage = "unmaking" } } } },
 }
 
-return { greetings = greetings, scenes = scenes, foes = foes, rules = rules }
+-- Gates of the map (tag QuestGate, attribute GateId) that stand open for a character while the condition holds. Each
+-- player's own game opens them, so one player's key opens nothing for the others.
+local gates = {
+	["hearthholm.crypt"] = { stageAtLeast = { quest = "sealed_keep", stage = "crypt" } }, -- "Unlock the grate."
+}
+
+return { greetings = greetings, scenes = scenes, foes = foes, rules = rules, gates = gates }

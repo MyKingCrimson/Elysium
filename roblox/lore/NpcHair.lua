@@ -1,48 +1,28 @@
 --!strict
--- Purpose: hair for lore NPCs and townsfolk: rigid catalogue hair accessories by style, and the pools a spawn
---   draws from when it names no style. Players keep their own avatar's hair; NPCs had none before Dec 17.
--- Dependencies: none (pure data). NpcService.buildRig passes the chosen entry to RaceBodies.describe and builds
---   again without hair when an asset will not load (the style is then skipped for the rest of the server).
--- Public API: returns { styles = { [style] = { id, name } }, pools = { [race | "default"] = { style } }, none = { [race] = true } }.
+-- Purpose: which modelled hairstyles lore NPCs and townsfolk of each people draw from when their look names none.
+-- Dependencies: none (pure data). The style ids are HairData's; NpcService.buildRig picks one by a hash of the spawn id,
+--   so the same NPC always wears the same hair, dyed like its brows.
+-- Public API: returns { pools = { [race | "default"] = { style id } } }. An empty pool means bald.
 --
--- A spawn picks with look.hair = "<style>" or look.hair = false (bald); otherwise a style is drawn from its
--- people's pool by a hash of the spawn id, so the same NPC always wears the same hair. look.hideHair (a helm or
--- a hood) still hides it through ArmorVisuals. The ids are public Roblox catalogue hair, checked in Studio at the
--- install turn; a dead id only costs that one style.
+-- A spawn can name its own: look.hair = "<style id>", or look.hair = false for bald; look.hairDye = a HairData.Dyes index.
 
-export type Style = { id: number, name: string }
-
-local styles: { [string]: Style } = {
-	short_brown = { id = 62234425, name = "Brown Hair" },
-	swept_brown = { id = 62743701, name = "Stylish Brown Hair" },
-	shaggy_brown = { id = 188003563, name = "Brown Hair Dude" },
-	tail_black = { id = 376527350, name = "Black Ponytail" },
-	tail_black_low = { id = 80274239, name = "Ponytail Black" },
-	tail_honey = { id = 62745990, name = "Honey Blonde Ponytail" },
-	tail_brunette = { id = 2042026822, name = "Brunette Action Ponytail" },
-	bob_blonde = { id = 46302558, name = "Blonde Bob" },
-	bob_black = { id = 83013245, name = "Bob Black" },
-	flattop_blonde = { id = 23636507, name = "Blonde Flattop" },
-	bun_black = { id = 80922251, name = "Messy Bun Black" },
-	bun_blonde = { id = 77800073, name = "Messy Bun Blonde" },
-	bun_amber = { id = 25308317, name = "Messy Amber Bun" },
-}
-
--- Pools per people. Dwarves and orcs keep it short or tied back (forge and war); elves wear it long and tied.
+-- Everyday cuts for townsfolk; the showy ones (mohawks, spikes, loose war hair) are left to fighters and players.
 local pools: { [string]: { string } } = {
 	default = {
-		"short_brown", "swept_brown", "shaggy_brown", "tail_black", "tail_black_low", "tail_honey",
-		"bob_blonde", "bob_black", "bun_black", "bun_blonde", "bun_amber", "tail_brunette",
+		"Buzz", "Crew", "Caesar", "Tonsure", "Balding", "SidePart", "SlickBack", "Tousled", "BowlCut", "Curtains", "Shag",
+		"Lob", "ChinBob", "Waves", "Tucked", "LongStraight", "LongWaves", "LowTail", "NapeTail", "HalfUp", "LowBun", "MessyBun",
+		"Chignon", "SingleBraid", "TwinBraids", "SideBraid", "CrownBraid", "ShortAfro", "Afro", "Cornrows", "BoxBraids",
+		"CurlyCrop", "CurlyBob", "LongLocs",
 	},
-	Dwarf = { "short_brown", "flattop_blonde", "bun_amber", "tail_black_low" },
-	Orc = { "tail_black", "tail_black_low", "shaggy_brown", "bun_black" },
-	HighElf = { "tail_honey", "tail_brunette", "bun_blonde", "bob_blonde" },
-	WoodElf = { "tail_brunette", "bun_amber", "shaggy_brown", "tail_honey" },
-	Aesir = { "tail_honey", "flattop_blonde", "bun_blonde", "swept_brown" },
-	Vanir = { "tail_honey", "bun_blonde", "swept_brown" },
+	Dwarf = { "Balding", "Crew", "SlickBack", "NapeTail", "WarBraids", "Raider", "SingleBraid", "TwinBraids", "BeadedElder", "DutchBraids" },
+	Orc = { "Mohawk", "WarHawk", "Topknot", "Raider", "WarBraids", "LocTail", "DreadHawk", "HighTail", "Buzz" },
+	HighElf = { "ElvenHalf", "SlickLong", "LongStraight", "WaistLength", "HalfUp", "Hime", "CrownBraid", "LowTied" },
+	WoodElf = { "DruidMane", "Shieldmaiden", "LooseMane", "LongLocs", "SideBraid", "ElvenHalf", "LowTail" },
+	Vampire = { "SlickBack", "SlickLong", "LongStraight", "LowTied", "Chignon", "Pompadour", "Ringlets" },
+	Tiefling = { "Layered", "SweptUndercut", "LongWaves", "HalfShaved", "WolfCut", "HighTail" },
+	Aesir = { "Raider", "Shieldmaiden", "WarBraids", "SlickLong", "SingleBraid", "BunUndercut", "HighBraid" },
+	Vanir = { "CrownBraid", "ElvenHalf", "LongWaves", "SideBraid", "LooseMane", "TwinBraids" },
+	Werewolf = { "WolfCut", "Shaggy", "LooseMane", "Mullet", "Bedhead" },
 }
 
--- Peoples drawn without hair unless a spawn names a style.
-local none: { [string]: boolean } = {}
-
-return { styles = styles, pools = pools, none = none }
+return { pools = pools }

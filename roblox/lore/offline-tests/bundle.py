@@ -7,13 +7,16 @@ Then:  luau <out.luau>
 import pathlib
 import sys
 
+if len(sys.argv) != 3 or sys.argv[2].endswith("_test.luau"):
+    sys.exit(__doc__)  # one test at a time: a second test named here would be overwritten
+
 LORE = pathlib.Path(__file__).resolve().parents[1]
 TEST = pathlib.Path(sys.argv[1])
 OUT = pathlib.Path(sys.argv[2])
 
 PRELUDE = r'''
 -- Roblox stand-ins (only what the data and pure modules touch)
-Color3 = { fromHex = function(s) return { hex = s } end, fromRGB = function(r, g, b) return { r, g, b } end }
+Color3 = { new = function(r, g, b) return { r, g, b } end, fromHex = function(s) return { hex = s } end, fromRGB = function(r, g, b) return { r, g, b } end }
 Enum = setmetatable({}, { __index = function(_, k)
 	return setmetatable({}, { __index = function(_, v) return k .. "." .. v end })
 end })
@@ -59,14 +62,16 @@ for f in ["src/shared/ItemData.lua", "src/shared/EquipmentData.lua", "install/bo
     ids.update(re.findall(r"^\t(\w+) = \{", (ROBLOX / f).read_text(), re.M))
 known = "KNOWN_ITEMS = {" + ", ".join(f'{i} = true' for i in sorted(ids)) + "}"
 
-parts = [PRELUDE, known]
+stub = (ROBLOX / "creator" / "offline-tests" / "roblox_stub.luau").read_text()
+FRAMES = "do\n" + stub[:stub.index("local C3\n")] + "end\n"  # Vector3, CFrame
+parts = [FRAMES, PRELUDE, known]
 folders = {"": "ROOT"}
 for path in sorted(LORE.rglob("*.lua")):
     rel = path.relative_to(LORE)
     if rel.parts[0] in ("offline-tests", "server", "client"):
         continue
     parent = ""
-    for p in rel.parts[:-1]:
+    for p in (() if rel.parts[0] == "shared" else rel.parts[:-1]):
         key = parent + "/" + p
         if key not in folders:
             var = "F" + str(len(folders))

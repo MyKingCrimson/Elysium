@@ -601,6 +601,41 @@ local function build()
 			}, nextO())
 		end
 	end -- [ElysiumLore] end
+	-- [ElysiumHair] Hair: every style in HairData is listed here by itself
+	local okHair, hairData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("HairData")) end)
+	if okHair and type(hairData) == "table" then
+		local ht = addTab("Hair", 10)
+		local hl = scroller(ht, { Size = UDim2.fromScale(1, 1) })
+		local dyeOpts = {}
+		for i, dye in ipairs(hairData.Dyes) do table.insert(dyeOpts, { id = i, name = dye.name }) end
+		local getDye = chipRow(hl, "Dye", dyeOpts, hairData.MATCH_BROWS, 1)
+		row(hl, "Your avatar's own hair", nil, "SHOWS THE NEXT TIME YOU SPAWN", { { text = "Wear", onClick = function() call("Hair", "Own") end } }, 2)
+		row(hl, "Bald", nil, "NO HAIR", { { text = "Wear", onClick = function() call("Hair", hairData.BALD) end } }, 3)
+		for i, style in ipairs(hairData.Styles) do
+			row(hl, style.name, nil, string.upper(style.group) .. "  ·  " .. style.id, {
+				{ text = "Wear", variant = "primary", onClick = function() call("Hair", style.id, getDye()) end },
+			}, 3 + i)
+		end
+	end -- [ElysiumHair] end
+	-- [ElysiumFace] Beards and face items: everything in FaceItems is listed here by itself
+	local okFace, faceData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("FaceItems")) end)
+	if okFace and type(faceData) == "table" then
+		local fl = scroller(addTab("Face", 11), { Size = UDim2.fromScale(1, 1) })
+		local dyeOpts = {}
+		for i, dye in ipairs(okHair and type(hairData) == "table" and hairData.Dyes or {}) do table.insert(dyeOpts, { id = i, name = dye.name }) end
+		local getDye = chipRow(fl, "Beard dye", dyeOpts, faceData.CFG.MatchBrows, 1)
+		row(fl, "No beard", nil, "SHAVED", { { text = "Wear", onClick = function() call("Face", "None") end } }, 2)
+		for i, beard in ipairs(faceData.Beards) do
+			row(fl, beard.name, nil, "BEARD  ·  " .. string.upper(beard.group) .. "  ·  " .. beard.id, {
+				{ text = "Wear", variant = "primary", onClick = function() call("Face", beard.id, getDye()) end },
+			}, 2 + i)
+		end
+		for i, wear in ipairs(faceData.Wears) do
+			row(fl, wear.name, nil, (wear.free and "FACE ITEM  ·  FREE  ·  " or "FACE ITEM  ·  EARNED  ·  ") .. string.upper(wear.place), {
+				{ text = "On / off", variant = "primary", onClick = function() call("Face", wear.id) end },
+			}, 2 + #faceData.Beards + i)
+		end
+	end -- [ElysiumFace] end
 	showTab("Items")
 	built = true
 	return true

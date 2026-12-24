@@ -6,6 +6,8 @@
 -- ("a village in the southern Orchard has grown quiet, dependent and strangely incurious over two generations";
 -- "a mindflayer brought to speak tells the truth, and nothing you did not ask for"; a sting tells what Athazagora
 -- wants half remembered). Open canon kept: why mindflayers avoid the Valley is never answered.
+-- STORY SECRET (owner's canon, Dec 22; server only, players only get the hint in flayer_before):
+-- mindflayers were parasites attached to whatever form Amaria had in the void. She transformed, so they need new hosts.
 
 local LoreTypes = require(script.Parent.Parent.LoreTypes)
 
@@ -118,6 +120,15 @@ local quest: LoreTypes.QuestLine = {
 			canon = "derived", src = "XI Mindflayers (they feed on thought itself; farm thinking peoples)",
 		},
 
+		flayer_meet = {
+			-- Only with the creature's own body in the place: its head closes over its victim's, it has no mouth, and it
+			-- speaks through the sleeper (owner, Dec 22).
+			speaker = "self",
+			text = "Someone from the village stands asleep in the dark. A pale head has closed over theirs, as gently as a "
+				.. "hood. It has no mouth. When the voice comes, it is the sleeper's.",
+			next = "flayer_cornered",
+			canon = "new", src = "Owner, Dec 22 (how it holds its victims)",
+		},
 		flayer_cornered = {
 			speaker = "flayer",
 			text = "You may ask.",
@@ -139,8 +150,18 @@ local quest: LoreTypes.QuestLine = {
 		flayer_long = {
 			speaker = "flayer",
 			text = "Two of your generations.",
-			next = "flayer_cornered",
+			replies = {
+				{ text = "And before that?", go = "flayer_before" },
+				{ text = "Something else.", go = "flayer_cornered" },
+			},
 			canon = "book", src = "DM notes Mindflayers (over two generations)",
+		},
+		flayer_before = {
+			speaker = "flayer",
+			-- The owner approved this hint (Dec 22). It never says whom it held to, and no other line may name her.
+			text = "We held to one large enough for all of us. She changed. There was nothing left to hold.",
+			next = "flayer_cornered",
+			canon = "new",
 		},
 		flayer_me = {
 			speaker = "flayer",

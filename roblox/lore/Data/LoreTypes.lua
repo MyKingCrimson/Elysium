@@ -19,6 +19,8 @@ export type Condition = {
 	stageIs: { quest: string, stage: string }?,
 	flag: string?,        -- per-player flag is set
 	notFlag: string?,     -- per-player flag is not set
+	marked: string?,      -- place id: the map has a marker of that name
+	notMarked: string?,   -- place id: it has none yet
 	people: { People }?,  -- speaker's people is one of these
 }
 
@@ -31,6 +33,8 @@ export type Effect = {
 	giveItem: string?,       -- item id from ItemData
 	openDocument: string?,   -- document id in this file's documents table
 	reward: string?,         -- reward key in the reward config
+	marked: string?,         -- place id: applied only once the map marks it
+	notMarked: string?,      -- place id: applied only until then
 }
 
 export type Variant = { when: Condition, text: string }
@@ -70,6 +74,7 @@ export type Stage = {
 	id: string,
 	title: string,           -- journal heading, sentence case
 	objective: string,       -- the interface's voice: plain, present tense
+	variants: { { when: Condition, title: string?, objective: string? } }?, -- first match replaces title and objective
 	canon: Canon,
 	src: string?,
 }

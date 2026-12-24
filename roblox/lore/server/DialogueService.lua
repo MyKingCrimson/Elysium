@@ -7,12 +7,12 @@
 --   "Hello"; server -> client: "Show" view | "End" | "Doc" doc | "State" payload | "Notice" data.
 
 local Players = game:GetService("Players")
-local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
 
-local Lore = ReplicatedStorage:WaitForChild("Lore")
+local Lore = game:GetService("ServerStorage"):WaitForChild("Lore")
 local Core = require(Lore:WaitForChild("LoreCore")) :: any
 local Config = require(Lore:WaitForChild("LoreConfig")) :: any
+local Life = require(ServerScriptService:WaitForChild("LifeService")) :: any
 local Quests = require(ServerScriptService:WaitForChild("QuestService")) :: any
 local Reputation = require(ServerScriptService:WaitForChild("ReputationService")) :: any
 
@@ -53,9 +53,29 @@ local function send(player: Player, s: Session)
 	})
 end
 
+-- A creature moves differently while somebody talks to it (NpcService sets KeeperState on its rig).
+local function showSpeaking(anchor: BasePart?)
+	local rig = anchor and anchor.Parent
+	if not rig then
+		return
+	end
+	local speaking = false
+	for _, s in pairs(sessions) do
+		speaking = speaking or s.anchor == anchor
+	end
+	if rig:IsA("Model") then
+		Life.hold(rig, speaking) -- somebody on their way stops for a talk
+	end
+	if rig:GetAttribute("KeeperState") then
+		rig:SetAttribute("KeeperState", speaking and "speaking" or "still")
+	end
+end
+
 local function finish(player: Player)
-	if sessions[player] then
+	local s = sessions[player]
+	if s then
 		sessions[player] = nil
+		showSpeaking(s.anchor)
 		remote:FireClient(player, "End")
 	end
 	local q = queued[player]
@@ -91,6 +111,7 @@ end
 local function open(player: Player, quest: string, nodeId: string, spawnId: string?, anchor: BasePart?)
 	local s: Session = { quest = quest, node = nodeId, view = nil, spawnId = spawnId, anchor = anchor }
 	sessions[player] = s
+	showSpeaking(anchor)
 	show(player, s, quest, nodeId)
 end
 
@@ -148,6 +169,10 @@ function D.talk(player: Player, spawnId: string, model: Model?)
 		local spawn = reg.spawns[spawnId]
 		remote:FireClient(player, "Notice", { kind = "text", text = string.format(CFG.NothingToSay, spawn and spawn.name or "They") })
 		return
+	end
+	local spawn = reg.spawns[spawnId]
+	if spawn.creatureGreeting and model and model:GetAttribute("KeeperState") then
+		quest, nodeId = spawn.quest, spawn.creatureGreeting
 	end
 	faceTo(model, player)
 	open(player, quest, nodeId, spawnId, model and model.PrimaryPart or nil)
@@ -235,15 +260,21 @@ function D.start()
 	remote.OnServerEvent:Connect(onRemote)
 	Quests.onPlay(D.play)
 	Players.PlayerRemoving:Connect(function(p)
+		local s = sessions[p]
 		sessions[p] = nil
 		queued[p] = nil
+		if s then
+			showSpeaking(s.anchor)
+		end
 		lastRequest[p] = nil
 	end)
 	-- a death or a respawn ends the talk
 	local function hook(p: Player)
 		p.CharacterAdded:Connect(function()
-			if sessions[p] then
+			local s = sessions[p]
+			if s then
 				sessions[p] = nil
+				showSpeaking(s.anchor)
 				remote:FireClient(p, "End")
 			end
 		end)

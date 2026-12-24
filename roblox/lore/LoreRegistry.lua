@@ -1,8 +1,8 @@
 --!strict
 -- Purpose: loads every lore data module once and indexes it (questlines, stage order, NPCs, world spawns, objects,
 --   scenes, foes, rules, factions, feuds, barks) and checks the data for broken references.
--- Dependencies: the data modules in ReplicatedStorage.Lore (Data folder, NpcWorld, NpcOutfits, LoreConfig, LoreItems).
--- Public API: LoreRegistry.get() -> registry (loads on first call); LoreRegistry.build(data) -> registry (pure, for
+-- Dependencies: the data modules beside it in ServerStorage.Lore (Data folder, NpcWorld, NpcOutfits, LoreConfig). Server only.
+-- Public API: LoreRegistry.get(items) -> registry (loads on first call; items = the LoreItems table); LoreRegistry.build(data) -> registry (pure, for
 --   tests); registry fields below; LoreRegistry.validate(reg, itemExists?) -> { string } problems.
 
 local M = {}
@@ -16,12 +16,20 @@ export type Registry = {
 	spawns: { [string]: any },
 	spawnOrder: { string },
 	extras: { any },
+	scenery: { any },
 	objects: { [string]: any },
 	objectOrder: { string },
 	places: { [string]: any },
 	outfits: { [string]: { [string]: string } },
+	gear: { [string]: { { model: string, part: string, skirt: boolean? } } },
+	people: { [string]: any }, -- NpcOutfits.Person
+	drawn: { [string]: any }, -- NpcOutfits.Drawn
+	plain: any, -- NpcOutfits: plain trousers for ordinary outfits
+	spare: any, -- NpcOutfits: shirts that stand in for drawn ones not uploaded yet
 	greetings: { [string]: any },
+	marked: { [string]: boolean },
 	scenes: { any },
+	gates: { [string]: any }, -- gate id -> condition
 	foes: { [string]: any },
 	foeOrder: { string },
 	rules: { any },
@@ -46,10 +54,11 @@ function M.build(data: any): Registry
 	local reg: Registry = {
 		config = data.config,
 		quests = {}, questOrder = {}, order = {}, npcs = {},
-		spawns = {}, spawnOrder = {}, extras = data.world.extras or {},
+		spawns = {}, spawnOrder = {}, extras = data.world.extras or {}, scenery = data.world.scenery or {},
 		objects = {}, objectOrder = {}, places = data.world.places or {},
-		outfits = data.outfits.outfits or {},
-		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {},
+		outfits = data.outfits.outfits or {}, gear = data.outfits.gear or {}, people = data.outfits.people or {}, drawn = data.outfits.drawn or {}, plain = data.outfits.plain or {}, spare = data.outfits.spare or {},
+		greetings = data.flow.greetings or {}, scenes = data.flow.scenes or {}, gates = data.flow.gates or {},
+		marked = {}, -- place ids the map marks itself; NpcService fills it
 		foes = {}, foeOrder = {}, rules = data.flow.rules or {},
 		factions = {}, factionOrder = {}, blocs = {}, blocOrder = {},
 		tiers = data.factions.tiers or {}, relations = data.factions.relations or {},
@@ -92,7 +101,7 @@ function M.build(data: any): Registry
 			people = def and def.people or "Human",
 			race = s.race or reg.peoples[def and def.people or "Human"] or "Human",
 			place = s.place or (def and def.place), offset = copy(s.offset),
-			outfit = s.outfit, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
+			outfit = s.outfit, creature = s.creature, creatureGreeting = s.creatureGreeting, look = s.look, barks = s.barks, onlyWhen = s.onlyWhen,
 			faction = s.faction, face = s.face, greeting = def and def.greeting, post = s.post,
 			talks = true,
 		}
@@ -183,6 +192,11 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 				bad("%s: %s names unknown stage %s/%s", where, key, tostring(s.quest), tostring(s.stage))
 			end
 		end
+		for _, key in ipairs({ "marked", "notMarked" }) do
+			if cond[key] and not reg.places[cond[key]] then
+				bad("%s: %s names unknown place %s", where, key, tostring(cond[key]))
+			end
+		end
 		if cond.questDone and not reg.quests[cond.questDone] then
 			bad("%s: questDone names unknown quest %s", where, cond.questDone)
 		end
@@ -201,6 +215,7 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 			return
 		end
 		for _, e in ipairs(effects) do
+			checkCond(where .. " effect", { marked = e.marked, notMarked = e.notMarked })
 			if e.setStage and not (reg.order[e.setStage.quest] and reg.order[e.setStage.quest][e.setStage.stage]) then
 				bad("%s: setStage to unknown %s/%s", where, tostring(e.setStage.quest), tostring(e.setStage.stage))
 			end
@@ -236,6 +251,11 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 	-- questlines
 	for _, qid in ipairs(reg.questOrder) do
 		local q = reg.quests[qid]
+		for _, stage in ipairs(q.stages) do
+			for _, v in ipairs(stage.variants or {}) do
+				checkCond(qid .. "." .. stage.id .. ".variant", v.when)
+			end
+		end
 		for nodeId, node in pairs(q.dialogue) do
 			local where = qid .. "." .. nodeId
 			if node.speaker ~= "self" and not reg.npcs[node.speaker] then
@@ -296,9 +316,13 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 	for _, e in ipairs(reg.extras) do
 		checkPlace("extra " .. e.id, e.place)
 		checkOutfit("extra " .. e.id, e.outfit)
-		if not reg.barks[e.barks] then
+		checkCond("extra " .. e.id .. ".onlyWhen", e.onlyWhen)
+		if e.barks and not reg.barks[e.barks] then
 			bad("extra %s: barks %s unknown", e.id, e.barks)
 		end
+	end
+	for _, e in ipairs(reg.scenery) do
+		checkCond("scenery " .. e.id .. ".goneWhen", e.goneWhen)
 	end
 	for _, id in ipairs(reg.objectOrder) do
 		local o = reg.objects[id]
@@ -331,6 +355,12 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 			checkCond("greetings." .. spawnId, g.when)
 		end
 	end
+	for _, id in ipairs(reg.spawnOrder) do
+		local s = reg.spawns[id]
+		if s.creatureGreeting and not M.node(reg, s.quest, s.creatureGreeting) then
+			bad("spawn %s: creatureGreeting %s missing", id, s.creatureGreeting)
+		end
+	end
 	for _, sc in ipairs(reg.scenes) do
 		checkPlace("scene " .. sc.id, sc.place)
 		if not M.node(reg, sc.quest, sc.node) then
@@ -338,9 +368,15 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 		end
 		checkCond("scene " .. sc.id, sc.when)
 	end
+	for id, when in pairs(reg.gates) do
+		checkCond("gate " .. id, when)
+	end
 	for _, id in ipairs(reg.foeOrder) do
 		local f = reg.foes[id]
 		checkPlace("foe " .. id, f.place)
+		if f.from then
+			checkPlace("foe " .. id .. ".from", f.from)
+		end
 		checkOutfit("foe " .. id, f.outfit)
 		checkCond("foe " .. id, f.when)
 		checkEffects("foe " .. id, f.quest, f.onDefeat)
@@ -441,7 +477,7 @@ function M.validate(reg: Registry, itemExists: ((string) -> boolean)?): { string
 end
 
 ---------------------------------------------------------------------------------------------------------------------
--- Loading from the place (ReplicatedStorage.Lore)
+-- Loading from the place (ServerStorage.Lore)
 ---------------------------------------------------------------------------------------------------------------------
 local cached: Registry? = nil
 
@@ -455,7 +491,7 @@ local function requireAll(folder: Instance, out: { any })
 	end
 end
 
-function M.get(): Registry
+function M.get(items: { [string]: any }): Registry
 	if cached then
 		return cached
 	end
@@ -472,7 +508,7 @@ function M.get(): Registry
 		quests = quests,
 		world = req(root:WaitForChild("NpcWorld")),
 		outfits = req(root:WaitForChild("NpcOutfits")),
-		items = req(root:WaitForChild("LoreItems")),
+		items = items,
 		flow = req(dataFolder:WaitForChild("flow"):WaitForChild("QuestFlow")),
 		factions = req(dataFolder:WaitForChild("factions"):WaitForChild("Factions")),
 		feuds = req(dataFolder:WaitForChild("factions"):WaitForChild("Feuds")),

@@ -20,6 +20,10 @@ local CollectionService = game:GetService("CollectionService")
 
 local DATA = require(ReplicatedStorage:WaitForChild("RaceLookData")) :: any
 local IDS = require(ReplicatedStorage:WaitForChild("RaceAssetIds")) :: any
+local HAIR = require(ReplicatedStorage:WaitForChild("HairData")) :: any -- [ElysiumHair]
+local HAIRVIS = require(ReplicatedStorage:WaitForChild("HairVisuals")) :: any -- [ElysiumHair]
+local FACEITEMS = require(ReplicatedStorage:WaitForChild("FaceItems")) :: any -- [ElysiumFace]
+local FACEVIS = require(ReplicatedStorage:WaitForChild("FaceItemVisuals")) :: any -- [ElysiumFace]
 
 local RaceBodies = {}
 
@@ -61,6 +65,7 @@ RaceBodies.CFG = {
 	-- classic-shaped shell (SpecialMesh Head) is welded over it and the dynamic head is hidden.
 	HeadShell = {
 		Name = "ElysiumHeadShell",
+		Holder = "ElysiumHead", -- [ElysiumHead] a model around it: the engine stretches loose parts right under a scaled body when it enters the world
 		MeshScale = 1.2, -- classic head mesh scale that draws a head HeadRefHeight studs tall
 		PartSize = Vector3.new(2, 1, 1), -- classic head part box at that scale
 	},
@@ -176,6 +181,10 @@ function RaceBodies.cleanLook(raceId: string?, look: any, trusted: boolean?): an
 		out.parts[i] = index(rawParts[i], #slot.shapes, 1, slot.optional == true)
 	end
 	if type(raw.hideHair) == "boolean" then out.hideHair = raw.hideHair end
+	-- [ElysiumHair] hair: a HairData style id, "Bald", or nil for the avatar's own hair; hairDye: HairData.Dyes index
+	if HAIR.isStyle(raw.hair) then out.hair = raw.hair end
+	out.hairDye = index(raw.hairDye, #HAIR.Dyes, HAIR.MATCH_BROWS)
+	FACEITEMS.clean(raw, out, #HAIR.Dyes, trusted) -- [ElysiumFace] beard, beardDye, wears, earned
 	out.extras = {}
 	if type(raw.extras) == "table" then
 		for i = 1, CFG.MaxExtras do
@@ -232,7 +241,7 @@ function RaceBodies.describe(raceId: string?, look: any, hair: { any }?): Humano
 	d.BodyTypeScale = r.scale.BodyType
 	d.ProportionScale = r.scale.Proportion
 	pcall(function() (d :: any).UseAvatarSettings = false end)
-	if hair and #hair > 0 then
+	if hair and #hair > 0 and not l.hair then -- [ElysiumHair] a modelled style replaces the avatar's hair
 		local ok = pcall(function() d:SetAccessories(hair, true) end)
 		if not ok then
 			-- older API: rigid hair only
@@ -288,9 +297,8 @@ end
 local function weld(p: BasePart, target: BasePart, cf: CFrame, parent: Instance)
 	quiet(p)
 	p.CFrame = cf
-	local w = Instance.new("WeldConstraint")
-	w.Part0 = target
-	w.Part1 = p
+	local w = Instance.new("Weld") -- [ElysiumHead] fixed offset: a WeldConstraint takes its offset later, when the rig has already moved the head
+	w.Part0, w.Part1, w.C0 = target, p, target.CFrame:ToObjectSpace(cf)
 	w.Parent = p
 	p.Parent = parent
 end
@@ -299,7 +307,7 @@ local function clearFace(head: BasePart, char: Model)
 	for _, d in ipairs(head:GetChildren()) do
 		if d:IsA("Decal") and (d.Name:lower() == "face" or d.Name:sub(1, #CFG.FacePrefix) == CFG.FacePrefix) then d:Destroy() end
 	end
-	for _, name in ipairs({ "ElysiumFace", CFG.HeadShell.Name }) do
+	for _, name in ipairs({ "ElysiumFace", CFG.HeadShell.Holder, CFG.HeadShell.Name }) do
 		local old = char:FindFirstChild(name)
 		if old then old:Destroy() end
 	end
@@ -319,11 +327,13 @@ local function faceSurface(char: Model, head: BasePart, skin: Color3): BasePart
 	shell.Material = Enum.Material.SmoothPlastic
 	local mesh = Instance.new("SpecialMesh")
 	mesh.MeshType = Enum.MeshType.Head
-	mesh.Scale = Vector3.one * H.MeshScale * s
+	mesh.Scale = Vector3.one * H.MeshScale -- [ElysiumHead] a Head mesh grows with its part already; times s drew it s twice
 	mesh.Parent = shell
-	weld(shell, head, head.CFrame, char)
+	local holder = Instance.new("Model") -- [ElysiumHead]
+	holder.Name = H.Holder
+	weld(shell, head, head.CFrame, holder)
 	shell.CastShadow = true
-	shell.Parent = char
+	holder.Parent = char
 	head.Transparency = 1
 	head.TextureID = "" -- the baked dynamic face would show through X-ray views
 	for _, d in ipairs(head:GetChildren()) do
@@ -374,6 +384,7 @@ end
 
 -- the layers a look shows: eye whites of a people without them only come with special eyes
 local function shown(f: any, l: any): boolean
+	if l.beard and f.name == "Race2_Dwarf_Marks" then return false end -- [ElysiumFace] a modelled beard replaces the painted one
 	if f.eyesOnly and not RaceBodies.FaceById[l.face].eyes then return false end
 	local isMark = f.layer == "MarksUnder" or f.layer == "MarksOver"
 	return not (isMark and l.marks == false)
@@ -516,6 +527,12 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	end
 end
 
+-- [ElysiumFace] The beard and face items of a look, on a body that is already decorated.
+function RaceBodies.wearFace(char: Model, raceId: string?, look: any)
+	local r = RaceBodies.get(raceId)
+	FACEVIS.wear(char, look, HAIR.dye(look.beardDye, pick(r.brows, look.brow) :: Color3), RaceBodies.skinColor(raceId, look.skin))
+end
+
 function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	local r = RaceBodies.get(raceId)
 	local l = RaceBodies.cleanLook(raceId, look, true) -- shows a stored look as it is
@@ -535,7 +552,13 @@ function RaceBodies.decorate(char: Model, raceId: string?, look: any)
 	else
 		fallbackFace(char, head, r, l)
 	end
+	HAIRVIS.clear(char) -- [ElysiumHair]
+	if l.hair then
+		HAIRVIS.dropAvatarHair(char)
+		HAIRVIS.wear(char, l.hair, HAIR.dye(l.hairDye, pick(r.brows, l.brow) :: Color3), skin)
+	end
 	raceParts(char, r, l, skin)
+	RaceBodies.wearFace(char, raceId, l) -- [ElysiumFace]
 end
 
 return RaceBodies

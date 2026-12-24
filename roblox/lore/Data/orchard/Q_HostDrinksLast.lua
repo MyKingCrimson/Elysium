@@ -5,6 +5,7 @@
 -- Source: Elysium, The First Sourcebook: IX Vessina Sangrata (the ten houses, blood and wine, three customs, the three
 -- pillars); IX Sanguinius of House Sangiovessa; VII The Orchard (the River of Wine); DM notes Vessina and Sanguinius.
 -- Part of the long road south: the player carries word of the Hearthholm Angel toward the Wall.
+-- Canon guard: inside Sangrata his true name goes unsaid (IX Sanguinius), so no text a player reads in Vessina uses it.
 -- Canon guard: Noctyr's survival is a DM truth. The game shows Sanguinius receiving a letter; it never says from whom.
 
 local LoreTypes = require(script.Parent.Parent.LoreTypes)
@@ -16,8 +17,8 @@ local quest: LoreTypes.QuestLine = {
 	title = "The host drinks last",
 	region = "orchard.vessina_sangrata",
 	levels = { 8, 14 },
-	summary = "Since the pass at Hearthholm fell, every traveller bound for the Wall goes through Vessina Sangrata, and the "
-		.. "houses weigh every crate. The player needs a house's seal to send word of the Hearthholm Angel south on the "
+	summary = "Since the pass at Hearthholm fell, the coast's only road to the Wall goes through Vessina Sangrata, and the "
+		.. "houses weigh every crate that leaves it. The player needs a house's seal to send word of the Hearthholm Angel south on the "
 		.. "next Inquisition convoy. House Aglionero offers it for burning a new wave still; the new wave offers a "
 		.. "faster way for protecting it; an Inquisition agent wants House Nebbiarno's barred research on the side. "
 		.. "Whatever the player chooses, the seal is finally pressed by Sanguinius himself, who is handed a letter "
@@ -55,7 +56,7 @@ local quest: LoreTypes.QuestLine = {
 			place = "vessina.river_inn", greeting = "saule_hello", canon = "new",
 			src = "X The Inquisition; DM notes Vessina (the Inquisition has failed to get Nebbiarno's research)",
 			notes = "An Inquisition agent. Polite, tired, holds himself very still. Never says 'Inquisition' first." },
-		{ id = "sanguinius", name = "Sanguinius of House Sangiovessa", role = "The last word", people = "Vampire",
+		{ id = "sanguinius", name = "The Patriarch of House Sangiovessa", role = "The last word", people = "Vampire",
 			place = "vessina.sangiovessa_house", greeting = "sanguinius_audience", canon = "book", src = "IX Sanguinius",
 			notes = "Measured, long-sighted. Cares whether he is right, not who gets credit. Speaks rarely and briefly. "
 				.. "His true name is never said inside Sangrata. Knows Noctyr lives; never says so." },
@@ -205,7 +206,7 @@ local quest: LoreTypes.QuestLine = {
 		},
 		sanguinius_letter = {
 			speaker = "self",
-			text = "A servant brings a letter on a silver tray. Sanguinius breaks the seal, reads one line, and goes so still "
+			text = "A servant brings a letter on a silver tray. The Patriarch breaks the seal, reads one line, and goes so still "
 				.. "the candle flames stop moving. 'Leave us,' he says, very quietly.",
 			effects = { { setFlag = "saw_sanguinius_letter" }, { setStage = { quest = Q, stage = "convoy" } }, { reward = "host_drinks_last_complete" } },
 			canon = "book", src = "DM notes Sanguinius (something reaches him that only Noctyr could have written)",

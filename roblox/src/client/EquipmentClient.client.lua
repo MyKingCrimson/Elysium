@@ -236,6 +236,8 @@ function refreshHairButton()
 	hairButton.Visible = tab == "Equipment"
 end
 hairButton.Size = UDim2.fromOffset(200, 32)
+-- [ElysiumFace] the list of face items this character owns
+local facePanel = require(ReplicatedStorage:WaitForChild("FaceItemPanel")).new(previewBox)
 
 ---------------------------------------------------------------------------
 -- Equipment tab: slot tiles
@@ -922,6 +924,7 @@ local function rebuildPreview()
 end
 
 local function renderAll()
+	facePanel:show(shownLook()) -- [ElysiumFace]
 	renderWho()
 	renderSlots()
 	renderPack()
@@ -1191,6 +1194,7 @@ function setTab(name)
 		if stroke then stroke.Color = on and C.Accent or C.Line end
 	end
 	equipView.Visible = name == "Equipment"
+	facePanel:setVisible(name == "Equipment") -- [ElysiumFace]
 	bodyView.Visible = name == "Body"
 	UI.hideTooltip()
 	-- the figure moves left on the Body tab, where the armor column is not needed
@@ -1343,6 +1347,7 @@ remote.OnClientEvent:Connect(function(event, data)
 	predicted = nil
 	predictedLook = nil
 	if isOpen then
+		if pv and pv.model then require(ReplicatedStorage.RaceBodies).wearFace(pv.model, data.race, data.look) end -- [ElysiumFace]
 		dressPreview()
 		renderAll()
 	end

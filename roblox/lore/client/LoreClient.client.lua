@@ -1,8 +1,8 @@
 -- Purpose: everything the player sees of the lore systems: the Dialogue panel, in-world documents, the journal
 --   (quests and standing), notices, talk prompts, NPC nameplates, walk-past barks, and hiding NPCs and objects that
 --   are not part of this player's story yet. It only shows; the server decides everything (LoreRemote).
--- Dependencies: ElysiumUI / ElysiumTheme (design system), ReplicatedStorage.Lore (LoreConfig, LoreConditions, Barks
---   data), WorldTime (bark time of day), ReplicatedStorage W_To attribute (weather), Locomotion + WeaponAnims (NPC idles).
+-- Dependencies: ElysiumUI / ElysiumTheme (design system), ReplicatedStorage.Lore.LoreUiConfig, the server's
+--   LoreRemote payloads (all story text comes from there), WorldTime (bark time of day), ReplicatedStorage W_To attribute (weather), Locomotion + WeaponAnims (NPC idles).
 -- Public API: none (StarterPlayerScripts LocalScript). Test hook: _G.LoreUI = { journal = fn(open) }.
 
 local Players = game:GetService("Players")
@@ -14,25 +14,15 @@ local RunService = game:GetService("RunService")
 
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local Lore = ReplicatedStorage:WaitForChild("Lore")
-local Config = require(Lore:WaitForChild("LoreConfig"))
-local Conditions = require(Lore:WaitForChild("LoreConditions"))
-local Barks = require(Lore:WaitForChild("Data"):WaitForChild("ambient"):WaitForChild("Barks"))
+local Config = require(Lore:WaitForChild("LoreUiConfig"))
+local Life = require(Lore:WaitForChild("LifeShow"))
 local remote = ReplicatedStorage:WaitForChild("LoreRemote")
 
 local player = Players.LocalPlayer
 local C = UI.Color
 local S = UI.Space
 
-local stageOrder = {} -- quest id -> stage id -> index, for bark conditions (filled from the registry on demand)
-do
-	local ok, Registry = pcall(require, Lore:WaitForChild("LoreRegistry"))
-	if ok then
-		local okReg, reg = pcall(Registry.get)
-		if okReg then stageOrder = reg.order end
-	end
-end
-
-local state = nil -- last "State" payload: { journal, hidden, q, f, race }
+local state = nil -- last "State" payload: { journal, hidden, gates }
 local hiddenSet = {}
 
 ---------------------------------------------------------------------------------------------------------------------
@@ -147,7 +137,7 @@ local docHead = UI.text("Eyebrow", "", { LayoutOrder = 1, TextColor3 = V.InkFain
 local docBody = UI.new("Frame", { BackgroundTransparency = 1, LayoutOrder = 2, Size = UDim2.new(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
 UI.list(docBody, S.s)
 local docFoot = UI.text("Signature", "", { LayoutOrder = 3, TextColor3 = V.InkSoft, TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Parent = docSheet })
-local docClose = UI.button("Put it down", function() end, { LayoutOrder = 4, Size = UDim2.fromOffset(160, 34), Parent = docSheet })
+local docClose = UI.button("Put it down", function() end, { LayoutOrder = 4, Size = UDim2.fromOffset(160, 34), Parent = docSheet }, "primary") -- wine fill: the ghost button's light ink cannot be read on Vellum
 local docQueue = {}
 
 local function closeDoc()
@@ -187,23 +177,23 @@ _G.__loreShowDoc = showDoc
 local function notice(n)
 	local k = n.kind
 	if k == "questStarted" then
-		UI.toast("lore_q_" .. n.title, "New quest: " .. n.title, n.objective, "hope", 6)
+		UI.toast("Quest", "New quest: " .. n.title, n.objective, "hope", 6)
 	elseif k == "stage" then
-		UI.toast("lore_s_" .. n.title, n.title .. ": " .. n.heading, n.objective, nil, 6)
+		UI.toast("Quest", n.title .. ": " .. n.heading, n.objective, nil, 6)
 	elseif k == "questDone" then
-		UI.toast("lore_d_" .. n.title, "Quest complete", n.title, "hope", 6)
+		UI.toast("Quest", "Quest complete", n.title, "hope", 6)
 	elseif k == "rep" then
 		local sign = n.delta > 0 and "+" or ""
 		local detail = n.tierChanged and ("You are now " .. n.tierName .. ".") or (sign .. n.delta .. " standing")
-		UI.toast("lore_r_" .. n.name, n.name, detail, n.delta < 0 and "warn" or nil, 4)
+		UI.toast("Standing", n.name, detail, n.delta < 0 and "warn" or nil, 4)
 	elseif k == "sworn" then
-		UI.toast("lore_w_" .. n.name, "Oath sworn", n.name, "hope", 5)
+		UI.toast("Oath", "Oath sworn", n.name, "hope", 5)
 	elseif k == "gold" then
-		UI.toast("lore_gold", (n.amount > 0 and "+" or "") .. n.amount .. " gold", nil, nil, 3)
+		UI.toast("Purse", (n.amount > 0 and "+" or "") .. n.amount .. " gold", nil, nil, 3)
 	elseif k == "packFull" then
-		UI.toast("lore_full", "Your pack is full", tostring(n.count) .. " left behind: make room and ask again.", "warn", 5)
+		UI.toast("Pack", "Your pack is full", tostring(n.count) .. " left behind: make room and ask again.", "warn", 5)
 	elseif k == "text" then
-		UI.toast("lore_t_" .. n.text, n.text, nil, n.ok == false and "warn" or nil, 4)
+		UI.toast("Notice", n.text, nil, n.ok == false and "warn" or nil, 4)
 	end
 end
 
@@ -370,9 +360,16 @@ UI.InputModeChanged:Connect(function() jButton.Visible = UI.isTouch() end)
 ---------------------------------------------------------------------------------------------------------------------
 -- Hiding what is not part of this player's story yet
 ---------------------------------------------------------------------------------------------------------------------
+local wasOn = setmetatable({}, { __mode = "k" }) -- fires and lights that were on when they were hidden
 local function setShown(inst, shown)
 	for _, d in ipairs(inst:GetDescendants()) do
-		if d:IsA("BasePart") then
+		if d:IsA("ParticleEmitter") or d:IsA("Light") or d:IsA("Fire") or d:IsA("Smoke") then
+			if not shown and d.Enabled then
+				wasOn[d], d.Enabled = true, false
+			elseif shown and wasOn[d] then
+				wasOn[d], d.Enabled = nil, true
+			end
+		elseif d:IsA("BasePart") then
 			d.LocalTransparencyModifier = shown and 0 or 1
 		elseif d:IsA("ProximityPrompt") then
 			d.Enabled = shown
@@ -384,6 +381,7 @@ local function setShown(inst, shown)
 		end
 	end
 	if inst:IsA("BasePart") then
+		inst.LocalTransparencyModifier = shown and 0 or 1
 		for _, p in ipairs(inst:GetChildren()) do
 			if p:IsA("ProximityPrompt") then p.Enabled = shown end
 		end
@@ -398,10 +396,112 @@ local function refreshHidden()
 	for _, tag in ipairs({ "LoreNpc", "LoreObject" }) do
 		for _, inst in ipairs(CollectionService:GetTagged(tag)) do
 			local id = idOf(inst)
-			if id then setShown(inst, not hiddenSet[id]) end
+			if id then setShown(inst, not hiddenSet[id] and not Life.inside(inst)) end
 		end
 	end
+	for _, tag in ipairs(Config.Life.StoryTags) do
+		for _, inst in ipairs(CollectionService:GetTagged(tag)) do setShown(inst, not hiddenSet[tag]) end
+	end
+	Life.freed(hiddenSet[Config.Life.FreedTag] == true)
 end
+
+---------------------------------------------------------------------------------------------------------------------
+-- Quest gates: the server says which of the map's gates (tag QuestGate, attribute GateId) this player may pass. The gate
+-- swings open and stops blocking on this client only; for everybody else it stays shut.
+---------------------------------------------------------------------------------------------------------------------
+local openGates = {} -- [gate id] = true
+local gateState = {} -- [instance] = { open, closed = CFrame, hinge = CFrame, angle = NumberValue, solid = { parts } }
+
+local function gateParts(inst)
+	local parts = {}
+	for _, d in ipairs(inst:GetDescendants()) do
+		if d:IsA("BasePart") then table.insert(parts, d) end
+	end
+	if inst:IsA("BasePart") then table.insert(parts, inst) end
+	return parts
+end
+
+local function gateRecord(inst)
+	local g = gateState[inst]
+	if g then return g end
+	local cf, size
+	if inst:IsA("Model") then cf, size = inst:GetBoundingBox() else cf, size = inst.CFrame, inst.Size end
+	-- the hinge stands at one end of the gate's wider side
+	local out = size.X >= size.Z and Vector3.new(-size.X / 2, 0, 0) or Vector3.new(0, 0, -size.Z / 2)
+	g = { open = false, closed = inst:GetPivot(), hinge = cf * CFrame.new(out), angle = Instance.new("NumberValue"), solid = {} }
+	g.angle.Changed:Connect(function(degrees)
+		inst:PivotTo(g.hinge * CFrame.Angles(0, math.rad(degrees), 0) * g.hinge:Inverse() * g.closed)
+	end)
+	gateState[inst] = g
+	return g
+end
+
+local function setGate(inst, open, atOnce)
+	local g = gateRecord(inst)
+	if g.open == open then return end
+	g.open = open
+	if open then
+		for _, p in ipairs(gateParts(inst)) do
+			if p.CanCollide then
+				table.insert(g.solid, p)
+				p.CanCollide = false
+			end
+		end
+	else
+		for _, p in ipairs(g.solid) do p.CanCollide = true end
+		g.solid = {}
+	end
+	local degrees = open and Config.Gate.SwingDegrees or 0
+	if atOnce then g.angle.Value = degrees else UI.tween(g.angle, Config.Gate.SwingSeconds, { Value = degrees }) end
+end
+
+local function refreshGates()
+	for _, inst in ipairs(CollectionService:GetTagged("QuestGate")) do
+		setGate(inst, openGates[inst:GetAttribute("GateId") or ""] == true)
+	end
+end
+CollectionService:GetInstanceAddedSignal("QuestGate"):Connect(function(inst)
+	if openGates[inst:GetAttribute("GateId") or ""] then
+		task.defer(setGate, inst, true, true) -- it streamed in after it was unlocked
+	end
+end)
+CollectionService:GetInstanceRemovedSignal("QuestGate"):Connect(function(inst)
+	local g = gateState[inst]
+	if g then
+		-- shut it again first: the same instance can stream back in, and its closed pose is read then
+		setGate(inst, false, true)
+		inst:PivotTo(g.closed)
+		g.angle:Destroy()
+		gateState[inst] = nil
+	end
+end)
+
+---------------------------------------------------------------------------------------------------------------------
+-- Foes that walk in from afar (attribute WalksIn) come into sight gradually: their start can be seen from their goal.
+---------------------------------------------------------------------------------------------------------------------
+local function fadeIn(model)
+	if not model:GetAttribute("WalksIn") then return end
+	local shown = Instance.new("NumberValue")
+	local parts = {}
+	local function add(d)
+		if d:IsA("BasePart") or d:IsA("Decal") then
+			table.insert(parts, d)
+			d.LocalTransparencyModifier = 1 - shown.Value
+		end
+	end
+	for _, d in ipairs(model:GetDescendants()) do add(d) end
+	local late = model.DescendantAdded:Connect(add) -- armour and hair can arrive after the body
+	shown.Changed:Connect(function(v)
+		for _, p in ipairs(parts) do p.LocalTransparencyModifier = 1 - v end
+	end)
+	UI.tween(shown, Config.WalkIn.FadeSeconds, { Value = 1 })
+	task.delay(Config.WalkIn.FadeSeconds + 0.2, function()
+		late:Disconnect()
+		for _, p in ipairs(parts) do p.LocalTransparencyModifier = 0 end
+		shown:Destroy()
+	end)
+end
+CollectionService:GetInstanceAddedSignal("LoreFoe"):Connect(fadeIn)
 
 ---------------------------------------------------------------------------------------------------------------------
 -- Nameplates and talk prompts (world labels; the engine culls them by MaxDistance)
@@ -426,14 +526,39 @@ end
 local function onNpc(model)
 	if model:GetAttribute("Talks") then nameplate(model) end
 	local id = idOf(model)
-	if id and hiddenSet[id] then setShown(model, false) end
+	if id and hiddenSet[id] or Life.inside(model) then setShown(model, false) end
 end
+-- somebody going indoors or coming out fades over a moment
+Life.start(function(model, visible)
+	if hiddenSet[idOf(model) or ""] then return end
+	local shown = Instance.new("NumberValue")
+	setShown(model, true)
+	local parts = {}
+	for _, d in ipairs(model:GetDescendants()) do
+		if d:IsA("BasePart") or d:IsA("Decal") then table.insert(parts, d) end
+	end
+	shown.Value = visible and 0 or 1
+	local function paint(v) for _, p in ipairs(parts) do p.LocalTransparencyModifier = 1 - v end end
+	paint(shown.Value)
+	shown.Changed:Connect(paint)
+	UI.tween(shown, Config.WalkIn.FadeSeconds, { Value = visible and 1 or 0 })
+	task.delay(Config.WalkIn.FadeSeconds + 0.1, function()
+		shown:Destroy()
+		if model.Parent then setShown(model, not Life.inside(model) and not hiddenSet[idOf(model) or ""]) end
+	end)
+end)
 CollectionService:GetInstanceAddedSignal("LoreNpc"):Connect(function(m) task.defer(onNpc, m) end)
 for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do task.defer(onNpc, m) end
 CollectionService:GetInstanceAddedSignal("LoreObject"):Connect(function(o)
 	local id = idOf(o)
 	if id and hiddenSet[id] then task.defer(setShown, o, false) end
 end)
+
+for _, tag in ipairs(Config.Life.StoryTags) do
+	CollectionService:GetInstanceAddedSignal(tag):Connect(function(o)
+		if hiddenSet[tag] then task.defer(setShown, o, false) end
+	end)
+end
 
 -- custom ProximityPrompt look: key cap + action · object, in the interface voice
 local promptGuis = {}
@@ -472,6 +597,7 @@ end)
 ---------------------------------------------------------------------------------------------------------------------
 local BC = Config.Barks
 local spokenAt = {} -- [model] = os.clock()
+local barkLines = {} -- [place] = { { text, time?, weather?, by?, never? } }: "Barks" payload, only lines this character may hear now
 local usedLines = {} -- [text] = true (no repeats in a session; reset when a place runs out)
 local lastBark = 0
 
@@ -490,28 +616,25 @@ local function weatherIs(word)
 	return string.find(w, word, 1, true) ~= nil
 end
 
-local function barkCtx()
-	if not state then return nil end
-	return { state = { q = state.q, f = state.f }, people = Conditions.peopleOf(state.race), order = stageOrder }
+-- What this person may say: their own lines, and those that fit anybody of the place.
+local function linesOf(place, id)
+	local list = {}
+	for _, b in ipairs(barkLines[place] or {}) do
+		if (b.by == nil or table.find(b.by, id)) and not (b.never and table.find(b.never, id)) then table.insert(list, b) end
+	end
+	return list
 end
 
-local function pickLine(place, ctx)
-	local list = Barks.places[place]
-	if not list then return nil end
+local function pickLine(place, id)
+	local list = linesOf(place, id)
 	local tod = timeOfDay()
 	local options = {}
 	for _, b in ipairs(list) do
-		local w = b.when
-		local ok = not usedLines[b.text]
-		if ok and w then
-			if w.time and w.time ~= tod then ok = false end
-			if ok and w.weather and not weatherIs(w.weather) then ok = false end
-			if ok and not Conditions.eval(w, ctx) then ok = false end
-		end
+		local ok = not usedLines[b.text] and (b.time == nil or b.time == tod) and (b.weather == nil or weatherIs(b.weather))
 		if ok then table.insert(options, b.text) end
 	end
 	if #options == 0 then
-		for _, b in ipairs(list) do usedLines[b.text] = nil end -- the place has run out: cycle again
+		for _, b in ipairs(list) do usedLines[b.text] = nil end -- they have run out: cycle again
 		return nil
 	end
 	return options[math.random(1, #options)]
@@ -547,18 +670,22 @@ local function barkTick()
 	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
 		local place = m:GetAttribute("Barks")
 		local pp = place and m.PrimaryPart or (place and m:FindFirstChild("HumanoidRootPart"))
-		if pp and not hiddenSet[idOf(m) or ""] and now - (spokenAt[m] or -1e9) > BC.PerNpcGap then
+		if pp and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and now - (spokenAt[m] or -1e9) > BC.PerNpcGap then
 			local d = (pp.Position - root.Position).Magnitude
 			if d < bestD then best, bestD = m, d end
 		end
 	end
 	if not best then return end
-	local text = pickLine(best:GetAttribute("Barks"), barkCtx())
-	if not text then return end
+	local text = pickLine(best:GetAttribute("Barks"), idOf(best))
+	if not text then -- a while of silence, and whoever is next to them gets a word in
+		spokenAt[best] = now + BC.RunOutGap - BC.PerNpcGap
+		return
+	end
 	usedLines[text] = true
 	spokenAt[best] = now
 	lastBark = now
 	bubble(best, text)
+	Life.greet(best)
 end
 CollectionService:GetInstanceRemovedSignal("LoreNpc"):Connect(function(m) spokenAt[m] = nil end)
 
@@ -596,7 +723,7 @@ local function startIdle(m, root)
 	for key, j in pairs(ANIM.Joints) do
 		local part = m:FindFirstChild(j[1])
 		local joint = part and part:FindFirstChild(j[2])
-		if joint and joint:IsA("Motor6D") then r.joints[key] = joint end
+		if joint and (joint:IsA("Motor6D") or joint:IsA("AnimationConstraint")) then r.joints[key] = joint end
 	end
 	-- each NPC starts at its own point of the breathing and look cycles, so a crowd never moves in step
 	r.loco.time = (#(m:GetAttribute("SpawnId") or m.Name) * 7.31 + root.Position.X * 0.37) % 60
@@ -611,9 +738,9 @@ local function refreshIdle()
 	for _, m in ipairs(CollectionService:GetTagged("LoreNpc")) do
 		local root = m:FindFirstChild("HumanoidRootPart")
 		-- fighters (a Weapon attribute) belong to CombatClient
-		if root and m.Parent and not hiddenSet[idOf(m) or ""] and m:GetAttribute("Weapon") == nil then
+		if root and m.Parent and not hiddenSet[idOf(m) or ""] and not Life.inside(m) and m:GetAttribute("Weapon") == nil then
 			local d = (root.Position - eye).Magnitude
-			if d < IC.Range then table.insert(near, { m = m, root = root, d = d }) end
+			if d < (Life.low(m) and IC.LowRange or IC.Range) then table.insert(near, { m = m, root = root, d = d }) end
 		end
 	end
 	table.sort(near, function(a, b) return a.d < b.d end)
@@ -643,13 +770,15 @@ if idleOn then
 				idleRigs[m] = nil
 				continue
 			end
-			local pose, drop = LOCO.update(r.loco, dt, r.root, true, r.opts)
+			local pose, drop = LOCO.update(r.loco, dt, Life.body(m) or r.root, true, r.opts)
+			drop = Life.pose(m, pose, drop, dt, r.loco.phase)
 			for key, joint in pairs(r.joints) do
 				local a = pose[key]
 				local cf = a and ANIM.toJoint(joint, a) or CFrame.identity
 				if key == "R" and drop and drop ~= 0 then cf = ANIM.offset(joint, Vector3.new(0, -drop, 0)) * cf end
 				joint.Transform = cf
 			end
+			if LOCO.skirt and not Life.loose(m) then LOCO.skirt(m, r.joints, dt) end
 		end
 	end)
 else
@@ -713,11 +842,16 @@ remote.OnClientEvent:Connect(function(kind, data)
 		showDoc(data)
 	elseif kind == "Notice" then
 		notice(data)
+	elseif kind == "Barks" then
+		barkLines = data
 	elseif kind == "State" then
 		state = data
 		hiddenSet = {}
 		for _, id in ipairs(data.hidden or {}) do hiddenSet[id] = true end
 		refreshHidden()
+		openGates = {}
+		for _, id in ipairs(data.gates or {}) do openGates[id] = true end
+		refreshGates()
 		if journalOpen then
 			fillQuests(data.journal)
 			fillStanding(data.journal)
