@@ -93,3 +93,10 @@ Sheet: `tidal-beaches-low-tide-from-the-sand-v3.png`. Drawing only, not approved
 - **Skerries:** the stone row ends at two gate stones and a small rocky islet in the water.
 - **Tables:** the ring's stones are uneven and lean inwards.
 - `sealife.js` holds these models. As drawn a beach has about 50,000 to 95,000 extra triangles, too much to keep: repeat a few meshes, and show them only near the player.
+
+## For the building (critic, 24 December; sheet v3 passed)
+- **Wet film:** long soft strips along the waterline, no scattered patches.
+- **Stone hand:** fingers bent unevenly, one broken off, sunk deeper and at an angle.
+- **Ray on the Wine Sands:** a clearer outline, or lying in a pool.
+- **Coral and weed:** a few repeated models, shown only up close.
+- **Photos of the Wine Sands** at high, half and low tide go to the critic.
