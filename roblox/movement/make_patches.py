@@ -23,10 +23,15 @@ LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", ["	GroundGap = "
 SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
     ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.held(def) * ")])}
 
-def hunks(old, new):
+# The three repaired kicks of the animation thread (PR 53, 8bd322f). Each stored clip is tied to its pose data, so they are an installer of their own: roblox/kicks.
+BANK = "ReplicatedStorage.ClipBank."
+KICKS = {"ReplicatedStorage.WeaponAnims": "src/shared/WeaponAnims.lua", "ReplicatedStorage.Movesets.Fists": "combat/movesets/Fists.lua"} | {
+    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for n in ("Silat", "EightLimbs") for g in ("", "adept", "master")}
+
+def hunks(old, new, around=3):
     a, b = old.splitlines(True), new.splitlines(True)
     out = []
-    for group in difflib.SequenceMatcher(None, a, b, autojunk=False).get_grouped_opcodes(3):
+    for group in difflib.SequenceMatcher(None, a, b, autojunk=False).get_grouped_opcodes(around):
         i0, i1, j0, j1 = group[0][1], group[-1][2], group[0][3], group[-1][4]
         while old.count("".join(a[i0:i1])) > 1: # more lines until the place is certain
             i0, j0, i1, j1 = i0 - 1, j0 - 1, i1 + 1, j1 + 1
@@ -62,3 +67,14 @@ for path, (file, swaps) in SWAPS.items():
     patches.append([path, [(a + " ".join(tail(a)), b + " ".join(tail(a))) for a, b in swaps]]); print(path, len(swaps), "lines")
     assert not any(b in old for a, b in patches[-1][1]), path
 (here / "patches.json").write_text(json.dumps(patches, indent=0), encoding="utf-8")
+
+kicks = []
+for path, file in KICKS.items():
+    old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); new = (root / file).read_text(encoding="utf-8")
+    hs = hunks(old, new, 0); got = old
+    for x, y in hs:
+        assert got.count(x) == 1 and y not in got, path
+        got = got.replace(x, y)
+    assert got == new, path
+    kicks.append([path, hs]); print(path, len(hs), "hunks")
+(root / "kicks/patches.json").write_text(json.dumps(kicks, indent=0), encoding="utf-8")
