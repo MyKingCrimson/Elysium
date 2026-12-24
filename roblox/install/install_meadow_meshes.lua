@@ -29,7 +29,7 @@ for name, d in found do
 	for _, c in d:GetChildren() do c:Destroy() end
 	d.Name = name
 	d.Anchored, d.CanCollide, d.CanQuery, d.CanTouch, d.CastShadow = true, false, false, false, false
-	d.Color, d.Material = Color3.new(1, 1, 1), Enum.Material.SmoothPlastic
+	d.Color, d.Material = Color3.new(1, 1, 1), Enum.Material.Plaster -- matt: SmoothPlastic mirrors a low sun and turns grass white
 	pcall(function() d.CollisionFidelity = Enum.CollisionFidelity.Box end)
 	pcall(function() d.RenderFidelity = Enum.RenderFidelity.Performance end)
 	pcall(function() d.DoubleSided = string.sub(name, -6) == "Single" end)

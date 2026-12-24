@@ -183,7 +183,11 @@ function M.BulkMoveTo(_, parts, frames)
 	for i, p in parts do p._.CFrame = frames[i] end
 end
 local stepFn
+local Lighting = inst("Lighting")
+local lookChanged = nil
+M.GetAttributeChangedSignal = function(o) return { Connect = function(_, fn) if o == Lighting then lookChanged = fn end return { Disconnect = function() end } end } end
 local services = {
+	Lighting = Lighting,
 	Players = Players, ReplicatedStorage = ReplicatedStorage,
 	RunService = { BindToRenderStep = function(_, _, _, fn) stepFn = fn end, UnbindFromRenderStep = function() stepFn = nil end, IsStudio = function() return false end, IsServer = function() return false end, IsClient = function() return true end, Heartbeat = signal() },
 	CollectionService = { HasTag = function() return false end, GetTagged = function() return {} end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal },
@@ -517,6 +521,21 @@ for _, paint in { false, true } do
 	check(count() == n0, "also after quick switching")
 end
 painted = false
+-- the mist look: the same grass in one deep green, and today's colours again without it
+local function colours()
+	local r, g, b, n = 0, 0, 0, 0
+	each(40, function(x) if x.near ~= x.far then r += x.color.R g += x.color.G b += x.color.B n += 1 end end)
+	return r / n, g / n, b / n
+end
+local r0, g0, b0 = colours()
+Lighting._.attributes.MistAwe = 1 lookChanged() run(6, 1 / 60)
+check(count() == n0, "all the grass stands in the mist look")
+local r1, g1, b1 = colours()
+check(b1 / g1 < b0 / g0 - 0.08 and g1 < g0 and g1 > r1, `and is a deeper green: {r0} {g0} {b0} to {r1} {g1} {b1}`)
+print(string.format("today %d %d %d, mist look %d %d %d (before the mesh's own shade)", r0 * 255, g0 * 255, b0 * 255, r1 * 255, g1 * 255, b1 * 255))
+Lighting._.attributes.MistAwe = 0 lookChanged() run(6, 1 / 60)
+local r2, g2, b2 = colours()
+check(math.abs(r2 - r0) + math.abs(g2 - g0) + math.abs(b2 - b0) < 0.001, "today's colours come back")
 for _, name in { "Lowest", "High", "High, thinner" } do
 	Grass.setQuality(string.match(name, "%a+"))
 	Grass.lean(name == "High, thinner")

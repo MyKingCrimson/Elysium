@@ -4,7 +4,7 @@
     python3 roblox/tools/grass/build_install_meadow.py
 
 Run it after install_meadow_meshes.lua. Safe to run again. It sets the Source of seven ModuleScripts in
-ReplicatedStorage and touches nothing else (GrassField stays: the game's own is newer than the repo's).
+ReplicatedStorage and takes ClientGrass out of the mist look's repaint where that look is installed (GrassField stays: the game's own is newer than the repo's).
 To go back to the old look, rename ReplicatedStorage.GrassMeadowParts: GrassSystem then uses sprigs and carpet.
 """
 import pathlib
@@ -34,6 +34,18 @@ parts = [
 ]
 for name in NAMES:
     parts.append(f'put("{name}", {longstring((ROOT / f"src/shared/{name}.lua").read_text())})')
+# a copy with the mist look: its repaint must leave the blades alone, they colour themselves and show burns and frost
+parts.append('''for _, d in game:GetService("StarterPlayer"):GetDescendants() do
+	if d:IsA("LocalScript") and d.Name == "MistAweExtra" then
+		local a, b = string.find(d.Source, 'workspace:FindFirstChild("ClientGrass"), ', 1, true)
+		if a then
+			d.Source = string.sub(d.Source, 1, a - 1) .. string.sub(d.Source, b + 1)
+			print("MEADOW: the mist look no longer repaints the blades")
+		else
+			print("MEADOW: MistAweExtra has no such line, look whether it repaints ClientGrass:", string.find(d.Source, "ClientGrass", 1, true))
+		end
+	end
+end''')
 parts.append('print("MEADOW done", RS:FindFirstChild("GrassMeadowParts") and "meshes are there" or "meshes are MISSING")')
 parts.append("return true")
 out = ROOT / "install/install_meadow.lua"

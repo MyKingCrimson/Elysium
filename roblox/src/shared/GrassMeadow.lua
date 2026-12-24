@@ -10,6 +10,7 @@
 --   Meadow.plants(cx, cz) -> list            the weeds and tall stands of a 16-stud tile, before the ground is asked:
 --                                            { x, z, kind, size, turn, roll }. The same list every time.
 --   Meadow.plantColor(kind, spot, roll), Meadow.lit(color)
+--   Meadow.setLook(on) -> changed           the mist look: every colour drawn towards one deep olive green, as that look paints the ground
 --   Meadow.mesh[name], Meadow.windYaw()      mesh data; the turn that makes a mesh lean downwind
 -- Look offline: roblox/tools/grass/meadow_preview.js (keep the rules in step).
 
@@ -159,6 +160,24 @@ local function tallness(x, z)
 end
 Meadow.tallness = tallness
 
+-- The mist look (Dec 24, settled by the owner): the same rule its ground repaint uses, so blades and ground stay one.
+local LOOK = { Hue = 0.232, Saturation = 0.27, Most = 0.78, Value = 0.78, Mix = 0.88, Weeds = 0.82 }
+local look = false
+function Meadow.setLook(on)
+	on = on == true
+	if on == look then return false end
+	look = on
+	return true
+end
+local function toned(c)
+	if not look then return c end
+	local h, s, v = c:ToHSV()
+	-- grey ash and purple heath keep their own colour, bare tan land most of it
+	local mix = LOOK.Mix * ss(0.05, 0.13, h) * (1 - ss(0.4, 0.46, h)) * ss(0.08, 0.16, s)
+	if mix <= 0 then return c end
+	return c:Lerp(Color3.fromHSV(LOOK.Hue, math.min(s + LOOK.Saturation, LOOK.Most), v * LOOK.Value), mix)
+end
+
 function Meadow.lit(c)
 	local g = c.R * 0.3 + c.G * 0.6 + c.B * 0.1
 	local a, k = CFG.Grey, CFG.Lit
@@ -208,7 +227,7 @@ function Meadow.spot(x, y, z, groundKind)
 		v += (cool - v) * dark
 		if k == 1 then out1 = v elseif k == 2 then out2 = v else out3 = v end
 	end
-	spot.color = Color3.new(out1, out2, out3)
+	spot.color = toned(Color3.new(out1, out2, out3))
 	spot.tall, spot.wild, spot.kept, spot.shade, spot.lawn = t, wild, kept, shade, kept > 0.5
 	local h = 0.72 + t
 	h += (0.56 - h) * kept
@@ -279,9 +298,9 @@ end
 function Meadow.plantColor(p, s)
 	if p.stand then
 		if not palette then prepare() end
-		return Meadow.lit(s.color:Lerp(Color3.new(five[10], five[11], five[12]), 0.35))
+		return Meadow.lit(s.color:Lerp(toned(Color3.new(five[10], five[11], five[12])), if look then 0.6 else 0.35))
 	end
-	local v = 0.9 + 0.1 * p.roll
+	local v = (0.9 + 0.1 * p.roll) * (if look then LOOK.Weeds else 1)
 	return Color3.new(v, v, v)
 end
 

@@ -80,6 +80,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local CollectionService = game:GetService("CollectionService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 -- biome grass sets (which grass grows where); optional: without it every spot is the original meadow
 local Biomes = nil
@@ -1254,6 +1255,16 @@ function Cover.radius()
 	return Cover.meadow and Q.Meadow.Near or Cover.on and Q.Carpet.Near or Q.Radius
 end
 -- After the meshes or the quality changed: the bands and ranges that go with them (call clearAll first).
+-- The mist look's switch (attribute MistAwe on Lighting, 0..1) changes the meadow's colours with it.
+function Cover.readLook()
+	if not Cover.Look then return end
+	local on = (tonumber(Lighting:GetAttribute("MistAwe")) or 0) > 0.5
+	if Cover.Look.setLook(on) and started and Cover.meadow then
+		Cover.clearAll()
+		Cover.refresh()
+	end
+end
+
 function Cover.refresh()
 	if Cover.Touch then Cover.Touch.reset() end
 	if Cover.meadow then
@@ -1643,6 +1654,7 @@ local function clearAll()
 	growJob = nil
 	if Carpet then Carpet.clearAll() end
 end
+Cover.clearAll = clearAll
 
 ---------------------------------------------------------------------------
 -- Who bends grass
@@ -2722,6 +2734,8 @@ function Grass.start()
 	if Cover.Rings then Cover.Rings.setup(deps) end
 	loadSprigs()
 	if Cover.Touch then Cover.startTouch() end -- it finds nothing to do while the meadow is not the grass
+	Cover.readLook()
+	table.insert(connections, Lighting:GetAttributeChangedSignal("MistAwe"):Connect(Cover.readLook))
 	Grass.setQuality(autoQuality())
 	Cover.refresh() -- setQuality does nothing when the level is already right
 	folder:SetAttribute("Quality", autoQuality())
