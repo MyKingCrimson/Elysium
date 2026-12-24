@@ -528,8 +528,7 @@ local function build()
 
 	-- Tools ---------------------------------------------------------------
 	local tools = addTab("Tools", 8)
-	local tl = new("Frame", { BackgroundTransparency = 1, Size = UDim2.fromScale(1, 1) }, tools)
-	new("UIListLayout", { Padding = UDim.new(0, 6), SortOrder = Enum.SortOrder.LayoutOrder }, tl)
+	local tl = scroller(tools, { Size = UDim2.fromScale(1, 1) }) -- more rows than the window is high
 	row(tl, "Heal", nil, "RESTORE YOUR HEALTH TO FULL", { { text = "Heal", variant = "primary", onClick = function() call("Heal") end } }, 1)
 	row(tl, "Clear my spawns", nil, "REMOVE EVERYTHING YOU SPAWNED", { { text = "Clear", onClick = function() call("Clear", true) end } }, 2)
 	row(tl, "Clear all spawns", nil, "REMOVE EVERYTHING ANY ADMIN SPAWNED", { { text = "Clear all", width = 100, onClick = function() call("Clear", false) end } }, 3)
@@ -557,6 +556,19 @@ local function build()
 			}, 33 + i)
 		end
 	end -- [ElysiumMagic] end
+	-- [ElysiumStrikes] every school in StrikeData.Schools.Order is listed here by itself
+	local okStrikes, strikeData = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("StrikeData")) end)
+	if okStrikes and type(strikeData) == "table" and strikeData.Schools then
+		local schools = { { id = "plain", name = "Plain" } }
+		for _, id in ipairs(strikeData.Schools.Order) do table.insert(schools, { id = id, name = strikeData.Schools.Rows[id].Name }) end
+		for i, who in ipairs({ { name = "Force my strike school", caption = "HOW YOUR SWORD STRIKES LOOK" }, { name = "Force NPC strike school", caption = "THE SAME FOR EVERY SPAWNED FIGHTER", id = "npcs" } }) do
+			local buttons = {}
+			for _, school in ipairs(schools) do
+				table.insert(buttons, { text = school.name, width = 62, onClick = function() call("StrikeSchool", school.id, who.id) end })
+			end
+			row(tl, who.name, nil, who.caption, buttons, 37 + i)
+		end
+	end
 	-- [ElysiumTraverse] test course for pole swing and the grappling hook
 	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)
 	-- [ElysiumLoot] a bag of random items on the ground, to test dropping and looting

@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the look of strikes (client): the ink stroke each blade draws (its own swing trail, restyled), the crescent that flies off
 -- the real arc, the contact stack where a hit lands, blood thrown by a hit, cracks where a body is driven into a wall or the floor.
--- Dependencies: StrikeData, ObjectPool, LimbData, GrassSystem (optional, wind lays the grass); the combat client's swing trails (SwingTrail) and CombatRemote "Hit".
+-- Dependencies: StrikeData, StrikeSchools (fire, storm, sea, holy, blood on top of the white strike), ObjectPool, LimbData, GrassSystem (optional, wind lays the grass); the combat client's swing trails (SwingTrail) and CombatRemote "Hit".
 -- Public: StrikeFX.start(), .stop(), .stats(), .crack(position, normal, colour?, material?), .blood(target, attacker, region?, kind). Asset ids and numbers: StrikeData.
 
 local CollectionService = game:GetService("CollectionService")
@@ -11,20 +11,32 @@ local RunService = game:GetService("RunService")
 
 local CFG = require(ReplicatedStorage:WaitForChild("StrikeData"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
+local Schools = require(ReplicatedStorage:WaitForChild("StrikeSchools"))
 local LimbData = require(ReplicatedStorage:WaitForChild("LimbData")) :: any
 
 local WIND, BLOOD, CRACK, DEBRIS = CFG.Wind, CFG.Blood, CFG.Crack, CFG.Debris
-local ASSETS, TRAIL, CRES, CONTACT, COLORS, RIB = CFG.Assets, CFG.Trail, CFG.Crescent, CFG.Contact, CFG.Colors, CFG.Ribbon
+local ASSETS, TRAIL, CRES, CONTACT, COLORS, RIB, CUT = CFG.Assets, CFG.Trail, CFG.Crescent, CFG.Contact, CFG.Colors, CFG.Ribbon, CFG.Cut
 local UP = Vector3.yAxis
+-- the combat's own knowledge of a swing between two frames; a place without it gets the guess in `follow`
+local swingWay = (function(): any
+	local module = ReplicatedStorage:FindFirstChild("SwingWay")
+	return if module then require(module) :: any else nil
+end)()
 local TAU = math.pi * 2
 
 local StrikeFX = {}
 
 type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
-type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number, colours: Colours, ribbon: Ribbon? }
-type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment } }
-type Swing = { tip: Vector3, dir: Vector3?, thrust: boolean, at: number }
-type Colours = { body: Color3, rim: Color3 }
+-- Everything a blade did while its trail was on, and which part of that is the cut (follow, below).
+-- speeds = of every step between two points; first, last = the cut's points; over = it has ended, and what follows is not
+-- drawn; round = how level the blade circled at its fastest moment (levelOf); waited = seconds since it last moved;
+-- least = the speed a cut of this move must reach, 0 = not known
+type Path = { tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, first: number, last: number, over: boolean, round: number, waited: number, least: number }
+-- frame = the move's frame at the last point (SwingWay), seen = the blade on the last frame before the cut began; tips, bases = the cut so far; fed = the last point of the path the school has been told about
+type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, root: BasePart?, path: Path, tips: { Vector3 }, bases: { Vector3 }, fed: number, frame: number?, held: number?, seen: { frame: number, tip: Vector3, base: Vector3 }?, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
+type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment }, grain: number } -- grain = where a burning cut opens first
+type Swing = { tip: Vector3, base: Vector3, dir: Vector3?, thrust: boolean, at: number }
+type Colours = { body: Color3, rim: Color3, cut: any } -- cut = the school's Cut table, nil for a plain strike
 type Slot = { hit: Attachment, ground: Attachment, emitters: { [string]: ParticleEmitter } }
 
 local player = Players.LocalPlayer
@@ -139,18 +151,21 @@ local function colourAttr(body: Model?, name: string): Color3?
 	return if typeof(value) == "Color3" then value else nil
 end
 
--- The strike colours of a body: its own attributes, then FxColor (rim), then its weapon's entry, then the defaults.
+-- The strike colours of a body: its own attributes, then the school it strikes in, then FxColor (rim), then its weapon's entry, then the defaults.
 -- combatTint is the combat client's swing colour (a heavy's alarm), mixed into a default rim only.
 local function coloursOf(body: Model?, combatTint: Color3?): Colours
 	local weapon = body and body:GetAttribute("Weapon")
 	local own = if type(weapon) == "string" then COLORS.Weapons[weapon] else nil
-	local rim = colourAttr(body, COLORS.Attributes.Rim) or colourAttr(body, "FxColor") or (own and own.Rim)
+	local row = Schools.rowOf(body)
+	local cut = row and row.Cut
+	local rim = colourAttr(body, COLORS.Attributes.Rim) or (cut and cut.Rim) or colourAttr(body, "FxColor") or (own and own.Rim)
 	if not rim then
 		rim = if combatTint then COLORS.Rim:Lerp(combatTint, TRAIL.KeepTint) else COLORS.Rim
 	end
 	return {
-		body = colourAttr(body, COLORS.Attributes.Body) or (own and own.Body) or COLORS.Body,
+		body = colourAttr(body, COLORS.Attributes.Body) or (cut and cut.Body) or (own and own.Body) or COLORS.Body,
 		rim = rim :: Color3,
+		cut = cut,
 	}
 end
 
@@ -249,20 +264,29 @@ local function resample(path: { Vector3 }, count: number): ({ Vector3 }, number)
 	return out, total
 end
 
+-- A thrust drives the point along the blade; a cut sweeps it sideways, however short or straight its path is.
+local function isThrust(tips: { Vector3 }, bases: { Vector3 }): boolean
+	local along, total = 0, 0
+	for i = 2, #tips do
+		local step, blade = tips[i] - tips[i - 1], tips[i] - bases[i]
+		total += step.Magnitude
+		if blade.Magnitude > 1e-3 then along += math.abs(step:Dot(blade.Unit)) end
+	end
+	return total > 1e-3 and along / total >= WIND.Thrust
+end
+
 -- The swing the blade is making (or just made): where its tip is, which way it travels, and whether it is a thrust.
 local function swingOf(body: Model?): Swing?
 	if not body then return nil end
 	for _, s in sampling do
 		local tips = s.tips
 		if s.body == body and #tips >= 2 then
-			local arc = 0
-			for i = 2, #tips do arc += (tips[i] - tips[i - 1]).Magnitude end
 			local travel = tips[#tips] - tips[#tips - 1]
-			local chord = (tips[#tips] - tips[1]).Magnitude
 			return {
 				tip = tips[#tips],
+				base = s.bases[#tips],
 				dir = if travel.Magnitude > 1e-3 then travel.Unit else nil,
-				thrust = arc > 1e-3 and chord / arc >= WIND.Thrust,
+				thrust = isThrust(tips, s.bases),
 				at = os.clock(),
 			}
 		end
@@ -502,7 +526,7 @@ local function emitShape(s: Sampling)
 	local low = level() == 0
 	if low and strength < WIND.Level0MinStrength then return end
 	local chord = (points[#points] - points[1]).Magnitude
-	local thrust = chord / arc >= WIND.Thrust
+	local thrust = isThrust(tips, bases)
 	-- the way it flies: where the body faces, else along the cut
 	local root = s.body and s.body:FindFirstChild("HumanoidRootPart") :: BasePart?
 	local heading = if root then root.CFrame.LookVector else (points[#points] - points[1]).Unit
@@ -611,14 +635,14 @@ local function ribbonParent(): Part
 	return part
 end
 
-local function newBeam(a0: Attachment, a1: Attachment, texture: number, parent: Instance): Beam
+local function newBeam(a0: Attachment, a1: Attachment, texture: string?, parent: Instance): Beam
 	local beam = Instance.new("Beam")
 	beam.Attachment0, beam.Attachment1 = a0, a1
 	beam.FaceCamera = false
 	beam.LightInfluence = 0
-	beam.LightEmission = 0
+	beam.LightEmission = RIB.LightEmission
 	beam.Segments = RIB.Segments
-	local id = assetId(texture)
+	local id = if texture then assetId((ASSETS :: any)[texture]) else nil
 	if id then
 		beam.Texture = id
 		beam.TextureMode = Enum.TextureMode.Stretch
@@ -634,7 +658,7 @@ local function takeRibbon(): Ribbon?
 	local parent = ribbonParent()
 	local ribbon = table.remove(freeRibbons)
 	if not ribbon then
-		local made: Ribbon = { body = {}, rim = {}, inner = {}, outer = {}, edge = {} }
+		local made: Ribbon = { body = {}, rim = {}, inner = {}, outer = {}, edge = {}, grain = 0 }
 		for k = 1, RIB.Keys do
 			for _, list in { made.inner, made.outer, made.edge } do
 				local a = Instance.new("Attachment")
@@ -644,11 +668,12 @@ local function takeRibbon(): Ribbon?
 		end
 		for k = 1, RIB.Keys - 1 do
 			made.body[k] = newBeam(made.inner[k], made.inner[k + 1], RIB.Textures.Body, parent)
-			made.rim[k] = newBeam(made.edge[k], made.edge[k + 1], RIB.Textures.Rim, parent)
+			made.rim[k] = newBeam(made.edge[k], made.edge[k + 1], nil, parent)
 			made.rim[k].ZOffset = RIB.RimZ
 		end
 		ribbon = made
 	end
+	ribbon.grain = math.random() * 40
 	ribbonsAlive += 1
 	return ribbon
 end
@@ -690,12 +715,30 @@ local function keyFrame(at: Vector3, along: Vector3, blade: Vector3): CFrame?
 	local x = along.Unit
 	local w = blade - x * blade:Dot(x)
 	if w.Magnitude < 1e-4 then return nil end
-	w = w.Unit
+	w = if RIB.Mirror then -w.Unit else w.Unit
 	if RIB.WidthAxis == "Y" then return CFrame.fromMatrix(at, x, w, x:Cross(w)) end
 	return CFrame.fromMatrix(at, x, w:Cross(x), w)
 end
 
 -- Lays the ribbon on the swept path. u: 0 while live, then 0..1 while it dissolves; centre/shift spread and drift it.
+-- A cut that burns like paper (fire): holes open along it, each with a glowing lip and a charred edge. u runs 0 to 1.
+local BURN_KEYS = 9
+local function burnAway(beam: Beam, burn: any, alpha: number, s0: number, s1: number, u: number, grain: number)
+	local clear: { NumberSequenceKeypoint }, tint: { ColorSequenceKeypoint } = {}, {}
+	for k = 0, BURN_KEYS do
+		local t = k / BURN_KEYS
+		local s = lerp(s0, s1, t)
+		-- what is left of this spot's life; the start of the cut goes first
+		local rough = 0.5 + 0.3 * math.sin(s * burn.Grain * 6.3 + grain) + 0.2 * math.sin(s * burn.Grain * 17 + grain * 2.7)
+		local left = 0.15 + 0.45 * rough + 0.5 * s - u * 1.15
+		local colour = if left < burn.LipWide then burn.Lip:Lerp(burn.Hot, math.clamp(1 - left / burn.LipWide, 0, 1)) elseif left < burn.CharWide then burn.Char else burn.Paper
+		clear[k + 1] = NumberSequenceKeypoint.new(t, if left <= 0 then 1 else alpha)
+		tint[k + 1] = ColorSequenceKeypoint.new(t, colour)
+	end
+	beam.Transparency = NumberSequence.new(clear)
+	beam.Color = ColorSequence.new(tint)
+end
+
 local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, strength: number, colours: Colours, u: number, centre: Vector3?, shift: Vector3)
 	if #tips < 2 then return end
 	-- few samples (a fast swing, a slow frame rate): use them as they are, so the curves bend through the blade's
@@ -703,7 +746,19 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 	local keys = math.min(#tips, RIB.Keys)
 	local tipsK, basesK = tips, bases
 	if #tips > RIB.Keys then tipsK, basesK = resamplePairs(tips, bases, keys) end
-	local grow = 1 + (lerp(RIB.Grow[1], RIB.Grow[2], strength) - 1) * u
+	local cut = colours.cut
+	local still = cut ~= nil and cut.Still == true
+	local grow = if still then 1 else 1 + (lerp(RIB.Grow[1], RIB.Grow[2], strength) - 1) * u
+	local thin = if cut then cut.Width or 1 else 1
+	local length = 0
+	for i = 2, #tips do length += (tips[i] - tips[i - 1]).Magnitude end
+	-- a whirl flat round the fighter would be a line from the side: its inner side is lifted a little, all along the same
+	local flat = 0
+	for k = 2, keys do
+		local round = (tipsK[k] - basesK[k]):Cross(tipsK[k] - tipsK[k - 1])
+		if round.Magnitude > 1e-3 then flat += math.abs(round.Unit.Y) / (keys - 1) end
+	end
+	local lift = RIB.Tilt * math.clamp((flat - 0.8) / 0.15, 0, 1)
 	local mids: { Vector3 }, blades: { Vector3 }, widths: { number } = {}, {}, {}
 	for k = 1, keys do
 		local base, tip = basesK[k], tipsK[k]
@@ -711,17 +766,24 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 			base = centre + (base - centre) * grow
 			tip = centre + (tip - centre) * grow
 		end
+		base += UP * ((tip - base).Magnitude * lift)
 		local blade = tip - base
 		local a = base + blade * RIB.Inner + shift
 		local b = base + blade * RIB.Outer + shift
 		local s = (k - 1) / (keys - 1)
-		local taper = lerp(RIB.Taper[1], RIB.Taper[2], s ^ RIB.TaperCurve)
+		local taper = lerp(RIB.Taper[1], RIB.Taper[2], s ^ RIB.TaperCurve) * thin
+		taper *= 1 - math.min(u / RIB.Close, 1) * math.clamp((s - RIB.Head) / (1 - RIB.Head), 0, 1) -- the blade has gone: the head closes to a point
+		taper = math.min(taper, length * RIB.Slim / math.max((b - a).Magnitude, 1e-3)) -- a cut that has only begun is a sliver
 		mids[k] = b + (a - b) * (taper / 2) -- the band hugs the outer edge; the tail is thin there
 		blades[k] = blade
 		widths[k] = (b - a).Magnitude * taper
 	end
 	local alpha = lerp(RIB.Alpha[1], RIB.Alpha[2], strength)
-	local rimShare = RIB.Rim
+	local bodyAlpha = if assetId((ASSETS :: any)[RIB.Textures.Body]) then alpha else math.max(alpha, RIB.FlatAlpha)
+	-- a soft cut (holy) is one band with a hot core down its middle; the others carry a rim on their outer edge
+	local soft = if cut and cut.Soft then assetId((ASSETS :: any)[cut.Soft]) else nil
+	local rimShare = if soft then cut.Core else RIB.Rim
+	local bodyImage = soft or assetId((ASSETS :: any)[RIB.Textures.Body]) or ""
 	local frames: { CFrame? } = {}
 	local tangents: { Vector3 } = {}
 	for k = 1, keys do
@@ -737,7 +799,7 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 			-- the band's outer edge points along the blade; flip so it does
 			local sign = if out:Dot(blades[k]) >= 0 then 1 else -1
 			ribbon.inner[k].WorldCFrame = frame
-			ribbon.edge[k].WorldCFrame = frame + out * sign * (w / 2 - w * rimShare / 2)
+			ribbon.edge[k].WorldCFrame = frame + (if soft then Vector3.zero else out * sign * (w / 2 - w * rimShare / 2))
 		end
 	end
 	for k = keys, RIB.Keys - 1 do
@@ -750,21 +812,239 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		local curve = (mids[k + 1] - mids[k]).Magnitude / 3
 		local c0 = (tangents[k].Magnitude > 0 and curve) or 0
 		local c1 = (tangents[k + 1].Magnitude > 0 and curve) or 0
-		-- dissolve: the tail goes first
+		-- dissolve: the tail goes first; a still cut hangs, then dims as one line
 		local f0 = math.clamp(u * 1.6 - s0 * 0.6, 0, 1) ^ 1.2
 		local f1 = math.clamp(u * 1.6 - s1 * 0.6, 0, 1) ^ 1.2
-		local t = NumberSequence.new(alpha + (1 - alpha) * f0, alpha + (1 - alpha) * f1)
+		if still then
+			f0 = math.clamp((u - 0.4) / 0.6, 0, 1)
+			f1 = f0
+		end
+		local burns = cut ~= nil and cut.Burn ~= nil and u > 0
 		for _, beam in { body, rim } do
 			beam.CurveSize0, beam.CurveSize1 = c0, c1
-			beam.Transparency = t
+			local a = if beam == body then bodyAlpha else alpha
+			if burns and beam == rim then
+				-- the hot edge stays under the flames, whole, and cools from the start of the cut
+				local g0, g1 = math.clamp(u * 1.7 - s0 * 0.7, 0, 1), math.clamp(u * 1.7 - s1 * 0.7, 0, 1)
+				beam.Transparency = NumberSequence.new(g0 ^ 3, g1 ^ 3)
+				beam.Color = ColorSequence.new(cut.Burn.Lip:Lerp(cut.Burn.Hot, g0), cut.Burn.Lip:Lerp(cut.Burn.Hot, g1))
+			elseif burns then
+				burnAway(beam, cut.Burn, a, s0, s1, math.min(u / cut.Burn.Over, 1), ribbon.grain)
+			else
+				beam.Transparency = NumberSequence.new(a + (1 - a) * f0, a + (1 - a) * f1)
+			end
+		end
+		body.FaceCamera, rim.FaceCamera = false, false -- a gust may have used them before
+		if body.Texture ~= bodyImage then body.Texture = bodyImage end
+		if rim.Texture ~= (soft or "") then
+			rim.Texture = soft or ""
+			rim.TextureMode = Enum.TextureMode.Stretch
+			rim.TextureLength = 1
 		end
 		body.Width0, body.Width1 = widths[k], widths[k + 1]
 		rim.Width0, rim.Width1 = widths[k] * rimShare, widths[k + 1] * rimShare
-		body.Color = ColorSequence.new(colours.body)
-		rim.Color = ColorSequence.new(colours.rim)
+		body.LightEmission = if cut then cut.Emission or RIB.LightEmission else RIB.LightEmission
+		rim.LightEmission = body.LightEmission
+		if not burns then
+			body.Color = ColorSequence.new(colours.body)
+			rim.Color = ColorSequence.new(colours.rim)
+		end
 		body.Enabled = true
 		rim.Enabled = level() > 0
 	end
+end
+
+-- A thrust: one narrow gust of air along the shaft, closing to a bright point at the tip. It uses two beams of the
+-- ribbon the swing already holds, turned to the camera. u: 0 while live, then 0..1 while it dissolves.
+local function layGust(ribbon: Ribbon, tip: Vector3, along: Vector3, strength: number, colours: Colours, u: number)
+	local G = CFG.Gust
+	local length = lerp(G.Length[1], G.Length[2], strength)
+	local width = lerp(G.Width[1], G.Width[2], strength) * (1 - 0.5 * u)
+	local front = tip + along * G.Ahead
+	local points = { front - along * length, front - along * (length * G.Shoulder), front }
+	local widths = { 0, width, 0 }
+	local clear = { 1, lerp(G.Alpha, 1, u), u }
+	local soft = assetId((ASSETS :: any)[G.Texture]) or ""
+	for k, at in points do
+		local frame = CFrame.new(at)
+		ribbon.inner[k].WorldCFrame = frame
+		ribbon.edge[k].WorldCFrame = frame
+	end
+	for k = 1, RIB.Keys - 1 do
+		local shown = k <= 2
+		local body, rim = ribbon.body[k], ribbon.rim[k]
+		body.Enabled = shown
+		rim.Enabled = shown and level() > 0
+		if shown then
+			for _, beam in { body, rim } do
+				local share = if beam == body then 1 else G.Core
+				beam.FaceCamera = true
+				beam.CurveSize0, beam.CurveSize1 = 0, 0
+				beam.Width0, beam.Width1 = widths[k] * share, widths[k + 1] * share
+				beam.Transparency = NumberSequence.new(clear[k], clear[k + 1])
+				beam.LightEmission = RIB.LightEmission
+				if beam.Texture ~= soft then
+					beam.Texture = soft
+					beam.TextureMode = Enum.TextureMode.Stretch
+					beam.TextureLength = 1
+				end
+			end
+			body.Color = ColorSequence.new(colours.body)
+			rim.Color = ColorSequence.new(colours.rim)
+		end
+	end
+end
+
+-- The way a thrust points: along the shaft, or nil when its point is pulled back.
+local function thrustWay(tips: { Vector3 }, bases: { Vector3 }): Vector3?
+	local shaft = tips[#tips] - bases[#bases]
+	return if shaft.Magnitude > 1e-3 and shaft:Dot(tips[#tips] - tips[1]) > 0 then shaft.Unit else nil
+end
+
+-- How level the blade circles in one step of its way: 1 = flat round to the left, -1 = flat round to the right, 0 = up or down.
+local function levelOf(tips: { Vector3 }, bases: { Vector3 }, i: number): number
+	local blade, way = tips[i] - bases[i], tips[i + 1] - tips[i]
+	local axis = blade:Cross(way)
+	-- a step along the blade is a thrust, which circles no way round
+	return if axis.Magnitude > 0.5 * blade.Magnitude * way.Magnitude and way.Magnitude > 1e-3 then axis.Unit.Y else 0
+end
+
+-- The combat client keeps the trail on from before the cut until after the follow-through, and a heavy's blade draws almost
+-- a closed loop in that time. The cut is the part round its fastest moment: it ends where the blade slows down or has
+-- turned back; a whirl round the body keeps its circle. Returns its first and last sample (nil while nothing fast has happened), whether the cut is over, and how level it is.
+local function cutOf(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, least: number): (number?, number?, boolean, number)
+	local peak = if #speeds > 0 then math.max(table.unpack(speeds)) else 0
+	if peak < math.max(CUT.Speed, least) then return nil, nil, false, 0 end
+	-- the middle of its fastest frame, which can hold several steps
+	local from = 1
+	while speeds[from] < peak * 0.99 do from += 1 end
+	local to = from
+	while speeds[to + 1] and speeds[to + 1] >= peak * 0.99 do to += 1 end
+	local fastest = (from + to) // 2
+	local function wayAt(i: number): Vector3
+		local way = tips[i + 1] - tips[i]
+		return if way.Magnitude > 1e-3 then way.Unit else Vector3.zero
+	end
+	local function axisOf(i: number): Vector3
+		local axis = (tips[i] - bases[i]):Cross(tips[i + 1] - tips[i])
+		return if axis.Magnitude > 1e-3 then axis.Unit else Vector3.zero
+	end
+	local main, round, turn = wayAt(fastest), levelOf(tips, bases, fastest), axisOf(fastest)
+	-- the last step that still belongs to the cut, going from the fastest one to its start (-1) or its end (1)
+	local function reach(side: number, anyWay: boolean): number
+		local at, turned = fastest, 0
+		while (speeds[at + side] or 0) >= peak * CUT.Slow do
+			local way = wayAt(at + side)
+			turned += math.deg(math.acos(math.clamp(way:Dot(wayAt(at)), -1, 1)))
+			if anyWay then
+				-- only its speed counts
+			elseif math.abs(round) >= CUT.Whirl then
+				-- a whirl: only what circles level, so not the blade coming down into it
+				if levelOf(tips, bases, at + side) * math.sign(round) < CUT.Whirl or turned > CUT.Round then break end
+			elseif way:Dot(main) < CUT.Turn then
+				-- a big blow starts behind the shoulder: its beginning may go on round the same way
+				if side > 0 or turned > CUT.Behind or axisOf(at + side):Dot(turn) < 0.5 then break end
+			end
+			at += side
+		end
+		return at
+	end
+	local first, last = reach(-1, false), reach(1, false)
+	-- a short thrust wavers more than it travels: all of its fast part is the cut
+	local studs = 0
+	for i = first, last do studs += (tips[i + 1] - tips[i]).Magnitude end
+	if studs < CUT.Short then first, last = reach(-1, true), reach(1, true) end
+	return first, last + 1, last < #speeds, round
+end
+
+-- After a cut: does its last step carry a whirl of that way round (round, from cutOf) into the next circle?
+local function whirlsOn(tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, round: number): boolean
+	return math.abs(round) >= CUT.Whirl and levelOf(tips, bases, #speeds) * math.sign(round) >= CUT.Whirl
+		and speeds[#speeds] >= math.max(CUT.Speed, CUT.Again * math.max(table.unpack(speeds)))
+end
+
+-- One point between two, on the arc round the pivot.
+local function onArc(pivot: Vector3, a: Vector3, b: Vector3, share: number): Vector3
+	local from, to = a - pivot, b - pivot
+	if from.Magnitude < 1e-3 or to.Magnitude < 1e-3 then return a:Lerp(b, share) end
+	local angle = math.acos(math.clamp(from.Unit:Dot(to.Unit), -1, 1))
+	if angle < 0.02 or angle > 3.1 then return a:Lerp(b, share) end
+	local way = (from.Unit * math.sin((1 - share) * angle) + to.Unit * math.sin(share * angle)) / math.sin(angle)
+	return pivot + way * lerp(from.Magnitude, to.Magnitude, share)
+end
+
+local function newPath(): Path
+	return { tips = {}, bases = {}, speeds = {}, first = 0, last = 0, over = false, round = 0, waited = 0, least = 0 }
+end
+
+-- The blade one frame on. Returns whether the cut (path.first to path.last) is another one than the last time ("new"), has
+-- changed ("more"), or that there is nothing to draw (nil). frames, between, peak = how many frames of its animation that
+-- were, where the animation had the blade at a share of them, and how far the tip goes in the move's fastest frame; without these the way is guessed as an arc round the pivot.
+local function follow(path: Path, pivot: Vector3?, tip: Vector3, base: Vector3, dt: number, frames: number?, between: ((share: number) -> (Vector3?, Vector3?))?, peak: number?): string?
+	local tips, bases, speeds = path.tips, path.bases, path.speeds
+	path.waited += dt
+	local before, hilt = tips[#tips], bases[#bases]
+	local steps = 1
+	if before then
+		if (tip - before).Magnitude < CUT.Still and path.waited < CUT.Wait then return nil end -- a frame in which the animation did not move is no end
+		local a, b = before - (pivot or before), tip - (pivot or tip)
+		if between and frames then
+			steps = math.clamp(math.ceil(frames * CUT.Fine), 1, CUT.FineMost)
+			path.waited = frames / 60 -- the animation's own time: a hit freeze or a slow frame rate does not slow the cut
+			path.least = (if path.first == 0 then CUT.Slow else CUT.More) * (peak or 0) * 60
+		elseif pivot and a.Magnitude > 1 and b.Magnitude > 1 then
+			local angle = math.deg(math.acos(math.clamp(a.Unit:Dot(b.Unit), -1, 1)))
+			if angle < 170 then steps = math.max(1, math.ceil(angle / CUT.Step), math.ceil((tip - before).Magnitude / CUT.Way)) end -- half a circle in one frame: no telling which way round
+		end
+		local at = before
+		for i = 1, steps do
+			local share = i / steps
+			local root: Vector3?, point: Vector3? = base, tip
+			if i < steps then
+				if between then
+					root, point = between(share)
+				else
+					root, point = onArc(pivot :: Vector3, hilt, base, share), onArc(pivot :: Vector3, before, tip, share)
+				end
+			end
+			local here = point or before:Lerp(tip, share)
+			table.insert(tips, here)
+			table.insert(bases, root or hilt:Lerp(base, share))
+			table.insert(speeds, (here - at).Magnitude * steps / path.waited)
+			at = here
+		end
+	else
+		table.insert(tips, tip)
+		table.insert(bases, base)
+	end
+	path.waited = 0
+	if path.over and whirlsOn(tips, bases, speeds, path.round) then
+		-- the next round starts with this frame
+		tips = table.move(tips, #tips - steps, #tips, 1, {})
+		bases = table.move(bases, #bases - steps, #bases, 1, {})
+		speeds = table.move(speeds, #speeds - steps + 1, #speeds, 1, {})
+		path.tips, path.bases, path.speeds = tips, bases, speeds
+	end
+	local first, last, over, round = cutOf(tips, bases, speeds, path.least)
+	if not first or not last or path.over and first == path.first and last == path.last then return nil end -- after a cut only a faster one counts: that was its wind-up
+	local new = path.over or path.first == 0
+	path.first, path.last, path.over, path.round = first, last, over, round
+	return if new then "new" else "more"
+end
+
+-- Where in the whole way of a move its cut begins (a point of the list), and how far the tip goes in its fastest frame.
+-- tips, bases = the blade at every CUT.Fine-th of a frame.
+local function beginOf(tips: { Vector3 }, bases: { Vector3 }): (number, number)
+	local speeds = {}
+	for i = 2, #tips do speeds[i - 1] = (tips[i] - tips[i - 1]).Magnitude * CUT.Fine * 60 end
+	local first = cutOf(tips, bases, speeds, 0)
+	return first or 1, math.max(table.unpack(speeds)) / 60
+end
+
+-- When a school's own strike took over from the cut (storm: the bolt fell), or nil: from then on the cut fades.
+local function letGoOf(s: Sampling): number?
+	local cut, school = s.colours.cut, s.school
+	return if cut and cut.Yields and school then school.spentAt else nil
 end
 
 -- The blade has stopped: the ribbon stays where it was cut, spreads a little and dissolves tail first.
@@ -776,9 +1056,11 @@ local function lingerRibbon(s: Sampling, ribbon: Ribbon, strength: number, headi
 		centre = pivotOf(p, r)
 		if centre and (tips[#tips] - centre).Magnitude > CRES.MaxRadius then centre = nil end
 	end
-	local seconds = lerp(RIB.Linger[1], RIB.Linger[2], strength)
-	local drift = lerp(RIB.Drift[1], RIB.Drift[2], strength)
-	local t0 = os.clock()
+	local cut = s.colours.cut
+	local linger = if cut then cut.Linger else RIB.Linger
+	local seconds = lerp(linger[1], linger[2], strength)
+	local drift = if cut and cut.Still then 0 else lerp(RIB.Drift[1], RIB.Drift[2], strength)
+	local t0 = letGoOf(s) or os.clock()
 	windAlive += 1
 	run({
 		step = function(now: number): boolean
@@ -798,6 +1080,29 @@ local function strengthOf(life: number): number
 	return math.clamp((life - WIND.Life[1]) / (WIND.Life[2] - WIND.Life[1]), 0, 1)
 end
 
+-- The thrust has landed: its gust pushes on a little and is gone.
+local function lingerGust(s: Sampling, ribbon: Ribbon, way: Vector3)
+	local tip, strength = s.tips[#s.tips], strengthOf(s.life)
+	local t0 = os.clock()
+	windAlive += 1
+	run({
+		step = function(now: number): boolean
+			local u = (now - t0) / CFG.Gust.Seconds
+			if u >= 1 then return false end
+			layGust(ribbon, tip + way * (CFG.Gust.Travel * u), way, strength, s.colours, u)
+			return true
+		end,
+		done = function()
+			giveRibbon(ribbon)
+			windAlive -= 1
+		end,
+	})
+	local field = grassSystem()
+	if field and field.sweep then
+		field.sweep(tip - way * CFG.Gust.Length[1], way, CFG.Gust.Length[1] + CFG.Gust.Travel, lerp(CFG.Gust.Width[1], CFG.Gust.Width[2], strength) * 2, lerp(WIND.Grass[1], WIND.Grass[2], strength), CFG.Gust.Seconds * 2)
+	end
+end
+
 -- The blade stopped: a swing keeps its ribbon where it was cut; a thrust (or a ribbon-less swing) gets the shaped crescent.
 local function emitWind(s: Sampling)
 	local ribbon = s.ribbon
@@ -809,10 +1114,10 @@ local function emitWind(s: Sampling)
 	local tips = s.tips
 	local arc = 0
 	for i = 2, #tips do arc += (tips[i] - tips[i - 1]).Magnitude end
-	local thrust = #tips >= 2 and arc > 1e-3 and (tips[#tips] - tips[1]).Magnitude / arc >= WIND.Thrust
+	local thrust = isThrust(tips, s.bases)
 	if #tips < 3 or arc < WIND.MinArc or thrust then
-		giveRibbon(ribbon)
-		emitShape(s)
+		local way = if thrust and arc >= WIND.MinArc then thrustWay(tips, s.bases) else nil
+		if way then lingerGust(s, ribbon, way) else giveRibbon(ribbon) end
 		return
 	end
 	local strength = strengthOf(s.life)
@@ -830,6 +1135,7 @@ end
 local function dropSampling(trail: Trail)
 	local s = sampling[trail]
 	if s and s.ribbon then giveRibbon(s.ribbon) end
+	if s and s.school then Schools.finish(s.school) end
 	sampling[trail] = nil
 end
 
@@ -851,7 +1157,7 @@ local function beginSwing(trail: Trail)
 	if not (a0 and a1) or tooFar(a1.WorldPosition) then return end
 	local ribbon = if RIB.Enabled then takeRibbon() else nil
 	if ribbon then hideTrail(trail) end
-	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, tips = {}, bases = {}, body = body, life = life, colours = colours, ribbon = ribbon }
+	sampling[trail] = { trail = trail, a0 = a0, a1 = a1, root = if body then body:FindFirstChild("HumanoidRootPart") :: BasePart? else nil, path = newPath(), tips = {}, bases = {}, fed = 0, frame = nil, seen = nil, body = body, life = life, colours = colours, ribbon = ribbon, school = nil }
 end
 
 local function onTrailEnabled(trail: Trail)
@@ -868,7 +1174,8 @@ local function onTrailEnabled(trail: Trail)
 			if swing then lastSwing[s.body] = swing end
 		end
 		sampling[trail] = nil
-		emitWind(s)
+		if not s.path.over then emitWind(s) end
+		if s.school then Schools.finish(s.school) end
 	end
 end
 
@@ -890,7 +1197,7 @@ end
 ---------------------------------------------------------------------------
 -- Blood
 ---------------------------------------------------------------------------
-local function splat(hit: RaycastResult, size: number)
+local function splat(hit: RaycastResult, size: number, joined: boolean?)
 	local cap = BLOOD.MaxSplats[level()] or 0
 	if cap <= 0 then return end
 	while #splats >= cap do
@@ -899,11 +1206,15 @@ local function splat(hit: RaycastResult, size: number)
 	end
 	local S = BLOOD.Splat
 	local part = take(discPool, BLOOD.Color:Lerp(Color3.new(0, 0, 0), 1 - S.Darken), Enum.Material.SmoothPlastic, 0.05)
-	local d = lerp(S.Size[1], S.Size[2], math.clamp(size / BLOOD.Size[2], 0, 1))
-	local u = across(hit.Normal)
-	part.Size = Vector3.new(S.Thick, d, d * (0.7 + math.random() * 0.5))
-	part.CFrame = CFrame.fromMatrix(hit.Position + hit.Normal * (S.Thick / 2 + 0.005), hit.Normal, u)
+	local d = lerp(S.Size[1], S.Size[2], math.clamp(size / BLOOD.Size[2], 0, 1)) * pick(S.Vary) * (if joined then 0.6 else 1)
+	local u, v = across(hit.Normal)
+	local turn = math.random() * TAU
+	local along = u * math.cos(turn) + v * math.sin(turn)
+	local at = hit.Position + along * (if joined then S.Size[2] * 0.4 else 0)
+	part.Size = Vector3.new(S.Thick, d, d * pick(S.Long))
+	part.CFrame = CFrame.fromMatrix(at + hit.Normal * (S.Thick / 2 + 0.005), hit.Normal, along)
 	table.insert(splats, { part = part, born = os.clock() })
+	if not joined and math.random() < S.Join and level() > 1 then splat(hit, size, true) end -- a smaller one runs into it
 end
 
 -- The body part a hit landed on: the region's first limb part, else the torso.
@@ -968,6 +1279,7 @@ end
 ---------------------------------------------------------------------------
 -- Cracks, chips and dust
 ---------------------------------------------------------------------------
+local slotAt, emitterFor -- the points and emitters of a contact, below
 local function chips(position: Vector3, normal: Vector3, colour: Color3, material: Enum.Material)
 	local q = level()
 	local count = DEBRIS.Count[q] or 0
@@ -975,7 +1287,7 @@ local function chips(position: Vector3, normal: Vector3, colour: Color3, materia
 	for _ = 1, count do
 		local size = pick(DEBRIS.Size)
 		local chip = take(blockPool, colour, material, 0)
-		chip.Size = Vector3.new(size, size * 0.7, size * 0.9)
+		chip.Size = Vector3.new(size, size * pick(DEBRIS.Flat), size * pick(DEBRIS.Long))
 		local spread = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.2
 		local v = (normal + spread).Unit * pick(DEBRIS.Speed)
 		local spin = Vector3.new(math.random(), math.random(), math.random()) * 12
@@ -994,28 +1306,18 @@ local function chips(position: Vector3, normal: Vector3, colour: Color3, materia
 		})
 	end
 	local D = DEBRIS.Dust
-	if q < 2 then return end
-	for _ = 1, D.Count do
-		-- toward fog, but never darker than the surface (a dark halo reads as soot)
-		local toward = colour:Lerp(D.Color, D.TowardFog)
-		local tint = Color3.new(math.max(colour.R, toward.R), math.max(colour.G, toward.G), math.max(colour.B, toward.B))
-		local puff = take(ballPool, tint, Enum.Material.SmoothPlastic, D.Alpha)
-		local size = pick(D.Size)
-		local drift = (normal + Vector3.new(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5)).Unit * 2.2
-		local t0 = os.clock()
-		run({
-			step = function(now: number): boolean
-				local u = (now - t0) / D.Life
-				if u >= 1 then return false end
-				local d = size * (0.5 + u)
-				puff.Size = Vector3.new(d, d, d)
-				puff.CFrame = CFrame.new(position + normal * 0.4 + drift * u)
-				puff.Transparency = D.Alpha + (1 - D.Alpha) * u
-				return true
-			end,
-			done = function() give(puff) end,
-		})
-	end
+	local puffs = D.Count[q] or 0
+	if puffs <= 0 then return end
+	nextSlot = nextSlot % CONTACT.Slots + 1
+	local slot = slotAt(nextSlot)
+	slot.hit.WorldCFrame = CFrame.fromMatrix(position + normal * 0.3, (across(normal)), normal)
+	local e = emitterFor(slot, "Rubble", D)
+	if not e then return end
+	-- toward fog, but never darker than the surface (a dark halo reads as soot)
+	local toward = colour:Lerp(D.Color, D.TowardFog)
+	e.Color = ColorSequence.new(Color3.new(math.max(colour.R, toward.R), math.max(colour.G, toward.G), math.max(colour.B, toward.B)))
+	e.Size = NumberSequence.new(D.Size[1], D.Size[2])
+	e:Emit(puffs)
 end
 
 -- A painted crack: one decal that grows out from the centre over Draw, stays, then fades.
@@ -1074,31 +1376,29 @@ function StrikeFX.crack(position: Vector3, normal: Vector3, colour: Color3?, mat
 		local image = assetId(id)
 		if image then table.insert(images, image) end
 	end
-	if #images > 0 then
+	if CRACK.Painted and #images > 0 then
 		decalCrack(images[math.random(#images)], position, normal, u, v, base) -- the image carries its own dark; tinted by the surface
 		if level() > 0 then chips(position, normal, base, material or Enum.Material.Slate) end
 		return
 	end
 	local parts: { Part } = {}
 	local reach: { number } = {} -- each piece's share of the way out, for drawing the crack outward
-	local dent = take(discPool, dark, Enum.Material.SmoothPlastic, 0)
-	dent.Size = Vector3.new(CRACK.Thick, CRACK.Dent, CRACK.Dent)
-	dent.CFrame = CFrame.fromMatrix(position + normal * CRACK.Lift, normal, u)
-	table.insert(parts, dent)
-	table.insert(reach, 0)
 	local rays = math.random(CRACK.Rays[1], CRACK.Rays[2])
+	local turn = math.random() * TAU
 	for r = 1, rays do
-		local angle = (r - 1 + math.random() * 0.6) / rays * TAU
+		-- one long break through the point, the others shorter and unevenly spaced: equal legs all round read as a spider
+		local angle = turn + (if r == 1 then 0 elseif r == 2 then math.pi + (math.random() - 0.5) * 0.7 else math.random() * TAU)
 		local dir = u * math.cos(angle) + v * math.sin(angle)
-		local length = pick(CRACK.Length)
-		local at = position
-		local width = pick(CRACK.Width)
+		local share = if r <= 2 then 1 else pick(CRACK.Side)
+		local length = pick(CRACK.Length) * share
+		local at = if r <= 2 then position else position + (u * math.cos(turn) + v * math.sin(turn)) * ((math.random() - 0.5) * CRACK.Length[1])
+		local width = pick(CRACK.Width) * share
 		for b = 1, CRACK.Bends do
-			local bend = math.rad((math.random() * 2 - 1) * 28)
+			local bend = math.rad((math.random() * 2 - 1) * CRACK.Bend)
 			dir = (dir * math.cos(bend) + normal:Cross(dir) * math.sin(bend)).Unit
 			local seg = length / CRACK.Bends
 			local nextAt = at + dir * seg
-			local w = width * (1 - (b - 1) / CRACK.Bends * 0.7)
+			local w = width * (1 - (b - 1) / CRACK.Bends * 0.85) * (0.75 + 0.5 * math.random())
 			local part = take(blockPool, dark, Enum.Material.SmoothPlastic, 0)
 			part.Size = Vector3.new(w, CRACK.Thick, seg + w * 0.5)
 			part.CFrame = CFrame.lookAt((at + nextAt) / 2 + normal * CRACK.Lift, nextAt + normal * CRACK.Lift, normal)
@@ -1136,7 +1436,7 @@ end
 ---------------------------------------------------------------------------
 -- Contact: the short stack of layers where a hit lands
 ---------------------------------------------------------------------------
-local function slotAt(index: number): Slot
+function slotAt(index: number): Slot
 	local slot = slots[index]
 	if slot and slot.hit.Parent and slot.ground.Parent then return slot end
 	if not (holder and holder.Parent) then
@@ -1161,7 +1461,7 @@ local function slotAt(index: number): Slot
 	return slot
 end
 
-local function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter?
+function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter?
 	local made = slot.emitters[layer]
 	if made then return made end
 	local texture = assetId(ASSETS[spec.Asset])
@@ -1184,7 +1484,6 @@ local function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter
 	e.EmissionDirection = Enum.NormalId.Top
 	if spec.Spin then e.Rotation = NumberRange.new(0, 360) end
 	if spec.Velocity then e.Orientation = Enum.ParticleOrientation.VelocityParallel end
-	if spec.Facing then e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular end
 	if spec.Flipbook then
 		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
 		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
@@ -1194,8 +1493,8 @@ local function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter
 	return e
 end
 
--- The body that was hit flashes wine for an instant.
-local function flash(target: Model)
+-- The body that was hit flashes in the strike's colour for an instant (a smooth swell, not a hard flash).
+local function flash(target: Model, colour: Color3)
 	local F = CONTACT.Flash
 	local cap = F.Max[level()] or 0
 	local h: Highlight? = nil
@@ -1215,7 +1514,8 @@ local function flash(target: Model)
 		h = made
 	end
 	local light = h :: Highlight
-	light.FillColor = F.Color
+	light.FillColor = colour
+	local peak = 1 - (if Schools.reduced() then F.Reduced else F.Alpha)
 	light.FillTransparency = 1
 	light.Adornee = target
 	light.Parent = fxFolder()
@@ -1225,7 +1525,7 @@ local function flash(target: Model)
 			local t = now - t0
 			if t >= F.In + F.Out or not target.Parent then return false end
 			local a = if t < F.In then t / F.In else 1 - (t - F.In) / F.Out
-			light.FillTransparency = 1 - (1 - F.Alpha) * a
+			light.FillTransparency = 1 - peak * a
 			return true
 		end,
 		done = function()
@@ -1265,12 +1565,13 @@ local function speedLines(attacker: Model, strength: number, colour: Color3)
 	end
 end
 
--- Where a hit lands: at the blade's tip, thrown along the blade's travel (else along the line between the two bodies).
-local function contact(target: Model, attacker: Model?, region: string?, kind: string)
+-- Where a hit lands: where the blade touches, thrown along the blade's travel (else along the line between the two bodies).
+-- True when the strike's school draws its own blood.
+local function contact(target: Model, attacker: Model?, region: string?, kind: string): boolean
 	local strength = CONTACT.Kinds[kind]
-	if not strength then return end
+	if not strength then return false end
 	local host = hostOf(target, region)
-	if not host then return end
+	if not host then return false end
 	local q = level()
 	local swing = swingOf(attacker)
 	local colours = coloursOf(attacker)
@@ -1279,7 +1580,10 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 	local blow = if swing and swing.dir then swing.dir elseif line.Magnitude > 1e-3 then line.Unit else UP
 	local position = host.Position - blow * 0.6
 	if swing then
-		local reach = swing.tip - host.Position
+		-- the point of the blade nearest to the limb: that is where it touches
+		local blade = swing.tip - swing.base
+		local along = if blade.Magnitude > 1e-3 then math.clamp((host.Position - swing.base):Dot(blade) / blade:Dot(blade), 0, 1) else 1
+		local reach = swing.base + blade * along - host.Position
 		position = host.Position + (if reach.Magnitude > CONTACT.Reach then reach.Unit * CONTACT.Reach else reach)
 	end
 	nextSlot = nextSlot % CONTACT.Slots + 1
@@ -1293,14 +1597,19 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			if q > 0 then chips(below.Position, below.Normal, surfaceColour(below), below.Material) end
 		end
 	end
-	local bleeds = (BLOOD.Drops[kind] or 0) > 0
-	local thrust = swing ~= nil and swing.thrust
+	local bright = Schools.allowFlash(attacker) -- one big flash per strike, few per second on the whole screen
+	local ownBlood, ownHit = Schools.hit(attacker, target, position, blow, strength, finisher, bright)
+	local school = Schools.rowOf(attacker)
+	local bleeds = not ownBlood and (BLOOD.Drops[kind] or 0) > 0
 	for layer, spec in CONTACT.Layers do
 		local count = spec.Count[q] or 0
 		local wanted = count > 0
 			and (not spec.Blood or bleeds)
-			and (not spec.Thrust or thrust)
 			and (not spec.Finisher or finisher)
+			and (not spec.Flash or bright)
+			and not (spec.Star and ownHit)
+			and not (spec.Dust and school and school.NoDust)
+			and not (layer == "Sparks" and school and school.NoSparks)
 		local e = if wanted then emitterFor(slot, layer, spec) else nil
 		if e and spec.Tint == "Rim" then e.Color = ColorSequence.new(colours.rim) end
 		if e then
@@ -1309,8 +1618,9 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 			e:Emit(math.max(1, math.floor(count * (0.5 + 0.5 * strength) + 0.5)))
 		end
 	end
-	flash(target)
+	flash(target, colours.rim)
 	if attacker then speedLines(attacker, strength, colours.rim) end
+	return ownBlood
 end
 
 -- A body thrown by a hit: the first wall it meets cracks; a knockdown also cracks the floor it lands on.
@@ -1359,8 +1669,7 @@ local function onHit(target: any, attacker: any, region: any, _: any, finisher: 
 	local by = if typeof(attacker) == "Instance" and attacker:IsA("Model") and attacker ~= target then attacker else nil
 	if finisher == true then kind = "finisher" end
 	local where = if type(region) == "string" then region else nil
-	contact(target, by, where, kind)
-	StrikeFX.blood(target, by, where, kind)
+	if not contact(target, by, where, kind) then StrikeFX.blood(target, by, where, kind) end
 	if finisher == true or (reaction and CRACK.Reactions[reaction]) then
 		watchThrow(target, by, if finisher == true then "knockdown" else reaction)
 	end
@@ -1369,19 +1678,124 @@ end
 ---------------------------------------------------------------------------
 -- The one loop: runs only while something is alive
 ---------------------------------------------------------------------------
+-- Where the animation had the blade between two frames on screen, joined to where the screen really showed it at both.
+local function betweenOf(body: Model, root: BasePart, from: number, to: number, tip0: Vector3, base0: Vector3, tip1: Vector3, base1: Vector3): ((share: number) -> (Vector3?, Vector3?))?
+	local frame = root.CFrame
+	local a0, b0 = swingWay.at(body, from)
+	local a1, b1 = swingWay.at(body, to)
+	if not (a0 and b0 and a1 and b1) then return nil end
+	local baseOff0, baseOff1 = base0 - frame * a0, base1 - frame * a1
+	local tipOff0, tipOff1 = tip0 - frame * b0, tip1 - frame * b1
+	return function(share: number): (Vector3?, Vector3?)
+		local a, b = swingWay.at(body, from + (to - from) * share)
+		if not a or not b then return nil, nil end
+		return frame * a + baseOff0:Lerp(baseOff1, share), frame * b + tipOff0:Lerp(tipOff1, share)
+	end
+end
+
+local begins: { [any]: { frame: number, peak: number } } = setmetatable({}, { __mode = "k" }) :: any -- by clip
+-- The frame of the move at which its cut begins, so that nothing before it is drawn, and its fastest frame's way.
+local function beginFor(body: Model): { frame: number, peak: number }?
+	local clip, from, to = swingWay.clip(body)
+	if not clip then return nil end
+	local known = begins[clip]
+	if not known then
+		local tips, bases = {}, {}
+		for i = 0, math.floor((to - from) * CUT.Fine) do
+			local base, tip = swingWay.at(body, from + i / CUT.Fine)
+			if not base or not tip then return nil end
+			tips[i + 1], bases[i + 1] = tip, base
+		end
+		if #tips < 2 then return nil end
+		local first, peak = beginOf(tips, bases)
+		known = { frame = from + (first - 1) / CUT.Fine, peak = peak }
+		begins[clip] = known
+	end
+	return known
+end
+
+-- One more frame of a swing: follows the blade, and draws the part of its way that cuts.
+local function sample(s: Sampling, now: number, dt: number)
+	local tip, base = s.a1.WorldPosition, s.a0.WorldPosition
+	if s.ribbon then hideTrail(s.trail) end
+	local path, root = s.path, s.root
+	local whole = path.tips
+	local frame, between, begin = nil, nil, nil
+	if swingWay and s.body and root then
+		frame = swingWay.frame(s.body)
+		begin = beginFor(s.body)
+		local seen = s.seen
+		if frame and begin and #whole == 0 then
+			s.seen = { frame = frame, tip = tip, base = base }
+			if frame <= begin.frame then return end -- still the wind-up
+			local join = if seen then betweenOf(s.body, root, seen.frame, frame, seen.tip, seen.base, tip, base) else nil
+			if seen and join then
+				-- the cut began since the last frame: from there
+				local share = (begin.frame - seen.frame) / (frame - seen.frame)
+				local b, t = join(share)
+				if b and t then
+					follow(path, nil, t, b, 0)
+					s.frame = begin.frame
+					dt *= 1 - share
+				end
+			end
+		end
+		if frame and s.frame and #whole > 0 and frame - s.frame < 0.01 then
+			-- the blow has landed and the animation holds still for a moment: the cut goes on after it
+			s.held = (s.held or 0) + dt
+			if s.held < CUT.Freeze then return end
+		else
+			s.held = 0
+		end
+		if frame and s.frame and frame > s.frame and #whole > 0 then between = betweenOf(s.body, root, s.frame, frame, whole[#whole], path.bases[#whole], tip, base) end
+	end
+	local change = follow(path, if root then root.Position + UP * CUT.Pivot else nil, tip, base, dt, if between then frame - s.frame else nil, between, if begin then begin.peak else nil)
+	if path.waited == 0 then s.frame = frame end
+	if path.tips ~= whole then s.fed = 1 end -- a whirl's next round: the path starts anew
+	if not change then return end
+	if change == "new" and not s.ribbon and RIB.Enabled then s.ribbon = takeRibbon() end
+	local first, last = path.first, path.last
+	s.tips = table.move(path.tips, first, last, 1, {})
+	s.bases = table.move(path.bases, first, last, 1, {})
+	local school = s.school or Schools.begin(s.body, strengthOf(s.life), s.tips[1])
+	s.school = school
+	if school then
+		-- they need no finer steps than CUT.Way
+		local way, seconds = 0, 0
+		for i = math.max(first, s.fed + 1), last do
+			local before = path.tips[i - 1]
+			local studs = if before then (path.tips[i] - before).Magnitude else 0
+			way += studs
+			seconds += if before then studs / math.max(path.speeds[i - 1], 1e-3) else dt
+			if way >= CUT.Way or i == last or i == first then
+				Schools.feed(school, path.tips[i], path.bases[i], seconds)
+				way, seconds = 0, 0
+			end
+		end
+		s.fed = math.max(s.fed, last)
+	end
+	local ribbon = s.ribbon
+	if ribbon and #s.tips >= 2 then
+		local gone = letGoOf(s)
+		local u = if gone then math.min((now - gone) / s.colours.cut.Linger[1], 1) else 0
+		local way = if isThrust(s.tips, s.bases) then thrustWay(s.tips, s.bases) else nil
+		if way then
+			layGust(ribbon, s.tips[#s.tips], way, strengthOf(s.life), s.colours, u)
+		else
+			layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, u, nil, Vector3.zero)
+		end
+	end
+	if path.over then emitWind(s) end
+end
+
 local function step(dt: number)
 	local now = os.clock()
 	for trail, s in sampling do
-		if not trail.Parent then
+		-- a fighter removed mid-swing takes the trail along inside its model: the trail still has a parent then
+		if not trail:IsDescendantOf(workspace) then
 			dropSampling(trail)
-		elseif #s.tips < 60 then
-			table.insert(s.tips, s.a1.WorldPosition)
-			table.insert(s.bases, s.a0.WorldPosition)
-			local ribbon = s.ribbon
-			if ribbon then hideTrail(trail) end
-			if ribbon and #s.tips >= 2 then
-				layRibbon(ribbon, s.tips, s.bases, strengthOf(s.life), s.colours, 0, nil, Vector3.zero)
-			end
+		elseif #s.path.tips < CUT.Most then
+			sample(s, now, dt)
 		end
 	end
 	local i = 1
@@ -1415,6 +1829,7 @@ end
 function StrikeFX.start()
 	if started then return end
 	started = true
+	Schools.init({ run = run, folder = fxFolder, ray = worldRay, level = level })
 	stepConnection = RunService.Heartbeat:Connect(step)
 	table.insert(connections, workspace.DescendantAdded:Connect(hookTrail))
 	for _, other in Players:GetPlayers() do
@@ -1443,6 +1858,7 @@ function StrikeFX.stop()
 	stepConnection = nil
 	for _, effect in effects do effect.done() end
 	table.clear(effects)
+	Schools.stop()
 	for _, entry in splats do give(entry.part) end
 	table.clear(splats)
 	for _, light in flashes do light:Destroy() end
@@ -1456,6 +1872,8 @@ function StrikeFX.stop()
 	table.clear(slots)
 	table.clear(lastSwing)
 end
+
+StrikeFX.newPath, StrikeFX.follow, StrikeFX.beginOf = newPath, follow, beginOf -- for the test on the real moves (strikeschools/test/moves)
 
 function StrikeFX.stats(): { effects: number, wind: number, drops: number, splats: number, cracks: number }
 	return { effects = #effects, wind = windAlive, drops = dropsAlive, splats = #splats, cracks = #cracks }
