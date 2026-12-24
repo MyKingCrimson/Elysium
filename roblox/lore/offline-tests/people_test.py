@@ -23,6 +23,7 @@ FILE, REPORT, TOWN, MARKER, AWAKE, RESTING = {  # AWAKE, RESTING = how many of t
     "fields": ("install_town_people.lua", "TownPeopleReport", "fields", "golden_road.fields", 3, 3),
     "working_wood": ("install_town_people.lua", "TownPeopleReport", "working_wood", "golden_road.working_wood", 4, 4),
     "war_wood": ("install_town_people.lua", "TownPeopleReport", "war_wood", "brewham.war_wood", 1, 1),
+    "brewham": ("install_town_people.lua", "TownPeopleReport", "brewham", "brewham.market", 20, 0),
 }[TURN]
 FROZEN = {"harbour": "b0dfc04", "bay": "7f250ac", "auramvale": "3b07b36"}  # as they were handed over
 BAY_MAPS = "62dc0ad"  # LifeMaps of the bay: newer lanes
@@ -38,6 +39,7 @@ def source(rel: str) -> str:  # what the add-on brings
 stub = re.search(r"STUB = r'''(.*?)'''", (ROOT / "lore/offline-tests/install_test.py").read_text(), re.S).group(1)
 stub += r'''
 Vector3 = { new = function(x, y, z) return { x, y, z } end }
+Color3 = Color3 or { fromHex = function(hex) return hex end }
 function Node:FindFirstChildOfClass() return nil end
 Node.__index = function(t, k)
 	if Node[k] ~= nil then return Node[k] end
@@ -55,7 +57,7 @@ FILES = {"NpcWorld": "NpcWorld.lua", "NpcService": "server/NpcService.lua", "Lif
          **{n: f"shared/{n}.lua" for n in ("LifeActs", "LifeData", "LifeFx", "LifeMaps", "LifePath", "LifeProps", "LifeShow")}}
 if TURN != "harbour":
     FILES |= {"LoreUiConfig": "shared/LoreUiConfig.lua", "Barks": "Data/ambient/Barks.lua"}
-LATE = TURN in ("timber", "astorre", "warner", "fields", "working_wood", "war_wood")
+LATE = TURN in ("timber", "astorre", "warner", "fields", "working_wood", "war_wood", "brewham")
 if LATE:
     FILES |= {"NpcOutfits": "NpcOutfits.lua", "LoreCore": "LoreCore.lua"}
     FILES |= {n: f"shared/{n}.lua" for n in ("LifeCraftTwo", "LifeCraftThree", "LifeCraftFour", "LifeCraft", "LifeHands", "LifeWork")}
@@ -134,6 +136,7 @@ text += run(new) + 'reported("LifeShow written") reported("daily life is off") s
 text += run((turn / SWITCH).read_text().replace("local ON = false", "local ON = true")) + "same(false)\n" + run(new) + 'reported("daily life is on") same(false)\n'
 text += 'holds("LifeShow").Source ..= " " holds("NpcWorld").Source = "old"\n' + run(new) + 'reported("STOPPED: LifeShow") reported("nothing was changed") assert(holds("NpcWorld").Source == "old")\nprint("HARBOUR INSTALL OK")'
 stand = "type Extra = any\nlocal LIFEMAPS = function()\n" + maps + "\nend\n" + extras.replace("local extras: { Extra }", "local EXTRAS: any") + world + '\nprint("PEOPLE OK")'
+stand = "local Color3 = { fromHex = function(hex) return hex end }\n" + stand
 texts = [text, stand]
 order = ["install_harbour_people.lua", "install_fishing_bay.lua", "install_auramvale_people.lua"]
 if TURN in ("bay", "auramvale"):  # the way it will most likely go: the earlier ones first

@@ -50,6 +50,7 @@ for path in sorted(KEEP.glob("*.json")):
         own = json.loads(more.read_text())
         for s in data["spots"]:  # turn = a better way to face at one of the map's spots, move = a step aside from it (x, z)
             s["x"], s["z"] = own.get("move", {}).get(s["id"], (s["x"], s["z"]))
+            s["y"] = own.get("up", {}).get(s["id"], s["y"])  # on a crate of our own
             s["facing"] = own.get("turn", {}).get(s["id"], s.get("facing"))
             s["seat"] = own.get("seat", {}).get(s["id"], s.get("seat"))  # 0 = nothing to sit on there
         data["spots"] += own["spots"]

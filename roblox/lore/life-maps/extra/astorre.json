@@ -1,9 +1,13 @@
 {
- "about": "The fitter turns to the open side of the step, a little to one side of the Aesir, who stands where the solver has them (as_game.py: 3.6 studs away, turned so that the shoulder comes first). The cloth is thrown open in front of the stall: the counter is in the way behind it.",
+ "about": "The fitter turns to the open side of the step, a little to one side of the Aesir, who stands where the solver has them (as_game.py: 3.6 studs away, turned so that the shoulder comes first). The cloth is thrown open in front of the stall: the counter is in the way behind it. Three keepers stand on crates behind their counters (up = the height they stand at).",
  "move": {
   "aesir_fit": [
    -2388.9,
    23856.7
+  ],
+  "fitter": [
+   -2392.8,
+   23858.1
   ]
  },
  "turn": {
@@ -39,5 +43,10 @@
     23820
    ]
   ]
- ]
+ ],
+ "up": {
+  "keeper_bread": 41.7,
+  "keeper_cloth": 41.7,
+  "keeper_fruit": 41.7
+ }
 }

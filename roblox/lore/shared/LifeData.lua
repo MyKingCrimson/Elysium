@@ -99,37 +99,85 @@ local towns: { [string]: Town } = {
 		},
 	},
 	-- The next three wait for their map file (spots and lanes) and the marker named in `needs`. Which spots: tools/life/spots-next-towns.md.
+	-- Today's street and market. The names of the spots are those of the redrawn town (life-maps/later), so the people move over with it.
 	brewham = {
 		needs = "brewham.market",
 		people = {
-			-- the hop garden: pick until the basket is full, empty it at the bin, back to the rows
+			-- the hop garden: pick until the basket is full, carry it to the drying kiln, back to the rows
 			br_hopper_1 = { speed = WALK, side = 1, cover = "door_1", day = {
-				{ 6.5, "hop_1", "pick" }, { 8.8, "hop_bin", "stand", "basket" }, { 9.3, "hop_2", "pick" }, { 11.6, "hop_bin", "stand", "basket" }, { 12.2, "bench_1", "sit" },
-				{ 13.3, "hop_1", "pick" }, { 16, "hop_bin", "stand", "basket" }, { 17.4, "table_1", "drink" }, { 20.6, "door_1", "home" },
+				{ 6.5, "hop_1", "pick" }, { 8.8, "kiln_door", "stand", "basket" }, { 9.4, "hop_2", "pick" }, { 11.6, "kiln_door", "stand", "basket" }, { 12.2, "bench_1", "sit" },
+				{ 13.3, "hop_1", "pick" }, { 16, "kiln_door", "stand", "basket" }, { 17.4, "table_1", "drink" }, { 20.6, "door_1", "home" },
 			} },
 			br_hopper_2 = { speed = WALK, side = 1, cover = "door_2", day = {
-				{ 6.8, "hop_3", "pick" }, { 10, "hop_floor", "rake" }, { 12, "bench_2", "sit" }, { 13.2, "hop_3", "pick" }, { 15.2, "hop_floor", "rake" },
-				{ 17.8, "table_2", "drink" }, { 21, "door_2", "home" },
+				{ 6.8, "hop_3", "pick" }, { 10.2, "kiln_door", "stand", "basket" }, { 10.8, "hop_3", "pick" }, { 12.3, "bench_2", "sit" }, { 13.4, "hop_3", "pick" },
+				{ 17.2, "kiln_door", "stand", "basket" }, { 17.9, "table_2", "drink" }, { 21, "door_2", "home" },
 			} },
+			-- three kettles, three fires to feed: the maltster has the middle one
 			br_maltster = { speed = WALK, side = 1, cover = "malt_door", day = {
 				{ 5.5, "malt_floor", "rake" }, { 9, "malt_door", "fold" }, { 10.5, "malt_floor", "rake" }, { 12.4, "table_3", "drink" }, { 13.8, "malt_floor", "rake" },
 				{ 18, "table_3", "drink" }, { 22, "malt_door", "home" },
 			} },
+			br_brewer = { speed = WALK, side = 1, cover = "door_4", day = {
+				{ 5.2, "kettle_1", "rake" }, { 8.3, "kettle_3", "rake" }, { 11.9, "yard", "fold" }, { 13.1, "kettle_1", "rake" }, { 15.8, "kettle_3", "rake" }, { 18.4, "door_4", "home" },
+			} },
 			br_cooper = { speed = WALK, side = 1, cover = "door_3", day = {
 				{ 7, "cooperage", "knock" }, { 11.8, "bench_3", "sit" }, { 13, "cooperage", "knock" }, { 17.2, "yard", "talk" }, { 18.6, "table_4", "drink" }, { 21.6, "door_3", "home" },
 			} },
-			br_market = { speed = WALK, side = 1, cover = "door_4", day = {
-				{ 6.5, "stall_keeper", "trade" }, { 12, "stall_keeper", "stand" }, { 13, "stall_keeper", "trade" }, { 18.4, "well", "draw" }, { 19.3, "door_4", "home" },
+			-- full casks from the stack: one after the other to the wagon for Astorre and the Wall, and by the pole to the Barley Mow
+			br_roller = { speed = 3, side = 1, cover = "door_7", day = rounds(
+				{ from = 6.6, to = 10.2, every = 1.8, { 0, "barrels", "stand" }, { 0.9, "dray", "stand", "barrel" } },
+				{ from = 12, { 0, "door_7", "home" } },
+				{ from = 13.2, to = 15, every = 1.8, { 0, "barrels", "stand" }, { 0.9, "dray", "stand", "barrel" } },
+				{ from = 17.4, { 0, "table_5", "drink" }, { 3.4, "door_7", "home" } }) },
+			br_cask_1 = { speed = 3, side = 0, pair = 5.6, day = rounds(
+				{ from = 6.3, to = 11, every = 1.3, { 0, "cask_from", "stand", "cask_bare" }, { 0.65, "cask_to", "stand", "cask" } },
+				{ from = 12.2, { 0, "door_12", "home" } },
+				{ from = 13.4, to = 16.1, every = 1.3, { 0, "cask_from", "stand", "cask_bare" }, { 0.65, "cask_to", "stand", "cask" } },
+				{ from = 17.4, { 0, "door_12", "home" } }) },
+			br_cask_2 = { with = "br_cask_1", pair = 5.6 },
+			-- it is their wagon: with the oxen in the morning, then everything has to be counted
+			br_carter = { speed = 4.4, side = 1, cover = "door_8", day = {
+				{ 6, "oxen", "talk" }, { 8.6, "stall_3_front", "trade" }, { 9.6, "oxen", "fold" }, { 12.6, "door_8", "home" }, { 13.8, "oxen", "talk" }, { 16.6, "door_8", "home" },
 			} },
-			br_buyer = { speed = WALK, side = 1, cover = "door_5", day = {
-				{ 8, "stall_front", "trade" }, { 9.6, "door_5", "home", "basket" }, { 11, "well", "draw" }, { 12.3, "door_5", "home", "pail" }, { 14.2, "gate_talk_1", "talk" },
-				{ 16.2, "stall_front", "trade" }, { 17.5, "door_5", "home", "basket" },
+			br_market = { speed = WALK, side = 1, cover = "door_4", day = {
+				{ 6.5, "stall_keeper", "trade" }, { 12, "stall_keeper", "stand" }, { 13, "stall_keeper", "trade" }, { 18.4, "talk_3", "talk" }, { 19.8, "door_4", "home" },
+			} },
+			br_seller_1 = { speed = WALK, side = 1, cover = "door_9", day = {
+				{ 6.2, "stall_2", "trade" }, { 11.4, "stall_2", "fold" }, { 12.4, "stall_2", "trade" }, { 18.5, "talk_4", "talk" }, { 19.9, "door_9", "home" },
+			} },
+			br_seller_2 = { speed = WALK, side = 1, cover = "door_10", day = {
+				{ 6.8, "stall_3", "trade" }, { 12.2, "stall_3", "stand" }, { 13.4, "stall_3", "trade" }, { 17.6, "door_10", "home" },
+			} },
+			br_buyer = { speed = WALK, side = 1, cover = "door_6", day = {
+				{ 8, "stall_front", "trade" }, { 9.6, "door_6", "home", "basket" }, { 12.4, "stall_2_front", "trade" }, { 13.2, "door_6", "home", "basket" }, { 14.2, "gate_talk_1", "talk" },
+				{ 16.2, "stall_front", "trade" }, { 17.5, "door_6", "home", "basket" },
+			} },
+			br_shopper = { speed = 4.6, side = 1, cover = "door_11", day = {
+				{ 7.4, "stall_2_front", "trade" }, { 9, "stall_4_front", "trade" }, { 10, "door_11", "home", "basket" }, { 14.6, "stall_2_front", "trade" }, { 15.6, "stall_3_front", "trade" },
+				{ 16.8, "door_11", "home", "basket" },
 			} },
 			br_drinker = { speed = 4.2, side = 1, cover = "tavern_in", day = {
-				{ 9.5, "gate_talk_2", "fold" }, { 11.3, "table_5", "drink" }, { 14.1, "gate_talk_2", "talk" }, { 16.4, "table_5", "drink" }, { 22.5, "tavern_in", "home" },
+				{ 9.5, "gate_talk_2", "fold" }, { 11.3, "table_4", "drink" }, { 14.1, "gate_talk_2", "talk" }, { 16.4, "table_4", "drink" }, { 18.4, "tavern_in", "home" },
 			} },
-			br_child_1 = { speed = 7, side = 1, cover = "door_4", day = { { 8.5, "play_1", "play" }, { 12, "door_4", "home" }, { 13.2, "play_1", "play" }, { 18.6, "door_4", "home" } } },
-			br_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_5", day = { { 8.6, "play_2", "play" }, { 12.1, "door_5", "home" }, { 13.3, "play_2", "play" }, { 18.4, "door_5", "home" } } },
+			-- the street in front of the houses, before and after the market
+			br_sweeper = { speed = 4, side = 1, cover = "door_12", day = {
+				{ 5.8, "sweep", "sweep_street" }, { 9.2, "bench_3", "sit" }, { 10.2, "sweep", "sweep_street" }, { 12, "door_12", "home" }, { 16.8, "sweep", "sweep_street" }, { 19, "door_12", "home" },
+			} },
+			-- two on their bench with a view of the oxen
+			br_elder_1 = { speed = 3, side = 1, cover = "door_8", day = {
+				{ 7.6, "bench_4", "sit_talk" }, { 12.1, "door_8", "home" }, { 14, "bench_4", "sit" }, { 15, "bench_4", "sit_talk" }, { 19.4, "door_8", "home" },
+			} },
+			br_elder_2 = { speed = 3, side = 1, cover = "door_6", day = {
+				{ 8.2, "bench_5", "sit" }, { 9, "bench_5", "sit_talk" }, { 11.8, "door_6", "home" }, { 14.4, "bench_5", "sit_talk" }, { 18.6, "door_6", "home" },
+			} },
+			br_talker_1 = { speed = WALK, side = 1, cover = "door_11", day = {
+				{ 7.2, "talk_1", "talk" }, { 10.4, "stall_front", "trade" }, { 11.6, "talk_1", "talk" }, { 13, "door_11", "home" }, { 15.2, "talk_1", "talk" }, { 18, "door_11", "home" },
+			} },
+			br_talker_2 = { speed = WALK, side = 1, cover = "door_9", day = {
+				{ 7, "talk_2", "talk" }, { 10.2, "talk_2", "fold" }, { 11.4, "talk_2", "talk" }, { 12.8, "door_9", "home" }, { 15, "talk_2", "talk" }, { 18.2, "door_9", "home" },
+			} },
+			br_child_1 = { speed = 7, side = 1, cover = "door_4", day = { { 8.5, "play_1", "play" }, { 12, "door_4", "home" }, { 13.2, "play_1", "play" }, { 18.2, "door_4", "home" } } },
+			br_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_6", day = { { 8.6, "play_2", "play" }, { 12.1, "door_6", "home" }, { 13.3, "play_2", "play" }, { 18, "door_6", "home" } } },
 			brewham_dog = { with = "br_buyer", behind = 5, side = 2.5, gait = true },
 		},
 	},

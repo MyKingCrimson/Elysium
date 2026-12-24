@@ -342,6 +342,24 @@ local gear: { [string]: { Piece } } = {
 	br_child_1 = worn(shoes),
 	-- a summer skirt
 	br_child_2 = worn({ { model = "NpcSummerSkirt", part = "LowerTorso", skirt = true } }, shoes),
+	-- wound scarf, a brush and a sponge at the apron: a kettle is scoured before it is filled
+	br_brewer = worn({ { model = "NpcCoinlayerScarf", part = "Head" }, { model = "NpcAsWashApron", part = "LowerTorso", apron = true, cuts = BENT } }, shoes),
+	br_roller = worn({ { model = "NpcPaverBelt", part = "LowerTorso" } }, shoes),
+	br_cask_1 = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcVillageCuff", part = "LowerArm" } }, shoes),
+	br_cask_2 = worn({ { model = "NpcTerraceBelt", part = "LowerTorso" } }, shoes),
+	-- hat with a feather and the belt with the bell
+	br_carter = worn({ { model = "NpcCarterHat", part = "Head" }, { model = "NpcCarterBelt", part = "LowerTorso" } }, shoes),
+	-- kerchief, skirt with a floury apron
+	br_seller_1 = worn({ { model = "NpcMarketScarf", part = "Head" }, { model = "NpcAuBakerSkirt", part = "LowerTorso", skirt = true } }, shoes),
+	br_seller_2 = worn({ { model = "NpcMasonCap", part = "Head" }, { model = "NpcVillageTwo", part = "UpperTorso" } }, shoes),
+	br_shopper = { { model = "NpcVillageTwo", part = "UpperTorso" }, { model = "NpcDairySkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
+	br_sweeper = worn({ { model = "NpcFarmhandHat", part = "Head" } }, shoes),
+	-- a knitted cap
+	br_elder_1 = worn({ { model = "NpcFisherCap", part = "Head" } }, shoes),
+	-- a warm scarf, apron over the skirt
+	br_elder_2 = { { model = "NpcNeighbour", part = "UpperTorso" }, { model = "NpcNeighbourSkirt", part = "LowerTorso", skirt = true, cuts = BENT } },
+	br_talker_1 = { { model = "NpcMarketSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
+	br_talker_2 = worn({ { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
 	-- the golden road: waystations, crew, travellers -----------------------------------------------------------------------
 	-- red collar, the guest book with a ribbon for every priest not back yet
 	hild = worn({ { model = "NpcHild", part = "UpperTorso" }, { model = "NpcHildRobe", part = "LowerTorso", skirt = true } }, shoes),
@@ -454,6 +472,19 @@ local drawn: { [string]: Drawn } = {
 	br_drinker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e6dcc4") },
 	br_child_1 = { shirt = "HandmeShirt", legs = "HandmeLegs" },
 	br_child_2 = { shirt = "SummerShirt", legs = "PlainLinen", legsDye = Color3.fromHex("a08c6a") },
+	br_brewer = { shirt = "BakerShirt", legs = "PlainCord", legsDye = Color3.fromHex("6e5a44") },
+	br_roller = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("b98a5a"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5e4a38") },
+	br_cask_1 = { shirt = "MuleteerShirt", legs = "MuleteerLegs" },
+	br_cask_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7f9070"), legs = "PlainCanvas", legsDye = Color3.fromHex("5c6874") },
+	br_carter = { shirt = "DungareesShirt", legs = "DungareesLegs" },
+	br_seller_1 = { shirt = "BlouseShirt", legs = "BlouseLegs" },
+	br_seller_2 = { shirt = "HedgelaneShirt", legs = "HedgelaneLegs" },
+	br_shopper = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("d2b8a8"), legs = "PlaindayLegs" },
+	br_sweeper = { shirt = "JumperShirt", legs = "JumperLegs" },
+	br_elder_1 = { shirt = "WalkerShirt", legs = "WalkerLegs" },
+	br_elder_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7a6a80"), legs = "PlaindayLegs" },
+	br_talker_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("a85c4a"), legs = "PlaindayLegs" },
+	br_talker_2 = { shirt = "SundayShirt", legs = "SundayLegs" },
 	hild = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
 	perrin = { shirt = "LinenShirt", shirtDye = Color3.fromHex("e2d8c2"), legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5a44") },
 	berit = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },

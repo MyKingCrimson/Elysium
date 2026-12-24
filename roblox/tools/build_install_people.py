@@ -24,6 +24,7 @@ LIVE = "388bf1c"  # what install_lore_combined.lua wrote: the outfits of the nam
 TOWNS = "473d156"  # what install_town_people.lua wrote on Dec 23 2026, 22:38 Brussels
 EIGHT = "58e92d0"  # the next one, with the eight of the woods and fields (studio-turn-hand-tools): this runs over it or without it
 CRITIC = "7fcc959"  # the critic's round (studio-turn-critic-round): this runs over it or without it
+CLOTHES = "8d01e26"  # own clothes for Hearthholm, Brewham and the road (studio-turn-town-clothes-2), LIVE since Dec 24 2026, 04:07 Brussels
 OUTFITS = "20ec030"  # NpcOutfits as it went in with it
 TURNS = {
     "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "harbour people", "Siren's End people for the harbour turn", "sirens_end.quay"),
@@ -108,7 +109,7 @@ for where, name, rel, commit in SCRIPTS:
         texts = [old, new] if old else [new]
         if name not in ("LifeCraftThree", "LifeCraftFour"):  # came later
             texts.append(was(rel, TOWNS))
-        texts += [was(rel, EIGHT), was(rel, CRITIC)]
+        texts += [was(rel, EIGHT), was(rel, CRITIC), was(rel, CLOTHES)]
         if name == "NpcOutfits":
             texts.append(dressed(was(rel, EIGHT)))
         if name == "NpcWorld":  # the sheaf loader's hair, flat under the straw hat (the same turn)
