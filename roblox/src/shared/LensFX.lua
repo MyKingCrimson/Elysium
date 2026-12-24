@@ -60,6 +60,7 @@ local CFG = {
 		Name = "EyeAdaptation",
 		Gain = 0.22, -- brightness added per unit of light the eye is not used to yet
 		Limit = 0.12, -- never brighter or darker than this
+		Dim = 0.8, -- darker is a share of the picture (Limit * Dim at most), never a subtraction: that turned shade under trees pitch black
 		ToLight = 1.5, -- seconds to get used to more light
 		ToDark = 4, -- and to less
 		Step = 0.004, -- the effect is only written when it moved this much
@@ -279,7 +280,9 @@ local function adapt(dt: number, directions: { [string]: Vector3 })
 	if math.abs(wanted - written) < CFG.Eye.Step and not (wanted == 0 and written ~= 0) then return end
 	if math.abs(wanted) < CFG.Eye.Step then wanted = 0 end
 	written = wanted
-	effect.Brightness = wanted
+	effect.Brightness = math.max(wanted, 0)
+	local left = 1 + math.min(wanted, 0) * CFG.Eye.Dim
+	effect.TintColor = Color3.new(left, left, left)
 	effect.Enabled = wanted ~= 0
 end
 
