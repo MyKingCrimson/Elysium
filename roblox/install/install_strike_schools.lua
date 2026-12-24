@@ -28,8 +28,8 @@ return {
 		Needs = { "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround" }, -- not uploaded = the older look of this school is drawn
 		-- the plain white cut stays in the air and burns away like paper
 		Cut = {
-			Body = S.Cut, Rim = S.Cut, Linger = { 0.3, 0.34 }, Still = true, Width = 0.8, Emission = 0.6,
-			Burn = { Paper = S.Cut, Lip = S.FireHot, Hot = S.Fire, Char = S.FireDeep:Lerp(Theme.Color.Bg, 0.6), Grain = 5.3, LipWide = 0.12, CharWide = 0.3 }, -- Grain = how many holes along the cut; shares of a spot's life its glowing lip and its char last
+			Body = S.Cut:Lerp(S.FireHot, 0.35), Rim = S.FireHot, Linger = { 0.2, 0.24 }, Still = true, Width = 0.45, Emission = 0.6,
+			Burn = { Paper = S.Cut:Lerp(S.FireHot, 0.35), Lip = S.FireHot, Hot = S.Fire, Char = S.FireDeep:Lerp(Theme.Color.Bg, 0.6), Grain = 5.3, LipWide = 0.26, CharWide = 0.34 }, -- Grain = how many holes along the cut; shares of a spot's life its glowing lip and its char last
 		},
 		Light = { Color = S.Fire, Brightness = 2.6, Range = 15, Fade = 0.6 },
 		Along = 0.95, Cap = { [0] = 1, 2, 3, 4 },
@@ -37,18 +37,18 @@ return {
 		Stone = 0.55, -- share of that on ground that is not grass, leaves or earth
 		Send = { 0.35, 0.45, 1 }, -- strength told to the grass (below 0.7 it only singes)
 		Rejoin = 4, -- a victim this many studs from the old fire starts a new one
-		Spots = { [0] = 8, 14, 24, 34 }, Apart = 0.62, -- places on the ground that can burn, studs between two
+		Spots = { [0] = 10, 18, 30, 42 }, Ring = 0.6, Apart = 0.55, -- places on the ground that can burn, the share of them spread evenly along the edge, studs between two
 		Burn = { 0.5, 1 }, Again = { 0.42, 0.55 }, -- seconds a spot feeds flames, seconds between two of its flames
-		Body = { [0] = 4, 7, 11, 15 }, Heat = { 0.8, 0.7, 1.1 }, Starve = 0.5, Cool = 1.3, -- flames per second on the victim at full heat; heat a hit adds; seconds after the last hit it starts to starve, heat lost per second then
+		Body = { [0] = 5, 9, 14, 19 }, Heat = { 0.8, 0.7, 1.1 }, Starve = 0.5, Cool = 1.3, -- flames per second on the victim at full heat; heat a hit adds; seconds after the last hit it starts to starve, heat lost per second then
 		Own = 0.4, -- share of that on the player's own body
-		CutFlames = { [0] = 3, 6, 10, 14 }, CutEmbers = { [0] = 0, 2, 4, 6 }, -- off the burning cut
+		CutFlames = { [0] = 4, 8, 13, 18 }, CutEmbers = { [0] = 0, 2, 4, 6 }, -- off the burning cut
 		Limbs = { "UpperTorso", "LowerTorso", "RightUpperArm", "LeftUpperArm", "UpperTorso", "Head" },
 		Puffs = {
-			LickS = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.22, 0.34 }, Speed = { 0.4, 1.2 }, Spread = 20, Rise = 2, Drag = 1, Size = { 1, 0.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.45, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } }, -- off the burning cut
-			LickA = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.4, 0.55 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 1.7, 1.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.45, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
-			LickB = { Asset = "FireStrikeLickB", Flipbook = 8, Upright = true, Life = { 0.42, 0.6 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 2.5, 2.8 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.45, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
-			GroundS = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.6, 0.75 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 1.5, 1.3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.45, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
-			GroundL = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.65, 0.85 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 2.8, 2.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.45, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
+			LickS = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.22, 0.34 }, Speed = { 0.4, 1.2 }, Spread = 20, Rise = 2, Drag = 1, Size = { 1.6, 1.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } }, -- off the burning cut
+			LickA = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.4, 0.55 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 2.1, 2.3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
+			LickB = { Asset = "FireStrikeLickB", Flipbook = 8, Upright = true, Life = { 0.42, 0.6 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 3, 3.3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
+			GroundS = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.6, 0.75 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 1.9, 1.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
+			GroundL = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.65, 0.85 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 3.6, 2.8 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
 			Ember = { Asset = "StrikeGlow", Life = { 0.6, 1.3 }, Speed = { 2, 7 }, Spread = 70, Rise = 2, Drag = 1.6, Size = { 0.11, 0.02 }, Alpha = { 0, 0.4 }, Emission = 1, Bright = 2, Colors = { S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 0, 2, 5, 8 } },
 			Fly = { Asset = "StrikeGlow", Life = { 0.6, 1.2 }, Speed = { 1.5, 4 }, Spread = 30, Rise = 1, Drag = 1, Size = { 0.09, 0.02 }, Alpha = { 0, 0.4 }, Emission = 1, Bright = 2, Colors = { S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 0, 0, 1, 1 } },
 			Ash = { Asset = "StrikeGlow", Life = { 1.1, 1.9 }, Speed = { 0.7, 1.8 }, Spread = 25, Rise = 0.3, Size = { 0.1, 0.07 }, Alpha = { 0.2, 0.6 }, Emission = 0, Colors = { S.FireDeep:Lerp(Theme.Color.Bg, 0.75) }, ZOffset = 0.3, Count = { [0] = 0, 0, 1, 1 } },
@@ -91,7 +91,7 @@ return {
 		-- the leash: one sheet on the path the blade has travelled, always late, outside the swing
 		Outside = 1.4, Chase = { 34, 8 }, Late = 0.12, -- studs beyond the blade's path; it runs after the blade at this many studs per second, plus this for each stud it is behind; seconds it waits before it follows the next cut
 		Long = { 7, 9.5 }, Wide = { 1.8, 2.7 }, Low = 1, High = 4.6, -- its length and width after the first hit and with all its water; never lower than this over the ground, never higher (heads stay clear)
-		Spring = 330, Damp = 27, Ripple = 0.16,
+		Spring = 330, Damp = 27, Ripple = 0.16, Swell = 0.34, Sag = 0.9, -- studs; the swell and the sinking tail only while it hangs between two cuts
 		Drop = 0.9, -- a combo broken off this long lets its water fall
 		-- the wave after a power move: run forward from the striker along the attack
 		Gather = 0.1, Free = 0.46, Speed = 13.6, Start = 0.6, Short = 2.6, Wave = { 0.7, 1 }, Half = 2.7, Tall = 0.8, -- seconds after the hit it lets go of the blade, seconds it holds its shape, studs per second, how far short of the victim it starts, size with one hit's water and with all, half its width, share of the profile's height
@@ -120,7 +120,7 @@ return {
 		Size = 3.1, Up = 4.9, Behind = 1.1, Turn = 45, Print = 4.2, WedgeWide = 0.34, StarWide = 0.66, -- studs: half its size, its middle over the victim's middle (critic: clear of the head), behind the victim; degrees between the attack and its face; half size of its print on the ground
 		Moved = 5, -- a victim further than this from the sign gets a new one
 		Line = S.Holy, Bright = S.HolyCore, Press = 0.07, White = 0.18, Late = 0.05, -- seconds a line takes to be drawn, shines white, and between two lines drawn at once
-		Glow = { Day = 0.45, Night = 1 }, Lit = { Day = 0.05, Night = 0.12 }, Quiet = 0.3, Shade = Theme.Color.Bg, ShadeAlpha = { Day = 0.45, Night = 0.8 }, -- how much it is light or paint, transparency while it stands, how far it dims in the held breath, the dark edge under it by day
+		Glow = { Day = 0.12, Night = 1 }, Lit = { Day = 0.05, Night = 0.12 }, Quiet = 0.3, Shade = Theme.Color.Bg, ShadeAlpha = { Day = 0.15, Night = 0.8 }, -- how much it is light or paint, transparency while it stands, how far it dims in the held breath, the dark edge under it by day
 		PrintAlpha = 0.82, PrintLit = 0.2,
 		Broken = 0.9, Out = 0.4, -- a combo broken off this long lets go of the sign, within this many seconds
 		Hold = 0.36, After = 0.62, Each = 0.13, Fade = 0.16, -- held breath after the last hit; then the light: seconds until the lines go out, one after another
@@ -248,9 +248,12 @@ end
 
 local function scatter(row: any, f: Fire, foot: Vector3, normal: Vector3, far: number)
 	local want = row.Spots[kit.host.level()]
-	for _ = 1, want * 8 do
+	local ring, turn = math.floor(want * row.Ring), math.random() * 2 * math.pi
+	for try = 1, want * 8 do
 		if #f.spots >= want then break end
 		local a, d = math.random() * 2 * math.pi, far * 1.1 * math.random() ^ 0.6
+		-- first a closed ring along the edge, then the inside
+		if try <= ring then a, d = turn + try / ring * 2 * math.pi, far * lerp(0.72, 0.86, math.random()) end
 		local at = onSlope(foot, normal, foot.X + math.cos(a) * d, foot.Z + math.sin(a) * d)
 		local field = fieldOf(f, at.X, at.Z)
 		local free = field < far - 0.05 and field > 0.35
@@ -333,7 +336,7 @@ local fire = {
 				local u = (now - t0) / 0.26
 				while fed < flames * math.min(u, 1) do
 					fed += 1
-					flame(row, CUT_FLAME, s.points[math.random(math.ceil(n * 0.15), math.max(1, math.floor(n * 0.9)))] - UP * 0.25)
+					flame(row, CUT_FLAME, s.points[math.random(math.ceil(n * 0.4), math.max(1, math.floor(n * 0.9)))] - UP * 0.25)
 				end
 				while thrown < embers * math.min(u, 1) do
 					thrown += 1
@@ -495,15 +498,17 @@ local function bigBolt(row: any, c: Charge, root: BasePart)
 		if t > B.Bead and not l.hidden then l.hidden = function(i: number): boolean return i % 3 == 2 end end
 		return (1 - t / B.Life) ^ 1.4
 	end)
-	-- down over the body into the ground, beside the face, a new shape now and then
+	-- down over the body into the ground, beside the face; the first on the side the camera sees
+	local camera = workspace.CurrentCamera
+	if camera and side:Dot(camera.CFrame.Position - root.Position) < 0 then side = -side end
 	local downs = {}
 	for i = 1, row.Down[q] do
-		local way = if i % 2 == 0 then 1 else -1
+		local way = if i % 2 == 0 then -1 else 1
 		local middle = root.Position + side * (way * (1.5 + 0.5 * math.random())) + UP * (math.random() * 0.8)
 		local foot = c.foot + side * (way * (0.5 + math.random())) + UP * 0.05
-		table.insert(downs, line(row, kit.broken({ head, middle, foot }, B.Rough, 1), 0.5, 0.25, i > 1))
+		table.insert(downs, line(row, kit.broken({ head, middle, foot }, B.Rough, 1), if i == 1 then 0.8 else 0.5, 0.35, i > 1))
 	end
-	lines(row, 0.24, downs)
+	lines(row, B.Life * 0.8, downs)
 end
 
 -- Light runs through the cracks of the ground, away from where the bolt went in.
@@ -805,6 +810,7 @@ local function leash(row: any, w: Water, now: number, h: number)
 	local centres: { Vector3 } = {}
 	for i = 1, ALONG do centres[i] = onPath(w, w.back + (1 - (i - 1) / (ALONG - 1)) * long) end
 	local middle = if root then root.Position else centres[1]
+	local idle = if w.swing.done then smooth(0.1, 0.45, now - w.last) else 0
 	for i = 1, ALONG do
 		local s = (i - 1) / (ALONG - 1)
 		local along = unit(centres[math.min(i + 1, ALONG)] - centres[math.max(i - 1, 1)], UP)
@@ -812,7 +818,9 @@ local function leash(row: any, w: Water, now: number, h: number)
 		local across = along:Cross(out)
 		if across.Y > 0 then across = -across end -- the torn edge hangs down
 		across = unit(across, -UP)
+		-- hanging still it is still water: a slow swell runs through it and its tail sinks
 		local wave = out * (math.sin(s * 8 - now * 10) * row.Ripple) + UP * (math.sin(s * 5 - now * 6) * row.Ripple * 0.7)
+			+ (UP * math.sin(s * 5.5 - now * 7.5) + out * math.cos(s * 5.5 - now * 7.5)) * (row.Swell * idle) - UP * (row.Sag * idle * (1 - s) ^ 1.5)
 		for j = 1, ACROSS do
 			local k = (i - 1) * ACROSS + j
 			local side = (j - 1) / (ACROSS - 1) * 2 - 1
@@ -921,12 +929,17 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 		local leashed = w.phase == "leash"
 		if leashed then
 			local edge = {}
-			for i = 1, ALONG do edge[i] = p[(i - 1) * ACROSS + 1] end
+			for i = 1, ALONG do
+				-- the sheet narrows toward its ends (sea_sheet.py, outline)
+				local full = math.max(0, math.sin(math.pi * math.clamp((i - 1) / (ALONG - 1) * 0.8 + 0.02, 0, 1))) ^ 0.62
+				edge[i] = p[(i - 1) * ACROSS + 3]:Lerp(p[(i - 1) * ACROSS + 1], full * 0.95)
+			end
 			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number return 1 - (1 - alpha) * shown * s end)
 		else
 			for _, link in w.lip do link.beam.Enabled = false end
 			local crest = {}
-			for j = 1, ACROSS do crest[j] = p[(ALONG - 2) * ACROSS + j]:Lerp(p[(ALONG - 1) * ACROSS + j], 0.1) end
+			local mid = p[(ALONG - 2) * ACROSS + 3]
+			for j = 1, ACROSS do crest[j] = mid:Lerp(p[(ALONG - 2) * ACROSS + j], 0.8) end
 			local left = shown * (if w.landed then 1 - smooth(0, 0.3, now - w.landed) else 1)
 			kit.lay(w.crest, crest, true, function(s: number): number return L.Width[2] * math.sin(math.pi * (0.1 + 0.8 * s)) end, function(): number return 1 - (1 - alpha) * left end)
 		end
@@ -1132,8 +1145,8 @@ local function stand(row: any, sign: Sign)
 				if gone < 1 then alive = true end
 				local white = math.clamp(1 - age / row.White, 0, 1) + pulse * 0.6
 				local lit = if night then row.Lit.Night else row.Lit.Day
-				on.Color = ColorSequence.new(row.Line:Lerp(row.Bright, math.min(1, 0.25 + white)) :: Color3)
-				on.Brightness = 1 + 1.2 * white
+				on.Color = ColorSequence.new(row.Line:Lerp(row.Bright, math.min(1, if night then 0.25 + white else white * 0.45)) :: Color3)
+				on.Brightness = 1 + (if night then 1.2 else 0.3) * white
 				on.Transparency = drawn(1 - (1 - lit) * (1 - quiet) * (1 - gone), u)
 				s.shade.beam.Transparency = drawn(1 - (1 - (if night then row.ShadeAlpha.Night else row.ShadeAlpha.Day)) * (1 - gone), u)
 				s.print.beam.Transparency = drawn(1 - (1 - lerp(row.PrintAlpha, row.PrintLit, pulse)) * (1 - gone), u)

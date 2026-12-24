@@ -16,6 +16,7 @@ def outline(s):
     """Half widths of the clean and the torn side at s (0 tail, 1 head)."""
     full = np.clip(np.sin(np.pi * np.clip(s * .80 + .02, 0, 1)), 0, 1) ** .62   # a point at the tail, a ragged lip at the head
     tear = .80 + .55 * n(s * 9, 0, 3.) + .38 * n(s * 23, 0, 8.)
+    tear += (.86 - tear) * np.clip((s - .72) / .2, 0, 1) # no spikes at the head
     return full * (.95 + .10 * n(s * 5, 0, 1.)), full * np.clip(tear, .32, 1.12)
 
 verts, uv = [], []

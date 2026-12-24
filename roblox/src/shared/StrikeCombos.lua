@@ -112,9 +112,12 @@ end
 
 local function scatter(row: any, f: Fire, foot: Vector3, normal: Vector3, far: number)
 	local want = row.Spots[kit.host.level()]
-	for _ = 1, want * 8 do
+	local ring, turn = math.floor(want * row.Ring), math.random() * 2 * math.pi
+	for try = 1, want * 8 do
 		if #f.spots >= want then break end
 		local a, d = math.random() * 2 * math.pi, far * 1.1 * math.random() ^ 0.6
+		-- first a closed ring along the edge, then the inside
+		if try <= ring then a, d = turn + try / ring * 2 * math.pi, far * lerp(0.72, 0.86, math.random()) end
 		local at = onSlope(foot, normal, foot.X + math.cos(a) * d, foot.Z + math.sin(a) * d)
 		local field = fieldOf(f, at.X, at.Z)
 		local free = field < far - 0.05 and field > 0.35
@@ -197,7 +200,7 @@ local fire = {
 				local u = (now - t0) / 0.26
 				while fed < flames * math.min(u, 1) do
 					fed += 1
-					flame(row, CUT_FLAME, s.points[math.random(math.ceil(n * 0.15), math.max(1, math.floor(n * 0.9)))] - UP * 0.25)
+					flame(row, CUT_FLAME, s.points[math.random(math.ceil(n * 0.4), math.max(1, math.floor(n * 0.9)))] - UP * 0.25)
 				end
 				while thrown < embers * math.min(u, 1) do
 					thrown += 1
@@ -359,15 +362,17 @@ local function bigBolt(row: any, c: Charge, root: BasePart)
 		if t > B.Bead and not l.hidden then l.hidden = function(i: number): boolean return i % 3 == 2 end end
 		return (1 - t / B.Life) ^ 1.4
 	end)
-	-- down over the body into the ground, beside the face, a new shape now and then
+	-- down over the body into the ground, beside the face; the first on the side the camera sees
+	local camera = workspace.CurrentCamera
+	if camera and side:Dot(camera.CFrame.Position - root.Position) < 0 then side = -side end
 	local downs = {}
 	for i = 1, row.Down[q] do
-		local way = if i % 2 == 0 then 1 else -1
+		local way = if i % 2 == 0 then -1 else 1
 		local middle = root.Position + side * (way * (1.5 + 0.5 * math.random())) + UP * (math.random() * 0.8)
 		local foot = c.foot + side * (way * (0.5 + math.random())) + UP * 0.05
-		table.insert(downs, line(row, kit.broken({ head, middle, foot }, B.Rough, 1), 0.5, 0.25, i > 1))
+		table.insert(downs, line(row, kit.broken({ head, middle, foot }, B.Rough, 1), if i == 1 then 0.8 else 0.5, 0.35, i > 1))
 	end
-	lines(row, 0.24, downs)
+	lines(row, B.Life * 0.8, downs)
 end
 
 -- Light runs through the cracks of the ground, away from where the bolt went in.
@@ -669,6 +674,7 @@ local function leash(row: any, w: Water, now: number, h: number)
 	local centres: { Vector3 } = {}
 	for i = 1, ALONG do centres[i] = onPath(w, w.back + (1 - (i - 1) / (ALONG - 1)) * long) end
 	local middle = if root then root.Position else centres[1]
+	local idle = if w.swing.done then smooth(0.1, 0.45, now - w.last) else 0
 	for i = 1, ALONG do
 		local s = (i - 1) / (ALONG - 1)
 		local along = unit(centres[math.min(i + 1, ALONG)] - centres[math.max(i - 1, 1)], UP)
@@ -676,7 +682,9 @@ local function leash(row: any, w: Water, now: number, h: number)
 		local across = along:Cross(out)
 		if across.Y > 0 then across = -across end -- the torn edge hangs down
 		across = unit(across, -UP)
+		-- hanging still it is still water: a slow swell runs through it and its tail sinks
 		local wave = out * (math.sin(s * 8 - now * 10) * row.Ripple) + UP * (math.sin(s * 5 - now * 6) * row.Ripple * 0.7)
+			+ (UP * math.sin(s * 5.5 - now * 7.5) + out * math.cos(s * 5.5 - now * 7.5)) * (row.Swell * idle) - UP * (row.Sag * idle * (1 - s) ^ 1.5)
 		for j = 1, ACROSS do
 			local k = (i - 1) * ACROSS + j
 			local side = (j - 1) / (ACROSS - 1) * 2 - 1
@@ -785,12 +793,17 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 		local leashed = w.phase == "leash"
 		if leashed then
 			local edge = {}
-			for i = 1, ALONG do edge[i] = p[(i - 1) * ACROSS + 1] end
+			for i = 1, ALONG do
+				-- the sheet narrows toward its ends (sea_sheet.py, outline)
+				local full = math.max(0, math.sin(math.pi * math.clamp((i - 1) / (ALONG - 1) * 0.8 + 0.02, 0, 1))) ^ 0.62
+				edge[i] = p[(i - 1) * ACROSS + 3]:Lerp(p[(i - 1) * ACROSS + 1], full * 0.95)
+			end
 			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number return 1 - (1 - alpha) * shown * s end)
 		else
 			for _, link in w.lip do link.beam.Enabled = false end
 			local crest = {}
-			for j = 1, ACROSS do crest[j] = p[(ALONG - 2) * ACROSS + j]:Lerp(p[(ALONG - 1) * ACROSS + j], 0.1) end
+			local mid = p[(ALONG - 2) * ACROSS + 3]
+			for j = 1, ACROSS do crest[j] = mid:Lerp(p[(ALONG - 2) * ACROSS + j], 0.8) end
 			local left = shown * (if w.landed then 1 - smooth(0, 0.3, now - w.landed) else 1)
 			kit.lay(w.crest, crest, true, function(s: number): number return L.Width[2] * math.sin(math.pi * (0.1 + 0.8 * s)) end, function(): number return 1 - (1 - alpha) * left end)
 		end
@@ -996,8 +1009,8 @@ local function stand(row: any, sign: Sign)
 				if gone < 1 then alive = true end
 				local white = math.clamp(1 - age / row.White, 0, 1) + pulse * 0.6
 				local lit = if night then row.Lit.Night else row.Lit.Day
-				on.Color = ColorSequence.new(row.Line:Lerp(row.Bright, math.min(1, 0.25 + white)) :: Color3)
-				on.Brightness = 1 + 1.2 * white
+				on.Color = ColorSequence.new(row.Line:Lerp(row.Bright, math.min(1, if night then 0.25 + white else white * 0.45)) :: Color3)
+				on.Brightness = 1 + (if night then 1.2 else 0.3) * white
 				on.Transparency = drawn(1 - (1 - lit) * (1 - quiet) * (1 - gone), u)
 				s.shade.beam.Transparency = drawn(1 - (1 - (if night then row.ShadeAlpha.Night else row.ShadeAlpha.Day)) * (1 - gone), u)
 				s.print.beam.Transparency = drawn(1 - (1 - lerp(row.PrintAlpha, row.PrintLit, pulse)) * (1 - gone), u)
