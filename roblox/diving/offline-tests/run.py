@@ -1,0 +1,18 @@
+"""Runs diving outside Roblox: the rules, then one server and one client against stand-ins on the sea's real water.
+Usage: python3 roblox/diving/offline-tests/run.py <luau> <folder with the sea's shared modules (roblox/sea/src/shared)>"""
+import os, re, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__)); SET = os.path.dirname(HERE)
+LUAU, SEA = sys.argv[1], sys.argv[2]
+read = lambda p: open(p, encoding='utf-8').read().replace('--!strict\n', '\n')
+def module(name, path): return 'MODS["%s"] = function(script, require)\n%s\nend\n' % (name, read(path))
+own = [n for n in sorted(os.listdir(SET)) if re.fullmatch(r'(Dive\w+|SwimPose)\.lua', n)]
+out = 'MODS = {}\n' + read(os.path.join(HERE, 'stubs.luau'))
+out += ''.join(module(n[:-4], os.path.join(SET, n)) for n in own)
+out += ''.join(module(os.path.splitext(n)[0], os.path.join(SEA, n)) for n in sorted(os.listdir(SEA)) if re.fullmatch(r'Sea(Config|Field|BedData|ShoreData|)\.luau?', n))
+out += 'function THEME(UI, hex)\n%s\nend\n' % read(os.path.join(SET, 'theme_dive.lua.txt'))
+code = 0
+for test in ('rules_test', 'game_test'):
+    with tempfile.NamedTemporaryFile('w', suffix='.luau', delete=False, encoding='utf-8') as f:
+        f.write(out + '\ndo\n' + read(os.path.join(HERE, test + '.luau')) + '\nend\nprint("%s ok, " .. CHECKS .. " checks")\n' % test)
+    code |= subprocess.run([LUAU, f.name]).returncode; os.unlink(f.name)
+sys.exit(code)

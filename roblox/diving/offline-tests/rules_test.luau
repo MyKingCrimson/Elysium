@@ -1,0 +1,105 @@
+-- The numbers of diving, checked the way a player would feel them.
+local Config, Rules, Move, Sites, Items = lib("DiveConfig"), lib("DiveRules"), lib("DiveMove"), lib("DiveSites"), lib("DiveItems")
+local function env(over)
+	local e = { under = true, wet = true, depth = 10, effort = 1, region = "orchard", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 }
+	for k, v in over or {} do e[k] = v end
+	return e
+end
+local function lasts(over, vigor)
+	local s, e, t, harm = Rules.new(vigor or 0), env(over), 0, 0
+	while s.breath > 0 and t < 1000 do Rules.step(s, e, 0.1) t += 0.1 end
+	return t
+end
+local easy, hard, deep = lasts({}), lasts({ effort = 2 }), lasts({ depth = 98 })
+check(easy > 50 and easy < 58, "a quiet swim lasts about 55 s: " .. easy)
+check(hard < easy * 0.55, "strong strokes halve it")
+check(math.abs(deep / easy - 0.5) < 0.06, "28 studs past the limit doubles the use")
+check(lasts({ breath = 0.8 }) > easy * 1.2, "the goddess's boon lengthens it")
+local skins = Rules.kit(function(id) return id == "SaltDrakeSkins" end)
+check(Rules.limit(skins, 1) == 130, "salt-drake skins: 60 deeper")
+check(Rules.limit(skins, 0.8) > 160, "the boon divides the pressure")
+do -- drowning takes about eleven seconds, and stops at the surface
+	local s, e, hp, t = Rules.new(0), env(), 1, 0
+	s.breath = 0
+	while hp > 0 do hp -= Rules.step(s, e, 0.1) t += 0.1 end
+	check(t > 9 and t < 13, "drowning takes " .. t)
+	e.under = false
+	check(Rules.step(s, e, 0.1) == 0 and s.breath > 0, "the first breath stops it")
+end
+do -- cold: the north is dangerous, the reefs are not; land warms
+	local function cold(region) local s, e, t = Rules.new(0), env({ under = false, depth = 0, region = region }), 0 while s.cold < 1 and t < 3000 do Rules.step(s, e, 0.5) t += 0.5 end return t end
+	check(cold("north") < 120 and cold("reefs") > 800, "north against reefs")
+	local s = Rules.new(0) s.cold = 1
+	for _ = 1, 72 do Rules.step(s, env({ wet = false, under = false }), 1) end
+	check(s.cold == 0, "warm again on land")
+end
+check(Rules.band(0) == 1 and Rules.band(45) == 2 and Rules.band(120) == 3 and Rules.band(300) == 4, "four waters")
+check(Rules.drift(5, 0, 0, 0) > 0 and Rules.drift(80, 0, 0, 0) < 0 and Rules.drift(5, 0, 40, 0) < -3, "light floats, deep sinks, plate sinks")
+check(Rules.drift(5, 0, 0, 3) < Rules.drift(5, 0, 0, 0) - 4, "too much taken pulls down")
+
+---- moving
+local function sea(over) local e = { y = -1.1, surface = 0, level = 0, slope = 0, slopeX = 0, slopeZ = 0, cx = 0, cz = 0, hx = 0, hz = 0, floor = -300, load = 0, armour = 0, extra = 0, speed = 1, stone = false } for k, v in over or {} do e[k] = v end return e end
+local function inp(over) local i = { x = 0, y = 0, z = 0, strong = false, kick = false, down = false } for k, v in over or {} do i[k] = v end return i end
+local function run(s, i, e, seconds, each)
+	local x, z = 0, 0
+	for n = 1, seconds * 60 do
+		local vx, vy, vz = Move.step(s, i, e, 1 / 60)
+		check(vx == vx and vy == vy and vz == vz, "NaN")
+		x += vx / 60 e.y += vy / 60 z += vz / 60
+		if each then each(n / 60) end
+		i.kick = false
+	end
+	return x, z
+end
+do local s, e = Move.new(), sea() run(s, inp(), e, 8) check(math.abs(e.y + 1.1) < 0.4 and s.mode == "tread", "treads at the surface: " .. e.y) end
+do local s, e = Move.new(), sea() local x = run(s, inp({ x = 1 }), e, 6) check(x / 6 > 9 and x / 6 < 14 and s.mode == "breast", "breaststroke " .. x / 6) end
+do local s, e = Move.new(), sea() local x = run(s, inp({ x = 1, strong = true }), e, 6) check(x / 6 > 14 and s.mode == "crawl", "crawl " .. x / 6) end
+do -- down, down, and a fast way up that ends in a leap
+	local s, e = Move.new(), sea()
+	run(s, inp({ y = -1, down = true }), e, 4)
+	check(e.y < -35, "four seconds of diving: " .. e.y)
+	local out = false
+	run(s, inp({ y = 1, strong = true }), e, 6, function() out = out or s.out end)
+	check(out, "rises out of the water")
+end
+do local s, e = Move.new(), sea({ y = -20, armour = 40 }) run(s, inp(), e, 5) check(e.y < -34, "plate sinks: " .. e.y) end
+do local s, e = Move.new(), sea({ y = -3, stone = true }) s.plunge = 0.5 run(s, inp(), e, 5) check(e.y < -75, "the stone goes down: " .. e.y) end
+do local s, e = Move.new(), sea({ y = -30, floor = -40 }) run(s, inp({ y = -1 }), e, 5) check(e.y > -39 and e.y < -37, "stops above the floor: " .. e.y) end
+do -- a crest rolls the swimmer at the surface and passes over a diver
+	local s, e = Move.new(), sea({ y = 14, surface = 16, slope = 0.5, slopeX = 1 }) Move.step(s, inp(), e, 1 / 60) check(s.mode == "tumble", "rolled")
+	local d, f = Move.new(), sea({ y = 0, surface = 16, slope = 0.5, slopeX = 1 }) Move.step(d, inp(), f, 1 / 60) check(d.mode ~= "tumble", "passes overhead")
+end
+do -- nobody swims into a held place, not even with every burst
+	local site = Sites.ById.toll
+	local s, e = Move.new(), sea({ y = -60, level = 0, surface = 0 })
+	local x = site.x - site.radius * 1.6
+	local nearest = math.huge
+	for n = 1, 60 * 40 do
+		e.hx, e.hz = Sites.stream(site, x, site.z)
+		local vx = Move.step(s, inp({ x = 1, strong = true, kick = true }), e, 1 / 60)
+		x += vx / 60 e.y = -60
+		nearest = math.min(nearest, site.x - x)
+	end
+	check(nearest > site.radius, "held: came within " .. nearest .. " of " .. site.radius)
+end
+
+---- sites and things
+local guards, free = {}, 0
+for _, site in Sites.Sites do
+	if site.guard then check(not guards[site.guard], "one place each") guards[site.guard] = true else free += 1 end
+	for _, find in site.finds do
+		local kind = Sites.Kinds[find.kind]
+		check(kind, "kind " .. find.kind)
+		check(find.kind ~= "hoard" or site.guard, "hoards only where she keeps them")
+		check(find.x ^ 2 + find.z ^ 2 < (site.radius * 0.72) ^ 2, "find on level ground " .. site.id)
+		for _, item in kind.items do check(Items.Items[item[1]] or KNOWN[item[1]], "item " .. item[1]) end
+	end
+	local x, z = Sites.place(site, 0, 0)
+	check(math.abs(Sites.floor(x, z, 0) - site.floor) < 1e-6, "floor levelled")
+end
+check(free == 3, "three places are open")
+for _, r in Items.Recipes do
+	check(Items.Items[r.output] or KNOWN[r.output], r.output)
+	for _, m in r.materials do check(Items.Items[m[1]] or KNOWN[m[1]], "material " .. m[1]) end
+end
+for id in Items.Items do check((Items.Value[id] or 0) > 0, "value of " .. id) end

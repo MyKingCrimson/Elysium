@@ -1,0 +1,146 @@
+--!strict
+-- Purpose: what the water does to a body: breath, cold, pressure, weight, the measure of what is given. Pure numbers, no instances.
+-- Dependencies: DiveConfig.
+-- Public: new(vigor), step(state, env, dt) -> harm (share of full health lost), band(depth) -> index, share; limit(kit), kit(counts) -> Kit,
+--   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), kick(state) -> boolean, full(state).
+
+local Config = require("./DiveConfig")
+local B, P, C, W = Config.Breath, Config.Pressure, Config.Cold, Config.Weight
+
+export type Kit = { press: number, cold: number, pry: number }
+export type Env = {
+	under: boolean, -- the mouth is under water
+	wet: boolean, -- any of the body is
+	depth: number, -- under the still water
+	effort: number, -- 0 still, 1 swimming, 2 strong strokes
+	region: string, night: boolean, byShip: boolean,
+	kit: Kit,
+	breath: number, cold: number, press: number, -- the goddess's boons, 1 = unchanged
+	extra: number, -- finds taken past what is given
+}
+export type State = {
+	breath: number, vigor: number, cold: number,
+	greased: number, wort: number, -- seconds left
+	squeezed: number, -- studs too deep
+}
+
+local Rules = {}
+
+function Rules.new(vigor: number): State
+	return { breath = math.min(B.Most, B.Full + vigor * B.PerVigor), vigor = vigor, cold = 0, greased = 0, wort = 0, squeezed = 0 }
+end
+
+local function numb(s: State): number
+	return math.clamp((s.cold - C.Numb) / (1 - C.Numb), 0, 1)
+end
+
+function Rules.full(s: State): number
+	local most = math.min(B.Most, B.Full + s.vigor * B.PerVigor)
+	if s.wort > 0 then
+		most += Config.Use.Lungwort.breath
+	end
+	return most * (1 + (C.NumbBreath - 1) * numb(s))
+end
+
+function Rules.speed(s: State): number
+	return 1 + (C.NumbSpeed - 1) * numb(s)
+end
+
+-- Which water this is, and how far into it, 0..1.
+function Rules.band(depth: number): (number, number)
+	local bands = Config.Bands
+	for i = #bands, 1, -1 do
+		if depth >= bands[i].from then
+			local after = bands[i + 1]
+			return i, if after then (depth - bands[i].from) / (after.from - bands[i].from) else 1
+		end
+	end
+	return 1, 0
+end
+
+-- The best of what the pack holds.
+function Rules.kit(has: (string) -> boolean): Kit
+	local kit = { press = 0, cold = 1, pry = 1 }
+	for id, gives in Config.Kit :: { [string]: any } do
+		if has(id) then
+			kit.press = math.max(kit.press, gives.press or 0)
+			kit.cold = math.min(kit.cold, gives.cold or 1)
+			kit.pry = math.min(kit.pry, gives.pry or 1)
+		end
+	end
+	return kit
+end
+
+function Rules.limit(kit: Kit, boon: number): number
+	return (P.Limit + kit.press) / boon
+end
+
+function Rules.step(s: State, env: Env, dt: number): number
+	local harm = 0
+	s.greased, s.wort = math.max(0, s.greased - dt), math.max(0, s.wort - dt)
+
+	if env.wet then
+		local seconds = (C.Seconds :: { [string]: number })[env.region] or 400
+		local rate = (1 + math.max(0, env.depth) / C.Depth) / seconds * env.kit.cold * env.cold
+		rate *= if env.night then C.Night else 1
+		rate *= if s.greased > 0 then Config.Use.GooseGrease.cold else 1
+		rate *= Config.Given.Cold ^ env.extra
+		s.cold = math.min(1, s.cold + rate * dt)
+		if s.cold >= 1 then
+			harm += C.Hurt * dt
+		end
+	else
+		s.cold = math.max(0, s.cold - dt / C.Warm)
+	end
+
+	local full = Rules.full(s)
+	s.squeezed = if env.under then math.max(0, env.depth - Rules.limit(env.kit, env.press)) else 0
+	if env.under then
+		local rate = if env.effort >= 2 then B.Strong elseif env.effort >= 1 then B.Swim else B.Idle
+		rate *= env.breath * 2 ^ (s.squeezed / P.Breath)
+		s.breath = math.min(s.breath, full) - rate * dt
+		if s.breath <= 0 then
+			s.breath = 0
+			harm += B.Drown * dt
+		end
+		if s.squeezed > P.HurtFrom then
+			harm += P.Hurt * dt
+		end
+	else
+		s.breath = math.min(full, s.breath + full / (if env.byShip then B.RefillByShip else B.Refill) * dt)
+	end
+	return harm
+end
+
+-- Falling (below 0) or rising of a body that does nothing.
+function Rules.drift(depth: number, load: number, armour: number, extra: number): number
+	local up = if depth < W.Even then W.Rise * (1 - depth / W.Even) else -W.Sink * math.min(1, (depth - W.Even) / W.Even)
+	up -= W.Armour * math.clamp((armour - W.ArmourFrom) / (W.ArmourFull - W.ArmourFrom), 0, 1)
+	up -= W.Pack * math.clamp((load - W.PackFrom) / (1 - W.PackFrom), 0, 1.5)
+	return up - Config.Given.Pull * extra
+end
+
+-- Share of speed left under that weight.
+function Rules.burden(load: number, armour: number): number
+	local a = math.clamp((armour - W.ArmourFrom) / (W.ArmourFull - W.ArmourFrom), 0, 1)
+	local p = math.clamp((load - W.PackFrom) / (1 - W.PackFrom), 0, 1)
+	return 1 - W.Slow * math.max(a, p)
+end
+
+function Rules.tumbled(s: State)
+	s.breath = math.max(0, s.breath - B.Tumbled)
+end
+
+function Rules.struck(s: State)
+	s.breath = math.max(0, s.breath - B.Struck)
+end
+
+function Rules.kick(s: State): boolean
+	if s.breath <= B.Kick then
+		return false
+	end
+	s.breath -= B.Kick
+	return true
+end
+
+return Rules

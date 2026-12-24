@@ -1,0 +1,492 @@
+--!strict
+-- Purpose: your own body in the water: reads keys, pad and touch, asks DiveMove how to move, drives the root; and the swimming pose of every swimmer.
+-- Dependencies: DiveMove, DiveRules, SwimPose, DiveSites, DiveLook, DiveScene, DiveHud, Sea, SeaClock, Parkour.Local, DiveRemote. Called by the sea's SeaClient.
+-- Public: start(), step(dt), isSwimming(), pose(char, root, dt) -> pose? (CombatClient, for Locomotion), view (what the screen parts read).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local here = script.Parent :: any
+local Config = require(here.DiveConfig) :: any
+local Rules = require(here.DiveRules) :: any
+local Move = require(here.DiveMove) :: any
+local Pose = require(here.SwimPose) :: any
+local Sites = require(here.DiveSites) :: any
+local Look = require(here.DiveLook) :: any
+local Scene = require(here.DiveScene) :: any
+local Hud = require(here.DiveHud) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
+local M, CLIMB = Config.Move, Config.Climb
+
+local Client = {}
+
+export type View = {
+	swimming: boolean, under: boolean, depth: number, breath: number, full: number, cold: number, squeezed: number,
+	taken: number, byShip: boolean, held: string?, rules: any, mode: string,
+}
+local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, byShip = false, held = nil, rules = nil, mode = "tread" }
+Client.view = view
+
+local player = Players.LocalPlayer
+local remote: RemoteEvent
+local rules: any = Rules.new(0)
+local ruleEnv = { under = false, wet = false, depth = 0, effort = 0, region = "", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 }
+local move: any = Move.new()
+local input = { x = 0, y = 0, z = 0, strong = false, kick = false, down = false }
+local env = { y = 0, surface = 0, level = 0, slope = 0, slopeX = 0, slopeZ = 0, cx = 0, cz = 0, hx = 0, hz = 0, floor = -1e3, load = 0, armour = 0, extra = 0, speed = 1, stone = false }
+
+local driver: { force: LinearVelocity, turn: AlignOrientation, at: Attachment, human: Humanoid, root: BasePart }?
+local climb: { from: Vector3, to: Vector3, t: number, yaw: number }?
+local kickAsked, jumpAsked = false, false
+local strongLatch = false -- pad and touch switch it, keys hold it
+local rested = 0 -- after a leap the water does not take the body back at once
+local touched = { up = false, down = false }
+local slow = 0
+
+local OFF = { Enum.HumanoidStateType.Freefall, Enum.HumanoidStateType.Running, Enum.HumanoidStateType.GettingUp, Enum.HumanoidStateType.Landed, Enum.HumanoidStateType.Jumping, Enum.HumanoidStateType.Swimming }
+
+local rays = RaycastParams.new()
+rays.FilterType = Enum.RaycastFilterType.Exclude
+
+local function parkour(): any
+	local m = ReplicatedStorage:FindFirstChild("Parkour")
+	local p = m and (require :: any)(m)
+	return p and p.Local
+end
+
+local function hold(on: boolean)
+	local p = parkour()
+	if p and p.hold then
+		p.hold(on, "swim")
+	end
+end
+
+---------------------------------------------------------------------- into the water and out of it
+
+local function leave(launch: Vector3?)
+	local d = driver
+	if not d then
+		return
+	end
+	driver, climb = nil, nil
+	d.force:Destroy()
+	d.turn:Destroy()
+	d.at:Destroy()
+	view.swimming = false
+	if not d.human.Parent then
+		return
+	end
+	for _, state in OFF do
+		d.human:SetStateEnabled(state, true)
+	end
+	d.human.AutoRotate = true
+	d.human.CameraOffset = Vector3.zero
+	d.human.Parent:SetAttribute("SeaSwim", nil)
+	d.root.CFrame = CFrame.new(d.root.Position) * CFrame.Angles(0, move.yaw, 0)
+	d.root.AssemblyAngularVelocity = Vector3.zero
+	d.human:ChangeState(if launch then Enum.HumanoidStateType.Freefall else Enum.HumanoidStateType.GettingUp)
+	hold(false)
+	if launch then
+		local p = parkour()
+		if p and p.launch then
+			p.launch(launch, nil, 0.3)
+		else
+			d.root.AssemblyLinearVelocity = launch
+		end
+	end
+end
+
+local function enter(human: Humanoid, root: BasePart, surface: number)
+	hold(true)
+	for _, state in OFF do
+		human:SetStateEnabled(state, false)
+	end
+	human.AutoRotate = false
+	human:ChangeState(Enum.HumanoidStateType.Physics)
+	local at = Instance.new("Attachment")
+	at.Name = "Swim"
+	at.Parent = root
+	local force = Instance.new("LinearVelocity")
+	force.Name, force.Attachment0, force.RelativeTo = "Swim", at, Enum.ActuatorRelativeTo.World
+	force.MaxForce = root.AssemblyMass * workspace.Gravity * 6
+	force.VectorVelocity = root.AssemblyLinearVelocity -- it goes in at the speed it came with
+	force.Parent = root
+	local turn = Instance.new("AlignOrientation")
+	turn.Name, turn.Mode, turn.Attachment0 = "Swim", Enum.OrientationAlignmentMode.OneAttachment, at
+	turn.Responsiveness, turn.MaxTorque, turn.CFrame = 45, math.huge, root.CFrame.Rotation
+	turn.Parent = root
+	driver = { force = force, turn = turn, at = at, human = human, root = root }
+	move = Move.new()
+	local v = root.AssemblyLinearVelocity
+	local _, yaw = root.CFrame:ToOrientation()
+	move.yaw, move.vx, move.vy, move.vz = yaw, v.X, v.Y, v.Z
+	if v.Y < -26 then
+		-- from a height the body goes in head first and carries on down
+		move.plunge, move.pitch = 0.2, 2.4
+		local p = parkour()
+		if p and p.dip then
+			p.dip(-v.Y)
+		end
+	end
+	Scene.splash(Vector3.new(root.Position.X, surface, root.Position.Z), math.clamp(-v.Y / 40, 0.15, 1))
+	view.swimming = true
+	if human.Parent then
+		human.Parent:SetAttribute("SeaSwim", true)
+	end
+end
+
+---------------------------------------------------------------------- hands and keys
+
+local function readInput(human: Humanoid, top: boolean)
+	local dir = human.MoveDirection
+	local typing = UserInputService:GetFocusedTextBox() ~= nil
+	local function key(code: Enum.KeyCode): boolean
+		return not typing and UserInputService:IsKeyDown(code)
+	end
+	local function pad(code: Enum.KeyCode): boolean
+		return UserInputService:IsGamepadButtonDown(Enum.UserInputType.Gamepad1, code)
+	end
+	local up = key(Enum.KeyCode.Space) or pad(Enum.KeyCode.ButtonA) or touched.up
+	local down = key(Enum.KeyCode.C) or pad(Enum.KeyCode.ButtonB) or touched.down
+	if dir.Magnitude < 0.1 then
+		strongLatch = false
+	end
+	input.strong = key(Enum.KeyCode.LeftControl) or strongLatch
+	input.down = down
+	-- forward goes where you look, sideways stays level
+	local look = workspace.CurrentCamera.CFrame.LookVector
+	local flat = Vector3.new(look.X, 0, look.Z)
+	local forward = if flat.Magnitude > 0.01 then dir:Dot(flat.Unit) else 0
+	local y = look.Y * forward
+	if top and y > -0.45 then
+		y = 0
+	end
+	local side = dir * math.sqrt(math.max(0, 1 - y * y))
+	y += (if up and not top then 1 else 0) - (if down then 1 else 0)
+	local v = Vector3.new(side.X, y, side.Z)
+	if v.Magnitude > 1 then
+		v = v.Unit
+	end
+	input.x, input.y, input.z = v.X, v.Y, v.Z
+	input.kick, kickAsked = kickAsked, false
+end
+
+---------------------------------------------------------------------- hauling out
+
+local function findLedge(root: BasePart, surface: number): Vector3?
+	local ahead = Vector3.new(-math.sin(move.yaw), 0, -math.cos(move.yaw))
+	local from = Vector3.new(root.Position.X, surface + 0.5, root.Position.Z)
+	local wall = workspace:Raycast(from, ahead * CLIMB.Reach, rays)
+	if not wall or math.abs(wall.Normal.Y) > 0.6 then
+		return nil
+	end
+	local over = wall.Position + ahead * 1.4 + Vector3.new(0, CLIMB.High, 0)
+	local top = workspace:Raycast(over, Vector3.new(0, -CLIMB.High - 1, 0), rays)
+	if not top or top.Normal.Y < 0.6 or top.Distance < 4 then
+		return nil
+	end
+	return top.Position
+end
+
+local function stepClimb(dt: number)
+	local c, d = climb, driver
+	if not c or not d then
+		return
+	end
+	c.t = math.min(1, c.t + dt / CLIMB.Seconds)
+	local up, over = math.clamp(c.t / 0.65, 0, 1), math.clamp((c.t - 0.5) / 0.5, 0, 1)
+	up, over = up * up * (3 - 2 * up), over * over * (3 - 2 * over)
+	local at = Vector3.new(c.from.X + (c.to.X - c.from.X) * over, c.from.Y + (c.to.Y - c.from.Y) * up, c.from.Z + (c.to.Z - c.from.Z) * over)
+	d.root.CFrame = CFrame.new(at) * CFrame.Angles(0, c.yaw, 0) * CFrame.Angles(-0.35 * math.sin(c.t * math.pi), 0, 0)
+	d.force.VectorVelocity = Vector3.zero
+	move.pitch = 0
+	if c.t >= 1 then
+		leave()
+	end
+end
+
+---------------------------------------------------------------------- the frame
+
+local function eye(dt: number, now: number)
+	local p = workspace.CurrentCamera.CFrame.Position
+	local under, depth = false, 0
+	if Sea.covers(p.X, p.Z) then
+		depth = Sea.level(p.X, p.Z, now) - p.Y
+		local site = Sites.near(p.X, p.Z, 0)
+		under = Sea.height(p.X, p.Z, now) > p.Y and not (site ~= nil and Sites.air(site, p.X, p.Y, p.Z))
+	end
+	Look.step(dt, under, math.max(0, depth), now)
+	Scene.step(dt, now, under)
+end
+
+local function heldBy(site: any, now: number): string?
+	if not site or not site.guard then
+		return nil
+	end
+	local all, mine = ReplicatedStorage:GetAttribute("DiveOpen_" .. site.guard), player:GetAttribute("DivePass_" .. site.guard)
+	if (type(all) == "number" and all > now) or (type(mine) == "number" and mine > now) then
+		return nil
+	end
+	return site.guard
+end
+
+local function water(p: Vector3, now: number)
+	local x, z = p.X, p.Z
+	env.y = p.Y
+	env.surface = Sea.height(x, z, now)
+	-- how steep the water stands, over a body's length each way
+	local sx = (Sea.height(x + 6, z, now) - Sea.height(x - 6, z, now)) / 12
+	local sz = (Sea.height(x, z + 6, now) - Sea.height(x, z - 6, now)) / 12
+	env.slope = math.sqrt(sx * sx + sz * sz)
+	local k = 1 / math.max(env.slope, 1e-3)
+	env.slopeX, env.slopeZ = -sx * k, -sz * k
+end
+
+local function slowWater(p: Vector3, now: number, char: Model)
+	env.level = Sea.level(p.X, p.Z, now)
+	env.cx, env.cz = Sea.current(p.X, p.Z, now)
+	env.floor = Sites.floor(p.X, p.Z, Sea.bed(p.X, p.Z))
+	env.load = tonumber(char:GetAttribute("CarryShare")) or 0
+	env.armour = tonumber(char:GetAttribute("GearArmor")) or 0
+	env.stone = char:GetAttribute("DiveStone") == true
+	ruleEnv.region = Sea.region(p.X, p.Z)
+	local hour = game:GetService("Lighting").ClockTime
+	ruleEnv.night = hour < 6 or hour > 18.5
+end
+
+local function feel(dt: number, p: Vector3, up: Vector3, wet: boolean)
+	local site = Sites.near(p.X, p.Z, 80)
+	local mouth = p + up * M.Head
+	ruleEnv.wet = wet
+	ruleEnv.under = wet and mouth.Y < env.surface - 0.1 and not (site and Sites.air(site, mouth.X, mouth.Y, mouth.Z))
+	ruleEnv.depth = if wet then math.max(0, env.level - p.Y) else 0
+	ruleEnv.effort = if not wet then 0 elseif move.mode == "strong" or move.mode == "crawl" then 2 elseif move.mode == "under" or move.mode == "breast" then 1 else 0
+	ruleEnv.extra = math.max(0, view.taken - Config.Given.Finds)
+	Rules.step(rules, ruleEnv, dt) -- the server's own step decides; this one only keeps the bar moving between its words
+	view.under, view.depth, view.breath, view.full = ruleEnv.under, ruleEnv.depth, rules.breath, Rules.full(rules)
+	view.cold, view.squeezed, view.mode, view.byShip, view.rules = rules.cold, rules.squeezed, move.mode, ruleEnv.byShip, rules
+	env.speed, env.extra = Rules.speed(rules), ruleEnv.extra
+end
+
+function Client.isSwimming(): boolean
+	return driver ~= nil
+end
+
+function Client.step(dt: number)
+	local now = SeaClock.now()
+	eye(dt, now)
+	rested = math.max(0, rested - dt)
+	local char = player.Character
+	local human = char and char:FindFirstChildOfClass("Humanoid")
+	local root = human and human.RootPart
+	if not char or not human or not root or human.Health <= 0 or human.Sit or root.Anchored then
+		leave()
+		Hud.step(dt, view)
+		return
+	end
+	if climb then
+		stepClimb(dt)
+		return
+	end
+	local p = root.Position
+	if not Sea.covers(p.X, p.Z) then
+		leave()
+		feel(dt, p, Vector3.yAxis, false)
+		Hud.step(dt, view)
+		return
+	end
+	water(p, now)
+	slow -= dt
+	if slow <= 0 then
+		slow = 0.2
+		slowWater(p, now, char)
+		rays.FilterDescendantsInstances = { char }
+	end
+	if not driver then
+		local feet = p.Y - root.Size.Y / 2 - human.HipHeight
+		if rested <= 0 and env.surface - feet > M.Enter and p.Y < env.surface + 1 then
+			enter(human, root, env.surface)
+		end
+		feel(dt, p, Vector3.yAxis, false)
+		Hud.step(dt, view)
+		jumpAsked = false
+		return
+	end
+	local d = driver :: any
+	local ground = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
+	if ground then
+		env.floor = math.max(env.floor, ground.Position.Y)
+		if env.surface - ground.Position.Y < M.Leave then
+			leave()
+			return
+		end
+	end
+	if human:GetState() ~= Enum.HumanoidStateType.Physics then
+		human:ChangeState(Enum.HumanoidStateType.Physics)
+	end
+
+	local top = env.surface - p.Y < M.Float + 2.2
+	local site = Sites.near(p.X, p.Z, 80)
+	view.held = heldBy(site, now)
+	env.hx, env.hz = 0, 0
+	if view.held then
+		env.hx, env.hz = Sites.stream(site, p.X, p.Z)
+	end
+	readInput(human, top)
+	if jumpAsked then
+		jumpAsked = false
+		if env.stone then
+			remote:FireServer("stone")
+			env.stone = false
+		elseif top then
+			local ledge = findLedge(root, env.surface)
+			if ledge then
+				climb = { from = p, to = ledge + Vector3.new(0, human.HipHeight + root.Size.Y / 2, 0), t = 0, yaw = move.yaw }
+				return
+			elseif Scene.shipNear(p) then
+				leave()
+				rested = 0.4
+				remote:FireServer("board")
+				return
+			end
+		end
+	end
+	if input.kick and not top and move.kick <= 0 then
+		if Rules.kick(rules) then
+			remote:FireServer("kick")
+		else
+			input.kick = false
+		end
+	end
+	local tumbling = move.tumble > 0
+	local vx, vy, vz = Move.step(move, input, env, dt)
+	if move.tumble > 0 and not tumbling then
+		Rules.tumbled(rules)
+		remote:FireServer("tumble")
+		Scene.splash(Vector3.new(p.X, env.surface, p.Z), 1)
+	end
+	if move.out then
+		rested = 0.35
+		Scene.splash(Vector3.new(p.X, env.surface, p.Z), 0.8)
+		leave(Vector3.new(vx, vy, vz))
+		feel(dt, p, Vector3.yAxis, false)
+		return
+	end
+	d.force.VectorVelocity = Vector3.new(vx, vy, vz)
+	d.turn.CFrame = CFrame.Angles(0, move.yaw, 0) * CFrame.Angles(-move.pitch, 0, 0) * CFrame.Angles(0, move.roll, 0)
+	-- the eye trails a little behind the body
+	local drag = Vector3.new(vx, vy, vz) * -0.035
+	human.CameraOffset = human.CameraOffset:Lerp(root.CFrame:VectorToObjectSpace(drag), 1 - math.exp(-4 * dt))
+	feel(dt, p, root.CFrame.UpVector, true)
+	Hud.step(dt, view)
+end
+
+---------------------------------------------------------------------- how a swimmer looks, yours and everybody else's
+
+type Seen = { pose: any, phase: number, turn: number, yaw: number, mode: string, at: number }
+local seen: { [Model]: Seen } = setmetatable({}, { __mode = "k" }) :: any
+local poseInput = { mode = "tread", phase = 0, speed = 0, turn = 0, strain = 0, stone = false, climb = nil :: number? }
+
+-- Others only send where their body is and how it lies: the stroke is read from that.
+local function guess(root: BasePart, surface: number, stone: boolean): string
+	local v = root.AssemblyLinearVelocity
+	local flat = math.sqrt(v.X * v.X + v.Z * v.Z)
+	if surface - root.Position.Y < M.Float + 2.2 then
+		return if flat < 3 then "tread" elseif flat > (M.Surface + M.Crawl) / 2 then "crawl" else "breast"
+	end
+	if stone then
+		return "sink"
+	end
+	local speed = v.Magnitude
+	return if speed < 4 then "glide" elseif speed > (M.Under + M.Strong) / 2 then "strong" else "under"
+end
+
+function Client.pose(char: Model, root: BasePart, dt: number): any
+	if char:GetAttribute("SeaSwim") ~= true then
+		return nil
+	end
+	local s = seen[char]
+	if not s then
+		s = { pose = Pose.new(), phase = 0, turn = 0, yaw = 0, mode = "tread", at = 0 }
+		seen[char] = s
+	end
+	local speed = root.AssemblyLinearVelocity.Magnitude
+	if char == player.Character and driver then
+		s.mode, s.phase = move.mode, move.phase
+		poseInput.climb = climb and climb.t or nil
+		poseInput.strain = if view.under then math.clamp(1 - view.breath / view.full / Config.Breath.Low, 0, 1) else 0
+	else
+		s.at -= dt
+		if s.at <= 0 then -- a few times a second: strokes do not flicker
+			s.at = 0.25
+			s.mode = guess(root, Sea.height(root.Position.X, root.Position.Z, SeaClock.now()), char:GetAttribute("DiveStone") == true)
+		end
+		s.phase = (s.phase + ((M.Cycle :: any)[s.mode] or 0.35) * dt) % 1
+		poseInput.climb, poseInput.strain = nil, 0
+	end
+	local _, yaw = root.CFrame:ToOrientation()
+	local rate = ((yaw - s.yaw + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-3)
+	s.yaw = yaw
+	s.turn += (math.clamp(rate / 2.5, -1, 1) - s.turn) * (1 - math.exp(-5 * dt))
+	poseInput.mode, poseInput.phase, poseInput.speed, poseInput.turn = s.mode, s.phase, speed, s.turn
+	poseInput.stone = char:GetAttribute("DiveStone") == true
+	return Pose.update(s.pose, dt, poseInput)
+end
+
+---------------------------------------------------------------------- start
+
+local function heard(what: string, a: any, ...: any)
+	if what == "state" then
+		rules.breath, rules.cold, rules.greased, rules.wort, rules.vigor = a.breath, a.cold, a.greased, a.wort, a.vigor
+		ruleEnv.kit, ruleEnv.byShip = a.kit, a.byShip
+		ruleEnv.breath, ruleEnv.cold, ruleEnv.press = a.boons[1], a.boons[2], a.boons[3]
+		view.taken = a.taken
+		Scene.kit(a.kit)
+	elseif what == "bite" then
+		Hud.warn("It let go. This time.")
+	end
+end
+
+function Client.start()
+	remote = ReplicatedStorage:WaitForChild("DiveRemote") :: RemoteEvent
+	remote.OnClientEvent:Connect(heard)
+	Look.start()
+	Scene.start()
+	Hud.start({
+		up = function(on: boolean)
+			touched.up = on
+			jumpAsked = jumpAsked or on
+		end,
+		down = function(on: boolean)
+			touched.down = on
+		end,
+		strong = function()
+			strongLatch = not strongLatch
+		end,
+		kick = function()
+			kickAsked = true
+		end,
+	})
+	UserInputService.InputBegan:Connect(function(key, processed)
+		if processed or not driver then
+			return
+		end
+		local code = key.KeyCode
+		if code == Enum.KeyCode.Q or code == Enum.KeyCode.ButtonX and view.under then
+			kickAsked = true
+		elseif code == Enum.KeyCode.Space or code == Enum.KeyCode.ButtonA then
+			jumpAsked = true -- while the body is held Space comes as a key, not as JumpRequest
+		elseif code == Enum.KeyCode.ButtonL3 then
+			strongLatch = not strongLatch
+		end
+	end)
+	player.CharacterRemoving:Connect(function()
+		driver, climb = nil, nil
+		view.swimming, view.under, view.taken = false, false, 0
+		hold(false)
+	end)
+end
+
+return Client

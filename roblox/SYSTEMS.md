@@ -366,3 +366,12 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - F2 admin menu: every lore NPC, townsfolk extra and quest object is in the NPCs tab (`lore:<id>`); the Lore tab moves any quest's stage (back, next, done, reset), spawns each quest fight, adds or removes standing with any faction, swears oaths, takes, marks, drops and un-cools feuds, and resets the character's story. Quest items appear in Items (kind `quest`).
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
+
+## Swimming and diving (Dec 24)
+- Owner: `roblox/diving/` (README there). Installed after movement, sea, ships and leviathans; it replaces the sea's `SeaSwim`.
+- `ServerScriptService.DiveService`: breath, cold, pressure, finds, kit, lift bladders, eels, held places. `init({ current, notify, carry })`, `handles(def)`, `use(player, list, i)`, `state(player)`, `sink(position)`, `admin(op, player, arg)`.
+- `ReplicatedStorage.Diving`: `DiveConfig` (every number), `DiveRules` and `DiveMove` (pure), `SwimPose`, `DiveSites` (eight places, finds, who holds them), `DiveItems` (items, recipes, values), `DiveClient`, `DiveLook`, `DiveScene`, `DiveHud`.
+- Character attributes: `SeaSwim` (afloat), `Swim` ("top" | "under", server only: combat reads it), `CarryShare`, `DiveLamp`, `DiveStone`. Player `DivePass_<Leviathan>`, ReplicatedStorage `DiveOpen_<Leviathan>`: server time until which her place is open.
+- Remote `DiveRemote`: client asks "kick", "tumble", "stone", "board"; server sends "state", "bite". Rate limited (`DiveConfig.Net`).
+- Models: `ReplicatedStorage.DiveModels.<site.model>` (pivot on the floor, in the middle), `DiveMeshes.<find kind>`. Without them plain parts are drawn.
+- F2: tab "Diving". Sites and finds list themselves; items come through `ItemData`.

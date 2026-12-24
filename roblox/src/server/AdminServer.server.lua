@@ -724,6 +724,14 @@ local function invoke(player, action, a, b)
 end
 remote.OnServerInvoke = invoke
 
+-- [ElysiumDiving] dive sites, finds, breath and the leviathans' hold on their places
+handlers.Dive = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("DiveAdmin")
+	if not hook then return { ok = false, msg = "Diving is not installed." } end
+	if type(op) ~= "string" then return { ok = false, msg = "Unknown diving tool." } end
+	return hook:Invoke(op, player, args)
+end -- [ElysiumDiving] end
+
 -- Test hook: ServerStorage.AdminDebug:Invoke(action, a, b) runs as the first player
 local dbg = ServerStorage:FindFirstChild("AdminDebug") or Instance.new("BindableFunction")
 dbg.Name = "AdminDebug"

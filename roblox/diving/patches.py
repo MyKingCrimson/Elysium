@@ -1,0 +1,67 @@
+"""Diving: new modules, the lines other systems need, items, recipes, the F2 tab and the F1 key list.
+Build: python3 roblox/loot/build_install.py --set diving
+Must be installed after the movement rework, the sea (install_sea.lua), the ships and the leviathans: it replaces the sea's SeaSwim."""
+import os, re
+HERE = os.path.dirname(os.path.abspath(__file__))
+SRC = os.path.join(HERE, '..')
+NAME, OUT = "Diving", "install_diving.lua"
+MARK = "[ElysiumDiving]"
+
+def hunk(path, anchor, start, end, after=True):
+    """the piece between two marks, read from the repo's own source, so it is written once"""
+    s = open(os.path.join(SRC, path), encoding='utf-8').read()
+    a = s.index(start)
+    piece = s[a:s.index(end, a) + len(end)]
+    assert MARK in piece and s.count(anchor) == 1, (path, anchor)
+    return (anchor, anchor + piece if after else piece + anchor)
+
+def line(path, was, now):
+    """one changed line; `now` is what the repo's source says"""
+    s = open(os.path.join(SRC, path), encoding='utf-8').read()
+    assert MARK in now and s.count(now) == 1 and was not in s.replace(now, ''), (path, now)
+    return (was, now)
+
+END = "-- [ElysiumDiving] end\n"
+G, C = 'src/server/GameServer.server.lua', 'src/server/CombatServer.server.lua'
+K, L = 'src/client/CombatClient.client.lua', 'src/shared/Locomotion.lua'
+ONE = "[ElysiumDiving]\n"
+theme = open(os.path.join(HERE, 'theme_dive.lua.txt'), encoding='utf-8').read()
+PATCHES = [
+    ("ReplicatedStorage.ElysiumTheme", [("-- The world tone as a function:", theme + "-- The world tone as a function:")]),
+    ("ReplicatedStorage.ItemData", [hunk('src/shared/ItemData.lua', "\n-- What a new Ringbearer starts with.", "\n-- [ElysiumDiving]", END, False)]),
+    ("ReplicatedStorage.ControlsData", [hunk('src/shared/ControlsData.lua', '	{\n		name = "World",\n', "	{ -- [ElysiumDiving]", END, False)]),
+    ("ReplicatedStorage.Locomotion", [hunk(L, "	-- parkour: the pose of the move takes the whole body, eased in and out ----------\n", "	-- [ElysiumDiving]", END + "\n", False)]),
+    ("ReplicatedStorage.Craft.RecipeConfig", [hunk('craft/RecipeConfig.lua', 'R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Clothing", "Leather", "Bags", "Charms" }\n', "-- [ElysiumDiving]", END)]),
+    ("ReplicatedStorage.Craft.CraftData", [hunk('craft/CraftData.lua', "function D.extend(ext) table.insert(D.extensions, ext) end\n", "-- [ElysiumDiving]", END)]),
+    ("ReplicatedStorage.Craft.Recipes", [
+        line('craft/Recipes.lua', "for _, e in ipairs(R.Crafting) do gradedBase[e.output] = true end", "for _, e in ipairs(R.Crafting) do if e.graded ~= false then gradedBase[e.output] = true end end -- [ElysiumDiving] a row may say it is not graded"),
+        line('craft/Recipes.lua', "outputQty = e.qty or 1, graded = true,", "outputQty = e.qty or 1, graded = e.graded ~= false, -- [ElysiumDiving]"),
+    ]),
+    ("ServerScriptService.GameServer", [
+        hunk(G, 'WaitForChild("StyleService")).init({ current = current, notify = notify })\n', "-- [ElysiumDiving]", END),
+        hunk(G, "	if EQUIP.handles(def) then EQUIP.use(player, list, i) return end -- [ElysiumEquip]\n", "	if DIVE.handles(def)", ONE),
+    ]),
+    ("ServerScriptService.LootService", [hunk('src/server/LootService.lua', "	local spot = hit and hit.Position or position\n", "	if not hit then -- [ElysiumDiving]", END)]),
+    ("ServerScriptService.CombatServer", [
+        hunk(C, "function attack(f, kind)\n", '	local swim = f.char:GetAttribute("Swim")', END),
+        line(C, "		if airborne(f) and set.Air then\n", "		if not swim and airborne(f) and set.Air then -- [ElysiumDiving]\n"),
+        line(C, "		elseif t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed) then\n",
+             "		elseif not swim and (t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed)) then -- [ElysiumDiving]\n"),
+        hunk(C, "	rate = math.clamp(rate, 0.6, range and move.f[1] / range.startup[1] or 1.25)\n", "	if swim then rate *=", "Fight.Rate\n"),
+        hunk(C, "function dodge(f, fwd, side)\n", '	if f.char:GetAttribute("Swim") then return false', "own burst\n"),
+    ]),
+    ("ServerScriptService.AdminServer", [hunk('src/server/AdminServer.server.lua', "-- Test hook: ServerStorage.AdminDebug", "-- [ElysiumDiving]", END + "\n", False)]),
+    ("StarterPlayer.StarterPlayerScripts.AdminClient", [hunk('src/client/AdminClient.client.lua', "	end -- [ElysiumLore] end\n", "	-- [ElysiumDiving]", END)]),
+    ("StarterPlayer.StarterPlayerScripts.CombatClient", [
+        hunk(K, 'local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(ReplicatedStorage.Parkour) -- optional: momentum moves\n', "local DIVE = ", "how swimmers look\n"),
+        hunk(K, 'char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")\n', "			opts.swim = ", ONE),
+    ]),
+]
+CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveScene", "DiveHud", "DiveClient"]
+NEW = [("ReplicatedStorage.Diving", "ModuleScript", "roblox/diving/Diving.lua")]
+NEW += [("ReplicatedStorage.Diving." + n, "ModuleScript", "roblox/diving/%s.lua" % n) for n in CHILDREN]
+NEW += [
+    ("ServerScriptService.DiveService", "ModuleScript", "roblox/diving/DiveService.lua"),
+    ("ServerScriptService.DiveServer", "Script", "roblox/diving/DiveServer.server.lua"),
+    ("StarterPlayer.StarterPlayerScripts.SeaSwim", "ModuleScript", "roblox/diving/SeaSwim.lua"),
+]

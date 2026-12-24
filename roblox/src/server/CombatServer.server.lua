@@ -850,6 +850,8 @@ local function simpleAttack(f, kind)
 end
 
 function attack(f, kind)
+	local swim = f.char:GetAttribute("Swim") -- [ElysiumDiving] "top": both arms keep the head up; "under": light blows only, slower
+	if swim and (swim == "top" or kind ~= "Light") then return false end -- [ElysiumDiving] end
 	local t = now()
 	if f.state ~= "idle" or f.blocking then
 		-- an input made a moment too early is kept and fired when the fighter is free
@@ -864,9 +866,9 @@ function attack(f, kind)
 	if not (wdef and set) then return false end
 	local slot, index = kind, 1
 	if kind == "Light" then
-		if airborne(f) and set.Air then
+		if not swim and airborne(f) and set.Air then -- [ElysiumDiving]
 			slot = "Air"
-		elseif t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed) then
+		elseif not swim and (t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed)) then -- [ElysiumDiving]
 			slot = "Sprint"
 		else
 			if t > f.chainExpires then f.chain = 0 end
@@ -890,6 +892,7 @@ function attack(f, kind)
 	local range = ACFG.Frames[move.kind]
 	local rate = base.Windup / math.max(atk.Windup, 1e-3)
 	rate = math.clamp(rate, 0.6, range and move.f[1] / range.startup[1] or 1.25)
+	if swim then rate *= 0.72 end -- [ElysiumDiving] DiveConfig.Fight.Rate
 	local clip = MOVESETS.clip(f.weapon, wdef, set, move)
 	if slot == "Light" then f.chain = index else f.chain = 0 end
 	if slot == "Skill" then f.skillReadyAt = t + ACFG.Input.SkillCooldown end
@@ -1104,6 +1107,7 @@ local function dashKind(f, fwd, side)
 end
 
 function dodge(f, fwd, side)
+	if f.char:GetAttribute("Swim") then return false end -- [ElysiumDiving] the water has its own burst
 	local t = now()
 	fwd, side = tonumber(fwd) or 0, tonumber(side) or 0
 	if fwd ~= fwd or side ~= side then return false end

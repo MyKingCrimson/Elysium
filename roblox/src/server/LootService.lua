@@ -223,6 +223,10 @@ local function groundAt(position: Vector3, ignore: { Instance }): CFrame
 	rayParams.FilterDescendantsInstances = ignore
 	local hit = workspace:Raycast(position + Vector3.new(0, 2, 0), Vector3.new(0, -CFG.GroundProbe, 0), rayParams)
 	local spot = hit and hit.Position or position
+	if not hit then -- [ElysiumDiving] open water has no floor to hit: a drowned pack sinks to the sea bed, or as far as it goes
+		local dive = game:GetService("ServerScriptService"):FindFirstChild("DiveService")
+		if dive then spot = (require(dive) :: any).sink(position) end
+	end -- [ElysiumDiving] end
 	-- a slight random turn so a pile of bags does not look stamped
 	return CFrame.new(spot) * CFrame.Angles(0, math.random() * math.pi * 2, 0)
 end

@@ -601,6 +601,34 @@ local function build()
 			}, nextO())
 		end
 	end -- [ElysiumLore] end
+	-- [ElysiumDiving] every site of DiveSites and every kind of find is listed here by itself
+	local okDive, dives = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Diving")) end)
+	if okDive and dives then
+		local dt = addTab("Diving", 11)
+		local dl = scroller(dt, { Size = UDim2.fromScale(1, 1) })
+		row(dl, "Diver's kit", nil, "LAMP, OIL, HOOK, SKINS, STONES, BLADDERS, GREASE, LUNGWORT", { { text = "Give", variant = "primary", onClick = function() call("Dive", "kit") end } }, 1)
+		row(dl, "Breath", nil, "SET YOUR BREATH", { { text = "Full", width = 70, onClick = function() call("Dive", "breath", 1) end }, { text = "Low", width = 70, onClick = function() call("Dive", "breath", 0.2) end } }, 2)
+		row(dl, "Cold", nil, "SET HOW COLD YOU ARE", { { text = "Warm", width = 70, onClick = function() call("Dive", "cold", 0) end }, { text = "Numb", width = 70, onClick = function() call("Dive", "cold", 0.8) end } }, 3)
+		row(dl, "Finds", nil, "EVERY FIND BACK IN ITS PLACE", { { text = "Renew", onClick = function() call("Dive", "finds") end } }, 4)
+		for i, site in ipairs(dives.Sites.Sites) do
+			local buttons = {
+				{ text = "Above", width = 70, onClick = function() call("Dive", "site", site.id) end },
+				{ text = "Floor", width = 70, onClick = function() call("Dive", "floor", site.id) end },
+			}
+			if site.guard then
+				table.insert(buttons, { text = "Slain", width = 64, onClick = function() call("Dive", "guard", { kind = site.guard, how = "slain" }) end })
+				table.insert(buttons, { text = "Let go", width = 70, onClick = function() call("Dive", "guard", { kind = site.guard, how = "letgo" }) end })
+				table.insert(buttons, { text = "Hold", width = 64, onClick = function() call("Dive", "guard", { kind = site.guard, how = "hold" }) end })
+			end
+			row(dl, site.name, nil, ("%d STUDS DOWN%s"):format(-site.floor, site.guard and (" · HELD BY " .. string.upper(site.guard)) or ""), buttons, 10 + i)
+		end
+		local kinds = {}
+		for id in pairs(dives.Sites.Kinds) do table.insert(kinds, id) end
+		table.sort(kinds)
+		for i, id in ipairs(kinds) do
+			row(dl, "Dive find: " .. dives.Sites.Kinds[id].name, nil, "LIES AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "find", id) end } }, 40 + i)
+		end
+	end -- [ElysiumDiving] end
 	showTab("Items")
 	built = true
 	return true

@@ -1,0 +1,121 @@
+--!strict
+-- Purpose: every number of swimming and diving: breath, cold, pressure, weight, strokes, light, gear (data only).
+-- Dependencies: none (plain numbers, so server, client and the offline tests read the same table).
+-- Public: the table below. Lengths in studs, times in seconds, speeds in studs/s. Colours are in ElysiumTheme.Dive.
+
+local Config = {}
+
+-- Four waters, by depth under the still water. from = where it begins; sight = how far you see at noon; light = share of daylight left.
+Config.Bands = {
+	{ id = "green", name = "The Green", from = 0, sight = 230, light = 1 },
+	{ id = "blue", name = "The Blue", from = 30, sight = 170, light = 0.62 },
+	{ id = "dim", name = "The Dim", from = 90, sight = 105, light = 0.26 },
+	{ id = "black", name = "The Black", from = 160, sight = 48, light = 0.05 },
+}
+
+Config.Breath = {
+	Full = 55, PerVigor = 0.6, Most = 110, -- seconds with quiet lungs
+	Refill = 4.5, RefillByShip = 3, -- seconds from empty to full with the head in the air
+	Idle = 0.75, Swim = 1, Strong = 2.1, -- how fast it runs, by what the body does
+	Kick = 3.5, -- one burst of speed costs this many seconds
+	Tumbled = 9, Struck = 5, -- a breaking wave, a bite or a blow
+	Low = 0.3, Last = 0.12, -- shares at which the diver is warned
+	Drown = 0.09, -- share of full health lost each second with no breath left
+}
+
+-- A body can go this deep. Past it the chest is squeezed: breath runs faster, then it hurts.
+Config.Pressure = { Limit = 70, Breath = 28, HurtFrom = 45, Hurt = 0.035 } -- every Breath studs too deep double the use of breath
+
+-- Cold climbs from 0 to 1. Seconds from warm to frozen at the surface by day; deeper and by night it goes faster.
+Config.Cold = {
+	Seconds = { orchard = 420, storm = 260, north = 110, reefs = 900, south = 320, cradle = 380, bay = 700 },
+	Depth = 110, Night = 1.35, -- twice as fast this deep
+	Warm = 70, -- seconds on land from frozen to warm
+	Numb = 0.55, NumbBreath = 0.7, NumbSpeed = 0.82, -- from here on lungs and arms are weaker, fully so at 1
+	Hurt = 0.012,
+}
+
+-- What a body weighs in the water. Close to the surface it rises, deeper it sinks, as every free diver knows.
+Config.Weight = {
+	Rise = 6, Even = 38, Sink = 2.2, -- drift up at the surface, none at Even, down below it
+	ArmourFrom = 20, ArmourFull = 40, Armour = 11, -- GearArmor as AnimConfig.Loco.Load reads it: full plate pulls down this fast
+	PackFrom = 0.5, Pack = 9, -- share of the carry limit at which the pack begins to pull, and how hard a full one does
+	Slow = 0.4, -- share of speed a fully laden body loses
+	Stone = 21, -- with a diving stone in the arms
+}
+
+Config.Move = {
+	Enter = 4.2, Leave = 3.4, -- depth at which feet lose the ground, and find it again (as SeaConfig.Swim)
+	Float = 1.1, -- the chest rides this far under the surface
+	Head = 1.7, -- the mouth is this far above the middle of the root
+	Surface = 13, Crawl = 19, Under = 14, Strong = 21, Kick = 31, KickEvery = 1.1,
+	Thrust = 3.4, Drag = 1.15, -- how fast the speed follows, with and without a stroke: letting go means gliding
+	Pulse = 0.38, -- how much of the speed comes and goes with each stroke
+	Pull = 6, Plunge = 16, -- spring to the surface; first push of a duck dive
+	FastMost = 24, FastIdle = 3, Brake = 12, -- a plunge is braked down to these speeds
+	Belly = 1.9, -- the middle of the body stays this far off the ground
+	Leap = 15, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
+	Turn = 7, TurnTop = 9, -- how fast the body follows where it is going
+	Current = 1, CurrentFades = 50, CurrentLeast = 0.12, -- the sea's stream weakens with depth
+	Cycle = { tread = 0.62, breast = 0.72, crawl = 1.02, under = 0.7, strong = 1.15 }, -- strokes a second
+}
+
+-- A crest that stands over a swimmer at the surface rolls them under. Below Under it only passes overhead.
+Config.Wave = { Height = 13, Steep = 0.34, Under = 12, Seconds = 1.7, Down = 15, Push = 24, Again = 5 }
+
+-- Climbing out: onto a deck, a quay, a rock.
+Config.Climb = { Reach = 5, High = 11, Seconds = 0.75, ShipSpeed = 12, ShipReach = 14 }
+
+-- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End).
+Config.Lamp = { Oil = 150, Range = 34, Brightness = 2.4, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
+
+-- Kit works from the pack; the best of each kind counts.
+Config.Kit = {
+	DiversHook = { pry = 0.4 }, -- share of the time a sealed thing needs
+	SaltDrakeSkins = { press = 60, cold = 0.65 }, -- deeper before it hurts; cold comes slower
+	DeepSkins = { press = 125, cold = 0.45 },
+}
+Config.Use = {
+	GooseGrease = { cold = 0.5, seconds = 600 },
+	Lungwort = { breath = 25, seconds = 300 }, -- longer breath for a while
+	AirBladder = { gives = 20 }, -- seconds of breath, once
+}
+
+-- A lift bladder carries a find to the surface, where anyone may take it.
+Config.Lift = { Rise = 9, Stays = 420, Most = 40, Reach = 9 }
+
+-- Things to take at a site. They come back with the tide: high water after every second low water.
+Config.Finds = { Reach = 9, Hold = 0.6, Slack = 5, Tides = 2 }
+
+-- "I will not take more than is given": this many finds a dive are given. Each one more, and the sea notices.
+Config.Given = { Finds = 4, Pull = 1.6, Cold = 1.25 } -- pull down in studs/s and faster cold, for every find past it
+
+-- The reef eel: it waits in its hole, shows itself, then strikes. It flinches from a lamp.
+Config.Eel = { Sees = 17, Shows = 0.75, Reach = 13, Bite = 0.11, Again = 7, Forgives = 0.2 }
+
+-- Finds and beasts exist while a diver is this near the edge of a site, and Quiet seconds longer.
+Config.Awake = { Reach = 260, Quiet = 60 }
+
+-- Places a leviathan holds. Answered, she lets that crew pass; slain, the place stands open for everybody.
+Config.Guard = { Pass = 7200, Open = 2400, Told = 20 } -- seconds; Told = seconds between warnings
+
+-- Names given back need water this deep.
+Config.Names = { Depth = 30 }
+
+-- Blows under water are slower; nobody fights while keeping their head up.
+Config.Fight = { Rate = 0.72 }
+
+-- What a drowned body carried sinks no farther than this below it.
+Config.Loot = { Sinks = 60 }
+
+-- The server's step and what a client may claim.
+Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashore = 2.5, NearShip = 80 } -- Pack = seconds between looks into the pack; Ashore = seconds dry before a dive is over
+
+-- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
+Config.Look = {
+	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 3, 6, 9 }, Bubbles = { [0] = 3, 6, 10, 14 }, Fish = { [0] = 1, 1, 2, 3 },
+	Range = 320, -- finds, weed and eels are only drawn this near
+	Fade = 0.35, -- seconds for the eye to change between air and water
+}
+
+return Config

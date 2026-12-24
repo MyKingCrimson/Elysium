@@ -1,0 +1,189 @@
+-- One server and one client in one world, on the sea thread's real water: swim out, dive, take, lift, drown, open a held place.
+local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
+local set = make("Folder", "Diving", RS)
+for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
+for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData" } do place(n, RS) end
+local Sea = lib("Sea") Sea.setClock(0, 1)
+place("SeaClock", RS, { now = function() return clock end })
+place("QualityService", RS, { GetLevel = function() return 3 end, OnChanged = function() end })
+local hex = Color3.fromHex
+local theme = { Color = {}, Sea = { foam = hex("#ffffff") } }
+THEME(theme, hex)
+place("ElysiumTheme", RS, theme)
+local shown = {}
+local function label(_, _, props) local l = make("TextLabel") l.Text = "" for k, v in props or {} do l[k] = v end table.insert(shown, l) return l end
+place("ElysiumUI", RS, { Theme = theme, isTouch = function() return false end, screen = function() local r, g = make("Frame"), make("ScreenGui") return r, g end, new = function(c, props) local i = make(c) for k, v in props or {} do i[k] = v end return i end, text = label, halo = function() end, button = function(_, _, props) return make("TextButton") end, bar = function() local b = { frame = make("Frame"), fill = make("Frame") } b.fill.BackgroundColor3 = 0 function b.set(v) assert(v == v) b.v = v end return b end })
+-- the neighbours
+local ended, slain, dry, deeds, passes, circles, lured = signal(), signal(), signal(), {}, {}, {}, 0
+place("LeviathanService", SSS, { Ended = ended, Slain = slain, lure = function() lured += 1 end, guard = function(kind, x) circles[kind] = x ~= nil end })
+place("SeaFavourService", SSS, { deed = function(_, n) deeds[n] = (deeds[n] or 0) + 1 return 10 end, get = function() return {} end, pass = function(p, kind, s) if s then passes[kind] = s end return passes[kind] or 0 end })
+place("SeaService", SSS, { DryChanged = dry })
+place("ShipService", SSS, { near = function() return {} end, riderAt = function() return nil end })
+place("DiveService", SSS)
+-- the player and the pack
+local pack = { bag = {}, bar = {} }
+local function count(id) local n = 0 for _, s in pack.bag do if s.id == id then n += s.count end end return n end
+local full = false
+local function hook(name, fn) local b = make("BindableFunction", name, SS) b.OnInvoke = fn end
+hook("GiveItem", function(_, id, n) if full then return n end for _, s in pack.bag do if s.id == id then s.count += n return 0 end end table.insert(pack.bag, { id = id, count = n }) return 0 end)
+hook("TakeItem", function(_, id, n) for i, s in pack.bag do if s.id == id then local t = math.min(n, s.count) s.count -= t if s.count == 0 then table.remove(pack.bag, i) end return t end end return 0 end)
+ME = make("Player", "Ringbearer")
+players.LocalPlayer, players.list = ME, { ME }
+rawget(ME, "d").CharacterRemoving = signal()
+local function body(x, y, z)
+	local char = make("Model", "Body", workspace)
+	local root = make("Part", "HumanoidRootPart", char) root.Size, root.CFrame = Vector3.new(2, 2, 1), CFrame.new(x, y, z)
+	char.PrimaryPart = root make("Part", "Head", char) make("Part", "LeftHand", char)
+	local human = make("Humanoid", "Humanoid", char)
+	ME.Character = char
+	return char, root, human
+end
+local said = {}
+local Service = lib("DiveService")
+Service.init({ current = function() return { inv = pack, attributes = { Vigor = 10 } } end, notify = function(_, t) table.insert(said, t) end, carry = function() return 10, 100 end })
+Service.start()
+local Client = lib("DiveClient")
+Client.start()
+check(circles.Lotan and circles.Kishar, "the leviathans are told their places")
+
+local char, root, human
+local owedStep = 0
+local function frame(dt)
+	tick(dt)
+	local cam = workspace.CurrentCamera
+	cam.CFrame = CFrame.lookAt(root.Position - LOOKAT * 10, root.Position + LOOKAT * 10)
+	Client.step(dt)
+	local f, a = root:FindFirstChild("Swim"), nil
+	for _, c in root:GetChildren() do if c.ClassName == "LinearVelocity" then f = c elseif c.ClassName == "AlignOrientation" then a = c end end
+	local v = root.AssemblyLinearVelocity
+	if f and f.ClassName == "LinearVelocity" and f.VectorVelocity then v = f.VectorVelocity else v = Vector3.new(human.MoveDirection.X * 16, v.Y - 196 * dt, human.MoveDirection.Z * 16) end
+	root.AssemblyLinearVelocity = v
+	root.CFrame = (a and a.CFrame and CFrame.new(root.Position + v * dt) * a.CFrame) or CFrame.new(root.Position + v * dt)
+	local pose = Client.pose(char, root, dt)
+	if pose then for _, j in pose do assert(j[1] == j[1] and math.abs(j[1]) < 400, "pose") end end
+end
+local function go(seconds, each) for _ = 1, seconds * 30 do frame(1 / 30) if each and each() then return true end end end
+LOOKAT = Vector3.new(0, 0, -1)
+local Sites = lib("DiveSites")
+local jaeger = Sites.ById.jaeger
+char, root, human = body(jaeger.x, 12, jaeger.z)
+go(1) KEYS[Enum.KeyCode.Space] = true go(5) KEYS[Enum.KeyCode.Space] = nil go(2)
+check(char:GetAttribute("SeaSwim") == true and Client.isSwimming(), "fell in and swims")
+check(math.abs(root.Position.Y - Sea.height(root.Position.X, root.Position.Z, clock)) < 6, "floats with the waves: " .. root.Position.Y)
+check(Service.state(ME).wet, "the server sees it too")
+check(char:GetAttribute("Swim") == "top", "head in the air: " .. tostring(char:GetAttribute("Swim")))
+local breath0 = Service.state(ME).rules.breath
+-- down to the wreck
+KEYS[Enum.KeyCode.C] = true
+go(14)
+KEYS[Enum.KeyCode.C] = nil
+local d = Service.state(ME)
+check(root.Position.Y < -70, "at the wreck: " .. root.Position.Y)
+check(root.Position.Y > jaeger.floor - 1, "not through the floor")
+check(char:GetAttribute("Swim") == "under" and d.rules.breath < breath0 - 10, "holds its breath")
+check(math.abs(Client.view.breath - d.rules.breath) < 3, ("bar %f server %f"):format(Client.view.breath, d.rules.breath))
+check(Client.view.depth > 60, "knows how deep")
+-- a find
+local finds = workspace:FindFirstChild("DiveFinds")
+local function nearFind(kind)
+	for _, c in finds:GetChildren() do if c:GetAttribute("DiveFind") == kind then return c end end
+end
+local function grab(kind, wait_)
+	local model = nearFind(kind)
+	check(model, "there is a " .. kind)
+	root.CFrame = CFrame.new(model:GetPivot().Position + Vector3.new(0, 3, 0))
+	tick(0.2)
+	local prompt = model:FindFirstChildWhichIsA("ProximityPrompt", true)
+	prompt.PromptButtonHoldBegan:Fire(ME)
+	clock += wait_ or prompt.HoldDuration
+	prompt.Triggered:Fire(ME)
+	return model
+end
+local human0 = human
+grab("iron", 0.2)
+check(count("OldShipIron") == 0, "no taking faster than hands work")
+grab("iron")
+check(count("OldShipIron") >= 3, "iron in the pack")
+check(d.taken == 1, "one of the given four")
+full = true grab("cask") check(count("SealedCask") == 0 and nearFind("cask"), "a full pack leaves it there") full = false
+grab("cask") grab("copper") grab("name") grab("oak")
+check(d.taken == 4, "a name is not a taking: " .. d.taken)
+grab("cask")
+check(d.taken == 5 and said[#said]:find("More than is given"), "the fifth is noticed")
+check(count("DrownedName") == 1, "carries a name")
+-- far away nothing can be taken
+do local model = nearFind("chest") local was = root.CFrame root.CFrame = CFrame.new(root.Position + Vector3.new(60, 0, 0)) tick(0.2)
+	local prompt = model:FindFirstChildWhichIsA("ProximityPrompt", true) prompt.PromptButtonHoldBegan:Fire(ME) clock += 5 prompt.Triggered:Fire(ME)
+	check(count("PathCoin") == 0, "not from sixty studs away") root.CFrame = was end
+-- kit
+local function use(id) for i, s in pack.bag do if s.id == id then Service.use(ME, pack.bag, i) return end end error("no " .. id) end
+SS:FindFirstChild("DiveAdmin"):Invoke("kit", ME)
+tick(0.2)
+human.Health = 100
+local oil = count("WhaleOil")
+use("DiversLamp") check(count("WhaleOil") == oil - 1 and char:GetAttribute("DiveLamp") > clock, "the lamp burns oil")
+frame(1 / 30)
+check(workspace:FindFirstChild("DiveScene"):FindFirstChild("DiveLamp"), "and is seen")
+go(1) check(lured > 0, "and from below")
+SS:FindFirstChild("GiveItem"):Invoke(ME, "BogOak", 20)
+local wood = count("BogOak")
+use("LiftBladder") check(count("BogOak") == 0 and wood > 0, "the heaviest goes up")
+local lift = finds:FindFirstChild("DiveLift")
+for _ = 1, 100 do tick(0.2) end
+human.Health = 100
+check(math.abs(lift.Position.Y - Sea.height(lift.Position.X, lift.Position.Z, clock)) < 4, "it bobs at the surface")
+root.CFrame = CFrame.new(lift.Position) tick(0.2)
+lift:FindFirstChildWhichIsA("ProximityPrompt").Triggered:Fire(ME)
+check(count("BogOak") == wood and not finds:FindFirstChild("DiveLift"), "taken once, and gone")
+-- a name given back
+use("DrownedName") check(count("DrownedName") == 0 and deeds.name_returned == 1, "the words are said")
+-- drowning, and a death that leaves nothing behind
+Client.step(1 / 30)
+KEYS[Enum.KeyCode.C] = true
+human.Health = 100
+SS:FindFirstChild("DiveAdmin"):Invoke("breath", ME, 0.02)
+root.CFrame = CFrame.new(jaeger.x + 40, -40, jaeger.z)
+local t0 = clock
+go(20, function() return human.Health <= 0 end)
+check(human.Health <= 0 and clock - t0 > 6, "drowned after " .. clock - t0)
+KEYS[Enum.KeyCode.C] = nil
+Client.step(1 / 30)
+check(not Client.isSwimming(), "the dead do not swim")
+local sunk = Service.sink(root.Position)
+check(sunk.Y >= jaeger.floor and sunk.Y <= root.Position.Y, "the pack sinks")
+-- a held place
+char:Destroy()
+local toll = Sites.ById.toll
+char, root, human = body(toll.x, -100, toll.z)
+tick(0.2) tick(0.2)
+check(Service.state(ME).wet, "at the Toll Fleet")
+local before = count("StormGlass")
+grab("glass") check(count("StormGlass") == before and said[#said]:find("Lotan"), "Lotan does not let go")
+ended:Fire("Lotan", "escaped", ME, 0, 0, { ME }) grab("glass") check(count("StormGlass") == before, "running away opens nothing")
+ended:Fire("Lotan", "letgo", ME, 0, 0, { ME }) grab("glass") check(count("StormGlass") > before, "she lets her crew pass")
+check(passes.Lotan == 7200, "kept with the character")
+SS:FindFirstChild("DiveAdmin"):Invoke("guard", ME, { kind = "Lotan", how = "hold" })
+passes.Lotan = nil
+local offering = Sites.ById.offering
+slain:Fire({ kind = "Nuru" }) check(RS:GetAttribute("DiveOpen_Nuru") > clock + 2000 and circles.Nuru == false, "slain: open to all")
+root.CFrame = CFrame.new(offering.x, -150, offering.z) for _ = 1, 3 do tick(0.2) end
+human.Health = 100
+grab("toll") check(count("TollCoin") >= 4 and deeds.offering_robbed == 1, "but what was given is still hers")
+clock += 2500 tick(0.2) check(circles.Nuru == true, "afterwards another one comes")
+-- eel
+local street = Sites.ById.street
+char:Destroy() char, root, human = body(street.x, -10, street.z)
+for _ = 1, 3 do tick(0.2) end
+local hole = finds:FindFirstChild("DiveEel")
+check(hole, "an eel lives here")
+root.CFrame = hole.CFrame * CFrame.new(0, 0, -9)
+local hp = human.Health
+for _ = 1, 8 do tick(0.2) Client.step(0.03) end
+check(human.Health < hp - 5, "it bites whoever stays")
+-- everything sleeps when nobody is there
+char:Destroy() ME.Character = nil
+local parts = KEEPS.Model
+for _ = 1, 400 do tick(0.2) end
+check(#finds:GetChildren() == 0, "nothing is left awake: " .. #finds:GetChildren())
+local bad = SS:FindFirstChild("DiveAdmin"):Invoke("nonsense", ME) check(bad.ok == false, "unknown tool")
+RS:FindFirstChild("DiveRemote"):FireServer("nonsense") RS:FindFirstChild("DiveRemote"):FireServer(nil) RS:FindFirstChild("DiveRemote"):FireServer({})

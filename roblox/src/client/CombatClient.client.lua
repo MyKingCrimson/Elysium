@@ -36,6 +36,7 @@ local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims"))
 local LOCO = require(ReplicatedStorage:WaitForChild("Locomotion"))
 local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(ReplicatedStorage.Parkour) -- optional: momentum moves
+local DIVE = ReplicatedStorage:FindFirstChild("Diving") and require(ReplicatedStorage.Diving:WaitForChild("DiveClient")) -- [ElysiumDiving] how swimmers look
 -- [ElysiumFight] hit reactions / hurt poses (ConditionClient) and fist styles
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
@@ -602,6 +603,7 @@ RunService.PreSimulation:Connect(function(dt)
 			opts.carry = wantCarry and carryClass or nil
 			opts.build = char:GetAttribute("Build")
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
+			opts.swim = DIVE and DIVE.pose(char, root, dt) or nil -- [ElysiumDiving]
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
 			local seat = hum.SeatPart
 			if RIDING and seat and seat:GetAttribute("MountSeat") then

@@ -57,7 +57,7 @@ end
 -- Graded crafted items: "<ItemId>@<Grade>" for every Crafting output
 ---------------------------------------------------------------------------
 local gradedBase = {} -- [itemId] = recipe
-for _, e in ipairs(R.Crafting) do gradedBase[e.output] = true end
+for _, e in ipairs(R.Crafting) do if e.graded ~= false then gradedBase[e.output] = true end end -- [ElysiumDiving] a row may say it is not graded
 
 local function scaledCopy(v, mult, depth)
 	if type(v) ~= "table" or depth > 3 then return v end
@@ -303,7 +303,7 @@ local function build()
 		local outDef = Recipes.itemDef(e.output)
 		add({
 			id = "Crafting:" .. e.output, skill = "Crafting", levelReq = e.level, stations = { e.station or "Workbench" },
-			materials = mats, outputItem = e.output, outputQty = e.qty or 1, graded = true,
+			materials = mats, outputItem = e.output, outputQty = e.qty or 1, graded = e.graded ~= false, -- [ElysiumDiving]
 			rarity = e.rarity or (outDef and outDef.rarity) or "common", xp = e.xp, category = e.category or "Other",
 			minigame = "rhythm", unlockSources = e.unlock or { { type = "starter" } }, baseCraftTime = e.time,
 		})

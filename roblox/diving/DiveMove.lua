@@ -1,0 +1,181 @@
+--!strict
+-- Purpose: how a swimmer moves: strokes that push and let go, gliding, sinking, duck dives, waves that roll you, the leap out. Pure numbers.
+-- Dependencies: DiveConfig, DiveRules (drift, burden).
+-- Public: new(), step(state, input, env, dt) -> vx, vy, vz (what the body's speed becomes); state.mode, .phase, .pitch, .yaw, .roll for the pose.
+
+local Config = require("./DiveConfig")
+local Rules = require("./DiveRules")
+local M, V = Config.Move, Config.Wave
+
+export type Input = {
+	x: number, y: number, z: number, -- where the player wants to go, world space, length 0..1; y from the look and the keys
+	strong: boolean, kick: boolean, down: boolean,
+}
+export type Env = {
+	y: number, -- the middle of the body
+	surface: number, level: number, -- the water here now, and without its waves
+	slope: number, slopeX: number, slopeZ: number, -- how steep the water stands, and which way it falls
+	cx: number, cz: number, -- the sea's stream
+	hx: number, hz: number, -- the stream out of a place a leviathan holds: no depth weakens it, no stroke beats it
+	floor: number, -- the ground below
+	load: number, armour: number, extra: number, speed: number, stone: boolean,
+}
+-- tread, breast, crawl at the surface; under, strong, glide, sink below it; tumble; leap for one step on the way out
+export type State = {
+	mode: string, vx: number, vy: number, vz: number, phase: number, pitch: number, yaw: number, roll: number,
+	tumble: number, again: number, kick: number, kicked: number, out: boolean, plunge: number, time: number,
+}
+
+local Move = {}
+
+function Move.new(): State
+	return {
+		mode = "tread", vx = 0, vy = 0, vz = 0, phase = 0, pitch = 0, yaw = 0, roll = 0,
+		tumble = 0, again = 0, kick = 0, kicked = 0, out = false, plunge = 0, time = 0,
+	}
+end
+
+local function toward(v: number, want: number, rate: number, dt: number): number
+	return v + (want - v) * (1 - math.exp(-rate * dt))
+end
+
+local function turn(v: number, want: number, rate: number, dt: number): number
+	local d = (want - v + math.pi) % (2 * math.pi) - math.pi
+	return v + d * (1 - math.exp(-rate * dt))
+end
+
+-- A stroke pushes for part of its cycle: strongest where legs snap shut (breast, under), twice a cycle in the crawl.
+local function pulse(mode: string, phase: number): number
+	local a = phase * 2 * math.pi
+	if mode == "crawl" then
+		return math.cos(a * 2)
+	elseif mode == "strong" then
+		return math.sin(a * 2)
+	end
+	return math.cos(a - 5.4)
+end
+
+function Move.step(s: State, input: Input, env: Env, dt: number): (number, number, number)
+	s.time += dt
+	s.again, s.kick = math.max(0, s.again - dt), math.max(0, s.kick - dt)
+	s.kicked, s.plunge = math.max(0, s.kicked - dt), math.max(0, s.plunge - dt)
+	s.out = false
+
+	local depth = env.level - env.y
+	local below = env.surface - env.y -- the middle of the body under the moving water
+	local wants = math.sqrt(input.x * input.x + input.y * input.y + input.z * input.z)
+	local flat = math.sqrt(input.x * input.x + input.z * input.z)
+	local top = below < M.Float + 2.2 and s.plunge <= 0
+
+	-- a crest over the head: rolled under, unless the diver went below it in time
+	if s.again <= 0 and below < V.Under and below > -3 and env.surface - env.level > V.Height and env.slope > V.Steep then
+		s.tumble, s.again = V.Seconds, V.Again
+	end
+	if s.tumble > 0 then
+		s.tumble -= dt
+		s.mode = "tumble"
+		local k = s.tumble / V.Seconds
+		s.vx = toward(s.vx, env.slopeX * V.Push, 5, dt)
+		s.vz = toward(s.vz, env.slopeZ * V.Push, 5, dt)
+		s.vy = toward(s.vy, if k > 0.45 then -V.Down else 3, 5, dt)
+		s.pitch += dt * 9 * k
+		s.roll += dt * 5 * k
+		return s.vx + env.hx, s.vy, s.vz + env.hz
+	end
+
+	local slow = env.speed * Rules.burden(env.load, env.armour)
+	local drift = Rules.drift(math.max(0, depth), env.load, env.armour, env.extra)
+	local mode: string
+	if top then
+		if input.down or input.y < -0.45 then -- the duck dive: fold at the hips and go
+			s.plunge = 0.55
+			s.vy = -M.Plunge * 0.55
+			top, mode = false, "under"
+		else
+			mode = if flat < 0.15 then "tread" elseif input.strong then "crawl" else "breast"
+		end
+	else
+		mode = if wants < 0.15 then (if drift < -5 or env.stone then "sink" else "glide") elseif input.strong then "strong" else "under"
+	end
+	s.mode = mode
+
+	if input.kick and s.kick <= 0 and not top and wants > 0.15 then
+		s.kick, s.kicked = M.KickEvery, 0.4
+		local k = M.Kick * slow / wants
+		s.vx, s.vy, s.vz = input.x * k, input.y * k, input.z * k
+	end
+
+	local cycle = (M.Cycle :: { [string]: number })[mode] or 0.35
+	s.phase = (s.phase + cycle * (if mode == "tread" then 1 else 0.75 + 0.25 * slow) * dt) % 1
+
+	local fade = math.max(M.CurrentLeast, 1 - math.max(0, depth) / M.CurrentFades) * M.Current
+	local cx, cz = env.cx * fade, env.cz * fade
+	if top then
+		local speed = (if mode == "crawl" then M.Crawl else M.Surface) * slow * (1 + M.Pulse * 0.5 * pulse(mode, s.phase))
+		s.vx = toward(s.vx, input.x * speed + cx, M.Thrust, dt)
+		s.vz = toward(s.vz, input.z * speed + cz, M.Thrust, dt)
+		if s.vy > M.Leap and below < M.Float + 0.6 then
+			s.vy = math.min(M.LeapMost, s.vy * M.LeapUp)
+			s.out, s.mode = true, "leap"
+			return s.vx + env.hx, s.vy, s.vz + env.hz
+		end
+		-- too heavy to float: the swimmer has to work, and sinks without it
+		local heavy = math.max(0, -drift - 3)
+		local sit = M.Float + (if flat > 0.15 then 0.25 else 0.6) * math.min(heavy, 5)
+		local lift = math.clamp((below - sit) * M.Pull, -9, 12) - (if flat < 0.15 then heavy * 0.6 else 0)
+		s.vy = if s.vy > M.Leap then s.vy else toward(s.vy, lift, 9, dt)
+	else
+		local speed = (if mode == "strong" then M.Strong else M.Under) * slow * (1 + M.Pulse * pulse(mode, s.phase))
+		local rate = if wants > 0.15 then M.Thrust else M.Drag
+		if s.kicked > 0 then
+			rate = 0.6 -- the burst carries on by itself
+		end
+		local fall = if env.stone then -Config.Weight.Stone else drift
+		s.vx = toward(s.vx, input.x * speed + cx, rate, dt)
+		s.vz = toward(s.vz, input.z * speed + cz, rate, dt)
+		s.vy = toward(s.vy, input.y * speed + fall * (if wants > 0.15 then 0.45 else 1), rate, dt)
+		if s.plunge > 0 then
+			s.vy = math.min(s.vy, -M.Plunge * 0.6)
+		end
+	end
+	-- water stops a falling body within a few lengths; a stroke or a stone may still go this fast
+	local free = if wants > 0.15 or env.stone or s.plunge > 0 then M.FastMost else M.FastIdle
+	if math.abs(s.vy) > free and s.kicked <= 0 and not top then
+		s.vy = toward(s.vy, if s.vy > 0 then free else -free, M.Brake, dt)
+	end
+	local room = env.y - env.floor - M.Belly
+	if s.vy < 0 and -s.vy * dt * 6 > room then
+		s.vy = math.max(s.vy, -room * 6) -- the ground comes up softly, and lifts whoever is in it
+	end
+
+	-- the body lies along its way: 0 upright, a quarter turn lying forward, more with the head down
+	local vx, vz = s.vx - cx, s.vz - cz
+	local going = math.sqrt(vx * vx + vz * vz)
+	local before = s.yaw
+	if flat > 0.15 or (going > 2.5 and not top) then
+		local tx, tz = if flat > 0.15 then input.x else vx, if flat > 0.15 then input.z else vz
+		s.yaw = turn(s.yaw, math.atan2(-tx, -tz), if top then M.TurnTop else M.Turn, dt)
+	end
+	local lie: number
+	if mode == "tread" then
+		lie = 0.1
+	elseif mode == "crawl" then
+		lie = 1.5
+	elseif mode == "breast" then
+		lie = 1.18 + 0.14 * math.sin(s.phase * 2 * math.pi)
+	elseif mode == "sink" then
+		lie = if env.stone then 2.75 else 0.2
+	elseif s.plunge > 0 then
+		lie = 2.7
+	elseif mode == "glide" and going < 3 and math.abs(s.vy) < 6 then
+		lie = 0.35
+	else
+		lie = math.pi / 2 - math.atan2(s.vy, math.max(going, 0.01))
+	end
+	s.pitch = turn(s.pitch, lie, if s.plunge > 0 then 6.5 else 4.2, dt)
+	local bank = ((s.yaw - before + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-4)
+	s.roll = turn(s.roll, if top then 0 else math.clamp(bank * 0.22, -0.75, 0.75), 4, dt)
+	return s.vx + env.hx, s.vy, s.vz + env.hz
+end
+
+return Move

@@ -108,6 +108,18 @@ do
 	end
 end
 
+-- [ElysiumDiving] what the seabed gives and what a diver wears (ReplicatedStorage.Diving.DiveItems)
+do
+	local set = script.Parent:WaitForChild("Diving", 5)
+	local m = set and set:FindFirstChild("DiveItems")
+	if m then
+		local ok, D = pcall(require, m)
+		if ok and type(D) == "table" then
+			for id, def in pairs(D.Items) do Items[id] = def end
+		end
+	end
+end -- [ElysiumDiving] end
+
 -- What a new Ringbearer starts with. bar = hotbar slots (keys 1-9), bag = backpack.
 local Starter = {
 	bar = { { "Dagger", 1 }, { "Sword", 1 }, { "Spear", 1 }, { "Greataxe", 1 }, { "Bandage", 5 } },

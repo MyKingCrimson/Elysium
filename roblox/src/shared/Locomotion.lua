@@ -765,6 +765,17 @@ function L.update(st, dt, root, grounded, opts)
 		if whole then full = math.min(1, dashU / 0.1) * (dashU > 0.8 and (1 - dashU) / 0.2 or 1) end
 	end
 
+	-- [ElysiumDiving] in the water the whole body swims; the root itself is tilted by DiveClient
+	local sw = type(opts) == "table" and opts.swim or nil
+	st.swW = math.clamp((st.swW or 0) + (sw and dt / 0.22 or -dt / 0.3), 0, 1)
+	if sw then st.swPose = sw end
+	if st.swW > 0 and st.swPose then
+		local w = smooth(st.swW)
+		toward(pose, st.swPose, w)
+		dashDrop *= 1 - w
+		full = math.max(full, w)
+	end -- [ElysiumDiving] end
+
 	-- parkour: the pose of the move takes the whole body, eased in and out ----------
 	local pk = type(opts) == "table" and opts.parkour or nil
 	if pk and not PK[pk] then pk = nil end
