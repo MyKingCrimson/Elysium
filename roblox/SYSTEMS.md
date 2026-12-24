@@ -381,7 +381,7 @@ Status Dec 24: written and tested offline only (`roblox/ships/offline-tests/`). 
 | NPC captains (pure) | `ships/ShipCaptain.lua` | `new(world, opts)` | none | `opts` |
 | Decks (pure) | `ships/ShipDeck.lua` | `floors`, `aboard`, `carry`, `wheel`, `believable` | none | `ShipConfig.Net.DeckReach` |
 | Helm prediction (pure) | `ships/ShipPredict.lua` | `new`, `steer`, `frame`, `server` | none | `ShipConfig.Net` |
-| Ship service (server) | `ships/ShipService.lua` (ServerScriptService), started by `ShipServer` | `start`, `spawn`, `near`, `pose`, `toShip`, `toWorld`, `damage`, `push`, `hold`, `release`, `takeHelm`, `riderAt`; hook `ServerStorage.ShipAdmin` | `OilDropped`, `Sunk`; remotes in `ReplicatedStorage.ShipRemotes`: `Ask`, `Event`, `Input`, `State`, `Rider` (the last three unreliable) | `ShipConfig.Net` |
+| Ship service (server) | `ships/ShipService.lua` (ServerScriptService), started by `ShipServer` | `start`, `spawn`, `near`, `pose`, `toShip`, `toWorld`, `damage`, `push`, `hold`, `release`, `untether`, `takeHelm`, `riderAt`; hook `ServerStorage.ShipAdmin` | `OilDropped`, `Sunk`; remotes in `ReplicatedStorage.ShipRemotes`: `Ask`, `Event`, `Input`, `State`, `Rider` (the last three unreliable) | `ShipConfig.Net` |
 | Ship client | `ships/ShipClient.lua` + `ShipView.lua`, started by `ShipBoot` | `start`, `stop`, `aboard`, `atHelm`, `Wakes` (the sea reads it) | none | `CFG` in both |
 
 - The server owns every ship. Helm and server run the same `ShipSim` at 1/30 s on `workspace:GetServerTimeNow()`; the client sends sail stage, rudder and brace only. A volley is one message with a seed: every client works out the same bolts.
@@ -389,4 +389,5 @@ Status Dec 24: written and tested offline only (`roblox/ships/offline-tests/`). 
 - Meshes: `ReplicatedStorage.ShipMeshes.<HullId>`, a Model stored in ship space (X starboard, Y up from the waterline, Z aft). Sail parts carry `OpensFrom` / `OpensTo` (share of sail set). Without meshes a plain hull with real decks stands in. Built by `ships/model/jaeger.py`.
 - F2, Tools tab: one row per hull in `HullOrder` (Mine, Foe), and "Ship under my feet" (Hit, Mend, Clear all).
 - Installer: `install/install_ships.lua`, built by `python3 roblox/loot/build_install.py --set ships`.
-- Not there yet: saving owned ships and upgrades, harbours, the crew fight after boarding, swivel weak points on the client, wounds between sailors in deck space.
+- Bolts also meet parts tagged `LeviathanZone` (attributes `LeviathanId`, `Zone`) and call `LeviathanService.hit`; a keel harpoon ties a line (`ShipWorld:tether`) to a ship or a beast.
+- Not there yet: the drawn harpoon line, saving owned ships and upgrades, harbours, the crew fight after boarding, swivel weak points on the client, wounds between sailors in deck space.

@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
 -- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
--- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
@@ -19,7 +19,7 @@ export type Ship = {
 	id: number, hull: string, state: ShipSim.State, damage: ShipDamage.Damage,
 	owner: Who?, helm: Who?, crew: { [Who]: boolean }, captain: ((Ship, number) -> ())?,
 	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
-	still: boolean, lashed: number?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
+	still: boolean, lashed: number?, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
 export type World = any
@@ -30,7 +30,9 @@ ShipWorld.__index = ShipWorld
 local LONGEST = 5 -- seconds a bolt lives if it meets nothing
 
 function ShipWorld.new(sea: ShipSim.Sea, wind: () -> ShipSim.Wind, emit: (name: string, ...any) -> ()): World
-	return setmetatable({ sea = sea, wind = wind, emit = emit, ships = {}, shots = {}, nextId = 1, t = nil }, ShipWorld)
+	return setmetatable({ sea = sea, wind = wind, emit = emit, ships = {}, shots = {}, nextId = 1, t = nil,
+		meets = nil, -- optional (shot, t0, t1, fromId) -> boolean: something that is no ship, such as a leviathan, stopped the bolt
+	}, ShipWorld)
 end
 
 function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw: number, t: number, opts: any?): Ship
@@ -41,7 +43,7 @@ function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw:
 		id = self.nextId, hull = hullId, state = state, damage = ShipDamage.new(hullId, o.stats),
 		owner = o.owner, helm = nil, crew = {}, captain = o.captain,
 		input = { sail = 0, rudder = 0, brace = false }, ready = {}, holds = {},
-		still = false, lashed = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
+		still = false, lashed = nil, line = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
 	}
 	self.nextId += 1
 	self.ships[ship.id] = ship
@@ -177,10 +179,24 @@ local function flyShots(self: World, t0: number, t1: number)
 							section = section, sail = w.sailDamage, burn = w.burn,
 						}, f.from)
 						self.emit("hit", ship, section, sx, sy, sz, taken, p, t0 + (t1 - t0) * k, f.from)
+						if w.hold and from and not ship.damage.sinkingAt then
+							self:tether(f.from, id, function()
+								return 0.5
+							end, function()
+								local prey = self.ships[id]
+								if not prey then
+									return nil, nil
+								end
+								return prey.state.x, prey.state.z
+							end)
+						end
 						over = true
 						break
 					end
 				end
+			end
+			if not over and self.meets and self.meets(p, max(t0, p.born), t1, f.from) then
+				over = true
 			end
 			if not over and y < self.sea.height(x, z, t1) then
 				self.emit("splash", x, z, p, t1)
@@ -262,6 +278,41 @@ end
 
 local mods: { [string]: number } = {}
 
+-- The harpoon's line. Slack does nothing; taut, it draws the lighter end to the heavier and drags the bow round.
+local function tow(self: World, ship: Ship, dt: number)
+	local line, s = ship.line :: any, ship.state
+	local x, z = line.where()
+	if not x or s.t > line.till or ship.damage.sinkingAt then
+		self:untether(ship.id, false)
+		return
+	end
+	local dx, dz = x - s.x, z - s.z
+	local gap = sqrt(dx * dx + dz * dz)
+	local over = gap - Combat.LineLength
+	if over <= 0 then
+		return
+	end
+	if over > Combat.LineBreak then
+		self:untether(ship.id, false)
+		return
+	end
+	local force = clamp(over / Combat.LineBreak, 0, 1) * line.pull() * Combat.LinePull * dt
+	local prey = type(line.to) == "number" and self.ships[line.to] or nil
+	local own = ShipConfig.hull(ship.hull).mass
+	local share = prey and ShipConfig.hull(prey.hull).mass / (own + ShipConfig.hull(prey.hull).mass) or 1
+	local nx, nz = dx / gap, dz / gap
+	local fx, fz = ShipSim.forward(s.yaw)
+	s.u += (nx * fx + nz * fz) * force * share
+	s.w += (nx * -fz + nz * fx) * force * share
+	s.r += (nx * -fz + nz * fx) * -0.012 * force * share
+	if prey then
+		local p = prey.state
+		local gx, gz = ShipSim.forward(p.yaw)
+		p.u -= (nx * gx + nz * gz) * force * (1 - share)
+		p.w -= (nx * -gz + nz * gx) * force * (1 - share)
+	end
+end
+
 local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	local s, d = ship.state, ship.damage
 	if ship.captain and not d.sinkingAt and not d.crippled then
@@ -279,6 +330,9 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	local m = s.mods
 	m.sails, m.drag = mods.sails, mods.drag
 	m.speed, m.turn = mods.speed * (1 - slow), mods.turn * (1 - slow)
+	if ship.line then
+		tow(self, ship, dt)
+	end
 	if d.sinkingAt then
 		-- she settles by the stern, no longer steered and no longer lifted
 		local k = clamp((s.t - d.sinkingAt) / Combat.SinkTime, 0, 1)
@@ -435,6 +489,25 @@ function ShipWorld.release(self: World, id: number, holder: any)
 	local ship = self.ships[id]
 	if ship then
 		ship.holds[holder] = nil
+	end
+end
+
+-- A line from the keel harpoon. pull() says how hard the other end fights, 0..1; where() gives its place, or nil when it is gone.
+function ShipWorld.tether(self: World, id: number, target: any, pull: () -> number, where: () -> (number?, number?))
+	local ship = self.ships[id]
+	if ship then
+		ship.line = { to = target, pull = pull, where = where, till = ship.state.t + (ShipConfig.weapon("KeelHarpoon").hold or 0) }
+		self.emit("tethered", ship, target)
+	end
+end
+
+-- cut: the crew took an axe to it; otherwise it ran out or broke
+function ShipWorld.untether(self: World, id: number, cut: boolean)
+	local ship = self.ships[id]
+	if ship and ship.line then
+		local target = ship.line.to
+		ship.line = nil
+		self.emit("untethered", ship, target, cut)
 	end
 end
 

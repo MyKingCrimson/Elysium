@@ -127,6 +127,25 @@ do -- ram
 	check("hulls do not pass through each other", math.abs(ShipSim.toShip(a.state, b.state.x, 0, b.state.z)) >= 0 and #(log.rammed or {}) >= 1)
 end
 
+do -- the harpoon's line
+	local w, log = world(Stand.make("calm"))
+	local a = w:spawn("Jaeger", 0, 0, 0, 100, { owner = "Ann" })
+	local b = w:spawn("Longship", 0, -120, 0, 100, { owner = "Bob" })
+	w:setHelm(a.id, "Ann"); w:setHelm(b.id, "Bob"); w:input(b.id, "Bob", 3, 0, false)
+	run(w, 0.5)
+	check("the harpoon leaves the bow", w:fire(a.id, "Ann", "fore", 0, math.rad(-5)) ~= nil)
+	run(w, 2)
+	check("it bites and holds", a.line ~= nil and log.tethered ~= nil)
+	run(w, 6)
+	check("the light ship tows the heavy one a little", a.state.u > 1, string.format("%.1f studs/s with furled sails", a.state.u))
+	run(w, 12)
+	check("the line lets go in the end", a.line == nil and log.untethered ~= nil)
+	local met = 0
+	w.meets = function() met += 1 return true end
+	run(w, 1); w:fire(a.id, "Ann", "port", math.pi / 2, 0.1); run(w, 2)
+	check("a bolt that meets a beast is spent there", met == 6 and #w.shots == 0, met .. " of 6")
+end
+
 do -- the helm over a bad line: 90 ms each way, jitter 40 ms, server states ten times a second
 	math.randomseed(2)
 	local w = world()

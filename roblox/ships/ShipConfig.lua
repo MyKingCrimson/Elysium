@@ -190,6 +190,9 @@ ShipConfig.Combat = {
 	LeakFrom = 0.45, -- a section under this share of its health leaks
 	SinkTime = 38, -- seconds from the last blow until the masts are under
 	CombatHold = 45, -- seconds after a hit in which the ship stays in the world if its owner leaves
+	LineLength = 90, -- studs of harpoon line before it draws taut
+	LineBreak = 110, -- and how far past that it parts
+	LinePull = 26, -- studs/s2 on a ship at the end of a fully taut line
 	SideHide = 150, -- widest distance at which a volley line is still drawn, in studs of travel (see ShipGunnery.preview)
 }
 

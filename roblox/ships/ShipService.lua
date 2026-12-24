@@ -1,8 +1,9 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .takeHelm, .riderAt(player), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .riderAt(player), signals .OilDropped, .Sunk.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Ships = ReplicatedStorage:WaitForChild("Ships")
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipWorld = require(Ships:WaitForChild("ShipWorld")) :: any
 local ShipCaptain = require(Ships:WaitForChild("ShipCaptain")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
@@ -136,6 +138,12 @@ function on.sinking(ship, by)
 	tell(ship, "sinking", ship.id, ship.damage.sinkingAt)
 	sunk:Fire(ship.id, ship.hull, ship.state.x, ship.state.z, by or lastHitBy[ship.id])
 end
+function on.tethered(ship, target)
+	tell(ship, "tethered", ship.id, target)
+end
+function on.untethered(ship, target, cut)
+	tell(ship, "untethered", ship.id, target, cut)
+end
 function on.lashed(a, b)
 	tell(a, "lashed", a.id, b.id)
 end
@@ -150,6 +158,55 @@ function on.claimed(a, b, choice)
 		give(a.owner, "Iron", 3 * tier)
 		give(a.owner, "ClothWrap", 2 * tier)
 	end
+end
+
+---------------------------------------------------------------------- leviathans
+
+-- Bolts also meet parts tagged LeviathanZone (attributes LeviathanId and Zone). The beast decides what the hit does.
+local zones = RaycastParams.new()
+zones.FilterType = Enum.RaycastFilterType.Include
+local KIND = { tether = "harpoon", volley = "bolt", swivel = "bolt", lob = "fire", drop = "fire" }
+
+local function leviathans(): any
+	local m = game:GetService("ServerScriptService"):FindFirstChild("LeviathanService")
+	return m and require(m) or nil
+end
+
+local function meets(p: any, t0: number, t1: number, from: number): boolean
+	local ship = world.ships[from]
+	if #zones.FilterDescendantsInstances == 0 or not ship then
+		return false
+	end
+	local a, b = Vector3.new(ShipGunnery.at(p, t0)), Vector3.new(ShipGunnery.at(p, t1))
+	local hit = workspace:Raycast(a, b - a, zones)
+	local service = hit and leviathans()
+	if not hit or not service then
+		return false
+	end
+	local w = ShipConfig.weapon(p.weapon)
+	local part = hit.Instance
+	local id, zone = part:GetAttribute("LeviathanId"), part:GetAttribute("Zone")
+	service.hit(id, zone, w.damage * (ship.stats.damage or 1), w.burn and "fire" or KIND[w.kind], from, ship.helm)
+	if w.hold then
+		world:tether(from, id, function()
+			return service.pull(id)
+		end, function()
+			if not part.Parent then
+				return nil, nil
+			end
+			return part.Position.X, part.Position.Z
+		end)
+	end
+	return true
+end
+
+local function watchZones()
+	local function refresh()
+		zones.FilterDescendantsInstances = CollectionService:GetTagged("LeviathanZone")
+	end
+	CollectionService:GetInstanceAddedSignal("LeviathanZone"):Connect(refresh)
+	CollectionService:GetInstanceRemovedSignal("LeviathanZone"):Connect(refresh)
+	refresh()
 end
 
 ---------------------------------------------------------------------- what clients ask
@@ -211,6 +268,13 @@ function ask.fire(player, battery, yaw, pitch, weapon)
 	end
 	local shots, why = world:fire(ship.id, player, battery, yaw, pitch, weapon)
 	return shots ~= nil, why
+end
+function ask.cut(player)
+	local ship = shipOf(player)
+	if ship and ship.line then
+		world:untether(ship.id, true)
+	end
+	return true, nil
 end
 function ask.lash(player, targetId)
 	local ship = shipOf(player)
@@ -354,6 +418,10 @@ function ShipService.release(id: number, holder: any)
 	world:release(id, holder)
 end
 
+function ShipService.untether(id: number, cut: boolean?)
+	world:untether(id, cut == true)
+end
+
 -- Which ship a player stands on and where, for hit checks between two sailors on one deck.
 function ShipService.riderAt(player: Player): (number?, Vector3?)
 	local a = aboard[player]
@@ -434,6 +502,8 @@ function ShipService.start()
 			fn(...)
 		end
 	end)
+	world.meets = meets
+	watchZones()
 	remotes.Ask.OnServerEvent:Connect(onAsk)
 	remotes.Input.OnServerEvent:Connect(onInput)
 	remotes.Rider.OnServerEvent:Connect(onRider)

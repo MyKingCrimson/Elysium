@@ -211,6 +211,9 @@ ShipConfig.Combat = {
 	LeakFrom = 0.45, -- a section under this share of its health leaks
 	SinkTime = 38, -- seconds from the last blow until the masts are under
 	CombatHold = 45, -- seconds after a hit in which the ship stays in the world if its owner leaves
+	LineLength = 90, -- studs of harpoon line before it draws taut
+	LineBreak = 110, -- and how far past that it parts
+	LinePull = 26, -- studs/s2 on a ship at the end of a fully taut line
 	SideHide = 150, -- widest distance at which a volley line is still drawn, in studs of travel (see ShipGunnery.preview)
 }
 
@@ -829,7 +832,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWorld', class = 'ModuleS
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
 -- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
--- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
@@ -847,7 +850,7 @@ export type Ship = {
 	id: number, hull: string, state: ShipSim.State, damage: ShipDamage.Damage,
 	owner: Who?, helm: Who?, crew: { [Who]: boolean }, captain: ((Ship, number) -> ())?,
 	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
-	still: boolean, lashed: number?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
+	still: boolean, lashed: number?, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
 export type World = any
@@ -858,7 +861,9 @@ ShipWorld.__index = ShipWorld
 local LONGEST = 5 -- seconds a bolt lives if it meets nothing
 
 function ShipWorld.new(sea: ShipSim.Sea, wind: () -> ShipSim.Wind, emit: (name: string, ...any) -> ()): World
-	return setmetatable({ sea = sea, wind = wind, emit = emit, ships = {}, shots = {}, nextId = 1, t = nil }, ShipWorld)
+	return setmetatable({ sea = sea, wind = wind, emit = emit, ships = {}, shots = {}, nextId = 1, t = nil,
+		meets = nil, -- optional (shot, t0, t1, fromId) -> boolean: something that is no ship, such as a leviathan, stopped the bolt
+	}, ShipWorld)
 end
 
 function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw: number, t: number, opts: any?): Ship
@@ -869,7 +874,7 @@ function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw:
 		id = self.nextId, hull = hullId, state = state, damage = ShipDamage.new(hullId, o.stats),
 		owner = o.owner, helm = nil, crew = {}, captain = o.captain,
 		input = { sail = 0, rudder = 0, brace = false }, ready = {}, holds = {},
-		still = false, lashed = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
+		still = false, lashed = nil, line = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
 	}
 	self.nextId += 1
 	self.ships[ship.id] = ship
@@ -1005,10 +1010,24 @@ local function flyShots(self: World, t0: number, t1: number)
 							section = section, sail = w.sailDamage, burn = w.burn,
 						}, f.from)
 						self.emit("hit", ship, section, sx, sy, sz, taken, p, t0 + (t1 - t0) * k, f.from)
+						if w.hold and from and not ship.damage.sinkingAt then
+							self:tether(f.from, id, function()
+								return 0.5
+							end, function()
+								local prey = self.ships[id]
+								if not prey then
+									return nil, nil
+								end
+								return prey.state.x, prey.state.z
+							end)
+						end
 						over = true
 						break
 					end
 				end
+			end
+			if not over and self.meets and self.meets(p, max(t0, p.born), t1, f.from) then
+				over = true
 			end
 			if not over and y < self.sea.height(x, z, t1) then
 				self.emit("splash", x, z, p, t1)
@@ -1090,6 +1109,41 @@ end
 
 local mods: { [string]: number } = {}
 
+-- The harpoon's line. Slack does nothing; taut, it draws the lighter end to the heavier and drags the bow round.
+local function tow(self: World, ship: Ship, dt: number)
+	local line, s = ship.line :: any, ship.state
+	local x, z = line.where()
+	if not x or s.t > line.till or ship.damage.sinkingAt then
+		self:untether(ship.id, false)
+		return
+	end
+	local dx, dz = x - s.x, z - s.z
+	local gap = sqrt(dx * dx + dz * dz)
+	local over = gap - Combat.LineLength
+	if over <= 0 then
+		return
+	end
+	if over > Combat.LineBreak then
+		self:untether(ship.id, false)
+		return
+	end
+	local force = clamp(over / Combat.LineBreak, 0, 1) * line.pull() * Combat.LinePull * dt
+	local prey = type(line.to) == "number" and self.ships[line.to] or nil
+	local own = ShipConfig.hull(ship.hull).mass
+	local share = prey and ShipConfig.hull(prey.hull).mass / (own + ShipConfig.hull(prey.hull).mass) or 1
+	local nx, nz = dx / gap, dz / gap
+	local fx, fz = ShipSim.forward(s.yaw)
+	s.u += (nx * fx + nz * fz) * force * share
+	s.w += (nx * -fz + nz * fx) * force * share
+	s.r += (nx * -fz + nz * fx) * -0.012 * force * share
+	if prey then
+		local p = prey.state
+		local gx, gz = ShipSim.forward(p.yaw)
+		p.u -= (nx * gx + nz * gz) * force * (1 - share)
+		p.w -= (nx * -gz + nz * gx) * force * (1 - share)
+	end
+end
+
 local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	local s, d = ship.state, ship.damage
 	if ship.captain and not d.sinkingAt and not d.crippled then
@@ -1107,6 +1161,9 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	local m = s.mods
 	m.sails, m.drag = mods.sails, mods.drag
 	m.speed, m.turn = mods.speed * (1 - slow), mods.turn * (1 - slow)
+	if ship.line then
+		tow(self, ship, dt)
+	end
 	if d.sinkingAt then
 		-- she settles by the stern, no longer steered and no longer lifted
 		local k = clamp((s.t - d.sinkingAt) / Combat.SinkTime, 0, 1)
@@ -1263,6 +1320,25 @@ function ShipWorld.release(self: World, id: number, holder: any)
 	local ship = self.ships[id]
 	if ship then
 		ship.holds[holder] = nil
+	end
+end
+
+-- A line from the keel harpoon. pull() says how hard the other end fights, 0..1; where() gives its place, or nil when it is gone.
+function ShipWorld.tether(self: World, id: number, target: any, pull: () -> number, where: () -> (number?, number?))
+	local ship = self.ships[id]
+	if ship then
+		ship.line = { to = target, pull = pull, where = where, till = ship.state.t + (ShipConfig.weapon("KeelHarpoon").hold or 0) }
+		self.emit("tethered", ship, target)
+	end
+end
+
+-- cut: the crew took an axe to it; otherwise it ran out or broke
+function ShipWorld.untether(self: World, id: number, cut: boolean)
+	local ship = self.ships[id]
+	if ship and ship.line then
+		local target = ship.line.to
+		ship.line = nil
+		self.emit("untethered", ship, target, cut)
 	end
 end
 
@@ -2508,8 +2584,9 @@ table.insert(NEW, { path = 'ServerScriptService.ShipService', class = 'ModuleScr
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .takeHelm, .riderAt(player), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .riderAt(player), signals .OilDropped, .Sunk.
 
+local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -2518,6 +2595,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Ships = ReplicatedStorage:WaitForChild("Ships")
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipWorld = require(Ships:WaitForChild("ShipWorld")) :: any
 local ShipCaptain = require(Ships:WaitForChild("ShipCaptain")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
@@ -2643,6 +2721,12 @@ function on.sinking(ship, by)
 	tell(ship, "sinking", ship.id, ship.damage.sinkingAt)
 	sunk:Fire(ship.id, ship.hull, ship.state.x, ship.state.z, by or lastHitBy[ship.id])
 end
+function on.tethered(ship, target)
+	tell(ship, "tethered", ship.id, target)
+end
+function on.untethered(ship, target, cut)
+	tell(ship, "untethered", ship.id, target, cut)
+end
 function on.lashed(a, b)
 	tell(a, "lashed", a.id, b.id)
 end
@@ -2657,6 +2741,55 @@ function on.claimed(a, b, choice)
 		give(a.owner, "Iron", 3 * tier)
 		give(a.owner, "ClothWrap", 2 * tier)
 	end
+end
+
+---------------------------------------------------------------------- leviathans
+
+-- Bolts also meet parts tagged LeviathanZone (attributes LeviathanId and Zone). The beast decides what the hit does.
+local zones = RaycastParams.new()
+zones.FilterType = Enum.RaycastFilterType.Include
+local KIND = { tether = "harpoon", volley = "bolt", swivel = "bolt", lob = "fire", drop = "fire" }
+
+local function leviathans(): any
+	local m = game:GetService("ServerScriptService"):FindFirstChild("LeviathanService")
+	return m and require(m) or nil
+end
+
+local function meets(p: any, t0: number, t1: number, from: number): boolean
+	local ship = world.ships[from]
+	if #zones.FilterDescendantsInstances == 0 or not ship then
+		return false
+	end
+	local a, b = Vector3.new(ShipGunnery.at(p, t0)), Vector3.new(ShipGunnery.at(p, t1))
+	local hit = workspace:Raycast(a, b - a, zones)
+	local service = hit and leviathans()
+	if not hit or not service then
+		return false
+	end
+	local w = ShipConfig.weapon(p.weapon)
+	local part = hit.Instance
+	local id, zone = part:GetAttribute("LeviathanId"), part:GetAttribute("Zone")
+	service.hit(id, zone, w.damage * (ship.stats.damage or 1), w.burn and "fire" or KIND[w.kind], from, ship.helm)
+	if w.hold then
+		world:tether(from, id, function()
+			return service.pull(id)
+		end, function()
+			if not part.Parent then
+				return nil, nil
+			end
+			return part.Position.X, part.Position.Z
+		end)
+	end
+	return true
+end
+
+local function watchZones()
+	local function refresh()
+		zones.FilterDescendantsInstances = CollectionService:GetTagged("LeviathanZone")
+	end
+	CollectionService:GetInstanceAddedSignal("LeviathanZone"):Connect(refresh)
+	CollectionService:GetInstanceRemovedSignal("LeviathanZone"):Connect(refresh)
+	refresh()
 end
 
 ---------------------------------------------------------------------- what clients ask
@@ -2718,6 +2851,13 @@ function ask.fire(player, battery, yaw, pitch, weapon)
 	end
 	local shots, why = world:fire(ship.id, player, battery, yaw, pitch, weapon)
 	return shots ~= nil, why
+end
+function ask.cut(player)
+	local ship = shipOf(player)
+	if ship and ship.line then
+		world:untether(ship.id, true)
+	end
+	return true, nil
 end
 function ask.lash(player, targetId)
 	local ship = shipOf(player)
@@ -2861,6 +3001,10 @@ function ShipService.release(id: number, holder: any)
 	world:release(id, holder)
 end
 
+function ShipService.untether(id: number, cut: boolean?)
+	world:untether(id, cut == true)
+end
+
 -- Which ship a player stands on and where, for hit checks between two sailors on one deck.
 function ShipService.riderAt(player: Player): (number?, Vector3?)
 	local a = aboard[player]
@@ -2941,6 +3085,8 @@ function ShipService.start()
 			fn(...)
 		end
 	end)
+	world.meets = meets
+	watchZones()
 	remotes.Ask.OnServerEvent:Connect(onAsk)
 	remotes.Input.OnServerEvent:Connect(onInput)
 	remotes.Rider.OnServerEvent:Connect(onRider)
