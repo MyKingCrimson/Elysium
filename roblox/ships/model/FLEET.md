@@ -18,7 +18,10 @@ Bone is on Jaeger, Drakewing and Titan only (Siren's End).
 ## Done Dec 24, evening
 Ghostwood ship (fuller bow curl, cold light in the seams, trodden ashwood deck, softer grain), Titan and Drakewing looked at from the bow at sea, the sheet of all fourteen (`ships/fleet/round-1/` in the project files). With the design critic.
 
+## Done Dec 24, second round
+Round 2 (`ships/fleet/round-2/`) posted to the user. Round 3 for the critic: the bulwark redrawn (town wall, keep over the stern, wheel on a gallery at y 58), ghostwood deck pale with the wheel before the trunk, white-oak's and lifter's houses out of the helmsman's sight, small ships at sea, the view from the wheel in classes II to V.
+Scenes: a camera at positive "helm" stands astern, negative ahead of the bow. `up` sinks a ship to her waterline, `low` keeps the water out of her.
+
 ## Next, in this order
-1. The critic's word, then the user's.
-2. The view from the helm for each class (on the ghostwood ship the aftermost trunk stands right before the wheel).
-3. After the user's yes: fits and exchangeable parts, damage and wrecks, levels of detail, ShipConfig (hulls, posts, decks, harbour depth); tell the leviathan thread the final lengths.
+1. The user's word on round 2 (also: earn one of the eleven ghostwood ships, or finish a twelfth) and the critic's on round 3.
+2. After the user's yes: fits and exchangeable parts, damage and wrecks, levels of detail, ShipConfig (hulls, posts, decks, harbour depth); tell the leviathan thread the final lengths.

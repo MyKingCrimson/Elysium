@@ -178,7 +178,7 @@ def cog():
     for p in ((-8.6, 7.6, 12), (-8.6, 7.6, 14.4), (-6.4, 7.6, 13), (-8, 9.6, 13)): s.barrel(p, 1.0, 2.4)
     s.spar((0, 14, -4), (13, 27, 8), .4); s.line((13, 27, 8), (13, 16, 8), .12); s.crate((13, 13.2, 8), 3)  # the cargo boom at work
     s.spar((0, 14, -35), (0, 25, -50), .55); s.rudder(4, .8)
-    s.wheel(31, 18.7, .85); s.lantern(0, 24, 35.6, 1.0, (0, 20.4, 34.4))
+    s.wheel(31, 18.7, .85); s.lantern(7, 24, 35.6, 1.0, (7, 20.4, 34.4))
     return s
 
 
@@ -228,7 +228,7 @@ def whiteoak():
         P = bez([(0, 4, sg * 51), (0, 20, sg * 60.5), (0, 35 * k + 3, sg * 65), (0, 46 * k + 2, sg * 62), (0, 48 * k, sg * 56), (0, 43 * k, sg * 53.6), (0, 40.4 * k, sg * 56.4), (0, 42.6 * k, sg * 58.4)], 30)
         s.wood.tube(P, list(np.interp(np.linspace(0, 1, 30), [0, .45, .8, 1], [2.3, 2.0, 1.2, .5])), 7, 1.2, up=(1, 0, 0))
         for i in range(3, 16, 2): s.wood.tube([P[i], P[i] + V(0, .6, sg * 2.4)], [.6, .1], 4, up=(1, 0, 0))
-    s.house(0, 38, 14, 11, 17, 7, .7, ridge="z", lit=(1, 1, 1, 1), chimney=True)
+    s.house(0, 41, 13, 8, 17, 6.4, .6, ridge="z", lit=(1, 1, 1, 1), chimney=True)
     a, b = s.mast(-13, 9, 82, 2.0, .01), s.mast(18, 9, 68, 1.7, .03)
     ST = CREAM
     s.square("SailForeCourse", a, 58, 20, 22, 31, 8, ST); s.square("SailForeTop", a, 82, 14.5, 18.5, 21, 5.4, ST)
@@ -236,7 +236,7 @@ def whiteoak():
     for at, z, y in ((a, -13, 60), (b, 18, 54)):
         s.shrouds(at, y, z + 1, 5, 2.2, r=.15, steps=16); s.wood.loft([ring(at(y) + V(0, dy, 0), r, 10) for dy, r in ((-.4, 2.4), (.2, 3.2), (3, 3.5), (3, 3.1), (.4, 2.6))])
     s.line(a(84), (0, 44, -62), .16); s.line(a(60), (0, 30, -62), .16); s.line(b(70), a(60), .14); s.line(b(72), (0, 36, 60), .15)
-    s.hatch(1, 9, 8, 8); s.wheel(30, 17, 1.0)
+    s.hatch(1, 9, 8, 8); s.wheel(29, 17, 1.0)
     for i, z in enumerate(np.linspace(-16, 18, 5)):
         for sd in (1, -1): s.bow((sd * 12.6, 12.2, z), -sd * PI / 2, .85)
     s.bow((0, 19, -39), 0, 1.15); s.rudder(5.6, 1.1); s.lantern(0, 36, 63, 1.4, (0, 34, 58.6))
