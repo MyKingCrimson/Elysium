@@ -496,7 +496,7 @@ local function steer(now: number, dt: number)
 		ShipCamera.touched(cam, now)
 	end
 	look.yaw -= delta.X * CFG.Mouse + lx * CFG.Pad * dt
-	look.pitch = math.clamp(look.pitch - delta.Y * CFG.Mouse + ly * CFG.Pad * 0.6 * dt, -0.7, 0.35)
+	look.pitch = math.clamp(look.pitch - delta.Y * CFG.Mouse + ly * CFG.Pad * 0.6 * dt, -1.1, 1.2)
 	want.rudder = math.clamp(x + (held.right and 1 or 0) - (held.left and 1 or 0), -1, 1)
 	ship.predict:steer(want.sail, want.rudder, want.brace)
 	if now > sendAt then
