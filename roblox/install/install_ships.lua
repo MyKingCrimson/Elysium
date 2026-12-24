@@ -37,6 +37,7 @@ export type Hull = {
 	speed: number, accel: number, drag: number, sway: number,
 	turn: number, turnLag: number, rudderLag: number,
 	hullHealth: number, sailHealth: number,
+	mast: { z: number, foot: number, top: number },
 	batteries: { [string]: { weapon: string, count: number, from: number, to: number, y: number } },
 	weakPoints: { Vec }, sections: { Box }, beachable: boolean, oars: number, craftable: boolean,
 }
@@ -121,6 +122,7 @@ ShipConfig.Hulls = {
 		hullHealth = 260, sailHealth = 90, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -9, to = -9, y = 3.2 },
 		},
+		mast = { z = -1, foot = 5, top = 24 }, -- where the main mast breaks, and its top
 		weakPoints = {}, sections = {
 			{ id = "bow", min = v(-4.2, -1.6, -13), max = v(4.2, 2.6, -3) },
 			{ id = "stern", min = v(-4.2, -1.6, -3), max = v(4.2, 2.6, 13) },
@@ -134,6 +136,7 @@ ShipConfig.Hulls = {
 			swivel = { weapon = "RailBow", count = 4, from = -20, to = 20, y = 4.4 },
 			fore = { weapon = "KeelHarpoon", count = 1, from = -29, to = -29, y = 5 },
 		},
+		mast = { z = 0, foot = 7, top = 44 }, -- where the main mast breaks, and its top
 		weakPoints = { v(0, 2, -12), v(0, 2, 14) }, sections = {
 			{ id = "bow", min = v(-6, -2.2, -34), max = v(6, 4, -12) },
 			{ id = "waist", min = v(-7, -2.2, -12), max = v(7, 4, 12) },
@@ -150,6 +153,7 @@ ShipConfig.Hulls = {
 			swivel = { weapon = "RailBow", count = 4, from = -24, to = 26, y = 10 },
 			fore = { weapon = "KeelHarpoon", count = 1, from = -36, to = -36, y = 9 },
 		},
+		mast = { z = 3.4, foot = 13.9, top = 67 }, -- where the main mast breaks, and its top
 		weakPoints = { v(10.5, 3, -16), v(10.5, 3, 18), v(-10.5, 3, -16), v(-10.5, 3, 18) }, sections = {
 			{ id = "bow", min = v(-8, -5, -41), max = v(8, 10, -18) },
 			{ id = "waist", min = v(-11, -5, -18), max = v(11, 9.5, 16) },
@@ -168,6 +172,7 @@ ShipConfig.Hulls = {
 			waist = { weapon = "OilThrower", count = 1, from = 4, to = 4, y = 10 },
 			aft = { weapon = "OilCask", count = 1, from = 49, to = 49, y = 8 },
 		},
+		mast = { z = 4.4, foot = 16.5, top = 80 }, -- where the main mast breaks, and its top
 		weakPoints = { v(12, 3.5, -22), v(12.3, 3.5, 0), v(12, 3.5, 22), v(-12, 3.5, -22), v(-12.3, 3.5, 0), v(-12, 3.5, 22) },
 		sections = {
 			{ id = "bow", min = v(-9, -6, -50), max = v(9, 14, -20) },
@@ -199,7 +204,14 @@ ShipConfig.Combat = {
 	BraceSpeed = 0.8, -- bracing costs a little way
 	BraceFrom = 0.2, -- seconds before a brace counts
 	Crippled = 0.22, -- share of hull health at which a ship stops fighting and can be boarded
-	CrippledSpeed = 0.12, -- share of speed left with the mast over the side
+	-- Damage a captain can see, in three steps: torn sails, then the main mast, then dead in the water.
+	MastSails = 0.35, -- the main mast breaks when this share of the sails is left
+	MastHealth = 0.45, -- or this share of the hull
+	MastFall = 2.3, -- seconds from the crack until it lies over the rail
+	MastSpeed = 0.62, MastTurn = 0.8, -- what is left of her way and her rudder without it
+	MastWreck = 14, -- seconds it hangs alongside until the crew has cut it loose
+	WreckSpeed = 0.55, WreckList = 0.08, -- and what it costs while it hangs there (share, radians)
+	CrippledSpeed = 0.12, -- share of speed left when she is dead in the water
 	CrippledList = 0.17, -- radians she lies over
 	BoardRange = 26, -- studs between hulls to throw the lines
 	BoardSpeed = 14, -- and the most the two may differ in speed
@@ -208,6 +220,7 @@ ShipConfig.Combat = {
 	RamFactor = 2.1, -- damage per stud/s of closing speed, over RamFrom
 	RamFrom = 16,
 	RamSelf = 0.25, -- share the rammer takes back
+	PushRoll = 0.052, PushRollMost = 1.15, -- how far a leviathan's blow lays a hull over: radians a second for each stud/s of push
 	WaveFrom = 0.62, -- slope of a breaking wave on the beam that hurts an unbraced ship
 	WaveDamage = 90,
 	Flood = 7, -- hull health lost per second for each open leak
@@ -677,7 +690,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipDamage', class = 'Module
 --!strict
 -- Purpose: what hits do to a ship: sections, leaks, fire, sails, weak points, crippled, sinking. Pure rules, no instances.
 -- Dependencies: ShipConfig.
--- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .mods(d).
+-- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .flags(d), .mods(d, out).
 
 local ShipConfig = require("./ShipConfig")
 local C = ShipConfig.Combat
@@ -693,7 +706,9 @@ export type Damage = {
 	hull: string, health: number, maxHealth: number, sails: number, maxSails: number,
 	sections: { [string]: number }, share: number, leaks: number, burning: number,
 	openUntil: number, volley: number, volleyAt: number, lastHit: number,
-	side: number, crippled: boolean, sinkingAt: number?, stats: { [string]: number },
+	side: number, crippled: boolean,
+	mast: boolean, wreck: number, -- the main mast stands; seconds a broken one still hangs alongside
+	mastSide: number, sinkingAt: number?, stats: { [string]: number },
 }
 
 -- how much a brace takes off, as a share of BraceCut
@@ -714,7 +729,7 @@ function ShipDamage.new(hullId: string, stats: { [string]: number }?): Damage
 		hull = hullId, health = health, maxHealth = health, sails = sails, maxSails = sails,
 		sections = sections, share = 1.6 / #hull.sections, leaks = 0, burning = 0,
 		openUntil = 0, volley = 0, volleyAt = -10, lastHit = -1000,
-		side = 1, crippled = false, sinkingAt = nil, stats = st,
+		side = 1, crippled = false, mast = true, wreck = 0, mastSide = 1, sinkingAt = nil, stats = st,
 	}
 end
 
@@ -731,6 +746,10 @@ local function lose(d: Damage, amount: number, t: number)
 	d.health = max(0, d.health - amount)
 	if not d.crippled and d.health <= d.maxHealth * C.Crippled then
 		d.crippled = true
+	end
+	if d.mast and (d.health <= d.maxHealth * C.MastHealth or d.sails <= d.maxSails * C.MastSails) then
+		-- it falls to the side the blows came from
+		d.mast, d.wreck, d.mastSide = false, C.MastWreck, d.side
 	end
 	if d.health <= 0 and not d.sinkingAt then
 		d.sinkingAt = t
@@ -800,10 +819,13 @@ function ShipDamage.tick(d: Damage, dt: number, t: number)
 	if d.sinkingAt then
 		return
 	end
+	if not d.crippled then
+		d.wreck = max(0, d.wreck - dt) -- a crippled crew has other things to do than cut it loose
+	end
 	if d.burning > 0 then
 		d.burning = max(0, d.burning - dt)
-		lose(d, 12 * dt, t)
 		d.sails = max(0, d.sails - 4 * dt)
+		lose(d, 12 * dt, t)
 	end
 	if d.leaks > 0 then
 		-- leaks alone cripple a ship but never sink it: the crew can always still fight for it
@@ -835,15 +857,30 @@ function ShipDamage.repair(d: Damage, share: number)
 	countLeaks(d)
 	d.burning = 0
 	d.crippled = d.health <= d.maxHealth * C.Crippled
+	if d.health > d.maxHealth * C.MastHealth and d.sails > d.maxSails * C.MastSails then
+		d.mast, d.wreck = true, 0
+	end
+end
+
+-- What everyone can see of it, as one number for the wire: 1 burning, 2 mast gone, 4 the wreck hangs alongside, 8 dead in the water, 16 it fell to port.
+function ShipDamage.flags(d: Damage): number
+	return (d.burning > 0 and 1 or 0) + (d.mast and 0 or 2) + (d.wreck > 0 and 4 or 0) + (d.crippled and 8 or 0) + (d.mastSide < 0 and 16 or 0)
 end
 
 -- What the damage does to the sailing, for ShipSim's mods.
 function ShipDamage.mods(d: Damage, out: { [string]: number })
 	out.sails = 0.45 + 0.55 * d.sails / d.maxSails
-	-- crippled: her mast is over the side, she lies over and is as good as dead in the water
-	out.speed = (d.stats.speed or 1) * (d.crippled and C.CrippledSpeed or 1)
-	out.list = d.crippled and -C.CrippledList * d.side or 0 -- towards the side that was hit last
-	out.turn = (d.stats.turn or 1) * (0.6 + 0.4 * (d.sections.stern or 1))
+	local way, list = 1, 0
+	if d.crippled then
+		way, list = C.CrippledSpeed, C.CrippledList -- she lies over and is as good as dead in the water
+	elseif d.wreck > 0 then
+		way, list = C.WreckSpeed, C.WreckList -- the broken mast hangs alongside and drags
+	elseif not d.mast then
+		way = C.MastSpeed
+	end
+	out.speed = (d.stats.speed or 1) * way
+	out.list = -list * (d.mast and d.side or d.mastSide) -- towards the fallen mast
+	out.turn = (d.stats.turn or 1) * (0.6 + 0.4 * (d.sections.stern or 1)) * (d.mast and 1 or C.MastTurn)
 	out.drag = d.leaks * 0.25
 end
 
@@ -853,7 +890,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWorld', class = 'ModuleS
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
 -- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
--- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
@@ -1029,9 +1066,12 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	return shots
 end
 
--- Tells everyone when a ship is crippled or starts to sink, whatever did it: a bolt, a leak, the fire or a wave.
-local function tellFate(self: World, ship: Ship, wasCrippled: boolean, wasSinking: number?, by: number?)
+-- Tells everyone when a ship loses her mast, is crippled or starts to sink, whatever did it: a bolt, a leak, the fire or a wave.
+local function tellFate(self: World, ship: Ship, wasMast: boolean, wasCrippled: boolean, wasSinking: number?, by: number?)
 	local d = ship.damage
+	if wasMast and not d.mast then
+		self.emit("mast", ship, d.mastSide, ship.state.t)
+	end
 	if d.crippled and not wasCrippled then
 		self.emit("crippled", ship, by)
 	end
@@ -1044,10 +1084,10 @@ end
 
 local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): number
 	local d = ship.damage
-	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
+	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
 	hit.brace = ship.state.brace
 	local taken = ShipDamage.hit(d, hit, ship.state.t)
-	tellFate(self, ship, wasCrippled, wasSinking, by)
+	tellFate(self, ship, wasMast, wasCrippled, wasSinking, by)
 	return taken
 end
 
@@ -1244,7 +1284,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		return
 	end
 	ShipSim.step(s, ship.input, self.sea, wind, dt)
-	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
+	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
 	ShipDamage.tick(d, dt, s.t)
 
 	-- a breaking wave square on the side
@@ -1264,7 +1304,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 			end
 		end
 	end
-	tellFate(self, ship, wasCrippled, wasSinking)
+	tellFate(self, ship, wasMast, wasCrippled, wasSinking)
 end
 
 -- studs a sinking hull has gone down, by the share of the sinking that is over: slow, then quick
@@ -1335,21 +1375,22 @@ function ShipWorld.near(self: World, x: number, z: number, radius: number): { an
 end
 
 -- A beast, a wave or a rock strikes a ship at a world place.
-function ShipWorld.strike(self: World, id: number, hit: { amount: number, kind: string, x: number?, y: number?, z: number? }): any
+function ShipWorld.strike(self: World, id: number, hit: { amount: number, kind: string, sail: number?, x: number?, y: number?, z: number? }): any
 	local ship = self.ships[id]
 	if not ship then
 		return nil
 	end
-	local section = "waist"
+	local section, side = "waist", nil :: number?
 	if hit.x and hit.z then
-		local _, _, pz = ShipSim.toShip(ship.state, hit.x, hit.y or ship.state.y, hit.z)
+		local px, _, pz = ShipSim.toShip(ship.state, hit.x, hit.y or ship.state.y, hit.z)
+		side = math.sign(px)
 		for _, box in ShipConfig.hull(ship.hull).sections do
 			if pz >= box.min.z and pz <= box.max.z then
 				section = box.id
 			end
 		end
 	end
-	local taken = hurt(self, ship, { amount = hit.amount, kind = hit.kind, section = section }, nil)
+	local taken = hurt(self, ship, { amount = hit.amount, kind = hit.kind, sail = hit.sail, section = section, side = side }, nil)
 	return { section = section, taken = taken, crippled = ship.damage.crippled, sunk = ship.damage.sinkingAt ~= nil }
 end
 
@@ -1369,7 +1410,8 @@ function ShipWorld.push(self: World, id: number, ix: number, iy: number, iz: num
 		local ox, oz = x - s.x, z - s.z
 		s.r += clamp((oz * ix - ox * iz) * k * 0.0004, -0.6, 0.6)
 	end
-	s.vr += clamp((ix * -fz + iz * fx) * k * -0.01, -0.5, 0.5)
+	s.vr += clamp((ix * -fz + iz * fx) * k * -Combat.PushRoll, -Combat.PushRollMost, Combat.PushRollMost)
+	s.vp += clamp((ix * fx + iz * fz) * k * Combat.PushRoll * 0.25, -0.35, 0.35) -- struck on the bow or the stern she nods instead
 end
 
 function ShipWorld.hold(self: World, id: number, holder: any, slow: number, seconds: number)
@@ -1449,6 +1491,15 @@ function ShipWorld.unlash(self: World, id: number)
 	end
 end
 
+-- Gives back a share of the hull and the sails; with enough of both the mast is stepped again.
+function ShipWorld.repair(self: World, id: number, share: number)
+	local ship = self.ships[id]
+	if ship then
+		ShipDamage.repair(ship.damage, share)
+		self.emit("mended", ship)
+	end
+end
+
 -- After the fight on deck is won. choice: "salvage" (her hold, and she sinks), "mend" (her timbers for ours, and she sinks), "spare" (lose nothing, gain a name).
 function ShipWorld.claim(self: World, id: number, who: Who, choice: string): (boolean, string?)
 	local a = self.ships[id]
@@ -1461,9 +1512,9 @@ function ShipWorld.claim(self: World, id: number, who: Who, choice: string): (bo
 	end
 	self:unlash(id)
 	if choice == "mend" then
-		ShipDamage.repair(a.damage, 0.4)
+		self:repair(id, 0.4)
 	elseif choice == "spare" then
-		ShipDamage.repair(b.damage, 0.15)
+		self:repair(b.id, 0.15)
 	end
 	self.emit("claimed", a, b, choice)
 	if choice ~= "spare" then
@@ -1803,9 +1854,9 @@ return ShipPredict
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipView', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill and furl, bolts in the air, the aiming line, spray.
+-- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -1824,6 +1875,9 @@ local CFG = {
 	AimDots = { [0] = 8, 12, 18, 24 }, -- by quality; level 0 still shows where the volley falls
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
 	SailSwing = 0.09, -- how much a full sail breathes
+	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
+	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
+	MastDrop = 1.6, -- studs/s2 it sinks with
 }
 
 local ShipView = {}
@@ -1886,7 +1940,27 @@ local function standIn(hullId: string): Model
 			p.Parent = m
 		end
 	end
+	-- the main mast with one plain sail, so that the breaking is seen on it too
+	local at = hull.mast
+	local mast = plain(Vector3.new(1.4, at.top - at.foot, 1.4), Theme.Color.Surface2, "Mast")
+	mast.CFrame = CFrame.new(0, (at.foot + at.top) / 2, at.z)
+	mast:SetAttribute("Falls", true)
+	mast.Parent = m
+	local stump = plain(Vector3.new(1.6, at.foot - hull.deck, 1.6), Theme.Color.Surface2, "Stump")
+	stump.CFrame = CFrame.new(0, (at.foot + hull.deck) / 2, at.z)
+	stump.Parent = m
+	local sail = plain(Vector3.new(hull.beam * 1.15, (at.top - at.foot) * 0.7, 0.3), Theme.Color.InkSoft, "SailMain")
+	sail.CFrame = CFrame.new(0, at.top - (at.top - at.foot) * 0.4, at.z - 1.6)
+	sail:SetAttribute("OpensFrom", 0)
+	sail:SetAttribute("OpensTo", 1)
+	sail:SetAttribute("Falls", true)
+	sail.Parent = m
 	return m
+end
+
+-- How far a mast has turned `age` seconds after the crack: it hangs, tips, then comes down in a rush.
+local function fallen(age: number): number
+	return math.min(CFG.MastFlat, 0.05 * (math.exp(1.62 * math.max(age, 0)) - 1))
 end
 
 function ShipView.new(id: number, hullId: string): any
@@ -1894,23 +1968,108 @@ function ShipView.new(id: number, hullId: string): any
 	local source = meshes and meshes:FindFirstChild(hullId)
 	local model = source and (source :: Model):Clone() or standIn(hullId)
 	model.Name = "Ship" .. id
-	local parts, rel, sails = {}, {}, {}
+	local parts, rel, sails, spars = {}, {}, {}, {}
 	-- the mesh model is stored in ship space: a part's CFrame is its place on the ship
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = true
 			local opens = p:GetAttribute("OpensFrom")
 			if opens then
-				table.insert(sails, { part = p, rel = p.CFrame, size = p.Size, from = opens, to = p:GetAttribute("OpensTo") or 1, furled = model:FindFirstChild("Furled" .. string.sub(p.Name, 5), true) })
+				table.insert(sails, { part = p, falls = p:GetAttribute("Falls") == true, torn = false, rel = p.CFrame, size = p.Size, from = opens, to = p:GetAttribute("OpensTo") or 1, furled = model:FindFirstChild("Furled" .. string.sub(p.Name, 5), true) })
 			else
 				table.insert(parts, p)
 				table.insert(rel, p.CFrame)
+				if p:GetAttribute("Falls") then
+					p.CanCollide = false -- nobody is pushed about by a falling mast
+					table.insert(spars, { index = #parts, part = p, clear = p.Transparency })
+				end
 			end
 		end
 	end
+	-- which sail is shot away first: the high ones, and those of the main mast last, because they go with it
+	table.sort(sails, function(a, b)
+		if a.falls ~= b.falls then
+			return b.falls
+		end
+		return (a.rel :: CFrame).Y > (b.rel :: CFrame).Y
+	end)
+	local loose = 0
+	for _, s in sails do
+		loose += s.falls and 0 or 1
+	end
 	folder.Parent = workspace
 	model.Parent = folder
-	return setmetatable({ id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0 }, ShipView)
+	return setmetatable({
+		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
+		spars = spars, loose = loose, mast = nil :: any,
+	}, ShipView)
+end
+
+local function showSpars(self: any, shown: boolean)
+	for _, s in self.spars do
+		s.part.Transparency = shown and s.clear or 1
+	end
+end
+
+-- side: 1 starboard, -1 port. at: when it cracked, on the server's clock; long ago for somebody who comes by later.
+function ShipView.mastDown(self: any, side: number, at: number)
+	if not self.mast then
+		self.mast = { side = side, at = at, landed = workspace:GetServerTimeNow() - at > ShipConfig.Combat.MastFall + 1, cutAt = nil, gone = false }
+	end
+end
+
+function ShipView.mastUp(self: any)
+	if self.mast then
+		self.mast = nil
+		showSpars(self, true)
+	end
+end
+
+function ShipView.cutLoose(self: any, at: number)
+	if self.mast and not self.mast.cutAt then
+		self.mast.cutAt = at
+	end
+end
+
+-- share: what is left of her sails. They go one by one; the main mast's stay until it breaks.
+function ShipView.tear(self: any, share: number)
+	local last = ShipConfig.Combat.MastSails
+	local gone = math.floor((1 - math.clamp((share - last) / (1 - last), 0, 1)) * (self.loose + 0.99))
+	for i, s in self.sails do
+		s.torn = not s.falls and i <= gone
+	end
+end
+
+-- The frame that carries everything on the broken mast, or nil while it stands.
+local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
+	local m = self.mast
+	if not m then
+		return nil
+	end
+	local at = ShipConfig.hull(self.hull).mast
+	local turn = fallen(now - m.at)
+	if turn >= CFG.MastFlat then
+		turn += 0.03 * math.sin(now * 1.3) -- the water lifts its top
+	end
+	local down = CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, -m.side * turn)
+	if not m.landed and turn >= CFG.MastFlat then
+		m.landed = true
+		for _, k in { 0.45, 0.72, 1 } do
+			ShipView.burst("splash", cf * down * Vector3.new(0, (at.top - at.foot) * k, 0))
+		end
+	elseif not m.cracked and now - m.at < 1 then
+		m.cracked = true
+		ShipView.burst("wood", cf * Vector3.new(0, at.foot, at.z))
+	end
+	if m.cutAt then
+		local since = now - m.cutAt
+		if since > CFG.MastGone and not m.gone then
+			m.gone = true
+			showSpars(self, false)
+		end
+		down = CFrame.new(m.side * since * 1.5, -CFG.MastDrop * since * since, since * since * 3) * down
+	end
+	return cf * down * CFrame.new(0, -at.foot, -at.z)
 end
 
 function ShipView.cframe(p: any): CFrame
@@ -1924,21 +2083,32 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
 	for i, r in self.rel do
 		frames[i] = cf * r
 	end
+	local broken = mastFrame(self, cf, now)
+	if broken then
+		for _, s in self.spars do
+			frames[s.index] = broken * self.rel[s.index]
+		end
+	end
 	workspace:BulkMoveTo(self.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	local set = ShipSim.stage(sim.sail, "set")
 	for _, s in self.sails do
 		local k = math.clamp((set - s.from) / (s.to - s.from), 0, 1)
 		k = k * k * (3 - 2 * k)
+		if s.torn or s.falls and broken then
+			-- shot away; on the broken mast it hangs in a heap until the sea has it
+			k = s.torn and 0 or self.mast.gone and 0 or math.max(k * 0.4, 0.15)
+		end
+		local base = s.falls and broken or cf
 		local shown = k > 0.03
 		s.part.Transparency = shown and 0 or 1
 		if shown then
 			local breath = 1 + CFG.SailSwing * math.sin(now * 2.3 + s.rel.Z)
 			s.part.Size = Vector3.new(s.size.X * (0.97 + 0.03 * k), s.size.Y * k, s.size.Z * k * breath)
 			-- it hangs from its yard: the top edge stays, the foot rises
-			s.part.CFrame = cf * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
+			s.part.CFrame = base * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
 		end
 		if s.furled then
-			s.furled.Transparency = k < 0.35 and 0 or 1
+			s.furled.Transparency = (k < 0.35 and not s.torn and not (s.falls and broken)) and 0 or 1
 		end
 	end
 	if sim.slam > 0.3 and now > self.sprayAt then
@@ -2009,9 +2179,10 @@ function ShipView.frame(now: number)
 	end
 end
 
-local LOOK: { [string]: { color: string, size: number, speed: number, life: number } } = {
-	splash = { color = "Ink", size = 5, speed = 46, life = 1.5 },
-	spray = { color = "Ink", size = 7, speed = 34, life = 1.7 },
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local LOOK: { [string]: { color: string, picture: string?, size: number, speed: number, life: number } } = {
+	splash = { color = "Ink", picture = SMOKE, size = 5, speed = 46, life = 1.5 },
+	spray = { color = "Ink", picture = SMOKE, size = 7, speed = 34, life = 1.7 },
 	wood = { color = "Surface2", size = 1.6, speed = 30, life = 1.2 },
 	oil = { color = "Alarm", size = 5, speed = 18, life = 1.0 },
 }
@@ -2026,6 +2197,7 @@ function ShipView.burst(kind: string, at: Vector3)
 	part.Parent = folder
 	local e = part:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
 	e.Color = ColorSequence.new(Theme.Color[look.color])
+	e.Texture = look.picture or "rbxasset://textures/particles/sparkles_main.dds"
 	e.Size = NumberSequence.new(look.size * 0.4, look.size)
 	e.Transparency = NumberSequence.new(0.35, 1)
 	e.Speed = NumberRange.new(look.speed * 0.4, look.speed)
@@ -2083,6 +2255,9 @@ local ShipGunnery = require(Ships.ShipGunnery) :: any
 local ShipPredict = require(Ships.ShipPredict) :: any
 local ShipDeck = require(Ships.ShipDeck) :: any
 local ShipView = require(Ships.ShipView) :: any
+local ShipCamera = require(Ships.ShipCamera) :: any
+local ShipFire = require(Ships.ShipFire) :: any
+local ShipCrew = require(Ships.ShipCrew) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -2091,7 +2266,6 @@ local Net = ShipConfig.Net
 local K = Enum.KeyCode
 
 local CFG = {
-	Camera = { Up = 26, Back = 30, SideUp = 30, Fov = 70, Ease = 3.5, RollShare = 0.22, AboveSea = 7, AimZoom = 0.8 },
 	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second
 	RiderHz = 15,
 	Bind = "ElysiumShipHelm",
@@ -2115,7 +2289,7 @@ local look = { yaw = 0, pitch = -0.12 } -- the camera, against the ship's own he
 local aiming = false
 local ready: { [string]: number } = {}
 local sendAt, riderAt, frameNo = 0, 0, 0
-local camYaw, camY = nil :: number?, 0
+local cam = ShipCamera.new(0, 0)
 local points = table.create(64, Vector3.zero)
 local hud: any
 
@@ -2132,17 +2306,41 @@ end
 
 ---------------------------------------------------------------------- the ships
 
+-- What can be seen of the damage (ShipDamage.flags). The events bring the exact moment; this puts right whoever missed them.
+local function setFlags(ship: any, flags: number, at: number, new: boolean?)
+	if flags == ship.flags or at < (ship.flagsFrom or 0) then
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	local down, wreck = bit32.btest(flags, 2), bit32.btest(flags, 4)
+	if down then
+		-- a state may overtake the event that says so
+		ship.view:mastDown(bit32.btest(flags, 16) and -1 or 1, (new or not wreck) and now - 60 or at)
+		if not wreck then
+			-- seen to be cut loose just now, or gone before we came by
+			ship.view:cutLoose(bit32.btest(ship.flags, 4) and now or now - 60)
+		end
+	else
+		ship.view:mastUp()
+	end
+	ship.flags = flags
+	ship.burning, ship.crippled = bit32.btest(flags, 1), bit32.btest(flags, 8)
+end
+
 local function add(d: any)
 	if ships[d.id] then
 		return
 	end
 	local s = ShipSim.new(d.hull, 0, 0, 0, 0)
 	ShipSim.unpack(s, d.state)
+	local view = ShipView.new(d.id, d.hull)
 	ships[d.id] = {
+		crew = ShipCrew.new(d.hull, view.model), flags = 0,
 		id = d.id, hull = d.hull, owner = d.owner, helm = d.helm, npc = d.npc, health = d.health, maxHealth = d.maxHealth,
-		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), view = ShipView.new(d.id, d.hull),
+		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), view = view,
 		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0 },
 	}
+	setFlags(ships[d.id], d.flags or 0, d.state[1], true)
 end
 
 local function drop(id: number)
@@ -2150,6 +2348,8 @@ local function drop(id: number)
 	if not ship then
 		return
 	end
+	ship.crew:destroy()
+	ShipFire.drop(id)
 	ship.view:destroy()
 	ships[id] = nil
 	if mine == id then
@@ -2158,7 +2358,7 @@ local function drop(id: number)
 	end
 end
 
-local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, sail: number, rudder: number, brace: boolean)
+local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, sail: number, rudder: number, brace: boolean, flags: number)
 	local ship = ships[id]
 	if not ship then
 		return
@@ -2168,7 +2368,12 @@ local function onState(id: number, packed: { number }, lag: number, health: numb
 		return -- unreliable messages may overtake each other
 	end
 	ship.last = packed[1]
-	ship.health, ship.sails, ship.openUntil = health, sails, openUntil
+	ship.health, ship.openUntil = health, openUntil
+	setFlags(ship, flags, packed[1])
+	if sails ~= ship.sails then
+		ship.sails = sails
+		ship.view:tear(sails)
+	end
 	if not (helm and mine == id) then
 		-- somebody else steers: the same inputs give the same ship here
 		p:steer(sail, rudder, brace)
@@ -2367,33 +2572,29 @@ local function drawHud(now: number)
 end
 
 local cameraWas: Enum.CameraType? = nil
-local function camera(dt: number)
+local seen: any = { look = look, sea = nil }
+local foeAt = { x = 0, z = 0 }
+local function camera(now: number, dt: number)
 	local ship = mine and ships[mine]
-	local cam = workspace.CurrentCamera
-	if not helm or not ship or not cam then
+	local lens = workspace.CurrentCamera
+	if not helm or not ship or not lens then
 		return
 	end
-	local C = CFG.Camera
-	local pose, hull, sim = ship.predict.pose, ShipConfig.hull(ship.hull), ship.predict.sim
-	local size = hull.length / 100
-	-- the camera follows the ship's course and height softly, so the hull heaves and leans inside a calm frame
-	local turn = camYaw and (pose.yaw - camYaw + math.pi) % (2 * math.pi) - math.pi or 0
-	local yaw = camYaw and camYaw + turn * (1 - math.exp(-dt * C.Ease * 0.5)) or pose.yaw
-	camYaw = yaw
-	camY += (pose.y - camY) * (1 - math.exp(-dt * C.Ease))
-	local broad = math.abs(math.sin(look.yaw))
-	local back = (hull.length * 0.62 + C.Back + ShipSim.stage(sim.sail, "cameraBack")) * (1 - 0.35 * broad) * (aiming and C.AimZoom or 1)
-	local up = (C.Up + (C.SideUp - C.Up) * broad) * math.max(size, 0.4)
-	local rot = CFrame.Angles(0, yaw + look.yaw, 0)
-	local at = Vector3.new(pose.x, camY + up, pose.z) + rot:VectorToWorldSpace(Vector3.new(0, 0, back))
-	local now = workspace:GetServerTimeNow()
-	local low = Sea.height(at.X, at.Z, now) + C.AboveSea
-	if at.Y < low then
-		at = Vector3.new(at.X, low, at.Z)
+	local foeId = ShipCamera.foe(cam, now)
+	local foe = foeId and ships[foeId]
+	if foe then
+		foeAt.x, foeAt.z = foe.predict.pose.x, foe.predict.pose.z
 	end
-	cam.CameraType = Enum.CameraType.Scriptable
-	cam.CFrame = CFrame.new(at) * rot * CFrame.Angles(look.pitch, 0, pose.roll * C.RollShare * math.cos(look.yaw))
-	cam.FieldOfView = C.Fov + (sim.sail > 2 and 4 * (sim.sail - 2) or 0) - (aiming and 8 or 0)
+	seen.pose, seen.hull, seen.sail, seen.aiming = ship.predict.pose, ship.hull, ship.predict.sim.sail, aiming
+	seen.foe = foe and foeAt or nil
+	seen.aspect = lens.ViewportSize.X / math.max(lens.ViewportSize.Y, 1)
+	seen.sea = seen.sea or function(x: number, z: number): number
+		return Sea.height(x, z, workspace:GetServerTimeNow())
+	end
+	local x, y, z, yaw, pitch, roll, fov = ShipCamera.frame(cam, now, dt, seen)
+	lens.CameraType = Enum.CameraType.Scriptable
+	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, roll)
+	lens.FieldOfView = fov
 end
 
 local function steer(now: number, dt: number)
@@ -2410,6 +2611,9 @@ local function steer(now: number, dt: number)
 		end
 	end
 	local delta = UserInputService:GetMouseDelta()
+	if delta.Magnitude > 0.5 or lx ~= 0 or ly ~= 0 then
+		ShipCamera.touched(cam, now)
+	end
 	look.yaw -= delta.X * CFG.Mouse + lx * CFG.Pad * dt
 	look.pitch = math.clamp(look.pitch - delta.Y * CFG.Mouse + ly * CFG.Pad * 0.6 * dt, -0.7, 0.35)
 	want.rudder = math.clamp(x + (held.right and 1 or 0) - (held.left and 1 or 0), -1, 1)
@@ -2441,9 +2645,10 @@ local function helmTaken(id: number)
 	helm = true
 	local s = ships[id].predict
 	want.sail, want.rudder, want.brace = math.round(s.sim.sail), 0, false
-	look.yaw, look.pitch, camYaw, camY = 0, -0.12, nil, s.pose.y
-	local cam = workspace.CurrentCamera
-	cameraWas = cam and cam.CameraType or nil
+	look.yaw, look.pitch = 0, -0.12
+	cam = ShipCamera.new(s.pose.yaw, s.pose.y)
+	local eye = workspace.CurrentCamera
+	cameraWas = eye and eye.CameraType or nil
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	for _, a in ACTIONS do
 		ContextActionService:BindActionAtPriority(a[1], action, UI.isTouch(), PRIORITY, table.unpack(a, 3))
@@ -2463,9 +2668,9 @@ function ShipClient.leaveHelm()
 		ContextActionService:UnbindAction(a[1])
 	end
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	local cam = workspace.CurrentCamera
-	if cam then
-		cam.CameraType = cameraWas or Enum.CameraType.Custom
+	local eye = workspace.CurrentCamera
+	if eye then
+		eye.CameraType = cameraWas or Enum.CameraType.Custom
 	end
 	ShipView.hideAim()
 	remotes.Ask:FireServer("leave")
@@ -2500,18 +2705,62 @@ function on.fired(id: number, b: string, yaw: number, pitch: number, seed: numbe
 		ready[b] = s.t + ShipConfig.weapon(weapon).reload
 	end
 end
-function on.hit(id: number, _section: string, x: number, y: number, z: number, _taken: number, weapon: string, born: number)
+function on.hit(id: number, _section: string, x: number, y: number, z: number, taken: number, weapon: string, born: number, from: number?)
 	local ship = ships[id]
 	if ship then
 		ShipView.stopBolt(born)
 		local wx, wy, wz = ShipSim.toWorld(ship.predict.pose, x, y, z)
-		ShipView.burst(ShipConfig.weapon(weapon).burn and "oil" or "wood", Vector3.new(wx, wy, wz))
+		local oil = ShipConfig.weapon(weapon).burn ~= nil
+		ShipView.burst(oil and "oil" or "wood", Vector3.new(wx, wy, wz))
+		if oil then
+			ShipFire.seat(id, x, y, z)
+		end
+		local now = workspace:GetServerTimeNow()
+		if id == mine and from then
+			ShipCamera.fight(cam, now, from)
+			ShipCamera.struck(cam, now, x, taken / 60)
+		elseif from == mine then
+			ShipCamera.fight(cam, now, id)
+		end
 	end
 end
 function on.boons(id: number, maxHealth: number)
 	local ship = ships[id]
 	if ship then
 		ship.maxHealth = maxHealth
+	end
+end
+-- the sea and the great beasts strike without a bolt: the same short kick, and the picture stays put
+function on.wave(id: number, taken: number)
+	local ship = ships[id]
+	if ship and id == mine then
+		ShipCamera.struck(cam, workspace:GetServerTimeNow(), -ship.predict.pose.roll, taken / 90)
+	end
+end
+function on.rammed(a: number, b: number, closing: number)
+	local other = a == mine and ships[b] or b == mine and ships[a]
+	if other and mine then
+		local now = workspace:GetServerTimeNow()
+		local p = other.predict.pose
+		ShipCamera.fight(cam, now, other.id)
+		ShipCamera.struck(cam, now, (ShipSim.toShip(ships[mine].predict.pose, p.x, p.y, p.z)), closing / 40)
+	end
+end
+function on.mast(id: number, side: number, at: number)
+	local ship = ships[id]
+	if ship then
+		ship.view:mastDown(side, at)
+		ship.flags, ship.flagsFrom = bit32.bor(ship.flags, 2 + 4 + (side < 0 and 16 or 0)), at
+		if id == mine then
+			UI.toast("shipMast", "The main mast is gone", "It drags alongside until the crew has cut it loose.", "warn", 5)
+		end
+	end
+end
+function on.mended(id: number, flags: number, at: number)
+	local ship = ships[id]
+	if ship then
+		ship.flagsFrom = at
+		setFlags(ship, flags, at)
 	end
 end
 function on.crippled(id: number)
@@ -2561,8 +2810,8 @@ end
 local function frame(dt: number)
 	local now = workspace:GetServerTimeNow()
 	frameNo += 1
-	local cam = workspace.CurrentCamera
-	local eye = cam and cam.CFrame.Position or Vector3.zero
+	local lens = workspace.CurrentCamera
+	local eye = lens and lens.CFrame.Position or Vector3.zero
 	steer(now, dt)
 	table.clear(Wakes)
 	for id, ship in ships do
@@ -2573,7 +2822,14 @@ local function frame(dt: number)
 			if ship.sinkingAt then
 				pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 			end
-			ship.view:pose(pose, s, now)
+			local cf = ship.view:pose(pose, s, now)
+			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
+			local brace = ship.predict.input.brace
+			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, pose.roll)
+			if brace and not ship.called and id == mine then
+				ship.crew:shout()
+			end
+			ship.called = brace
 			local w = ship.wake
 			w.x, w.z, w.yaw, w.speed, w.slam = pose.x, pose.z, pose.yaw, s.u, s.slam
 		end
@@ -2583,8 +2839,9 @@ local function frame(dt: number)
 	end
 	carry(now)
 	placeRiders(now)
-	camera(dt)
+	camera(now, dt)
 	ShipView.frame(now)
+	ShipFire.frame(now)
 	drawHud(now)
 end
 
@@ -2616,10 +2873,14 @@ function ShipClient.start()
 	end
 	remotes = ReplicatedStorage:WaitForChild("ShipRemotes")
 	buildHud()
-	ShipView.setQuality(player:GetAttribute("Quality") or 2)
-	table.insert(cons, player:GetAttributeChangedSignal("Quality"):Connect(function()
-		ShipView.setQuality(player:GetAttribute("Quality") or 2)
-	end))
+	local function quality()
+		local level = player:GetAttribute("Quality") or 2
+		ShipView.setQuality(level)
+		ShipFire.setQuality(level)
+		ShipCrew.setQuality(level)
+	end
+	quality()
+	table.insert(cons, player:GetAttributeChangedSignal("Quality"):Connect(quality))
 	table.insert(cons, remotes.State.OnClientEvent:Connect(onState))
 	table.insert(cons, remotes.Rider.OnClientEvent:Connect(onRider))
 	table.insert(cons, remotes.Event.OnClientEvent:Connect(function(name, ...)
@@ -2667,6 +2928,7 @@ local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
 local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipWorld = require(Ships:WaitForChild("ShipWorld")) :: any
 local ShipCaptain = require(Ships:WaitForChild("ShipCaptain")) :: any
+local ShipDamage = require(Ships:WaitForChild("ShipDamage")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 
@@ -2733,7 +2995,7 @@ local function describe(ship: any): { [string]: any }
 	local d = ship.damage
 	return {
 		id = ship.id, hull = ship.hull, owner = ship.owner and ship.owner.UserId or 0, helm = ship.helm and ship.helm.UserId or 0,
-		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, state = ShipSim.pack(ship.state),
+		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = ShipDamage.flags(d), state = ShipSim.pack(ship.state),
 	}
 end
 
@@ -2774,7 +3036,7 @@ function on.fired(ship, battery, yaw, pitch, seed, weapon)
 end
 function on.hit(ship, section, x, y, z, taken, shot, t, from)
 	lastHitBy[ship.id] = from
-	tell(ship, "hit", ship.id, section, x, y, z, math.round(taken), shot.weapon, shot.born)
+	tell(ship, "hit", ship.id, section, x, y, z, math.round(taken), shot.weapon, shot.born, from)
 end
 function on.splash(_x, _z, _shot) end -- each client sees its own splash
 function on.rammed(a, b, closing)
@@ -2782,6 +3044,12 @@ function on.rammed(a, b, closing)
 end
 function on.wave(ship, taken)
 	tell(ship, "wave", ship.id, math.round(taken))
+end
+function on.mast(ship, side, t)
+	tell(ship, "mast", ship.id, side, t)
+end
+function on.mended(ship)
+	tell(ship, "mended", ship.id, ShipDamage.flags(ship.damage), ship.state.t)
 end
 function on.crippled(ship)
 	tell(ship, "crippled", ship.id)
@@ -3050,9 +3318,9 @@ local function beat(dt: number)
 			ship.state.u *= 0.5
 		end
 		local d, m, i = ship.damage, ship.state.mods, ship.input
-		local packed = ShipSim.pack(ship.state)
+		local packed, flags = ShipSim.pack(ship.state), ShipDamage.flags(d)
 		eachNear(ship, function(player)
-			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, i.sail, i.rudder, i.brace)
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, i.sail, i.rudder, i.brace, flags)
 		end)
 	end
 end
@@ -3163,8 +3431,13 @@ local function admin(op: string, player: Player, args: any): any
 	elseif op == "hit" then
 		world:strike(ship.id, { amount = ship.damage.maxHealth * 0.25, kind = "tail", x = p.X, y = p.Y, z = p.Z })
 		return { ok = true, msg = "A quarter of her hull is gone." }
+	elseif op == "mast" then
+		-- tear her sails down to where the mast gives way
+		local d = ship.damage
+		world:strike(ship.id, { amount = 1, sail = d.sails, kind = "tail", x = p.X, y = p.Y, z = p.Z })
+		return { ok = true, msg = d.crippled and "She is already dead in the water." or "Her main mast comes down." }
 	elseif op == "mend" then
-		require(Ships.ShipDamage :: any).repair(ship.damage, 1)
+		world:repair(ship.id, 1)
 		return { ok = true, msg = "She is whole again." }
 	end
 	return { ok = false, msg = "Unknown ship tool." }
@@ -3252,8 +3525,9 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 				{ text = "Foe", width = 80, onClick = function() call("Ship", "spawn", { id = id, foe = true }) end },
 			}, 40 + i)
 		end
-		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, OR MAKE HER WHOLE", {
+		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, BREAK HER MAST, OR MAKE HER WHOLE", {
 			{ text = "Hit", width = 80, onClick = function() call("Ship", "hit") end },
+			{ text = "Mast", width = 80, onClick = function() call("Ship", "mast") end },
 			{ text = "Mend", width = 80, onClick = function() call("Ship", "mend") end },
 			{ text = "Clear all", width = 100, onClick = function() call("Ship", "clear") end },
 		}, 49)

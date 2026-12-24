@@ -69,7 +69,7 @@ local function count(p)
 	end
 	return n
 end
-local broken
+local fallen, broken
 for _, p in plan do p.count = count end
 for i = 0, 31 / DT do
 	local t = i * DT
@@ -102,9 +102,13 @@ for i = 0, 31 / DT do
 		end
 	end
 	Dmg.tick(da, DT, a.t); Dmg.tick(db, DT, a.t); Dmg.mods(da, a.mods); Dmg.mods(db, b.mods)
+	if not db.mast and not fallen then
+		fallen = true
+		print(string.format("M %.4f", a.t))
+	end
 	if db.crippled and not broken then
 		broken = true
-		print(string.format("M %.4f", a.t))
+		print(string.format("K %.4f", a.t))
 	end
 	local yaw, pitch = lay(a, b, "RibBow", 4)
 	print(string.format("A %.4f %.4f %.4f", a.t, yaw, pitch))

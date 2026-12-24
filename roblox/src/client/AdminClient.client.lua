@@ -570,8 +570,9 @@ local function build()
 				{ text = "Foe", width = 80, onClick = function() call("Ship", "spawn", { id = id, foe = true }) end },
 			}, 40 + i)
 		end
-		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, OR MAKE HER WHOLE", {
+		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, BREAK HER MAST, OR MAKE HER WHOLE", {
 			{ text = "Hit", width = 80, onClick = function() call("Ship", "hit") end },
+			{ text = "Mast", width = 80, onClick = function() call("Ship", "mast") end },
 			{ text = "Mend", width = 80, onClick = function() call("Ship", "mend") end },
 			{ text = "Clear all", width = 100, onClick = function() call("Ship", "clear") end },
 		}, 49)

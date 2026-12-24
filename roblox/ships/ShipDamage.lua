@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what hits do to a ship: sections, leaks, fire, sails, weak points, crippled, sinking. Pure rules, no instances.
 -- Dependencies: ShipConfig.
--- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .mods(d).
+-- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .flags(d), .mods(d, out).
 
 local ShipConfig = require("./ShipConfig")
 local C = ShipConfig.Combat
@@ -17,7 +17,9 @@ export type Damage = {
 	hull: string, health: number, maxHealth: number, sails: number, maxSails: number,
 	sections: { [string]: number }, share: number, leaks: number, burning: number,
 	openUntil: number, volley: number, volleyAt: number, lastHit: number,
-	side: number, crippled: boolean, sinkingAt: number?, stats: { [string]: number },
+	side: number, crippled: boolean,
+	mast: boolean, wreck: number, -- the main mast stands; seconds a broken one still hangs alongside
+	mastSide: number, sinkingAt: number?, stats: { [string]: number },
 }
 
 -- how much a brace takes off, as a share of BraceCut
@@ -38,7 +40,7 @@ function ShipDamage.new(hullId: string, stats: { [string]: number }?): Damage
 		hull = hullId, health = health, maxHealth = health, sails = sails, maxSails = sails,
 		sections = sections, share = 1.6 / #hull.sections, leaks = 0, burning = 0,
 		openUntil = 0, volley = 0, volleyAt = -10, lastHit = -1000,
-		side = 1, crippled = false, sinkingAt = nil, stats = st,
+		side = 1, crippled = false, mast = true, wreck = 0, mastSide = 1, sinkingAt = nil, stats = st,
 	}
 end
 
@@ -55,6 +57,10 @@ local function lose(d: Damage, amount: number, t: number)
 	d.health = max(0, d.health - amount)
 	if not d.crippled and d.health <= d.maxHealth * C.Crippled then
 		d.crippled = true
+	end
+	if d.mast and (d.health <= d.maxHealth * C.MastHealth or d.sails <= d.maxSails * C.MastSails) then
+		-- it falls to the side the blows came from
+		d.mast, d.wreck, d.mastSide = false, C.MastWreck, d.side
 	end
 	if d.health <= 0 and not d.sinkingAt then
 		d.sinkingAt = t
@@ -124,10 +130,13 @@ function ShipDamage.tick(d: Damage, dt: number, t: number)
 	if d.sinkingAt then
 		return
 	end
+	if not d.crippled then
+		d.wreck = max(0, d.wreck - dt) -- a crippled crew has other things to do than cut it loose
+	end
 	if d.burning > 0 then
 		d.burning = max(0, d.burning - dt)
-		lose(d, 12 * dt, t)
 		d.sails = max(0, d.sails - 4 * dt)
+		lose(d, 12 * dt, t)
 	end
 	if d.leaks > 0 then
 		-- leaks alone cripple a ship but never sink it: the crew can always still fight for it
@@ -159,15 +168,30 @@ function ShipDamage.repair(d: Damage, share: number)
 	countLeaks(d)
 	d.burning = 0
 	d.crippled = d.health <= d.maxHealth * C.Crippled
+	if d.health > d.maxHealth * C.MastHealth and d.sails > d.maxSails * C.MastSails then
+		d.mast, d.wreck = true, 0
+	end
+end
+
+-- What everyone can see of it, as one number for the wire: 1 burning, 2 mast gone, 4 the wreck hangs alongside, 8 dead in the water, 16 it fell to port.
+function ShipDamage.flags(d: Damage): number
+	return (d.burning > 0 and 1 or 0) + (d.mast and 0 or 2) + (d.wreck > 0 and 4 or 0) + (d.crippled and 8 or 0) + (d.mastSide < 0 and 16 or 0)
 end
 
 -- What the damage does to the sailing, for ShipSim's mods.
 function ShipDamage.mods(d: Damage, out: { [string]: number })
 	out.sails = 0.45 + 0.55 * d.sails / d.maxSails
-	-- crippled: her mast is over the side, she lies over and is as good as dead in the water
-	out.speed = (d.stats.speed or 1) * (d.crippled and C.CrippledSpeed or 1)
-	out.list = d.crippled and -C.CrippledList * d.side or 0 -- towards the side that was hit last
-	out.turn = (d.stats.turn or 1) * (0.6 + 0.4 * (d.sections.stern or 1))
+	local way, list = 1, 0
+	if d.crippled then
+		way, list = C.CrippledSpeed, C.CrippledList -- she lies over and is as good as dead in the water
+	elseif d.wreck > 0 then
+		way, list = C.WreckSpeed, C.WreckList -- the broken mast hangs alongside and drags
+	elseif not d.mast then
+		way = C.MastSpeed
+	end
+	out.speed = (d.stats.speed or 1) * way
+	out.list = -list * (d.mast and d.side or d.mastSide) -- towards the fallen mast
+	out.turn = (d.stats.turn or 1) * (0.6 + 0.4 * (d.sections.stern or 1)) * (d.mast and 1 or C.MastTurn)
 	out.drag = d.leaks * 0.25
 end
 

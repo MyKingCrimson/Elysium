@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
 -- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
--- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
@@ -177,9 +177,12 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	return shots
 end
 
--- Tells everyone when a ship is crippled or starts to sink, whatever did it: a bolt, a leak, the fire or a wave.
-local function tellFate(self: World, ship: Ship, wasCrippled: boolean, wasSinking: number?, by: number?)
+-- Tells everyone when a ship loses her mast, is crippled or starts to sink, whatever did it: a bolt, a leak, the fire or a wave.
+local function tellFate(self: World, ship: Ship, wasMast: boolean, wasCrippled: boolean, wasSinking: number?, by: number?)
 	local d = ship.damage
+	if wasMast and not d.mast then
+		self.emit("mast", ship, d.mastSide, ship.state.t)
+	end
 	if d.crippled and not wasCrippled then
 		self.emit("crippled", ship, by)
 	end
@@ -192,10 +195,10 @@ end
 
 local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): number
 	local d = ship.damage
-	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
+	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
 	hit.brace = ship.state.brace
 	local taken = ShipDamage.hit(d, hit, ship.state.t)
-	tellFate(self, ship, wasCrippled, wasSinking, by)
+	tellFate(self, ship, wasMast, wasCrippled, wasSinking, by)
 	return taken
 end
 
@@ -392,7 +395,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		return
 	end
 	ShipSim.step(s, ship.input, self.sea, wind, dt)
-	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
+	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
 	ShipDamage.tick(d, dt, s.t)
 
 	-- a breaking wave square on the side
@@ -412,7 +415,7 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 			end
 		end
 	end
-	tellFate(self, ship, wasCrippled, wasSinking)
+	tellFate(self, ship, wasMast, wasCrippled, wasSinking)
 end
 
 -- studs a sinking hull has gone down, by the share of the sinking that is over: slow, then quick
@@ -483,21 +486,22 @@ function ShipWorld.near(self: World, x: number, z: number, radius: number): { an
 end
 
 -- A beast, a wave or a rock strikes a ship at a world place.
-function ShipWorld.strike(self: World, id: number, hit: { amount: number, kind: string, x: number?, y: number?, z: number? }): any
+function ShipWorld.strike(self: World, id: number, hit: { amount: number, kind: string, sail: number?, x: number?, y: number?, z: number? }): any
 	local ship = self.ships[id]
 	if not ship then
 		return nil
 	end
-	local section = "waist"
+	local section, side = "waist", nil :: number?
 	if hit.x and hit.z then
-		local _, _, pz = ShipSim.toShip(ship.state, hit.x, hit.y or ship.state.y, hit.z)
+		local px, _, pz = ShipSim.toShip(ship.state, hit.x, hit.y or ship.state.y, hit.z)
+		side = math.sign(px)
 		for _, box in ShipConfig.hull(ship.hull).sections do
 			if pz >= box.min.z and pz <= box.max.z then
 				section = box.id
 			end
 		end
 	end
-	local taken = hurt(self, ship, { amount = hit.amount, kind = hit.kind, section = section }, nil)
+	local taken = hurt(self, ship, { amount = hit.amount, kind = hit.kind, sail = hit.sail, section = section, side = side }, nil)
 	return { section = section, taken = taken, crippled = ship.damage.crippled, sunk = ship.damage.sinkingAt ~= nil }
 end
 
@@ -517,7 +521,8 @@ function ShipWorld.push(self: World, id: number, ix: number, iy: number, iz: num
 		local ox, oz = x - s.x, z - s.z
 		s.r += clamp((oz * ix - ox * iz) * k * 0.0004, -0.6, 0.6)
 	end
-	s.vr += clamp((ix * -fz + iz * fx) * k * -0.01, -0.5, 0.5)
+	s.vr += clamp((ix * -fz + iz * fx) * k * -Combat.PushRoll, -Combat.PushRollMost, Combat.PushRollMost)
+	s.vp += clamp((ix * fx + iz * fz) * k * Combat.PushRoll * 0.25, -0.35, 0.35) -- struck on the bow or the stern she nods instead
 end
 
 function ShipWorld.hold(self: World, id: number, holder: any, slow: number, seconds: number)
@@ -597,6 +602,15 @@ function ShipWorld.unlash(self: World, id: number)
 	end
 end
 
+-- Gives back a share of the hull and the sails; with enough of both the mast is stepped again.
+function ShipWorld.repair(self: World, id: number, share: number)
+	local ship = self.ships[id]
+	if ship then
+		ShipDamage.repair(ship.damage, share)
+		self.emit("mended", ship)
+	end
+end
+
 -- After the fight on deck is won. choice: "salvage" (her hold, and she sinks), "mend" (her timbers for ours, and she sinks), "spare" (lose nothing, gain a name).
 function ShipWorld.claim(self: World, id: number, who: Who, choice: string): (boolean, string?)
 	local a = self.ships[id]
@@ -609,9 +623,9 @@ function ShipWorld.claim(self: World, id: number, who: Who, choice: string): (bo
 	end
 	self:unlash(id)
 	if choice == "mend" then
-		ShipDamage.repair(a.damage, 0.4)
+		self:repair(id, 0.4)
 	elseif choice == "spare" then
-		ShipDamage.repair(b.damage, 0.15)
+		self:repair(b.id, 0.15)
 	end
 	self.emit("claimed", a, b, choice)
 	if choice ~= "spare" then

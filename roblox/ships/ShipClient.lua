@@ -16,6 +16,9 @@ local ShipGunnery = require(Ships.ShipGunnery) :: any
 local ShipPredict = require(Ships.ShipPredict) :: any
 local ShipDeck = require(Ships.ShipDeck) :: any
 local ShipView = require(Ships.ShipView) :: any
+local ShipCamera = require(Ships.ShipCamera) :: any
+local ShipFire = require(Ships.ShipFire) :: any
+local ShipCrew = require(Ships.ShipCrew) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -24,7 +27,6 @@ local Net = ShipConfig.Net
 local K = Enum.KeyCode
 
 local CFG = {
-	Camera = { Up = 26, Back = 30, SideUp = 30, Fov = 70, Ease = 3.5, RollShare = 0.22, AboveSea = 7, AimZoom = 0.8 },
 	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second
 	RiderHz = 15,
 	Bind = "ElysiumShipHelm",
@@ -48,7 +50,7 @@ local look = { yaw = 0, pitch = -0.12 } -- the camera, against the ship's own he
 local aiming = false
 local ready: { [string]: number } = {}
 local sendAt, riderAt, frameNo = 0, 0, 0
-local camYaw, camY = nil :: number?, 0
+local cam = ShipCamera.new(0, 0)
 local points = table.create(64, Vector3.zero)
 local hud: any
 
@@ -65,17 +67,41 @@ end
 
 ---------------------------------------------------------------------- the ships
 
+-- What can be seen of the damage (ShipDamage.flags). The events bring the exact moment; this puts right whoever missed them.
+local function setFlags(ship: any, flags: number, at: number, new: boolean?)
+	if flags == ship.flags or at < (ship.flagsFrom or 0) then
+		return
+	end
+	local now = workspace:GetServerTimeNow()
+	local down, wreck = bit32.btest(flags, 2), bit32.btest(flags, 4)
+	if down then
+		-- a state may overtake the event that says so
+		ship.view:mastDown(bit32.btest(flags, 16) and -1 or 1, (new or not wreck) and now - 60 or at)
+		if not wreck then
+			-- seen to be cut loose just now, or gone before we came by
+			ship.view:cutLoose(bit32.btest(ship.flags, 4) and now or now - 60)
+		end
+	else
+		ship.view:mastUp()
+	end
+	ship.flags = flags
+	ship.burning, ship.crippled = bit32.btest(flags, 1), bit32.btest(flags, 8)
+end
+
 local function add(d: any)
 	if ships[d.id] then
 		return
 	end
 	local s = ShipSim.new(d.hull, 0, 0, 0, 0)
 	ShipSim.unpack(s, d.state)
+	local view = ShipView.new(d.id, d.hull)
 	ships[d.id] = {
+		crew = ShipCrew.new(d.hull, view.model), flags = 0,
 		id = d.id, hull = d.hull, owner = d.owner, helm = d.helm, npc = d.npc, health = d.health, maxHealth = d.maxHealth,
-		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), view = ShipView.new(d.id, d.hull),
+		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), view = view,
 		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0 },
 	}
+	setFlags(ships[d.id], d.flags or 0, d.state[1], true)
 end
 
 local function drop(id: number)
@@ -83,6 +109,8 @@ local function drop(id: number)
 	if not ship then
 		return
 	end
+	ship.crew:destroy()
+	ShipFire.drop(id)
 	ship.view:destroy()
 	ships[id] = nil
 	if mine == id then
@@ -91,7 +119,7 @@ local function drop(id: number)
 	end
 end
 
-local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, sail: number, rudder: number, brace: boolean)
+local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, sail: number, rudder: number, brace: boolean, flags: number)
 	local ship = ships[id]
 	if not ship then
 		return
@@ -101,7 +129,12 @@ local function onState(id: number, packed: { number }, lag: number, health: numb
 		return -- unreliable messages may overtake each other
 	end
 	ship.last = packed[1]
-	ship.health, ship.sails, ship.openUntil = health, sails, openUntil
+	ship.health, ship.openUntil = health, openUntil
+	setFlags(ship, flags, packed[1])
+	if sails ~= ship.sails then
+		ship.sails = sails
+		ship.view:tear(sails)
+	end
 	if not (helm and mine == id) then
 		-- somebody else steers: the same inputs give the same ship here
 		p:steer(sail, rudder, brace)
@@ -300,33 +333,29 @@ local function drawHud(now: number)
 end
 
 local cameraWas: Enum.CameraType? = nil
-local function camera(dt: number)
+local seen: any = { look = look, sea = nil }
+local foeAt = { x = 0, z = 0 }
+local function camera(now: number, dt: number)
 	local ship = mine and ships[mine]
-	local cam = workspace.CurrentCamera
-	if not helm or not ship or not cam then
+	local lens = workspace.CurrentCamera
+	if not helm or not ship or not lens then
 		return
 	end
-	local C = CFG.Camera
-	local pose, hull, sim = ship.predict.pose, ShipConfig.hull(ship.hull), ship.predict.sim
-	local size = hull.length / 100
-	-- the camera follows the ship's course and height softly, so the hull heaves and leans inside a calm frame
-	local turn = camYaw and (pose.yaw - camYaw + math.pi) % (2 * math.pi) - math.pi or 0
-	local yaw = camYaw and camYaw + turn * (1 - math.exp(-dt * C.Ease * 0.5)) or pose.yaw
-	camYaw = yaw
-	camY += (pose.y - camY) * (1 - math.exp(-dt * C.Ease))
-	local broad = math.abs(math.sin(look.yaw))
-	local back = (hull.length * 0.62 + C.Back + ShipSim.stage(sim.sail, "cameraBack")) * (1 - 0.35 * broad) * (aiming and C.AimZoom or 1)
-	local up = (C.Up + (C.SideUp - C.Up) * broad) * math.max(size, 0.4)
-	local rot = CFrame.Angles(0, yaw + look.yaw, 0)
-	local at = Vector3.new(pose.x, camY + up, pose.z) + rot:VectorToWorldSpace(Vector3.new(0, 0, back))
-	local now = workspace:GetServerTimeNow()
-	local low = Sea.height(at.X, at.Z, now) + C.AboveSea
-	if at.Y < low then
-		at = Vector3.new(at.X, low, at.Z)
+	local foeId = ShipCamera.foe(cam, now)
+	local foe = foeId and ships[foeId]
+	if foe then
+		foeAt.x, foeAt.z = foe.predict.pose.x, foe.predict.pose.z
 	end
-	cam.CameraType = Enum.CameraType.Scriptable
-	cam.CFrame = CFrame.new(at) * rot * CFrame.Angles(look.pitch, 0, pose.roll * C.RollShare * math.cos(look.yaw))
-	cam.FieldOfView = C.Fov + (sim.sail > 2 and 4 * (sim.sail - 2) or 0) - (aiming and 8 or 0)
+	seen.pose, seen.hull, seen.sail, seen.aiming = ship.predict.pose, ship.hull, ship.predict.sim.sail, aiming
+	seen.foe = foe and foeAt or nil
+	seen.aspect = lens.ViewportSize.X / math.max(lens.ViewportSize.Y, 1)
+	seen.sea = seen.sea or function(x: number, z: number): number
+		return Sea.height(x, z, workspace:GetServerTimeNow())
+	end
+	local x, y, z, yaw, pitch, roll, fov = ShipCamera.frame(cam, now, dt, seen)
+	lens.CameraType = Enum.CameraType.Scriptable
+	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, roll)
+	lens.FieldOfView = fov
 end
 
 local function steer(now: number, dt: number)
@@ -343,6 +372,9 @@ local function steer(now: number, dt: number)
 		end
 	end
 	local delta = UserInputService:GetMouseDelta()
+	if delta.Magnitude > 0.5 or lx ~= 0 or ly ~= 0 then
+		ShipCamera.touched(cam, now)
+	end
 	look.yaw -= delta.X * CFG.Mouse + lx * CFG.Pad * dt
 	look.pitch = math.clamp(look.pitch - delta.Y * CFG.Mouse + ly * CFG.Pad * 0.6 * dt, -0.7, 0.35)
 	want.rudder = math.clamp(x + (held.right and 1 or 0) - (held.left and 1 or 0), -1, 1)
@@ -374,9 +406,10 @@ local function helmTaken(id: number)
 	helm = true
 	local s = ships[id].predict
 	want.sail, want.rudder, want.brace = math.round(s.sim.sail), 0, false
-	look.yaw, look.pitch, camYaw, camY = 0, -0.12, nil, s.pose.y
-	local cam = workspace.CurrentCamera
-	cameraWas = cam and cam.CameraType or nil
+	look.yaw, look.pitch = 0, -0.12
+	cam = ShipCamera.new(s.pose.yaw, s.pose.y)
+	local eye = workspace.CurrentCamera
+	cameraWas = eye and eye.CameraType or nil
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	for _, a in ACTIONS do
 		ContextActionService:BindActionAtPriority(a[1], action, UI.isTouch(), PRIORITY, table.unpack(a, 3))
@@ -396,9 +429,9 @@ function ShipClient.leaveHelm()
 		ContextActionService:UnbindAction(a[1])
 	end
 	UserInputService.MouseBehavior = Enum.MouseBehavior.Default
-	local cam = workspace.CurrentCamera
-	if cam then
-		cam.CameraType = cameraWas or Enum.CameraType.Custom
+	local eye = workspace.CurrentCamera
+	if eye then
+		eye.CameraType = cameraWas or Enum.CameraType.Custom
 	end
 	ShipView.hideAim()
 	remotes.Ask:FireServer("leave")
@@ -433,18 +466,62 @@ function on.fired(id: number, b: string, yaw: number, pitch: number, seed: numbe
 		ready[b] = s.t + ShipConfig.weapon(weapon).reload
 	end
 end
-function on.hit(id: number, _section: string, x: number, y: number, z: number, _taken: number, weapon: string, born: number)
+function on.hit(id: number, _section: string, x: number, y: number, z: number, taken: number, weapon: string, born: number, from: number?)
 	local ship = ships[id]
 	if ship then
 		ShipView.stopBolt(born)
 		local wx, wy, wz = ShipSim.toWorld(ship.predict.pose, x, y, z)
-		ShipView.burst(ShipConfig.weapon(weapon).burn and "oil" or "wood", Vector3.new(wx, wy, wz))
+		local oil = ShipConfig.weapon(weapon).burn ~= nil
+		ShipView.burst(oil and "oil" or "wood", Vector3.new(wx, wy, wz))
+		if oil then
+			ShipFire.seat(id, x, y, z)
+		end
+		local now = workspace:GetServerTimeNow()
+		if id == mine and from then
+			ShipCamera.fight(cam, now, from)
+			ShipCamera.struck(cam, now, x, taken / 60)
+		elseif from == mine then
+			ShipCamera.fight(cam, now, id)
+		end
 	end
 end
 function on.boons(id: number, maxHealth: number)
 	local ship = ships[id]
 	if ship then
 		ship.maxHealth = maxHealth
+	end
+end
+-- the sea and the great beasts strike without a bolt: the same short kick, and the picture stays put
+function on.wave(id: number, taken: number)
+	local ship = ships[id]
+	if ship and id == mine then
+		ShipCamera.struck(cam, workspace:GetServerTimeNow(), -ship.predict.pose.roll, taken / 90)
+	end
+end
+function on.rammed(a: number, b: number, closing: number)
+	local other = a == mine and ships[b] or b == mine and ships[a]
+	if other and mine then
+		local now = workspace:GetServerTimeNow()
+		local p = other.predict.pose
+		ShipCamera.fight(cam, now, other.id)
+		ShipCamera.struck(cam, now, (ShipSim.toShip(ships[mine].predict.pose, p.x, p.y, p.z)), closing / 40)
+	end
+end
+function on.mast(id: number, side: number, at: number)
+	local ship = ships[id]
+	if ship then
+		ship.view:mastDown(side, at)
+		ship.flags, ship.flagsFrom = bit32.bor(ship.flags, 2 + 4 + (side < 0 and 16 or 0)), at
+		if id == mine then
+			UI.toast("shipMast", "The main mast is gone", "It drags alongside until the crew has cut it loose.", "warn", 5)
+		end
+	end
+end
+function on.mended(id: number, flags: number, at: number)
+	local ship = ships[id]
+	if ship then
+		ship.flagsFrom = at
+		setFlags(ship, flags, at)
 	end
 end
 function on.crippled(id: number)
@@ -494,8 +571,8 @@ end
 local function frame(dt: number)
 	local now = workspace:GetServerTimeNow()
 	frameNo += 1
-	local cam = workspace.CurrentCamera
-	local eye = cam and cam.CFrame.Position or Vector3.zero
+	local lens = workspace.CurrentCamera
+	local eye = lens and lens.CFrame.Position or Vector3.zero
 	steer(now, dt)
 	table.clear(Wakes)
 	for id, ship in ships do
@@ -506,7 +583,14 @@ local function frame(dt: number)
 			if ship.sinkingAt then
 				pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 			end
-			ship.view:pose(pose, s, now)
+			local cf = ship.view:pose(pose, s, now)
+			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
+			local brace = ship.predict.input.brace
+			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, pose.roll)
+			if brace and not ship.called and id == mine then
+				ship.crew:shout()
+			end
+			ship.called = brace
 			local w = ship.wake
 			w.x, w.z, w.yaw, w.speed, w.slam = pose.x, pose.z, pose.yaw, s.u, s.slam
 		end
@@ -516,8 +600,9 @@ local function frame(dt: number)
 	end
 	carry(now)
 	placeRiders(now)
-	camera(dt)
+	camera(now, dt)
 	ShipView.frame(now)
+	ShipFire.frame(now)
 	drawHud(now)
 end
 
@@ -549,10 +634,14 @@ function ShipClient.start()
 	end
 	remotes = ReplicatedStorage:WaitForChild("ShipRemotes")
 	buildHud()
-	ShipView.setQuality(player:GetAttribute("Quality") or 2)
-	table.insert(cons, player:GetAttributeChangedSignal("Quality"):Connect(function()
-		ShipView.setQuality(player:GetAttribute("Quality") or 2)
-	end))
+	local function quality()
+		local level = player:GetAttribute("Quality") or 2
+		ShipView.setQuality(level)
+		ShipFire.setQuality(level)
+		ShipCrew.setQuality(level)
+	end
+	quality()
+	table.insert(cons, player:GetAttributeChangedSignal("Quality"):Connect(quality))
 	table.insert(cons, remotes.State.OnClientEvent:Connect(onState))
 	table.insert(cons, remotes.Rider.OnClientEvent:Connect(onRider))
 	table.insert(cons, remotes.Event.OnClientEvent:Connect(function(name, ...)

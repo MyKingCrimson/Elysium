@@ -1,7 +1,7 @@
 --!strict
--- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill and furl, bolts in the air, the aiming line, spray.
+-- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -20,6 +20,9 @@ local CFG = {
 	AimDots = { [0] = 8, 12, 18, 24 }, -- by quality; level 0 still shows where the volley falls
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
 	SailSwing = 0.09, -- how much a full sail breathes
+	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
+	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
+	MastDrop = 1.6, -- studs/s2 it sinks with
 }
 
 local ShipView = {}
@@ -82,7 +85,27 @@ local function standIn(hullId: string): Model
 			p.Parent = m
 		end
 	end
+	-- the main mast with one plain sail, so that the breaking is seen on it too
+	local at = hull.mast
+	local mast = plain(Vector3.new(1.4, at.top - at.foot, 1.4), Theme.Color.Surface2, "Mast")
+	mast.CFrame = CFrame.new(0, (at.foot + at.top) / 2, at.z)
+	mast:SetAttribute("Falls", true)
+	mast.Parent = m
+	local stump = plain(Vector3.new(1.6, at.foot - hull.deck, 1.6), Theme.Color.Surface2, "Stump")
+	stump.CFrame = CFrame.new(0, (at.foot + hull.deck) / 2, at.z)
+	stump.Parent = m
+	local sail = plain(Vector3.new(hull.beam * 1.15, (at.top - at.foot) * 0.7, 0.3), Theme.Color.InkSoft, "SailMain")
+	sail.CFrame = CFrame.new(0, at.top - (at.top - at.foot) * 0.4, at.z - 1.6)
+	sail:SetAttribute("OpensFrom", 0)
+	sail:SetAttribute("OpensTo", 1)
+	sail:SetAttribute("Falls", true)
+	sail.Parent = m
 	return m
+end
+
+-- How far a mast has turned `age` seconds after the crack: it hangs, tips, then comes down in a rush.
+local function fallen(age: number): number
+	return math.min(CFG.MastFlat, 0.05 * (math.exp(1.62 * math.max(age, 0)) - 1))
 end
 
 function ShipView.new(id: number, hullId: string): any
@@ -90,23 +113,108 @@ function ShipView.new(id: number, hullId: string): any
 	local source = meshes and meshes:FindFirstChild(hullId)
 	local model = source and (source :: Model):Clone() or standIn(hullId)
 	model.Name = "Ship" .. id
-	local parts, rel, sails = {}, {}, {}
+	local parts, rel, sails, spars = {}, {}, {}, {}
 	-- the mesh model is stored in ship space: a part's CFrame is its place on the ship
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = true
 			local opens = p:GetAttribute("OpensFrom")
 			if opens then
-				table.insert(sails, { part = p, rel = p.CFrame, size = p.Size, from = opens, to = p:GetAttribute("OpensTo") or 1, furled = model:FindFirstChild("Furled" .. string.sub(p.Name, 5), true) })
+				table.insert(sails, { part = p, falls = p:GetAttribute("Falls") == true, torn = false, rel = p.CFrame, size = p.Size, from = opens, to = p:GetAttribute("OpensTo") or 1, furled = model:FindFirstChild("Furled" .. string.sub(p.Name, 5), true) })
 			else
 				table.insert(parts, p)
 				table.insert(rel, p.CFrame)
+				if p:GetAttribute("Falls") then
+					p.CanCollide = false -- nobody is pushed about by a falling mast
+					table.insert(spars, { index = #parts, part = p, clear = p.Transparency })
+				end
 			end
 		end
 	end
+	-- which sail is shot away first: the high ones, and those of the main mast last, because they go with it
+	table.sort(sails, function(a, b)
+		if a.falls ~= b.falls then
+			return b.falls
+		end
+		return (a.rel :: CFrame).Y > (b.rel :: CFrame).Y
+	end)
+	local loose = 0
+	for _, s in sails do
+		loose += s.falls and 0 or 1
+	end
 	folder.Parent = workspace
 	model.Parent = folder
-	return setmetatable({ id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0 }, ShipView)
+	return setmetatable({
+		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
+		spars = spars, loose = loose, mast = nil :: any,
+	}, ShipView)
+end
+
+local function showSpars(self: any, shown: boolean)
+	for _, s in self.spars do
+		s.part.Transparency = shown and s.clear or 1
+	end
+end
+
+-- side: 1 starboard, -1 port. at: when it cracked, on the server's clock; long ago for somebody who comes by later.
+function ShipView.mastDown(self: any, side: number, at: number)
+	if not self.mast then
+		self.mast = { side = side, at = at, landed = workspace:GetServerTimeNow() - at > ShipConfig.Combat.MastFall + 1, cutAt = nil, gone = false }
+	end
+end
+
+function ShipView.mastUp(self: any)
+	if self.mast then
+		self.mast = nil
+		showSpars(self, true)
+	end
+end
+
+function ShipView.cutLoose(self: any, at: number)
+	if self.mast and not self.mast.cutAt then
+		self.mast.cutAt = at
+	end
+end
+
+-- share: what is left of her sails. They go one by one; the main mast's stay until it breaks.
+function ShipView.tear(self: any, share: number)
+	local last = ShipConfig.Combat.MastSails
+	local gone = math.floor((1 - math.clamp((share - last) / (1 - last), 0, 1)) * (self.loose + 0.99))
+	for i, s in self.sails do
+		s.torn = not s.falls and i <= gone
+	end
+end
+
+-- The frame that carries everything on the broken mast, or nil while it stands.
+local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
+	local m = self.mast
+	if not m then
+		return nil
+	end
+	local at = ShipConfig.hull(self.hull).mast
+	local turn = fallen(now - m.at)
+	if turn >= CFG.MastFlat then
+		turn += 0.03 * math.sin(now * 1.3) -- the water lifts its top
+	end
+	local down = CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, -m.side * turn)
+	if not m.landed and turn >= CFG.MastFlat then
+		m.landed = true
+		for _, k in { 0.45, 0.72, 1 } do
+			ShipView.burst("splash", cf * down * Vector3.new(0, (at.top - at.foot) * k, 0))
+		end
+	elseif not m.cracked and now - m.at < 1 then
+		m.cracked = true
+		ShipView.burst("wood", cf * Vector3.new(0, at.foot, at.z))
+	end
+	if m.cutAt then
+		local since = now - m.cutAt
+		if since > CFG.MastGone and not m.gone then
+			m.gone = true
+			showSpars(self, false)
+		end
+		down = CFrame.new(m.side * since * 1.5, -CFG.MastDrop * since * since, since * since * 3) * down
+	end
+	return cf * down * CFrame.new(0, -at.foot, -at.z)
 end
 
 function ShipView.cframe(p: any): CFrame
@@ -120,21 +228,32 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
 	for i, r in self.rel do
 		frames[i] = cf * r
 	end
+	local broken = mastFrame(self, cf, now)
+	if broken then
+		for _, s in self.spars do
+			frames[s.index] = broken * self.rel[s.index]
+		end
+	end
 	workspace:BulkMoveTo(self.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	local set = ShipSim.stage(sim.sail, "set")
 	for _, s in self.sails do
 		local k = math.clamp((set - s.from) / (s.to - s.from), 0, 1)
 		k = k * k * (3 - 2 * k)
+		if s.torn or s.falls and broken then
+			-- shot away; on the broken mast it hangs in a heap until the sea has it
+			k = s.torn and 0 or self.mast.gone and 0 or math.max(k * 0.4, 0.15)
+		end
+		local base = s.falls and broken or cf
 		local shown = k > 0.03
 		s.part.Transparency = shown and 0 or 1
 		if shown then
 			local breath = 1 + CFG.SailSwing * math.sin(now * 2.3 + s.rel.Z)
 			s.part.Size = Vector3.new(s.size.X * (0.97 + 0.03 * k), s.size.Y * k, s.size.Z * k * breath)
 			-- it hangs from its yard: the top edge stays, the foot rises
-			s.part.CFrame = cf * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
+			s.part.CFrame = base * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
 		end
 		if s.furled then
-			s.furled.Transparency = k < 0.35 and 0 or 1
+			s.furled.Transparency = (k < 0.35 and not s.torn and not (s.falls and broken)) and 0 or 1
 		end
 	end
 	if sim.slam > 0.3 and now > self.sprayAt then
@@ -205,9 +324,10 @@ function ShipView.frame(now: number)
 	end
 end
 
-local LOOK: { [string]: { color: string, size: number, speed: number, life: number } } = {
-	splash = { color = "Ink", size = 5, speed = 46, life = 1.5 },
-	spray = { color = "Ink", size = 7, speed = 34, life = 1.7 },
+local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
+local LOOK: { [string]: { color: string, picture: string?, size: number, speed: number, life: number } } = {
+	splash = { color = "Ink", picture = SMOKE, size = 5, speed = 46, life = 1.5 },
+	spray = { color = "Ink", picture = SMOKE, size = 7, speed = 34, life = 1.7 },
 	wood = { color = "Surface2", size = 1.6, speed = 30, life = 1.2 },
 	oil = { color = "Alarm", size = 5, speed = 18, life = 1.0 },
 }
@@ -222,6 +342,7 @@ function ShipView.burst(kind: string, at: Vector3)
 	part.Parent = folder
 	local e = part:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
 	e.Color = ColorSequence.new(Theme.Color[look.color])
+	e.Texture = look.picture or "rbxasset://textures/particles/sparkles_main.dds"
 	e.Size = NumberSequence.new(look.size * 0.4, look.size)
 	e.Transparency = NumberSequence.new(0.35, 1)
 	e.Speed = NumberRange.new(look.speed * 0.4, look.speed)

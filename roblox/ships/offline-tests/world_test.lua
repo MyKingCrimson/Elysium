@@ -94,6 +94,14 @@ do -- a solo captain against an NPC ship, start to finish
 	for _, h in log.hit or {} do hits[h[1].id] += 1 end
 	check("the NPC finds us and lands bolts", hits[me.id] > 5, hits[me.id] .. " hits on us, " .. #(log.fired or {}) .. " volleys, " .. #(log.splash or {}) .. " splashes")
 	check("we cripple her", log.crippled ~= nil, hits[foe.id] .. " hits on her, first at " .. (log.fired and "fight" or "never"))
+	-- three steps in order: torn sails, the mast, dead in the water; and time between the last two to read them
+	local when = {}
+	for _, name in { "mast", "crippled" } do
+		for _, e in log[name] or {} do
+			if e[1].id == foe.id then when[name] = when[name] or e[name == "mast" and 3 or 2] end
+		end
+	end
+	check("her mast went first", when.mast ~= nil and not foe.damage.mast, "at " .. math.round(when.mast or -1) .. " s")
 	print("      our hull " .. math.round(me.damage.health) .. " of " .. me.damage.maxHealth .. ", hers " .. math.round(foe.damage.health) .. " of " .. foe.damage.maxHealth)
 	if foe.damage.crippled and not foe.damage.sinkingAt then
 		-- alongside
@@ -227,4 +235,49 @@ do -- cost
 	local ms = (os.clock() - c) / 20 * 1000
 	check("twelve ships cost little on the server", ms < 40, string.format("%.1f ms of each second", ms))
 end
+do -- the mast: a step between torn sails and dead in the water
+	local w, log = world(Stand.make("calm"))
+	local a = w:spawn("Jaeger", 0, 0, 0, 100, { owner = "Ann" })
+	w:setHelm(a.id, "Ann")
+	local function sail(seconds) run(w, seconds, function() w:input(a.id, "Ann", 3, 0, false) end) return a.state.u end
+	local whole = sail(40)
+	local d = a.damage
+	w:strike(a.id, { amount = d.maxHealth * 0.5, kind = "tail", x = a.state.x + 12, y = 6, z = a.state.z })
+	check("half the hull gone leaves the mast up", d.mast and not log.mast)
+	w:strike(a.id, { amount = d.maxHealth * 0.1, kind = "tail", x = a.state.x + 12, y = 6, z = a.state.z })
+	check("the next blow brings it down, to the side it came from", not d.mast and not d.crippled and #log.mast == 1 and log.mast[1][2] == 1, "side " .. tostring(log.mast and log.mast[1][2]))
+	local hanging = sail(8)
+	local lean = a.state.roll
+	d.leaks, d.sections.waist = 0, 1 -- the leaks are another test
+	local free = sail(30)
+	check("the wreck alongside drags, then it is cut loose", hanging < whole and lean < -0.03 and d.wreck == 0, string.format("%.0f, then %.0f with it alongside at %.0f deg, %.0f after", whole, hanging, math.deg(lean), free))
+	check("without a mast she still sails", free > whole * 0.35 and free < whole * 0.7)
+	w:strike(a.id, { amount = d.health - d.maxHealth * 0.2, kind = "jaw" })
+	check("then she is dead in the water", d.crippled and sail(30) < whole * 0.15, string.format("%.1f studs/s", a.state.u))
+	w:repair(a.id, 1)
+	check("repaired, the mast stands and everybody hears it", d.mast and not d.crippled and #log.mended == 1 and sail(40) > whole * 0.9)
+	w:strike(a.id, { amount = 1, sail = d.sails, kind = "tail" })
+	check("torn sails alone also bring it down", not d.mast)
+end
+
+do -- how far a leviathan's blow lays each hull over (her pushes are 14 to 26, and a fifth of it upwards)
+	for _, id in ShipConfig.HullOrder do
+		local out = {}
+		for _, push in { 14, 26 } do
+			for _, brace in { false, true } do
+				local w = world(Stand.make("calm"))
+				local a = w:spawn(id, 0, 0, 0, 100, { owner = "Ann" })
+				w:setHelm(a.id, "Ann")
+				run(w, 5, function() w:input(a.id, "Ann", 1, 0, brace) end)
+				w:push(a.id, push, push * 0.2, 0)
+				local most = 0
+				run(w, 6, function() w:input(a.id, "Ann", 1, 0, brace); most = math.max(most, math.abs(a.state.roll)) end)
+				table.insert(out, math.round(math.deg(most)))
+			end
+		end
+		print("      " .. id .. ": heel after a push of 14 / braced / 26 / braced: " .. table.concat(out, " / ") .. " deg")
+		check("a full blow lays the " .. id .. " over but not down", out[3] >= 14 and out[3] <= 40)
+	end
+end
+
 print(fails == 0 and "ALL OK" or fails .. " FAILED")

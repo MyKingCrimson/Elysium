@@ -15,6 +15,7 @@ local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
 local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipWorld = require(Ships:WaitForChild("ShipWorld")) :: any
 local ShipCaptain = require(Ships:WaitForChild("ShipCaptain")) :: any
+local ShipDamage = require(Ships:WaitForChild("ShipDamage")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 
@@ -81,7 +82,7 @@ local function describe(ship: any): { [string]: any }
 	local d = ship.damage
 	return {
 		id = ship.id, hull = ship.hull, owner = ship.owner and ship.owner.UserId or 0, helm = ship.helm and ship.helm.UserId or 0,
-		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, state = ShipSim.pack(ship.state),
+		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = ShipDamage.flags(d), state = ShipSim.pack(ship.state),
 	}
 end
 
@@ -122,7 +123,7 @@ function on.fired(ship, battery, yaw, pitch, seed, weapon)
 end
 function on.hit(ship, section, x, y, z, taken, shot, t, from)
 	lastHitBy[ship.id] = from
-	tell(ship, "hit", ship.id, section, x, y, z, math.round(taken), shot.weapon, shot.born)
+	tell(ship, "hit", ship.id, section, x, y, z, math.round(taken), shot.weapon, shot.born, from)
 end
 function on.splash(_x, _z, _shot) end -- each client sees its own splash
 function on.rammed(a, b, closing)
@@ -130,6 +131,12 @@ function on.rammed(a, b, closing)
 end
 function on.wave(ship, taken)
 	tell(ship, "wave", ship.id, math.round(taken))
+end
+function on.mast(ship, side, t)
+	tell(ship, "mast", ship.id, side, t)
+end
+function on.mended(ship)
+	tell(ship, "mended", ship.id, ShipDamage.flags(ship.damage), ship.state.t)
 end
 function on.crippled(ship)
 	tell(ship, "crippled", ship.id)
@@ -398,9 +405,9 @@ local function beat(dt: number)
 			ship.state.u *= 0.5
 		end
 		local d, m, i = ship.damage, ship.state.mods, ship.input
-		local packed = ShipSim.pack(ship.state)
+		local packed, flags = ShipSim.pack(ship.state), ShipDamage.flags(d)
 		eachNear(ship, function(player)
-			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, i.sail, i.rudder, i.brace)
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, i.sail, i.rudder, i.brace, flags)
 		end)
 	end
 end
@@ -511,8 +518,13 @@ local function admin(op: string, player: Player, args: any): any
 	elseif op == "hit" then
 		world:strike(ship.id, { amount = ship.damage.maxHealth * 0.25, kind = "tail", x = p.X, y = p.Y, z = p.Z })
 		return { ok = true, msg = "A quarter of her hull is gone." }
+	elseif op == "mast" then
+		-- tear her sails down to where the mast gives way
+		local d = ship.damage
+		world:strike(ship.id, { amount = 1, sail = d.sails, kind = "tail", x = p.X, y = p.Y, z = p.Z })
+		return { ok = true, msg = d.crippled and "She is already dead in the water." or "Her main mast comes down." }
 	elseif op == "mend" then
-		require(Ships.ShipDamage :: any).repair(ship.damage, 1)
+		world:repair(ship.id, 1)
 		return { ok = true, msg = "She is whole again." }
 	end
 	return { ok = false, msg = "Unknown ship tool." }

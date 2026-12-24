@@ -376,19 +376,21 @@ Status Dec 24: written and tested offline only (`roblox/ships/offline-tests/`). 
 | Ship numbers (data) | `ships/ShipConfig.lua` (`ReplicatedStorage.Ships.ShipConfig`) | `Hulls`, `HullOrder`, `Weapons`, `Sails`, `Upgrades`, `Slots`, `Stats`, `.hull(id)`, `.weapon(id)` | none | all of it |
 | Sailing (pure) | `ships/ShipSim.lua` | `new`, `step(state, input, sea, wind, dt)`, `toWorld`, `toShip`, `forward`, `pack`, `unpack` | none | `ShipConfig.Sim`, `.Sails` |
 | Gunnery (pure) | `ships/ShipGunnery.lua` | `aim`, `allowed`, `volley`, `at`, `lay`, `preview`, `hitShip`, `mounts` | none | `ShipConfig.Weapons` |
-| Damage (pure) | `ships/ShipDamage.lua` | `new`, `hit`, `weakPoint`, `wave`, `ram`, `tick`, `mend`, `repair`, `mods` | none | `ShipConfig.Combat` |
-| The rules of a fight (pure) | `ships/ShipWorld.lua` | `spawn`, `setHelm`, `input`, `fire`, `step`, `near`, `strike`, `push`, `hold`, `lash`, `claim`, `ownerLeft`, `ownerBack` | the `emit` function it is given | `ShipConfig.Combat`, `.Net` |
+| Damage (pure) | `ships/ShipDamage.lua` | `new`, `hit`, `weakPoint`, `wave`, `ram`, `tick`, `mend`, `repair`, `flags`, `mods` | none | `ShipConfig.Combat` |
+| The rules of a fight (pure) | `ships/ShipWorld.lua` | `spawn`, `setHelm`, `input`, `fire`, `step`, `near`, `strike`, `push`, `hold`, `repair`, `lash`, `claim`, `ownerLeft`, `ownerBack` | the `emit` function it is given | `ShipConfig.Combat`, `.Net` |
 | NPC captains (pure) | `ships/ShipCaptain.lua` | `new(world, opts)` | none | `opts` |
 | Decks (pure) | `ships/ShipDeck.lua` | `floors`, `aboard`, `carry`, `wheel`, `believable` | none | `ShipConfig.Net.DeckReach` |
 | Helm prediction (pure) | `ships/ShipPredict.lua` | `new`, `steer`, `frame`, `server` | none | `ShipConfig.Net` |
 | Ship service (server) | `ships/ShipService.lua` (ServerScriptService), started by `ShipServer` | `start`, `spawn`, `near`, `pose`, `toShip`, `toWorld`, `damage`, `push`, `hold`, `release`, `untether`, `takeHelm`, `riderAt`; hook `ServerStorage.ShipAdmin` | `OilDropped`, `Sunk`; remotes in `ReplicatedStorage.ShipRemotes`: `Ask`, `Event`, `Input`, `State`, `Rider` (the last three unreliable) | `ShipConfig.Net` |
-| Ship client | `ships/ShipClient.lua` + `ShipView.lua`, started by `ShipBoot` | `start`, `stop`, `aboard`, `atHelm`, `Wakes` (the sea reads it) | none | `CFG` in both |
+| Camera at the wheel (pure) | `ships/ShipCamera.lua` | `new`, `struck`, `fight`, `foe`, `touched`, `frame` | none | `CFG` in it |
+| Ship client | `ships/ShipClient.lua` + `ShipView.lua`, `ShipFire.lua` (flames, smoke), `ShipCrew.lua` (hands on deck), started by `ShipBoot` | `start`, `stop`, `aboard`, `atHelm`, `Wakes` (the sea reads it) | none | `CFG` in both |
 
 - The server owns every ship. Helm and server run the same `ShipSim` at 1/30 s on `workspace:GetServerTimeNow()`; the client sends sail stage, rudder and brace only. A volley is one message with a seed: every client works out the same bolts.
 - Ships are not physics. Clients move the meshes, and each client carries its own character with the deck; places on a deck travel in ship space.
 - The captain's boons and skills come from `ServerScriptService.SeaFavourService` when it exists (`ShipWorld.setBoons`, `.skill` "gust" and "mend"); the captain is the owner, or whoever steers an ownerless ship.
-- Meshes: `ReplicatedStorage.ShipMeshes.<HullId>`, a Model stored in ship space (X starboard, Y up from the waterline, Z aft). Sail parts carry `OpensFrom` / `OpensTo` (share of sail set). Without meshes a plain hull with real decks stands in. Built by `ships/model/jaeger.py`.
-- F2, Tools tab: one row per hull in `HullOrder` (Mine, Foe), and "Ship under my feet" (Hit, Mend, Clear all).
+- Damage in three steps: sails torn away one by one, then the main mast (`Combat.MastSails`, `.MastHealth`; it hangs alongside for `MastWreck` seconds and drags), then dead in the water (`.Crippled`). `ShipDamage.flags` travels with every state, so whoever comes by later sees the same ship.
+- Meshes: `ReplicatedStorage.ShipMeshes.<HullId>`, a Model stored in ship space (X starboard, Y up from the waterline, Z aft). Sail parts carry `OpensFrom` / `OpensTo` (share of sail set); parts of the main mast carry `Falls` = true. Without meshes a plain hull with real decks stands in. Built by `ships/model/jaeger.py`.
+- F2, Tools tab: one row per hull in `HullOrder` (Mine, Foe), and "Ship under my feet" (Hit, Mast, Mend, Clear all).
 - Installer: `install/install_ships.lua`, built by `python3 roblox/loot/build_install.py --set ships`.
 - Bolts also meet parts tagged `LeviathanZone` (attributes `LeviathanId`, `Zone`) and call `LeviathanService.hit`; a keel harpoon ties a line (`ShipWorld:tether`) to a ship or a beast.
-- Not there yet: the drawn harpoon line, saving owned ships and upgrades, harbours, the crew fight after boarding, swivel weak points on the client, wounds between sailors in deck space.
+- Not there yet: a voice for the crew's "Brace!" (it is written over the deck), real sailor models (plain figures stand in), the drawn harpoon line, saving owned ships and upgrades, harbours, the crew fight after boarding, swivel weak points on the client, wounds between sailors in deck space.

@@ -452,15 +452,35 @@ for z in np.linspace(-17, 17, 5):
 
 # ------------------------------------------------------------------ masts, yards, rigging
 yards, sails = [], []
-def mast(z, base, h, r, rake):
-    path = [(0, base + h * k, z + rake * h * k) for k in np.linspace(0, 1, 7)]
-    hull.tube(path, [r * (1 - .62 * k) for k in np.linspace(0, 1, 7)], 9, up=(0, 0, 1), s=.09)
+# The main mast breaks in a fight (ShipConfig.Hulls.*.mast): all it carries is in meshes of its own that fall with it.
+BREAK = 16.5
+mainmast = Mesh("MainMast", hull.tex, hull.smooth); mainiron = Mesh("MainIron", iron.tex, iron.smooth); mainrope = Mesh("MainRope", rope.tex, rope.smooth)
+mainyards = mainmast if OAK else Mesh("MainYards", trim.tex, trim.smooth)
+FIXED, FALLS = (hull, trim, iron, rope), (mainmast, mainyards, mainiron, mainrope)
+def onto(at):
+    """The next pieces belong to this mast: the main one's fall, the others stay."""
+    global hull, trim, iron, rope
+    hull, trim, iron, rope = FALLS if at else FIXED
+def mast(z, base, h, r, rake, breaks=False):
+    ring = lambda k: (0, base + h * k, z + rake * h * k)
+    thick = lambda k: r * (1 - .62 * k)
+    ks = np.linspace(0, 1, 7)
+    if breaks:
+        kb = (BREAK - base) / h
+        hull.tube([ring(0), ring(kb)], [thick(0), thick(kb)], 9, up=(0, 0, 1), s=.09)
+        for i in range(7):  # the torn wood that stays standing, hidden inside the whole mast
+            a = i / 7 * 2 * math.pi; q = V(*ring(kb)) + V(.62 * thick(kb) * math.cos(a), -.6, .62 * thick(kb) * math.sin(a))
+            hull.tube([q, q + V(.1 * math.cos(a), 1.5 + 1.3 * (i * 3 % 5) / 4, .1 * math.sin(a))], [.26, .03], 4)
+        onto(True)
+        ks = np.linspace(kb, 1, 6)
+    hull.tube([ring(k) for k in ks], [thick(k) for k in ks], 9, up=(0, 0, 1), s=.09)
     for k in (.12, .3, .47, .64, .8):
         y = base + h * k; rr = r * (1 - .62 * k) + .13
         iron.loft([[(rr * math.cos(a), y + d, z + rake * h * k + rr * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 10)[:-1]] for d in (-.3, .3)], flip=True, capends=False)
+    onto(False)
     return lambda y: V(0, y, z + rake * (y - base))
 M1 = mast(-22, DECK, 58, 1.35, .035)
-M2 = mast(4, DECK, 72, 1.55, .05)
+M2 = mast(4, DECK, 72, 1.55, .05, True)
 M3 = mast(33.6 + 2.2, QUARTER, 44, 1.05, .07)
 
 def yard(at, w, lift=.5):
@@ -475,7 +495,7 @@ def yard(at, w, lift=.5):
 def sail(name, at, wt, wb, h, belly, opens, u0=0.0, emblem=False):
     """One sail hung from its yard. Its pivot is the yard, so setting it is only a scale in Y (drop) and Z (belly)."""
     m = Mesh(name, "canvas", 60)
-    c = yard(at, max(wt, 4) * 1.08)
+    onto("Main" in name); c = yard(at, max(wt, 4) * 1.08); onto(False)
     m.pivot = c + V(0, -.5, -.35)
     n, k = 11, 9
     rows = []
@@ -515,10 +535,11 @@ def fin(name, a, b_, c, opens):
     sails.append(dict(mesh=m, name=name, opens=opens, height=float(b_[1] - a[1]), belly=1.7, width=0))
 fin("SailJib", (0, 18.6, -52.5), (0, 55, -25.0), (0, 24, -27.0), (.34, .62))
 
-def line(a, b_, r=.13, sag=0.0, n=2, mesh=rope):
-    a, b_ = V(*a), V(*b_)
+def line(a, b_, r=.13, sag=0.0, n=2, mesh=None):
+    a, b_, mesh = V(*a), V(*b_), mesh or rope
     mesh.tube([a + (b_ - a) * k + V(0, -sag * 4 * k * (1 - k), 0) for k in np.linspace(0, 1, n)], r, 3, cap=False)
 for at, foot, top in ((M1, -22, 44), (M2, 4, 52), (M3, 35.8, 46)):
+    onto(at is M2)
     for sd in (1, -1):
         feet = []
         for i in range(5):
@@ -528,22 +549,25 @@ for at, foot, top in ((M1, -22, 44), (M2, 4, 52), (M3, 35.8, 46)):
             x = sd * (inside(min(z, 45), 11) + (.7 if foot < 30 else -1.0))
             p, q = V(x, y, z), at(top) + V(sd * .7, 0, .2)
             line(p, q, .15); feet.append((p, q))
-            iron.box(p + V(0, .1, 0), (.55, .8, .55))
+            FIXED[2].box(p + V(0, .1, 0), (.55, .8, .55))  # the irons stay on the rail
         for k in np.linspace(.06, .92, 17):  # the ladder steps: sailors and players climb here
             a, b_ = [f[0] + (f[1] - f[0]) * k for f in (feet[0], feet[-1])]
             line(a, b_, .085)
 for a, b_ in (((0, 12.6, -66), M1(65)), ((0, 18.6, -51.5), M1(54)), ((0, DECK + 2, -21), M2(62)), ((0, FORE, -30), M2(50)), (M1(63), M2(78)), ((0, DECK + 2, 6), M3(56))):
-    line(a, b_, .16, .8, 5)
+    onto(any(np.allclose(b_, M2(y)) for y in (62, 50, 78))); line(a, b_, .16, .8, 5)
 for at, w, y in ((M1, 14.0, 38.5), (M1, 10, 58), (M2, 15.7, 45.5), (M2, 11.2, 68), (M2, 6.7, 78), (M3, 7.6, 54)):
+    onto(at is M2)
     for sd in (1, -1):
         line(at(y) + V(sd * w, .4, -.9), at(y + (9 if y < 60 else 1.8)) + V(0, 0, 0), .1)
         z = at(y)[2] + 17 if at is not M3 else 40.0  # the brace comes down to the rail
         line(at(y) + V(sd * w, .4, -.9), V(sd * inside(z, 11), (rail(z / HALF) if z < 24 else castle(z / HALF)) + .2, z), .1, 1.4, 5)
 # crow's nest: a ring of ribs
+onto(True)
 for a in np.linspace(0, 2 * math.pi, 9)[:-1]:
     c = M2(53.5); d = V(math.cos(a), 0, math.sin(a))
     trim.tube([c + d * 1.2, c + d * 2.9 + V(0, .9, 0), c + d * 2.7 + V(0, 3.6, 0)], [.3, .3, .1], 5)
 hull.loft([[M2(53.5) + V(r * math.cos(a), dy, r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 11)[:-1]] for r, dy in ((2.6, -.2), (2.8, .3))], flip=True)
+onto(False)
 # pennant
 pen = Mesh("Pennant", "canvas", 60); pen.pivot = M2(80) + V(0, 0, .3)
 pen.quadgrid([[pen.pivot + V(.5 * math.sin(i * 1.1), (1 - i / 7) * (1 if j else -1) * 1.0 - i * .1, i * 1.6) for j in range(2)] for i in range(8)], lambda i, j: (i * .1, .4 + j * .1))
@@ -656,13 +680,14 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 bpy.ops.wm.read_factory_settings(use_empty=True)
-solid = [hull, deck, bone, iron]
+solid = [hull, deck, bone, iron, mainmast, mainiron] + ([] if OAK else [mainyards])
 allv, allf = [], []
 for m in solid:
     b0 = len(allv); allv += [tuple(p) for p in m.v]; allf += [[i + b0 for i in f] for f in m.f]
 tree = BVHTree.FromPolygons(allv, allf)
 r2 = np.random.default_rng(3); dirs = r2.normal(size=(48, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
-mats, info = {}, dict(meshes={}, ports=ports, portx=[port_side(z) for z in ports], sails=[], total=0)
+mats, info = {}, dict(meshes={}, ports=ports, portx=[port_side(z) for z in ports], sails=[], total=0,
+    mast=dict(pivot=[0, BREAK, round(float(M2(BREAK)[2]), 3)], falls=["MainMast", "MainYards", "MainIron", "MainRope", "Pennant", "SailMain*", "FurledMain*"]))
 def material(tex):
     if tex in mats: return mats[tex]
     ma = bpy.data.materials.new(tex); ma.use_nodes = True; nt = ma.node_tree
@@ -710,9 +735,9 @@ def export(m, bake=True, tex=None):
     ob = bpy.data.objects.new(m.name, me); ob.location = tuple(m.pivot); bpy.context.collection.objects.link(ob)
     me.materials.append(material(tex or m.tex))
     tris = sum(len(f) - 2 for f in faces); info["meshes"][m.name] = dict(tris=tris, pivot=[round(float(q), 3) for q in m.pivot]); info["total"] += tris
-for m in (hull, deck, bone, iron):
+for m in solid:
     if m.f: export(m)
-for m in (rope, glow, lamp, pen, bow, stock, bolt): export(m, False)
+for m in (rope, mainrope, glow, lamp, pen, bow, stock, bolt): export(m, False)
 for s_ in sails:
     export(s_["mesh"], False, "canvas_mark" if s_["name"] == "SailMainCourse" and not OAK else None)
     if "furled" in s_: export(s_["furled"], False)

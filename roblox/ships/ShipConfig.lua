@@ -16,6 +16,7 @@ export type Hull = {
 	speed: number, accel: number, drag: number, sway: number,
 	turn: number, turnLag: number, rudderLag: number,
 	hullHealth: number, sailHealth: number,
+	mast: { z: number, foot: number, top: number },
 	batteries: { [string]: { weapon: string, count: number, from: number, to: number, y: number } },
 	weakPoints: { Vec }, sections: { Box }, beachable: boolean, oars: number, craftable: boolean,
 }
@@ -100,6 +101,7 @@ ShipConfig.Hulls = {
 		hullHealth = 260, sailHealth = 90, batteries = {
 			swivel = { weapon = "RailBow", count = 1, from = -9, to = -9, y = 3.2 },
 		},
+		mast = { z = -1, foot = 5, top = 24 }, -- where the main mast breaks, and its top
 		weakPoints = {}, sections = {
 			{ id = "bow", min = v(-4.2, -1.6, -13), max = v(4.2, 2.6, -3) },
 			{ id = "stern", min = v(-4.2, -1.6, -3), max = v(4.2, 2.6, 13) },
@@ -113,6 +115,7 @@ ShipConfig.Hulls = {
 			swivel = { weapon = "RailBow", count = 4, from = -20, to = 20, y = 4.4 },
 			fore = { weapon = "KeelHarpoon", count = 1, from = -29, to = -29, y = 5 },
 		},
+		mast = { z = 0, foot = 7, top = 44 }, -- where the main mast breaks, and its top
 		weakPoints = { v(0, 2, -12), v(0, 2, 14) }, sections = {
 			{ id = "bow", min = v(-6, -2.2, -34), max = v(6, 4, -12) },
 			{ id = "waist", min = v(-7, -2.2, -12), max = v(7, 4, 12) },
@@ -129,6 +132,7 @@ ShipConfig.Hulls = {
 			swivel = { weapon = "RailBow", count = 4, from = -24, to = 26, y = 10 },
 			fore = { weapon = "KeelHarpoon", count = 1, from = -36, to = -36, y = 9 },
 		},
+		mast = { z = 3.4, foot = 13.9, top = 67 }, -- where the main mast breaks, and its top
 		weakPoints = { v(10.5, 3, -16), v(10.5, 3, 18), v(-10.5, 3, -16), v(-10.5, 3, 18) }, sections = {
 			{ id = "bow", min = v(-8, -5, -41), max = v(8, 10, -18) },
 			{ id = "waist", min = v(-11, -5, -18), max = v(11, 9.5, 16) },
@@ -147,6 +151,7 @@ ShipConfig.Hulls = {
 			waist = { weapon = "OilThrower", count = 1, from = 4, to = 4, y = 10 },
 			aft = { weapon = "OilCask", count = 1, from = 49, to = 49, y = 8 },
 		},
+		mast = { z = 4.4, foot = 16.5, top = 80 }, -- where the main mast breaks, and its top
 		weakPoints = { v(12, 3.5, -22), v(12.3, 3.5, 0), v(12, 3.5, 22), v(-12, 3.5, -22), v(-12.3, 3.5, 0), v(-12, 3.5, 22) },
 		sections = {
 			{ id = "bow", min = v(-9, -6, -50), max = v(9, 14, -20) },
@@ -178,7 +183,14 @@ ShipConfig.Combat = {
 	BraceSpeed = 0.8, -- bracing costs a little way
 	BraceFrom = 0.2, -- seconds before a brace counts
 	Crippled = 0.22, -- share of hull health at which a ship stops fighting and can be boarded
-	CrippledSpeed = 0.12, -- share of speed left with the mast over the side
+	-- Damage a captain can see, in three steps: torn sails, then the main mast, then dead in the water.
+	MastSails = 0.35, -- the main mast breaks when this share of the sails is left
+	MastHealth = 0.45, -- or this share of the hull
+	MastFall = 2.3, -- seconds from the crack until it lies over the rail
+	MastSpeed = 0.62, MastTurn = 0.8, -- what is left of her way and her rudder without it
+	MastWreck = 14, -- seconds it hangs alongside until the crew has cut it loose
+	WreckSpeed = 0.55, WreckList = 0.08, -- and what it costs while it hangs there (share, radians)
+	CrippledSpeed = 0.12, -- share of speed left when she is dead in the water
 	CrippledList = 0.17, -- radians she lies over
 	BoardRange = 26, -- studs between hulls to throw the lines
 	BoardSpeed = 14, -- and the most the two may differ in speed
@@ -187,6 +199,7 @@ ShipConfig.Combat = {
 	RamFactor = 2.1, -- damage per stud/s of closing speed, over RamFrom
 	RamFrom = 16,
 	RamSelf = 0.25, -- share the rammer takes back
+	PushRoll = 0.052, PushRollMost = 1.15, -- how far a leviathan's blow lays a hull over: radians a second for each stud/s of push
 	WaveFrom = 0.62, -- slope of a breaking wave on the beam that hurts an unbraced ship
 	WaveDamage = 90,
 	Flood = 7, -- hull health lost per second for each open leak
