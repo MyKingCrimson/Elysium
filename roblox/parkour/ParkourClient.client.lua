@@ -61,6 +61,8 @@ local vault = nil -- { from, to, dir, speed, time, peak }
 local lastJumpAt = 0
 local autoRotate, holding = true, false
 local camRoll, fovExtra = 0, 0
+local camDip, camDipV = 0, 0
+local jumped, wantJump = false, 0 -- left the ground by a jump; a jump asked for just before landing
 
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 local function unit(v) local m = v.Magnitude return m > 1e-4 and v / m or Vector3.zero, m end
@@ -360,6 +362,13 @@ local function startSlide()
 	return true
 end
 
+-- a plain jump, made here when the Humanoid itself would refuse it (just off an edge, just landed)
+local function plainJump()
+	if hum.JumpPower <= 0 and hum.JumpHeight <= 0 or not hum:GetStateEnabled(Enum.HumanoidStateType.Jumping) then return end
+	jumped = true
+	hum:ChangeState(Enum.HumanoidStateType.Jumping)
+end
+
 -- jump: kick-off, air dash, or out of a slide -----------------------------------
 local function onJump()
 	if not (root and hum) or not free() then return end
@@ -383,6 +392,8 @@ local function onJump()
 		carry = math.clamp(v.Magnitude - hum.WalkSpeed, 0, CFG.Carry.Max)
 		carryDir = slideDir
 		clearShown() -- the Humanoid makes the jump itself
+	elseif state == nil and not grounded() and not jumped and airTime > 0 and airTime <= CFG.EdgeGrace then
+		plainJump() -- the edge was only just behind you
 	elseif state == nil and not grounded() and airTime > 0.12 and airDashes < CFG.AirDash.Charges then
 		airDashes += 1
 		local A = CFG.AirDash
@@ -393,6 +404,8 @@ local function onJump()
 		local rise = math.max(root.AssemblyLinearVelocity.Y, A.Up)
 		launch(dir * speed + UP * rise, "airdash", A.PoseTime)
 		dashHoldUntil = clock() + A.Hold
+	elseif state == nil and not grounded() then
+		wantJump = clock()
 	end
 end
 
@@ -539,11 +552,18 @@ local function stepFree(dt, now)
 			end
 			if slideWanted > 0 and (slideHeld or now - slideWanted <= CFG.SlideBuffer) then startSlide() end
 			slideWanted = 0
+			camDipV += math.clamp((fall - CFG.Camera.DipFrom) * CFG.Camera.Dip, 0, 0.5) * CFG.Camera.DipRate * 3
+			if state == nil and now - wantJump <= CFG.JumpBuffer and free() then plainJump() end
+			wantJump = 0
+			lastVy = 0
+		else
+			jumped = false
 		end
 		airTime, airDashes, climbed = 0, 0, false
 		dashHoldUntil = 0
 	else
 		airTime += dt
+		if vel.Y > 12 then jumped = true end
 		if now < dashHoldUntil and vel.Y < 0 and state == nil and not held then
 			-- air dash: hold height while it lasts
 			vel = Vector3.new(vel.X, 0, vel.Z)
@@ -632,6 +652,17 @@ RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 
 	camRoll += (wantRoll - camRoll) * k
 	if math.abs(camRoll) > 0.05 then
 		cam.CFrame = cam.CFrame * CFrame.Angles(0, 0, math.rad(camRoll))
+	end
+	-- the landing is felt in the eye too, softly and once
+	if camDip ~= 0 or camDipV ~= 0 then
+		local h = math.min(dt, 0.05) / 4
+		for _ = 1, 4 do
+			camDipV -= (C.DipRate * C.DipRate * camDip + 2 * C.DipDamp * C.DipRate * camDipV) * h
+			camDip += camDipV * h
+		end
+		camDip = math.min(camDip, C.DipMost)
+		if math.abs(camDip) < 0.002 and math.abs(camDipV) < 0.02 then camDip, camDipV = 0, 0 end
+		if cam.CameraType == Enum.CameraType.Custom then cam.CFrame -= UP * camDip end
 	end
 end)
 

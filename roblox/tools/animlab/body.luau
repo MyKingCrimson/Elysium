@@ -93,6 +93,11 @@ do
 		end
 		vel = vel or Vector3.zero
 		self.pos += vel * dt
+		-- uneven ground: floor(x, z) -> height, normal. The body rides up and down the way a Humanoid does
+		if self.floor and self.grounded then
+			local h = 3 + self.floor(self.pos.X, self.pos.Z)
+			self.pos = Vector3.new(self.pos.X, self.pos.Y + (h - self.pos.Y) * (1 - math.exp(-30 * dt)), self.pos.Z)
+		end
 		if self.vy then self.pos += Vector3.new(0, self.vy * dt, 0) end
 		self.root.CFrame = CFrame.new(self.pos) * CFrame.Angles(0, self.head, 0)
 		self.root.AssemblyLinearVelocity = vel + Vector3.new(0, self.vy or 0, 0)
@@ -101,6 +106,7 @@ do
 		local carryClass = w and w.Carry ~= "none" and w.Carry or nil
 		local wantCarry = carryClass and not self.clip and (relaxed or self.sprinting)
 		local o = self.opts
+		if self.floor then o.ground = o.ground or function(x, z, y) local h, n = self.floor(x, z) return h + 3 - y, n end end
 		o.armed = (not w and "none") or ((not relaxed) and (w.LeftHand or w.OffHand or (self.set and self.set.Guard and self.set.Guard.LS)) and "two") or ((w.Class == "fists") and "none") or "one"
 		o.hold = carryClass
 		o.carry, o.build, o.parkour, o.lean = wantCarry and carryClass or nil, self.build, self.parkour, self.lean

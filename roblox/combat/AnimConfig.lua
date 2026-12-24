@@ -248,25 +248,44 @@ C.Loco = {
 	-- The hips: sink and bob in studs (bob > 0 rises over the standing leg, < 0 drops
 	-- into it), sway in studs over the standing foot, roll and twist in degrees.
 	Gaits = {
-		walk = { speed = 8, cadence = 2.25, duty = 0.55, lift = 0.26, toe = 34, strike = 14, sink = 0.17, bob = 0.06, sway = 0.13, roll = 4.5, twist = 7, lean = 3, arm = 24, elbow = 16 },
-		jog = { speed = 14, cadence = 2.7, duty = 0.42, lift = 0.55, toe = 44, strike = 6, sink = 0.24, bob = -0.08, sway = 0.08, roll = 4, twist = 9, lean = 8, arm = 36, elbow = 62 },
-		run = { speed = 19, cadence = 2.95, duty = 0.34, lift = 0.78, toe = 52, strike = 2, sink = 0.26, bob = -0.13, sway = 0.05, roll = 4, twist = 11, lean = 12, arm = 50, elbow = 82 },
-		sprint = { speed = 26, cadence = 3.3, duty = 0.28, lift = 0.92, toe = 58, strike = -6, sink = 0.28, bob = -0.15, sway = 0.03, roll = 4, twist = 13, lean = 19, arm = 66, elbow = 94 },
+		walk = { speed = 8, cadence = 1.95, duty = 0.56, lift = 0.24, toe = 36, strike = 16, sink = 0.13, bob = 0.06, sway = 0.12, roll = 4, twist = 8, lean = 3, arm = 26, elbow = 16 },
+		jog = { speed = 14, cadence = 2.3, duty = 0.37, lift = 0.62, toe = 48, strike = 5, sink = 0.14, bob = -0.1, sway = 0.07, roll = 4, twist = 10, lean = 7, arm = 38, elbow = 66 },
+		run = { speed = 19, cadence = 2.5, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 10, arm = 50, elbow = 82 },
+		sprint = { speed = 26, cadence = 2.8, duty = 0.24, lift = 1.12, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 15, arm = 62, elbow = 92 },
 	},
 	MaxContact = 2.35, -- studs a planted foot may pass under the body: the legs reach no further
 	FootFront = 0.45, -- share of that in front of the hips at landing
 	Backpedal = { stride = 0.72, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
 	Strafe = { stride = 0.5, open = 38 }, -- sideways steps: shorter, with the hips opened this far toward the way you go
-	TurnLean = 13, -- most degrees the body leans into a curve
 	ArmLag = 0.4, -- radians the arms trail the legs, the forearms twice that
 	Idle = { feet = { R = { 0.52, 0.08 }, L = { -0.5, -0.14 } }, sink = 0.05, sway = 0.15, every = { 7, 13 } }, -- every = seconds between small idle gestures
 	Ready = { bounce = 0.05, rate = 1.05 }, -- in guard: a light bounce on the knees
-	StartFrames = 12, StopFrames = 14, TurnFrames = 16, -- one-shot transitions
-	StartAccel = 55, StopDecel = 60, -- studs/s^2 that trigger them
-	TurnDot = -0.5, TurnMinSpeed = 9, -- a move direction flipped past this at this speed is the 180 turn
-	Jump = { crouch = 4 }, -- frames of take-off crouch
-	LandSoft = 18, LandHard = 42, -- fall speeds (studs/s) for the soft and the hard landing
-	LandSoftFrames = 12, LandHardFrames = 26,
+	Jump = { speed = 50, run = 9 }, -- studs/s a plain jump leaves and lands with; from this pace it is a leap off one leg
+	LandHard = 64, LandWorst = 105, LandHardFrames = 26, -- fall speeds (studs/s) where a landing starts to hurt and hurts most: a plain jump (50) only bends the knees
+	FeetRange = 70, -- studs from the camera within which feet look for slopes and steps and raise dust
+	-- Feet that keep their spot in the world (Footwork)
+	Feet = {
+		GoSpeed = 1.2, StopSpeed = 4.5, Least = 7, -- studs/s: from here a stride begins; slowing below this the feet close to a stand; the slowest pace of the steps
+		Settle = 5, -- how surely a foot is back on the stride's path when its swing ends
+		Slack = 0.85, -- studs a standing foot may fall behind the stride before it slips along
+		StepTime = 0.2, StepLift = 0.1, StepLiftFar = 0.16, -- a step on the spot: seconds, height, extra height of a wide one
+		Off = 0.42, OffTurn = 0.7, OffBoth = 1.15, -- studs or radians off its place that make a foot step; from OffBoth on it does not wait for the other
+		Tidy = 0.12, TidyTurn = 0.2, TidyAfter = 0.22, -- smaller gaps are closed after this many seconds
+		GroundUp = 0.75, GroundDown = 0.6, PitchMost = 32, -- how far feet follow steps (body studs) and slopes (degrees)
+		Turn = 30, -- degrees a planted foot may point away from the hips
+	},
+	-- Where the weight goes. Springs: rate (radians/s), damp (1 = no overshoot), kick per stud/s of change
+	Weight = {
+		LeanRate = 10, LeanDamp = 0.5, LeanKick = 8.5, LeanMost = 15, LeanSide = 13, -- degrees toward the push
+		ShiftRate = 12, ShiftDamp = 0.55, ShiftKick = 0.24, ShiftMost = 0.32, -- studs the hips trail
+		DipRate = 14, DipDamp = 0.55, DipKick = 0.24, DipMoving = 0.3, DipMost = 100, DipDeep = 0.95, -- knees under a landing
+		HipRate = 17, ChestRate = 25, AimRate = 45, TurnDamp = 0.8, HipMost = 1.75, TwistMost = 0.8, -- turning: head, chest, then hips
+		JoltMost = 14, AirGrip = 0.12, -- a bigger change of speed in one frame is no push of the legs
+		StairRate = 11, StairMost = 0.55,
+	},
+	Skid = { speed = 17, brake = 90 }, -- slowing this hard from this pace scrapes the ground
+	Breath = { after = 3, calm = 7 }, -- seconds of sprinting until it is heard in the chest, seconds to calm down
+	MoveArms = 42, -- how closely the arms follow a finished dash or parkour move (per second)
 	HeadStable = 0.6, -- share of the body's lean and twist the neck takes back out
 	-- build flavour: subtle multipliers by the character's Build attribute
 	Flavour = {

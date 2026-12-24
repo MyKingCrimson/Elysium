@@ -42,6 +42,7 @@ local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
+local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 -- riding poses, when the horse system is installed
 local RIDING
 do
@@ -497,6 +498,28 @@ end
 ---------------------------------------------------------------------------
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- the ground under the feet: only what a body can stand on, only for bodies near the camera
+local footParams = RaycastParams.new()
+footParams.FilterType = Enum.RaycastFilterType.Exclude
+footParams.RespectCanCollide = true
+local function standHeight(hum, root) return hum.HipHeight + root.Size.Y / 2 end
+local function wireFeet(r, root, hum)
+	r.ground = function(x, z, y)
+		local stand = standHeight(hum, root)
+		footParams.FilterDescendantsInstances = { r.char }
+		local hit = workspace:Raycast(Vector3.new(x, y - stand + 1.6, z), Vector3.new(0, -3, 0), footParams)
+		if not hit then return nil end
+		local model = hit.Instance:FindFirstAncestorOfClass("Model")
+		if model and model:FindFirstChildOfClass("Humanoid") then return nil end -- never up on another's boots
+		return hit.Position.Y + stand - y, hit.Normal
+	end
+	r.onFoot = function(side, x, z, y, kind, strength)
+		-- (someone struck or falling has effects of their own)
+		if r.play and r.play.kind == "react" then return end
+		FOOTFALL.fire(r.char, side, Vector3.new(x, y - standHeight(hum, root), z), kind, strength)
+	end
+end
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 local clipScratch = {}
 local scratchAngles = { 0, 0, 0 }
@@ -626,7 +649,11 @@ RunService.PreSimulation:Connect(function(dt)
 			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop
 			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
 			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
-			opts.scale = r.scale
+			opts.scale, opts.skirt = r.scale, char:GetAttribute("LongSkirt") ~= nil
+			local cam = workspace.CurrentCamera
+			local near = not hum.SeatPart and cam and (cam.CFrame.Position - root.Position).Magnitude < ACFG.Loco.FeetRange
+			if near and not r.ground then wireFeet(r, root, hum) end
+			opts.ground, opts.onFoot = near and r.ground or nil, near and r.onFoot or nil
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
 			local seat = hum.SeatPart
 			if RIDING and seat and seat:GetAttribute("MountSeat") then
@@ -698,6 +725,8 @@ RunService.PreSimulation:Connect(function(dt)
 			end
 			joint.Transform = LAYERS.apply(char, key, joint, result) -- [ElysiumFight]
 		end
+
+		if LOCO.skirt then LOCO.skirt(char, r.joints, dt) end -- a long gown shortens the steps
 
 		-- two-handed weapons: the left hand finds the shaft --------------------------
 		local p = r.play
@@ -1225,7 +1254,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		lastW = t
 	else
 		local slot = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 })[input.KeyCode]
-		if slot then remote:FireServer("Equip", WEAPONS.Order[slot]) end
+		local talking = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumUI")).Overlay.Dialogue -- the numbers pick a reply
+		if slot and not talking then remote:FireServer("Equip", WEAPONS.Order[slot]) end
 	end
 end)
 

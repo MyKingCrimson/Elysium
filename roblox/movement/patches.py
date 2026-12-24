@@ -1,0 +1,10 @@
+"""Movement (Dec 24): feet that keep their spot, springs for the weight, jumps, dust. Same format as roblox/loot/patches.py.
+The hunks come from make_patches.py; run that first when the game has changed."""
+import json, pathlib
+NAME = "Movement"
+OUT = "install_movement.lua"
+PATCHES = [(path, [tuple(h) for h in hs]) for path, hs in json.loads((pathlib.Path(__file__).parent / "patches.json").read_text(encoding="utf-8"))]
+NEW = [
+    ("ReplicatedStorage.Footwork", "ModuleScript", "roblox/src/shared/Footwork.lua"),
+    ("ReplicatedStorage.Footfall", "ModuleScript", "roblox/src/shared/Footfall.lua"),
+]

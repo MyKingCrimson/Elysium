@@ -73,9 +73,13 @@ P.Config = {
 		Fov = 12, FovFrom = 22, FovTo = 48, -- extra field of view between these speeds
 		Roll = 8, SlideRoll = 0, -- degrees of tilt on a wall
 		Smooth = 9,
+		-- the eye gives a little with the knees when you land: studs per stud/s of the fall, and at most
+		Dip = 0.006, DipMost = 0.55, DipFrom = 30, DipRate = 13, DipDamp = 0.7,
 	},
 	Fx = { TrailFrom = 30, TrailTime = 0.16, Ring = true, RingSize = 9, RingTime = 0.28 },
 	SlideBuffer = 0.25, -- a slide asked for in the air starts if you land within this long
+	-- a jump pressed this long after running off an edge still counts, and one pressed this long before landing waits for it
+	EdgeGrace = 0.12, JumpBuffer = 0.13,
 	JumpGap = 0.12, -- two jump requests closer than this are one held press
 
 	-- CollectionService tags the map can put on parts:
