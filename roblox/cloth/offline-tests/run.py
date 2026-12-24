@@ -7,7 +7,7 @@ import base64, importlib.util, json, math, os, pathlib, subprocess, sys, tempfil
 here = pathlib.Path(__file__).resolve().parent; root = here.parents[1]; lab = root / "tools/animlab"
 luau, cloth, scene, weapon, kinds = sys.argv[1:6]; wind = "".join(f',"{a}"' for a in sys.argv[6:8])
 body = json.loads(subprocess.run([sys.executable, str(lab / "run.py"), luau, str(root), "scenes.luau", scene, weapon], capture_output=True, text=True, check=True).stdout)
-s = (lab / "shim.luau").read_text() + f'\nARGS={{"{kinds}"{wind}}}\n'
+s = f"HILL={os.environ.get('HILL', 0)}\n" + (lab / "shim.luau").read_text() + f'\nARGS={{"{kinds}"{wind}}}\n'
 # the real meshes: their points, folds, weights and maps, from the script that builds them (it needs Blender only to write the files)
 sys.modules["bpy"] = types.ModuleType("bpy")
 spec = importlib.util.spec_from_file_location("cloth_meshes", root / "models/cloth/cloth_meshes.py"); meshes = importlib.util.module_from_spec(spec); sys.modules["cloth_meshes"] = meshes; spec.loader.exec_module(meshes)
@@ -39,8 +39,8 @@ for k in skins: body["cloth"][k] |= skins[k]
 json.dump(body, sys.stdout)
 marks = body["marks"] + [[len(body["frames"]), ""]]
 for k, c in body["cloth"].items():
-    print(f"{k}: worst tear x, depth in a limb, studs/s, % poked through (mean, most), jump (mean, most)", file=sys.stderr)
+    print(f"{k}: worst tear x, depth in a limb, studs/s, % poked through (mean, most), jump (mean, most), studs under the ground", file=sys.stderr)
     for (a, name), (b, _) in zip(marks, marks[1:]):
         q = c["stats"][a:b]
-        if q: print(f"  {name or '-':16s} {max(x[0] for x in q):6.2f} {max(x[1] for x in q):6.2f} {max(x[2] for x in q):7.1f} {sum(x[3] for x in q) / len(q):6.2f} {max(x[3] for x in q):5.1f} {sum(x[4] for x in q) / len(q):6.3f} {max(x[4] for x in q):5.2f}", file=sys.stderr)
+        if q: print(f"  {name or '-':16s} {max(x[0] for x in q):6.2f} {max(x[1] for x in q):6.2f} {max(x[2] for x in q):7.1f} {sum(x[3] for x in q) / len(q):6.2f} {max(x[3] for x in q):5.1f} {sum(x[4] for x in q) / len(q):6.3f} {max(x[4] for x in q):5.2f} {max(x[5] for x in q):6.2f}", file=sys.stderr)
 print(f"{body['us']:.0f} us a frame here (tables for vectors: compare, do not quote)", file=sys.stderr)

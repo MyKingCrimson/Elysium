@@ -30,7 +30,9 @@ export type Capsule = { a: vector, b: vector, radius: number }
 -- further in or lower than that, and `hold` draws the sheet to it.
 -- Blocks are also a last-pass check: they have the final word, the capsules shape the drape on the way there.
 export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector, room: number? } -- room: how much of `half` is air round the limb
-export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }?, hang: Hang? }
+-- floor: optional, the ground as a plane (a point on it and its way up): no point goes under it, and what is too long for its height lies on it.
+export type Floor = { at: vector, up: vector, spread: number } -- spread: the share of that length that goes outward; the rest lies in folds
+export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }?, hang: Hang?, floor: Floor? }
 -- Per column: `out` away from the body, `down` the way it falls, `along` across the two; per point how far along each it hangs.
 export type Hang = { out: { vector }, down: vector, along: { vector }, far: { number }, bare: { number }, low: { number }, aside: { number }, hold: number }
 export type Cloth = {
@@ -157,7 +159,7 @@ end
 -- standing hip itself reaches past the pin (at the corners of the body). near: studs beside a limb
 -- over which its push fades, so neighbouring columns follow one another. was, keep: the fall a frame ago and the share of it
 -- that stays: cloth goes out with a knee at once but sinks back slowly, so in a run it rides on the stride and does not beat.
-function ClothSolver.drape(cloth: Cloth, pins: { vector }, outward: { vector }, down: vector, boxes: { Box }, rest: { vector }, snug: { number }, near: number, hold: number, was: Hang?, keep: number, ease: number): Hang
+function ClothSolver.drape(cloth: Cloth, pins: { vector }, outward: { vector }, down: vector, boxes: { Box }, rest: { vector }, snug: { number }, near: number, hold: number, was: Hang?, keep: number, ease: number, floor: Floor?): Hang
 	local cols, rows = cloth.cols, cloth.rows
 	local hang: Hang = { out = table.create(cols), down = down, along = table.create(cols), far = table.create(cols * rows, 0), bare = table.create(cols * rows, 0), low = table.create(cols * rows, 0), aside = table.create(cols * rows, 0), hold = hold }
 	local lows: { number }, outs: { number } = {}, {}
@@ -196,6 +198,12 @@ function ClothSolver.drape(cloth: Cloth, pins: { vector }, outward: { vector }, 
 				end
 			end
 		end
+		-- the ground, seen from the pin: its height, and how much of it a step down and a step out cost
+		local high, sinks, climbs = math.huge, 0, 0
+		if floor then
+			sinks, climbs = -vector.dot(down, floor.up), vector.dot(out, floor.up)
+			if sinks > 0.3 then high = math.max(vector.dot(pins[col] - floor.at, floor.up), 0) end
+		end
 		local low, far = 0, 0
 		for row = 2, rows do
 			local i = at(cloth, col, row)
@@ -220,6 +228,13 @@ function ClothSolver.drape(cloth: Cloth, pins: { vector }, outward: { vector }, 
 				-- the sheet cannot bend between two points: it stands off a little more, so it does not cut the corner
 				cut = math.max(cut, math.min(dist, left) * math.sin(math.min(steepest, math.pi / 2)) * 0.5)
 			end
+			if floor and low * sinks - far * climbs > high then -- on the ground: the rest of its length lies along it
+				local step = cloth.down[i]
+				low = math.max((high + far * climbs) / sinks, 0)
+				far = math.max(far, farWas + floor.spread * math.sqrt(math.max(step * step - (low - lowWas) ^ 2, 0)))
+				low = math.max((high + far * climbs) / sinks, 0)
+				cut = 0
+			end
 			hang.low[i], hang.bare[i], hang.far[i], hang.aside[i] = low, far, far + cut, rest[i].z
 			if was then -- a knee does not throw it out in one frame either
 				hang.low[i] += (was.low[i] - low) * ease
@@ -238,7 +253,7 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 	local down, falls = vector.create(0, -pull, 0), env.fall
 	cloth.clock += h
 	local outward, slack = env.outward, env.inward or 0
-	local boxes, hang = env.boxes, env.hang
+	local boxes, hang, floor = env.boxes, env.hang, env.floor
 	local hold = if hang then math.min(hang.hold * h * h, 0.5) else 0
 	local with: { vector } = table.create(cols) -- how far each column's pin moves in this substep
 	for col = 1, cols do
@@ -308,6 +323,13 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 					local push = hang.out[col] * math.max(short, 0) - hang.down * math.max(under, 0)
 					p += push
 					prev[i] += push * 0.9 -- a limb lifts the cloth, it does not throw it
+				end
+			end
+			if floor then
+				local under = vector.dot(p - floor.at, floor.up)
+				if under < 0 then
+					p -= floor.up * under
+					prev[i] -= floor.up * vector.dot(prev[i] - p, floor.up) -- it lies there, it does not bounce
 				end
 			end
 			pos[i] = p

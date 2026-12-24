@@ -45,6 +45,8 @@ type Entry = {
 	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
 	from: CFrame?, -- where the part was when this cloth was last stepped
 	share: number, -- 0..1 how much of the body's movement it shares now
+	tumble: number, -- the part of that which comes from tipping over (a roll, a flip), not from speed
+	sunk: number, -- studs the ground lies lower for the sheet than it is: a roll drops it away, afterwards it comes back up
 	distance: number,
 	wait: number, -- seconds since this cloth was last stepped
 	hanging: boolean, -- left in its rest shape (out of range or over the cap)
@@ -56,6 +58,8 @@ local connections: { RBXScriptConnection } = {}
 local sortClock = 0
 local simulated = 0
 local windField: any = nil
+local groundRay = RaycastParams.new()
+groundRay.RespectCanCollide, groundRay.IgnoreWater = true, true
 
 -- The frame of a cloth point: Y up along the cloth toward the pin, X across it. The axes must be made square and one long here:
 -- CFrame.fromMatrix takes them as they are, and a bone with other axes shrinks and shears the mesh round it.
@@ -127,7 +131,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, shown = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, tumble = 0, sunk = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -454,12 +458,13 @@ local function carry(entry: Entry, to: CFrame, dt: number)
 	local up = to.UpVector
 	local tipped = math.acos(math.clamp(up:Dot(from.UpVector), -1, 1))
 	local spin, speed = math.max(tipped, math.abs(turned) * Data.CarryTurn) / dt, (to.Position - from.Position).Magnitude / dt
-	local share = math.max(
-		math.clamp((spin - Data.CarrySpin[1]) / (Data.CarrySpin[2] - Data.CarrySpin[1]), 0, 1),
-		math.clamp((speed - Data.CarrySpeed[1]) / (Data.CarrySpeed[2] - Data.CarrySpeed[1]), 0, 1)
-	) * Data.CarryMost
-	share = math.clamp(share, entry.share - dt / Data.CarryFade, entry.share + dt / Data.CarryRise) -- never at once: that shows as a jerk
-	entry.share = math.max(share, 0)
+	local function ease(was: number, by: number, range: { number }): number -- never at once: that shows as a jerk
+		local to = math.clamp((by - range[1]) / (range[2] - range[1]), 0, 1) * Data.CarryMost
+		return math.max(math.clamp(to, was - dt / Data.CarryFade, was + dt / Data.CarryRise), 0)
+	end
+	entry.tumble = ease(entry.tumble, spin, Data.CarrySpin)
+	local share = math.max(entry.tumble, ease(entry.share, speed, Data.CarrySpeed))
+	entry.share = share
 	if share <= 0 then return end
 	local cloth = entry.cloth
 	local calm = math.min(1, share * Data.CarryCalm * dt)
@@ -469,6 +474,23 @@ local function carry(entry: Entry, to: CFrame, dt: number)
 		was += ((move * (was :: any)) - was) * share
 		cloth.pos[i], cloth.prev[i] = p, was + (p - was) * calm
 	end
+end
+
+-- The ground under the wearer, when their cloth is long enough to reach it (a slide, a crouch, a train). Not in the saddle: there the horse is under them.
+local function floorOf(entry: Entry): Solver.Floor?
+	local char, cloth = entry.char, entry.cloth
+	local body = char and char:FindFirstChild("LowerTorso")
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not (char and body and body:IsA("BasePart") and hum) or hum.SeatPart then return nil end
+	local top, long = math.huge, 0
+	for col = 1, cloth.cols do top = math.min(top, (entry.pins[col] :: any).Y) end
+	for row = 2, cloth.rows do long += cloth.down[(row - 1) * cloth.cols + 1] end
+	local reach = body.Position.Y - top + long + Data.GroundGap
+	if reach <= 0 then return nil end
+	groundRay.FilterDescendantsInstances = { char }
+	local hit = workspace:Raycast(body.Position, Vector3.new(0, -reach, 0), groundRay)
+	if not hit or hit.Normal.Y < Data.GroundSteep then return nil end
+	return { at = (hit.Position + hit.Normal * Data.GroundGap) :: any, up = hit.Normal :: any, spread = Data.GroundSpread }
 end
 
 local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
@@ -481,7 +503,7 @@ local function advance(entry: Entry, dt: number)
 	end
 	if entry.hanging then
 		Solver.hang(cloth, entry.pins)
-		entry.hanging, entry.from, entry.share, entry.hang, entry.swung = false, nil, 0, nil, nil
+		entry.hanging, entry.from, entry.share, entry.tumble, entry.sunk, entry.hang, entry.swung = false, nil, 0, 0, 0, nil, nil
 		table.clear(entry.shown)
 	end
 	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
@@ -492,7 +514,11 @@ local function advance(entry: Entry, dt: number)
 	local wind = windField and (windField.vector(here.X, here.Z) * Data.WindScale) or Vector3.zero
 	local outward = outwardOf(entry)
 	local fall, hold, boxes = fallOf(entry, outward), Data.Kinds[entry.kind].Hold, blocksOf(entry)
-	local hang = nil
+	local hang, ground = nil, floorOf(entry)
+	-- in a roll the body carries the sheet round: lying on the ground it would be left behind and whipped over the head after it,
+	-- so there the ground only holds back what is drawn, and it lifts the sheet again when the roll is over
+	entry.sunk = if entry.tumble > Data.GroundTumble then Data.GroundSink else math.max(entry.sunk - Data.GroundSink * dt / Data.GroundRise, 0)
+	local floor: Solver.Floor? = if ground then { at = ground.at - ground.up * entry.sunk, up = ground.up, spread = ground.spread } else nil
 	local spec = Data.Kinds[entry.kind]
 	if outward and hold and spec.Lean then
 		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
@@ -503,13 +529,13 @@ local function advance(entry: Entry, dt: number)
 		aimCorners(entry, outward, boxes, partCFrame, dt)
 		-- standing still it sinks at once; in a run it stays out from stride to stride
 		local sink = Data.SinkStill + (Data.SinkTime - Data.SinkStill) * math.clamp(entry.speed / Data.SinkSpeed, 0, 1)
-		hang = Solver.drape(cloth, entry.pins, outward, down :: any, boxes, entry.shape, entry.snug, Data.LimbFade, hold, entry.hang, math.exp(-dt / sink), math.exp(-dt / Data.LiftTime))
+		hang = Solver.drape(cloth, entry.pins, outward, down :: any, boxes, entry.shape, entry.snug, Data.LimbFade, hold, entry.hang, math.exp(-dt / sink), math.exp(-dt / Data.LiftTime), floor)
 		entry.hang = hang
 	end
 	Solver.step(cloth, entry.pins, dt, {
 		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
 		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
-		hang = hang, boxes = if hang and not spec.Lean then nil else boxes,
+		hang = hang, boxes = if hang and not spec.Lean then nil else boxes, floor = floor,
 	})
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
@@ -529,6 +555,10 @@ local function advance(entry: Entry, dt: number)
 				local least = hang.bare[i] - Data.LateMost - vector.dot(drawn[i] - entry.pins[col], hang.out[col])
 				if least > 0 then drawn[i] += hang.out[col] * least end
 			end
+		end
+		if ground and i > cols then
+			local under = vector.dot(drawn[i] - ground.at, ground.up)
+			if under < 0 then drawn[i] -= ground.up * under end
 		end
 	end
 	for row = 2, rows do
