@@ -2008,6 +2008,28 @@ P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime,
 
 -- The local player's own state, written by ParkourClient and read by CombatClient
 -- so their own body never waits for the server (same module instance on a client).
+]=] }, { [=[
+--   Local.busy                 true while a move owns the body's velocity
+--   Local.launch(velocity, pose, seconds)   throw the body: ends any move, keeps the
+--       momentum, refills the air dash; pose is a P.States name or nil
+--   Local.hold(on)             true: parkour starts no move (while another system
+--       swings or reels the body); false gives it back
+P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold = nil }
+
+-- On a gamepad the slide button is also the dodge (B): it slides when you run on the ground
+-- and dodges otherwise. ParkourClient and ControlsClient both ask this, so exactly one happens.
+]=], [=[
+--   Local.busy                 true while a move owns the body's velocity
+--   Local.launch(velocity, pose, seconds)   throw the body: ends any move, keeps the
+--       momentum, refills the air dash; pose is a P.States name or nil
+--   Local.hold(on, owner)      true: parkour starts no move (while another system
+--       swings, reels or swims the body); false gives it back. Each owner lets go of
+--       its own hold only
+--   Local.dip(fall)            the camera gives a little, as after a fall at this speed
+P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold = nil, dip = nil }
+
+-- On a gamepad the slide button is also the dodge (B): it slides when you run on the ground
+-- and dodges otherwise. ParkourClient and ControlsClient both ask this, so exactly one happens.
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.ParkourClient', hunks = { { [=[
 local lastJumpAt = 0
@@ -2027,13 +2049,65 @@ local jumped, wantJump = false, 0 -- left the ground by a jump; a jump asked for
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 local function unit(v) local m = v.Magnitude return m > 1e-4 and v / m or Vector3.zero, m end
 ]=] }, { [=[
+local function grounded()
+	return hum.FloorMaterial ~= Enum.Material.Air
+end
+local held = false -- another system has the body (Parkour.Local.hold)
+local function free()
+	if held or not (hum and hum.Health > 0) or hum.SeatPart then return false end
+	local phase = char:GetAttribute("CombatPhase")
+	return phase == nil or CFG.Server.Phases[phase] == true
+end
+]=], [=[
+local function grounded()
+	return hum.FloorMaterial ~= Enum.Material.Air
+end
+local holders = {} -- the systems that have the body now, by name (Parkour.Local.hold)
+local function free()
+	if next(holders) or not (hum and hum.Health > 0) or hum.SeatPart then return false end
+	local phase = char:GetAttribute("CombatPhase")
+	return phase == nil or CFG.Server.Phases[phase] == true
+end
+]=] }, { [=[
+	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
+	airDashes, climbed, dashHoldUntil = 0, false, 0
+end
+LOCAL.hold = function(on)
+	held = on == true
+	if held and root and hum then
+		dashHoldUntil = 0
+		leave(false)
+		clearShown()
+]=], [=[
+	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
+	airDashes, climbed, dashHoldUntil = 0, false, 0
+end
+LOCAL.hold = function(on, owner)
+	holders[owner or "other"] = on == true or nil
+	if on == true and root and hum then
+		dashHoldUntil = 0
+		leave(false)
+		clearShown()
+]=] }, { [=[
+	end
+end
+
+-- starting moves --------------------------------------------------------------
+local function wallFree(part, normal)
 	return part ~= lastWall or clock() - lastWallAt > CFG.SameWallLock or (normal ~= nil and normal:Dot(lastNormal) < 0.5)
 end
 
 local function tryVault(fromAir)
-	local V = CFG.Vault
-	local look = unit(flat(root.CFrame.LookVector))
 ]=], [=[
+	end
+end
+
+LOCAL.dip = function(fall)
+	camDipV += math.clamp((fall - CFG.Camera.DipFrom) * CFG.Camera.Dip, 0, 0.5) * CFG.Camera.DipRate * 3
+end
+
+-- starting moves --------------------------------------------------------------
+local function wallFree(part, normal)
 	return part ~= lastWall or clock() - lastWallAt > CFG.SameWallLock or (normal ~= nil and normal:Dot(lastNormal) < 0.5)
 end
 
@@ -2050,8 +2124,6 @@ local function onStairs(face, top, above, pos, half, look)
 end
 
 local function tryVault(fromAir)
-	local V = CFG.Vault
-	local look = unit(flat(root.CFrame.LookVector))
 ]=] }, { [=[
 	if above < (fromAir and V.MinHeight or V.StepMin) then return false end
 	if not fromAir and above > V.GroundMax then return false end
@@ -2136,7 +2208,7 @@ end
 			end
 			if slideWanted > 0 and (slideHeld or now - slideWanted <= CFG.SlideBuffer) then startSlide() end
 			slideWanted = 0
-			camDipV += math.clamp((fall - CFG.Camera.DipFrom) * CFG.Camera.Dip, 0, 0.5) * CFG.Camera.DipRate * 3
+			LOCAL.dip(fall)
 			if state == nil and now - wantJump <= CFG.JumpBuffer and free() then plainJump() end
 			wantJump = 0
 			lastVy = 0
@@ -2223,6 +2295,23 @@ RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 
 	end
 end)
 
+]=] }, { [=[
+	char, root, hum, drive = c, nil, nil, nil
+	state, wall, vault, shown = nil, nil, nil, nil
+	LOCAL.state = nil
+	carry, airTime, airDashes, climbed, wasGrounded, held = 0, 0, 0, false, true, false
+	local r = c:WaitForChild("HumanoidRootPart", 10)
+	local h = c:WaitForChild("Humanoid", 10)
+	if not (r and h) or player.Character ~= c then return end
+]=], [=[
+	char, root, hum, drive = c, nil, nil, nil
+	state, wall, vault, shown = nil, nil, nil, nil
+	LOCAL.state = nil
+	carry, airTime, airDashes, climbed, wasGrounded = 0, 0, 0, false, true
+	table.clear(holders)
+	local r = c:WaitForChild("HumanoidRootPart", 10)
+	local h = c:WaitForChild("Humanoid", 10)
+	if not (r and h) or player.Character ~= c then return end
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient', hunks = { { [=[
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))

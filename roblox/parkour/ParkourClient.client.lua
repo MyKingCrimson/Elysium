@@ -82,9 +82,9 @@ end
 local function grounded()
 	return hum.FloorMaterial ~= Enum.Material.Air
 end
-local held = false -- another system has the body (Parkour.Local.hold)
+local holders = {} -- the systems that have the body now, by name (Parkour.Local.hold)
 local function free()
-	if held or not (hum and hum.Health > 0) or hum.SeatPart then return false end
+	if next(holders) or not (hum and hum.Health > 0) or hum.SeatPart then return false end
 	local phase = char:GetAttribute("CombatPhase")
 	return phase == nil or CFG.Server.Phases[phase] == true
 end
@@ -239,14 +239,18 @@ LOCAL.launch = function(velocity, pose, seconds)
 	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
 	airDashes, climbed, dashHoldUntil = 0, false, 0
 end
-LOCAL.hold = function(on)
-	held = on == true
-	if held and root and hum then
+LOCAL.hold = function(on, owner)
+	holders[owner or "other"] = on == true or nil
+	if on == true and root and hum then
 		dashHoldUntil = 0
 		leave(false)
 		clearShown()
 		carry = 0
 	end
+end
+
+LOCAL.dip = function(fall)
+	camDipV += math.clamp((fall - CFG.Camera.DipFrom) * CFG.Camera.Dip, 0, 0.5) * CFG.Camera.DipRate * 3
 end
 
 -- starting moves --------------------------------------------------------------
@@ -566,7 +570,7 @@ local function stepFree(dt, now)
 			end
 			if slideWanted > 0 and (slideHeld or now - slideWanted <= CFG.SlideBuffer) then startSlide() end
 			slideWanted = 0
-			camDipV += math.clamp((fall - CFG.Camera.DipFrom) * CFG.Camera.Dip, 0, 0.5) * CFG.Camera.DipRate * 3
+			LOCAL.dip(fall)
 			if state == nil and now - wantJump <= CFG.JumpBuffer and free() then plainJump() end
 			wantJump = 0
 			lastVy = 0
@@ -692,7 +696,8 @@ local function onCharacter(c)
 	char, root, hum, drive = c, nil, nil, nil
 	state, wall, vault, shown = nil, nil, nil, nil
 	LOCAL.state = nil
-	carry, airTime, airDashes, climbed, wasGrounded, held = 0, 0, 0, false, true, false
+	carry, airTime, airDashes, climbed, wasGrounded = 0, 0, 0, false, true
+	table.clear(holders)
 	local r = c:WaitForChild("HumanoidRootPart", 10)
 	local h = c:WaitForChild("Humanoid", 10)
 	if not (r and h) or player.Character ~= c then return end

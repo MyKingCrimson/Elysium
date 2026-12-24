@@ -104,9 +104,11 @@ P.PoseTime = { vault = P.Config.Vault.Time, airdash = P.Config.AirDash.PoseTime,
 --   Local.busy                 true while a move owns the body's velocity
 --   Local.launch(velocity, pose, seconds)   throw the body: ends any move, keeps the
 --       momentum, refills the air dash; pose is a P.States name or nil
---   Local.hold(on)             true: parkour starts no move (while another system
---       swings or reels the body); false gives it back
-P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold = nil }
+--   Local.hold(on, owner)      true: parkour starts no move (while another system
+--       swings, reels or swims the body); false gives it back. Each owner lets go of
+--       its own hold only
+--   Local.dip(fall)            the camera gives a little, as after a fall at this speed
+P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold = nil, dip = nil }
 
 -- On a gamepad the slide button is also the dodge (B): it slides when you run on the ground
 -- and dodges otherwise. ParkourClient and ControlsClient both ask this, so exactly one happens.
