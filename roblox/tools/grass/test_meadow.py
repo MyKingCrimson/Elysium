@@ -467,6 +467,21 @@ clean("forty fires")
 
 end
 if PART == "travel" then
+-- fireflies: low over the grass, also when you stand on a roof
+local function motes()
+	local a = workspace.ClientGrass:FindFirstChild("GrassMotes")
+	return a.CFrame.Position.Y - a.Size.Y / 2 - at.Y, a.CFrame.Position.Y + a.Size.Y / 2 - at.Y, a
+end
+run(5, 1 / 60)
+local lo, hi = motes()
+check(lo > 0.4 and hi < 5, `fireflies hang low over the grass: {lo} to {hi}`)
+root._.CFrame = CFrame.new(3, at.Y + 28, 6) run(3, 1 / 60)
+check(select(3, motes())._.children.Motes.Enabled == false, "none up on a roof")
+root._.CFrame = CFrame.new(9, at.Y + 5.5, 12) run(3, 1 / 60)
+local lo2, hi2, a2 = motes()
+check(a2._.children.Motes.Enabled and math.abs(lo2 - lo) < 1.2 and math.abs(hi2 - hi) < 1.2, `the same height from a horse: {lo2} to {hi2}`)
+print(`fireflies {lo} to {hi} studs above the ground, from a horse {lo2} to {hi2}`)
+go(0, 0) run(1)
 -- travelling: spare parts do not pile up
 local most = 0
 for i = 1, 45 do go(i * 48, i * 20) run(0.15, 0.05) most = math.max(most, made) end

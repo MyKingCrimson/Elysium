@@ -238,12 +238,14 @@ local CFG = {
 	},
 	Motes = {
 		Texture = "", -- own glow-dot image once uploaded; empty = Roblox's built-in sparkle
-		Box = Vector3.new(56, 5, 56), -- volume around the player the motes appear in
+		Box = Vector3.new(56, 2.4, 56), -- volume around the player the motes appear in: low over the blades, never up at the roofs
 		Rate = { [0] = 0, 2, 4, 7 }, -- motes per second by quality level, at night over full grass
 		DayShare = 0.3, -- share of that rate in daylight (pollen instead of fireflies)
 		MinBlades = 300, -- fewer live blades than this: not a meadow, no motes
 		Lifetime = NumberRange.new(4, 7),
 		Size = 0.16,
+		Rise = 0, -- studs/s2 upwards: they stay down in the meadow
+		Search = 16, -- studs around the player in which grass must stand; the motes hang over that grass
 		Follow = 6, -- studs the player moves before the emitter is re-centred
 	},
 	FarPushRange = 6, -- vertical studs between feet and ground that still count
@@ -1810,14 +1812,25 @@ local function tuneMotes(blades, ws, wx, wz)
 	if rate <= 0 and not moteEmitter then return end
 	ensureMotes()
 	moteEmitter.Rate = rate
-	moteEmitter.Acceleration = Vector3.new(wx * ws * 1.5, 0.15, wz * ws * 1.5)
+	moteEmitter.Acceleration = Vector3.new(wx * ws * 1.5, M.Rise, wz * ws * 1.5)
+	if not moteEmitter.Enabled then moteAt = Vector3.zero end -- look again: the grass here may only just have grown
 end
 
 local function followMotes(here)
 	if not moteAnchor or moteEmitter.Rate <= 0 then return end
 	if (here - moteAt).Magnitude < CFG.Motes.Follow then return end
 	moteAt = here
-	moteAnchor.CFrame = CFrame.new(here.X, here.Y + CFG.Motes.Box.Y / 2 - 2, here.Z)
+	-- over the grass itself, not at the player's height (a horse, a slope); with no grass at your feet, as on a roof
+	-- or in a street, there are none
+	local n, y, h = 0, 0, 0
+	Cover.eachBlade(here, CFG.Motes.Search, function(b)
+		n += 1
+		y += b.pos.Y
+		h += b.hShown or 0
+	end)
+	moteEmitter.Enabled = n > 0
+	if n == 0 then return end
+	moteAnchor.CFrame = CFrame.new(here.X, y / n + math.max(1, h / n * 0.6) + CFG.Motes.Box.Y / 2, here.Z)
 end
 
 ---------------------------------------------------------------------------
@@ -2488,6 +2501,7 @@ local function eachBladeNear(position, radius, fn)
 		end
 	end
 end
+Cover.eachBlade = eachBladeNear
 
 -- One clipping flies off a blade. False when enough are in the air.
 function Cover.clip(b)
