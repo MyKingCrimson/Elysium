@@ -224,6 +224,24 @@ do
 	end
 	check("the next great wave comes when promised", strength > 0 and math.abs(at - wait) < 4, ("said %.1f s, crest of %.0f studs after %.1f s"):format(wait, best, at))
 end
+-- 13. everyone aboard stands on the same sea: a player's clock is off by some 30 ms, and the news of a storm reaches them 0.4 s late
+do
+	local X, Z, START = -21450, -6500, 4000
+	local worst, wild = 0, 0
+	for t = START - 10, START + 60, 0.1 do
+		Sea.setRough(1, 1.4, START, START + Config.WeatherSeconds)
+		local server = Sea.height(X, Z, t)
+		wild = math.max(wild, math.abs(server))
+		if t < START + 0.4 then
+			Sea.setRough(1, 1, 0, 1)
+		end
+		for _, off in { -0.03, 0.03 } do
+			worst = math.max(worst, math.abs(Sea.height(X, Z, t + off) - server))
+		end
+	end
+	Sea.setRough(1, 1, 0, 1)
+	check("the same sea for everyone aboard", worst < 1.5, ("at most %.2f studs apart in a storm with waves of %.0f studs"):format(worst, wild))
+end
 -- 11. light on the water: finite colours, the sun's road only on the sun's side, turquoise shallows left alone, a storm greyer than a clear day
 do
 	local Light = require("./SeaLight")

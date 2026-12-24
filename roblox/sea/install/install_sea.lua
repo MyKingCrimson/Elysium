@@ -200,6 +200,12 @@ Config.Look = {
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
 }
 
+-- Ripples that catch the light without a single triangle: a relief on the water's own meshes, moving as a loop of small pictures.
+-- On = false gives the plain painted ripples back. Slope = mean steepness, Smooth and Rough = how sharply calm and wind-ruffled patches mirror (0 = a mirror),
+-- Storm = every patch under a storm's covered sky: no sparkle there,
+-- Rate = pictures a second and Frames in one loop by quality level (0 = the relief stands still), Down = turns the relief's north and south round.
+Config.Relief = { On = true, Slope = 0.2, Smooth = 0.3, Rough = 0.48, Storm = 0.62, Size = 256, Frames = { 1, 16, 32, 32 }, Rate = { 0, 5, 10, 10 }, Down = false }
+
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
 
@@ -2879,9 +2885,10 @@ hook.Parent = ServerStorage
 { place = "StarterPlayerScripts", name = "SeaPaint", class = "ModuleScript", source = [=[
 --!strict
 --!native
--- Purpose: paints the sea's three small pictures once: ripples for the water, lace for the foam (no uploads).
+-- Purpose: paints the sea's small pictures once: ripples and their relief for the water, lace for the foam (no uploads).
 -- Dependencies: none (pixel buffers only). All tile without a seam.
--- Public: ripples(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
+-- Public: veil(ripples) -> buffer, shine(size, seed, smooth, rough) -> buffer, relief(size, frames, seed, slope, down) -> { pictures = normal maps of a loop, ready = how many are painted, painter };
+-- ripples(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
 
 local SeaPaint = {}
 
@@ -2932,6 +2939,90 @@ function SeaPaint.ripples(size: number, seed: number, mean: number, depth: numbe
 		end
 	end
 	return out
+end
+
+-- The same ripples as a dark veil: laid over a colour it does what multiplying by the picture does.
+function SeaPaint.veil(ripples: buffer): buffer
+	local out = buffer.create(buffer.len(ripples))
+	for at = 0, buffer.len(ripples) - 4, 4 do
+		buffer.writeu32(out, at, (255 - buffer.readu8(ripples, at)) * 0x1000000)
+	end
+	return out
+end
+
+-- Patches the wind has roughened between smoother water: a roughness map.
+function SeaPaint.shine(size: number, seed: number, smooth: number, rough: number): buffer
+	local rng = Random.new(seed)
+	local wide, torn = noise(rng, 4, 5), noise(rng, 13, 11)
+	local out = buffer.create(size * size * 4)
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local u, v = x / size, y / size
+			local wind = clamp(0.5 + 0.9 * wide(u, v) + 0.4 * torn(u, v), 0, 1)
+			buffer.writeu32(out, (y * size + x) * 4, 0xFF000000 + floor((smooth + (rough - smooth) * wind) * 255 + 0.5) * 0x010101)
+		end
+	end
+	return out
+end
+
+-- Small waves crossing each other, as normal maps: x to the right, y down the picture. Every wave fits the picture and the loop a whole number of times,
+-- so there is no seam in either. The first moment is ready at once, the others follow over the next frames.
+function SeaPaint.relief(size: number, frames: number, seed: number, slope: number, down: boolean): { pictures: { buffer }, ready: number, painter: thread? }
+	local rng = Random.new(seed)
+	local TURN = 1024
+	local cosine: { number } = table.create(TURN)
+	for i = 1, TURN do
+		cosine[i] = math.cos((i - 1) / TURN * 2 * math.pi)
+	end
+	-- long ones run with the wind, short ones every way; short waves turn more often in one loop
+	local waves: { { kx: number, kz: number, x: number, z: number, phase: number, turns: number } } = {}
+	local sum = 0
+	for i = 1, 26 do
+		local k = 3 * 1.09 ^ (i - 1)
+		local angle = 0.55 + rng:NextNumber(-1, 1) * (0.8 + i * 0.09)
+		local kx, kz = math.round(k * math.cos(angle)), math.round(k * math.sin(angle))
+		local long = math.max(math.sqrt(kx * kx + kz * kz), 1)
+		local steep = (0.6 + 0.8 * rng:NextNumber()) * (3 / long) ^ 0.45
+		sum += steep * steep / 2
+		waves[i] = { kx = kx, kz = kz, x = kx / long * steep, z = kz / long * steep, phase = rng:NextInteger(0, TURN - 1), turns = math.max(math.round(math.sqrt(long) * 0.5), 1) }
+	end
+	local strength = slope / math.sqrt(sum)
+	local scale = TURN / size
+	local tilt = if down then -strength else strength
+	local out: { buffer } = {}
+	local loop = { pictures = out, ready = 1, painter = nil :: thread? }
+	for f = 1, frames do
+		out[f] = buffer.create(size * size * 4)
+	end
+	local function draw(f: number)
+		local picture = out[f]
+		for y = 0, size - 1 do
+			for x = 0, size - 1 do
+				local sx, sz = 0, 0
+				for _, w in waves do
+					local c = cosine[((w.kx * x + w.kz * y) * scale + w.phase - w.turns * (f - 1) * TURN / frames) // 1 % TURN + 1]
+					-- crests narrower than troughs
+					c += 0.3 * c * math.abs(c)
+					sx += w.x * c
+					sz += w.z * c
+				end
+				sx, sz = sx * strength, sz * tilt
+				local m = 127 / math.sqrt(1 + sx * sx + sz * sz)
+				buffer.writeu32(picture, (y * size + x) * 4, 0xFF000000 + floor(127.5 + m) * 0x10000 + floor(127.5 + sz * m) * 0x100 + floor(127.5 - sx * m))
+			end
+			if y % 8 == 7 then
+				rest()
+			end
+		end
+	end
+	draw(1)
+	loop.painter = task.spawn(function()
+		for f = 2, frames do
+			draw(f)
+			loop.ready = f
+		end
+	end)
+	return loop
 end
 
 -- Marbled foam: thin bent threads round holes of open water, thickening into clumps, gone in other places.
@@ -3396,11 +3487,115 @@ end
 
 return SeaGlint
 ]=] },
+{ place = "StarterPlayerScripts", name = "SeaRelief", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: ripples that catch sun and sky on the water's meshes without a triangle more: a SurfaceAppearance of small pictures, its relief changing a few times a second.
+-- Dependencies: SeaConfig.Relief and Look, SeaPaint, AssetService's editable images. Client only.
+-- Public: new(level) -> relief or nil (the painted ripples then do alone), relief:dress(part) -> boolean, relief:step(now, grey 0..1), relief:destroy()
+
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require((ReplicatedStorage :: any).SeaConfig)
+local SeaPaint = require((script.Parent :: any).SeaPaint)
+local RELIEF, LOOK = Config.Relief, Config.Look
+
+local SeaRelief = {}
+SeaRelief.__index = SeaRelief
+
+local function picture(side: number, pixels: buffer): EditableImage?
+	local size = Vector2.new(side, side)
+	local image = AssetService:CreateEditableImage({ Size = size })
+	if image then
+		image:WritePixelsBuffer(Vector2.zero, size, pixels)
+	end
+	return image
+end
+
+function SeaRelief.new(level: number): any
+	if not RELIEF.On then
+		return nil
+	end
+	local loop = SeaPaint.relief(RELIEF.Size, RELIEF.Frames[level + 1], 7, RELIEF.Slope, RELIEF.Down)
+	local veil = picture(LOOK.Texture, SeaPaint.veil(SeaPaint.ripples(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth)))
+	local normal = picture(RELIEF.Size, loop.pictures[1])
+	local shine = SeaPaint.shine(RELIEF.Size, 19, RELIEF.Smooth, RELIEF.Rough)
+	local rough = picture(RELIEF.Size, shine)
+	local self = setmetatable({ loop = loop, veil = veil, normal = normal, rough = rough, shine = shine, storm = 0, rate = RELIEF.Rate[level + 1], shown = 1 }, SeaRelief)
+	if not (veil and normal and rough) then
+		self:destroy() -- the device's memory for editable pictures is spent
+		return nil
+	end
+	return self
+end
+
+-- The corners' colours shine through where the veil is clear: that is what AlphaMode Overlay does with them.
+function SeaRelief.dress(self: any, part: MeshPart): boolean
+	local ok, look = pcall(function()
+		return (AssetService :: any):CreateSurfaceAppearanceAsync({
+			ColorMap = Content.fromObject(self.veil),
+			NormalMap = Content.fromObject(self.normal),
+			RoughnessMap = Content.fromObject(self.rough),
+		})
+	end)
+	if not ok or not look then
+		warn("SeaRelief: plain ripples instead:", look)
+		return false
+	end
+	look.AlphaMode = Enum.AlphaMode.Overlay
+	look.Parent = part
+	return true
+end
+
+-- Under a storm's sky the water stops sparkling, in ten steps.
+local function dull(self: any, grey: number)
+	local storm = math.round(grey * 10) / 10
+	if storm == self.storm then
+		return
+	end
+	self.storm = storm
+	local out = buffer.create(buffer.len(self.shine))
+	for at = 0, buffer.len(out) - 4, 4 do
+		local value = buffer.readu8(self.shine, at)
+		value = math.floor(value + (RELIEF.Storm * 255 - value) * storm + 0.5)
+		buffer.writeu32(out, at, 0xFF000000 + value * 0x010101)
+	end
+	self.rough:WritePixelsBuffer(Vector2.zero, self.rough.Size, out)
+end
+
+function SeaRelief.step(self: any, now: number, grey: number)
+	dull(self, grey)
+	local count = #self.loop.pictures
+	if self.rate == 0 or self.loop.ready < count then
+		return
+	end
+	local n = math.floor(now * self.rate) % count + 1
+	if n ~= self.shown then
+		self.shown = n
+		self.normal:WritePixelsBuffer(Vector2.zero, self.normal.Size, self.loop.pictures[n])
+	end
+end
+
+function SeaRelief.destroy(self: any)
+	if self.loop.painter then
+		pcall(task.cancel, self.loop.painter)
+	end
+	for _, name in { "veil", "normal", "rough" } do
+		if self[name] then
+			self[name]:Destroy()
+			self[name] = nil
+		end
+	end
+end
+
+return SeaRelief
+]=] },
 { place = "StarterPlayerScripts", name = "SeaRender", class = "ModuleScript", source = [=[
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: four water meshes around the camera, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaConfig, SeaClock, SeaPaint, SeaRelief, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
@@ -3420,6 +3615,7 @@ local SeaPaint = require((script.Parent :: any).SeaPaint)
 local SeaCollar = require((script.Parent :: any).SeaCollar)
 local SeaSpray = require((script.Parent :: any).SeaSpray)
 local SeaGlint = require((script.Parent :: any).SeaGlint)
+local SeaRelief = require((script.Parent :: any).SeaRelief)
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
 
 local SeaRender = {}
@@ -3448,7 +3644,7 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
-local collars: any, spray: any, glints: any = nil, nil, nil
+local collars: any, spray: any, glints: any, relief: any = nil, nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -3855,6 +4051,9 @@ function SeaRender.step(dt: number)
 	if glints then
 		glints:step(dt, surface, eye, now)
 	end
+	if relief then
+		relief:step(now, surface.air.grey)
+	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
@@ -3870,7 +4069,10 @@ local function clear()
 	if glints then
 		glints:destroy()
 	end
-	collars, spray, glints = nil, nil, nil
+	if relief then
+		relief:destroy()
+	end
+	collars, spray, glints, relief = nil, nil, nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -3915,11 +4117,13 @@ local function build(level: number): boolean
 	for i = 1, LOOK.Rings do
 		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 0, cursor = surface.first[i] }
 	end
+	relief = SeaRelief.new(level)
 	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, function(part)
 			part.Name = "Water"
 			part.Reflectance = LOOK.Shine
-			if strokes then
+			part.Color = Color3.new(1, 1, 1) -- under a relief the corners' colours are multiplied by it
+			if not (relief and relief:dress(part)) and strokes then
 				part.TextureContent = Content.fromObject(strokes)
 			end
 		end, function(x, z)
@@ -3946,7 +4150,7 @@ local function build(level: number): boolean
 	end
 	if folder then
 		spray = SeaSpray.new(folder, level)
-		glints = SeaGlint.new(folder, level)
+		glints = if relief then nil else SeaGlint.new(folder, level) -- a relief makes its own glints
 	end
 	lightUp()
 	buildFar()
@@ -3965,7 +4169,7 @@ function SeaRender.start(): boolean
 	folder.Parent = workspace
 	rays.FilterDescendantsInstances = { folder }
 	strokes = picture(SeaPaint.ripples(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth))
-	-- A SurfaceAppearance would ignore the corners' colour and alpha; a plain texture is multiplied by both.
+	-- A SurfaceAppearance would ignore the foam corners' alpha; a plain texture is multiplied by it.
 	local lace = picture(SeaPaint.lace(LOOK.Texture, 23))
 	laceLook = lace and Content.fromObject(lace)
 	local swell = picture(SeaPaint.swell(LOOK.Swell, 37, LOOK.SwellDark))

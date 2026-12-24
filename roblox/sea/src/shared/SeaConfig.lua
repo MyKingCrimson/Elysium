@@ -195,6 +195,12 @@ Config.Look = {
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
 }
 
+-- Ripples that catch the light without a single triangle: a relief on the water's own meshes, moving as a loop of small pictures.
+-- On = false gives the plain painted ripples back. Slope = mean steepness, Smooth and Rough = how sharply calm and wind-ruffled patches mirror (0 = a mirror),
+-- Storm = every patch under a storm's covered sky: no sparkle there,
+-- Rate = pictures a second and Frames in one loop by quality level (0 = the relief stands still), Down = turns the relief's north and south round.
+Config.Relief = { On = true, Slope = 0.2, Smooth = 0.3, Rough = 0.48, Storm = 0.62, Size = 256, Frames = { 1, 16, 32, 32 }, Rate = { 0, 5, 10, 10 }, Down = false }
+
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
 

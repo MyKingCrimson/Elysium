@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: four water meshes around the camera, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaConfig, SeaClock, SeaPaint, SeaRelief, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
@@ -21,6 +21,7 @@ local SeaPaint = require((script.Parent :: any).SeaPaint)
 local SeaCollar = require((script.Parent :: any).SeaCollar)
 local SeaSpray = require((script.Parent :: any).SeaSpray)
 local SeaGlint = require((script.Parent :: any).SeaGlint)
+local SeaRelief = require((script.Parent :: any).SeaRelief)
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
 
 local SeaRender = {}
@@ -49,7 +50,7 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
-local collars: any, spray: any, glints: any = nil, nil, nil
+local collars: any, spray: any, glints: any, relief: any = nil, nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -456,6 +457,9 @@ function SeaRender.step(dt: number)
 	if glints then
 		glints:step(dt, surface, eye, now)
 	end
+	if relief then
+		relief:step(now, surface.air.grey)
+	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
@@ -471,7 +475,10 @@ local function clear()
 	if glints then
 		glints:destroy()
 	end
-	collars, spray, glints = nil, nil, nil
+	if relief then
+		relief:destroy()
+	end
+	collars, spray, glints, relief = nil, nil, nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -516,11 +523,13 @@ local function build(level: number): boolean
 	for i = 1, LOOK.Rings do
 		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 0, cursor = surface.first[i] }
 	end
+	relief = SeaRelief.new(level)
 	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, function(part)
 			part.Name = "Water"
 			part.Reflectance = LOOK.Shine
-			if strokes then
+			part.Color = Color3.new(1, 1, 1) -- under a relief the corners' colours are multiplied by it
+			if not (relief and relief:dress(part)) and strokes then
 				part.TextureContent = Content.fromObject(strokes)
 			end
 		end, function(x, z)
@@ -547,7 +556,7 @@ local function build(level: number): boolean
 	end
 	if folder then
 		spray = SeaSpray.new(folder, level)
-		glints = SeaGlint.new(folder, level)
+		glints = if relief then nil else SeaGlint.new(folder, level) -- a relief makes its own glints
 	end
 	lightUp()
 	buildFar()
@@ -566,7 +575,7 @@ function SeaRender.start(): boolean
 	folder.Parent = workspace
 	rays.FilterDescendantsInstances = { folder }
 	strokes = picture(SeaPaint.ripples(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth))
-	-- A SurfaceAppearance would ignore the corners' colour and alpha; a plain texture is multiplied by both.
+	-- A SurfaceAppearance would ignore the foam corners' alpha; a plain texture is multiplied by it.
 	local lace = picture(SeaPaint.lace(LOOK.Texture, 23))
 	laceLook = lace and Content.fromObject(lace)
 	local swell = picture(SeaPaint.swell(LOOK.Swell, 37, LOOK.SwellDark))
