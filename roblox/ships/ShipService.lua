@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .riderAt(player), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -29,6 +29,8 @@ local oil = Instance.new("BindableEvent")
 local sunk = Instance.new("BindableEvent")
 ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId)
 ShipService.Sunk = sunk.Event -- (shipId, hullId, x, z, byShipId?)
+-- CompanyService puts its functions in here: struck(ship, share), sunk(ship), removed(ship, why), claimed(ship, prey, choice). Empty: ships without a company.
+ShipService.company = {} :: { [string]: (...any) -> () }
 
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
@@ -100,11 +102,22 @@ local function give(player: Player, id: string, n: number)
 	end
 end
 
+local function company(name: string, ...)
+	local fn = ShipService.company[name]
+	if fn then
+		fn(...)
+	end
+end
+
 local on: { [string]: (...any) -> () } = {}
+function on.struck(ship, share)
+	company("struck", ship, share)
+end
 function on.spawned(ship)
 	remotes.Event:FireAllClients("spawned", describe(ship))
 end
 function on.removed(ship, why)
+	company("removed", ship, why)
 	stamp[ship.id], lastHitBy[ship.id] = nil, nil
 	for player, a in aboard do
 		if a.ship == ship.id then
@@ -143,6 +156,7 @@ function on.crippled(ship)
 end
 function on.sinking(ship, by)
 	tell(ship, "sinking", ship.id, ship.damage.sinkingAt)
+	company("sunk", ship)
 	sunk:Fire(ship.id, ship.hull, ship.state.x, ship.state.z, by or lastHitBy[ship.id])
 end
 function on.tethered(ship, target)
@@ -159,11 +173,13 @@ function on.unlashed(a, b)
 end
 function on.claimed(a, b, choice)
 	tell(a, "claimed", a.id, b.id, choice)
+	company("claimed", a, b, choice)
 	if choice == "salvage" and a.owner then
 		local tier = ShipConfig.hull(b.hull).tier
 		give(a.owner, "WhaleOil", 1 + tier)
-		give(a.owner, "Iron", 3 * tier)
-		give(a.owner, "ClothWrap", 2 * tier)
+		give(a.owner, "Bar_Iron", 2 * tier)
+		give(a.owner, "SailCanvas", 2 * tier)
+		give(a.owner, "ShipTimber", 3 * tier)
 	end
 end
 
@@ -249,6 +265,12 @@ local function refreshBoons(ship: any)
 	if captain and favour then
 		world:setBoons(ship.id, favour.get(captain))
 		tell(ship, "boons", ship.id, ship.damage.maxHealth)
+	end
+end
+function ShipService.boons(id: number)
+	local ship = world.ships[id]
+	if ship then
+		refreshBoons(ship)
 	end
 end
 local function watchFavour()
@@ -407,18 +429,18 @@ local function beat(dt: number)
 		local d, m, i = ship.damage, ship.state.mods, ship.input
 		local packed, flags = ShipSim.pack(ship.state), ShipDamage.flags(d)
 		eachNear(ship, function(player)
-			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, i.sail, i.rudder, i.brace, flags)
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, m.accel or 1, m.slope or 1, m.load or 0, i.sail, i.rudder, i.brace, flags + (ship.lit and 64 or 0))
 		end)
 	end
 end
 
 ---------------------------------------------------------------------- for other systems
 
-export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: number }?, home: any? }
+export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: number }?, home: any?, hp: number?, sl: number?, spend: ((string) -> boolean)? }
 function ShipService.spawn(hullId: string, position: Vector3, yaw: number, opts: SpawnOpts?): any
 	local o: any = opts or {}
 	local captain = o.npc and ShipCaptain.new(world, { home = o.home }) or nil
-	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats })
+	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats, hp = o.hp, sl = o.sl, spend = o.spend })
 end
 
 function ShipService.near(x: number, z: number, radius: number): { any }
@@ -460,6 +482,18 @@ end
 
 function ShipService.untether(id: number, cut: boolean?)
 	world:untether(id, cut == true)
+end
+
+function ShipService.get(id: number): any
+	return world and world.ships[id] or nil
+end
+
+function ShipService.remove(id: number, why: string)
+	world:remove(id, why)
+end
+
+function ShipService.world(): any
+	return world
 end
 
 -- Which ship a player stands on and where, for hit checks between two sailors on one deck.

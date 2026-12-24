@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
 -- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
--- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :patch, :refit, :setCrew, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
@@ -19,7 +19,10 @@ export type Ship = {
 	id: number, hull: string, state: ShipSim.State, damage: ShipDamage.Damage,
 	owner: Who?, helm: Who?, crew: { [Who]: boolean }, captain: ((Ship, number) -> ())?,
 	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
-	still: boolean, lashed: number?, base: { [string]: number }, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
+	still: boolean, lashed: number?, base: { [string]: number }, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, firedAt: number, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
+	boons: { [string]: number }?, lit: number?, -- noise a burning lantern adds
+	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
+	spend: ((weapon: string) -> boolean)?, -- takes the oil for a volley out of the hold; nil: a ship without a company never runs dry
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
 export type World = any
@@ -43,8 +46,11 @@ function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw:
 		id = self.nextId, hull = hullId, state = state, damage = ShipDamage.new(hullId, o.stats),
 		owner = o.owner, helm = nil, crew = {}, captain = o.captain,
 		input = { sail = 0, rudder = 0, brace = false }, ready = {}, holds = {},
-		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
+		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, firedAt = -1000, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {}, boons = nil, hands = {}, spend = o.spend,
 	}
+	if o.hp or o.sl then
+		ShipDamage.set(ship.damage, o.hp or 1, o.sl or 1)
+	end
 	self.nextId += 1
 	self.ships[ship.id] = ship
 	self.emit("spawned", ship)
@@ -57,6 +63,7 @@ function ShipWorld.setBoons(self: World, id: number, boons: { [string]: number }
 	if not ship then
 		return
 	end
+	ship.boons = boons
 	local stats: { [string]: number } = table.clone(ship.base)
 	for stat, by in boons or {} do
 		stats[stat] = (stats[stat] or 1) * by
@@ -67,6 +74,22 @@ function ShipWorld.setBoons(self: World, id: number, boons: { [string]: number }
 	d.health, d.maxHealth = d.health / d.maxHealth * health, health
 	d.sails, d.maxSails = d.sails / d.maxSails * sails, sails
 	ship.stats, d.stats = stats, stats
+end
+
+-- New parts or another officer while she is afloat: a new base under the same boons.
+function ShipWorld.refit(self: World, id: number, stats: { [string]: number })
+	local ship = self.ships[id]
+	if ship then
+		ship.base = table.clone(stats)
+		self:setBoons(id, ship.boons)
+	end
+end
+
+function ShipWorld.setCrew(self: World, id: number, hands: { [string]: number })
+	local ship = self.ships[id]
+	if ship then
+		ship.hands = hands
+	end
 end
 
 -- Skills of the sea goddess that work on a ship. "gust": full sails at once. "mend": the leaks close.
@@ -125,13 +148,23 @@ local function number(v: any): boolean
 	return type(v) == "number" and v == v and abs(v) < 1e6
 end
 
+-- Every sail: only under way, out of a fight, with enough hands to work it.
+local function mayRun(ship: Ship): boolean
+	local s, every = ship.state, ShipConfig.EverySail
+	return s.sail >= every.Set and s.t - ship.damage.lastHit > every.Quiet and s.t - ship.firedAt > every.Quiet and ship.damage.mast and (ship.hands.accel or 1) >= 1
+end
+
 -- Everything a client may say about how the ship moves. Anything odd is dropped.
 function ShipWorld.input(self: World, id: number, who: Who, sail: any, rudder: any, brace: any): boolean
 	local ship = self.ships[id]
 	if not ship or ship.helm ~= who or not number(sail) or not number(rudder) then
 		return false
 	end
-	ship.input.sail = clamp(math.round(sail), 0, 3)
+	local set = clamp(math.round(sail), 0, ShipConfig.MostSail)
+	if set > 3 and not mayRun(ship) then
+		set = 3
+	end
+	ship.input.sail = set
 	ship.input.rudder = clamp(rudder, -1, 1)
 	ship.input.brace = brace == true
 	return true
@@ -167,7 +200,13 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	end
 	local kind = weapon == "OilBolt" and (battery == "port" or battery == "starboard") and "OilBolt" or b.weapon
 	local w = ShipConfig.weapon(kind)
-	ship.ready[battery] = t + w.reload * (ship.stats.reload or 1)
+	local spend = ship.spend
+	if spend and not spend(kind) then
+		return nil, "no oil"
+	end
+	ship.firedAt = t
+	ship.input.sail = min(ship.input.sail, 3)
+	ship.ready[battery] = t + w.reload * (ship.stats.reload or 1) * (ship.hands.reload or 1)
 	local seed = math.floor(t * 30) % 100000 + ship.id
 	local shots = ShipGunnery.volley(ship.state, battery, yaw, pitch, seed, kind)
 	for _, shot in shots do
@@ -196,8 +235,12 @@ end
 local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): number
 	local d = ship.damage
 	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
-	hit.brace = ship.state.brace
+	hit.brace = ship.state.brace * (ship.hands.brace or 1)
 	local taken = ShipDamage.hit(d, hit, ship.state.t)
+	ship.input.sail = min(ship.input.sail, 3)
+	if taken > 0 then
+		self.emit("struck", ship, taken / d.maxHealth)
+	end
 	tellFate(self, ship, wasMast, wasCrippled, wasSinking, by)
 	return taken
 end
@@ -372,7 +415,9 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	end
 	local m = s.mods
 	m.sails, m.drag, m.list = mods.sails, mods.drag, mods.list
-	m.speed, m.turn = mods.speed * (1 - slow), mods.turn * (1 - slow)
+	local hands = ship.hands
+	m.speed, m.turn = mods.speed * (1 - slow) * (hands.speed or 1), mods.turn * (1 - slow) * (hands.turn or 1)
+	m.accel, m.slope, m.load = (ship.stats.accel or 1) * (hands.accel or 1), ship.stats.slopePull or 1, hands.load or 0
 	if ship.line then
 		tow(self, ship, dt)
 	end
@@ -409,9 +454,10 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		if slope > Combat.WaveFrom then
 			ship.waveAt = s.t
 			local bearing = abs(gx * -fz + gz * fx) / slope
-			local taken = ShipDamage.wave(d, slope, bearing, s.brace, s.t)
+			local taken = ShipDamage.wave(d, slope, bearing, s.brace * (hands.brace or 1), s.t)
 			if taken > 0 then
 				self.emit("wave", ship, taken, bearing)
+				self.emit("struck", ship, taken / d.maxHealth)
 			end
 		end
 	end
@@ -478,7 +524,8 @@ function ShipWorld.near(self: World, x: number, z: number, radius: number): { an
 			table.insert(list, {
 				id = id, hull = ship.hull, x = s.x, z = s.z, yaw = s.yaw, speed = s.u, length = hull.length, beam = hull.beam,
 				crew = ship.crew, owner = ship.owner, helm = ship.helm,
-				noise = clamp((0.15 + 0.25 * s.sail + (s.t - ship.damage.lastHit < 10 and 0.3 or 0)) * (ship.stats.noise or 1), 0, 1),
+				lit = ship.lit,
+				noise = clamp(((ship.lit or 0) + 0.15 + 0.25 * s.sail + (s.t - ship.damage.lastHit < 10 and 0.3 or 0)) * (ship.stats.noise or 1), 0, 1),
 			})
 		end
 	end
@@ -608,6 +655,15 @@ function ShipWorld.repair(self: World, id: number, share: number)
 	if ship then
 		ShipDamage.repair(ship.damage, share)
 		self.emit("mended", ship)
+	end
+end
+
+-- One step of repairs at sea (Company.mendCost says what it takes).
+function ShipWorld.patch(self: World, id: number, hull: number, sails: number, mast: boolean)
+	local ship = self.ships[id]
+	if ship then
+		ShipDamage.patch(ship.damage, hull, sails, mast)
+		self.emit("mended", ship, hull > 0 or sails > 0)
 	end
 end
 

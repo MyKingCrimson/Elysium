@@ -20,13 +20,14 @@ export type Sea = {
 }
 export type Wind = { x: number, z: number, strength: number } -- direction it blows TO, strength 0..1.5
 export type Input = { sail: number, rudder: number, brace: boolean }
-export type Mods = { speed: number?, turn: number?, sails: number?, drag: number?, flood: number?, list: number? }
+export type Mods = { speed: number?, turn: number?, sails: number?, drag: number?, flood: number?, list: number?, accel: number?, slope: number?, load: number? }
 export type State = {
 	hull: string, t: number, x: number, y: number, z: number,
 	yaw: number, pitch: number, roll: number,
 	u: number, w: number, vy: number, r: number, vp: number, vr: number, -- surge, sway, heave, and the three turn rates
 	sail: number, rudder: number, brace: number,
-	wet: number, slam: number, aground: boolean, mods: Mods,
+	wet: number, slam: number, dig: number, -- how far the bow is under, 0 to 1
+	aground: boolean, mods: Mods,
 }
 
 local ShipSim = {}
@@ -35,7 +36,7 @@ function ShipSim.new(hullId: string, x: number, z: number, yaw: number, t: numbe
 	return {
 		hull = hullId, t = t, x = x, y = 0, z = z, yaw = yaw, pitch = 0, roll = 0,
 		u = 0, w = 0, vy = 0, r = 0, vp = 0, vr = 0,
-		sail = 0, rudder = 0, brace = 0, wet = 1, slam = 0, aground = false, mods = {},
+		sail = 0, rudder = 0, brace = 0, wet = 1, slam = 0, dig = 0, aground = false, mods = {},
 	}
 end
 
@@ -82,8 +83,9 @@ end
 
 -- the value a sail stage has when the crew is between two stages
 local function stage(sail: number, key: string): number
-	local lo = clamp(math.floor(sail), 0, 3)
-	local hi = min(lo + 1, 3)
+	local most = ShipConfig.MostSail
+	local lo = clamp(math.floor(sail), 0, most)
+	local hi = min(lo + 1, most)
 	local a, b = (ShipConfig.Sails[lo] :: any)[key], (ShipConfig.Sails[hi] :: any)[key]
 	return a + (b - a) * (sail - lo)
 end
@@ -102,7 +104,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local t = s.t
 
 	-- crew: sails and rudder take time, that is where the weight comes from
-	local wanted = clamp(input.sail, 0, 3)
+	local wanted = clamp(input.sail, 0, ShipConfig.MostSail)
 	s.sail = towards(s.sail, wanted, dt / ShipConfig.SailLag)
 	s.rudder += (clamp(input.rudder, -1, 1) - s.rudder) * (1 - exp(-dt / hull.rudderLag))
 	s.brace = towards(s.brace, input.brace and 1 or 0, dt / ShipConfig.Combat.BraceFrom)
@@ -110,9 +112,9 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	-- the hull on the water: four pairs of points, each pushed up by how deep it sits
 	local halfL, halfB = hull.length * 0.42, hull.beam * 0.36
 	local n = C.Stations
-	local lift, pitchPush, rollPush, wet, bowSlam = 0, 0, 0, 0, 0
+	local lift, pitchPush, rollPush, wet, bowSlam, bowDeep = 0, 0, 0, 0, 0, 0
 	local rest = hull.draft
-	local foot = -rest * (1 - C.Sit)
+	local foot = -rest * (1 - C.Sit - C.LoadDeep * (mods.load or 0))
 	local lowest = math.huge
 	for i = 1, n do
 		local along = -1 + 2 * (i - 1) / (n - 1) -- -1 at the bow
@@ -122,6 +124,9 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 			local wx, wy, wz = ShipSim.toWorld(s, px, foot, pz)
 			local depth = sea.height(wx, wz, t) - wy
 			local push = clamp(depth / rest, 0, 2.6)
+			if i == 1 then
+				bowDeep = max(bowDeep, depth / rest)
+			end
 			local v = s.vy - s.vp * along * halfL + s.vr * side * halfB
 			if push > 0 then
 				wet += 1
@@ -156,7 +161,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local offBow = math.acos(clamp(-(wind.x * fx + wind.z * fz), -1, 1))
 	local set = stage(s.sail, "set") * (mods.sails or 1)
 	windLean = (wind.x * rx + wind.z * rz) * C.HeelWind * set * wind.strength
-	local lean = -windLean + clamp(s.u * s.r * C.HeelTurn, -0.2, 0.2) * -1
+	local lean = -windLean + clamp(s.u * s.r * C.HeelTurn, -C.HeelMost, C.HeelMost) * -1
 	-- roll is softer than pitch: the points give the wave's slope, the lean moves the rest position
 	local list = (mods.list or 0) * (g / (rest * 2.4) + 0.77) -- the push that holds a flooded hull at that angle
 	s.vr += (g * rollPush / points / (halfB * 2.4) + list + (lean - s.roll * 0.35) * 2.2 - s.vr * C.RollDamping * (0.35 + wet)) * dt
@@ -171,16 +176,22 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 		end
 	end
 
+	-- the bow goes under at the foot of a wave, shoulders the water and comes up again
+	local under = clamp((bowDeep - C.DigFrom) / (C.DigFull - C.DigFrom), 0, 1) * clamp(s.u / (hull.speed * 0.35), 0, 1)
+	s.dig += (under - s.dig) * (1 - exp(-dt * (under > s.dig and 9 or 2.2)))
+	s.u -= s.u * s.dig * C.DigDrag * dt
+
 	-- way: the wind's push against drag, plus the pull of the wave face
 	local power = hull.speed * stage(s.sail, "speed") * windShare(offBow) * (0.75 + 0.25 * min(wind.strength, 1.5))
 	power *= (mods.speed or 1) * (mods.sails or 1)
 	power *= 1 - (1 - ShipConfig.Combat.BraceSpeed) * s.brace
 	local grip = wet > 0.4 and 1 or C.AirDrag
-	local rate = power > s.u and hull.accel or hull.drag * (1 + (mods.drag or 0))
+	local rate = power > s.u and hull.accel * (mods.accel or 1) or hull.drag * (1 + (mods.drag or 0))
 	s.u += (power - s.u) * rate * grip * dt
 	-- a climb slows her to a crawl but never throws her back
 	local pull = slopeF > 0 and clamp(s.u / (hull.speed * 0.4), 0, 1) or 1
-	s.u -= slopeF * g * C.SlopePull * grip * pull * dt * 0.35
+	local along = slopeF > 0 and (mods.slope or 1) or C.Surf -- a good keel climbs easier; every hull runs
+	s.u -= slopeF * g * C.SlopePull * along * grip * pull * dt * 0.35
 	s.u -= abs(s.r) * s.u * 0.22 * dt -- turning scrubs speed
 
 	-- rudder: needs way to bite; heavy to start, heavy to stop

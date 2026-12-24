@@ -48,7 +48,11 @@ ShipConfig.Sim = {
 	AirDrag = 0.25, -- drag left while most of the hull is out of the water
 	SlamSpeed = 15, -- studs/s at which the bow meeting water counts as a slam
 	SlamLoss = 0.10, -- share of speed a full slam costs
-	HeelTurn = 0.055, -- lean out of a turn, per stud/s of speed times rad/s of turn
+	Surf = 1.5, -- how much harder the back of a wave pulls her down than its face holds her: the run after the climb
+	DigFrom = 2.1, DigFull = 3.4, -- the bow is under when it sits this many drafts deep, and wholly under
+	DigDrag = 0.3, -- 1/s of speed lost with the bow wholly under
+	LoadDeep = 0.12, -- a full hold sits her deeper by this share of her draft
+	HeelTurn = 0.062, HeelMost = 0.26, -- lean out of a turn, per stud/s of speed times rad/s of turn
 	HeelWind = 0.075, -- lean away from the wind under full sail
 	Capsize = 1.15, -- roll in radians the hull never passes
 	GroundGrip = 3.2, -- 1/s of speed lost per stud of keel in the sand
@@ -60,8 +64,11 @@ ShipConfig.Sails = {
 	[1] = { name = "Battle sail", speed = 0.36, turn = 1.0, set = 0.34, cameraBack = 0 },
 	[2] = { name = "Half sail", speed = 0.66, turn = 0.82, set = 0.67, cameraBack = 6 },
 	[3] = { name = "Full sail", speed = 1.0, turn = 0.58, set = 1.0, cameraBack = 16 },
+	[4] = { name = "Every sail", speed = 1.38, turn = 0.34, set = 1.12, cameraBack = 34 }, -- for the long way: nobody fights like this
 }
 ShipConfig.SailLag = 1.3 -- seconds for the crew to work one stage
+ShipConfig.MostSail = 4
+ShipConfig.EverySail = { Quiet = 20, Set = 2.9 } -- seconds since the last blow or volley, and the stage she must have reached, before every sail goes up
 
 -- How much of the wind each heading gets: { degrees off dead upwind, share }. Kind on purpose: never a standstill.
 ShipConfig.WindShare = { { 0, 0.58 }, { 40, 0.74 }, { 90, 0.98 }, { 130, 1.08 }, { 180, 1.0 } }
@@ -165,13 +172,14 @@ ShipConfig.Hulls = {
 
 ShipConfig.HullOrder = { "Coaster", "Longship", "WhiteOak", "Jaeger" }
 
--- Upgrades: each level multiplies one field. Parts are item ids: ordinary ones exist in CraftData, leviathan parts come from salvage.
+-- Upgrades: each level multiplies one field. Parts are item ids (CompanyData.Items, CraftData); the last level wants a piece of a leviathan.
+ShipConfig.UpgradeOrder = { "Hull", "Sails", "Rudder", "Bows", "Ram" }
 ShipConfig.Upgrades = {
-	Hull = { field = "hullHealth", per = 0.18, levels = 5, parts = { "Timber", "Iron" }, last = "LeviathanRib" },
-	Sails = { field = "speed", per = 0.03, levels = 4, parts = { "Canvas", "Hide" }, last = "LeviathanFin" },
-	Rudder = { field = "turn", per = 0.05, levels = 4, parts = { "Timber", "Bronze" }, last = "LeviathanVertebra" },
-	Bows = { field = "damage", per = 0.10, levels = 5, parts = { "Bone", "Sinew" }, last = "LeviathanSinew" },
-	Ram = { field = "ram", per = 0.25, levels = 3, parts = { "Iron", "Bone" }, last = "LeviathanTusk" },
+	Hull = { name = "Hull", field = "hullHealth", per = 0.18, levels = 5, parts = { "ShipTimber", "Bar_Iron" }, last = "LeviathanRib" },
+	Sails = { name = "Rig", field = "speed", per = 0.03, levels = 4, parts = { "SailCanvas", "ShipTimber" }, last = "LeviathanFin" },
+	Rudder = { name = "Steering", field = "turn", per = 0.05, levels = 4, parts = { "ShipTimber", "Bar_Iron" }, last = "LeviathanVertebra" },
+	Bows = { name = "Bows", field = "damage", per = 0.10, levels = 5, parts = { "WhaleBone", "WhaleSinew" }, last = "LeviathanSinew" },
+	Ram = { name = "Stem", field = "ram", per = 0.25, levels = 3, parts = { "Bar_Iron", "ShipTimber" }, last = "LeviathanTusk" },
 }
 
 -- Fittings: one part per slot, each { slot, stats = { [stat] = multiplier } }. Leviathan salvage and boons use the same stats.

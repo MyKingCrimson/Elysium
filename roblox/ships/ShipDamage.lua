@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what hits do to a ship: sections, leaks, fire, sails, weak points, crippled, sinking. Pure rules, no instances.
 -- Dependencies: ShipConfig.
--- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .flags(d), .mods(d, out).
+-- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .patch(d, hull, sails, mast), .set(d, hull, sails), .flags(d), .mods(d, out).
 
 local ShipConfig = require("./ShipConfig")
 local C = ShipConfig.Combat
@@ -184,6 +184,43 @@ function ShipDamage.repair(d: Damage, share: number)
 	if d.health > d.maxHealth * C.MastHealth and d.sails > d.maxSails * C.MastSails then
 		d.mast, d.creak, d.wreck = true, nil, 0
 	end
+end
+
+-- One step of repairs at sea: a little hull, a little sail, or the new mast. The worst section first, and a fire is put out.
+function ShipDamage.patch(d: Damage, hull: number, sails: number, mast: boolean)
+	if d.sinkingAt then
+		return
+	end
+	d.health = min(d.maxHealth, d.health + d.maxHealth * hull)
+	d.sails = min(d.maxSails, d.sails + d.maxSails * sails)
+	if hull > 0 then
+		local worst, least = nil :: string?, 1
+		for id, v in d.sections do
+			if v < least then
+				worst, least = id, v
+			end
+		end
+		if worst then
+			d.sections[worst] = min(1, least + hull / d.share * 1.6)
+		end
+		countLeaks(d)
+		d.burning = 0
+	end
+	d.crippled = d.health <= d.maxHealth * C.Crippled
+	if mast then
+		d.mast, d.creak, d.wreck = true, nil, 0
+	end
+end
+
+-- How she lies in harbour is how she puts to sea.
+function ShipDamage.set(d: Damage, hull: number, sails: number)
+	d.health, d.sails = d.maxHealth * clamp(hull, 0.05, 1), d.maxSails * clamp(sails, 0, 1)
+	for id in d.sections do
+		d.sections[id] = max(clamp(hull, 0, 1), C.LeakFrom)
+	end
+	countLeaks(d)
+	d.crippled = d.health <= d.maxHealth * C.Crippled
+	d.mast = d.health > d.maxHealth * C.MastHealth and d.sails > d.maxSails * C.MastSails
 end
 
 -- What everyone can see of it, as one number for the wire: 1 burning, 2 mast gone, 4 the wreck hangs alongside, 8 dead in the water, 16 it fell to port, 32 it groans and will fall.

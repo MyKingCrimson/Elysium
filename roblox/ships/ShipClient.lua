@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: a player's side of the ships: predicts and draws them, carries the player on deck, the wheel, the camera, aiming and firing.
 -- Dependencies: ReplicatedStorage.Ships (all of it), ReplicatedStorage.Sea, ShipRemotes, ElysiumUI, ControlsData for key names.
--- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
+-- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -110,7 +110,7 @@ local function add(d: any)
 		crew = ShipCrew.new(d.hull, view.model), flags = 0,
 		id = d.id, hull = d.hull, owner = d.owner, helm = d.helm, npc = d.npc, health = d.health, maxHealth = d.maxHealth,
 		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), view = view,
-		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0 },
+		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0, dig = 0 },
 	}
 	setFlags(ships[d.id], d.flags or 0, d.state[1], true)
 end
@@ -130,7 +130,7 @@ local function drop(id: number)
 	end
 end
 
-local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, sail: number, rudder: number, brace: boolean, flags: number)
+local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, mAccel: number, mSlope: number, mLoad: number, sail: number, rudder: number, brace: boolean, flags: number)
 	local ship = ships[id]
 	if not ship then
 		return
@@ -150,7 +150,7 @@ local function onState(id: number, packed: { number }, lag: number, health: numb
 		-- somebody else steers: the same inputs give the same ship here
 		p:steer(sail, rudder, brace)
 	end
-	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList }, helm and mine == id and lag or 0)
+	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList, accel = mAccel, slope = mSlope, load = mLoad }, helm and mine == id and lag or 0)
 end
 
 local function sinkOffset(ship: any, now: number): number
@@ -281,7 +281,7 @@ local function action(name: string, state: Enum.UserInputState): Enum.ContextAct
 	elseif name == "ShipAim" then
 		aiming = down
 	elseif down and name == "ShipSailUp" then
-		want.sail = math.min(3, want.sail + 1)
+		want.sail = math.min(ShipConfig.MostSail, want.sail + 1)
 	elseif down and name == "ShipSailDown" then
 		want.sail = math.max(0, want.sail - 1)
 	elseif down and name == "ShipFire" then
@@ -603,7 +603,7 @@ local function frame(dt: number)
 			end
 			ship.called = brace
 			local w = ship.wake
-			w.x, w.z, w.yaw, w.speed, w.slam = pose.x, pose.z, pose.yaw, s.u, s.slam
+			w.x, w.z, w.yaw, w.speed, w.slam, w.dig = pose.x, pose.z, pose.yaw, s.u, s.slam, s.dig
 		end
 		if far < Net.Interest and not ship.sinkingAt then
 			table.insert(Wakes, ship.wake)
