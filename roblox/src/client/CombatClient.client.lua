@@ -43,6 +43,7 @@ local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
 local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade's exact way from it
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
+local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 -- riding poses, when the horse system is installed
@@ -436,7 +437,7 @@ end
 local function setRate(p, rate, t)
 	local frame = frameOf(p, t)
 	p.rate = rate
-	p.t0 = t - frame / (FPS * rate)
+	p.t0 = math.max(t, p.freezeUntil or 0) - frame / (FPS * rate) -- (a freeze still runs to its end)
 end
 
 -- hit-stop: the clip freezes for a few frames on contact. `touched` = the frame of the clip in which the server saw the
@@ -449,8 +450,77 @@ local function freeze(p, frames, t, touched)
 		if ahead < 0 or ahead > feel.HitStopAhead then ahead = 0 end -- already past it, or a blow of an earlier clip
 	end
 	p.freezeFrame = frame + ahead
-	p.freezeUntil = t + (frames + ahead / p.rate) / FPS
-	p.t0 += frames / FPS
+	-- (a blow that meets two bodies stands still for both, one after the other, as on the server)
+	p.freezeUntil = math.max(t, p.freezeUntil or 0) + (frames + ahead / p.rate) / FPS
+	p.t0 = p.freezeUntil - p.freezeFrame / (FPS * p.rate)
+end
+
+local function bodyOf(char, at)
+	return GUESS.body(char, at, Players:GetPlayerFromCharacter(char) ~= nil)
+end
+
+local function aimOf(r, root)
+	local rig = KIN.rigOf(r.char)
+	rig.scale = r.char:GetScale()
+	return { root = root.CFrame, rig = rig, wdef = r.wdef }
+end
+
+-- Your own blow: word of a hit comes a whole ping after your blade went through. So it stops at the touch you see (TouchGuess), and the
+-- server's word only settles how long. Whatever it does not confirm is made up for in small steps.
+local function foresee(r, p, frame, t)
+	local feel, marks = ACFG.Feel, p.clip.marks
+	if not p.met then p.met, p.stops, p.told, p.owed, p.ticked = {}, {}, {}, 0, t end
+	while p.stops[1] and t - p.stops[1].at > feel.HitStopWait do -- it was no hit
+		p.owed += table.remove(p.stops, 1).frames
+	end
+	local most = (t - p.ticked) * FPS * feel.HitStopRepay
+	p.ticked = t
+	if p.freezeUntil and t < p.freezeUntil then return frame end
+	local paid = math.clamp(p.owed, -most, most)
+	p.owed, p.t0 = p.owed - paid, p.t0 - paid / FPS
+	local root = r.char:FindFirstChild("HumanoidRootPart")
+	if not root or frame <= marks.HitStart or (p.swept or 0) >= marks.HitEnd then return frame end
+	local bodies = {}
+	for char, o in pairs(rigs) do
+		local at = o ~= r and char:FindFirstChild("HumanoidRootPart")
+		if at and (at.Position - root.Position).Magnitude <= (r.wdef.Reach or 3) + 6 * r.char:GetScale() then table.insert(bodies, bodyOf(char, at)) end
+	end
+	if #bodies == 0 then return frame end
+	local body, touched = GUESS.sweep(p, frame, aimOf(r, root), bodies)
+	if not body then return frame end
+	local o, frames = rigs[body.char], p.told[body.char]
+	if frames then
+		p.told[body.char] = nil
+	else
+		frames = o and o.guardMode ~= "off" and feel.HitStop.block or feel.HitStop[p.move.kind] or feel.HitStop.light
+		table.insert(p.stops, { who = body.char, frames = frames, at = t })
+	end
+	p.freezeFrame = math.min(touched + feel.HitStopIn, marks.HitEnd)
+	p.freezeUntil = t + frames / FPS
+	p.t0 = p.freezeUntil - p.freezeFrame / (FPS * p.rate)
+	return p.freezeFrame
+end
+
+-- The server's word on a blow: stops the clip, unless it stopped by itself already, or is about to.
+local function hitStop(r, who, frames, t, touched)
+	local p = r.play
+	if p and p.met then
+		for i, stop in ipairs(p.stops) do
+			if stop.who == who then
+				p.owed += stop.frames - frames
+				table.remove(p.stops, i)
+				return
+			end
+		end
+		local root, at = r.char:FindFirstChild("HumanoidRootPart"), who:FindFirstChild("HumanoidRootPart")
+		local body = root and at and bodyOf(who, at)
+		if body and not (p.met[who] and p.met[who].shown) and GUESS.ahead(p, frameOf(p, t), aimOf(r, root), body) then
+			p.told[who] = frames
+			return
+		end
+		p.met[who] = { near = math.huge, shown = frameOf(p, t), wound = touched } -- (no second stop for the same touch)
+	end
+	freeze(p, frames, t, touched)
 end
 
 local function stopPlay(r, blendFrames)
@@ -569,6 +639,7 @@ local function sourcePose(r, t)
 		end
 		if p.kind == "attack" then
 			local move = p.move
+			if r.char == player.Character and not p.holdAt and not p.slowUntil then frame = foresee(r, p, frame, t) end
 			if marks.Glint and not p.fired.glint and frame >= marks.Glint then
 				p.fired.glint = true
 				glint(r.char, r.wdef, move)
@@ -1156,7 +1227,7 @@ handlers.Blocked = function(a, b, heavy, stop, touched)
 		playSound(wood and ACFG.Sounds.HitWood or ACFG.Sounds.HitMetal, a:FindFirstChild("HumanoidRootPart"), heavy and 0.85 or 1)
 	end
 	local rb = b and rigs[b]
-	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock(), touched) end
+	if rb then hitStop(rb, a, stop or ACFG.Feel.HitStop.block, clock(), touched) end
 end
 
 handlers.Hit = function(a, b, _, _, finisher, info)
@@ -1171,7 +1242,7 @@ handlers.Hit = function(a, b, _, _, finisher, info)
 	end
 	local t = clock()
 	local rb = b and rigs[b]
-	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t, info.frame) end
+	if rb and (info.stop or 0) > 0 then hitStop(rb, a, info.stop, t, info.frame) end
 	-- one small kick on a heavy hit, given or taken; the camera never shakes
 	if a == player.Character or b == player.Character then
 		cameraKick(ACFG.Feel.CameraKick[info.kind or "light"] or 0, ACFG.Feel.CameraKickTime)
