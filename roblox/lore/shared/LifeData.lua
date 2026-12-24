@@ -327,12 +327,12 @@ local towns: { [string]: Town } = {
 		},
 	},
 	-- The wood where the old war ended. Every morning one woman walks over from Brewham with flowers for the statue, as her grandmother did: a new
-	-- ribbon for the spear at the road's end, then half an hour's way under the trees, and home before the shadows are long.
+	-- ribbon for the spear at the road's end, then half an hour's way under the trees, and home to her own door before the shadows are long.
 	war_wood = {
 		needs = "brewham.war_wood",
 		people = {
 			ow_flowers = { speed = WALK, side = 0.8, day = {
-				{ 6.6, "spear", "tie_ribbon", "flowers" }, { 7.1, "statue", "lay_flowers", "flowers" }, { 12.2, "road_end", "home", "flowers_bare" },
+				{ 6.3, "spear", "tie_ribbon", "flowers" }, { 7.1, "statue", "lay_flowers", "flowers" }, { 12.2, "door_5", "home", "flowers_bare" },
 			} },
 		},
 	},

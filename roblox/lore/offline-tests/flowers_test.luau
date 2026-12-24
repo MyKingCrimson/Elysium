@@ -119,7 +119,7 @@ local function work(actName)
 		seen[actName .. ": " .. props()] = true
 	end
 end
-live(6.62, 70, work("tie_ribbon"))
+live(6.75, 76, work("tie_ribbon"))
 print(string.format("ribbon: hands %.2f off at most, arm %.1f studs/s", worst, jump))
 check(worst < 0.55 and worst > 0, "ribbon: hands off by " .. worst) check(jump < 26, "ribbon: jerks " .. jump)
 live(8, 5) check(props() == "flowers", "on the way with: " .. props()) check(long.Transparency == 0 and smile.Transparency == 0, "walks in the long skirt, smiling")

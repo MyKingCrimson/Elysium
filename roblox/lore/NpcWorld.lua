@@ -372,7 +372,7 @@ local extras: { Extra } = {
 	{ id = "wo_warner", name = "Old woman", role = "The golden road", place = "golden_road.wood_six", needs = "golden_road.wood_six", rest = "wood_six/old_woman", offset = { 0, 0, 0 }, outfit = "shrine", barks = "wood_six",
 		look = { size = { 0.92, 1, 1.02, 1 }, body = "Female", face = "Weary", skin = 2, brow = 5, hair = "SingleBraid", hairDye = 12 } },
 	-- the wood north of the wine river where the old war ended: her way there and back is a day plan (LifeData)
-	{ id = "ow_flowers", name = "Woman with flowers", role = "Brewham", place = "brewham.war_wood", needs = "brewham.war_wood", rest = "war_wood/road_end", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "war_wood",
+	{ id = "ow_flowers", name = "Woman with flowers", role = "Brewham", place = "brewham.war_wood", needs = "brewham.war_wood", rest = "war_wood/door_5", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "war_wood",
 		look = { size = { 0.98, 1, 1, 1 }, body = "Female", face = "Gentle", brows = "Steady", calm = "Steady", eye = 4, extras = { { id = "Freckles", color = 1 } }, skin = 2, brow = 3, hair = "CrownBraid", hairDye = 5 } },
 	{ id = "fi_shepherd", name = "Shepherd", role = "The fields", place = "golden_road.fields", needs = "golden_road.fields", rest = "fields/shepherd", offset = { 0, 0, 0 }, outfit = "villager", barks = "fields",
 		look = { face = "Steady", skin = 3, brow = 1, beard = "Full", beardDye = 3 } },
