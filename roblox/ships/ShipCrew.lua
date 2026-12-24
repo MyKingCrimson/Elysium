@@ -110,7 +110,7 @@ function ShipCrew.new(hullId: string, parent: Instance): any
 	local places = ShipCrew.places(hullId)
 	local self = setmetatable({
 		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
-		rig = {}, rigged = false, lines = {} :: { any }, frame = 0, was = nil :: CFrame?,
+		rig = {}, rigged = false, lines = {} :: { any }, ropes = {}, ropeFrames = {}, frame = 0, was = nil :: CFrame?,
 	}, ShipCrew)
 	self.folder.Name = "Crew"
 	return self
@@ -188,6 +188,7 @@ end
 -- One rope for everybody who hauls, from the planks through their fists to the mast. It is part of the ship, so it only rides along.
 local function halyards(self: any, cf: CFrame, now: number)
 	local mast = ShipConfig.hull(self.hull).mast
+	local ropes, frames, count = self.ropes, self.ropeFrames, 0
 	for i, at in self.places do
 		local line = self.lines[i]
 		if at.job ~= "haul" then
@@ -219,18 +220,26 @@ local function halyards(self: any, cf: CFrame, now: number)
 			end
 			self.lines[i] = line
 		end
-		line.part.CFrame = cf * line.at
+		count += 1
+		ropes[count], frames[count] = line.part, cf * line.at
 		-- every pull brings rope down: the whippings come from aloft and vanish in the coil
 		local apart = 3.2
 		local ran = SailorPose.run(now, i * PHASE) * SailorData[line.who].h
 		for n, m in line.marks do
-			m.CFrame = cf * line.foot * CFrame.new(0, 0, -(((n * apart - ran) % (CFG.Marks * apart))))
+			count += 1
+			ropes[count], frames[count] = m, cf * line.foot * CFrame.new(0, 0, -(((n * apart - ran) % (CFG.Marks * apart))))
 		end
 		if line.part.Parent ~= self.folder then
 			for _, p in line.all do
 				p.Parent = self.folder
 			end
 		end
+	end
+	for i = #ropes, count + 1, -1 do
+		ropes[i], frames[i] = nil, nil
+	end
+	if count > 0 then
+		workspace:BulkMoveTo(ropes, frames, Enum.BulkMoveMode.FireCFrameChanged)
 	end
 end
 
@@ -266,6 +275,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		halyards(self, cf, now)
 		return
 	end
+	local by = self.was and #self.frames == #self.parts and cf * self.was:Inverse() -- how the ship moved since the last frame
 	self.was = cf
 	local hands = math.min(#self.places, CFG.Hands[quality])
 	if hands ~= self.hands then
@@ -296,6 +306,18 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 			end
 			continue
 		end
+		local second = mending and not free and (at.post == "port" or at.post == "starboard")
+		if second then
+			free = i
+		end
+		-- half of them move their limbs each frame, the other half ride along: thirty poses a second, the deck at full rate
+		if by and (self.frame + i) % 2 == 0 then
+			for _ in PIECES do
+				n += 1
+				frames[n] = by * frames[n]
+			end
+			continue
+		end
 		local late = (i * 0.618 % 1) * CFG.Down * 0.4
 		local k = math.clamp((since - late) / (brace and CFG.Down * 0.6 or 0.5), 0, 1)
 		k = k * k * (3 - 2 * k)
@@ -304,10 +326,6 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		end
 		local phase, job = i * PHASE, at.job
 		local x, y, z, yaw = at.x, at.y, at.z, at.yaw
-		local second = mending and not free and (at.post == "port" or at.post == "starboard")
-		if second then
-			free = i
-		end
 		if mending and (at.post == "mend" or second) then
 			job = (at.post == "mend" or self.holds.mend) and "mend" or "hold" -- one hammers, the other holds the board
 			if stage then

@@ -21,6 +21,7 @@ local CFG = {
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
 	Lamp = { [0] = 0, 1.2, 1.8, 2.4 }, -- brightness of the lantern's light by quality; level 0 keeps only the glowing glass
 	LampRange = 60,
+	SailStep = 0.012, BreathStep = 0.03, -- the smallest change of a sail that is drawn
 	SailSwing = 0.09, -- how much a full sail breathes
 	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
 	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
@@ -455,7 +456,14 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
 		s.part.Transparency = shown and 0 or 1
 		if shown then
 			local breath = 1 + CFG.SailSwing * math.sin(now * 2.3 + s.rel.Z)
-			s.part.Size = Vector3.new(s.size.X * (0.97 + 0.03 * k), s.size.Y * k, s.size.Z * k * breath)
+			-- a new size is dear for the engine (it rebuilds the part): only when the eye could see the difference
+			if math.abs(k - (s.setAt or -1)) > CFG.SailStep or math.abs(breath - (s.breathAt or 0)) > CFG.BreathStep or (k == 1 and s.setAt ~= 1) then
+				s.setAt, s.breathAt = k, breath
+				s.part.Size = Vector3.new(s.size.X * (0.97 + 0.03 * k), s.size.Y * k, s.size.Z * k * breath)
+				if s.mark then
+					s.mark.part.Size = s.mark.size * (s.part.Size / s.size)
+				end
+			end
 			-- it hangs from its yard: the top edge stays, the foot rises
 			s.part.CFrame = base * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
 		end
@@ -463,7 +471,6 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
 			local m = s.mark
 			m.part.Transparency = s.part.Transparency
 			if shown then
-				m.part.Size = m.size * (s.part.Size / s.size)
 				m.part.CFrame = base * m.rel * CFrame.new(0, m.size.Y * (1 - k) / 2, 0)
 			end
 		end

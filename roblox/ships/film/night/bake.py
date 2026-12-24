@@ -11,7 +11,7 @@ def lua(v):
     return repr(v) if isinstance(v, str) else 'nil' if v is None else str(v).lower() if isinstance(v, bool) else repr(v)
 def bake(scene):
     src = read(SHIPS + '/ui-lab/roblox_stub.luau')
-    src += '\nlocal DATA = (function()\n' + read(SHIPS + '/SailorData.lua') + '\nend)()\nlocal POSE = (function() local script = { Parent = { SailorData = "d" } } local function require() return DATA end\n' + read(SHIPS + '/SailorPose.lua') + '\nend)()\nlocal S = ' + lua(scene) + '''
+    src += '\nlocal DATA = (function()\n' + read(SHIPS + '/SailorData.lua') + '\nend)()\nlocal POSE = (function() local script = { Parent = { WaitForChild = function() return "d" end } } local function require() return DATA end\n' + read(SHIPS + '/SailorPose.lua') + '\nend)()\nlocal S = ' + lua(scene) + '''
 for f = 0, S.frames - 1 do
 	local t, line, tilt = S.from + f / 24, {}, S.sway[math.min(f + 1, #S.sway)]
 	for _, c in S.crew do

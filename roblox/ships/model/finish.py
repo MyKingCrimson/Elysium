@@ -22,16 +22,19 @@ def paint(out):
     save = lambda n, c: Image.fromarray((np.clip(c, 0, 1) * 255).astype(np.uint8)).save(f"{out}/{n}.png")
     # ghostwood: four planks to the picture, running along x; pale silver wood, fine grain, blue where the frozen core shines through
     v = yy * 4; k = np.floor(v).astype(int); fr = v - k
-    grain = noise(7, 1, (16, .5)) * .5 + noise(3, 2, (22, .5)) * .5; flow = noise(46, 3, (5, 1)); tone = np.array((.5, .72, .38, .6))[np.clip(k, 0, 3)]
-    c = mix((.40, .47, .53), (.84, .87, .86), np.clip(.45 * grain + .30 * flow + .35 * tone, 0, 1))
+    grain = noise(7, 1, (16, .5)) * .5 + noise(5, 2, (22, .5)) * .5; flow = noise(46, 3, (5, 1)); tone = np.array((.5, .72, .38, .6))[np.clip(k, 0, 3)]
+    c = mix((.40, .47, .53), (.84, .87, .86), np.clip(.20 * grain + .42 * flow + .40 * tone, 0, 1))
     vein = np.abs(((yy * 4 + .16 * (noise(60, 4, (5, 1)) - .5) * 4) * 2.5 + flow * .9) % 1 - .5); c = c * (1 - .28 * line(vein, .045)[..., None]) + np.array((.42, .66, .78)) * .26 * line(vein, .045)[..., None]
     edge = np.minimum(fr, 1 - fr); c = c * (1 - .45 * line(edge, .035)[..., None]) + np.array((.96, 1.0, 1.0)) * .30 * line(edge - .10, .03)[..., None]
     rime = np.clip((noise(60, 5, (4, 1)) - .55) * 2.5, 0, 1) * (.6 + .4 * noise(5, 6, (6, 1))); save("ghostwood", c * (1 - .30 * rime[..., None]) + .29 * rime[..., None])
     # the cloth: spun thin, seams like leaf veins that leave the trunk and bend upwards
-    w = .5 + .5 * np.sin(xx * 2 * np.pi * 96) * np.sin(yy * 2 * np.pi * 96)
-    c = mix((.66, .70, .72), (.95, .95, .92), np.clip(.35 * noise(90, 7) + .4 * noise(30, 8, (3, 1)) + .08 * w + .16, 0, 1))
+    c = mix((.66, .70, .72), (.95, .95, .92), np.clip(.35 * noise(90, 7) + .4 * noise(30, 8, (3, 1)) + .20, 0, 1))
     d = np.abs(((yy + .10 * xx ** 1.5) * 24) % 1 - .5); c *= (1 - .16 * line(d, .06))[..., None]
     c *= (1 - .22 * np.clip((.06 - np.minimum(xx, 1 - xx)) / .06, 0, 1))[..., None]; save("frostcloth", c)
+    # her deck: ashwood trodden grey, ten planks to the picture, running along y
+    v = xx * 10; k = np.floor(v).astype(int) % 10; fr = v % 1; tone = np.random.default_rng(12).random(10)[k]
+    c = mix((.33, .30, .28), (.70, .65, .59), np.clip(.30 * noise(6, 13, (.5, 14)) + .25 * noise(50, 14) + .45 * tone, 0, 1)); c *= (1 - .55 * line(np.minimum(fr, 1 - fr), .07))[..., None]
+    butt = np.abs((yy * 2 + np.random.default_rng(15).random(10)[k]) % 1 - .5); c *= (1 - .5 * line(butt, .008))[..., None]; save("ashdeck", c)
     # old copper: plates with nails, streaked by rain
     px, py = xx * 4, yy * 4 + .5 * (np.floor(xx * 4) % 2); ex, ey = np.minimum(px % 1, 1 - px % 1), np.minimum(py % 1, 1 - py % 1)
     c = mix((.62, .60, .58), (1.0, 1.0, .98), np.clip(.5 * noise(40, 9) + .5 * noise(9, 10, (.6, 5)), 0, 1)); c *= (1 - .5 * np.maximum(line(ex, .02), line(ey, .025)))[..., None]
@@ -90,5 +93,5 @@ if __name__ == "__main__":
     out, base = sys.argv[1], "/mnt/project-files/ships/model/tex/"
     os.makedirs(out, exist_ok=True); paint(out)
     tex = dict(wood_hull=base + "ship wood hull.png", wood_deck=base + "ship wood deck.png", bone=base + "ship bone.png", iron=base + "ship rusty iron.png", rope=base + "ship rope.png", glow=base + "ship lantern glow.png", canvas=base + "ship sail cloth grey.png",
-               **{n: f"{out}/{n}.png" for n in ("ghostwood", "frostcloth", "copper")})
+               **{n: f"{out}/{n}.png" for n in ("ghostwood", "frostcloth", "copper", "ashdeck")})
     for n in sys.argv[2].split(","): write(fleet.build(n), out, tex)

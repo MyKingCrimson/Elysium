@@ -120,7 +120,7 @@ def ghostwood():
                 t = i / 12; c = c0 + (.95 * hi + .1) * t ** 1.3
                 p = p + V(sd * (.35 + 1.0 * (1 - hi)) * t, math.sin(c) * l2 / 12, math.cos(c) * l2 / 12); st.append(p.copy())
             path = ex[::-1] + mid + st
-            w = [np.linalg.norm(half[0]) * (1 - (i / 14) ** 1.6 * .96) for i in range(14, 0, -1)] + [np.linalg.norm(h) for h in half] + [np.linalg.norm(half[-1]) * (1 - (i / 12) ** 1.8 * .96) for i in range(1, 13)]
+            w = [np.linalg.norm(half[0]) * (1 - (i / 14) ** 2.8 * .93) * (1 + .35 * hi * math.sin(PI * i / 15)) for i in range(14, 0, -1)] + [np.linalg.norm(h) for h in half] + [np.linalg.norm(half[-1]) * (1 - (i / 12) ** 1.8 * .96) for i in range(1, 13)]
             hv = [half[0] / np.linalg.norm(half[0])] * 14 + [h / np.linalg.norm(h) for h in half] + [half[-1] / np.linalg.norm(half[-1])] * 12
             # the breadth of the plank is carried along its bend from amidships, so that it never turns over where the ends curl
             along = [path[min(i + 1, len(path) - 1)] - path[max(0, i - 1)] for i in range(len(path))]
@@ -146,7 +146,7 @@ def ghostwood():
     for sd in (1, -1):
         for k in range(1, 6):
             u = k / N
-            seam.tube([V(sd * (s.hp(q, u)[0] + .95), *s.hp(q, u)[1:]) for q in np.linspace(-.90 + .05 * k, .90 - .05 * k, 34)], .26, 4, up=(0, 1, 0))
+            seam.tube([V(sd * (s.hp(q, u)[0] + 1.35), *s.hp(q, u)[1:]) for q in np.linspace(-.90 + .05 * k, .90 - .05 * k, 34)], .42, 4, up=(0, 1, 0))
     # inside: a dark wall and a broad rail to lean on, so that the pale planks frame the deck
     for sd in (1, -1):
         Q = np.linspace(-.9, .52, 30); y0 = lambda z: D0 if -88 < z < 58 else D1
@@ -202,7 +202,7 @@ def ghostwood():
         ridge = [p[-1] + V(0, .6, 0) for p in arch[1]]; g.tube([ridge[0] - V(0, -2.4, 4), *ridge, ridge[-1] + V(0, 2.4, 4)], [.1] + [.05 * rise] * len(ridge) + [.1], 5, up=(1, 0, 0), s=.03)
     hall(np.linspace(78, 116, 6), lambda z: s.inside(z, D2) - 4.5, D2, 17)
     hall(np.linspace(-27, -9, 4), lambda z: 6.4, D0, 9.5)
-    ir.tube([(3, D0 + 6, -11), (3, D0 + 14, -11)], .6, 6, up=(0, 0, 1)); s.glow.box((0, D0 + 3, -18), (7, 3, 12))
+    ir.tube([(3, D0 + 6, -11), (3, D0 + 14, -11)], .6, 6, up=(0, 0, 1)); s.glow.box((0, D0 + 1.2, -18), (2.4, 1.2, 2.4))
     # the wall of names at the front of the hall deck: the families who bent her, and room for those to come
     for x in np.arange(-7.5, 8, 2.5):
         g.box((x, (D0 + D2) / 2 + .2, 57.4), (2.1, D2 - D0 - 1.2, .5))
@@ -226,4 +226,5 @@ def ghostwood():
     s.wheel(68, D2, 1.1, g); s.hatch(-41, D0, 9, 8); s.hatch(30, D0, 8, 8)
     P, Q = ends[N - 1]  # the lamp in the curl of the bow
     s.lantern(0, P[1] - 13, P[2] + 1, 3.0); s.line(P * V(0, 1, 1), (0, P[1] - 3, P[2] + 1), .2, mesh=ir)
+    dk.tex = "ashdeck"; dk.uv = [[(u * 1.0, v * .8) for u, v in f] for f in dk.uv]
     return s
