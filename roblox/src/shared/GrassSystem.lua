@@ -127,11 +127,17 @@ local Grass = {}
 local CFG = {
 	ChunkSize = 16, -- studs per chunk side
 	ChunksPerFrame = 2, -- most chunks grown per frame (spreads raycasts out)
-	PlanBudgetMs = 0.6, -- (was 1.2; Dec 15, with nearest-first ranking from the lead point: riding on High 52-55 -> 56-58.5 fps, grass stays full around the rider, the outer ring fills in a little later) most milliseconds a frame spends growing, showing and re-detailing chunks; the rest waits for the next frame
+	PlanBudgetMs = 0.8, -- (was 1.2; Dec 15, with nearest-first ranking from the lead point: riding on High 52-55 -> 56-58.5 fps, grass stays full around the rider, the outer ring fills in a little later) most milliseconds a frame spends growing, showing and re-detailing chunks; the rest waits for the next frame
 	CarpetBudgetMs = 0.3, -- most milliseconds a frame spends placing the carpet (times Fast.CarpetMul at a gallop)
-	RingsBudgetMs = 0.5, -- the same for the meadow's rings; twice as much while more than RingsBusy tiles still wait (after a jump)
+	RingsBudgetMs = 0.6, -- the same for the meadow's rings; twice as much while more than RingsBusy tiles still wait (after a jump)
 	RingsBusy = 200,
-	SpareKeep = 30, SpareAfter = 20, -- spare parts of one meadow mesh that are kept, and for how many seconds the rest is
+	RingsMostMs = 1.6, -- and never more than this
+	SlowFrame = 1 / 50, SlowShare = 0.6, -- when frames take longer than SlowFrame, both budgets shrink to this share
+	LateMs = 0.25, -- most milliseconds a frame spends on map parts that just arrived
+	LateWait = 0.2, -- seconds after such a part before the chunks under it are placed again (all of a burst at once)
+	HidesPerFrame = 3, -- chunks given back in a frame (a sixth of them when many wait, after a jump)
+	Ahead = { Seconds = 0.3, Most = 14, Share = 0.25 }, -- moving fast, the whole meadow is centred this far ahead of you (studs at most, and share of the moving blades' reach)
+	SpareKeep = 40, SpareAfter = 45, -- spare parts of one meadow mesh that are kept, and for how many seconds the rest is
 	LateReach = 400, -- studs around you in which a map part that streams in late re-places the grass under it
 	CacheChunks = 900, -- most chunks whose placed blades are remembered; past this the furthest are forgotten (regrown if you come back)
 	Height = { 0.7, 1.6 }, -- blade height range (wedge fallback)
@@ -164,7 +170,7 @@ local CFG = {
 	-- Fast travel (a galloping horse): grass ahead must be grown sooner than at a walk. From From studs/s to
 	-- Full studs/s the lead grows to LeadMul x PlanLead and the growing budget to BudgetMs; the wind sway of
 	-- the mid and far bands slows by AnimSlow there to pay for it (a blur at that speed anyway).
-	Fast = { From = 22, Full = 55, LeadMul = 2.2, BudgetMs = 1.1, AnimSlow = 2, CarpetMul = 1.5 },
+	Fast = { From = 22, Full = 55, LeadMul = 2.2, BudgetMs = 1.5, AnimSlow = 2, CarpetMul = 2 },
 	-- Where grass grows on parts. Hue in degrees (0 red, 60 yellow, 120 green): olive and dry meadow
 	-- (~55-65) grow grass, dirt and sand (~20-45) do not. Folders: ground folders under workspace.ElysiumMap;
 	-- when any exists, only parts inside them (or tagged / attributed GrassGround) grow grass.
@@ -175,6 +181,16 @@ local CFG = {
 		-- grass by kind instead of by hue (so bare-earth and forest floors grow too, in their biome's
 		-- colours); kinds not listed stay bare (Rock, Snow, Bed = river and sea beds).
 		Kinds = { Grass = true, Earth = true, Ash = true, Sand = true },
+		-- Ground pieces without that attribute are read by their colour (Cover.kindOf): green ones grow grass, grey
+		-- rock never. Brown and tan ones count as Earth and Sand only in these folders; elsewhere (woods, road
+		-- banks, fields) brown is a path, a rut or ploughed land and stays bare.
+		ByColour = { NewLandGround = true },
+		Dull = 0.12, Tan = 0.58, Dark = 0.33, -- below this saturation = rock; brown brighter than Tan = sand, darker than Dark = a bed
+		Water = 0.3, -- such sand and earth below this height is sea floor
+		-- Village greens: grassy plates outside the ground folders, by name.
+		Greens = { Common = true },
+		-- Folders with nothing but trees, under any child of ElysiumMap: rays pass them, so a wood's floor grows grass.
+		TreeFolders = { Wood = true, Forests = true },
 		BareMaterials = { "Brick", "Cobblestone", "Concrete", "WoodPlanks", "Wood", "Slate", "Marble", "Granite",
 			"Pebble", "Metal", "CorrodedMetal", "DiamondPlate", "Glass", "Fabric", "Pavement", "Asphalt", "Basalt",
 			"Limestone", "Sandstone", "Sand", "Rock", "Salt", "Ice", "Glacier", "Snow", "ClayRoofTiles",
@@ -638,14 +654,6 @@ end
 ---------------------------------------------------------------------------
 -- Where grass grows
 ---------------------------------------------------------------------------
-local function isGreen(c)
-	-- a grassy tone: fresh green through dry olive; dirt, sand, rock and wood are not
-	local h, s, v = c:ToHSV()
-	local G = CFG.Ground
-	h *= 360
-	return h >= G.Hue[1] and h <= G.Hue[2] and s >= G.MinSaturation and v >= G.MinValue
-end
-
 -- The map's ground folders (streamed in late, so looked for again now and then).
 local groundFolders = {}
 local groundLookAt = 0
@@ -660,9 +668,58 @@ local function mapGround()
 				local f = map:FindFirstChild(name)
 				if f then table.insert(groundFolders, f) end
 			end
+			Cover.findWoods()
 		end
 	end
 	return groundFolders
+end
+
+-- Trees of the woods are one mesh each, and a ray stops at the block round the whole crown: their folders are
+-- left out of every ground ray. Looked for again with the ground folders, as the map streams in.
+Cover.woods = {}
+function Cover.findWoods()
+	local map = workspace:FindFirstChild("ElysiumMap")
+	if not map then return end
+	local names, list = CFG.Ground.TreeFolders, {}
+	for _, f in map:GetChildren() do
+		if names[f.Name] then
+			table.insert(list, f)
+		elseif f:IsA("Folder") or f:IsA("Model") then
+			for name in names do
+				local w = f:FindFirstChild(name)
+				if w and not w:IsA("BasePart") then table.insert(list, w) end
+			end
+		end
+	end
+	local same = #list == #Cover.woods
+	for i, f in list do same = same and Cover.woods[i] == f end
+	if same then return end
+	Cover.woods = list
+	if Cover.refreshFilter then Cover.refreshFilter() end
+end
+
+-- What a ground piece without a Ground attribute is, by its colour: "Grass", "Earth", "Sand", or nil = stays bare.
+-- painted: the mist look has painted it (greener and matt), so only a true green counts as grass.
+Cover.byColour = setmetatable({}, { __mode = "k" }) -- [part] = inside a ByColour folder, read once
+function Cover.kindOf(inst, c, y, painted)
+	local G = CFG.Ground
+	local h, s, v = c:ToHSV()
+	h *= 360
+	if s <= G.Dull or h > G.Hue[2] or v < G.MinValue then return nil end
+	if h >= (if painted then 60 else G.Hue[1]) and (v >= G.Dark or h >= 60) then return "Grass" end
+	local mine = Cover.byColour[inst]
+	if mine == nil then
+		mine = false
+		local node = inst.Parent
+		for _ = 1, 4 do
+			if not node or node == workspace then break end
+			if G.ByColour[node.Name] then mine = true break end
+			node = node.Parent
+		end
+		Cover.byColour[inst] = mine
+	end
+	if not mine or h < 20 or v < G.Dark - (if painted then 0.05 else 0) or y < G.Water then return nil end
+	return if v >= G.Tan then "Sand" else "Earth"
 end
 
 -- True when a part counts as ground: inside a ground folder, or opted in. Read once per part.
@@ -683,6 +740,7 @@ local function isGround(inst)
 		end
 		local node = inst
 		while not v and node and node ~= workspace do
+			if CFG.Ground.Greens[node.Name] and node:IsA("BasePart") and node.Material == Enum.Material.Grass then v = true end
 			if node:GetAttribute(CFG.Ground.Tag) or CollectionService:HasTag(node, CFG.Ground.Tag) then v = true end
 			node = node.Parent
 		end
@@ -798,15 +856,18 @@ local function groundAt(x, z, topY, depth)
 	elseif inst:IsA("BasePart") then
 		if inst.Transparency > 0.5 then return nil, true, nil, nil, "clear", inst end
 		local kind = Biomes and groundKind(inst)
-		-- the mist look paints the meadow's own facets with matt Plaster (SmoothPlastic mirrors the low sun):
-		-- a facet the map calls Grass or Earth stays ground, or nothing would grow back after a quality switch
-		if BARE_MATERIALS[hit.Material] and not (kind and hit.Material == Enum.Material.Plaster) then
+		-- the mist look paints the map's ground with matt Plaster (SmoothPlastic mirrors the low sun): that is still
+		-- ground, with or without the map's own label
+		local painted = hit.Material == Enum.Material.Plaster
+		if BARE_MATERIALS[hit.Material] and not (painted and (kind or isGround(inst))) then
 			return nil, true, nil, nil, "material", inst
 		end
 		if kind then
 			if not CFG.Ground.Kinds[kind] then return nil, true, nil, nil, "kind", inst end
-		elseif not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then
-			return nil, true, nil, nil, "colour", inst
+		elseif not GREEN_MATERIALS[hit.Material] then
+			kind = Cover.kindOf(inst, inst.Color, hit.Position.Y, painted)
+			if not kind then return nil, true, nil, nil, "colour", inst end
+			if kind == "Grass" then kind = nil end
 		end
 		if noGrass(inst) then return nil, true, nil, nil, "nograss", inst end
 		if not isGround(inst) then return nil, true, nil, nil, "notground", inst end
@@ -906,6 +967,7 @@ local function growMore(data, upTo, topY)
 		local dry, fresh, cool = toneAt(x, z)
 		local pos, solid, ground, gkind = groundAt(x, z, topY)
 		data.anyGround = data.anyGround or solid
+		data.missing = data.missing or not solid
 		-- the biome mix here (nil = original meadow everywhere). Extra rolls are taken from the blade's own
 		-- numbers, so the meadow keeps exactly the blades it always had.
 		local mixed, set = nil, nil
@@ -1043,6 +1105,7 @@ function Cover.growMeadow(data, upTo, topY)
 				local p = data.plants[data.plantAt]
 				local pos, solid, _, gkind = groundAt(p.x, p.z, topY)
 				data.anyGround = data.anyGround or solid
+				data.missing = data.missing or not solid
 				if pos then
 					local s = Look.spot(p.x, pos.Y, p.z, gkind)
 					if Look.plantGrows(p, s) then
@@ -1062,6 +1125,7 @@ function Cover.growMeadow(data, upTo, topY)
 		local shade, flowerRoll, warm = rng:NextNumber(), rng:NextNumber(), rng:NextNumber()
 		local pos, solid, _, gkind = groundAt(x, z, topY)
 		data.anyGround = data.anyGround or solid
+		data.missing = data.missing or not solid
 		if pos then
 			local s = Look.spot(x, pos.Y, z, gkind)
 			-- a mown lawn is only its low, even cover, and so is the ground between thin drifts
@@ -1652,7 +1716,9 @@ local function clearAll()
 	table.clear(cache)
 	table.clear(busy)
 	cacheCount = 0
-	growJob = nil
+	growJob, Cover.job = nil, nil
+	table.clear(Cover.stale)
+	table.clear(Cover.drop)
 	if Carpet then Carpet.clearAll() end
 end
 Cover.clearAll = clearAll
@@ -1866,51 +1932,113 @@ local byFar = function(a, b) return a.d > b.d end
 -- Map parts stream in after the grass around them now and then (a jump across the map, a slow connection):
 -- a road then lies over grass that already grew, or grass is missing on ground that came late. Every wide
 -- part that arrives marks the grown chunks under it, and the next plan places those again.
-Cover.stale = {}
+-- Hundreds of parts can arrive in one frame, so they only join a queue here; Cover.workLate takes them out a few at
+-- a time. A chunk or tile is placed again in the background and its old grass stands until the new one is ready.
+Cover.stale = {} -- [chunk key] = when to place it again
+Cover.late, Cover.lateAt = {}, 1
 function Cover.arrived(p)
 	if not p:IsA("BasePart") then return end
 	local sz = p.Size
 	if sz.X * sz.Z < 12 and sz.X * sz.Y < 12 and sz.Y * sz.Z < 12 then return end
 	if not started or not p.CanQuery or not p.CanCollide or p.Transparency > 0.5 then return end
-	local cf = p.CFrame
+	table.insert(Cover.late, p)
+end
+function Cover.workLate(now)
+	local list = Cover.late
+	if #list == 0 then return end
+	local stopAt = os.clock() + CFG.LateMs / 1000
+	while Cover.lateAt <= #list do
+		Cover.placeLate(list[Cover.lateAt], now)
+		Cover.lateAt += 1
+		if Cover.lateAt % 8 == 0 and os.clock() >= stopAt then break end
+	end
+	if Cover.lateAt > #list then Cover.late, Cover.lateAt = {}, 1 end
+end
+function Cover.placeLate(p, now)
+	if not p.Parent then return end
+	for _, f in Cover.woods do
+		if p:IsDescendantOf(f) then return end -- rays pass the trees
+	end
+	local cf, sz = p.CFrame, p.Size
 	local r, u, b = cf.RightVector, cf.UpVector, cf.LookVector
 	local hx = (math.abs(r.X) * sz.X + math.abs(u.X) * sz.Y + math.abs(b.X) * sz.Z) / 2
 	local hz = (math.abs(r.Z) * sz.X + math.abs(u.Z) * sz.Y + math.abs(b.Z) * sz.Z) / 2
 	if hx * hz < 2 then return end
 	local here = Cover.here or cf.Position
+	-- more ground changes nothing where all the ground was there already; a road, a wall or a roof does
+	local onlyGround = isGround(p) and (groundKind(p) ~= nil or CFG.Ground.ByColour[p.Parent.Name] == true)
+	local size = CFG.ChunkSize
 	local reach = CFG.LateReach
 	local x0, x1 = math.max(cf.X - hx, here.X - reach), math.min(cf.X + hx, here.X + reach)
 	local z0, z1 = math.max(cf.Z - hz, here.Z - reach), math.min(cf.Z + hz, here.Z + reach)
-	if (x0 > x1 or z0 > z1) and not Cover.meadow then return end
-	local size = CFG.ChunkSize
-	for cx = math.floor(x0 / size), math.floor(x1 / size) do
-		for cz = math.floor(z0 / size), math.floor(z1 / size) do
-			local k = key(cx, cz)
-			local data = cache[k]
-			if data then Cover.stale[k] = true end
+	if x0 <= x1 and z0 <= z1 then
+		for cx = math.floor(x0 / size), math.floor(x1 / size) do
+			for cz = math.floor(z0 / size), math.floor(z1 / size) do
+				local k = key(cx, cz)
+				local data = cache[k]
+				if data and data.empty then
+					data.retryAt = math.min(data.retryAt, now + 0.2)
+				elseif data and (data.missing or not onlyGround) and not Cover.stale[k] then
+					Cover.stale[k] = now + CFG.LateWait
+				end
+			end
+		end
+		if not onlyGround then
+			-- it may be a roof or a bridge: what stood under open sky is asked again
+			local n = (hx // 4 + 2) * (hz // 4 + 2)
+			if n > 400 then
+				coverCache, coverCount = {}, 0
+			else
+				for cx = x0 // 8, x1 // 8 do
+					for cz = z0 // 8, z1 // 8 do coverCache[cx * 100003 + cz] = nil end
+				end
+			end
 		end
 	end
-	if Cover.meadow then
+	if Cover.meadow or Cover.on then
 		-- the rings reach further than the sprigs
-		local far = math.max(Q.Meadow.Horizon, Q.Meadow.Broad) * 1.25
+		local far = if Cover.meadow then math.max(Q.Meadow.Horizon, Q.Meadow.Broad) * 1.25 else reach
 		x0, x1 = math.max(cf.X - hx, here.X - far), math.min(cf.X + hx, here.X + far)
 		z0, z1 = math.max(cf.Z - hz, here.Z - far), math.min(cf.Z + hz, here.Z + far)
-		Carpet.late(x0, z0, x1, z1)
-	elseif Cover.on then
-		Carpet.late(x0, z0, x1, z1)
+		if x0 <= x1 and z0 <= z1 then Carpet.late(x0, z0, x1, z1, onlyGround) end
 	end
 end
-function Cover.dropStale()
-	coverCache, coverCount = {}, 0 -- roofs and bridges may have arrived too
-	for k in Cover.stale do
-		if cache[k] then
-			hideChunk(k)
-			cache[k] = nil
-			cacheCount -= 1
-			if growJob and growJob.k == k then growJob = nil end
+-- Places stale chunks again, one at a time, until stopAt.
+function Cover.renew(now, stopAt, topY, ws, wx, wz)
+	local job = Cover.job
+	if not job then
+		for k, at in Cover.stale do
+			local ch, data = chunks[k], cache[k]
+			if not data or data.empty then
+				Cover.stale[k] = nil
+			elseif not ch then
+				if now >= at then
+					Cover.stale[k], cache[k] = nil, nil
+					cacheCount -= 1
+					if growJob and growJob.k == k then growJob = nil end
+				end
+			elseif now >= at and not ch.queued then
+				local fresh = newChunkData(data.cx, data.cz)
+				job = { k = k, old = data, data = fresh, co = coroutine.create(Cover.meadow and Cover.growMeadow or growMore), need = needFor(fresh, ch.lod) }
+				Cover.job, Cover.stale[k] = job, nil
+				break
+			end
 		end
+		if not job then return end
 	end
-	table.clear(Cover.stale)
+	if cache[job.k] ~= job.old or not chunks[job.k] then Cover.job = nil return end
+	growStopAt = stopAt
+	local ok = coroutine.resume(job.co, job.data, job.need, topY)
+	growStopAt = math.huge
+	if ok and coroutine.status(job.co) ~= "dead" then return end
+	Cover.job = nil
+	if not ok then return end
+	-- swapped in one go, so the grass never blinks
+	local lod = chunks[job.k].lod
+	hideChunk(job.k)
+	cache[job.k] = job.data
+	showChunk(job.k, job.data, ws, wx, wz, lod)
+	workChunk(job.k, chunks[job.k], math.huge)
 end
 
 local function trimCache(here)
@@ -1940,6 +2068,9 @@ end
 -- Which chunks should exist: grows missing ones nearest first (a few per
 -- call), rebuilds ones that crossed into another detail band, drops ones out
 -- of range. Returns true while chunks are still waiting to be grown.
+Cover.drop = {} -- chunks out of range, given back a few a frame
+Cover.share = 1 -- share of the budgets this frame may use (less when frames are slow)
+Cover.frameTime = 1 / 60
 local function plan(here, now, ws, wx, wz, full, lead)
 	local size = CFG.ChunkSize
 	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
@@ -1947,14 +2078,13 @@ local function plan(here, now, ws, wx, wz, full, lead)
 	local reach = math.ceil(radius * (1 + EDGE_WOBBLE) / size)
 	-- growing, showing and re-detailing chunks stops at the frame's budget;
 	-- what is left waits for the next frame (the plan stays pending)
-	local budget = CFG.PlanBudgetMs + (CFG.Fast.BudgetMs - CFG.PlanBudgetMs) * fastShare
+	local budget = (CFG.PlanBudgetMs + (CFG.Fast.BudgetMs - CFG.PlanBudgetMs) * fastShare) * Cover.share
 	local stopAt = os.clock() + budget / 1000
 	local pending = false
 	-- the wanted set is worked out when you cross a chunk edge or the interval
 	-- is up; frames in between only carry on down the same list
 	leadX, leadZ = lead.X, lead.Z
 	if full then
-		if next(Cover.stale) then Cover.dropStale() end
 		table.clear(want)
 		table.clear(wantList)
 		for dx = -reach, reach do
@@ -2024,7 +2154,7 @@ local function plan(here, now, ws, wx, wz, full, lead)
 				if data.tried >= need then
 					if data.tried > 0 and not data.anyGround then
 						-- nothing under it has streamed in yet: try again later
-						cache[k] = { n = 0, retryAt = now + 2, empty = true }
+						cache[k] = { n = 0, retryAt = now + 1, empty = true }
 						if chunks[k] then hideChunk(k) end
 					else
 						if chunks[k] then
@@ -2045,8 +2175,9 @@ local function plan(here, now, ws, wx, wz, full, lead)
 		pending = true
 	end
 	if full then
+		table.clear(Cover.drop)
 		for k in pairs(chunks) do
-			if not want[k] then hideChunk(k) end
+			if not want[k] then table.insert(Cover.drop, k) end
 		end
 		trimCache(here)
 	end
@@ -2129,15 +2260,35 @@ local function step(dt)
 	local lead = here + leadVel * CFG.PlanLead * (1 + (F.LeadMul - 1) * fastShare)
 	local size = CFG.ChunkSize
 	local ws, wx, wz = windVector()
+	Cover.frameTime += (math.min(dt, 0.1) - Cover.frameTime) * 0.1
+	Cover.share = if Cover.frameTime > CFG.SlowFrame then CFG.SlowShare else 1
+	-- moving fast, the meadow is centred a little ahead of you, where you look and where it has to be ready
+	local A = CFG.Ahead
+	local mid = here
+	if fastShare > 0 then
+		local most = math.min(A.Most, Cover.radius() * A.Share) * fastShare
+		local v = leadVel * A.Seconds
+		mid = here + (if v.Magnitude > most then v.Unit * most else v)
+	end
 
 	-- 1. chunks: while some are still growing every frame, otherwise only when
 	-- you cross a chunk edge or the interval is up
-	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
+	mapGround() -- looks for the map's folders again every few seconds
+	Cover.workLate(now)
+	local ccx, ccz = math.floor(mid.X / size), math.floor(mid.Z / size)
 	local crossed = ccx ~= planCx or ccz ~= planCz or now >= planAt
 	if planPending or crossed then
 		if crossed then planCx, planCz, planAt = ccx, ccz, now + CFG.PlanInterval end
-		planPending = plan(here, now, ws, wx, wz, crossed, lead)
+		planPending = plan(mid, now, ws, wx, wz, crossed, lead)
 		planTimes += os.clock() - t0
+	end
+	for _ = 1, math.min(math.max(CFG.HidesPerFrame, #Cover.drop // 6), #Cover.drop) do
+		local k = table.remove(Cover.drop)
+		if not want[k] then hideChunk(k) end
+	end
+	-- renewing never waits for the plan: on a fast ride the plan is never finished
+	if Cover.job or next(Cover.stale) then
+		Cover.renew(now, os.clock() + CFG.PlanBudgetMs * (if planPending then 0.5 else 1) * Cover.share / 1000, here.Y + 120, ws, wx, wz)
 	end
 	if Cover.on then
 		local tCarpet = os.clock()
@@ -2146,7 +2297,8 @@ local function step(dt)
 			local _, waiting = Carpet.stats()
 			ms = CFG.RingsBudgetMs * (waiting > CFG.RingsBusy and 2 or 1)
 		end
-		Carpet.step(here, lead, now, ms * (1 + (F.CarpetMul - 1) * fastShare))
+		ms *= 1 + (F.CarpetMul - 1) * fastShare
+		Carpet.step(mid, lead, now, (if Cover.meadow then math.min(ms, CFG.RingsMostMs) else ms) * Cover.share)
 		Cover.ms += os.clock() - tCarpet
 	end
 	if Cover.meadow then
@@ -2762,8 +2914,10 @@ function Grass.start()
 		for _, plr in ipairs(Players:GetPlayers()) do
 			if plr.Character then table.insert(list, plr.Character) end
 		end
+		for _, f in Cover.woods do table.insert(list, f) end
 		rayParams.FilterDescendantsInstances = list
 	end
+	Cover.refreshFilter = refreshFilter
 	refreshFilter()
 	-- characters and other pushers are tracked by events; step() re-scans
 	-- shortly after anything changes and on a slow safety interval

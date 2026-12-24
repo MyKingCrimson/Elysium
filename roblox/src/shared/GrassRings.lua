@@ -9,7 +9,9 @@
 --   * Each ring has its own grid of square tiles and its own meshes; a patch is one part that never moves.
 --   * A patch lies on the plane of its ground (a ray in the middle, four near the corners). Where one finds a road,
 --     a wall or water, or the ground is too uneven, it is split into four smaller ones, the smallest are left out.
---   * Work is spread over frames inside a budget, nearest to where you are heading first.
+--   * Work is spread over frames inside a budget, nearest to where you are heading first: deciding which tiles
+--     should exist, casting rays, dressing and hiding all stop when the frame's time is up and go on in the next.
+--   * New patches rise out of the ground in a moment instead of popping up (moved, not resized: that is cheap).
 --   * GrassTouch asks for the patches round an effect (Rings.near): those are split once more, so a burn has a
 --     finer edge, and joined again when the grass has recovered.
 --   * Spare parts are parked below the map and destroyed when they have not been needed for a while.
@@ -24,11 +26,17 @@ local CFG = {
 	Root = 0.08, -- studs the roots stand in the ground
 	Slack = 5, -- studs a tile must move past a ring's edge before it changes
 	PlanInterval = 0.5, -- seconds between checks of which tiles should exist (each ring multiplies it by its Slow)
-	Retry = 3, Retries = 6, -- ground that had not streamed in is asked for again
+	Retry = 2, Retries = 6, -- ground that had not streamed in is asked for again
 	Forget = 1.6, -- tiles further out than this many times the ring's reach are forgotten
 	ClearShow = 0.3, -- height left inside a clearing (share)
-	SpareKeep = 20, -- spare parts of one mesh that are always kept
-	SpareAfter = 20, -- seconds after which spares above that go, a few a frame
+	Soon = 0.3, -- seconds after a map part arrived before the tiles under it are placed again
+	Again = 1, -- and at least this long after they were placed last
+	SpareKeep = 40, -- spare parts of one mesh that are always kept
+	SpareAfter = 45, -- seconds after which spares above that go, a few a frame
+	Rise = 0.45, -- seconds a new patch takes to come up
+	RiseMost = 500, -- patches coming up at once (more than that: they stand at once)
+	PlanShare = 0.4, -- most of a frame's time that deciding which tiles should exist may take
+	SweepEvery = 1.5, -- seconds between looks for tiles left behind
 }
 -- Tile = studs a side, N x N patches in it, Meshes = the mesh names, Height = studs at height factor 1, Wide = patch
 -- width over its cell, Splits = how often it may be cut in four, Uneven = studs its middle may stand off the corners
@@ -81,6 +89,7 @@ end
 
 local function give(entry)
 	parts -= 1
+	entry.rise = nil
 	local at = entry.part.Position
 	table.insert(parkParts, entry.part)
 	table.insert(parkCFrames, CFrame.new(at.X, PARK_DEPTH, at.Z))
@@ -110,6 +119,7 @@ end
 ---------------------------------------------------------------------------
 local OFFSETS = { { -1, -1 }, { -1, 1 }, { 1, -1 }, { 1, 1 } }
 
+-- Places one patch, or puts its four quarters on the set's list (so the time can be checked between any two).
 local function placePatch(ring, set, x, z, size, splits, topY)
 	local depth = ring.Far and 1200 or nil
 	local pos, solid, ground, kind = groundAt(x, z, topY, depth)
@@ -140,8 +150,9 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 	if not grows then
 		if splits > 0 then
 			local q = size / 4
-			for _, at in OFFSETS do
-				placePatch(ring, set, x + at[1] * q, z + at[2] * q, size / 2, splits - 1, topY)
+			for i = 4, 1, -1 do
+				local at = OFFSETS[i]
+				table.insert(set.stack, { x + at[1] * q, z + at[2] * q, size / 2, splits - 1 })
 			end
 		end
 		return
@@ -191,7 +202,7 @@ end
 
 local function newSet(ring, tile)
 	return {
-		patches = {}, cell = 0, solid = false, missing = false, done = false, tries = 0, plants = nil,
+		patches = {}, stack = {}, cell = 0, solid = false, missing = false, done = false, tries = 0, plants = nil,
 		rng = Random.new(tile.cx * 15485863 + tile.cz * 32452843 + ring.i),
 	}
 end
@@ -212,7 +223,15 @@ local function growSet(ring, tile, set, topY, stopAt)
 	local n = ring.N
 	local size = ring.Tile / n
 	local x0, z0 = tile.cx * ring.Tile, tile.cz * ring.Tile
-	while set.cell < n * n do
+	local stack = set.stack
+	while true do
+		local quarter = table.remove(stack)
+		if quarter then
+			placePatch(ring, set, quarter[1], quarter[2], quarter[3], quarter[4], topY)
+			if os.clock() >= stopAt then return false end
+			continue
+		end
+		if set.cell >= n * n then break end
 		if os.clock() >= stopAt then return false end
 		local i, j = set.cell // n, set.cell % n
 		set.cell += 1
@@ -235,10 +254,13 @@ local function clearShare(p)
 	return 1
 end
 
+local rising = {} -- patches coming up: { entry, cf = where it will stand, h, t }
+local instant = false -- true while patches take the place of others: those must not dip
+local clockNow = 0
 local function dressOne(p, show, tint)
-	local entry = p.entry
+	local entry, new = p.entry, false
 	if not entry then
-		entry = take(p.name)
+		entry, new = take(p.name), true
 		p.entry = entry
 	end
 	p.show, p.tint = show, tint
@@ -268,12 +290,40 @@ local function dressOne(p, show, tint)
 		cf *= CFrame.fromAxisAngle(Vector3.new(p.lz, 0, -p.lx), p.lean)
 	end
 	cf = cf * CFrame.Angles(0, p.turn, 0) * CFrame.new(w * off.X, h * off.Y - CFG.Root, w * off.Z)
+	if entry.rise then -- still coming up: only its goal changes
+		entry.rise.cf = cf
+		return
+	end
+	if new and not instant and #rising < CFG.RiseMost then
+		local r = { entry = entry, cf = cf, h = h * mesh.Size.Y * 0.95, t = clockNow }
+		entry.rise = r
+		table.insert(rising, r)
+		cf *= CFrame.new(0, -r.h, 0)
+	end
 	if part.Parent ~= folder then
 		part.CFrame = cf
 		part.Parent = folder
 	else
 		table.insert(moveParts, part)
 		table.insert(moveCFrames, cf)
+	end
+end
+
+local function riseAll(now)
+	for i = #rising, 1, -1 do
+		local r = rising[i]
+		local done = r.entry.rise ~= r -- given back meanwhile
+		if not done then
+			local left = 1 - (now - r.t) / CFG.Rise
+			done = left <= 0
+			table.insert(moveParts, r.entry.part)
+			table.insert(moveCFrames, if done then r.cf else r.cf * CFrame.new(0, -r.h * left * left, 0))
+			if done then r.entry.rise = nil end
+		end
+		if done then
+			rising[i] = rising[#rising]
+			rising[#rising] = nil
+		end
 	end
 end
 
@@ -301,9 +351,14 @@ local function split(p)
 	return kids
 end
 
-local function dress(ring, set, band)
+-- Dresses the tile's patches from where it stopped last time. Returns false when the time ran out first.
+local function dress(tile, set, band, stopAt)
 	local show, tint = band.show, band.tint
-	for _, p in set.patches do
+	local list = set.patches
+	while tile.dressAt < #list do
+		if tile.dressAt % 3 == 2 and os.clock() >= stopAt then return false end
+		tile.dressAt += 1
+		local p = list[tile.dressAt]
 		if p.kids then
 			local busy = false
 			for _, kid in p.kids do busy = busy or kid.busy end
@@ -316,10 +371,13 @@ local function dress(ring, set, band)
 			end
 			for _, kid in p.kids do dropOne(kid) end
 			p.kids = nil
+			instant = true
 		end
 		p.haze = band.haze
 		dressOne(p, show, tint)
+		instant = tile.shownSet ~= nil
 	end
+	return true
 end
 
 local function undress(set)
@@ -329,6 +387,16 @@ local function undress(set)
 			for _, kid in p.kids do dropOne(kid) end
 		end
 	end
+end
+
+-- A set is whole: when to ask again for ground it did not find. Soon, if land arrived while it was being placed.
+local function placed(tile, set, now, wait)
+	tile.placedAt, tile.due = now, nil
+	if set.late and set.missing then
+		set.tries, wait, tile.due = 0, CFG.Again, true
+	end
+	set.late = nil
+	tile.retryAt = now + wait
 end
 
 -- Brings a tile to its wanted band. Returns false when the time ran out first.
@@ -347,7 +415,7 @@ local function workTile(ring, tile, topY, now, stopAt)
 		end
 		if not growSet(ring, tile, fresh, topY, stopAt) then return false end
 		tile.fresh = nil
-		tile.retryAt = now + CFG.Retry * (fresh.tries + 1)
+		placed(tile, fresh, now, CFG.Retry * (fresh.tries + 1))
 		set = fresh
 	elseif not set then
 		set = newSet(ring, tile)
@@ -355,21 +423,30 @@ local function workTile(ring, tile, topY, now, stopAt)
 	end
 	if not set.done then
 		if not growSet(ring, tile, set, topY, stopAt) then return false end
-		tile.retryAt = now + CFG.Retry
+		placed(tile, set, now, CFG.Retry)
 	end
+	tile.set = set
+	if tile.dressing ~= set or tile.dressBand ~= want or tile.dirty then
+		if tile.dressing and tile.dressing ~= set and tile.dressing ~= tile.shownSet then undress(tile.dressing) end
+		tile.dressing, tile.dressBand, tile.dressAt, tile.dirty = set, want, 0, false
+	end
+	instant = tile.shownSet ~= nil
+	local done = dress(tile, set, ring.bands[want], stopAt)
+	instant = false
+	if not done then return false end
+	-- the old patches go only now that the new ones stand
 	if tile.shownSet and tile.shownSet ~= set then
 		undress(tile.shownSet)
 		flushPark()
 	end
-	tile.set = set
-	dress(ring, set, ring.bands[want])
-	tile.shownSet, tile.shown, tile.dirty = set, want, false
+	tile.shownSet, tile.shown, tile.dressing = set, want, nil
 	return true
 end
 
 local function hideTile(tile)
+	if tile.dressing and tile.dressing ~= tile.shownSet then undress(tile.dressing) end
 	if tile.shownSet then undress(tile.shownSet) end
-	tile.shownSet, tile.shown, tile.want = nil, nil, nil
+	tile.shownSet, tile.shown, tile.want, tile.dressing = nil, nil, nil, nil
 end
 
 ---------------------------------------------------------------------------
@@ -396,26 +473,30 @@ local function needsWork(tile, now)
 end
 local byLead = function(a, b) return a.s < b.s end
 
-local function planRing(ring, here, lead, now)
+-- Which tiles a ring wants, worked out column by column over as many frames as it takes; the old list of work goes
+-- on meanwhile.
+local function beginPlan(ring, here, lead)
 	local size = ring.Tile
-	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
 	local reach = if ring.to > 0 then math.ceil(ring.to * 1.25 / size) else -1
-	table.clear(ring.work)
-	ring.workAt = 1
-	local forget = (ring.to * CFG.Forget) ^ 2
-	for k, tile in ring.tiles do
-		if math.abs(tile.cx - ccx) > reach or math.abs(tile.cz - ccz) > reach then
-			if tile.want then hideTile(tile) end
-			local dx, dz = tile.x - here.X, tile.z - here.Z
-			if dx * dx + dz * dz > forget then ring.tiles[k] = nil end
-		end
-	end
+	local ccx, ccz = math.floor(here.X / size), math.floor(here.Z / size)
+	local last = ring.lastHere
+	if last and (here - last).Magnitude > 100 then ring.sweepAt = 0 end -- a jump: what stood there is left behind
+	ring.lastHere = here
+	ring.plan = { here = here, lead = lead, cx = ccx - reach, to = ccx + reach, z0 = ccz - reach, z1 = ccz + reach, list = {} }
+end
+
+local function planSome(ring, now, stopAt)
+	local p = ring.plan
+	local size, here, lead, list = ring.Tile, p.here, p.lead, p.list
 	local scale = size / 16 -- the ragged edge is drawn in tiles of 16 studs, the same for every ring
 	local far2 = (ring.to * 1.25) ^ 2
-	for cx = ccx - reach, ccx + reach do
-		for cz = ccz - reach, ccz + reach do
-			local x, z = (cx + 0.5) * size, (cz + 0.5) * size
-			local dx, dz = x - here.X, z - here.Z
+	while p.cx <= p.to do
+		local cx = p.cx
+		local x = (cx + 0.5) * size
+		local dx = x - here.X
+		for cz = p.z0, p.z1 do
+			local z = (cz + 0.5) * size
+			local dz = z - here.Z
 			local d2 = dx * dx + dz * dz
 			local k = key(cx, cz)
 			local tile = ring.tiles[k]
@@ -425,20 +506,51 @@ local function planRing(ring, here, lead, now)
 				if tile and tile.want then hideTile(tile) end
 			else
 				if not tile then
-					tile = { cx = cx, cz = cz, x = x, z = z, s = 0, retryAt = 0 }
+					tile = { cx = cx, cz = cz, x = x, z = z, s = 0, retryAt = 0, placedAt = 0, dressAt = 0 }
 					ring.tiles[k] = tile
 				end
 				tile.want = want
 				if needsWork(tile, now) then
 					local lx, lz = x - lead.X, z - lead.Z
 					tile.s = lx * lx + lz * lz
-					table.insert(ring.work, tile)
+					table.insert(list, tile)
 				end
 			end
 		end
+		p.cx += 1
+		if p.cx <= p.to and os.clock() >= stopAt then break end
 	end
 	flushPark()
-	table.sort(ring.work, byLead)
+	if p.cx <= p.to then return false end
+	table.sort(list, byLead)
+	ring.work, ring.workAt, ring.plan = list, 1, nil
+	return true
+end
+
+-- Tiles left behind (after a jump, or when you outran a plan) are hidden, and those far away forgotten.
+local function sweepSome(ring, here, now, stopAt)
+	local list = ring.sweep
+	if not list then
+		if now < (ring.sweepAt or 0) then return end
+		ring.sweepAt = now + CFG.SweepEvery * ring.Slow
+		list = {}
+		for k in ring.tiles do table.insert(list, k) end
+		ring.sweep = list
+	end
+	local reach, forget = ring.to * 1.25 + ring.Tile, (ring.to * CFG.Forget) ^ 2
+	for i = 1, #list do
+		local k = table.remove(list)
+		local tile = ring.tiles[k]
+		if tile then
+			local dx, dz = tile.x - here.X, tile.z - here.Z
+			local d2 = dx * dx + dz * dz
+			if d2 > reach * reach and tile.want then hideTile(tile) end
+			if d2 > forget and not tile.want then ring.tiles[k] = nil end
+		end
+		if i % 32 == 0 and os.clock() >= stopAt then break end
+	end
+	flushPark()
+	if #list == 0 then ring.sweep = nil end
 end
 
 ---------------------------------------------------------------------------
@@ -494,7 +606,7 @@ function Rings.setRange(near, r)
 				last = ring
 			end
 		end
-		ring.planAt = 0
+		ring.planAt, ring.plan = 0, nil
 	end
 	-- the very edge sinks and takes the ground's colour, so the field has no visible end
 	if last then
@@ -507,30 +619,50 @@ function Rings.setRange(near, r)
 	end
 end
 
+local turnNo = 0
 function Rings.step(here, lead, now, budgetMs)
-	local stopAt = os.clock() + budgetMs / 1000
-	-- at most one ring is planned in a frame
-	for k = 1, #RINGS do
+	clockNow = now
+	local t0 = os.clock()
+	local stopAt = t0 + budgetMs / 1000
+	local planStop = t0 + budgetMs / 1000 * CFG.PlanShare
+	-- at most one ring is being planned at a time
+	local planning = nil
+	for _, ring in RINGS do
+		if ring.plan then planning = ring break end
+	end
+	for _ = 1, if planning then 0 else #RINGS do
 		planNext = planNext % #RINGS + 1
 		local ring = RINGS[planNext]
 		local cx, cz = math.floor(here.X / ring.Tile), math.floor(here.Z / ring.Tile)
 		if now >= ring.planAt or ((cx ~= ring.cx or cz ~= ring.cz) and now >= (ring.soonest or 0)) then
 			ring.planAt, ring.cx, ring.cz = now + CFG.PlanInterval * ring.Slow, cx, cz
 			ring.soonest = now + 0.1 * ring.Slow
-			planRing(ring, here, lead, now)
-			stopAt = math.max(stopAt, os.clock() + budgetMs / 3000) -- always get at least a little placed
+			beginPlan(ring, here, lead)
+			planning = ring
 			break
 		end
 	end
-	for _, ring in RINGS do
+	if planning then
+		planSome(planning, now, planStop)
+	else
+		sweepSome(RINGS[planNext], here, now, planStop)
+		planNext = planNext % #RINGS + 1
+	end
+	-- the inner rings first; every fourth frame the outer ones, so a long ride does not leave the distance empty
+	turnNo += 1
+	local outer = turnNo % 4 == 0
+	for i = 1, #RINGS do
+		local ring = RINGS[if outer then #RINGS + 1 - i else i]
 		local topY = here.Y + (if ring.Far then 600 else 200)
 		while ring.workAt <= #ring.work and os.clock() < stopAt do
-			if not workTile(ring, ring.work[ring.workAt], topY, now, stopAt) then break end
+			local tile = ring.work[ring.workAt]
+			if tile.want and needsWork(tile, now) and not workTile(ring, tile, topY, now, stopAt) then break end
 			ring.workAt += 1
 		end
 	end
 	trim(now)
 	flushPark()
+	riseAll(now)
 	flushMoves()
 end
 
@@ -552,17 +684,26 @@ local function touch(c)
 	end
 end
 
--- Map parts arrived over this box after its tiles were placed: place them again (the old patches stay up meanwhile).
-function Rings.late(x0, z0, x1, z1)
-	local at = os.clock() + CFG.Retry
+-- A map part arrived over this box after its tiles were placed: place them again soon (the old patches stay up
+-- meanwhile). onlyGround: it is ground for grass itself, so only tiles that missed some ground need it.
+function Rings.late(x0, z0, x1, z1, onlyGround)
+	local now = os.clock()
 	for _, ring in RINGS do
 		if ring.to <= 0 then continue end
 		eachTile(ring, x0, z0, x1, z1, function(tile)
+			local any = false
 			for _, slot in { "set", "fresh" } do
 				local set = tile[slot]
-				if set then set.missing, set.tries = true, 0 end
+				if set and not set.done then
+					set.late = true -- still being placed: part of it was asked for before this arrived
+				elseif set and (set.missing or not onlyGround) then
+					set.missing, set.tries, any = true, 0, true
+				end
 			end
-			tile.retryAt = at
+			-- never pushed back by the next part that arrives: that kept whole fields bare while the map streamed in
+			if any and not tile.due then
+				tile.due, tile.retryAt = true, math.max(now + CFG.Soon, tile.placedAt + CFG.Again)
+			end
 		end)
 	end
 end
@@ -584,8 +725,7 @@ function Rings.clearAll()
 	for _, ring in RINGS do
 		for _, tile in ring.tiles do hideTile(tile) end
 		table.clear(ring.tiles)
-		table.clear(ring.work)
-		ring.workAt, ring.planAt = 1, 0
+		ring.work, ring.workAt, ring.planAt, ring.plan, ring.sweep = {}, 1, 0, nil, nil
 	end
 	flushPark()
 end
@@ -618,7 +758,11 @@ function Rings.near(x, z, r, fine)
 					local whole = p.kids == nil
 					local show, tint = p.show or 1, p.tint or 0
 					for _, kid in split(p) do
-						if whole then dressOne(kid, show, tint) end
+						if whole then
+							instant = true
+							dressOne(kid, show, tint)
+							instant = false
+						end
 						table.insert(list, kid)
 						kid.tile = tile
 					end

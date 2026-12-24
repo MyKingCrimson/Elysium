@@ -12,14 +12,16 @@ import time
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 SHARED = ROOT / "src/shared"
-PARTS = ["light", "fire", "kinds", "kinds2", "cut", "ground", "horse", "crowd", "travel", "levels", "old"]  # run side by side
+PARTS = ["woods", "stream", "close", "light", "fire", "kinds", "kinds2", "cut", "ground", "horse", "crowd", "travel", "levels", "old"]  # run side by side
 NAMES = ["GrassBiomes", "GrassMeadowMeshes", "GrassMeadow", "WorldTouch", "GrassRings", "GrassTouch", "GrassCarpet", "GrassSystem"]
 
 STUBS = r"""
 local clock = 100
 local real = os.clock
+local realClock = os.clock
+local timed, cost = false, 0 -- timed: the made-up cost of engine calls counts as time
 local cpu = 0 -- pretend every frame has time enough, unless a test sets it
-local os = { clock = function() cpu += 2e-7 return clock + cpu end }
+local os = { clock = function() cpu += 2e-7 return clock + cpu + (if timed then cost / 1000 else 0) end }
 local V = {}
 local function v3(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V) end
 V.__index = function(v, k)
@@ -127,7 +129,7 @@ I.__newindex = function(o, k, v)
 		local old = o._.Parent
 		if old and old._ then old._.children[o._.Name] = nil end
 		if v then v._.children[if v._.many then o else o._.Name] = o end
-	elseif k == "Size" then resized += 1 end
+	elseif k == "Size" then resized += 1 cost += 0.003 end
 	o._[k] = v
 end
 function M.IsA(o, class) return o._.ClassName == class or class == "BasePart" and (o._.ClassName == "MeshPart" or o._.ClassName == "Part") end
@@ -136,12 +138,12 @@ M.WaitForChild = M.FindFirstChild
 function M.FindFirstChildOfClass() return nil end
 function M.GetChildren(o) local l = {} for _, c in o._.children do table.insert(l, c) end return l end
 M.GetDescendants = M.GetChildren
-function M.Clone(o) made += 1 local c = inst(o._.ClassName, o._.Name) for k, v in o._ do if k ~= "children" and k ~= "Parent" and k ~= "attributes" then c._[k] = v end end return c end
+function M.Clone(o) made += 1 cost += 0.03 local c = inst(o._.ClassName, o._.Name) for k, v in o._ do if k ~= "children" and k ~= "Parent" and k ~= "attributes" then c._[k] = v end end return c end
 function M.Destroy(o) made -= 1 o._.gone = true end
 function M.GetAttribute(o, n) return o._.attributes[n] end
 function M.SetAttribute(o, n, v) o._.attributes[n] = v end
 function M.GetAttributes(o) return o._.attributes end
-function M.IsDescendantOf(o, a) return o._.Parent == a end
+function M.IsDescendantOf(o, a) local p = o._.Parent while p and p._ and p ~= p._.Parent do if p == a then return true end p = p._.Parent end return false end
 function M.GetPropertyChangedSignal() return signal() end
 M.GetAttributeChangedSignal = M.GetPropertyChangedSignal
 local Instance = { new = function(class) return inst(class) end }
@@ -156,30 +158,40 @@ me.CharacterAdded, me.CharacterRemoving = signal(), signal()
 me._.attributes.Quality = 3
 local Players = { LocalPlayer = me, GetPlayers = function() return { me } end, GetPlayerFromCharacter = function() end, PlayerAdded = signal() }
 map._.DescendantAdded = signal()
-local ground = inst("Part", "Facet", map)
+local arrive = nil -- fires the map's DescendantAdded
+map._.DescendantAdded = { Connect = function(_, fn) local old = arrive arrive = function(p) if old then old(p) end fn(p) end return { Disconnect = function() end } end }
+local land = inst("Folder", "Ground", map)
+local ground = inst("Part", "Facet", land)
 ground._.Color, ground._.Transparency = c3(0.35, 0.45, 0.25), 0
 ground._.attributes.Ground = "Grass"
 local road = inst("Part", "Road", map)
 road._.Color, road._.Transparency = c3(0.5, 0.5, 0.5), 0
 local painted = false -- the mist look has painted the ground with Plaster
 local loadedTo = math.huge -- ground past this from the middle has not streamed in
+local override = nil -- (x, z, params) -> part that lies on top there, or nil
 local function groundY(x, z) return 6 * math.sin(x / 90) + 5 * math.cos(z / 110) end
 local function isRoad(x, z) return math.abs(z - 40) < 6 end
 local rays = 0
+local streamTo, landTo = nil, 0 -- a ride through land that streams in: how far ahead, and up to where it lies
 local workspace = inst("Workspace")
 workspace._.many = nil
 workspace._.children.ElysiumMap = map
 workspace._.GlobalWind = v3(8, 0, 2)
 workspace._.ChildAdded, workspace._.ChildRemoved = signal(), signal()
 workspace._.CurrentCamera = { CFrame = CFrame.new(0, 8, 0), FieldOfView = 70, ViewportSize = { X = 1600, Y = 900 } }
-function M.Raycast(_, from, dir)
+function M.Raycast(_, from, dir, params)
 	rays += 1
+	cost += 0.006
 	if dir.Y > 0 then return nil end
-	if math.sqrt(from.X ^ 2 + from.Z ^ 2) > loadedTo then return nil end
+	if streamTo and from.X > landTo then return nil end
+	if math.sqrt(from.X ^ 2 + from.Z ^ 2) > (loadedTo or math.huge) then return nil end
+	local top = override and override(from.X, from.Z, params)
+	if top then return { Instance = top, Normal = v3(0, 1, 0), Material = top._.Material or Enum.Material.SmoothPlastic, Position = v3(from.X, groundY(from.X, from.Z), from.Z) } end
 	return { Instance = if isRoad(from.X, from.Z) then road else ground, Normal = v3(0, 1, 0), Material = if isRoad(from.X, from.Z) then Enum.Material.Cobblestone elseif painted then Enum.Material.Plaster else Enum.Material.SmoothPlastic, Position = v3(from.X, groundY(from.X, from.Z), from.Z) }
 end
 function M.BulkMoveTo(_, parts, frames)
 	assert(#parts == #frames, "BulkMoveTo needs as many frames as parts")
+	cost += #parts * 0.0012
 	for i, p in parts do p._.CFrame = frames[i] end
 end
 local stepFn
@@ -302,6 +314,7 @@ local function gaps(from, to)
 		local a, d = rng:NextNumber() * 6.283, rng:NextNumber(from, to)
 		local x, z = root.Position.X + math.cos(a) * d, root.Position.Z + math.sin(a) * d
 		if math.abs(z - 40) < 24 or Look.spot(x, groundY(x, z), z, "Grass").density < 0.8 then continue end
+		if streamTo and x > root.Position.X + streamTo - 85 then continue end -- land that has lain there for under a second
 		open += 1
 		local hit = false
 		for _, p in grid[math.floor(x / 16) * 4096 + math.floor(z / 16)] or {} do
@@ -477,6 +490,115 @@ run(120)
 clean("forty fires")
 
 end
+if PART == "stream" or PART == "close" then
+local arriveAll = arrive
+local AHEAD = if PART == "close" then 130 else 330 -- close: land arrives late, almost under the horse
+-- a gallop of 70 studs/s through land that streams in 330 studs ahead, every engine call with a made-up cost:
+-- no frame may do much at once, and the grass near you must keep up
+local worst, sum, n, late, asked = 0, 0, 0, 0, 0
+local frames = {}
+local nextX = 0
+timed = true
+local px = 0
+loadedTo = nil
+streamTo = AHEAD
+local cpuFrames, arrivals = {}, {}
+for f = 1, 60 * 14 do
+	px += 70 / 60
+	local arriving = 0
+	local function arrive(p) local t = realClock() arriveAll(p) arriving += realClock() - t end
+	-- the pieces that arrive: ground of 40 x 40 studs and, among them, a wall or a road piece now and then
+	while nextX < px + AHEAD do
+		for z = -640, 640, 40 do
+			local p = inst("Part", "Facet", land)
+			p._.CFrame, p._.Color, p._.Transparency, p._.CanQuery, p._.CanCollide = CFrame.new(nextX + 20, 0, z), ground._.Color, 0, true, true
+			p._.Size = v3(40, 2, 40)
+			p._.attributes.Ground = "Grass"
+			arrive(p)
+			if z % 160 == 0 then
+				local w = inst("Part", "Stone", map)
+				w._.CFrame, w._.Color, w._.Transparency, w._.CanQuery, w._.CanCollide = CFrame.new(nextX + 20, 0, z), c3(0.5, 0.5, 0.5), 0, true, true
+				w._.Size = v3(6, 4, 6)
+				arrive(w)
+			end
+		end
+		-- and what stands on it: walls, fences, rocks
+		for i = 1, 300 do
+			local w = inst("Part", "Prop", map)
+			w._.CFrame, w._.Color, w._.Transparency, w._.CanQuery, w._.CanCollide = CFrame.new(nextX + (i * 7) % 40, 0, (i * 53) % 1200 - 600), c3(0.5, 0.5, 0.5), 0, true, true
+			w._.Size = v3(5, 6, 5)
+			arrive(w)
+		end
+		nextX += 40
+		landTo = nextX
+	end
+	go(px, 0)
+	local before, real = cost, realClock()
+	clock += 1 / 60
+	stepFn(1 / 60)
+	real = (realClock() - real + arriving) * 1000
+	if arriving > 0 and f > 180 then table.insert(arrivals, arriving * 1000) end
+	local ms = cost - before
+	clock -= ms / 1000 -- the frame itself takes 1/60 s, whatever was done in it
+	if f > 180 then table.insert(cpuFrames, real) table.insert(frames, ms) worst = math.max(worst, ms) sum += ms n += 1 end
+	if f > 180 and f % 60 == 0 then
+		local g1 = gaps(2, 110)
+		local g2 = gaps(110, 240)
+		late += g1 asked += 1
+		print(string.format("   within 48: %.1f%%, 48 to 110: %.1f%%", gaps(2, 48) * 100, gaps(48, 110) * 100))
+		print(string.format("after %d s: bare near %.1f%%, bare 110 to 240 studs %.1f%%", f // 60, g1 * 100, g2 * 100))
+	end
+end
+table.sort(frames)
+table.sort(cpuFrames)
+table.sort(arrivals)
+print(string.format("work in the moment land arrives: middle %.2f ms, longest %.2f", arrivals[#arrivals // 2], arrivals[#arrivals]))
+print(string.format("script time a frame here: middle %.2f ms, 99 of 100 below %.2f, longest %.2f", cpuFrames[#cpuFrames // 2], cpuFrames[math.floor(#cpuFrames * 0.99)], cpuFrames[#cpuFrames]))
+timed, streamTo = false, nil
+print(string.format("engine cost a frame: middle %.2f ms, 99 of 100 below %.2f, longest %.2f; %d parts made", frames[#frames // 2], frames[math.floor(#frames * 0.99)], worst, made))
+check(late / asked < 0.01, "the grass near you keeps up: bare " .. late / asked)
+check(worst < 7, "no long frame: " .. worst)
+
+end
+if PART == "woods" then
+-- a wood whose trees are one mesh each, ground without a label, and the mist look's paint
+local wood = inst("Folder", "OakWood", map)
+local trees = inst("Folder", "Wood", wood)
+local trunk = inst("MeshPart", "Trunk", trees)
+trunk._.Color, trunk._.Transparency = c3(0.35, 0.25, 0.2), 0
+local new = inst("Folder", "NewLandGround", land)
+local function piece(parent, r, g, b) local p = inst("Part", "Wedge" .. r .. g .. b, parent) p._.Color, p._.Transparency = Color3.fromRGB(r, g, b), 0 return p end
+local green, brown, rock, tan = piece(new, 114, 126, 90), piece(new, 126, 102, 78), piece(new, 114, 102, 102), piece(new, 186, 162, 126)
+local banks = inst("Folder", "RoadBank_1_1", land)
+local verge, path = piece(banks, 111, 127, 85), piece(banks, 108, 92, 60)
+local common = piece(wood, 106, 122, 88) common._.Name, common._.Material = "Common", Enum.Material.Grass
+local plank = piece(wood, 106, 122, 88)
+local where = { { 0, trunk, true }, { 40, green, true }, { 80, brown, true }, { 120, tan, true }, { 160, verge, true }, { 200, path, false }, { 240, common, true }, { 280, plank, false }, { 320, rock, false } }
+override = function(x, z, params)
+	for _, w in where do
+		if x >= w[1] and x < w[1] + 40 then
+			for _, f in params and params.FilterDescendantsInstances or {} do if w[2]:IsDescendantOf(f) then return nil end end
+			return w[2]
+		end
+	end
+end
+for _, paint in { false, true } do
+	if paint then -- as the look does it
+		for _, p in { green, brown, tan, verge, path } do
+			local h, s, v = p._.Color:ToHSV()
+			p._.Color = p._.Color:Lerp(Color3.fromHSV(0.232, math.clamp(s + 0.27, 0, 0.78), v * 0.78), if h < 0.15 then 0.3 else 0.88)
+			p._.Material = Enum.Material.Plaster
+		end
+	end
+	clock += 6 -- the folders are looked for every five seconds
+	run(0.1)
+	for _, w in where do
+		local ok, why = Grass.probe(w[1] + 20, 100, 100)
+		check(ok == w[3], `{w[2].Name} under {w[2]._.Parent.Name}{if paint then ", painted" else ""}: {ok} because {why}`)
+	end
+end
+
+end
 if PART == "travel" then
 -- fireflies: low over the grass, also when you stand on a roof
 local function motes()
@@ -496,7 +618,7 @@ go(0, 0) run(1)
 -- travelling: spare parts do not pile up
 local most = 0
 for i = 1, 45 do go(i * 48, i * 20) run(0.15, 0.05) most = math.max(most, made) end
-run(26) run(12, 1 / 60)
+run(60) run(25, 1 / 60)
 check(select(2, Rings.stats()) == 0, "everything is placed after the ride")
 local live = Rings.stats()
 check(made < live + 4700, `spare parts were given back: {made} made at most {most}, {live} still ones shown`)
