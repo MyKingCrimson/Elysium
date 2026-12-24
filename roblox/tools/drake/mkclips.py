@@ -14,7 +14,9 @@ def rooted(M,x,y,psi):
     M=M.reshape(-1,n,4,4).astype(float).copy(); c,s=np.cos(psi),np.sin(psi); Z=np.zeros((len(M),3,3)); Z[:,0,0]=c;Z[:,0,1]=-s;Z[:,1,0]=s;Z[:,1,1]=c;Z[:,2,2]=1      # v world = Z v own
     t=M[:,:,3,:3]-np.stack([x,y,0*x],1)[:,None]; M[:,:,3,:3]=np.einsum('fnj,fjk->fnk',t,Z); M[:,:,:3,:3]=np.einsum('fnij,fjk->fnik',M[:,:,:3,:3],Z); return M
 def seg(M,a,b): return M[a:b+1]
-fight=np.fromfile(bake.RIG+'ff2.bin','f4').reshape(-1,n,16); P=int(F.PRE*FPS); X,Y,S=(F.C[k][P:P+len(fight)] for k in('x','y','psi')); S=np.asarray(S,float); X=np.asarray(X,float); Y=np.asarray(Y,float)
+fight=np.fromfile(bake.RIG+'ff2.bin','f4').reshape(-1,n,16); P=int(F.PRE*FPS); X,Y,S=(np.asarray(F.C[k][P:P+len(fight)],float) for k in('x','y','psi'))
+# the second film (his bite, the sweep to his left, his death) comes right behind the first: L seconds later
+L=len(fight)/FPS; w3=np.load(bake.RIG+'way3.npz'); fight=np.concatenate([fight,np.fromfile(bake.RIG+'ff3.bin','f4').reshape(-1,n,16)]); X,Y,S=(np.concatenate([a,w3[k]]) for a,k in((X,'x'),(Y,'y'),(S,'psi')))
 FR=rooted(fight,X,Y,S); R,d=bake.local(FR); Q=key.quats(R)
 wk=np.fromfile(bake.RIG+'wk.bin','f4').reshape(-1,n,16); xw=np.arange(len(wk))/FPS*12.8/2.7; WR=rooted(wk,xw,0*xw,0*xw); Rw,dw=bake.local(WR); Qw=key.quats(Rw)
 def loop(q,d,a,m,h):
@@ -24,7 +26,7 @@ CL={}
 def add(name,q,d,bones,lp=False,root=None,**k): CL[name]=dict(q=q,d=d,bones=bones,loop=lp,root=root,**k)
 q,dd=loop(Qw,dw,324,162,24); add('Walk',q,dd,BODY,True)
 q,dd=loop(Qw,dw,150,972,84); add('Tails',q,dd,TAIL,True)
-W=dict(Roar=(5.2,9.25),Charge=(9.3,13.45),Sweep=(13.35,17.2),Flinch=(17.6,19.55),Fire=(19.6,24.1),Shift=(23.9,25.7),Cold=(25.5,29.3))
+W=dict(Roar=(5.2,9.25),Charge=(9.3,13.45),Sweep=(13.35,17.2),Flinch=(17.6,19.55),Fire=(19.6,24.1),Shift=(23.9,25.7),Cold=(25.5,29.3),Bite=(L+1.35,L+4.4),SweepLeft=(L+5.6,L+9.45),Death=(L+11.5,L+26.1))
 for m,(a,b) in W.items():
     a,b=round(a*FPS),round(b*FPS); c,s=np.cos(S[a]),np.sin(S[a]); ex,ey=X[a:b+1]-X[a],Y[a:b+1]-Y[a]; add(m,Q[a:b+1],d[a:b+1],list(range(n)),False,np.stack([(ex*c+ey*s)*SC,(-ex*s+ey*c)*SC,S[a:b+1]-S[a]],1))
 i=round(29.25*FPS); add('Stand',Q[i:i+1],d[i:i+1],BODY)

@@ -18,14 +18,17 @@ local CFG = {
 	Look = { Most = 1.15, Speed = 2.2, Down = 0.35 }, -- radians his neck turns at most, how fast it follows, radians it bends down or up
 	Breath = 2.7, -- seconds
 	Warm = 0.9, Cool = 0.6, -- seconds in which the light in him grows and goes
+	Heap = 24, Sigh = 9, -- studs round him that the snow flies up as he falls, and that his last breath runs over it
+	Last = 0.8, -- how brightly each of the four burns before it goes out
 	Rest = 0.35, Own = 0.55, Cover = 0.85, -- how brightly whoever leads shines when nothing happens; his own two eyes; how much of the painted eye the full light hides
 	Clods = { [0] = 10, 18, 30, 42 }, Clod = 0.7, Hop = 0.9, -- pieces of trembling snow per quality level, their size and how high they hop, studs
+	Dead = 0.3, -- how much darker he is once the light has left him
 	Far = 200, -- studs from which on no snow trembles
 }
 local NECK = { "Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6", "Head" }
 local MOUTH = { "Hips", "Waist", "Rib", "Chest", "Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6", "Head", "Jaw" }
 -- the clip that belongs to a mode; a strike has its own in the attribute Move
-local PLAYS = { roar = "Roar", shift = "Shift", flinch = "Flinch", stunned = "Flinch", dying = "Flinch" }
+local PLAYS = { roar = "Roar", shift = "Shift", flinch = "Flinch", stunned = "Flinch", dying = "Death" }
 
 local DrakePoses = { Parts = RIG.Parts }
 
@@ -42,9 +45,9 @@ local function origin(body: any, clip: string?, since: number): CFrame
 	local from, to = model:GetAttribute("From"), model:GetAttribute("To")
 	local path = clip and BOOK.Paths[clip]
 	if path and typeof(from) == "CFrame" and typeof(to) == "CFrame" then
-		local ahead, left, yaw = CLIPS.path(path, since * 60)
+		local by = DRAKE.Fits[clip]
 		local low = (to.Y - from.Y) * math.clamp(since * 60 / BOOK.Frames[clip], 0, 1)
-		return from * CFrame.new(-left, 0, -ahead) * CFrame.Angles(0, yaw, 0) + Vector3.new(0, low, 0)
+		return from * CLIPS.place(path, since * 60, if by then CLIPS.fitted(path, by.by, from, to) else nil) + Vector3.new(0, low, 0)
 	end
 	return body.root.CFrame * CFrame.new(0, -body.lift, 0)
 end
@@ -97,7 +100,7 @@ function DrakePoses.update(body: any, dt: number, since: number): ({ [string]: C
 	state.breath = (state.breath + dt / CFG.Breath) % 1
 
 	if clip then
-		BOOK.Book:sample(clip, if dying then math.min(since * 60, BOOK.DownAt) else since * 60, pose, only)
+		BOOK.Book:sample(clip, math.min(since * 60, BOOK.Frames[clip] - 1), pose, only) -- a dead one keeps his last picture
 	else
 		-- standing and walking, by how fast he goes
 		local walk = math.clamp(math.abs(pace) / CFG.Full, 0, 1)
@@ -140,8 +143,7 @@ function DrakePoses.update(body: any, dt: number, since: number): ({ [string]: C
 	CLIPS.apply(state.mix, pose, dt)
 	own.since = since
 	if not dying then return pose, place end
-	own.gone = (own.gone or 0) + dt
-	return pose, place, nil, 0.75 * math.clamp(own.gone / 3, 0, 1)
+	return pose, place, nil, CFG.Dead * math.clamp((since - DRAKE.Ends.Own[2]) / 1.3, 0, 1)
 end
 
 ---------------------------------------------------------------------------
@@ -170,9 +172,10 @@ local function shine(body: any, dt: number, dark: number, faded: number)
 	local mode, lead, move = model:GetAttribute("Mode"), model:GetAttribute("Lead") or DRAKE.Order[1], model:GetAttribute("Move")
 	local breath = if mode == "strike" then DRAKE.Breaths[move] else nil
 	local since = own.since or 0
+	local dying = body.hum.Health <= 0
 	for name, value in state.glow do
-		local want = if name == lead then CFG.Rest else 0
-		if name == lead and breath and since >= breath.warm and since < breath.to then want = 1 end
+		local want = if dying then (if since >= DRAKE.Ends[name][1] and since < DRAKE.Ends[name][2] then CFG.Last else 0) elseif name == lead then CFG.Rest else 0
+		if not dying and name == lead and breath and since >= breath.warm and since < breath.to then want = 1 end
 		if mode == "roar" and name == lead then want = 0.8 end
 		if mode == "shift" then want = if name == model:GetAttribute("Next") and since > 0.5 then 1 else 0 end
 		local rate = dt / (if want > value then CFG.Warm else CFG.Cool)
@@ -180,7 +183,7 @@ local function shine(body: any, dt: number, dark: number, faded: number)
 	end
 	local most, colour = 0, Color3.new()
 	for name, value in state.glow do
-		if value > most then most, colour = value, DRAKE.Leads[name] and DRAKE.Leads[name].color or Color3.new() end
+		if value > most then most, colour = value, DRAKE.Colors[name] end
 	end
 	-- the meshes of light lie over the painted cracks and eyes: clear when nothing stirs there. Only those of the detail that shows; CreatureMeshes hides the rest
 	local shape = body.meshes.shapes[""]
@@ -189,8 +192,8 @@ local function shine(body: any, dt: number, dark: number, faded: number)
 	for _, piece in shape.sets[shape.detail].pieces do
 		local who = piece:GetAttribute("Glows")
 		if not who then continue end
-		local value = if who == "Own" then CFG.Own elseif who == "Lead" then most else (state.glow[who] or 0) * CFG.Cover
-		local shade = if who == "Own" then DRAKE.Eyes elseif who == "Lead" then colour else (DRAKE.Leads[who] or DRAKE.Leads.Red).color
+		local value = if who == "Own" then (if dying and since > DRAKE.Ends.Own[2] then 0 else CFG.Own) elseif who == "Lead" then most else (state.glow[who] or 0) * CFG.Cover
+		local shade = if who == "Own" then DRAKE.Eyes elseif who == "Lead" then colour else DRAKE.Colors[who]
 		local shown = math.floor(value * (1 - math.max(dark, faded)) * 24 + 0.5) / 24
 		if own.lights[piece] ~= shown or own.detail ~= shape.detail then
 			own.lights[piece] = shown
@@ -203,8 +206,9 @@ end
 -- Where the tail will pass the snow shivers and slides, half a second before it.
 local function tremble(body: any, dist: number)
 	local own, model = body.own, body.model
-	local on = model:GetAttribute("Mode") == "strike" and model:GetAttribute("Move") == "Sweep" and dist < CFG.Far and body.hum.Health > 0
-	local since, arc = own.since or 0, BOOK.Arc
+	local arc = BOOK.Arcs[model:GetAttribute("Move") :: string]
+	local on = model:GetAttribute("Mode") == "strike" and arc ~= nil and dist < CFG.Far and body.hum.Health > 0
+	local since = own.since or 0
 	if own.clods and (not on or own.clodsOf ~= model:GetAttribute("At") or since > arc.to + 0.1) then
 		for _, clod in own.clods do clods:give(clod.part) end
 		own.clods = nil
@@ -221,8 +225,9 @@ local function tremble(body: any, dist: number)
 			local i = math.floor(along)
 			local inner, outer = arc.points[i + 1], arc.points[math.min(i + 2, #arc.points)]
 			local u, out = along - i, random:NextNumber()
-			local a = Vector3.new(inner[1], 0, inner[2]):Lerp(Vector3.new(inner[3], 0, inner[4]), out)
-			local b = Vector3.new(outer[1], 0, outer[2]):Lerp(Vector3.new(outer[3], 0, outer[4]), out)
+			local n = if random:NextNumber() < 0.4 then 0 else 4 -- the stretch near him, or his tip: between them the tail arches over you
+			local a = Vector3.new(inner[n + 1], 0, inner[n + 2]):Lerp(Vector3.new(inner[n + 3], 0, inner[n + 4]), out)
+			local b = Vector3.new(outer[n + 1], 0, outer[n + 2]):Lerp(Vector3.new(outer[n + 3], 0, outer[n + 4]), out)
 			local hit = body.ground(from * a:Lerp(b, u), 10)
 			if not hit then continue end
 			local part = clods:take() :: Part
@@ -251,9 +256,23 @@ local function tremble(body: any, dist: number)
 	end
 end
 
+-- What his death does to the snow: his weight comes down, and at the very end one breath goes out over it.
+local function settle(body: any, before: number)
+	local own = body.own
+	local since, place = own.since or 0, own.place :: CFrame
+	if before < DRAKE.Falls and since >= DRAKE.Falls then DUST.round(place, CFG.Heap) end
+	if before < DRAKE.Sigh and since >= DRAKE.Sigh then
+		local at = (place * mouth(body.state.pose)).Position
+		local ahead = Vector3.new(place.LookVector.X, 0, place.LookVector.Z).Unit
+		local low = Vector3.new(at.X, place.Position.Y + 0.3, at.Z)
+		DUST.line(low, low + ahead * CFG.Sigh)
+	end
+end
+
 function DrakePoses.show(body: any, dt: number, _now: number, dist: number, dark: number, faded: number)
 	local own = body.own
 	shine(body, dt, dark, faded)
+	if body.hum.Health <= 0 then settle(body, own.settled or 0) own.settled = own.since end
 	mouthOf(body).CFrame = body.root.CFrame:ToObjectSpace(own.place * mouth(body.state.pose))
 	tremble(body, dist)
 	-- the bones of the mesh for this distance, for the next picture

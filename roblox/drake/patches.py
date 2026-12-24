@@ -2,7 +2,7 @@
 Installer: python3 roblox/loot/build_install.py --set drake. Run it after install_creature_life.lua."""
 NAME = 'Drake'
 OUT = 'install_drake.lua'
-TEXTS = 5  # DrakeClips1..n, written by tools/drake/mklua.py
+TEXTS = 8  # DrakeClips1..n, written by tools/drake/mklua.py
 SHARED = ['CreatureClips', 'DrakeData', 'DrakeRig', 'DrakeClips'] + ['DrakeClips%d' % (i + 1) for i in range(TEXTS)] + ['DrakePoses']
 NEW = [('ReplicatedStorage.' + n, 'ModuleScript', 'roblox/src/shared/%s.lua' % n) for n in SHARED] + [
 	('ServerScriptService.DrakeReach', 'ModuleScript', 'roblox/src/server/DrakeReach.lua'),

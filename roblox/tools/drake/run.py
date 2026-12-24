@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""python3 run.py LUAU [fight | look | sides]   Runs the Drake on the creature base offline (test.luau): CombatServer, CreatureService, his mind and his client half, with the installer's patches in place."""
+"""python3 run.py LUAU [fight | look | sides | map | bite | marks]   Runs the Drake on the creature base offline (test.luau): CombatServer, CreatureService, his mind and his client half, with the installer's patches in place."""
 import importlib.util, pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parent.parent; lab = here.parent / "animlab"
 def load(path, name):
@@ -17,7 +17,7 @@ s = "CLOCK=os.clock\nGROUND=true\n" + "".join(f'MODS["{m.split(".")[0]}"]=functi
 test = (here.parent / "creatures/test.luau").read_text().replace('ElderRest = "ElderRestRig" }', 'ElderRest = "ElderRestRig", Drake = "DrakeRig" }')
 cut = test.index("PARTS[ARGS[1]]()")
 s += (lab / "engine.luau").read_text() + test[:cut] + "\n" + (here / "test.luau").read_text() + test[cut:]
-PARTS = sys.argv[2:] or ["fight", "look", "sides"]
+PARTS = sys.argv[2:] or ["fight", "look", "sides", "bite", "marks"]
 with tempfile.TemporaryDirectory() as d:
     f = pathlib.Path(d) / "drake.luau"; f.write_text(s)
     runs = [subprocess.Popen([sys.executable, str(lab / "run.py"), sys.argv[1], str(root), str(f), "drake_" + part]) for part in PARTS]

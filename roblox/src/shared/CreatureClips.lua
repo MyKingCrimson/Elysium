@@ -2,7 +2,7 @@
 -- Purpose: plays baked movements on creatures with a body of their own: reads the packed clips, gives every bone's Transform at a moment, eases from one movement into the next.
 -- Dependencies: none (maths only).
 -- Public: open(names, packed) -> Book; book:frames(clip) -> number; book:sample(clip, frame, into, only?) (into[bone] = CFrame);
---   path(points, frame) -> forward, left, yaw; mix(): Mix, Mix.start(mix, pose, seconds), Mix.apply(mix, pose, dt).
+--   path(points, frame) -> forward, left, yaw; place(points, frame, fit?) -> CFrame; fit(...), fitted(...) -> Fit (a clip's way bent to somewhere else); mix(): Mix, Mix.start(mix, pose, seconds), Mix.apply(mix, pose, dt).
 --
 -- A packed clip is base64 text of: u16 pictures, u16 bones; for each bone u16 number (into `names`, from 0), u16 turns, u16 shifts; then the kept pictures:
 -- a turn = u16 picture (top bit: w is below 0) and x, y, z of its quaternion as i16 / 32767; a shift = u16 picture and x, y, z in i16 / 256 studs.
@@ -129,6 +129,34 @@ function CreatureClips.path(points: { { number } }, frame: number): (number, num
 	local i = math.min(math.floor(at), #points - 2)
 	local a, b, u = points[i + 1], points[i + 2], at - i
 	return a[1] + (b[1] - a[1]) * u, a[2] + (b[2] - a[2]) * u, a[3] + (b[3] - a[3]) * u
+end
+
+-- The same as a place, seen from where he stood. fit bends the clip's way: he turns by `turn` radians in the first `by` pictures,
+-- and is carried `scale` times as far as in the film, `lean` radians further to his left than he looks.
+export type Fit = { scale: number, lean: number, turn: number, by: number }
+function CreatureClips.place(points: { { number } }, frame: number, fit: Fit?): CFrame
+	local ahead, left, yaw = CreatureClips.path(points, frame)
+	if not fit then return CFrame.new(-left, 0, -ahead) * CFrame.Angles(0, yaw, 0) end
+	local u = math.clamp(frame / fit.by, 0, 1)
+	local c, s = math.cos(fit.lean) * fit.scale, math.sin(fit.lean) * fit.scale
+	return CFrame.Angles(0, fit.turn * u * u * (3 - 2 * u), 0) * CFrame.new(-(left * c + ahead * s), 0, -(ahead * c - left * s)) * CFrame.Angles(0, yaw, 0)
+end
+
+-- The fit that carries him by (ahead, left) up to that picture, once he has turned.
+function CreatureClips.fit(points: { { number } }, frame: number, ahead: number, left: number, turn: number, by: number): Fit
+	local a, l = CreatureClips.path(points, frame)
+	local lean = math.atan2(left, ahead) - math.atan2(l, a)
+	return { scale = math.sqrt(ahead * ahead + left * left) / math.max(math.sqrt(a * a + l * l), 0.1), lean = math.atan2(math.sin(lean), math.cos(lean)), turn = turn, by = by }
+end
+
+-- The fit of a clip that ends there: what the server chose, read back from where he stood and where he will stand (both flat).
+function CreatureClips.fitted(points: { { number } }, by: number, from: CFrame, to: CFrame): Fit
+	local last = points[#points]
+	local go = from:ToObjectSpace(to)
+	local _, yaw = go:ToEulerAnglesYXZ()
+	local turn = yaw - last[3]
+	local x, z = -go.X, -go.Z -- left, ahead
+	return CreatureClips.fit(points, math.huge, z * math.cos(turn) + x * math.sin(turn), x * math.cos(turn) - z * math.sin(turn), turn, by)
 end
 
 -- Easing from what was drawn last into what comes next.

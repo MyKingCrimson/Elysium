@@ -106,7 +106,7 @@ end
 function PARTS.drake_map()
 	local STRIKES, BOOK, CLIPS, REACH = require({ __mod = "CreatureStrikes" }).of("Drake"), require({ __mod = "DrakeClips" }), require({ __mod = "CreatureClips" }), require({ __mod = "DrakeReach" })
 	local lift = CFrame.new(0, 11, 0)
-	for _, id in { "Charge", "Sweep", "Fire", "Cold" } do
+	for _, id in { "Charge", "Sweep", "SweepLeft", "Bite", "Fire", "Cold" } do
 		local rows = {}
 		for z = -168, 108, 12 do
 			local row = {}
@@ -128,4 +128,51 @@ function PARTS.drake_map()
 		end
 		print(id .. " (a: at once, z: at its end)\n" .. table.concat(rows, "\n"))
 	end
+end
+
+-- Whom the bite wounds, by how far from the middle of him they stand and to which side: from the way DrakeMind fits it to them
+function PARTS.drake_bite()
+	local STRIKES, BOOK, CLIPS = require({ __mod = "CreatureStrikes" }).of("Drake"), require({ __mod = "DrakeClips" }), require({ __mod = "CreatureClips" })
+	local REACH, MIND, D = require({ __mod = "DrakeReach" }), require({ __mod = "DrakeMind" }), require({ __mod = "DrakeData" })
+	local attack, side, hit = D.Kind.attacks.Bite, D.Kind.own.Sides.Bite, REACH.Bite.hit
+	local met, all = 0, 0
+	for dist = 0, attack.reach[2], 4 do
+		local row = {}
+		for off = side[1], side[2] + 0.01, 0.2 do
+			local fit = MIND.fitted("Bite", dist, off)
+			local at, found = Vector3.new(-math.sin(off) * dist, 0, -math.cos(off) * dist), false
+			for f = hit[1], hit[2] do
+				local root = CLIPS.place(BOOK.Paths.Bite, f, fit) * CFrame.new(0, 11, 0)
+				found = found or STRIKES.touch("Bite", f, f + 1, root, at + Vector3.new(0, 1, 0), at + Vector3.new(0, 4.4, 0), 1.35, 1, { GetAttribute = function() return dist end }) ~= nil
+			end
+			table.insert(row, if found then "x" else ".")
+			all += 1
+			if found then met += 1 end
+		end
+		print(string.format("%2d studs  %s", dist, table.concat(row, " ")))
+	end
+	print(string.format("the bite meets %d of %d places", met, all))
+	assert(met >= 0.9 * all, "the bite misses who stands still")
+end
+
+-- The snow shivers where the tail comes down, and nowhere else: whoever stands on a marked spot is touched, just then
+function PARTS.drake_marks()
+	local STRIKES, BOOK, CLIPS = require({ __mod = "CreatureStrikes" }).of("Drake"), require({ __mod = "DrakeClips" }), require({ __mod = "CreatureClips" })
+	local wrong, all = 0, 0
+	for id, arc in BOOK.Arcs do
+		for i, row in arc.points do
+			local f = (arc.from + (arc.to - arc.from) * (i - 1) / (#arc.points - 1)) * 60
+			for n = 1, 8, 2 do
+				local at, met = Vector3.new(row[n], 0, row[n + 1]), false
+				for g = math.floor(f) - 2, math.floor(f) + 3 do
+					local root = CLIPS.place(BOOK.Paths[id], g) * CFrame.new(0, 11, 0)
+					met = met or STRIKES.touch(id, g, g, root, at + Vector3.new(0, 1, 0), at + Vector3.new(0, 4.4, 0), 1.35, 1, { GetAttribute = function() return 60 end }) ~= nil
+				end
+				all += 1
+				if not met then wrong += 1 end
+			end
+		end
+	end
+	print(string.format("%d of %d marked spots are touched", all - wrong, all))
+	assert(wrong <= 0.08 * all, "the snow shivers where nothing comes down")
 end

@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how the feral Drake thinks: strolls, notices, roars, then fights as whichever of the four rivals in him leads.
--- Dependencies: DrakeData, DrakeReach (when he strikes), CreatureClips and DrakeClips (where a clip carries him). CreatureMinds.start's World comes with `start`.
--- Public: start(World), think(b, now), died(b).
+-- Dependencies: DrakeData, DrakeReach (when he strikes), CreatureStrikes (what a sweep would touch), CreatureClips and DrakeClips (where a clip carries him). CreatureMinds.start's World comes with `start`.
+-- Public: start(World), think(b, now), died(b), fitted(attack, dist, off) -> CreatureClips.Fit? (how a clip's way is bent to somebody that far off, off radians to his left).
 --
 -- The model carries, besides what CreatureService sets: Lead ("Red", "Blue"), Next (who takes over during Mode "shift"), Move, and for the breath
 -- BreathKind, BreathReach, BreathWidth, BreathEnd, BreathStart (server time; set last) with the tag Breather: BreathFX draws it.
@@ -11,6 +11,7 @@ local DRAKE = require(ReplicatedStorage:WaitForChild("DrakeData")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
 local BOOK = require(ReplicatedStorage:WaitForChild("DrakeClips")) :: any
 local REACH = require(script.Parent:WaitForChild("DrakeReach")) :: any
+local STRIKES = require(script.Parent:WaitForChild("CreatureStrikes")) :: any
 
 local FPS = 60
 local LOCKS = 30 -- pictures before he strikes from which on he no longer turns with you
@@ -40,22 +41,20 @@ local function hush(b: any) -- the breath stops with him
 end
 
 -- The place a clip has carried him to: its own path, and the ground where it ends.
-local function along(id: string, from: CFrame, low: number, seconds: number): CFrame
-	local path = BOOK.Paths[id]
-	local ahead, left, yaw = CLIPS.path(path, seconds * FPS)
+local function along(id: string, from: CFrame, low: number, seconds: number, fit: any): CFrame
 	local all = BOOK.Frames[id] / FPS
-	return from * CFrame.new(-left, 0, -ahead) * CFrame.Angles(0, yaw, 0) + Vector3.new(0, low * math.clamp(seconds / all, 0, 1), 0)
+	return from * CLIPS.place(BOOK.Paths[id], seconds * FPS, fit) + Vector3.new(0, low * math.clamp(seconds / all, 0, 1), 0)
 end
 
--- Plays a clip that moves him. `done` comes when it is over.
-local function carried(b: any, mode: string, id: string, done: () -> ())
+-- Plays a clip that moves him. `done` comes when it is over; `fit` (CreatureClips) bends its way to where somebody stands.
+local function carried(b: any, mode: string, id: string, done: () -> (), fit: any)
 	local from, span = World.origin(b), BOOK.Frames[id] / FPS
-	local ends = along(id, from, 0, span)
+	local ends = along(id, from, 0, span, fit)
 	local ground = World.ground(ends.Position, 14)
 	local low = if ground then ground.Y - from.Y else 0
 	b.model:SetAttribute("Move", id)
 	World.show(b, mode, from, ends + Vector3.new(0, low, 0), span)
-	World.fly(b, span, function(seconds) return along(id, from, low, seconds) end, function()
+	World.fly(b, span, function(seconds) return along(id, from, low, seconds, fit) end, function()
 		if b.hum.Health <= 0 then return end
 		World.carry(b, false)
 		World.keep(b)
@@ -68,30 +67,54 @@ local function fight(b: any)
 	World.show(b, "fight")
 end
 
--- Whether nothing solid stands in the way of a charge, and there is ground where it ends.
-local function free(b: any, target: Vector3): boolean
-	local from = World.origin(b)
-	local path = BOOK.Paths.Charge
-	local far = path[#path][1] + 45
+-- He turns to them and leaps so that his jaws come down where they stand.
+function DrakeMind.fitted(id: string, dist: number, off: number): any
+	local by = DRAKE.Fits[id]
+	if not by then return nil end
+	local path = BOOK.Paths[id]
+	local _, _, yaw = CLIPS.path(path, by.at)
+	local ahead, left = by.ahead * math.cos(yaw) - by.left * math.sin(yaw), by.left * math.cos(yaw) + by.ahead * math.sin(yaw) -- his jaws, from where he stands by then
+	local turn = math.clamp(off - math.atan2(by.left, math.max(dist, by.left)), -by.turn, by.turn)
+	local fit = CLIPS.fit(path, by.at, dist * math.cos(off - turn) - ahead, dist * math.sin(off - turn) - left, turn, by.by)
+	fit.scale, fit.lean = math.clamp(fit.scale, by.scale[1], by.scale[2]), math.clamp(fit.lean, -by.lean, by.lean)
+	return fit
+end
+
+-- Whether nothing solid stands in the way of a clip that carries him far (his charge, the leap back before he bites), and there is ground where it ends.
+local function free(b: any, id: string, fit: any): boolean
+	local own, from = b.def.own, World.origin(b)
+	local goes = flat((from * CLIPS.place(BOOK.Paths[id], math.huge, fit)).Position - from.Position)
 	local rays = RaycastParams.new()
 	rays.FilterType = Enum.RaycastFilterType.Exclude
 	local skip: { Instance } = { b.model.Parent :: Instance }
 	if b.prey then table.insert(skip, b.prey) end
 	rays.FilterDescendantsInstances = skip
-	local up = Vector3.new(0, b.def.own.Wall, 0)
-	if workspace:Raycast(from.Position + up, flat(target - from.Position).Unit * far, rays) then return false end
-	local ends = World.ground(from.Position + from.LookVector * path[#path][1], 14)
+	local up = Vector3.new(0, own.Wall, 0)
+	if workspace:Raycast(from.Position + up, goes + goes.Unit * own.Beyond, rays) then return false end
+	local ends = World.ground(from.Position + goes, 14)
 	return ends ~= nil and math.abs(ends.Y - from.Y) < 12
 end
 
-local function choose(b: any, dist: number, off: number, target: Vector3): string?
+-- Whether his tail would pass over somebody there without touching them: it arches in the middle, and who found that place is not swept at.
+local function over(b: any, id: string, dist: number, off: number): boolean
+	if not BOOK.Arcs[id] then return false end
+	local hit, path = REACH[id].hit, BOOK.Paths[id]
+	local at = Vector3.new(-math.sin(off) * dist, b.def.own.Waist, -math.cos(off) * dist)
+	local strikes, up = STRIKES.of("Drake"), CFrame.new(0, b.def.float + b.def.root.Y / 2, 0)
+	for frame = hit[1], hit[2], 2 do
+		if strikes.reaches(id, frame, frame, (CLIPS.place(path, frame) * up):PointToObjectSpace(at), dist) then return false end
+	end
+	return true
+end
+
+local function choose(b: any, dist: number, off: number): string?
 	local def, own = b.def, b.def.own
 	local ids: { string } = {}
 	local breath = DRAKE.Leads[b.own.lead].breath
 	for id, attack in def.attacks do
 		local side = own.Sides[id]
 		if dist < attack.reach[1] or dist > attack.reach[2] or off < side[1] or off > side[2] then continue end
-		if DRAKE.Breaths[id] and id ~= breath or id == "Charge" and not free(b, target) then continue end
+		if DRAKE.Breaths[id] and id ~= breath or own.Clear[id] and not free(b, id, DrakeMind.fitted(id, dist, off)) or over(b, id, dist, off) then continue end
 		table.insert(ids, id)
 		if id == breath then table.insert(ids, id) end -- whoever leads wants to breathe
 	end
@@ -102,7 +125,7 @@ local function choose(b: any, dist: number, off: number, target: Vector3): strin
 	return if #ids > 0 then ids[math.random(#ids)] else nil
 end
 
-local function strike(b: any, id: string, dist: number)
+local function strike(b: any, id: string, dist: number, off: number)
 	b.model:SetAttribute("Near", dist)
 	World.combat("attack", b.model, id)
 	if b.model:GetAttribute("CombatState") ~= "windup" then return end
@@ -120,7 +143,7 @@ local function strike(b: any, id: string, dist: number)
 		b.model:SetAttribute("BreathEnd", at + breath.to)
 		b.model:SetAttribute("BreathStart", at + breath.from)
 	else
-		carried(b, "strike", id, function() b.own.landed = true end)
+		carried(b, "strike", id, function() b.own.landed = true end, DrakeMind.fitted(id, dist, off))
 	end
 end
 
@@ -251,10 +274,10 @@ function DrakeMind.think(b: any, now: number)
 		World.halt(b)
 		return
 	end
-	local id = choose(b, dist, off, target.Position)
+	local id = choose(b, dist, off)
 	if id then
 		World.halt(b)
-		strike(b, id, dist)
+		strike(b, id, dist, off)
 	elseif dist > 60 then
 		World.go(b, target.Position, def.speed * 0.7)
 	else
