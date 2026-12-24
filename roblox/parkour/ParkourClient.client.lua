@@ -27,6 +27,8 @@ local PARKOUR = require(ReplicatedStorage:WaitForChild("Parkour"))
 local THEME = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
 local CFG = PARKOUR.Config
 local LOCAL = PARKOUR.Local
+local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam"))
+TRAVEL.Start()
 local INK = (THEME.Color and THEME.Color.Ink) or Color3.fromRGB(233, 227, 217)
 local remote = ReplicatedStorage:WaitForChild("ParkourRemote")
 
@@ -61,6 +63,9 @@ local vault = nil -- { from, to, dir, speed, time, peak }
 local lastJumpAt = 0
 local autoRotate, holding = true, false
 local camRoll, fovExtra = 0, 0
+local fovSprint: number? = nil -- the sprint's share of the widening, while this script sets the view
+local camDip, camDipV = 0, 0
+local jumped, wantJump = false, 0 -- left the ground by a jump; a jump asked for just before landing
 
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 local function unit(v) local m = v.Magnitude return m > 1e-4 and v / m or Vector3.zero, m end
@@ -79,9 +84,9 @@ end
 local function grounded()
 	return hum.FloorMaterial ~= Enum.Material.Air
 end
-local held = false -- another system has the body (Parkour.Local.hold)
+local holders = {} -- the systems that have the body now, by name (Parkour.Local.hold)
 local function free()
-	if held or not (hum and hum.Health > 0) or hum.SeatPart then return false end
+	if next(holders) or not (hum and hum.Health > 0) or hum.SeatPart then return false end
 	local phase = char:GetAttribute("CombatPhase")
 	return phase == nil or CFG.Server.Phases[phase] == true
 end
@@ -236,9 +241,9 @@ LOCAL.launch = function(velocity, pose, seconds)
 	launch(velocity, pose, pose and (seconds or PARKOUR.PoseTime[pose] or 0.3))
 	airDashes, climbed, dashHoldUntil = 0, false, 0
 end
-LOCAL.hold = function(on)
-	held = on == true
-	if held and root and hum then
+LOCAL.hold = function(on, owner)
+	holders[owner or "other"] = on == true or nil
+	if on == true and root and hum then
 		dashHoldUntil = 0
 		leave(false)
 		clearShown()
@@ -246,9 +251,25 @@ LOCAL.hold = function(on)
 	end
 end
 
+LOCAL.dip = function(fall)
+	camDipV += math.clamp((fall - CFG.Camera.DipFrom) * CFG.Camera.Dip, 0, 0.5) * CFG.Camera.DipRate * 3
+end
+
 -- starting moves --------------------------------------------------------------
 local function wallFree(part, normal)
 	return part ~= lastWall or clock() - lastWallAt > CFG.SameWallLock or (normal ~= nil and normal:Dot(lastNormal) < 0.5)
+end
+
+-- A flight of steps is run up, not vaulted: a tread lies before this edge, or the next riser follows it.
+local function onStairs(face, top, above, pos, half, look)
+	local rise = CFG.Vault.StepMin + 0.4
+	local before = ray(Vector3.new(face.X, pos.Y, face.Z) - look * 0.4, -UP * (half + 0.5))
+	local tread = before and before.Position.Y - (pos.Y - half) or 0
+	if tread > 0.3 and above - tread < rise then return true end
+	if above > rise then return false end
+	local riser = ray(top + UP * 0.3, look * CFG.Vault.Reach)
+	local next_ = isWall(riser) and ray(riser.Position + look * 0.3 + UP * rise, -UP * (rise + 0.3))
+	return next_ and next_.Position.Y - top.Y < rise
 end
 
 local function tryVault(fromAir)
@@ -269,6 +290,7 @@ local function tryVault(fromAir)
 	if above < (fromAir and V.MinHeight or V.StepMin) then return false end
 	if not fromAir and above > V.GroundMax then return false end
 	if ray(top.Position + UP * 0.2, UP * (half * 2 + 0.5)) then return false end -- no room to stand
+	if not fromAir and onStairs(front.Position, top.Position, above, pos, half, look) then return false end
 	local speed = math.max(flat(root.AssemblyLinearVelocity).Magnitude, hum.WalkSpeed)
 	local plan
 	if fromAir then
@@ -351,13 +373,20 @@ end
 
 local function startSlide()
 	local dir, speed = unit(flat(root.AssemblyLinearVelocity))
-	if speed < CFG.MinSpeed or not grounded() or not free() then return false end
+	if not PARKOUR.fastEnough(root, hum) or not grounded() or not free() then return false end
 	leave(false)
 	state, t0 = "slide", clock()
 	slideDir, slideSpeed = dir, math.min(speed + CFG.Slide.Boost, CFG.MaxSpeed)
 	slideWanted = 0
 	show("slide")
 	return true
+end
+
+-- a plain jump, made here when the Humanoid itself would refuse it (just off an edge, just landed)
+local function plainJump()
+	if hum.JumpPower <= 0 and hum.JumpHeight <= 0 or not hum:GetStateEnabled(Enum.HumanoidStateType.Jumping) then return end
+	jumped = true
+	hum:ChangeState(Enum.HumanoidStateType.Jumping)
 end
 
 -- jump: kick-off, air dash, or out of a slide -----------------------------------
@@ -383,6 +412,8 @@ local function onJump()
 		carry = math.clamp(v.Magnitude - hum.WalkSpeed, 0, CFG.Carry.Max)
 		carryDir = slideDir
 		clearShown() -- the Humanoid makes the jump itself
+	elseif state == nil and not grounded() and not jumped and airTime > 0 and airTime <= CFG.EdgeGrace then
+		plainJump() -- the edge was only just behind you
 	elseif state == nil and not grounded() and airTime > 0.12 and airDashes < CFG.AirDash.Charges then
 		airDashes += 1
 		local A = CFG.AirDash
@@ -393,6 +424,8 @@ local function onJump()
 		local rise = math.max(root.AssemblyLinearVelocity.Y, A.Up)
 		launch(dir * speed + UP * rise, "airdash", A.PoseTime)
 		dashHoldUntil = clock() + A.Hold
+	elseif state == nil and not grounded() then
+		wantJump = clock()
 	end
 end
 
@@ -539,12 +572,19 @@ local function stepFree(dt, now)
 			end
 			if slideWanted > 0 and (slideHeld or now - slideWanted <= CFG.SlideBuffer) then startSlide() end
 			slideWanted = 0
+			LOCAL.dip(fall)
+			if state == nil and now - wantJump <= CFG.JumpBuffer and free() then plainJump() end
+			wantJump = 0
+			lastVy = 0
+		else
+			jumped = false
 		end
 		airTime, airDashes, climbed = 0, 0, false
 		dashHoldUntil = 0
 	else
 		airTime += dt
-		if now < dashHoldUntil and vel.Y < 0 and state == nil and not held then
+		if vel.Y > 12 then jumped = true end
+		if now < dashHoldUntil and vel.Y < 0 and state == nil and not next(holders) then
 			-- air dash: hold height while it lasts
 			vel = Vector3.new(vel.X, 0, vel.Z)
 			root.AssemblyLinearVelocity = vel
@@ -612,20 +652,27 @@ RunService.Heartbeat:Connect(function(dt)
 end)
 
 -- camera: wider at speed, tilted on a wall ------------------------------------------
-RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 2, function(dt)
+-- Before the head-injury sway (ConditionClient, + 2) and the mining shake (+ 5): those take themselves off again next
+-- frame, and find the look they had only when nothing moves the camera after them.
+RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 1, function(dt)
 	local cam = workspace.CurrentCamera
 	if not (cam and root and root.Parent) then return end
 	local C = CFG.Camera
 	local speed = flat(root.AssemblyLinearVelocity).Magnitude
 	local k = 1 - math.exp(-C.Smooth * dt)
 	local wantFov = C.Fov * math.clamp((speed - C.FovFrom) / (C.FovTo - C.FovFrom), 0, 1)
-	local wasWide = fovExtra > 0.05
+	local wasWide = fovExtra > 0.05 or fovSprint ~= nil
 	fovExtra += (wantFov - fovExtra) * k
-	if fovExtra > 0.05 then
-		-- CombatClient owns the base and its sprint widening; this only adds to it
-		cam.FieldOfView = BASE_FOV + (char:GetAttribute("Sprinting") == true and SPRINT_FOV or 0) + fovExtra
+	-- CombatClient owns the base and eases its own sprint widening. While the speed widening lies on top this has
+	-- to ease that part too: switched on at once it jumps by all of SPRINT_FOV in one frame.
+	local sprintTo = char:GetAttribute("Sprinting") == true and SPRINT_FOV or 0
+	if fovExtra > 0.05 or fovSprint and math.abs(fovSprint - sprintTo) > 0.05 then
+		fovSprint = fovSprint or math.clamp(cam.FieldOfView - BASE_FOV, 0, SPRINT_FOV)
+		fovSprint += (sprintTo - fovSprint) * k
+		cam.FieldOfView = BASE_FOV + fovSprint + fovExtra
 	elseif wasWide then
-		cam.FieldOfView = BASE_FOV + (char:GetAttribute("Sprinting") == true and SPRINT_FOV or 0)
+		fovSprint = nil
+		cam.FieldOfView = BASE_FOV + sprintTo
 	end
 	local wantRoll = 0
 	if state == "wallrun" and wall then wantRoll = -wall.side * C.Roll end
@@ -633,6 +680,18 @@ RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 
 	if math.abs(camRoll) > 0.05 then
 		cam.CFrame = cam.CFrame * CFrame.Angles(0, 0, math.rad(camRoll))
 	end
+	-- the landing is felt in the eye too, softly and once
+	if camDip ~= 0 or camDipV ~= 0 then
+		local h = math.min(dt, 0.05) / 4
+		for _ = 1, 4 do
+			camDipV -= (C.DipRate * C.DipRate * camDip + 2 * C.DipDamp * C.DipRate * camDipV) * h
+			camDip += camDipV * h
+		end
+		camDip = math.min(camDip, C.DipMost)
+		if math.abs(camDip) < 0.002 and math.abs(camDipV) < 0.02 then camDip, camDipV = 0, 0 end
+		if cam.CameraType == Enum.CameraType.Custom then cam.CFrame -= UP * camDip end
+	end
+	TRAVEL.step(dt, char, root, hum) -- the wide view while roaming comes last
 end)
 
 -- character ---------------------------------------------------------------------
@@ -640,7 +699,8 @@ local function onCharacter(c)
 	char, root, hum, drive = c, nil, nil, nil
 	state, wall, vault, shown = nil, nil, nil, nil
 	LOCAL.state = nil
-	carry, airTime, airDashes, climbed, wasGrounded, held = 0, 0, 0, false, true, false
+	carry, airTime, airDashes, climbed, wasGrounded = 0, 0, 0, false, true
+	table.clear(holders)
 	local r = c:WaitForChild("HumanoidRootPart", 10)
 	local h = c:WaitForChild("Humanoid", 10)
 	if not (r and h) or player.Character ~= c then return end

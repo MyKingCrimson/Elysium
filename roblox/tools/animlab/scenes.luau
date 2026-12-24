@@ -4,7 +4,9 @@ local weapon = ARGS[2]
 if weapon == "" or weapon == "none" then weapon = nil end
 local FPS = 60
 local b = Body.new(weapon)
-local frames, marks = {}, {}
+b.load = tonumber(ARGS[3] or "") -- heavy armour, 0 to 1 (a move's name for S.move)
+local frames, marks, cams = {}, {}, {}
+local camYaw, camOn = 0, nil -- the game's own camera, behind the player and slow to follow: view it with "cam":1
 local DT = 1 / FPS
 local vel = Vector3.zero
 local function run(n, fn)
@@ -12,6 +14,9 @@ local function run(n, fn)
 		if fn then fn(i / n, i) end
 		b:step(DT, vel)
 		table.insert(frames, b:record())
+		local off = ((camOn or b.head) - camYaw + math.pi) % (2 * math.pi) - math.pi
+		camYaw += off * (1 - math.exp(-2.2 * DT))
+		table.insert(cams, string.format("[%.3f,%.3f,%.3f,%.4f]", b.pos.X, b.pos.Y + 1.5, b.pos.Z, camYaw))
 	end
 end
 local function mark(s) table.insert(marks, string.format('[%d,"%s"]', #frames, s)) end
@@ -21,6 +26,9 @@ local function go(speed, dir, n, sprint)
 	local want = (dir or Vector3.new(0, 0, -1)) * speed
 	run(n, function() local d = want - vel local m = d.Magnitude local s = 190 * DT vel = m <= s and want or vel + d * (s / m) end)
 end
+-- Boxes to draw: x, y, z of the middle, then the size. render.cjs reads them from the record.
+local props = {}
+local function box(x, y, z, sx, sy, sz) table.insert(props, string.format("[%g,%g,%g,%g,%g,%g]", x, y, z, sx, sy, sz)) end
 local S = {}
 S.gait = function() -- idle, walk, run, sprint, stop
 	b.stance = "Idle"
@@ -32,7 +40,8 @@ S.sprint = function() b.stance = "Idle" go(25, nil, 60, true) frames = {} go(25,
 S.idle = function() b.stance = "Idle" run(60) frames = {} run(600) end
 S.strafe = function() go(12, Vector3.new(1, 0, 0), 70) go(12, Vector3.new(-1, 0, 0), 70) go(9, Vector3.new(0, 0, 1), 70) go(12, Vector3.new(0.7, 0, -0.7), 70) go(0, nil, 30) end
 S.turn = function() b.stance = "Idle" go(16, nil, 70)
-	mark("turn") run(1, function() b.head = math.pi end) go(16, Vector3.new(0, 0, 1), 80)
+	mark("turn") local n = 0 local want = Vector3.new(0, 0, 16)
+	run(80, function() n += 1 b.head = math.pi * math.min(1, n / 10) local d = want - vel local m = d.Magnitude vel = m <= 190 * DT and want or vel + d * (190 * DT / m) end) -- (a Humanoid turns round in about a sixth of a second)
 	run(90, function(u) local a = math.pi + u * math.pi * 1.5 b.head = a vel = CFrame.Angles(0, a, 0).LookVector * 16 end) end
 S.combo = function()
 	run(30)
@@ -59,13 +68,46 @@ S.dash = function()
 	end
 	run(30)
 end
+-- turning on the spot, and steps of every length to a stop
+S.spot = function() b.stance = "Idle" run(20) local a = 0
+	for _, turn in ipairs({ 40, -90, 170 }) do local from = a a += math.rad(turn) run(10, function(u) b.head = from + (a - from) * u end) run(45) end
+	local ahead = CFrame.Angles(0, a, 0).LookVector for _, d in ipairs({ { 16, 9 }, { 25, 20 }, { 6, 30 } }) do go(d[1], ahead, d[2]) go(0, nil, 45) end end
+-- ground that is not flat: a ramp up, a landing, stairs down, stairs up, a ramp down (along -Z), props to match
+local function hills(b, own)
+	local list = own or { { "ramp", 10, 6, 0, 3.4 }, { "flat", 6 }, { "stairs", 8, 1.2, 3.4, 0 }, { "flat", 6 }, { "stairs", 8, 1.2, 0, 3.4 }, { "flat", 6 }, { "ramp", 10, 6, 3.4, 0 } }
+	local z, h, segs = 8, 0, {}
+	for _, e in ipairs(list) do
+		local to = e[1] == "flat" and h or e[5]
+		table.insert(segs, { e[1], z, z + e[2], h, to }) z += e[2] h = to
+	end
+	for _, g in ipairs(segs) do
+		if g[1] == "stairs" then for i = 0, 7 do local y = g[4] + (g[5] - g[4]) * (g[5] > g[4] and i + 1 or i) / 8 if y > 0 then box(0, y / 2, -(g[2] + (i + 0.5) * (g[3] - g[2]) / 8), 8, y, (g[3] - g[2]) / 8) end end
+		elseif g[4] == g[5] then if g[4] > 0 then box(0, g[4] / 2, -(g[2] + g[3]) / 2, 8, g[4], g[3] - g[2]) end
+		else local n = 40 for i = 0, n - 1 do local y = g[4] + (g[5] - g[4]) * (i + 0.5) / n box(0, y / 2, -(g[2] + (i + 0.5) * (g[3] - g[2]) / n), 8, y, (g[3] - g[2]) / n) end end
+	end
+	b.floor = function(x, zz)
+		local d = -zz
+		for _, g in ipairs(segs) do
+			if d >= g[2] and d < g[3] then
+				local u = (d - g[2]) / (g[3] - g[2])
+				if g[1] == "stairs" then local i = math.floor(u * 8) return g[4] + (g[5] - g[4]) * (g[5] > g[4] and i + 1 or i) / 8, Vector3.new(0, 1, 0) end
+				local k = (g[5] - g[4]) / (g[3] - g[2]) local m = math.sqrt(1 + k * k)
+				return g[4] + (g[5] - g[4]) * u, Vector3.new(0, 1 / m, k / m)
+			end
+		end
+		return 0, Vector3.new(0, 1, 0)
+	end
+end
+S.hills = function() b.stance = "Idle" hills(b) go(8, nil, 40) go(tonumber(ARGS[3] or "16"), nil, ARGS[3] and math.floor(4200 / tonumber(ARGS[3])) or 262) go(0, nil, 30) end
+-- the map's worst: city stairs (steps 1.5 high, 3.1 deep) and an elven path of 44 degrees
+S.steep = function() b.stance = "Idle" hills(b, { { "stairs", 24.8, 1.5, 0, 12 }, { "flat", 8 }, { "stairs", 24.8, 1.5, 12, 0 }, { "flat", 8 }, { "ramp", 12, 1, 0, 11.6 }, { "flat", 8 }, { "ramp", 12, 1, 11.6, 0 } }) go(8, nil, 40) go(16, nil, 400) go(0, nil, 30) end
+S.hillstand = function() b.stance = "Idle" hills(b) b.pos = Vector3.new(0, 4.7, -13) run(60) b.pos = Vector3.new(0, 5, -28.5) run(60) end
+S.hop = function() b.stance = "Idle" run(20) for _, v in ipairs({ 50, 50 }) do b.vy = v b.grounded = false
+	run(75, function() if b.grounded then return end b.vy -= 196 * DT if b.pos.Y <= 3 and b.vy < 0 then b.pos = Vector3.new(b.pos.X, 3, b.pos.Z) b.vy = 0 b.grounded = true end end) end end
 S.jump = function() b.stance = "Idle" go(16, nil, 50) b.vy = 50 b.grounded = false
 	run(400, function() if b.grounded then return end b.vy -= 196 * DT if b.pos.Y <= 3 and b.vy < 0 then b.pos = Vector3.new(b.pos.X, 3, b.pos.Z) b.vy = 0 b.grounded = true end end)
 end
 S.parkour = function() for _, p in ipairs({ "wallrunR", "climb", "kick", "airdash", "slide", "vault", "vaultside", "vaultstep", "roll", "swing", "hang", "perch", "reel" }) do mark(p) b.parkour = p run(40) b.parkour = nil run(12) end end
--- Boxes to draw: x, y, z of the middle, then the size. render.cjs reads them from the record.
-local props = {}
-local function box(x, y, z, sx, sy, sz) table.insert(props, string.format("[%g,%g,%g,%g,%g,%g]", x, y, z, sx, sy, sz)) end
 local CL, AC, LO = require({ __mod = "Clips" }), require({ __mod = "AnimConfig" }), require({ __mod = "Locomotion" })
 local function flat(v) return Vector3.new(v.X, 0, v.Z) end
 -- one dash the way CombatClient moves the body: eased distance, steps while it lasts
@@ -142,7 +184,7 @@ local function wallRun(side)
 	mark("Wall run")
 	local vy = air(0, 5, -30, 62, side > 0 and "wallrunR" or "wallrunL", 13)
 	mark("Kick-off")
-	vy = air(-22 * side, 30, -27, 18, "kick", 120)
+	vy = air(-22 * side, 30, -27, 24, "kick", 120)
 	mark("Air dash")
 	air(-4 * side, 10, -38, 21, "airdash", 30)
 	mark("") air(-2 * side, -10, -30, 60, nil, 196, 3)
@@ -152,13 +194,47 @@ local function wallRun(side)
 	b.parkour = nil
 	mark("") go(24, nil, 20, true)
 end
+-- the way a player runs about: the stick points somewhere, the Humanoid turns and gathers speed by itself
+local function steer(angle, speed, n, sprint)
+	b.sprinting = sprint
+	run(n, function(u)
+		local a = type(angle) == "function" and angle(u) or angle
+		if speed > 0 then
+			local off = (a - b.head + math.pi) % (2 * math.pi) - math.pi
+			b.head += math.clamp(off, -18 * DT, 18 * DT)
+		end
+		local want = CFrame.Angles(0, a, 0).LookVector * speed
+		local d = want - vel
+		local m = d.Magnitude
+		vel = m <= 190 * DT and want or vel + d * (190 * DT / m)
+		if not b.grounded then
+			b.vy -= 196 * DT
+			if b.pos.Y + b.vy * DT <= 3 and b.vy < 0 then b.pos = Vector3.new(b.pos.X, 3, b.pos.Z) b.vy = nil b.grounded = true end
+		end
+	end)
+end
+local function jump() b.vy = 50 b.grounded = false end
+S.free = function()
+	b.stance = "Idle"
+	steer(0, 0, 40)
+	mark("Off from a stand") steer(0, 16, 55)
+	mark("Weaving") steer(function(u) return 0.9 * math.sin(u * math.pi * 4) end, 16, 150)
+	mark("Sprint") steer(0, 25, 75, true)
+	mark("Sharp turn") steer(math.pi, 25, 70, true)
+	mark("Leap") jump() steer(math.pi, 25, 55, true)
+	mark("And again") jump() steer(math.pi, 25, 60, true)
+	mark("Stop") steer(math.pi, 0, 55)
+	mark("Jump from a stand") jump() steer(math.pi, 0, 60)
+	mark("Turning round") steer(math.pi / 2, 16, 14) steer(math.pi / 2, 0, 40)
+	mark("Walk") steer(math.pi / 2, 8, 100) steer(math.pi / 2, 0, 45)
+end
 S.traverse = function()
 	b.stance = "Idle" b.sprinting = true
 	go(26, nil, 45, true)
 	vault("vaultstep", "Step-over", 1.6, 1.2, 26)
 	vault("vaultside", "Speed vault", 3, 1.6, 26)
 	vault("vault", "Two-hand vault", 4.4, 2.2, 24)
-	wallRun(1)
+	wallRun(-1)
 	mark("Slide") for i = 1, 60 do run(1, function() b.parkour = "slide" vel = Vector3.new(0, 0, -(30 - 11 * i / 60)) end) end
 	b.parkour = nil mark("") go(24, nil, 30, true)
 	local z = b.pos.Z - 10
@@ -172,4 +248,4 @@ S.traverse = function()
 end
 S[scene]()
 local o = b.wdef and b.wdef.OffHand
-print(string.format('{"weapon":"%s","off":"%s","kind":"%s","two":%s,"props":[%s],"marks":[%s],"frames":[%s]}', b.wdef and b.wdef.Model or "", o and o.Model or "", o and o.Kind or "", tostring(b.wdef ~= nil and b.wdef.LeftHand ~= nil), table.concat(props, ","), table.concat(marks, ","), table.concat(frames, ",")))
+print(string.format('{"weapon":"%s","off":"%s","kind":"%s","two":%s,"props":[%s],"marks":[%s],"cams":[%s],"frames":[%s]}', b.wdef and b.wdef.Model or "", o and o.Model or "", o and o.Kind or "", tostring(b.wdef ~= nil and b.wdef.LeftHand ~= nil), table.concat(props, ","), table.concat(marks, ","), table.concat(cams, ","), table.concat(frames, ",")))

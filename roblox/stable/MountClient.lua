@@ -14,6 +14,7 @@ local Players = game:GetService("Players")
 local RunService = game:GetService("RunService")
 local UserInputService = game:GetService("UserInputService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
 local CollectionService = game:GetService("CollectionService")
 local ContextActionService = game:GetService("ContextActionService")
 
@@ -174,7 +175,7 @@ local function steer(dt)
 		wantJump = false
 		wind.Rate = 0
 		local cam = workspace.CurrentCamera
-		if fovSet and math.abs(cam.FieldOfView - fovSet) < 0.5 then cam.FieldOfView = fovBase end
+		if fovSet and math.abs(TRAVEL.lens() - fovSet) < 0.5 then TRAVEL.setLens(fovBase) end
 		fovSet = nil
 		rideGui.Enabled = false
 		ride.on = false
@@ -384,10 +385,11 @@ local function steer(dt)
 	end
 	wind.Rate = CONFIG.windRate * k
 	-- only nudge the field of view if nothing else has changed it since we last did
-	if not fovSet or math.abs(cam2.FieldOfView - fovSet) > 0.5 then fovBase = cam2.FieldOfView end
+	local lens = TRAVEL.lens()
+	if not fovSet or math.abs(lens - fovSet) > 0.5 then fovBase = lens end
 	local fovWant = fovBase + CONFIG.fovBoost * k
-	cam2.FieldOfView += (fovWant - cam2.FieldOfView) * (1 - math.exp(-3 * dt))
-	fovSet = cam2.FieldOfView
+	TRAVEL.setLens(lens + (fovWant - lens) * (1 - math.exp(-3 * dt)))
+	fovSet = TRAVEL.lens()
 end
 
 -- the aura attachment is looked up once per horse, not searched for every frame;

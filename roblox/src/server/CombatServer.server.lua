@@ -212,7 +212,7 @@ local function giveWeapon(char, name)
 	if not (hand and template) then return end
 	local model = template:Clone()
 	model:SetAttribute("WeaponName", name)
-	local c0 = KIN.held(def) * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
+	local c0 = KIN.shown(def, hand.Size.Z) * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
 	attach(char, model, "EquippedWeapon", hand, c0)
 	local off = def and def.OffHand
 	local offTemplate = off and folder:FindFirstChild(off.Model)
@@ -822,8 +822,50 @@ local function gapTo(target, pos, p0, p1)
 	return least
 end
 
+-- An attack out of a run: the attacker's own body reaches the server Net.BodyDelay late, so its lunge is still on the way when the blow
+-- falls and a hit they see would miss. The place it strikes from is moved ahead by the part of the clip's own lunge that is
+-- still on the way. Nothing here comes from the client, and it is never more than that lunge or Net.LeadMax.
+local leadParams = RaycastParams.new()
+leadParams.FilterType = Enum.RaycastFilterType.Exclude
+local function fighterChars()
+	local chars = {}
+	for _, other in pairs(fighters) do table.insert(chars, other.char) end
+	return chars
+end
+local function leadRoom(f, a, look)
+	local track = (a.clip.hit or a.clip).move or a.clip.move
+	if not (f.player and a.move.kind == "sprint" and track) then return 0 end
+	if f.root.AssemblyLinearVelocity:Dot(look) < ACFG.Net.LeadSpeed then return 0 end -- it stands: nothing is on the way
+	leadParams.FilterDescendantsInstances = fighterChars()
+	local wall = workspace:Raycast(f.root.Position, look * (ACFG.Net.LeadMax + 1.3), leadParams)
+	return wall and math.max(0, wall.Distance - 1.3) or ACFG.Net.LeadMax, track
+end
+-- never nearer to a target than the lunge itself would end (AnimConfig.Step)
+local function leadTo(a, from, look, lead, pos)
+	local gap = ACFG.Step.GapOf[a.move.id] or ACFG.Step.GapOf[a.move.src] or ACFG.Step.Gap
+	local off = pos - from
+	local ahead = off:Dot(look)
+	local beside = (Vector3.new(off.X, 0, off.Z) - look * ahead).Magnitude
+	if ahead <= 0 or beside >= gap then return lead end
+	return math.min(lead, math.max(0, ahead - math.sqrt(gap * gap - beside * beside)))
+end
+
+-- A falling body is late as well, and a blow that lands on their screen would pass overhead. It is
+-- moved down by the fall that is still on the way, never through the ground and never more than Net.DropMax.
+local function dropRoom(f, a)
+	if not f.player then return 0 end
+	local late = ACFG.Net.BodyDelay
+	local fall = workspace.Gravity * late * late / 2 - f.root.AssemblyLinearVelocity.Y * late
+	if fall <= 0 then return 0 end
+	leadParams.FilterDescendantsInstances = fighterChars()
+	local stand = f.hum.HipHeight + f.root.Size.Y / 2
+	local ground = workspace:Raycast(f.root.Position, Vector3.yAxis * -(ACFG.Net.DropMax + stand), leadParams)
+	return math.min(fall, ACFG.Net.DropMax, ground and math.max(0, ground.Distance - stand) or math.huge)
+end
+
 local function sweep(f, a, f0, f1, t)
-	local clip, move = a.clip, a.move
+	local clip, move, look = a.clip, a.move, f.root.CFrame.LookVector
+	look = Vector3.new(look.X, 0, look.Z).Unit
 	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
 	local rig = a.rig
 	local rootCF = f.root.CFrame
@@ -854,6 +896,8 @@ local function sweep(f, a, f0, f1, t)
 	-- eight samples a frame: a great blade crosses its whole arc in a frame or two
 	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
 	local prevTip
+	local room, track = leadRoom(f, a, look)
+	rootCF -= Vector3.yAxis * dropRoom(f, a)
 	for i = 0, steps do
 		local fr = f0 + (f1 - f0) * i / steps
 		local pose, roll, yaw = CLIPS.sample(path, fr, scratch)
@@ -867,9 +911,11 @@ local function sweep(f, a, f0, f1, t)
 			base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
 		end
 		local wb, wt = rootCF * base, rootCF * tip
+		local lead = room > 0 and math.clamp(CLIPS.track(track, fr) - CLIPS.track(track, fr - ACFG.Net.BodyDelay * FPS * a.rate), 0, room) or 0
 		for idx = #cands, 1, -1 do
 			local target = cands[idx]
 			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
+			if lead > 0 then pos -= look * leadTo(a, rootCF.Position, look, lead, pos) end -- (the target nearer is the attacker further)
 			local gap = gapTo(target, pos, wb, wt)
 			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) end -- the path of the point between samples
 			if gap <= 0 then
@@ -886,7 +932,7 @@ end
 -- Attacks
 ---------------------------------------------------------------------------
 local function airborne(f)
-	return f.hum.FloorMaterial == Enum.Material.Air
+	return f.hum.FloorMaterial == Enum.Material.Air or f.root.AssemblyLinearVelocity.Y > 20 -- (a jump, before the floor is known to be gone)
 end
 local function flatSpeed(f)
 	local v = f.root.AssemblyLinearVelocity
@@ -947,6 +993,10 @@ end
 
 function attack(f, kind)
 	local t = now()
+	-- whether they are in the air is the attacker's word, their body gets here later; the blow counts only once it was seen in the air
+	local inAir = f.saysAir
+	f.saysAir = nil
+	if inAir == nil then inAir = airborne(f) end
 	if f.state ~= "idle" or f.blocking then
 		-- an input made a moment too early is kept and fired when the fighter is free
 		if f.player and (attacking(f) or f.state == "dash" or f.state == "parry") then
@@ -962,7 +1012,7 @@ function attack(f, kind)
 	if not (wdef and set) then return false end
 	local slot, index = kind, 1
 	if kind == "Light" then
-		if airborne(f) and set.Air then
+		if inAir and set.Air then
 			slot = "Air"
 		elseif t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed) then
 			slot = "Sprint"
@@ -971,7 +1021,7 @@ function attack(f, kind)
 			index = f.chain % set.Chain + 1
 		end
 	elseif kind == "Heavy" then
-		if airborne(f) and set.Air then slot = "Air" end
+		if inAir and set.Air then slot = "Air" end
 	elseif kind == "Skill" then
 		if not set.Skill or t < f.skillReadyAt then return false end
 	else
@@ -999,6 +1049,7 @@ function attack(f, kind)
 		move = move, clip = clip, atk = atk, kind = move.kind, slot = slot, wdef = wdef, set = set, rig = rig,
 		t0 = t, rate = rate, hits = {}, lastFrame = 0, dmgMul = 1, charge = 0,
 		canCharge = move.charge ~= nil and clip.marks.ChargeAt ~= nil,
+		unseen = slot == "Air" and not airborne(f) or nil,
 	}
 	f.atk = a
 	f.lastAttackAt = t
@@ -1029,6 +1080,7 @@ local function stepAttack(f, t, dt)
 	end
 	local frame = (t - a.t0) * FPS * a.rate
 	local marks = clip.marks
+	if a.unseen and airborne(f) then a.unseen = nil end
 	-- a chargeable heavy holds at the top of its wind-up while the key is down
 	if a.canCharge and not a.charged and frame >= marks.ChargeAt and f.state == "windup" then
 		a.charged = true
@@ -1048,7 +1100,7 @@ local function stepAttack(f, t, dt)
 			for _, target in ipairs(findTargets(f, a.atk.Range, a.atk.Cone)) do
 				if not a.hits[target] then queueHit(f, target, a, frame) end
 			end
-		else
+		elseif not a.unseen then
 			sweep(f, a, a.lastFrame, math.min(frame, marks.HitEnd), t)
 		end
 		if f.atk ~= a then return end -- parried
@@ -1298,6 +1350,7 @@ local function handle(player, action, arg, arg2)
 	if not f or f.state == "dead" then return end
 	if action == "Light" or action == "Heavy" or action == "Skill" then
 		if action == "Heavy" then f.heavyHeld = arg == true end
+		if type(arg2) == "boolean" then f.saysAir = arg2 end
 		attack(f, action)
 	elseif action == "HeavyRelease" then
 		f.heavyHeld = false

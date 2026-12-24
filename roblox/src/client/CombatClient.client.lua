@@ -41,7 +41,10 @@ local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(Replicat
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
+local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade's exact way from it
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
+local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
+local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 -- riding poses, when the horse system is installed
 local RIDING
 do
@@ -503,6 +506,29 @@ end
 ---------------------------------------------------------------------------
 local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
+
+-- the ground under the feet: only what a body can stand on, only for bodies near the camera
+local footParams = RaycastParams.new()
+footParams.FilterType = Enum.RaycastFilterType.Exclude
+footParams.RespectCanCollide = true
+local function standHeight(hum, root) return hum.HipHeight + root.Size.Y / 2 end
+local function wireFeet(r, root, hum)
+	r.ground = function(x, z, y)
+		local stand = standHeight(hum, root)
+		footParams.FilterDescendantsInstances = { r.char }
+		local hit = workspace:Raycast(Vector3.new(x, y - stand + 1.6, z), Vector3.new(0, -3, 0), footParams)
+		if not hit then return nil end
+		local model = hit.Instance:FindFirstAncestorOfClass("Model")
+		if model and model:FindFirstChildOfClass("Humanoid") then return nil end -- never up on another's boots
+		return hit.Position.Y + stand - y, hit.Normal
+	end
+	r.onFoot = function(side, x, z, y, kind, strength)
+		-- (someone struck or falling has effects of their own)
+		if r.play and r.play.kind == "react" then return end
+		FOOTFALL.fire(r.char, side, Vector3.new(x, y - standHeight(hum, root), z), kind, strength)
+	end
+end
+local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 local clipScratch = {}
 local scratchAngles = { 0, 0, 0 }
@@ -548,6 +574,7 @@ local function sourcePose(r, t)
 				glint(r.char, r.wdef, move)
 			end
 			local on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
+			if WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
 			if on and not p.fired.swing then
 				p.fired.swing = true
 				local heavy = move.kind ~= "light" and move.kind ~= "sprint"
@@ -628,11 +655,16 @@ RunService.PreSimulation:Connect(function(dt)
 			opts.carry = wantCarry and carryClass or nil
 			opts.hold = carryClass
 			opts.build = char:GetAttribute("Build")
+			opts.load = math.clamp(((char:GetAttribute("GearArmor") or 0) - ACFG.Loco.Load.From) / (ACFG.Loco.Load.Full - ACFG.Loco.Load.From), 0, 1)
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop
 			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
 			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
-			opts.scale = r.scale
+			opts.scale, opts.skirt = r.scale, char:GetAttribute("LongSkirt") ~= nil
+			local cam = workspace.CurrentCamera
+			local near = not hum.SeatPart and cam and (cam.CFrame.Position - root.Position).Magnitude < ACFG.Loco.FeetRange
+			if near and not r.ground then wireFeet(r, root, hum) end
+			opts.ground, opts.onFoot = near and r.ground or nil, near and r.onFoot or nil
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
 			local seat = hum.SeatPart
 			if RIDING and seat and seat:GetAttribute("MountSeat") then
@@ -646,15 +678,16 @@ RunService.PreSimulation:Connect(function(dt)
 		r.riding = riding
 
 		-- carry: travelling out of guard, the weapon is carried, not presented
-		local carryTarget = wantCarry and (relaxed and weights.move or weights.run) or 0
+		local carryTarget = wantCarry and (relaxed and weights.travel or weights.run) or 0
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 
 		local combatW = 1 - (weights.full or 0)
 		local moveW = 1 - r.fullW
 		-- whose legs: the movement layer's (its feet stand on the ground, stance included), a
-		-- clip's while it plays, shared when you strike on the move
-		local wantLegs = full and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
+		-- clip's while it plays, shared when you strike on the move; a kick or knee always has its own
+		local src = r.play and r.play.move and r.play.move.src
+		local wantLegs = (full or src and LEG_BLOWS[src]) and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
 		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
 		if math.abs(wantLegs - r.legW) < 0.01 then r.legW = wantLegs end
 		-- the upper body of the stride gives way to an attack so the blade goes where the clip says
@@ -704,6 +737,8 @@ RunService.PreSimulation:Connect(function(dt)
 			end
 			joint.Transform = LAYERS.apply(char, key, joint, result) -- [ElysiumFight]
 		end
+
+		if LOCO.skirt then LOCO.skirt(char, r.joints, dt) end -- a long gown shortens the steps
 
 		-- two-handed weapons: the left hand finds the shaft --------------------------
 		local p = r.play
@@ -794,6 +829,29 @@ local function blinkFx(from, to)
 	flashLight(to + Vector3.new(0, 1, 0), color, 4)
 end
 
+-- How much of a step is left before the walker stands `Gap` from somebody in the way (AnimConfig.Step).
+-- Great creatures are left to the ray: their root lies deep inside them.
+local STEP, RUNOUT = ACFG.Step, ACFG.Step.RunOut
+local bodyParams = OverlapParams.new()
+bodyParams.FilterType = Enum.RaycastFilterType.Exclude
+local function stopAtBodies(char, from, dir, dist, move)
+	local gap = move and (STEP.GapOf[move.id] or STEP.GapOf[move.src]) or STEP.Gap
+	bodyParams.FilterDescendantsInstances = { char }
+	for _, part in ipairs(workspace:GetPartBoundsInRadius(from, gap + dist, bodyParams)) do
+		local body = part.Name == "HumanoidRootPart" and part.Parent
+		local hum = body and body:FindFirstChildOfClass("Humanoid")
+		if hum and hum.Health > 0 and not body:HasTag("Creature") then
+			local to = part.Position - from
+			local ahead = to:Dot(dir)
+			local beside = (Vector3.new(to.X, 0, to.Z) - dir * ahead).Magnitude
+			if ahead > 0 and beside < STEP.Beside and math.abs(to.Y) < STEP.Height then
+				dist = math.min(dist, math.max(0, ahead - math.sqrt(gap * gap - beside * beside)))
+			end
+		end
+	end
+	return dist
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -811,6 +869,15 @@ RunService.Heartbeat:Connect(function(dt)
 		if math.abs(d) > 1e-4 then
 			local look = root.CFrame.LookVector
 			add += Vector3.new(look.X, 0, look.Z).Unit * d
+		end
+		-- an attack out of a run does not stop dead: what is left of the speed runs out after the blow
+		if p.move and p.move.kind == "sprint" then
+			local from = p.clip.marks.HitEnd - 1
+			local left = 1 - math.clamp((frame - from) / RUNOUT.Frames, 0, 1)
+			local gone = math.max(p.ranOut or 0, (1 - left * left * left) * RUNOUT.Speed * RUNOUT.Frames / FPS / 3) -- (a clip set back by the server never walks backwards)
+			local look = root.CFrame.LookVector
+			add += Vector3.new(look.X, 0, look.Z).Unit * (gone - (p.ranOut or 0))
+			p.ranOut = gone
 		end
 	end
 	-- slides: block push, stagger, knockback
@@ -857,6 +924,7 @@ RunService.Heartbeat:Connect(function(dt)
 		rayParams.FilterDescendantsInstances = { char }
 		local hit = workspace:Raycast(root.Position, dir * (dist + 1.3), rayParams)
 		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
+		if not d then dist = stopAtBodies(char, root.Position, dir, dist, p and p.kind == "attack" and p.move) end
 		if dist > 0 then root.CFrame += dir * dist end
 	end
 end)
@@ -865,12 +933,22 @@ end)
 -- Camera feel
 ---------------------------------------------------------------------------
 local sprintFov = 0
-fovKick = function()
-	local cam = workspace.CurrentCamera
-	if not cam then return end
-	local base = BASE_FOV + sprintFov
-	cam.FieldOfView = base + 8
-	TweenService:Create(cam, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = base }):Play()
+-- The tween moves a number, not the camera: a tween on the camera could start from the lens of the wide roaming view.
+local eye = Instance.new("NumberValue")
+eye.Value = BASE_FOV
+eye.Changed:Connect(function(value) TRAVEL.setLens(value) end)
+local function easeLens(from, to, info)
+	eye.Value = from
+	local tween = TweenService:Create(eye, info, { Value = to })
+	tween:Play()
+	return tween
+end
+fovKick = function() -- widens over a few frames, then settles: never in a single one
+	local up = easeLens(TRAVEL.lens(), BASE_FOV + sprintFov + 7, TweenInfo.new(0.1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out))
+	up.Completed:Once(function(state)
+		if state ~= Enum.PlaybackState.Completed then return end -- a sprint or the next kick took over
+		easeLens(eye.Value, BASE_FOV + sprintFov, TweenInfo.new(0.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
+	end)
 end
 
 ---------------------------------------------------------------------------
@@ -886,10 +964,7 @@ local function setSprint(on)
 	sprinting = on
 	remote:FireServer("Sprint", on)
 	sprintFov = on and 6 or 0
-	local cam = workspace.CurrentCamera
-	if cam then
-		TweenService:Create(cam, TweenInfo.new(0.3, Enum.EasingStyle.Sine), { FieldOfView = BASE_FOV + sprintFov }):Play()
-	end
+	easeLens(TRAVEL.lens(), BASE_FOV + sprintFov, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
 end
 
 local function watchSprint(char)
@@ -1188,12 +1263,9 @@ end
 local function act(kind, hold)
 	local r, move = localMove(kind)
 	if r and move then startAttack(r, move, 1, true) end
-	if kind == "Heavy" then
-		heavyDown = hold == true
-		remote:FireServer("Heavy", hold == true)
-	else
-		remote:FireServer(kind)
-	end
+	if kind == "Heavy" then heavyDown = hold == true end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	remote:FireServer(kind, hold == true, hum ~= nil and hum.FloorMaterial == Enum.Material.Air)
 end
 
 local function doDodge()
@@ -1231,7 +1303,8 @@ UserInputService.InputBegan:Connect(function(input, processed)
 		lastW = t
 	else
 		local slot = ({ [Enum.KeyCode.One] = 1, [Enum.KeyCode.Two] = 2, [Enum.KeyCode.Three] = 3, [Enum.KeyCode.Four] = 4 })[input.KeyCode]
-		if slot then remote:FireServer("Equip", WEAPONS.Order[slot]) end
+		local talking = require(game:GetService("ReplicatedStorage"):WaitForChild("ElysiumUI")).Overlay.Dialogue -- the numbers pick a reply
+		if slot and not talking then remote:FireServer("Equip", WEAPONS.Order[slot]) end
 	end
 end)
 

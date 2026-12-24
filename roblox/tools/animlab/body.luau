@@ -93,6 +93,11 @@ do
 		end
 		vel = vel or Vector3.zero
 		self.pos += vel * dt
+		-- uneven ground: floor(x, z) -> height, normal. The body rides up and down the way a Humanoid does
+		if self.floor and self.grounded then
+			local h = 3 + self.floor(self.pos.X, self.pos.Z)
+			self.pos = Vector3.new(self.pos.X, self.pos.Y + (h - self.pos.Y) * (1 - math.exp(-30 * dt)), self.pos.Z)
+		end
 		if self.vy then self.pos += Vector3.new(0, self.vy * dt, 0) end
 		self.root.CFrame = CFrame.new(self.pos) * CFrame.Angles(0, self.head, 0)
 		self.root.AssemblyLinearVelocity = vel + Vector3.new(0, self.vy or 0, 0)
@@ -101,9 +106,10 @@ do
 		local carryClass = w and w.Carry ~= "none" and w.Carry or nil
 		local wantCarry = carryClass and not self.clip and (relaxed or self.sprinting)
 		local o = self.opts
+		if self.floor then o.ground = o.ground or function(x, z, y) local h, n = self.floor(x, z) return h + 3 - y, n end end
 		o.armed = (not w and "none") or ((not relaxed) and (w.LeftHand or w.OffHand or (self.set and self.set.Guard and self.set.Guard.LS)) and "two") or ((w.Class == "fists") and "none") or "one"
 		o.hold = carryClass
-		o.carry, o.build, o.parkour, o.lean = wantCarry and carryClass or nil, self.build, self.parkour, self.lean
+		o.load = self.load o.carry, o.build, o.parkour, o.lean = wantCarry and carryClass or nil, self.build, self.parkour, self.lean
 		if CLIPS.blendApply then self:compose(dt, src, roll, yaw, cdrop, full, attacking, relaxed, wantCarry, carryClass) else
 		local pose, drop, weights = LOCO.update(self.loco, dt, self.root, self.grounded, o)
 		local shown
@@ -121,7 +127,7 @@ do
 			if not self.snap then shown = {} for k, v in pairs(src) do shown[k] = { v[1], v[2], v[3] } end end
 		end
 		self.shown, self.roll, self.yaw, self.cdrop = shown, roll, yaw, cdrop
-		local ct = wantCarry and (relaxed and weights.move or weights.run) or 0
+		local ct = wantCarry and (relaxed and (weights.travel or weights.move) or weights.run) or 0
 		self.carryW += (ct - self.carryW) * (1 - math.exp(-9 * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
 		local combatW, moveW = 1 - (weights.full or 0), full and 0 or 1
@@ -183,7 +189,7 @@ do
 		lw += (want - lw) * (1 - math.exp(-16 * dt))
 		if math.abs(want - lw) < 0.01 then lw = want end
 		self.legW, self.shown = lw, shown
-		local ct = wantCarry and (relaxed and weights.move or weights.run) or 0
+		local ct = wantCarry and (relaxed and (weights.travel or weights.move) or weights.run) or 0
 		self.carryW += (ct - self.carryW) * (1 - math.exp(-9 * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
 		local combatW, moveW = 1 - (weights.full or 0), 1 - self.fullW
@@ -223,7 +229,7 @@ do
 		local w = self.wdef
 		if self.grip then
 			local mine = not (self.move and self.move.src == "L")
-			self.grip.CFrame = self.parts.RW.CFrame * KIN.held(w) * CFrame.Angles(0, math.rad((w.GripRoll or 0) + (mine and self.roll or 0)), 0)
+			self.grip.CFrame = self.parts.RW.CFrame * KIN.shown(w, self.gloveDepth or 1) * CFrame.Angles(0, math.rad((w.GripRoll or 0) + (mine and self.roll or 0)), 0)
 		end
 	end
 	-- frame -> flat number list: 15 parts then the weapon (right, left), x y z qw qx qy qz each
@@ -238,7 +244,7 @@ do
 		local mine = self.move and self.move.src == "L"
 		local off = self.wdef and self.wdef.OffHand
 		if off and off.Kind == "weapon" then
-			put(self.parts.LW.CFrame * KIN.held(self.wdef) * CFrame.Angles(0, math.rad((self.wdef.GripRoll or 0) + (mine and self.roll or 0)), 0))
+			put(self.parts.LW.CFrame * KIN.shown(self.wdef, self.gloveDepth or 1) * CFrame.Angles(0, math.rad((self.wdef.GripRoll or 0) + (mine and self.roll or 0)), 0))
 		elseif off and off.Kind == "shield" then
 			put(self.parts.LE.CFrame * CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) * CFrame.new(0, 0, -0.5))
 		elseif off and off.Kind == "sheath" then put(self.parts.R.CFrame * CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)))

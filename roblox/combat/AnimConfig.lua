@@ -60,6 +60,10 @@ C.Net = {
 	ReactionTime = 0.215, -- (proposed) visual reaction time of a ready player
 	MaxRewind = 0.200, -- lag compensation never rewinds a target further than this
 	InterpDelay = 0.030, -- (proposed) what clients add on top of ping when drawing others
+	BodyDelay = 0.150, -- (measured Dec 24: 0.15 to 0.17) how late a running player's own body arrives on the server, whatever their ping
+	LeadMax = 4, -- (proposed) studs an attack out of a run is moved ahead for that at most
+	DropMax = 6, -- (proposed) studs an attack out of a jump is moved down for the same delay at most
+	LeadSpeed = 4, -- (proposed) studs/s the body must still be coming forward for it
 	DefenderGrace = 0.150, -- a block, parry or dash is back-dated by the defender's ping, up to this
 	GraceJitter = 0.035, -- (proposed) a hit waits this much longer than the defender's ping for their answer, so an input that arrives a frame or two late still counts
 	History = 0.5, -- seconds of positions kept per fighter
@@ -81,6 +85,21 @@ C.Input = {
 	SprintAttackSpeed = 20, -- flat speed above which a light is the sprint attack
 	SkillCooldown = 6, -- (proposed) seconds between uses of a weapon skill
 	AttackMove = 0.4, -- (proposed) share of walk speed you keep while an attack plays (full again once it can be cancelled)
+}
+
+---------------------------------------------------------------------------
+-- STEP. Where the step of an attack (and a push) ends before another body.
+---------------------------------------------------------------------------
+C.Step = {
+	Gap = 3, -- (proposed) studs between the middles of the two: an arm's length
+	GapOf = { -- what only wounds closer up: a move's id, or what it strikes with (Movesets `src`)
+		Shoulder = 1.8, Body = 1.8, Head = 1.9, LKnee = 1.8, RKnee = 1.8, LElbow = 2.2, RElbow = 2,
+		Dagger3 = 2.5, DaggerKick = 2.5, Silat3 = 2.4, SilatSprint = 2.7, Kali3 = 2.8, KaliRedonda = 2.6, Spear2 = 1.8,
+		Brawl2 = 2.7, MuayTeep = 2.5, Fist2 = 2.7, Fist3 = 2.5, FistHeavy = 2.6,
+	},
+	RunOut = { Speed = 14, Frames = 15 }, -- (proposed) studs/s a running attack still has as the blow ends, and the frames in which it fades
+	Beside = 1.5, -- a body whose middle lies further beside the way than this doesn't stop it
+	Height = 4, -- nor does one this far above or below
 }
 
 ---------------------------------------------------------------------------
@@ -249,26 +268,51 @@ C.Loco = {
 	-- The hips: sink and bob in studs (bob > 0 rises over the standing leg, < 0 drops
 	-- into it), sway in studs over the standing foot, roll and twist in degrees.
 	Gaits = {
-		walk = { speed = 8, cadence = 2.25, duty = 0.55, lift = 0.26, toe = 34, strike = 14, sink = 0.17, bob = 0.06, sway = 0.13, roll = 4.5, twist = 7, lean = 3, arm = 24, elbow = 16 },
-		jog = { speed = 14, cadence = 2.7, duty = 0.42, lift = 0.55, toe = 44, strike = 6, sink = 0.24, bob = -0.08, sway = 0.08, roll = 4, twist = 9, lean = 8, arm = 36, elbow = 62 },
-		run = { speed = 19, cadence = 2.95, duty = 0.34, lift = 0.78, toe = 52, strike = 2, sink = 0.26, bob = -0.13, sway = 0.05, roll = 4, twist = 11, lean = 12, arm = 50, elbow = 82 },
-		sprint = { speed = 26, cadence = 3.3, duty = 0.28, lift = 0.92, toe = 58, strike = -6, sink = 0.28, bob = -0.15, sway = 0.03, roll = 4, twist = 13, lean = 19, arm = 66, elbow = 94 },
+		walk = { speed = 8, cadence = 1.95, duty = 0.56, lift = 0.24, toe = 36, strike = 16, sink = 0.13, bob = 0.06, sway = 0.12, roll = 4, twist = 8, lean = 3, arm = 26, elbow = 16 },
+		jog = { speed = 14, cadence = 2.3, duty = 0.37, lift = 0.62, toe = 48, strike = 5, sink = 0.14, bob = -0.1, sway = 0.07, roll = 4, twist = 10, lean = 7, arm = 36, elbow = 60 },
+		run = { speed = 19, cadence = 2.4, duty = 0.29, lift = 0.92, toe = 56, strike = 2, sink = 0.15, bob = -0.15, sway = 0.045, roll = 4, twist = 12, lean = 12, arm = 46, elbow = 70 },
+		sprint = { speed = 26, cadence = 2.6, duty = 0.24, lift = 1.2, toe = 62, strike = -4, sink = 0.17, bob = -0.17, sway = 0.03, roll = 3.5, twist = 15, lean = 23, arm = 56, elbow = 76 },
 	},
 	MaxContact = 2.35, -- studs a planted foot may pass under the body: the legs reach no further
 	FootFront = 0.45, -- share of that in front of the hips at landing
 	Backpedal = { stride = 0.72, lean = -4, arm = 0.45 }, -- multipliers on the gait when moving backwards
 	Strafe = { stride = 0.5, open = 38 }, -- sideways steps: shorter, with the hips opened this far toward the way you go
-	TurnLean = 13, -- most degrees the body leans into a curve
+	ArmBack = 22, -- degrees a run holds the elbows behind the ribs: the hands stay under the chest
 	ArmLag = 0.4, -- radians the arms trail the legs, the forearms twice that
 	Idle = { feet = { R = { 0.52, 0.08 }, L = { -0.5, -0.14 } }, sink = 0.05, sway = 0.15, every = { 7, 13 } }, -- every = seconds between small idle gestures
 	Ready = { bounce = 0.05, rate = 1.05 }, -- in guard: a light bounce on the knees
-	StartFrames = 12, StopFrames = 14, TurnFrames = 16, -- one-shot transitions
-	StartAccel = 55, StopDecel = 60, -- studs/s^2 that trigger them
-	TurnDot = -0.5, TurnMinSpeed = 9, -- a move direction flipped past this at this speed is the 180 turn
-	Jump = { crouch = 4 }, -- frames of take-off crouch
-	LandSoft = 18, LandHard = 42, -- fall speeds (studs/s) for the soft and the hard landing
-	LandSoftFrames = 12, LandHardFrames = 26,
+	Jump = { speed = 50, run = 9 }, -- studs/s a plain jump leaves and lands with; from this pace it is a leap off one leg
+	LandHard = 64, LandWorst = 105, LandHardFrames = 26, -- fall speeds (studs/s) where a landing starts to hurt and hurts most: a plain jump (50) only bends the knees
+	FeetRange = 70, -- studs from the camera within which feet look for slopes and steps and raise dust
+	-- Feet that keep their spot in the world (Footwork)
+	Feet = {
+		GoSpeed = 1.2, StopSpeed = 4.5, Least = 7, -- studs/s: from here a stride begins; slowing below this the feet close to a stand; the slowest pace of the steps
+		Settle = 5, -- how surely a foot is back on the stride's path when its swing ends
+		Slack = 0.85, -- studs a standing foot may fall behind the stride before it slips along
+		StepTime = 0.2, StepLift = 0.1, StepLiftFar = 0.16, -- a step on the spot: seconds, height, extra height of a wide one
+		Off = 0.42, OffTurn = 0.7, OffBoth = 1.15, -- studs or radians off its place that make a foot step; from OffBoth on it does not wait for the other
+		Apart = 0.26, -- studs each foot keeps to its own side while the body turns on the spot
+		StepTurn = 3.6, -- radians one step on the spot turns at most: a half turn is one step of each foot
+		Tidy = 0.12, TidyTurn = 0.2, TidyAfter = 0.22, -- smaller gaps are closed after this many seconds
+		GroundUp = 1.05, GroundDown = 0.6, PitchMost = 32, -- how far feet follow steps (body studs) and slopes (degrees)
+		Turn = 30, -- degrees a planted foot may point away from the hips
+	},
+	-- Where the weight goes. Springs: rate (radians/s), damp (1 = no overshoot), kick per stud/s of change
+	Weight = {
+		LeanRate = 13, LeanDamp = 0.55, LeanKick = 17, LeanMost = 21, LeanSide = 19, -- degrees toward the push
+		Brace = 0.36, -- studs the hips drop into a hard push: a sharp turn, a stop, a start
+		ShiftRate = 12, ShiftDamp = 0.55, ShiftKick = 0.24, ShiftMost = 0.32, -- studs the hips trail
+		DipRate = 12.5, DipDamp = 0.6, DipKick = 0.38, DipMoving = 0.2, DipMost = 100, DipDeep = 1.15, -- knees under a landing
+		HipRate = 17, ChestRate = 25, AimRate = 45, TurnDamp = 0.8, HipMost = 1.75, TwistMost = 0.8, -- turning: head, chest, then hips
+		JoltMost = 14, AirGrip = 0.12, -- a bigger change of speed in one frame is no push of the legs
+		StairRate = 12, StairMost = 0.9,
+	},
+	Skid = { speed = 17, brake = 90 }, -- slowing this hard from this pace scrapes the ground
+	Breath = { after = 3, calm = 7 }, -- seconds of sprinting until it is heard in the chest, seconds to calm down
+	MoveArms = 42, -- how closely the arms follow a finished dash or parkour move (per second)
 	HeadStable = 0.6, -- share of the body's lean and twist the neck takes back out
+	-- heavy armour: multipliers at full load; From, Full = the worn Armour (attribute GearArmor) where it begins to tell and tells most
+	Load = { From = 20, Full = 40, cadence = 0.96, bob = 1.55, lean = 0.68, arm = 0.8, sway = 1.7, land = 1.45 },
 	-- build flavour: subtle multipliers by the character's Build attribute
 	Flavour = {
 		STR = { cadence = 0.93, bob = 1.3, lean = 1.15, arm = 0.85, stance = 4, chest = -2 },
