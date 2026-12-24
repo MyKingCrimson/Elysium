@@ -25,15 +25,14 @@ local CFG = {
 	FightHold = 8, -- quiet seconds after a fight before it may open again
 	Roof = 45, RoofHold = 1.2, -- something overhead this near and this long = indoors; a branch or gate in passing changes nothing
 	ParkourHold = 1.2, -- seconds after a wall run, vault or climb before the view moves sideways again
-	-- the view rises a little towards tall things ahead; it is an offer, whoever steers has the last word
+	-- while it opens, the view rises a little towards the horizon or tall things ahead: one movement, once, and any steering ends it
 	Pitch = -1.5, LookUp = 0.42, LookMax = 9, LookFar = 700,
-	LookAfter = 5, -- seconds without steering before it begins
-	LookSpeed = 3.5, -- degrees a second at most
+	LookMost = 10, -- degrees at most
 	LookLow = -32, LookHigh = 14, -- a view steeper than this was chosen on purpose and stays
 	Skin = 1, Thin = 2.5, -- distance kept from walls; posts thinner than this never move the camera
 	Probe = 0.6, Wide = 2.4, -- the wide probe draws the view in gently before a wall is reached, the narrow one is the limit
 	WallSoft = 6, WallHard = 30, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
-	ZoomRate = 6, LookMost = 10, -- the player's zoom is followed softly; degrees the view moves by itself at most since they last steered
+	ZoomRate = 6, -- the player's zoom is followed softly
 }
 -- values can be tried live: Lighting attributes TC_Back, TC_Up, TC_Side, TC_Fov ... 
 local function v(k: string): number
@@ -67,7 +66,8 @@ local health = math.huge
 local room: Glide = { x = 1, v = 0 } -- share of the way back that no wall takes
 local lastPitch = nil :: number?
 local lens, shown = nil :: number?, 0 -- the lens the rest of the game wants; ours lies on top only while the frame is drawn
-local zoom, given = CFG.ZoomFull, 0 -- given = degrees the view has moved by itself since the player last steered
+local zoom = CFG.ZoomFull
+local rise, risen = 0, 0 -- degrees the view rises over this opening, and how far it had opened at the last frame
 local running = false -- the view is open or on its way
 local params = RaycastParams.new()
 params.FilterType = Enum.RaycastFilterType.Exclude
@@ -120,7 +120,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 		-- how high does the world stand straight ahead? four rays, about three times a second
 		local flat = cam.CFrame.LookVector * Vector3.new(1, 0, 1)
 		tall = 0
-		if open.x > 0.1 and flat.Magnitude > 0.1 then
+		if walkedFor > 0 and not running and flat.Magnitude > 0.1 then -- only wanted at the moment the view opens
 			for _, deg in { 26, 20, 14, 8 } do
 				local a = math.rad(deg)
 				if workspace:Raycast(root.Position + Vector3.yAxis * 3, (flat.Unit * math.cos(a) + Vector3.yAxis * math.sin(a)) * v("LookFar"), params) then
@@ -138,12 +138,18 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	-- it takes a walk to open, but standing still does not close it
 	local may = UI.Settings.TravelCamera and Lighting:GetAttribute("TravelCam") == 1 and hum.Health > 0 and calm and not roof
 	local on = may and (running or walkedFor >= v("WalkFirst"))
-	running = on
+	if on and not running then
+		-- a view steeper than LookLow or LookHigh was chosen on purpose and stays
+		local pitch = math.deg(math.asin(math.clamp(cam.CFrame.LookVector.Y, -1, 1)))
+		local to = math.clamp(math.max(-v("Pitch"), tall * v("LookUp")), 0, v("LookMax"))
+		rise = if UI.Settings.ReducedMotion or pitch < v("LookLow") or pitch > v("LookHigh") then 0 else math.clamp(to - pitch, -v("LookMost"), v("LookMost"))
+	end
+	running = on == true
 	local settle = if on then v("OpenTime") elseif calm then v("CloseTime") else v("FightTime")
 	local e = math.clamp(glide(open, if on then 1 else 0, settle, dt), 0, 1)
 	local ownZoom = (cam.CFrame.Position - cam.Focus.Position).Magnitude
 	if e < 0.001 then
-		lastPitch, zoom, given, room.x, room.v = nil, ownZoom, 0, 1, 0
+		lastPitch, zoom, risen, room.x, room.v = nil, ownZoom, 0, 1, 0
 		return
 	end
 	zoom += (ownZoom - zoom) * (1 - math.exp(-dt * v("ZoomRate")))
@@ -161,22 +167,16 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	glide(side, if busy then 0 else v("Side"), time, dt)
 	glide(up, if hook then 0 else v("Up"), time, dt)
 
-	-- the view rises or sinks by itself only when nobody has steered for a while, slowly, and fades out the moment somebody does
+	-- the view rises with the opening and only then; whoever steers has it to themselves
 	local cf = cam.CFrame
 	local pitch = math.deg(math.asin(math.clamp(cf.LookVector.Y, -1, 1)))
-	if lastPitch and math.abs(pitch - lastPitch) > 0.15 then lastTouch = now end
-	if now - lastTouch < 0.1 then given = 0 end
-	local want = 0
-	if not UI.Settings.ReducedMotion and moving and not busy and now - lastTouch > v("LookAfter") and pitch > v("LookLow") and pitch < v("LookHigh") then
-		local off = math.clamp(math.max(-v("Pitch"), tall * v("LookUp")), -9, v("LookMax")) - pitch
-		off = math.clamp(off, -v("LookMost") - given, v("LookMost") - given)
-		if math.abs(off) > 1 then want = math.clamp(off * 0.5, -v("LookSpeed"), v("LookSpeed")) * e end
-	end
-	glide(turn, want, if now - lastTouch < 0.5 then 0.15 else 2, dt)
+	if lastPitch and math.abs(pitch - lastPitch) > 0.05 then lastTouch = now end
+	if now - lastTouch < 0.1 or busy then rise = 0 end
+	glide(turn, if on then rise * math.max(0, open.x - risen) / dt else 0, 0.3, dt)
+	risen = open.x
 	if math.abs(turn.x) > 0.01 then
 		cf *= CFrame.Angles(math.rad(turn.x * dt), 0, 0)
 		pitch += turn.x * dt
-		given += turn.x * dt
 	end
 	lastPitch = pitch
 

@@ -68,7 +68,8 @@ for _, fps in ipairs({ 60, 30 }) do
 	hum.Health, over, wall, pitch, zoom = 100, false, nil, -12, 12.5
 	char.list = { CombatPhase = "windup" } go(0) play("(a fight first)", 0.5) char.list = {} play("standing after a fight", 10)
 	play("short steps, half a second each", 8, function(t) go((t % 1.5) < 0.5 and 16 or 0) end)
-	go(16) play("walking 2 s", 2) play("walking 5 s", 5) play("walking 15 s (the view may rise)", 15)
+	go(16) play("walking 2 s", 2) play("walking 5 s", 5) play("walking 15 s", 15)
+	pitch = -20 play("looked down, walking on 10 s", 10) pitch = -12 play("and back", 1)
 	play("stop and go", 12, function(t) go((t % 3) < 1.5 and 16 or 0) end)
 	char.list = { Sprinting = true } go(22) play("sprint 4 s", 4) char.list = {} go(16) play("walk again 4 s", 4)
 	play("sprint on and off", 8, function(t) char.list = { Sprinting = (t % 2) < 1 } end) char.list = {}
