@@ -148,9 +148,9 @@ function ElderRestMotion.update(state: any, dt: number, input: Input): { [string
 	local breath = 2 * pi * t / CFG.Breath
 	local shiver = 0.25 * strain * sin(t * 2 * pi * 9)
 	RIG.place(state, "Root", CFrame.new())
-	local hill = step("Hill", u) * CFrame.new(shiver, CFG.Heave * life * sin(breath) - 0.8 * strain, 0)
-	if state.empty then hill = CFrame.new(0, -80, 0) end
-	put(state, "Hill", hill)
+	local heave = CFrame.new(shiver, CFG.Heave * life * sin(breath) - 0.8 * strain, 0)
+	put(state, "Hill", if state.empty then CFrame.new(0, -80, 0) else step("Hill", u) * heave)
+	for _, on in state.eyes do put(state, on.on, if state.empty then CFrame.new(0, -85, 0) else step(on.on, u) * heave) end
 	for _, b in state.bodies do
 		local wave = sin(breath - 2 * pi * b.late)
 		local turn = t / CFG.Turn.Every + MM.chance(b.n) * 7

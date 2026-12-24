@@ -106,6 +106,7 @@ local function run(seconds, input)
 end
 local SCENES = {
 	rest = function() run(30, function() return {} end) end,
+	seen = function() run(2, function() return {} end) run(8, function() return { look = base:PointToObjectSpace(V(-34, 3, -26)) } end) end, -- its eyes find whoever stands there, one after another
 	shell = function() run(3, function() return {} end) run(RM.ShellSeconds + 3, function(s) return { shelling = s } end) end,
 	hatch = function() -- it breaks open; what comes out climbs over the rim and walks off
 		run(2, function() return { shelling = 60 } end)
