@@ -11,18 +11,18 @@ const SN=230,sg=new T.BufferGeometry(),sp=new Float32Array(SN*6);sg.setAttribute
 window.nFrames=Math.floor(12.2*FPS);const T0=.6;
 const pm=pos(4.2),OUT=v3(pm.x,0,pm.z).normalize(),FW=OUT.clone().negate(),RI=FW.clone().cross(v3(0,1,0));
 // his way about the place, in the diver's own directions: ahead, right, up
-const WAY=new T.CatmullRomCurve3([[150,-330,-14],[124,-220,-8],[110,-110,0],[106,-20,4],[104,52,6],[88,96,6],[66,98,5],[54,66,5],[52,28,6],[54,-14,7],[62,-60,9],[80,-120,12]].map(([f,r,y])=>pm.clone().addScaledVector(FW,f).addScaledVector(RI,r).add(v3(0,y,0))),false,'centripetal');WAY.arcLengthDivisions=600;const WL=WAY.getLength(),LEN=1211*.3;
-const headAt=t=>lerp(270,WL-92,Math.max(0,Math.min(1,(t+.6)/13+Math.sin(t*.55)*.012)));console.log('way',WL,LEN);
+const WAY=new T.CatmullRomCurve3([[150,-330,-14],[124,-220,-8],[110,-110,0],[106,-20,4],[104,30,5],[96,76,6],[78,114,6],[48,136,6],[10,140,7],[-40,130,9]].map(([f,r,y])=>pm.clone().addScaledVector(FW,f).addScaledVector(RI,r).add(v3(0,y,0))),false,'centripetal');WAY.arcLengthDivisions=600;const WL=WAY.getLength(),LEN=1211*.3;
+const headAt=t=>{const x=Math.max(0,Math.min(1,(t+.6)/13.4));return 270+262*x*(1.25-.25*x)};console.log('way',WL,LEN);
 window.frame=async(i,at)=>{const t=at??T0+i/FPS,f=fr(t),F=f.b,p=pos(t),pu=f.push/40;V.set(F,[0,0,0],1*(.94+.06*Math.sin(t*5.3)));bub.set(t);
- const s=smooth(t,.6);const e=s.clone().addScaledVector(OUT,8.6).addScaledVector(RI,-5.4).add(v3(0,4.4,0));const turn=sm(8.0,9.8,t)*(1-sm(11.6,13.2,t));
- K.look(e.toArray(),s.clone().addScaledVector(FW,16).addScaledVector(RI,lerp(1,3,sm(5,8,t))).add(v3(0,lerp(-1.3,-.7,sm(3,7,t)),0)).toArray(),64);
+ const s=smooth(t,.6);const e=s.clone().addScaledVector(OUT,8.6).addScaledVector(RI,-5.4).add(v3(0,4.4,0));const turn=sm(7.2,11.2,t);
+ K.look(e.toArray(),s.clone().addScaledVector(FW,16).addScaledVector(RI,lerp(1,7.5,sm(6.5,12.5,t))).add(v3(0,lerp(-1.3,-.7,sm(3,7,t)),0)).toArray(),64);
  const h=headAt(t),Q=[];
  // one slow bend after another runs from his neck to his tail, five seconds each; he is never still
  const wave=(back,q)=>{const a=back*.036-t*1.257,k=.3+.7*sm(40,150,back);q.addScaledVector(FW,Math.sin(a+1.1)*9*k);q.y+=Math.sin(a)*6.5*k;return q};
  const way=back=>wave(back,WAY.getPointAt(Math.max(0,Math.min(1,(h-back)/WL))));
  for(let k=0;k<NP;k++)Q.push(way(LEN*(1-k/(NP-1))));
  // the neck, not the skull, turns towards the diver: every piece keeps its length
- if(turn>0){const st=LEN/(NP-1),k0=NP-1-Math.round(150/st);let p0=Q[k0-1].clone();const D=[];for(let k=k0;k<NP;k++)D.push(Q[k].clone().sub(Q[k-1]));for(let k=k0;k<NP;k++){const back=LEN*(1-k/(NP-1)),d=D[k-k0],l=d.length(),to=s.clone().add(v3(0,4,0)).sub(p0).normalize();d.normalize();const an=Math.acos(Math.max(-1,Math.min(1,d.dot(to)))),want=Math.min(an,.28)*sm(150,54,back)*turn;const ax=d.clone().cross(to).normalize();d.applyAxisAngle(ax,want).multiplyScalar(l);p0=p0.clone().add(d);Q[k]=p0}}
+ if(turn>0){const st=LEN/(NP-1),k0=NP-1-Math.round(150/st);let p0=Q[k0-1].clone();const D=[];for(let k=k0;k<NP;k++)D.push(Q[k].clone().sub(Q[k-1]));for(let k=k0;k<NP;k++){const back=LEN*(1-k/(NP-1)),d=D[k-k0],l=d.length(),to=s.clone().add(v3(0,4,0)).sub(p0).normalize();d.normalize();const an=Math.acos(Math.max(-1,Math.min(1,d.dot(to)))),want=Math.min(an,.5)*sm(150,54,back)*turn;const ax=d.clone().cross(to).normalize();d.applyAxisAngle(ax,want).multiplyScalar(l);p0=p0.clone().add(d);Q[k]=p0}}
  for(let k=0;k<NP;k++)LU.P.value[k].copy(Q[k]);
  LU.lit.value=sm(3.4,6.6,t);
  const a0=Math.atan2(p.z,p.x);SR.forEach((r,k)=>{const life=(r[3]+t*(.35+.3*r[2]))%1,d=88+life*62,a=a0+(r[0]-.5)*.62,y=p.y+(r[1]-.5)*34,len=.6+7*pu;const c=Math.cos(a),n=Math.sin(a);sp.set([c*d,y,n*d,c*(d+len),y+.1,n*(d+len)],k*6)});sg.attributes.position.needsUpdate=true;sl.material.opacity=.03+.2*Math.min(1,pu*1.6);
