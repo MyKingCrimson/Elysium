@@ -125,7 +125,9 @@ local function step(dt: number)
 		body.waited += dt
 		local at = body.root.Position
 		local dist = (at - eye.Position).Magnitude
-		if dist > VIEW.Far or (dist > math.max(VIEW.Behind, body.wide) and (at - eye.Position):Dot(eye.LookVector) < -body.wide) then continue end
+		if dist > VIEW.Far then continue end
+		local behind = dist > math.max(VIEW.Behind, body.wide) and (at - eye.Position):Dot(eye.LookVector) < -body.wide
+		if behind and body.model:GetAttribute("Mode") ~= "strike" then continue end -- what its blow sends out reaches into view
 		-- a little early rather than a frame late
 		if body.waited < 1 / (if dist < VIEW.Near then nearHz else VIEW.FarHz) - 0.004 then continue end
 		local passed = math.min(body.waited, 0.25)

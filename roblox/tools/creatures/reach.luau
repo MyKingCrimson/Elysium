@@ -6,7 +6,7 @@ local function chain(name, from, to, last) local r = {} for k = from, to do tabl
 local KINDS = {
 	Keeper = { motion = "KeeperCrawl", rig = "KeeperRig", height = 3, near = { 5, 6, 7, 8, 9, 10 },
 		input = function(root, look, id, frame) return { root = root, look = look, up = true, move = id, frame = frame, near = -look.Z } end,
-		lines = { Lash = { chain("ArmLeft", 3, 7) }, Sweep = { chain("ArmRight", 3, 7) }, Embrace = { chain("ArmRight", 3, 7), chain("ArmLeft", 3, 7) } } },
+		lines = { Lash = { chain("ArmLeft", 3, 7) }, Sweep = { chain("ArmRight", 3, 7) }, Embrace = { chain("ArmRight", 3, 7), chain("ArmLeft", 3, 7) } }, closes = { Embrace = 2.6 } }, -- closes: studs between the tips of its two arms from which on they hold whoever stands between them: then the middle between them wounds too
 	Stooper = { motion = "StooperMotion", rig = "StooperRig", height = 3, near = { 9 },
 		new = function(motion, parts) local s = motion.new(parts) for name in s.free do s.free[name] = 6.4 end return s end, -- it holds nobody
 		input = function(root, look, id, frame) return { mode = "fighting", loose = true, look = root:PointToObjectSpace(look), move = id, frame = frame, aim = 0 } end,
@@ -54,7 +54,18 @@ for _, kind in { "Keeper", "Stooper", "ElderMind" } do
 			for frame = 1, m.hit[2] do
 				local pose = motion.update(s, DT, k.input(root, look, id, frame))
 				if frame >= m.hit[1] and (frame - m.hit[1]) % EVERY == 0 then
-					for n, names in k.lines[id] do print(table.concat({ "ROW", kind, id, near, frame, n, row(where(parts, pose, root, names)) }, "|")) end
+					local ends = {}
+					for n, names in k.lines[id] do
+						local points = where(parts, pose, root, names)
+						ends[n] = points
+						print(table.concat({ "ROW", kind, id, near, frame, n, row(points) }, "|"))
+					end
+					if k.closes and k.closes[id] then
+						local a, b = ends[1], ends[2]
+						local tip = a[#a]
+						local held = (tip - b[#b]).Magnitude < k.closes[id]
+						print(table.concat({ "ROW", kind, id, near, frame, #ends + 1, row(if held then { (a[1] + b[1]) / 2, (tip + b[#b]) / 2 } else { tip, tip }) }, "|"))
+					end
 				end
 			end
 		end
