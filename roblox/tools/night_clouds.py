@@ -14,14 +14,16 @@ import paint_skies as P  # noqa: E402
 
 W, H, TOP = 512, 64, 40  # columns round the sky, rows from the horizon up to TOP degrees
 # weather -> its skies; by day a cloud that has melted into the haze hides less of a sun, so what the eye sees of it counts
-SETS = {"Clear": ("ClearNight", "FullMoon"), "Cloudy": ("CloudyNight",), "MistClear": ("MistClearDawn", "MistClearDay"),
+SETS = {"Clear": ("ClearNight", "FullMoon"), "Cloudy": ("CloudyNight",), "MistClearDawn": ("MistClearDawn",), "MistClear": ("MistClearDay",),
         "MistClearDusk": ("MistClearDusk",), "MistCloudy": ("MistCloudyDawn", "MistCloudyDay", "MistCloudyDusk")}
+TALL = {"MistClear": 1}  # a painting without lone giants: the layer whose towers count as giants where they rise over TOWER degrees
+TOWER = 14
 MELTED = 0.7  # how much of its cover a cloud loses in full haze
 OUT = Path(__file__).resolve().parents[1] / "src/shared/NightClouds.lua"
 
 
 def cover(weather, layers):
-    """0..1 per point: all clouds, and the giants alone (heaps)."""
+    """0..1 per point: all clouds, and the giants alone (heaps, or the towers of a TALL layer)."""
     az = (np.arange(W) + 0.5) / W * 2 * np.pi
     el = np.radians((np.arange(H) + 0.5) / H * TOP)
     a, e = np.meshgrid(az, el)
@@ -30,11 +32,17 @@ def cover(weather, layers):
     reach = P.WEATHER[weather]["Haze"]
     for i, m in enumerate(P.cloud_maps(d, weather)):
         solid = m[..., 0]
-        if weather.startswith("Mist"):
+        if weather.startswith("Mist") and layers[i].heaps == 0:
             solid = solid * (1 - MELTED * (1 - np.exp(-(m[..., 3] / (reach[i] if isinstance(reach, tuple) else reach)) ** 1.3)))
+        if layers[i].heaps > 0:  # a giant's foot melts into haze: a sun behind it stays hidden down to the horizon
+            low = np.arange(H) / H * TOP < 9
+            solid[low] = np.maximum.accumulate(solid[low][::-1], 0)[::-1]
         clear *= 1 - solid
         if layers[i].heaps > 0:
             open_ *= 1 - m[..., 0]
+        elif TALL.get(weather) == i:
+            tower = m[..., 0] * ((m[..., 0] * (np.arange(H)[:, None] / H * TOP > TOWER)).max(0) > 0.5)
+            open_ *= 1 - tower
     return 1 - clear, 1 - open_
 
 

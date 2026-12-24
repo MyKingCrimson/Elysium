@@ -51,12 +51,12 @@ def mix(a, b, t):
 # Cloud structure per weather, far layers first; see Layer in skylab/clouds.c (km). The same
 # shapes serve every time of day, so a change of hour is a pure change of colour and never
 # moves a cloud. Haze: km over which a cloud fades into the horizon's haze (one number, or one per layer).
-# Carve: 0..1 per layer, light from one side on it. Foot: height (radians) under which clouds melt into the haze.
-def giant(az, km, size):
-    """A lone tower with a high and a low shoulder and a trailing end: heaps for a layer, az in degrees."""
+# Carve: 0..1 per layer, light from one side on it. Foot: height (radians) under which a carved cloud melts into the haze.
+def giant(az, km, size, broad=1.0):
+    """A lone tower with a high and a low shoulder and a trailing end: heaps for a layer, az in degrees; `broad` thickens it."""
     parts = ((0, 0, 8, 1.0), (13, 3, 8, 0.68), (-12, 2, 7, 0.55), (27, 5, 7, 0.36))
     turn = [np.radians(az + a * size) for a, *_ in parts]
-    return [(float((km + far) * np.sin(t)), float(-(km + far) * np.cos(t)), r * size, tall) for t, (_, far, r, tall) in zip(turn, parts)]
+    return [(float((km + far) * np.sin(t)), float(-(km + far) * np.cos(t)), r * size * broad, tall) for t, (_, far, r, tall) in zip(turn, parts)]
 
 
 WEATHER = {
@@ -75,12 +75,15 @@ WEATHER = {
     # its evening: the same masses with less than half the cover, so open sky shows (before "MistClear": the first name that fits is used)
     "MistClearDusk": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.73, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
                                           layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
-    # day and dawn: open blue and three lone giants a third of the sky apart, so a view holds one; small flat clouds between them
-    "MistClear": dict(Seed=1, Clouds=[layer(4.8, 7.5, 0.64, 8, 2.6, detail=0.7, density=5, seed=20, slope=0.5, clear=12, reach=60),
+    # its dawn: open sky and three lone giants a third of the sky apart, so a view holds one, the third far taller; small flat clouds between them
+    "MistClearDawn": dict(Seed=1, Clouds=[layer(4.8, 7.5, 0.64, 8, 2.6, detail=0.7, density=5, seed=20, slope=0.5, clear=12, reach=60),
                                       layer(1.1, 4.0, 0.56, 9, 2.0, detail=0.5, density=8, seed=23, clear=24, slope=0.5),
                                       layer(0.9, 19, 1, 1, 6, detail=0.42, density=3, seed=4, heaps=giant(20, 42, 1.25) + giant(138, 48, 1.1)),
-                                      layer(0.9, 19, 1, 1, 6, detail=0.42, density=3, seed=9, heaps=giant(262, 44, 1.3))],
-                      Haze=(40, 22, 80, 80), Carve=(0, 0, 0.6, 0.6), Foot=0.11, Wisp=0.3),
+                                      layer(0.9, 29, 1, 1, 6, detail=0.42, density=3, seed=9, heaps=giant(262, 46, 1.4, broad=1.3))],
+                      Haze=(40, 22, 80, 80), Carve=(0, 0, 0.6, 0.6), Foot=0.125, Wisp=0.3),
+    # the clear day, as the owner approved it (Dec 24: "Beautiful")
+    "MistClear": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.88, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
+                                      layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
     "MistCloudy": dict(Seed=2, Clouds=[layer(3.5, 6.5, 0.95, 8, 3.6, detail=0.35, density=2.0, seed=4, slope=0.4, clear=0, reach=60),
                                        layer(1.1, 8.0, 0.78, 13, 3.6, detail=0.30, density=8, seed=31, clear=10, slope=0.35)], Haze=30),
 }
@@ -386,9 +389,11 @@ def paint(d, look):
             m[..., 1] *= 1 - carve + carve * 1.15 * lit_side
         reach = look["Haze_km"]
         col = cloud_colour(m, shadow, body, tops, air, reach[i] if isinstance(reach, tuple) else reach)
-        if foot:  # the foot of a giant melts into the haze, so it stands behind the mountains and not on them
-            col = mix(col, air, 0.85 * np.exp(-(np.maximum(el, 0) / foot) ** 1.5))
-        img = mix(img, col, m[..., 0])
+        there = m[..., 0]
+        if foot and carve:  # the foot of a giant melts away into the haze, or it floats over the land like a raft
+            there = there * smooth(0.012, foot, el)
+            col = mix(col, air, 0.6 * smooth(foot * 1.7, foot * 0.4, el))
+        img = mix(img, col, there)
 
     if look.get("Veils"):
         lean = az + el * 0.5  # rain hangs in slanted curtains under the ceiling
@@ -429,7 +434,7 @@ def main():
         for name in names:
             for face in ("lf", "bk", "rt", "ft", "up"):
                 look = SKIES[name]
-                if look.get("Sunset"):  # its light is smoothed over neighbours: paint past the edges, or the faces part there
+                if look.get("Sunset") or look.get("Carve"):  # its light is smoothed over neighbours: paint past the edges, or the faces part there
                     picture = paint(face_dirs(face, pad=PAD), look)[PAD:-PAD, PAD:-PAD]
                 else:
                     picture = paint(face_dirs(face), look)

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the moving clouds. Flat painted cloud cards that stay round the camera and drift with the wind, in place of the engine's cloud layer.
--- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), CloudShapes (how solid each image is), CloudPaint (moonlit edges and night shades, painted from those shapes), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil; Sky.moonlight; Sky.giantBehind).
+-- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), CloudShapes (how solid each image is), CloudPaint (moonlit edges and night shades, painted from those shapes), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil; Sky.moonlight; Sky.giantBehind, Sky.landBehind).
 -- Public: CloudCards.start(Sky), CloudCards.stop(), CloudCards.cover(origin, direction),
 --   CloudCards.near(origin, direction, angle) (the cards that may cover a sky disc, for SkyDisc), CloudCards.CFG.
 -- Put this ModuleScript in ReplicatedStorage, named "CloudCards". Client only; WorldClient starts it after SkySystem.
@@ -23,6 +23,7 @@ type Layer = {
 	Width: { number }, -- card width in studs, smallest and largest
 	Speed: number, -- share of the wind this layer moves with
 	Opacity: number, -- below 1 the painted sky shows through, so a card sits in the sky and not on it
+	Flat: number?, -- share of the images' own height: a low bank is long and flat
 }
 
 local CFG = {
@@ -33,6 +34,8 @@ local CFG = {
 	Layers = {
 		{ Count = 5, Height = 430, Near = 620, Far = 1500, Width = { 620, 900 }, Speed = 1, Opacity = 0.72 },
 		{ Count = 7, Height = 560, Near = 900, Far = 2300, Width = { 900, 1400 }, Speed = 0.6, Opacity = 0.55 },
+		-- the low bank: long flat clouds close to the horizon that pass behind a city's tallest towers, below their tops
+		{ Count = 6, Height = 215, Near = 940, Far = 1580, Width = { 760, 1100 }, Speed = 0.45, Opacity = 0.6, Flat = 0.4 },
 	} :: { Layer },
 	Spread = { 0.25, 0.75 }, -- where in its own square of the layer a card may start: keeps the cards apart
 	-- a cloud is a formation: one large card with smaller ones set beside, above and below it, so it reads as layers of cloud
@@ -46,6 +49,8 @@ local CFG = {
 	},
 	-- no small cloud in front of a giant of the painted sky: it takes the giant's size away (VFX critic, Dec 24).
 	Giant = { 0.12, 0.4 }, -- share of a card's width over a giant: where it starts to fade, and where it is gone
+	Land = { 0.1, 0.5 }, -- the same for far mountains: share of a card's lower half with land behind it
+	LookEvery = 12, -- frames between two looks at what stands behind a card; the cards take turns
 	Fade = 0.22, -- share of a layer's reach over which a card fades in and out at its edges
 	Drift = 3.2, -- studs a card moves per stud of wind: clouds ride faster air than the grass
 	MinDrift = 4, -- studs per second the clouds keep in a dead calm, so the sky never stands still
@@ -98,6 +103,8 @@ type Card = {
 	minQuality: number, -- quality level from which the card is shown
 	order: number, -- 0..1: formations with a low order are the first shown
 	shown: number, -- 0..1 eased visibility
+	open: number, -- 0..1: 0 with a giant or a mountain behind it, as last seen
+	clear: number, -- the same, eased
 }
 
 local cards: { Card } = {}
@@ -109,6 +116,7 @@ local started = false
 local sky: any = nil
 local quality = 3
 local colour: Color3? = nil
+local frameCount = 0
 
 local shapes: { Shape } = {}
 local function shapeOf(i: number): Shape
@@ -204,7 +212,7 @@ local function makeCard(layer: Layer, images: { string }, which: number, parent:
 	part.CanQuery = false
 	part.CastShadow = false
 	part.Transparency = 1
-	part.Size = Vector3.new(width, width * CFG.Aspect, 0.05)
+	part.Size = Vector3.new(width, width * CFG.Aspect * (layer.Flat or 1), 0.05)
 	local gui = Instance.new("SurfaceGui")
 	gui.Face = Enum.NormalId.Front
 	gui.SizingMode = Enum.SurfaceGuiSizingMode.FixedSize
@@ -237,6 +245,8 @@ local function makeCard(layer: Layer, images: { string }, which: number, parent:
 		minQuality = 0,
 		order = 0,
 		shown = 0,
+		open = 1,
+		clear = 1,
 	}
 	askPictures(card, which)
 	return card
@@ -281,7 +291,7 @@ local function build()
 					x + math.cos(angle) * aside,
 					z + math.sin(angle) * aside
 				)
-				card.lift = rng:NextNumber(form.Lift[1], form.Lift[2]) * width
+				card.lift = rng:NextNumber(form.Lift[1], form.Lift[2]) * width * (layer.Flat or 1)
 				card.opacity = rng:NextNumber(form.Opacity[1], form.Opacity[2])
 				card.minQuality = form.MinQuality
 				card.order = lead.order
@@ -349,6 +359,7 @@ local function step(dt: number)
 	local moon, light, night = sky.moonlight()
 	local dim = 1 - (1 - CFG.Night.Moonless) * night * (1 - light)
 	paintSome()
+	frameCount += 1
 	for i, card in ipairs(cards) do
 		local layer = card.layer
 		card.x = wrap(card.x + dirX * speed * layer.Speed * dt, layer.Far)
@@ -360,10 +371,13 @@ local function step(dt: number)
 		local edge = smooth(layer.Near, layer.Near + band, flat) * (1 - smooth(layer.Far - band, layer.Far, flat))
 		local at = Vector3.new(card.x, layer.Height + card.lift, card.z)
 		local alpha = layer.Opacity * card.opacity * card.shown * edge * hide * dim
-		if alpha > CFG.MinAlpha then
+		if (i + frameCount) % CFG.LookEvery == 0 then
 			local size = card.part.Size
-			alpha *= 1 - smooth(CFG.Giant[1], CFG.Giant[2], sky.giantBehind(at, size.X, size.Y))
+			card.open = (1 - smooth(CFG.Giant[1], CFG.Giant[2], sky.giantBehind(at, size.X, size.Y)))
+				* (1 - smooth(CFG.Land[1], CFG.Land[2], sky.landBehind(at, size.X, size.Y)))
 		end
+		card.clear += (card.open - card.clear) * math.min(1, dt * CFG.FadeSpeed * 2)
+		alpha *= card.clear
 		card.image.ImageTransparency = 1 - alpha
 		local pos = origin + at
 		-- upright and turned to the camera, so the flat side is never seen edge-on

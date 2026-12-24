@@ -12,7 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 from make_sky_textures import face_dirs  # noqa: E402
 
 FACES = ("lf", "bk", "rt", "ft", "up")
-LIMIT = 6.0  # mean colour step across a seam, in levels of 255, against the step between two pixels inside a face
+LIMIT = 6.0  # mean colour step across a seam, in levels of 255
+PATCH, PATCH_LIMIT = 9, 8.0  # the same over any stretch of so many pixels: a cloud cut in two vanishes in the mean
 
 
 def borders(a):
@@ -39,12 +40,14 @@ def main():
     bad = 0
     for name in names:
         img = {f: np.asarray(Image.open(folder / f"{name}-{f}.png").convert("RGB"), np.float32) for f in FACES}
-        worst = 0
+        worst, cut = 0, 0
         for (fa, ka), (fb, kb), flip in meet:
-            step = np.abs(borders(img[fa])[ka] - borders(img[fb])[kb][::flip]).mean()
-            worst = max(worst, step)
-        bad += worst > LIMIT
-        print(f"{name:15s} worst seam {worst:4.1f}{'   BAD' if worst > LIMIT else ''}")
+            step = np.abs(borders(img[fa])[ka] - borders(img[fb])[kb][::flip])
+            worst = max(worst, step.mean())
+            cut = max(cut, max(np.convolve(step[:, c], np.ones(PATCH) / PATCH, "valid").max() for c in range(3)))
+        wrong = worst > LIMIT or cut > PATCH_LIMIT
+        bad += wrong
+        print(f"{name:15s} worst seam {worst:4.1f}, worst stretch {cut:4.1f}{'   BAD' if wrong else ''}")
     print(f"{len(names)} skies, {bad} bad")
     sys.exit(bad > 0)
 

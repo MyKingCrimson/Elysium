@@ -48,8 +48,10 @@ local CFG = {
 	SeaVary = 0.2, -- share of that on open water
 	Shade = { Ambient = 0.56, Direct = 0.62, Relief = 1.5 }, -- light on a facet; Relief steepens it for the light only
 	Light = { MinHeight = 0.34, Turn = 0.94 }, -- lowest light (look.Y); repainted when it has turned past this cosine
-	-- the far Colum may be drawn taller than it is (design choice; 1 = true height)
-	Colum = { Scale = 1, North = -6000, Feather = 2000, From = 4800, FromFeather = 4800, Base = 300 },
+	-- far mountains stand taller and paler than they are, so a range still towers behind a city's walls (sense of scale,
+	-- Dec 24). Only what rises above Base grows: hills keep their height and the highest range of a view stands out.
+	-- It fades in with distance (From .. From + Feather), so nobody sees a mountain shrink on the way to it; Scale 1 = true height
+	Grand = { Scale = 1.5, Base = 260, From = 3600, Feather = 5200, Pale = 0.14 }, -- Pale: haze added at full growth
 	Stacks = 2, -- the panels lie in this many rows in the picture (a picture is at most 1024 wide)
 	Gap = 2, -- empty rows between them, so one row never bleeds into the next
 	-- per QualityService level: columns per panel, rows in the fine band, rows in the coarse band
@@ -92,7 +94,7 @@ local function decode()
 		lands[i] = lookup[string.byte(l, i)] + 1
 		summit = math.max(summit, heights[i])
 	end
-	if CFG.Colum.Scale > 1 then summit = summit * CFG.Colum.Scale end
+	summit = math.max(summit, summit + (summit - CFG.Grand.Base) * (CFG.Grand.Scale - 1))
 end
 
 local function smooth(a: number, b: number, x: number): number
@@ -124,12 +126,11 @@ local function heightAt(x: number, z: number): number
 	return a + (d - c) * fx + (c - a) * fz
 end
 
--- The far Colum drawn taller (CFG.Colum.Scale), fading in with distance and northwards.
-local function shownHeight(x: number, z: number, h: number, dist: number): number
-	local C = CFG.Colum
-	if C.Scale == 1 or h <= C.Base then return h end
-	local k = smooth(0, 1, (C.North - z) / C.Feather) * smooth(0, 1, (dist - C.From) / C.FromFeather)
-	return h + (h - C.Base) * (C.Scale - 1) * k
+-- Far mountains drawn taller (CFG.Grand), fading in with distance.
+local function shownHeight(h: number, dist: number): number
+	local G = CFG.Grand
+	if G.Scale == 1 or h <= G.Base then return h end
+	return h + (h - G.Base) * (G.Scale - 1) * smooth(G.From, G.From + G.Feather, dist)
 end
 
 ---------------------------------------------------------------------------
@@ -270,18 +271,18 @@ local function paintColumn(p: Paint, col: number)
 	local fineScale, lowScale = fine / (tanHigh - tanSplit), low / (tanSplit - tanLow)
 	local base = (col // p.width) * (rows + CFG.Gap) * p.width + col % p.width
 	local ox, oy, oz = p.origin.X, p.origin.Y, p.origin.Z
-	local H = CFG.Haze
+	local H, G = CFG.Haze, CFG.Grand
 
 	local left = rows -- rows still free, counted from the top
 	local edge = rows :: number -- exact row the land so far ends at
 	local edgeColour, edgeHaze = -1, 0 -- what the shared row holds of the nearer land
 	local d, step = CFG.Start, CFG.Step
-	local d0, h0 = d, math.max(shownHeight(ox + dx * d, oz + dz * d, heightAt(ox + dx * d, oz + dz * d), d), CFG.SeaLevel)
+	local d0, h0 = d, math.max(shownHeight(heightAt(ox + dx * d, oz + dz * d), d), CFG.SeaLevel)
 	local top = -math.huge
 	while d < CFG.Reach and left > 0 do
 		if (summit - oy) / d <= top then break end -- not even the highest peak could show behind this
 		local x, z = ox + dx * d, oz + dz * d
-		local h = math.max(shownHeight(x, z, heightAt(x, z), d), CFG.SeaLevel)
+		local h = math.max(shownHeight(heightAt(x, z), d), CFG.SeaLevel)
 		local t = (h - oy) / d
 		if t > top then
 			top = t
@@ -303,6 +304,7 @@ local function paintColumn(p: Paint, col: number)
 					local rgb = colourAt(ox + dx * s, oz + dz * s)
 					local alt = math.max(0, oy + v * s)
 					local hz = 1 - math.exp(-s / H.Reach * (1 + (H.Valley - 1) * math.exp(-alt / H.Height)))
+					hz += (1 - hz) * G.Pale * smooth(G.Base, G.Base * 2.5, alt) * smooth(G.From, G.From + G.Feather, s)
 					local r, g, b = rgb // 65536, (rgb // 256) % 256, rgb % 256
 					if y == left and edgeColour >= 0 then
 						local k = math.clamp(left + 1 - edge, 0, 1) -- the nearer land's share of this row

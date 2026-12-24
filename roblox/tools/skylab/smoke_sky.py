@@ -254,9 +254,11 @@ do
 	for _ = 1, 900 do frame(0, 0.05) end
 	assert(sky.SkyboxLf ~= "a", "the evening sky stayed until noon")
 	look.MistSkies.ClearDusk = was
-	-- by day: a card straight in front of a painted giant counts as over it, one in the open blue does not, and the giant hides the sun behind it
+	-- at dawn: a card straight in front of a painted giant counts as over it, one in the open blue does not, and the giant hides the sun behind it
+	now.clock = 7.5
+	for _ = 1, 900 do frame(0, 0.05) end
 	local north = math.deg(SkySystem._cfg.SkyDrift.North)
-	local giant = NightClouds.Giants.MistClearDay[1]
+	local giant = NightClouds.Giants.MistClearDawn[1]
 	local function toward(painted, high)
 		local a = math.rad(painted - north - sky.SkyboxOrientation.Y)
 		return Vector3.new(math.sin(a), high, -math.cos(a)) * 1200
@@ -264,7 +266,6 @@ do
 	assert(SkySystem.giantBehind(toward(giant[1], 0.4), 800, 400) > 0.9, "a cloud in front of a giant is not seen")
 	assert(SkySystem.giantBehind(toward(giant[1] + 65, 0.4), 800, 400) < 0.3, "a cloud in the open blue counts as in front of a giant")
 	assert(SkySystem.giantBehind(toward(giant[1], 1.2), 800, 400) == 0, "a cloud high over a giant counts as in front of it")
-	now.clock = 8.3
 	local red = SkySystem.directions().red
 	local time = workspace.GetServerTimeNow
 	local function turnTo(painted)

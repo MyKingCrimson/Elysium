@@ -1,7 +1,7 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), StarSky, FogService.
 -- Also starts and steps HorizonRing (the far land painted round the camera, playtest point 17).
--- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(), Sky.giantBehind(at, width, height),
+-- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(), Sky.giantBehind(at, width, height), Sky.landBehind(at, width, height),
 --   Sky.setContribution(name, t) (adds fog through FogService; city gates use it),
 --   Sky.visibility(key) (how open the middle of a sky disc is, for LensFX), Sky.setCloudCover(test, near) (CloudCards' cover test and its cards near a direction).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
@@ -119,10 +119,11 @@ local CFG = {
 		-- screen discs cannot add light, so a wine-red disc on a bright pink dusk read as a dark hole
 		-- (seen in Play, Dec 17): the core is kept at least this much brighter (luminance 0..1) than the sky's horizon
 		Lift = 0.12,
-		MaxLift = 0.72, -- never asked brighter than this: at .95 a pale dawn burnt the face out to white, and it read as an eye (VFX critic, Dec 24)
+		High = { 0.1, 0.5 }, -- look.Y between which it turns from the red low sun to the sun of the day: red until about 7, full day from 8
+		MaxLift = { 0.72, 0.95 }, -- never asked brighter than this, { low, high in the sky }: at .95 a pale dawn burnt the face out to white, and it read as an eye (VFX critic, Dec 24)
 		Clip = 0.6, -- share of the drawn frame cut at the skyline: the disc and its two inner glows
 		-- the painted look: layers bottom to top, Size in disc diameters. Tint names a colour in
-		-- Theme.Sky.RedGiant.Painted ({dusk, day} pairs follow the sun's height); Weight "high"
+		-- Theme.Sky.RedGiant.Painted ({dusk, day} pairs, of Alpha too, follow the sun's height); Weight "high"
 		-- shows with height, "low" below ~8 degrees; Squash flattens with the low sun; Lift keeps
 		-- the core brighter than the horizon (see Lift above). Layers no wider than Clip x Scale
 		-- are cut at the skyline, the rest fade with the open share.
@@ -131,14 +132,14 @@ local CFG = {
 			Clip = 0.78, -- the shafts and everything inside them are cut at the skyline
 			Layers = {
 				{ Image = "SunBloom", Size = 8, Tint = "Haze", Alpha = 0.4, Weight = "low", SquashY = 0.13 },
-				{ Image = "SunBloom", Size = 9, Tint = { "DuskGlow", "DayHot" }, Alpha = 0.14 }, -- a wide weak warmth in the sky around it
-				{ Image = "SunBloom", Size = 3, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.5 }, -- narrow warm corona
+				{ Image = "SunBloom", Size = 9, Tint = { "DuskGlow", "DayHot" }, Alpha = { 0.14, 0.2 } }, -- a wide weak warmth in the sky around it
+				{ Image = "SunBloom", Size = 3, Tint = { "DuskGlow", "DayGlow" }, Alpha = { 0.5, 0.75 } }, -- narrow warm corona
 				{ Image = "SunRays", Size = 3.4, Tint = { "DuskHot", "DayHot" }, Alpha = 0.12 },
-				{ Image = "SunCrown", Size = 2, Tint = { "DuskFlare", "DayFlare" }, Alpha = 0.6, Squash = true },
+				{ Image = "SunCrown", Size = 2, Tint = { "DuskFlare", "DayFlare" }, Alpha = { 0.55, 0.8 }, Squash = true },
 				{ Image = "SunDusk", Size = 1, Alpha = 1, Squash = true },
 				{ Image = "SunDay", Size = 1, Alpha = 1, Weight = "high", Squash = true },
 				{ Image = "SunLimb", Size = 1, Tint = "Wine", Alpha = 0.35, Weight = "low", Squash = true },
-				{ Image = "SunBloom", Size = 1.1, Tint = { "DuskHot", "DayHot" }, Alpha = 0.3, Lift = true, Squash = true },
+				{ Image = "SunBloom", Size = 1.1, Tint = { "DuskHot", "DayHot" }, Alpha = { 0.3, 0.5 }, Lift = true, Squash = true },
 			},
 		},
 	},
@@ -206,7 +207,7 @@ local CFG = {
 			SunBloom = { Kind = "bloom", Size = 128, Power = 1.8 },
 			SunRays = { Kind = "rays", Size = 256, Count = 10, Seed = 5, Wide = 1.7 },
 			SunCrown = { Kind = "crown", Size = 320, Disc = 0.5, Arches = 3, Seed = 11 },
-			SunDay = { Kind = "face", Soft = 0.8, Size = 320, Seed = 7, Cells = 0.62, Scale = 1.7, Spots = 0.55, Centre = Theme.Sky.RedGiant.Painted.DayCentre, Edge = Theme.Sky.RedGiant.Painted.DayEdge, Rim = Theme.Sky.RedGiant.Painted.DayRim },
+			SunDay = { Kind = "face", Size = 320, Seed = 7, Cells = 0.62, Scale = 1.7, Spots = 0.55, Centre = Theme.Sky.RedGiant.Painted.DayCentre, Edge = Theme.Sky.RedGiant.Painted.DayEdge, Rim = Theme.Sky.RedGiant.Painted.DayRim },
 			SunDusk = { Kind = "face", Soft = 0.8, Size = 320, Seed = 7, Cells = 0.62, Scale = 1.7, Spots = 0.55, Centre = Theme.Sky.RedGiant.Painted.DuskCentre, Edge = Theme.Sky.RedGiant.Painted.DuskEdge, Rim = Theme.Sky.RedGiant.Painted.DuskRim },
 			SunLimb = { Kind = "limb", Size = 128 },
 			DwarfBloom = { Kind = "bloom", Size = 128, Power = 2.2 },
@@ -537,7 +538,7 @@ end
 -- For the suns and the moon: the same with soft steps between the points of the map, for a direction of any length.
 local function paintedVeil(x, y, z)
 	local map = paintedMap
-	if not map or y <= 0 then return 0 end
+	if not map then return 0 end -- just under the horizon the lowest row goes on: a sun's glow reaches down there
 	local W, H = NightClouds.W, NightClouds.H
 	local v = math.max(math.deg(math.atan2(y, math.sqrt(x * x + z * z))) / NightClouds.Top * H - 0.5, 0)
 	if v >= H - 1 then return 0 end
@@ -800,7 +801,7 @@ end
 -- One painted layer (spec from CFG.*.Painted.Layers). Inside the clip box when it fits.
 local function addImageLayer(b, spec)
 	local frac = spec.Size / b.scale
-	local l = { frames = {}, base = 1 - spec.Alpha, glow = true, image = true, weight = 1, spec = spec, size = frac }
+	local l = { frames = {}, base = 1 - (if type(spec.Alpha) == "table" then spec.Alpha[2] else spec.Alpha), glow = true, image = true, weight = 1, spec = spec, size = frac }
 	local z = #b.layers + 1
 	if b.clip and frac <= b.clip.frac + 1e-6 then
 		-- laid into the body's two pictures, see layDisc
@@ -838,10 +839,11 @@ local function paintedLook(b, high, low, skyLight)
 	for _, l in ipairs(b.layers) do
 		local spec = l.spec
 		if spec then
+			if type(spec.Alpha) == "table" then l.base = 1 - lerp(spec.Alpha[1], spec.Alpha[2], high) end
 			l.weight = if spec.Weight == "high" then high elseif spec.Weight == "low" then low else 1
 			if spec.Tint then
 				local c = if type(spec.Tint) == "table" then pal[spec.Tint[1]]:Lerp(pal[spec.Tint[2]], high) else pal[spec.Tint]
-				if spec.Lift then c = atLeast(c, math.min(CFG.RedGiant.MaxLift, skyLight + CFG.RedGiant.Lift)) end
+				if spec.Lift then c = atLeast(c, math.min(lerp(CFG.RedGiant.MaxLift[1], CFG.RedGiant.MaxLift[2], high), skyLight + CFG.RedGiant.Lift)) end
 				l.r, l.g, l.b = c.R, c.G, c.B
 				for _, f in ipairs(l.frames) do f.ImageColor3 = c end
 			end
@@ -1365,6 +1367,19 @@ function Sky.giantBehind(at: Vector3, width: number, height: number): number
 	return most
 end
 
+-- For CloudCards: how much of a card's lower half has far land behind it, 0..1. A cloud in front of a mountain takes its
+-- size away, and one that passes through the horizon's panels is cut off in a straight line.
+local LAND_POINTS = { { -0.4, -0.35 }, { 0, -0.35 }, { 0.4, -0.35 }, { -0.25, -0.05 }, { 0.25, -0.05 } } -- shares of its width and height
+function Sky.landBehind(at: Vector3, width: number, height: number): number
+	if not CFG.Horizon.Enabled then return 0 end
+	local side = Vector3.new(-at.Z, 0, at.X).Unit
+	local hit = 0
+	for _, p in ipairs(LAND_POINTS) do
+		if HorizonRing.blocked((at + side * (p[1] * width) + Vector3.new(0, p[2] * height, 0)).Unit) then hit += 1 end
+	end
+	return hit / #LAND_POINTS
+end
+
 -- For CloudCards: a function(origin, direction) giving how much of the sky that way a
 -- cloud card covers (0..1), so the suns, moon, stars and shooting stars sit behind the
 -- clouds. nil takes it away.
@@ -1697,7 +1712,7 @@ local function step(dt)
 	local visible = w.Sun * (1 - 0.85 * fog.Thick)
 	local r = bodies.RedGiant
 	placeBody(r, cam, redDir, dt)
-	local high = math.floor(smoothstep(0, 0.35, redDir.Y) * 50 + 0.5) / 50
+	local high = math.floor(smoothstep(CFG.RedGiant.High[1], CFG.RedGiant.High[2], redDir.Y) * 50 + 0.5) / 50
 	local skyLight = if hazeNow then math.floor(luminance(hazeNow) * 50 + 0.5) / 50 else 0
 	local low = math.floor((1 - smoothstep(CFG.Paint.LowSun[1], CFG.Paint.LowSun[2], redDir.Y)) * 50 + 0.5) / 50
 	if r.palette then
@@ -1708,7 +1723,7 @@ local function step(dt)
 	elseif high ~= r.high or skyLight ~= r.skyLight then
 		r.high, r.skyLight = high, skyLight
 		local core = LOOK.RedGiant.HorizonCore:Lerp(LOOK.RedGiant.Core, high)
-		setLayerColor(r.core, atLeast(core, math.min(CFG.RedGiant.MaxLift, skyLight + CFG.RedGiant.Lift)))
+		setLayerColor(r.core, atLeast(core, math.min(lerp(CFG.RedGiant.MaxLift[1], CFG.RedGiant.MaxLift[2], high), skyLight + CFG.RedGiant.Lift)))
 		local glow = LOOK.RedGiant.HorizonGlow:Lerp(LOOK.RedGiant.Glow, high)
 		for i = 1, 3 do setLayerColor(r.layers[i], glow) end
 	end
