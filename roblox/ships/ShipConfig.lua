@@ -186,6 +186,7 @@ ShipConfig.Combat = {
 	-- Damage a captain can see, in three steps: torn sails, then the main mast, then dead in the water.
 	MastSails = 0.35, -- the main mast breaks when this share of the sails is left
 	MastHealth = 0.45, -- or this share of the hull
+	MastCreak = 1.2, -- seconds it groans and sways first when fire or water brings it down; a blow snaps it at once
 	MastFall = 2.3, -- seconds from the crack until it lies over the rail
 	MastSpeed = 0.62, MastTurn = 0.8, -- what is left of her way and her rudder without it
 	MastWreck = 14, -- seconds it hangs alongside until the crew has cut it loose

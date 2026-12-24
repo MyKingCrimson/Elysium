@@ -84,6 +84,17 @@ local function setFlags(ship: any, flags: number, at: number, new: boolean?)
 	else
 		ship.view:mastUp()
 	end
+	local creaks = bit32.btest(flags, 32)
+	if creaks ~= bit32.btest(ship.flags, 32) then
+		ship.view:creak(creaks and now or nil)
+		if creaks then
+			local mast = ShipConfig.hull(ship.hull).mast
+			ShipFire.seat(ship.id, 0, mast.foot, mast.z) -- if she burns, it is seen to burn at the mast
+			if ship.id == mine then
+				UI.toast("shipMast", "The main mast is giving way", "Stand clear.", "warn", 2)
+			end
+		end
+	end
 	ship.flags = flags
 	ship.burning, ship.crippled = bit32.btest(flags, 1), bit32.btest(flags, 8)
 end

@@ -410,16 +410,20 @@ hull.box((0, -1.0, ztr(0) + 3.6), (.8, 10.4, 4.0));
 for y in (2.2, -1.2, -4.2): iron.box((0, y, ztr(0) + 3.0), (1.05, .6, 4.6))
 
 # lanterns: dwarf whale oil, dark red, held between two curved bones
-def lantern(x, y, z, k=1.0):
+def lantern(x, y, z, k=1.0, foot=None):
+    if foot:  # the iron arm that carries it out over the stern
+        f = V(*foot); e = V(x, y + .2 * k, z)
+        iron.tube(bez([f, f + (e - f) * V(.2, .1, .75), f + (e - f) * V(.8, .3, 1.05), e], 8), [.34 * k, .32 * k, .3 * k, .28 * k, .26 * k, .24 * k, .24 * k, .3 * k], 6)
+        iron.box(f, (1.1 * k, 1.3 * k, .7 * k))
     for sd in (1, -1):
         trim.tube(bez([(x, y, z), (x + sd * 1.0 * k, y + 1.0 * k, z), (x + sd * 1.05 * k, y + 2.7 * k, z), (x, y + 3.8 * k, z)], 8), [.3 * k, .26 * k, .24 * k, .22 * k, .2 * k, .18 * k, .15 * k, .1 * k], 5)
     iron.loft([[(x + r * math.cos(a), yy, z + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]] for yy, r in ((y + .75 * k, .62 * k), (y + 1.0 * k, .62 * k))], flip=True)
     lamp.loft([[(x + r * math.cos(a), yy, z + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]] for yy, r in ((y + 1.0 * k, .48 * k), (y + 1.7 * k, .6 * k), (y + 2.4 * k, .4 * k))], flip=True)
     iron.loft([[(x + r * math.cos(a), yy, z + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]] for yy, r in ((y + 2.4 * k, .68 * k), (y + 3.0 * k, .12 * k))], flip=True)
 lamp = Mesh("Lamp", "glow", 20)
-lantern(0, 24.6, ztr(20) + 1.4, 1.5)
+lantern(0, 24.6, ztr(20) + 1.4, 1.5, (0, 20.2, ztr(20) - 1.0))
 for sd in (1, -1):
-    lantern(sd * 8.0, castle(.98) + .4, 45.5, 1.0)
+    lantern(sd * 8.0, castle(.98) + .4, 45.5, 1.0, (sd * 7.2, castle(.98) - 1.6, 43.0))
 
 # ------------------------------------------------------------------ wheel, hatches, barrels, rails
 trim.tube([(math.cos(a) * 2.5, QUARTER + 3.3 + math.sin(a) * 2.5, 27.8) for a in np.linspace(0, 2 * math.pi, 21)], .26, 6, up=(0, 0, 1), cap=False)

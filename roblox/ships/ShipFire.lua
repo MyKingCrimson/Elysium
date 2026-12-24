@@ -85,7 +85,7 @@ end
 
 -- A burning bolt struck here (ship space): that is where she burns.
 function ShipFire.seat(id: number, x: number, y: number, z: number)
-	places[id] = Vector3.new(x * 0.6, y, z)
+	places[id] = Vector3.new(x * 0.6, y, z) -- a little inboard
 end
 
 local function put(id: number)

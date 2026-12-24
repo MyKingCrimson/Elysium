@@ -28,10 +28,10 @@ local quality = 2
 -- One figure in five plain pieces: { size, offset from the hips, moves with the back? }
 local PIECES: { { size: Vector3, at: Vector3, back: boolean, color: string } } = {
 	{ size = Vector3.new(1.5, 2.3, 0.9), at = Vector3.new(0, -1.15, 0), back = false, color = "Fog" },
-	{ size = Vector3.new(1.9, 2.1, 1.05), at = Vector3.new(0, 1.05, 0), back = true, color = "InkFaint" },
-	{ size = Vector3.new(0.6, 2.1, 0.7), at = Vector3.new(-1.25, 1.0, 0), back = true, color = "InkFaint" },
-	{ size = Vector3.new(0.6, 2.1, 0.7), at = Vector3.new(1.25, 1.0, 0), back = true, color = "InkFaint" },
-	{ size = Vector3.new(1.05, 1.1, 1.05), at = Vector3.new(0, 2.7, 0), back = true, color = "InkSoft" },
+	{ size = Vector3.new(1.9, 2.1, 1.05), at = Vector3.new(0, 1.05, 0), back = true, color = "InkSoft" },
+	{ size = Vector3.new(0.6, 2.1, 0.7), at = Vector3.new(-1.25, 1.0, 0), back = true, color = "InkSoft" },
+	{ size = Vector3.new(0.6, 2.1, 0.7), at = Vector3.new(1.25, 1.0, 0), back = true, color = "InkSoft" },
+	{ size = Vector3.new(1.05, 1.1, 1.05), at = Vector3.new(0, 2.7, 0), back = true, color = "Ink" },
 }
 local HIP = 2.3
 

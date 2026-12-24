@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -156,6 +156,11 @@ local function showSpars(self: any, shown: boolean)
 	end
 end
 
+-- The mast groans and sways before it gives way (at = nil: it held after all).
+function ShipView.creak(self: any, at: number?)
+	self.creakAt = at
+end
+
 -- side: 1 starboard, -1 port. at: when it cracked, on the server's clock; long ago for somebody who comes by later.
 function ShipView.mastDown(self: any, side: number, at: number)
 	if not self.mast then
@@ -188,10 +193,15 @@ end
 -- The frame that carries everything on the broken mast, or nil while it stands.
 local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 	local m = self.mast
-	if not m then
-		return nil
-	end
 	local at = ShipConfig.hull(self.hull).mast
+	if not m then
+		if not self.creakAt then
+			return nil
+		end
+		local grow = math.clamp((now - self.creakAt) / ShipConfig.Combat.MastCreak, 0, 1)
+		local sway = 0.045 * grow * math.sin((now - self.creakAt) * 9)
+		return cf * CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(0, -at.foot, -at.z)
+	end
 	local turn = fallen(now - m.at)
 	if turn >= CFG.MastFlat then
 		turn += 0.03 * math.sin(now * 1.3) -- the water lifts its top
@@ -239,7 +249,8 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
 	for _, s in self.sails do
 		local k = math.clamp((set - s.from) / (s.to - s.from), 0, 1)
 		k = k * k * (3 - 2 * k)
-		if s.torn or s.falls and broken then
+		local over = s.falls and self.mast ~= nil
+		if s.torn or over then
 			-- shot away; on the broken mast it hangs in a heap until the sea has it
 			k = s.torn and 0 or self.mast.gone and 0 or math.max(k * 0.4, 0.15)
 		end
@@ -253,7 +264,7 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
 			s.part.CFrame = base * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
 		end
 		if s.furled then
-			s.furled.Transparency = (k < 0.35 and not s.torn and not (s.falls and broken)) and 0 or 1
+			s.furled.Transparency = (k < 0.35 and not s.torn and not over) and 0 or 1
 		end
 	end
 	if sim.slam > 0.3 and now > self.sprayAt then

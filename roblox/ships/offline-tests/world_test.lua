@@ -260,6 +260,20 @@ do -- the mast: a step between torn sails and dead in the water
 	check("torn sails alone also bring it down", not d.mast)
 end
 
+do -- fire brings it down slowly: it groans first
+	local w, log = world(Stand.make("calm"))
+	local a = w:spawn("Jaeger", 0, 0, 0, 100, { owner = "Ann" })
+	local d = a.damage
+	run(w, 1)
+	d.health, d.burning = d.maxHealth * ShipConfig.Combat.MastHealth + 6, 6
+	local groans, breaks
+	run(w, 4, function(t)
+		if d.creak and not groans then groans = t end
+		if not d.mast and not breaks then breaks = t end
+	end)
+	check("a burning mast groans before it falls", groans and breaks and math.abs(breaks - groans - ShipConfig.Combat.MastCreak) < 0.1 and #log.mast == 1, string.format("%.1f s", (breaks or 0) - (groans or 0)))
+end
+
 do -- how far a leviathan's blow lays each hull over (her pushes are 14 to 26, and a fifth of it upwards)
 	for _, id in ShipConfig.HullOrder do
 		local out = {}

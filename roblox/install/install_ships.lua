@@ -207,6 +207,7 @@ ShipConfig.Combat = {
 	-- Damage a captain can see, in three steps: torn sails, then the main mast, then dead in the water.
 	MastSails = 0.35, -- the main mast breaks when this share of the sails is left
 	MastHealth = 0.45, -- or this share of the hull
+	MastCreak = 1.2, -- seconds it groans and sways first when fire or water brings it down; a blow snaps it at once
 	MastFall = 2.3, -- seconds from the crack until it lies over the rail
 	MastSpeed = 0.62, MastTurn = 0.8, -- what is left of her way and her rudder without it
 	MastWreck = 14, -- seconds it hangs alongside until the crew has cut it loose
@@ -708,7 +709,8 @@ export type Damage = {
 	openUntil: number, volley: number, volleyAt: number, lastHit: number,
 	side: number, crippled: boolean,
 	mast: boolean, wreck: number, -- the main mast stands; seconds a broken one still hangs alongside
-	mastSide: number, sinkingAt: number?, stats: { [string]: number },
+	mastSide: number, creak: number?, -- when the groaning mast gives way
+	sinkingAt: number?, stats: { [string]: number },
 }
 
 -- how much a brace takes off, as a share of BraceCut
@@ -742,14 +744,23 @@ local function countLeaks(d: Damage)
 	end
 end
 
-local function lose(d: Damage, amount: number, t: number)
+local function breakMast(d: Damage)
+	-- it falls to the side the blows came from
+	d.mast, d.creak, d.wreck, d.mastSide = false, nil, C.MastWreck, d.side
+end
+
+-- slowly: eaten away by fire or leaks, not struck.
+local function lose(d: Damage, amount: number, t: number, slowly: boolean?)
 	d.health = max(0, d.health - amount)
 	if not d.crippled and d.health <= d.maxHealth * C.Crippled then
 		d.crippled = true
 	end
 	if d.mast and (d.health <= d.maxHealth * C.MastHealth or d.sails <= d.maxSails * C.MastSails) then
-		-- it falls to the side the blows came from
-		d.mast, d.wreck, d.mastSide = false, C.MastWreck, d.side
+		if slowly then
+			d.creak = d.creak or t + C.MastCreak -- so that nobody wonders why it falls
+		else
+			breakMast(d)
+		end
 	end
 	if d.health <= 0 and not d.sinkingAt then
 		d.sinkingAt = t
@@ -819,20 +830,23 @@ function ShipDamage.tick(d: Damage, dt: number, t: number)
 	if d.sinkingAt then
 		return
 	end
+	if d.creak and t >= d.creak then
+		breakMast(d)
+	end
 	if not d.crippled then
 		d.wreck = max(0, d.wreck - dt) -- a crippled crew has other things to do than cut it loose
 	end
 	if d.burning > 0 then
 		d.burning = max(0, d.burning - dt)
 		d.sails = max(0, d.sails - 4 * dt)
-		lose(d, 12 * dt, t)
+		lose(d, 12 * dt, t, true)
 	end
 	if d.leaks > 0 then
 		-- leaks alone cripple a ship but never sink it: the crew can always still fight for it
 		local floor = d.maxHealth * C.Crippled * 0.5
 		local loss = d.leaks * C.Flood * (d.stats.flood or 1) * dt
 		if d.health > floor then
-			lose(d, min(loss, d.health - floor), t)
+			lose(d, min(loss, d.health - floor), t, true)
 		end
 	end
 end
@@ -858,13 +872,13 @@ function ShipDamage.repair(d: Damage, share: number)
 	d.burning = 0
 	d.crippled = d.health <= d.maxHealth * C.Crippled
 	if d.health > d.maxHealth * C.MastHealth and d.sails > d.maxSails * C.MastSails then
-		d.mast, d.wreck = true, 0
+		d.mast, d.creak, d.wreck = true, nil, 0
 	end
 end
 
--- What everyone can see of it, as one number for the wire: 1 burning, 2 mast gone, 4 the wreck hangs alongside, 8 dead in the water, 16 it fell to port.
+-- What everyone can see of it, as one number for the wire: 1 burning, 2 mast gone, 4 the wreck hangs alongside, 8 dead in the water, 16 it fell to port, 32 it groans and will fall.
 function ShipDamage.flags(d: Damage): number
-	return (d.burning > 0 and 1 or 0) + (d.mast and 0 or 2) + (d.wreck > 0 and 4 or 0) + (d.crippled and 8 or 0) + (d.mastSide < 0 and 16 or 0)
+	return (d.burning > 0 and 1 or 0) + (d.mast and 0 or 2) + (d.wreck > 0 and 4 or 0) + (d.crippled and 8 or 0) + (d.mastSide < 0 and 16 or 0) + (d.creak and 32 or 0)
 end
 
 -- What the damage does to the sailing, for ShipSim's mods.
@@ -1856,7 +1870,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipView', class = 'ModuleSc
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -2011,6 +2025,11 @@ local function showSpars(self: any, shown: boolean)
 	end
 end
 
+-- The mast groans and sways before it gives way (at = nil: it held after all).
+function ShipView.creak(self: any, at: number?)
+	self.creakAt = at
+end
+
 -- side: 1 starboard, -1 port. at: when it cracked, on the server's clock; long ago for somebody who comes by later.
 function ShipView.mastDown(self: any, side: number, at: number)
 	if not self.mast then
@@ -2043,10 +2062,15 @@ end
 -- The frame that carries everything on the broken mast, or nil while it stands.
 local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 	local m = self.mast
-	if not m then
-		return nil
-	end
 	local at = ShipConfig.hull(self.hull).mast
+	if not m then
+		if not self.creakAt then
+			return nil
+		end
+		local grow = math.clamp((now - self.creakAt) / ShipConfig.Combat.MastCreak, 0, 1)
+		local sway = 0.045 * grow * math.sin((now - self.creakAt) * 9)
+		return cf * CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(0, -at.foot, -at.z)
+	end
 	local turn = fallen(now - m.at)
 	if turn >= CFG.MastFlat then
 		turn += 0.03 * math.sin(now * 1.3) -- the water lifts its top
@@ -2094,7 +2118,8 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
 	for _, s in self.sails do
 		local k = math.clamp((set - s.from) / (s.to - s.from), 0, 1)
 		k = k * k * (3 - 2 * k)
-		if s.torn or s.falls and broken then
+		local over = s.falls and self.mast ~= nil
+		if s.torn or over then
 			-- shot away; on the broken mast it hangs in a heap until the sea has it
 			k = s.torn and 0 or self.mast.gone and 0 or math.max(k * 0.4, 0.15)
 		end
@@ -2108,7 +2133,7 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
 			s.part.CFrame = base * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
 		end
 		if s.furled then
-			s.furled.Transparency = (k < 0.35 and not s.torn and not (s.falls and broken)) and 0 or 1
+			s.furled.Transparency = (k < 0.35 and not s.torn and not over) and 0 or 1
 		end
 	end
 	if sim.slam > 0.3 and now > self.sprayAt then
@@ -2322,6 +2347,17 @@ local function setFlags(ship: any, flags: number, at: number, new: boolean?)
 		end
 	else
 		ship.view:mastUp()
+	end
+	local creaks = bit32.btest(flags, 32)
+	if creaks ~= bit32.btest(ship.flags, 32) then
+		ship.view:creak(creaks and now or nil)
+		if creaks then
+			local mast = ShipConfig.hull(ship.hull).mast
+			ShipFire.seat(ship.id, 0, mast.foot, mast.z) -- if she burns, it is seen to burn at the mast
+			if ship.id == mine then
+				UI.toast("shipMast", "The main mast is giving way", "Stand clear.", "warn", 2)
+			end
+		end
 	end
 	ship.flags = flags
 	ship.burning, ship.crippled = bit32.btest(flags, 1), bit32.btest(flags, 8)

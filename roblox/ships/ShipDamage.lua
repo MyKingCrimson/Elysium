@@ -19,7 +19,8 @@ export type Damage = {
 	openUntil: number, volley: number, volleyAt: number, lastHit: number,
 	side: number, crippled: boolean,
 	mast: boolean, wreck: number, -- the main mast stands; seconds a broken one still hangs alongside
-	mastSide: number, sinkingAt: number?, stats: { [string]: number },
+	mastSide: number, creak: number?, -- when the groaning mast gives way
+	sinkingAt: number?, stats: { [string]: number },
 }
 
 -- how much a brace takes off, as a share of BraceCut
@@ -53,14 +54,23 @@ local function countLeaks(d: Damage)
 	end
 end
 
-local function lose(d: Damage, amount: number, t: number)
+local function breakMast(d: Damage)
+	-- it falls to the side the blows came from
+	d.mast, d.creak, d.wreck, d.mastSide = false, nil, C.MastWreck, d.side
+end
+
+-- slowly: eaten away by fire or leaks, not struck.
+local function lose(d: Damage, amount: number, t: number, slowly: boolean?)
 	d.health = max(0, d.health - amount)
 	if not d.crippled and d.health <= d.maxHealth * C.Crippled then
 		d.crippled = true
 	end
 	if d.mast and (d.health <= d.maxHealth * C.MastHealth or d.sails <= d.maxSails * C.MastSails) then
-		-- it falls to the side the blows came from
-		d.mast, d.wreck, d.mastSide = false, C.MastWreck, d.side
+		if slowly then
+			d.creak = d.creak or t + C.MastCreak -- so that nobody wonders why it falls
+		else
+			breakMast(d)
+		end
 	end
 	if d.health <= 0 and not d.sinkingAt then
 		d.sinkingAt = t
@@ -130,20 +140,23 @@ function ShipDamage.tick(d: Damage, dt: number, t: number)
 	if d.sinkingAt then
 		return
 	end
+	if d.creak and t >= d.creak then
+		breakMast(d)
+	end
 	if not d.crippled then
 		d.wreck = max(0, d.wreck - dt) -- a crippled crew has other things to do than cut it loose
 	end
 	if d.burning > 0 then
 		d.burning = max(0, d.burning - dt)
 		d.sails = max(0, d.sails - 4 * dt)
-		lose(d, 12 * dt, t)
+		lose(d, 12 * dt, t, true)
 	end
 	if d.leaks > 0 then
 		-- leaks alone cripple a ship but never sink it: the crew can always still fight for it
 		local floor = d.maxHealth * C.Crippled * 0.5
 		local loss = d.leaks * C.Flood * (d.stats.flood or 1) * dt
 		if d.health > floor then
-			lose(d, min(loss, d.health - floor), t)
+			lose(d, min(loss, d.health - floor), t, true)
 		end
 	end
 end
@@ -169,13 +182,13 @@ function ShipDamage.repair(d: Damage, share: number)
 	d.burning = 0
 	d.crippled = d.health <= d.maxHealth * C.Crippled
 	if d.health > d.maxHealth * C.MastHealth and d.sails > d.maxSails * C.MastSails then
-		d.mast, d.wreck = true, 0
+		d.mast, d.creak, d.wreck = true, nil, 0
 	end
 end
 
--- What everyone can see of it, as one number for the wire: 1 burning, 2 mast gone, 4 the wreck hangs alongside, 8 dead in the water, 16 it fell to port.
+-- What everyone can see of it, as one number for the wire: 1 burning, 2 mast gone, 4 the wreck hangs alongside, 8 dead in the water, 16 it fell to port, 32 it groans and will fall.
 function ShipDamage.flags(d: Damage): number
-	return (d.burning > 0 and 1 or 0) + (d.mast and 0 or 2) + (d.wreck > 0 and 4 or 0) + (d.crippled and 8 or 0) + (d.mastSide < 0 and 16 or 0)
+	return (d.burning > 0 and 1 or 0) + (d.mast and 0 or 2) + (d.wreck > 0 and 4 or 0) + (d.crippled and 8 or 0) + (d.mastSide < 0 and 16 or 0) + (d.creak and 32 or 0)
 end
 
 -- What the damage does to the sailing, for ShipSim's mods.
