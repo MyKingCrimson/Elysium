@@ -336,7 +336,7 @@ local drawn: { [string]: Drawn } = {
 	au_watch_1 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
 	au_watch_2 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
 	as_weigher = { shirt = "CopperroofShirt", legs = "CopperroofLegs" },
-	as_fitter = { shirt = "DeephallShirt", legs = "DeephallLegs" },
+	as_fitter = { shirt = "TerraceShirt", legs = "TerraceLegs" },
 	as_liftman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e2d6b8"), legs = "ClothTrousers", legsDye = Color3.fromHex("4a5662") },
 	as_washer = { shirt = "BakerShirt", legs = "MuleteerLegs" },
 	as_bellringer = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6248"), legs = "ViaticBreeches" },
@@ -347,7 +347,7 @@ local drawn: { [string]: Drawn } = {
 	as_apprentice = { shirt = "LinenShirt", shirtDye = Color3.fromHex("9fb0b8"), legs = "ClothTrousers", legsDye = Color3.fromHex("5c6874") },
 	as_neighbour = { shirt = "WoolTunic", shirtDye = Color3.fromHex("8f7f9a"), legs = "ClothTrousers", legsDye = Color3.fromHex("a08c6a") },
 	as_market = { shirt = "BlouseShirt", legs = "BlouseLegs" },
-	as_terrace = { shirt = "DeephallShirt", legs = "DeephallLegs" },
+	as_terrace = { shirt = "TerraceShirt", legs = "TerraceLegs" },
 	as_student = { shirt = "StudentShirt", legs = "StudentLegs" },
 	wo_warner = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7a7468"), legs = "HedgelaneLegs" },
 	ow_flowers = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("efe6d2"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
@@ -436,13 +436,13 @@ local plain = {
 	common = 8,
 	outfits = { villager = true, villager_c = true, child = true, shrine = true, sister = true, scholar = true, tavern = true, innkeeper = true, kairos_clerk = true, asthopholean = true },
 	legs = {
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7a6248") }, -- walnut
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("5c6874") }, -- slate
+		{ legs = "PlainWool", legsDye = Color3.fromHex("7a6248") }, -- walnut
+		{ legs = "PlainCanvas", legsDye = Color3.fromHex("5c6874") }, -- slate
 		{ legs = "BelethLegwraps" }, -- brown wool
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("a08c6a") }, -- oat
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("66704e") }, -- moss
+		{ legs = "PlainLinen", legsDye = Color3.fromHex("a08c6a") }, -- oat
+		{ legs = "PlainCord", legsDye = Color3.fromHex("66704e") }, -- moss
 		{ legs = "ViaticBreeches", legsDye = Color3.fromHex("e8dcc8") }, -- ochre
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7c5650") }, -- faded madder
+		{ legs = "PlainWool", legsDye = Color3.fromHex("7c5650") }, -- faded madder
 		{ legs = "AshLegBindings" }, -- grey, bound
 		{ legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5238") }, -- tanned hide
 		{ legs = "LeatherBreeches", legsDye = Color3.fromHex("8a4e38") }, -- red hide

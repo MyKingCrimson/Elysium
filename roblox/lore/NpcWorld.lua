@@ -379,7 +379,7 @@ local extras: { Extra } = {
 	{ id = "fi_binder", name = "Sheaf binder", role = "The fields", place = "golden_road.fields", needs = "golden_road.fields", rest = "fields/harvest_binder", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "fields",
 		look = { size = { 1, 1.03, 1.03, 1 }, body = "Female", face = "Bright", skin = 1, brow = 3, hair = "SingleBraid", hairDye = 6 } },
 	{ id = "fi_loader", name = "Sheaf loader", role = "The fields", place = "golden_road.fields", needs = "golden_road.fields", rest = "fields/harvest_loader", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "fields",
-		look = { size = { 1.07, 1.12, 1.1, 1.02 }, face = "Gentle", skin = 5, brow = 2, hair = "ShortLocs", hairDye = 2, beard = "Boxed", beardDye = 2 } },
+		look = { size = { 1.07, 1.12, 1.1, 1.02 }, face = "Gentle", skin = 5, brow = 2, hair = "Cornrows", hairDye = 2, beard = "Boxed", beardDye = 2 } },
 	{ id = "ww_stacker", name = "Charcoal burner", role = "The working wood", place = "golden_road.working_wood", needs = "golden_road.working_wood", rest = "working_wood/burner_stack", offset = { 0, 0, 0 }, outfit = "brannock", race = "Dwarf", barks = "working_wood",
 		look = { face = "Steady", skin = 2, hair = "LowTied", hairDye = 10, beard = "OnePlait", beardDye = 10 } },
 	{ id = "ww_watcher", name = "Charcoal burner", role = "The working wood", place = "golden_road.working_wood", needs = "golden_road.working_wood", rest = "working_wood/burner_watch", offset = { 0, 0, 0 }, outfit = "villager", race = "Tiefling", barks = "working_wood",

@@ -66,6 +66,16 @@ def was(rel: str, commit: str) -> str:
     return subprocess.run(["git", "show", f"{commit}:roblox/lore/{rel}"], cwd=ROOT, capture_output=True, text=True, check=True).stdout
 
 
+def dressed(text: str) -> str:
+    """NpcOutfits as EIGHT stands in the place since Dec 24 2026, 00:58 Brussels: plain trousers of their own cloth, the terrace clothes renamed."""
+    for a, b in (('"DeephallShirt"', '"TerraceShirt"'), ('"DeephallLegs"', '"TerraceLegs"'), *(
+            (f'legs = "ClothTrousers", legsDye = Color3.fromHex("{dye}") }}, --', f'legs = "{legs}", legsDye = Color3.fromHex("{dye}") }}, --')
+            for dye, legs in (("7a6248", "PlainWool"), ("5c6874", "PlainCanvas"), ("a08c6a", "PlainLinen"), ("66704e", "PlainCord"), ("7c5650", "PlainWool")))):
+        assert a in text, a
+        text = text.replace(a, b)
+    return text
+
+
 def number(text: str) -> int:
     """The same sum as in the installer: tells whether a script still holds a text we know."""
     h = 7
@@ -98,6 +108,10 @@ for where, name, rel, commit in SCRIPTS:
         if name not in ("LifeCraftThree", "LifeCraftFour"):  # came later
             texts.append(was(rel, TOWNS))
         texts.append(was(rel, EIGHT))
+        if name == "NpcOutfits":
+            texts.append(dressed(was(rel, EIGHT)))
+        if name == "NpcWorld":  # the sheaf loader's hair, flat under the straw hat (the same turn)
+            texts.append(was(rel, EIGHT).replace('face = "Gentle", skin = 5, brow = 2, hair = "ShortLocs"', 'face = "Gentle", skin = 5, brow = 2, hair = "Cornrows"'))
     else:
         texts = [old, new] + ([was(rel, REPAIRED), was(rel, HARBOUR)] if TURN != "harbour" else []) + ([was(rel, BAY)] if TURN != "harbour" else []) + ([was(rel, BAY_MAPS)] if TURN == "auramvale" else [])
     known = {number(t) for t in texts}

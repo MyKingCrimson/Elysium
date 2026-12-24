@@ -3575,7 +3575,7 @@ end
 
 return M
 ]=] },
-	{ where = "story", name = "NpcWorld", known = { 1110427338, 1794191899, 1816153377, 1934377278 }, awake = [=[
+	{ where = "story", name = "NpcWorld", known = { 1091742399, 1110427338, 1572844387, 1794191899, 1816153377 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3960,7 +3960,7 @@ local extras: { Extra } = {
 	{ id = "fi_binder", name = "Sheaf binder", role = "The fields", place = "golden_road.fields", needs = "golden_road.fields", rest = "fields/harvest_binder", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "fields",
 		look = { size = { 1, 1.03, 1.03, 1 }, body = "Female", face = "Bright", skin = 1, brow = 3, hair = "SingleBraid", hairDye = 6 } },
 	{ id = "fi_loader", name = "Sheaf loader", role = "The fields", place = "golden_road.fields", needs = "golden_road.fields", rest = "fields/harvest_loader", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "fields",
-		look = { size = { 1.07, 1.12, 1.1, 1.02 }, face = "Gentle", skin = 5, brow = 2, hair = "ShortLocs", hairDye = 2, beard = "Boxed", beardDye = 2 } },
+		look = { size = { 1.07, 1.12, 1.1, 1.02 }, face = "Gentle", skin = 5, brow = 2, hair = "Cornrows", hairDye = 2, beard = "Boxed", beardDye = 2 } },
 	{ id = "ww_stacker", name = "Charcoal burner", role = "The working wood", place = "golden_road.working_wood", needs = "golden_road.working_wood", rest = "working_wood/burner_stack", offset = { 0, 0, 0 }, outfit = "brannock", race = "Dwarf", barks = "working_wood",
 		look = { face = "Steady", skin = 2, hair = "LowTied", hairDye = 10, beard = "OnePlait", beardDye = 10 } },
 	{ id = "ww_watcher", name = "Charcoal burner", role = "The working wood", place = "golden_road.working_wood", needs = "golden_road.working_wood", rest = "working_wood/burner_watch", offset = { 0, 0, 0 }, outfit = "villager", race = "Tiefling", barks = "working_wood",
@@ -6589,7 +6589,7 @@ local places: { [string]: { Bark } } = {
 
 return { rules = rules, places = places }
 ]=] },
-	{ where = "story", name = "NpcOutfits", known = { 908993735, 987190312, 1272775172, 1931766191 }, awake = [=[
+	{ where = "story", name = "NpcOutfits", known = { 149616048, 908993735, 1272775172, 1374487949, 1931766191 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -6931,7 +6931,7 @@ local drawn: { [string]: Drawn } = {
 	au_watch_1 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
 	au_watch_2 = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("c8b48c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a4e42") },
 	as_weigher = { shirt = "CopperroofShirt", legs = "CopperroofLegs" },
-	as_fitter = { shirt = "DeephallShirt", legs = "DeephallLegs" },
+	as_fitter = { shirt = "TerraceShirt", legs = "TerraceLegs" },
 	as_liftman = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e2d6b8"), legs = "ClothTrousers", legsDye = Color3.fromHex("4a5662") },
 	as_washer = { shirt = "BakerShirt", legs = "MuleteerLegs" },
 	as_bellringer = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6248"), legs = "ViaticBreeches" },
@@ -6942,7 +6942,7 @@ local drawn: { [string]: Drawn } = {
 	as_apprentice = { shirt = "LinenShirt", shirtDye = Color3.fromHex("9fb0b8"), legs = "ClothTrousers", legsDye = Color3.fromHex("5c6874") },
 	as_neighbour = { shirt = "WoolTunic", shirtDye = Color3.fromHex("8f7f9a"), legs = "ClothTrousers", legsDye = Color3.fromHex("a08c6a") },
 	as_market = { shirt = "BlouseShirt", legs = "BlouseLegs" },
-	as_terrace = { shirt = "DeephallShirt", legs = "DeephallLegs" },
+	as_terrace = { shirt = "TerraceShirt", legs = "TerraceLegs" },
 	as_student = { shirt = "StudentShirt", legs = "StudentLegs" },
 	wo_warner = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7a7468"), legs = "HedgelaneLegs" },
 	ow_flowers = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("efe6d2"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
@@ -7031,13 +7031,13 @@ local plain = {
 	common = 8,
 	outfits = { villager = true, villager_c = true, child = true, shrine = true, sister = true, scholar = true, tavern = true, innkeeper = true, kairos_clerk = true, asthopholean = true },
 	legs = {
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7a6248") }, -- walnut
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("5c6874") }, -- slate
+		{ legs = "PlainWool", legsDye = Color3.fromHex("7a6248") }, -- walnut
+		{ legs = "PlainCanvas", legsDye = Color3.fromHex("5c6874") }, -- slate
 		{ legs = "BelethLegwraps" }, -- brown wool
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("a08c6a") }, -- oat
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("66704e") }, -- moss
+		{ legs = "PlainLinen", legsDye = Color3.fromHex("a08c6a") }, -- oat
+		{ legs = "PlainCord", legsDye = Color3.fromHex("66704e") }, -- moss
 		{ legs = "ViaticBreeches", legsDye = Color3.fromHex("e8dcc8") }, -- ochre
-		{ legs = "ClothTrousers", legsDye = Color3.fromHex("7c5650") }, -- faded madder
+		{ legs = "PlainWool", legsDye = Color3.fromHex("7c5650") }, -- faded madder
 		{ legs = "AshLegBindings" }, -- grey, bound
 		{ legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5238") }, -- tanned hide
 		{ legs = "LeatherBreeches", legsDye = Color3.fromHex("8a4e38") }, -- red hide

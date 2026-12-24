@@ -5,11 +5,11 @@ local OLD, NEW = "Maren Holt", "Bettany Alder"
 local stables = workspace:FindFirstChild("HearthholmStables")
 local changed = {}
 for _, d in ipairs(stables and stables:GetDescendants() or {}) do
-	if d:IsA("Humanoid") and d.DisplayName == OLD then
-		d.DisplayName = NEW
+	if d:IsA("Humanoid") and string.find(d.DisplayName, OLD, 1, true) then
+		d.DisplayName = string.gsub(d.DisplayName, OLD, NEW)
 		table.insert(changed, "the name over the head")
-	elseif d:IsA("ProximityPrompt") and d.ObjectText == OLD then
-		d.ObjectText = NEW
+	elseif d:IsA("ProximityPrompt") and string.find(d.ObjectText, OLD, 1, true) then
+		d.ObjectText = string.gsub(d.ObjectText, OLD, NEW)
 		table.insert(changed, "the prompt")
 	end
 	if d.Name == OLD then
