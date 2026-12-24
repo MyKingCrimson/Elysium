@@ -1,71 +1,126 @@
 --!strict
 -- Purpose: the attacks of every creature of CreatureData as CombatServer fights them: numbers, frames, and what the striking parts touch.
--- Dependencies: CreatureData, Kinematics, the creatures' motion modules (the frames players see).
--- Public: CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale?) -> frame? } | nil.
+-- Dependencies: CreatureData, CreatureReach (where the parts are), Kinematics, ClingerMotion (its leap).
+-- Public: CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale, char) -> frame? } | nil.
+--
+-- char's attribute Near: studs to whom it strikes; the parts of some reach out to there.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local KIN = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
+local REACH = require(script.Parent:WaitForChild("CreatureReach")) :: any
 
 local FPS = 60
-local SAMPLE = 0.5 -- frames between two looks at the striking parts
+local THICK = { Clinger = 0.35, Keeper = 0.35, Stooper = 0.5, ElderMind = 0.7 } -- studs, half of what strikes
+local AGAIN = { Volley = 13 } -- frames after which the next lance of a volley can wound the same person
 
-type Frames = { hit: { number }, free: number, frames: number } -- it strikes from..to, may turn and walk again, ends
-type Way = {
-	frames: { [string]: Frames },
-	thick: number, -- studs, half of what strikes
-	lines: (id: string, frame: number) -> { { Vector3 } }, -- the striking parts at a frame, each a row of points in the axes of the root
-}
+type Frames = { hit: { number }, free: number, frames: number } -- it strikes from..to, may begin another, ends
+type Line = { Vector3 } -- a row of points in the axes of the root part
+type Way = { frames: { [string]: Frames }, lines: (id: string, frame: number, near: number) -> { Line }? }
 
 local leap = CLINGER.Leap
 local WAYS: { [string]: Way } = {
 	Clinger = { -- all of it is the blow; the root itself flies
 		frames = { Leap = { hit = { leap.Spring * FPS, leap.Land * FPS }, free = leap.Settled * FPS, frames = leap.Settled * FPS } },
-		thick = 0.35,
 		lines = function() return { { Vector3.new(0, 0, -0.9), Vector3.new(0, 0, 0.9) } } end,
 	},
 }
 
+-- The large ones: from the table, seen from the middle of the root part.
+local function baked(kind: string): Way
+	local def, table_ = DATA.Kinds[kind], REACH[kind]
+	local down = Vector3.new(0, def.float + def.root.Y / 2, 0)
+	local rows: { [string]: { { near: number, at: { { Line } } } } } = {}
+	for id, attack in table_ do
+		rows[id] = {}
+		for near, frames in attack.near do
+			local at = {}
+			for i, lines in frames do
+				at[i] = {}
+				for n, flatRow in lines do
+					local line: Line = {}
+					for k = 1, #flatRow, 3 do table.insert(line, Vector3.new(flatRow[k], flatRow[k + 1], flatRow[k + 2]) - down) end
+					at[i][n] = line
+				end
+			end
+			table.insert(rows[id], { near = near, at = at })
+		end
+	end
+	return {
+		frames = table_,
+		lines = function(id: string, frame: number, near: number): { Line }?
+			local best, least = nil, math.huge
+			for _, row in rows[id] do
+				local off = math.abs(row.near - near)
+				if off < least then best, least = row, off end
+			end
+			return best and best.at[frame - table_[id].hit[1] + 1]
+		end,
+	}
+end
+
 local CreatureStrikes = {}
 local made: { [string]: any } = {}
 
-local function build(kind: string, id: string): any
-	local n, f = DATA.Kinds[kind].attacks[id], WAYS[kind].frames[id]
+local function build(kind: string, id: string, f: Frames): any
+	local n = DATA.Kinds[kind].attacks[id]
+	local to = if id == "Stamp" then f.hit[1] + DATA.Ring.Seconds * FPS else f.hit[2] -- a stamp wounds as long as its ring runs
+	local ends = math.max(f.free, to + 1)
 	return {
 		id = id, kind = n.kind,
 		-- the fields every attack of the game has (Movesets.attackOf)
 		atk = {
 			Damage = n.damage, Poise = n.poise, Cost = 0, Stun = n.stun, Knockback = n.knockback, Lift = 0,
-			Windup = f.hit[1] / FPS, Active = (f.hit[2] - f.hit[1]) / FPS, Recovery = (f.frames - f.hit[2]) / FPS,
-			HyperArmor = false, Zone = "mid", Kind = n.kind, Move = id, Anim = { id }, Range = n.reach[2], Cone = 0.35,
+			Windup = f.hit[1] / FPS, Active = (to - f.hit[1]) / FPS, Recovery = (ends - to) / FPS,
+			HyperArmor = n.armor == true, Zone = "mid", Kind = n.kind, Move = id, Anim = { id }, Range = n.reach[2], Cone = 0.35,
 		},
-		move = { id = id, kind = n.kind, type = "blunt", zone = "mid" },
-		clip = { len = f.frames, startup = f.hit[1], recovery = f.frames - f.hit[2],
-			marks = { HitStart = f.hit[1], HitEnd = f.hit[2], Cancel = f.free } },
+		move = { id = id, kind = n.kind, type = "blunt", armor = n.armor, zone = "mid", rehit = AGAIN[id] },
+		clip = { len = ends, startup = f.hit[1], recovery = ends - to, marks = { HitStart = f.hit[1], HitEnd = to, Cancel = f.free } },
 	}
 end
 
+-- The ring of a stamp: whoever stands where it passes, and is neither over it nor already behind it.
+local function ring(kind: string, from: number, to: number, hit: number, a: Vector3, b: Vector3): number?
+	local R, def = DATA.Ring, DATA.Kinds[kind]
+	local feet = math.min(a.Y, b.Y) + def.float + def.root.Y / 2
+	if feet > R.High + 0.4 then return nil end -- 0.4: where the capsule of someone standing begins
+	local far = Vector3.new(a.X, 0, a.Z + R.Ahead).Magnitude
+	local inner, outer = DATA.ringAt((from - hit) / FPS), DATA.ringAt((to - hit) / FPS)
+	if from <= hit then inner = 0 end -- where the claws come down
+	return if far >= inner - R.Thick and far <= outer + R.Thick then to else nil
+end
+
 function CreatureStrikes.of(kind: string): any
-	local way = WAYS[kind]
-	if not (way and DATA.Kinds[kind]) then return nil end
 	local found = made[kind]
 	if found then return found end
+	if not DATA.Kinds[kind] then return nil end
+	local way = WAYS[kind] or baked(kind)
+	local thick = THICK[kind]
 	local attacks: { [string]: any } = {}
 	found = {
 		start = function(id: string): any
 			if not way.frames[id] then return nil end
-			attacks[id] = attacks[id] or build(kind, id)
+			attacks[id] = attacks[id] or build(kind, id, way.frames[id])
 			return attacks[id]
 		end,
 		-- the first frame between `from` and `to` at which a striking part meets the capsule q0 q1 (world), or nil
-		touch = function(id: string, from: number, to: number, root: CFrame, q0: Vector3, q1: Vector3, radius: number): number?
+		touch = function(id: string, from: number, to: number, root: CFrame, q0: Vector3, q1: Vector3, radius: number, _scale: number?, char: Model): number?
 			local a, b = root:PointToObjectSpace(q0), root:PointToObjectSpace(q1)
-			for sample = math.floor(from / SAMPLE), math.floor(to / SAMPLE) do
-				for _, line in way.lines(id, sample * SAMPLE) do
+			if id == "Stamp" then return ring(kind, from, to, way.frames[id].hit[1], a, b) end
+			local near = (char:GetAttribute("Near") or 0) :: number
+			local before: { Line }? = nil
+			for frame = math.floor(from), math.floor(to) do
+				local lines = way.lines(id, frame, near)
+				for n, line in lines or {} do
+					local tip, was = line[#line], before and before[n]
+					local touched = was ~= nil and KIN.segDist(was[#was], tip, a, b) <= radius + thick -- the way its end came
 					for i = 1, #line - 1 do
-						if KIN.segDist(line[i], line[i + 1], a, b) <= radius + way.thick then return math.clamp(sample * SAMPLE, from, to) end
+						if touched then break end
+						touched = KIN.segDist(line[i], line[i + 1], a, b) <= radius + thick
 					end
+					if touched then return math.clamp(frame, from, to) end
 				end
+				before = lines
 			end
 			return nil
 		end,

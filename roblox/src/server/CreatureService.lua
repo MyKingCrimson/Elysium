@@ -19,6 +19,7 @@ local CFG = DATA.Service
 export type Flight = { at: (seconds: number) -> CFrame, since: number, span: number, done: () -> () }
 export type Beast = {
 	kind: string, def: any, mind: any, model: Model, root: BasePart, hum: Humanoid, lift: CFrame,
+	facing: AlignOrientation?, -- the large ones turn slowly, by this
 	home: Vector3, calm: boolean, mode: string, since: number, prey: Model?, preyValue: ObjectValue,
 	flight: Flight?, thinkAt: number, own: { [string]: any }, links: { RBXScriptConnection },
 }
@@ -97,6 +98,35 @@ function World.turn(b: Beast, to: Vector3)
 	if (flat - at).Magnitude > 0.1 then b.root.CFrame = CFrame.lookAt(at, flat) end
 end
 
+-- Towards a spot, as fast as it is told. A large one turns first, and walks the way it looks.
+function World.go(b: Beast, to: Vector3, speed: number)
+	b.hum.WalkSpeed = speed
+	local facing = b.facing
+	if not facing then
+		b.hum:MoveTo(to)
+		return
+	end
+	local off = World.face(b, to)
+	b.hum:Move(b.root.CFrame.LookVector * math.clamp(1.25 * math.cos(off), 0, 1))
+end
+
+function World.halt(b: Beast)
+	if b.facing then b.hum:Move(Vector3.zero) else b.hum:MoveTo(b.root.Position) end
+end
+
+-- Turns a large one towards a spot, no faster than it can; returns the radians still to go (left is more).
+function World.face(b: Beast, to: Vector3): number
+	local facing, off = b.facing, b.root.CFrame:PointToObjectSpace(Vector3.new(to.X, b.root.Position.Y, to.Z))
+	if off.Magnitude < 0.5 then return 0 end
+	if facing then facing.CFrame = CFrame.lookAt(Vector3.zero, Vector3.new(to.X - b.root.Position.X, 0, to.Z - b.root.Position.Z)) end
+	return math.atan2(-off.X, -off.Z)
+end
+
+-- It stays turned as it is.
+function World.keep(b: Beast)
+	if b.facing then b.facing.CFrame = b.root.CFrame.Rotation end
+end
+
 -- Out of the hands of physics: from now on it is where the service puts it. Or back again.
 function World.carry(b: Beast, carried: boolean)
 	b.hum.EvaluateStateMachine = not carried
@@ -148,6 +178,28 @@ local function forget(model: Model)
 	end
 end
 
+local function turner(root: BasePart, speed: number): AlignOrientation
+	local at = Instance.new("Attachment")
+	at.Parent = root
+	local facing = Instance.new("AlignOrientation")
+	facing.Mode, facing.Attachment0 = Enum.OrientationAlignmentMode.OneAttachment, at
+	facing.MaxTorque, facing.Responsiveness, facing.MaxAngularVelocity = math.huge, 12, speed
+	facing.CFrame = root.CFrame.Rotation
+	facing.Parent = root
+	return facing
+end
+
+-- Its body for blades, seen from the middle of its root part; and how far the farthest of it is.
+local function bodiesOf(def: any): ({ any }?, number)
+	if not def.bodies then return nil, 0 end
+	local down, list, size = Vector3.new(0, def.float + def.root.Y / 2, 0), {}, 0
+	for _, body in def.bodies do
+		table.insert(list, { from = body.from - down, to = body.to - down, radius = body.radius })
+		size = math.max(size, (body.from - down).Magnitude, (body.to - down).Magnitude)
+	end
+	return list, size
+end
+
 local function build(kind: string, def: any): (Model, BasePart, Humanoid)
 	local model = Instance.new("Model")
 	model.Name = def.name
@@ -163,6 +215,7 @@ local function build(kind: string, def: any): (Model, BasePart, Humanoid)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Climbing, false)
 	hum:SetStateEnabled(Enum.HumanoidStateType.FallingDown, false)
 	hum:SetStateEnabled(Enum.HumanoidStateType.Ragdoll, false)
+	hum.AutoRotate = def.turn == nil
 	hum.Parent = model
 	model:SetAttribute("Kind", kind)
 	return model, root, hum
@@ -187,16 +240,25 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 		warn("CreatureService: " .. kind .. " has no body: " .. tostring(err))
 		return nil
 	end
+	-- until a client moves them, the meshes stand where the model was made to stand: `height` studs over the ground
+	local toOrigin = lift:Inverse() * CFrame.new(0, def.height or 0, 0)
+	for _, weld in model:GetDescendants() do
+		if weld:IsA("Weld") and weld.Part0 == root then weld.C0 = toOrigin * weld.C0 end
+	end
+	local facing = if def.turn then turner(root, def.turn) else nil
 	model.Parent = folder
 	root:SetNetworkOwner(nil)
-	if not World.combat("register", model, { creature = kind, strikes = kind, walkSpeed = def.speed, hit = def.hit, weapon = { Creature = true, Reach = def.root.Z } }) then
+	local bodies, size = bodiesOf(def)
+	local far = 0
+	for _, attack in def.attacks do far = math.max(far, attack.reach[2]) end
+	if not World.combat("register", model, { creature = kind, strikes = kind, walkSpeed = def.speed, hit = def.hit, bodies = bodies, size = size, weapon = { Creature = true, Reach = far } }) then
 		model:Destroy()
 		warn("CreatureService: CombatServer does not know the hook CombatNPC")
 		return nil
 	end
 	hum.WalkSpeed = def.stroll
 	local b: Beast = {
-		kind = kind, def = def, mind = mind, model = model, root = root, hum = hum, lift = lift,
+		kind = kind, def = def, mind = mind, model = model, root = root, hum = hum, lift = lift, facing = facing,
 		home = ground, calm = options ~= nil and options.calm == true, mode = "roam", since = os.clock(), prey = nil, preyValue = preyValue,
 		flight = nil, thinkAt = 0, own = {}, links = {},
 	}

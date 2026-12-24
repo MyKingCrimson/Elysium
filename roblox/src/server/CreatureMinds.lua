@@ -1,9 +1,10 @@
 --!strict
 -- Purpose: what each creature of CreatureData does, and when: one table of functions per `mind`.
--- Dependencies: CreatureData; CreatureService hands its World over (what a mind may do and ask); ClingerMotion (the leap players see).
+-- Dependencies: CreatureData, CreatureReach (when an attack begins to strike); CreatureService hands its World over (what a mind may do and ask); ClingerMotion (the leap players see).
 -- Public: start(world); per mind think(b, now) up to ThinkHz times a second, beat(b, now) every frame, struck(b, target, attack, result), died(b), gone(b).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
+local REACH = require(script.Parent:WaitForChild("CreatureReach")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
 
 local CreatureMinds: { [string]: any } = {}
@@ -236,6 +237,163 @@ function Clinger.gone(b: any)
 end
 
 CreatureMinds.Clinger = Clinger
+
+---------------------------------------------------------------------------
+-- A Hunter: the large ones on their legs. It strolls about its home, watches you, comes, rouses itself and strikes, one attack after another.
+-- Every attack is chosen by how far you are; it follows you with its body while it winds up, and no longer once it strikes.
+---------------------------------------------------------------------------
+local Hunter = {}
+local PATIENT = 2.5 -- seconds it tries to come near enough for the attack it has in mind
+local LOCKS = 14 -- frames before the first one that wounds from which on it no longer turns with you
+
+local function show(b: any, mode: string)
+	if b.mode ~= mode then World.show(b, mode) end
+end
+
+local function flatDistance(b: any, to: Vector3): number
+	return flat(to - b.root.Position).Magnitude
+end
+
+-- One that reaches this far; not the last one again if there is another.
+local function choose(b: any, dist: number): string?
+	local fits: { string } = {}
+	for id, attack in b.def.attacks do
+		if dist >= attack.reach[1] and dist <= attack.reach[2] then table.insert(fits, id) end
+	end
+	if #fits == 0 then return nil end
+	table.sort(fits)
+	local last = table.find(fits, b.own.last)
+	if last and #fits > 1 then table.remove(fits, last) end
+	return fits[math.random(#fits)]
+end
+
+-- The next one it has in mind: any but the last.
+local function another(b: any): string
+	local ids: { string } = {}
+	for id in b.def.attacks do
+		if id ~= b.own.last then table.insert(ids, id) end
+	end
+	table.sort(ids)
+	return ids[math.random(#ids)]
+end
+
+local function strike(b: any, id: string, dist: number, now: number)
+	b.model:SetAttribute("Near", dist)
+	World.combat("attack", b.model, id)
+	if b.model:GetAttribute("CombatState") ~= "windup" then return end
+	b.own.last, b.own.nextAt, b.own.plan = id, nil, nil
+	b.own.aside = (b.def.attacks[id].aside or 0) * (if math.random() < 0.5 then 1 else -1)
+	b.own.locksAt = now + (REACH[b.kind][id].hit[1] - LOCKS) / 60
+	b.own.rest = between(b.def.attacks[id].rest)
+	b.model:SetAttribute("Move", id)
+	World.show(b, "strike")
+end
+
+local function stroll(b: any, now: number)
+	local own, at = b.def.own, b.root.Position
+	show(b, "roam")
+	if b.own.goal and flatDistance(b, b.own.goal) > 2 and now < b.own.goalUntil then
+		World.go(b, b.own.goal, b.def.stroll)
+	elseif b.own.goal then
+		b.own.goal = nil
+		b.own.idleUntil = now + between(own.Pause)
+		World.halt(b)
+		World.keep(b)
+	elseif now >= (b.own.idleUntil or 0) then
+		local home = flat(b.home - at)
+		-- ahead of it rather than behind: it need not turn about for every few steps
+		local ahead = b.root.CFrame.LookVector
+		local turn = if home.Magnitude > own.Roam then math.atan2(home.X, home.Z) else math.atan2(ahead.X, ahead.Z) + (math.random() - 0.5) * 2.4
+		local far = between(own.Dash)
+		b.own.goal = at + Vector3.new(math.sin(turn), 0, math.cos(turn)) * far
+		b.own.goalUntil = now + 3 * far / b.def.stroll + 4
+	end
+end
+
+function Hunter.think(b: any, now: number)
+	local def, own, state = b.def, b.def.own, b.model:GetAttribute("CombatState")
+	local prey = b.prey
+	local target = prey and World.fair(prey)
+	if state == "stunned" then
+		show(b, "stunned")
+		World.halt(b)
+		World.keep(b)
+		return
+	elseif b.mode == "strike" then
+		if state == "idle" then
+			b.own.nextAt = now + b.own.rest
+			World.show(b, "fight")
+		elseif target and now < b.own.locksAt then
+			World.halt(b)
+			local to = target.Position - b.root.Position
+			World.face(b, b.root.Position + CFrame.Angles(0, b.own.aside, 0) * to)
+			return
+		else
+			World.halt(b)
+			World.keep(b)
+			return
+		end
+	elseif b.mode == "stunned" then
+		World.show(b, "fight")
+	end
+	local dist = if target then flatDistance(b, target.Position) else math.huge
+	if prey and (dist > def.giveUp or b.calm) then
+		World.after(b, nil)
+		b.own.goal, prey, target = nil, nil, nil
+	end
+	if not (prey and target) then
+		local seen = if b.calm then nil else World.nearest(b.root.Position, def.notice)
+		if seen then
+			World.after(b, seen)
+			World.halt(b)
+			show(b, "alert")
+		else
+			stroll(b, now)
+		end
+		return
+	end
+	local off = World.face(b, target.Position)
+	if b.mode == "alert" and now - b.since < own.Alert then return end
+	if b.mode ~= "fight" and dist > own.Engage then
+		show(b, "hunt")
+		World.go(b, target.Position, def.speed)
+		return
+	end
+	if b.mode ~= "fight" then
+		World.show(b, "fight")
+		b.own.nextAt = now + own.Rouse
+	elseif dist > own.Engage * 1.8 then -- they got away: down again and after them
+		World.show(b, "hunt")
+		return
+	end
+	-- it has one in mind and comes as near as that needs; if that takes too long, or you are too near for it, it takes what fits
+	local plan = b.own.plan or another(b)
+	b.own.plan = plan
+	local reach = def.attacks[plan].reach
+	local ready = now >= (b.own.nextAt or 0) and math.abs(off) < 0.35
+	local id: string? = nil
+	if ready and dist >= reach[1] and dist <= reach[2] then
+		id = plan
+	elseif ready and (dist < reach[1] or now > b.own.nextAt + PATIENT) then
+		id = choose(b, dist)
+	end
+	if id then
+		World.halt(b)
+		strike(b, id, dist, now)
+	elseif dist > reach[2] * 0.9 then
+		World.go(b, target.Position, def.speed * 0.7)
+	else
+		World.halt(b)
+	end
+end
+
+function Hunter.died(b: any)
+	World.halt(b)
+	World.keep(b)
+	World.show(b, "dying")
+end
+
+CreatureMinds.Hunter = Hunter
 
 function CreatureMinds.start(world: any)
 	World = world

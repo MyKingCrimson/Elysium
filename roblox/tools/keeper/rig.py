@@ -2,7 +2,9 @@
 """python3 rig.py RIG.json "where it comes from" [NAME] > ../../src/shared/NAMERig.lua : a creature's pieces as a data module (NAME: Keeper, Clinger, ...)."""
 import sys
 from parts import keep, load
-rig = load(sys.argv[1])["parts"]
+model = load(sys.argv[1])
+rig = model["parts"]
+for flap, f in model.get("flaps", {}).items(): rig[flap]["hinge"] = f["hinge"]
 name = sys.argv[3] if len(sys.argv) > 3 else "Keeper"
 of = "the FieldKeeper: what each hangs on, its pivot and its middle, in studs from the sleeper's HumanoidRootPart, at rest" if name == "Keeper" else f"the {name}: what each hangs on, its pivot and its middle, in studs, at rest"
 v = lambda a: "Vector3.new(" + ", ".join(f"{x:g}" for x in a) + ")"

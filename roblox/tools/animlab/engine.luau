@@ -9,6 +9,7 @@ CFrame.lookAt = CFrame.lookAt or function(at, to)
 	local x = Vector3.yAxis:Cross(z).Unit
 	return CFrame.fromMatrix(at, x, z:Cross(x), z)
 end
+Color3.new = Color3.new or function() return Color3.fromRGB(0, 0, 0) end
 RaycastParams = { new = function() return {} end }
 local function resume(co, ...) local ok, err = coroutine.resume(co, ...) if not ok then error(tostring(err) .. "\n" .. debug.traceback(co)) end end
 task = {
@@ -71,7 +72,8 @@ function I.GetScale() return 1 end
 function I.GetExtentsSize(o) return o:FindFirstChild("HumanoidRootPart").Size or Vector3.new(4, 5, 1) end
 function I.SetNetworkOwner() end
 function I.TakeDamage(o, x) o.Health -= x end
-function I.MoveTo(o, p) o.goal = p end
+function I.MoveTo(o, p) o.goal, o.way = p, nil end
+function I.Move(o, way) o.goal, o.way = nil, if way.Magnitude > 0.01 then way else nil end
 function I.Raycast(_, from, way) -- flat ground at 0
 	if GROUND and from.Y > 0 and from.Y + way.Y < 0 then return { Position = from + way * (from.Y / -way.Y), Normal = Vector3.yAxis } end
 	return nil

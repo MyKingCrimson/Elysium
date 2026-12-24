@@ -1,21 +1,25 @@
 -- The creatures of CreatureData in the game: they notice, hunt, strike, are blocked, parried, dodged and struck, die and are cleaned up; and what
 -- a player's own client draws of it: no jump in place, one shape and one detail at a time. The engine is ../animlab/engine.luau.
--- python3 run.py LUAU
+-- python3 run.py LUAU [clinger | large | sides | crowd]
 local level = 3
 CACHE.QualityService = { GetLevel = function() return level end }
 workspace.CurrentCamera = { CFrame = CFrame.new(0, 6, 30) }
-local SHAPES, RIG = { "Body", "Rolled", "FedBody", "FedRolled" }, require({ __mod = "ClingerRig" })
+local RINGS = {}
+CACHE.CreatureDust = { ring = function(at) table.insert(RINGS, { at = at, T = T }) end }
+local SHAPES = { "Body", "Rolled", "FedBody", "FedRolled" }
+local RIGS = { Clinger = "ClingerRig", FieldKeeperCrawl = "KeeperRig", Stooper = "StooperRig", ElderWalker = "ElderRig" }
 -- a body as install_creatures files it: every shape near, mid and far
 CACHE.CreatureVisuals = { attach = function(rig, id)
 	local root, b = rig:FindFirstChild("HumanoidRootPart"), new("Model", id)
 	b:SetAttribute("MidFrom", 40) b:SetAttribute("FarFrom", 90)
-	for _, shape in SHAPES do
+	local parts = require({ __mod = RIGS[id] }).Parts
+	for _, shape in if id == "Clinger" then SHAPES else { "Body" } do
 		for _, detail in { "Near", "Mid", "Far" } do
 			local rest = CFrame.new(0, 0.4, 0)
 			local mesh = new("MeshPart", shape .. detail, b, { Color = Color3.fromRGB(200, 200, 200), Transparency = 0, CFrame = root.CFrame * rest })
-			mesh:SetAttribute("Shape", shape) mesh:SetAttribute("Detail", detail) mesh:SetAttribute("Rest", rest)
+			if id == "Clinger" then mesh:SetAttribute("Shape", shape) end mesh:SetAttribute("Detail", detail) mesh:SetAttribute("Rest", rest)
 			new("Weld", "ToRoot", mesh, { C0 = rest, Part0 = root, Part1 = mesh })
-			for name in RIG.Parts do new("Bone", name, mesh, { Transform = CFrame.new() }) end
+			for name in parts do new("Bone", name, mesh, { Transform = CFrame.new() }) end
 		end
 	end
 	b.Parent = rig
@@ -45,12 +49,19 @@ local function mode(k) return k:GetAttribute("Mode") end
 
 -- One picture after another as a player sees it.
 local seen = {}
-local function where(k) local w = k.kids for _, b in w do if b.ClassName == "Model" then for _, p in b.kids do if p.Transparency < 1 then return k:FindFirstChild("HumanoidRootPart").CFrame * p:FindFirstChild("ToRoot").C0 * p:GetAttribute("Rest"):Inverse() end end end end return nil end
-local function shown(k) local n, name = 0, nil for _, p in k:FindFirstChild("Clinger").kids do if p.Transparency < 1 then n += 1 name = p.Name end end return n, name end
+local function where(k) for _, b in k.kids do if b.ClassName == "Model" then for _, p in b.kids do if p.Transparency < 1 then return k:FindFirstChild("HumanoidRootPart").CFrame * p:FindFirstChild("ToRoot").C0 * p:GetAttribute("Rest"):Inverse() end end end end return nil end
+local function shown(k) local n, name = 0, nil for _, p in k:FindFirstChild(DATA.Kinds[k:GetAttribute("Kind")].body).kids do if p.Transparency < 1 then n += 1 name = p.Name end end return n, name end
 local function go(seconds, each)
 	for _ = 1, math.round(seconds * 60) do
 		for _, m in folder.kids do -- creatures walk too
 			local hum, root = m:FindFirstChild("Humanoid"), m:FindFirstChild("HumanoidRootPart")
+			local facing = root:FindFirstChild("AlignOrientation")
+			if facing then -- a large one turns no faster than it can, and walks the way it is told
+				local want = root.CFrame:ToObjectSpace(facing.CFrame)
+				local _, about = want:ToEulerAnglesYXZ()
+				root.CFrame *= CFrame.Angles(0, math.clamp(about, -facing.MaxAngularVelocity / 60, facing.MaxAngularVelocity / 60), 0)
+				if hum.way then root.CFrame += hum.way * hum.WalkSpeed / 60 end
+			end
 			if hum.goal and not root.Anchored then
 				local to = (hum.goal - root.Position) * Vector3.new(1, 0, 1)
 				if to.Magnitude < 0.2 then hum.goal = nil
@@ -76,82 +87,153 @@ end
 local function until_(k, wanted, most, each) for i = 1, most * 60 do if mode(k) == wanted then return i / 60 end go(1 / 60, each) end error("never " .. wanted .. ", it is " .. tostring(mode(k))) end
 local function clinger(x, z, options) return assert(spawnHook:Invoke("Clinger", Vector3.new(x, 3, z), options), "spawns") end
 
--- it roams, notices, comes, leaps and rides; drinks; rolls away fed
-do
-	clear() local pl, char, root, hum = player(0, 0)
-	local k = clinger(0, -26)
-	until_(k, "alert", 2) until_(k, "hunt", 2) until_(k, "leaping", 6)
-	local took = until_(k, "riding", 2) assert(took <= LEAP.Land + 0.05, "lands in time: " .. took)
-	assert(math.abs(hum.Health - 95) < 0.01, "the leap wounds once: " .. hum.Health)
-	assert(char:GetAttribute("HeldMul") == OWN.Slow) root.CFrame *= CFrame.Angles(0, 1, 0)
-	local before = hum.Health
-	go(0.5) local back = MOTION.onBack(pl.chest.CFrame, pl.hips.CFrame, OWN.Low) assert((where(k).Position - back.Position).Magnitude < 0.6, "on the back")
-	until_(k, "thrown", 15) assert(math.abs(before - hum.Health - OWN.Drink * OWN.Sips) < 0.01, "drinks its fill: " .. before - hum.Health)
-	assert(k:GetAttribute("Fed") and char:GetAttribute("HeldMul") == nil)
-	until_(k, "rolling", 3) local _, name = shown(k) assert(name == "FedRolledNear", "a fed ball: " .. name)
-	until_(k, "roam", 3) go(2) _, name = shown(k) assert(name == "FedBodyNear", name)
-	local h = hum.Health go(10) assert(hum.Health == h, "it has had enough")
-	print(string.format("a whole visit: biggest step on screen %.2f studs in a frame, in %s", seen[k].worst, seen[k].mode))
+local PARTS = {}
+function PARTS.clinger()
+	-- it roams, notices, comes, leaps and rides; drinks; rolls away fed
+	do
+		clear() local pl, char, root, hum = player(0, 0)
+		local k = clinger(0, -26)
+		until_(k, "alert", 2) until_(k, "hunt", 2) until_(k, "leaping", 6)
+		local took = until_(k, "riding", 2) assert(took <= LEAP.Land + 0.05, "lands in time: " .. took)
+		assert(math.abs(hum.Health - 95) < 0.01, "the leap wounds once: " .. hum.Health)
+		assert(char:GetAttribute("HeldMul") == OWN.Slow) root.CFrame *= CFrame.Angles(0, 1, 0)
+		local before = hum.Health
+		go(0.5) local back = MOTION.onBack(pl.chest.CFrame, pl.hips.CFrame, OWN.Low) assert((where(k).Position - back.Position).Magnitude < 0.6, "on the back")
+		until_(k, "thrown", 15) assert(math.abs(before - hum.Health - OWN.Drink * OWN.Sips) < 0.01, "drinks its fill: " .. before - hum.Health)
+		assert(k:GetAttribute("Fed") and char:GetAttribute("HeldMul") == nil)
+		until_(k, "rolling", 3) local _, name = shown(k) assert(name == "FedRolledNear", "a fed ball: " .. name)
+		until_(k, "roam", 3) go(2) _, name = shown(k) assert(name == "FedBodyNear", name)
+		local h = hum.Health go(10) assert(hum.Health == h, "it has had enough")
+		print(string.format("a whole visit: biggest step on screen %.2f studs in a frame, in %s", seen[k].worst, seen[k].mode))
 	
-end
--- shaken off by a dodge
-do
-	clear() local _, char, root, hum = player(0, 0) local k = clinger(0, -20)
-	until_(k, "riding", 10) go(0.5) combat("dodge", char, 0, -1) until_(k, "thrown", 0.2)
-	assert(char:GetAttribute("HeldMul") == nil and (k:GetAttribute("To").Position - root.Position).Magnitude > 4)
-	until_(k, "dazed", 2) until_(k, "roam", 3) until_(k, "riding", 12) assert(hum.Health < 95, "and it comes back")
-end
--- a guard and a parry send it flying, a dodge lets it land in the empty place
-do
-	clear() local _, char, _, hum = player(0, 0) local k = clinger(0, -20)
-	until_(k, "leaping", 8) combat("block", char, true, true) until_(k, "thrown", 2) assert(hum.Health > 95, "blocked " .. hum.Health) until_(k, "dazed", 2)
-	local parried
-	for early = 0, 26, 2 do
-		clear() local _, c2, _, h2 = player(0, 0) local k2 = clinger(0, -20)
-		until_(k2, "leaping", 8) go(LEAP.Land - early / 60) combat("block", c2, true) go(0.5)
-		if h2.Health == 100 then for _, l in logs do parried = parried or l[1] == "Parry" end end
-		if parried then assert(mode(k2) == "thrown" or mode(k2) == "dazed") until_(k2, "roam", 6) break end
 	end
-	assert(parried, "can be parried")
-	clear() local _, c3, r3, h3 = player(0, 0) local k3 = clinger(0, -20)
-	until_(k3, "leaping", 8) go(LEAP.Spring + 0.02) combat("dodge", c3, 1, 0) for _ = 1, 20 do r3.CFrame += Vector3.new(0.3, 0, 0) go(1 / 60) end
-	assert(h3.Health == 100, "dodged") until_(k3, "thrown", 2) until_(k3, "dazed", 2)
-end
--- one back, one Clinger
-do
-	clear() local _, char = player(0, 0) local a, b = clinger(0, -18), clinger(4, -18) local both = 0
-	go(20, function() if mode(a) == "riding" and mode(b) == "riding" then both += 1 end char:FindFirstChild("Humanoid").Health = 100 end)
-	assert(both == 0)
-end
--- blows: they hurt it, knock it out of the air, kill it; its host goes free; nothing is left behind
-do
-	clear() local _, char, _, hum = player(0, 0) local k = clinger(0, -10, { calm = true })
-	local landed = 0
-	for _ = 1, 4 do -- held where it is, before their feet
-		local left = k:FindFirstChild("Humanoid").Health
-		combat("attack", char, "Light") go(1, function() k:FindFirstChild("HumanoidRootPart").CFrame = CFrame.new(0, 0.35, -3.6) end)
-		if k:FindFirstChild("Humanoid").Health < left then landed += 1 end
+	-- shaken off by a dodge
+	do
+		clear() local _, char, root, hum = player(0, 0) local k = clinger(0, -20)
+		until_(k, "riding", 10) go(0.5) combat("dodge", char, 0, -1) until_(k, "thrown", 0.2)
+		assert(char:GetAttribute("HeldMul") == nil and (k:GetAttribute("To").Position - root.Position).Magnitude > 4)
+		until_(k, "dazed", 2) until_(k, "roam", 3) until_(k, "riding", 12) assert(hum.Health < 95, "and it comes back")
 	end
-	assert(landed >= 2, "a blade reaches it: " .. landed .. " of 4")
-	clear() _, char, _, hum = player(0, 0) k = clinger(0, -20) until_(k, "riding", 10) go(1)
-	k:FindFirstChild("Humanoid").Health = 0 assert(char:GetAttribute("HeldMul") == nil and mode(k) == "thrown") local h = hum.Health
-	go(DATA.Service.Remains - 0.1) assert(hum.Health == h) go(0.3) assert(SERVICE.count() == 0 and #folder.kids == 0)
-end
--- a host who dies or leaves
-do
-	clear() local pl, char = player(0, 0) local k = clinger(0, -20) until_(k, "riding", 10) table.clear(players) char:Destroy()
-	go(3) assert(mode(k) ~= "riding" and k.Parent)
-end
--- how it scurries when nobody is near, and what forty of them cost
-do
-	clear() player(60, 0) local k = clinger(0, 0) go(30) assert((k:FindFirstChild("HumanoidRootPart").Position * Vector3.new(1, 0, 1)).Magnitude < OWN.Roam + 10, "stays about its home")
-	clear() local _, _, _, hum = player(0, 0) for i = 1, 45 do SERVICE.spawn("Clinger", Vector3.new(i - 22, 3, -30)) end assert(SERVICE.count() == DATA.Service.Most)
-	local server, client, n = 0, 0, 0
-	for _ = 1, 900 do
-		hum.Health = 100 for _, pl in players do pl.move() end
-		local c = CLOCK() run(1 / 60) server += CLOCK() - c c = CLOCK() services.RunService.PreAnimation:Fire(1 / 60) client += CLOCK() - c n += 1
+	-- a guard and a parry send it flying, a dodge lets it land in the empty place
+	do
+		clear() local _, char, _, hum = player(0, 0) local k = clinger(0, -20)
+		until_(k, "leaping", 8) combat("block", char, true, true) until_(k, "thrown", 2) assert(hum.Health > 95, "blocked " .. hum.Health) until_(k, "dazed", 2)
+		local parried
+		for early = 0, 26, 2 do
+			clear() local _, c2, _, h2 = player(0, 0) local k2 = clinger(0, -20)
+			until_(k2, "leaping", 8) go(LEAP.Land - early / 60) combat("block", c2, true) go(0.5)
+			if h2.Health == 100 then for _, l in logs do parried = parried or l[1] == "Parry" end end
+			if parried then assert(mode(k2) == "thrown" or mode(k2) == "dazed") until_(k2, "roam", 6) break end
+		end
+		assert(parried, "can be parried")
+		clear() local _, c3, r3, h3 = player(0, 0) local k3 = clinger(0, -20)
+		until_(k3, "leaping", 8) go(LEAP.Spring + 0.02) combat("dodge", c3, 1, 0) for _ = 1, 20 do r3.CFrame += Vector3.new(0.3, 0, 0) go(1 / 60) end
+		assert(h3.Health == 100, "dodged") until_(k3, "thrown", 2) until_(k3, "dazed", 2)
 	end
-	print(string.format("forty Clingers: %.2f ms a server frame, %.2f ms a client frame here (without the compiler)", server / n * 1000, client / n * 1000))
+	-- one back, one Clinger
+	do
+		clear() local _, char = player(0, 0) local a, b = clinger(0, -18), clinger(4, -18) local both = 0
+		go(20, function() if mode(a) == "riding" and mode(b) == "riding" then both += 1 end char:FindFirstChild("Humanoid").Health = 100 end)
+		assert(both == 0)
+	end
+	-- blows: they hurt it, knock it out of the air, kill it; its host goes free; nothing is left behind
+	do
+		clear() local _, char, _, hum = player(0, 0) local k = clinger(0, -10, { calm = true })
+		local landed = 0
+		for _ = 1, 4 do -- held where it is, before their feet
+			local left = k:FindFirstChild("Humanoid").Health
+			combat("attack", char, "Light") go(1, function() k:FindFirstChild("HumanoidRootPart").CFrame = CFrame.new(0, 0.35, -3.6) end)
+			if k:FindFirstChild("Humanoid").Health < left then landed += 1 end
+		end
+		assert(landed >= 2, "a blade reaches it: " .. landed .. " of 4")
+		clear() _, char, _, hum = player(0, 0) k = clinger(0, -20) until_(k, "riding", 10) go(1)
+		k:FindFirstChild("Humanoid").Health = 0 assert(char:GetAttribute("HeldMul") == nil and mode(k) == "thrown") local h = hum.Health
+		go(DATA.Service.Remains - 0.1) assert(hum.Health == h) go(0.3) assert(SERVICE.count() == 0 and #folder.kids == 0)
+	end
+	-- a host who dies or leaves
+	do
+		clear() local pl, char = player(0, 0) local k = clinger(0, -20) until_(k, "riding", 10) table.clear(players) char:Destroy()
+		go(3) assert(mode(k) ~= "riding" and k.Parent)
+	end
 end
+function PARTS.large()
+	-- The large ones: each comes, uses every attack it has, wounds somebody who stands still, can be struck, dies and is gone
+	local WANT = { Keeper = { "Lash", "Sweep", "Embrace" }, Stooper = { "Sweep", "Reap" }, ElderMind = { "Lance", "Volley", "Stamp" } }
+	local function bone(k, name) for _, p in k:FindFirstChild(DATA.Kinds[k:GetAttribute("Kind")].body).kids do if p.Transparency < 1 then return p:FindFirstChild(name) end end return nil end
+	for _, kind in { "Keeper", "Stooper", "ElderMind" } do
+		clear() table.clear(RINGS)
+		local def = DATA.Kinds[kind]
+		local _, char, root, hum = player(0, 0)
+		local k = assert(spawnHook:Invoke(kind, Vector3.new(0, 3, -def.notice * 0.8)), kind .. " spawns")
+		local kr, khum = k:FindFirstChild("HumanoidRootPart"), k:FindFirstChild("Humanoid")
+		until_(k, "alert", 3) until_(k, "hunt", def.own.Alert + 1) until_(k, "strike", 40)
+		local used, hits, tries, was, turned = {}, {}, 0, nil, 0
+		go(90, function()
+			local at = k:GetAttribute("At")
+			if mode(k) == "strike" and at ~= was then was = at tries += 1 local id = k:GetAttribute("Move") used[id] = (used[id] or 0) + 1 end
+			if hum.Health < 100 then local id = k:GetAttribute("Move") hits[id] = (hits[id] or 0) + 1 hum.Health = 100 end
+			if hum.Health <= 0 then error("dead") end
+		end)
+		local text = {}
+		for _, id in WANT[kind] do table.insert(text, string.format("%s %d times, wounds %d", id, used[id] or 0, hits[id] or 0)) end
+		print(kind .. " against somebody who stands still, 90 s: " .. table.concat(text, "; ") .. string.format("; ends %.1f studs away; biggest step on screen %.2f in %s", (kr.Position - root.Position).Magnitude, seen[k].worst, seen[k].mode))
+		for _, id in WANT[kind] do assert((used[id] or 0) > 0 and (hits[id] or 0) >= (used[id] or 0) * 0.7, id) end
+		assert(kind ~= "ElderMind" or #RINGS >= used.Stamp - 1, "the ring shows")
+		-- it walks round: it turns with them, and never faster than it can
+		local yaw, most = nil, 0
+		go(12, function()
+			local a = T * 0.4
+			root.CFrame = CFrame.new(math.sin(a) * 20, 3, math.cos(a) * 20) hum.Health = 100
+			local _, now = kr.CFrame:ToEulerAnglesYXZ()
+			if yaw then most = math.max(most, math.abs((now - yaw + math.pi) % (2 * math.pi) - math.pi) * 60) end yaw = now
+		end)
+		assert(most <= def.turn + 0.7, "turns too fast: " .. most) -- the Embrace turns aside at once
+		-- struck; it dies, and nothing is left
+		khum.Health = 0 assert(mode(k) == "dying") go(DATA.Service.Remains + (def.remains or 0) + 0.3) assert(SERVICE.count() == 0, "gone")
+	end
+	-- a stamp is jumped over, and dodged by nothing else than distance
+	do
+		local touch, build = require({ __mod = "CreatureStrikes" }).of("ElderMind").touch, DATA.Kinds.ElderMind
+		local from = CFrame.new(0, build.float + build.root.Y / 2, 0)
+		local function ring(z, up) for f = 100, 177 do if touch("Stamp", f, f + 1, from, Vector3.new(0, 0.3 + up, z), Vector3.new(0, 5.2 + up, z), 1.35) then return f end end return nil end
+		assert(ring(-26, 0) == 100 and ring(-46, 0) > 105 and ring(-46, 1.5) == nil and ring(-70, 0) == nil)
+	end
+end
+function PARTS.sides()
+	-- blades reach the large ones from every side
+	for _, kind in { "Keeper", "Stooper", "ElderMind" } do
+		local text, sides = {}, 0
+		for side = 0, 330, 30 do
+			clear() local _, char, root = player(0, 0) local k = spawnHook:Invoke(kind, Vector3.new(0, 3, -60), { calm = true })
+			local kr, khum = k:FindFirstChild("HumanoidRootPart"), k:FindFirstChild("Humanoid")
+			local a, near = math.rad(side), nil
+			for d = 40, 2, -1 do
+				khum.Health = khum.MaxHealth
+				root.CFrame = CFrame.lookAt(Vector3.new(math.sin(a) * d, 3, -math.cos(a) * d), Vector3.new(0, 3, 0))
+				combat("attack", char, "Light")
+				for _ = 1, 50 do kr.CFrame = CFrame.new(0, kr.Position.Y, 0) khum.way = nil run(1 / 60) end
+				if khum.Health < khum.MaxHealth then near = d break end
+			end
+			table.insert(text, string.format("%d:%s", side, near or "-"))
+			if near then sides += 1 end
+		end
+		print(kind .. ", studs from its middle at which a sword reaches it, by the side it is struck from: " .. table.concat(text, " "))
+		assert(sides >= (if kind == "ElderMind" then 8 else 12), "out of reach") -- between two of its legs one walks in under it
+	end
+end
+function PARTS.crowd()
+	-- how it scurries when nobody is near, and what forty of them cost
+	do
+		clear() player(60, 0) local k = clinger(0, 0) go(30) assert((k:FindFirstChild("HumanoidRootPart").Position * Vector3.new(1, 0, 1)).Magnitude < OWN.Roam + 10, "stays about its home")
+		clear() local _, _, _, hum = player(0, 0) for i = 1, 45 do SERVICE.spawn("Clinger", Vector3.new(i - 22, 3, -30)) end assert(SERVICE.count() == DATA.Service.Most)
+		local server, client, n = 0, 0, 0
+		for _ = 1, 900 do
+			hum.Health = 100 for _, pl in players do pl.move() end
+			local c = CLOCK() run(1 / 60) server += CLOCK() - c c = CLOCK() services.RunService.PreAnimation:Fire(1 / 60) client += CLOCK() - c n += 1
+		end
+		print(string.format("forty Clingers: %.2f ms a server frame, %.2f ms a client frame here (without the compiler)", server / n * 1000, client / n * 1000))
+	end
+end
+PARTS[ARGS[1]]()
 clear() assert(SERVICE.count() == 0)
-print("creatures: all pass")
+print(ARGS[1] .. ": all pass")

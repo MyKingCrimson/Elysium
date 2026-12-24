@@ -809,6 +809,20 @@ local function capsuleOf(target, pos)
 	return pos - Vector3.new(0, 2.7 * s, 0), pos + Vector3.new(0, top * s, 0), 1.0 * s + 0.35
 end
 
+-- [ElysiumCreatures] how near the line p0 p1 comes to a fighter; 0 or less: it touches. One with several bodies (`bodies`) turns with its root.
+local function gapTo(target, pos, p0, p1)
+	local bodies = target.hitBodies
+	if not bodies then
+		local q0, q1, radius = capsuleOf(target, pos)
+		return KIN.segDist(p0, p1, q0, q1) - radius
+	end
+	local cf, least = target.root.CFrame.Rotation + pos, math.huge
+	for _, body in ipairs(bodies) do
+		least = math.min(least, KIN.segDist(p0, p1, cf * body.from, cf * body.to) - body.radius)
+	end
+	return least
+end
+
 local function sweep(f, a, f0, f1, t)
 	local clip, move = a.clip, a.move
 	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
@@ -821,7 +835,7 @@ local function sweep(f, a, f0, f1, t)
 		if canHit(f, target) then
 			local last = a.hits[target]
 			if (not last or (move.rehit and f1 - last >= move.rehit))
-				and (target.root.Position - rootCF.Position).Magnitude <= reach + 6 then
+				and (target.root.Position - rootCF.Position).Magnitude <= reach + 6 + (target.size or 0) then
 				cands = cands or {}
 				table.insert(cands, target)
 			end
@@ -832,7 +846,7 @@ local function sweep(f, a, f0, f1, t)
 	if a.creature then -- [ElysiumKeeper] its arms, not a blade
 		for _, target in ipairs(cands) do
 			local q0, q1, radius = capsuleOf(target, rewind > 0.001 and posAt(target, t - rewind) or target.root.Position)
-			local fr = a.strikes.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale)
+			local fr = a.strikes.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale, f.char)
 			if fr then queueHit(f, target, a, fr) end
 			if f.atk ~= a then return end -- parried
 		end
@@ -856,10 +870,10 @@ local function sweep(f, a, f0, f1, t)
 		local wb, wt = rootCF * base, rootCF * tip
 		for idx = #cands, 1, -1 do
 			local target = cands[idx]
-			local q0, q1, radius = capsuleOf(target, rewind > 0.001 and posAt(target, t - rewind) or target.root.Position)
-			local d = KIN.segDist(wb, wt, q0, q1)
-			if d > radius and prevTip then d = KIN.segDist(prevTip, wt, q0, q1) end -- the path of the point between samples
-			if d <= radius then
+			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
+			local gap = gapTo(target, pos, wb, wt)
+			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) end -- the path of the point between samples
+			if gap <= 0 then
 				table.remove(cands, idx)
 				queueHit(f, target, a, fr)
 			end
@@ -1582,7 +1596,8 @@ dummyHook.Parent = ServerStorage
 ---------------------------------------------------------------------------
 -- [ElysiumSkills] creatures and spells fight through the same fighters:
 --   ServerStorage.CombatNPC:Invoke("register", model, { creature = id, weapon = {...}, walkSpeed = n, strikes = kind, hit = body }) -> true
---     (strikes: a kind of CreatureData; "attack" then takes the name of one of its attacks. hit: as for SpawnDummy)
+--     (strikes: a kind of CreatureData; "attack" then takes the name of one of its attacks. hit: as for SpawnDummy; instead of it, for a large
+--     creature, bodies = { { from, to, radius } }: capsules in the axes of its root, and size = studs from the root to the farthest of them)
 --   ServerStorage.CombatNPC:Invoke("attack", model, "Light")
 --   ServerStorage.CombatNPC:Invoke("state", model) -> combat state
 --   ServerStorage.CombatNPC:Invoke("damage", attackerChar, targetChar, amount, atk) -> HP removed
@@ -1617,6 +1632,7 @@ do
 			if opts.strikes then -- [ElysiumCreatures] a creature of CreatureData: its attacks by name
 				f.strikes = STRIKES.of(opts.strikes)
 				f.hitBody, f.unhurt, f.noKnockdown = opts.hit, true, true
+				f.hitBodies, f.size = opts.bodies, opts.size
 			end
 			updateSpeed(f)
 			return true

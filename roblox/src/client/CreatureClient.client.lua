@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: shows every creature of CreatureData this player can see: works out its pose, places its meshes, for its distance and the quality level. Looks only.
--- Dependencies: CreatureData, CreaturePoses, CreatureMeshes, QualityService, the tag Creature and the attributes CreatureService sets.
+-- Dependencies: CreatureData, CreaturePoses, CreatureMeshes, CreatureDust, QualityService, the tag Creature and the attributes CreatureService sets.
 -- Public: none.
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -9,13 +9,14 @@ local RunService = game:GetService("RunService")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local POSES = require(ReplicatedStorage:WaitForChild("CreaturePoses")) :: any
 local MESHES = require(ReplicatedStorage:WaitForChild("CreatureMeshes")) :: any
+local DUST = require(ReplicatedStorage:WaitForChild("CreatureDust")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local VIEW = DATA.View
 local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains
 
 type Body = {
-	model: Model, root: BasePart, hum: Humanoid, looks: any, meshes: any, state: any, own: { [string]: any }, lift: number,
+	model: Model, root: BasePart, hum: Humanoid, looks: any, meshes: any, state: any, own: { [string]: any }, lift: number, height: number,
 	prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
 }
 local bodies: { [Model]: Body } = {}
@@ -36,7 +37,7 @@ local function refreshRays()
 end
 
 local function ground(at: Vector3, up: number): RaycastResult?
-	return workspace:Raycast(at + Vector3.new(0, up, 0), Vector3.new(0, -up - 4, 0), rays)
+	return workspace:Raycast(at + Vector3.new(0, up, 0), Vector3.new(0, -up - 24, 0), rays)
 end
 
 local function drop(inst: Instance)
@@ -52,11 +53,15 @@ local function update(body: Body, dt: number, now: number)
 	local char = if prey and prey:IsA("ObjectValue") then prey.Value else nil
 	body.prey = if char and char:IsA("Model") then char else nil
 	local since = math.max(0, now - ((model:GetAttribute("At") or now) :: number))
-	local pose, origin, shapes = body.looks.update(body, dt, since)
+	local pose, origin, shapes, dark, fade, event = body.looks.update(body, dt, since)
+	if event == "Stamp" and origin then DUST.ring(origin * CFrame.new(0, -body.height, -DATA.Ring.Ahead)) end
 	if shapes then MESHES.shape(body.meshes, shapes) end
 	MESHES.pose(body.meshes, pose)
 	if origin then MESHES.place(body.meshes, body.root, origin) end
-	if body.hum.Health <= 0 then
+	if dark then MESHES.tint(body.meshes, dark) end
+	if fade then
+		MESHES.fade(body.meshes, fade)
+	elseif body.hum.Health <= 0 then
 		body.died = body.died or now
 		MESHES.fade(body.meshes, math.clamp((now - (body.died :: number) - DATA.Service.Remains + FADE) / FADE, 0, 1))
 	end
@@ -65,7 +70,7 @@ end
 local function add(inst: Instance)
 	if not inst:IsA("Model") or bodies[inst] then return end
 	local def = DATA.Kinds[inst:GetAttribute("Kind")]
-	local looks = def and POSES[def.mind]
+	local looks = def and POSES[inst:GetAttribute("Kind")]
 	if not looks then return end
 	local root = inst:WaitForChild("HumanoidRootPart", 20)
 	local hum = inst:WaitForChild("Humanoid", 20)
@@ -73,8 +78,8 @@ local function add(inst: Instance)
 	if not (root and root:IsA("BasePart") and hum and hum:IsA("Humanoid") and skin and skin:IsA("Model")) then return end
 	if bodies[inst] or not inst:IsDescendantOf(workspace) then return end
 	local body: Body = {
-		model = inst, root = root, hum = hum, looks = looks, meshes = MESHES.new(skin, looks.Parts),
-		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2,
+		model = inst, root = root, hum = hum, looks = looks, meshes = MESHES.new(skin, looks.Parts, def.glow),
+		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0,
 		prey = nil, waited = math.random() / VIEW.FarHz, died = nil, ground = ground,
 	}
 	bodies[inst] = body

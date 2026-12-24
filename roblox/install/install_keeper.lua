@@ -231,22 +231,23 @@ table.insert(NEW, { path = 'ReplicatedStorage.CreatureMeshes', class = 'ModuleSc
 --!strict
 -- Purpose: the skinned meshes of one creature on this client: which of its shapes and details show, their bones, tint and fade. They may stream in later, or go.
 -- Dependencies: QualityService. Meshes as roblox/install/install_creatures.lua files them (attributes Detail, Shape, Rest; the model's MidFrom, FarFrom).
--- Public: new(model, known) -> view; choose(view, dist); pose(view, pose); place(view, root, origin); shape(view, { [shape]: true }?); tint(view, dark); fade(view, fade); drop(view).
+-- Public: new(model, known, glow?) -> view; choose(view, dist); pose(view, pose); place(view, root, origin); shape(view, { [shape]: true }?); tint(view, dark); fade(view, fade); drop(view).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local CFG = {
 	-- the lighter meshes come this much nearer on the lower quality levels; and a body changes back only when it is this much closer again
 	Detail = { [0] = 0.5, [1] = 0.75, [2] = 1, [3] = 1 }, Keep = 0.9,
+	Glow = 3, -- EmissiveStrength of the points of light in its eyes; not looked at in Studio yet
 }
 local DETAILS = { "Near", "Mid", "Far" }
 
-type Look = { inst: BasePart | SurfaceAppearance, color: Color3 }
+type Look = { inst: BasePart | SurfaceAppearance, color: Color3, glow: number? } -- glow: its lights, drawn in its emissive mask
 export type Set = { bones: { [string]: { Bone } }, pieces: { BasePart } }
 export type Shape = { sets: { [string]: Set }, detail: string }
 export type View = {
 	model: Model, known: { [string]: any }, shapes: { [string]: Shape }, on: { [string]: boolean }?,
-	tints: { Look }, dark: number, faded: number, links: { RBXScriptConnection },
+	glow: number, tints: { Look }, dark: number, faded: number, links: { RBXScriptConnection },
 }
 
 local CreatureMeshes = {}
@@ -296,7 +297,9 @@ local function take(view: View, inst: Instance)
 		table.insert(view.tints, { inst = inst, color = inst.Color })
 		inst.Transparency = if set == shape.sets[shape.detail] and shows(view, name) then view.faded else 1
 	elseif inst:IsA("SurfaceAppearance") then
-		table.insert(view.tints, { inst = inst, color = inst.Color })
+		local glow = if inst.EmissiveMaskContent ~= Content.none then view.glow else nil
+		if glow then inst.EmissiveStrength = glow * (1 - view.dark) end
+		table.insert(view.tints, { inst = inst, color = inst.Color, glow = glow })
 	end
 end
 
@@ -315,9 +318,9 @@ local function lose(view: View, inst: Instance)
 	end
 end
 
--- known: the names of the bones that will be moved.
-function CreatureMeshes.new(model: Model, known: { [string]: any }): View
-	local view: View = { model = model, known = known, shapes = {}, on = nil, tints = {}, dark = 0, faded = 0, links = {} }
+-- known: the names of the bones that will be moved. glow: how strongly its lights shine.
+function CreatureMeshes.new(model: Model, known: { [string]: any }, glow: number?): View
+	local view: View = { model = model, known = known, shapes = {}, on = nil, glow = glow or CFG.Glow, tints = {}, dark = 0, faded = 0, links = {} }
 	for _, inst in model:GetDescendants() do take(view, inst) end
 	table.insert(view.links, model.DescendantAdded:Connect(function(inst) take(view, inst) end))
 	table.insert(view.links, model.DescendantRemoving:Connect(function(inst) lose(view, inst) end))
@@ -382,7 +385,11 @@ end
 function CreatureMeshes.tint(view: View, dark: number)
 	if view.dark == dark then return end
 	view.dark = dark
-	for _, look in view.tints do (look.inst :: any).Color = look.color:Lerp(Color3.new(), dark) end
+	for _, look in view.tints do
+		local inst = look.inst :: any
+		inst.Color = look.color:Lerp(Color3.new(), dark)
+		if look.glow then inst.EmissiveStrength = look.glow * (1 - dark) end
+	end
 end
 
 function CreatureMeshes.fade(view: View, faded: number)
@@ -1121,7 +1128,7 @@ return KeeperMotion
 table.insert(NEW, { path = 'ReplicatedStorage.KeeperRig', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the pieces of the FieldKeeper: what each hangs on, its pivot and its middle, in studs from the sleeper's HumanoidRootPart, at rest.
--- Dependencies: none. Made by tools/keeper/rig.py from keeper-v3/FieldKeeper.json; do not edit.
+-- Dependencies: none. Made by tools/keeper/rig.py from keeper-v4/FieldKeeper.json with the plates' axes; do not edit.
 -- Public: KeeperRig.Parts (what KeeperMotion.new takes).
 return {
 	Parts = {
@@ -1191,8 +1198,8 @@ return {
 		Grip4LeftTip = { parent = "Grip4Left", pivot = Vector3.new(2, -2.05, 0.5), centre = Vector3.new(1.3239, -2.0627, -0.2881) },
 		Grip4Right = { parent = "Tail", pivot = Vector3.new(-0.4092, -1.8268, 1.2002), centre = Vector3.new(-1.404, -1.894, 0.7986) },
 		Grip4RightTip = { parent = "Grip4Right", pivot = Vector3.new(-2, -2.05, 0.5), centre = Vector3.new(-1.3153, -2.0636, -0.2932) },
-		HalfLeft = { parent = "Head", pivot = Vector3.new(0.3728, 3.1877, -0.4532), centre = Vector3.new(0.6248, 2.2952, -1.5279), axis = Vector3.new(0.0127, -0.6925, 0.7213), open = -50 },
-		HalfRight = { parent = "Head", pivot = Vector3.new(-0.4668, 3.1968, -0.4297), centre = Vector3.new(-0.7933, 2.31, -1.4893), axis = Vector3.new(-0.0127, 0.6925, -0.7213), open = -50 },
+		HalfLeft = { parent = "Head", pivot = Vector3.new(0.3728, 3.1877, -0.4532), centre = Vector3.new(0.4742, 2.286, -1.5307), axis = Vector3.new(0.0127, -0.6925, 0.7213), open = -50 },
+		HalfRight = { parent = "Head", pivot = Vector3.new(-0.4668, 3.1968, -0.4297), centre = Vector3.new(-0.7718, 2.2962, -1.4995), axis = Vector3.new(-0.0127, 0.6925, -0.7213), open = -50 },
 		Head = { parent = "Crown", pivot = Vector3.new(-0.0545, 2.5891, -0.4759), centre = Vector3.new(-0.0896, 1.925, -1.0187) },
 		Light1 = { parent = "Eye1_4", pivot = Vector3.new(-0.1151, 1.7883, -1.3205), centre = Vector3.new(-0.1176, 1.8015, -1.2832), light = 1, rise = Vector3.new(0.0024, -0.0132, -0.0371) },
 		Light2 = { parent = "Eye2", pivot = Vector3.new(-0.0618, 2.6195, -0.9537), centre = Vector3.new(-0.0607, 2.6216, -0.9221), light = 2, rise = Vector3.new(-0.0011, -0.0022, -0.0314) },

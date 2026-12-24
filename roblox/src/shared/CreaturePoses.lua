@@ -1,15 +1,21 @@
 --!strict
 -- Purpose: how each creature of CreatureData looks at a moment on this client: from what the server says it does to its pose, its place and its shape.
 -- Dependencies: the creatures' motion and rig modules, MotionMath, CreatureData.
--- Public: CreaturePoses[mind] = { Parts, new(seed) -> state, update(body, dt, since) -> pose, origin?, shapes? }.
+-- Public: CreaturePoses[kind] = { Parts, new(seed) -> state, update(body, dt, since) -> pose, origin?, shapes?, dark?, fade?, event? }.
 --
 -- body (CreatureClient): model, root, state, own (a free table), prey (character?), ground(at, up) -> RaycastResult?. since: seconds since its mode began, by the server's clock.
--- origin: where the point is that the model was made about; shapes: which of its shapes show.
+-- origin: where the point is that the model was made about; shapes: which of its shapes show; dark, fade: 0 to 1; event: something that happens this once ("Stamp").
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local MM = require(ReplicatedStorage:WaitForChild("MotionMath")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
 local CLINGER_RIG = require(ReplicatedStorage:WaitForChild("ClingerRig")) :: any
+local KEEPER = require(ReplicatedStorage:WaitForChild("KeeperCrawl")) :: any
+local KEEPER_RIG = require(ReplicatedStorage:WaitForChild("KeeperRig")) :: any
+local STOOPER = require(ReplicatedStorage:WaitForChild("StooperMotion")) :: any
+local STOOPER_RIG = require(ReplicatedStorage:WaitForChild("StooperRig")) :: any
+local ELDER = require(ReplicatedStorage:WaitForChild("ElderMotion")) :: any
+local ELDER_RIG = require(ReplicatedStorage:WaitForChild("ElderRig")) :: any
 
 local CreaturePoses: { [string]: any } = {}
 
@@ -133,5 +139,124 @@ function Clinger.update(body: any, dt: number, since: number): ({ [string]: CFra
 end
 
 CreaturePoses.Clinger = Clinger
+
+---------------------------------------------------------------------------
+-- The Hunters: the large ones on their legs. One way for all of them from the attributes to the input of their motion modules.
+---------------------------------------------------------------------------
+local HUNT = {
+	Rays = 10, Ease = 5, -- times a second the ground is felt, how fast the body follows it
+	Lean = 0.22, -- radians it leans along a slope at most
+	Follow = 9, -- how fast its legs learn of a change of pace
+	Fight = { alert = false, hunt = false, fight = true, strike = true, stunned = true },
+	Hurt = 0.25, -- seconds a blow is felt
+	Dying = { 2.6, 1.4 }, Dark = 0.85, -- seconds it goes dark, and then fades
+}
+
+-- Where it stands: level with the ground under it, leaning a little along a slope. `long`, `wide`: studs from its middle to where that is felt.
+local function onGround(body: any, dt: number, long: number, wide: number): CFrame
+	local own, root = body.own, body.root
+	local look, at = root.CFrame.LookVector, root.Position
+	local ahead = Vector3.new(look.X, 0, look.Z)
+	ahead = if ahead.Magnitude > 0.01 then ahead.Unit else Vector3.new(0, 0, -1)
+	local side = Vector3.new(-ahead.Z, 0, ahead.X) -- to its right
+	own.felt = (own.felt or 1) + dt
+	if own.felt >= 1 / HUNT.Rays then
+		own.felt = 0
+		local function height(off: Vector3): number
+			local hit = body.ground(at + off, 5)
+			return if hit then hit.Position.Y - at.Y + body.lift else 0
+		end
+		local a, b, c, d = height(ahead * long), height(ahead * -long), height(side * wide), height(side * -wide)
+		own.goal = { (a + b + c + d) / 4, math.clamp(math.atan2(a - b, 2 * long), -HUNT.Lean, HUNT.Lean), math.clamp(math.atan2(c - d, 2 * wide), -HUNT.Lean, HUNT.Lean) }
+		own.lay = own.lay or table.clone(own.goal)
+	end
+	local ease = 1 - math.exp(-HUNT.Ease * dt)
+	for i = 1, 3 do own.lay[i] += (own.goal[i] - own.lay[i]) * ease end
+	local lay = own.lay
+	return CFrame.lookAt(Vector3.zero, ahead) * CFrame.Angles(lay[2], 0, lay[3]) + at + Vector3.new(0, lay[1] - body.lift, 0)
+end
+
+type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, hurt: boolean, dying: boolean }
+
+local function hunter(kind: string, rig: any, motion: any, long: number, wide: number, new: (() -> any)?, play: (state: any, dt: number, origin: CFrame, h: Hunted) -> ({ [string]: CFrame }, number?, number?))
+	local def = DATA.Kinds[kind]
+	local height = CFrame.new(0, def.height, 0)
+	local Look: any = { Parts = rig.Parts }
+
+	function Look.new(seed: number): any
+		return if new then new() else motion.new(rig.Parts, seed)
+	end
+
+	function Look.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame, any, number?, number?, string?)
+		local own, model = body.own, body.model
+		local mode = model:GetAttribute("Mode") :: string
+		local dying = body.hum.Health <= 0
+		local foot = onGround(body, dt, long, wide)
+		-- how it goes over the ground, in its own axes
+		local walk, turn = own.walk or Vector3.zero, own.turn or 0
+		if own.foot then
+			local way = foot:VectorToObjectSpace(foot.Position - own.foot.Position) / dt
+			local _, about = own.foot:ToObjectSpace(foot):ToEulerAnglesYXZ()
+			local ease = 1 - math.exp(-HUNT.Follow * dt)
+			if way.Magnitude < 60 then walk = walk:Lerp(Vector3.new(way.X, 0, way.Z), ease) end
+			turn += (about / dt - turn) * ease
+		end
+		own.foot, own.walk, own.turn = foot, walk, turn
+		-- the attack goes on to its end when the next thing has begun, unless it was broken off
+		local at = model:GetAttribute("At")
+		if mode == "strike" and at ~= own.struckAt then
+			own.struckAt, own.move, own.frame, own.stamped = at, model:GetAttribute("Move"), 0, false
+		elseif dying or mode == "stunned" then
+			own.move = nil
+		end
+		if own.move then
+			own.frame = if mode == "strike" then math.max(own.frame, since * 60) else own.frame + dt * 60
+			if own.frame > motion.Moves[own.move].frames then own.move = nil end
+		end
+		local event = nil
+		if own.move == "Stamp" and not own.stamped and own.frame >= motion.Moves.Stamp.hit[1] then own.stamped, event = true, "Stamp" end
+		-- a blow it has just felt
+		local health = body.hum.Health
+		if health < (own.health or health) - 0.5 then own.hurt = HUNT.Hurt end
+		own.health, own.hurt = health, math.max(0, (own.hurt or 0) - dt)
+		local head = part(body.prey, "Head")
+		local origin = foot * height
+		local pose, dark, fade = play(body.state, dt, origin, {
+			mode = mode, fighting = HUNT.Fight[mode] == true and not dying, look = if head and not dying then head.Position else nil,
+			walk = walk, turn = turn, move = own.move, frame = own.frame, hurt = own.hurt > 0 or mode == "stunned", dying = dying,
+		})
+		if dying and not dark then
+			own.gone = (own.gone or 0) + dt
+			dark = HUNT.Dark * MM.smooth(math.min(1, own.gone / HUNT.Dying[1]))
+			fade = MM.smooth(math.clamp((own.gone - HUNT.Dying[1]) / HUNT.Dying[2], 0, 1))
+		end
+		return pose, origin, nil, dark, fade, event
+	end
+	return Look
+end
+
+local function seen(origin: CFrame, look: Vector3?): Vector3?
+	return look and origin:PointToObjectSpace(look)
+end
+
+CreaturePoses.Keeper = hunter("Keeper", KEEPER_RIG, KEEPER, 2.5, 1.5, nil, function(state, dt, origin, h)
+	return (KEEPER.update(state, dt, { root = origin, look = h.look, up = h.fighting, move = h.move, frame = h.frame, hurt = h.hurt }))
+end)
+
+CreaturePoses.Stooper = hunter("Stooper", STOOPER_RIG, STOOPER, 9, 6, function()
+	local state = STOOPER.new(STOOPER_RIG.Parts)
+	for name in state.free do state.free[name] = STOOPER.ReleaseSeconds end -- it holds nobody
+	return state
+end, function(state, dt, origin, h)
+	local pose = STOOPER.update(state, dt, {
+		mode = if h.dying then "letting_go" elseif h.fighting or h.move then "fighting" else "walking", loose = true,
+		look = seen(origin, h.look), walk = h.walk, turn = h.turn, move = h.move, frame = h.frame, aim = 0,
+	})
+	return pose, if h.dying then state.dark else nil, if h.dying then state.fade else nil
+end)
+
+CreaturePoses.ElderMind = hunter("ElderMind", ELDER_RIG, ELDER, 18, 12, nil, function(state, dt, origin, h)
+	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame }))
+end)
 
 return CreaturePoses

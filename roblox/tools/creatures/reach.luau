@@ -1,0 +1,63 @@
+-- Plays every attack of the big creatures against somebody straight ahead and prints where the parts that strike are, frame by frame.
+-- Studs from the spot on the ground under the creature, forward -Z. python3 reach.py LUAU [look]
+local V, DT = Vector3.new, 1 / 60
+local EVERY = 1 -- frames between two rows
+local function chain(name, from, to, last) local r = {} for k = from, to do table.insert(r, name .. k) end if last then table.insert(r, last) end return r end
+local KINDS = {
+	Keeper = { motion = "KeeperCrawl", rig = "KeeperRig", height = 3, near = { 6 },
+		input = function(root, look, id, frame) return { root = root, look = look, up = true, move = id, frame = frame } end,
+		lines = { Lash = { chain("ArmLeft", 3, 7) }, Sweep = { chain("ArmRight", 3, 7) }, Embrace = { chain("ArmRight", 3, 7), chain("ArmLeft", 3, 7) } } },
+	Stooper = { motion = "StooperMotion", rig = "StooperRig", height = 3, near = { 9 },
+		new = function(motion, parts) local s = motion.new(parts) for name in s.free do s.free[name] = 6.4 end return s end, -- it holds nobody
+		input = function(root, look, id, frame) return { mode = "fighting", loose = true, look = root:PointToObjectSpace(look), move = id, frame = frame, aim = 0 } end,
+		lines = { Sweep = { chain("ArmRight", 3, 7, "TipOver3") }, Reap = { chain("ArmLeft", 3, 7, "BladeEdge6") } } },
+	ElderMind = { motion = "ElderMotion", rig = "ElderRig", height = 14, near = { 22, 28, 34 },
+		input = function(root, look, id, frame) return { mode = "fighting", look = root:PointToObjectSpace(look), move = id, frame = frame } end,
+		lines = { Lance = { chain("LanceUpperLeft", 5, 6, "LanceUpperLeftClaw") },
+			Volley = { chain("LanceUpperLeft", 5, 6, "LanceUpperLeftClaw"), chain("LanceLowerRight", 5, 6, "LanceLowerRightClaw"), chain("LanceLowerLeft", 5, 6, "LanceLowerLeftClaw"), chain("LanceUpperRight", 5, 6, "LanceUpperRightClaw") },
+			Stamp = { { "ForelegLeftClaw" }, { "ForelegRightClaw" } } } }, -- and the ring it sends out: CreatureData.Ring
+}
+local function where(parts, pose, root, names)
+	local world = {}
+	local function at(name)
+		local p = parts[name]
+		if not world[name] then
+			world[name] = (if p.parent then at(p.parent) * CFrame.new(p.pivot - parts[p.parent].pivot) else root * CFrame.new(p.pivot)) * (pose[name] or CFrame.new())
+		end
+		return world[name]
+	end
+	local r = {}
+	for _, name in names do table.insert(r, at(name).Position) end
+	local last = names[#names]
+	table.insert(r, at(last) * ((parts[last].centre - parts[last].pivot) * 2)) -- to its end
+	return r
+end
+local function row(points) local r = {} for _, p in points do table.insert(r, string.format("%.1f,%.1f,%.1f", p.X, p.Y, p.Z)) end return table.concat(r, " ") end
+for _, kind in { "Keeper", "Stooper", "ElderMind" } do
+	local k = KINDS[kind]
+	local motion, parts = require({ __mod = k.motion }), require({ __mod = k.rig }).Parts
+	local root = CFrame.new(0, k.height, 0)
+	if ARGS[1] == "look" then -- the pose it fights in
+		local s = if k.new then k.new(motion, parts) else motion.new(parts)
+		local pose for _ = 1, 240 do pose = motion.update(s, DT, k.input(root, V(0, 4.5, -k.near[1]), nil, nil)) end
+		print(kind)
+		local names = {} for name in parts do if not (name:match("^Swell") or name:match("^Eye") or name:match("^Light") or name:match("^Plate") or name:match("^Knead") or name:match("^Fold") or name:match("^Mane") or name:match("Sheath") or name:match("Thorns") or name:match("Lobe") or name:match("Tip") or name:match("Blade") or name:match("Lance") or name:match("Palp") or name:match("^Arm")) then table.insert(names, name) end end table.sort(names)
+		for _, name in names do local p = where(parts, pose, root, { name })[1] print(string.format("  %s %.1f %.1f %.1f", name, p.X, p.Y, p.Z)) end
+		continue
+	end
+	for _, id in k.order or (function() local l = {} for id in k.lines do table.insert(l, id) end table.sort(l) return l end)() do
+		local m = motion.Moves[id]
+		for _, near in k.near do
+			local s = if k.new then k.new(motion, parts) else motion.new(parts)
+			local look = V(0, 4.5, -near)
+			for _ = 1, 180 do motion.update(s, DT, k.input(root, look, nil, nil)) end
+			for frame = 1, m.hit[2] do
+				local pose = motion.update(s, DT, k.input(root, look, id, frame))
+				if frame >= m.hit[1] and (frame - m.hit[1]) % EVERY == 0 then
+					for n, names in k.lines[id] do print(table.concat({ "ROW", kind, id, near, frame, n, row(where(parts, pose, root, names)) }, "|")) end
+				end
+			end
+		end
+		print(table.concat({ "MOVE", kind, id, m.hit[1], m.hit[2], m.next or m.frames, m.frames }, "|"))
+	end
+end

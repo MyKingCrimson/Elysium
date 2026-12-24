@@ -2,8 +2,10 @@
 Installer: python3 roblox/loot/build_install.py --set creatures. Run it after install_keeper.lua: it builds on its creatureAttack."""
 NAME = 'CreatureLife'
 OUT = 'install_creature_life.lua'
-SHARED = ['MotionMath', 'StrikeFlow', 'EyeCluster', 'ClingerMotion', 'ClingerRig', 'CreatureData', 'CreatureMeshes', 'CreaturePoses']
+SHARED = ['MotionMath', 'StrikeFlow', 'EyeCluster', 'ClingerMotion', 'ClingerRig', 'CreatureData', 'CreatureMeshes', 'CreaturePoses', 'CreatureDust',
+	'BoneRig', 'LegGait', 'KeeperCrawl', 'StooperFalls', 'StooperArms', 'StooperMotion', 'StooperRig', 'ElderMotion', 'ElderRig']
 NEW = [('ReplicatedStorage.' + n, 'ModuleScript', 'roblox/src/shared/%s.lua' % n) for n in SHARED] + [
+	('ServerScriptService.CreatureReach', 'ModuleScript', 'roblox/src/server/CreatureReach.lua'),
 	('ServerScriptService.CreatureStrikes', 'ModuleScript', 'roblox/src/server/CreatureStrikes.lua'),
 	('ServerScriptService.CreatureMinds', 'ModuleScript', 'roblox/src/server/CreatureMinds.lua'),
 	('ServerScriptService.CreatureService', 'ModuleScript', 'roblox/src/server/CreatureService.lua'),
@@ -53,9 +55,43 @@ r'''		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block
 r'''		{ kind = kind, reaction = reaction, stop = stop, charge = a.charge or 0 })
 	if a.creature then struck:Fire(attacker.char, target.char, a.creature, "hit") end
 '''),
+(r'''
+local function sweep(f, a, f0, f1, t)
+''',
+r'''
+-- [ElysiumCreatures] how near the line p0 p1 comes to a fighter; 0 or less: it touches. One with several bodies (`bodies`) turns with its root.
+local function gapTo(target, pos, p0, p1)
+	local bodies = target.hitBodies
+	if not bodies then
+		local q0, q1, radius = capsuleOf(target, pos)
+		return KIN.segDist(p0, p1, q0, q1) - radius
+	end
+	local cf, least = target.root.CFrame.Rotation + pos, math.huge
+	for _, body in ipairs(bodies) do
+		least = math.min(least, KIN.segDist(p0, p1, cf * body.from, cf * body.to) - body.radius)
+	end
+	return least
+end
+
+local function sweep(f, a, f0, f1, t)
+'''),
+(r'''				and (target.root.Position - rootCF.Position).Magnitude <= reach + 6 then
+''',
+r'''				and (target.root.Position - rootCF.Position).Magnitude <= reach + 6 + (target.size or 0) then
+'''),
 (r'''			local fr = TENDRILS.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale)
 ''',
-r'''			local fr = a.strikes.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale)
+r'''			local fr = a.strikes.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale, f.char)
+'''),
+(r'''			local q0, q1, radius = capsuleOf(target, rewind > 0.001 and posAt(target, t - rewind) or target.root.Position)
+			local d = KIN.segDist(wb, wt, q0, q1)
+			if d > radius and prevTip then d = KIN.segDist(prevTip, wt, q0, q1) end -- the path of the point between samples
+			if d <= radius then
+''',
+r'''			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
+			local gap = gapTo(target, pos, wb, wt)
+			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) end -- the path of the point between samples
+			if gap <= 0 then
 '''),
 (r'''-- [ElysiumKeeper] the FieldKeeper: its own three attacks (KeeperAttacks), then the same steps as every other
 ''',
@@ -81,7 +117,8 @@ r'''	end
 (r'''--   ServerStorage.CombatNPC:Invoke("register", model, { creature = id, weapon = {...}, walkSpeed = n }) -> true
 ''',
 r'''--   ServerStorage.CombatNPC:Invoke("register", model, { creature = id, weapon = {...}, walkSpeed = n, strikes = kind, hit = body }) -> true
---     (strikes: a kind of CreatureData; "attack" then takes the name of one of its attacks. hit: as for SpawnDummy)
+--     (strikes: a kind of CreatureData; "attack" then takes the name of one of its attacks. hit: as for SpawnDummy; instead of it, for a large
+--     creature, bodies = { { from, to, radius } }: capsules in the axes of its root, and size = studs from the root to the farthest of them)
 '''),
 (r'''				f.scale = okS and s or 1
 ''',
@@ -90,6 +127,7 @@ r'''				f.scale = okS and s or 1
 			if opts.strikes then -- [ElysiumCreatures] a creature of CreatureData: its attacks by name
 				f.strikes = STRIKES.of(opts.strikes)
 				f.hitBody, f.unhurt, f.noKnockdown = opts.hit, true, true
+				f.hitBodies, f.size = opts.bodies, opts.size
 '''),
 ]
 CLIENT = [
