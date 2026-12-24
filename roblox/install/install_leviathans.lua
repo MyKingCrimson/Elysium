@@ -972,6 +972,890 @@ end
 
 return Below
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.GoddessStage', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: her blessing as pure motion: where every coil, eye, the swimmer and the light are at second t of the scene (0 to 14). Nothing here touches the game.
+-- Dependencies: none. Same numbers as the film (project file leviathans/round-3, scene `blessing`); offline-tests/goddess_test.py holds both against each other.
+-- Public: Seconds, Tilt; coils(t) -> { { mesh, near (no farther off than she is), places, aims, ups } }, eyes(t) -> { { near, at, back, size, yaw, pitch, open } }, head(t), swimmer(t), light(t) -> at, strength.
+--   Space of the scene: the eye of the viewer at 0,0,0 looking along +z with y up, so the right of the picture is -x.
+
+local Stage = { Seconds = 14, Tilt = 50 }
+type V = vector
+local vec, dot, cross = vector.create, vector.dot, vector.cross
+local unit, long = vector.normalize, vector.magnitude
+
+local TY = math.tan(math.rad(Stage.Tilt / 2))
+local TX = TY * 16 / 9
+local JOINTS = 24 -- bones of one coil
+local THICK = 1.35 -- how much bigger than its model a coil is laid
+local LENGTH = 1960 * THICK
+local RADIUS = { L = 98 * THICK, M = 78 * THICK, S = 58 * THICK } -- the three thicknesses there are models of
+local REACH = 33 -- how far an eye of size 1 pushes the coils apart
+
+local function smooth(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * u * (u * (u * 6 - 15) + 10)
+end
+local function lerp(a: number, b: number, k: number): number
+	return a + (b - a) * k
+end
+-- a value that rests at each key and eases between them: { second, value, second, value, ... }
+local function key(t: number, k: { number }): number
+	if t <= k[1] then
+		return k[2]
+	end
+	for i = 3, #k, 2 do
+		if t < k[i] then
+			return lerp(k[i - 1], k[i + 1], smooth((t - k[i - 2]) / (k[i] - k[i - 2])))
+		end
+	end
+	return k[#k]
+end
+Stage.key = key
+
+-- a place in the picture: right and up from -1 to 1, and how far off
+local function at(right: number, up: number, far: number): V
+	return vec(-right * far * TX, up * far * TY, far)
+end
+
+---------------------------------------------------------------------- paths
+
+type Path = { p: { V }, s: { number }, long: number }
+
+-- lengths along a row of points
+local function measure(p: { V }): Path
+	local s = table.create(#p, 0)
+	for i = 2, #p do
+		s[i] = s[i - 1] + long(p[i] - p[i - 1])
+	end
+	return { p = p, s = s, long = s[#p] }
+end
+
+-- a soft curve through a few points (centripetal, as in the film), cut into short pieces
+local function curve(list: { V }): Path
+	local out = { list[1] }
+	for i = 1, #list - 1 do
+		local b, c = list[i], list[i + 1]
+		local a, d = list[i - 1] or (b * 2 - c), list[i + 2] or (c * 2 - b)
+		local ab, bc, cd = math.sqrt(math.max(long(b - a), 1e-4)), math.sqrt(long(c - b)), math.sqrt(math.max(long(d - c), 1e-4))
+		local m1 = ((b - a) / ab - (c - a) / (ab + bc) + (c - b) / bc) * bc
+		local m2 = ((c - b) / bc - (d - b) / (bc + cd) + (d - c) / cd) * bc
+		for k = 1, 40 do
+			local u = k / 40
+			local u2, u3 = u * u, u * u * u
+			table.insert(out, b * (2 * u3 - 3 * u2 + 1) + m1 * (u3 - 2 * u2 + u) + c * (3 * u2 - 2 * u3) + m2 * (u3 - u2))
+		end
+	end
+	return measure(out)
+end
+
+-- the point `s` studs along; past the ends it goes straight on. `from` = where the last search ended, so a walk along the path is cheap.
+local function along(path: Path, s: number, from: number?): (V, number)
+	local p, l = path.p, path.s
+	local n = #p
+	if s <= 0 then
+		return p[1] + unit(p[2] - p[1]) * s, 1
+	elseif s >= path.long then
+		return p[n] + unit(p[n] - p[n - 1]) * (s - path.long), n - 1
+	end
+	local i = from or 1
+	while l[i + 1] < s do
+		i += 1
+	end
+	return p[i] + (p[i + 1] - p[i]) * ((s - l[i]) / (l[i + 1] - l[i])), i
+end
+
+---------------------------------------------------------------------- her body
+
+-- Two coils lie against each other along `line`; where they part, an eye looks out: the coils are its lids. eyes: right, up, size, second it opens, second it blinks.
+type Pair = { upper: string, lower: string, side: boolean?, near: boolean?, line: { V }, eyes: { { number } } }
+local SEAMS: { Pair } = {
+	{ upper = "L", lower = "L", line = { at(-1.75, 0.48, 1080), at(-1.22, 0.5, 1010), at(-0.72, 0.34, 1000), at(-0.4, -0.1, 1040), at(0, -0.62, 1100) }, eyes = { { -0.8, 0.4, 2.2, 4.3, 7.9 }, { -0.46, -0.02, 1.2, 6.3, 8.6 } } },
+	{ upper = "M", lower = "S", line = { at(-1.6, 1.12, 1560), at(-1.05, 0.78, 1500), at(-0.52, 0.86, 1480), at(-0.05, 1.25, 1500) }, eyes = { { -0.8, 0.8, 1.7, 5, 8.2 }, { -0.22, 1, 1.1, 7, 9 } } },
+	{ upper = "M", lower = "M", side = true, line = { at(1.3, 1.7, 980), at(1, 0.95, 960), at(0.8, 0.2, 950), at(0.86, -0.45, 960), at(1.1, -1.2, 980) }, eyes = { { 0.8, 0.16, 1.9, 4.9, 9.9 }, { 0.86, -0.46, 1.1, 6.7, 8.4 } } },
+	{ upper = "L", lower = "M", near = true, line = { at(-1.7, -0.85, 820), at(-0.95, -0.62, 790), at(-0.25, -0.98, 780), at(0.5, -0.84, 780), at(1.15, -1.12, 800) }, eyes = { { -0.88, -0.62, 1.9, 5.6, 8.8 }, { 0.52, -0.84, 1.35, 5.2, 7.7 } } },
+	{ upper = "S", lower = "S", line = { at(-0.05, 1.35, 1680), at(0.42, 0.8, 1640), at(0.98, 0.74, 1620), at(1.7, 0.46, 1650) }, eyes = { { 0.44, 0.79, 1.4, 5.9, 9.3 }, { 0.88, 0.74, 1.9, 6.1, 8.1 } } },
+	{ upper = "S", lower = "S", line = { at(-1.5, -0.42, 2000), at(-0.55, -0.16, 1980), at(0.1, 0.1, 1960), at(0.68, 0.16, 1940), at(1.5, -0.16, 1960) }, eyes = { { 0.6, 0.15, 1.3, 6.5, 8.5 }, { -0.72, -0.2, 1.3, 7.2, 9.2 } } },
+}
+-- Single coils cross in front of them and behind: roll, studs it slides and from which second.
+type Single = { mesh: string, near: boolean?, roll: number, slide: number, from: number, line: { V } }
+local SINGLES: { Single } = {
+	{ mesh = "M", near = true, roll = 2.2, slide = 90, from = 1, line = { at(-1.35, 1.5, 720), at(-1.13, 0.95, 700), at(-1.26, 0.35, 690), at(-1.75, -0.05, 680) } },
+	{ mesh = "S", near = true, roll = -1.8, slide = -80, from = 2, line = { at(1.75, -0.22, 690), at(1.22, -0.62, 680), at(0.98, -1.02, 680), at(1.05, -1.6, 700) } },
+	{ mesh = "L", roll = 1.7, slide = -110, from = 2.2, line = { at(1.75, 1.25, 1290), at(1.02, 0.62, 1260), at(0.58, 0.02, 1260), at(0.4, -0.45, 1270), at(0.75, -0.95, 1280), at(1.2, -1.5, 1290) } },
+	{ mesh = "L", roll = 2, slide = 80, from = 0.6, line = { at(-0.8, -1.5, 1270), at(-0.42, -0.62, 1260), at(-0.6, 0.1, 1255), at(-0.98, 0.6, 1260), at(-1.15, 1.5, 1280) } },
+	{ mesh = "L", roll = 1.6, slide = 100, from = 1.6, line = { at(-1.8, 0.55, 2350), at(-0.6, 0.4, 2300), at(0.22, 0.62, 2300), at(1.1, 0.22, 2300), at(1.8, 0.55, 2350) } },
+	{ mesh = "M", roll = -2, slide = -90, from = 2.7, line = { at(-0.25, -1.5, 1720), at(0.02, -0.62, 1690), at(0.58, -0.32, 1680), at(1.22, -0.52, 1690), at(1.8, -0.3, 1700) } },
+	{ mesh = "S", roll = 1.9, slide = -60, from = 3.6, line = { at(-1.8, -0.15, 1380), at(-1.15, -0.38, 1300), at(-0.72, -0.95, 1290), at(-0.3, -1.5, 1300) } },
+	{ mesh = "S", roll = 2.1, slide = 60, from = 2, line = { at(-0.62, 1.6, 1950), at(-0.22, 0.72, 1950), at(0.12, 0.3, 2140), at(0.7, -0.1, 2180), at(1.05, -0.75, 2100), at(1.2, -1.5, 2000) } },
+}
+local LID = 1.45 -- roll of a coil that is a lid: its pale edge lies along the seam
+local STEPS = 44
+
+type Eye = { s0: number, size: number, opens: number, blinks: number, n: number }
+type Seam = { path: Path, s: { number }, c: { V }, n: { V }, eyes: { Eye }, sway: number, roll: number, turns: { number } }
+
+local function framed(path: Path, s: number, side: boolean?): (V, V, V)
+	local c = along(path, s)
+	local d = unit(along(path, s + 6) - along(path, s - 6))
+	local v = unit(c)
+	local n = unit(cross(d, v))
+	if side and n.x > 0 or not side and n.y < 0 then
+		n = -n
+	end
+	return c, n, v
+end
+
+local seams: { Seam } = {}
+for i, def in SEAMS do
+	local path = curve(def.line)
+	local seam: Seam = { path = path, s = {}, c = {}, n = {}, eyes = {}, turns = {}, sway = (i - 1) * 1.7, roll = LID + 0.12 * math.sin((i - 1) * 2.3) }
+	for k = 0, STEPS do
+		local s = path.long * (k / STEPS * 1.2 - 0.1)
+		seam.s[k + 1] = s
+		seam.c[k + 1], seam.n[k + 1] = framed(path, s, def.side)
+	end
+	for k, e in def.eyes do
+		local best, s0 = math.huge, 0
+		for j = 0, 200 do
+			local c = along(path, path.long * j / 200)
+			local off = (-c.x / c.z / TX - e[1]) ^ 2 + ((c.y / c.z / TY - e[2]) * 0.56) ^ 2
+			if off < best then
+				best, s0 = off, path.long * j / 200
+			end
+		end
+		table.insert(seam.eyes, { s0 = s0, size = e[3], opens = e[4], blinks = e[5], n = (i - 1) * 2 + k - 1 })
+	end
+	table.insert(seams, seam)
+end
+local singles = {}
+for i, def in SINGLES do
+	singles[i] = curve(def.line)
+end
+
+-- The eye pushes its lids apart, slowly, stops half way, then all the way. Now and then they press shut for a moment.
+local function opened(e: Eye, t: number): number
+	local to, shut = e.opens, e.n % 3 == 0 and 1 or 0.12
+	return key(t, { to - 0.5, 0, to + 0.5, 0.55, to + 0.9, 0.48, to + 1.7, 1, e.blinks, 1, e.blinks + 0.13, shut, e.blinks + 0.42, 1, 11.4 + e.n * 0.12, 1, 12.2 + e.n * 0.12, 0 })
+end
+local function gap(seam: Seam, s: number, open: { number }): number
+	local g = -4
+	for i, e in seam.eyes do
+		if open[i] > 0 then
+			g += open[i] * e.size * REACH * math.exp(-((s - e.s0) / math.max(80, e.size * 46)) ^ 2)
+		end
+	end
+	return g
+end
+local function wave(seam: Seam, s: number, t: number): number
+	return 13 * math.sin(t * 0.6 - s * 0.0045 + seam.sway)
+end
+
+export type Coil = { mesh: string, near: boolean, places: { V }, aims: { V }, ups: { V } }
+
+-- lays the bones along the path; every bone looks along it, and none is twisted against the one before
+local function lay(mesh: string, near: boolean?, roll: number, place: (number) -> V): Coil
+	local places: { V }, aims: { V }, ups: { V } = {}, {}, {}
+	for i = 1, JOINTS do
+		places[i] = place(((i - 1) / (JOINTS - 1) - 0.5) * LENGTH)
+	end
+	local u = vec(0, 1, 0)
+	local c, s = math.cos(roll), math.sin(roll)
+	for i = 1, JOINTS do
+		local a = unit(places[math.min(i + 1, JOINTS)] - places[math.max(i - 1, 1)])
+		u = unit(u - a * dot(u, a))
+		aims[i] = a
+		ups[i] = u * c - cross(u, a) * s
+	end
+	return { mesh = mesh, near = near == true, places = places, aims = aims, ups = ups }
+end
+
+function Stage.coils(t: number): { Coil }
+	local list = {}
+	for i, def in SINGLES do
+		local path, slid, from = singles[i], key(t, { def.from, 0, def.from + 4.4, 1, def.from + 5.4, 0.97 }) * def.slide, 1
+		table.insert(list, lay(def.mesh, def.near, def.roll, function(s)
+			local p
+			p, from = along(path, path.long * 0.5 + s + slid, from)
+			return p + vec(0, 16 * math.sin(t * 0.55 - s * 0.004 + def.roll), 0)
+		end))
+	end
+	for i, seam in seams do
+		local def, open = SEAMS[i], {}
+		for k, e in seam.eyes do
+			open[k] = opened(e, t)
+		end
+		for lid = 1, 2 do
+			local mesh, sign, wide = lid == 1 and def.upper or def.lower, lid == 1 and 1 or -1, lid == 1 and 1.28 or 0.72
+			local r, pts: { V }, before = RADIUS[mesh] * 0.93, {}, 0
+			for k = 1, STEPS + 1 do
+				local s = seam.s[k]
+				pts[k] = seam.c[k] + seam.n[k] * (wave(seam, s, t) + sign * (r + gap(seam, s, open) * wide))
+				if k > 1 and s <= seam.eyes[1].s0 then
+					before += long(pts[k] - pts[k - 1])
+				end
+			end
+			-- one bone of the coil always lies right beside the first eye, so the lid bends where it should
+			local path, step, from = measure(pts), LENGTH / (JOINTS - 1), 1
+			local shift = before - path.long * 0.5 + step * 0.5
+			seam.turns[lid] = seam.turns[lid] or math.floor(shift / step) -- counted once: counted anew, the skin would leap by a whole bone
+			shift -= seam.turns[lid] * step
+			table.insert(list, lay(mesh, def.near, sign * seam.roll, function(s)
+				local p
+				p, from = along(path, path.long * 0.5 + s + shift, from)
+				return p
+			end))
+		end
+	end
+	return list
+end
+
+local LOOKED = at(0.4, -0.4, 430) -- where her eyes meet: a little before the swimmer
+
+export type Look = { near: boolean, at: V, back: V, size: number, yaw: number, pitch: number, open: number }
+
+-- The eyeballs lie behind the seams, the largest deeper, or its back would push through a lid. They open looking past the swimmer, wait, and find them a moment late, a little too far first.
+function Stage.eyes(t: number): { Look }
+	local list = {}
+	for i, seam in seams do
+		local def, open = SEAMS[i], {}
+		for k, e in seam.eyes do
+			open[k] = opened(e, t)
+		end
+		local thin = math.min(RADIUS[def.upper], RADIUS[def.lower])
+		for k, e in seam.eyes do
+			local c, n, v = framed(seam.path, e.s0, def.side)
+			local size = e.size * 2.15
+			local p = c + n * (wave(seam, e.s0, t) + gap(seam, e.s0, open) * 0.28) + v * (size * 30 + thin + math.max(0, e.size - 1.9) * 180)
+			local back = -v
+			local right = unit(cross(vec(0, 1, 0), back))
+			local up = cross(back, right)
+			local f = unit(LOOKED - p)
+			local found = e.opens + 1.35 + (e.n * 0.61) % 1.1
+			local k2 = key(t, { found, 0, found + 0.22, 1.12, found + 0.5, 1 })
+			local past = (e.n % 2 == 1 and -1 or 1) * 0.42 + 0.05 * math.sin(t * 0.9 + e.n)
+			table.insert(list, {
+				near = def.near == true, at = p, back = back, size = size, open = open[k],
+				yaw = math.clamp(lerp(past, math.atan2(dot(f, right), dot(f, back)), k2), -0.62, 0.62),
+				pitch = math.clamp(lerp((e.n % 3 - 1) * 0.22, -math.asin(math.clamp(dot(f, up), -1, 1)), k2), -0.45, 0.45),
+			})
+		end
+	end
+	return list
+end
+
+function Stage.swimmer(t: number): (V, number, number)
+	return at(0.4, -0.4, 96) + vec(0, key(t, { 0, -3, 4, 0, 9, 1.2 }), 0), key(t, { 0, 0.7, 5, 0.25 }), key(t, { 0, -1.15, 5.4, -0.62, 8, -0.7 })
+end
+
+-- the light she gives: it leaves her mouth and comes down to the swimmer
+function Stage.light(t: number, mouth: V): (V, number)
+	local to = Stage.swimmer(t)
+	return mouth + (to - mouth) * key(t, { 5.6, 0.12, 9.2, 0.9 }), key(t, { 5.4, 0, 7.8, 1 })
+end
+
+return Stage
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.GoddessPose', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: her movement at a blessing, baked from the film by model/game/pose.py. Data only; do not edit by hand.
+-- Dependencies: none. GoddessScene.lua plays it.
+-- Public: Step, Keys, Size, Place (nine numbers of her turn, row by row), At (where she stands at every key), Joints { name, mean turn x y z, reach }, Steps (one byte per joint and axis, key after key, base64).
+
+return {
+	Step = 0.5,
+	Keys = 29,
+	Size = 2.15,
+	Place = { -0.3515, -0.2767, -0.8944, 0, 0.9553, -0.2955, 0.9362, -0.1039, -0.3358 },
+	At = { vector.create(477.40, -1032.17, 1084.88), vector.create(476.91, -1032.69, 1084.02), vector.create(470.15, -1040.69, 1071.39), vector.create(453.12, -1061.32, 1037.72), vector.create(429.26, -1091.45, 984.87), vector.create(405.43, -1123.66, 922.08), vector.create(387.18, -1150.86, 861.86), vector.create(376.28, -1169.19, 815.90), vector.create(371.48, -1178.25, 790.97), vector.create(370.43, -1180.39, 784.87), vector.create(370.45, -1180.43, 784.85), vector.create(370.47, -1180.45, 784.85), vector.create(370.48, -1180.47, 784.86), vector.create(370.49, -1180.48, 784.86), vector.create(370.49, -1180.47, 784.86), vector.create(370.48, -1180.47, 784.86), vector.create(370.48, -1180.47, 784.87), vector.create(370.48, -1180.47, 784.87), vector.create(370.46, -1180.45, 784.87), vector.create(370.44, -1180.43, 784.87), vector.create(370.42, -1180.40, 784.86), vector.create(370.40, -1180.39, 784.86), vector.create(370.39, -1180.37, 784.85), vector.create(370.39, -1180.37, 784.85), vector.create(370.40, -1180.38, 784.85), vector.create(370.40, -1180.38, 784.85), vector.create(370.40, -1180.38, 784.85), vector.create(370.41, -1180.40, 784.85), vector.create(370.44, -1180.43, 784.86) },
+	Joints = {
+	{ "spine0", 0.0001082, -3.941e-05, 0.000217, 0.001417 },
+	{ "spine1", 0.02713, -0.0001001, 0.0005059, 0.003086 },
+	{ "spine2", 0.04056, -0.0001104, 0.0005352, 0.003766 },
+	{ "spine3", 0.0405, -0.0001163, 0.0005619, 0.004506 },
+	{ "spine4", 0.03478, -0.0001474, 0.0005837, 0.02508 },
+	{ "spine5", 0.007337, -0.000146, 0.0006122, 0.02555 },
+	{ "spine6", -0.006424, 0.00581, 0.0007432, 0.02593 },
+	{ "spine7", -0.03327, 0.005815, 0.0006723, 0.02585 },
+	{ "spine8", 0.04243, 0.005764, 0.0009612, 0.0257 },
+	{ "spine9", 0.04964, 0.005763, 0.0009895, 0.02544 },
+	{ "spine10", 0.04986, 0.005783, 0.0009923, 0.02522 },
+	{ "spine11", 0.05, 0.005798, 0.001007, 0.02493 },
+	{ "spine12", 0.04676, 0.005814, 0.001008, 0.0246 },
+	{ "spine13", 0.04367, 0.005845, 0.001003, 0.02411 },
+	{ "spine14", 0.0329, 0.005865, 0.000931, 0.01631 },
+	{ "spine15", 0.02938, 0.005871, 0.0009391, 0.01643 },
+	{ "spine16", 0.02589, 0.005889, 0.00095, 0.01652 },
+	{ "spine17", 0.02243, 0.005901, 0.0009643, 0.0166 },
+	{ "spine18", 0.02241, 0.005892, 0.0009977, 0.01668 },
+	{ "spine19", 0.02238, 0.005893, 0.001018, 0.01674 },
+	{ "spine20", 0.02239, -0.0002142, 0.00104, 0.008607 },
+	{ "spine21", 0.02244, -0.0002193, 0.001065, 0.008809 },
+	{ "spine22", -0.03909, -0.0001907, 0.001098, 0.009047 },
+	{ "spine23", -0.03912, -0.0001949, 0.001124, 0.009251 },
+	{ "spine24", -0.03911, -0.0002027, 0.001164, 0.009455 },
+	{ "spine25", -0.03907, -0.0002093, 0.001189, 0.009652 },
+	{ "spine26", -0.03909, -0.0002134, 0.001214, 0.009871 },
+	{ "spine27", -0.03912, -0.0002174, 0.00124, 0.01007 },
+	{ "spine28", -0.03912, -0.0002212, 0.001266, 0.01027 },
+	{ "spine29", 0.001288, -0.0002525, 0.001262, 0.01033 },
+	{ "spine30", 0.001136, -0.0002487, 0.001238, 0.01037 },
+	{ "spine31", 0.0009305, -0.0002567, 0.001275, 0.0104 },
+	{ "spine32", 0.0007942, -0.0002643, 0.001314, 0.01047 },
+	{ "spine33", 0.0008686, -0.0002675, 0.001329, 0.0107 },
+	{ "back0L0", 0.04212, 0.0005728, -0.0002424, 0.07798 },
+	{ "back0L1", 0.04032, 0.00204, -0.00104, 0.1367 },
+	{ "back0L2", 0.02465, 0.002618, -0.003793, 0.16 },
+	{ "back0L3", 0.004205, 0.003242, -0.01427, 0.1683 },
+	{ "back0L4", -0.005665, 0.00456, -0.01826, 0.1538 },
+	{ "back0R0", 0.0407, 7.043e-05, 0.001054, 0.07932 },
+	{ "back0R1", 0.03507, 0.0006838, 0.004456, 0.1237 },
+	{ "back0R2", 0.02026, 0.0009966, 0.006422, 0.1354 },
+	{ "back0R3", -0.002083, 0.001759, 0.01799, 0.1362 },
+	{ "back0R4", -0.001299, 0.001774, 0.02188, 0.1637 },
+	{ "back1R0", 0.3527, 0.0001991, 0.0008913, 0.02366 },
+	{ "back1R1", 0.3596, 0.0005873, 0.0009087, 0.06489 },
+	{ "back1R2", 0.01917, 5.732e-05, -0.000413, 0.07191 },
+	{ "back1R3", 0.02272, -0.001553, -0.0002758, 0.08477 },
+	{ "back1R4", 0.02627, -0.001622, -0.0001686, 0.09743 },
+	{ "back1R5", 0.01818, -0.00166, -0.0003352, 0.09836 },
+	{ "back1R6", 0.006036, -0.001674, -0.0001779, 0.09634 },
+	{ "back1L0", 0.3461, -0.001251, 0.002468, 0.0275 },
+	{ "back1L1", 0.3383, -0.004599, 0.006414, 0.08089 },
+	{ "back1L2", 0.008612, -0.004625, 0.008823, 0.09041 },
+	{ "back1L3", 0.01761, -0.006017, 0.01048, 0.1083 },
+	{ "back1L4", 0.02157, -0.003604, 0.004499, 0.1189 },
+	{ "back1L5", 0.02484, -0.004489, 0.0079, 0.1393 },
+	{ "back2R0", 0.001181, 0.0003712, -0.001854, 0.02566 },
+	{ "back2R1", -0.003602, 0.0005647, -0.005024, 0.08234 },
+	{ "back2R2", -0.005595, 0.0005313, -0.01112, 0.1042 },
+	{ "back2R3", -0.006509, 0.0009436, -0.02946, 0.1249 },
+	{ "back2R4", -0.002527, 0.0005994, -0.0341, 0.1508 },
+	{ "back2R5", 0.003883, 9.775e-05, -0.03887, 0.1799 },
+	{ "armL0", 0.01899, 0.347, 0.001593, 0.3221 },
+	{ "armL1", 0.01188, -0.0003173, -0.004905, 0.2984 },
+	{ "armL2", 0.03951, -0.00234, -0.002196, 0.3246 },
+	{ "armL3", 0.02317, -0.00151, 0.003752, 0.1982 },
+	{ "armL4", 0.0185, -0.002931, 0.0103, 0.2275 },
+	{ "fL00", -0.05734, -0.001623, 0.001977, 0.1216 },
+	{ "fL01", -0.03447, -0.00128, 0.005699, 0.3393 },
+	{ "fL02", -0.04897, -0.001544, -0.02865, 0.4808 },
+	{ "fL10", -0.04319, 0.000131, -8.718e-05, 0.0997 },
+	{ "fL11", -0.04012, 0.003144, 0.01629, 0.2692 },
+	{ "fL12", -0.04065, 0.009749, 0.03806, 0.3625 },
+	{ "fL20", -0.05912, 0.001707, -0.005237, 0.1281 },
+	{ "fL21", -0.07852, 0.0002297, -0.033, 0.3299 },
+	{ "fL22", -0.1183, -0.001969, -0.05182, 0.3863 },
+	{ "fL30", -0.02728, -0.001353, -0.002315, 0.08566 },
+	{ "fL31", -0.06939, 0.002396, -0.02268, 0.2822 },
+	{ "fL32", -0.0336, 0.008817, -0.03911, 0.3963 },
+	{ "armR0", 0.02983, -0.3473, -0.00694, 0.3168 },
+	{ "armR1", 0.04693, -0.0001962, -0.002084, 0.3465 },
+	{ "armR2", 0.03719, -0.002763, 0.0001675, 0.3747 },
+	{ "armR3", 0.003034, -0.003113, -0.008035, 0.2442 },
+	{ "fR00", -0.05916, 0.001401, -0.008398, 0.1016 },
+	{ "fR01", -0.03304, -0.006821, -0.04154, 0.2524 },
+	{ "fR02", 0.05233, 0.01608, -0.05897, 0.3767 },
+	{ "fR10", -0.03281, -0.0008537, 4.465e-05, 0.09617 },
+	{ "fR11", -0.03997, 0.004603, 0.0005242, 0.2696 },
+	{ "fR12", -0.01543, -0.00441, 0.0001271, 0.3625 },
+	{ "fR20", -0.01787, -0.001738, 0.003076, 0.08265 },
+	{ "fR21", -0.02893, 0.001337, 0.01989, 0.2702 },
+	{ "fR22", 0.02413, 0.005236, 0.03016, 0.4281 },
+	{ "fR30", -0.04513, 0.001692, 0.0003518, 0.1229 },
+	{ "fR31", -0.002745, 0.004318, 0.005017, 0.325 },
+	{ "fR32", 0.007296, 0.004856, 0.03151, 0.4453 },
+	{ "hornL0", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornL1", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornL2", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornL3", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "mouthL00", -0.05262, -0.0006803, -0.0004358, 0.183 },
+	{ "mouthL01", -0.0145, -0.003238, -0.003784, 0.1814 },
+	{ "mouthL10", -0.04492, -0.0006752, -0.0004875, 0.1628 },
+	{ "mouthL11", -0.008905, 0.001835, 0.00181, 0.132 },
+	{ "mouthL12", -0.033, 0.001505, -0.01065, 0.1847 },
+	{ "mouthL20", -0.05913, 0.0009331, 0.0003284, 0.1822 },
+	{ "mouthL21", -0.01456, 0.005337, 0.0001556, 0.1408 },
+	{ "mouthL22", -0.01128, 0.006728, -0.0006854, 0.1778 },
+	{ "mouthL30", -0.04464, 0.0003017, -3.092e-05, 0.1609 },
+	{ "mouthL31", -0.0003759, -0.007326, -0.009643, 0.1477 },
+	{ "mouthL32", -0.008206, -0.007239, -0.007055, 0.1928 },
+	{ "mouthL40", -0.03947, -0.0009724, -0.001541, 0.1677 },
+	{ "mouthL41", -0.03319, -0.007718, -0.003652, 0.2371 },
+	{ "mouthL50", -0.05593, -0.00055, 0.001601, 0.183 },
+	{ "mouthL51", 0.007004, 0.01116, -0.006164, 0.1889 },
+	{ "mouthL60", -0.05849, -0.002502, -0.0007523, 0.184 },
+	{ "mouthL61", -0.04323, -0.01398, -0.01034, 0.2088 },
+	{ "mouthL70", -0.05887, -0.0001979, 0.002299, 0.1803 },
+	{ "mouthL71", -0.003324, 0.006387, -0.007594, 0.188 },
+	{ "whipL00", 0.002255, 0.005, -6.712e-05, 0.025 },
+	{ "whipL01", 0.004629, 0.007441, -0.0004193, 0.03173 },
+	{ "whipL02", 0.004624, 0.01478, -0.001813, 0.07246 },
+	{ "whipL03", 0.003437, 0.02054, 0.000976, 0.1256 },
+	{ "whipL04", 0.001296, 0.01879, 0.0004668, 0.1485 },
+	{ "whipL05", -0.003762, 0.01676, -0.008737, 0.17 },
+	{ "whipL06", -0.009412, 0.01565, -0.009629, 0.1847 },
+	{ "whipL07", -0.009732, 0.01633, -0.01041, 0.202 },
+	{ "whipL10", 0.00225, 0.005, -6.75e-05, 0.025 },
+	{ "whipL11", -0.0002396, 0.009238, -0.0001532, 0.02733 },
+	{ "whipL12", 0.0003195, 0.0173, -0.001256, 0.05623 },
+	{ "whipL13", 0.01258, 0.01934, -0.003742, 0.1132 },
+	{ "whipL14", 0.01916, 0.01788, -0.004957, 0.1356 },
+	{ "whipL15", 0.03207, 0.01741, -0.005638, 0.1619 },
+	{ "whipL16", 0.04892, 0.0175, -0.007029, 0.1703 },
+	{ "whipL17", 0.0441, 0.01823, -0.007297, 0.1953 },
+	{ "hornR0", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornR1", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornR2", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornR3", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "mouthR00", -0.03645, 0.0005184, 0.002112, 0.1651 },
+	{ "mouthR01", -0.01082, 0.002675, 0.007832, 0.2145 },
+	{ "mouthR10", -0.05527, -0.002038, -0.001658, 0.1732 },
+	{ "mouthR11", -0.03019, -0.00643, 0.004701, 0.1512 },
+	{ "mouthR12", 0.001884, -0.007417, 0.006713, 0.1691 },
+	{ "mouthR20", -0.04963, 0.00048, -0.002721, 0.1655 },
+	{ "mouthR21", -0.01437, -0.001712, -0.006326, 0.1223 },
+	{ "mouthR22", -0.03029, -0.007326, -0.006118, 0.1665 },
+	{ "mouthR30", -0.04722, 0.0009705, 0.002034, 0.1673 },
+	{ "mouthR31", -0.001951, 0.007693, 0.006655, 0.1446 },
+	{ "mouthR32", -0.02418, 0.009873, 0.009824, 0.2006 },
+	{ "mouthR40", -0.059, -0.001331, 0.00122, 0.1875 },
+	{ "mouthR41", -0.002344, -0.0006253, 0.01201, 0.202 },
+	{ "mouthR50", -0.03584, -0.002346, 0.001637, 0.1619 },
+	{ "mouthR51", -0.016, 0.01089, 0.01201, 0.1793 },
+	{ "mouthR60", -0.03752, -0.001023, 0.0009017, 0.1586 },
+	{ "mouthR61", -0.01519, 0.009066, 0.0003682, 0.1824 },
+	{ "mouthR70", -0.03021, 0.0008064, -0.0002167, 0.1664 },
+	{ "mouthR71", 0.000167, 0.002468, 0.0006093, 0.2192 },
+	{ "whipR00", 0.002255, -0.005, 6.712e-05, 0.025 },
+	{ "whipR01", -0.0002268, -0.005142, -0.001184, 0.03259 },
+	{ "whipR02", -0.004985, -0.006446, -0.005924, 0.06184 },
+	{ "whipR03", 0.005126, -0.008895, -0.009675, 0.1048 },
+	{ "whipR04", 0.01502, -0.01083, -0.009199, 0.1216 },
+	{ "whipR05", 0.0298, -0.008948, -0.004667, 0.144 },
+	{ "whipR06", 0.03334, -0.005089, -0.005826, 0.1596 },
+	{ "whipR07", 0.03077, -0.002629, -0.006794, 0.1847 },
+	{ "whipR10", 0.00225, -0.005, 6.75e-05, 0.025 },
+	{ "whipR11", -0.0002142, -0.002935, 0.0002961, 0.02441 },
+	{ "whipR12", -0.005028, -0.002504, 0.001309, 0.06537 },
+	{ "whipR13", -0.006914, -0.006712, 0.002108, 0.1097 },
+	{ "whipR14", -0.003336, -0.000775, 0.002101, 0.122 },
+	{ "whipR15", 0.003837, -0.001443, 0.002188, 0.1402 },
+	{ "whipR16", 0.005621, -0.002337, 0.002445, 0.1567 },
+	{ "whipR17", 0.006359, -0.00408, 0.002777, 0.1719 },
+	{ "tail0", -0.0004189, -0.0004876, 0.0004465, 0.01397 },
+	{ "tail1", -0.00103, 3.427e-05, -1.433e-05, 0.03642 },
+	{ "tail2", -0.001129, 0.0001156, -0.0002519, 0.04207 },
+	{ "tail3", -0.001224, 0.001073, -0.001307, 0.04765 },
+	{ "tail4", -0.001319, 0.002792, -0.003023, 0.05315 },
+	{ "tail5", -0.003537, 0.003013, -0.003341, 0.06065 },
+	{ "tail6", -0.003992, 0.003223, -0.004315, 0.06625 },
+	{ "tail7", -0.00447, 0.003491, -0.00492, 0.0717 },
+	{ "tail8", -0.004622, 0.003771, -0.005455, 0.07733 },
+	{ "tail9", -0.004501, 0.003935, -0.005937, 0.08308 },
+	{ "tail10", -0.004663, 0.003729, -0.006371, 0.08903 },
+	{ "stalk0", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	{ "stalk1", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	{ "stalk2", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	{ "stalk3", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	{ "stalk4", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	} :: { { any } },
+	Steps = table.concat({
+	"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",
+	}),
+}
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.GoddessScene', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: shows her blessing over the whole screen: her coils slide past in the dark, eyes open between them, her head comes down to the swimmer and gives the light.
+-- Dependencies: GoddessStage (where everything is), GoddessPose (her own movement), CharacterPreview (copy of the swimmer), QualityService; models in ReplicatedStorage.SeaGoddess, filed by install_goddess_body.lua.
+-- Public: ready() -> are her models here; play(seconds) -> shown?, stop().
+--   It is a picture of its own (ViewportFrames), so no sea floor, weather or fog of the place can stand in her way and nothing in the place has to change.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Stage = require((script.Parent :: any):WaitForChild("GoddessStage")) :: any
+local Pose = require((script.Parent :: any):WaitForChild("GoddessPose")) :: any
+local Preview = require(ReplicatedStorage:WaitForChild("CharacterPreview")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+
+local CFG = {
+	Layer = 11, -- over the player's own bars, under the words of the sea
+	Scale = 0.25, -- studs in the picture for one stud of the scene
+	Water = Color3.fromHex("#04090B"),
+	Ambient = Color3.fromHex("#3F555B"),
+	Sun = Color3.fromHex("#B4D3D8"),
+	SunFrom = Vector3.new(-0.25, 0.86, -0.42),
+	Given = Color3.fromHex("#CDEFF3"), -- the light she gives
+	Hers = Color3.fromHex("#E6F4F6"), -- her own paleness, as the light reaches her
+	Haze = { Near = 520, Deep = 900, Bend = 1.25 }, -- the water swallows what is far
+	Veil = { -- pale water between her and what lies behind her: across, down, radius in screen heights
+		Color = Color3.fromHex("#5C7078"), Flat = 0.1, Ring = 0.035, Rings = 9,
+		At = { { 0.55, 0.29, 0.75 }, { 0.65, 0.44, 0.34 } },
+	},
+	In = 1.1, Out = 1.3, Dark = 0.7, -- seconds: her picture comes, goes, and the dark before it
+	Motes = 46,
+	Parts = { "Goddess", "CoilL", "CoilM", "CoilS", "Eye" },
+}
+
+type Joint = { bone: Bone, rest: CFrame, turn: CFrame }
+type Body = { mesh: MeshPart, skin: SurfaceAppearance?, joints: { Joint } }
+
+local Scene = {}
+local running: (() -> ())? = nil
+
+local V3 = function(v: any): Vector3
+	return Vector3.new(v.x, v.y, v.z)
+end
+
+function Scene.ready(): boolean
+	local folder = ReplicatedStorage:FindFirstChild("SeaGoddess")
+	for _, name in CFG.Parts do
+		if not (folder and folder:FindFirstChild(name)) then
+			return false
+		end
+	end
+	return true
+end
+
+---------------------------------------------------------------------- models
+
+-- A copy of a model with its bones in the order of `names`. rest: where a bone lies in the model, turn: how it is turned there.
+local function body(name: string, names: { string }, world: Instance): Body
+	local mesh = ((ReplicatedStorage :: any).SeaGoddess:FindFirstChild(name) :: MeshPart):Clone()
+	mesh.Anchored, mesh.CastShadow = true, false
+	local seat = mesh:GetAttribute("Rest") :: CFrame
+	local bones: { [string]: Bone } = {}
+	for _, d in mesh:GetDescendants() do
+		if d:IsA("Bone") then
+			bones[d.Name] = d
+		end
+	end
+	local joints = {}
+	for i, n in names do
+		local bone = bones[n]
+		local rest, up = bone.CFrame, bone.Parent
+		while up ~= mesh do
+			if up and up:IsA("Bone") then
+				rest = up.CFrame * rest
+			end
+			up = up and up.Parent
+		end
+		rest = seat * rest
+		joints[i] = { bone = bone, rest = rest, turn = rest.Rotation }
+	end
+	mesh.Parent = world
+	return { mesh = mesh, skin = mesh:FindFirstChildOfClass("SurfaceAppearance"), joints = joints }
+end
+
+local function haze(far: number): number
+	return math.exp(-((math.max(far - CFG.Haze.Near, 0) / CFG.Haze.Deep) ^ CFG.Haze.Bend))
+end
+local function tint(b: Body, color: Color3)
+	if b.skin then
+		b.skin.Color = color
+	end
+	b.mesh.Color = color
+end
+
+-- bones that hang on nothing but the root: each is put where the stage says
+local function lay(b: Body, coil: any)
+	local seat = b.mesh:GetAttribute("Rest") :: CFrame
+	local middle = V3(coil.places[#coil.places // 2]) * CFG.Scale
+	b.mesh.CFrame = CFrame.new(middle) * seat
+	for i, j in b.joints do
+		local up, aim = V3(coil.ups[i]), V3(coil.aims[i])
+		local place = CFrame.fromMatrix(V3(coil.places[i]) * CFG.Scale - middle, up:Cross(aim), up, aim)
+		j.bone.Transform = j.rest:Inverse() * place * j.turn
+	end
+end
+
+---------------------------------------------------------------------- her own movement
+
+local function decode(text: string): { number }
+	local value: { [number]: number } = {}
+	for i = 1, 64 do
+		value[string.byte("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", i)] = i - 1
+	end
+	local out = table.create(#text * 3 // 4)
+	for i = 1, #text, 4 do
+		local a, b, c, d = string.byte(text, i, i + 3)
+		local n = value[a] * 262144 + value[b] * 4096 + (value[c] or 0) * 64 + (value[d] or 0)
+		table.insert(out, n // 65536)
+		table.insert(out, n // 256 % 256)
+		table.insert(out, n % 256)
+	end
+	return out
+end
+
+local function joints(): { string }
+	local names = table.create(#Pose.Joints)
+	for i, j in Pose.Joints do
+		names[i] = j[1]
+	end
+	return names
+end
+
+-- turns of every joint at every key, already as each bone counts them
+local function keys(b: Body): { { Vector3 } }
+	local steps, out = decode(Pose.Steps), table.create(Pose.Keys)
+	local n = 0
+	for k = 1, Pose.Keys do
+		local row = table.create(#b.joints)
+		for i, j in b.joints do
+			local def = Pose.Joints[i]
+			local s = def[5] / 127
+			local turn = Vector3.new(def[2] + (steps[n + 1] - 128) * s, def[3] + (steps[n + 2] - 128) * s, def[4] + (steps[n + 3] - 128) * s)
+			row[i] = j.turn:VectorToObjectSpace(turn)
+			n += 3
+		end
+		out[k] = row
+	end
+	return out
+end
+
+local function swim(b: Body, table_: { { Vector3 } }, t: number): CFrame
+	local x = math.clamp(t / Pose.Step, 0, Pose.Keys - 1.001)
+	local i = math.floor(x)
+	local f = x - i
+	local f2, f3 = f * f, f * f * f
+	-- a soft line through four keys
+	local wa, wb, wc, wd = (-f + 2 * f2 - f3) / 2, (2 - 5 * f2 + 3 * f3) / 2, (f + 4 * f2 - 3 * f3) / 2, (f3 - f2) / 2
+	local ia, ib, ic, id = math.max(i, 1), i + 1, i + 2, math.min(i + 3, Pose.Keys)
+	local A, B, C, D = table_[ia], table_[ib], table_[ic], table_[id]
+	for n, j in b.joints do
+		local turn = A[n] * wa + B[n] * wb + C[n] * wc + D[n] * wd
+		local angle = turn.Magnitude
+		j.bone.Transform = if angle > 1e-5 then CFrame.fromAxisAngle(turn / angle, angle) else CFrame.identity
+	end
+	local at = Pose.At
+	local p = V3(at[ia] * wa + at[ib] * wb + at[ic] * wc + at[id] * wd) * CFG.Scale
+	local r = Pose.Place
+	return CFrame.new(p.X, p.Y, p.Z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
+end
+
+---------------------------------------------------------------------- the picture
+
+local function window(parent: Instance, z: number): (ViewportFrame, WorldModel, Camera)
+	local v = Instance.new("ViewportFrame")
+	v.Size, v.BackgroundTransparency, v.ZIndex = UDim2.fromScale(1, 1), 1, z
+	v.Ambient, v.LightColor, v.LightDirection = CFG.Ambient, CFG.Sun, -CFG.SunFrom.Unit
+	v.ImageTransparency = 1
+	local world = Instance.new("WorldModel")
+	world.Parent = v
+	local eye = Instance.new("Camera")
+	eye.FieldOfView, eye.CFrame = Stage.Tilt, CFrame.lookAt(Vector3.zero, Vector3.zAxis)
+	eye.Parent = v
+	v.CurrentCamera = eye
+	v.Parent = parent
+	return v, world, eye
+end
+
+local function round(parent: Instance, color: Color3, size: UDim2, z: number): Frame
+	local f = Instance.new("Frame")
+	f.AnchorPoint, f.Position, f.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), size
+	f.BackgroundColor3, f.BorderSizePixel, f.ZIndex = color, 0, z
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.5, 0)
+	c.Parent = f
+	f.Parent = parent
+	return f
+end
+
+-- a soft light: thin discs laid on each other, many and faint outside, dense in its heart: { size, transparency }
+local RINGS: { { number } } = {}
+for i = 0, 15 do
+	RINGS[i + 1] = { (1 - i / 16) ^ 1.7, 0.984 - 0.45 * (i / 15) ^ 5 }
+end
+
+local HALF = math.tan(math.rad(Stage.Tilt / 2))
+-- where a place of the scene falls on the screen: across and down, 0 to 1
+local function seen(p: Vector3, wide: number): UDim2
+	return UDim2.fromScale(0.5 - p.X / p.Z / HALF / wide / 2, 0.5 - p.Y / p.Z / HALF / 2)
+end
+
+local function swimmer(world: Instance): Model?
+	local character = Players.LocalPlayer.Character
+	local copy: Model? = character and Preview.cloneCharacter(character)
+	if not copy then
+		return nil
+	end
+	local human = copy:FindFirstChildOfClass("Humanoid")
+	if human then
+		human.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		human.EvaluateStateMachine = false
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	copy.Parent = world
+	return copy
+end
+
+function Scene.stop()
+	if running then
+		running()
+	end
+end
+
+function Scene.play(seconds: number): boolean
+	if not Scene.ready() then
+		return false
+	end
+	Scene.stop()
+	local plain = Quality.GetLevel() == 0
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name, gui.DisplayOrder, gui.IgnoreGuiInset, gui.ResetOnSpawn = "SeaBlessing", CFG.Layer, true, false
+	local water = Instance.new("Frame")
+	water.Size, water.BackgroundColor3, water.BorderSizePixel, water.BackgroundTransparency = UDim2.fromScale(1, 1), CFG.Water, 0, 1
+	water.Parent = gui
+
+	-- three pictures behind each other, so pale water can lie between them
+	local far, farWorld = window(water, 2)
+	local veil = Instance.new("Frame")
+	veil.Size, veil.BackgroundColor3, veil.BorderSizePixel, veil.BackgroundTransparency, veil.ZIndex = UDim2.fromScale(1, 1), CFG.Veil.Color, 0, 1, 3
+	veil.Parent = water
+	local pale: { Frame } = {}
+	for _, v in CFG.Veil.At do
+		for i = 1, CFG.Veil.Rings do
+			local size = 2 * v[3] * (1 - (i - 1) / CFG.Veil.Rings * 0.94)
+			local f = round(water, CFG.Veil.Color, UDim2.fromScale(size, size), 3)
+			f.SizeConstraint, f.Position = Enum.SizeConstraint.RelativeYY, UDim2.fromScale(v[1], v[2])
+			table.insert(pale, f)
+		end
+	end
+	local mid, midWorld = window(water, 4) -- she, and the coils no farther off than she is
+	local near, nearWorld = window(water, 6) -- the swimmer
+	local her = body("Goddess", joints(), midWorld)
+	local seat = her.mesh:GetAttribute("Rest") :: CFrame
+	local moves = keys(her)
+	local names = {}
+	for i = 1, 24 do
+		names[i] = "c" .. i - 1
+	end
+	local coils: { Body } = {}
+	for i, coil in Stage.coils(0) do
+		coils[i] = body("Coil" .. coil.mesh, names, if coil.near then midWorld else farWorld)
+		local mid = V3(coil.places[12])
+		tint(coils[i], Color3.new():Lerp(Color3.new(1, 1, 1), haze(mid.Magnitude)))
+	end
+	local eyes: { MeshPart } = {}
+	local eyeSeat = ((ReplicatedStorage :: any).SeaGoddess.Eye:GetAttribute("Rest") :: CFrame).Position
+	for i, look in Stage.eyes(0) do
+		local mesh = ((ReplicatedStorage :: any).SeaGoddess.Eye :: MeshPart):Clone()
+		mesh.Anchored, mesh.CastShadow = true, false
+		mesh.Size *= look.size
+		eyes[i] = mesh
+	end
+	local you = swimmer(nearWorld)
+
+	local glow = Instance.new("Frame")
+	glow.BackgroundTransparency, glow.AnchorPoint, glow.ZIndex, glow.Visible = 1, Vector2.new(0.5, 0.5), 7, false
+	glow.SizeConstraint = Enum.SizeConstraint.RelativeYY
+	glow.Parent = water
+	local rings: { Frame } = {}
+	for i, r in RINGS do
+		rings[i] = round(glow, CFG.Given, UDim2.fromScale(r[1], r[1]), 7)
+	end
+	local motes: { { frame: Frame, at: Vector3, drift: number } } = {}
+	local chance = Random.new(8)
+	for i = 1, plain and 0 or CFG.Motes do
+		local z = 60 + chance:NextNumber() ^ 1.6 * 500
+		local size = 0.0016 + 0.0028 * chance:NextNumber()
+		local f = round(water, CFG.Sun, UDim2.fromScale(size, size), 5)
+		f.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		f.BackgroundTransparency = 1
+		motes[i] = { frame = f, at = Vector3.new(chance:NextNumber(-1, 1) * z * HALF * 1.8, chance:NextNumber(-1, 1) * z * HALF, z), drift = chance:NextNumber(0.1, 0.9) }
+	end
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	local began = os.clock()
+	local beat: RBXScriptConnection
+	local function finish()
+		beat:Disconnect()
+		gui:Destroy()
+		running = nil
+	end
+	running = finish
+
+	local function draw()
+		local past = os.clock() - began
+		if past >= seconds then
+			finish()
+			return
+		end
+		local t = past * Stage.Seconds / seconds
+		local left = seconds - past
+		-- first the dark, then she; at the end she goes and the dark lifts
+		water.BackgroundTransparency = 1 - math.clamp(past / CFG.Dark, 0, 1) * math.clamp(left / CFG.Dark, 0, 1)
+		local shown = math.clamp((past - CFG.Dark) / CFG.In, 0, 1) * math.clamp((left - CFG.Dark) / CFG.Out, 0, 1)
+		far.ImageTransparency, mid.ImageTransparency, near.ImageTransparency = 1 - shown, 1 - shown, 1 - shown
+		veil.BackgroundTransparency = 1 - CFG.Veil.Flat * shown
+		for _, f in pale do
+			f.BackgroundTransparency = 1 - CFG.Veil.Ring * shown
+		end
+		if shown <= 0 then
+			glow.Visible = false
+			return
+		end
+		local screen = water.AbsoluteSize
+		local wide = screen.X / math.max(screen.Y, 1)
+
+		for i, coil in Stage.coils(t) do
+			lay(coils[i], coil)
+		end
+		for i, look in Stage.eyes(t) do
+			local mesh = eyes[i]
+			if look.open < 0.01 then
+				mesh.Parent = nil
+				continue
+			end
+			local back = V3(look.back)
+			local right = Vector3.yAxis:Cross(back).Unit
+			mesh.CFrame = CFrame.fromMatrix(V3(look.at) * CFG.Scale, right, back:Cross(right), back) * CFrame.Angles(0, look.yaw, 0) * CFrame.Angles(look.pitch, 0, 0) * CFrame.new(eyeSeat * look.size)
+			mesh.Parent = if look.near then midWorld else farWorld
+		end
+		local place = swim(her, moves, t)
+		her.mesh.CFrame = place * seat
+		local mouth = (place * her.joints[1].rest.Position) / CFG.Scale
+		tint(her, Color3.new():Lerp(CFG.Hers, haze(mouth.Magnitude)))
+		local at, strength = Stage.light(t, vector.create(mouth.X, mouth.Y, mouth.Z))
+		local light = V3(at)
+		local big = 24 / light.Z / HALF
+		glow.Visible = strength > 0.01
+		glow.Position, glow.Size = seen(light, wide), UDim2.fromScale(big, big)
+		for i, r in RINGS do
+			rings[i].BackgroundTransparency = 1 - (1 - r[2]) * strength * shown
+		end
+		if you then
+			local p, yaw, pitch = Stage.swimmer(t)
+			you:PivotTo(CFrame.new(V3(p)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(-pitch, 0, 0)) -- a character looks along -z, the film's along +z
+			local close = strength * math.clamp(1 - (light - V3(p)).Magnitude / 420, 0, 1)
+			near.LightColor = CFG.Sun:Lerp(CFG.Given, close)
+			near.Ambient = CFG.Ambient:Lerp(CFG.Sun, close * 0.6)
+		end
+		for _, m in motes do
+			m.frame.Position = seen(m.at + Vector3.new(0, m.drift * t * m.at.Z * 0.003, 0), wide)
+			m.frame.BackgroundTransparency = 1 - 0.3 * m.drift * shown
+		end
+	end
+	beat = RunService.PreRender:Connect(draw)
+	draw()
+	return true
+end
+
+return Scene
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.SeaFavour', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the sea goddess's favour as plain rules: points, steps, boons, skills, gifts and the captain's mark. No instances.
@@ -1222,7 +2106,7 @@ return Favour
 table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanClient', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what a sailor sees and reads of a hunt: her shape under the water, her question, the warning and its place on the water, and the panel of the sea's favour.
--- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
+-- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, GoddessScene, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
 -- Public: start(), toggle() opens or closes the favour panel.
 
 local Players = game:GetService("Players")
@@ -1237,6 +2121,7 @@ local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Favour = require((script.Parent :: any):WaitForChild("SeaFavour")) :: any
 local Data = require((script.Parent :: any):WaitForChild("LeviathanData")) :: any
 local Below = require((script.Parent :: any):WaitForChild("LeviathanBelow")) :: any
+local Goddess = require((script.Parent :: any):WaitForChild("GoddessScene")) :: any
 
 local CFG = {
 	Key = "U", -- printed letter, like the other menus
@@ -1523,8 +2408,14 @@ function on.ended(id, how)
 		say(ENDS[how], nil, 7)
 	end
 end
--- Her blessing. Until her body is built the sea goes dark and cold round the swimmer and the words carry it.
+-- Her blessing. Without her models in the place the sea goes dark and cold round the swimmer and the words carry it.
 function on.blessing(_id, seconds, names)
+	if Goddess.play(seconds) then
+		task.delay(seconds * 0.62, function() -- when the light has reached you
+			say("She gives you her leave.", #names > 0 and table.concat(names, ", ") or nil, seconds * 0.3)
+		end)
+		return
+	end
 	local dark = Instance.new("ColorCorrectionEffect")
 	dark.Name, dark.TintColor, dark.Brightness = "SeaBlessing", Color3.new(1, 1, 1), 0
 	dark.Parent = Lighting

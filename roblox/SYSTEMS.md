@@ -378,6 +378,7 @@ Status Dec 24: written and tested offline only (`roblox/leviathans/offline-tests
 | One hunt (pure) | `leviathans/LeviathanHunt.lua` | `new`, `step`, `hit`, `pull`, `give`, `lure`, `cut`, `words`, `heart`, `zones`, `along`, `force` | the `emit` it is given | `Stage`, `Shelf`, `Hit`, `Pull`, `Rage` |
 | Her shape under water (pure) | `leviathans/LeviathanBelow.lua`, painted by `SeaRender.below` | `spots(kindId, back, zones, t, warn)` | none | the module |
 | Favour (pure) | `leviathans/SeaFavour.lua` | `new`, `clean`, `tier`, `can`, `carry`, `owed`, `bless`, `get`, `deed`, `List`, `Boons` | none | `Favour` |
+| Her blessing, the picture | `leviathans/GoddessScene.lua` (client, own ViewportFrames), motion from `GoddessStage.lua` (pure) and `GoddessPose.lua` (baked); models `ReplicatedStorage.SeaGoddess`, filed by `install_goddess_body.lua` | `ready`, `play(seconds)`, `stop` | none | `CFG` |
 | Leviathans (server) | `leviathans/LeviathanService.lua`, started by `LeviathanServer` | `start`, `begin`, `hit`, `pull`, `near`, `lure`, `guard`; hook `ServerStorage.LeviathanAdmin` | `Ended`, `Slain`, `Stage`; remotes in `ReplicatedStorage.LeviathanRemotes`: `Ask`, `Event` | `Mark`, `MaxHunts`, `Net`, `Bless` |
 | Favour (server) | `leviathans/SeaFavourService.lua`, `init` from GameServer | `state`, `deed`, `pass`, `owed`, `bless`, `blessing`, `get`, `carry`, `use`, `offer`, `setTier`, `onSkill` | `Skill`, `Changed` | `Favour`, `Offerings` |
 | Client | `leviathans/LeviathanClient.lua`, started by `LeviathanBoot` | `start`, `toggle` (key U) | none | `CFG` |

@@ -27,7 +27,7 @@ float wave(vec2 p){float h=0.;for(int i=0;i<6;i++){vec4 w=uWaves[i];float a=dot(
   else {h-=a.w*exp(-r*r/(a.z*a.z))-a.w*.25*exp(-pow((r-a.z*1.6)/(a.z*.5),2.));}}
  return h;}
 `;
-const OV=`
+export const OV=`
 in vec4 aCol;in vec4 aJ;in vec4 aW;in vec3 aUV;out vec3 vUV;uniform sampler2D uBones;uniform mat4 uObj;out vec3 vP;out vec3 vN;out vec4 vC;out vec3 vR;
 mat4 bm(float i){int k=int(i+.5);return mat4(texelFetch(uBones,ivec2(0,k),0),texelFetch(uBones,ivec2(1,k),0),texelFetch(uBones,ivec2(2,k),0),texelFetch(uBones,ivec2(3,k),0));}
 void main(){mat4 m=bm(aJ.x)*aW.x+bm(aJ.y)*aW.y+bm(aJ.z)*aW.z+bm(aJ.w)*aW.w;vec4 p=uObj*m*vec4(position,1.);vP=p.xyz;vR=position;vN=mat3(uObj)*mat3(m)*normal;vC=aCol;vUV=aUV;gl_Position=projectionMatrix*viewMatrix*p;}`;

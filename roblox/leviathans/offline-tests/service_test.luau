@@ -3,6 +3,7 @@ local function check(name, ok, note) print((ok and "ok    " or "FAIL  ") .. name
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = named("ModuleScript", "Leviathans", RS)
 for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHunt", "LeviathanBelow", "SeaFavour", "LeviathanClient" } do module(n, set) end
+module("GoddessScene", set, { play = function() return false end }) -- her models are not in the place: the darkness and the words must do
 
 -- the sea, the ships, standing, the bag
 local tide = "high"

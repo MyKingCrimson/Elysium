@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: what a sailor sees and reads of a hunt: her shape under the water, her question, the warning and its place on the water, and the panel of the sea's favour.
--- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
+-- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, GoddessScene, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
 -- Public: start(), toggle() opens or closes the favour panel.
 
 local Players = game:GetService("Players")
@@ -15,6 +15,7 @@ local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Favour = require((script.Parent :: any):WaitForChild("SeaFavour")) :: any
 local Data = require((script.Parent :: any):WaitForChild("LeviathanData")) :: any
 local Below = require((script.Parent :: any):WaitForChild("LeviathanBelow")) :: any
+local Goddess = require((script.Parent :: any):WaitForChild("GoddessScene")) :: any
 
 local CFG = {
 	Key = "U", -- printed letter, like the other menus
@@ -301,8 +302,14 @@ function on.ended(id, how)
 		say(ENDS[how], nil, 7)
 	end
 end
--- Her blessing. Until her body is built the sea goes dark and cold round the swimmer and the words carry it.
+-- Her blessing. Without her models in the place the sea goes dark and cold round the swimmer and the words carry it.
 function on.blessing(_id, seconds, names)
+	if Goddess.play(seconds) then
+		task.delay(seconds * 0.62, function() -- when the light has reached you
+			say("She gives you her leave.", #names > 0 and table.concat(names, ", ") or nil, seconds * 0.3)
+		end)
+		return
+	end
 	local dark = Instance.new("ColorCorrectionEffect")
 	dark.Name, dark.TintColor, dark.Brightness = "SeaBlessing", Color3.new(1, 1, 1), 0
 	dark.Parent = Lighting
