@@ -8,6 +8,7 @@ FILES = {
     "ReplicatedStorage.AnimConfig": "combat/AnimConfig.lua",
     "ReplicatedStorage.Kinematics": "combat/Kinematics.lua", # the grip in the fist (PR 53): always together with CombatServer below
     "ReplicatedStorage.Parkour": "parkour/Parkour.lua",
+    "StarterPlayer.StarterPlayerScripts.MountClient": "stable/MountClient.lua", # its gallop widening goes through TravelCam
     "StarterPlayer.StarterPlayerScripts.ParkourClient": "parkour/ParkourClient.client.lua",
     "StarterPlayer.StarterPlayerScripts.CombatClient": "src/client/CombatClient.client.lua",
     "ReplicatedStorage.ClothSim": "cloth/ClothSim.lua", # these two and ClothData below: the animation thread's, from PR 53, only as a set
@@ -30,9 +31,11 @@ MENU_AT = """	UI.choice("Menu camera", { { "Drift", true }, { "Still", false } }
 	end, { LayoutOrder = 12, Parent = side })
 """
 MENU_ROW = """	-- read by TravelCam: the view opens up while you roam, never in a fight
-	UI.choice("Roaming camera", { { "Wide", true }, { "Close", false } }, UI.Settings.TravelCamera ~= false, function(v)
-		UI.setSetting("TravelCamera", v)
-	end, { LayoutOrder = 12, Parent = side })
+	if game:GetService("Lighting"):GetAttribute("TravelCam") == 1 then
+		UI.choice("Roaming camera", { { "Wide", true }, { "Close", false } }, UI.Settings.TravelCamera ~= false, function(v)
+			UI.setSetting("TravelCamera", v)
+		end, { LayoutOrder = 12, Parent = side })
+	end
 """
 # The menu's switch for the wide view (TravelCam); the game's menu is ahead of this branch, so only the row goes in, after "Menu camera".
 MENU = ("StarterPlayer.StarterPlayerScripts.MenuClient", MENU_AT, MENU_AT + MENU_ROW)

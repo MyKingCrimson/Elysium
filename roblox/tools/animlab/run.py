@@ -12,6 +12,7 @@ sys.dont_write_bytecode = True
 mods = {n: f"combat/{n}.lua" for n in ("AnimConfig", "Kinematics", "Clips", "Tech", "SheetPoses", "Movesets", "Reactions", "WeaponModels", "OrientationAudit")}
 mods |= {n: f"src/shared/{n}.lua" for n in ("WeaponAnims", "WeaponData", "Locomotion", "HitReactions", "CharacterLayers", "FightingStyles")}
 if (root / "src/shared/Footwork.lua").exists(): mods["Footwork"] = "src/shared/Footwork.lua"
+if (root / "parkour/TravelCam.lua").exists(): mods["TravelCam"] = "parkour/TravelCam.lua"
 if (root / "combat/Motion.lua").exists(): mods["Motion"] = "combat/Motion.lua"
 if (root / "stable/RidingAnim.lua").exists(): mods |= {n: f"stable/{n}.lua" for n in ("RidingAnim", "RideStyles", "HorseGait", "HorseData")}
 if (root / "combat/StancePoses.lua").exists() and pathlib.Path(script).name != "stances.luau": mods["StancePoses"] = "combat/StancePoses.lua"

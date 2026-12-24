@@ -173,6 +173,23 @@
 ]
 ],
 [
+"StarterPlayer.StarterPlayerScripts.MountClient",
+[
+[
+"local RunService = game:GetService(\"RunService\")\nlocal UserInputService = game:GetService(\"UserInputService\")\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal CollectionService = game:GetService(\"CollectionService\")\nlocal ContextActionService = game:GetService(\"ContextActionService\")\n\n",
+"local RunService = game:GetService(\"RunService\")\nlocal UserInputService = game:GetService(\"UserInputService\")\nlocal ReplicatedStorage = game:GetService(\"ReplicatedStorage\")\nlocal TRAVEL = require(ReplicatedStorage:WaitForChild(\"TravelCam\")) -- the field of view without the wide roaming view on top\nlocal CollectionService = game:GetService(\"CollectionService\")\nlocal ContextActionService = game:GetService(\"ContextActionService\")\n\n"
+],
+[
+"\t\twantJump = false\n\t\twind.Rate = 0\n\t\tlocal cam = workspace.CurrentCamera\n\t\tif fovSet and math.abs(cam.FieldOfView - fovSet) < 0.5 then cam.FieldOfView = fovBase end\n\t\tfovSet = nil\n\t\trideGui.Enabled = false\n\t\tride.on = false\n",
+"\t\twantJump = false\n\t\twind.Rate = 0\n\t\tlocal cam = workspace.CurrentCamera\n\t\tif fovSet and math.abs(TRAVEL.lens() - fovSet) < 0.5 then TRAVEL.setLens(fovBase) end\n\t\tfovSet = nil\n\t\trideGui.Enabled = false\n\t\tride.on = false\n"
+],
+[
+"\tend\n\twind.Rate = CONFIG.windRate * k\n\t-- only nudge the field of view if nothing else has changed it since we last did\n\tif not fovSet or math.abs(cam2.FieldOfView - fovSet) > 0.5 then fovBase = cam2.FieldOfView end\n\tlocal fovWant = fovBase + CONFIG.fovBoost * k\n\tcam2.FieldOfView += (fovWant - cam2.FieldOfView) * (1 - math.exp(-3 * dt))\n\tfovSet = cam2.FieldOfView\nend\n\n-- the aura attachment is looked up once per horse, not searched for every frame;\n",
+"\tend\n\twind.Rate = CONFIG.windRate * k\n\t-- only nudge the field of view if nothing else has changed it since we last did\n\tlocal lens = TRAVEL.lens()\n\tif not fovSet or math.abs(lens - fovSet) > 0.5 then fovBase = lens end\n\tlocal fovWant = fovBase + CONFIG.fovBoost * k\n\tTRAVEL.setLens(lens + (fovWant - lens) * (1 - math.exp(-3 * dt)))\n\tfovSet = TRAVEL.lens()\nend\n\n-- the aura attachment is looked up once per horse, not searched for every frame;\n"
+]
+]
+],
+[
 "StarterPlayer.StarterPlayerScripts.ParkourClient",
 [
 [
@@ -579,7 +596,7 @@
 [
 [
 "\tUI.choice(\"Menu camera\", { { \"Drift\", true }, { \"Still\", false } }, UI.Settings.MenuMotion, function(v)\n\t\tUI.setSetting(\"MenuMotion\", v)\n\tend, { LayoutOrder = 12, Parent = side })\n",
-"\tUI.choice(\"Menu camera\", { { \"Drift\", true }, { \"Still\", false } }, UI.Settings.MenuMotion, function(v)\n\t\tUI.setSetting(\"MenuMotion\", v)\n\tend, { LayoutOrder = 12, Parent = side })\n\t-- read by TravelCam: the view opens up while you roam, never in a fight\n\tUI.choice(\"Roaming camera\", { { \"Wide\", true }, { \"Close\", false } }, UI.Settings.TravelCamera ~= false, function(v)\n\t\tUI.setSetting(\"TravelCamera\", v)\n\tend, { LayoutOrder = 12, Parent = side })\n"
+"\tUI.choice(\"Menu camera\", { { \"Drift\", true }, { \"Still\", false } }, UI.Settings.MenuMotion, function(v)\n\t\tUI.setSetting(\"MenuMotion\", v)\n\tend, { LayoutOrder = 12, Parent = side })\n\t-- read by TravelCam: the view opens up while you roam, never in a fight\n\tif game:GetService(\"Lighting\"):GetAttribute(\"TravelCam\") == 1 then\n\t\tUI.choice(\"Roaming camera\", { { \"Wide\", true }, { \"Close\", false } }, UI.Settings.TravelCamera ~= false, function(v)\n\t\t\tUI.setSetting(\"TravelCamera\", v)\n\t\tend, { LayoutOrder = 12, Parent = side })\n\tend\n"
 ]
 ]
 ]
