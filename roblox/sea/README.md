@@ -16,7 +16,9 @@ They lie 3 and 4 studs under the still water, so no hole shows at the joint. In 
 
 ## Light and foam
 - The engine gives a mesh with painted corners no reflections, so `SeaLight` works the light out for each corner: sky at a low angle, the sun's road, light through a crest, cloud shadows. No extra triangles and no extra lights.
-- Bright shallow water keeps its own turquoise: there the mirrored sky and sun are mostly left out (`Config.Light.Clear`).
+- Shallow water and the reefs keep their own turquoise: there the mirrored sky and sun are mostly left out (`Config.Light.Clear`). Coral heads: `Config.Reef`.
+- Under the sun lies a broken path of light (`Config.Light.Path`), pale mist in far troughs (`Mist`). Being lit like the rest of the water, the path can't be brighter than the hour allows. If it is too dim in Studio at sunset, the next step is a thin glowing sheet of its own.
+- Ripples and foam are pictures that lie on the sea, not on the grid: at each jump of the grid their corners move on by as much (`slidePicture`). Before this check the pattern would have hopped every 51 studs. From the third ring on they double in size, because painted pictures get no smaller copies for far away and would glitter.
 - Foam is a mesh with a picture and painted transparency, without a `SurfaceAppearance`: that one ignores painted transparency, by other developers' measurements. To be seen in Studio.
 - Each flat piece carries one `Texture` of long swell lines, about 830 in the whole world, all the same picture.
 - A bow throws water from two pooled emitters, for 1 ship on Lowest and 4 on High, within 500 studs.
@@ -66,5 +68,7 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 8. The swell lines on the flat pieces: do they read as long swell and do they repeat too plainly from a hill?
 9. Light at 7:00, 12:00, 16:00, 17:50, midnight and in a storm; too much or too little is `Config.Light` (`Sky`, `RoadWide`, `RoadCore`, `Through`).
 10. Bow water at full sail and off a crest.
+11. Sail or fly straight ahead and watch the ripples: they must not hop when the grid jumps.
+12. Look up from below the surface.
 
 `sh test/run.sh <luau>` checks the height of the sea at every mouth, that flat sea lies everywhere, and the triangle count of the flat pieces.

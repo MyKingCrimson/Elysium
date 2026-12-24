@@ -374,7 +374,7 @@ Not in the game yet: run `roblox/sea/install/install_sea.lua` on a copy first. O
 
 | Service | Owner | Public API | Events | Config |
 | --- | --- | --- | --- | --- |
-| Sea (pure function, both sides) | `sea/src/shared/Sea.lua` (ReplicatedStorage.Sea) | `height(x,z,t)`, `sample` (height, normal, velocity), `level`, `depth`, `current`, `bed`, `shore` (studs offshore, negative on land), `region`, `deepness`, `covers(x,z)`, `tide(t)`; `place`, `surface`, `mercy` for the drawn water | none | `SeaConfig` |
+| Sea (pure function, both sides) | `sea/src/shared/Sea.lua` (ReplicatedStorage.Sea) | `height(x,z,t)`, `sample` (height, normal, velocity), `level`, `depth`, `current`, `bed`, `shore` (studs offshore, negative on land), `region`, `deepness`, `nextGreat(x,z,t)` (seconds to the next great wave there, its strength), `covers(x,z)`, `tide(t)`; `place`, `surface`, `mercy` for the drawn water | none | `SeaConfig` |
 | SeaClock | `sea/src/shared/SeaClock.lua` | `start()`, `now()`, `tide()`. Always pass `now()` as t | `Changed` | WorldTime's and the weather's attributes |
 | SeaFloat | `sea/src/shared/SeaFloat.lua` | `drowned(p)`, `wet(p)`, `surface(x,z,ground)`, `horse(human, root)`: what older scripts ask now that the open sea is no Terrain water | none | `SeaConfig.Swim.Horse` |
 | SeaSurface | `sea/src/shared/SeaSurface.lua` | the moving grid and its colours, no Roblox instances | none | `SeaConfig.Look` |

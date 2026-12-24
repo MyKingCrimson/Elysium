@@ -186,25 +186,31 @@ Config.Look = {
 	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
 	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
 	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
-	StrokeTone = 0.9, StrokeDepth = 0.55, -- mean brightness and strength of the painted strokes; the flat pieces carry none and are toned down as much
+	StrokeTone = 0.86, StrokeDepth = 0.75, -- mean brightness and strength of the painted ripples; the flat pieces carry none and are toned down as much
 	Swell = 256, SwellTile = 2048, SwellDark = 0.2, -- the picture of long swell on the flat pieces: pixels, studs per repeat, how strong
 	FoamClear = 0.02, -- the foam sheet's own transparency: the engine only fades corners above 0.01
-	Texture = 256, StrokeTile = 118, LaceTile = 46, -- picture size in pixels, studs per repeat
+	Texture = 256, StrokeTile = 118, CoarseFrom = 3, LaceTile = 46, -- picture size in pixels, studs per repeat; from ring CoarseFrom on the ripples double in size, so that they never turn into glitter
 	Shine = 0.06, -- reflectance of the water, near and far
 	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
 }
 
+-- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
+Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
+
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
--- Through = light inside a thin crest, ThroughSun = more of it with the sun behind, Road = the sun's road, wide and at its heart.
+-- Through = light inside a thin crest, ThroughSun = more of it with the sun behind.
 Config.Light = {
-	Sky = 0.85, SkyMost = 0.36, Rough = 0.035, Through = 0.6, ThroughSun = 1.2, RoadWide = 0.2, RoadCore = 0.42,
+	Sky = 0.85, SkyMost = 0.36, Rough = 0.035, Through = 0.6, ThroughSun = 1.2,
+	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid
+	Path = { Wide = 0.15, Near = 7, Close = { 30, 170 }, Across = 4.2, Along = 1.5, Drift = 0.35, Most = 0.72, Low = 0.6, Fade = { 1500, 2040 } },
+	-- pale mist that lies in the troughs between far crests
+	Mist = { From = 160, Full = 1100, Most = 0.55, High = 34 },
 	Shelf = 0.2, -- clear shallow water glows this much brighter: the light comes back from the sand
-	Clear = 0.8, -- how much of the mirrored sky and sun bright shallow water leaves out
-	RoadFade = { 1000, 1900 }, -- between these distances the road gives way to the haze, before the flat pieces begin
+	Clear = 0.92, -- how much of the mirrored sky and sun clear shallow water and the reefs leave out: there the floor's colour wins
 	Height = 0.16, HeightFull = 26, -- troughs darker and crests lighter by this share, in full from this many studs
 	Cloud = { Size = 1500, Dark = 0.18, Wind = { 9, 5 } }, -- drifting shadows: studs across, how dark, studs a second
-	Streak = { Across = 13, Along = 150, From = 9, Full = 34, Most = 0.34 }, -- thin foam lines down the wind, on seas between these heights
+	Streak = { Across = 13, Along = { 60, 190 }, Gap = 230, From = 9, Full = 34, Most = 0.42 }, -- foam lines down the wind, short and long ones with gaps, on seas between these heights
 	Grey = 1, -- how grey the sky on the water gets in a storm
 }
 
@@ -218,6 +224,7 @@ Config.Stones = {
 	{ x = -9850, z = -1745, r = 40 }, -- the wreck
 	{ x = 20040, z = 190, r = 9 }, { x = 20085, z = 235, r = 17 }, { x = 20185, z = 330, r = 24 }, -- the Eastern Reefs
 	{ x = 19925, z = 400, r = 30 }, { x = 19850, z = 260, r = 12 }, { x = 20260, z = 180, r = 10 },
+	{ x = 19905, z = -60, r = 8 }, { x = 19860, z = -20, r = 13 }, { x = 19790, z = -150, r = 19 }, { x = 19740, z = -105, r = 9 }, { x = 19930, z = -190, r = 7 },
 }
 -- The map's spot for Labbu's sleeping ring: flat, dry at every low water, clear of the ship channel.
 Config.SleepingRing = { x = 13650, z = -5070, y = -7.7, r = 118 }

@@ -191,25 +191,31 @@ Config.Look = {
 	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
 	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
 	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
-	StrokeTone = 0.9, StrokeDepth = 0.55, -- mean brightness and strength of the painted strokes; the flat pieces carry none and are toned down as much
+	StrokeTone = 0.86, StrokeDepth = 0.75, -- mean brightness and strength of the painted ripples; the flat pieces carry none and are toned down as much
 	Swell = 256, SwellTile = 2048, SwellDark = 0.2, -- the picture of long swell on the flat pieces: pixels, studs per repeat, how strong
 	FoamClear = 0.02, -- the foam sheet's own transparency: the engine only fades corners above 0.01
-	Texture = 256, StrokeTile = 118, LaceTile = 46, -- picture size in pixels, studs per repeat
+	Texture = 256, StrokeTile = 118, CoarseFrom = 3, LaceTile = 46, -- picture size in pixels, studs per repeat; from ring CoarseFrom on the ripples double in size, so that they never turn into glitter
 	Shine = 0.06, -- reflectance of the water, near and far
 	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
 }
 
+-- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
+Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
+
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
--- Through = light inside a thin crest, ThroughSun = more of it with the sun behind, Road = the sun's road, wide and at its heart.
+-- Through = light inside a thin crest, ThroughSun = more of it with the sun behind.
 Config.Light = {
-	Sky = 0.85, SkyMost = 0.36, Rough = 0.035, Through = 0.6, ThroughSun = 1.2, RoadWide = 0.2, RoadCore = 0.42,
+	Sky = 0.85, SkyMost = 0.36, Rough = 0.035, Through = 0.6, ThroughSun = 1.2,
+	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid
+	Path = { Wide = 0.15, Near = 7, Close = { 30, 170 }, Across = 4.2, Along = 1.5, Drift = 0.35, Most = 0.72, Low = 0.6, Fade = { 1500, 2040 } },
+	-- pale mist that lies in the troughs between far crests
+	Mist = { From = 160, Full = 1100, Most = 0.55, High = 34 },
 	Shelf = 0.2, -- clear shallow water glows this much brighter: the light comes back from the sand
-	Clear = 0.8, -- how much of the mirrored sky and sun bright shallow water leaves out
-	RoadFade = { 1000, 1900 }, -- between these distances the road gives way to the haze, before the flat pieces begin
+	Clear = 0.92, -- how much of the mirrored sky and sun clear shallow water and the reefs leave out: there the floor's colour wins
 	Height = 0.16, HeightFull = 26, -- troughs darker and crests lighter by this share, in full from this many studs
 	Cloud = { Size = 1500, Dark = 0.18, Wind = { 9, 5 } }, -- drifting shadows: studs across, how dark, studs a second
-	Streak = { Across = 13, Along = 150, From = 9, Full = 34, Most = 0.34 }, -- thin foam lines down the wind, on seas between these heights
+	Streak = { Across = 13, Along = { 60, 190 }, Gap = 230, From = 9, Full = 34, Most = 0.42 }, -- foam lines down the wind, short and long ones with gaps, on seas between these heights
 	Grey = 1, -- how grey the sky on the water gets in a storm
 }
 
@@ -223,6 +229,7 @@ Config.Stones = {
 	{ x = -9850, z = -1745, r = 40 }, -- the wreck
 	{ x = 20040, z = 190, r = 9 }, { x = 20085, z = 235, r = 17 }, { x = 20185, z = 330, r = 24 }, -- the Eastern Reefs
 	{ x = 19925, z = 400, r = 30 }, { x = 19850, z = 260, r = 12 }, { x = 20260, z = 180, r = 10 },
+	{ x = 19905, z = -60, r = 8 }, { x = 19860, z = -20, r = 13 }, { x = 19790, z = -150, r = 19 }, { x = 19740, z = -105, r = 9 }, { x = 19930, z = -190, r = 7 },
 }
 -- The map's spot for Labbu's sleeping ring: flat, dry at every low water, clear of the ship channel.
 Config.SleepingRing = { x = 13650, z = -5070, y = -7.7, r = 118 }
@@ -1181,7 +1188,7 @@ return SeaField
 --!native
 -- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
 -- Dependencies: SeaConfig, SeaField. Runs the same on server, client and in the offline Luau tool.
--- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, place + surface (drawing),
+-- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, nextGreat, place + surface (drawing),
 --         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
@@ -1609,6 +1616,18 @@ function Sea.place(x: number, z: number): Place
 	return place
 end
 
+-- Seconds until the crest of the next great wave passes this spot, and how strong it is on this coast (0 = none comes here).
+function Sea.nextGreat(x: number, z: number, t: number): (number, number)
+	local strength = Sea.place(x, z).great
+	if strength < 0.01 then
+		return math.huge, 0
+	end
+	pT = t % WRAP
+	local _, tau = greatAt(x, z)
+	local share = clamp(Field.shore(x, z) / Great.From, 0, 1)
+	return ((1 - share ^ (2 / 3)) * Great.Travel - tau) % Great.Period, strength
+end
+
 -- How strongly the great wave is laying itself down at this stretch of shore now, 0..1.
 function Sea.mercy(place: Place, x: number, z: number, t: number): number
 	if place.great < 0.01 or place.shore > Great.DrawReach then
@@ -1789,7 +1808,7 @@ return SeaFloat
 --!native
 -- Purpose: light on the water, painted into its colours: the sky at a low angle, the sun's road, light through a crest, cloud shadows.
 -- Dependencies: SeaConfig.Light (pure numbers; the colours of the hours come from ElysiumTheme.Sea.Sky through the caller).
--- Public: air(hours, hour, sunX, sunY, sunZ, grey) -> Air, shade(air, toEye x3, normal x3, through, glow x3, colour x3, foam, distance) -> r, g, b, cloud(x, z, t) -> 0..1
+-- Public: air(hours, hour, sunX, sunY, sunZ, grey) -> Air, shade(air, toEye x3, normal x3, through, glow x3, colour x3, foam, distance) -> r, g, b, cloud(x, z, t) -> 0..1, path(air, toEye x3, distance, x, z, t, cell) -> 0..1
 
 local here = script.Parent :: any
 local LIGHT = require(here.SeaConfig).Light
@@ -1835,11 +1854,32 @@ function SeaLight.air(hours: { Hour }, hour: number, sx: number, sy: number, sz:
 	}
 end
 
--- v = unit vector to the eye, n = the surface, through = how thin the crest is (0..1), g = its glow, then the water's own colour, foam and distance.
-function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number, ny: number, nz: number, through: number, gr: number, gg: number, gb: number, r: number, g: number, b: number, foam: number, away: number): (number, number, number)
+-- The broken path of light under the sun, 0 beside it. It lies on the water between the eye and the sun, in pieces as large as the grid can hold.
+function SeaLight.path(air: Air, vx: number, vy: number, vz: number, away: number, x: number, z: number, t: number, cell: number): number
+	local P = LIGHT.Path
+	local ahead = -(vx * air.fx + vz * air.fz)
+	if ahead < 0.2 or air.road < 0.02 then
+		return 0
+	end
+	local wide = P.Wide * ahead + P.Near / away
+	local side = abs(vx * air.fz - vz * air.fx) / wide
+	-- looking down steeper than the sun stands, there is nothing left to mirror
+	local reach = (1 - smooth((vy - max(air.y, 0) - 0.02) / 0.3)) * smooth((away - P.Close[1]) / (P.Close[2] - P.Close[1]))
+	if side >= 1.6 or reach <= 0 then
+		return 0
+	end
+	local along, across = (x * air.fx + z * air.fz) / (cell * P.Along), (x * air.fz - z * air.fx) / (cell * P.Across)
+	local piece = math.noise(across, along, t * P.Drift) + 0.5 * math.noise(across * 2.3, along * 1.9, 7.7 + t * P.Drift)
+	-- whole at its heart, only single pieces at its sides
+	return smooth((piece + 0.36 + 0.1 * air.low - 0.62 * side) / 0.34) * (1 - smooth((side - 0.7) / 0.9)) * reach * (1 - smooth((away - P.Fade[1]) / (P.Fade[2] - P.Fade[1])))
+end
+
+-- v = unit vector to the eye, n = the surface, through = how thin the crest is (0..1), g = its glow, then the water's own colour, foam and distance,
+-- clear = how much the floor shows (0..1), low = how deep in a trough (0..1), path = SeaLight.path.
+function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number, ny: number, nz: number, through: number, gr: number, gg: number, gb: number, r: number, g: number, b: number, foam: number, away: number, clear: number, low: number, path: number): (number, number, number)
 	local facing = nx * vx + ny * vy + nz * vz
-	-- bright shallow water shows its own colour: glare over it would only turn turquoise into mud
-	local own = 1 - LIGHT.Clear * smooth((g - 0.17) / 0.16) * (1 - foam)
+	-- clear shallow water shows its own colour: glare over it would only turn turquoise into mud
+	local own = 1 - LIGHT.Clear * clear * (1 - foam)
 	-- a crest between the eye and the sun lights up from inside
 	local against = max(-(vx * air.fx + vz * air.fz), 0)
 	local lit = min(through * (LIGHT.Through + LIGHT.ThroughSun * against * against * air.road * (0.4 + 0.6 * air.low)), 0.85)
@@ -1859,14 +1899,24 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 	r += (mr + (H[1] - mr) * up - r) * mirror
 	g += (mg + (H[2] - mg) * up - g) * mirror
 	b += (mb + (H[3] - mb) * up - b) * mirror
-	-- the sun's road: broad and soft, no sparks. Flattened, because ripples smear it towards the eye
-	local d = max((rx * air.x + rz * air.z) + ry * max(air.y, 0), 0)
-	local d2 = d * d
-	local d8 = d2 * d2 * d2 * d2
-	local road = (LIGHT.RoadWide * d8 + LIGHT.RoadCore * d8 * d8 * d8 * d8) * air.road * own * (1 - 0.6 * foam) * (1 - smooth((away - LIGHT.RoadFade[1]) / (LIGHT.RoadFade[2] - LIGHT.RoadFade[1]))) * (0.25 + 0.75 * smooth(slant * 1.6))
-	local S = air.sun
-	-- light is added, not mixed in: mixing would turn blue water grey under a warm sun
-	return min(r + S[1] * road, 1), min(g + S[2] * road * (1 - 0.06 * air.low), 1), min(b + S[3] * road * (1 - 0.12 * air.low), 1)
+	-- mist between the far crests, in the colour of the sky low in that direction
+	local M = LIGHT.Mist
+	local mist = M.Most * low * smooth((away - M.From) / (M.Full - M.From))
+	if mist > 0 then
+		local towards = 0.5 + 0.5 * against
+		towards = towards * towards * towards
+		r += (A[1] + (T[1] - A[1]) * towards - r) * mist
+		g += (A[2] + (T[2] - A[2]) * towards - g) * mist
+		b += (A[3] + (T[3] - A[3]) * towards - b) * mist
+	end
+	-- the sun's path keeps the sun's own colour: added light alone would turn white on blue water. On clear water only slopes that face the sun keep it
+	if path > 0 then
+		local P, S = LIGHT.Path, air.sun
+		local faces = smooth((nx * air.fx + nz * air.fz) * 5 + 0.1)
+		local road = min(path * air.road * P.Most, 1) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
+		r, g, b = r + (S[1] - r) * road, g + (S[2] - g) * road, b + (S[3] - b) * road
+	end
+	return min(r, 1), min(g, 1), min(b, 1)
 end
 
 -- How bright it is under the drifting clouds: 1 in the open, less in a shadow.
@@ -1967,7 +2017,7 @@ function SeaFar.colour(tile: Tile, y: number, air: any, eye: { number }): (numbe
 	local dx, dy, dz = eye[1] - tile.x, math.max(eye[2] - y, 1), eye[3] - tile.z
 	local m = math.sqrt(dx * dx + dy * dy + dz * dz)
 	local tone = LOOK.StrokeTone
-	local r, g, b = Light.shade(air, dx / m, dy / m, dz / m, 0, 1, 0, 0, 0, 0, 0, tile.r / tone, tile.g / tone, tile.b / tone, 0, m)
+	local r, g, b = Light.shade(air, dx / m, dy / m, dz / m, 0, 1, 0, 0, 0, 0, 0, tile.r / tone, tile.g / tone, tile.b / tone, 0, m, 0, 0, 0)
 	return r * tone, g * tone, b * tone
 end
 
@@ -2129,11 +2179,13 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		ids = table.create(count, 0), edge = edge, tones = tones, palette = palette,
 		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(count, 1), nz = zeros(),
 		r = zeros(), g = zeros(), b = zeros(), wr = zeros(), wg = zeros(), wb = zeros(), thin = zeros(), -- shown colour, the water's own, how thin the crest is
+		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
 		foam = zeros(), light = zeros(),
 	}, SeaSurface)
 end
 
+local REEF = Config.Reef
 -- Moves the grid under the camera. Returns true when it jumped (the caller then moves its parts as well).
 function SeaSurface.follow(self: any, x: number, z: number): boolean
 	local cx, cz = floor(x / self.step + 0.5) * self.step, floor(z / self.step + 0.5) * self.step
@@ -2164,8 +2216,11 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 			-- the reefs show through: pale sandbanks and dark coral in patches
 			local reef = place.weights[REEFS]
 			if reef > 0.05 then
-				local n = math.noise(px / 210, pz / 210, 3.7) + 0.45 * math.noise(px / 74, pz / 74, 9.1)
-				local bank, coral = smooth((n - 0.05) / 0.25) * reef * 0.85, smooth((-0.04 - n) / 0.14) * reef * 0.9
+				local n = math.noise(px / REEF.Bank, pz / REEF.Bank, 3.7) + 0.45 * math.noise(px / 74, pz / 74, 9.1)
+				local bank = smooth((n - 0.05) / 0.25) * reef * 0.85
+				-- coral heads: round dark spots with a clear edge, in groups, beside the sandbanks rather than on them
+				local head = math.noise(px / REEF.Head, pz / REEF.Head, 5.9) + 0.3 * math.noise(px / REEF.Patch, pz / REEF.Patch, 1.3)
+				local coral = smooth((head - REEF.HeadFrom) / REEF.HeadSoft) * reef * (0.9 - 0.35 * bank)
 				for c = 1, 3 do
 					local pale, dark = look[c + 6], self.palette.coral[c]
 					look[c] += (pale - look[c]) * bank + (dark - look[c]) * coral
@@ -2216,6 +2271,7 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 end
 
 local GREAT = Config.Great.Height
+local MIST_HIGH = Config.Light.Mist.High
 local PALE, PALE_W = Config.Look.Pale[1], Config.Look.Pale[2] - Config.Look.Pale[1]
 local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.Clear[1]
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
@@ -2232,6 +2288,8 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local X, Y, Z = self.x, self.y, self.z
 	local cx, cz, gx, gz = self.cx, self.cz, self.gx, self.gz
 	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
+	local clear, low = self.clear, self.low
+	self.time = t
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
 	local edge, ships = self.edge, self.ships
@@ -2267,8 +2325,10 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			if self.level[i] <= 3 then
 				local high = smooth((math.abs(rise) + 8 * math.abs(fold) - STREAK.From) / (STREAK.Full - STREAK.From))
 				if high > 0 then
-					local line = math.noise((x * 0.55 - z * 0.83) / STREAK.Across, (x * 0.83 + z * 0.55) / STREAK.Along, 4.4)
-					foam = max(foam, STREAK.Most * high * smooth((line - 0.12) / 0.3))
+					local across, along = (x * 0.55 - z * 0.83) / STREAK.Across, x * 0.83 + z * 0.55
+					local line = max(math.noise(across, along / STREAK.Along[1], 4.4) - 0.08, math.noise(across * 0.7, along / STREAK.Along[2], 9.4))
+					local gap = smooth((math.noise(x / STREAK.Gap, z / STREAK.Gap, 2.2) + 0.22) / 0.3)
+					foam = max(foam, STREAK.Most * high * gap * smooth((line - 0.12) / 0.3))
 				end
 			end
 			-- light shines through the top of a wave
@@ -2294,6 +2354,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				if c == 1 then R[i] = v elseif c == 2 then G[i] = v else B[i] = v end
 			end
 			F[i], M[i], thin[i] = min(max(foam, mercy * 0.8), 1), mercy, glow
+			clear[i], low[i] = max(s2, place.weights[REEFS]), clamp(0.5 - rise / MIST_HIGH, 0, 1)
 		end
 	end
 end
@@ -2326,6 +2387,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		return
 	end
 	local ex, ey, ez = eye[1], eye[2], eye[3]
+	local clear, low, level, cell, t = self.clear, self.low, self.level, self.cell, self.time
 	for i = a, z1 do
 		if Y[i] == SUNK then
 			continue
@@ -2333,7 +2395,15 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		local vx, vy, vz = ex - X[i], ey - Y[i], ez - Z[i]
 		local m = sqrt(vx * vx + vy * vy + vz * vz) + 1e-6
 		local look = looks[i]
-		R[i], G[i], B[i] = Light.shade(air, vx / m, vy / m, vz / m, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m)
+		if vy < 0 and NX[i] * vx + NY[i] * vy + NZ[i] * vz < 0 then
+			-- seen from below: day falls through, and nothing is mirrored
+			local k = 0.35 + 0.4 * thin[i]
+			R[i], G[i], B[i] = WR[i] + (look[10] - WR[i]) * k, WG[i] + (look[11] - WG[i]) * k, WB[i] + (look[12] - WB[i]) * k
+			continue
+		end
+		vx, vy, vz = vx / m, vy / m, vz / m
+		local path = Light.path(air, vx, vy, vz, m, X[i], Z[i], t, cell * 2 ^ (level[i] - 1))
+		R[i], G[i], B[i] = Light.shade(air, vx, vy, vz, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m, clear[i], low[i], path)
 	end
 end
 
@@ -2791,13 +2861,13 @@ hook.Parent = ServerStorage
 { place = "StarterPlayerScripts", name = "SeaPaint", class = "ModuleScript", source = [=[
 --!strict
 --!native
--- Purpose: paints the sea's three small pictures once: brush strokes for the water, lace for the foam (no uploads).
+-- Purpose: paints the sea's three small pictures once: ripples for the water, lace for the foam (no uploads).
 -- Dependencies: none (pixel buffers only). All tile without a seam.
--- Public: strokes(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
+-- Public: ripples(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
 
 local SeaPaint = {}
 
-local floor, max, min, clamp, sqrt = math.floor, math.max, math.min, math.clamp, math.sqrt
+local floor, max, clamp, abs = math.floor, math.max, math.clamp, math.abs
 
 -- Smooth noise that repeats after px by pz cells.
 local function noise(rng: Random, px: number, pz: number): (number, number) -> number
@@ -2821,14 +2891,21 @@ local function rest()
 	task.wait() -- the pictures are painted over a few frames while the game loads
 end
 
-function SeaPaint.strokes(size: number, seed: number, mean: number, depth: number): buffer
+-- Two sizes of ripples, crests a little longer than wide, that come and go in patches. Brush-like, without a grain in one direction.
+function SeaPaint.ripples(size: number, seed: number, mean: number, depth: number): buffer
 	local rng = Random.new(seed)
-	local long, short, wide = noise(rng, 7, 22), noise(rng, 17, 60), noise(rng, 4, 4)
+	local bendX, bendZ, patch = noise(rng, 7, 7), noise(rng, 7, 7), noise(rng, 5, 5)
+	local big, bigger, small, smaller = noise(rng, 9, 15), noise(rng, 15, 11), noise(rng, 29, 47), noise(rng, 43, 37)
 	local out = buffer.create(size * size * 4)
 	for y = 0, size - 1 do
 		for x = 0, size - 1 do
 			local u, v = x / size, y / size
-			local tone = mean + (0.13 * long(u, v) + 0.06 * short(u, v) + 0.09 * wide(u, v)) * depth
+			local bu, bv = u + 0.035 * bendX(u, v), v + 0.035 * bendZ(u, v)
+			-- 1 - |noise| makes round backs that meet in thin crests, as water does
+			local broad = 0.5 - abs(big(bu, bv) + 0.6 * bigger(bu, bv)) * 1.3
+			local fine = 0.47 - abs(small(bu, bv) + 0.7 * smaller(bu, bv)) * 1.2
+			local here = 0.5 + 0.5 * clamp(0.5 + 1.2 * patch(u, v), 0, 1)
+			local tone = mean + (0.2 * broad + 0.13 * fine * here) * depth
 			local c = floor(clamp(tone, 0, 1) * 255 + 0.5)
 			buffer.writeu32(out, (y * size + x) * 4, 0xFF000000 + c * 0x010101)
 		end
@@ -2839,45 +2916,25 @@ function SeaPaint.strokes(size: number, seed: number, mean: number, depth: numbe
 	return out
 end
 
--- Cells of open water in threads of foam: bright where two cells meet.
+-- Marbled foam: thin bent threads round holes of open water, thickening into clumps, gone in other places.
 function SeaPaint.lace(size: number, seed: number): buffer
 	local rng = Random.new(seed)
-	local bendX, bendZ, thin, patch, streak = noise(rng, 6, 6), noise(rng, 6, 6), noise(rng, 9, 9), noise(rng, 23, 23), noise(rng, 14, 48)
-	local function cells(n: number): (number, number) -> number
-		local jx, jz = table.create(n * n, 0), table.create(n * n, 0)
-		for i = 1, n * n do
-			jx[i], jz[i] = rng:NextNumber(), rng:NextNumber()
-		end
-		return function(u: number, v: number): number
-			local x, z = u * n, v * n
-			local ix, iz = floor(x), floor(z)
-			local best, second = 9, 9
-			for dz = -1, 1 do
-				for dx = -1, 1 do
-					local i = ((iz + dz) % n) * n + (ix + dx) % n + 1
-					local ex, ez = ix + dx + jx[i] - x, iz + dz + jz[i] - z
-					local d = sqrt(ex * ex + ez * ez)
-					if d < best then
-						best, second = d, best
-					elseif d < second then
-						second = d
-					end
-				end
-			end
-			return second - best
-		end
-	end
-	local big, small = cells(11), cells(22)
+	local bendX, bendZ, curlX, curlZ = noise(rng, 5, 5), noise(rng, 5, 5), noise(rng, 17, 17), noise(rng, 17, 17)
+	local wide, wide2, thin, thin2, patch, clump, grain = noise(rng, 8, 9), noise(rng, 13, 12), noise(rng, 21, 23), noise(rng, 31, 29), noise(rng, 6, 6), noise(rng, 15, 15), noise(rng, 53, 53)
 	local out = buffer.create(size * size * 4)
 	for y = 0, size - 1 do
 		for x = 0, size - 1 do
 			local u, v = x / size, y / size
-			local bu, bv = u + bendX(u, v) * 0.03, v + bendZ(u, v) * 0.03
-			local a = max(0.9 * (1 - min(big(bu, bv) / 0.34, 1)) ^ 1.3, 0.7 * (1 - min(small(bu, bv) / 0.34, 1)) ^ 1.3)
-			local torn = clamp(0.55 + 0.8 * thin(u, v) + 0.45 * patch(u, v), 0, 1) -- threads break off, nothing repeats
-			a = clamp((a + 0.5 * clamp(streak(u, v) * 1.4 - 0.2, 0, 1)) * torn * 1.25, 0, 1)
-			a = 0.22 + 0.78 * a -- a milky ground between the threads, so thick foam reads as one white mass
-			buffer.writeu32(out, (y * size + x) * 4, floor(a * 255 + 0.5) * 0x1000000 + 0xFFFFFF)
+			local bu = u + 0.05 * bendX(u, v) + 0.012 * curlX(u, v)
+			local bv = v + 0.05 * bendZ(u, v) + 0.012 * curlZ(u, v)
+			-- where a soft noise passes through zero lies a thread
+			local a = max(1 - abs(wide(bu, bv) + 0.6 * wide2(bu, bv)) / 0.2, 0)
+			local b = max(1 - abs(thin(bu, bv) + 0.6 * thin2(bu, bv)) / 0.24, 0)
+			local torn = clamp(0.68 + 0.9 * patch(u, v) + 0.5 * clump(bu, bv), 0, 1)
+			local mass = clamp(1.3 * clump(bu, bv) + 0.8 * patch(u, v) + 0.35 * grain(u, v) - 0.22, 0, 1)
+			local foam = clamp((0.8 * a + 0.6 * b) * torn + 0.75 * mass, 0, 1)
+			foam = 0.16 + 0.84 * foam -- a milky ground between the threads, so thick foam reads as one white mass
+			buffer.writeu32(out, (y * size + x) * 4, floor(foam * 255 + 0.5) * 0x1000000 + 0xFFFFFF)
 		end
 		if y % 16 == 15 then
 			rest()
@@ -3262,7 +3319,7 @@ local LOOK = Config.Look
 local REACH = LOOK.Reach
 local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
-type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, ox: number, oz: number, lift: number }
+type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number }
 type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
 
 local folder: Folder?
@@ -3317,8 +3374,7 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, dress: 
 	end
 	local s = surface
 	local mine: { [number]: number } = {}
-	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, ox = ox, oz = oz, lift = lift }
-	local uvs: { number } = {}
+	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile }
 	local function corner(i: number): number
 		local n = mine[i]
 		if not n then
@@ -3328,20 +3384,36 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, dress: 
 			out.verts[n] = mesh:AddVertex(Vector3.new(s.gx[i] - ox, 0, s.gz[i] - oz))
 			out.normals[n] = mesh:AddNormal(Vector3.yAxis)
 			out.colors[n] = mesh:AddColor(Color3.new(1, 1, 1), 1)
-			uvs[n] = mesh:AddUV(Vector2.new(s.gx[i] / tile, s.gz[i] / tile))
 		end
 		return n
 	end
-	local function face(a: number, b: number, c: number)
+	-- a corner between two rings has a place in the picture for each of them
+	local spots: { [number]: number } = {}
+	local function uv(i: number, size: number): number
+		local key = i * 16 + size
+		local n = spots[key]
+		if not n then
+			n = #out.uvs + 1
+			spots[key] = n
+			out.uvAt[n] = Vector2.new(s.gx[i], s.gz[i]) / (tile * 2 ^ size)
+			out.sizes[n] = tile * 2 ^ size
+			out.uvs[n] = mesh:AddUV(out.uvAt[n])
+		end
+		return out.uvs[n]
+	end
+	local function face(a: number, b: number, c: number): number
 		local id = mesh:AddTriangle(out.verts[a], out.verts[b], out.verts[c])
 		mesh:SetFaceNormals(id, { out.normals[a], out.normals[b], out.normals[c] })
 		mesh:SetFaceColors(id, { out.colors[a], out.colors[b], out.colors[c] })
-		mesh:SetFaceUVs(id, { uvs[a], uvs[b], uvs[c] })
+		return id
 	end
 	for k = 1, #s.tris, 3 do
 		local a, b, c = s.tris[k], s.tris[k + 1], s.tris[k + 2]
 		if keep((s.gx[a] + s.gx[b] + s.gx[c]) / 3, (s.gz[a] + s.gz[b] + s.gz[c]) / 3) then
-			face(corner(a), corner(b), corner(c))
+			local id = face(corner(a), corner(b), corner(c))
+			-- the finest corner tells which ring the triangle belongs to
+			local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - LOOK.CoarseFrom + 1, 0)
+			mesh:SetFaceUVs(id, { uv(a, size), uv(b, size), uv(c, size) })
 		end
 	end
 	if #out.map == 0 then
@@ -3502,12 +3574,25 @@ local function put(target: Sheet)
 	target.mesh:BatchSetValues(target.verts, values)
 end
 
+-- The pictures lie on the sea, not on the grid: when the grid jumps, their corners move on by as much.
+local function slidePicture(target: Sheet)
+	local wrap = target.tile * 2 ^ math.max(LOOK.Rings - LOOK.CoarseFrom + 1, 0) -- the largest repeat, a multiple of all others
+	local x, z = surface.cx % wrap, surface.cz % wrap
+	local values = table.create(#target.uvs)
+	for n, at in target.uvAt do
+		values[n] = at + Vector2.new(x, z) / target.sizes[n]
+	end
+	target.mesh:BatchSetValues(target.uvs, values)
+end
+
 local function placeParts(now: number)
 	for _, target in sheets do
 		target.part.CFrame = CFrame.new(surface.cx + target.ox, 0, surface.cz + target.oz)
+		slidePicture(target)
 	end
 	if foam then
 		foam.part.CFrame = CFrame.new(surface.cx + foam.ox, 0, surface.cz + foam.oz)
+		slidePicture(foam)
 	end
 	placeFar(now)
 end
@@ -3756,7 +3841,7 @@ function SeaRender.start(): boolean
 	folder.Name = "ClientSea"
 	folder.Parent = workspace
 	rays.FilterDescendantsInstances = { folder }
-	strokes = picture(SeaPaint.strokes(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth))
+	strokes = picture(SeaPaint.ripples(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth))
 	-- A SurfaceAppearance would ignore the corners' colour and alpha; a plain texture is multiplied by both.
 	local lace = picture(SeaPaint.lace(LOOK.Texture, 23))
 	laceLook = lace and Content.fromObject(lace)
@@ -4129,10 +4214,10 @@ UI.Sea = {
 	Sky = {
 		{ hour = 0, toward = hex("#5A6C94"), away = hex("#3E4C78"), high = hex("#222B52"), sun = hex("#B4C8F0"), road = 0.35 },
 		{ hour = 5.5, toward = hex("#8C86A8"), away = hex("#56628E"), high = hex("#36427A"), sun = hex("#D8C8D8"), road = 0.3 },
-		{ hour = 7.2, toward = hex("#ECDEC8"), away = hex("#7688C4"), high = hex("#7C82B8"), sun = hex("#FFE6CC"), road = 0.85 },
+		{ hour = 7.2, toward = hex("#ECDEC8"), away = hex("#7688C4"), high = hex("#7C82B8"), sun = hex("#FFE2BA"), road = 1 },
 		{ hour = 11, toward = hex("#F0E6D2"), away = hex("#9CA0C4"), high = hex("#7EA6BE"), sun = hex("#FFEED4"), road = 0.7 },
-		{ hour = 16, toward = hex("#FAE0BA"), away = hex("#9288B8"), high = hex("#7A9CB8"), sun = hex("#FFE6D0"), road = 0.85 },
-		{ hour = 17.9, toward = hex("#F6B28C"), away = hex("#7A68A4"), high = hex("#565C94"), sun = hex("#FFBA88"), road = 1 },
+		{ hour = 16, toward = hex("#FAE0BA"), away = hex("#9288B8"), high = hex("#7A9CB8"), sun = hex("#FFE0B4"), road = 1 },
+		{ hour = 17.9, toward = hex("#F6B28C"), away = hex("#7A68A4"), high = hex("#565C94"), sun = hex("#FFBE80"), road = 1.35 },
 		{ hour = 19.2, toward = hex("#8E86A4"), away = hex("#56628E"), high = hex("#36427A"), sun = hex("#CEC4DC"), road = 0.3 },
 	},
 	Under = { Tint = hex("#5C8C94"), Fog = hex("#2B5560") },

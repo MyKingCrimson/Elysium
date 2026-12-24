@@ -26,7 +26,7 @@ local LOOK = Config.Look
 local REACH = LOOK.Reach
 local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
-type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, ox: number, oz: number, lift: number }
+type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number }
 type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
 
 local folder: Folder?
@@ -81,8 +81,7 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, dress: 
 	end
 	local s = surface
 	local mine: { [number]: number } = {}
-	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, ox = ox, oz = oz, lift = lift }
-	local uvs: { number } = {}
+	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile }
 	local function corner(i: number): number
 		local n = mine[i]
 		if not n then
@@ -92,20 +91,36 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, dress: 
 			out.verts[n] = mesh:AddVertex(Vector3.new(s.gx[i] - ox, 0, s.gz[i] - oz))
 			out.normals[n] = mesh:AddNormal(Vector3.yAxis)
 			out.colors[n] = mesh:AddColor(Color3.new(1, 1, 1), 1)
-			uvs[n] = mesh:AddUV(Vector2.new(s.gx[i] / tile, s.gz[i] / tile))
 		end
 		return n
 	end
-	local function face(a: number, b: number, c: number)
+	-- a corner between two rings has a place in the picture for each of them
+	local spots: { [number]: number } = {}
+	local function uv(i: number, size: number): number
+		local key = i * 16 + size
+		local n = spots[key]
+		if not n then
+			n = #out.uvs + 1
+			spots[key] = n
+			out.uvAt[n] = Vector2.new(s.gx[i], s.gz[i]) / (tile * 2 ^ size)
+			out.sizes[n] = tile * 2 ^ size
+			out.uvs[n] = mesh:AddUV(out.uvAt[n])
+		end
+		return out.uvs[n]
+	end
+	local function face(a: number, b: number, c: number): number
 		local id = mesh:AddTriangle(out.verts[a], out.verts[b], out.verts[c])
 		mesh:SetFaceNormals(id, { out.normals[a], out.normals[b], out.normals[c] })
 		mesh:SetFaceColors(id, { out.colors[a], out.colors[b], out.colors[c] })
-		mesh:SetFaceUVs(id, { uvs[a], uvs[b], uvs[c] })
+		return id
 	end
 	for k = 1, #s.tris, 3 do
 		local a, b, c = s.tris[k], s.tris[k + 1], s.tris[k + 2]
 		if keep((s.gx[a] + s.gx[b] + s.gx[c]) / 3, (s.gz[a] + s.gz[b] + s.gz[c]) / 3) then
-			face(corner(a), corner(b), corner(c))
+			local id = face(corner(a), corner(b), corner(c))
+			-- the finest corner tells which ring the triangle belongs to
+			local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - LOOK.CoarseFrom + 1, 0)
+			mesh:SetFaceUVs(id, { uv(a, size), uv(b, size), uv(c, size) })
 		end
 	end
 	if #out.map == 0 then
@@ -266,12 +281,25 @@ local function put(target: Sheet)
 	target.mesh:BatchSetValues(target.verts, values)
 end
 
+-- The pictures lie on the sea, not on the grid: when the grid jumps, their corners move on by as much.
+local function slidePicture(target: Sheet)
+	local wrap = target.tile * 2 ^ math.max(LOOK.Rings - LOOK.CoarseFrom + 1, 0) -- the largest repeat, a multiple of all others
+	local x, z = surface.cx % wrap, surface.cz % wrap
+	local values = table.create(#target.uvs)
+	for n, at in target.uvAt do
+		values[n] = at + Vector2.new(x, z) / target.sizes[n]
+	end
+	target.mesh:BatchSetValues(target.uvs, values)
+end
+
 local function placeParts(now: number)
 	for _, target in sheets do
 		target.part.CFrame = CFrame.new(surface.cx + target.ox, 0, surface.cz + target.oz)
+		slidePicture(target)
 	end
 	if foam then
 		foam.part.CFrame = CFrame.new(surface.cx + foam.ox, 0, surface.cz + foam.oz)
+		slidePicture(foam)
 	end
 	placeFar(now)
 end
@@ -520,7 +548,7 @@ function SeaRender.start(): boolean
 	folder.Name = "ClientSea"
 	folder.Parent = workspace
 	rays.FilterDescendantsInstances = { folder }
-	strokes = picture(SeaPaint.strokes(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth))
+	strokes = picture(SeaPaint.ripples(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth))
 	-- A SurfaceAppearance would ignore the corners' colour and alpha; a plain texture is multiplied by both.
 	local lace = picture(SeaPaint.lace(LOOK.Texture, 23))
 	laceLook = lace and Content.fromObject(lace)

@@ -134,11 +134,13 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		ids = table.create(count, 0), edge = edge, tones = tones, palette = palette,
 		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(count, 1), nz = zeros(),
 		r = zeros(), g = zeros(), b = zeros(), wr = zeros(), wg = zeros(), wb = zeros(), thin = zeros(), -- shown colour, the water's own, how thin the crest is
+		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
 		foam = zeros(), light = zeros(),
 	}, SeaSurface)
 end
 
+local REEF = Config.Reef
 -- Moves the grid under the camera. Returns true when it jumped (the caller then moves its parts as well).
 function SeaSurface.follow(self: any, x: number, z: number): boolean
 	local cx, cz = floor(x / self.step + 0.5) * self.step, floor(z / self.step + 0.5) * self.step
@@ -169,8 +171,11 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 			-- the reefs show through: pale sandbanks and dark coral in patches
 			local reef = place.weights[REEFS]
 			if reef > 0.05 then
-				local n = math.noise(px / 210, pz / 210, 3.7) + 0.45 * math.noise(px / 74, pz / 74, 9.1)
-				local bank, coral = smooth((n - 0.05) / 0.25) * reef * 0.85, smooth((-0.04 - n) / 0.14) * reef * 0.9
+				local n = math.noise(px / REEF.Bank, pz / REEF.Bank, 3.7) + 0.45 * math.noise(px / 74, pz / 74, 9.1)
+				local bank = smooth((n - 0.05) / 0.25) * reef * 0.85
+				-- coral heads: round dark spots with a clear edge, in groups, beside the sandbanks rather than on them
+				local head = math.noise(px / REEF.Head, pz / REEF.Head, 5.9) + 0.3 * math.noise(px / REEF.Patch, pz / REEF.Patch, 1.3)
+				local coral = smooth((head - REEF.HeadFrom) / REEF.HeadSoft) * reef * (0.9 - 0.35 * bank)
 				for c = 1, 3 do
 					local pale, dark = look[c + 6], self.palette.coral[c]
 					look[c] += (pale - look[c]) * bank + (dark - look[c]) * coral
@@ -221,6 +226,7 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 end
 
 local GREAT = Config.Great.Height
+local MIST_HIGH = Config.Light.Mist.High
 local PALE, PALE_W = Config.Look.Pale[1], Config.Look.Pale[2] - Config.Look.Pale[1]
 local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.Clear[1]
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
@@ -237,6 +243,8 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local X, Y, Z = self.x, self.y, self.z
 	local cx, cz, gx, gz = self.cx, self.cz, self.gx, self.gz
 	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
+	local clear, low = self.clear, self.low
+	self.time = t
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
 	local edge, ships = self.edge, self.ships
@@ -272,8 +280,10 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			if self.level[i] <= 3 then
 				local high = smooth((math.abs(rise) + 8 * math.abs(fold) - STREAK.From) / (STREAK.Full - STREAK.From))
 				if high > 0 then
-					local line = math.noise((x * 0.55 - z * 0.83) / STREAK.Across, (x * 0.83 + z * 0.55) / STREAK.Along, 4.4)
-					foam = max(foam, STREAK.Most * high * smooth((line - 0.12) / 0.3))
+					local across, along = (x * 0.55 - z * 0.83) / STREAK.Across, x * 0.83 + z * 0.55
+					local line = max(math.noise(across, along / STREAK.Along[1], 4.4) - 0.08, math.noise(across * 0.7, along / STREAK.Along[2], 9.4))
+					local gap = smooth((math.noise(x / STREAK.Gap, z / STREAK.Gap, 2.2) + 0.22) / 0.3)
+					foam = max(foam, STREAK.Most * high * gap * smooth((line - 0.12) / 0.3))
 				end
 			end
 			-- light shines through the top of a wave
@@ -299,6 +309,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				if c == 1 then R[i] = v elseif c == 2 then G[i] = v else B[i] = v end
 			end
 			F[i], M[i], thin[i] = min(max(foam, mercy * 0.8), 1), mercy, glow
+			clear[i], low[i] = max(s2, place.weights[REEFS]), clamp(0.5 - rise / MIST_HIGH, 0, 1)
 		end
 	end
 end
@@ -331,6 +342,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		return
 	end
 	local ex, ey, ez = eye[1], eye[2], eye[3]
+	local clear, low, level, cell, t = self.clear, self.low, self.level, self.cell, self.time
 	for i = a, z1 do
 		if Y[i] == SUNK then
 			continue
@@ -338,7 +350,15 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		local vx, vy, vz = ex - X[i], ey - Y[i], ez - Z[i]
 		local m = sqrt(vx * vx + vy * vy + vz * vz) + 1e-6
 		local look = looks[i]
-		R[i], G[i], B[i] = Light.shade(air, vx / m, vy / m, vz / m, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m)
+		if vy < 0 and NX[i] * vx + NY[i] * vy + NZ[i] * vz < 0 then
+			-- seen from below: day falls through, and nothing is mirrored
+			local k = 0.35 + 0.4 * thin[i]
+			R[i], G[i], B[i] = WR[i] + (look[10] - WR[i]) * k, WG[i] + (look[11] - WG[i]) * k, WB[i] + (look[12] - WB[i]) * k
+			continue
+		end
+		vx, vy, vz = vx / m, vy / m, vz / m
+		local path = Light.path(air, vx, vy, vz, m, X[i], Z[i], t, cell * 2 ^ (level[i] - 1))
+		R[i], G[i], B[i] = Light.shade(air, vx, vy, vz, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m, clear[i], low[i], path)
 	end
 end
 

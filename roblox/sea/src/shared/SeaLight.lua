@@ -2,7 +2,7 @@
 --!native
 -- Purpose: light on the water, painted into its colours: the sky at a low angle, the sun's road, light through a crest, cloud shadows.
 -- Dependencies: SeaConfig.Light (pure numbers; the colours of the hours come from ElysiumTheme.Sea.Sky through the caller).
--- Public: air(hours, hour, sunX, sunY, sunZ, grey) -> Air, shade(air, toEye x3, normal x3, through, glow x3, colour x3, foam, distance) -> r, g, b, cloud(x, z, t) -> 0..1
+-- Public: air(hours, hour, sunX, sunY, sunZ, grey) -> Air, shade(air, toEye x3, normal x3, through, glow x3, colour x3, foam, distance) -> r, g, b, cloud(x, z, t) -> 0..1, path(air, toEye x3, distance, x, z, t, cell) -> 0..1
 
 local here = script.Parent :: any
 local LIGHT = require(here.SeaConfig).Light
@@ -48,11 +48,32 @@ function SeaLight.air(hours: { Hour }, hour: number, sx: number, sy: number, sz:
 	}
 end
 
--- v = unit vector to the eye, n = the surface, through = how thin the crest is (0..1), g = its glow, then the water's own colour, foam and distance.
-function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number, ny: number, nz: number, through: number, gr: number, gg: number, gb: number, r: number, g: number, b: number, foam: number, away: number): (number, number, number)
+-- The broken path of light under the sun, 0 beside it. It lies on the water between the eye and the sun, in pieces as large as the grid can hold.
+function SeaLight.path(air: Air, vx: number, vy: number, vz: number, away: number, x: number, z: number, t: number, cell: number): number
+	local P = LIGHT.Path
+	local ahead = -(vx * air.fx + vz * air.fz)
+	if ahead < 0.2 or air.road < 0.02 then
+		return 0
+	end
+	local wide = P.Wide * ahead + P.Near / away
+	local side = abs(vx * air.fz - vz * air.fx) / wide
+	-- looking down steeper than the sun stands, there is nothing left to mirror
+	local reach = (1 - smooth((vy - max(air.y, 0) - 0.02) / 0.3)) * smooth((away - P.Close[1]) / (P.Close[2] - P.Close[1]))
+	if side >= 1.6 or reach <= 0 then
+		return 0
+	end
+	local along, across = (x * air.fx + z * air.fz) / (cell * P.Along), (x * air.fz - z * air.fx) / (cell * P.Across)
+	local piece = math.noise(across, along, t * P.Drift) + 0.5 * math.noise(across * 2.3, along * 1.9, 7.7 + t * P.Drift)
+	-- whole at its heart, only single pieces at its sides
+	return smooth((piece + 0.36 + 0.1 * air.low - 0.62 * side) / 0.34) * (1 - smooth((side - 0.7) / 0.9)) * reach * (1 - smooth((away - P.Fade[1]) / (P.Fade[2] - P.Fade[1])))
+end
+
+-- v = unit vector to the eye, n = the surface, through = how thin the crest is (0..1), g = its glow, then the water's own colour, foam and distance,
+-- clear = how much the floor shows (0..1), low = how deep in a trough (0..1), path = SeaLight.path.
+function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number, ny: number, nz: number, through: number, gr: number, gg: number, gb: number, r: number, g: number, b: number, foam: number, away: number, clear: number, low: number, path: number): (number, number, number)
 	local facing = nx * vx + ny * vy + nz * vz
-	-- bright shallow water shows its own colour: glare over it would only turn turquoise into mud
-	local own = 1 - LIGHT.Clear * smooth((g - 0.17) / 0.16) * (1 - foam)
+	-- clear shallow water shows its own colour: glare over it would only turn turquoise into mud
+	local own = 1 - LIGHT.Clear * clear * (1 - foam)
 	-- a crest between the eye and the sun lights up from inside
 	local against = max(-(vx * air.fx + vz * air.fz), 0)
 	local lit = min(through * (LIGHT.Through + LIGHT.ThroughSun * against * against * air.road * (0.4 + 0.6 * air.low)), 0.85)
@@ -72,14 +93,24 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 	r += (mr + (H[1] - mr) * up - r) * mirror
 	g += (mg + (H[2] - mg) * up - g) * mirror
 	b += (mb + (H[3] - mb) * up - b) * mirror
-	-- the sun's road: broad and soft, no sparks. Flattened, because ripples smear it towards the eye
-	local d = max((rx * air.x + rz * air.z) + ry * max(air.y, 0), 0)
-	local d2 = d * d
-	local d8 = d2 * d2 * d2 * d2
-	local road = (LIGHT.RoadWide * d8 + LIGHT.RoadCore * d8 * d8 * d8 * d8) * air.road * own * (1 - 0.6 * foam) * (1 - smooth((away - LIGHT.RoadFade[1]) / (LIGHT.RoadFade[2] - LIGHT.RoadFade[1]))) * (0.25 + 0.75 * smooth(slant * 1.6))
-	local S = air.sun
-	-- light is added, not mixed in: mixing would turn blue water grey under a warm sun
-	return min(r + S[1] * road, 1), min(g + S[2] * road * (1 - 0.06 * air.low), 1), min(b + S[3] * road * (1 - 0.12 * air.low), 1)
+	-- mist between the far crests, in the colour of the sky low in that direction
+	local M = LIGHT.Mist
+	local mist = M.Most * low * smooth((away - M.From) / (M.Full - M.From))
+	if mist > 0 then
+		local towards = 0.5 + 0.5 * against
+		towards = towards * towards * towards
+		r += (A[1] + (T[1] - A[1]) * towards - r) * mist
+		g += (A[2] + (T[2] - A[2]) * towards - g) * mist
+		b += (A[3] + (T[3] - A[3]) * towards - b) * mist
+	end
+	-- the sun's path keeps the sun's own colour: added light alone would turn white on blue water. On clear water only slopes that face the sun keep it
+	if path > 0 then
+		local P, S = LIGHT.Path, air.sun
+		local faces = smooth((nx * air.fx + nz * air.fz) * 5 + 0.1)
+		local road = min(path * air.road * P.Most, 1) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
+		r, g, b = r + (S[1] - r) * road, g + (S[2] - g) * road, b + (S[3] - b) * road
+	end
+	return min(r, 1), min(g, 1), min(b, 1)
 end
 
 -- How bright it is under the drifting clouds: 1 in the open, less in a shadow.

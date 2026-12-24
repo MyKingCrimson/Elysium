@@ -211,6 +211,19 @@ do
 	end
 	check("no step beside the old water", worst < 0.5, ("the sea sinks %.2f studs at most, %s"):format(worst, name))
 end
+-- 12. the time to the next great wave is true: its crest stands there then
+do
+	local bx, bz = -10900, 1790
+	local wait, strength = Sea.nextGreat(bx, bz, 1000)
+	local place, best, at = Sea.place(bx, bz), -1, 0
+	for s = 0, 96, 0.5 do
+		local lift = select(7, Sea.surface(place, bx, bz, 1000 + s, 0)) :: number
+		if lift > best then
+			best, at = lift, s
+		end
+	end
+	check("the next great wave comes when promised", strength > 0 and math.abs(at - wait) < 4, ("said %.1f s, crest of %.0f studs after %.1f s"):format(wait, best, at))
+end
 -- 11. light on the water: finite colours, the sun's road only on the sun's side, turquoise shallows left alone, a storm greyer than a clear day
 do
 	local Light = require("./SeaLight")
@@ -218,7 +231,7 @@ do
 	local night = { hour = 0, toward = { 0.35, 0.42, 0.58 }, away = { 0.24, 0.3, 0.47 }, high = { 0.13, 0.17, 0.32 }, sun = { 0.7, 0.78, 0.94 }, road = 0.35 }
 	local bad = 0
 	local function look(air: any, side: number, c: { number }): (number, number, number)
-		local r, g, b = Light.shade(air, side * 0.97, 0.243, 0, 0, 1, 0, 0, 0.3, 0.7, 0.6, c[1], c[2], c[3], 0, 200)
+		local r, g, b = Light.shade(air, side * 0.97, 0.243, 0, 0, 1, 0, 0, 0.3, 0.7, 0.6, c[1], c[2], c[3], 0, 200, c[2] > 0.4 and 1 or 0, 0, Light.path(air, side * 0.97, 0.243, 0, 200, -200 * side, 3, 5, 6.4) * 0 + (side < 0 and 0.5 or 0))
 		for _, v in { r, g, b } do
 			if v ~= v or v < 0 or v > 1 then
 				bad += 1

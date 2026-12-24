@@ -86,7 +86,7 @@ function SeaFar.colour(tile: Tile, y: number, air: any, eye: { number }): (numbe
 	local dx, dy, dz = eye[1] - tile.x, math.max(eye[2] - y, 1), eye[3] - tile.z
 	local m = math.sqrt(dx * dx + dy * dy + dz * dz)
 	local tone = LOOK.StrokeTone
-	local r, g, b = Light.shade(air, dx / m, dy / m, dz / m, 0, 1, 0, 0, 0, 0, 0, tile.r / tone, tile.g / tone, tile.b / tone, 0, m)
+	local r, g, b = Light.shade(air, dx / m, dy / m, dz / m, 0, 1, 0, 0, 0, 0, 0, tile.r / tone, tile.g / tone, tile.b / tone, 0, m, 0, 0, 0)
 	return r * tone, g * tone, b * tone
 end
 

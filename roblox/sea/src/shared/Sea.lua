@@ -2,7 +2,7 @@
 --!native
 -- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
 -- Dependencies: SeaConfig, SeaField. Runs the same on server, client and in the offline Luau tool.
--- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, place + surface (drawing),
+-- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, nextGreat, place + surface (drawing),
 --         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
@@ -428,6 +428,18 @@ function Sea.place(x: number, z: number): Place
 	local place = newPlace()
 	gather(x, z, place)
 	return place
+end
+
+-- Seconds until the crest of the next great wave passes this spot, and how strong it is on this coast (0 = none comes here).
+function Sea.nextGreat(x: number, z: number, t: number): (number, number)
+	local strength = Sea.place(x, z).great
+	if strength < 0.01 then
+		return math.huge, 0
+	end
+	pT = t % WRAP
+	local _, tau = greatAt(x, z)
+	local share = clamp(Field.shore(x, z) / Great.From, 0, 1)
+	return ((1 - share ^ (2 / 3)) * Great.Travel - tau) % Great.Period, strength
 end
 
 -- How strongly the great wave is laying itself down at this stretch of shore now, 0..1.

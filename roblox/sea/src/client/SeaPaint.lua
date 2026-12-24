@@ -1,12 +1,12 @@
 --!strict
 --!native
--- Purpose: paints the sea's three small pictures once: brush strokes for the water, lace for the foam (no uploads).
+-- Purpose: paints the sea's three small pictures once: ripples for the water, lace for the foam (no uploads).
 -- Dependencies: none (pixel buffers only). All tile without a seam.
--- Public: strokes(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
+-- Public: ripples(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
 
 local SeaPaint = {}
 
-local floor, max, min, clamp, sqrt = math.floor, math.max, math.min, math.clamp, math.sqrt
+local floor, max, clamp, abs = math.floor, math.max, math.clamp, math.abs
 
 -- Smooth noise that repeats after px by pz cells.
 local function noise(rng: Random, px: number, pz: number): (number, number) -> number
@@ -30,14 +30,21 @@ local function rest()
 	task.wait() -- the pictures are painted over a few frames while the game loads
 end
 
-function SeaPaint.strokes(size: number, seed: number, mean: number, depth: number): buffer
+-- Two sizes of ripples, crests a little longer than wide, that come and go in patches. Brush-like, without a grain in one direction.
+function SeaPaint.ripples(size: number, seed: number, mean: number, depth: number): buffer
 	local rng = Random.new(seed)
-	local long, short, wide = noise(rng, 7, 22), noise(rng, 17, 60), noise(rng, 4, 4)
+	local bendX, bendZ, patch = noise(rng, 7, 7), noise(rng, 7, 7), noise(rng, 5, 5)
+	local big, bigger, small, smaller = noise(rng, 9, 15), noise(rng, 15, 11), noise(rng, 29, 47), noise(rng, 43, 37)
 	local out = buffer.create(size * size * 4)
 	for y = 0, size - 1 do
 		for x = 0, size - 1 do
 			local u, v = x / size, y / size
-			local tone = mean + (0.13 * long(u, v) + 0.06 * short(u, v) + 0.09 * wide(u, v)) * depth
+			local bu, bv = u + 0.035 * bendX(u, v), v + 0.035 * bendZ(u, v)
+			-- 1 - |noise| makes round backs that meet in thin crests, as water does
+			local broad = 0.5 - abs(big(bu, bv) + 0.6 * bigger(bu, bv)) * 1.3
+			local fine = 0.47 - abs(small(bu, bv) + 0.7 * smaller(bu, bv)) * 1.2
+			local here = 0.5 + 0.5 * clamp(0.5 + 1.2 * patch(u, v), 0, 1)
+			local tone = mean + (0.2 * broad + 0.13 * fine * here) * depth
 			local c = floor(clamp(tone, 0, 1) * 255 + 0.5)
 			buffer.writeu32(out, (y * size + x) * 4, 0xFF000000 + c * 0x010101)
 		end
@@ -48,45 +55,25 @@ function SeaPaint.strokes(size: number, seed: number, mean: number, depth: numbe
 	return out
 end
 
--- Cells of open water in threads of foam: bright where two cells meet.
+-- Marbled foam: thin bent threads round holes of open water, thickening into clumps, gone in other places.
 function SeaPaint.lace(size: number, seed: number): buffer
 	local rng = Random.new(seed)
-	local bendX, bendZ, thin, patch, streak = noise(rng, 6, 6), noise(rng, 6, 6), noise(rng, 9, 9), noise(rng, 23, 23), noise(rng, 14, 48)
-	local function cells(n: number): (number, number) -> number
-		local jx, jz = table.create(n * n, 0), table.create(n * n, 0)
-		for i = 1, n * n do
-			jx[i], jz[i] = rng:NextNumber(), rng:NextNumber()
-		end
-		return function(u: number, v: number): number
-			local x, z = u * n, v * n
-			local ix, iz = floor(x), floor(z)
-			local best, second = 9, 9
-			for dz = -1, 1 do
-				for dx = -1, 1 do
-					local i = ((iz + dz) % n) * n + (ix + dx) % n + 1
-					local ex, ez = ix + dx + jx[i] - x, iz + dz + jz[i] - z
-					local d = sqrt(ex * ex + ez * ez)
-					if d < best then
-						best, second = d, best
-					elseif d < second then
-						second = d
-					end
-				end
-			end
-			return second - best
-		end
-	end
-	local big, small = cells(11), cells(22)
+	local bendX, bendZ, curlX, curlZ = noise(rng, 5, 5), noise(rng, 5, 5), noise(rng, 17, 17), noise(rng, 17, 17)
+	local wide, wide2, thin, thin2, patch, clump, grain = noise(rng, 8, 9), noise(rng, 13, 12), noise(rng, 21, 23), noise(rng, 31, 29), noise(rng, 6, 6), noise(rng, 15, 15), noise(rng, 53, 53)
 	local out = buffer.create(size * size * 4)
 	for y = 0, size - 1 do
 		for x = 0, size - 1 do
 			local u, v = x / size, y / size
-			local bu, bv = u + bendX(u, v) * 0.03, v + bendZ(u, v) * 0.03
-			local a = max(0.9 * (1 - min(big(bu, bv) / 0.34, 1)) ^ 1.3, 0.7 * (1 - min(small(bu, bv) / 0.34, 1)) ^ 1.3)
-			local torn = clamp(0.55 + 0.8 * thin(u, v) + 0.45 * patch(u, v), 0, 1) -- threads break off, nothing repeats
-			a = clamp((a + 0.5 * clamp(streak(u, v) * 1.4 - 0.2, 0, 1)) * torn * 1.25, 0, 1)
-			a = 0.22 + 0.78 * a -- a milky ground between the threads, so thick foam reads as one white mass
-			buffer.writeu32(out, (y * size + x) * 4, floor(a * 255 + 0.5) * 0x1000000 + 0xFFFFFF)
+			local bu = u + 0.05 * bendX(u, v) + 0.012 * curlX(u, v)
+			local bv = v + 0.05 * bendZ(u, v) + 0.012 * curlZ(u, v)
+			-- where a soft noise passes through zero lies a thread
+			local a = max(1 - abs(wide(bu, bv) + 0.6 * wide2(bu, bv)) / 0.2, 0)
+			local b = max(1 - abs(thin(bu, bv) + 0.6 * thin2(bu, bv)) / 0.24, 0)
+			local torn = clamp(0.68 + 0.9 * patch(u, v) + 0.5 * clump(bu, bv), 0, 1)
+			local mass = clamp(1.3 * clump(bu, bv) + 0.8 * patch(u, v) + 0.35 * grain(u, v) - 0.22, 0, 1)
+			local foam = clamp((0.8 * a + 0.6 * b) * torn + 0.75 * mass, 0, 1)
+			foam = 0.16 + 0.84 * foam -- a milky ground between the threads, so thick foam reads as one white mass
+			buffer.writeu32(out, (y * size + x) * 4, floor(foam * 255 + 0.5) * 0x1000000 + 0xFFFFFF)
 		end
 		if y % 16 == 15 then
 			rest()
