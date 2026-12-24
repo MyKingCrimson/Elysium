@@ -100,6 +100,7 @@ local CFG = {
 			{ Columns = 7, Rows = 4, Fine = 2, Rays = 72 },
 			{ Columns = 7, Rows = 4, Fine = 2, Rays = 82 },
 		},
+		StripShare = { [0] = 0.4, 0.6, 0.8, 1 }, -- of a disc's strips, per quality level
 		CloudHide = 0.85, -- how much of a star, a shooting star or a sun's wide glow a cloud card in front of it hides at full opacity
 		MeteorTries = 6, -- start points tried before a shooting star is skipped (each must see open sky)
 		MeteorFade = 20, -- per second: how fast a shooting star goes out behind a roof
@@ -114,7 +115,7 @@ local CFG = {
 		AngularSize = 11, -- degrees across the disc
 		SkySunAngularSize = 12, -- Sky.SunAngularSize: the Roblox sun stays hidden under the drawn disc (26 stood out as a white halo)
 		Brightness = 1.6,
-		Strips = 36, -- strips it can be cut into (an uncovered disc shows as one)
+		Strips = 96, -- strips it can be cut into on High (an uncovered disc shows as one); a long hillside needs them all, or its edge is a stair
 		-- screen discs cannot add light, so a wine-red disc on a bright pink dusk read as a dark hole
 		-- (seen in Play, Dec 17): the core is kept at least this much brighter (luminance 0..1) than the sky's horizon
 		Lift = 0.12,
@@ -147,7 +148,7 @@ local CFG = {
 		Tilt = 9.5, -- degrees its orbit is tilted from the red giant's: close beside it, just clear of the rim (owner, Dec 17: "bring the blue sun closer")
 		Brightness = 4,
 		Hold = 0.4, -- power on its fade in cloud and haze: half see-through over an orange dusk its blue mixed to grey (VFX critic, Dec 23)
-		Strips = 14,
+		Strips = 28,
 		Clip = 0.45,
 		-- glow capped at half the giant's (VFX critic, v4), disc 0.2 of the giant's
 		Painted = {
@@ -173,7 +174,7 @@ local CFG = {
 		Brightness = 1.4,
 		RimWidth = 0.06, -- plain gilt rim on the full moon without EditableImage, as a share of the disc
 		Gilt = { Image = "MoonGilt", Size = 1.39, Tint = "GiltRim", Alpha = 0.6 }, -- the full moon's soft gilt glow (Size x its Disc = the moon)
-		Strips = 30, -- the moon, its rim and its halo are all cut at the skyline
+		Strips = 64, -- the moon, its rim and its halo are all cut at the skyline
 		-- painted look: a soft bloom halo, stronger with the phase (no hard outer ring)
 		Halo = { Image = "MoonHalo", Size = 2.2, Tint = "Halo", Alpha = 0.22 },
 		HaloPhase = { 0.08, 0.22 }, -- halo opacity at crescent .. full
@@ -488,7 +489,7 @@ local occParams = RaycastParams.new()
 occParams.FilterType = Enum.RaycastFilterType.Exclude
 occParams.IgnoreWater = true
 local occQuality = 2 -- index of OCC.Still and OCC.Moving
-local moonDirNow, moonOnClouds = Vector3.yAxis, 0 -- for the cloud cards
+local moonDirNow, moonOnClouds, nightOnClouds = Vector3.yAxis, 0, 0 -- for the cloud cards
 local coverTest = nil -- function(origin, direction): 0..1, set by CloudCards
 local cloudsNear = nil -- function(origin, direction, angle): the cards there, set by CloudCards
 local cosTurned = math.cos(math.rad(OCC.Turned))
@@ -1008,7 +1009,7 @@ local function measureBody(b, cam, now)
 		local columns = SkyOutline.measure(function(x, y)
 			return openAt(cam, origin, left + x, top + y)
 		end, size, look)
-		clip.runs, b.share = SkyOutline.strips(columns, size, #clip.strips)
+		clip.runs, b.share = SkyOutline.strips(columns, size, math.ceil(#clip.strips * OCC.StripShare[occQuality]))
 		clip.runSize = size
 		b.partly = b.share > 0 and b.share < 1
 	end
@@ -1323,9 +1324,9 @@ function Sky.cloudLook(): (number, Color3?, number)
 	return cardCover, cardColour, cardVeil
 end
 
--- For CloudCards: where the moon stands and how strongly it lights the clouds (0..1, 0 by day).
-function Sky.moonlight(): (Vector3, number)
-	return moonDirNow, moonOnClouds
+-- For CloudCards: where the moon stands, how strongly it lights the clouds (0..1, 0 by day) and how much it is night (0..1).
+function Sky.moonlight(): (Vector3, number, number)
+	return moonDirNow, moonOnClouds, nightOnClouds
 end
 
 -- For CloudCards: a function(origin, direction) giving how much of the sky that way a
@@ -1688,7 +1689,7 @@ local function step(dt)
 	setFade(m, visible * smoothstep(-0.06, 0.03, moonDir.Y) * (1 - 0.75 * dayGlow))
 	local moonNight = visible * smoothstep(-0.12, 0.1, moonDir.Y) * (1 - dayGlow) -- by night only
 	stepMoonGlow(cam, moonDir, moonNight)
-	moonDirNow, moonOnClouds = moonDir, moonNight * CFG.Moon.LitFraction[st.phase]
+	moonDirNow, moonOnClouds, nightOnClouds = moonDir, moonNight * CFG.Moon.LitFraction[st.phase], 1 - dayGlow
 
 	-- seasons and stars
 	if st.season ~= seasonNow then

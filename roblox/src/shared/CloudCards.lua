@@ -1,9 +1,10 @@
 --!strict
 -- Purpose: the moving clouds. Flat painted cloud cards that stay round the camera and drift with the wind, in place of the engine's cloud layer.
--- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), CloudShapes (how solid each image is), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil; Sky.moonlight).
+-- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), CloudShapes (how solid each image is), CloudPaint (moonlit edges and night shades, painted from those shapes), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil; Sky.moonlight).
 -- Public: CloudCards.start(Sky), CloudCards.stop(), CloudCards.cover(origin, direction),
 --   CloudCards.near(origin, direction, angle) (the cards that may cover a sky disc, for SkyDisc), CloudCards.CFG.
 -- Put this ModuleScript in ReplicatedStorage, named "CloudCards". Client only; WorldClient starts it after SkySystem.
+local AssetService = game:GetService("AssetService")
 local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
@@ -11,6 +12,7 @@ local RunService = game:GetService("RunService")
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local WindField = require(ReplicatedStorage:WaitForChild("WindField")) :: any
 local CloudShapes = require(ReplicatedStorage:WaitForChild("CloudShapes")) :: any
+local CloudPaint = require(ReplicatedStorage:WaitForChild("CloudPaint")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 type Layer = {
@@ -51,14 +53,22 @@ local CFG = {
 	FadeSpeed = 0.5, -- per second: how fast a card appears or leaves when the weather changes
 	ColourSpeed = 0.4, -- per second: how fast the cards take a new sky's cloud colour
 	VeilHide = 1, -- how far the sky-change veil hides the cards (they change colour under it)
-	-- moonlight: clouds near the moon grow paler, and each shows a thin lit edge on the side that faces it
+	-- moonlight: clouds near the moon grow paler, and each shows a thin silver line on the side that faces it
 	Moon = {
 		Reach = { 52, 10 }, -- degrees from the moon: where its light on a card begins, and where it is full
 		Pale = 0.3, -- how far a card goes over to the moon's colour under a full moon beside it
-		Edge = 0.012, -- how far the lit copy behind a card looks out, as a share of the card's width
-		EdgeAlpha = 0.6, -- opacity of that copy as a share of the card's own
-		MinQuality = 1, -- below this level the cards only grow paler
+		EdgeAlpha = 0.95, -- opacity of the silver line beside a full moon, where the card itself is fully shown
+		Turn = 2, -- degrees the way to the moon turns before a card's line and shades follow
+		-- the line and the shades run out across the card, along the way to the moon (0 the far side .. 1 the near one)
+		Line = { { 0, 0 }, { 0.36, 0 }, { 0.72, 1 }, { 1, 1 } },
+		Shades = { { 0, 1 }, { 0.3, 1 }, { 0.7, 0.45 }, { 1, 0.4 } },
 	},
+	-- by night a card shows soft darker billows inside, most on the side away from the moon: a flat one looked like cut paper (critic, Dec 24)
+	Night = {
+		Tone = Color3.new(0.36, 0.32, 0.62), -- the billows, as a share of the cloud's colour
+		Alpha = 1, -- their opacity as a share of the card's own
+	},
+	Paint = { MinQuality = 1, Budget = 0.001 }, -- quality level from which these pictures are shown; seconds a frame may spend painting them
 	MaxDistance = 6000, -- studs a card's gui is drawn from
 	-- cards fainter than this hide nothing: SkySystem asks where the suns, moon and stars are covered
 	MinAlpha = 0.02,
@@ -68,10 +78,14 @@ local CloudCards = { CFG = CFG }
 
 type Shape = { w: number, h: number, map: buffer } -- how solid the painted cloud is, 0..255 a point
 
+type Light = { label: ImageLabel, gradient: UIGradient }
+
 type Card = {
 	part: Part,
 	image: ImageLabel,
-	lit: ImageLabel, -- the same picture behind it, moved towards the moon
+	line: Light, -- the silver line on its edge
+	shades: Light, -- the darker billows inside it
+	turn: number, -- degrees: the way to the moon they were last turned to
 	shape: Shape,
 	layer: Layer,
 	x: number, -- offset from the camera, studs
@@ -108,9 +122,74 @@ local function shapeOf(i: number): Shape
 	return shape
 end
 
+-- Two pictures for each cloud image, painted once, a little every frame.
+type Pictures = { job: any, rim: Content?, shade: Content?, waiting: { Card } }
+local pictures: { [number]: Pictures } = {}
+local painted: { EditableImage } = {}
+local toPaint: { number } = {}
+
+local function show(card: Card, p: Pictures)
+	card.line.label.ImageContent = p.rim :: Content
+	card.shades.label.ImageContent = p.shade :: Content
+end
+
+local function askPictures(card: Card, which: number)
+	local p = pictures[which]
+	if not p then
+		p = { waiting = {} } :: Pictures
+		pictures[which] = p
+		table.insert(toPaint, which)
+	end
+	if p.rim then show(card, p) else table.insert(p.waiting, card) end
+end
+
+local function toContent(pixels: buffer): Content
+	local size = Vector2.new(CloudPaint.CFG.W, CloudPaint.CFG.H)
+	local image = assert(AssetService:CreateEditableImage({ Size = size }), "no EditableImage")
+	table.insert(painted, image)
+	image:WritePixelsBuffer(Vector2.zero, size, pixels)
+	return Content.fromObject(image)
+end
+
+local function paintSome()
+	local which = toPaint[1]
+	if not which or quality < CFG.Paint.MinQuality then return end
+	local p = pictures[which]
+	if not p.job then p.job = CloudPaint.job(shapeOf(which), which) end
+	if not CloudPaint.step(p.job, os.clock() + CFG.Paint.Budget) then return end
+	table.remove(toPaint, 1)
+	local job = p.job
+	p.job = nil
+	local ok, err = pcall(function() p.rim, p.shade = toContent(job.rim), toContent(job.shade) end)
+	if not ok then
+		warn("[Clouds] no pictures for the light on the clouds, they stay plain: " .. tostring(err))
+		p.rim, p.shade = nil, nil
+		table.clear(toPaint)
+		return
+	end
+	for _, card in ipairs(p.waiting) do show(card, p) end
+	table.clear(p.waiting)
+end
+
 local function smooth(a: number, b: number, x: number): number
 	local t = math.clamp((x - a) / (b - a), 0, 1)
 	return t * t * (3 - 2 * t)
+end
+
+-- A picture laid over a card; `ramp` = how much of it shows from the far side to the near one.
+local function makeLight(gui: Instance, z: number, ramp: { { number } }): Light
+	local label = Instance.new("ImageLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.ZIndex = z
+	label.Visible = false
+	label.Parent = gui
+	local gradient = Instance.new("UIGradient")
+	local keys = table.create(#ramp)
+	for i, k in ipairs(ramp) do keys[i] = NumberSequenceKeypoint.new(k[1], 1 - k[2]) end
+	gradient.Transparency = NumberSequence.new(keys)
+	gradient.Parent = label
+	return { label = label, gradient = gradient }
 end
 
 local function makeCard(layer: Layer, images: { string }, which: number, parent: Instance, width: number, x: number, z: number): Card
@@ -135,18 +214,17 @@ local function makeCard(layer: Layer, images: { string }, which: number, parent:
 	label.Size = UDim2.fromScale(1, 1)
 	label.Image = images[which]
 	label.ImageTransparency = 1
-	label.ZIndex = 2
 	label.Parent = gui
-	local lit = label:Clone()
-	lit.ZIndex = 1
-	lit.ImageColor3 = Theme.Sky.Moon.Glow
-	lit.Visible = false
-	lit.Parent = gui
+	local shades = makeLight(gui, 2, CFG.Moon.Shades)
+	local line = makeLight(gui, 3, CFG.Moon.Line)
+	line.label.ImageColor3 = Theme.Sky.Moon.Silver
 	part.Parent = parent
-	return {
+	local card: Card = {
 		part = part,
 		image = label,
-		lit = lit,
+		line = line,
+		shades = shades,
+		turn = math.huge,
 		shape = shapeOf(which),
 		layer = layer,
 		x = x,
@@ -157,6 +235,8 @@ local function makeCard(layer: Layer, images: { string }, which: number, parent:
 		order = 0,
 		shown = 0,
 	}
+	askPictures(card, which)
+	return card
 end
 
 local function build()
@@ -219,23 +299,36 @@ local function wrap(v: number, half: number): number
 	return (v + half) % (2 * half) - half
 end
 
--- Moonlight on one card; `at` = the card from the camera, `alpha` = its own opacity.
-local function moonlight(card: Card, frame: CFrame, at: Vector3, alpha: number, moon: Vector3, light: number)
-	local M = CFG.Moon
+local function setShown(l: Light, alpha: number)
+	local on = alpha > CFG.MinAlpha
+	if l.label.Visible ~= on then l.label.Visible = on end
+	if on then l.label.ImageTransparency = 1 - alpha end
+end
+
+-- Night on one card; `at` = the card from the camera, `alpha` = its own opacity.
+local function moonlight(card: Card, frame: CFrame, at: Vector3, alpha: number, moon: Vector3, light: number, night: number)
+	local M, N = CFG.Moon, CFG.Night
 	local near = 0
 	if light > 0.01 and alpha > CFG.MinAlpha then
 		near = light * smooth(-M.Reach[1], -M.Reach[2], -math.deg(math.acos(math.clamp(at.Unit:Dot(moon), -1, 1))))
 	end
-	if colour then card.image.ImageColor3 = colour:Lerp(Theme.Sky.Moon.Glow, M.Pale * near) end
-	local on = near > 0.02 and quality >= M.MinQuality
-	if card.lit.Visible ~= on then card.lit.Visible = on end
-	if not on then return end
-	-- the way to the moon along the card; its front has the part's right on the camera's left
+	local tint = colour
+	if tint then
+		card.image.ImageColor3 = tint:Lerp(Theme.Sky.Moon.Glow, M.Pale * near)
+		card.shades.label.ImageColor3 = Color3.new(tint.R * N.Tone.R, tint.G * N.Tone.G, tint.B * N.Tone.B)
+	end
+	local ready = quality >= CFG.Paint.MinQuality
+	setShown(card.shades, if ready then alpha * N.Alpha * night else 0)
+	setShown(card.line, if ready then near * M.EdgeAlpha * alpha / card.layer.Opacity else 0)
+	if not card.shades.label.Visible then return end
+	-- the way to the moon along the card; its front has the part's right on the camera's left, and a gui's y runs down
 	local to = moon * at.Magnitude - at
-	local x, y = -to:Dot(frame.RightVector), to:Dot(frame.UpVector)
-	local long = math.max(math.sqrt(x * x + y * y), 1e-3)
-	card.lit.Position = UDim2.fromScale(x / long * M.Edge, -y / long * M.Edge / CFG.Aspect)
-	card.lit.ImageTransparency = 1 - alpha * M.EdgeAlpha * near
+	local turn = math.deg(math.atan2(-to:Dot(frame.UpVector), -to:Dot(frame.RightVector)))
+	if math.abs(turn - card.turn) > M.Turn then
+		card.turn = turn
+		card.shades.gradient.Rotation = turn
+		card.line.gradient.Rotation = turn
+	end
 end
 
 local function step(dt: number)
@@ -250,7 +343,8 @@ local function step(dt: number)
 	local share = math.min(1, CFG.Share.Base + CFG.Share.PerCover * cover) * (CFG.QualityShare[quality] or 1)
 	local hide = 1 - veil * CFG.VeilHide
 	local origin = cam.CFrame.Position
-	local moon, light = sky.moonlight()
+	local moon, light, night = sky.moonlight()
+	paintSome()
 	for i, card in ipairs(cards) do
 		local layer = card.layer
 		card.x = wrap(card.x + dirX * speed * layer.Speed * dt, layer.Far)
@@ -266,7 +360,7 @@ local function step(dt: number)
 		local pos = origin + at
 		-- upright and turned to the camera, so the flat side is never seen edge-on
 		frames[i] = CFrame.lookAt(pos, Vector3.new(origin.X, pos.Y, origin.Z))
-		moonlight(card, frames[i], at, alpha, moon, light)
+		moonlight(card, frames[i], at, alpha, moon, light, night)
 	end
 	workspace:BulkMoveTo(parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
 end
@@ -349,6 +443,10 @@ function CloudCards.stop()
 	table.clear(parts)
 	table.clear(frames)
 	colour = nil
+	for _, image in ipairs(painted) do image:Destroy() end
+	table.clear(painted)
+	table.clear(pictures)
+	table.clear(toPaint)
 end
 
 return CloudCards

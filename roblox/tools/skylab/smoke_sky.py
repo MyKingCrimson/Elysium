@@ -257,7 +257,7 @@ def sources(tails={}, more=()):
 
 
 def bundle():
-    return MOCK + sources({"SkySystem": "Sky._bodies = bodies"}, ("CloudShapes", "CloudCards")) + DRIVE
+    return MOCK + sources({"SkySystem": "Sky._bodies = bodies"}, ("CloudShapes", "CloudPaint", "CloudCards")) + DRIVE
 
 
 if __name__ == "__main__":

@@ -21,6 +21,7 @@ R = H * DISC / FOV / 2  # the disc's radius in pixels
 # stretch of sky, so the gap between a crown and the ground beside its trunk stays dark.
 WRONG = {"tree": 0.12, "battlements": 0.07}
 RAYS = {"now": (72, 96, 130, 160), "moving": (48, 58, 72, 82)}  # SkySystem CFG.Occlusion.Still, .Moving
+STAIR = {"hill": 4, "valley": 4, "gable roof": 5}  # pixels: the tallest step along a slope, on High at rest
 SPARE = 15  # the 9 quick rays, and the last column may finish
 
 # silhouettes in disc radii from the disc's middle, y down
@@ -31,6 +32,7 @@ SHAPES = {
     "spire": [[(-0.16, 0.7), (-0.16, -0.2), (0.05, -1.7), (0.26, -0.2), (0.26, 0.7)], [(-1.2, FAR), (-1.2, 0.7), (1.4, 0.7), (1.4, FAR)]],
     "battlements": [[(-FAR, FAR), (-FAR, 0.3)] + [p for i in range(-6, 7) for p in ((i * 0.7, 0.3), (i * 0.7, -0.15), (i * 0.7 + 0.35, -0.15), (i * 0.7 + 0.35, 0.3))] + [(FAR, 0.3), (FAR, FAR)]],
     "hill": [[(-FAR, FAR)] + [(x, 0.2 + 0.5 * np.sin(x * 0.9)) for x in np.linspace(-FAR, FAR, 80)] + [(FAR, FAR)]],
+    "valley": [[(-FAR, FAR), (-FAR, -0.6), (-0.9, -0.55), (-0.2, 0.2), (0.3, 0.55), (0.9, 0.35), (FAR, -1.6), (FAR, FAR)]],  # the red sun at 18:00 from the golden road
     "tree": [[(0.7 + 1.1 * np.cos(a), -0.1 + 1.1 * np.sin(a)) for a in np.linspace(0, 6.283, 40)], [(0.55, 0.8), (0.85, 0.8), (0.85, FAR), (0.55, FAR)]],
     "arch": [[(-FAR, -1.2), (FAR, -1.2), (FAR, -0.6), (-FAR, -0.6)], [(-1.6, -FAR), (-0.8, -FAR), (-0.8, FAR), (-1.6, FAR)]],
 }
@@ -72,7 +74,7 @@ for _, s in b.clip.strips do
 	if s.frame.Visible ~= false then print(s.frame.Position[1], s.frame.Position[2], s.frame.Size[1], s.frame.Size[2]) end
 end
 """
-MODULES = ("ElysiumTheme", "WeatherData", "ConstellationData", "StarSky", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem")
+MODULES = ("ElysiumTheme", "WeatherData", "ConstellationData", "StarSky", "HorizonData", "HorizonRing", "SkyPainter", "NightClouds", "SkyOutline", "SkyDisc", "SkySystem")
 
 
 def mask(shape):
@@ -102,6 +104,13 @@ def cut(shape, quality, rev=None, moving=False):
         x0, y0 = left + x, top + y
         seen[max(0, y0):max(0, y0 + h), max(0, x0):max(0, x0 + w)] = True
     return rays, float(rows[1][0]), len(rows) - 2, seen, (left, top, size), float(rows[0][5])
+
+
+def stair(seen, disc):
+    """-> pixels of the tallest step in the lower edge of what is left open, across the disc"""
+    x = np.flatnonzero(disc.any(0) & seen.any(0))
+    lowest = H - np.argmax(seen[::-1, x], 0)
+    return int(np.abs(np.diff(lowest))[np.diff(x) == 1].max(initial=0))
 
 
 def picture(shape, seen, box, pics, layers):
@@ -138,9 +147,12 @@ def main():
                 note = ""
                 if name != "before" and rays > RAYS[name][q] + SPARE or name == "now" and q >= 2 and wrong > WRONG.get(shape, 0.05):
                     bad, note = True, "  <-- over"
+                step = stair(seen, disc) if shape in STAIR else 0
+                if name == "now" and q == 3 and step > STAIR.get(shape, 0):
+                    bad, note = True, note + "  <-- the slope is a stair"
                 if name != "before" and (flare > 0) != bool(clear[H // 2, W // 2]):
                     bad, note = True, note + f"  <-- lens flare {flare:.2f}, wrong for this middle"
-                print(f"{shape:12} {name:6} quality {q}: {wrong * 100:5.1f}% of the disc wrong, {rays:3} rays, {us:5.0f} us, {strips:2} strips, flare {flare:.2f}{note}")
+                print(f"{shape:12} {name:6} quality {q}: {wrong * 100:5.1f}% of the disc wrong, {rays:3} rays, {us:5.0f} us, {strips:2} strips, flare {flare:.2f}{f', steps of {step} px' if step else ''}{note}")
                 shots[shape, name] = seen, box  # the last one: quality 3
     if out:
         pics, _ = bodies.images()
