@@ -305,7 +305,7 @@ local function step(dt: number)
 		local d = (flat - eye).Magnitude
 		b.near = d < CFG.Range and not w.inside
 		if d < CFG.FetchRange then
-			Fx.fetch(mover.days)
+			Fx.fetch(model, mover.days)
 		end
 		if d > CFG.FarRange then
 			continue

@@ -12,9 +12,12 @@ def q(s):
 o='-- Edit mode. Each script is changed only if it is the expected version, checked before and after.\nlocal RS, SS, SSS = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage"), game:GetService("ServerScriptService")\nlocal function hash(s) local h = 7 for i = 1, #s do h = (h * 31 + string.byte(s, i)) % 2147483647 end return h end\nlocal P = {\n'
 for n,p in F.items():
     a=subprocess.run(['git','show',f'{base}:roblox/'+p],capture_output=True,text=True).stdout; b=open(p).read()
-    A,B=a.splitlines(True),b.splitlines(True); R=[]
+    A,B=a.splitlines(True),b.splitlines(True); R=[]; H=[]
     for tag,i,j,k,l in difflib.SequenceMatcher(None,A,B,False).get_opcodes():
         if tag=='equal': continue
+        if H and i-H[-1][1]<12: H[-1][1],H[-1][3]=j,l # close together = one change, or its short pieces are not unique
+        else: H.append([i,j,k,l])
+    for i,j,k,l in H:
         lo=i
         while ''.join(A[lo:j])=='' or a.count(''.join(A[lo:j]))>1: lo-=1
         R.append((''.join(A[lo:j]),''.join(A[lo:i])+''.join(B[k:l])))
