@@ -322,4 +322,47 @@ acts.tie_ribbon = crafted("ribbon", { upright = true, rounds = 2, after = "stand
 acts.carry_flowers = { pose = { LS = { 8, 0, -11 }, LE = { 14, 0, 0 }, W = { 0, 0, 3 } }, tool = "flowers" }
 acts.carry_flowers_bare = { pose = acts.carry_flowers.pose, tool = "flowers_bare" }
 
+-- Axholm, the foresters' town. The split trunk, the oar, the kettle and the heaps they work at stand in the place (tools/life/place_axholm_props.lua).
+acts.shave_oar = crafted("shave", { upright = true, burst = { kind = "straw", every = 1 / 1.5, phase = 0.4, till = 6, at = { 0, 0, -1.7 } } }) -- a curl of pine at every pull
+acts.stir_tar = crafted("tar", { burst = { kind = "soot", every = 1 / 3.6, phase = 0.3, at = { 0.1, 0.4, -2.45 } } })
+acts.plant_pine = crafted("plant", { planted = false, kneel = true })
+acts.sound_log = crafted("sound", { upright = true, waits = { at = 5.4, long = { 0, 1.8, 0.6, 2.4 } } }) -- three knocks, the ear to it; a sound trunk rings
+acts.rake_low = crafted("rake_low", { upright = true, burst = { kind = "straw", every = 1 / 2.5, phase = 0.3, at = { -1.1, -2.2, -2.8 } } })
+acts.stack_wood_tall = crafted("stack_tall", { waits = { at = 6.8, long = { 0, 2.6, 0.9, 1.8 } } })
+-- sitting, something small between both hands; the eyes come up from it now and then
+local function handwork(arms: { [string]: { number } }, swing: { [string]: { number } }, tool: string, set: string?): Act
+	return { pose = sitting(arms), swing = swing, sit = true, tool = tool, set = set }
+end
+acts.knit = handwork({ RS = { 36, 34, 0 }, RE = { 70, 0, 0 }, LS = { 36, -34, 0 }, LE = { 70, 0, 0 }, W = { -4, 0, 0 }, N = { -14, 0, 0 } },
+	{ RE = { 5, 0, 0, 1.3, 0 }, LE = { 5, 0, 0, 1.3, 0.5 }, RS = { 0, 3, 0, 1.3, 0.25 }, N = { 6, 8, 0, 0.07, 0 } }, "knitting")
+acts.carve = handwork({ RS = { 36, 32, 0 }, RE = { 62, 0, 0 }, LS = { 36, -32, 0 }, LE = { 62, 0, 0 }, W = { -6, 0, 0 }, N = { -16, 0, 0 } },
+	{ RS = { 3, 7, 0, 0.55, 0 }, RE = { 7, 0, 0, 0.55, 0.2 }, N = { 8, 10, 0, 0.05, 0 } }, "toy_boat")
+acts.sew_sail = handwork({ RS = { 24, 24, 0 }, RE = { 62, 0, 0 }, LS = { 24, -24, 0 }, LE = { 62, 0, 0 }, W = { -7, 0, 0 }, N = { -18, 0, 0 } },
+	{ RS = { 9, -5, 0, 0.42, 0 }, RE = { 14, 0, 0, 0.42, 0.1 }, N = { 4, 5, 0, 0.42, 0.2 } }, "sail_cloth")
+acts.mend_pot = handwork({ RS = { 34, 14, 0 }, RE = { 64, 0, 0 }, LS = { 30, -22, 0 }, LE = { 48, 0, 0 }, W = { -9, 0, 0 }, N = { -18, 0, 0 } },
+	{ RE = { 13, 0, 0, 1.2, 0 }, N = { 3, 8, 0, 0.08, 0 } }, "small_hammer", "lap_pail")
+acts.mend_pot.more = { "stool" }
+-- on the hall's sill, forearms on the knees, hands empty: only the head follows whoever passes
+acts.sit_watch = { pose = sitting({ RS = { 40, 14, 0 }, RE = { 24, 0, 0 }, LS = { 40, -14, 0 }, LE = { 24, 0, 0 }, W = { -9, 0, 0 }, N = { 4, 0, 0 } }), swing = { N = { 2, 16, 0, 0.035, 0 }, W = { 1, 0, 0, 0.12, 0 } }, sit = true }
+-- a fox laid over both arms, turned to whoever stops
+acts.show_pelt = { pose = { RS = { 40, 26, 0 }, RE = { 42, 0, 0 }, LS = { 40, -26, 0 }, LE = { 42, 0, 0 }, W = { 2, 0, 0 } }, swing = { W = { 0, 6, 0, 0.08, 0 }, N = { 4, 14, 0, 0.11, 0.2 } }, tool = "pelt" }
+acts.carry_pelt = { pose = acts.show_pelt.pose, tool = "pelt" }
+-- the gate: a plain ash staff, its foot on the ground
+acts.guard_gate = { pose = acts.guard.pose, swing = acts.guard.swing, tool = "ash_staff" }
+acts.carry_ash_staff = { pose = acts.carry_staff.pose, tool = "ash_staff" }
+-- chalk on the wagon's board: small quick strokes, a step back with the head to see what it has become
+acts.draw_board = { pose = { RS = { 66, 6, 0 }, RE = { 22, 0, 0 }, LS = { 6, 0, -6 }, LE = { 18, 0, 0 }, N = { 4, 0, 0 } },
+	swing = { RS = { 8, 12, 0, 0.37, 0 }, RE = { 9, 0, 0, 0.83, 0.2 }, N = { 3, 7, 6, 0.09, 0 } }, tool = "chalk" }
+-- the new boat, high over the head, through every wave there is
+acts.sail_boat = { pose = { RS = { 150, 0, 8 }, RE = { 14, 0, 0 }, LS = { 14, 0, -14 }, LE = { 20, 0, 0 }, N = { 14, -10, 0 } },
+	swing = { RS = { 12, 16, 0, 0.45, 0 }, W = { 0, 14, 4, 0.22, 0 }, N = { 0, 12, 0, 0.22, 0.05 } }, tool = "boat_up" }
+acts.carry_boat = { pose = acts.sail_boat.pose, tool = "boat_up" }
+-- low in the beds: one hand between the leaves, the other parts them
+acts.pick_low = { pose = { W = { -40, 0, 0 }, N = { 12, 0, 0 }, RS = { 60, 10, 0 }, RE = { 14, 0, 0 }, LS = { 52, -14, 0 }, LE = { 26, 0, 0 }, LH = { 30, 0, -5 }, LK = { -34, 0, 0 }, RH = { 16, 0, 5 }, RK = { -34, 0, 0 } },
+	swing = { RS = { 14, 6, 0, 0.36, 0 }, RE = { 16, 0, 0, 0.36, 0.3 }, LS = { 5, 5, 0, 0.18, 0 }, W = { 3, 5, 0, 0.09, 0 }, N = { 3, 8, 0, 0.09, 0.3 } }, planted = true }
+-- on the way: two full pails; a plank on the right shoulder; a young pine with its ball of earth
+acts.carry_pails = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, RS = { 6, 0, 9 }, RE = { 8, 0, 0 } }, tool = "pail", set = "pail_right" }
+acts.carry_plank = { pose = acts.carry_pole.pose, tool = "plank" }
+acts.carry_seedling = { pose = { RS = { 42, 36, 0 }, RE = { 28, 0, 0 }, LS = { 42, -36, 0 }, LE = { 28, 0, 0 } }, tool = "seedling_held" }
+
 return acts

@@ -26,7 +26,7 @@ HIP, KNEE, ANKLE = (0.5, -0.2), -1.022, -1.95  # x and z of the hip, z of the kn
 GROUND = -2.2
 HALF = 0.5  # half a leg's width
 KIT = 0.77  # the leg of the game's body against the drawing kit's: NpcService shortens long cloth by it (NpcService.LEG_SHARE)
-WRAPS = {"NpcFoBindSkirt", "NpcFoWatchSkirt", "NpcFoFlowerSkirt", "NpcBaySkirt", "NpcAsWeighSkirt", "NpcAsClothBelt", "NpcTiForeBelt",
+WRAPS = {"NpcAxSkirt", "NpcAxSkirtTwo", "NpcAxKnitSkirt", "NpcAxGardenSkirt", "NpcFoBindSkirt", "NpcFoWatchSkirt", "NpcFoFlowerSkirt", "NpcBaySkirt", "NpcAsWeighSkirt", "NpcAsClothBelt", "NpcTiForeBelt",
          "NpcDairySkirt", "NpcMarketSkirt", "NpcBuyerSkirt", "NpcNeighbourSkirt", "NpcPriestRobe", "NpcPilgrimSkirt"}
 SEAT_DROP = 0.1  # how far the hips come down onto a seat of LoreUiConfig.Life.SeatHeight
 FORE = 1.5  # how far the raised knee of somebody on one knee comes forward, from the middle of the hips
@@ -43,6 +43,14 @@ KNOCK = {"L": (15, -23, 5), "R": (8, -23, 6)}
 SWEEP = {"L": (17, -23, 6), "R": (8, -23, 7)}
 RAKE = {"L": (19, -25, 5), "R": (7, -25, 7)}
 CUTS = {
+    # Axholm: legs from ax_game.json (tar) and LifeActs (pick_low), the cook's from tim_game.json
+    "NpcAxTarApron": {"Work": {"L": (24, -27, 7), "R": (6, -28, 8)}},
+    "NpcAxSkirtTwo": {"Work": {"L": (21, -26, 3), "R": (8, -27, 3)}},
+    "NpcAxGardenSkirt": {"Work": {"L": (30, -34, 5), "R": (16, -34, 5)}},
+    "NpcAxHemTwo": {"Work": {"L": (22, -27, 5), "R": (7, -27, 7)}},
+    "NpcAxHem": {"Sit": SIT},
+    "NpcAxSkirt": {"Sit": SIT},
+    "NpcAxKnitSkirt": {"Sit": SIT},
     "NpcFoFlowerSkirt": {"Kneel": KNEEL},
     "NpcFoBindSkirt": {"Work": {"L": (28, -34, 6), "R": (10, -35, 7)}},
     "NpcFoWatchSkirt": {"Work": {"L": (40, -48, 6), "R": (16, -48, 7)}},
@@ -66,7 +74,7 @@ CUTS = {
     "NpcCooperApron": {"Sit": SIT, "Work": KNOCK},
     "NpcMaltApron": {"Sit": SIT, "Work": RAKE},
     "NpcPerrinApron": {"Work": SWEEP},
-    "NpcPriestRobe": {"Kneel": ONE_KNEE},
+    "NpcPriestRobe": {"Kneel": ONE_KNEE, "Sit": SIT},
     "NpcPilgrimSkirt": {"Kneel": ONE_KNEE},
     "NpcHagglerKilt": {"Sit": SIT, "Work": {"L": (14, -20, 4), "R": (7, -20, 4)}},
 }

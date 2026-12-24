@@ -559,6 +559,18 @@ local function ownFace(rig: Model, look: any)
 	end
 end
 
+-- look.tusks = how long an orc child's tusks are against a grown one's: they shrink toward their root in the lip.
+local function youngTusks(rig: Model, share: number?)
+	for _, p in ipairs(share and rig:GetDescendants() or {}) do
+		local held = share and p:IsA("BasePart") and string.find(p.Name, "Tusks", 1, true) and p:FindFirstChildOfClass("Weld")
+		if share and held then
+			local was = p.Size
+			p.Size = was * Vector3.new(1, share, share)
+			held.C0 *= CFrame.new(0, (share - 1) * was.Y / 2, (1 - share) * was.Z / 2)
+		end
+	end
+end
+
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
 local function buildRig(id: string, race: string, worldLook: any, outfitId: string, creature: string?): Model?
 	local person, look = personLook(id, worldLook)
@@ -601,6 +613,7 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 	if shirt and person.shirt then
 		shirt.Color3 = person.shirt
 	end
+	youngTusks(rig, look and look.tusks)
 	if look and (look.brows or look.calm or look.iris) then
 		ownFace(rig, look)
 	end

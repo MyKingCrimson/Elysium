@@ -82,6 +82,34 @@ local places: { [string]: { Bark } } = {
 		{ text = "That's the one who brought back the fund. Pour them one.", when = { flag = "brewham_friend" }, never = { "rosamund", "br_child_1", "br_child_2" }, canon = "new" },
 	},
 
+	-- Axholm ------------------------------------------------------------------------------------------------
+	-- Nobody says what the ships are for; whoever asks the sail mender gets stitches. The stranger at the hall never speaks.
+	axholm = {
+		{ text = "Cold hands? The fire's behind the hall. It's always lit.", never = { "ax_child_1", "ax_child_2", "ax_chalk" }, canon = "derived", src = "IX Axholm (the northern frontier)" },
+		{ text = "Cloven bends. Sawn breaks. Ask any plank.", by = { "ax_splitter" }, canon = "derived", src = "IX Axholm (pines felled for Dalbry's shipyards)" },
+		{ text = "Every oar I make has a partner. I never see them again.", by = { "ax_oarmaker" }, canon = "new" },
+		{ text = "Stand upwind, friend. You'll want to wear that again.", by = { "ax_tar" }, canon = "new" },
+		{ text = "Hear that? That one rings. That one goes to Dalbry.", by = { "ax_buyer" }, canon = "derived", src = "IX Axholm (pines felled for Dalbry's shipyards)" },
+		{ text = "Pines in by the gate, planks out by the gate. That's my day.", by = { "ax_hauler" }, canon = "new" },
+		{ text = "Work the timber, eat at the hall. Nobody asks for your name first.", by = { "ax_cook" }, canon = "new" },
+		{ text = "I'm paid by the month. This month I like the town.", by = { "ax_guard" }, canon = "derived", src = "IX The northern frontier (its lords hire strangers)" },
+		{ text = "Three seals or it stays here. Houlgate's, Dalbry's and ours.", by = { "ax_clerk" }, canon = "derived", src = "IX The northern frontier" },
+		{ text = "Fox, marten, beaver, hare. Don't ask me for wolf.", by = { "ax_furs" }, canon = "derived", src = "IX The northern frontier (wolves are holy)" },
+		{ text = "Two hundred and six. Don't talk to me. Two hundred and seven.", by = { "ax_sail" }, canon = "new" },
+		{ text = "If it has pines on the hem, it came off these needles.", by = { "ax_knitter" }, canon = "new" },
+		{ text = "Forty years on the river. My boats are smaller now.", by = { "ax_raftsman" }, canon = "new" },
+		{ text = "One out by the gate, one in the ground. I'm still behind.", by = { "ax_planter" }, canon = "new" },
+		{ text = "Everything we eat has to fit inside the palisade.", by = { "ax_gardener_1" }, canon = "new" },
+		{ text = "If you see a hen in here, you didn't.", by = { "ax_gardener_2" }, canon = "new" },
+		{ text = "Fire, tar and dry wood. Somebody has to carry the water.", by = { "ax_water" }, canon = "new" },
+		{ text = "Thirty stacks. Winter always finds the thirty-first.", by = { "ax_stacker" }, canon = "new" },
+		{ text = "Holes in pots I can mend. Bring me the pot, not the story.", by = { "ax_tinker" }, canon = "derived", src = "VIII Orcs (the Dum'Un)" },
+		{ text = "Stay there. I'm drawing you. Smaller.", by = { "ax_chalk" }, canon = "new" },
+		{ text = "My uncle's on the river. This one's going all the way to the sea!", by = { "ax_child_1" }, canon = "new" },
+		{ text = "You can't catch me. Nobody can. Try.", by = { "ax_child_2" }, canon = "new" },
+		{ text = "The road wears out faster from here on. So I walk it slowly.", by = { "ax_priest" }, canon = "derived", src = "IX The Gilded Path (the Viatic look after the road)" },
+	},
+
 	-- Auramvale ---------------------------------------------------------------------------------------------
 	auramvale = {
 		{ text = "Hear that? Three hundred shutters. The city remembering it's alive.", when = { time = "dawn" }, canon = "book", src = "IX Auramvale (at sunrise three hundred shopfronts open together)" },

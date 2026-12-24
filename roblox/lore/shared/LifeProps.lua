@@ -104,6 +104,21 @@ local props: { [string]: Prop } = {
 	flowers = { model = "PropFlowerBasket", part = "LeftHand", at = { 0.09, -0.868, 0.019 }, turn = { 0, -90, 0 } }, -- on the way, along the leg
 	flowers_bare = { model = "PropEmptyBasket", part = "LeftHand", at = { 0, -0.868, 0 }, turn = { 0, -90, 0 } },
 	smoke_pot = { model = "PropSmokePot", part = "HumanoidRootPart", at = { 0, 0.09, -0.297 }, turn = { 0, 0, 0 } },
+	-- Axholm: the drawknife, the paddle and the pine go where LifeCraft says; the others lie between two hands on the chest
+	drawknife = { model = "PropDrawknife", part = "HumanoidRootPart", at = { 0, 0, 0.032 }, turn = { 0, 0, 0 } },
+	tar_paddle = { model = "PropTarPaddle", part = "HumanoidRootPart", at = { 0, -0.3, 0 }, turn = { 0, 0, 0 } },
+	seedling = { model = "PropSeedling", part = "HumanoidRootPart", at = { 0, 0.5, 0 }, turn = { 0, 0, 0 } },
+	seedling_held = { model = "PropSeedling", part = "UpperTorso", at = { 0, 0.2, -1.5 }, turn = { 0, 0, 0 } },
+	knitting = { model = "PropKnitting", part = "UpperTorso", at = { 0, 0.009, -1.687 }, turn = { 0, 0, 0 } },
+	toy_boat = { model = "PropToyBoat", part = "UpperTorso", at = { 0, 0.445, -1.548 }, turn = { 0, 0, 0 } },
+	sail_cloth = { model = "PropSailCloth", part = "UpperTorso", at = { 0, -1.925, -1.996 }, turn = { 0, 0, 0 } }, -- from the lap down to the ground, from a seat 1.9 high
+	pelt = { model = "PropPelt", part = "UpperTorso", at = { -0.182, -0.235, -1.5 }, turn = { 0, 0, 0 } },
+	boat_up = { model = "PropToyBoat", part = "RightHand", at = { 0, -0.605, 0 }, turn = { 180, 0, 0 } }, -- the hull in the raised hand
+	ash_staff = { model = "PropAshStaff", part = "UpperTorso", at = { 1.55, -0.57, -1.25 }, turn = { 0, 0, 0 } },
+	small_hammer = { model = "PropHammer", part = "RightHand", at = { 0, -0.15, -0.5 }, turn = { -90, 180, 0 } }, -- held near the end, the head away from the thumb
+	lap_pail = { model = "PropPail", part = "UpperTorso", at = { -0.3, -0.42, -1.55 }, turn = { 0, 0, 78 } }, -- on its side over the knees
+	pail_right = { model = "PropPail", part = "RightHand", at = { 0, -0.72, 0 }, turn = { 0, 180, 0 } },
+	plank = { box = { size = { 0.6, 0.14, 6.4 }, color = "c9a26c", wood = true }, part = "UpperTorso", at = { 1.05, 0.88, 0 }, turn = { 0, 0, 0 } },
 }
 
 return props

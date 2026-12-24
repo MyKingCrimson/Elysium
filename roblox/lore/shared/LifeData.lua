@@ -182,6 +182,87 @@ local towns: { [string]: Town } = {
 			brewham_dog = { with = "br_buyer", behind = 5, side = 2.5, gait = true },
 		},
 	},
+	-- The foresters' town: the yard south of the hall, the fire behind it, one gate. Who works the timber eats at the fire at noon.
+	axholm = {
+		needs = "axholm.yard",
+		people = {
+			ax_splitter = { speed = WALK, side = 1, cover = "hall_in", day = {
+				{ 6.5, "split", "knock" }, { 9.8, "chips", "fold" }, { 10.3, "split", "knock" }, { 12, "fire_1", "warm" }, { 13, "split", "knock" }, { 16, "chips", "talk" }, { 16.5, "split", "knock" }, { 18, "hall_in", "home" }, { 22, "door_5", "home" },
+			} },
+			ax_oarmaker = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 7, "oars", "shave_oar" }, { 12.2, "oars", "talk" }, { 13, "oars", "shave_oar" }, { 17.5, "door_1", "home" },
+			} },
+			-- upwind of the kettle, all day; the paddle stays with it
+			ax_tar = { speed = 4.2, side = 1, day = {
+				{ 6.2, "tar", "stir_tar" }, { 12.6, "tar", "fold" }, { 13.2, "tar", "stir_tar" }, { 18.4, "tar_water", "fold" }, { 19, "door_7", "home" },
+			} },
+			ax_buyer = { speed = WALK, side = 1, cover = "hall_in", day = {
+				{ 8, "masts_1", "sound_log" }, { 10.2, "masts_2", "sound_log" }, { 12.2, "oars_talk", "talk" }, { 13, "fire_2", "warm" }, { 14, "masts_2", "sound_log" }, { 15.6, "masts_1", "sound_log" }, { 17, "hall_in", "home" },
+			} },
+			-- planks from the yard to the wagons outside the gate, four times
+			ax_hauler = { speed = 4.4, side = 1, cover = "door_3", day = rounds(
+				{ from = 6.6, to = 10.8, every = 1.4, { 0, "load_yard", "stand" }, { 0.5, "load_gate", "stand", "plank" } },
+				{ from = 12.2, { 0, "fire_3", "warm" } },
+				{ from = 13.4, to = 14.8, every = 1.4, { 0, "load_yard", "stand" }, { 0.5, "load_gate", "stand", "plank" } },
+				{ from = 16.6, { 0, "load_gate", "fold" }, { 1.6, "door_3", "home" } }) },
+			ax_cook = { speed = WALK, side = 1, cover = "hall_in", day = {
+				{ 6, "pot", "stir_pot" }, { 8.6, "hall_in", "home" }, { 11, "pot", "stir_pot" }, { 13.4, "hall_in", "home" }, { 17, "pot", "stir_pot" }, { 20.5, "door_6", "home" },
+			} },
+			-- a round along the inside of the houses at one, and once more before midnight
+			ax_guard = { speed = 4, side = 1, day = {
+				{ 6.5, "gate_1", "guard_gate", "ash_staff" }, { 13, "row_1", "guard_gate", "ash_staff" }, { 14.4, "gate_1", "guard_gate", "ash_staff" }, { 20, "fire_4", "guard_gate", "ash_staff" }, { 23, "gate_1", "guard_gate", "ash_staff" }, { 25.5, "door_14", "home" },
+			} },
+			ax_clerk = { speed = WALK, side = 1, cover = "door_4", day = {
+				{ 8, "gate_2", "read" }, { 10.4, "gate_2", "stand" }, { 11, "gate_2", "read" }, { 12.5, "hall_in", "home" }, { 13.5, "gate_2", "read" }, { 17.5, "hall_in", "home" }, { 20.4, "door_4", "home" },
+			} },
+			ax_furs = { speed = WALK, side = 1, cover = "door_8", day = {
+				{ 8, "furs", "show_pelt", "pelt" }, { 9.6, "furs", "trade" }, { 10.8, "furs", "show_pelt" }, { 12, "fire_5", "warm" }, { 13, "furs", "show_pelt" }, { 15, "furs", "trade" }, { 16.4, "furs", "show_pelt" }, { 18, "door_8", "home", "pelt" },
+			} },
+			ax_sail = { speed = WALK, side = 1, cover = "door_10", day = {
+				{ 7.5, "sail", "sew_sail" }, { 12.1, "sail", "sit" }, { 13, "sail", "sew_sail" }, { 17.4, "door_10", "home" },
+			} },
+			-- the bench at the fire: her needles, his little boats
+			ax_knitter = { speed = 3.4, side = 1, cover = "door_9", day = {
+				{ 9, "bench_1a", "knit" }, { 12, "bench_1a", "drink" }, { 13, "bench_1a", "sit_talk" }, { 14, "bench_1a", "knit" }, { 19, "door_9", "home" },
+			} },
+			ax_raftsman = { speed = 3, side = 1, cover = "hall_in", day = {
+				{ 8.5, "bench_1b", "carve" }, { 12, "bench_1b", "drink" }, { 13.3, "bench_1b", "sit_talk" }, { 15, "bench_1b", "carve" }, { 18.5, "bench_1b", "sit_talk" }, { 21, "hall_in", "home" },
+			} },
+			-- a young pine out of the bed, into the row, all day long
+			ax_planter = { speed = WALK, side = 1, cover = "door_13", day = rounds(
+				{ from = 6.4, to = 14.4, every = 2, { 0, "nursery_1", "crab" }, { 0.4, "row_1", "plant_pine", "seedling" }, { 1, "nursery_1", "crab" }, { 1.4, "row_2", "plant_pine", "seedling" } },
+				{ from = 16.6, { 0, "nursery_1", "fold" }, { 1.4, "door_13", "home" } }) },
+			ax_gardener_1 = { speed = WALK, side = 1, cover = "door_12", day = {
+				{ 7, "bed_1", "pick_low" }, { 10, "hall_in", "talk", "basket" }, { 10.7, "bed_1", "pick_low" }, { 12.2, "door_12", "home" }, { 13, "bed_1", "pick_low" }, { 17, "door_12", "home", "basket" },
+			} },
+			ax_gardener_2 = { speed = 4.2, side = 1, cover = "door_11", day = {
+				{ 6.5, "bed_2", "rake_low" }, { 12, "door_11", "home" }, { 13, "bed_2", "rake_low" }, { 17.6, "bed_2", "fold" }, { 18.5, "hall_in", "home" }, { 21.5, "door_11", "home" },
+			} },
+			-- two pails at a time: the cook's, the tar boiler's, the hall's; the way to the hall leads past the sill
+			ax_water = { speed = 4.4, side = 1, cover = "door_1", day = rounds(
+				{ from = 6.1, to = 10.1, every = 2, { 0, "well", "draw" }, { 0.5, "pot_water", "stand", "pails" }, { 0.8, "well", "draw" }, { 1.3, "tar_water", "stand", "pails" } },
+				{ from = 12.1, { 0, "well", "draw" }, { 0.4, "hall_in", "home", "pails" } },
+				{ from = 14, { 0, "well", "draw" }, { 0.4, "pot_water", "stand", "pails" }, { 0.8, "well", "draw" }, { 1.2, "step_front", "stand", "pails" }, { 3.6, "door_1", "home" } }) },
+			ax_stacker = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 7, "wood_3", "stack_wood_tall" }, { 8.7, "wood_4", "stack_wood_tall" }, { 10.4, "wood_5", "stack_wood_tall" }, { 12, "hall_in", "home" }, { 13, "wood_1", "stack_wood_tall" }, { 14.6, "wood_2", "stack_wood_tall" }, { 16.1, "wood_6", "stack_wood_tall" }, { 17.6, "hall_in", "home" }, { 21, "door_2", "home" },
+			} },
+			ax_tinker = { speed = 4.4, side = 1, day = {
+				{ 8, "wagon", "mend_pot" }, { 11.8, "wagon", "sit_stool" }, { 12.8, "wagon", "mend_pot" }, { 18.6, "wagon", "sit_stool" }, { 21.5, "wagon_step", "home" },
+			} },
+			ax_chalk = { speed = 6.4, side = 1, behind = 3, day = {
+				{ 8.5, "board", "draw_board" }, { 11, "play_1", "play" }, { 13.4, "board", "stand" }, { 15, "board", "draw_board" }, { 19.5, "wagon_step", "home" },
+			} },
+			ax_child_1 = { speed = 7, side = 1, cover = "door_5", day = {
+				{ 8.5, "play_1", "play" }, { 12, "door_5", "home" }, { 13, "boat", "stand" }, { 13.6, "play_2", "sail_boat", "boat" }, { 15, "play_1", "play" }, { 18, "door_5", "home" },
+			} },
+			ax_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_9", day = {
+				{ 8.7, "play_1", "play" }, { 12, "door_9", "home" }, { 13.5, "wool", "stand" }, { 15.1, "play_1", "play" }, { 18.1, "door_9", "home" },
+			} },
+			ax_priest = { speed = 4.4, side = 1, day = { { 10, "gate_talk", "talk" }, { 11, "bench_2a", "sit_talk" }, { 12, "bench_2a", "drink" }, { 14, "gate_in", "home" } } },
+			-- comes out, sits on the hall's sill, looks at whoever passes. Who passes nods, and that is all (LifeShow)
+			ax_stranger = { speed = 4, side = 1, day = { { 6.5, "hall_step", "sit_watch" }, { 21, "hall_in", "home" } } },
+		},
+	},
 	-- By day the humans work the vines and the press in front of the wine gate.
 	vessina = {
 		needs = "vessina.vineyard",

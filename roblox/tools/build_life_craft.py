@@ -1,7 +1,7 @@
-"""Turns solved work (town-people/source/tim_game.py, as_game.py, hand_game.py, wood_game.py, flower_game.py and brew_game.py -> json) into roblox/lore/shared/LifeCraft.lua and, for the other
+"""Turns solved work (town-people/source/tim_game.py, as_game.py, hand_game.py, wood_game.py, flower_game.py, brew_game.py and ax_game.py -> json) into roblox/lore/shared/LifeCraft.lua and, for the other
 files, LifeCraftTwo.lua, LifeCraftThree.lua and LifeCraftFour.lua, which LifeCraft reads in: Roblox refuses a script of 200,000 characters or more.
 
-python3 roblox/tools/build_life_craft.py <tim_game.json> <as_game.json> <hand_game.json> <wood_game.json> <flower_game.json> <brew_game.json>
+python3 roblox/tools/build_life_craft.py <tim_game.json> <as_game.json> <hand_game.json> <wood_game.json> <flower_game.json> <brew_game.json> <ax_game.json>
 Keys that lie on the straight line between their neighbours are left out: what is lost stays under TOL.
 """
 import json
@@ -19,6 +19,7 @@ NAMES = {"PropCrossSaw": "cross_saw", "PropBarkIron": "bark_iron", "PropHookPole
          "PropClothRoll": "cloth_bolt", "PropRingStaff": "ring_staff", "PropSquareGlass": "square_glass", "PropGlassPost": "glass_post",
          "PropWoodStick": "wood_stick", "PropWoodRagsA": "wood_rags_a", "PropWoodRagsB": "wood_rags_b", "PropCrook": "crook", "PropSheaf": "sheaf", "PropBillets": "billets", "PropTurf": "turf", "PropCoalRake": "coal_rake", "PropSmokePot": "smoke_pot",
          "PropFlowerBasket": "flower_basket", "PropEmptyBasket": "empty_basket", "PropPosy": "posy", "PropSpearRibbon": "spear_ribbon",
+         "PropDrawknife": "drawknife", "PropTarPaddle": "tar_paddle", "PropSeedling": "seedling",
          "BoxPaddleShaft": "paddle_shaft", "BoxPaddleBlade": "paddle_blade", "BoxShovelShaft": "shovel_shaft", "BoxShovelBlade": "shovel_blade", "BoxGrain": "grain"}
 LAST = ("PropSquareGlass", "PropGlassPost")  # these stay standing when nobody is there (LifeWork stay): behind what is in the hands
 MORE = {"peel": "turn", "roll": "roll"}  # what else runs on the act's clock: degrees the trunk has turned
@@ -28,6 +29,7 @@ SAW = (4.25, 3.0)  # half the way between the two sawyers, height of the blade
 parts = [json.loads(pathlib.Path(path).read_text()) for path in sys.argv[1:5]]
 parts[3] |= json.loads(pathlib.Path(sys.argv[5]).read_text())  # she belongs to the woods too
 parts[2] |= json.loads(pathlib.Path(sys.argv[6]).read_text())  # the brewers' vat and grain
+parts[2] |= json.loads(pathlib.Path(sys.argv[7]).read_text())  # Axholm's yard and garden
 
 
 def flat(act: str, key: dict, tools: list[str]) -> list[tuple[str, float]]:
@@ -70,7 +72,7 @@ HEAD = """--!strict
 """
 FILES = (("LifeCraft", "the timber river; Astorre's square comes from LifeCraftTwo, everyday tools from LifeCraftThree, woods and fields from LifeCraftFour", "LifeCraftTwo, LifeCraftThree, LifeCraftFour (pure data, as this is)"),
          ("LifeCraftTwo", "Astorre's square", "none (pure data); read it through LifeCraft"),
-         ("LifeCraftThree", "hammer, mallet, broom, rake, coin and trowel, in every town; the brewers' vat and grain", "none (pure data); read it through LifeCraft"),
+         ("LifeCraftThree", "hammer, mallet, broom, rake, coin and trowel, in every town; the brewers' vat and grain; Axholm's yard and garden", "none (pure data); read it through LifeCraft"),
          ("LifeCraftFour", "the people of the woods and fields", "none (pure data); read it through LifeCraft"))
 LIMIT = 190_000
 
