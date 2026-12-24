@@ -4,6 +4,7 @@ local weapon = ARGS[2]
 if weapon == "" or weapon == "none" then weapon = nil end
 local FPS = 60
 local b = Body.new(weapon)
+b.load = tonumber(ARGS[3] or "") -- heavy armour, 0 to 1 (a move's name for S.move)
 local frames, marks, cams = {}, {}, {}
 local camYaw, camOn = 0, nil -- the game's own camera, behind the player and slow to follow: view it with "cam":1
 local DT = 1 / FPS

@@ -304,6 +304,8 @@ C.Loco = {
 	Breath = { after = 3, calm = 7 }, -- seconds of sprinting until it is heard in the chest, seconds to calm down
 	MoveArms = 42, -- how closely the arms follow a finished dash or parkour move (per second)
 	HeadStable = 0.6, -- share of the body's lean and twist the neck takes back out
+	-- heavy armour: multipliers at full load; From, Full = the worn Armour (attribute GearArmor) where it begins to tell and tells most
+	Load = { From = 20, Full = 40, cadence = 0.96, bob = 1.55, lean = 0.68, arm = 0.8, sway = 1.7, land = 1.45 },
 	-- build flavour: subtle multipliers by the character's Build attribute
 	Flavour = {
 		STR = { cadence = 0.93, bob = 1.3, lean = 1.15, arm = 0.85, stance = 4, chest = -2 },

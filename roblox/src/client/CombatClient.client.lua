@@ -645,6 +645,7 @@ RunService.PreSimulation:Connect(function(dt)
 			opts.carry = wantCarry and carryClass or nil
 			opts.hold = carryClass
 			opts.build = char:GetAttribute("Build")
+			opts.load = math.clamp(((char:GetAttribute("GearArmor") or 0) - ACFG.Loco.Load.From) / (ACFG.Loco.Load.Full - ACFG.Loco.Load.From), 0, 1)
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop
 			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil

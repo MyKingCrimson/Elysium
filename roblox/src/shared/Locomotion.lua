@@ -221,12 +221,15 @@ MOVES.wallrun.swing = function(u, own)
 	return -16 + 56 * c, 30 - 8 * c, 66 + 10 * c, 0 -- the free arm drives against the leading leg
 end
 -- A blade in the hand: low and back. On the wall's side it is carried along the body, tip and pommel clear of the
--- stone: mean, cos and sin of the shoulder (x, y, out), the elbow and the wrist (x, y, z).
-local TRAIL = { { -25.9, 3.3, 2.4 }, { 27.9, 14, -10.4 }, { -19.4, -1.7, 3.5 }, { 27, -6.7, -5 }, { 214.9, -0.5, -2.6 }, { 17.3, 6.3, -4.8 }, { 31.9, 0, 0 } }
+-- stone, and held still in the world while the body bounds: mean, cos, sin, cos 2, sin 2 of the shoulder (x, y, out),
+-- the elbow and the wrist (x, y, z). The hands follow a breath late (MoveArms); these run that much ahead.
+local TRAIL = { { -27.1, 3.9, -0.1, -1.4, 1.4 }, { 30.1, 10, -4.1, 0.2, 1 }, { -19.9, -0.4, 0.8, 0.3, -0.1 }, { 30.4, -7.3, 0.5, 1.6, -0.5 },
+	{ 214.3, -2.1, 1.3, 3.8, 2.6 }, { 18.2, 4.8, -1.3, -1.7, -0.5 }, { 30.5, 2, -1.1, -0.5, 0.8 } }
 MOVES.wallrun.trail = function(u, own)
 	local c, s = math.cos(u * TAU), math.sin(u * TAU)
 	if not own then return -34 - 10 * c, 22, 40 - 6 * c, 196, 0, 0, 0 end
-	local function at(i) local t = TRAIL[i] return t[1] + t[2] * c + t[3] * s end
+	local c2, s2 = c * c - s * s, 2 * s * c
+	local function at(i) local t = TRAIL[i] return t[1] + t[2] * c + t[3] * s + t[4] * c2 + t[5] * s2 end
 	return at(1), at(3), at(4), at(5), at(2), at(6), at(7)
 end
 MOVES.climb.swing = function(u, own)
@@ -560,7 +563,7 @@ local weightsOut = { move = 0, travel = 0, run = 0, air = 0, full = 0, carry = 0
 
 -- st: state from L.new; root: HumanoidRootPart; grounded: bool.
 -- opts: "none" | "one" | "two" (how busy the arms are; the old signature), or
---   { armed = "none"|"one"|"two", carry = L.Carry key or nil, hold = the weapon's Carry class or nil, build = "STR"|"DEX"|"MAG", frozen = bool,
+--   { armed = "none"|"one"|"two", carry = L.Carry key or nil, hold = the weapon's Carry class or nil, build = "STR"|"DEX"|"MAG", load = 0..1 (heavy armour), frozen = bool,
 --     parkour = a Parkour state name, or swing / hang / perch / reel, or nil;
 --     lean = radians, for swing;
 --     baseR = the LowerTorso angles, baseYaw = the turn (degrees), sink = the drop (studs) the
@@ -635,7 +638,7 @@ function L.update(st, dt, root, grounded, opts)
 		local fall = -st.lastVy
 		local moving = smooth((speed - 3) / 9)
 		if fall > 6 and not pkNow then
-			FOOT.touch(fw, fall, moving)
+			FOOT.touch(fw, fall * lerp(1, LC.Load.land, full_.load or 0), moving)
 			if fall >= LC.LandHard then
 				st.landHard = 1
 				st.landPow = lerp(0.4, 1, math.clamp((fall - LC.LandHard) / (LC.LandWorst - LC.LandHard), 0, 1)) * (1 - 0.6 * moving)
@@ -670,6 +673,9 @@ function L.update(st, dt, root, grounded, opts)
 	local g = gaitAt(st.speed)
 	local cadMul, bobMul, leanMul, armMul = 1, 1, 1, 1
 	if fl then cadMul, bobMul, leanMul, armMul = fl.cadence, fl.bob, fl.lean, fl.arm end
+	-- heavy armour: the body stays more upright, drops deeper into every step and moves its arms less
+	local LD, load = LC.Load, full_.load or 0
+	cadMul, bobMul, leanMul, armMul = cadMul * lerp(1, LD.cadence, load), bobMul * lerp(1, LD.bob, load), leanMul * lerp(1, LD.lean, load), armMul * lerp(1, LD.arm, load)
 	local going = math.clamp((st.speed - 0.6) / 3.4, 0, 1) * (1 - 0.9 * dw)
 	local move = going * (1 - st.air)
 	local run = math.clamp((st.speed - LC.Gaits.jog.speed) / (LC.Gaits.run.speed - LC.Gaits.jog.speed), 0, 1)
@@ -707,7 +713,7 @@ function L.update(st, dt, root, grounded, opts)
 	local w = move
 
 	-- hips and torso ---------------------------------------------------------
-	local swayX, swayZ = g.sway * mid * w * (1 - 0.6 * sa), 0
+	local swayX, swayZ = g.sway * lerp(1, LD.sway, load) * mid * w * (1 - 0.6 * sa), 0
 	local sink = (g.sink - g.bob * bobMul * twice) * w
 	local twist = g.twist * w
 	add(pose, "R", 0, sR * twist * f, 0, 1) -- the pelvis turns with the forward leg
