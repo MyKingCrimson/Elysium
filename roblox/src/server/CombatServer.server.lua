@@ -212,7 +212,7 @@ local function giveWeapon(char, name)
 	if not (hand and template) then return end
 	local model = template:Clone()
 	model:SetAttribute("WeaponName", name)
-	local c0 = KIN.held(def) * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
+	local c0 = KIN.shown(def, hand.Size.Z) * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
 	attach(char, model, "EquippedWeapon", hand, c0)
 	local off = def and def.OffHand
 	local offTemplate = off and folder:FindFirstChild(off.Model)
@@ -822,8 +822,34 @@ local function gapTo(target, pos, p0, p1)
 	return least
 end
 
+-- An attack out of a run: the attacker's own body reaches the server Net.BodyDelay late, so its lunge is still on the way when the blow
+-- falls and a hit they see would miss. The place it strikes from is moved ahead by the part of the clip's own lunge that is
+-- still on the way. Nothing here comes from the client, and it is never more than that lunge or Net.LeadMax.
+local leadParams = RaycastParams.new()
+leadParams.FilterType = Enum.RaycastFilterType.Exclude
+local function leadRoom(f, a, look)
+	local track = (a.clip.hit or a.clip).move or a.clip.move
+	if not (f.player and a.move.kind == "sprint" and track) then return 0 end
+	if f.root.AssemblyLinearVelocity:Dot(look) < ACFG.Net.LeadSpeed then return 0 end -- it stands: nothing is on the way
+	local chars = {}
+	for _, other in pairs(fighters) do table.insert(chars, other.char) end
+	leadParams.FilterDescendantsInstances = chars
+	local wall = workspace:Raycast(f.root.Position, look * (ACFG.Net.LeadMax + 1.3), leadParams)
+	return wall and math.max(0, wall.Distance - 1.3) or ACFG.Net.LeadMax, track
+end
+-- never nearer to a target than the lunge itself would end (AnimConfig.Step)
+local function leadTo(a, from, look, lead, pos)
+	local gap = ACFG.Step.GapOf[a.move.id] or ACFG.Step.GapOf[a.move.src] or ACFG.Step.Gap
+	local off = pos - from
+	local ahead = off:Dot(look)
+	local beside = (Vector3.new(off.X, 0, off.Z) - look * ahead).Magnitude
+	if ahead <= 0 or beside >= gap then return lead end
+	return math.min(lead, math.max(0, ahead - math.sqrt(gap * gap - beside * beside)))
+end
+
 local function sweep(f, a, f0, f1, t)
-	local clip, move = a.clip, a.move
+	local clip, move, look = a.clip, a.move, f.root.CFrame.LookVector
+	look = Vector3.new(look.X, 0, look.Z).Unit
 	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
 	local rig = a.rig
 	local rootCF = f.root.CFrame
@@ -854,6 +880,7 @@ local function sweep(f, a, f0, f1, t)
 	-- eight samples a frame: a great blade crosses its whole arc in a frame or two
 	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
 	local prevTip
+	local room, track = leadRoom(f, a, look)
 	for i = 0, steps do
 		local fr = f0 + (f1 - f0) * i / steps
 		local pose, roll, yaw = CLIPS.sample(path, fr, scratch)
@@ -867,9 +894,11 @@ local function sweep(f, a, f0, f1, t)
 			base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
 		end
 		local wb, wt = rootCF * base, rootCF * tip
+		local lead = room > 0 and math.clamp(CLIPS.track(track, fr) - CLIPS.track(track, fr - ACFG.Net.BodyDelay * FPS * a.rate), 0, room) or 0
 		for idx = #cands, 1, -1 do
 			local target = cands[idx]
 			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
+			if lead > 0 then pos -= look * leadTo(a, rootCF.Position, look, lead, pos) end -- (the target nearer is the attacker further)
 			local gap = gapTo(target, pos, wb, wt)
 			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) end -- the path of the point between samples
 			if gap <= 0 then

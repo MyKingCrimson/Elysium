@@ -21,7 +21,9 @@ KEEP = {"StarterPlayer.StarterPlayerScripts.CombatClient": [(
 LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", ["	GroundGap = ", "	GroundTumble = "])}
 
 SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
-    ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.held(def) * ")])}
+    ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.shown(def, hand.Size.Z) * ")])}
+# The hit check of running attacks: the function `sweep` and the two before it go in as they stand in the repo.
+SWEEP = ("ServerScriptService.CombatServer", "src/server/CombatServer.server.lua", "-- An attack out of a run: the attacker's own body")
 
 # The three repaired kicks of the animation thread (PR 53, 1af3ade). Each stored clip is tied to its pose data, so they are an installer of their own: roblox/kicks.
 BANK = "ReplicatedStorage.ClipBank."
@@ -67,6 +69,13 @@ for path, (file, swaps) in SWAPS.items():
     tail = lambda a: old[old.index(a) + len(a):].split(" ", 2)[:2] # the first words after it, so that the new text is told from the old
     patches.append([path, [(a + " ".join(tail(a)), b + " ".join(tail(a))) for a, b in swaps]]); print(path, len(swaps), "lines")
     assert not any(b in old for a, b in patches[-1][1]), path
+path, file, start = SWEEP
+old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); new = (root / file).read_text(encoding="utf-8")
+sweep = lambda text, a: text[text.index(a):text.index("\nend\n", text.index("local function sweep(")) + 5]
+for x, y in hunks(sweep(old, "local function sweep("), sweep(new, start)):
+    assert old.count(x) == 1 and y not in old, path
+    old = old.replace(x, y); patches[-1][1].append((x, y))
+assert sweep(old, start) == sweep(new, start), path
 (here / "patches.json").write_text(json.dumps(patches, indent=0), encoding="utf-8")
 
 kicks = []

@@ -62,6 +62,17 @@ function K.held(wdef)
 	return if wdef and not wdef.LeftHand then K.FIST else K.GRIP
 end
 
+-- Where the model is shown: a hilt with a guard is pushed out of the fist until the guard lies against its front, else a fist
+-- (in a gauntlet even more) swallows it. Looks only: what wounds, and how far it reaches, is K.held. depth: the hand's size
+-- from back to front.
+K.GUARD = { Sword = 0.27, Sabre = 0.24, Rapier = 0.14, Gladius = 0.2, Dagger = 0.2, WillowBlade = 0.2 } -- by model: the guard's underside, studs above the grip
+K.GLOVE = 0.08 -- (proposed) how far the thickest gauntlets stand out in front of the hand
+function K.shown(wdef, depth)
+	local guard = wdef and not wdef.LeftHand and K.GUARD[wdef.Model]
+	if not guard then return K.held(wdef) end
+	return K.held(wdef) * CFrame.new(0, math.max(0, depth / 2 + K.GLOVE - guard), 0)
+end
+
 local ID = CFrame.identity
 local ZERO = { 0, 0, 0 }
 

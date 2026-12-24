@@ -1737,6 +1737,23 @@ return {
 	vaultstep = { frames = 13, n = 7, loop = false, full = true, tr = { LA1={-34,-34,-34,-28.8,-15.4,-7.1,-0.7,4}, LH1={-24,-22.2,-19.1,2,44.1,59.8,68.3,74}, LH3={0,-6.5,-15.6,-30.1,-46.4,-42.7,-23,-6}, LK1={-14,-26.3,-43.4,-70.7,-101,-103.5,-101.6,-100}, N1={12,19,25.6,25.2,22.9,19.8,15.5,12}, N2={6,7,8,6,1.1,-1.3,-2.9,-4}, R1={-14,-19,-23.7,-23.6,-22.5,-20.5,-16.9,-14}, R2={8,10,11.9,8.4,-0.2,-4,-6.4,-8}, RA1={0,5,9.7,9.3,6.9,3.2,-3,-8}, RH1={40,74.1,106.2,102.9,87.4,69.8,47.6,30}, RH3={0,1,1.9,2,2,1.8,0.8,0}, RK1={-88,-82.6,-74.5,-56.9,-32.4,-23.6,-19.1,-16}, W1={-8,-13,-17.7,-17.2,-14.8,-12.5,-9.9,-8}, W2={-14,-17,-19.9,-13.9,0.9,7.4,11.3,14}, l01={-54,-33,8,-16,-38,-44,-46,-47}, l02={29,34,43,27,-6,-6,4,12}, l03={-26,7,9,13,-8,-7,-7,-7}, l04={140,135,127,126,107,90,75,63}, l05={13,17,25,14,7,4,-1,-4}, l06={-7,-1,-3,0,4,4,3,0}, l07={-1,0,0,0,0,0,0,0}, l11={-45,-18,8,1,-31,-32,-9,7}, l12={13,26,42,30,0,-5,-33,-58}, l13={-18,11,23,11,-10,-6,-2,0}, l14={134,124,122,110,92,66,32,26}, l15={4,18,12,30,78,140,186,230}, l16={-22,-26,-31,-17,29,25,-3,-41}, l17={-12,-22,-35,-48,-70,-53,-58,-70}, l21={-54,-39,-3,-20,-69,-63,-57,-45}, l22={8,17,40,36,25,16,18,2}, l23={43,56,42,41,45,19,4,-3}, l24={121,127,121,115,93,82,67,61}, l25={3,3,8,4,8,3,4,0}, l26={-4,-1,-3,-3,-5,-1,-1,-1}, r01={-47,-29,-13,-20,-38,-49,-58,-64}, r02={-4,8,13,-1,-18,-16,-4,3}, r03={-3,-3,-3,-1,4,2,-8,-14}, r04={62,29,2,15,47,71,93,109}, r05={-5,0,3,5,6,9,14,17}, r06={2,0,0,3,1,0,0,-3}, r11={16,14,14,18,15,10,-7,-22}, r12={-70,-70,-70,-70,-70,-61,-29,-9}, r13={0,-1,-2,0,6,6,-1,-6}, r14={6,11,12,5,14,21,37,59}, r15={251,255,256,255,248,231,190,153}, r16={-41,-42,-45,-45,-44,-41,-19,-8}, r17={-68,-65,-63,-60,-55,-48,-36,-32}, y={0.1,0,-0.1,-0.09,-0.06,-0.02,0.05,0.1} } },
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.AnimConfig', hunks = { { [=[
+	ReactionTime = 0.215, -- (proposed) visual reaction time of a ready player
+	MaxRewind = 0.200, -- lag compensation never rewinds a target further than this
+	InterpDelay = 0.030, -- (proposed) what clients add on top of ping when drawing others
+	DefenderGrace = 0.150, -- a block, parry or dash is back-dated by the defender's ping, up to this
+	GraceJitter = 0.035, -- (proposed) a hit waits this much longer than the defender's ping for their answer, so an input that arrives a frame or two late still counts
+	History = 0.5, -- seconds of positions kept per fighter
+]=], [=[
+	ReactionTime = 0.215, -- (proposed) visual reaction time of a ready player
+	MaxRewind = 0.200, -- lag compensation never rewinds a target further than this
+	InterpDelay = 0.030, -- (proposed) what clients add on top of ping when drawing others
+	BodyDelay = 0.150, -- (measured Dec 24: 0.15 to 0.17) how late a running player's own body arrives on the server, whatever their ping
+	LeadMax = 4, -- (proposed) studs an attack out of a run is moved ahead for that at most
+	LeadSpeed = 4, -- (proposed) studs/s the body must still be coming forward for it
+	DefenderGrace = 0.150, -- a block, parry or dash is back-dated by the defender's ping, up to this
+	GraceJitter = 0.035, -- (proposed) a hit waits this much longer than the defender's ping for their answer, so an input that arrives a frame or two late still counts
+	History = 0.5, -- seconds of positions kept per fighter
+]=] }, { [=[
 	SprintAttackSpeed = 20, -- flat speed above which a light is the sprint attack
 	SkillCooldown = 6, -- (proposed) seconds between uses of a weapon skill
 	AttackMove = 0.4, -- (proposed) share of walk speed you keep while an attack plays (full again once it can be cancelled)
@@ -1864,6 +1881,17 @@ K.FIST = CFrame.new(0, -0.14, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
 -- Where a weapon (WeaponData entry) is held in the hand. Every weapon in a hand is placed with this, on the server and here.
 function K.held(wdef)
 	return if wdef and not wdef.LeftHand then K.FIST else K.GRIP
+end
+
+-- Where the model is shown: a hilt with a guard is pushed out of the fist until the guard lies against its front, else a fist
+-- (in a gauntlet even more) swallows it. Looks only: what wounds, and how far it reaches, is K.held. depth: the hand's size
+-- from back to front.
+K.GUARD = { Sword = 0.27, Sabre = 0.24, Rapier = 0.14, Gladius = 0.2, Dagger = 0.2, WillowBlade = 0.2 } -- by model: the guard's underside, studs above the grip
+K.GLOVE = 0.08 -- (proposed) how far the thickest gauntlets stand out in front of the hand
+function K.shown(wdef, depth)
+	local guard = wdef and not wdef.LeftHand and K.GUARD[wdef.Model]
+	if not guard then return K.held(wdef) end
+	return K.held(wdef) * CFrame.new(0, math.max(0, depth / 2 + K.GLOVE - guard), 0)
 end
 
 local ID = CFrame.identity
@@ -2611,7 +2639,82 @@ local SHIELD_C0]=], [=[
 -
 local SHIELD_C0]=] }, { [=[
 	local c0 = GRIP_OFFSET * (def and]=], [=[
-	local c0 = KIN.held(def) * (def and]=] } } })
+	local c0 = KIN.shown(def, hand.Size.Z) * (def and]=] }, { [=[
+local function sweep(f, a, f0, f1, t)
+	local clip, move = a.clip, a.move
+	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
+	local rig = a.rig
+	local rootCF = f.root.CFrame
+]=], [=[
+-- An attack out of a run: the attacker's own body reaches the server Net.BodyDelay late, so its lunge is still on the way when the blow
+-- falls and a hit they see would miss. The place it strikes from is moved ahead by the part of the clip's own lunge that is
+-- still on the way. Nothing here comes from the client, and it is never more than that lunge or Net.LeadMax.
+local leadParams = RaycastParams.new()
+leadParams.FilterType = Enum.RaycastFilterType.Exclude
+local function leadRoom(f, a, look)
+	local track = (a.clip.hit or a.clip).move or a.clip.move
+	if not (f.player and a.move.kind == "sprint" and track) then return 0 end
+	if f.root.AssemblyLinearVelocity:Dot(look) < ACFG.Net.LeadSpeed then return 0 end -- it stands: nothing is on the way
+	local chars = {}
+	for _, other in pairs(fighters) do table.insert(chars, other.char) end
+	leadParams.FilterDescendantsInstances = chars
+	local wall = workspace:Raycast(f.root.Position, look * (ACFG.Net.LeadMax + 1.3), leadParams)
+	return wall and math.max(0, wall.Distance - 1.3) or ACFG.Net.LeadMax, track
+end
+-- never nearer to a target than the lunge itself would end (AnimConfig.Step)
+local function leadTo(a, from, look, lead, pos)
+	local gap = ACFG.Step.GapOf[a.move.id] or ACFG.Step.GapOf[a.move.src] or ACFG.Step.Gap
+	local off = pos - from
+	local ahead = off:Dot(look)
+	local beside = (Vector3.new(off.X, 0, off.Z) - look * ahead).Magnitude
+	if ahead <= 0 or beside >= gap then return lead end
+	return math.min(lead, math.max(0, ahead - math.sqrt(gap * gap - beside * beside)))
+end
+
+local function sweep(f, a, f0, f1, t)
+	local clip, move, look = a.clip, a.move, f.root.CFrame.LookVector
+	look = Vector3.new(look.X, 0, look.Z).Unit
+	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
+	local rig = a.rig
+	local rootCF = f.root.CFrame
+]=] }, { [=[
+	-- eight samples a frame: a great blade crosses its whole arc in a frame or two
+	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
+	local prevTip
+	for i = 0, steps do
+		local fr = f0 + (f1 - f0) * i / steps
+		local pose, roll, yaw = CLIPS.sample(path, fr, scratch)
+]=], [=[
+	-- eight samples a frame: a great blade crosses its whole arc in a frame or two
+	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
+	local prevTip
+	local room, track = leadRoom(f, a, look)
+	for i = 0, steps do
+		local fr = f0 + (f1 - f0) * i / steps
+		local pose, roll, yaw = CLIPS.sample(path, fr, scratch)
+]=] }, { [=[
+			base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
+		end
+		local wb, wt = rootCF * base, rootCF * tip
+		for idx = #cands, 1, -1 do
+			local target = cands[idx]
+			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
+			local gap = gapTo(target, pos, wb, wt)
+			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) end -- the path of the point between samples
+			if gap <= 0 then
+]=], [=[
+			base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
+		end
+		local wb, wt = rootCF * base, rootCF * tip
+		local lead = room > 0 and math.clamp(CLIPS.track(track, fr) - CLIPS.track(track, fr - ACFG.Net.BodyDelay * FPS * a.rate), 0, room) or 0
+		for idx = #cands, 1, -1 do
+			local target = cands[idx]
+			local pos = rewind > 0.001 and posAt(target, t - rewind) or target.root.Position
+			if lead > 0 then pos -= look * leadTo(a, rootCF.Position, look, lead, pos) end -- (the target nearer is the attacker further)
+			local gap = gapTo(target, pos, wb, wt)
+			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) end -- the path of the point between samples
+			if gap <= 0 then
+]=] } } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
