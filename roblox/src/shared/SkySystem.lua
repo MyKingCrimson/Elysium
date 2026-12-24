@@ -260,6 +260,7 @@ local CFG = {
 	SkySet = {
 		Veil = { Rise = 5, Hold = 1.2, Fall = 6, Haze = 10 },
 		Times = { { 5, "Dawn" }, { 8, "Day" }, { 17, "Dusk" }, { 20, "Night" } },
+		StormTint = 0.88, -- the same under a painted storm, for the far land too: in pale fog the mountains shone brighter than the sky
 		HazeTint = 0.65, -- how far the fog takes the painted sky's own horizon colour
 		HazeSpeed = 0.4, -- how fast (per second) the fog colour follows a new sky
 		SwapHazeSpeed = 4, -- the same under the full veil: the old sky's colour has to be gone from the hills before the veil lifts
@@ -1865,12 +1866,15 @@ local function step(dt)
 		ac = ac:Lerp(hazeNow, CFG.SkySet.HazeTint)
 	end
 	ac = ac:Lerp(fog.Color, fog.Tint)
+	local stormTint = if rainNow and hazeNow then CFG.SkySet.StormTint * (1 - 0.7 * math.min(1, flashLevel)) else 0 -- lightning shows the land
+	if hazeNow then ac = ac:Lerp(hazeNow, stormTint) end
 	atmo.Color = ac
 	atmo.Decay = p.Decay:Lerp(grey(p.Decay), w.Grey * 0.8)
 	if CFG.Horizon.Enabled then
 		local H = CFG.Horizon
 		local night = 1 - day
 		local landTint = out:Lerp(Color3.new(1, 1, 1), H.DayLight * day + H.NightLight * night)
+		if hazeNow then landTint = landTint:Lerp(hazeNow, stormTint) end
 		local hazeTint = ac:Lerp(LOOK.Horizon.NightFog, H.NightFog * night)
 		local opacity = math.max(lerp(H.Haze[1], H.Haze[2], fog.Thick), H.NightHaze * night)
 		local sides = nil

@@ -50,6 +50,7 @@ local CFG = {
 	-- no small cloud in front of a giant of the painted sky: it takes the giant's size away (VFX critic, Dec 24).
 	Giant = { 0.12, 0.4 }, -- share of a card's width over a giant: where it starts to fade, and where it is gone
 	Land = { 0.1, 0.5 }, -- the same for far mountains: share of a card's lower half with land behind it
+	Storm = 0.3, -- share of a card that stays under a painted storm (one with a veil of rain): its ceiling is closed already
 	LookEvery = 12, -- frames between two looks at what stands behind a card; the cards take turns
 	Fade = 0.22, -- share of a layer's reach over which a card fades in and out at its edges
 	Drift = 3.2, -- studs a card moves per stud of wind: clouds ride faster air than the grass
@@ -357,7 +358,7 @@ local function step(dt: number)
 	local hide = 1 - veil * CFG.VeilHide
 	local origin = cam.CFrame.Position
 	local moon, light, night = sky.moonlight()
-	local dim = 1 - (1 - CFG.Night.Moonless) * night * (1 - light)
+	local dim = (1 - (1 - CFG.Night.Moonless) * night * (1 - light)) * (if sky.rainSide() then CFG.Storm else 1)
 	paintSome()
 	frameCount += 1
 	for i, card in ipairs(cards) do
