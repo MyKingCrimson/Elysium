@@ -1,6 +1,6 @@
 --!strict
 -- TravelCam: a wider, lower camera while roaming; the normal camera as soon as you fight or are hit.
--- In a fight the normal camera stands a little over the right shoulder and higher, so the opponent's weapon can be read.
+-- The figure stands in the middle, always (the user's word, Dec 24). In a fight the view swings up a little and back round the figure, so the opponent's weapon can be read over the shoulder.
 -- Dependencies: ClearView (trees never push the view), ElysiumUI (settings TravelCamera, ReducedMotion), the default Roblox camera, attributes CombatState, CombatPhase, Parkour, Sprinting, Traverse.
 -- API: Start() once; step(dt, char, root, hum) by ParkourClient, last in its camera step (before the head-injury sway);
 --      lens() / setLens(value) = the field of view the rest of the game wants, for code that writes it while a frame is drawn (MountClient).
@@ -17,13 +17,15 @@ local CFG = {
 	Back = 15, -- studs further back than the player's own zoom
 	SprintBack = 10, -- a little less while sprinting, so running keeps its speed
 	Up = 4.2, -- camera and aim rise together, so the figure stands lower in the picture
-	Side = 5, -- figure left of the middle, the road and the place get the middle
+	Side = 0, -- studs to the side: none, the figure stays in the middle
 	Fov = 55, -- narrower lens: far places grow against the figure (normal 70)
 	-- the player's own zoom decides how much of this is laid on: nothing when close, less when already far
 	ZoomFrom = 5, ZoomFull = 10, ZoomLess = 20, ZoomNone = 45,
 	-- how fast each thing settles (seconds until nearly there); all of them start and stop softly
 	OpenOver = 3.5, OpenTime = 2.8, FightTime = 0.8, CloseTime = 2.2, OffsetTime = 3, -- (OpenOver: the seconds over which the goal itself moves, so the opening starts from nothing)
-	FightSide = 3.2, FightUp = 3, FightIn = 1.2, FightOut = 2.6, -- in a fight: studs to the right and up, and the seconds it takes to go there and back
+	FightTilt = 12, FightBack = 2, -- in a fight: degrees the view swings up round the figure and looks down more, and studs further back
+	TiltLow = -60, TiltFull = -20, TiltFade = -5, TiltHigh = 25, -- between the middle two (degrees up) all of it; none for whoever looks steeply down, or up at something tall
+	FightSide = 0, FightUp = 0, FightIn = 1.2, FightOut = 2.6, -- studs aside and up without turning (both take the figure out of the middle), and the seconds it takes to go there and back
 	WalkFirst = 2, MoveFrom = 5, -- seconds on the move (faster than MoveFrom studs/s, also on a horse) before the view opens; standing takes the count back at half speed
 	FightHold = 8, -- quiet seconds after a fight before it may open again
 	Roof = 45, RoofHold = 1.2, -- something overhead this near and this long = indoors; a branch or gate in passing changes nothing
@@ -75,6 +77,7 @@ local beside: Glide = { x = 1, v = 0 } -- share of the way to the side, and up, 
 local above: Glide = { x = 1, v = 0 }
 local lastPitch = nil :: number?
 local lastLook, swing = Vector3.zAxis, 0 -- how fast the view turns sideways, smoothed (radians a second)
+local tilted, tiltAxis = 0, Vector3.xAxis -- our own look down, taken off again before Roblox's camera reads the look
 local lens, shown = nil :: number?, 0 -- the lens the rest of the game wants; ours lies on top only while the frame is drawn
 local zoom = CFG.ZoomFull
 local rise, risen = 0, 0 -- degrees the view rises over this opening, and how far it had opened at the last frame
@@ -228,12 +231,19 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	-- in a doorway, a passage or under a low ceiling the view gives up its place over the shoulder first and comes closer only after that
 	local overSide = cf.RightVector * (side.x * e + v("FightSide") * g)
 	local overUp = Vector3.yAxis * (up.x * e + v("FightUp") * g)
-	local upShare, upRoom = freeStep(above, focus, overUp, math.max(0, cf.Position.Y - focus.Y), dt)
+	local base = cf.Position - focus - cf.LookVector * (back.x * far + v("FightBack") * g)
+	local level = Vector3.new(base.X, 0, base.Z).Magnitude
+	local tilt = v("FightTilt") * g * math.clamp((pitch - v("TiltLow")) / (v("TiltFull") - v("TiltLow")), 0, 1) * math.clamp((v("TiltHigh") - pitch) / (v("TiltHigh") - v("TiltFade")), 0, 1)
+	local climb = level * math.sin(math.rad(tilt)) -- how much higher the swing brings the view
+	local upShare, upRoom = freeStep(above, focus, overUp + Vector3.yAxis * climb, math.max(0, base.Y), dt)
 	overUp *= upShare
+	tilt *= upShare
 	local sideShare, sideRoom = freeStep(beside, focus, overSide, 0, dt)
 	overSide *= sideShare
 	local wide = math.clamp(math.min(upRoom, sideRoom) - 0.2, v("Probe"), v("Wide")) -- (a wall the view runs along is no wall in its way)
-	local dir = cf.Position - focus - cf.LookVector * back.x * far + overSide + overUp
+	tilted, tiltAxis = math.rad(tilt), cf.RightVector
+	local swung = CFrame.fromAxisAngle(tiltAxis, -tilted)
+	local dir = swung * base + overSide + overUp
 	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, wide)
 	-- round a corner the wall comes from the side: look where the camera will stand in a moment
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
@@ -255,7 +265,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 		glide(room, free, v("WallOut"), dt)
 	end
 	-- the wall check fades in with the view: with a wall right behind, nothing jumps when it starts to open
-	cam.CFrame = CFrame.new(cf.Position:Lerp(focus + dir * room.x, smooth(0, 0.2, math.max(e, g)))) * cf.Rotation
+	cam.CFrame = CFrame.new(cf.Position:Lerp(focus + dir * room.x, smooth(0, 0.2, math.max(e, g)))) * swung * cf.Rotation
 end
 
 function TravelCam.lens(): number
@@ -286,6 +296,16 @@ function TravelCam.Start()
 		local cam = workspace.CurrentCamera
 		if lens and cam and cam.FieldOfView == shown then cam.FieldOfView = lens end -- (else a tween set a new one since: that one counts)
 		lens = nil
+	end)
+	-- Roblox's camera starts each frame from the look it finds, so our own look down comes off just before it runs; until then
+	-- everything that aims by the view (hook, hands on things) sees what the player sees
+	RunService:BindToRenderStep("TravelCamOff", Enum.RenderPriority.Camera.Value - 1, function()
+		if tilted == 0 then return end
+		local cam = workspace.CurrentCamera
+		if cam and cam.CameraType == Enum.CameraType.Custom then
+			cam.CFrame = CFrame.new(cam.CFrame.Position) * CFrame.fromAxisAngle(tiltAxis, tilted) * cam.CFrame.Rotation -- (turned from outside, so a shake or sway on top of it stays whole)
+		end
+		tilted = 0
 	end)
 end
 
