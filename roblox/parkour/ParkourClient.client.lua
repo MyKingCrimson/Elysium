@@ -61,6 +61,7 @@ local vault = nil -- { from, to, dir, speed, time, peak }
 local lastJumpAt = 0
 local autoRotate, holding = true, false
 local camRoll, fovExtra = 0, 0
+local fovSprint: number? = nil -- the sprint's share of the widening, while this script sets the view
 local camDip, camDipV = 0, 0
 local jumped, wantJump = false, 0 -- left the ground by a jump; a jump asked for just before landing
 
@@ -639,13 +640,18 @@ RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 
 	local speed = flat(root.AssemblyLinearVelocity).Magnitude
 	local k = 1 - math.exp(-C.Smooth * dt)
 	local wantFov = C.Fov * math.clamp((speed - C.FovFrom) / (C.FovTo - C.FovFrom), 0, 1)
-	local wasWide = fovExtra > 0.05
+	local wasWide = fovExtra > 0.05 or fovSprint ~= nil
 	fovExtra += (wantFov - fovExtra) * k
-	if fovExtra > 0.05 then
-		-- CombatClient owns the base and its sprint widening; this only adds to it
-		cam.FieldOfView = BASE_FOV + (char:GetAttribute("Sprinting") == true and SPRINT_FOV or 0) + fovExtra
+	-- CombatClient owns the base and eases its own sprint widening. While the speed widening lies on top this has
+	-- to ease that part too: switched on at once it jumps by all of SPRINT_FOV in one frame.
+	local sprintTo = char:GetAttribute("Sprinting") == true and SPRINT_FOV or 0
+	if fovExtra > 0.05 or fovSprint and math.abs(fovSprint - sprintTo) > 0.05 then
+		fovSprint = fovSprint or math.clamp(cam.FieldOfView - BASE_FOV, 0, SPRINT_FOV)
+		fovSprint += (sprintTo - fovSprint) * k
+		cam.FieldOfView = BASE_FOV + fovSprint + fovExtra
 	elseif wasWide then
-		cam.FieldOfView = BASE_FOV + (char:GetAttribute("Sprinting") == true and SPRINT_FOV or 0)
+		fovSprint = nil
+		cam.FieldOfView = BASE_FOV + sprintTo
 	end
 	local wantRoll = 0
 	if state == "wallrun" and wall then wantRoll = -wall.side * C.Roll end

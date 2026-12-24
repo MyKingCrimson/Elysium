@@ -36,6 +36,7 @@ type Entry = {
 	aim: { [number]: number }, -- which way each corner column goes now, as an angle from the side to the front or back
 	gap: { [number]: number }, -- how far each column of an open front has parted, 0 to 1
 	speed: number, -- studs/s the wearer moves, evened out
+	stood: number?, -- when the wearer last stood on the ground
 	down: Vector3, -- the body's own down while it rolls
 	fall: { vector }, -- which way each column falls while the body rolls
 	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
@@ -471,6 +472,21 @@ local function carry(entry: Entry, to: CFrame, dt: number)
 	end
 end
 
+-- The ground under a body that stands or slides on it, as a height: a cape is longer than a sliding body is high, so it has to
+-- lie on the ground there. Hold: the engine's word for "in the air" flickers, so it has to say so for this
+-- many seconds (a slide always counts as standing). Gap: studs the cloth stays above the ground.
+local GROUND = { Hold = 0.1, Gap = 0.06 }
+local function floorOf(entry: Entry): number?
+	local char = entry.char
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not root or not hum then return nil end
+	local now = os.clock()
+	if hum.FloorMaterial ~= Enum.Material.Air or char:GetAttribute("Parkour") == "slide" then entry.stood = now end
+	if now - (entry.stood or 0) > GROUND.Hold then return nil end
+	return root.Position.Y - root.Size.Y / 2 - hum.HipHeight + GROUND.Gap
+end
+
 local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
 local function advance(entry: Entry, dt: number)
 	local part, cloth = entry.part, entry.cloth
@@ -511,6 +527,16 @@ local function advance(entry: Entry, dt: number)
 		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
 		hang = hang, boxes = if hang and not spec.Lean then nil else boxes,
 	})
+	local floor = floorOf(entry)
+	if floor then
+		for i = cols + 1, #cloth.pos do
+			local p = cloth.pos[i] :: any
+			if p.Y < floor then
+				local was = cloth.prev[i] :: any
+				cloth.pos[i], cloth.prev[i] = Vector3.new(p.X, floor, p.Z) :: any, Vector3.new(was.X, floor, was.Z) :: any
+			end
+		end
+	end
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
 	-- body, but not when it only turns on its feet: the hem would be flung round with it.
@@ -530,6 +556,8 @@ local function advance(entry: Entry, dt: number)
 				if least > 0 then drawn[i] += hang.out[col] * least end
 			end
 		end
+		local at = drawn[i] :: any
+		if floor and i > cols and at.Y < floor then drawn[i] = Vector3.new(at.X, floor, at.Z) :: any end
 	end
 	for row = 2, rows do
 		for col = 1, cols do

@@ -9,8 +9,9 @@ FILES = {
     "ReplicatedStorage.Parkour": "parkour/Parkour.lua",
     "StarterPlayer.StarterPlayerScripts.ParkourClient": "parkour/ParkourClient.client.lua",
     "StarterPlayer.StarterPlayerScripts.CombatClient": "src/client/CombatClient.client.lua",
+    "ReplicatedStorage.ClothSim": "cloth/ClothSim.lua",
 }
-# lines the repo has ahead of the game that belong to other work: they stay out of this install
+# lines the repo has ahead of the game that belong to other work: they stay out of this install, as long as the game lacks them
 KEEP = {"StarterPlayer.StarterPlayerScripts.CombatClient": [(
     "	if not (char and char.Parent and info) or info.creature then return end -- [ElysiumCreatures] creatures move by KeeperClient and CreatureClient\n",
     "	if not (char and char.Parent and info) then return end\n")]}
@@ -29,6 +30,7 @@ patches = []
 for path, file in FILES.items():
     old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); new = (root / file).read_text(encoding="utf-8")
     for ours, theirs in KEEP.get(path, []):
+        if ours in old: continue
         assert new.count(ours) == 1, path
         new = new.replace(ours, theirs)
     hs = hunks(old, new); got = old

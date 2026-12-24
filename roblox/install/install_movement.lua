@@ -1842,6 +1842,7 @@ local function unit(v) local m = v.Magnitude return m > 1e-4 and v / m or Vector
 local lastJumpAt = 0
 local autoRotate, holding = true, false
 local camRoll, fovExtra = 0, 0
+local fovSprint: number? = nil -- the sprint's share of the widening, while this script sets the view
 local camDip, camDipV = 0, 0
 local jumped, wantJump = false, 0 -- left the ground by a jump; a jump asked for just before landing
 
@@ -1932,13 +1933,45 @@ end
 			-- air dash: hold height while it lasts
 			vel = Vector3.new(vel.X, 0, vel.Z)
 ]=] }, { [=[
+	local speed = flat(root.AssemblyLinearVelocity).Magnitude
+	local k = 1 - math.exp(-C.Smooth * dt)
+	local wantFov = C.Fov * math.clamp((speed - C.FovFrom) / (C.FovTo - C.FovFrom), 0, 1)
+	local wasWide = fovExtra > 0.05
+	fovExtra += (wantFov - fovExtra) * k
+	if fovExtra > 0.05 then
+		-- CombatClient owns the base and its sprint widening; this only adds to it
+		cam.FieldOfView = BASE_FOV + (char:GetAttribute("Sprinting") == true and SPRINT_FOV or 0) + fovExtra
+	elseif wasWide then
+		cam.FieldOfView = BASE_FOV + (char:GetAttribute("Sprinting") == true and SPRINT_FOV or 0)
+	end
+	local wantRoll = 0
+	if state == "wallrun" and wall then wantRoll = -wall.side * C.Roll end
+	camRoll += (wantRoll - camRoll) * k
 	if math.abs(camRoll) > 0.05 then
 		cam.CFrame = cam.CFrame * CFrame.Angles(0, 0, math.rad(camRoll))
 	end
 end)
 
--- character ---------------------------------------------------------------------
 ]=], [=[
+	local speed = flat(root.AssemblyLinearVelocity).Magnitude
+	local k = 1 - math.exp(-C.Smooth * dt)
+	local wantFov = C.Fov * math.clamp((speed - C.FovFrom) / (C.FovTo - C.FovFrom), 0, 1)
+	local wasWide = fovExtra > 0.05 or fovSprint ~= nil
+	fovExtra += (wantFov - fovExtra) * k
+	-- CombatClient owns the base and eases its own sprint widening. While the speed widening lies on top this has
+	-- to ease that part too: switched on at once it jumps by all of SPRINT_FOV in one frame.
+	local sprintTo = char:GetAttribute("Sprinting") == true and SPRINT_FOV or 0
+	if fovExtra > 0.05 or fovSprint and math.abs(fovSprint - sprintTo) > 0.05 then
+		fovSprint = fovSprint or math.clamp(cam.FieldOfView - BASE_FOV, 0, SPRINT_FOV)
+		fovSprint += (sprintTo - fovSprint) * k
+		cam.FieldOfView = BASE_FOV + fovSprint + fovExtra
+	elseif wasWide then
+		fovSprint = nil
+		cam.FieldOfView = BASE_FOV + sprintTo
+	end
+	local wantRoll = 0
+	if state == "wallrun" and wall then wantRoll = -wall.side * C.Roll end
+	camRoll += (wantRoll - camRoll) * k
 	if math.abs(camRoll) > 0.05 then
 		cam.CFrame = cam.CFrame * CFrame.Angles(0, 0, math.rad(camRoll))
 	end
@@ -1955,7 +1988,6 @@ end)
 	end
 end)
 
--- character ---------------------------------------------------------------------
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient', hunks = { { [=[
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
@@ -2044,6 +2076,91 @@ local scratchAngles = { 0, 0, 0 }
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 
+]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSim', hunks = { { [=[
+	aim: { [number]: number }, -- which way each corner column goes now, as an angle from the side to the front or back
+	gap: { [number]: number }, -- how far each column of an open front has parted, 0 to 1
+	speed: number, -- studs/s the wearer moves, evened out
+	down: Vector3, -- the body's own down while it rolls
+	fall: { vector }, -- which way each column falls while the body rolls
+	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
+]=], [=[
+	aim: { [number]: number }, -- which way each corner column goes now, as an angle from the side to the front or back
+	gap: { [number]: number }, -- how far each column of an open front has parted, 0 to 1
+	speed: number, -- studs/s the wearer moves, evened out
+	stood: number?, -- when the wearer last stood on the ground
+	down: Vector3, -- the body's own down while it rolls
+	fall: { vector }, -- which way each column falls while the body rolls
+	anchor: BasePart?, -- hung cloths only (ClothWear.attachTo): the part they hang from,
+]=] }, { [=[
+	end
+end
+
+local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
+local function advance(entry: Entry, dt: number)
+	local part, cloth = entry.part, entry.cloth
+]=], [=[
+	end
+end
+
+-- The ground under a body that stands or slides on it, as a height: a cape is longer than a sliding body is high, so it has to
+-- lie on the ground there. Hold: the engine's word for "in the air" flickers, so it has to say so for this
+-- many seconds (a slide always counts as standing). Gap: studs the cloth stays above the ground.
+local GROUND = { Hold = 0.1, Gap = 0.06 }
+local function floorOf(entry: Entry): number?
+	local char = entry.char
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	if not char or not root or not hum then return nil end
+	local now = os.clock()
+	if hum.FloorMaterial ~= Enum.Material.Air or char:GetAttribute("Parkour") == "slide" then entry.stood = now end
+	if now - (entry.stood or 0) > GROUND.Hold then return nil end
+	return root.Position.Y - root.Size.Y / 2 - hum.HipHeight + GROUND.Gap
+end
+
+local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
+local function advance(entry: Entry, dt: number)
+	local part, cloth = entry.part, entry.cloth
+]=] }, { [=[
+		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
+		hang = hang, boxes = if hang and not spec.Lean then nil else boxes,
+	})
+	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
+	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
+	-- body, but not when it only turns on its feet: the hem would be flung round with it.
+]=], [=[
+		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
+		hang = hang, boxes = if hang and not spec.Lean then nil else boxes,
+	})
+	local floor = floorOf(entry)
+	if floor then
+		for i = cols + 1, #cloth.pos do
+			local p = cloth.pos[i] :: any
+			if p.Y < floor then
+				local was = cloth.prev[i] :: any
+				cloth.pos[i], cloth.prev[i] = Vector3.new(p.X, floor, p.Z) :: any, Vector3.new(was.X, floor, was.Z) :: any
+			end
+		end
+	end
+	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
+	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
+	-- body, but not when it only turns on its feet: the hem would be flung round with it.
+]=] }, { [=[
+				if least > 0 then drawn[i] += hang.out[col] * least end
+			end
+		end
+	end
+	for row = 2, rows do
+		for col = 1, cols do
+]=], [=[
+				if least > 0 then drawn[i] += hang.out[col] * least end
+			end
+		end
+		local at = drawn[i] :: any
+		if floor and i > cols and at.Y < floor then drawn[i] = Vector3.new(at.X, floor, at.Z) :: any end
+	end
+	for row = 2, rows do
+		for col = 1, cols do
 ]=] } } })
 
 -- 1. work out every patched source first; any missing anchor stops the whole install
