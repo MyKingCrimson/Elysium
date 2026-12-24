@@ -2492,8 +2492,12 @@ local function groundAt(x, z, topY, depth)
 		end
 	elseif inst:IsA("BasePart") then
 		if inst.Transparency > 0.5 then return nil, true, nil, nil, "clear", inst end
-		if BARE_MATERIALS[hit.Material] then return nil, true, nil, nil, "material", inst end
 		local kind = Biomes and groundKind(inst)
+		-- the mist look paints the meadow's own facets with matt Plaster (SmoothPlastic mirrors the low sun):
+		-- a facet the map calls Grass or Earth stays ground, or nothing would grow back after a quality switch
+		if BARE_MATERIALS[hit.Material] and not (kind and hit.Material == Enum.Material.Plaster) then
+			return nil, true, nil, nil, "material", inst
+		end
 		if kind then
 			if not CFG.Ground.Kinds[kind] then return nil, true, nil, nil, "kind", inst end
 		elseif not (GREEN_MATERIALS[hit.Material] or isGreen(inst.Color)) then

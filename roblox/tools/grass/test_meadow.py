@@ -161,6 +161,7 @@ ground._.Color, ground._.Transparency = c3(0.35, 0.45, 0.25), 0
 ground._.attributes.Ground = "Grass"
 local road = inst("Part", "Road", map)
 road._.Color, road._.Transparency = c3(0.5, 0.5, 0.5), 0
+local painted = false -- the mist look has painted the ground with Plaster
 local loadedTo = math.huge -- ground past this from the middle has not streamed in
 local function groundY(x, z) return 6 * math.sin(x / 90) + 5 * math.cos(z / 110) end
 local function isRoad(x, z) return math.abs(z - 40) < 6 end
@@ -175,7 +176,7 @@ function M.Raycast(_, from, dir)
 	rays += 1
 	if dir.Y > 0 then return nil end
 	if math.sqrt(from.X ^ 2 + from.Z ^ 2) > loadedTo then return nil end
-	return { Instance = if isRoad(from.X, from.Z) then road else ground, Normal = v3(0, 1, 0), Material = if isRoad(from.X, from.Z) then Enum.Material.Cobblestone else Enum.Material.SmoothPlastic, Position = v3(from.X, groundY(from.X, from.Z), from.Z) }
+	return { Instance = if isRoad(from.X, from.Z) then road else ground, Normal = v3(0, 1, 0), Material = if isRoad(from.X, from.Z) then Enum.Material.Cobblestone elseif painted then Enum.Material.Plaster else Enum.Material.SmoothPlastic, Position = v3(from.X, groundY(from.X, from.Z), from.Z) }
 end
 function M.BulkMoveTo(_, parts, frames)
 	assert(#parts == #frames, "BulkMoveTo needs as many frames as parts")
@@ -499,6 +500,23 @@ check(gaps(2, 500) < 0.004, "ground that came late is grown over")
 
 end
 if PART == "levels" then
+-- Lowest and back to High: everything stands again, also when the ground was painted in between
+local function count() local n = 0 each(70, function() n += 1 end) return n, (Rings.stats()) end
+local n0, still0 = count()
+for _, paint in { false, true } do
+	painted = paint
+	Grass.setQuality("Lowest") run(6)
+	local low = count()
+	check(low > 100 and low < n0 / 2, "Lowest is thinner but there: " .. low)
+	Grass.setQuality("High") run(6, 1 / 60)
+	local n1, still1 = count()
+	check(n1 == n0 and math.abs(still1 - still0) <= still0 * 0.01, `back on High within six seconds: {n1} of {n0} moving, {still1} of {still0} still`)
+	check(gaps(2, 560) < 0.004, "and without gaps")
+	Grass.setQuality("Lowest") run(0.3, 1 / 60) Grass.setQuality("High") run(0.1, 1 / 60) Grass.setQuality("Low") run(0.1, 1 / 60)
+	Grass.setQuality("High") run(6, 1 / 60)
+	check(count() == n0, "also after quick switching")
+end
+painted = false
 for _, name in { "Lowest", "High", "High, thinner" } do
 	Grass.setQuality(string.match(name, "%a+"))
 	Grass.lean(name == "High, thinner")
