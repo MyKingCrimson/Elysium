@@ -216,6 +216,17 @@ local parts0 = KEEPS.Part
 RS:SetAttribute("DiveLifeAt", Vector3.new(reef.x, -20, reef.z)) for n = 1, 20 do tick(0.05) Life.step(0.05, clock, true) end
 workspace.CurrentCamera.CFrame = CFrame.new(0, 200, 0) RS:SetAttribute("DiveLifeAt", nil) for n = 1, 30 do tick(0.05) Life.step(0.05, clock, false) end
 f, l = Life.count() check(f == 0 and l == 0, "put away: " .. f .. ", " .. l)
+-- at the lowest water nothing swims in the air, and nothing lies in the sand
+do
+	local low, at = 99, 0
+	for n = 0, 5400, 10 do local l = Sea.level(reef.x, reef.z, n) if l < low then low, at = l, n end end
+	check(low < -15, "a real ebb: " .. low)
+	workspace.CurrentCamera.CFrame = CFrame.new(reef.x, 25, reef.z)
+	local seen = 0
+	for n = 1, 200 do Life.step(0.05, at + n * 0.05, false) if n > 12 then for _, f in workspace:GetChildren() do if f.Name == "DiveLife" then for _, p in f:GetChildren() do local c = p.CFrame.Position local l = Sea.level(c.X, c.Z, at + n * 0.05) if c.Y ~= 0 then seen += 1 check(p.Name == "Part" or c.Y < l - 1, p.Name .. " in the air at ebb: " .. c.Y .. " over " .. l) end end end end end end
+	check(seen > 1000, "life at ebb: " .. seen)
+	workspace.CurrentCamera.CFrame = CFrame.new(0, 200, 0) for n = 1, 30 do tick(0.05) Life.step(0.05, clock, false) end
+end
 -- a place seen from above is only a hint, and what lies there doesn't show; under water it is whole again
 do
 	local Scene = lib("DiveScene")

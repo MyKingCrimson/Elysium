@@ -276,13 +276,39 @@ def reef_stack(x, z, h, r, seed, g):
 GLOW = {"Teal": (.30, 1.0, .88), "Violet": (.66, .50, 1.0), "Rose": (1.0, .42, .62)}
 
 
-def polyps(parts, each, seed, stones=(), kinds=("Teal", "Violet"), share=.2, size=.10):
+def stand(high, kind, seed):
+    """A thicket of thin branches that shines as a whole, about 12 studs wide: the source of a reef's light, still seen as coral from a ship's deck."""
+    g = np.random.default_rng(seed); out = []; tone = np.array(GLOW[kind])
+
+    def grow_(p, d, L, r, k):
+        e = p + d * L; low = np.clip(np.array([p[1], e[1]]) / high, 0, 1); c = np.stack([np.broadcast_to(tone * (.22 + .78 * t ** 1.3) + .18 * t ** 6, (4 if k == 0 else 3, 3)) for t in low])
+        n = 4 if k == 0 else 3; u = np.cross(d, (.3, .1, 1.0)); u /= np.linalg.norm(u); v = np.cross(d, u); a = np.arange(n + 1) / n * 2 * math.pi; R = np.cos(a)[:, None] * u + np.sin(a)[:, None] * v
+        out.append(quads(np.stack([p + R * r, e + R * r * (.7 if k < 3 else .3)]), 1, n, None, "glow", True, np.concatenate([c, c[:, :1]], 1)))
+        if k < 3:
+            for b in range(2 if k else 3):
+                q = d * .8 + g.normal(0, .42, 3); q[1] = abs(q[1]) * .8 + .45; grow_(e, q / np.linalg.norm(q), L * g.uniform(.62, .86), r * .7, k + 1)
+    for i in range(6):
+        a = i * 2.4 + g.normal(0, .25); o = 0 if i == 0 else g.uniform(1.4, 3.4); d = np.array([math.cos(a) * o * .10, 1.0, math.sin(a) * o * .10]); grow_(np.array([math.cos(a) * o, -.4, math.sin(a) * o]), d / np.linalg.norm(d), high * g.uniform(.26, .34) * (1 - .07 * o), .34, 0)
+    return join(out)[0]
+
+
+def stands(places, others, clams, seed):
+    """One stand near each of the places, on the clearest ground there. Two in six are violet, as the game paints their light."""
+    P = np.concatenate([m.P for m in others]); P = P[P[:, 1] > 1.5]; out = {}; at = []
+    for i, (x, z) in enumerate(places):
+        kind = "Violet" if i % 3 == 2 else "Teal"; tries = [(x + math.cos(a) * r, z + math.sin(a) * r) for r in (0, 5, 8, 11, 14) for a in np.arange(12) * .5236]
+        clear = [np.exp(-(np.hypot(P[:, 0] - a, P[:, 2] - b) / 5) ** 2).sum() + 60 * math.hypot(a - x, b - z) + 1e6 * any(math.hypot(a - c, b - d) < 13 for c, d in clams) for a, b in tries]
+        a, b = tries[int(np.argmin(clear))]; high = (20, 17, 22, 16, 19, 18)[i]; m = stand(high, kind, seed + i).move((a, 0, b)); out.setdefault(f"Glow{kind}", []).append(m); at.append((round(a), round(high * .55), round(b), kind))
+    return out, at
+
+
+def polyps(parts, each, seed, stones=(), kinds=("Teal", "Violet"), share=.2, size=.10, near=()):
     """The living light of a reef: one coral in five glows, in two colours a reef; the rest stays a dark shape. Lit rims, tips and beads are parts of their own
     (Neon in the game); a soft halo is painted on whatever stands near. Returns the parts and where the strongest lights are."""
     g = np.random.default_rng(seed); out = {f"Glow{k}": [] for k in GLOW}; spots = []; corals = [m for m in parts if m.mat == "coral" and np.linalg.norm(np.ptp(m.P, axis=0)) > 2.6]
     for m in (corals[i] for i in sorted(g.choice(len(corals), int(len(corals) * share), False))):
         c = m.P.mean(0); d = m.P - c; reach = np.linalg.norm(d * (1, 1.3, 1), axis=1) + d[:, 1] * .6; wide = reach.max(); pick = np.flatnonzero((reach > np.quantile(reach, .60)) & (m.N[:, 1] > -.25))
-        kind = kinds[int(c[0] * .021 + c[2] * .017 + 40) % 2]; tone = np.array(GLOW[kind])  # neighbours share a colour
+        kind = next((k for x, _, z, k in near if math.hypot(c[0] - x, c[2] - z) < 24), kinds[int(c[0] * .021 + c[2] * .017 + 40) % 2]); tone = np.array(GLOW[kind])  # neighbours share a colour
         edge = (reach.reshape(-1, 3) > np.quantile(reach, .72)).all(1); T = np.flatnonzero(np.repeat(edge, 3))  # the outermost skin itself: lit rims and tips
         if len(T): out[f"Glow{kind}"].append(Mesh(m.P[T] + m.N[T] * .035, m.N[T], None, tone * (.40 + .6 * np.clip((reach[T] / wide - .72) / .28, 0, 1))[:, None], "glow"))
         for i in g.choice(pick, min(each, len(pick)), False):
@@ -330,7 +356,13 @@ def gardens():
             S.append(box(1.3, h, .8, "stone", .12, (1.05, 1.05, 1.0)).move((x, h / 2 - .2, z), rot(90 - math.degrees(a), g.normal(0, 5), g.normal(0, 5)))); S.append(rock(.42, 1, .1, "shell", (1.5, 1.48, 1.42)).move((x, h + .1, z)))
             for j in range(3): S.append(box(.7, .08, .06, "shell", 0, (1.1, 1.1, 1.05)).move((math.cos(a) * (R - .46), h * .75 - j * .3, math.sin(a) * (R - .46)), rot(90 - math.degrees(a))))
     out["CountingStones"] = S; out["Silt"] = mounds(14, 16, 33, [(0, 14), (-20, -20), (40, 0), (-50, 30), (30, -70), (0, 70)], (.8, 2.2))
-    out["Life"] = garden(90, ((-90, 90), (-90, 90)), 21, 2.4, [(0, 0, 14)]); lit, spots = polyps(tall + low + fans, 16, 71); out.update(lit); gardens.spots = spots; return out
+    out["Life"] = garden(90, ((-90, 90), (-90, 90)), 21, 2.4, [(0, 0, 14)]); 
+    more, at = stands([(-52, -63), (82, 44), (20, 63), (44, 76), (38, 36), (-52, 46)], tall + low, clams, 90)
+    lit, _ = polyps(tall + low + fans, 16, 71, near=at)
+    for m in tall + low:  # what stands beside a stand catches its light
+        for x, y, z, kind in at: k = (np.exp(-(np.linalg.norm((m.P - (x, y, z)) * (1, .7, 1), axis=1) / 9) ** 2) * .4)[:, None]; m.C = m.C * (1 - k * .5) + np.array(GLOW[kind]) * k
+    for k, v in more.items(): lit[k] = lit.get(k, []) + v
+    out.update(lit); gardens.glow = at; return out
 
 
 def press():
@@ -403,9 +435,9 @@ def grave():
     out = {"Ship": put(longship(66, 8, 6.4, True), (0, -1.6, 0))}; out["Others"] = put(longship(50, 6.5, 5.4, False, 2), (34, -2.2, 14), -14, 0, 9) + put(longship(52, 6.5, 5.6, False, 3), (-36, -2.4, -10), 12, 2, -13)
     g = np.random.default_rng(6); F = []; ICE = []
     def sitter(C):  # a cloaked shape, only a shadow inside the ice
-        return [lathe([(1.0, 0), (1.05, .8), (.95, 1.9), (.7, 2.7), (.34, 3.0)], 9, "canvas", C, .12), rock((.46, .55, .5), 2, .08, "canvas", C).move((0, 3.4, -.12))]
+        return [lathe([(1.0, 0), (1.05, .8), (.95, 1.9), (.7, 2.7), (.34, 3.0)], 9, "rope", C, .12), rock((.46, .55, .5), 2, .08, "rope", C).move((0, 3.4, -.12))]
     for z in (-16.5, -5.5, 11, 16.5):
-        for s in (1, -1): F += put(sitter((.32, .38, .42)), (s * 3.4, 2.2, z), g.uniform(-12, 12), 6); m = rock((2.3, 3.2, 2.2), 2, .22, "ice", (1, 1, 1), int(g.integers(99)), .6).move((s * 3.4, 4.0, z)); ICE.append(m)
+        for s in (1, -1): F += put(sitter((.24, .32, .40)), (s * 3.4, 2.2, z), g.uniform(-12, 12), 6); m = rock((2.3, 3.2, 2.2), 2, .22, "ice", (1, 1, 1), int(g.integers(99)), .6).move((s * 3.4, 4.0, z)); ICE.append(m)
     for i, (x, z) in enumerate([(18, -26), (24, -30), (-20, 24), (-26, 30), (16, 38), (-14, -40)]):
         F += put(sitter((.3, .36, .4)), (x, 1.0, z), g.uniform(0, 360)); ICE.append(rock((2.6, 4.6, 2.4), 2, .3, "ice", (1, 1, 1), i, .5).move((x, 3.0, z)))
     P, g = scatter(26, ((-60, 60), (-60, 60)), 9)

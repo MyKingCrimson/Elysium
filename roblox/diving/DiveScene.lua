@@ -18,7 +18,7 @@ local Life = require(here.DiveLife) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
-local FLOOR = { Cells = { [0] = 20, 28, 36, 44 }, Cell = 16, Snap = 64, Rows = 6, Under = 0.8 } -- Rows = rows of corners set a frame; it lies Under studs below ground that was really built
+local FLOOR = { Cells = { [0] = 20, 28, 36, 44 }, Cell = 16, Snap = 64, Rows = 6, Under = 0.8, Ashore = 3 } -- Rows = rows of corners set a frame; it lies Under studs below ground that was really built; Ashore = seen from the air only where less water than this stands
 local WEED = { Max = { [0] = 0, 20, 45, 80 }, Cell = 22, Range = 110, Deepest = -95 }
 
 local folder: Folder
@@ -116,11 +116,18 @@ local function layRow(s: Sheet, j: number)
 	end
 end
 
-local function stepFloor(eye: Vector3)
+-- From a ship the sand would shine brown through the sea. It is drawn for divers, and for whoever walks where the tide has gone out.
+local function stepFloor(eye: Vector3, under: boolean, now: number)
 	if #sheets < 2 then
 		return
 	end
 	local shownNow, next_ = sheets[front], sheets[3 - front]
+	local seen = if under or Sea.level(eye.X, eye.Z, now) - bed(eye.X, eye.Z) < FLOOR.Ashore then 0 else 1
+	for _, s in sheets do
+		if s.part.Transparency ~= seen then
+			s.part.Transparency = seen
+		end
+	end
 	if busy then
 		for _ = 1, FLOOR.Rows do
 			if row > cells then
@@ -543,7 +550,7 @@ function Scene.step(dt: number, now: number, under: boolean)
 	if not Sea.covers(eye.X, eye.Z) or eye.Y > 60 then
 		return
 	end
-	stepFloor(eye)
+	stepFloor(eye, under, now)
 	Life.step(dt, now, under)
 	if under then
 		stepWeed(eye, now)

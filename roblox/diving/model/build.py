@@ -24,8 +24,4 @@ for name in want:
         n = save(f"{out}/{name}_Low.glb", {k: [lighter(m, low.get(m.mat, 1)) if m.mat in low else m for m in v] for k, v in groups.items()}); print(name + "_Low", sum(n.values()), "triangles,", len(n), "meshes"); print("  ", n)
         groups = {k: [thin(m, most[m.mat]) if m.mat in most else m for m in join(v)] for k, v in groups.items()}
     n = save(f"{out}/{name}.glb", groups); print(name, sum(n.values()), "triangles,", len(n), "meshes, largest", max(n.values()), f"{time.time() - t:.0f}s"); print("  ", n)
-    if name == "Gardens":  # for DiveSites.glow: the strongest lights, far enough from each other
-        far = []
-        for x, y, z, kind, wide in sorted(sites.gardens.spots, key=lambda q: -q[4]):
-            if all((x - a) ** 2 + (z - b) ** 2 > 18 ** 2 for a, _, b, _ in far): far.append((round(x), round(y), round(z), kind))
-        print("   glow:", far[:12])
+    if name == "Gardens": print("   DiveSites.glow:", sites.gardens.glow)

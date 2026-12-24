@@ -52,6 +52,7 @@ local function dress(p, mat, group)
 	p.Anchored, p.CanTouch, p.CanQuery = true, false, SOLID[mat] == true
 	p.CanCollide = SOLID[mat] == true
 	p.CastShadow = SOLID[mat] == true
+	p.Transparency = if mat == "ice" then 0.5 else 0
 	p.DoubleSided = THIN[mat] == true
 	p.Color, p.Material = Color3.new(1, 1, 1), Enum.Material.SmoothPlastic
 	p.CollisionFidelity = if SOLID[mat] then Enum.CollisionFidelity.PreciseConvexDecomposition else Enum.CollisionFidelity.Box

@@ -18,7 +18,7 @@ local Life = {}
 
 export type School = { x: number, y: number, z: number, wide: number, round: number, turn: number, seed: number, size: number, light: boolean }
 export type Jelly = { x: number, y: number, z: number, r: number, seed: number, tint: number }
-type Home = { school: School?, jellies: { Jelly } }
+type Home = { school: School?, jellies: { Jelly }, bed: number } -- heights are those of high water; bed = the ground there
 
 local function hash(a: number, b: number): number
 	return (math.sin(a * 127.1 + b * 311.7) * 43758.5453) % 1
@@ -29,7 +29,7 @@ end
 function Life.home(i: number, j: number): Home
 	local cell = LIFE.Cell
 	local x, z = (i + 0.2 + 0.6 * hash(i, j)) * cell, (j + 0.2 + 0.6 * hash(j + 5, i)) * cell
-	local home: Home = { jellies = {} }
+	local home: Home = { jellies = {}, bed = -math.huge }
 	if not Sea.covers(x, z) then
 		return home
 	end
@@ -37,23 +37,31 @@ function Life.home(i: number, j: number): Home
 	if bed > LIFE.Shallow then
 		return home
 	end
+	home.bed = bed
 	local reef = Sea.region(x, z) == "reefs"
 	local h = hash(i + 3, j + 9)
 	if h < (if reef then LIFE.SchoolsReef else LIFE.Schools) then
 		local wide = 7 + 5 * hash(j, i + 2)
 		-- half of them just under the surface, where a ship sees them; the rest over the ground
-		local y = if hash(i, j + 4) < 0.5 then -(8 + 14 * hash(i + 1, j)) else bed + 10 + 12 * hash(i + 1, j)
+		local y = if hash(i, j + 4) < 0.5 then -(14 + 12 * hash(i + 1, j)) else bed + 10 + 12 * hash(i + 1, j)
 		home.school = {
-			x = x, y = math.clamp(y, bed + 6, -7), z = z, wide = wide, round = 14 + 10 * hash(j + 2, i),
+			x = x, y = math.max(math.min(y, -14), bed + 6), z = z, wide = wide, round = 14 + 10 * hash(j + 2, i),
 			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < LIFE.LitSchools,
 		}
 	end
 	local n = if hash(i + 21, j) < (if reef then LIFE.BloomsReef else LIFE.Blooms) then 3 + math.floor(4 * hash(i, j + 21)) else 0 -- one large, the others small, close together
 	for k = 1, n do
 		local a, b, c = hash(i + k, j + 31), hash(j + k, i + 37), hash(i + k * 3, j + k)
-		table.insert(home.jellies, { x = x + (a - 0.5) * 38, y = math.max(bed + 9, -LIFE.Deepest * (0.12 + 0.88 * b)), z = z + (c - 0.5) * 38, r = if k == 1 then 3 + 3 * a else 0.9 + 1.8 * c * a, seed = (a + b + c) * 50, tint = if reef then 1 + k % 2 else 1 + math.floor(h * 2.999) })
+		local r = if reef then (if k == 1 then 4.5 + 2.5 * a else 2.6 + 1.4 * c) elseif k == 1 then 3 + 3 * a else 0.9 + 1.8 * c * a
+		local down = if reef then math.max(10 + 16 * b, 6.5 + r) else math.max(LIFE.Deepest * (0.12 + 0.88 * b), 13 + r) -- on a reef a ship sees them; everywhere the top stays in the water while they rise and sink
+		table.insert(home.jellies, { x = x + (a - 0.5) * 38, y = math.max(bed + 9, -down), z = z + (c - 0.5) * 38, r = r, seed = (a + b + c) * 50, tint = if reef then 1 + k % 2 else 1 + math.floor(h * 2.999) })
 	end
 	return home
+end
+
+-- What swims high goes down with the tide; what lives deep stays. At ebb there may be no water left for either.
+function Life.ride(y: number, bed: number, level: number): number
+	return if y > LIFE.Rides then math.max(y + math.min(0, level), bed + 6) else y
 end
 
 ---------------------------------------------------------------------- how they move
@@ -90,7 +98,7 @@ end
 
 type ShownSchool = { kind: "school", s: School, parts: { BasePart } }
 type ShownJelly = { kind: "jelly", j: Jelly, parts: { BasePart } }
-type Shown = { [string]: { school: ShownSchool?, jellies: { ShownJelly } } }
+type Shown = { [string]: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number } } } -- high = the heights at high water, the school first
 
 local shown: Shown = {}
 local spare: { [string]: { BasePart } } = {}
@@ -142,8 +150,23 @@ local function putAway(key: string)
 	end
 end
 
+-- A bell is three, one in the other: the outer one dim, the heart nearly white. What shines by itself has no shade, so one alone looks flat.
+local HEARTS = { { wide = 0.74, up = 0.235 }, { wide = 0.46, up = 0.266 } }
+local function jellyTone(own: Color3, k: number): Color3
+	if k == 1 then
+		return own:Lerp(Theme.Dive.Life.Deep, 0.42)
+	elseif k <= 4 then
+		return own:Lerp(Theme.Dive.Life.Deep, 0.12 * (k - 1) - 0.02)
+	end
+	return if k == 5 then own else own:Lerp(Color3.new(1, 1, 1), 0.8)
+end
+
 local function bringOut(key: string, home: Home, level: number)
-	local made: { school: ShownSchool?, jellies: { ShownJelly } } = { jellies = {} }
+	local made: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number } } = { jellies = {}, home = home, high = {} }
+	made.high[1] = if home.school then home.school.y else 0
+	for k, j in home.jellies do
+		made.high[k + 1] = j.y
+	end
 	local s = home.school
 	if s then
 		local n = math.min(LIFE.Each[level], LIFE.Fish[level] - fish)
@@ -168,9 +191,12 @@ local function bringOut(key: string, home: Home, level: number)
 		for k = 1, 3 do
 			parts[k + 1] = part("JellyArms" .. k, Vector3.new(1.2, 0.9, 1.2))
 		end
+		for k = 5, 6 do
+			parts[k] = part("JellyBell", Vector3.new(2, 1, 2))
+		end
 		for k, p in parts do
 			p.Material = Enum.Material.Neon
-			p.Color = Theme.Dive.Life.Glow[j.tint]:Lerp(Theme.Dive.Life.Deep, 0.12 * k)
+			p.Color = jellyTone(Theme.Dive.Life.Glow[j.tint], k)
 		end
 		jellies += 1
 		table.insert(made.jellies, { kind = "jelly", j = j, parts = parts } :: ShownJelly)
@@ -208,8 +234,14 @@ local function drawJelly(d: ShownJelly, now: number)
 	local up = Vector3.new(on.X * 0.35, 2.4, on.Z * 0.35).Unit
 	local turn = CFrame.lookAt(Vector3.zero, up:Cross(Vector3.new(0, 0, 1)), up)
 	local r = j.r * (1 - 0.26 * together)
-	d.parts[1].Size = Vector3.new(r * 2, j.r * (1 + 0.22 * together), r * 2)
+	local high = j.r * (1 + 0.22 * together)
+	d.parts[1].Size = Vector3.new(r * 2, high, r * 2)
 	move(d.parts[1], turn + at)
+	for k, heart in HEARTS do
+		local p = d.parts[k + 4]
+		p.Size = Vector3.new(r * 2 * heart.wide, high * 0.6, r * 2 * heart.wide)
+		move(p, turn + (at + up * (high * heart.up)))
+	end
 	for k = 1, 3 do -- the arms follow late, each piece later than the one above it
 		local then_ = now - k * 0.32
 		local drawn = Life.beat(then_, j.seed)
@@ -239,24 +271,43 @@ local handed = false
 local function tone(under: boolean, now: number, eye: Vector3)
 	local night, still = if clear then clear.night(Lighting.ClockTime) else 0, Sea.level(eye.X, eye.Z, now)
 	local spots = {}
-	local function shine(x: number, y: number, z: number, radius: number, own: Color3)
+	local glow = if under then Theme.Dive.Life.Glow else Theme.Sea.Glow or Theme.Dive.Life.Glow -- the violet of the divers turns red over dark water
+	local function shine(x: number, y: number, z: number, radius: number, own: Color3, most: number)
 		if not under then
-			table.insert(spots, { x = x, y = y, z = z, radius = radius, colour = own, strength = (0.25 + 0.75 * night) * math.clamp(1.2 - (still - y) / 160, 0, 1) * LIFE.Shine, light = true })
+			table.insert(spots, { x = x, y = y, z = z, radius = radius, colour = own, strength = (0.25 + 0.75 * night) * math.clamp(1.2 - (still - y) / 160, 0, 1) * most, light = true })
 		end
 	end
-	for _, home in shown do
+	local bells: { Jelly } = {}
+	for key, home in shown do
+		if key ~= "asked" then -- down with the tide, and away where the sand falls dry
+			local x, z = if home.school then home.school.s.x else home.jellies[1] and home.jellies[1].j.x, if home.school then home.school.s.z else home.jellies[1] and home.jellies[1].j.z
+			if x and z then
+				local water = Sea.level(x, z, now)
+				if water - home.home.bed < LIFE.Least then
+					putAway(key)
+					continue
+				end
+				if home.school then
+					home.school.s.y = Life.ride(home.high[1], home.home.bed, water)
+				end
+				for k, d in home.jellies do
+					d.j.y = Life.ride(home.high[k + 1], home.home.bed, water)
+				end
+			end
+		end
 		local s = home.school
 		if s then
-			local own = if s.s.light then Theme.Dive.Life.Glow[1 + math.floor(s.s.seed) % 2] else Theme.Dive.Life.Fish
+			local own = if s.s.light then glow[1 + math.floor(s.s.seed) % 2] else Theme.Dive.Life.Fish
 			local c = Life.fromAbove(own, s.s.light, s.s.x, s.s.y, s.s.z, under, now)
 			for _, p in s.parts do
 				p.Color = c
 			end
 		end
 		for _, d in home.jellies do
-			local own = Theme.Dive.Life.Glow[if under then d.j.tint else 1 + d.j.tint % 2] -- from a ship a rose shine looks like blood in the water
+			local own = glow[if under then d.j.tint else 1 + d.j.tint % 2] -- from a ship a rose shine looks like blood in the water
+			table.insert(bells, d.j)
 			for k, p in d.parts do
-				p.Color = Life.fromAbove(own:Lerp(Theme.Dive.Life.Deep, 0.12 * (k - 1)), true, d.j.x, d.j.y, d.j.z, under, now)
+				p.Color = Life.fromAbove(jellyTone(own, k), true, d.j.x, d.j.y, d.j.z, under, now)
 			end
 		end
 	end
@@ -265,7 +316,15 @@ local function tone(under: boolean, now: number, eye: Vector3)
 		for i = 1, math.min(LIFE.Glows, #site.glow) do -- a light without a source looks wrong: few of them, each exactly on its own corals
 			local g = site.glow[i]
 			local x, z = Sites.place(site, g.x, g.z)
-			shine(x, site.floor + g.y, z, LIFE.GlowWide, Theme.Dive.Life.Glow[if i % 3 == 0 then 2 else 1]) -- one group in three violet, the others blue-green
+			shine(x, site.floor + g.y, z, LIFE.GlowWide, glow[g.tint], LIFE.Shine)
+		end
+		-- the two largest jellyfish carry a small light of their own
+		table.sort(bells, function(a, b)
+			return a.r > b.r
+		end)
+		for i = 1, math.min(LIFE.Bells, #bells) do
+			local at = drift(bells[i], now)
+			shine(at.X, at.Y, at.Z, LIFE.BellWide, glow[1 + bells[i].tint % 2], LIFE.BellShine)
 		end
 	end
 	if clear and (handed or #spots > 0) then
@@ -374,7 +433,10 @@ function Life.step(dt: number, now: number, under: boolean)
 						local dx, dz = (ci + i + 0.5) * cell - eye.X, (cj + j + 0.5) * cell - eye.Z
 						local key = (ci + i) .. ":" .. (cj + j)
 						if math.max(math.abs(i), math.abs(j)) == ring and dx * dx + dz * dz < range * range and not shown[key] then
-							bringOut(key, Life.home(ci + i, cj + j), level)
+							local home = Life.home(ci + i, cj + j)
+							if Sea.level((ci + i + 0.5) * cell, (cj + j + 0.5) * cell, now) - home.bed >= LIFE.Least + 1 then
+								bringOut(key, home, level)
+							end
 						end
 					end
 				end
@@ -390,6 +452,7 @@ function Life.step(dt: number, now: number, under: boolean)
 				local at: Vector3 = asked
 				local y = at.Y - 6
 				bringOut("asked", {
+					bed = -math.huge,
 					school = { x = at.X, y = y + 4, z = at.Z, wide = 9, round = 15, turn = 0.28, seed = 8, size = 1, light = true },
 					jellies = { { x = at.X + 9, y = y, z = at.Z, r = 3, seed = 3, tint = 1 }, { x = at.X - 8, y = y + 3, z = at.Z + 6, r = 2, seed = 9, tint = 2 }, { x = at.X, y = y - 3, z = at.Z - 9, r = 4.4, seed = 21, tint = 3 } },
 				}, level)
