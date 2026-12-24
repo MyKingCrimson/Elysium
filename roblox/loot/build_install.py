@@ -15,6 +15,8 @@ _mod = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(_mod)
 PATCHES, NEW = _mod.PATCHES, _mod.NEW
 NAME = getattr(_mod, 'NAME', 'Loot')
 OUT = getattr(_mod, 'OUT', 'install_loot.lua')
+UNDO = getattr(_mod, 'UNDO', None)  # a file name: also write a script that takes the set out again
+MARK = getattr(_mod, 'MARK', None)
 
 def long(s):
     n = 1
@@ -31,6 +33,21 @@ def dry(folder):
             if n != 1: print('ANCHOR', n, path, a[:60].replace('\n', ' ')); ok = False
             src = src.replace(a, r)
     return ok
+
+KEEP = r'''
+local first = not ServerStorage:FindFirstChild("__NAME__InstallBackup")'''
+KEEP_NEW = r'''
+if first then -- what stood in the place of a new script comes back with the undo
+	for _, n in ipairs(NEW) do
+		local was = find(n.path)
+		if was then
+			local copy = was:Clone()
+			copy.Name = n.path
+			if copy:IsA("BaseScript") then copy.Disabled = true end
+			copy.Parent = backup
+		end
+	end
+end'''
 
 def build():
     out = ['-- Elysium: %s installer.' % NAME,
@@ -116,7 +133,84 @@ rv.Value = os.date("%Y-%m-%d %H:%M") .. "\n" .. table.concat(report, "\n")
 rv.Parent = ServerStorage
 print("[__NAME__Install] done: " .. #planned .. " patched, " .. #NEW .. " written")
 ''')
+    if UNDO:
+        text = out[-1]
+        a, b = 'local ServerStorage = game:GetService("ServerStorage")\n', '-- 3. new scripts'
+        assert text.count(a) == 1 and text.count('\n' + b) == 1
+        text = text.replace(a, a.rstrip('\n') + KEEP + '\n').replace('\n' + b, KEEP_NEW + '\n' + b)
+        out[-1] = text
     return ('\n'.join(out) + '\n').replace('__NAME__', NAME)
+
+def undo():
+    """the way back: every hunk out again, new scripts away, replaced ones back; nothing is touched unless all of it can be"""
+    out = ['-- Elysium: takes the %s set out again. Built by roblox/loot/build_install.py.' % NAME,
+           '-- Run in Edit mode from the command bar. Safe to run twice. Imported models stay where they are.',
+           'local FORCE = false -- true: scripts whose lines were changed since go back to their backup whole (loses what others added after the install)',
+           'local NEW, PATCHES = {}, {}']
+    for path, _, _ in NEW:
+        out.append('table.insert(NEW, %r)' % path)
+    for path, ps in PATCHES:
+        out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in ps)))
+    out.append(r'''local MARK = "__MARK__"
+local ServerStorage = game:GetService("ServerStorage")
+local report = {}
+local function log(s) table.insert(report, s) print("[__NAME__Undo] " .. s) end
+local function find(path)
+	local node = game
+	for part in string.gmatch(path, "[^%.]+") do
+		node = node and (node == game and game:GetService(part) or node:FindFirstChild(part))
+	end
+	return node
+end
+local backup = ServerStorage:FindFirstChild("__NAME__InstallBackup")
+assert(backup, "no __NAME__InstallBackup: this set is not installed here")
+-- 1. work out every source first
+local planned = {}
+for _, p in ipairs(PATCHES) do
+	local s = find(p.path)
+	if s then
+		local src = s.Source:gsub("\r\n", "\n")
+		for i = #p.hunks, 1, -1 do
+			local a, r = p.hunks[i][1], p.hunks[i][2]
+			local at = string.find(src, r, 1, true)
+			if at then
+				src = src:sub(1, at - 1) .. a .. src:sub(at + #r)
+			end
+		end
+		if string.find(src, MARK, 1, true) then
+			local was = backup:FindFirstChild(p.path)
+			assert(FORCE and was, "changed since the install, nothing touched: " .. p.path .. " (set FORCE to put its backup back)")
+			src = was.Source
+			log("backup put back whole: " .. p.path)
+		end
+		table.insert(planned, { script = s, source = src, path = p.path })
+	end
+end
+-- 2. patched scripts back
+for _, p in ipairs(planned) do
+	p.script.Source = p.source
+	log("cleaned " .. p.path)
+end
+-- 3. new scripts away, or back to what stood there. Children first, so a parent takes nothing along
+for i = #NEW, 1, -1 do
+	local path = NEW[i]
+	local s, was = find(path), backup:FindFirstChild(path)
+	if s and was and was.ClassName == s.ClassName then
+		s.Source = was.Source
+		log("put back " .. path)
+	elseif s then
+		s:Destroy()
+		log("removed " .. path)
+	end
+end
+backup:Destroy()
+local rv = ServerStorage:FindFirstChild("__NAME__InstallReport") or Instance.new("StringValue")
+rv.Name = "__NAME__InstallReport"
+rv.Value = os.date("%Y-%m-%d %H:%M") .. " undone\n" .. table.concat(report, "\n")
+rv.Parent = ServerStorage
+print("[__NAME__Undo] done")
+''')
+    return ('\n'.join(out) + '\n').replace('__NAME__', NAME).replace('__MARK__', MARK)
 
 if __name__ == '__main__':
     if len(sys.argv) > 2 and sys.argv[1] == '--dry':
@@ -124,3 +218,7 @@ if __name__ == '__main__':
     dst = os.path.join(REPO, 'roblox', 'install', OUT)
     open(dst, 'w', encoding='utf-8', newline='\n').write(build())
     print('wrote', dst, os.path.getsize(dst))
+    if UNDO:
+        dst = os.path.join(REPO, 'roblox', 'install', UNDO)
+        open(dst, 'w', encoding='utf-8', newline='\n').write(undo())
+        print('wrote', dst, os.path.getsize(dst))

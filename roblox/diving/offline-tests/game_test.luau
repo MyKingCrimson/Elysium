@@ -1,11 +1,12 @@
 -- One server and one client in one world, on the sea thread's real water: swim out, dive, take, lift, drown, open a held place.
+LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
 for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
 for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear" } do place(n, RS) end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
-place("QualityService", RS, { GetLevel = function() return 3 end, OnChanged = function() end })
+place("QualityService", RS, { GetLevel = function() return LEVEL or 3 end, OnChanged = function(fn) table.insert(LEVELS, fn) end })
 local hex = Color3.fromHex
 local theme = { Color = {}, Sea = { foam = hex("#ffffff"), orchard = { deep = hex("#1d3d47") }, reefs = { deep = hex("#14505a") } } }
 THEME(theme, hex)
@@ -226,6 +227,11 @@ do
 	local there = look(-30, true) check(there and there:FindFirstChild("Stone").Color.R == 1 and shell.LocalTransparencyModifier ~= 1, "whole under water")
 	there = look(25, false) check(there:FindFirstChild("Stone").Color.R < 0.6 and there:FindFirstChild("Glow").Color.R < 0.6, "only a hint from above: " .. there:FindFirstChild("Stone").Color.R) check(shell.LocalTransparencyModifier == 1, "a find doesn't show from the deck")
 	there = look(-30, true) check(there:FindFirstChild("Stone").Color.R == 1 and shell.LocalTransparencyModifier == 0, "whole again")
+	-- weak devices get the light version, at once when the level changes, and the full one again after it
+	local low = make("Model", reef.model .. "_Low", models) local few = make("Part", "Few", low) few.Color, few.Material = Color3.new(1, 1, 1), "Enum.Material.Slate" few.CFrame = CFrame.new(reef.x, reef.floor + 12, reef.z)
+	local function level(n) LEVEL = n for _, fn in LEVELS do fn(n) end return look(-30, true) end
+	there = level(0) check(there:FindFirstChild("Few") and not there:FindFirstChild("Stone"), "light on the lowest")
+	there = level(3) check(there:FindFirstChild("Stone") and not there:FindFirstChild("Few"), "full on high")
 	find:Destroy()
 end
 -- everything sleeps when nobody is there

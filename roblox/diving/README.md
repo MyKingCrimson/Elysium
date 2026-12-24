@@ -10,9 +10,11 @@ The user's words (24 December): "a proper swimming and diving mechanic that lets
 
 ## Build and test
 - `python3 roblox/loot/build_install.py --set diving` writes `roblox/install/install_diving.lua`. Order: movement, sea, ships, leviathans, diving.
+- The same command writes `undo_diving.lua` (`UNDO` in `patches.py`): it takes every one of diving's lines out again and puts the sea's `SeaSwim` back. If another thread changed a line inside one of ours, it stops before it touches anything. `python3 roblox/diving/offline-tests/install_test.py <luau> [folder of exported scripts]` proves both ways.
 - `python3 roblox/diving/offline-tests/run.py <luau> <roblox/sea/src/shared>`: the rules, then a server and a client on the sea's real water.
 - `python3 roblox/diving/film/run.py <luau> <roblox folder with the movement rework> <scene>`: the swimmer's frames for pictures. Scenes: `dive`, `held`, `swim`, `pearl`, `eel`.
 - `film/scenes/`: the pages that draw those frames (three.js, headless; `shoot.cjs`, then `join.sh`). `surf.js` runs inside the sea's own viewer (`sea/viewer/`). Working paths are at the top of each file.
+- `model/arrange.py MODELS OUT` writes `arrange_models.lua` (puts the 210 imported meshes in place, dressed, and stops if the import changed size or direction) and the brightened pictures for Roblox. Studio plan: project file `diving/STUDIO-TURN.md`.
 - `model/build.py OUT [site]`: the ruins and finds as glb, `model/textures.py OUT`: their pictures. Needs numpy, scipy and bpy. Finished files: project files `diving/models/`.
 
 ## On the swell
@@ -22,7 +24,7 @@ A swimmer moves with the speed of the water below and swims only on top of it (`
 Holding the prompt brings the diver to the find, always at the same arm's length (`DiveMove.facing`, `DiveMove.take`, pose `take` in `SwimPose`): the head stays over the rim, only a hand goes in, lifts it out and holds it for a second. Chests and clams are taken from the side they open to (`hand`, `front` in `DiveSites.Kinds`). Swimming on lets go at once. Numbers: `Config.Move.Take`; `film/reach.py` measures the gaps. The server knows nothing of it: what is given is still decided by `DiveService`.
 
 ## Triangles of the models
-Street 60,472, Barge 59,481, Jaeger 61,930, Gardens 193,151 (41 meshes, largest 8,201; the heavy one, to be thinned on low quality once measured in Studio), Press 31,664, TollFleet 57,967, Grave 22,438, Offering 82,784 all 16 finds together 23,286. Only one site is ever in sight. A piece of a shoal (eight fish) 280, a jellyfish 464, the moray 3,538 near and 1,618 far.
+Street 60,472, Barge 59,481, Jaeger 61,930, Gardens 113,062 (26 meshes; was 193,151 before `thin` in `model/kit.py`), Gardens_Low 89,156 (24 meshes, quality levels 0 and 1, `Look.LightUpTo`), Press 31,664, TollFleet 57,967, Grave 22,438, Offering 82,784 all 16 finds together 23,286. Only one site is ever in sight. A piece of a shoal (eight fish) 280, a jellyfish 464, the moray 3,538 near and 1,618 far.
 
 ## Life
 `DiveLife`: the same squares of the sea hold the same shoals and jellyfish for everybody, worked out on each client, nothing sent. By quality level at most 12 / 30 / 50 / 72 pieces of eight fish and 4 / 8 / 14 / 20 jellyfish, moved with one BulkMoveTo; beyond 120 studs every fourth frame. Shoals part before a diver. One coral in five glows, in two colours (`model/sites.py`, `polyps`); `DiveSites.glow` says where the few real lights go.

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the things a diver sees: the sea floor, the sites' models, weed, lamps, bubbles, eels, fish and jellyfish (through DiveEel and DiveLife), lift bladders, splashes.
--- Dependencies: DiveSites, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle), ShipClient.Wakes. Client only.
+-- Dependencies: DiveSites, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle; <model>_Low is the light one), ShipClient.Wakes. Client only.
 -- Public: start(), step(dt, now, under), splash(position, strength), shipNear(position) -> boolean, kit(kit) (shortens holds with a diver's hook).
 
 local AssetService = game:GetService("AssetService")
@@ -282,6 +282,15 @@ local function cover(child: Instance)
 	end
 end
 
+-- another quality level may want the other version of a place: put all away, the next look brings the right one
+local function changeSites()
+	for id, model in standing do
+		standing[id] = nil
+		shades[model] = nil
+		model:Destroy()
+	end
+end
+
 local function stepSites(eye: Vector3)
 	local models = ReplicatedStorage:FindFirstChild("DiveModels")
 	if not models then
@@ -291,9 +300,11 @@ local function stepSites(eye: Vector3)
 		local near = (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
 		local model = standing[site.id]
 		if near and not model then
-			local source = models:FindFirstChild(site.model)
+			local light = Quality.GetLevel() <= LOOK.LightUpTo and models:FindFirstChild(site.model .. "_Low")
+			local source = light or models:FindFirstChild(site.model)
 			if source and source:IsA("Model") then
 				local copy = source:Clone()
+				copy.Name = site.model
 				copy:PivotTo(CFrame.new(site.x, site.floor, site.z) * CFrame.Angles(0, site.yaw, 0))
 				copy.Parent = folder
 				standing[site.id] = copy
@@ -547,6 +558,7 @@ function Scene.start()
 	folder.Name = "DiveScene"
 	folder.Parent = workspace
 	buildSplash()
+	Quality.OnChanged(changeSites)
 	task.spawn(function()
 		buildFloor(Quality.GetLevel())
 		Quality.OnChanged(buildFloor)

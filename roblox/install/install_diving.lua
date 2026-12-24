@@ -140,6 +140,7 @@ Config.Look = {
 	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
 	Clear = 0.07, -- share of the sight that is clear; from there the water thickens to one flat colour
 	Range = 320, -- finds, weed and eels are only drawn this near
+	LightUpTo = 1, -- quality levels 0 to this one stand the light version of a place (<model>_Low), where there is one
 	Fade = 0.35, -- seconds for the eye to change between air and water
 }
 
@@ -1847,7 +1848,7 @@ return DiveEel
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveScene', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the things a diver sees: the sea floor, the sites' models, weed, lamps, bubbles, eels, fish and jellyfish (through DiveEel and DiveLife), lift bladders, splashes.
--- Dependencies: DiveSites, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle), ShipClient.Wakes. Client only.
+-- Dependencies: DiveSites, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle; <model>_Low is the light one), ShipClient.Wakes. Client only.
 -- Public: start(), step(dt, now, under), splash(position, strength), shipNear(position) -> boolean, kit(kit) (shortens holds with a diver's hook).
 
 local AssetService = game:GetService("AssetService")
@@ -2129,6 +2130,15 @@ local function cover(child: Instance)
 	end
 end
 
+-- another quality level may want the other version of a place: put all away, the next look brings the right one
+local function changeSites()
+	for id, model in standing do
+		standing[id] = nil
+		shades[model] = nil
+		model:Destroy()
+	end
+end
+
 local function stepSites(eye: Vector3)
 	local models = ReplicatedStorage:FindFirstChild("DiveModels")
 	if not models then
@@ -2138,9 +2148,11 @@ local function stepSites(eye: Vector3)
 		local near = (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius + LOOK.Range) ^ 2
 		local model = standing[site.id]
 		if near and not model then
-			local source = models:FindFirstChild(site.model)
+			local light = Quality.GetLevel() <= LOOK.LightUpTo and models:FindFirstChild(site.model .. "_Low")
+			local source = light or models:FindFirstChild(site.model)
 			if source and source:IsA("Model") then
 				local copy = source:Clone()
+				copy.Name = site.model
 				copy:PivotTo(CFrame.new(site.x, site.floor, site.z) * CFrame.Angles(0, site.yaw, 0))
 				copy.Parent = folder
 				standing[site.id] = copy
@@ -2394,6 +2406,7 @@ function Scene.start()
 	folder.Name = "DiveScene"
 	folder.Parent = workspace
 	buildSplash()
+	Quality.OnChanged(changeSites)
 	task.spawn(function()
 		buildFloor(Quality.GetLevel())
 		Quality.OnChanged(buildFloor)
@@ -4605,6 +4618,7 @@ for _, p in ipairs(PATCHES) do
 end
 -- 2. back up what will change
 local ServerStorage = game:GetService("ServerStorage")
+local first = not ServerStorage:FindFirstChild("DivingInstallBackup")
 local backup = ServerStorage:FindFirstChild("DivingInstallBackup") or Instance.new("Folder")
 backup.Name = "DivingInstallBackup"
 backup.Parent = ServerStorage
@@ -4614,6 +4628,17 @@ for _, p in ipairs(planned) do
 		copy.Name = p.path
 		if copy:IsA("BaseScript") then copy.Disabled = true end
 		copy.Parent = backup
+	end
+end
+if first then -- what stood in the place of a new script comes back with the undo
+	for _, n in ipairs(NEW) do
+		local was = find(n.path)
+		if was then
+			local copy = was:Clone()
+			copy.Name = n.path
+			if copy:IsA("BaseScript") then copy.Disabled = true end
+			copy.Parent = backup
+		end
 	end
 end
 -- 3. new scripts (replaced whole: they belong to this feature only)

@@ -3,9 +3,10 @@
   python3 build.py OUT_DIR [site|Finds|Life ...]      SHIP_MODELS = folder with jaeger.glb and whiteoak.glb"""
 import sys, time
 import finds, life, sites
-from kit import save, shade
+from kit import join, lighter, save, shade, thin
 
 out = sys.argv[1]; want = sys.argv[2:] or [*sites.SITES, "Finds", "Life"]
+THIN = {"Gardens": ({"coral": .52, "stone": .60}, {"coral": .40, "stone": .36, "silt": .6, "glow": .5})}  # share of the triangles that stays, by material
 for name in want:
     t = time.time()
     if name == "Finds":
@@ -18,6 +19,10 @@ for name in want:
         flat = shade([m for v in groups.values() for m in v]); i = 0
         for k, v in groups.items():
             groups[k] = flat[i:i + len(v)]; i += len(v)
+    if name in THIN:  # the full place, and a lighter one for weak devices (DiveScene takes <Site>_Low there)
+        most, low = THIN[name]
+        n = save(f"{out}/{name}_Low.glb", {k: [lighter(m, low.get(m.mat, 1)) if m.mat in low else m for m in v] for k, v in groups.items()}); print(name + "_Low", sum(n.values()), "triangles,", len(n), "meshes"); print("  ", n)
+        groups = {k: [thin(m, most[m.mat]) if m.mat in most else m for m in join(v)] for k, v in groups.items()}
     n = save(f"{out}/{name}.glb", groups); print(name, sum(n.values()), "triangles,", len(n), "meshes, largest", max(n.values()), f"{time.time() - t:.0f}s"); print("  ", n)
     if name == "Gardens":  # for DiveSites.glow: the strongest lights, far enough from each other
         far = []

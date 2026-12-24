@@ -119,6 +119,7 @@ Config.Look = {
 	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
 	Clear = 0.07, -- share of the sight that is clear; from there the water thickens to one flat colour
 	Range = 320, -- finds, weed and eels are only drawn this near
+	LightUpTo = 1, -- quality levels 0 to this one stand the light version of a place (<model>_Low), where there is one
 	Fade = 0.35, -- seconds for the eye to change between air and water
 }
 

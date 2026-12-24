@@ -262,6 +262,41 @@ def shade(parts, silt=(.62, .66, .56), floor=0.0, reach=9.0, rays=20, silted=.75
     return parts
 
 
+def thin(m, share):
+    """The same shape with `share` of its triangles, taken where they matter least. Blender's own collapse; colour, normals and picture come along."""
+    import bpy
+    P, inv = np.unique(np.round(m.P, 3), axis=0, return_inverse=True); T = inv.ravel().reshape(-1, 3)
+    ok = (T[:, 0] != T[:, 1]) & (T[:, 1] != T[:, 2]) & (T[:, 0] != T[:, 2]); keep = np.repeat(ok, 3); T = T[ok]
+    d = bpy.data.meshes.new("thin"); d.from_pydata(P.tolist(), [], T.tolist())
+    if len(d.polygons) != len(T): raise ValueError("faces lost")
+    uv = d.uv_layers.new(name="uv"); uv.data.foreach_set("uv", m.U[keep].astype(np.float32).ravel())
+    for name, a in (("tone", m.C), ("way", m.N)):
+        d.color_attributes.new(name, "FLOAT_COLOR", "CORNER").data.foreach_set("color", np.c_[a[keep], np.ones(keep.sum())].astype(np.float32).ravel())
+    o = bpy.data.objects.new("thin", d); bpy.context.scene.collection.objects.link(o); c = o.modifiers.new("d", "DECIMATE"); c.ratio = share; c.use_collapse_triangulate = True
+    q = o.evaluated_get(bpy.context.evaluated_depsgraph_get()).to_mesh(); n = len(q.loops)
+    def read(data, key, w): a = np.empty(n * w, np.float32); data.foreach_get(key, a); return a.reshape(n, w).astype(float)
+    V = np.empty(len(q.vertices) * 3, np.float32); q.vertices.foreach_get("co", V); at = np.empty(n, np.int32); q.loops.foreach_get("vertex_index", at)
+    assert n == len(q.polygons) * 3; N = read(q.color_attributes["way"].data, "color", 4)[:, :3]; N /= np.linalg.norm(N, axis=1)[:, None] + 1e-9
+    r = Mesh(V.reshape(-1, 3)[at].astype(float), N, read(q.uv_layers["uv"].data, "uv", 2), read(q.color_attributes["tone"].data, "color", 4)[:, :3], m.mat)
+    o.to_mesh_clear(); bpy.data.objects.remove(o); bpy.data.meshes.remove(d); return r
+
+
+def lighter(m, share, twigs=.45):
+    """`thin` for one thing at a time: what is made of many small pieces (branches, beads) loses its smallest twigs and keeps the rest whole."""
+    _, inv = np.unique(np.round(m.P, 3), axis=0, return_inverse=True); T = inv.ravel().reshape(-1, 3); label = np.arange(T.max() + 1)
+    while True:  # pieces that hang together share a number
+        low = label[T].min(1); new = label.copy()
+        for k in range(3): np.minimum.at(new, T[:, k], low)
+        new = new[new]
+        if (new == label).all(): break
+        label = new
+    part = label[T[:, 0]]; names, idx = np.unique(part, return_inverse=True); idx = idx.ravel()
+    if len(names) < 12: return thin(m, share) if m.tris > 40 else m
+    C = m.P.reshape(-1, 3, 3); lo = np.full((len(names), 3), 1e9); hi = -lo; np.minimum.at(lo, idx, C.min(1)); np.maximum.at(hi, idx, C.max(1)); size = np.linalg.norm(hi - lo, axis=1)
+    keep = np.repeat((size >= np.quantile(size, 1 - twigs))[idx], 3)
+    return Mesh(m.P[keep], m.N[keep], m.U[keep], m.C[keep], m.mat)
+
+
 def save(path, groups):
     """groups = {name: [Mesh, ...]}: one mesh a material, named <name>_<material>. Corners that agree are shared. Returns the triangles."""
     js = {"asset": {"version": "2.0"}, "scene": 0, "scenes": [{"nodes": []}], "nodes": [], "meshes": [], "materials": [], "accessors": [], "bufferViews": []}; B = b""; mats = {}; count = {}

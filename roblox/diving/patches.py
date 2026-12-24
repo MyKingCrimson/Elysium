@@ -4,7 +4,7 @@ Must be installed after the movement rework, the sea (install_sea.lua), the ship
 import os, re
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..')
-NAME, OUT = "Diving", "install_diving.lua"
+NAME, OUT, UNDO = "Diving", "install_diving.lua", "undo_diving.lua"
 MARK = "[ElysiumDiving]"
 
 def hunk(path, anchor, start, end, after=True):
