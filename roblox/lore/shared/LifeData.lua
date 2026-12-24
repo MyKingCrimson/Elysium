@@ -465,7 +465,7 @@ local towns: { [string]: Town } = {
 		people = {
 			fi_shepherd = { speed = WALK, side = 1, day = { { 6.05, "shepherd", "lean_crook" }, { 18.6, "door", "home" } } },
 			fi_binder = { speed = WALK, side = 1, day = { { 6.2, "harvest_binder", "bind_sheaf" }, { 12, "harvest_binder", "fold" }, { 13, "harvest_binder", "bind_sheaf" }, { 17.6, "door", "home" } } },
-			fi_loader = { speed = WALK, side = 2, day = { { 6.3, "harvest_loader", "load_sheaf" }, { 12, "harvest_loader", "fold" }, { 13.2, "harvest_loader", "load_sheaf" }, { 17.7, "door", "home" } } },
+			fi_loader = { speed = WALK, side = 1, day = { { 6.3, "harvest_loader", "load_sheaf" }, { 12, "harvest_loader", "fold" }, { 13.2, "harvest_loader", "load_sheaf" }, { 17.7, "door", "home" } } },
 		},
 	},
 	-- A burning mound is never alone: the watcher has the night, the raker the middle of the day while the watcher sleeps in the tent.

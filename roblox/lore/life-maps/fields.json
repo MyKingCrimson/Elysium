@@ -1,5 +1,5 @@
 {
- "about": "From forest-people-places-v4.json (the fields north of wood 6). Their home is Orchard Watchfort; lanes measured by the map, not walked in Play yet. Heaps at the hands: town-people/source/wood_game.py.",
+ "about": "From forest-people-places-v4.json (the fields north of wood 6). Their home is Orchard Watchfort; lanes measured by the map, not walked in Play yet. Heaps at the hands: town-people/source/wood_game.py. Kerbs measured in the saved place on Dec 24: two points each side of a step. The harvesters go round the standing barley: from (-3160, 1450) to the shepherd's lane.",
  "spots": [
   {
    "id": "fields.shepherd",
@@ -83,129 +83,14 @@
     1450
    ],
    [
-    -3120,
-    191.26,
-    1410
+    -3145,
+    190.5,
+    1395
    ],
    [
-    -3080,
-    191.32,
-    1402.5
-   ],
-   [
-    -3040,
-    191.19,
-    1402.5
-   ],
-   [
-    -3000,
-    191.08,
-    1402.5
-   ],
-   [
-    -2960,
-    190.88,
-    1402.5
-   ],
-   [
-    -2935,
-    190.92,
-    1402.5
-   ],
-   [
-    -2895,
-    188.83,
-    1362.5
-   ],
-   [
-    -2855,
-    186.96,
-    1332.5
-   ],
-   [
-    -2815,
-    185.57,
-    1292.5
-   ],
-   [
-    -2775,
-    184.41,
-    1252.5
-   ],
-   [
-    -2735,
-    183.34,
-    1232.5
-   ],
-   [
-    -2695,
-    182.86,
-    1210
-   ],
-   [
-    -2655,
-    183.8,
-    1210
-   ],
-   [
-    -2615,
-    184.71,
-    1210
-   ],
-   [
-    -2575,
-    185.87,
-    1210
-   ],
-   [
-    -2535,
-    187.62,
-    1210
-   ],
-   [
-    -2495,
-    188.81,
-    1210
-   ],
-   [
-    -2455,
-    189.9,
-    1210
-   ],
-   [
-    -2415,
-    190.85,
-    1210
-   ],
-   [
-    -2402.5,
-    191.02,
-    1210
-   ],
-   [
-    -2362.5,
-    191.09,
-    1200
-   ],
-   [
-    -2350,
-    191.08,
-    1200
-   ],
-   [
-    -2330,
-    191.02,
-    1162.5
-   ],
-   [
-    -2307.5,
-    191,
-    1162.5
-   ],
-   [
-    -2302.5,
-    190.99,
-    1167.5
+    -3130,
+    189.97,
+    1340
    ]
   ],
   [
@@ -340,9 +225,29 @@
     1162.5
    ],
    [
-    -2307.5,
-    191,
+    -2319.4,
+    191.0,
     1162.5
+   ],
+   [
+    -2318.5,
+    191.9,
+    1162.5
+   ],
+   [
+    -2307.5,
+    191.95,
+    1162.5
+   ],
+   [
+    -2305.25,
+    192.0,
+    1164.75
+   ],
+   [
+    -2304.62,
+    191.0,
+    1165.38
    ],
    [
     -2302.5,
