@@ -151,6 +151,38 @@ type Coming = { from: number, till: number }
 local coming: { [number]: Coming } = {} -- leviathan id -> her next blow
 local painted: { [string]: boolean } = {}
 
+-- what shines gets a small Neon body just under the surface; the painter's light spot is only the glow round it
+local LAMP_DEPTH, LAMP_SIZE = 20, 0.3 -- studs under the surface; share of the glow's radius
+local lamps: { [string]: { BasePart } } = {}
+
+local function shine(name: string, spots: { any }, t: number)
+	local list, n = lamps[name] or {}, 0
+	lamps[name] = list
+	for _, s in spots do
+		if s.light then
+			n += 1
+			local p = list[n]
+			if not p then
+				p = Instance.new("Part")
+				p.Name, p.Shape, p.Material = "SeaLight", Enum.PartType.Ball, Enum.Material.Neon
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				p.Parent = workspace
+				list[n] = p
+			end
+			local size = math.max(s.radius * LAMP_SIZE * math.min(s.strength / 0.5, 1), 0.05)
+			p.Size, p.Color = Vector3.new(size, size, size), Color3.fromHex(s.colour)
+			p.CFrame = CFrame.new(s.x, math.max(s.y, Sea.level(s.x, s.z, t) - LAMP_DEPTH), s.z)
+		end
+	end
+	for i = #list, n + 1, -1 do
+		list[i]:Destroy()
+		list[i] = nil
+	end
+	if n == 0 then
+		lamps[name] = nil
+	end
+end
+
 local function paint(world: Folder, render: any)
 	local t = workspace:GetServerTimeNow()
 	local seen: { [string]: boolean } = {}
@@ -179,12 +211,14 @@ local function paint(world: Folder, render: any)
 		if #spots > 0 then
 			seen[model.Name], painted[model.Name] = true, true
 			render.below(model.Name, spots)
+			shine(model.Name, spots, t)
 		end
 	end
 	for name in painted do
 		if not seen[name] then
 			painted[name] = nil
 			render.below(name, {})
+			shine(name, {}, t)
 		end
 	end
 end

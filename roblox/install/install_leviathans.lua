@@ -805,16 +805,22 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanBelow', class 
 --!strict
 -- Purpose: how each leviathan reads from the deck while she is still under water: an outline a little darker than the sea, and before a blow a row of small lights along her flank.
 -- Dependencies: none (pure). The sea draws them: SeaRender.below(owner, spots), at most 16 for one owner.
--- Public: spots(kindId, back, zones, t, warn) -> { { x, y, z, radius, colour, strength, light? } }; back = her back from head to tail, zones = her hit parts by id,
+-- Public: spots(kindId, back, zones, t, warn) -> { { x, y, z, radius, colour, strength, light?, to? } }; back = her back from head to tail, zones = her hit parts by id,
 --   warn 0..1 = how close the next blow is. The lights wake one after another from the head to the tail, the pale eye last: a crew can learn to read it.
 
 type Place = { X: number, Y: number, Z: number }
-export type Spot = { x: number, y: number, z: number, radius: number, colour: string, strength: number, light: boolean? }
+export type Spot = { x: number, y: number, z: number, radius: number, colour: string, strength: number, light: boolean?, to: { x: number, z: number, radius: number }? }
 
 local MOST = 16
-local DARK, PALE = "#12363F", "#6F8F98" -- they tint the water (deep blue-green, never black); every other colour here shines
-local LIGHTS = { first = 0.12, last = 0.72, eye = 0.82, rise = 0.12, radius = 9, eyeRadius = 16 } -- shares of the warning
-local LOTAN = { resting = 15, warning = 10, apart = 31, apartWarning = 40, nose = 26, shoulder = 42, tail = 18, dark = 0.95, sway = 16, lights = 5 } -- sizes tuned with the sea's painter
+local DARK, PALE = "#05171F", "#6F8F98" -- they tint the water (the sea's own agreed dark blue-green, never black); every other colour here shines
+local LIGHTS = { first = 0.12, last = 0.72, eye = 0.82, rise = 0.12, radius = 19, eyeRadius = 24, strength = 0.5 } -- shares of the warning
+-- Lotan's outline: studs behind the nose, half width there, strength. Measured on the sculpt from straight above (project file leviathans/models/lotan-from-above).
+local LOTAN = {
+	line = { { 0, 12, 1 }, { 90, 19, 1 }, { 190, 24, 0.97 }, { 300, 30, 0.92 }, { 440, 28, 0.86 }, { 580, 24, 0.78 }, { 740, 18, 0.7 }, { 900, 11, 0.62 }, { 1080, 3, 0.55 } },
+	limbs = { root = 235, out = 98, back = 130, wide = 13, tip = 4 }, -- the swept rods, one stroke on each side
+	sway = 62, wave = 0.0062, beat = 0.785, -- one bend about as long as she is, eight seconds from head to tail
+	lights = 5, first = 70, apart = 130, eye = 34,
+}
 local Below = {}
 
 local function woken(warn: number, at: number): number
@@ -824,7 +830,7 @@ end
 local function row(add, places: { Place }, warn: number, colour: string, eye: Place?)
 	for i, p in places do
 		local at = LIGHTS.first + (LIGHTS.last - LIGHTS.first) * (i - 1) / math.max(#places - 1, 1)
-		add(p, LIGHTS.radius * (0.85 + 0.3 * math.sin(i * 2.4)), colour, 0.6 * woken(warn, at))
+		add(p, LIGHTS.radius * (0.85 + 0.3 * math.sin(i * 2.4)), colour, LIGHTS.strength * woken(warn, at))
 	end
 	if eye then
 		add(eye, LIGHTS.eyeRadius, colour, 0.8 * woken(warn, LIGHTS.eye))
@@ -871,27 +877,29 @@ end
 
 local draw: { [string]: (any, { Place }, { [string]: Place }, number, number) -> () } = {}
 
--- one long unbroken shadow that bends slowly as she swims
+-- her true outline, eight strokes from the nose to the tail and a pair of swept limbs, with one slow bend running through it
 function draw.Lotan(add, back, _zones, t, warn)
 	if #back < 2 then
 		return
 	end
-	local waking = warn > LIGHTS.first
-	local n, apart = waking and LOTAN.warning or LOTAN.resting, waking and LOTAN.apartWarning or LOTAN.apart
-	local function sway(far: number): number
-		return LOTAN.sway * math.min(far / 430, 1) * math.sin(t * 1.1 - far * 0.0177) -- the wave runs from the head to the tail and grows
+	local function at(far: number, side: number): Place
+		return along(back, far, side + LOTAN.sway * (0.25 + 0.75 * math.min(far / 1000, 1)) * math.sin(t * LOTAN.beat - far * LOTAN.wave))
 	end
-	for i = 0, n - 1 do
-		local far, u = i * apart, i / (n - 1)
-		local wide = if u < 0.3 then LOTAN.nose + (LOTAN.shoulder - LOTAN.nose) * u / 0.3 else LOTAN.shoulder + (LOTAN.tail - LOTAN.shoulder) * (u - 0.3) / 0.7
-		add(along(back, far, sway(far)), wide, DARK, LOTAN.dark)
+	for i = 1, #LOTAN.line - 1 do
+		local a, b = LOTAN.line[i], LOTAN.line[i + 1]
+		local q = at(b[1], 0)
+		add(at(a[1], 0), a[2], DARK, a[3], { x = q.X, z = q.Z, radius = b[2] })
+	end
+	local limb = LOTAN.limbs
+	for side = -1, 1, 2 do
+		local q = at(limb.root + limb.back, side * limb.out)
+		add(at(limb.root, side * 18), limb.wide, DARK, 0.75, { x = q.X, z = q.Z, radius = limb.tip })
 	end
 	local flank = {}
-	for i = 1, LOTAN.lights do
-		local far = 10 + i * 58
-		table.insert(flank, along(back, far, sway(far) + 24 - i * 2))
+	for i = 0, LOTAN.lights - 1 do
+		table.insert(flank, at(LOTAN.first + i * LOTAN.apart, 20))
 	end
-	row(add, flank, warn, "#C9D2FF", along(back, 14, 10))
+	row(add, flank, warn, "#C9D2FF", at(LOTAN.eye, 9))
 end
 
 -- the sea goes dark over a whole hill, its shore lights up
@@ -951,9 +959,9 @@ function Below.spots(kindId: string, back: { any }, zones: { [string]: any }, t:
 	local list: { Spot } = {}
 	local fn = draw[kindId]
 	if fn then
-		fn(function(p: Place, radius: number, colour: string, strength: number)
+		fn(function(p: Place, radius: number, colour: string, strength: number, to: any?)
 			if #list < MOST and strength > 0.02 then
-				table.insert(list, { x = p.X, y = p.Y, z = p.Z, radius = radius, colour = colour, strength = math.clamp(strength, 0, 1), light = colour ~= DARK and colour ~= PALE })
+				table.insert(list, { x = p.X, y = p.Y, z = p.Z, radius = radius, colour = colour, strength = math.clamp(strength, 0, 1), light = colour ~= DARK and colour ~= PALE, to = to })
 			end
 		end, back, zones, t, warn)
 	end
@@ -1363,6 +1371,38 @@ type Coming = { from: number, till: number }
 local coming: { [number]: Coming } = {} -- leviathan id -> her next blow
 local painted: { [string]: boolean } = {}
 
+-- what shines gets a small Neon body just under the surface; the painter's light spot is only the glow round it
+local LAMP_DEPTH, LAMP_SIZE = 20, 0.3 -- studs under the surface; share of the glow's radius
+local lamps: { [string]: { BasePart } } = {}
+
+local function shine(name: string, spots: { any }, t: number)
+	local list, n = lamps[name] or {}, 0
+	lamps[name] = list
+	for _, s in spots do
+		if s.light then
+			n += 1
+			local p = list[n]
+			if not p then
+				p = Instance.new("Part")
+				p.Name, p.Shape, p.Material = "SeaLight", Enum.PartType.Ball, Enum.Material.Neon
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				p.Parent = workspace
+				list[n] = p
+			end
+			local size = math.max(s.radius * LAMP_SIZE * math.min(s.strength / 0.5, 1), 0.05)
+			p.Size, p.Color = Vector3.new(size, size, size), Color3.fromHex(s.colour)
+			p.CFrame = CFrame.new(s.x, math.max(s.y, Sea.level(s.x, s.z, t) - LAMP_DEPTH), s.z)
+		end
+	end
+	for i = #list, n + 1, -1 do
+		list[i]:Destroy()
+		list[i] = nil
+	end
+	if n == 0 then
+		lamps[name] = nil
+	end
+end
+
 local function paint(world: Folder, render: any)
 	local t = workspace:GetServerTimeNow()
 	local seen: { [string]: boolean } = {}
@@ -1391,12 +1431,14 @@ local function paint(world: Folder, render: any)
 		if #spots > 0 then
 			seen[model.Name], painted[model.Name] = true, true
 			render.below(model.Name, spots)
+			shine(model.Name, spots, t)
 		end
 	end
 	for name in painted do
 		if not seen[name] then
 			painted[name] = nil
 			render.below(name, {})
+			shine(name, {}, t)
 		end
 	end
 end
