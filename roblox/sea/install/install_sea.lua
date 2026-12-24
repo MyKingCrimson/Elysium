@@ -204,6 +204,13 @@ Config.Look = {
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
 
+-- SeaHeart: the bright hearts of jellyfish and the light at the foot of corals, one picture each. Count per quality level; Texture = pixels of the picture; Range and Fade = studs to where they are gone;
+-- Core = size of the pale heart in the soft glow, Pale = how far it goes to white, Soft and Bright = strength of the two, Day = share left by day, Pulse and Beat = its breathing,
+-- Lift = studs above the still water, Pull = how far it may move towards the eye at most, Beside = width of the soft edge at a ship's side.
+Config.Heart = {
+	Count = { 4, 8, 16, 24 }, Texture = 64, Range = 260, Fade = 60, Core = 0.5, Pale = 0.5, Soft = 0.42, Bright = 0.62, Day = 0.2, Pulse = 0.05, Beat = 1.05, Lift = 1.5, Pull = 0.35, Beside = 0.4,
+}
+
 -- Looking into the water (SeaClear). The water's own colour comes first; what is below is only hinted at.
 -- Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),
 -- Most = how clear straight down, Open = share of it left over the open deep, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
@@ -3091,9 +3098,9 @@ hook.Parent = ServerStorage
 { place = "StarterPlayerScripts", name = "SeaPaint", class = "ModuleScript", source = [=[
 --!strict
 --!native
--- Purpose: paints the sea's three small pictures once: brush strokes for the water, lace for the foam (no uploads).
+-- Purpose: paints the sea's small pictures once: brush strokes for the water, lace for the foam, a soft glow (no uploads).
 -- Dependencies: none (pixel buffers only). All tile without a seam.
--- Public: ripples(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
+-- Public: glow(size) -> buffer, ripples(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
 
 local SeaPaint = {}
 
@@ -3177,6 +3184,20 @@ function SeaPaint.lace(size: number, seed: number): buffer
 		end
 		if y % 8 == 7 then
 			rest()
+		end
+	end
+	return out
+end
+
+-- A round glow that fades out to its rim, white: SeaHeart gives it the colour.
+function SeaPaint.glow(size: number): buffer
+	local out = buffer.create(size * size * 4)
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local u, v = (x + 0.5) / size * 2 - 1, (y + 0.5) / size * 2 - 1
+			local far = clamp(math.sqrt(u * u + v * v), 0, 1)
+			local light = (1 - far * far * (3 - 2 * far)) ^ 1.5
+			buffer.writeu32(out, (y * size + x) * 4, floor(light * 255 + 0.5) * 0x1000000 + 0xFFFFFF)
 		end
 	end
 	return out
@@ -3749,12 +3770,133 @@ end
 
 return SeaGlint
 ]=] },
+{ place = "StarterPlayerScripts", name = "SeaHeart", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: the bright soft heart of what shines below: a glow laid on the water at the very spot where the eye looks through it at a jellyfish or a coral.
+-- The water's own grid is far too coarse for a thing of five studs; this is one small picture each, and it lights nothing.
+-- Dependencies: SeaConfig.Heart, Sea.open, SeaClear.seen, the glow SeaPaint paints. Client only.
+-- Public: new(folder, picture, level) -> hearts; hearts:step(surface, eye, lists, now), hearts:destroy()
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage :: any
+local Config = require(shared:WaitForChild("SeaConfig"))
+local SeaClear = require(shared:WaitForChild("SeaClear"))
+local Sea = require(shared:WaitForChild("Sea"))
+local HEART, CLEAR = Config.Heart, Config.Clear
+
+type Glow = { at: Attachment, gui: BillboardGui, soft: ImageLabel, core: ImageLabel, colour: Color3? }
+
+local SeaHeart = {}
+SeaHeart.__index = SeaHeart
+
+local function label(gui: BillboardGui, picture: Content, share: number): ImageLabel
+	local l = Instance.new("ImageLabel")
+	l.BackgroundTransparency = 1
+	l.AnchorPoint, l.Position, l.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), UDim2.fromScale(share, share)
+	l.ImageContent = picture
+	l.Parent = gui
+	return l
+end
+
+function SeaHeart.new(folder: Instance, picture: Content, level: number): any
+	local holder = Instance.new("Part")
+	holder.Name = "Hearts"
+	holder.Size, holder.Transparency = Vector3.one, 1
+	holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery, holder.CastShadow = true, false, false, false, false
+	local glows: { Glow } = {}
+	for i = 1, HEART.Count[level + 1] do
+		local at = Instance.new("Attachment")
+		at.Parent = holder
+		local gui = Instance.new("BillboardGui")
+		gui.LightInfluence, gui.Enabled = 0, false
+		local soft, core = label(gui, picture, 1), label(gui, picture, HEART.Core)
+		core.ZIndex = 2
+		gui.Parent = at
+		glows[i] = { at = at, gui = gui, soft = soft, core = core, colour = nil }
+	end
+	holder.Parent = folder
+	return setmetatable({ holder = holder, glows = glows }, SeaHeart)
+end
+
+local function ease(x: number): number
+	x = math.clamp(x, 0, 1)
+	return x * x * (3 - 2 * x)
+end
+
+-- 0 where a hull lies between the eye and the water, 1 a little beside it.
+local function besideShips(ships: { any }?, x: number, z: number, half: number): number
+	local free = 1
+	for _, ship in ships or {} do
+		local s, c = math.sin(ship.yaw), math.cos(ship.yaw)
+		local dx, dz = x - ship.x, z - ship.z
+		local along, side = (dx * s + dz * c) / (ship.length / 2 + half), (dx * c - dz * s) / (ship.beam / 2 + half)
+		free = math.min(free, ease((along ^ 4 + side * side - 1) / HEART.Beside))
+	end
+	return free
+end
+
+-- lists = by owner: { x, y, z, radius, colour: Color3, strength, core: boolean? } each. The first come are shown.
+function SeaHeart.step(self: any, surface: any, eye: Vector3, lists: { [any]: { any } }, now: number)
+	local still, night, grey, open = surface.still, surface.night, surface.air.grey, if next(lists) then Sea.open(eye.X, eye.Z, now) else 0
+	local glows: { Glow } = self.glows
+	local used = 0
+	for _, list in lists do
+		for i, s in list do
+			if used == #glows then
+				break
+			end
+			local to = Vector3.new(s.x, s.y, s.z) - eye
+			local far = to.Magnitude
+			local steep = -to.Y / far -- how steeply the eye looks down on it
+			if steep <= CLEAR.Flat or eye.Y <= still or s.y >= still or far > HEART.Range then
+				continue
+			end
+			local share = (eye.Y - still) / (eye.Y - s.y) -- of the way to it, where the line of sight meets the water
+			local seen = ease((steep - CLEAR.Flat) / (CLEAR.Steep - CLEAR.Flat)) * SeaClear.seen(still - s.y, "light", night, grey, open) * (HEART.Day + (1 - HEART.Day) * night) * ease((HEART.Range - far) / HEART.Fade)
+			local size = s.radius * 2 * share * (1 + HEART.Pulse * math.sin(now * HEART.Beat + i * 2))
+			local power = seen * s.strength * besideShips(surface.ships, eye.X + to.X * share, eye.Z + to.Z * share, size / 2)
+			if power < 0.02 then
+				continue
+			end
+			used += 1
+			local g = glows[used]
+			-- it stands upright before the eye: drawn nearer by so much that its lower edge stays out of the water, and smaller by as much
+			local reach = far * share
+			local pull = math.min(size / 2 * math.sqrt(1 - steep * steep) / steep + HEART.Lift, reach * HEART.Pull)
+			size *= (reach - pull) / reach
+			g.at.WorldPosition = eye + to * ((reach - pull) / far)
+			g.gui.Size = UDim2.fromScale(size, size) -- studs
+			if g.colour ~= s.colour then
+				g.colour = s.colour
+				g.soft.ImageColor3 = s.colour
+				g.core.ImageColor3 = s.colour:Lerp(Color3.new(1, 1, 1), HEART.Pale)
+			end
+			g.soft.ImageTransparency = 1 - HEART.Soft * power
+			g.core.ImageTransparency = if s.core then 1 - HEART.Bright * power else 1
+			g.gui.Enabled = true
+		end
+	end
+	for i = used + 1, #glows do
+		if glows[i].gui.Enabled then
+			glows[i].gui.Enabled = false
+		end
+	end
+end
+
+function SeaHeart.destroy(self: any)
+	self.holder:Destroy()
+	table.clear(self.glows)
+end
+
+return SeaHeart
+]=] },
 { place = "StarterPlayerScripts", name = "SeaRender", class = "ModuleScript", source = [=[
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
 -- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
--- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), below(owner, spots). One step a frame; every ring is worked out in slices.
+-- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -3775,6 +3917,7 @@ local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
 local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
 local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
 local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
+local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
 
 local SeaRender = {}
@@ -3805,7 +3948,8 @@ local lastCost = 0
 local ships: any = nil
 local lives: { [any]: { any } } = {} -- who swims below, by owner
 local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
-local collars: any, spray: any, glints: any = nil, nil, nil
+local shining: { [any]: { any } } = {} -- what has a bright heart below, by owner
+local collars: any, spray: any, glints: any, hearts: any = nil, nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -4168,6 +4312,12 @@ function SeaRender.below(owner: any, spots: { any }?)
 	lives[owner] = list
 end
 
+-- The bright hearts of small things that shine below (jellyfish, the foot of a coral): { x, y, z, radius, colour: Color3, strength, core } each, core = true for a pale middle.
+-- The list stays the owner's: change its numbers as they move, no need to hand it over again. nil takes it away. Nearest first: only SeaConfig.Heart.Count are shown.
+function SeaRender.hearts(owner: any, list: { any }?)
+	shining[owner] = list
+end
+
 local function gather()
 	local all = surface.below
 	table.clear(all)
@@ -4276,6 +4426,9 @@ function SeaRender.step(dt: number)
 	if glints then
 		glints:step(dt, surface, eye, now)
 	end
+	if hearts then
+		hearts:step(surface, eye, shining, now)
+	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
@@ -4291,7 +4444,10 @@ local function clear()
 	if glints then
 		glints:destroy()
 	end
-	collars, spray, glints = nil, nil, nil
+	if hearts then
+		hearts:destroy()
+	end
+	collars, spray, glints, hearts = nil, nil, nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -4319,7 +4475,7 @@ local function clear()
 	surface = nil
 end
 
-local strokes: EditableImage?, laceLook: Content?
+local strokes: EditableImage?, laceLook: Content?, glowLook: Content?
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -4392,6 +4548,7 @@ local function build(level: number): boolean
 	if folder then
 		spray = SeaSpray.new(folder, level)
 		glints = SeaGlint.new(folder, level)
+		hearts = glowLook and SeaHeart.new(folder, glowLook, level)
 	end
 	lightUp()
 	buildFar()
@@ -4415,6 +4572,8 @@ function SeaRender.start(): boolean
 	laceLook = lace and Content.fromObject(lace)
 	local swell = picture(SeaPaint.swell(LOOK.Swell, 37, LOOK.SwellDark))
 	swellLook = swell and Content.fromObject(swell)
+	local glow = picture(SeaPaint.glow(Config.Heart.Texture))
+	glowLook = glow and Content.fromObject(glow)
 	if not build(QualityService.GetLevel()) then
 		SeaRender.stop()
 		return false
@@ -4439,7 +4598,7 @@ function SeaRender.stop()
 		folder:Destroy()
 		folder = nil
 	end
-	strokes, laceLook, swellLook = nil, nil, nil
+	strokes, laceLook, swellLook, glowLook = nil, nil, nil, nil
 end
 
 function SeaRender.stats(): { [string]: number }

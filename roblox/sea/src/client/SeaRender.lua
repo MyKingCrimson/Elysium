@@ -2,7 +2,7 @@
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
 -- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
--- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), below(owner, spots). One step a frame; every ring is worked out in slices.
+-- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), below(owner, spots), hearts(owner, list). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -23,6 +23,7 @@ local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
 local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
 local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
 local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
+local SeaHeart = require((script.Parent :: any):WaitForChild("SeaHeart"))
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
 
 local SeaRender = {}
@@ -53,7 +54,8 @@ local lastCost = 0
 local ships: any = nil
 local lives: { [any]: { any } } = {} -- who swims below, by owner
 local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
-local collars: any, spray: any, glints: any = nil, nil, nil
+local shining: { [any]: { any } } = {} -- what has a bright heart below, by owner
+local collars: any, spray: any, glints: any, hearts: any = nil, nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -416,6 +418,12 @@ function SeaRender.below(owner: any, spots: { any }?)
 	lives[owner] = list
 end
 
+-- The bright hearts of small things that shine below (jellyfish, the foot of a coral): { x, y, z, radius, colour: Color3, strength, core } each, core = true for a pale middle.
+-- The list stays the owner's: change its numbers as they move, no need to hand it over again. nil takes it away. Nearest first: only SeaConfig.Heart.Count are shown.
+function SeaRender.hearts(owner: any, list: { any }?)
+	shining[owner] = list
+end
+
 local function gather()
 	local all = surface.below
 	table.clear(all)
@@ -524,6 +532,9 @@ function SeaRender.step(dt: number)
 	if glints then
 		glints:step(dt, surface, eye, now)
 	end
+	if hearts then
+		hearts:step(surface, eye, shining, now)
+	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
@@ -539,7 +550,10 @@ local function clear()
 	if glints then
 		glints:destroy()
 	end
-	collars, spray, glints = nil, nil, nil
+	if hearts then
+		hearts:destroy()
+	end
+	collars, spray, glints, hearts = nil, nil, nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -567,7 +581,7 @@ local function clear()
 	surface = nil
 end
 
-local strokes: EditableImage?, laceLook: Content?
+local strokes: EditableImage?, laceLook: Content?, glowLook: Content?
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -640,6 +654,7 @@ local function build(level: number): boolean
 	if folder then
 		spray = SeaSpray.new(folder, level)
 		glints = SeaGlint.new(folder, level)
+		hearts = glowLook and SeaHeart.new(folder, glowLook, level)
 	end
 	lightUp()
 	buildFar()
@@ -663,6 +678,8 @@ function SeaRender.start(): boolean
 	laceLook = lace and Content.fromObject(lace)
 	local swell = picture(SeaPaint.swell(LOOK.Swell, 37, LOOK.SwellDark))
 	swellLook = swell and Content.fromObject(swell)
+	local glow = picture(SeaPaint.glow(Config.Heart.Texture))
+	glowLook = glow and Content.fromObject(glow)
 	if not build(QualityService.GetLevel()) then
 		SeaRender.stop()
 		return false
@@ -687,7 +704,7 @@ function SeaRender.stop()
 		folder:Destroy()
 		folder = nil
 	end
-	strokes, laceLook, swellLook = nil, nil, nil
+	strokes, laceLook, swellLook, glowLook = nil, nil, nil, nil
 end
 
 function SeaRender.stats(): { [string]: number }

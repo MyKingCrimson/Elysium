@@ -1,8 +1,8 @@
 --!strict
 --!native
--- Purpose: paints the sea's three small pictures once: brush strokes for the water, lace for the foam (no uploads).
+-- Purpose: paints the sea's small pictures once: brush strokes for the water, lace for the foam, a soft glow (no uploads).
 -- Dependencies: none (pixel buffers only). All tile without a seam.
--- Public: ripples(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
+-- Public: glow(size) -> buffer, ripples(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
 
 local SeaPaint = {}
 
@@ -86,6 +86,20 @@ function SeaPaint.lace(size: number, seed: number): buffer
 		end
 		if y % 8 == 7 then
 			rest()
+		end
+	end
+	return out
+end
+
+-- A round glow that fades out to its rim, white: SeaHeart gives it the colour.
+function SeaPaint.glow(size: number): buffer
+	local out = buffer.create(size * size * 4)
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local u, v = (x + 0.5) / size * 2 - 1, (y + 0.5) / size * 2 - 1
+			local far = clamp(math.sqrt(u * u + v * v), 0, 1)
+			local light = (1 - far * far * (3 - 2 * far)) ^ 1.5
+			buffer.writeu32(out, (y * size + x) * 4, floor(light * 255 + 0.5) * 0x1000000 + 0xFFFFFF)
 		end
 	end
 	return out

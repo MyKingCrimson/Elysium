@@ -5,7 +5,7 @@ here=$(cd "$(dirname "$0")/.." && pwd); tmp=$(mktemp -d)
 python3 - "$here" "$2" "$tmp" <<'P'
 import glob, os, re, sys
 here, live, tmp = sys.argv[1:]
-NAMES = "game workspace task Vector3 Vector2 Color3 CFrame Instance Content RaycastParams NumberRange NumberSequence NumberSequenceKeypoint ColorSequence Random warn Enum require script".split()
+NAMES = "game workspace task Vector3 Vector2 Color3 CFrame UDim2 Instance Content RaycastParams NumberRange NumberSequence NumberSequenceKeypoint ColorSequence Random warn Enum require script".split()
 head = "".join(f"local {n} = G.{n} " for n in NAMES)
 out = ["--!nocheck", "local mods = {}"]
 for path in sorted(glob.glob(here + "/src/*/*.lua")):

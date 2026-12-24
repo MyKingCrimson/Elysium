@@ -59,7 +59,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			}
 		end
 		-- an instance: unknown names are errors, as in the engine
-		local PLAIN = { Parent = true, PrimaryPart = true, Texture = true, TextureContent = true, Attachment0 = true, OnInvoke = true, Character = true, SkySystem = true }
+		local PLAIN = { Parent = true, PrimaryPart = true, Texture = true, TextureContent = true, Attachment0 = true, OnInvoke = true, Character = true, SkySystem = true, late = true }
 		local function node(class: string, name: string?): any
 			local kids, props, attr, watch = {}, { Name = name or class, ClassName = class, order = {} } :: any, {}, {}
 			local me: any = {}
@@ -110,7 +110,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			s.late = client -- only WaitForChild finds it: it may still be on its way
 		end
 		for _, name in { "Sea", "SeaConfig", "SeaClock", "SeaSurface", "SeaFar", "SeaLight", "SeaClear", "SeaField", "SeaFloat", "SeaBedData", "SeaShoreData", "ElysiumTheme", "QualityService", "ElysiumUI" } do arrive(storage, name) end
-		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
+		for _, name in { "SeaPaint", "SeaMesh", "SeaCollar", "SeaSpray", "SeaGlint", "SeaHeart", "SeaRender", "SeaSwim", "SeaService", "SeaFinds" } do arrive(home, name) end
 		services.ReplicatedStorage = storage
 
 		-- meshes and pictures ---------------------------------------------
@@ -213,7 +213,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 			game = { GetService = function(_, n) return services[n] or error("no service " .. n) end }, workspace = ws, task = task,
 			Vector3 = { new = v3, zero = v3(), one = v3(1, 1, 1), yAxis = v3(0, 1, 0) }, Vector2 = { new = v2, zero = v2() },
 			Color3 = { new = c3, fromHex = hex }, CFrame = { new = cfNew, Angles = function() return cfNew(0, 0, 0) end, lookAt = cfNew },
-			Instance = { new = function(c) return node(c) end }, Content = { fromObject = function(o) return { object = o } end },
+			UDim2 = { fromScale = function(x, y) return { X = x, Y = y } end }, Instance = { new = function(c) return node(c) end }, Content = { fromObject = function(o) return { object = o } end },
 			RaycastParams = { new = function() return {} end },
 			NumberRange = { new = function(...) return { ... } end }, NumberSequence = { new = function(...) return { ... } end },
 			NumberSequenceKeypoint = { new = function(...) return { ... } end }, ColorSequence = { new = function(...) return { ... } end },
@@ -278,7 +278,7 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 		local env = world(true)
 		env.level = level
 		if attempt(`the client starts on level {level}`, function() env.run("SeaClient", env.home) end) then
-			check("three pictures painted, each in its own size", env.painted() == 3)
+			check("four pictures painted, each in its own size", env.painted() == 4)
 			check("no mesh goes on growing", env.growing() == 0, `{env.growing()} do`)
 			attempt("it draws sixty frames, by day and by night", function()
 				for i = 1, 60 do
@@ -287,6 +287,20 @@ return function(mods: { [string]: (any) -> any }, theme: (any) -> any, real: any
 					env.services.Workspace.CurrentCamera.CFrame = cfNew(-14784 + i * 4, 40, 1792)
 					env.frame()(1 / 60)
 				end
+			end)
+			attempt("a jellyfish at night gets its heart, one in the air does not", function()
+				local eye = env.services.Workspace.CurrentCamera.CFrame.Position
+				local list = { { x = eye.X, y = -40, z = eye.Z - 60, radius = 9, colour = c3(0, 1, 1), strength = 1, core = true } }
+				env.run("SeaRender", env.home).hearts("test", list)
+				env.frame()(1 / 60)
+				local holder = env.services.Workspace.ClientSea.Hearts
+				local first = holder.order[1]
+				local gui = first.order[1]
+				assert(gui.Enabled, "no heart")
+				assert(first.WorldPosition.Y > -30 and first.WorldPosition.Y < eye.Y, "not on the water")
+				list[1].y = 200
+				env.frame()(1 / 60)
+				assert(not gui.Enabled, "a heart in the air")
 			end)
 			attempt("the quality may change", function() env.quality(1) env.frame()(1 / 60) end)
 			check("nothing to warn of", #env.warnings == 0, env.warnings[1])
