@@ -350,7 +350,9 @@ local function stepEel(e: Eel, now: number)
 	for i, link in e.links do
 		local back = (i - 1) * EELS.Length / EELS.Links
 		local z = e.out - back
-		local wave = math.sin(now * 2.2 - i * 0.7) * 0.35 * math.clamp(z / 3, 0, 1)
+		-- one standing bend that draws tight in the warning and runs out straight in the bite; no wave travels down the body
+		local coil = math.clamp(1.15 - e.out / EEL.Reach, 0.1, 1)
+		local wave = (math.sin(back * 0.55 + 0.5) * 0.7 * coil + math.sin(now * 0.7) * 0.12) * math.clamp(z / 3, 0, 1)
 		link.CFrame = from * CFrame.new(wave, wave * 0.4, -z) * CFrame.Angles(if i == 2 then -gape else 0, 0, 0)
 	end
 end
