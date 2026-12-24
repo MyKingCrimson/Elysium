@@ -82,7 +82,7 @@ CreatureData.Kinds = {
 		attacks = {
 			Lash = { kind = "light", damage = 12, poise = 18, reach = { 5, 10 }, rest = { 0.2, 0.9 } },
 			Sweep = { kind = "light", damage = 10, poise = 22, reach = { 3, 9 }, rest = { 0.2, 0.9 } },
-			Embrace = { kind = "heavy", damage = 20, poise = 45, knockback = 30, reach = { 4, 10 }, rest = { 1.2, 2 }, aside = math.rad(18), armor = true },
+			Embrace = { kind = "heavy", damage = 20, poise = 45, knockback = 30, reach = { 5, 9 }, rest = { 1.2, 2 }, aside = math.rad(18), armor = true },
 		},
 		own = { Alert = 1.1, Engage = 9, Rouse = 1.5, Dash = { 6, 14 }, Pause = { 1.5, 4 }, Roam = 30 },
 	},
