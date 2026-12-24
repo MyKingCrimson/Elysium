@@ -14,6 +14,15 @@ Counted offline on Dec 24 from the code and from the water saved in the main fil
 
 They lie 3 and 4 studs under the still water, so no hole shows at the joint. In the drawing from 600 studs up the joint is a faint line at most.
 
+## Light and foam
+- The engine gives a mesh with painted corners no reflections, so `SeaLight` works the light out for each corner: sky at a low angle, the sun's road, light through a crest, cloud shadows. No extra triangles and no extra lights.
+- Bright shallow water keeps its own turquoise: there the mirrored sky and sun are mostly left out (`Config.Light.Clear`).
+- Foam is a mesh with a picture and painted transparency, without a `SurfaceAppearance`: that one ignores painted transparency, by other developers' measurements. To be seen in Studio.
+- Each flat piece carries one `Texture` of long swell lines, about 830 in the whole world, all the same picture.
+- A bow throws water from two pooled emitters, for 1 ship on Lowest and 4 on High, within 500 studs.
+
+**Work per frame, counted offline** (one core of a cloud machine, waves and light together, 60 fps): about 0.1 ms on Lowest and 0.7 to 1.5 ms on High, of which the light is 0.1 ms at most. A player's machine will differ; sending the corners to the engine comes on top and is only known in Studio.
+
 ## Triangles
 
 | | Lowest (0) | 1 | 2 | High (3) |
@@ -53,5 +62,9 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 4. Swimming and riding from the sea into a river and back, and at both harbours.
 5. Water under Siren's End: does any of it show at low tide?
 6. Frame time while sailing at full speed; phone.
+7. Foam: is it lace with holes, does it fade out at its edge, does it sort rightly against the water?
+8. The swell lines on the flat pieces: do they read as long swell and do they repeat too plainly from a hill?
+9. Light at 7:00, 12:00, 16:00, 17:50, midnight and in a storm; too much or too little is `Config.Light` (`Sky`, `RoadWide`, `RoadCore`, `Through`).
+10. Bow water at full sail and off a crest.
 
 `sh test/run.sh <luau>` checks the height of the sea at every mouth, that flat sea lies everywhere, and the triangle count of the flat pieces.

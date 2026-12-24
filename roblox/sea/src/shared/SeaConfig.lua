@@ -186,11 +186,26 @@ Config.Look = {
 	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
 	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
 	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
-	StrokeTone = 0.86, -- mean brightness of the painted strokes; the flat pieces carry none and are toned down as much
-	Texture = 256, StrokeTile = 74, LaceTile = 46, -- picture size in pixels, studs per repeat
+	StrokeTone = 0.9, StrokeDepth = 0.55, -- mean brightness and strength of the painted strokes; the flat pieces carry none and are toned down as much
+	Swell = 256, SwellTile = 2048, SwellDark = 0.2, -- the picture of long swell on the flat pieces: pixels, studs per repeat, how strong
+	FoamClear = 0.02, -- the foam sheet's own transparency: the engine only fades corners above 0.01
+	Texture = 256, StrokeTile = 118, LaceTile = 46, -- picture size in pixels, studs per repeat
 	Shine = 0.06, -- reflectance of the water, near and far
 	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
+}
+
+-- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
+-- Through = light inside a thin crest, ThroughSun = more of it with the sun behind, Road = the sun's road, wide and at its heart.
+Config.Light = {
+	Sky = 0.85, SkyMost = 0.36, Rough = 0.035, Through = 0.6, ThroughSun = 1.2, RoadWide = 0.2, RoadCore = 0.42,
+	Shelf = 0.2, -- clear shallow water glows this much brighter: the light comes back from the sand
+	Clear = 0.8, -- how much of the mirrored sky and sun bright shallow water leaves out
+	RoadFade = { 1000, 1900 }, -- between these distances the road gives way to the haze, before the flat pieces begin
+	Height = 0.16, HeightFull = 26, -- troughs darker and crests lighter by this share, in full from this many studs
+	Cloud = { Size = 1500, Dark = 0.18, Wind = { 9, 5 } }, -- drifting shadows: studs across, how dark, studs a second
+	Streak = { Across = 13, Along = 150, From = 9, Full = 34, Most = 0.34 }, -- thin foam lines down the wind, on seas between these heights
+	Grey = 1, -- how grey the sky on the water gets in a storm
 }
 
 -- How far out somebody is: 0 on the shelf, 1 in her open ocean.
@@ -209,6 +224,8 @@ Config.SleepingRing = { x = 13650, z = -5070, y = -7.7, r = 118 }
 -- White water that lies close round a stone or a hull: how many at once and how often, by quality level 0..3.
 Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100, Lift = 0.35, LiftFar = 0.0024, FarFrom = 1000, Before = { 30, 70 }, Around = 28, Width = 0.55 }
 -- Water torn off the crests by the wind: emitters by quality level, how far, from which foam on.
+-- Water a ship's bow throws: ships at once and particles a second by quality level, from which strength, how high at full force.
+Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, From = 0.18, Cruise = 0.45, Up = { 10, 34 }, Size = { 2.5, 9 }, Life = { 0.7, 1.5 }, Every = 0.1 }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 

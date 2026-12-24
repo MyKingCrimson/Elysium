@@ -2,12 +2,13 @@
 --!native
 -- Purpose: the drawn water as plain numbers: a grid that follows the camera, fine near it and coarse far out.
 -- Dependencies: Sea, SeaField, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
--- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move and :slope(corner, corner).
+-- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
 
 local here = script.Parent :: any
 local Config = require(here.SeaConfig)
 local Sea = require(here.Sea)
 local Field = require(here.SeaField)
+local Light = require(here.SeaLight)
 
 local REEFS = Field.Index.reefs
 local SeaSurface = {}
@@ -132,7 +133,9 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		places = table.create(count) :: { any }, looks = table.create(count) :: { any }, known = {} :: { [number]: any },
 		ids = table.create(count, 0), edge = edge, tones = tones, palette = palette,
 		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(count, 1), nz = zeros(),
-		r = zeros(), g = zeros(), b = zeros(), foam = zeros(), light = zeros(),
+		r = zeros(), g = zeros(), b = zeros(), wr = zeros(), wg = zeros(), wb = zeros(), thin = zeros(), -- shown colour, the water's own, how thin the crest is
+		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
+		foam = zeros(), light = zeros(),
 	}, SeaSurface)
 end
 
@@ -220,6 +223,7 @@ end
 local GREAT = Config.Great.Height
 local PALE, PALE_W = Config.Look.Pale[1], Config.Look.Pale[2] - Config.Look.Pale[1]
 local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.Clear[1]
+local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
 local SUNLESS = Field.Index.sunless
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
@@ -232,7 +236,7 @@ end
 function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local X, Y, Z = self.x, self.y, self.z
 	local cx, cz, gx, gz = self.cx, self.cz, self.gx, self.gz
-	local R, G, B, F, M = self.r, self.g, self.b, self.foam, self.light
+	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
 	local edge, ships = self.edge, self.ships
@@ -240,7 +244,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
 		if place.shore < -LAND or place.weights[SUNLESS] > 0.5 then
-			X[i], Y[i], Z[i], F[i], M[i] = x, SUNK, z, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
+			X[i], Y[i], Z[i], F[i], M[i], thin[i] = x, SUNK, z, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
 		else
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
 			local y, ox, oz, foam, depth, fold, lift, still = Sea.surface(place, x, z, t, minL)
@@ -262,25 +266,39 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local s2 = 1 - smooth((thick - CLEAR) / CLEAR_W)
 			local wet = 1 - smooth(depth / 3.2)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
+			local rise = y - place.bed - still -- above or below the still water
+			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim)
+			-- thin lines of old foam drawn out down the wind, only where the sea runs high
+			if self.level[i] <= 3 then
+				local high = smooth((math.abs(rise) + 8 * math.abs(fold) - STREAK.From) / (STREAK.Full - STREAK.From))
+				if high > 0 then
+					local line = math.noise((x * 0.55 - z * 0.83) / STREAK.Across, (x * 0.83 + z * 0.55) / STREAK.Along, 4.4)
+					foam = max(foam, STREAK.Most * high * smooth((line - 0.12) / 0.3))
+				end
+			end
 			-- light shines through the top of a wave
 			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - GREAT * 0.7) / (GREAT * 0.35)) * 0.5, 0.6)
 			-- white water where the swell folds over, and a lace along the very edge
 			foam = max(foam, smooth((fold - CAPS) / 0.3) * 0.9)
 			if depth < 3 and depth > -1.5 then
-				foam = max(foam, 0.75 * (1 - math.abs(depth - 0.6) / 2.4))
+				-- the edge itself, torn into tongues, and behind it the thinner line the last wave left
+				local torn = 0.72 + 0.6 * math.noise(x / 17, z / 17, 6.6)
+				foam = max(foam, 0.95 * torn * (1 - math.abs(depth - 0.6) / 2.4))
+			elseif depth >= 3 and depth < 11 then
+				local rest = math.noise(x / 26, z / 26, t / 9)
+				foam = max(foam, 0.42 * smooth((rest - 0.05) / 0.3) * (1 - math.abs(depth - 6.5) / 4.5))
 			end
 			-- her mercy: where the sea lays itself down, a pale light runs along its edge
 			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
 			for c = 1, 3 do
 				local v = look[c] + (look[c + 3] - look[c]) * s2
-				v = (v + (look[c + 6] - v) * s1) * gloom
-				v += (look[c + 9] - v) * glow
+				v = (v + (look[c + 6] - v) * s1) * tone
 				v += (sandTone[c] - v) * wet * 0.75
 				v += (foamTone[c] - v) * foam * 0.35
 				v += (lightTone[c] - v) * mercy * 0.9
 				if c == 1 then R[i] = v elseif c == 2 then G[i] = v else B[i] = v end
 			end
-			F[i], M[i] = max(foam, mercy * 0.8), mercy
+			F[i], M[i], thin[i] = min(max(foam, mercy * 0.8), 1), mercy, glow
 		end
 	end
 end
@@ -297,6 +315,30 @@ function SeaSurface.slope(self: any, a: number, z1: number)
 		if m > 1e-6 then
 			NX[i], NY[i], NZ[i] = ux / m, uy / m, uz / m
 		end
+	end
+	self:shade(a, z1)
+end
+
+-- The light of this hour on corners a..z1, as the eye sees it. Without air and eye the water keeps its own colour.
+function SeaSurface.shade(self: any, a: number, z1: number)
+	local X, Y, Z, NX, NY, NZ = self.x, self.y, self.z, self.nx, self.ny, self.nz
+	local R, G, B, WR, WG, WB, thin, F, M = self.r, self.g, self.b, self.wr, self.wg, self.wb, self.thin, self.foam, self.light
+	local air, eye, looks = self.air, self.eye, self.looks
+	if not air or not eye then
+		table.move(WR, a, z1, a, R)
+		table.move(WG, a, z1, a, G)
+		table.move(WB, a, z1, a, B)
+		return
+	end
+	local ex, ey, ez = eye[1], eye[2], eye[3]
+	for i = a, z1 do
+		if Y[i] == SUNK then
+			continue
+		end
+		local vx, vy, vz = ex - X[i], ey - Y[i], ez - Z[i]
+		local m = sqrt(vx * vx + vy * vy + vz * vz) + 1e-6
+		local look = looks[i]
+		R[i], G[i], B[i] = Light.shade(air, vx / m, vy / m, vz / m, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m)
 	end
 end
 

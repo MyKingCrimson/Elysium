@@ -1,8 +1,8 @@
 --!strict
 --!native
--- Purpose: paints the sea's two small pictures once: brush strokes for the water, lace for the foam (no uploads).
--- Dependencies: none (pixel buffers only). Both tile without a seam.
--- Public: strokes(size, seed, mean brightness) -> buffer, lace(size, seed) -> buffer. RGBA, 8 bits, row by row.
+-- Purpose: paints the sea's three small pictures once: brush strokes for the water, lace for the foam (no uploads).
+-- Dependencies: none (pixel buffers only). All tile without a seam.
+-- Public: strokes(size, seed, mean brightness, depth) -> buffer, lace(size, seed) -> buffer, swell(size, seed, dark) -> buffer. RGBA, 8 bits, row by row.
 
 local SeaPaint = {}
 
@@ -30,14 +30,14 @@ local function rest()
 	task.wait() -- the pictures are painted over a few frames while the game loads
 end
 
-function SeaPaint.strokes(size: number, seed: number, mean: number): buffer
+function SeaPaint.strokes(size: number, seed: number, mean: number, depth: number): buffer
 	local rng = Random.new(seed)
 	local long, short, wide = noise(rng, 7, 22), noise(rng, 17, 60), noise(rng, 4, 4)
 	local out = buffer.create(size * size * 4)
 	for y = 0, size - 1 do
 		for x = 0, size - 1 do
 			local u, v = x / size, y / size
-			local tone = mean + 0.13 * long(u, v) + 0.08 * short(u, v) + 0.07 * wide(u, v)
+			local tone = mean + (0.13 * long(u, v) + 0.06 * short(u, v) + 0.09 * wide(u, v)) * depth
 			local c = floor(clamp(tone, 0, 1) * 255 + 0.5)
 			buffer.writeu32(out, (y * size + x) * 4, 0xFF000000 + c * 0x010101)
 		end
@@ -85,9 +85,29 @@ function SeaPaint.lace(size: number, seed: number): buffer
 			local a = max(0.9 * (1 - min(big(bu, bv) / 0.34, 1)) ^ 1.3, 0.7 * (1 - min(small(bu, bv) / 0.34, 1)) ^ 1.3)
 			local torn = clamp(0.55 + 0.8 * thin(u, v) + 0.45 * patch(u, v), 0, 1) -- threads break off, nothing repeats
 			a = clamp((a + 0.5 * clamp(streak(u, v) * 1.4 - 0.2, 0, 1)) * torn * 1.25, 0, 1)
+			a = 0.22 + 0.78 * a -- a milky ground between the threads, so thick foam reads as one white mass
 			buffer.writeu32(out, (y * size + x) * 4, floor(a * 255 + 0.5) * 0x1000000 + 0xFFFFFF)
 		end
 		if y % 16 == 15 then
+			rest()
+		end
+	end
+	return out
+end
+
+-- Long lines of swell seen from far away, dark on clear: it is laid over the flat pieces' own colour.
+function SeaPaint.swell(size: number, seed: number, dark: number): buffer
+	local rng = Random.new(seed)
+	local lines, broken, cloud, bend = noise(rng, 5, 26), noise(rng, 13, 40), noise(rng, 3, 3), noise(rng, 4, 4)
+	local out = buffer.create(size * size * 4)
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local u, v = x / size, y / size
+			local w = v + bend(u, v) * 0.02
+			local tone = clamp(0.42 + 0.55 * lines(u, w) + 0.3 * broken(u, w) + 0.5 * cloud(u, v), 0, 1)
+			buffer.writeu32(out, (y * size + x) * 4, floor(tone * dark * 255 + 0.5) * 0x1000000)
+		end
+		if y % 32 == 31 then
 			rest()
 		end
 	end

@@ -19,7 +19,7 @@ type Collar = { mesh: EditableMesh, part: MeshPart, verts: { number }, colors: {
 local SeaCollar = {}
 SeaCollar.__index = SeaCollar
 
-local function build(folder: Instance, lace: SurfaceAppearance, reach: number): Collar?
+local function build(folder: Instance, lace: Content, reach: number): Collar?
 	local mesh = AssetService:CreateEditableMesh()
 	if not mesh then
 		return nil
@@ -60,12 +60,13 @@ local function build(folder: Instance, lace: SurfaceAppearance, reach: number): 
 	part.Name = "Collar"
 	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 	part.DoubleSided = true
-	lace:Clone().Parent = part
+	part.TextureContent = lace
+	part.Transparency = Config.Look.FoamClear
 	part.Parent = folder
 	return { mesh = mesh, part = part, verts = verts, colors = colors, spots = table.create(#verts, Vector3.zero), alphas = table.create(#verts, 0) }
 end
 
-function SeaCollar.new(folder: Instance, lace: SurfaceAppearance, level: number)
+function SeaCollar.new(folder: Instance, lace: Content, level: number)
 	return setmetatable({
 		folder = folder, lace = lace, made = {} :: { [any]: Collar }, building = {} :: { [any]: boolean }, wait = 0, dead = false,
 		count = COLLAR.Count[level + 1], every = 1 / COLLAR.Rate[level + 1],

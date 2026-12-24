@@ -211,6 +211,35 @@ do
 	end
 	check("no step beside the old water", worst < 0.5, ("the sea sinks %.2f studs at most, %s"):format(worst, name))
 end
+-- 11. light on the water: finite colours, the sun's road only on the sun's side, turquoise shallows left alone, a storm greyer than a clear day
+do
+	local Light = require("./SeaLight")
+	local day = { hour = 16, toward = { 0.98, 0.88, 0.73 }, away = { 0.57, 0.53, 0.72 }, high = { 0.48, 0.61, 0.72 }, sun = { 1, 0.9, 0.82 }, road = 0.85 }
+	local night = { hour = 0, toward = { 0.35, 0.42, 0.58 }, away = { 0.24, 0.3, 0.47 }, high = { 0.13, 0.17, 0.32 }, sun = { 0.7, 0.78, 0.94 }, road = 0.35 }
+	local bad = 0
+	local function look(air: any, side: number, c: { number }): (number, number, number)
+		local r, g, b = Light.shade(air, side * 0.97, 0.243, 0, 0, 1, 0, 0, 0.3, 0.7, 0.6, c[1], c[2], c[3], 0, 200)
+		for _, v in { r, g, b } do
+			if v ~= v or v < 0 or v > 1 then
+				bad += 1
+			end
+		end
+		return r, g, b
+	end
+	for hour = 0, 23.5, 0.5 do
+		for _, height in { -0.6, 0, 0.3, 1 } do
+			look(Light.air({ night, day }, hour, math.sqrt(1 - height * height), height, 0, hour / 24), 1, { 0.06, 0.16, 0.24 })
+		end
+	end
+	local deep, clear = { 0.06, 0.16, 0.24 }, { 0.3, 0.6, 0.56 }
+	local air = Light.air({ night, day }, 16, 0.97, 0.243, 0, 0)
+	local storm = Light.air({ night, day }, 16, 0.97, 0.243, 0, 1)
+	local to, from = (look(air, -1, deep)), (look(air, 1, deep))
+	local grey = (look(storm, -1, deep))
+	local shallow = (look(air, -1, clear)) - clear[1]
+	check("light on the water", bad == 0 and to > from + 0.1 and grey < to and shallow < (to - deep[1]) * 0.5,
+		("towards the sun %.2f, away %.2f, in a storm %.2f; shallows change by %.2f; %d bad colours"):format(to, from, grey, shallow, bad))
+end
 local clock = os.clock()
 for i = 1, 40 do
 	Sea.height(x + i, z, t)

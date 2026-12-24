@@ -378,9 +378,10 @@ Not in the game yet: run `roblox/sea/install/install_sea.lua` on a copy first. O
 | SeaClock | `sea/src/shared/SeaClock.lua` | `start()`, `now()`, `tide()`. Always pass `now()` as t | `Changed` | WorldTime's and the weather's attributes |
 | SeaFloat | `sea/src/shared/SeaFloat.lua` | `drowned(p)`, `wet(p)`, `surface(x,z,ground)`, `horse(human, root)`: what older scripts ask now that the open sea is no Terrain water | none | `SeaConfig.Swim.Horse` |
 | SeaSurface | `sea/src/shared/SeaSurface.lua` | the moving grid and its colours, no Roblox instances | none | `SeaConfig.Look` |
+| SeaLight | `sea/src/shared/SeaLight.lua` | light painted into the water's colours, pure numbers: `air(hours, hour, sun x3, grey)`, `shade(...)`, `cloud(x,z,t)`; SeaSurface and SeaFar call it when `.air` and `.eye` are set | none | `SeaConfig.Light`; colours `ElysiumTheme.Sea.Sky` |
 | SeaFar | `sea/src/shared/SeaFar.lua` | the flat sea to the horizon as numbers: `tiles(tones)`, `level(tile,t)`, `skirt()`; costs in `sea/README.md` | none | `SeaConfig.Look.Far*`, `Tile` |
 | SeaRender, SeaPaint | `sea/src/client/` (StarterPlayerScripts) | `start()`, `stop()`, `step(dt)`, `useShips(ShipClient)`, `stats()` | none | `SeaConfig.Look`, `Wake`; colours `ElysiumTheme.Sea` |
-| SeaCollar, SeaSpray | `sea/src/client/` | started by SeaRender: foam round `SeaConfig.Stones` and hulls; water blown off the crests | none | `SeaConfig.Collar`, `Spray`, `Stones` |
+| SeaCollar, SeaSpray | `sea/src/client/` | started by SeaRender: foam round `SeaConfig.Stones` and hulls; water blown off the crests, and thrown by bows (`ShipClient.Wakes`: `slam`, `dig` 0..1, `speed`) | none | `SeaConfig.Collar`, `Spray`, `Bow`, `Stones` |
 | SeaSwim | `sea/src/client/SeaSwim.lua` | `isSwimming()`; character attribute `SeaSwim` | none | `SeaConfig.Swim` |
 | SeaService (server) | `sea/src/server/SeaService.lua` | `disturb(record) -> id?`, `calm(id)`, `isDry(position)` | `DryChanged`, `Turning`; attributes on ReplicatedStorage `SeaTide`, `SeaTideEnds`, `SeaTurns`, `SeaDisturb` | `SeaConfig.Tide`, `MaxDisturbances` |
 | SeaFinds (server) | `sea/src/server/SeaFinds.lua` | `spawnAt(position, kind)`, `wash(x, z)` (a ship lost there comes ashore at the next low water), `clear()`, `count()` | none | `SeaConfig.Finds`, `Reef` |

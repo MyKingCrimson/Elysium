@@ -2,12 +2,13 @@
 --!native
 -- Purpose: the flat sea beyond the waves: which big still pieces lie where, how low and in what colour. Pure numbers.
 -- Dependencies: Sea, SeaField, SeaConfig.Look.
--- Public: tiles(tones) -> { Tile }, level(tile, t) -> y of its top, under(tile, cx, cz) -> boolean, skirt() -> { { x, z } }, tile(x, z, tones) -> Tile?
+-- Public: tiles(tones) -> { Tile }, level(tile, t) -> y of its top, colour(tile, y, air, eye) -> r, g, b, under(tile, cx, cz) -> boolean, skirt() -> { { x, z } }, tile(x, z, tones) -> Tile?
 
 local here = script.Parent :: any
 local Config = require(here.SeaConfig)
 local Sea = require(here.Sea)
 local Field = require(here.SeaField)
+local Light = require(here.SeaLight)
 
 local SeaFar = {}
 local LOOK = Config.Look
@@ -78,6 +79,15 @@ function SeaFar.level(tile: Tile, t: number): number
 		y = math.min(y, Sea.level(s[1], s[2], t))
 	end
 	return y - LOOK.FarLow
+end
+
+-- The piece in this hour's light. Its nearest edge and its middle share the angle, so near pieces don't turn dark.
+function SeaFar.colour(tile: Tile, y: number, air: any, eye: { number }): (number, number, number)
+	local dx, dy, dz = eye[1] - tile.x, math.max(eye[2] - y, 1), eye[3] - tile.z
+	local m = math.sqrt(dx * dx + dy * dy + dz * dz)
+	local tone = LOOK.StrokeTone
+	local r, g, b = Light.shade(air, dx / m, dy / m, dz / m, 0, 1, 0, 0, 0, 0, 0, tile.r / tone, tile.g / tone, tile.b / tone, 0, m)
+	return r * tone, g * tone, b * tone
 end
 
 -- True where the piece would lie under the waves around cx, cz and could show in a trough.

@@ -1,10 +1,11 @@
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: four water meshes around the camera, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaFar, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
+local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
@@ -13,6 +14,7 @@ local Sea = require(shared.Sea)
 local SeaClock = require(shared.SeaClock)
 local SeaSurface = require(shared.SeaSurface)
 local SeaFar = require(shared.SeaFar)
+local SeaLight = require(shared.SeaLight)
 local QualityService = require(shared.QualityService)
 local Theme = require(shared.ElysiumTheme) :: any
 local SeaPaint = require((script.Parent :: any).SeaPaint)
@@ -37,6 +39,8 @@ local flats: { Flat } = {} -- the far sea, fixed in the world
 local skirt: { { part: Part, x: number, z: number } } = {} -- the flat pieces that travel with the waves
 local flatAt = 0 -- how far the tide has got in the list
 local tones: any = nil
+local swellLook: Content? = nil
+local hours: { any } = {}
 local from: { Vector3 }, to: { Vector3 } = {}, {}
 local shown: { Vector3 } = {}
 local connections: { RBXScriptConnection } = {}
@@ -138,18 +142,31 @@ local function flat(): Part
 	return p
 end
 
+-- Long swell and cloud shade on a flat piece, so that the sea goes on moving away to the horizon.
+local function flatWithSwell(): Part
+	local p = flat()
+	if swellLook then
+		local texture = Instance.new("Texture")
+		texture.Face = Enum.NormalId.Top
+		texture.StudsPerTileU, texture.StudsPerTileV = LOOK.SwellTile, LOOK.SwellTile
+		texture.ColorMapContent = swellLook
+		texture.Parent = p
+	end
+	return p
+end
+
 local function lay(p: Part, tile: SeaFar.Tile, y: number)
 	p.CFrame = CFrame.new(tile.x, y - LOOK.FarDeep / 2, tile.z)
 end
 
 local function buildFar()
 	for _, tile in SeaFar.tiles(tones) do
-		local p = flat()
+		local p = flatWithSwell()
 		p.Color = Color3.new(tile.r, tile.g, tile.b)
 		table.insert(flats, { part = p, tile = tile })
 	end
 	for _, at in SeaFar.skirt() do
-		table.insert(skirt, { part = flat(), x = at[1], z = at[2] })
+		table.insert(skirt, { part = flatWithSwell(), x = at[1], z = at[2] })
 	end
 end
 
@@ -158,7 +175,9 @@ local function sinkFar(now: number, share: number)
 	for _ = 1, math.min(math.ceil(#flats * share), #flats) do
 		flatAt = flatAt % #flats + 1
 		local f = flats[flatAt]
-		lay(f.part, f.tile, SeaFar.level(f.tile, now) - LOOK.FarStep)
+		local y = SeaFar.level(f.tile, now) - LOOK.FarStep
+		lay(f.part, f.tile, y)
+		f.part.Color = Color3.new(SeaFar.colour(f.tile, y, surface.air, surface.eye))
 	end
 end
 
@@ -174,14 +193,27 @@ local function placeFar(now: number)
 	for _, s in skirt do
 		local tile = SeaFar.tile(cx + s.x, cz + s.z, tones)
 		if tile then
-			s.part.Color = Color3.new(tile.r, tile.g, tile.b)
-			lay(s.part, tile, SeaFar.level(tile, now))
+			local y = SeaFar.level(tile, now)
+			s.part.Color = Color3.new(SeaFar.colour(tile, y, surface.air, surface.eye))
+			lay(s.part, tile, y)
 		end
 		s.part.Parent = if tile then folder else nil
 	end
 end
 
 ---------------------------------------------------------------- moving
+-- Hands the surface the light of this moment and the place of the eye.
+local function lightUp()
+	local eye = workspace.CurrentCamera.CFrame.Position
+	local sun = Lighting:GetSunDirection()
+	if sun.Y < -0.08 then
+		sun = Lighting:GetMoonDirection()
+	end
+	local grey = math.clamp((Sea.rough(SeaClock.now()) - 1) / 0.5, 0, 1) * Config.Light.Grey
+	surface.air = SeaLight.air(hours, Lighting.ClockTime, sun.X, sun.Y, sun.Z, grey)
+	surface.eye = { eye.X, eye.Y, eye.Z }
+end
+
 local function vectors(into: { Vector3 }, a: number, b: number)
 	local X, Y, Z = surface.x, surface.y, surface.z
 	for i = a, b do
@@ -336,6 +368,7 @@ function SeaRender.step(dt: number)
 		folder.Parent = workspace
 		whole(now)
 	end
+	lightUp()
 	recentre(now)
 	surface.ships = if ships then ships.Wakes else nil
 	for _, ring in rings do
@@ -380,7 +413,7 @@ function SeaRender.step(dt: number)
 		collars:step(now, dt, eye, surface.ships)
 	end
 	if spray then
-		spray:step(dt, surface, eye)
+		spray:step(dt, surface, eye, now)
 	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
@@ -418,7 +451,7 @@ local function clear()
 	surface = nil
 end
 
-local strokes: EditableImage?, laceLook: SurfaceAppearance?
+local strokes: EditableImage?, laceLook: Content?
 local rays = RaycastParams.new()
 rays.FilterType = Enum.RaycastFilterType.Exclude
 
@@ -426,6 +459,11 @@ local function build(level: number): boolean
 	clear()
 	local n = LOOK.Cells[level]
 	tones = tones or palette()
+	if #hours == 0 then
+		for _, h in Theme.Sea.Sky do
+			table.insert(hours, { hour = h.hour, toward = rgb(h.toward), away = rgb(h.away), high = rgb(h.high), sun = rgb(h.sun), road = h.road })
+		end
+	end
 	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones)
 	surface.ground = function(x: number, z: number): number?
 		local hit = workspace:Raycast(Vector3.new(x, 30, z), Vector3.new(0, -90, 0), rays)
@@ -454,7 +492,8 @@ local function build(level: number): boolean
 		local half = REACH / 2 ^ (LOOK.Rings - LOOK.Foam[level])
 		foam = sheet(0, 0, LOOK.LaceTile, 0.12, function(part)
 			part.Name = "Foam"
-			laceLook:Clone().Parent = part
+			part.TextureContent = laceLook
+			part.Transparency = LOOK.FoamClear
 		end, function(x, z)
 			return math.max(math.abs(x), math.abs(z)) < half
 		end)
@@ -465,6 +504,7 @@ local function build(level: number): boolean
 	if folder then
 		spray = SeaSpray.new(folder, level)
 	end
+	lightUp()
 	buildFar()
 	sinkFar(SeaClock.now(), 1)
 	whole(SeaClock.now())
@@ -480,19 +520,12 @@ function SeaRender.start(): boolean
 	folder.Name = "ClientSea"
 	folder.Parent = workspace
 	rays.FilterDescendantsInstances = { folder }
-	strokes = picture(SeaPaint.strokes(LOOK.Texture, 11, LOOK.StrokeTone))
+	strokes = picture(SeaPaint.strokes(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth))
+	-- A SurfaceAppearance would ignore the corners' colour and alpha; a plain texture is multiplied by both.
 	local lace = picture(SeaPaint.lace(LOOK.Texture, 23))
-	if lace then
-		local ok, look = pcall(function()
-			return (AssetService :: any):CreateSurfaceAppearanceAsync({ ColorMap = Content.fromObject(lace) })
-		end)
-		if ok and look then
-			look.AlphaMode = Enum.AlphaMode.Transparency
-			laceLook = look
-		else
-			warn("SeaRender: foam without lace:", look)
-		end
-	end
+	laceLook = lace and Content.fromObject(lace)
+	local swell = picture(SeaPaint.swell(LOOK.Swell, 37, LOOK.SwellDark))
+	swellLook = swell and Content.fromObject(swell)
 	if not build(QualityService.GetLevel()) then
 		SeaRender.stop()
 		return false
@@ -517,7 +550,7 @@ function SeaRender.stop()
 		folder:Destroy()
 		folder = nil
 	end
-	strokes, laceLook = nil, nil
+	strokes, laceLook, swellLook = nil, nil, nil
 end
 
 function SeaRender.stats(): { [string]: number }
