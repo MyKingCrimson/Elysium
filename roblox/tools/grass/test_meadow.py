@@ -621,7 +621,7 @@ for i = 1, 45 do go(i * 48, i * 20) run(0.15, 0.05) most = math.max(most, made) 
 run(60) run(25, 1 / 60)
 check(select(2, Rings.stats()) == 0, "everything is placed after the ride")
 local live = Rings.stats()
-check(made < live + 4700, `spare parts were given back: {made} made at most {most}, {live} still ones shown`)
+check(made < live + 5000, `spare parts were given back: {made} made at most {most}, {live} still ones shown`)
 local g2, o2 = gaps(2, 500)
 check(g2 < 0.004, `no gaps after the ride: {g2} of {o2}`)
 

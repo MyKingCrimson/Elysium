@@ -1,3 +1,5 @@
+**REPLACED by step 2d (`2d-grass.md`), which contains this. Do not install 2c.**
+
 # Step 2c: round 2 of the grass (for LATER, after the user's playtest)
 
 Goes on top of step 2b, in the playtest file or a copy of it with "playtest" in the name. Not for the real game. Nobody runs it while the user is playing.
