@@ -221,10 +221,20 @@ do
 		end
 		self.roll, self.yaw, self.cdrop, self.weights = roll, yaw, cdrop, weights
 		local w = self.wdef
-		if KIN.clearArm and self.grip and not w.LeftHand and not NOCLEAR then
+		if KIN.clearArm and self.grip and (not w.LeftHand or w.Carry == "sword") and not NOCLEAR then
 			local grip = KIN.shown(w, self.gloveDepth or 1)
-			KIN.clearArm(self.joints.RE, self.joints.RW, grip, 1, nil, self, "clearR", dt, self.clip and 0 or 1 - (weights.full or 0))
+			KIN.clearArm(self.joints.RE, self.joints.RW, grip, 1, nil, self, "clearR", dt, self.clip and 0 or (1 - (weights.full or 0)) * (w.LeftHand and self.carryW or 1))
 			if w.OffHand and w.OffHand.Kind == "weapon" then KIN.clearArm(self.joints.LE, self.joints.LW, grip, -1, nil, self, "clearL", dt, self.clip and 0 or 1 - (weights.full or 0)) end
+		end
+		if KIN.clearFloor and self.grip and not NOFLOOR then
+			local ground = self.pos.Y - 3
+			local back = -CFrame.Angles(0, self.head, 0).LookVector
+			local share = self.clip and 0 or KIN.floorShare(w, weights.full or 0)
+			for _, left in ipairs({ false, true }) do
+				if not left or w.OffHand and w.OffHand.Kind == "weapon" then
+					KIN.clearFloor(KIN.forearm(self.root, self.joints, left), self.joints[left and "LW" or "RW"], KIN.shown(w, self.gloveDepth or 1), w.Reach, w.Butt or 0.5, ground, back, self, left and "floorL" or "floorR", dt, share)
+				end
+			end
 		end
 	end
 	function Body:solve()

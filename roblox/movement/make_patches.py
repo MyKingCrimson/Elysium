@@ -20,7 +20,7 @@ KEEP = {"StarterPlayer.StarterPlayerScripts.CombatClient": [(
     "	if not (char and char.Parent and info) then return end\n")]}
 # Modules where the game is ahead of this branch (ClothData holds every armour's hems): only the named lines of the repo go in, after the line before them, and what over_any_skirt changes.
 LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", [["	GroundGap = ", "	GroundTumble = "],
-    ["	-- Under water ", "	Water = ", "	WaterAttribute = ", "	WaterHold = ", "	WaterSway = "]])} # (cloth in water sleeps until a character has SeaSwim)
+    ["	-- Under water ", "	Water = ", "	WaterAttribute = ", "	WaterHold = ", "	WaterLean = ", "	WaterSway = "]])} # (cloth in water sleeps until a character has SeaSwim)
 
 SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
     ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.shown(def, hand.Size.Z) * ")])}
@@ -85,7 +85,11 @@ end
 BANK = "ReplicatedStorage.ClipBank."
 KICKS = {"ReplicatedStorage.WeaponAnims": "src/shared/WeaponAnims.lua", "ReplicatedStorage.Movesets.Fists": "combat/movesets/Fists.lua",
     "ReplicatedStorage.Movesets.Starters": "combat/movesets/Starters.lua"} | {
-    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for n in ("Silat", "EightLimbs") for g in ("", "adept", "master")}
+    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for n in ("Silat", "EightLimbs") for g in ("", "adept", "master")} | {
+    # blows whose shown swing passed in front of the opponent now reach the body they wound (PR 53, b44b4c9)
+    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for g, names in {
+        "": "Bo DaneAxe Kali Katana KnifeFighting Moonglaive Pugilism", "adept": "Katana KnifeFighting Moonglaive Pugilism Twinsun",
+        "master": "Bo DaneAxe Kali Katana KnifeFighting Moonglaive Pugilism Twinsun"}.items() for n in names.split()}
 
 # Cloaks and tabards lie over whatever skirt is worn (PR 53, 76fe2e4). ClothSim and ClothSolver need it in every kind the game has, also in those this branch lacks.
 def over_any_skirt(old):

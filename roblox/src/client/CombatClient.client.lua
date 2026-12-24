@@ -844,8 +844,14 @@ RunService.PreSimulation:Connect(function(dt)
 				local left = weld.Part0 and weld.Part0.Name == "LeftHand" or weld.Part1 and weld.Part1.Name == "LeftHand"
 				local elbow, wrist = r.joints[left and "LE" or "RE"], r.joints[left and "LW" or "RW"]
 				local arm = char:FindFirstChild(left and "LeftUpperArm" or "RightUpperArm")
-				if elbow and wrist and arm and w and not w.LeftHand and (left or name == "EquippedWeapon") then
-					KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else 1 - (weights.full or 0)) -- (attacks and dashes keep clear by themselves)
+				if elbow and wrist and arm and w and (if left then w.OffHand ~= nil and w.OffHand.Kind == "weapon" else name == "EquippedWeapon") then
+					if not w.LeftHand or w.Carry == "sword" then
+						KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else (1 - (weights.full or 0)) * (if w.LeftHand then r.carryW else 1)) -- (attacks and dashes keep clear by themselves)
+					end
+					local fore = not riding and hum and root and KIN.forearm(root, r.joints, left)
+					if fore then
+						KIN.clearFloor(fore, wrist, base, w.Reach, w.Butt or 0.5, root.Position.Y - root.Size.Y / 2 - hum.HipHeight, -root.CFrame.LookVector, r, left and "floorL" or "floorR", dt, if p or char:GetAttribute("Swim") then 0 else KIN.floorShare(w, weights.full or 0))
+					end
 				end
 				local mine = (name == "OffHandWeapon") == (src2 == "L")
 				local ang = mine and roll or 0
