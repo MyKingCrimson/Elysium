@@ -124,3 +124,23 @@ if b then
 end
 return "step 2b out: " .. table.concat(said, ", ")
 ''')
+
+# the short one: models and the look's line only, for when the seven scripts are carried over another way
+a, b = out.index('-- 2. the backup'), out.index('-- 4. with the mist look')
+short = out[:a] + """local bak = SS:FindFirstChild("GrassLookBefore2b")
+if not bak then
+	bak = Instance.new("Folder")
+	bak.Name = "GrassLookBefore2b"
+	bak.Parent = SS
+end
+local old = RS:FindFirstChild("GrassMeadowParts")
+if old then old:Destroy() end
+folder.Parent = RS
+local said = {}
+for _, n in { "WorldTouch", "GrassMeadowMeshes", "GrassMeadow", "GrassRings", "GrassTouch", "GrassSystem", "GrassReactions" } do
+	local m = RS:FindFirstChild(n)
+	table.insert(said, n .. " " .. (m and #m.Source or "MISSING"))
+end
+""" + out[b:]
+short = short.replace("step 2b: the new grass (round 1, as tested in the look-test copy on Dec 24)", "step 2b, short: only the grass models; the seven scripts must be carried over separately").replace("Undo: 2b-undo-grass.lua.", "Has no script backup of its own.")
+open('2b-models-only.lua', 'w').write(short)

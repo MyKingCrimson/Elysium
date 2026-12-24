@@ -5,6 +5,7 @@ No import and no full screen needed. The base is a copy of the real game (main s
 | File (in this folder) | Bytes | What it does |
 |---|---|---|
 | `2b-install-grass.lua` | 198,331 | builds 33 blade models from the ids already uploaded for the look-test copy, then sets seven scripts |
+| `2b-models-only.lua` | 5,726 | short version: the models and the one line in the look, for when one installer already carries the seven scripts over |
 | `2b-undo-grass.lua` | 1,208 | puts the old grass back |
 
 ## Order
@@ -19,7 +20,7 @@ Expected answer:
 
 The end may also read "mist look: nothing to change" (fine) or "no mist look in this file" (then the look is not in yet: install it and run this again).
 
-If the scripts were already carried over from the look-test save, run this anyway: it writes the same texts and brings the models.
+If the seven scripts are carried over from the look-test save by one joint installer, run `2b-models-only.lua` instead, after it. The answer must show the same seven sizes and never "MISSING". The undo script stops by itself in that case, because the scripts have no backup; the quick way back below always works.
 
 ## What it touches
 - New: folder `ReplicatedStorage.GrassMeadowParts` (33 MeshParts), modules WorldTouch, GrassMeadowMeshes, GrassMeadow, GrassRings, GrassTouch.
@@ -37,7 +38,7 @@ If the scripts were already carried over from the look-test save, run this anywa
 ## If the frame rate drops
 1. First, thinner grass on High (6,560 parts instead of 8,898). To try it, in Play on the client: `workspace.ClientGrass:SetAttribute("Lean", true)`. To keep it, in Edit: `local f = Instance.new("Folder") f.Name = "ClientGrass" f:SetAttribute("Lean", true) f.Parent = workspace` (the grass uses that folder when it finds it; this way of keeping it was read in the code, not tried).
 2. Old grass back, quick: rename `ReplicatedStorage.GrassMeadowParts` to anything else, then start Play.
-3. Old grass back, fully: run `2b-undo-grass.lua` in Edit.
+3. Old grass back, fully: run `2b-undo-grass.lua` in Edit. It works after the full install script; after the short one it stops without a change.
 
 ## Checked and not checked
 - Checked in Studio, in the look-test copy: these same seven scripts and models ran at 60 fps on High and Lowest, with nine fighters nearby (their swings were not counted).
