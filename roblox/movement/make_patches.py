@@ -42,6 +42,44 @@ MENU_ROW = """	-- read by TravelCam: the view opens up while you roam, never in 
 MENU = ("StarterPlayer.StarterPlayerScripts.MenuClient", MENU_AT, MENU_AT + MENU_ROW)
 # The hit check of running attacks: the function `sweep` and the two before it go in as they stand in the repo.
 SWEEP = ("ServerScriptService.CombatServer", "src/server/CombatServer.server.lua", "-- An attack out of a run: the attacker's own body")
+# An attack from a jump: the attacker's word starts the air move, the blow counts once the server has seen the body in the air.
+AIR = [('''	return f.hum.FloorMaterial == Enum.Material.Air
+end
+''', '''	return f.hum.FloorMaterial == Enum.Material.Air or f.root.AssemblyLinearVelocity.Y > 20 -- (a jump, before the floor is known to be gone)
+end
+'''),
+    ('''	local t = now()
+	if f.state ~= "idle" or f.blocking then
+		-- an input made''', '''	local t = now()
+	-- whether they are in the air is the attacker's word, their body gets here later; the blow counts only once it was seen in the air
+	local inAir = f.saysAir
+	f.saysAir = nil
+	if inAir == nil then inAir = airborne(f) end
+	if f.state ~= "idle" or f.blocking then
+		-- an input made'''),
+    ('''		if airborne(f) and set.Air then
+			slot = "Air"''', '''		if inAir and set.Air then
+			slot = "Air"'''),
+    ('''		if airborne(f) and set.Air then slot = "Air" end
+''', '''		if inAir and set.Air then slot = "Air" end
+'''),
+    ('''		canCharge = move.charge ~= nil and clip.marks.ChargeAt ~= nil,
+''', '''		canCharge = move.charge ~= nil and clip.marks.ChargeAt ~= nil,
+		unseen = slot == "Air" and not airborne(f) or nil,
+'''),
+    ('''	local frame = (t - a.t0) * FPS * a.rate
+	local marks = clip.marks
+''', '''	local frame = (t - a.t0) * FPS * a.rate
+	local marks = clip.marks
+	if a.unseen and airborne(f) then a.unseen = nil end
+'''),
+    ('''		else
+			sweep(f, a, a.lastFrame''', '''		elseif not a.unseen then
+			sweep(f, a, a.lastFrame'''),
+    ('''		if action == "Heavy" then f.heavyHeld = arg == true end
+''', '''		if action == "Heavy" then f.heavyHeld = arg == true end
+		if type(arg2) == "boolean" then f.saysAir = arg2 end
+''')]
 
 # The three repaired kicks of the animation thread (PR 53, 1af3ade). Each stored clip is tied to its pose data, so they are an installer of their own: roblox/kicks.
 BANK = "ReplicatedStorage.ClipBank."
@@ -114,6 +152,9 @@ for x, y in hunks(sweep(old, "local function sweep("), sweep(new, start)):
     assert old.count(x) == 1 and y not in old, path
     old = old.replace(x, y); patches[-1][1].append((x, y))
 assert sweep(old, start) == sweep(new, start), path
+for x, y in AIR:
+    assert old.count(x) == 1 and y not in old and new.count(y) == 1, x
+    old = old.replace(x, y); patches[-1][1].append((x, y))
 path, x, y = MENU
 old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n")
 assert old.count(x) == 1 and y not in old, path

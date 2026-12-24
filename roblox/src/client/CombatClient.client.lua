@@ -939,11 +939,16 @@ eye.Value = BASE_FOV
 eye.Changed:Connect(function(value) TRAVEL.setLens(value) end)
 local function easeLens(from, to, info)
 	eye.Value = from
-	TweenService:Create(eye, info, { Value = to }):Play()
+	local tween = TweenService:Create(eye, info, { Value = to })
+	tween:Play()
+	return tween
 end
-fovKick = function()
-	local base = BASE_FOV + sprintFov
-	easeLens(base + 8, base, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
+fovKick = function() -- widens over a few frames, then settles: never in a single one
+	local up = easeLens(TRAVEL.lens(), BASE_FOV + sprintFov + 7, TweenInfo.new(0.1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out))
+	up.Completed:Once(function(state)
+		if state ~= Enum.PlaybackState.Completed then return end -- a sprint or the next kick took over
+		easeLens(eye.Value, BASE_FOV + sprintFov, TweenInfo.new(0.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
+	end)
 end
 
 ---------------------------------------------------------------------------

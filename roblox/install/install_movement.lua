@@ -544,7 +544,7 @@ local CFG = {
 	-- the player's own zoom decides how much of this is laid on: nothing when close, less when already far
 	ZoomFrom = 5, ZoomFull = 10, ZoomLess = 20, ZoomNone = 45,
 	-- how fast each thing settles (seconds until nearly there); all of them start and stop softly
-	OpenTime = 4.5, FightTime = 0.8, CloseTime = 2.2, OffsetTime = 2.2,
+	OpenOver = 3.5, OpenTime = 2.8, FightTime = 0.8, CloseTime = 2.2, OffsetTime = 3, -- (OpenOver: the seconds over which the goal itself moves, so the opening starts from nothing)
 	WalkFirst = 2, MoveFrom = 5, -- seconds on the move (faster than MoveFrom studs/s, also on a horse) before the view opens; standing takes the count back at half speed
 	FightHold = 8, -- quiet seconds after a fight before it may open again
 	Roof = 45, RoofHold = 1.2, -- something overhead this near and this long = indoors; a branch or gate in passing changes nothing
@@ -555,8 +555,11 @@ local CFG = {
 	LookLow = -32, LookHigh = 14, -- a view steeper than this was chosen on purpose and stays
 	Skin = 1, Thin = 2.5, -- distance kept from walls; posts thinner than this never move the camera
 	Probe = 0.6, Wide = 2.4, -- the wide probe draws the view in gently before a wall is reached, the narrow one is the limit
-	WallSoft = 6, WallHard = 30, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
+	Ahead = 0.35, AheadMost = 0.4, -- on the move or while the view turns, the walls of this many seconds from now draw it in by up to this share
+	WallSoft = 6, WallHard = 22, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
 	ZoomRate = 6, -- the player's zoom is followed softly
+	-- a tree never pushes the view to and fro: its trunk turns see-through while it stands in the way
+	TreeFade = 0.75, TreeIn = 14, TreeOut = 5, TreeNear = 9, -- how see-through, how quickly (per second), and how near a trunk behind you already counts
 }
 -- values can be tried live: Lighting attributes TC_Back, TC_Up, TC_Side, TC_Fov ... 
 local function v(k: string): number
@@ -580,6 +583,7 @@ local function smooth(e0: number, e1: number, x: number): number
 end
 
 local open: Glide = { x = 0, v = 0 }
+local aim, backTo = 0, CFG.Back -- the goal of `open` on its way to 1; how far back it stands while roaming
 local back: Glide = { x = CFG.Back, v = 0 }
 local side: Glide = { x = CFG.Side, v = 0 }
 local up: Glide = { x = CFG.Up, v = 0 }
@@ -589,6 +593,7 @@ local roof, roofSince, tall = false, 0, 0
 local health = math.huge
 local room: Glide = { x = 1, v = 0 } -- share of the way back that no wall takes
 local lastPitch = nil :: number?
+local lastLook, swing = Vector3.zAxis, 0 -- how fast the view turns sideways, smoothed (radians a second)
 local lens, shown = nil :: number?, 0 -- the lens the rest of the game wants; ours lies on top only while the frame is drawn
 local zoom = CFG.ZoomFull
 local rise, risen = 0, 0 -- degrees the view rises over this opening, and how far it had opened at the last frame
@@ -604,14 +609,38 @@ local function fighting(char: Model): boolean
 	return (s ~= nil and not QUIET[string.lower(tostring(s))]) or (p ~= nil and not QUIET[string.lower(tostring(p))])
 end
 
--- how much of the way back is free; thin things are looked past
+local trunks: { [BasePart]: { seen: number, fade: number } } = {}
+local near = OverlapParams.new()
+near.FilterType = Enum.RaycastFilterType.Exclude
+local nextNear = 0
+local function inTheWay(part: BasePart)
+	local t = trunks[part]
+	if t then t.seen = os.clock() else trunks[part] = { seen = os.clock(), fade = 0 } end
+end
+local function fadeTrunks(dt: number, now: number)
+	for part, t in trunks do
+		local goal = if now - t.seen < 0.25 and part.Parent then CFG.TreeFade else 0
+		t.fade += (goal - t.fade) * (1 - math.exp(-dt * (if goal > 0 then CFG.TreeIn else CFG.TreeOut)))
+		if goal == 0 and t.fade < 0.02 then
+			part.LocalTransparencyModifier = 0
+			trunks[part] = nil
+		else
+			part.LocalTransparencyModifier = t.fade
+		end
+	end
+end
+
+-- how much of the way back is free; thin things and trees are looked past
 local function freeWay(from: Vector3, way: Vector3, radius: number): number
 	local start, left = from, way
-	for _ = 1, 3 do
+	for _ = 1, 4 do
 		local hit = workspace:Spherecast(start, radius, left, params)
 		if not hit then return 1 end
 		local size = (hit.Instance :: BasePart).Size
-		if hit.Instance:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2 then
+		local tree = hit.Instance.Name == "Trunk"
+		if tree then
+			inTheWay(hit.Instance :: BasePart)
+		elseif hit.Instance:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2 then
 			return math.clamp(((start - from).Magnitude + hit.Distance - v("Skin")) / way.Magnitude, 0.05, 1)
 		end
 		local past = hit.Distance + 1.5
@@ -628,6 +657,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	if not cam then return end
 	dt = math.min(dt, 0.1)
 	local now = os.clock()
+	if next(trunks) then fadeTrunks(dt, now) end
 	local moving = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude > v("MoveFrom")
 	-- own fighting, or being hit by anyone, brings the normal camera back
 	if fighting(char) or hum.Health < health then lastFight = now end
@@ -656,7 +686,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	end
 
 	if cam.CameraType ~= Enum.CameraType.Custom then -- a scene or menu holds the camera
-		open.x, open.v, turn.x, turn.v, lastPitch, running, walkedFor = 0, 0, 0, 0, nil, false, 0
+		open.x, open.v, aim, turn.x, turn.v, lastPitch, running, walkedFor = 0, 0, 0, 0, 0, nil, false, 0
 		return
 	end
 	-- it takes a walk to open, but standing still does not close it
@@ -670,7 +700,8 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	end
 	running = on == true
 	local settle = if on then v("OpenTime") elseif calm then v("CloseTime") else v("FightTime")
-	local e = math.clamp(glide(open, if on then 1 else 0, settle, dt), 0, 1)
+	aim = if on then math.min(1, math.max(aim, open.x) + dt / v("OpenOver")) else 0
+	local e = math.clamp(glide(open, aim, settle, dt), 0, 1)
 	local ownZoom = (cam.CFrame.Position - cam.Focus.Position).Magnitude
 	if e < 0.001 then
 		lastPitch, zoom, risen, room.x, room.v = nil, ownZoom, 0, 1, 0
@@ -679,6 +710,19 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	zoom += (ownZoom - zoom) * (1 - math.exp(-dt * v("ZoomRate")))
 	e *= smooth(v("ZoomFrom"), v("ZoomFull"), zoom)
 	local far = e * (1 - smooth(v("ZoomLess"), v("ZoomNone"), zoom))
+	-- trunks just behind the player, before the default camera is stopped by one
+	if now >= nextNear then
+		nextNear = now + 0.1
+		near.FilterDescendantsInstances = { char }
+		local back = -cam.CFrame.LookVector * Vector3.new(1, 0, 1)
+		for _, part in workspace:GetPartBoundsInRadius(root.Position + back * 4, v("TreeNear"), near) do
+			if part.Name == "Trunk" and part.CanCollide then
+				local to = (part.Position - root.Position) * Vector3.new(1, 0, 1)
+				local along = to:Dot(back)
+				if along > 0 and (to - back * along).Magnitude < v("TreeNear") / 2 then inTheWay(part) end
+			end
+		end
+	end
 	lens = cam.FieldOfView
 	cam.FieldOfView += (v("Fov") - 70) * e
 	shown = cam.FieldOfView
@@ -687,7 +731,8 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	if parkour then lastParkour = now end
 	local busy = hook or now - lastParkour < v("ParkourHold")
 	local time = v("OffsetTime")
-	glide(back, if char:GetAttribute("Sprinting") == true then v("SprintBack") else v("Back"), time, dt)
+	if moving then backTo = if char:GetAttribute("Sprinting") == true then v("SprintBack") else v("Back") end -- stopping moves nothing
+	glide(back, backTo, time, dt)
 	glide(side, if busy then 0 else v("Side"), time, dt)
 	glide(up, if hook then 0 else v("Up"), time, dt)
 
@@ -708,6 +753,18 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	local focus = cam.Focus.Position
 	local dir = cf.Position - focus - cf.LookVector * back.x * far + cf.RightVector * side.x * e + Vector3.yAxis * up.x * e
 	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, v("Wide"))
+	-- round a corner the wall comes from the side: look where the camera will stand in a moment
+	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+	swing += (math.clamp(lastLook:Angle(look, Vector3.yAxis) / math.max(dt, 1 / 240), -4, 4) - swing) * (1 - math.exp(-dt * 10))
+	lastLook = look
+	local ahead = v("Ahead")
+	local step = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1) * ahead
+	if math.abs(swing) > 0.3 or step.Magnitude > 1.5 then
+		if step.Magnitude < 0.1 or not workspace:Raycast(focus, step, params) then
+			local later = freeWay(focus + step, CFrame.Angles(0, swing * ahead, 0) * dir, v("Probe"))
+			soft = math.min(soft, math.max(later, 1 - v("AheadMost")))
+		end
+	end
 	local free = math.min(limit, soft)
 	if free < room.x then
 		room.x += (free - room.x) * (1 - math.exp(-dt * v(if limit < room.x then "WallHard" else "WallSoft")))
@@ -1980,6 +2037,7 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.AnimConfig', hunks = { { [=[
 	InterpDelay = 0.030, -- (proposed) what clients add on top of ping when drawing others
 	BodyDelay = 0.150, -- (measured Dec 24: 0.15 to 0.17) how late a running player's own body arrives on the server, whatever their ping
 	LeadMax = 4, -- (proposed) studs an attack out of a run is moved ahead for that at most
+	DropMax = 6, -- (proposed) studs an attack out of a jump is moved down for the same delay at most
 	LeadSpeed = 4, -- (proposed) studs/s the body must still be coming forward for it
 	DefenderGrace = 0.150, -- a block, parry or dash is back-dated by the defender's ping, up to this
 	GraceJitter = 0.035, -- (proposed) a hit waits this much longer than the defender's ping for their answer, so an input that arrives a frame or two late still counts
@@ -2184,6 +2242,21 @@ function K.blade(rig, pose, wdef, hand, roll)
 	local up = g.UpVector
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.Parkour', hunks = { { [=[
+		Key = Enum.KeyCode.C, Pad = Enum.KeyCode.ButtonB,
+		Boost = 5, Friction = 11, Slope = 55, -- speed gained on entry, lost per second, gained per second downhill
+		MinTime = 0.35, MaxTime = 1.6, EndSpeed = 9,
+		Steer = 1.6, -- radians per second you can bend the slide
+		JumpBoost = 4, -- a jump out of a slide keeps the speed and adds this
+	},
+]=], [=[
+		Key = Enum.KeyCode.C, Pad = Enum.KeyCode.ButtonB,
+		Boost = 5, Friction = 11, Slope = 55, -- speed gained on entry, lost per second, gained per second downhill
+		MinTime = 0.35, MaxTime = 1.6, EndSpeed = 9,
+		SlowSprint = 14, -- a sprint this fast still slides, when it is all the armour or the load allows
+		Steer = 1.6, -- radians per second you can bend the slide
+		JumpBoost = 4, -- a jump out of a slide keeps the speed and adds this
+	},
+]=] }, { [=[
 		Time = 0.26, Forward = 1.8, MinSpeed = 10, ExitKeep = 0.9, -- a mantle from the air: time, how far onto the top, share of speed kept
 		-- from a sprint the edge height picks the vault: a step-over, a one-hand speed
 		-- vault (needs SideSpeed), or a two-hand kong
@@ -2249,6 +2322,13 @@ P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold 
 
 -- On a gamepad the slide button is also the dodge (B): it slides when you run on the ground
 -- and dodges otherwise. ParkourClient and ControlsClient both ask this, so exactly one happens.
+function P.padSlides(root, humanoid)
+	if not (root and humanoid) or humanoid.FloorMaterial == Enum.Material.Air then return false end
+	local v = root.AssemblyLinearVelocity
+	return Vector3.new(v.X, 0, v.Z).Magnitude >= P.Config.MinSpeed
+end
+
+return P
 ]=], [=[
 --   Local.busy                 true while a move owns the body's velocity
 --   Local.launch(velocity, pose, seconds)   throw the body: ends any move, keeps the
@@ -2261,6 +2341,22 @@ P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold 
 
 -- On a gamepad the slide button is also the dodge (B): it slides when you run on the ground
 -- and dodges otherwise. ParkourClient and ControlsClient both ask this, so exactly one happens.
+function P.padSlides(root, humanoid)
+	if not (root and humanoid) or humanoid.FloorMaterial == Enum.Material.Air then return false end
+	return P.fastEnough(root, humanoid)
+end
+
+-- Fast enough to slide: a run at MinSpeed, or the full sprint of somebody whom armour, a load
+-- or short legs keep slower than that
+function P.fastEnough(root, humanoid)
+	local v = root.AssemblyLinearVelocity
+	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+	if speed >= P.Config.MinSpeed then return true end
+	local char = humanoid.Parent
+	return char ~= nil and char:GetAttribute("Sprinting") == true and speed >= math.max(P.Config.Slide.SlowSprint, humanoid.WalkSpeed * 0.85)
+end
+
+return P
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MountClient', hunks = { { [=[
 local RunService = game:GetService("RunService")
@@ -2442,13 +2538,29 @@ local function tryVault(fromAir)
 	local plan
 	if fromAir then
 ]=] }, { [=[
+
+local function startSlide()
+	local dir, speed = unit(flat(root.AssemblyLinearVelocity))
+	if speed < CFG.MinSpeed or not grounded() or not free() then return false end
+	leave(false)
+	state, t0 = "slide", clock()
+	slideDir, slideSpeed = dir, math.min(speed + CFG.Slide.Boost, CFG.MaxSpeed)
+	slideWanted = 0
+	show("slide")
 	return true
 end
 
 -- jump: kick-off, air dash, or out of a slide -----------------------------------
-local function onJump()
-	if not (root and hum) or not free() then return end
 ]=], [=[
+
+local function startSlide()
+	local dir, speed = unit(flat(root.AssemblyLinearVelocity))
+	if not PARKOUR.fastEnough(root, hum) or not grounded() or not free() then return false end
+	leave(false)
+	state, t0 = "slide", clock()
+	slideDir, slideSpeed = dir, math.min(speed + CFG.Slide.Boost, CFG.MaxSpeed)
+	slideWanted = 0
+	show("slide")
 	return true
 end
 
@@ -2460,8 +2572,6 @@ local function plainJump()
 end
 
 -- jump: kick-off, air dash, or out of a slide -----------------------------------
-local function onJump()
-	if not (root and hum) or not free() then return end
 ]=] }, { [=[
 		carry = math.clamp(v.Magnitude - hum.WalkSpeed, 0, CFG.Carry.Max)
 		carryDir = slideDir
@@ -2625,6 +2735,7 @@ local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 -- riding poses, when the horse system is installed
 ]=], [=[
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
+local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 -- riding poses, when the horse system is installed
 ]=] }, { [=[
@@ -2676,6 +2787,7 @@ local function wireFeet(r, root, hum)
 		FOOTFALL.fire(r.char, side, Vector3.new(x, y - standHeight(hum, root), z), kind, strength)
 	end
 end
+local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 ]=] }, { [=[
 			opts.build = char:GetAttribute("Build")
@@ -2704,6 +2816,17 @@ local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true 
 		-- carry: travelling out of guard, the weapon is carried, not presented
 		local carryTarget = wantCarry and (relaxed and weights.travel or weights.run) or 0
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
+]=] }, { [=[
+		-- whose legs: the movement layer's (its feet stand on the ground, stance included), a
+		-- clip's while it plays, shared when you strike on the move
+		local wantLegs = full and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
+		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
+]=], [=[
+		-- whose legs: the movement layer's (its feet stand on the ground, stance included), a
+		-- clip's while it plays, shared when you strike on the move; a kick or knee always has its own
+		local src = r.play and r.play.move and r.play.move.src
+		local wantLegs = (full or src and LEG_BLOWS[src]) and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
+		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
 ]=] }, { [=[
 
 RunService.Heartbeat:Connect(function(dt)
@@ -2756,6 +2879,45 @@ RunService.Heartbeat:Connect(function(dt)
 		if not d then dist = stopAtBodies(char, root.Position, dir, dist, p and p.kind == "attack" and p.move) end
 		if dist > 0 then root.CFrame += dir * dist end
 ]=] }, { [=[
+local sprintFov = 0
+fovKick = function()
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local base = BASE_FOV + sprintFov
+	cam.FieldOfView = base + 8
+	TweenService:Create(cam, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = base }):Play()
+end
+]=], [=[
+local sprintFov = 0
+-- The tween moves a number, not the camera: a tween on the camera could start from the lens of the wide roaming view.
+local eye = Instance.new("NumberValue")
+eye.Value = BASE_FOV
+eye.Changed:Connect(function(value) TRAVEL.setLens(value) end)
+local function easeLens(from, to, info)
+	eye.Value = from
+	local tween = TweenService:Create(eye, info, { Value = to })
+	tween:Play()
+	return tween
+end
+fovKick = function() -- widens over a few frames, then settles: never in a single one
+	local up = easeLens(TRAVEL.lens(), BASE_FOV + sprintFov + 7, TweenInfo.new(0.1, Enum.EasingStyle.Sine, Enum.EasingDirection.Out))
+	up.Completed:Once(function(state)
+		if state ~= Enum.PlaybackState.Completed then return end -- a sprint or the next kick took over
+		easeLens(eye.Value, BASE_FOV + sprintFov, TweenInfo.new(0.4, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
+	end)
+end
+]=] }, { [=[
+	sprintFov = on and 6 or 0
+	local cam = workspace.CurrentCamera
+	if cam then
+		TweenService:Create(cam, TweenInfo.new(0.3, Enum.EasingStyle.Sine), { FieldOfView = BASE_FOV + sprintFov }):Play()
+	end
+end
+]=], [=[
+	sprintFov = on and 6 or 0
+	easeLens(TRAVEL.lens(), BASE_FOV + sprintFov, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
+end
+]=] }, { [=[
 
 handlers.Blocked = function(a, b, heavy, stop)
 	local pos, dir = midpoint(a, b)
@@ -2779,6 +2941,21 @@ end
 	local rb = b and rigs[b]
 	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t, info.frame) end
 	-- one small kick on a heavy hit, given or taken; the camera never shakes
+]=] }, { [=[
+	if r and move then startAttack(r, move, 1, true) end
+	if kind == "Heavy" then
+		heavyDown = hold == true
+		remote:FireServer("Heavy", hold == true)
+	else
+		remote:FireServer(kind)
+	end
+end
+]=], [=[
+	if r and move then startAttack(r, move, 1, true) end
+	if kind == "Heavy" then heavyDown = hold == true end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	remote:FireServer(kind, hold == true, hum ~= nil and hum.FloorMaterial == Enum.Material.Air)
+end
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSim', hunks = { { [=[
 	bones: { Bone },
@@ -3554,13 +3731,16 @@ local function sweep(f, a, f0, f1, t)
 -- still on the way. Nothing here comes from the client, and it is never more than that lunge or Net.LeadMax.
 local leadParams = RaycastParams.new()
 leadParams.FilterType = Enum.RaycastFilterType.Exclude
+local function fighterChars()
+	local chars = {}
+	for _, other in pairs(fighters) do table.insert(chars, other.char) end
+	return chars
+end
 local function leadRoom(f, a, look)
 	local track = (a.clip.hit or a.clip).move or a.clip.move
 	if not (f.player and a.move.kind == "sprint" and track) then return 0 end
 	if f.root.AssemblyLinearVelocity:Dot(look) < ACFG.Net.LeadSpeed then return 0 end -- it stands: nothing is on the way
-	local chars = {}
-	for _, other in pairs(fighters) do table.insert(chars, other.char) end
-	leadParams.FilterDescendantsInstances = chars
+	leadParams.FilterDescendantsInstances = fighterChars()
 	local wall = workspace:Raycast(f.root.Position, look * (ACFG.Net.LeadMax + 1.3), leadParams)
 	return wall and math.max(0, wall.Distance - 1.3) or ACFG.Net.LeadMax, track
 end
@@ -3572,6 +3752,19 @@ local function leadTo(a, from, look, lead, pos)
 	local beside = (Vector3.new(off.X, 0, off.Z) - look * ahead).Magnitude
 	if ahead <= 0 or beside >= gap then return lead end
 	return math.min(lead, math.max(0, ahead - math.sqrt(gap * gap - beside * beside)))
+end
+
+-- A falling body is late as well, and a blow that lands on their screen would pass overhead. It is
+-- moved down by the fall that is still on the way, never through the ground and never more than Net.DropMax.
+local function dropRoom(f, a)
+	if not f.player then return 0 end
+	local late = ACFG.Net.BodyDelay
+	local fall = workspace.Gravity * late * late / 2 - f.root.AssemblyLinearVelocity.Y * late
+	if fall <= 0 then return 0 end
+	leadParams.FilterDescendantsInstances = fighterChars()
+	local stand = f.hum.HipHeight + f.root.Size.Y / 2
+	local ground = workspace:Raycast(f.root.Position, Vector3.yAxis * -(ACFG.Net.DropMax + stand), leadParams)
+	return math.min(fall, ACFG.Net.DropMax, ground and math.max(0, ground.Distance - stand) or math.huge)
 end
 
 local function sweep(f, a, f0, f1, t)
@@ -3592,6 +3785,7 @@ local function sweep(f, a, f0, f1, t)
 	local steps = math.clamp(math.ceil((f1 - f0) * 8), 1, 32)
 	local prevTip
 	local room, track = leadRoom(f, a, look)
+	rootCF -= Vector3.yAxis * dropRoom(f, a)
 	for i = 0, steps do
 		local fr = f0 + (f1 - f0) * i / steps
 		local pose, roll, yaw = CLIPS.sample(path, fr, scratch)
@@ -3617,6 +3811,51 @@ local function sweep(f, a, f0, f1, t)
 			local gap = gapTo(target, pos, wb, wt)
 			if gap > 0 and prevTip then gap = gapTo(target, pos, prevTip, wt) end -- the path of the point between samples
 			if gap <= 0 then
+]=] }, { [=[
+	return f.hum.FloorMaterial == Enum.Material.Air
+end
+]=], [=[
+	return f.hum.FloorMaterial == Enum.Material.Air or f.root.AssemblyLinearVelocity.Y > 20 -- (a jump, before the floor is known to be gone)
+end
+]=] }, { [=[
+	local t = now()
+	if f.state ~= "idle" or f.blocking then
+		-- an input made]=], [=[
+	local t = now()
+	-- whether they are in the air is the attacker's word, their body gets here later; the blow counts only once it was seen in the air
+	local inAir = f.saysAir
+	f.saysAir = nil
+	if inAir == nil then inAir = airborne(f) end
+	if f.state ~= "idle" or f.blocking then
+		-- an input made]=] }, { [=[
+		if airborne(f) and set.Air then
+			slot = "Air"]=], [=[
+		if inAir and set.Air then
+			slot = "Air"]=] }, { [=[
+		if airborne(f) and set.Air then slot = "Air" end
+]=], [=[
+		if inAir and set.Air then slot = "Air" end
+]=] }, { [=[
+		canCharge = move.charge ~= nil and clip.marks.ChargeAt ~= nil,
+]=], [=[
+		canCharge = move.charge ~= nil and clip.marks.ChargeAt ~= nil,
+		unseen = slot == "Air" and not airborne(f) or nil,
+]=] }, { [=[
+	local frame = (t - a.t0) * FPS * a.rate
+	local marks = clip.marks
+]=], [=[
+	local frame = (t - a.t0) * FPS * a.rate
+	local marks = clip.marks
+	if a.unseen and airborne(f) then a.unseen = nil end
+]=] }, { [=[
+		else
+			sweep(f, a, a.lastFrame]=], [=[
+		elseif not a.unseen then
+			sweep(f, a, a.lastFrame]=] }, { [=[
+		if action == "Heavy" then f.heavyHeld = arg == true end
+]=], [=[
+		if action == "Heavy" then f.heavyHeld = arg == true end
+		if type(arg2) == "boolean" then f.saysAir = arg2 end
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.MenuClient', hunks = { { [=[
 	UI.choice("Menu camera", { { "Drift", true }, { "Still", false } }, UI.Settings.MenuMotion, function(v)

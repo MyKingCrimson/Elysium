@@ -31,8 +31,11 @@ local CFG = {
 	LookLow = -32, LookHigh = 14, -- a view steeper than this was chosen on purpose and stays
 	Skin = 1, Thin = 2.5, -- distance kept from walls; posts thinner than this never move the camera
 	Probe = 0.6, Wide = 2.4, -- the wide probe draws the view in gently before a wall is reached, the narrow one is the limit
-	WallSoft = 6, WallHard = 30, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
+	Ahead = 0.35, AheadMost = 0.4, -- on the move or while the view turns, the walls of this many seconds from now draw it in by up to this share
+	WallSoft = 6, WallHard = 22, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
 	ZoomRate = 6, -- the player's zoom is followed softly
+	-- a tree never pushes the view to and fro: its trunk turns see-through while it stands in the way
+	TreeFade = 0.75, TreeIn = 14, TreeOut = 5, TreeNear = 9, -- how see-through, how quickly (per second), and how near a trunk behind you already counts
 }
 -- values can be tried live: Lighting attributes TC_Back, TC_Up, TC_Side, TC_Fov ... 
 local function v(k: string): number
@@ -66,6 +69,7 @@ local roof, roofSince, tall = false, 0, 0
 local health = math.huge
 local room: Glide = { x = 1, v = 0 } -- share of the way back that no wall takes
 local lastPitch = nil :: number?
+local lastLook, swing = Vector3.zAxis, 0 -- how fast the view turns sideways, smoothed (radians a second)
 local lens, shown = nil :: number?, 0 -- the lens the rest of the game wants; ours lies on top only while the frame is drawn
 local zoom = CFG.ZoomFull
 local rise, risen = 0, 0 -- degrees the view rises over this opening, and how far it had opened at the last frame
@@ -81,14 +85,38 @@ local function fighting(char: Model): boolean
 	return (s ~= nil and not QUIET[string.lower(tostring(s))]) or (p ~= nil and not QUIET[string.lower(tostring(p))])
 end
 
--- how much of the way back is free; thin things are looked past
+local trunks: { [BasePart]: { seen: number, fade: number } } = {}
+local near = OverlapParams.new()
+near.FilterType = Enum.RaycastFilterType.Exclude
+local nextNear = 0
+local function inTheWay(part: BasePart)
+	local t = trunks[part]
+	if t then t.seen = os.clock() else trunks[part] = { seen = os.clock(), fade = 0 } end
+end
+local function fadeTrunks(dt: number, now: number)
+	for part, t in trunks do
+		local goal = if now - t.seen < 0.25 and part.Parent then CFG.TreeFade else 0
+		t.fade += (goal - t.fade) * (1 - math.exp(-dt * (if goal > 0 then CFG.TreeIn else CFG.TreeOut)))
+		if goal == 0 and t.fade < 0.02 then
+			part.LocalTransparencyModifier = 0
+			trunks[part] = nil
+		else
+			part.LocalTransparencyModifier = t.fade
+		end
+	end
+end
+
+-- how much of the way back is free; thin things and trees are looked past
 local function freeWay(from: Vector3, way: Vector3, radius: number): number
 	local start, left = from, way
-	for _ = 1, 3 do
+	for _ = 1, 4 do
 		local hit = workspace:Spherecast(start, radius, left, params)
 		if not hit then return 1 end
 		local size = (hit.Instance :: BasePart).Size
-		if hit.Instance:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2 then
+		local tree = hit.Instance.Name == "Trunk"
+		if tree then
+			inTheWay(hit.Instance :: BasePart)
+		elseif hit.Instance:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2 then
 			return math.clamp(((start - from).Magnitude + hit.Distance - v("Skin")) / way.Magnitude, 0.05, 1)
 		end
 		local past = hit.Distance + 1.5
@@ -105,6 +133,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	if not cam then return end
 	dt = math.min(dt, 0.1)
 	local now = os.clock()
+	if next(trunks) then fadeTrunks(dt, now) end
 	local moving = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude > v("MoveFrom")
 	-- own fighting, or being hit by anyone, brings the normal camera back
 	if fighting(char) or hum.Health < health then lastFight = now end
@@ -157,6 +186,19 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	zoom += (ownZoom - zoom) * (1 - math.exp(-dt * v("ZoomRate")))
 	e *= smooth(v("ZoomFrom"), v("ZoomFull"), zoom)
 	local far = e * (1 - smooth(v("ZoomLess"), v("ZoomNone"), zoom))
+	-- trunks just behind the player, before the default camera is stopped by one
+	if now >= nextNear then
+		nextNear = now + 0.1
+		near.FilterDescendantsInstances = { char }
+		local back = -cam.CFrame.LookVector * Vector3.new(1, 0, 1)
+		for _, part in workspace:GetPartBoundsInRadius(root.Position + back * 4, v("TreeNear"), near) do
+			if part.Name == "Trunk" and part.CanCollide then
+				local to = (part.Position - root.Position) * Vector3.new(1, 0, 1)
+				local along = to:Dot(back)
+				if along > 0 and (to - back * along).Magnitude < v("TreeNear") / 2 then inTheWay(part) end
+			end
+		end
+	end
 	lens = cam.FieldOfView
 	cam.FieldOfView += (v("Fov") - 70) * e
 	shown = cam.FieldOfView
@@ -187,6 +229,18 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	local focus = cam.Focus.Position
 	local dir = cf.Position - focus - cf.LookVector * back.x * far + cf.RightVector * side.x * e + Vector3.yAxis * up.x * e
 	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, v("Wide"))
+	-- round a corner the wall comes from the side: look where the camera will stand in a moment
+	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
+	swing += (math.clamp(lastLook:Angle(look, Vector3.yAxis) / math.max(dt, 1 / 240), -4, 4) - swing) * (1 - math.exp(-dt * 10))
+	lastLook = look
+	local ahead = v("Ahead")
+	local step = root.AssemblyLinearVelocity * Vector3.new(1, 0, 1) * ahead
+	if math.abs(swing) > 0.3 or step.Magnitude > 1.5 then
+		if step.Magnitude < 0.1 or not workspace:Raycast(focus, step, params) then
+			local later = freeWay(focus + step, CFrame.Angles(0, swing * ahead, 0) * dir, v("Probe"))
+			soft = math.min(soft, math.max(later, 1 - v("AheadMost")))
+		end
+	end
 	local free = math.min(limit, soft)
 	if free < room.x then
 		room.x += (free - room.x) * (1 - math.exp(-dt * v(if limit < room.x then "WallHard" else "WallSoft")))

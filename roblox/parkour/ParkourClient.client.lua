@@ -373,7 +373,7 @@ end
 
 local function startSlide()
 	local dir, speed = unit(flat(root.AssemblyLinearVelocity))
-	if speed < CFG.MinSpeed or not grounded() or not free() then return false end
+	if not PARKOUR.fastEnough(root, hum) or not grounded() or not free() then return false end
 	leave(false)
 	state, t0 = "slide", clock()
 	slideDir, slideSpeed = dir, math.min(speed + CFG.Slide.Boost, CFG.MaxSpeed)

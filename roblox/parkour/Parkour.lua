@@ -52,6 +52,7 @@ P.Config = {
 		Key = Enum.KeyCode.C, Pad = Enum.KeyCode.ButtonB,
 		Boost = 5, Friction = 11, Slope = 55, -- speed gained on entry, lost per second, gained per second downhill
 		MinTime = 0.35, MaxTime = 1.6, EndSpeed = 9,
+		SlowSprint = 14, -- a sprint this fast still slides, when it is all the armour or the load allows
 		Steer = 1.6, -- radians per second you can bend the slide
 		JumpBoost = 4, -- a jump out of a slide keeps the speed and adds this
 	},
@@ -114,8 +115,17 @@ P.Local = { state = nil, since = 0, speed = 0, busy = false, launch = nil, hold 
 -- and dodges otherwise. ParkourClient and ControlsClient both ask this, so exactly one happens.
 function P.padSlides(root, humanoid)
 	if not (root and humanoid) or humanoid.FloorMaterial == Enum.Material.Air then return false end
+	return P.fastEnough(root, humanoid)
+end
+
+-- Fast enough to slide: a run at MinSpeed, or the full sprint of somebody whom armour, a load
+-- or short legs keep slower than that
+function P.fastEnough(root, humanoid)
 	local v = root.AssemblyLinearVelocity
-	return Vector3.new(v.X, 0, v.Z).Magnitude >= P.Config.MinSpeed
+	local speed = Vector3.new(v.X, 0, v.Z).Magnitude
+	if speed >= P.Config.MinSpeed then return true end
+	local char = humanoid.Parent
+	return char ~= nil and char:GetAttribute("Sprinting") == true and speed >= math.max(P.Config.Slide.SlowSprint, humanoid.WalkSpeed * 0.85)
 end
 
 return P
