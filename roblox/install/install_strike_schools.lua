@@ -1450,6 +1450,7 @@ local StrikeData = {
 		Outer = 1.04, -- where it ends: just past the tip, under half a stud (critic Dec 24)
 		Taper = { 0.02, 0.75 }, -- band width share at the tail and at the head (the head is where the blade is); 0.75 keeps the opponent readable through a heavy (critic)
 		TaperCurve = 0.7,
+		Slim = 0.25, -- the band is never wider than this share of the length drawn so far
 		Rim = 0.16, -- share of the band drawn as the rim along its outer edge
 		RimZ = 0.05, -- studs the rim is drawn toward the camera over the body
 		Alpha = { 0.1, 0 }, -- starting transparency, light to heavy
@@ -3790,6 +3791,8 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 	local still = cut ~= nil and cut.Still == true
 	local grow = if still then 1 else 1 + (lerp(RIB.Grow[1], RIB.Grow[2], strength) - 1) * u
 	local thin = if cut then cut.Width or 1 else 1
+	local length = 0
+	for i = 2, #tips do length += (tips[i] - tips[i - 1]).Magnitude end
 	local mids: { Vector3 }, blades: { Vector3 }, widths: { number } = {}, {}, {}
 	for k = 1, keys do
 		local base, tip = basesK[k], tipsK[k]
@@ -3803,6 +3806,7 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		local s = (k - 1) / (keys - 1)
 		local taper = lerp(RIB.Taper[1], RIB.Taper[2], s ^ RIB.TaperCurve) * thin
 		taper *= 1 - math.min(u / RIB.Close, 1) * math.clamp((s - RIB.Head) / (1 - RIB.Head), 0, 1) -- the blade has gone: the head closes to a point
+		taper = math.min(taper, length * RIB.Slim / math.max((b - a).Magnitude, 1e-3)) -- a cut that has only begun is a sliver
 		mids[k] = b + (a - b) * (taper / 2) -- the band hugs the outer edge; the tail is thin there
 		blades[k] = blade
 		widths[k] = (b - a).Magnitude * taper

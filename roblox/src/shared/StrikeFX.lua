@@ -750,6 +750,8 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 	local still = cut ~= nil and cut.Still == true
 	local grow = if still then 1 else 1 + (lerp(RIB.Grow[1], RIB.Grow[2], strength) - 1) * u
 	local thin = if cut then cut.Width or 1 else 1
+	local length = 0
+	for i = 2, #tips do length += (tips[i] - tips[i - 1]).Magnitude end
 	local mids: { Vector3 }, blades: { Vector3 }, widths: { number } = {}, {}, {}
 	for k = 1, keys do
 		local base, tip = basesK[k], tipsK[k]
@@ -763,6 +765,7 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		local s = (k - 1) / (keys - 1)
 		local taper = lerp(RIB.Taper[1], RIB.Taper[2], s ^ RIB.TaperCurve) * thin
 		taper *= 1 - math.min(u / RIB.Close, 1) * math.clamp((s - RIB.Head) / (1 - RIB.Head), 0, 1) -- the blade has gone: the head closes to a point
+		taper = math.min(taper, length * RIB.Slim / math.max((b - a).Magnitude, 1e-3)) -- a cut that has only begun is a sliver
 		mids[k] = b + (a - b) * (taper / 2) -- the band hugs the outer edge; the tail is thin there
 		blades[k] = blade
 		widths[k] = (b - a).Magnitude * taper

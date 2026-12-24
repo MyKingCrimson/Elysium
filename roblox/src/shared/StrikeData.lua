@@ -100,6 +100,7 @@ local StrikeData = {
 		Outer = 1.04, -- where it ends: just past the tip, under half a stud (critic Dec 24)
 		Taper = { 0.02, 0.75 }, -- band width share at the tail and at the head (the head is where the blade is); 0.75 keeps the opponent readable through a heavy (critic)
 		TaperCurve = 0.7,
+		Slim = 0.25, -- the band is never wider than this share of the length drawn so far
 		Rim = 0.16, -- share of the band drawn as the rim along its outer edge
 		RimZ = 0.05, -- studs the rim is drawn toward the camera over the body
 		Alpha = { 0.1, 0 }, -- starting transparency, light to heavy
