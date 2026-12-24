@@ -11,6 +11,7 @@ table.insert(NEW, 'ReplicatedStorage.Diving.DiveSites')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveItems')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveLook')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveLife')
+table.insert(NEW, 'ReplicatedStorage.Diving.DiveBeasts')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveEel')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveScene')
 table.insert(NEW, 'ReplicatedStorage.Diving.DiveHud')
@@ -27,12 +28,12 @@ UI.Dive = {
 	Bands = {
 		{ fog = hex("#3F9A97"), tint = hex("#C6E4DC"), shaft = hex("#CFEDE4") },
 		{ fog = hex("#1F6C84"), tint = hex("#9CC6CE"), shaft = hex("#A6D0D8") },
-		{ fog = hex("#143A5A"), tint = hex("#6E93A6"), shaft = hex("#7FA6B8") },
-		{ fog = hex("#080F26"), tint = hex("#4C6478"), shaft = hex("#4F6E84") },
+		{ fog = hex("#1F5676"), tint = hex("#7F9FB0"), shaft = hex("#7FA6B8") },
+		{ fog = hex("#20425C"), tint = hex("#7E97A8"), shaft = hex("#4F6E84") },
 	},
 	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
-	Lamp = hex("#A3231A"), LampCast = hex("#FF8F45"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
+	Lamp = hex("#A3231A"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
 	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
@@ -193,6 +194,10 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		row(dl, "Finds", nil, "EVERY FIND BACK IN ITS PLACE", { { text = "Renew", onClick = function() call("Dive", "finds") end } }, 4)
 		row(dl, "Moray", nil, "A BURROW AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "eel") end } }, 5)
 		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+		local beasts = {}
+		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
+		table.sort(beasts, function(a, b) return a.text < b.text end)
+		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
 		for i, site in ipairs(dives.Sites.Sites) do
 			local buttons = {
 				{ text = "Above", width = 70, onClick = function() call("Dive", "site", site.id) end },

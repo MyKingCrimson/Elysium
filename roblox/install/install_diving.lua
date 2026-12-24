@@ -26,12 +26,12 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveConfig', class = 'Modul
 
 local Config = {}
 
--- Four waters, by depth under the still water. from = where it begins; sight = how far you see at noon; light = share of daylight left.
+-- Four waters, by depth under the still water. from = where it begins; sight = how far you see at noon; clear = share of it before the water begins to thicken; light = share of daylight left; eyes = the faint light by which eyes used to the dark still make out shapes.
 Config.Bands = {
-	{ id = "green", name = "The Green", from = 0, sight = 180, light = 1 },
-	{ id = "blue", name = "The Blue", from = 30, sight = 135, light = 0.62 },
-	{ id = "dim", name = "The Dim", from = 90, sight = 92, light = 0.26 },
-	{ id = "black", name = "The Black", from = 160, sight = 46, light = 0.05 },
+	{ id = "green", name = "The Green", from = 0, sight = 180, clear = 0.07, light = 1, eyes = 0 },
+	{ id = "blue", name = "The Blue", from = 30, sight = 135, clear = 0.07, light = 0.62, eyes = 0.1 },
+	{ id = "dim", name = "The Dim", from = 90, sight = 105, clear = 0.1, light = 0.26, eyes = 0.45 },
+	{ id = "black", name = "The Black", from = 160, sight = 85, clear = 0.16, light = 0.05, eyes = 0.9 },
 }
 
 Config.Breath = {
@@ -41,6 +41,7 @@ Config.Breath = {
 	Kick = 3.5, -- one burst of speed costs this many seconds
 	Tumbled = 9, Struck = 5, -- a breaking wave, a bite or a blow
 	Low = 0.3, Last = 0.12, -- shares at which the diver is warned
+	Turn = { Share = 1.25, Spare = 4, Health = 0.3 }, -- told to turn back while there is still this much more than the way up needs, and so many seconds besides; and while the deep has left at least this share of health
 	Drown = 0.09, -- share of full health lost each second with no breath left
 }
 
@@ -91,7 +92,7 @@ Config.Wave = { Height = 13, Steep = 0.34, Under = 12, Seconds = 1.7, Down = 15,
 Config.Climb = { Reach = 5, High = 11, Seconds = 0.75, ShipSpeed = 12, ShipReach = 14 }
 
 -- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End). What it throws on stone is amber (Theme.Dive.LampCast, the ships' ShipConfig.LampCast): red light on pale stone looks like blood.
-Config.Lamp = { Oil = 150, Range = 34, Brightness = 2.4, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
+Config.Lamp = { Oil = 150, Range = 46, Brightness = 3.2, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
 
 -- Kit works from the pack; the best of each kind counts.
 Config.Kit = {
@@ -138,7 +139,7 @@ Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashor
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
 Config.Look = {
 	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
-	Clear = 0.07, -- share of the sight that is clear; from there the water thickens to one flat colour
+	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
 	Range = 320, -- finds, weed and eels are only drawn this near
 	LightUpTo = 1, -- quality levels 0 to this one stand the light version of a place (<model>_Low), where there is one
 	Fade = 0.35, -- seconds for the eye to change between air and water
@@ -148,10 +149,38 @@ Config.Look = {
 Config.Life = {
 	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
 	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 6, GlowWide = 40, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
+	FootWide = 13, FootDown = 3, FootShine = 0.8, BellHeart = 3.4, -- the sea's bright soft hearts: one low on each group of corals, one in every jellyfish (times its radius)
 	Bells = 2, BellWide = 18, BellShine = 0.6, -- so many of the largest jellyfish over a reef carry a light of their own (the sea takes eight from divers)
 	Rides = -45, Least = 18, -- what lives above Rides goes down with the tide; with less water than Least over the ground nothing swims there
 	Shallow = -20, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
 	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
+}
+
+-- Turtles, rays and sea bass, by quality level 0..3. One square of Cell studs holds one or none; Sites = what always lives at a dive site.
+Config.Beasts = {
+	Cell = 230, Share = 0.5, Apart = 90, Range = { [0] = 130, 190, 250, 300 }, Most = { [0] = 1, 3, 5, 7 }, Near = 130, -- Apart = studs from a site's edge without strays; beyond Near they are moved every third frame
+	Roof = 38, Foot = 1.06, Above = { 0.62, 0.42 }, Top = 3, -- over a site they keep this high over its floor; share of its radius on which they go round its foot, or above it; the back stays Top under the still water
+	Shy = 13, Push = 9, -- they make room for a diver this near, by so much
+	Kinds = { -- under = from, to under the surface; over = over the ground; needs = depth of ground; stroke = seconds; bob = studs, speed
+		turtle = { speed = 4.6, size = { 0.75, 1.15 }, under = { 13, 30 }, needs = 26, clear = 3, stroke = 2.7, strokes = 6, bob = { 5, 0.09 }, bank = 0.12 },
+		ray = { speed = 6.2, size = { 1, 1.7 }, under = { 18, 46 }, needs = 42, clear = 5, stroke = 4.4, bob = { 4, 0.13 }, bank = 0.2 },
+		bass = { speed = 3, size = { 0.8, 1.35 }, under = { 20, 40 }, over = { 5, 11 }, needs = 30, clear = 3, stroke = 2.6, bob = { 1.2, 0.21 }, bank = 0.03 },
+	},
+	Regions = { reefs = { "turtle", "ray", "turtle", "bass" }, orchard = { "bass", "turtle", "ray" }, bay = { "turtle", "bass" }, south = { "ray", "bass" }, cradle = { "bass", "ray" }, storm = { "ray", "bass" } }, -- the north is too cold for all three
+	Sites = { street = { "turtle" }, barge = { "bass", "turtle" }, gardens = { "turtle", "ray", "bass", "turtle" }, jaeger = { "bass", "ray" }, press = { "bass", "bass" }, toll = { "ray" }, offering = { "ray", "ray" } },
+	Pieces = { -- written by model/life.py: size and middle of every piece as Studio sees it, and the point it turns about
+		TurtleBody = { size = Vector3.new(3.785, 1.8, 6.7), middle = Vector3.new(0, 0.4, -0.15), hinge = Vector3.new(0, 0, 0) },
+		TurtleFlipper = { size = Vector3.new(3.3, 0.313, 2.59), middle = Vector3.new(2.8, 0.013, -0.325), hinge = Vector3.new(1.2, 0, -1.1) },
+		RayBody = { size = Vector3.new(2.5, 0.975, 11.431), middle = Vector3.new(0, 0.132, 2.485), hinge = Vector3.new(0, 0, 0) },
+		RayInner = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(2.05, 0.06, -0.125), hinge = Vector3.new(0.95, 0, 0) },
+		RayOuter = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(4.625, 0.052, 0.57), hinge = Vector3.new(3.18, 0.03, 0.3) },
+		BassFront = { size = Vector3.new(3.3, 3.92, 4.463), middle = Vector3.new(0, 0.21, -1.432), hinge = Vector3.new(0, 0, 0.2) },
+		BassMiddle = { size = Vector3.new(1.82, 3.685, 3), middle = Vector3.new(0, 0.292, 1.1), hinge = Vector3.new(0, 0, 0.2) },
+		BassTail = { size = Vector3.new(0.92, 2.44, 2.45), middle = Vector3.new(0, 0, 2.925), hinge = Vector3.new(0, 0, 2.1) },
+		TurtleFlipperL = { size = Vector3.new(3.3, 0.313, 2.59), middle = Vector3.new(-2.8, 0.013, -0.325), hinge = Vector3.new(-1.2, 0, -1.1) },
+		RayInnerL = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(-2.05, 0.06, -0.125), hinge = Vector3.new(-0.95, 0, 0) },
+		RayOuterL = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(-4.625, 0.052, 0.57), hinge = Vector3.new(-3.18, 0.03, 0.3) },
+	},
 }
 
 return Config
@@ -160,10 +189,11 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveRules', class = 'Module
 --!strict
 -- Purpose: what the water does to a body: breath, cold, pressure, weight, the measure of what is given. Pure numbers, no instances.
 -- Dependencies: DiveConfig.
--- Public: new(vigor), step(state, env, dt) -> harm (share of full health lost), band(depth) -> index, share; limit(kit), kit(counts) -> Kit,
---   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), kick(state) -> boolean, full(state).
+-- Public: way(state, env) and pain(state, env) = what the way up costs in breath and in health; new(vigor), step(state, env, dt) -> harm (share of full health lost), band(depth) -> index, share; limit(kit), kit(counts) -> Kit,
+--   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), kick(state) -> boolean, full(state),
+--   way(state, env) -> breath the way up to the air costs from here.
 
-local Config = require("./DiveConfig")
+local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
 local B, P, C, W = Config.Breath, Config.Pressure, Config.Cold, Config.Weight
 
 export type Kit = { press: number, cold: number, pry: number }
@@ -271,6 +301,21 @@ function Rules.step(s: State, env: Env, dt: number): number
 	return harm
 end
 
+-- What the straight way up costs, in seconds of breath, with quiet strokes. Deep down that is far more than the clock says, because every breath is shorter there.
+function Rules.way(s: State, env: Env): number
+	local limit, speed = Rules.limit(env.kit, env.press), Config.Move.Under * Rules.speed(s)
+	local near = math.min(env.depth, limit)
+	local squeezed = env.depth - near
+	local deep = if squeezed > 0 then P.Breath / math.log(2) * (2 ^ (squeezed / P.Breath) - 1) else 0
+	return (near + deep) / speed * B.Swim * env.breath
+end
+
+-- What the straight way up still costs a crushed chest, as a share of full health.
+function Rules.pain(s: State, env: Env): number
+	local over = env.depth - Rules.limit(env.kit, env.press) - P.HurtFrom
+	return math.max(0, over) / (Config.Move.Under * Rules.speed(s)) * P.Hurt
+end
+
 -- Falling (below 0) or rising of a body that does nothing.
 function Rules.drift(depth: number, load: number, armour: number, extra: number): number
 	local up = if depth < W.Even then W.Rise * (1 - depth / W.Even) else -W.Sink * math.min(1, (depth - W.Even) / W.Even)
@@ -310,8 +355,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveMove', class = 'ModuleS
 -- Dependencies: DiveConfig, DiveRules (drift, burden).
 -- Public: new(), step(state, input, env, dt) -> vx, vy, vz (what the body's speed becomes); facing(from, find, yaw, front?), take(state, input, from, find, yaw, lift) (sets the input so that the hands come to a find and the body keeps away); state.mode, .phase, .pitch, .yaw, .roll for the pose.
 
-local Config = require("./DiveConfig")
-local Rules = require("./DiveRules")
+local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
+local Rules = require((script.Parent :: any):WaitForChild("DiveRules")) :: any
 local M, V = Config.Move, Config.Wave
 
 export type Input = {
@@ -895,44 +940,44 @@ Sites.Sites = {
 	{
 		id = "barge", name = "The Wine Barge", line = "She went down full. Nobody drank.", region = "orchard",
 		x = -9842, z = 2895, yaw = -0.7, floor = -45, radius = 110, model = "Barge",
-		finds = { f("amphorae", 0, 3, 6), f("amphorae", -8, 0, 16), f("amphorae", 12, 0, -10), f("oak", 5, 2, 24), f("iron", -10, 0, -22), f("bell", 2, 5, -30), f("name", 9, 0, 34) },
+		finds = { f("amphorae", 0, 0.6, 6), f("amphorae", -8, 0, 16), f("amphorae", 12, 0, -10), f("oak", 5, 0.9, 24), f("iron", -10, 0, -22), f("bell", 2, 5, -30), f("name", 9, 0, 34) },
 		air = { { x = 0, y = 7, z = 14, r = 5 } }, eels = { { x = -13, y = 0.2, z = 2, yaw = -1.6 } },
 	},
 	{
 		id = "gardens", name = "The Pearl Gardens", line = "The merfolk count them. They will not say why.", guard = "Labbu", region = "reefs",
 		x = 14420, z = -7180, yaw = 0, floor = -62, radius = 150, model = "Gardens",
-		finds = { f("clam", 18, 0, 12), f("clam", -26, 0, 30), f("clam", 44, 0, -34), f("clam", -52, 0, -18), f("red", 30, 4, 48), f("red", -12, 6, -52), f("red", 62, 3, 10), f("dark_clam", -70, 0, -60), f("hoard", 4, 0, -14) },
+		finds = { f("clam", 18, 0, 12), f("clam", -26, 0, 30), f("clam", 44, 0, -34), f("clam", -52, 0, -18), f("red", 30, 0, 47), f("red", -19, 0, -52), f("red", 57, 0, 2), f("dark_clam", -70, 0, -60), f("hoard", 4, 0, -14) },
 		glow = { { x = -52, y = 11, z = -63, tint = 1 }, { x = 78, y = 9, z = 51, tint = 1 }, { x = 16, y = 12, z = 60, tint = 2 }, { x = 51, y = 9, z = 80, tint = 1 }, { x = 45, y = 10, z = 40, tint = 1 }, { x = -46, y = 10, z = 36, tint = 2 }, { x = 77, y = 20, z = -52, tint = 1 }, { x = 51, y = 4, z = -12, tint = 1 }, { x = 54, y = 4, z = -56, tint = 1 }, { x = -41, y = 3, z = -4, tint = 2 }, { x = -35, y = 2, z = -89, tint = 2 }, { x = -80, y = 3, z = -7, tint = 1 } },
 		air = {}, eels = { { x = 34, y = 0.2, z = 40, yaw = 2.4 }, { x = -46, y = 0.2, z = -30, yaw = -0.8 } },
 	},
 	{
 		id = "jaeger", name = "The Broken Jaeger", line = "Siren's End buries its ships loudly. Not this one.", region = "cradle",
 		x = 6120, z = -3890, yaw = 0.5, floor = -89, radius = 150, model = "Jaeger",
-		finds = { f("chest", 2, 1, 27), f("iron", -16, 0, 8), f("cask", 7, 2, -12), f("cask", -11, 0, 36), f("copper", 14, 0, 18), f("bell", 0, 6, -34), f("oak", -6, 1, -26), f("name", 4, 1, 34), f("name", -20, 0, -16) },
+		finds = { f("chest", 2, 1, 27), f("iron", -16, 0, 8), f("cask", 7, 2, -12), f("cask", -11, 0, 36), f("copper", 14, 0, 18), f("bell", 0, 1.5, -34), f("oak", -6, 1, -26), f("name", 4, 1, 34), f("name", -20, 0, -16) },
 		air = { { x = 1, y = 13, z = 31, r = 5 } }, eels = { { x = 15, y = 0.2, z = -4, yaw = 1.5 }, { x = -17, y = 0.2, z = 25, yaw = -1.7 } },
 	},
 	{ -- the walking island crossed it once, and lies on it when she is not walking
 		id = "press", name = "The Drowned Press", line = "Kishar walked over it once. The cellars held.", guard = "Kishar", region = "orchard",
 		x = -15500, z = -3700, yaw = 0.2, floor = -136, radius = 160, model = "Press",
-		finds = { f("hoard", 0, -1, -6), f("amphorae", -18, 0, 12), f("amphorae", -22, 0, 18), f("amphorae", 16, 0, 26), f("cask", 24, 0, -14), f("chest", 30, 0, 8), f("dark_clam", -46, 0, -40), f("red", -34, 2, 36), f("oak", 12, 0, -34), f("name", 6, 0, 16), f("name", -10, 0, -28) },
+		finds = { f("hoard", 0, -1, -6), f("amphorae", -18, 0, 12), f("amphorae", -22, 0, 18), f("amphorae", 16, 0, 26), f("cask", 24, 0, -14), f("chest", 30, 0, 8), f("dark_clam", -46, 0, -40), f("red", -34, 0, 36), f("oak", 12, 0, -34), f("name", 6, 0, 16), f("name", -10, 0, -28) },
 		air = { { x = 0, y = 9, z = -18, r = 6 } }, eels = { { x = -28, y = 0.2, z = -8, yaw = -1.2 } },
 	},
 	{ -- at full ebb the stream here is stronger than a swimmer
 		id = "toll", name = "The Toll Fleet", line = "Three captains would not pay StormWall. The storm collected.", guard = "Lotan", region = "storm",
 		x = -18893, z = -4500, yaw = 1.2, floor = -112, radius = 180, model = "TollFleet",
-		finds = { f("glass", 26, 0, 10), f("glass", -34, 0, -22), f("glass", 6, 0, 58), f("copper", 40, 2, -30), f("copper", -48, 1, 26), f("chest", 52, 2, -8), f("chest", -20, 1, 44), f("silver", 8, 0, -48), f("name", 44, 1, 2), f("hoard", 14, 0, 4) },
+		finds = { f("glass", 26, 0, 10), f("glass", -34, 0, -22), f("glass", 6, 0, 58), f("copper", 40, 2, -30), f("copper", -48, 0.1, 26), f("chest", 52, 1, -8), f("chest", -20, 0, 44), f("silver", 8, 0, -48), f("name", 44, 1, 2), f("hoard", 14, 0, 4) },
 		air = { { x = -44, y = 9, z = 30, r = 5 } }, eels = { { x = 30, y = 0.2, z = -26, yaw = 0.4 } },
 	},
 	{
 		id = "grave", name = "The White Grave", line = "The cold kept them. Knock on the ice and they look up.", guard = "Shaqum", region = "north",
 		x = -998, z = -14825, yaw = -0.3, floor = -79, radius = 130, model = "Grave",
-		finds = { f("oak", -8, 2, 12), f("oak", 6, 2, -20), f("silver", 1, 1, 4), f("silver", -3, 1, -8), f("hoard", 0, 1, 30), f("iron", 12, 0, 20), f("name", -5, 1, 18), f("name", 4, 1, 22), f("name", -2, 1, -28) },
+		finds = { f("oak", -8, -0.1, 12), f("oak", 6, 0, -20), f("silver", 1, -1.4, 4), f("silver", -3, -1.2, -8), f("hoard", 0, -0.2, 30), f("iron", 12, 0, 20), f("name", -5, 1, 18), f("name", 4, 1, 22), f("name", -2, 0, -28) },
 		air = {}, eels = {},
 	},
 	{ -- the coin, the fish and the name of twelve hundred years of sailors
 		id = "offering", name = "The Offering Floor", line = "Everything here was given.", guard = "Nuru", region = "south",
 		x = 7077, z = 13775, yaw = 0, floor = -178, radius = 170, model = "Offering",
-		finds = { f("toll", 0, 1, 0), f("toll", 22, 1, 26), f("toll", -28, 1, 18), f("toll", -16, 1, -34), f("idol", 0, 6, -62), f("hoard", 30, 0, -40), f("dark_clam", 58, 0, 34), f("dark_clam", -64, 0, -12), f("red", 40, 8, -44) },
+		finds = { f("toll", 0, 1, 0), f("toll", 22, 1, 26), f("toll", -28, 1, 18), f("toll", -16, -0.3, -34), f("idol", 0, 6, -62), f("hoard", 30, 0, -40), f("dark_clam", 58, 0, 34), f("dark_clam", -64, 0, -12), f("red", 40, 8, -44) },
 		air = { { x = 0, y = 17, z = -58, r = 7 } }, eels = {},
 	},
 } :: { Site }
@@ -1100,8 +1145,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Rules = require(here.DiveRules) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Rules = require(here:WaitForChild("DiveRules")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -1119,6 +1164,7 @@ local colour: ColorCorrectionEffect?
 local muffle: EqualizerSoundEffect?
 local wall: MeshPart?
 local motes: ParticleEmitter?
+local eyes: PointLight? -- so faint that it only gives shapes back
 local nest: Part? -- an unseen part at the eye that carries motes and shafts
 local shafts: { { beam: Beam, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
@@ -1242,8 +1288,10 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		local k = shown
 		colour.TintColor = Color3.new(1, 1, 1):Lerp(mix(depth, "tint"), k)
 		colour.Saturation = 0.04 * k
-		colour.Brightness = -0.1 * (1 - light) * k
-		colour.Contrast = 0.08 * k
+		-- darkest in the middle waters: at the bottom the picture is dark already, and any more would leave nothing to see
+		local left = number(depth, "light")
+		colour.Brightness = -0.2 * (1 - left) * left * k
+		colour.Contrast = 0.08 * math.min(1, left * 2) * k
 	end
 	if muffle then
 		muffle.Enabled = true
@@ -1258,15 +1306,18 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 	if own then
 		fog = fog:Lerp(own, 0.3 * number(depth, "light"))
 	end
-	fog = Color3.new(0, 0, 0):Lerp(fog, 0.25 + 0.75 * sun)
+	fog = Color3.new(0, 0, 0):Lerp(fog, 1 - 0.75 * (1 - sun) * number(depth, "light")) -- night takes nothing from water the day never reached
 	local sight = number(depth, "sight") * (0.7 + 0.3 * sun)
-	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, sight * LOOK.Clear, sight
+	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, sight * number(depth, "clear"), sight
 	if wall then
 		wall.Color = fog
 		wall.CFrame = CFrame.new(eye.X, eye.Y + math.min(0, depth - WALL.Up + 6), eye.Z)
 	end
 	if nest then
 		nest.CFrame = CFrame.new(eye)
+		if eyes then
+			eyes.Brightness = number(depth, "eyes") + LOOK.EyesNight * (1 - sun)
+		end
 		stepShafts(eye, now, light, mix(depth, "shaft"))
 	end
 end
@@ -1314,6 +1365,10 @@ function Look.start()
 	p.Shape, p.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
 	p.Parent = n
 	motes = p
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Brightness, l.Shadows = Theme.Dive.Eyes, LOOK.EyesRange, 0, false
+	l.Parent = n
+	eyes = l
 	build(Quality.GetLevel())
 	Quality.OnChanged(build)
 	task.spawn(function()
@@ -1327,14 +1382,14 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveLife', class = 'ModuleS
 --!strict
 -- Purpose: life in the sea that is only looked at: schools of fish and jellyfish that carry their own light, seen by divers and from a ship above.
 -- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
--- Public: step(dt, now, under), count() -> fish, jellies; fromAbove(colour, shines, x, y, z, under, now) -> the colour a ship sees; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; home(i, j) -> what lives in a square of the sea.
+-- Public: step(dt, now, under), count() -> fish, jellies; fromAbove(colour, shines, x, y, z, under, now) -> the colour a ship sees; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; hash(a, b), ride(y, bed, level); home(i, j) -> what lives in a square of the sea.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Sites = require(here.DiveSites) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -1349,6 +1404,8 @@ type Home = { school: School?, jellies: { Jelly }, bed: number } -- heights are 
 local function hash(a: number, b: number): number
 	return (math.sin(a * 127.1 + b * 311.7) * 43758.5453) % 1
 end
+
+Life.hash = hash
 
 ---------------------------------------------------------------------- where they live: the same squares hold the same life for everybody
 
@@ -1430,7 +1487,7 @@ local shown: Shown = {}
 local spare: { [string]: { BasePart } } = {}
 local fish, jellies = 0, 0
 local folder: Folder? = nil
-local clear: any, below: any = nil, nil
+local clear: any = nil
 
 -- Until the models are uploaded a round body stands in for each piece: how much of the piece's size it fills. A slim fish, a bell, a thin arm.
 local PLAIN = { Fish = Vector3.new(0.22, 0.36, 0.62), JellyBell = Vector3.one, JellyArms = Vector3.new(0.3, 1.1, 0.3) }
@@ -1588,7 +1645,7 @@ end
 -- From above, a thing takes on the water's colour the deeper it lies, by the sea's own rule: tinted, then a dark shape, then only water.
 -- Under water the fog does this by itself.
 function Life.fromAbove(own: Color3, shines: boolean, x: number, y: number, z: number, under: boolean, now: number): Color3
-	if clear == nil then
+	if not clear then
 		local found = ReplicatedStorage:FindFirstChild("SeaClear")
 		clear = found and (require :: any)(found) or false
 	end
@@ -1597,6 +1654,48 @@ function Life.fromAbove(own: Color3, shines: boolean, x: number, y: number, z: n
 	end
 	local sea = Theme.Sea[Sea.region(x, z)] or Theme.Sea.orchard
 	return clear.tone(own, sea.deep, math.max(0, Sea.level(x, z, now) - y), shines, clear.night(Lighting.ClockTime), 0, Sea.open(x, z, now))
+end
+
+type Heart = { x: number, y: number, z: number, radius: number, colour: Color3, strength: number, core: boolean, j: Jelly?, far: number }
+local hearts: { Heart } = {} -- the sea keeps this very list; only its numbers change from frame to frame
+local laid = false
+local render: any = nil
+
+local function sea(): any
+	if not render then -- asked again until it is there: what the game sends may arrive late
+		local scripts = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerScripts")
+		local found = scripts and scripts:FindFirstChild("SeaRender")
+		render = found and (require :: any)(found) or false
+	end
+	return render
+end
+
+-- A heart follows its jellyfish, a little above the middle of the bell.
+local function follow(h: Heart, now: number)
+	if h.j then
+		local at = drift(h.j, now)
+		h.x, h.y, h.z = at.X, at.Y + 0.3 * h.j.r, at.Z
+	end
+end
+
+-- The sea shows as many as the quality level allows, the first ones first: the corals, then the nearest jellyfish; on the two low levels simply the nearest.
+local function layHearts(feet: { Heart }, bells: { Jelly }, glow: { Color3 }, now: number, eye: Vector3)
+	for _, j in bells do
+		table.insert(feet, { x = 0, y = 0, z = 0, radius = LIFE.BellHeart * j.r, colour = glow[1 + j.tint % 2], strength = 1, core = true, j = j, far = 0 })
+	end
+	local mixed = Quality.GetLevel() <= 1
+	for _, h in feet do
+		follow(h, now)
+		h.far = (Vector3.new(h.x, h.y, h.z) - eye).Magnitude + (if h.core and not mixed then 1e4 else 0)
+	end
+	table.sort(feet, function(a, b)
+		return a.far < b.far
+	end)
+	hearts = feet
+	if #feet > 0 or laid then
+		sea().hearts("dive", if #feet > 0 then feet else nil)
+		laid = #feet > 0
+	end
 end
 
 -- What shines deeper down is handed to the sea, which paints it into its own colours: a soft glow without edges.
@@ -1610,7 +1709,8 @@ local function tone(under: boolean, now: number, eye: Vector3)
 			table.insert(spots, { x = x, y = y, z = z, radius = radius, colour = own, strength = (0.25 + 0.75 * night) * math.clamp(1.2 - (still - y) / 160, 0, 1) * most, light = true })
 		end
 	end
-	local bells: { Jelly } = {}
+	local bells: { Jelly }, feet: { Heart } = {}, {}
+	local bright = clear and sea() and sea().hearts ~= nil -- an older sea has only the broad shine
 	for key, home in shown do
 		if key ~= "asked" then -- down with the tide, and away where the sand falls dry
 			local x, z = if home.school then home.school.s.x else home.jellies[1] and home.jellies[1].j.x, if home.school then home.school.s.z else home.jellies[1] and home.jellies[1].j.z
@@ -1650,26 +1750,25 @@ local function tone(under: boolean, now: number, eye: Vector3)
 			local g = site.glow[i]
 			local x, z = Sites.place(site, g.x, g.z)
 			shine(x, site.floor + g.y, z, LIFE.GlowWide, glow[g.tint], LIFE.Shine)
+			table.insert(feet, { x = x, y = site.floor + g.y - LIFE.FootDown, z = z, radius = LIFE.FootWide, colour = glow[g.tint], strength = LIFE.FootShine, core = false, far = 0 })
 		end
-		-- the two largest jellyfish carry a small light of their own
+		-- without the hearts the two largest jellyfish carry a small light of their own
 		table.sort(bells, function(a, b)
 			return a.r > b.r
 		end)
-		for i = 1, math.min(LIFE.Bells, #bells) do
+		for i = 1, if bright then 0 else math.min(LIFE.Bells, #bells) do
 			local at = drift(bells[i], now)
 			shine(at.X, at.Y, at.Z, LIFE.BellWide, glow[1 + bells[i].tint % 2], LIFE.BellShine)
 		end
 	end
 	if clear and (handed or #spots > 0) then
-		if below == nil then
-			local scripts = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerScripts")
-			local render = scripts and scripts:FindFirstChild("SeaRender")
-			below = render and (require :: any)(render).below or false
-		end
-		if below then
-			below("dive", if #spots > 0 then spots else nil)
+		if sea() then
+			sea().below("dive", if #spots > 0 then spots else nil)
 		end
 		handed = #spots > 0
+	end
+	if bright then
+		layHearts(if under then {} else feet, if under then {} else bells, glow, now, eye)
 	end
 end
 
@@ -1797,6 +1896,9 @@ function Life.step(dt: number, now: number, under: boolean)
 	if next(shown) == nil then
 		return
 	end
+	for _, h in hearts do
+		follow(h, now)
+	end
 	frame += 1
 	table.clear(places)
 	table.clear(frames)
@@ -1826,6 +1928,347 @@ end
 
 return Life
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveBeasts', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the large quiet animals of the sea: turtles that row and glide, rays on slow wings, heavy sea bass over the ground. They are only looked at.
+-- Dependencies: DiveConfig.Beasts, DiveSites, DiveLife (hash, ride, fromAbove), QualityService, Sea; ReplicatedStorage.DiveMeshes (the pieces named in Beasts.Pieces; without them nothing is drawn). Client only, nothing is sent.
+-- Public: step(dt, now, under) once a frame, count(), clear(); maths: home(i, j) -> beast or nil, around(site) -> beasts, path(beast, t) -> position at high water, pieces(kind, t, seed, gait) -> { { name, CFrame } }.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local here = script.Parent :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Sites = require(here:WaitForChild("DiveSites")) :: any
+local Life = require(here:WaitForChild("DiveLife")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local BEASTS = Config.Beasts
+local PIECES = BEASTS.Pieces
+local hash = Life.hash
+
+local Beasts = {}
+
+export type Beast = { kind: string, x: number, y: number, z: number, round: number, turn: number, seed: number, size: number, bed: number }
+
+---------------------------------------------------------------------- where they live: the same for everybody
+
+local function new(kind: string, x: number, y: number, z: number, round: number, a: number, b: number, bed: number): Beast
+	local k = BEASTS.Kinds[kind]
+	return {
+		kind = kind, x = x, y = y, z = z, round = round, turn = k.speed / round * (if a < 0.5 then -1 else 1), seed = (a + b) * 50,
+		size = k.size[1] + (k.size[2] - k.size[1]) * b, bed = bed,
+	}
+end
+
+local function height(kind: string, bed: number, h: number): number
+	local k = BEASTS.Kinds[kind]
+	return if k.over then bed + k.over[1] + (k.over[2] - k.over[1]) * h else math.max(-(k.under[1] + (k.under[2] - k.under[1]) * h), bed + k.clear)
+end
+
+-- One square of the open sea holds one of them or none.
+function Beasts.home(i: number, j: number): Beast?
+	local cell = BEASTS.Cell
+	local x, z = (i + 0.3 + 0.4 * hash(i + 2, j)) * cell, (j + 0.3 + 0.4 * hash(j, i + 6)) * cell
+	if hash(i + 13, j + 5) > BEASTS.Share or not Sea.covers(x, z) or Sites.near(x, z, BEASTS.Apart) then
+		return nil
+	end
+	local kinds = BEASTS.Regions[Sea.region(x, z)]
+	local bed = Sites.floor(x, z, Sea.bed(x, z))
+	if not kinds then
+		return nil
+	end
+	local kind = kinds[1 + math.floor(hash(i, j + 17) * #kinds * 0.999)]
+	if bed > -BEASTS.Kinds[kind].needs then
+		return nil
+	end
+	local round = 38 + 22 * hash(j + 3, i)
+	return new(kind, x, height(kind, bed, hash(i + 9, j)), z, round, hash(i, j + 23), hash(j + 19, i), bed)
+end
+
+-- What lives at a dive site: the swimmers of the open water circle over it, the bass round its foot, so that none goes through a wall.
+function Beasts.around(site: any): { Beast }
+	local list: { Beast } = {}
+	for n, kind in BEASTS.Sites[site.id] or {} do
+		local over = BEASTS.Kinds[kind].over ~= nil
+		local deep = -site.floor > BEASTS.Roof + BEASTS.Kinds[kind].under[1]
+		local round = site.radius * (if over or not deep then BEASTS.Foot else BEASTS.Above[1 + n % #BEASTS.Above])
+		local h = hash(n, site.radius + site.x)
+		local y = if over then height(kind, site.floor, h) elseif deep then math.max(math.min(site.floor + BEASTS.Roof + 14 * h, -BEASTS.Kinds[kind].under[1]), site.floor + BEASTS.Roof) else height(kind, site.floor, h)
+		table.insert(list, new(kind, site.x, y, site.z, round, hash(n + 4, site.x), (n * 0.37 + h) % 1, site.floor))
+	end
+	return list
+end
+
+---------------------------------------------------------------------- how they move
+
+-- A wide round that is never quite the same twice; the turtle climbs for air now and then.
+function Beasts.path(b: Beast, t: number): Vector3
+	local w = b.turn * t + b.seed
+	local r = b.round * (1 + 0.08 * math.sin(w * 0.37 + b.seed) + 0.04 * math.sin(w * 1.7))
+	local k = BEASTS.Kinds[b.kind]
+	return Vector3.new(b.x + math.cos(w) * r, b.y + math.sin(t * k.bob[2] + b.seed) * k.bob[1], b.z + math.sin(w) * r)
+end
+
+local function piece(out: { { any } }, name: string, frame: CFrame, turn: CFrame?): CFrame
+	local p = PIECES[name]
+	local moved = if turn then frame * CFrame.new(p.hinge) * turn * CFrame.new(-p.hinge) else frame
+	table.insert(out, { name, moved * CFrame.new(p.middle) })
+	return moved
+end
+
+local ANGLES = CFrame.Angles
+local MOVE: { [string]: ({ { any } }, number, number, number) -> () } = {}
+
+-- Three or four strokes, then it glides with its wings a little lifted. Down fast and turned into the water, up slowly and edge first.
+function MOVE.turtle(out, t, seed, gait)
+	local k = BEASTS.Kinds.turtle
+	local p = t / k.stroke + seed
+	local rows = math.clamp(math.sin(p * 2 * math.pi / k.strokes) * 2.2 + 0.9 + gait * 2, 0, 1)
+	local a = p * 2 * math.pi
+	local beat = math.sin(a + 0.35 * math.sin(a))
+	local flap, twist = 0.10 + (0.62 * beat - 0.05) * rows, 0.38 * math.cos(a) * rows
+	local body = ANGLES(0.05 * math.cos(a) * rows, 0, 0.03 * math.sin(a * 0.31))
+	piece(out, "TurtleBody", body)
+	piece(out, "TurtleFlipper", body, ANGLES(0, 0.12 * math.cos(a) * rows, flap) * ANGLES(-twist, 0, 0))
+	piece(out, "TurtleFlipperL", body, ANGLES(0, -0.12 * math.cos(a) * rows, -flap) * ANGLES(-twist, 0, 0))
+end
+
+-- The beat runs outward: the tip follows the root.
+function MOVE.ray(out, t, seed, gait)
+	local a = (t / BEASTS.Kinds.ray.stroke + seed) * 2 * math.pi
+	local much = 0.72 + 0.28 * math.sin(a * 0.13 + seed) + gait * 0.3
+	local root, tip = 0.06 + 0.30 * much * math.sin(a), 0.05 + 0.46 * much * math.sin(a - 1.05)
+	local body = CFrame.new(0, -0.22 * much * math.sin(a), 0) * ANGLES(0.05 * much * math.cos(a), 0, 0)
+	piece(out, "RayBody", body)
+	piece(out, "RayOuter", piece(out, "RayInner", body, ANGLES(0, 0, root)), ANGLES(-0.10 * math.cos(a), 0, tip))
+	piece(out, "RayOuterL", piece(out, "RayInnerL", body, ANGLES(0, 0, -root)), ANGLES(-0.10 * math.cos(a), 0, -tip))
+end
+
+-- A heavy body: the head hardly moves, the tail does the work.
+function MOVE.bass(out, t, seed, gait)
+	local a = (t / BEASTS.Kinds.bass.stroke + seed) * 2 * math.pi
+	local much = 0.75 + 0.25 * math.sin(a * 0.17) + gait
+	local front = piece(out, "BassFront", ANGLES(0, 0.05 * much * math.sin(a), 0.03 * math.sin(a * 0.4)))
+	local middle = piece(out, "BassMiddle", front, ANGLES(0, 0.13 * much * math.sin(a - 0.8), 0))
+	piece(out, "BassTail", middle, ANGLES(0, 0.30 * much * math.sin(a - 1.7), 0))
+end
+
+-- Where every piece of an animal is, in studs of the model, seen from its middle. gait = 0 at ease, 1 hurrying away.
+function Beasts.pieces(kind: string, t: number, seed: number, gait: number): { { any } }
+	local out = {}
+	MOVE[kind](out, t, seed, gait)
+	return out
+end
+
+---------------------------------------------------------------------- drawing
+
+type Shown = { b: Beast, parts: { BasePart }, off: Vector3, gait: number, beat: number, far: number, placed: boolean }
+local shown: { [string]: Shown } = {}
+local spare: { [string]: { BasePart } } = {}
+local folder: Folder? = nil
+local living = 0
+
+local function part(name: string, size: number): BasePart?
+	local kept = spare[name] and table.remove(spare[name])
+	if not kept then
+		local meshes = ReplicatedStorage:FindFirstChild("DiveMeshes")
+		local source = meshes and meshes:FindFirstChild(name)
+		if not source or not source:IsA("BasePart") then
+			return nil
+		end
+		local p = source:Clone()
+		p.Name, p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = name, true, false, false, false, false
+		kept = p
+	end
+	local p = kept :: BasePart
+	p.Size = PIECES[name].size * size
+	p.Parent = folder
+	return p
+end
+
+local function putAway(key: string)
+	local s = shown[key]
+	shown[key] = nil
+	living -= 1
+	for _, p in s.parts do
+		p.Parent = nil
+		spare[p.Name] = spare[p.Name] or {}
+		table.insert(spare[p.Name], p)
+	end
+end
+
+local function bringOut(key: string, b: Beast, most: number)
+	if living >= most then
+		return
+	end
+	local parts: { BasePart } = {}
+	for _, one in Beasts.pieces(b.kind, 0, b.seed, 0) do
+		local p = part(one[1], b.size)
+		if not p then
+			for _, had in parts do
+				had:Destroy()
+			end
+			return -- its models are not uploaded yet
+		end
+		table.insert(parts, p)
+	end
+	living += 1
+	shown[key] = { b = b, parts = parts, off = Vector3.zero, gait = 0, beat = 0, far = 0, placed = false }
+end
+
+function Beasts.count(): number
+	return living
+end
+
+function Beasts.clear()
+	for key in shown do
+		putAway(key)
+	end
+end
+
+local moving: { BasePart }, places: { CFrame } = {}, {}
+
+local function where(b: Beast, t: number, now: number): Vector3
+	local at = Beasts.path(b, t)
+	local k = BEASTS.Kinds[b.kind]
+	local ground = Sites.floor(at.X, at.Z, Sea.bed(at.X, at.Z)) + k.clear * b.size
+	local top = Sea.level(at.X, at.Z, now) - BEASTS.Top * b.size
+	return Vector3.new(at.X, math.min(math.max(if k.over then at.Y else Life.ride(at.Y, b.bed, Sea.level(at.X, at.Z, now)), ground), top), at.Z)
+end
+
+local function draw(s: Shown, dt: number, now: number, swimmer: Vector3?)
+	local b = s.b
+	local at, on = where(b, now, now), where(b, now + 0.6, now)
+	-- it keeps its distance from a diver, without haste
+	local want, hurry = Vector3.zero, 0
+	if swimmer then
+		local away = at - swimmer
+		local near = 1 - away.Magnitude / (BEASTS.Shy + 4 * b.size)
+		if near > 0 then
+			want, hurry = Vector3.new(away.X, math.max(0, away.Y) * 0.5, away.Z).Unit * BEASTS.Push * near, near
+		end
+	end
+	local ease = 1 - math.exp(-dt * 1.1)
+	local before = s.off
+	s.off += (want - s.off) * ease
+	s.gait += (hurry - s.gait) * ease
+	s.beat += dt * (1 + 0.9 * s.gait) -- the strokes quicken without a jump
+	at += s.off
+	local way = on - at + s.off + (s.off - before) / math.max(dt, 1e-3) * 0.6
+	if way.Magnitude < 0.05 then
+		way = Vector3.new(0, 0, -1)
+	end
+	way = Vector3.new(way.X, math.clamp(way.Y, -0.5 * math.sqrt(way.X * way.X + way.Z * way.Z) - 0.01, 0.5 * math.sqrt(way.X * way.X + way.Z * way.Z) + 0.01), way.Z)
+	local k = BEASTS.Kinds[b.kind]
+	local frame = CFrame.lookAt(at, at + way) * ANGLES(0, 0, k.bank * (if b.turn > 0 then -1 else 1))
+	for n, one in Beasts.pieces(b.kind, s.beat + b.seed, b.seed, s.gait) do
+		local c = one[2] :: CFrame
+		table.insert(moving, s.parts[n])
+		table.insert(places, frame * (c.Rotation + c.Position * b.size))
+	end
+end
+
+local WHITE = Color3.new(1, 1, 1) -- the colours sit in the corners of the models
+local slow, frame, level, asked = 0, 0, -1, nil :: any
+
+local function look(now: number, under: boolean, eye: Vector3)
+	if not folder then
+		local f = Instance.new("Folder")
+		f.Name, f.Parent = "DiveBeasts", workspace
+		folder = f
+	end
+	if level ~= Quality.GetLevel() then
+		Beasts.clear()
+		level = Quality.GetLevel()
+	end
+	local most, range = BEASTS.Most[level], BEASTS.Range[level]
+	local wet = Sea.covers(eye.X, eye.Z) and eye.Y < Config.Life.Above
+	for key, s in shown do
+		local at = where(s.b, now, now)
+		s.far = (at - eye).Magnitude
+		local shallow = Sea.level(at.X, at.Z, now) - s.b.bed < BEASTS.Kinds[s.b.kind].clear * s.b.size + BEASTS.Top * s.b.size + 4
+		if not wet or shallow or s.far > range + 30 then
+			putAway(key)
+		else
+			local c = Life.fromAbove(WHITE, false, at.X, at.Y, at.Z, under, now)
+			for _, p in s.parts do
+				p.Color = c
+			end
+		end
+	end
+	local wanted = ReplicatedStorage:GetAttribute("DiveBeastAt") -- the F2 menu: { kind } @ place
+	if wanted ~= asked then
+		asked = wanted
+		if shown.asked then
+			putAway("asked")
+		end
+		local kind = ReplicatedStorage:GetAttribute("DiveBeast")
+		if typeof(wanted) == "Vector3" and type(kind) == "string" and BEASTS.Kinds[kind] then
+			local at: Vector3 = wanted
+			bringOut("asked", { kind = kind, x = at.X, y = at.Y, z = at.Z, round = 16, turn = BEASTS.Kinds[kind].speed / 16, seed = 3, size = 1, bed = -math.huge }, math.huge)
+		end
+	end
+	if not wet then
+		return
+	end
+	local function offer(key: string, b: Beast)
+		if not shown[key] and (where(b, now, now) - eye).Magnitude < range then
+			bringOut(key, b, most)
+		end
+	end
+	for _, site in Sites.Sites do
+		if (site.x - eye.X) ^ 2 + (site.z - eye.Z) ^ 2 < (site.radius * 1.2 + range) ^ 2 then
+			for n, b in Beasts.around(site) do
+				offer(site.id .. n, b)
+			end
+		end
+	end
+	local ci, cj = math.floor(eye.X / BEASTS.Cell), math.floor(eye.Z / BEASTS.Cell)
+	for i = ci - 2, ci + 2 do
+		for j = cj - 2, cj + 2 do
+			local b = Beasts.home(i, j)
+			if b then
+				offer(i .. ":" .. j, b)
+			end
+		end
+	end
+end
+
+-- Your own diver: every client makes its animals shy of its own player only, so nothing has to be sent.
+local function diver(under: boolean): Vector3?
+	local body = under and Players.LocalPlayer.Character
+	local root = body and body:FindFirstChild("HumanoidRootPart")
+	return if root then (root :: BasePart).Position else nil
+end
+
+function Beasts.step(dt: number, now: number, under: boolean)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	slow -= dt
+	if slow <= 0 then
+		slow = 0.5
+		look(now, under, eye)
+	end
+	if living == 0 then
+		return
+	end
+	frame += 1
+	local swimmer = diver(under)
+	table.clear(moving)
+	table.clear(places)
+	for _, s in shown do
+		if s.far < BEASTS.Near or not s.placed or frame % 3 == 0 then
+			draw(s, if s.far < BEASTS.Near or not s.placed then dt else dt * 3, now, swimmer)
+			s.placed = true
+		end
+	end
+	if #moving > 0 then
+		workspace:BulkMoveTo(moving, places, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+return Beasts
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveEel', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: draws the reef eel (a moray): its skinned mesh stands in the middle of its burrow and moves by MorayMotion; the server says only when, where to and how far it strikes.
@@ -1834,7 +2277,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveEel', class = 'ModuleSc
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require((script.Parent :: any).DiveConfig) :: any
+local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Motion = require(ReplicatedStorage:WaitForChild("MorayMotion")) :: any
 local Rig = require(ReplicatedStorage:WaitForChild("MorayRig")) :: any
@@ -1930,13 +2373,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Sites = require(here.DiveSites) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
-local Eel = require(here.DiveEel) :: any
-local Life = require(here.DiveLife) :: any
+local Eel = require(here:WaitForChild("DiveEel")) :: any
+local Life = require(here:WaitForChild("DiveLife")) :: any
+local Beasts = require(here:WaitForChild("DiveBeasts")) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
@@ -2432,7 +2876,7 @@ end
 
 local wakes: any
 function Scene.shipNear(at: Vector3): boolean
-	if wakes == nil then
+	if not wakes then
 		local ships = ReplicatedStorage:FindFirstChild("Ships")
 		local client = ships and ships:FindFirstChild("ShipClient")
 		wakes = client and (require :: any)(client).Wakes or false
@@ -2474,6 +2918,7 @@ function Scene.step(dt: number, now: number, under: boolean)
 	end
 	stepFloor(eye, under, now)
 	Life.step(dt, now, under)
+	Beasts.step(dt, now, under)
 	if under then
 		stepWeed(eye, now)
 		for _, e in eels do
@@ -2515,8 +2960,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveHud', class = 'ModuleSc
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Rules = require(here.DiveRules) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Rules = require(here:WaitForChild("DiveRules")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local DIVE = UI.Theme.Dive
 
@@ -2529,6 +2974,7 @@ local gui: ScreenGui
 local breath: any, cold: any
 local waterName: TextLabel, depthText: TextLabel, line: TextLabel, given: TextLabel
 local buttons: Frame
+local linePlate: Frame -- under the warning, so that it is read against any water
 local wait, said, saidUntil = 0, "", 0
 local low = false
 
@@ -2550,6 +2996,8 @@ local function warning(v: any): string
 		return ("The water pushes you out. %s is still here."):format(v.held)
 	elseif v.under and v.breath <= 0 then
 		return "Up. Now."
+	elseif v.turn then
+		return if v.broken then "Turn back now. The deep is breaking your ribs." elseif v.squeezed > 0 then "Turn back now. You are too deep for these lungs." else "Turn back now. This breath only just reaches the air."
 	elseif v.squeezed > Config.Pressure.HurtFrom then
 		return "Your ribs are giving way."
 	elseif v.under and v.breath < v.full * Config.Breath.Low then
@@ -2579,7 +3027,7 @@ function Hud.step(dt: number, v: any)
 	wait = STEP
 	local share = v.breath / math.max(v.full, 1)
 	breath.set(share)
-	local isLow = v.under and share < Config.Breath.Low
+	local isLow = v.turn or v.under and share < Config.Breath.Low
 	if isLow ~= low then
 		low = isLow
 		breath.fill.BackgroundColor3 = if low then DIVE.Low else DIVE.Breath
@@ -2589,6 +3037,8 @@ function Hud.step(dt: number, v: any)
 	set(waterName, Config.Bands[(Rules.band(v.depth))].name)
 	set(depthText, tostring(math.floor(v.depth + 0.5)))
 	set(line, warning(v))
+	linePlate.Visible = line.Text ~= ""
+	linePlate.BackgroundTransparency = if v.turn then PLATE * (0.5 + 0.5 * math.cos(os.clock() * 6)) else PLATE -- the one that saves a life beats like a heart
 	local left = Config.Given.Finds - v.taken
 	set(given, if v.taken == 0 then "" elseif left > 0 then ("%d more is given"):format(left) elseif left == 0 then "No more is given" else ("%d more than was given"):format(-left))
 	buttons.Visible = UI.isTouch() and v.swimming
@@ -2615,6 +3065,7 @@ function Hud.start(on: { up: (boolean) -> (), down: (boolean) -> (), strong: () 
 	local box = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -BOTTOM), Size = UDim2.fromOffset(WIDTH, 92), Parent = root })
 	-- a dark plate, so the words stand out against bright water and pale sand
 	UI.new("Frame", { BackgroundColor3 = UI.Theme.Color.HudPlate, BackgroundTransparency = PLATE, Position = UDim2.fromOffset(-12, -6), Size = UDim2.new(1, 24, 0, 60), ZIndex = 0, Parent = box })
+	linePlate = UI.new("Frame", { BackgroundColor3 = UI.Theme.Color.HudPlate, BackgroundTransparency = PLATE, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -8), Size = UDim2.fromOffset(WIDTH + 40, 30), Visible = false, ZIndex = 0, Parent = box })
 	line = UI.text("Prose", "", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.fromOffset(WIDTH + 200, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = box })
 	waterName = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 22), Parent = box })
 	depthText = UI.text("HudValue", "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, Parent = box })
@@ -2654,14 +3105,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Rules = require(here.DiveRules) :: any
-local Move = require(here.DiveMove) :: any
-local Pose = require(here.SwimPose) :: any
-local Sites = require(here.DiveSites) :: any
-local Look = require(here.DiveLook) :: any
-local Scene = require(here.DiveScene) :: any
-local Hud = require(here.DiveHud) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Rules = require(here:WaitForChild("DiveRules")) :: any
+local Move = require(here:WaitForChild("DiveMove")) :: any
+local Pose = require(here:WaitForChild("SwimPose")) :: any
+local Sites = require(here:WaitForChild("DiveSites")) :: any
+local Look = require(here:WaitForChild("DiveLook")) :: any
+local Scene = require(here:WaitForChild("DiveScene")) :: any
+local Hud = require(here:WaitForChild("DiveHud")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local M, CLIMB = Config.Move, Config.Climb
@@ -2670,9 +3121,9 @@ local Client = {}
 
 export type View = {
 	swimming: boolean, under: boolean, depth: number, breath: number, full: number, cold: number, squeezed: number,
-	taken: number, byShip: boolean, held: string?, rules: any, mode: string,
+	taken: number, turn: boolean, broken: boolean, byShip: boolean, held: string?, rules: any, mode: string,
 }
-local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, byShip = false, held = nil, rules = nil, mode = "tread" }
+local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, turn = false, broken = false, byShip = false, held = nil, rules = nil, mode = "tread" }
 Client.view = view
 
 local player = Players.LocalPlayer
@@ -2948,6 +3399,12 @@ local function feel(dt: number, p: Vector3, up: Vector3, wet: boolean)
 	Rules.step(rules, ruleEnv, dt) -- the server's own step decides; this one only keeps the bar moving between its words
 	view.under, view.depth, view.breath, view.full = ruleEnv.under, ruleEnv.depth, rules.breath, Rules.full(rules)
 	view.cold, view.squeezed, view.mode, view.byShip, view.rules = rules.cold, rules.squeezed, move.mode, ruleEnv.byShip, rules
+	local spare = Config.Breath.Turn
+	local need = Rules.way(rules, ruleEnv) * spare.Share + spare.Spare
+	local out = rules.breath < need * (if view.turn then 1.15 else 1) and rules.breath < view.full * 0.98 -- once said it stays until there is clearly enough again
+	local human = driver and driver.human
+	view.broken = human ~= nil and rules.squeezed > Config.Pressure.HurtFrom and human.Health / math.max(human.MaxHealth, 1) < Rules.pain(rules, ruleEnv) * spare.Share + spare.Health
+	view.turn = ruleEnv.under and (out or view.broken)
 	env.speed, env.extra = Rules.speed(rules), ruleEnv.extra
 end
 
@@ -3090,7 +3547,8 @@ local function guess(root: BasePart, surface: number, stone: boolean): string
 end
 
 function Client.pose(char: Model, root: BasePart, dt: number): any
-	if char:GetAttribute("SeaSwim") ~= true then
+	local own = char == player.Character
+	if own and not driver or not own and char:GetAttribute("SeaSwim") ~= true then -- your own body needs no word from the server
 		return nil
 	end
 	local s = seen[char]
@@ -3099,7 +3557,7 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 		seen[char] = s
 	end
 	local speed = root.AssemblyLinearVelocity.Magnitude
-	if char == player.Character and driver then
+	if own then
 		s.mode, s.phase = move.mode, move.phase
 		poseInput.climb, poseInput.lift = climb and climb.t or nil, input.lift
 		poseInput.strain = if view.under then math.clamp(1 - view.breath / view.full / Config.Breath.Low, 0, 1) else 0
@@ -3501,7 +3959,7 @@ rays.FilterType = Enum.RaycastFilterType.Exclude
 local cache: { [string]: any } = {}
 local function neighbour(name: string): any
 	local found = cache[name]
-	if found == nil then
+	if not found then -- asked again: its owner may start later
 		local m = ServerScriptService:FindFirstChild(name)
 		found = m and (require :: any)(m) or false
 		cache[name] = found
@@ -3680,11 +4138,11 @@ local function swim(player: Player, dt: number, now: number)
 	local deep = surface - feet
 	-- lying in the water the feet are not under the middle: the depth of the middle counts once afloat
 	local afloat = deep > MOVE.Enter
-	if d.wet then
+	if d.wet or not afloat and p.Y < surface + 0.5 then -- whoever dropped in upright rides at the surface before the next look, and is never seen this deep
 		rays.FilterDescendantsInstances = { d.char }
 		local ground = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
 		local floor = math.max(floorAt(p.X, p.Z), if ground then ground.Position.Y else -math.huge)
-		afloat = p.Y < surface + 3 and surface - floor > MOVE.Leave
+		afloat = p.Y < surface + 3 and surface - floor > (if d.wet then MOVE.Leave else MOVE.Enter)
 	end
 	local ships = neighbour("ShipService")
 	if afloat and ships and ships.riderAt(player) then
@@ -4324,7 +4782,9 @@ function ADMIN.floor(_, d, id)
 	end
 	local x, z = Sites.place(site, 0, site.radius * 0.5)
 	d.char:PivotTo(CFrame.new(x, site.floor + 10, z))
-	return "You stand before " .. site.name .. "."
+	d.rules.breath = Rules.full(d.rules)
+	d.tellAt = 0
+	return if -site.floor > Rules.limit(d.env.kit, d.env.press) + Config.Pressure.Breath then ("%s is %d studs down. Bare lungs last seconds here: take the Diver's kit first."):format(site.name, -site.floor) else "You stand before " .. site.name .. "."
 end
 function ADMIN.finds()
 	table.clear(spent)
@@ -4356,6 +4816,14 @@ end
 function ADMIN.life(_, d)
 	ReplicatedStorage:SetAttribute("DiveLifeAt", d.root.Position + d.root.CFrame.LookVector * 26)
 	return "A school and three jellyfish live ahead of you."
+end
+function ADMIN.beast(_, d, kind)
+	if type(kind) ~= "string" or not Config.Beasts.Kinds[kind] then
+		return "No such animal."
+	end
+	ReplicatedStorage:SetAttribute("DiveBeast", kind)
+	ReplicatedStorage:SetAttribute("DiveBeastAt", d.root.Position + d.root.CFrame.LookVector * 30)
+	return "It goes round ahead of you, if its model is in the game."
 end
 function ADMIN.guard(player, _, args)
 	local kind = type(args) == "table" and args.kind
@@ -4472,12 +4940,12 @@ UI.Dive = {
 	Bands = {
 		{ fog = hex("#3F9A97"), tint = hex("#C6E4DC"), shaft = hex("#CFEDE4") },
 		{ fog = hex("#1F6C84"), tint = hex("#9CC6CE"), shaft = hex("#A6D0D8") },
-		{ fog = hex("#143A5A"), tint = hex("#6E93A6"), shaft = hex("#7FA6B8") },
-		{ fog = hex("#080F26"), tint = hex("#4C6478"), shaft = hex("#4F6E84") },
+		{ fog = hex("#1F5676"), tint = hex("#7F9FB0"), shaft = hex("#7FA6B8") },
+		{ fog = hex("#20425C"), tint = hex("#7E97A8"), shaft = hex("#4F6E84") },
 	},
 	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
-	Lamp = hex("#A3231A"), LampCast = hex("#FF8F45"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
+	Lamp = hex("#A3231A"), LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
 	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
@@ -4638,6 +5106,10 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		row(dl, "Finds", nil, "EVERY FIND BACK IN ITS PLACE", { { text = "Renew", onClick = function() call("Dive", "finds") end } }, 4)
 		row(dl, "Moray", nil, "A BURROW AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "eel") end } }, 5)
 		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+		local beasts = {}
+		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
+		table.sort(beasts, function(a, b) return a.text < b.text end)
+		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
 		for i, site in ipairs(dives.Sites.Sites) do
 			local buttons = {
 				{ text = "Above", width = 70, onClick = function() call("Dive", "site", site.id) end },
@@ -4669,6 +5141,21 @@ char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 			opts.swim = DIVE and DIVE.pose(char, root, dt) or nil -- [ElysiumDiving]
 ]=] } } })
+local WAS = { { 'ReplicatedStorage.ElysiumTheme', [=[
+fog = hex("#143A5A"), tint = hex("#6E93A6")]=], [=[
+fog = hex("#1F5676"), tint = hex("#7F9FB0")]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
+fog = hex("#080F26"), tint = hex("#4C6478")]=], [=[
+fog = hex("#20425C"), tint = hex("#7E97A8")]=] }, { 'ReplicatedStorage.ElysiumTheme', [=[
+LampCast = hex("#FF8F45"), Glass]=], [=[
+LampCast = hex("#FF8F45"), Eyes = hex("#9CC6D8"), Glass]=] }, { 'StarterPlayer.StarterPlayerScripts.AdminClient', [=[
+		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+]=], [=[
+		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+		local beasts = {}
+		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
+		table.sort(beasts, function(a, b) return a.text < b.text end)
+		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
+]=] } }
 
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
@@ -4679,6 +5166,13 @@ for _, p in ipairs(PATCHES) do
 	-- each hunk on its own: one already in place is skipped, so a newer
 	-- installer adds only what is missing
 	local applied = 0
+	for _, w in ipairs(WAS) do -- an earlier install of this set: its old lines first
+		local at = w[1] == p.path and not string.find(src, w[3], 1, true) and string.find(src, w[2], 1, true)
+		if at then
+			src = src:sub(1, at - 1) .. w[3] .. src:sub(at + #w[2])
+			applied += 1
+		end
+	end
 	for i, h in ipairs(p.hunks) do
 		local a, r = h[1], h[2]
 		if not string.find(src, r, 1, true) then

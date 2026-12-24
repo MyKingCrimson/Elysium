@@ -1,9 +1,9 @@
 """Installs diving into a stand-in place and takes it out again: every script must come back letter for letter.
-Usage: python3 roblox/diving/offline-tests/install_test.py <luau> [folder with exported scripts, named <path>.lua]
+Usage: python3 roblox/diving/offline-tests/install_test.py <luau> [folder with exported scripts, named <path>.lua [an earlier install_diving.lua, to test the way up from it]]
 Without the folder the repo's own sources are used, with diving's lines taken out."""
 import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__)); ROBLOX = os.path.dirname(os.path.dirname(HERE))
-sys.argv, luau, folder = [sys.argv[0], '--set', 'diving'], sys.argv[1], (sys.argv[2:] or [None])[0]
+sys.argv, luau, folder, earlier = [sys.argv[0], '--set', 'diving'], sys.argv[1], (sys.argv[2:] or [None])[0], (sys.argv[3:] or [None])[0]
 sys.path.insert(0, os.path.join(ROBLOX, 'loot'))
 import build_install as B
 def source(path):
@@ -27,6 +27,7 @@ for path, ps in B.PATCHES:
 start['StarterPlayer.StarterPlayerScripts.SeaSwim'] = "return 'the sea thread'"
 lines = ['local START = {}'] + ['START["%s"] = %s' % (p, B.long(s)) for p, s in start.items()]
 lines += ['local function INSTALL()\n%s\nend' % B.build(), 'local function UNDO()\n%s\nend' % B.undo(), 'local function FORCED()\n%s\nend' % B.undo().replace('FORCE = false', 'FORCE = true')]
+lines += ['local function EARLIER()\n%s\nend' % (open(earlier, encoding='utf-8').read() if earlier else 'INSTALL()')]
 code = r'''
 local print = function() end
 local M = {}
@@ -61,6 +62,9 @@ local before = snap()
 INSTALL() local installed = snap() INSTALL() same(installed, snap(), "a second install changes nothing")
 UNDO() same(before, snap(), "undo") assert(not pcall(UNDO), "nothing left to undo")
 INSTALL() same(installed, snap(), "in again")
+-- over an earlier version: the same as a fresh install, and it still comes out whole
+UNDO() EARLIER() INSTALL() local up = snap() for k, v in installed do if not k:find("InstallBackup") then assert(up[k] == v, "from the earlier version: " .. k) end end
+UNDO() same(before, snap(), "undo after the earlier version") INSTALL()
 -- another thread wrote into one of diving's pieces: the undo stops before it touches anything, FORCE goes back to the backup
 local cs = game:GetService("ServerScriptService"):FindFirstChild("CombatServer") cs.Source = cs.Source:gsub('local swim = f.char', 'local swim = --[[x]] f.char', 1)
 local changed = snap() local ok, why = pcall(UNDO) assert(not ok and tostring(why):find("CombatServer"), why) same(changed, snap(), "all or nothing")

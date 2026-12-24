@@ -17,6 +17,7 @@ NAME = getattr(_mod, 'NAME', 'Loot')
 OUT = getattr(_mod, 'OUT', 'install_loot.lua')
 UNDO = getattr(_mod, 'UNDO', None)  # a file name: also write a script that takes the set out again
 MARK = getattr(_mod, 'MARK', None)
+WAS = getattr(_mod, 'WAS', [])  # (path, was, now): pieces of an earlier install of this set, brought up to date before the hunks are looked for
 
 def long(s):
     n = 1
@@ -68,6 +69,7 @@ def build():
     for path, ps in PATCHES:
         items = ', '.join('{ %s, %s }' % (long(a), long(r)) for a, r in ps)
         out.append('table.insert(PATCHES, { path = %r, hunks = { %s } })' % (path, items))
+    out.append('local WAS = { %s }' % ', '.join('{ %r, %s, %s }' % (p, long(a), long(b)) for p, a, b in WAS))
     out.append(r'''
 -- 1. work out every patched source first; any missing anchor stops the whole install
 local planned = {}
@@ -78,6 +80,13 @@ for _, p in ipairs(PATCHES) do
 	-- each hunk on its own: one already in place is skipped, so a newer
 	-- installer adds only what is missing
 	local applied = 0
+	for _, w in ipairs(WAS) do -- an earlier install of this set: its old lines first
+		local at = w[1] == p.path and not string.find(src, w[3], 1, true) and string.find(src, w[2], 1, true)
+		if at then
+			src = src:sub(1, at - 1) .. w[3] .. src:sub(at + #w[2])
+			applied += 1
+		end
+	end
 	for i, h in ipairs(p.hunks) do
 		local a, r = h[1], h[2]
 		if not string.find(src, r, 1, true) then

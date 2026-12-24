@@ -256,16 +256,27 @@ def crusted(m, seed):
 
 def reef_stack(x, z, h, r, seed, g):
     """A pillar of old reef, waisted and ledged, dressed with shelves, fans and thickets."""
-    n = 11; y = np.linspace(-.6, h, n); w = r * (1.15 - .45 * np.sin(np.linspace(0, 1, n) * 2.5) + .16 * np.sin(np.arange(n) * 2.2 + seed)); w[-1] *= .55; a = np.arange(15) / 14 * 2 * math.pi
-    lean = g.normal(0, .10, 2) * h; P = np.stack([np.cos(a)[None] * w[:, None] + x + lean[0] * (y[:, None] / h) ** 2, np.repeat(y[:, None], 15, 1), np.sin(a)[None] * w[:, None] * .85 + z + lean[1] * (y[:, None] / h) ** 2], 2)
-    d = 1 + .42 * noise(np.stack([np.cos(a)[None] * 2 + seed * 9 + y[:, None] * 0, np.repeat(y[:, None] * .35, 15, 1), np.sin(a)[None] * 2 + y[:, None] * 0], 2).reshape(-1, 3), 1.0, 3).reshape(n, 15); d[:, -1] = d[:, 0]; c = np.stack([np.full(15, 0), a * 0, a * 0], 1)
-    mid = np.stack([x + lean[0] * (y / h) ** 2, y, z + lean[1] * (y / h) ** 2], 1)[:, None]; P = mid + (P - mid) * d[..., None]
-    out = [outward(quads(P, n - 1, 14, None, "stone")).tint(np.array((1.02, .92, .82)) * g.uniform(.8, 1.05)), rock((w[-1] * 1.25, .9, w[-1] * 1.1), 2, .3, "coral", REEF[seed % 6], seed, .5).move((x + lean[0], h - .1, z + lean[1]))]
+    own = np.random.default_rng(seed * 77 + 5); lean = g.normal(0, .10, 2) * h; n, k = 17, 16; a = np.arange(k + 1) / k * 2 * math.pi; ring = np.stack([np.cos(a), np.sin(a)], 1)
+    y = np.linspace(0, 1, n) ** .92; y[1:-1] += own.uniform(-.3, .3, n - 2) / n; t = y[:, None]
+    line = lambda q: r * (.80 + .75 * np.exp(-q / .13) + .30 * noise(np.stack([q * 2.4 + seed * 3.7, q * 0, q * 0], 1), 1.0, 2))  # a broad foot, then thick and thin without a rhythm
+    bend = lambda q: np.stack([lean[0] * q ** 2, lean[1] * q ** 2], 1) + r * .55 * np.stack([noise(np.stack([q * 2 + s, q * 0, q * 0], 1), 1.0, 2) for s in (seed * 5.1, seed * 8.3 + 40)], 1) * (q ** .7)[:, None]
+    wide = line(y)[:, None] * np.ones(k + 1)
+    for b, m in zip(own.uniform(0, 6.283, 3), (3, 2, 1)): wide *= 1 + (.16 / m ** .5) * np.cos(m * a + b + own.uniform(-1.5, 1.5) * t) * (1.2 - .5 * t)  # buttresses that wind as they climb
+    for q in np.sort(own.uniform(.22, .86, 4)):  # ledges: they swell slowly from below, break off sharp above, and only on one side
+        far = np.cos(a - own.uniform(0, 6.283)); up = np.where(t < q, np.exp(-((q - t) / .13) ** 2), np.exp(-((t - q) / .035) ** 2)); wide += r * own.uniform(.22, .46) * up * np.clip(far * 1.5 - .15, 0, 1)
+    wide *= 1 + .34 * noise(np.stack([ring[None, :, 0] * 1.3 + seed * 9 + t * 0, t * h / r * .75 + ring[None, :, 0] * 0, ring[None, :, 1] * 1.3 + t * 0], 2).reshape(-1, 3), 1.0, 3).reshape(n, k + 1)
+    wide[-2] *= .84; wide[-1] *= .42; wide[:, -1] = wide[:, 0]; tall = -.6 + t * (h + .6) + .05 * h * noise(np.stack([ring[None, :, 0] + t * 3, t * 0 + seed + ring[None, :, 0] * 0, ring[None, :, 1] + t * 0], 2).reshape(-1, 3), 1.0, 2).reshape(n, k + 1) * (t > .1); tall[:, -1] = tall[:, 0]
+    C = bend(y)[:, None]; P = np.concatenate([x + C[..., :1] + ring[None, :, :1] * wide[..., None], tall[..., None], z + C[..., 1:] + ring[None, :, 1:] * wide[..., None] * .88], 2)
+    top = P[-1, :-1].mean(0); w = wide[-1]
+
+    def skin(q, b):  # the point of the stone at that share of the height, in that direction
+        c = bend(np.array([q]))[0]; e = np.interp(q, y, [np.interp(b % 6.283, a, row) for row in wide]) * .80; return (x + c[0] + math.cos(b) * e, q * h, z + c[1] + math.sin(b) * e * .88)
+    out = [outward(quads(P, n - 1, k, None, "stone")).tint(np.array((1.02, .92, .82)) * g.uniform(.8, 1.05)), rock((w.mean() * 1.5, 1.0, w.mean() * 1.3), 2, .4, "coral", REEF[seed % 6], seed, .5).move(tuple(top - (0, .1, 0)))]
     for i in range(int(3 + h / 3.2)):
-        t = .18 + .74 * i / (2 + h / 3.2); b = i * 2.3 + seed; k = np.interp(t * h, y, w) * .72; yy = t * h; at = (x + lean[0] * t * t + math.cos(b) * k, yy, z + lean[1] * t * t + math.sin(b) * k)
+        t = .18 + .74 * i / (2 + h / 3.2) + own.uniform(-.04, .04); b = i * 2.3 + seed + own.uniform(-.5, .5); at = skin(t, b)
         if i % 5 != 4: out.append(shelf(g.uniform(2.4, 4.6) * (1.15 - .4 * t), REEF[(seed + i) % 6], seed * 31 + i, True).move(at, rot(-math.degrees(b), 0, g.uniform(2, 12))))
         else: out.append(fan(g.uniform(5, 8), REEF[(seed + i * 2) % 6], seed * 17 + i, 4, "coral", g.uniform(.34, .5)).move(at, rot(-math.degrees(b) + 90, 0, 0)))
-    out.append(staghorn(g.uniform(3.0, 4.6), REEF[(seed + 1) % 6], seed + 70, 7).move((x + lean[0], h, z + lean[1]))); crusted(out[0], seed)
+    out.append(staghorn(g.uniform(3.0, 4.6), REEF[(seed + 1) % 6], seed + 70, 7).move(tuple(top))); crusted(out[0], seed)
     for i in range(6):  # its foot: fallen blocks grown over
         b = i * 1.05 + seed; q = g.uniform(1.6, 3.4); at = (x + math.cos(b) * r * 1.35, q * .1, z + math.sin(b) * r * 1.2); out.append(crusted(rock((q, q * .8, q), 2, .5, "stone", (1.02, .92, .82), seed + i, .6, .06).move(at), seed + i))
         if i % 3 == 0: out.append(sponges(g.uniform(3, 5.4), REEF[(seed + i) % 6], seed * 7 + i).move((at[0] + math.cos(b) * 1.5, 0, at[2] + math.sin(b) * 1.5)))
