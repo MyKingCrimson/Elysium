@@ -210,7 +210,13 @@ local function paint(world: Folder, render: any)
 		local spots = Below.spots(string.match(model.Name, "^%a+") or "", back, zones, t, warn)
 		if #spots > 0 then
 			seen[model.Name], painted[model.Name] = true, true
-			render.below(model.Name, spots)
+			local water = {}
+			for _, s in spots do
+				if not s.lamp then
+					table.insert(water, s)
+				end
+			end
+			render.below(model.Name, water)
 			shine(model.Name, spots, t)
 		end
 	end

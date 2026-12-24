@@ -5,8 +5,8 @@ t='local Below=(function()\n'+src.replace('--!strict','').replace('export type',
 local back={} for i=0,20 do back[i+1]={X=i*60,Y=-30,Z=math.sin(i/3)*40} end
 local z={dish={X=0,Y=-30,Z=0},lantern1L={X=100,Y=-9,Z=0},lantern1R={X=-100,Y=-9,Z=0},throat={X=0,Y=-40,Z=0}} for i=1,13 do z["stone"..i]={X=math.cos(i/2)*90,Y=-20,Z=math.sin(i/2)*90} end
 for _,k in {"Lotan","Kishar","Shaqum","Nuru","Labbu"} do local line=k; local most=0
- for w=0,1.001,0.1 do local s=Below.spots(k,back,z,3,w); local n=0; for _,q in s do if q.light then n+=1 end; assert(q.x==q.x and q.radius>0); if q.to then assert(q.to.x==q.to.x and q.to.radius>0 and (q.to.x-q.x)^2+(q.to.z-q.z)^2<260^2,"a stroke is too long") end end; line..=string.format("  %d/%d",#s-n,n); most=math.max(most,#s) end
- print(line); assert(most<=16) 
+ for w=0,1.001,0.1 do local s=Below.spots(k,back,z,3,w); local n,lamps=0,0; for _,q in s do if q.lamp then lamps+=1 end; if q.light then n+=1 end; assert(q.x==q.x and q.radius>0); if q.to then assert(q.to.x==q.to.x and q.to.radius>0 and (q.to.x-q.x)^2+(q.to.z-q.z)^2<260^2,"a stroke is too long") end end; line..=string.format("  %d/%d",#s-n,n); most=math.max(most,#s-lamps) end
+ print(line,"most",most); assert(most<=16) 
  local s=Below.spots(k,back,z,3,1); if k~="Nuru" then assert(s[#s].light and s[#s].radius==24,"the eye must come last") end end
 print(#Below.spots("Lotan",{back[1]},{},0,1), #Below.spots("Lotan",{},{},0,1), #Below.spots("Labbu",{},{},0,1))
 '''
