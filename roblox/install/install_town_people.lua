@@ -1035,7 +1035,7 @@ local standing: { [string]: { { any } } } = {
 
 return { towns = towns, standing = standing, walk = WALK }
 ]=] },
-	{ where = "shared", name = "LifeFx", known = { 1047928461, 1436634715, 1687600317 }, awake = [=[
+	{ where = "shared", name = "LifeFx", known = { 987463273, 1047928461, 1436634715, 1687600317 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -1047,12 +1047,12 @@ return { towns = towns, standing = standing, walk = WALK }
 --   hold(model, tool?, set?, more?): what somebody has in hand and in front of them, more = a list of further things (attribute Slot = which one it is);
 --   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   loose(name), plain(name, size, color), seat(name, scale), sizeOf(name): things LifeWork moves; inHand(model): what M.hold gave them;
---   fetch(days): the pictures of everything somebody has in hand on those days (LifePath), once, or a tool is grey for its first second;
+--   fetch(model, days): a tiny copy of everything somebody has in hand on those days, hidden in their chest: the engine loads a picture only
+--     once it is drawn, so without it a tool is grey for its first second (PreloadAsync does not help, tried Dec 24);
 --   across(model): a pole between two hands; shutters(hour, now, eye, whereIs): the shop shutters of a street (tag LifeShutter), open by day;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
 local CollectionService = game:GetService("CollectionService")
-local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Props = require(script.Parent:WaitForChild("LifeProps")) :: any
@@ -1153,25 +1153,31 @@ function M.along(model: Model, other: Model?, walked: number, stride: number)
 	end
 end
 
-local asked: { [any]: boolean } = {} -- whole plans and single models
-function M.fetch(days: { any })
-	if asked[days] then
+local NEAR = 0.05 -- size of the hidden copies
+local asked: { [Model]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+function M.fetch(model: Model, days: { any })
+	local chest = model:FindFirstChild("UpperTorso") :: BasePart?
+	local folder = ReplicatedStorage:FindFirstChild("LifePropModels")
+	if asked[model] or not chest or not folder then
 		return
 	end
-	asked[days] = true
-	local folder = ReplicatedStorage:FindFirstChild("LifePropModels")
-	local looks: { Instance } = {}
+	asked[model] = true
+	local has: { [string]: boolean } = {}
 	local function want(name: string?)
 		local def = name and Props[name]
-		local source = def and def.model and folder and not asked[def.model] and folder:FindFirstChild(def.model)
-		if source then
-			asked[def.model] = true
-			for _, look in ipairs(source:GetChildren()) do
-				if look:IsA("SurfaceAppearance") then
-					table.insert(looks, look)
-				end
-			end
+		local source = def and def.model and not has[def.model] and folder:FindFirstChild(def.model)
+		if not source then
+			return
 		end
+		has[def.model] = true
+		local p = source:Clone() :: BasePart
+		p.Name, p.Size = "LifePropSoon", source.Size * NEAR
+		p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Massless = false, false, false, false, false, true
+		local weld = Instance.new("Weld")
+		weld.Part0, weld.Part1 = chest, p
+		weld.Parent = p
+		p.LocalTransparencyModifier = chest.LocalTransparencyModifier -- somebody indoors stays unseen
+		p.Parent = model
 	end
 	local function act(name: string?)
 		local a = name and Acts[name]
@@ -1189,13 +1195,6 @@ function M.fetch(days: { any })
 			act(Acts[stop.act] and Acts[stop.act].after)
 			act(stop.carry and "carry_" .. stop.carry)
 		end
-	end
-	if #looks > 0 then
-		task.spawn(function()
-			pcall(function()
-				ContentProvider:PreloadAsync(looks)
-			end)
-		end)
 	end
 end
 
@@ -3432,7 +3431,7 @@ local props: { [string]: Prop } = {
 
 return props
 ]=] },
-	{ where = "shared", name = "LifeShow", known = { 386178312, 896087169, 929811643, 978355325, 1269933524 }, awake = [=[
+	{ where = "shared", name = "LifeShow", known = { 386178312, 896087169, 929811643, 978355325, 1202669131, 1269933524 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3743,7 +3742,7 @@ local function step(dt: number)
 		local d = (flat - eye).Magnitude
 		b.near = d < CFG.Range and not w.inside
 		if d < CFG.FetchRange then
-			Fx.fetch(mover.days)
+			Fx.fetch(model, mover.days)
 		end
 		if d > CFG.FarRange then
 			continue
@@ -7242,7 +7241,7 @@ local places: { [string]: { Bark } } = {
 
 return { rules = rules, places = places }
 ]=] },
-	{ where = "story", name = "NpcOutfits", known = { 149616048, 610001169, 908993735, 937281174, 1272775172, 1374487949, 1484653613, 1931766191 }, awake = [=[
+	{ where = "story", name = "NpcOutfits", known = { 149616048, 610001169, 908993735, 937281174, 1272775172, 1374487949, 1484653613, 1931766191, 2003445088 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
