@@ -231,6 +231,14 @@ end
 --   D.extend({ resolve = fn(id) -> def|nil, category = fn(id) -> string|nil, guide = fn(id) -> number|nil })
 D.extensions = {}
 function D.extend(ext) table.insert(D.extensions, ext) end
+-- [ElysiumDiving] what divers bring up is sold on the market
+do
+	local set = game:GetService("ReplicatedStorage"):WaitForChild("Diving", 5)
+	if set then
+		local dive = require(set:WaitForChild("DiveItems"))
+		D.extend({ guide = function(id) return dive.Value[id] end, category = function(id) return dive.Value[id] and "material" or nil end })
+	end
+end -- [ElysiumDiving] end
 
 local resolved = {}
 function D.resolve(id)

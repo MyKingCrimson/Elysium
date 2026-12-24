@@ -1,0 +1,165 @@
+--!strict
+-- Purpose: every number of swimming and diving: breath, cold, pressure, weight, strokes, light, gear (data only).
+-- Dependencies: none (plain numbers, so server, client and the offline tests read the same table).
+-- Public: the table below. Lengths in studs, times in seconds, speeds in studs/s. Colours are in ElysiumTheme.Dive.
+
+local Config = {}
+
+-- Four waters, by depth under the still water. from = where it begins; sight = how far you see at noon; clear = share of it before the water begins to thicken; light = share of daylight left; eyes = the faint light by which eyes used to the dark still make out shapes.
+Config.Bands = {
+	{ id = "green", name = "The Green", from = 0, sight = 180, clear = 0.07, light = 1, eyes = 0 },
+	{ id = "blue", name = "The Blue", from = 30, sight = 135, clear = 0.07, light = 0.62, eyes = 0.1 },
+	{ id = "dim", name = "The Dim", from = 90, sight = 105, clear = 0.1, light = 0.26, eyes = 0.45 },
+	{ id = "black", name = "The Black", from = 160, sight = 85, clear = 0.16, light = 0.05, eyes = 0.9 },
+}
+
+Config.Breath = {
+	Full = 55, PerVigor = 0.6, Most = 110, -- seconds with quiet lungs
+	Refill = 4.5, RefillByShip = 3, -- seconds from empty to full with the head in the air
+	Idle = 0.75, Swim = 1, Strong = 2.1, -- how fast it runs, by what the body does
+	Kick = 3.5, -- one burst of speed costs this many seconds
+	Tumbled = 9, Struck = 5, -- a breaking wave, a bite or a blow
+	Low = 0.3, Last = 0.12, -- shares at which the diver is warned
+	Turn = { Share = 1.25, Spare = 4, Health = 0.3 }, -- told to turn back while there is still this much more than the way up needs, and so many seconds besides; and while the deep has left at least this share of health
+	Drown = 0.09, -- share of full health lost each second with no breath left
+}
+
+-- A body can go this deep. Past it the chest is squeezed: breath runs faster, then it hurts.
+Config.Pressure = { Limit = 70, Breath = 28, HurtFrom = 45, Hurt = 0.035 } -- every Breath studs too deep double the use of breath
+
+-- Cold climbs from 0 to 1. Seconds from warm to frozen at the surface by day; deeper and by night it goes faster.
+Config.Cold = {
+	Seconds = { orchard = 420, storm = 260, north = 110, reefs = 900, south = 320, cradle = 380, bay = 700 },
+	Depth = 110, Night = 1.35, -- twice as fast this deep
+	Warm = 70, -- seconds on land from frozen to warm
+	Numb = 0.55, NumbBreath = 0.7, NumbSpeed = 0.82, -- from here on lungs and arms are weaker, fully so at 1
+	Hurt = 0.012,
+}
+
+-- What a body weighs in the water. Close to the surface it rises, deeper it sinks, as every free diver knows.
+Config.Weight = {
+	Rise = 6, Even = 38, Sink = 2.2, -- drift up at the surface, none at Even, down below it
+	ArmourFrom = 20, ArmourFull = 40, Armour = 11, -- GearArmor as AnimConfig.Loco.Load reads it: full plate pulls down this fast
+	PackFrom = 0.5, Pack = 9, -- share of the carry limit at which the pack begins to pull, and how hard a full one does
+	Slow = 0.4, -- share of speed a fully laden body loses
+	Stone = 21, -- with a diving stone in the arms
+}
+
+Config.Move = {
+	Enter = 4.2, Leave = 3.4, -- depth at which feet lose the ground, and find it again (as SeaConfig.Swim)
+	Float = 1.1, FloatBreast = 0.65, FloatLying = 0.3, -- the middle rides this far under the surface: upright, in the breaststroke, lying in the crawl
+	Gulp = 0.6, -- a mouth less far under than this still gets its breath between the strokes
+	Head = 1.7, -- the mouth is this far above the middle of the root
+	Surface = 13, Crawl = 19, Under = 14, Strong = 21, Kick = 31, KickEvery = 1.1,
+	Thrust = 3.4, Drag = 1.15, -- how fast the speed follows, with and without a stroke: letting go means gliding
+	Pulse = 0.38, -- how much of the speed comes and goes with each stroke
+	RideMost = 45, -- the swell lifts and lowers a swimmer no faster than this
+	Pull = 6, Plunge = 16, -- spring to the surface; first push of a duck dive
+	FastMost = 24, FastIdle = 3, Brake = 12, -- a plunge is braked down to these speeds
+	Belly = 1.9, -- the middle of the body stays this far off the ground
+	Leap = 15, LeapMost = 34, LeapUp = 1.25, -- rising faster than this out of the water becomes a leap
+	Take = { Hand = 1, Front = 0.9, Back = { 2.3, 2.8 }, Up = { 1.7, 2.6 }, Lie = { 1.0, 0.75 }, Side = 0.7, Near = 6, Brake = 0.45, Lift = 0.7, Hold = 1 }, -- lifting a find, always from the same arm's length, so that only a hand goes near it: Hand = where it is held above its foot unless DiveSites.Kinds says otherwise; Front = radians from straight before its opening; Brake = seconds it looks ahead so as not to drift into it; how far the middle of the body stays behind and above it and how it lies (from upright, radians), at the find and with it held up; Side = the right hand, not the head, is over it; Near = where it slows down; Lift, Hold = seconds
+	Turn = 7, TurnTop = 9, -- how fast the body follows where it is going
+	Current = 1, CurrentFades = 50, CurrentLeast = 0.12, -- the sea's stream weakens with depth
+	Cycle = { tread = 0.62, breast = 0.72, crawl = 1.02, under = 0.7, strong = 1.15 }, -- strokes a second
+}
+
+-- A crest that stands over a swimmer at the surface rolls them under. Below Under it only passes overhead.
+Config.Wave = { Height = 13, Steep = 0.34, Under = 12, Seconds = 1.7, Down = 15, Push = 24, Again = 5 }
+
+-- Climbing out: onto a deck, a quay, a rock.
+Config.Climb = { Reach = 5, High = 11, Seconds = 0.75, ShipSpeed = 12, ShipReach = 14 }
+
+-- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End). What it throws on stone is amber (Theme.Dive.LampCast, the ships' ShipConfig.LampCast): red light on pale stone looks like blood.
+Config.Lamp = { Oil = 150, Range = 46, Brightness = 3.2, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
+
+-- Kit works from the pack; the best of each kind counts.
+Config.Kit = {
+	DiversHook = { pry = 0.4 }, -- share of the time a sealed thing needs
+	SaltDrakeSkins = { press = 60, cold = 0.65 }, -- deeper before it hurts; cold comes slower
+	DeepSkins = { press = 125, cold = 0.45 },
+}
+Config.Use = {
+	GooseGrease = { cold = 0.5, seconds = 600 },
+	Lungwort = { breath = 25, seconds = 300 }, -- longer breath for a while
+	AirBladder = { gives = 20 }, -- seconds of breath, once
+}
+
+-- A lift bladder carries a find to the surface, where anyone may take it.
+Config.Lift = { Rise = 9, Stays = 420, Most = 40, Reach = 9 }
+
+-- Things to take at a site. They come back with the tide: high water after every second low water.
+Config.Finds = { Reach = 9, Hold = 0.6, Slack = 5, Tides = 2 }
+
+-- "I will not take more than is given": this many finds a dive are given. Each one more, and the sea notices.
+Config.Given = { Finds = 4, Pull = 1.6, Cold = 1.25 } -- pull down in studs/s and faster cold, for every find past it
+
+-- The reef eel: it waits in its hole, shows itself, then strikes. It flinches from a lamp.
+Config.Eel = { Sees = 17, Shows = 0.75, Arrives = 0.2167, Reach = 12.2, Least = 5.5, Wide = 2.4, Bite = 0.11, Again = 7, Drawn = 170, Fine = { [0] = 20, 35, 55, 70 } } -- it warns for Shows seconds, its mouth is there Arrives later; Wide = studs from the line of its strike that are still bitten; Fine = the full mesh is drawn nearer than this, by quality level
+
+-- Finds and beasts exist while a diver is this near the edge of a site, and Quiet seconds longer.
+Config.Awake = { Reach = 260, Quiet = 60 }
+
+-- Places a leviathan holds. Answered, she lets that crew pass; slain, the place stands open for everybody.
+Config.Guard = { Pass = 7200, Open = 2400, Told = 20 } -- seconds; Told = seconds between warnings
+
+-- Names given back need water this deep.
+Config.Names = { Depth = 30 }
+
+-- Blows under water are slower; nobody fights while keeping their head up.
+Config.Fight = { Rate = 0.72, Rise = 11, Tip = 1.1, Speed = 0.45, After = 0.35 } -- a blow: how quickly the body comes upright for it, how far it tips after the look (radians), what is left of the stroke, how long it stays so
+
+-- What a drowned body carried sinks no farther than this below it.
+Config.Loot = { Sinks = 60 }
+
+-- The server's step and what a client may claim.
+Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashore = 2.5, NearShip = 80, LeapSpeed = 21, Leapt = 4 } -- Pack = seconds between looks into the pack; Ashore = seconds dry before a dive is over; whoever climbed at LeapSpeed at most Leapt seconds before the water meant to go in
+
+-- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
+Config.Look = {
+	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
+	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
+	Range = 320, -- finds, weed and eels are only drawn this near
+	LightUpTo = 1, -- quality levels 0 to this one stand the light version of a place (<model>_Low), where there is one
+	Fade = 0.35, -- seconds for the eye to change between air and water
+}
+
+-- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of eight fish; Trail = seconds from the first fish of a school to its last), Lights = jellyfish that light their surroundings.
+Config.Life = {
+	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
+	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 6, GlowWide = 40, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
+	FootWide = 13, FootDown = 3, FootShine = 0.8, BellHeart = 3.4, -- the sea's bright soft hearts: one low on each group of corals, one in every jellyfish (times its radius)
+	Bells = 2, BellWide = 18, BellShine = 0.6, -- so many of the largest jellyfish over a reef carry a light of their own (the sea takes eight from divers)
+	Rides = -45, Least = 18, -- what lives above Rides goes down with the tide; with less water than Least over the ground nothing swims there
+	Shallow = -20, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
+	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
+}
+
+-- Turtles, rays and sea bass, by quality level 0..3. One square of Cell studs holds one or none; Sites = what always lives at a dive site.
+Config.Beasts = {
+	Cell = 230, Share = 0.5, Apart = 90, Range = { [0] = 130, 190, 250, 300 }, Most = { [0] = 1, 3, 5, 7 }, Near = 130, -- Apart = studs from a site's edge without strays; beyond Near they are moved every third frame
+	Roof = 38, Foot = 1.06, Above = { 0.62, 0.42 }, Top = 3, -- over a site they keep this high over its floor; share of its radius on which they go round its foot, or above it; the back stays Top under the still water
+	Shy = 13, Push = 9, -- they make room for a diver this near, by so much
+	Kinds = { -- under = from, to under the surface; over = over the ground; needs = depth of ground; stroke = seconds; glide = share of it spent gliding; wave = how far the front of the wing goes ahead of its back; bob = studs, speed
+		turtle = { speed = 4.6, size = { 0.75, 1.15 }, under = { 13, 30 }, needs = 26, clear = 3, stroke = 3.6, strokes = 6, glide = 0.42, bob = { 5, 0.09 }, bank = 0.12 },
+		ray = { speed = 6.2, size = { 1, 1.7 }, under = { 18, 46 }, needs = 42, clear = 5, stroke = 5.2, wave = 0.16, bob = { 4, 0.13 }, bank = 0.2 },
+		bass = { speed = 3, size = { 0.8, 1.35 }, under = { 20, 40 }, over = { 5, 11 }, needs = 30, clear = 3, stroke = 2.6, bob = { 1.2, 0.21 }, bank = 0.03 },
+	},
+	Regions = { reefs = { "turtle", "ray", "turtle", "bass" }, orchard = { "bass", "turtle", "ray" }, bay = { "turtle", "bass" }, south = { "ray", "bass" }, cradle = { "bass", "ray" }, storm = { "ray", "bass" } }, -- the north is too cold for all three
+	Sites = { street = { "turtle" }, barge = { "bass", "turtle" }, gardens = { "turtle", "ray", "bass", "turtle" }, jaeger = { "bass", "ray" }, press = { "bass", "bass" }, toll = { "ray" }, offering = { "ray", "ray" } },
+	Pieces = { -- written by model/life.py: size and middle of every piece as Studio sees it, and the point it turns about
+		TurtleBody = { size = Vector3.new(3.785, 1.8, 6.7), middle = Vector3.new(0, 0.4, -0.15), hinge = Vector3.new(0, 0, 0) },
+		TurtleFlipper = { size = Vector3.new(3.3, 0.313, 2.59), middle = Vector3.new(2.8, 0.013, -0.325), hinge = Vector3.new(1.2, 0, -1.1) },
+		RayBody = { size = Vector3.new(2.5, 0.975, 11.431), middle = Vector3.new(0, 0.132, 2.485), hinge = Vector3.new(0, 0, 0) },
+		RayInner = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(2.05, 0.06, -0.125), hinge = Vector3.new(0.95, 0, 0) },
+		RayOuter = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(4.625, 0.052, 0.57), hinge = Vector3.new(3.18, 0.03, 0.3) },
+		BassFront = { size = Vector3.new(3.24, 3.781, 4.463), middle = Vector3.new(0, 0.231, -1.432), hinge = Vector3.new(0, 0, 0.2) },
+		BassMiddle = { size = Vector3.new(1.82, 3.423, 2.77), middle = Vector3.new(0, 0.208, 0.985), hinge = Vector3.new(0, 0, 0.2) },
+		BassTail = { size = Vector3.new(0.92, 2.4, 2.48), middle = Vector3.new(0, 0, 2.94), hinge = Vector3.new(0, 0, 2.1) },
+		TurtleFlipperL = { size = Vector3.new(3.3, 0.313, 2.59), middle = Vector3.new(-2.8, 0.013, -0.325), hinge = Vector3.new(-1.2, 0, -1.1) },
+		RayInnerL = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(-2.05, 0.06, -0.125), hinge = Vector3.new(-0.95, 0, 0) },
+		RayOuterL = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(-4.625, 0.052, 0.57), hinge = Vector3.new(-3.18, 0.03, 0.3) },
+	},
+}
+
+return Config

@@ -115,6 +115,14 @@ ControlsData.Groups = {
 		{ text = "Rein back (at a standstill)", kb = { K.C } },
 		{ text = "Get off", kb = { K.X }, pad = { K.ButtonB } },
 	},
+	{ -- [ElysiumDiving]
+		name = "Swimming and diving",
+		{ text = "Swim where you look", kb = { K.W, K.A, K.S, K.D }, pad = { "Left stick" } },
+		{ text = "Up; out of the water at a ledge or a ship's side", kb = { K.Space }, pad = { K.ButtonA } },
+		{ text = "Down: a duck dive from the surface", kb = { K.C }, pad = { K.ButtonB } },
+		{ text = "Strong strokes, which use breath", kb = { K.LeftControl }, pad = { K.ButtonL3 } },
+		{ text = "Kick: one burst of speed", kb = { K.Q }, pad = { K.ButtonX } },
+	}, -- [ElysiumDiving] end
 	{
 		name = "World",
 		{ text = "Use, talk, search a sack", kb = { K.E }, pad = { K.ButtonX } },

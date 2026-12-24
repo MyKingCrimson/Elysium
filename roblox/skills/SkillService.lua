@@ -16,7 +16,8 @@
 --   SKILLS.absorb(target, amount, attacker) -> amount          Aegis shields
 --   SKILLS.damaged(target, attacker, before, after, requested, atk)   XP and kill credit
 --   SKILLS.poiseMul(char)                 poise damage and knockback taken
--- Per character (c.skills): xp = { Strength =, Dexterity =, Magic =, Hunting = }
+-- Per character (c.skills): xp = { Strength =, Dexterity =, Magic =, Hunting =, Light =, Medium =, Heavy = },
+-- weapons = { [weapon] = xp } for every weapon used ([ElysiumMastery]; SKILLS.weaponLevel(player, weapon) reads both)
 --
 -- Phase 1 rules (the damage ledger):
 --   * XP comes only from HP that was actually removed (before - after).
@@ -41,16 +42,32 @@ local DEF = ITEMS.Items
 local S = { D = D, K = K }
 local api = {}
 
+-- [ElysiumMastery] every skill with XP, and the levels at which attacks look adept and master
+local ALL = table.clone(K.Skills.Order)
+for _, class in ipairs(K.Skills.Weapons) do table.insert(ALL, class) end
+local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
+local GRADES = { { name = "adept" }, { name = "master" } }
+do
+	local mod = ReplicatedStorage:FindFirstChild("AnimConfig")
+	local ok, cfg = pcall(function() return mod and require(mod) end)
+	local from = ok and cfg and cfg.Mastery and cfg.Mastery.From or {}
+	for i, g in ipairs(GRADES) do g.from = from[i + 1] or math.huge end
+end
+
 ---------------------------------------------------------------------------
 -- Profile glue
 ---------------------------------------------------------------------------
 local function defaults(raw)
 	raw = type(raw) == "table" and raw or {}
 	local xp = type(raw.xp) == "table" and raw.xp or {}
-	local out = { xp = {} }
-	for _, skill in ipairs(K.Skills.Order) do
+	local out = { xp = {}, weapons = {} }
+	for _, skill in ipairs(ALL) do
 		local v = tonumber(xp[skill]) or 0
 		out.xp[skill] = (v == v and v >= 0) and v or 0 -- drop NaN / negatives
+	end
+	for weapon in pairs(K.Mastery.Class) do -- [ElysiumMastery] weapons no longer in the game are dropped
+		local v = type(raw.weapons) == "table" and tonumber(raw.weapons[weapon]) or 0
+		if v == v and v > 0 then out.weapons[weapon] = v end
 	end
 	return out
 end
@@ -58,7 +75,7 @@ end
 function S.init(a) api = a end
 function S.pack(c)
 	local k = c.skills or defaults(nil)
-	return { xp = k.xp }
+	return { xp = k.xp, weapons = k.weapons }
 end
 function S.unpackInto(slot, raw)
 	slot.skills = defaults(raw and raw.skills)
@@ -94,7 +111,7 @@ end
 function S.levels(player)
 	local out = {}
 	local k = S.data(player)
-	for _, skill in ipairs(K.Skills.Order) do
+	for _, skill in ipairs(ALL) do
 		out[skill] = k and D.levelForXp(skill, k.xp[skill] or 0) or 1
 	end
 	return out
@@ -118,13 +135,26 @@ local function applyBonuses(player)
 end
 S.applyBonuses = applyBonuses
 
+-- [ElysiumMastery] how well this character knows a weapon: its own level and its class level together
+function S.weaponLevel(player, weapon)
+	local k = S.data(player)
+	if not k then return 1 end
+	local own = D.levelForXp("Weapon", k.weapons and k.weapons[weapon] or 0)
+	local class = K.Mastery.Class[weapon]
+	return class and D.mastery(own, D.levelForXp(class, k.xp[class] or 0)) or own
+end
+
 function S.publish(player)
 	local k = S.data(player)
 	if not k then return end
-	for _, skill in ipairs(K.Skills.Order) do
+	for _, skill in ipairs(ALL) do
 		local xp = k.xp[skill] or 0
 		player:SetAttribute(skill .. "XP", math.floor(xp))
 		player:SetAttribute(skill .. "Level", D.levelForXp(skill, xp))
+	end
+	for weapon in pairs(K.Mastery.Class) do
+		local xp = k.weapons and k.weapons[weapon]
+		player:SetAttribute("WeaponXP_" .. weapon, xp and math.floor(xp) or nil)
 	end
 	applyBonuses(player)
 end
@@ -150,6 +180,29 @@ function S.addXP(player, skill, amount, why)
 		if skill == "Strength" and api.sync then carryDirty[player] = true end
 	end
 	return amount
+end
+
+-- [ElysiumMastery] one hit with a weapon: the weapon learns, and so does its class
+function S.addWeaponXP(player, weapon, base, factor)
+	local k = S.data(player)
+	local class = K.Mastery.Class[weapon]
+	if not (k and class and type(base) == "number" and base > 0 and base == base) then return end
+	k.weapons = k.weapons or {}
+	local before = S.weaponLevel(player, weapon)
+	local had = k.weapons[weapon] or 0
+	local cap = D.xpForLevel("Weapon", K.Skills.MaxLevel)
+	k.weapons[weapon] = math.min(had + base * factor(D.levelForXp("Weapon", had)), cap)
+	S.addXP(player, class, base * factor(D.levelForXp(class, k.xp[class] or 0)), "combat")
+	if math.floor(had) ~= math.floor(k.weapons[weapon]) then
+		player:SetAttribute("WeaponXP_" .. weapon, math.floor(k.weapons[weapon]))
+	end
+	local after = S.weaponLevel(player, weapon)
+	for _, g in ipairs(GRADES) do
+		if before < g.from and after >= g.from then
+			local def = WEAPONS[weapon]
+			S.notify(player, ("%s: you now fight as %s %s."):format(def and def.Name or weapon, g.name == "adept" and "an" or "a", g.name))
+		end
+	end
 end
 
 -- set XP directly (admin / tests)
@@ -382,11 +435,13 @@ function S.damaged(target, attacker, before, after, requested, atk)
 	local shares = D.shares(S.tagOf(attacker, atk))
 	if not shares then return end
 	local player = attacker.player
+	local function factor(lvl) -- what a target is worth to a skill of this level
+		if kind == "dummy" and lvl >= K.CombatXP.Dummy.UntilLevel then return 0 end
+		return mult * D.levelPenalty(lvl, tLevel)
+	end
+	if not (atk and atk.Tag) then S.addWeaponXP(player, attacker.weapon, eligible * K.CombatXP.XPPerDamage, factor) end -- [ElysiumMastery] spells train no weapon
 	for skill, share in pairs(shares) do
-		local lvl = S.level(player, skill)
-		local m = mult
-		if kind == "dummy" and lvl >= K.CombatXP.Dummy.UntilLevel then m = 0 end
-		local xp = eligible * share * K.CombatXP.XPPerDamage * m * D.levelPenalty(lvl, tLevel)
+		local xp = eligible * share * K.CombatXP.XPPerDamage * factor(S.level(player, skill))
 		if xp > 0 then S.addXP(player, skill, xp, "combat") end
 	end
 end

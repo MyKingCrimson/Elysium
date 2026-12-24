@@ -1,0 +1,6 @@
+window.LIT=1;const q0=new URLSearchParams(location.search),nm=q0.get('site');await import('./look.js');await import('./diver.js');const J=await(await fetch('dive.json')).json(),Y={Press:-136,Offering:-178}[nm],V=await makeDiver();
+const C={Press:[[[17,12,41],[-2,7,0],[5,12,22]],[[-3,6,2],[1,7,-30],[2.5,6.5,-13]],[[2,5.5,2],[0,7,-30],[1,6,-12]]],Offering:[[[-14,8.5,9],[-10,7.5,26],[-4.5,9,19]],[[-6,9.6,15.5],[-10.6,9.3,26],[-6,7.6,20.5]],[[8,10,2],[-6,6,26],[-4,10,17]]]}[nm];
+window.nFrames=3;window.frame=async i=>{const c=C[i],F=J.frames[250].b,a=c.map(p=>[p[0],p[1]+Y,p[2]]);const T=K.T;
+ // turn the body so that it swims from the eye to the look point
+ const h=new T.Vector3(a[1][0]-a[0][0],0,a[1][2]-a[0][2]).normalize(),want=Math.atan2(-h.x,-h.z)+(nm==='Offering'&&i===0?Math.PI:0);const e=new T.Euler().setFromQuaternion(new T.Quaternion(F[4],F[5],F[6],F[3]),'YXZ');const r=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),want-e.y);const G=[...F],p0=new T.Vector3(F[0],F[1],F[2]);for(let k=0;k<15;k++){const j=k*7;const p=new T.Vector3(F[j],F[j+1],F[j+2]).sub(p0).applyQuaternion(r);G[j]=p.x+a[2][0];G[j+1]=p.y+a[2][1];G[j+2]=p.z+a[2][2];const w=r.clone().multiply(new T.Quaternion(F[j+4],F[j+5],F[j+6],F[j+3]));G[j+3]=w.w;G[j+4]=w.x;G[j+5]=w.y;G[j+6]=w.z}
+ V.set(G,[0,0,0],2.4);K.lamp.distance=60;K.look(a[0],a[1],62);K.draw(12+i);hud(null)};
