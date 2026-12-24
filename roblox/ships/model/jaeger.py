@@ -1,6 +1,6 @@
 """Purpose: builds the Jaeger, the bone-ribbed working ship of Siren's End, and paints its textures.
 Dependencies: numpy, Pillow, bpy (only for the shade baked into the vertices and the export).
-Public: python3 jaeger.py <out folder> [oak]  ->  jaeger.glb, tex/*.png, jaeger.json (counts and pivots).
+Public: python3 jaeger.py <out folder> [oak]  ->  jaeger.glb, tex/*.png, jaeger.json (counts and pivots), jaeger-fits.glb (the parts that can be fitted).
 "oak" builds the Onsrun white-oak on the same lines (whiteoak.glb): all timber, no bone, because bone means Siren's End.
 
 Ship space as in ShipConfig: X starboard, Y up from the waterline, Z aft, one unit = one stud.
@@ -679,6 +679,103 @@ mark = np.maximum(mark, np.clip((.0105 - ax_) / .003, 0, 1) * (yy2 > .245) * (yy
 mk = mark * np.clip(1.25 - 1.1 * (fine * .5 + weave * .7), .25, 1) * .82
 save("canvas_mark", plain * (1 - mk[..., None]) + np.array((.80, .70, .56)) * mk[..., None])
 
+# ------------------------------------------------------------------ fitted parts (CompanyData.Parts and the leviathans' ten): one mesh each, written to their own file
+# All share the bone or iron picture and get their colour from the vertices, so they need no uploads of their own.
+fits = []
+def fit(id, tint, tex="bone", smooth=40):
+    m = Mesh("Fit_" + id, tex, smooth); m.tint = tint; fits.append(m); return m
+def skin(m, u0, u1, s0, s1, out, cols=36, rows=5, edge=0.0, seed=1):
+    """A sheet laid on the hull between two strake heights; edge: how unevenly it is cut."""
+    q = np.random.default_rng(seed)
+    for side in (1, -1):
+        cut = q.random(cols) * edge
+        g = [[(side * (hullpoint(s, u0 + (u1 - u0) * k / (rows - 1) + (cut[j] if k == 0 else 0))[0] + (out if 0 < k < rows - 1 else .12)), *hullpoint(s, u0 + (u1 - u0) * k / (rows - 1) + (cut[j] if k == 0 else 0))[1:])
+              for j, s in enumerate(np.linspace(s0, s1, cols))] for k in range(rows)]
+        n0 = len(m.f); m.quadgrid(g, lambda i, j: (j * .12, i * .2)); m.facing(n0, lambda p, side=side: (side, 0, 0))
+def oval(m, c, r, n, out, depth=.35, k=12, face=None):
+    """A domed plate at c, standing on the normal n."""
+    n = V(*n) / np.linalg.norm(n); a = np.cross(n, V(0, 1, 0)); a /= np.linalg.norm(a) + 1e-9; b = np.cross(a, n); c = V(*c) + n * out
+    m.loft([[c + n * d + a * r[0] * w * math.cos(t) + b * r[1] * w * math.sin(t) for t in np.linspace(0, 2 * math.pi, k + 1)[:-1]] for d, w in ((-.3, 1.0), (depth * .55, .9), (depth * .92, .5), (depth, .06))])
+def side_at(s, u, side):
+    p, q = V(*hullpoint(s, u)), V(*hullpoint(s, u + .03)); r = V(*hullpoint(s + .02, u))
+    n = np.cross(r - p, q - p); n = n if n[0] > 0 else -n
+    return V(side * p[0], p[1], p[2]), V(side * n[0], n[1], n[2])
+def bell(m, frame, c, k):
+    c = V(*c); leg = (FORE - c[1]) / k
+    prof = [(0, .05), (.05, .5), (-.35, .72), (-1.1, .84), (-1.7, 1.08), (-2.0, 1.36), (-2.15, 1.4), (-2.05, 1.2)]
+    m.loft([[c + V(r * k * math.cos(a), y * k, r * k * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 13)[:-1]] for y, r in prof])
+    m.tube([c + V(0, -1.2 * k, 0), c + V(0, -2.5 * k, 0)], [.12 * k, .28 * k], 6, up=(1, 0, 0))
+    for sd in (1, -1):
+        frame.tube(bez([c + V(sd * 2.1 * k, leg * k, 0), c + V(sd * 2.0 * k, -1.6 * k, 0), c + V(sd * 1.2 * k, .2 * k, 0), c + V(0, .55 * k, 0)], 8), [.34 * k, .3 * k, .28 * k, .26 * k, .24 * k, .22 * k, .22 * k, .24 * k], 6, up=(0, 0, 1))
+def lamp_at(id, tint, shape, light):
+    """A deep-water lantern on an iron arm over the prow; its light is a mesh of its own."""
+    m = fit(id, tint, "iron" if shape == "cage" else "bone", 30); g = fit(id + "Light", light, "glow", 20)
+    foot, c = V(0, 12.5 if OAK else 19.5, -43), V(0, 25.5, -56)
+    m.tube(bez([foot, foot + V(0, 8.0, -2), c + V(0, 5.6, 3), c + V(0, 4.2, 0)], 9), [.55, .5, .46, .42, .38, .34, .3, .26, .24], 6, up=(1, 0, 0))
+    ringv = lambda y, r, n=8: [c + V(r * math.cos(a), y, r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n + 1)[:-1]]
+    m.loft([ringv(2.6, 1.7), ringv(3.3, 1.5), ringv(4.2, .3)]); m.loft([ringv(-2.0, 1.0), ringv(-1.5, 1.5)])
+    g.loft([ringv(-1.5, 1.0), ringv(.4, 1.25), ringv(2.6, 1.05)])
+    if shape == "cage":
+        for a in np.arange(0, 2 * math.pi - .01, math.pi / 3): d = V(math.cos(a), 0, math.sin(a)); m.tube([c + d * 1.4 + V(0, -1.6, 0), c + d * 1.75 + V(0, .5, 0), c + d * 1.5 + V(0, 2.7, 0)], .15, 5, up=(0, 0, 1) if abs(d[2]) < .7 else (1, 0, 0))
+    elif shape == "panes":
+        for a in np.arange(0, 2 * math.pi - .01, math.pi / 2): d = V(math.cos(a), 0, math.sin(a)); oval(m, c + d * 1.35 + V(0, .5, 0), (.55, 1.9), d, .1, .25, 10)
+    else:
+        for i in range(5): m.loft([ringv(-1.7 + i * .95, 1.75 - .12 * i, 10), ringv(-1.5 + i * .95, 1.95 - .12 * i, 10), ringv(-1.3 + i * .95, 1.7 - .12 * i, 10)])
+def tusk(m, path, radii, sides, rough=0.0):
+    q = np.random.default_rng(4); P = bez(path, 16); r = np.interp(np.linspace(0, 1, 16), np.linspace(0, 1, len(radii)), radii)
+    m.tube(P, list(r * (1 + rough * (q.random(16) - .5))), sides, 1.0 if not rough else .8, up=(1, 0, 0))
+OLIVE = (.42, .49, .34)
+if True:  # placed on the same lines for both hulls
+    m = fit("IronBeak", (1.0, .97, .97), "iron", 30)
+    if OAK: tusk(m, [(0, 2.0, -43), (0, 3.6, -52), (0, 5.6, -60)], [2.3, 1.9, .15], 4)
+    else:
+        m.loft([ring(z, y, w, h, 10, tp) for z, y, w, h, tp in ((-58.5, 12.35, 2.45, 1.75, .8), (-61, 12.1, 2.15, 1.6, .85), (-66, 12.2, 1.65, 1.35, .9), (-70, 12.9, 1.15, 1.0, 1), (-77.5, 14.6, .12, .12, 1))])
+        for z, w, h in ((-59.6, 2.75, 2.0), (-64, 2.2, 1.7)): m.loft([ring(z - .45, 12.2, w, h, 10, .85), ring(z + .45, 12.2, w, h, 10, .85)])
+    for id, tint, path, radii, rough in (("SilentTusk", (1.25, 1.27, 1.27), [(0, -1.5, -36), (0, 1.0, -52), (0, 4.6, -66), (0, 11.0, -80)], [2.6, 2.3, 1.5, .1], 0), ("StandingTooth", (.62, .62, .58), [(0, -.5, -35), (0, 2.6, -52), (0, 6.4, -66)], [3.4, 3.1, 2.4, .7], .3)):
+        tusk(fit(id, tint, "bone", 50 if not rough else 15), path, radii, 9 if not rough else 6, rough)
+    m = fit("PaintedEyes", (1.2, 1.18, 1.1)); p = fit("PaintedEyesDark", (.2, .13, .13))
+    for side in (1, -1):
+        c, n = side_at(-.655, .76, side); oval(m, c, (2.35, 1.5), n, .5, .12, 16); oval(p, c, (.95, 1.1), n, .75, .12, 12)
+    m = fit("DrakeSkull", (.92, .88, .76), "bone", 45)
+    z0, y0 = (-46, 22.5) if OAK else (-46, 21.2)
+    m.loft([ring(z0 + dz, y0 + dy, w, h, 10, 1.0) for dz, dy, w, h in ((3, .6, 1.5, 1.2), (.5, .9, 2.3, 1.7), (-2.5, .5, 1.9, 1.3), (-6, -.4, 1.15, .8), (-9, -.7, .75, .6), (-10.4, -.9, .3, .3))])
+    for side in (1, -1):
+        m.tube(bez([(side * 1.6, y0 + 1.7, z0 + 1), (side * 3.4, y0 + 3.6, z0 + 3), (side * 4.2, y0 + 5.2, z0 + 7.5), (side * 3.4, y0 + 6.6, z0 + 11)], 9), [.8, .72, .64, .55, .46, .36, .26, .16, .05], 6)
+        m.tube(bez([(side * 2.0, y0 + .1, z0 + 2), (side * 3.6, y0 + .3, z0 + 5), (side * 4.0, y0 + 1.0, z0 + 8)], 6), [.55, .48, .38, .28, .16, .04], 5)
+        m.tube([(side * 1.9, y0 - .6, z0), (side * 1.2, y0 - 2.0, z0 - 4.5), (side * .3, y0 - 2.0, z0 - 9.5)], [.5, .4, .15], 5)
+        for i in range(5): m.tube([(side * (1.05 - .1 * i), y0 - 1.0, z0 - 4.6 - i * 1.05), (side * (1.0 - .1 * i), y0 - 1.9, z0 - 4.9 - i * 1.05)], [.2, .02], 4)
+    m = fit("WreckBell", (.50, .62, .55)); bell(m, m, (0, FORE + 5.4, -37.0), 1.25)
+    m = fit("DrownedBell", (.42, .66, .55)); bell(m, m, (0, FORE + 11.0, -36.5), 1.9)
+    q = np.random.default_rng(9)
+    for i in range(16): a, y = q.random() * 6.28, -q.random() * 1.6 - .3; oval(m, V(0, FORE + 11.0, -36.5) + V(math.cos(a) * 1.6, y * 1.9, math.sin(a) * 1.6), (.35 + .3 * q.random(),) * 2, (math.cos(a), .1, math.sin(a)), .05, .35, 6)
+    m = fit("IronStrakes", (1.1, 1.05, 1.03), "iron", 25)
+    for side in (1, -1):
+        for u in (.40, .50, .80):
+            m.tube([(side * (hullpoint(s, u)[0] + .42), *hullpoint(s, u)[1:]) for s in np.linspace(-.93, .93, 34)], .62, 4, .45, up=(0, 1, 0), twist=math.pi / 4)
+        for z in (-29, -24, -16, -8, 0, 8, 16, 24, 32):
+            m.tube([(side * (hullpoint(z / HALF, u)[0] + .5), hullpoint(z / HALF, u)[1], z) for u in np.linspace(.38, .97, 7)], .55, 4, .5, up=(side, 0, 0), twist=math.pi / 4)
+    skin(fit("CopperSheath", (.86, .50, .30)), .08, .50, -.9, .95, .40, 40, 6)
+    m = fit("HidePlating", OLIVE); skin(m, .26, .545, -.93, .95, .55, 44, 5, .05, 2); skin(m, .83, .955, -.90, .9, .50, 44, 4, .03, 3)
+    m = fit("ShoreShellPlating", (.60, .66, .50), "bone", 50)
+    for side in (1, -1):
+        for r_, u in enumerate((.34, .45, .54, .88)):
+            for j, s in enumerate(np.linspace(-.86, .88, 13)):
+                c, n = side_at(s + (.035 if r_ % 2 else -.03), u, side); oval(m, c, (3.6, 1.75), n, .25, 1.0, 9)
+    for id, tint, tex in (("ShodRudder", (1.0, .97, .97), "iron"), ("ShellRudder", (.86, .68, .54), "bone")):
+        m = fit(id, tint, tex, 35); z = ztr(0) + 3.9
+        m.box((0, -1.2, z), (1.15, 9.4, 4.6), s=.06)
+        for y in (-5.2, -2.6, 0, 2.4): m.box((0, y, z), (1.6, .8, 5.6), s=.06)
+        if tex == "bone":
+            for side in (1, -1):
+                for y in (-4.4, -1.4, 1.6): oval(m, (side * .6, y, z), (2.5, 1.7), (side, 0, 0), .1, 1.1, 10)
+    line_ = lambda d: bez([(0, keel(s) - d, HALF * s) for s in (-.70, -.4, 0, .4, .8, .97)], 24)
+    for id, tint, r, tex in (("DeepKeel", (.62, .47, .34), 1.0, "bone"), ("BogOakKeel", (.24, .20, .17), 1.15, "bone")): fit(id, tint, tex, 20).tube(line_(1.0), r, 4, .6, twist=math.pi / 4)
+    for id, tint, r in (("CoilKeel", OLIVE, 1.5), ("WhirlKeel", (.60, .42, .42), 1.35)):
+        m = fit(id, tint, "bone", 40); P = line_(1.0)
+        for i in range(24): oval(m, P[i], (1.5 * r, .8 * r), (0, -1, .25), .1, 1.3 * r, 8)
+        m.tube(P, r * .8, 6)
+    lamp_at("RedLantern", (.9, .85, .85), "cage", (1.0, .16, .07)); lamp_at("SeamLantern", (.95, 1.12, 1.16), "panes", (.80, 1.35, 2.2)); lamp_at("DrownedLantern", (.98, .82, .62), "shell", (1.0, .95, .75))
+
 # ------------------------------------------------------------------ export through Blender: shade baked in the vertices
 import bpy
 from mathutils import Vector
@@ -735,7 +832,8 @@ def export(m, bake=True, tex=None):
                     tot += w
                     if tree.ray_cast(o, dv, 9.0)[0] is not None: hit += w
                 sh = 1 - .72 * (hit / max(tot, 1e-6)) ** 1.1
-            col.data[li].color_srgb = (sh, sh, sh, 1)
+            t = getattr(m, "tint", (1, 1, 1))
+            col.data[li].color_srgb = tuple(min(1, sh * k) for k in t) + (1,)
     ob = bpy.data.objects.new(m.name, me); ob.location = tuple(m.pivot); bpy.context.collection.objects.link(ob)
     me.materials.append(material(tex or m.tex))
     tris = sum(len(f) - 2 for f in faces); info["meshes"][m.name] = dict(tris=tris, pivot=[round(float(q), 3) for q in m.pivot]); info["total"] += tris
@@ -748,4 +846,10 @@ for s_ in sails:
     info["sails"].append(dict(name=s_["name"], opens=s_["opens"], height=s_["height"], belly=s_["belly"], furled="furled" in s_))
 json.dump(info, open(OUT + "/" + NAME + ".json", "w"), indent=1)
 bpy.ops.export_scene.gltf(filepath=OUT + "/" + NAME + ".glb", export_format="GLB", export_yup=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
-print(info["total"], {k: v["tris"] for k, v in info["meshes"].items()})
+hulltotal = info["total"]
+for ob in list(bpy.context.collection.objects): bpy.data.objects.remove(ob)
+for m in fits: export(m, not m.name.endswith("Light"))
+json.dump({m.name: info["meshes"][m.name]["tris"] for m in fits}, open(OUT + "/" + NAME + "-fits.json", "w"), indent=1)
+bpy.ops.export_scene.gltf(filepath=OUT + "/" + NAME + "-fits.glb", export_format="GLB", export_yup=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+print({m.name: info["meshes"][m.name]["tris"] for m in fits})
+print(hulltotal, {k: v["tris"] for k, v in info["meshes"].items()})

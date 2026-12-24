@@ -125,6 +125,9 @@ ControlsData.Groups = {
 		{ text = "Brace the crew against bolts and waves", kb = { K.F }, pad = { K.ButtonL1 } },
 		{ text = "Throw the lines at a crippled ship", kb = { K.E }, pad = { K.ButtonX } },
 		{ text = "Leave the wheel", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "The ship's book: crew, hold, parts, log", kb = { K.C }, pad = { K.ButtonY } },
+		{ text = "Hands to repairs, or back", kb = { K.T }, pad = { K.DPadLeft } },
+		{ text = "Light the lantern, or put it out", kb = { K.L }, pad = { K.DPadRight } },
 	},
 	{
 		name = "World",

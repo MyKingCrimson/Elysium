@@ -577,6 +577,33 @@ local function build()
 			{ text = "Clear all", width = 100, onClick = function() call("Ship", "clear") end },
 		}, 49)
 	end
+	-- [ElysiumShips] the ship's company, a tab of its own: every hull, officer and part in CompanyData is listed by itself
+	local okCrew, company = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").CompanyData) end)
+	if okShips and okCrew and type(company) == "table" then
+		local ct = addTab("Ship", 10)
+		local cl = scroller(ct, { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		local function nextO() o += 1 return o end
+		local function tool(text, op, args, width, variant) return { text = text, width = width or 80, variant = variant, onClick = function() call("Company", op, args) end } end
+		row(cl, "Ship's book", nil, "OPEN IT WHEREVER YOU STAND; PUT YOUR SHIP TO SEA OFF THE NEAREST PIER", { { text = "Open", width = 80, onClick = function()
+			require(game:GetService("ReplicatedStorage").Ships.CompanyClient).open("ship")
+		end }, tool("To sea", "launch", nil, 80, "primary") }, nextO())
+		for _, id in ipairs(shipConfig.HullOrder) do
+			row(cl, "Own: " .. shipConfig.Hulls[id].name, nil, "YOURS, WHOLE, WITH A FULL CREW", { tool("Take", "ship", { id = id }, 80, "primary") }, nextO())
+		end
+		row(cl, "Crew and hold", nil, "FULL HANDS, STORES, OIL, TIMBER, CLOTH; UPGRADES ONE LEVEL UP; THREE ENTRIES IN THE LOG", {
+			tool("Fill", "fill"), tool("Upgrade", "level"), tool("Log", "log"),
+		}, nextO())
+		row(cl, "Dread", nil, "HOW AFRAID THE CREW IS, 0 TO 100", { tool("-25", "dread", { by = -25 }, 64), tool("+25", "dread", { by = 25 }, 64) }, nextO())
+		for _, id in ipairs(company.OfficerOrder) do
+			local officer = company.Officers[id]
+			row(cl, "Officer: " .. officer.name, nil, string.upper(company.Posts[officer.post].name), {
+				tool("Sign on", "officer", { id = id }, 90, "primary"), tool("Chapter", "chapter", { id = id }, 90),
+			}, nextO())
+		end
+		row(cl, "Reset my ships", C.Danger, "SHIPS, CREW, OFFICERS AND LOG OF THIS CHARACTER", { tool("Reset", "reset") }, nextO())
+	end
+	-- [ElysiumShips] end
 
 	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
 	if cat.lore then

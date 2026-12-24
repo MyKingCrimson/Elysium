@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
--- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -19,6 +19,8 @@ local CFG = {
 	BoltLife = 5, -- seconds
 	AimDots = { [0] = 8, 12, 18, 24 }, -- by quality; level 0 still shows where the volley falls
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
+	Lamp = { [0] = 0, 1.2, 1.8, 2.4 }, -- brightness of the lantern's light by quality; level 0 keeps only the glowing glass
+	LampRange = 60,
 	SailSwing = 0.09, -- how much a full sail breathes
 	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
 	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
@@ -146,8 +148,99 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
-		spars = spars, loose = loose, mast = nil :: any,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {},
 	}, ShipView)
+end
+
+-- Dyed cloth or other bow wood: the pale picture in the wanted colour over the part's own.
+local function dye(self: any, part: BasePart, color: string)
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	local pale = meshes and meshes:FindFirstChild("Pale")
+	if pale then
+		local coat = pale:Clone() :: SurfaceAppearance
+		coat.Color = Color3.fromHex(color)
+		coat.Parent = part
+		table.insert(self.dyed, coat)
+	else
+		part.Color = Color3.fromHex(color)
+	end
+end
+
+-- The parts her owner has had fitted: meshes of their own that travel with the hull, dyed sails, another lantern.
+function ShipView.fit(self: any, ids: { string })
+	for i = #self.parts, self.bare + 1, -1 do
+		self.parts[i]:Destroy()
+		self.parts[i], self.rel[i], self.frames[i] = nil, nil, nil
+	end
+	for _, coat in self.dyed do
+		coat:Destroy()
+	end
+	table.clear(self.dyed)
+	table.clear(self.glass)
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	local source = meshes and meshes:FindFirstChild(self.hull .. "Fits")
+	local color, at = "Alarm", "stern"
+	for _, id in ids do
+		for _, tail in { "", "Dark", "Light" } do
+			local mesh = source and source:FindFirstChild("Fit_" .. id .. tail) :: BasePart?
+			if mesh then
+				local p = mesh:Clone()
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+				table.insert(self.parts, p)
+				table.insert(self.rel, p.CFrame)
+				if tail == "Light" then
+					table.insert(self.glass, p)
+				end
+				p.Parent = self.model
+			end
+		end
+		local look = ShipConfig.Looks[id]
+		if look then
+			if look.light then
+				color, at = look.light, "prow"
+			end
+			for _, s in self.sails do
+				if look.sails then
+					dye(self, s.part, look.sails)
+				end
+			end
+			for i = 1, self.bare do
+				if look.bows and self.parts[i].Name == "RibBow" then
+					dye(self, self.parts[i], look.bows)
+				end
+			end
+		end
+	end
+	local hull = self.model:FindFirstChild("Lamp", true) or self.parts[1]
+	if self.lamp then
+		self.lamp.Parent:Destroy()
+		self.lamp = nil
+	end
+	if hull then
+		local spot = ShipConfig.Lamps[self.hull][at]
+		local holder = Instance.new("Attachment")
+		holder.Name = "Lantern"
+		holder.Position = self.rel[table.find(self.parts, hull) or 1]:PointToObjectSpace(Vector3.new(spot.x, spot.y, spot.z))
+		local light = Instance.new("PointLight")
+		light.Shadows, light.Range, light.Color = false, CFG.LampRange, Theme.Color[color]
+		light.Parent, holder.Parent = holder, hull
+		self.lamp = light
+		if hull.Name == "Lamp" then
+			table.insert(self.glass, hull)
+		end
+	end
+	ShipView.lantern(self, self.lit)
+end
+
+function ShipView.lantern(self: any, lit: boolean)
+	self.lit = lit
+	if self.lamp then
+		self.lamp.Enabled = lit and quality > 0
+		self.lamp.Brightness = CFG.Lamp[quality]
+	end
+	for _, p in self.glass do
+		p.Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	end
 end
 
 local function showSpars(self: any, shown: boolean)

@@ -156,6 +156,18 @@ local function fold(into: Stats, by: Stats?)
 end
 
 -- Everything that is bolted on, built in or signed on, as multipliers: ShipConfig.Stats and CompanyData.CompanyStats together.
+-- The ids of the parts on the ship, for those who draw it.
+function Company.fitted(c: C): { string }
+	local out = {}
+	local h = Company.hulk(c)
+	for _, slot in ShipConfig.Slots do
+		if h and h.fit[slot] then
+			table.insert(out, h.fit[slot])
+		end
+	end
+	return out
+end
+
 function Company.stats(c: C): Stats
 	local out: Stats = {}
 	local h = Company.hulk(c)

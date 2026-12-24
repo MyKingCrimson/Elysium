@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -84,7 +84,7 @@ local function describe(ship: any): { [string]: any }
 	local d = ship.damage
 	return {
 		id = ship.id, hull = ship.hull, owner = ship.owner and ship.owner.UserId or 0, helm = ship.helm and ship.helm.UserId or 0,
-		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = ShipDamage.flags(d), state = ShipSim.pack(ship.state),
+		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = ShipDamage.flags(d), state = ShipSim.pack(ship.state), fit = ship.fit,
 	}
 end
 
@@ -126,9 +126,12 @@ function on.removed(ship, why)
 	end
 	remotes.Event:FireAllClients("removed", ship.id, why)
 end
+function on.refit(ship)
+	remotes.Event:FireAllClients("fitted", ship.id, ship.fit)
+end
 -- a volley is one message: every client works out the same bolts from the ship's pose and the seed
-function on.fired(ship, battery, yaw, pitch, seed, weapon)
-	tell(ship, "fired", ship.id, battery, yaw, pitch, seed, weapon, ShipSim.pack(ship.state))
+function on.fired(ship, battery, yaw, pitch, seed, weapon, _shots, reload)
+	tell(ship, "fired", ship.id, battery, yaw, pitch, seed, weapon, ShipSim.pack(ship.state), reload)
 	if weapon == "OilCask" then
 		local s = ship.state
 		oil:Fire(s.x, s.z, math.max(0, Sea.depth(s.x, s.z, s.t)), ShipConfig.weapon(weapon).burn, ship.id)
@@ -429,7 +432,7 @@ local function beat(dt: number)
 		local d, m, i = ship.damage, ship.state.mods, ship.input
 		local packed, flags = ShipSim.pack(ship.state), ShipDamage.flags(d)
 		eachNear(ship, function(player)
-			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, m.accel or 1, m.slope or 1, m.load or 0, i.sail, i.rudder, i.brace, flags + (ship.lit and 64 or 0))
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, m.accel or 1, m.slope or 1, m.load or 0, i.sail, i.rudder, i.brace, flags + ((ship.lit or ship.captain) and 64 or 0))
 		end)
 	end
 end
@@ -494,6 +497,31 @@ end
 
 function ShipService.world(): any
 	return world
+end
+
+-- How many hands work this ship; nil for one without a company of its own.
+function ShipService.handsOn(id: number): number?
+	local ship = world and world.ships[id]
+	return ship and ship.hands.count or nil
+end
+
+-- Out of the water over the side (the diving thread plays the climb): checks, then the climber's own client sets them on the deck.
+function ShipService.board(player: Player, id: number, side: number): (boolean, string?)
+	local ship, root = world and world.ships[id], rootOf(player)
+	if not ship or not root or ship.damage.sinkingAt then
+		return false, "no ship"
+	end
+	local at = root.Position
+	local x, _, z = ShipSim.toShip(ship.state, at.X, at.Y, at.Z)
+	local hull = ShipConfig.hull(ship.hull)
+	if math.abs(x) > hull.beam / 2 + ShipConfig.Net.ClimbReach or math.abs(z) > hull.length / 2 + ShipConfig.Net.ClimbReach then
+		return false, "too far"
+	elseif ShipSim.speed(ship.state) > ShipConfig.Net.ClimbSpeed then
+		return false, "too fast"
+	end
+	local px, py, pz = ShipDeck.side(ship.hull, side, z)
+	remotes.Event:FireClient(player, "board", id, px, py, pz)
+	return true, nil
 end
 
 -- Which ship a player stands on and where, for hit checks between two sailors on one deck.

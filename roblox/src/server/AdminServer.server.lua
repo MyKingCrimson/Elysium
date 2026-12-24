@@ -712,6 +712,13 @@ handlers.Ship = function(player, op, args)
 	if type(op) ~= "string" or op == "catalog" then return { ok = false, msg = "Unknown ship tool." } end
 	return hook:Invoke(op, player, args)
 end
+-- [ElysiumShips] the ship's company: own a hull, sign an officer on, fill the hold, set the dread
+handlers.Company = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("CompanyAdmin")
+	if not hook then return { ok = false, msg = "Ships' companies are not installed." } end
+	if type(op) ~= "string" or op == "catalog" then return { ok = false, msg = "Unknown crew tool." } end
+	return hook:Invoke(op, player, args)
+end
 
 local lastCall = {}
 local function invoke(player, action, a, b)

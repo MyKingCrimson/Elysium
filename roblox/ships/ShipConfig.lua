@@ -172,6 +172,19 @@ ShipConfig.Hulls = {
 
 ShipConfig.HullOrder = { "Coaster", "Longship", "WhiteOak", "Jaeger" }
 
+-- Where her lanterns throw their light from: over the stern, and at the prow when a deep-water lantern is fitted.
+ShipConfig.Lamps = {
+	Jaeger = { stern = v(0, 27, 48), prow = v(0, 25, -56) }, WhiteOak = { stern = v(0, 22.7, 40), prow = v(0, 21, -47) },
+	Longship = { stern = v(0, 9, 30), prow = v(0, 9, -33) }, Coaster = { stern = v(0, 6, 11), prow = v(0, 6, -12) },
+} :: { [string]: { stern: Vec, prow: Vec } }
+
+-- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
+ShipConfig.Looks = {
+	WaxedSails = { sails = "#D9CDB4" }, StormCanvas = { sails = "#5F6B73" }, HushHideSails = { sails = "#C9CED2" },
+	AshBowArms = { bows = "#A07C50" }, StormLimbBows = { bows = "#86A0AA" },
+	RedLantern = { light = "Health" }, SeamLantern = { light = "Tide" }, DrownedLantern = { light = "Ink" },
+} :: { [string]: { sails: string?, bows: string?, light: string? } }
+
 -- Upgrades: each level multiplies one field. Parts are item ids (CompanyData.Items, CraftData); the last level wants a piece of a leviathan.
 ShipConfig.UpgradeOrder = { "Hull", "Sails", "Rudder", "Bows", "Ram" }
 ShipConfig.Upgrades = {
@@ -228,6 +241,8 @@ ShipConfig.Net = {
 	Interest = 2600, -- studs within which a client hears about a ship
 	FireTolerance = 0.25, -- seconds of lag forgiven on a volley's reload
 	AimTolerance = 6, -- degrees
+	ClimbReach = 14, -- studs from the side at which a swimmer may climb aboard
+	ClimbSpeed = 12, -- studs/s above which nobody gets a hold
 	DeckReach = 1.5, -- studs outside the deck boxes at which a sailor still rides the ship
 }
 

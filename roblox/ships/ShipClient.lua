@@ -36,6 +36,7 @@ local CFG = {
 local ShipClient = {}
 local Wakes: { any } = {}
 ShipClient.Wakes = Wakes
+ShipClient.company = nil :: any -- CompanyClient, set by ShipBoot
 
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
@@ -95,6 +96,10 @@ local function setFlags(ship: any, flags: number, at: number, new: boolean?)
 			end
 		end
 	end
+	if ship.lit ~= bit32.btest(flags, 64) then
+		ship.lit = bit32.btest(flags, 64)
+		ship.view:lantern(ship.lit)
+	end
 	ship.flags = flags
 	ship.burning, ship.crippled = bit32.btest(flags, 1), bit32.btest(flags, 8)
 end
@@ -112,6 +117,7 @@ local function add(d: any)
 		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), view = view,
 		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0, dig = 0 },
 	}
+	view:fit(d.fit or {})
 	setFlags(ships[d.id], d.flags or 0, d.state[1], true)
 end
 
@@ -173,6 +179,15 @@ local function carry(now: number)
 	end
 	local at = r.Position
 	local ship = mine and ships[mine]
+	local swims = (r.Parent :: Instance):GetAttribute("SeaSwim") == true
+	if swims then -- overboard, or still on the way up the side: the deck has let go
+		if mine then
+			mine = nil
+			ShipClient.leaveHelm()
+			remotes.Rider:FireServer(nil)
+		end
+		return
+	end
 	if ship then
 		local pose = ship.predict.pose
 		local _, ry = r.CFrame:ToOrientation()
@@ -267,8 +282,15 @@ end
 
 local PASS, SINK = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
 local held = { left = false, right = false }
-local function action(name: string, state: Enum.UserInputState): Enum.ContextActionResult
+local function reading(): boolean
+	return ShipClient.company ~= nil and ShipClient.company.isOpen()
+end
+local function action(name: string, state: Enum.UserInputState, input: InputObject?): Enum.ContextActionResult
 	if not helm then
+		return PASS
+	end
+	-- with the ship's book open the keys still steer, but the mouse and the gamepad belong to the book
+	if reading() and input and input.UserInputType ~= Enum.UserInputType.Keyboard then
 		return PASS
 	end
 	local down = state == Enum.UserInputState.Begin
@@ -290,6 +312,16 @@ local function action(name: string, state: Enum.UserInputState): Enum.ContextAct
 		fire("OilBolt")
 	elseif down and name == "ShipLeave" then
 		ShipClient.leaveHelm()
+	elseif down and name == "ShipMend" then
+		ShipClient.company.act("mend")
+	elseif down and name == "ShipLamp" then
+		ShipClient.company.act("lamp", {})
+	elseif down and name == "ShipBook" then
+		if reading() then
+			ShipClient.company.close()
+		else
+			ShipClient.company.open("ship")
+		end
 	elseif down and name == "ShipLash" then
 		local id = nearestCrippled()
 		if id then
@@ -299,12 +331,14 @@ local function action(name: string, state: Enum.UserInputState): Enum.ContextAct
 	return SINK
 end
 
+-- the last three need a company (CompanyClient); the first two of them are in its book too, so touch has only the book
 local ACTIONS: { { any } } = {
 	{ "ShipSailUp", "Sail +", K.W, K.DPadUp }, { "ShipSailDown", "Sail -", K.S, K.DPadDown },
 	{ "ShipLeft", "Port", K.A }, { "ShipRight", "Starb.", K.D },
 	{ "ShipBrace", "Brace", K.F, K.ButtonL1 }, { "ShipLeave", "Leave", K.X, K.ButtonB },
 	{ "ShipFire", "Fire", Enum.UserInputType.MouseButton1, K.ButtonR2 }, { "ShipAim", "Aim", Enum.UserInputType.MouseButton2, K.ButtonL2 },
 	{ "ShipOil", "Oil", K.R, K.ButtonR1 }, { "ShipLash", "Board", K.E, K.ButtonX },
+	{ "ShipBook", "Crew", K.C, K.ButtonY }, { "ShipMend", "", K.T, K.DPadLeft }, { "ShipLamp", "", K.L, K.DPadRight },
 }
 local PRIORITY = 3000 -- over walking and fighting: at the wheel these keys belong to the ship
 
@@ -314,8 +348,9 @@ local function buildHud()
 	local plate = UI.new("Frame", { Name = "Ship", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(320, 64), Parent = gui })
 	local title = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 18), Parent = plate })
 	local back = UI.bar(C.Ink, 6, { Position = UDim2.fromOffset(0, 24), Parent = plate })
-	local note = UI.text("HudLabel", "", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 36), Parent = plate })
-	hud = { gui = gui, title = title, bar = back, note = note, shown = "" }
+	local note = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.fromOffset(0, 36), Parent = plate })
+	local blow = UI.text("HudLabel", "", { Size = UDim2.new(0.4, 0, 0, 18), Position = UDim2.new(0.6, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Right, Parent = plate })
+	hud = { gui = gui, title = title, bar = back, note = note, blow = blow, shown = "" }
 	gui.Enabled = false
 end
 
@@ -329,14 +364,22 @@ local function drawHud(now: number)
 	local b = battery()
 	local left = b and math.max(0, (ready[b] or 0) - now) or 0
 	local set = ShipConfig.Sails[want.sail].name
+	local every = want.sail == ShipConfig.MostSail
+	if every and ship.predict.sim.sail < ShipConfig.MostSail - 1 + 0.05 then
+		set = ShipConfig.Sails[ShipConfig.MostSail - 1].name -- she only carries it out of a fight, with enough hands
+	end
 	local state = not b and "Look to port or starboard to aim" or left > 0 and string.format("Loading %.0f", math.ceil(left)) or "Ready"
-	local key = set .. state .. math.round(ship.health)
+	local p, w = ship.predict.pose, wind()
+	local along = -(w.x * math.sin(p.yaw) + w.z * math.cos(p.yaw)) -- 1: it blows where she goes
+	local blow = along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
+	local key = set .. state .. blow .. math.round(ship.health)
 	if key == hud.shown then
 		return
 	end
 	hud.shown = key
 	hud.title.Text = ShipConfig.hull(ship.hull).name .. "  ·  " .. set
 	hud.note.Text = state
+	hud.blow.Text = blow
 	local fill = hud.bar:FindFirstChildWhichIsA("Frame")
 	if fill then
 		UI.tweenLinear(fill, 0.2, { Size = UDim2.fromScale(math.clamp(ship.health / ship.maxHealth, 0, 1), 1) })
@@ -369,6 +412,7 @@ local function camera(now: number, dt: number)
 	lens.FieldOfView = fov
 end
 
+local bookOpen = false
 local function steer(now: number, dt: number)
 	local ship = mine and ships[mine]
 	if not helm or not ship then
@@ -382,7 +426,15 @@ local function steer(now: number, dt: number)
 			lx, ly = pad.Position.X, pad.Position.Y
 		end
 	end
-	local delta = UserInputService:GetMouseDelta()
+	local busy = reading()
+	if busy ~= bookOpen then
+		bookOpen = busy
+		UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	end
+	local delta = busy and Vector2.zero or UserInputService:GetMouseDelta()
+	if busy then
+		x, lx, ly = 0, 0, 0
+	end
 	if delta.Magnitude > 0.5 or lx ~= 0 or ly ~= 0 then
 		ShipCamera.touched(cam, now)
 	end
@@ -414,7 +466,7 @@ local function helmTaken(id: number)
 	if helm or mine ~= id then
 		return
 	end
-	helm = true
+	helm, bookOpen = true, false
 	local s = ships[id].predict
 	want.sail, want.rudder, want.brace = math.round(s.sim.sail), 0, false
 	look.yaw, look.pitch = 0, -0.12
@@ -423,8 +475,9 @@ local function helmTaken(id: number)
 	cameraWas = eye and eye.CameraType or nil
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	for _, a in ACTIONS do
-		ContextActionService:BindActionAtPriority(a[1], action, UI.isTouch(), PRIORITY, table.unpack(a, 3))
-		if UI.isTouch() then
+		local button = UI.isTouch() and a[2] ~= ""
+		ContextActionService:BindActionAtPriority(a[1], action, button, PRIORITY, table.unpack(a, 3))
+		if button then
 			ContextActionService:SetTitle(a[1], a[2])
 		end
 	end
@@ -435,6 +488,9 @@ function ShipClient.leaveHelm()
 		return
 	end
 	helm, aiming = false, false
+	if reading() then
+		ShipClient.company.close()
+	end
 	held.left, held.right = false, false
 	for _, a in ACTIONS do
 		ContextActionService:UnbindAction(a[1])
@@ -465,7 +521,7 @@ function on.helm(id: number, userId: number)
 		end
 	end
 end
-function on.fired(id: number, b: string, yaw: number, pitch: number, seed: number, weapon: string, packed: { number })
+function on.fired(id: number, b: string, yaw: number, pitch: number, seed: number, weapon: string, packed: { number }, reload: number?)
 	local ship = ships[id]
 	if not ship then
 		return
@@ -474,7 +530,7 @@ function on.fired(id: number, b: string, yaw: number, pitch: number, seed: numbe
 	ShipSim.unpack(s, packed)
 	ShipView.volley(ShipGunnery.volley(s, b, yaw, pitch, seed, weapon))
 	if id == mine then
-		ready[b] = s.t + ShipConfig.weapon(weapon).reload
+		ready[b] = s.t + (reload or ShipConfig.weapon(weapon).reload) -- her crew and her parts set the pace
 	end
 end
 function on.hit(id: number, _section: string, x: number, y: number, z: number, taken: number, weapon: string, born: number, from: number?)
@@ -494,6 +550,22 @@ function on.hit(id: number, _section: string, x: number, y: number, z: number, t
 		elseif from == mine then
 			ShipCamera.fight(cam, now, id)
 		end
+	end
+end
+function on.fitted(id: number, ids: { string })
+	local ship = ships[id]
+	if ship then
+		ship.view:fit(ids)
+	end
+end
+-- the server has let me climb aboard (ShipService.board)
+function on.board(id: number, x: number, y: number, z: number)
+	local ship, r = ships[id], root()
+	if ship and r then
+		local pose = ship.predict.pose
+		local wx, wy, wz = ShipSim.toWorld(pose, x, y + 3, z)
+		r.CFrame = CFrame.new(wx, wy, wz) * CFrame.Angles(0, pose.yaw, 0)
+		r.AssemblyLinearVelocity = Vector3.zero
 	end
 end
 function on.boons(id: number, maxHealth: number)
@@ -562,6 +634,8 @@ end
 function on.refused(what: string, why: string)
 	if what == "helm" and why == "taken" then
 		UI.toast("shipHelm", "The wheel is taken", "One captain at a time.", "warn", 3)
+	elseif what == "fire" and why == "no oil" then
+		UI.toast("shipOil", "No oil in the hold", "Bone and iron still fly.", "warn", 3)
 	elseif what == "lash" and why ~= "gone" then
 		UI.toast("shipLash", "The lines fall short", why == "too fast" and "Match her speed." or "Come closer, side to side.", "warn", 3)
 	end

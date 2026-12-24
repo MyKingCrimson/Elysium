@@ -3,7 +3,7 @@
 local function hexOf(c) return ("#%02x%02x%02x"):format(math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255)) end
 local function rgba(c, t) return ("rgba(%d,%d,%d,%.3f)"):format(math.round(c.R * 255), math.round(c.G * 255), math.round(c.B * 255), 1 - (t or 0)) end
 local function esc(s) return (s:gsub("&", "&amp;"):gsub("<", "&lt;"):gsub(">", "&gt;")) end
-local function len(scale, px) return ("calc(%.3f%% + %.1fpx)"):format((scale or 0) * 100, px or 0) end
+local function len(scale, px) if (scale or 0) == 0 then return ("%.1fpx"):format(px or 0) end return ("calc(%.3f%% + %.1fpx)"):format((scale or 0) * 100, px or 0) end
 local FAMILY = { RomanAntique = "Cinzel", Merriweather = "Gelasio", Fondamento = "'IM Fell English'", BuilderSans = "'Inter','Helvetica Neue',Arial,sans-serif" }
 
 local function hasList(n) return n:FindFirstChildOfClass("UIListLayout") end

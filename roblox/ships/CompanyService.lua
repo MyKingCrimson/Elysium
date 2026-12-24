@@ -207,7 +207,7 @@ end
 local function trim(player: Player, c: any)
 	local ship = shipOf(player)
 	if ship then
-		ShipService.world():setCrew(ship.id, Company.crew(c, ship.hands))
+		Company.crew(c, ship.hands).count = c.hands
 		ship.lit = c.lamp and R.NoiseLit or nil
 	end
 end
@@ -307,7 +307,7 @@ function do_.launch(player, c, _, place)
 	end
 	local ship = ShipService.spawn(c.ship, at, yaw, {
 		owner = player, stats = Company.stats(c), hp = h.hp, sl = h.sl,
-		spend = spender(player, c),
+		spend = spender(player, c), fit = Company.fitted(c),
 	})
 	afloat[player], captains[ship.id] = ship.id, player
 	c.away = 0
@@ -472,7 +472,7 @@ local function act(player: Player, what: any, args: any): (boolean, string?)
 	local line = deliver(player, Company.apply(c, what, args, place.harbour))
 	local ship = shipOf(player)
 	if ship and (what == "hire" or what == "dismiss" or what == "story" or what == "choose") then
-		ShipService.world():refit(ship.id, Company.stats(c))
+		ShipService.world():refit(ship.id, Company.stats(c), Company.fitted(c))
 	end
 	trim(player, c)
 	return true, line
@@ -692,7 +692,7 @@ local function onAdmin(op: string, player: Player, args: any): any
 	local msg = fn(player, c, args)
 	local ship = shipOf(player)
 	if ship then
-		ShipService.world():refit(ship.id, Company.stats(c))
+		ShipService.world():refit(ship.id, Company.stats(c), Company.fitted(c))
 	end
 	trim(player, c)
 	Service.push(player)

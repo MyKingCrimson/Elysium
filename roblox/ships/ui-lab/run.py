@@ -13,7 +13,7 @@ parts = [read(HERE + '/roblox_stub.luau').replace('function require(module)\n', 
 def wrap(src): return '(function()\n' + src + '\nend)'
 for n, p in MODS.items():
     parts.append('MODS[%r] = %s' % (n, wrap(read(p).replace('--!strict', ''))))
-parts.append('MODS.ItemData = function() local I = {} for id, d in require("./ShipItems").Items do I[id] = d end if FITTINGS then for id, d in FITTINGS.Items do I[id] = d end end return { Items = I } end')
+parts.append('MODS.ItemData = function() local I = { Bar_Iron = { name = "Iron Bar" }, Bar_Lead = { name = "Lead Bar" }, Bar_Copper = { name = "Copper Bar" }, Bar_Silver = { name = "Silver Bar" } } for id, d in require("./ShipItems").Items do I[id] = d end if FITTINGS then for id, d in FITTINGS.Items do I[id] = d end end return { Items = I } end')
 fit = subprocess.run(['git', 'show', 'origin/claude/project-thread-rzv7o9:roblox/leviathans/LeviathanItems.lua'], cwd=SHIPS, capture_output=True, text=True)
 if fit.returncode == 0: parts.append('FITTINGS = ' + wrap(fit.stdout) + '()')
 parts.append('DUMP = ' + wrap(read(HERE + '/dump.luau')) + '()')
@@ -35,8 +35,8 @@ css = face('Cinzel', 'Cinzel-Variable.woff2', '400 900') + face('Gelasio', 'Gela
 css += '*{box-sizing:border-box}body{margin:0;width:1920px;height:1080px;overflow:hidden;background:#2b3236 center/cover;position:relative}.gui{position:absolute;inset:0}.t span{display:block;flex:0 1 auto}.view,.icon{position:absolute;inset:0;background:center/contain no-repeat}'
 if '--bg' in opt: css += 'body{background-image:url(%s)}' % data(opt['--bg'])
 if '--ship' in opt: css += '.view{background-image:url(%s)}' % data(opt['--ship'])
-js = r'''const S={charm:'<path d="M20 6 L30 16 L26 33 L14 33 L10 16Z"/>',roll:'<rect x="8" y="14" width="24" height="12" rx="6"/><circle cx="26" cy="20" r="3" fill="#0004"/>',flask:'<path d="M17 6h6v9l7 15q0 4-4 4H14q-4 0-4-4l7-15z"/>',loaf:'<ellipse cx="20" cy="22" rx="13" ry="8"/>',coin:'<circle cx="20" cy="20" r="11"/>',bag:'<path d="M14 12h12l6 20H8z"/>'};
-document.querySelectorAll('.icon').forEach(e=>{e.innerHTML='<svg viewBox="0 0 40 40" width="100%" height="100%" fill="'+e.dataset.color+'">'+(S[e.dataset.icon]||S.charm)+'</svg>'});'''
+js = r'''{const S={charm:'<path d="M20 6 L30 16 L26 33 L14 33 L10 16Z"/>',roll:'<rect x="8" y="14" width="24" height="12" rx="6"/><circle cx="26" cy="20" r="3" fill="#0004"/>',flask:'<path d="M17 6h6v9l7 15q0 4-4 4H14q-4 0-4-4l7-15z"/>',loaf:'<ellipse cx="20" cy="22" rx="13" ry="8"/>',coin:'<circle cx="20" cy="20" r="11"/>',bag:'<path d="M14 12h12l6 20H8z"/>'};
+document.querySelectorAll('.icon').forEach(e=>{e.innerHTML='<svg viewBox="0 0 40 40" width="100%" height="100%" fill="'+e.dataset.color+'">'+(S[e.dataset.icon]||S.charm)+'</svg>'})}'''
 json.dump([(s.split('\n', 1)[0].strip(), '<!doctype html><meta charset=utf8><style>' + css + '</style>' + s.split('\n', 1)[1] + '<script>' + js + '</script>') for s in shots], open(tmp + '.json', 'w'))
 shoot = r'''const {chromium}=require('playwright');const fs=require('fs');(async()=>{const l=JSON.parse(fs.readFileSync(process.argv[2]));const b=await chromium.launch();const p=await b.newPage({viewport:{width:1920,height:1080}});
 for(const [n,h] of l){await p.setContent(h);await p.evaluate(()=>document.fonts.ready);

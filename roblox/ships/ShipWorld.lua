@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
 -- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
--- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :patch, :refit, :setCrew, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :patch, :refit, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
@@ -21,6 +21,7 @@ export type Ship = {
 	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
 	still: boolean, lashed: number?, base: { [string]: number }, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, firedAt: number, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
 	boons: { [string]: number }?, lit: number?, -- noise a burning lantern adds
+	fit: { string }, -- fitted parts, for those who draw her
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
 	spend: ((weapon: string) -> boolean)?, -- takes the oil for a volley out of the hold; nil: a ship without a company never runs dry
 }
@@ -46,7 +47,7 @@ function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw:
 		id = self.nextId, hull = hullId, state = state, damage = ShipDamage.new(hullId, o.stats),
 		owner = o.owner, helm = nil, crew = {}, captain = o.captain,
 		input = { sail = 0, rudder = 0, brace = false }, ready = {}, holds = {},
-		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, firedAt = -1000, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {}, boons = nil, hands = {}, spend = o.spend,
+		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, firedAt = -1000, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {}, boons = nil, hands = {}, fit = o.fit or {}, spend = o.spend,
 	}
 	if o.hp or o.sl then
 		ShipDamage.set(ship.damage, o.hp or 1, o.sl or 1)
@@ -77,18 +78,12 @@ function ShipWorld.setBoons(self: World, id: number, boons: { [string]: number }
 end
 
 -- New parts or another officer while she is afloat: a new base under the same boons.
-function ShipWorld.refit(self: World, id: number, stats: { [string]: number })
+function ShipWorld.refit(self: World, id: number, stats: { [string]: number }, fit: { string }?)
 	local ship = self.ships[id]
 	if ship then
-		ship.base = table.clone(stats)
+		ship.base, ship.fit = table.clone(stats), fit or ship.fit
 		self:setBoons(id, ship.boons)
-	end
-end
-
-function ShipWorld.setCrew(self: World, id: number, hands: { [string]: number })
-	local ship = self.ships[id]
-	if ship then
-		ship.hands = hands
+		self.emit("refit", ship)
 	end
 end
 
@@ -212,7 +207,7 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	for _, shot in shots do
 		table.insert(self.shots, { shot = shot, from = ship.id })
 	end
-	self.emit("fired", ship, battery, yaw, pitch, seed, kind, shots)
+	self.emit("fired", ship, battery, yaw, pitch, seed, kind, shots, ship.ready[battery] - t)
 	return shots
 end
 

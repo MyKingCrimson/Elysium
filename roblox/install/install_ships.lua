@@ -69,7 +69,11 @@ ShipConfig.Sim = {
 	AirDrag = 0.25, -- drag left while most of the hull is out of the water
 	SlamSpeed = 15, -- studs/s at which the bow meeting water counts as a slam
 	SlamLoss = 0.10, -- share of speed a full slam costs
-	HeelTurn = 0.055, -- lean out of a turn, per stud/s of speed times rad/s of turn
+	Surf = 1.5, -- how much harder the back of a wave pulls her down than its face holds her: the run after the climb
+	DigFrom = 2.1, DigFull = 3.4, -- the bow is under when it sits this many drafts deep, and wholly under
+	DigDrag = 0.3, -- 1/s of speed lost with the bow wholly under
+	LoadDeep = 0.12, -- a full hold sits her deeper by this share of her draft
+	HeelTurn = 0.062, HeelMost = 0.26, -- lean out of a turn, per stud/s of speed times rad/s of turn
 	HeelWind = 0.075, -- lean away from the wind under full sail
 	Capsize = 1.15, -- roll in radians the hull never passes
 	GroundGrip = 3.2, -- 1/s of speed lost per stud of keel in the sand
@@ -81,8 +85,11 @@ ShipConfig.Sails = {
 	[1] = { name = "Battle sail", speed = 0.36, turn = 1.0, set = 0.34, cameraBack = 0 },
 	[2] = { name = "Half sail", speed = 0.66, turn = 0.82, set = 0.67, cameraBack = 6 },
 	[3] = { name = "Full sail", speed = 1.0, turn = 0.58, set = 1.0, cameraBack = 16 },
+	[4] = { name = "Every sail", speed = 1.38, turn = 0.34, set = 1.12, cameraBack = 34 }, -- for the long way: nobody fights like this
 }
 ShipConfig.SailLag = 1.3 -- seconds for the crew to work one stage
+ShipConfig.MostSail = 4
+ShipConfig.EverySail = { Quiet = 20, Set = 2.9 } -- seconds since the last blow or volley, and the stage she must have reached, before every sail goes up
 
 -- How much of the wind each heading gets: { degrees off dead upwind, share }. Kind on purpose: never a standstill.
 ShipConfig.WindShare = { { 0, 0.58 }, { 40, 0.74 }, { 90, 0.98 }, { 130, 1.08 }, { 180, 1.0 } }
@@ -186,13 +193,27 @@ ShipConfig.Hulls = {
 
 ShipConfig.HullOrder = { "Coaster", "Longship", "WhiteOak", "Jaeger" }
 
--- Upgrades: each level multiplies one field. Parts are item ids: ordinary ones exist in CraftData, leviathan parts come from salvage.
+-- Where her lanterns throw their light from: over the stern, and at the prow when a deep-water lantern is fitted.
+ShipConfig.Lamps = {
+	Jaeger = { stern = v(0, 27, 48), prow = v(0, 25, -56) }, WhiteOak = { stern = v(0, 22.7, 40), prow = v(0, 21, -47) },
+	Longship = { stern = v(0, 9, 30), prow = v(0, 9, -33) }, Coaster = { stern = v(0, 6, 11), prow = v(0, 6, -12) },
+} :: { [string]: { stern: Vec, prow: Vec } }
+
+-- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
+ShipConfig.Looks = {
+	WaxedSails = { sails = "#D9CDB4" }, StormCanvas = { sails = "#5F6B73" }, HushHideSails = { sails = "#C9CED2" },
+	AshBowArms = { bows = "#A07C50" }, StormLimbBows = { bows = "#86A0AA" },
+	RedLantern = { light = "Health" }, SeamLantern = { light = "Tide" }, DrownedLantern = { light = "Ink" },
+} :: { [string]: { sails: string?, bows: string?, light: string? } }
+
+-- Upgrades: each level multiplies one field. Parts are item ids (CompanyData.Items, CraftData); the last level wants a piece of a leviathan.
+ShipConfig.UpgradeOrder = { "Hull", "Sails", "Rudder", "Bows", "Ram" }
 ShipConfig.Upgrades = {
-	Hull = { field = "hullHealth", per = 0.18, levels = 5, parts = { "Timber", "Iron" }, last = "LeviathanRib" },
-	Sails = { field = "speed", per = 0.03, levels = 4, parts = { "Canvas", "Hide" }, last = "LeviathanFin" },
-	Rudder = { field = "turn", per = 0.05, levels = 4, parts = { "Timber", "Bronze" }, last = "LeviathanVertebra" },
-	Bows = { field = "damage", per = 0.10, levels = 5, parts = { "Bone", "Sinew" }, last = "LeviathanSinew" },
-	Ram = { field = "ram", per = 0.25, levels = 3, parts = { "Iron", "Bone" }, last = "LeviathanTusk" },
+	Hull = { name = "Hull", field = "hullHealth", per = 0.18, levels = 5, parts = { "ShipTimber", "Bar_Iron" }, last = "LeviathanRib" },
+	Sails = { name = "Rig", field = "speed", per = 0.03, levels = 4, parts = { "SailCanvas", "ShipTimber" }, last = "LeviathanFin" },
+	Rudder = { name = "Steering", field = "turn", per = 0.05, levels = 4, parts = { "ShipTimber", "Bar_Iron" }, last = "LeviathanVertebra" },
+	Bows = { name = "Bows", field = "damage", per = 0.10, levels = 5, parts = { "WhaleBone", "WhaleSinew" }, last = "LeviathanSinew" },
+	Ram = { name = "Stem", field = "ram", per = 0.25, levels = 3, parts = { "Bar_Iron", "ShipTimber" }, last = "LeviathanTusk" },
 }
 
 -- Fittings: one part per slot, each { slot, stats = { [stat] = multiplier } }. Leviathan salvage and boons use the same stats.
@@ -241,6 +262,8 @@ ShipConfig.Net = {
 	Interest = 2600, -- studs within which a client hears about a ship
 	FireTolerance = 0.25, -- seconds of lag forgiven on a volley's reload
 	AimTolerance = 6, -- degrees
+	ClimbReach = 14, -- studs from the side at which a swimmer may climb aboard
+	ClimbSpeed = 12, -- studs/s above which nobody gets a hold
 	DeckReach = 1.5, -- studs outside the deck boxes at which a sailor still rides the ship
 }
 
@@ -277,13 +300,14 @@ export type Sea = {
 }
 export type Wind = { x: number, z: number, strength: number } -- direction it blows TO, strength 0..1.5
 export type Input = { sail: number, rudder: number, brace: boolean }
-export type Mods = { speed: number?, turn: number?, sails: number?, drag: number?, flood: number?, list: number? }
+export type Mods = { speed: number?, turn: number?, sails: number?, drag: number?, flood: number?, list: number?, accel: number?, slope: number?, load: number? }
 export type State = {
 	hull: string, t: number, x: number, y: number, z: number,
 	yaw: number, pitch: number, roll: number,
 	u: number, w: number, vy: number, r: number, vp: number, vr: number, -- surge, sway, heave, and the three turn rates
 	sail: number, rudder: number, brace: number,
-	wet: number, slam: number, aground: boolean, mods: Mods,
+	wet: number, slam: number, dig: number, -- how far the bow is under, 0 to 1
+	aground: boolean, mods: Mods,
 }
 
 local ShipSim = {}
@@ -292,7 +316,7 @@ function ShipSim.new(hullId: string, x: number, z: number, yaw: number, t: numbe
 	return {
 		hull = hullId, t = t, x = x, y = 0, z = z, yaw = yaw, pitch = 0, roll = 0,
 		u = 0, w = 0, vy = 0, r = 0, vp = 0, vr = 0,
-		sail = 0, rudder = 0, brace = 0, wet = 1, slam = 0, aground = false, mods = {},
+		sail = 0, rudder = 0, brace = 0, wet = 1, slam = 0, dig = 0, aground = false, mods = {},
 	}
 end
 
@@ -339,8 +363,9 @@ end
 
 -- the value a sail stage has when the crew is between two stages
 local function stage(sail: number, key: string): number
-	local lo = clamp(math.floor(sail), 0, 3)
-	local hi = min(lo + 1, 3)
+	local most = ShipConfig.MostSail
+	local lo = clamp(math.floor(sail), 0, most)
+	local hi = min(lo + 1, most)
 	local a, b = (ShipConfig.Sails[lo] :: any)[key], (ShipConfig.Sails[hi] :: any)[key]
 	return a + (b - a) * (sail - lo)
 end
@@ -359,7 +384,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local t = s.t
 
 	-- crew: sails and rudder take time, that is where the weight comes from
-	local wanted = clamp(input.sail, 0, 3)
+	local wanted = clamp(input.sail, 0, ShipConfig.MostSail)
 	s.sail = towards(s.sail, wanted, dt / ShipConfig.SailLag)
 	s.rudder += (clamp(input.rudder, -1, 1) - s.rudder) * (1 - exp(-dt / hull.rudderLag))
 	s.brace = towards(s.brace, input.brace and 1 or 0, dt / ShipConfig.Combat.BraceFrom)
@@ -367,9 +392,9 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	-- the hull on the water: four pairs of points, each pushed up by how deep it sits
 	local halfL, halfB = hull.length * 0.42, hull.beam * 0.36
 	local n = C.Stations
-	local lift, pitchPush, rollPush, wet, bowSlam = 0, 0, 0, 0, 0
+	local lift, pitchPush, rollPush, wet, bowSlam, bowDeep = 0, 0, 0, 0, 0, 0
 	local rest = hull.draft
-	local foot = -rest * (1 - C.Sit)
+	local foot = -rest * (1 - C.Sit - C.LoadDeep * (mods.load or 0))
 	local lowest = math.huge
 	for i = 1, n do
 		local along = -1 + 2 * (i - 1) / (n - 1) -- -1 at the bow
@@ -379,6 +404,9 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 			local wx, wy, wz = ShipSim.toWorld(s, px, foot, pz)
 			local depth = sea.height(wx, wz, t) - wy
 			local push = clamp(depth / rest, 0, 2.6)
+			if i == 1 then
+				bowDeep = max(bowDeep, depth / rest)
+			end
 			local v = s.vy - s.vp * along * halfL + s.vr * side * halfB
 			if push > 0 then
 				wet += 1
@@ -413,7 +441,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local offBow = math.acos(clamp(-(wind.x * fx + wind.z * fz), -1, 1))
 	local set = stage(s.sail, "set") * (mods.sails or 1)
 	windLean = (wind.x * rx + wind.z * rz) * C.HeelWind * set * wind.strength
-	local lean = -windLean + clamp(s.u * s.r * C.HeelTurn, -0.2, 0.2) * -1
+	local lean = -windLean + clamp(s.u * s.r * C.HeelTurn, -C.HeelMost, C.HeelMost) * -1
 	-- roll is softer than pitch: the points give the wave's slope, the lean moves the rest position
 	local list = (mods.list or 0) * (g / (rest * 2.4) + 0.77) -- the push that holds a flooded hull at that angle
 	s.vr += (g * rollPush / points / (halfB * 2.4) + list + (lean - s.roll * 0.35) * 2.2 - s.vr * C.RollDamping * (0.35 + wet)) * dt
@@ -428,16 +456,22 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 		end
 	end
 
+	-- the bow goes under at the foot of a wave, shoulders the water and comes up again
+	local under = clamp((bowDeep - C.DigFrom) / (C.DigFull - C.DigFrom), 0, 1) * clamp(s.u / (hull.speed * 0.35), 0, 1)
+	s.dig += (under - s.dig) * (1 - exp(-dt * (under > s.dig and 9 or 2.2)))
+	s.u -= s.u * s.dig * C.DigDrag * dt
+
 	-- way: the wind's push against drag, plus the pull of the wave face
 	local power = hull.speed * stage(s.sail, "speed") * windShare(offBow) * (0.75 + 0.25 * min(wind.strength, 1.5))
 	power *= (mods.speed or 1) * (mods.sails or 1)
 	power *= 1 - (1 - ShipConfig.Combat.BraceSpeed) * s.brace
 	local grip = wet > 0.4 and 1 or C.AirDrag
-	local rate = power > s.u and hull.accel or hull.drag * (1 + (mods.drag or 0))
+	local rate = power > s.u and hull.accel * (mods.accel or 1) or hull.drag * (1 + (mods.drag or 0))
 	s.u += (power - s.u) * rate * grip * dt
 	-- a climb slows her to a crawl but never throws her back
 	local pull = slopeF > 0 and clamp(s.u / (hull.speed * 0.4), 0, 1) or 1
-	s.u -= slopeF * g * C.SlopePull * grip * pull * dt * 0.35
+	local along = slopeF > 0 and (mods.slope or 1) or C.Surf -- a good keel climbs easier; every hull runs
+	s.u -= slopeF * g * C.SlopePull * along * grip * pull * dt * 0.35
 	s.u -= abs(s.r) * s.u * 0.22 * dt -- turning scrubs speed
 
 	-- rudder: needs way to bite; heavy to start, heavy to stop
@@ -691,7 +725,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipDamage', class = 'Module
 --!strict
 -- Purpose: what hits do to a ship: sections, leaks, fire, sails, weak points, crippled, sinking. Pure rules, no instances.
 -- Dependencies: ShipConfig.
--- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .flags(d), .mods(d, out).
+-- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .patch(d, hull, sails, mast), .set(d, hull, sails), .flags(d), .mods(d, out).
 
 local ShipConfig = require("./ShipConfig")
 local C = ShipConfig.Combat
@@ -876,6 +910,43 @@ function ShipDamage.repair(d: Damage, share: number)
 	end
 end
 
+-- One step of repairs at sea: a little hull, a little sail, or the new mast. The worst section first, and a fire is put out.
+function ShipDamage.patch(d: Damage, hull: number, sails: number, mast: boolean)
+	if d.sinkingAt then
+		return
+	end
+	d.health = min(d.maxHealth, d.health + d.maxHealth * hull)
+	d.sails = min(d.maxSails, d.sails + d.maxSails * sails)
+	if hull > 0 then
+		local worst, least = nil :: string?, 1
+		for id, v in d.sections do
+			if v < least then
+				worst, least = id, v
+			end
+		end
+		if worst then
+			d.sections[worst] = min(1, least + hull / d.share * 1.6)
+		end
+		countLeaks(d)
+		d.burning = 0
+	end
+	d.crippled = d.health <= d.maxHealth * C.Crippled
+	if mast then
+		d.mast, d.creak, d.wreck = true, nil, 0
+	end
+end
+
+-- How she lies in harbour is how she puts to sea.
+function ShipDamage.set(d: Damage, hull: number, sails: number)
+	d.health, d.sails = d.maxHealth * clamp(hull, 0.05, 1), d.maxSails * clamp(sails, 0, 1)
+	for id in d.sections do
+		d.sections[id] = max(clamp(hull, 0, 1), C.LeakFrom)
+	end
+	countLeaks(d)
+	d.crippled = d.health <= d.maxHealth * C.Crippled
+	d.mast = d.health > d.maxHealth * C.MastHealth and d.sails > d.maxSails * C.MastSails
+end
+
 -- What everyone can see of it, as one number for the wire: 1 burning, 2 mast gone, 4 the wreck hangs alongside, 8 dead in the water, 16 it fell to port, 32 it groans and will fall.
 function ShipDamage.flags(d: Damage): number
 	return (d.burning > 0 and 1 or 0) + (d.mast and 0 or 2) + (d.wreck > 0 and 4 or 0) + (d.crippled and 8 or 0) + (d.mastSide < 0 and 16 or 0) + (d.creak and 32 or 0)
@@ -904,7 +975,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWorld', class = 'ModuleS
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
 -- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
--- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :patch, :refit, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
@@ -922,7 +993,11 @@ export type Ship = {
 	id: number, hull: string, state: ShipSim.State, damage: ShipDamage.Damage,
 	owner: Who?, helm: Who?, crew: { [Who]: boolean }, captain: ((Ship, number) -> ())?,
 	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
-	still: boolean, lashed: number?, base: { [string]: number }, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
+	still: boolean, lashed: number?, base: { [string]: number }, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, firedAt: number, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
+	boons: { [string]: number }?, lit: number?, -- noise a burning lantern adds
+	fit: { string }, -- fitted parts, for those who draw her
+	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
+	spend: ((weapon: string) -> boolean)?, -- takes the oil for a volley out of the hold; nil: a ship without a company never runs dry
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
 export type World = any
@@ -946,8 +1021,11 @@ function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw:
 		id = self.nextId, hull = hullId, state = state, damage = ShipDamage.new(hullId, o.stats),
 		owner = o.owner, helm = nil, crew = {}, captain = o.captain,
 		input = { sail = 0, rudder = 0, brace = false }, ready = {}, holds = {},
-		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
+		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, firedAt = -1000, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {}, boons = nil, hands = {}, fit = o.fit or {}, spend = o.spend,
 	}
+	if o.hp or o.sl then
+		ShipDamage.set(ship.damage, o.hp or 1, o.sl or 1)
+	end
 	self.nextId += 1
 	self.ships[ship.id] = ship
 	self.emit("spawned", ship)
@@ -960,6 +1038,7 @@ function ShipWorld.setBoons(self: World, id: number, boons: { [string]: number }
 	if not ship then
 		return
 	end
+	ship.boons = boons
 	local stats: { [string]: number } = table.clone(ship.base)
 	for stat, by in boons or {} do
 		stats[stat] = (stats[stat] or 1) * by
@@ -970,6 +1049,16 @@ function ShipWorld.setBoons(self: World, id: number, boons: { [string]: number }
 	d.health, d.maxHealth = d.health / d.maxHealth * health, health
 	d.sails, d.maxSails = d.sails / d.maxSails * sails, sails
 	ship.stats, d.stats = stats, stats
+end
+
+-- New parts or another officer while she is afloat: a new base under the same boons.
+function ShipWorld.refit(self: World, id: number, stats: { [string]: number }, fit: { string }?)
+	local ship = self.ships[id]
+	if ship then
+		ship.base, ship.fit = table.clone(stats), fit or ship.fit
+		self:setBoons(id, ship.boons)
+		self.emit("refit", ship)
+	end
 end
 
 -- Skills of the sea goddess that work on a ship. "gust": full sails at once. "mend": the leaks close.
@@ -1028,13 +1117,23 @@ local function number(v: any): boolean
 	return type(v) == "number" and v == v and abs(v) < 1e6
 end
 
+-- Every sail: only under way, out of a fight, with enough hands to work it.
+local function mayRun(ship: Ship): boolean
+	local s, every = ship.state, ShipConfig.EverySail
+	return s.sail >= every.Set and s.t - ship.damage.lastHit > every.Quiet and s.t - ship.firedAt > every.Quiet and ship.damage.mast and (ship.hands.accel or 1) >= 1
+end
+
 -- Everything a client may say about how the ship moves. Anything odd is dropped.
 function ShipWorld.input(self: World, id: number, who: Who, sail: any, rudder: any, brace: any): boolean
 	local ship = self.ships[id]
 	if not ship or ship.helm ~= who or not number(sail) or not number(rudder) then
 		return false
 	end
-	ship.input.sail = clamp(math.round(sail), 0, 3)
+	local set = clamp(math.round(sail), 0, ShipConfig.MostSail)
+	if set > 3 and not mayRun(ship) then
+		set = 3
+	end
+	ship.input.sail = set
 	ship.input.rudder = clamp(rudder, -1, 1)
 	ship.input.brace = brace == true
 	return true
@@ -1070,13 +1169,19 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	end
 	local kind = weapon == "OilBolt" and (battery == "port" or battery == "starboard") and "OilBolt" or b.weapon
 	local w = ShipConfig.weapon(kind)
-	ship.ready[battery] = t + w.reload * (ship.stats.reload or 1)
+	local spend = ship.spend
+	if spend and not spend(kind) then
+		return nil, "no oil"
+	end
+	ship.firedAt = t
+	ship.input.sail = min(ship.input.sail, 3)
+	ship.ready[battery] = t + w.reload * (ship.stats.reload or 1) * (ship.hands.reload or 1)
 	local seed = math.floor(t * 30) % 100000 + ship.id
 	local shots = ShipGunnery.volley(ship.state, battery, yaw, pitch, seed, kind)
 	for _, shot in shots do
 		table.insert(self.shots, { shot = shot, from = ship.id })
 	end
-	self.emit("fired", ship, battery, yaw, pitch, seed, kind, shots)
+	self.emit("fired", ship, battery, yaw, pitch, seed, kind, shots, ship.ready[battery] - t)
 	return shots
 end
 
@@ -1099,8 +1204,12 @@ end
 local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): number
 	local d = ship.damage
 	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
-	hit.brace = ship.state.brace
+	hit.brace = ship.state.brace * (ship.hands.brace or 1)
 	local taken = ShipDamage.hit(d, hit, ship.state.t)
+	ship.input.sail = min(ship.input.sail, 3)
+	if taken > 0 then
+		self.emit("struck", ship, taken / d.maxHealth)
+	end
 	tellFate(self, ship, wasMast, wasCrippled, wasSinking, by)
 	return taken
 end
@@ -1275,7 +1384,9 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	end
 	local m = s.mods
 	m.sails, m.drag, m.list = mods.sails, mods.drag, mods.list
-	m.speed, m.turn = mods.speed * (1 - slow), mods.turn * (1 - slow)
+	local hands = ship.hands
+	m.speed, m.turn = mods.speed * (1 - slow) * (hands.speed or 1), mods.turn * (1 - slow) * (hands.turn or 1)
+	m.accel, m.slope, m.load = (ship.stats.accel or 1) * (hands.accel or 1), ship.stats.slopePull or 1, hands.load or 0
 	if ship.line then
 		tow(self, ship, dt)
 	end
@@ -1312,9 +1423,10 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 		if slope > Combat.WaveFrom then
 			ship.waveAt = s.t
 			local bearing = abs(gx * -fz + gz * fx) / slope
-			local taken = ShipDamage.wave(d, slope, bearing, s.brace, s.t)
+			local taken = ShipDamage.wave(d, slope, bearing, s.brace * (hands.brace or 1), s.t)
 			if taken > 0 then
 				self.emit("wave", ship, taken, bearing)
+				self.emit("struck", ship, taken / d.maxHealth)
 			end
 		end
 	end
@@ -1381,7 +1493,8 @@ function ShipWorld.near(self: World, x: number, z: number, radius: number): { an
 			table.insert(list, {
 				id = id, hull = ship.hull, x = s.x, z = s.z, yaw = s.yaw, speed = s.u, length = hull.length, beam = hull.beam,
 				crew = ship.crew, owner = ship.owner, helm = ship.helm,
-				noise = clamp((0.15 + 0.25 * s.sail + (s.t - ship.damage.lastHit < 10 and 0.3 or 0)) * (ship.stats.noise or 1), 0, 1),
+				lit = ship.lit,
+				noise = clamp(((ship.lit or 0) + 0.15 + 0.25 * s.sail + (s.t - ship.damage.lastHit < 10 and 0.3 or 0)) * (ship.stats.noise or 1), 0, 1),
 			})
 		end
 	end
@@ -1511,6 +1624,15 @@ function ShipWorld.repair(self: World, id: number, share: number)
 	if ship then
 		ShipDamage.repair(ship.damage, share)
 		self.emit("mended", ship)
+	end
+end
+
+-- One step of repairs at sea (Company.mendCost says what it takes).
+function ShipWorld.patch(self: World, id: number, hull: number, sails: number, mast: boolean)
+	local ship = self.ships[id]
+	if ship then
+		ShipDamage.patch(ship.damage, hull, sails, mast)
+		self.emit("mended", ship, hull > 0 or sails > 0)
 	end
 end
 
@@ -1682,7 +1804,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipDeck', class = 'ModuleSc
 --!strict
 -- Purpose: standing on a moving ship: where the decks are, who is aboard, and how a sailor is carried. Pure maths, no instances.
 -- Dependencies: ShipConfig, ShipSim.
--- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .believable(hullId, x, y, z, lastX, lastY, lastZ, dt).
+-- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt).
 --
 -- Each client carries its own character: whatever the ship did since the last frame,
 -- the character did too. Its place is sent in ship space, so everybody sees a sailor
@@ -1738,6 +1860,19 @@ function ShipDeck.aboard(hullId: string, x: number, y: number, z: number): boole
 		end
 	end
 	return false
+end
+
+-- Where somebody who climbs over the side at z comes to stand: just inside the rail of the nearest deck.
+function ShipDeck.side(hullId: string, side: number, z: number): (number, number, number)
+	local best, far = ShipDeck.floors(hullId)[1], math.huge
+	for _, f in ShipDeck.floors(hullId) do
+		local d = math.max(f.z0 - z, z - f.z1, 0)
+		if d < far then
+			best, far = f, d
+		end
+	end
+	local x = side < 0 and best.x0 + 2.5 or best.x1 - 2.5
+	return x, best.y, math.clamp(z, best.z0 + 2.5, best.z1 - 2.5)
 end
 
 -- The same plank, one frame later. Only the turn round the mast goes into the body; nobody leans with the deck.
@@ -1866,11 +2001,451 @@ end
 
 return ShipPredict
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCamera', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: where the camera at the wheel stands: calm behind a heaving hull, one short kick when struck, and the foe never lost from the picture after a hit. Pure maths, no instances.
+-- Dependencies: ShipConfig, ShipSim.
+-- Public: ShipCamera.new(yaw, y) -> cam, .struck(cam, now, side, weight), .fight(cam, now, foeId), .foe(cam, now) -> id?, .touched(cam, now), .frame(cam, now, dt, view) -> x, y, z, yaw, pitch, roll, fov.
+
+local ShipConfig = require("./ShipConfig")
+local ShipSim = require("./ShipSim")
+
+local exp, clamp, abs, sin, cos, rad, pi = math.exp, math.clamp, math.abs, math.sin, math.cos, math.rad, math.pi
+
+local CFG = {
+	Up = 26, Back = 30, SideUp = 30, Fov = 70, Ease = 3.5, RollShare = 0.22, AboveSea = 7, AimZoom = 0.8,
+	FightSeconds = 9, -- how long a foe counts as "the foe" after the last hit given or taken
+	HoldSeconds = 3, -- and how long after a hit taken the camera keeps it in the picture
+	Rest = 0.35, -- seconds the hand must be still before the camera helps
+	Margin = rad(13), -- how far inside the edge of the picture the foe is kept
+	Reach = rad(115), -- a foe further round than this is left alone: no half turns nobody asked for
+	Follow = 5, -- how quickly it is brought back (1/s)
+	Wider = 0.14, -- how much further back she stands meanwhile
+	Kick = 1.3, KickRoll = 0.022, KickEase = 11, -- studs, radians, 1/s: one push, no shaking
+}
+
+export type Look = { yaw: number, pitch: number }
+export type View = {
+	pose: { x: number, y: number, z: number, yaw: number, roll: number }, hull: string, sail: number, look: Look, aiming: boolean,
+	foe: { x: number, z: number }?, aspect: number, sea: (number, number) -> number,
+}
+export type Cam = {
+	yaw: number, y: number, hold: number, wide: number, kick: number, side: number,
+	foeId: number?, foeTill: number, touchedAt: number,
+}
+
+local ShipCamera = { CFG = CFG }
+
+local function wrap(a: number): number
+	return (a + pi) % (2 * pi) - pi
+end
+
+function ShipCamera.new(yaw: number, y: number): Cam
+	return { yaw = yaw, y = y, hold = -1, wide = 0, kick = 0, side = 1, foeId = nil, foeTill = -1, touchedAt = -1 }
+end
+
+-- weight 0 to 1. Blows that arrive together make one kick, not a rattle.
+function ShipCamera.struck(c: Cam, now: number, side: number, weight: number)
+	c.hold = now + CFG.HoldSeconds
+	if c.kick < 0.15 then
+		c.kick, c.side = clamp(weight, 0.3, 1), side < 0 and -1 or 1
+	end
+end
+
+function ShipCamera.fight(c: Cam, now: number, foeId: number)
+	c.foeId, c.foeTill = foeId, now + CFG.FightSeconds
+end
+
+function ShipCamera.foe(c: Cam, now: number): number?
+	return now < c.foeTill and c.foeId or nil
+end
+
+-- The player moved the camera: for a moment it is theirs alone.
+function ShipCamera.touched(c: Cam, now: number)
+	c.touchedAt = now
+end
+
+function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, number, number, number, number, number, number)
+	local pose, look, hull = v.pose, v.look, ShipConfig.hull(v.hull)
+	-- it follows the ship's course and height softly, so the hull heaves and leans inside a calm picture
+	c.yaw += wrap(pose.yaw - c.yaw) * (1 - exp(-dt * CFG.Ease * 0.5))
+	c.y += (pose.y - c.y) * (1 - exp(-dt * CFG.Ease))
+	local fov = CFG.Fov + (v.sail > 2 and 4 * (v.sail - 2) or 0) - (v.aiming and 8 or 0)
+	local holding = v.foe ~= nil and now < c.hold
+	c.wide += ((holding and 1 or 0) - c.wide) * (1 - exp(-dt * 2.5))
+	c.kick *= exp(-dt * CFG.KickEase)
+
+	local function stand(): (number, number, number)
+		local yaw = c.yaw + look.yaw
+		local broad = abs(sin(look.yaw))
+		local back = (hull.length * 0.62 + CFG.Back + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
+		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.4)
+		return pose.x + sin(yaw) * back, c.y + up, pose.z + cos(yaw) * back
+	end
+
+	local x, y, z = stand()
+	if holding and v.foe and now - c.touchedAt > CFG.Rest then
+		-- the foe slides towards the edge as we roll and turn: bring it back inside, never past the edge it came from
+		local half = math.atan(math.tan(rad(fov) / 2) * v.aspect)
+		local foe = v.foe :: { x: number, z: number }
+		local off = wrap(math.atan2(-(foe.x - x), -(foe.z - z)) - (c.yaw + look.yaw))
+		local over = abs(off) - (half - CFG.Margin)
+		if over > 0 and abs(off) < CFG.Reach then
+			look.yaw += (off > 0 and 1 or -1) * over * (1 - exp(-dt * CFG.Follow))
+			x, y, z = stand()
+		end
+	end
+	local yaw = c.yaw + look.yaw
+	-- pushed away from the side the blow came from
+	local shove = -c.side * c.kick * CFG.Kick
+	x += cos(pose.yaw) * shove
+	z -= sin(pose.yaw) * shove
+	y = math.max(y, v.sea(x, z) + CFG.AboveSea)
+	return x, y, z, yaw, look.pitch, pose.roll * CFG.RollShare * cos(look.yaw) + c.side * c.kick * CFG.KickRoll, fov
+end
+
+return ShipCamera
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipFire', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: a burning or broken ship seen from afar: low dark flames and smoke that leans and thins away with the wind.
+-- Dependencies: ObjectPool, ElysiumTheme, ShipConfig. Client only.
+-- Public: ShipFire.show(id, hullId, cf, burning, wounded, wind, distance), .seat(id, x, y, z), .drop(id), .frame(now), .setQuality(level).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ships = script.Parent :: any
+local ShipConfig = require(Ships.ShipConfig) :: any
+local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local C = Theme.Color
+
+local CFG = {
+	Range = 1400, -- studs from the camera
+	Most = 6, -- ships that smoke at once
+	Life = { Smoke = 6.5, Flame = 0.9 }, -- seconds
+	SmokeRate = { [0] = 4, 7, 11, 16 }, -- by quality; at 0 a thin plume still says "she burns"
+	FlameRate = { [0] = 6, 10, 16, 24 },
+	Wounded = 0.45, -- share of the smoke when nothing burns any more
+	Wind = 15, -- studs/s2 on the smoke at wind strength 1; drag turns it into a steady lean
+	Size = 0.4, -- widest puff as a share of the hull's length
+}
+
+local ShipFire = {}
+local quality = 2
+local folder = Instance.new("Folder")
+folder.Name = "ShipFire"
+local seats: { [number]: any } = {}
+local places: { [number]: Vector3 } = {} -- where the last burning bolt struck, in ship space
+local fading: { { part: Instance, till: number } } = {}
+local count = 0
+
+local function key(t: number, v: number): NumberSequenceKeypoint
+	return NumberSequenceKeypoint.new(t, v)
+end
+
+local pool = ObjectPool.new(function(): Instance
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Transparency = "Fire", Vector3.new(7, 1, 9), 1
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	local smoke = Instance.new("ParticleEmitter")
+	smoke.Name, smoke.Texture, smoke.Enabled = "Smoke", "rbxasset://textures/particles/smoke_main.dds", false
+	-- dark and close over the deck, wide, pale and nearly gone at the top
+	smoke.Color = ColorSequence.new({
+		ColorSequenceKeypoint.new(0, C.Abyss), ColorSequenceKeypoint.new(0.25, C.Bg),
+		ColorSequenceKeypoint.new(0.6, C.Fog), ColorSequenceKeypoint.new(1, C.InkFaint),
+	})
+	smoke.Transparency = NumberSequence.new({ key(0, 0.55), key(0.08, 0.22), key(0.35, 0.5), key(0.7, 0.84), key(1, 1) })
+	smoke.Lifetime = NumberRange.new(CFG.Life.Smoke * 0.7, CFG.Life.Smoke)
+	smoke.Speed, smoke.SpreadAngle = NumberRange.new(13, 18), Vector2.new(9, 9)
+	smoke.Rotation, smoke.RotSpeed = NumberRange.new(0, 360), NumberRange.new(-14, 14)
+	smoke.Drag, smoke.LightInfluence, smoke.EmissionDirection = 0.9, 1, Enum.NormalId.Top
+	smoke.Parent = p
+	local flame = Instance.new("ParticleEmitter")
+	flame.Name, flame.Texture, flame.Enabled = "Flame", "rbxasset://textures/particles/fire_main.dds", false
+	-- whale oil burns dark red (the book), not yellow
+	flame.Color = ColorSequence.new(C.Alarm, C.WineSoft)
+	flame.Transparency = NumberSequence.new({ key(0, 0.6), key(0.2, 0.15), key(1, 1) })
+	flame.Lifetime = NumberRange.new(CFG.Life.Flame * 0.6, CFG.Life.Flame)
+	flame.Speed, flame.SpreadAngle = NumberRange.new(6, 11), Vector2.new(12, 12)
+	flame.Rotation = NumberRange.new(-20, 20)
+	flame.LightEmission, flame.LightInfluence, flame.ZOffset, flame.EmissionDirection = 0.5, 0, 1, Enum.NormalId.Top
+	flame.Parent = p
+	return p
+end, CFG.Most)
+
+local function build(hullId: string): any
+	local part = pool:take() :: BasePart
+	local smoke, flame = part:FindFirstChild("Smoke") :: ParticleEmitter, part:FindFirstChild("Flame") :: ParticleEmitter
+	local wide = ShipConfig.hull(hullId).length * CFG.Size
+	smoke.Size = NumberSequence.new({ key(0, wide * 0.2), key(0.3, wide * 0.55), key(1, wide) })
+	flame.Size = NumberSequence.new({ key(0, wide * 0.1), key(0.3, wide * 0.15), key(1, wide * 0.03) })
+	folder.Parent = workspace
+	part.Parent = folder
+	return { part = part, smoke = smoke, flame = flame, shown = "" }
+end
+
+function ShipFire.setQuality(level: number)
+	quality = math.clamp(level, 0, 3)
+	for _, s in seats do
+		s.shown = ""
+	end
+end
+
+-- A burning bolt struck here (ship space): that is where she burns.
+function ShipFire.seat(id: number, x: number, y: number, z: number)
+	places[id] = Vector3.new(x * 0.6, y, z) -- a little inboard
+end
+
+local function put(id: number)
+	local s = seats[id]
+	if not s then
+		return
+	end
+	seats[id] = nil
+	count -= 1
+	s.smoke.Enabled, s.flame.Enabled = false, false
+	-- what is in the air already drifts off before the emitter goes back
+	table.insert(fading, { part = s.part, till = workspace:GetServerTimeNow() + CFG.Life.Smoke })
+end
+
+-- Call for a drawn ship when it moves. wind: { x, z, strength }.
+function ShipFire.show(id: number, hullId: string, cf: CFrame, burning: boolean, wounded: boolean, wind: any, distance: number)
+	if not (burning or wounded) or distance > CFG.Range then
+		put(id)
+		return
+	end
+	local s = seats[id]
+	if not s then
+		if count >= CFG.Most then
+			return
+		end
+		s = build(hullId)
+		seats[id] = s
+		count += 1
+	end
+	local hull = ShipConfig.hull(hullId)
+	local at = places[id] or Vector3.new(0, 0, hull.length * 0.1)
+	-- upright however the deck leans: smoke rises from the sea's up, not the ship's
+	s.part.CFrame = CFrame.new(cf * Vector3.new(at.X, hull.deck + 0.5, at.Z))
+	local state = (burning and "b" or "w") .. quality
+	if s.shown ~= state then
+		s.shown = state
+		s.smoke.Rate = CFG.SmokeRate[quality] * (burning and 1 or CFG.Wounded)
+		s.flame.Rate = CFG.FlameRate[quality]
+		s.smoke.Enabled, s.flame.Enabled = true, burning
+	end
+	local push = CFG.Wind * wind.strength
+	if s.windX ~= wind.x or s.windZ ~= wind.z or s.push ~= push then
+		s.windX, s.windZ, s.push = wind.x, wind.z, push
+		s.smoke.Acceleration = Vector3.new(wind.x * push, 1.5, wind.z * push)
+		s.flame.Acceleration = Vector3.new(wind.x * push * 0.7, 6, wind.z * push * 0.7)
+	end
+end
+
+function ShipFire.drop(id: number)
+	put(id)
+	places[id] = nil
+end
+
+function ShipFire.frame(now: number)
+	for i = #fading, 1, -1 do
+		if now > fading[i].till then
+			pool:give(fading[i].part)
+			table.remove(fading, i)
+		end
+	end
+end
+
+return ShipFire
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCrew', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the hands on deck of a ship, seen from the wheel: they stand at the bows and all go down together when the captain calls "Brace".
+-- Dependencies: ShipConfig, ShipDeck, ShipGunnery, ElysiumTheme, ElysiumUI. Client only; decoration, never part of the rules.
+-- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, roll), crew:shout(), crew:destroy(); ShipCrew.setQuality(level).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Ships = script.Parent :: any
+local ShipConfig = require(Ships.ShipConfig) :: any
+local ShipDeck = require(Ships.ShipDeck) :: any
+local ShipGunnery = require(Ships.ShipGunnery) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+
+local CFG = {
+	Range = 420, -- studs from the camera within which hands are drawn
+	Hands = { [0] = 4, 6, 8, 12 }, -- at most, by quality
+	Down = 0.2, -- the last of them is down this many seconds after the call
+	Bend = math.rad(62), -- how far they fold over the rail
+	Drop = 1.7, -- studs the hips come down
+	Shout = 0.9, -- seconds the call is read
+}
+
+local ShipCrew = {}
+ShipCrew.__index = ShipCrew
+local quality = 2
+
+-- One figure in five plain pieces: { size, offset from the hips, moves with the back? }
+local PIECES: { { size: Vector3, at: Vector3, back: boolean, color: string } } = {
+	{ size = Vector3.new(1.5, 2.3, 0.9), at = Vector3.new(0, -1.15, 0), back = false, color = "Fog" },
+	{ size = Vector3.new(1.9, 2.1, 1.05), at = Vector3.new(0, 1.05, 0), back = true, color = "InkSoft" },
+	{ size = Vector3.new(0.6, 2.1, 0.7), at = Vector3.new(-1.25, 1.0, 0), back = true, color = "InkSoft" },
+	{ size = Vector3.new(0.6, 2.1, 0.7), at = Vector3.new(1.25, 1.0, 0), back = true, color = "InkSoft" },
+	{ size = Vector3.new(1.05, 1.1, 1.05), at = Vector3.new(0, 2.7, 0), back = true, color = "Ink" },
+}
+local HIP = 2.3
+
+-- Where they stand: one behind each second bow, then one at each mast's foot. Facing outboard.
+function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, yaw: number } }
+	local list = {}
+	local function floor(x: number, z: number): number?
+		for _, f in ShipDeck.floors(hullId) do
+			if x >= f.x0 and x <= f.x1 and z >= f.z0 and z <= f.z1 then
+				return f.y
+			end
+		end
+		return nil
+	end
+	local function add(x: number, z: number, yaw: number)
+		local y = floor(x, z)
+		if y then
+			table.insert(list, { x = x, y = y, z = z, yaw = yaw })
+		end
+	end
+	local hull = ShipConfig.hull(hullId)
+	local port, starboard = ShipGunnery.mounts(hullId, "port"), ShipGunnery.mounts(hullId, "starboard")
+	for i = 1, #port do
+		-- port and starboard in turn, so a small crew still stands on both sides
+		local s, p = starboard[i], port[#port + 1 - i]
+		add(s.x * 0.68, s.z, -math.pi / 2)
+		add(p.x * 0.68, p.z, math.pi / 2)
+	end
+	if #port == 0 then
+		for i = 1, math.min(hull.crew.max, 6) do
+			local side = i % 2 == 0 and 1 or -1
+			add(side * hull.beam * 0.26, hull.length * (-0.26 + 0.085 * i), -side * math.pi / 2)
+		end
+	end
+	return list
+end
+
+function ShipCrew.setQuality(level: number)
+	quality = math.clamp(level, 0, 3)
+end
+
+function ShipCrew.new(hullId: string, parent: Instance): any
+	local places = ShipCrew.places(hullId)
+	local self = setmetatable({
+		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"),
+	}, ShipCrew)
+	self.folder.Name = "Crew"
+	return self
+end
+
+local function fill(self: any, hands: number)
+	for i = self.hands + 1, hands do
+		for _, piece in PIECES do
+			local p = Instance.new("Part")
+			p.Name, p.Size, p.Color = "Hand" .. i, piece.size, Theme.Color[piece.color]
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, true
+			p.Material, p.TopSurface, p.BottomSurface = Enum.Material.Fabric, Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+			p.Parent = self.folder
+			table.insert(self.parts, p)
+		end
+	end
+	for i = #self.parts, hands * #PIECES + 1, -1 do
+		self.parts[i]:Destroy()
+		self.parts[i], self.frames[i] = nil, nil
+	end
+	self.hands = hands
+end
+
+-- brace: does the captain hold it? The movement is one for all of them, with a hair's breadth between the first and the last.
+function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, distance: number, roll: number)
+	if distance > CFG.Range then
+		self.folder.Parent = nil
+		return
+	end
+	local hands = math.min(#self.places, CFG.Hands[quality])
+	if hands ~= self.hands then
+		fill(self, hands)
+	end
+	if self.folder.Parent ~= self.parent then
+		self.folder.Parent = self.parent
+	end
+	if brace ~= self.brace then
+		self.brace, self.called = brace, now
+	end
+	local since = now - self.called
+	local frames, n = self.frames, 0
+	for i = 1, hands do
+		local at = self.places[i]
+		local late = (i * 0.618 % 1) * CFG.Down * 0.4
+		local k = math.clamp((since - late) / (brace and CFG.Down * 0.6 or 0.5), 0, 1)
+		k = k * k * (3 - 2 * k)
+		if not brace then
+			k = 1 - k
+		end
+		-- feet stay on the plank; standing, they keep themselves upright against the roll
+		local hips = cf * CFrame.new(at.x, at.y + HIP - CFG.Drop * k, at.z) * CFrame.Angles(0, 0, -roll * 0.6 * (1 - k)) * CFrame.Angles(0, at.yaw, 0)
+		local back = hips * CFrame.Angles(-CFG.Bend * k + 0.03 * math.sin(now * 1.4 + i), 0, 0)
+		for _, piece in PIECES do
+			n += 1
+			if piece.back then
+				frames[n] = back * CFrame.new(piece.at)
+			else
+				-- kneeling: the legs fold forward under them
+				frames[n] = hips * CFrame.new(0, -1.15 + CFG.Drop * 0.82 * k, 0) * CFrame.Angles(math.rad(68) * k, 0, 0)
+			end
+		end
+	end
+	if n > 0 then
+		workspace:BulkMoveTo(self.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+-- The mate's call, written over the deck so it is read without sound.
+function ShipCrew.shout(self: any)
+	local on = self.parts[2]
+	if not on then
+		return
+	end
+	if not self.call then
+		local board = Instance.new("BillboardGui")
+		board.Name, board.Size, board.StudsOffset, board.AlwaysOnTop = "Call", UDim2.fromOffset(160, 32), Vector3.new(0, 5, 0), true
+		local label = UI.text("HudValue", "Brace!", { Size = UDim2.fromScale(1, 1), TextXAlignment = Enum.TextXAlignment.Center, Parent = board })
+		UI.halo(label)
+		self.call = board
+	end
+	self.call.Adornee = on
+	self.call.Parent = self.folder
+	self.callAt = (self.callAt or 0) + 1
+	local mine = self.callAt
+	task.delay(CFG.Shout, function()
+		if self.callAt == mine and self.call then
+			self.call.Parent = nil
+		end
+	end)
+end
+
+function ShipCrew.destroy(self: any)
+	self.callAt = nil
+	if self.call then
+		self.call:Destroy()
+		self.call = nil
+	end
+	self.folder:Destroy()
+end
+
+return ShipCrew
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipView', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
--- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -1888,6 +2463,8 @@ local CFG = {
 	BoltLife = 5, -- seconds
 	AimDots = { [0] = 8, 12, 18, 24 }, -- by quality; level 0 still shows where the volley falls
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
+	Lamp = { [0] = 0, 1.2, 1.8, 2.4 }, -- brightness of the lantern's light by quality; level 0 keeps only the glowing glass
+	LampRange = 60,
 	SailSwing = 0.09, -- how much a full sail breathes
 	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
 	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
@@ -2015,8 +2592,99 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
-		spars = spars, loose = loose, mast = nil :: any,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {},
 	}, ShipView)
+end
+
+-- Dyed cloth or other bow wood: the pale picture in the wanted colour over the part's own.
+local function dye(self: any, part: BasePart, color: string)
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	local pale = meshes and meshes:FindFirstChild("Pale")
+	if pale then
+		local coat = pale:Clone() :: SurfaceAppearance
+		coat.Color = Color3.fromHex(color)
+		coat.Parent = part
+		table.insert(self.dyed, coat)
+	else
+		part.Color = Color3.fromHex(color)
+	end
+end
+
+-- The parts her owner has had fitted: meshes of their own that travel with the hull, dyed sails, another lantern.
+function ShipView.fit(self: any, ids: { string })
+	for i = #self.parts, self.bare + 1, -1 do
+		self.parts[i]:Destroy()
+		self.parts[i], self.rel[i], self.frames[i] = nil, nil, nil
+	end
+	for _, coat in self.dyed do
+		coat:Destroy()
+	end
+	table.clear(self.dyed)
+	table.clear(self.glass)
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	local source = meshes and meshes:FindFirstChild(self.hull .. "Fits")
+	local color, at = "Alarm", "stern"
+	for _, id in ids do
+		for _, tail in { "", "Dark", "Light" } do
+			local mesh = source and source:FindFirstChild("Fit_" .. id .. tail) :: BasePart?
+			if mesh then
+				local p = mesh:Clone()
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+				table.insert(self.parts, p)
+				table.insert(self.rel, p.CFrame)
+				if tail == "Light" then
+					table.insert(self.glass, p)
+				end
+				p.Parent = self.model
+			end
+		end
+		local look = ShipConfig.Looks[id]
+		if look then
+			if look.light then
+				color, at = look.light, "prow"
+			end
+			for _, s in self.sails do
+				if look.sails then
+					dye(self, s.part, look.sails)
+				end
+			end
+			for i = 1, self.bare do
+				if look.bows and self.parts[i].Name == "RibBow" then
+					dye(self, self.parts[i], look.bows)
+				end
+			end
+		end
+	end
+	local hull = self.model:FindFirstChild("Lamp", true) or self.parts[1]
+	if self.lamp then
+		self.lamp.Parent:Destroy()
+		self.lamp = nil
+	end
+	if hull then
+		local spot = ShipConfig.Lamps[self.hull][at]
+		local holder = Instance.new("Attachment")
+		holder.Name = "Lantern"
+		holder.Position = self.rel[table.find(self.parts, hull) or 1]:PointToObjectSpace(Vector3.new(spot.x, spot.y, spot.z))
+		local light = Instance.new("PointLight")
+		light.Shadows, light.Range, light.Color = false, CFG.LampRange, Theme.Color[color]
+		light.Parent, holder.Parent = holder, hull
+		self.lamp = light
+		if hull.Name == "Lamp" then
+			table.insert(self.glass, hull)
+		end
+	end
+	ShipView.lantern(self, self.lit)
+end
+
+function ShipView.lantern(self: any, lit: boolean)
+	self.lit = lit
+	if self.lamp then
+		self.lamp.Enabled = lit and quality > 0
+		self.lamp.Brightness = CFG.Lamp[quality]
+	end
+	for _, p in self.glass do
+		p.Material = lit and Enum.Material.Neon or Enum.Material.SmoothPlastic
+	end
 end
 
 local function showSpars(self: any, shown: boolean)
@@ -2265,7 +2933,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipClient', class = 'Module
 --!strict
 -- Purpose: a player's side of the ships: predicts and draws them, carries the player on deck, the wheel, the camera, aiming and firing.
 -- Dependencies: ReplicatedStorage.Ships (all of it), ReplicatedStorage.Sea, ShipRemotes, ElysiumUI, ControlsData for key names.
--- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
+-- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -2300,6 +2968,7 @@ local CFG = {
 local ShipClient = {}
 local Wakes: { any } = {}
 ShipClient.Wakes = Wakes
+ShipClient.company = nil :: any -- CompanyClient, set by ShipBoot
 
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
@@ -2359,6 +3028,10 @@ local function setFlags(ship: any, flags: number, at: number, new: boolean?)
 			end
 		end
 	end
+	if ship.lit ~= bit32.btest(flags, 64) then
+		ship.lit = bit32.btest(flags, 64)
+		ship.view:lantern(ship.lit)
+	end
 	ship.flags = flags
 	ship.burning, ship.crippled = bit32.btest(flags, 1), bit32.btest(flags, 8)
 end
@@ -2374,8 +3047,9 @@ local function add(d: any)
 		crew = ShipCrew.new(d.hull, view.model), flags = 0,
 		id = d.id, hull = d.hull, owner = d.owner, helm = d.helm, npc = d.npc, health = d.health, maxHealth = d.maxHealth,
 		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), view = view,
-		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0 },
+		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0, dig = 0 },
 	}
+	view:fit(d.fit or {})
 	setFlags(ships[d.id], d.flags or 0, d.state[1], true)
 end
 
@@ -2394,7 +3068,7 @@ local function drop(id: number)
 	end
 end
 
-local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, sail: number, rudder: number, brace: boolean, flags: number)
+local function onState(id: number, packed: { number }, lag: number, health: number, sails: number, openUntil: number, mSails: number, mSpeed: number, mTurn: number, mDrag: number, mList: number, mAccel: number, mSlope: number, mLoad: number, sail: number, rudder: number, brace: boolean, flags: number)
 	local ship = ships[id]
 	if not ship then
 		return
@@ -2414,7 +3088,7 @@ local function onState(id: number, packed: { number }, lag: number, health: numb
 		-- somebody else steers: the same inputs give the same ship here
 		p:steer(sail, rudder, brace)
 	end
-	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList }, helm and mine == id and lag or 0)
+	p:server(packed, { sails = mSails, speed = mSpeed, turn = mTurn, drag = mDrag, list = mList, accel = mAccel, slope = mSlope, load = mLoad }, helm and mine == id and lag or 0)
 end
 
 local function sinkOffset(ship: any, now: number): number
@@ -2437,6 +3111,15 @@ local function carry(now: number)
 	end
 	local at = r.Position
 	local ship = mine and ships[mine]
+	local swims = (r.Parent :: Instance):GetAttribute("SeaSwim") == true
+	if swims then -- overboard, or still on the way up the side: the deck has let go
+		if mine then
+			mine = nil
+			ShipClient.leaveHelm()
+			remotes.Rider:FireServer(nil)
+		end
+		return
+	end
 	if ship then
 		local pose = ship.predict.pose
 		local _, ry = r.CFrame:ToOrientation()
@@ -2531,8 +3214,15 @@ end
 
 local PASS, SINK = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
 local held = { left = false, right = false }
-local function action(name: string, state: Enum.UserInputState): Enum.ContextActionResult
+local function reading(): boolean
+	return ShipClient.company ~= nil and ShipClient.company.isOpen()
+end
+local function action(name: string, state: Enum.UserInputState, input: InputObject?): Enum.ContextActionResult
 	if not helm then
+		return PASS
+	end
+	-- with the ship's book open the keys still steer, but the mouse and the gamepad belong to the book
+	if reading() and input and input.UserInputType ~= Enum.UserInputType.Keyboard then
 		return PASS
 	end
 	local down = state == Enum.UserInputState.Begin
@@ -2545,7 +3235,7 @@ local function action(name: string, state: Enum.UserInputState): Enum.ContextAct
 	elseif name == "ShipAim" then
 		aiming = down
 	elseif down and name == "ShipSailUp" then
-		want.sail = math.min(3, want.sail + 1)
+		want.sail = math.min(ShipConfig.MostSail, want.sail + 1)
 	elseif down and name == "ShipSailDown" then
 		want.sail = math.max(0, want.sail - 1)
 	elseif down and name == "ShipFire" then
@@ -2554,6 +3244,16 @@ local function action(name: string, state: Enum.UserInputState): Enum.ContextAct
 		fire("OilBolt")
 	elseif down and name == "ShipLeave" then
 		ShipClient.leaveHelm()
+	elseif down and name == "ShipMend" then
+		ShipClient.company.act("mend")
+	elseif down and name == "ShipLamp" then
+		ShipClient.company.act("lamp", {})
+	elseif down and name == "ShipBook" then
+		if reading() then
+			ShipClient.company.close()
+		else
+			ShipClient.company.open("ship")
+		end
 	elseif down and name == "ShipLash" then
 		local id = nearestCrippled()
 		if id then
@@ -2563,12 +3263,14 @@ local function action(name: string, state: Enum.UserInputState): Enum.ContextAct
 	return SINK
 end
 
+-- the last three need a company (CompanyClient); the first two of them are in its book too, so touch has only the book
 local ACTIONS: { { any } } = {
 	{ "ShipSailUp", "Sail +", K.W, K.DPadUp }, { "ShipSailDown", "Sail -", K.S, K.DPadDown },
 	{ "ShipLeft", "Port", K.A }, { "ShipRight", "Starb.", K.D },
 	{ "ShipBrace", "Brace", K.F, K.ButtonL1 }, { "ShipLeave", "Leave", K.X, K.ButtonB },
 	{ "ShipFire", "Fire", Enum.UserInputType.MouseButton1, K.ButtonR2 }, { "ShipAim", "Aim", Enum.UserInputType.MouseButton2, K.ButtonL2 },
 	{ "ShipOil", "Oil", K.R, K.ButtonR1 }, { "ShipLash", "Board", K.E, K.ButtonX },
+	{ "ShipBook", "Crew", K.C, K.ButtonY }, { "ShipMend", "", K.T, K.DPadLeft }, { "ShipLamp", "", K.L, K.DPadRight },
 }
 local PRIORITY = 3000 -- over walking and fighting: at the wheel these keys belong to the ship
 
@@ -2578,8 +3280,9 @@ local function buildHud()
 	local plate = UI.new("Frame", { Name = "Ship", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(320, 64), Parent = gui })
 	local title = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 18), Parent = plate })
 	local back = UI.bar(C.Ink, 6, { Position = UDim2.fromOffset(0, 24), Parent = plate })
-	local note = UI.text("HudLabel", "", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 36), Parent = plate })
-	hud = { gui = gui, title = title, bar = back, note = note, shown = "" }
+	local note = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.fromOffset(0, 36), Parent = plate })
+	local blow = UI.text("HudLabel", "", { Size = UDim2.new(0.4, 0, 0, 18), Position = UDim2.new(0.6, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Right, Parent = plate })
+	hud = { gui = gui, title = title, bar = back, note = note, blow = blow, shown = "" }
 	gui.Enabled = false
 end
 
@@ -2593,14 +3296,22 @@ local function drawHud(now: number)
 	local b = battery()
 	local left = b and math.max(0, (ready[b] or 0) - now) or 0
 	local set = ShipConfig.Sails[want.sail].name
+	local every = want.sail == ShipConfig.MostSail
+	if every and ship.predict.sim.sail < ShipConfig.MostSail - 1 + 0.05 then
+		set = ShipConfig.Sails[ShipConfig.MostSail - 1].name -- she only carries it out of a fight, with enough hands
+	end
 	local state = not b and "Look to port or starboard to aim" or left > 0 and string.format("Loading %.0f", math.ceil(left)) or "Ready"
-	local key = set .. state .. math.round(ship.health)
+	local p, w = ship.predict.pose, wind()
+	local along = -(w.x * math.sin(p.yaw) + w.z * math.cos(p.yaw)) -- 1: it blows where she goes
+	local blow = along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
+	local key = set .. state .. blow .. math.round(ship.health)
 	if key == hud.shown then
 		return
 	end
 	hud.shown = key
 	hud.title.Text = ShipConfig.hull(ship.hull).name .. "  ·  " .. set
 	hud.note.Text = state
+	hud.blow.Text = blow
 	local fill = hud.bar:FindFirstChildWhichIsA("Frame")
 	if fill then
 		UI.tweenLinear(fill, 0.2, { Size = UDim2.fromScale(math.clamp(ship.health / ship.maxHealth, 0, 1), 1) })
@@ -2633,6 +3344,7 @@ local function camera(now: number, dt: number)
 	lens.FieldOfView = fov
 end
 
+local bookOpen = false
 local function steer(now: number, dt: number)
 	local ship = mine and ships[mine]
 	if not helm or not ship then
@@ -2646,7 +3358,15 @@ local function steer(now: number, dt: number)
 			lx, ly = pad.Position.X, pad.Position.Y
 		end
 	end
-	local delta = UserInputService:GetMouseDelta()
+	local busy = reading()
+	if busy ~= bookOpen then
+		bookOpen = busy
+		UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	end
+	local delta = busy and Vector2.zero or UserInputService:GetMouseDelta()
+	if busy then
+		x, lx, ly = 0, 0, 0
+	end
 	if delta.Magnitude > 0.5 or lx ~= 0 or ly ~= 0 then
 		ShipCamera.touched(cam, now)
 	end
@@ -2678,7 +3398,7 @@ local function helmTaken(id: number)
 	if helm or mine ~= id then
 		return
 	end
-	helm = true
+	helm, bookOpen = true, false
 	local s = ships[id].predict
 	want.sail, want.rudder, want.brace = math.round(s.sim.sail), 0, false
 	look.yaw, look.pitch = 0, -0.12
@@ -2687,8 +3407,9 @@ local function helmTaken(id: number)
 	cameraWas = eye and eye.CameraType or nil
 	UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
 	for _, a in ACTIONS do
-		ContextActionService:BindActionAtPriority(a[1], action, UI.isTouch(), PRIORITY, table.unpack(a, 3))
-		if UI.isTouch() then
+		local button = UI.isTouch() and a[2] ~= ""
+		ContextActionService:BindActionAtPriority(a[1], action, button, PRIORITY, table.unpack(a, 3))
+		if button then
 			ContextActionService:SetTitle(a[1], a[2])
 		end
 	end
@@ -2699,6 +3420,9 @@ function ShipClient.leaveHelm()
 		return
 	end
 	helm, aiming = false, false
+	if reading() then
+		ShipClient.company.close()
+	end
 	held.left, held.right = false, false
 	for _, a in ACTIONS do
 		ContextActionService:UnbindAction(a[1])
@@ -2729,7 +3453,7 @@ function on.helm(id: number, userId: number)
 		end
 	end
 end
-function on.fired(id: number, b: string, yaw: number, pitch: number, seed: number, weapon: string, packed: { number })
+function on.fired(id: number, b: string, yaw: number, pitch: number, seed: number, weapon: string, packed: { number }, reload: number?)
 	local ship = ships[id]
 	if not ship then
 		return
@@ -2738,7 +3462,7 @@ function on.fired(id: number, b: string, yaw: number, pitch: number, seed: numbe
 	ShipSim.unpack(s, packed)
 	ShipView.volley(ShipGunnery.volley(s, b, yaw, pitch, seed, weapon))
 	if id == mine then
-		ready[b] = s.t + ShipConfig.weapon(weapon).reload
+		ready[b] = s.t + (reload or ShipConfig.weapon(weapon).reload) -- her crew and her parts set the pace
 	end
 end
 function on.hit(id: number, _section: string, x: number, y: number, z: number, taken: number, weapon: string, born: number, from: number?)
@@ -2758,6 +3482,22 @@ function on.hit(id: number, _section: string, x: number, y: number, z: number, t
 		elseif from == mine then
 			ShipCamera.fight(cam, now, id)
 		end
+	end
+end
+function on.fitted(id: number, ids: { string })
+	local ship = ships[id]
+	if ship then
+		ship.view:fit(ids)
+	end
+end
+-- the server has let me climb aboard (ShipService.board)
+function on.board(id: number, x: number, y: number, z: number)
+	local ship, r = ships[id], root()
+	if ship and r then
+		local pose = ship.predict.pose
+		local wx, wy, wz = ShipSim.toWorld(pose, x, y + 3, z)
+		r.CFrame = CFrame.new(wx, wy, wz) * CFrame.Angles(0, pose.yaw, 0)
+		r.AssemblyLinearVelocity = Vector3.zero
 	end
 end
 function on.boons(id: number, maxHealth: number)
@@ -2826,6 +3566,8 @@ end
 function on.refused(what: string, why: string)
 	if what == "helm" and why == "taken" then
 		UI.toast("shipHelm", "The wheel is taken", "One captain at a time.", "warn", 3)
+	elseif what == "fire" and why == "no oil" then
+		UI.toast("shipOil", "No oil in the hold", "Bone and iron still fly.", "warn", 3)
 	elseif what == "lash" and why ~= "gone" then
 		UI.toast("shipLash", "The lines fall short", why == "too fast" and "Match her speed." or "Come closer, side to side.", "warn", 3)
 	end
@@ -2867,7 +3609,7 @@ local function frame(dt: number)
 			end
 			ship.called = brace
 			local w = ship.wake
-			w.x, w.z, w.yaw, w.speed, w.slam = pose.x, pose.z, pose.yaw, s.u, s.slam
+			w.x, w.z, w.yaw, w.speed, w.slam, w.dig = pose.x, pose.z, pose.yaw, s.u, s.slam, s.dig
 		end
 		if far < Net.Interest and not ship.sinkingAt then
 			table.insert(Wakes, ship.wake)
@@ -2946,11 +3688,2120 @@ end
 
 return ShipClient
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.CompanyData', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: every number and every word about a ship's company: harbours, posts, officers and their stories, stores, ship parts, dread. No logic.
+-- Dependencies: none (plain numbers, so the offline tests run the same file).
+-- Public: .Harbours, .HarbourOrder, .Posts, .PostOrder, .Officers, .OfficerOrder, .Goods, .Parts, .Items, .Ships, .Rules, .Bands.
+--
+-- Lore: from the sourcebook's chapters on Siren's End, AshenFell, StormWall, Onsrun and the Sunless Sea.
+-- The officers are our own people. Nothing here may hint at the story's secrets.
+
+export type Stats = { [string]: number }
+export type Cost = { gold: number?, items: { [string]: number }? }
+export type Need = { soundings: number?, harbour: string?, deep: boolean?, gold: number?, items: { [string]: number }? }
+export type Chapter = { title: string, need: Need, asks: string, text: string }
+export type Path = { label: string, text: string, stats: Stats, leaves: boolean?, keeps: Stats? }
+export type Officer = {
+	name: string, post: string, from: string, harbour: string, fee: number, look: string,
+	hello: string, stats: Stats, note: string, chapters: { Chapter }, paths: { a: Path, b: Path },
+}
+export type Part = { name: string, slot: string, stats: Stats, note: string, desc: string, cost: Cost?, yard: string?, color: string, icon: string, rarity: string }
+export type Harbour = {
+	name: string, line: string, at: string, x: number, z: number, -- the map marker, and where to look when it is not there yet
+	hulls: { string }, levels: number, repair: number, bone: boolean, funeral: boolean,
+	prices: { [string]: number }, hand: number,
+}
+
+local Data = {}
+
+-- What a captain may change on a ship, on top of ShipConfig.Stats. All are multipliers, 1 = unchanged.
+-- dread: how fast fear grows. stores: how fast food and water go. lamp: oil burnt by the lantern. losses: hands lost to a blow. timber: used in repairs. calm: what a petition takes away.
+Data.CompanyStats = { "dread", "stores", "lamp", "losses", "timber", "calm" }
+
+Data.Rules = {
+	Shelf = 700, -- studs from the shore within which land is in sight and fear falls
+	Coast = -5, -- dread a minute with land in sight
+	Harbour = -30, -- and at a pier
+	Deep = 4, -- in her open ocean, times Sea.deepness
+	Night = 3.5, -- in the dark, out of sight of land
+	Lit = 0.42, -- a burning lantern leaves this share of both
+	Hungry = 9, Short = 2, -- without stores; with fewer than half her hands
+	Beast = 12, BeastRange = 700, -- one of the goddess's own beside the ship
+	Lost = 1.6, -- dread for each hand lost
+	Killed = -45, -- a leviathan brought down
+	Break = 100, AfterBreak = 60, -- they turn the ship; what is left afterwards
+	BreakHands = 0.25, BreakSeconds = 9, -- the share that takes the boat, and how long nobody obeys the wheel
+	Steady = 25, -- a loyal mate talks them down once a voyage, to Break minus this
+	NoiseLit = 0.25, -- a lantern is seen from below, too
+	StoresPerHand = 1 / 84, -- barrels a minute
+	Lamp = 1 / 2.5, -- flasks of oil a minute
+	Spend = { OilBolt = 2, OilThrower = 1, OilCask = 3 }, -- flasks for each volley
+	Losses = 0.5, -- share of the hands lost while the whole hull is lost: half of every crew
+	HalfCrew = 0.5, HalfSpeed = 0.55, HalfReload = 0.6, -- under half her hands: speed and loading suffer
+	Wage = 1, OfficerWage = 6, -- gold at every harbour, for the voyage behind them
+	StoryLoyalty = 1,
+	PetitionEvery = 480, PetitionDread = -20, PetitionSea = 0.75, -- the Sailor's Petition: seconds between two, what it takes away, how fear grows until the next harbour
+	FuneralGold = 4, FuneralDread = 0.75, -- a loud funeral: gold for each name read; how fear grows on the next voyage
+	MendShare = 0.05, MendSeconds = 3, MendTimber = 1, MendMost = 0.7, MendQuiet = 12, -- repairs at sea: each step, up to this share of the hull, so many seconds after the last blow
+	MastTimber = 4, MastCanvas = 3, -- stepping a new mast at sea
+	YardGold = 0.34, -- gold for one point of hull health at a yard
+	Raise = 0.35, -- share of her price to raise a sunken ship
+	SunkHands = 0.5,
+	LoadDeep = 0.12, -- a full hold sits her deeper by this share of her draft
+	LoadSlow = 0.06, -- and costs this share of her speed
+	UpgradeGold = 45, UpgradeParts = 2, -- times tier and level
+	Reach = 650, -- studs of water round a harbour that count as "at the pier"
+	Desk = 14, -- studs from the harbour master's post within which the book opens
+	MoorSpeed = 10, -- studs/s: slower than this she can be tied up
+	Voyage = 240, -- seconds at sea that make a voyage: it goes into the log, and the hands want their wages
+	TickHz = 1,
+	Whisper = 45, -- seconds between two things the hands say
+}
+
+-- What the crew looks like at each step of dread. Words for the screen and what it costs.
+Data.Bands = {
+	{ from = 0, name = "Steady", reload = 1, brace = 1, turn = 1 },
+	{ from = 25, name = "Uneasy", reload = 1, brace = 1, turn = 1 },
+	{ from = 50, name = "Afraid", reload = 1.08, brace = 0.95, turn = 1 },
+	{ from = 75, name = "Haunted", reload = 1.2, brace = 0.85, turn = 0.95 },
+}
+
+-- Said on deck when a step is reached. The book: every account of the deep agrees on one thing, something looked back.
+Data.Whispers = {
+	[2] = { "The hands have stopped singing.", "They count the lamps. Then they count them again." },
+	[3] = { "A lookout swears the horizon moved.", "Nobody goes below alone any more." },
+	[4] = { "Something looked back.", "They speak to the water now, and wait for it to answer." },
+}
+
+Data.Goods = {
+	stores = { name = "Stores", unit = "barrel", note = "Water, hard bread, salt fish", item = nil },
+	oil = { name = "Lamp oil", unit = "flask", note = "For the lantern, and for the oil bows", item = "WhaleOil", per = 4 },
+	timber = { name = "Ship's timber", unit = "baulk", note = "To mend her at sea", item = "ShipTimber", per = 1 },
+	canvas = { name = "Sailcloth", unit = "bolt", note = "To patch sails and step a mast", item = "SailCanvas", per = 1 },
+} :: { [string]: any }
+Data.GoodsOrder = { "stores", "oil", "timber", "canvas" }
+
+-- Hired hands and room in the hold for each hull, and what a yard asks for one.
+Data.Ships = {
+	Coaster = { hands = 4, hold = 14, posts = 2, gold = 120, items = {} },
+	Longship = { hands = 16, hold = 30, posts = 4, gold = 700, items = { ShipTimber = 12, SailCanvas = 4 } },
+	WhiteOak = { hands = 20, hold = 64, posts = 6, gold = 1600, items = { ShipTimber = 30, SailCanvas = 8, Bar_Iron = 6 } },
+	Jaeger = { hands = 28, hold = 80, posts = 7, gold = 3200, items = { ShipTimber = 24, SailCanvas = 12, WhaleBone = 20, WhaleSinew = 8 } },
+} :: { [string]: any }
+
+Data.HarbourOrder = { "hearthholm", "dalbry", "ashenfell", "stormwall", "sirens_end" }
+Data.Harbours = {
+	hearthholm = {
+		name = "Hearthholm wharf", line = "A plain wharf. They will sell you a coaster and wish you a dull life.", at = "hearthholm.wharf", x = -6700, z = 5250,
+		hulls = { "Coaster" }, levels = 1, repair = 1.1, bone = false, funeral = false, hand = 5,
+		prices = { stores = 3, oil = 11, timber = 5, canvas = 5 },
+	},
+	dalbry = {
+		name = "Dalbry", line = "Boats drawn up under the longhouses. Onsrun crews put in here to trade.", at = "dalbry.harbour", x = -13173, z = -6282,
+		hulls = { "Coaster", "Longship", "WhiteOak" }, levels = 3, repair = 0.85, bone = false, funeral = false, hand = 6,
+		prices = { stores = 3, oil = 12, timber = 3, canvas = 5 },
+	},
+	ashenfell = {
+		name = "AshenFell", line = "Quiet people, seasoned hardwood, iron tempered in the volcano.", at = "ashenfell.harbour", x = 2870, z = -10263,
+		hulls = { "Coaster" }, levels = 4, repair = 0.8, bone = false, funeral = false, hand = 8,
+		prices = { stores = 5, oil = 10, timber = 4, canvas = 6 },
+	},
+	stormwall = {
+		name = "StormWall", line = "Granite, green copper and weather. They read the sky for a fee and never look up to do it.", at = "stormwall.harbour", x = -17223, z = -4866,
+		hulls = { "Coaster" }, levels = 3, repair = 1, bone = false, funeral = false, hand = 7,
+		prices = { stores = 4, oil = 11, timber = 6, canvas = 3 },
+	},
+	sirens_end = {
+		name = "Siren's End", line = "Piers on the thigh-bones of leviathans. Loud at every hour, loudest for the dead.", at = "sirens_end.quay", x = 4390, z = -2950,
+		hulls = { "Coaster", "Jaeger" }, levels = 5, repair = 0.9, bone = true, funeral = true, hand = 9,
+		prices = { stores = 5, oil = 6, timber = 6, canvas = 5 },
+	},
+} :: { [string]: Harbour }
+
+Data.PostOrder = { "mate", "bows", "wright", "lamp", "surgeon", "petition", "cook" }
+Data.Posts = {
+	mate = { name = "Mate", note = "Keeps the hands at their work, and in their right mind." },
+	bows = { name = "Bow-warden", note = "Answers for every bow and every shaft." },
+	wright = { name = "Shipwright", note = "Keeps the sea on the outside." },
+	lamp = { name = "Lampkeeper", note = "Tends the light and watches the weather." },
+	surgeon = { name = "Surgeon", note = "Fewer names for the wall." },
+	petition = { name = "Petitioner", note = "Speaks to the water for all of you." },
+	cook = { name = "Cook", note = "Makes a barrel last." },
+} :: { [string]: { name: string, note: string } }
+
+-- Officers. Each brings a bonus at once, tells three chapters, and ends with a choice that changes the bonus for good.
+Data.OfficerOrder = { "Sigrun", "Corrin", "Ashka", "Perrin", "Maelis", "Wick", "Anselm", "Nerise", "Bram" }
+Data.Officers = {
+	Sigrun = {
+		name = "Sigrun Halld", post = "mate", from = "Onsrun", harbour = "dalbry", fee = 90, look = "Tall, wind-burnt, one glove.",
+		hello = "“The Sea is a room, not a road. Tell me you know where the door is.”",
+		stats = { accel = 1.08, dread = 0.92 }, note = "Gathers way 8% faster. Dread grows 8% slower.",
+		chapters = {
+			{ title = "The other glove", need = { soundings = 2 }, asks = "Two new entries in the log",
+				text = "She wears one glove. The other is on her father's hand, aboard a white-oak hull that rounded the eastern volcanoes nine winters ago and did not come back along the coast." },
+			{ title = "What he wrote", need = { soundings = 2, harbour = "ashenfell" }, asks = "Two more entries, then AshenFell",
+				text = "The harbour clerk still has the entry. Fair wind, full crew, cargo of iron. Under it, in her father's hand: turned out from the land at dusk to look at a light." },
+			{ title = "The place", need = { deep = true }, asks = "Take her out over deep water, out of sight of land",
+				text = "She stands at the rail for an hour. There is no light. There is only the sort of dark that makes a man want one. “So that was all,” she says. “He was curious.”" },
+		},
+		paths = {
+			a = { label = "“Then we keep the coast.”", text = "She throws the glove in. After that she never lets the land out of her reckoning, and the hands sleep better for it.", stats = { accel = 1.08, dread = 0.78 } },
+			b = { label = "“Then we go and look.”", text = "She keeps the glove. She sets more sail than you asked for, and does not explain.", stats = { accel = 1.15, speed = 1.05, dread = 1 } },
+		},
+	},
+	Corrin = {
+		name = "Corrin Vael", post = "mate", from = "the broken villages of the east", harbour = "hearthholm", fee = 60, look = "Grey, patient, listens with the head on one side.",
+		hello = "“I had a village. It is still there. You would need to hold your breath.”",
+		stats = { turn = 1.05, dread = 0.95 }, note = "Turns 5% better. Dread grows 5% slower.",
+		chapters = {
+			{ title = "By lantern, by memory", need = { soundings = 1 }, asks = "One new entry in the log",
+				text = "Corrin steers by lantern, by memory, and by a third thing. “The water leans,” Corrin says, “before it does anything.” Asked how one learns that: “One loses the first two.”" },
+			{ title = "The bell", need = { soundings = 2, items = { SailCanvas = 2 } }, asks = "Two more entries, and two bolts of sailcloth",
+				text = "The sailcloth is for a parcel. In the parcel is the clapper of a bell. The bell itself hangs forty feet under, where the village was, and rings when the tide turns. Corrin took the clapper out so that it would stop." },
+			{ title = "The third thing", need = { harbour = "stormwall" }, asks = "Put in at StormWall",
+				text = "A weather-reader holds the clapper and hands it back quickly. “It is not finished,” the reader says. “It is only waiting for someone to be sorry.”" },
+		},
+		paths = {
+			a = { label = "“Hang it on our mast.”", text = "It rings a moment before every bad sea. Nobody aboard has touched it.", stats = { turn = 1.05, waveDamage = 0.85, dread = 0.95 } },
+			b = { label = "“Give it back to the water.”", text = "It goes down without a splash. Corrin laughs, once, and steers like someone twenty years younger.", stats = { turn = 1.12, dread = 0.9 } },
+		},
+	},
+	Ashka = {
+		name = "Ashka Drune", post = "bows", from = "Siren's End", harbour = "sirens_end", fee = 140, look = "Scarred forearms, laughs before the volley.",
+		hello = "“Loud, or not at all. That goes for bows, too.”",
+		stats = { damage = 1.08 }, note = "Bolts strike 8% harder.",
+		chapters = {
+			{ title = "The sums of the hunt", need = { soundings = 2 }, asks = "Two new entries in the log",
+				text = "Every child of Siren's End learns the sums of the hunt. So many boats, so many lines, so many who come home. Ashka's mother taught them at a table laid for six. By the end it was laid for two." },
+			{ title = "An aspirant house", need = { items = { WhaleBone = 6 } }, asks = "Bring six lengths of dwarf whale bone",
+				text = "Her family wants a name in the Rolls of the Cradle. A Jaeger first, then the rite. They are nine bones short of a Jaeger, and short of everything else for the rite. She takes yours without a word and carves nothing on them." },
+			{ title = "The empty line", need = { harbour = "sirens_end", soundings = 2 }, asks = "Two more entries, then Siren's End",
+				text = "The clerk of the Rolls shows her the line kept free for her house. It has been free for sixty years. The paper there has gone a different colour." },
+		},
+		paths = {
+			a = { label = "“Write it. We will earn it after.”", text = "She writes it, small. From then on she shoots as if someone were reading over her shoulder.", stats = { damage = 1.16 } },
+			b = { label = "“Leave it empty. Come home instead.”", text = "The table is laid for three that night, and you are the third. Her crews load like a family at a meal.", stats = { damage = 1.08, reload = 0.9 } },
+		},
+	},
+	Perrin = {
+		name = "Perrin Oake", post = "wright", from = "AshenFell", harbour = "ashenfell", fee = 110, look = "Forty and looks sixty. Breathes with care.",
+		hello = "“I work the wood my mother worked. I thought I should see some of it float.”",
+		stats = { timber = 0.7, flood = 0.9 }, note = "Repairs at sea need 30% less timber. Leaks run 10% slower.",
+		chapters = {
+			{ title = "Measured shipments", need = { soundings = 2 }, asks = "Two new entries in the log",
+				text = "Every shipwright of AshenFell takes the medicine. It arrives in measured shipments and it is never for sale. Perrin walked out of the yard with forty doses in a tool bag. There is a row of scratches over the bunk. You count thirty-one." },
+			{ title = "The shift creed", need = { items = { ShipTimber = 6 } }, asks = "Bring six baulks of ship's timber",
+				text = "Perrin wants the timber for no purpose anyone can see, and planes it by lantern light. “I do not expect to see the ship sail,” goes the creed. Perrin says it, looks up at your sails, and stops halfway." },
+			{ title = "Two walls", need = { harbour = "ashenfell" }, asks = "Put in at AshenFell",
+				text = "The temple has a long wall for shipwrights who died of the work. It has a smaller one for those who refused the medicine and died when nature meant them to. Perrin has two doses left, and is reading the smaller wall." },
+		},
+		paths = {
+			a = { label = "“Go in and sign for more.”", text = "Perrin signs. The next shipment is three days early, as if it had been waiting. Nothing is said about the tool bag, and your hull has never been tighter.", stats = { timber = 0.45, flood = 0.7, hullHealth = 1.05 } },
+			b = { label = "“Finish your plank.”", text = "It takes eleven days. The plank goes in under the wheel, where you will stand on it. The name goes up on the smaller wall. Nobody has found a leak in that part of the ship since, or looked for one.", stats = {}, leaves = true, keeps = { hullHealth = 1.12, flood = 0.85 } },
+		},
+	},
+	Maelis = {
+		name = "Maelis Orrin", post = "wright", from = "the bone-shipwrights of Siren's End", harbour = "sirens_end", fee = 160, look = "Resin-stained hands, listens to hulls.",
+		hello = "“Your ship is dead. That is no insult. Most are.”",
+		stats = { hullHealth = 1.06, flood = 0.9 }, note = "Hull 6% stronger. Leaks run 10% slower.",
+		chapters = {
+			{ title = "Part anatomy", need = { soundings = 2 }, asks = "Two new entries in the log",
+				text = "The guild is older than the houses it serves. Its craft is part carpentry, part anatomy and part priesthood. Maelis was put out for asking which part the masters refuse to discuss." },
+			{ title = "The resin", need = { items = { WhaleSinew = 4, WhaleOil = 2 } }, asks = "Bring four coils of whale sinew and two flasks of oil",
+				text = "It cooks for three nights and smells of low tide. On the third the seams of the hull draw together with a sound like someone settling into a chair." },
+			{ title = "The pulse", need = { deep = true }, asks = "Take her out over deep water, out of sight of land",
+				text = "Maelis lies down with an ear to the keelson and stays there through a watch. “Very faint,” Maelis says. “It might be the sea. It is never the sea twice in the same place.”" },
+		},
+		paths = {
+			a = { label = "“Feed it.”", text = "The hull drinks what it is given. She heals a little, in the nights. The hands have agreed not to mention it.", stats = { hullHealth = 1.12, flood = 0.6, dread = 1.08 } },
+			b = { label = "“Let it sleep.”", text = "Maelis packs the resin away and does honest carpentry. It is very good honest carpentry.", stats = { hullHealth = 1.12, timber = 0.7 } },
+		},
+	},
+	Wick = {
+		name = "Wick", post = "lamp", from = "StormWall", harbour = "stormwall", fee = 80, look = "Small, quick, has not slept.",
+		hello = "“Is it always this quiet out here? How do you bear it?”",
+		stats = { lamp = 0.75, waveDamage = 0.92 }, note = "The lantern burns 25% less oil. Waves hurt the hull 8% less.",
+		chapters = {
+			{ title = "The silence", need = { soundings = 1 }, asks = "One new entry in the log",
+				text = "Those born in StormWall hear the storm the way others hear wind. They cannot sleep without it. Wick has taken to lying under the pump." },
+			{ title = "A rod for the mast", need = { items = { Bar_Copper = 3 } }, asks = "Bring three copper bars",
+				text = "The smiths who keep the city's lightning rods pass the method from parent to child and have refused every offer for it. Wick makes one in an afternoon, humming. “My mother talked in her sleep,” says Wick." },
+			{ title = "Weather coming", need = { harbour = "stormwall", soundings = 2 }, asks = "Two more entries, then StormWall",
+				text = "The guild knows about the rod. They are waiting on the pier, very polite, with a hammer. They would like it back, or they would like Wick back." },
+		},
+		paths = {
+			a = { label = "“The rod stays. So does Wick.”", text = "They leave. The rod sings in bad weather, and Wick sleeps under it like a child.", stats = { lamp = 0.75, waveDamage = 0.78 } },
+			b = { label = "“Give them the rod.”", text = "They break it on the pier, and one of them presses a flask into Wick's hand: oil, the city's own. There is a recipe on the label.", stats = { lamp = 0.45, waveDamage = 0.92, dread = 0.92 } },
+		},
+	},
+	Anselm = {
+		name = "Brother Anselm", post = "surgeon", from = "the Viatics", harbour = "hearthholm", fee = 100, look = "Road-mender's back, small neat stitches.",
+		hello = "“I kept a road for twenty years. People still found ways to leave it.”",
+		stats = { losses = 0.7 }, note = "A blow costs 30% fewer hands.",
+		chapters = {
+			{ title = "The book of names", need = { soundings = 2 }, asks = "Two new entries in the log",
+				text = "He writes down everyone the ship loses: name, town, what they were carrying. He asks you for the ones before his time. You are ashamed of how short your answer is." },
+			{ title = "A clean table", need = { gold = 60, items = { Bandage = 5 } }, asks = "Bring five bandages and sixty gold",
+				text = "He scrubs the mess table white and forbids anyone to eat at it. The hands object until the first of them is carried to it and walks away again." },
+			{ title = "The names read out", need = { harbour = "sirens_end" }, asks = "Put in at Siren's End",
+				text = "In Siren's End grief is done at the top of one's voice. Brother Anselm stands on the pier with his book, and has never raised his in his life." },
+		},
+		paths = {
+			a = { label = "“Read them. Loudly.”", text = "He reads until dark. By the end the whole pier is answering. The hands would follow him over the side, and he has asked them not to.", stats = { losses = 0.7, dread = 0.85 } },
+			b = { label = "“Read them to the water.”", text = "He kneels and reads them so low that you hear only the sea. His hands are steadier after it than any you have seen.", stats = { losses = 0.45 } },
+		},
+	},
+	Nerise = {
+		name = "Nerise of the Cradle", post = "petition", from = "the deep-water clergy", harbour = "sirens_end", fee = 120, look = "Salt-white robe, wet at the hem on dry days.",
+		hello = "“I will not ask her for anything. That is why she lets me ask.”",
+		stats = { calm = 1.35 }, note = "The Sailor's Petition calms the hands 35% more.",
+		chapters = {
+			{ title = "Coin, fish and name", need = { soundings = 2 }, asks = "Two new entries in the log",
+				text = "The coin is for the crossing and the fish is for courtesy. The name is the part that costs. Nerise has given hers so often that she looks up a moment late when it is called." },
+			{ title = "No answer", need = { deep = true }, asks = "Take her out over deep water, out of sight of land",
+				text = "She lowers an empty bowl on a line and draws it up full. That is all. “Did she answer?” asks a deckhand. “She did not refuse,” says Nerise, and she is weeping, and very happy." },
+			{ title = "What the clergy cannot work out", need = { soundings = 3, items = { PathCoin = 3 } }, asks = "Three more entries, and three Path Coins",
+				text = "Centuries of clergy have tried to learn by what rule ships are judged. Nerise has a theory. It fits on one side of a coin. She will show it to you, or she will sink it." },
+		},
+		paths = {
+			a = { label = "“Show me.”", text = "You read it. You wish it were longer. The hands see your face and grow calm, which was perhaps the theory.", stats = { calm = 1.35, dread = 0.82 } },
+			b = { label = "“Sink it.”", text = "She lets it go, and the water closes without a ring. Your petitions carry further than they used to.", stats = { calm = 1.8 } },
+		},
+	},
+	Bram = {
+		name = "Bram Hollis", post = "cook", from = "Brewham", harbour = "hearthholm", fee = 50, look = "Wide, red, permanently offended.",
+		hello = "“I have cooked for worse people. Not many.”",
+		stats = { stores = 0.78 }, note = "Stores last 22% longer.",
+		chapters = {
+			{ title = "Principle", need = { soundings = 1 }, asks = "One new entry in the log",
+				text = "Bram mistrusts strangers on principle, and the ship is full of them. He serves them last, he serves them cold, and he knows by the third day who cannot eat onions." },
+			{ title = "The small beer", need = { items = { Ration = 4 }, gold = 20 }, asks = "Bring four rations and twenty gold",
+				text = "There is a cask behind the flour that is not in your books. By the smell it will be ready on Thursday. By his face you have not seen it." },
+			{ title = "Neighbours", need = { harbour = "dalbry", soundings = 1 }, asks = "One more entry, then Dalbry",
+				text = "Somebody on the pier calls your crew something. You do not catch the word. Bram does. It takes four people to get the ladle back, and one of them is you." },
+		},
+		paths = {
+			a = { label = "“Open the cask.”", text = "It is the best thing any of you has drunk. There is singing. There is singing the next night as well.", stats = { stores = 0.78, dread = 0.86 } },
+			b = { label = "“Double the soup.”", text = "He grumbles for a week and never serves a cold plate again.", stats = { stores = 0.55 } },
+		},
+	},
+} :: { [string]: Officer }
+
+-- Parts for the eight slots any yard can fit. The great parts cut from leviathans (LeviathanItems.Fittings) join them at Siren's End.
+Data.PartOrder = { "IronBeak", "DeepKeel", "PaintedEyes", "DrakeSkull", "WaxedSails", "StormCanvas", "IronStrakes", "HidePlating", "RedLantern", "SeamLantern", "AshBowArms", "ShodRudder", "BogOakKeel", "CopperSheath", "WreckBell" }
+Data.Parts = {
+	IronBeak = { name = "Iron Beak", slot = "ram", stats = { ram = 1.15, speed = 0.99 }, note = "Ramming +15%, speed -1%", yard = "ashenfell", color = "#77706A", icon = "charm", rarity = "uncommon",
+		cost = { gold = 110, items = { Bar_Iron = 6 } }, desc = "Volcano-tempered iron over the stem. AshenFell makes them plain and makes them once." },
+	DeepKeel = { name = "Deep Keel", slot = "keel", stats = { slopePull = 0.92, accel = 0.98 }, note = "Climbs waves 8% better, gathers way 2% slower", yard = "dalbry", color = "#6B5236", icon = "charm", rarity = "uncommon",
+		cost = { gold = 90, items = { ShipTimber = 8, Bar_Lead = 3 } }, desc = "A hand's breadth more oak and a seam of lead. She goes up a sea like something with an opinion." },
+	PaintedEyes = { name = "Painted Eyes", slot = "figurehead", stats = { dread = 0.94 }, note = "Dread grows 6% slower", yard = "dalbry", color = "#E9E3D9", icon = "charm", rarity = "common",
+		cost = { gold = 35, items = { ShipTimber = 2 } }, desc = "Two eyes on the bow, so that the ship sees the water before the water sees the ship." },
+	DrakeSkull = { name = "Salt-drake Skull", slot = "figurehead", stats = { dread = 0.88, ram = 1.05 }, note = "Dread grows 12% slower, ramming +5%", yard = "sirens_end", color = "#B6AE97", icon = "charm", rarity = "rare",
+		cost = { gold = 240, items = { WhaleBone = 6, WhaleSinew = 2 } }, desc = "Hunted in the Cradle, boiled in seawater, lashed under the bowsprit. It has seen worse than you will." },
+	WaxedSails = { name = "Waxed Sails", slot = "sails", stats = { sailHealth = 1.25 }, note = "Sails 25% tougher", yard = "dalbry", color = "#D9CDB4", icon = "roll", rarity = "uncommon",
+		cost = { gold = 80, items = { SailCanvas = 8 } }, desc = "Wool and wax, sewn in long bands. Bolts go through them and leave only holes." },
+	StormCanvas = { name = "Storm Canvas", slot = "sails", stats = { speed = 1.04, sailHealth = 1.1 }, note = "Speed +4%, sails 10% tougher", yard = "stormwall", color = "#5F6B73", icon = "roll", rarity = "rare",
+		cost = { gold = 220, items = { SailCanvas = 12, Bar_Copper = 2 } }, desc = "Cut by people who have never had a calm day, and see no reason to plan for one." },
+	IronStrakes = { name = "Iron Strakes", slot = "plating", stats = { hullHealth = 1.12, speed = 0.97 }, note = "Hull +12%, speed -3%", yard = "ashenfell", color = "#77706A", icon = "charm", rarity = "uncommon",
+		cost = { gold = 180, items = { Bar_Iron = 10, ShipTimber = 4 } }, desc = "Bands of iron along the waterline, riveted hot and quenched in the harbour." },
+	HidePlating = { name = "Leviathan-hide Skin", slot = "plating", stats = { hullHealth = 1.1, flood = 0.75 }, note = "Hull +10%, leaks run 25% slower", yard = "sirens_end", color = "#39422F", icon = "roll", rarity = "legendary",
+		cost = { gold = 260, items = { LeviathanHide = 6, WhaleSinew = 4 } }, desc = "Olive black, stretched wet over the planking. Holes in it close halfway, out of habit." },
+	RedLantern = { name = "Red Lantern", slot = "lantern", stats = { dread = 0.88 }, note = "Dread grows 12% slower", yard = "sirens_end", color = "#8F3C3C", icon = "flask", rarity = "uncommon",
+		cost = { gold = 95, items = { Bar_Iron = 2, WhaleOil = 3 } }, desc = "A deep-water lantern of Siren's End. The flame is dark red and does not mind being under water." },
+	SeamLantern = { name = "Seam-plate Lantern", slot = "lantern", stats = { lamp = 0.5, noise = 0.9, dread = 0.94 }, note = "Burns half the oil, heard 10% less, dread 6% slower", yard = "sirens_end", color = "#A9D6DE", icon = "flask", rarity = "legendary",
+		cost = { gold = 280, items = { SeamPlate = 4, Bar_Silver = 2 } }, desc = "Panes cut from her side-plates. Cold light, pale and thin, and it goes on when the oil has not." },
+	AshBowArms = { name = "Ash Bow-arms", slot = "bows", stats = { reload = 0.93 }, note = "Loads 7% faster", yard = "dalbry", color = "#A07C50", icon = "roll", rarity = "uncommon",
+		cost = { gold = 120, items = { ShipTimber = 6, WhaleSinew = 3 } }, desc = "Limbs of mountain ash over the bone. Lighter to draw, quicker to forgive." },
+	ShodRudder = { name = "Iron-shod Rudder", slot = "rudder", stats = { turn = 1.07 }, note = "Turns 7% better", yard = "ashenfell", color = "#5A3B2E", icon = "charm", rarity = "uncommon",
+		cost = { gold = 100, items = { Bar_Iron = 4, ShipTimber = 3 } }, desc = "Longer in the blade and shod at the heel. It answers before you have finished asking." },
+	-- made from what divers bring up (roblox/diving)
+	BogOakKeel = { name = "Bog-oak Keel", slot = "keel", stats = { slopePull = 0.9, waveDamage = 0.92 }, note = "Climbs waves 10% better, 8% less hurt by them", yard = "dalbry", color = "#2E2823", icon = "charm", rarity = "rare",
+		cost = { gold = 180, items = { BogOak = 6, Bar_Lead = 3 } }, desc = "Oak that lay in the dark until it turned black and heavy as iron. It has already been sunk, and is done with it." },
+	CopperSheath = { name = "Copper Sheathing", slot = "plating", stats = { speed = 1.04, flood = 0.9 }, note = "Speed +4%, leaks run 10% slower", yard = "stormwall", color = "#A8693F", icon = "charm", rarity = "rare",
+		cost = { gold = 210, items = { CopperSheathing = 8, Bar_Copper = 2 } }, desc = "Old sheets off old hulls, beaten flat again. Weed finds nothing to hold on to." },
+	WreckBell = { name = "Wreck Bell", slot = "figurehead", stats = { dread = 0.84, noise = 1.08 }, note = "Dread grows 16% slower, heard 8% further", yard = "sirens_end", color = "#5F7F72", icon = "charm", rarity = "rare",
+		cost = { gold = 260, items = { ShipsBell = 1, WhaleSinew = 2 } }, desc = "Rung for one crew already. Yours would rather hear it than the quiet." },
+} :: { [string]: Part }
+
+-- Building stuff for ships, in ItemData's shape. The parts above join them (ShipItems does it).
+Data.Items = {
+	ShipTimber = { name = "Ship's Timber", kind = "material", rarity = "common", stack = 20, icon = "charm", weight = 4, color = "#6B5236", caption = "Ship material",
+		desc = "Seasoned oak, squared and marked with a yard's brand." },
+	SailCanvas = { name = "Sailcloth", kind = "material", rarity = "common", stack = 20, icon = "roll", weight = 2, color = "#D9CDB4", caption = "Ship material",
+		desc = "Heavy cloth, sold by the bolt. It smells of rain before it has ever been in any." },
+	WhaleBone = { name = "Dwarf Whale Bone", kind = "material", rarity = "uncommon", stack = 20, icon = "charm", weight = 5, color = "#B6AE97", caption = "Ship material",
+		desc = "Hunted in the Cradle. Siren's End builds its working fleet of it." },
+	WhaleSinew = { name = "Whale Sinew", kind = "material", rarity = "uncommon", stack = 20, icon = "roll", weight = 1, color = "#7D7053", caption = "Ship material",
+		desc = "Dried, split and twisted. It wants to be short again, which is the whole secret of a rib bow." },
+} :: { [string]: any }
+
+return Data
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.Company', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the rules of a ship's company: hands, officers and their stories, stores, dread, repairs, upgrades and parts. Pure, no instances.
+-- Dependencies: CompanyData, ShipConfig.
+-- Public: Company.clean(saved), .stats(c), .crew(c), .band(c), .quote(c, what, args, harbour) -> cost?, why, .apply(c, what, args, harbour), .tick(c, place, dt), .struck(c, share), .spend(c, weapon),
+--   .dock(c, harbour), .see(c, place), .petition(c, now), .mendCost(c, share, sails, mast), .chapter(c, id, place), .sunk(c), .learn(fittings, items), .part(id), .load(c), .upgradeCost(c, key).
+--
+-- One table per character, saved as it is: numbers and short ids only. Money and items never change in here:
+-- `quote` says what a thing costs, CompanyService takes it from the player, then `apply` does it. No step can half happen.
+
+local Data = require("./CompanyData")
+local ShipConfig = require("./ShipConfig")
+
+local R = Data.Rules
+local clamp, max, min, floor, ceil = math.clamp, math.max, math.min, math.floor, math.ceil
+
+export type Stats = { [string]: number }
+export type Cost = { gold: number, items: { [string]: number } }
+export type Hulk = { lv: { [string]: number }, fit: { [string]: string }, hp: number, sl: number, down: boolean, gift: Stats }
+export type Officer = { ch: number, path: string?, since: number }
+export type Place = { deep: number, shore: number, night: boolean, harbour: string?, beast: boolean }
+export type C = {
+	v: number, ship: string?, ships: { [string]: Hulk }, hands: number, offs: { [string]: Officer }, gone: { [string]: boolean }, past: { [string]: Officer },
+	hold: { [string]: number }, dread: number, lamp: boolean, lost: number, sound: number, seen: { [string]: boolean },
+	eat: number, burn: number, hurt: number, prayed: number, soft: number, steady: boolean, away: number,
+}
+
+local Company = {}
+local VERSION = 1
+
+---------------------------------------------------------------------- saved state
+
+local function num(v: any, lo: number, hi: number, d: number): number
+	return type(v) == "number" and v == v and clamp(v, lo, hi) or d
+end
+
+function Company.new(): C
+	return {
+		v = VERSION, ship = nil, ships = {}, hands = 0, offs = {}, gone = {}, past = {}, hold = { stores = 0, oil = 0, timber = 0, canvas = 0 },
+		dread = 0, lamp = false, lost = 0, sound = 0, seen = {}, eat = 0, burn = 0, hurt = 0, prayed = 0, soft = 1, steady = true, away = 0,
+	}
+end
+
+-- Whatever a save brings back becomes a whole, valid company. Unknown ids are dropped, never an error.
+function Company.clean(raw: any): C
+	local c = Company.new()
+	if type(raw) ~= "table" then
+		return c
+	end
+	for id, s in type(raw.ships) == "table" and raw.ships or {} do
+		if ShipConfig.Hulls[id] and type(s) == "table" then
+			local h: Hulk = { lv = {}, fit = {}, hp = num(s.hp, 0, 1, 1), sl = num(s.sl, 0, 1, 1), down = s.down == true, gift = {} }
+			for key, up in ShipConfig.Upgrades :: any do
+				h.lv[key] = floor(num(type(s.lv) == "table" and s.lv[key], 0, up.levels, 0))
+			end
+			for slot, part in type(s.fit) == "table" and s.fit or {} do
+				if type(part) == "string" and table.find(ShipConfig.Slots, slot) then
+					h.fit[slot] = part -- parts of other systems may not be loaded yet, so the id is kept as it is
+				end
+			end
+			for stat, by in type(s.gift) == "table" and s.gift or {} do
+				if type(by) == "number" then
+					h.gift[stat] = clamp(by, 0.5, 1.5)
+				end
+			end
+			c.ships[id] = h
+		end
+	end
+	c.ship = type(raw.ship) == "string" and c.ships[raw.ship] and raw.ship or next(c.ships)
+	for _, field in { "offs", "past" } do
+		for id, o in type(raw[field]) == "table" and raw[field] or {} do
+			if Data.Officers[id] and type(o) == "table" then
+				(c :: any)[field][id] = { ch = floor(num(o.ch, 0, #Data.Officers[id].chapters, 0)), path = (o.path == "a" or o.path == "b") and o.path or nil, since = num(o.since, 0, 1e6, 0) }
+			end
+		end
+	end
+	for id in type(raw.gone) == "table" and raw.gone or {} do
+		if Data.Officers[id] then
+			c.gone[id] = true
+		end
+	end
+	for id in c.hold do
+		c.hold[id] = floor(num(type(raw.hold) == "table" and raw.hold[id], 0, 999, 0))
+	end
+	for name, on in type(raw.seen) == "table" and raw.seen or {} do
+		if type(name) == "string" and #name < 40 and on then
+			c.seen[name] = true
+		end
+	end
+	c.dread, c.lamp = num(raw.dread, 0, 100, 0), raw.lamp == true
+	c.lost, c.sound = floor(num(raw.lost, 0, 999, 0)), floor(num(raw.sound, 0, 1e6, 0))
+	c.eat, c.burn, c.hurt = num(raw.eat, 0, 1, 0), num(raw.burn, 0, 1, 0), num(raw.hurt, 0, 1, 0)
+	c.prayed, c.soft, c.steady, c.away = num(raw.prayed, 0, 1e12, 0), num(raw.soft, 0.3, 1, 1), raw.steady ~= false, num(raw.away, 0, 1e6, 0)
+	c.hands = floor(num(raw.hands, 0, Company.quarters(c), 0))
+	return c
+end
+
+function Company.hulk(c: C): Hulk?
+	return c.ship and c.ships[c.ship] or nil
+end
+
+function Company.quarters(c: C): number
+	return c.ship and Data.Ships[c.ship].hands or 0
+end
+
+function Company.room(c: C): number
+	return c.ship and Data.Ships[c.ship].hold or 0
+end
+
+function Company.load(c: C): number
+	local n = 0
+	for _, k in c.hold do
+		n += k
+	end
+	return n
+end
+
+---------------------------------------------------------------------- parts and officers
+
+local foreign: { [string]: any } = {}
+
+-- The great parts of the leviathans: { [itemId] = { slot, stats, from } } and their names from ItemData.
+function Company.learn(fittings: any, items: any)
+	for id, f in fittings or {} do
+		local def = items and items[id] or {}
+		foreign[id] = { name = def.name or id, slot = f.slot, stats = f.stats, note = f.note, desc = def.desc or "", great = true, from = f.from, yard = "sirens_end" }
+	end
+end
+
+function Company.part(id: string?): any
+	return id and ((Data.Parts :: any)[id] or foreign[id]) or nil
+end
+
+function Company.greatParts(): { [string]: any }
+	return foreign
+end
+
+function Company.officerAt(c: C, post: string): string?
+	for id in c.offs do
+		if Data.Officers[id].post == post then
+			return id
+		end
+	end
+	return nil
+end
+
+local function officerStats(c: C, id: string): Stats
+	local def, o = Data.Officers[id], c.offs[id]
+	return o.path and (def.paths :: any)[o.path].stats or def.stats
+end
+Company.officerStats = officerStats
+
+local function fold(into: Stats, by: Stats?)
+	for stat, k in by or {} do
+		into[stat] = (into[stat] or 1) * k
+	end
+end
+
+-- Everything that is bolted on, built in or signed on, as multipliers: ShipConfig.Stats and CompanyData.CompanyStats together.
+-- The ids of the parts on the ship, for those who draw it.
+function Company.fitted(c: C): { string }
+	local out = {}
+	local h = Company.hulk(c)
+	for _, slot in ShipConfig.Slots do
+		if h and h.fit[slot] then
+			table.insert(out, h.fit[slot])
+		end
+	end
+	return out
+end
+
+function Company.stats(c: C): Stats
+	local out: Stats = {}
+	local h = Company.hulk(c)
+	if h then
+		for key, up in ShipConfig.Upgrades :: any do
+			local lv = h.lv[key] or 0
+			if lv > 0 then
+				out[up.field] = (out[up.field] or 1) * (1 + up.per * lv)
+			end
+		end
+		for _, id in h.fit do
+			local p = Company.part(id)
+			fold(out, p and p.stats)
+		end
+		fold(out, h.gift)
+	end
+	for id in c.offs do
+		fold(out, officerStats(c, id))
+	end
+	return out
+end
+
+-- What the state of the crew does to the ship just now. Changes at sea, so it stands apart from stats().
+function Company.crew(c: C, out: Stats?): Stats
+	local o: Stats = out or {}
+	local quarters = max(1, Company.quarters(c))
+	local short = clamp(1 - c.hands / quarters / R.HalfCrew, 0, 1) -- 0 with half her hands or more, 1 with nobody
+	local band = Data.Bands[Company.band(c)]
+	local full = Company.room(c) > 0 and Company.load(c) / Company.room(c) or 0
+	local slow = (1 - (1 - R.HalfSpeed) * short)
+	o.speed = slow * (1 - R.LoadSlow * full)
+	o.accel = slow
+	o.turn = band.turn
+	o.reload = (1 + R.HalfReload * short) * band.reload
+	o.brace = band.brace
+	o.load = full -- not a multiplier: 0 to 1, how full the hold is
+	return o
+end
+
+function Company.band(c: C): number
+	local at = 1
+	for i, b in Data.Bands do
+		if c.dread >= b.from then
+			at = i
+		end
+	end
+	return at
+end
+
+---------------------------------------------------------------------- what things cost
+
+local function cost(gold: number, items: { [string]: number }?): Cost
+	return { gold = max(0, ceil(gold)), items = items and table.clone(items) or {} }
+end
+
+function Company.upgradeCost(c: C, key: string): (Cost?, string?)
+	local h, up = Company.hulk(c), (ShipConfig.Upgrades :: any)[key]
+	if not h or not up then
+		return nil, "You have no ship."
+	end
+	local lv = (h.lv[key] or 0) + 1
+	if lv > up.levels then
+		return nil, "There is nothing left to improve."
+	end
+	local tier = ShipConfig.hull(c.ship :: string).tier
+	local items = {}
+	for _, id in up.parts do
+		items[id] = R.UpgradeParts * lv
+	end
+	if lv == up.levels then
+		items[up.last] = 1
+	end
+	return cost(R.UpgradeGold * tier * lv, items), nil
+end
+
+function Company.yardRepair(c: C, harbour: string): number
+	local h = Company.hulk(c)
+	if not h then
+		return 0
+	end
+	local hull = ShipConfig.hull(c.ship :: string)
+	return ceil(((1 - h.hp) * hull.hullHealth + (1 - h.sl) * hull.sailHealth * 0.5) * R.YardGold * Data.Harbours[harbour].repair)
+end
+
+-- Is the next chapter of an officer's story open here? Returns whether, what is missing, and the chapter.
+function Company.chapter(c: C, id: string, place: Place?): (boolean, string?, any)
+	local def, o = Data.Officers[id], c.offs[id]
+	if not def or not o then
+		return false, "Not aboard.", nil
+	end
+	local ch = def.chapters[o.ch + 1]
+	if not ch then
+		return false, nil, nil
+	end
+	local n = ch.need
+	if n.soundings and c.sound - o.since < n.soundings then
+		return false, ch.asks, ch
+	elseif n.harbour and (not place or place.harbour ~= n.harbour) then
+		return false, ch.asks, ch
+	elseif n.deep and (not place or place.deep < 0.5) then
+		return false, ch.asks, ch
+	end
+	return true, nil, ch
+end
+
+type Deal = { quote: (C, any, string?, Place?) -> (Cost?, string?), apply: (C, any, string?) -> string? }
+local Deals: { [string]: Deal } = {}
+
+local function harbourOf(id: string?): any
+	return id and Data.Harbours[id] or nil
+end
+
+Deals.buyShip = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h = harbourOf(at)
+		if not h or not table.find(h.hulls, a.id) then
+			return nil, "She is not built here."
+		elseif c.ships[a.id] then
+			return nil, "You own one already."
+		end
+		local s = Data.Ships[a.id]
+		return cost(s.gold, s.items), nil
+	end,
+	apply = function(c: C, a: any): string?
+		local lv = {}
+		for key in ShipConfig.Upgrades :: any do
+			lv[key] = 0
+		end
+		c.ships[a.id] = { lv = lv, fit = {}, hp = 1, sl = 1, down = false, gift = {} }
+		c.ship = c.ship or a.id
+		return ShipConfig.hull(a.id).name .. " is yours."
+	end,
+}
+
+Deals.pickShip = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		if not harbourOf(at) or not c.ships[a.id] or c.ship == a.id then
+			return nil, "Not that one."
+		elseif Company.load(c) > Data.Ships[a.id].hold then
+			return nil, "Her hold is too small for what you carry."
+		end
+		return cost(0), nil
+	end,
+	apply = function(c: C, a: any): string?
+		c.ship = a.id
+		c.hands = min(c.hands, Company.quarters(c)) -- the rest stay ashore, paid
+		return nil
+	end,
+}
+
+Deals.raise = {
+	quote = function(c: C, _a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h = Company.hulk(c)
+		if not harbourOf(at) or not h or not h.down then
+			return nil, "She is afloat."
+		end
+		return cost(Data.Ships[c.ship :: string].gold * R.Raise), nil
+	end,
+	apply = function(c: C, _a: any): string?
+		local h = Company.hulk(c) :: Hulk
+		h.down, h.hp, h.sl = false, 0.6, 0.6
+		return "She is afloat again, and she remembers it."
+	end,
+}
+
+Deals.repair = {
+	quote = function(c: C, _a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h = Company.hulk(c)
+		if not harbourOf(at) or not h then
+			return nil, "No yard here."
+		elseif h.down then
+			return nil, "She lies on the bottom. Raise her first."
+		elseif h.hp >= 1 and h.sl >= 1 then
+			return nil, "She is whole."
+		end
+		return cost(Company.yardRepair(c, at :: string)), nil
+	end,
+	apply = function(c: C, _a: any): string?
+		local h = Company.hulk(c) :: Hulk
+		h.hp, h.sl = 1, 1
+		return "She is whole again."
+	end,
+}
+
+Deals.upgrade = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h, up = harbourOf(at), (ShipConfig.Upgrades :: any)[a.key]
+		local price, why = Company.upgradeCost(c, a.key)
+		if not price or not h or not up then
+			return nil, why or "No yard here."
+		end
+		local lv = (Company.hulk(c) :: Hulk).lv[a.key] + 1
+		if lv == up.levels and not h.bone then
+			return nil, "Only the bone-shipwrights of Siren's End work leviathan bone."
+		elseif lv > h.levels then
+			return nil, "Beyond this yard. Try a bigger one."
+		end
+		return price, nil
+	end,
+	apply = function(c: C, a: any): string?
+		local h = Company.hulk(c) :: Hulk
+		h.lv[a.key] += 1
+		return nil
+	end,
+}
+
+-- a.id: an item the player carries. The old part goes back into the pack (the service does that from what quote returned).
+Deals.fit = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h, p = Company.hulk(c), Company.part(a.id)
+		if not harbourOf(at) or not h or not p then
+			return nil, "No yard here."
+		elseif p.great and not Data.Harbours[at :: string].bone then
+			return nil, "Only the bone-shipwrights of Siren's End fit such a part."
+		elseif h.fit[p.slot] == a.id then
+			return nil, "She carries it already."
+		end
+		return cost(0, { [a.id] = 1 }), nil
+	end,
+	apply = function(c: C, a: any): string?
+		local h, p = Company.hulk(c) :: Hulk, Company.part(a.id)
+		local old = h.fit[p.slot]
+		h.fit[p.slot] = a.id
+		return old and "give:" .. old or nil
+	end,
+}
+
+Deals.unfit = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h = Company.hulk(c)
+		if not harbourOf(at) or not h or not h.fit[a.slot] then
+			return nil, "Nothing is fitted there."
+		end
+		return cost(0), nil
+	end,
+	apply = function(c: C, a: any): string?
+		local h = Company.hulk(c) :: Hulk
+		local old = h.fit[a.slot]
+		h.fit[a.slot] = nil
+		return "give:" .. old
+	end,
+}
+
+Deals.buyPart = {
+	quote = function(_c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local p = (Data.Parts :: any)[a.id]
+		if not p or not harbourOf(at) or p.yard ~= at then
+			return nil, "Not made here."
+		end
+		return cost(p.cost.gold, p.cost.items), nil
+	end,
+	apply = function(_c: C, a: any): string?
+		return "give:" .. a.id
+	end,
+}
+
+local function count(n: any): number?
+	return type(n) == "number" and n == floor(n) and n >= 1 and n <= 99 and n or nil
+end
+
+Deals.buy = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h, n = harbourOf(at), count(a.n)
+		if not h or not n or not Data.Goods[a.id] or not c.ship then
+			return nil, "Not sold here."
+		elseif Company.load(c) + n > Company.room(c) then
+			return nil, "The hold is full."
+		end
+		return cost(h.prices[a.id] * n), nil
+	end,
+	apply = function(c: C, a: any): string?
+		c.hold[a.id] += a.n
+		return nil
+	end,
+}
+
+-- from the pack into the hold: whale oil fills several flasks
+Deals.stow = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local g = Data.Goods[a.id]
+		if not harbourOf(at) or not g or not g.item or not c.ship then
+			return nil, "That does not go into the hold."
+		elseif Company.load(c) + g.per > Company.room(c) then
+			return nil, "The hold is full."
+		end
+		return cost(0, { [g.item] = 1 }), nil
+	end,
+	apply = function(c: C, a: any): string?
+		c.hold[a.id] += Data.Goods[a.id].per
+		return nil
+	end,
+}
+
+-- over the side, to make room; works at sea as well
+Deals.drop = {
+	quote = function(c: C, a: any, _at: string?, _place: Place?): (Cost?, string?)
+		if not Data.Goods[a.id] or c.hold[a.id] < (count(a.n) or 1e9) then
+			return nil, "You have none."
+		end
+		return cost(0), nil
+	end,
+	apply = function(c: C, a: any): string?
+		c.hold[a.id] -= a.n
+		return nil
+	end,
+}
+
+Deals.hands = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h, n = harbourOf(at), count(a.n)
+		if not h or not n or not c.ship then
+			return nil, "Nobody signs on here."
+		elseif c.hands + n > Company.quarters(c) then
+			return nil, "There are no more berths."
+		end
+		return cost(h.hand * n), nil
+	end,
+	apply = function(c: C, a: any): string?
+		c.hands += a.n
+		return nil
+	end,
+}
+
+Deals.hire = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		local def = Data.Officers[a.id]
+		if not def or def.harbour ~= at then
+			return nil, "Not here."
+		elseif c.gone[a.id] or c.offs[a.id] then
+			return nil, "Already spoken for."
+		elseif not c.ship then
+			return nil, "\"Officer of what?\""
+		elseif Company.officerAt(c, def.post) then
+			return nil, "That post is taken."
+		end
+		local n = 0
+		for _ in c.offs do
+			n += 1
+		end
+		if n >= Data.Ships[c.ship].posts then
+			return nil, "No cabin left on this ship."
+		end
+		return cost(def.fee), nil
+	end,
+	apply = function(c: C, a: any): string?
+		c.offs[a.id] = c.past[a.id] or { ch = 0, path = nil, since = c.sound }
+		c.past[a.id] = nil
+		return Data.Officers[a.id].name .. " comes aboard."
+	end,
+}
+
+-- An officer put ashore waits where you met. The story keeps its place; only the fee is asked again.
+Deals.dismiss = {
+	quote = function(c: C, a: any, at: string?, _place: Place?): (Cost?, string?)
+		if not harbourOf(at) or not c.offs[a.id] then
+			return nil, "Not here."
+		end
+		return cost(0), nil
+	end,
+	apply = function(c: C, a: any): string?
+		c.past[a.id] = c.offs[a.id]
+		c.offs[a.id] = nil
+		return nil
+	end,
+}
+
+Deals.story = {
+	quote = function(c: C, a: any, _at: string?, place: Place?): (Cost?, string?)
+		local open, why, ch = Company.chapter(c, a.id, place)
+		if not open then
+			return nil, why or "Nothing more to tell."
+		end
+		return cost(ch.need.gold or 0, ch.need.items), nil
+	end,
+	apply = function(c: C, a: any): string?
+		local o = c.offs[a.id]
+		o.ch += 1
+		o.since = c.sound
+		return nil
+	end,
+}
+
+Deals.choose = {
+	quote = function(c: C, a: any, _at: string?, _place: Place?): (Cost?, string?)
+		local o = c.offs[a.id]
+		if not o or o.path or o.ch < #Data.Officers[a.id].chapters or (a.path ~= "a" and a.path ~= "b") then
+			return nil, "Not yet."
+		end
+		return cost(0), nil
+	end,
+	apply = function(c: C, a: any): string?
+		local path = (Data.Officers[a.id].paths :: any)[a.path]
+		c.offs[a.id].path = a.path
+		if path.leaves then
+			c.offs[a.id] = nil
+			c.gone[a.id] = true
+			local h = Company.hulk(c)
+			if h then
+				fold(h.gift, path.keeps)
+			end
+		end
+		return nil
+	end,
+}
+
+Deals.funeral = {
+	quote = function(c: C, _a: any, at: string?, _place: Place?): (Cost?, string?)
+		local h = harbourOf(at)
+		if not h or not h.funeral then
+			return nil, "Nobody here would raise their voice."
+		elseif c.lost < 1 then
+			return nil, "Nobody to mourn."
+		end
+		return cost(R.FuneralGold * c.lost), nil
+	end,
+	apply = function(c: C, _a: any): string?
+		c.lost, c.dread, c.soft = 0, 0, min(c.soft, R.FuneralDread)
+		return "Their names are read until dark. The whole pier answers."
+	end,
+}
+
+Deals.lamp = {
+	quote = function(c: C, _a: any, _at: string?, _place: Place?): (Cost?, string?)
+		if not c.lamp and c.hold.oil < 1 then
+			return nil, "There is no oil for it."
+		end
+		return cost(0), nil
+	end,
+	apply = function(c: C, _a: any): string?
+		c.lamp = not c.lamp
+		return nil
+	end,
+}
+
+-- harbour: the id of the pier the captain stands at, or nil at sea. Only story, choose, lamp and drop work out there.
+function Company.quote(c: C, what: string, args: any, harbour: string?, place: Place?): (Cost?, string?)
+	local d = Deals[what]
+	if not d or type(args) ~= "table" then
+		return nil, "Not possible."
+	end
+	return d.quote(c, args, harbour, place)
+end
+
+-- Only after quote said yes and the price was paid. Returns a line to show, or "give:<itemId>".
+function Company.apply(c: C, what: string, args: any, harbour: string?): string?
+	return Deals[what].apply(c, args, harbour)
+end
+
+---------------------------------------------------------------------- at sea
+
+-- How fast dread moves here, per minute, and why (for the screen: the one strongest reason).
+function Company.dreadRate(c: C, at: Place, stats: Stats): (number, string)
+	if at.harbour then
+		return R.Harbour, "In harbour"
+	end
+	local up, why = 0, ""
+	if at.shore < R.Shelf and not at.beast then
+		up = R.Coast
+		why = "Land in sight"
+	else
+		local dark = R.Deep * at.deep + (at.night and R.Night or 0)
+		local lit = c.lamp and c.hold.oil > 0
+		up = dark * (lit and R.Lit or 1)
+		why = at.night and (lit and "Night, by lantern" or "Night, and no light") or at.deep > 0.3 and "Deep water" or "Open sea"
+	end
+	if at.beast then
+		up += R.Beast
+		why = "Something is beside the ship"
+	end
+	if c.hold.stores < 1 and c.hands > 0 then
+		up = max(up, 0) + R.Hungry
+		why = at.beast and why or "The stores are gone"
+	end
+	if c.hands < Company.quarters(c) * R.HalfCrew and up > 0 then
+		up += R.Short
+	end
+	return up > 0 and up * (stats.dread or 1) * c.soft or up, why
+end
+
+-- Moves dread and says what follows from it: { kind, ... } records in `out`.
+function Company.addDread(c: C, by: number, out: { any })
+	local was = Company.band(c)
+	c.dread = clamp(c.dread + by, 0, R.Break)
+	local now = Company.band(c)
+	if now > was then
+		table.insert(out, { kind = "band", band = now })
+	elseif now < was then
+		table.insert(out, { kind = "calmer", band = now })
+	end
+	if c.dread < R.Break then
+		return
+	end
+	local mate = Company.officerAt(c, "mate")
+	local o = mate and c.offs[mate]
+	if c.steady and o and (o.path or o.ch >= 2) then
+		-- a mate who has told you most of the story stands between you and them, once a voyage
+		c.steady, c.dread = false, R.Break - R.Steady
+		table.insert(out, { kind = "steadied", officer = mate })
+		return
+	end
+	local left = ceil(c.hands * R.BreakHands)
+	c.hands -= left
+	c.dread = R.AfterBreak
+	table.insert(out, { kind = "break", hands = left, seconds = R.BreakSeconds })
+end
+
+-- One beat of the clock (about once a second) while the ship is out. Returns what the crew has to say about it.
+function Company.tick(c: C, at: Place, dt: number, stats: Stats): { any }
+	local out: { any } = {}
+	local m = dt / 60
+	if not at.harbour then
+		c.away += dt
+		if c.hands > 0 and c.hold.stores > 0 then
+			c.eat += c.hands * R.StoresPerHand * (stats.stores or 1) * m
+			while c.eat >= 1 and c.hold.stores > 0 do
+				c.eat -= 1
+				c.hold.stores -= 1
+				if c.hold.stores == 0 then
+					table.insert(out, { kind = "hungry" })
+				elseif c.hold.stores == 3 then
+					table.insert(out, { kind = "low", good = "stores" })
+				end
+			end
+		end
+		if c.lamp then
+			c.burn += R.Lamp * (stats.lamp or 1) * m
+			while c.burn >= 1 and c.hold.oil > 0 do
+				c.burn -= 1
+				c.hold.oil -= 1
+			end
+			if c.hold.oil <= 0 then
+				c.lamp, c.burn = false, 0
+				table.insert(out, { kind = "dark" })
+			end
+		end
+	end
+	Company.addDread(c, (Company.dreadRate(c, at, stats)) * m, out)
+	return out
+end
+
+-- A blow took `share` of the whole hull (after bracing). Some of the hands go with it. Returns how many.
+function Company.struck(c: C, share: number, stats: Stats, out: { any }): number
+	c.hurt += Company.quarters(c) * R.Losses * share * (stats.losses or 1)
+	local n = min(floor(c.hurt), c.hands)
+	c.hurt -= floor(c.hurt)
+	if n > 0 then
+		c.hands -= n
+		c.lost += n
+		table.insert(out, { kind = "lost", hands = n })
+		Company.addDread(c, n * R.Lost * (stats.dread or 1), out)
+	end
+	return n
+end
+
+-- Oil for one volley. false: there is not enough.
+function Company.spend(c: C, weapon: string, stats: Stats): boolean
+	local need = (R.Spend :: any)[weapon]
+	if not need then
+		return true
+	end
+	local n = max(1, math.round(need * (stats.oil or 1)))
+	if c.hold.oil < n then
+		return false
+	end
+	c.hold.oil -= n
+	return true
+end
+
+-- The Sailor's Petition: coin, fish and name. The coin comes from the pack (the service takes it), the fish from the stores.
+function Company.petition(c: C, now: number): (boolean, string?)
+	if now - c.prayed < R.PetitionEvery then
+		return false, ("She has your name already. Wait %d minutes."):format(ceil((R.PetitionEvery - (now - c.prayed)) / 60))
+	elseif c.hold.stores < 1 then
+		return false, "There is no fish left to give."
+	end
+	return true, nil
+end
+
+function Company.petitioned(c: C, now: number, stats: Stats, out: { any })
+	c.prayed = now
+	c.hold.stores -= 1
+	c.soft = min(c.soft, R.PetitionSea)
+	Company.addDread(c, R.PetitionDread * (stats.calm or 1), out)
+end
+
+-- One step of repairs at sea. hull, sails: shares left; mast: does it stand. Returns what it takes, or nil and why.
+function Company.mendCost(c: C, hull: number, sails: number, mast: boolean, stats: Stats): ({ timber: number, canvas: number, hull: number, sails: number, mast: boolean }?, string?)
+	if c.hands < 1 then
+		return nil, "There is nobody to do it."
+	end
+	local ready = hull >= ShipConfig.Combat.MastHealth + 0.02 and sails >= ShipConfig.Combat.MastSails + 0.02
+	if not mast and ready then
+		local t = max(1, math.round(R.MastTimber * (stats.timber or 1)))
+		if c.hold.timber < t or c.hold.canvas < R.MastCanvas then
+			return nil, ("A new mast takes %d timber and %d sailcloth."):format(t, R.MastCanvas)
+		end
+		return { timber = t, canvas = R.MastCanvas, hull = 0, sails = 0, mast = true }, nil
+	end
+	if hull < R.MendMost and c.hold.timber > 0 then
+		return { timber = R.MendTimber * (stats.timber or 1), canvas = 0, hull = min(R.MendShare, R.MendMost - hull), sails = 0, mast = false }, nil
+	elseif sails < R.MendMost and c.hold.canvas > 0 then
+		return { timber = 0, canvas = 1, hull = 0, sails = min(R.MendShare * 2, R.MendMost - sails), mast = false }, nil
+	elseif hull >= R.MendMost and sails >= R.MendMost then
+		return nil, "The rest needs a yard."
+	end
+	return nil, hull < R.MendMost and "There is no timber left." or "There is no sailcloth left."
+end
+
+-- Hands work faster when there are more of them.
+function Company.mendSeconds(c: C): number
+	return R.MendSeconds / clamp(c.hands / max(1, Company.quarters(c)), 0.35, 1)
+end
+
+---------------------------------------------------------------------- coming home
+
+-- A place on the chart or a harbour seen for the first time. Officers count these.
+function Company.see(c: C, place: string): boolean
+	if c.seen[place] then
+		return false
+	end
+	c.seen[place] = true
+	c.sound += 1
+	return true
+end
+
+function Company.wages(c: C): number
+	local n = c.hands * R.Wage
+	for _ in c.offs do
+		n += R.OfficerWage
+	end
+	return n
+end
+
+-- Tied up after a voyage. paid: could the captain pay. Unpaid, half the hands walk down the pier.
+function Company.dock(c: C, paid: boolean): number
+	c.steady, c.away = true, 0
+	c.soft = min(1, c.soft < 1 and c.dread < 25 and 1 or c.soft)
+	if paid then
+		return 0
+	end
+	local left = ceil(c.hands / 2)
+	c.hands -= left
+	return left
+end
+
+-- She went down. The hold is lost, half the hands, never an officer: they are hard to drown. Hull upgrades and parts stay with the wreck and come up with it.
+function Company.sunk(c: C)
+	local h = Company.hulk(c)
+	if not h then
+		return
+	end
+	local gone = floor(c.hands * R.SunkHands)
+	c.hands -= gone
+	c.lost += gone
+	for id in c.hold do
+		c.hold[id] = 0
+	end
+	h.down, h.hp, h.sl, c.lamp = true, 0, 0, false
+	c.dread = max(c.dread, 50)
+end
+
+return Company
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipItems', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: ship materials and ship parts in ItemData's shape, so the pack, the F2 menu and GiveItem know them.
+-- Dependencies: CompanyData. ItemData merges .Items (patch marker [ElysiumShips]).
+-- Public: .Items { [itemId] = def }.
+
+local Data = require("./CompanyData")
+
+local M = { Items = {} :: { [string]: any } }
+
+for id, d in Data.Items do
+	local def = table.clone(d)
+	def.iconColor, def.color = Color3.fromHex(d.color), nil
+	M.Items[id] = def
+end
+for id, p in Data.Parts :: any do
+	M.Items[id] = {
+		name = p.name, kind = "material", rarity = p.rarity, stack = 1, weight = 20, icon = p.icon, iconColor = Color3.fromHex(p.color),
+		caption = "Ship part", desc = p.desc .. " " .. p.note .. ".",
+	}
+end
+
+return M
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.CompanyClient', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the ship's book (ship, crew, hold, yard, log) at a harbour or at the wheel, and the crew's plate on the HUD at sea.
+-- Dependencies: ReplicatedStorage.Ships (Company, CompanyData, ShipConfig), CompanyRemotes, ElysiumUI, ItemData; optional Leviathans.LeviathanItems, ShipMeshes.
+-- Public: CompanyClient.start(), .open(tab?), .close(), .act(what, args?), .isOpen().
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Ships = script.Parent :: any
+local Company = require(Ships.Company) :: any
+local Data = require(Ships.CompanyData) :: any
+local ShipConfig = require(Ships.ShipConfig) :: any
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
+
+local C, R = UI.Color, Data.Rules
+local V2, U, off = Vector2.new, UDim2.new, UDim2.fromOffset
+local RIGHT, TOP = Enum.TextXAlignment.Right, Enum.TextYAlignment.Top
+local ROW, H_ALIGN = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment
+
+local CFG = {
+	Width = 780, Height = 800, Left = 424, -- the book, and its left page
+	TABS = { { "Ship", "ship" }, { "Crew", "crew" }, { "Hold", "hold" }, { "Yard", "yard" }, { "Log", "log" } },
+	-- where the eight slots sit above and below the drawing of the ship, in pixels of the left page
+	SLOTS = ({
+		figurehead = { 0, 0 }, lantern = { 123, 0 }, sails = { 245, 0 }, bows = { 368, 0 }, ram = { 0, 376 }, plating = { 123, 376 }, keel = { 245, 376 }, rudder = { 368, 376 },
+	} :: any) :: { [string]: { number } },
+	SlotNames = { ram = "Ram", keel = "Keel", figurehead = "Figurehead", sails = "Sails", plating = "Plating", lantern = "Lantern", bows = "Bows", rudder = "Rudder" },
+	-- stat lines on the ship page: { name, key, lower is better }
+	STATS = {
+		{ "Hull", "hullHealth" }, { "Speed", "speed" }, { "Turning", "turn" }, { "Gathers way", "accel" }, { "Bolt damage", "damage" }, { "Loading", "reload", true },
+		{ "Ramming", "ram" }, { "Hurt by waves", "waveDamage", true }, { "Leaks", "flood", true }, { "Heard from afar", "noise", true }, { "Dread grows", "dread", true },
+		{ "Stores used", "stores", true }, { "Hands lost", "losses", true },
+	},
+	Regions = ({
+		orchard = "The Orchard's Sea", storm = "The Western Waters", north = "The Beleth Sea", reefs = "The Eastern Reefs", south = "The Southern Deep", cradle = "The Cradle", bay = "The Fishing Bay", sunless = "The Sunless Sea",
+	} :: any) :: { [string]: string },
+}
+
+local CompanyClient = {}
+local remotes: any
+local view: any = nil -- the server's last word (CompanyService.view)
+local gui: any, book: any, dock: any, hud: any
+local tab = "ship"
+local slot: string? = nil -- picked on the ship page
+local officer: string? = nil -- picked on the crew page
+local tale: any = nil -- a chapter or an ending being read: { title, text, id }
+local isOpen, busy = false, false
+local render: () -> ()
+
+---------------------------------------------------------------------- small pieces
+
+local function frame(parent: any, pos: UDim2, size: UDim2, props: any?): any
+	local f = UI.new("Frame", { BackgroundTransparency = 1, BorderSizePixel = 0, Position = pos, Size = size, Parent = parent })
+	for k, v in props or {} do
+		f[k] = v
+	end
+	return f
+end
+
+local function wrap(kind: string, text: string, parent: any, order: number?, props: any?): any
+	local t = UI.text(kind, text, { TextWrapped = true, AutomaticSize = Enum.AutomaticSize.Y, Size = U(1, 0, 0, 0), TextYAlignment = TOP, LayoutOrder = order or 0, Parent = parent })
+	for k, v in props or {} do
+		t[k] = v
+	end
+	return t
+end
+
+local function column(parent: any, pos: UDim2, size: UDim2, gap: number): any
+	local f = frame(parent, pos, size)
+	UI.list(f, gap)
+	return f
+end
+
+local function scroller(parent: any, pos: UDim2, size: UDim2, gap: number): any
+	local s = UI.new("ScrollingFrame", {
+		Position = pos, Size = size, BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4, ScrollBarImageColor3 = C.WineSoft,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = U(), ScrollingDirection = Enum.ScrollingDirection.Y, Parent = parent,
+	})
+	UI.list(s, gap)
+	return s
+end
+
+local function itemName(id: string): string
+	local def = Items[id] or Company.part(id)
+	return def and def.name or id
+end
+
+local function percent(k: number): string
+	local n = math.round((k - 1) * 100)
+	return n == 0 and "as built" or (n > 0 and "+" or "\u{2212}") .. math.abs(n) .. "%"
+end
+
+-- What a thing costs, line by line; what is missing stands in alarm. Returns whether it can be paid.
+local function costLines(cost: any): (string, boolean)
+	local out, ok = {}, true
+	local function part(text: string, has: boolean)
+		ok = ok and has
+		table.insert(out, has and text or ('<font color="#%s">%s</font>'):format(C.Alarm:ToHex(), text))
+	end
+	if cost.gold > 0 then
+		part(cost.gold .. " g", view.gold >= cost.gold)
+	end
+	local ids = {}
+	for id in cost.items do
+		table.insert(ids, id)
+	end
+	table.sort(ids)
+	for _, id in ids do
+		local have, need = view.have[id] or view.parts[id] or 0, cost.items[id]
+		part(("%s %d / %d"):format(itemName(id), have, need), have >= need)
+	end
+	return #out == 0 and "Free" or table.concat(out, "  ·  "), ok
+end
+
+local function quote(what: string, args: any): (any, string?)
+	return Company.quote(view.c, what, args, view.place.harbour, view.place)
+end
+
+local function run(what: string, args: any?)
+	CompanyClient.act(what, args)
+end
+
+-- A button that asks the server for `what`; greyed, with the reason beside it, when the rules say no.
+local function deal(parent: any, label: string, what: string, args: any, props: any, variant: string?): (any, string?, boolean)
+	local cost, why = quote(what, args)
+	local ok = cost ~= nil
+	if cost then
+		local _, pays = costLines(cost)
+		ok = pays
+	end
+	local b = UI.button(label, function()
+		if ok then
+			run(what, args)
+		end
+	end, props, variant)
+	b.Active = ok
+	b.Parent = parent
+	return b, why, ok
+end
+
+local function bar(parent: any, label: string, value: string, share: number, color: Color3, order: number?): any
+	local f = UI.new("Frame", { BackgroundTransparency = 1, Size = U(1, 0, 0, 32), LayoutOrder = order or 0, Parent = parent })
+	UI.text("HudLabel", label, { Size = U(0.6, 0, 0, 16), Parent = f })
+	UI.text("HudValue", value, { Size = U(0.4, 0, 0, 16), Position = U(0.6, 0, 0, 0), TextXAlignment = RIGHT, Parent = f })
+	local back = UI.new("Frame", { BackgroundColor3 = C.Surface2, BorderSizePixel = 0, Size = U(1, 0, 0, 8), Position = off(0, 20), Parent = f })
+	UI.new("Frame", { Name = "Fill", BackgroundColor3 = color, BorderSizePixel = 0, Size = UDim2.fromScale(math.clamp(share, 0, 1), 1), Parent = back })
+	return f
+end
+
+local function tile(parent: any, props: any, selected: boolean, onClick: () -> ()): any
+	local b = UI.new("TextButton", { AutoButtonColor = false, Text = "", BorderSizePixel = 0, BackgroundColor3 = selected and C.Wine or C.Surface2, BackgroundTransparency = selected and UI.Alpha.Wash or 0 })
+	UI.corner(b, UI.RadiusXS)
+	UI.stroke(b, selected and C.WineSoft or C.Rule)
+	UI.selectable(b)
+	b.Activated:Connect(onClick)
+	for k, v in props do
+		b[k] = v
+	end
+	b.Parent = parent
+	return b
+end
+
+local function hulk(): any
+	return Company.hulk(view.c)
+end
+
+---------------------------------------------------------------------- the ship page
+
+local function drawing(parent: any, hullId: string)
+	-- the real ship, from the side: one viewport, only while this page is open
+	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
+	local model = meshes and meshes:FindFirstChild(hullId)
+	if not model then
+		return
+	end
+	local vp = UI.new("ViewportFrame", {
+		Name = "Drawing", BackgroundTransparency = 1, Position = off(0, 86), Size = off(CFG.Left, 278), Ambient = C.InkSoft, LightColor = C.Ink, LightDirection = Vector3.new(1, -1, -1), Parent = parent,
+	})
+	vp:SetAttribute("Hull", hullId)
+	local shown = model:Clone()
+	local fits = (meshes :: Instance):FindFirstChild(hullId .. "Fits")
+	for _, slotId in ShipConfig.Slots do
+		local id = hulk().fit[slotId]
+		for _, tail in id and fits and { "", "Dark", "Light" } or {} do
+			local mesh = (fits :: Instance):FindFirstChild("Fit_" .. id .. tail)
+			if mesh then
+				mesh:Clone().Parent = shown
+			end
+		end
+	end
+	shown.Parent = vp
+	local hull, cam = ShipConfig.hull(hullId), Instance.new("Camera")
+	cam.FieldOfView = 14
+	local mid = Vector3.new(0, hull.mast.top * 0.42, 0)
+	cam.CFrame = CFrame.lookAt(mid + Vector3.new(-hull.length * 4.2, hull.length * 0.5, -hull.length * 1.5), mid)
+	cam.Parent = vp
+	vp.CurrentCamera = cam
+end
+
+local function partCard(parent: any, id: string, order: number)
+	local p = Company.part(id)
+	local card = UI.panel({ Size = U(1, 0, 0, 0), AutomaticSize = Enum.AutomaticSize.Y, LayoutOrder = order, Parent = parent }, { raised = true })
+	UI.padding(card, 10, 12)
+	UI.list(card, 4)
+	wrap("CardTitle", p.name, card, 1)
+	local note = p.note
+	if not note then
+		-- a leviathan's part brings its own words; the numbers are read from its stats
+		local out = {}
+		for stat, k in p.stats do
+			table.insert(out, ("%s %s"):format(stat, percent(k)))
+		end
+		note = table.concat(out, ", ")
+	end
+	wrap("Small", p.great and p.desc or note, card, 2)
+	if not p.great then
+		wrap("Document", p.desc, card, 3, { TextSize = 15, TextColor3 = C.InkSoft })
+	end
+	return card
+end
+
+local function slotPage(right: any, at: string)
+	local list = scroller(right, off(0, 0), U(1, 0, 1, 0), 8)
+	UI.text("Eyebrow", CFG.SlotNames[at], { LayoutOrder = 1, Parent = list })
+	local h = hulk()
+	local on = h.fit[at]
+	if on then
+		local card = partCard(list, on, 2)
+		deal(card, "Take it off", "unfit", { slot = at }, { Size = U(1, 0, 0, 32), LayoutOrder = 9 })
+	else
+		wrap("Small", "Nothing is fitted here.", list, 2)
+	end
+	local order = 10
+	local function offer(id: string)
+		local p = Company.part(id)
+		if p.slot ~= at or id == on then
+			return
+		end
+		local have, sold = (view.parts[id] or 0) > 0, p.yard == view.place.harbour and not p.great
+		if not have and not sold then
+			return
+		end
+		order += 1
+		local card = partCard(list, id, order)
+		if have then
+			local _, why = deal(card, "Fit it", "fit", { id = id }, { Size = U(1, 0, 0, 32), LayoutOrder = 9 }, "primary")
+			if why then
+				wrap("Small", why, card, 10, { TextColor3 = C.Alarm })
+			end
+		else
+			local cost = quote("buyPart", { id = id })
+			wrap("Small", (costLines(cost)), card, 8)
+			deal(card, "Have it made", "buyPart", { id = id }, { Size = U(1, 0, 0, 32), LayoutOrder = 9 })
+		end
+	end
+	for _, id in Data.PartOrder do
+		offer(id)
+	end
+	for id in Company.greatParts() do
+		offer(id)
+	end
+	if order == 10 then
+		local yards = {}
+		for _, id in Data.PartOrder do
+			local p = Data.Parts[id]
+			if p.slot == at and id ~= on then
+				table.insert(yards, p.name .. ": " .. Data.Harbours[p.yard].name)
+			end
+		end
+		wrap("Small", #yards > 0 and "Made elsewhere:\n" .. table.concat(yards, "\n") or "You carry nothing that fits.", list, 11)
+	end
+	UI.button("Back to the ship", function()
+		slot = nil
+		render()
+	end, { Size = U(1, 0, 0, 32), LayoutOrder = 999, Parent = list })
+end
+
+local function shipPage(body: any)
+	local h = hulk()
+	if not h then
+		local list = column(body, off(0, 20), U(1, 0, 0, 0), 10)
+		wrap("Lede", "You own no ship yet.", list, 1)
+		wrap("Prose", view.place.harbour and "The yard here will sell you one." or "Any harbour with a yard will sell you one.", list, 2)
+		if view.place.harbour then
+			UI.button("To the yard", function()
+				tab = "yard"
+				render()
+			end, { LayoutOrder = 3, Size = off(200, 36), Parent = list }, "primary")
+		end
+		return
+	end
+	local left = frame(body, off(0, 0), off(CFG.Left, 490))
+	drawing(left, view.c.ship)
+	for _, id in ShipConfig.Slots do
+		local at = CFG.SLOTS[id]
+		local on = h.fit[id]
+		local b = tile(left, { Name = "Slot_" .. id, Position = off(at[1], at[2]), Size = off(56, 56) }, slot == id, function()
+			slot = slot ~= id and id or nil
+			render()
+		end)
+		if on then
+			UI.itemIcon(Items[on] or {}, b)
+		end
+		UI.text("HudLabel", CFG.SlotNames[id], { Position = off(-20, 58), Size = off(96, 14), TextXAlignment = Enum.TextXAlignment.Center, TextColor3 = on and C.Ink or C.InkFaint, Parent = b })
+	end
+	local right = frame(body, off(CFG.Left + 20, 0), U(1, -(CFG.Left + 20), 1, 0))
+	if slot then
+		slotPage(right, slot :: string)
+	else
+		local list = column(right, off(0, 0), U(1, 0, 1, 0), 5)
+		local hp, sl = view.out and view.out.hp or h.hp, view.out and view.out.sl or h.sl
+		bar(list, "Hull", math.round(hp * 100) .. "%", hp, C.Health, 1)
+		bar(list, "Sails", math.round(sl * 100) .. "%", sl, C.InkSoft, 2)
+		UI.divider({ LayoutOrder = 3, Parent = list })
+		local stats = Company.stats(view.c)
+		for i, s in CFG.STATS do
+			local k = stats[s[2]] or 1
+			local better = (k > 1) ~= (s[3] == true)
+			local row = UI.new("Frame", { BackgroundTransparency = 1, Size = U(1, 0, 0, 22), LayoutOrder = 10 + i, Parent = list })
+			UI.text("Table", s[1], { Size = U(0.6, 0, 1, 0), TextColor3 = C.InkSoft, Parent = row })
+			UI.text("Table", percent(k), { Size = U(0.4, 0, 1, 0), Position = U(0.6, 0, 0, 0), TextXAlignment = RIGHT, TextColor3 = math.abs(k - 1) < 0.005 and C.InkFaint or better and C.Verdigris or C.Alarm, Parent = row })
+		end
+	end
+	-- what can be done with her, along the foot of the page
+	local foot = frame(body, U(0, 0, 1, -44), U(0, CFG.Left, 0, 44))
+	UI.list(foot, 8, ROW)
+	if view.out then
+		local yours = UI.button("Tie her up", function()
+			run("moor")
+		end, { Size = off(150, 40), Parent = foot }, "primary")
+		yours.Active = view.place.harbour ~= nil
+		UI.button(view.mending and "Stop the repairs" or "Hands to repairs", function()
+			run("mend")
+		end, { Size = off(180, 40), Parent = foot })
+	elseif h.down then
+		local cost = quote("raise", {})
+		deal(foot, cost and ("Raise her  ·  %d g"):format(cost.gold) or "She lies on the bottom", "raise", {}, { Size = off(240, 40) }, "primary")
+	else
+		local b = UI.button("Put to sea", function()
+			run("launch")
+		end, { Size = off(180, 40), Parent = foot }, "primary")
+		b.Active = view.place.harbour ~= nil
+	end
+end
+
+---------------------------------------------------------------------- the crew page
+
+local function read(story: any)
+	tale = story
+	render()
+end
+
+-- One officer: who they are, what they bring, and how far their story has come.
+local function officerPage(right: any, id: string)
+	local def, o = Data.Officers[id], view.c.offs[id]
+	local list = scroller(right, off(0, 0), U(1, 0, 1, 0), 8)
+	UI.text("Eyebrow", Data.Posts[def.post].name .. " · " .. def.from, { LayoutOrder = 1, Parent = list })
+	wrap("Heading", def.name, list, 2)
+	wrap("Small", def.look, list, 3)
+	wrap("Document", def.hello, list, 4, { TextSize = 17 })
+	UI.divider({ LayoutOrder = 5, Parent = list })
+	local out = {}
+	local names: { [string]: string } = {}
+	for _, s in CFG.STATS do
+		names[s[2]] = s[1]
+	end
+	names.lamp, names.timber, names.calm = "Lantern oil used", "Timber for repairs", "Calmed by petition"
+	if o and o.path then
+		for stat, k in def.paths[o.path].stats do
+			if math.abs(k - 1) > 0.004 then
+				table.insert(out, (names[stat] or stat) .. " " .. percent(k))
+			end
+		end
+	end
+	wrap("Small", #out > 0 and table.concat(out, "\n") or def.note, list, 6, { TextColor3 = C.Ink })
+	if not o then
+		local cost, why = quote("hire", { id = id })
+		deal(list, ("Sign on  ·  %d g"):format(def.fee), "hire", { id = id }, { Size = U(1, 0, 0, 38), LayoutOrder = 8 }, "primary")
+		if not cost and why then
+			wrap("Small", why, list, 9, { TextColor3 = C.Alarm })
+		elseif cost and view.gold < def.fee then
+			wrap("Small", "You are short of gold.", list, 9, { TextColor3 = C.Alarm })
+		end
+		return
+	end
+	local row = UI.new("Frame", { BackgroundTransparency = 1, Size = U(1, 0, 0, 20), LayoutOrder = 10, Parent = list })
+	UI.text("HudLabel", "Their story", { Size = U(0.5, 0, 1, 0), Parent = row })
+	local pips = UI.pips(3, C.Rule, row, 10)
+	pips.AnchorPoint, pips.Position = V2(1, 0.5), UDim2.fromScale(1, 0.5)
+	for i = 1, 3 do
+		local pip = pips:FindFirstChild("Pip" .. i)
+		if pip and i <= o.ch then
+			if pip:IsA("ImageLabel") then
+				pip.ImageColor3 = C.Wine
+			else
+				pip.BackgroundColor3 = C.Wine
+			end
+		end
+	end
+	if o.path then
+		wrap("Small", "It is told.", list, 11)
+	elseif o.ch >= #def.chapters then
+		wrap("Small", def.name .. " waits for your answer.", list, 11)
+		UI.button("Answer", function()
+			read({ id = id, title = def.chapters[3].title, text = def.chapters[3].text, choose = true })
+		end, { Size = U(1, 0, 0, 38), LayoutOrder = 12, Parent = list }, "primary")
+	else
+		local open, _, ch = Company.chapter(view.c, id, view.place)
+		wrap("CardTitle", ch.title, list, 11)
+		wrap("Small", ch.asks, list, 12, { TextColor3 = open and C.InkSoft or C.Alarm })
+		local b = UI.button("Listen", function()
+			local ok = CompanyClient.act("story", { id = id })
+			if ok then
+				read({ id = id, title = ch.title, text = ch.text, choose = o.ch + 1 >= #def.chapters })
+			end
+		end, { Size = U(1, 0, 0, 38), LayoutOrder = 13, Parent = list }, "primary")
+		local cost = open and quote("story", { id = id })
+		b.Active = cost ~= nil and cost ~= false and select(2, costLines(cost)) == true
+	end
+	if view.place.harbour then
+		deal(list, "Put ashore", "dismiss", { id = id }, { Size = U(1, 0, 0, 32), LayoutOrder = 20 })
+	end
+end
+
+local function crewPage(body: any)
+	local c = view.c
+	local left = column(body, off(0, 0), off(CFG.Left, 600), 6)
+	local waiting: { [string]: { string } } = {}
+	if view.place.harbour then
+		for _, id in Data.OfficerOrder do
+			local def = Data.Officers[id]
+			if def.harbour == view.place.harbour and not c.offs[id] and not c.gone[id] then
+				waiting[def.post] = waiting[def.post] or {}
+				table.insert(waiting[def.post], id)
+			end
+		end
+	end
+	local order = 0
+	local function line(post: string, id: string?, ashore: boolean)
+		order += 1
+		local def = id and Data.Officers[id]
+		local b = tile(left, { Size = U(1, 0, 0, 44), LayoutOrder = order }, id ~= nil and officer == id, function()
+			officer = id
+			render()
+		end)
+		b.BackgroundTransparency = id and b.BackgroundTransparency or 1
+		UI.text("HudLabel", Data.Posts[post].name, { Position = off(12, 0), Size = off(104, 44), Parent = b })
+		UI.text(def and "CardTitle" or "Small", def and def.name or "Nobody yet", { Position = off(116, 0), Size = off(190, 44), TextColor3 = def and C.Ink or C.InkFaint, Parent = b })
+		if ashore then
+			UI.text("Flag", "On the pier", { Position = U(1, -112, 0, 0), Size = off(100, 44), TextXAlignment = RIGHT, TextColor3 = C.InkSoft, Parent = b })
+		elseif def then
+			local open = Company.chapter(c, id, view.place)
+			local o = c.offs[id :: string]
+			local word = open and "Wants a word" or not o.path and o.ch >= 3 and "Waits" or ""
+			UI.text("Flag", word, { Position = U(1, -112, 0, 0), Size = off(100, 44), TextXAlignment = RIGHT, TextColor3 = C.Wine, Parent = b })
+		end
+	end
+	for _, post in Data.PostOrder do
+		local on = Company.officerAt(c, post)
+		if on then
+			line(post, on, false)
+		end
+		for _, id in waiting[post] or {} do
+			line(post, id, true)
+		end
+		if not on and not waiting[post] then
+			line(post, nil, false)
+		end
+	end
+	-- the hands
+	local quarters = Company.quarters(c)
+	local foot = frame(body, U(0, 0, 1, -112), off(CFG.Left, 112))
+	local short = c.hands < quarters * R.HalfCrew
+	bar(foot, "Hands", ("%d / %d"):format(c.hands, quarters), quarters > 0 and c.hands / quarters or 0, short and C.Alarm or C.InkSoft)
+	UI.text("Small", short and quarters > 0 and "Too few to work her well." or ("Wages at the next pier: %d g"):format(view.wages), { Position = off(0, 36), Size = U(1, 0, 0, 20), TextColor3 = short and quarters > 0 and C.Alarm or C.InkSoft, Parent = foot })
+	if view.place.harbour then
+		local row = frame(foot, off(0, 68), off(CFG.Left, 40))
+		UI.list(row, 8, ROW)
+		local each = Data.Harbours[view.place.harbour].hand
+		deal(row, ("One  ·  %d g"):format(each), "hands", { n = 1 }, { Size = off(100, 38) })
+		local all = math.min(quarters - c.hands, 99)
+		if all > 1 then
+			deal(row, ("All %d  ·  %d g"):format(all, all * each), "hands", { n = all }, { Size = off(140, 38) })
+		end
+		if c.lost > 0 and Data.Harbours[view.place.harbour].funeral then
+			deal(row, ("Loud funeral  ·  %d g"):format(c.lost * R.FuneralGold), "funeral", {}, { Size = off(168, 38) })
+		end
+	end
+	local right = frame(body, off(CFG.Left + 20, 0), U(1, -(CFG.Left + 20), 1, 0))
+	if officer and (c.offs[officer] or waiting[Data.Officers[officer].post] and table.find(waiting[Data.Officers[officer].post], officer)) then
+		officerPage(right, officer :: string)
+	else
+		local list = column(right, off(0, 0), U(1, 0, 1, 0), 8)
+		local band = Data.Bands[Company.band(c)]
+		bar(list, "Dread", band.name, c.dread / 100, c.dread >= 50 and C.Alarm or C.InkSoft, 1)
+		wrap("Small", view.why ~= "" and view.why or "Quiet", list, 2)
+		if c.lost > 0 then
+			wrap("Small", ("%d names are still to be read out loud."):format(c.lost), list, 3)
+		end
+		UI.divider({ LayoutOrder = 4, Parent = list })
+		wrap("Lede", "Pick a post to see who holds it.", list, 5)
+	end
+end
+
+---------------------------------------------------------------------- the hold
+
+local function holdPage(body: any)
+	local c = view.c
+	local room, load = Company.room(c), Company.load(c)
+	local list = column(body, off(0, 0), U(1, 0, 0, 470), 10)
+	bar(list, "Hold", ("%d / %d"):format(load, room), room > 0 and load / room or 0, C.InkSoft, 0)
+	for i, id in Data.GoodsOrder do
+		local g, n = Data.Goods[id], c.hold[id]
+		local row = UI.panel({ Size = U(1, 0, 0, 84), LayoutOrder = i, Parent = list }, { raised = true })
+		UI.text("Heading", tostring(n), { Position = off(14, 0), Size = off(54, 84), Parent = row })
+		UI.text("CardTitle", g.name, { Position = off(74, 16), Size = off(250, 24), Parent = row })
+		local note = g.note
+		if id == "stores" and c.hands > 0 then
+			note = ("About %d minutes for %d hands"):format(math.floor(n / (c.hands * R.StoresPerHand * (Company.stats(c).stores or 1))), c.hands)
+		elseif id == "oil" then
+			note = ("%d minutes of light, or %d volleys of oil bolts"):format(math.floor(n / (R.Lamp * (Company.stats(c).lamp or 1))), math.floor(n / R.Spend.OilBolt))
+		end
+		UI.text("Small", note, { Position = off(74, 42), Size = off(340, 20), Parent = row })
+		local buttons = frame(row, U(1, -330, 0, 23), off(318, 38))
+		UI.list(buttons, 6, ROW, H_ALIGN.Right)
+		if view.place.harbour then
+			local price = Data.Harbours[view.place.harbour].prices[id]
+			if g.item and (view.have[g.item] or 0) > 0 then
+				deal(buttons, "From pack", "stow", { id = id }, { Size = off(100, 38) })
+			end
+			deal(buttons, ("1  ·  %d g"):format(price), "buy", { id = id, n = 1 }, { Size = off(84, 38) })
+			deal(buttons, ("10  ·  %d g"):format(price * 10), "buy", { id = id, n = 10 }, { Size = off(100, 38) })
+		else
+			deal(buttons, "Overboard", "drop", { id = id, n = 1 }, { Size = off(120, 38) })
+		end
+	end
+	local foot = frame(body, U(0, 0, 1, -44), U(1, 0, 0, 44))
+	UI.list(foot, 8, ROW)
+	deal(foot, c.lamp and "Put the lantern out" or "Light the lantern", "lamp", {}, { Size = off(210, 40) })
+	if view.out and not view.place.harbour then
+		local wait = view.prayed
+		local b = UI.button(wait > 0 and ("Sailor's Petition  ·  %d min"):format(math.ceil(wait / 60)) or "Sailor's Petition", function()
+			run("petition")
+		end, { Size = off(250, 40), Parent = foot })
+		b.Active = wait <= 0
+		UI.text("Small", "Coin, fish and name. It calms them.", { Size = off(240, 40), Parent = foot })
+	end
+end
+
+---------------------------------------------------------------------- the yard
+
+local function yardPage(body: any)
+	local c, at = view.c, view.place.harbour
+	local list = scroller(body, off(0, 0), U(1, 0, 1, 0), 8)
+	if not at then
+		wrap("Lede", "No yard out here. Hands, timber and sailcloth can keep her afloat until the next one.", list, 1)
+		return
+	end
+	local h = hulk()
+	if h and view.out then
+		wrap("Lede", "She has to be tied up before the yard can touch her.", list, 1)
+	end
+	if h and not h.down then
+		local row = UI.panel({ Size = U(1, -8, 0, 64), LayoutOrder = 2, Parent = list }, { raised = true })
+		UI.text("CardTitle", "Repairs", { Position = off(14, 10), Size = off(200, 22), Parent = row })
+		UI.text("Small", ("Hull %d%%, sails %d%%"):format(math.round(h.hp * 100), math.round(h.sl * 100)), { Position = off(14, 33), Size = off(300, 20), Parent = row })
+		local price = Company.yardRepair(c, at)
+		local b = deal(row, price > 0 and ("Make her whole  ·  %d g"):format(price) or "She is whole", "repair", {}, { Position = U(1, -234, 0, 13), Size = off(220, 38) }, price > 0 and not view.out and "primary" or nil)
+		b.Active = b.Active and not view.out
+	end
+	if h then
+		for i, key in ShipConfig.UpgradeOrder do
+			local up, lv = ShipConfig.Upgrades[key], h.lv[key] or 0
+			local row = UI.panel({ Size = U(1, -8, 0, 64), LayoutOrder = 10 + i, Parent = list }, { raised = true })
+			UI.text("CardTitle", up.name, { Position = off(14, 10), Size = off(110, 22), Parent = row })
+			local pips = UI.pips(up.levels, C.Rule, row, 10)
+			pips.Position = off(132, 16)
+			for n = 1, lv do
+				local pip = pips:FindFirstChild("Pip" .. n)
+				if pip then
+					if pip:IsA("ImageLabel") then
+						pip.ImageColor3 = C.Ink
+					else
+						pip.BackgroundColor3 = C.Ink
+					end
+				end
+			end
+			UI.text("Flag", percent(1 + up.per * lv), { Position = off(212, 10), Size = off(80, 22), TextColor3 = C.InkSoft, Parent = row })
+			local cost, why = quote("upgrade", { key = key })
+			local words = cost and (costLines(cost)) or why or ""
+			if why and lv < up.levels then
+				local price = Company.upgradeCost(c, key)
+				words = why
+				if price and price.items[up.last] then
+					words = why .. "  ·  " .. itemName(up.last)
+				end
+			end
+			UI.text("Small", words, { Position = off(14, 34), Size = off(520, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
+			local b = deal(row, "Improve", "upgrade", { key = key }, { Position = U(1, -134, 0, 13), Size = off(120, 38) })
+			b.Active = b.Active and not view.out
+		end
+	end
+	if h then
+		UI.divider({ LayoutOrder = 20, Size = U(1, -8, 0, 9), Parent = list })
+	end
+	for i, id in ShipConfig.HullOrder do
+		local own, sold = c.ships[id], table.find(Data.Harbours[at].hulls, id)
+		if own or sold then
+			local hull, ship = ShipConfig.hull(id), Data.Ships[id]
+			local row = UI.panel({ Size = U(1, -8, 0, 84), LayoutOrder = 20 + i, Parent = list }, { raised = true })
+			UI.text("CardTitle", hull.name, { Position = off(14, 10), Size = off(300, 22), Parent = row })
+			UI.text("Flag", ("%d hands  ·  %d cabins  ·  hold %d"):format(ship.hands, ship.posts, ship.hold), { Position = off(270, 10), Size = off(260, 22), Parent = row })
+			if own then
+				UI.text("Small", id == c.ship and "Your ship" or "Laid up here for you", { Position = off(14, 40), Size = off(420, 20), Parent = row })
+				if id ~= c.ship then
+					deal(row, "Take her", "pickShip", { id = id }, { Position = U(1, -134, 0, 23), Size = off(120, 38) })
+				end
+			else
+				local cost = quote("buyShip", { id = id })
+				UI.text("Small", cost and (costLines(cost)) or "", { Position = off(14, 36), Size = off(560, 38), TextWrapped = true, TextYAlignment = TOP, Parent = row })
+				deal(row, "Buy her", "buyShip", { id = id }, { Position = U(1, -134, 0, 23), Size = off(120, 38) }, not c.ship and "primary" or nil)
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------- the log
+
+local function logPage(body: any)
+	local c = view.c
+	local list = scroller(body, off(0, 0), U(1, 0, 1, 0), 6)
+	bar(list, "Entries in the log", tostring(c.sound), 0, C.InkSoft, 1)
+	wrap("Small", "Every new water, every new harbour and every voyage brought home makes one. Officers remember them, too.", list, 2)
+	UI.divider({ LayoutOrder = 3, Parent = list })
+	local order = 10
+	for _, id in Data.HarbourOrder do
+		order += 1
+		local seen = c.seen[id] == true
+		wrap(seen and "Prose" or "Small", seen and Data.Harbours[id].name .. ".  " .. Data.Harbours[id].line or "? ? ?", list, order, { TextColor3 = seen and C.Ink or C.InkFaint })
+	end
+	UI.divider({ LayoutOrder = 30, Parent = list })
+	order = 30
+	for id, name in CFG.Regions do
+		if c.seen["region:" .. id] then
+			order += 1
+			wrap("Prose", name, list, order)
+		end
+	end
+	if order == 30 then
+		wrap("Small", "No waters yet.", list, 31)
+	end
+end
+
+---------------------------------------------------------------------- a chapter, read on paper
+
+local function talePage(body: any)
+	local P = UI.Vellum
+	local sheet = UI.new("Frame", { BackgroundColor3 = P.Bg or P.Surface, BorderSizePixel = 0, AnchorPoint = V2(0.5, 0), Position = U(0.5, 0, 0, 8), Size = off(560, 0), AutomaticSize = Enum.AutomaticSize.Y, Parent = body })
+	UI.padding(sheet, 34, 40)
+	UI.list(sheet, 14)
+	local def = Data.Officers[tale.id]
+	wrap("Eyebrow", def.name, sheet, 1, { TextColor3 = P.InkFaint })
+	wrap("Heading", tale.title, sheet, 2, { TextColor3 = P.Ink })
+	wrap("Document", tale.text, sheet, 3, { TextColor3 = P.Ink, TextSize = 21, LineHeight = 1.25 })
+	local function answer(text: string, order: number, onClick: () -> ())
+		local b = UI.new("TextButton", {
+			AutoButtonColor = false, BackgroundTransparency = 1, BorderSizePixel = 0, FontFace = UI.Font.HandItalic, TextSize = 20, TextColor3 = P.Wine, Text = text, TextWrapped = true,
+			TextXAlignment = Enum.TextXAlignment.Left, Size = U(1, 0, 0, 44), LayoutOrder = order, Parent = sheet,
+		})
+		UI.selectable(b)
+		b.Activated:Connect(onClick)
+		UI.select(b)
+	end
+	if tale.choose then
+		for i, key in { "a", "b" } do
+			answer(def.paths[key].label, 10 + i, function()
+				if CompanyClient.act("choose", { id = tale.id, path = key }) then
+					if def.paths[key].leaves then
+						officer = nil
+					end
+					read({ id = tale.id, title = tale.title, text = def.paths[key].text })
+				end
+			end)
+		end
+	else
+		answer("Close the page", 20, function()
+			read(nil)
+		end)
+	end
+end
+
+---------------------------------------------------------------------- the book
+
+local PAGES: { [string]: (any) -> () } = { ship = shipPage, crew = crewPage, hold = holdPage, yard = yardPage, log = logPage }
+
+render = function()
+	if not isOpen or not view then
+		return
+	end
+	local old = book:FindFirstChild("Page")
+	if old then
+		old:Destroy()
+	end
+	local c, at = view.c, view.place.harbour
+	local harbour = at and Data.Harbours[at]
+	local page = frame(book, off(0, 0), UDim2.fromScale(1, 1), { Name = "Page" })
+	UI.padding(page, 22, 26)
+	UI.text("Eyebrow", harbour and harbour.name or view.out and "At sea" or "Ashore", { Size = U(1, -260, 0, 16), Parent = page })
+	UI.text("WindowTitle", c.ship and ShipConfig.hull(c.ship).name or "Your ship", { Position = off(0, 20), Size = U(1, -260, 0, 30), Parent = page })
+	UI.text("Number", view.gold .. " g", { Position = U(1, -250, 0, 8), Size = off(190, 24), TextXAlignment = RIGHT, Parent = page })
+	UI.button("X", CompanyClient.close, { Position = U(1, -44, 0, 0), Size = off(44, 38), Parent = page })
+	if harbour then
+		UI.text("Lede", harbour.line, { Position = off(0, 50), Size = U(1, 0, 0, 24), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Parent = page })
+	end
+	local tabs = frame(page, off(0, 84), U(1, 0, 0, 32))
+	UI.list(tabs, 6, ROW)
+	for i, t in CFG.TABS do
+		local b, set = UI.tabButton(t[1], tabs)
+		b.LayoutOrder, b.Size = i, off(108, 32)
+		set(tab == t[2] and not tale)
+		b.Activated:Connect(function()
+			tab, tale, slot = t[2], nil, nil
+			render()
+		end)
+	end
+	UI.divider({ Position = off(0, 122), Parent = page })
+	local body = frame(page, off(0, 140), U(1, 0, 1, -140))
+	if tale then
+		talePage(body)
+	else
+		PAGES[tab](body)
+	end
+	if UI.isGamepad() then
+		UI.select(tabs:FindFirstChildWhichIsA("TextButton"))
+	end
+end
+
+function CompanyClient.act(what: string, args: any?): boolean
+	if busy or not remotes then
+		return false
+	end
+	busy = true
+	local ok, done, line, now = pcall(function()
+		return remotes.Ask:InvokeServer(what, args)
+	end)
+	busy = false
+	if not ok then
+		UI.toast("Ship", "No answer", nil, "warn")
+		return false
+	end
+	view = now or view
+	if line then
+		UI.toast("Ship", line, nil, not done and "warn" or nil)
+	end
+	if done and what == "launch" then
+		CompanyClient.close()
+	else
+		render()
+	end
+	return done == true
+end
+
+function CompanyClient.isOpen(): boolean
+	return isOpen
+end
+
+function CompanyClient.open(which: string?)
+	if isOpen or not remotes then
+		return
+	end
+	local ok, _, _, now = pcall(function()
+		return remotes.Ask:InvokeServer("open")
+	end)
+	if not ok or not now then
+		return
+	end
+	view, tab, tale, slot = now, which or tab, nil, nil
+	isOpen = true
+	gui.Enabled = true
+	UI.setOverlay("ShipBook", true)
+	dock.show()
+	render()
+end
+
+function CompanyClient.close()
+	if not isOpen then
+		return
+	end
+	isOpen, tale = false, nil
+	UI.setOverlay("ShipBook", false)
+	UI.clearSelection()
+	dock.hide()
+	task.delay(UI.dur(UI.Motion.Panel), function()
+		if not isOpen then
+			gui.Enabled = false
+			local old = book:FindFirstChild("Page")
+			if old then
+				old:Destroy()
+			end
+		end
+	end)
+end
+
+---------------------------------------------------------------------- the plate at sea
+
+-- Above the vitals, bottom left: how afraid they are and why, and what is left. Changes once a second at most.
+local function buildHud()
+	local root, screen = UI.screen("ShipCompany", 6)
+	local plate = UI.panel({ Name = "Crew", AnchorPoint = V2(0, 1), Position = U(0, UI.Size.HudMargin, 1, -178), Size = off(286, 104), Parent = root }, { plate = true })
+	UI.padding(plate, 12, 14)
+	local word = UI.text("HudValue", "", { Size = U(0.5, 0, 0, 14), Position = U(0.5, 0, 0, 0), TextXAlignment = RIGHT, Parent = plate })
+	UI.text("HudLabel", "Dread", { Size = U(0.5, 0, 0, 14), Parent = plate })
+	local fear = UI.bar(C.InkSoft, 6, { Position = off(0, 19), Parent = plate })
+	local why = UI.text("Small", "", { Size = U(1, 0, 0, 18), Position = off(0, 30), TextSize = 13, Parent = plate })
+	local cells = {}
+	for i, name in { "Hands", "Stores", "Oil", "Timber" } do
+		local x = (i - 1) / 4
+		UI.text("HudLabel", name, { Position = U(x, 0, 0, 54), Size = U(0.25, 0, 0, 12), Parent = plate })
+		cells[i] = UI.text("Number", "", { Position = U(x, 0, 0, 66), Size = U(0.25, 0, 0, 16), Parent = plate })
+	end
+	screen.Enabled = false
+	hud = { gui = screen, word = word, bar = fear, why = why, cells = cells }
+end
+
+local function onTick(dread: number, rate: number, why: string, hands: number, stores: number, oil: number, timber: number, canvas: number, lamp: boolean, mending: boolean, harbour: string?)
+	if view then
+		local c = view.c
+		c.dread, c.hands, c.lamp = dread, hands, lamp
+		c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas = stores, oil, timber, canvas
+		view.mending, view.rate, view.why, view.place.harbour = mending, rate, why, harbour
+	end
+	hud.gui.Enabled = not isOpen
+	local afraid = dread >= 50
+	local band = 1
+	for i, b in Data.Bands do
+		if dread >= b.from then
+			band = i
+		end
+	end
+	hud.word.Text = Data.Bands[band].name .. (rate > 0.05 and "  \u{25B2}" or rate < -0.05 and dread > 0 and "  \u{25BC}" or "")
+	hud.word.TextColor3 = afraid and C.Alarm or C.Ink
+	hud.bar.fill.BackgroundColor3 = afraid and C.Alarm or C.InkSoft
+	hud.bar.set(dread / 100)
+	hud.why.Text = mending and "The hands are at repairs" or why
+	local quarters = view and Company.quarters(view.c) or hands
+	for i, n in { hands, stores, oil, timber } do
+		hud.cells[i].Text = i == 1 and ("%d / %d"):format(hands, quarters) or tostring(n)
+		hud.cells[i].TextColor3 = (i == 1 and hands < quarters / 2 or i == 2 and stores <= 3 or i == 3 and lamp and oil <= 2) and C.Alarm or C.Ink
+	end
+end
+
+local on: { [string]: (...any) -> () } = {}
+function on.State(now)
+	view = now
+	if not now.out then
+		hud.gui.Enabled = false
+	end
+	render()
+end
+on.Tick = onTick
+function on.Open()
+	CompanyClient.open("ship")
+end
+function on.Say(title, text, warn)
+	UI.toast("Ship", title, text, warn and "warn" or nil, 5)
+end
+
+function CompanyClient.start()
+	if remotes then
+		return
+	end
+	remotes = ReplicatedStorage:WaitForChild("CompanyRemotes")
+	local beasts = ReplicatedStorage:FindFirstChild("Leviathans")
+	local items = beasts and beasts:FindFirstChild("LeviathanItems")
+	if items then
+		local I = require(items) :: any
+		Company.learn(I.Fittings, I.Items)
+	end
+	local root, screen = UI.screen("ShipBook", 14)
+	gui = screen
+	screen.Enabled = false
+	book = UI.panel({ Name = "Book", Visible = false, Parent = root }, { frieze = false })
+	dock = UI.dock(book, "left", CFG.Width, CFG.Height)
+	buildHud()
+	remotes.Tell.OnClientEvent:Connect(function(name, ...)
+		local fn = on[name]
+		if fn then
+			fn(...)
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input)
+		if isOpen and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB) then
+			CompanyClient.close()
+		end
+	end)
+end
+
+return CompanyClient
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.ShipService', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .riderAt(player), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -2978,6 +5829,8 @@ local oil = Instance.new("BindableEvent")
 local sunk = Instance.new("BindableEvent")
 ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId)
 ShipService.Sunk = sunk.Event -- (shipId, hullId, x, z, byShipId?)
+-- CompanyService puts its functions in here: struck(ship, share), sunk(ship), removed(ship, why), claimed(ship, prey, choice). Empty: ships without a company.
+ShipService.company = {} :: { [string]: (...any) -> () }
 
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
@@ -3031,7 +5884,7 @@ local function describe(ship: any): { [string]: any }
 	local d = ship.damage
 	return {
 		id = ship.id, hull = ship.hull, owner = ship.owner and ship.owner.UserId or 0, helm = ship.helm and ship.helm.UserId or 0,
-		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = ShipDamage.flags(d), state = ShipSim.pack(ship.state),
+		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = ShipDamage.flags(d), state = ShipSim.pack(ship.state), fit = ship.fit,
 	}
 end
 
@@ -3049,11 +5902,22 @@ local function give(player: Player, id: string, n: number)
 	end
 end
 
+local function company(name: string, ...)
+	local fn = ShipService.company[name]
+	if fn then
+		fn(...)
+	end
+end
+
 local on: { [string]: (...any) -> () } = {}
+function on.struck(ship, share)
+	company("struck", ship, share)
+end
 function on.spawned(ship)
 	remotes.Event:FireAllClients("spawned", describe(ship))
 end
 function on.removed(ship, why)
+	company("removed", ship, why)
 	stamp[ship.id], lastHitBy[ship.id] = nil, nil
 	for player, a in aboard do
 		if a.ship == ship.id then
@@ -3062,9 +5926,12 @@ function on.removed(ship, why)
 	end
 	remotes.Event:FireAllClients("removed", ship.id, why)
 end
+function on.refit(ship)
+	remotes.Event:FireAllClients("fitted", ship.id, ship.fit)
+end
 -- a volley is one message: every client works out the same bolts from the ship's pose and the seed
-function on.fired(ship, battery, yaw, pitch, seed, weapon)
-	tell(ship, "fired", ship.id, battery, yaw, pitch, seed, weapon, ShipSim.pack(ship.state))
+function on.fired(ship, battery, yaw, pitch, seed, weapon, _shots, reload)
+	tell(ship, "fired", ship.id, battery, yaw, pitch, seed, weapon, ShipSim.pack(ship.state), reload)
 	if weapon == "OilCask" then
 		local s = ship.state
 		oil:Fire(s.x, s.z, math.max(0, Sea.depth(s.x, s.z, s.t)), ShipConfig.weapon(weapon).burn, ship.id)
@@ -3092,6 +5959,7 @@ function on.crippled(ship)
 end
 function on.sinking(ship, by)
 	tell(ship, "sinking", ship.id, ship.damage.sinkingAt)
+	company("sunk", ship)
 	sunk:Fire(ship.id, ship.hull, ship.state.x, ship.state.z, by or lastHitBy[ship.id])
 end
 function on.tethered(ship, target)
@@ -3108,11 +5976,13 @@ function on.unlashed(a, b)
 end
 function on.claimed(a, b, choice)
 	tell(a, "claimed", a.id, b.id, choice)
+	company("claimed", a, b, choice)
 	if choice == "salvage" and a.owner then
 		local tier = ShipConfig.hull(b.hull).tier
 		give(a.owner, "WhaleOil", 1 + tier)
-		give(a.owner, "Iron", 3 * tier)
-		give(a.owner, "ClothWrap", 2 * tier)
+		give(a.owner, "Bar_Iron", 2 * tier)
+		give(a.owner, "SailCanvas", 2 * tier)
+		give(a.owner, "ShipTimber", 3 * tier)
 	end
 end
 
@@ -3198,6 +6068,12 @@ local function refreshBoons(ship: any)
 	if captain and favour then
 		world:setBoons(ship.id, favour.get(captain))
 		tell(ship, "boons", ship.id, ship.damage.maxHealth)
+	end
+end
+function ShipService.boons(id: number)
+	local ship = world.ships[id]
+	if ship then
+		refreshBoons(ship)
 	end
 end
 local function watchFavour()
@@ -3356,18 +6232,18 @@ local function beat(dt: number)
 		local d, m, i = ship.damage, ship.state.mods, ship.input
 		local packed, flags = ShipSim.pack(ship.state), ShipDamage.flags(d)
 		eachNear(ship, function(player)
-			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, i.sail, i.rudder, i.brace, flags)
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, m.accel or 1, m.slope or 1, m.load or 0, i.sail, i.rudder, i.brace, flags + ((ship.lit or ship.captain) and 64 or 0))
 		end)
 	end
 end
 
 ---------------------------------------------------------------------- for other systems
 
-export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: number }?, home: any? }
+export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: number }?, home: any?, hp: number?, sl: number?, spend: ((string) -> boolean)? }
 function ShipService.spawn(hullId: string, position: Vector3, yaw: number, opts: SpawnOpts?): any
 	local o: any = opts or {}
 	local captain = o.npc and ShipCaptain.new(world, { home = o.home }) or nil
-	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats })
+	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats, hp = o.hp, sl = o.sl, spend = o.spend })
 end
 
 function ShipService.near(x: number, z: number, radius: number): { any }
@@ -3409,6 +6285,43 @@ end
 
 function ShipService.untether(id: number, cut: boolean?)
 	world:untether(id, cut == true)
+end
+
+function ShipService.get(id: number): any
+	return world and world.ships[id] or nil
+end
+
+function ShipService.remove(id: number, why: string)
+	world:remove(id, why)
+end
+
+function ShipService.world(): any
+	return world
+end
+
+-- How many hands work this ship; nil for one without a company of its own.
+function ShipService.handsOn(id: number): number?
+	local ship = world and world.ships[id]
+	return ship and ship.hands.count or nil
+end
+
+-- Out of the water over the side (the diving thread plays the climb): checks, then the climber's own client sets them on the deck.
+function ShipService.board(player: Player, id: number, side: number): (boolean, string?)
+	local ship, root = world and world.ships[id], rootOf(player)
+	if not ship or not root or ship.damage.sinkingAt then
+		return false, "no ship"
+	end
+	local at = root.Position
+	local x, _, z = ShipSim.toShip(ship.state, at.X, at.Y, at.Z)
+	local hull = ShipConfig.hull(ship.hull)
+	if math.abs(x) > hull.beam / 2 + ShipConfig.Net.ClimbReach or math.abs(z) > hull.length / 2 + ShipConfig.Net.ClimbReach then
+		return false, "too far"
+	elseif ShipSim.speed(ship.state) > ShipConfig.Net.ClimbSpeed then
+		return false, "too fast"
+	end
+	local px, py, pz = ShipDeck.side(ship.hull, side, z)
+	remotes.Event:FireClient(player, "board", id, px, py, pz)
+	return true, nil
 end
 
 -- Which ship a player stands on and where, for hit checks between two sailors on one deck.
@@ -3521,19 +6434,774 @@ end
 
 return ShipService
 ]=] })
+table.insert(NEW, { path = 'ServerScriptService.CompanyService', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: owns each character's ship's company on the server: saving (field `ship` of the character), harbours, putting to sea, mooring, the clock at sea, paying.
+-- Dependencies: ReplicatedStorage.Ships (Company, CompanyData, ShipConfig, ShipSim), ShipService, CraftService (gold), hooks GiveItem / TakeItem / CountItem, ReplicatedStorage.Sea; optional LeviathanService, Leviathans.LeviathanItems, SeaFavourService.
+-- Public: CompanyService.init({ current, notify }), .start(), .state(player) -> Company.C?, .place(player) -> Place, .push(player), .dread(player, by); hook ServerStorage.CompanyAdmin.
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Ships = ReplicatedStorage:WaitForChild("Ships")
+local Company = require(Ships:WaitForChild("Company")) :: any
+local Data = require(Ships:WaitForChild("CompanyData")) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+
+local R = Data.Rules
+local ASKS = 6 -- requests a second, per player
+local HAVE = { "ShipTimber", "SailCanvas", "WhaleBone", "WhaleSinew", "WhaleOil", "Bar_Iron", "Bar_Copper", "Bar_Lead", "Bar_Silver", "Bandage", "Ration", "PathCoin",
+	"LeviathanRib", "LeviathanFin", "LeviathanVertebra", "LeviathanSinew", "LeviathanTusk", "LeviathanHide", "SeamPlate" }
+
+local Service = {}
+local host: any = nil
+local ask: RemoteFunction
+local tell: RemoteEvent
+local cleaned: { [Player]: any } = {}
+local afloat: { [Player]: number } = {} -- the ship each captain has at sea
+local captains: { [number]: Player } = {}
+local mending: { [Player]: { done: number, paid: number } } = {}
+local budget: { [Player]: { left: number, at: number } } = {}
+local whisperAt: { [Player]: number } = {}
+
+---------------------------------------------------------------------- state
+
+function Service.init(h: any)
+	host = h
+end
+
+function Service.state(player: Player): any
+	local c = host and host.current(player)
+	if not c then
+		return nil
+	end
+	if cleaned[player] ~= c then
+		c.ship = Company.clean(c.ship)
+		cleaned[player] = c
+	end
+	return c.ship
+end
+
+local function hook(name: string, ...: any): any
+	local b = ServerStorage:FindFirstChild(name)
+	return b and b:IsA("BindableFunction") and b:Invoke(...) or nil
+end
+
+local function craft(): any
+	local m = ServerScriptService:FindFirstChild("CraftService")
+	return m and require(m) or nil
+end
+
+local function optional(name: string): any
+	local m = ServerScriptService:FindFirstChild(name)
+	return m and require(m) or nil
+end
+
+-- Parts, officers and the sea goddess's favour. The boons on ShipConfig.Stats reach the hull through ShipService; here they count for the crew.
+local function statsOf(player: Player, c: any): { [string]: number }
+	local stats = Company.stats(c)
+	local favour = optional("SeaFavourService")
+	local boons = favour and favour.get(player) or {}
+	for _, stat in Data.CompanyStats do
+		if boons[stat] then
+			stats[stat] = (stats[stat] or 1) * boons[stat]
+		end
+	end
+	stats.oil = (stats.oil or 1) * (boons.oil or 1)
+	return stats
+end
+
+---------------------------------------------------------------------- where a captain is
+
+local function marker(name: string): Vector3?
+	local map = workspace:FindFirstChild("ElysiumMap")
+	local all = map and map:FindFirstChild("Locations")
+	local m = all and all:FindFirstChild(name)
+	return m and m:IsA("PVInstance") and m:GetPivot().Position or nil
+end
+
+local function harbourAt(x: number, z: number): string?
+	for id, h in Data.Harbours do
+		local at = marker(h.at)
+		local hx, hz = at and at.X or h.x, at and at.Z or h.z
+		if (x - hx) ^ 2 + (z - hz) ^ 2 < R.Reach * R.Reach then
+			return id
+		end
+	end
+	return nil
+end
+
+local function isNight(): boolean
+	local h = Lighting.ClockTime
+	return h < 5.6 or h > 19
+end
+
+local function shipOf(player: Player): any
+	local id = afloat[player]
+	return id and ShipService.get(id) or nil
+end
+
+local function placeAt(x: number, z: number): any
+	local beasts = optional("LeviathanService")
+	local near: { any } = beasts and beasts.near and beasts.near(x, z, R.BeastRange) or {}
+	return {
+		deep = Sea.deepness(x, z), shore = (Sea.shore(x, z)), night = isNight(), harbour = harbourAt(x, z), beast = #near > 0,
+	}
+end
+
+-- The ship counts when she is out and the captain is aboard; otherwise the captain's own two feet.
+function Service.place(player: Player): any
+	local ship = shipOf(player)
+	if ship and ShipService.riderAt(player) == ship.id then
+		return placeAt(ship.state.x, ship.state.z)
+	end
+	local char = player.Character
+	local root = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	return root and placeAt(root.Position.X, root.Position.Z) or { deep = 0, shore = 0, night = false, harbour = nil, beast = false }
+end
+
+---------------------------------------------------------------------- what the client sees
+
+local function view(player: Player): any
+	local c = Service.state(player)
+	if not c then
+		return nil
+	end
+	local place, stats, ship = Service.place(player), statsOf(player, c), shipOf(player)
+	local rate, why = Company.dreadRate(c, place, stats)
+	local have = {}
+	for _, id in HAVE do
+		have[id] = hook("CountItem", player, id) or 0
+	end
+	local parts = {}
+	for id in Data.Parts do
+		parts[id] = hook("CountItem", player, id) or 0
+	end
+	for id in Company.greatParts() do
+		parts[id] = hook("CountItem", player, id) or 0
+	end
+	local gold = craft()
+	return {
+		c = c, place = place, rate = rate, why = why, gold = gold and gold.gold(player) or 0, have = have, parts = parts,
+		out = ship and { id = ship.id, hp = ship.damage.health / ship.damage.maxHealth, sl = ship.damage.sails / ship.damage.maxSails, mast = ship.damage.mast } or nil,
+		mending = mending[player] ~= nil, wages = Company.wages(c), prayed = math.max(0, R.PetitionEvery - (os.time() - c.prayed)),
+	}
+end
+
+function Service.push(player: Player)
+	local v = view(player)
+	if v then
+		tell:FireClient(player, "State", v)
+	end
+end
+
+local function say(player: Player, title: string, text: string, warn: boolean?)
+	tell:FireClient(player, "Say", title, text, warn == true)
+end
+
+-- What follows from one beat of the clock, a blow or a prayer.
+local function report(player: Player, c: any, out: { any })
+	local ship = shipOf(player)
+	for _, e in out do
+		if e.kind == "band" or e.kind == "calmer" then
+			local lines = e.kind == "band" and Data.Whispers[e.band]
+			local now = os.clock()
+			if lines and now - (whisperAt[player] or -1000) > R.Whisper then
+				whisperAt[player] = now
+				say(player, Data.Bands[e.band].name, lines[math.random(#lines)], e.band >= 3)
+			end
+			tell:FireClient(player, "Band", e.band)
+		elseif e.kind == "hungry" then
+			say(player, "The stores are gone", "They look at the empty barrels, and then at you.", true)
+		elseif e.kind == "low" then
+			say(player, "Three barrels left", "Bread and water for a little while yet.")
+		elseif e.kind == "dark" then
+			say(player, "The lantern is out", "There is no oil left to feed it.", true)
+		elseif e.kind == "lost" then
+			say(player, e.hands == 1 and "A hand is lost" or e.hands .. " hands are lost", c.hands .. " still stand.", true)
+		elseif e.kind == "steadied" then
+			say(player, Data.Officers[e.officer].name .. " stands between you", "It was close. It will not work twice on this voyage.", true)
+		elseif e.kind == "break" then
+			say(player, "They will not go on", e.hands .. " take the boat. For a while nobody answers the wheel.", true)
+			if ship then
+				local who = ship.helm
+				local world = ShipService.world()
+				world:setHelm(ship.id, nil)
+				ship.input.sail, ship.input.rudder = 0, 0
+				world:hold(ship.id, "crew", 0.85, e.seconds)
+				tell:FireClient(who or player, "Break", e.seconds)
+			end
+		end
+	end
+end
+
+local function trim(player: Player, c: any)
+	local ship = shipOf(player)
+	if ship then
+		Company.crew(c, ship.hands).count = c.hands
+		ship.lit = c.lamp and R.NoiseLit or nil
+	end
+end
+
+---------------------------------------------------------------------- paying: all or nothing, without a yield between look and take
+
+local function pay(player: Player, cost: any): (boolean, string?)
+	local bank = craft()
+	if cost.gold > 0 and (not bank or bank.gold(player) < cost.gold) then
+		return false, "You are short of gold."
+	end
+	for id, n in cost.items do
+		if (hook("CountItem", player, id) or 0) < n then
+			return false, "You lack what it takes."
+		end
+	end
+	if cost.gold > 0 and not bank.spendGold(player, cost.gold) then
+		return false, "You are short of gold."
+	end
+	for id, n in cost.items do
+		hook("TakeItem", player, id, n)
+	end
+	return true, nil
+end
+
+-- "give:<item>" lines hand a part over. A full pack leaves it on the ground beside the player, never nowhere.
+local function deliver(player: Player, line: string?): string?
+	local id = line and line:match("^give:(.+)$")
+	if not id then
+		return line
+	end
+	local over = hook("GiveItem", player, id, 1) or 0
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if over > 0 and root then
+		hook("SpawnLootBag", root.Position, { { id = id, count = 1 } })
+		return "Your pack is full. It lies at your feet."
+	end
+	return nil
+end
+
+---------------------------------------------------------------------- putting to sea and coming home
+
+local do_: { [string]: (Player, any, any, any) -> (boolean, string?) } = {}
+
+-- The nearest water deep enough for her, straight out from where the captain stands.
+local function berth(player: Player, hullId: string): (Vector3?, number)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root then
+		return nil, 0
+	end
+	local hull, p, t = ShipConfig.hull(hullId), root.Position, workspace:GetServerTimeNow()
+	local _, ox, oz = Sea.shore(p.X, p.Z)
+	for gap = hull.length * 0.55, R.Reach, 14 do
+		local x, z = p.X + ox * gap, p.Z + oz * gap
+		if Sea.depth(x, z, t) > hull.draft + 4 and #ShipService.near(x, z, hull.length) == 0 then
+			return Vector3.new(x, 0, z), math.atan2(-ox, -oz)
+		end
+	end
+	return nil, 0
+end
+
+local function spender(player: Player, c: any): (string) -> boolean
+	return function(weapon: string): boolean
+		local ok = Company.spend(c, weapon, statsOf(player, c))
+		if not ok then
+			say(player, "No oil", "The hold has none left for that.", true)
+		end
+		return ok
+	end
+end
+
+-- Back within a minute after the connection was lost: the ship still lies there and is theirs again (ShipWorld.ownerBack).
+local function adopt(player: Player, c: any)
+	for id, ship in ShipService.world().ships do
+		if ship.owner == player and ship.hull == c.ship and not captains[id] and not ship.damage.sinkingAt then
+			afloat[player], captains[id] = id, player
+			ship.spend = spender(player, c)
+		end
+	end
+end
+
+function do_.launch(player, c, _, place)
+	local h = Company.hulk(c)
+	adopt(player, c)
+	if not place.harbour or not h then
+		return false, "You have no ship here."
+	elseif shipOf(player) then
+		return false, "She is at sea already."
+	elseif h.down then
+		return false, "She lies on the bottom. Raise her first."
+	elseif h.hp <= ShipConfig.Combat.Crippled then
+		return false, "She would not reach the harbour mouth. Have her repaired."
+	end
+	local at, yaw = berth(player, c.ship)
+	if not at then
+		return false, "There is no free water deep enough for her here."
+	end
+	local ship = ShipService.spawn(c.ship, at, yaw, {
+		owner = player, stats = Company.stats(c), hp = h.hp, sl = h.sl,
+		spend = spender(player, c), fit = Company.fitted(c),
+	})
+	afloat[player], captains[ship.id] = ship.id, player
+	c.away = 0
+	ShipService.boons(ship.id)
+	trim(player, c)
+	return true, "She lies off the pier. Go aboard."
+end
+
+-- Tied up: what she is worth now is what she will be worth next time, and the crew is paid.
+local function settle(player: Player, c: any, ship: any)
+	local h, d = Company.hulk(c), ship.damage
+	if h then
+		h.hp, h.sl = d.health / d.maxHealth, d.sails / d.maxSails
+	end
+	if c.away < R.Voyage then
+		return
+	end
+	c.sound += 1 -- a voyage worth a page
+	local wages, bank = Company.wages(c), craft()
+	local paid = wages == 0 or bank ~= nil and bank.spendGold(player, wages)
+	local left = Company.dock(c, paid)
+	if paid then
+		say(player, "The hands are paid", wages .. " gold. The voyage goes into the log.")
+	else
+		say(player, "You cannot pay them", left .. " hands walk down the pier and do not look back.", true)
+	end
+end
+
+function do_.moor(player, c, _, place)
+	local ship = shipOf(player)
+	if not ship then
+		return false, "She is not at sea."
+	elseif not place.harbour or harbourAt(ship.state.x, ship.state.z) ~= place.harbour then
+		return false, "Bring her to the pier first."
+	elseif math.abs(ship.state.u) > R.MoorSpeed then
+		return false, "Take the way off her first."
+	elseif ship.state.t - ship.damage.lastHit < ShipConfig.Combat.CombatHold then
+		return false, "Not in the middle of a fight."
+	end
+	settle(player, c, ship)
+	ShipService.remove(ship.id, "moored")
+	return true, "She is tied up."
+end
+
+---------------------------------------------------------------------- repairs and prayers at sea
+
+function do_.mend(player, c)
+	local ship = shipOf(player)
+	if not ship or ShipService.riderAt(player) ~= ship.id then
+		return false, "Not from here."
+	elseif mending[player] then
+		mending[player] = nil
+		return true, nil
+	elseif ship.state.t - ship.damage.lastHit < R.MendQuiet then
+		return false, "Not while they are shooting at you."
+	end
+	local d = ship.damage
+	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, statsOf(player, c))
+	if not job then
+		return false, why
+	end
+	mending[player] = { done = 0, paid = 0 }
+	return true, "Hands to repairs. Keep her slow."
+end
+
+local function mendBeat(player: Player, c: any, ship: any, dt: number)
+	local m = mending[player]
+	if not m then
+		return
+	end
+	local d = ship.damage
+	if ship.state.t - d.lastHit < R.MendQuiet or d.sinkingAt then
+		mending[player] = nil
+		say(player, "The repairs stop", "All hands to their posts.", true)
+		return
+	end
+	m.done += ship.input.sail > 1 and dt * 0.4 or dt -- under more than battle sail the hands are busy aloft
+	if m.done < Company.mendSeconds(c) then
+		return
+	end
+	m.done = 0
+	local stats = statsOf(player, c)
+	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, stats)
+	if not job then
+		mending[player] = nil
+		say(player, "The repairs are done", why or "")
+		return
+	end
+	m.paid += job.timber -- a good shipwright gets more than one step out of a baulk
+	while m.paid >= 1 and c.hold.timber > 0 do
+		m.paid -= 1
+		c.hold.timber -= 1
+	end
+	c.hold.canvas -= job.canvas
+	ShipService.world():patch(ship.id, job.hull, job.sails, job.mast)
+	if job.mast then
+		say(player, "A new mast stands", "It is shorter than the old one, and nobody says so.")
+	end
+end
+
+function do_.petition(player, c, _, place)
+	local ship = shipOf(player)
+	if not ship or place.harbour then
+		return false, "She listens out there, and nowhere else."
+	end
+	local ok, why = Company.petition(c, os.time())
+	if not ok then
+		return false, why
+	elseif (hook("CountItem", player, "PathCoin") or 0) < 1 then
+		return false, "It takes a Path Coin, a fish and your name. You have no coin."
+	end
+	hook("TakeItem", player, "PathCoin", 1)
+	local out = {}
+	Company.petitioned(c, os.time(), statsOf(player, c), out)
+	report(player, c, out)
+	return true, "Coin, fish and name. The water closes over all three."
+end
+
+---------------------------------------------------------------------- what clients ask
+
+local function allowed(player: Player): boolean
+	local b = budget[player]
+	local now = os.clock()
+	if not b then
+		b = { left = ASKS, at = now }
+		budget[player] = b
+	end
+	b.left = math.min(ASKS, b.left + (now - b.at) * ASKS)
+	b.at = now
+	if b.left < 1 then
+		return false
+	end
+	b.left -= 1
+	return true
+end
+
+-- These change what a ship at sea is made of: only with her tied up.
+local ASHORE = { pickShip = true, raise = true, repair = true, upgrade = true, fit = true, unfit = true }
+
+local function act(player: Player, what: any, args: any): (boolean, string?)
+	local c = Service.state(player)
+	if not c or type(what) ~= "string" or not allowed(player) then
+		return false, "Not now."
+	end
+	args = type(args) == "table" and args or {}
+	local place = Service.place(player)
+	local own = do_[what]
+	if own then
+		return own(player, c, args, place)
+	end
+	if ASHORE[what] and shipOf(player) then
+		return false, "Tie her up first."
+	end
+	local cost, why = Company.quote(c, what, args, place.harbour, place)
+	if not cost then
+		return false, why
+	end
+	local paid, short = pay(player, cost)
+	if not paid then
+		return false, short
+	end
+	local line = deliver(player, Company.apply(c, what, args, place.harbour))
+	local ship = shipOf(player)
+	if ship and (what == "hire" or what == "dismiss" or what == "story" or what == "choose") then
+		ShipService.world():refit(ship.id, Company.stats(c), Company.fitted(c))
+	end
+	trim(player, c)
+	return true, line
+end
+
+local function onAsk(player: Player, what: any, args: any): (boolean, string?, any)
+	if what == "open" then
+		return true, nil, allowed(player) and view(player) or nil
+	end
+	local ok, line = act(player, what, args)
+	return ok, line, view(player)
+end
+
+---------------------------------------------------------------------- the clock at sea
+
+local REGION = "region:"
+local function beat(dt: number)
+	for player, id in afloat do
+		local c, ship = Service.state(player), ShipService.get(id)
+		if c and ship and not ship.damage.sinkingAt then
+			local place, stats = placeAt(ship.state.x, ship.state.z), statsOf(player, c)
+			local out = Company.tick(c, place, dt, stats)
+			local h, d = Company.hulk(c), ship.damage
+			if h then
+				h.hp, h.sl = d.health / d.maxHealth, d.sails / d.maxSails -- so that every save, also a sudden one, knows how she is
+			end
+			mendBeat(player, c, ship, dt)
+			local region = (Sea.region(ship.state.x, ship.state.z))
+			if region and Company.see(c, REGION .. region) then
+				table.insert(out, { kind = "log" })
+				say(player, "A new page in the log", "You have not sailed these waters before.")
+			end
+			if place.harbour and Company.see(c, place.harbour) then
+				say(player, Data.Harbours[place.harbour].name, "A new page in the log.")
+			end
+			report(player, c, out)
+			trim(player, c)
+			local rate, why = Company.dreadRate(c, place, stats)
+			tell:FireClient(player, "Tick", c.dread, rate, why, c.hands, c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas, c.lamp, mending[player] ~= nil, place.harbour)
+		end
+	end
+end
+
+function Service.dread(player: Player, by: number)
+	local c = Service.state(player)
+	if c then
+		local out = {}
+		Company.addDread(c, by, out)
+		report(player, c, out)
+	end
+end
+
+local function watchShips()
+	local h = ShipService.company
+	function h.struck(ship, share)
+		local player = captains[ship.id]
+		local c = player and Service.state(player)
+		if c then
+			local out = {}
+			Company.struck(c, share, statsOf(player, c), out)
+			report(player, c, out)
+		end
+	end
+	function h.sunk(ship)
+		local player = captains[ship.id]
+		local c = player and Service.state(player)
+		if c then
+			Company.sunk(c)
+			afloat[player], captains[ship.id], mending[player] = nil, nil, nil
+			say(player, "She is gone", "The hold and half the hands with her. Any harbour can raise the hull.", true)
+			Service.push(player)
+		end
+	end
+	function h.removed(ship)
+		local player = captains[ship.id]
+		if player then
+			afloat[player], captains[ship.id], mending[player] = nil, nil, nil
+			if player.Parent then
+				Service.push(player)
+			end
+		end
+	end
+end
+
+local function watchBeasts()
+	local beasts = optional("LeviathanService")
+	if not beasts then
+		return
+	end
+	if beasts.Stage then
+		beasts.Stage:Connect(function(_, stage, player)
+			if stage == "mark" and player and afloat[player] then
+				Service.dread(player, 12)
+			end
+		end)
+	end
+	if beasts.Ended then
+		beasts.Ended:Connect(function(_, how, player)
+			if player and how == "letgo" then
+				Service.dread(player, -15)
+			elseif player and how == "slain" then
+				Service.dread(player, R.Killed)
+			end
+		end)
+	end
+end
+
+---------------------------------------------------------------------- the harbour master's post
+
+local function posts()
+	local folder = Instance.new("Folder")
+	folder.Name = "ShipHarbours"
+	for id, h in Data.Harbours do
+		local at = marker(h.at)
+		if at then
+			local p = Instance.new("Part")
+			p.Name = id
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.Transparency = true, false, false, false, 1
+			p.Size, p.Position = Vector3.new(2, 4, 2), at + Vector3.new(0, 2, 0)
+			local prompt = Instance.new("ProximityPrompt")
+			prompt.Name, prompt.ActionText, prompt.ObjectText = "HarbourPrompt", "Your ship", h.name
+			prompt.MaxActivationDistance, prompt.RequiresLineOfSight = R.Desk, false
+			prompt.KeyboardKeyCode, prompt.GamepadKeyCode = Enum.KeyCode.E, Enum.KeyCode.ButtonX
+			prompt.Triggered:Connect(function(player)
+				tell:FireClient(player, "Open")
+			end)
+			prompt.Parent = p
+			p.Parent = folder
+		end
+	end
+	folder.Parent = workspace
+end
+
+---------------------------------------------------------------------- F2: ServerStorage.CompanyAdmin:Invoke(op, player, args) -> { ok, msg } or the catalog
+
+local admin: { [string]: (Player, any, any) -> string } = {}
+function admin.ship(_, c, args)
+	if not c.ships[args.id] then
+		Company.apply(c, "buyShip", { id = args.id }, nil)
+	end
+	c.ship = args.id
+	return ShipConfig.hull(args.id).name .. " is yours."
+end
+function admin.officer(_, c, args)
+	local def = Data.Officers[args.id]
+	local there = Company.officerAt(c, def.post)
+	if there and there ~= args.id then
+		c.past[there], c.offs[there] = c.offs[there], nil
+	end
+	c.gone[args.id] = nil
+	c.offs[args.id] = c.offs[args.id] or { ch = 0, path = nil, since = c.sound }
+	return def.name .. " is aboard."
+end
+function admin.chapter(_, c, args)
+	local o = c.offs[args.id]
+	if not o then
+		return "Not aboard."
+	end
+	o.path = nil
+	o.ch = (o.ch + 1) % (#Data.Officers[args.id].chapters + 1)
+	return ("Chapter %d."):format(o.ch)
+end
+function admin.fill(_, c)
+	c.hands = Company.quarters(c)
+	local each = math.floor(Company.room(c) / 4)
+	for id in c.hold do
+		c.hold[id] = each
+	end
+	return "Hold and berths are full."
+end
+function admin.level(_, c)
+	local h = Company.hulk(c)
+	for key, up in ShipConfig.Upgrades do
+		h.lv[key] = (h.lv[key] or 0) >= up.levels and 0 or up.levels
+	end
+	return h.lv.Hull > 0 and "Every upgrade is done." or "Every upgrade is gone."
+end
+function admin.dread(player, c, args)
+	Service.dread(player, args.by or 25)
+	return ("Dread %d."):format(c.dread)
+end
+function admin.log(_, c)
+	c.sound += 5
+	return "Five more pages in the log."
+end
+function admin.launch(player, c, _)
+	local ok, why = do_.launch(player, c, {}, { harbour = "sirens_end" })
+	return ok and "She lies ahead." or why or "Not possible."
+end
+function admin.reset(player, _)
+	if shipOf(player) then
+		ShipService.remove(afloat[player], "admin")
+	end
+	host.current(player).ship = Company.new()
+	cleaned[player] = nil
+	return "No ship, no crew, no debts."
+end
+
+local function onAdmin(op: string, player: Player, args: any): any
+	if op == "catalog" then
+		local officers = {}
+		for _, id in Data.OfficerOrder do
+			local o = Data.Officers[id]
+			table.insert(officers, { id = id, name = o.name, post = Data.Posts[o.post].name })
+		end
+		return { officers = officers, hulls = ShipConfig.HullOrder }
+	end
+	local c, fn = Service.state(player), admin[op]
+	args = type(args) == "table" and args or {}
+	if not c or not fn then
+		return { ok = false, msg = "Play a character first." }
+	elseif op == "ship" and not Data.Ships[args.id] or (op == "officer" or op == "chapter") and not Data.Officers[args.id] then
+		return { ok = false, msg = "No such thing." }
+	elseif op ~= "ship" and op ~= "reset" and not c.ship then
+		return { ok = false, msg = "Take a ship first." }
+	end
+	local msg = fn(player, c, args)
+	local ship = shipOf(player)
+	if ship then
+		ShipService.world():refit(ship.id, Company.stats(c), Company.fitted(c))
+	end
+	trim(player, c)
+	Service.push(player)
+	return { ok = true, msg = msg }
+end
+
+function Service.start()
+	if tell then
+		return
+	end
+	local beasts = ReplicatedStorage:FindFirstChild("Leviathans")
+	local items = beasts and beasts:FindFirstChild("LeviathanItems")
+	if items then
+		local I = require(items) :: any
+		Company.learn(I.Fittings, I.Items)
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "CompanyRemotes"
+	ask = Instance.new("RemoteFunction")
+	ask.Name = "Ask"
+	ask.OnServerInvoke = onAsk
+	ask.Parent = folder
+	tell = Instance.new("RemoteEvent")
+	tell.Name = "Tell"
+	tell.Parent = folder
+	folder.Parent = ReplicatedStorage
+	watchShips()
+	watchBeasts()
+	posts()
+	local bind = Instance.new("BindableFunction")
+	bind.Name = "CompanyAdmin"
+	bind.OnInvoke = onAdmin
+	bind.Parent = ServerStorage
+	Players.PlayerRemoving:Connect(function(player)
+		local id = afloat[player]
+		if id then
+			captains[id] = nil
+		end
+		afloat[player], mending[player], budget[player], cleaned[player], whisperAt[player] = nil, nil, nil, nil, nil
+	end)
+	local since: number = 0
+	RunService.Heartbeat:Connect(function(dt)
+		since += dt
+		if since >= 1 / R.TickHz then
+			beat(since)
+			since = 0
+		end
+	end)
+end
+
+return Service
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.ShipServer', class = 'Script', source = [=[
 --!strict
--- Purpose: starts the ships on the server.
--- Dependencies: ServerScriptService.ShipService.
+-- Purpose: starts the ships and their companies on the server.
+-- Dependencies: ServerScriptService (ShipService, CompanyService).
 -- Public: none.
-require(game:GetService("ServerScriptService"):WaitForChild("ShipService")).start()
+local ServerScriptService = game:GetService("ServerScriptService")
+require(ServerScriptService:WaitForChild("ShipService")).start()
+require(ServerScriptService:WaitForChild("CompanyService")).start()
 ]=] })
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.ShipBoot', class = 'LocalScript', source = [=[
 --!strict
--- Purpose: starts the ships on the client.
--- Dependencies: ReplicatedStorage.Ships.ShipClient.
+-- Purpose: starts the ships and their crews' book on the client.
+-- Dependencies: ReplicatedStorage.Ships (ShipClient, CompanyClient).
 -- Public: none.
-require(game:GetService("ReplicatedStorage"):WaitForChild("Ships"):WaitForChild("ShipClient")).start()
+local Ships = game:GetService("ReplicatedStorage"):WaitForChild("Ships")
+local ShipClient = require(Ships:WaitForChild("ShipClient")) :: any
+local CompanyClient = require(Ships:WaitForChild("CompanyClient")) :: any
+ShipClient.company = CompanyClient
+ShipClient.start()
+CompanyClient.start()
 ]=] })
 table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = { { [=[
 local lastCall = {}
@@ -3543,6 +7211,13 @@ handlers.Ship = function(player, op, args)
 	local hook = ServerStorage:FindFirstChild("ShipAdmin")
 	if not hook then return { ok = false, msg = "Ships are not installed." } end
 	if type(op) ~= "string" or op == "catalog" then return { ok = false, msg = "Unknown ship tool." } end
+	return hook:Invoke(op, player, args)
+end
+-- [ElysiumShips] the ship's company: own a hull, sign an officer on, fill the hold, set the dread
+handlers.Company = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("CompanyAdmin")
+	if not hook then return { ok = false, msg = "Ships' companies are not installed." } end
+	if type(op) ~= "string" or op == "catalog" then return { ok = false, msg = "Unknown crew tool." } end
 	return hook:Invoke(op, player, args)
 end
 
@@ -3568,6 +7243,64 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 			{ text = "Clear all", width = 100, onClick = function() call("Ship", "clear") end },
 		}, 49)
 	end
+	-- [ElysiumShips] the ship's company, a tab of its own: every hull, officer and part in CompanyData is listed by itself
+	local okCrew, company = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").CompanyData) end)
+	if okShips and okCrew and type(company) == "table" then
+		local ct = addTab("Ship", 10)
+		local cl = scroller(ct, { Size = UDim2.fromScale(1, 1) })
+		local o = 0
+		local function nextO() o += 1 return o end
+		local function tool(text, op, args, width, variant) return { text = text, width = width or 80, variant = variant, onClick = function() call("Company", op, args) end } end
+		row(cl, "Ship's book", nil, "OPEN IT WHEREVER YOU STAND; PUT YOUR SHIP TO SEA OFF THE NEAREST PIER", { { text = "Open", width = 80, onClick = function()
+			require(game:GetService("ReplicatedStorage").Ships.CompanyClient).open("ship")
+		end }, tool("To sea", "launch", nil, 80, "primary") }, nextO())
+		for _, id in ipairs(shipConfig.HullOrder) do
+			row(cl, "Own: " .. shipConfig.Hulls[id].name, nil, "YOURS, WHOLE, WITH A FULL CREW", { tool("Take", "ship", { id = id }, 80, "primary") }, nextO())
+		end
+		row(cl, "Crew and hold", nil, "FULL HANDS, STORES, OIL, TIMBER, CLOTH; UPGRADES ONE LEVEL UP; THREE ENTRIES IN THE LOG", {
+			tool("Fill", "fill"), tool("Upgrade", "level"), tool("Log", "log"),
+		}, nextO())
+		row(cl, "Dread", nil, "HOW AFRAID THE CREW IS, 0 TO 100", { tool("-25", "dread", { by = -25 }, 64), tool("+25", "dread", { by = 25 }, 64) }, nextO())
+		for _, id in ipairs(company.OfficerOrder) do
+			local officer = company.Officers[id]
+			row(cl, "Officer: " .. officer.name, nil, string.upper(company.Posts[officer.post].name), {
+				tool("Sign on", "officer", { id = id }, 90, "primary"), tool("Chapter", "chapter", { id = id }, 90),
+			}, nextO())
+		end
+		row(cl, "Reset my ships", C.Danger, "SHIPS, CREW, OFFICERS AND LOG OF THIS CHARACTER", { tool("Reset", "reset") }, nextO())
+	end
+	-- [ElysiumShips] end
+]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.ItemData', hunks = { { [=[
+
+-- What a new Ringbearer starts with.]=], [=[
+
+-- [ElysiumShips] ship materials and ship parts (ReplicatedStorage.Ships.ShipItems)
+local ships = script.Parent:FindFirstChild("Ships")
+local shipItems = ships and ships:FindFirstChild("ShipItems")
+if shipItems then
+	for id, def in require(shipItems).Items do
+		Items[id] = def
+	end
+end
+-- [ElysiumShips] end
+
+-- What a new Ringbearer starts with.]=] } } })
+table.insert(PATCHES, { path = 'ServerScriptService.GameServer', hunks = { { [=[
+				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw, pm = c.lore.pm } or c.lore, -- [ElysiumLore]
+]=], [=[
+				lore = (type(c.lore) == "table" and c.lore.nf ~= nil) and { v = c.lore.v, q = c.lore.q, f = c.lore.f, r = c.lore.r, sw = c.lore.sw, pm = c.lore.pm } or c.lore, -- [ElysiumLore]
+				ship = c.ship, -- [ElysiumShips] ships, crew, hold, officers and the log (CompanyService)
+]=] }, { [=[
+				lore = type(c.lore) == "table" and c.lore or nil, -- [ElysiumLore] quests, flags, standing (QuestService)
+]=], [=[
+				lore = type(c.lore) == "table" and c.lore or nil, -- [ElysiumLore] quests, flags, standing (QuestService)
+				ship = type(c.ship) == "table" and c.ship or nil, -- [ElysiumShips] checked by CompanyService on first use
+]=] }, { [=[
+require(game:GetService("ServerScriptService"):WaitForChild("StyleService")).init({ current = current, notify = notify })
+]=], [=[
+require(game:GetService("ServerScriptService"):WaitForChild("StyleService")).init({ current = current, notify = notify })
+require(game:GetService("ServerScriptService"):WaitForChild("CompanyService")).init({ current = current, notify = notify }) -- [ElysiumShips]
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ControlsData', hunks = { { [=[
 	{
@@ -3582,6 +7315,9 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ControlsData', hunks = { { [=[
 		{ text = "Brace the crew against bolts and waves", kb = { K.F }, pad = { K.ButtonL1 } },
 		{ text = "Throw the lines at a crippled ship", kb = { K.E }, pad = { K.ButtonX } },
 		{ text = "Leave the wheel", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "The ship's book: crew, hold, parts, log", kb = { K.C }, pad = { K.ButtonY } },
+		{ text = "Hands to repairs, or back", kb = { K.T }, pad = { K.DPadLeft } },
+		{ text = "Light the lantern, or put it out", kb = { K.L }, pad = { K.DPadRight } },
 	},
 	{
 		name = "World",]=] } } })

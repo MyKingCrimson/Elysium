@@ -21,10 +21,10 @@ local ROW, H_ALIGN = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment
 local CFG = {
 	Width = 780, Height = 800, Left = 424, -- the book, and its left page
 	TABS = { { "Ship", "ship" }, { "Crew", "crew" }, { "Hold", "hold" }, { "Yard", "yard" }, { "Log", "log" } },
-	-- where the eight slots sit round the drawing of the ship, in studs of the left page
-	SLOTS = {
-		sails = { 178, 0 }, figurehead = { 0, 44 }, lantern = { 368, 44 }, ram = { 0, 226 }, bows = { 120, 330 }, plating = { 236, 330 }, rudder = { 368, 226 }, keel = { 178, 414 },
-	},
+	-- where the eight slots sit above and below the drawing of the ship, in pixels of the left page
+	SLOTS = ({
+		figurehead = { 0, 0 }, lantern = { 123, 0 }, sails = { 245, 0 }, bows = { 368, 0 }, ram = { 0, 376 }, plating = { 123, 376 }, keel = { 245, 376 }, rudder = { 368, 376 },
+	} :: any) :: { [string]: { number } },
 	SlotNames = { ram = "Ram", keel = "Keel", figurehead = "Figurehead", sails = "Sails", plating = "Plating", lantern = "Lantern", bows = "Bows", rudder = "Rudder" },
 	-- stat lines on the ship page: { name, key, lower is better }
 	STATS = {
@@ -32,9 +32,9 @@ local CFG = {
 		{ "Ramming", "ram" }, { "Hurt by waves", "waveDamage", true }, { "Leaks", "flood", true }, { "Heard from afar", "noise", true }, { "Dread grows", "dread", true },
 		{ "Stores used", "stores", true }, { "Hands lost", "losses", true },
 	},
-	Regions = {
+	Regions = ({
 		orchard = "The Orchard's Sea", storm = "The Western Waters", north = "The Beleth Sea", reefs = "The Eastern Reefs", south = "The Southern Deep", cradle = "The Cradle", bay = "The Fishing Bay", sunless = "The Sunless Sea",
-	},
+	} :: any) :: { [string]: string },
 }
 
 local CompanyClient = {}
@@ -175,14 +175,25 @@ local function drawing(parent: any, hullId: string)
 		return
 	end
 	local vp = UI.new("ViewportFrame", {
-		Name = "Drawing", BackgroundTransparency = 1, Position = off(34, 64), Size = off(356, 262), Ambient = Color3.fromRGB(120, 112, 102), LightColor = Color3.fromRGB(255, 243, 224), LightDirection = Vector3.new(1, -1, -1), Parent = parent,
+		Name = "Drawing", BackgroundTransparency = 1, Position = off(0, 86), Size = off(CFG.Left, 278), Ambient = C.InkSoft, LightColor = C.Ink, LightDirection = Vector3.new(1, -1, -1), Parent = parent,
 	})
 	vp:SetAttribute("Hull", hullId)
-	model:Clone().Parent = vp
+	local shown = model:Clone()
+	local fits = (meshes :: Instance):FindFirstChild(hullId .. "Fits")
+	for _, slotId in ShipConfig.Slots do
+		local id = hulk().fit[slotId]
+		for _, tail in id and fits and { "", "Dark", "Light" } or {} do
+			local mesh = (fits :: Instance):FindFirstChild("Fit_" .. id .. tail)
+			if mesh then
+				mesh:Clone().Parent = shown
+			end
+		end
+	end
+	shown.Parent = vp
 	local hull, cam = ShipConfig.hull(hullId), Instance.new("Camera")
 	cam.FieldOfView = 14
 	local mid = Vector3.new(0, hull.mast.top * 0.42, 0)
-	cam.CFrame = CFrame.lookAt(mid + Vector3.new(-hull.length * 4.6, hull.length * 0.35, -hull.length * 0.5), mid)
+	cam.CFrame = CFrame.lookAt(mid + Vector3.new(-hull.length * 4.2, hull.length * 0.5, -hull.length * 1.5), mid)
 	cam.Parent = vp
 	vp.CurrentCamera = cam
 end
@@ -590,7 +601,9 @@ local function yardPage(body: any)
 			b.Active = b.Active and not view.out
 		end
 	end
-	UI.divider({ LayoutOrder = 20, Size = U(1, -8, 0, 9), Parent = list })
+	if h then
+		UI.divider({ LayoutOrder = 20, Size = U(1, -8, 0, 9), Parent = list })
+	end
 	for i, id in ShipConfig.HullOrder do
 		local own, sold = c.ships[id], table.find(Data.Harbours[at].hulls, id)
 		if own or sold then
@@ -605,7 +618,7 @@ local function yardPage(body: any)
 				end
 			else
 				local cost = quote("buyShip", { id = id })
-				UI.text("Small", cost and (costLines(cost)) or "", { Position = off(14, 40), Size = off(560, 20), Parent = row })
+				UI.text("Small", cost and (costLines(cost)) or "", { Position = off(14, 36), Size = off(560, 38), TextWrapped = true, TextYAlignment = TOP, Parent = row })
 				deal(row, "Buy her", "buyShip", { id = id }, { Position = U(1, -134, 0, 23), Size = off(120, 38) }, not c.ship and "primary" or nil)
 			end
 		end

@@ -144,7 +144,7 @@ Data.OfficerOrder = { "Sigrun", "Corrin", "Ashka", "Perrin", "Maelis", "Wick", "
 Data.Officers = {
 	Sigrun = {
 		name = "Sigrun Halld", post = "mate", from = "Onsrun", harbour = "dalbry", fee = 90, look = "Tall, wind-burnt, one glove.",
-		hello = "\"The Sea is a room, not a road. Tell me you know where the door is.\"",
+		hello = "“The Sea is a room, not a road. Tell me you know where the door is.”",
 		stats = { accel = 1.08, dread = 0.92 }, note = "Gathers way 8% faster. Dread grows 8% slower.",
 		chapters = {
 			{ title = "The other glove", need = { soundings = 2 }, asks = "Two new entries in the log",
@@ -152,33 +152,33 @@ Data.Officers = {
 			{ title = "What he wrote", need = { soundings = 2, harbour = "ashenfell" }, asks = "Two more entries, then AshenFell",
 				text = "The harbour clerk still has the entry. Fair wind, full crew, cargo of iron. Under it, in her father's hand: turned out from the land at dusk to look at a light." },
 			{ title = "The place", need = { deep = true }, asks = "Take her out over deep water, out of sight of land",
-				text = "She stands at the rail for an hour. There is no light. There is only the sort of dark that makes a man want one. \"So that was all,\" she says. \"He was curious.\"" },
+				text = "She stands at the rail for an hour. There is no light. There is only the sort of dark that makes a man want one. “So that was all,” she says. “He was curious.”" },
 		},
 		paths = {
-			a = { label = "\"Then we keep the coast.\"", text = "She throws the glove in. After that she never lets the land out of her reckoning, and the hands sleep better for it.", stats = { accel = 1.08, dread = 0.78 } },
-			b = { label = "\"Then we go and look.\"", text = "She keeps the glove. She sets more sail than you asked for, and does not explain.", stats = { accel = 1.15, speed = 1.05, dread = 1 } },
+			a = { label = "“Then we keep the coast.”", text = "She throws the glove in. After that she never lets the land out of her reckoning, and the hands sleep better for it.", stats = { accel = 1.08, dread = 0.78 } },
+			b = { label = "“Then we go and look.”", text = "She keeps the glove. She sets more sail than you asked for, and does not explain.", stats = { accel = 1.15, speed = 1.05, dread = 1 } },
 		},
 	},
 	Corrin = {
 		name = "Corrin Vael", post = "mate", from = "the broken villages of the east", harbour = "hearthholm", fee = 60, look = "Grey, patient, listens with the head on one side.",
-		hello = "\"I had a village. It is still there. You would need to hold your breath.\"",
+		hello = "“I had a village. It is still there. You would need to hold your breath.”",
 		stats = { turn = 1.05, dread = 0.95 }, note = "Turns 5% better. Dread grows 5% slower.",
 		chapters = {
 			{ title = "By lantern, by memory", need = { soundings = 1 }, asks = "One new entry in the log",
-				text = "Corrin steers by lantern, by memory, and by a third thing. \"The water leans,\" Corrin says, \"before it does anything.\" Asked how one learns that: \"One loses the first two.\"" },
+				text = "Corrin steers by lantern, by memory, and by a third thing. “The water leans,” Corrin says, “before it does anything.” Asked how one learns that: “One loses the first two.”" },
 			{ title = "The bell", need = { soundings = 2, items = { SailCanvas = 2 } }, asks = "Two more entries, and two bolts of sailcloth",
 				text = "The sailcloth is for a parcel. In the parcel is the clapper of a bell. The bell itself hangs forty feet under, where the village was, and rings when the tide turns. Corrin took the clapper out so that it would stop." },
 			{ title = "The third thing", need = { harbour = "stormwall" }, asks = "Put in at StormWall",
-				text = "A weather-reader holds the clapper and hands it back quickly. \"It is not finished,\" the reader says. \"It is only waiting for someone to be sorry.\"" },
+				text = "A weather-reader holds the clapper and hands it back quickly. “It is not finished,” the reader says. “It is only waiting for someone to be sorry.”" },
 		},
 		paths = {
-			a = { label = "\"Hang it on our mast.\"", text = "It rings a moment before every bad sea. Nobody aboard has touched it.", stats = { turn = 1.05, waveDamage = 0.85, dread = 0.95 } },
-			b = { label = "\"Give it back to the water.\"", text = "It goes down without a splash. Corrin laughs, once, and steers like someone twenty years younger.", stats = { turn = 1.12, dread = 0.9 } },
+			a = { label = "“Hang it on our mast.”", text = "It rings a moment before every bad sea. Nobody aboard has touched it.", stats = { turn = 1.05, waveDamage = 0.85, dread = 0.95 } },
+			b = { label = "“Give it back to the water.”", text = "It goes down without a splash. Corrin laughs, once, and steers like someone twenty years younger.", stats = { turn = 1.12, dread = 0.9 } },
 		},
 	},
 	Ashka = {
 		name = "Ashka Drune", post = "bows", from = "Siren's End", harbour = "sirens_end", fee = 140, look = "Scarred forearms, laughs before the volley.",
-		hello = "\"Loud, or not at all. That goes for bows, too.\"",
+		hello = "“Loud, or not at all. That goes for bows, too.”",
 		stats = { damage = 1.08 }, note = "Bolts strike 8% harder.",
 		chapters = {
 			{ title = "The sums of the hunt", need = { soundings = 2 }, asks = "Two new entries in the log",
@@ -189,30 +189,30 @@ Data.Officers = {
 				text = "The clerk of the Rolls shows her the line kept free for her house. It has been free for sixty years. The paper there has gone a different colour." },
 		},
 		paths = {
-			a = { label = "\"Write it. We will earn it after.\"", text = "She writes it, small. From then on she shoots as if someone were reading over her shoulder.", stats = { damage = 1.16 } },
-			b = { label = "\"Leave it empty. Come home instead.\"", text = "The table is laid for three that night, and you are the third. Her crews load like a family at a meal.", stats = { damage = 1.08, reload = 0.9 } },
+			a = { label = "“Write it. We will earn it after.”", text = "She writes it, small. From then on she shoots as if someone were reading over her shoulder.", stats = { damage = 1.16 } },
+			b = { label = "“Leave it empty. Come home instead.”", text = "The table is laid for three that night, and you are the third. Her crews load like a family at a meal.", stats = { damage = 1.08, reload = 0.9 } },
 		},
 	},
 	Perrin = {
 		name = "Perrin Oake", post = "wright", from = "AshenFell", harbour = "ashenfell", fee = 110, look = "Forty and looks sixty. Breathes with care.",
-		hello = "\"I work the wood my mother worked. I thought I should see some of it float.\"",
+		hello = "“I work the wood my mother worked. I thought I should see some of it float.”",
 		stats = { timber = 0.7, flood = 0.9 }, note = "Repairs at sea need 30% less timber. Leaks run 10% slower.",
 		chapters = {
 			{ title = "Measured shipments", need = { soundings = 2 }, asks = "Two new entries in the log",
 				text = "Every shipwright of AshenFell takes the medicine. It arrives in measured shipments and it is never for sale. Perrin walked out of the yard with forty doses in a tool bag. There is a row of scratches over the bunk. You count thirty-one." },
 			{ title = "The shift creed", need = { items = { ShipTimber = 6 } }, asks = "Bring six baulks of ship's timber",
-				text = "Perrin wants the timber for no purpose anyone can see, and planes it by lantern light. \"I do not expect to see the ship sail,\" goes the creed. Perrin says it, looks up at your sails, and stops halfway." },
+				text = "Perrin wants the timber for no purpose anyone can see, and planes it by lantern light. “I do not expect to see the ship sail,” goes the creed. Perrin says it, looks up at your sails, and stops halfway." },
 			{ title = "Two walls", need = { harbour = "ashenfell" }, asks = "Put in at AshenFell",
 				text = "The temple has a long wall for shipwrights who died of the work. It has a smaller one for those who refused the medicine and died when nature meant them to. Perrin has two doses left, and is reading the smaller wall." },
 		},
 		paths = {
-			a = { label = "\"Go in and sign for more.\"", text = "Perrin signs. The next shipment is three days early, as if it had been waiting. Nothing is said about the tool bag, and your hull has never been tighter.", stats = { timber = 0.45, flood = 0.7, hullHealth = 1.05 } },
-			b = { label = "\"Finish your plank.\"", text = "It takes eleven days. The plank goes in under the wheel, where you will stand on it. The name goes up on the smaller wall. Nobody has found a leak in that part of the ship since, or looked for one.", stats = {}, leaves = true, keeps = { hullHealth = 1.12, flood = 0.85 } },
+			a = { label = "“Go in and sign for more.”", text = "Perrin signs. The next shipment is three days early, as if it had been waiting. Nothing is said about the tool bag, and your hull has never been tighter.", stats = { timber = 0.45, flood = 0.7, hullHealth = 1.05 } },
+			b = { label = "“Finish your plank.”", text = "It takes eleven days. The plank goes in under the wheel, where you will stand on it. The name goes up on the smaller wall. Nobody has found a leak in that part of the ship since, or looked for one.", stats = {}, leaves = true, keeps = { hullHealth = 1.12, flood = 0.85 } },
 		},
 	},
 	Maelis = {
 		name = "Maelis Orrin", post = "wright", from = "the bone-shipwrights of Siren's End", harbour = "sirens_end", fee = 160, look = "Resin-stained hands, listens to hulls.",
-		hello = "\"Your ship is dead. That is no insult. Most are.\"",
+		hello = "“Your ship is dead. That is no insult. Most are.”",
 		stats = { hullHealth = 1.06, flood = 0.9 }, note = "Hull 6% stronger. Leaks run 10% slower.",
 		chapters = {
 			{ title = "Part anatomy", need = { soundings = 2 }, asks = "Two new entries in the log",
@@ -220,33 +220,33 @@ Data.Officers = {
 			{ title = "The resin", need = { items = { WhaleSinew = 4, WhaleOil = 2 } }, asks = "Bring four coils of whale sinew and two flasks of oil",
 				text = "It cooks for three nights and smells of low tide. On the third the seams of the hull draw together with a sound like someone settling into a chair." },
 			{ title = "The pulse", need = { deep = true }, asks = "Take her out over deep water, out of sight of land",
-				text = "Maelis lies down with an ear to the keelson and stays there through a watch. \"Very faint,\" Maelis says. \"It might be the sea. It is never the sea twice in the same place.\"" },
+				text = "Maelis lies down with an ear to the keelson and stays there through a watch. “Very faint,” Maelis says. “It might be the sea. It is never the sea twice in the same place.”" },
 		},
 		paths = {
-			a = { label = "\"Feed it.\"", text = "The hull drinks what it is given. She heals a little, in the nights. The hands have agreed not to mention it.", stats = { hullHealth = 1.12, flood = 0.6, dread = 1.08 } },
-			b = { label = "\"Let it sleep.\"", text = "Maelis packs the resin away and does honest carpentry. It is very good honest carpentry.", stats = { hullHealth = 1.12, timber = 0.7 } },
+			a = { label = "“Feed it.”", text = "The hull drinks what it is given. She heals a little, in the nights. The hands have agreed not to mention it.", stats = { hullHealth = 1.12, flood = 0.6, dread = 1.08 } },
+			b = { label = "“Let it sleep.”", text = "Maelis packs the resin away and does honest carpentry. It is very good honest carpentry.", stats = { hullHealth = 1.12, timber = 0.7 } },
 		},
 	},
 	Wick = {
 		name = "Wick", post = "lamp", from = "StormWall", harbour = "stormwall", fee = 80, look = "Small, quick, has not slept.",
-		hello = "\"Is it always this quiet out here? How do you bear it?\"",
+		hello = "“Is it always this quiet out here? How do you bear it?”",
 		stats = { lamp = 0.75, waveDamage = 0.92 }, note = "The lantern burns 25% less oil. Waves hurt the hull 8% less.",
 		chapters = {
 			{ title = "The silence", need = { soundings = 1 }, asks = "One new entry in the log",
 				text = "Those born in StormWall hear the storm the way others hear wind. They cannot sleep without it. Wick has taken to lying under the pump." },
 			{ title = "A rod for the mast", need = { items = { Bar_Copper = 3 } }, asks = "Bring three copper bars",
-				text = "The smiths who keep the city's lightning rods pass the method from parent to child and have refused every offer for it. Wick makes one in an afternoon, humming. \"My mother talked in her sleep,\" says Wick." },
+				text = "The smiths who keep the city's lightning rods pass the method from parent to child and have refused every offer for it. Wick makes one in an afternoon, humming. “My mother talked in her sleep,” says Wick." },
 			{ title = "Weather coming", need = { harbour = "stormwall", soundings = 2 }, asks = "Two more entries, then StormWall",
 				text = "The guild knows about the rod. They are waiting on the pier, very polite, with a hammer. They would like it back, or they would like Wick back." },
 		},
 		paths = {
-			a = { label = "\"The rod stays. So does Wick.\"", text = "They leave. The rod sings in bad weather, and Wick sleeps under it like a child.", stats = { lamp = 0.75, waveDamage = 0.78 } },
-			b = { label = "\"Give them the rod.\"", text = "They break it on the pier, and one of them presses a flask into Wick's hand: oil, the city's own. There is a recipe on the label.", stats = { lamp = 0.45, waveDamage = 0.92, dread = 0.92 } },
+			a = { label = "“The rod stays. So does Wick.”", text = "They leave. The rod sings in bad weather, and Wick sleeps under it like a child.", stats = { lamp = 0.75, waveDamage = 0.78 } },
+			b = { label = "“Give them the rod.”", text = "They break it on the pier, and one of them presses a flask into Wick's hand: oil, the city's own. There is a recipe on the label.", stats = { lamp = 0.45, waveDamage = 0.92, dread = 0.92 } },
 		},
 	},
 	Anselm = {
 		name = "Brother Anselm", post = "surgeon", from = "the Viatics", harbour = "hearthholm", fee = 100, look = "Road-mender's back, small neat stitches.",
-		hello = "\"I kept a road for twenty years. People still found ways to leave it.\"",
+		hello = "“I kept a road for twenty years. People still found ways to leave it.”",
 		stats = { losses = 0.7 }, note = "A blow costs 30% fewer hands.",
 		chapters = {
 			{ title = "The book of names", need = { soundings = 2 }, asks = "Two new entries in the log",
@@ -257,30 +257,30 @@ Data.Officers = {
 				text = "In Siren's End grief is done at the top of one's voice. Brother Anselm stands on the pier with his book, and has never raised his in his life." },
 		},
 		paths = {
-			a = { label = "\"Read them. Loudly.\"", text = "He reads until dark. By the end the whole pier is answering. The hands would follow him over the side, and he has asked them not to.", stats = { losses = 0.7, dread = 0.85 } },
-			b = { label = "\"Read them to the water.\"", text = "He kneels and reads them so low that you hear only the sea. His hands are steadier after it than any you have seen.", stats = { losses = 0.45 } },
+			a = { label = "“Read them. Loudly.”", text = "He reads until dark. By the end the whole pier is answering. The hands would follow him over the side, and he has asked them not to.", stats = { losses = 0.7, dread = 0.85 } },
+			b = { label = "“Read them to the water.”", text = "He kneels and reads them so low that you hear only the sea. His hands are steadier after it than any you have seen.", stats = { losses = 0.45 } },
 		},
 	},
 	Nerise = {
 		name = "Nerise of the Cradle", post = "petition", from = "the deep-water clergy", harbour = "sirens_end", fee = 120, look = "Salt-white robe, wet at the hem on dry days.",
-		hello = "\"I will not ask her for anything. That is why she lets me ask.\"",
+		hello = "“I will not ask her for anything. That is why she lets me ask.”",
 		stats = { calm = 1.35 }, note = "The Sailor's Petition calms the hands 35% more.",
 		chapters = {
 			{ title = "Coin, fish and name", need = { soundings = 2 }, asks = "Two new entries in the log",
 				text = "The coin is for the crossing and the fish is for courtesy. The name is the part that costs. Nerise has given hers so often that she looks up a moment late when it is called." },
 			{ title = "No answer", need = { deep = true }, asks = "Take her out over deep water, out of sight of land",
-				text = "She lowers an empty bowl on a line and draws it up full. That is all. \"Did she answer?\" asks a deckhand. \"She did not refuse,\" says Nerise, and she is weeping, and very happy." },
+				text = "She lowers an empty bowl on a line and draws it up full. That is all. “Did she answer?” asks a deckhand. “She did not refuse,” says Nerise, and she is weeping, and very happy." },
 			{ title = "What the clergy cannot work out", need = { soundings = 3, items = { PathCoin = 3 } }, asks = "Three more entries, and three Path Coins",
 				text = "Centuries of clergy have tried to learn by what rule ships are judged. Nerise has a theory. It fits on one side of a coin. She will show it to you, or she will sink it." },
 		},
 		paths = {
-			a = { label = "\"Show me.\"", text = "You read it. You wish it were longer. The hands see your face and grow calm, which was perhaps the theory.", stats = { calm = 1.35, dread = 0.82 } },
-			b = { label = "\"Sink it.\"", text = "She lets it go, and the water closes without a ring. Your petitions carry further than they used to.", stats = { calm = 1.8 } },
+			a = { label = "“Show me.”", text = "You read it. You wish it were longer. The hands see your face and grow calm, which was perhaps the theory.", stats = { calm = 1.35, dread = 0.82 } },
+			b = { label = "“Sink it.”", text = "She lets it go, and the water closes without a ring. Your petitions carry further than they used to.", stats = { calm = 1.8 } },
 		},
 	},
 	Bram = {
 		name = "Bram Hollis", post = "cook", from = "Brewham", harbour = "hearthholm", fee = 50, look = "Wide, red, permanently offended.",
-		hello = "\"I have cooked for worse people. Not many.\"",
+		hello = "“I have cooked for worse people. Not many.”",
 		stats = { stores = 0.78 }, note = "Stores last 22% longer.",
 		chapters = {
 			{ title = "Principle", need = { soundings = 1 }, asks = "One new entry in the log",
@@ -291,14 +291,14 @@ Data.Officers = {
 				text = "Somebody on the pier calls your crew something. You do not catch the word. Bram does. It takes four people to get the ladle back, and one of them is you." },
 		},
 		paths = {
-			a = { label = "\"Open the cask.\"", text = "It is the best thing any of you has drunk. There is singing. There is singing the next night as well.", stats = { stores = 0.78, dread = 0.86 } },
-			b = { label = "\"Double the soup.\"", text = "He grumbles for a week and never serves a cold plate again.", stats = { stores = 0.55 } },
+			a = { label = "“Open the cask.”", text = "It is the best thing any of you has drunk. There is singing. There is singing the next night as well.", stats = { stores = 0.78, dread = 0.86 } },
+			b = { label = "“Double the soup.”", text = "He grumbles for a week and never serves a cold plate again.", stats = { stores = 0.55 } },
 		},
 	},
 } :: { [string]: Officer }
 
 -- Parts for the eight slots any yard can fit. The great parts cut from leviathans (LeviathanItems.Fittings) join them at Siren's End.
-Data.PartOrder = { "IronBeak", "DeepKeel", "PaintedEyes", "DrakeSkull", "WaxedSails", "StormCanvas", "IronStrakes", "HidePlating", "RedLantern", "SeamLantern", "AshBowArms", "ShodRudder" }
+Data.PartOrder = { "IronBeak", "DeepKeel", "PaintedEyes", "DrakeSkull", "WaxedSails", "StormCanvas", "IronStrakes", "HidePlating", "RedLantern", "SeamLantern", "AshBowArms", "ShodRudder", "BogOakKeel", "CopperSheath", "WreckBell" }
 Data.Parts = {
 	IronBeak = { name = "Iron Beak", slot = "ram", stats = { ram = 1.15, speed = 0.99 }, note = "Ramming +15%, speed -1%", yard = "ashenfell", color = "#77706A", icon = "charm", rarity = "uncommon",
 		cost = { gold = 110, items = { Bar_Iron = 6 } }, desc = "Volcano-tempered iron over the stem. AshenFell makes them plain and makes them once." },
@@ -324,6 +324,13 @@ Data.Parts = {
 		cost = { gold = 120, items = { ShipTimber = 6, WhaleSinew = 3 } }, desc = "Limbs of mountain ash over the bone. Lighter to draw, quicker to forgive." },
 	ShodRudder = { name = "Iron-shod Rudder", slot = "rudder", stats = { turn = 1.07 }, note = "Turns 7% better", yard = "ashenfell", color = "#5A3B2E", icon = "charm", rarity = "uncommon",
 		cost = { gold = 100, items = { Bar_Iron = 4, ShipTimber = 3 } }, desc = "Longer in the blade and shod at the heel. It answers before you have finished asking." },
+	-- made from what divers bring up (roblox/diving)
+	BogOakKeel = { name = "Bog-oak Keel", slot = "keel", stats = { slopePull = 0.9, waveDamage = 0.92 }, note = "Climbs waves 10% better, 8% less hurt by them", yard = "dalbry", color = "#2E2823", icon = "charm", rarity = "rare",
+		cost = { gold = 180, items = { BogOak = 6, Bar_Lead = 3 } }, desc = "Oak that lay in the dark until it turned black and heavy as iron. It has already been sunk, and is done with it." },
+	CopperSheath = { name = "Copper Sheathing", slot = "plating", stats = { speed = 1.04, flood = 0.9 }, note = "Speed +4%, leaks run 10% slower", yard = "stormwall", color = "#A8693F", icon = "charm", rarity = "rare",
+		cost = { gold = 210, items = { CopperSheathing = 8, Bar_Copper = 2 } }, desc = "Old sheets off old hulls, beaten flat again. Weed finds nothing to hold on to." },
+	WreckBell = { name = "Wreck Bell", slot = "figurehead", stats = { dread = 0.84, noise = 1.08 }, note = "Dread grows 16% slower, heard 8% further", yard = "sirens_end", color = "#5F7F72", icon = "charm", rarity = "rare",
+		cost = { gold = 260, items = { ShipsBell = 1, WhaleSinew = 2 } }, desc = "Rung for one crew already. Yours would rather hear it than the quiet." },
 } :: { [string]: Part }
 
 -- Building stuff for ships, in ItemData's shape. The parts above join them (ShipItems does it).

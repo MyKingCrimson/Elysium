@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: standing on a moving ship: where the decks are, who is aboard, and how a sailor is carried. Pure maths, no instances.
 -- Dependencies: ShipConfig, ShipSim.
--- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .believable(hullId, x, y, z, lastX, lastY, lastZ, dt).
+-- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt).
 --
 -- Each client carries its own character: whatever the ship did since the last frame,
 -- the character did too. Its place is sent in ship space, so everybody sees a sailor
@@ -57,6 +57,19 @@ function ShipDeck.aboard(hullId: string, x: number, y: number, z: number): boole
 		end
 	end
 	return false
+end
+
+-- Where somebody who climbs over the side at z comes to stand: just inside the rail of the nearest deck.
+function ShipDeck.side(hullId: string, side: number, z: number): (number, number, number)
+	local best, far = ShipDeck.floors(hullId)[1], math.huge
+	for _, f in ShipDeck.floors(hullId) do
+		local d = math.max(f.z0 - z, z - f.z1, 0)
+		if d < far then
+			best, far = f, d
+		end
+	end
+	local x = side < 0 and best.x0 + 2.5 or best.x1 - 2.5
+	return x, best.y, math.clamp(z, best.z0 + 2.5, best.z1 - 2.5)
 end
 
 -- The same plank, one frame later. Only the turn round the mast goes into the body; nobody leans with the deck.
