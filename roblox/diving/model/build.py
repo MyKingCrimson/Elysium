@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Builds the models of the dive sites and of what can be taken there. Needs numpy and Blender's bpy (for the shadows baked into the corners).
-  python3 build.py OUT_DIR [site|Finds|Life ...]      SHIP_MODELS = folder with jaeger.glb and whiteoak.glb"""
+  python3 build.py OUT_DIR [site|Finds|Life|Beasts ...]      SHIP_MODELS = folder with jaeger.glb and whiteoak.glb"""
 import sys, time
 import finds, life, sites
 from kit import join, lighter, save, shade, thin
 
-out = sys.argv[1]; want = sys.argv[2:] or [*sites.SITES, "Finds", "Life"]
+out = sys.argv[1]; want = sys.argv[2:] or [*sites.SITES, "Finds", "Life", "Beasts"]
 THIN = {"Gardens": ({"coral": .52, "stone": .60}, {"coral": .40, "stone": .36, "silt": .6, "glow": .5})}  # share of the triangles that stays, by material
 for name in want:
     t = time.time()
     if name == "Finds":
         groups = {k: shade(list(f()), silted=.35, rays=26, reach=4) for k, f in finds.FINDS.items()}
+    elif name == "Beasts":
+        groups = {k: list(f()) for k, f in life.BEASTS.items()}
     elif name == "Life":
         groups = {k: list(f()) for k, f in life.LIFE.items()}
     else:
