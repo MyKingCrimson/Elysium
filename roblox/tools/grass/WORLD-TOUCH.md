@@ -20,7 +20,7 @@ Look it up with `FindFirstChild`, so your code also works before it is in the ga
 |---|---|---|---|
 | Cut | blades, claws, tail with spikes | sways half a second, 3 or 4 blades fly | mown to stubble, grows back |
 | Burn | fire, drake's breath (with Length) | a few blades singed | spreads, embers, black stubble |
-| Bolt | lightning | foot-sized scorch, gone in 2 s | ring flat, back in 1 s |
+| Bolt | lightning | foot-sized scorch, gone in 2 s | black star, rays to nearly twice Size, a few glowing blades, gone in 10 s |
 | Water | waves | bends, a little wet | laid down and wet for some seconds |
 | Blast | landings, slams, tail sweeps, wing beats | small ring | wide ring, flat in the middle |
 | Wind | dashes, gusts, wings | bends along it | lies down along it |

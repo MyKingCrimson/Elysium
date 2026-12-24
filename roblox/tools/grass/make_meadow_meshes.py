@@ -328,8 +328,13 @@ def mullein(seed):  # one tall yellow candle over woolly leaves
     for i in range(8):
         m.leaf((0, .05, 0), i * 2.4, r.uniform(.9, 1.3), .42, rgb(148, 162, 118), .4, .35, .7)
     m.stem((0, 0, 0), (.1, 3.5, 0), .16, rgb(140, 152, 104))
-    for i in range(9):
-        m.head((.05 + .005 * i, 1.7 + i * .2, 0), .2 - i * .013, .2, rgb(214, 178, 74) if i < 7 else rgb(150, 160, 96), rgb(236, 206, 104) if i < 7 else None, 5)
+    k = 8 if Weed.lite else 17
+    for i in range(k):  # small florets crowded round the stem, uneven, the topmost still green buds
+        u, a = i / (k - 1), i * 2.4 + r.uniform(-.5, .5)
+        off, bud = r.uniform(.05, .11) * (1 - .6 * u), u > .82
+        at = (.05 + .05 * u + math.cos(a) * off, 1.6 + 1.85 * u + r.uniform(-.05, .05), math.sin(a) * off)
+        m.head(at, (.21 - .13 * u) * r.uniform(.8, 1.25) * (1.25 if Weed.lite else 1), r.uniform(.15, .24) * (1.3 if Weed.lite else 1),
+               rgb(150, 160, 96) if bud else rgb(206 + r.randint(-10, 14), 170 + r.randint(-10, 12), 70), None if bud else rgb(238, 208, 106), 4)
     return m.done()
 
 
@@ -355,7 +360,7 @@ def build():
         out["Stand%d" % (i + 1)] = stand(431 + i)
         out["Broad%d" % (i + 1)] = field(441 + i, 120, 11.5, 1.6, .5, .7, False)
         out["Horizon%d" % (i + 1)] = field(451 + i, 130, 36, 2.0, 2.8, 1.2, False, both=False, rough=.4, root=(.66, .7, .62))
-        out["Lawn%d" % (i + 1)] = field(461 + i, 170, 5.6, .7, .21, .2, False, rough=.16)
+        out["Lawn%d" % (i + 1)] = field(461 + i, 235, 5.6, .7, .21, .2, False, rough=.16)
     for i, make in enumerate((dock, thistle, nettle, parsley, bracken, bramble, dandelion, mullein, poppy)):
         for Weed.lite in (False, True):
             out[make.__name__.capitalize() + ("Far" if Weed.lite else "")] = make(501 + i * 7)

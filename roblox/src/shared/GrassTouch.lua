@@ -38,6 +38,8 @@ local SCRIPTS = {
 	Frozen = { Rank = 4, { 0, 1, FROST, 0.4 }, { 0.25, 0.96, FROST, 0.78 }, Hold = 7, Back = 4, Steps = 5 },
 	Withered = { Rank = 5, { 0, 0.92, WITHER, 0.45 }, { 0.5, 0.7, WITHER, 0.85 }, Hold = 40, Back = 16, Steps = 6 },
 	Mown = { Rank = 5, { 0, 0.3 }, Hold = 20, Back = 25, Steps = 6 },
+	Star = { Rank = 5, { 0, 0.8, EMBER, 0.85 }, { 0.15, 0.3, CHAR, 1 }, Hold = 6, Back = 3, Steps = 5 },
+	Glow = { Rank = 2, { 0, 0.98, EMBER, 0.9 }, { 0.8, 0.96, EMBER, 0.6 }, { 1.8, 0.95, EMBER, 0.35 }, { 3, 0.95, BROWN, 0.35 }, Hold = 3, Back = 2, Steps = 3 },
 	Burnt = { Rank = 6, { 0, 0.85, EMBER, 0.85 }, { 0.3, 0.5, EMBER, 0.4 }, { 0.55, 0.32, CHAR, 0.85 }, { 1.1, 0.24, CHAR, 1 }, Hold = 45, Back = 22, Steps = 7 },
 }
 Touch.SCRIPTS = SCRIPTS
@@ -211,9 +213,35 @@ function ON.Burn(t, power, widened)
 	end
 end
 
+-- The mark of a strong bolt: a black star with uneven rays, a few blades still glowing at its rim.
+-- Its rays reach a little less than twice the bolt's size.
+local function star(t)
+	local reach = math.max(t.size * 2, 4)
+	local wide = table.clone(t)
+	wide.size, wide.steps = reach, { { from = 0, to = reach, t0 = t.t0, seconds = 0.1 } }
+	local turn = (t.position.X * 0.37 + t.position.Z * 0.61) % math.pi -- no two stars lie the same way
+	local black, rim = {}, {}
+	for _, e in gather(wide, reach, true) do
+		local o = e.o
+		local dx, dz = (o.pos and o.pos.X or o.x) - t.position.X, (o.pos and o.pos.Z or o.z) - t.position.Z
+		local a = math.atan2(dz, dx) + turn
+		local ray = math.abs(math.cos(a * 3.5 + 0.35 * math.sin(a * 2))) ^ 5 * (0.8 + 0.2 * math.sin(a * 2 + turn * 5))
+		local out = math.sqrt(dx * dx + dz * dz) - reach * (0.27 + 0.6 * ray)
+		if out < 0 then
+			table.insert(black, e)
+		elseif out < 1.3 and o.pos and #rim < 6 and (o.phase * 31.7) % 1 < 0.25 then
+			table.insert(rim, e)
+		end
+	end
+	table.sort(black, byField)
+	table.insert(jobs, { touch = wide, name = "Star", list = black, at = 1 })
+	table.insert(jobs, { touch = wide, name = "Glow", list = rim, at = 1 })
+end
+
 function ON.Bolt(t, power)
 	if power then
 		D.impulse(t.position, t.size * 2, 0.95, 0.55)
+		star(t)
 	else
 		D.impulse(t.position, 4, 0.4, 0.4)
 		local spot = table.clone(t)
@@ -229,7 +257,25 @@ end
 function ON.Water(t, power)
 	sweepOr(t, if power then 1 else 0.3 + 0.3 * t.strength, t.seconds + 0.4)
 	if power then
-		pressAll(t, t.size, "Wet", 0.9)
+		-- soaked and laid flat in the middle, only here and there at the rim, so the edge fades out unevenly
+		local rim = {}
+		local list = gather(t, t.size, false)
+		for i = #list, 1, -1 do
+			local e = list[i]
+			local o = e.o
+			local dry = math.clamp((e.f / t.size - 0.45) / 0.55, 0, 1)
+			if ((o.phase or o.turn or 0) * 31.7) % 1 < dry then
+				table.insert(rim, e)
+				list[i] = list[#list]
+				list[#list] = nil
+			else
+				e.lay = 0.9 - 0.5 * dry
+			end
+		end
+		table.sort(list, byField)
+		table.sort(rim, byField)
+		table.insert(jobs, { touch = t, name = "Wet", list = list, at = 1 })
+		table.insert(jobs, { touch = t, name = "Damp", list = rim, at = 1 })
 	else
 		spread(t, "Damp", t.size, 0.4, false)
 	end

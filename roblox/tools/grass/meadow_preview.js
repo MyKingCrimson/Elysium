@@ -226,8 +226,11 @@ function page() { // runs in the browser
           hgt=min(hgt,mix(mix(1.,.24,on),.8+.2*h2(p+3.),back)); burn=max(burn,smoothstep(.1,.9,g)*(1.-back)); glow=max(glow,smoothstep(-.35,.05,g)*exp(-max(g,0.)*(h2(p+9.)>.86?.32:1.5))*(1.-back)); } }
       if(k==2){ float an=atan(v.y,v.x)-B.y; an=mod(an+PI,2.*PI)-PI; if(d>1.6&&d+n*.8-.5<B.x&&abs(an)<1.25){ float g=a-(an+1.25)*.07; float back=smoothstep(B.z,B.z+1.8,t+h2(p)*.8)*step(.01,B.z); float on=smoothstep(0.,.08,g); hgt=min(hgt,mix(mix(1.,.30,on),1.,back)); cutv=max(cutv,on*(1.-back)); } }
       if(k==3){ float r=a*26.; float band=exp(-pow((d-r)/3.2,2.))*smoothstep(B.x,B.x*.45,d)*step(r,B.x*1.4); lean+=normalize(v+.001)*band*1.15; if(d<B.x*.22) lean+=normalize(v+.001)*exp(-a*.35)*1.0; }
-      if(k==4){ float r=a*17.; float band=exp(-pow((d-r)/2.4,2.))*smoothstep(B.x+2.,B.x*.6,d); lean+=normalize(v+.001)*(band*1.2+smoothstep(4.,1.,d)*exp(-a*2.2)*1.1); }
-      if(k==5){ vec2 f=vec2(cos(B.y),sin(B.y)); float al=dot(v,f), ac=abs(dot(v,vec2(-f.y,f.x))); float at=al/16.; if(al>-1.&&al<B.x-n*2.5&&ac+n*1.9<B.x*.36*sqrt(max(0.,1.-pow(abs(al/B.x*2.-.9)*.92,3.)))){ float g=a-max(at,0.); float on=smoothstep(0.,.25,g)*mix(1.,.55,smoothstep(3.,9.,g)); lean+=f*on*1.12; wet=max(wet,smoothstep(0.,.3,g)); } }
+      if(k==4){ float r=a*17.; float band=exp(-pow((d-r)/2.4,2.))*smoothstep(B.x+2.,B.x*.6,d); lean+=normalize(v+.001)*(band*1.2+smoothstep(4.,1.,d)*exp(-a*2.2)*1.1);  float an=atan(v.y,v.x); float ray=pow(abs(cos(an*3.5+.6+.35*sin(an*2.))),5.)*(.62+.38*h2(vec2(floor((an+.17)*7./PI),3.)));
+        float edge=B.x*(.27+.6*ray), e=d+n*.7-.4; if(e>edge-.6&&e<edge+1.3&&h2(p+9.)>.8) glow=max(glow,1.15*smoothstep(.1,.25,a)*exp(-a*.42));
+        if(e<edge){ float on=smoothstep(d/40.,d/40.+.10,a), back=smoothstep(6.5,9.,a+h2(p)*.8); hgt=min(hgt,mix(mix(1.,.30,on),1.,back)); burn=max(burn,on*(1.-back)); glow=max(glow,on*(h2(p+9.)>.8?.95*exp(-a*.38):.8*exp(-a*5.))*(1.-back)); } }
+      if(k==5){ vec2 f=vec2(cos(B.y),sin(B.y)); float al=dot(v,f), ac=abs(dot(v,vec2(-f.y,f.x))); float at=al/16.; float half_=B.x*.36*sqrt(max(.02,1.-pow(abs(al/B.x*2.-.9)*.92,3.)));
+        float in_=min(min((half_-ac-(n-.6)*2.4)/(B.x*.13),(al+1.5)/2.),(B.x-n*2.5-al)/(B.x*.16)); if(in_>0.){ float g=a-max(at,0.); float dry=1.-clamp(in_,0.,1.); float lies=mix(1.,.35,dry)*step(dry,h2(p+4.)+.15); float on=smoothstep(0.,.25,g)*mix(1.,.55,smoothstep(3.,9.,g)); lean+=f*on*1.12*lies; wet=max(wet,smoothstep(0.,.3,g)*mix(.3*(1.-dry),1.,lies)); } }
       if(k==6){ if(d+n<B.x){ float on=smoothstep(0.,1.6,a-d*.09); hgt*=mix(1.,1.28,on); wet=-on; } }
     } }`
   const VS = COMMON + REACT + `

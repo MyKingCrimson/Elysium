@@ -357,6 +357,21 @@ clean("light touches")
 end
 if PART == "fire" then
 -- power touches
+World.send("Bolt", at, { Size = 4.5, Strength = 1 }) run(2.5)
+local star, glow, reach, whole = 0, 0, 0, 0
+each(9, function(b)
+	local d = (b.pos - at).Magnitude
+	if b.script == "Star" then star += 1 reach = math.max(reach, d) elseif b.script == "Glow" then glow += 1 elseif d > 3 and d < 7 then whole += 1 end
+end, at)
+check(star > 10 and reach > 4 and reach < 8.2, `a strong bolt leaves a black star: {star} blades, {reach} studs`)
+check(whole > star, "with grass between its rays: " .. whole)
+check(glow >= 1 and glow <= 6, "and a few glowing blades: " .. glow)
+run(3)
+star = 0
+each(9, function(b) if b.script == "Star" then star += 1 end end, at)
+check(star > 10, "still there after five seconds: " .. star)
+run(20)
+clean("a strong bolt")
 World.send("Burn", at, { Size = 1.7, Strength = 1, Id = "f" }) run(0.4)
 World.send("Burn", at, { Size = 2.7, Strength = 1, Id = "f" }) run(0.4)
 World.send("Burn", at, { Size = 4.1, Strength = 1, Id = "f" }) run(3)

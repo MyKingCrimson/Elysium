@@ -241,13 +241,13 @@ return {
 	Stand1 = { W = 4.591, H = 2.546, Size = Vector3.new(0.8940, 1.0000, 0.9600), Off = Vector3.new(0.0530, 0.5000, -0.0200), Tris = 196 },
 	Broad1 = { W = 11.294, H = 1.535, Size = Vector3.new(0.9836, 1.0000, 0.9930), Off = Vector3.new(0.0082, 0.5000, -0.0035), Tris = 240 },
 	Horizon1 = { W = 36.602, H = 1.921, Size = Vector3.new(0.9941, 1.0000, 0.9865), Off = Vector3.new(0.0030, 0.5000, 0.0068), Tris = 130 },
-	Lawn1 = { W = 5.190, H = 0.645, Size = Vector3.new(0.9891, 1.0000, 0.9919), Off = Vector3.new(-0.0055, 0.5000, 0.0040), Tris = 340 },
+	Lawn1 = { W = 5.274, H = 0.653, Size = Vector3.new(0.9958, 1.0000, 0.9817), Off = Vector3.new(0.0021, 0.5000, -0.0091), Tris = 470 },
 	Tuft2 = { W = 3.043, H = 1.511, Size = Vector3.new(0.7629, 1.0000, 0.8995), Off = Vector3.new(0.1185, 0.5000, 0.0502), Tris = 48 },
 	Sward2 = { W = 6.131, H = 1.282, Size = Vector3.new(0.9911, 1.0000, 0.9716), Off = Vector3.new(0.0045, 0.5000, -0.0142), Tris = 300 },
 	Stand2 = { W = 4.803, H = 2.433, Size = Vector3.new(0.8976, 1.0000, 0.8821), Off = Vector3.new(0.0512, 0.5000, -0.0590), Tris = 196 },
 	Broad2 = { W = 11.068, H = 1.626, Size = Vector3.new(0.9729, 1.0000, 0.9670), Off = Vector3.new(-0.0136, 0.5000, -0.0165), Tris = 240 },
 	Horizon2 = { W = 35.194, H = 2.127, Size = Vector3.new(0.9800, 1.0000, 0.9982), Off = Vector3.new(-0.0100, 0.5000, -0.0009), Tris = 130 },
-	Lawn2 = { W = 5.424, H = 0.628, Size = Vector3.new(0.9863, 1.0000, 0.9828), Off = Vector3.new(0.0068, 0.5000, -0.0086), Tris = 340 },
+	Lawn2 = { W = 5.334, H = 0.633, Size = Vector3.new(0.9939, 1.0000, 0.9970), Off = Vector3.new(0.0030, 0.5000, 0.0015), Tris = 470 },
 	Dock = { W = 3.142, H = 2.725, Size = Vector3.new(0.9741, 1.0411, 0.7559), Off = Vector3.new(0.0129, 0.4794, -0.0080), Tris = 160 },
 	DockFar = { W = 3.142, H = 2.725, Size = Vector3.new(0.9741, 1.0172, 0.7265), Off = Vector3.new(0.0129, 0.4914, 0.0068), Tris = 104 },
 	Thistle = { W = 2.705, H = 2.780, Size = Vector3.new(0.8975, 1.0000, 0.8640), Off = Vector3.new(0.0512, 0.5000, 0.0250), Tris = 248 },
@@ -262,8 +262,8 @@ return {
 	BrambleFar = { W = 5.342, H = 2.158, Size = Vector3.new(0.8865, 0.9629, 0.8360), Off = Vector3.new(0.0567, 0.5185, 0.0587), Tris = 290 },
 	Dandelion = { W = 1.544, H = 0.930, Size = Vector3.new(0.9532, 1.0000, 0.8430), Off = Vector3.new(-0.0234, 0.5000, 0.0390), Tris = 140 },
 	DandelionFar = { W = 1.544, H = 0.930, Size = Vector3.new(0.9532, 1.0000, 0.8430), Off = Vector3.new(-0.0234, 0.5000, 0.0390), Tris = 64 },
-	Mullein = { W = 2.444, H = 3.500, Size = Vector3.new(0.8537, 1.0000, 0.9186), Off = Vector3.new(0.0252, 0.5000, -0.0407), Tris = 158 },
-	MulleinFar = { W = 2.444, H = 3.500, Size = Vector3.new(0.8537, 1.0000, 0.9186), Off = Vector3.new(0.0252, 0.5000, -0.0407), Tris = 90 },
+	Mullein = { W = 2.444, H = 3.684, Size = Vector3.new(0.8537, 1.0000, 0.9186), Off = Vector3.new(0.0252, 0.5000, -0.0407), Tris = 204 },
+	MulleinFar = { W = 2.444, H = 3.683, Size = Vector3.new(0.8537, 1.0000, 0.9186), Off = Vector3.new(0.0252, 0.5000, -0.0407), Tris = 82 },
 	Poppy = { W = 1.791, H = 1.844, Size = Vector3.new(0.9137, 1.0000, 0.7161), Off = Vector3.new(0.0431, 0.5000, -0.0415), Tris = 208 },
 	PoppyFar = { W = 1.791, H = 1.844, Size = Vector3.new(0.9058, 1.0000, 0.6954), Off = Vector3.new(0.0471, 0.5000, -0.0518), Tris = 142 },
 	Clump1Single = { W = 2.899, H = 1.482, Size = Vector3.new(0.8697, 1.0000, 0.9111), Off = Vector3.new(0.0652, 0.5000, -0.0444), Tris = 72 },
@@ -1266,6 +1266,8 @@ local SCRIPTS = {
 	Frozen = { Rank = 4, { 0, 1, FROST, 0.4 }, { 0.25, 0.96, FROST, 0.78 }, Hold = 7, Back = 4, Steps = 5 },
 	Withered = { Rank = 5, { 0, 0.92, WITHER, 0.45 }, { 0.5, 0.7, WITHER, 0.85 }, Hold = 40, Back = 16, Steps = 6 },
 	Mown = { Rank = 5, { 0, 0.3 }, Hold = 20, Back = 25, Steps = 6 },
+	Star = { Rank = 5, { 0, 0.8, EMBER, 0.85 }, { 0.15, 0.3, CHAR, 1 }, Hold = 6, Back = 3, Steps = 5 },
+	Glow = { Rank = 2, { 0, 0.98, EMBER, 0.9 }, { 0.8, 0.96, EMBER, 0.6 }, { 1.8, 0.95, EMBER, 0.35 }, { 3, 0.95, BROWN, 0.35 }, Hold = 3, Back = 2, Steps = 3 },
 	Burnt = { Rank = 6, { 0, 0.85, EMBER, 0.85 }, { 0.3, 0.5, EMBER, 0.4 }, { 0.55, 0.32, CHAR, 0.85 }, { 1.1, 0.24, CHAR, 1 }, Hold = 45, Back = 22, Steps = 7 },
 }
 Touch.SCRIPTS = SCRIPTS
@@ -1439,9 +1441,35 @@ function ON.Burn(t, power, widened)
 	end
 end
 
+-- The mark of a strong bolt: a black star with uneven rays, a few blades still glowing at its rim.
+-- Its rays reach a little less than twice the bolt's size.
+local function star(t)
+	local reach = math.max(t.size * 2, 4)
+	local wide = table.clone(t)
+	wide.size, wide.steps = reach, { { from = 0, to = reach, t0 = t.t0, seconds = 0.1 } }
+	local turn = (t.position.X * 0.37 + t.position.Z * 0.61) % math.pi -- no two stars lie the same way
+	local black, rim = {}, {}
+	for _, e in gather(wide, reach, true) do
+		local o = e.o
+		local dx, dz = (o.pos and o.pos.X or o.x) - t.position.X, (o.pos and o.pos.Z or o.z) - t.position.Z
+		local a = math.atan2(dz, dx) + turn
+		local ray = math.abs(math.cos(a * 3.5 + 0.35 * math.sin(a * 2))) ^ 5 * (0.8 + 0.2 * math.sin(a * 2 + turn * 5))
+		local out = math.sqrt(dx * dx + dz * dz) - reach * (0.27 + 0.6 * ray)
+		if out < 0 then
+			table.insert(black, e)
+		elseif out < 1.3 and o.pos and #rim < 6 and (o.phase * 31.7) % 1 < 0.25 then
+			table.insert(rim, e)
+		end
+	end
+	table.sort(black, byField)
+	table.insert(jobs, { touch = wide, name = "Star", list = black, at = 1 })
+	table.insert(jobs, { touch = wide, name = "Glow", list = rim, at = 1 })
+end
+
 function ON.Bolt(t, power)
 	if power then
 		D.impulse(t.position, t.size * 2, 0.95, 0.55)
+		star(t)
 	else
 		D.impulse(t.position, 4, 0.4, 0.4)
 		local spot = table.clone(t)
@@ -1457,7 +1485,25 @@ end
 function ON.Water(t, power)
 	sweepOr(t, if power then 1 else 0.3 + 0.3 * t.strength, t.seconds + 0.4)
 	if power then
-		pressAll(t, t.size, "Wet", 0.9)
+		-- soaked and laid flat in the middle, only here and there at the rim, so the edge fades out unevenly
+		local rim = {}
+		local list = gather(t, t.size, false)
+		for i = #list, 1, -1 do
+			local e = list[i]
+			local o = e.o
+			local dry = math.clamp((e.f / t.size - 0.45) / 0.55, 0, 1)
+			if ((o.phase or o.turn or 0) * 31.7) % 1 < dry then
+				table.insert(rim, e)
+				list[i] = list[#list]
+				list[#list] = nil
+			else
+				e.lay = 0.9 - 0.5 * dry
+			end
+		end
+		table.sort(list, byField)
+		table.sort(rim, byField)
+		table.insert(jobs, { touch = t, name = "Wet", list = list, at = 1 })
+		table.insert(jobs, { touch = t, name = "Damp", list = rim, at = 1 })
 	else
 		spread(t, "Damp", t.size, 0.4, false)
 	end
