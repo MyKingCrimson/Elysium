@@ -161,7 +161,7 @@ local towns: { [string]: Town } = {
 			} },
 			-- the street in front of the houses, before and after the market
 			br_sweeper = { speed = 4, side = 1, cover = "door_12", day = {
-				{ 5.8, "sweep", "sweep_street" }, { 9.2, "bench_3", "sit" }, { 10.2, "sweep", "sweep_street" }, { 12, "door_12", "home" }, { 16.8, "sweep", "sweep_street" }, { 19, "door_12", "home" },
+				{ 6.1, "sweep", "sweep_street" }, { 9.2, "bench_3", "sit" }, { 10.2, "sweep", "sweep_street" }, { 12, "door_12", "home" }, { 16.8, "sweep", "sweep_street" }, { 19, "door_12", "home" },
 			} },
 			-- two on their bench with a view of the oxen
 			br_elder_1 = { speed = 3, side = 1, cover = "door_8", day = {
