@@ -252,10 +252,18 @@ do
 		root.CFrame = CFrame.new(0, 400, 0) go(4)
 		check(char:GetAttribute("SeaSwim") ~= true and not Service.state(ME).wet, "dry in the air")
 		clock += 211 * k
+		root.AssemblyLinearVelocity = Vector3.zero
 		hook:Invoke("site", ME, "offering")
 		go(3)
 		check(Client.isSwimming() and Service.state(ME).wet and char:GetAttribute("SeaSwim") == true, "both sides know the swimmer")
 		check(Client.pose(char, root, 1 / 30) ~= nil, "a pose")
+	end
+	for k = 0, 3 do -- wading in: the body rises the moment the feet lose the ground, so the server never sees them deep
+		root.CFrame, root.AssemblyLinearVelocity = CFrame.new(0, 400, 0), Vector3.zero go(4) root.AssemblyLinearVelocity = Vector3.zero
+		tick(0.2)
+		root.CFrame = CFrame.new(jaeger.x, Sea.height(jaeger.x, jaeger.z, clock) - 1.25, jaeger.z)
+		go(2)
+		check(Client.isSwimming() and Service.state(ME).wet and char:GetAttribute("SeaSwim") == true, "whoever wades in is seen by the server")
 	end
 	table.clear(pack.bag) table.clear(pack.bar) go(3)
 	local told = hook:Invoke("floor", ME, "offering") check(tostring(told.msg):find("Bare lungs"), "warned at the floor of the Offering: " .. tostring(told.msg))
