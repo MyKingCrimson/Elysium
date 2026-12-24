@@ -82,7 +82,8 @@ WEATHER = {
     "MistClearDusk": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.73, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
                                           layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5),
                                           layer(0.9, 19, 1, 1, 6, detail=0.42, density=3, seed=4, heaps=giant(199, 42, 1.25, broad=1.2))],
-                          Haze=(30, 30, 80), Carve=(0, 0, 0.6), Foot=0.125),
+                          Haze=(30, 30, 80), Carve=(0, 0, 0.6), Foot=0.125, Rim=0.85,
+                          Lower=((44, 24, 1.6),), Gone=((80, 7.5, 7, 4.5),)),  # of two equal clouds the left one lower, and no round ball between them
     # its dawn: open sky and three lone giants a third of the sky apart, so a view holds one, the third far taller; small flat clouds between them
     "MistClearDawn": dict(Seed=1, Clouds=[layer(4.8, 7.5, 0.64, 8, 2.6, detail=0.7, density=5, seed=20, slope=0.5, clear=12, reach=60),
                                       layer(1.1, 4.0, 0.56, 9, 2.0, detail=0.5, density=8, seed=23, clear=24, slope=0.5),
@@ -169,6 +170,8 @@ SHAFT = dict(Az=290, Wide=100, Lean=0.6, Top=30, Share=0.95)
 STRIP = {"MistStormDawn": ("#B4ACA4", "#94969C"), "MistStormDay": ("#A2ABB2", "#868F98"), "MistStormDusk": ("#957782", "#7C7682")}
 # Opposite the suns: a pale pink band low over the horizon (At, Width: radians up; Tops: its share on the cloud tops there).
 PINK = dict(Colour="#F2D0DA", At=0.17, Width=0.085, Share=0.75, Tops=0.35)
+# A giant beside the sunset: the rose where its lit side turns into the shadow, and the peach at its rim.
+RIM = ("#D79AA6", "#F6BE98")
 # the clear nights keep their colours and their clouds; star dust is all that is new in them
 MIST_COLOURS.update(MistClearNight=COLOURS["ClearNight"], MistFullMoon=COLOURS["FullMoon"])
 COLOURS.update(MIST_COLOURS)
@@ -275,19 +278,41 @@ def wisps(d, grid):
 _marched = {}
 
 
+def lowered(d, spots):
+    """Directions through which the clouds round an azimuth look lower: (degrees, half width, times) each; no cloud is cut."""
+    az = np.degrees(np.arctan2(d[..., 0], -d[..., 2]))
+    el = np.arcsin(np.clip(d[..., 1], -1, 1))
+    times = np.ones_like(el)
+    for middle, half, k in spots:
+        times += (k - 1) * np.exp(-(((az - middle + 180) % 360 - 180) / half) ** 2)
+    up = np.maximum(el - HORIZON, 0)
+    up = HORIZON + up * (1 + (times - 1) * smooth(0.55, 0.2, up)) + np.minimum(el - HORIZON, 0)
+    flat = np.cos(up) / np.maximum(np.cos(el), 1e-4)
+    return np.stack((d[..., 0] * flat, np.sin(up), d[..., 2] * flat), -1).astype(np.float32)
+
+
 def cloud_maps(d, weather):
     """The weather's layers as (alpha, light, height, km) maps for these directions; kept for the other hours."""
     key = (weather, d.shape, float(d[0, 0, 0]), float(d[0, 0, 1]), float(d[-1, -1, 2]))
     if key not in _marched:
         h, w = d.shape[:2]
         k = SAMPLES
+        if WEATHER[weather].get("Lower"):
+            d = lowered(d, WEATHER[weather]["Lower"])
         dx, dy = np.gradient(d, axis=1), np.gradient(d, axis=0)
+        gone = None
+        for az, el, wide, high in WEATHER[weather].get("Gone", ()):  # a cloud taken out: degrees, and half its size
+            off = (np.degrees(np.arctan2(d[..., 0], -d[..., 2])) - az + 180) % 360 - 180
+            hole = np.exp(-((off / wide) ** 2 + ((np.degrees(np.arcsin(np.clip(d[..., 1], -1, 1))) - el) / high) ** 2) ** 2)
+            gone = (1 if gone is None else gone) * (1 - hole).astype(np.float32)
         maps = []
         for spec in WEATHER[weather]["Clouds"]:
             total = np.zeros((h, w, 4), np.float32)
             for i in range(k):
                 for j in range(k):
                     m = march(d + dx * ((i + 0.5) / k - 0.5) + dy * ((j + 0.5) / k - 0.5), spec, quality=FINE)
+                    if gone is not None:
+                        m[..., 0] *= gone
                     total[..., 0] += m[..., 0]
                     total[..., 1:] += m[..., 1:] * m[..., :1]
             a = total[..., :1]
@@ -450,6 +475,15 @@ def paint(d, look):
         reach = look["Haze_km"]
         col = cloud_colour(m, shadow, body, tops, air, reach[i] if isinstance(reach, tuple) else reach)
         there = m[..., 0]
+        if carve and warm is not None:  # the low sun beside a giant sets its flank and crown aglow, peach at the rim and rose before the shadow
+            turn = (np.degrees(az) - look["Sunset"]["Az"] + 180) % 360 - 180
+            aside = np.stack((-d[..., 2], np.zeros_like(el), d[..., 0]), -1)
+            aside /= np.linalg.norm(aside, axis=-1, keepdims=True) + 1e-6
+            towards = aside * np.where(turn < 0, 1, -1)[..., None] * 0.80 + np.array((0, 0.55, 0), np.float32) - d * 0.32
+            glowing = sunlit(d, filled(m, float(np.linalg.norm(d[0, 1] - d[0, 0]))), towards) ** 0.8 * (0.35 + 0.65 * smooth(0.1, 0.65, m[..., 2]))
+            glowing = glowing * smooth(110, 30, np.abs(turn))
+            edge = mix(rgb(RIM[0]), rgb(RIM[1]), smooth(0.35, 0.85, glowing))
+            col = mix(col, edge, glowing * look.get("Rim", 0))
         if foot and carve:  # the foot of a giant melts away into the haze, or it floats over the land like a raft
             there = there * smooth(0.012, foot, el)
             col = mix(col, air, 0.6 * smooth(foot * 1.7, foot * 0.4, el))
