@@ -20,7 +20,7 @@ v=v.astype(float)
 own_uv='--mesh' in sys.argv and 'uv' in d_;a=np.linalg.norm(np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]),axis=1);f=f if own_uv else f[a>1e-6];tree=cKDTree(V)
 if own_uv: vm,fi,uv=d_['vm'],d_['fi'],d_['uv'];at=None
 else:
-    at=xatlas.Atlas();at.add_mesh(v.astype('f4'),f.astype('u4'));co=xatlas.ChartOptions();co.max_iterations=2;co.max_cost=4.;po=xatlas.PackOptions();po.resolution=tex;po.padding=3;po.bilinear=True;po.rotate_charts=True;po.texels_per_unit=0.;at.generate(co,po);vm,fi,uv=at[0];print('atlas',at.width,at.height,at.chart_count,'charts, use',round(at.utilization,2))
+    at=xatlas.Atlas();at.add_mesh(v.astype('f4'),f.astype('u4'));co=xatlas.ChartOptions();co.max_iterations=2;co.max_cost=4.;co.max_boundary_length=float(sys.argv[sys.argv.index('--chart')+1]) if '--chart' in sys.argv else 0;po=xatlas.PackOptions();po.resolution=tex;po.padding=3;po.bilinear=True;po.rotate_charts=True;po.bruteForce=True;po.texels_per_unit=0.;at.generate(co,po);vm,fi,uv=at[0];print('atlas',at.width,at.height,at.chart_count,'charts, use',round(at.utilization,2))
 if at: uv=uv*np.array([at.width,at.height])/max(at.width,at.height)
 v2=v[vm];fn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);nr=np.zeros_like(v);[np.add.at(nr,f[:,i],fn) for i in range(3)];nr/=np.maximum(np.linalg.norm(nr,axis=1,keepdims=True),1e-9);n2=nr[vm]
 q=tree.query(v,k=6)[1]  # bone weights: mean of the nearest sculpt points, four strongest

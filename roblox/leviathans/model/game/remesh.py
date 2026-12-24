@@ -46,6 +46,7 @@ from mathutils.bvhtree import BVHTree
 i=np.argsort(-s);vol=np.bincount(l[f[:,0]],np.einsum('ij,ij->i',v[f[:,0]],np.cross(v[f[:,1]],v[f[:,2]]))/6,minlength=k)
 print(k,'skins');[print(s[c],round(vol[c]),v[l==c].min(0).round(),v[l==c].max(0).round()) for c in i[:24]]
 keep=(s>=KEEP)&(vol>0);print('kept',keep.sum(),s[keep].sum(),'of',s.sum());f=f[keep[l[f[:,0]]]];u,q=np.unique(f,return_inverse=True);v,f=v[u],q.reshape(-1,3).astype('i4')
+if '--fine' in sys.argv: np.savez(sys.argv[sys.argv.index('--fine')+1],v=v,f=f)
 v,f=fs.simplify(v,f,target_reduction=max(0,1-tris*8/len(f)),agg=5);o2=mesh(v,f);d=o2.modifiers.new('d','DECIMATE');d.ratio=tris/len(f);v,f=ev(o2);
 along=np.full(len(v),-1.);chain=np.zeros(len(v),int);joints=np.zeros(len(v),int)
 for a,q,l,i0,m in tubes: f=np.r_[f,q+len(v)];v=np.r_[v,a];along=np.r_[along,l];chain=np.r_[chain,np.full(len(a),i0)];joints=np.r_[joints,np.full(len(a),m)]
