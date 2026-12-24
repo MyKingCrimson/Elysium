@@ -151,6 +151,11 @@ local ClothData = {
 	Skirt = { Damping = 14 } :: { [string]: number },
 	-- Thinner stuff (Kinds[..].Thin): banners and the narrow panels on armour. Only what differs.
 	Thin = { Gravity = 95, Damping = 4, Drag = 1.2 } :: { [string]: number },
+	-- Under water (the wearer's attribute WaterAttribute): nearly weightless, it streams after the swimmer and settles slowly. Only what differs.
+	Water = { Gravity = 9, Damping = 2.2, Drag = 3.4, Bend = 0.6 } :: { [string]: number },
+	WaterAttribute = "SeaSwim", WaterTime = 0.5, -- seconds in which water takes hold of a cloth, and lets go of it
+	WaterHold = 0.12, WaterFollow = 14, -- the share of Kinds[..].Hold that is left there; Follow, there
+	WaterSway = 1.3, -- studs a second the water moves by itself, to and fro
 	-- How much of the body's own movement the cloth shares: nothing below the first number, CarryMost from the second.
 	CarrySpin = { 4, 11 }, -- radians a second (a turn on the spot is about 3, a roll 12)
 	CarrySpeed = { 34, 70 }, -- studs a second (a gallop is 33, a dash 70 to 126)
