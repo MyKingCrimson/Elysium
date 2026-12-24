@@ -17,6 +17,7 @@ local CFG = {
 	Rings = 6, -- places on the water shown at once
 	Cold = Color3.fromHex("#A9D6DE"), -- her light is cold and pale, never gold
 	Fade = 0.6,
+	Shadow = { Seen = 900, Deep = 34, Size = Vector3.new(46, 14, 250), Speed = 16, Clear = 0.35 }, -- her shape circling a place she holds
 	Width = 400, Height = 620,
 }
 local LINES = {
@@ -83,6 +84,59 @@ local function ring(x: number, z: number, radius: number, seconds: number)
 	local t = workspace:GetServerTimeNow()
 	table.insert(rings, { part = p, x = x, z = z, born = t, till = t + seconds })
 	wake()
+end
+
+---------------------------------------------------------------------- the shadow over a place she holds
+
+local shadows: { [string]: BasePart } = {}
+local circling: RBXScriptConnection? = nil
+
+local function circle(world: Folder)
+	local cam = workspace.CurrentCamera
+	local t, any = workspace:GetServerTimeNow(), false
+	for _, id in Data.Order do
+		local at = world:GetAttribute("Guard" .. id) :: Vector3?
+		any = any or at ~= nil
+		local p = shadows[id]
+		local seen = at and cam and (Vector3.new(at.X, 0, at.Z) - cam.CFrame.Position).Magnitude < CFG.Shadow.Seen + at.Y
+		if not seen then
+			if p then
+				p:Destroy()
+				shadows[id] = nil
+			end
+		else
+			local place = at :: Vector3
+			if not p then
+				p = Instance.new("Part")
+				p.Name, p.Material, p.Color = "SeaShadow", Enum.Material.SmoothPlastic, Color3.new(0, 0, 0)
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				p.Transparency = CFG.Shadow.Clear
+				local mesh = Instance.new("SpecialMesh") -- a stretched sphere: long, soft, no edges
+				mesh.MeshType, mesh.Parent = Enum.MeshType.Sphere, p
+				p.Size, p.Parent = CFG.Shadow.Size, workspace
+				shadows[id] = p
+			end
+			-- the server's clock places her, so every diver sees her in the same spot
+			local a = t * CFG.Shadow.Speed / place.Y
+			local x, z = place.X + math.cos(a) * place.Y, place.Z + math.sin(a) * place.Y;
+			(p :: BasePart).CFrame = CFrame.new(x, Sea.height(x, z, t) - CFG.Shadow.Deep, z) * CFrame.Angles(0, -a, 0)
+		end
+	end
+	if not any and circling then
+		circling:Disconnect()
+		circling = nil
+	end
+end
+
+local function watchPlaces()
+	local world = workspace:WaitForChild("Leviathans") :: Folder
+	local function wakeShadows()
+		circling = circling or RunService.Heartbeat:Connect(function()
+			circle(world)
+		end)
+	end
+	world.AttributeChanged:Connect(wakeShadows)
+	wakeShadows()
 end
 
 ---------------------------------------------------------------------- words on the screen
@@ -237,7 +291,8 @@ end
 function Client.start()
 	local remotes = ReplicatedStorage:WaitForChild("LeviathanRemotes")
 	ask = remotes:WaitForChild("Ask") :: RemoteEvent
-	build();
+	build()
+	task.spawn(watchPlaces);
 	(remotes:WaitForChild("Event") :: RemoteEvent).OnClientEvent:Connect(function(name: string, ...)
 		local fn = on[name]
 		if fn then

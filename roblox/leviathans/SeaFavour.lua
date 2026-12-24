@@ -2,13 +2,13 @@
 -- Purpose: the sea goddess's favour as plain rules: points, steps, boons, skills, gifts and the captain's mark. No instances.
 -- Dependencies: LeviathanConfig.
 -- Public: new, clean(saved), tier(state) -> index, tierInfo, deed(state, name) -> points, can(state, id), carry(state, id, on) -> ok, why,
---   get(state) -> { [stat] = mult }, peace(state, region, now, seconds), left(state, region, now), giveGift; Boons, Order.
+--   get(state) -> { [stat] = mult }, peace(state, region, now, seconds), pass(state, kind, now, seconds?) -> left, left(state, region, now), giveGift; Boons, Order.
 local Config = require("./LeviathanConfig")
 local F = Config.Favour
 local CARRY: { [string]: number }, DEED: { [string]: number } = F.Carry :: any, F.Deed :: any
 
 export type Boon = { id: string, name: string, kind: string, tier: number, text: string, stats: { [string]: number }?, skill: string?, wait: number?, gift: string? }
-export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, o: number, n: number?, nt: number? }
+export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, w: { [string]: number }, o: number, n: number?, nt: number? }
 
 local Favour = {}
 
@@ -44,7 +44,7 @@ for _, b in Favour.List do
 end
 
 function Favour.new(): State
-	return { v = 1, p = 0, on = {}, g = {}, s = {}, m = nil, r = {}, o = 0 }
+	return { v = 1, p = 0, on = {}, g = {}, s = {}, m = nil, r = {}, w = {}, o = 0 }
 end
 
 function Favour.tier(state: State): number
@@ -158,6 +158,14 @@ function Favour.peace(state: State, region: string, now: number, seconds: number
 	state.s[region] = now + seconds
 end
 
+-- The leviathan's leave to dive at the place she holds, until a moment in real time. A shorter leave never cuts a longer one.
+function Favour.pass(state: State, kind: string, now: number, seconds: number?): number
+	if seconds and seconds > 0 then
+		state.w[kind] = math.max(state.w[kind] or 0, now + seconds)
+	end
+	return math.max(0, (state.w[kind] or 0) - now)
+end
+
 function Favour.left(state: State, region: string, now: number): number
 	return math.max(0, (state.s[region] or 0) - now)
 end
@@ -182,6 +190,11 @@ function Favour.clean(raw: any): State
 	for k, v in type(raw.s) == "table" and raw.s or {} do
 		if type(k) == "string" and num(v) > 0 then
 			s.s[k] = v
+		end
+	end
+	for k, v in type(raw.w) == "table" and raw.w or {} do
+		if type(k) == "string" and num(v) > 0 then
+			s.w[k] = v
 		end
 	end
 	for k, v in type(raw.r) == "table" and raw.r or {} do

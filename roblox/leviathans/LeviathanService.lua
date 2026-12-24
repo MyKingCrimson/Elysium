@@ -1,7 +1,8 @@
 --!strict
 -- Purpose: leviathans in the world: finds captains who sailed too far out, runs each hunt on one clock, moves the hit parts, pays out carcass and favour.
 -- Dependencies: ReplicatedStorage.Leviathans (LeviathanHunt, Data, Config, Items), Sea, SeaService, ShipService, SeaFavourService; optional ReputationService; hook GiveItem.
--- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, signals Ended(kind, how, player, x, z), Slain(record).
+-- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, near, lure, guard(kindId, x?, z?, radius?),
+--   signals Ended(kind, how, player, x, z, aboard), Slain(record), Stage(kind, stage, player, shipId, x, z).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -39,6 +40,7 @@ local thunder: { [Player]: number } = {} -- Borrowed thunder until
 local asks: { [Player]: { left: number, at: number } } = {}
 local event: RemoteEvent
 local world: Folder
+local guards: { [string]: Vector3 } = {} -- kind -> x, radius, z of the dive site she holds
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -147,6 +149,30 @@ local function standing(player: Player, faction: string, points: number)
 			warn("LeviathanService: standing not changed:", why)
 		end
 	end
+end
+
+-- Everyone on the hunted ship and its captain: they share how it ended.
+local function aboard(l: Live): { Player }
+	local list = {}
+	local ship = ships[l.hunt.ship]
+	for who in ship and ship.crew or {} do
+		table.insert(list, who)
+	end
+	if l.player and not table.find(list, l.player) then
+		table.insert(list, l.player)
+	end
+	return list
+end
+
+-- She circles the place she holds while nobody is hunted by her. Clients draw the shadow from this attribute.
+local function showGuard(kindId: string)
+	local at: Vector3? = guards[kindId]
+	for _, l in live do
+		if l.hunt.kind.id == kindId then
+			at = nil
+		end
+	end
+	world:SetAttribute("Guard" .. kindId, at)
 end
 
 -- The rite: the master of another house has to see it.
@@ -345,8 +371,9 @@ function on.ended(l, how)
 	end
 	close(l.player, how, kind.region)
 	tell(l, "ended", how, kind.id)
-	ended:Fire(kind.id, how, l.player, l.hunt.x, l.hunt.z)
+	ended:Fire(kind.id, how, l.player, l.hunt.x, l.hunt.z, aboard(l))
 	live[l.id] = nil
+	showGuard(kind.id)
 	l.model:Destroy() -- parts, tags and prompts go with it
 end
 
@@ -372,6 +399,7 @@ function Service.begin(kindId: string, ship: any, player: Player?): number?
 	end
 	l.hunt = Hunt.new(c, kindId, hear(ship), now(), math.random(1, 2 ^ 30))
 	live[id] = l
+	showGuard(kindId)
 	build(l)
 	move(l)
 	return id
@@ -409,6 +437,16 @@ end
 -- A light or a sound that draws the hunting beasts within reach (default 700 studs).
 function Service.lure(x: number, z: number, seconds: number, reach: number?)
 	lureAll(x, z, seconds, reach or 700)
+end
+
+-- The place a leviathan holds, once per site: her shadow circles there while she hunts nobody. Without a place she leaves it.
+function Service.guard(kindId: string, x: number?, z: number?, radius: number?)
+	for _, id in Data.Order do -- small letters are welcome: the divers name them so
+		if string.lower(id) == string.lower(kindId) then
+			guards[id] = (x and z) and Vector3.new(x, radius or 160, z) or nil :: any
+			showGuard(id)
+		end
+	end
 end
 
 -- Beasts within radius of a place, for a crew's dread and for lookouts. up = she shows above the water.

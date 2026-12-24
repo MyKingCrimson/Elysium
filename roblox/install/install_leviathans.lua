@@ -799,13 +799,13 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.SeaFavour', class = 'Mo
 -- Purpose: the sea goddess's favour as plain rules: points, steps, boons, skills, gifts and the captain's mark. No instances.
 -- Dependencies: LeviathanConfig.
 -- Public: new, clean(saved), tier(state) -> index, tierInfo, deed(state, name) -> points, can(state, id), carry(state, id, on) -> ok, why,
---   get(state) -> { [stat] = mult }, peace(state, region, now, seconds), left(state, region, now), giveGift; Boons, Order.
+--   get(state) -> { [stat] = mult }, peace(state, region, now, seconds), pass(state, kind, now, seconds?) -> left, left(state, region, now), giveGift; Boons, Order.
 local Config = require("./LeviathanConfig")
 local F = Config.Favour
 local CARRY: { [string]: number }, DEED: { [string]: number } = F.Carry :: any, F.Deed :: any
 
 export type Boon = { id: string, name: string, kind: string, tier: number, text: string, stats: { [string]: number }?, skill: string?, wait: number?, gift: string? }
-export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, o: number, n: number?, nt: number? }
+export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, w: { [string]: number }, o: number, n: number?, nt: number? }
 
 local Favour = {}
 
@@ -841,7 +841,7 @@ for _, b in Favour.List do
 end
 
 function Favour.new(): State
-	return { v = 1, p = 0, on = {}, g = {}, s = {}, m = nil, r = {}, o = 0 }
+	return { v = 1, p = 0, on = {}, g = {}, s = {}, m = nil, r = {}, w = {}, o = 0 }
 end
 
 function Favour.tier(state: State): number
@@ -955,6 +955,14 @@ function Favour.peace(state: State, region: string, now: number, seconds: number
 	state.s[region] = now + seconds
 end
 
+-- The leviathan's leave to dive at the place she holds, until a moment in real time. A shorter leave never cuts a longer one.
+function Favour.pass(state: State, kind: string, now: number, seconds: number?): number
+	if seconds and seconds > 0 then
+		state.w[kind] = math.max(state.w[kind] or 0, now + seconds)
+	end
+	return math.max(0, (state.w[kind] or 0) - now)
+end
+
 function Favour.left(state: State, region: string, now: number): number
 	return math.max(0, (state.s[region] or 0) - now)
 end
@@ -979,6 +987,11 @@ function Favour.clean(raw: any): State
 	for k, v in type(raw.s) == "table" and raw.s or {} do
 		if type(k) == "string" and num(v) > 0 then
 			s.s[k] = v
+		end
+	end
+	for k, v in type(raw.w) == "table" and raw.w or {} do
+		if type(k) == "string" and num(v) > 0 then
+			s.w[k] = v
 		end
 	end
 	for k, v in type(raw.r) == "table" and raw.r or {} do
@@ -1016,6 +1029,7 @@ local CFG = {
 	Rings = 6, -- places on the water shown at once
 	Cold = Color3.fromHex("#A9D6DE"), -- her light is cold and pale, never gold
 	Fade = 0.6,
+	Shadow = { Seen = 900, Deep = 34, Size = Vector3.new(46, 14, 250), Speed = 16, Clear = 0.35 }, -- her shape circling a place she holds
 	Width = 400, Height = 620,
 }
 local LINES = {
@@ -1082,6 +1096,59 @@ local function ring(x: number, z: number, radius: number, seconds: number)
 	local t = workspace:GetServerTimeNow()
 	table.insert(rings, { part = p, x = x, z = z, born = t, till = t + seconds })
 	wake()
+end
+
+---------------------------------------------------------------------- the shadow over a place she holds
+
+local shadows: { [string]: BasePart } = {}
+local circling: RBXScriptConnection? = nil
+
+local function circle(world: Folder)
+	local cam = workspace.CurrentCamera
+	local t, any = workspace:GetServerTimeNow(), false
+	for _, id in Data.Order do
+		local at = world:GetAttribute("Guard" .. id) :: Vector3?
+		any = any or at ~= nil
+		local p = shadows[id]
+		local seen = at and cam and (Vector3.new(at.X, 0, at.Z) - cam.CFrame.Position).Magnitude < CFG.Shadow.Seen + at.Y
+		if not seen then
+			if p then
+				p:Destroy()
+				shadows[id] = nil
+			end
+		else
+			local place = at :: Vector3
+			if not p then
+				p = Instance.new("Part")
+				p.Name, p.Material, p.Color = "SeaShadow", Enum.Material.SmoothPlastic, Color3.new(0, 0, 0)
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				p.Transparency = CFG.Shadow.Clear
+				local mesh = Instance.new("SpecialMesh") -- a stretched sphere: long, soft, no edges
+				mesh.MeshType, mesh.Parent = Enum.MeshType.Sphere, p
+				p.Size, p.Parent = CFG.Shadow.Size, workspace
+				shadows[id] = p
+			end
+			-- the server's clock places her, so every diver sees her in the same spot
+			local a = t * CFG.Shadow.Speed / place.Y
+			local x, z = place.X + math.cos(a) * place.Y, place.Z + math.sin(a) * place.Y;
+			(p :: BasePart).CFrame = CFrame.new(x, Sea.height(x, z, t) - CFG.Shadow.Deep, z) * CFrame.Angles(0, -a, 0)
+		end
+	end
+	if not any and circling then
+		circling:Disconnect()
+		circling = nil
+	end
+end
+
+local function watchPlaces()
+	local world = workspace:WaitForChild("Leviathans") :: Folder
+	local function wakeShadows()
+		circling = circling or RunService.Heartbeat:Connect(function()
+			circle(world)
+		end)
+	end
+	world.AttributeChanged:Connect(wakeShadows)
+	wakeShadows()
 end
 
 ---------------------------------------------------------------------- words on the screen
@@ -1236,7 +1303,8 @@ end
 function Client.start()
 	local remotes = ReplicatedStorage:WaitForChild("LeviathanRemotes")
 	ask = remotes:WaitForChild("Ask") :: RemoteEvent
-	build();
+	build()
+	task.spawn(watchPlaces);
 	(remotes:WaitForChild("Event") :: RemoteEvent).OnClientEvent:Connect(function(name: string, ...)
 		local fn = on[name]
 		if fn then
@@ -1263,7 +1331,7 @@ table.insert(NEW, { path = 'ServerScriptService.SeaFavourService', class = 'Modu
 -- Purpose: owns each character's favour with the sea goddess on the server: deeds, boons, skills, saving (field `sea` of the character).
 -- Dependencies: ReplicatedStorage.Leviathans (SeaFavour, LeviathanConfig); SeaService and ShipService for skills; LeviathanService hands in its share.
 -- Public: init({ current, notify }), state(player), deed(player, name), get(player) -> { [stat] = mult }, carry(player, id, on), use(player, id) -> ok, why,
---   offer(player) -> ok, why, describe(player), setTier(player, i), onSkill[key] = fn(player, shipRecord) -> boolean, signal Skill (player, key, shipId), signal Changed (player).
+--   pass(player, kindId, seconds?) -> seconds left, offer(player) -> ok, why, describe(player), setTier(player, i), onSkill[key] = fn(player, shipRecord) -> boolean, signal Skill (player, key, shipId), signal Changed (player).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -1328,6 +1396,12 @@ end
 function Service.get(player: Player): { [string]: number }
 	local state = Service.state(player)
 	return state and Favour.get(state) or {}
+end
+
+-- Her leave to dive at the place that leviathan holds. With seconds it is given, without it is only read.
+function Service.pass(player: Player, kindId: string, seconds: number?): number
+	local state = Service.state(player)
+	return state and Favour.pass(state, string.lower(kindId), os.time(), seconds) or 0
 end
 
 function Service.carry(player: Player, id: string, on: boolean): (boolean, string?)
@@ -1466,7 +1540,8 @@ table.insert(NEW, { path = 'ServerScriptService.LeviathanService', class = 'Modu
 --!strict
 -- Purpose: leviathans in the world: finds captains who sailed too far out, runs each hunt on one clock, moves the hit parts, pays out carcass and favour.
 -- Dependencies: ReplicatedStorage.Leviathans (LeviathanHunt, Data, Config, Items), Sea, SeaService, ShipService, SeaFavourService; optional ReputationService; hook GiveItem.
--- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, signals Ended(kind, how, player, x, z), Slain(record).
+-- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, near, lure, guard(kindId, x?, z?, radius?),
+--   signals Ended(kind, how, player, x, z, aboard), Slain(record), Stage(kind, stage, player, shipId, x, z).
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -1504,6 +1579,7 @@ local thunder: { [Player]: number } = {} -- Borrowed thunder until
 local asks: { [Player]: { left: number, at: number } } = {}
 local event: RemoteEvent
 local world: Folder
+local guards: { [string]: Vector3 } = {} -- kind -> x, radius, z of the dive site she holds
 
 local function now(): number
 	return workspace:GetServerTimeNow()
@@ -1612,6 +1688,30 @@ local function standing(player: Player, faction: string, points: number)
 			warn("LeviathanService: standing not changed:", why)
 		end
 	end
+end
+
+-- Everyone on the hunted ship and its captain: they share how it ended.
+local function aboard(l: Live): { Player }
+	local list = {}
+	local ship = ships[l.hunt.ship]
+	for who in ship and ship.crew or {} do
+		table.insert(list, who)
+	end
+	if l.player and not table.find(list, l.player) then
+		table.insert(list, l.player)
+	end
+	return list
+end
+
+-- She circles the place she holds while nobody is hunted by her. Clients draw the shadow from this attribute.
+local function showGuard(kindId: string)
+	local at: Vector3? = guards[kindId]
+	for _, l in live do
+		if l.hunt.kind.id == kindId then
+			at = nil
+		end
+	end
+	world:SetAttribute("Guard" .. kindId, at)
 end
 
 -- The rite: the master of another house has to see it.
@@ -1810,8 +1910,9 @@ function on.ended(l, how)
 	end
 	close(l.player, how, kind.region)
 	tell(l, "ended", how, kind.id)
-	ended:Fire(kind.id, how, l.player, l.hunt.x, l.hunt.z)
+	ended:Fire(kind.id, how, l.player, l.hunt.x, l.hunt.z, aboard(l))
 	live[l.id] = nil
+	showGuard(kind.id)
 	l.model:Destroy() -- parts, tags and prompts go with it
 end
 
@@ -1837,6 +1938,7 @@ function Service.begin(kindId: string, ship: any, player: Player?): number?
 	end
 	l.hunt = Hunt.new(c, kindId, hear(ship), now(), math.random(1, 2 ^ 30))
 	live[id] = l
+	showGuard(kindId)
 	build(l)
 	move(l)
 	return id
@@ -1874,6 +1976,16 @@ end
 -- A light or a sound that draws the hunting beasts within reach (default 700 studs).
 function Service.lure(x: number, z: number, seconds: number, reach: number?)
 	lureAll(x, z, seconds, reach or 700)
+end
+
+-- The place a leviathan holds, once per site: her shadow circles there while she hunts nobody. Without a place she leaves it.
+function Service.guard(kindId: string, x: number?, z: number?, radius: number?)
+	for _, id in Data.Order do -- small letters are welcome: the divers name them so
+		if string.lower(id) == string.lower(kindId) then
+			guards[id] = (x and z) and Vector3.new(x, radius or 160, z) or nil :: any
+			showGuard(id)
+		end
+	end
 end
 
 -- Beasts within radius of a place, for a crew's dread and for lookouts. up = she shows above the water.

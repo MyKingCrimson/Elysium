@@ -49,6 +49,7 @@ local function run(seconds, each)
 	end
 end
 local world = workspace.Leviathans
+rawget(workspace, "d").CurrentCamera = { CFrame = CFrame.new(500, 50, 600) }
 local function count() return #rawget(world, "d").kids end
 local function ship(id, who, x) ships[id] = { id = id, hull = "Jaeger", x = x or 0, z = 0, yaw = 0, speed = 20, noise = 0.65, crew = { [who] = true }, owner = who } end
 
@@ -70,6 +71,11 @@ chars[other].sea = { v = 1, p = 0, s = { storm = 1e9 } } -- the sea leaves Bob i
 for _, id in { "Kishar", "Shaqum", "Nuru", "Labbu", "Lotan" } do
 	assert(call("call", { kind = id, stage = "hunt" }).ok); run(40); check("F2 calls " .. id .. ", one at a time", count() == 1)
 end
+local ends = {}; L.Ended:Connect(function(kind, how, who, x, z, list) table.insert(ends, { kind, how, who, list }) end)
+L.guard("lotan", 500, 700, 160); check("hunting: she leaves the place she holds", world:GetAttribute("GuardLotan") == nil)
+call("clear"); check("no hunt: her shadow is back", world:GetAttribute("GuardLotan") ~= nil and #ends == 1 and ends[1][4][1] == ME, #ends)
+run(1); check("divers see it circle", workspace:FindFirstChild("SeaShadow") ~= nil); L.guard("lotan"); run(1); check("place opened: she is gone", world:GetAttribute("GuardLotan") == nil and not workspace:FindFirstChild("SeaShadow"))
+check("leave to dive is saved and never cut short", Fav.pass(ME, "Lotan", 7200) > 7100 and Fav.pass(ME, "lotan", 60) > 7100 and Fav.pass(ME, "kishar") == 0 and chars[ME].sea.w.lotan ~= nil)
 Ships.OilDropped:Fire(0, 0, 60, 10, 2); L.lure(0, 0, 10)
 chars[ME].sea = nil; chars[ME] = {}; bag = { PathCoin = 3 }; rep = {}
 assert(call("call", { kind = "Lotan", stage = "hunt" }).ok); run(1); local id

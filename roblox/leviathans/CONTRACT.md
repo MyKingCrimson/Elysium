@@ -24,6 +24,9 @@ Owner: thread "Create leviathans and sea goddess favour". Repo `roblox/leviathan
 
 ## For the divers
 - `LeviathanService.near(x, z, radius)`; `up` = she is at the surface. She only looks at a swimmer and never strikes one: a hunt is between her and a ship.
+- `LeviathanService.guard(kindId, x, z, radius)`: once per held dive site. Her shadow circles it (drawn on the client) while she hunts nobody. `guard(kindId)` without a place: she leaves it.
+- `LeviathanService.Ended(kind, how, player, x, z, aboard)`: `aboard` is everyone on that ship and the captain. "letgo" and "slain" open her site, the other ends do not.
+- `SeaFavourService.pass(player, kindId, seconds?)` -> seconds left. Her leave to dive there, saved with the character in real time. A shorter leave never cuts a longer one.
 - `LeviathanService.lure(x, z, seconds, reach?)`: hunting beasts within 700 studs turn to it, as to a burning cask.
 - `SeaFavourService.deed(player, "name_returned")` gives 10 points (six an hour count, after that it returns 0), `"offering_robbed"` takes 60.
 - `SeaFavourService.get(player)`: `breath`, `cold`, `press`, all "how fast it runs", so 0.8 is better than 1.

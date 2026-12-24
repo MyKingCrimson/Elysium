@@ -14,16 +14,17 @@ local Vector3 = { new = function(x, y, z) return setmetatable({ X = x or 0, Y = 
 local Vector2 = { new = function(x, y) return { X = x, Y = y } end }
 local CF = { __mul = function(a) return a end }
 local CFrame = { new = function(x, y, z) assert(x == x and y == y and z == z, "NaN place"); return setmetatable({ Position = Vector3.new(x, y, z) }, CF) end, Angles = function() return setmetatable({ Position = Vector3.new() }, CF) end }
-local Color3 = { fromHex = function(h) return h end }
+local Color3 = { new = function(...) return { ... } end, fromHex = function(h) return h end }
 local UDim2 = { new = function(...) return { ... } end, fromOffset = function(...) return { ... } end, fromScale = function(...) return { ... } end }
 local Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, v) return k .. "." .. v end }) end })
-local PROPS = { Name = "", ClassName = "", Size = 0, Color = 0, Material = 0, Transparency = 0, Shape = 0, CFrame = 0, Anchored = 0, CanCollide = 0, CanQuery = true, CanTouch = 0, CastShadow = 0, ActionText = 0, ObjectText = 0, KeyboardKeyCode = 0, GamepadKeyCode = 0,
+local PROPS = { MeshType = 0, Name = "", ClassName = "", Size = 0, Color = 0, Material = 0, Transparency = 0, Shape = 0, CFrame = 0, Anchored = 0, CanCollide = 0, CanQuery = true, CanTouch = 0, CastShadow = 0, ActionText = 0, ObjectText = 0, KeyboardKeyCode = 0, GamepadKeyCode = 0,
 	HoldDuration = 0, MaxActivationDistance = 0, RequiresLineOfSight = 0, Exclusivity = 0, UIOffset = 0, OnInvoke = 0, FillColor = 0, OutlineColor = 0, FillTransparency = 0, Adornee = 0, DisplayName = 0, Character = 0, UserId = 0 }
 local I = {}
 local tagged, tagOff = {}, 0
 local function newInstance(class)
 	local d = { ClassName = class, Name = class, CanQuery = true, attrs = {}, kids = {}, dead = false }
 	if class == "ProximityPrompt" then d.Triggered = signal() end
+	if class == "Folder" then d.AttributeChanged = signal() end
 	if class == "BindableEvent" then d.Event = signal() end
 	if class == "RemoteEvent" then d.OnServerEvent, d.OnClientEvent, d.sent = signal(), signal(), {} end
 	return setmetatable({ d = d }, I)
@@ -50,7 +51,7 @@ end
 I.m = {}
 function I.m.FindFirstChild(t, n) for _, c in rawget(t, "d").kids do if c.Name == n then return c end end return nil end
 function I.m.WaitForChild(t, n) return assert(I.m.FindFirstChild(t, n), "waits for ever for " .. n) end
-function I.m.SetAttribute(t, k, v) rawget(t, "d").attrs[k] = v end
+function I.m.SetAttribute(t, k, v) local d = rawget(t, "d"); d.attrs[k] = v; if d.AttributeChanged then d.AttributeChanged:Fire(k) end end
 function I.m.GetAttribute(t, k) return rawget(t, "d").attrs[k] end
 function I.m.Destroy(t) for _, c in table.clone(rawget(t, "d").kids) do c:Destroy() end; t.Parent = nil; rawget(t, "d").dead = true; tagged[t] = nil end
 function I.m.Fire(t, ...) rawget(t, "d").Event:Fire(...) end

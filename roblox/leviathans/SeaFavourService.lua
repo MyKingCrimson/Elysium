@@ -2,7 +2,7 @@
 -- Purpose: owns each character's favour with the sea goddess on the server: deeds, boons, skills, saving (field `sea` of the character).
 -- Dependencies: ReplicatedStorage.Leviathans (SeaFavour, LeviathanConfig); SeaService and ShipService for skills; LeviathanService hands in its share.
 -- Public: init({ current, notify }), state(player), deed(player, name), get(player) -> { [stat] = mult }, carry(player, id, on), use(player, id) -> ok, why,
---   offer(player) -> ok, why, describe(player), setTier(player, i), onSkill[key] = fn(player, shipRecord) -> boolean, signal Skill (player, key, shipId), signal Changed (player).
+--   pass(player, kindId, seconds?) -> seconds left, offer(player) -> ok, why, describe(player), setTier(player, i), onSkill[key] = fn(player, shipRecord) -> boolean, signal Skill (player, key, shipId), signal Changed (player).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerScriptService = game:GetService("ServerScriptService")
@@ -67,6 +67,12 @@ end
 function Service.get(player: Player): { [string]: number }
 	local state = Service.state(player)
 	return state and Favour.get(state) or {}
+end
+
+-- Her leave to dive at the place that leviathan holds. With seconds it is given, without it is only read.
+function Service.pass(player: Player, kindId: string, seconds: number?): number
+	local state = Service.state(player)
+	return state and Favour.pass(state, string.lower(kindId), os.time(), seconds) or 0
 end
 
 function Service.carry(player: Player, id: string, on: boolean): (boolean, string?)
