@@ -9,7 +9,7 @@ local ShipSim = require("./ShipSim")
 local exp, clamp, abs, sin, cos, rad, pi = math.exp, math.clamp, math.abs, math.sin, math.cos, math.rad, math.pi
 
 local CFG = {
-	Up = 26, Back = 30, SideUp = 30, Fov = 70, Ease = 3.5, RollShare = 0.22, AboveSea = 7, AimZoom = 0.8,
+	Up = 36, Back = 30, SideUp = 32, Fov = 70, Ease = 3.5, RollShare = 0.22, AboveSea = 7, AimZoom = 0.8,
 	FightSeconds = 9, -- how long a foe counts as "the foe" after the last hit given or taken
 	HoldSeconds = 3, -- and how long after a hit taken the camera keeps it in the picture
 	Rest = 0.35, -- seconds the hand must be still before the camera helps

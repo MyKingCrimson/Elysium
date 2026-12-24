@@ -528,7 +528,7 @@ local function helmTaken(id: number)
 	ShipClient.hold(wheel.x, wheel.y, wheel.z, 0)
 	local s = ships[id].predict
 	want.sail, want.rudder, want.brace = math.round(s.sim.sail), 0, false
-	look.yaw, look.pitch = 0, -0.12
+	look.yaw, look.pitch = 0, -0.2
 	cam = ShipCamera.new(s.pose.yaw, s.pose.y)
 	local eye = workspace.CurrentCamera
 	cameraWas = eye and eye.CameraType or nil

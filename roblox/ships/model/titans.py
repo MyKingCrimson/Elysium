@@ -21,29 +21,39 @@ def titan():
     # her ribs stand over the deck like the arches of a nave; the street runs beneath them
     for z in np.linspace(-96, 66, 13):
         k = 1 - .42 * (abs(z + 10) / 100) ** 2
+        g = max(0, (-z - 28) / 68)  # the last ones before the bow spread like the wings of a gate: the sea stands open ahead
         for sd in (1, -1):
             q = z / s.L
             x, y, zz = s.hp(q, 1)
-            P = [(sd * (s.hp(q, u)[0] + 1.3), *s.hp(q, u)[1:]) for u in np.linspace(.08, 1, 6)] + [(sd * (x + 6), y + 17 * k, zz + 1), (sd * (x + 6), y + 42 * k, zz + 5), (sd * (x - 7), y + 66 * k, zz + 12), (sd * (x - 26), y + 80 * k, zz + 20)]
+            P = [(sd * (s.hp(q, u)[0] + 1.3), *s.hp(q, u)[1:]) for u in np.linspace(.08, 1, 6)] + [(sd * (x + 6 + 5 * g), y + 17 * k, zz + 1), (sd * (x + 6 + 18 * g), y + 42 * k, zz + 5), (sd * (x - 7 + 38 * g), y + 66 * k, zz + 12), (sd * (x - 26 + 64 * g), y + 80 * k, zz + 20)]
             C = bez(P, 23)
             b.tube(C, [v * (.7 + .3 * k) for v in np.interp(np.linspace(0, 1, 23), [0, .3, .55, .8, 1], [1.5, 3.0, 3.7, 2.8, .25])], 8, 1.3, up=(sd, 0, 0), s=.04)
             for u in (.62, .985): p = s.hp(q, u); s.iron.box((sd * (p[0] + 2.4), p[1], p[2]), (2.8, 2.2, 8))
             if int(z) % 2: s.line(C[17], (sd * (x - 2), y, zz + 13), .2)
     # the skull at the prow: a leviathan's, swept crest and hooked jaws
-    beak(s, -160, 50, 3.0, 1.7, horns=False)
-    T = lambda x, y, z: V(x, 50 + (y - 13.6) * 3.0, -160 + (z + 40.5) * 3.0)
+    beak(s, -160, 38, 3.0, 1.7, horns=False)
+    T = lambda x, y, z: V(x, 38 + (y - 13.6) * 3.0, -160 + (z + 40.5) * 3.0)
     for sd in (1, -1):
         for i, (r, back, up) in enumerate(((4.4, .75, 1.5), (3.4, .7, 1.05), (2.6, .65, .66))):  # the crest
-            b.tube(bez([T(sd * (2.6 + i * 1.5), 19.4 - i * 1.4, -44 + i), T(sd * (5.4 + i * 2.4), 19 + 8 * up + i, -40 + i), T(sd * (6 + i * 3), 19 + 15.5 * up, -31 + i * 2), T(sd * (4 + i * 3.6), 19 + 18 * up, -19 * back)], 13), list(np.linspace(r, .1, 13)), 7)
+            b.tube(bez([T(sd * (4.4 + i * 1.0), 18.4 - i * 1.6, -44 + i), T(sd * (9 + i * 2.2), 19 + 7 * up + i, -40 + i), T(sd * (11.5 + i * 2.6), 19 + 15 * up, -31 + i * 2), T(sd * (11 + i * 3), 19 + 18 * up, -19 * back)], 13), list(np.linspace(r, .1, 13)), 7)
         for i in range(3):  # jointed legs of the mouth, folded back along the hull
             a = T(sd * 6.4, 9 - i * 1.6, -46 + i * 3.4); e = a + V(sd * (15 - i * 2), -6 - i * 3, -10 + i * 7); t = e + V(-sd * 7, -14, -21 + i * 3)
             b.tube([a, (a + e) / 2 + V(sd * 1, 2, 0), e], [1.9, 1.5, 1.7], 6); b.tube(bez([e, e + (t - e) * .5 + V(sd * 3, 1, -4), t], 7), [1.7, 1.4, 1.2, 1.0, .7, .4, .05], 6)
     # masts: vertebrae threaded on iron
     M = []
     for n, (z, y0, h, k) in enumerate(((-122, 38, 150, .95), (-58, 24, 214, 1.15), (18, 24, 238, 1.32), (104, 44, 150, .9))):
-        a = s.mast(z, y0, h, 4.4 * k, .012 * (n + 1), bands=2, mesh=s.wood)
+        rake = .012 * (n + 1)
+        a = lambda y, z=z, y0=y0, rake=rake: V(0, y, z + rake * (y - y0))
         M.append(a)
-        for y in np.arange(y0 + 5, y0 + h * .62, 6.4 * k):
+        # the three before the wheel stand astride the street on two legs that meet under the lowest sail: whoever steers sees through
+        join = (92, 110, 108, y0)[n]
+        s.wood.tube([a(join + (y0 + h - join) * q) for q in np.linspace(0, 1, 6)], [4.4 * k * (1 - .62 * q) for q in np.linspace((join - y0) / h, 1, 6)], 8, up=(0, 0, 1), s=.09)
+        if n < 3:
+            for sd in (1, -1):
+                leg = lambda q, sd=sd: V(sd * (17 if n == 0 else 23) * (1 - q ** 3.4), y0 + (join + 5 - y0) * q, a(join)[2])
+                s.wood.tube([leg(q) for q in np.linspace(0, 1, 7)], [2.5 * k] * 7, 8, up=(0, 0, 1), s=.09)
+                for q in np.arange(.07, .95, 6.0 * k / (join - y0)): b.loft([ring(leg(q) + V(0, d * k, 0), 2.6 * k * f, 9) for d, f in ((-2.3, 1.12), (-1.5, 1.42), (1.3, 1.42), (2.2, 1.12))])
+        for y in np.arange(join + 2, y0 + h * .62, 6.4 * k):
             r = 4.4 * k * (1 - .62 * (y - y0) / h)
             b.loft([ring(a(y + d * k), r * f, 9) for d, f in ((-2.5, 1.12), (-1.6, 1.42), (1.4, 1.42), (2.4, 1.12))])
         top = y0 + h
@@ -53,8 +63,8 @@ def titan():
         N = a(top - 12 * k); s.wood.loft([ring(N + V(0, d, 0), r * k, 10) for d, r in ((-1, 4), (0, 5), (4.6, 5.6), (4.6, 5), (.6, 4.2))])
         if n < 3: s.shrouds(a, y0 + h * .56, z + 3, 7, 3.4, r=.28, steps=26, spread=2)
         P = a(top); s.cloth("Pennant", WINE).quadgrid([[P + V(.8 * math.sin(i * 1.1), (1 - i / 9) * (1.8 if j else -1.8) - i * .3, 1 + i * 3.4) for j in range(2)] for i in range(10)], lambda i, j: (i * .1, .4 + j * .1))
-    for a, y, e in ((M[0], 184, (0, 52, -262)), (M[0], 124, (0, 66, -196)), (M[1], 232, M[0](184)), (M[2], 256, M[1](232)), (M[3], 188, M[2](236))): s.line(a(y), e, .34)
-    for n, (y, a_, f) in enumerate(((180, -132, -246), (140, -130, -206))): s.sheet("SailJib%d" % n, [(0, y - 2, -122), (0, y - 3, -121), (0, 62, a_ + 14), (0, 62, f)], (10, 0, 0), WINE)
+    for a, y, e in ((M[0], 184, (0, 40, -262)), (M[0], 124, (0, 54, -196)), (M[1], 232, M[0](184)), (M[2], 256, M[1](232)), (M[3], 188, M[2](236))): s.line(a(y), e, .34)
+    for n, (y, a_, f) in enumerate(((180, -132, -246), (140, -130, -206))): s.sheet("SailJib%d" % n, [(0, y - 2, -122), (0, y - 3, -121), (0, 58, a_ + 14), (0, 50, f)], (10, 0, 0), WINE)
     # a street on deck: houses between the ribs, a market under awnings, the hall of the house astern
     q = np.random.default_rng(5)
     for i, z in enumerate((-88, -47, -33, 14, 30)):

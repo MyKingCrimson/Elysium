@@ -24,8 +24,7 @@ Scenes: a camera at positive "helm" stands astern, negative ahead of the bow. `u
 
 Round 4: the bulwark's keep 18% lower (gallery at y 56) and her courses end higher, ghostwood stairs pale, and a camera at the wheel for every ship but skiff and longship.
 
-## The camera at the wheel (for ShipCamera, studs from the wheel at full growth: to port, up, astern)
-coaster 5 9 11, bell tender 3 9 2, cutter 6 10 12, lifter 8 12 13, cog 9 12 10, white-oak 12 13 8, ironside 11 15 16, Jaeger 14 17 8, bulwark 20 17 12, Drakewing 15 20 16, ghostwood 17 13 7, Titan 25 25 3. The exact scenes are in `../film/fleet/fleet_scenes.js`. The lighter decks in those pictures come from the scene (deck tint about 2.2, more fill light); the game needs the same in the deck picture itself.
+Round 5: the user wants the camera in the MIDDLE (Dec 24). `ShipCamera`: straight behind, up 36 studs per 100 of length, never to the side; `ShipView.clear` makes sails and masts between the captain and the bow see-through (parts named Sail*, Mark*, Mast*: keep those names, and let each sail be its own mesh). The scenes ccoas, ccut, cjae use exactly that camera. The Titan needs an eye of her own (91 up, 124 astern of her middle, pitch -.12), under the ribs: ShipConfig entry owed. Her three masts before the wheel stand on two legs, her last ribs spread, her skull sits 15 studs lower. Working ships' deck picture: `shipdeck` in finish.py, calmer.
 
 ## Next, in this order
 1. The user's word on round 2 (also: earn one of the eleven ghostwood ships, or finish a twelfth) and the critic's on round 3.

@@ -17,6 +17,8 @@ const G=(o)=>({...DAY,n:64,c:12,model:'ghostwood',shade:260,hull:HULL.ghostwood,
 const S=(m,o)=>G({n:50,c:6.4,model:m,shade:70,hull:HULL[m],...o});
 // side and up: where the camera stands from the wheel, in studs. Beside the mast, over the captain's shoulder, bow and horizon in view.
 const W=(m,g,z,y,side=11,up=17,d=16,o={})=>G({model:m,aboard:1,shade:200,hull:HULL[m],helm:[z*g+d,y*g+up,side,y*g+up*.55],at:[-z*g+45,side*.25],fov:68,az:75,el:44,hemi:5,dress:{lamp:'#ffb46a',tone:{Deck:[2.3,2.15,2]},crew:[A('BoatWoman',0,y*g,z*g+4,0,'helm'),...(o.alone?[]:[A('BoatCaptain',-6,y*g,z*g+2,.2,'officer')])]},...o.s});
+// the game's own camera at the wheel (ShipCamera): L = length over all in studs, straight behind, up = 36 studs per hundred, pitch -.2, 70 degrees. eye: [up, back] where a great ship needs her own.
+const C=(m,g,L,z,y,o={})=>{const [up,back]=o.eye||[36*Math.max(L/100,.4),L*.62+30],p=o.pitch||.2,h=HULL[m];return G({model:m,aboard:1,shade:Math.max(90,L*.9),hull:{...h,...o.hull},helm:[back,up,0,up-p*(back+100)],at:[100,0],fov:70,az:75,el:44,hemi:4.4,dress:{lamp:'#ffb46a',clear:[up,back,-L*.42,y*g],crew:[A('BoatWoman',0,y*g,z*g+4*(o.k||1),0,'helm'),...(o.crew||[])]}})};
 module.exports={
  gside:G({helm:[-330,40,-330,60],at:[0,0],fov:44}),
  gbow:G({helm:[-330,16,-240,85],at:[-40,0],fov:52}),
@@ -38,4 +40,6 @@ module.exports={
  cuthelm:W('cutter',1.35,20,2.6,6,10,12,{alone:1}),lifthelm:W('lifter',1.35,27.4,7.1,8,12,13),coghelm:W('cog',1.35,31,18.7,9,12,10),
  oakhelm:W('whiteoak',1.3,29,17,12,13,8),ironhelm:W('ironside',1.3,46,20,11,15),jaehelm:W('jaeger',1.3,35,20,14,17,8),
  bulhelm:W('bulwark',1.55,33.5,56.7,20,17,12),drahelm:W('drakewing',1.3,46,28,15,20),tithelm:W('titan',1.25,84,44,27,30,6,{s:{helm:[108,80,25,74]}}),
+ ccoas:C('coaster',1.35,47,12.6,1.4,{hull:{l:22,b:8,low:-3}}),ccut:C('cutter',1.35,112,20,2.6),cjae:C('jaeger',1.3,243,35,20),
+ ctit:C('titan',1.25,601,84,44,{eye:[91,124],pitch:.12,k:2,crew:TCREW}),
 };

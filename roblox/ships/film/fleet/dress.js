@@ -5,6 +5,9 @@ window.dress=async(j,s)=>{const k=K,T=k.T,by={};j.traverse(q=>{by[q.name]=q});co
  mat('Panes',m=>{m.material=new T.MeshBasicMaterial({color:o.pane||'#9fc4cc',transparent:true,opacity:.62,side:T.DoubleSide,depthWrite:false})});
  for(const [n,c] of Object.entries(o.tone||{}))mat(n,m=>{m.material.color.setRGB(...c)});
  mat('Sail',m=>{m.receiveShadow=false});
+ // what hides the bow or the horizon from the wheel is see-through, by the rule of ShipView.clear
+ if(o.clear){const [up,back,bow,deck]=o.clear,inv=j.matrixWorld.clone().invert();j.traverse(m=>{const n=/^(Sail|Mast)/.exec(m.name)||/^(Sail|Mast)/.exec(m.parent?.name||'');if(!m.isMesh||!n)return;
+  const b=new T.Box3().setFromObject(m,true).applyMatrix4(inv),c=b.getCenter(new T.Vector3()),q=Math.min(1,Math.max(0,(back-c.z)/(back-bow)));if(c.z<back&&b.min.y<up+5&&b.max.y>up+(deck-up)*q){m.material=m.material.clone();m.material.transparent=true;m.material.opacity=n[1]=='Sail'?.22:.4;m.material.depthWrite=false;m.renderOrder=5}})}
  if(o.sails)mat('Sail',m=>{m.material.color.setRGB(...o.sails)});
  mat('Seam',m=>{m.material=new T.MeshBasicMaterial({color:o.seam||'#a9dcea'});m.castShadow=false});
  if(o.vapour){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(.5,'rgba(255,255,255,.2)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const tx=new T.CanvasTexture(c);

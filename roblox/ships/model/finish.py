@@ -35,6 +35,10 @@ def paint(out):
     v = xx * 10; k = np.floor(v).astype(int) % 10; fr = v % 1; tone = np.random.default_rng(12).random(10)[k]
     c = mix((.47, .51, .55), (.84, .87, .87), np.clip(.30 * noise(6, 13, (.5, 14)) + .25 * noise(50, 14) + .45 * tone, 0, 1)); c *= (1 - .55 * line(np.minimum(fr, 1 - fr), .07))[..., None]
     butt = np.abs((yy * 2 + np.random.default_rng(15).random(10)[k]) % 1 - .5); c *= (1 - .5 * line(butt, .008))[..., None]; save("ashdeck", c)
+    # the working ships' deck: scrubbed timber, eight planks to the picture, close in tone so that it lies calm under the light
+    v = xx * 8; k = np.floor(v).astype(int) % 8; fr = v % 1; tone = np.random.default_rng(21).random(8)[k]
+    c = mix((.52, .43, .33), (.70, .60, .48), np.clip(.34 * noise(5, 22, (.5, 12)) + .20 * noise(44, 23) + .40 * tone, 0, 1)); c *= (1 - .38 * line(np.minimum(fr, 1 - fr), .06))[..., None]
+    butt = np.abs((yy + np.random.default_rng(24).random(8)[k]) % 1 - .5); c *= (1 - .35 * line(butt, .005))[..., None]; save("shipdeck", c)
     # old copper: plates with nails, streaked by rain
     px, py = xx * 4, yy * 4 + .5 * (np.floor(xx * 4) % 2); ex, ey = np.minimum(px % 1, 1 - px % 1), np.minimum(py % 1, 1 - py % 1)
     c = mix((.62, .60, .58), (1.0, 1.0, .98), np.clip(.5 * noise(40, 9) + .5 * noise(9, 10, (.6, 5)), 0, 1)); c *= (1 - .5 * np.maximum(line(ex, .02), line(ey, .025)))[..., None]
@@ -92,6 +96,6 @@ if __name__ == "__main__":
     import fleet
     out, base = sys.argv[1], "/mnt/project-files/ships/model/tex/"
     os.makedirs(out, exist_ok=True); paint(out)
-    tex = dict(wood_hull=base + "ship wood hull.png", wood_deck=base + "ship wood deck.png", bone=base + "ship bone.png", iron=base + "ship rusty iron.png", rope=base + "ship rope.png", glow=base + "ship lantern glow.png", canvas=base + "ship sail cloth grey.png",
+    tex = dict(wood_hull=base + "ship wood hull.png", wood_deck=out + "/shipdeck.png", bone=base + "ship bone.png", iron=base + "ship rusty iron.png", rope=base + "ship rope.png", glow=base + "ship lantern glow.png", canvas=base + "ship sail cloth grey.png",
                **{n: f"{out}/{n}.png" for n in ("ghostwood", "frostcloth", "copper", "ashdeck")})
     for n in sys.argv[2].split(","): write(fleet.build(n), out, tex)
