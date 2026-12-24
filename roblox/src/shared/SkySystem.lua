@@ -1,5 +1,5 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
--- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), ConstellationData, FogService.
+-- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), StarSky, FogService.
 -- Also starts and steps HorizonRing (the far land painted round the camera, playtest point 17).
 -- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(),
 --   Sky.setContribution(name, t) (adds fog through FogService; city gates use it),
@@ -34,11 +34,11 @@
 --   * Seasons (WorldTime.state().season): each has its skybox and its own
 --     light, haze and saturation (Theme.Sky.Seasons), blended in over the
 --     first part of the season.
---   * Constellations (ConstellationData): star figures on a sphere that turns
---     with the night and a quarter turn per season, so each season has its own
---     midnight figures. Drawn only at night, only those in view. Stars
---     twinkle; shooting stars cross now and then, many on the first night
---     of a season.
+--   * Stars (StarSky): field, named figures and the two Garden Planets on
+--     a sphere that turns with the night and a quarter turn per season, so each
+--     season has its own midnight figures. This module turns the sphere and says
+--     how strongly it shows; shooting stars cross now and then, many on the
+--     first night of a season.
 --   * Looking up thins the haze (CFG.LookUp), so fog lies on the land, not in the sky.
 --   * Lightning flashes the sky through SkySystem.flash.
 --
@@ -57,7 +57,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local WorldTime = require(ReplicatedStorage:WaitForChild("WorldTime"))
 local WeatherData = require(ReplicatedStorage:WaitForChild("WeatherData"))
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme"))
-local ConstellationData = require(ReplicatedStorage:WaitForChild("ConstellationData"))
+local StarSky = require(ReplicatedStorage:WaitForChild("StarSky"))
 local FogService = require(ReplicatedStorage:WaitForChild("FogService"))
 local SkyOutline = require(ReplicatedStorage:WaitForChild("SkyOutline"))
 local SkyDisc = require(ReplicatedStorage:WaitForChild("SkyDisc"))
@@ -99,7 +99,6 @@ local CFG = {
 			{ Columns = 7, Rows = 4, Fine = 2, Rays = 82 },
 		},
 		CloudHide = 0.85, -- how much of a star, a shooting star or a sun's wide glow a cloud card in front of it hides at full opacity
-		StarClouds = 0.9, -- the same for stars
 		MeteorTries = 6, -- start points tried before a shooting star is skipped (each must see open sky)
 		MeteorFade = 20, -- per second: how fast a shooting star goes out behind a roof
 		Ignore = { "ClientGrass", "ClientWeather", "ClientMist" }, -- workspace folders that never hide the sky
@@ -208,6 +207,10 @@ local CFG = {
 			DwarfCrown = { Kind = "crown", Size = 128, Disc = 0.5, Arches = 0, Seed = 4 },
 			DwarfFace = { Kind = "face", Size = 128, Seed = 21, Cells = 0.7, Scale = 3, Centre = Theme.Sky.BlueDwarf.Painted.Centre, Edge = Theme.Sky.BlueDwarf.Painted.Edge, Rim = Theme.Sky.BlueDwarf.Painted.Rim },
 			MoonHalo = { Kind = "bloom", Size = 128, Power = 2.2 },
+			StarCore = { Kind = "star", Size = 16, Core = 0.35 },
+			StarWorld = { Kind = "star", Size = 32, Core = 0.72 },
+			StarGlow = { Kind = "starGlow", Size = 64 },
+			StarPoints = { Kind = "starPoints", Size = 128 },
 			MoonGilt = { Kind = "crown", Size = 128, Disc = 0.72, Arches = 0, Wild = 0, Seed = 3 },
 		},
 	},
@@ -225,6 +228,7 @@ local CFG = {
 		Travel = { 10, 22 }, -- degrees of sky crossed
 		Trail = 5, -- degrees of tail
 		Width = 2, -- pixels on a 1080-high screen
+		Head = 12, -- the glow at its head, in streak widths
 		MinHeight = 0.25, -- direction.Y below which none start
 		Cone = 55, -- degrees from the view direction in which they appear
 	},
@@ -268,25 +272,7 @@ local CFG = {
 	SkyDrift = { DegreesPerMinute = 0.6, Step = 0.02 }, -- Step: smallest turn (degrees) worth writing
 	SeasonBlend = 0.25, -- share of a season over which its look fades in
 	Stars = {
-		SizePx = { [0] = 2, 2, 3, 4.5 }, -- star size 0 (field) to 3 in pixels on a 1080-high screen
-		Alpha = { [0] = 0.5, 0.55, 0.8, 1 }, -- opacity per star size
-		LineAlpha = 0.16, -- the figure's lines are far fainter than its stars
-		LineWidth = 1,
-		HorizonFade = { 0.03, 0.16 }, -- direction.Y from which a star fades in
 		MoonDim = 0.35, -- share of star light lost under a full moon
-		ViewMargin = 30, -- degrees added to the view cone when culling a figure
-		Twinkle = 0.5, -- share of a star's light that comes and goes
-		TwinkleRate = { 0.5, 2.4 }, -- radians per second, each star its own
-		FieldCount = 380, -- nameless small stars between the figures (the engine's own stars do not show through the atmosphere)
-		FieldSeed = 11,
-		FieldSectors = 24, -- the field is culled in this many patches of sky
-		-- per quality level 0..3: figure lines drawn, occlusion rays per frame, stars twinkle
-		Quality = {
-			[0] = { Lines = false, Rays = 2, Twinkle = false },
-			{ Lines = false, Rays = 3, Twinkle = true },
-			{ Lines = true, Rays = 5, Twinkle = true },
-			{ Lines = true, Rays = 8, Twinkle = true },
-		},
 	},
 	-- map's cloud parts (workspace.ElysiumMap.Sky.Clouds) follow the weather
 	-- the map's own blocky cloud parts: hidden on this client (not removed) while CloudCards draws the clouds
@@ -1052,26 +1038,11 @@ local function placeBody(b, cam, dir, dt)
 end
 
 ---------------------------------------------------------------------------
--- Constellations
--- Each star has a fixed place on a sphere that turns about the same pole as
--- the suns. A figure whose Season is S stands opposite the red giant in the
--- middle of season S, so it is highest at midnight then.
+-- The stars' sphere (drawn by StarSky) turns about the same pole as the suns:
+-- the hour, minus the red giant's place in the year.
 ---------------------------------------------------------------------------
-local figures = {} -- { gui, centre = {a, s, b}, radius, stars = {...}, lines = {...}, visible }
-local starList = {} -- every star, for the staggered occlusion rays
-local starLayer
 local poleP, poleE1, poleE2 = Vector3.yAxis, Vector3.xAxis, Vector3.zAxis
 local noonClock = 12
-local starQuality = CFG.Stars.Quality[2]
-local rayCursor = 0
-local twinkleRng = Random.new(5)
-local starClock = 0
-
--- (ra, dec) in radians -> coefficients on the turning frame
-local function celestial(ra, dec)
-	local cd = math.cos(dec)
-	return { a = cd * math.cos(ra), s = math.sin(dec), b = cd * math.sin(ra) }
-end
 
 local function measurePole()
 	local a, b, c = sunTable[0], sunTable[SAMPLES // 3], sunTable[2 * SAMPLES // 3]
@@ -1089,196 +1060,13 @@ local function measurePole()
 	poleP, poleE1, poleE2 = p, e1, e2
 end
 
-local function buildStars()
-	starLayer = Instance.new("Frame")
-	starLayer.Name = "Stars"
-	starLayer.Size = UDim2.fromScale(1, 1)
-	starLayer.BackgroundTransparency = 1
-	starLayer.Visible = false
-	starLayer.Parent = screen
-	for _, def in ipairs(ConstellationData.List) do
-		local gui = Instance.new("Frame")
-		gui.Name = def.Name
-		gui.Size = UDim2.fromScale(1, 1)
-		gui.BackgroundTransparency = 1
-		gui.Visible = false
-		gui.Parent = starLayer
-		-- season S is opposite the red giant at mid-season; 0 = round the pole
-		local ra0 = def.Season == 0 and 0 or math.rad((def.Season - 0.5) * 90 + 180)
-		local dec0 = math.rad(def.Dec)
-		local fig = { gui = gui, centre = celestial(ra0, dec0), radius = 0, stars = {}, lines = {}, visible = false }
-		local cosDec = math.max(0.05, math.cos(dec0))
-		for _, s in ipairs(def.Stars) do
-			local f = Instance.new("Frame")
-			f.AnchorPoint = Vector2.new(0.5, 0.5)
-			f.BackgroundColor3 = LOOK.Stars.Color
-			f.BackgroundTransparency = 1
-			f.BorderSizePixel = 0
-			local corner = Instance.new("UICorner")
-			corner.CornerRadius = UDim.new(0.5, 0)
-			corner.Parent = f
-			f.Parent = gui
-			local star = celestial(ra0 + math.rad(s[1]) / cosDec, math.clamp(dec0 + math.rad(s[2]), -1.55, 1.55))
-			star.frame = f
-			star.size = s[3]
-			star.occ = 1
-			star.occTarget = 1
-			star.alpha = 0
-			star.dir = Vector3.yAxis
-			star.fig = fig
-			star.rate = twinkleRng:NextNumber(CFG.Stars.TwinkleRate[1], CFG.Stars.TwinkleRate[2])
-			star.ph = twinkleRng:NextNumber(0, 6.28)
-			table.insert(fig.stars, star)
-			table.insert(starList, star)
-			fig.radius = math.max(fig.radius, math.sqrt(s[1] * s[1] + s[2] * s[2]))
-		end
-		for _, l in ipairs(def.Lines) do
-			local f = Instance.new("Frame")
-			f.AnchorPoint = Vector2.new(0.5, 0.5)
-			f.BackgroundColor3 = LOOK.Stars.Line
-			f.BackgroundTransparency = 1
-			f.BorderSizePixel = 0
-			f.ZIndex = 0
-			f.Parent = gui
-			table.insert(fig.lines, { frame = f, from = fig.stars[l[1]], to = fig.stars[l[2]] })
-		end
-		table.insert(figures, fig)
-	end
-end
-
--- Nameless field stars, grouped into patches of sky so they cull like figures.
-local function buildField()
-	local S = CFG.Stars
-	local rng = Random.new(S.FieldSeed)
-	local sectors = {}
-	for i = 1, S.FieldSectors do
-		-- evenly spread centres (a golden-angle spiral over the sphere)
-		local y = 1 - (i - 0.5) / S.FieldSectors * 2
-		local ra = i * 2.39996
-		local gui = Instance.new("Frame")
-		gui.Name = "Field" .. i
-		gui.Size = UDim2.fromScale(1, 1)
-		gui.BackgroundTransparency = 1
-		gui.Visible = false
-		gui.Parent = starLayer
-		local fig = { gui = gui, centre = celestial(ra, math.asin(y)), radius = 0, stars = {}, lines = {}, visible = false }
-		sectors[i] = fig
-		table.insert(figures, fig)
-	end
-	for _ = 1, S.FieldCount do
-		local dec = math.asin(rng:NextNumber(-1, 1))
-		local star = celestial(rng:NextNumber(0, 2 * math.pi), dec)
-		local best, bestDot = sectors[1], -2
-		for _, fig in ipairs(sectors) do
-			local c = fig.centre
-			local d = c.a * star.a + c.s * star.s + c.b * star.b
-			if d > bestDot then best, bestDot = fig, d end
-		end
-		local f = Instance.new("Frame")
-		f.AnchorPoint = Vector2.new(0.5, 0.5)
-		f.BackgroundColor3 = LOOK.Stars.Color
-		f.BackgroundTransparency = 1
-		f.BorderSizePixel = 0
-		f.Parent = best.gui
-		star.frame = f
-		star.size = rng:NextNumber() < 0.8 and 0 or 1
-		star.occ, star.occTarget, star.alpha, star.dir, star.fig = 1, 1, 0, Vector3.yAxis, best
-		star.rate = rng:NextNumber(S.TwinkleRate[1], S.TwinkleRate[2])
-		star.ph = rng:NextNumber(0, 6.28)
-		table.insert(best.stars, star)
-		table.insert(starList, star)
-		best.radius = math.max(best.radius, math.deg(math.acos(math.clamp(bestDot, -1, 1))))
-	end
-end
-
-local function hideStars()
-	if starLayer and starLayer.Visible then starLayer.Visible = false end
-end
-
--- One staggered batch of rays: is the star behind a hill or a wall?
-local function probeStars(camPos)
-	local n = #starList
-	local left, tries = starQuality.Rays, 0
-	while left > 0 and tries < n do
-		rayCursor = rayCursor % n + 1
-		tries += 1
-		local star = starList[rayCursor]
-		if star.fig.visible and star.onScreen then
-			star.occTarget = if skyBlocked(camPos, star.dir) then 0 else 1 - CFG.Occlusion.StarClouds * cloudCover(camPos, star.dir)
-			left -= 1
-		end
-	end
-end
-
--- level: overall star visibility 0..1 (night, weather, moon).
-local function stepStars(cam, dt, level, yearFraction)
-	if level < 0.02 or #figures == 0 then
-		hideStars()
-		return
-	end
-	starLayer.Visible = true
-	local S = CFG.Stars
-	local camCF = cam.CFrame
-	local camPos, look = camCF.Position, camCF.LookVector
-	local vp = cam.ViewportSize
-	local pxScale = vp.Y / 1080
-	local halfDiag = math.deg(math.atan(math.tan(math.rad(cam.FieldOfView / 2)) * math.sqrt(1 + (vp.X / vp.Y) ^ 2)))
-	-- the sphere's turn: the hour, minus the red giant's place in the year
-	local phi = (Lighting.ClockTime - noonClock) / 24 * 2 * math.pi - yearFraction * 2 * math.pi
-	local c, s = math.cos(phi), math.sin(phi)
-	local U = poleE1 * c + poleE2 * s
-	local V = poleE2 * c - poleE1 * s
-	local k = math.min(1, dt * 8)
-	starClock += dt
-	local twinkle = starQuality.Twinkle and S.Twinkle or 0
-	for _, fig in ipairs(figures) do
-		local ce = fig.centre
-		local centre = U * ce.a + V * ce.b + poleP * ce.s
-		local limit = math.cos(math.rad(math.min(179, halfDiag + fig.radius + 2)))
-		local show = centre.Y > -math.sin(math.rad(fig.radius)) and centre:Dot(look) > limit
-		if show ~= fig.visible then
-			fig.visible = show
-			fig.gui.Visible = show
-		end
-		if show then
-			for _, star in ipairs(fig.stars) do
-				local dir = U * star.a + V * star.b + poleP * star.s
-				star.dir = dir
-				local pt = cam:WorldToViewportPoint(camPos + dir * 1000)
-				star.onScreen = pt.Z > 0 and pt.X > 0 and pt.X < vp.X and pt.Y > 0 and pt.Y < vp.Y
-				star.x, star.y, star.front = pt.X, pt.Y, pt.Z > 0
-				star.occ += (star.occTarget - star.occ) * k
-				local a = star.front and level * S.Alpha[star.size] * star.occ * smoothstep(S.HorizonFade[1], S.HorizonFade[2], dir.Y) or 0
-				star.steady = a
-				if twinkle > 0 and a > 0 then
-					a *= 1 - twinkle * (0.5 + 0.5 * math.sin(starClock * star.rate + star.ph))
-				end
-				if math.abs(a - star.alpha) > 0.01 or (a == 0) ~= (star.alpha == 0) then
-					star.alpha = a
-					star.frame.BackgroundTransparency = 1 - a
-				end
-				local px = S.SizePx[star.size] * pxScale
-				star.frame.Position = UDim2.fromOffset(pt.X, pt.Y)
-				star.frame.Size = UDim2.fromOffset(px, px)
-			end
-			for _, line in ipairs(fig.lines) do
-				local p, q = line.from, line.to
-				local a = starQuality.Lines and p.front and q.front and math.min(p.steady, q.steady) * S.LineAlpha / S.Alpha[1] or 0
-				a = math.floor(a * 100 + 0.5) / 100
-				if a ~= line.alpha then
-					line.alpha = a
-					line.frame.BackgroundTransparency = 1 - math.min(1, a)
-				end
-				if a > 0 then
-					local dx, dy = q.x - p.x, q.y - p.y
-					line.frame.Position = UDim2.fromOffset((p.x + q.x) / 2, (p.y + q.y) / 2)
-					line.frame.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), S.LineWidth)
-					line.frame.Rotation = math.deg(math.atan2(dy, dx))
-				end
-			end
-		end
-	end
-	probeStars(camPos)
+local function stepStars(cam, dt, level, st)
+	StarSky.step(cam, dt, {
+		level = level,
+		year = st.yearFraction,
+		turn = (Lighting.ClockTime - noonClock) / 24 * 2 * math.pi - st.yearFraction * 2 * math.pi,
+		pole = poleP, east = poleE2, noon = poleE1,
+	})
 end
 
 ---------------------------------------------------------------------------
@@ -1290,19 +1078,26 @@ local meteorWait = 0
 
 local function buildMeteors()
 	for i = 1, CFG.Meteors.Pool do
-		local m = { live = false }
-		for _, part in ipairs({ "tail", "head" }) do
-			local f = Instance.new("Frame")
-			f.Name = "Meteor" .. i .. part
-			f.AnchorPoint = Vector2.new(0.5, 0.5)
-			f.BackgroundColor3 = LOOK.Stars.Color
-			f.BackgroundTransparency = 1
-			f.BorderSizePixel = 0
-			f.Visible = false
-			f.Parent = starLayer
-			m[part] = f
-		end
-		meteors[i] = m
+		local tail = Instance.new("Frame")
+		tail.Name = "Meteor" .. i
+		tail.AnchorPoint = Vector2.new(0.5, 0.5)
+		tail.BackgroundColor3 = LOOK.Stars.Color
+		tail.BorderSizePixel = 0
+		tail.Visible = false
+		-- the streak thins out behind its head
+		local thin = Instance.new("UIGradient")
+		thin.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.6, 0.75), NumberSequenceKeypoint.new(1, 0) })
+		thin.Parent = tail
+		tail.Parent = screen
+		local head = Instance.new("ImageLabel")
+		head.Name = "Meteor" .. i .. "Head"
+		head.AnchorPoint = Vector2.new(0.5, 0.5)
+		head.BackgroundTransparency = 1
+		head.ImageColor3 = LOOK.Stars.Color
+		head.Visible = false
+		head.Parent = screen
+		if canPaint() then useImage("StarGlow", { head }) end
+		meteors[i] = { live = false, head = head, tail = tail }
 	end
 end
 
@@ -1349,20 +1144,23 @@ local function meteorSight(camPos, dir)
 	return 1 - OCC.CloudHide * cloudCover(camPos, dir)
 end
 
-local function drawStreak(frame, cam, a, b, alpha, width)
+-- The streak from a (its end) to b (its head).
+local function drawStreak(m, cam, a, b, alpha, width)
 	local camPos = cam.CFrame.Position
 	local p = cam:WorldToViewportPoint(camPos + a * 1000)
 	local q = cam:WorldToViewportPoint(camPos + b * 1000)
-	if p.Z <= 0 or q.Z <= 0 or alpha <= 0.01 then
-		frame.Visible = false
-		return
-	end
+	local show = p.Z > 0 and q.Z > 0 and alpha > 0.01
+	m.tail.Visible, m.head.Visible = show, show
+	if not show then return end
 	local dx, dy = q.X - p.X, q.Y - p.Y
-	frame.Position = UDim2.fromOffset((p.X + q.X) / 2, (p.Y + q.Y) / 2)
-	frame.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), width)
-	frame.Rotation = math.deg(math.atan2(dy, dx))
-	frame.BackgroundTransparency = 1 - alpha
-	frame.Visible = true
+	m.tail.Position = UDim2.fromOffset((p.X + q.X) / 2, (p.Y + q.Y) / 2)
+	m.tail.Size = UDim2.fromOffset(math.sqrt(dx * dx + dy * dy), width)
+	m.tail.Rotation = math.deg(math.atan2(dy, dx))
+	m.tail.BackgroundTransparency = 1 - alpha
+	local glow = width * CFG.Meteors.Head
+	m.head.Position = UDim2.fromOffset(q.X, q.Y)
+	m.head.Size = UDim2.fromOffset(glow, glow)
+	m.head.ImageTransparency = 1 - alpha
 end
 
 -- level: star visibility 0..1; shower: true on the first night of a season.
@@ -1392,23 +1190,21 @@ local function stepMeteors(cam, dt, level, shower)
 			else
 				local ang = m.travel * u
 				local head = CFrame.fromAxisAngle(m.axis, ang) * m.from
-				local mid = CFrame.fromAxisAngle(m.axis, math.max(0, ang - trail * 0.4)) * m.from
 				local tail = CFrame.fromAxisAngle(m.axis, math.max(0, ang - trail)) * m.from
 				local fade = level * math.sin(u * math.pi) ^ 0.6 -- in, then out
 				-- the player moves while it falls: two rays a frame keep it behind what now stands in front
 				m.seenHead += (meteorSight(camPos, head) - m.seenHead) * ease
 				m.seenTail += (meteorSight(camPos, tail) - m.seenTail) * ease
-				drawStreak(m.head, cam, mid, head, fade * m.seenHead, width)
-				drawStreak(m.tail, cam, tail, mid, fade * 0.35 * math.min(m.seenHead, m.seenTail), width)
+				drawStreak(m, cam, tail, head, fade * m.seenHead * (0.4 + 0.6 * m.seenTail), width)
 			end
 		end
 	end
 end
 
--- 0 (weakest device) .. 3. Level 0 still shows every star, without the lines.
+-- 0 (weakest device) .. 3
 function Sky.setQuality(level)
 	local q = math.clamp(math.floor(level), 0, 3)
-	starQuality = CFG.Stars.Quality[q]
+	StarSky.setQuality(q)
 	local changed = q ~= occQuality
 	occQuality = q
 	if changed then
@@ -1468,6 +1264,7 @@ local flashTimes: { number } = {} -- when the last few flashes came (at most Per
 local lookUp = 0 -- 0 looking level .. 1 looking up, smoothed
 local skyDrift = 0 -- degrees the skybox is turned
 local skyNow: string? = nil -- name of the painted sky on show
+local boxNow: any = nil -- its pictures and colours (Theme.Sky)
 local swap = nil -- the change under way: { name, box, ready, t, stage }
 local hazeNow: Color3? = nil -- the painted sky's horizon colour, eased
 -- what CloudCards reads: the weather's cloud cover, the sky's cloud colour, the sky-change veil
@@ -1569,6 +1366,13 @@ local function timeSlot(hour)
 	return name
 end
 
+-- The pictures of a sky: the mist and awe look's own where it has one and the look is on.
+local function skyBox(name)
+	local on = Lighting:GetAttribute("MistSky")
+	if on == nil then on = LOOK.MistSkyOn else on = on ~= 0 end
+	return on and LOOK.MistSkies and LOOK.MistSkies[name] or LOOK.Skies[name]
+end
+
 local function wantedSky(st, w, blueAlone)
 	local events = CFG.SkySet.Events
 	if blueAlone > CFG.SkySet.BlueHourFrom and events.BlueHour[w.name] then return "BlueHour" end
@@ -1583,7 +1387,7 @@ local function setFaces(box)
 end
 
 local function beginSwap(name)
-	local box = LOOK.Skies[name]
+	local box = skyBox(name)
 	if not box then return false end
 	local this = { name = name, box = box, ready = false, t = 0, stage = "load" }
 	swap = this
@@ -1600,12 +1404,12 @@ end
 -- Runs the swap; returns how thick the veil is, 0..1.
 local function stepSwap(dt, want)
 	if not swap then
-		if want == skyNow then return 0 end
+		local box = skyBox(want)
+		if want == skyNow and (box == nil or box == boxNow) then return 0 end
 		if skyNow == nil then
 			-- the first sky of the session needs no veil
-			local box = LOOK.Skies[want]
 			if box then setFaces(box) end
-			skyNow = want
+			skyNow, boxNow = want, box
 		elseif not beginSwap(want) then
 			skyNow = want
 		end
@@ -1619,7 +1423,7 @@ local function stepSwap(dt, want)
 	elseif swap.stage == "rise" then
 		if swap.t < V.Rise then return smoothstep(0, 1, swap.t / V.Rise) end
 		setFaces(swap.box)
-		skyNow = swap.name
+		skyNow, boxNow = swap.name, swap.box
 		swap.stage, swap.t = "hold", 0
 		return 1
 	elseif swap.stage == "hold" then
@@ -1652,8 +1456,8 @@ local function buildBodies()
 	screen.DisplayOrder = -100 -- behind every other interface
 	screen.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
 	folder = screen
-	buildStars() -- first, so the suns and the moon draw over the stars
-	buildField()
+	-- first, so the suns and the moon draw over the stars
+	StarSky.start(screen, { useImage = if canPaint() then useImage else nil, blocked = skyBlocked, cover = cloudCover })
 	buildMeteors()
 
 	local paint = canPaint()
@@ -1828,7 +1632,7 @@ local function step(dt)
 	end
 	local nightLevel = smoothstep(0.03, 0.16, -redDir.Y) * (1 - 0.7 * blueUp)
 	local starLevel = visible * nightLevel * (1 - CFG.Stars.MoonDim * st.moonLight)
-	stepStars(cam, dt, starLevel, st.yearFraction)
+	stepStars(cam, dt, starLevel, st)
 	stepMeteors(cam, dt, visible * nightLevel, st.seasonProgress < 1 / WorldTime.CFG.SeasonCycles)
 
 	flashLevel = math.max(0, flashLevel - dt / CFG.Flash.Fade)
@@ -1905,7 +1709,7 @@ local function step(dt)
 	atmo.Glare = math.max(0, A.Glare * lerp(A.NightGlare, 1, day) * (1 - w.Grey) * (1 - fog.Thick))
 	local ac = p.AtmoCol:Lerp(grey(p.AtmoCol), w.Grey * 0.8)
 	if bh > 0.001 then ac = ac:Lerp(LOOK.BlueHour.Tint, bh * 0.5) end
-	local box = skyNow and LOOK.Skies and LOOK.Skies[skyNow]
+	local box = boxNow
 	if box and box.Haze then
 		-- the fog meets the painted horizon in its own colour, so land and sky join
 		hazeNow = (hazeNow or box.Haze):Lerp(box.Haze, math.min(1, dt * CFG.SkySet.HazeSpeed))
@@ -2001,18 +1805,16 @@ function Sky.stop()
 	table.clear(filterConns)
 	if folder then folder:Destroy() end
 	table.clear(bodies)
-	table.clear(figures)
-	table.clear(starList)
+	StarSky.stop()
 	table.clear(meteors)
 	for _, b in ipairs(bodyOrder) do
 		for _, img in ipairs(b.discImages or {}) do img:Destroy() end
 	end
 	table.clear(bodyOrder)
 	clearPainted()
-	starLayer = nil
 	lastPhase = 0
 	seasonNow = 0
-	skyNow, swap, hazeNow = nil, nil, nil
+	skyNow, boxNow, swap, hazeNow = nil, nil, nil, nil
 end
 
 return Sky

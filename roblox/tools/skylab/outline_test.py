@@ -72,7 +72,7 @@ for _, s in b.clip.strips do
 	if s.frame.Visible ~= false then print(s.frame.Position[1], s.frame.Position[2], s.frame.Size[1], s.frame.Size[2]) end
 end
 """
-MODULES = ("ElysiumTheme", "WeatherData", "ConstellationData", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem")
+MODULES = ("ElysiumTheme", "WeatherData", "ConstellationData", "StarSky", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem")
 
 
 def mask(shape):

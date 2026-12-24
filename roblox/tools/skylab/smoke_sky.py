@@ -248,7 +248,7 @@ print(string.format("ok: %d frames (behind a cloud: red sun %d, blue sun %d, moo
 
 
 def sources(tails={}, more=()):
-    parts = [module(n, tail=tails.get(n, "")) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem", *more)]
+    parts = [module(n, tail=tails.get(n, "")) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "StarSky", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem", *more)]
     return re.sub(r'require\(ReplicatedStorage:WaitForChild\("(\w+)"\)\)', r"\1", "".join(parts))
 
 

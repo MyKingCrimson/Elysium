@@ -10,6 +10,9 @@ moving sun. The clouds of a weather are marched once and coloured per hour.
 
   python paint_skies.py --sheet out.jpg [names...]     contact sheet of views
   python paint_skies.py --faces outdir [names...]      cube faces per sky
+
+The skies of the mist and awe look (Dec 24) are named Mist<Sky>: they stand in for <Sky> while
+that look is on (Theme.Sky.MistSkies). A sky without one keeps its picture, so every night does.
 """
 import sys
 from pathlib import Path
@@ -60,6 +63,11 @@ WEATHER = {
                                       (19, 20, 6.5, 1.25), (14, 24, 5, 0.85), (24, 15, 5, 0.72), (9, 27, 5.5, 0.5), (28, 9, 6, 0.45), (1, 30, 7, 0.36)])],
                   Haze=45, Sheet=dict(seed=0.83, size=0.5, relief=1.0, rag=0.3, mass=1.0), Glow=0.45, Veils=0.5),
     "Fog": dict(Seed=6, Clouds=[layer(0.6, 3.6, 0.92, 3.2, 1.8, seed=17, clear=4, slope=1)], Haze=7, Wisp=0.35, Murk=0.5),
+    # mist and awe: a few great soft masses high up, violet underneath, over a far bank
+    "MistClear": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.88, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
+                                      layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
+    "MistCloudy": dict(Seed=2, Clouds=[layer(3.5, 6.5, 0.95, 8, 3.6, detail=0.35, density=2.0, seed=4, slope=0.4, clear=0, reach=60),
+                                       layer(1.1, 8.0, 0.78, 13, 3.6, detail=0.30, density=8, seed=31, clear=10, slope=0.35)], Haze=30),
 }
 SAMPLES = 2  # rays per pixel along each side
 FINE = 2.5  # march steps against the C code's plain step
@@ -98,6 +106,17 @@ COLOURS = {
     "FullMoon": "10103A 2A2668 4A4490 1A1848 5450A0 C8C4F0 443E88",
     "Lightning": "2A2448 4A4070 6A6090 1A1630 6A64A0 E8E4FF 4A4470",
 }
+# The mist and awe look: muted blue high up, violet undersides, cream only where the light falls.
+# No painted colour near white: the sun must stay the brightest thing in the sky.
+MIST_COLOURS = {
+    "MistClearDawn": "6F75A8 AC9AC0 F4D2B8 75689C C6A4BC FBDCC0 DDBEC6",
+    "MistClearDay": "7288AE A8AAC8 EADCD4 7A6FA4 C2B4CC FAEBD8 DACEDA",
+    "MistClearDusk": "3A2A6A 885A8C F8A468 4C386C A8688A FFBC82 CE8E8A",
+    "MistCloudyDawn": "7072A0 A294BA EACBBC 685C90 B296B8 F6D6C0 D2B6C4",
+    "MistCloudyDay": "7488AA A0A0C0 E0D4D2 6C6298 B2A5C4 F4E5D4 CCC0D2",
+    "MistCloudyDusk": "342A62 785082 EA9458 42325E 905A80 FBAA70 BA7C80",
+}
+COLOURS.update(MIST_COLOURS)
 EVENT_WEATHER = {"BlueHour": "Clear", "FullMoon": "Clear", "Lightning": "Storm"}
 TIMES = ("Dawn", "Day", "Dusk", "Night")
 

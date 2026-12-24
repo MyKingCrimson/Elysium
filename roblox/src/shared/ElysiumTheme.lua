@@ -265,6 +265,13 @@ UI.Sky = {
 	-- END SKIES
 	-- The flat cloud cards CloudCards.lua moves round the camera (painted by
 	-- roblox/tools/paint_cloud_cards.py; near white, tinted by each sky's Cloud colour).
+	-- Skies of the mist and awe look: each stands in for the sky of the same name while the look is on
+	-- (Lighting attribute MistSky, 0 or 1; unset = MistSkyOn). A sky without one, every night among them, stays as it is.
+	MistSkyOn = true,
+	-- BEGIN MIST SKIES (generated)
+	MistSkies = {
+	},
+	-- END MIST SKIES
 	-- BEGIN CLOUD CARDS (generated)
 	CloudCards = { Images = { "rbxassetid://73735234330723", "rbxassetid://131877029797729", "rbxassetid://86856640708238", "rbxassetid://70566928264232", "rbxassetid://87739428526774", "rbxassetid://112041970152485" } },
 	-- END CLOUD CARDS
@@ -282,7 +289,24 @@ UI.Sky = {
 		{ Skybox = "Vellum", Bright = 0.95, Density = 0.03, Haze = 0.3, Saturation = -0.03, Stars = 0.9 },
 		{ Skybox = "Smoke", Bright = 0.84, Density = 0.06, Haze = 0.5, Saturation = -0.08, Stars = 1.15 },
 	},
-	Stars = { Color = UI.Color.Ink, Line = UI.Color.InkSoft },
+	-- StarSky. The night stays as dark as it is: only points of light are bright.
+	Stars = {
+		Color = UI.Color.Ink, Line = UI.Color.InkSoft,
+		-- what a nameless star is, by share of all of them
+		Tints = {
+			{ Share = 0.40, Color = UI.Color.Ink },
+			{ Share = 0.26, Color = hex("#C9DAF4") }, -- cold and far
+			{ Share = 0.16, Color = hex("#F6E3BC") }, -- old gold
+			{ Share = 0.10, Color = hex("#A9C2F0") }, -- kin of the blue sun
+			{ Share = 0.08, Color = hex("#F0B79C") }, -- kin of the red giant
+		},
+		-- the brightest star of each figure carries its god's colour (names: ConstellationData Of)
+		Figures = {
+			Aranyi = hex("#BFE0C6"), ["The Warden of the Way"] = hex("#F2D898"), Agni = hex("#F7B98A"), Thalasys = hex("#A8CDEE"),
+			Asthopholes = hex("#F4E2B0"), Vargos = hex("#E4E8F4"), Hadad = hex("#C6C0F2"), ["The Hatching"] = hex("#F0B0A6"),
+		},
+		GardenA = hex("#A9D8B4"), GardenB = hex("#EFD79A"), -- the Garden Planets: one green, one the colour of ripe corn
+	},
 	-- Added to the place's own "old book" ColorCorrection; weather, season and
 	-- the hour (each key's Sat and Tint) add to it.
 	Grade = { Saturation = -0.15, Contrast = 0 },

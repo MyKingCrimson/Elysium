@@ -1,5 +1,5 @@
 --!strict
--- Elysium: Ringbearers — paints the sky bodies' images (suns, moon) into pixel buffers, a few rows at a time.
+-- Elysium: Ringbearers — paints the sky bodies' images (suns, moon, stars) into pixel buffers, a few rows at a time.
 -- Dependencies: none (pure Luau: math, buffer). SkySystem turns the buffers into EditableImages.
 -- API: SkyPainter.job(kind, size, opts) -> Job; SkyPainter.step(job, deadline) -> done; SkyPainter.KINDS.
 --
@@ -288,6 +288,37 @@ KINDS.moon = function(opts)
 			(tint.G + (sea.G - tint.G) * s) * v + earthG * dark,
 			(tint.B + (sea.B - tint.B) * s) * v + earthB * dark,
 			(1 - smooth(0.975, 1, r)) * (0.5 + 0.5 * day)
+	end
+end
+
+-- A star: a round heart `Core` wide (share of the picture) that runs out softly. White, tinted in game.
+KINDS.star = function(opts)
+	local core = opts.Core or 0.5
+	return function(_, _, r)
+		return 1, 1, 1, 1 - smooth(core, 1, r)
+	end
+end
+
+-- The glow round a star: bright close to it, gone long before the edge.
+KINDS.starGlow = function(_)
+	return function(_, _, r)
+		return 1, 1, 1, math.clamp(0.75 * math.exp(-r * r / 0.03) + 0.3 * math.exp(-r / 0.22), 0, 1) * (1 - smooth(0.55, 1, r))
+	end
+end
+
+-- The eight-pointed light of the brightest stars: four long hair-thin points, four short ones between.
+KINDS.starPoints = function(_)
+	return function(x, y, r)
+		if r >= 1 then return 1, 1, 1, 0 end
+		local function point(along: number, across: number, long: number): number
+			local t = 1 - math.abs(along) / long
+			if t <= 0 then return 0 end
+			return t ^ 2.4 * math.exp(-(across / (0.012 + 0.03 * t)) ^ 2)
+		end
+		local d = math.sqrt(0.5)
+		local u, v = (x + y) * d, (x - y) * d
+		local a = math.max(point(x, y, 1), point(y, x, 1), point(u, v, 0.5) * 0.8, point(v, u, 0.5) * 0.8)
+		return 1, 1, 1, a
 	end
 end
 
