@@ -464,6 +464,10 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		if body then
 			-- a dark body also darkens the clear water above it, before it can be seen itself
 			local k = dark * max(closed, CLEARING.Gloom * (1 - F[i]))
+			-- it keeps the bright haze out of the water above it, so there the eye looks deeper and finds the creature itself
+			if a < 1 then
+				a = min(a, a + (CLEARING.Through - a) * smooth(dark * 2.5) * (1 - F[i]))
+			end
 			-- never black: the light of the waves keeps running over it
 			local own, tint = CLEARING.Veil[1] - 1, CLEARING.Veil[2]
 			r, g, b = r + (r * own + body[1] * tint) * k, g + (g * own + body[2] * tint) * k, b + (b * own + body[3] * tint) * k
