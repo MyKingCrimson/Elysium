@@ -9,8 +9,8 @@ import numpy as np
 from meshkit import V, bez, rng, rotx, roty, rotz
 from yard import PI, Ship, ring
 
-TAN, CREAM, WINE = (.80, .62, .42), (1.0, .97, .90), (.33, .085, .14)
-VERDIGRIS, SLATE, FROST, OCHRE = (.42, .60, .54), (.42, .46, .50), (.97, .98, .97), (.78, .55, .26)
+TAN, CREAM, WINE = (.72, .60, .49), (1.0, .97, .90), (.33, .085, .14)
+VERDIGRIS, SLATE, FROST, OCHRE = (.42, .60, .54), (.42, .46, .50), (.97, .98, .97), (.74, .61, .43)
 
 
 # ==================================================================== Class I: boats. You reach the water with your hand.
@@ -151,7 +151,7 @@ def lifter():
         s.sheet("Sail" + ("Port" if sd < 0 else "Starboard"), [c + V(0, -14, -8.6), c + V(0, 2.6, 9.6), c + V(0, -27, 16), c + V(0, -30, -6)], (2.6, 0, 0), OCHRE, bow=(0, 1, 1, 0))
         s.line(a(47), (sd * 12, 7, -33), .1)
         for k in (0, 1): s.line(a(40), (sd * (16.4 if k else 8), 6, z - 3 + 3 * k), .1)
-    s.house(0, 21, 8, 7, 7.1, 5, .5, ridge="x", lit=(1, 1, 1, 0), chimney=True)
+    s.house(-10.4, 22.6, 5.6, 6, 7.1, 5, .5, lit=(1, 1, 1, 0), chimney=True)
     s.wheel(27.4, 7.1, .8); s.lantern(12, 11, 26, .8, (12, 7, 26)); s.lantern(-12, 11, -26, .8, (-12, 7, -26))
     return s
 
@@ -347,44 +347,86 @@ def jaeger():
 
 # ==================================================================== Class IV: great ships. Halls, towers, a market's worth of people.
 def bulwark():
-    """StormWall: a wall that sails. Granite-grey sides, a town of green copper roofs astern, a lightning rod on every mast."""
-    s = Ship("bulwark", L=88, B=26, D=14, R=24, sf=8, sa=8, ea=3.0, eb=.62, rb=.20, stem=((0, 0), (1, 10)), stern=((0, 0), (1, 12)), kup=(13, 6), ub=.5, flare=-.2, fine=(1, 1.5))
-    s.m("Hull", "wood_hull", 25, (1.15, 1.22, 1.30))
-    s.hull(15, .42, ((.42, 1.1), (.66, 1.1), (.985, 1.2)), 29)
-    s.deck(-52, 34, 17, 12, 1.2); s.deck(-88, -52, 27, 7, 1.2); s.bulkhead(-52, 17, 27, 1); s.bulkhead(34, 17, 31, -1, inset=1.6)
-    s.deck(34, 96, 31, 7, 1.8, wall=False); s.castle(.36, 12, n=8, rows=5, thick=1.0); s.castle(-.98, 7, s1=-.55, n=6, rows=3, thick=.9, lean=.3)
-    cu = "copper"
-    s.house(0, 74, 34, 30, 31, 15, .55, cu, ridge="x", lit=(1, 1, 1, 1), eave=1.6, chimney=True)
-    s.house(0, 82, 21, 14, 50, 11, .95, cu, ridge="x", eave=1.6); s.house(0, 46, 15, 12, 31, 10, .9, cu, eave=1.3)
+    """StormWall: a town wall that sails. Straight, high and blunt, battlements from end to end, bastions along her sides and one great keep over the stern."""
+    s = Ship("bulwark", L=88, B=27, D=14, R=31, sf=.6, sa=.6, ea=5.0, eb=.5, rb=.10, stem=((0, 3), (.3, 0), (1, -1)), stern=((0, 0), (1, 3)), kup=(6, 6), ub=.46, flare=.02, fine=(1, 1))
+    s.m("Hull", "wood_hull", 25, (1.0, 1.10, 1.20))
+    s.hull(17, .42, ((.36, 1.2), (.56, 1.2), (.985, 1.4)), 31)
+    D0, D1, cu = 20, 32, "copper"
+    s.deck(-66, 38, D0, 14, 1.4); s.deck(-88, -66, D1 - 2, 5, 1.6, wall=False); s.bulkhead(-66, D0, D1 - 2, 1, inset=1.6)
+    s.deck(38, 92, D1, 8, 1.6, wall=False); s.bulkhead(38, D0, D1, -1, inset=1.6)
+    w, ir, stone = s.wood, s.iron, s.m("Keep", "ashdeck", 25, (.62, .66, .70))
+    top = lambda q: s.rail(q)
+    # the wall: merlons as broad as a man is long, a plate of copper on each
+    cap = s.m("Caps", cu, 20, VERDIGRIS)
     for sd in (1, -1):
-        s.house(sd * 17.5, 50, 9, 12, 31, 8, .8, cu, eave=1.0)
-        c = V(sd * 19.5, 0, 97)  # round towers at her quarters
-        s.wood.loft([ring(c + V(0, y, 0), r, 12) for y, r in ((14, 1.5), (22, 4.6), (52, 4.4), (54, 5.4), (57, 5.4))]); s.m("Roof", cu).loft([ring(c + V(0, y, 0), r, 12) for y, r in ((56, 6.4), (62, 3.6), (72, .3))])
-        for y in (30, 40, 49): s.glow.box(c + V(sd * 4.4, y, 0), (.6, 3.4, 1.8)); s.glow.box(c + V(0, y, 4.5), (1.8, 3.4, .6))
-        s.stairs(sd * 17, 17, 31, 21, 13, 6); s.stairs(sd * 15, 17, 27, -42, -10, 5)
-        for z in np.linspace(-44, 30, 10):
-            s.bow((sd * 24, 20.6, z), -sd * PI / 2, 1.0); s.iron.box((sd * (s.inside(z, 11) + .3), 11, z), (.8, 4, 5)); s.glow.box((sd * (s.inside(z, 11) + .6), 11, z), (.4, 1.6, 2.6))
-    s.m("Roof", cu, 20, VERDIGRIS); s.meshes["Roof"].tint = VERDIGRIS
-    rod = s.m("CopperRod", cu, 40, (.62, .74, .64))
+        for z in np.arange(-80, 88, 8.4):
+            q = float(np.clip(z / s.L, -1, 1)); x = s.hp(q, 1)[0]
+            w.box((sd * (x - .9), top(q) + 2.7, z), (2.0, 5.4, 5.0)); cap.box((sd * (x - .9), top(q) + 5.7, z), (2.7, .6, 5.7))
+        # bastions: half round, from the waterline to over the wall
+        for z in (-62, -28, 6):
+            q = z / s.L; x = s.hp(q, .9)[0]; c = V(sd * (x - 1.2), 0, z)
+            w.loft([ring(c + V(0, y, 0), r, 12) for y, r in ((3, .8), (9, 5.2), (31, 5.4), (33, 6.6), (37.5, 6.6))]); cap.loft([ring(c + V(0, y, 0), r, 12) for y, r in ((37.4, 7.1), (38.2, 7.1), (38.2, 5.6), (37.6, .2))])
+            for k in range(8):
+                if k % 2: a_ = k * PI / 4; w.box(c + V(5.8 * math.cos(a_), 40, 5.8 * math.sin(a_)), (2.2, 3.6, 2.2))
+            for y in (15, 26): s.glow.box(c + V(sd * 5.35, y, 0), (.5, 3.2, 1.2)); ir.box(c + V(sd * 5.4, y, 0), (.7, .4, 2.0))
+        for z in (-45, -11, 21): s.bow((sd * 26, D0 + 3.6, z), -sd * PI / 2, 1.3); ir.box((sd * (s.inside(z, 23) + .3), 23, z), (.8, 5, 7)); s.glow.box((sd * (s.inside(z, 23) + .6), 23, z), (.4, 1.8, 3.6))
+        s.stairs(sd * 17, D0, D1, 22, 16, 7); s.stairs(sd * 14, D0, D1 - 2, -52, -13, 6)
+    # the blunt bow: a gate that falls as a bridge, shod with iron, a bastion on either side of it
+    bz = s.hp(-1, .8)[2]; fz = lambda x: next(z for z in np.arange(-93, -60, .5) if s.inside(z, 24) > abs(x))
+    zg = fz(9) - 1.0
+    w.box((0, 21, zg + 1), (22, 27, 5)); ir.box((0, 20, zg - 1.7), (17, 22, .5))
+    for x in np.linspace(-7, 7, 5): ir.box((x, 20, zg - 2.1), (.8, 22, .5))
+    for y in (12, 20, 28): ir.box((0, y, zg - 2.1), (17, 1.0, .6))
+    for x in (-8.4, 8.4): s.line((x, 30, zg - 2), (x * 1.1, 36, zg + 6), .35, mesh=ir)
+    for sd in (1, -1):
+        c = V(sd * 16, 0, fz(16) + 1.5)
+        w.loft([ring(c + V(0, y, 0), r, 12) for y, r in ((1, 1), (7, 5.6), (36, 5.8), (38, 7.2), (43, 7.2))]); s.m("Roof", cu, 20, VERDIGRIS).loft([ring(c + V(0, y, 0), r, 12) for y, r in ((42.6, 8.0), (50, 4.0), (60, .3))])
+        for y in (18, 30): s.glow.box(c + V(0, y, -5.7), (1.4, 3.6, .5))
+        for a_ in (0, PI / 2, PI, -PI / 2): s.glow.box(c + V(6.9 * math.cos(a_), 40.5, 6.9 * math.sin(a_)), (1.2, 2.4, 1.2))
+    w.box((0, 36, zg + 2), (22, 3.2, 5)); [w.box((x, 39.4, zg + 1), (4, 3.8, 2)) for x in (-8, 0, 8)]
+    # the keep: one square tower, every storey a little wider, crowned like the wall, with the beacon of StormWall on it
+    kz, sizes = 67, ((19.5, 32, 58), (18.2, 58, 84), (17.2, 84, 108))
+    for h, y0, y1 in sizes:
+        stone.loft([[V(x * k, y, kz + z * k) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for k, y in ((h, y0), (h - .8, y1))])
+        for x in (-1, 1):
+            for z in (-1, 1): w.box((x * (h - .3), (y0 + y1) / 2, kz + z * (h - .3)), (2.4, y1 - y0, 2.4))
+        w.box((0, y1, kz), (2 * h + 1.6, 1.6, 2 * h + 1.6))
+        for f in range(4):
+            T = roty(f * PI / 2)
+            for x in (-9, 0, 9):
+                p = V(0, 0, kz) + T @ V(x, 0, -(h - .2)); s.glow.box(p + V(0, y0 + 14, 0), (2.6, 6, .5), T); w.box(p + V(0, y0 + 10.4, 0), (4, .8, 1.4), T); w.box(p + V(0, y0 + 17.6, 0), (4, .8, 1.4), T)
+    H = 21.5  # the crown stands out on corbels
+    stone.loft([[V(x * k, y, kz + z * k) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for k, y in ((16.4, 106), (H, 112), (H, 118))])
+    for f in range(4):
+        T = roty(f * PI / 2)
+        for x in np.linspace(-H + 2.6, H - 2.6, 5): p = V(0, 0, kz) + T @ V(x, 0, -(H - 1)); stone.box(p + V(0, 121, 0), (5, 6.4, 2.2), T); cap.box(p + V(0, 124.6, 0), (5.8, .7, 3), T)
+    s.m("Roof", cu, 20, VERDIGRIS).loft([[V(x * k, y, kz + z * k) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for k, y in ((14.5, 119), (13.4, 122), (4.5, 142))])
+    c = V(0, 0, kz); w.loft([ring(c + V(0, y, 0), 5, 8) for y in (141, 143)])
+    for k in range(6): a_ = k * PI / 3; ir.tube([c + V(3.8 * math.cos(a_), 143, 3.8 * math.sin(a_)), c + V(3.8 * math.cos(a_), 151, 3.8 * math.sin(a_))], .4, 5, up=(1, 0, 0))
+    s.lamp.box(c + V(0, 147, 0), (4, 6, 4)); s.meshes["Roof"].loft([ring(c + V(0, y, 0), r, 8) for y, r in ((151, 5.4), (156, 2.6), (161, .3))])
+    rod = s.m("CopperRod", cu, 40, (.62, .74, .64)); rod.tube([c + V(0, 160, 0), c + V(0, 170, 0), c + V(0, 182, 0)], [.7, .5, .05], 5, up=(1, 0, 0))
+    for d in (164, 169): rod.loft([ring(c + V(0, d, 0), 1.7, 8), ring(c + V(0, d + .9, 0), 2.1, 8), ring(c + V(0, d + 2, 0), .3, 8)])
+    for sd in (1, -1): s.line(c + V(0, 160, 0), (sd * 22, D1 + 2, 90), .22, mesh=rod)
+    # the captain's gallery on the face of the keep: from there one steers and sees over the wall
+    GY = 58
+    s.planks.box((0, GY, 38.5), (30, 1.4, 19)); s.wheel(33.5, GY + .7, 1.3)
+    for x in (-13.5, 13.5): w.box((x, (GY + D1) / 2, 30.5), (1.8, GY - D1, 1.8)); w.tube([(x, GY - 11, 31), (x * .5, GY - 1, 31)], .7, 5, up=(0, 0, 1)); s.stairs(x * 1.42, D1, GY, 62, -24, 5)
+    s.balusters([(-15, GY + .7, 47), (-15, GY + .7, 29.4), (15, GY + .7, 29.4), (15, GY + .7, 47)], 3, 2, r=.22)
+    # two masts and no more, each with one sail as broad as a barn door is tall, and a small one over it
     G = (.80, .84, .86)
-    for n, (z, y0, h, k) in enumerate(((-60, 27, 112, .92), (-18, 17, 146, 1.1), (22, 17, 132, 1.0), (62, 46, 82, .62))):
-        a = s.mast(z, y0, h, 3.0 * k, .02 * (n + 1), bands=8); t = y0 + h
-        rod.tube([a(t - 1), a(t + 9), a(t + 20 * k)], [.5, .4, .05], 5, up=(1, 0, 0))
-        for d in (3, 6.5): rod.loft([ring(a(t + d), 1.5 * k, 8), ring(a(t + d + .8), 1.9 * k, 8), ring(a(t + d + 1.8), .3, 8)])
-        s.line(a(t), (4, y0, z + 4), .16, mesh=rod)
-        y = t - 8
-        for i, (wt, wb, d) in enumerate(((13, 18, 20), (19, 24, 27), (25, 28, 34)) if n < 3 else ((14, 20, 24), (21, 23, 24))):
-            s.square("Sail%d%d" % (n, i), a, y, wt * k, wb * k, d * k, 7 * k, G); y -= (d + 3) * k
-        s.shrouds(a, y0 + h * .58, z + 2, 6 if n < 3 else 3, 2.7, y=None if n < 3 else 46, r=.2, steps=22)
-    s.m("Masts", "wood_hull").tube([(0, 27, -84), (0, 38, -112), (0, 48, -138)], [2.2, 1.7, .6], 8, up=(1, 0, 0))
-    for y, z, h in ((130, -58, -134), (90, -58, -108)):
-        s.line((0, y, z), (0, 47 if h < -120 else 37, h), .2); s.sheet("SailJib%d" % y, [(0, y - 2, z - 3), (0, y - 3, z - 2), (0, 42, -74), (0, 50 if h < -120 else 41, h + 6)], (6, 0, 0), G)
-    rod.tube([V(0, *s.hp(-1, u)[1:]) + V(0, 0, -.8) for u in np.linspace(0, .98, 9)], [1.6, 1.9, 2.0, 2.0, 1.9, 1.8, 1.7, 1.6, 1.5], 4, 1, up=(1, 0, 0), twist=PI / 4)  # a bronze-shod stem
-    for sd in (1, -1):  # battlements: the rail of a town wall
-        for z in np.arange(-48, 32, 6.4): q = z / 88; p = s.hp(q, 1); s.wood.box((sd * (p[0] - .5), s.rail(q) + 2.2, p[2]), (1.4, 4.4, 3.8))
-        for q in np.linspace(.42, .98, 9): p = s.hp(q, 1); s.wood.box((sd * (p[0] - 1.2), s.rail(q) + 14, p[2] + 3.6 * q ** 3), (1.4, 4, 3.6))
-    s.windows(24, 7, 4.2, 6); s.windows(36, 6, 4.2, 6, tilt=.25); s.hatch(-30, 17, 14, 12); s.hatch(4, 17, 12, 10); s.wheel(38, 31, 1.5); s.rudder(10, 2)
-    s.lantern(0, 58, 112, 3.2, (0, 48, 104)); s.bow((0, 31, -72), 0, 2.0)
+    for n, (z, h, k) in enumerate(((-46, 112, 1.0), (2, 124, 1.12))):
+        a = s.mast(z, D0, h, 3.8 * k, .0, bands=9); t = D0 + h
+        rod.tube([a(t - 1), a(t + 8), a(t + 17)], [.5, .4, .05], 5, up=(1, 0, 0)); rod.loft([ring(a(t + 4), 1.5, 8), ring(a(t + 4.8), 1.9, 8), ring(a(t + 5.8), .3, 8)])
+        s.square("Sail%d0" % n, a, t - 8, 27 * k, 33 * k, 25 * k, 6 * k, G); s.square("Sail%d1" % n, a, t - 38 * k, 36 * k, 38 * k, 42 * k, 9 * k, G)
+        N = a(t - 38 * k + 6); w.loft([ring(N + V(0, d, 0), r, 10) for d, r in ((-1.4, 4), (0, 5.4), (4.6, 6), (4.6, 5.2), (.6, 4.6))])
+        s.shrouds(a, D0 + h * .62, z + 3, 6, 3.0, r=.22, steps=22)
+    s.line((0, 128, -46), (0, 44, zg + 2), .3); s.line((0, 138, 2), (0, 122, -46), .24); s.line((0, 138, 2), (0, 112, kz - 20), .24)
+    # what stands in a yard behind walls
+    for x, z in ((-13, -30), (13, -30), (-13, 12)): s.house(x, z, 9, 11, D0, 7, .8, cu, eave=1.0)
+    for i, p in enumerate(((10, D0, 10), (13, D0, 13), (11.6, D0 + 2.6, 11.4), (-9, D0, -52), (9, D0, -52))): s.crate(p, 2.6, i * .7)
+    s.hatch(-22, D0, 11, 11); s.hatch(20, D0, 11, 9); s.rudder(10, 2)
+    s.windows(26, 7, 4.2, 6); s.balusters([(-23, D1, 39), (-7, D1, 39)], 3, 2, r=.22); s.balusters([(7, D1, 39), (23, D1, 39)], 3, 2, r=.22)
+    for sd in (1, -1): s.lantern(sd * 21, D1 + 17, 93, 2.4, (sd * 21, D1 + 8, 90))
     return s
 
 
@@ -446,7 +488,7 @@ FLEET = {
     "whiteoak": (3, "Onsrun white-oak", "Onsrun, Beleth", "Rough water that breaks other ships", "Needs a harbour, no more beaches", (6, 14), 1.3),
     "ironside": (3, "Ashen ironside", "AshenFell", "Ramming, under a roof of plates", "Heavy: she needs a long run", (8, 18), 1.3),
     "jaeger": (3, "Jaeger", "Siren's End", "Hunting whales, drakes and lesser kraken", "Bone must be hunted before it is built", (8, 20), 1.3),
-    "bulwark": (4, "Sovereign's bulwark", "StormWall", "Holds the line: a town wall under sail", "Wide turns, deep channels only", (14, 30), 1.3),
+    "bulwark": (4, "Sovereign's bulwark", "StormWall", "Holds the line: a town wall with a keep, under sail", "Wide turns, deep channels only", (14, 30), 1.55),
     "drakewing": (4, "Drakewing", "Siren's End", "The great hunter, a salt-drake's wings for sails", "Fast, but the wings tear", (14, 30), 1.3),
     "ghostwood": (5, "Ghostwood ship", "AshenFell", "Crosses the deep unseen: she never touches the sea", "No keel to hold her: she slides in every turn", (18, 40), 1.25),
     "titan": (5, "Titan", "Siren's End", "Raised from the leviathan you killed yourself", "A town to feed, and few harbours deep enough", (24, 60), 1.25),

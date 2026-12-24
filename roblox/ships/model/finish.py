@@ -31,9 +31,9 @@ def paint(out):
     c = mix((.66, .70, .72), (.95, .95, .92), np.clip(.35 * noise(90, 7) + .4 * noise(30, 8, (3, 1)) + .20, 0, 1))
     d = np.abs(((yy + .10 * xx ** 1.5) * 10) % 1 - .5); c *= (1 - .14 * line(d, .09))[..., None]
     c *= (1 - .22 * np.clip((.06 - np.minimum(xx, 1 - xx)) / .06, 0, 1))[..., None]; save("frostcloth", c)
-    # her deck: ashwood trodden grey, ten planks to the picture, running along y
+    # her deck: ashwood gone pale and cold, ten planks to the picture, running along y
     v = xx * 10; k = np.floor(v).astype(int) % 10; fr = v % 1; tone = np.random.default_rng(12).random(10)[k]
-    c = mix((.33, .30, .28), (.70, .65, .59), np.clip(.30 * noise(6, 13, (.5, 14)) + .25 * noise(50, 14) + .45 * tone, 0, 1)); c *= (1 - .55 * line(np.minimum(fr, 1 - fr), .07))[..., None]
+    c = mix((.47, .51, .55), (.84, .87, .87), np.clip(.30 * noise(6, 13, (.5, 14)) + .25 * noise(50, 14) + .45 * tone, 0, 1)); c *= (1 - .55 * line(np.minimum(fr, 1 - fr), .07))[..., None]
     butt = np.abs((yy * 2 + np.random.default_rng(15).random(10)[k]) % 1 - .5); c *= (1 - .5 * line(butt, .008))[..., None]; save("ashdeck", c)
     # old copper: plates with nails, streaked by rain
     px, py = xx * 4, yy * 4 + .5 * (np.floor(xx * 4) % 2); ex, ey = np.minimum(px % 1, 1 - px % 1), np.minimum(py % 1, 1 - py % 1)

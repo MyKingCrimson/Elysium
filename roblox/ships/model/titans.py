@@ -162,7 +162,7 @@ def ghostwood():
     ir = s.iron
     # three living trunks for masts: roots grip the deck, bare crowns hold the sails
     q = np.random.default_rng(12)
-    for n, (z, y0, h, k) in enumerate(((-58, D0, 138, .92), (2, D0, 176, 1.12), (62, D2, 128, .86))):
+    for n, (z, y0, h, k) in enumerate(((-58, D0, 138, .92), (2, D0, 176, 1.12), (73, D2, 128, .86))):
         C = bez([(0, y0 - 1, z), (0, y0 + h * .3, z - 5 * k), (0, y0 + h * .65, z - 1 * k), (0, y0 + h, z + 15 * k)], 15)
         g.tube(C, [k * r for r in np.interp(np.linspace(0, 1, 15), [0, .06, .2, .7, 1], [4.6, 3.3, 2.7, 1.7, .3])], 9, up=(0, 0, 1), s=.03)
         for a in np.linspace(0, 2 * PI, 8)[:-1]:  # roots
@@ -223,7 +223,7 @@ def ghostwood():
             q_ = z / 128; ir.tube([V(sd * (s.hp(q_, u)[0] + 1.75), *s.hp(q_, u)[1:]) for u in np.linspace(.2, 1.0, 12)], .7, 4, .7, up=(sd, 0, 0), twist=PI / 4)
         for z in (-70, -30, 28, 66): s.lantern(sd * (s.inside(z, 30) + 2.8), s.rail(z / 128) - 4.6, z, 1.5, (sd * (s.inside(z, 30) - .4), s.rail(z / 128) + .6, z))
         for z in np.linspace(-40, 40, 5): s.bow((sd * 19.5, D0 + 3.2, z), -sd * PI / 2, 1.2, g)
-    s.wheel(68, D2, 1.1, g); s.hatch(-41, D0, 9, 8); s.hatch(30, D0, 8, 8)
+    s.wheel(61.5, D2, 1.1, g); s.hatch(-41, D0, 9, 8); s.hatch(30, D0, 8, 8)
     P, Q = ends[N - 1]  # the lamp in the curl of the bow
     s.lantern(0, P[1] - 13, P[2] + 1, 3.0); s.line(P * V(0, 1, 1), (0, P[1] - 3, P[2] + 1), .2, mesh=ir)
     dk.tex = "ashdeck"; dk.uv = [[(u * 1.0, v * .8) for u, v in f] for f in dk.uv]
