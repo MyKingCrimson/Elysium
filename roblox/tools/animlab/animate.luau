@@ -670,6 +670,47 @@ local function animate(name, wdef, set, move, take, final)
 		for i = 0, N do F[i].drop = nil end
 	end
 
+	-- where the fight's own path meets someone straight ahead, the eye has to see it meet him too: a blow that would pass
+	-- in front of him is reached out to his body, at the moment it is nearest (last, because keeping clear of the own body is what often draws the blow back)
+	if final and (armed or move.src == "RFist" or move.src == "LFist") then
+		local function gapTo(pose, D)
+			local base, tip, b = KIN.striker(RIG, pose, wdef, move.src, 0)
+			if not base then return 0 end
+			if old.type == "thrust" and b and b.grip and move.src ~= "Butt" then base = b.grip.Position + b.axis * math.min(0.5, (tip - b.grip.Position).Magnitude) end
+			return KIN.segDist(base, tip, V3(0, -2.7, -D), V3(0, 2.2, -D)) - 1.35, tip
+		end
+		local far -- the furthest standing body (from its middle, studs) that the path touches
+		for _, D in ipairs({ 3, 3.5, 4 }) do
+			local last
+			for q = 0, ac * 8 do
+				local pose, _, ya = CLIPS.sample(old, su + q / 8, {})
+				pose.yaw = ya
+				local gap, tip = gapTo(pose, D)
+				-- (as the server: also what the point passes between two looks)
+				if gap <= 0 or last and KIN.segDist(last, tip, V3(0, -2.7, -D), V3(0, 2.2, -D)) <= 1.35 then far = D break end
+				last = tip
+			end
+		end
+		if far then
+			local best, near = math.huge, 0
+			for i = round(su / step) + 1, round((su + ac) / step) - 1 do
+				local d = (gapTo(F[i], far))
+				if d < best then best, near = d, i end
+			end
+			if best > -0.1 then
+				local was = {}
+				for i = near - 1, near + 1 do was[i] = blade(i) end
+				fix(near - 1, near + 1, function(i)
+					local r = { math.max(0, (gapTo(F[i], far)) + 0.15) * 3 }
+					if armed then
+						local d, h = blade(i).axis - was[i].axis, blade(i).grip.Position - was[i].grip.Position
+						for _, v in ipairs({ d.X * 0.5, d.Y * 0.5, d.Z * 0.5, h.X * 0.25, h.Y * 0.25, h.Z * 0.25 }) do table.insert(r, v) end
+					end
+					return r
+				end, 4)
+			end
+		end
+	end
 	-- the edge leads the cut
 	local rollAt = function() return 0 end
 	if armed and old.type ~= "thrust" and w.EdgeMode ~= "blunt" and w.EdgeMode ~= "point" and move.src ~= "Butt" then

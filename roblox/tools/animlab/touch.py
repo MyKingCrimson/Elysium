@@ -25,8 +25,9 @@ local function man(z) local m = { attr = { CombatPhase = "idle" } } m.root = { P
  function m:GetAttribute(k) return self.attr[k] end function m:GetScale() return 1 end function m:FindFirstChild() return self.root end return m end
 local function gap(nm, move, path, f, D)
  local pose, roll, yaw = CLIPS.sample(path, f, {}) pose.yaw = yaw
- local b, t = KIN.striker(RIG, pose, WEAPONS[nm], move.src, roll)
+ local b, t, bl = KIN.striker(RIG, pose, WEAPONS[nm], move.src, roll)
  if not b then return 9 end
+ if path.type == "thrust" and bl and bl.grip and move.src ~= "Butt" then b = bl.grip.Position + bl.axis * math.min(0.5, (t - bl.grip.Position).Magnitude) end
  return KIN.segDist(b, t, Vector3.new(0, -2.7, -D), Vector3.new(0, 2.2, -D)) - 1.35
 end
 local sum = {}
