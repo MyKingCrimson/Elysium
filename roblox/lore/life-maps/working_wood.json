@@ -1,5 +1,5 @@
 {
- "about": "From forest-people-places-v4.json (wood 3, the working wood east of Auramvale). The burners sleep in the tent by the mounds, the beekeeper in the small house. No lane yet from burner_stack to the tent. Heaps at the hands: town-people/source/wood_game.py.",
+ "about": "From forest-people-places-v5.json (wood 3, the working wood east of Auramvale). The burners sleep in the tent by the mounds, the beekeeper in the small house. Heaps at the hands: town-people/source/wood_game.py.",
  "spots": [
   {
    "id": "wood3.burner_stack",
@@ -130,6 +130,58 @@
     -2588,
     210.83,
     -1474
+   ]
+  ],
+  [
+   [
+    -2586.76,
+    211.07,
+    -1502.28
+   ],
+   [
+    -2586,
+    211.17,
+    -1502
+   ],
+   [
+    -2596,
+    209.75,
+    -1488
+   ],
+   [
+    -2610,
+    207.91,
+    -1490
+   ],
+   [
+    -2622,
+    206.3,
+    -1504
+   ],
+   [
+    -2618,
+    206.82,
+    -1514
+   ],
+   [
+    -2594,
+    209.86,
+    -1534
+   ],
+   [
+    -2590,
+    209.2,
+    -1554
+   ],
+   [
+    -2592,
+    208.97,
+    -1556
+   ],
+   [
+    -2592,
+    208.84,
+    -1564
    ]
   ]
  ]

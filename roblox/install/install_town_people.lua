@@ -340,7 +340,7 @@ acts.carry_flowers_bare = { pose = acts.carry_flowers.pose, tool = "flowers_bare
 
 return acts
 ]=] },
-	{ where = "shared", name = "LifeData", known = { 411137301, 424877994, 530519891, 534702336, 537958795, 672856830, 796931988, 1093506898, 1693019559, 1693863950, 1824928492, 1836882169 }, awake = [=[
+	{ where = "shared", name = "LifeData", known = { 350468637, 411137301, 462503621, 530519891, 534702336, 537958795, 672856830, 796931988, 1093506898, 1693019559, 1693863950, 1824928492 }, awake = [=[
 return { towns = towns, standing = standing, walk = WALK }]=], asleep = [=[
 return { towns = {}, standing = {}, walk = WALK }]=],
 		text = [=[
@@ -815,7 +815,6 @@ local towns: { [string]: Town } = {
 		},
 	},
 	-- A burning mound is never alone: the watcher has the night, the raker the middle of the day while the watcher sleeps in the tent.
-	-- The stacker has no measured way to the tent yet and stays with the wood (standing, below).
 	working_wood = {
 		needs = "golden_road.working_wood",
 		people = {
@@ -824,6 +823,7 @@ local towns: { [string]: Town } = {
 				{ 22, "burner_watch", "lay_turf" }, { 23, "burner_watch", "fold" }, { 27, "burner_watch", "lay_turf" }, { 28, "burner_watch", "fold" },
 			} },
 			ww_raker = { speed = WALK, side = 1, day = { { 7, "burner_rake", "rake_coal" }, { 12, "burner_rake", "fold" }, { 13.3, "burner_rake", "rake_coal" }, { 17.5, "tent", "home" } } },
+			ww_stacker = { speed = WALK, side = 1, day = { { 6.1, "burner_stack", "stack_wood" }, { 11.5, "burner_stack", "fold" }, { 13, "burner_stack", "stack_wood" }, { 18, "tent", "home" } } },
 			ww_beekeeper = { speed = WALK, side = 1, day = {
 				{ 7.5, "beekeeper", "tend_hives" }, { 11.5, "hive_house", "home" }, { 14, "beekeeper", "tend_hives" }, { 17.5, "hive_house", "home" },
 			} },
@@ -898,7 +898,7 @@ local standing: { [string]: { { any } } } = {
 	ve_guard = GUARD, ve_servant = SWEEPER,
 	lu_guard = GUARD, lu_guard_2 = { { 0, "fold" }, { 6, "stand" }, { 10, "fold" }, { 13, "stand" }, { 18, "fold" } }, lu_cleric = PRIEST, pell = PRIEST,
 	hesper = SCHOLAR,
-	-- Woods and fields: the old woman and the stacker have no lanes, the others have a day plan above and do this only until it runs. She is there at every hour, and a burning mound is watched day and night.
+	-- Woods and fields: the old woman has no lane, the others have a day plan above and do this only until it runs. She is there at every hour, and a burning mound is watched day and night.
 	wo_warner = { { 0, "warn_off" } },
 	fi_shepherd = { { 0, "stand" }, { 5.5, "lean_crook" }, { 20.5, "stand" } },
 	fi_binder = { { 0, "stand" }, { 6, "bind_sheaf" }, { 12, "fold" }, { 13, "bind_sheaf" }, { 18.5, "stand" } },
@@ -1497,7 +1497,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeMaps", known = { 572014126, 1395685067, 1516425149, 1914299157, 1972022681, 2136119855 }, awake = [=[
+	{ where = "shared", name = "LifeMaps", known = { 572014126, 1395685067, 1516425149, 1770684572, 1914299157, 2136119855 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -2374,6 +2374,7 @@ return {
 			{ { -2611.9, 206.7, -1554.7 }, { -2612, 206.7, -1558 } },
 			{ { -2617.9, 205.9, -1564.2 }, { -2612, 206.7, -1558 } },
 			{ { -2587.9, 210.8, -1472.8 }, { -2588, 210.8, -1474 } },
+			{ { -2586.8, 211.1, -1502.3 }, { -2586, 211.2, -1502 }, { -2596, 209.8, -1488 }, { -2610, 207.9, -1490 }, { -2622, 206.3, -1504 }, { -2618, 206.8, -1514 }, { -2594, 209.9, -1534 }, { -2590, 209.2, -1554 }, { -2592, 209, -1556 }, { -2592, 208.8, -1564 } },
 		},
 		graze = {
 		},
