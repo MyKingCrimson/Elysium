@@ -541,7 +541,7 @@ local TouchGuess = {}
 local STAND, LYING = { -2.7, 2.2, 1, 0.35 }, { -2.7, -1.4, 2.1, 0 }
 local LYING_IN = { knockdown = true, downed = true }
 local UNTOUCHED = { dead = true, dash = true } -- a dash may slip the blow: that is for the server to say
-local SAMPLES, LOOK = 8, 0.5 -- samples a frame, as the server; frames between two samples of a whole swing
+local SAMPLES, LOOK = 8, 0.25 -- samples a frame, as the server; frames between two samples of a whole swing
 local CLOSE = 1.3 -- studs: a swing that passes this near a body it wounds has met it, to the eye
 
 local function sheltered(at: Vector3): boolean

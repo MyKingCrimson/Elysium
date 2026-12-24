@@ -85,7 +85,11 @@ end
 BANK = "ReplicatedStorage.ClipBank."
 KICKS = {"ReplicatedStorage.WeaponAnims": "src/shared/WeaponAnims.lua", "ReplicatedStorage.Movesets.Fists": "combat/movesets/Fists.lua",
     "ReplicatedStorage.Movesets.Starters": "combat/movesets/Starters.lua"} | {
-    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for n in ("Silat", "EightLimbs") for g in ("", "adept", "master")}
+    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for n in ("Silat", "EightLimbs") for g in ("", "adept", "master")} | {
+    # blows whose shown swing passed in front of the opponent now reach the body they wound (PR 53, b44b4c9)
+    f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for g, names in {
+        "": "Bo DaneAxe Kali Katana KnifeFighting Moonglaive Pugilism", "adept": "Katana KnifeFighting Moonglaive Pugilism Twinsun",
+        "master": "Bo DaneAxe Kali Katana KnifeFighting Moonglaive Pugilism Twinsun"}.items() for n in names.split()}
 
 # Cloaks and tabards lie over whatever skirt is worn (PR 53, 76fe2e4). ClothSim and ClothSolver need it in every kind the game has, also in those this branch lacks.
 def over_any_skirt(old):
