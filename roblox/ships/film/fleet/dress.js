@@ -4,6 +4,7 @@ window.dress=async(j,s)=>{const k=K,T=k.T,by={};j.traverse(q=>{by[q.name]=q});co
  mat('Lamp',m=>{m.material=new T.MeshBasicMaterial({color:o.lamp||'#ff5a30'})});mat('Glow',m=>{m.material=new T.MeshBasicMaterial({color:o.window||'#e89a4c'})});
  mat('Panes',m=>{m.material=new T.MeshBasicMaterial({color:o.pane||'#9fc4cc',transparent:true,opacity:.62,side:T.DoubleSide,depthWrite:false})});
  for(const [n,c] of Object.entries(o.tone||{}))mat(n,m=>{m.material.color.setRGB(...c)});
+ mat('Sail',m=>{m.receiveShadow=false});
  if(o.sails)mat('Sail',m=>{m.material.color.setRGB(...o.sails)});
  mat('Seam',m=>{m.material=new T.MeshBasicMaterial({color:o.seam||'#a9dcea'});m.castShadow=false});
  if(o.vapour){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,.55)');g.addColorStop(.5,'rgba(255,255,255,.2)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const tx=new T.CanvasTexture(c);

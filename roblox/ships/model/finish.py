@@ -29,7 +29,7 @@ def paint(out):
     rime = np.clip((noise(60, 5, (4, 1)) - .55) * 2.5, 0, 1) * (.6 + .4 * noise(5, 6, (6, 1))); save("ghostwood", c * (1 - .30 * rime[..., None]) + .29 * rime[..., None])
     # the cloth: spun thin, seams like leaf veins that leave the trunk and bend upwards
     c = mix((.66, .70, .72), (.95, .95, .92), np.clip(.35 * noise(90, 7) + .4 * noise(30, 8, (3, 1)) + .20, 0, 1))
-    d = np.abs(((yy + .10 * xx ** 1.5) * 24) % 1 - .5); c *= (1 - .16 * line(d, .06))[..., None]
+    d = np.abs(((yy + .10 * xx ** 1.5) * 10) % 1 - .5); c *= (1 - .14 * line(d, .09))[..., None]
     c *= (1 - .22 * np.clip((.06 - np.minimum(xx, 1 - xx)) / .06, 0, 1))[..., None]; save("frostcloth", c)
     # her deck: ashwood trodden grey, ten planks to the picture, running along y
     v = xx * 10; k = np.floor(v).astype(int) % 10; fr = v % 1; tone = np.random.default_rng(12).random(10)[k]
