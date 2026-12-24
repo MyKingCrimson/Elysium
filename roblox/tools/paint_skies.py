@@ -50,7 +50,15 @@ def mix(a, b, t):
 
 # Cloud structure per weather, far layers first; see Layer in skylab/clouds.c (km). The same
 # shapes serve every time of day, so a change of hour is a pure change of colour and never
-# moves a cloud. Haze: km over which a cloud fades into the horizon's haze.
+# moves a cloud. Haze: km over which a cloud fades into the horizon's haze (one number, or one per layer).
+# Carve: 0..1 per layer, light from one side on it. Foot: height (radians) under which clouds melt into the haze.
+def giant(az, km, size):
+    """A lone tower with a high and a low shoulder and a trailing end: heaps for a layer, az in degrees."""
+    parts = ((0, 0, 8, 1.0), (13, 3, 8, 0.68), (-12, 2, 7, 0.55), (27, 5, 7, 0.36))
+    turn = [np.radians(az + a * size) for a, *_ in parts]
+    return [(float((km + far) * np.sin(t)), float(-(km + far) * np.cos(t)), r * size, tall) for t, (_, far, r, tall) in zip(turn, parts)]
+
+
 WEATHER = {
     "Clear": dict(Seed=1, Clouds=[layer(1.3, 2.3, 0.5, 3.0, 1.1, seed=2, clear=9), layer(1.0, 5.6, 0.5, 8.0, 2.2, seed=5, clear=9)], Haze=30, Wisp=0.5),
     "Cloudy": dict(Seed=2, Clouds=[layer(1.0, 8.0, 0.72, 11, 2.8, seed=2, clear=8), layer(1.3, 2.3, 0.5, 3.4, 1.2, seed=12, clear=6)], Haze=32, Wisp=0.45),
@@ -67,8 +75,12 @@ WEATHER = {
     # its evening: the same masses with less than half the cover, so open sky shows (before "MistClear": the first name that fits is used)
     "MistClearDusk": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.73, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
                                           layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
-    "MistClear": dict(Seed=1, Clouds=[layer(4.5, 8.5, 0.88, 9, 5, detail=0.25, density=1.6, seed=20, slope=0.6, clear=0, reach=60),
-                                      layer(1.1, 7.5, 0.76, 13, 3.8, detail=0.4, density=6, seed=23, clear=11, slope=0.5)], Haze=30),
+    # day and dawn: open blue and three lone giants a third of the sky apart, so a view holds one; small flat clouds between them
+    "MistClear": dict(Seed=1, Clouds=[layer(4.8, 7.5, 0.64, 8, 2.6, detail=0.7, density=5, seed=20, slope=0.5, clear=12, reach=60),
+                                      layer(1.1, 4.0, 0.56, 9, 2.0, detail=0.5, density=8, seed=23, clear=24, slope=0.5),
+                                      layer(0.9, 19, 1, 1, 6, detail=0.42, density=3, seed=4, heaps=giant(20, 42, 1.25) + giant(138, 48, 1.1)),
+                                      layer(0.9, 19, 1, 1, 6, detail=0.42, density=3, seed=9, heaps=giant(262, 44, 1.3))],
+                      Haze=(40, 22, 80, 80), Carve=(0, 0, 0.6, 0.6), Foot=0.11, Wisp=0.3),
     "MistCloudy": dict(Seed=2, Clouds=[layer(3.5, 6.5, 0.95, 8, 3.6, detail=0.35, density=2.0, seed=4, slope=0.4, clear=0, reach=60),
                                        layer(1.1, 8.0, 0.78, 13, 3.6, detail=0.30, density=8, seed=31, clear=10, slope=0.35)], Haze=30),
 }
@@ -176,6 +188,25 @@ def colours(look, az):
     return [mix(rgb(a), n, warm) for a, n in zip(s["Away"].split(), near)], warm
 
 
+def filled(m, pixel):
+    """The maps with the distance carried a little past the cloud's edge: open sky counts as 0 km and turned every rim to the dark."""
+    a, km = m[..., 0], m[..., 3]
+    top = max(float(km.max()), 1e-3)
+    k = max(1, round(float(np.radians(0.5) / pixel)))  # half a degree, in pixels
+
+    def soft(x):
+        for axis in (0, 1):
+            run = np.cumsum(np.pad(x.astype(np.float64), [(k + 1, k) if i == axis else (0, 0) for i in (0, 1)], mode="edge"), axis)
+            n = x.shape[axis]
+            x = (np.take(run, np.arange(n) + 2 * k + 1, axis) - np.take(run, np.arange(n), axis)) / (2 * k + 1)
+        return x
+
+    out = m.copy()
+    near = soft(km * a) / np.maximum(soft(a), 1e-4)
+    out[..., 3] = np.where(a > 0.6, km, np.where(near > 1, near, top))
+    return out
+
+
 def sunlit(d, m, sun):
     """How far the cloud's face is turned to a low sun, 0..1, from the marched distances."""
     at = d * m[..., 3:4]
@@ -186,7 +217,7 @@ def sunlit(d, m, sun):
     k = float(0.6 / np.degrees(np.linalg.norm(d[0, 1] - d[0, 0])))  # 0.6 degrees, in pixels
     soft = Image.fromarray(np.round((face + 1) * 127.5).astype(np.uint8)).filter(ImageFilter.GaussianBlur(k))
     face = np.asarray(soft, np.float32) / 127.5 - 1
-    return smooth(0.0, 0.7, face @ sun)
+    return smooth(0.0, 0.7, (face * sun).sum(-1))
 
 
 def sky_gradient(el, d, tones, grid):
@@ -332,7 +363,8 @@ def paint(d, look):
         img = mix(img, rgb(PINK["Colour"]), pink)
 
     air = (img + haze) / 2  # what distance fades to: half haze, half the sky just there, so the far bank melts away
-    for m in cloud_maps(d, look["Weather"]):
+    foot = look.get("Foot", 0)
+    for i, m in enumerate(cloud_maps(d, look["Weather"])):
         if warm is None:
             tops = lit
         else:  # only what faces the suns is warm, the other tops keep the body's tone, a little lighter
@@ -343,7 +375,20 @@ def paint(d, look):
             glow = lit * 0.3 + rgb(look["Cloud"][2]) * 0.7  # an edge that sees the suns is warm all round the sky
             cool = mix(body * 0.75 + lit * 0.25, rgb(PINK["Colour"]), PINK["Tops"] * (1 - warm))
             tops = mix(cool, glow, facing)
-        img = mix(img, cloud_colour(m, shadow, body, tops, air, look["Haze_km"]), m[..., 0])
+        carve = look["Carve"][i] if look.get("Carve") else 0
+        if carve:  # a giant so far off is lit flat by the march: light from above and one side gives it round billows
+            side = np.stack((d[..., 2], np.zeros_like(el), -d[..., 0]), -1)
+            side /= np.linalg.norm(side, axis=-1, keepdims=True) + 1e-6
+            key = side * 0.62 + np.array((0, 0.80, 0), np.float32) - d * 0.40
+            m = m.copy()
+            lit_side = sunlit(d, filled(m, float(np.linalg.norm(d[0, 1] - d[0, 0]))), key)
+            lit_side = np.maximum(lit_side, 0.85 * smooth(0.45, 0.95, m[..., 2]))  # the crown stands above all shade
+            m[..., 1] *= 1 - carve + carve * 1.15 * lit_side
+        reach = look["Haze_km"]
+        col = cloud_colour(m, shadow, body, tops, air, reach[i] if isinstance(reach, tuple) else reach)
+        if foot:  # the foot of a giant melts into the haze, so it stands behind the mountains and not on them
+            col = mix(col, air, 0.85 * np.exp(-(np.maximum(el, 0) / foot) ** 1.5))
+        img = mix(img, col, m[..., 0])
 
     if look.get("Veils"):
         lean = az + el * 0.5  # rain hangs in slanted curtains under the ceiling

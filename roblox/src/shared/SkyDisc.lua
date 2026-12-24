@@ -12,7 +12,7 @@ type Vec = { X: number, Y: number, Z: number }
 export type Layer = { pixels: buffer, n: number, size: number, r: number, g: number, b: number, alpha: number, squash: number } -- size in disc widths
 export type Shape = { w: number, h: number, map: buffer } -- how solid the cloud is, one byte a point, 0..255
 export type Cloud = { at: Vec, right: Vec, up: Vec, away: Vec, width: number, height: number, alpha: number, shape: Shape } -- `at` from the camera; right as the viewer sees it
-export type View = { dir: Vec, right: Vec, up: Vec, look: Vec, radius: number } -- radius: tangent of the disc's angular radius
+export type View = { dir: Vec, right: Vec, up: Vec, look: Vec, radius: number, painted: ((x: number, y: number, z: number) -> number)? } -- radius: tangent of the disc's angular radius; painted: how much a cloud of the sky picture covers in a direction (any length), 0..1
 export type Spec = { Box: number, Face: number, Aura: number, Grid: number, Dense: number } -- Box in disc widths; the others in pixels
 export type Picture = { n: number, span: number, base: buffer, next: buffer, shown: buffer } -- laid without clouds, being laid, and with the clouds cut out
 export type Disc = {
@@ -120,9 +120,22 @@ end
 -- Fills the grid with how much of each cloud stands in front of every point of the box.
 local function look(disc: Disc, view: View, clouds: { Cloud })
 	local n, grid = disc.spec.Grid, disc.grid
-	for k = 1, n * n do grid[k] = 1 end
 	local depth = dot(view.dir, view.look)
 	local k = view.radius * disc.spec.Box * 2 / n -- from one point to the next, at depth 1
+	local painted = view.painted
+	if painted then
+		local d, r, u = view.dir, view.right, view.up
+		for j = 0, n - 1 do
+			local y = (j + 0.5 - n / 2) * k
+			for i = 0, n - 1 do
+				local x = (i + 0.5 - n / 2) * k
+				grid[j * n + i + 1] = 1 - painted(d.X / depth + r.X * x - u.X * y, d.Y / depth + r.Y * x - u.Y * y, d.Z / depth + r.Z * x - u.Z * y)
+			end
+			rest(disc)
+		end
+	else
+		for g = 1, n * n do grid[g] = 1 end
+	end
 	for _, c in clouds do
 		-- along a row the ray changes evenly, so its products with the card's directions do too
 		local function along(v: Vec): (number, number, number)
@@ -202,7 +215,7 @@ end
 
 local function follow(disc: Disc)
 	local view, clouds = disc.view, disc.clouds
-	if view and clouds and #clouds > 0 then
+	if view and clouds and (#clouds > 0 or view.painted) then
 		look(disc, view, clouds)
 		cutOut(disc, disc.aura)
 		cutOut(disc, disc.face)
@@ -232,7 +245,7 @@ end
 -- The clouds as they stand now; call it only when the disc is not busy. None at all takes the last cloud away.
 function SkyDisc.veil(disc: Disc, view: View, clouds: { Cloud })
 	disc.view, disc.clouds = view, clouds
-	if disc.composed and (disc.veiled or #clouds > 0) then disc.busy = true end
+	if disc.composed and (disc.veiled or #clouds > 0 or view.painted) then disc.busy = true end
 end
 
 -- One turn of a piece of work; nil when it is finished.

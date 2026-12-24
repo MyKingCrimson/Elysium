@@ -1,7 +1,7 @@
 -- Elysium: Ringbearers — client sky: binary suns, phased moon, lighting, clouds
 -- Dependencies: WorldTime, WeatherData, ElysiumTheme (Theme.Sky holds every colour), StarSky, FogService.
 -- Also starts and steps HorizonRing (the far land painted round the camera, playtest point 17).
--- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(),
+-- API: Sky.start(), Sky.stop(), Sky.flash(strength), Sky.directions(), Sky.setQuality(0..3), Sky.cloudLook(), Sky.moonlight(), Sky.giantBehind(at, width, height),
 --   Sky.setContribution(name, t) (adds fog through FogService; city gates use it),
 --   Sky.visibility(key) (how open the middle of a sky disc is, for LensFX), Sky.setCloudCover(test, near) (CloudCards' cover test and its cards near a direction).
 -- Put this ModuleScript in ReplicatedStorage, named "SkySystem".
@@ -119,7 +119,7 @@ local CFG = {
 		-- screen discs cannot add light, so a wine-red disc on a bright pink dusk read as a dark hole
 		-- (seen in Play, Dec 17): the core is kept at least this much brighter (luminance 0..1) than the sky's horizon
 		Lift = 0.12,
-		MaxLift = 0.95, -- never asked brighter than this
+		MaxLift = 0.72, -- never asked brighter than this: at .95 a pale dawn burnt the face out to white, and it read as an eye (VFX critic, Dec 24)
 		Clip = 0.6, -- share of the drawn frame cut at the skyline: the disc and its two inner glows
 		-- the painted look: layers bottom to top, Size in disc diameters. Tint names a colour in
 		-- Theme.Sky.RedGiant.Painted ({dusk, day} pairs follow the sun's height); Weight "high"
@@ -130,15 +130,15 @@ local CFG = {
 			Scale = 4.4, -- frame size in disc diameters
 			Clip = 0.78, -- the shafts and everything inside them are cut at the skyline
 			Layers = {
-				{ Image = "SunBloom", Size = 8, Tint = "Haze", Alpha = 0.6, Weight = "low", SquashY = 0.13 },
-				{ Image = "SunBloom", Size = 9, Tint = { "DuskGlow", "DayHot" }, Alpha = 0.2 }, -- a wide weak warmth in the sky around it
-				{ Image = "SunBloom", Size = 3, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.75 }, -- narrow warm corona
+				{ Image = "SunBloom", Size = 8, Tint = "Haze", Alpha = 0.4, Weight = "low", SquashY = 0.13 },
+				{ Image = "SunBloom", Size = 9, Tint = { "DuskGlow", "DayHot" }, Alpha = 0.14 }, -- a wide weak warmth in the sky around it
+				{ Image = "SunBloom", Size = 3, Tint = { "DuskGlow", "DayGlow" }, Alpha = 0.5 }, -- narrow warm corona
 				{ Image = "SunRays", Size = 3.4, Tint = { "DuskHot", "DayHot" }, Alpha = 0.12 },
-				{ Image = "SunCrown", Size = 2, Tint = { "DuskFlare", "DayFlare" }, Alpha = 0.8, Squash = true },
+				{ Image = "SunCrown", Size = 2, Tint = { "DuskFlare", "DayFlare" }, Alpha = 0.6, Squash = true },
 				{ Image = "SunDusk", Size = 1, Alpha = 1, Squash = true },
 				{ Image = "SunDay", Size = 1, Alpha = 1, Weight = "high", Squash = true },
-				{ Image = "SunLimb", Size = 1, Tint = "Wine", Alpha = 0.55, Weight = "low", Squash = true },
-				{ Image = "SunBloom", Size = 1.1, Tint = { "DuskHot", "DayHot" }, Alpha = 0.5, Lift = true, Squash = true },
+				{ Image = "SunLimb", Size = 1, Tint = "Wine", Alpha = 0.35, Weight = "low", Squash = true },
+				{ Image = "SunBloom", Size = 1.1, Tint = { "DuskHot", "DayHot" }, Alpha = 0.3, Lift = true, Squash = true },
 			},
 		},
 	},
@@ -206,8 +206,8 @@ local CFG = {
 			SunBloom = { Kind = "bloom", Size = 128, Power = 1.8 },
 			SunRays = { Kind = "rays", Size = 256, Count = 10, Seed = 5, Wide = 1.7 },
 			SunCrown = { Kind = "crown", Size = 320, Disc = 0.5, Arches = 3, Seed = 11 },
-			SunDay = { Kind = "face", Size = 320, Seed = 7, Cells = 0.62, Scale = 1.7, Spots = 0.55, Centre = Theme.Sky.RedGiant.Painted.DayCentre, Edge = Theme.Sky.RedGiant.Painted.DayEdge, Rim = Theme.Sky.RedGiant.Painted.DayRim },
-			SunDusk = { Kind = "face", Size = 320, Seed = 7, Cells = 0.62, Scale = 1.7, Spots = 0.55, Centre = Theme.Sky.RedGiant.Painted.DuskCentre, Edge = Theme.Sky.RedGiant.Painted.DuskEdge, Rim = Theme.Sky.RedGiant.Painted.DuskRim },
+			SunDay = { Kind = "face", Soft = 0.8, Size = 320, Seed = 7, Cells = 0.62, Scale = 1.7, Spots = 0.55, Centre = Theme.Sky.RedGiant.Painted.DayCentre, Edge = Theme.Sky.RedGiant.Painted.DayEdge, Rim = Theme.Sky.RedGiant.Painted.DayRim },
+			SunDusk = { Kind = "face", Soft = 0.8, Size = 320, Seed = 7, Cells = 0.62, Scale = 1.7, Spots = 0.55, Centre = Theme.Sky.RedGiant.Painted.DuskCentre, Edge = Theme.Sky.RedGiant.Painted.DuskEdge, Rim = Theme.Sky.RedGiant.Painted.DuskRim },
 			SunLimb = { Kind = "limb", Size = 128 },
 			DwarfBloom = { Kind = "bloom", Size = 128, Power = 2.2 },
 			DwarfRays = { Kind = "rays", Size = 256, Count = 8, Seed = 9, Wide = 1.7 },
@@ -520,9 +520,10 @@ local function cloudCover(origin, dir)
 	return if coverTest then coverTest(origin, dir) else 0
 end
 
--- The same for the clouds painted into the night sky itself: 0..1 from NightClouds, turned with the painting.
+-- The same for the clouds painted into the sky itself: 0..1 from NightClouds, turned with the painting.
 local paintedMap: string? = nil -- of the sky that is up now
 local paintedTurn = 0 -- radians the painting has turned (SkyDrift)
+local giantsNow: { { number } }? = nil -- the lone giant clouds painted into it
 local function paintedCover(dir)
 	local map = paintedMap
 	if not map or dir.Y < 0 then return 0 end
@@ -531,6 +532,21 @@ local function paintedCover(dir)
 	local turn = (math.atan2(dir.X, -dir.Z) + paintedTurn + CFG.SkyDrift.North) / (2 * math.pi) % 1
 	local at = row * NightClouds.W + math.min(math.floor(turn * NightClouds.W), NightClouds.W - 1) + 1
 	return (string.byte(map, at) - NightClouds.First) / (NightClouds.Levels - 1)
+end
+
+-- For the suns and the moon: the same with soft steps between the points of the map, for a direction of any length.
+local function paintedVeil(x, y, z)
+	local map = paintedMap
+	if not map or y <= 0 then return 0 end
+	local W, H = NightClouds.W, NightClouds.H
+	local v = math.max(math.deg(math.atan2(y, math.sqrt(x * x + z * z))) / NightClouds.Top * H - 0.5, 0)
+	if v >= H - 1 then return 0 end
+	local u = ((math.atan2(x, -z) + paintedTurn + CFG.SkyDrift.North) / (2 * math.pi) % 1) * W - 0.5
+	local iu, iv = math.floor(u), math.floor(v)
+	local fu, fv = u - iu, v - iv
+	local a, b = iv * W + iu % W + 1, iv * W + (iu + 1) % W + 1
+	local a0, b0, a1, b1 = string.byte(map, a), string.byte(map, b), string.byte(map, a + W), string.byte(map, b + W)
+	return ((a0 + (b0 - a0) * fu) * (1 - fv) + (a1 + (b1 - a1) * fu) * fv - NightClouds.First) / (NightClouds.Levels - 1)
 end
 
 local function starCover(origin, dir)
@@ -914,7 +930,7 @@ local function stepDiscs(cam, now)
 				b.veiledAt = now
 				local radius = b.deg / cam.FieldOfView * math.tan(math.rad(cam.FieldOfView / 2))
 				local clouds = if cloudsNear then cloudsNear(cf.Position, b.dir, math.atan(radius * disc.spec.Box * math.sqrt(2))) else {}
-				SkyDisc.veil(disc, { dir = b.dir, right = cf.RightVector, up = cf.UpVector, look = cf.LookVector, radius = radius }, clouds)
+				SkyDisc.veil(disc, { dir = b.dir, right = cf.RightVector, up = cf.UpVector, look = cf.LookVector, radius = radius, painted = if paintedMap then paintedVeil else nil }, clouds)
 			end
 			if SkyDisc.step(disc, deadline) then
 				for i, pic in ipairs({ disc.aura, disc.face }) do
@@ -1330,6 +1346,25 @@ function Sky.moonlight(): (Vector3, number, number)
 	return moonDirNow, moonOnClouds, nightOnClouds
 end
 
+-- For CloudCards: how much of a card (its middle `at` from the camera, its width and height in studs) lies over a
+-- giant cloud of the painted sky, 0..1 of its width. A small cloud in front of a giant makes the giant small.
+function Sky.giantBehind(at: Vector3, width: number, height: number): number
+	local giants = giantsNow
+	if not giants then return 0 end
+	local flat = math.sqrt(at.X * at.X + at.Z * at.Z)
+	local bottom = math.deg(math.atan2(at.Y - height / 2, flat))
+	local half = math.deg(math.atan2(width / 2, flat))
+	local middle = math.deg(math.atan2(at.X, -at.Z) + paintedTurn + CFG.SkyDrift.North)
+	local most = 0
+	for _, g in ipairs(giants) do
+		if bottom < g[3] then
+			local apart = math.abs((middle - g[1] + 180) % 360 - 180)
+			most = math.max(most, math.clamp((g[2] + half - apart) / (2 * half), 0, 1))
+		end
+	end
+	return most
+end
+
 -- For CloudCards: a function(origin, direction) giving how much of the sky that way a
 -- cloud card covers (0..1), so the suns, moon, stars and shooting stars sit behind the
 -- clouds. nil takes it away.
@@ -1710,7 +1745,9 @@ local function step(dt)
 		skyObj.SkyboxOrientation = Vector3.new(0, drift, 0)
 		paintedTurn = math.rad(drift)
 	end
-	paintedMap = if skyNow then NightClouds.Skies[skyNow] else nil
+	local misty = if skyNow and LOOK.MistSkies and boxNow == LOOK.MistSkies[skyNow] then "Mist" .. skyNow else skyNow
+	paintedMap = if skyNow then NightClouds.Skies[misty] or NightClouds.Skies[skyNow] else nil
+	giantsNow = if misty then NightClouds.Giants[misty] else nil
 	local nightLevel = smoothstep(0.03, 0.16, -redDir.Y) * (1 - 0.7 * blueUp)
 	local starLevel = visible * nightLevel * (1 - CFG.Stars.MoonDim * st.moonLight)
 	stepStars(cam, dt, starLevel, st)

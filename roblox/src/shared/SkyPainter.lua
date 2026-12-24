@@ -182,7 +182,7 @@ KINDS.face = function(opts)
 			local t = heat * 2 - 1
 			cr, cg, cb = edge.R + (centre.R - edge.R) * t, edge.G + (centre.G - edge.G) * t, edge.B + (centre.B - edge.B) * t
 		end
-		return cr, cg, cb, 1 - smooth(0.91, 1, r) -- a soft edge: the crown starts inside it
+		return cr, cg, cb, 1 - smooth(opts.Soft or 0.91, 1, r) -- a soft edge: the crown starts inside it
 	end
 end
 

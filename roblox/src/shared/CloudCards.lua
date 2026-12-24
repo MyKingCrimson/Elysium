@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the moving clouds. Flat painted cloud cards that stay round the camera and drift with the wind, in place of the engine's cloud layer.
--- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), CloudShapes (how solid each image is), CloudPaint (moonlit edges and night shades, painted from those shapes), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil; Sky.moonlight).
+-- Dependencies: ElysiumTheme (Theme.Sky.CloudCards images), CloudShapes (how solid each image is), CloudPaint (moonlit edges and night shades, painted from those shapes), WindField (drift), QualityService (how many cards), SkySystem (Sky.cloudLook: cover, colour, veil; Sky.moonlight; Sky.giantBehind).
 -- Public: CloudCards.start(Sky), CloudCards.stop(), CloudCards.cover(origin, direction),
 --   CloudCards.near(origin, direction, angle) (the cards that may cover a sky disc, for SkyDisc), CloudCards.CFG.
 -- Put this ModuleScript in ReplicatedStorage, named "CloudCards". Client only; WorldClient starts it after SkySystem.
@@ -44,6 +44,8 @@ local CFG = {
 		Opacity = { 0.62, 0.92 }, -- follower opacity as a share of the layer's: the fainter ones read as further off
 		MinQuality = 1, -- below this level a formation is its large card alone
 	},
+	-- no small cloud in front of a giant of the painted sky: it takes the giant's size away (VFX critic, Dec 24).
+	Giant = { 0.12, 0.4 }, -- share of a card's width over a giant: where it starts to fade, and where it is gone
 	Fade = 0.22, -- share of a layer's reach over which a card fades in and out at its edges
 	Drift = 3.2, -- studs a card moves per stud of wind: clouds ride faster air than the grass
 	MinDrift = 4, -- studs per second the clouds keep in a dead calm, so the sky never stands still
@@ -356,9 +358,13 @@ local function step(dt: number)
 		local flat = math.sqrt(card.x * card.x + card.z * card.z)
 		local band = (layer.Far - layer.Near) * CFG.Fade
 		local edge = smooth(layer.Near, layer.Near + band, flat) * (1 - smooth(layer.Far - band, layer.Far, flat))
-		local alpha = layer.Opacity * card.opacity * card.shown * edge * hide * dim
-		card.image.ImageTransparency = 1 - alpha
 		local at = Vector3.new(card.x, layer.Height + card.lift, card.z)
+		local alpha = layer.Opacity * card.opacity * card.shown * edge * hide * dim
+		if alpha > CFG.MinAlpha then
+			local size = card.part.Size
+			alpha *= 1 - smooth(CFG.Giant[1], CFG.Giant[2], sky.giantBehind(at, size.X, size.Y))
+		end
+		card.image.ImageTransparency = 1 - alpha
 		local pos = origin + at
 		-- upright and turned to the camera, so the flat side is never seen edge-on
 		frames[i] = CFrame.lookAt(pos, Vector3.new(origin.X, pos.Y, origin.Z))

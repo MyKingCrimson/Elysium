@@ -323,9 +323,9 @@ UI.Sky = {
 		HorizonGlow = rgb(214, 120, 110),
 		-- the painted living star (sky-bodies v5, approved Dec 17): Day high in the sky, Dusk low
 		Painted = {
-			-- by day the disc burns from a pale heart through Alarm red to a wine rim, so a blue sky still shows a RED giant (VFX critic)
-			DayCentre = hex("#FFC590"), DayEdge = hex("#D9502F"), DayRim = hex("#7E2420"), DayGlow = hex("#F0835A"), DayHot = hex("#FFCFA0"), DayFlare = hex("#F27A4A"),
-			DuskCentre = hex("#F0683E"), DuskEdge = hex("#C62A26"), DuskRim = hex("#74202A"), DuskGlow = hex("#F8765A"), DuskHot = hex("#FF9A6A"), DuskFlare = hex("#FF7A54"),
+			-- by day the disc burns from an orange heart through Alarm red to a soft red rim: a pale heart in a dark ring read as an eye (VFX critic, Dec 24)
+			DayCentre = hex("#F79A5E"), DayEdge = hex("#D9502F"), DayRim = hex("#B43C2A"), DayGlow = hex("#F0835A"), DayHot = hex("#FFB27C"), DayFlare = hex("#F27A4A"),
+			DuskCentre = hex("#F0683E"), DuskEdge = hex("#C62A26"), DuskRim = hex("#A02C2C"), DuskGlow = hex("#F8765A"), DuskHot = hex("#FF9A6A"), DuskFlare = hex("#FF7A54"),
 			Haze = hex("#D8544E"), -- the wide flat band along the horizon at the wine hour
 			Wine = hex("#C4483C"), -- the lower limb below about 8 degrees
 		},

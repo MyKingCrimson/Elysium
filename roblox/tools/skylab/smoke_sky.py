@@ -254,6 +254,29 @@ do
 	for _ = 1, 900 do frame(0, 0.05) end
 	assert(sky.SkyboxLf ~= "a", "the evening sky stayed until noon")
 	look.MistSkies.ClearDusk = was
+	-- by day: a card straight in front of a painted giant counts as over it, one in the open blue does not, and the giant hides the sun behind it
+	local north = math.deg(SkySystem._cfg.SkyDrift.North)
+	local giant = NightClouds.Giants.MistClearDay[1]
+	local function toward(painted, high)
+		local a = math.rad(painted - north - sky.SkyboxOrientation.Y)
+		return Vector3.new(math.sin(a), high, -math.cos(a)) * 1200
+	end
+	assert(SkySystem.giantBehind(toward(giant[1], 0.4), 800, 400) > 0.9, "a cloud in front of a giant is not seen")
+	assert(SkySystem.giantBehind(toward(giant[1] + 65, 0.4), 800, 400) < 0.3, "a cloud in the open blue counts as in front of a giant")
+	assert(SkySystem.giantBehind(toward(giant[1], 1.2), 800, 400) == 0, "a cloud high over a giant counts as in front of it")
+	now.clock = 8.3
+	local red = SkySystem.directions().red
+	local time = workspace.GetServerTimeNow
+	local function turnTo(painted)
+		workspace.GetServerTimeNow = function() return (painted - north - math.deg(math.atan2(red.X, -red.Z))) % 360 * 60 / SkySystem._cfg.SkyDrift.DegreesPerMinute end
+		frame(0, 0.05)
+	end
+	local function hidden() return SkySystem._veil(red.X, math.tan(math.rad(12)) * math.sqrt(red.X ^ 2 + red.Z ^ 2), red.Z) end
+	turnTo(giant[1])
+	assert(hidden() > 0.4, "a painted giant hides no sun: " .. hidden())
+	turnTo(giant[1] + 60)
+	assert(hidden() < 0.2, "open sky hides the sun: " .. hidden())
+	workspace.GetServerTimeNow = time
 	Lighting:SetAttribute("MistSky", nil)
 end
 -- how far apart the two suns stand through the day
@@ -281,7 +304,7 @@ def sources(tails={}, more=()):
 
 
 def bundle():
-    return MOCK + sources({"SkySystem": "Sky._bodies = bodies"}, ("CloudShapes", "CloudPaint", "CloudCards")) + DRIVE
+    return MOCK + sources({"SkySystem": "Sky._bodies, Sky._cfg, Sky._veil = bodies, CFG, paintedVeil"}, ("CloudShapes", "CloudPaint", "CloudCards")) + DRIVE
 
 
 if __name__ == "__main__":
