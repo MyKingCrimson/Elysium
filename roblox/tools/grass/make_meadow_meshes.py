@@ -117,21 +117,22 @@ def stand(seed):
         a = rng.gauss(0, .8)
         r = h * rng.uniform(.3, .6)
         m.blade(x, z, h, rng.uniform(.13, .19), (math.cos(a) * r, math.sin(a) * r), rng.random() * math.tau, rng.uniform(.62, .85), False)
-    for u, x, z in disc(rng, 26, 1.9):  # stalks, each with a nodding head
+    for u, x, z in disc(rng, 17, 1.9):  # stalks, each with a slim, ragged, nodding ear
         h = 2.5 * rng.uniform(.74, 1.02)
         a = rng.gauss(0, .5)
         r = h * rng.uniform(.18, .3)
         lx, lz, turn, tone = math.cos(a) * r, math.sin(a) * r, rng.random() * math.tau, rng.uniform(.82, 1)
-        m.blade(x, z, h * .9, .06, (lx * .8, lz * .8), turn, tone, False, tip=mix(TIP, HEAD, .6))
+        m.blade(x, z, h * .9, .045, (lx * .8, lz * .8), turn, tone, False, tip=mix(TIP, HEAD, .4))
         p = (x + lx * .62, h * .7, z + lz * .62)
         q = (x + lx * 1.35, h, z + lz * 1.35)
-        mid = tuple(s + (t - s) * .4 for s, t in zip(p, q))
         n = unit((lx * .3, 1, lz * .3))
-        w = .085
-        ox, oz = (w * math.cos(turn), w * math.sin(turn))
-        c0, c1 = tuple(k * tone * .8 for k in HEAD), tuple(k * tone for k in HEAD)
-        l, k = (mid[0] - ox, mid[1], mid[2] - oz), (mid[0] + ox, mid[1], mid[2] + oz)
-        for f in (((p, n, c0), (k, n, c1), (l, n, c1)), ((l, n, c1), (k, n, c1), (q, n, c1))):
+        for i in range(5):  # small grains to the left and right in turn, each pointing up along the stalk
+            t0, t1 = .1 + i * .17 + rng.uniform(-.04, .04), .1 + i * .17 + rng.uniform(.26, .36)
+            side, w = (1 if i % 2 else -1), rng.uniform(.04, .065) * (1 - .1 * i)
+            a0, a1 = (tuple(s + (t - s) * v for s, t in zip(p, q)) for v in (t0, t1))
+            ox, oz = side * w * math.cos(turn), side * w * math.sin(turn)
+            c0, c1 = tuple(k * tone * .72 for k in HEAD), tuple(k * tone * rng.uniform(.85, 1) for k in HEAD)
+            f = ((a0, n, c0), ((a0[0] + (a1[0] - a0[0]) * .55 + ox, a0[1] + (a1[1] - a0[1]) * .6, a0[2] + (a1[2] - a0[2]) * .55 + oz), n, c1), (a1, n, c1))
             m.tri(*f)
             m.tri(*f[::-1])
     return m.done()
@@ -198,6 +199,32 @@ class Weed(Mesh):
         for i in range(n):
             self.both(rim[i], rim[(i + 1) % n], tip)
 
+    def column(self, a, b, r, lo, hi, rough=.3, bud=None):
+        """A closed flower spike from a to b: one skin with a bumpy outline, thickest low down, pointed at the top."""
+        rows, n = (4, 4) if self.lite else (12, 6)
+        rings = []
+        for i in range(rows):
+            u = i / (rows - 1)
+            at = tuple(p + (q - p) * u * .94 for p, q in zip(a, b))
+            wide = r * (.62 + .38 * math.sin(min(1, u * 2.6) * math.pi / 2)) * (1 - .72 * u ** 1.7)
+            ring = []
+            for k in range(n):
+                w = (k + .5 * (i % 2)) / n * math.tau
+                bump = wide * (1 + self.rng.uniform(-rough, rough))
+                c = mix(lo, hi, self.rng.random())
+                if bud and u > .8:
+                    c = mix(c, bud, .75)
+                ring.append(((at[0] + math.cos(w) * bump, at[1] + self.rng.uniform(-.03, .03), at[2] + math.sin(w) * bump), unit((math.cos(w) * .5, 1, math.sin(w) * .5)), c))
+            rings.append(ring)
+        tip = (b, (0, 1, 0), bud or hi)
+        for one, two in zip(rings, rings[1:]):
+            for k in range(n):
+                j = (k + 1) % n
+                self.tri(one[k], two[k], one[j])
+                self.tri(one[j], two[k], two[j])
+        for k in range(n):
+            self.tri(rings[-1][k], tip, rings[-1][(k + 1) % n])
+
     def cup(self, at, r, h, col, heart, n=5):
         """An open flower: petals rise from the stalk to a wide rim that is a little uneven, with a dark heart."""
         n = 4 if self.lite else n
@@ -224,9 +251,7 @@ def dock(seed):  # broad leaves on the ground, a rusty seed spike
         a, h = r.random() * 6.28, r.uniform(2, 2.6)
         top = (math.cos(a) * .4, h, math.sin(a) * .4)
         m.stem((0, 0, 0), top, .1, rgb(150, 96, 62))
-        for i in range(5):
-            t = .5 + i * .11
-            m.head((top[0] * t, h * t, top[2] * t), .16 - i * .015, .3, rgb(158, 88, 58), rgb(186, 116, 74), 4)
+        m.column((top[0] * .45, h * .45, top[2] * .45), (top[0] * 1.03, h * 1.04, top[2] * 1.03), .12, rgb(88, 58, 44), rgb(152, 108, 72), rough=.55)
     return m.done()
 
 
@@ -328,13 +353,7 @@ def mullein(seed):  # one tall yellow candle over woolly leaves
     for i in range(8):
         m.leaf((0, .05, 0), i * 2.4, r.uniform(.9, 1.3), .42, rgb(148, 162, 118), .4, .35, .7)
     m.stem((0, 0, 0), (.1, 3.5, 0), .16, rgb(140, 152, 104))
-    k = 8 if Weed.lite else 17
-    for i in range(k):  # small florets crowded round the stem, uneven, the topmost still green buds
-        u, a = i / (k - 1), i * 2.4 + r.uniform(-.5, .5)
-        off, bud = r.uniform(.05, .11) * (1 - .6 * u), u > .82
-        at = (.05 + .05 * u + math.cos(a) * off, 1.6 + 1.85 * u + r.uniform(-.05, .05), math.sin(a) * off)
-        m.head(at, (.21 - .13 * u) * r.uniform(.8, 1.25) * (1.25 if Weed.lite else 1), r.uniform(.15, .24) * (1.3 if Weed.lite else 1),
-               rgb(150, 160, 96) if bud else rgb(206 + r.randint(-10, 14), 170 + r.randint(-10, 12), 70), None if bud else rgb(238, 208, 106), 4)
+    m.column((.045, 1.5, 0), (.1, 3.55, 0), .17, rgb(150, 116, 48), rgb(230, 200, 98), rough=.5, bud=rgb(146, 154, 92))
     return m.done()
 
 
@@ -342,10 +361,11 @@ def poppy(seed):
     m, r = Weed(seed), random.Random(seed + 1)
     for i in range(6):
         m.leaf((0, .05, 0), i * 2.4, r.uniform(.5, .9), .16, rgb(108, 134, 82), .5, .2)
-    for k in range(5):
-        a, h, d = k * 2.4, r.uniform(1.2, 1.8), .3 + .07 * k
+    for k in range(5):  # tall enough that the stems stand clear of the grass
+        a, h, d = k * 2.4, r.uniform(1.9, 2.7), .3 + .09 * k
         p = (math.cos(a) * d, h, math.sin(a) * d)
-        m.stem((0, 0, 0), p, .09, rgb(116, 136, 84))
+        m.stem((0, 0, 0), p, .1, rgb(134, 154, 96), .75)
+        m.stem(p, (0, 0, 0), .075, rgb(134, 154, 96), 1)  # and one that is widest under the flower
         m.cup(p, .17, .19, rgb(206, 74, 54), rgb(70, 34, 36))
     return m.done()
 
@@ -360,7 +380,7 @@ def build():
         out["Stand%d" % (i + 1)] = stand(431 + i)
         out["Broad%d" % (i + 1)] = field(441 + i, 120, 11.5, 1.6, .5, .7, False)
         out["Horizon%d" % (i + 1)] = field(451 + i, 130, 36, 2.0, 2.8, 1.2, False, both=False, rough=.4, root=(.66, .7, .62))
-        out["Lawn%d" % (i + 1)] = field(461 + i, 235, 5.6, .7, .21, .2, False, rough=.16)
+        out["Lawn%d" % (i + 1)] = field(461 + i, 340, 5.6, .7, .24, .36, False, rough=.24)
     for i, make in enumerate((dock, thistle, nettle, parsley, bracken, bramble, dandelion, mullein, poppy)):
         for Weed.lite in (False, True):
             out[make.__name__.capitalize() + ("Far" if Weed.lite else "")] = make(501 + i * 7)

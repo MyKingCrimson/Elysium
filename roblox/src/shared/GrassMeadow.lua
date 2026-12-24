@@ -30,6 +30,7 @@ local CFG = {
 	Grey = -0.35, -- and this far away from grey: Roblox's soft light washes pale blades out
 	Lawn = 1.8, -- the same for a mown lawn, over the ground's colour
 	Night = 0.5, -- by night every blade is this share brighter
+	Bare = 0.45, -- ground thicker than this never shows bare holes, only shorter grass
 	WeedTries = 36, StandTries = 16, -- candidates per tile
 	Wind = Vector3.new(1, 0, 0.35), -- the prevailing wind, until WindField says otherwise
 	WeedScale = 1.12, -- weeds in wild places are this much larger
@@ -221,6 +222,12 @@ function Meadow.lawnColor(c, ground)
 	return Color3.new(math.min(1, g.R * k), math.min(1, g.G * k), math.min(1, g.B * k))
 end
 
+-- The far end of the meadow fades towards the air behind it: paler and greyer, never a dark edge against the mist.
+local HAZE, HAZE_LOOK = rgb(158, 168, 146), rgb(166, 158, 142)
+function Meadow.haze(c, share)
+	return c:Lerp(if look then HAZE_LOOK else HAZE, share)
+end
+
 local spot = { color = Color3.new(), height = 1, tall = 0, wild = 0.5, kept = 0, density = 1, shade = 0, lawn = false, stands = 1, weeds = 1 }
 local five = table.create(15, 0)
 function Meadow.spot(x, y, z, groundKind)
@@ -269,15 +276,19 @@ function Meadow.spot(x, y, z, groundKind)
 	local h = 0.72 + t
 	h += (0.56 - h) * kept
 	spot.height = h * (1 + 0.3 * ss(0.6, 1, wild)) * (1 - 0.3 * shade) * landTall * c.tall
+	if spot.lawn then spot.height *= 0.7 end
 	spot.density = m.density * (1 - c.thin)
 	spot.stands, spot.weeds = stands, weeds
 	return spot
 end
 
 -- Whether grass stands at a spot of thin ground. By noise, so near blades and far patches leave out the same drifts.
+-- The second value is the height share: between the drifts of fairly thick ground short blades still cover the soil.
 function Meadow.grows(x, z, density)
-	if density >= 0.8 then return true end
-	return clamp(noise(x / 11, z / 11, 77.4) * 0.8 + noise(x / 3.1, z / 3.1, 78.8) * 0.5 + 0.5, 0, 1) < density
+	if density >= 0.8 then return true, 1 end
+	if clamp(noise(x / 11, z / 11, 77.4) * 0.8 + noise(x / 3.1, z / 3.1, 78.8) * 0.5 + 0.5, 0, 1) < density then return true, 1 end
+	if density > CFG.Bare then return true, 0.45 end
+	return false, 0
 end
 
 ---------------------------------------------------------------------------

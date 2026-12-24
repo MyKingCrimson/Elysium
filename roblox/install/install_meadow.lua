@@ -238,18 +238,18 @@ return {
 	Clump3 = { W = 2.783, H = 1.565, Size = Vector3.new(0.8008, 1.0000, 0.9624), Off = Vector3.new(0.0996, 0.5000, -0.0188), Tris = 144 },
 	Tuft1 = { W = 3.339, H = 1.532, Size = Vector3.new(0.7715, 1.0000, 0.9727), Off = Vector3.new(0.1142, 0.5000, -0.0136), Tris = 48 },
 	Sward1 = { W = 5.923, H = 1.253, Size = Vector3.new(0.9943, 1.0000, 0.9886), Off = Vector3.new(0.0028, 0.5000, -0.0057), Tris = 300 },
-	Stand1 = { W = 4.591, H = 2.546, Size = Vector3.new(0.8940, 1.0000, 0.9600), Off = Vector3.new(0.0530, 0.5000, -0.0200), Tris = 196 },
+	Stand1 = { W = 4.837, H = 2.627, Size = Vector3.new(0.8740, 1.0000, 0.9699), Off = Vector3.new(0.0630, 0.5000, 0.0151), Tris = 244 },
 	Broad1 = { W = 11.294, H = 1.535, Size = Vector3.new(0.9836, 1.0000, 0.9930), Off = Vector3.new(0.0082, 0.5000, -0.0035), Tris = 240 },
 	Horizon1 = { W = 36.602, H = 1.921, Size = Vector3.new(0.9941, 1.0000, 0.9865), Off = Vector3.new(0.0030, 0.5000, 0.0068), Tris = 130 },
-	Lawn1 = { W = 5.274, H = 0.653, Size = Vector3.new(0.9958, 1.0000, 0.9817), Off = Vector3.new(0.0021, 0.5000, -0.0091), Tris = 470 },
+	Lawn1 = { W = 5.487, H = 0.665, Size = Vector3.new(0.9897, 1.0000, 0.9963), Off = Vector3.new(-0.0051, 0.5000, -0.0018), Tris = 680 },
 	Tuft2 = { W = 3.043, H = 1.511, Size = Vector3.new(0.7629, 1.0000, 0.8995), Off = Vector3.new(0.1185, 0.5000, 0.0502), Tris = 48 },
 	Sward2 = { W = 6.131, H = 1.282, Size = Vector3.new(0.9911, 1.0000, 0.9716), Off = Vector3.new(0.0045, 0.5000, -0.0142), Tris = 300 },
-	Stand2 = { W = 4.803, H = 2.433, Size = Vector3.new(0.8976, 1.0000, 0.8821), Off = Vector3.new(0.0512, 0.5000, -0.0590), Tris = 196 },
+	Stand2 = { W = 5.041, H = 2.617, Size = Vector3.new(0.8625, 1.0000, 0.9878), Off = Vector3.new(0.0688, 0.5000, 0.0061), Tris = 244 },
 	Broad2 = { W = 11.068, H = 1.626, Size = Vector3.new(0.9729, 1.0000, 0.9670), Off = Vector3.new(-0.0136, 0.5000, -0.0165), Tris = 240 },
 	Horizon2 = { W = 35.194, H = 2.127, Size = Vector3.new(0.9800, 1.0000, 0.9982), Off = Vector3.new(-0.0100, 0.5000, -0.0009), Tris = 130 },
-	Lawn2 = { W = 5.334, H = 0.633, Size = Vector3.new(0.9939, 1.0000, 0.9970), Off = Vector3.new(0.0030, 0.5000, 0.0015), Tris = 470 },
-	Dock = { W = 3.142, H = 2.725, Size = Vector3.new(0.9741, 1.0411, 0.7559), Off = Vector3.new(0.0129, 0.4794, -0.0080), Tris = 160 },
-	DockFar = { W = 3.142, H = 2.725, Size = Vector3.new(0.9741, 1.0172, 0.7265), Off = Vector3.new(0.0129, 0.4914, 0.0068), Tris = 104 },
+	Lawn2 = { W = 5.541, H = 0.658, Size = Vector3.new(0.9960, 1.0000, 0.9933), Off = Vector3.new(-0.0020, 0.5000, 0.0033), Tris = 680 },
+	Dock = { W = 3.142, H = 2.683, Size = Vector3.new(0.9741, 1.0418, 0.7559), Off = Vector3.new(0.0129, 0.4791, -0.0080), Tris = 356 },
+	DockFar = { W = 3.142, H = 2.683, Size = Vector3.new(0.9741, 1.0175, 0.7265), Off = Vector3.new(0.0129, 0.4913, 0.0068), Tris = 80 },
 	Thistle = { W = 2.705, H = 2.780, Size = Vector3.new(0.8975, 1.0000, 0.8640), Off = Vector3.new(0.0512, 0.5000, 0.0250), Tris = 248 },
 	ThistleFar = { W = 2.705, H = 2.780, Size = Vector3.new(0.8885, 1.0000, 0.8640), Off = Vector3.new(0.0557, 0.5000, 0.0250), Tris = 98 },
 	Nettle = { W = 3.005, H = 2.286, Size = Vector3.new(0.9358, 1.0000, 0.8782), Off = Vector3.new(0.0321, 0.5000, -0.0121), Tris = 408 },
@@ -262,10 +262,10 @@ return {
 	BrambleFar = { W = 5.342, H = 2.158, Size = Vector3.new(0.8865, 0.9629, 0.8360), Off = Vector3.new(0.0567, 0.5185, 0.0587), Tris = 290 },
 	Dandelion = { W = 1.544, H = 0.930, Size = Vector3.new(0.9532, 1.0000, 0.8430), Off = Vector3.new(-0.0234, 0.5000, 0.0390), Tris = 140 },
 	DandelionFar = { W = 1.544, H = 0.930, Size = Vector3.new(0.9532, 1.0000, 0.8430), Off = Vector3.new(-0.0234, 0.5000, 0.0390), Tris = 64 },
-	Mullein = { W = 2.444, H = 3.684, Size = Vector3.new(0.8537, 1.0000, 0.9186), Off = Vector3.new(0.0252, 0.5000, -0.0407), Tris = 204 },
-	MulleinFar = { W = 2.444, H = 3.683, Size = Vector3.new(0.8537, 1.0000, 0.9186), Off = Vector3.new(0.0252, 0.5000, -0.0407), Tris = 82 },
-	Poppy = { W = 1.791, H = 1.844, Size = Vector3.new(0.9137, 1.0000, 0.7161), Off = Vector3.new(0.0431, 0.5000, -0.0415), Tris = 208 },
-	PoppyFar = { W = 1.791, H = 1.844, Size = Vector3.new(0.9058, 1.0000, 0.6954), Off = Vector3.new(0.0471, 0.5000, -0.0518), Tris = 142 },
+	Mullein = { W = 2.444, H = 3.550, Size = Vector3.new(0.8537, 1.0000, 0.9186), Off = Vector3.new(0.0252, 0.5000, -0.0407), Tris = 206 },
+	MulleinFar = { W = 2.444, H = 3.550, Size = Vector3.new(0.8537, 1.0000, 0.9186), Off = Vector3.new(0.0252, 0.5000, -0.0407), Tris = 46 },
+	Poppy = { W = 1.791, H = 2.695, Size = Vector3.new(0.9577, 1.0000, 0.7312), Off = Vector3.new(0.0212, 0.5000, -0.0339), Tris = 228 },
+	PoppyFar = { W = 1.791, H = 2.695, Size = Vector3.new(0.9498, 1.0000, 0.7220), Off = Vector3.new(0.0251, 0.5000, -0.0385), Tris = 152 },
 	Clump1Single = { W = 2.899, H = 1.482, Size = Vector3.new(0.8697, 1.0000, 0.9111), Off = Vector3.new(0.0652, 0.5000, -0.0444), Tris = 72 },
 	Sward1Single = { W = 5.923, H = 1.253, Size = Vector3.new(0.9943, 1.0000, 0.9886), Off = Vector3.new(0.0028, 0.5000, -0.0057), Tris = 150 },
 }
@@ -303,6 +303,7 @@ local CFG = {
 	Grey = -0.35, -- and this far away from grey: Roblox's soft light washes pale blades out
 	Lawn = 1.8, -- the same for a mown lawn, over the ground's colour
 	Night = 0.5, -- by night every blade is this share brighter
+	Bare = 0.45, -- ground thicker than this never shows bare holes, only shorter grass
 	WeedTries = 36, StandTries = 16, -- candidates per tile
 	Wind = Vector3.new(1, 0, 0.35), -- the prevailing wind, until WindField says otherwise
 	WeedScale = 1.12, -- weeds in wild places are this much larger
@@ -494,6 +495,12 @@ function Meadow.lawnColor(c, ground)
 	return Color3.new(math.min(1, g.R * k), math.min(1, g.G * k), math.min(1, g.B * k))
 end
 
+-- The far end of the meadow fades towards the air behind it: paler and greyer, never a dark edge against the mist.
+local HAZE, HAZE_LOOK = rgb(158, 168, 146), rgb(166, 158, 142)
+function Meadow.haze(c, share)
+	return c:Lerp(if look then HAZE_LOOK else HAZE, share)
+end
+
 local spot = { color = Color3.new(), height = 1, tall = 0, wild = 0.5, kept = 0, density = 1, shade = 0, lawn = false, stands = 1, weeds = 1 }
 local five = table.create(15, 0)
 function Meadow.spot(x, y, z, groundKind)
@@ -542,15 +549,19 @@ function Meadow.spot(x, y, z, groundKind)
 	local h = 0.72 + t
 	h += (0.56 - h) * kept
 	spot.height = h * (1 + 0.3 * ss(0.6, 1, wild)) * (1 - 0.3 * shade) * landTall * c.tall
+	if spot.lawn then spot.height *= 0.7 end
 	spot.density = m.density * (1 - c.thin)
 	spot.stands, spot.weeds = stands, weeds
 	return spot
 end
 
 -- Whether grass stands at a spot of thin ground. By noise, so near blades and far patches leave out the same drifts.
+-- The second value is the height share: between the drifts of fairly thick ground short blades still cover the soil.
 function Meadow.grows(x, z, density)
-	if density >= 0.8 then return true end
-	return clamp(noise(x / 11, z / 11, 77.4) * 0.8 + noise(x / 3.1, z / 3.1, 78.8) * 0.5 + 0.5, 0, 1) < density
+	if density >= 0.8 then return true, 1 end
+	if clamp(noise(x / 11, z / 11, 77.4) * 0.8 + noise(x / 3.1, z / 3.1, 78.8) * 0.5 + 0.5, 0, 1) < density then return true, 1 end
+	if density > CFG.Bare then return true, 0.45 end
+	return false, 0
 end
 
 ---------------------------------------------------------------------------
@@ -794,7 +805,8 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 	end
 	local r1, r2, r3, pick = set.rng:NextNumber(), set.rng:NextNumber(), set.rng:NextNumber(), set.rng:NextNumber()
 	local s = Meadow.spot(x, pos.Y, z, kind)
-	if not Meadow.grows(x, z, s.density) then return end
+	local grown, share = Meadow.grows(x, z, s.density)
+	if not grown then return end
 	local gx = (heights[3] + heights[4] - heights[1] - heights[2]) / (4 * o)
 	local gz = (heights[2] + heights[4] - heights[1] - heights[3]) / (4 * o)
 	local up = Vector3.new(-gx, 1, -gz).Unit
@@ -807,7 +819,7 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 		turn = windYaw + (r2 - 0.5) * 1.1,
 		x = x, y = pos.Y, z = z, size = size,
 		w = size * ring.Wide,
-		h = ring.Height * s.height * (0.9 + 0.2 * r3),
+		h = ring.Height * s.height * share * (0.9 + 0.2 * r3),
 		color = Color3.new(math.min(1, c.R * shade), math.min(1, c.G * shade), math.min(1, c.B * shade)),
 		ground = ground,
 		name = names[1 + math.floor(pick * #names * 0.9999)],
@@ -901,6 +913,7 @@ local function dressOne(p, show, tint)
 			local g, k = p.ground, Meadow.CFG.Lit
 			color = color:Lerp(Color3.new(math.min(1, g.R * k), math.min(1, g.G * k), math.min(1, g.B * k)), tint)
 		end
+		if p.haze then color = Meadow.haze(color, p.haze) end
 	end
 	if entry.color ~= color then
 		entry.color = color
@@ -952,12 +965,16 @@ local function dress(ring, set, band)
 			local busy = false
 			for _, kid in p.kids do busy = busy or kid.busy end
 			if busy then
-				for _, kid in p.kids do dressOne(kid, show, tint) end
+				for _, kid in p.kids do
+					kid.haze = band.haze
+					dressOne(kid, show, tint)
+				end
 				continue
 			end
 			for _, kid in p.kids do dropOne(kid) end
 			p.kids = nil
 		end
+		p.haze = band.haze
 		dressOne(p, show, tint)
 	end
 end
@@ -1139,10 +1156,11 @@ function Rings.setRange(near, r)
 	-- the very edge sinks and takes the ground's colour, so the field has no visible end
 	if last then
 		local b = last.bands[#last.bands]
-		b.upTo = last.to * 0.7
-		table.insert(last.bands, { upTo = last.to * 0.82, show = 0.8, tint = 0.35 })
-		table.insert(last.bands, { upTo = last.to * 0.92, show = 0.55, tint = 0.65 })
-		table.insert(last.bands, { upTo = last.to, show = 0.3, tint = 0.9 })
+		b.upTo = last.to * 0.6
+		table.insert(last.bands, { upTo = last.to * 0.7, show = 0.95, tint = 0.15, haze = 0.12 })
+		table.insert(last.bands, { upTo = last.to * 0.8, show = 0.8, tint = 0.35, haze = 0.24 })
+		table.insert(last.bands, { upTo = last.to * 0.9, show = 0.6, tint = 0.6, haze = 0.36 })
+		table.insert(last.bands, { upTo = last.to, show = 0.35, tint = 0.85, haze = 0.48 })
 	end
 end
 
@@ -1337,11 +1355,12 @@ local SCRIPTS = {
 }
 Touch.SCRIPTS = SCRIPTS
 
-local LEVELS = { -- Most = blades and patches under a script at once, Writes = steps written per frame, Fine = patches split, Bits = share of clippings
-	[0] = { Most = 90, Writes = 16, Fine = false, Bits = 0 },
-	{ Most = 180, Writes = 24, Fine = false, Bits = 0.5 },
-	{ Most = 360, Writes = 36, Fine = true, Bits = 1 },
-	{ Most = 640, Writes = 48, Fine = true, Bits = 1 },
+local LEVELS = { -- Most = blades and patches under a script at once, Writes = steps written per frame, Fine = patches split, Bits = share of clippings,
+	-- Marks = scorched spots of soil kept at once
+	[0] = { Most = 90, Marks = 4, Writes = 16, Fine = false, Bits = 0 },
+	{ Most = 180, Marks = 8, Writes = 24, Fine = false, Bits = 0.5 },
+	{ Most = 360, Marks = 14, Writes = 36, Fine = true, Bits = 1 },
+	{ Most = 640, Marks = 20, Writes = 48, Fine = true, Bits = 1 },
 }
 
 local D -- what GrassSystem lends: see Touch.start
@@ -1636,10 +1655,107 @@ function ON.Warn(t, _, widened)
 	table.insert(lows, { touch = t, list = list })
 end
 
+---------------------------------------------------------------------------
+-- Scorched soil: a few flat dark discs under a strong fire or bolt, so its middle is solid black and not only specks
+---------------------------------------------------------------------------
+local marks = {} -- oldest first: { parts, sizes, t0, untilT, back, step, x, z }
+local SOOT = Color3.fromRGB(24, 21, 19)
+local DISCS = { { 0, 0, 1 }, { 0.62, 0.3, 0.7 }, { -0.42, 0.58, 0.62 }, { 0.05, -0.66, 0.66 } } -- offsets and sizes in shares of the radius
+
+local function endMark(i)
+	for _, p in marks[i].parts do p:Destroy() end
+	table.remove(marks, i)
+end
+
+local function scorch(x, y, z, r, t0, hold, back)
+	if not D.ground then return end
+	local mid, _, color = D.ground(x, z, y + 3, 8)
+	if not mid then return end
+	local o = r * 0.7
+	local a, b, c, d = D.ground(x - o, z, y + 4, 10), D.ground(x + o, z, y + 4, 10), D.ground(x, z - o, y + 4, 10), D.ground(x, z + o, y + 4, 10)
+	local gx = if a and b then (b.Y - a.Y) / (2 * o) else 0
+	local gz = if c and d then (d.Y - c.Y) / (2 * o) else 0
+	local up = Vector3.new(-gx, 1, -gz).Unit
+	local plane = CFrame.fromMatrix(mid, up, Vector3.zAxis:Cross(up).Unit) -- a cylinder stands along its X
+	local turn = (x * 0.37 + z * 0.61) % 6.283
+	-- a fire that widens grows its own mark, it does not lay a second one over it
+	local from = {}
+	for i = #marks, 1, -1 do
+		local m = marks[i]
+		if (m.x - x) ^ 2 + (m.z - z) ^ 2 < 1 then
+			if m.sizes[1] >= r * 1.5 and m.step <= 5 then
+				m.untilT = math.max(m.untilT, t0 + hold)
+				return
+			end
+			if m.step > 0 then
+				t0 = os.clock()
+				for k, p in m.parts do from[k] = p.Size.Y end
+			end
+			endMark(i)
+		end
+	end
+	local mark = { from = from, parts = {}, sizes = {}, t0 = t0, untilT = t0 + hold, back = back, step = 0, x = x, z = z, color = color or SOOT }
+	for i, disc in DISCS do
+		local p = Instance.new("Part")
+		p.Name = "Scorch"
+		p.Shape = Enum.PartType.Cylinder
+		p.Material, p.Color = Enum.Material.Plaster, SOOT
+		p.Anchored, p.Massless, p.Locked = true, true, true
+		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+		p.Size = Vector3.new(0.12, 0.05, 0.05)
+		p.CFrame = plane * CFrame.Angles(turn, 0, 0) * CFrame.new(0.012 * i, disc[1] * r, disc[2] * r)
+		mark.parts[i], mark.sizes[i] = p, disc[3] * r * 1.5
+	end
+	table.insert(marks, mark)
+	if #marks > level.Marks then endMark(1) end
+end
+
+local function stepMarks(now)
+	for i = #marks, 1, -1 do
+		local m = marks[i]
+		if now < m.t0 then continue end
+		if m.step < 5 then -- it spreads with the fire, in five steps
+			local want = math.min(5, math.floor((now - m.t0) / 0.09) + 1)
+			if want > m.step then
+				m.step = want
+				for k, p in m.parts do
+					local d0 = m.from[k] or 0
+					local d = d0 + (m.sizes[k] - d0) * (want / 5) ^ 0.6
+					p.Size = Vector3.new(0.12, d, d)
+					if not p.Parent then p.Parent = D.folder end
+				end
+			end
+		elseif now > m.untilT then -- the soil takes its own colour back, then the discs go
+			local want = 6 + math.floor((now - m.untilT) / m.back * 6)
+			if want > 11 then
+				endMark(i)
+			elseif want > m.step then
+				m.step = want
+				for _, p in m.parts do p.Color = SOOT:Lerp(m.color, (want - 5) / 6) end
+			end
+		end
+	end
+end
+
 local function onTouch(t, widened)
 	if not D then return end
+	local power = t.strength >= WorldTouch.POWER
 	local fn = ON[t.kind]
-	if fn then fn(t, t.strength >= WorldTouch.POWER, widened) end
+	if fn then fn(t, power, widened) end
+	if power and t.kind == "Burn" then
+		local at, r, dir = t.position, t.size * 0.6, t.direction
+		local n = if dir and not widened then math.clamp(math.ceil(t.length / math.max(r * 1.6, 1)), 1, 4) else 1
+		for i = 1, n do
+			local s = if dir then t.length * (i - 0.5) / n else 0
+			scorch(at.X + (if dir then dir.X * s else 0), at.Y, at.Z + (if dir then dir.Z * s else 0), r, t.t0 + 0.35 + 0.1 * (i - 1), 45, 22)
+		end
+	elseif power and t.kind == "Bolt" then
+		scorch(t.position.X, t.position.Y, t.position.Z, math.max(t.size * 0.42, 1), t.t0 + 0.05, 7, 4)
+	elseif t.kind == "Bless" then
+		for _, m in marks do
+			if (m.x - t.position.X) ^ 2 + (m.z - t.position.Z) ^ 2 < t.size * t.size then m.untilT = math.min(m.untilT, os.clock()) end
+		end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -1705,6 +1821,7 @@ function Touch.step(now)
 		end
 	end
 	if busy then D.flush() end
+	if #marks > 0 then stepMarks(now) end
 end
 
 -- A cut asked for through Grass.cut.
@@ -1743,6 +1860,7 @@ function Touch.reset()
 	table.clear(running)
 	table.clear(lows)
 	table.clear(holds)
+	for i = #marks, 1, -1 do endMark(i) end
 	cursor = 0
 end
 
@@ -1753,7 +1871,7 @@ function Touch.stop()
 end
 
 function Touch.stats()
-	return { spreading = #jobs, scripts = #running, warnings = #lows, holds = #holds }
+	return { spreading = #jobs, scripts = #running, warnings = #lows, holds = #holds, marks = #marks }
 end
 
 return Touch
@@ -2050,8 +2168,8 @@ local QUALITY = {
 
 -- The meadow's ranges in studs: moving clumps to Near (Tries = attempts per chunk), then the still rings of GrassRings.
 Cover.MEADOW = {
-	Lowest = { Near = 22, Tries = 60, Sward = 44, Plants = 60, Broad = 96, Horizon = 0 },
-	Low = { Near = 30, Tries = 90, Sward = 60, Plants = 80, Broad = 130, Horizon = 300 },
+	Lowest = { Near = 22, Tries = 60, Sward = 44, Plants = 60, Broad = 96, Horizon = 320 },
+	Low = { Near = 30, Tries = 90, Sward = 60, Plants = 80, Broad = 130, Horizon = 380 },
 	Medium = { Near = 40, Tries = 120, Sward = 84, Plants = 110, Broad = 190, Horizon = 520 },
 	High = { Near = 48, Tries = 148, Sward = 104, Plants = 130, Broad = 250, Horizon = 760 },
 }
@@ -2825,8 +2943,9 @@ function Cover.growMeadow(data, upTo, topY)
 		data.anyGround = data.anyGround or solid
 		if pos then
 			local s = Look.spot(x, pos.Y, z, gkind)
-			-- a mown lawn is only its low, even cover
-			if Look.grows(x, z, s.density) and not s.lawn then
+			-- a mown lawn is only its low, even cover, and so is the ground between thin drifts
+			local grown, share = Look.grows(x, z, s.density)
+			if grown and share == 1 and not s.lawn then
 				local c = Look.lit(s.color)
 				local k = 0.9 + 0.2 * shade
 				c = Color3.new(math.min(1, c.R * k), math.min(1, c.G * k), math.min(1, c.B * k))
@@ -4303,6 +4422,7 @@ Cover.shownParts, Cover.shownCFrames = {}, {}
 function Cover.startTouch()
 	Cover.Touch.start({
 		each = eachBladeNear, rings = Cover.Rings, clip = Cover.clip,
+		ground = groundAt, folder = folder,
 		impulse = Grass.impulse, bloom = Grass.bloom, sweep = Grass.sweep,
 		blade = function(b)
 			local ch = b.ch

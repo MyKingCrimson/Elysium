@@ -335,7 +335,7 @@ local function clean(what)
 	local left = touched(40)
 	check(#left == 0, what .. ": all recovered, " .. #left .. " left")
 	local s = Touch.stats()
-	check(s.scripts + s.spreading + s.warnings + s.holds == 0, what .. ": nothing keeps running")
+	check(s.scripts + s.spreading + s.warnings + s.holds + s.marks == 0, what .. ": nothing keeps running")
 	each(30, function(b)
 		check(b.part.Color == b.color, what .. ": the colour is back")
 		check(math.abs(b.part.Size.Y - b.h * MESH[b.near and "Clump1"].Size.Y) < b.h * 0.08, what .. ": the height is back")
@@ -375,6 +375,7 @@ run(3)
 star = 0
 each(9, function(b) if b.script == "Star" then star += 1 end end, at)
 check(star > 10, "still there after five seconds: " .. star)
+check(Touch.stats().marks == 1, "with one black spot of soil: " .. Touch.stats().marks)
 run(20)
 clean("a strong bolt")
 World.send("Burn", at, { Size = 1.7, Strength = 1, Id = "f" }) run(0.4)
@@ -383,6 +384,11 @@ World.send("Burn", at, { Size = 4.1, Strength = 1, Id = "f" }) run(3)
 local black, whole = 0, 0
 each(2.8, function(b) if b.tH and b.tH < 0.3 and b.tC and b.tC.G < 0.2 then black += 1 else whole += 1 end end, at)
 check(black > 5 and whole == 0, `a strong fire leaves the middle black: {black} black, {whole} not`)
+check(Touch.stats().marks == 1, "a fire that widens keeps one spot of soil: " .. Touch.stats().marks)
+local wide = 0
+for _, p in workspace.ClientGrass:GetChildren() do if p.Name == "Scorch" then wide = math.max(wide, p.Size.Y) end end
+-- the stand-in folder keeps one child per name, so this is the last and smallest disc: 0.66 of the middle one
+check(math.abs(wide / 0.66 - 4.1 * 0.6 * 1.5) < 0.01, "as wide as the fire's middle: " .. wide / 0.66)
 local far = 0
 each(12, function(b) if b.tC and (b.pos - at).Magnitude > 5.6 then far += 1 end end, at)
 check(far == 0, "and nothing outside it: " .. far)

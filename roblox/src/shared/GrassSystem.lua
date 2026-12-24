@@ -289,8 +289,8 @@ local QUALITY = {
 
 -- The meadow's ranges in studs: moving clumps to Near (Tries = attempts per chunk), then the still rings of GrassRings.
 Cover.MEADOW = {
-	Lowest = { Near = 22, Tries = 60, Sward = 44, Plants = 60, Broad = 96, Horizon = 0 },
-	Low = { Near = 30, Tries = 90, Sward = 60, Plants = 80, Broad = 130, Horizon = 300 },
+	Lowest = { Near = 22, Tries = 60, Sward = 44, Plants = 60, Broad = 96, Horizon = 320 },
+	Low = { Near = 30, Tries = 90, Sward = 60, Plants = 80, Broad = 130, Horizon = 380 },
 	Medium = { Near = 40, Tries = 120, Sward = 84, Plants = 110, Broad = 190, Horizon = 520 },
 	High = { Near = 48, Tries = 148, Sward = 104, Plants = 130, Broad = 250, Horizon = 760 },
 }
@@ -1064,8 +1064,9 @@ function Cover.growMeadow(data, upTo, topY)
 		data.anyGround = data.anyGround or solid
 		if pos then
 			local s = Look.spot(x, pos.Y, z, gkind)
-			-- a mown lawn is only its low, even cover
-			if Look.grows(x, z, s.density) and not s.lawn then
+			-- a mown lawn is only its low, even cover, and so is the ground between thin drifts
+			local grown, share = Look.grows(x, z, s.density)
+			if grown and share == 1 and not s.lawn then
 				local c = Look.lit(s.color)
 				local k = 0.9 + 0.2 * shade
 				c = Color3.new(math.min(1, c.R * k), math.min(1, c.G * k), math.min(1, c.B * k))
@@ -2542,6 +2543,7 @@ Cover.shownParts, Cover.shownCFrames = {}, {}
 function Cover.startTouch()
 	Cover.Touch.start({
 		each = eachBladeNear, rings = Cover.Rings, clip = Cover.clip,
+		ground = groundAt, folder = folder,
 		impulse = Grass.impulse, bloom = Grass.bloom, sweep = Grass.sweep,
 		blade = function(b)
 			local ch = b.ch

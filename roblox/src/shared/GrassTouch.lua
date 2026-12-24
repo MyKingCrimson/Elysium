@@ -44,11 +44,12 @@ local SCRIPTS = {
 }
 Touch.SCRIPTS = SCRIPTS
 
-local LEVELS = { -- Most = blades and patches under a script at once, Writes = steps written per frame, Fine = patches split, Bits = share of clippings
-	[0] = { Most = 90, Writes = 16, Fine = false, Bits = 0 },
-	{ Most = 180, Writes = 24, Fine = false, Bits = 0.5 },
-	{ Most = 360, Writes = 36, Fine = true, Bits = 1 },
-	{ Most = 640, Writes = 48, Fine = true, Bits = 1 },
+local LEVELS = { -- Most = blades and patches under a script at once, Writes = steps written per frame, Fine = patches split, Bits = share of clippings,
+	-- Marks = scorched spots of soil kept at once
+	[0] = { Most = 90, Marks = 4, Writes = 16, Fine = false, Bits = 0 },
+	{ Most = 180, Marks = 8, Writes = 24, Fine = false, Bits = 0.5 },
+	{ Most = 360, Marks = 14, Writes = 36, Fine = true, Bits = 1 },
+	{ Most = 640, Marks = 20, Writes = 48, Fine = true, Bits = 1 },
 }
 
 local D -- what GrassSystem lends: see Touch.start
@@ -343,10 +344,107 @@ function ON.Warn(t, _, widened)
 	table.insert(lows, { touch = t, list = list })
 end
 
+---------------------------------------------------------------------------
+-- Scorched soil: a few flat dark discs under a strong fire or bolt, so its middle is solid black and not only specks
+---------------------------------------------------------------------------
+local marks = {} -- oldest first: { parts, sizes, t0, untilT, back, step, x, z }
+local SOOT = Color3.fromRGB(24, 21, 19)
+local DISCS = { { 0, 0, 1 }, { 0.62, 0.3, 0.7 }, { -0.42, 0.58, 0.62 }, { 0.05, -0.66, 0.66 } } -- offsets and sizes in shares of the radius
+
+local function endMark(i)
+	for _, p in marks[i].parts do p:Destroy() end
+	table.remove(marks, i)
+end
+
+local function scorch(x, y, z, r, t0, hold, back)
+	if not D.ground then return end
+	local mid, _, color = D.ground(x, z, y + 3, 8)
+	if not mid then return end
+	local o = r * 0.7
+	local a, b, c, d = D.ground(x - o, z, y + 4, 10), D.ground(x + o, z, y + 4, 10), D.ground(x, z - o, y + 4, 10), D.ground(x, z + o, y + 4, 10)
+	local gx = if a and b then (b.Y - a.Y) / (2 * o) else 0
+	local gz = if c and d then (d.Y - c.Y) / (2 * o) else 0
+	local up = Vector3.new(-gx, 1, -gz).Unit
+	local plane = CFrame.fromMatrix(mid, up, Vector3.zAxis:Cross(up).Unit) -- a cylinder stands along its X
+	local turn = (x * 0.37 + z * 0.61) % 6.283
+	-- a fire that widens grows its own mark, it does not lay a second one over it
+	local from = {}
+	for i = #marks, 1, -1 do
+		local m = marks[i]
+		if (m.x - x) ^ 2 + (m.z - z) ^ 2 < 1 then
+			if m.sizes[1] >= r * 1.5 and m.step <= 5 then
+				m.untilT = math.max(m.untilT, t0 + hold)
+				return
+			end
+			if m.step > 0 then
+				t0 = os.clock()
+				for k, p in m.parts do from[k] = p.Size.Y end
+			end
+			endMark(i)
+		end
+	end
+	local mark = { from = from, parts = {}, sizes = {}, t0 = t0, untilT = t0 + hold, back = back, step = 0, x = x, z = z, color = color or SOOT }
+	for i, disc in DISCS do
+		local p = Instance.new("Part")
+		p.Name = "Scorch"
+		p.Shape = Enum.PartType.Cylinder
+		p.Material, p.Color = Enum.Material.Plaster, SOOT
+		p.Anchored, p.Massless, p.Locked = true, true, true
+		p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+		p.Size = Vector3.new(0.12, 0.05, 0.05)
+		p.CFrame = plane * CFrame.Angles(turn, 0, 0) * CFrame.new(0.012 * i, disc[1] * r, disc[2] * r)
+		mark.parts[i], mark.sizes[i] = p, disc[3] * r * 1.5
+	end
+	table.insert(marks, mark)
+	if #marks > level.Marks then endMark(1) end
+end
+
+local function stepMarks(now)
+	for i = #marks, 1, -1 do
+		local m = marks[i]
+		if now < m.t0 then continue end
+		if m.step < 5 then -- it spreads with the fire, in five steps
+			local want = math.min(5, math.floor((now - m.t0) / 0.09) + 1)
+			if want > m.step then
+				m.step = want
+				for k, p in m.parts do
+					local d0 = m.from[k] or 0
+					local d = d0 + (m.sizes[k] - d0) * (want / 5) ^ 0.6
+					p.Size = Vector3.new(0.12, d, d)
+					if not p.Parent then p.Parent = D.folder end
+				end
+			end
+		elseif now > m.untilT then -- the soil takes its own colour back, then the discs go
+			local want = 6 + math.floor((now - m.untilT) / m.back * 6)
+			if want > 11 then
+				endMark(i)
+			elseif want > m.step then
+				m.step = want
+				for _, p in m.parts do p.Color = SOOT:Lerp(m.color, (want - 5) / 6) end
+			end
+		end
+	end
+end
+
 local function onTouch(t, widened)
 	if not D then return end
+	local power = t.strength >= WorldTouch.POWER
 	local fn = ON[t.kind]
-	if fn then fn(t, t.strength >= WorldTouch.POWER, widened) end
+	if fn then fn(t, power, widened) end
+	if power and t.kind == "Burn" then
+		local at, r, dir = t.position, t.size * 0.6, t.direction
+		local n = if dir and not widened then math.clamp(math.ceil(t.length / math.max(r * 1.6, 1)), 1, 4) else 1
+		for i = 1, n do
+			local s = if dir then t.length * (i - 0.5) / n else 0
+			scorch(at.X + (if dir then dir.X * s else 0), at.Y, at.Z + (if dir then dir.Z * s else 0), r, t.t0 + 0.35 + 0.1 * (i - 1), 45, 22)
+		end
+	elseif power and t.kind == "Bolt" then
+		scorch(t.position.X, t.position.Y, t.position.Z, math.max(t.size * 0.42, 1), t.t0 + 0.05, 7, 4)
+	elseif t.kind == "Bless" then
+		for _, m in marks do
+			if (m.x - t.position.X) ^ 2 + (m.z - t.position.Z) ^ 2 < t.size * t.size then m.untilT = math.min(m.untilT, os.clock()) end
+		end
+	end
 end
 
 ---------------------------------------------------------------------------
@@ -412,6 +510,7 @@ function Touch.step(now)
 		end
 	end
 	if busy then D.flush() end
+	if #marks > 0 then stepMarks(now) end
 end
 
 -- A cut asked for through Grass.cut.
@@ -450,6 +549,7 @@ function Touch.reset()
 	table.clear(running)
 	table.clear(lows)
 	table.clear(holds)
+	for i = #marks, 1, -1 do endMark(i) end
 	cursor = 0
 end
 
@@ -460,7 +560,7 @@ function Touch.stop()
 end
 
 function Touch.stats()
-	return { spreading = #jobs, scripts = #running, warnings = #lows, holds = #holds }
+	return { spreading = #jobs, scripts = #running, warnings = #lows, holds = #holds, marks = #marks }
 end
 
 return Touch

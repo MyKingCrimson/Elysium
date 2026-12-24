@@ -148,7 +148,8 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 	end
 	local r1, r2, r3, pick = set.rng:NextNumber(), set.rng:NextNumber(), set.rng:NextNumber(), set.rng:NextNumber()
 	local s = Meadow.spot(x, pos.Y, z, kind)
-	if not Meadow.grows(x, z, s.density) then return end
+	local grown, share = Meadow.grows(x, z, s.density)
+	if not grown then return end
 	local gx = (heights[3] + heights[4] - heights[1] - heights[2]) / (4 * o)
 	local gz = (heights[2] + heights[4] - heights[1] - heights[3]) / (4 * o)
 	local up = Vector3.new(-gx, 1, -gz).Unit
@@ -161,7 +162,7 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 		turn = windYaw + (r2 - 0.5) * 1.1,
 		x = x, y = pos.Y, z = z, size = size,
 		w = size * ring.Wide,
-		h = ring.Height * s.height * (0.9 + 0.2 * r3),
+		h = ring.Height * s.height * share * (0.9 + 0.2 * r3),
 		color = Color3.new(math.min(1, c.R * shade), math.min(1, c.G * shade), math.min(1, c.B * shade)),
 		ground = ground,
 		name = names[1 + math.floor(pick * #names * 0.9999)],
@@ -255,6 +256,7 @@ local function dressOne(p, show, tint)
 			local g, k = p.ground, Meadow.CFG.Lit
 			color = color:Lerp(Color3.new(math.min(1, g.R * k), math.min(1, g.G * k), math.min(1, g.B * k)), tint)
 		end
+		if p.haze then color = Meadow.haze(color, p.haze) end
 	end
 	if entry.color ~= color then
 		entry.color = color
@@ -306,12 +308,16 @@ local function dress(ring, set, band)
 			local busy = false
 			for _, kid in p.kids do busy = busy or kid.busy end
 			if busy then
-				for _, kid in p.kids do dressOne(kid, show, tint) end
+				for _, kid in p.kids do
+					kid.haze = band.haze
+					dressOne(kid, show, tint)
+				end
 				continue
 			end
 			for _, kid in p.kids do dropOne(kid) end
 			p.kids = nil
 		end
+		p.haze = band.haze
 		dressOne(p, show, tint)
 	end
 end
@@ -493,10 +499,11 @@ function Rings.setRange(near, r)
 	-- the very edge sinks and takes the ground's colour, so the field has no visible end
 	if last then
 		local b = last.bands[#last.bands]
-		b.upTo = last.to * 0.7
-		table.insert(last.bands, { upTo = last.to * 0.82, show = 0.8, tint = 0.35 })
-		table.insert(last.bands, { upTo = last.to * 0.92, show = 0.55, tint = 0.65 })
-		table.insert(last.bands, { upTo = last.to, show = 0.3, tint = 0.9 })
+		b.upTo = last.to * 0.6
+		table.insert(last.bands, { upTo = last.to * 0.7, show = 0.95, tint = 0.15, haze = 0.12 })
+		table.insert(last.bands, { upTo = last.to * 0.8, show = 0.8, tint = 0.35, haze = 0.24 })
+		table.insert(last.bands, { upTo = last.to * 0.9, show = 0.6, tint = 0.6, haze = 0.36 })
+		table.insert(last.bands, { upTo = last.to, show = 0.35, tint = 0.85, haze = 0.48 })
 	end
 end
 
