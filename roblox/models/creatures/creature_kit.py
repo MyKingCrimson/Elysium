@@ -742,6 +742,10 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
     bare = {mesh: (Mesh, weights)} that need no bake; its sheet is drawn elsewhere. Writes <name>_<mesh>.fbx, <name>.json (with `more` in it), <name>.blend and the texture sheets."""
     import bpy
 
+    for p in pieces:  # before the long bake
+        count, total = sum(w > .004 for w in p["weights"].values()), sum(p["weights"].values())
+        assert count.max() <= 4 and count.min() >= 1 and abs(total - 1).max() < 1e-6, (p["name"], count.max(), total.min(), total.max())
+        assert set(p["weights"]) <= set(bones), (p["name"], set(p["weights"]) - set(bones))
     folder.mkdir(parents=True, exist_ok=True)
     bpy.ops.wm.read_factory_settings(use_empty=True)
     bpy.context.scene.render.engine = "CYCLES"
@@ -788,9 +792,6 @@ def build_skinned(folder: Path, name: str, pieces: list[dict], bones: dict, root
                     lies = carried.setdefault(bone, np.zeros(4))
                     lies += np.append((np.array(p["low"].v) * w[:, None]).sum(0), w.sum())
                     home.setdefault(bone, []).append(mesh) if mesh not in home.get(bone, []) else None
-            count = sum(w > .004 for w in p["weights"].values())
-            total = sum(p["weights"].values())
-            assert count.max() <= 4 and count.min() >= 1 and abs(total - 1).max() < 1e-6, (p["name"], count.max(), total.min(), total.max())
             objects.append(ob)
         bpy.ops.object.select_all(action="DESELECT")
         for ob in objects:

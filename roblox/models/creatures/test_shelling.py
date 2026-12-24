@@ -29,7 +29,12 @@ def _pieces() -> dict:
                 out[name] = np.array(m.v), m.f, {name: np.ones(len(m.v))}
         m = Mesh()
         rest.draw_hill(m, False, side)
-        out[f"Hill{side}"] = np.array(m.v), m.f, rest.weigh_hill(np.array(m.v))
+        out[f"Hill{side}"] = np.array(m.v), m.f, rest.weigh_skin(np.array(m.v))
+    for cluster in rest.clusters():
+        for name, _, draw, weigh, *_ in cluster.jobs("", "Eyes"):
+            m = Mesh()
+            draw(m, False)
+            out[name] = np.array(m.v), m.f, weigh(np.array(m.v))
     for k in range(len(rest.FEELERS)):
         m = Mesh()
         rest.draw_pad(m, False, k)
@@ -59,7 +64,7 @@ def check(t) -> tuple:
             turned += n @ m < 0
     out = {}
     for name, (v, _, _) in now.items():
-        if name.startswith(("Hill", "Pad")):
+        if name.startswith(("Hill", "Pad", "Around", "Eye")):
             beyond = np.hypot(v[:, 0], v[:, 2]) - rest.dome(v[:, 1]) + rest.UNDER * (rest.PLATES - 1) + rest.THICK  # as far in as the highest plate reaches
             out[name] = round(float(beyond[v[:, 2] > .5].max()), 2)
     return t, meet, turned / total, out

@@ -99,7 +99,7 @@ def weights(sheets: list[Sheet], points=None) -> dict:
         return _four({b: w.reshape(-1)[which] for b, w in sheets[0].carried.items()})
     bones = sorted({b for sheet in sheets for b in sheet.carried})
     some = [(sheet, np.ix_(*_chosen(sheet, False))) for sheet in sheets]
-    return {b: np.concatenate([(sheet.carried[b][ix] if b in sheet.carried else np.zeros(sheet.points.shape[:2])[ix]).ravel() for sheet, ix in some]) for b in bones}
+    return _four({b: np.concatenate([(sheet.carried[b][ix] if b in sheet.carried else np.zeros(sheet.points.shape[:2])[ix]).ravel() for sheet, ix in some]) for b in bones})
 
 
 def far_axes(out, up) -> tuple:
