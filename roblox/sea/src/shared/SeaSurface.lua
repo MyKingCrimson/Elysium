@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- Purpose: the drawn water as plain numbers: a grid that follows the camera, fine near it and coarse far out.
--- Dependencies: Sea, SeaField, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
+-- Dependencies: Sea, SeaField, SeaLight, SeaClear, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
 -- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
 
 local here = script.Parent :: any
@@ -9,6 +9,7 @@ local Config = require(here.SeaConfig)
 local Sea = require(here.Sea)
 local Field = require(here.SeaField)
 local Light = require(here.SeaLight)
+local Clear = require(here.SeaClear)
 
 local REEFS = Field.Index.reefs
 local SeaSurface = {}
@@ -137,6 +138,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		ids = table.create(count, 0), edge = edge, tones = tones, tall = tall, palette = palette,
 		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(count, 1), nz = zeros(),
 		r = zeros(), g = zeros(), b = zeros(), wr = zeros(), wg = zeros(), wb = zeros(), thin = zeros(), -- shown colour, the water's own, how thin the crest is
+		alpha = table.create(count, 1), shelf = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
 		foam = zeros(), light = zeros(),
@@ -159,7 +161,7 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 		local spot = old[id]
 		if not spot or (self.ground and not spot[3] and self.level[i] <= 2) then
 			local place = Sea.place(px, pz)
-			local look = table.create(13, 0) -- four colours and the full height of the waves here
+			local look = table.create(15, 0) -- four colours, the full height of the waves here, coral below and which of its two lights
 			for r, tone in self.tones do
 				local w = place.weights[r]
 				if w > 0.004 then
@@ -180,6 +182,7 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 				-- coral heads: round dark spots with a clear edge, in groups, beside the sandbanks rather than on them
 				local head = math.noise(px / REEF.Head, pz / REEF.Head, 5.9) + 0.3 * math.noise(px / REEF.Patch, pz / REEF.Patch, 1.3)
 				local coral = smooth((head - REEF.HeadFrom) / REEF.HeadSoft) * reef * (0.9 - 0.35 * bank)
+				look[14], look[15] = coral, smooth(math.noise(px / REEF.Patch, pz / REEF.Patch, 6.4) * 2.5 + 0.5)
 				for c = 1, 3 do
 					local pale, dark = look[c + 6], self.palette.coral[c]
 					look[c] += (pale - look[c]) * bank + (dark - look[c]) * coral
@@ -197,6 +200,15 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 		self.places[i], self.looks[i] = spot[1], spot[2]
 	end
 	self.known = kept
+	-- the dark behind the clear water takes the deep colour at the middle of the grid
+	local tone, middle = Config.Clear.Tone, Sea.place(cx, cz)
+	local dark = { 0, 0, 0 }
+	for r, own in self.tones do
+		for c = 1, 3 do
+			dark[c] += own.deep[c] * middle.weights[r] * tone
+		end
+	end
+	self.under = dark
 	return true
 end
 
@@ -248,7 +260,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local X, Y, Z = self.x, self.y, self.z
 	local cx, cz, gx, gz = self.cx, self.cz, self.gx, self.gz
 	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
-	local clear, low = self.clear, self.low
+	local clear, low, shelf = self.clear, self.low, self.shelf
 	self.time = t
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
@@ -323,6 +335,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				if c == 1 then R[i] = v elseif c == 2 then G[i] = v else B[i] = v end
 			end
 			F[i], M[i], thin[i] = min(max(foam, mercy * 0.8), 1), mercy, glow
+			shelf[i] = s2
 			clear[i], low[i] = max(s2, place.weights[REEFS]), clamp(0.5 - rise / MIST_HIGH, 0, 1)
 		end
 	end
@@ -344,6 +357,24 @@ function SeaSurface.slope(self: any, a: number, z1: number)
 	self:shade(a, z1)
 end
 
+local CLEARING = Config.Clear
+-- Bright water has to stay closed enough to be that bright over the dark behind it.
+local function closedFor(r: number, g: number, b: number, under: { number }): number
+	return max((r - under[1]) / (1 - under[1]), (g - under[2]) / (1 - under[2]), (b - under[3]) / (1 - under[3]))
+end
+
+-- What swims below, as the eye sees it on the water: a deep thing lies nearer to the eye than it is.
+local function spotsFor(below: { any }, ex: number, ey: number, ez: number, level: number): { any }
+	local out = {}
+	for i = 1, min(#below, CLEARING.Spots) do
+		local s = below[i]
+		local deep = max(level - s.y, 0)
+		local slide = min(deep / (deep + max(ey - level, 1)), CLEARING.Slide)
+		out[i] = { x = s.x + (ex - s.x) * slide, z = s.z + (ez - s.z) * slide, r = s.radius, colour = s.colour, strength = s.strength, light = s.light }
+	end
+	return out
+end
+
 -- The light of this hour on corners a..z1, as the eye sees it. Without air and eye the water keeps its own colour.
 function SeaSurface.shade(self: any, a: number, z1: number)
 	local X, Y, Z, NX, NY, NZ = self.x, self.y, self.z, self.nx, self.ny, self.nz
@@ -357,6 +388,9 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	end
 	local ex, ey, ez = eye[1], eye[2], eye[3]
 	local clear, low, level, cell, t = self.clear, self.low, self.level, self.cell, self.time
+	local alpha, shelf, window, under, night = self.alpha, self.shelf, self.window, self.under, self.night
+	local gx, gz, living = self.gx, self.gz, self.palette.living
+	local spots = spotsFor(self.below, ex, ey, ez, self.still)
 	for i = a, z1 do
 		if Y[i] == SUNK then
 			continue
@@ -367,12 +401,50 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		if vy < 0 and NX[i] * vx + NY[i] * vy + NZ[i] * vz < 0 then
 			-- seen from below: day falls through, and nothing is mirrored
 			local k = 0.35 + 0.4 * thin[i]
+			alpha[i] = if window and max(math.abs(gx[i]), math.abs(gz[i])) < window * 0.95 then CLEARING.FromBelow else 1
 			R[i], G[i], B[i] = WR[i] + (look[10] - WR[i]) * k, WG[i] + (look[11] - WG[i]) * k, WB[i] + (look[12] - WB[i]) * k
 			continue
 		end
 		vx, vy, vz = vx / m, vy / m, vz / m
 		local path = Light.path(air, vx, vy, vz, m, X[i], Z[i], t, cell * 2 ^ (level[i] - 1))
-		R[i], G[i], B[i] = Light.shade(air, vx, vy, vz, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m, clear[i], low[i], path)
+		local r, g, b = Light.shade(air, vx, vy, vz, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m, clear[i], low[i], path)
+		-- the reefs glow by themselves in the dark, in slow breaths
+		if look[14] > 0.02 and night > 0 then
+			local BREATH = CLEARING.Breath
+			local k = look[14] * night * CLEARING.Glow * (0.75 + math.noise(X[i] / BREATH[1], Z[i] / BREATH[1], t / BREATH[2]) * 0.5) * (1 - F[i])
+			local one, two, hue = living[1], living[2], look[15]
+			r += (one[1] + (two[1] - one[1]) * hue - r) * k
+			g += (one[2] + (two[2] - one[2]) * hue - g) * k
+			b += (one[3] + (two[3] - one[3]) * hue - b) * k
+		end
+		local a = 1
+		local out = max(math.abs(gx[i]), math.abs(gz[i]))
+		if window and out < window then
+			a = Clear.opacity(NX[i] * vx + NY[i] * vy + NZ[i] * vz, out / window, max(F[i], M[i]), air.grey)
+			a = max(a, closedFor(r, g, b, under))
+		end
+		-- bodies and lights below, painted where the eye cannot look in; at night their shine spreads in the clear water too
+		local closed = max(smooth((a - 0.6) / 0.4), CLEARING.Halo * night) * (1 - F[i])
+		for _, s in spots do
+			local dx, dz = X[i] - s.x, Z[i] - s.z
+			local away = dx * dx + dz * dz
+			if away < s.r * s.r then
+				local k = s.strength * closed * (1 - smooth(sqrt(away) / s.r))
+				if s.light then
+					r, g, b = min(r + s.colour[1] * k, 1), min(g + s.colour[2] * k, 1), min(b + s.colour[3] * k, 1)
+				else
+					r, g, b = r + (s.colour[1] - r) * k, g + (s.colour[2] - g) * k, b + (s.colour[3] - b) * k
+				end
+			end
+		end
+		-- mixed so that clear water over the empty deep looks just as it was painted; over a near floor the floor itself is the colour
+		if a < 1 then
+			a = max(a, min(closedFor(r, g, b, under), CLEARING.Shine)) -- the shine may veil what it comes from, not hide it
+			local left, own = (1 - a) * (1 - shelf[i]), (1 - a) * shelf[i]
+			r, g, b = max(r * (1 - own) - left * under[1], 0) / a, max(g * (1 - own) - left * under[2], 0) / a, max(b * (1 - own) - left * under[3], 0) / a
+			r, g, b = min(r, 1), min(g, 1), min(b, 1)
+		end
+		alpha[i], R[i], G[i], B[i] = a, r, g, b
 	end
 end
 

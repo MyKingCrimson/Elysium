@@ -190,7 +190,7 @@ Config.Look = {
 	Swell = 256, SwellTile = 2048, SwellDark = 0.2, -- the picture of long swell on the flat pieces: pixels, studs per repeat, how strong
 	FoamFrom = 0.14, FoamGain = 1.7, -- thin foam is left out and the rest drawn whiter: clear shapes instead of a grey haze
 	FoamClear = 0.02, -- the foam sheet's own transparency: the engine only fades corners above 0.01
-	Texture = 512, StrokeTile = 118, CoarseFrom = 3, LaceTile = 46, -- picture size in pixels, studs per repeat; from ring CoarseFrom on the pictures double in size, so that they never turn into glitter
+	Texture = 512, StrokeTile = 118, CoarseFrom = 4, LaceTile = 46, -- picture size in pixels, studs per repeat; from ring CoarseFrom on the pictures double in size, so that they never turn into glitter
 	Shine = 0.06, -- reflectance of the water, near and far
 	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
@@ -198,6 +198,17 @@ Config.Look = {
 
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
+
+-- Looking into the water (SeaClear). Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),
+-- Most = how clear straight down, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
+-- Drop = how far below the water the middle of its part hangs (drawing order), Floor = height of the dark that lies behind everything (under the deepest dive), Tone = its brightness against the region's deep colour,
+-- Reach = the depth at which a dark body, a pale one and a light are gone, storm = share a storm takes from it, Dusk = hours from noon between day and night.
+-- Glow = strength of the reefs' own light at night, Breath = studs across and seconds of its slow pulse; Spots = most things painted from below, Slide = how far a deep one shifts towards the eye, Halo = share of a light's shine on clear water at night and Shine = how far it may close the water, FromBelow = how closed the surface is for a swimmer looking up.
+Config.Clear = {
+	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.72, Flat = 0.05, Steep = 0.4, Rim = 0.5, Storm = 0.4, Drop = 400, Floor = -230, Tone = 0.75,
+	Reach = { dark = { day = 85, night = 45, storm = 0.4 }, pale = { day = 95, night = 60, storm = 0.4 }, light = { day = 85, night = 190, storm = 0.15 } },
+	Dusk = { 5.4, 7 }, Glow = 0.75, Breath = { 90, 6 }, Spots = 24, Slide = 0.6, Halo = 0.45, Shine = 0.45, FromBelow = 0.55,
+}
 
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
 -- Through = light inside a thin crest, ThroughSun = more of it with the sun behind.

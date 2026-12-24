@@ -8,11 +8,18 @@ Counted offline on Dec 24 from the code and from the water saved in the main fil
 - What still weighs: the Sunless Sea. It was to be left alone, so its old water stays: 5.1 million cells, a quarter of what Brewham sees. By the same measure that is about 360,000 triangles (an estimate).
 
 ## How it is drawn
-1. **Waves** up to 2,048 studs around the camera: five rings, each twice as coarse as the one inside it, in four meshes. The last fifth lies down to still water.
+1. **Waves** up to 2,048 studs around the camera: five rings, each twice as coarse as the one inside it, in five meshes: the clear water round the camera and four closed ones. The last fifth lies down to still water.
 2. **Twelve flat pieces** of 2,048 studs travel with the waves and close the gap to the fixed ones.
 3. **816 flat pieces** lie fixed over the whole world, 30,720 studs from the middle each way. They sink and rise with the tide and carry the colour of their own sea and depth. Pieces under land and in the Sunless Sea are left out.
 
 They lie 3 and 4 studs under the still water, so no hole shows at the joint. In the drawing from 600 studs up the joint is a faint line at most.
+
+## Looking into the water
+- Within 256 studs of the camera (128 on the two lowest levels) the water is see-through where you look down into it, and closes at a flat angle, under foam and in storms (`SeaClear.opacity`, `Config.Clear`). The mesh of those rings has painted transparency; the rest stays closed, so most of the sea costs what it did.
+- Behind it lies a dark floor at y -230 in the deep colour of that sea, hidden for swimmers. The clear water's colour is worked out so that over the empty deep the picture is the same as the closed painted water (tested).
+- The engine puts no fog inside the water: whatever lives there fades itself with `SeaClear.seen` and `SeaClear.fade`.
+- Further away, and as a soft shine at night, `SeaRender.below(owner, spots)` paints bodies and lights into the water's own colours. The reefs' coral glows there by itself at night.
+- Drawing order: the engine sorts see-through parts by their middles, so the clear water's middle hangs 400 studs down and foam and spray come after it. Inside the mesh far triangles come first. UNPROVEN until Studio.
 
 ## Light and foam
 - The engine gives a mesh with painted corners no reflections, so `SeaLight` works the light out for each corner: sky at a low angle, the sun's road, light through a crest, cloud shadows. No extra triangles and no extra lights.
@@ -72,5 +79,8 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 12. Look up from below the surface.
 13. The three steps of colour (`Config.Light.Steps`): soft but visible borders, no staircase of triangles along them close by; crests blue-green, troughs dark. Foam with clear edges, no grey haze (`Look.FoamFrom`, `FoamGain`).
 14. Strokes of light (`SeaGlint`) at 17:50 and 16:00: pointed, lying on the water, in one line from you to the sun, no glow around them (Neon with the place's Bloom; else SmoothPlastic); fps with and without them (`Config.Glint.Count`).
+
+15. Clear water: the ground, a hull and any part under the surface show through near the camera; no far wave shows through a near one; no gaps or doubled water at the edge of the clear part (256 studs); foam, spray and collars lie on top of it. If the order is wrong, change `Config.Clear.Drop`; if fps suffer, `Config.Clear.Rings` (0 rings are not allowed, 1 is the smallest).
+16. Fps with the camera straight above the water, where the clear part fills the screen: the worst case, High and Lowest.
 
 `sh test/run.sh <luau>` checks the height of the sea at every mouth, that flat sea lies everywhere, and the triangle count of the flat pieces.

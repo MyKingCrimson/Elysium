@@ -1,8 +1,8 @@
 --!strict
 --!native
--- Purpose: puts SeaSurface's numbers on the screen: four water meshes around the camera, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
--- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client). One step a frame; every ring is worked out in slices.
+-- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), below(owner, spots). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -15,6 +15,7 @@ local SeaClock = require(shared.SeaClock)
 local SeaSurface = require(shared.SeaSurface)
 local SeaFar = require(shared.SeaFar)
 local SeaLight = require(shared.SeaLight)
+local SeaClear = require(shared.SeaClear)
 local QualityService = require(shared.QualityService)
 local Theme = require(shared.ElysiumTheme) :: any
 local SeaPaint = require((script.Parent :: any).SeaPaint)
@@ -24,11 +25,11 @@ local SeaGlint = require((script.Parent :: any).SeaGlint)
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
 
 local SeaRender = {}
-local LOOK = Config.Look
+local LOOK, CLEAR = Config.Look, Config.Clear
 local REACH = LOOK.Reach
 local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
-type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number }
+type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number, drop: number }
 type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
 
 local folder: Folder?
@@ -49,6 +50,8 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
+local lives: { [any]: { any } } = {} -- who swims below, by owner
+local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
 local collars: any, spray: any, glints: any = nil, nil, nil
 
 local function rgb(c: Color3): { number }
@@ -56,7 +59,7 @@ local function rgb(c: Color3): { number }
 end
 
 local function palette(): any
-	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light), coral = rgb(Theme.Sea.coral) }
+	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light), coral = rgb(Theme.Sea.coral), living = { rgb(Theme.Sea.Glow[1]), rgb(Theme.Sea.Glow[2]) } }
 	for _, region in Config.Regions do
 		local tone = Theme.Sea[region.id]
 		out[region.id] = { deep = rgb(tone.deep), mid = rgb(tone.mid), shallow = rgb(tone.shallow), glow = rgb(tone.glow) }
@@ -76,14 +79,16 @@ local function picture(pixels: buffer): EditableImage?
 end
 
 -- keep(x, z) chooses the triangles by their middle, given in studs from the grid's middle.
-local function sheet(ox: number, oz: number, tile: number, lift: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
+-- drop > 0 is for the clear water. The engine draws see-through parts by the distance of their middles, so this one's middle hangs far below:
+-- foam, spray and collars come after it. Inside one mesh it keeps our order: far triangles first, so that a near wave covers a far one.
+local function sheet(ox: number, oz: number, tile: number, lift: number, drop: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
 	local mesh = AssetService:CreateEditableMesh()
 	if not mesh then
 		return nil -- the device's memory for editable meshes is spent
 	end
 	local s = surface
 	local mine: { [number]: number } = {}
-	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile }
+	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile, drop = drop }
 	local function corner(i: number): number
 		local n = mine[i]
 		if not n then
@@ -116,21 +121,32 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, dress: 
 		mesh:SetFaceColors(id, { out.colors[a], out.colors[b], out.colors[c] })
 		return id
 	end
+	local chosen: { { k: number, away: number } } = {}
 	for k = 1, #s.tris, 3 do
 		local a, b, c = s.tris[k], s.tris[k + 1], s.tris[k + 2]
-		if keep((s.gx[a] + s.gx[b] + s.gx[c]) / 3, (s.gz[a] + s.gz[b] + s.gz[c]) / 3) then
-			local id = face(corner(a), corner(b), corner(c))
-			-- the finest corner tells which ring the triangle belongs to
-			local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - LOOK.CoarseFrom + 1, 0)
-			mesh:SetFaceUVs(id, { uv(a, size), uv(b, size), uv(c, size) })
+		local x, z = (s.gx[a] + s.gx[b] + s.gx[c]) / 3, (s.gz[a] + s.gz[b] + s.gz[c]) / 3
+		if keep(x, z) then
+			table.insert(chosen, { k = k, away = x * x + z * z })
 		end
+	end
+	if drop > 0 then
+		table.sort(chosen, function(p, q)
+			return if p.away == q.away then p.k < q.k else p.away > q.away
+		end)
+	end
+	for _, one in chosen do
+		local a, b, c = s.tris[one.k], s.tris[one.k + 1], s.tris[one.k + 2]
+		local id = face(corner(a), corner(b), corner(c))
+		-- the finest corner tells which ring the triangle belongs to
+		local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - LOOK.CoarseFrom + 1, 0)
+		mesh:SetFaceUVs(id, { uv(a, size), uv(b, size), uv(c, size) })
 	end
 	if #out.map == 0 then
 		mesh:Destroy()
 		return nil
 	end
 	-- two specks far above and below hold the box around the waves
-	for _, y in { -BOX, BOX } do
+	for _, y in { -BOX - drop, BOX + drop } do
 		local v = { mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)) }
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
@@ -233,12 +249,23 @@ local function lightUp()
 	if side then
 		surface.air.rain, surface.air.rainTone = { side.X, side.Z }, rgb(Theme.Sea.rain)
 	end
+	surface.night, surface.still = SeaClear.night(Lighting.ClockTime), Sea.level(eye.X, eye.Z, SeaClock.now())
 end
 
 local function vectors(into: { Vector3 }, a: number, b: number)
 	local X, Y, Z = surface.x, surface.y, surface.z
 	for i = a, b do
 		into[i] = Vector3.new(X[i], Y[i], Z[i])
+	end
+end
+
+-- The dark behind the clear water, in the deep colour of this sea. Under water the divers' own fog takes over.
+local function placeFloor(eye: Vector3)
+	local dry = eye.Y > surface.still - 2
+	for _, f in floor do
+		f.part.CFrame = CFrame.new(surface.cx + f.x, CLEAR.Floor, surface.cz + f.z)
+		f.part.Transparency = if dry then 0 else 1
+		f.part.Color = Color3.new(surface.under[1] * LOOK.StrokeTone, surface.under[2] * LOOK.StrokeTone, surface.under[3] * LOOK.StrokeTone)
 	end
 end
 
@@ -257,14 +284,14 @@ local function paint(target: Sheet, a: number, b: number, lace: boolean)
 				cVals[k] = Theme.Sea.foam:Lerp(Theme.Sea.light, m)
 				aVals[k] = math.clamp((s.foam[i] - LOOK.FoamFrom) * LOOK.FoamGain * (1 + Config.Light.FoamLift * storm), 0, 0.95)
 			else
-				cVals[k] = Color3.new(s.r[i], s.g[i], s.b[i])
+				cVals[k], aVals[k] = Color3.new(s.r[i], s.g[i], s.b[i]), s.alpha[i]
 			end
 		end
 	end
 	if k > 0 then
 		target.mesh:BatchSetValues(nIds, nVals)
 		target.mesh:BatchSetValues(cIds, cVals)
-		if lace then
+		if lace or target.drop > 0 then
 			target.mesh:BatchSetValues(cIds, aVals)
 		end
 	end
@@ -281,7 +308,7 @@ end
 
 local function put(target: Sheet)
 	local values = table.create(#target.map)
-	local shift = Vector3.new(surface.cx + target.ox, -target.lift, surface.cz + target.oz)
+	local shift = Vector3.new(surface.cx + target.ox, -target.lift - target.drop, surface.cz + target.oz)
 	for n, i in target.map do
 		values[n] = shown[i] - shift
 	end
@@ -301,7 +328,7 @@ end
 
 local function placeParts(now: number)
 	for _, target in sheets do
-		target.part.CFrame = CFrame.new(surface.cx + target.ox, 0, surface.cz + target.oz)
+		target.part.CFrame = CFrame.new(surface.cx + target.ox, -target.drop, surface.cz + target.oz)
 		slidePicture(target)
 	end
 	if foam then
@@ -325,6 +352,7 @@ local function whole(now: number)
 	end
 end
 
+local PAINTED = { "r", "g", "b", "alpha", "foam", "light", "nx", "ny", "nz" } -- what a corner shows, carried along when the grid jumps
 local function recentre(now: number)
 	local ids, old = table.clone(surface.ids), {}
 	if not surface:follow(workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Z) then
@@ -335,17 +363,26 @@ local function recentre(now: number)
 		old[id] = i
 	end
 	local a, b = table.clone(from), table.clone(to)
+	local before = {}
+	for n, name in PAINTED do
+		before[n] = table.clone(surface[name])
+	end
 	for _, ring in rings do
 		for i = ring.a, ring.b do
 			local j = old[surface.ids[i]]
 			if j and surface.level[j] <= surface.level[i] and from[j] then
 				from[i], to[i] = a[j], b[j]
+				for n, name in PAINTED do
+					surface[name][i] = before[n][j]
+				end
 			else
 				surface:move(ring.t1, i, i)
 				local v = Vector3.new(surface.x[i], surface.y[i], surface.z[i])
 				from[i], to[i] = v, v
+				surface:shade(i, i)
 			end
 		end
+		paintAll(ring.a, ring.b)
 		ring.cursor = ring.a
 	end
 	placeParts(now)
@@ -360,6 +397,34 @@ end
 -- lean = how much her deck rises per stud towards +X and +Z; without it she counts as level.
 function SeaRender.useShips(client: any)
 	ships = client
+end
+
+-- What swims or glows below, seen from afar: { x, y, z, radius, colour, strength, light } each, colour as Color3 or "#RRGGBB".
+-- light = true adds its shine to the water; without it the water takes on the colour, for a dark body.
+-- Near the camera the water is clear and shows the thing itself. nil takes the owner's list away.
+function SeaRender.below(owner: any, spots: { any }?)
+	if not spots or #spots == 0 then
+		lives[owner] = nil
+		return
+	end
+	local list = table.create(#spots)
+	for i, s in spots do
+		local colour = if type(s.colour) == "string" then Color3.fromHex(s.colour) else s.colour
+		list[i] = { x = s.x, y = s.y, z = s.z, radius = s.radius, colour = rgb(colour), strength = s.strength, light = s.light == true }
+	end
+	lives[owner] = list
+end
+
+local function gather()
+	local all = surface.below
+	table.clear(all)
+	for _, spots in lives do
+		for _, s in spots do
+			if #all < CLEAR.Spots then
+				table.insert(all, s)
+			end
+		end
+	end
 end
 
 -- No wave may stand on a deck: inside a ship the water stays under the boards. The hull hides the rest.
@@ -407,7 +472,9 @@ function SeaRender.step(dt: number)
 		whole(now)
 	end
 	lightUp()
+	gather()
 	recentre(now)
+	placeFloor(workspace.CurrentCamera.CFrame.Position)
 	surface.ships = if ships then ships.Wakes else nil
 	for _, ring in rings do
 		-- a slice of the next picture of this ring, ready just before the last one is reached
@@ -487,6 +554,10 @@ local function clear()
 	for _, s in skirt do
 		s.part:Destroy()
 	end
+	for _, f in floor do
+		f.part:Destroy()
+	end
+	table.clear(floor)
 	table.clear(sheets)
 	table.clear(flats)
 	table.clear(skirt)
@@ -516,25 +587,45 @@ local function build(level: number): boolean
 	for i = 1, LOOK.Rings do
 		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 0, cursor = surface.first[i] }
 	end
+	local window = REACH / 2 ^ (LOOK.Rings - CLEAR.Rings[level])
+	surface.window = window
+	local function water(part: MeshPart)
+		part.Name = "Water"
+		part.Reflectance = LOOK.Shine
+		if strokes then
+			part.TextureContent = Content.fromObject(strokes)
+		end
+	end
+	local function inside(x: number, z: number): boolean
+		return math.max(math.abs(x), math.abs(z)) < window
+	end
+	local near = sheet(0, 0, LOOK.StrokeTile, 0, CLEAR.Drop, function(part)
+		water(part)
+		part.Name = "ClearWater"
+		part.Transparency = LOOK.FoamClear
+	end, inside)
+	if not near then
+		clear()
+		return false
+	end
+	table.insert(sheets, near)
 	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, function(part)
-			part.Name = "Water"
-			part.Reflectance = LOOK.Shine
-			if strokes then
-				part.TextureContent = Content.fromObject(strokes)
-			end
-		end, function(x, z)
-			return x * q[1] > 0 and z * q[2] > 0
+		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, 0, water, function(x, z)
+			return x * q[1] > 0 and z * q[2] > 0 and not inside(x, z)
 		end)
 		if not made then
 			clear()
 			return false
 		end
 		table.insert(sheets, made)
+		local dark = flat()
+		dark.Name, dark.Reflectance, dark.Size = "Deep", 0, Vector3.new(REACH, 1, REACH)
+		dark.Parent = folder
+		table.insert(floor, { part = dark, x = q[1] * REACH / 2, z = q[2] * REACH / 2 })
 	end
 	if laceLook then
 		local half = REACH / 2 ^ (LOOK.Rings - LOOK.Foam[level])
-		foam = sheet(0, 0, LOOK.LaceTile, 0.12, function(part)
+		foam = sheet(0, 0, LOOK.LaceTile, 0.12, 0, function(part)
 			part.Name = "Foam"
 			part.TextureContent = laceLook
 			part.Transparency = LOOK.FoamClear

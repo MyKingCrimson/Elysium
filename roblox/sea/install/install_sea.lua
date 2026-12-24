@@ -195,7 +195,7 @@ Config.Look = {
 	Swell = 256, SwellTile = 2048, SwellDark = 0.2, -- the picture of long swell on the flat pieces: pixels, studs per repeat, how strong
 	FoamFrom = 0.14, FoamGain = 1.7, -- thin foam is left out and the rest drawn whiter: clear shapes instead of a grey haze
 	FoamClear = 0.02, -- the foam sheet's own transparency: the engine only fades corners above 0.01
-	Texture = 512, StrokeTile = 118, CoarseFrom = 3, LaceTile = 46, -- picture size in pixels, studs per repeat; from ring CoarseFrom on the pictures double in size, so that they never turn into glitter
+	Texture = 512, StrokeTile = 118, CoarseFrom = 4, LaceTile = 46, -- picture size in pixels, studs per repeat; from ring CoarseFrom on the pictures double in size, so that they never turn into glitter
 	Shine = 0.06, -- reflectance of the water, near and far
 	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
@@ -203,6 +203,17 @@ Config.Look = {
 
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
+
+-- Looking into the water (SeaClear). Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),
+-- Most = how clear straight down, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
+-- Drop = how far below the water the middle of its part hangs (drawing order), Floor = height of the dark that lies behind everything (under the deepest dive), Tone = its brightness against the region's deep colour,
+-- Reach = the depth at which a dark body, a pale one and a light are gone, storm = share a storm takes from it, Dusk = hours from noon between day and night.
+-- Glow = strength of the reefs' own light at night, Breath = studs across and seconds of its slow pulse; Spots = most things painted from below, Slide = how far a deep one shifts towards the eye, Halo = share of a light's shine on clear water at night and Shine = how far it may close the water, FromBelow = how closed the surface is for a swimmer looking up.
+Config.Clear = {
+	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.72, Flat = 0.05, Steep = 0.4, Rim = 0.5, Storm = 0.4, Drop = 400, Floor = -230, Tone = 0.75,
+	Reach = { dark = { day = 85, night = 45, storm = 0.4 }, pale = { day = 95, night = 60, storm = 0.4 }, light = { day = 85, night = 190, storm = 0.15 } },
+	Dusk = { 5.4, 7 }, Glow = 0.75, Breath = { 90, 6 }, Spots = 24, Slide = 0.6, Halo = 0.45, Shine = 0.45, FromBelow = 0.55,
+}
 
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
 -- Through = light inside a thin crest, ThroughSun = more of it with the sun behind.
@@ -1952,6 +1963,51 @@ end
 
 return SeaLight
 ]=] },
+{ place = "ReplicatedStorage", name = "SeaClear", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: the one rule for looking into the water: how closed the surface is, and how much of a thing below it shows at which depth.
+-- Dependencies: SeaConfig.Clear (pure numbers, no instances).
+-- Public: opacity(facing, rim, foam, grey) -> 0..1, night(hour) -> 0..1, seen(depth, kind, night, grey) -> 0..1, fade(colour, deep, seen) -> Color3
+
+local here = script.Parent :: any
+local CLEAR = require(here.SeaConfig).Clear
+
+local SeaClear = {}
+local min, max = math.min, math.max
+
+export type Kind = "dark" | "pale" | "light"
+
+local function smooth(a: number): number
+	a = min(max(a, 0), 1)
+	return a * a * (3 - 2 * a)
+end
+
+-- facing = cosine between the surface and the way to the eye, rim = distance from the middle of the clear water as a share of its half width.
+function SeaClear.opacity(facing: number, rim: number, foam: number, grey: number): number
+	local open = smooth((facing - CLEAR.Flat) / (CLEAR.Steep - CLEAR.Flat)) * (1 - smooth((rim - CLEAR.Rim) / (0.95 - CLEAR.Rim)))
+	return 1 - CLEAR.Most * open * (1 - foam) * (1 - CLEAR.Storm * grey)
+end
+
+-- 1 in the dark hours, 0 by day, with a dusk and a dawn between.
+function SeaClear.night(hour: number): number
+	return smooth((math.abs(hour - 12) - CLEAR.Dusk[1]) / (CLEAR.Dusk[2] - CLEAR.Dusk[1]))
+end
+
+-- How much of a body this many studs under the surface is left: whole down to a quarter of its limit, gone at the limit.
+function SeaClear.seen(depth: number, kind: Kind, night: number, grey: number): number
+	local reach = CLEAR.Reach[kind]
+	local limit = (reach.day + (reach.night - reach.day) * night) * (1 - reach.storm * grey)
+	return 1 - smooth((depth / limit - 0.25) / 0.75)
+end
+
+-- The engine puts no fog inside the water, so whatever lives there takes on the colour of the deep by itself.
+function SeaClear.fade(colour: Color3, deep: Color3, seen: number): Color3
+	return deep:Lerp(colour, seen)
+end
+
+return SeaClear
+]=] },
 { place = "ReplicatedStorage", name = "SeaFar", class = "ModuleScript", source = [=[
 --!strict
 --!native
@@ -2070,7 +2126,7 @@ return SeaFar
 --!strict
 --!native
 -- Purpose: the drawn water as plain numbers: a grid that follows the camera, fine near it and coarse far out.
--- Dependencies: Sea, SeaField, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
+-- Dependencies: Sea, SeaField, SeaLight, SeaClear, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
 -- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
 
 local here = script.Parent :: any
@@ -2078,6 +2134,7 @@ local Config = require(here.SeaConfig)
 local Sea = require(here.Sea)
 local Field = require(here.SeaField)
 local Light = require(here.SeaLight)
+local Clear = require(here.SeaClear)
 
 local REEFS = Field.Index.reefs
 local SeaSurface = {}
@@ -2206,6 +2263,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		ids = table.create(count, 0), edge = edge, tones = tones, tall = tall, palette = palette,
 		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(count, 1), nz = zeros(),
 		r = zeros(), g = zeros(), b = zeros(), wr = zeros(), wg = zeros(), wb = zeros(), thin = zeros(), -- shown colour, the water's own, how thin the crest is
+		alpha = table.create(count, 1), shelf = zeros(), window = nil :: number?, under = { 0, 0, 0 }, below = {} :: { any }, night = 0, still = 0, -- how closed the water is, how near its floor, the dark behind it; set by the client: half the width of the clear water, what swims below, the dark hours, the height of still water
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
 		air = nil :: any, eye = nil :: { number }?, -- set by the client: SeaLight.air() and the camera's place
 		foam = zeros(), light = zeros(),
@@ -2228,7 +2286,7 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 		local spot = old[id]
 		if not spot or (self.ground and not spot[3] and self.level[i] <= 2) then
 			local place = Sea.place(px, pz)
-			local look = table.create(13, 0) -- four colours and the full height of the waves here
+			local look = table.create(15, 0) -- four colours, the full height of the waves here, coral below and which of its two lights
 			for r, tone in self.tones do
 				local w = place.weights[r]
 				if w > 0.004 then
@@ -2249,6 +2307,7 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 				-- coral heads: round dark spots with a clear edge, in groups, beside the sandbanks rather than on them
 				local head = math.noise(px / REEF.Head, pz / REEF.Head, 5.9) + 0.3 * math.noise(px / REEF.Patch, pz / REEF.Patch, 1.3)
 				local coral = smooth((head - REEF.HeadFrom) / REEF.HeadSoft) * reef * (0.9 - 0.35 * bank)
+				look[14], look[15] = coral, smooth(math.noise(px / REEF.Patch, pz / REEF.Patch, 6.4) * 2.5 + 0.5)
 				for c = 1, 3 do
 					local pale, dark = look[c + 6], self.palette.coral[c]
 					look[c] += (pale - look[c]) * bank + (dark - look[c]) * coral
@@ -2266,6 +2325,15 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 		self.places[i], self.looks[i] = spot[1], spot[2]
 	end
 	self.known = kept
+	-- the dark behind the clear water takes the deep colour at the middle of the grid
+	local tone, middle = Config.Clear.Tone, Sea.place(cx, cz)
+	local dark = { 0, 0, 0 }
+	for r, own in self.tones do
+		for c = 1, 3 do
+			dark[c] += own.deep[c] * middle.weights[r] * tone
+		end
+	end
+	self.under = dark
 	return true
 end
 
@@ -2317,7 +2385,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	local X, Y, Z = self.x, self.y, self.z
 	local cx, cz, gx, gz = self.cx, self.cz, self.gx, self.gz
 	local R, G, B, F, M, thin = self.wr, self.wg, self.wb, self.foam, self.light, self.thin
-	local clear, low = self.clear, self.low
+	local clear, low, shelf = self.clear, self.low, self.shelf
 	self.time = t
 	local places, looks = self.places, self.looks
 	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
@@ -2392,6 +2460,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				if c == 1 then R[i] = v elseif c == 2 then G[i] = v else B[i] = v end
 			end
 			F[i], M[i], thin[i] = min(max(foam, mercy * 0.8), 1), mercy, glow
+			shelf[i] = s2
 			clear[i], low[i] = max(s2, place.weights[REEFS]), clamp(0.5 - rise / MIST_HIGH, 0, 1)
 		end
 	end
@@ -2413,6 +2482,24 @@ function SeaSurface.slope(self: any, a: number, z1: number)
 	self:shade(a, z1)
 end
 
+local CLEARING = Config.Clear
+-- Bright water has to stay closed enough to be that bright over the dark behind it.
+local function closedFor(r: number, g: number, b: number, under: { number }): number
+	return max((r - under[1]) / (1 - under[1]), (g - under[2]) / (1 - under[2]), (b - under[3]) / (1 - under[3]))
+end
+
+-- What swims below, as the eye sees it on the water: a deep thing lies nearer to the eye than it is.
+local function spotsFor(below: { any }, ex: number, ey: number, ez: number, level: number): { any }
+	local out = {}
+	for i = 1, min(#below, CLEARING.Spots) do
+		local s = below[i]
+		local deep = max(level - s.y, 0)
+		local slide = min(deep / (deep + max(ey - level, 1)), CLEARING.Slide)
+		out[i] = { x = s.x + (ex - s.x) * slide, z = s.z + (ez - s.z) * slide, r = s.radius, colour = s.colour, strength = s.strength, light = s.light }
+	end
+	return out
+end
+
 -- The light of this hour on corners a..z1, as the eye sees it. Without air and eye the water keeps its own colour.
 function SeaSurface.shade(self: any, a: number, z1: number)
 	local X, Y, Z, NX, NY, NZ = self.x, self.y, self.z, self.nx, self.ny, self.nz
@@ -2426,6 +2513,9 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	end
 	local ex, ey, ez = eye[1], eye[2], eye[3]
 	local clear, low, level, cell, t = self.clear, self.low, self.level, self.cell, self.time
+	local alpha, shelf, window, under, night = self.alpha, self.shelf, self.window, self.under, self.night
+	local gx, gz, living = self.gx, self.gz, self.palette.living
+	local spots = spotsFor(self.below, ex, ey, ez, self.still)
 	for i = a, z1 do
 		if Y[i] == SUNK then
 			continue
@@ -2436,12 +2526,50 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		if vy < 0 and NX[i] * vx + NY[i] * vy + NZ[i] * vz < 0 then
 			-- seen from below: day falls through, and nothing is mirrored
 			local k = 0.35 + 0.4 * thin[i]
+			alpha[i] = if window and max(math.abs(gx[i]), math.abs(gz[i])) < window * 0.95 then CLEARING.FromBelow else 1
 			R[i], G[i], B[i] = WR[i] + (look[10] - WR[i]) * k, WG[i] + (look[11] - WG[i]) * k, WB[i] + (look[12] - WB[i]) * k
 			continue
 		end
 		vx, vy, vz = vx / m, vy / m, vz / m
 		local path = Light.path(air, vx, vy, vz, m, X[i], Z[i], t, cell * 2 ^ (level[i] - 1))
-		R[i], G[i], B[i] = Light.shade(air, vx, vy, vz, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m, clear[i], low[i], path)
+		local r, g, b = Light.shade(air, vx, vy, vz, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m, clear[i], low[i], path)
+		-- the reefs glow by themselves in the dark, in slow breaths
+		if look[14] > 0.02 and night > 0 then
+			local BREATH = CLEARING.Breath
+			local k = look[14] * night * CLEARING.Glow * (0.75 + math.noise(X[i] / BREATH[1], Z[i] / BREATH[1], t / BREATH[2]) * 0.5) * (1 - F[i])
+			local one, two, hue = living[1], living[2], look[15]
+			r += (one[1] + (two[1] - one[1]) * hue - r) * k
+			g += (one[2] + (two[2] - one[2]) * hue - g) * k
+			b += (one[3] + (two[3] - one[3]) * hue - b) * k
+		end
+		local a = 1
+		local out = max(math.abs(gx[i]), math.abs(gz[i]))
+		if window and out < window then
+			a = Clear.opacity(NX[i] * vx + NY[i] * vy + NZ[i] * vz, out / window, max(F[i], M[i]), air.grey)
+			a = max(a, closedFor(r, g, b, under))
+		end
+		-- bodies and lights below, painted where the eye cannot look in; at night their shine spreads in the clear water too
+		local closed = max(smooth((a - 0.6) / 0.4), CLEARING.Halo * night) * (1 - F[i])
+		for _, s in spots do
+			local dx, dz = X[i] - s.x, Z[i] - s.z
+			local away = dx * dx + dz * dz
+			if away < s.r * s.r then
+				local k = s.strength * closed * (1 - smooth(sqrt(away) / s.r))
+				if s.light then
+					r, g, b = min(r + s.colour[1] * k, 1), min(g + s.colour[2] * k, 1), min(b + s.colour[3] * k, 1)
+				else
+					r, g, b = r + (s.colour[1] - r) * k, g + (s.colour[2] - g) * k, b + (s.colour[3] - b) * k
+				end
+			end
+		end
+		-- mixed so that clear water over the empty deep looks just as it was painted; over a near floor the floor itself is the colour
+		if a < 1 then
+			a = max(a, min(closedFor(r, g, b, under), CLEARING.Shine)) -- the shine may veil what it comes from, not hide it
+			local left, own = (1 - a) * (1 - shelf[i]), (1 - a) * shelf[i]
+			r, g, b = max(r * (1 - own) - left * under[1], 0) / a, max(g * (1 - own) - left * under[2], 0) / a, max(b * (1 - own) - left * under[3], 0) / a
+			r, g, b = min(r, 1), min(g, 1), min(b, 1)
+		end
+		alpha[i], R[i], G[i], B[i] = a, r, g, b
 	end
 end
 
@@ -3490,9 +3618,9 @@ return SeaGlint
 { place = "StarterPlayerScripts", name = "SeaRender", class = "ModuleScript", source = [=[
 --!strict
 --!native
--- Purpose: puts SeaSurface's numbers on the screen: four water meshes around the camera, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
--- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client). One step a frame; every ring is worked out in slices.
+-- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), below(owner, spots). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
 local Lighting = game:GetService("Lighting")
@@ -3505,6 +3633,7 @@ local SeaClock = require(shared.SeaClock)
 local SeaSurface = require(shared.SeaSurface)
 local SeaFar = require(shared.SeaFar)
 local SeaLight = require(shared.SeaLight)
+local SeaClear = require(shared.SeaClear)
 local QualityService = require(shared.QualityService)
 local Theme = require(shared.ElysiumTheme) :: any
 local SeaPaint = require((script.Parent :: any).SeaPaint)
@@ -3514,11 +3643,11 @@ local SeaGlint = require((script.Parent :: any).SeaGlint)
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
 
 local SeaRender = {}
-local LOOK = Config.Look
+local LOOK, CLEAR = Config.Look, Config.Clear
 local REACH = LOOK.Reach
 local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
-type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number }
+type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number, drop: number }
 type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
 
 local folder: Folder?
@@ -3539,6 +3668,8 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
+local lives: { [any]: { any } } = {} -- who swims below, by owner
+local floor: { { part: Part, x: number, z: number } } = {} -- the dark behind the clear water
 local collars: any, spray: any, glints: any = nil, nil, nil
 
 local function rgb(c: Color3): { number }
@@ -3546,7 +3677,7 @@ local function rgb(c: Color3): { number }
 end
 
 local function palette(): any
-	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light), coral = rgb(Theme.Sea.coral) }
+	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light), coral = rgb(Theme.Sea.coral), living = { rgb(Theme.Sea.Glow[1]), rgb(Theme.Sea.Glow[2]) } }
 	for _, region in Config.Regions do
 		local tone = Theme.Sea[region.id]
 		out[region.id] = { deep = rgb(tone.deep), mid = rgb(tone.mid), shallow = rgb(tone.shallow), glow = rgb(tone.glow) }
@@ -3566,14 +3697,16 @@ local function picture(pixels: buffer): EditableImage?
 end
 
 -- keep(x, z) chooses the triangles by their middle, given in studs from the grid's middle.
-local function sheet(ox: number, oz: number, tile: number, lift: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
+-- drop > 0 is for the clear water. The engine draws see-through parts by the distance of their middles, so this one's middle hangs far below:
+-- foam, spray and collars come after it. Inside one mesh it keeps our order: far triangles first, so that a near wave covers a far one.
+local function sheet(ox: number, oz: number, tile: number, lift: number, drop: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
 	local mesh = AssetService:CreateEditableMesh()
 	if not mesh then
 		return nil -- the device's memory for editable meshes is spent
 	end
 	local s = surface
 	local mine: { [number]: number } = {}
-	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile }
+	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile, drop = drop }
 	local function corner(i: number): number
 		local n = mine[i]
 		if not n then
@@ -3606,21 +3739,32 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, dress: 
 		mesh:SetFaceColors(id, { out.colors[a], out.colors[b], out.colors[c] })
 		return id
 	end
+	local chosen: { { k: number, away: number } } = {}
 	for k = 1, #s.tris, 3 do
 		local a, b, c = s.tris[k], s.tris[k + 1], s.tris[k + 2]
-		if keep((s.gx[a] + s.gx[b] + s.gx[c]) / 3, (s.gz[a] + s.gz[b] + s.gz[c]) / 3) then
-			local id = face(corner(a), corner(b), corner(c))
-			-- the finest corner tells which ring the triangle belongs to
-			local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - LOOK.CoarseFrom + 1, 0)
-			mesh:SetFaceUVs(id, { uv(a, size), uv(b, size), uv(c, size) })
+		local x, z = (s.gx[a] + s.gx[b] + s.gx[c]) / 3, (s.gz[a] + s.gz[b] + s.gz[c]) / 3
+		if keep(x, z) then
+			table.insert(chosen, { k = k, away = x * x + z * z })
 		end
+	end
+	if drop > 0 then
+		table.sort(chosen, function(p, q)
+			return if p.away == q.away then p.k < q.k else p.away > q.away
+		end)
+	end
+	for _, one in chosen do
+		local a, b, c = s.tris[one.k], s.tris[one.k + 1], s.tris[one.k + 2]
+		local id = face(corner(a), corner(b), corner(c))
+		-- the finest corner tells which ring the triangle belongs to
+		local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - LOOK.CoarseFrom + 1, 0)
+		mesh:SetFaceUVs(id, { uv(a, size), uv(b, size), uv(c, size) })
 	end
 	if #out.map == 0 then
 		mesh:Destroy()
 		return nil
 	end
 	-- two specks far above and below hold the box around the waves
-	for _, y in { -BOX, BOX } do
+	for _, y in { -BOX - drop, BOX + drop } do
 		local v = { mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)) }
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
@@ -3723,12 +3867,23 @@ local function lightUp()
 	if side then
 		surface.air.rain, surface.air.rainTone = { side.X, side.Z }, rgb(Theme.Sea.rain)
 	end
+	surface.night, surface.still = SeaClear.night(Lighting.ClockTime), Sea.level(eye.X, eye.Z, SeaClock.now())
 end
 
 local function vectors(into: { Vector3 }, a: number, b: number)
 	local X, Y, Z = surface.x, surface.y, surface.z
 	for i = a, b do
 		into[i] = Vector3.new(X[i], Y[i], Z[i])
+	end
+end
+
+-- The dark behind the clear water, in the deep colour of this sea. Under water the divers' own fog takes over.
+local function placeFloor(eye: Vector3)
+	local dry = eye.Y > surface.still - 2
+	for _, f in floor do
+		f.part.CFrame = CFrame.new(surface.cx + f.x, CLEAR.Floor, surface.cz + f.z)
+		f.part.Transparency = if dry then 0 else 1
+		f.part.Color = Color3.new(surface.under[1] * LOOK.StrokeTone, surface.under[2] * LOOK.StrokeTone, surface.under[3] * LOOK.StrokeTone)
 	end
 end
 
@@ -3747,14 +3902,14 @@ local function paint(target: Sheet, a: number, b: number, lace: boolean)
 				cVals[k] = Theme.Sea.foam:Lerp(Theme.Sea.light, m)
 				aVals[k] = math.clamp((s.foam[i] - LOOK.FoamFrom) * LOOK.FoamGain * (1 + Config.Light.FoamLift * storm), 0, 0.95)
 			else
-				cVals[k] = Color3.new(s.r[i], s.g[i], s.b[i])
+				cVals[k], aVals[k] = Color3.new(s.r[i], s.g[i], s.b[i]), s.alpha[i]
 			end
 		end
 	end
 	if k > 0 then
 		target.mesh:BatchSetValues(nIds, nVals)
 		target.mesh:BatchSetValues(cIds, cVals)
-		if lace then
+		if lace or target.drop > 0 then
 			target.mesh:BatchSetValues(cIds, aVals)
 		end
 	end
@@ -3771,7 +3926,7 @@ end
 
 local function put(target: Sheet)
 	local values = table.create(#target.map)
-	local shift = Vector3.new(surface.cx + target.ox, -target.lift, surface.cz + target.oz)
+	local shift = Vector3.new(surface.cx + target.ox, -target.lift - target.drop, surface.cz + target.oz)
 	for n, i in target.map do
 		values[n] = shown[i] - shift
 	end
@@ -3791,7 +3946,7 @@ end
 
 local function placeParts(now: number)
 	for _, target in sheets do
-		target.part.CFrame = CFrame.new(surface.cx + target.ox, 0, surface.cz + target.oz)
+		target.part.CFrame = CFrame.new(surface.cx + target.ox, -target.drop, surface.cz + target.oz)
 		slidePicture(target)
 	end
 	if foam then
@@ -3815,6 +3970,7 @@ local function whole(now: number)
 	end
 end
 
+local PAINTED = { "r", "g", "b", "alpha", "foam", "light", "nx", "ny", "nz" } -- what a corner shows, carried along when the grid jumps
 local function recentre(now: number)
 	local ids, old = table.clone(surface.ids), {}
 	if not surface:follow(workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Z) then
@@ -3825,17 +3981,26 @@ local function recentre(now: number)
 		old[id] = i
 	end
 	local a, b = table.clone(from), table.clone(to)
+	local before = {}
+	for n, name in PAINTED do
+		before[n] = table.clone(surface[name])
+	end
 	for _, ring in rings do
 		for i = ring.a, ring.b do
 			local j = old[surface.ids[i]]
 			if j and surface.level[j] <= surface.level[i] and from[j] then
 				from[i], to[i] = a[j], b[j]
+				for n, name in PAINTED do
+					surface[name][i] = before[n][j]
+				end
 			else
 				surface:move(ring.t1, i, i)
 				local v = Vector3.new(surface.x[i], surface.y[i], surface.z[i])
 				from[i], to[i] = v, v
+				surface:shade(i, i)
 			end
 		end
+		paintAll(ring.a, ring.b)
 		ring.cursor = ring.a
 	end
 	placeParts(now)
@@ -3850,6 +4015,34 @@ end
 -- lean = how much her deck rises per stud towards +X and +Z; without it she counts as level.
 function SeaRender.useShips(client: any)
 	ships = client
+end
+
+-- What swims or glows below, seen from afar: { x, y, z, radius, colour, strength, light } each, colour as Color3 or "#RRGGBB".
+-- light = true adds its shine to the water; without it the water takes on the colour, for a dark body.
+-- Near the camera the water is clear and shows the thing itself. nil takes the owner's list away.
+function SeaRender.below(owner: any, spots: { any }?)
+	if not spots or #spots == 0 then
+		lives[owner] = nil
+		return
+	end
+	local list = table.create(#spots)
+	for i, s in spots do
+		local colour = if type(s.colour) == "string" then Color3.fromHex(s.colour) else s.colour
+		list[i] = { x = s.x, y = s.y, z = s.z, radius = s.radius, colour = rgb(colour), strength = s.strength, light = s.light == true }
+	end
+	lives[owner] = list
+end
+
+local function gather()
+	local all = surface.below
+	table.clear(all)
+	for _, spots in lives do
+		for _, s in spots do
+			if #all < CLEAR.Spots then
+				table.insert(all, s)
+			end
+		end
+	end
 end
 
 -- No wave may stand on a deck: inside a ship the water stays under the boards. The hull hides the rest.
@@ -3897,7 +4090,9 @@ function SeaRender.step(dt: number)
 		whole(now)
 	end
 	lightUp()
+	gather()
 	recentre(now)
+	placeFloor(workspace.CurrentCamera.CFrame.Position)
 	surface.ships = if ships then ships.Wakes else nil
 	for _, ring in rings do
 		-- a slice of the next picture of this ring, ready just before the last one is reached
@@ -3977,6 +4172,10 @@ local function clear()
 	for _, s in skirt do
 		s.part:Destroy()
 	end
+	for _, f in floor do
+		f.part:Destroy()
+	end
+	table.clear(floor)
 	table.clear(sheets)
 	table.clear(flats)
 	table.clear(skirt)
@@ -4006,25 +4205,45 @@ local function build(level: number): boolean
 	for i = 1, LOOK.Rings do
 		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 0, cursor = surface.first[i] }
 	end
+	local window = REACH / 2 ^ (LOOK.Rings - CLEAR.Rings[level])
+	surface.window = window
+	local function water(part: MeshPart)
+		part.Name = "Water"
+		part.Reflectance = LOOK.Shine
+		if strokes then
+			part.TextureContent = Content.fromObject(strokes)
+		end
+	end
+	local function inside(x: number, z: number): boolean
+		return math.max(math.abs(x), math.abs(z)) < window
+	end
+	local near = sheet(0, 0, LOOK.StrokeTile, 0, CLEAR.Drop, function(part)
+		water(part)
+		part.Name = "ClearWater"
+		part.Transparency = LOOK.FoamClear
+	end, inside)
+	if not near then
+		clear()
+		return false
+	end
+	table.insert(sheets, near)
 	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, function(part)
-			part.Name = "Water"
-			part.Reflectance = LOOK.Shine
-			if strokes then
-				part.TextureContent = Content.fromObject(strokes)
-			end
-		end, function(x, z)
-			return x * q[1] > 0 and z * q[2] > 0
+		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, 0, water, function(x, z)
+			return x * q[1] > 0 and z * q[2] > 0 and not inside(x, z)
 		end)
 		if not made then
 			clear()
 			return false
 		end
 		table.insert(sheets, made)
+		local dark = flat()
+		dark.Name, dark.Reflectance, dark.Size = "Deep", 0, Vector3.new(REACH, 1, REACH)
+		dark.Parent = folder
+		table.insert(floor, { part = dark, x = q[1] * REACH / 2, z = q[2] * REACH / 2 })
 	end
 	if laceLook then
 		local half = REACH / 2 ^ (LOOK.Rings - LOOK.Foam[level])
-		foam = sheet(0, 0, LOOK.LaceTile, 0.12, function(part)
+		foam = sheet(0, 0, LOOK.LaceTile, 0.12, 0, function(part)
 			part.Name = "Foam"
 			part.TextureContent = laceLook
 			part.Transparency = LOOK.FoamClear
@@ -4434,6 +4653,7 @@ UI.Sea = {
 		{ hour = 17.9, toward = hex("#F6B28C"), away = hex("#7A68A4"), high = hex("#565C94"), sun = hex("#FFCB94"), road = 1.35 },
 		{ hour = 19.2, toward = hex("#8E86A4"), away = hex("#56628E"), high = hex("#36427A"), sun = hex("#CEC4DC"), road = 0.3 },
 	},
+	Glow = { hex("#3FE0C8"), hex("#8E7BFF") }, -- the living light of the reefs at night: two colours in patches
 	Under = { Tint = hex("#5C8C94"), Fog = hex("#2B5560") },
 	Finds = {
 		Wood = hex("#5D4B3C"), Metal = hex("#6E6A5E"), Gold = hex("#C9A14A"),

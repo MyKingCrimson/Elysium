@@ -281,6 +281,47 @@ do
 	check("light on the water", bad == 0 and to > from + 0.1 and grey < to and shallow < (to - deep[1]) * 0.5,
 		("towards the sun %.2f, away %.2f, in a storm %.2f; shallows change by %.2f; %d bad colours"):format(to, from, grey, shallow, bad))
 end
+do
+	-- clear water: open looking down, closed at a flat angle, under foam and at its edge
+	local Clear, Surface, Light = require("./SeaClear"), require("./SeaSurface"), require("./SeaLight")
+	local down, flat = Clear.opacity(1, 0, 0, 0), Clear.opacity(0.03, 0, 0, 0)
+	check("looking into the water", down < 0.35 and flat == 1 and Clear.opacity(1, 1, 0, 0) == 1 and Clear.opacity(1, 0, 1, 0) == 1 and Clear.opacity(1, 0, 0, 1) > down,
+		("closed for %.2f straight down, %.2f at a flat angle, %.2f in a storm"):format(down, flat, Clear.opacity(1, 0, 0, 1)))
+	local falls = true
+	for _, kind in { "dark", "pale", "light" } do
+		local last = 1
+		for depth = 0, 220, 5 do
+			local now = Clear.seen(depth, kind, 0.5, 0.3)
+			falls = falls and now <= last and now >= 0
+			last = now
+		end
+		falls = falls and last == 0
+	end
+	check("depth swallows everything", falls and Clear.seen(60, "light", 1, 0) > Clear.seen(60, "light", 0, 0) and Clear.seen(30, "dark", 1, 0) < Clear.seen(30, "dark", 0, 0), "lights reach further at night, dark bodies less far")
+	-- over the empty deep the painted look stays as it was
+	local tone = { deep = { 0.1, 0.24, 0.29 }, mid = { 0.16, 0.42, 0.45 }, shallow = { 0.5, 0.7, 0.65 }, glow = { 0.26, 0.7, 0.66 } }
+	local pal: any = { orchard = tone, foam = { 0.9, 0.95, 0.95 }, sand = { 0.5, 0.5, 0.4 }, light = { 0.7, 0.9, 0.9 }, coral = { 0.1, 0.25, 0.3 }, living = { { 0.2, 0.9, 0.8 }, { 0.5, 0.5, 1 } } }
+	local sky = { hour = 12, toward = { 0.9, 0.85, 0.8 }, away = { 0.6, 0.6, 0.75 }, high = { 0.5, 0.65, 0.75 }, sun = { 1, 0.9, 0.8 }, road = 1 }
+	local function drawn(window: number?): any
+		local s = Surface.new({ n = 16, cell = 16, levels = 3 }, pal)
+		s.window, s.eye, s.air = window, { -14790, 60, 1830 }, Light.air({ sky }, 12, 0.3, 0.9, 0.3, 0)
+		s:follow(-14790, 1830)
+		s:update(100, 1, 3)
+		return s
+	end
+	local shut, open = drawn(nil), drawn(128)
+	local worst, seen = 0, 0
+	for i = 1, shut.count do
+		local a = open.alpha[i]
+		seen += if a < 0.6 then 1 else 0
+		if a < 1 and open.shelf[i] < 0.01 then
+			for c, name in { "r", "g", "b" } do
+				worst = math.max(worst, math.abs(open[name][i] * a + open.under[c] * (1 - a) - shut[name][i]))
+			end
+		end
+	end
+	check("clear water keeps the painted look", worst < 0.04 and seen > 20, ("off by at most %.3f; %d corners let the eye through"):format(worst, seen))
+end
 local clock = os.clock()
 for i = 1, 40 do
 	Sea.height(x + i, z, t)
