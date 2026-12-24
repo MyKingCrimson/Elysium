@@ -129,6 +129,17 @@ local W = {
 	Fists = { Name = "Fists", Class = "fists", Carry = "none", Moveset = "Pugilism", NoModel = true,
 		Reach = 0.4, Butt = 0, EdgeMode = "blunt", Edge = Z, WalkSpeed = 17, ParryBonus = 2,
 		Damage = 4, Poise = 8, HeavyDamage = 11, HeavyPoise = 22, HeavyCost = 10, FinisherPoise = 14, Stun = 0.55, Tag = { STR = 60, DEX = 40 } },
+
+	-- [ElysiumKeeper] The long arms of the FieldKeeper. Creature: nobody can hold it, it is no item and in no list. No moveset:
+	-- its motion is KeeperMotion, its hits KeeperAttacks. Numbers are a first proposal, not tuned in a fight.
+	KeeperTendrils = { Name = "Long arms", Class = "creature", Carry = "none", NoModel = true, Creature = true, Id = "KeeperTendrils",
+		Reach = 3.3, Butt = 0, EdgeMode = "blunt", Edge = Z, WalkSpeed = 8, ParryBonus = 0, Chain = 1, Tag = {},
+		Damage = 11, Poise = 16, HeavyDamage = 20, HeavyPoise = 45, Stun = 0.65,
+		Attacks = {
+			Lash = { kind = "light", damage = 11, poise = 16, stun = 0.65 }, -- straight out
+			Sweep = { kind = "light", damage = 9, poise = 20, stun = 0.65 }, -- round at hip height
+			Embrace = { kind = "heavy", damage = 20, poise = 45, stun = 0.75, knockback = 30, armor = true }, -- both arms; light blows do not stop it
+		} },
 }
 
 for name, def in pairs(W) do

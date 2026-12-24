@@ -13,14 +13,16 @@ local K = {}
 ---------------------------------------------------------------------------
 K.Skills = {
 	Order = { "Strength", "Dexterity", "Magic", "Hunting" },
-	Names = { Strength = "Strength", Dexterity = "Dexterity", Magic = "Magic Attunement", Hunting = "Hunting" },
+	-- [ElysiumMastery] weapon classes level like skills, but stay out of Order (and so out of the HUD list)
+	Weapons = { "Light", "Medium", "Heavy" },
+	Names = { Light = "Light Weapons", Medium = "Medium Weapons", Heavy = "Heavy Weapons", Strength = "Strength", Dexterity = "Dexterity", Magic = "Magic Attunement", Hunting = "Hunting" },
 	-- Shown in the Skills window too, read from their player attributes when present
 	Others = { "Mining", "Smithing", "Crafting" },
 	MaxLevel = 99,
 	-- fallback when ReplicatedStorage.Craft.CraftConfig is missing; normally read from there
 	Curve = { A = 300, B = 7, D = 4 },
 	-- curve speed: XP needed for a level is divided by this (proposed: Hunting levels early and naturally)
-	Speed = { Hunting = 1.3 },
+	Speed = { Weapon = 2, Hunting = 1.3 },
 	-- tag letters used by scaling tags -> skill
 	TagSkill = { STR = "Strength", DEX = "Dexterity", MAG = "Magic" },
 }
@@ -49,6 +51,21 @@ K.Curves = {
 	Hunting = {
 		Yield = { Max = 1.0, Exp = 1 }, -- extra part rolls on a skin (adds up to +1 roll at 99)
 		Rare = { Max = 1.5, Exp = 1 }, -- rare part chance x (1 + bonus)
+	},
+}
+---------------------------------------------------------------------------
+-- [ElysiumMastery] WEAPON LEVELS
+-- Every weapon has its own level, from hitting with it (curve: Speed.Weapon), and trains the class it belongs to.
+-- A fighter's level with a weapon = Own x that weapon's level + (1 - Own) x its class level. It picks the look of
+-- the attacks (AnimConfig.Mastery: adept, master) and nothing else: no damage, frames or reach.
+---------------------------------------------------------------------------
+K.Mastery = {
+	Own = 0.5, -- (proposed)
+	Class = { -- (proposed)
+		Dagger = "Light", Karambit = "Light", Rapier = "Light", Kali = "Light", TwinBlades = "Light", Fists = "Light",
+		Sword = "Medium", Katana = "Medium", Sabre = "Medium", Longsword = "Medium", Gladius = "Medium", Spear = "Medium",
+		Qiang = "Medium", Hoplite = "Medium", Bo = "Medium", VikingAxe = "Medium", Mace = "Medium", Moonglaive = "Medium",
+		Greatsword = "Heavy", Greataxe = "Heavy", Battleaxe = "Heavy", Twinsun = "Heavy",
 	},
 }
 -- In PvP the damage bonuses apply at this share (1 = full) (proposed)

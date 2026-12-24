@@ -264,7 +264,7 @@ Frame data per move (startup / active / recovery, lunge in studs):
 | Rapier Fencing | Light 1 | Destreza1 | thrust | 10 | 3 | 13 | 26 | 2.2 |  |
 | Rapier Fencing | Light 2 | Destreza2 | slash | 10 | 3 | 12 | 25 | 1.4000000000000001 |  |
 | Rapier Fencing | Light 3 | Destreza3 | slash | 11 | 4 | 14 | 29 | 1.4000000000000001 |  |
-| Rapier Fencing | Finisher 4 | DestrezaShove | strike | 15 | 4 | 32 | 51 | 3 |  |
+| Rapier Fencing | Finisher 4 | DestrezaStoccata | thrust | 18 | 4 | 36 | 58 | 3 |  |
 | Rapier Fencing | Heavy | DestrezaHeavy | thrust | 24 | 5 | 30 | 59 | 4.800000000000001 | 30f |
 | Rapier Fencing | Sprint | RapierSprint | thrust | 12 | 5 | 22 | 39 | 7 |  |
 | Rapier Fencing | Air | RapierAir | thrust | 11 | 6 | 19 | 36 |  |  |
@@ -500,3 +500,34 @@ The technical rules arrived while this work was being finished. Answers as they 
 - **Budget status:** unknown.
 - **Trade-offs:** distance limits on effects and posing (step 2 of the collision list). Nothing was cut.
 - **Not done, and why:** moving onto shared services (they do not exist yet; that is the optimisation pass's job), pooling, quality levels, performance measurements, human playtests.
+
+## Animation remake (Dec 22 2026)
+
+Installed in `Elysium Remake.rbxl` with `install_combat.lua` and `install_mastery.lua`, saved 16:14 Brussels (61,746,948 bytes; backup `Elysium Remake.before-animations.rbxl`).
+
+Checked in a Studio playtest on the owner's PC, window in front, quality 21:
+
+- All 22 weapons: heavy attack at adept and master level, light attack at beginner level, block pose; frozen poses compared side by side. Weapons point the right way with the new models, shields sit in front of the arm.
+- On the player's own character: heavy attacks, block, walking, Mend with a greatsword (the casting hand lets go of the grip and returns).
+- F2 > Tools > Weapon mastery look sets the grade. The Tools list ran out of its window; it scrolls now.
+- No errors from this work on client or server. Three old asset ids (82186433, 81504106, 82348279) do not load.
+
+| Scene | fps | worst frame |
+| --- | --- | --- |
+| 22 fighters at rest | 60.1 | 18.5 ms |
+| 22 masters attacking without pause | 60.1 | 35.1 ms |
+
+- **Services reused / added:** none added. The mastery grades use the skills service.
+- **Budget status:** within 60 fps on this PC (capped at 60). Not measured: a run of the same scene before the change, a phone, script memory, network.
+- **Not done:** a two-player test, touch and gamepad, armour and long cloth during the new attacks; dashes, parkour, swing, riding, crafting and NPC idles are the next groups.
+
+## Dashes and parkour (installed Dec 22 2026, 18:43 Brussels)
+- Changed in the place: MoveBank (new), Locomotion, Parkour, ParkourClient, one line in CombatClient. Read back from the saved file: identical to the repo.
+- Tried in Play with the player: wall run on both sides (body settles at 1.45 studs from the wall within about 0.3 s), climb (1.36), kick-off, air dash, three vaults, slide, landing roll. Roll, side-hop, backflip, charge, blink and the wall poses with 7 weapon types. No errors.
+- Fps in Studio, player + 22 fighters: idle 60.0, all in the wall-run pose 60.0, 22 dashing spread out 58.7, 8 at once 58.3, 4 at once 60.0, all 22 in the same instant 48.6 to 54.7 (worst frame 82 ms). A mixed 22-at-once run gave 51.3 on High and 51.4 on Lowest.
+- **Fixed, installed Dec 22, 21:11 Brussels** (`install_ghosts.lua`; backup `Elysium Remake.before-ghosts.rbxl`): `DashGhosts` replaces the cloning below. Same 22 fighters dashing in the same instant, window in front: High 51.4 to 52.9 fps before, 59.9 to 60.0 after (worst frame 107 to 111 ms, now 26 to 35 ms; copied parts up to 1,125, now 266); Lowest 60.0 after (worst 23 ms, 60 parts). Standing still 59.4 to 59.9.
+- Checked in the same turn on emulated devices: gamepad (light, heavy, block, dash, jump) and touch (light, heavy, dash, block). A forged mace can be held and uses the Mace moves.
+- The dips came with the afterimages in CombatClient (`ghost`), which clone the whole body, up to 138 parts in one frame. That code is older than this work. Next step: pool them and cap them by distance and quality.
+- Offline cost of Locomotion.update: running 21.8 to 22.9 us, wall run 10.0 to 14.0 us, climb 9.7 to 14.3 us per body per frame.
+- Not tested: two players, a real phone or gamepad, a mace during a wall run, memory, network.
+- Long cloth tore into spikes in rolls (older cloth code). Fixed offline in `roblox/cloth`, `install_cloth_sim.lua` not installed yet. Longest mesh edge against its rest length, before to after: long split coat in a roll 4.7 to 1.7 times, in a side-hop 5.5 to 2.7, in a backflip 4.0 to 1.9; standing still 2.1 to 1.2. Cost per cloth unchanged within the noise of the test (11 to 16 us in the command line tool).
