@@ -879,10 +879,10 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 		for k, links in w.veins do
 			local V = L.Veins
 			-- as a wave the lower one moves out to the far edge, which the crest does not reach
-			kit.lay(links, along(V.Side[k], if leashed or k == 1 then V.Out[k] else 0.95), true, function(s: number): number return V.Width * math.sin(math.pi * (0.06 + 0.88 * s)) end, function(s: number): number
+			kit.lay(links, along(V.Side[k], if leashed or k == 1 then V.Out[k] else 0.95), true, function(s: number): number return V.Width[k] * math.sin(math.pi * (0.06 + 0.88 * s)) end, function(s: number): number
 				-- broken and slowly sliding, as light on water is; a whole line would read as a wire
 				local glint = math.clamp(0.35 + 0.75 * math.sin(s * V.Breaks[k] * 6.28 + k * 2 - now * V.Slide), 0, 1)
-				return 1 - (1 - V.Alpha) * shown * glint * math.sin(math.pi * (0.08 + 0.84 * s))
+				return 1 - (1 - V.Alpha) * shown * glint * math.sin(math.pi * math.clamp((s - (1 - V.Long[k]) / 2) / V.Long[k], 0, 1))
 			end)
 		end
 		if not leashed then

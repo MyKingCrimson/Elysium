@@ -89,7 +89,7 @@ return {
 		Gravity = 46, Rub = 1.8, Lie = 0.35, Sink = 0.5, -- after it breaks: fall, how fast the ground stops it, seconds it lies there, seconds it takes to sink in
 		Send = { Strength = 1, Length = 9, Half = 2.7, Seconds = 0.6 },
 		Lip = { Color = S.SeaFoam, Width = { 0.08, 0.2 }, Alpha = { Day = 0.55, Night = 0.2 }, Dim = { Day = 1, Night = 0.8 }, From = 1, Over = 0.7, -- studs the crest and the streaks are drawn in front of the water's thickness
-			Veins = { Side = { 1, 5 }, Out = { 0.45, 0.55 }, Width = 0.15, Alpha = 0.5, Breaks = { 1.7, 1.2 }, Slide = 5, Color = S.SeaPale:Lerp(S.Sea, 0.35) } }, -- at night only -- the pale rim that keeps it readable at night
+			Veins = { Side = { 1, 5 }, Out = { 0.45, 0.55 }, Width = { 0.15, 0.08 }, Long = { 1, 0.6 }, Alpha = 0.5, Breaks = { 1.7, 1.2 }, Slide = 5, Color = S.SeaPale:Lerp(S.Sea, 0.35) } }, -- at night only -- the pale rim that keeps it readable at night
 		Card = { Element = "SeaCard", Cap = { [0] = 0, 2, 4, 6 }, From = 1, Film = S.SeaDeep, FilmAlpha = 0.6, FoamAlpha = 0.25, Length = { 2.5, 5 }, Slide = 2.4, Seconds = 0.8, Lift = 0.06 }, Cards = { [0] = 0, 1, 2, 3 },
 		Foam = S.SeaFoam,
 		Puffs = {

@@ -186,7 +186,7 @@ return {
 		Gravity = 46, Rub = 1.8, Lie = 0.35, Sink = 0.5, -- after it breaks: fall, how fast the ground stops it, seconds it lies there, seconds it takes to sink in
 		Send = { Strength = 1, Length = 9, Half = 2.7, Seconds = 0.6 },
 		Lip = { Color = S.SeaFoam, Width = { 0.08, 0.2 }, Alpha = { Day = 0.55, Night = 0.2 }, Dim = { Day = 1, Night = 0.8 }, From = 1, Over = 0.7, -- studs the crest and the streaks are drawn in front of the water's thickness
-			Veins = { Side = { 1, 5 }, Out = { 0.45, 0.55 }, Width = 0.15, Alpha = 0.5, Breaks = { 1.7, 1.2 }, Slide = 5, Color = S.SeaPale:Lerp(S.Sea, 0.35) } }, -- at night only -- the pale rim that keeps it readable at night
+			Veins = { Side = { 1, 5 }, Out = { 0.45, 0.55 }, Width = { 0.15, 0.08 }, Long = { 1, 0.6 }, Alpha = 0.5, Breaks = { 1.7, 1.2 }, Slide = 5, Color = S.SeaPale:Lerp(S.Sea, 0.35) } }, -- at night only -- the pale rim that keeps it readable at night
 		Card = { Element = "SeaCard", Cap = { [0] = 0, 2, 4, 6 }, From = 1, Film = S.SeaDeep, FilmAlpha = 0.6, FoamAlpha = 0.25, Length = { 2.5, 5 }, Slide = 2.4, Seconds = 0.8, Lift = 0.06 }, Cards = { [0] = 0, 1, 2, 3 },
 		Foam = S.SeaFoam,
 		Puffs = {
@@ -1103,10 +1103,10 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 		for k, links in w.veins do
 			local V = L.Veins
 			-- as a wave the lower one moves out to the far edge, which the crest does not reach
-			kit.lay(links, along(V.Side[k], if leashed or k == 1 then V.Out[k] else 0.95), true, function(s: number): number return V.Width * math.sin(math.pi * (0.06 + 0.88 * s)) end, function(s: number): number
+			kit.lay(links, along(V.Side[k], if leashed or k == 1 then V.Out[k] else 0.95), true, function(s: number): number return V.Width[k] * math.sin(math.pi * (0.06 + 0.88 * s)) end, function(s: number): number
 				-- broken and slowly sliding, as light on water is; a whole line would read as a wire
 				local glint = math.clamp(0.35 + 0.75 * math.sin(s * V.Breaks[k] * 6.28 + k * 2 - now * V.Slide), 0, 1)
-				return 1 - (1 - V.Alpha) * shown * glint * math.sin(math.pi * (0.08 + 0.84 * s))
+				return 1 - (1 - V.Alpha) * shown * glint * math.sin(math.pi * math.clamp((s - (1 - V.Long[k]) / 2) / V.Long[k], 0, 1))
 			end)
 		end
 		if not leashed then
