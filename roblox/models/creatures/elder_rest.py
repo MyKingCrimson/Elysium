@@ -551,6 +551,7 @@ def _turn_between(a, b):
 
 
 DRAWN_WIDE, DRAWN_LONG, DRAWN_UP = .56, .62, -5.2
+AROUND_OUT = 1.7, .5, .4  # studs a group of eyes comes forward while the hill draws in
 FEET_SINK = 1.6  # studs: the skin that was drawn up round a feeler goes down when it is gone
 LID_PLACES = {5: (-1, 0), 1: (1, 0), 0: (-1, 1), 3: (1, 1), 2: (-1, 2), 4: (1, 2)}  # feeler: (side, row from the front)
 LID_ACROSS, LID_ROWS = 5.9, ((-9.4, 17.6, 11, 0), (-.8, 20.3, 0, 0), (7.8, 17.6, 11, 180))  # studs from the middle; for each row (y, height, slope outward, turn: the row behind looks back)
@@ -592,7 +593,7 @@ def shelling(t) -> dict:
         if name.startswith(("Rim", "Body", "Foot")):
             out[name] = np.eye(3), _drawn_in(p, q["draw_in"]) - np.array((0, 0, FEET_SINK * q["feelers"] * name.startswith("Foot")))
     for k, cluster in enumerate(clusters()):
-        way = _drawn_in(cluster.centre, q["draw_in"]) - cluster.centre
+        way = _drawn_in(cluster.centre, q["draw_in"]) - cluster.centre + cluster.axes[2] * AROUND_OUT[k] * q["draw_in"]  # the skin gathers under its edge, not over it
         for name in (f"Around{k + 1}", *cluster.joints("")):
             out[name] = np.eye(3), rest[name] + way
     for k in range(len(FEELERS)):
