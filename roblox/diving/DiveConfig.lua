@@ -69,7 +69,7 @@ Config.Wave = { Height = 13, Steep = 0.34, Under = 12, Seconds = 1.7, Down = 15,
 -- Climbing out: onto a deck, a quay, a rock.
 Config.Climb = { Reach = 5, High = 11, Seconds = 0.75, ShipSpeed = 12, ShipReach = 14 }
 
--- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End).
+-- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End). What it throws on stone is amber (Theme.Dive.LampCast, the ships' ShipConfig.LampCast): red light on pale stone looks like blood.
 Config.Lamp = { Oil = 150, Range = 34, Brightness = 2.4, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
 
 -- Kit works from the pack; the best of each kind counts.

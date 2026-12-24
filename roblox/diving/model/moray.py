@@ -95,7 +95,7 @@ def paint(size=1024):
     C = np.ones((size, size, 3)) * (98, 101, 68); C = mix(C, (72, 74, 54), st(wash, -.1, .35) * .8); spots = st(big + .30 * fine + .22 * side, .12, .19); C = mix(C, (176, 160, 104), spots * .92); C = mix(C, (118, 106, 66), spots * st(fine, .0, .3) * .7)
     C = mix(C, (196, 182, 142), st(side + .25 * big, .55, .95) * .8); C = mix(C, (52, 48, 38), .75 * np.exp(-((s - 11.35) / .05) ** 2) * np.exp(-((np.abs(np.abs(a - math.pi) - 1.45)) / .20) ** 2)); C = mix(C, (84, 78, 56), st(s, 13.0, 14.0) * .4)
     lines = np.exp(-(noise(Q * [1, 1, .5] + 20, .8, 2).reshape(size, size) / .025) ** 2); C *= (1 - .10 * lines[..., None]); relief = spots * .5 + fine * .35 - lines * .5; rough = 205 - 50 * spots
-    t = v > OUT; C[t] = (52, 48, 40); m = t & (u < .25); C[m] = (112, 82, 98); C[m] *= (.62 + .5 * np.clip((v[m] - OUT) / .17, 0, 1))[:, None]; m = t & (u > .27) & (u < .36); C[m] = (222, 214, 190)
+    t = v > OUT; C[t] = (52, 48, 40); m = t & (u < .25); C[m] = (92, 88, 102); C[m] *= (.62 + .5 * np.clip((v[m] - OUT) / .17, 0, 1))[:, None]; m = t & (u > .27) & (u < .36); C[m] = (222, 214, 190)
     d = np.hypot((u - .45), v - OUT - .10); m = t & (d < .06); C[m] = (196, 200, 160); C[m & (d > .038)] = (70, 68, 48); C[m & (d < .017)] = (14, 15, 16); rough = np.where(m, 60, rough)
     m = t & (u > .54) & (u < .67); ray = .5 + .5 * np.sin(v * 900); C[m] = (np.array((66, 62, 44)) + np.outer(ray[m], (26, 24, 14))) * (1 + .9 * np.clip((u[m] - .615) / .025, 0, 1))[:, None]; relief = np.where(t, ray * .3 * m, relief)
     gy, gx = np.gradient(relief); nx, ny = -gx * 5, gy * 5; l = np.sqrt(nx ** 2 + ny ** 2 + 1); N = np.stack([nx / l, ny / l, 1 / l], 2) * 127.5 + 127.5

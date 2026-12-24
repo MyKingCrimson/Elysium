@@ -385,7 +385,7 @@ local function stepSwimmers(eye: Vector3, now: number)
 						local lamp = dark(Vector3.new(0.8, 1, 0.8), Theme.Dive.Lamp, Enum.Material.Neon)
 						lamp.Name, lamp.Anchored, lamp.Massless = "DiveLamp", false, true
 						local light = Instance.new("PointLight")
-						light.Color, light.Range, light.Brightness, light.Shadows = Theme.Dive.Lamp, Config.Lamp.Range, Config.Lamp.Brightness, false
+						light.Color, light.Range, light.Brightness, light.Shadows = Theme.Dive.LampCast, Config.Lamp.Range, Config.Lamp.Brightness, false
 						light.Parent = lamp
 						local weld = Instance.new("Weld")
 						weld.Part0, weld.Part1, weld.C0 = hand, lamp, CFrame.new(0, -0.9, 0)

@@ -90,7 +90,7 @@ Config.Wave = { Height = 13, Steep = 0.34, Under = 12, Seconds = 1.7, Down = 15,
 -- Climbing out: onto a deck, a quay, a rock.
 Config.Climb = { Reach = 5, High = 11, Seconds = 0.75, ShipSpeed = 12, ShipReach = 14 }
 
--- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End).
+-- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End). What it throws on stone is amber (Theme.Dive.LampCast, the ships' ShipConfig.LampCast): red light on pale stone looks like blood.
 Config.Lamp = { Oil = 150, Range = 34, Brightness = 2.4, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
 
 -- Kit works from the pack; the best of each kind counts.
@@ -1424,7 +1424,7 @@ end
 
 type ShownSchool = { kind: "school", s: School, parts: { BasePart } }
 type ShownJelly = { kind: "jelly", j: Jelly, parts: { BasePart } }
-type Shown = { [string]: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number } } } -- high = the heights at high water, the school first
+type Shown = { [string]: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number }, placed: boolean? } } -- high = the heights at high water, the school first
 
 local shown: Shown = {}
 local spare: { [string]: { BasePart } } = {}
@@ -1476,19 +1476,20 @@ local function putAway(key: string)
 	end
 end
 
--- A bell is three, one in the other: the outer one dim, the heart nearly white. What shines by itself has no shade, so one alone looks flat.
-local HEARTS = { { wide = 0.74, up = 0.235 }, { wide = 0.46, up = 0.266 } }
+-- A bell is three, one in the other: a dark rim, a bright middle. What shines by itself has no shade, so one alone looks flat.
+local HEARTS = { { wide = 0.76, up = 0.29 }, { wide = 0.5, up = 0.36 } }
+local BRIGHT = Color3.new(0.62, 1, 1)
 local function jellyTone(own: Color3, k: number): Color3
 	if k == 1 then
-		return own:Lerp(Theme.Dive.Life.Deep, 0.42)
+		return own:Lerp(Theme.Dive.Life.Deep, 0.58)
 	elseif k <= 4 then
 		return own:Lerp(Theme.Dive.Life.Deep, 0.12 * (k - 1) - 0.02)
 	end
-	return if k == 5 then own else own:Lerp(Color3.new(1, 1, 1), 0.8)
+	return if k == 5 then own:Lerp(Theme.Dive.Life.Deep, 0.3) else own:Lerp(BRIGHT, 0.45)
 end
 
 local function bringOut(key: string, home: Home, level: number)
-	local made: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number } } = { jellies = {}, home = home, high = {} }
+	local made: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number }, placed: boolean? } = { jellies = {}, home = home, high = {} }
 	made.high[1] = if home.school then home.school.y else 0
 	for k, j in home.jellies do
 		made.high[k + 1] = j.y
@@ -1796,16 +1797,18 @@ function Life.step(dt: number, now: number, under: boolean)
 	local n = 0
 	for _, home in shown do
 		n += 1
+		local first = not home.placed -- a part from the store still stands where it was used last
+		home.placed = true
 		local s = home.school
 		if s then
 			local far = (Vector3.new(s.s.x, s.s.y, s.s.z) - eye).Magnitude > LIFE.Near
-			if not far or (frame + n) % 4 == 0 then
+			if first or not far or (frame + n) % 4 == 0 then
 				drawSchool(s, eye, now, under)
 			end
 		end
 		for _, d in home.jellies do
 			local far = (Vector3.new(d.j.x, d.j.y, d.j.z) - eye).Magnitude > LIFE.Near
-			if not far or (frame + n) % 4 == 0 then
+			if first or not far or (frame + n) % 4 == 0 then
 				drawJelly(d, now)
 			end
 		end
@@ -2298,7 +2301,7 @@ local function stepSwimmers(eye: Vector3, now: number)
 						local lamp = dark(Vector3.new(0.8, 1, 0.8), Theme.Dive.Lamp, Enum.Material.Neon)
 						lamp.Name, lamp.Anchored, lamp.Massless = "DiveLamp", false, true
 						local light = Instance.new("PointLight")
-						light.Color, light.Range, light.Brightness, light.Shadows = Theme.Dive.Lamp, Config.Lamp.Range, Config.Lamp.Brightness, false
+						light.Color, light.Range, light.Brightness, light.Shadows = Theme.Dive.LampCast, Config.Lamp.Range, Config.Lamp.Brightness, false
 						light.Parent = lamp
 						local weld = Instance.new("Weld")
 						weld.Part0, weld.Part1, weld.C0 = hand, lamp, CFrame.new(0, -0.9, 0)
@@ -4468,7 +4471,7 @@ UI.Dive = {
 	},
 	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
-	Lamp = hex("#A3231A"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
+	Lamp = hex("#A3231A"), LampCast = hex("#FF8F45"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
 	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },

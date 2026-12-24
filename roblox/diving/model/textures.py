@@ -38,7 +38,9 @@ def save(name, img, lines=None):
 band = lambda n, w: np.exp(-((n - .5) / w) ** 2)  # thin dark strokes where noise crosses its middle
 save("stone", paint((104, 106, 98), (172, 168, 150), wave(150, 1)) * (.86 + .28 * wave(18, 2)[..., None]), (.55 * band(wave(110, 3), .010) + .35 * spots(60, 5, 16, 4) ** 2))
 save("silt", paint((128, 124, 104), (168, 160, 134), wave(200, 5)) * (.93 + .14 * wave(10, 6)[..., None]), .5 * spots(110, 3, 7, 7))
-save("clay", paint((138, 92, 70), (176, 126, 96), wave(120, 8)) * (.9 + .2 * wave(14, 9)[..., None]), band(wave(140, 10), .012) + .35 * np.sin(np.arange(S) / S * 2 * np.pi * 24)[:, None].clip(.7, 1).__sub__(.7) * 3)
+turned = np.sin(np.arange(S) / S * 2 * np.pi * 20)[:, None].clip(.45, 1) - .45  # the potter's lines; cracks thin and brown: plainly pottery, never skin
+clay = paint((122, 88, 46), (160, 120, 66), wave(120, 8)) * (.9 + .2 * wave(14, 9)[..., None]); crack = .5 * band(wave(140, 10), .006)[..., None]
+save("clay", clay * (1 - crack) + np.array((84, 54, 26)) * crack, np.broadcast_to(turned * 1.15, (S, S)))
 ring = np.abs(wave(34, 11, 2) * 5 % 1 - .5) * 2  # winding ridges, as on brain coral
 save("coral", paint((186, 178, 170), (246, 242, 236), ring), .35 * spots(200, 5, 11, 12))
 save("weed", paint((150, 156, 120), (214, 214, 170), wave(90, 13)), np.repeat(band(wave(30, 14), .05).mean(0)[None], S, 0))

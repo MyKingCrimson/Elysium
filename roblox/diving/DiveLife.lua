@@ -98,7 +98,7 @@ end
 
 type ShownSchool = { kind: "school", s: School, parts: { BasePart } }
 type ShownJelly = { kind: "jelly", j: Jelly, parts: { BasePart } }
-type Shown = { [string]: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number } } } -- high = the heights at high water, the school first
+type Shown = { [string]: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number }, placed: boolean? } } -- high = the heights at high water, the school first
 
 local shown: Shown = {}
 local spare: { [string]: { BasePart } } = {}
@@ -150,19 +150,20 @@ local function putAway(key: string)
 	end
 end
 
--- A bell is three, one in the other: the outer one dim, the heart nearly white. What shines by itself has no shade, so one alone looks flat.
-local HEARTS = { { wide = 0.74, up = 0.235 }, { wide = 0.46, up = 0.266 } }
+-- A bell is three, one in the other: a dark rim, a bright middle. What shines by itself has no shade, so one alone looks flat.
+local HEARTS = { { wide = 0.76, up = 0.29 }, { wide = 0.5, up = 0.36 } }
+local BRIGHT = Color3.new(0.62, 1, 1)
 local function jellyTone(own: Color3, k: number): Color3
 	if k == 1 then
-		return own:Lerp(Theme.Dive.Life.Deep, 0.42)
+		return own:Lerp(Theme.Dive.Life.Deep, 0.58)
 	elseif k <= 4 then
 		return own:Lerp(Theme.Dive.Life.Deep, 0.12 * (k - 1) - 0.02)
 	end
-	return if k == 5 then own else own:Lerp(Color3.new(1, 1, 1), 0.8)
+	return if k == 5 then own:Lerp(Theme.Dive.Life.Deep, 0.3) else own:Lerp(BRIGHT, 0.45)
 end
 
 local function bringOut(key: string, home: Home, level: number)
-	local made: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number } } = { jellies = {}, home = home, high = {} }
+	local made: { school: ShownSchool?, jellies: { ShownJelly }, home: Home, high: { number }, placed: boolean? } = { jellies = {}, home = home, high = {} }
 	made.high[1] = if home.school then home.school.y else 0
 	for k, j in home.jellies do
 		made.high[k + 1] = j.y
@@ -470,16 +471,18 @@ function Life.step(dt: number, now: number, under: boolean)
 	local n = 0
 	for _, home in shown do
 		n += 1
+		local first = not home.placed -- a part from the store still stands where it was used last
+		home.placed = true
 		local s = home.school
 		if s then
 			local far = (Vector3.new(s.s.x, s.s.y, s.s.z) - eye).Magnitude > LIFE.Near
-			if not far or (frame + n) % 4 == 0 then
+			if first or not far or (frame + n) % 4 == 0 then
 				drawSchool(s, eye, now, under)
 			end
 		end
 		for _, d in home.jellies do
 			local far = (Vector3.new(d.j.x, d.j.y, d.j.z) - eye).Magnitude > LIFE.Near
-			if not far or (frame + n) % 4 == 0 then
+			if first or not far or (frame + n) % 4 == 0 then
 				drawJelly(d, now)
 			end
 		end
