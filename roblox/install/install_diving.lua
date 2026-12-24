@@ -146,7 +146,7 @@ Config.Look = {
 -- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of eight fish; Trail = seconds from the first fish of a school to its last), Lights = jellyfish that light their surroundings.
 Config.Life = {
 	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
-	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 3, GlowWide = 33, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
+	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 6, GlowWide = 40, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
 	Shallow = -14, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
 	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
 }
@@ -1588,7 +1588,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 		for i = 1, math.min(LIFE.Glows, #site.glow) do -- a light without a source looks wrong: few of them, each exactly on its own corals
 			local g = site.glow[i]
 			local x, z = Sites.place(site, g.x, g.z)
-			shine(x, site.floor + g.y, z, LIFE.GlowWide, Theme.Dive.Life.Glow[g.tint])
+			shine(x, site.floor + g.y, z, LIFE.GlowWide, Theme.Dive.Life.Glow[if i % 3 == 0 then 2 else 1]) -- one group in three violet, the others blue-green
 		end
 	end
 	if clear and (handed or #spots > 0) then

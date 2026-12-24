@@ -26,7 +26,7 @@ Street 60,472, Barge 59,481, Jaeger 61,930, Gardens 193,151 (41 meshes, largest 
 
 ## Life
 `DiveLife`: the same squares of the sea hold the same shoals and jellyfish for everybody, worked out on each client, nothing sent. By quality level at most 12 / 30 / 50 / 72 pieces of eight fish and 4 / 8 / 14 / 20 jellyfish, moved with one BulkMoveTo; beyond 120 studs every fourth frame. Shoals part before a diver. One coral in five glows, in two colours (`model/sites.py`, `polyps`); `DiveSites.glow` says where the few real lights go.
-From a ship everything takes on the water's colour by the sea's rule (`SeaClear.tone`), glowing things deeper down go to `SeaRender.below` as three lights at most, each exactly on its own group of corals, with dark rock between them, a rose shine becomes violet or blue-green (it read as blood), and finds do not show at all.
+From a ship everything takes on the water's colour by the sea's rule (`SeaClear.tone`), glowing things deeper down go to `SeaRender.below` as six lights at most, each exactly on its own group of corals, with dark rock between them, a rose shine becomes violet or blue-green (it read as blood), and finds do not show at all.
 `DiveEel`: the moray, moved by `ReplicatedStorage.MorayMotion` (from PR 53, unchanged; needs MotionMath, StrikeFlow, BoneRig). The server judges the bite when the mouth arrives.
 
 ## The water's look

@@ -265,7 +265,7 @@ local function tone(under: boolean, now: number, eye: Vector3)
 		for i = 1, math.min(LIFE.Glows, #site.glow) do -- a light without a source looks wrong: few of them, each exactly on its own corals
 			local g = site.glow[i]
 			local x, z = Sites.place(site, g.x, g.z)
-			shine(x, site.floor + g.y, z, LIFE.GlowWide, Theme.Dive.Life.Glow[g.tint])
+			shine(x, site.floor + g.y, z, LIFE.GlowWide, Theme.Dive.Life.Glow[if i % 3 == 0 then 2 else 1]) -- one group in three violet, the others blue-green
 		end
 	end
 	if clear and (handed or #spots > 0) then
