@@ -56,6 +56,7 @@ CF.__mul = function(a, o)
 	if getmetatable(o) == V3 then return a.Position + turn(o) end
 	return cf(a.Position + turn(o.Position), turn(o.r), turn(o.u), turn(o.b))
 end
+function CFrame.new(at) return cf(at, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis) end
 function CFrame.lookAt(at, to)
 	local b = (at - to).Unit
 	local r = Vector3.yAxis:Cross(b).Unit
@@ -83,6 +84,7 @@ local Enum, Font, NumberSequence, ColorSequence, TweenInfo = Any, Any, Any, Any,
 local NumberRange, NumberSequenceKeypoint, ColorSequenceKeypoint, Rect = Any, Any, Any, Any
 local Content = { fromObject = function(o) return { object = o } end }
 local RaycastParams = { new = function() return {} end }
+math.randomseed(7) -- the same clouds in every run
 local Random = { new = function()
 	return {
 		NextNumber = function(_, a, b) a, b = a or 0, b or 1 return a + (b - a) * math.random() end,
@@ -94,10 +96,12 @@ local signal = { Connect = function() return { Disconnect = function() end } end
 local alive = 0
 local IM = {}
 local gradeEffect -- the last ColorCorrectionEffect made
+local skyObject -- the last Sky made
 local Instance = { new = function(class)
 	alive += 1
 	local made = setmetatable({ ClassName = class, _a = {} }, IM)
 	if class == "ColorCorrectionEffect" then gradeEffect = made end
+	if class == "Sky" then skyObject = made end
 	return made
 end }
 local methods = {
@@ -107,6 +111,7 @@ local methods = {
 	WaitForChild = function(s, n) return n end,
 	Destroy = function(s) if not s.dead then s.dead = true alive -= 1 end end,
 	GetPropertyChangedSignal = function() return signal end,
+	Clone = function(s) local c = Instance.new(s.ClassName) for k, v in pairs(s) do if k ~= "_a" and k ~= "ClassName" then rawset(c, k, v) end end return c end,
 }
 IM.__index = function(_, k)
 	if k == "ChildAdded" or k == "ChildRemoved" then return signal end
@@ -167,6 +172,7 @@ local fog = { Thick = 0.1, Density = 0.3, Haze = 1, Offset = 0, StartDistance = 
 local WindField = { direction = function() return 1, 0 end, mean = function() return 9 end }
 local QualityService = { GetLevel = function() return 3 end, OnChanged = function() return { Disconnect = function() end } end }
 local FogService = { atmosphere = function() return fog end, hasStartDistance = function() return true end, setContribution = function() end }
+local QualityService = { GetLevel = function() return 3 end, OnChanged = function() return { Disconnect = function() end } end }
 """
 
 DRIVE = r"""
@@ -228,6 +234,81 @@ for _, hour in { 0.5, 6.3, 12, 17.6, 22 } do
 	end
 end
 Lighting:SetAttribute("ShadeStrength", nil)
+-- a painted sunset: its warm side stands where the red sun is, the hills take its colour before the veil lifts, and the next sky drifts again
+do
+	local sky = skyObject
+	local look = ElysiumTheme.Sky
+	local was = look.MistSkies.ClearDusk
+	local dusk = { Lf = "a", Bk = "b", Rt = "c", Ft = "d", Up = "e", Haze = Color3.new(0, 0, 1), HazeSun = Color3.new(1, 0.5, 0), HazeAway = Color3.new(0.2, 0.2, 1), Cloud = Color3.new(1, 1, 1), SunAt = 238 }
+	look.MistSkies.ClearDusk = dusk
+	Lighting:SetAttribute("MistSky", 1)
+	for _, hour in { 17.4, 17.9 } do
+		now.clock = hour
+		for _ = 1, 900 do frame(0, 0.05) end
+		local red = SkySystem.directions().red
+		local painted = (math.deg(math.atan2(red.X, -red.Z)) - 90 + sky.SkyboxOrientation.Y) % 360
+		assert(sky.SkyboxLf == "a", "the evening sky did not come at " .. hour)
+		assert(math.abs(painted - 238) < 0.1, "the painted sunset is not under the red sun: " .. painted)
+	end
+	now.clock = 12
+	for _ = 1, 900 do frame(0, 0.05) end
+	assert(sky.SkyboxLf ~= "a", "the evening sky stayed until noon")
+	-- a painted storm: its rain hangs to the right of the wind
+	do
+		local row, wind = look.MistSkies.ClearDay, WindField.direction
+		row.RainAt = 290
+		WindField.direction = function() return 0.6, -0.8 end
+		frame(0, 0.05)
+		local side = assert(SkySystem.rainSide(), "no side for the rain")
+		assert(math.abs(side.X - 0.8) < 0.01 and math.abs(side.Z - 0.6) < 0.01, "the rain is not to the right of the wind")
+		local painted = (math.deg(math.atan2(side.X, -side.Z)) - 90 + sky.SkyboxOrientation.Y) % 360
+		assert(math.abs(painted - 290) < 0.1, "the painted rain is not at the rain side: " .. painted)
+		row.RainAt, WindField.direction = nil, wind
+		frame(0, 0.05)
+		assert(SkySystem.rainSide() == nil, "rain without a storm")
+	end
+	look.MistSkies.ClearDusk = was
+	-- at dawn: a card straight in front of a painted giant counts as over it, one in the open blue does not, and the giant hides the sun behind it
+	now.clock = 7.5
+	for _ = 1, 900 do frame(0, 0.05) end
+	-- the dawn keeps its open place for the suns: the red one is not gone behind clouds for long
+	local gone = 0
+	for hour = 6.3, 7.95, 0.05 do
+		now.clock = hour
+		frame(0, 0.05)
+		local d = SkySystem.directions().red
+		if SkySystem._veil(d.X, d.Y, d.Z) > 0.6 then gone += 3 end
+	end
+	print("red sun behind the dawn's painted clouds for " .. gone .. " game minutes of 99")
+	assert(gone <= 40, "the dawn hides its sun")
+	now.clock = 7.5
+	frame(0, 0.05)
+	local dawnAt = look.MistSkies.ClearDawn.SunAt
+	look.MistSkies.ClearDawn.SunAt = nil
+	local north = math.deg(SkySystem._cfg.SkyDrift.North)
+	local giant = NightClouds.Giants.MistClearDawn[1]
+	local function toward(painted, high)
+		local a = math.rad(painted - north - sky.SkyboxOrientation.Y)
+		return Vector3.new(math.sin(a), high, -math.cos(a)) * 1200
+	end
+	assert(SkySystem.giantBehind(toward(giant[1], 0.4), 800, 400) > 0.9, "a cloud in front of a giant is not seen")
+	assert(SkySystem.giantBehind(toward(giant[1] + 65, 0.4), 800, 400) < 0.3, "a cloud in the open blue counts as in front of a giant")
+	assert(SkySystem.giantBehind(toward(giant[1], 1.2), 800, 400) == 0, "a cloud high over a giant counts as in front of it")
+	local red = SkySystem.directions().red
+	local time = workspace.GetServerTimeNow
+	local function turnTo(painted)
+		workspace.GetServerTimeNow = function() return (painted - north - math.deg(math.atan2(red.X, -red.Z))) % 360 * 60 / SkySystem._cfg.SkyDrift.DegreesPerMinute end
+		frame(0, 0.05)
+	end
+	local function hidden() return SkySystem._veil(red.X, math.tan(math.rad(12)) * math.sqrt(red.X ^ 2 + red.Z ^ 2), red.Z) end
+	turnTo(giant[1])
+	assert(hidden() > 0.4, "a painted giant hides no sun: " .. hidden())
+	turnTo(giant[1] + 60)
+	assert(hidden() < 0.2, "open sky hides the sun: " .. hidden())
+	workspace.GetServerTimeNow = time
+	look.MistSkies.ClearDawn.SunAt = dawnAt
+	Lighting:SetAttribute("MistSky", nil)
+end
 -- how far apart the two suns stand through the day
 local gaps = {}
 for h = 6.25, 17.75, 0.5 do
@@ -248,12 +329,12 @@ print(string.format("ok: %d frames (behind a cloud: red sun %d, blue sun %d, moo
 
 
 def sources(tails={}, more=()):
-    parts = [module(n, tail=tails.get(n, "")) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem", *more)]
+    parts = [module(n, tail=tails.get(n, "")) for n in ("ElysiumTheme", "WeatherData", "ConstellationData", "StarSky", "NightClouds", "HorizonData", "HorizonRing", "SkyPainter", "SkyOutline", "SkyDisc", "SkySystem", *more)]
     return re.sub(r'require\(ReplicatedStorage:WaitForChild\("(\w+)"\)\)', r"\1", "".join(parts))
 
 
 def bundle():
-    return MOCK + sources({"SkySystem": "Sky._bodies = bodies"}, ("CloudShapes", "CloudCards")) + DRIVE
+    return MOCK + sources({"SkySystem": "Sky._bodies, Sky._cfg, Sky._veil = bodies, CFG, paintedVeil"}, ("CloudShapes", "CloudPaint", "CloudCards")) + DRIVE
 
 
 if __name__ == "__main__":

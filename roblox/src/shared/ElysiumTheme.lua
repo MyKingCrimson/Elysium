@@ -265,6 +265,23 @@ UI.Sky = {
 	-- END SKIES
 	-- The flat cloud cards CloudCards.lua moves round the camera (painted by
 	-- roblox/tools/paint_cloud_cards.py; near white, tinted by each sky's Cloud colour).
+	-- Skies of the mist and awe look: each stands in for the sky of the same name while the look is on
+	-- (Lighting attribute MistSky, 0 or 1; unset = MistSkyOn). A sky without one, every night among them, stays as it is.
+	MistSkyOn = true,
+	-- BEGIN MIST SKIES (generated)
+	MistSkies = {
+		ClearDawn = { Lf = "rbxassetid://98541687206001", Bk = "rbxassetid://139801891925105", Rt = "rbxassetid://86312418831536", Ft = "rbxassetid://139776911352257", Up = "rbxassetid://88987853104493", Haze = hex("#DDBEC6"), Cloud = hex("#FBDCC0"), SunAt = 45 },
+		ClearDay = { Lf = "rbxassetid://71310200564649", Bk = "rbxassetid://98357511775172", Rt = "rbxassetid://102620365402678", Ft = "rbxassetid://96291674584304", Up = "rbxassetid://110533616080710", Haze = hex("#DACEDA"), Cloud = hex("#FAEBD8") },
+		ClearDusk = { Lf = "rbxassetid://115935363172340", Bk = "rbxassetid://113805714383324", Rt = "rbxassetid://87517789713662", Ft = "rbxassetid://106287743419844", Up = "rbxassetid://120619048727451", Haze = hex("#C5B1A9"), Cloud = hex("#D0D0BC"), SunAt = 238, HazeSun = hex("#FAB689"), HazeAway = hex("#91ACCA") },
+		ClearNight = { Lf = "rbxassetid://71304353931598", Bk = "rbxassetid://123150287864566", Rt = "rbxassetid://103602777548815", Ft = "rbxassetid://91037204037621", Up = "rbxassetid://93804990711269", Haze = hex("#33276A"), Cloud = hex("#8478C8") },
+		CloudyDawn = { Lf = "rbxassetid://125305354472679", Bk = "rbxassetid://132294323697561", Rt = "rbxassetid://83743842803272", Ft = "rbxassetid://70934275640185", Up = "rbxassetid://113074170011872", Haze = hex("#D2B6C4"), Cloud = hex("#F6D6C0") },
+		CloudyDay = { Lf = "rbxassetid://73371094608127", Bk = "rbxassetid://140283558177766", Rt = "rbxassetid://84736971903438", Ft = "rbxassetid://135365601380920", Up = "rbxassetid://93864880674409", Haze = hex("#CCC0D2"), Cloud = hex("#F4E5D4") },
+		CloudyDusk = { Lf = "rbxassetid://110494001806387", Bk = "rbxassetid://115688802901830", Rt = "rbxassetid://135891570054438", Ft = "rbxassetid://89059227591407", Up = "rbxassetid://132062784585187", Haze = hex("#B7A8A4"), Cloud = hex("#CCC6B4"), SunAt = 222, HazeSun = hex("#E7AB86"), HazeAway = hex("#88A6C3") },
+		FullMoon = { Lf = "rbxassetid://134162339192073", Bk = "rbxassetid://120434964805257", Rt = "rbxassetid://105828540361926", Ft = "rbxassetid://101034095151790", Up = "rbxassetid://88558812170781", Haze = hex("#443E88"), Cloud = hex("#C8C4F0") },
+		StormDawn = { Lf = "rbxassetid://129443196182223", Bk = "rbxassetid://120741709273414", Rt = "rbxassetid://115747777766067", Ft = "rbxassetid://115146424395684", Up = "rbxassetid://97258428837860", Haze = hex("#74767E"), Cloud = hex("#8A8A90"), RainAt = 290 },
+		StormDay = { Lf = "rbxassetid://132081307284662", Bk = "rbxassetid://96089882070307", Rt = "rbxassetid://88340865799333", Ft = "rbxassetid://106348892568883", Up = "rbxassetid://99705693428600", Haze = hex("#626B76"), Cloud = hex("#767F8A"), RainAt = 290 },
+	},
+	-- END MIST SKIES
 	-- BEGIN CLOUD CARDS (generated)
 	CloudCards = { Images = { "rbxassetid://73735234330723", "rbxassetid://131877029797729", "rbxassetid://86856640708238", "rbxassetid://70566928264232", "rbxassetid://87739428526774", "rbxassetid://112041970152485" } },
 	-- END CLOUD CARDS
@@ -282,7 +299,24 @@ UI.Sky = {
 		{ Skybox = "Vellum", Bright = 0.95, Density = 0.03, Haze = 0.3, Saturation = -0.03, Stars = 0.9 },
 		{ Skybox = "Smoke", Bright = 0.84, Density = 0.06, Haze = 0.5, Saturation = -0.08, Stars = 1.15 },
 	},
-	Stars = { Color = UI.Color.Ink, Line = UI.Color.InkSoft },
+	-- StarSky. The night stays as dark as it is: only points of light are bright.
+	Stars = {
+		Color = UI.Color.Ink, Line = UI.Color.InkSoft,
+		-- what a nameless star is, by share of all of them
+		Tints = {
+			{ Share = 0.40, Color = UI.Color.Ink },
+			{ Share = 0.26, Color = hex("#C9DAF4") }, -- cold and far
+			{ Share = 0.16, Color = hex("#F6E3BC") }, -- old gold
+			{ Share = 0.10, Color = hex("#A9C2F0") }, -- kin of the blue sun
+			{ Share = 0.08, Color = hex("#F0B79C") }, -- kin of the red giant
+		},
+		-- the brightest star of each figure carries its god's colour (names: ConstellationData Of)
+		Figures = {
+			Aranyi = hex("#BFE0C6"), ["The Warden of the Way"] = hex("#F2D898"), Agni = hex("#F7B98A"), Thalasys = hex("#A8CDEE"),
+			Asthopholes = hex("#F4E2B0"), Vargos = hex("#E4E8F4"), Hadad = hex("#C6C0F2"), ["The Hatching"] = hex("#F0B0A6"),
+		},
+		GardenA = hex("#A9D8B4"), GardenB = hex("#EFD79A"), -- the Garden Planets: one green, one the colour of ripe corn
+	},
 	-- Added to the place's own "old book" ColorCorrection; weather, season and
 	-- the hour (each key's Sat and Tint) add to it.
 	Grade = { Saturation = -0.15, Contrast = 0 },
@@ -295,7 +329,7 @@ UI.Sky = {
 		Painted = {
 			-- by day the disc burns from a pale heart through Alarm red to a wine rim, so a blue sky still shows a RED giant (VFX critic)
 			DayCentre = hex("#FFC590"), DayEdge = hex("#D9502F"), DayRim = hex("#7E2420"), DayGlow = hex("#F0835A"), DayHot = hex("#FFCFA0"), DayFlare = hex("#F27A4A"),
-			DuskCentre = hex("#F0683E"), DuskEdge = hex("#C62A26"), DuskRim = hex("#74202A"), DuskGlow = hex("#F8765A"), DuskHot = hex("#FF9A6A"), DuskFlare = hex("#FF7A54"),
+			DuskCentre = hex("#F0683E"), DuskEdge = hex("#C62A26"), DuskRim = hex("#A02C2C"), DuskGlow = hex("#F8765A"), DuskHot = hex("#FF9A6A"), DuskFlare = hex("#FF7A54"),
 			Haze = hex("#D8544E"), -- the wide flat band along the horizon at the wine hour
 			Wine = hex("#C4483C"), -- the lower limb below about 8 degrees
 		},
@@ -307,7 +341,7 @@ UI.Sky = {
 		Painted = { Centre = hex("#FFFFFF"), Edge = hex("#9CC8FF"), Rim = hex("#4A80D0"), Glow = UI.Color.Tide, Rays = hex("#DCEAFA"), Ring = UI.Color.Tide, Hot = hex("#EEF6FF"), Halo = UI.Color.Tide },
 	},
 	BlueHour = { Tint = UI.Color.Tide, Strength = 0.45 },
-	Moon = { Tint = UI.Color.Ink, Sea = hex("#9A9DA9"), Halo = UI.Color.Ink, GiltRim = UI.Color.Gold, Earthshine = UI.Color.Tide },
+	Moon = { Tint = UI.Color.Ink, Sea = hex("#9A9DA9"), Halo = UI.Color.Ink, Glow = hex("#B4BCE6"), Silver = hex("#E4EAFF"), GiltRim = UI.Color.Gold, Earthshine = UI.Color.Tide },
 	Lightning = { Ambient = UI.Color.Ink, Outdoor = UI.Vellum.Surface, Bolt = UI.Vellum.Surface, Light = UI.Color.Ink },
 	Clouds = { Fair = UI.Vellum.Surface2, Storm = rgb(66, 61, 56), MapFair = UI.Vellum.Surface2, MapStorm = rgb(86, 80, 74) },
 	-- fog tint (design system `fog`): FogService and GroundMist; night uses the dark value.

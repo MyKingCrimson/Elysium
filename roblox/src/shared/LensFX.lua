@@ -34,6 +34,8 @@ local CFG = {
 		red = { size = 0.085, alpha = 1 },
 		blue = { size = 0.034, alpha = 0.85 },
 	},
+	-- a low red sun keeps its own colour: the pale glow of the day laid a white heart over its face (VFX critic, Dec 24)
+	Low = { whiten = 0.12, alpha = 0.35 }, -- alpha: share of the glow, the core and the streak that stays; the ghosts keep theirs
 	Glow = { size = 4.2, alpha = 0.42 },
 	Core = { size = 1.0, alpha = 0.55 },
 	Streak = { size = 5.2, thick = 0.1, alpha = 0.7 },
@@ -58,6 +60,7 @@ local CFG = {
 		Name = "EyeAdaptation",
 		Gain = 0.22, -- brightness added per unit of light the eye is not used to yet
 		Limit = 0.12, -- never brighter or darker than this
+		Dim = 0.8, -- darker is a share of the picture (Limit * Dim at most), never a subtraction: that turned shade under trees pitch black
 		ToLight = 1.5, -- seconds to get used to more light
 		ToDark = 4, -- and to less
 		Step = 0.004, -- the effect is only written when it moved this much
@@ -68,8 +71,8 @@ local CFG = {
 	},
 }
 
-type Piece = { label: GuiObject, kind: string, at: number, size: number, alpha: number, wide: number, open: number, target: number }
-type Sun = { key: string, pieces: { Piece }, seen: number, shown: number, size: number, alpha: number }
+type Piece = { label: GuiObject, kind: string, part: string, at: number, size: number, alpha: number, wide: number, open: number, target: number }
+type Sun = { key: string, high: number, pieces: { Piece }, seen: number, shown: number, size: number, alpha: number }
 
 local LensFX = {}
 
@@ -94,9 +97,19 @@ local function ramp(range: { number }, value: number): number
 	return math.clamp((value - range[1]) / (range[2] - range[1]), 0, 1)
 end
 
-local function sunColour(key: string, part: string): Color3
-	local look = if key == "red" then Theme.Sky.RedGiant else Theme.Sky.BlueDwarf
-	return look[part]:Lerp(Color3.new(1, 1, 1), CFG.Whiten)
+-- high: 1 for the sun of the day, 0 for the low red one
+local function sunColour(key: string, part: string, high: number): Color3
+	local white = Color3.new(1, 1, 1)
+	if key ~= "red" then return Theme.Sky.BlueDwarf[part]:Lerp(white, CFG.Whiten) end
+	local low = Theme.Sky.RedGiant.Painted[if part == "Core" then "DuskHot" else "DuskGlow"]:Lerp(white, CFG.Low.whiten)
+	return low:Lerp(Theme.Sky.RedGiant[part]:Lerp(white, CFG.Whiten), high)
+end
+
+-- The same turn from the red sun to the sun of the day as its face (SkySystem.CFG.RedGiant.High), in fiftieths.
+local function height(key: string, direction: Vector3): number
+	if key ~= "red" then return 1 end
+	local t = ramp(Sky.CFG.RedGiant.High, direction.Y)
+	return math.floor(t * t * (3 - 2 * t) * 50 + 0.5) / 50
 end
 
 local function makePiece(parent: Instance, kind: string, colour: Color3): GuiObject
@@ -135,15 +148,15 @@ local function build(level: number): ScreenGui
 	screen.Enabled = false
 	for key, look in CFG.Suns :: { [string]: { size: number, alpha: number } } do
 		local pieces: { Piece } = {}
-		local glow, core = sunColour(key, "Glow"), sunColour(key, "Core")
-		table.insert(pieces, { label = makePiece(screen, "glow", glow), kind = "glow", at = 0, size = CFG.Glow.size, alpha = CFG.Glow.alpha, wide = 1, open = 1, target = 1 })
-		table.insert(pieces, { label = makePiece(screen, "glow", core), kind = "glow", at = 0, size = CFG.Core.size, alpha = CFG.Core.alpha, wide = 1, open = 1, target = 1 })
-		table.insert(pieces, { label = makePiece(screen, "streak", glow), kind = "streak", at = 0, size = CFG.Streak.size, alpha = CFG.Streak.alpha, wide = CFG.Streak.thick, open = 1, target = 1 })
+		local glow, core = sunColour(key, "Glow", 1), sunColour(key, "Core", 1)
+		table.insert(pieces, { label = makePiece(screen, "glow", glow), kind = "glow", part = "Glow", at = 0, size = CFG.Glow.size, alpha = CFG.Glow.alpha, wide = 1, open = 1, target = 1 })
+		table.insert(pieces, { label = makePiece(screen, "glow", core), kind = "glow", part = "Core", at = 0, size = CFG.Core.size, alpha = CFG.Core.alpha, wide = 1, open = 1, target = 1 })
+		table.insert(pieces, { label = makePiece(screen, "streak", glow), kind = "streak", part = "Glow", at = 0, size = CFG.Streak.size, alpha = CFG.Streak.alpha, wide = CFG.Streak.thick, open = 1, target = 1 })
 		for index = 1, math.min(CFG.Ghosts[level + 1] or 0, #CFG.GhostList) do
 			local ghost = CFG.GhostList[index]
-			table.insert(pieces, { label = makePiece(screen, ghost.kind, if ghost.kind == "glow" then core else glow), kind = ghost.kind, at = ghost.at, size = ghost.size, alpha = ghost.alpha, wide = 1, open = 1, target = 1 })
+			table.insert(pieces, { label = makePiece(screen, ghost.kind, if ghost.kind == "glow" then core else glow), kind = ghost.kind, part = if ghost.kind == "glow" then "Core" else "Glow", at = ghost.at, size = ghost.size, alpha = ghost.alpha, wide = 1, open = 1, target = 1 })
 		end
-		table.insert(suns, { key = key, pieces = pieces, seen = 0, shown = 0, size = look.size, alpha = look.alpha })
+		table.insert(suns, { key = key, high = 1, pieces = pieces, seen = 0, shown = 0, size = look.size, alpha = look.alpha })
 	end
 	screen.Parent = player:WaitForChild("PlayerGui")
 	return screen
@@ -210,6 +223,15 @@ local function drawSun(sun: Sun, camera: Camera, direction: Vector3?, dt: number
 	local view = camera.ViewportSize
 	local short = math.min(view.X, view.Y)
 	local on = point :: Vector3
+	local high = height(sun.key, direction :: Vector3)
+	if high ~= sun.high then
+		sun.high = high
+		for _, piece in sun.pieces do
+			local colour = sunColour(sun.key, piece.part, high)
+			if piece.label:IsA("ImageLabel") then piece.label.ImageColor3 = colour else piece.label.BackgroundColor3 = colour end
+		end
+	end
+	local calm = CFG.Low.alpha + (1 - CFG.Low.alpha) * high
 	local at = Vector2.new(on.X, on.Y)
 	local middle = view / 2
 	local base = short * sun.size
@@ -230,7 +252,7 @@ local function drawSun(sun: Sun, camera: Camera, direction: Vector3?, dt: number
 		local label = piece.label
 		label.Position = UDim2.fromOffset(spot.X, spot.Y)
 		label.Size = UDim2.fromOffset(size, size * piece.wide)
-		setTransparency(label, 1 - math.clamp(piece.alpha * sun.alpha * sun.shown * piece.open * CFG.Strength, 0, 1))
+		setTransparency(label, 1 - math.clamp(piece.alpha * (if piece.at == 0 then calm else 1) * sun.alpha * sun.shown * piece.open * CFG.Strength, 0, 1))
 		if not label.Visible then label.Visible = true end
 	end
 end
@@ -258,7 +280,9 @@ local function adapt(dt: number, directions: { [string]: Vector3 })
 	if math.abs(wanted - written) < CFG.Eye.Step and not (wanted == 0 and written ~= 0) then return end
 	if math.abs(wanted) < CFG.Eye.Step then wanted = 0 end
 	written = wanted
-	effect.Brightness = wanted
+	effect.Brightness = math.max(wanted, 0)
+	local left = 1 + math.min(wanted, 0) * CFG.Eye.Dim
+	effect.TintColor = Color3.new(left, left, left)
 	effect.Enabled = wanted ~= 0
 end
 
