@@ -13,7 +13,7 @@ local SPOTS = {
 	{ "deeper in the wood", eye = Vector3.new(-2989, 241, 3002), at = Vector3.new(-2921, 255, 3169) },
 	{ "elder oak", eye = Vector3.new(-2600, 222, -1450), at = Vector3.new(-2496, 275, -1366) },
 	{ "under the elder oak", eye = Vector3.new(-2520, 228, -1392), at = Vector3.new(-2496, 232, -1366) },
-	{ "Hearthholm", eye = Vector3.new(-3000, 216, 1935), at = Vector3.new(-2910, 225, 1917) },
+	{ "Hearthholm", eye = Vector3.new(-6885, 138, 4826), at = Vector3.new(-6800, 134, 4780) },
 	{ "Vessina", city = "Vessina Sangrata" },
 	{ "Auramvale", city = "Auramvale" },
 }
