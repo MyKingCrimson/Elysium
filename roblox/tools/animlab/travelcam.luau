@@ -11,7 +11,7 @@ RaycastParams = { new = function() return {} end }
 local wall, over = nil, false -- wall = distance behind the head
 local cam = { FieldOfView = 70, CameraType = "CameraTypeCustom", Focus = {} }
 workspace = { CurrentCamera = cam,
-	Raycast = function(_, _, dir) if dir.X == 0 and dir.Z == 0 then return over or nil end return nil end,
+	Raycast = function(_, _, dir) if dir.X == 0 and dir.Z == 0 then return over and { Distance = 30, Instance = { Name = "Roof", Size = Vector3.new(20, 20, 20), IsA = function() return false end } } or nil end return nil end,
 	Spherecast = function(_, from, radius, dir)
 		if not wall then return nil end
 		local w = wall - radius

@@ -313,7 +313,8 @@ K.CLEAR = {
 	Pad = 0.1, -- (proposed) studs kept from the arm, half a blade's width with it
 	Soft = 0.5, -- (proposed) studs before the arm in which the turn begins
 	Most = 84, -- degrees at most
-	In = 26, Out = 11, -- how quickly it goes and comes back (per second)
+	In = 45, Out = 11, -- how quickly it goes and comes back (per second)
+	Hold = 3, -- a dash takes over only once most of its pose is there: until then the arm still comes out of the carry
 }
 local CLEAR = K.CLEAR
 local UPPER_ARM = Vector3.new(1, 1.17, 1)
@@ -325,6 +326,7 @@ function K.clearArm(elbow, wrist, grip, side, size, state, key, dt, share)
 	if not (e0 and w0) then return end
 	local fore = e0 * elbow.Transform * e1:Inverse() * w0 -- the wrist's joint in the upper arm's space
 	local goal = 0
+	share = math.min(share * CLEAR.Hold, 1)
 	if share > 0 then
 		local g = fore * wrist.Transform * w1:Inverse() * grip
 		local half = (size or UPPER_ARM) / 2 + Vector3.one * CLEAR.Pad
@@ -362,6 +364,62 @@ function K.clearArm(elbow, wrist, grip, side, size, state, key, dt, share)
 	if axis.Magnitude < 1e-3 then return end
 	local spin = fore.Rotation
 	wrist.Transform = spin:Inverse() * CFrame.fromAxisAngle(axis.Unit, math.rad(turn)) * spin * wrist.Transform
+end
+
+-- The point (or the butt) of a carried weapon stays above the ground: where it would dig in, the wrist lifts it just far enough,
+-- in the direction it already lies. Follows the pose exactly, so nothing lags or springs. Looks only.
+K.FLOOR = {
+	Gap = 0.12, -- (proposed) studs kept above the ground
+	Soft = 0.3, -- (proposed) studs before that in which the lift begins
+	Trail = 0.15, -- a blade that hangs straight down is lifted towards the back
+	Ease = 9, -- how quickly it is let go and taken up when an attack takes the hand (per second)
+}
+local FLOOR = K.FLOOR
+-- fore: the forearm's frame in the world; grip: the weapon's frame in the hand; tip, butt: how far it reaches either way;
+-- ground: the height under the feet; back: the way behind the body. state[key] holds the share between frames.
+function K.clearFloor(fore, wrist, grip, tip, butt, ground, back, state, key, dt, share)
+	local on = state[key] or 0
+	on += (share - on) * (1 - math.exp(-dt * FLOOR.Ease))
+	state[key] = on
+	local w0, w1 = jointFrames(wrist)
+	if on < 0.01 or not w0 then return end
+	local pre = fore * w0
+	local g = pre * wrist.Transform * w1:Inverse() * grip
+	local b, long = g.UpVector, tip
+	if b.Y > 0 then b, long = -b, butt end
+	local short = ground + FLOOR.Gap - (g.Position.Y + b.Y * long) -- studs the end is too low
+	if short <= -FLOOR.Soft or long < 0.1 then return end
+	local lift = if short < FLOOR.Soft then (short + FLOOR.Soft) ^ 2 / (4 * FLOOR.Soft) else short
+	if long ~= tip then lift *= math.clamp((0.9 + b.Y) / 0.3, 0, 1) end -- a shaft held upright stands on its butt
+	local y = math.clamp(b.Y + lift * on / long, -1, 0.2)
+	local flat = Vector3.new(b.X, 0, b.Z) + back * (if long == tip then FLOOR.Trail else -FLOOR.Trail)
+	if y <= b.Y or flat.Magnitude < 1e-3 then return end
+	local to = flat.Unit * math.sqrt(1 - y * y) + Vector3.yAxis * y
+	local axis = b:Cross(to)
+	if axis.Magnitude < 1e-3 then return end
+	local spin = pre.Rotation
+	wrist.Transform = spin:Inverse() * CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, b:Dot(to))) * spin * wrist.Transform
+end
+
+local LEFT_ARM, RIGHT_ARM = { "R", "W", "LS", "LE" }, { "R", "W", "RS", "RE" }
+-- How much of the lift a weapon gets: long two-handed ones are led by the body in a dash, and a great blade rests on the
+-- shoulder, where a turn of the wrist would lay it into the back.
+function K.floorShare(wdef, full)
+	if not wdef.LeftHand then return 1 end
+	return if wdef.Carry == "greatsword" then 0 else 1 - full
+end
+
+-- The forearm's frame in the world from this frame's joints (the parts still stand where the last frame left them).
+function K.forearm(root, joints, left)
+	local cf = root.CFrame
+	for _, key in ipairs(if left then LEFT_ARM else RIGHT_ARM) do
+		local j = joints[key]
+		local c0, c1
+		if j then c0, c1 = jointFrames(j) end
+		if not c0 then return nil end
+		cf = cf * c0 * j.Transform * c1:Inverse()
+	end
+	return cf
 end
 
 return K

@@ -845,6 +845,7 @@ local CFG = {
 	Skin = 1, Thin = 2.5, -- distance kept from walls; posts thinner than this never move the camera
 	Probe = 0.6, Wide = 2.4, -- the wide probe draws the view in gently before a wall is reached, the narrow one is the limit
 	Ahead = 0.35, AheadMost = 0.4, -- on the move or while the view turns, the walls of this many seconds from now draw it in by up to this share
+	Shoulder = 0.9, -- in a passage: distance kept between the shoulder view and the wall beside or the ceiling above, before the view has to come closer
 	WallSoft = 6, WallHard = 22, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
 	ZoomRate = 6, -- the player's zoom is followed softly
 }
@@ -880,6 +881,8 @@ local lastFight, lastTouch, lastParkour, walkedFor, nextLook = -99, -99, -99, 0,
 local roof, roofSince, tall = false, 0, 0
 local health = math.huge
 local room: Glide = { x = 1, v = 0 } -- share of the way back that no wall takes
+local beside: Glide = { x = 1, v = 0 } -- share of the way to the side, and up, that no wall or ceiling takes
+local above: Glide = { x = 1, v = 0 }
 local lastPitch = nil :: number?
 local lastLook, swing = Vector3.zAxis, 0 -- how fast the view turns sideways, smoothed (radians a second)
 local lens, shown = nil :: number?, 0 -- the lens the rest of the game wants; ours lies on top only while the frame is drawn
@@ -897,17 +900,22 @@ local function fighting(char: Model): boolean
 	return (s ~= nil and not QUIET[string.lower(tostring(s))]) or (p ~= nil and not QUIET[string.lower(tostring(p))])
 end
 
+-- a wall, a rock, the ground: something that moves the view (not a person, a post or a tree)
+local function solid(part: BasePart): boolean
+	local size = part.Size
+	return part.Name ~= "Trunk" and (part:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2)
+end
+
 -- how much of the way back is free; thin things and trees are looked past
 local function freeWay(from: Vector3, way: Vector3, radius: number): number
 	local start, left = from, way
 	for _ = 1, 4 do
 		local hit = workspace:Spherecast(start, radius, left, params)
 		if not hit then return 1 end
-		local size = (hit.Instance :: BasePart).Size
-		local tree = hit.Instance.Name == "Trunk"
-		if tree then
-			CLEAR.mark(hit.Instance :: BasePart)
-		elseif hit.Instance:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2 then
+		local part = hit.Instance :: BasePart
+		if part.Name == "Trunk" then
+			CLEAR.mark(part)
+		elseif solid(part) then
 			return math.clamp(((start - from).Magnitude + hit.Distance - v("Skin")) / way.Magnitude, 0.05, 1)
 		end
 		local past = hit.Distance + 1.5
@@ -916,6 +924,24 @@ local function freeWay(from: Vector3, way: Vector3, radius: number): number
 		left -= left.Unit * past
 	end
 	return 1
+end
+
+-- How much of a step sideways or up is free, with a little room to spare; quickly in, slowly out. used: what the view already
+-- takes of that way. Second result: the room between the view and that wall.
+local function freeStep(g: Glide, from: Vector3, way: Vector3, used: number, dt: number): (number, number)
+	local long = way.Magnitude
+	if long < 0.05 then return g.x, math.huge end
+	local keep = v("Shoulder")
+	local hit = workspace:Raycast(from, way.Unit * (used + long + v("Wide")), params)
+	if hit and not solid(hit.Instance :: BasePart) then hit = nil end
+	local free = if hit then math.clamp((hit.Distance - used - keep) / long, 0, 1) else 1
+	if free < g.x then
+		g.x += (free - g.x) * (1 - math.exp(-dt * v("WallSoft")))
+		g.v = 0
+	else
+		glide(g, free, v("WallOut"), dt)
+	end
+	return g.x, if hit then hit.Distance - used - g.x * long else math.huge
 end
 
 local TravelCam = {}
@@ -973,6 +999,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	local ownZoom = (cam.CFrame.Position - cam.Focus.Position).Magnitude
 	if e < 0.001 and g < 0.001 then
 		lastPitch, zoom, risen, room.x, room.v = nil, ownZoom, 0, 1, 0
+		beside.x, beside.v, above.x, above.v = 1, 0, 1, 0
 		return
 	end
 	zoom += (ownZoom - zoom) * (1 - math.exp(-dt * v("ZoomRate")))
@@ -1008,8 +1035,16 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 
 	-- only our own offset is added, so the landing dip and other camera moves stay
 	local focus = cam.Focus.Position
-	local dir = cf.Position - focus - cf.LookVector * back.x * far + cf.RightVector * (side.x * e + v("FightSide") * g) + Vector3.yAxis * (up.x * e + v("FightUp") * g)
-	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, v("Wide"))
+	-- in a doorway, a passage or under a low ceiling the view gives up its place over the shoulder first and comes closer only after that
+	local overSide = cf.RightVector * (side.x * e + v("FightSide") * g)
+	local overUp = Vector3.yAxis * (up.x * e + v("FightUp") * g)
+	local upShare, upRoom = freeStep(above, focus, overUp, math.max(0, cf.Position.Y - focus.Y), dt)
+	overUp *= upShare
+	local sideShare, sideRoom = freeStep(beside, focus, overSide, 0, dt)
+	overSide *= sideShare
+	local wide = math.clamp(math.min(upRoom, sideRoom) - 0.2, v("Probe"), v("Wide")) -- (a wall the view runs along is no wall in its way)
+	local dir = cf.Position - focus - cf.LookVector * back.x * far + overSide + overUp
+	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, wide)
 	-- round a corner the wall comes from the side: look where the camera will stand in a moment
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	swing += (math.clamp(lastLook:Angle(look, Vector3.yAxis) / math.max(dt, 1 / 240), -4, 4) - swing) * (1 - math.exp(-dt * 10))
@@ -1126,6 +1161,24 @@ local function wrapRad(a) return (a + math.pi) % TAU - math.pi end
 
 ---------------------------------------------------------------------------
 -- CARRY POSES: the upper body while travelling with a weapon out of guard.
+]=] }, { [=[
+	-- flat of the blade resting on the right shoulder
+	greatsword = { pose = { RS = { 40, 0, 18 }, RE = { 128, 0, 0 }, RW = { -25, 0, 0 } },
+		run = { RS = { 46, 0, 20 }, RE = { 124, 0, 0 }, RW = { -22, 0, 0 } }, swing = { 0.08, 0.8 } },
+	-- upright at the side; levelled at the trail when running
+	spear = { pose = { RS = { 8, 0, 12 }, RE = { 30, 0, 0 }, RW = { 40, 0, 0 } },
+		run = { RS = { -10, 0, 14 }, RE = { 70, 0, 0 }, RW = { -55, 0, 0 } }, swing = { 0.15, 0.9 } },
+	-- low and forward, ready
+	dagger = { pose = { RS = { -10, 0, 10 }, RE = { 55, 0, 0 }, RW = { -60, 0, 0 } },
+]=], [=[
+	-- flat of the blade resting on the right shoulder
+	greatsword = { pose = { RS = { 40, 0, 18 }, RE = { 128, 0, 0 }, RW = { -25, 0, 0 } },
+		run = { RS = { 46, 0, 20 }, RE = { 124, 0, 0 }, RW = { -22, 0, 0 } }, swing = { 0.08, 0.8 } },
+	-- upright at the side, the fist at the ribs so the butt clears the ground; levelled at the trail when running
+	spear = { pose = { RS = { 24, 0, 12 }, RE = { 84, 0, 0 }, RW = { -30, 0, 0 } },
+		run = { RS = { -10, 0, 14 }, RE = { 70, 0, 0 }, RW = { -55, 0, 0 } }, swing = { 0.15, 0.9 } },
+	-- low and forward, ready
+	dagger = { pose = { RS = { -10, 0, 10 }, RE = { 55, 0, 0 }, RW = { -60, 0, 0 } },
 ]=] }, { [=[
 
 function L.new()
@@ -2556,7 +2609,8 @@ K.CLEAR = {
 	Pad = 0.1, -- (proposed) studs kept from the arm, half a blade's width with it
 	Soft = 0.5, -- (proposed) studs before the arm in which the turn begins
 	Most = 84, -- degrees at most
-	In = 26, Out = 11, -- how quickly it goes and comes back (per second)
+	In = 45, Out = 11, -- how quickly it goes and comes back (per second)
+	Hold = 3, -- a dash takes over only once most of its pose is there: until then the arm still comes out of the carry
 }
 local CLEAR = K.CLEAR
 local UPPER_ARM = Vector3.new(1, 1.17, 1)
@@ -2568,6 +2622,7 @@ function K.clearArm(elbow, wrist, grip, side, size, state, key, dt, share)
 	if not (e0 and w0) then return end
 	local fore = e0 * elbow.Transform * e1:Inverse() * w0 -- the wrist's joint in the upper arm's space
 	local goal = 0
+	share = math.min(share * CLEAR.Hold, 1)
 	if share > 0 then
 		local g = fore * wrist.Transform * w1:Inverse() * grip
 		local half = (size or UPPER_ARM) / 2 + Vector3.one * CLEAR.Pad
@@ -2605,6 +2660,62 @@ function K.clearArm(elbow, wrist, grip, side, size, state, key, dt, share)
 	if axis.Magnitude < 1e-3 then return end
 	local spin = fore.Rotation
 	wrist.Transform = spin:Inverse() * CFrame.fromAxisAngle(axis.Unit, math.rad(turn)) * spin * wrist.Transform
+end
+
+-- The point (or the butt) of a carried weapon stays above the ground: where it would dig in, the wrist lifts it just far enough,
+-- in the direction it already lies. Follows the pose exactly, so nothing lags or springs. Looks only.
+K.FLOOR = {
+	Gap = 0.12, -- (proposed) studs kept above the ground
+	Soft = 0.3, -- (proposed) studs before that in which the lift begins
+	Trail = 0.15, -- a blade that hangs straight down is lifted towards the back
+	Ease = 9, -- how quickly it is let go and taken up when an attack takes the hand (per second)
+}
+local FLOOR = K.FLOOR
+-- fore: the forearm's frame in the world; grip: the weapon's frame in the hand; tip, butt: how far it reaches either way;
+-- ground: the height under the feet; back: the way behind the body. state[key] holds the share between frames.
+function K.clearFloor(fore, wrist, grip, tip, butt, ground, back, state, key, dt, share)
+	local on = state[key] or 0
+	on += (share - on) * (1 - math.exp(-dt * FLOOR.Ease))
+	state[key] = on
+	local w0, w1 = jointFrames(wrist)
+	if on < 0.01 or not w0 then return end
+	local pre = fore * w0
+	local g = pre * wrist.Transform * w1:Inverse() * grip
+	local b, long = g.UpVector, tip
+	if b.Y > 0 then b, long = -b, butt end
+	local short = ground + FLOOR.Gap - (g.Position.Y + b.Y * long) -- studs the end is too low
+	if short <= -FLOOR.Soft or long < 0.1 then return end
+	local lift = if short < FLOOR.Soft then (short + FLOOR.Soft) ^ 2 / (4 * FLOOR.Soft) else short
+	if long ~= tip then lift *= math.clamp((0.9 + b.Y) / 0.3, 0, 1) end -- a shaft held upright stands on its butt
+	local y = math.clamp(b.Y + lift * on / long, -1, 0.2)
+	local flat = Vector3.new(b.X, 0, b.Z) + back * (if long == tip then FLOOR.Trail else -FLOOR.Trail)
+	if y <= b.Y or flat.Magnitude < 1e-3 then return end
+	local to = flat.Unit * math.sqrt(1 - y * y) + Vector3.yAxis * y
+	local axis = b:Cross(to)
+	if axis.Magnitude < 1e-3 then return end
+	local spin = pre.Rotation
+	wrist.Transform = spin:Inverse() * CFrame.fromAxisAngle(axis.Unit, math.atan2(axis.Magnitude, b:Dot(to))) * spin * wrist.Transform
+end
+
+local LEFT_ARM, RIGHT_ARM = { "R", "W", "LS", "LE" }, { "R", "W", "RS", "RE" }
+-- How much of the lift a weapon gets: long two-handed ones are led by the body in a dash, and a great blade rests on the
+-- shoulder, where a turn of the wrist would lay it into the back.
+function K.floorShare(wdef, full)
+	if not wdef.LeftHand then return 1 end
+	return if wdef.Carry == "greatsword" then 0 else 1 - full
+end
+
+-- The forearm's frame in the world from this frame's joints (the parts still stand where the last frame left them).
+function K.forearm(root, joints, left)
+	local cf = root.CFrame
+	for _, key in ipairs(if left then LEFT_ARM else RIGHT_ARM) do
+		local j = joints[key]
+		local c0, c1
+		if j then c0, c1 = jointFrames(j) end
+		if not c0 then return nil end
+		cf = cf * c0 * j.Transform * c1:Inverse()
+	end
+	return cf
 end
 
 return K
@@ -3290,8 +3401,14 @@ local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true 
 				local left = weld.Part0 and weld.Part0.Name == "LeftHand" or weld.Part1 and weld.Part1.Name == "LeftHand"
 				local elbow, wrist = r.joints[left and "LE" or "RE"], r.joints[left and "LW" or "RW"]
 				local arm = char:FindFirstChild(left and "LeftUpperArm" or "RightUpperArm")
-				if elbow and wrist and arm and w and not w.LeftHand and (left or name == "EquippedWeapon") then
-					KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else 1 - (weights.full or 0)) -- (attacks and dashes keep clear by themselves)
+				if elbow and wrist and arm and w and (if left then w.OffHand ~= nil and w.OffHand.Kind == "weapon" else name == "EquippedWeapon") then
+					if not w.LeftHand or w.Carry == "sword" then
+						KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else (1 - (weights.full or 0)) * (if w.LeftHand then r.carryW else 1)) -- (attacks and dashes keep clear by themselves)
+					end
+					local fore = not riding and hum and root and KIN.forearm(root, r.joints, left)
+					if fore then
+						KIN.clearFloor(fore, wrist, base, w.Reach, w.Butt or 0.5, root.Position.Y - root.Size.Y / 2 - hum.HipHeight, -root.CFrame.LookVector, r, left and "floorL" or "floorR", dt, if p or char:GetAttribute("Swim") then 0 else KIN.floorShare(w, weights.full or 0))
+					end
 				end
 				local mine = (name == "OffHandWeapon") == (src2 == "L")
 ]=] }, { [=[

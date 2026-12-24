@@ -35,6 +35,7 @@ local CFG = {
 	Skin = 1, Thin = 2.5, -- distance kept from walls; posts thinner than this never move the camera
 	Probe = 0.6, Wide = 2.4, -- the wide probe draws the view in gently before a wall is reached, the narrow one is the limit
 	Ahead = 0.35, AheadMost = 0.4, -- on the move or while the view turns, the walls of this many seconds from now draw it in by up to this share
+	Shoulder = 0.9, -- in a passage: distance kept between the shoulder view and the wall beside or the ceiling above, before the view has to come closer
 	WallSoft = 6, WallHard = 22, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
 	ZoomRate = 6, -- the player's zoom is followed softly
 }
@@ -70,6 +71,8 @@ local lastFight, lastTouch, lastParkour, walkedFor, nextLook = -99, -99, -99, 0,
 local roof, roofSince, tall = false, 0, 0
 local health = math.huge
 local room: Glide = { x = 1, v = 0 } -- share of the way back that no wall takes
+local beside: Glide = { x = 1, v = 0 } -- share of the way to the side, and up, that no wall or ceiling takes
+local above: Glide = { x = 1, v = 0 }
 local lastPitch = nil :: number?
 local lastLook, swing = Vector3.zAxis, 0 -- how fast the view turns sideways, smoothed (radians a second)
 local lens, shown = nil :: number?, 0 -- the lens the rest of the game wants; ours lies on top only while the frame is drawn
@@ -87,17 +90,22 @@ local function fighting(char: Model): boolean
 	return (s ~= nil and not QUIET[string.lower(tostring(s))]) or (p ~= nil and not QUIET[string.lower(tostring(p))])
 end
 
+-- a wall, a rock, the ground: something that moves the view (not a person, a post or a tree)
+local function solid(part: BasePart): boolean
+	local size = part.Size
+	return part.Name ~= "Trunk" and (part:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2)
+end
+
 -- how much of the way back is free; thin things and trees are looked past
 local function freeWay(from: Vector3, way: Vector3, radius: number): number
 	local start, left = from, way
 	for _ = 1, 4 do
 		local hit = workspace:Spherecast(start, radius, left, params)
 		if not hit then return 1 end
-		local size = (hit.Instance :: BasePart).Size
-		local tree = hit.Instance.Name == "Trunk"
-		if tree then
-			CLEAR.mark(hit.Instance :: BasePart)
-		elseif hit.Instance:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2 then
+		local part = hit.Instance :: BasePart
+		if part.Name == "Trunk" then
+			CLEAR.mark(part)
+		elseif solid(part) then
 			return math.clamp(((start - from).Magnitude + hit.Distance - v("Skin")) / way.Magnitude, 0.05, 1)
 		end
 		local past = hit.Distance + 1.5
@@ -106,6 +114,24 @@ local function freeWay(from: Vector3, way: Vector3, radius: number): number
 		left -= left.Unit * past
 	end
 	return 1
+end
+
+-- How much of a step sideways or up is free, with a little room to spare; quickly in, slowly out. used: what the view already
+-- takes of that way. Second result: the room between the view and that wall.
+local function freeStep(g: Glide, from: Vector3, way: Vector3, used: number, dt: number): (number, number)
+	local long = way.Magnitude
+	if long < 0.05 then return g.x, math.huge end
+	local keep = v("Shoulder")
+	local hit = workspace:Raycast(from, way.Unit * (used + long + v("Wide")), params)
+	if hit and not solid(hit.Instance :: BasePart) then hit = nil end
+	local free = if hit then math.clamp((hit.Distance - used - keep) / long, 0, 1) else 1
+	if free < g.x then
+		g.x += (free - g.x) * (1 - math.exp(-dt * v("WallSoft")))
+		g.v = 0
+	else
+		glide(g, free, v("WallOut"), dt)
+	end
+	return g.x, if hit then hit.Distance - used - g.x * long else math.huge
 end
 
 local TravelCam = {}
@@ -163,6 +189,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	local ownZoom = (cam.CFrame.Position - cam.Focus.Position).Magnitude
 	if e < 0.001 and g < 0.001 then
 		lastPitch, zoom, risen, room.x, room.v = nil, ownZoom, 0, 1, 0
+		beside.x, beside.v, above.x, above.v = 1, 0, 1, 0
 		return
 	end
 	zoom += (ownZoom - zoom) * (1 - math.exp(-dt * v("ZoomRate")))
@@ -198,8 +225,16 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 
 	-- only our own offset is added, so the landing dip and other camera moves stay
 	local focus = cam.Focus.Position
-	local dir = cf.Position - focus - cf.LookVector * back.x * far + cf.RightVector * (side.x * e + v("FightSide") * g) + Vector3.yAxis * (up.x * e + v("FightUp") * g)
-	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, v("Wide"))
+	-- in a doorway, a passage or under a low ceiling the view gives up its place over the shoulder first and comes closer only after that
+	local overSide = cf.RightVector * (side.x * e + v("FightSide") * g)
+	local overUp = Vector3.yAxis * (up.x * e + v("FightUp") * g)
+	local upShare, upRoom = freeStep(above, focus, overUp, math.max(0, cf.Position.Y - focus.Y), dt)
+	overUp *= upShare
+	local sideShare, sideRoom = freeStep(beside, focus, overSide, 0, dt)
+	overSide *= sideShare
+	local wide = math.clamp(math.min(upRoom, sideRoom) - 0.2, v("Probe"), v("Wide")) -- (a wall the view runs along is no wall in its way)
+	local dir = cf.Position - focus - cf.LookVector * back.x * far + overSide + overUp
+	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, wide)
 	-- round a corner the wall comes from the side: look where the camera will stand in a moment
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
 	swing += (math.clamp(lastLook:Angle(look, Vector3.yAxis) / math.max(dt, 1 / 240), -4, 4) - swing) * (1 - math.exp(-dt * 10))
