@@ -57,8 +57,8 @@ function SeaLight.path(air: Air, vx: number, vy: number, vz: number, away: numbe
 	end
 	local wide = P.Wide * ahead + P.Near / away
 	local side = abs(vx * air.fz - vz * air.fx) / wide
-	-- looking down steeper than the sun stands, there is nothing left to mirror
-	local reach = (1 - smooth((vy - max(air.y, 0) - 0.02) / 0.3)) * smooth((away - P.Close[1]) / (P.Close[2] - P.Close[1]))
+	-- looking down steeper than the sun stands, there is little left to mirror
+	local reach = (1 - (1 - P.Hollow) * smooth((vy - max(air.y, 0) - 0.02) / 0.3)) * smooth((away - P.Close[1]) / (P.Close[2] - P.Close[1]))
 	if side >= 1.6 or reach <= 0 then
 		return 0
 	end
@@ -120,7 +120,10 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 		local P, S = LIGHT.Path, air.sun
 		local faces = smooth((nx * air.fx + nz * air.fz) * 5 + 0.1)
 		local road = min(path * air.road * P.Most, 1) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
-		r, g, b = r + (S[1] - r) * road, g + (S[2] - g) * road, b + (S[3] - b) * road
+		local E, core = P.Edge, smooth((path - 0.35) / 0.6)
+		r += (S[1] * (E[1] + (1 - E[1]) * core) - r) * road
+		g += (S[2] * (E[2] + (1 - E[2]) * core) - g) * road
+		b += (S[3] * (E[3] + (1 - E[3]) * core) - b) * road
 	end
 	return min(r, 1), min(g, 1), min(b, 1)
 end

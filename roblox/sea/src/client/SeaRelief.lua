@@ -2,7 +2,7 @@
 --!native
 -- Purpose: ripples that catch sun and sky on the water's meshes without a triangle more: a SurfaceAppearance of small pictures, its relief changing a few times a second.
 -- Dependencies: SeaConfig.Relief and Look, SeaPaint, AssetService's editable images. Client only.
--- Public: new(level) -> relief or nil (the painted ripples then do alone), relief:dress(part) -> boolean, relief:step(now, grey 0..1), relief:destroy()
+-- Public: new(level) -> relief or nil (the painted ripples then do alone), relief:dress(part, close) -> boolean (close = the water round the camera), relief:step(now, grey 0..1), relief:destroy()
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,10 +30,10 @@ function SeaRelief.new(level: number): any
 	local loop = SeaPaint.relief(RELIEF.Size, RELIEF.Frames[level + 1], 7, RELIEF.Slope, RELIEF.Down)
 	local veil = picture(LOOK.Texture, SeaPaint.veil(SeaPaint.ripples(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth)))
 	local normal = picture(RELIEF.Size, loop.pictures[1])
-	local shine = SeaPaint.shine(RELIEF.Size, 19, RELIEF.Smooth, RELIEF.Rough)
-	local rough = picture(RELIEF.Size, shine)
-	local self = setmetatable({ loop = loop, veil = veil, normal = normal, rough = rough, shine = shine, storm = 0, rate = RELIEF.Rate[level + 1], shown = 1 }, SeaRelief)
-	if not (veil and normal and rough) then
+	local far, near = SeaPaint.shine(RELIEF.Size, 19, RELIEF.Smooth, RELIEF.Rough), SeaPaint.shine(RELIEF.Size, 19, RELIEF.Smooth + RELIEF.Close, RELIEF.Rough + RELIEF.Close)
+	local rough, close = picture(RELIEF.Size, far), picture(RELIEF.Size, near)
+	local self = setmetatable({ loop = loop, veil = veil, normal = normal, rough = rough, close = close, far = far, near = near, storm = 0, rate = RELIEF.Rate[level + 1], shown = 1 }, SeaRelief)
+	if not (veil and normal and rough and close) then
 		self:destroy() -- the device's memory for editable pictures is spent
 		return nil
 	end
@@ -41,12 +41,12 @@ function SeaRelief.new(level: number): any
 end
 
 -- The corners' colours shine through where the veil is clear: that is what AlphaMode Overlay does with them.
-function SeaRelief.dress(self: any, part: MeshPart): boolean
+function SeaRelief.dress(self: any, part: MeshPart, close: boolean): boolean
 	local ok, look = pcall(function()
 		return (AssetService :: any):CreateSurfaceAppearanceAsync({
 			ColorMap = Content.fromObject(self.veil),
 			NormalMap = Content.fromObject(self.normal),
-			RoughnessMap = Content.fromObject(self.rough),
+			RoughnessMap = Content.fromObject(if close then self.close else self.rough),
 		})
 	end)
 	if not ok or not look then
@@ -65,13 +65,15 @@ local function dull(self: any, grey: number)
 		return
 	end
 	self.storm = storm
-	local out = buffer.create(buffer.len(self.shine))
-	for at = 0, buffer.len(out) - 4, 4 do
-		local value = buffer.readu8(self.shine, at)
-		value = math.floor(value + (RELIEF.Storm * 255 - value) * storm + 0.5)
-		buffer.writeu32(out, at, 0xFF000000 + value * 0x010101)
+	for _, pair in { { self.rough, self.far }, { self.close, self.near } } do
+		local out = buffer.create(buffer.len(pair[2]))
+		for at = 0, buffer.len(out) - 4, 4 do
+			local value = buffer.readu8(pair[2], at)
+			value = math.floor(value + (RELIEF.Storm * 255 - value) * storm + 0.5)
+			buffer.writeu32(out, at, 0xFF000000 + value * 0x010101)
+		end
+		pair[1]:WritePixelsBuffer(Vector2.zero, pair[1].Size, out)
 	end
-	self.rough:WritePixelsBuffer(Vector2.zero, self.rough.Size, out)
 end
 
 function SeaRelief.step(self: any, now: number, grey: number)
@@ -91,7 +93,7 @@ function SeaRelief.destroy(self: any)
 	if self.loop.painter then
 		pcall(task.cancel, self.loop.painter)
 	end
-	for _, name in { "veil", "normal", "rough" } do
+	for _, name in { "veil", "normal", "rough", "close" } do
 		if self[name] then
 			self[name]:Destroy()
 			self[name] = nil

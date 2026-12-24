@@ -194,7 +194,7 @@ Config.Look = {
 	StrokeTone = 0.86, StrokeDepth = 0.75, -- mean brightness and strength of the painted ripples; the flat pieces carry none and are toned down as much
 	Swell = 256, SwellTile = 2048, SwellDark = 0.2, -- the picture of long swell on the flat pieces: pixels, studs per repeat, how strong
 	FoamClear = 0.02, -- the foam sheet's own transparency: the engine only fades corners above 0.01
-	Texture = 256, StrokeTile = 118, CoarseFrom = 3, LaceTile = 46, -- picture size in pixels, studs per repeat; from ring CoarseFrom on the ripples double in size, so that they never turn into glitter
+	Texture = 256, StrokeTile = 59, StrokeFrom = 2, LaceTile = 46, LaceFrom = 3, -- picture size in pixels, studs per repeat; from ring StrokeFrom (LaceFrom) on the ripples (foam) double in size with every ring, so that they never turn into glitter
 	Shine = 0.06, -- reflectance of the water, near and far
 	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
@@ -202,9 +202,10 @@ Config.Look = {
 
 -- Ripples that catch the light without a single triangle: a relief on the water's own meshes, moving as a loop of small pictures.
 -- On = false gives the plain painted ripples back. Slope = mean steepness, Smooth and Rough = how sharply calm and wind-ruffled patches mirror (0 = a mirror),
+-- Close = so much duller within the first ring round the camera, where a glint would fill half the screen,
 -- Storm = every patch under a storm's covered sky: no sparkle there,
 -- Rate = pictures a second and Frames in one loop by quality level (0 = the relief stands still), Down = turns the relief's north and south round.
-Config.Relief = { On = true, Slope = 0.2, Smooth = 0.3, Rough = 0.48, Storm = 0.62, Size = 256, Frames = { 1, 16, 32, 32 }, Rate = { 0, 5, 10, 10 }, Down = false }
+Config.Relief = { On = true, Slope = 0.19, Smooth = 0.36, Rough = 0.52, Close = 0.1, Storm = 0.9, Size = 256, Frames = { 1, 16, 32, 32 }, Rate = { 0, 5, 10, 10 }, Down = false }
 
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
@@ -213,8 +214,9 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 -- Through = light inside a thin crest, ThroughSun = more of it with the sun behind.
 Config.Light = {
 	Sky = 0.85, SkyMost = 0.36, Rough = 0.035, Through = 0.6, ThroughSun = 1.2,
-	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid
-	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 4.2, Along = 1.5, Drift = 0.35, Most = 0.72, Low = 0.6, Fade = { 1500, 2040 } },
+	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid,
+	-- Hollow = what is left of it where a wave turns away from the sun, Edge = its weaker parts are this much warmer
+	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 4.2, Along = 1.5, Drift = 0.35, Most = 0.72, Low = 0.6, Hollow = 0.3, Edge = { 1, 0.74, 0.5 }, Fade = { 1500, 2040 } },
 	-- pale mist that lies in the troughs between far crests
 	Mist = { From = 160, Full = 1100, Most = 0.55, High = 34 },
 	Shelf = 0.2, -- clear shallow water glows this much brighter: the light comes back from the sand
@@ -1875,8 +1877,8 @@ function SeaLight.path(air: Air, vx: number, vy: number, vz: number, away: numbe
 	end
 	local wide = P.Wide * ahead + P.Near / away
 	local side = abs(vx * air.fz - vz * air.fx) / wide
-	-- looking down steeper than the sun stands, there is nothing left to mirror
-	local reach = (1 - smooth((vy - max(air.y, 0) - 0.02) / 0.3)) * smooth((away - P.Close[1]) / (P.Close[2] - P.Close[1]))
+	-- looking down steeper than the sun stands, there is little left to mirror
+	local reach = (1 - (1 - P.Hollow) * smooth((vy - max(air.y, 0) - 0.02) / 0.3)) * smooth((away - P.Close[1]) / (P.Close[2] - P.Close[1]))
 	if side >= 1.6 or reach <= 0 then
 		return 0
 	end
@@ -1938,7 +1940,10 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 		local P, S = LIGHT.Path, air.sun
 		local faces = smooth((nx * air.fx + nz * air.fz) * 5 + 0.1)
 		local road = min(path * air.road * P.Most, 1) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
-		r, g, b = r + (S[1] - r) * road, g + (S[2] - g) * road, b + (S[3] - b) * road
+		local E, core = P.Edge, smooth((path - 0.35) / 0.6)
+		r += (S[1] * (E[1] + (1 - E[1]) * core) - r) * road
+		g += (S[2] * (E[2] + (1 - E[2]) * core) - g) * road
+		b += (S[3] * (E[3] + (1 - E[3]) * core) - b) * road
 	end
 	return min(r, 1), min(g, 1), min(b, 1)
 end
@@ -2987,6 +2992,13 @@ function SeaPaint.relief(size: number, frames: number, seed: number, slope: numb
 		waves[i] = { kx = kx, kz = kz, x = kx / long * steep, z = kz / long * steep, phase = rng:NextInteger(0, TURN - 1), turns = math.max(math.round(math.sqrt(long) * 0.5), 1) }
 	end
 	local strength = slope / math.sqrt(sum)
+	-- calmer and livelier places, so that the repeats don't line up like cloth
+	local wide, torn = noise(rng, 3, 4), noise(rng, 8, 7)
+	local gust = table.create(size * size, 0)
+	for i = 0, size * size - 1 do
+		local u, v = i % size / size, i // size / size
+		gust[i + 1] = clamp(0.95 + 0.7 * wide(u, v) + 0.45 * torn(u, v), 0.35, 1.6)
+	end
 	local scale = TURN / size
 	local tilt = if down then -strength else strength
 	local out: { buffer } = {}
@@ -3006,7 +3018,8 @@ function SeaPaint.relief(size: number, frames: number, seed: number, slope: numb
 					sx += w.x * c
 					sz += w.z * c
 				end
-				sx, sz = sx * strength, sz * tilt
+				local force = gust[y * size + x + 1]
+				sx, sz = sx * strength * force, sz * tilt * force
 				local m = 127 / math.sqrt(1 + sx * sx + sz * sz)
 				buffer.writeu32(picture, (y * size + x) * 4, 0xFF000000 + floor(127.5 + m) * 0x10000 + floor(127.5 + sz * m) * 0x100 + floor(127.5 - sx * m))
 			end
@@ -3492,7 +3505,7 @@ return SeaGlint
 --!native
 -- Purpose: ripples that catch sun and sky on the water's meshes without a triangle more: a SurfaceAppearance of small pictures, its relief changing a few times a second.
 -- Dependencies: SeaConfig.Relief and Look, SeaPaint, AssetService's editable images. Client only.
--- Public: new(level) -> relief or nil (the painted ripples then do alone), relief:dress(part) -> boolean, relief:step(now, grey 0..1), relief:destroy()
+-- Public: new(level) -> relief or nil (the painted ripples then do alone), relief:dress(part, close) -> boolean (close = the water round the camera), relief:step(now, grey 0..1), relief:destroy()
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3520,10 +3533,10 @@ function SeaRelief.new(level: number): any
 	local loop = SeaPaint.relief(RELIEF.Size, RELIEF.Frames[level + 1], 7, RELIEF.Slope, RELIEF.Down)
 	local veil = picture(LOOK.Texture, SeaPaint.veil(SeaPaint.ripples(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth)))
 	local normal = picture(RELIEF.Size, loop.pictures[1])
-	local shine = SeaPaint.shine(RELIEF.Size, 19, RELIEF.Smooth, RELIEF.Rough)
-	local rough = picture(RELIEF.Size, shine)
-	local self = setmetatable({ loop = loop, veil = veil, normal = normal, rough = rough, shine = shine, storm = 0, rate = RELIEF.Rate[level + 1], shown = 1 }, SeaRelief)
-	if not (veil and normal and rough) then
+	local far, near = SeaPaint.shine(RELIEF.Size, 19, RELIEF.Smooth, RELIEF.Rough), SeaPaint.shine(RELIEF.Size, 19, RELIEF.Smooth + RELIEF.Close, RELIEF.Rough + RELIEF.Close)
+	local rough, close = picture(RELIEF.Size, far), picture(RELIEF.Size, near)
+	local self = setmetatable({ loop = loop, veil = veil, normal = normal, rough = rough, close = close, far = far, near = near, storm = 0, rate = RELIEF.Rate[level + 1], shown = 1 }, SeaRelief)
+	if not (veil and normal and rough and close) then
 		self:destroy() -- the device's memory for editable pictures is spent
 		return nil
 	end
@@ -3531,12 +3544,12 @@ function SeaRelief.new(level: number): any
 end
 
 -- The corners' colours shine through where the veil is clear: that is what AlphaMode Overlay does with them.
-function SeaRelief.dress(self: any, part: MeshPart): boolean
+function SeaRelief.dress(self: any, part: MeshPart, close: boolean): boolean
 	local ok, look = pcall(function()
 		return (AssetService :: any):CreateSurfaceAppearanceAsync({
 			ColorMap = Content.fromObject(self.veil),
 			NormalMap = Content.fromObject(self.normal),
-			RoughnessMap = Content.fromObject(self.rough),
+			RoughnessMap = Content.fromObject(if close then self.close else self.rough),
 		})
 	end)
 	if not ok or not look then
@@ -3555,13 +3568,15 @@ local function dull(self: any, grey: number)
 		return
 	end
 	self.storm = storm
-	local out = buffer.create(buffer.len(self.shine))
-	for at = 0, buffer.len(out) - 4, 4 do
-		local value = buffer.readu8(self.shine, at)
-		value = math.floor(value + (RELIEF.Storm * 255 - value) * storm + 0.5)
-		buffer.writeu32(out, at, 0xFF000000 + value * 0x010101)
+	for _, pair in { { self.rough, self.far }, { self.close, self.near } } do
+		local out = buffer.create(buffer.len(pair[2]))
+		for at = 0, buffer.len(out) - 4, 4 do
+			local value = buffer.readu8(pair[2], at)
+			value = math.floor(value + (RELIEF.Storm * 255 - value) * storm + 0.5)
+			buffer.writeu32(out, at, 0xFF000000 + value * 0x010101)
+		end
+		pair[1]:WritePixelsBuffer(Vector2.zero, pair[1].Size, out)
 	end
-	self.rough:WritePixelsBuffer(Vector2.zero, self.rough.Size, out)
 end
 
 function SeaRelief.step(self: any, now: number, grey: number)
@@ -3581,7 +3596,7 @@ function SeaRelief.destroy(self: any)
 	if self.loop.painter then
 		pcall(task.cancel, self.loop.painter)
 	end
-	for _, name in { "veil", "normal", "rough" } do
+	for _, name in { "veil", "normal", "rough", "close" } do
 		if self[name] then
 			self[name]:Destroy()
 			self[name] = nil
@@ -3623,7 +3638,7 @@ local LOOK = Config.Look
 local REACH = LOOK.Reach
 local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
-type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number }
+type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, coarse: number, lift: number, tile: number }
 type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
 
 local folder: Folder?
@@ -3671,14 +3686,14 @@ local function picture(pixels: buffer): EditableImage?
 end
 
 -- keep(x, z) chooses the triangles by their middle, given in studs from the grid's middle.
-local function sheet(ox: number, oz: number, tile: number, lift: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
+local function sheet(ox: number, oz: number, tile: number, coarse: number, lift: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
 	local mesh = AssetService:CreateEditableMesh()
 	if not mesh then
 		return nil -- the device's memory for editable meshes is spent
 	end
 	local s = surface
 	local mine: { [number]: number } = {}
-	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile }
+	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile, coarse = coarse }
 	local function corner(i: number): number
 		local n = mine[i]
 		if not n then
@@ -3716,7 +3731,7 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, dress: 
 		if keep((s.gx[a] + s.gx[b] + s.gx[c]) / 3, (s.gz[a] + s.gz[b] + s.gz[c]) / 3) then
 			local id = face(corner(a), corner(b), corner(c))
 			-- the finest corner tells which ring the triangle belongs to
-			local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - LOOK.CoarseFrom + 1, 0)
+			local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - coarse + 1, 0)
 			mesh:SetFaceUVs(id, { uv(a, size), uv(b, size), uv(c, size) })
 		end
 	end
@@ -3885,7 +3900,7 @@ end
 
 -- The pictures lie on the sea, not on the grid: when the grid jumps, their corners move on by as much.
 local function slidePicture(target: Sheet)
-	local wrap = target.tile * 2 ^ math.max(LOOK.Rings - LOOK.CoarseFrom + 1, 0) -- the largest repeat, a multiple of all others
+	local wrap = target.tile * 2 ^ math.max(LOOK.Rings - target.coarse + 1, 0) -- the largest repeat, a multiple of all others
 	local x, z = surface.cx % wrap, surface.cz % wrap
 	local values = table.create(#target.uvs)
 	for n, at in target.uvAt do
@@ -4118,16 +4133,20 @@ local function build(level: number): boolean
 		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 0, cursor = surface.first[i] }
 	end
 	relief = SeaRelief.new(level)
-	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
-		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, function(part)
+	-- four quarters, and with a relief the first ring for itself: right before the camera the water must sparkle less
+	local inner = if relief then REACH / 2 ^ (LOOK.Rings - 1) else 0
+	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 }, if relief then { 0, 0 } else nil } do
+		local close = q[1] == 0
+		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, LOOK.StrokeFrom, 0, function(part)
 			part.Name = "Water"
 			part.Reflectance = LOOK.Shine
 			part.Color = Color3.new(1, 1, 1) -- under a relief the corners' colours are multiplied by it
-			if not (relief and relief:dress(part)) and strokes then
+			if not (relief and relief:dress(part, close)) and strokes then
 				part.TextureContent = Content.fromObject(strokes)
 			end
 		end, function(x, z)
-			return x * q[1] > 0 and z * q[2] > 0
+			local near = math.max(math.abs(x), math.abs(z)) < inner
+			return if close then near else x * q[1] > 0 and z * q[2] > 0 and not near
 		end)
 		if not made then
 			clear()
@@ -4137,7 +4156,7 @@ local function build(level: number): boolean
 	end
 	if laceLook then
 		local half = REACH / 2 ^ (LOOK.Rings - LOOK.Foam[level])
-		foam = sheet(0, 0, LOOK.LaceTile, 0.12, function(part)
+		foam = sheet(0, 0, LOOK.LaceTile, LOOK.LaceFrom, 0.12, function(part)
 			part.Name = "Foam"
 			part.TextureContent = laceLook
 			part.Transparency = LOOK.FoamClear

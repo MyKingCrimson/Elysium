@@ -102,6 +102,13 @@ function SeaPaint.relief(size: number, frames: number, seed: number, slope: numb
 		waves[i] = { kx = kx, kz = kz, x = kx / long * steep, z = kz / long * steep, phase = rng:NextInteger(0, TURN - 1), turns = math.max(math.round(math.sqrt(long) * 0.5), 1) }
 	end
 	local strength = slope / math.sqrt(sum)
+	-- calmer and livelier places, so that the repeats don't line up like cloth
+	local wide, torn = noise(rng, 3, 4), noise(rng, 8, 7)
+	local gust = table.create(size * size, 0)
+	for i = 0, size * size - 1 do
+		local u, v = i % size / size, i // size / size
+		gust[i + 1] = clamp(0.95 + 0.7 * wide(u, v) + 0.45 * torn(u, v), 0.35, 1.6)
+	end
 	local scale = TURN / size
 	local tilt = if down then -strength else strength
 	local out: { buffer } = {}
@@ -121,7 +128,8 @@ function SeaPaint.relief(size: number, frames: number, seed: number, slope: numb
 					sx += w.x * c
 					sz += w.z * c
 				end
-				sx, sz = sx * strength, sz * tilt
+				local force = gust[y * size + x + 1]
+				sx, sz = sx * strength * force, sz * tilt * force
 				local m = 127 / math.sqrt(1 + sx * sx + sz * sz)
 				buffer.writeu32(picture, (y * size + x) * 4, 0xFF000000 + floor(127.5 + m) * 0x10000 + floor(127.5 + sz * m) * 0x100 + floor(127.5 - sx * m))
 			end
