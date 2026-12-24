@@ -1,0 +1,269 @@
+--!strict
+-- Purpose: how the feral Drake looks at a moment on this client: walk, look, tails, his moves from the clips, the light of whoever leads, and the snow that trembles before his tail comes.
+-- Dependencies: DrakeRig, DrakeData, DrakeClips, CreatureClips, CreatureDust, ObjectPool, QualityService. CreaturePoses.Drake is this.
+-- Public: Parts, new(seed), update(body, dt, since) -> pose, origin, nil, dark, fade; show(...), drop(body): as CreaturePoses describes them.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RIG = require(ReplicatedStorage:WaitForChild("DrakeRig")) :: any
+local DRAKE = require(ReplicatedStorage:WaitForChild("DrakeData")) :: any
+local BOOK = require(ReplicatedStorage:WaitForChild("DrakeClips")) :: any
+local CLIPS = require(ReplicatedStorage:WaitForChild("CreatureClips")) :: any
+local DUST = require(ReplicatedStorage:WaitForChild("CreatureDust")) :: any
+local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+
+local CFG = {
+	Ease = { Move = 0.3, Rest = 0.45 }, -- seconds into a move, and back out of it
+	Follow = 5, -- how fast the walk follows how fast he goes
+	Full = 4, Turning = 26, -- studs a second from which on he walks with his whole weight; studs from his middle to his feet, for steps on the spot
+	Look = { Most = 1.15, Speed = 2.2, Down = 0.35 }, -- radians his neck turns at most, how fast it follows, radians it bends down or up
+	Breath = 2.7, -- seconds
+	Warm = 0.9, Cool = 0.6, -- seconds in which the light in him grows and goes
+	Rest = 0.35, Own = 0.55, Cover = 0.85, -- how brightly whoever leads shines when nothing happens; his own two eyes; how much of the painted eye the full light hides
+	Clods = { [0] = 10, 18, 30, 42 }, Clod = 0.7, Hop = 0.9, -- pieces of trembling snow per quality level, their size and how high they hop, studs
+	Far = 200, -- studs from which on no snow trembles
+}
+local NECK = { "Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6", "Head" }
+local MOUTH = { "Hips", "Waist", "Rib", "Chest", "Neck1", "Neck2", "Neck3", "Neck4", "Neck5", "Neck6", "Head", "Jaw" }
+-- the clip that belongs to a mode; a strike has its own in the attribute Move
+local PLAYS = { roar = "Roar", shift = "Shift", flinch = "Flinch", stunned = "Flinch", dying = "Flinch" }
+
+local DrakePoses = { Parts = RIG.Parts }
+
+function DrakePoses.new(seed: number): any
+	return {
+		pose = {}, mix = CLIPS.mix(), seed = seed, tails = seed * 137 % BOOK.Frames.Tails, steps = 0, walk = 0, look = 0, nod = 0, breath = seed % 3,
+		glow = { Red = 0, Blue = 0, Green = 0, Ochre = 0 }, clip = nil, at = nil,
+	}
+end
+
+-- Where he stands: under his root, or on the path of the clip that carries him.
+local function origin(body: any, clip: string?, since: number): CFrame
+	local model = body.model
+	local from, to = model:GetAttribute("From"), model:GetAttribute("To")
+	local path = clip and BOOK.Paths[clip]
+	if path and typeof(from) == "CFrame" and typeof(to) == "CFrame" then
+		local ahead, left, yaw = CLIPS.path(path, since * 60)
+		local low = (to.Y - from.Y) * math.clamp(since * 60 / BOOK.Frames[clip], 0, 1)
+		return from * CFrame.new(-left, 0, -ahead) * CFrame.Angles(0, yaw, 0) + Vector3.new(0, low, 0)
+	end
+	return body.root.CFrame * CFrame.new(0, -body.lift, 0)
+end
+
+local function turned(pose: { [string]: CFrame }, name: string, yaw: number, nod: number)
+	local cf = pose[name]
+	if cf then pose[name] = CFrame.Angles(0, yaw, 0) * CFrame.Angles(nod, 0, 0) * cf.Rotation + cf.Position end
+end
+
+-- His mouth, seen from the spot on the ground under him.
+local function mouth(pose: { [string]: CFrame }): CFrame
+	local parts, cf, before = RIG.Parts, CFrame.identity, Vector3.zero
+	for _, name in MOUTH do
+		local pivot = parts[name].pivot
+		cf = cf * CFrame.new(pivot - before) * (pose[name] or CFrame.identity)
+		before = pivot
+	end
+	return cf * RIG.Mouth
+end
+
+function DrakePoses.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame, any, number?, number?)
+	local own, state, model = body.own, body.state, body.model
+	local mode, at = model:GetAttribute("Mode") :: string, model:GetAttribute("At")
+	local dying = body.hum.Health <= 0
+	local clip: string? = if dying then PLAYS.dying elseif mode == "strike" then model:GetAttribute("Move") else PLAYS[mode]
+	if clip and since * 60 >= BOOK.Frames[clip] and not dying then clip = nil end
+	local key = clip and at
+	if clip ~= state.clip or key ~= state.at then
+		CLIPS.start(state.mix, if clip then CFG.Ease.Move else CFG.Ease.Rest)
+		state.clip, state.at = clip, key
+	end
+	local only = own.only
+	local pose = state.pose
+	local place = origin(body, clip, since)
+
+	-- how fast he goes and turns, from where he is drawn
+	local was = own.place
+	if was and dt > 0 and not clip then
+		local way = was:PointToObjectSpace(place.Position)
+		local _, about = was:ToObjectSpace(place):ToEulerAnglesYXZ()
+		local ease = 1 - math.exp(-CFG.Follow * dt)
+		own.speed += (math.clamp(-way.Z / dt, -20, 40) - own.speed) * ease
+		own.turn += (math.clamp(about / dt, -3, 3) - own.turn) * ease
+	else
+		own.speed, own.turn = own.speed or 0, own.turn or 0
+	end
+	own.place = place
+	local pace = if own.speed < -0.5 then own.speed else own.speed + math.abs(own.turn) * CFG.Turning * 0.5
+	state.steps = (state.steps + pace * dt / DRAKE.Stride) % 1
+	state.breath = (state.breath + dt / CFG.Breath) % 1
+
+	if clip then
+		BOOK.Book:sample(clip, if dying then math.min(since * 60, BOOK.DownAt) else since * 60, pose, only)
+	else
+		-- standing and walking, by how fast he goes
+		local walk = math.clamp(math.abs(pace) / CFG.Full, 0, 1)
+		walk = walk * walk * (3 - 2 * walk)
+		if walk > 0.001 then BOOK.Book:sample("Walk", state.steps * BOOK.Frames.Walk, pose, only) end
+		if walk < 0.999 then
+			local stand = own.stand or {}
+			own.stand = stand
+			BOOK.Book:sample("Stand", 0, stand, only)
+			for name, cf in stand do pose[name] = if walk > 0.001 then cf:Lerp(pose[name], walk) else cf end
+			-- he breathes, chest first, belly after it
+			local swell = math.sin(state.breath * 2 * math.pi) * (1 - walk)
+			local later = math.sin((state.breath - 0.12) * 2 * math.pi) * (1 - walk)
+			for name, share in RIG.Breathes do
+				if pose[name] then pose[name] += share * (if name == "Belly" then later else swell) end
+			end
+			turned(pose, "Chest", 0, 0.012 * swell)
+			turned(pose, "Neck2", 0, -0.02 * later)
+		end
+		state.tails = (state.tails + dt * 60) % BOOK.Frames.Tails
+		BOOK.Book:sample("Tails", state.tails, pose, only)
+	end
+
+	-- his neck follows whoever he hunts, except while a clip has the word
+	local head = body.prey and body.prey:FindFirstChild("Head")
+	local want, bend = 0, 0
+	if head and not clip then
+		local to = place:PointToObjectSpace(head.Position) - RIG.Parts.Neck1.pivot
+		want = math.clamp(math.atan2(-to.X, -to.Z), -CFG.Look.Most, CFG.Look.Most)
+		if to.Z > 0 then want = math.sign(-to.X) * CFG.Look.Most end
+		bend = math.clamp(math.atan2(to.Y, Vector3.new(to.X, 0, to.Z).Magnitude) + 0.2, -CFG.Look.Down, CFG.Look.Down) * 0.5
+	end
+	local ease = 1 - math.exp(-CFG.Look.Speed * dt)
+	state.look += (want - state.look) * ease
+	state.nod += (bend - state.nod) * ease
+	if math.abs(state.look) > 0.002 then
+		for _, name in NECK do turned(pose, name, state.look / #NECK, state.nod / #NECK) end
+	end
+
+	CLIPS.apply(state.mix, pose, dt)
+	own.since = since
+	if not dying then return pose, place end
+	own.gone = (own.gone or 0) + dt
+	return pose, place, nil, 0.75 * math.clamp(own.gone / 3, 0, 1)
+end
+
+---------------------------------------------------------------------------
+-- The light in him, his mouth, and the snow
+---------------------------------------------------------------------------
+local clods = POOL.new(function(): Instance
+	local part = Instance.new("Part")
+	part.Name, part.Anchored, part.Material = "Clod", true, Enum.Material.Snow
+	part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = false, false, false, false
+	return part
+end, 64)
+
+local function mouthOf(body: any): Attachment
+	local at = body.root:FindFirstChild("BreathMouth")
+	if not at then
+		at = Instance.new("Attachment")
+		at.Name = "BreathMouth"
+		at.Parent = body.root
+	end
+	return at :: Attachment
+end
+
+-- How brightly each of the four shines now.
+local function shine(body: any, dt: number, dark: number, faded: number)
+	local own, state, model = body.own, body.state, body.model
+	local mode, lead, move = model:GetAttribute("Mode"), model:GetAttribute("Lead") or DRAKE.Order[1], model:GetAttribute("Move")
+	local breath = if mode == "strike" then DRAKE.Breaths[move] else nil
+	local since = own.since or 0
+	for name, value in state.glow do
+		local want = if name == lead then CFG.Rest else 0
+		if name == lead and breath and since >= breath.warm and since < breath.to then want = 1 end
+		if mode == "roar" and name == lead then want = 0.8 end
+		if mode == "shift" then want = if name == model:GetAttribute("Next") and since > 0.5 then 1 else 0 end
+		local rate = dt / (if want > value then CFG.Warm else CFG.Cool)
+		state.glow[name] = value + math.clamp(want - value, -rate, rate)
+	end
+	local most, colour = 0, Color3.new()
+	for name, value in state.glow do
+		if value > most then most, colour = value, DRAKE.Leads[name] and DRAKE.Leads[name].color or Color3.new() end
+	end
+	-- the meshes of light lie over the painted cracks and eyes: clear when nothing stirs there. Only those of the detail that shows; CreatureMeshes hides the rest
+	local shape = body.meshes.shapes[""]
+	if not shape then return end
+	own.lights = own.lights or {}
+	for _, piece in shape.sets[shape.detail].pieces do
+		local who = piece:GetAttribute("Glows")
+		if not who then continue end
+		local value = if who == "Own" then CFG.Own elseif who == "Lead" then most else (state.glow[who] or 0) * CFG.Cover
+		local shade = if who == "Own" then DRAKE.Eyes elseif who == "Lead" then colour else (DRAKE.Leads[who] or DRAKE.Leads.Red).color
+		local shown = math.floor(value * (1 - math.max(dark, faded)) * 24 + 0.5) / 24
+		if own.lights[piece] ~= shown or own.detail ~= shape.detail then
+			own.lights[piece] = shown
+			piece.Color, piece.Transparency = shade, 1 - shown
+		end
+	end
+	own.detail = shape.detail
+end
+
+-- Where the tail will pass the snow shivers and slides, half a second before it.
+local function tremble(body: any, dist: number)
+	local own, model = body.own, body.model
+	local on = model:GetAttribute("Mode") == "strike" and model:GetAttribute("Move") == "Sweep" and dist < CFG.Far and body.hum.Health > 0
+	local since, arc = own.since or 0, BOOK.Arc
+	if own.clods and (not on or own.clodsOf ~= model:GetAttribute("At") or since > arc.to + 0.1) then
+		for _, clod in own.clods do clods:give(clod.part) end
+		own.clods = nil
+	end
+	if not on or since < arc.from - DRAKE.ArcSeconds or since > arc.to then return end
+	local from = model:GetAttribute("From")
+	if typeof(from) ~= "CFrame" then return end
+	if not own.clods then
+		own.clods, own.clodsOf = {}, model:GetAttribute("At")
+		local many = CFG.Clods[QualityService.GetLevel()] or CFG.Clods[3]
+		local random = Random.new(math.floor((own.clodsOf or 0) * 10) % 100000)
+		for k = 1, many do
+			local along = (k - 0.5) / many * (#arc.points - 1)
+			local i = math.floor(along)
+			local inner, outer = arc.points[i + 1], arc.points[math.min(i + 2, #arc.points)]
+			local u, out = along - i, random:NextNumber()
+			local a = Vector3.new(inner[1], 0, inner[2]):Lerp(Vector3.new(inner[3], 0, inner[4]), out)
+			local b = Vector3.new(outer[1], 0, outer[2]):Lerp(Vector3.new(outer[3], 0, outer[4]), out)
+			local hit = body.ground(from * a:Lerp(b, u), 10)
+			if not hit then continue end
+			local part = clods:take() :: Part
+			local size = CFG.Clod * random:NextNumber(0.5, 1.5)
+			part.Size, part.Color, part.Material = Vector3.new(size, size * 0.6, size), hit.Instance.Color, hit.Material
+			if hit.Instance:IsA("Terrain") then part.Color = hit.Instance:GetMaterialColor(hit.Material) end
+			part.Parent = workspace
+			local way = (from * b - from * a)
+			table.insert(own.clods, { part = part, at = hit.Position, when = arc.from + (arc.to - arc.from) * along / (#arc.points - 1), way = if way.Magnitude > 0.1 then way.Unit else Vector3.zero, phase = random:NextNumber(0, 6) })
+		end
+	end
+	for _, clod in own.clods do
+		local left = clod.when - since -- seconds until the tail is here
+		local near = math.clamp(1 - left / DRAKE.ArcSeconds, 0, 1)
+		local hop = math.abs(math.sin(since * 34 + clod.phase)) * near * CFG.Hop
+		if left <= 0 then -- and it is swept along
+			clod.part.Transparency = 1
+			if not clod.gone then
+				clod.gone = true
+				if clod.phase < 2.4 then DUST.line(clod.at, clod.at + clod.way * 9) end
+			end
+		else
+			clod.part.Transparency = 0
+			clod.part.CFrame = CFrame.new(clod.at + clod.way * near * near * 2.5 + Vector3.new(0, hop, 0)) * CFrame.Angles(hop, clod.phase, near)
+		end
+	end
+end
+
+function DrakePoses.show(body: any, dt: number, _now: number, dist: number, dark: number, faded: number)
+	local own = body.own
+	shine(body, dt, dark, faded)
+	mouthOf(body).CFrame = body.root.CFrame:ToObjectSpace(own.place * mouth(body.state.pose))
+	tremble(body, dist)
+	-- the bones of the mesh for this distance, for the next picture
+	local shape = body.meshes.shapes[""]
+	own.only = if shape and next(shape.sets[shape.detail].bones) then shape.sets[shape.detail].bones else nil
+end
+
+function DrakePoses.drop(body: any)
+	for _, clod in body.own.clods or {} do clods:give(clod.part) end
+	body.own.clods = nil
+end
+
+return DrakePoses
