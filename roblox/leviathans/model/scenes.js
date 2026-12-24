@@ -115,7 +115,7 @@ const COIL=[ // single coils: which, roll, slide in studs and when, path
  ['5_1',-2.0,-90,2.7,[[-.25,-1.5,1720],[.02,-.62,1690],[.58,-.32,1680],[1.22,-.52,1690],[1.8,-.3,1700]]],
  ['2_1',1.9,-60,3.6,[[-1.8,-.15,1380],[-1.15,-.38,1300],[-.72,-.95,1290],[-.3,-1.5,1300]]],
  ['8_1',2.1,60,2.0,[[-.62,1.6,1950],[-.22,.72,1950],[.12,.30,2140],[.70,-.10,2180],[1.05,-.75,2100],[1.2,-1.5,2000]]]];
-export const BL={eyes:1,k:-.7,bk:.35,r0:1.45,r1:-1.45};
+const PH={};export const BL={eyes:1,k:-.7,bk:.35,r0:1.45,r1:-1.45};
 S.blessing=async t=>{E.clearDis();for(const b of E.bodies)b.mesh.visible=false;const {uTimeK,...B0}=LOOK.hush;E.set({...B0,cloud:0,sunCol:'#9fc4cc',zen:'#04090c',hor:'#030708',glow:'#04090a',deep:'#020506',shal:'#123',sunDir:V(-.25,.86,-.42).normalize(),sunLow:0,sunSize:.0001,fogN:520,fogD:900,mistD:0,key:.62,dark:0,exp:1.25,hush:0,sat:.95});E.U.uTime.value=t;
  const me=at(.40,-.40,96).add(V(0,K(t,[[0,-3],[4,0],[9,1.2]]),0)),near=K(t,[[.2,0],[4.6,1]]);
  // the head comes first, the neck follows, the body last; it stops, looks, and sinks a little lower
@@ -135,7 +135,7 @@ S.blessing=async t=>{E.clearDis();for(const b of E.bodies)b.mesh.visible=false;c
   const ES=S_.e.map(([ex,ey,s,to],i)=>{let u=0,bd=9;for(let j=0;j<=200;j++){const c=p.at(j/200*p.L),d=Math.hypot(-c.x/c.z/TX-ex,(c.y/c.z/TY-ey)*.56);if(d<bd){bd=d;u=j/200}}const n=si*2+i,bl=[7.9,8.6,8.2,9.0,9.9,8.4,8.8,7.7,9.3,8.1,8.5,9.2][n],o=(BL.eyes&&!globalThis.NOEYES)?K(t,[[to-.5,0],[to+.5,.55],[to+.9,.48],[to+1.7,1],[bl,1],[bl+.13,n%3?.12:1],[bl+.42,1],[11.4+n*.12,1],[12.2+n*.12,0]]):0;return {s0:u*p.L,s,to,o,n}});
   const gap=s=>{let g=-4;for(const e of ES)g+=e.o*e.s*33*Math.exp(-Math.pow((s-e.s0)/Math.max(80,e.s*46),2));return g};
   const r0=Math.min(...S_.c.map(n=>CR[+n.split('_')[0]]))*CS;S_.c.forEach((n,i)=>{const sg=i?-1:1,r=CR[+n.split('_')[0]]*CS*.93;const pts=[];let sE=0;for(let j=0;j<=44;j++){const q=p.L*(j/44*1.2-.1),[c,nn]=fr(q);pts.push(c.addScaledVector(nn,sg*(r+gap(q)*(i?.72:1.28))));if(q<=ES[0].s0&&j)sE+=pts[j].distanceTo(pts[j-1])}
-   const op=path(pts),st=1960*CS/23,ph=((sE-op.L*.5+st*.5)%st+st)%st;LY(n,s=>op.at(op.L*.5+s+ph),(i?globalThis.R1??BL.r1:globalThis.R0??BL.r0)+.12*Math.sin(si*2.3))});
+   const op=path(pts),st=1960*CS/23,x0=sE-op.L*.5+st*.5,ph=x0-(PH[n]??=Math.floor(x0/st))*st;LY(n,s=>op.at(op.L*.5+s+ph),(i?globalThis.R1??BL.r1:globalThis.R0??BL.r0)+.12*Math.sin(si*2.3))});
   for(const E_ of ES){const e=await need(k<0?'ball':`ball_${k}`);k++;e.un.uLive.value=0;if(E_.o<.01){e.mesh.visible=false;continue}const [c,nn,v]=fr(E_.s0),s=E_.s*2.15;const p0=c.clone().addScaledVector(nn,gap(E_.s0)*.28).addScaledVector(v,s*30+1.0*r0);
    const f=at(.40,-.40,430).sub(p0).normalize(),back=v.clone().negate();e.place(p0,Math.atan2(back.x,back.z),-Math.asin(back.y),0,s);const q=new T.Quaternion().setFromRotationMatrix(new T.Matrix4().extractRotation(e.obj)).invert(),g=f.applyQuaternion(q);
    // it opens looking past the person, waits, then finds them, a little too far first
