@@ -10,7 +10,7 @@ from __future__ import annotations
 import numpy as np
 
 import sculpt as S
-from npc_gear import _drop, _hug, _on, _skirt
+from npc_gear import _drop, _hug, _on, _round, _skirt
 from npc_road import _belt, _pouch
 from npc_villagers import BARK, HEARTWOOD, WAIST, WAISTBAND, _basket, _knit_cap, _log, _sash, _trestle, _waist
 from npc_waystations import _box, _buckle, _cape, _edge, _moved, _prop, _rod, _strap
@@ -26,6 +26,9 @@ HIDE, HIDE_RIM = "Leather#8A5E3A~s3~h0.6", "Leather#4A3222~s4~h0.5"
 BRONZE, BRONZE_DARK = "Bone#C08A44~r0.55~h0.2", "Bone#6E4A22~r0.8~h0.2"
 TAR, TAR_WET, TARRED_HIDE = "Bone#1E1A18~r0.35~h0.2", "Bone#2E2620~r0.25~h0.1", "Leather#9A7048~s2.4~h0.6"
 PALE_WOOD, PALE_WOOD_DARK, IRON = "Cloth#E3C48E~s0.8", "Cloth#BF955C~s0.8", "Bone#7C7A76~r0.7~h0.3"
+MOSS, MOSS_DARK, PEAT, PEAT_DARK = "Cloth#6C7350~s1.8", "Cloth#4C5338~s1.8", "Cloth#7A5E46~s2~h1.1", "Cloth#523C2C~s2~h1.1"
+FELT_BROWN, FELT_RED = "Cloth#86684A~s1.5", "Cloth#8E4436~s1.5"
+SEA_GREY, SEA_DEEP, SALT = "Cloth#76858A~s1.8~h0.8", "Cloth#55646B~s1.8~h0.8", "Cloth#C6CCC6~s2~h0.8"
 NEEDLE, NEEDLE_DARK, SOIL = "Cloth#4E7A48~s1.8", "Cloth#335A36~s1.8", "Bone#5A4030~r1.6~h0.8"
 
 
@@ -59,9 +62,9 @@ def _boss(name: str, at, r: float, dome: float, families, mark) -> object:
 # --------------------------------------------------------------------------
 def wedge_cord():
     """The wedge that brought down their first tree, on a plaited cord. It never goes back into a trunk."""
-    neck = lambda u: (0.67 * np.sin(2 * np.pi * u), 0.06 - 0.62 * np.cos(2 * np.pi * u), 0.9 - 0.16 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
+    neck = lambda u: (0.67 * np.sin(2 * np.pi * u), 0.09 - 0.6 * np.cos(2 * np.pi * u), 0.9 - 0.18 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)  # close to the chest: a beard falls over it
     roll = S.loop("Cord", "Cloth", neck, (0.055, 0.055), 14, 5, side=(0, 0, 1), relief=lambda u, v: 0.02 * np.sin(2 * np.pi * (2 * v + 34 * u)), families=[RED, CREAM], region=lambda u, v: (np.sin(2 * np.pi * (2 * v + 34 * u)) > 0.45).astype(int))
-    hang = [S.bar(f"Hang{s}", "Cloth", [(0.3 * s, -0.63, 0.76), (0.16 * s, -0.66, 0.4), (0.02 * s, -0.68, 0.2)], [(0.03, 0.03)] * 3, segs=5, square=2, fine_family=RED) for s in (-1, 1)]
+    hang = [S.bar(f"Hang{s}", "Cloth", [(0.34 * s, -0.55, 0.7), (0.17 * s, -0.56, 0.42), (0.02 * s, -0.66, 0.2)], [(0.03, 0.024)] * 3, segs=5, square=2, fine_family=RED) for s in (-1, 1)]
     grain = lambda u, v: np.abs((v * 7 + 0.4 * np.sin(u * 5)) % 1 - 0.5) > 0.42
     notch = lambda u, v: (np.abs((u * 14) % 1 - 0.5) > 0.36) & (u > 0.3) & (u < 0.62) & (v < 0.3)
     width, thick = (lambda u: 0.19 - 0.045 * u), (lambda u: 0.085 * (1 - u) + 0.012)
@@ -104,15 +107,118 @@ def child_cap():
     return _on("Head", _knit_cap(WOAD, CREAM, RED, CREAM))
 
 
-def tunic_hem():
+def _tunic_hem(ground: str, dark: str):
     """The skirt of a long wool tunic, open at the sides, the border woven at home; a plain belt with its tongue hanging."""
     def paint(u, v):
         band = _pines(u, v, 0.76, 0.96, 34)
         slit = (np.abs(np.abs(v - 0.5) - 0.25) < 0.006) & (u > 0.35)
         return np.where(slit, 3, np.where(band > 0, band, np.where(u > 0.965, 3, 0)))
-    skirt = _skirt("Hem", (1.05, 0.575), (1.2, 0.8), 1.2, 5, [GREY_WOOL, RED, CREAM, GREY_WOOL_DARK], paint, lambda u, v: 0.01 * (_pines(u, v, 0.76, 0.96, 34) == 2) - 0.02 * ((np.abs(np.abs(v - 0.5) - 0.25) < 0.008) & (u > 0.35)))
+    skirt = _skirt("Hem", (1.05, 0.575), (1.2, 0.8), 1.2, 5, [ground, RED, CREAM, dark], paint, lambda u, v: 0.01 * (_pines(u, v, 0.76, 0.96, 34) == 2) - 0.02 * ((np.abs(np.abs(v - 0.5) - 0.25) < 0.008) & (u > 0.35)))
     tongue = S.bar("Tongue", "Leather", [(0.16, -0.67, 0.08), (0.26, -0.72, -0.06), (0.27, -0.76, -0.52)], [(0.055, 0.018)] * 3, side=(1, 0, 0), square=8, fine_family=HIDE)
-    return _on("LowerTorso", [_waist(GREY_WOOL), skirt, _belt("Belt", 0.1, HIDE, HIDE_RIM, 0.1, 0.62), _buckle(0.02, 0.1, BRONZE, -0.665), tongue])
+    return _on("LowerTorso", [_waist(ground), skirt, _belt("Belt", 0.1, HIDE, HIDE_RIM, 0.1, 0.62), _buckle(0.02, 0.1, BRONZE, -0.665), tongue])
+
+
+def tunic_hem():
+    return _tunic_hem(GREY_WOOL, GREY_WOOL_DARK)
+
+
+def tunic_hem_two():
+    """The same tunic in peat brown, for whoever kneels in the beds."""
+    return _tunic_hem(PEAT, PEAT_DARK)
+
+
+def shawl():
+    """A thick wool shawl with the town's pines along its edge, the ends crossed and pinned with a bronze shell."""
+    row = lambda u, v: _pines(u, v, 0.74, 0.96, 30)
+    rib = lambda u, v: np.sin(2 * np.pi * 26 * u) * 0.6 + np.sin(2 * np.pi * 90 * v) * 0.4
+
+    def surf(u, v):  # closed in front, and scooped there so that mouth and chin stay free
+        a = 2 * np.pi * v
+        front, behind = np.clip(np.cos(a), 0, 1), np.clip(-np.cos(a), 0, 1)
+        out, deep = np.interp(u, (0, 0.14, 0.3, 1), (0.5, 0.92, 1.13, 1.24)), np.interp(u, (0, 0.14, 0.3, 1), (0.6, 0.63, 0.62, 0.7))
+        top = np.interp(u, (0, 0.14, 0.3), (0.98, 0.93, 0.7)) - 0.34 * front ** 1.5 * np.interp(u, (0, 0.3), (1, 0))
+        z = np.where(u < 0.3, top, 0.7 + (-0.26 - 0.36 * behind ** 0.8 - 0.7) * (u - 0.3) / 0.7)
+        fold = 1 + 0.035 * np.clip((u - 0.25) / 0.75, 0, 1) * np.cos(10 * a)
+        return -out * fold * _round(np.sin(a), 0.5), -deep * fold * _round(np.cos(a), 0.5), z
+    cape = S.skin("Shawl", "Cloth", surf, (0, 0.14, 0.3, 0.6, 1), np.linspace(0, 1, 21), 0.04, lambda u, v: 0.014 * rib(u, v) * (row(u, v) == 0), [GREY_WOOL, RED, CREAM, GREY_WOOL_DARK],
+                  lambda u, v: np.where(u > 0.965, 3, np.where(row(u, v) > 0, row(u, v), np.where(rib(u, v) < -0.7, 3, 0))), fine=(220, 640))
+    pin = _boss("Pin", (0, -0.7, 0.36), 0.14, 0.07, [BRONZE, BRONZE_DARK], lambda x, z: np.abs(np.hypot(x, z) - 0.1) < 0.012)
+    return _on("UpperTorso", [cape, _cape_neck(), pin])
+
+
+def _cape_neck() -> list:
+    neck = lambda u: (0.68 * np.sin(2 * np.pi * u), 0.07 - 0.66 * np.cos(2 * np.pi * u), 0.9 - 0.27 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
+    return S.loop("Neck", "Cloth", neck, (0.12, 0.09), 14, 5, side=(0, 0, 1), relief=lambda u, v: 0.016 * np.sin(2 * np.pi * (3 * v + 5 * u)), families=[GREY_WOOL])
+
+
+def _felt_cap(ground: str, seam_: str, band: bool, flaps: bool) -> list:
+    """A low round cap of felt with a rim of hare; band = the town's pines round it, flaps = two pieces that keep the ears warm."""
+    at = (0, 0.3, 0.55, 0.72, 1)
+
+    def crown(u, v):
+        a = 2 * np.pi * v
+        r, z = np.interp(u, at, (0.01, 0.46, 0.7, 0.77, 0.78)), np.interp(u, at, (0.92, 0.89, 0.76, 0.6, 0.22))
+        return r * np.sin(a), r * np.cos(a) + 0.03, z
+    quarter = lambda u, v: (np.abs((v * 6 + 0.5) % 1 - 0.5) < 0.02 + 0.03 * (1 - u)) & (u < 0.66)
+    row = lambda u, v: _pines(u, v, 0.66, 0.9, 24) if band else np.zeros(np.broadcast(u, v).shape, int)
+    cap = S.skin("Crown", "Cloth", crown, at, np.linspace(0, 1, 17), 0.045, lambda u, v: 0.016 * quarter(u, v), [ground, RED, CREAM, seam_], lambda u, v: np.where(row(u, v) > 0, row(u, v), np.where(quarter(u, v), 3, 0)), fine=(200, 460))
+    ring = lambda u: (0.79 * np.sin(2 * np.pi * u), 0.03 - 0.8 * np.cos(2 * np.pi * u), 0.4 - 0.2 * np.clip(-np.cos(2 * np.pi * u), 0, 1))
+    tuft = lambda u, v: _fur(v, u, 200, 5)
+    parts = [cap, S.loop("Brim", "Cloth", ring, (0.12, 0.08), 18, 6, side=(0, 0, 1), relief=lambda u, v: 0.026 * tuft(u, v), families=[HARE, HARE_DARK, HARE_PALE], region=lambda u, v: np.where(tuft(u, v) < -0.3, 1, np.where(tuft(u, v) > 0.45, 2, 0)))]
+    if flaps:
+        parts += [S.bar(f"Flap{s}", "Cloth", [(0.74 * s, 0.12, 0.36), (0.8 * s, 0.1, 0.0), (0.77 * s, 0.04, -0.42), (0.74 * s, 0.0, -0.56)], [(0.3, 0.05), (0.29, 0.05), (0.2, 0.05), (0.08, 0.04)], side=(0, 1, 0), square=5, fine_family=HARE) for s in (-1, 1)]
+        parts += [S.bar(f"Tie{s}", "Leather", [(0.74 * s, 0.0, -0.54), (0.78 * s, -0.04, -0.86)], [(0.025, 0.02)] * 2, segs=5, square=2, fine_family=HIDE_RIM) for s in (-1, 1)]
+    return parts
+
+
+def felt_cap():
+    return _on("Head", _felt_cap(FELT_RED, RED_DARK, True, False))
+
+
+def flap_cap():
+    return _on("Head", _felt_cap(FELT_BROWN, "Cloth#5A4430~s1.5", False, True))
+
+
+def garden_skirt():
+    """Moss-green wool with the border, a sacking apron over it with earth on the knees, a cloth and a hand hoe in the string."""
+    earth = lambda u, v: S.noise(v * 7, u * 6, 1.0, 5) + 1.6 * np.exp(-((u - 0.52) / 0.16) ** 2 - ((np.abs(v - 0.5) - 0.2) / 0.13) ** 2) > 1.15
+    weft = lambda u, v: np.abs((u * 34) % 1 - 0.5) > 0.4
+    edge = lambda u, v: np.minimum((1 - u) * 1.7, (0.5 - np.abs(v - 0.5)) * 1.8)
+    def hang(u, v):  # follows the wool under it, a finger's width in front
+        x, down = (v - 0.5) * 2, 1.8 * u
+        wide = 0.6 + 0.16 * u
+        return x * wide, -(0.6 + 0.535 * ((down + 0.04) / 2.62) ** 0.75 + 0.05 * u) + 0.16 * np.abs(x) ** 3, 0.12 - down
+    apron = S.skin("Apron", "Cloth", hang, (0, 0.2, 0.5, 1), np.linspace(0, 1, 9), 0.05, lambda u, v: 0.012 * (edge(u, v) < 0.05), ["Cloth#B9A078~s1.4", "Cloth#8E744C~s1.4", MUD],
+                   lambda u, v: np.where(earth(u, v), 2, np.where((edge(u, v) < 0.05) | weft(u, v), 1, 0)), fine=(240, 240))
+    hoe = [_rod("Handle", (0.86, -0.7, 0.34), (0.9, -0.76, -0.5), 0.045, PALE_WOOD_DARK), S.bar("Blade", "Iron", [(0.9, -0.76, -0.48), (0.9, -0.92, -0.62), (0.9, -0.98, -0.8)], [(0.05, 0.03), (0.13, 0.02), (0.15, 0.012)], side=(1, 0, 0), square=8, fine_family=IRON)]
+    return _on("LowerTorso", [_waist(MOSS), _strap_dress("Skirt", MOSS, MOSS_DARK, True), apron, _sash(RED, 0.12, 0.08, WAISTBAND), hoe])
+
+
+def sea_cloak():
+    """A cloak that was blue once. The sea has dried on it in rings, one above the other; nobody in this town has seen a sea do that."""
+    tide = lambda v, k: (0.6, 0.76, 0.88)[k] + 0.018 * np.sin(v * 17 + 2 * k) + 0.014 * S.noise(v * 12, 0 * v + k, 1.0, 6)
+    ring = lambda u, v: np.any([np.abs(u - tide(v, k)) < 0.004 + 0.002 * k for k in range(3)], axis=0)
+    crust = lambda u, v: S.noise(v * 190, u * 70, 1.0, 9) > 2.1 - 1.7 * np.clip((u - 0.5) / 0.5, 0, 1) ** 1.5
+    fray = lambda u, v: u > 0.965 + 0.02 * np.sin(v * 61) * np.sin(v * 19)
+    cloak = _cape("Cloak", [SEA_GREY, SEA_DEEP, SALT], -0.85, -1.5, 0.035, lambda u, v: np.where(ring(u, v) | crust(u, v), 2, np.where(fray(u, v) | (u < 0.3) & (S.noise(v * 60, u * 20, 1.0, 4) > 0.8), 1, 0)), lambda u, v: 0.012 * ring(u, v), 1.26, 6)
+    neck = lambda u: (0.78 * np.sin(2 * np.pi * u), 0.12 - 0.68 * np.cos(2 * np.pi * u), 0.92 - 0.42 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
+    hood = S.loop("Hood", "Cloth", neck, (0.17, 0.15), 16, 6, side=(0, 0, 1), relief=lambda u, v: 0.03 * np.sin(2 * np.pi * (2 * v + 4 * u)) + 0.02 * S.noise(u * 20, v * 5, 1.0, 5), families=[SEA_GREY, SEA_DEEP, SALT],
+                  region=lambda u, v: np.where(S.noise(u * 40, v * 9, 1.0, 3) > 1.1, 2, (np.sin(2 * np.pi * (2 * v + 4 * u)) < -0.6).astype(int)))
+    toggle = [_rod("Peg", (-0.24, -0.76, 0.52), (0.24, -0.76, 0.5), 0.045, "Bone#D8D2C2~r1.2~h0.4", "Bone", 6), S.loop("Rope", "Cloth", lambda u: (0.16 * np.sin(2 * np.pi * u), -0.745 + 0 * u, 0.51 + 0.09 * np.cos(2 * np.pi * u)), (0.03, 0.022), 10, 4, families=["Cloth#B8AE94~s1.4"])]
+    return _on("UpperTorso", [cloak, hood, toggle])
+
+
+def sea_boot():
+    """Oiled boots to the knee with the top turned down, white where the water stood. No river wants boots like these."""
+    white = lambda v: 0.72 + 0.05 * np.sin(v * 2 * np.pi * 3) + 0.03 * np.sin(v * 2 * np.pi * 7 + 1)
+    round_ = lambda a: (np.sign(np.sin(a)) * np.abs(np.sin(a)) ** 0.4, np.sign(np.cos(a)) * np.abs(np.cos(a)) ** 0.4)
+    def surf(u, v):
+        x, y = round_(2 * np.pi * v)
+        r = np.interp(u, (0, 0.22, 0.24, 1), (0.6, 0.62, 0.55, 0.545))
+        return -r * x, -r * y, np.interp(u, (0, 0.22, 0.24, 1), (0.52, 0.2, 0.2, -0.56))
+    boot = S.skin("Boot", "Leather", surf, (0, 0.21, 0.24, 1), np.linspace(0, 1, 17), 0.03, lambda u, v: 0.012 * (np.abs(u - white(v)) < 0.012), ["Leather#4E4238~s3~h0.6", "Leather#7A6450~s3~h0.6", SALT],
+                  lambda u, v: np.where(np.abs(u - white(v)) < 0.016 + 0.012 * S.noise(v * 30, u, 1.0, 4), 2, np.where(u < 0.215, 1, 0)), fine=(200, 320))
+    return _on("LowerLeg", [boot])
 
 
 def _strap_dress(name: str, ground: str, dark: str, hem: bool) -> list:
@@ -198,7 +304,8 @@ def seed_belt():
     return _on("LowerTorso", [_belt("Belt", 0.1, HIDE, HIDE_RIM, 0.12, 0.6), _buckle(0, 0.1, BRONZE, -0.645), basket, dibber])
 
 
-ITEMS = {"NpcAx": wedge_cord, "NpcAxFur": fur_cape, "NpcAxCap": fur_cap, "NpcAxKidCap": child_cap, "NpcAxHem": tunic_hem, "NpcAxSkirt": strap_skirt, "NpcAxSkirtTwo": strap_skirt_two, "NpcAxStrap": strap_top, "NpcAxStrapTwo": strap_top_two,
+ITEMS = {"NpcAx": wedge_cord, "NpcAxFur": fur_cape, "NpcAxCap": fur_cap, "NpcAxKidCap": child_cap, "NpcAxHem": tunic_hem, "NpcAxHemTwo": tunic_hem_two, "NpcAxShawl": shawl, "NpcAxFeltCap": felt_cap, "NpcAxFlapCap": flap_cap, "NpcAxGardenSkirt": garden_skirt, "NpcAxSeaCloak": sea_cloak, "NpcAxSeaBoot": sea_boot,
+         "NpcAxSkirt": strap_skirt, "NpcAxSkirtTwo": strap_skirt_two, "NpcAxStrap": strap_top, "NpcAxStrapTwo": strap_top_two,
          "NpcAxTarApron": tar_apron, "NpcAxToll": toll_sash, "NpcAxSeedBelt": seed_belt}
 
 
@@ -271,14 +378,17 @@ def tar_paddle():
     return _prop([_rod("Shaft", (0, 0, 2.0), (0, 0, -1.5), 0.075, "Cloth#8E6A44~s0.8", segs=7), S.bar("Blade", "Timber", [(0, 0, -1.3), (0, 0, -1.7), (0, 0, -2.6)], [(0.09, 0.08), (0.2, 0.05), (0.18, 0.04)], side=(1, 0, 0), square=6, fine_family=TAR)])
 
 
-def tar_barrel():
-    """A cut-down cask of hot pine tar on three stones: (0, 0, 0) = the ground under its middle, mouth at 1.55 so a dwarf stirs it with low hands."""
-    body = S.turned("Cask", "Timber", [(0.8, 1.55), (0.88, 1.53), (0.93, 1.0), (0.82, 0.34), (0.0, 0.32)], 14, fine_family="Cloth#7A5636~s0.8")
-    hoops = [S.loop(f"Hoop{k}", "Iron", lambda u, z=z, r=r: (r * np.sin(2 * np.pi * u), r * np.cos(2 * np.pi * u), z + 0 * u), (0.06, 0.02), 14, 4, side=(0, 0, 1), square=6, families=[IRON]) for k, (z, r) in enumerate(((1.32, 0.92), (0.6, 0.89)))]
-    top = S.turned("Tar", "Bone", [(0, 1.38), (0.84, 1.36)], 14, fine_family=TAR_WET)
-    runs = [S.bar(f"Run{k}", "Bone", [(0.85 * np.sin(a), 0.85 * np.cos(a), 1.57), (0.92 * np.sin(a), 0.92 * np.cos(a), 1.36), (0.95 * np.sin(a), 0.95 * np.cos(a), 1.36 - l)], [(0.09, 0.05), (0.08, 0.05), (0.05, 0.03)], segs=6, square=2, fine_family=TAR) for k, (a, l) in enumerate(((3.0, 0.6), (3.5, 0.35), (2.2, 0.5), (0.6, 0.4)))]
-    stones = [S.turned(f"Stone{k}", "Bone", [(0, 0.34), (0.26, 0.3), (0.36, 0.1), (0.32, 0)], 7, at=(0.62 * np.cos(2.1 * k), 0.62 * np.sin(2.1 * k), 0), fine_family="Bone#8E8A80~r1.6~h0.8") for k in range(3)]
-    return _prop([body, hoops, top, runs, stones])
+def tar_kettle():
+    """An iron kettle of pine tar on three stones, embers under it: (0, 0, 0) = the ground under its middle, mouth at 1.55 so a dwarf stirs it with low hands."""
+    soot = lambda u, v: S.noise(v * 12, u * 6, 1.0, 5) > 0.7
+    pot = lambda u, v: (np.interp(u, (0, 0.06, 0.12, 0.5, 0.8, 1), (0.98, 0.99, 0.86, 1.0, 0.72, 0.01)) * np.sin(2 * np.pi * v), np.interp(u, (0, 0.06, 0.12, 0.5, 0.8, 1), (0.98, 0.99, 0.86, 1.0, 0.72, 0.01)) * np.cos(2 * np.pi * v), np.interp(u, (0, 0.06, 0.12, 0.5, 0.8, 1), (1.55, 1.5, 1.42, 0.92, 0.45, 0.33)))
+    body = S.skin("Kettle", "Iron", pot, (0, 0.06, 0.12, 0.3, 0.5, 0.8, 1), np.linspace(0, 1, 17), 0.05, lambda u, v: 0.01 * soot(u, v), ["Bone#33302E~r0.8~h0.4", "Bone#1C1A19~r1.2~h0.5"], lambda u, v: soot(u, v).astype(int), fine=(160, 360))
+    ears = [S.loop(f"Ear{s}", "Iron", lambda u, s=s: (s * (0.97 + 0.17 * np.cos(2 * np.pi * u)), 0.17 * np.sin(2 * np.pi * u), 1.27 + 0 * u), (0.035, 0.035), 10, 4, side=(0, 0, 1), families=["Bone#33302E~r0.8~h0.4"]) for s in (-1, 1)]
+    top = S.turned("Tar", "Bone", [(0, 1.42), (0.88, 1.4)], 14, fine_family=TAR_WET)
+    runs = [S.bar(f"Run{k}", "Bone", [(0.93 * np.sin(a), 0.93 * np.cos(a), 1.58), (1.0 * np.sin(a), 1.0 * np.cos(a), 1.45), (1.02 * np.sin(a), 1.02 * np.cos(a), 1.0 - l)], [(0.09, 0.05), (0.08, 0.05), (0.05, 0.03)], segs=6, square=2, fine_family=TAR) for k, (a, l) in enumerate(((2.9, 0.1), (3.6, -0.1)))]
+    stones = [S.turned(f"Stone{k}", "Bone", [(0, 0.58), (0.24, 0.52), (0.36, 0.2), (0.34, 0)], 7, at=(0.74 * np.cos(2.1 * k + 0.5), 0.74 * np.sin(2.1 * k + 0.5), 0), fine_family="Bone#8E8A80~r1.6~h0.8") for k in range(3)]
+    wood = [_rod(f"Brand{k}", (0.95 * np.cos(a), 0.95 * np.sin(a), 0.08), (0.1 * np.cos(a), 0.1 * np.sin(a), 0.16), 0.09, ("Bone#2E2620~r1.4~h0.8", BARK)[k % 2], "Bone", 6) for k, a in enumerate((-0.6, -1.6, 1.5, 3.6))]
+    return _prop([body, ears, top, runs, stones, wood])
 
 
 def ash_staff():
@@ -304,9 +414,9 @@ def chalk_board():
     return _prop([_box("Board", "Timber", (1.9, 0.09, 1.2), (0, 0, 0), "Cloth#6A4A32~s0.8"), front])
 
 
-PROPS = {"PropSplitLog": split_log, "PropOar": oar, "PropDrawknife": drawknife, "PropKnitting": knitting, "PropSeedling": seedling, "PropPelt": pelt, "PropToyBoat": toy_boat, "PropSailCloth": sail_cloth, "PropTarPaddle": tar_paddle, "PropTarBarrel": tar_barrel,
+PROPS = {"PropSplitLog": split_log, "PropOar": oar, "PropDrawknife": drawknife, "PropKnitting": knitting, "PropSeedling": seedling, "PropPelt": pelt, "PropToyBoat": toy_boat, "PropSailCloth": sail_cloth, "PropTarPaddle": tar_paddle, "PropTarKettle": tar_kettle,
          "PropAshStaff": ash_staff, "PropChalkBoard": chalk_board}
-UNIT_OF = {n: "Head" if n.endswith("Cap") else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt", "SkirtTwo", "Hem")) else "UpperTorso" for n in ITEMS}
+UNIT_OF = {n: "Head" if n.endswith("Cap") else "LowerTorso" if n.endswith(("Apron", "Belt", "Skirt", "SkirtTwo", "Hem", "HemTwo")) else "LowerLeg" if n.endswith("Boot") else "UpperTorso" for n in ITEMS}
 ITEMS |= PROPS
 MAP_SIZE = {name: 256 if name in PROPS else 512 for name in ITEMS}
 S.CAGE_OF.update({n: 0.09 if u == "LowerTorso" else 0.05 for n, u in UNIT_OF.items()})
