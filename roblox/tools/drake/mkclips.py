@@ -2,7 +2,6 @@
 import numpy as np,json,struct,base64,sys,re
 import bake,key
 from scipy.ndimage import gaussian_filter1d as gf
-import fight2 as F
 n=bake.n; NM=bake.NM; FPS=60; CC=bake.C; SC=bake.SC
 TAIL=[i for i,m in enumerate(NM) if re.fullmatch(r'[TOBRPQS]\d+|Tail\d|[OP]C\d|[BRQ]F[lr]',m)]; BODY=[i for i in range(n) if i not in TAIL]
 kids=np.zeros(n); 
@@ -14,22 +13,23 @@ def rooted(M,x,y,psi):
     M=M.reshape(-1,n,4,4).astype(float).copy(); c,s=np.cos(psi),np.sin(psi); Z=np.zeros((len(M),3,3)); Z[:,0,0]=c;Z[:,0,1]=-s;Z[:,1,0]=s;Z[:,1,1]=c;Z[:,2,2]=1      # v world = Z v own
     t=M[:,:,3,:3]-np.stack([x,y,0*x],1)[:,None]; M[:,:,3,:3]=np.einsum('fnj,fjk->fnk',t,Z); M[:,:,:3,:3]=np.einsum('fnij,fjk->fnik',M[:,:,:3,:3],Z); return M
 def seg(M,a,b): return M[a:b+1]
-fight=np.fromfile(bake.RIG+'ff2.bin','f4').reshape(-1,n,16); P=int(F.PRE*FPS); X,Y,S=(np.asarray(F.C[k][P:P+len(fight)],float) for k in('x','y','psi'))
-# the second film (his bite, the sweep to his left, his death) comes right behind the first: L seconds later
-L=len(fight)/FPS; w3=np.load(bake.RIG+'way3.npz'); fight=np.concatenate([fight,np.fromfile(bake.RIG+'ff3.bin','f4').reshape(-1,n,16)]); X,Y,S=(np.concatenate([a,w3[k]]) for a,k in((X,'x'),(Y,'y'),(S,'psi')))
+# the fight comes in two halves, a and b (.bin: every joint, .npz: where he stands and how he is turned); the second right behind the first, L seconds later
+fight=[np.fromfile(bake.RIG+h+'.bin','f4').reshape(-1,n,16) for h in 'ab']; way=[np.load(bake.RIG+h+'.npz') for h in 'ab']; L=len(fight[0])/FPS
+fight=np.concatenate(fight); X,Y,S=(np.concatenate([w[k] for w in way]).astype(float) for k in('x','y','psi'))
 FR=rooted(fight,X,Y,S); R,d=bake.local(FR); Q=key.quats(R)
 wk=np.fromfile(bake.RIG+'wk.bin','f4').reshape(-1,n,16); xw=np.arange(len(wk))/FPS*12.8/2.7; WR=rooted(wk,xw,0*xw,0*xw); Rw,dw=bake.local(WR); Qw=key.quats(Rw)
+RT,dt=bake.local(np.fromfile(bake.RIG+'lp.bin','f4').reshape(-1,n,16)); QT=key.quats(RT)      # the tails' own loop (loop.py): already closed
 def loop(q,d,a,m,h):
     """pictures a..a+m, the last h of them eased into those before a, so that it closes"""
     u=np.linspace(0,1,h+1)[1:]; u=(u*u*(3-2*u))[:,None,None]; q=q.copy(); d=d.copy(); A=q[a:a+m+1].copy(); D=d[a:a+m+1].copy(); B=q[a-h+1:a+1]; s=np.sign((A[-h:]*B).sum(-1,keepdims=True)); A[-h:]=A[-h:]*(1-u)+B*s*u; A/=np.linalg.norm(A,axis=-1,keepdims=True); D[-h:]=D[-h:]*(1-u)+d[a-h+1:a+1]*u; return A,D
 CL={}
 def add(name,q,d,bones,lp=False,root=None,**k): CL[name]=dict(q=q,d=d,bones=bones,loop=lp,root=root,**k)
 q,dd=loop(Qw,dw,324,162,24); add('Walk',q,dd,BODY,True)
-q,dd=loop(Qw,dw,150,972,84); add('Tails',q,dd,TAIL,True)
-W=dict(Roar=(5.2,9.25),Charge=(9.3,13.45),Sweep=(13.35,17.2),Flinch=(17.6,19.55),Fire=(19.6,24.1),Shift=(23.9,25.7),Cold=(25.5,29.3),Bite=(L+1.35,L+4.4),SweepLeft=(L+5.6,L+9.45),Death=(L+11.5,L+26.1))
+add('Tails',np.concatenate([QT,QT[:1]*np.sign((QT[-1:]*QT[:1]).sum(-1,keepdims=True))]),np.concatenate([dt,dt[:1]]),TAIL,True)
+W=dict(Roar=(5.14,9.16),Charge=(9.21,13.45),Sweep=(13.35,20.06),Flinch=(20.45,22.4),Fire=(22.45,26.95),Shift=(26.75,28.55),Cold=(28.35,32.15),Bite=(L+1.35,L+4.4),SweepLeft=(L+5.6,L+12.31),Death=(L+14.35,L+28.95))
 for m,(a,b) in W.items():
     a,b=round(a*FPS),round(b*FPS); c,s=np.cos(S[a]),np.sin(S[a]); ex,ey=X[a:b+1]-X[a],Y[a:b+1]-Y[a]; add(m,Q[a:b+1],d[a:b+1],list(range(n)),False,np.stack([(ex*c+ey*s)*SC,(-ex*s+ey*c)*SC,S[a:b+1]-S[a]],1))
-i=round(29.25*FPS); add('Stand',Q[i:i+1],d[i:i+1],BODY)
+i=1920; add('Stand',Q[i:i+1],d[i:i+1],BODY)
 def pack(c):
     """u16 pictures, u16 bones; per bone u8 index, u8 how many turns, u8 how many shifts (0: none), then the pictures (u16) and values (3 x i16)"""
     q,dd=c['q'],c['d']; o=bytearray(struct.pack('<HH',len(q),len(c['bones']))); keys=0

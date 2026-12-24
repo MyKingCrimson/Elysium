@@ -9,7 +9,9 @@ He is one more kind on the creature base (`../creatures`). Source of the model a
 
 Order in Studio: the creature base (`install_creatures.lua`, `install_creature_life.lua`) is there already; import the FBX files, run `install_drake_body.lua`, then `install_drake.lua`; then the effects thread's breath installer (after the magic strikes): without it his breath wounds but is not seen. Spawn him from F2, NPCs tab.
 
-The film comes in two halves: the first (fight) and the one with the bite, the sweep to his left and his death (`ff3.bin`, `way3.npz`). `calm.py SET` takes the jumps out of the toes' first joints; run it on a film before `mkclips.py`.
+The film comes in two halves, `a` and `b` (`.bin` every joint, `.npz` where he stands), with the walk (`wk.bin`) and the endless loop of the living tails (`lp.bin`): project files, `creatures/dragons/opus-1/rig/fight6/game-input`. `calm.py SET` takes the jumps out of the toes' first joints; run it on a film before `mkclips.py`.
+
+**Paused Dec 24:** `mkclips.py` and `mkreach.py` read the new film already; DrakeClips, DrakeRig, DrakeReach, DrakeData, the body and the installers in the repository are still those of the old one. Don't import them.
 
 His tail arches 13 to 18 studs high in the middle of both sweeps: whoever stands there is not touched, the snow does not shiver there, and he does not sweep at them.
 

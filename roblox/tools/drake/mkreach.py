@@ -17,8 +17,8 @@ def lines(m,f):
         x=pt(f,'Chest')[0]; return [[pt(f,'Neck5'),pt(f,'Head'),mouth(f)[0],pt(f,'Jaw',True)],[np.array([x+3,8.,2.2]),np.array([x+3,-8.,2.2])],[np.array([x-6,7.,2.2]),np.array([x-6,-7.,2.2])]]
     if m=='Bite':         # his jaws on the way down, as wide as they are, and his neck behind them
         a,u=mouth(f); g=np.array([-u[1],u[0],0.]); g/=max(np.linalg.norm(g),1e-6); t=pt(f,'Jaw',True); h=pt(f,'Jaw'); under=lambda p,k:np.array([p[0],p[1],max(p[2]-k,1.2)]); return [[under(pt(f,'Neck6'),2.),under(h,1.),t]]+[[under(h,1.)+g*k,t+g*k*.6] for k in (2.2,-2.2)]
-    if m=='SweepLeft':    # the red tail on the ochre trunk, along its underside too, and the thief that rides on it
-        l=[pt(f,b) for b in ('O2','O4','O6','R1','R3','R5','R7','R9')]+[pt(f,'R9',True)]; return [l,[p-np.array([0,0,min(1.9,max(p[2]-1.,0))]) for p in l],[pt(f,b) for b in ('P1','P3','P5')]+[pt(f,'P6',True)]]
+    if m=='SweepLeft':    # the ochre tail, along its underside too, and the thief that rides on it
+        l=[pt(f,'O%d'%k) for k in (2,4,6,8,10,12,13)]+[pt(f,'O13',True)]; return [l,[p-np.array([0,0,min(1.9,max(p[2]-1.,0))]) for p in l],[pt(f,b) for b in ('S1','S3','S5')]+[pt(f,'S5',True)]]
     if m=='Sweep':        # the tail is some three studs thick: a line along its underside too
         l=[pt(f,'T%d'%k) for k in (4,6,8,10,12,14,16)]+[pt(f,'T16',True)]; return [l,[p-np.array([0,0,min(1.9,max(p[2]-1.,0))]) for p in l]]
     l=breath(f); w=(4.6,) if m=='Fire' else (3.4,6.8); g=l[-1]-l[0]; g=np.array([-g[1],g[0],0.]); g/=np.linalg.norm(g); far=[np.linalg.norm((p-l[0])[:2]) for p in l]; sh=lambda k:[p+g*k*min(1.,d/max(far[1],8.))*.717 for p,d in zip(l,far)]
@@ -31,7 +31,7 @@ def lines(m,f):
         return out
     return [cut(q) for q in [l]+[sh(s*k) for k in w for s in (1,-1)]]
 FROM=dict(Fire=1.52,Cold=.8); SPEED=dict(Fire=62.,Cold=46.)   # seconds into the clip, as DrakeData.Breaths; studs a second, as BreathData.Rows
-HIT=dict(Charge=(11.15,12.85),Sweep=(15.02,15.75),Fire=(21.2,23.3),Cold=(26.45,28.3),Bite=(K.L+2.88,K.L+3.16),SweepLeft=(K.L+7.27,K.L+8.05)); FREE=dict(Charge=13.3,Sweep=16.6,Fire=23.9,Cold=29.0,Bite=K.L+3.9,SweepLeft=K.L+8.85)
+HIT=dict(Charge=(11.08,12.83),Sweep=(15.95,18.6),Fire=(24.05,26.15),Cold=(29.3,31.15),Bite=(K.L+2.88,K.L+3.16),SweepLeft=(K.L+8.05,K.L+11.)); FREE=dict(Charge=13.3,Sweep=19.4,Fire=26.75,Cold=31.85,Bite=K.L+3.9,SweepLeft=K.L+11.7)
 if __name__=='__main__':
     out={}
     for m,(a,b) in HIT.items():
