@@ -528,7 +528,8 @@ local function advance(entry: Entry, dt: number)
 	local floor: Solver.Floor? = if ground then { at = ground.at - ground.up * entry.sunk, up = ground.up, spread = ground.spread } else nil
 	local spec = Data.Kinds[entry.kind]
 	if outward and hold and spec.Lean then
-		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
+		-- (under water the arms reach ahead of the body for a long time: there it goes all the way with the arm, or it would lie through it)
+		hang = limbHang(entry, outward, partCFrame, spec.Lean + (Data.WaterLean - spec.Lean) * wet, spec.Hold * (1 + (Data.WaterLimbHold - 1) * wet), dt)
 	elseif outward and boxes and hold then
 		-- the way it falls: the ground's, or the body's own while it rolls
 		local down = -Vector3.yAxis:Lerp(-entry.down, math.max(entry.share, wet))
