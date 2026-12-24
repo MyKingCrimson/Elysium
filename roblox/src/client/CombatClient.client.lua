@@ -749,7 +749,7 @@ RunService.PreSimulation:Connect(function(dt)
 		r.riding = riding
 
 		-- carry: travelling out of guard, the weapon is carried, not presented
-		local carryTarget = wantCarry and (relaxed and weights.travel or weights.run) or 0
+		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
 		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
 
@@ -840,6 +840,12 @@ RunService.PreSimulation:Connect(function(dt)
 				if not base then
 					base = weld.C0
 					r.welds[weld] = base
+				end
+				local left = weld.Part0 and weld.Part0.Name == "LeftHand" or weld.Part1 and weld.Part1.Name == "LeftHand"
+				local elbow, wrist = r.joints[left and "LE" or "RE"], r.joints[left and "LW" or "RW"]
+				local arm = char:FindFirstChild(left and "LeftUpperArm" or "RightUpperArm")
+				if elbow and wrist and arm and w and not w.LeftHand and (left or name == "EquippedWeapon") then
+					KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else 1 - (weights.full or 0)) -- (attacks and dashes keep clear by themselves)
 				end
 				local mine = (name == "OffHandWeapon") == (src2 == "L")
 				local ang = mine and roll or 0

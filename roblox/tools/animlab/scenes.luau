@@ -130,6 +130,17 @@ S.dashes = function()
 	end
 	mark("") go(25, nil, 55, true) dash("slide", 1, 0, "Slide") go(0, nil, 40)
 end
+S.dashends = function() -- every dash out of a run and a sprint, into a run, a sprint and a stand, in and out of a fight
+	for _, stance in ipairs({ "Guard", "Idle" }) do
+		for _, d in ipairs({ { "charge", 1, 0 }, { "roll", 1, 0 }, { "roll", 0, 1 }, { "roll", 0, -1 }, { "backflip", -1, 0 }, { "slide", 1, 0 } }) do
+			for _, after in ipairs({ { 0 }, { 16 }, { 25, true } }) do
+				b.stance = stance mark("") go(16, nil, 30, after[2])
+				dash(d[1], d[2], d[3], stance .. " " .. d[1] .. d[3] .. " to " .. after[1])
+				go(after[1], nil, 40, after[2])
+			end
+		end
+	end
+end
 S.cloak = function() -- what a cloak is judged by; the last part is meant for wind (cloth/offline-tests/run.py)
 	b.stance = "Idle"
 	run(30) mark("Standing") run(50) mark("Walk") go(8, nil, 110) mark("Run") go(16, nil, 120) mark("Sprint") go(25, nil, 110, true) mark("Stop") go(0, nil, 70)

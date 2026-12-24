@@ -127,7 +127,7 @@ do
 			if not self.snap then shown = {} for k, v in pairs(src) do shown[k] = { v[1], v[2], v[3] } end end
 		end
 		self.shown, self.roll, self.yaw, self.cdrop = shown, roll, yaw, cdrop
-		local ct = wantCarry and (relaxed and (weights.travel or weights.move) or weights.run) or 0
+		local ct = wantCarry and (weights.travel or weights.move) or 0
 		self.carryW += (ct - self.carryW) * (1 - math.exp(-9 * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
 		local combatW, moveW = 1 - (weights.full or 0), full and 0 or 1
@@ -189,7 +189,7 @@ do
 		lw += (want - lw) * (1 - math.exp(-16 * dt))
 		if math.abs(want - lw) < 0.01 then lw = want end
 		self.legW, self.shown = lw, shown
-		local ct = wantCarry and (relaxed and (weights.travel or weights.move) or weights.run) or 0
+		local ct = wantCarry and (weights.travel or weights.move) or 0
 		self.carryW += (ct - self.carryW) * (1 - math.exp(-9 * dt))
 		local carry = self.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, {}) or nil
 		local combatW, moveW = 1 - (weights.full or 0), 1 - self.fullW
@@ -220,6 +220,12 @@ do
 			end
 		end
 		self.roll, self.yaw, self.cdrop, self.weights = roll, yaw, cdrop, weights
+		local w = self.wdef
+		if KIN.clearArm and self.grip and not w.LeftHand and not NOCLEAR then
+			local grip = KIN.shown(w, self.gloveDepth or 1)
+			KIN.clearArm(self.joints.RE, self.joints.RW, grip, 1, nil, self, "clearR", dt, self.clip and 0 or 1 - (weights.full or 0))
+			if w.OffHand and w.OffHand.Kind == "weapon" then KIN.clearArm(self.joints.LE, self.joints.LW, grip, -1, nil, self, "clearL", dt, self.clip and 0 or 1 - (weights.full or 0)) end
+		end
 	end
 	function Body:solve()
 		for _, key in ipairs(ORDER) do

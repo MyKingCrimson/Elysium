@@ -7,6 +7,7 @@ PATCHES = [(path, [tuple(h) for h in hs]) for path, hs in json.loads((pathlib.Pa
 NEW = [
     ("ReplicatedStorage.Footwork", "ModuleScript", "roblox/src/shared/Footwork.lua"),
     ("ReplicatedStorage.Footfall", "ModuleScript", "roblox/src/shared/Footfall.lua"),
+    ("ReplicatedStorage.TouchGuess", "ModuleScript", "roblox/combat/TouchGuess.lua"), # before CombatClient, which needs it
     ("ReplicatedStorage.ClearView", "ModuleScript", "roblox/parkour/ClearView.lua"), # before TravelCam
     ("ReplicatedStorage.TravelCam", "ModuleScript", "roblox/parkour/TravelCam.lua"), # before ParkourClient, which needs it
 ]

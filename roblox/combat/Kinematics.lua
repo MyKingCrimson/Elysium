@@ -62,15 +62,16 @@ function K.held(wdef)
 	return if wdef and not wdef.LeftHand then K.FIST else K.GRIP
 end
 
--- Where the model is shown: a hilt with a guard is pushed out of the fist until the guard lies against its front, else a fist
+-- Where the model is shown: a one-handed grip runs through the middle of the fist, not along its palm, and a hilt with a guard is pushed out of the fist until the guard lies against its front, else a fist
 -- (in a gauntlet even more) swallows it. Looks only: what wounds, and how far it reaches, is K.held. depth: the hand's size
 -- from back to front.
 K.GUARD = { Sword = 0.27, Sabre = 0.24, Rapier = 0.14, Gladius = 0.2, Dagger = 0.2, WillowBlade = 0.2 } -- by model: the guard's underside, studs above the grip
 K.GLOVE = 0.08 -- (proposed) how far the thickest gauntlets stand out in front of the hand
+K.SEAT = CFrame.new(0, 0.13, 0) -- from the palm, where K.FIST wounds from, up into the middle of the hand
 function K.shown(wdef, depth)
-	local guard = wdef and not wdef.LeftHand and K.GUARD[wdef.Model]
-	if not guard then return K.held(wdef) end
-	return K.held(wdef) * CFrame.new(0, math.max(0, depth / 2 + K.GLOVE - guard), 0)
+	if not wdef or wdef.LeftHand then return K.held(wdef) end
+	local guard = K.GUARD[wdef.Model]
+	return K.SEAT * K.held(wdef) * CFrame.new(0, if guard then math.max(0, depth / 2 + K.GLOVE - guard) else 0, 0)
 end
 
 local ID = CFrame.identity
@@ -304,6 +305,63 @@ function K.segDist(p0, p1, q0, q1)
 		end
 	end
 	return ((p0 + d1 * s) - (q0 + d2 * t)).Magnitude, s, t
+end
+
+-- A one-handed blade on its way past its own arm (from the guard to the carry and back, the elbow still bent) goes round
+-- the outside: the wrist turns out as far as the blade needs to clear the upper arm, and back once the arm is down. Looks only.
+K.CLEAR = {
+	Pad = 0.1, -- (proposed) studs kept from the arm, half a blade's width with it
+	Soft = 0.5, -- (proposed) studs before the arm in which the turn begins
+	Most = 84, -- degrees at most
+	In = 26, Out = 11, -- how quickly it goes and comes back (per second)
+}
+local CLEAR = K.CLEAR
+local UPPER_ARM = Vector3.new(1, 1.17, 1)
+-- elbow, wrist: the two joints; grip: the weapon's frame in the hand; side: 1 right, -1 left; size: the upper arm's.
+-- state holds the turn between frames (state[key]); share: how much of the turn is wanted (0 lets it go). Sets the wrist's Transform.
+function K.clearArm(elbow, wrist, grip, side, size, state, key, dt, share)
+	local e0, e1 = jointFrames(elbow)
+	local w0, w1 = jointFrames(wrist)
+	if not (e0 and w0) then return end
+	local fore = e0 * elbow.Transform * e1:Inverse() * w0 -- the wrist's joint in the upper arm's space
+	local goal = 0
+	if share > 0 then
+		local g = fore * wrist.Transform * w1:Inverse() * grip
+		local half = (size or UPPER_ARM) / 2 + Vector3.one * CLEAR.Pad
+		local p, b = g.Position, g.UpVector
+		local flat = math.sqrt(b.Y * b.Y + b.Z * b.Z)
+		if flat > 0.05 then
+			-- where the blade, seen from the side, runs into the arm and out of it again
+			local y, z = b.Y / flat, b.Z / flat
+			local t0, t1 = 0, 3
+			local function slab(at, way, h)
+				if math.abs(way) < 1e-3 then
+					if math.abs(at) > h then t1 = -1 end
+					return
+				end
+				local a, c = (-h - at) / way, (h - at) / way
+				t0, t1 = math.max(t0, math.min(a, c)), math.min(t1, math.max(a, c))
+			end
+			slab(p.Y, y, half.Y)
+			slab(p.Z, z, half.Z)
+			local through = t1 - t0
+			if through > 0 then
+				local out = math.max(0, half.X - p.X * side)
+				local need = math.deg(math.atan2(out, math.max(t0, 0.02))) - math.deg(math.atan2(b.X * side, flat))
+				local k = math.clamp(through / CLEAR.Soft, 0, 1)
+				goal = math.clamp(need, 0, CLEAR.Most) * k * k * (3 - 2 * k) * share
+			end
+		end
+	end
+	local was = state[key] or 0
+	local turn = was + (goal - was) * (1 - math.exp(-dt * (if goal > was then CLEAR.In else CLEAR.Out)))
+	state[key] = turn
+	if turn < 0.1 then return end
+	local b = (fore * wrist.Transform * w1:Inverse() * grip).UpVector
+	local axis = b:Cross(Vector3.xAxis * side)
+	if axis.Magnitude < 1e-3 then return end
+	local spin = fore.Rotation
+	wrist.Transform = spin:Inverse() * CFrame.fromAxisAngle(axis.Unit, math.rad(turn)) * spin * wrist.Transform
 end
 
 return K

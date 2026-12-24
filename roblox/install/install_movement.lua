@@ -521,10 +521,297 @@ end
 
 return Footfall
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.TouchGuess', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: where your own weapon meets a body on your own screen, before the server's word arrives: the clip can then stop in the target at any
+--   ping. It is only for the eye. Who is hit, and what it does, stays with CombatServer, whose sweep this repeats.
+-- Dependencies: Kinematics, Clips.
+-- Public: TouchGuess.body(char, root, player) -> Body?; sweep(play, frame, aim, bodies) -> body?, touched; ahead(play, frame, aim, body) -> boolean.
+local CollectionService = game:GetService("CollectionService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local KIN = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
+local CLIPS = require(ReplicatedStorage:WaitForChild("Clips")) :: any
+
+export type Body = { char: Model, from: Vector3, to: Vector3, radius: number }
+export type Aim = { root: CFrame, rig: any, wdef: any } -- who strikes: the root part's CFrame, the rig (Kinematics) and the weapon
+
+local TouchGuess = {}
+
+-- As CombatServer.capsuleOf: studs under and over the root at scale 1, and the radius.
+local STAND, LYING = { -2.7, 2.2, 1, 0.35 }, { -2.7, -1.4, 2.1, 0 }
+local LYING_IN = { knockdown = true, downed = true }
+local UNTOUCHED = { dead = true, dash = true } -- a dash may slip the blow: that is for the server to say
+local SAMPLES, LOOK = 8, 0.5 -- samples a frame, as the server; frames between two samples of a whole swing
+local CLOSE = 1.3 -- studs: a swing that passes this near a body it wounds has met it, to the eye
+
+local function sheltered(at: Vector3): boolean
+	for _, zone in CollectionService:GetTagged("NoPvP") do
+		if zone:IsA("BasePart") then
+			local p, h = zone.CFrame:PointToObjectSpace(at), zone.Size / 2
+			if math.abs(p.X) <= h.X and math.abs(p.Y) <= h.Y and math.abs(p.Z) <= h.Z then return true end
+		end
+	end
+	return false
+end
+
+-- The capsule of someone a blow can meet, or nil. `player`: you strike at another player's body.
+function TouchGuess.body(char: Model, root: BasePart, player: boolean?): Body?
+	local phase = char:GetAttribute("CombatPhase")
+	if type(phase) ~= "string" or UNTOUCHED[phase] or (player and sheltered(root.Position)) then return nil end
+	local size, scale = if LYING_IN[phase] then LYING else STAND, char:GetScale()
+	local at = root.Position
+	return { char = char, from = at + Vector3.yAxis * size[1] * scale, to = at + Vector3.yAxis * size[2] * scale, radius = size[3] * scale + size[4] }
+end
+
+local scratch = {}
+-- The weapon at frame `at` of `clip`, seen from the root part, as the server holds it for the test.
+local function weapon(clip: any, at: number, move: any, aim: Aim): (Vector3?, Vector3)
+	local pose, roll, yaw = CLIPS.sample(clip, at, scratch)
+	pose.yaw = yaw
+	local base, tip, blade = KIN.striker(aim.rig, pose, aim.wdef, move.src, roll)
+	pose.yaw = nil
+	if not base then return nil, Vector3.zero end
+	if clip.type == "thrust" and blade and blade.grip and move.src ~= "Butt" then
+		base = blade.grip.Position + blade.axis * math.min(0.5, (tip - blade.grip.Position).Magnitude)
+	end
+	return base, tip
+end
+
+-- A clip's whole swing, sampled once: it is the same at every blow.
+type Swing = { scale: number, at: { number }, base: { Vector3 }, tip: { Vector3 } }
+local swings: { [any]: Swing } = setmetatable({}, { __mode = "k" }) :: any
+local function swingOf(clip: any, play: any, aim: Aim): Swing
+	local swing = swings[clip]
+	if swing and swing.scale == aim.rig.scale then return swing end
+	swing = { scale = aim.rig.scale, at = {}, base = {}, tip = {} }
+	for at = play.clip.marks.HitStart, play.clip.marks.HitEnd, LOOK do
+		local base, tip = weapon(clip, at, play.move, aim)
+		if base then
+			table.insert(swing.at, at)
+			table.insert(swing.base, base)
+			table.insert(swing.tip, tip)
+		end
+	end
+	swings[clip] = swing
+	return swing
+end
+
+-- The first frame from `from` on in which `clip` meets the body, if any.
+local function meets(clip: any, from: number, play: any, aim: Aim, body: Body): number?
+	local swing = swingOf(clip, play, aim)
+	local low, high = aim.root:PointToObjectSpace(body.from), aim.root:PointToObjectSpace(body.to)
+	for i, at in swing.at do
+		if at >= from then
+			local tip = swing.tip[i]
+			if KIN.segDist(swing.base[i], tip, low, high) <= body.radius then return at end
+			if i > 1 and KIN.segDist(swing.tip[i - 1], tip, low, high) <= body.radius then return at end
+		end
+	end
+	return nil
+end
+
+-- Will the swing you see still meet this body?
+function TouchGuess.ahead(play: any, frame: number, aim: Aim, body: Body): boolean
+	return meets(play.clip, frame, play, aim, body) ~= nil
+end
+
+-- Follows the weapon you see from where the last call ended up to `frame`: the first body it meets, and the frame of the clip in which it does.
+-- The swing that wounds (clip.hit) may differ from the one you see. It has to meet the body too, at any time; and where the one you see
+-- only passes close by, it stops at its nearest. `play.met[char]`: what was met already.
+function TouchGuess.sweep(play: any, frame: number, aim: Aim, bodies: { Body }): (Body?, number)
+	local clip, move, marks = play.clip, play.move, play.clip.marks
+	local from, to = math.max(play.swept or 0, marks.HitStart), math.min(frame, marks.HitEnd)
+	if to <= from then return nil, 0 end
+	local steps = math.clamp(math.ceil((to - from) * SAMPLES), 1, 32)
+	local last: Vector3?, refused: { [Model]: boolean } = play.sweptTip, {}
+	for i = if last then 1 else 0, steps do
+		local at = from + (to - from) * i / steps
+		local base, tip = weapon(clip, at, move, aim)
+		if not base then return nil, 0 end
+		local a, b = aim.root * base, aim.root * tip
+		for _, body in bodies do
+			local met = play.met[body.char]
+			if not met then
+				met = { near = math.huge }
+				play.met[body.char] = met
+			end
+			if not refused[body.char] and (not met.shown or (move.rehit and at - met.shown >= move.rehit)) then
+				local gap = KIN.segDist(a, b, body.from, body.to)
+				if gap > body.radius and last then gap = math.min(gap, (KIN.segDist(last, b, body.from, body.to))) end
+				gap -= body.radius
+				local passed = gap > met.near + 0.02 and met.near <= CLOSE and not meets(clip, at, play, aim, body)
+				if gap <= 0 or passed then
+					local wound = meets(clip.hit or clip, if met.wound then met.wound + move.rehit else 0, play, aim, body)
+					if wound then
+						met.shown, met.wound, met.near = at, wound, math.huge
+						play.swept, play.sweptTip = at, b
+						return body, at
+					end
+					refused[body.char] = true -- (not asked again before the next frame)
+				end
+				met.near = math.min(met.near, gap)
+			end
+		end
+		last = b
+	end
+	play.swept, play.sweptTip = to, last
+	return nil, 0
+end
+
+return TouchGuess
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.ClearView', class = 'ModuleScript', source = [=[
+--!strict
+-- ClearView: plants that stand between the view and the player turn see-through, so the player is never lost behind them.
+-- Dependencies: workspace.ElysiumMap (parts named Trunk, Leaves, Leaves1; Bush, Fern, Birch in folders named Plants).
+-- API: step(dt, char, root) by ParkourClient after the camera is placed; mark(part) for code that already knows what is in the way (TravelCam).
+local CFG = {
+	Fade = 0.78, In = 12, Out = 4, Hold = 0.25, -- how see-through, how quickly it goes and comes back (per second), and the seconds it stays after the way is free
+	Every = 0.1, -- seconds between two looks
+	Most = 24, -- plants faded at once
+	Pierce = 4, -- plants one ray looks through
+	Points = { 1.6, 0, -1.8 }, -- heights on the body that must be seen, from its middle
+	Fill = 0.85, -- a bush counts as filling this share of its box
+	Cell = 48,
+	Near = 9, -- a trunk this near behind the player goes first: before it stops the default camera
+}
+local PLANT = { Trunk = true, Leaves = true, Leaves1 = true }
+local SMALL = { Bush = true, Fern = true, Birch = true } -- these can't be hit by a ray
+
+local faded: { [BasePart]: { seen: number, fade: number } } = {}
+local count = 0
+local cells: { [string]: { [BasePart]: boolean } } = {}
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+local near = OverlapParams.new()
+near.FilterType = Enum.RaycastFilterType.Exclude
+
+local ClearView = {}
+function ClearView.mark(part: BasePart)
+	local f = faded[part]
+	if f then
+		f.seen = os.clock()
+	elseif count < CFG.Most then
+		count += 1
+		faded[part] = { seen = os.clock(), fade = 0 }
+	end
+end
+
+local function key(x: number, z: number): string
+	return math.floor(x / CFG.Cell) .. "," .. math.floor(z / CFG.Cell)
+end
+local function plants(folder: Instance)
+	local function add(part: Instance)
+		if not (part:IsA("BasePart") and SMALL[part.Name]) then return end
+		local k = key(part.Position.X, part.Position.Z)
+		cells[k] = cells[k] or {}
+		cells[k][part] = true
+	end
+	folder.ChildAdded:Connect(add)
+	folder.ChildRemoved:Connect(function(part)
+		if not part:IsA("BasePart") then return end
+		local cell = cells[key(part.Position.X, part.Position.Z)]
+		if cell then cell[part] = nil end
+		if faded[part] then -- streamed out: nothing left to give back
+			part.LocalTransparencyModifier = 0
+			faded[part] = nil
+			count -= 1
+		end
+	end)
+	for _, part in folder:GetChildren() do add(part) end
+end
+local function wood(folder: Instance)
+	local function look(child: Instance)
+		if child.Name == "Plants" and child:IsA("Folder") then plants(child) end
+	end
+	folder.ChildAdded:Connect(look)
+	for _, child in folder:GetChildren() do look(child) end
+end
+
+local function look(eye: Vector3, char: Model, root: BasePart)
+	for _, y in CFG.Points do
+		params.FilterDescendantsInstances = { char }
+		local target = root.Position + Vector3.yAxis * y
+		for _ = 1, CFG.Pierce do
+			local hit = workspace:Raycast(eye, target - eye, params)
+			if not hit then break end
+			local part = hit.Instance :: BasePart
+			if PLANT[part.Name] and part.Anchored then
+				ClearView.mark(part)
+			elseif part.Transparency < 0.5 then
+				break -- a wall: that is the camera's business
+			end
+			params:AddToFilter(part)
+		end
+	end
+	near.FilterDescendantsInstances = { char }
+	local back = ((eye - root.Position) * Vector3.new(1, 0, 1))
+	if back.Magnitude > 1 then
+		back = back.Unit
+		for _, part in workspace:GetPartBoundsInRadius(root.Position + back * 4, CFG.Near, near) do
+			if part.Name == "Trunk" and part.CanCollide and part.Anchored then
+				local to = (part.Position - root.Position) * Vector3.new(1, 0, 1)
+				local along = to:Dot(back)
+				if along > 0 and (to - back * along).Magnitude < CFG.Near / 2 then ClearView.mark(part) end
+			end
+		end
+	end
+	-- bushes: an egg as big as the bush, and the line from the view to the body
+	local x0, x1 = math.min(eye.X, root.Position.X) - 10, math.max(eye.X, root.Position.X) + 10
+	local z0, z1 = math.min(eye.Z, root.Position.Z) - 10, math.max(eye.Z, root.Position.Z) + 10
+	for cx = math.floor(x0 / CFG.Cell), math.floor(x1 / CFG.Cell) do
+		for cz = math.floor(z0 / CFG.Cell), math.floor(z1 / CFG.Cell) do
+			for part in cells[cx .. "," .. cz] or {} do
+				local size = part.Size / 2 * CFG.Fill + Vector3.one * 0.5
+				local a, b = part.CFrame:PointToObjectSpace(eye) / size, part.CFrame:PointToObjectSpace(root.Position) / size
+				local way = b - a
+				local t = math.clamp(-a:Dot(way) / math.max(way:Dot(way), 1e-6), 0, 1)
+				if (a + way * t).Magnitude < 1 then ClearView.mark(part) end
+			end
+		end
+	end
+end
+
+local nextLook, started = 0, false
+function ClearView.step(dt: number, char: Model, root: BasePart)
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local now = os.clock()
+	if not started then
+		local function map(m: Instance)
+			m.ChildAdded:Connect(wood)
+			for _, child in m:GetChildren() do wood(child) end
+		end
+		local m = workspace:FindFirstChild("ElysiumMap")
+		if m then
+			started = true
+			map(m)
+		end
+	end
+	if now >= nextLook then
+		nextLook = now + CFG.Every
+		if cam.CameraType == Enum.CameraType.Custom then look(cam.CFrame.Position, char, root) end
+	end
+	for part, f in faded do
+		local goal = if now - f.seen < CFG.Hold and part.Parent then CFG.Fade else 0
+		f.fade += (goal - f.fade) * (1 - math.exp(-math.min(dt, 0.1) * (if goal > 0 then CFG.In else CFG.Out)))
+		if goal == 0 and f.fade < 0.02 then
+			part.LocalTransparencyModifier = 0
+			faded[part] = nil
+			count -= 1
+		else
+			part.LocalTransparencyModifier = f.fade
+		end
+	end
+end
+
+return ClearView
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.TravelCam', class = 'ModuleScript', source = [=[
 --!strict
 -- TravelCam: a wider, lower camera while roaming; the normal camera as soon as you fight or are hit.
--- Dependencies: ElysiumUI (settings TravelCamera, ReducedMotion), the default Roblox camera, attributes CombatState, CombatPhase, Parkour, Sprinting, Traverse.
+-- In a fight the normal camera stands a little over the right shoulder and higher, so the opponent's weapon can be read.
+-- Dependencies: ClearView (trees never push the view), ElysiumUI (settings TravelCamera, ReducedMotion), the default Roblox camera, attributes CombatState, CombatPhase, Parkour, Sprinting, Traverse.
 -- API: Start() once; step(dt, char, root, hum) by ParkourClient, last in its camera step (before the head-injury sway);
 --      lens() / setLens(value) = the field of view the rest of the game wants, for code that writes it while a frame is drawn (MountClient).
 -- Off until Lighting has the attribute TravelCam = 1.
@@ -532,6 +819,7 @@ local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local CLEAR = require(ReplicatedStorage:WaitForChild("ClearView")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 if UI.Settings.TravelCamera == nil then UI.Settings.TravelCamera = true end
 
@@ -545,6 +833,7 @@ local CFG = {
 	ZoomFrom = 5, ZoomFull = 10, ZoomLess = 20, ZoomNone = 45,
 	-- how fast each thing settles (seconds until nearly there); all of them start and stop softly
 	OpenOver = 3.5, OpenTime = 2.8, FightTime = 0.8, CloseTime = 2.2, OffsetTime = 3, -- (OpenOver: the seconds over which the goal itself moves, so the opening starts from nothing)
+	FightSide = 3.2, FightUp = 3, FightIn = 1.2, FightOut = 2.6, -- in a fight: studs to the right and up, and the seconds it takes to go there and back
 	WalkFirst = 2, MoveFrom = 5, -- seconds on the move (faster than MoveFrom studs/s, also on a horse) before the view opens; standing takes the count back at half speed
 	FightHold = 8, -- quiet seconds after a fight before it may open again
 	Roof = 45, RoofHold = 1.2, -- something overhead this near and this long = indoors; a branch or gate in passing changes nothing
@@ -558,8 +847,6 @@ local CFG = {
 	Ahead = 0.35, AheadMost = 0.4, -- on the move or while the view turns, the walls of this many seconds from now draw it in by up to this share
 	WallSoft = 6, WallHard = 22, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
 	ZoomRate = 6, -- the player's zoom is followed softly
-	-- a tree never pushes the view to and fro: its trunk turns see-through while it stands in the way
-	TreeFade = 0.75, TreeIn = 14, TreeOut = 5, TreeNear = 9, -- how see-through, how quickly (per second), and how near a trunk behind you already counts
 }
 -- values can be tried live: Lighting attributes TC_Back, TC_Up, TC_Side, TC_Fov ... 
 local function v(k: string): number
@@ -587,6 +874,7 @@ local aim, backTo = 0, CFG.Back -- the goal of `open` on its way to 1; how far b
 local back: Glide = { x = CFG.Back, v = 0 }
 local side: Glide = { x = CFG.Side, v = 0 }
 local up: Glide = { x = CFG.Up, v = 0 }
+local guard: Glide = { x = 0, v = 0 } -- how far it stands over the shoulder, 0 to 1
 local turn: Glide = { x = 0, v = 0 } -- degrees a second the view is rising or sinking by itself
 local lastFight, lastTouch, lastParkour, walkedFor, nextLook = -99, -99, -99, 0, 0
 local roof, roofSince, tall = false, 0, 0
@@ -609,27 +897,6 @@ local function fighting(char: Model): boolean
 	return (s ~= nil and not QUIET[string.lower(tostring(s))]) or (p ~= nil and not QUIET[string.lower(tostring(p))])
 end
 
-local trunks: { [BasePart]: { seen: number, fade: number } } = {}
-local near = OverlapParams.new()
-near.FilterType = Enum.RaycastFilterType.Exclude
-local nextNear = 0
-local function inTheWay(part: BasePart)
-	local t = trunks[part]
-	if t then t.seen = os.clock() else trunks[part] = { seen = os.clock(), fade = 0 } end
-end
-local function fadeTrunks(dt: number, now: number)
-	for part, t in trunks do
-		local goal = if now - t.seen < 0.25 and part.Parent then CFG.TreeFade else 0
-		t.fade += (goal - t.fade) * (1 - math.exp(-dt * (if goal > 0 then CFG.TreeIn else CFG.TreeOut)))
-		if goal == 0 and t.fade < 0.02 then
-			part.LocalTransparencyModifier = 0
-			trunks[part] = nil
-		else
-			part.LocalTransparencyModifier = t.fade
-		end
-	end
-end
-
 -- how much of the way back is free; thin things and trees are looked past
 local function freeWay(from: Vector3, way: Vector3, radius: number): number
 	local start, left = from, way
@@ -639,7 +906,7 @@ local function freeWay(from: Vector3, way: Vector3, radius: number): number
 		local size = (hit.Instance :: BasePart).Size
 		local tree = hit.Instance.Name == "Trunk"
 		if tree then
-			inTheWay(hit.Instance :: BasePart)
+			CLEAR.mark(hit.Instance :: BasePart)
 		elseif hit.Instance:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2 then
 			return math.clamp(((start - from).Magnitude + hit.Distance - v("Skin")) / way.Magnitude, 0.05, 1)
 		end
@@ -657,7 +924,6 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	if not cam then return end
 	dt = math.min(dt, 0.1)
 	local now = os.clock()
-	if next(trunks) then fadeTrunks(dt, now) end
 	local moving = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude > v("MoveFrom")
 	-- own fighting, or being hit by anyone, brings the normal camera back
 	if fighting(char) or hum.Health < health then lastFight = now end
@@ -687,6 +953,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 
 	if cam.CameraType ~= Enum.CameraType.Custom then -- a scene or menu holds the camera
 		open.x, open.v, aim, turn.x, turn.v, lastPitch, running, walkedFor = 0, 0, 0, 0, 0, nil, false, 0
+		guard.x, guard.v = 0, 0
 		return
 	end
 	-- it takes a walk to open, but standing still does not close it
@@ -702,27 +969,17 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	local settle = if on then v("OpenTime") elseif calm then v("CloseTime") else v("FightTime")
 	aim = if on then math.min(1, math.max(aim, open.x) + dt / v("OpenOver")) else 0
 	local e = math.clamp(glide(open, aim, settle, dt), 0, 1)
+	local g = math.clamp(glide(guard, if calm or hum.Health <= 0 then 0 else 1, if calm then v("FightOut") else v("FightIn"), dt), 0, 1)
 	local ownZoom = (cam.CFrame.Position - cam.Focus.Position).Magnitude
-	if e < 0.001 then
+	if e < 0.001 and g < 0.001 then
 		lastPitch, zoom, risen, room.x, room.v = nil, ownZoom, 0, 1, 0
 		return
 	end
 	zoom += (ownZoom - zoom) * (1 - math.exp(-dt * v("ZoomRate")))
-	e *= smooth(v("ZoomFrom"), v("ZoomFull"), zoom)
+	local close = smooth(v("ZoomFrom"), v("ZoomFull"), zoom)
+	e *= close
+	g *= close
 	local far = e * (1 - smooth(v("ZoomLess"), v("ZoomNone"), zoom))
-	-- trunks just behind the player, before the default camera is stopped by one
-	if now >= nextNear then
-		nextNear = now + 0.1
-		near.FilterDescendantsInstances = { char }
-		local back = -cam.CFrame.LookVector * Vector3.new(1, 0, 1)
-		for _, part in workspace:GetPartBoundsInRadius(root.Position + back * 4, v("TreeNear"), near) do
-			if part.Name == "Trunk" and part.CanCollide then
-				local to = (part.Position - root.Position) * Vector3.new(1, 0, 1)
-				local along = to:Dot(back)
-				if along > 0 and (to - back * along).Magnitude < v("TreeNear") / 2 then inTheWay(part) end
-			end
-		end
-	end
 	lens = cam.FieldOfView
 	cam.FieldOfView += (v("Fov") - 70) * e
 	shown = cam.FieldOfView
@@ -751,7 +1008,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 
 	-- only our own offset is added, so the landing dip and other camera moves stay
 	local focus = cam.Focus.Position
-	local dir = cf.Position - focus - cf.LookVector * back.x * far + cf.RightVector * side.x * e + Vector3.yAxis * up.x * e
+	local dir = cf.Position - focus - cf.LookVector * back.x * far + cf.RightVector * (side.x * e + v("FightSide") * g) + Vector3.yAxis * (up.x * e + v("FightUp") * g)
 	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, v("Wide"))
 	-- round a corner the wall comes from the side: look where the camera will stand in a moment
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
@@ -773,7 +1030,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 		glide(room, free, v("WallOut"), dt)
 	end
 	-- the wall check fades in with the view: with a wall right behind, nothing jumps when it starts to open
-	cam.CFrame = CFrame.new(cf.Position:Lerp(focus + dir * room.x, smooth(0, 0.2, e))) * cf.Rotation
+	cam.CFrame = CFrame.new(cf.Position:Lerp(focus + dir * room.x, smooth(0, 0.2, math.max(e, g)))) * cf.Rotation
 end
 
 function TravelCam.lens(): number
@@ -2043,14 +2300,13 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.AnimConfig', hunks = { { [=[
 	GraceJitter = 0.035, -- (proposed) a hit waits this much longer than the defender's ping for their answer, so an input that arrives a frame or two late still counts
 	History = 0.5, -- seconds of positions kept per fighter
 ]=] }, { [=[
-	SprintAttackSpeed = 20, -- flat speed above which a light is the sprint attack
 	SkillCooldown = 6, -- (proposed) seconds between uses of a weapon skill
 	AttackMove = 0.4, -- (proposed) share of walk speed you keep while an attack plays (full again once it can be cancelled)
 }
 
 ---------------------------------------------------------------------------
+-- HUES. The Elysium Game design system's Sunless palette: an effect's hue says
 ]=], [=[
-	SprintAttackSpeed = 20, -- flat speed above which a light is the sprint attack
 	SkillCooldown = 6, -- (proposed) seconds between uses of a weapon skill
 	AttackMove = 0.4, -- (proposed) share of walk speed you keep while an attack plays (full again once it can be cancelled)
 }
@@ -2062,15 +2318,26 @@ C.Step = {
 	Gap = 3, -- (proposed) studs between the middles of the two: an arm's length
 	GapOf = { -- what only wounds closer up: a move's id, or what it strikes with (Movesets `src`)
 		Shoulder = 1.8, Body = 1.8, Head = 1.9, LKnee = 1.8, RKnee = 1.8, LElbow = 2.2, RElbow = 2,
-		Dagger3 = 2.5, DaggerKick = 2.5, Silat3 = 2.4, SilatSprint = 2.7, Kali3 = 2.8, KaliRedonda = 2.6, Spear2 = 1.8,
-		Brawl2 = 2.7, MuayTeep = 2.5, Fist2 = 2.7, Fist3 = 2.5, FistHeavy = 2.6,
+		Dagger3 = 2.5, DaggerKick = 2.8, Silat3 = 2.4, SilatKick = 3.2, SilatSprint = 2.7, Kali3 = 2.8, KaliRedonda = 2.6, Spear2 = 1.8,
+		Brawl2 = 2.8, Muay3 = 3.2, Fist1 = 3.2, Fist2 = 2.9, Fist3 = 2.5, FistHeavy = 2.8,
+		-- the sole or the knuckles touch the body here, instead of going into it (tools/animlab/reach.luau)
+		MuaySprint = 3.4, FistSprint = 3.3, BrawlSprint = 2.4, SwordShove = 3.4, FistShove = 3.5, BrawlOverhand = 3.3, MuayTeep = 2.8,
+		FistAir = 3.3, BrawlAir = 3.2, MuayAir = 2.4,
 	},
 	RunOut = { Speed = 14, Frames = 15 }, -- (proposed) studs/s a running attack still has as the blow ends, and the frames in which it fades
 	Beside = 1.5, -- a body whose middle lies further beside the way than this doesn't stop it
 	Height = 4, -- nor does one this far above or below
+	Chest = 0.85, -- (proposed) the share of a GapOf that is the other's chest and the striker's sole or knuckles; the rest grows and shrinks with the striker
 }
+-- Where a move's step ends, for a striker of this size (`body` of Kinematics.rigOf, 1 = human): short legs step in closer, or a dwarf's kick would fall short.
+function C.stepGap(move, body)
+	local gap = move and (C.Step.GapOf[move.id] or C.Step.GapOf[move.src])
+	if not gap then return C.Step.Gap end
+	return C.Step.Chest + (gap - C.Step.Chest) * (body or 1)
+end
 
 ---------------------------------------------------------------------------
+-- HUES. The Elysium Game design system's Sunless palette: an effect's hue says
 ]=] }, { [=[
 	FxRange = 150, -- studs from the camera beyond which no combat effect is spawned (proposed)
 	AnimRange = 260, -- studs beyond which other characters are not posed at all (proposed)
@@ -2083,6 +2350,7 @@ C.Step = {
 	AnimRange = 260, -- studs beyond which other characters are not posed at all (proposed)
 	HitStop = { light = 3, heavy = 6, finisher = 6, sprint = 4, air = 5, skill = 6, block = 2, parry = 8 }, -- frames (proposed)
 	HitStopIn = 0.3, HitStopAhead = 1.5, -- frames past the touch in which a hit-stop shows the weapon; the most a clip skips ahead for that
+	HitStopWait = 0.45, HitStopRepay = 0.2, -- your own blow stops by itself: seconds the server may take to confirm it; the share of a clip's speed by which a stop too long or too short is made up for (proposed)
 	CameraKick = { light = 0, heavy = 0.45, finisher = 0.4, sprint = 0, air = 0.35, skill = 0.5 }, -- studs; one small kick on a heavy hit, nothing else moves the camera
 	CameraKickTime = 0.16,
 	ParrySlow = { scale = 0.35, time = 0.22 }, -- the parried attacker plays at this speed for this long (proposed)
@@ -2187,19 +2455,52 @@ function K.held(wdef)
 	return if wdef and not wdef.LeftHand then K.FIST else K.GRIP
 end
 
--- Where the model is shown: a hilt with a guard is pushed out of the fist until the guard lies against its front, else a fist
+-- Where the model is shown: a one-handed grip runs through the middle of the fist, not along its palm, and a hilt with a guard is pushed out of the fist until the guard lies against its front, else a fist
 -- (in a gauntlet even more) swallows it. Looks only: what wounds, and how far it reaches, is K.held. depth: the hand's size
 -- from back to front.
 K.GUARD = { Sword = 0.27, Sabre = 0.24, Rapier = 0.14, Gladius = 0.2, Dagger = 0.2, WillowBlade = 0.2 } -- by model: the guard's underside, studs above the grip
 K.GLOVE = 0.08 -- (proposed) how far the thickest gauntlets stand out in front of the hand
+K.SEAT = CFrame.new(0, 0.13, 0) -- from the palm, where K.FIST wounds from, up into the middle of the hand
 function K.shown(wdef, depth)
-	local guard = wdef and not wdef.LeftHand and K.GUARD[wdef.Model]
-	if not guard then return K.held(wdef) end
-	return K.held(wdef) * CFrame.new(0, math.max(0, depth / 2 + K.GLOVE - guard), 0)
+	if not wdef or wdef.LeftHand then return K.held(wdef) end
+	local guard = K.GUARD[wdef.Model]
+	return K.SEAT * K.held(wdef) * CFrame.new(0, if guard then math.max(0, depth / 2 + K.GLOVE - guard) else 0, 0)
 end
 
 local ID = CFrame.identity
 local ZERO = { 0, 0, 0 }
+]=] }, { [=[
+function K.stockRig(scale)
+	scale = scale or 1
+	if scale == 1 and stock then return stock end
+	local rig = { scale = scale, joints = {} }
+	for key, v in pairs(STOCK) do
+		rig.joints[key] = { p0 = CFrame.new(v[1] * scale), fix = CFrame.new(-v[2] * scale) }
+	end
+]=], [=[
+function K.stockRig(scale)
+	scale = scale or 1
+	if scale == 1 and stock then return stock end
+	local rig = { scale = scale, body = scale, joints = {} }
+	for key, v in pairs(STOCK) do
+		rig.joints[key] = { p0 = CFrame.new(v[1] * scale), fix = CFrame.new(-v[2] * scale) }
+	end
+]=] }, { [=[
+			if not rig.joints[key] then rig.joints[key] = j end
+		end
+	end
+	rigs[char] = rig
+	return rig
+end
+]=], [=[
+			if not rig.joints[key] then rig.joints[key] = j end
+		end
+	end
+	local leg = rig.joints.RK.p0.Position.Magnitude + rig.joints.RA.p0.Position.Magnitude
+	rig.body = math.clamp(leg / (STOCK.RK[1].Magnitude + STOCK.RA[1].Magnitude), 0.6, 1.6) -- how big this body is against the stock one (`scale` stays 1: a weapon's reach is the same in every hand)
+	rigs[char] = rig
+	return rig
+end
 ]=] }, { [=[
 end
 
@@ -2240,6 +2541,73 @@ function K.blade(rig, pose, wdef, hand, roll)
 	local reach = (wdef and wdef.Reach or 3) * (rig.scale or 1)
 	local from = (wdef and wdef.StrikeFrom or 0.2) * reach
 	local up = g.UpVector
+]=] }, { [=[
+	return ((p0 + d1 * s) - (q0 + d2 * t)).Magnitude, s, t
+end
+
+return K
+]=], [=[
+	return ((p0 + d1 * s) - (q0 + d2 * t)).Magnitude, s, t
+end
+
+-- A one-handed blade on its way past its own arm (from the guard to the carry and back, the elbow still bent) goes round
+-- the outside: the wrist turns out as far as the blade needs to clear the upper arm, and back once the arm is down. Looks only.
+K.CLEAR = {
+	Pad = 0.1, -- (proposed) studs kept from the arm, half a blade's width with it
+	Soft = 0.5, -- (proposed) studs before the arm in which the turn begins
+	Most = 84, -- degrees at most
+	In = 26, Out = 11, -- how quickly it goes and comes back (per second)
+}
+local CLEAR = K.CLEAR
+local UPPER_ARM = Vector3.new(1, 1.17, 1)
+-- elbow, wrist: the two joints; grip: the weapon's frame in the hand; side: 1 right, -1 left; size: the upper arm's.
+-- state holds the turn between frames (state[key]); share: how much of the turn is wanted (0 lets it go). Sets the wrist's Transform.
+function K.clearArm(elbow, wrist, grip, side, size, state, key, dt, share)
+	local e0, e1 = jointFrames(elbow)
+	local w0, w1 = jointFrames(wrist)
+	if not (e0 and w0) then return end
+	local fore = e0 * elbow.Transform * e1:Inverse() * w0 -- the wrist's joint in the upper arm's space
+	local goal = 0
+	if share > 0 then
+		local g = fore * wrist.Transform * w1:Inverse() * grip
+		local half = (size or UPPER_ARM) / 2 + Vector3.one * CLEAR.Pad
+		local p, b = g.Position, g.UpVector
+		local flat = math.sqrt(b.Y * b.Y + b.Z * b.Z)
+		if flat > 0.05 then
+			-- where the blade, seen from the side, runs into the arm and out of it again
+			local y, z = b.Y / flat, b.Z / flat
+			local t0, t1 = 0, 3
+			local function slab(at, way, h)
+				if math.abs(way) < 1e-3 then
+					if math.abs(at) > h then t1 = -1 end
+					return
+				end
+				local a, c = (-h - at) / way, (h - at) / way
+				t0, t1 = math.max(t0, math.min(a, c)), math.min(t1, math.max(a, c))
+			end
+			slab(p.Y, y, half.Y)
+			slab(p.Z, z, half.Z)
+			local through = t1 - t0
+			if through > 0 then
+				local out = math.max(0, half.X - p.X * side)
+				local need = math.deg(math.atan2(out, math.max(t0, 0.02))) - math.deg(math.atan2(b.X * side, flat))
+				local k = math.clamp(through / CLEAR.Soft, 0, 1)
+				goal = math.clamp(need, 0, CLEAR.Most) * k * k * (3 - 2 * k) * share
+			end
+		end
+	end
+	local was = state[key] or 0
+	local turn = was + (goal - was) * (1 - math.exp(-dt * (if goal > was then CLEAR.In else CLEAR.Out)))
+	state[key] = turn
+	if turn < 0.1 then return end
+	local b = (fore * wrist.Transform * w1:Inverse() * grip).UpVector
+	local axis = b:Cross(Vector3.xAxis * side)
+	if axis.Magnitude < 1e-3 then return end
+	local spin = fore.Rotation
+	wrist.Transform = spin:Inverse() * CFrame.fromAxisAngle(axis.Unit, math.rad(turn)) * spin * wrist.Transform
+end
+
+return K
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.Parkour', hunks = { { [=[
 		Key = Enum.KeyCode.C, Pad = Enum.KeyCode.ButtonB,
@@ -2426,6 +2794,7 @@ local CFG = PARKOUR.Config
 local LOCAL = PARKOUR.Local
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam"))
 TRAVEL.Start()
+local CLEAR = require(ReplicatedStorage:WaitForChild("ClearView"))
 local INK = (THEME.Color and THEME.Color.Ink) or Color3.fromRGB(233, 227, 217)
 local remote = ReplicatedStorage:WaitForChild("ParkourRemote")
 
@@ -2709,6 +3078,7 @@ end)
 		if cam.CameraType == Enum.CameraType.Custom then cam.CFrame -= UP * camDip end
 	end
 	TRAVEL.step(dt, char, root, hum) -- the wide view while roaming comes last
+	CLEAR.step(dt, char, root) -- then nothing green may hide the player
 end)
 
 -- character ---------------------------------------------------------------------
@@ -2735,10 +3105,14 @@ local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 -- riding poses, when the horse system is installed
 ]=], [=[
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
+local GUESS = require(ReplicatedStorage:WaitForChild("TouchGuess"))
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 -- riding poses, when the horse system is installed
 ]=] }, { [=[
+	p.rate = rate
+	p.t0 = t - frame / (FPS * rate)
+end
 
 -- hit-stop: the clip freezes for a few frames on contact
 local function freeze(p, frames, t)
@@ -2746,7 +3120,11 @@ local function freeze(p, frames, t)
 	p.freezeFrame = frameOf(p, t)
 	p.freezeUntil = t + frames / FPS
 	p.t0 += frames / FPS
+end
 ]=], [=[
+	p.rate = rate
+	p.t0 = math.max(t, p.freezeUntil or 0) - frame / (FPS * rate) -- (a freeze still runs to its end)
+end
 
 -- hit-stop: the clip freezes for a few frames on contact. `touched` = the frame of the clip in which the server saw the
 -- weapon arrive: a fast blade that is still short of it here is shown in the target, and stands until its own time gets there.
@@ -2758,8 +3136,78 @@ local function freeze(p, frames, t, touched)
 		if ahead < 0 or ahead > feel.HitStopAhead then ahead = 0 end -- already past it, or a blow of an earlier clip
 	end
 	p.freezeFrame = frame + ahead
-	p.freezeUntil = t + (frames + ahead / p.rate) / FPS
-	p.t0 += frames / FPS
+	-- (a blow that meets two bodies stands still for both, one after the other, as on the server)
+	p.freezeUntil = math.max(t, p.freezeUntil or 0) + (frames + ahead / p.rate) / FPS
+	p.t0 = p.freezeUntil - p.freezeFrame / (FPS * p.rate)
+end
+
+local function bodyOf(char, at)
+	return GUESS.body(char, at, Players:GetPlayerFromCharacter(char) ~= nil)
+end
+
+local function aimOf(r, root)
+	local rig = KIN.rigOf(r.char)
+	rig.scale = r.char:GetScale()
+	return { root = root.CFrame, rig = rig, wdef = r.wdef }
+end
+
+-- Your own blow: word of a hit comes a whole ping after your blade went through. So it stops at the touch you see (TouchGuess), and the
+-- server's word only settles how long. Whatever it does not confirm is made up for in small steps.
+local function foresee(r, p, frame, t)
+	local feel, marks = ACFG.Feel, p.clip.marks
+	if not p.met then p.met, p.stops, p.told, p.owed, p.ticked = {}, {}, {}, 0, t end
+	while p.stops[1] and t - p.stops[1].at > feel.HitStopWait do -- it was no hit
+		p.owed += table.remove(p.stops, 1).frames
+	end
+	local most = (t - p.ticked) * FPS * feel.HitStopRepay
+	p.ticked = t
+	if p.freezeUntil and t < p.freezeUntil then return frame end
+	local paid = math.clamp(p.owed, -most, most)
+	p.owed, p.t0 = p.owed - paid, p.t0 - paid / FPS
+	local root = r.char:FindFirstChild("HumanoidRootPart")
+	if not root or frame <= marks.HitStart or (p.swept or 0) >= marks.HitEnd then return frame end
+	local bodies = {}
+	for char, o in pairs(rigs) do
+		local at = o ~= r and char:FindFirstChild("HumanoidRootPart")
+		if at and (at.Position - root.Position).Magnitude <= (r.wdef.Reach or 3) + 6 * r.char:GetScale() then table.insert(bodies, bodyOf(char, at)) end
+	end
+	if #bodies == 0 then return frame end
+	local body, touched = GUESS.sweep(p, frame, aimOf(r, root), bodies)
+	if not body then return frame end
+	local o, frames = rigs[body.char], p.told[body.char]
+	if frames then
+		p.told[body.char] = nil
+	else
+		frames = o and o.guardMode ~= "off" and feel.HitStop.block or feel.HitStop[p.move.kind] or feel.HitStop.light
+		table.insert(p.stops, { who = body.char, frames = frames, at = t })
+	end
+	p.freezeFrame = math.min(touched + feel.HitStopIn, marks.HitEnd)
+	p.freezeUntil = t + frames / FPS
+	p.t0 = p.freezeUntil - p.freezeFrame / (FPS * p.rate)
+	return p.freezeFrame
+end
+
+-- The server's word on a blow: stops the clip, unless it stopped by itself already, or is about to.
+local function hitStop(r, who, frames, t, touched)
+	local p = r.play
+	if p and p.met then
+		for i, stop in ipairs(p.stops) do
+			if stop.who == who then
+				p.owed += stop.frames - frames
+				table.remove(p.stops, i)
+				return
+			end
+		end
+		local root, at = r.char:FindFirstChild("HumanoidRootPart"), who:FindFirstChild("HumanoidRootPart")
+		local body = root and at and bodyOf(who, at)
+		if body and not (p.met[who] and p.met[who].shown) and GUESS.ahead(p, frameOf(p, t), aimOf(r, root), body) then
+			p.told[who] = frames
+			return
+		end
+		p.met[who] = { near = math.huge, shown = frameOf(p, t), wound = touched } -- (no second stop for the same touch)
+	end
+	freeze(p, frames, t, touched)
+end
 ]=] }, { [=[
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
@@ -2790,6 +3238,13 @@ end
 local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 ]=] }, { [=[
+			local move = p.move
+			if marks.Glint and not p.fired.glint and frame >= marks.Glint then
+]=], [=[
+			local move = p.move
+			if r.char == player.Character and not p.holdAt and not p.slowUntil then frame = foresee(r, p, frame, t) end
+			if marks.Glint and not p.fired.glint and frame >= marks.Glint then
+]=] }, { [=[
 			opts.build = char:GetAttribute("Build")
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 ]=], [=[
@@ -2814,7 +3269,7 @@ local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true 
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
 ]=], [=[
 		-- carry: travelling out of guard, the weapon is carried, not presented
-		local carryTarget = wantCarry and (relaxed and weights.travel or weights.run) or 0
+		local carryTarget = wantCarry and weights.travel or 0 -- all of it, also in the slow sprint of short or loaded legs: half a carry has the blade in the arm
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
 ]=] }, { [=[
 		-- whose legs: the movement layer's (its feet stand on the ground, stance included), a
@@ -2828,6 +3283,18 @@ local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true 
 		local wantLegs = (full or src and LEG_BLOWS[src]) and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
 		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
 ]=] }, { [=[
+				end
+				local mine = (name == "OffHandWeapon") == (src2 == "L")
+]=], [=[
+				end
+				local left = weld.Part0 and weld.Part0.Name == "LeftHand" or weld.Part1 and weld.Part1.Name == "LeftHand"
+				local elbow, wrist = r.joints[left and "LE" or "RE"], r.joints[left and "LW" or "RW"]
+				local arm = char:FindFirstChild(left and "LeftUpperArm" or "RightUpperArm")
+				if elbow and wrist and arm and w and not w.LeftHand and (left or name == "EquippedWeapon") then
+					KIN.clearArm(elbow, wrist, base, left and -1 or 1, arm.Size, r, left and "clearL" or "clearR", dt, if p then 0 else 1 - (weights.full or 0)) -- (attacks and dashes keep clear by themselves)
+				end
+				local mine = (name == "OffHandWeapon") == (src2 == "L")
+]=] }, { [=[
 
 RunService.Heartbeat:Connect(function(dt)
 ]=], [=[
@@ -2838,7 +3305,7 @@ local STEP, RUNOUT = ACFG.Step, ACFG.Step.RunOut
 local bodyParams = OverlapParams.new()
 bodyParams.FilterType = Enum.RaycastFilterType.Exclude
 local function stopAtBodies(char, from, dir, dist, move)
-	local gap = move and (STEP.GapOf[move.id] or STEP.GapOf[move.src]) or STEP.Gap
+	local gap = ACFG.stepGap(move, move and KIN.rigOf(char).body)
 	bodyParams.FilterDescendantsInstances = { char }
 	for _, part in ipairs(workspace:GetPartBoundsInRadius(from, gap + dist, bodyParams)) do
 		local body = part.Name == "HumanoidRootPart" and part.Parent
@@ -2855,7 +3322,31 @@ local function stopAtBodies(char, from, dir, dist, move)
 	return dist
 end
 
+-- Whoever keeps walking during a blow doesn't walk into the other body either: what the feet carried past the gap since the last frame is taken back.
+-- Only the walker's own steps count; an opponent who comes closer pushes nobody.
+local function walkedInto(char, root, p)
+	local was = p.stoodAt
+	if not was then return end
+	local walked = (root.Position - was) * Vector3.new(1, 0, 1)
+	local far = walked.Magnitude
+	if far < 1e-3 or far > 3 then return end
+	local dir = walked / far
+	local over = far - stopAtBodies(char, was, dir, far, p.move)
+	if over < 1e-3 then return end
+	root.CFrame -= dir * over
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = v - dir * math.max(0, v:Dot(dir))
+end
+
 RunService.Heartbeat:Connect(function(dt)
+]=] }, { [=[
+	local p = r and r.play
+	if p and p.kind == "attack" and p.clip.move then
+]=], [=[
+	local p = r and r.play
+	local striking = p and p.kind == "attack" and p.clip.marks and p.clip.marks.HitEnd and frameOf(p, t) < p.clip.marks.HitEnd + RUNOUT.Frames
+	if striking then walkedInto(char, root, p) end
+	if p and p.kind == "attack" and p.clip.move then
 ]=] }, { [=[
 			add += Vector3.new(look.X, 0, look.Z).Unit * d
 		end
@@ -2874,10 +3365,15 @@ RunService.Heartbeat:Connect(function(dt)
 ]=] }, { [=[
 		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
 		if dist > 0 then root.CFrame += dir * dist end
+	end
+end)
 ]=], [=[
 		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
 		if not d then dist = stopAtBodies(char, root.Position, dir, dist, p and p.kind == "attack" and p.move) end
 		if dist > 0 then root.CFrame += dir * dist end
+	end
+	if striking then p.stoodAt = root.Position end
+end)
 ]=] }, { [=[
 local sprintFov = 0
 fovKick = function()
@@ -2931,7 +3427,7 @@ handlers.Blocked = function(a, b, heavy, stop, touched)
 end
 ]=], [=[
 	local rb = b and rigs[b]
-	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock(), touched) end
+	if rb then hitStop(rb, a, stop or ACFG.Feel.HitStop.block, clock(), touched) end
 end
 ]=] }, { [=[
 	local rb = b and rigs[b]
@@ -2939,7 +3435,7 @@ end
 	-- one small kick on a heavy hit, given or taken; the camera never shakes
 ]=], [=[
 	local rb = b and rigs[b]
-	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t, info.frame) end
+	if rb and (info.stop or 0) > 0 then hitStop(rb, a, info.stop, t, info.frame) end
 	-- one small kick on a heavy hit, given or taken; the camera never shakes
 ]=] }, { [=[
 	if r and move then startAttack(r, move, 1, true) end
@@ -3746,7 +4242,7 @@ local function leadRoom(f, a, look)
 end
 -- never nearer to a target than the lunge itself would end (AnimConfig.Step)
 local function leadTo(a, from, look, lead, pos)
-	local gap = ACFG.Step.GapOf[a.move.id] or ACFG.Step.GapOf[a.move.src] or ACFG.Step.Gap
+	local gap = ACFG.stepGap(a.move, a.rig.body)
 	local off = pos - from
 	local ahead = off:Dot(look)
 	local beside = (Vector3.new(off.X, 0, off.Z) - look * ahead).Magnitude
