@@ -23,9 +23,10 @@ LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", ["	GroundGap = "
 SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
     ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.held(def) * ")])}
 
-# The three repaired kicks of the animation thread (PR 53, 8bd322f). Each stored clip is tied to its pose data, so they are an installer of their own: roblox/kicks.
+# The three repaired kicks of the animation thread (PR 53, 1af3ade). Each stored clip is tied to its pose data, so they are an installer of their own: roblox/kicks.
 BANK = "ReplicatedStorage.ClipBank."
-KICKS = {"ReplicatedStorage.WeaponAnims": "src/shared/WeaponAnims.lua", "ReplicatedStorage.Movesets.Fists": "combat/movesets/Fists.lua"} | {
+KICKS = {"ReplicatedStorage.WeaponAnims": "src/shared/WeaponAnims.lua", "ReplicatedStorage.Movesets.Fists": "combat/movesets/Fists.lua",
+    "ReplicatedStorage.Movesets.Starters": "combat/movesets/Starters.lua"} | {
     f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for n in ("Silat", "EightLimbs") for g in ("", "adept", "master")}
 
 def hunks(old, new, around=3):
