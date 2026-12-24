@@ -18,3 +18,4 @@ Start with "Leviathans" in `../SYSTEMS.md`. For other systems: `CONTRACT.md`.
 
 ## Install order in Studio
 Sea, ships, then `install/install_leviathans.lua` (built by `python3 roblox/loot/build_install.py --set leviathans`).
+- Goddess's game model (after the owner's yes), from the design critic: muscle strands where the front arm begins, fewer teeth along the neck's pale line, a slight turn of the chest against the waist, about six ship heights tall, and a light model.
