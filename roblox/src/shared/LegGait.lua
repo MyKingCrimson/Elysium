@@ -11,6 +11,8 @@ local LegGait = {}
 export type Leg = { -- at: the foot, from its place at rest; spot: where it likes to stand; a step goes from -> to in `long` seconds, `high` studs up
 	names: { string }, side: number, fore: number, phase: number, stepped: boolean,
 	at: Vector3, spot: Vector3, from: Vector3, to: Vector3, since: number, long: number, high: number, up: number,
+	within: number?, -- studs a foot may stay behind towards the middle, before what hangs there: then it steps, and never lands further in than half of that
+	lean: number, -- with `within`: studs that part of the body itself hangs over towards this foot
 }
 
 local function flat(v: Vector3): Vector3
@@ -19,7 +21,7 @@ end
 
 function LegGait.leg(names: { string }, side: number, fore: number, phase: number): Leg
 	local none = Vector3.new()
-	return { names = names, side = side, fore = fore, phase = phase, stepped = false, at = none, spot = none, from = none, to = none, since = 1, long = 1, high = 0, up = 0 }
+	return { names = names, side = side, fore = fore, phase = phase, stepped = false, at = none, spot = none, from = none, to = none, lean = 0, since = 1, long = 1, high = 0, up = 0 }
 end
 
 function LegGait.step(leg: Leg, to: Vector3, long: number, high: number)
@@ -63,6 +65,7 @@ function LegGait.tread(state: any, cfg: any, velocity: Vector3, turn: number, ly
 			local phase = (state.stride + leg.phase) % 1
 			if phase >= cfg.Air then leg.stepped = false end
 			local left = cfg.Far and (-flat(leg.at):Dot(velocity) / math.max(speed, 0.01) > cfg.Far or flat(leg.at).Magnitude > 1.2 * cfg.Far) -- as it sets off: left too far behind to wait for its turn
+			if leg.within and leg.lean - leg.side * leg.at.X > leg.within then left = true end
 			if walking and (left or phase < cfg.Air and not leg.stepped) then
 				leg.stepped = true
 				local long = cfg.Air * pace
@@ -71,6 +74,7 @@ function LegGait.tread(state: any, cfg: any, velocity: Vector3, turn: number, ly
 					long *= cfg.Careful
 					to, high = clear(cfg, state.parts[leg.names[4]].centre, leg.at, over * (0.5 * (1 - cfg.Air) * pace), over * long, high, lying)
 				end
+				if leg.within then to += Vector3.new(leg.side * math.max(0, leg.lean - leg.side * to.X - 0.5 * leg.within), 0, 0) end
 				LegGait.step(leg, to, long, high)
 			elseif not walking and not cfg.Frozen and (left or not lifted) and (leg.at - leg.spot).Magnitude > 0.25 then
 				lifted = true

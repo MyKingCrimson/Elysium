@@ -40,12 +40,13 @@ local CFG = {
 	Crest = { Tail1 = -6, Tail2 = -8, Tail3 = -8, TailEnd = -8, Waist = 3, Chest = 4, Neck = 0, Hood = 0 }, -- degrees its back lifts as that whip goes by
 	Arch = { Tail1 = -4, Tail2 = -7, Tail3 = -8, TailEnd = -9, Waist = 5, Chest = 6, Neck = 0, Hood = 0 }, -- degrees more it bends like a bow as it draws itself up
 	Rest = 0.6, -- how much of its up and down is left when it only breathes
-	Heed = { Neck = 11, Hood = 13, Head = 14 }, -- degrees it turns to whoever it watches
+	Heed = { Neck = 2, Hood = 6, Head = 18 }, -- degrees it turns to whoever it watches
 	Give = 0.85, GiveMost = 32, -- a foot leans to where its hip has gone: the share of the way its leg need not stretch, and degrees at most
 	Crouch = 6, Out = { 0.9, 3.4 }, -- born: studs it lies lower, and between which seconds it stands up
 	Tuck = { 0.3, 1.5, Tail = 31, Claw = Vector3.new(5, 0, 11), Foot = Vector3.new(5, 0, -8), Step = 2.5, Wide = 48 }, -- as the shell bursts it lies folded up inside: seconds from when to when it unfolds; degrees a part of its tail curls in; studs its foreleg claws and its last feet are pulled in, and how high those step out; degrees a lance swings out to its side on its way
 	Plate = 1.5, PlateWave = 2.5, PlateWary = 4, PlateMax = 12,
-	Bow = { Breath = 2.5, Wide = 13, Rim = 8 }, -- degrees the halves of the shell at its chest part: with a breath, and before a strike
+	Bow = { Breath = 2.5, Wide = 4, Rim = 0, Along = 1.2, Under = 1, Near = 1.2, Hang = 14, Apart = 5, Sink = 1.8, Deep = 45 }, -- degrees the halves of the shell at its chest part: with a breath, and before a strike
+	Within = 2, Elbow = { Room = 0.5, Most = 1.2 }, -- studs a foreleg may stand further in than at rest before it steps; studs its elbow may come nearer to the middle before it swings out, and how far at most, radians
 	Knead = 0.22, KneadTime = 3.2,
 	Mane = { Speed = 5, Damp = 0.4, Drag = 1.5, Wave = 9, Fast = 8 }, -- how the feelers on its neck stream back: spring, degrees for each stud a second, degrees they wave, seconds a wave takes... turned faster as it runs
 	Beat = 1.9, Second = 0.32, -- seconds between two double beats of the light in its seams
@@ -122,6 +123,20 @@ local function roundEyes(l: any, base: Vector3, middles: { Vector3 }, outward: V
 	end
 end
 
+-- Its forelegs stand on both sides of its head and of the shell at its chest. How far an elbow swings out, in radians round the line from shoulder to wrist, so that it stays beside them.
+local function elbowOut(state: any, leg: any): number
+	local parts, world = state.parts, state.world
+	local chest = world.Chest:Inverse()
+	local hip, elbow, wrist = chest * world[leg.names[1]].Position, chest * world[leg.names[2]].Position, chest * world[leg.names[3]].Position
+	local line = (wrist - hip).Unit
+	local off = (elbow - hip) - line * (elbow - hip):Dot(line)
+	local around = line:Cross(off)
+	local short = ((parts[leg.names[2]].pivot - parts.Chest.pivot).X - elbow.X) * leg.side - CFG.Elbow.Room
+	short = math.log(1 + math.exp(1.5 * short)) / 1.5 -- sets in softly
+	local far = math.max(off.Magnitude, 1)
+	return math.clamp(3 * around.X * leg.side / far, -1, 1) * bounded(short / far, CFG.Elbow.Most)
+end
+
 function ElderMotion.new(parts: any): any
 	local state: any = RIG.new(parts)
 	state.t, state.stride, state.shine, state.out = 0, 0, 0, 0
@@ -137,6 +152,9 @@ function ElderMotion.new(parts: any): any
 			local leg = "Leg" .. n .. side
 			table.insert(state.legs, GAIT.leg({ leg, leg .. "Knee", leg .. "Shin", leg .. "Foot" }, sign, 2 - n, 0.5 - 0.25 * (n - 1) + 0.5 * (s - 1) + 0.04)) -- a wave from the back to the front, the other side half a stride later
 		end
+	end
+	for _, leg in state.legs do
+		if leg.fore == 2 then leg.within = CFG.Within end
 	end
 	for _, leg in state.legs do -- its knee goes the way it stands out at rest, square to the line from hip to foot: long legs that are nearly straight would else flip
 		local n = if leg.fore == 2 then 3 else 4
@@ -291,7 +309,7 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		local joint = parts[leg.names[n]]
 		local swing = if leg.since < leg.long then cos(pi * leg.since / leg.long) else 0
 		local tip = CFG.Toe * leg.up * (1 - 0.7 * swing) * (if fore then 1 else -0.6)
-		local to = joint.pivot + leg.at + Vector3.new(-leg.side * 0.25 * leg.up * (if fore then 1 else 0), leg.up - (if fore then CFG.Hangs else 0), 0)
+		local to = joint.pivot + leg.at + Vector3.new(leg.side * 0.4 * leg.up * (if fore then 1 else 0), leg.up - (if fore then CFG.Hangs else 0), 0)
 		if fore and tuck > 0 then to += Vector3.new(-leg.side * CFG.Tuck.Claw.X, CFG.Tuck.Claw.Y, CFG.Tuck.Claw.Z) * tuck end
 		if leg.fore == -1 and tuck > 0 then to += Vector3.new(-leg.side * CFG.Tuck.Foot.X, 4 * CFG.Tuck.Step * (1 - tuck), CFG.Tuck.Foot.Z) * tuck end
 		local first = if born and fore then MM.swell(born - (if leg.side < 0 then 0.1 else 0.4), 0, 0.5, 0.9, 1.5) else 0
@@ -312,6 +330,10 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 			to = ground - way * sole
 		end
 		RIG.hold(state, leg.names, 1, n - 1, n, to, way, 0, leg.knee, 0.985, 1)
+		if fore then
+			RIG.hold(state, leg.names, 1, n - 1, n, to, way, soft(state, leg.names[2] .. "Out", elbowOut(state, leg), 9, dt), leg.knee, 0.985, 1)
+			leg.lean = leg.side * ((joint.pivot - parts.Chest.pivot).X - (world.Chest:Inverse() * world[leg.names[3]].Position).X + leg.at.X)
+		end
 	end
 	if move and input.move == "Stamp" and f > move.hit[1] then
 		local ago = (f - move.hit[1]) / 60
@@ -349,12 +371,19 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		end
 	end
 
-	-- the halves of the shell at its chest part like the bow of a ship
+	-- the halves of the shell at its chest are the collar its head turns in: they go along to the side its head goes to. And they part like the bow of a ship
+	local chest = world.Chest:Inverse()
+	local aside = (RIG.carry(state, "Chest"):Inverse() * RIG.carry(state, "Head") * parts.Head.centre - parts.Head.centre).X
 	for s, name in { "BowLeft", "BowRight" } do
 		local sign = if s == 1 then 1 else -1
 		local open = CFG.Bow.Breath * (0.5 + 0.5 * sin(breath - 0.8)) * go + 2 * walk * sin(2 * g - 1 - s) + CFG.Bow.Wide * wide
-		place(state, name, CFrame.Angles(0, rad(sign * open), 0))
-		place(state, name .. "Rim", CFrame.Angles(0, rad(sign * (0.4 * open + CFG.Bow.Rim * wide)), 0))
+		local along = CFG.Bow.Along * math.atan2(-aside, parts[name].pivot.Z - parts.Head.centre.Z)
+		-- where a foreleg comes down before it, as it rears or reaches far ahead, that half sinks away under it
+		local elbow = parts[if s == 1 then "ForelegLeftElbow" else "ForelegRightElbow"].pivot - parts.Chest.pivot
+		local now = chest * world[if s == 1 then "ForelegLeftElbow" else "ForelegRightElbow"].Position
+		local sunk = math.log(1 + math.exp(elbow.Y - now.Y + CFG.Bow.Near * math.max(0, (now.X - elbow.X) * sign) - CFG.Bow.Under)) / math.max(-now.Z, 10)
+		place(state, name, CFrame.Angles(-bounded(CFG.Bow.Sink * soft(state, name .. "Sunk", sunk, 9, dt), rad(CFG.Bow.Deep)), rad(sign * open) + along, 0))
+		place(state, name .. "Rim", CFrame.Angles(-rad(CFG.Bow.Hang), rad(sign * (CFG.Bow.Apart + 0.4 * open + CFG.Bow.Rim * wide)), 0))
 	end
 
 	-- the lances weave; before a strike one is drawn back like a snake, tighter and tighter, and shoots out from its root to its tip, a little past, and settles
