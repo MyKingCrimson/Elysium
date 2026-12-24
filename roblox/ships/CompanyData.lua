@@ -78,7 +78,7 @@ Data.Bands = {
 
 -- What fear does to the air at night, for those aboard only: it closes in from Uneasy on, and a burning lantern keeps most of it off.
 -- Added to the fog's own thickness (FogService); never so much that a sail within bow range is hidden.
-Data.Mood = { From = 20, Full = 80, Dusk = { 18.5, 20 }, Dawn = { 4.5, 6 }, Dark = { Density = 0.14, Haze = 0.6, Tint = 0.5 }, Lit = { Density = 0.05, Haze = 0.25, Tint = 0.25 } }
+Data.Mood = { From = 12, Full = 60, Dusk = { 18.2, 20 }, Dawn = { 4.5, 6 }, Dark = { Density = 0.2, Haze = 1.2, Tint = 0.65 }, Lit = { Density = 0.09, Haze = 0.7, Tint = 0.45 } }
 
 -- Said on deck when a step is reached. The book: every account of the deep agrees on one thing, something looked back.
 Data.Whispers = {

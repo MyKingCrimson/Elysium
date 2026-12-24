@@ -1,10 +1,13 @@
 --!strict
--- Purpose: how a hand on deck stands at each kind of work, and where the eleven pieces of the figure go for it.
+-- Purpose: how a hand on deck moves at each kind of work, and where the eleven pieces of the figure go for it.
 -- Dependencies: SailorData.
--- Public: SailorPose.Pieces, .at(job, t, phase) -> pose, .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n) -> n (writes one CFrame for each piece).
+-- Public: SailorPose.Pieces, .at(job, t, phase) -> pose, .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
+--   the deck leans under the figure, radians), .rope(who) -> x, z of the rope a hauler pulls on, .fist(who, side) -> the fist in the forearm's own space.
 --
--- A pose is the people thread's own: R, L = shoulder { pitch, turned in, spread }, RE, LE = elbow, UT = trunk, HD = head { nod, , turn },
--- RL, LL = hip, RK, LK = knee, drop = how far the hips come down. Degrees; a negative pitch goes forward.
+-- Hands and feet are given as places and stay there; hips, trunk and head move above them, and elbows and knees follow (that is what keeps a figure from looking like a puppet).
+-- Lengths are in body heights of the model (x in widths): hips at 3, shoulders at 4.35, reach 2. Front is -Z.
+-- hip = { x, drop, z, turn }, UT = trunk { bow, lean, turn }, HD = head { nod, tilt, turn } in degrees (turn + = to the left), FL, FR = foot { x, lift, z },
+-- L, R = hand { x, y, z, free }: free 0 = held to that place on the ship, 1 = carried along by the trunk. EL, ER = elbow, 0 down to 1 out.
 
 local SailorData = require(script.Parent.SailorData) :: any
 
@@ -13,76 +16,218 @@ export type Pose = { [string]: any }
 local SailorPose = {}
 SailorPose.Pieces = { "LowerTorso", "UpperTorso", "Head", "UpperArmL", "LowerArmL", "UpperArmR", "LowerArmR", "UpperLegL", "LowerLegL", "UpperLegR", "LowerLegR" }
 
-local REST: Pose = { UT = { 0, 0, 0 }, HD = { 0, 0, 0 }, R = { 0, 0, 3 }, L = { 0, 0, 3 }, RE = -6, LE = -6, RL = { 0, 0, 2 }, LL = { 0, 0, 2 }, RK = 0, LK = 0, drop = 0 }
-local sin, TAU = math.sin, math.pi * 2
+local REST: Pose = {
+	hip = { 0, 0.03, 0, 0 }, UT = { 2, 0, 0 }, HD = { 0, 0, 0 }, FL = { -0.62, 0, 0 }, FR = { 0.62, 0, 0 },
+	L = { -1.62, 2.42, -0.12, 1 }, R = { 1.62, 2.42, -0.12, 1 }, EL = 0.35, ER = 0.35,
+}
+local ROPE = { 0, -1.3 } -- the rope in front of a hauler, x and z
+local UPPER, LOWER, THIGH, SHIN = 0.85, 1.15, 1.1, 1.5
+local sin, cos, floor, clamp = math.sin, math.cos, math.floor, math.clamp
+
+---------------------------------------------------------------------- time
 
 local function mix(a: any, b: any, k: number): any
 	if type(a) == "table" then
-		return { a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k, a[3] + (b[3] - a[3]) * k }
+		local out = table.create(#a)
+		for i, v in a do
+			out[i] = v + (b[i] - v) * k
+		end
+		return out
 	end
 	return a + (b - a) * k
 end
 
 local function ease(u: number): number
+	u = clamp(u, 0, 1)
 	return u * u * (3 - 2 * u)
 end
 
+local function chance(n: number): number
+	return sin(n * 127.1 + 3.7) * 43758.5453 % 1
+end
+
+-- A slow drift between -1 and 1 that never repeats itself in step with anything else.
+local function drift(t: number, seed: number): number
+	local i = floor(t)
+	local a, b = chance(i + seed * 57), chance(i + 1 + seed * 57)
+	return (a + (b - a) * ease(t - i)) * 2 - 1
+end
+
+-- Eyes jump and rest: a new place every `every` seconds or so, reached in a quarter of a second.
+local function glance(t: number, seed: number, every: number): number
+	local u = t / every
+	local i = floor(u)
+	local start = 0.55 * chance(i + seed * 31 + 0.5)
+	local a, b = chance(i - 1 + seed * 91), chance(i + seed * 91)
+	return (a + (b - a) * ease(((u - i) - start) * every / 0.28)) * 2 - 1
+end
+
+-- keys: { time, value, time, value ... }, eased from one to the next; the last meets the first of the next round.
+local function keys(t: number, list: { any }): any
+	for i = 1, #list - 3, 2 do
+		if t < list[i + 2] then
+			return mix(list[i + 1], list[i + 3], ease((t - list[i]) / (list[i + 2] - list[i])))
+		end
+	end
+	return list[#list]
+end
+
+---------------------------------------------------------------------- the work
+
 local JOBS: { [string]: (number, number) -> Pose } = {}
 
--- Hand over hand on a halyard: one arm reaches up while the other draws down, the weight falls back with each pull.
+-- One halyard, one beat: they reach up one hand after the other, then all throw their weight on it together.
 function JOBS.haul(t, ph)
-	local function draw(u: number): number
-		u %= 1
-		return u < 0.62 and ease(u / 0.62) or 1 - ease((u - 0.62) / 0.38)
-	end
-	local c = t * 0.62 + ph
-	local r, l, w = draw(c), draw(c + 0.5), sin(c * 2 * TAU)
+	local round = 2.3
+	local c = (t + ph * 0.32) / round
+	local i = floor(c)
+	local u = (c - i) * round
+	local deep = 0.8 + 0.4 * chance(i + ph * 7) -- no two pulls alike
+	local x, z = ROPE[1], ROPE[2]
+	local up, low = 5.75, 3.3
+	local pull = keys(u, { 0, 0, 0.12, -0.12, 0.62, 1, 0.95, 1.04, 1.15, 0.9, 1.75, 0.1, 2.3, 0 }) :: number
+	local right = keys(u, { 0, up, 0.1, up + 0.03, 0.62, low + 0.35, 1.0, low + 0.3, 1.45, up + 0.02, 2.3, up }) :: number
+	local left = keys(u, { 0, up - 0.42, 0.1, up - 0.4, 0.62, low - 0.07, 1.4, low - 0.02, 1.9, up - 0.42, 2.3, up - 0.42 }) :: number
+	-- the hand that lets go swings out round the rope
+	local offR, offL = sin(math.pi * clamp((u - 1.0) / 0.45, 0, 1)), sin(math.pi * clamp((u - 1.4) / 0.5, 0, 1))
 	return {
-		R = mix({ -152, 6, 24 }, { -50, 40, 0 }, r), RE = mix(-14, -78, r), L = mix({ -152, 6, 24 }, { -50, 40, 0 }, l), LE = mix(-14, -78, l),
-		UT = { -5 + 5 * w, 0, 4 * (r - l) }, HD = { -16, 0, 0 }, RL = { -24, 0, 6 }, RK = 26, LL = { 14, 0, 6 }, LK = 12, drop = 0.12 + 0.08 * w,
+		R = { x + 0.12 + 0.35 * offR, right, z + 0.3 * offR, 0 }, L = { x - 0.12 - 0.35 * offL, left, z + 0.3 * offL, 0 }, ER = 0.7 - 0.3 * pull, EL = 0.7 - 0.3 * pull,
+		hip = { 0.1 * (offL - offR), 0.05 + 0.4 * pull * deep, 0.02 + 0.42 * pull * deep, 8 * (offR - offL) },
+		UT = { 6 + 10 * pull - 12 * sin(math.pi * clamp(u / 0.75, 0, 1)), 0, 14 * (offR - offL) }, HD = { -26 + 38 * pull, 4 * (offR - offL), -6 * (offR - offL) },
+		FL = { -0.62, 0, -0.62 }, FR = { 0.72, 0, 0.5 },
 	}
 end
 
-function JOBS.look(t, ph)
-	local a = sin(t * 0.42 + ph)
-	return { R = { -62, 30, 0 }, RE = -104, L = { -14, 4, 10 }, LE = -22, HD = { -6, 0, 16 * a }, UT = { 4, 0, 8 * a } }
-end
-
--- Up slowly, down at once.
+-- Three or four blows, then a look at the work, a new nail from the pouch, and on.
 function JOBS.mend(t, ph)
-	local c = (t * 1.15 + ph) % 1
-	local u = c < 0.62 and ease(c / 0.62) or 1 - ((c - 0.62) / 0.38) ^ 2
+	local round = 6.4
+	local c = t / round + ph
+	local i = floor(c)
+	local u = (c - i) * round
+	local blows, beat = 4 + floor(chance(i + ph) * 1.99), 0.66
+	local hit, swing = blows * beat, 0
+	local jolt = 0
+	if u < hit then
+		local b = u % beat / beat
+		swing = b < 0.6 and ease(b / 0.6) or 1 - ((b - 0.6) / 0.22) ^ 2
+		swing = b > 0.82 and 0.1 * (b - 0.82) / 0.18 or swing
+		jolt = b > 0.82 and math.exp(-(b - 0.82) * 16) or 0
+	end
+	local rest = ease((u - hit) / 0.45) * (1 - ease((u - round + 0.55) / 0.55)) -- 1 while they look and fetch the nail
+	local fetch = sin(math.pi * clamp((u - hit - 0.75) / 1.5, 0, 1)) ^ 0.7
+	local first = u < 0.5 and 1 - ease(u / 0.5) or 0
+	swing = math.max(swing - first * 0.4, 0)
+	local R = mix({ 1.2, 3.1, -1.12, 0 }, { 1.62, 5.2, -0.25, 0 }, swing) -- the hammer stands square to the forearm
+	local L = { -0.72, 3.8, -1.62, 0 }
 	return {
-		R = mix({ -58, 14, 4 }, { -128, 6, 10 }, u), RE = mix(-22, -74, u), L = { -66, 14, 0 }, LE = -20, UT = { mix(10, 0, u), 0, mix(5, -6, u) },
-		HD = { 8, 0, -6 }, RL = { -20, 0, 8 }, RK = 26, LL = { 12, 0, 8 }, LK = 10, drop = 0.1,
+		R = mix(R, { 1.5, 2.75, -0.75, 0 }, rest), ER = 0.75, EL = 0.4,
+		L = mix(L, { -1.05, 2.75, -0.35, 0 }, fetch),
+		hip = { 0.12 - 0.2 * swing + 0.1 * rest, 0.12 + 0.05 * jolt, -0.14 + 0.16 * swing + 0.24 * rest, -10 * swing },
+		UT = { 15 - 11 * swing + 5 * jolt - 9 * rest + 4 * fetch, 3 * swing, 12 - 32 * swing + 10 * fetch },
+		HD = { 6 + 5 * swing - 3 * jolt + 12 * fetch, 9 * rest * (1 - fetch) - 3, -8 + 24 * swing - 8 * fetch }, -- the eyes stay on the nail
+		FL = { -0.6, 0, -0.45 }, FR = { 0.72, 0, 0.42 },
 	}
 end
 
-function JOBS.lamp(t, ph)
-	local a = sin(t * 0.9 + ph)
-	return { R = { -142 + 4 * a, 8, 4 }, RE = -16, L = { -30, 16, 6 }, LE = -60, HD = { -22, 0, -4 }, UT = { -4, 0, -4 }, RL = { -4, 0, 3 }, LL = { 4, 0, 3 } }
-end
-
-function JOBS.rail(t, ph)
-	local a = sin(t * 1.1 + ph)
-	return { R = { -50, 6, 6 }, RE = -26, L = { -50, 6, 6 }, LE = -26, UT = { 9 + 2 * a, 0, 0 }, HD = { -2, 0, 10 * sin(t * 0.4 + ph) }, LL = { -10, 0, 4 }, RL = { 8, 0, 4 } }
-end
-
-function JOBS.officer(t, ph)
-	local a = sin(t * 0.8 + ph)
-	return { R = { -6 + 2 * a, -4, 8 }, RE = -12, L = { -6, 30, 12 }, LE = -62, HD = { 2, 0, 18 * sin(t * 0.3 + ph) }, UT = { 0, 0, 4 * a }, RL = { -4, 0, 4 }, LL = { 4, 0, 4 } }
-end
-
-function JOBS.stand(t, ph)
-	local a = sin(t * 1.2 + ph)
-	return { R = { -4 + 2 * a, 0, 5 }, RE = -10, L = { -4 - 2 * a, 0, 5 }, LE = -10, HD = { 0, 0, 14 * sin(t * 0.37 + ph) }, UT = { 1.5 * a, 0, 0 } }
-end
-
--- "Brace": down on one knee, both arms on the rail, head between them.
-function JOBS.brace(t, ph)
+-- No hammer of their own: both hands flat on the board, face turned away from the blows.
+function JOBS.hold(t, ph)
+	local push = drift(t * 0.8, ph + 1)
 	return {
-		R = { -96, 10, 0 }, RE = -34, L = { -96, 10, 0 }, LE = -34, UT = { 38, 0, 0 }, HD = { 24, 0, 0 },
-		RL = { -88, 0, 6 }, RK = 96, LL = { -4, 0, 6 }, LK = 84, drop = 1.05 + 0.02 * sin(t * 9 + ph),
+		R = { 1.05, 4.0, -1.62, 0 }, L = { -1.05, 3.35, -1.62, 0 }, ER = 0.6, EL = 0.3,
+		hip = { 0.1 * push, 0.16 + 0.04 * push, 0.12, 0 }, UT = { 15 + 2 * push, 0, 5 * push }, HD = { 4, 5, 24 + 16 * glance(t, ph + 2, 2.4) },
+		FL = { -0.6, 0, -0.35 }, FR = { 0.75, 0, 0.75 },
+	}
+end
+
+-- One foot up, a hand over the eyes; now and then an arm goes out to what they have seen, and they call it over the shoulder.
+function JOBS.look(t, ph)
+	local round = 11
+	local u = (t + ph * 9) % round
+	local seen = ease((u - 6.2) / 0.35) * (1 - ease((u - 9.4) / 0.6))
+	local call = ease((u - 7.3) / 0.3) * (1 - ease((u - 8.9) / 0.4))
+	local scan = 26 * drift(t * 0.35, ph + 1) + 8 * glance(t, ph + 3, 1.9)
+	local breath = sin(t * 1.5 + ph)
+	return {
+		R = mix({ 0.55, 5.3, -0.95, 1 }, { 1.15, 4.75, -2.1, 1 }, seen), ER = 0.9 - 0.5 * seen,
+		L = mix({ -0.6, 2.95, -1.05, 0 }, { -0.5, 4.95, -0.95, 1 }, call), EL = 0.5,
+		hip = { 0.16 + 0.06 * drift(t * 0.5, ph), 0.1, -0.12 - 0.1 * seen, 6 }, UT = { 9 + 1.2 * breath + 4 * seen, 0, scan * 0.35 * (1 - seen) + 30 * call }, HD = { -3 - 3 * call, 0, scan * 0.65 * (1 - seen) + 50 * call },
+		FL = { -0.62, 0.62, -0.85 }, FR = { 0.62, 0, 0.3 },
+	}
+end
+
+-- The lantern goes up, is looked at, wiped, and comes down again.
+function JOBS.lamp(t, ph)
+	local round = 8
+	local u = (t + ph * 8) % round
+	local up = ease(u / 0.9) * (1 - ease((u - 5.6) / 0.9))
+	local wipe = ease((u - 1.4) / 0.4) * (1 - ease((u - 4.8) / 0.4))
+	local a, sway = t * 6.2, drift(t * 0.7, ph)
+	return {
+		R = mix({ 1.55, 3.1, -0.75, 1 }, { 1.35, 5.75, -1.0, 1 }, up), ER = 0.5, EL = 0.55,
+		L = mix({ -1.5, 2.6, -0.4, 1 }, { 0.55 + 0.14 * cos(a), 4.3 + 0.16 * sin(a), -1.45, 1 }, wipe),
+		hip = { 0.12 * sway + 0.08 * up, 0.05, 0, -5 * up }, UT = { 3 - 6 * up, 3 * sway, -8 * up }, HD = { 8 - 24 * up, 6 * wipe, -8 * up + 12 * glance(t, ph + 4, 3) * (1 - up) },
+		FL = { -0.6, 0, -0.2 }, FR = { 0.66, 0, 0.3 },
+	}
+end
+
+-- Hands on the rail; the weight goes from one leg to the other, they lean out to look down the side and push themselves back.
+function JOBS.rail(t, ph)
+	local side = drift(t * 0.33, ph + 2)
+	local lean = ease((drift(t * 0.24, ph + 5) - 0.1) * 2.2)
+	local look = glance(t, ph + 1, 2.6)
+	return {
+		R = { 1.15, 3.12, -1.5, 0 }, L = { -1.15, 3.12, -1.5, 0 }, ER = 0.5 + 0.2 * side, EL = 0.5 - 0.2 * side,
+		hip = { 0.24 * side, 0.05 + 0.05 * math.abs(side) + 0.08 * lean, 0.16 - 0.3 * lean, 6 * side }, UT = { 9 + 20 * lean, -4 * side, -6 * side + 6 * look },
+		HD = { -4 + 18 * lean, 3 * side, 32 * look }, FL = { -0.66, 0.1 * math.max(side, 0), 0.1 + 0.22 * math.max(side, 0) }, FR = { 0.66, 0.1 * math.max(-side, 0), 0.1 + 0.22 * math.max(-side, 0) },
+	}
+end
+
+-- Walks two paces and back beside the wheel, stops, sends an arm out over the deck.
+function JOBS.officer(t, ph)
+	local round = 13
+	local u = (t + ph * 5) % round
+	local point = ease((u - 0.5) / 0.35) * (1 - ease((u - 2.7) / 0.5))
+	local beat = point * sin(t * 7) * 0.06
+	local along = keys(u, { 0, 0, 3.6, 0, 6.0, 1, 9.4, 1, 11.8, 0, 13, 0 }) :: number
+	local away = (u > 3.6 and u < 6.0 or u > 9.4 and u < 11.8) and sin(math.pi * (u < 6.1 and (u - 3.6) or (u - 9.4)) / 2.4) or 0
+	local x = 1.5 * along
+	local step = away * 0.34 * sin((u - 3.6) * 2 * math.pi / 0.8)
+	local look = glance(t, ph + 6, 2.2)
+	return {
+		R = mix({ 1.62, 2.45, -0.1 - 0.5 * step, 1 }, { 1.35, 4.65 + beat, -2.0, 1 }, point), ER = 0.35, L = { -1.0, 2.95, -0.45, 1 }, EL = 0.95,
+		hip = { x, 0.03 + 0.05 * away * math.abs(cos((u - 3.6) * 2 * math.pi / 0.8)), 0, 0 }, UT = { 1 + 4 * point, 0, -10 * point + 5 * drift(t * 0.4, ph) }, HD = { 2 - 5 * point, 0, (1 - point) * 34 * look },
+		FL = { x - 0.62 + step, math.max(step, 0) * 0.5, 0.12 }, FR = { x + 0.62 - step, math.max(-step, 0) * 0.5, -0.12 },
+	}
+end
+
+-- Both hands on the spokes; the wheel is worked in small pushes from the hips.
+function JOBS.helm(t, ph)
+	local turn = 0.3 * drift(t * 0.55, ph + 1) + 0.12 * drift(t * 1.3, ph + 2)
+	local function rim(a: number): { number }
+		return { 1.12 * cos(a), 3.55 + 1.0 * sin(a), -1.5, 0 }
+	end
+	return {
+		R = rim(0.35 + turn), L = rim(math.pi - 0.35 + turn), ER = 0.6, EL = 0.6, hip = { -0.5 * turn, 0.08 + 0.1 * math.abs(turn), 0.04, 16 * turn },
+		UT = { 7, -10 * turn, 18 * turn }, HD = { -4, 0, -10 * turn + 13 * glance(t, ph + 3, 3.1) }, FL = { -0.78, 0, -0.25 }, FR = { 0.78, 0, 0.3 },
+	}
+end
+
+-- Nothing to do: they breathe, shift their feet, look about, roll a stiff shoulder.
+function JOBS.stand(t, ph)
+	local side, breath = drift(t * 0.28, ph + 1), sin(t * 1.4 + ph * 6)
+	local roll = sin(math.pi * clamp(((t + ph * 11) % 9 - 6) / 1.2, 0, 1))
+	return {
+		R = { 1.62 + 0.05 * side, 2.44 + 0.12 * roll, -0.12 + 0.2 * roll, 1 }, L = { -1.62, 2.44 + 0.02 * breath, -0.14, 1 }, ER = 0.35 + 0.4 * roll, EL = 0.35, hip = { 0.22 * side, 0.05, 0, 5 * side },
+		UT = { 2 + 1.3 * breath, -4 * side - 4 * roll, -4 * side }, HD = { -1 + 5 * roll, 5 * roll, 28 * glance(t, ph + 7, 2.7) }, FL = { -0.6, 0, -0.1 }, FR = { 0.66, 0, 0.16 },
+	}
+end
+
+-- "Brace": down on one knee, both hands on the planks, head in.
+function JOBS.brace(t, ph)
+	local shake = 0.02 * sin(t * 19 + ph * 9) + 0.015 * sin(t * 31 + ph)
+	return {
+		R = { 1.0, 0.85, -1.3, 0 }, L = { -0.7, 2.0, -1.05, 0 }, ER = 0.6, EL = 0.8, hip = { 0, 1.32 + shake, 0.25, 0 }, UT = { 44 + 40 * shake, 0, 8 }, HD = { 14, 0, 0 },
+		FL = { -0.66, 0, -0.75 }, FR = { 0.66, 0.1, 1.05 },
 	}
 end
 
@@ -98,18 +243,36 @@ function SailorPose.mix(a: Pose, b: Pose, k: number): Pose
 	return out
 end
 
+---------------------------------------------------------------------- the pieces
+
 local rad = math.rad
-local function trunk(v: { number }): CFrame
-	return CFrame.Angles(-rad(v[1]), 0, 0) * CFrame.Angles(0, rad(v[3]), 0)
-end
-local function limb(v: { number }, side: number): CFrame
-	return CFrame.Angles(0, side * rad(v[2]), 0) * CFrame.Angles(0, 0, side * rad(v[3])) * CFrame.Angles(-rad(v[1]), 0, 0)
-end
-local function bend(angle: number): CFrame
-	return CFrame.Angles(-rad(angle), 0, 0)
+
+-- A limb of two pieces from `from` towards `to`: the frames of both joints, -Y along the piece. bow = the way the middle joint gives; back = a knee, not an elbow.
+local function reach(from: Vector3, to: Vector3, a: number, b: number, bow: Vector3, back: boolean): (CFrame, CFrame)
+	local way = to - from
+	local far = clamp(way.Magnitude, math.abs(a - b) + 0.05, (a + b) * 0.995)
+	local d = way.Unit
+	local axis = (back and d:Cross(bow) or bow:Cross(d)).Unit
+	local out = back and axis:Cross(d) or d:Cross(axis) -- square to d, on the side of bow
+	local along = (a * a - b * b + far * far) / (2 * far)
+	local mid = from + d * along + out * math.sqrt(math.max(a * a - along * along, 0))
+	local u, l = (from - mid).Unit, (mid - (from + d * far)).Unit
+	return CFrame.fromMatrix(from, axis, u, axis:Cross(u)), CFrame.fromMatrix(mid, axis, l, axis:Cross(l))
 end
 
-function SailorPose.place(who: string, pose: Pose, feet: CFrame, out: { CFrame }, n: number): number
+function SailorPose.rope(who: string): (number, number)
+	local d = SailorData[who]
+	return ROPE[1] * d.w, ROPE[2] * d.h
+end
+
+-- side: -1 left, 1 right. Seen from the middle of the forearm's mesh.
+function SailorPose.fist(who: string, side: number): Vector3
+	local d = SailorData[who]
+	local m = d.parts[side < 0 and "LowerArmL" or "LowerArmR"]
+	return Vector3.new(side * 1.5 * d.w - m[1], (3.5 - LOWER) * d.h - m[2], -m[3])
+end
+
+function SailorPose.place(who: string, pose: Pose, feet: CFrame, out: { CFrame }, n: number, side: number?, fore: number?): number
 	local d = SailorData[who]
 	local h, w, at = d.h, d.w, d.parts
 	local function get(key: string): any
@@ -119,24 +282,33 @@ function SailorPose.place(who: string, pose: Pose, feet: CFrame, out: { CFrame }
 	local function put(joint: CFrame, piece: string, x: number, y: number)
 		local m = at[piece]
 		n += 1
-		out[n] = joint * CFrame.new(m[1] - x, m[2] - y, m[3])
+		out[n] = feet * joint * CFrame.new(m[1] - x, m[2] - y, m[3])
 	end
-	local hip = feet * CFrame.new(0, 3 * h - get("drop"), 0)
-	local back = hip * trunk(get("UT"))
+	-- the feet stay flat on the leaning deck, the body above them stays upright: hips first, then trunk, then head
+	local sx, sz = side or 0, fore or 0
+	local p, UT, HD = get("hip"), get("UT"), get("HD")
+	local hip = CFrame.new(p[1] * w + sx * 1.5 * h, (3 - p[2]) * h - (math.abs(sx) + math.abs(sz)) * 0.35 * h, p[3] * h + sz * 1.2 * h) * CFrame.Angles(0, rad(p[4]), 0)
+	local back = hip * CFrame.Angles(-rad(UT[1]) + sz * 0.5, 0, -rad(UT[2]) - sx * 0.5) * CFrame.Angles(0, rad(UT[3]), 0)
 	put(hip, "LowerTorso", 0, 3 * h)
 	put(back, "UpperTorso", 0, 3 * h)
-	put(back * CFrame.new(0, 1.75 * h, 0) * trunk(get("HD")), "Head", 0, 4.75 * h)
+	-- the head keeps level: half of what the trunk does is taken back
+	put(back * CFrame.new(0, 1.75 * h, 0) * CFrame.Angles(rad(UT[1]) * 0.5 - rad(HD[1]) + sz * 0.3, rad(HD[3]), rad(UT[2]) * 0.5 - rad(HD[2]) - sx * 0.3), "Head", 0, 4.75 * h)
+	local worn = back * CFrame.new(0, -3 * h, 0) -- figure space as the trunk carries it
 	for _, k in { "L", "R" } do
 		local s = k == "L" and -1 or 1
-		local shoulder = back * CFrame.new(s * 1.45 * w, 1.35 * h, 0) * limb(get(k), s)
-		put(shoulder, "UpperArm" .. k, s * 1.45 * w, 4.35 * h)
-		put(shoulder * CFrame.new(s * 0.05 * w, -0.85 * h, 0) * bend(get(k .. "E")), "LowerArm" .. k, s * 1.5 * w, 3.5 * h)
+		local hand, elbow = get(k), get("E" .. k)
+		local spot = Vector3.new(hand[1] * w, hand[2] * h, hand[3] * h)
+		local shoulder = back * Vector3.new(s * 1.45 * w, 1.35 * h, 0)
+		local upper, lower = reach(shoulder, spot:Lerp(worn * spot, hand[4]), UPPER * h, LOWER * h, back:VectorToWorldSpace(Vector3.new(s * (0.15 + elbow), -0.8 + 0.5 * elbow, 0.75)), false)
+		put(upper, "UpperArm" .. k, s * 1.45 * w, 4.35 * h)
+		put(lower, "LowerArm" .. k, s * 1.5 * w, 3.5 * h)
 	end
 	for _, k in { "L", "R" } do
 		local s = k == "L" and -1 or 1
-		local thigh = hip * CFrame.new(s * 0.5 * w, -0.4 * h, 0) * limb(get(k .. "L"), s)
+		local foot = get("F" .. k)
+		local thigh, shin = reach(hip * Vector3.new(s * 0.5 * w, -0.4 * h, 0), Vector3.new(foot[1] * w, foot[2] * h, foot[3] * h), THIGH * h, SHIN * h, hip:VectorToWorldSpace(Vector3.new(s * 0.18, 0.1, -1)), true)
 		put(thigh, "UpperLeg" .. k, s * 0.5 * w, 2.6 * h)
-		put(thigh * CFrame.new(0, -1.1 * h, 0) * bend(get(k .. "K")), "LowerLeg" .. k, s * 0.5 * w, 1.5 * h)
+		put(shin, "LowerLeg" .. k, s * 0.5 * w, 1.5 * h)
 	end
 	return n
 end

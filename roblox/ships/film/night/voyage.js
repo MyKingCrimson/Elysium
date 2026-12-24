@@ -15,7 +15,7 @@ window.voyage=async(o)=>{const k=K,T=k.T,j=o.ship,by={};j.traverse(q=>{by[q.name
  const col=new T.Color(o.lampColor||'#ff5434'),lights=o.lamps.map(p=>{const l=new T.PointLight(col,0,o.range,0);l.position.set(...p);j.add(l);return l});
  const L=window.lampU;L.lampC.value.set(col.r,col.g,col.b);L.lampR.value=o.range;
  // the hands: Siren's End people at their work (crew.js)
- const work=await crewAboard(j,o.crew||[]);
+ const work=await crewAboard(j,o.crew||[]);window.crewWork=work;
  // repairs as in the game (ShipConfig.Planks, Boards): a dark hole, then three thick boards nailed over it
  const wood=k.fogged(new T.MeshLambertMaterial({map:by.Deck?.material?.map||null}),'float gk=texture2D(sand,vec2(vW.x+vW.z,vW.y*1.3)/9.).r;diffuseColor.rgb=vec3(.150,.082,.040)*(.62+.8*gk);');
  const dark2=k.fogged(new T.MeshLambertMaterial({color:'#14110f'})),nail=k.fogged(new T.MeshLambertMaterial({color:'#1e1a1a'}));

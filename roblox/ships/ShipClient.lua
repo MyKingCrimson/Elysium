@@ -721,7 +721,7 @@ local function frame(dt: number)
 			local cf = ship.view:pose(pose, s, now)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
-			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, pose.roll, ship.mending, ShipClient.stage(ship))
+			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, ship.mending, ShipClient.stage(ship))
 			if brace and not ship.called and id == mine then
 				ship.crew:shout()
 			end

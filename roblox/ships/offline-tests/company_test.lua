@@ -239,7 +239,7 @@ end
 
 do -- fear in the air
 	local dark, lit = Company.mood(80, false, 23), Company.mood(80, true, 23)
-	check("at night fear closes in, the lantern keeps most of it off", dark.Density == 0.14 and lit.Density < dark.Density / 2)
+	check("at night fear closes in, the lantern keeps most of it off", dark.Density == 0.2 and lit.Density < dark.Density / 2)
 	check("not by day, not for a steady crew, and thicker with the hour", Company.mood(80, false, 12) == nil and Company.mood(10, false, 1) == nil and Company.mood(80, false, 19).Density < dark.Density and Company.mood(80, false, 5).Density < dark.Density)
 end
 

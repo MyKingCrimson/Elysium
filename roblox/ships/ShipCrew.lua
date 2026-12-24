@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the hired hands of a ship at their work: on the halyards, at the bows, at the lookout, on a plank over the side while they mend her, all down together at "Brace".
 -- Dependencies: ShipConfig, ShipDeck, ShipGunnery, Muster, SailorData, SailorPose, ElysiumTheme, ElysiumUI; ReplicatedStorage.ShipMeshes.Sailors (<who>_<piece>, see README; without it plain figures stand in). Client only; decoration, never part of the rules.
--- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, roll, mending, stage?), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:destroy(); ShipCrew.setQuality(level), .Apart.
+-- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, mending, stage?), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:destroy(); ShipCrew.setQuality(level), .Apart.
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -23,6 +23,7 @@ local CFG = {
 	Shout = 0.9, -- seconds the call is read
 	Rope = Vector3.new(0.13, 0.13, 1), -- the ropes of the plank over the side
 	RopeUp = 8.2, -- studs from the plank to the rail
+	Halyard = { Thick = 0.16, Aloft = 0.62 }, -- the rope a hauler pulls on, and how far up the mast it leads
 }
 
 local ShipCrew = {}
@@ -97,7 +98,7 @@ function ShipCrew.new(hullId: string, parent: Instance): any
 	local places = ShipCrew.places(hullId)
 	local self = setmetatable({
 		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {}, holds = {},
-		rig = {}, rigged = false, frame = 0, was = nil :: CFrame?,
+		rig = {}, rigged = false, lines = {} :: { any }, frame = 0, was = nil :: CFrame?,
 	}, ShipCrew)
 	self.folder.Name = "Crew"
 	return self
@@ -172,6 +173,34 @@ local function rig(self: any, cf: CFrame, stage: any)
 	self.rig[6].CFrame = at * CFrame.new(stage.side * 0.4, 3.6, 0.7 - stage.length / 2)
 end
 
+-- One rope for everybody who hauls, from the planks through their fists to the mast. It is part of the ship, so it only rides along.
+local function halyards(self: any, cf: CFrame)
+	local mast = ShipConfig.hull(self.hull).mast
+	for i, at in self.places do
+		local line = self.lines[i]
+		if at.job ~= "haul" then
+			continue
+		elseif i > self.hands or self.away[i] or self.brace then
+			if line then
+				line.part.Parent = nil
+			end
+			continue
+		elseif not line then
+			local x, z = SailorPose.rope(at.who)
+			local foot = CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0) * Vector3.new(x, 0, z)
+			local top = Vector3.new(at.x, mast.foot + (mast.top - mast.foot) * CFG.Halyard.Aloft, mast.z)
+			local p = Instance.new("Part")
+			p.Name, p.Color, p.Material = "Halyard", Theme.Color.InkFaint, Enum.Material.Fabric
+			p.Size = Vector3.new(CFG.Halyard.Thick, CFG.Halyard.Thick, (top - foot).Magnitude)
+			still(p)
+			line = { part = p, at = CFrame.lookAt((foot + top) / 2, top) }
+			self.lines[i] = line
+		end
+		line.part.CFrame = cf * line.at
+		line.part.Parent = self.folder
+	end
+end
+
 local function strike(self: any)
 	if self.rigged then
 		for _, p in self.rig do
@@ -184,7 +213,7 @@ end
 
 -- mending: the carpenter and a second hand are at the planks, over the side when there is a stage (ShipDeck.stage). A call to brace comes first.
 -- brace: does the captain hold it? The movement is one for all of them, with a hair's breadth between the first and the last.
-function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, distance: number, roll: number, mending: boolean?, stage: any)
+function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, distance: number, mending: boolean?, stage: any)
 	if distance > CFG.Range then
 		self.folder.Parent = nil
 		return
@@ -201,6 +230,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if stage and self.rigged then
 			rig(self, cf, stage)
 		end
+		halyards(self, cf)
 		return
 	end
 	self.was = cf
@@ -219,6 +249,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	else
 		strike(self)
 	end
+	halyards(self, cf)
 	local since = now - self.called
 	local frames, n = self.frames, 0
 	-- two at the planks: the carpenter's hand (or a player) and the first of those who only wait at a bow
@@ -245,7 +276,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 			free = i
 		end
 		if mending and (at.post == "mend" or second) then
-			job = "mend"
+			job = (at.post == "mend" or self.holds.mend) and "mend" or "hold" -- one hammers, the other holds the board
 			if stage then
 				-- a player at the planks has the after end
 				local fore = at.post == "mend" or self.holds.mend ~= nil
@@ -257,9 +288,10 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if k > 0 then
 			pose = SailorPose.mix(pose, SailorPose.at("brace", now, phase), k)
 		end
-		-- feet stay on the plank; standing, they keep themselves upright against the roll
-		local feet = cf * CFrame.new(x, y, z) * CFrame.Angles(0, 0, -roll * 0.6 * (1 - k)) * CFrame.Angles(0, yaw, 0)
-		n = SailorPose.place(at.who, pose, feet, frames, n)
+		-- the soles stay on the planks, the body above them stays upright against the lean of the deck
+		local feet = cf * CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0)
+		local up = feet:VectorToObjectSpace(Vector3.yAxis) * (1 - 0.7 * k)
+		n = SailorPose.place(at.who, pose, feet, frames, n, up.X, up.Z)
 	end
 	if n > 0 then
 		workspace:BulkMoveTo(self.parts, frames, Enum.BulkMoveMode.FireCFrameChanged)
@@ -321,6 +353,10 @@ function ShipCrew.destroy(self: any)
 		self.call:Destroy()
 		self.call = nil
 	end
+	for _, line in self.lines do
+		line.part:Destroy() -- one put aside has no parent
+	end
+	table.clear(self.lines)
 	self.folder:Destroy()
 end
 

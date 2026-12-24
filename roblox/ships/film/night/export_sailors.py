@@ -16,14 +16,15 @@ def calm(who):
     red = ((h < 11) | (h > 236)) & (s > 112); a[..., 0] = np.where(red, 18, h); a[..., 1] = np.where(red, np.minimum(s * .85, 165), s); a[..., 2] = np.where(red, np.minimum(v * .72, 135), v)
     if who == 'BoatCaptain':  # lining and collar in dark leather brown, also where they touch the bone
         red = ((h < 15) | (h > 200)) & (s > 45); a[..., 0] = np.where(red, 21, h); a[..., 1] = np.where(red, np.minimum(s, 95), s); a[..., 2] = np.where(red, np.minimum(v, 62), v)
-        pale = hsv(im.filter(ImageFilter.MedianFilter(21))); edge = red & (pale[..., 1] < 90) & (pale[..., 2] > 135); a[edge] = pale[edge]  # thin lines on bone: bone
+        pale = hsv(im.filter(ImageFilter.MedianFilter(21))); edge = red & (pale[..., 1] < 90) & (pale[..., 2] > 135) & ((v > 100) | (s > 150) & (v > 45)); a[edge] = pale[edge]  # thin lines on bone: bone
     if who == 'BayMender':  # matt ash brown hair, clean cloth, ochre stripes
         red = (h < 21) & (s > 92) & (v < 185); near = hsv(im.filter(ImageFilter.MedianFilter(31))); cloth = red & (near[..., 1] < 92) & (near[..., 2] > 80) & (near[..., 2] < 215) & (near[..., 0] > 20)
         a[..., 0] = np.where(red, 24, h); a[..., 1] = np.where(red, np.minimum(s * .4, 78), s); a[..., 2] = np.where(red, 52 + (v - 52) * .45, v)
         lab, n = ndimage.label(cloth); size = ndimage.sum(cloth, lab, np.arange(n + 1)); small = cloth & (size[lab] < 140); a[small] = near[small]; band = cloth & ~small; a[band] = np.stack([np.full(band.sum(), 28), np.full(band.sum(), 118), np.clip(v[band] + 20, 90, 150)], 1)
     if who in ('BoatCaptain', 'BayMender'):  # what is still reddish and lies on something that is not: the ground's own colour
         near = hsv(Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'HSV').convert('RGB').filter(ImageFilter.MedianFilter(25))); base = (near[..., 0] > 19) & (near[..., 0] < 200)
-        left = ((a[..., 0] < 20) | (a[..., 0] > 222)) & (a[..., 1] > 28) & base; left = ndimage.binary_dilation(left, iterations=1) & base; a[left] = near[left]
+        left = ((a[..., 0] < 20) | (a[..., 0] > 222)) & (a[..., 1] > 28) & base; left = ndimage.binary_dilation(left, iterations=1) & base & (v > 100);  # never the dark of eye sockets, never the empty ground
+        a[left] = near[left]
     os.makedirs(out + '/clothes', exist_ok=True); p = os.path.abspath(out + '/clothes/' + ('skeleton captain bones and coat' if who == 'BoatCaptain' else 'sailor skin hair and clothes ' + who) + '.jpg')
     Image.fromarray(np.clip(a, 0, 255).astype(np.uint8), 'HSV').convert('RGB').save(p, quality=92); return p
 for who in WHO:
