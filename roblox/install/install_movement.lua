@@ -2204,6 +2204,7 @@ end
 		if now < dashHoldUntil and vel.Y < 0 and state == nil and not held then
 			-- air dash: hold height while it lasts
 			vel = Vector3.new(vel.X, 0, vel.Z)
+			root.AssemblyLinearVelocity = vel
 ]=], [=[
 			end
 			if slideWanted > 0 and (slideHeld or now - slideWanted <= CFG.SlideBuffer) then startSlide() end
@@ -2220,9 +2221,10 @@ end
 	else
 		airTime += dt
 		if vel.Y > 12 then jumped = true end
-		if now < dashHoldUntil and vel.Y < 0 and state == nil and not held then
+		if now < dashHoldUntil and vel.Y < 0 and state == nil and not next(holders) then
 			-- air dash: hold height while it lasts
 			vel = Vector3.new(vel.X, 0, vel.Z)
+			root.AssemblyLinearVelocity = vel
 ]=] }, { [=[
 end)
 
