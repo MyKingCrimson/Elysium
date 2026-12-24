@@ -327,7 +327,7 @@ local function bake(name, P)
 			want.world = want.at + k.trav
 			base = want
 			local c
-			k.arm[tag], seeds[tag], c = solveArm(A[3], R, W, N, limbs, want, seeds[tag], A[4], under(A[4], k.trav), nil, P.loop)
+			k.arm[tag], seeds[tag], c = solveArm(A[3], R, W, N, limbs, want, seeds[tag], A[4], under(A[4], k.trav), nil, P.loop or P.grip and A[4] == true)
 			k.want = k.want or {} k.want[tag] = want
 			k["s" .. tag] = seeds[tag]
 			note(tag, c)

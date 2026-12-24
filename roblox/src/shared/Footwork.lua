@@ -24,7 +24,7 @@ export type Foot = {
 	ground: number, pitch: number, -- its ground against the body's floor (studs), its slope toward the toes (degrees)
 	floor: number, floorTo: number, pitchTo: number, sampled: boolean, -- height of that ground, as the height a body standing on it has
 	step: number, -- 0..1 through a step on the spot, -1 none
-	sx: number, sz: number, su: number, st: number, sy: number, len: number, -- where that step began (sy: the way it pointed), its seconds
+	sx: number, sz: number, su: number, st: number, sy: number, sw: number, len: number, -- where that step began (sy: the way it pointed), how far it turns by now, its seconds
 	due: number, -- seconds it has stood off its place
 }
 export type State = {
@@ -65,7 +65,7 @@ end
 local function newFoot(side: number): Foot
 	return { side = side, x = 0, z = 0, up = 0, toe = 0, ox = 0, oz = 0, ou = 0, ot = 0, vx = 0, vz = 0, vu = 0, vt = 0,
 		down = false, load = 0, yaw = 0, ground = 0, pitch = 0, floor = 0, floorTo = 0, pitchTo = 0, sampled = false,
-		step = -1, sx = 0, sz = 0, su = 0, st = 0, sy = 0, len = 0.2, due = 0 }
+		step = -1, sx = 0, sz = 0, su = 0, st = 0, sy = 0, sw = 0, len = 0.2, due = 0 }
 end
 
 function Footwork.new(): State
@@ -174,10 +174,12 @@ local function sample(ft: Foot, f: Frame, x: number, z: number)
 	ft.pitchTo = math.clamp(pitch, -FC.PitchMost, FC.PitchMost)
 end
 
--- A step on the spot goes round the body, not through it, and turns only so far: a half turn takes two steps.
+-- A step on the spot goes round the body, not through it, and lands in the new direction, however far that is by then.
 -- Returns where it ends, the way it points there, and where it is at k (0..1).
 local function round(ft: Foot, f: Frame, hx: number, hz: number, k: number): (number, number, number, number, number)
-	local turn = wrap(f.face - ft.sy)
+	-- (past half a turn it goes on the same way round)
+	local turn = ft.sw + wrap(f.face - ft.sy - ft.sw)
+	ft.sw = turn
 	local rest = turn - math.clamp(turn, -FC.StepTurn, FC.StepTurn)
 	local c, s = math.cos(-rest), math.sin(-rest)
 	local dx, dz = hx - f.x, hz - f.z
@@ -188,10 +190,12 @@ local function round(ft: Foot, f: Frame, hx: number, hz: number, k: number): (nu
 	-- (only a turn goes round: a sideways or long step is a straight one)
 	local bend = smooth((math.abs(turn) - 0.3) / 0.5) * smooth((r1 * 2.2 - r0) / math.max(r1, 0.1))
 	if bend > 0 then
-		local r = math.sqrt(straightX * straightX + straightZ * straightZ)
-		local grow = (r0 + (r1 - r0) * k) / math.max(r, 0.12)
-		straightX *= 1 + (grow - 1) * bend
-		straightZ *= 1 + (grow - 1) * bend
+		local a0 = math.atan2(ax, az)
+		local way = turn - rest
+		local a = a0 + (way + wrap(math.atan2(ex, ez) - a0 - way)) * k
+		local r = r0 + (r1 - r0) * k
+		straightX += (math.sin(a) * r - straightX) * bend
+		straightZ += (math.cos(a) * r - straightZ) * bend
 	end
 	return f.x + ex, f.z + ez, f.face - rest, f.x + straightX, f.z + straightZ
 end
@@ -301,7 +305,7 @@ function Footwork.feet(s: State, dt: number, f: Frame, g: Gait)
 					ft.step = -1
 				else
 					ft.step, ft.len = 0, FC.StepTime * 0.9
-					ft.sx, ft.sz, ft.su, ft.st, ft.sy = ft.x, ft.z, ft.up, ft.toe, ft.yaw
+					ft.sx, ft.sz, ft.su, ft.st, ft.sy, ft.sw = ft.x, ft.z, ft.up, ft.toe, ft.yaw, 0
 				end
 				ft.due = 0
 			end
@@ -315,7 +319,7 @@ function Footwork.feet(s: State, dt: number, f: Frame, g: Gait)
 				local arc = math.sin(math.pi * ft.step ^ 0.85)
 				ft.up = ft.su * (1 - k) + (FC.StepLift + FC.StepLiftFar * far) * arc
 				ft.toe = ft.st * (1 - smooth(ft.step * 1.6)) + (10 + 16 * far) * math.sin(math.pi * math.min(1, ft.step * 1.5))
-				ft.yaw = ft.sy + wrap(face - ft.sy) * k
+				ft.yaw = ft.sy + (ft.sw + wrap(face - ft.sy - ft.sw)) * k
 				if ft.step > 0.4 and not ft.sampled then sample(ft, f, ex, ez) end
 				if ft.step >= 1 then
 					ft.step, ft.down, ft.due, ft.up, ft.toe = -1, true, 0, 0, 0
@@ -328,17 +332,20 @@ function Footwork.feet(s: State, dt: number, f: Frame, g: Gait)
 				ft.toe -= ft.toe * settle
 				local dx, dz = hx - ft.x, hz - ft.z
 				local off = math.sqrt(dx * dx + dz * dz) / sc
-				local turned = math.abs(wrap(f.face - ft.yaw))
+				local swing = wrap(f.face - ft.yaw)
+				local turned = math.abs(swing)
 				local tidy = off > FC.Tidy or turned > FC.TidyTurn
 				ft.due = if tidy then ft.due + dt else 0
 				local must = off > FC.Off or turned > FC.OffTurn
 				-- (the wider the body turns, the sooner the second foot follows, so the legs never wind round each other)
 				local spun = smooth((turned - 0.8) / 0.8)
-				local waits = other.step >= 0 and other.step < 0.75 - 0.45 * spun and (off < FC.OffBoth or spun > 0)
+				local waits = other.step >= 0 and other.step < 0.75 - 0.55 * spun and (off < FC.OffBoth or spun > 0)
+				-- (the foot on the outside of a turn goes first, the other lands beside it)
+				if turned > FC.OffTurn and swing * ft.side < 0 and other.step < 0 and math.abs(wrap(f.face - other.yaw)) > FC.OffTurn then waits = true end
 				if (must or ft.due > FC.TidyAfter) and not waits then
 					ft.step, ft.down, ft.sampled = 0, false, false
-					ft.len = FC.StepTime * math.min(if off > FC.OffBoth then 0.7 else 1, 1 - 0.38 * spun)
-					ft.sx, ft.sz, ft.su, ft.st, ft.sy = ft.x, ft.z, ft.up, ft.toe, ft.yaw
+					ft.len = FC.StepTime * (if off > FC.OffBoth and spun == 0 then 0.7 else 1)
+					ft.sx, ft.sz, ft.su, ft.st, ft.sy, ft.sw = ft.x, ft.z, ft.up, ft.toe, ft.yaw, 0
 				end
 				if w.homeUp > 0 then ft.up = math.max(ft.up, w.homeUp) end
 			end

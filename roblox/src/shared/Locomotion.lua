@@ -1043,6 +1043,22 @@ function L.update(st, dt, root, grounded, opts)
 			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load)
 		end
 	end
+	if rising and full > 0.01 then
+		-- halfway between the slide and a stand a leg can point through the floor: the hips come up that much sooner
+		local r = pose.R
+		local pel = CFrame.new(0, -drop / scale, 0) * CFrame.Angles(math.rad(r[1]), math.rad(r[2]), math.rad(r[3]))
+		local deep = 0
+		for sg = 1, -1, -2 do
+			local side = sg > 0 and "R" or "L"
+			local h, k, an = pose[side .. "H"], pose[side .. "K"], pose[side .. "A"]
+			local knee = pel * CFrame.new(LEG.HipX * sg, 0, 0) * CFrame.Angles(math.rad(h[1]), math.rad(h[2]), math.rad(h[3])) * CFrame.new(0, -LEG.Thigh, 0)
+			local shin = knee * CFrame.Angles(math.rad(k and k[1] or 0), 0, 0) * CFrame.new(0, -LEG.Shin, 0)
+			local ankle = shin * CFrame.Angles(math.rad(an and an[1] or 0), 0, 0)
+			deep = math.max(deep, -STAND - 0.2 - (shin * CFrame.new(0, -0.12, 0.5)).Y, -STAND - 0.2 - (shin * CFrame.new(0, -0.12, -0.5)).Y,
+				-STAND - 0.25 - (ankle * CFrame.new(0, -0.25, -0.5)).Y, -STAND - 0.25 - (ankle * CFrame.new(0, -0.25, 0.5)).Y)
+		end
+		drop -= deep * scale
+	end
 	-- head stabilisation: the neck takes back a share of what the body below it does
 	local r, wst = pose.R, pose.W
 	-- angles are wrapped first: a whole turn (roll, flip) ends at 360, which is no lean at all,

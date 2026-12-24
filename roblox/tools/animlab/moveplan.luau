@@ -4,6 +4,7 @@
 -- A move: frames (60 a second), loop, full (owns the whole body) or feet = true (only hips, chest and the spots of the
 -- feet; the arms stay with the combat stance), travel(u) = how far the root has gone since the start {x, y, z},
 -- floor = false in the air, edge = true over an obstacle, keys.
+--   grip = true: a hand with a blade keeps the grip it began with from key to key,
 -- A key: u = 0..1, R W N = hips, chest and neck in degrees; y = sink in studs, or "g": as low as the floor allows.
 --   rf / lf  a foot, one of  { h = {x,y,z}, k = deg, a = {x,y,z} } joint angles,
 --            { x, z, toe = deg, up = studs } on the floor in root space, { hold = true, toe = } where it stood in the key before,
@@ -54,26 +55,26 @@ P.backflip = { frames = 28, full = true, travel = dash(0, 13), keys = {
 		r = { 1.3, -0.8, -0.4, dir = { 0.5, 0.3, -0.8 }, fing = { 0, -1, -0.3 } }, l = { -1.3, -0.8, -0.5, dir = { -0.5, 0.3, -0.8 }, fing = { 0, -1, -0.3 } } },
 } }
 local DRAG = { -1.6, -2.66, 0.75, dir = { -0.6, 0.12, 1 }, fing = { -0.35, -1, 0.35 } } -- a hand trailing over the ground
-P.slide = { frames = 30, full = true, travel = dash(0, -19), keys = {
+P.slide = { frames = 30, full = true, grip = true, travel = dash(0, -19), keys = {
 	{ u = 0, R = { -14, 0, 0 }, W = { -8, 0, 0 }, N = { 12, 0, 0 }, y = 0.25, lf = { -0.45, -0.75 }, rf = { h = { 42, 0, 0 }, k = -62, a = { 6 } },
 		r = { 1.3, -0.8, 0.0, dir = { 0.55, 0.1, 1 }, fing = { 0, -1, -0.3 } }, l = { -1.3, -0.6, -0.5, dir = { -0.6, 0.12, 1 }, fing = { 0, -0.6, -1 } } },
 	{ u = 0.12, R = { 18, -10, 4 }, W = { -14, 6, 0 }, N = { -2, 4, -4 }, y = 0.95, lf = { hold = true, toe = 12 }, rf = { h = { 74, 0, 2 }, k = -24, a = { 16 } },
-		r = { 1.5, -0.6, -0.5, dir = { 0.55, 0.1, 1 }, fing = { 0.4, -0.5, -1 } }, l = { -1.75, -1.0, 0.5, dir = { -0.6, 0.12, 1 }, fing = { -0.6, -1, 0.4 } } },
+		r = { 1.5, -0.6, -0.5, dir = { 0.55, 0.1, 1 }, fing = { 0.4, -0.5, -1 } }, r1 = { 1.75, -1.4, 0.5, dir = { 0.45, -0.15, 1 } }, l = { -1.75, -1.0, 0.5, dir = { -0.6, 0.12, 1 }, fing = { -0.6, -1, 0.4 } } },
 	{ u = 0.25, R = { 52, -20, 16 }, W = { -14, 10, 4 }, N = { -26, 12, -16 }, y = "g", rf = { h = { 30, 0, 3 }, k = -9, a = { 6 } }, lf = { h = { 62, 0, -16 }, k = -140, a = { -40 } },
-		r = { 1.65, -0.9, -0.15, dir = { 0.55, 0.1, 1 }, fing = { 0.4, -0.1, -1 } }, r1 = { 1.4, -0.95, -0.35, dir = { 0.55, 0.1, 1 } }, l = DRAG },
+		r = { 1.65, -0.9, -0.15, dir = { 0.55, 0.1, 1 }, fing = { 0.4, -0.1, -1 } }, r1 = { 2.05, -1.95, 1.0, dir = { 0.35, 0.0, 1 } }, l = DRAG },
 	-- held here at full speed ...
 	{ u = 0.36, R = { 64, -26, 27 }, W = { -8, 14, 10 }, N = { -38, 12, -20 }, y = "g", rf = { h = { 31, 0, 4 }, k = -8, a = { -14 } }, lf = { h = { 66, 0, -20 }, k = -146, a = { -46 } },
-		r = { 1.75, -0.7, 0.05, dir = { 0.55, 0.1, 1 }, fing = { 0.5, 0.1, -1 } }, r1 = { 1.4, -0.8, -0.35, dir = { 0.55, 0.1, 1 } }, l = DRAG },
+		r = { 1.75, -0.7, 0.05, dir = { 0.55, 0.1, 1 }, fing = { 0.5, 0.1, -1 } }, r1 = { 2.1, -2.0, 1.1, dir = { 0.35, 0.04, 1 } }, l = DRAG },
 	-- ... and sinking to here as it slows
 	{ u = 0.5, R = { 76, -30, 32 }, W = { -10, 18, 15 }, N = { -40, 12, -20 }, y = "g", rf = { h = { 25, 0, 6 }, k = -14, a = { -8 } }, lf = { h = { 58, 0, -22 }, k = -147, a = { -46 } },
-		r = { 1.75, -1.0, 0.0, dir = { 0.55, 0.1, 1 }, fing = { 0.5, -0.2, -1 } }, r1 = { 1.4, -1.0, -0.3, dir = { 0.55, 0.1, 1 } }, l = DRAG },
+		r = { 1.75, -1.0, 0.0, dir = { 0.55, 0.1, 1 }, fing = { 0.5, -0.2, -1 } }, r1 = { 2.1, -2.0, 1.2, dir = { 0.35, 0.06, 1 } }, l = DRAG },
 	-- up off that hand, the hips over the folded leg
 	{ u = 0.66, R = { 24, -20, 18 }, W = { -26, 6, 14 }, N = { -2, 10, -12 }, y = 1.15, rf = { 0.5, -1.15, toe = -8 }, lf = { h = { 74, 0, -8 }, k = -142, a = { -20 } },
-		r = { 1.6, -0.9, -0.5, dir = { 0.55, 0.1, 1 }, fing = { 0.4, -0.4, -1 } }, l = { -1.5, -2.8, 0.4, dir = { -0.6, 0.12, 1 }, fing = { -0.35, -1, 0.2 }, pad = true } },
+		r = { 1.6, -0.9, -0.5, dir = { 0.55, 0.1, 1 }, fing = { 0.4, -0.4, -1 } }, r1 = { 1.75, -1.6, 0.6, dir = { 0.4, -0.1, 1 } }, l = { -1.5, -2.8, 0.4, dir = { -0.6, 0.12, 1 }, fing = { -0.35, -1, 0.2 }, pad = true } },
 	{ u = 0.82, R = { -16, -6, 0 }, W = { -22, 4, 0 }, N = { 20, 0, 0 }, y = 1.0, rf = { 0.5, -0.95 }, lf = { -0.5, 0.75, toe = 50 },
-		r = { 1.4, -1.1, -0.5, dir = { 0.55, 0.1, 1 }, fing = { 0, -1, -0.4 } }, l = { -1.4, -1.2, -0.5, dir = { -0.6, 0.12, 1 }, fing = { 0, -1, -0.3 } } },
+		r = { 1.4, -1.1, -0.5, dir = { 0.55, 0.1, 1 }, fing = { 0, -1, -0.4 } }, r1 = { 1.5, -1.0, 0.0, dir = { 0.5, -0.5, 1 } }, l = { -1.4, -1.2, -0.5, dir = { -0.6, 0.12, 1 }, fing = { 0, -1, -0.3 } } },
 	{ u = 1, R = { -14, 0, 0 }, W = { -8, 0, 0 }, N = { 12, 0, 0 }, y = 0.3, rf = { hold = true, toe = 8 }, lf = { h = { 30, 0, -2 }, k = -70, a = { 0 } },
-		r = { 1.3, -0.8, -0.3, dir = { 0.55, 0.1, 1 }, fing = { 0, -1, -0.3 } }, l = { -1.3, -0.8, -0.5, dir = { -0.6, 0.12, 1 }, fing = { 0, -1, -0.3 } } },
+		r = { 1.3, -0.8, -0.3, dir = { 0.55, 0.1, 1 }, fing = { 0, -1, -0.3 } }, r1 = { 1.4, -0.8, 0.0, dir = { 0.5, -0.4, 1 } }, l = { -1.3, -0.8, -0.5, dir = { -0.6, 0.12, 1 }, fing = { 0, -1, -0.3 } } },
 } }
 -- left shoulder first, the forearm across the chest, the weapon trailing; three driving steps and a braced stop
 local TRAIL, RAM = { 1.4, -0.55, 0.3, sp = "W", flat = true, dir = { 0.5, 0.1, 1 }, fing = { 0.2, -1, 0.3 } }, { -0.35, -0.05, -1.05, sp = "W", dir = { 0.1, 1, -0.25 }, fing = { 0.7, 0.7, 0 } }
