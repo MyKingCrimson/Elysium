@@ -45,6 +45,7 @@ local function fighter(name, at, look)
 	return { model = m, trail = trail, angle = angle }
 end
 
+ws:SetAttribute(DATA.Schools.LookAttribute, "combo") -- the new looks, also of schools that still wait for a yes
 local peakBeams, peakLights = 0, 0
 local flashes = {}
 local function frame(dt)
@@ -131,6 +132,14 @@ for _, school in ONLY do
 		end
 	end
 end
+-- a school that waits for the owner's yes keeps the older look until the attribute asks for the new one
+ws:SetAttribute(DATA.Schools.LookAttribute, nil)
+for school in DATA.Schools.Combo do
+	a[1].model:SetAttribute("StrikeSchool", school)
+	local shown = Schools.rowOf(a[1].model)
+	assert(shown == (if DATA.Schools.Waiting[school] then DATA.Schools.Rows else DATA.Schools.Combo)[school], school .. ": wrong look")
+end
+ws:SetAttribute(DATA.Schools.LookAttribute, "combo")
 -- reduced flashing: no storm flash at all
 me:SetAttribute("ReducedFlashing", true)
 for _, f in a do f.model:SetAttribute("StrikeSchool", "storm") end

@@ -196,6 +196,8 @@ local StrikeData = {
 		-- "combo" = the strikes redesigned as whole combos (owner, Dec 24; rows in StrikeComboData, drawn by StrikeCombos),
 		-- "classic" = the looks below, one strike at a time. A workspace attribute of the name LookAttribute wins, so the two can be compared in Play.
 		Look = "combo", LookAttribute = "StrikeLook", Combo = ComboRows,
+		-- schools whose new look is in the place but still waits for the owner's yes: they show the classic one unless the attribute says "combo"
+		Waiting = { sea = true, holy = true },
 		Order = { "fire", "storm", "sea", "holy", "blood" },
 		Far = 60, -- studs from the camera beyond which only the cut is drawn, in the school's colour
 		Remember = 0.35, -- seconds a finished swing still owns the hit that lands late

@@ -1194,7 +1194,7 @@ function StrikeSchools.rowOf(body: Model?): any
 	local id = body and body:GetAttribute(DATA.Attribute)
 	if type(id) ~= "string" then return nil end
 	local combo = COMBO[id]
-	if combo and (workspace:GetAttribute(DATA.LookAttribute) or DATA.Look) == "combo" and StrikeCombos.ready(combo) then return combo end
+	if combo and (workspace:GetAttribute(DATA.LookAttribute) or (if DATA.Waiting[id] then "classic" else DATA.Look)) == "combo" and StrikeCombos.ready(combo) then return combo end
 	return ROWS[id]
 end
 

@@ -86,7 +86,8 @@ torn = fbm(u * 14, v * 7, 21)
 veins = 1 - np.abs(fbm(u * 18, v * 9, 33) * 2 - 1) * 3.2
 # the head: thin ragged foam in fingers that run back along the flow, never a round pale cap
 finger = fbm(u * 5, v * 17, 41)
-lip = sm(.80, .96, u + .55 * (finger - .55)) * sm(.05, .6, veins + .9 * sm(.93, 1, u) + .35)
-rim = sm(.80, .98, v + .12 * (torn - .5)) * sm(-.05, .45, veins + 1.6 * sm(.92, 1, v))
+runs = 1 - np.abs(fbm(u * 4, v * 26, 33) * 2 - 1) * 2.4 # gaps in it are long streaks: a round one looks like an eye
+lip = sm(.80, .96, u + .55 * (finger - .55)) * sm(.05, .6, runs + .9 * sm(.93, 1, u) + .35)
+rim = sm(.80, .98, v + .12 * (torn - .5)) * sm(-.05, .45, veins + (runs - veins) * sm(.74, .86, u) + 1.6 * sm(.92, 1, v))
 rim2 = sm(.90, 1, 1 - v + .06 * (torn - .5)) * .6
 save('sea_strike_skin', np.maximum.reduce([streak, lip * .8, rim * .9, rim2]))

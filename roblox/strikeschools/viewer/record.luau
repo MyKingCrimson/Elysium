@@ -41,6 +41,7 @@ for name, slot in { TrailBase = "Attachment0", TrailTip = "Attachment1" } do
 end
 trail.Parent = blade
 me:SetAttribute("Quality", OPT.quality)
+ws:SetAttribute("StrikeLook", "combo") -- the new looks, also of schools that still wait for the owner
 M.service("Lighting").ClockTime = OPT.clock
 ws.CurrentCamera.CFrame = CFrame.lookAt(OPT.eye, OPT.look)
 if OPT.school ~= "plain" then hero:SetAttribute("StrikeSchool", OPT.school) end
