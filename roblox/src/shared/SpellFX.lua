@@ -1129,7 +1129,7 @@ local function makeMark(character: Model, regionId: string, def: any, armour: { 
 	local hostName = names[math.min(def.part or 1, #names)]
 	-- a body part can be stood in for by a shell that is what you actually see (the races' drawn head)
 	local shell = MEND.Shells[hostName]
-	local host = (shell and character:FindFirstChild(shell)) or character:FindFirstChild(hostName)
+	local host = (shell and character:FindFirstChild(shell, true)) or character:FindFirstChild(hostName)
 	-- a shell's own Size is not what is seen (the races' head shell is a 2 x 1 x 1 part with a mesh, measured in Play): marks are laid out by the size of the part it stands in for
 	local stoodFor = character:FindFirstChild(hostName)
 	local measure: BasePart? = if host and host.Name == shell and stoodFor and stoodFor:IsA("BasePart") then stoodFor else nil

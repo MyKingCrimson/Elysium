@@ -1,0 +1,811 @@
+{
+ "Tiefling": [
+  {
+   "slot": "Horns",
+   "anchor": "Head",
+   "default": 2,
+   "shapes": [
+    {
+     "shape": "Horns_Ram",
+     "name": "Grief",
+     "meshes": [
+      {
+       "name": "RacePart_Horns_Ram_Part",
+       "channel": "part",
+       "size": [
+        2.4476,
+        1.1363,
+        1.1937
+       ],
+       "offset": [
+        0.0,
+        0.4324,
+        0.0965
+       ],
+       "tris": 1508
+      }
+     ]
+    },
+    {
+     "shape": "Horns_Swept",
+     "name": "Longing",
+     "meshes": [
+      {
+       "name": "RacePart_Horns_Swept_Part",
+       "channel": "part",
+       "size": [
+        1.2273,
+        0.8965,
+        1.4369
+       ],
+       "offset": [
+        0.0,
+        0.8117,
+        0.1216
+       ],
+       "tris": 1220
+      }
+     ]
+    },
+    {
+     "shape": "Horns_Bull",
+     "name": "Rage",
+     "meshes": [
+      {
+       "name": "RacePart_Horns_Bull_Part",
+       "channel": "part",
+       "size": [
+        2.3596,
+        0.9411,
+        0.4542
+       ],
+       "offset": [
+        0.0,
+        0.6894,
+        -0.3578
+       ],
+       "tris": 860
+      }
+     ]
+    },
+    {
+     "shape": "Horns_Crown",
+     "name": "Pride",
+     "meshes": [
+      {
+       "name": "RacePart_Horns_Crown_Part",
+       "channel": "part",
+       "size": [
+        1.6552,
+        1.0391,
+        0.6999
+       ],
+       "offset": [
+        0.0,
+        0.8405,
+        -0.2429
+       ],
+       "tris": 2020
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slot": "Tail",
+   "anchor": "Waist",
+   "shapes": [
+    {
+     "shape": "Tail_Spade",
+     "name": "Spade",
+     "meshes": [
+      {
+       "name": "RacePart_Tail_Spade_Skin",
+       "channel": "skin",
+       "size": [
+        1.7157,
+        1.4188,
+        0.8352
+       ],
+       "offset": [
+        -0.7654,
+        -0.5758,
+        0.3012
+       ],
+       "tris": 684
+      }
+     ],
+     "covered": [
+      {
+       "name": "RacePart_Tail_SpadeHung_Skin",
+       "channel": "skin",
+       "size": [
+        0.4009,
+        2.0068,
+        0.7169
+       ],
+       "offset": [
+        0.0054,
+        -0.8789,
+        0.2278
+       ],
+       "tris": 684
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slot": "Ears",
+   "anchor": "Head",
+   "optional": true,
+   "shapes": [
+    {
+     "shape": "Ears_Point",
+     "name": "Pointed",
+     "meshes": [
+      {
+       "name": "RacePart_Ears_Point_Skin",
+       "channel": "skin",
+       "size": [
+        1.7235,
+        0.3282,
+        0.1774
+       ],
+       "offset": [
+        0.0,
+        0.0315,
+        0.0137
+       ],
+       "tris": 524
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "Werewolf": [
+  {
+   "slot": "Ears",
+   "anchor": "Head",
+   "shapes": [
+    {
+     "shape": "Ears_Wolf",
+     "name": "Wolf",
+     "meshes": [
+      {
+       "name": "RacePart_Ears_Wolf_Hair",
+       "channel": "hair",
+       "size": [
+        1.2454,
+        0.7139,
+        0.2985
+       ],
+       "offset": [
+        0.0,
+        0.703,
+        0.0091
+       ],
+       "tris": 960
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slot": "Tail",
+   "anchor": "Waist",
+   "shapes": [
+    {
+     "shape": "Tail_Wolf",
+     "name": "Brush",
+     "meshes": [
+      {
+       "name": "RacePart_Tail_Wolf_Hair",
+       "channel": "hair",
+       "size": [
+        1.0155,
+        2.2476,
+        1.1896
+       ],
+       "offset": [
+        -0.2886,
+        -0.9492,
+        0.4599
+       ],
+       "tris": 1324
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slot": "Ruff",
+   "anchor": "Head",
+   "optional": true,
+   "shapes": [
+    {
+     "shape": "Ruff_Mane",
+     "name": "Mane",
+     "meshes": [
+      {
+       "name": "RacePart_Ruff_Mane_Hair",
+       "channel": "hair",
+       "size": [
+        2.1128,
+        1.1954,
+        1.5599
+       ],
+       "offset": [
+        0.0,
+        -0.4023,
+        0.0554
+       ],
+       "tris": 1136
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slot": "Cuffs",
+   "anchor": "LowerArms",
+   "optional": true,
+   "shapes": [
+    {
+     "shape": "Cuffs_Fur",
+     "name": "Crest",
+     "meshes": [
+      {
+       "name": "RacePart_Cuffs_Fur_Hair",
+       "channel": "hair",
+       "size": [
+        0.5321,
+        1.045,
+        0.5155
+       ],
+       "offset": [
+        -0.4443,
+        0.0425,
+        0.4478
+       ],
+       "tris": 522,
+       "on": "LeftLowerArm"
+      },
+      {
+       "name": "RacePart_Cuffs_Fur_Hair_R",
+       "channel": "hair",
+       "size": [
+        0.5321,
+        1.045,
+        0.5155
+       ],
+       "offset": [
+        0.4443,
+        0.0425,
+        0.4478
+       ],
+       "tris": 522,
+       "on": "RightLowerArm"
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "Human": [],
+ "Dwarf": [],
+ "Vampire": [
+  {
+   "slot": "Ears",
+   "anchor": "Head",
+   "shapes": [
+    {
+     "shape": "Ears_Bat",
+     "name": "Bat",
+     "meshes": [
+      {
+       "name": "RacePart_Ears_Bat_Skin",
+       "channel": "skin",
+       "size": [
+        1.7568,
+        0.6673,
+        0.5049
+       ],
+       "offset": [
+        0.0,
+        0.1664,
+        0.1575
+       ],
+       "tris": 572
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "HighElf": [
+  {
+   "slot": "Ears",
+   "anchor": "Head",
+   "shapes": [
+    {
+     "shape": "Ears_Long",
+     "name": "Long",
+     "meshes": [
+      {
+       "name": "RacePart_Ears_Long_Skin",
+       "channel": "skin",
+       "size": [
+        3.24,
+        0.5808,
+        0.3952
+       ],
+       "offset": [
+        0.0,
+        0.1296,
+        0.1224
+       ],
+       "tris": 572
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slot": "Circlet",
+   "anchor": "Head",
+   "optional": true,
+   "shapes": [
+    {
+     "shape": "Circlet_Seer",
+     "name": "Seer's",
+     "meshes": [
+      {
+       "name": "RacePart_Circlet_Seer_Part",
+       "channel": "part",
+       "size": [
+        1.2847,
+        0.2597,
+        0.5625
+       ],
+       "offset": [
+        0.0001,
+        0.2599,
+        -0.3848
+       ],
+       "tris": 298
+      },
+      {
+       "name": "RacePart_Circlet_Seer_Gem",
+       "channel": "gem",
+       "size": [
+        0.0981,
+        0.0945,
+        0.0694
+       ],
+       "offset": [
+        0.0,
+        0.2987,
+        -0.6451
+       ],
+       "tris": 30
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "WoodElf": [
+  {
+   "slot": "Ears",
+   "anchor": "Head",
+   "shapes": [
+    {
+     "shape": "Ears_Droop",
+     "name": "Hanging",
+     "meshes": [
+      {
+       "name": "RacePart_Ears_Droop_Skin",
+       "channel": "skin",
+       "size": [
+        2.8036,
+        0.6978,
+        0.2106
+       ],
+       "offset": [
+        0.0,
+        -0.1111,
+        0.0166
+       ],
+       "tris": 668
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "Orc": [
+  {
+   "slot": "Ears",
+   "anchor": "Head",
+   "shapes": [
+    {
+     "shape": "Ears_Orc",
+     "name": "Notched",
+     "meshes": [
+      {
+       "name": "RacePart_Ears_Orc_Skin",
+       "channel": "skin",
+       "size": [
+        1.92,
+        0.3062,
+        0.2098
+       ],
+       "offset": [
+        0.0,
+        0.0068,
+        0.0326
+       ],
+       "tris": 524
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slot": "Tusks",
+   "anchor": "Head",
+   "default": 2,
+   "shapes": [
+    {
+     "shape": "Tusks_Lip",
+     "name": "Short",
+     "meshes": [
+      {
+       "name": "RacePart_Tusks_Lip_Part",
+       "channel": "part",
+       "size": [
+        0.7998,
+        0.3832,
+        0.2623
+       ],
+       "offset": [
+        0.0,
+        -0.2916,
+        -0.6149
+       ],
+       "tris": 316
+      }
+     ]
+    },
+    {
+     "shape": "Tusks_Boar",
+     "name": "Boar",
+     "meshes": [
+      {
+       "name": "RacePart_Tusks_Boar_Part",
+       "channel": "part",
+       "size": [
+        1.1508,
+        0.454,
+        0.292
+       ],
+       "offset": [
+        0.0,
+        -0.257,
+        -0.5946
+       ],
+       "tris": 380
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "Vanir": [
+  {
+   "slot": "Growth",
+   "anchor": "Head",
+   "shapes": [
+    {
+     "shape": "Growth_Leaves",
+     "name": "Leaves",
+     "meshes": [
+      {
+       "name": "RacePart_Growth_Leaves_Wood",
+       "channel": "wood",
+       "size": [
+        2.2581,
+        0.9861,
+        0.5859
+       ],
+       "offset": [
+        0.0,
+        0.7519,
+        0.1748
+       ],
+       "tris": 624
+      },
+      {
+       "name": "RacePart_Growth_Leaves_Part",
+       "channel": "part",
+       "size": [
+        2.72,
+        1.1316,
+        0.7169
+       ],
+       "offset": [
+        0.0,
+        0.9342,
+        0.2016
+       ],
+       "tris": 864
+      }
+     ]
+    },
+    {
+     "shape": "Growth_Blossom",
+     "name": "Blossom",
+     "meshes": [
+      {
+       "name": "RacePart_Growth_Blossom_Wood",
+       "channel": "wood",
+       "size": [
+        2.2581,
+        0.9861,
+        0.5859
+       ],
+       "offset": [
+        0.0,
+        0.7519,
+        0.1748
+       ],
+       "tris": 624
+      },
+      {
+       "name": "RacePart_Growth_Blossom_Part",
+       "channel": "part",
+       "size": [
+        2.16,
+        0.7878,
+        0.3139
+       ],
+       "offset": [
+        0.0,
+        0.9261,
+        0.0535
+       ],
+       "tris": 192
+      },
+      {
+       "name": "RacePart_Growth_Blossom_Bloom",
+       "channel": "bloom",
+       "size": [
+        2.614,
+        0.9974,
+        0.8045
+       ],
+       "offset": [
+        0.0,
+        0.9069,
+        0.1753
+       ],
+       "tris": 1520
+      },
+      {
+       "name": "RacePart_Growth_Blossom_Gold",
+       "channel": "gold",
+       "size": [
+        2.3575,
+        0.819,
+        0.5774
+       ],
+       "offset": [
+        0.0,
+        0.9006,
+        0.171
+       ],
+       "tris": 240
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slot": "Ears",
+   "anchor": "Head",
+   "optional": true,
+   "shapes": [
+    {
+     "shape": "Ears_Leaf",
+     "name": "Leaf",
+     "meshes": [
+      {
+       "name": "RacePart_Ears_Leaf_Skin",
+       "channel": "skin",
+       "size": [
+        1.84,
+        0.3123,
+        0.1835
+       ],
+       "offset": [
+        0.0,
+        0.0102,
+        0.0114
+       ],
+       "tris": 524
+      }
+     ]
+    }
+   ]
+  }
+ ],
+ "Aesir": [
+  {
+   "slot": "Graft",
+   "anchor": "Head",
+   "shapes": [
+    {
+     "shape": "Graft_Antler",
+     "name": "Antler",
+     "meshes": [
+      {
+       "name": "RacePart_Graft_Antler_Part",
+       "channel": "part",
+       "size": [
+        1.035,
+        1.4901,
+        0.6159
+       ],
+       "offset": [
+        -0.8649,
+        1.195,
+        -0.3172
+       ],
+       "tris": 1062
+      },
+      {
+       "name": "RacePart_Graft_Antler_Iron",
+       "channel": "iron",
+       "size": [
+        0.5058,
+        0.7262,
+        0.4585
+       ],
+       "offset": [
+        -0.4395,
+        0.3801,
+        -0.2458
+       ],
+       "tris": 108
+      },
+      {
+       "name": "RacePart_Graft_Antler_Gold",
+       "channel": "gold",
+       "size": [
+        0.474,
+        0.6631,
+        0.441
+       ],
+       "offset": [
+        -0.5087,
+        0.4757,
+        -0.24
+       ],
+       "tris": 321
+      }
+     ],
+     "covered": [
+      {
+       "name": "RacePart_Graft_Antler_Part",
+       "channel": "part",
+       "size": [
+        1.035,
+        1.4901,
+        0.6159
+       ],
+       "offset": [
+        -0.8649,
+        1.195,
+        -0.3172
+       ],
+       "tris": 1062
+      },
+      {
+       "name": "RacePart_Graft_AntlerBare_Iron",
+       "channel": "iron",
+       "size": [
+        0.5058,
+        0.4675,
+        0.4585
+       ],
+       "offset": [
+        -0.4395,
+        0.5095,
+        -0.2458
+       ],
+       "tris": 92
+      },
+      {
+       "name": "RacePart_Graft_AntlerBare_Gold",
+       "channel": "gold",
+       "size": [
+        0.474,
+        0.3964,
+        0.441
+       ],
+       "offset": [
+        -0.5087,
+        0.609,
+        -0.24
+       ],
+       "tris": 286
+      }
+     ]
+    }
+   ]
+  },
+  {
+   "slot": "Arm",
+   "anchor": "LeftLowerArm",
+   "optional": true,
+   "shapes": [
+    {
+     "shape": "Arm_Graft",
+     "name": "Bone",
+     "meshes": [
+      {
+       "name": "RacePart_Arm_Graft_Iron",
+       "channel": "iron",
+       "size": [
+        1.1485,
+        0.9,
+        1.1485
+       ],
+       "offset": [
+        0.0,
+        -0.05,
+        0.0
+       ],
+       "tris": 720,
+       "on": "LeftLowerArm"
+      },
+      {
+       "name": "RacePart_Arm_Graft_Part",
+       "channel": "part",
+       "size": [
+        1.1787,
+        0.8885,
+        1.1787
+       ],
+       "offset": [
+        -0.0804,
+        0.0243,
+        0.0804
+       ],
+       "tris": 408,
+       "on": "LeftLowerArm"
+      },
+      {
+       "name": "RacePart_Arm_Graft_Gold",
+       "channel": "gold",
+       "size": [
+        1.1404,
+        0.897,
+        1.1812
+       ],
+       "offset": [
+        0.0,
+        0.0126,
+        -0.0204
+       ],
+       "tris": 444,
+       "on": "LeftLowerArm"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

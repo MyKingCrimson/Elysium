@@ -599,7 +599,7 @@ function showCreate(slot)
 			end
 		end
 		local bodies = {}
-		for k, bt in ipairs(RB.CFG.BodyTypes) do table.insert(bodies, { bt.name, k }) end
+		for _, bt in ipairs(RB.CFG.BodyTypes) do table.insert(bodies, { bt.name, bt.id }) end
 		local bodyRow = UI.choice("Body", bodies, look.body, function(v) set("body", v) end)
 		bodyRow.LayoutOrder = 30
 		bodyRow.Parent = rows
@@ -608,11 +608,18 @@ function showCreate(slot)
 		local rigs = ReplicatedStorage:FindFirstChild("RaceBodyRigs")
 		local rig = rigs and rigs:FindFirstChild(chosen)
 		if rig then
-			if rigShown ~= chosen then
-				rigShown = chosen
-				racePreviewObj:setModel(rig:Clone())
+			local wanted = chosen .. look.body -- a body of its own: the female torso cannot be taken off again
+			if rigShown ~= wanted then
+				rigShown = wanted
+				local body = rig:Clone()
+				racePreviewObj:setModel(body)
+				RB.decorate(body, chosen, look)
+				-- the clothes a new Ringbearer wakes in, so the figure is never bare
+				local EQUIP = require(ReplicatedStorage:WaitForChild("EquipmentData"))
+				require(ReplicatedStorage:WaitForChild("ArmorVisuals")).apply(body, EQUIP.newEquipment(), look, {})
+			elseif racePreviewObj.model then
+				RB.decorate(racePreviewObj.model, chosen, look)
 			end
-			if racePreviewObj.model then RB.decorate(racePreviewObj.model, chosen, look) end
 		elseif tries < 10 then
 			-- the server is still building the preview bodies
 			tries += 1
