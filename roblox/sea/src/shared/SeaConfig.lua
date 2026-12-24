@@ -186,21 +186,15 @@ Config.Look = {
 	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
 	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
 	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
-	StrokeTone = 0.86, StrokeDepth = 0.75, -- mean brightness and strength of the painted ripples; the flat pieces carry none and are toned down as much
+	StrokeTone = 0.86, StrokeDepth = 0.75, -- mean brightness and strength of the painted brush strokes; the flat pieces carry none and are toned down as much
 	Swell = 256, SwellTile = 2048, SwellDark = 0.2, -- the picture of long swell on the flat pieces: pixels, studs per repeat, how strong
+	FoamFrom = 0.14, FoamGain = 1.7, -- thin foam is left out and the rest drawn whiter: clear shapes instead of a grey haze
 	FoamClear = 0.02, -- the foam sheet's own transparency: the engine only fades corners above 0.01
-	Texture = 256, StrokeTile = 59, StrokeFrom = 2, LaceTile = 46, LaceFrom = 3, -- picture size in pixels, studs per repeat; from ring StrokeFrom (LaceFrom) on the ripples (foam) double in size with every ring, so that they never turn into glitter
+	Texture = 512, StrokeTile = 118, CoarseFrom = 3, LaceTile = 46, -- picture size in pixels, studs per repeat; from ring CoarseFrom on the pictures double in size, so that they never turn into glitter
 	Shine = 0.06, -- reflectance of the water, near and far
 	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
 }
-
--- Ripples that catch the light without a single triangle: a relief on the water's own meshes, moving as a loop of small pictures.
--- On = false gives the plain painted ripples back. Slope = mean steepness, Smooth and Rough = how sharply calm and wind-ruffled patches mirror (0 = a mirror),
--- Close = so much duller within the first ring round the camera, where a glint would fill half the screen,
--- Storm = every patch under a storm's covered sky: no sparkle there,
--- Rate = pictures a second and Frames in one loop by quality level (0 = the relief stands still), Down = turns the relief's north and south round.
-Config.Relief = { On = true, Slope = 0.19, Smooth = 0.36, Rough = 0.52, Close = 0.1, Storm = 0.9, Size = 256, Frames = { 1, 16, 32, 32 }, Rate = { 0, 5, 10, 10 }, Down = false }
 
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
@@ -208,10 +202,13 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
 -- Through = light inside a thin crest, ThroughSun = more of it with the sun behind.
 Config.Light = {
-	Sky = 0.85, SkyMost = 0.36, Rough = 0.035, Through = 0.6, ThroughSun = 1.2,
+	Sky = 0.85, SkyMost = 0.24, Rough = 0.035, Through = 0.8, ThroughSun = 1,
 	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid,
-	-- Hollow = what is left of it where a wave turns away from the sun, Edge = its weaker parts are this much warmer
-	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 4.2, Along = 1.5, Drift = 0.35, Most = 0.72, Low = 0.6, Hollow = 0.3, Edge = { 1, 0.74, 0.5 }, Fade = { 1500, 2040 } },
+	-- Soft = how soft their edges are (they are strokes of paint, not sparkle), Hollow = what is left of it where a wave turns away from the sun, Edge = its weaker parts are this much warmer, in full when the sun's colour lacks Red of its blue
+	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 5.5, Along = 2, Soft = 0.13, Drift = 0.35, Most = 0.8, Low = 0.6, Hollow = 0.3, Edge = { 1, 0.74, 0.5 }, Red = 0.42, Fade = { 1500, 2040 } },
+	-- three clear steps of colour, as if laid down with a broad brush: deep, middle, crest. Middle and Crest = height above the still water where they begin,
+	-- Soft = studs over which one turns into the next, Wander = how far the border strays, Glow = light in the crest, Ink = the dark line under it
+	Steps = { Middle = -3, Crest = 14, Soft = 6, Wander = 7, Glow = 0.55, Ink = 0.3 },
 	-- pale mist that lies in the troughs between far crests
 	Mist = { From = 160, Full = 1100, Most = 0.55, High = 34 },
 	Shelf = 0.2, -- clear shallow water glows this much brighter: the light comes back from the sand
@@ -245,8 +242,8 @@ Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100
 Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, From = 0.18, Cruise = 0.45, Up = { 10, 34 }, Size = { 2.5, 9 }, Life = { 0.7, 1.5 }, Every = 0.1 }
 -- Glints on the path of light: how many places by quality level, from and to which distance, Size = studs per stud of distance, Flat = squashed low,
 -- High = share left when the sun stands high, Pale = towards white, Road = from which strength of the sun's path on.
-Config.Glint = { Count = { 16, 32, 56, 80 }, From = 28, To = 1500, Every = 0.55, Life = { 0.5, 1.1 }, Size = 0.02, Flat = -0.8, Aside = 1.2, Clear = 0.12, Brightness = 1.4,
-	High = 0.35, Pale = 0.35, Road = 0.4, Texture = "rbxasset://textures/particles/smoke_main.dds" }
+Config.Glint = { Count = { 8, 14, 22, 32 }, From = 28, To = 1500, Every = 0.55, Life = { 0.9, 1.6 }, Size = 0.034, Flat = -0.85, Aside = 1, Clear = 0.45, Brightness = 1,
+	High = 0.35, Pale = 0.1, Road = 0.4, Texture = "rbxasset://textures/particles/smoke_main.dds" }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 

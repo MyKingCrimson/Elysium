@@ -19,7 +19,6 @@ They lie 3 and 4 studs under the still water, so no hole shows at the joint. In 
 - Shallow water and the reefs keep their own turquoise: there the mirrored sky and sun are mostly left out (`Config.Light.Clear`). Coral heads: `Config.Reef`.
 - Under the sun lies a broken path of light (`Config.Light.Path`), pale mist in far troughs (`Mist`). Being lit like the rest of the water, the path can't be brighter than the hour allows. If it is too dim in Studio at sunset, the next step is a thin glowing sheet of its own.
 - Ripples and foam are pictures that lie on the sea, not on the grid: at each jump of the grid their corners move on by as much (`slidePicture`). Before this check the pattern would have hopped every 51 studs. From the third ring on they double in size, because painted pictures get no smaller copies for far away and would glitter.
-- `SeaRelief` gives the water's meshes a `SurfaceAppearance` made at run time (`CreateSurfaceAppearanceAsync`, no uploads): a moving relief of ripples, a roughness map and the painted ripples as a dark veil. With `AlphaMode.Overlay` the corners' colours show through the veil, by other developers' measurements. If it can't be made, the plain picture and `SeaGlint` stay. Off: `Config.Relief.On = false`.
 - Foam is a mesh with a picture and painted transparency, without a `SurfaceAppearance`: that one ignores painted transparency, by other developers' measurements. To be seen in Studio.
 - Each flat piece carries one `Texture` of long swell lines, about 830 in the whole world, all the same picture.
 - A bow throws water from two pooled emitters, for 1 ship on Lowest and 4 on High, within 500 studs.
@@ -71,7 +70,7 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 10. Bow water at full sail and off a crest.
 11. Sail or fly straight ahead and watch the ripples: they must not hop when the grid jumps.
 12. Look up from below the surface.
-13. The relief (`SeaRelief`): do the water's own colours still show (else `Relief.On = false`)? Does the light move with the ripples or against them (`Relief.Down`)? No shimmer far out, no step ten times a second? fps, memory and frame time with it on and off.
-14. With the relief off, glints (`SeaGlint`) at 17:50: thin, lying flat (`Config.Glint.Flat`), sitting on the water, none beside the path of light; fps with and without them (`Config.Glint.Count`).
+13. The three steps of colour (`Config.Light.Steps`): soft but visible borders, no staircase of triangles along them close by; crests blue-green, troughs dark. Foam with clear edges, no grey haze (`Look.FoamFrom`, `FoamGain`).
+14. Strokes of light (`SeaGlint`) at 17:50: thin, lying flat (`Config.Glint.Flat`), sitting on the water, none beside the path of light; fps with and without them (`Config.Glint.Count`).
 
 `sh test/run.sh <luau>` checks the height of the sea at every mouth, that flat sea lies everywhere, and the triangle count of the flat pieces.

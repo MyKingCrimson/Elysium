@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: four water meshes around the camera, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaConfig, SeaClock, SeaPaint, SeaRelief, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
@@ -21,7 +21,6 @@ local SeaPaint = require((script.Parent :: any).SeaPaint)
 local SeaCollar = require((script.Parent :: any).SeaCollar)
 local SeaSpray = require((script.Parent :: any).SeaSpray)
 local SeaGlint = require((script.Parent :: any).SeaGlint)
-local SeaRelief = require((script.Parent :: any).SeaRelief)
 local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
 
 local SeaRender = {}
@@ -29,7 +28,7 @@ local LOOK = Config.Look
 local REACH = LOOK.Reach
 local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
-type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, coarse: number, lift: number, tile: number }
+type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, uvs: { number }, uvAt: { Vector2 }, sizes: { number }, ox: number, oz: number, lift: number, tile: number }
 type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
 
 local folder: Folder?
@@ -50,7 +49,7 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
-local collars: any, spray: any, glints: any, relief: any = nil, nil, nil, nil
+local collars: any, spray: any, glints: any = nil, nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
@@ -77,14 +76,14 @@ local function picture(pixels: buffer): EditableImage?
 end
 
 -- keep(x, z) chooses the triangles by their middle, given in studs from the grid's middle.
-local function sheet(ox: number, oz: number, tile: number, coarse: number, lift: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
+local function sheet(ox: number, oz: number, tile: number, lift: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
 	local mesh = AssetService:CreateEditableMesh()
 	if not mesh then
 		return nil -- the device's memory for editable meshes is spent
 	end
 	local s = surface
 	local mine: { [number]: number } = {}
-	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile, coarse = coarse }
+	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, uvs = {}, uvAt = {}, sizes = {}, ox = ox, oz = oz, lift = lift, tile = tile }
 	local function corner(i: number): number
 		local n = mine[i]
 		if not n then
@@ -122,7 +121,7 @@ local function sheet(ox: number, oz: number, tile: number, coarse: number, lift:
 		if keep((s.gx[a] + s.gx[b] + s.gx[c]) / 3, (s.gz[a] + s.gz[b] + s.gz[c]) / 3) then
 			local id = face(corner(a), corner(b), corner(c))
 			-- the finest corner tells which ring the triangle belongs to
-			local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - coarse + 1, 0)
+			local size = math.max(math.min(s.level[a], s.level[b], s.level[c]) - LOOK.CoarseFrom + 1, 0)
 			mesh:SetFaceUVs(id, { uv(a, size), uv(b, size), uv(c, size) })
 		end
 	end
@@ -256,7 +255,7 @@ local function paint(target: Sheet, a: number, b: number, lace: boolean)
 			if lace then
 				local m = s.light[i]
 				cVals[k] = Theme.Sea.foam:Lerp(Theme.Sea.light, m)
-				aVals[k] = math.clamp(s.foam[i] * (1 + Config.Light.FoamLift * storm), 0, 0.95)
+				aVals[k] = math.clamp((s.foam[i] - LOOK.FoamFrom) * LOOK.FoamGain * (1 + Config.Light.FoamLift * storm), 0, 0.95)
 			else
 				cVals[k] = Color3.new(s.r[i], s.g[i], s.b[i])
 			end
@@ -291,7 +290,7 @@ end
 
 -- The pictures lie on the sea, not on the grid: when the grid jumps, their corners move on by as much.
 local function slidePicture(target: Sheet)
-	local wrap = target.tile * 2 ^ math.max(LOOK.Rings - target.coarse + 1, 0) -- the largest repeat, a multiple of all others
+	local wrap = target.tile * 2 ^ math.max(LOOK.Rings - LOOK.CoarseFrom + 1, 0) -- the largest repeat, a multiple of all others
 	local x, z = surface.cx % wrap, surface.cz % wrap
 	local values = table.create(#target.uvs)
 	for n, at in target.uvAt do
@@ -457,9 +456,6 @@ function SeaRender.step(dt: number)
 	if glints then
 		glints:step(dt, surface, eye, now)
 	end
-	if relief then
-		relief:step(now, surface.air.grey)
-	end
 	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
@@ -475,10 +471,7 @@ local function clear()
 	if glints then
 		glints:destroy()
 	end
-	if relief then
-		relief:destroy()
-	end
-	collars, spray, glints, relief = nil, nil, nil, nil
+	collars, spray, glints = nil, nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -523,21 +516,15 @@ local function build(level: number): boolean
 	for i = 1, LOOK.Rings do
 		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 0, cursor = surface.first[i] }
 	end
-	relief = SeaRelief.new(level)
-	-- four quarters, and with a relief the first ring for itself: right before the camera the water must sparkle less
-	local inner = if relief then REACH / 2 ^ (LOOK.Rings - 1) else 0
-	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 }, if relief then { 0, 0 } else nil } do
-		local close = q[1] == 0
-		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, LOOK.StrokeFrom, 0, function(part)
+	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, function(part)
 			part.Name = "Water"
 			part.Reflectance = LOOK.Shine
-			part.Color = Color3.new(1, 1, 1) -- under a relief the corners' colours are multiplied by it
-			if not (relief and relief:dress(part, close)) and strokes then
+			if strokes then
 				part.TextureContent = Content.fromObject(strokes)
 			end
 		end, function(x, z)
-			local near = math.max(math.abs(x), math.abs(z)) < inner
-			return if close then near else x * q[1] > 0 and z * q[2] > 0 and not near
+			return x * q[1] > 0 and z * q[2] > 0
 		end)
 		if not made then
 			clear()
@@ -547,7 +534,7 @@ local function build(level: number): boolean
 	end
 	if laceLook then
 		local half = REACH / 2 ^ (LOOK.Rings - LOOK.Foam[level])
-		foam = sheet(0, 0, LOOK.LaceTile, LOOK.LaceFrom, 0.12, function(part)
+		foam = sheet(0, 0, LOOK.LaceTile, 0.12, function(part)
 			part.Name = "Foam"
 			part.TextureContent = laceLook
 			part.Transparency = LOOK.FoamClear
@@ -560,7 +547,7 @@ local function build(level: number): boolean
 	end
 	if folder then
 		spray = SeaSpray.new(folder, level)
-		glints = if relief then nil else SeaGlint.new(folder, level) -- a relief makes its own glints
+		glints = SeaGlint.new(folder, level)
 	end
 	lightUp()
 	buildFar()
@@ -579,7 +566,7 @@ function SeaRender.start(): boolean
 	folder.Parent = workspace
 	rays.FilterDescendantsInstances = { folder }
 	strokes = picture(SeaPaint.ripples(LOOK.Texture, 11, LOOK.StrokeTone, LOOK.StrokeDepth))
-	-- A SurfaceAppearance would ignore the foam corners' alpha; a plain texture is multiplied by it.
+	-- A SurfaceAppearance would ignore the corners' colour and alpha; a plain texture is multiplied by both.
 	local lace = picture(SeaPaint.lace(LOOK.Texture, 23))
 	laceLook = lace and Content.fromObject(lace)
 	local swell = picture(SeaPaint.swell(LOOK.Swell, 37, LOOK.SwellDark))

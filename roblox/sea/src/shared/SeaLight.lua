@@ -65,7 +65,7 @@ function SeaLight.path(air: Air, vx: number, vy: number, vz: number, away: numbe
 	local along, across = (x * air.fx + z * air.fz) / (cell * P.Along), (x * air.fz - z * air.fx) / (cell * P.Across)
 	local piece = math.noise(across, along, t * P.Drift) + 0.5 * math.noise(across * 2.3, along * 1.9, 7.7 + t * P.Drift)
 	-- whole at its heart, only single pieces at its sides
-	return smooth((piece + 0.36 + 0.1 * air.low - 0.62 * side) / 0.34) * (1 - smooth((side - 0.7) / 0.9)) * reach * (1 - smooth((away - P.Fade[1]) / (P.Fade[2] - P.Fade[1])))
+	return smooth((piece + 0.36 + 0.1 * air.low - 0.62 * side) / P.Soft) * (1 - smooth((side - 0.7) / 0.9)) * reach * (1 - smooth((away - P.Fade[1]) / (P.Fade[2] - P.Fade[1])))
 end
 
 -- The place on the water this far from the eye under the sun, aside = an angle to its left or right.
@@ -120,7 +120,8 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 		local P, S = LIGHT.Path, air.sun
 		local faces = smooth((nx * air.fx + nz * air.fz) * 5 + 0.1)
 		local road = min(path * air.road * P.Most, 1) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
-		local E, core = P.Edge, smooth((path - 0.35) / 0.6)
+		-- the redder the sun, the warmer the strokes' edges
+		local E, core = P.Edge, max(smooth((path - 0.35) / 0.6), 1 - ((1 - S[3]) / P.Red) ^ 2)
 		r += (S[1] * (E[1] + (1 - E[1]) * core) - r) * road
 		g += (S[2] * (E[2] + (1 - E[2]) * core) - g) * road
 		b += (S[3] * (E[3] + (1 - E[3]) * core) - b) * road

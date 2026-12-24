@@ -1,10 +1,10 @@
 -- [ElysiumSea] the sea's colours by region (SeaConfig.Regions ids): the deep, the shelf, the shallows, light through a crest
 UI.Sea = {
-	orchard = { deep = hex("#1F4152"), mid = hex("#2F6470"), shallow = hex("#86AFA6"), glow = hex("#78BBAE") },
-	storm = { deep = hex("#1E2D3A"), mid = hex("#33505A"), shallow = hex("#778B88"), glow = hex("#6FA39F") },
-	north = { deep = hex("#17343A"), mid = hex("#285554"), shallow = hex("#7C9F98"), glow = hex("#62AE9C") },
-	reefs = { deep = hex("#1D5266"), mid = hex("#2B7884"), shallow = hex("#A2DCC6"), glow = hex("#84DCCB") },
-	south = { deep = hex("#17253C"), mid = hex("#2A3C5C"), shallow = hex("#75829F"), glow = hex("#5F86AC") },
+	orchard = { deep = hex("#1A3C4B"), mid = hex("#2A6A74"), shallow = hex("#86AFA6"), glow = hex("#43B3A8") },
+	storm = { deep = hex("#1E2D3A"), mid = hex("#33505A"), shallow = hex("#778B88"), glow = hex("#5CB2AA") },
+	north = { deep = hex("#17343A"), mid = hex("#285554"), shallow = hex("#7C9F98"), glow = hex("#4CBBA2") },
+	reefs = { deep = hex("#1D5266"), mid = hex("#2B7884"), shallow = hex("#A2DCC6"), glow = hex("#5CD8C6") },
+	south = { deep = hex("#17253C"), mid = hex("#2A3C5C"), shallow = hex("#75829F"), glow = hex("#4E96BE") },
 	cradle = { deep = hex("#3A5560"), mid = hex("#6F9196"), shallow = hex("#B9C9B6"), glow = hex("#A9C6BB") },
 	bay = { deep = hex("#3A5A60"), mid = hex("#5F8A8C"), shallow = hex("#AEBFAE"), glow = hex("#9CC0B2") },
 	sunless = { deep = hex("#20303C"), mid = hex("#3A4F58"), shallow = hex("#7A8A88"), glow = hex("#6A8890") },

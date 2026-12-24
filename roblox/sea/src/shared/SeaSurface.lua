@@ -229,6 +229,7 @@ local GREAT = Config.Great.Height
 local MIST_HIGH = Config.Light.Mist.High
 local PALE, PALE_W = Config.Look.Pale[1], Config.Look.Pale[2] - Config.Look.Pale[1]
 local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.Clear[1]
+local STEPS = Config.Light.Steps
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
 local SUNLESS = Field.Index.sunless
@@ -276,6 +277,10 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			local rise = y - place.bed - still -- above or below the still water
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim)
+			-- the three steps: which one this corner stands in, its border straying like a brush
+			local at = rise + STEPS.Wander * math.noise(x / 46, z / 21, 3.7)
+			local middle, crest = smooth((at - STEPS.Middle) / STEPS.Soft), smooth((at - STEPS.Crest) / STEPS.Soft)
+			tone *= 1 - STEPS.Ink * max(1 - math.abs(at - STEPS.Crest + 1) / STEPS.Soft, 0) * (1 - s2)
 			-- thin lines of old foam drawn out down the wind, only where the sea runs high
 			if self.level[i] <= 3 then
 				local high = smooth((math.abs(rise) + 8 * math.abs(fold) - STREAK.From) / (STREAK.Full - STREAK.From))
@@ -288,6 +293,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			end
 			-- light shines through the top of a wave
 			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - GREAT * 0.7) / (GREAT * 0.35)) * 0.5, 0.6)
+			glow = max(glow, crest * STEPS.Glow * (1 - smooth(lift / (GREAT * 0.3))))
 			-- white water where the swell folds over, and a lace along the very edge
 			foam = max(foam, smooth((fold - CAPS) / 0.3) * 0.9)
 			if depth < 3 and depth > -1.5 then
@@ -301,10 +307,10 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			-- her mercy: where the sea lays itself down, a pale light runs along its edge
 			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
 			for c = 1, 3 do
-				local v = look[c] + (look[c + 3] - look[c]) * s2
+				local v = look[c] + (look[c + 3] - look[c]) * max(s2, middle * gloom * 0.8)
 				v = (v + (look[c + 6] - v) * s1) * tone
 				v += (sandTone[c] - v) * wet * 0.75
-				v += (foamTone[c] - v) * foam * 0.35
+				v += (foamTone[c] - v) * foam * 0.18
 				v += (lightTone[c] - v) * mercy * 0.9
 				if c == 1 then R[i] = v elseif c == 2 then G[i] = v else B[i] = v end
 			end
