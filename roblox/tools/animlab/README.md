@@ -11,6 +11,7 @@ measured and filmed without Studio. LUAU is a `luau` binary (github.com/luau-lan
 - `run.py LUAU SRC moves.luau WEAPON GRADE [FIST_STYLE] > x.json` records every move of a weapon. On those records: `clip.py` (`clip.py MODELS.json x.json -t 0.25 -v`: what passes through what) and `aim.py x.json` (is the edge first in a cut, the point first in a stab).
 - `audit.sh LUAU SRC OUT.tsv [GRADE]` measures all 182 moves; `compare.py OLD.tsv NEW.tsv` shows what changed. The first line must say that the server hits stayed the same.
 - `run.py LUAU SRC follow.luau GRADE` prints how many degrees each shown weapon is off the path it hits along, worst first.
+- `touch.py LUAU` tests where your own blow stops on your own screen (TouchGuess), for every weapon and move at three pings.
 - `run.py LUAU SRC scenes.luau SCENE WEAPON > x.json` records a scene (gait, walk, combo, react, ...); `feet.py x.json` measures sliding feet.
 - `node render.cjs out.mp4 '{"files":["before.json","after.json"], ...}'` films scenes side by side (needs THREE_DIR, and MODELS from `models.luau`).
 

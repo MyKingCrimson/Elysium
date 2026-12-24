@@ -9,6 +9,7 @@ const FILES = [
 	["RS", "ModuleScript", "AnimConfig", "combat/AnimConfig.lua"],
 	["RS", "ModuleScript", "Kinematics", "combat/Kinematics.lua"],
 	["RS", "ModuleScript", "Clips", "combat/Clips.lua"],
+	["RS", "ModuleScript", "TouchGuess", "combat/TouchGuess.lua"],
 	["RS", "ModuleScript", "WeaponAnims", "src/shared/WeaponAnims.lua"],
 	["RS", "ModuleScript", "Tech", "combat/Tech.lua"],
 	["RS", "ModuleScript", "SheetPoses", "combat/SheetPoses.lua"],
