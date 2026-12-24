@@ -30,7 +30,7 @@ They lie 3 and 4 studs under the still water, so no hole shows at the joint. In 
 - Each flat piece carries one `Texture` of long swell lines, about 830 in the whole world, all the same picture.
 - A bow throws water from two pooled emitters, for 1 ship on Lowest and 4 on High, within 500 studs.
 
-**Work per frame, counted offline** (one core of a cloud machine, waves and light together, 60 fps): about 0.1 ms on Lowest and 0.7 to 1.5 ms on High, of which the light is about 0.2 ms at most. A player's machine will differ; sending the corners to the engine comes on top and is only known in Studio.
+**Work per frame, counted offline** (one core of a cloud machine, waves and light together, 60 fps): about 0.2 ms on Lowest and 0.9 to 1.6 ms on High, clear water included, of which the light is about 0.2 ms at most. A player's machine will differ; sending the corners to the engine comes on top and is only known in Studio.
 
 ## Triangles
 
