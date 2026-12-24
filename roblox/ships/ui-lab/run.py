@@ -6,7 +6,7 @@ def read(p): return open(p, encoding='utf-8').read()
 script, out = sys.argv[1], sys.argv[2]
 opt = dict(zip(sys.argv[3::2], sys.argv[4::2]))
 MODS = {'ObjectPool': SRC + '/ObjectPool.lua', 'ElysiumTheme': SRC + '/ElysiumTheme.lua', 'ElysiumUI': SRC + '/ElysiumUI.lua'}
-for n in ('ShipConfig', 'CompanyData', 'Company', 'ShipItems', 'CompanyClient', 'ShipSim', 'ShipGunnery', 'ShipDamage', 'ShipDeck', 'ShipPredict', 'ShipCamera', 'ShipFire', 'ShipCrew', 'ShipView', 'Muster', 'ShipStation', 'ShipClient', 'MusterClient'):
+for n in ('ShipConfig', 'CompanyData', 'Company', 'ShipItems', 'CompanyClient', 'ShipSim', 'ShipGunnery', 'ShipDamage', 'ShipDeck', 'ShipPredict', 'ShipCamera', 'ShipFire', 'SailorData', 'SailorPose', 'ShipCrew', 'ShipView', 'Muster', 'ShipStation', 'ShipClient', 'MusterClient'):
     p = os.path.join(SHIPS, n + '.lua')
     if os.path.exists(p): MODS[n] = p
 parts = [read(HERE + '/roblox_stub.luau').replace('function require(module)\n', 'function require(module)\n\tif type(module) == "string" then module = game:GetService("ReplicatedStorage"):FindFirstChild(module:match("[%w_]+$")) end\n')]

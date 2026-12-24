@@ -125,6 +125,19 @@ ShipService.world():strike(id, { amount = ship.damage.maxHealth * 0.5, kind = "t
 run(14) local hp, wood = ship.damage.health, sheets[ann].ship.hold.timber
 run(5) check("nothing mends itself", ship.damage.health <= hp)
 for _ = 1, 24 do ask(di, "stroke") run(0.9) end
+local stage = require(storage.Ships.ShipDeck).stage("Jaeger")
+check("while she is mended a plank hangs over the side", stage ~= nil and ship.mending)
+if stage then
+	local rider = storage.ShipRemotes.Rider.OnServerEvent
+	at[di] = nil
+	for k = 0, 10 do CLOCK += 0.3 local q = Muster.post("Jaeger", "mend") local f = k / 10
+		local x, y, z = q.x + (stage.x - q.x) * f, q.y + 3 + (stage.y - q.y) * f, q.z + (stage.z - q.z) * f
+		local wx, wy, wz = ShipSim.toWorld(ship.state, x, y, z) di.Character.HumanoidRootPart.CFrame = CFrame.new(wx, wy, wz) rider:Fire(di, id, x, y, z, 0) end
+	game:GetService("RunService").Heartbeat:Fire(1.1) game:GetService("RunService").Heartbeat:Fire(1.1)
+	check("Di on the plank keeps the post", m.at.mend == 4)
+	local on_, seat = ShipService.riderAt(di) check("and still rides the ship", on_ == id and seat and math.abs(seat.X - stage.x) < 0.1, seat and seat.X)
+	at[di] = "mend" CLOCK += 1 follow()
+end
 local gained = (ship.damage.health - hp) / ship.damage.maxHealth
 check("Di's hammer mends at the pace of a full crew", gained > 0.2 and gained <= 0.45 and sheets[ann].ship.hold.timber < wood, ("%.0f%% in %.0f s, %d timber"):format(gained * 100, 24 * 1.2, wood - sheets[ann].ship.hold.timber))
 run(4) hp = ship.damage.health run(12) check("and stops when it is laid down", ship.damage.health <= hp)

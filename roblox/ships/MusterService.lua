@@ -13,6 +13,7 @@ local ServerStorage = game:GetService("ServerStorage")
 local Ships = ReplicatedStorage:WaitForChild("Ships")
 local Muster = require(Ships:WaitForChild("Muster")) :: any
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local Data = require(Ships:WaitForChild("CompanyData")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
@@ -648,7 +649,9 @@ local function beat(dt: number)
 					on_, at = ShipService.riderAt(p)
 				end
 				local place = Muster.post(ship.hull, id)
-				if on_ ~= shipId or not at or (at.X - place.x) ^ 2 + (at.Z - place.z) ^ 2 > R.Leash ^ 2 then
+				local stage = id == "mend" and ShipDeck.stage(ship.hull) or nil
+				local over = stage and at and math.abs(at.X - stage.x) < 4 and math.abs(at.Z - stage.z) < stage.length -- at work on the plank over the side
+				if on_ ~= shipId or not at or not over and (at.X - place.x) ^ 2 + (at.Z - place.z) ^ 2 > R.Leash ^ 2 then
 					leavePost(ship, userId)
 				end
 			end

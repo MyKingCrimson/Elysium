@@ -20,3 +20,6 @@ A = captain, B = crew. F2 gives A the Jaeger, a full hold and "To sea". Write do
 | 13 | F2 No hands, both at posts | Speed and loading of the held posts as with a full crew |
 | 14 | Twelve characters aboard (dummies), storm, High and Lowest | 60 fps |
 | 15 | The same posts with a gamepad and with the phone emulator | Every post can be taken, worked and left |
+| 16 | F2 Hit, then B at the repairs, seen by A | B climbs over the rail onto the plank beside a hired hand, stays on it in a swell, and is back inside the rail when the work ends |
+| 17 | Look at the hired hands (model `ShipMeshes.Sailors` imported) | Faces forward, no gaps at the joints, ropes and tools make sense, one carpenter checked first |
+| 18 | Night, F2 dread 80, lantern out, then lit; then 20 | Mist closes in, the lantern pushes most of it back, at 20 it is gone; a foe at bow range stays visible |

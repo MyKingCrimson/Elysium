@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: standing on a moving ship: where the decks are, who is aboard, and how a sailor is carried. Pure maths, no instances.
 -- Dependencies: ShipConfig, ShipSim.
--- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt).
+-- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt).
 --
 -- Each client carries its own character: whatever the ship did since the last frame,
 -- the character did too. Its place is sent in ship space, so everybody sees a sailor
@@ -15,6 +15,7 @@ local HIGH = 70 -- masts are climbed: a sailor aloft still rides the ship
 local FASTEST = 60 -- studs/s in ship space: a dash, a rope or a fall, not a teleport
 
 export type Floor = { x0: number, x1: number, z0: number, z1: number, y: number }
+export type Stage = { x: number, y: number, z: number, side: number, length: number }
 
 local ShipDeck = {}
 
@@ -49,6 +50,23 @@ function ShipDeck.wheel(hullId: string): { x: number, y: number, z: number }
 	return w
 end
 
+-- The plank slung over the side while they mend her: x, y, z = the middle of its top, where two people stand. It stays at one place, or a player there would be
+-- carried from side to side with every new board.
+function ShipDeck.stage(hullId: string): Stage?
+	local spot = (ShipConfig.Planks[hullId] or {})[1]
+	if not spot then
+		return nil
+	end
+	local side = spot.x < 0 and -1 or 1
+	return { x = spot.x + side * 2.5, y = spot.y - 4.9, z = spot.z, side = side, length = 12.5 }
+end
+
+-- The strip along the hull where stages hang.
+local function overside(hullId: string, x: number, y: number, z: number): boolean
+	local h = ShipConfig.hull(hullId)
+	return ShipConfig.Planks[hullId] ~= nil and math.abs(x) <= h.beam / 2 + 4.5 and math.abs(z) <= h.length * 0.42 and y >= h.deck - 3 and y <= h.deck + HIGH
+end
+
 -- A place in ship space: does somebody there move with the ship?
 function ShipDeck.aboard(hullId: string, x: number, y: number, z: number): boolean
 	for _, f in ShipDeck.floors(hullId) do
@@ -56,7 +74,7 @@ function ShipDeck.aboard(hullId: string, x: number, y: number, z: number): boole
 			return true
 		end
 	end
-	return false
+	return overside(hullId, x, y, z)
 end
 
 -- Where somebody who climbs over the side at z comes to stand: just inside the rail of the nearest deck.

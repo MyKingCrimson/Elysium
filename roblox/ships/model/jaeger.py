@@ -758,8 +758,8 @@ if True:  # placed on the same lines for both hulls
         turn = rotx(-math.radians(23)); at = V(0, y0, z0); m.v = [at + turn @ (V(*q_) - at) for q_ in m.v]
     m = fit("DrakeSkullDark", (.30, .27, .27), "iron", 25)
     for z, y, w, h in ((-46.6, 15.7, 5.2, 5.6), (-53.6, 13.9, 3.4, 2.7)) if not OAK else ((-54.5, 14.0, 2.6, 3.6),): m.loft([ring(z - .45, y, w, h, 12, 1), ring(z + .45, y + (.4 if not OAK else 0), w, h, 12, 1)])
-    m = fit("WreckBell", (.50, .62, .55)); bell(m, m, (0, FORE + 5.4, -37.0), 1.25)
-    m = fit("DrownedBell", (.42, .66, .55)); bell(m, m, (0, FORE + 11.0, -36.5), 1.9)
+    m = fit("WreckBell", (.50, .45, .33)); bell(m, m, (0, FORE + 5.4, -37.0), 1.25)
+    m = fit("DrownedBell", (.44, .43, .33)); bell(m, m, (0, FORE + 11.0, -36.5), 1.9)
     q = np.random.default_rng(9)
     for i in range(16): a, y = q.random() * 6.28, -q.random() * 1.6 - .3; oval(m, V(0, FORE + 11.0, -36.5) + V(math.cos(a) * 1.6, y * 1.9, math.sin(a) * 1.6), (.35 + .3 * q.random(),) * 2, (math.cos(a), .1, math.sin(a)), .05, .35, 6)
     m = fit("IronStrakes", (1.1, 1.05, 1.03), "iron", 25)
@@ -771,7 +771,7 @@ if True:  # placed on the same lines for both hulls
     skin(fit("CopperSheath", (.86, .50, .30)), .08, .50, -.9, .95, .40, 40, 6)
     m = fit("HidePlating", OLIVE); skin(m, .26, .545, -.93, .95, .55, 44, 5, .05, 2); skin(m, .83, .955, -.90, .9, .50, 44, 4, .03, 3)
     # shells laid like slates: each hangs from its hinge, the lower edge stands off the hull and covers the hinges of the row below
-    m = fit("ShoreShellPlating", (.95, .92, .78), "bone", 20); q = np.random.default_rng(6)
+    m = fit("ShoreShellPlating", (.70, .71, .70), "bone", 20); pale = fit("ShoreShellPlatingEdge", (1.12, 1.10, 1.02), "bone", 20); q = np.random.default_rng(6)
     for side in (1, -1):
         for u0, rows in ((.27, 3), (.80, 2)):
             for row in range(rows):  # from below, so that each covers the one under it
@@ -782,8 +782,9 @@ if True:  # placed on the same lines for both hulls
                     p, n = side_at(s_, u + .095, side); al = V(*side_at(s_ + .02, u + .095, side)[0]) - p; al /= np.linalg.norm(al); n /= np.linalg.norm(n)
                     dn = V(*side_at(s_, u, side)[0]) - p; dn /= np.linalg.norm(dn); w, l, k_ = 3.5, 3.5 + .5 * q.random(), 8
                     fan = lambda f, lift: [p + n * (lift + (.16 if i % 2 else 0) * f) + (al * math.sin(t) * w * (f if f < .5 else .35 + .65 * f) + dn * (math.cos(t) * .5 + .5) * l * f) for i, t in enumerate(np.linspace(-1.75, 1.75, k_))]
-                    a_, b_, c_ = fan(.12, .30), fan(.62, .62), fan(1.0, .72); d_ = [x - n * .34 for x in c_]
-                    f0 = len(m.f); m.quadgrid([a_, b_, c_, d_], lambda i, j_: (j_ * .11, i * .16)); m.facing(f0, lambda p_, n=n: n)
+                    a_, b_, e_, c_ = fan(.12, .30), fan(.62, .62), fan(.88, .69), fan(1.0, .72); d_ = [x - n * .34 for x in c_]
+                    for part, rows_ in ((m, [a_, b_, e_]), (pale, [e_, d_])):
+                        f0 = len(part.f); part.quadgrid(rows_, lambda i, j_: (j_ * .11, i * .16)); part.facing(f0, lambda p_, n=n: n)
     for id, tint, tex in (("ShodRudder", (1.0, .97, .97), "iron"), ("ShellRudder", (.86, .68, .54), "bone")):
         m = fit(id, tint, tex, 35); z = ztr(0) + 3.9
         m.box((0, -1.2, z), (1.15, 9.4, 4.6), s=.06)

@@ -32,7 +32,7 @@ PATCHES = [
     ("ServerScriptService.GameServer", [line(G, "ship = c.ship,"), line(G, "ship = type(c.ship)"), line(G, 'WaitForChild("CompanyService")')]),
     ("ReplicatedStorage.ControlsData", [(CONTROLS_ANCHOR, block('shared/ControlsData.lua', "	{ -- [ElysiumShips]", CONTROLS_ANCHOR) + CONTROLS_ANCHOR)]),
 ]
-SHARED = ["ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "ShipCrew", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient"]
+SHARED = ["ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "SailorData", "SailorPose", "ShipCrew", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient"]
 NEW = [("ReplicatedStorage.Ships", "ModuleScript", "roblox/ships/Ships.lua")]
 NEW += [("ReplicatedStorage.Ships." + n, "ModuleScript", "roblox/ships/%s.lua" % n) for n in SHARED]
 NEW += [

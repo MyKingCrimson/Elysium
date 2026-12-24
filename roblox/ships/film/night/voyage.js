@@ -8,7 +8,7 @@ window.voyage=async(o)=>{const k=K,T=k.T,j=o.ship,by={};j.traverse(q=>{by[q.name
  const glow=[];const wake=(m,hex)=>{const a=new T.MeshBasicMaterial({color:hex});glow.push([m,m.material,a])};
  if(by.Lamp)by.Lamp.traverse(m=>m.isMesh&&wake(m,0xff5a30));
  by.Glow&&by.Glow.traverse(m=>{if(m.isMesh){m.material.emissive=new T.Color(1,.5,.16);m.material.emissiveMap=m.material.map;m.material.emissiveIntensity=.95}});
- const late=[];const f=(await k.glb(o.fits||'jaeger-fits.glb'));for(const q of[...f.children]){const id=q.name.replace(/^Fit_/,'').replace(/(Light|Dark)$/,'');if(!o.fit.includes(id))continue;q.traverse(m=>{if(m.isMesh&&q.name.endsWith('Light'))wake(m,id=='RedLantern'?0xff4a24:id=='SeamLantern'?0xbfeaff:0xffe3a0)});j.add(q);if(o.fitAt&&o.fitAt[id])late.push([q,o.fitAt[id]])}
+ const late=[];const f=(await k.glb(o.fits||'jaeger-fits.glb'));for(const q of[...f.children]){const id=q.name.replace(/^Fit_/,'').replace(/(Light|Dark|Edge)$/,'');if(!o.fit.includes(id))continue;q.traverse(m=>{if(m.isMesh&&q.name.endsWith('Light'))wake(m,id=='RedLantern'?0xff4a24:id=='SeamLantern'?0xbfeaff:0xffe3a0)});j.add(q);if(o.fitAt&&o.fitAt[id])late.push([q,o.fitAt[id]])}
  // Roblox's PointLight: falls evenly to nothing at its range. Same rule on the ship (three.js light, decay 1) and on the water (game.js, lampLight).
  const col=new T.Color(o.lampColor||'#ff5434'),lights=o.lamps.map(p=>{const l=new T.PointLight(col,0,o.range,0);l.position.set(...p);j.add(l);return l});
  const L=window.lampU;L.lampC.value.set(col.r,col.g,col.b);L.lampR.value=o.range;
@@ -23,8 +23,8 @@ window.voyage=async(o)=>{const k=K,T=k.T,j=o.ship,by={};j.traverse(q=>{by[q.name
    ps:bs.map(b=>{const q=box(.62,1.15,b[2],wood,h);q.position.set(sd*(.1+b[4]),b[0],b[1]);q.rotation.x=b[3]*Math.PI/180;box(.74,.26,.26,nail,q).position.set(0,.2,b[2]/2-.55);box(.74,.26,.26,nail,q).position.set(0,-.15,.6-b[2]/2);return q}),at,gap,hit,at0:[x,y,z]}});
  // a bone bolt out of the dark and the splinters it throws, for holes that come during the scene
  const hits=holes.filter(h=>h.hit!==undefined).map((h,i)=>{const pale2=k.fogged(new T.MeshLambertMaterial({color:'#8a6a48'})),pale=k.fogged(new T.MeshLambertMaterial({color:'#cfc6b4'})),b=new T.Mesh(new T.CylinderGeometry(.16,.3,7,7),pale),sd=Math.sign(h.at0[0]);b.rotation.z=sd*1.5;j.add(b);
-  const chips=[...Array(26)].map((_,n)=>{const r=q=>{const x=Math.sin(n*12.98+q*78.2+i*3.7)*43758.5;return x-Math.floor(x)},m=new T.Mesh(new T.BoxGeometry(.3+.35*r(1),.18,1+2.4*r(2)),pale2);j.add(m);return{m,v:[sd*(7+17*r(3)),4+13*r(4),(r(5)-.5)*20],s:r(6)*9}});return{h,b,chips,sd}});
- const fly=t=>{for(const{h,b,chips,sd}of hits){const u=t-h.hit,[x,y,z]=h.at0;b.visible=u>-.45;b.position.set(x+sd*(u<0?-u*190+1.6:1.6),y+(u<0?u*-9:0),z);for(const c of chips){c.m.visible=u>0&&u<2.6;const y1=y+c.v[1]*u-20*u*u;c.m.position.set(x+c.v[0]*u*(1-.12*u),y1,z+c.v[2]*u);c.m.rotation.set(c.s*u*2,c.s*u,c.s)}}};
+  const chips=[...Array(26)].map((_,n)=>{const r=q=>{const x=Math.sin(n*12.98+q*78.2+i*3.7)*43758.5;return x-Math.floor(x)},m=new T.Mesh(new T.BoxGeometry(.3+.35*r(1),.18,1+2.4*r(2)),pale2);j.add(m);return{m,v:[sd*(7+17*r(3)),4+13*r(4),(r(5)-.5)*20],s:r(6)*9}});const fl=new T.PointLight('#ffb070',0,34,0);fl.position.set(h.at0[0]+sd*5,h.at0[1]+2,h.at0[2]);j.add(fl);return{h,b,chips,sd,fl}});
+ const fly=t=>{for(const{h,b,chips,sd,fl}of hits){const u=t-h.hit,[x,y,z]=h.at0;fl.intensity=u<0?0:9*Math.exp(-u*3.6);b.visible=u>-.45;b.position.set(x+sd*(u<0?-u*190+1.6:1.6),y+(u<0?u*-9:0),z);for(const c of chips){c.m.visible=u>0&&u<2.6;const y1=y+c.v[1]*u-20*u*u;c.m.position.set(x+c.v[0]*u*(1-.12*u),y1,z+c.v[2]*u);c.m.rotation.set(c.s*u*2,c.s*u,c.s)}}};
  const lit=t=>o.lit===true?1:o.lit===undefined?0:Math.max(0,Math.min(1,(t-o.lit)/.5));
  const v=new T.Vector3(),was=window.step2;
  window.step2=(t=0)=>{was(t);const a=lit(t),fl=a*(1+.05*Math.sin(t*9.1)+.04*Math.sin(t*23.7));

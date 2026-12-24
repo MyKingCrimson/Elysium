@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: a player's side of a post that is not the wheel: the prompt beside it, the keys, the view along the bows, the work the post asks for, marks on the sea.
--- Dependencies: ShipClient (through .init), ReplicatedStorage.Ships (Muster, ShipConfig, ShipGunnery, ShipSim, ShipView), Sea, ElysiumUI.
+-- Dependencies: ShipClient (through .init), ReplicatedStorage.Ships (Muster, ShipConfig, ShipCrew, ShipGunnery, ShipSim, ShipView), Sea, ElysiumUI.
 -- Public: ShipStation.init(client), .start(), .frame(now, dt, ship?, helm), .post() -> id?, .muster() -> the roll?, .on (events from MusterService and ShipService), .leave().
 
 local Players = game:GetService("Players")
@@ -14,6 +14,7 @@ local ShipConfig = require(Ships.ShipConfig) :: any
 local ShipGunnery = require(Ships.ShipGunnery) :: any
 local ShipSim = require(Ships.ShipSim) :: any
 local ShipView = require(Ships.ShipView) :: any
+local ShipCrew = require(Ships.ShipCrew) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
@@ -207,6 +208,7 @@ local function letGo()
 		return
 	end
 	post, haulUntil, orderUntil = nil, 0, 0
+	client.hold(nil)
 	for _, a in ACTIONS do
 		ContextActionService:UnbindAction(a[1])
 	end
@@ -287,9 +289,11 @@ local function mark(key: string, text: string, x: number, z: number, seconds: nu
 			gui.Name, gui.Size, gui.AlwaysOnTop, gui.LightInfluence = "ShipMark", UDim2.fromOffset(260, 40), true, 0
 			gui.Adornee, gui.ResetOnSpawn = anchor, false
 			local label = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = gui })
-			local far = UI.text("HudLabel", "", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = gui })
+			local far = UI.text("HudLabel", "", {
+				Size = UDim2.fromOffset(74, 16), Position = UDim2.new(0.5, -37, 0, 20), TextXAlignment = Enum.TextXAlignment.Center,
+				BackgroundColor3 = UI.Color.HudPlate, BackgroundTransparency = 0.35, Parent = gui, -- readable on bright foam
+			})
 			UI.halo(label)
-			UI.halo(far)
 			anchor.Parent = workspace.Terrain
 			gui.Parent = player:WaitForChild("PlayerGui")
 			m = { anchor = anchor, gui = gui, label = label, far = far }
@@ -322,7 +326,8 @@ local function drawMarks(now: number)
 			elseif root then
 				m.x, m.z = root.Position.X, root.Position.Z
 			end
-			local at = Vector3.new(m.x, Sea.height(m.x, m.z, now) + (m.userId and 6 or 34), m.z)
+			-- over somebody in the water it follows the body, also when they dive
+			local at = root and root.Position + Vector3.new(0, 5, 0) or Vector3.new(m.x, Sea.height(m.x, m.z, now) + 34, m.z)
 			m.anchor.WorldPosition = at
 			local far = lens and math.round((at - lens.CFrame.Position).Magnitude / 10) * 10 or 0
 			if far ~= m.told then
@@ -517,6 +522,14 @@ end
 -- ship: the one under my feet, or nil. helm: I am at the wheel, which has its own plate.
 function ShipStation.frame(now: number, dt: number, ship: any, helm: boolean)
 	drawMarks(now)
+	if ship and post == "mend" then
+		local stage = client.stage(ship)
+		if stage then -- over the side, beside the hired hand
+			client.hold(stage.x, stage.y, stage.z + ShipCrew.Apart, stage.side * math.pi / 2)
+		else
+			client.hold(nil)
+		end
+	end
 	if not ship then
 		if post then
 			letGo()

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the ship's book (ship, crew, hold, yard, log) at a harbour or at the wheel, and the crew's plate on the HUD at sea.
--- Dependencies: ReplicatedStorage.Ships (Company, CompanyData, ShipConfig), CompanyRemotes, ElysiumUI, ItemData; optional Leviathans.LeviathanItems, ShipMeshes.
+-- Dependencies: ReplicatedStorage.Ships (Company, CompanyData, ShipConfig), CompanyRemotes, ElysiumUI, ItemData; optional Leviathans.LeviathanItems, ShipMeshes, FogService, WorldTime.
 -- Public: CompanyClient.start(), .open(tab?), .close(), .act(what, args?), .isOpen(), .refresh().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -865,6 +865,19 @@ local function buildHud()
 	hud = { gui = screen, word = word, bar = fear, why = why, cells = cells }
 end
 
+-- Fear in the air, after dark: thicker mist for those aboard, held off by the lantern. It eases in and out by itself.
+local function mood(dread: number?, lit: boolean)
+	local fog, time = ReplicatedStorage:FindFirstChild("FogService"), ReplicatedStorage:FindFirstChild("WorldTime")
+	if not fog or not time then
+		return
+	end
+	local air = dread and Company.mood(dread, lit, (require(time) :: any).clock()) or nil
+	if air then
+		air.Color, air.Weight = UI.Sky and UI.Sky.Fog.Night or C.Fog, 1
+	end
+	(require(fog) :: any).setContribution("ShipDread", air)
+end
+
 local function onTick(dread: number, rate: number, why: string, hands: number, stores: number, oil: number, timber: number, canvas: number, lamp: boolean, mending: boolean, harbour: string?, most: number?)
 	if view then
 		local c = view.c
@@ -873,6 +886,7 @@ local function onTick(dread: number, rate: number, why: string, hands: number, s
 		view.mending, view.rate, view.why, view.place.harbour = mending, rate, why, harbour
 	end
 	hud.gui.Enabled = not isOpen
+	mood(dread, lamp and oil > 0)
 	local afraid = dread >= 50
 	local band = 1
 	for i, b in Data.Bands do
@@ -900,6 +914,7 @@ function on.State(now)
 	end
 	if not now.out then
 		hud.gui.Enabled = false
+		mood(nil, false)
 	end
 	render()
 end

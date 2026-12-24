@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every number and every word about a ship's company: harbours, posts, officers and their stories, stores, ship parts, dread. No logic.
 -- Dependencies: none (plain numbers, so the offline tests run the same file).
--- Public: .Harbours, .HarbourOrder, .Posts, .PostOrder, .Officers, .OfficerOrder, .Goods, .Parts, .Items, .Ships, .Rules, .Bands, .Whispers, .Voices.
+-- Public: .Harbours, .HarbourOrder, .Posts, .PostOrder, .Officers, .OfficerOrder, .Goods, .Parts, .Items, .Ships, .Rules, .Bands, .Mood, .Whispers, .Voices.
 --
 -- Lore: from the sourcebook's chapters on Siren's End, AshenFell, StormWall, Onsrun and the Sunless Sea.
 -- The officers are our own people. Nothing here may hint at the story's secrets.
@@ -75,6 +75,10 @@ Data.Bands = {
 	{ from = 50, name = "Afraid", reload = 1.08, brace = 0.95, turn = 1 },
 	{ from = 75, name = "Haunted", reload = 1.2, brace = 0.85, turn = 0.95 },
 }
+
+-- What fear does to the air at night, for those aboard only: it closes in from Uneasy on, and a burning lantern keeps most of it off.
+-- Added to the fog's own thickness (FogService); never so much that a sail within bow range is hidden.
+Data.Mood = { From = 20, Full = 80, Dusk = { 18.5, 20 }, Dawn = { 4.5, 6 }, Dark = { Density = 0.14, Haze = 0.6, Tint = 0.5 }, Lit = { Density = 0.05, Haze = 0.25, Tint = 0.25 } }
 
 -- Said on deck when a step is reached. The book: every account of the deep agrees on one thing, something looked back.
 Data.Whispers = {

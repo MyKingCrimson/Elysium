@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: a player's side of the ships: predicts and draws them, carries the player on deck, the wheel, the camera, aiming and firing.
 -- Dependencies: ReplicatedStorage.Ships (all of it), ReplicatedStorage.Sea, ShipRemotes, ElysiumUI, ControlsData for key names.
--- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } for the sea), .aboard() -> ship id?, .atHelm() -> boolean; for ShipStation: .ship(), .byId(id), .send(what, ...), .readyAt(battery), .takeHelm(), .lookDelta(), .reading(), .book().
+-- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } for the sea), .aboard() -> ship id?, .atHelm() -> boolean; for ShipStation: .ship(), .byId(id), .send(what, ...), .readyAt(battery), .takeHelm(), .lookDelta(), .reading(), .book(), .stage(ship), .hold(x?, y, z, yaw).
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -30,6 +30,8 @@ local K = Enum.KeyCode
 local CFG = {
 	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second
 	RiderHz = 15,
+	Rail = 4.5, -- studs above her deck at which feet clear the rail
+	Climb = 11, -- studs a second over the rail to the plank and back
 	Bind = "ElysiumShipHelm",
 	FarStep = 900, -- studs beyond which a ship is drawn at a third of the frames
 }
@@ -44,6 +46,7 @@ ShipClient.changed = nil :: any
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
 local ships: { [number]: any } = {}
+local pin: { x: number, y: number, z: number, yaw: number, release: boolean? }? = nil -- where my work holds me, in ship space (feet)
 local riders: { [number]: any } = {} -- user id -> their place on a deck
 local remotes: any
 local cons: { any } = {}
@@ -182,7 +185,7 @@ end
 ---------------------------------------------------------------------- the deck under my feet
 
 local before = {} -- the pose my ship had in the last frame
-local function carry(now: number)
+local function carry(now: number, dt: number)
 	local r = root()
 	if not r then
 		mine = nil
@@ -192,6 +195,7 @@ local function carry(now: number)
 	local ship = mine and ships[mine]
 	local swims = (r.Parent :: Instance):GetAttribute("SeaSwim") == true
 	if swims then -- overboard, or still on the way up the side: the deck has let go
+		pin = nil
 		if mine then
 			mine = nil
 			ShipClient.leaveHelm()
@@ -205,6 +209,24 @@ local function carry(now: number)
 		local x, y, z, yaw = ShipDeck.carry(before, pose, at.X, at.Y, at.Z, ry)
 		r.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0)
 		local px, py, pz = ShipSim.toShip(pose, x, y, z)
+		if pin then -- at work over the side: the plank holds me, my feet have no say
+			local dx, dy, dz = pin.x - px, pin.y + 3 - py, pin.z - pz
+			if math.abs(dx) > 1.5 then -- over the rail, not through it
+				dy = ShipConfig.hull(ship.hull).deck + CFG.Rail + 3 - py
+				if dy > 0.5 and math.abs(px) > ShipConfig.hull(ship.hull).beam / 2 - 1.5 then
+					dx, dz = 0, 0
+				end
+			end
+			local far = math.sqrt(dx * dx + dy * dy + dz * dz)
+			local step = math.min(1, CFG.Climb * dt / math.max(far, 0.01))
+			px, py, pz = px + dx * step, py + dy * step, pz + dz * step
+			x, y, z = ShipSim.toWorld(pose, px, py, pz)
+			yaw = pose.yaw + pin.yaw
+			r.CFrame, r.AssemblyLinearVelocity = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0), Vector3.zero
+			if pin.release and math.abs(pin.x - px) + math.abs(pin.y + 3 - py) + math.abs(pin.z - pz) < 0.6 then
+				pin = nil
+			end
+		end
 		if not ShipDeck.aboard(ship.hull, px, py - 3, pz) then
 			mine = nil
 			ShipClient.leaveHelm()
@@ -699,7 +721,7 @@ local function frame(dt: number)
 			local cf = ship.view:pose(pose, s, now)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
-			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, pose.roll, ship.mending)
+			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, pose.roll, ship.mending, ShipClient.stage(ship))
 			if brace and not ship.called and id == mine then
 				ship.crew:shout()
 			end
@@ -713,7 +735,7 @@ local function frame(dt: number)
 			table.insert(Wakes, ship.wake)
 		end
 	end
-	carry(now)
+	carry(now, dt)
 	placeRiders(now)
 	camera(now, dt)
 	ShipStation.frame(now, dt, mine and ships[mine], helm)
@@ -742,6 +764,24 @@ function ShipClient.send(what: string, ...)
 end
 function ShipClient.readyAt(b: string): number
 	return ready[b] or 0
+end
+
+-- The plank over the side, while they mend her to nail boards on.
+function ShipClient.stage(ship: any): any
+	return ship.mending and ShipDeck.stage(ship.hull) or nil
+end
+
+-- Holds my character at a place on the ship (feet, ship space); nil lets go: back over the rail if I hang outside it.
+function ShipClient.hold(x: number?, y: number?, z: number?, yaw: number?)
+	local ship = mine and ships[mine]
+	if x then
+		pin = { x = x, y = y :: number, z = z :: number, yaw = yaw or 0 }
+	elseif pin and not pin.release and ship then
+		local bx, by, bz = ShipDeck.side(ship.hull, pin.x, pin.z)
+		pin = { x = bx, y = by, z = bz, yaw = pin.yaw, release = true }
+	elseif not ship then
+		pin = nil
+	end
 end
 
 function ShipClient.start()

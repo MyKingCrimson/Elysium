@@ -53,4 +53,26 @@ uis.InputBegan:Fire({ KeyCode = Enum.KeyCode.Y }, false) assert(sent.Ask[1] == "
 local later = task.delay rawset(task, "delay", function() end) ev:Fire("signing", 5, "Dionne") rawset(task, "delay", later) -- the lab runs every delay before a picture
 L.shot("34-somebody-asks", L.toasts)
 L.Client.open("posts") frames(1) L.shot("35-the-posts", L.toasts)
+-- over the side: a player at the repairs stands on the plank beside a hired hand, and comes back over the rail
+do
+	local Deck, Crew = require(storage.ShipDeck), require(storage.ShipCrew)
+	for _, hull in { "Coaster", "Longship", "WhiteOak", "Jaeger" } do
+		local cf = CFrame.new(10, 4, -20)
+		local crew = Crew.new(hull, Instance.new("Folder", workspace))
+		local stage = Deck.stage(hull)
+		for f = 1, 40 do crew:pose(cf, f > 20 and f < 30, CLOCK + f / 60, f % 2 == 0 and 60 or 300, 0.05, f < 15 or f > 33, (f < 15 or f > 33) and stage or nil) end
+		assert(#crew.parts == crew.hands * 11 and #crew.frames == #crew.parts, hull .. ": eleven pieces each")
+		for _, p in crew.parts do local at = p.CFrame.Position assert(at.X == at.X and math.abs(at.X) < 90 and math.abs(at.Z) < 120, hull .. ": a piece went astray") end
+		assert((#crew.rig == 6) == (stage ~= nil), hull .. ": the plank")
+		crew:destroy()
+	end
+	stand("mend") roll({ ann, bo, cy, you }, { helm = 1, mend = 7 }) assert(Station.post() == "mend", "at the repairs")
+	local function flags(n) storage.ShipRemotes.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 900, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 1, 0, false, n) end
+	local function feet() local p = Client.ship().predict.pose local x, y, z = ShipSim.toShip(p, root.Position.X, root.Position.Y, root.Position.Z) return x, y - 3, z end
+	local stage = Deck.stage("Jaeger")
+	flags(64 + 128) frames(240)
+	local x, y, z = feet() assert(math.abs(x - stage.x) < 0.3 and math.abs(y - stage.y) < 0.3, ("on the plank: %.1f %.1f %.1f"):format(x, y, z))
+	assert(Client.aboard() == 1, "still aboard over the side")
+	flags(64) frames(240) x, y, z = feet() assert(math.abs(x) < 11 and y > 6, ("back over the rail: %.1f %.1f %.1f"):format(x, y, z))
+end
 print("crew: all ok")

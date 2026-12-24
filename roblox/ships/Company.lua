@@ -830,4 +830,16 @@ function Company.sunk(c: C)
 	c.dread = max(c.dread, 50)
 end
 
+-- The air as frightened people see it: what to add to the fog at this hour, or nil. lit: the lantern burns and has oil.
+function Company.mood(dread: number, lit: boolean, clock: number): { Density: number, Haze: number, Tint: number }?
+	local M = Data.Mood
+	local dark = max(clamp((clock - M.Dusk[1]) / (M.Dusk[2] - M.Dusk[1]), 0, 1), clock < 12 and 1 - clamp((clock - M.Dawn[1]) / (M.Dawn[2] - M.Dawn[1]), 0, 1) or 0)
+	local k = dark * clamp((dread - M.From) / (M.Full - M.From), 0, 1)
+	if k < 0.02 then
+		return nil
+	end
+	local most = lit and M.Lit or M.Dark
+	return { Density = most.Density * k, Haze = most.Haze * k, Tint = most.Tint * k }
+end
+
 return Company

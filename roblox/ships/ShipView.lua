@@ -183,7 +183,7 @@ function ShipView.fit(self: any, ids: { string })
 	local source = meshes and meshes:FindFirstChild(self.hull .. "Fits")
 	local color, at = "Alarm", "stern"
 	for _, id in ids do
-		for _, tail in { "", "Dark", "Light" } do
+		for _, tail in { "", "Dark", "Light", "Edge" } do
 			local mesh = source and source:FindFirstChild("Fit_" .. id .. tail) :: BasePart?
 			if mesh then
 				local p = mesh:Clone()
