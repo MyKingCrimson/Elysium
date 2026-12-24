@@ -15,5 +15,6 @@ measured and filmed without Studio. LUAU is a `luau` binary (github.com/luau-lan
 - `run.py LUAU SRC scenes.luau SCENE WEAPON > x.json` records a scene (gait, walk, combo, react, ...); `feet.py x.json` measures sliding feet.
 - `node render.cjs out.mp4 '{"files":["before.json","after.json"], ...}'` films scenes side by side (needs THREE_DIR, and MODELS from `models.luau`).
 - `run.py LUAU SRC travelcam.luau` walks the roaming camera through a made-up trip; `room.luau` puts the fight view beside walls, in a passage and under a low ceiling.
+- `run.py LUAU SRC evenrun.luau` sprints over folded ground with the engine's whole physics steps and a wobbling clock: in how many pictures body and view jump, bare and with TravelCam's `steady`.
 
 SRC is a `roblox` folder: a git worktree of an older commit gives the "before".

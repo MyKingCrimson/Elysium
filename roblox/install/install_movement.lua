@@ -851,6 +851,10 @@ local CFG = {
 	Shoulder = 0.9, -- in a passage: distance kept between the shoulder view and the wall beside or the ceiling above, before the view has to come closer
 	WallSoft = 6, WallHard = 22, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
 	ZoomRate = 6, -- the player's zoom is followed softly
+	-- even running (see `steady`); TC_Steady = 0 shows the bare engine for comparison
+	Steady = 1, PhysicsRate = 240, -- Roblox moves bodies in whole steps of 1/240 s, so 3, 4 or 5 of them fall into a picture
+	SteadyFrom = 4, SteadyMost = 0.35, -- from this speed on, and never more studs than this
+	RiseRate = 12, RiseAir = 40, RiseMost = 0.8, -- how closely the view follows height on the ground and in a jump, and the studs it may trail
 }
 -- values can be tried live: Lighting attributes TC_Back, TC_Up, TC_Side, TC_Fov ... 
 local function v(k: string): number
@@ -948,8 +952,93 @@ local function freeStep(g: Glide, from: Vector3, way: Vector3, used: number, dt:
 	return g.x, if hit then hit.Distance - used - g.x * long else math.huge
 end
 
+-- Even running. The engine moves the body in whole physics steps, but a picture lasts no whole number of them: at 60 a
+-- second the run advances by 3, 4 or 5 steps, a jitter of 25 to 33 % that the camera copies. The missing (or surplus)
+-- part of a step is laid on again, on the shown body and the view alike. Only looks: the root part, its speed and
+-- everything the server sees stay as they are. Heights are followed softly, so plate edges and folds in the ground don't knock the view.
+local owed, even = 0, 1 / 60 -- seconds the shown world is ahead of the physics; how long a picture lasts, smoothed
+local lastPos, lastVel = nil :: Vector3?, Vector3.zero
+local rise0, riseV = 0, 0
+local stuck = 0 -- pictures in a row without a move although the body has speed: it pushes against something
+local hips, hipsRest, hipsSet, hipsOf = nil :: Motor6D?, CFrame.identity, nil :: CFrame?, nil :: Model?
+
+-- the body is shown a little aside from its root; whoever else sets the joint's rest wins
+local function showBody(char: Model, root: BasePart, by: Vector3)
+	if hipsOf ~= char or not (hips and hips.Parent) then
+		local low = char:FindFirstChild("LowerTorso")
+		local joint = low and low:FindFirstChild("Root")
+		hips, hipsSet, hipsOf = if joint and joint:IsA("Motor6D") then joint else nil, nil, char
+	end
+	local joint = hips
+	if not joint then return end
+	local still = by.Magnitude < 0.004
+	if still and not hipsSet then return end
+	if not hipsSet or joint.C0 ~= hipsSet then hipsRest = joint.C0 end
+	if still then
+		joint.C0, hipsSet = hipsRest, nil
+	else
+		joint.C0 = CFrame.new(root.CFrame:VectorToObjectSpace(by)) * hipsRest
+		hipsSet = joint.C0
+	end
+end
+
+local function steady(dt: number, cam: Camera, char: Model, root: BasePart, hum: Humanoid)
+	local pos, vel, was = root.Position, root.AssemblyLinearVelocity, lastPos
+	lastPos = pos
+	local own = v("Steady") > 0 and cam.CameraType == Enum.CameraType.Custom and hum.Health > 0 and not hum.SeatPart and not root.Anchored
+	if not own or hipsOf ~= char or not was or (pos - was).Magnitude > 6 then -- a new body, a seat, a scene, a leap through space
+		owed, rise0, riseV, lastVel = 0, pos.Y, 0, vel
+		showBody(char, root, Vector3.zero)
+		return
+	end
+	-- a hitch is shown as what it is, the small wobble of the clock is not
+	local odd = math.abs(dt - even) > even * 0.35
+	even += (dt - even) * (if odd then 0.25 else 0.08)
+	local mean, moved = (vel + lastVel) / 2, pos - was
+	lastVel = vel
+	local speed, by = mean.Magnitude, Vector3.zero
+	if speed > v("SteadyFrom") then
+		local took = moved:Dot(mean) / (speed * speed) -- seconds of physics in this step
+		local aside = (moved - mean * took).Magnitude
+		stuck = if moved.Magnitude < 0.01 then stuck + 1 else 0
+		if stuck > 1 or math.abs(took - dt) > 0.01 or aside > 0.35 * moved.Magnitude + 0.02 then
+			took = if odd then dt else even -- pushed, stopped or set down by something else: nothing to even out
+		else
+			local rate = v("PhysicsRate")
+			took = math.round(took * rate) / rate
+		end
+		owed = (owed + (if odd then dt else even) - took) * math.exp(-1.5 * dt)
+		owed = math.clamp(owed, -0.014, 0.014)
+		by = vel * owed
+		if by.Magnitude > v("SteadyMost") then by = by.Unit * v("SteadyMost") end
+	else
+		owed *= math.exp(-12 * dt)
+		by = vel * owed
+	end
+	showBody(char, root, by)
+	-- height: runs up a slope without trailing, takes a fold or an edge as a soft curve
+	local y, most = pos.Y + by.Y, v("RiseMost")
+	local w = v("RiseRate") + (v("RiseAir") - v("RiseRate")) * smooth(15, 35, math.abs(vel.Y))
+	local h = dt / 4
+	for _ = 1, 4 do
+		local off = y - rise0
+		riseV += w * w * off * h
+		rise0 += (riseV + 2 * w * off) * h
+	end
+	rise0 = math.clamp(rise0, y - most, y + most)
+	cam.CFrame += Vector3.new(by.X, rise0 - pos.Y, by.Z)
+end
+
 local TravelCam = {}
+local place
 function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	place(dt, char, root, hum)
+	steady(math.clamp(dt, 1e-3, 0.1), cam, char, root, hum)
+end
+
+function place(dt: number, char: Model, root: BasePart, hum: Humanoid) -- where the view stands
 	local cam = workspace.CurrentCamera
 	if not cam then return end
 	dt = math.min(dt, 0.1)

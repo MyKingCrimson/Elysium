@@ -3,7 +3,7 @@
 -- python3 run.py LUAU ROOT room.luau
 local now, dt = 0, 1 / 60
 os = { clock = function() return now end }
-local function attrs(t) return { list = t, GetAttribute = function(s, k) return s.list[k] end } end
+local function attrs(t) return { list = t, GetAttribute = function(s, k) return s.list[k] end, FindFirstChild = function() end } end
 local lighting, beat = attrs({ TravelCam = 1 }), nil
 local inputs = { InputChanged = { Connect = function() end }, MouseBehavior = 0 }
 Enum = setmetatable({ RenderPriority = { Camera = { Value = 200 } } }, { __index = function(_, k) return setmetatable({}, { __index = function(_, n) return k .. n end }) end })
