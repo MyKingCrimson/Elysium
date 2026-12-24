@@ -217,7 +217,7 @@ Config.Light = {
 	Height = 0.16, HeightFull = 26, -- troughs darker and crests lighter by this share, in full from this many studs
 	Cloud = { Size = 1500, Dark = 0.18, Wind = { 9, 5 } }, -- drifting shadows: studs across, how dark, studs a second
 	Streak = { Across = 13, Along = { 60, 190 }, Gap = 230, From = 9, Full = 34, Most = 0.55 }, -- foam lines down the wind, short and long ones with gaps, on seas between these heights
-	Rain = { From = 350, Full = 1500, Most = 0.9, Inner = 0.966, Outer = 0.906 }, -- far waves disappear in the sky's veil of rain: distances, and the cosines of its half width
+	Rain = { From = 350, Full = 1500, Most = 0.9, Inner = 0.866, Outer = 0.643 }, -- far waves disappear in the sky's veil of rain: distances, and the cosines of its half width
 	FoamLift = 0.3, -- foam keeps this much of its white in a storm's dark, so that a captain can read the waves
 	Grey = 1, -- how grey the sky on the water gets in a storm
 }

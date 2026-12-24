@@ -85,7 +85,7 @@ end
 function SeaPaint.relief(size: number, frames: number, seed: number, slope: number, down: boolean): { pictures: { buffer }, ready: number, painter: thread? }
 	local rng = Random.new(seed)
 	local TURN = 1024
-	local cosine: { number } = table.create(TURN)
+	local cosine = table.create(TURN, 0)
 	for i = 1, TURN do
 		cosine[i] = math.cos((i - 1) / TURN * 2 * math.pi)
 	end

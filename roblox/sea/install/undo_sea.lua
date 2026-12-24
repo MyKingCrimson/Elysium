@@ -222,7 +222,7 @@ Config.Light = {
 	Height = 0.16, HeightFull = 26, -- troughs darker and crests lighter by this share, in full from this many studs
 	Cloud = { Size = 1500, Dark = 0.18, Wind = { 9, 5 } }, -- drifting shadows: studs across, how dark, studs a second
 	Streak = { Across = 13, Along = { 60, 190 }, Gap = 230, From = 9, Full = 34, Most = 0.55 }, -- foam lines down the wind, short and long ones with gaps, on seas between these heights
-	Rain = { From = 350, Full = 1500, Most = 0.9, Inner = 0.966, Outer = 0.906 }, -- far waves disappear in the sky's veil of rain: distances, and the cosines of its half width
+	Rain = { From = 350, Full = 1500, Most = 0.9, Inner = 0.866, Outer = 0.643 }, -- far waves disappear in the sky's veil of rain: distances, and the cosines of its half width
 	FoamLift = 0.3, -- foam keeps this much of its white in a storm's dark, so that a captain can read the waves
 	Grey = 1, -- how grey the sky on the water gets in a storm
 }
@@ -2970,7 +2970,7 @@ end
 function SeaPaint.relief(size: number, frames: number, seed: number, slope: number, down: boolean): { pictures: { buffer }, ready: number, painter: thread? }
 	local rng = Random.new(seed)
 	local TURN = 1024
-	local cosine: { number } = table.create(TURN)
+	local cosine = table.create(TURN, 0)
 	for i = 1, TURN do
 		cosine[i] = math.cos((i - 1) / TURN * 2 * math.pi)
 	end
@@ -4536,7 +4536,7 @@ UI.Sea = {
 	cradle = { deep = hex("#3A5560"), mid = hex("#6F9196"), shallow = hex("#B9C9B6"), glow = hex("#A9C6BB") },
 	bay = { deep = hex("#3A5A60"), mid = hex("#5F8A8C"), shallow = hex("#AEBFAE"), glow = hex("#9CC0B2") },
 	sunless = { deep = hex("#20303C"), mid = hex("#3A4F58"), shallow = hex("#7A8A88"), glow = hex("#6A8890") },
-	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"), rain = hex("#626B76"),
+	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"), rain = hex("#7C848E"),
 	-- the sky as the water mirrors it, by the hour (the mist look's haze, a little greyer): low beside the sun, low away from it, overhead; road = strength of the sun's road
 	Sky = {
 		{ hour = 0, toward = hex("#5A6C94"), away = hex("#3E4C78"), high = hex("#222B52"), sun = hex("#B4C8F0"), road = 0.35 },
