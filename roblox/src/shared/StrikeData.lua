@@ -37,12 +37,12 @@ local StrikeData = {
 		SeaStrikeDrop = 95708489313014, -- [sea_strike_drop.png] torn drop of a splash
 		HolyStrikeShaft = 103715762922881, -- [holy_strike_shaft.png] soft shaft of light
 		-- The combo strikes, made by roblox/models/strikefx/combo_textures.py (out/combo). While one is 0 its school keeps the older look.
-		FireStrikeLickA = 0, -- [fire_strike_lick_a.png] 8x8 flipbook of a simulated flame, in its own colours
-		FireStrikeLickB = 0, -- [fire_strike_lick_b.png]
-		FireStrikeGround = 0, -- [fire_strike_ground.png] the same for a flame that keeps burning
-		SeaStrikeSkin = 0, -- [sea_strike_skin.png] streaks and foam on the sheet of water; its clear parts show the mesh's colour
-		HolyStrikeWedge = 0, -- [holy_strike_wedge.png] one line of the Wholeness sign
-		HolyStrikeStar = 0, -- [holy_strike_star.png] the star in its middle
+		FireStrikeLickA = 126315679568349, -- [fire_strike_lick_a.png] 8x8 flipbook of a simulated flame, in its own colours
+		FireStrikeLickB = 104740542959638, -- [fire_strike_lick_b.png]
+		FireStrikeGround = 123494481264191, -- [fire_strike_ground.png] the same for a flame that keeps burning
+		SeaStrikeSkin = 71975877322129, -- [sea_strike_skin.png] streaks and foam on the sheet of water; its clear parts show the mesh's colour
+		HolyStrikeWedge = 81938060510784, -- [holy_strike_wedge.png] one line of the Wholeness sign
+		HolyStrikeStar = 76613369251454, -- [holy_strike_star.png] the star in its middle
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 

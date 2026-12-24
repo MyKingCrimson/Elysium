@@ -776,7 +776,9 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 			local y = z:Cross(x)
 			y = if y.Magnitude > 1e-3 then y.Unit else unit(UP - x * x.Y, Vector3.zAxis)
 			-- lying on the ground it goes down into it
-			w.skin.bones[k].WorldCFrame = CFrame.fromMatrix(p[k] - UP * (0.6 * sunk), x, y) * w.skin.turn[k]
+			local bone = w.skin.bones[k]
+			-- Studio's importer leaves out bones that hold no part of the mesh (two corners of the pointed tail)
+			if bone then bone.WorldCFrame = CFrame.fromMatrix(p[k] - UP * (0.6 * sunk), x, y) * w.skin.turn[k] end
 		end
 	end
 	-- the first drops are not a sheet yet: it shows once there is enough of it to be drawn out
