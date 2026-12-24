@@ -158,7 +158,7 @@ function page() { // runs in the browser
       for (let i = 0; i < 9; i++) {
         const x = x0 + r() * 8, z = z0 + r() * 8, q = r(), pick = r(), a = r(), b = r(), y = groundY(x, z), w = wildness(x, z), dark = shadeOf(x, z); if (y == null || bare(x, z) || S.lineup || Math.hypot(x - S.eye[0], z - S.eye[2]) < 11) continue
         if (kept(x, z) > .5) { if (q < .09) put('Dandelion', x, y - .05, z, 1.1, .55 + .2 * a, b * 6.28, 0, 0, [1, 1, 1], .6); continue }
-        const drift = ss(.0, .35, fbm(x / 17, z / 17, 66)), chance = mix(.03 + .5 * drift, .20 + .55 * drift, ss(.75, .95, w)) * mix(.14, 1, ss(.45, .9, w)) * mix(1, .5, ss(45, 100, d)); if (q > chance) continue
+        const drift = ss(.0, .35, fbm(x / 17, z / 17, 66)), quiet = ss(-.12, .2, fbm(x / 48, z / 48, 81)), chance = quiet * mix(.02 + .5 * drift, .05 + .75 * drift * drift, ss(.75, .95, w)) * mix(.14, 1, ss(.45, .9, w)) * mix(1, .5, ss(45, 100, d)); if (q > chance) continue
         const sort = Math.floor(h2(Math.floor(x / 12 + noise(x / 9, z / 9, 5)), Math.floor(z / 12 + noise(x / 13, z / 13, 6)), pick < .3 ? 72 : 71) * 100)
         const open = w > .75 ? ['Bramble', 'Thistle', 'Nettle', 'Bracken', 'Parsley', 'Thistle', 'Mullein', 'Bracken', 'Dock', 'Parsley', 'Poppy'] : ['Dock', 'Parsley', 'Thistle', 'Dandelion', 'Poppy', 'Mullein']
         const list = dark > .4 ? ['Bracken', 'Nettle', 'Bramble', 'Bracken'] : nearRoad(x, z) > .1 ? ['Mullein', 'Dandelion', 'Poppy', 'Dock'] : open, kind = list[sort % list.length]
@@ -217,9 +217,9 @@ function page() { // runs in the browser
     for(int i=0;i<nFx;i++){ vec4 A=fxA[i],B=fxB[i]; vec2 v=p-A.xy; float d=length(v), a=t-A.w; if(int(A.z+.5)==4&&B.w<.5&&a<0.&&a>-.45){ cutv=max(cutv,smoothstep(4.6,2.,d)*smoothstep(-.45,-.2,a)*.001); hgt=1.+.18*smoothstep(4.6,2.,d)*smoothstep(-.45,-.2,a); lean+=vec2(-.35,0.)*smoothstep(4.6,2.,d)*smoothstep(-.45,-.2,a); } if(a<0.) continue; float n=vn(p*.55)*1.0+h2(p)*.5; int k=int(A.z+.5);
       float L=B.w; if(L>.5&&d<B.x*1.6+4.){ vec2 u=normalize(v+.001); float s=exp(-a*4.5)*cos(a*9.)*smoothstep(0.,.07,a);
         if(k==1){ float e=d+n*1.2-.6; if(e<B.x){ float g=a-e/B.x*.35; float some=step(.45,h2(p+5.)); burn=max(burn,.62*some*smoothstep(.1,.7,g)); glow=max(glow,.5*some*smoothstep(0.,.1,g)*exp(-max(g,0.)*2.6)); hgt=min(hgt,1.-.16*some*smoothstep(.1,.7,g)); } lean+=u*.34*s*smoothstep(B.x*1.5,B.x*.5,d); }
-        if(k==2){ float an=atan(v.y,v.x)-B.y; an=mod(an+PI,2.*PI)-PI; float g=a-(an+1.25)*.07; float in_=smoothstep(1.4,2.4,d)*smoothstep(B.x,B.x*.6,d)*smoothstep(1.35,.8,abs(an)); if(g>0.) lean+=(vec2(-u.y,u.x)*.8+u*.45)*in_*.98*smoothstep(0.,.07,g)*exp(-g*3.6)*cos(g*7.); hgt=min(hgt,1.-.34*step(.86,h2(p+2.))*smoothstep(0.,.08,g)*step(.35,in_)); }
+        if(k==2){ float an=atan(v.y,v.x)-B.y; an=mod(an+PI,2.*PI)-PI; float g=a-(an+1.25)*.07; float in_=smoothstep(1.4,2.4,d)*smoothstep(B.x,B.x*.6,d)*smoothstep(1.35,.8,abs(an)); if(g>0.) lean+=(vec2(-u.y,u.x)*.8+u*.45)*in_*.98*smoothstep(0.,.07,g)*exp(-g*2.6)*cos(g*5.6); hgt=min(hgt,1.-.34*step(.86,h2(p+2.))*smoothstep(0.,.08,g)*step(.35,in_)); }
         if(k==3){ float r=a*15.; lean+=u*.72*exp(-pow((d-r)/2.2,2.))*smoothstep(B.x,B.x*.3,d); }
-        if(k==4){ lean+=u*.85*s*smoothstep(B.x,B.x*.2,d); }
+        if(k==4){ if(d+n*.3<1.15){ burn=max(burn,.9*smoothstep(0.,.08,a)*(1.-smoothstep(1.4,2.2,a))); hgt=min(hgt,mix(.6,1.,smoothstep(1.4,2.2,a))); glow=max(glow,.7*exp(-a*7.)); } lean+=u*.85*s*smoothstep(B.x,B.x*.2,d); }
         if(k==5){ vec2 f=vec2(cos(B.y),sin(B.y)); float al=dot(v,f), ac=abs(dot(v,vec2(-f.y,f.x))); float m=smoothstep(-1.,1.,al)*smoothstep(B.x,B.x*.6,al+n)*smoothstep(B.x*.26,B.x*.1,ac+n*.5); float g=a-max(al,0.)/16.; if(g>0.){ lean+=f*m*.75*smoothstep(0.,.15,g)*exp(-g*1.6); wet=max(wet,.4*m*smoothstep(0.,.3,g)); } }
       } if(L>.5) continue;
       if(k==1){ float e=d+n*2.6-1.3; if(e<B.x){ float at=-log(1.-min(e/B.x,.985))/1.15; float g=a-max(at,0.); float on=smoothstep(0.,1.3,g); float back=smoothstep(B.z,B.z+1.8,t+h2(p)*.8)*step(.01,B.z);
@@ -321,7 +321,7 @@ function page() { // runs in the browser
           const y = groundY(x, z); if (g < life) { const u = g / life, k = Math.min(1, g * 5) * (1 - u * .55); o.push([x, y + .95 * k * (1 + s), z, (.55 + .55 * s) * k, 0, 1.75, u * u, s]) }
           if (i % 6 === 0 && g > .5 && g < 4) { const u = (g - .5) / 3.5; o.push([x + u * 4.5, y + 1.6 + u * 7, z + u, 1 + u * 2.4, 1, 1, u, s]) }
           if (i % 3 === 0 && g < 1.8) { const u = g / 1.8; o.push([x + u * 3 * s + Math.sin(g * 6 + i) * .3, y + 1 + u * (3 + 5 * long), z + (long - .5) * u * 3, .075, 2, 1, u, s]) } } }
-      if (kind === 2) for (let i = 0; i < (light ? 9 : 110); i++) { const u0 = r(), an = face - 1.2 + u0 * 2.4, d = 2 + r() * (size - 2.4), g = a - u0 * 2.4 * .07, s = r(), v = 3 + 5 * r(), out = 1 + 4 * r(), side = 2 + 5 * r(); if (g < 0) continue
+      if (kind === 2) for (let i = 0; i < (light ? 5 : 110); i++) { const u0 = r(), an = face - 1.2 + u0 * 2.4, d = 2 + r() * (size - 2.4), g = a - u0 * 2.4 * .07, s = r(), v = 3 + 5 * r(), out = 1 + 4 * r(), side = 2 + 5 * r(); if (g < 0) continue
         const x0 = X + Math.cos(an) * d, z0 = Z + Math.sin(an) * d, y0 = groundY(x0, z0), h = 1 + v * g - 11 * g * g, down = h < .55 && g > .2, gg = down ? (v + Math.sqrt(v * v + 20)) / 22 : g; if (g > 2.6) continue
         o.push([x0 + (Math.cos(an) * out - Math.sin(an) * side + 2) * gg, y0 + Math.max(h, .55), z0 + (Math.sin(an) * out + Math.cos(an) * side) * gg, .34 + .2 * s, 3, 1, Math.min(gg, 1) * .8, s]) }
       if (kind === 4) for (let i = 0; i < (light ? 8 : 26); i++) { const an = r() * 6.28, s = r(), g = a / (.5 + s); if (g < 1) o.push([X + Math.cos(an) * (1 + 6 * g * s), groundY(X, Z) + .8 + 4 * g * r() - 5 * g * g * .5, Z + Math.sin(an) * (1 + 6 * g * s), .08, 2, 1, g, s]); if (i % 4 === 0 && a < 0) { const u = a / 3; o.push([X + (s - .5) * 5 + u * 3, groundY(X, Z) + 1 + u * 5, Z + (r() - .5) * 5, .8 + u * 1.8, 1, 1, u, s]) } }

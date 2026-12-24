@@ -198,6 +198,23 @@ class Weed(Mesh):
         for i in range(n):
             self.both(rim[i], rim[(i + 1) % n], tip)
 
+    def cup(self, at, r, h, col, heart, n=5):
+        """An open flower: petals rise from the stalk to a wide rim that is a little uneven, with a dark heart."""
+        n = 4 if self.lite else n
+        x, y, z = at
+        a0 = self.rng.random() * math.tau
+        deep = tuple(v * .72 for v in col)
+
+        def ring(rad, up, turn=0.0):
+            return [(x + math.cos(a0 + (i + turn) / n * math.tau) * rad, y + up, z + math.sin(a0 + (i + turn) / n * math.tau) * rad) for i in range(n)]
+        foot, rim = ring(r * .34, 0), ring(r, h, .5)
+        up = (0, 1, 0)
+        for i in range(n):
+            j = (i + 1) % n
+            self.both((foot[i], up, deep), (foot[j], up, deep), (rim[i], up, col))
+            self.both((foot[j], up, deep), (rim[j], up, col), (rim[i], up, col))
+        self.head((x, y + h * .3, z), r * .42, h * .2, heart, n=4)
+
 
 def dock(seed):  # broad leaves on the ground, a rusty seed spike
     m, r = Weed(seed), random.Random(seed + 1)
@@ -243,19 +260,19 @@ def nettle(seed):
     return m.done()
 
 
-def parsley(seed):  # tall white umbels
+def parsley(seed):  # white umbels: spokes spread from the top of the stalk, a small dome of flowers on each
     m, r = Weed(seed), random.Random(seed + 1)
     for i in range(6):
         m.leaf((0, .1, 0), i * 2.4, r.uniform(.8, 1.2), .4, rgb(108, 146, 82), .5, .3)
     for k in range(3):
         a, h = k * 2.1 + r.random(), r.uniform(2.1, 3.0)
-        fork = (math.cos(a) * .3, h * .68, math.sin(a) * .3)
-        m.stem((0, 0, 0), fork, .09, rgb(120, 146, 92))
-        for i in range(4):
-            b, d = a + i * 1.6, .42
-            p = (fork[0] + math.cos(b) * d, h + r.uniform(-.15, .1), fork[2] + math.sin(b) * d)
-            m.stem(fork, p, .05, rgb(132, 156, 100), .8)
-            m.head(p, .27, .12, rgb(196, 204, 176), rgb(232, 232, 218), 6)
+        fork = (math.cos(a) * .42, h * .8, math.sin(a) * .42)
+        m.stem((0, 0, 0), fork, .13, rgb(126, 152, 92))
+        for i in range(5):
+            b, d = a + i * math.tau / 5, .3
+            p = (fork[0] + math.cos(b) * d, h + (.07 if i % 2 else 0), fork[2] + math.sin(b) * d)
+            m.stem(fork, p, .06, rgb(132, 156, 100), .85)
+            m.head(p, .16, .13, rgb(188, 198, 166), rgb(234, 234, 220), 5)
     return m.done()
 
 
@@ -323,8 +340,8 @@ def poppy(seed):
     for k in range(5):
         a, h, d = k * 2.4, r.uniform(1.2, 1.8), .3 + .07 * k
         p = (math.cos(a) * d, h, math.sin(a) * d)
-        m.stem((0, 0, 0), p, .05, rgb(116, 136, 84))
-        m.head((p[0], p[1] + .12, p[2]), .27, -.16, rgb(206, 74, 54), rgb(70, 34, 36), 6)
+        m.stem((0, 0, 0), p, .09, rgb(116, 136, 84))
+        m.cup(p, .17, .19, rgb(206, 74, 54), rgb(70, 34, 36))
     return m.done()
 
 
