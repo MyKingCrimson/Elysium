@@ -24,12 +24,14 @@ local CFG = {
 	Rope = Vector3.new(0.13, 0.13, 1), -- the ropes of the plank over the side
 	RopeUp = 8.2, -- studs from the plank to the rail
 	Halyard = { Thick = 0.16, Aloft = 0.62, Grip = 4.2 }, -- the rope a hauler pulls on, how far up the mast it leads, and at what height the fists hold it
+	Marks = 4, Mark = Vector3.new(0.24, 0.24, 0.5), -- dark whippings on it: they are what shows that it runs
 }
 
 local ShipCrew = {}
 ShipCrew.__index = ShipCrew
 ShipCrew.Apart = 2.7 -- how far from the middle of the plank each of the two stands
 local quality = 2
+local PHASE = 0.37 -- no two hands move alike
 
 -- Who does which work. The rest of the crew is dealt out in turn.
 local AT_POST = { sails = { "BoatAesir", "haul" }, mend = { "SeWright", "rail" }, watch = { "SeCaller", "look" }, oil = { "BayMender", "lamp" }, fore = { "Fisher", "rail" } }
@@ -157,7 +159,7 @@ local function rig(self: any, cf: CFrame, stage: any)
 		add(Vector3.new(0.7, 1, 0.7), Theme.Color.Alarm, Enum.Material.Neon)
 		if quality >= 2 then
 			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness, light.Shadows = Theme.Color.Alarm, 22, 1.2, false
+			light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromHex(ShipConfig.LampCast), 22, 1.2, false
 			light.Parent = self.rig[6]
 		end
 	end
@@ -174,7 +176,7 @@ local function rig(self: any, cf: CFrame, stage: any)
 end
 
 -- One rope for everybody who hauls, from the planks through their fists to the mast. It is part of the ship, so it only rides along.
-local function halyards(self: any, cf: CFrame)
+local function halyards(self: any, cf: CFrame, now: number)
 	local mast = ShipConfig.hull(self.hull).mast
 	for i, at in self.places do
 		local line = self.lines[i]
@@ -182,7 +184,9 @@ local function halyards(self: any, cf: CFrame)
 			continue
 		elseif i > self.hands or self.away[i] or self.brace then
 			if line then
-				line.part.Parent = nil
+				for _, p in line.all do
+					p.Parent = nil
+				end
 			end
 			continue
 		elseif not line then
@@ -195,11 +199,28 @@ local function halyards(self: any, cf: CFrame)
 			p.Name, p.Color, p.Material = "Halyard", Theme.Color.InkFaint, Enum.Material.Fabric
 			p.Size = Vector3.new(CFG.Halyard.Thick, CFG.Halyard.Thick, (top - foot).Magnitude)
 			still(p)
-			line = { part = p, at = CFrame.lookAt((foot + top) / 2, top) }
+			line = { part = p, at = CFrame.lookAt((foot + top) / 2, top), foot = CFrame.lookAt(foot, top), marks = {}, all = { p }, who = at.who }
+			for _ = 1, CFG.Marks do
+				local m = Instance.new("Part")
+				m.Name, m.Color, m.Material, m.Size = "Whipping", Theme.Color.Ink, Enum.Material.Fabric, CFG.Mark
+				still(m)
+				table.insert(line.marks, m)
+				table.insert(line.all, m)
+			end
 			self.lines[i] = line
 		end
 		line.part.CFrame = cf * line.at
-		line.part.Parent = self.folder
+		-- every pull brings rope down: the whippings come from aloft and vanish in the coil
+		local apart = 3.2
+		local ran = SailorPose.run(now, i * PHASE) * SailorData[line.who].h
+		for n, m in line.marks do
+			m.CFrame = cf * line.foot * CFrame.new(0, 0, -(((n * apart - ran) % (CFG.Marks * apart))))
+		end
+		if line.part.Parent ~= self.folder then
+			for _, p in line.all do
+				p.Parent = self.folder
+			end
+		end
 	end
 end
 
@@ -232,7 +253,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if stage and self.rigged then
 			rig(self, cf, stage)
 		end
-		halyards(self, cf)
+		halyards(self, cf, now)
 		return
 	end
 	self.was = cf
@@ -251,7 +272,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	else
 		strike(self)
 	end
-	halyards(self, cf)
+	halyards(self, cf, now)
 	local since = now - self.called
 	local frames, n = self.frames, 0
 	-- two at the planks: the carpenter's hand (or a player) and the first of those who only wait at a bow
@@ -271,7 +292,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if not brace then
 			k = 1 - k
 		end
-		local phase, job = i * 0.37, at.job
+		local phase, job = i * PHASE, at.job
 		local x, y, z, yaw = at.x, at.y, at.z, at.yaw
 		local second = mending and not free and (at.post == "port" or at.post == "starboard")
 		if second then
@@ -356,7 +377,9 @@ function ShipCrew.destroy(self: any)
 		self.call = nil
 	end
 	for _, line in self.lines do
-		line.part:Destroy() -- one put aside has no parent
+		for _, p in line.all do
+			p:Destroy() -- one put aside has no parent
+		end
 	end
 	table.clear(self.lines)
 	self.folder:Destroy()

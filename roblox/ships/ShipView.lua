@@ -233,7 +233,7 @@ function ShipView.fit(self: any, ids: { string })
 		holder.Name = "Lantern"
 		holder.Position = self.rel[table.find(self.parts, hull) or 1]:PointToObjectSpace(Vector3.new(spot.x, spot.y, spot.z))
 		local light = Instance.new("PointLight")
-		light.Shadows, light.Range, light.Color = false, CFG.LampRange, Theme.Color[color]
+		light.Shadows, light.Range, light.Color = false, CFG.LampRange, color == "Alarm" and Color3.fromHex(ShipConfig.LampCast) or Theme.Color[color]
 		light.Parent, holder.Parent = holder, hull
 		self.lamp = light
 		if hull.Name == "Lamp" then

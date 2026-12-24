@@ -201,6 +201,7 @@ ShipConfig.Lamps = {
 
 -- Where new planks go on when the hull is mended at sea, one place per repair: starboard is +x, turn follows the bend of the side.
 -- Measured on the models (between the ribs, above the bows). Hulls without an entry show no planks.
+ShipConfig.LampCast = "#FF8F45" -- what a lantern of red whale oil throws on wood, cloth and water: amber, or the wine sails turn bright red
 ShipConfig.NewWood = "#7D5A3A"
 ShipConfig.Nails = "#1E1A1A"
 -- The three boards of a repair, nailed on in a hurry: { height, along the side, length, tilt in degrees, how far it stands off }.
@@ -2329,13 +2330,13 @@ return {
 	SeWright = { h = 0.8, w = 1.25, parts = {
 		LowerTorso = { 0.000, 1.666, -0.157 },
 		UpperTorso = { 0.000, 3.173, -0.065 },
-		Head = { 0.484, 4.375, -0.305 },
+		Head = { 0.034, 4.149, -0.031 },
 		UpperArmL = { -1.875, 3.001, -0.022 },
 		LowerArmL = { -1.875, 2.267, -0.029 },
 		UpperLegL = { -0.625, 1.710, 0.000 },
 		LowerLegL = { -0.648, 0.614, -0.082 },
 		UpperArmR = { 1.879, 3.285, -0.029 },
-		LowerArmR = { 1.879, 2.535, -0.019 },
+		LowerArmR = { 1.879, 2.425, -0.591 },
 		UpperLegR = { 0.625, 1.710, 0.000 },
 		LowerLegR = { 0.648, 0.614, -0.082 },
 	} },
@@ -2437,7 +2438,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.SailorPose', class = 'Module
 -- Purpose: how a hand on deck moves at each kind of work, and where the eleven pieces of the figure go for it.
 -- Dependencies: SailorData.
 -- Public: SailorPose.Pieces, .at(job, t, phase) -> pose, .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
---   the deck leans under the figure, radians), .rope(who) -> x, z of the rope a hauler pulls on, .fist(who, side) -> the fist in the forearm's own space.
+--   the deck leans under the figure, radians), .rope(who) -> x, z of the rope a hauler pulls on, .run(t, phase) -> how much of it has come down, .fist(who, side) -> the fist in the forearm's own space.
 --
 -- Hands and feet are given as places and stay there; hips, trunk and head move above them, and elbows and knees follow (that is what keeps a figure from looking like a puppet).
 -- Lengths are in body heights of the model (x in widths): hips at 3, shoulders at 4.35, reach 2. Front is -Z.
@@ -2695,6 +2696,13 @@ local function reach(from: Vector3, to: Vector3, a: number, b: number, bow: Vect
 	return CFrame.fromMatrix(from, axis, u, axis:Cross(u)), CFrame.fromMatrix(mid, axis, l, axis:Cross(l))
 end
 
+-- How much rope a hauler has brought down so far, in body heights; it runs only while both fists pull.
+function SailorPose.run(t: number, phase: number): number
+	local c = (t + phase * 0.32) / 2.3
+	local i = floor(c)
+	return (i + ease(((c - i) * 2.3 - 0.1) / 0.52)) * 2.1
+end
+
 function SailorPose.rope(who: string): (number, number)
 	local d = SailorData[who]
 	return ROPE[1] * d.w, ROPE[2] * d.h
@@ -2777,12 +2785,14 @@ local CFG = {
 	Rope = Vector3.new(0.13, 0.13, 1), -- the ropes of the plank over the side
 	RopeUp = 8.2, -- studs from the plank to the rail
 	Halyard = { Thick = 0.16, Aloft = 0.62, Grip = 4.2 }, -- the rope a hauler pulls on, how far up the mast it leads, and at what height the fists hold it
+	Marks = 4, Mark = Vector3.new(0.24, 0.24, 0.5), -- dark whippings on it: they are what shows that it runs
 }
 
 local ShipCrew = {}
 ShipCrew.__index = ShipCrew
 ShipCrew.Apart = 2.7 -- how far from the middle of the plank each of the two stands
 local quality = 2
+local PHASE = 0.37 -- no two hands move alike
 
 -- Who does which work. The rest of the crew is dealt out in turn.
 local AT_POST = { sails = { "BoatAesir", "haul" }, mend = { "SeWright", "rail" }, watch = { "SeCaller", "look" }, oil = { "BayMender", "lamp" }, fore = { "Fisher", "rail" } }
@@ -2910,7 +2920,7 @@ local function rig(self: any, cf: CFrame, stage: any)
 		add(Vector3.new(0.7, 1, 0.7), Theme.Color.Alarm, Enum.Material.Neon)
 		if quality >= 2 then
 			local light = Instance.new("PointLight")
-			light.Color, light.Range, light.Brightness, light.Shadows = Theme.Color.Alarm, 22, 1.2, false
+			light.Color, light.Range, light.Brightness, light.Shadows = Color3.fromHex(ShipConfig.LampCast), 22, 1.2, false
 			light.Parent = self.rig[6]
 		end
 	end
@@ -2927,7 +2937,7 @@ local function rig(self: any, cf: CFrame, stage: any)
 end
 
 -- One rope for everybody who hauls, from the planks through their fists to the mast. It is part of the ship, so it only rides along.
-local function halyards(self: any, cf: CFrame)
+local function halyards(self: any, cf: CFrame, now: number)
 	local mast = ShipConfig.hull(self.hull).mast
 	for i, at in self.places do
 		local line = self.lines[i]
@@ -2935,7 +2945,9 @@ local function halyards(self: any, cf: CFrame)
 			continue
 		elseif i > self.hands or self.away[i] or self.brace then
 			if line then
-				line.part.Parent = nil
+				for _, p in line.all do
+					p.Parent = nil
+				end
 			end
 			continue
 		elseif not line then
@@ -2948,11 +2960,28 @@ local function halyards(self: any, cf: CFrame)
 			p.Name, p.Color, p.Material = "Halyard", Theme.Color.InkFaint, Enum.Material.Fabric
 			p.Size = Vector3.new(CFG.Halyard.Thick, CFG.Halyard.Thick, (top - foot).Magnitude)
 			still(p)
-			line = { part = p, at = CFrame.lookAt((foot + top) / 2, top) }
+			line = { part = p, at = CFrame.lookAt((foot + top) / 2, top), foot = CFrame.lookAt(foot, top), marks = {}, all = { p }, who = at.who }
+			for _ = 1, CFG.Marks do
+				local m = Instance.new("Part")
+				m.Name, m.Color, m.Material, m.Size = "Whipping", Theme.Color.Ink, Enum.Material.Fabric, CFG.Mark
+				still(m)
+				table.insert(line.marks, m)
+				table.insert(line.all, m)
+			end
 			self.lines[i] = line
 		end
 		line.part.CFrame = cf * line.at
-		line.part.Parent = self.folder
+		-- every pull brings rope down: the whippings come from aloft and vanish in the coil
+		local apart = 3.2
+		local ran = SailorPose.run(now, i * PHASE) * SailorData[line.who].h
+		for n, m in line.marks do
+			m.CFrame = cf * line.foot * CFrame.new(0, 0, -(((n * apart - ran) % (CFG.Marks * apart))))
+		end
+		if line.part.Parent ~= self.folder then
+			for _, p in line.all do
+				p.Parent = self.folder
+			end
+		end
 	end
 end
 
@@ -2985,7 +3014,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if stage and self.rigged then
 			rig(self, cf, stage)
 		end
-		halyards(self, cf)
+		halyards(self, cf, now)
 		return
 	end
 	self.was = cf
@@ -3004,7 +3033,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	else
 		strike(self)
 	end
-	halyards(self, cf)
+	halyards(self, cf, now)
 	local since = now - self.called
 	local frames, n = self.frames, 0
 	-- two at the planks: the carpenter's hand (or a player) and the first of those who only wait at a bow
@@ -3024,7 +3053,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if not brace then
 			k = 1 - k
 		end
-		local phase, job = i * 0.37, at.job
+		local phase, job = i * PHASE, at.job
 		local x, y, z, yaw = at.x, at.y, at.z, at.yaw
 		local second = mending and not free and (at.post == "port" or at.post == "starboard")
 		if second then
@@ -3109,7 +3138,9 @@ function ShipCrew.destroy(self: any)
 		self.call = nil
 	end
 	for _, line in self.lines do
-		line.part:Destroy() -- one put aside has no parent
+		for _, p in line.all do
+			p:Destroy() -- one put aside has no parent
+		end
 	end
 	table.clear(self.lines)
 	self.folder:Destroy()
@@ -3353,7 +3384,7 @@ function ShipView.fit(self: any, ids: { string })
 		holder.Name = "Lantern"
 		holder.Position = self.rel[table.find(self.parts, hull) or 1]:PointToObjectSpace(Vector3.new(spot.x, spot.y, spot.z))
 		local light = Instance.new("PointLight")
-		light.Shadows, light.Range, light.Color = false, CFG.LampRange, Theme.Color[color]
+		light.Shadows, light.Range, light.Color = false, CFG.LampRange, color == "Alarm" and Color3.fromHex(ShipConfig.LampCast) or Theme.Color[color]
 		light.Parent, holder.Parent = holder, hull
 		self.lamp = light
 		if hull.Name == "Lamp" then

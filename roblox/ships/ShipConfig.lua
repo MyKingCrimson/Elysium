@@ -180,6 +180,7 @@ ShipConfig.Lamps = {
 
 -- Where new planks go on when the hull is mended at sea, one place per repair: starboard is +x, turn follows the bend of the side.
 -- Measured on the models (between the ribs, above the bows). Hulls without an entry show no planks.
+ShipConfig.LampCast = "#FF8F45" -- what a lantern of red whale oil throws on wood, cloth and water: amber, or the wine sails turn bright red
 ShipConfig.NewWood = "#7D5A3A"
 ShipConfig.Nails = "#1E1A1A"
 -- The three boards of a repair, nailed on in a hurry: { height, along the side, length, tilt in degrees, how far it stands off }.

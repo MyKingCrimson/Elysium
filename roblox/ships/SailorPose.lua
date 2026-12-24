@@ -2,7 +2,7 @@
 -- Purpose: how a hand on deck moves at each kind of work, and where the eleven pieces of the figure go for it.
 -- Dependencies: SailorData.
 -- Public: SailorPose.Pieces, .at(job, t, phase) -> pose, .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
---   the deck leans under the figure, radians), .rope(who) -> x, z of the rope a hauler pulls on, .fist(who, side) -> the fist in the forearm's own space.
+--   the deck leans under the figure, radians), .rope(who) -> x, z of the rope a hauler pulls on, .run(t, phase) -> how much of it has come down, .fist(who, side) -> the fist in the forearm's own space.
 --
 -- Hands and feet are given as places and stay there; hips, trunk and head move above them, and elbows and knees follow (that is what keeps a figure from looking like a puppet).
 -- Lengths are in body heights of the model (x in widths): hips at 3, shoulders at 4.35, reach 2. Front is -Z.
@@ -258,6 +258,13 @@ local function reach(from: Vector3, to: Vector3, a: number, b: number, bow: Vect
 	local mid = from + d * along + out * math.sqrt(math.max(a * a - along * along, 0))
 	local u, l = (from - mid).Unit, (mid - (from + d * far)).Unit
 	return CFrame.fromMatrix(from, axis, u, axis:Cross(u)), CFrame.fromMatrix(mid, axis, l, axis:Cross(l))
+end
+
+-- How much rope a hauler has brought down so far, in body heights; it runs only while both fists pull.
+function SailorPose.run(t: number, phase: number): number
+	local c = (t + phase * 0.32) / 2.3
+	local i = floor(c)
+	return (i + ease(((c - i) * 2.3 - 0.1) / 0.52)) * 2.1
 end
 
 function SailorPose.rope(who: string): (number, number)
