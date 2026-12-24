@@ -1,0 +1,530 @@
+#!/usr/bin/env python3
+"""Runs the whole grass (GrassSystem with the meadow, and once without it) under the Luau command line tool,
+on a made-up hilly world, and checks what stands where, how it reacts and that it recovers.
+
+    python3 roblox/tools/grass/test_meadow.py [path to luau]
+"""
+import pathlib
+import subprocess
+import sys
+import tempfile
+import time
+
+ROOT = pathlib.Path(__file__).resolve().parents[2]
+SHARED = ROOT / "src/shared"
+PARTS = ["light", "fire", "kinds", "kinds2", "cut", "ground", "horse", "crowd", "travel", "levels", "old"]  # run side by side
+NAMES = ["GrassBiomes", "GrassMeadowMeshes", "GrassMeadow", "WorldTouch", "GrassRings", "GrassTouch", "GrassCarpet", "GrassSystem"]
+
+STUBS = r"""
+local clock = 100
+local real = os.clock
+local cpu = 0 -- pretend every frame has time enough, unless a test sets it
+local os = { clock = function() cpu += 2e-7 return clock + cpu end }
+local V = {}
+local function v3(x, y, z) return setmetatable({ X = x or 0, Y = y or 0, Z = z or 0 }, V) end
+V.__index = function(v, k)
+	if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) end
+	if k == "Unit" then local m = v.Magnitude return v3(v.X / m, v.Y / m, v.Z / m) end
+	if k == "Lerp" then return function(a, b, t) return v3(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t) end end
+	if k == "Cross" then return function(a, b) return v3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end end
+	if k == "Dot" then return function(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end end
+end
+V.__add = function(a, b) return v3(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
+V.__sub = function(a, b) return v3(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
+V.__unm = function(a) return v3(-a.X, -a.Y, -a.Z) end
+V.__eq = function(a, b) return a.X == b.X and a.Y == b.Y and a.Z == b.Z end
+V.__mul = function(a, b)
+	if type(a) == "number" then a, b = b, a end
+	if type(b) == "number" then return v3(a.X * b, a.Y * b, a.Z * b) end
+	return v3(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
+end
+V.__div = function(a, b) return v3(a.X / b, a.Y / b, a.Z / b) end
+local Vector3 = { new = v3, zero = v3(), one = v3(1, 1, 1), xAxis = v3(1), yAxis = v3(0, 1), zAxis = v3(0, 0, 1) }
+local Vector2 = { new = function(x, y) return { X = x, Y = y } end }
+
+local C = {}
+local function c3(r, g, b) return setmetatable({ R = r or 0, G = g or 0, B = b or 0 }, C) end
+C.__index = {
+	Lerp = function(a, b, t) return c3(a.R + (b.R - a.R) * t, a.G + (b.G - a.G) * t, a.B + (b.B - a.B) * t) end,
+	ToHSV = function(c)
+		local hi, lo = math.max(c.R, c.G, c.B), math.min(c.R, c.G, c.B)
+		local d = hi - lo
+		if d == 0 then return 0, 0, hi end
+		local h = if hi == c.R then ((c.G - c.B) / d) % 6 elseif hi == c.G then (c.B - c.R) / d + 2 else (c.R - c.G) / d + 4
+		return h / 6, d / hi, hi
+	end,
+}
+C.__eq = function(a, b) return a.R == b.R and a.G == b.G and a.B == b.B end
+local Color3 = { new = c3, fromRGB = function(r, g, b) return c3(r / 255, g / 255, b / 255) end }
+Color3.fromHex = function(h) return Color3.fromRGB(tonumber(h:sub(1, 2), 16), tonumber(h:sub(3, 4), 16), tonumber(h:sub(5, 6), 16)) end
+Color3.fromHSV = function(h, s, v)
+	local function f(n) local k = (n + h * 6) % 6 return v - v * s * math.max(0, math.min(k, 4 - k, 1)) end
+	return c3(f(5), f(3), f(1))
+end
+
+-- a CFrame as a position and three columns
+local F = {}
+local function cf(p, x, y, z) return setmetatable({ p = p, x = x, y = y, z = z }, F) end
+local function turn(f, v) return f.x * v.X + f.y * v.Y + f.z * v.Z end
+F.__index = function(f, k)
+	if k == "Position" then return f.p elseif k == "X" then return f.p.X elseif k == "Y" then return f.p.Y elseif k == "Z" then return f.p.Z end
+	if k == "RightVector" then return f.x elseif k == "UpVector" then return f.y elseif k == "LookVector" then return -f.z end
+end
+F.__mul = function(a, b)
+	if getmetatable(b) == V then return a.p + turn(a, b) end
+	return cf(a.p + turn(a, b.p), turn(a, b.x), turn(a, b.y), turn(a, b.z))
+end
+local function axis(a, t)
+	local c, s, k = math.cos(t), math.sin(t), 1 - math.cos(t)
+	local function rot(v) return v * c + a:Cross(v) * s + a * (a:Dot(v) * k) end
+	return cf(v3(), rot(v3(1)), rot(v3(0, 1)), rot(v3(0, 0, 1)))
+end
+local CFrame = {
+	new = function(x, y, z)
+		local p = if type(x) == "table" then x else v3(x, y, z)
+		return cf(p, v3(1), v3(0, 1), v3(0, 0, 1))
+	end,
+	fromAxisAngle = axis,
+	fromMatrix = function(p, x, y, z) return cf(p, x, y, z or x:Cross(y)) end,
+	Angles = function(x, y, z) return axis(v3(1), x) * axis(v3(0, 1), y) * axis(v3(0, 0, 1), z) end,
+}
+local NumberRange = { new = function(a, b) return { a, b } end }
+local NumberSequence, NumberSequenceKeypoint, ColorSequence = NumberRange, NumberRange, NumberRange
+local Enum = setmetatable({}, { __index = function(t, k)
+	local kind = setmetatable({}, { __index = function(q, n) local v = { Name = n, Value = 100 } rawset(q, n, v) return v end })
+	rawset(t, k, kind)
+	return kind
+end })
+local Random = { new = function(seed)
+	local s = seed % 2147483647
+	if s <= 0 then s += 2147483646 end
+	for _ = 1, 3 do s = s * 48271 % 2147483647 end
+	return { NextNumber = function(_, a, b)
+		s = s * 48271 % 2147483647
+		local u = s / 2147483647
+		return if a then a + (b - a) * u else u
+	end }
+end }
+local function signal() return { Connect = function() return { Disconnect = function() end } end } end
+
+local made, resized = 0, 0
+local I = {}
+local function inst(class, name, parent)
+	local o = setmetatable({ _ = { ClassName = class, Name = name or class, Size = v3(1, 1, 1), CFrame = CFrame.new(0, 0, 0), Color = c3(), attributes = {}, children = {} } }, I)
+	if parent then o.Parent = parent end
+	return o
+end
+local M = {}
+I.__index = function(o, k)
+	if M[k] then return M[k] end
+	if k == "Position" then return o._.CFrame.p end
+	local v = o._[k]
+	if v == nil then return o._.children[k] end
+	return v
+end
+I.__newindex = function(o, k, v)
+	if k == "Parent" then
+		local old = o._.Parent
+		if old and old._ then old._.children[o._.Name] = nil end
+		if v then v._.children[if v._.many then o else o._.Name] = o end
+	elseif k == "Size" then resized += 1 end
+	o._[k] = v
+end
+function M.IsA(o, class) return o._.ClassName == class or class == "BasePart" and (o._.ClassName == "MeshPart" or o._.ClassName == "Part") end
+function M.FindFirstChild(o, n) return o._.children[n] end
+M.WaitForChild = M.FindFirstChild
+function M.FindFirstChildOfClass() return nil end
+function M.GetChildren(o) local l = {} for _, c in o._.children do table.insert(l, c) end return l end
+M.GetDescendants = M.GetChildren
+function M.Clone(o) made += 1 local c = inst(o._.ClassName, o._.Name) for k, v in o._ do if k ~= "children" and k ~= "Parent" and k ~= "attributes" then c._[k] = v end end return c end
+function M.Destroy(o) made -= 1 o._.gone = true end
+function M.GetAttribute(o, n) return o._.attributes[n] end
+function M.SetAttribute(o, n, v) o._.attributes[n] = v end
+function M.GetAttributes(o) return o._.attributes end
+function M.IsDescendantOf(o, a) return o._.Parent == a end
+function M.GetPropertyChangedSignal() return signal() end
+M.GetAttributeChangedSignal = M.GetPropertyChangedSignal
+local Instance = { new = function(class) return inst(class) end }
+local RaycastParams = { new = function() return {} end }
+
+local ReplicatedStorage, map, root = inst("Folder"), inst("Folder", "ElysiumMap"), inst("Part", "HumanoidRootPart")
+root._.Parent = root
+root._.Size, root._.AssemblyLinearVelocity = v3(2, 2, 1), v3()
+local me = inst("Player")
+me.Character = { FindFirstChild = function() return root end }
+me.CharacterAdded, me.CharacterRemoving = signal(), signal()
+me._.attributes.Quality = 3
+local Players = { LocalPlayer = me, GetPlayers = function() return { me } end, GetPlayerFromCharacter = function() end, PlayerAdded = signal() }
+map._.DescendantAdded = signal()
+local ground = inst("Part", "Facet", map)
+ground._.Color, ground._.Transparency = c3(0.35, 0.45, 0.25), 0
+ground._.attributes.Ground = "Grass"
+local road = inst("Part", "Road", map)
+road._.Color, road._.Transparency = c3(0.5, 0.5, 0.5), 0
+local loadedTo = math.huge -- ground past this from the middle has not streamed in
+local function groundY(x, z) return 6 * math.sin(x / 90) + 5 * math.cos(z / 110) end
+local function isRoad(x, z) return math.abs(z - 40) < 6 end
+local rays = 0
+local workspace = inst("Workspace")
+workspace._.many = nil
+workspace._.children.ElysiumMap = map
+workspace._.GlobalWind = v3(8, 0, 2)
+workspace._.ChildAdded, workspace._.ChildRemoved = signal(), signal()
+workspace._.CurrentCamera = { CFrame = CFrame.new(0, 8, 0), FieldOfView = 70, ViewportSize = { X = 1600, Y = 900 } }
+function M.Raycast(_, from, dir)
+	rays += 1
+	if dir.Y > 0 then return nil end
+	if math.sqrt(from.X ^ 2 + from.Z ^ 2) > loadedTo then return nil end
+	return { Instance = if isRoad(from.X, from.Z) then road else ground, Normal = v3(0, 1, 0), Material = if isRoad(from.X, from.Z) then Enum.Material.Cobblestone else Enum.Material.SmoothPlastic, Position = v3(from.X, groundY(from.X, from.Z), from.Z) }
+end
+function M.BulkMoveTo(_, parts, frames)
+	assert(#parts == #frames, "BulkMoveTo needs as many frames as parts")
+	for i, p in parts do p._.CFrame = frames[i] end
+end
+local stepFn
+local services = {
+	Players = Players, ReplicatedStorage = ReplicatedStorage,
+	RunService = { BindToRenderStep = function(_, _, _, fn) stepFn = fn end, UnbindFromRenderStep = function() stepFn = nil end, IsStudio = function() return false end, IsServer = function() return false end, IsClient = function() return true end, Heartbeat = signal() },
+	CollectionService = { HasTag = function() return false end, GetTagged = function() return {} end, GetInstanceAddedSignal = signal, GetInstanceRemovedSignal = signal },
+}
+local game = { GetService = function(_, n) return services[n] end }
+local UserSettings = function() error("no settings here") end
+local task = { spawn = function(fn, ...) local ok, e = coroutine.resume(coroutine.create(fn), ...) if not ok then error(e) end end, defer = function(fn) fn() end, delay = function() end, wait = function() end }
+local function typeof(v)
+	local m = getmetatable(v)
+	return if m == V then "Vector3" elseif m == C then "Color3" elseif m == F then "CFrame" elseif m == I then "Instance" else type(v)
+end
+local warned = {}
+local warn = function(...) table.insert(warned, table.concat({ ... }, " ")) print("WARN", ...) end
+local loaders, loaded = {}, {}
+local script = { Parent = ReplicatedStorage }
+local require = function(m)
+	local n = m._.Name
+	if loaded[n] == nil then loaded[n] = loaders[n]() end
+	return loaded[n]
+end
+ReplicatedStorage._.children.ElysiumTheme = inst("ModuleScript", "ElysiumTheme")
+loaders.ElysiumTheme = function() return { worldTone = function(c) return c end, Color = { Gold = c3(1, 0.8, 0.4) } } end
+"""
+
+TESTS = r"""
+local fails, checks = 0, 0
+local began, slow = real(), {}
+local function check(ok, what)
+	checks += 1
+	local s = math.floor(real() - began)
+	if TIMES and s > 0 then print(`{s} s before: {what}`) began = real() end
+	if not ok then fails += 1 print("FAIL " .. what) end
+end
+local MESH = require(ReplicatedStorage.GrassMeadowMeshes)
+local parts = inst("Folder", "GrassMeadowParts", ReplicatedStorage)
+for name in MESH do inst("MeshPart", name, parts) end
+local heads = inst("Folder", "GrassSprigs", ReplicatedStorage)
+for _, n in { "Grass1", "Tall1", "Clover1", "Carpet1", "Carpet2", "CarpetFar1", "CarpetFar2", "FlowerDaisy", "FlowerCup", "FlowerPink", "FlowerCorn", "FlowerSpike" } do inst("MeshPart", n, heads) end
+
+local Grass = require(ReplicatedStorage.GrassSystem)
+local Rings, Touch, World, Look = require(ReplicatedStorage.GrassRings), require(ReplicatedStorage.GrassTouch), require(ReplicatedStorage.WorldTouch), require(ReplicatedStorage.GrassMeadow)
+local function run(seconds, dt)
+	-- the first second frame by frame, then in larger steps: the waiting is long
+	local t = 0
+	while t < seconds - 1e-6 do
+		local d = dt or if t < 1 then 1 / 60 elseif t < 6 then 0.1 else 0.3
+		t += d
+		clock += d
+		stepFn(d)
+	end
+end
+local function go(x, z)
+	root._.CFrame = CFrame.new(x, groundY(x, z) + 3, z)
+	workspace._.CurrentCamera.CFrame = CFrame.new(x, groundY(x, z) + 8, z)
+end
+local function patches()
+	local list = {}
+	for _, ring in Rings.RINGS do
+		for _, tile in ring.tiles do
+			local set = tile.shownSet
+			if set then
+				for _, p in set.patches do
+					if p.entry then table.insert(list, { p = p, ring = ring }) end
+					for _, k in p.kids or {} do if k.entry then table.insert(list, { p = k, ring = ring }) end end
+				end
+			end
+		end
+	end
+	return list
+end
+
+-- the blades are GrassSystem's own; borrow the way GrassTouch reaches them
+local deps
+do
+	local start = Touch.start
+	Touch.start = function(d) deps = d start(d) end
+end
+go(0, 0)
+Grass.start()
+check(Grass.meadow(), "the meadow is on")
+run(20)
+local shown, waiting = Rings.stats()
+check(waiting == 0, "every tile was placed: " .. waiting .. " left")
+local per, tris, used = {}, 0, {}
+for _, e in patches() do
+	per[e.ring.Name] = (per[e.ring.Name] or 0) + 1
+	tris += MESH[e.p.name].Tris
+	check(not used[e.p.entry.part], "a part is used once")
+	used[e.p.entry.part] = true
+end
+check(#patches() == shown, "the count of parts is right: " .. #patches() .. " and " .. shown)
+local dirt = 0
+for _, e in patches() do if isRoad(e.p.x, e.p.z) then dirt += 1 end end
+check(dirt == 0, "nothing grows on the road: " .. dirt)
+
+-- no gap between the rings: every spot of open meadow lies under a patch
+local function gaps(from, to)
+	local grid = {}
+	for _, e in patches() do
+		if e.p.plant then continue end
+		local r = e.p.w / 2
+		for i = math.floor((e.p.x - r) / 16), math.floor((e.p.x + r) / 16) do
+			for j = math.floor((e.p.z - r) / 16), math.floor((e.p.z + r) / 16) do
+				local k = i * 4096 + j
+				grid[k] = grid[k] or {}
+				table.insert(grid[k], e.p)
+			end
+		end
+	end
+	local rng, open, bare = Random.new(5), 0, 0
+	for _ = 1, 6000 do
+		local a, d = rng:NextNumber() * 6.283, rng:NextNumber(from, to)
+		local x, z = root.Position.X + math.cos(a) * d, root.Position.Z + math.sin(a) * d
+		if math.abs(z - 40) < 24 or Look.spot(x, groundY(x, z), z, "Grass").density < 0.8 then continue end
+		open += 1
+		local hit = false
+		for _, p in grid[math.floor(x / 16) * 4096 + math.floor(z / 16)] or {} do
+			if math.abs(p.x - x) <= p.w / 2 and math.abs(p.z - z) <= p.w / 2 then hit = true break end
+		end
+		if not hit then bare += 1 end
+	end
+	return bare / math.max(open, 1), open
+end
+local share, open = gaps(2, 560)
+check(open > 1000 and share < 0.004, `no gaps between the rings: {share} of {open}`)
+
+-- the same plants near and far, none twice
+local seen, twice = {}, 0
+local blades = {}
+local function each(r, fn, at) deps.each(at or root.Position, r, fn) end
+local at = v3(0, groundY(0, 0), 0)
+each(70, function(b) table.insert(blades, b) end)
+for _, b in blades do seen[math.floor(b.pos.X * 100) .. "/" .. math.floor(b.pos.Z * 100)] = true tris += 100 end
+for _, e in patches() do if e.p.plant and seen[math.floor(e.p.x * 100) .. "/" .. math.floor(e.p.z * 100)] then twice += 1 end end
+check(twice == 0, "no plant stands twice: " .. twice)
+print(`High: {#blades} moving, {shown} still (sward {per.Sward} plants {per.Plants} broad {per.Broad} horizon {per.Horizon}), {tris} triangles about`)
+
+local function touched(r, at2)
+	local list = {}
+	each(r, function(b) if b.script or b.tH or b.tC or b.tW then table.insert(list, b) end end, at2 or at)
+	for _, e in patches() do if e.p.script or e.p.tH or e.p.tC or e.p.tW then table.insert(list, e.p) end end
+	return list
+end
+local function clean(what)
+	local left = touched(40)
+	check(#left == 0, what .. ": all recovered, " .. #left .. " left")
+	local s = Touch.stats()
+	check(s.scripts + s.spreading + s.warnings + s.holds == 0, what .. ": nothing keeps running")
+	each(30, function(b)
+		check(b.part.Color == b.color, what .. ": the colour is back")
+		check(math.abs(b.part.Size.Y - b.h * MESH[b.near and "Clump1"].Size.Y) < b.h * 0.08, what .. ": the height is back")
+	end, at)
+end
+
+if PART == "light" then
+-- light touches: a few blades, soon over
+World.send("Cut", at, { Size = 3, Strength = 0.35, Direction = v3(1, 0, 0), Length = 7 })
+run(0.4)
+local nicked = touched(12)
+check(#nicked >= 1 and #nicked <= 4, "a light cut nicks a few blades: " .. #nicked)
+for _, o in nicked do check(o.pos ~= nil and o.tH > 0.6, "and no patch") end
+World.send("Bolt", at, { Size = 2, Strength = 0.4 })
+run(0.5)
+local foot = 0
+for _, o in touched(12) do if o.script == "Spot" then foot += 1 end end
+check(foot >= 1, "a light bolt scorches a foot-sized spot: " .. foot)
+run(2.6)
+for _, o in touched(12) do check(o.script ~= "Spot", "the spot is gone after two seconds") end
+run(30)
+clean("light touches")
+
+end
+if PART == "fire" then
+-- power touches
+World.send("Burn", at, { Size = 1.7, Strength = 1, Id = "f" }) run(0.4)
+World.send("Burn", at, { Size = 2.7, Strength = 1, Id = "f" }) run(0.4)
+World.send("Burn", at, { Size = 4.1, Strength = 1, Id = "f" }) run(3)
+local black, whole = 0, 0
+each(2.8, function(b) if b.tH and b.tH < 0.3 and b.tC and b.tC.G < 0.2 then black += 1 else whole += 1 end end, at)
+check(black > 5 and whole == 0, `a strong fire leaves the middle black: {black} black, {whole} not`)
+local far = 0
+each(12, function(b) if b.tC and (b.pos - at).Magnitude > 5.6 then far += 1 end end, at)
+check(far == 0, "and nothing outside it: " .. far)
+-- walk away and come back: still burnt
+go(400, 0) run(3) go(0, 0) run(4)
+black = 0
+each(2.5, function(b) if b.part.Size.Y < b.h * 0.4 then black += 1 end end, at)
+check(black > 5, "the burn is still there when you come back: " .. black)
+World.send("Bless", at, { Size = 6, Strength = 1 })
+run(20)
+local healed = 0
+each(2.5, function(b) if b.tH and b.tH < 0.3 then healed += 1 end end, at)
+check(healed == 0, "a blessing makes it grow: " .. healed .. " still black")
+run(80)
+clean("fire")
+
+end
+if PART == "cut" then
+Grass.cut(at, 4) run(0.5)
+local mown = 0
+each(3.5, function(b) if (b.tH or 1) <= 0.31 then mown += 1 end end, at)
+check(mown > 5, "Grass.cut mows: " .. mown)
+run(60)
+clean("a cut")
+
+end
+if PART == "kinds" or PART == "kinds2" then
+for _, kind in if PART == "kinds" then { "Bolt", "Water", "Blast" } else { "Wind", "Frost", "Wither", "Charge" } do
+	World.send(kind, at, { Size = 8, Strength = 1, Direction = if kind == "Water" or kind == "Wind" then v3(0, 0, 1) else nil, Length = 9 })
+	run(1)
+	World.send(kind, at, { Size = 3, Strength = 0.4 })
+	run(75)
+	clean(kind)
+end
+
+end
+if PART == "ground" then
+-- warnings: low while they last, whatever else happens inside
+World.send("Warn", at, { Size = 6, Seconds = 2 }) run(1)
+local tall = 0
+each(5.5, function(b) if b.part.Size.Y > b.h * 0.35 then tall += 1 end end, at)
+for _, e in patches() do if (v3(e.p.x, at.Y, e.p.z) - at).Magnitude < 5 and e.p.entry.h > e.p.h * 0.35 then tall += 1 end end
+check(tall == 0, "a warning stays readable: " .. tall .. " too high")
+World.send("Burn", at, { Size = 3, Strength = 1 })
+run(100)
+clean("a warning with a fire in it")
+
+World.send("Press", at, { Size = 7, Seconds = 8, Strength = 1, Id = "p" }) run(5)
+World.send("Press", at, { Size = 7, Seconds = 8, Strength = 1, Id = "p" }) run(6)
+local up, down = 0, 0
+each(6, function(b) if b.push > 0.55 then down += 1 else up += 1 end end, at)
+check(down > 10 and up == 0, `a long press holds: {down} down, {up} up`)
+run(40)
+clean("a press")
+
+end
+if PART == "horse" then
+-- a horse: lower cover along its way
+root._.Size = v3(5, 4, 5)
+root._.AssemblyLinearVelocity = v3(20, 0, 0)
+for i = 0, 60 do go(i / 3, 0) run(1 / 60) end
+root._.AssemblyLinearVelocity = v3()
+local trod = 0
+for _, e in patches() do if e.p.script == "Trod" then trod += 1 end end
+check(trod >= 4, "a horse leaves its trail in the low cover: " .. trod)
+root._.Size = v3(2, 2, 1)
+go(0, 0)
+run(60)
+clean("a horse")
+
+-- a clearing for a flower
+local id = Grass.clear(at, 3) run(2)
+local low = math.huge
+for _, e in patches() do if not e.p.plant and (v3(e.p.x, at.Y, e.p.z) - at).Magnitude < 5 then low = math.min(low, e.p.entry.h / e.p.h) end end
+check(low < 0.4, "the cover is low in a clearing: " .. low)
+Grass.unclear(id) run(2)
+clean("a clearing")
+
+end
+if PART == "crowd" then
+-- a crowd of power moves at once stays inside the limits
+for i = 1, 40 do World.send("Burn", v3(i % 8 * 6 - 24, at.Y, i // 8 * 6 - 12), { Size = 5, Strength = 1 }) run(1 / 60) end
+run(1)
+check(Touch.stats().scripts <= 640, "limit of things under a touch: " .. Touch.stats().scripts)
+run(120)
+clean("forty fires")
+
+end
+if PART == "travel" then
+-- travelling: spare parts do not pile up
+local most = 0
+for i = 1, 45 do go(i * 48, i * 20) run(0.15, 0.05) most = math.max(most, made) end
+run(26) run(12, 1 / 60)
+check(select(2, Rings.stats()) == 0, "everything is placed after the ride")
+local live = Rings.stats()
+check(made < live + 4700, `spare parts were given back: {made} made at most {most}, {live} still ones shown`)
+local g2, o2 = gaps(2, 500)
+check(g2 < 0.004, `no gaps after the ride: {g2} of {o2}`)
+
+-- ground that streams in late
+loadedTo = 0 go(0, 0) run(6)
+loadedTo = math.huge run(30)
+check(gaps(2, 500) < 0.004, "ground that came late is grown over")
+
+end
+if PART == "levels" then
+for _, name in { "Lowest", "Low", "Medium", "High" } do
+	Grass.setQuality(name)
+	run(15)
+	local n = 0
+	tris = 0
+	each(70, function(b) n += 1 tris += MESH[if (b.pos - root.Position).Magnitude < 26 then "Clump1" else "Tuft1"].Tris end)
+	per = {}
+	for _, e in patches() do per[e.ring.Name] = (per[e.ring.Name] or 0) + 1 tris += MESH[e.p.name].Tris end
+	print(`{name}: {n} moving + sward {per.Sward} plants {per.Plants} broad {per.Broad} horizon {per.Horizon or 0} = {n + Rings.stats()} parts, {math.floor(tris / 1000)}k triangles`)
+	World.send("Burn", at, { Size = 4, Strength = 1 }) World.send("Warn", at, { Size = 5, Seconds = 1 }) run(100)
+	clean("fire and warning on " .. name)
+end
+end
+if PART == "old" then
+local t0 = real()
+run(10)
+print(`a frame at rest takes {math.floor((real() - t0) / 600 * 1e5) / 100} ms with these slow stand-ins`)
+Grass.stop()
+
+-- without the meadow's meshes: today's grass, untouched
+parts._.children.Broad1 = nil
+Grass.start()
+check(not Grass.meadow(), "one mesh missing: today's grass")
+run(10)
+World.send("Burn", at, { Size = 4, Strength = 1 })
+Grass.cut(at, 3)
+run(3)
+check(Grass.stats().blades > 500, "today's grass grows: " .. Grass.stats().blades)
+Grass.stop()
+end
+check(#warned == 0, "no warnings")
+print(`{checks} checks, {fails} failed`)
+if fails > 0 then error("failed") end
+"""
+
+
+def main() -> None:
+    luau = sys.argv[1] if len(sys.argv) > 1 else "luau"
+    out = [STUBS]
+    for name in NAMES:
+        code = (SHARED / f"{name}.lua").read_text().replace("--!native", "").replace("--!strict", "").replace("export type", "type")
+        out.append(f'inst("ModuleScript", "{name}", ReplicatedStorage)\nloaders.{name} = function()\n{code}\nend\n')
+    running = []
+    for part in [a for a in sys.argv[2:] if a != "--times"] or PARTS:
+        with tempfile.NamedTemporaryFile("w", suffix=".lua", delete=False) as f:
+            f.write("--!optimize 2\n" + "\n".join(out) + f'\ndo\nlocal PART, TIMES = "{part}", {str("--times" in sys.argv).lower()}\n' + TESTS + "\nend\n")
+        while sum(run.poll() is None for _, run in running) >= 4:
+            time.sleep(0.2)
+        running.append((part, subprocess.Popen([luau, "-O2", f.name], stdout=open(f.name + ".log", "w"), stderr=subprocess.STDOUT)))
+    bad = 0
+    for part, run in running:
+        run.wait()
+        text = pathlib.Path(run.args[2] + ".log").read_text()
+        print(f"== {part}\n{text}", flush=True)
+        bad += run.returncode != 0
+    sys.exit(bad)
+
+
+main()
