@@ -211,7 +211,18 @@ local function report(player: Player, c: any, out: { any })
 			local now = os.clock()
 			if lines and now - (whisperAt[player] or -1000) > R.Whisper then
 				whisperAt[player] = now
-				sayAll(player, Data.Bands[e.band].name, lines[math.random(#lines)], e.band >= 3)
+				local voices = {}
+				for id in c.offs do
+					if Data.Voices[id] and Data.Voices[id][e.band] then
+						table.insert(voices, id)
+					end
+				end
+				if #voices > 0 then
+					local id = voices[math.random(#voices)]
+					sayAll(player, Data.Officers[id].name, Data.Voices[id][e.band], e.band >= 3)
+				else
+					sayAll(player, Data.Bands[e.band].name, lines[math.random(#lines)], e.band >= 3)
+				end
 			end
 			tell:FireClient(player, "Band", e.band)
 		elseif e.kind == "hungry" then

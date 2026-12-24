@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: every number and every word about a ship's company: harbours, posts, officers and their stories, stores, ship parts, dread. No logic.
 -- Dependencies: none (plain numbers, so the offline tests run the same file).
--- Public: .Harbours, .HarbourOrder, .Posts, .PostOrder, .Officers, .OfficerOrder, .Goods, .Parts, .Items, .Ships, .Rules, .Bands.
+-- Public: .Harbours, .HarbourOrder, .Posts, .PostOrder, .Officers, .OfficerOrder, .Goods, .Parts, .Items, .Ships, .Rules, .Bands, .Whispers, .Voices.
 --
 -- Lore: from the sourcebook's chapters on Siren's End, AshenFell, StormWall, Onsrun and the Sunless Sea.
 -- The officers are our own people. Nothing here may hint at the story's secrets.
@@ -82,6 +82,19 @@ Data.Whispers = {
 	[3] = { "A lookout swears the horizon moved.", "Nobody goes below alone any more." },
 	[4] = { "Something looked back.", "They speak to the water now, and wait for it to answer." },
 }
+
+-- What an officer aboard says instead, when the deck gets uneasy (2) or afraid (3). One voice is worth more than a rumour.
+Data.Voices = {
+	Sigrun = { [2] = "“Keep her head to it. The dark only feels wide.”", [3] = "“I have turned back from less. Say the word.”" },
+	Corrin = { [2] = "“The water leans tonight.”", [3] = "“One loses the lantern first, then the memory. Keep the lantern.”" },
+	Ashka = { [2] = "“They have stopped singing. Then I will sing, and you will all be sorry.”", [3] = "“If it wants us, let it come within reach of the bows.”" },
+	Perrin = { [2] = "“That noise is the timbers. I would tell you if it were not.”", [3] = "“I have looked at the planking twice. It is not the planking.”" },
+	Maelis = { [2] = "“She creaks in the key she was built in. Worry when she stops.”", [3] = "“The ribs have gone quiet. They do that when they listen.”" },
+	Wick = { [2] = "“Let me light it early tonight.”", [3] = "“Do not look past the light. That is all I ask.”" },
+	Anselm = { [2] = "“Two came to me with nothing wrong. I gave them something for it.”", [3] = "“Sleep is the only stitch I have for this, and nobody will take it.”" },
+	Nerise = { [2] = "“She hears us. That is not the same as listening.”", [3] = "“Say her name now, or say nothing.”" },
+	Bram = { [2] = "“Hot broth, all of you. Nobody is afraid with a burnt tongue.”", [3] = "“Somebody laid one place too many. It was not me.”" },
+} :: { [string]: { [number]: string } }
 
 Data.Goods = {
 	stores = { name = "Stores", unit = "barrel", note = "Water, hard bread, salt fish", item = nil },

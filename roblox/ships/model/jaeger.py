@@ -710,8 +710,11 @@ def bell(m, frame, c, k):
 def lamp_at(id, tint, shape, light):
     """A deep-water lantern on an iron arm over the prow; its light is a mesh of its own."""
     m = fit(id, tint, "iron" if shape == "cage" else "bone", 30); g = fit(id + "Light", light, "glow", 20)
-    foot, c = V(0, 12.5 if OAK else 19.5, -43), V(0, 25.5, -56)
-    m.tube(bez([foot, foot + V(0, 8.0, -2), c + V(0, 5.6, 3), c + V(0, 4.2, 0)], 9), [.55, .5, .46, .42, .38, .34, .3, .26, .24], 6, up=(1, 0, 0))
+    # the arm stands on the snout (the oak's bowsprit), banded to it, passes the forestay on one side and holds the lamp out ahead of her
+    foot, c = V(1.0, 18.4, -60.5) if OAK else V(1.0, 12.4, -61.5), V(0, 19, -74)
+    m.tube(bez([foot, foot + V(1.6, 9.5, -1.5), c + V(.9, 9.6, 5), c + V(0, 4.2, 0)], 11), [.72, .62, .56, .5, .46, .42, .38, .35, .32, .28, .24], 6, up=(1, 0, 0))
+    m.tube([foot + V(-.4, -.9, 0), foot + V(0, 1.6, -.1)], [1.05, .85], 6, up=(1, 0, 0))
+    for z in (foot[2] - .9, foot[2] + .9): m.loft([ring(z - .35, foot[1] - (.55 if OAK else .9), 1.25 if OAK else 2.2, 1.25 if OAK else 1.75, 10, 1), ring(z + .35, foot[1] - (.5 if OAK else .8), 1.25 if OAK else 2.35, 1.25 if OAK else 1.9, 10, 1)])
     ringv = lambda y, r, n=8: [c + V(r * math.cos(a), y, r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, n + 1)[:-1]]
     m.loft([ringv(2.6, 1.7), ringv(3.3, 1.5), ringv(4.2, .3)]); m.loft([ringv(-2.0, 1.0), ringv(-1.5, 1.5)])
     g.loft([ringv(-1.5, 1.0), ringv(.4, 1.25), ringv(2.6, 1.05)])
@@ -733,17 +736,28 @@ if True:  # placed on the same lines for both hulls
         for z, w, h in ((-59.6, 2.75, 2.0), (-64, 2.2, 1.7)): m.loft([ring(z - .45, 12.2, w, h, 10, .85), ring(z + .45, 12.2, w, h, 10, .85)])
     for id, tint, path, radii, rough in (("SilentTusk", (1.25, 1.27, 1.27), [(0, -1.5, -36), (0, 1.0, -52), (0, 4.6, -66), (0, 11.0, -80)], [2.6, 2.3, 1.5, .1], 0), ("StandingTooth", (.62, .62, .58), [(0, -.5, -35), (0, 2.6, -52), (0, 6.4, -66)], [3.4, 3.1, 2.4, .7], .3)):
         tusk(fit(id, tint, "bone", 50 if not rough else 15), path, radii, 9 if not rough else 6, rough)
+        # an iron collar where it leaves the keel, two bands, and straps back along the stem
+        b = fit(id + "Dark", (.34, .31, .31), "iron", 25); P = bez(path, 33); r_ = np.interp(np.linspace(0, 1, 33), np.linspace(0, 1, len(radii)), radii)
+        for i, k, wide in ((12, 1.3, 1.5), (15, 1.2, .8), (18, 1.17, .7)):
+            u_ = P[i + 1] - P[i]; u_ /= np.linalg.norm(u_); b.tube([P[i] - u_ * wide * .5, P[i] + u_ * wide * .5], [r_[i] * k] * 2, 12, up=(1, 0, 0))
+        for side in (1, -1):
+            b.tube([P[12] + V(side * r_[12] * 1.1, 0, 0), *[V(side * (hullpoint(z / HALF, u)[0] + .35), *hullpoint(z / HALF, u)[1:]) for z, u in ((-42, .30), (-37, .32), (-31, .33))]], .75, 4, .45, up=(0, 1, 0), twist=math.pi / 4)
     m = fit("PaintedEyes", (1.2, 1.18, 1.1)); p = fit("PaintedEyesDark", (.2, .13, .13))
     for side in (1, -1):
         c, n = side_at(-.655, .76, side); oval(m, c, (2.35, 1.5), n, .5, .12, 16); oval(p, c, (.95, 1.1), n, .75, .12, 12)
-    m = fit("DrakeSkull", (.92, .88, .76), "bone", 45)
-    z0, y0 = (-46, 22.5) if OAK else (-46, 21.2)
+    # it bites into the brow of the Jaeger, lashed down; on the oak it hangs under the bowsprit, against the stem
+    m = fit("DrakeSkull", (.92, .88, .76), "bone", 45); skull0 = 0
+    z0, y0 = (-53, 12.6) if OAK else (-49.5, 19.3)
     m.loft([ring(z0 + dz, y0 + dy, w, h, 10, 1.0) for dz, dy, w, h in ((3, .6, 1.5, 1.2), (.5, .9, 2.3, 1.7), (-2.5, .5, 1.9, 1.3), (-6, -.4, 1.15, .8), (-9, -.7, .75, .6), (-10.4, -.9, .3, .3))])
     for side in (1, -1):
         m.tube(bez([(side * 1.6, y0 + 1.7, z0 + 1), (side * 3.4, y0 + 3.6, z0 + 3), (side * 4.2, y0 + 5.2, z0 + 7.5), (side * 3.4, y0 + 6.6, z0 + 11)], 9), [.8, .72, .64, .55, .46, .36, .26, .16, .05], 6)
         m.tube(bez([(side * 2.0, y0 + .1, z0 + 2), (side * 3.6, y0 + .3, z0 + 5), (side * 4.0, y0 + 1.0, z0 + 8)], 6), [.55, .48, .38, .28, .16, .04], 5)
         m.tube([(side * 1.9, y0 - .6, z0), (side * 1.2, y0 - 2.0, z0 - 4.5), (side * .3, y0 - 2.0, z0 - 9.5)], [.5, .4, .15], 5)
         for i in range(5): m.tube([(side * (1.05 - .1 * i), y0 - 1.0, z0 - 4.6 - i * 1.05), (side * (1.0 - .1 * i), y0 - 1.9, z0 - 4.9 - i * 1.05)], [.2, .02], 4)
+    if not OAK:  # down along the slope of the brow
+        turn = rotx(-math.radians(23)); at = V(0, y0, z0); m.v = [at + turn @ (V(*q_) - at) for q_ in m.v]
+    m = fit("DrakeSkullDark", (.30, .27, .27), "iron", 25)
+    for z, y, w, h in ((-46.6, 15.7, 5.2, 5.6), (-53.6, 13.9, 3.4, 2.7)) if not OAK else ((-54.5, 14.0, 2.6, 3.6),): m.loft([ring(z - .45, y, w, h, 12, 1), ring(z + .45, y + (.4 if not OAK else 0), w, h, 12, 1)])
     m = fit("WreckBell", (.50, .62, .55)); bell(m, m, (0, FORE + 5.4, -37.0), 1.25)
     m = fit("DrownedBell", (.42, .66, .55)); bell(m, m, (0, FORE + 11.0, -36.5), 1.9)
     q = np.random.default_rng(9)
@@ -756,11 +770,20 @@ if True:  # placed on the same lines for both hulls
             m.tube([(side * (hullpoint(z / HALF, u)[0] + .5), hullpoint(z / HALF, u)[1], z) for u in np.linspace(.38, .97, 7)], .55, 4, .5, up=(side, 0, 0), twist=math.pi / 4)
     skin(fit("CopperSheath", (.86, .50, .30)), .08, .50, -.9, .95, .40, 40, 6)
     m = fit("HidePlating", OLIVE); skin(m, .26, .545, -.93, .95, .55, 44, 5, .05, 2); skin(m, .83, .955, -.90, .9, .50, 44, 4, .03, 3)
-    m = fit("ShoreShellPlating", (.60, .66, .50), "bone", 50)
+    # shells laid like slates: each hangs from its hinge, the lower edge stands off the hull and covers the hinges of the row below
+    m = fit("ShoreShellPlating", (.95, .92, .78), "bone", 20); q = np.random.default_rng(6)
     for side in (1, -1):
-        for r_, u in enumerate((.34, .45, .54, .88)):
-            for j, s in enumerate(np.linspace(-.86, .88, 13)):
-                c, n = side_at(s + (.035 if r_ % 2 else -.03), u, side); oval(m, c, (3.6, 1.75), n, .25, 1.0, 9)
+        for u0, rows in ((.27, 3), (.80, 2)):
+            for row in range(rows):  # from below, so that each covers the one under it
+                u, n_ = u0 + row * .095, 15
+                for j in range(n_ + row % 2):
+                    s_ = -.88 + 1.78 * (j + (0 if row % 2 else .5)) / n_
+                    if abs(s_) > .93: continue
+                    p, n = side_at(s_, u + .095, side); al = V(*side_at(s_ + .02, u + .095, side)[0]) - p; al /= np.linalg.norm(al); n /= np.linalg.norm(n)
+                    dn = V(*side_at(s_, u, side)[0]) - p; dn /= np.linalg.norm(dn); w, l, k_ = 3.5, 3.5 + .5 * q.random(), 8
+                    fan = lambda f, lift: [p + n * (lift + (.16 if i % 2 else 0) * f) + (al * math.sin(t) * w * (f if f < .5 else .35 + .65 * f) + dn * (math.cos(t) * .5 + .5) * l * f) for i, t in enumerate(np.linspace(-1.75, 1.75, k_))]
+                    a_, b_, c_ = fan(.12, .30), fan(.62, .62), fan(1.0, .72); d_ = [x - n * .34 for x in c_]
+                    f0 = len(m.f); m.quadgrid([a_, b_, c_, d_], lambda i, j_: (j_ * .11, i * .16)); m.facing(f0, lambda p_, n=n: n)
     for id, tint, tex in (("ShodRudder", (1.0, .97, .97), "iron"), ("ShellRudder", (.86, .68, .54), "bone")):
         m = fit(id, tint, tex, 35); z = ztr(0) + 3.9
         m.box((0, -1.2, z), (1.15, 9.4, 4.6), s=.06)

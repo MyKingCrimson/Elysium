@@ -235,7 +235,16 @@ function ShipView.fit(self: any, ids: { string })
 	ShipView.lantern(self, self.lit)
 end
 
--- Her sides, at the places in ShipConfig.Planks: first the new planks from repairs at sea (three pale boards each), then holes where
+local NEW, NAIL = Color3.fromHex(ShipConfig.NewWood), Color3.fromHex(ShipConfig.Nails)
+local function sideBoard(self: any, size: Vector3, color: Color3, at: CFrame)
+	local p = plain(size, color, "SideBoard")
+	p.Material = Enum.Material.Wood
+	table.insert(self.parts, p)
+	table.insert(self.rel, at)
+	p.Parent = self.model
+end
+
+-- Her sides, at the places in ShipConfig.Planks: first the new planks from repairs at sea (three thick boards each, nailed on crooked), then holes where
 -- three boards are stove in. They ride with her other parts.
 function ShipView.planks(self: any, planks: number, holes: number)
 	local spots = ShipConfig.Planks[self.hull] or {}
@@ -255,13 +264,18 @@ function ShipView.planks(self: any, planks: number, holes: number)
 	self.planked, self.holed = planks, holes
 	for i = 1, planks + holes do
 		local s, new = spots[i], i <= planks
-		for row = -1, 1 do
-			local long = (i + row) % 2
-			local p = plain(Vector3.new(new and 0.4 or 0.2, 1.05, new and 5.8 + long * 1.2 or 2.2 + long * 1.9), new and Color3.fromHex(ShipConfig.NewWood) or Theme.Color.Bg, "SideBoard")
-			p.Material = Enum.Material.Wood
-			table.insert(self.parts, p)
-			table.insert(self.rel, CFrame.new(s.x, s.y + row * 1.12, s.z + (long - 0.5) * 0.8) * CFrame.Angles(0, s.turn, 0) * CFrame.Angles(new and row * 0.05 or 0, 0, 0))
-			p.Parent = self.model
+		local at, side = CFrame.new(s.x, s.y, s.z) * CFrame.Angles(0, s.turn, 0), math.sign(s.x)
+		for row, b in ShipConfig.Boards[i % 2 + 1] do
+			if new then
+				local board = at * CFrame.new(side * (0.1 + b[5]), b[1], b[2]) * CFrame.Angles(math.rad(b[4]), 0, 0)
+				sideBoard(self, Vector3.new(0.62, 1.15, b[3]), NEW, board)
+				if quality > 0 then -- an iron nail head near each end
+					sideBoard(self, Vector3.new(0.74, 0.26, 0.26), NAIL, board * CFrame.new(0, 0.2, b[3] / 2 - 0.55))
+					sideBoard(self, Vector3.new(0.74, 0.26, 0.26), NAIL, board * CFrame.new(0, -0.15, 0.6 - b[3] / 2))
+				end
+			else
+				sideBoard(self, Vector3.new(0.2, 1.05, 2.2 + (row + i) % 2 * 1.9), Theme.Color.Bg, at * CFrame.new(0, b[1], b[2]))
+			end
 		end
 	end
 end

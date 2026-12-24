@@ -12,30 +12,26 @@ window.voyage=async(o)=>{const k=K,T=k.T,j=o.ship,by={};j.traverse(q=>{by[q.name
  // Roblox's PointLight: falls evenly to nothing at its range. Same rule on the ship (three.js light, decay 1) and on the water (game.js, lampLight).
  const col=new T.Color(o.lampColor||'#ff5434'),lights=o.lamps.map(p=>{const l=new T.PointLight(col,0,o.range,0);l.position.set(...p);j.add(l);return l});
  const L=window.lampU;L.lampC.value.set(col.r,col.g,col.b);L.lampR.value=o.range;
- // the hands: plain figures, as in the game (ShipCrew)
- const lam=c=>k.fogged(new T.MeshLambertMaterial({color:c}));const dark=lam('#242127'),skin=lam('#a87c60'),coats=['#a39a8c','#8d8a84','#9a6a5e','#978e7e','#5f6f78'].map(lam);
- const hands=o.hands.map(([x,y,z,yaw,job],i)=>{const g=new T.Group(),c=job=='officer'?lam('#5b2f33'):coats[i%5],b=(w,h,d,x,y,z,m,p=g)=>{const q=new T.Mesh(new T.BoxGeometry(w,h,d),m);q.position.set(x,y,z);q.castShadow=q.receiveShadow=true;p.add(q);return q};
-  for(const s of[-1,1])b(.92,2,.95,s*.5,1,0,dark);const up=new T.Group();up.position.y=2;g.add(up);b(2,1.95,1.05,0,.95,0,c,up);b(2.12,1.3,1.2,0,-.25,.05,c,up);b(1.15,1.15,1.15,0,2.55,-.05,skin,up);b(1.35,.95,1.35,0,2.95,.12,c,up);b(2.05,.2,1.1,0,.2,0,dark,up);
-  const arms=[-1,1].map(s=>{const a=new T.Group();a.position.set(s*1.46,1.75,0);b(.86,1.9,.9,0,-.85,0,c,a);b(.8,.35,.84,0,-1.9,0,skin,a);up.add(a);return a});
-  if(job=='mend'){const h=b(.22,1.9,.22,0,-2.3,-.75,lam('#6a4a30'),arms[1]);h.rotation.x=Math.PI/2;b(.7,.7,1.1,0,-2.3,-1.7,lam('#4a4d55'),arms[1])}
-  if(job=='carry'){const p=b(9,.45,1.3,0,3.75,0,lam('#8a6a4a'),up);p.rotation.y=Math.PI/2}
-  g.position.set(x,y,z);g.rotation.y=yaw;j.add(g);return{g,up,arms,job,y,x,z,ph:i*1.7}});
- // repairs as in the game (ShipConfig.Planks, ShipCrew mending): a dark hole, then three pale boards over it
- const wood=k.fogged(new T.MeshLambertMaterial({map:by.Deck?.material?.map||null,color:'#a79f94'}),'float gk=texture2D(sand,vec2(vW.x+vW.z,vW.y*1.3)/9.).r;diffuseColor.rgb=vec3(.95,.74,.50)*(.70+.5*gk);');
- const dark2=k.fogged(new T.MeshLambertMaterial({color:'#14110f'}));
- const holes=(o.holes||[]).map(([x,y,z,turn,at],i)=>{const h=new T.Group();h.position.set(x,y,z);h.rotation.y=turn;j.add(h);
-  const row=(r,isNew)=>{const m=((i+1+r)%2+2)%2,p=new T.Mesh(new T.BoxGeometry(isNew?.4:.2,1.05,isNew?5.8+m*1.2:2.2+m*1.9),isNew?wood:dark2);p.position.set(isNew?Math.sign(x)*.06:Math.sign(x)*.1,r*1.12,(m-.5)*.8);p.rotation.x=isNew?r*.05:0;p.receiveShadow=true;h.add(p);return p};
-  return{old:[-1,0,1].map(r=>row(r,0)),ps:[-1,0,1].map(r=>row(r,1)),at}});
+ // the hands: Siren's End people at their work (crew.js)
+ const work=await crewAboard(j,o.crew||[]);
+ // repairs as in the game (ShipConfig.Planks, Boards): a dark hole, then three thick boards nailed over it
+ const wood=k.fogged(new T.MeshLambertMaterial({map:by.Deck?.material?.map||null}),'float gk=texture2D(sand,vec2(vW.x+vW.z,vW.y*1.3)/9.).r;diffuseColor.rgb=vec3(.150,.082,.040)*(.62+.8*gk);');
+ const dark2=k.fogged(new T.MeshLambertMaterial({color:'#14110f'})),nail=k.fogged(new T.MeshLambertMaterial({color:'#1e1a1a'}));
+ const BOARDS=[[[-1.15,-.5,6.4,3.5,.02],[.05,.7,5.2,-2.5,.18],[1.2,-.2,7,1.5,0]],[[-1.2,.6,5.4,-4,0],[-.05,-.6,7.2,2,.16],[1.1,.4,4.8,5.5,.05]]];
+ const holes=(o.holes||[]).map(([x,y,z,turn,at,gap,hit],i)=>{const h=new T.Group();h.position.set(x,y,z);h.rotation.y=turn;j.add(h);const sd=Math.sign(x),box=(w,H,d,m,p)=>{const q=new T.Mesh(new T.BoxGeometry(w,H,d),m);q.castShadow=q.receiveShadow=true;p.add(q);return q};
+  const bs=BOARDS[(i+1)%2];return{old:bs.map((b,r)=>{const q=box(.2,1.05,2.2+(r+i)%2*1.9,dark2,h);q.position.set(0,b[0],b[1]);return q}),
+   ps:bs.map(b=>{const q=box(.62,1.15,b[2],wood,h);q.position.set(sd*(.1+b[4]),b[0],b[1]);q.rotation.x=b[3]*Math.PI/180;box(.74,.26,.26,nail,q).position.set(0,.2,b[2]/2-.55);box(.74,.26,.26,nail,q).position.set(0,-.15,.6-b[2]/2);return q}),at,gap,hit,at0:[x,y,z]}});
+ // a bone bolt out of the dark and the splinters it throws, for holes that come during the scene
+ const hits=holes.filter(h=>h.hit!==undefined).map((h,i)=>{const pale2=k.fogged(new T.MeshLambertMaterial({color:'#8a6a48'})),pale=k.fogged(new T.MeshLambertMaterial({color:'#cfc6b4'})),b=new T.Mesh(new T.CylinderGeometry(.16,.3,7,7),pale),sd=Math.sign(h.at0[0]);b.rotation.z=sd*1.5;j.add(b);
+  const chips=[...Array(26)].map((_,n)=>{const r=q=>{const x=Math.sin(n*12.98+q*78.2+i*3.7)*43758.5;return x-Math.floor(x)},m=new T.Mesh(new T.BoxGeometry(.3+.35*r(1),.18,1+2.4*r(2)),pale2);j.add(m);return{m,v:[sd*(7+17*r(3)),4+13*r(4),(r(5)-.5)*20],s:r(6)*9}});return{h,b,chips,sd}});
+ const fly=t=>{for(const{h,b,chips,sd}of hits){const u=t-h.hit,[x,y,z]=h.at0;b.visible=u>-.45;b.position.set(x+sd*(u<0?-u*190+1.6:1.6),y+(u<0?u*-9:0),z);for(const c of chips){c.m.visible=u>0&&u<2.6;const y1=y+c.v[1]*u-20*u*u;c.m.position.set(x+c.v[0]*u*(1-.12*u),y1,z+c.v[2]*u);c.m.rotation.set(c.s*u*2,c.s*u,c.s)}}};
  const lit=t=>o.lit===true?1:o.lit===undefined?0:Math.max(0,Math.min(1,(t-o.lit)/.5));
  const v=new T.Vector3(),was=window.step2;
  window.step2=(t=0)=>{was(t);const a=lit(t),fl=a*(1+.05*Math.sin(t*9.1)+.04*Math.sin(t*23.7));
   for(const [m,off,on] of glow)m.material=a>.4?on:off;
   j.updateWorldMatrix(true,true);lights.forEach((l,i)=>{l.intensity=o.power*fl;l.getWorldPosition(v);L.lampP.value[i].set(v.x,v.y,v.z,o.power*fl/Math.PI*(o.onWater||1))});
-  for(const h of hands){const s=Math.sin(t*1.3+h.ph);h.up.rotation.x=.03*s;h.arms.forEach((q,i)=>{q.rotation.x=.12+.04*s});
-   if(h.job=='mend'){const c=((t*1.15+h.ph)%1),d=c<.62?c/.62:1-(c-.62)/.38;h.up.rotation.x=-.45;h.arms[1].rotation.x=.9+1.35*d;h.arms[0].rotation.x=1.05}
-   else if(h.job=='rail')h.arms.forEach(q=>q.rotation.x=.95);else if(h.job=='helm')h.arms.forEach((q,i)=>q.rotation.x=1.3+.08*Math.sin(t*.9)*(i?1:-1));
-   else if(h.job=='carry'){h.arms.forEach(q=>q.rotation.x=2.85);const u=((t+h.ph)/9)%1;h.g.position.z=h.z-26*u;h.g.position.y=h.y+Math.abs(Math.sin(t*5.5))*.18}}
-  for(const h of holes)h.ps.forEach((p,i)=>{p.visible=t>h.at+i*.12});
+  work(t+(o.from||0));
+  for(const h of holes){h.old.forEach(p=>p.visible=t>(h.hit??-1));h.ps.forEach((p,i)=>{p.visible=t>h.at+i*(h.gap||.12)})}
   for(const [q,at] of late)q.visible=t>at;
-  if(o.each)o.each(t,by,T)};
+  fly(t);if(o.each)o.each(t,by,T)};
  return by};
