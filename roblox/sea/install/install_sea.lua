@@ -209,13 +209,13 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 -- Most = how clear straight down, Open = share of it left over the open deep, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
 -- Drift = { studs across, studs a second, least share }: clearer and murkier patches that pass over what is below, so that it comes and goes,
 -- Drop = how far below the water the middle of its part hangs (drawing order), Floor = height of the dark that lies behind everything (under the deepest dive), Tone = its brightness against the region's deep colour,
--- Reach = the depth at which colour and detail, then the bare dark shape, then a light's own body are gone; open = share left in the open sea, storm = share a storm takes from it; Shape = brightness of that shape against the deep; Dim = how much darker the water round a shining body is at night; Dusk = hours from noon between day and night.
+-- Reach = the depth at which colour and detail, then the bare dark shape, then a light's own body are gone; open = share left in the open sea, storm = share a storm takes from it; Shape = brightness of that shape against the deep; Dim = how much darker the water round a shining body is at night, Unlit = how much darker the water over a near floor is at night; Dusk = hours from noon between day and night.
 -- Glow = strength of the reefs' own light at night, Cluster = { studs across one group of shining corals, light left between the groups }, Violet = share of the second colour, Breath = studs across and seconds of its slow pulse; Spots = most things painted from below, Slide = how far the line of sight is followed below the water at most, in shares of the way from the eye to the water,
 -- Halo = share of a light's shine on the clear water above it at night (half of it by day) and Shine = how far it may close that water, Gloom = how strongly a dark body darkens the water above it, Veil = { share of the water's own light left over it, share of its own colour }, Feather = { studs its edge is soft, more of it per stud of depth }, Bend = how far the slope of a wave bends the sight of it, Through = how closed the water still is over such a body, FromBelow = how closed the surface is for a swimmer looking up.
 Config.Clear = {
 	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.54, Open = 0.64, Flat = 0.1, Steep = 0.62, Rim = 0.3, Storm = 0.5, Drift = { 46, 5, 0.35 }, Drop = 400, Floor = -230, Tone = 0.75,
 	Reach = { detail = { day = 62, night = 22, open = 0.4, storm = 0.5 }, shape = { day = 90, night = 50, open = 0.62, storm = 0.4 }, light = { day = 45, night = 72, open = 0.95, storm = 0.3 } },
-	Shape = 0.3, Dim = 0.4, Dusk = { 5.4, 7 }, Glow = 0.4, Cluster = { 34, 0.12 }, Violet = 0.55, Breath = { 90, 6 }, Spots = 24, Slide = 1.5, Halo = 0.85, Shine = 0.86, Gloom = 1, Veil = { 0.34, 0.35 }, Feather = { 2, 0.1 }, Bend = 0.3, Through = 0.48, FromBelow = 0.55,
+	Shape = 0.3, Dim = 0.4, Unlit = 0.42, Dusk = { 5.4, 7 }, Glow = 0.4, Cluster = { 34, 0.12 }, Violet = 0.55, Breath = { 90, 6 }, Spots = 24, Slide = 1.5, Halo = 0.85, Shine = 0.86, Gloom = 1, Veil = { 0.34, 0.35 }, Feather = { 2, 0.1 }, Bend = 0.3, Through = 0.48, FromBelow = 0.55,
 }
 
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
@@ -2563,6 +2563,11 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		vx, vy, vz = vx / m, vy / m, vz / m
 		local path = Light.path(air, vx, vy, vz, m, X[i], Z[i], t, cell * 2 ^ (level[i] - 1))
 		local r, g, b = Light.shade(air, vx, vy, vz, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m, clear[i], low[i], path)
+		-- by day a near floor throws light back into the water; by night none comes back, and what shines there needs the dark
+		if night > 0 and shelf[i] > 0 then
+			local left = 1 - CLEARING.Unlit * night * shelf[i] * (1 - F[i])
+			r, g, b = r * left, g * left, b * left
+		end
 		-- the reefs glow by themselves in the dark, in slow breaths
 		if look[14] > 0.02 and night > 0 then
 			local BREATH = CLEARING.Breath
@@ -4705,7 +4710,7 @@ UI.Sea = {
 	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"), rain = hex("#7C848E"),
 	-- the sky as the water mirrors it, by the hour (the mist look's haze, a little greyer): low beside the sun, low away from it, overhead; road = strength of the sun's road
 	Sky = {
-		{ hour = 0, toward = hex("#5A6C94"), away = hex("#3E4C78"), high = hex("#222B52"), sun = hex("#B4C8F0"), road = 0.35 },
+		{ hour = 0, toward = hex("#5A6C94"), away = hex("#3E4C78"), high = hex("#222B52"), sun = hex("#B4C8F0"), road = 0.18 },
 		{ hour = 5.5, toward = hex("#8C86A8"), away = hex("#56628E"), high = hex("#36427A"), sun = hex("#D8C8D8"), road = 0.3 },
 		{ hour = 7.2, toward = hex("#ECDEC8"), away = hex("#7688C4"), high = hex("#7C82B8"), sun = hex("#FFEBCE"), road = 1 },
 		{ hour = 11, toward = hex("#F0E6D2"), away = hex("#9CA0C4"), high = hex("#7EA6BE"), sun = hex("#FFEED4"), road = 0.7 },

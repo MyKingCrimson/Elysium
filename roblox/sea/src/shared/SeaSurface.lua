@@ -416,6 +416,11 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		vx, vy, vz = vx / m, vy / m, vz / m
 		local path = Light.path(air, vx, vy, vz, m, X[i], Z[i], t, cell * 2 ^ (level[i] - 1))
 		local r, g, b = Light.shade(air, vx, vy, vz, NX[i], NY[i], NZ[i], thin[i], look[10], look[11], look[12], WR[i], WG[i], WB[i], max(F[i], M[i]), m, clear[i], low[i], path)
+		-- by day a near floor throws light back into the water; by night none comes back, and what shines there needs the dark
+		if night > 0 and shelf[i] > 0 then
+			local left = 1 - CLEARING.Unlit * night * shelf[i] * (1 - F[i])
+			r, g, b = r * left, g * left, b * left
+		end
 		-- the reefs glow by themselves in the dark, in slow breaths
 		if look[14] > 0.02 and night > 0 then
 			local BREATH = CLEARING.Breath
