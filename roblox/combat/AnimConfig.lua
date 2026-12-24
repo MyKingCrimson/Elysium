@@ -89,8 +89,9 @@ C.Input = {
 C.Step = {
 	Gap = 3, -- (proposed) studs between the middles of the two: an arm's length
 	GapOf = { -- what only wounds closer up: a move's id, or what it strikes with (Movesets `src`)
-		Shoulder = 1.8, Body = 2.1, Head = 2.2, LKnee = 1.9, RKnee = 1.9, LElbow = 2.4, RElbow = 2.2,
-		Dagger3 = 2.5, Silat3 = 2.6, SilatSprint = 2.7, KaliRedonda = 2.6, Fist3 = 2.7, Spear2 = 1.8,
+		Shoulder = 1.8, Body = 1.8, Head = 1.9, LKnee = 1.8, RKnee = 1.8, LElbow = 2.2, RElbow = 2,
+		Dagger3 = 2.5, DaggerKick = 2.5, Silat3 = 2.4, SilatSprint = 2.7, Kali3 = 2.8, KaliRedonda = 2.6, Spear2 = 1.8,
+		Brawl2 = 2.7, MuayTeep = 2.5, Fist2 = 2.7, Fist3 = 2.5, FistHeavy = 2.6,
 	},
 	Beside = 1.5, -- a body whose middle lies further beside the way than this doesn't stop it
 	Height = 4, -- nor does one this far above or below

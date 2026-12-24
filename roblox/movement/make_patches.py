@@ -6,6 +6,7 @@ FILES = {
     "ReplicatedStorage.Locomotion": "src/shared/Locomotion.lua",
     "ReplicatedStorage.MoveBank": "src/shared/MoveBank.lua",
     "ReplicatedStorage.AnimConfig": "combat/AnimConfig.lua",
+    "ReplicatedStorage.Kinematics": "combat/Kinematics.lua", # the grip in the fist (PR 53): always together with CombatServer below
     "ReplicatedStorage.Parkour": "parkour/Parkour.lua",
     "StarterPlayer.StarterPlayerScripts.ParkourClient": "parkour/ParkourClient.client.lua",
     "StarterPlayer.StarterPlayerScripts.CombatClient": "src/client/CombatClient.client.lua",
@@ -18,6 +19,9 @@ KEEP = {"StarterPlayer.StarterPlayerScripts.CombatClient": [(
     "	if not (char and char.Parent and info) then return end\n")]}
 # Modules where the game is ahead of this branch (ClothData holds every armour's hems): only the named lines of the repo go in, after the line before them.
 LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", ["	GroundGap = ", "	GroundTumble = "])}
+
+SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
+    ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.held(def) * ")])}
 
 def hunks(old, new):
     a, b = old.splitlines(True), new.splitlines(True)
@@ -51,4 +55,10 @@ for path, (file, starts) in LINES.items():
     if new in old: continue
     assert old.count(before) == 1 and not any(s in old for s in starts), path
     patches.append([path, [(before, before + new)]]); print(path, len(at), "lines")
+for path, (file, swaps) in SWAPS.items():
+    old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); new = (root / file).read_text(encoding="utf-8")
+    assert all(old.count(a) == 1 and a not in new and b in new for a, b in swaps), path
+    tail = lambda a: old[old.index(a) + len(a):].split(" ", 2)[:2] # the first words after it, so that the new text is told from the old
+    patches.append([path, [(a + " ".join(tail(a)), b + " ".join(tail(a))) for a, b in swaps]]); print(path, len(swaps), "lines")
+    assert not any(b in old for a, b in patches[-1][1]), path
 (here / "patches.json").write_text(json.dumps(patches, indent=0), encoding="utf-8")
