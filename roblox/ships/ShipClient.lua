@@ -34,6 +34,7 @@ local CFG = {
 	Rail = 4.5, -- studs above her deck at which feet clear the rail
 	Climb = 11, -- studs a second over the rail to the plank and back
 	Bind = "ElysiumShipHelm",
+	Ahead = 0.5, -- cosine of how far aside one may look and still have the sails see-through
 	FarStep = 900, -- studs beyond which a ship is drawn at a third of the frames
 }
 
@@ -440,7 +441,9 @@ end
 local cameraWas: Enum.CameraType? = nil
 local seen: any = { look = look, sea = nil }
 local foeAt = { x = 0, z = 0 }
+local sightFrom: Vector3? = nil -- the captain's eye in ship space while looking ahead
 local function camera(now: number, dt: number)
+	sightFrom = nil
 	local ship = mine and ships[mine]
 	local lens = workspace.CurrentCamera
 	if not helm or not ship or not lens then
@@ -461,6 +464,9 @@ local function camera(now: number, dt: number)
 	lens.CameraType = Enum.CameraType.Scriptable
 	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, roll)
 	lens.FieldOfView = fov
+	if not aiming and math.cos(look.yaw) > CFG.Ahead then
+		sightFrom = Vector3.new(ShipSim.toShip(seen.pose, x, y, z))
+	end
 end
 
 local bookOpen = false
@@ -724,6 +730,7 @@ local function frame(dt: number)
 				pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 			end
 			local cf = ship.view:pose(pose, s, now)
+			ship.view:clear(id == mine and sightFrom or nil, dt)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
 			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, ship.mending, ShipClient.stage(ship))

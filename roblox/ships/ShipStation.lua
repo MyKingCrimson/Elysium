@@ -27,7 +27,7 @@ local CFG = {
 	Priority = 2900, -- over walking and fighting, under the wheel
 	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second: the same as at the wheel
 	Level = 0.17, -- level sight is a shot at middle range, as at the wheel
-	Behind = 7.5, Above = 6.5, Aside = 2.6, -- where a gunner's eye is, from the post
+	Behind = 8.5, Above = 8.5, -- where a gunner's eye is, from the post: straight behind, over the head
 	Turn = math.rad(58), -- how far a gunner may look to each side of the bows
 	Knock = 0.75, -- seconds between two blows of the hammer
 	Marks = 8,
@@ -457,7 +457,7 @@ local function aimCamera(ship: any, dt: number)
 	local place, pose = Muster.post(ship.hull, post), ship.predict.pose
 	-- the eye goes with the deck, the sight stays level: the ship rolls under the gunner
 	local sin, cos = math.sin(look.yaw), math.cos(look.yaw)
-	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind + cos * CFG.Aside, place.y + CFG.Above, place.z + cos * CFG.Behind - sin * CFG.Aside)
+	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind, place.y + CFG.Above, place.z + cos * CFG.Behind)
 	lens.CameraType = Enum.CameraType.Scriptable
 	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, pose.yaw + look.yaw, 0) * CFrame.Angles(look.pitch, 0, pose.roll * 0.15)
 	local w = ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)

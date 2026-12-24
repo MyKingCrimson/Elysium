@@ -2071,7 +2071,7 @@ local CFG = {
 	Follow = 5, -- how quickly it is brought back (1/s)
 	Wider = 0.14, -- how much further back she stands meanwhile
 	Ahead = 1.4, WaveFrom = 5, WaveFull = 18, -- a wave that stands this much higher, this many ship lengths ahead, is one the captain must see past the sails
-	PeekSide = 0.3, PeekUp = 7, PeekOut = 1.3, PeekBack = 0.45, -- ship lengths to the side, studs up, and how quickly there and back (1/s)
+	PeekUp = 0.2, PeekMax = 26, PeekOut = 1.3, PeekBack = 0.45, -- ship lengths up, studs at most, and how quickly there and back (1/s). Never to the side: the captain stays in the middle
 	Kick = 1.3, KickRoll = 0.022, KickEase = 11, -- studs, radians, 1/s: one push, no shaking
 }
 
@@ -2081,7 +2081,7 @@ export type View = {
 	foe: { x: number, z: number }?, aspect: number, sea: (number, number) -> number,
 }
 export type Cam = {
-	yaw: number, y: number, hold: number, wide: number, kick: number, side: number, peek: number, peekSide: number,
+	yaw: number, y: number, hold: number, wide: number, kick: number, side: number, peek: number,
 	foeId: number?, foeTill: number, touchedAt: number,
 }
 
@@ -2092,7 +2092,7 @@ local function wrap(a: number): number
 end
 
 function ShipCamera.new(yaw: number, y: number): Cam
-	return { yaw = yaw, y = y, hold = -1, wide = 0, kick = 0, side = 1, peek = 0, peekSide = 1, foeId = nil, foeTill = -1, touchedAt = -1 }
+	return { yaw = yaw, y = y, hold = -1, wide = 0, kick = 0, side = 1, peek = 0, foeId = nil, foeTill = -1, touchedAt = -1 }
 end
 
 -- weight 0 to 1. Blows that arrive together make one kick, not a rattle.
@@ -2126,13 +2126,10 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 	c.wide += ((holding and 1 or 0) - c.wide) * (1 - exp(-dt * 2.5))
 	c.kick *= exp(-dt * CFG.KickEase)
 
-	-- a sea is coming up over the bow and the sails hide it: step out to the side and a little higher, then come back slowly
+	-- a sea is coming up over the bow and the sails hide it: rise above it, then come down slowly
 	local ahead = hull.length * CFG.Ahead
 	local wave = v.sea(pose.x - sin(pose.yaw) * ahead, pose.z - cos(pose.yaw) * ahead) - v.sea(pose.x, pose.z)
 	local peek = cos(look.yaw) > 0.7 and not v.aiming and clamp((wave - CFG.WaveFrom) / (CFG.WaveFull - CFG.WaveFrom), 0, 1) or 0
-	if c.peek < 0.05 and abs(look.yaw) > 0.05 then
-		c.peekSide = look.yaw > 0 and 1 or -1 -- on the side she already looks past
-	end
 	c.peek += (peek - c.peek) * (1 - exp(-dt * (peek > c.peek and CFG.PeekOut or CFG.PeekBack)))
 
 	local function stand(): (number, number, number)
@@ -2140,8 +2137,7 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 		local broad = abs(sin(look.yaw))
 		local back = (hull.length * 0.62 + CFG.Back + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
 		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.4)
-		local out = hull.length * CFG.PeekSide * c.peek * c.peekSide
-		return pose.x + sin(yaw) * back + cos(yaw) * out, c.y + up + CFG.PeekUp * c.peek, pose.z + cos(yaw) * back - sin(yaw) * out
+		return pose.x + sin(yaw) * back, c.y + up + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek, pose.z + cos(yaw) * back
 	end
 
 	local x, y, z = stand()
@@ -3395,7 +3391,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipView', class = 'ModuleSc
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -3420,6 +3416,7 @@ local CFG = {
 	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
 	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
 	MastDrop = 1.6, -- studs/s2 it sinks with
+	ClearSail = 0.78, ClearMast = 0.6, ClearEase = 6, ClearStep = 0.02, ClearRoom = 5, -- how see-through what hides the bow or the horizon from the wheel becomes, how fast (1/s), the smallest change drawn, studs of free sight above the horizon
 }
 
 local ShipView = {}
@@ -3559,9 +3556,16 @@ function ShipView.new(id: number, hullId: string): any
 	local parts, rel, sails, spars = {}, {}, {}, {}
 	-- the mesh model is stored in ship space: a part's CFrame is its place on the ship
 	local cloth, marks = {}, {}
+	local hiding = {} -- cloth and masts that can stand between the captain and the bow
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = true
+			local mast = string.find(p.Name, "^Mast") ~= nil or p:GetAttribute("Falls") == true
+			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Mark") then
+				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearSail, now = 0, drawn = 0 })
+			elseif mast then
+				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearMast, now = 0, drawn = 0 })
+			end
 			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Furled") or p.Name == "Pennant" then
 				table.insert(cloth, p)
 			elseif string.find(p.Name, "^Mark") then -- the house mark, painted on the sail of the same name: it goes where that goes
@@ -3598,7 +3602,7 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
-		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, planked = 0, holed = 0,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0,
 	}, ShipView)
 end
 
@@ -3763,6 +3767,36 @@ function ShipView.mastUp(self: any)
 	if self.mast then
 		self.mast = nil
 		showSpars(self, true)
+	end
+end
+
+-- What stands between the eye at the wheel and the bow or the horizon ahead turns see-through, for this player only. eye: in ship space, nil when nobody here steers or looks ahead.
+function ShipView.clear(self: any, eye: Vector3?, dt: number)
+	if not eye and not self.cleared then
+		return
+	end
+	local hull = ShipConfig.hull(self.hull)
+	local bow = -hull.length / 2
+	self.cleared = eye ~= nil
+	for _, h in self.hiding do
+		local goal = 0
+		if eye then
+			local at: Vector3 = h.rel.Position
+			local k = math.clamp((eye.Z - at.Z) / math.max(eye.Z - bow, 1), 0, 1)
+			local low = eye.Y + (hull.deck - eye.Y) * k -- the line of sight down to the bow
+			if at.Z < eye.Z and at.Y - h.size.Y / 2 < eye.Y + CFG.ClearRoom and at.Y + h.size.Y / 2 > low then
+				goal = h.most
+			end
+		end
+		h.now += (goal - h.now) * (1 - math.exp(-dt * CFG.ClearEase))
+		if math.abs(h.now - goal) < CFG.ClearStep then
+			h.now = goal
+		end
+		if math.abs(h.now - h.drawn) >= CFG.ClearStep or (h.now == goal and h.drawn ~= goal) then
+			h.drawn = h.now
+			h.part.LocalTransparencyModifier = h.now
+		end
+		self.cleared = self.cleared or h.drawn > 0
 	end
 end
 
@@ -4034,6 +4068,7 @@ local CFG = {
 	Rail = 4.5, -- studs above her deck at which feet clear the rail
 	Climb = 11, -- studs a second over the rail to the plank and back
 	Bind = "ElysiumShipHelm",
+	Ahead = 0.5, -- cosine of how far aside one may look and still have the sails see-through
 	FarStep = 900, -- studs beyond which a ship is drawn at a third of the frames
 }
 
@@ -4440,7 +4475,9 @@ end
 local cameraWas: Enum.CameraType? = nil
 local seen: any = { look = look, sea = nil }
 local foeAt = { x = 0, z = 0 }
+local sightFrom: Vector3? = nil -- the captain's eye in ship space while looking ahead
 local function camera(now: number, dt: number)
+	sightFrom = nil
 	local ship = mine and ships[mine]
 	local lens = workspace.CurrentCamera
 	if not helm or not ship or not lens then
@@ -4461,6 +4498,9 @@ local function camera(now: number, dt: number)
 	lens.CameraType = Enum.CameraType.Scriptable
 	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, roll)
 	lens.FieldOfView = fov
+	if not aiming and math.cos(look.yaw) > CFG.Ahead then
+		sightFrom = Vector3.new(ShipSim.toShip(seen.pose, x, y, z))
+	end
 end
 
 local bookOpen = false
@@ -4724,6 +4764,7 @@ local function frame(dt: number)
 				pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 			end
 			local cf = ship.view:pose(pose, s, now)
+			ship.view:clear(id == mine and sightFrom or nil, dt)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
 			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, ship.mending, ShipClient.stage(ship))
@@ -6506,7 +6547,7 @@ local CFG = {
 	Priority = 2900, -- over walking and fighting, under the wheel
 	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second: the same as at the wheel
 	Level = 0.17, -- level sight is a shot at middle range, as at the wheel
-	Behind = 7.5, Above = 6.5, Aside = 2.6, -- where a gunner's eye is, from the post
+	Behind = 8.5, Above = 8.5, -- where a gunner's eye is, from the post: straight behind, over the head
 	Turn = math.rad(58), -- how far a gunner may look to each side of the bows
 	Knock = 0.75, -- seconds between two blows of the hammer
 	Marks = 8,
@@ -6936,7 +6977,7 @@ local function aimCamera(ship: any, dt: number)
 	local place, pose = Muster.post(ship.hull, post), ship.predict.pose
 	-- the eye goes with the deck, the sight stays level: the ship rolls under the gunner
 	local sin, cos = math.sin(look.yaw), math.cos(look.yaw)
-	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind + cos * CFG.Aside, place.y + CFG.Above, place.z + cos * CFG.Behind - sin * CFG.Aside)
+	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind, place.y + CFG.Above, place.z + cos * CFG.Behind)
 	lens.CameraType = Enum.CameraType.Scriptable
 	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, pose.yaw + look.yaw, 0) * CFrame.Angles(look.pitch, 0, pose.roll * 0.15)
 	local w = ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)

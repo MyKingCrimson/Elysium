@@ -54,16 +54,19 @@ check("no half turn for a foe behind us", math.abs(back) < 1e-6)
 do
 	local now, cam, high = 0, ShipCamera.new(0, 0), 0
 	local view = { pose = { x = 0, y = 0, z = 0, yaw = 0, roll = 0 }, hull = "Jaeger", sail = 2, look = { yaw = 0, pitch = 0 }, aiming = false, foe = nil, aspect = 16 / 9, sea = function(_, z) return z < -100 and high or 0 end }
-	local far, fastest, last, gone = 0, 0, 0, 0
+	local far, fastest, last, gone, aside = 0, 0, 0, 0, 0
+	local rest = select(2, ShipCamera.frame(ShipCamera.new(0, 0), 0, 1 / 60, view))
 	for i = 1, 60 * 14 do
 		now += 1 / 60
 		high = i < 240 and 20 or 0
-		local x = ShipCamera.frame(cam, now, 1 / 60, view)
+		local x, y = ShipCamera.frame(cam, now, 1 / 60, view)
+		aside = math.max(aside, math.abs(x))
+		x = y - rest
 		far, fastest = math.max(far, math.abs(x)), math.max(fastest, math.abs(x - last) * 60)
 		last = x
 		if i == 300 then gone = math.abs(x) end
 	end
-	check("steps aside for a wave the sails hide, and comes back slowly", far > 24 and fastest < 45 and gone > 15 and math.abs(last) < 2, string.format("%.0f studs, %.0f a second at most, still %.0f after one second", far, fastest, gone))
+	check("rises above a wave the sails hide, never to the side, and comes down slowly", aside < 1e-6 and far > 15 and fastest < 45 and gone > 9 and math.abs(last) < 2, string.format("%.0f studs, %.0f a second at most, still %.0f after one second", far, fastest, gone))
 end
 
 print(fails == 0 and "ALL OK" or fails .. " FAILED")

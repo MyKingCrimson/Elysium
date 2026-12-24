@@ -18,7 +18,7 @@ local CFG = {
 	Follow = 5, -- how quickly it is brought back (1/s)
 	Wider = 0.14, -- how much further back she stands meanwhile
 	Ahead = 1.4, WaveFrom = 5, WaveFull = 18, -- a wave that stands this much higher, this many ship lengths ahead, is one the captain must see past the sails
-	PeekSide = 0.3, PeekUp = 7, PeekOut = 1.3, PeekBack = 0.45, -- ship lengths to the side, studs up, and how quickly there and back (1/s)
+	PeekUp = 0.2, PeekMax = 26, PeekOut = 1.3, PeekBack = 0.45, -- ship lengths up, studs at most, and how quickly there and back (1/s). Never to the side: the captain stays in the middle
 	Kick = 1.3, KickRoll = 0.022, KickEase = 11, -- studs, radians, 1/s: one push, no shaking
 }
 
@@ -28,7 +28,7 @@ export type View = {
 	foe: { x: number, z: number }?, aspect: number, sea: (number, number) -> number,
 }
 export type Cam = {
-	yaw: number, y: number, hold: number, wide: number, kick: number, side: number, peek: number, peekSide: number,
+	yaw: number, y: number, hold: number, wide: number, kick: number, side: number, peek: number,
 	foeId: number?, foeTill: number, touchedAt: number,
 }
 
@@ -39,7 +39,7 @@ local function wrap(a: number): number
 end
 
 function ShipCamera.new(yaw: number, y: number): Cam
-	return { yaw = yaw, y = y, hold = -1, wide = 0, kick = 0, side = 1, peek = 0, peekSide = 1, foeId = nil, foeTill = -1, touchedAt = -1 }
+	return { yaw = yaw, y = y, hold = -1, wide = 0, kick = 0, side = 1, peek = 0, foeId = nil, foeTill = -1, touchedAt = -1 }
 end
 
 -- weight 0 to 1. Blows that arrive together make one kick, not a rattle.
@@ -73,13 +73,10 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 	c.wide += ((holding and 1 or 0) - c.wide) * (1 - exp(-dt * 2.5))
 	c.kick *= exp(-dt * CFG.KickEase)
 
-	-- a sea is coming up over the bow and the sails hide it: step out to the side and a little higher, then come back slowly
+	-- a sea is coming up over the bow and the sails hide it: rise above it, then come down slowly
 	local ahead = hull.length * CFG.Ahead
 	local wave = v.sea(pose.x - sin(pose.yaw) * ahead, pose.z - cos(pose.yaw) * ahead) - v.sea(pose.x, pose.z)
 	local peek = cos(look.yaw) > 0.7 and not v.aiming and clamp((wave - CFG.WaveFrom) / (CFG.WaveFull - CFG.WaveFrom), 0, 1) or 0
-	if c.peek < 0.05 and abs(look.yaw) > 0.05 then
-		c.peekSide = look.yaw > 0 and 1 or -1 -- on the side she already looks past
-	end
 	c.peek += (peek - c.peek) * (1 - exp(-dt * (peek > c.peek and CFG.PeekOut or CFG.PeekBack)))
 
 	local function stand(): (number, number, number)
@@ -87,8 +84,7 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 		local broad = abs(sin(look.yaw))
 		local back = (hull.length * 0.62 + CFG.Back + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
 		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.4)
-		local out = hull.length * CFG.PeekSide * c.peek * c.peekSide
-		return pose.x + sin(yaw) * back + cos(yaw) * out, c.y + up + CFG.PeekUp * c.peek, pose.z + cos(yaw) * back - sin(yaw) * out
+		return pose.x + sin(yaw) * back, c.y + up + math.min(hull.length * CFG.PeekUp, CFG.PeekMax) * c.peek, pose.z + cos(yaw) * back
 	end
 
 	local x, y, z = stand()

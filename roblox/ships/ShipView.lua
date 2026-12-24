@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -26,6 +26,7 @@ local CFG = {
 	MastFlat = 1.86, -- radians the broken mast has turned when its top lies in the water
 	MastGone = 5, -- seconds a mast that was cut loose is still seen going down
 	MastDrop = 1.6, -- studs/s2 it sinks with
+	ClearSail = 0.78, ClearMast = 0.6, ClearEase = 6, ClearStep = 0.02, ClearRoom = 5, -- how see-through what hides the bow or the horizon from the wheel becomes, how fast (1/s), the smallest change drawn, studs of free sight above the horizon
 }
 
 local ShipView = {}
@@ -165,9 +166,16 @@ function ShipView.new(id: number, hullId: string): any
 	local parts, rel, sails, spars = {}, {}, {}, {}
 	-- the mesh model is stored in ship space: a part's CFrame is its place on the ship
 	local cloth, marks = {}, {}
+	local hiding = {} -- cloth and masts that can stand between the captain and the bow
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = true
+			local mast = string.find(p.Name, "^Mast") ~= nil or p:GetAttribute("Falls") == true
+			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Mark") then
+				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearSail, now = 0, drawn = 0 })
+			elseif mast then
+				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearMast, now = 0, drawn = 0 })
+			end
 			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Furled") or p.Name == "Pennant" then
 				table.insert(cloth, p)
 			elseif string.find(p.Name, "^Mark") then -- the house mark, painted on the sail of the same name: it goes where that goes
@@ -204,7 +212,7 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
-		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, planked = 0, holed = 0,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0,
 	}, ShipView)
 end
 
@@ -369,6 +377,36 @@ function ShipView.mastUp(self: any)
 	if self.mast then
 		self.mast = nil
 		showSpars(self, true)
+	end
+end
+
+-- What stands between the eye at the wheel and the bow or the horizon ahead turns see-through, for this player only. eye: in ship space, nil when nobody here steers or looks ahead.
+function ShipView.clear(self: any, eye: Vector3?, dt: number)
+	if not eye and not self.cleared then
+		return
+	end
+	local hull = ShipConfig.hull(self.hull)
+	local bow = -hull.length / 2
+	self.cleared = eye ~= nil
+	for _, h in self.hiding do
+		local goal = 0
+		if eye then
+			local at: Vector3 = h.rel.Position
+			local k = math.clamp((eye.Z - at.Z) / math.max(eye.Z - bow, 1), 0, 1)
+			local low = eye.Y + (hull.deck - eye.Y) * k -- the line of sight down to the bow
+			if at.Z < eye.Z and at.Y - h.size.Y / 2 < eye.Y + CFG.ClearRoom and at.Y + h.size.Y / 2 > low then
+				goal = h.most
+			end
+		end
+		h.now += (goal - h.now) * (1 - math.exp(-dt * CFG.ClearEase))
+		if math.abs(h.now - goal) < CFG.ClearStep then
+			h.now = goal
+		end
+		if math.abs(h.now - h.drawn) >= CFG.ClearStep or (h.now == goal and h.drawn ~= goal) then
+			h.drawn = h.now
+			h.part.LocalTransparencyModifier = h.now
+		end
+		self.cleared = self.cleared or h.drawn > 0
 	end
 end
 

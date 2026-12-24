@@ -12,7 +12,9 @@ local hulls = storage.ShipMeshes
 local function mesh(parent, name) local p = Instance.new("MeshPart", parent) p.Name = name return p end
 mesh(hulls.Jaeger, "Hull") mesh(hulls.Jaeger, "Lamp") mesh(hulls.Jaeger, "RibBow")
 local sail = mesh(hulls.Jaeger, "SailMain") sail:SetAttribute("OpensFrom", 0) sail:SetAttribute("OpensTo", 1) sail.Size = Vector3.new(30, 20, 6)
-local mark = mesh(hulls.Jaeger, "MarkMain") mark.Size = Vector3.new(30, 20, 6.2)
+sail.CFrame = CFrame.new(0, 32, -10)
+local top = mesh(hulls.Jaeger, "SailTop") top:SetAttribute("OpensFrom", 0) top:SetAttribute("OpensTo", 1) top.Size, top.CFrame = Vector3.new(20, 14, 4), CFrame.new(0, 90, -10)
+local mark = mesh(hulls.Jaeger, "MarkMain") mark.Size = Vector3.new(30, 20, 6.2) mark.CFrame = sail.CFrame
 local fits = Instance.new("Model", hulls) fits.Name = "JaegerFits"
 for _, n in { "Fit_RedLantern", "Fit_RedLanternLight", "Fit_IronBeak" } do mesh(fits, n) end
 Instance.new("SurfaceAppearance", hulls).Name = "Pale"
@@ -36,6 +38,11 @@ local key = { UserInputType = Enum.UserInputType.Keyboard }
 for _ = 1, 4 do cas.BOUND.ShipSailUp("ShipSailUp", B, key) end
 frames(200)
 local model = workspace.ClientShips.Ship1
+assert((model.SailMain.LocalTransparencyModifier or 0) > 0.7 and (model.MarkMain.LocalTransparencyModifier or 0) > 0.7 and (model.SailTop.LocalTransparencyModifier or 0) == 0, "the sail before the captain turns see-through, the high one stays")
+do
+	local eye = ShipSim.toShip(s, workspace.CurrentCamera.CFrame.Position.X, workspace.CurrentCamera.CFrame.Position.Y, workspace.CurrentCamera.CFrame.Position.Z)
+	print("camera beside the middle by", eye)
+end
 assert(model:FindFirstChild("Fit_RedLantern") and not model:FindFirstChild("Fit_IronBeak"), "fitted parts")
 assert((model.MarkMain.CFrame.Position - model.SailMain.CFrame.Position).Magnitude < 0.01 and model.MarkMain.Size.Y == model.SailMain.Size.Y and not model.MarkMain:FindFirstChild("Pale"), "the mark rides on its sail, undyed")
 assert(model.SailMain:FindFirstChild("Pale") and model.RibBow:FindFirstChild("Pale"), "dyed")
@@ -50,6 +57,7 @@ assert(cas.BOUND.ShipFire("ShipFire", B, { UserInputType = Enum.UserInputType.Mo
 cas.BOUND.ShipBook("ShipBook", B, key) frames(1) assert(uis.MouseBehavior == Enum.MouseBehavior.LockCenter, "mouse is back at the wheel")
 ev:Fire("fitted", 1, { "IronBeak" }) frames(2) assert(model:FindFirstChild("Fit_IronBeak") and not model:FindFirstChild("Fit_RedLantern") and model.SailMain:FindFirstChild("Pale").Color.R == Color3.fromHex(require(storage.ShipConfig).Cloth).R, "refit")
 char:SetAttribute("SeaSwim", true) frames(1) assert(Client.aboard() == nil and not Client.atHelm(), "overboard")
+frames(120) assert(model.SailMain.LocalTransparencyModifier == 0, "whole again once nobody steers")
 char:SetAttribute("SeaSwim", nil) ev:Fire("board", 1, 8.5, 8.1, 0) frames(2) assert(Client.aboard() == 1, "back aboard")
 folder.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 1700, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 1, 0, false, 64 + 128 + 256 * 2) frames(30)
 local function planks() local n = 0 for _, p in model:GetChildren() do if p.Name == "SideBoard" then n += 1 end end return n end
