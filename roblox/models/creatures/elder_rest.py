@@ -205,7 +205,7 @@ def clusters() -> list:
     m, (nu, nv) = Mesh(), (300, 700)
     v = hill(np.linspace(.01, 1, nu)[:, None], 2 * np.pi * np.arange(nv)[None] / nv)[0]
     m.grid(nu, nv, lambda i, j: (v[i, j], (0, 0, 0), 0), (0, 0, 1, 1), closed=True, flip=True)
-    return [Cluster.on(m, weigh=weigh_hill, home=f"Around{k + 1}", **c) for k, c in enumerate(CLUSTERS)]
+    return [Cluster.on(m, weigh=weigh_hill, home=f"Around{k + 1}", bright=1.4, **c) for k, c in enumerate(CLUSTERS)]
 
 
 def weigh_skin(v):

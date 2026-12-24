@@ -155,12 +155,13 @@ class Cluster:
 
     ground(x, y) = how high the body's own skin lies over the plane at centre. size = half the width of the largest, in studs; sizes = shares of it.
     shut = numbers of those that are nearly closed. carried = {bone: weight} of the skin it sits on; the first bone also carries the eyes.
+    bright = how much wider the lights are, for a creature that is seen from afar; up to 1.4.
     plain = for a small creature: every way in is one funnel with its rims painted on, turned by one joint."""
     CELLS, EDGE = 260, 1.05  # EDGE: how far the patch reaches past the holes, in sizes of the nearest
 
-    def __init__(self, centre, axes, ground, size, sizes, seed, skin, carried, shape=(1, 1), spread=.24, deep=1.45, raised=.10, shut=(), first=1, rough=.8, plain=False):
+    def __init__(self, centre, axes, ground, size, sizes, seed, skin, carried, shape=(1, 1), spread=.24, deep=1.45, raised=.10, shut=(), first=1, rough=.8, plain=False, bright=1.0):
         from scipy.ndimage import gaussian_filter, map_coordinates
-        self.centre, self.axes, self.size, self.skin, self.carried, self.first, self.deep, self.rough, self.plain = centre, axes, size, skin, carried, first, deep, rough, plain
+        self.centre, self.axes, self.size, self.skin, self.carried, self.first, self.deep, self.rough, self.plain, self.bright = centre, axes, size, skin, carried, first, deep, rough, plain, bright
         a, b, out = axes
         rs = np.random.RandomState(seed + 50)
         spots = _packed(sizes, seed, shape) * size
@@ -427,7 +428,7 @@ class Cluster:
         p = deep(disc(end, .19 * v), -.08 + 0 * v)
         found.append(Sheet(p, np.broadcast_to(rgb(LIGHT[0]), p.shape), .5, {joints[-1]: np.ones(p.shape[:2])}, eye.out, pick(40, (0, 1)), keep[::2], True))
         shine = np.exp(-(v / .75) ** 2) * np.ones_like(t)
-        p = deep(disc(end, .13 * v), -.10 - LIGHT_RISE * v ** 2)
+        p = deep(disc(end, .13 * self.bright * v), -.10 - LIGHT_RISE * v ** 2)
         found.append(Sheet(p, mix(LIGHT, shine), .5, {self.light(k): np.ones(p.shape[:2])}, eye.out, pick(40, (0, .5, 1)), keep[::2], True, 2.0, shine))
         return found
 

@@ -148,7 +148,7 @@ def folds(u, turn):
     return p, .14 + .80 * f * (.8 + .2 * np.sin(2 * th + 5 * u)) + .05 * np.sin(9 * th + 9 * u)
 
 
-EYES = dict(begin=(1.5, -60, 19.4), towards=(-.2, -18, 19.2), out=(0, -1, .15), size=.95, sizes=(1, .85, .72, .60, .50, .42, .36, .30), seed=4, shape=(1.25, .85), shut=(6,), skin=stooper.FOLD)
+EYES = dict(begin=(-.95, -60, 19.6), towards=(-.95, -18, 19.6), out=(0, -1, .15), size=.85, sizes=(1, .85, .72, .60, .50, .42, .36, .30), seed=6, shape=(1, 1), shut=(6,), skin=stooper.FOLD)  # clear of the lances, which come out beside and above it
 
 
 @functools.lru_cache(None)
