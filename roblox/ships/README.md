@@ -17,7 +17,7 @@ Sailing and ship combat for Elysium. Start with "Ships" in `../SYSTEMS.md`.
 ## Install order in Studio (not done yet)
 1. The sea thread's `ReplicatedStorage.Sea`.
 2. The Jaeger's meshes, grouped as `ReplicatedStorage.ShipMeshes.Jaeger` in ship space; `OpensFrom` / `OpensTo` on the sails from `jaeger.json`; `Falls` = true on every mesh its `mast.falls` names, sails included. The white-oak (`ShipMeshes.WhiteOak`) is built on the Jaeger's lines: scale it by 0.84.
-3. The parts one can fit: `jaeger-fits.glb` and `whiteoak-fits.glb` as `ShipMeshes.JaegerFits` and `ShipMeshes.WhiteOakFits`, names kept (`Fit_...`), same scale as the hull. A SurfaceAppearance `ShipMeshes.Pale` (pale cloth picture) for dyed sails.
+3. The parts one can fit: `jaeger-fits.glb` and `whiteoak-fits.glb` as `ShipMeshes.JaegerFits` and `ShipMeshes.WhiteOakFits`, names kept (`Fit_...`), same scale as the hull. The sails: their picture is undyed cloth, so no red picture is uploaded. Put the same picture in a SurfaceAppearance `ShipMeshes.Pale` (ColorMap); the game lays the colour on through its `Color` (`ShipConfig.Cloth`, or a fitted set of sails). Try one sail first, this has never run in Roblox. The house mark is a mesh of its own (`MarkMainCourse`) and needs a SurfaceAppearance with the emblem and AlphaMode Transparency.
 4. The hired hands: `sailors.glb` as `ShipMeshes.Sailors`, names kept (`SeWright_Head` ...: eight people, eleven pieces each). Every piece must face front -Z and keep the size it has in the file: Studio's importer has turned such parts back to front before, so look at one carpenter first. Without this model plain figures stand in.
 5. `install/install_ships.lua` (it also patches GameServer, ItemData, Admin and the F1 key list).
 

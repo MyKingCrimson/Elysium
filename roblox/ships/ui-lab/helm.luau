@@ -11,7 +11,8 @@ end
 local hulls = storage.ShipMeshes
 local function mesh(parent, name) local p = Instance.new("MeshPart", parent) p.Name = name return p end
 mesh(hulls.Jaeger, "Hull") mesh(hulls.Jaeger, "Lamp") mesh(hulls.Jaeger, "RibBow")
-local sail = mesh(hulls.Jaeger, "SailMain") sail:SetAttribute("OpensFrom", 0) sail:SetAttribute("OpensTo", 1)
+local sail = mesh(hulls.Jaeger, "SailMain") sail:SetAttribute("OpensFrom", 0) sail:SetAttribute("OpensTo", 1) sail.Size = Vector3.new(30, 20, 6)
+local mark = mesh(hulls.Jaeger, "MarkMain") mark.Size = Vector3.new(30, 20, 6.2)
 local fits = Instance.new("Model", hulls) fits.Name = "JaegerFits"
 for _, n in { "Fit_RedLantern", "Fit_RedLanternLight", "Fit_IronBeak" } do mesh(fits, n) end
 Instance.new("SurfaceAppearance", hulls).Name = "Pale"
@@ -36,6 +37,7 @@ for _ = 1, 4 do cas.BOUND.ShipSailUp("ShipSailUp", B, key) end
 frames(200)
 local model = workspace.ClientShips.Ship1
 assert(model:FindFirstChild("Fit_RedLantern") and not model:FindFirstChild("Fit_IronBeak"), "fitted parts")
+assert((model.MarkMain.CFrame.Position - model.SailMain.CFrame.Position).Magnitude < 0.01 and model.MarkMain.Size.Y == model.SailMain.Size.Y and not model.MarkMain:FindFirstChild("Pale"), "the mark rides on its sail, undyed")
 assert(model.SailMain:FindFirstChild("Pale") and model.RibBow:FindFirstChild("Pale"), "dyed")
 folder.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 1100, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 3, 0, false, 64)
 frames(1) assert(model:FindFirstChild("Lantern", true).Parent and model.Fit_RedLanternLight.Material == Enum.Material.Neon, "lit")
@@ -46,7 +48,7 @@ cas.BOUND.ShipBook("ShipBook", B, key) frames(1) assert(L.Client.isOpen(), "book
 assert(uis.MouseBehavior == Enum.MouseBehavior.Default, "mouse is free")
 assert(cas.BOUND.ShipFire("ShipFire", B, { UserInputType = Enum.UserInputType.MouseButton1 }) == Enum.ContextActionResult.Pass, "a click belongs to the book")
 cas.BOUND.ShipBook("ShipBook", B, key) frames(1) assert(uis.MouseBehavior == Enum.MouseBehavior.LockCenter, "mouse is back at the wheel")
-ev:Fire("fitted", 1, { "IronBeak" }) frames(2) assert(model:FindFirstChild("Fit_IronBeak") and not model:FindFirstChild("Fit_RedLantern") and not model.SailMain:FindFirstChild("Pale"), "refit")
+ev:Fire("fitted", 1, { "IronBeak" }) frames(2) assert(model:FindFirstChild("Fit_IronBeak") and not model:FindFirstChild("Fit_RedLantern") and model.SailMain:FindFirstChild("Pale").Color.R == Color3.fromHex(require(storage.ShipConfig).Cloth).R, "refit")
 char:SetAttribute("SeaSwim", true) frames(1) assert(Client.aboard() == nil and not Client.atHelm(), "overboard")
 char:SetAttribute("SeaSwim", nil) ev:Fire("board", 1, 8.5, 8.1, 0) frames(2) assert(Client.aboard() == 1, "back aboard")
 folder.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 1700, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 1, 0, false, 64 + 128 + 256 * 2) frames(30)

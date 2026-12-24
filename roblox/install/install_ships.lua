@@ -214,6 +214,9 @@ ShipConfig.Planks = {
 	WhiteOak = { { x = -9.8, y = 9.7, z = -3.6, turn = 0 }, { x = 9.8, y = 9.7, z = 3.6, turn = 0 }, { x = -9.1, y = 9.7, z = 17, turn = -0.06 }, { x = 9.4, y = 9.7, z = -10.4, turn = 0.08 }, { x = 8.4, y = 9.7, z = 24, turn = -0.09 }, { x = -7.2, y = 9.7, z = -23.9, turn = -0.24 } },
 } :: { [string]: { { x: number, y: number, z: number, turn: number } } }
 
+-- The colour of the sails. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
+ShipConfig.Cloth = "#6B1A20"
+
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
 	WaxedSails = { sails = "#D9CDB4" }, StormCanvas = { sails = "#5F6B73" }, HushHideSails = { sails = "#C9CED2" },
@@ -3024,9 +3027,17 @@ function ShipView.new(id: number, hullId: string): any
 	model.Name = "Ship" .. id
 	local parts, rel, sails, spars = {}, {}, {}, {}
 	-- the mesh model is stored in ship space: a part's CFrame is its place on the ship
+	local cloth, marks = {}, {}
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = true
+			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Furled") or p.Name == "Pennant" then
+				table.insert(cloth, p)
+			elseif string.find(p.Name, "^Mark") then -- the house mark, painted on the sail of the same name: it goes where that goes
+				marks[string.sub(p.Name, 5)] = { part = p, rel = p.CFrame, size = p.Size }
+				p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
+				continue
+			end
 			local opens = p:GetAttribute("OpensFrom")
 			if opens then
 				table.insert(sails, { part = p, falls = p:GetAttribute("Falls") == true, torn = false, rel = p.CFrame, size = p.Size, from = opens, to = p:GetAttribute("OpensTo") or 1, furled = model:FindFirstChild("Furled" .. string.sub(p.Name, 5), true) })
@@ -3049,13 +3060,14 @@ function ShipView.new(id: number, hullId: string): any
 	end)
 	local loose = 0
 	for _, s in sails do
+		s.mark = marks[string.sub(s.part.Name, 5)]
 		loose += s.falls and 0 or 1
 	end
 	folder.Parent = workspace
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
-		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, planked = 0, holed = 0,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, planked = 0, holed = 0,
 	}, ShipView)
 end
 
@@ -3089,6 +3101,7 @@ function ShipView.fit(self: any, ids: { string })
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 	local source = meshes and meshes:FindFirstChild(self.hull .. "Fits")
 	local color, at = "Alarm", "stern"
+	local wear = ShipConfig.Cloth
 	for _, id in ids do
 		for _, tail in { "", "Dark", "Light", "Edge" } do
 			local mesh = source and source:FindFirstChild("Fit_" .. id .. tail) :: BasePart?
@@ -3108,17 +3121,16 @@ function ShipView.fit(self: any, ids: { string })
 			if look.light then
 				color, at = look.light, "prow"
 			end
-			for _, s in self.sails do
-				if look.sails then
-					dye(self, s.part, look.sails)
-				end
-			end
+			wear = look.sails or wear
 			for i = 1, self.bare do
 				if look.bows and self.parts[i].Name == "RibBow" then
 					dye(self, self.parts[i], look.bows)
 				end
 			end
 		end
+	end
+	for _, p in self.cloth do
+		dye(self, p, p.Name == "Pennant" and ShipConfig.Cloth or wear)
 	end
 	local hull = self.model:FindFirstChild("Lamp", true) or self.parts[1]
 	if self.lamp then
@@ -3310,6 +3322,14 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number): CFrame
 			s.part.Size = Vector3.new(s.size.X * (0.97 + 0.03 * k), s.size.Y * k, s.size.Z * k * breath)
 			-- it hangs from its yard: the top edge stays, the foot rises
 			s.part.CFrame = base * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
+		end
+		if s.mark then
+			local m = s.mark
+			m.part.Transparency = s.part.Transparency
+			if shown then
+				m.part.Size = m.size * (s.part.Size / s.size)
+				m.part.CFrame = base * m.rel * CFrame.new(0, m.size.Y * (1 - k) / 2, 0)
+			end
 		end
 		if s.furled then
 			s.furled.Transparency = (k < 0.35 and not s.torn and not over) and 0 or 1
