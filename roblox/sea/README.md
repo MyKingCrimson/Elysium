@@ -71,6 +71,6 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 11. Sail or fly straight ahead and watch the ripples: they must not hop when the grid jumps.
 12. Look up from below the surface.
 13. The three steps of colour (`Config.Light.Steps`): soft but visible borders, no staircase of triangles along them close by; crests blue-green, troughs dark. Foam with clear edges, no grey haze (`Look.FoamFrom`, `FoamGain`).
-14. Strokes of light (`SeaGlint`) at 17:50: thin, lying flat (`Config.Glint.Flat`), sitting on the water, none beside the path of light; fps with and without them (`Config.Glint.Count`).
+14. Strokes of light (`SeaGlint`) at 17:50 and 16:00: pointed, lying on the water, in one line from you to the sun, no glow around them (Neon with the place's Bloom; else SmoothPlastic); fps with and without them (`Config.Glint.Count`).
 
 `sh test/run.sh <luau>` checks the height of the sea at every mouth, that flat sea lies everywhere, and the triangle count of the flat pieces.

@@ -116,9 +116,12 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 	for i = 1, count do
 		edge[i] = 1 - smooth((max(math.abs(gx[i]), math.abs(gz[i])) / reach - 0.8) / 0.2)
 	end
-	local tones = {}
+	local tones, tall = {}, {}
 	for i, region in Config.Regions do
-		tones[i] = palette[region.id] or palette.orchard
+		tones[i], tall[i] = palette[region.id] or palette.orchard, 0
+		for _, wave in region.waves or {} do
+			tall[i] += wave.A
+		end
 	end
 	local function zeros(): { number }
 		return table.create(count, 0)
@@ -131,7 +134,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		ships = nil :: { any }?, -- set by the client: { x, z, yaw, speed, length, beam, slam } per ship near by
 		ground = nil :: ((number, number) -> number?)?, -- set by the client: height of the true ground at x, z
 		places = table.create(count) :: { any }, looks = table.create(count) :: { any }, known = {} :: { [number]: any },
-		ids = table.create(count, 0), edge = edge, tones = tones, palette = palette,
+		ids = table.create(count, 0), edge = edge, tones = tones, tall = tall, palette = palette,
 		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(count, 1), nz = zeros(),
 		r = zeros(), g = zeros(), b = zeros(), wr = zeros(), wg = zeros(), wb = zeros(), thin = zeros(), -- shown colour, the water's own, how thin the crest is
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
@@ -156,10 +159,11 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 		local spot = old[id]
 		if not spot or (self.ground and not spot[3] and self.level[i] <= 2) then
 			local place = Sea.place(px, pz)
-			local look = table.create(12, 0)
+			local look = table.create(13, 0) -- four colours and the full height of the waves here
 			for r, tone in self.tones do
 				local w = place.weights[r]
 				if w > 0.004 then
+					look[13] += self.tall[r] * w
 					for c = 1, 3 do
 						look[c] += tone.deep[c] * w
 						look[c + 3] += tone.mid[c] * w
@@ -278,9 +282,13 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local rise = y - place.bed - still -- above or below the still water
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim)
 			-- the three steps: which one this corner stands in, its border straying like a brush
-			local at = rise + STEPS.Wander * math.noise(x / 46, z / 21, 3.7)
+			local full = max(look[13], 1)
+			local at = rise / full + STEPS.Wander * (math.noise(x / 40, z / 17, 3.7) + 0.2 * math.noise(x / 15, z / 9, 8.2))
 			local middle, crest = smooth((at - STEPS.Middle) / STEPS.Soft), smooth((at - STEPS.Crest) / STEPS.Soft)
-			tone *= 1 - STEPS.Ink * max(1 - math.abs(at - STEPS.Crest + 1) / STEPS.Soft, 0) * (1 - s2)
+			local near = 1 - smooth((sqrt(gx[i] * gx[i] + gz[i] * gz[i]) - STEPS.InkNear) / (STEPS.InkFar - STEPS.InkNear))
+			if near > 0 and full > 15 then
+				tone *= 1 - STEPS.Ink * near * max(1 - math.abs(at - STEPS.Crest + 0.02) / 0.09, 0) * (1 - s2)
+			end
 			-- thin lines of old foam drawn out down the wind, only where the sea runs high
 			if self.level[i] <= 3 then
 				local high = smooth((math.abs(rise) + 8 * math.abs(fold) - STREAK.From) / (STREAK.Full - STREAK.From))
@@ -293,7 +301,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			end
 			-- light shines through the top of a wave
 			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - GREAT * 0.7) / (GREAT * 0.35)) * 0.5, 0.6)
-			glow = max(glow, crest * STEPS.Glow * (1 - smooth(lift / (GREAT * 0.3))))
+			glow = max(glow, crest * STEPS.Glow * clamp(full / 20, 0.4, 1) * (1 - smooth(lift / (GREAT * 0.3))))
 			-- white water where the swell folds over, and a lace along the very edge
 			foam = max(foam, smooth((fold - CAPS) / 0.3) * 0.9)
 			if depth < 3 and depth > -1.5 then

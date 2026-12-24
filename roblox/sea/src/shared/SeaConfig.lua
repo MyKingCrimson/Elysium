@@ -186,7 +186,7 @@ Config.Look = {
 	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
 	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
 	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
-	StrokeTone = 0.86, StrokeDepth = 0.75, -- mean brightness and strength of the painted brush strokes; the flat pieces carry none and are toned down as much
+	StrokeTone = 0.86, StrokeDepth = 1.8, -- mean brightness and strength of the painted brush strokes; the flat pieces carry none and are toned down as much
 	Swell = 256, SwellTile = 2048, SwellDark = 0.2, -- the picture of long swell on the flat pieces: pixels, studs per repeat, how strong
 	FoamFrom = 0.14, FoamGain = 1.7, -- thin foam is left out and the rest drawn whiter: clear shapes instead of a grey haze
 	FoamClear = 0.02, -- the foam sheet's own transparency: the engine only fades corners above 0.01
@@ -204,11 +204,12 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 Config.Light = {
 	Sky = 0.85, SkyMost = 0.24, Rough = 0.035, Through = 0.8, ThroughSun = 1,
 	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid,
-	-- Soft = how soft their edges are (they are strokes of paint, not sparkle), Hollow = what is left of it where a wave turns away from the sun, Edge = its weaker parts are this much warmer, in full when the sun's colour lacks Red of its blue
-	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 5.5, Along = 2, Soft = 0.13, Drift = 0.35, Most = 0.95, Low = 0.7, Hollow = 0.3, Edge = { 1, 0.74, 0.5 }, Red = 0.42, Fade = { 1500, 2040 } },
-	-- three clear steps of colour, as if laid down with a broad brush: deep, middle, crest. Middle and Crest = height above the still water where they begin,
-	-- Soft = studs over which one turns into the next, Wander = how far the border strays, Glow = light in the crest, Ink = the dark line under it
-	Steps = { Middle = -3, Crest = 14, Soft = 6, Wander = 7, Glow = 0.55, Ink = 0.3 },
+	-- Soft = how soft their edges are, Most = how much light it adds (the strokes on top are SeaGlint's), Hollow = what is left of it where a wave turns away from the sun
+	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 5.5, Along = 2, Soft = 0.3, Drift = 0.35, Most = 0.2, Low = 0.7, Hollow = 0.3, Fade = { 1500, 2040 } },
+	-- three clear steps of colour, as if laid down with a broad brush: deep, middle, crest. All in shares of the region's full wave height:
+	-- Middle and Crest = where they begin, Soft = how far one runs into the next, Wander = how far the border strays;
+	-- Glow = light in the crest, Ink = the dark line under it, only on waves this near (InkNear, InkFar)
+	Steps = { Middle = -0.1, Crest = 0.52, Soft = 0.09, Wander = 0.13, Glow = 0.6, Ink = 0.34, InkNear = 260, InkFar = 620 },
 	-- pale mist that lies in the troughs between far crests
 	Mist = { From = 160, Full = 1100, Most = 0.55, High = 34 },
 	Shelf = 0.2, -- clear shallow water glows this much brighter: the light comes back from the sand
@@ -240,10 +241,10 @@ Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100
 -- Water torn off the crests by the wind: emitters by quality level, how far, from which foam on.
 -- Water a ship's bow throws: ships at once and particles a second by quality level, from which strength, how high at full force.
 Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, From = 0.18, Cruise = 0.45, Up = { 10, 34 }, Size = { 2.5, 9 }, Life = { 0.7, 1.5 }, Every = 0.1 }
--- Glints on the path of light: how many places by quality level, from and to which distance, Size = studs per stud of distance, Flat = squashed low,
--- High = share left when the sun stands high, Pale = towards white, Road = from which strength of the sun's path on.
-Config.Glint = { Count = { 8, 14, 22, 32 }, From = 28, To = 1500, Every = 0.55, Life = { 0.6, 1 }, Size = 0.034, Flat = -0.85, Aside = 1, Clear = 0.45, Brightness = 1,
-	High = 0.35, Pale = 0.1, Road = 0.4, Texture = "rbxasset://textures/particles/smoke_main.dds" }
+-- Strokes of light on the sun's path, drawn as pointed leaves: how many by quality level, from and to which distance, Every = seconds between two in one place,
+-- Life in seconds, Long = length in studs per stud of distance, Wide = depth as a share of the length, Aside = how far beside the middle in path widths,
+-- High = share left when the sun stands high, Road = from which strength of the sun's path on, Lift = studs above the water.
+Config.Glint = { Count = { 30, 50, 80, 110 }, From = 34, To = 980, Every = 1.3, Life = { 0.8, 1.25 }, Long = 0.19, Wide = 0.24, Aside = 0.75, Low = 0.55, High = 0.5, Road = 0.4, Lift = 0.5 }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 

@@ -51,8 +51,8 @@ function SeaPaint.ripples(size: number, seed: number, mean: number, depth: numbe
 			-- the bristles fray the edges of a stroke
 			local under = clamp(0.5 + 0.55 * wash(bu, bv) + 0.35 * stroke(bu, bv) + 0.04 * bristle, 0, 1)
 			local over = clamp(0.5 + 0.8 * stroke2(bu, bv) + 0.3 * patch(u, v) + 0.06 * bristle, 0, 1)
-			local light = clamp((over - 0.74) / 0.05, 0, 1) -- single light strokes on top, where the paint was thick
-			local tone = mean + (0.3 * (stepped(under, 4, 0.22) - 0.5) + 0.07 * light + 0.012 * bristle) * depth
+			local light = clamp((over - 0.74) / 0.03, 0, 1) -- single light strokes on top, where the paint was thick
+			local tone = mean + (0.3 * (stepped(under, 4, 0.1) - 0.5) + 0.07 * light + 0.012 * bristle) * depth
 			local c = floor(clamp(tone, 0, 1) * 255 + 0.5)
 			buffer.writeu32(out, (y * size + x) * 4, 0xFF000000 + c * 0x010101)
 		end

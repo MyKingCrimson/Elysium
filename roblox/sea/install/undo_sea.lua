@@ -191,7 +191,7 @@ Config.Look = {
 	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
 	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
 	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
-	StrokeTone = 0.86, StrokeDepth = 0.75, -- mean brightness and strength of the painted brush strokes; the flat pieces carry none and are toned down as much
+	StrokeTone = 0.86, StrokeDepth = 1.8, -- mean brightness and strength of the painted brush strokes; the flat pieces carry none and are toned down as much
 	Swell = 256, SwellTile = 2048, SwellDark = 0.2, -- the picture of long swell on the flat pieces: pixels, studs per repeat, how strong
 	FoamFrom = 0.14, FoamGain = 1.7, -- thin foam is left out and the rest drawn whiter: clear shapes instead of a grey haze
 	FoamClear = 0.02, -- the foam sheet's own transparency: the engine only fades corners above 0.01
@@ -209,11 +209,12 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 Config.Light = {
 	Sky = 0.85, SkyMost = 0.24, Rough = 0.035, Through = 0.8, ThroughSun = 1,
 	-- the broken path of light under the sun: Wide = half its width as an angle, Near = studs it is wide at the eye, Close = it fades out right in front of the eye, Across and Along = size of its pieces in cells of the grid,
-	-- Soft = how soft their edges are (they are strokes of paint, not sparkle), Hollow = what is left of it where a wave turns away from the sun, Edge = its weaker parts are this much warmer, in full when the sun's colour lacks Red of its blue
-	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 5.5, Along = 2, Soft = 0.13, Drift = 0.35, Most = 0.95, Low = 0.7, Hollow = 0.3, Edge = { 1, 0.74, 0.5 }, Red = 0.42, Fade = { 1500, 2040 } },
-	-- three clear steps of colour, as if laid down with a broad brush: deep, middle, crest. Middle and Crest = height above the still water where they begin,
-	-- Soft = studs over which one turns into the next, Wander = how far the border strays, Glow = light in the crest, Ink = the dark line under it
-	Steps = { Middle = -3, Crest = 14, Soft = 6, Wander = 7, Glow = 0.55, Ink = 0.3 },
+	-- Soft = how soft their edges are, Most = how much light it adds (the strokes on top are SeaGlint's), Hollow = what is left of it where a wave turns away from the sun
+	Path = { Wide = 0.15, Near = 7, Close = { 18, 90 }, Across = 5.5, Along = 2, Soft = 0.3, Drift = 0.35, Most = 0.2, Low = 0.7, Hollow = 0.3, Fade = { 1500, 2040 } },
+	-- three clear steps of colour, as if laid down with a broad brush: deep, middle, crest. All in shares of the region's full wave height:
+	-- Middle and Crest = where they begin, Soft = how far one runs into the next, Wander = how far the border strays;
+	-- Glow = light in the crest, Ink = the dark line under it, only on waves this near (InkNear, InkFar)
+	Steps = { Middle = -0.1, Crest = 0.52, Soft = 0.09, Wander = 0.13, Glow = 0.6, Ink = 0.34, InkNear = 260, InkFar = 620 },
 	-- pale mist that lies in the troughs between far crests
 	Mist = { From = 160, Full = 1100, Most = 0.55, High = 34 },
 	Shelf = 0.2, -- clear shallow water glows this much brighter: the light comes back from the sand
@@ -245,10 +246,10 @@ Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100
 -- Water torn off the crests by the wind: emitters by quality level, how far, from which foam on.
 -- Water a ship's bow throws: ships at once and particles a second by quality level, from which strength, how high at full force.
 Config.Bow = { Ships = { 1, 2, 3, 4 }, Rate = { 14, 26, 42, 60 }, Range = 500, From = 0.18, Cruise = 0.45, Up = { 10, 34 }, Size = { 2.5, 9 }, Life = { 0.7, 1.5 }, Every = 0.1 }
--- Glints on the path of light: how many places by quality level, from and to which distance, Size = studs per stud of distance, Flat = squashed low,
--- High = share left when the sun stands high, Pale = towards white, Road = from which strength of the sun's path on.
-Config.Glint = { Count = { 8, 14, 22, 32 }, From = 28, To = 1500, Every = 0.55, Life = { 0.6, 1 }, Size = 0.034, Flat = -0.85, Aside = 1, Clear = 0.45, Brightness = 1,
-	High = 0.35, Pale = 0.1, Road = 0.4, Texture = "rbxasset://textures/particles/smoke_main.dds" }
+-- Strokes of light on the sun's path, drawn as pointed leaves: how many by quality level, from and to which distance, Every = seconds between two in one place,
+-- Life in seconds, Long = length in studs per stud of distance, Wide = depth as a share of the length, Aside = how far beside the middle in path widths,
+-- High = share left when the sun stands high, Road = from which strength of the sun's path on, Lift = studs above the water.
+Config.Glint = { Count = { 30, 50, 80, 110 }, From = 34, To = 980, Every = 1.3, Life = { 0.8, 1.25 }, Long = 0.19, Wide = 0.24, Aside = 0.75, Low = 0.55, High = 0.5, Road = 0.4, Lift = 0.5 }
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }
 
@@ -1932,16 +1933,12 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 		local wet = W.Most * smooth((-(vx * rain[1] + vz * rain[2]) - W.Outer) / (W.Inner - W.Outer)) * smooth((away - W.From) / (W.Full - W.From))
 		r, g, b = r + (tone[1] - r) * wet, g + (tone[2] - g) * wet, b + (tone[3] - b) * wet
 	end
-	-- the sun's path keeps the sun's own colour: added light alone would turn white on blue water. On clear water only slopes that face the sun keep it
+	-- a glow under the strokes of light, added to the water: mixed in, a warm sun on blue water turns brown. On clear water only slopes that face the sun keep it
 	if path > 0 then
 		local P, S = LIGHT.Path, air.sun
 		local faces = smooth((nx * air.fx + nz * air.fz) * 5 + 0.1)
 		local road = min(path * air.road * P.Most, 1) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
-		-- the redder the sun, the warmer the strokes' edges
-		local E, core = P.Edge, max(smooth((path - 0.35) / 0.6), 1 - ((1 - S[3]) / P.Red) ^ 2)
-		r += (S[1] * (E[1] + (1 - E[1]) * core) - r) * road
-		g += (S[2] * (E[2] + (1 - E[2]) * core) - g) * road
-		b += (S[3] * (E[3] + (1 - E[3]) * core) - b) * road
+		r, g, b = r + S[1] * road, g + S[2] * road, b + S[3] * road
 	end
 	return min(r, 1), min(g, 1), min(b, 1)
 end
@@ -2188,9 +2185,12 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 	for i = 1, count do
 		edge[i] = 1 - smooth((max(math.abs(gx[i]), math.abs(gz[i])) / reach - 0.8) / 0.2)
 	end
-	local tones = {}
+	local tones, tall = {}, {}
 	for i, region in Config.Regions do
-		tones[i] = palette[region.id] or palette.orchard
+		tones[i], tall[i] = palette[region.id] or palette.orchard, 0
+		for _, wave in region.waves or {} do
+			tall[i] += wave.A
+		end
 	end
 	local function zeros(): { number }
 		return table.create(count, 0)
@@ -2203,7 +2203,7 @@ function SeaSurface.new(layout: Layout, palette: Palette)
 		ships = nil :: { any }?, -- set by the client: { x, z, yaw, speed, length, beam, slam } per ship near by
 		ground = nil :: ((number, number) -> number?)?, -- set by the client: height of the true ground at x, z
 		places = table.create(count) :: { any }, looks = table.create(count) :: { any }, known = {} :: { [number]: any },
-		ids = table.create(count, 0), edge = edge, tones = tones, palette = palette,
+		ids = table.create(count, 0), edge = edge, tones = tones, tall = tall, palette = palette,
 		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(count, 1), nz = zeros(),
 		r = zeros(), g = zeros(), b = zeros(), wr = zeros(), wg = zeros(), wb = zeros(), thin = zeros(), -- shown colour, the water's own, how thin the crest is
 		clear = zeros(), low = zeros(), time = 0, -- how much the floor shows, how deep in a trough, the moment worked out
@@ -2228,10 +2228,11 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 		local spot = old[id]
 		if not spot or (self.ground and not spot[3] and self.level[i] <= 2) then
 			local place = Sea.place(px, pz)
-			local look = table.create(12, 0)
+			local look = table.create(13, 0) -- four colours and the full height of the waves here
 			for r, tone in self.tones do
 				local w = place.weights[r]
 				if w > 0.004 then
+					look[13] += self.tall[r] * w
 					for c = 1, 3 do
 						look[c] += tone.deep[c] * w
 						look[c + 3] += tone.mid[c] * w
@@ -2350,9 +2351,13 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local rise = y - place.bed - still -- above or below the still water
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim)
 			-- the three steps: which one this corner stands in, its border straying like a brush
-			local at = rise + STEPS.Wander * math.noise(x / 46, z / 21, 3.7)
+			local full = max(look[13], 1)
+			local at = rise / full + STEPS.Wander * (math.noise(x / 40, z / 17, 3.7) + 0.2 * math.noise(x / 15, z / 9, 8.2))
 			local middle, crest = smooth((at - STEPS.Middle) / STEPS.Soft), smooth((at - STEPS.Crest) / STEPS.Soft)
-			tone *= 1 - STEPS.Ink * max(1 - math.abs(at - STEPS.Crest + 1) / STEPS.Soft, 0) * (1 - s2)
+			local near = 1 - smooth((sqrt(gx[i] * gx[i] + gz[i] * gz[i]) - STEPS.InkNear) / (STEPS.InkFar - STEPS.InkNear))
+			if near > 0 and full > 15 then
+				tone *= 1 - STEPS.Ink * near * max(1 - math.abs(at - STEPS.Crest + 0.02) / 0.09, 0) * (1 - s2)
+			end
 			-- thin lines of old foam drawn out down the wind, only where the sea runs high
 			if self.level[i] <= 3 then
 				local high = smooth((math.abs(rise) + 8 * math.abs(fold) - STREAK.From) / (STREAK.Full - STREAK.From))
@@ -2365,7 +2370,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			end
 			-- light shines through the top of a wave
 			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - GREAT * 0.7) / (GREAT * 0.35)) * 0.5, 0.6)
-			glow = max(glow, crest * STEPS.Glow * (1 - smooth(lift / (GREAT * 0.3))))
+			glow = max(glow, crest * STEPS.Glow * clamp(full / 20, 0.4, 1) * (1 - smooth(lift / (GREAT * 0.3))))
 			-- white water where the swell folds over, and a lace along the very edge
 			foam = max(foam, smooth((fold - CAPS) / 0.3) * 0.9)
 			if depth < 3 and depth > -1.5 then
@@ -2945,8 +2950,8 @@ function SeaPaint.ripples(size: number, seed: number, mean: number, depth: numbe
 			-- the bristles fray the edges of a stroke
 			local under = clamp(0.5 + 0.55 * wash(bu, bv) + 0.35 * stroke(bu, bv) + 0.04 * bristle, 0, 1)
 			local over = clamp(0.5 + 0.8 * stroke2(bu, bv) + 0.3 * patch(u, v) + 0.06 * bristle, 0, 1)
-			local light = clamp((over - 0.74) / 0.05, 0, 1) -- single light strokes on top, where the paint was thick
-			local tone = mean + (0.3 * (stepped(under, 4, 0.22) - 0.5) + 0.07 * light + 0.012 * bristle) * depth
+			local light = clamp((over - 0.74) / 0.03, 0, 1) -- single light strokes on top, where the paint was thick
+			local tone = mean + (0.3 * (stepped(under, 4, 0.1) - 0.5) + 0.07 * light + 0.012 * bristle) * depth
 			local c = floor(clamp(tone, 0, 1) * 255 + 0.5)
 			buffer.writeu32(out, (y * size + x) * 4, 0xFF000000 + c * 0x010101)
 		end
@@ -3337,10 +3342,12 @@ return SeaSpray
 ]=] },
 { place = "StarterPlayerScripts", name = "SeaGlint", class = "ModuleScript", source = [=[
 --!strict
--- Purpose: single glints on the path of light under the sun. They glow by themselves, because the water can't get brighter than the evening's light.
--- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path, ElysiumTheme.Sea.Sky through SeaSurface's air. Client only.
--- Public: new(folder, level) -> glint; glint:step(dt, surface, eye, now), glint:destroy()
+--!native
+-- Purpose: the sun's light on the sea as painted strokes: pointed leaves that lie on the water in a line from the eye to the sun, open, and close again.
+-- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, editable meshes. Client only.
+-- Public: new(folder, level) -> glint; glint:step(dt, surface, eye, now), glint:destroy(). One mesh, two triangles a stroke.
 
+local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
@@ -3348,77 +3355,134 @@ local Config = require(shared.SeaConfig)
 local Sea = require(shared.Sea)
 local SeaLight = require(shared.SeaLight)
 local GLINT, WIDE = Config.Glint, Config.Light.Path.Wide
+local AWAY = Vector3.new(0, -250, 0) -- where a closed stroke waits, under the sea floor
+local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
 
 local SeaGlint = {}
 SeaGlint.__index = SeaGlint
 
--- Every emitter keeps to its own stretch of distance, so its glints have one size: small near the eye, large far out.
-function SeaGlint.new(folder: Instance, level: number)
-	local holder = Instance.new("Part")
-	holder.Name = "Glints"
-	holder.Size = Vector3.one
-	holder.Transparency = 1
-	holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery, holder.CastShadow = true, false, false, false, false
-	local count = GLINT.Count[level + 1]
-	local pool = {}
-	local ratio = GLINT.To / GLINT.From
-	for i = 1, count do
-		local near, far = GLINT.From * ratio ^ ((i - 1) / count), GLINT.From * ratio ^ (i / count)
-		local at = Instance.new("Attachment")
-		at.Parent = holder
-		local e = Instance.new("ParticleEmitter")
-		e.Enabled = false
-		e.Texture = GLINT.Texture
-		e.LightInfluence, e.LightEmission, e.Brightness = 0, 1, GLINT.Brightness
-		e.Size = NumberSequence.new((near + far) / 2 * GLINT.Size)
-		e.Squash = NumberSequence.new(GLINT.Flat) -- wide and low, as a ripple shows its lit side
-		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.35, GLINT.Clear), NumberSequenceKeypoint.new(1, 1) })
-		e.Lifetime = NumberRange.new(GLINT.Life[1], GLINT.Life[2])
-		e.EmissionDirection, e.SpreadAngle = Enum.NormalId.Top, Vector2.zero
-		e.Speed = NumberRange.new(0)
-		e.Parent = at
-		pool[i] = { at = at, emitter = e, near = near, far = far, red = -1 }
+type Stroke = { near: number, far: number, born: number, life: number, a: Vector3, b: Vector3, along: Vector3, wide: number, rise: number, fall: number }
+
+function SeaGlint.new(folder: Instance, level: number): any
+	local mesh = AssetService:CreateEditableMesh()
+	if not mesh then
+		return nil -- the device's memory for editable meshes is spent; the painted glow does alone
 	end
-	holder.Parent = folder
-	return setmetatable({ holder = holder, pool = pool, due = 0, turn = 0, rng = Random.new() }, SeaGlint)
+	local count = GLINT.Count[level + 1]
+	local ratio = GLINT.To / GLINT.From
+	local strokes: { Stroke }, verts, normal, color = {}, {}, mesh:AddNormal(Vector3.yAxis), mesh:AddColor(Color3.new(1, 1, 1), 1)
+	for i = 1, count do
+		strokes[i] = {
+			near = GLINT.From * ratio ^ ((i - 1) / count), far = GLINT.From * ratio ^ (i / count),
+			born = -math.huge, life = 0, a = AWAY, b = AWAY, along = Vector3.zero, wide = 0, rise = 0, fall = 0,
+		}
+		local v = {}
+		for k = 1, 4 do
+			v[k] = mesh:AddVertex(AWAY)
+			table.insert(verts, v[k])
+		end
+		for _, t in { { v[1], v[2], v[3] }, { v[1], v[4], v[2] } } do
+			local id = mesh:AddTriangle(t[1], t[2], t[3])
+			mesh:SetFaceNormals(id, { normal, normal, normal })
+			mesh:SetFaceColors(id, { color, color, color })
+		end
+	end
+	-- two specks far apart hold the mesh's box, so that its middle stays the part's middle
+	for _, side in { -1, 1 } do
+		local v = {}
+		for k = 0, 2 do
+			v[k + 1] = mesh:AddVertex(Vector3.new(side * BOX, side * BOX / 4, side * BOX) + Vector3.new(k % 2, 0, k // 2) * 0.01)
+		end
+		mesh:AddTriangle(v[1], v[2], v[3])
+	end
+	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
+	if not ok then
+		warn("SeaGlint: no strokes of light:", part)
+		mesh:Destroy()
+		return nil
+	end
+	part.Name = "SunStrokes"
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	part.Material = Enum.Material.Neon -- light, not something that is lit
+	part.Parent = folder
+	return setmetatable({ mesh = mesh, part = part, verts = verts, strokes = strokes, spots = table.create(#verts, AWAY), due = 0, turn = 0, shown = true, red = -1, rng = Random.new() }, SeaGlint)
+end
+
+-- A new place for one stroke. Its two points ride the wave from where they are to where they will be when it closes.
+local function open(self: any, s: Stroke, surface: any, eye: Vector3, now: number)
+	local air = surface.air
+	local away = self.rng:NextNumber(s.near, s.far)
+	local aside = (self.rng:NextNumber() + self.rng:NextNumber() - 1) * WIDE * GLINT.Aside
+	local x, z = SeaLight.under(air, eye.X, eye.Z, away, aside)
+	local y = Sea.height(x, z, now)
+	local to = eye - Vector3.new(x, y, z)
+	local m = to.Magnitude
+	if to.Y <= 0 then
+		return
+	end
+	local ring = math.max(math.ceil(math.log(away / surface.cell / 20, 2)), 0)
+	local path = SeaLight.path(air, to.X / m, to.Y / m, to.Z / m, m, x, z, now, surface.cell * 2 ^ ring)
+	if self.rng:NextNumber() > (GLINT.Low + (1 - GLINT.Low) * path) * math.min(path * 4, 1) * math.min(air.road, 1) * (GLINT.High + (1 - GLINT.High) * air.low) then
+		return
+	end
+	-- long strokes in the middle, short ones at the sides
+	local half = away * GLINT.Long * self.rng:NextNumber(0.35, 1) * (1 - 0.5 * math.abs(aside) / (WIDE * GLINT.Aside)) / 2
+	local across = Vector3.new(-air.fz, 0, air.fx) * half
+	local a, b = Vector3.new(x, 0, z) - across, Vector3.new(x, 0, z) + across
+	s.life = self.rng:NextNumber(GLINT.Life[1], GLINT.Life[2])
+	s.born = now
+	local ya, yb = Sea.height(a.X, a.Z, now), Sea.height(b.X, b.Z, now)
+	s.rise, s.fall = (Sea.height(a.X, a.Z, now + s.life) - ya) / s.life, (Sea.height(b.X, b.Z, now + s.life) - yb) / s.life
+	s.a, s.b = a + Vector3.yAxis * (ya + GLINT.Lift), b + Vector3.yAxis * (yb + GLINT.Lift)
+	s.along, s.wide = Vector3.new(air.fx, 0, air.fz), half * GLINT.Wide
 end
 
 function SeaGlint.step(self: any, dt: number, surface: any, eye: Vector3, now: number)
 	local air = surface.air
 	if not air or air.road < GLINT.Road then
+		if self.shown then
+			self.part.Transparency, self.shown = 1, false
+		end
 		return
 	end
-	-- each emitter gets a new place Every seconds, one after the other
-	self.due = math.min(self.due + dt * #self.pool / GLINT.Every, #self.pool)
+	if not self.shown then
+		self.part.Transparency, self.shown = 0, true
+	end
+	local strokes, spots = self.strokes, self.spots
+	self.due = math.min(self.due + dt * #strokes / GLINT.Every, #strokes)
 	while self.due >= 1 do
 		self.due -= 1
-		self.turn = self.turn % #self.pool + 1
-		local one = self.pool[self.turn]
-		local away = self.rng:NextNumber(one.near, one.far)
-		local aside = (self.rng:NextNumber() + self.rng:NextNumber() - 1) * WIDE * GLINT.Aside
-		local x, z = SeaLight.under(air, eye.X, eye.Z, away, aside)
-		local y = Sea.height(x, z, now)
-		local dx, dy, dz = eye.X - x, eye.Y - y, eye.Z - z
-		local m = math.sqrt(dx * dx + dy * dy + dz * dz) + 1e-6
-		local ring = math.max(math.ceil(math.log(away / surface.cell / 20, 2)), 0)
-		local path = SeaLight.path(air, dx / m, dy / m, dz / m, m, x, z, now, surface.cell * 2 ^ ring)
-		if dy > 0 and self.rng:NextNumber() < path * math.min(air.road, 1) * (GLINT.High + (1 - GLINT.High) * air.low) then
-			local sun = air.sun
-			if math.abs(one.red - sun[2]) > 0.01 then
-				one.red = sun[2]
-				one.emitter.Color = ColorSequence.new(Color3.new(sun[1], sun[2], sun[3]):Lerp(Color3.new(1, 1, 1), GLINT.Pale))
-			end
-			one.at.WorldPosition = Vector3.new(x, y + 0.4, z)
-			-- it rides the wave for as long as it lives, instead of hanging in the air
-			one.emitter.Speed = NumberRange.new((Sea.height(x, z, now + GLINT.Life[2]) - y) / GLINT.Life[2])
-			one.emitter:Emit(1)
+		self.turn = self.turn % #strokes + 1
+		open(self, strokes[self.turn], surface, eye, now)
+	end
+	if math.abs(self.red - air.sun[2]) > 0.01 then
+		self.red = air.sun[2]
+		self.part.Color = Color3.new(air.sun[1], air.sun[2], air.sun[3])
+	end
+	local home = Vector3.new(eye.X, 0, eye.Z)
+	for i, s in strokes do
+		local k = (now - s.born) / s.life
+		local n = i * 4 - 3
+		if k >= 0 and k < 1 then
+			local age = now - s.born
+			local a, b = s.a + Vector3.yAxis * (s.rise * age) - home, s.b + Vector3.yAxis * (s.fall * age) - home
+			local middle = (a + b) / 2
+			local wide = 4 * k * (1 - k)
+			local full, thick = math.sqrt(wide), s.along * (s.wide * wide) -- it opens from a line and closes to one
+			spots[n], spots[n + 1] = middle:Lerp(a, full), middle:Lerp(b, full)
+			spots[n + 2], spots[n + 3] = middle + thick, middle - thick
+		else
+			spots[n], spots[n + 1], spots[n + 2], spots[n + 3] = AWAY, AWAY, AWAY, AWAY
 		end
 	end
+	self.part.CFrame = CFrame.new(home)
+	self.mesh:BatchSetValues(self.verts, spots)
 end
 
 function SeaGlint.destroy(self: any)
-	self.holder:Destroy()
-	table.clear(self.pool)
+	self.part:Destroy()
+	self.mesh:Destroy()
+	table.clear(self.strokes)
 end
 
 return SeaGlint

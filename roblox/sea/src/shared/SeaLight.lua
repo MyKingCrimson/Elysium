@@ -115,16 +115,12 @@ function SeaLight.shade(air: Air, vx: number, vy: number, vz: number, nx: number
 		local wet = W.Most * smooth((-(vx * rain[1] + vz * rain[2]) - W.Outer) / (W.Inner - W.Outer)) * smooth((away - W.From) / (W.Full - W.From))
 		r, g, b = r + (tone[1] - r) * wet, g + (tone[2] - g) * wet, b + (tone[3] - b) * wet
 	end
-	-- the sun's path keeps the sun's own colour: added light alone would turn white on blue water. On clear water only slopes that face the sun keep it
+	-- a glow under the strokes of light, added to the water: mixed in, a warm sun on blue water turns brown. On clear water only slopes that face the sun keep it
 	if path > 0 then
 		local P, S = LIGHT.Path, air.sun
 		local faces = smooth((nx * air.fx + nz * air.fz) * 5 + 0.1)
 		local road = min(path * air.road * P.Most, 1) * (P.Low + (1 - P.Low) * air.low) * (1 - 0.6 * foam) * (1 - clear * (1 - faces) * 0.9)
-		-- the redder the sun, the warmer the strokes' edges
-		local E, core = P.Edge, max(smooth((path - 0.35) / 0.6), 1 - ((1 - S[3]) / P.Red) ^ 2)
-		r += (S[1] * (E[1] + (1 - E[1]) * core) - r) * road
-		g += (S[2] * (E[2] + (1 - E[2]) * core) - g) * road
-		b += (S[3] * (E[3] + (1 - E[3]) * core) - b) * road
+		r, g, b = r + S[1] * road, g + S[2] * road, b + S[3] * road
 	end
 	return min(r, 1), min(g, 1), min(b, 1)
 end
