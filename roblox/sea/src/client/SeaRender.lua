@@ -400,6 +400,7 @@ function SeaRender.useShips(client: any)
 end
 
 -- What swims or glows below, seen from afar: { x, y, z, radius, colour, strength, light } each, colour as Color3 or "#RRGGBB".
+-- to = { x, z, radius } makes it long, from the one point to the other: a few of these draw the outline of a whole animal.
 -- light = true adds its shine to the water; without it the water takes on the colour, for a dark body.
 -- Near the camera the water is clear and shows the thing itself. nil takes the owner's list away.
 function SeaRender.below(owner: any, spots: { any }?)
@@ -410,7 +411,7 @@ function SeaRender.below(owner: any, spots: { any }?)
 	local list = table.create(#spots)
 	for i, s in spots do
 		local colour = if type(s.colour) == "string" then Color3.fromHex(s.colour) else s.colour
-		list[i] = { x = s.x, y = s.y, z = s.z, radius = s.radius, colour = rgb(colour), strength = s.strength, light = s.light == true }
+		list[i] = { x = s.x, y = s.y, z = s.z, radius = s.radius, colour = rgb(colour), strength = s.strength, light = s.light == true, to = s.to }
 	end
 	lives[owner] = list
 end

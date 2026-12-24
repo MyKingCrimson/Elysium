@@ -363,14 +363,22 @@ local function closedFor(r: number, g: number, b: number, under: { number }): nu
 	return max((r - under[1]) / (1 - under[1]), (g - under[2]) / (1 - under[2]), (b - under[3]) / (1 - under[3]))
 end
 
--- What swims below, as the eye sees it on the water: a deep thing lies nearer to the eye than it is.
-local function spotsFor(below: { any }, ex: number, ey: number, ez: number, level: number): { any }
+-- What swims below, made ready for the corners.
+local function spotsFor(below: { any }, level: number): { any }
 	local out = {}
 	for i = 1, min(#below, CLEARING.Spots) do
 		local s = below[i]
 		local deep = max(level - s.y, 0)
-		local slide = min(deep / (deep + max(ey - level, 1)), CLEARING.Slide)
-		out[i] = { x = s.x + (ex - s.x) * slide, z = s.z + (ez - s.z) * slide, r = s.radius, colour = s.colour, strength = s.strength, light = s.light }
+		local to = s.to
+		-- a long body: a line from here to there, its radius running from the one to the other
+		local dx, dz = if to then to.x - s.x else 0, if to then to.z - s.z else 0
+		local r1 = if to then to.radius else s.radius
+		local soft = if s.light then 0 else CLEARING.Feather[1] + CLEARING.Feather[2] * deep
+		out[i] = {
+			x = s.x, y = s.y, z = s.z, dx = dx, dz = dz, long = max(dx * dx + dz * dz, 1e-6), r = s.radius, dr = r1 - s.radius, soft = soft,
+			bend = deep * CLEARING.Bend, mx = s.x + dx / 2, mz = s.z + dz / 2, reach = (sqrt(dx * dx + dz * dz) / 2 + max(s.radius, r1) + soft) ^ 2,
+			colour = s.colour, strength = s.strength, light = s.light,
+		}
 	end
 	return out
 end
@@ -390,7 +398,7 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 	local clear, low, level, cell, t = self.clear, self.low, self.level, self.cell, self.time
 	local alpha, shelf, window, under, night = self.alpha, self.shelf, self.window, self.under, self.night
 	local gx, gz, living = self.gx, self.gz, self.palette.living
-	local spots = spotsFor(self.below, ex, ey, ez, self.still)
+	local spots = spotsFor(self.below, self.still)
 	for i = a, z1 do
 		if Y[i] == SUNK then
 			continue
@@ -411,8 +419,10 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		-- the reefs glow by themselves in the dark, in slow breaths
 		if look[14] > 0.02 and night > 0 then
 			local BREATH = CLEARING.Breath
-			local k = look[14] * night * CLEARING.Glow * (0.75 + math.noise(X[i] / BREATH[1], Z[i] / BREATH[1], t / BREATH[2]) * 0.5) * (1 - F[i])
-			local one, two, hue = living[1], living[2], look[15]
+			local group = CLEARING.Cluster
+			local shining = group[2] + (1 - group[2]) * smooth(math.noise(X[i] / group[1], Z[i] / group[1], 8.3) * 2.4)
+			local k = look[14] * shining * night * CLEARING.Glow * (0.75 + math.noise(X[i] / BREATH[1], Z[i] / BREATH[1], t / BREATH[2]) * 0.5) * (1 - F[i])
+			local one, two, hue = living[1], living[2], look[15] * CLEARING.Violet
 			r += (one[1] + (two[1] - one[1]) * hue - r) * k
 			g += (one[2] + (two[2] - one[2]) * hue - g) * k
 			b += (one[3] + (two[3] - one[3]) * hue - b) * k
@@ -428,19 +438,37 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		end
 		-- bodies and lights below, painted where the eye cannot look in; their shine spreads in the clear water too, most at night, because their own bodies are lost there soon
 		local closed = max(smooth((a - 0.6) / 0.4), CLEARING.Halo * (0.5 + 0.5 * night)) * (1 - F[i])
+		local dark, body = 0, nil -- the bodies form one shape: where two meet it gets no darker
+		local lr, lg, lb = 0, 0, 0 -- the lights come after them, or a creature's own shadow would swallow its lamps
 		for _, s in spots do
-			local dx, dz = X[i] - s.x, Z[i] - s.z
-			local away = dx * dx + dz * dz
-			if away < s.r * s.r then
-				-- a dark body also darkens the clear water above it, before it can be seen itself
-				local k = s.strength * (if s.light then closed else max(closed, CLEARING.Gloom * (1 - F[i]))) * (1 - smooth(sqrt(away) / s.r))
+			-- where the line of sight through this corner reaches the depth of the body; the slope of the wave bends it a little, so the shape lies under the water and not on it
+			local on = clamp((Y[i] - s.y) / max(ey - Y[i], 1), 0, CLEARING.Slide)
+			local x, z = X[i] + (X[i] - ex) * on - NX[i] * s.bend, Z[i] + (Z[i] - ez) * on - NZ[i] * s.bend
+			local mx, mz = x - s.mx, z - s.mz
+			if mx * mx + mz * mz < s.reach then
+				local px, pz = x - s.x, z - s.z
+				local u = clamp((px * s.dx + pz * s.dz) / s.long, 0, 1)
+				local ax, az = px - s.dx * u, pz - s.dz * u
+				local away, wide = sqrt(ax * ax + az * az), s.r + s.dr * u
 				if s.light then
-					r, g, b = r + s.colour[1] * k * (1 - r), g + s.colour[2] * k * (1 - g), b + s.colour[3] * k * (1 - b)
+					local k = s.strength * closed * (1 - smooth(away / wide))
+					lr, lg, lb = lr + s.colour[1] * k * (1 - lr), lg + s.colour[2] * k * (1 - lg), lb + s.colour[3] * k * (1 - lb)
 				else
-					r, g, b = r + (s.colour[1] - r) * k, g + (s.colour[2] - g) * k, b + (s.colour[3] - b) * k
+					local k = s.strength * (1 - smooth((away - wide + s.soft) / (2 * s.soft)))
+					if k > dark then
+						dark, body = k, s.colour
+					end
 				end
 			end
 		end
+		if body then
+			-- a dark body also darkens the clear water above it, before it can be seen itself
+			local k = dark * max(closed, CLEARING.Gloom * (1 - F[i]))
+			-- never black: the light of the waves keeps running over it
+			local own, tint = CLEARING.Veil[1] - 1, CLEARING.Veil[2]
+			r, g, b = r + (r * own + body[1] * tint) * k, g + (g * own + body[2] * tint) * k, b + (b * own + body[3] * tint) * k
+		end
+		r, g, b = r + lr * (1 - r), g + lg * (1 - g), b + lb * (1 - b)
 		-- mixed so that clear water over the empty deep looks just as it was painted; over a near floor the floor itself is the colour
 		if a < 1 then
 			a = max(a, min(closedFor(r, g, b, under), CLEARING.Shine)) -- a shine is a soft patch without edges: it hides what it comes from
