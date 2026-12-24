@@ -265,6 +265,7 @@ function I.Clone(self)
 	for _, new in pairs(map) do for k, v in pairs(new._p) do if k ~= "Parent" and map[v] then new._p[k] = map[v] end end end
 	return out
 end
+function I.Clear() end
 function I.GetAttribute(self, k) return self._a[k] end
 function I.SetAttribute(self, k, v) self._a[k] = v end
 function I.GetPropertyChangedSignal(self, k) local key = "prop:" .. k self._s[key] = self._s[key] or signal() return self._s[key] end

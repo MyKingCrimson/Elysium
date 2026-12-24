@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the hired hands of a ship at their work: on the halyards, at the bows, at the lookout, on a plank over the side while they mend her, all down together at "Brace".
 -- Dependencies: ShipConfig, ShipDeck, ShipGunnery, Muster, SailorData, SailorPose, ElysiumTheme, ElysiumUI; ReplicatedStorage.ShipMeshes.Sailors (<who>_<piece>, see README; without it plain figures stand in). Client only; decoration, never part of the rules.
--- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, mending, stage?), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:destroy(); ShipCrew.setQuality(level), .Apart.
+-- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw, post, job, who } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, mending, stage?), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:destroy(); ShipCrew.setQuality(level), .Apart, .phase(hullId, post).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -90,6 +90,16 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 		end
 	end
 	return list
+end
+
+-- The beat somebody at a post works to, hired or not: the rope runs to the same one.
+function ShipCrew.phase(hullId: string, post: string): number
+	for i, p in ShipCrew.places(hullId) do
+		if p.post == post then
+			return i * PHASE
+		end
+	end
+	return 0
 end
 
 function ShipCrew.setQuality(level: number)
@@ -182,7 +192,7 @@ local function halyards(self: any, cf: CFrame, now: number)
 		local line = self.lines[i]
 		if at.job ~= "haul" then
 			continue
-		elseif i > self.hands or self.away[i] or self.brace then
+		elseif i > self.hands or self.away[i] and not self.holds[at.post] or self.brace then
 			if line then
 				for _, p in line.all do
 					p.Parent = nil

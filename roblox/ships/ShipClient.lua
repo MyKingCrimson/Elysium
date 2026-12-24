@@ -19,6 +19,7 @@ local ShipView = require(Ships.ShipView) :: any
 local ShipCamera = require(Ships.ShipCamera) :: any
 local ShipFire = require(Ships.ShipFire) :: any
 local ShipCrew = require(Ships.ShipCrew) :: any
+local ShipHands = require(Ships.ShipHands) :: any
 local ShipStation = require(Ships.ShipStation) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
@@ -46,7 +47,7 @@ ShipClient.changed = nil :: any
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
 local ships: { [number]: any } = {}
-local pin: { x: number, y: number, z: number, yaw: number, release: boolean? }? = nil -- where my work holds me, in ship space (feet)
+local pin: { x: number, y: number, z: number, yaw: number, over: boolean?, release: boolean? }? = nil -- where my work holds me, in ship space (feet)
 local riders: { [number]: any } = {} -- user id -> their place on a deck
 local remotes: any
 local cons: { any } = {}
@@ -211,7 +212,7 @@ local function carry(now: number, dt: number)
 		local px, py, pz = ShipSim.toShip(pose, x, y, z)
 		if pin then -- at work over the side: the plank holds me, my feet have no say
 			local dx, dy, dz = pin.x - px, pin.y + 3 - py, pin.z - pz
-			if math.abs(dx) > 1.5 then -- over the rail, not through it
+			if pin.over and math.abs(dx) > 1.5 then -- over the rail, not through it
 				dy = ShipConfig.hull(ship.hull).deck + CFG.Rail + 3 - py
 				if dy > 0.5 and math.abs(px) > ShipConfig.hull(ship.hull).beam / 2 - 1.5 then
 					dx, dz = 0, 0
@@ -517,6 +518,8 @@ local function helmTaken(id: number)
 		return
 	end
 	helm, bookOpen = true, false
+	local wheel = ShipDeck.wheel(ships[id].hull)
+	ShipClient.hold(wheel.x, wheel.y, wheel.z, 0)
 	local s = ships[id].predict
 	want.sail, want.rudder, want.brace = math.round(s.sim.sail), 0, false
 	look.yaw, look.pitch = 0, -0.12
@@ -538,6 +541,7 @@ function ShipClient.leaveHelm()
 		return
 	end
 	helm, aiming = false, false
+	ShipClient.hold(nil)
 	if reading() then
 		ShipClient.company.close()
 	end
@@ -579,6 +583,7 @@ function on.fired(id: number, b: string, yaw: number, pitch: number, seed: numbe
 	local s = ShipSim.new(ship.hull, 0, 0, 0, 0)
 	ShipSim.unpack(s, packed)
 	ShipView.volley(ShipGunnery.volley(s, b, yaw, pitch, seed, weapon))
+	ShipHands.fired(id, b, workspace:GetServerTimeNow())
 	if id == mine then
 		ready[b] = s.t + (reload or ShipConfig.weapon(weapon).reload) -- her crew and her parts set the pace
 	end
@@ -739,6 +744,7 @@ local function frame(dt: number)
 	placeRiders(now)
 	camera(now, dt)
 	ShipStation.frame(now, dt, mine and ships[mine], helm)
+	ShipHands.frame(now, dt, ships)
 	ShipView.frame(now)
 	ShipFire.frame(now)
 	drawHud(now)
@@ -772,13 +778,15 @@ function ShipClient.stage(ship: any): any
 end
 
 -- Holds my character at a place on the ship (feet, ship space); nil lets go: back over the rail if I hang outside it.
-function ShipClient.hold(x: number?, y: number?, z: number?, yaw: number?)
+function ShipClient.hold(x: number?, y: number?, z: number?, yaw: number?, over: boolean?)
 	local ship = mine and ships[mine]
 	if x then
-		pin = { x = x, y = y :: number, z = z :: number, yaw = yaw or 0 }
+		pin = { x = x, y = y :: number, z = z :: number, yaw = yaw or 0, over = over }
+	elseif pin and not pin.over then
+		pin = nil
 	elseif pin and not pin.release and ship then
 		local bx, by, bz = ShipDeck.side(ship.hull, pin.x, pin.z)
-		pin = { x = bx, y = by, z = bz, yaw = pin.yaw, release = true }
+		pin = { x = bx, y = by, z = bz, yaw = pin.yaw, over = true, release = true }
 	elseif not ship then
 		pin = nil
 	end
@@ -820,6 +828,7 @@ end
 
 function ShipClient.stop()
 	ShipClient.leaveHelm()
+	ShipHands.clear()
 	RunService:UnbindFromRenderStep(CFG.Bind)
 	for _, c in cons do
 		c:Disconnect()

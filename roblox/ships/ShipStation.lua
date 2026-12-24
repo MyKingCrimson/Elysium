@@ -31,6 +31,7 @@ local CFG = {
 	Turn = math.rad(58), -- how far a gunner may look to each side of the bows
 	Knock = 0.75, -- seconds between two blows of the hammer
 	Marks = 8,
+	Settle = 0.6, -- seconds without a step after which I am back at the work
 }
 
 -- What the keys do at each post: { main, second }. Words of the plate; nil: that key does nothing there.
@@ -53,6 +54,8 @@ local look = { yaw = 0, pitch = -0.1 }
 local haulUntil, orderUntil, knockAt = 0, 0, 0
 local order = ""
 local plate: any
+local steppedAt, overside = -10, false
+local settle: (ship: any) -> ()
 local cameraWas: Enum.CameraType? = nil
 local points = table.create(64, Vector3.zero)
 local marks: { any } = {} -- { gui, label, key, x, z, till, ship?, userId? }
@@ -222,7 +225,7 @@ end
 
 local function take(id: string, ship: any)
 	letGo()
-	post = id
+	post, steppedAt = id, -10
 	local work = WORK[id]
 	for _, a in ACTIONS do
 		if a[1] ~= "PostSecond" or work.second then
@@ -346,6 +349,9 @@ ShipStation.on = on
 function on.muster(now: any)
 	roll = now
 	local ship = client.ship()
+	if ship and now then
+		ship.crew:held(now.at) -- also for somebody who came aboard after the posts were dealt out
+	end
 	local mine: string? = nil
 	for id, userId in now and now.at or {} do
 		if userId == me() and id ~= "helm" then
@@ -519,16 +525,44 @@ local function promptOf(ship: any)
 	return show(def.name, def.does, { { "E", holder and "Take it back" or "Take the post" } })
 end
 
+-- To work is to stand at the post: whoever takes one walks the last steps by themselves, and any step of their own lets them go again.
+-- A gunner sees along the bow and has no steps to take.
+function settle(ship: any)
+	local char = player.Character
+	local hum = char and char:FindFirstChildOfClass("Humanoid")
+	local r = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local place = Muster.post(ship.hull, post :: string)
+	if not r or not place then
+		return
+	end
+	if not battery(ship) and hum and hum.MoveDirection.Magnitude > 0.2 then
+		client.hold(nil)
+		steppedAt = workspace:GetServerTimeNow()
+	elseif workspace:GetServerTimeNow() - steppedAt > CFG.Settle then
+		local x, _, z = ShipSim.toShip(ship.predict.pose, r.Position.X, r.Position.Y, r.Position.Z)
+		if (x - place.x) ^ 2 + (z - place.z) ^ 2 < Muster.Rules.Reach ^ 2 then
+			client.hold(place.x, place.y, place.z, place.yaw)
+		end
+	end
+end
+
 -- ship: the one under my feet, or nil. helm: I am at the wheel, which has its own plate.
 function ShipStation.frame(now: number, dt: number, ship: any, helm: boolean)
 	drawMarks(now)
 	if ship and post == "mend" then
 		local stage = client.stage(ship)
 		if stage then -- over the side, beside the hired hand
-			client.hold(stage.x, stage.y, stage.z + ShipCrew.Apart, stage.side * math.pi / 2)
+			client.hold(stage.x, stage.y, stage.z + ShipCrew.Apart, stage.side * math.pi / 2, true)
+			overside = true
 		else
-			client.hold(nil)
+			if overside then
+				client.hold(nil)
+			end
+			overside = false
+			settle(ship)
 		end
+	elseif ship and post then
+		settle(ship)
 	end
 	if not ship then
 		if post then

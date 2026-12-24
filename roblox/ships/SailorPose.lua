@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how a hand on deck moves at each kind of work, and where the eleven pieces of the figure go for it.
 -- Dependencies: SailorData.
--- Public: SailorPose.Pieces, .at(job, t, phase) -> pose, .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
+-- Public: SailorPose.Pieces, .joints(pose, h, w, side?, fore?) -> the joints of any figure (ShipHands moves players with them), .at(job, t, phase) -> pose, .mix(a, b, k) -> pose, .place(who, pose, feet: CFrame, out, n, side?, fore?) -> n (writes one CFrame for each piece; side, fore = how far
 --   the deck leans under the figure, radians), .rope(who) -> x, z of the rope a hauler pulls on, .run(t, phase) -> how much of it has come down, .fist(who, side) -> the fist in the forearm's own space.
 --
 -- Hands and feet are given as places and stay there; hips, trunk and head move above them, and elbows and knees follow (that is what keeps a figure from looking like a puppet).
@@ -212,6 +212,32 @@ function JOBS.helm(t, ph)
 	}
 end
 
+-- Behind a mounted bow: cheek to the stock, the front hand under it, the weight ready for the throw of it.
+function JOBS.aim(t, ph)
+	local a, b = drift(t * 0.5, ph + 1), sin(t * 1.5 + ph)
+	return {
+		R = { 0.5, 3.75 + 0.03 * b, -1.15, 0 }, L = { 0.1, 3.95 + 0.03 * b, -2.0, 0 }, ER = 0.95, EL = 0.35,
+		hip = { 0.06 * a, 0.16, -0.05, -14 }, UT = { 12 + b, -3, -10 + 3 * a }, HD = { 2, 8, 20 }, FL = { -0.55, 0, -0.75 }, FR = { 0.75, 0, 0.6 },
+	}
+end
+
+-- What the stock does to them when it looses.
+function JOBS.kick(_t, _ph)
+	return {
+		R = { 0.6, 4.05, -0.75, 0 }, L = { 0.1, 4.45, -1.6, 0 }, ER = 1, EL = 0.4,
+		hip = { 0.05, 0.12, 0.3, -20 }, UT = { -12, 0, -22 }, HD = { -6, 4, 20 }, FL = { -0.55, 0, -0.75 }, FR = { 0.75, 0, 0.6 },
+	}
+end
+
+-- At the stern with one hand on the cask beside the rail, eyes on what follows.
+function JOBS.cask(t, ph)
+	local side, look = drift(t * 0.3, ph + 2), glance(t, ph + 1, 2.8)
+	return {
+		R = { 1.35, 2.75, -1.25, 0 }, L = { -1.15, 3.12, -1.45, 0 }, ER = 0.55, EL = 0.5,
+		hip = { 0.18 + 0.1 * side, 0.2, 0.05, -6 }, UT = { 20 + 3 * side, 4, -8 }, HD = { -14, 0, 8 + 26 * look }, FL = { -0.66, 0, -0.3 }, FR = { 0.7, 0, 0.35 },
+	}
+end
+
 -- Nothing to do: they breathe, shift their feet, look about, roll a stiff shoulder.
 function JOBS.stand(t, ph)
 	local side, breath = drift(t * 0.28, ph + 1), sin(t * 1.4 + ph * 6)
@@ -279,45 +305,52 @@ function SailorPose.fist(who: string, side: number): Vector3
 	return Vector3.new(side * 1.5 * d.w - m[1], (3.5 - LOWER) * d.h - m[2], -m[3])
 end
 
-function SailorPose.place(who: string, pose: Pose, feet: CFrame, out: { CFrame }, n: number, side: number?, fore: number?): number
-	local d = SailorData[who]
-	local h, w, at = d.h, d.w, d.parts
+-- The frame of every joint above the soles, -Y down the limb; the body unscaled is 3 to the hips. Fits any figure of that build, a player's too.
+function SailorPose.joints(pose: Pose, h: number, w: number, side: number?, fore: number?): { [string]: CFrame }
 	local function get(key: string): any
 		return pose[key] or REST[key]
 	end
-	-- a piece rides its joint: joint now * (middle of the mesh - joint at rest)
-	local function put(joint: CFrame, piece: string, x: number, y: number)
-		local m = at[piece]
-		n += 1
-		out[n] = feet * joint * CFrame.new(m[1] - x, m[2] - y, m[3])
-	end
+	local out: { [string]: CFrame } = {}
 	-- the feet stay flat on the leaning deck, the body above them stays upright: hips first, then trunk, then head
 	local sx, sz = side or 0, fore or 0
 	local p, UT, HD = get("hip"), get("UT"), get("HD")
 	local hip = CFrame.new(p[1] * w + sx * 1.5 * h, (3 - p[2]) * h - (math.abs(sx) + math.abs(sz)) * 0.35 * h, p[3] * h + sz * 1.2 * h) * CFrame.Angles(0, rad(p[4]), 0)
 	local back = hip * CFrame.Angles(-rad(UT[1]) + sz * 0.5, 0, -rad(UT[2]) - sx * 0.5) * CFrame.Angles(0, rad(UT[3]), 0)
-	put(hip, "LowerTorso", 0, 3 * h)
-	put(back, "UpperTorso", 0, 3 * h)
+	out.hip, out.back = hip, back
 	-- the head keeps level: half of what the trunk does is taken back
-	put(back * CFrame.new(0, 1.75 * h, 0) * CFrame.Angles(rad(UT[1]) * 0.5 - rad(HD[1]) + sz * 0.3, rad(HD[3]), rad(UT[2]) * 0.5 - rad(HD[2]) - sx * 0.3), "Head", 0, 4.75 * h)
+	out.head = back * CFrame.new(0, 1.75 * h, 0) * CFrame.Angles(rad(UT[1]) * 0.5 - rad(HD[1]) + sz * 0.3, rad(HD[3]), rad(UT[2]) * 0.5 - rad(HD[2]) - sx * 0.3)
 	local worn = back * CFrame.new(0, -3 * h, 0) -- figure space as the trunk carries it
 	for _, k in { "L", "R" } do
 		local s = k == "L" and -1 or 1
 		local hand, elbow = get(k), get("E" .. k)
 		local spot = Vector3.new(hand[1] * w, hand[2] * h, hand[3] * h)
 		local shoulder = back * Vector3.new(s * 1.45 * w, 1.35 * h, 0)
-		local upper, lower = reach(shoulder, spot:Lerp(worn * spot, hand[4]), UPPER * h, LOWER * h, back:VectorToWorldSpace(Vector3.new(s * (0.15 + elbow), -0.8 + 0.5 * elbow, 0.75)), false)
-		put(upper, "UpperArm" .. k, s * 1.45 * w, 4.35 * h)
-		put(lower, "LowerArm" .. k, s * 1.5 * w, 3.5 * h)
+		out["UpperArm" .. k], out["LowerArm" .. k] = reach(shoulder, spot:Lerp(worn * spot, hand[4]), UPPER * h, LOWER * h, back:VectorToWorldSpace(Vector3.new(s * (0.15 + elbow), -0.8 + 0.5 * elbow, 0.75)), false)
 	end
 	for _, k in { "L", "R" } do
 		local s = k == "L" and -1 or 1
 		local foot = get("F" .. k)
-		local thigh, shin = reach(hip * Vector3.new(s * 0.5 * w, -0.4 * h, 0), Vector3.new(foot[1] * w, foot[2] * h, foot[3] * h), THIGH * h, SHIN * h, hip:VectorToWorldSpace(Vector3.new(s * 0.18, 0.1, -1)), true)
-		put(thigh, "UpperLeg" .. k, s * 0.5 * w, 2.6 * h)
-		put(shin, "LowerLeg" .. k, s * 0.5 * w, 1.5 * h)
+		out["UpperLeg" .. k], out["LowerLeg" .. k] = reach(hip * Vector3.new(s * 0.5 * w, -0.4 * h, 0), Vector3.new(foot[1] * w, foot[2] * h, foot[3] * h), THIGH * h, SHIN * h, hip:VectorToWorldSpace(Vector3.new(s * 0.18, 0.1, -1)), true)
 	end
-	return n
+	return out
+end
+
+-- where each piece's joint sits on the figure at rest, x in widths, y in heights
+local HANGS: { [string]: { any } } = {
+	LowerTorso = { "hip", 0, 3 }, UpperTorso = { "back", 0, 3 }, Head = { "head", 0, 4.75 },
+	UpperArmL = { "UpperArmL", -1.45, 4.35 }, LowerArmL = { "LowerArmL", -1.5, 3.5 }, UpperArmR = { "UpperArmR", 1.45, 4.35 }, LowerArmR = { "LowerArmR", 1.5, 3.5 },
+	UpperLegL = { "UpperLegL", -0.5, 2.6 }, LowerLegL = { "LowerLegL", -0.5, 1.5 }, UpperLegR = { "UpperLegR", 0.5, 2.6 }, LowerLegR = { "LowerLegR", 0.5, 1.5 },
+}
+
+function SailorPose.place(who: string, pose: Pose, feet: CFrame, out: { CFrame }, n: number, side: number?, fore: number?): number
+	local d = SailorData[who]
+	local joints = SailorPose.joints(pose, d.h, d.w, side, fore)
+	for i, piece in SailorPose.Pieces do
+		-- a piece rides its joint: joint now * (middle of the mesh - joint at rest)
+		local hang, m = HANGS[piece], d.parts[piece]
+		out[n + i] = feet * joints[hang[1]] * CFrame.new(m[1] - hang[2] * d.w, m[2] - hang[3] * d.h, m[3])
+	end
+	return n + #SailorPose.Pieces
 end
 
 return SailorPose

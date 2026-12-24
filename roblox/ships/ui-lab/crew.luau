@@ -88,4 +88,42 @@ do
 	assert(Client.aboard() == 1, "still aboard over the side")
 	flags(64) frames(240) x, y, z = feet() assert(math.abs(x) < 11 and y > 6, ("back over the rail: %.1f %.1f %.1f"):format(x, y, z))
 end
+-- a player at a post works with their own body, and every client sees it
+do
+	local Hands, Layers, Pose = require(storage.ShipHands), require(storage.CharacterLayers), require(storage.SailorPose)
+	local players, uhum = game:GetService("Players"), Instance.new("Humanoid", char)
+	rawset(players, "GetPlayerByUserId", function(_, id) return id == 7 and me or nil end)
+	root.Size = Vector3.new(2, 2, 1) uhum.HipHeight = 2 uhum.MoveDirection = Vector3.zero
+	-- the figure put together again from the turns, limb by limb
+	local function fist(work, side)
+		local t = work.turn
+		local s = side > 0 and "R" or "L"
+		local hip = root.CFrame * CFrame.new(0, -3, 0) * CFrame.new(Vector3.new(0, 3, 0) + work.shift) * t.R
+		local back = hip * t.W
+		local upper = back * CFrame.new(side * 1.45, 1.35, 0) * t[s .. "S"]
+		return (upper * CFrame.new(0, -0.85, 0) * t[s .. "E"] * CFrame.new(0, -1.15, 0)).Position
+	end
+	for _, id in { "sails", "watch", "oil", "port", "starboard", "fore" } do
+		stand(id) workspace.CurrentCamera.CFrame = CFrame.new(root.Position) roll({ ann, bo, cy, you }, { helm = 1, [id] = 7 }) ev:Fire("posts", 1, { helm = 1, [id] = 7 }) frames(90)
+		local state = Layers.peek(char)
+		assert(state and state.work and state.work.weight == 1, id .. ": at work")
+		for key, cf in state.work.turn do assert(cf.Position.Magnitude < 1e-6 and cf.UpVector.X == cf.UpVector.X, id .. " " .. key) end
+		local joint = Instance.new("Motor6D")
+		assert(Layers.apply(char, "RS", joint, CFrame.identity).UpVector.Y < 0.99, id .. ": the arm is laid over the walk")
+		if id == "sails" then -- the rope runs through a player's fists too
+			local line for _, l in Client.byId(1).crew.lines do if l.part.Parent and (l.part.Position - root.Position).Magnitude < 40 then
+				local near = math.huge
+				for _, side in { -1, 1 } do local on = l.part.CFrame:PointToObjectSpace(fist(state.work, side)) near = math.min(near, math.sqrt(on.X ^ 2 + on.Y ^ 2)) end
+				line = math.min(line or math.huge, near)
+			end end
+			assert(line and line < 0.6, "the fist is " .. tostring(line) .. " off the rope")
+			uhum.MoveDirection = Vector3.new(1, 0, 0) frames(2) root.CFrame += Vector3.new(0, 0, 3) frames(40)
+			assert(state.work == nil, "a step of one's own ends it") uhum.MoveDirection = Vector3.zero frames(120)
+			assert(state.work and state.work.weight == 1, "and standing still brings it back")
+		end
+	end
+	ev:Fire("fired", 1, "fore", 0, 0, 1, "KeelHarpoon", ShipSim.pack(s), 5) frames(3)
+	roll({ ann, bo, cy, you }, { helm = 1 }) ev:Fire("posts", 1, { helm = 1 }) frames(40)
+	assert(Layers.peek(char).work == nil, "gone from the post, gone from the work")
+end
 print("crew: all ok")

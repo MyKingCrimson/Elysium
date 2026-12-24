@@ -23,3 +23,6 @@ A = captain, B = crew. F2 gives A the Jaeger, a full hold and "To sea". Write do
 | 16 | F2 Hit, then B at the repairs, seen by A | B climbs over the rail onto the plank beside a hired hand, stays on it in a swell, and is back inside the rail when the work ends |
 | 17 | Look at the hired hands (model `ShipMeshes.Sailors` imported) | Faces forward, no gaps at the joints, ropes and tools make sense, one carpenter checked first |
 | 18 | Night, F2 dread 80, lantern out, then lit; then 20 | Mist closes in, the lantern pushes most of it back, at 20 it is gone; a foe at bow range stays visible |
+
+## Players at work (ShipHands)
+With two players: take each post in turn and look from the other client. Hands on the wheel, on the rope, on the stock; the kick at a shot; a step of one's own lets go; the figure stands on the planks in a rolling sea; dwarf and werewolf heights.

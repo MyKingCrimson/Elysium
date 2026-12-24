@@ -25,14 +25,16 @@ SERVER_END = "local lastCall = {}\nlocal function invoke("
 CLIENT_ANCHOR = """{ { text = "Spawn", onClick = function() call("LootBag") end } }, 33)\n"""
 CONTROLS_ANCHOR = """	{
 		name = "World","""
+LAYER_HEAD = "function L.apply(char, key, joint, cf)\n\tlocal s = states[char]\n\tif not s then return cf end\n"
 PATCHES = [
+    ("ReplicatedStorage.CharacterLayers", [(LAYER_HEAD, LAYER_HEAD + block('shared/CharacterLayers.lua', "\t-- [ElysiumShips]", "\tlocal w = s.overW[key]"))]),
     ("ServerScriptService.AdminServer", [(SERVER_END, block('server/AdminServer.server.lua', "-- [ElysiumShips]", SERVER_END) + SERVER_END)]),
     ("StarterPlayer.StarterPlayerScripts.AdminClient", [(CLIENT_ANCHOR, CLIENT_ANCHOR + block('client/AdminClient.client.lua', "	-- [ElysiumShips]", "\n	-- [ElysiumLore] Lore"))]),
     ("ReplicatedStorage.ItemData", [(ITEMS_ANCHOR, block('shared/ItemData.lua', "\n-- [ElysiumShips]", ITEMS_ANCHOR) + ITEMS_ANCHOR)]),
     ("ServerScriptService.GameServer", [line(G, "ship = c.ship,"), line(G, "ship = type(c.ship)"), line(G, 'WaitForChild("CompanyService")')]),
     ("ReplicatedStorage.ControlsData", [(CONTROLS_ANCHOR, block('shared/ControlsData.lua', "	{ -- [ElysiumShips]", CONTROLS_ANCHOR) + CONTROLS_ANCHOR)]),
 ]
-SHARED = ["ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "SailorData", "SailorPose", "ShipCrew", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient"]
+SHARED = ["ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "SailorData", "SailorPose", "ShipCrew", "ShipHands", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient"]
 NEW = [("ReplicatedStorage.Ships", "ModuleScript", "roblox/ships/Ships.lua")]
 NEW += [("ReplicatedStorage.Ships." + n, "ModuleScript", "roblox/ships/%s.lua" % n) for n in SHARED]
 NEW += [
