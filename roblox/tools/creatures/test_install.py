@@ -85,13 +85,14 @@ local function import(skipBones)
 		if not (string.find(name, "Veil") or string.find(name, "Glow")) then new("SurfaceAppearance", nil, mesh) end
 		if not skipBones then
 			local above = mesh
-			for i = 1, tonumber(count) :: number do above = new("Bone", "Bone" .. i, above) end
+			for i = 1, tonumber(count) :: number do above = new("Bone", i == 1 and "Root" or "Bone" .. i, above) above.CFrame = CFrame.new(-1, 2, 3):Inverse() end
 		end
 	end
 end
 local function run() assert(loadstring(INSTALL))() return dm:GetService("ServerStorage").CreaturesInstallReport.Value end
 local function has(text, what) assert(string.find(text, what, 1, true), "expected: " .. what) end
 
+INSTALL = string.gsub(INSTALL, "local PICTURES = {[^}]*}", "local PICTURES = {}") -- first as it is before the pictures have ids
 has(run(), "NO BODY YET")
 import(true)
 has(run(), "NOT FILED")
@@ -114,6 +115,7 @@ for _, model in RS.Creatures:GetChildren() do
 		assert(#piece:GetChildren() == (lit and 2 or 1), piece.Name .. " wears two looks")
 	end
 end
+assert((RS.Creatures.Stooper.Front:GetAttribute("Rest").Position - Vector3.new(-1, 2, 3)).Magnitude < 1e-3, "not seated by its root bone")
 assert(filed == COUNT, "meshes lost: " .. filed .. " of " .. COUNT)
 assert(RS.Creatures.FieldKeeperCrawl:GetAttribute("BodyTag") == "CreatureBody" and RS.Creatures.FieldKeeper:GetAttribute("BodyTag") == "KeeperBody")
 local shapes = {}

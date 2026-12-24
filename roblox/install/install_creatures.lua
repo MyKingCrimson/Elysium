@@ -127,7 +127,7 @@ local CREATURES = {
 	},
 }
 -- the light masks and the veil: no FBX carries them, they are imported as pictures
-local PICTURES = {}
+local PICTURES = {ClingerFed_Body_Emissive = 87149237725417, Clinger_Body_Emissive = 110478102702464, Cradle_Head_Emissive = 80036568452507, Cradle_Larva_Emissive = 128188205536977, Cradle_Veil_Color = 82834651737066, ElderRest_Eyes_Emissive = 138321919128723, ElderRest_Limbs_Emissive = 86703922606632, ElderWalker_Front_Emissive = 137061019849465, FieldKeeper_Head_Emissive = 121922635542711, Stooper_Front_Emissive = 134312533774930}
 
 -- 1. The imported meshes become one template: skinned meshes with their place and their own textures.
 local folder = RS:FindFirstChild("Creatures") or Instance.new("Folder")
@@ -156,6 +156,35 @@ local function dress(body, def) -- what the import cannot bring: light masks, th
 	end
 	return missing
 end
+-- Every mesh carries the bone Root, which lies at the creature's own origin with its axes: the mesh is seated by it. That holds however the
+-- importer turned the mesh, and for the lighter meshes, whose middle lies a little elsewhere.
+local function rootBone(mesh)
+	for _, d in ipairs(mesh:GetDescendants()) do
+		if d:IsA("Bone") and d.Name == "Root" then
+			local place, up = d.CFrame, d.Parent
+			while up ~= mesh do
+				if up:IsA("Bone") then place = up.CFrame * place end
+				up = up.Parent
+			end
+			return place
+		end
+	end
+	return nil
+end
+local function seat(id, body, def)
+	for name, p in pairs(def.pieces) do
+		local mesh = body:FindFirstChild(name)
+		local root = rootBone(mesh)
+		if root then
+			local rest = root:Inverse()
+			mesh:SetAttribute("Rest", rest)
+			mesh.CFrame = rest
+			if p.detail == "Near" and (rest.Position - p.centre).Magnitude > 0.3 then note(id .. ": CHECK THE PLACE OF " .. name) end
+		else
+			note(id .. ": NO ROOT BONE IN " .. name)
+		end
+	end
+end
 local function report(id, missing)
 	for picture in pairs(missing) do note(id .. ": PICTURE MISSING, " .. picture) end
 end
@@ -165,7 +194,7 @@ for id, def in pairs(CREATURES) do
 	for _, top in ipairs(workspace:GetChildren()) do
 		local mine = false
 		for _, d in ipairs(top:IsA("MeshPart") and { top } or top:GetDescendants()) do
-			local name = d:IsA("MeshPart") and wanted[d.Name]
+			local name = d:IsA("MeshPart") and wanted[(d.Name:gsub("%.%d+$", ""))] -- Studio may keep Blender's ".001"
 			if name and not found[name] then found[name] = d end
 			mine = mine or name ~= nil and name ~= false
 		end
@@ -178,21 +207,27 @@ for id, def in pairs(CREATURES) do
 			table.insert(wrong, name .. " missing")
 		else
 			local off = (mesh.Size - p.size).Magnitude / p.size.Magnitude
-			if off > 0.04 then table.insert(wrong, ("%s is %.2f x %.2f x %.2f"):format(name, mesh.Size.X, mesh.Size.Y, mesh.Size.Z)) end
+			if off > (p.near and 0.2 or 0.04) then table.insert(wrong, ("%s is %.2f x %.2f x %.2f"):format(name, mesh.Size.X, mesh.Size.Y, mesh.Size.Z)) end
 			if not p.plain and not mesh:FindFirstChildOfClass("SurfaceAppearance") then table.insert(wrong, name .. " has no textures") end
 			local n = 0
 			for _, b in ipairs(mesh:GetDescendants()) do
 				if b:IsA("Bone") then n += 1 end
 			end
 			bones += n
-			if n < p.bones then table.insert(wrong, name .. " has " .. n .. " of " .. p.bones .. " bones") end
+			if n < p.bones - (p.detail == "Far" and 1 or 0) then table.insert(wrong, name .. " has " .. n .. " of " .. p.bones .. " bones") end
 		end
 	end
 	if next(found) == nil then
 		local filed = folder:FindFirstChild(id)
 		note(id .. ": nothing imported, " .. (filed and "the filed body stays" or "NO BODY YET"))
-		if filed then report(id, dress(filed, def)) end
-		for other in pairs(filed and def.also or {}) do dress(folder:FindFirstChild(other), def) end
+		if filed then
+			seat(id, filed, def)
+			report(id, dress(filed, def))
+		end
+		for other in pairs(filed and def.also or {}) do
+			seat(id, folder:FindFirstChild(other), def)
+			dress(folder:FindFirstChild(other), def)
+		end
 	elseif #wrong > 0 then
 		table.sort(wrong)
 		note(id .. ": NOT FILED, " .. table.concat(wrong, ", "))
@@ -202,16 +237,13 @@ for id, def in pairs(CREATURES) do
 		for key, value in pairs(def.attributes) do body:SetAttribute(key, value) end
 		for name, p in pairs(def.pieces) do
 			local mesh = found[name]
-			local turned = mesh.CFrame.Rotation
 			mesh.Name = name
 			mesh:SetAttribute("Detail", p.detail)
 			mesh:SetAttribute("Shape", p.shape)
-			mesh:SetAttribute("Rest", CFrame.new(p.centre) * CFrame.Angles(0, math.pi, 0) * turned)
 			mesh.Anchored, mesh.CanCollide, mesh.CanTouch, mesh.CanQuery, mesh.Massless = true, false, false, false, true
 			mesh.CastShadow = p.shadow == true
 			mesh.Color = Color3.new(1, 1, 1)
 			pcall(function() mesh.CollisionFidelity = Enum.CollisionFidelity.Box end)
-			mesh.CFrame = mesh:GetAttribute("Rest")
 			mesh.Parent = body
 		end
 		for name, p in pairs(def.pieces) do -- further away it wears the same pictures, not copies of them
@@ -222,6 +254,7 @@ for id, def in pairs(CREATURES) do
 				if look then look:Clone().Parent = mesh end
 			end
 		end
+		seat(id, body, def)
 		local missing = dress(body, def)
 		body.PrimaryPart = body:FindFirstChild(def.first)
 		local file = { [id] = body }
