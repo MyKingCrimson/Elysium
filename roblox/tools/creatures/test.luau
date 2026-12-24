@@ -19,7 +19,7 @@ CACHE.CreatureVisuals = { attach = function(rig, id)
 			local mesh = new("MeshPart", shape .. detail, b, { Color = Color3.fromRGB(200, 200, 200), Transparency = 0, CFrame = root.CFrame * rest })
 			if id == "Clinger" then mesh:SetAttribute("Shape", shape) end mesh:SetAttribute("Detail", detail) mesh:SetAttribute("Rest", rest)
 			new("Weld", "ToRoot", mesh, { C0 = rest, Part0 = root, Part1 = mesh })
-			for name in parts do new("Bone", name, mesh, { Transform = CFrame.new() }) end
+			for name in parts do new("Bone", name, mesh, { Transform = CFrame.new(), TransformedWorldCFrame = CFrame.new() }) end
 		end
 	end
 	b.Parent = rig
@@ -33,6 +33,8 @@ function I.Clone(o)
 	for _, kid in o.kids do I.Clone(kid).Parent = copy end
 	return copy
 end
+UDim2 = { fromScale = function(x, y) return { X = x, Y = y } end }
+UDim = { new = function(scale, offset) return { Scale = scale, Offset = offset } end }
 CACHE.ElysiumTheme = { Color = { Ink = Color3.fromRGB(230, 220, 210) } }
 do
 	local creatures = new("Folder", "Creatures", rs)
@@ -40,7 +42,7 @@ do
 	for _, detail in { "Near", "Mid", "Far" } do
 		local mesh = new("MeshPart", detail, feeler, { Color = Color3.fromRGB(200, 200, 200), Transparency = 0, CFrame = CFrame.new() })
 		mesh:SetAttribute("Detail", detail) mesh:SetAttribute("Rest", CFrame.new(0, 17, 0))
-		for name in require({ __mod = "CradleRig" }).Strand do new("Bone", name, mesh, { Transform = CFrame.new() }) end
+		for name in require({ __mod = "CradleRig" }).Strand do new("Bone", name, mesh, { Transform = CFrame.new(), TransformedWorldCFrame = CFrame.new() }) end
 	end
 	local ANIM, asleep = require({ __mod = "WeaponAnims" }), new("Folder", "CreatureSleepers", rs)
 	for i = 1, 4 do

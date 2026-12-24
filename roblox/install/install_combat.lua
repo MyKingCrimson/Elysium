@@ -8331,7 +8331,7 @@ local CFG = {
 	Hold = 0.16, -- seconds it looks before it turns again
 	Quick = 19, Slow = 0.62, -- how fast the floor of an eye turns, and each ring above it as a share of the one below
 	Wander = { 1.3, 3.1 }, WanderWide = 0.7, -- alone: seconds from one look to the next, and how far, in shares of the most
-	Calm = 0.16, CalmBreath = 0.07, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
+	Calm = 0.34, CalmBreath = 0.1, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
 	Seen = 0.42, -- how much of its light an eye shows once it has found you
 	Light = 9, -- how fast a light comes and goes
 }

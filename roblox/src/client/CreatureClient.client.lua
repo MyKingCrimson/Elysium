@@ -14,6 +14,7 @@ local QualityService = require(ReplicatedStorage:WaitForChild("QualityService"))
 
 local VIEW = DATA.View
 local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains
+local SEED = 0.05 -- how large what will break out of a creature lies in it, against its true size
 
 type Body = {
 	model: Model, root: BasePart, hum: Humanoid, looks: any, meshes: any, state: any, own: { [string]: any }, lift: number, height: number,
@@ -70,6 +71,25 @@ local function update(body: Body, dt: number, now: number, dist: number)
 	if body.looks.show then body.looks.show(body, dt, now, dist, body.meshes.dark, body.meshes.faded) end
 end
 
+-- What will break out of this one lies in it already, tiny and still: the engine loads a texture only for what it draws, and preloading doesn't help,
+-- so without this the child would stand there white for a second. It goes with the model.
+local function sow(def: any, inst: Model, root: BasePart)
+	local child = def.own and def.own.Child and DATA.Kinds[def.own.Child]
+	local templates = ReplicatedStorage:FindFirstChild("Creatures")
+	local template = child and templates and templates:FindFirstChild(child.body)
+	if not template then return end
+	for _, piece in template:GetDescendants() do
+		if not piece:IsA("MeshPart") or piece:GetAttribute("Detail") ~= "Near" then continue end
+		local seed = piece:Clone()
+		for _, inner in seed:GetChildren() do
+			if not inner:IsA("SurfaceAppearance") then inner:Destroy() end
+		end
+		seed.Name, seed.Size, seed.CFrame = "Seed", piece.Size * SEED, root.CFrame
+		seed.Anchored, seed.CanCollide, seed.CanTouch, seed.CanQuery, seed.CastShadow, seed.Transparency = true, false, false, false, false, 0
+		seed.Parent = inst
+	end
+end
+
 local function add(inst: Instance)
 	if not inst:IsA("Model") or bodies[inst] then return end
 	local def = DATA.Kinds[inst:GetAttribute("Kind")]
@@ -87,6 +107,7 @@ local function add(inst: Instance)
 	}
 	bodies[inst] = body
 	update(body, 1 / 60, workspace:GetServerTimeNow(), 0) -- at once, however far: until then all its shapes would show
+	sow(def, inst, root)
 end
 
 local function step(dt: number)

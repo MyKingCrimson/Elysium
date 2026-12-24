@@ -26,7 +26,7 @@ end
 local tagged, taggings = {}, {}
 local function tagging(tag) taggings[tag] = taggings[tag] or { added = signal(), removed = signal() } return taggings[tag] end
 function UNTAGGED(tag) return tagging(tag).removed end
-local I, SIGNALS = {}, { AncestryChanged = true, Event = true, Died = true, AttributeChanged = true, OnServerEvent = true, PlayerAdded = true, CharacterAdded = true, Heartbeat = true, DescendantAdded = true, DescendantRemoving = true }
+local I, SIGNALS = {}, { AncestryChanged = true, Event = true, Died = true, HealthChanged = true, AttributeChanged = true, OnServerEvent = true, PlayerAdded = true, CharacterAdded = true, Heartbeat = true, DescendantAdded = true, DescendantRemoving = true }
 local made, kindOf = setmetatable({}, { __mode = "k" }), typeof
 function typeof(x) return if made[x] then "Instance" else kindOf(x) end
 local function new(class, name, parent, props)
@@ -51,7 +51,8 @@ local function new(class, name, parent, props)
 		if k == "Health" and v.Health then x = math.clamp(x, 0, v.MaxHealth) end
 		v[k] = x
 		if v.sig["@" .. k] then v.sig["@" .. k]:Fire() end
-		if k == "Health" and x == 0 and v.Died then v.Died:Fire() end
+		if k == "Health" and v.HealthChanged then v.HealthChanged:Fire(x) end
+		if k == "Health" and x == 0 and v.Died and v.EvaluateStateMachine ~= false then v.Died:Fire() end -- as in the engine: one that doesn't think never notices
 	end })
 	for k, x in props or {} do o[k] = x end
 	if parent then o.Parent = parent end

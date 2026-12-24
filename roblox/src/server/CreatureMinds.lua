@@ -376,7 +376,8 @@ function Hunter.think(b: any, now: number)
 	local plan = b.own.plan or another(b)
 	b.own.plan = plan
 	local reach = def.attacks[plan].reach
-	local ready = now >= (b.own.nextAt or 0) and math.abs(off) < 0.35
+	b.own.nextAt = b.own.nextAt or now -- none yet, when a blow stunned it before it had begun
+	local ready = now >= b.own.nextAt and math.abs(off) < 0.35
 	local id: string? = nil
 	if ready and dist >= reach[1] and dist <= reach[2] then
 		id = plan

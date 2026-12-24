@@ -215,7 +215,7 @@ local CFG = {
 	Hold = 0.16, -- seconds it looks before it turns again
 	Quick = 19, Slow = 0.62, -- how fast the floor of an eye turns, and each ring above it as a share of the one below
 	Wander = { 1.3, 3.1 }, WanderWide = 0.7, -- alone: seconds from one look to the next, and how far, in shares of the most
-	Calm = 0.16, CalmBreath = 0.07, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
+	Calm = 0.34, CalmBreath = 0.1, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
 	Seen = 0.42, -- how much of its light an eye shows once it has found you
 	Light = 9, -- how fast a light comes and goes
 }
@@ -970,16 +970,18 @@ return CreatureData
 table.insert(NEW, { path = 'ReplicatedStorage.CreatureMeshes', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the skinned meshes of one creature on this client: which of its shapes and details show, their bones, tint and fade. They may stream in later, or go.
--- Dependencies: QualityService. Meshes as roblox/install/install_creatures.lua files them (attributes Detail, Shape, Rest; the model's MidFrom, FarFrom).
+-- Dependencies: QualityService, CreatureEyeLights. Meshes as roblox/install/install_creatures.lua files them (attributes Detail, Shape, Rest; the model's MidFrom, FarFrom).
 -- Public: new(model, known, glow?) -> view; choose(view, dist); pose(view, pose); place(view, root, origin); shape(view, { [shape]: true }?); tint(view, dark); fade(view, fade); drop(view).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local LIGHTS = require(ReplicatedStorage:WaitForChild("CreatureEyeLights")) :: any
 
 local CFG = {
 	-- the lighter meshes come this much nearer on the lower quality levels; and a body changes back only when it is this much closer again
 	Detail = { [0] = 0.5, [1] = 0.75, [2] = 1, [3] = 1 }, Keep = 0.9,
-	Glow = 3, -- EmissiveStrength of the points of light in its eyes; not looked at in Studio yet
+	Glow = 3, -- EmissiveStrength of the points of light in its eyes; the engine shows nothing of it in this place, so CreatureEyeLights draws them
 }
+local NONE = {}
 local DETAILS = { "Near", "Mid", "Far" }
 
 type Look = { inst: BasePart | SurfaceAppearance, color: Color3, glow: number? } -- glow: its lights, drawn in its emissive mask
@@ -987,7 +989,7 @@ export type Set = { bones: { [string]: { Bone } }, pieces: { BasePart } }
 export type Shape = { sets: { [string]: Set }, detail: string }
 export type View = {
 	model: Model, known: { [string]: any }, shapes: { [string]: Shape }, on: { [string]: boolean }?,
-	glow: number, tints: { Look }, dark: number, faded: number, links: { RBXScriptConnection },
+	glow: number, lights: any, tints: { Look }, dark: number, faded: number, links: { RBXScriptConnection },
 }
 
 local CreatureMeshes = {}
@@ -1060,7 +1062,7 @@ end
 
 -- known: the names of the bones that will be moved. glow: how strongly its lights shine.
 function CreatureMeshes.new(model: Model, known: { [string]: any }, glow: number?): View
-	local view: View = { model = model, known = known, shapes = {}, on = nil, glow = glow or CFG.Glow, tints = {}, dark = 0, faded = 0, links = {} }
+	local view: View = { model = model, known = known, shapes = {}, on = nil, glow = glow or CFG.Glow, lights = LIGHTS.new(known), tints = {}, dark = 0, faded = 0, links = {} }
 	for _, inst in model:GetDescendants() do take(view, inst) end
 	table.insert(view.links, model.DescendantAdded:Connect(function(inst) take(view, inst) end))
 	table.insert(view.links, model.DescendantRemoving:Connect(function(inst) lose(view, inst) end))
@@ -1092,15 +1094,19 @@ end
 
 -- Every bone rests with the axes of the creature, so the pose is its Transform as it is. Only the meshes that show are moved.
 function CreatureMeshes.pose(view: View, pose: { [string]: CFrame })
+	local eyes: { [string]: { Bone } } = NONE
 	for name, shape in view.shapes do
 		if not shows(view, name) then continue end
-		for bone, list in shape.sets[shape.detail].bones do
+		local bones = shape.sets[shape.detail].bones
+		for bone, list in bones do
 			local cf = pose[bone]
 			if cf then
 				for _, one in list do one.Transform = cf end
 			end
 		end
+		if bones.Light1 then eyes = bones end
 	end
+	if view.lights then LIGHTS.draw(view.lights, eyes, pose, math.max(view.dark, view.faded)) end
 end
 
 -- Puts the meshes where this client sees the creature: `origin` is the point its model was made about. The server's own place of the root stays as it is.
@@ -1141,6 +1147,7 @@ end
 function CreatureMeshes.drop(view: View)
 	for _, link in view.links do link:Disconnect() end
 	table.clear(view.links)
+	if view.lights then LIGHTS.drop(view.lights) end
 end
 
 return CreatureMeshes
@@ -8523,7 +8530,8 @@ function Hunter.think(b: any, now: number)
 	local plan = b.own.plan or another(b)
 	b.own.plan = plan
 	local reach = def.attacks[plan].reach
-	local ready = now >= (b.own.nextAt or 0) and math.abs(off) < 0.35
+	b.own.nextAt = b.own.nextAt or now -- none yet, when a blow stunned it before it had begun
+	local ready = now >= b.own.nextAt and math.abs(off) < 0.35
 	local id: string? = nil
 	if ready and dist >= reach[1] and dist <= reach[2] then
 		id = plan
@@ -9019,6 +9027,9 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 		mind.died(b)
 		task.delay(CFG.Remains + (def.remains or 0), function() model:Destroy() end)
 	end))
+	table.insert(b.links, hum.HealthChanged:Connect(function(health)
+		if health <= 0 then hum.EvaluateStateMachine = true end -- one that is carried would never notice that it died
+	end))
 	table.insert(b.links, model.AncestryChanged:Connect(function(_, parent)
 		if not parent then forget(model) end
 	end))
@@ -9080,6 +9091,7 @@ local QualityService = require(ReplicatedStorage:WaitForChild("QualityService"))
 
 local VIEW = DATA.View
 local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains
+local SEED = 0.05 -- how large what will break out of a creature lies in it, against its true size
 
 type Body = {
 	model: Model, root: BasePart, hum: Humanoid, looks: any, meshes: any, state: any, own: { [string]: any }, lift: number, height: number,
@@ -9136,6 +9148,25 @@ local function update(body: Body, dt: number, now: number, dist: number)
 	if body.looks.show then body.looks.show(body, dt, now, dist, body.meshes.dark, body.meshes.faded) end
 end
 
+-- What will break out of this one lies in it already, tiny and still: the engine loads a texture only for what it draws, and preloading doesn't help,
+-- so without this the child would stand there white for a second. It goes with the model.
+local function sow(def: any, inst: Model, root: BasePart)
+	local child = def.own and def.own.Child and DATA.Kinds[def.own.Child]
+	local templates = ReplicatedStorage:FindFirstChild("Creatures")
+	local template = child and templates and templates:FindFirstChild(child.body)
+	if not template then return end
+	for _, piece in template:GetDescendants() do
+		if not piece:IsA("MeshPart") or piece:GetAttribute("Detail") ~= "Near" then continue end
+		local seed = piece:Clone()
+		for _, inner in seed:GetChildren() do
+			if not inner:IsA("SurfaceAppearance") then inner:Destroy() end
+		end
+		seed.Name, seed.Size, seed.CFrame = "Seed", piece.Size * SEED, root.CFrame
+		seed.Anchored, seed.CanCollide, seed.CanTouch, seed.CanQuery, seed.CastShadow, seed.Transparency = true, false, false, false, false, 0
+		seed.Parent = inst
+	end
+end
+
 local function add(inst: Instance)
 	if not inst:IsA("Model") or bodies[inst] then return end
 	local def = DATA.Kinds[inst:GetAttribute("Kind")]
@@ -9153,6 +9184,7 @@ local function add(inst: Instance)
 	}
 	bodies[inst] = body
 	update(body, 1 / 60, workspace:GetServerTimeNow(), 0) -- at once, however far: until then all its shapes would show
+	sow(def, inst, root)
 end
 
 local function step(dt: number)

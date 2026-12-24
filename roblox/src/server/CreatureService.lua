@@ -295,6 +295,9 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 		mind.died(b)
 		task.delay(CFG.Remains + (def.remains or 0), function() model:Destroy() end)
 	end))
+	table.insert(b.links, hum.HealthChanged:Connect(function(health)
+		if health <= 0 then hum.EvaluateStateMachine = true end -- one that is carried would never notice that it died
+	end))
 	table.insert(b.links, model.AncestryChanged:Connect(function(_, parent)
 		if not parent then forget(model) end
 	end))

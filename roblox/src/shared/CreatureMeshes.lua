@@ -1,15 +1,17 @@
 --!strict
 -- Purpose: the skinned meshes of one creature on this client: which of its shapes and details show, their bones, tint and fade. They may stream in later, or go.
--- Dependencies: QualityService. Meshes as roblox/install/install_creatures.lua files them (attributes Detail, Shape, Rest; the model's MidFrom, FarFrom).
+-- Dependencies: QualityService, CreatureEyeLights. Meshes as roblox/install/install_creatures.lua files them (attributes Detail, Shape, Rest; the model's MidFrom, FarFrom).
 -- Public: new(model, known, glow?) -> view; choose(view, dist); pose(view, pose); place(view, root, origin); shape(view, { [shape]: true }?); tint(view, dark); fade(view, fade); drop(view).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local LIGHTS = require(ReplicatedStorage:WaitForChild("CreatureEyeLights")) :: any
 
 local CFG = {
 	-- the lighter meshes come this much nearer on the lower quality levels; and a body changes back only when it is this much closer again
 	Detail = { [0] = 0.5, [1] = 0.75, [2] = 1, [3] = 1 }, Keep = 0.9,
-	Glow = 3, -- EmissiveStrength of the points of light in its eyes; not looked at in Studio yet
+	Glow = 3, -- EmissiveStrength of the points of light in its eyes; the engine shows nothing of it in this place, so CreatureEyeLights draws them
 }
+local NONE = {}
 local DETAILS = { "Near", "Mid", "Far" }
 
 type Look = { inst: BasePart | SurfaceAppearance, color: Color3, glow: number? } -- glow: its lights, drawn in its emissive mask
@@ -17,7 +19,7 @@ export type Set = { bones: { [string]: { Bone } }, pieces: { BasePart } }
 export type Shape = { sets: { [string]: Set }, detail: string }
 export type View = {
 	model: Model, known: { [string]: any }, shapes: { [string]: Shape }, on: { [string]: boolean }?,
-	glow: number, tints: { Look }, dark: number, faded: number, links: { RBXScriptConnection },
+	glow: number, lights: any, tints: { Look }, dark: number, faded: number, links: { RBXScriptConnection },
 }
 
 local CreatureMeshes = {}
@@ -90,7 +92,7 @@ end
 
 -- known: the names of the bones that will be moved. glow: how strongly its lights shine.
 function CreatureMeshes.new(model: Model, known: { [string]: any }, glow: number?): View
-	local view: View = { model = model, known = known, shapes = {}, on = nil, glow = glow or CFG.Glow, tints = {}, dark = 0, faded = 0, links = {} }
+	local view: View = { model = model, known = known, shapes = {}, on = nil, glow = glow or CFG.Glow, lights = LIGHTS.new(known), tints = {}, dark = 0, faded = 0, links = {} }
 	for _, inst in model:GetDescendants() do take(view, inst) end
 	table.insert(view.links, model.DescendantAdded:Connect(function(inst) take(view, inst) end))
 	table.insert(view.links, model.DescendantRemoving:Connect(function(inst) lose(view, inst) end))
@@ -122,15 +124,19 @@ end
 
 -- Every bone rests with the axes of the creature, so the pose is its Transform as it is. Only the meshes that show are moved.
 function CreatureMeshes.pose(view: View, pose: { [string]: CFrame })
+	local eyes: { [string]: { Bone } } = NONE
 	for name, shape in view.shapes do
 		if not shows(view, name) then continue end
-		for bone, list in shape.sets[shape.detail].bones do
+		local bones = shape.sets[shape.detail].bones
+		for bone, list in bones do
 			local cf = pose[bone]
 			if cf then
 				for _, one in list do one.Transform = cf end
 			end
 		end
+		if bones.Light1 then eyes = bones end
 	end
+	if view.lights then LIGHTS.draw(view.lights, eyes, pose, math.max(view.dark, view.faded)) end
 end
 
 -- Puts the meshes where this client sees the creature: `origin` is the point its model was made about. The server's own place of the root stays as it is.
@@ -171,6 +177,7 @@ end
 function CreatureMeshes.drop(view: View)
 	for _, link in view.links do link:Disconnect() end
 	table.clear(view.links)
+	if view.lights then LIGHTS.drop(view.lights) end
 end
 
 return CreatureMeshes

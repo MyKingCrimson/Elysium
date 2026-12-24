@@ -4,7 +4,7 @@ import pathlib, subprocess, sys, tempfile
 here = pathlib.Path(__file__).resolve().parent; root = here.parent.parent; lab = here.parent / "animlab"
 MODULES = {
     "shared": ("MotionMath", "StrikeFlow", "EyeCluster", "KeeperMotion", "KeeperRig", "KeeperAttacks", "ClingerMotion", "ClingerRig", "CreatureData", "CreatureMeshes", "CreaturePoses",
-               "BoneRig", "LegGait", "KeeperCrawl", "StooperFalls", "StooperArms", "StooperMotion", "StooperRig", "ElderMotion", "ElderRig", "CradleMotion", "CradleRig", "CradleView", "ObjectPool", "CreaturePearls", "ElderRestMotion", "ElderRestRig", "ElderShelling"),
+               "BoneRig", "LegGait", "KeeperCrawl", "StooperFalls", "StooperArms", "StooperMotion", "StooperRig", "ElderMotion", "ElderRig", "CradleMotion", "CradleRig", "CradleView", "ObjectPool", "CreaturePearls", "CreatureEyeLights", "ElderRestMotion", "ElderRestRig", "ElderShelling"),
     "server": ("CombatServer.server", "CreatureReach", "CreatureStrikes", "CreatureSleepers", "CreatureMinds", "CreatureService"),
     "client": ("CreatureClient.client",),
 }
