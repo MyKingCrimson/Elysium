@@ -460,12 +460,36 @@ RunService.RenderStepped:Connect(function(dt)
 			reticle.Position = UDim2.fromOffset(reticlePos.X / s, reticlePos.Y / s)
 		end
 	end
-	if camShake > 0 then
-		local cam = workspace.CurrentCamera
-		local a = camShake
-		cam.CFrame = cam.CFrame * CFrame.Angles((math.random() - 0.5) * a * 0.02, (math.random() - 0.5) * a * 0.02, 0)
-		camShake = math.max(0, camShake - dt * 6)
+end)
+
+-- a struck rock shakes the camera round where the player looks. Roblox's camera script
+-- starts each frame from the look the camera has, so last frame's shake comes off before
+-- it runs. This shake goes on after ConditionClient's sway (+2), so it comes off first.
+local shaken: { cam: Camera, clean: CFrame, shown: CFrame, offset: CFrame }? = nil
+
+RunService:BindToRenderStep("ElysiumMiningShakeOff", Enum.RenderPriority.Camera.Value - 2, function()
+	local last = shaken
+	shaken = nil
+	if not last or workspace.CurrentCamera ~= last.cam then return end
+	local cam = last.cam
+	local now = cam.CFrame
+	if (now.LookVector - last.shown.LookVector).Magnitude < 1e-3 and (now.Position - last.shown.Position).Magnitude < 1e-3 then
+		cam.CFrame = last.clean
+	elseif cam.CameraType ~= Enum.CameraType.Scriptable then
+		cam.CFrame = now * last.offset:Inverse() -- something moved the camera since: keep that move
 	end
+end)
+
+RunService:BindToRenderStep("ElysiumMiningShake", Enum.RenderPriority.Camera.Value + 5, function(dt)
+	if camShake <= 0 then return end
+	local cam = workspace.CurrentCamera
+	if not cam then return end
+	local a = camShake
+	local clean = cam.CFrame
+	local offset = CFrame.Angles((math.random() - 0.5) * a * 0.02, (math.random() - 0.5) * a * 0.02, 0)
+	cam.CFrame = clean * offset
+	shaken = { cam = cam, clean = clean, shown = cam.CFrame, offset = offset }
+	camShake = math.max(0, camShake - dt * 6)
 end)
 
 -- stop static mining when you walk off on purpose

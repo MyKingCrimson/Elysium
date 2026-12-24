@@ -46,6 +46,7 @@ local Enum = { RenderPriority = { Camera = { Value = 200 } }, CameraType = { Cus
 local steps = {}
 local RunService = {}
 function RunService:BindToRenderStep(name, at, fn) table.insert(steps, { name = name, at = at, fn = fn, n = #steps }) end
+RunService.RenderStepped = { Connect = function(_, fn) RunService:BindToRenderStep("RenderStepped", 2000, fn) end }
 local function newCamera(type)
 	local held = look(0, 0)
 	return setmetatable({ CameraType = type }, {
@@ -67,6 +68,9 @@ local CFG = { ConcussionRoll = 2.4 }
 
 --@SWAY@
 
+local camShake = 0
+--@SHAKE@
+
 -- One run. opt: mouse(frame) -> pitch, yaw turned; after(cam, frame) = other scripts; early = they run before the sway
 local LIMIT = math.rad(80)
 local function run(opt)
@@ -74,6 +78,8 @@ local function run(opt)
 	workspace.CurrentCamera = cam
 	if swayed then swayed = nil end
 	swayT = opt.t0 or 0
+	camShake = 0
+	if shaken then shaken = nil end
 	local wantP, wantY, worst, spread = opt.pitch or 0, 0, 0, 0
 	cam.CFrame = look(wantP, wantY)
 	local all = table.clone(steps)
@@ -90,7 +96,8 @@ local function run(opt)
 	for frame = 1, opt.frames or 3600 do
 		opt.frame = frame
 		local concussed = frame < (opt.stop or math.huge)
-		chars[char].conc += ((if concussed then 1 else 0) - chars[char].conc) * (1 - math.exp(-2 / 60))
+		chars[char].conc += ((if concussed and not opt.well then 1 else 0) - chars[char].conc) * (1 - math.exp(-2 / 60))
+		if opt.strike and frame % 20 == 0 and frame < (opt.frames or 3600) - 60 then camShake = 1.2 end -- the hardest strike, three a second
 		for _, s in all do s.fn(1 / 60) end
 		local dp = math.deg(pitchOf(cam.CFrame) - wantP)
 		local dy = math.deg(math.atan2(math.sin(yawOf(cam.CFrame) - wantY), math.cos(yawOf(cam.CFrame) - wantY)))
@@ -121,3 +128,10 @@ local _, _, endP, endY = run({ frames = 1500, stop = 700 })
 check("after the concussion ends", math.abs(endP) < 0.03 and math.abs(endY) < 0.03, ("%.3f and %.3f degrees off"):format(endP, endY))
 worst = run({ type = "Scriptable" })
 check("a fixed cutscene camera", worst < 1.1, ("%.2f degrees off"):format(worst))
+math.randomseed(7)
+worst, _, endP, endY = run({ strike = true, well = true })
+check("mining without a head injury", worst < 0.75 and math.abs(endP) < 0.01 and math.abs(endY) < 0.01, ("%.2f degrees off while striking, %.3f and %.3f after"):format(worst, endP, endY))
+worst, spread = run({ strike = true, well = true, frames = 90 })
+check("the shake is still there", spread > 0.3, ("%.2f degrees"):format(spread))
+worst, _, endP, endY = run({ strike = true, stop = 2400 })
+check("mining with a head injury that ends", worst < 1.7 and math.abs(endP) < 0.01 and math.abs(endY) < 0.01, ("%.2f degrees off while striking, %.3f and %.3f after"):format(worst, endP, endY))
