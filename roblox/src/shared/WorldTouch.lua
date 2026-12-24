@@ -4,19 +4,22 @@
 -- Owner: grass thread. Senders: strikes, creatures, magic. Listeners: the grass.
 --
 -- Public API
---   WorldTouch.send(kind, position, { Size, Strength, Direction, Length, Seconds, Id }) -> touch or nil
---       kind       "Cut" | "Burn" | "Bolt" | "Water" | "Blast" | "Wind" | "Bless" | "Charge" | "Warn"
---                  (Warn: a ground warning is shown here; the grass lies low for Seconds so everyone can read it)
+--   WorldTouch.send(kind, position, { Size, Strength, Direction, Length, Spread, Seconds, Id }) -> touch or nil
+--       kind       "Cut" | "Burn" | "Bolt" | "Water" | "Blast" | "Wind" | "Bless" | "Charge" | "Warn" | "Press" | "Frost" | "Wither"
+--                  (Warn: a ground warning is shown here; the grass lies low for Seconds so everyone can read it.
+--                  Press: something heavy stands here, a foot or a body; the grass lies flat for Seconds)
 --       Size       radius in studs (half the width when Length is given)
 --       Strength   0 to 1. The move decides how hard the ground is hit: below WorldTouch.POWER (0.7) grass only
 --                  bends, with a few blades nicked or singed; from there up it is cut, scorched or laid flat
 --       Direction  where it goes, Length how far: a line instead of a circle (a wave, a gust, a drake's breath)
---       Seconds    how long it takes to spread
---       Id         a Burn with the Id of a fire that still burns widens that fire instead of lighting another
+--       Spread     with Length: half the width at the far end, for a cone (Size is then the half width at the start)
+--       Seconds    how long it takes to spread; for Warn and Press, how long it stays
+--       Id         the same kind with the Id of a touch that still lives widens or prolongs that one. A Burn grows this
+--                  way hit by hit; a Press that must last is sent again every few seconds, so players who arrive see it
 --       nil when it is dropped: unknown kind, bad position or too far from the camera to be seen
 --   WorldTouch.listen(fn) -> stop    fn(touch, widened) runs at once for every touch that is kept
 --   WorldTouch.reach(touch, now)     how far it has spread, in the units of WorldTouch.field
---   WorldTouch.field(touch, x, z)    a spot is touched once reach >= field. A Burn has an uneven edge; flames
+--   WorldTouch.field(touch, x, z)    a spot is touched once reach >= field. A Burn, Frost or Wither has an uneven edge; flames
 --                                    placed with the same two functions stand exactly on the scorch line.
 --   WorldTouch.live(now)             the touches still remembered, oldest first (read only)
 --   WorldTouch.setQuality(name)      "Lowest" | "Low" | "Medium" | "High"
@@ -30,6 +33,7 @@ export type Touch = {
 	strength: number,
 	direction: Vector3?, -- flat unit vector, only together with length
 	length: number,
+	spread: number, -- half width at the far end; equal to size when it is no cone
 	seconds: number,
 	id: any,
 	t0: number,
@@ -43,11 +47,14 @@ local KINDS: { [string]: { Seconds: number, Keep: number, Max: number } } = {
 	Burn = { Seconds = 0.7, Keep = 3, Max = 16 },
 	Bolt = { Seconds = 0.5, Keep = 1, Max = 14 },
 	Water = { Seconds = 0.5, Keep = 3, Max = 16 },
-	Blast = { Seconds = 0.5, Keep = 1, Max = 24 },
+	Blast = { Seconds = 0.5, Keep = 1, Max = 40 },
 	Wind = { Seconds = 0.4, Keep = 0.5, Max = 16 },
 	Bless = { Seconds = 0.8, Keep = 2, Max = 16 },
 	Charge = { Seconds = 0.25, Keep = 0.2, Max = 10 },
-	Warn = { Seconds = 1, Keep = 0.3, Max = 24 },
+	Warn = { Seconds = 1, Keep = 0.3, Max = 40 },
+	Press = { Seconds = 1.5, Keep = 0.3, Max = 40 },
+	Frost = { Seconds = 0.7, Keep = 3, Max = 16 },
+	Wither = { Seconds = 0.9, Keep = 3, Max = 16 },
 }
 
 -- Range = studs from the camera beyond which a touch is dropped, Live = how many are remembered at once
@@ -58,6 +65,8 @@ local QUALITY = {
 	High = { Range = 160, Live = 32 },
 }
 local MAX_LENGTH = 80
+local UNEVEN = { Burn = true, Frost = true, Wither = true } -- kinds with a ragged edge
+local STAYS = { Warn = true, Press = true } -- kinds whose Seconds is how long they stay
 
 local WorldTouch = { KINDS = KINDS, QUALITY = QUALITY, POWER = 0.7 }
 
@@ -114,7 +123,10 @@ function WorldTouch.field(touch: Touch, x: number, z: number): number
 	else
 		d = math.sqrt(dx * dx + dz * dz)
 	end
-	if touch.kind == "Burn" then d *= 1 + 0.17 * warp(x, z) end
+	if direction and touch.spread ~= touch.size then
+		d *= touch.size / (touch.size + (touch.spread - touch.size) * math.clamp(along / touch.length, 0, 1))
+	end
+	if UNEVEN[touch.kind] then d *= 1 + 0.17 * warp(x, z) end
 	if direction then
 		-- a line runs from its start to its end while it widens
 		d = math.max(d, touch.size * math.clamp(along / touch.length, 0, 1))
@@ -132,15 +144,16 @@ function WorldTouch.send(kind: string, position: Vector3, options: any?): Touch?
 
 	local size = number(o.Size, 4, 0.5, rules.Max)
 	local strength = number(o.Strength, 1, 0, 1)
-	local seconds = number(o.Seconds, rules.Seconds, 0.05, 10)
+	local seconds = number(o.Seconds, rules.Seconds, 0.05, if STAYS[kind] then 60 else 5)
 
-	if kind == "Burn" and o.Id ~= nil then
+	if o.Id ~= nil then
 		for _, touch in touches do
-			if touch.kind == "Burn" and touch.id == o.Id then
+			if touch.kind == kind and touch.id == o.Id and now < touch.untilT then
 				touch.strength = math.max(touch.strength, strength)
 				touch.untilT = math.max(touch.untilT, now + seconds + rules.Keep)
 				if size > touch.size then
-					table.insert(touch.steps, { from = touch.size, to = size, t0 = now, seconds = seconds })
+					table.insert(touch.steps, { from = touch.size, to = size, t0 = now, seconds = if STAYS[kind] then 0.15 else seconds })
+					touch.spread *= size / touch.size
 					touch.size = size
 				end
 				tell(touch, true)
@@ -167,11 +180,12 @@ function WorldTouch.send(kind: string, position: Vector3, options: any?): Touch?
 		strength = strength,
 		direction = direction,
 		length = length,
+		spread = if direction then number(o.Spread, size, 0.5, 40) else size,
 		seconds = seconds,
 		id = o.Id,
 		t0 = now,
 		untilT = now + seconds + rules.Keep,
-		steps = { { from = 0, to = size, t0 = now, seconds = seconds } },
+		steps = { { from = 0, to = size, t0 = now, seconds = if STAYS[kind] then 0.15 else seconds } },
 	}
 	while #touches >= quality.Live do table.remove(touches, 1) end
 	table.insert(touches, touch)

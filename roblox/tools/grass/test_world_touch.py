@@ -102,6 +102,22 @@ check(Touch.field(breath, 0, 5) < Touch.field(breath, 0, 25), "near end first")
 check(Touch.field(breath, 0, 29) <= 4 and Touch.field(breath, 0, 36) > 4 and Touch.field(breath, 0, -6) > 4 and Touch.field(breath, 7, 15) > 4, "line has ends and sides")
 check(Touch.send("Wind", at, { Length = 10, Direction = V.new(0, 1, 0) }).direction == nil, "straight up is no direction")
 
+-- a cone: narrow at the mouth, wide at the end
+local cone = Touch.send("Frost", at, { Size = 2, Spread = 10, Length = 30, Direction = V.new(0, 0, 1) })
+check(Touch.field(cone, 7, 28) <= 2 and Touch.field(cone, 5, 3) > 2, "a cone widens")
+check(Touch.send("Blast", at, { Size = 5, Spread = 9 }).spread == 5, "no cone without a length")
+
+-- something that stays: sent again with its Id it lasts, and stays one touch
+Touch.clear()
+local body = Touch.send("Press", at, { Size = 25, Seconds = 8, Id = "cradle" })
+check(near(Touch.reach(body, clock + 0.2), 25), "a press is there at once")
+clock += 6
+check(Touch.send("Press", at, { Size = 25, Seconds = 8, Id = "cradle" }) == body and #Touch.live(clock) == 1, "a press is prolonged")
+clock += 7
+check(#Touch.live(clock) == 1, "still pressed")
+clock += 2
+check(#Touch.live(clock) == 0, "released when nobody renews it")
+
 -- caps
 Touch.clear()
 for _ = 1, 50 do Touch.send("Cut", at) end
