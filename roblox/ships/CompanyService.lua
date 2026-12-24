@@ -500,6 +500,7 @@ local function beat(dt: number)
 				h.hp, h.sl = d.health / d.maxHealth, d.sails / d.maxSails -- so that every save, also a sudden one, knows how she is
 			end
 			mendBeat(player, c, ship, dt)
+			ship.mending = mending[player] ~= nil
 			local region = (Sea.region(ship.state.x, ship.state.z))
 			if region and Company.see(c, REGION .. region) then
 				table.insert(out, { kind = "log" })

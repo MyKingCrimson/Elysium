@@ -80,11 +80,16 @@ local function tell(ship: any, name: string, ...)
 	end)
 end
 
+-- all that can be seen of her, in one number: the damage, 64 lantern lit, 128 hands at repairs, from 256 on the new planks (0..7)
+local function seen(ship: any): number
+	return ShipDamage.flags(ship.damage) + ((ship.lit or ship.captain) and 64 or 0) + (ship.mending and 128 or 0) + 256 * (ship.planks or 0)
+end
+
 local function describe(ship: any): { [string]: any }
 	local d = ship.damage
 	return {
 		id = ship.id, hull = ship.hull, owner = ship.owner and ship.owner.UserId or 0, helm = ship.helm and ship.helm.UserId or 0,
-		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = ShipDamage.flags(d), state = ShipSim.pack(ship.state), fit = ship.fit,
+		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = seen(ship), state = ShipSim.pack(ship.state), fit = ship.fit,
 	}
 end
 
@@ -152,7 +157,7 @@ function on.mast(ship, side, t)
 	tell(ship, "mast", ship.id, side, t)
 end
 function on.mended(ship)
-	tell(ship, "mended", ship.id, ShipDamage.flags(ship.damage), ship.state.t)
+	tell(ship, "mended", ship.id, seen(ship), ship.state.t)
 end
 function on.crippled(ship)
 	tell(ship, "crippled", ship.id)
@@ -430,9 +435,9 @@ local function beat(dt: number)
 			ship.state.u *= 0.5
 		end
 		local d, m, i = ship.damage, ship.state.mods, ship.input
-		local packed, flags = ShipSim.pack(ship.state), ShipDamage.flags(d)
+		local packed, flags = ShipSim.pack(ship.state), seen(ship)
 		eachNear(ship, function(player)
-			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, m.accel or 1, m.slope or 1, m.load or 0, i.sail, i.rudder, i.brace, flags + ((ship.lit or ship.captain) and 64 or 0))
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, m.accel or 1, m.slope or 1, m.load or 0, i.sail, i.rudder, i.brace, flags)
 		end)
 	end
 end

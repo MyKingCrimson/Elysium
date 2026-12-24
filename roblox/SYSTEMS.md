@@ -383,6 +383,10 @@ Status Dec 24: written and tested offline only (`roblox/ships/offline-tests/`). 
 | Helm prediction (pure) | `ships/ShipPredict.lua` | `new`, `steer`, `frame`, `server` | none | `ShipConfig.Net` |
 | Ship service (server) | `ships/ShipService.lua` (ServerScriptService), started by `ShipServer` | `start`, `spawn`, `near`, `pose`, `toShip`, `toWorld`, `damage`, `push`, `hold`, `release`, `untether`, `takeHelm`, `riderAt`; hook `ServerStorage.ShipAdmin` | `OilDropped`, `Sunk`; remotes in `ReplicatedStorage.ShipRemotes`: `Ask`, `Event`, `Input`, `State`, `Rider` (the last three unreliable) | `ShipConfig.Net` |
 | Camera at the wheel (pure) | `ships/ShipCamera.lua` | `new`, `struck`, `fight`, `foe`, `touched`, `frame` | none | `CFG` in it |
+| The ship's company: names and numbers (data) | `ships/CompanyData.lua`, items for ItemData in `ships/ShipItems.lua` | `Officers`, `OfficerOrder`, `Posts`, `Parts`, `PartOrder`, `Items`, `Harbours`, `Bands`, `Rules` | none | all of it |
+| The ship's company: rules (pure) | `ships/Company.lua` | see its header: `clean`, `quote` (what it costs) then `apply`, `tick`, `stats`, `fitted`, `mendCost`, `chapter`, `sunk`, `learn` (great leviathan parts) | none | `CompanyData.Rules` |
+| The ship's company (server) | `ships/CompanyService.lua` (ServerScriptService), profile field `ship` through GameServer | `init`, `start`, `state(player)`; F2 through `AdminServer` handler `Company` | remotes in `ReplicatedStorage.CompanyRemotes`: `Ask`, `Tell` | `CompanyData.Rules` |
+| The ship's book (client) | `ships/CompanyClient.lua` | `start`, `open(tab?)`, `close`, `act(what, args)`, `isOpen` | none | none |
 | Ship client | `ships/ShipClient.lua` + `ShipView.lua`, `ShipFire.lua` (flames, smoke), `ShipCrew.lua` (hands on deck), started by `ShipBoot` | `start`, `stop`, `aboard`, `atHelm`, `Wakes` (the sea reads it) | none | `CFG` in both |
 
 - The server owns every ship. Helm and server run the same `ShipSim` at 1/30 s on `workspace:GetServerTimeNow()`; the client sends sail stage, rudder and brace only. A volley is one message with a seed: every client works out the same bolts.
@@ -392,5 +396,10 @@ Status Dec 24: written and tested offline only (`roblox/ships/offline-tests/`). 
 - Meshes: `ReplicatedStorage.ShipMeshes.<HullId>`, a Model stored in ship space (X starboard, Y up from the waterline, Z aft). Sail parts carry `OpensFrom` / `OpensTo` (share of sail set); parts of the main mast carry `Falls` = true. Without meshes a plain hull with real decks stands in. Built by `ships/model/jaeger.py`.
 - F2, Tools tab: one row per hull in `HullOrder` (Mine, Foe), and "Ship under my feet" (Hit, Mast, Mend, Clear all).
 - Installer: `install/install_ships.lua`, built by `python3 roblox/loot/build_install.py --set ships`.
+- `ShipService.handsOn(id)` gives the number of hands (nil without a company), `.board(player, id, side)` lifts a swimmer over the rail (14 studs, 12 studs/s at most). The deck lets go of a character with the attribute `SeaSwim`.
+- One number tells every client what can be seen of a ship (`seen` in ShipService): 1 to 32 damage, 64 lantern lit, 128 hands at repairs, from 256 on the new planks (0 to 7).
+- Fitted parts: `ShipMeshes.<hull>Fits`, meshes `Fit_<part id>` with optional `Dark` and `Light` pieces, in the hull's own space. Dyed sails and bows need the SurfaceAppearance `ShipMeshes.Pale`. Where a part has no mesh, only its numbers count.
+- F2, tab "Ship": own hull, full hold, upgrades, log, dread, all nine officers, next chapter, launch, reset. Parts and goods are items and show up by themselves.
+- Pictures of the interface without Studio: `ships/ui-lab/run.py` runs the real client on stand-ins.
 - Bolts also meet parts tagged `LeviathanZone` (attributes `LeviathanId`, `Zone`) and call `LeviathanService.hit`; a keel harpoon ties a line (`ShipWorld:tether`) to a ship or a beast.
-- Not there yet: a voice for the crew's "Brace!" (it is written over the deck), real sailor models (plain figures stand in), the drawn harpoon line, saving owned ships and upgrades, harbours, the crew fight after boarding, swivel weak points on the client, wounds between sailors in deck space.
+- Not there yet: a voice for the crew's "Brace!" (it is written over the deck), real sailor models (plain figures stand in), the drawn harpoon line, harbours as places on the map (today they are circles in `CompanyData.Harbours`), the crew fight after boarding, swivel weak points on the client, wounds between sailors in deck space.

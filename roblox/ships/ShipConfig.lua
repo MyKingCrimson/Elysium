@@ -178,6 +178,14 @@ ShipConfig.Lamps = {
 	Longship = { stern = v(0, 9, 30), prow = v(0, 9, -33) }, Coaster = { stern = v(0, 6, 11), prow = v(0, 6, -12) },
 } :: { [string]: { stern: Vec, prow: Vec } }
 
+-- Where new planks go on when the hull is mended at sea, one place per repair: starboard is +x, turn follows the bend of the side.
+-- Measured on the models (between the ribs, above the bows). Hulls without an entry show no planks.
+ShipConfig.NewWood = "#C29A6B"
+ShipConfig.Planks = {
+	Jaeger = { { x = 11.7, y = 11.5, z = 4.3, turn = 0 }, { x = -11.7, y = 11.5, z = -4.3, turn = 0 }, { x = -10.8, y = 11.5, z = 20.2, turn = -0.06 }, { x = 11.2, y = 11.5, z = -12.4, turn = 0.08 }, { x = 10, y = 11.5, z = 28.6, turn = -0.09 }, { x = -8.6, y = 11.5, z = -28.4, turn = -0.24 } },
+	WhiteOak = { { x = 9.8, y = 9.7, z = 3.6, turn = 0 }, { x = -9.8, y = 9.7, z = -3.6, turn = 0 }, { x = -9.1, y = 9.7, z = 17, turn = -0.06 }, { x = 9.4, y = 9.7, z = -10.4, turn = 0.08 }, { x = 8.4, y = 9.7, z = 24, turn = -0.09 }, { x = -7.2, y = 9.7, z = -23.9, turn = -0.24 } },
+} :: { [string]: { { x: number, y: number, z: number, turn: number } } }
+
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
 	WaxedSails = { sails = "#D9CDB4" }, StormCanvas = { sails = "#5F6B73" }, HushHideSails = { sails = "#C9CED2" },

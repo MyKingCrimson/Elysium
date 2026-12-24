@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -148,7 +148,7 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
-		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {},
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, planked = 0, holed = 0,
 	}, ShipView)
 end
 
@@ -168,6 +168,8 @@ end
 
 -- The parts her owner has had fitted: meshes of their own that travel with the hull, dyed sails, another lantern.
 function ShipView.fit(self: any, ids: { string })
+	local planked, holed = self.planked, self.holed
+	self.planked, self.holed = 0, 0
 	for i = #self.parts, self.bare + 1, -1 do
 		self.parts[i]:Destroy()
 		self.parts[i], self.rel[i], self.frames[i] = nil, nil, nil
@@ -229,7 +231,39 @@ function ShipView.fit(self: any, ids: { string })
 			table.insert(self.glass, hull)
 		end
 	end
+	ShipView.planks(self, planked, holed)
 	ShipView.lantern(self, self.lit)
+end
+
+-- Her sides, at the places in ShipConfig.Planks: first the new planks from repairs at sea (three pale boards each), then holes where
+-- three boards are stove in. They ride with her other parts.
+function ShipView.planks(self: any, planks: number, holes: number)
+	local spots = ShipConfig.Planks[self.hull] or {}
+	planks = math.min(planks, #spots)
+	holes = math.min(holes, #spots - planks)
+	if planks == self.planked and holes == self.holed then
+		return
+	end
+	for i = #self.parts, self.bare + 1, -1 do
+		if self.parts[i].Name == "SideBoard" then
+			self.parts[i]:Destroy()
+			table.remove(self.parts, i)
+			table.remove(self.rel, i)
+			self.frames[#self.parts + 1] = nil
+		end
+	end
+	self.planked, self.holed = planks, holes
+	for i = 1, planks + holes do
+		local s, new = spots[i], i <= planks
+		for row = -1, 1 do
+			local long = (i + row) % 2
+			local p = plain(Vector3.new(new and 0.4 or 0.2, 1.05, new and 5.8 + long * 1.2 or 2.2 + long * 1.9), new and Color3.fromHex(ShipConfig.NewWood) or Theme.Color.Bg, "SideBoard")
+			p.Material = Enum.Material.Wood
+			table.insert(self.parts, p)
+			table.insert(self.rel, CFrame.new(s.x, s.y + row * 1.12, s.z + (long - 0.5) * 0.8) * CFrame.Angles(0, s.turn, 0) * CFrame.Angles(new and row * 0.05 or 0, 0, 0))
+			p.Parent = self.model
+		end
+	end
 end
 
 function ShipView.lantern(self: any, lit: boolean)

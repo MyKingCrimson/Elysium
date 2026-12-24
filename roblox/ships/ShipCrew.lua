@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the hands on deck of a ship, seen from the wheel: they stand at the bows and all go down together when the captain calls "Brace".
 -- Dependencies: ShipConfig, ShipDeck, ShipGunnery, ElysiumTheme, ElysiumUI. Client only; decoration, never part of the rules.
--- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, roll), crew:shout(), crew:destroy(); ShipCrew.setQuality(level).
+-- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, roll, mending), crew:shout(), crew:destroy(); ShipCrew.setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -17,6 +17,7 @@ local CFG = {
 	Hands = { [0] = 4, 6, 8, 12 }, -- at most, by quality
 	Down = 0.2, -- the last of them is down this many seconds after the call
 	Bend = math.rad(62), -- how far they fold over the rail
+	Knock = 1.15, -- hammer blows a second while they mend her
 	Drop = 1.7, -- studs the hips come down
 	Shout = 0.9, -- seconds the call is read
 }
@@ -100,8 +101,9 @@ local function fill(self: any, hands: number)
 	self.hands = hands
 end
 
+-- mending: every second hand is down on the planks with a hammer. A call to brace comes first.
 -- brace: does the captain hold it? The movement is one for all of them, with a hair's breadth between the first and the last.
-function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, distance: number, roll: number)
+function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, distance: number, roll: number, mending: boolean?)
 	if distance > CFG.Range then
 		self.folder.Parent = nil
 		return
@@ -126,12 +128,22 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if not brace then
 			k = 1 - k
 		end
+		local arm = 0
+		if mending and i % 2 == 0 and k < 0.8 then
+			k = 0.8
+			-- up slowly, down at once
+			local beat = (now * CFG.Knock + i * 0.37) % 1
+			arm = 1.5 * (if beat < 0.7 then beat / 0.7 else (1 - beat) / 0.3)
+		end
 		-- feet stay on the plank; standing, they keep themselves upright against the roll
 		local hips = cf * CFrame.new(at.x, at.y + HIP - CFG.Drop * k, at.z) * CFrame.Angles(0, 0, -roll * 0.6 * (1 - k)) * CFrame.Angles(0, at.yaw, 0)
 		local back = hips * CFrame.Angles(-CFG.Bend * k + 0.03 * math.sin(now * 1.4 + i), 0, 0)
-		for _, piece in PIECES do
+		for j, piece in PIECES do
 			n += 1
-			if piece.back then
+			if j == 4 and arm > 0 then
+				-- the right arm swings from the shoulder
+				frames[n] = back * CFrame.new(piece.at + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0.5 + arm, 0, 0) * CFrame.new(0, -0.9, 0)
+			elseif piece.back then
 				frames[n] = back * CFrame.new(piece.at)
 			else
 				-- kneeling: the legs fold forward under them

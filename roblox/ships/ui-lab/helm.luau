@@ -49,5 +49,13 @@ cas.BOUND.ShipBook("ShipBook", B, key) frames(1) assert(uis.MouseBehavior == Enu
 ev:Fire("fitted", 1, { "IronBeak" }) frames(2) assert(model:FindFirstChild("Fit_IronBeak") and not model:FindFirstChild("Fit_RedLantern") and not model.SailMain:FindFirstChild("Pale"), "refit")
 char:SetAttribute("SeaSwim", true) frames(1) assert(Client.aboard() == nil and not Client.atHelm(), "overboard")
 char:SetAttribute("SeaSwim", nil) ev:Fire("board", 1, 8.5, 8.1, 0) frames(2) assert(Client.aboard() == 1, "back aboard")
+folder.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 1700, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 1, 0, false, 64 + 128 + 256 * 2) frames(30)
+local function planks() local n = 0 for _, p in model:GetChildren() do if p.Name == "SideBoard" then n += 1 end end return n end
+assert(planks() == 6, "new planks " .. planks())
+ev:Fire("fitted", 1, { "RedLantern" }) frames(2) assert(planks() == 6 and model:FindFirstChild("Fit_RedLantern"), "planks stay through a refit")
+folder.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 1700, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 1, 0, false, 64) frames(30)
+assert(planks() == 0, "a yard takes them off")
+folder.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 700, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 1, 0, false, 64 + 256) frames(2)
+assert(planks() == 15, "one plank patch and four holes")
 ev:Fire("removed", 1, "moored") frames(1) assert(Client.aboard() == nil, "gone")
 print("helm: all ok")

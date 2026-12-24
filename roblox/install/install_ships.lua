@@ -199,6 +199,14 @@ ShipConfig.Lamps = {
 	Longship = { stern = v(0, 9, 30), prow = v(0, 9, -33) }, Coaster = { stern = v(0, 6, 11), prow = v(0, 6, -12) },
 } :: { [string]: { stern: Vec, prow: Vec } }
 
+-- Where new planks go on when the hull is mended at sea, one place per repair: starboard is +x, turn follows the bend of the side.
+-- Measured on the models (between the ribs, above the bows). Hulls without an entry show no planks.
+ShipConfig.NewWood = "#C29A6B"
+ShipConfig.Planks = {
+	Jaeger = { { x = 11.7, y = 11.5, z = 4.3, turn = 0 }, { x = -11.7, y = 11.5, z = -4.3, turn = 0 }, { x = -10.8, y = 11.5, z = 20.2, turn = -0.06 }, { x = 11.2, y = 11.5, z = -12.4, turn = 0.08 }, { x = 10, y = 11.5, z = 28.6, turn = -0.09 }, { x = -8.6, y = 11.5, z = -28.4, turn = -0.24 } },
+	WhiteOak = { { x = 9.8, y = 9.7, z = 3.6, turn = 0 }, { x = -9.8, y = 9.7, z = -3.6, turn = 0 }, { x = -9.1, y = 9.7, z = 17, turn = -0.06 }, { x = 9.4, y = 9.7, z = -10.4, turn = 0.08 }, { x = 8.4, y = 9.7, z = 24, turn = -0.09 }, { x = -7.2, y = 9.7, z = -23.9, turn = -0.24 } },
+} :: { [string]: { { x: number, y: number, z: number, turn: number } } }
+
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {
 	WaxedSails = { sails = "#D9CDB4" }, StormCanvas = { sails = "#5F6B73" }, HushHideSails = { sails = "#C9CED2" },
@@ -1632,6 +1640,9 @@ function ShipWorld.patch(self: World, id: number, hull: number, sails: number, m
 	local ship = self.ships[id]
 	if ship then
 		ShipDamage.patch(ship.damage, hull, sails, mast)
+		if hull > 0 then
+			ship.planks = math.min(7, (ship.planks or 0) + 1) -- seen on her side until a yard takes her
+		end
 		self.emit("mended", ship, hull > 0 or sails > 0)
 	end
 end
@@ -2021,6 +2032,8 @@ local CFG = {
 	Reach = rad(115), -- a foe further round than this is left alone: no half turns nobody asked for
 	Follow = 5, -- how quickly it is brought back (1/s)
 	Wider = 0.14, -- how much further back she stands meanwhile
+	Ahead = 1.4, WaveFrom = 5, WaveFull = 18, -- a wave that stands this much higher, this many ship lengths ahead, is one the captain must see past the sails
+	PeekSide = 0.3, PeekUp = 7, PeekOut = 1.3, PeekBack = 0.45, -- ship lengths to the side, studs up, and how quickly there and back (1/s)
 	Kick = 1.3, KickRoll = 0.022, KickEase = 11, -- studs, radians, 1/s: one push, no shaking
 }
 
@@ -2030,7 +2043,7 @@ export type View = {
 	foe: { x: number, z: number }?, aspect: number, sea: (number, number) -> number,
 }
 export type Cam = {
-	yaw: number, y: number, hold: number, wide: number, kick: number, side: number,
+	yaw: number, y: number, hold: number, wide: number, kick: number, side: number, peek: number, peekSide: number,
 	foeId: number?, foeTill: number, touchedAt: number,
 }
 
@@ -2041,7 +2054,7 @@ local function wrap(a: number): number
 end
 
 function ShipCamera.new(yaw: number, y: number): Cam
-	return { yaw = yaw, y = y, hold = -1, wide = 0, kick = 0, side = 1, foeId = nil, foeTill = -1, touchedAt = -1 }
+	return { yaw = yaw, y = y, hold = -1, wide = 0, kick = 0, side = 1, peek = 0, peekSide = 1, foeId = nil, foeTill = -1, touchedAt = -1 }
 end
 
 -- weight 0 to 1. Blows that arrive together make one kick, not a rattle.
@@ -2075,12 +2088,22 @@ function ShipCamera.frame(c: Cam, now: number, dt: number, v: View): (number, nu
 	c.wide += ((holding and 1 or 0) - c.wide) * (1 - exp(-dt * 2.5))
 	c.kick *= exp(-dt * CFG.KickEase)
 
+	-- a sea is coming up over the bow and the sails hide it: step out to the side and a little higher, then come back slowly
+	local ahead = hull.length * CFG.Ahead
+	local wave = v.sea(pose.x - sin(pose.yaw) * ahead, pose.z - cos(pose.yaw) * ahead) - v.sea(pose.x, pose.z)
+	local peek = cos(look.yaw) > 0.7 and not v.aiming and clamp((wave - CFG.WaveFrom) / (CFG.WaveFull - CFG.WaveFrom), 0, 1) or 0
+	if c.peek < 0.05 and abs(look.yaw) > 0.05 then
+		c.peekSide = look.yaw > 0 and 1 or -1 -- on the side she already looks past
+	end
+	c.peek += (peek - c.peek) * (1 - exp(-dt * (peek > c.peek and CFG.PeekOut or CFG.PeekBack)))
+
 	local function stand(): (number, number, number)
 		local yaw = c.yaw + look.yaw
 		local broad = abs(sin(look.yaw))
 		local back = (hull.length * 0.62 + CFG.Back + ShipSim.stage(v.sail, "cameraBack")) * (1 - 0.35 * broad) * (v.aiming and CFG.AimZoom or 1) * (1 + CFG.Wider * c.wide)
 		local up = (CFG.Up + (CFG.SideUp - CFG.Up) * broad) * math.max(hull.length / 100, 0.4)
-		return pose.x + sin(yaw) * back, c.y + up, pose.z + cos(yaw) * back
+		local out = hull.length * CFG.PeekSide * c.peek * c.peekSide
+		return pose.x + sin(yaw) * back + cos(yaw) * out, c.y + up + CFG.PeekUp * c.peek, pose.z + cos(yaw) * back - sin(yaw) * out
 	end
 
 	local x, y, z = stand()
@@ -2263,7 +2286,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCrew', class = 'ModuleSc
 --!strict
 -- Purpose: the hands on deck of a ship, seen from the wheel: they stand at the bows and all go down together when the captain calls "Brace".
 -- Dependencies: ShipConfig, ShipDeck, ShipGunnery, ElysiumTheme, ElysiumUI. Client only; decoration, never part of the rules.
--- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, roll), crew:shout(), crew:destroy(); ShipCrew.setQuality(level).
+-- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, roll, mending), crew:shout(), crew:destroy(); ShipCrew.setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -2279,6 +2302,7 @@ local CFG = {
 	Hands = { [0] = 4, 6, 8, 12 }, -- at most, by quality
 	Down = 0.2, -- the last of them is down this many seconds after the call
 	Bend = math.rad(62), -- how far they fold over the rail
+	Knock = 1.15, -- hammer blows a second while they mend her
 	Drop = 1.7, -- studs the hips come down
 	Shout = 0.9, -- seconds the call is read
 }
@@ -2362,8 +2386,9 @@ local function fill(self: any, hands: number)
 	self.hands = hands
 end
 
+-- mending: every second hand is down on the planks with a hammer. A call to brace comes first.
 -- brace: does the captain hold it? The movement is one for all of them, with a hair's breadth between the first and the last.
-function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, distance: number, roll: number)
+function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, distance: number, roll: number, mending: boolean?)
 	if distance > CFG.Range then
 		self.folder.Parent = nil
 		return
@@ -2388,12 +2413,22 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if not brace then
 			k = 1 - k
 		end
+		local arm = 0
+		if mending and i % 2 == 0 and k < 0.8 then
+			k = 0.8
+			-- up slowly, down at once
+			local beat = (now * CFG.Knock + i * 0.37) % 1
+			arm = 1.5 * (if beat < 0.7 then beat / 0.7 else (1 - beat) / 0.3)
+		end
 		-- feet stay on the plank; standing, they keep themselves upright against the roll
 		local hips = cf * CFrame.new(at.x, at.y + HIP - CFG.Drop * k, at.z) * CFrame.Angles(0, 0, -roll * 0.6 * (1 - k)) * CFrame.Angles(0, at.yaw, 0)
 		local back = hips * CFrame.Angles(-CFG.Bend * k + 0.03 * math.sin(now * 1.4 + i), 0, 0)
-		for _, piece in PIECES do
+		for j, piece in PIECES do
 			n += 1
-			if piece.back then
+			if j == 4 and arm > 0 then
+				-- the right arm swings from the shoulder
+				frames[n] = back * CFrame.new(piece.at + Vector3.new(0, 0.9, 0)) * CFrame.Angles(0.5 + arm, 0, 0) * CFrame.new(0, -0.9, 0)
+			elseif piece.back then
 				frames[n] = back * CFrame.new(piece.at)
 			else
 				-- kneeling: the legs fold forward under them
@@ -2445,7 +2480,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipView', class = 'ModuleSc
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -2592,7 +2627,7 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
-		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {},
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, planked = 0, holed = 0,
 	}, ShipView)
 end
 
@@ -2612,6 +2647,8 @@ end
 
 -- The parts her owner has had fitted: meshes of their own that travel with the hull, dyed sails, another lantern.
 function ShipView.fit(self: any, ids: { string })
+	local planked, holed = self.planked, self.holed
+	self.planked, self.holed = 0, 0
 	for i = #self.parts, self.bare + 1, -1 do
 		self.parts[i]:Destroy()
 		self.parts[i], self.rel[i], self.frames[i] = nil, nil, nil
@@ -2673,7 +2710,39 @@ function ShipView.fit(self: any, ids: { string })
 			table.insert(self.glass, hull)
 		end
 	end
+	ShipView.planks(self, planked, holed)
 	ShipView.lantern(self, self.lit)
+end
+
+-- Her sides, at the places in ShipConfig.Planks: first the new planks from repairs at sea (three pale boards each), then holes where
+-- three boards are stove in. They ride with her other parts.
+function ShipView.planks(self: any, planks: number, holes: number)
+	local spots = ShipConfig.Planks[self.hull] or {}
+	planks = math.min(planks, #spots)
+	holes = math.min(holes, #spots - planks)
+	if planks == self.planked and holes == self.holed then
+		return
+	end
+	for i = #self.parts, self.bare + 1, -1 do
+		if self.parts[i].Name == "SideBoard" then
+			self.parts[i]:Destroy()
+			table.remove(self.parts, i)
+			table.remove(self.rel, i)
+			self.frames[#self.parts + 1] = nil
+		end
+	end
+	self.planked, self.holed = planks, holes
+	for i = 1, planks + holes do
+		local s, new = spots[i], i <= planks
+		for row = -1, 1 do
+			local long = (i + row) % 2
+			local p = plain(Vector3.new(new and 0.4 or 0.2, 1.05, new and 5.8 + long * 1.2 or 2.2 + long * 1.9), new and Color3.fromHex(ShipConfig.NewWood) or Theme.Color.Bg, "SideBoard")
+			p.Material = Enum.Material.Wood
+			table.insert(self.parts, p)
+			table.insert(self.rel, CFrame.new(s.x, s.y + row * 1.12, s.z + (long - 0.5) * 0.8) * CFrame.Angles(0, s.turn, 0) * CFrame.Angles(new and row * 0.05 or 0, 0, 0))
+			p.Parent = self.model
+		end
+	end
 end
 
 function ShipView.lantern(self: any, lit: boolean)
@@ -2933,7 +3002,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipClient', class = 'Module
 --!strict
 -- Purpose: a player's side of the ships: predicts and draws them, carries the player on deck, the wheel, the camera, aiming and firing.
 -- Dependencies: ReplicatedStorage.Ships (all of it), ReplicatedStorage.Sea, ShipRemotes, ElysiumUI, ControlsData for key names.
--- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
+-- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3032,8 +3101,14 @@ local function setFlags(ship: any, flags: number, at: number, new: boolean?)
 		ship.lit = bit32.btest(flags, 64)
 		ship.view:lantern(ship.lit)
 	end
+	ship.mending = bit32.btest(flags, 128)
 	ship.flags = flags
 	ship.burning, ship.crippled = bit32.btest(flags, 1), bit32.btest(flags, 8)
+end
+
+-- what her sides show: the new planks (from bit 8 of the flags) and a hole for every sixth or so of her hull that is gone
+local function sides(ship: any)
+	ship.view:planks(bit32.extract(ship.flags, 8, 3), math.max(0, math.ceil((0.9 - ship.health / ship.maxHealth) / 0.15)))
 end
 
 local function add(d: any)
@@ -3047,10 +3122,11 @@ local function add(d: any)
 		crew = ShipCrew.new(d.hull, view.model), flags = 0,
 		id = d.id, hull = d.hull, owner = d.owner, helm = d.helm, npc = d.npc, health = d.health, maxHealth = d.maxHealth,
 		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), view = view,
-		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0, dig = 0 },
+		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0, dig = 0, leanX = 0, leanZ = 0 },
 	}
 	view:fit(d.fit or {})
 	setFlags(ships[d.id], d.flags or 0, d.state[1], true)
+	sides(ships[d.id])
 end
 
 local function drop(id: number)
@@ -3080,6 +3156,7 @@ local function onState(id: number, packed: { number }, lag: number, health: numb
 	ship.last = packed[1]
 	ship.health, ship.openUntil = health, openUntil
 	setFlags(ship, flags, packed[1])
+	sides(ship)
 	if sails ~= ship.sails then
 		ship.sails = sails
 		ship.view:tear(sails)
@@ -3282,6 +3359,9 @@ local function buildHud()
 	local back = UI.bar(C.Ink, 6, { Position = UDim2.fromOffset(0, 24), Parent = plate })
 	local note = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.fromOffset(0, 36), Parent = plate })
 	local blow = UI.text("HudLabel", "", { Size = UDim2.new(0.4, 0, 0, 18), Position = UDim2.new(0.6, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Right, Parent = plate })
+	for _, label in { title, note, blow } do
+		UI.halo(label) -- they stand straight on the sea
+	end
 	hud = { gui = gui, title = title, bar = back, note = note, blow = blow, shown = "" }
 	gui.Enabled = false
 end
@@ -3600,13 +3680,15 @@ local function frame(dt: number)
 			local cf = ship.view:pose(pose, s, now)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
-			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, pose.roll)
+			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, pose.roll, ship.mending)
 			if brace and not ship.called and id == mine then
 				ship.crew:shout()
 			end
 			ship.called = brace
 			local w = ship.wake
 			w.x, w.z, w.yaw, w.speed, w.slam, w.dig = pose.x, pose.z, pose.yaw, s.u, s.slam, s.dig
+			local top = cf.UpVector -- how the deck slopes, so that the sea stays under its low side
+			w.leanX, w.leanZ = -top.X / math.max(top.Y, 0.2), -top.Z / math.max(top.Y, 0.2)
 		end
 		if far < Net.Interest and not ship.sinkingAt then
 			table.insert(Wakes, ship.wake)
@@ -5877,11 +5959,16 @@ local function tell(ship: any, name: string, ...)
 	end)
 end
 
+-- all that can be seen of her, in one number: the damage, 64 lantern lit, 128 hands at repairs, from 256 on the new planks (0..7)
+local function seen(ship: any): number
+	return ShipDamage.flags(ship.damage) + ((ship.lit or ship.captain) and 64 or 0) + (ship.mending and 128 or 0) + 256 * (ship.planks or 0)
+end
+
 local function describe(ship: any): { [string]: any }
 	local d = ship.damage
 	return {
 		id = ship.id, hull = ship.hull, owner = ship.owner and ship.owner.UserId or 0, helm = ship.helm and ship.helm.UserId or 0,
-		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = ShipDamage.flags(d), state = ShipSim.pack(ship.state), fit = ship.fit,
+		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, flags = seen(ship), state = ShipSim.pack(ship.state), fit = ship.fit,
 	}
 end
 
@@ -5949,7 +6036,7 @@ function on.mast(ship, side, t)
 	tell(ship, "mast", ship.id, side, t)
 end
 function on.mended(ship)
-	tell(ship, "mended", ship.id, ShipDamage.flags(ship.damage), ship.state.t)
+	tell(ship, "mended", ship.id, seen(ship), ship.state.t)
 end
 function on.crippled(ship)
 	tell(ship, "crippled", ship.id)
@@ -6227,9 +6314,9 @@ local function beat(dt: number)
 			ship.state.u *= 0.5
 		end
 		local d, m, i = ship.damage, ship.state.mods, ship.input
-		local packed, flags = ShipSim.pack(ship.state), ShipDamage.flags(d)
+		local packed, flags = ShipSim.pack(ship.state), seen(ship)
 		eachNear(ship, function(player)
-			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, m.accel or 1, m.slope or 1, m.load or 0, i.sail, i.rudder, i.brace, flags + ((ship.lit or ship.captain) and 64 or 0))
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails / d.maxSails, d.openUntil, m.sails, m.speed, m.turn, m.drag, m.list, m.accel or 1, m.slope or 1, m.load or 0, i.sail, i.rudder, i.brace, flags)
 		end)
 	end
 end
@@ -6934,6 +7021,7 @@ local function beat(dt: number)
 				h.hp, h.sl = d.health / d.maxHealth, d.sails / d.maxSails -- so that every save, also a sudden one, knows how she is
 			end
 			mendBeat(player, c, ship, dt)
+			ship.mending = mending[player] ~= nil
 			local region = (Sea.region(ship.state.x, ship.state.z))
 			if region and Company.see(c, REGION .. region) then
 				table.insert(out, { kind = "log" })

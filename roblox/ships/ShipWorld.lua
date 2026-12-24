@@ -658,6 +658,9 @@ function ShipWorld.patch(self: World, id: number, hull: number, sails: number, m
 	local ship = self.ships[id]
 	if ship then
 		ShipDamage.patch(ship.damage, hull, sails, mast)
+		if hull > 0 then
+			ship.planks = math.min(7, (ship.planks or 0) + 1) -- seen on her side until a yard takes her
+		end
 		self.emit("mended", ship, hull > 0 or sails > 0)
 	end
 end

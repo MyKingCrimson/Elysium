@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: a player's side of the ships: predicts and draws them, carries the player on deck, the wheel, the camera, aiming and firing.
 -- Dependencies: ReplicatedStorage.Ships (all of it), ReplicatedStorage.Sea, ShipRemotes, ElysiumUI, ControlsData for key names.
--- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
+-- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -100,8 +100,14 @@ local function setFlags(ship: any, flags: number, at: number, new: boolean?)
 		ship.lit = bit32.btest(flags, 64)
 		ship.view:lantern(ship.lit)
 	end
+	ship.mending = bit32.btest(flags, 128)
 	ship.flags = flags
 	ship.burning, ship.crippled = bit32.btest(flags, 1), bit32.btest(flags, 8)
+end
+
+-- what her sides show: the new planks (from bit 8 of the flags) and a hole for every sixth or so of her hull that is gone
+local function sides(ship: any)
+	ship.view:planks(bit32.extract(ship.flags, 8, 3), math.max(0, math.ceil((0.9 - ship.health / ship.maxHealth) / 0.15)))
 end
 
 local function add(d: any)
@@ -115,10 +121,11 @@ local function add(d: any)
 		crew = ShipCrew.new(d.hull, view.model), flags = 0,
 		id = d.id, hull = d.hull, owner = d.owner, helm = d.helm, npc = d.npc, health = d.health, maxHealth = d.maxHealth,
 		sinkingAt = d.sinkingAt, predict = ShipPredict.new(s, sea, wind), view = view,
-		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0, dig = 0 },
+		wake = { x = 0, z = 0, yaw = 0, speed = 0, length = ShipConfig.hull(d.hull).length, beam = ShipConfig.hull(d.hull).beam, slam = 0, dig = 0, leanX = 0, leanZ = 0 },
 	}
 	view:fit(d.fit or {})
 	setFlags(ships[d.id], d.flags or 0, d.state[1], true)
+	sides(ships[d.id])
 end
 
 local function drop(id: number)
@@ -148,6 +155,7 @@ local function onState(id: number, packed: { number }, lag: number, health: numb
 	ship.last = packed[1]
 	ship.health, ship.openUntil = health, openUntil
 	setFlags(ship, flags, packed[1])
+	sides(ship)
 	if sails ~= ship.sails then
 		ship.sails = sails
 		ship.view:tear(sails)
@@ -350,6 +358,9 @@ local function buildHud()
 	local back = UI.bar(C.Ink, 6, { Position = UDim2.fromOffset(0, 24), Parent = plate })
 	local note = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.fromOffset(0, 36), Parent = plate })
 	local blow = UI.text("HudLabel", "", { Size = UDim2.new(0.4, 0, 0, 18), Position = UDim2.new(0.6, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Right, Parent = plate })
+	for _, label in { title, note, blow } do
+		UI.halo(label) -- they stand straight on the sea
+	end
 	hud = { gui = gui, title = title, bar = back, note = note, blow = blow, shown = "" }
 	gui.Enabled = false
 end
@@ -668,13 +679,15 @@ local function frame(dt: number)
 			local cf = ship.view:pose(pose, s, now)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
-			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, pose.roll)
+			ship.crew:pose(cf, brace and not ship.sinkingAt, now, ship.sinkingAt and math.huge or far, pose.roll, ship.mending)
 			if brace and not ship.called and id == mine then
 				ship.crew:shout()
 			end
 			ship.called = brace
 			local w = ship.wake
 			w.x, w.z, w.yaw, w.speed, w.slam, w.dig = pose.x, pose.z, pose.yaw, s.u, s.slam, s.dig
+			local top = cf.UpVector -- how the deck slopes, so that the sea stays under its low side
+			w.leanX, w.leanZ = -top.X / math.max(top.Y, 0.2), -top.Z / math.max(top.Y, 0.2)
 		end
 		if far < Net.Interest and not ship.sinkingAt then
 			table.insert(Wakes, ship.wake)
