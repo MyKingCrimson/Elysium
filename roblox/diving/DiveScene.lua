@@ -1,6 +1,6 @@
 --!strict
--- Purpose: the things a diver sees: the sea floor, the sites' models, weed, lamps, bubbles, eels, lift bladders, splashes.
--- Dependencies: DiveSites, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle), ShipClient.Wakes. Client only.
+-- Purpose: the things a diver sees: the sea floor, the sites' models, weed, lamps, bubbles, eels, fish and jellyfish (through DiveEel and DiveLife), lift bladders, splashes.
+-- Dependencies: DiveSites, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle), ShipClient.Wakes. Client only.
 -- Public: start(), step(dt, now, under), splash(position, strength), shipNear(position) -> boolean, kit(kit) (shortens holds with a diver's hook).
 
 local AssetService = game:GetService("AssetService")
@@ -13,12 +13,13 @@ local Sites = require(here.DiveSites) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Eel = require(here.DiveEel) :: any
+local Life = require(here.DiveLife) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
 local FLOOR = { Cells = { [0] = 20, 28, 36, 44 }, Cell = 16, Snap = 64, Rows = 6, Under = 0.8 } -- Rows = rows of corners set a frame; it lies Under studs below ground that was really built
 local WEED = { Max = { [0] = 0, 20, 45, 80 }, Cell = 22, Range = 110, Deepest = -95 }
-local EELS = { Links = 9, Length = 14, Thick = 1.5 }
 
 local folder: Folder
 local pry = 1
@@ -108,7 +109,9 @@ local function layRow(s: Sheet, j: number)
 		s.mesh:SetPosition(s.verts[k], Vector3.new(x - s.x, y - FLOOR.Under, z - s.z))
 		s.mesh:SetNormal(s.normals[k], Vector3.new(-dx, 6, -dz).Unit)
 		local tone = Theme.Dive.Floor[Sea.region(x, z)] or Theme.Dive.Floor.orchard
-		local grain = 0.86 + 0.14 * math.noise(x * 0.031, z * 0.031, 4) - math.min(0.35, math.sqrt(dx * dx + dz * dz) * 0.06)
+		-- a few broad strokes of light, as if a brush had laid them: never a fine net
+		local stroke = math.clamp((math.noise(x * 0.011 + z * 0.004, z * 0.026 - x * 0.006, 9) - 0.12) * 6, 0, 1) * 0.24 * math.exp(y / 120)
+		local grain = stroke + 0.86 + 0.14 * math.noise(x * 0.031, z * 0.031, 4) - math.min(0.35, math.sqrt(dx * dx + dz * dz) * 0.06)
 		s.mesh:SetColor(s.colors[k], Color3.new(tone.R * grain, tone.G * grain, tone.B * grain))
 	end
 end
@@ -328,33 +331,23 @@ end
 
 ---------------------------------------------------------------------- eels, lifts, finds: the server's parts, drawn here
 
-type Eel = { hole: BasePart, links: { Part }, out: number }
-local eels: { [Instance]: Eel } = {}
+local eels: { [Instance]: any } = {}
 
-local function stepEel(e: Eel, now: number)
-	local at = e.hole:GetAttribute("Strikes")
-	local want = 1.6 + 0.5 * math.sin(now * 0.7) -- it only looks out
-	local gape = 0.1
-	if type(at) == "number" then
-		local t = now - at
-		if t > -EEL.Shows and t < 0 then
-			want, gape = 3.4, 0.6 -- the warning: it rises, stands still and opens its mouth
-		elseif t >= 0 and t < 0.22 then
-			want, gape = EEL.Reach, 0.9
-		elseif t >= 0.22 and t < 1.4 then
-			want, gape = 1, 0
+-- What an eel sees: the nearest swimmer, and whether a lamp shines on it.
+local function stepEel(e: any, dt: number, now: number, eye: Vector3)
+	local hole = (e.burrow :: BasePart).Position
+	local nearest: Vector3?, best, lamp = nil, EEL.Sees * 1.6, false
+	for char, d in dressed do
+		local root = char.PrimaryPart
+		local far = root and (root.Position - hole).Magnitude or math.huge
+		if root and far < best then
+			nearest, best = root.Position, far
+		end
+		if d.lamp and far < EEL.Sees then
+			lamp = true
 		end
 	end
-	e.out += (want - e.out) * (if want > 8 then 0.55 else 0.12)
-	local from = e.hole.CFrame
-	for i, link in e.links do
-		local back = (i - 1) * EELS.Length / EELS.Links
-		local z = e.out - back
-		-- one standing bend that draws tight in the warning and runs out straight in the bite; no wave travels down the body
-		local coil = math.clamp(1.15 - e.out / EEL.Reach, 0.1, 1)
-		local wave = (math.sin(back * 0.55 + 0.5) * 0.7 * coil + math.sin(now * 0.7) * 0.12) * math.clamp(z / 3, 0, 1)
-		link.CFrame = from * CFrame.new(wave, wave * 0.4, -z) * CFrame.Angles(if i == 2 then -gape else 0, 0, 0)
-	end
+	Eel.step(e, dt, now, eye, nearest, lamp)
 end
 
 local function came(child: Instance)
@@ -371,23 +364,14 @@ local function came(child: Instance)
 	if child.Name ~= "DiveEel" then
 		return
 	end
-	local links = {}
-	for i = 1, EELS.Links do
-		local thick = EELS.Thick * (1 - 0.06 * i)
-		local link = dark(Vector3.new(thick, if i <= 2 then thick * 0.55 else thick * 1.15, EELS.Length / EELS.Links * 1.25), if i == 2 then Theme.Dive.Eel.Belly else Theme.Dive.Eel.Skin)
-		link.Parent = folder
-		links[i] = link
-	end
-	eels[child] = { hole = child, links = links, out = 0 }
+	eels[child] = Eel.new(child, folder)
 end
 
 local function went(child: Instance)
 	local e = eels[child]
 	if e then
 		eels[child] = nil
-		for _, link in e.links do
-			link:Destroy()
-		end
+		Eel.drop(e)
 	end
 end
 
@@ -484,12 +468,11 @@ function Scene.step(dt: number, now: number, under: boolean)
 		return
 	end
 	stepFloor(eye)
+	Life.step(dt, now, under)
 	if under then
 		stepWeed(eye, now)
 		for _, e in eels do
-			if (e.hole.Position - eye).Magnitude < LOOK.Range then
-				stepEel(e, now)
-			end
+			stepEel(e, dt, now, eye)
 		end
 	end
 end

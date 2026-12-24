@@ -610,6 +610,8 @@ local function build()
 		row(dl, "Breath", nil, "SET YOUR BREATH", { { text = "Full", width = 70, onClick = function() call("Dive", "breath", 1) end }, { text = "Low", width = 70, onClick = function() call("Dive", "breath", 0.2) end } }, 2)
 		row(dl, "Cold", nil, "SET HOW COLD YOU ARE", { { text = "Warm", width = 70, onClick = function() call("Dive", "cold", 0) end }, { text = "Numb", width = 70, onClick = function() call("Dive", "cold", 0.8) end } }, 3)
 		row(dl, "Finds", nil, "EVERY FIND BACK IN ITS PLACE", { { text = "Renew", onClick = function() call("Dive", "finds") end } }, 4)
+		row(dl, "Moray", nil, "A BURROW AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "eel") end } }, 5)
+		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
 		for i, site in ipairs(dives.Sites.Sites) do
 			local buttons = {
 				{ text = "Above", width = 70, onClick = function() call("Dive", "site", site.id) end },

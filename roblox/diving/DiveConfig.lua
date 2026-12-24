@@ -93,7 +93,7 @@ Config.Finds = { Reach = 9, Hold = 0.6, Slack = 5, Tides = 2 }
 Config.Given = { Finds = 4, Pull = 1.6, Cold = 1.25 } -- pull down in studs/s and faster cold, for every find past it
 
 -- The reef eel: it waits in its hole, shows itself, then strikes. It flinches from a lamp.
-Config.Eel = { Sees = 17, Shows = 0.75, Reach = 13, Bite = 0.11, Again = 7, Forgives = 0.2 }
+Config.Eel = { Sees = 17, Shows = 0.75, Arrives = 0.2167, Reach = 12.2, Least = 5.5, Wide = 2.4, Bite = 0.11, Again = 7, Drawn = 170, Fine = { [0] = 20, 35, 55, 70 } } -- it warns for Shows seconds, its mouth is there Arrives later; Wide = studs from the line of its strike that are still bitten; Fine = the full mesh is drawn nearer than this, by quality level
 
 -- Finds and beasts exist while a diver is this near the edge of a site, and Quiet seconds longer.
 Config.Awake = { Reach = 260, Quiet = 60 }
@@ -118,6 +118,14 @@ Config.Look = {
 	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 3, 6, 9 }, Bubbles = { [0] = 3, 6, 10, 14 }, Fish = { [0] = 1, 1, 2, 3 },
 	Range = 320, -- finds, weed and eels are only drawn this near
 	Fade = 0.35, -- seconds for the eye to change between air and water
+}
+
+-- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of Four fish), Lights = jellyfish that light their surroundings.
+Config.Life = {
+	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
+	Fish = { [0] = 12, 26, 44, 66 }, Each = { [0] = 6, 12, 18, 24 }, Four = 4, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 8, -- Glows = large lights handed to the sea, which paints them into the far water
+	Shallow = -14, Deepest = 90, Shy = 11,
+	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
 }
 
 return Config

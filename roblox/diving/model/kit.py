@@ -109,6 +109,13 @@ def quads(P, nu, nv, U=None, mat="stone", smooth=True, C=None):
     return Mesh(P[F], None, None if U is None else np.asarray(U).reshape(-1, 2)[F], None if C is None else np.asarray(C).reshape(-1, 3)[F], mat, smooth)
 
 
+def outward(m, up=False):
+    """Turns a skin whose normals look inward (or, for a sheet, down): shade() sends its rays along them."""
+    T = m.P.reshape(-1, 3, 3) - m.P.mean(0); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])
+    if (n[:, 1].sum() if up else (T[:, 0] * n).sum()) >= 0: return m
+    i = np.arange(len(m.P)).reshape(-1, 3)[:, ::-1].ravel(); return Mesh(m.P[i], -m.N[i], m.U[i], m.C[i], m.mat)
+
+
 def box(sx, sy, sz, mat="stone", wear=0.0, C=None):
     """A block whose corners are worn by `wear` studs."""
     c = np.array([[x, y, z] for x in (-.5, .5) for y in (-.5, .5) for z in (-.5, .5)]) * [sx, sy, sz]
@@ -126,6 +133,8 @@ def tube(points, r0, r1=None, sides=7, mat="wood_hull", C=None, cap=True):
         a = np.arange(sides + 1) / sides * 2 * np.pi
         R.append(p[i] + r * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * w)); W.append(np.c_[a / 6.283 * max(1, round(r0 * 2)) / 2, np.full(sides + 1, L[i] / 8)])
     m = quads(np.array(R), n - 1, sides, np.array(W), mat, True, None)
+    c = m.P - p[np.abs(m.P[:, None] - p[None]).sum(2).argmin(1)] if n * len(m.P) < 4e5 else m.N
+    if (c * m.N).sum() < 0: k = np.arange(len(m.P)).reshape(-1, 3)[:, ::-1].ravel(); m = Mesh(m.P[k], -m.N[k], m.U[k], None, mat)
     out = [m]
     if cap:
         for i, s in ((0, 1), (n - 1, -1)):
@@ -141,7 +150,7 @@ def lathe(profile, sides=12, mat="clay", C=None, dent=0.0):
     if dent:
         P[..., [0, 2]] *= (1 + dent * noise(np.stack([np.cos(a), np.sin(a), a * 0], 1)[None] + q[:, None, 1:] * .7, .8, 2))[..., None]; P[:, -1] = P[:, 0]
     U = np.stack([np.repeat((a / 6.283 * 2)[None], len(q), 0), np.repeat(q[:, 1:] / 4, sides + 1, 1)], 2)
-    m = quads(P, len(q) - 1, sides, U, mat); return m.tint(C) if C is not None else m
+    m = outward(quads(P, len(q) - 1, sides, U, mat)); return m.tint(C) if C is not None else m
 
 
 def _ico(n):

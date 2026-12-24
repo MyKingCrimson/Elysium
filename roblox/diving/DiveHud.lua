@@ -13,6 +13,7 @@ local DIVE = UI.Theme.Dive
 
 local Hud = {}
 local WIDTH, BOTTOM = 380, 250
+local PLATE = 0.35 -- lighter than the theme's own plate: the sea stays in sight
 local STEP = 0.1 -- the numbers change ten times a second at most
 
 local gui: ScreenGui
@@ -103,6 +104,8 @@ function Hud.start(on: { up: (boolean) -> (), down: (boolean) -> (), strong: () 
 	gui = screen
 	gui.Enabled = false
 	local box = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -BOTTOM), Size = UDim2.fromOffset(WIDTH, 92), Parent = root })
+	-- a dark plate, so the words stand out against bright water and pale sand
+	UI.new("Frame", { BackgroundColor3 = UI.Theme.Color.HudPlate, BackgroundTransparency = PLATE, Position = UDim2.fromOffset(-12, -6), Size = UDim2.new(1, 24, 0, 60), ZIndex = 0, Parent = box })
 	line = UI.text("Prose", "", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.fromOffset(WIDTH + 200, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = box })
 	waterName = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 22), Parent = box })
 	depthText = UI.text("HudValue", "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, Parent = box })

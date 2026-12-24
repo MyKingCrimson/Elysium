@@ -31,7 +31,7 @@ type Diver = {
 	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
 }
-type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3 }
+type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3, reach: number }
 type Awake = { site: any, seen: number, finds: { [number]: Model }, eels: { Eel } }
 type Lift = { part: BasePart, x: number, z: number, y0: number, t0: number, id: string, count: number }
 
@@ -501,18 +501,31 @@ end
 
 ---------------------------------------------------------------------- eels
 
+local function lampAt(hole: Vector3): boolean
+	for _, d in divers do
+		if d.lamp > 0 and (d.root.Position - hole).Magnitude < EEL.Sees then
+			return true
+		end
+	end
+	return false
+end
+
 local function eelStep(a: Awake, eel: Eel, now: number)
 	local hole = Vector3.new(eel.x, eel.y, eel.z)
 	if eel.at > 0 then
-		if now < eel.at then
+		if now < eel.at then -- at = the moment its mouth arrives
 			return
 		end
 		eel.at = 0
 		eel.ready = now + EEL.Again
-		-- whoever is still in front of the hole when it comes out
+		if lampAt(hole) then
+			return -- the light drove it in while it still warned
+		end
+		-- whoever is on the line of its strike when the mouth arrives
 		for player, d in divers do
 			local to = d.root.Position - hole
-			if d.wet and to.Magnitude < EEL.Reach and to.Unit:Dot(eel.aim) > 0.8 and d.lamp <= 0 then
+			local along = math.clamp(to:Dot(eel.aim), 0, eel.reach + 1)
+			if d.wet and (to - eel.aim * along).Magnitude < EEL.Wide then
 				d.human.Health -= EEL.Bite * d.human.MaxHealth
 				Rules.struck(d.rules)
 				tell(player, d)
@@ -526,15 +539,27 @@ local function eelStep(a: Awake, eel: Eel, now: number)
 	if now < eel.ready then
 		return
 	end
+	if lampAt(hole) then
+		return
+	end
 	for _, d in divers do
 		local to = d.root.Position - hole
-		if d.wet and d.lamp <= 0 and to.Magnitude < EEL.Sees then
-			eel.at, eel.aim = now + EEL.Shows, to.Unit
-			eel.part.CFrame = CFrame.lookAt(hole, hole + eel.aim)
-			eel.part:SetAttribute("Strikes", eel.at) -- clients draw head, warning and bite from this moment
+		local far = to.Magnitude
+		if d.wet and far < EEL.Sees and far > 0.5 then
+			eel.at, eel.aim, eel.reach = now + EEL.Shows + EEL.Arrives, to.Unit, math.clamp(far, EEL.Least, EEL.Reach)
+			eel.part:SetAttribute("Aim", eel.aim)
+			eel.part:SetAttribute("Reach", eel.reach)
+			eel.part:SetAttribute("Warned", now) -- clients draw warning, strike and sliding back from this moment
 			return
 		end
 	end
+end
+
+local function burrow(a: Awake, x: number, z: number, out: Vector3)
+	local y = floorAt(x, z) + 0.2
+	local part = plain(Vector3.one, CFrame.new(x, y, z), Theme.Dive.Finds.DarkShell, "Block", folder)
+	part.Name, part.Transparency = "DiveEel", 1
+	table.insert(a.eels, { x = x, y = y, z = z, part = part, at = 0, ready = 0, aim = out, reach = EEL.Least })
 end
 
 local function wake(site: any): Awake
@@ -547,11 +572,7 @@ local function wake(site: any): Awake
 	end
 	for _, spot in site.eels do
 		local x, z = Sites.place(site, spot.x, spot.z)
-		local y = floorAt(x, z) + spot.y
-		local out = CFrame.Angles(0, site.yaw + spot.yaw, 0).LookVector
-		local part = plain(Vector3.one, CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, z) + out), Theme.Dive.Finds.DarkShell, "Block", folder)
-		part.Name, part.Transparency = "DiveEel", 1
-		table.insert(a.eels, { x = x, y = y, z = z, part = part, at = 0, ready = 0, aim = out })
+		burrow(a, x, z, CFrame.Angles(0, site.yaw + spot.yaw, 0).LookVector)
 	end
 	return a
 end
@@ -874,6 +895,18 @@ function ADMIN.find(_, d, kindId)
 	local index = #a.finds + 1
 	lay({ site = { id = "admin", x = p.X, z = p.Z, yaw = 0 }, seen = 0, finds = a.finds, eels = {} }, index, { kind = kindId, x = 0, y = p.Y - floorAt(p.X, p.Z) - 2, z = 0 })
 	return Sites.Kinds[kindId].name .. " lies ahead of you."
+end
+function ADMIN.eel(_, d)
+	local a: Awake = awake.admin or { site = { id = "admin", yaw = 0 }, seen = 0, finds = {}, eels = {} }
+	awake.admin = a
+	a.seen = os.clock() + 600
+	local p = d.root.Position + d.root.CFrame.LookVector * 11
+	burrow(a, p.X, p.Z, -d.root.CFrame.LookVector)
+	return "An eel has its burrow ahead of you."
+end
+function ADMIN.life(_, d)
+	ReplicatedStorage:SetAttribute("DiveLifeAt", d.root.Position + d.root.CFrame.LookVector * 26)
+	return "A school and three jellyfish live ahead of you."
 end
 function ADMIN.guard(player, _, args)
 	local kind = type(args) == "table" and args.kind

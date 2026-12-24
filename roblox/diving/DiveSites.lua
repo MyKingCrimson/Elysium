@@ -9,6 +9,7 @@ export type Site = {
 	x: number, z: number, yaw: number, floor: number, radius: number,
 	guard: string?, -- the leviathan that keeps it shut until she lets go or is slain (LeviathanData ids)
 	model: string, finds: { Find }, air: { { x: number, y: number, z: number, r: number } }, eels: { { x: number, y: number, z: number, yaw: number } },
+	glow: { { x: number, y: number, z: number, tint: number } }?, -- where the reef's living light is strongest (tint of ElysiumTheme.Dive.Life.Glow); printed by model/build.py
 }
 
 local Sites = {}
@@ -41,41 +42,42 @@ local function f(kind: string, x: number, y: number, z: number): Find
 end
 
 Sites.Sites = {
-	{ -- at low water its tallest walls stand in the air: the place to learn
+	{ -- at the lowest water it falls dry for a while and can be walked: the place to learn
 		id = "street", name = "The Drowned Street", line = "Doors on both sides, all of them open.", region = "orchard",
-		x = -10395, z = -1211, yaw = 0.35, floor = -22, radius = 120, model = "Street",
+		x = -10340, z = -1180, yaw = 0.35, floor = -22, radius = 120, model = "Street",
 		finds = { f("amphorae", -14, 0, 22), f("amphorae", 17, 0, -30), f("iron", 12, 0, 44), f("chest", -22, 0, -46), f("silver", 21, 0, 8), f("clam", -4, 0, 66), f("name", -20, 0, 4) },
-		air = {}, eels = { { x = 24, y = 2, z = -14, yaw = 1.6 } },
+		air = {}, eels = { { x = 24, y = 0.2, z = -14, yaw = 1.6 } },
 	},
 	{
 		id = "barge", name = "The Wine Barge", line = "She went down full. Nobody drank.", region = "orchard",
 		x = -9842, z = 2895, yaw = -0.7, floor = -45, radius = 110, model = "Barge",
 		finds = { f("amphorae", 0, 3, 6), f("amphorae", -8, 0, 16), f("amphorae", 12, 0, -10), f("oak", 5, 2, 24), f("iron", -10, 0, -22), f("bell", 2, 5, -30), f("name", 9, 0, 34) },
-		air = { { x = 0, y = 7, z = 14, r = 5 } }, eels = { { x = -13, y = 2, z = 2, yaw = -1.6 } },
+		air = { { x = 0, y = 7, z = 14, r = 5 } }, eels = { { x = -13, y = 0.2, z = 2, yaw = -1.6 } },
 	},
 	{
 		id = "gardens", name = "The Pearl Gardens", line = "The merfolk count them. They will not say why.", guard = "Labbu", region = "reefs",
-		x = 14500, z = -7100, yaw = 0, floor = -55, radius = 150, model = "Gardens",
+		x = 14420, z = -7180, yaw = 0, floor = -62, radius = 150, model = "Gardens",
 		finds = { f("clam", 18, 0, 12), f("clam", -26, 0, 30), f("clam", 44, 0, -34), f("clam", -52, 0, -18), f("red", 30, 4, 48), f("red", -12, 6, -52), f("red", 62, 3, 10), f("dark_clam", -70, 0, -60), f("hoard", 4, 0, -14) },
-		air = {}, eels = { { x = 34, y = 4, z = 40, yaw = 2.4 }, { x = -46, y = 3, z = -30, yaw = -0.8 } },
+		glow = { { x = -52, y = 8, z = -63, tint = 2 }, { x = 82, y = 7, z = 44, tint = 1 }, { x = 20, y = 7, z = 63, tint = 2 }, { x = 44, y = 2, z = 76, tint = 1 }, { x = 38, y = 3, z = 36, tint = 2 }, { x = -52, y = 4, z = 46, tint = 2 }, { x = 77, y = 20, z = -52, tint = 1 }, { x = 51, y = 4, z = -12, tint = 1 }, { x = 54, y = 4, z = -56, tint = 1 }, { x = -41, y = 3, z = -4, tint = 2 }, { x = -35, y = 2, z = -89, tint = 2 }, { x = -80, y = 3, z = -7, tint = 1 } },
+		air = {}, eels = { { x = 34, y = 0.2, z = 40, yaw = 2.4 }, { x = -46, y = 0.2, z = -30, yaw = -0.8 } },
 	},
 	{
 		id = "jaeger", name = "The Broken Jaeger", line = "Siren's End buries its ships loudly. Not this one.", region = "cradle",
 		x = 6120, z = -3890, yaw = 0.5, floor = -89, radius = 150, model = "Jaeger",
 		finds = { f("chest", 2, 1, 27), f("iron", -16, 0, 8), f("cask", 7, 2, -12), f("cask", -11, 0, 36), f("copper", 14, 0, 18), f("bell", 0, 6, -34), f("oak", -6, 1, -26), f("name", 4, 1, 34), f("name", -20, 0, -16) },
-		air = { { x = 1, y = 13, z = 31, r = 5 } }, eels = { { x = 15, y = 2, z = -4, yaw = 1.5 }, { x = -17, y = 1, z = 25, yaw = -1.7 } },
+		air = { { x = 1, y = 13, z = 31, r = 5 } }, eels = { { x = 15, y = 0.2, z = -4, yaw = 1.5 }, { x = -17, y = 0.2, z = 25, yaw = -1.7 } },
 	},
 	{ -- the walking island crossed it once, and lies on it when she is not walking
 		id = "press", name = "The Drowned Press", line = "Kishar walked over it once. The cellars held.", guard = "Kishar", region = "orchard",
 		x = -15500, z = -3700, yaw = 0.2, floor = -136, radius = 160, model = "Press",
 		finds = { f("hoard", 0, -1, -6), f("amphorae", -18, 0, 12), f("amphorae", -22, 0, 18), f("amphorae", 16, 0, 26), f("cask", 24, 0, -14), f("chest", 30, 0, 8), f("dark_clam", -46, 0, -40), f("red", -34, 2, 36), f("oak", 12, 0, -34), f("name", 6, 0, 16), f("name", -10, 0, -28) },
-		air = { { x = 0, y = 9, z = -18, r = 6 } }, eels = { { x = -28, y = 2, z = -8, yaw = -1.2 } },
+		air = { { x = 0, y = 9, z = -18, r = 6 } }, eels = { { x = -28, y = 0.2, z = -8, yaw = -1.2 } },
 	},
 	{ -- at full ebb the stream here is stronger than a swimmer
 		id = "toll", name = "The Toll Fleet", line = "Three captains would not pay StormWall. The storm collected.", guard = "Lotan", region = "storm",
 		x = -18893, z = -4500, yaw = 1.2, floor = -112, radius = 180, model = "TollFleet",
 		finds = { f("glass", 26, 0, 10), f("glass", -34, 0, -22), f("glass", 6, 0, 58), f("copper", 40, 2, -30), f("copper", -48, 1, 26), f("chest", 52, 2, -8), f("chest", -20, 1, 44), f("silver", 8, 0, -48), f("name", 44, 1, 2), f("hoard", 14, 0, 4) },
-		air = { { x = -44, y = 9, z = 30, r = 5 } }, eels = { { x = 30, y = 2, z = -26, yaw = 0.4 } },
+		air = { { x = -44, y = 9, z = 30, r = 5 } }, eels = { { x = 30, y = 0.2, z = -26, yaw = 0.4 } },
 	},
 	{
 		id = "grave", name = "The White Grave", line = "The cold kept them. Knock on the ice and they look up.", guard = "Shaqum", region = "north",

@@ -11,6 +11,7 @@ function signal()
 	return s
 end
 local V = {}
+MOVED = 0
 V.__index = function(v, k) if k == "Magnitude" then return math.sqrt(v.X ^ 2 + v.Y ^ 2 + v.Z ^ 2) elseif k == "Unit" then local m = v.Magnitude return Vector3.new(v.X / m, v.Y / m, v.Z / m) end return V[k] end
 V.__add = function(a, b) return Vector3.new(a.X + b.X, a.Y + b.Y, a.Z + b.Z) end
 V.__sub = function(a, b) return Vector3.new(a.X - b.X, a.Y - b.Y, a.Z - b.Z) end
@@ -26,6 +27,7 @@ Vector2 = { new = function(x, y) return { X = x, Y = y } end }
 local CF = {}
 local function frame(p, r, u, b) return setmetatable({ Position = p, RightVector = r, UpVector = u, back = b, LookVector = b * -1 }, CF) end
 CF.__index = function(t, k) if k == "Rotation" then return frame(Vector3.zero, t.RightVector, t.UpVector, t.back) end return CF[k] end
+CF.__add = function(a, v) return frame(a.Position + v, a.RightVector, a.UpVector, a.back) end
 CF.__mul = function(a, b)
 	local function turn(v) return a.RightVector * v.X + a.UpVector * v.Y + a.back * v.Z end
 	if getmetatable(b) == V then return a.Position + turn(b) end
@@ -40,7 +42,7 @@ function CFrame.Angles(x, y, z)
 	local o = Vector3.zero
 	return frame(o, X, Vector3.new(0, cx, sx), Vector3.new(0, -sx, cx)) * frame(o, Vector3.new(cy, 0, -sy), Y, Vector3.new(sy, 0, cy)) * frame(o, Vector3.new(cz, sz, 0), Vector3.new(-sz, cz, 0), Z)
 end
-function CFrame.lookAt(a, b) local back = (a - b).Unit local right = Y:Cross(back) right = if right.Magnitude > 0.01 then right.Unit else X return frame(a, right, back:Cross(right), back) end
+function CFrame.lookAt(a, b, up) local back = (a - b).Unit local right = (up or Y):Cross(back) right = if right.Magnitude > 0.01 then right.Unit else X return frame(a, right, back:Cross(right), back) end
 Color3 = {}
 Color3.new = function(r, g, b) local c = { R = r or 0, G = g or 0, B = b or 0 } function c:Lerp(o, t) return Color3.new(c.R + (o.R - c.R) * t, c.G + (o.G - c.G) * t, c.B + (o.B - c.B) * t) end return c end
 Color3.fromHex = function(h) h = h:gsub("#", "") return Color3.new(tonumber(h:sub(1, 2), 16) / 255, tonumber(h:sub(3, 4), 16) / 255, tonumber(h:sub(5, 6), 16) / 255) end
@@ -98,6 +100,7 @@ function m.FindFirstChildOfClass(t, n) for _, c in rawget(t, "d").kids do if c.C
 function m.FindFirstChildWhichIsA(t, n, deep) for _, c in rawget(t, "d").kids do if m.IsA(c, n) then return c end if deep then local f = m.FindFirstChildWhichIsA(c, n, true) if f then return f end end end return nil end
 function m.WaitForChild(t, n) return m.FindFirstChild(t, n) or error("waits for ever for " .. n) end
 function m.IsA(t, n) local c = t.ClassName return c == n or n == "BasePart" and (c == "Part" or c == "MeshPart" or c == "WedgePart") end
+function m.GetDescendants(t) return {} end
 function m.GetChildren(t) return table.clone(rawget(t, "d").kids) end
 function m.SetAttribute(t, k, v) rawget(t, "d").attrs[k] = v end
 function m.GetAttribute(t, k) return rawget(t, "d").attrs[k] end
@@ -118,6 +121,8 @@ workspace = make("Workspace", "Workspace")
 rawget(workspace, "d").Gravity = 196
 rawget(workspace, "d").CurrentCamera = { CFrame = CFrame.new(0, 10, 0) }
 m.GetServerTimeNow = clock_
+m.BulkMoveTo = function(_, parts, frames) assert(#parts == #frames) MOVED = #parts for i, p in parts do p.CFrame = frames[i] end end
+typeof = function(v) return if type(v) == "table" and v.X and v.Magnitude then "Vector3" else type(v) end
 GROUND = nil -- function(from, by) -> hit
 m.Raycast = function(_, from, by, params) return GROUND and GROUND(from, by) end
 services = { ReplicatedStorage = make("Folder", "RS"), ServerScriptService = make("Folder", "SSS"), ServerStorage = make("Folder", "SS"), Lighting = make("Lighting", "Lighting"), SoundService = make("SoundService", "SoundService") }

@@ -114,7 +114,7 @@ Config.Finds = { Reach = 9, Hold = 0.6, Slack = 5, Tides = 2 }
 Config.Given = { Finds = 4, Pull = 1.6, Cold = 1.25 } -- pull down in studs/s and faster cold, for every find past it
 
 -- The reef eel: it waits in its hole, shows itself, then strikes. It flinches from a lamp.
-Config.Eel = { Sees = 17, Shows = 0.75, Reach = 13, Bite = 0.11, Again = 7, Forgives = 0.2 }
+Config.Eel = { Sees = 17, Shows = 0.75, Arrives = 0.2167, Reach = 12.2, Least = 5.5, Wide = 2.4, Bite = 0.11, Again = 7, Drawn = 170, Fine = { [0] = 20, 35, 55, 70 } } -- it warns for Shows seconds, its mouth is there Arrives later; Wide = studs from the line of its strike that are still bitten; Fine = the full mesh is drawn nearer than this, by quality level
 
 -- Finds and beasts exist while a diver is this near the edge of a site, and Quiet seconds longer.
 Config.Awake = { Reach = 260, Quiet = 60 }
@@ -139,6 +139,14 @@ Config.Look = {
 	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 3, 6, 9 }, Bubbles = { [0] = 3, 6, 10, 14 }, Fish = { [0] = 1, 1, 2, 3 },
 	Range = 320, -- finds, weed and eels are only drawn this near
 	Fade = 0.35, -- seconds for the eye to change between air and water
+}
+
+-- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of Four fish), Lights = jellyfish that light their surroundings.
+Config.Life = {
+	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
+	Fish = { [0] = 12, 26, 44, 66 }, Each = { [0] = 6, 12, 18, 24 }, Four = 4, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 8, -- Glows = large lights handed to the sea, which paints them into the far water
+	Shallow = -14, Deepest = 90, Shy = 11,
+	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
 }
 
 return Config
@@ -785,6 +793,7 @@ export type Site = {
 	x: number, z: number, yaw: number, floor: number, radius: number,
 	guard: string?, -- the leviathan that keeps it shut until she lets go or is slain (LeviathanData ids)
 	model: string, finds: { Find }, air: { { x: number, y: number, z: number, r: number } }, eels: { { x: number, y: number, z: number, yaw: number } },
+	glow: { { x: number, y: number, z: number, tint: number } }?, -- where the reef's living light is strongest (tint of ElysiumTheme.Dive.Life.Glow); printed by model/build.py
 }
 
 local Sites = {}
@@ -817,41 +826,42 @@ local function f(kind: string, x: number, y: number, z: number): Find
 end
 
 Sites.Sites = {
-	{ -- at low water its tallest walls stand in the air: the place to learn
+	{ -- at the lowest water it falls dry for a while and can be walked: the place to learn
 		id = "street", name = "The Drowned Street", line = "Doors on both sides, all of them open.", region = "orchard",
-		x = -10395, z = -1211, yaw = 0.35, floor = -22, radius = 120, model = "Street",
+		x = -10340, z = -1180, yaw = 0.35, floor = -22, radius = 120, model = "Street",
 		finds = { f("amphorae", -14, 0, 22), f("amphorae", 17, 0, -30), f("iron", 12, 0, 44), f("chest", -22, 0, -46), f("silver", 21, 0, 8), f("clam", -4, 0, 66), f("name", -20, 0, 4) },
-		air = {}, eels = { { x = 24, y = 2, z = -14, yaw = 1.6 } },
+		air = {}, eels = { { x = 24, y = 0.2, z = -14, yaw = 1.6 } },
 	},
 	{
 		id = "barge", name = "The Wine Barge", line = "She went down full. Nobody drank.", region = "orchard",
 		x = -9842, z = 2895, yaw = -0.7, floor = -45, radius = 110, model = "Barge",
 		finds = { f("amphorae", 0, 3, 6), f("amphorae", -8, 0, 16), f("amphorae", 12, 0, -10), f("oak", 5, 2, 24), f("iron", -10, 0, -22), f("bell", 2, 5, -30), f("name", 9, 0, 34) },
-		air = { { x = 0, y = 7, z = 14, r = 5 } }, eels = { { x = -13, y = 2, z = 2, yaw = -1.6 } },
+		air = { { x = 0, y = 7, z = 14, r = 5 } }, eels = { { x = -13, y = 0.2, z = 2, yaw = -1.6 } },
 	},
 	{
 		id = "gardens", name = "The Pearl Gardens", line = "The merfolk count them. They will not say why.", guard = "Labbu", region = "reefs",
-		x = 14500, z = -7100, yaw = 0, floor = -55, radius = 150, model = "Gardens",
+		x = 14420, z = -7180, yaw = 0, floor = -62, radius = 150, model = "Gardens",
 		finds = { f("clam", 18, 0, 12), f("clam", -26, 0, 30), f("clam", 44, 0, -34), f("clam", -52, 0, -18), f("red", 30, 4, 48), f("red", -12, 6, -52), f("red", 62, 3, 10), f("dark_clam", -70, 0, -60), f("hoard", 4, 0, -14) },
-		air = {}, eels = { { x = 34, y = 4, z = 40, yaw = 2.4 }, { x = -46, y = 3, z = -30, yaw = -0.8 } },
+		glow = { { x = -52, y = 8, z = -63, tint = 2 }, { x = 82, y = 7, z = 44, tint = 1 }, { x = 20, y = 7, z = 63, tint = 2 }, { x = 44, y = 2, z = 76, tint = 1 }, { x = 38, y = 3, z = 36, tint = 2 }, { x = -52, y = 4, z = 46, tint = 2 }, { x = 77, y = 20, z = -52, tint = 1 }, { x = 51, y = 4, z = -12, tint = 1 }, { x = 54, y = 4, z = -56, tint = 1 }, { x = -41, y = 3, z = -4, tint = 2 }, { x = -35, y = 2, z = -89, tint = 2 }, { x = -80, y = 3, z = -7, tint = 1 } },
+		air = {}, eels = { { x = 34, y = 0.2, z = 40, yaw = 2.4 }, { x = -46, y = 0.2, z = -30, yaw = -0.8 } },
 	},
 	{
 		id = "jaeger", name = "The Broken Jaeger", line = "Siren's End buries its ships loudly. Not this one.", region = "cradle",
 		x = 6120, z = -3890, yaw = 0.5, floor = -89, radius = 150, model = "Jaeger",
 		finds = { f("chest", 2, 1, 27), f("iron", -16, 0, 8), f("cask", 7, 2, -12), f("cask", -11, 0, 36), f("copper", 14, 0, 18), f("bell", 0, 6, -34), f("oak", -6, 1, -26), f("name", 4, 1, 34), f("name", -20, 0, -16) },
-		air = { { x = 1, y = 13, z = 31, r = 5 } }, eels = { { x = 15, y = 2, z = -4, yaw = 1.5 }, { x = -17, y = 1, z = 25, yaw = -1.7 } },
+		air = { { x = 1, y = 13, z = 31, r = 5 } }, eels = { { x = 15, y = 0.2, z = -4, yaw = 1.5 }, { x = -17, y = 0.2, z = 25, yaw = -1.7 } },
 	},
 	{ -- the walking island crossed it once, and lies on it when she is not walking
 		id = "press", name = "The Drowned Press", line = "Kishar walked over it once. The cellars held.", guard = "Kishar", region = "orchard",
 		x = -15500, z = -3700, yaw = 0.2, floor = -136, radius = 160, model = "Press",
 		finds = { f("hoard", 0, -1, -6), f("amphorae", -18, 0, 12), f("amphorae", -22, 0, 18), f("amphorae", 16, 0, 26), f("cask", 24, 0, -14), f("chest", 30, 0, 8), f("dark_clam", -46, 0, -40), f("red", -34, 2, 36), f("oak", 12, 0, -34), f("name", 6, 0, 16), f("name", -10, 0, -28) },
-		air = { { x = 0, y = 9, z = -18, r = 6 } }, eels = { { x = -28, y = 2, z = -8, yaw = -1.2 } },
+		air = { { x = 0, y = 9, z = -18, r = 6 } }, eels = { { x = -28, y = 0.2, z = -8, yaw = -1.2 } },
 	},
 	{ -- at full ebb the stream here is stronger than a swimmer
 		id = "toll", name = "The Toll Fleet", line = "Three captains would not pay StormWall. The storm collected.", guard = "Lotan", region = "storm",
 		x = -18893, z = -4500, yaw = 1.2, floor = -112, radius = 180, model = "TollFleet",
 		finds = { f("glass", 26, 0, 10), f("glass", -34, 0, -22), f("glass", 6, 0, 58), f("copper", 40, 2, -30), f("copper", -48, 1, 26), f("chest", 52, 2, -8), f("chest", -20, 1, 44), f("silver", 8, 0, -48), f("name", 44, 1, 2), f("hoard", 14, 0, 4) },
-		air = { { x = -44, y = 9, z = 30, r = 5 } }, eels = { { x = 30, y = 2, z = -26, yaw = 0.4 } },
+		air = { { x = -44, y = 9, z = 30, r = 5 } }, eels = { { x = 30, y = 0.2, z = -26, yaw = 0.4 } },
 	},
 	{
 		id = "grave", name = "The White Grave", line = "The cold kept them. Knock on the ice and they look up.", guard = "Shaqum", region = "north",
@@ -1252,10 +1262,521 @@ end
 
 return Look
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveLife', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: life in the sea that is only looked at: schools of fish and jellyfish that carry their own light, seen by divers and from a ship above.
+-- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear and SeaRender.below (optional: how much of a thing shows from above; soft lights in the far water); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
+-- Public: step(dt, now, under), count() -> fish, jellies; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; home(i, j) -> what lives in a square of the sea.
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local here = script.Parent :: any
+local Config = require(here.DiveConfig) :: any
+local Sites = require(here.DiveSites) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local LIFE = Config.Life
+
+local Life = {}
+
+export type School = { x: number, y: number, z: number, wide: number, round: number, turn: number, seed: number, size: number, light: boolean }
+export type Jelly = { x: number, y: number, z: number, r: number, seed: number, tint: number }
+type Home = { school: School?, jellies: { Jelly } }
+
+local function hash(a: number, b: number): number
+	return (math.sin(a * 127.1 + b * 311.7) * 43758.5453) % 1
+end
+
+---------------------------------------------------------------------- where they live: the same squares hold the same life for everybody
+
+function Life.home(i: number, j: number): Home
+	local cell = LIFE.Cell
+	local x, z = (i + 0.2 + 0.6 * hash(i, j)) * cell, (j + 0.2 + 0.6 * hash(j + 5, i)) * cell
+	local home: Home = { jellies = {} }
+	if not Sea.covers(x, z) then
+		return home
+	end
+	local bed = Sites.floor(x, z, Sea.bed(x, z))
+	if bed > LIFE.Shallow then
+		return home
+	end
+	local reef = Sea.region(x, z) == "reefs"
+	local h = hash(i + 3, j + 9)
+	if h < (if reef then LIFE.SchoolsReef else LIFE.Schools) then
+		local wide = 7 + 5 * hash(j, i + 2)
+		-- half of them just under the surface, where a ship sees them; the rest over the ground
+		local y = if hash(i, j + 4) < 0.5 then -(8 + 14 * hash(i + 1, j)) else bed + 10 + 12 * hash(i + 1, j)
+		home.school = {
+			x = x, y = math.clamp(y, bed + 6, -7), z = z, wide = wide, round = 14 + 10 * hash(j + 2, i),
+			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < LIFE.LitSchools,
+		}
+	end
+	local n = if hash(i + 21, j) < (if reef then LIFE.BloomsReef else LIFE.Blooms) then 3 + math.floor(4 * hash(i, j + 21)) else 0 -- one large, the others small, close together
+	for k = 1, n do
+		local a, b, c = hash(i + k, j + 31), hash(j + k, i + 37), hash(i + k * 3, j + k)
+		table.insert(home.jellies, { x = x + (a - 0.5) * 38, y = math.max(bed + 9, -LIFE.Deepest * (0.12 + 0.88 * b)), z = z + (c - 0.5) * 38, r = if k == 1 then 3 + 3 * a else 0.9 + 1.8 * c * a, seed = (a + b + c) * 50, tint = if reef then 1 + k % 2 else 1 + math.floor(h * 2.999) })
+	end
+	return home
+end
+
+---------------------------------------------------------------------- how they move
+
+-- A bell draws together quickly and opens slowly. The push is spent within the beat, so it goes on in soft steps.
+function Life.beat(t: number, seed: number): (number, number)
+	local x = t / (3.2 + seed % 1.6) + seed
+	local n = math.floor(x)
+	local p = x - n
+	local together = if p < 0.28 then math.sin(p / 0.28 * math.pi / 2) else math.cos((p - 0.28) / 0.72 * math.pi / 2) ^ 1.4
+	return together, n + 1 - (1 - p) ^ 2.4
+end
+
+-- It climbs beat by beat, tires, and sinks back: a slow round that never ends.
+local function drift(j: Jelly, t: number): Vector3
+	local _, gone = Life.beat(t, j.seed)
+	local a = gone * 0.11 + j.seed
+	return Vector3.new(j.x + math.cos(a) * 9 + math.sin(t * 0.21 + j.seed) * 0.8, j.y + math.sin(a * 0.7) * 4.5, j.z + math.sin(a) * 9 + math.cos(t * 0.19 + j.seed) * 0.8)
+end
+
+function Life.swim(s: School, k: number, t: number): Vector3
+	local a, b, c = hash(k, s.seed), hash(s.seed, k), hash(k + 7, s.seed + 3)
+	local u = t - a * 2.2 -- each follows the same way a little later than the one before it
+	local w = s.turn * u + s.seed
+	local v = u * 0.9 + c * 6.28
+	return Vector3.new(
+		s.x + math.cos(w) * s.round + (b - 0.5) * s.wide * 1.6 + math.sin(v) * 0.8,
+		s.y + math.sin(u * 0.4 + s.seed) * 2.4 + (c - 0.5) * s.wide * 0.7 + math.sin(v * 1.3) * 0.4,
+		s.z + math.sin(w) * s.round + (a - 0.5) * s.wide * 1.6 + math.cos(v) * 0.8
+	)
+end
+
+---------------------------------------------------------------------- drawing: parts from a store, moved together
+
+type ShownSchool = { kind: "school", s: School, parts: { BasePart } }
+type ShownJelly = { kind: "jelly", j: Jelly, parts: { BasePart } }
+type Shown = { [string]: { school: ShownSchool?, jellies: { ShownJelly } } }
+
+local shown: Shown = {}
+local spare: { [string]: { BasePart } } = {}
+local fish, jellies = 0, 0
+local folder: Folder? = nil
+local clear: any, below: any = nil, nil
+
+local function part(name: string, size: Vector3): BasePart
+	local kept = spare[name] and table.remove(spare[name])
+	if kept then
+		kept.Parent = folder
+		return kept
+	end
+	local meshes = ReplicatedStorage:FindFirstChild("DiveMeshes")
+	local source = meshes and meshes:FindFirstChild(name)
+	local p: BasePart
+	if source and source:IsA("BasePart") then
+		p = source:Clone()
+	else
+		p = Instance.new("Part") -- the models are not there yet: a plain shape of the same size
+		p.Size = size
+	end
+	p.Name = name
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Parent = folder
+	return p
+end
+
+local function store(p: BasePart)
+	p.Parent = nil
+	spare[p.Name] = spare[p.Name] or {}
+	table.insert(spare[p.Name], p)
+end
+
+local function putAway(key: string)
+	local home = shown[key]
+	shown[key] = nil
+	if home.school then
+		for _, p in home.school.parts do
+			store(p)
+		end
+		fish -= #home.school.parts
+	end
+	for _, j in home.jellies do
+		for _, p in j.parts do
+			store(p)
+		end
+		jellies -= 1
+	end
+end
+
+local function bringOut(key: string, home: Home, level: number)
+	local made: { school: ShownSchool?, jellies: { ShownJelly } } = { jellies = {} }
+	local s = home.school
+	if s then
+		local n = math.min(LIFE.Each[level], LIFE.Fish[level] - fish)
+		if n >= 5 then
+			local parts = table.create(n)
+			for k = 1, n do
+				local p = part("Fish", Vector3.new(1.6, 1.2, 3)) -- four slim fish in one mesh
+				p.Size = Vector3.new(3.4, 2.2, 5.2) * s.size * (0.75 + 0.5 * hash(k, s.seed))
+				p.Material = if s.light then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				p.Color = if s.light then Theme.Dive.Life.Glow[1 + math.floor(s.seed) % 2] else Theme.Dive.Life.Fish
+				parts[k] = p
+			end
+			fish += n
+			made.school = { kind = "school", s = s, parts = parts }
+		end
+	end
+	for _, j in home.jellies do
+		if jellies >= LIFE.Jellies[level] then
+			break
+		end
+		local parts = { part("JellyBell", Vector3.new(2, 1, 2)) }
+		for k = 1, 3 do
+			parts[k + 1] = part("JellyArms" .. k, Vector3.new(1.2, 0.9, 1.2))
+		end
+		for k, p in parts do
+			p.Material = Enum.Material.Neon
+			p.Color = Theme.Dive.Life.Glow[j.tint]:Lerp(Theme.Dive.Life.Deep, 0.12 * k)
+		end
+		jellies += 1
+		table.insert(made.jellies, { kind = "jelly", j = j, parts = parts } :: ShownJelly)
+	end
+	shown[key] = made
+end
+
+local places: { BasePart }, frames: { CFrame } = {}, {}
+local function move(p: BasePart, cf: CFrame)
+	table.insert(places, p)
+	table.insert(frames, cf)
+end
+
+local function drawSchool(d: ShownSchool, eye: Vector3, now: number, under: boolean)
+	for k, p in d.parts do
+		local at, next_ = Life.swim(d.s, k, now), Life.swim(d.s, k, now + 0.12)
+		if under then -- it parts before a diver
+			local away = at - eye
+			local far = away.Magnitude
+			if far < LIFE.Shy and far > 0.1 then
+				local push = away * ((1 - far / LIFE.Shy) ^ 2 * 9 / far)
+				at += push
+				next_ += push
+			end
+		end
+		move(p, CFrame.lookAt(at, next_) * CFrame.Angles(0, math.sin(now * 11 + k) * 0.07, 0))
+	end
+end
+
+local function drawJelly(d: ShownJelly, now: number)
+	local j = d.j
+	local at = drift(j, now)
+	local together = Life.beat(now, j.seed)
+	local on = drift(j, now + 0.4) - drift(j, now - 0.4)
+	local up = Vector3.new(on.X * 0.35, 2.4, on.Z * 0.35).Unit
+	local turn = CFrame.lookAt(Vector3.zero, up:Cross(Vector3.new(0, 0, 1)), up)
+	local r = j.r * (1 - 0.26 * together)
+	d.parts[1].Size = Vector3.new(r * 2, j.r * (1 + 0.22 * together), r * 2)
+	move(d.parts[1], turn + at)
+	for k = 1, 3 do -- the arms follow late, each piece later than the one above it
+		local then_ = now - k * 0.32
+		local drawn = Life.beat(then_, j.seed)
+		local wide = j.r * (1.5 - 0.22 * k) * (1 - 0.24 * drawn)
+		local long = j.r * 1.05
+		d.parts[k + 1].Size = Vector3.new(wide, long, wide)
+		move(d.parts[k + 1], CFrame.new(drift(j, then_) - up * (long * (k - 0.35))) * turn * CFrame.Angles(math.sin(now * 0.9 + k + j.seed) * 0.05 * k, 0, math.cos(now * 0.8 + k + j.seed) * 0.05 * k))
+	end
+end
+
+-- From above, the water takes a thing's colour away the deeper it lies: Roblox puts no fog inside the water (the rule is SEA-CONTRACT's).
+-- What lies too far for the clear water is handed to the sea as soft lights, which it paints into its own colours.
+local handed = false
+local function tone(under: boolean, now: number, eye: Vector3)
+	if clear == nil then
+		local found = ReplicatedStorage:FindFirstChild("SeaClear")
+		clear = found and (require :: any)(found) or false
+	end
+	local night = if clear then clear.night(Lighting.ClockTime) else 0
+	local deep = Theme.Dive.Life.Deep
+	local still = Sea.level(eye.X, eye.Z, now)
+	local function seen(y: number, kind: string): number
+		return if under or not clear then 1 else clear.seen(math.max(0, still - y), kind, night, 0)
+	end
+	local spots = {}
+	for _, home in shown do
+		local s = home.school
+		if s then
+			local own = if s.s.light then Theme.Dive.Life.Glow[1 + math.floor(s.s.seed) % 2] else Theme.Dive.Life.Fish
+			local c = deep:Lerp(own, seen(s.s.y, if s.s.light then "light" else "pale"))
+			for _, p in s.parts do
+				p.Color = c
+			end
+		end
+		for _, d in home.jellies do
+			local share = seen(d.j.y, "light")
+			local own = Theme.Dive.Life.Glow[d.j.tint]
+			for k, p in d.parts do
+				p.Color = deep:Lerp(own, share * (1.12 - 0.12 * k))
+			end
+			if not under and #spots < LIFE.Glows and d.j.r > 2.5 and share > 0.1 then
+				table.insert(spots, { x = d.j.x, y = d.j.y, z = d.j.z, radius = d.j.r * 2.5, colour = own, strength = share * 0.7, light = true })
+			end
+		end
+	end
+	if clear and (handed or #spots > 0) then
+		if below == nil then
+			local scripts = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerScripts")
+			local render = scripts and scripts:FindFirstChild("SeaRender")
+			below = render and (require :: any)(render).below or false
+		end
+		if below then
+			below("dive", if #spots > 0 then spots else nil)
+		end
+		handed = #spots > 0
+	end
+end
+
+-- A few soft lights on stone and water, where a bell or a glowing coral is nearest to the eye; they move from one to the next.
+type Lit = { at: Vector3, r: number, tint: number }
+local lit: { { part: BasePart, light: PointLight } } = {}
+local function lamps(eye: Vector3, level: number)
+	local near: { Lit } = {}
+	local function offer(at: Vector3, r: number, tint: number)
+		if (at - eye).Magnitude < LIFE.LightRange then
+			table.insert(near, { at = at, r = r, tint = tint })
+		end
+	end
+	for _, home in shown do
+		for _, d in home.jellies do
+			offer(d.parts[1].Position, 9 + d.j.r * 4, d.j.tint)
+		end
+	end
+	local site = Sites.near(eye.X, eye.Z, LIFE.LightRange)
+	if site and site.glow then
+		for _, g in site.glow do
+			local x, z = Sites.place(site, g.x, g.z)
+			offer(Vector3.new(x, site.floor + g.y + 2, z), 20, g.tint)
+		end
+	end
+	table.sort(near, function(a, b)
+		return (a.at - eye).Magnitude < (b.at - eye).Magnitude
+	end)
+	for n = 1, math.max(#lit, LIFE.Lights[level]) do
+		local want = if n <= LIFE.Lights[level] then near[n] else nil
+		local have = lit[n]
+		if want and not have then
+			local p = Instance.new("Part")
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Transparency, p.Size = true, false, false, false, false, 1, Vector3.one
+			local l = Instance.new("PointLight")
+			l.Shadows, l.Brightness = false, 1.1
+			l.Parent, p.Parent = p, folder
+			have = { part = p, light = l }
+			lit[n] = have
+		end
+		if have then
+			have.light.Enabled = want ~= nil
+			if want then
+				have.part.CFrame = CFrame.new(want.at)
+				have.light.Range, have.light.Color = want.r, Theme.Dive.Life.Glow[want.tint]
+			end
+		end
+	end
+end
+
+function Life.count(): (number, number)
+	return fish, jellies
+end
+
+function Life.clear()
+	for key in shown do
+		putAway(key)
+	end
+end
+
+local slow, frame, level = 0, 0, -1
+local made: any = nil
+function Life.step(dt: number, now: number, under: boolean)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	slow -= dt
+	if slow <= 0 then
+		slow = 0.5
+		if not folder then
+			local f = Instance.new("Folder")
+			f.Name, f.Parent = "DiveLife", workspace
+			folder = f
+		end
+		local cell, range = LIFE.Cell, LIFE.Range[Quality.GetLevel()]
+		if level ~= Quality.GetLevel() then
+			Life.clear()
+			level = Quality.GetLevel()
+		end
+		local wet = Sea.covers(eye.X, eye.Z) and eye.Y < LIFE.Above
+		for key in shown do
+			local i, j = key:match("^(-?%d+):(-?%d+)$")
+			if not i then
+				continue -- the one the F2 menu asked for
+			end
+			local dx, dz = ((tonumber(i) :: number) + 0.5) * cell - eye.X, ((tonumber(j) :: number) + 0.5) * cell - eye.Z
+			if not wet or dx * dx + dz * dz > (range + cell * 0.8) ^ 2 then
+				putAway(key)
+			end
+		end
+		if wet then
+			local ci, cj, reach = math.floor(eye.X / cell), math.floor(eye.Z / cell), math.ceil(range / cell)
+			for ring = 0, reach do -- the nearest squares first: they get what the quality level allows
+				for i = -ring, ring do
+					for j = -ring, ring do
+						local dx, dz = (ci + i + 0.5) * cell - eye.X, (cj + j + 0.5) * cell - eye.Z
+						local key = (ci + i) .. ":" .. (cj + j)
+						if math.max(math.abs(i), math.abs(j)) == ring and dx * dx + dz * dz < range * range and not shown[key] then
+							bringOut(key, Life.home(ci + i, cj + j), level)
+						end
+					end
+				end
+			end
+		end
+		local asked = ReplicatedStorage:GetAttribute("DiveLifeAt") -- the F2 menu: a school and jellyfish before you
+		if asked ~= made then
+			made = asked
+			if shown.asked then
+				putAway("asked")
+			end
+			if typeof(asked) == "Vector3" then
+				local at: Vector3 = asked
+				local y = at.Y - 6
+				bringOut("asked", {
+					school = { x = at.X, y = y + 4, z = at.Z, wide = 9, round = 15, turn = 0.28, seed = 8, size = 1, light = true },
+					jellies = { { x = at.X + 9, y = y, z = at.Z, r = 3, seed = 3, tint = 1 }, { x = at.X - 8, y = y + 3, z = at.Z + 6, r = 2, seed = 9, tint = 2 }, { x = at.X, y = y - 3, z = at.Z - 9, r = 4.4, seed = 21, tint = 3 } },
+				}, level)
+			end
+		end
+		tone(under, now, eye)
+		lamps(eye, level)
+	end
+	if next(shown) == nil then
+		return
+	end
+	frame += 1
+	table.clear(places)
+	table.clear(frames)
+	local n = 0
+	for _, home in shown do
+		n += 1
+		local s = home.school
+		if s then
+			local far = (Vector3.new(s.s.x, s.s.y, s.s.z) - eye).Magnitude > LIFE.Near
+			if not far or (frame + n) % 4 == 0 then
+				drawSchool(s, eye, now, under)
+			end
+		end
+		for _, d in home.jellies do
+			local far = (Vector3.new(d.j.x, d.j.y, d.j.z) - eye).Magnitude > LIFE.Near
+			if not far or (frame + n) % 4 == 0 then
+				drawJelly(d, now)
+			end
+		end
+	end
+	if #places > 0 then
+		workspace:BulkMoveTo(places, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+return Life
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveEel', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: draws the reef eel (a moray): its skinned mesh stands in the middle of its burrow and moves by MorayMotion; the server says only when, where to and how far it strikes.
+-- Dependencies: MorayMotion, MorayRig (animation thread), DiveConfig.Eel, QualityService; ReplicatedStorage.DiveMeshes.Moray and .Moray_Mid (MeshParts with bones). Client only.
+-- Public: new(burrow, folder) -> eel; step(eel, dt, now, eye, lampNear) ; drop(eel). The burrow is the server's part "DiveEel" with the attributes Warned, Aim, Reach.
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local Config = require((script.Parent :: any).DiveConfig) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local Motion = require(ReplicatedStorage:WaitForChild("MorayMotion")) :: any
+local Rig = require(ReplicatedStorage:WaitForChild("MorayRig")) :: any
+local EEL = Config.Eel
+local LASTS = Motion.Strike.frames / 60
+
+local DiveEel = {}
+
+export type Eel = { burrow: BasePart, folder: Instance, state: any, name: string?, mesh: MeshPart?, bones: { [string]: Bone }, wait: number }
+
+function DiveEel.new(burrow: BasePart, folder: Instance): Eel
+	return { burrow = burrow, folder = folder, state = Motion.new(Rig.Parts, burrow.Position.X + burrow.Position.Z), bones = {}, wait = 0 }
+end
+
+function DiveEel.drop(e: Eel)
+	if e.mesh then
+		e.mesh:Destroy()
+	end
+	e.mesh, e.name = nil, nil
+	table.clear(e.bones)
+end
+
+-- The nearer mesh or the lighter one. The models may not be there yet: then nothing is drawn, and the bite's warning on the HUD still tells.
+local function choose(e: Eel, far: number)
+	local near = far < EEL.Fine[Quality.GetLevel()] * (if e.name == "Moray" then 1.1 else 1)
+	local name = if near then "Moray" else "Moray_Mid"
+	if name == e.name then
+		return
+	end
+	local meshes = ReplicatedStorage:FindFirstChild("DiveMeshes")
+	local source = meshes and meshes:FindFirstChild(name)
+	if not source or not source:IsA("MeshPart") then
+		return
+	end
+	DiveEel.drop(e)
+	local mesh = source:Clone()
+	mesh.Anchored, mesh.CanCollide, mesh.CanTouch, mesh.CanQuery = true, false, false, false
+	for _, bone in mesh:GetDescendants() do
+		if bone:IsA("Bone") then
+			e.bones[bone.Name] = bone
+		end
+	end
+	local root = e.bones.Root
+	-- upright, its Root in the middle of the opening; this part is never turned, the movement turns by itself
+	mesh.CFrame = CFrame.new(e.burrow.Position) * (if root then root.CFrame:Inverse() else CFrame.new())
+	mesh.Parent = e.folder
+	e.mesh, e.name = mesh, name
+end
+
+function DiveEel.step(e: Eel, dt: number, now: number, eye: Vector3, nearest: Vector3?, lamp: boolean)
+	local far = (e.burrow.Position - eye).Magnitude
+	if far > EEL.Drawn then
+		if e.mesh then
+			DiveEel.drop(e)
+		end
+		return
+	end
+	e.wait -= dt
+	if e.wait <= 0 then
+		e.wait = 0.5
+		choose(e, far)
+	end
+	if not e.mesh then
+		return
+	end
+	local warned = e.burrow:GetAttribute("Warned")
+	local since: number? = if type(warned) == "number" and warned > 0 then now - warned else nil
+	if since and (since < 0 or since > LASTS) then
+		since = nil
+	end
+	local pose = Motion.update(e.state, dt, {
+		since = since, aim = e.burrow:GetAttribute("Aim"), reach = e.burrow:GetAttribute("Reach"),
+		look = nearest and nearest - e.burrow.Position, lamp = lamp,
+	})
+	for name, turn in pose do
+		local bone = e.bones[name]
+		if bone then
+			bone.Transform = turn
+		end
+	end
+end
+
+return DiveEel
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveScene', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the things a diver sees: the sea floor, the sites' models, weed, lamps, bubbles, eels, lift bladders, splashes.
--- Dependencies: DiveSites, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle), ShipClient.Wakes. Client only.
+-- Purpose: the things a diver sees: the sea floor, the sites' models, weed, lamps, bubbles, eels, fish and jellyfish (through DiveEel and DiveLife), lift bladders, splashes.
+-- Dependencies: DiveSites, DiveEel, DiveLife, DiveConfig, ElysiumTheme.Dive, QualityService, Sea; ReplicatedStorage.DiveModels (one Model per site.model, pivot on the floor in its middle), ShipClient.Wakes. Client only.
 -- Public: start(), step(dt, now, under), splash(position, strength), shipNear(position) -> boolean, kit(kit) (shortens holds with a diver's hook).
 
 local AssetService = game:GetService("AssetService")
@@ -1268,12 +1789,13 @@ local Sites = require(here.DiveSites) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Eel = require(here.DiveEel) :: any
+local Life = require(here.DiveLife) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
 local FLOOR = { Cells = { [0] = 20, 28, 36, 44 }, Cell = 16, Snap = 64, Rows = 6, Under = 0.8 } -- Rows = rows of corners set a frame; it lies Under studs below ground that was really built
 local WEED = { Max = { [0] = 0, 20, 45, 80 }, Cell = 22, Range = 110, Deepest = -95 }
-local EELS = { Links = 9, Length = 14, Thick = 1.5 }
 
 local folder: Folder
 local pry = 1
@@ -1363,7 +1885,9 @@ local function layRow(s: Sheet, j: number)
 		s.mesh:SetPosition(s.verts[k], Vector3.new(x - s.x, y - FLOOR.Under, z - s.z))
 		s.mesh:SetNormal(s.normals[k], Vector3.new(-dx, 6, -dz).Unit)
 		local tone = Theme.Dive.Floor[Sea.region(x, z)] or Theme.Dive.Floor.orchard
-		local grain = 0.86 + 0.14 * math.noise(x * 0.031, z * 0.031, 4) - math.min(0.35, math.sqrt(dx * dx + dz * dz) * 0.06)
+		-- a few broad strokes of light, as if a brush had laid them: never a fine net
+		local stroke = math.clamp((math.noise(x * 0.011 + z * 0.004, z * 0.026 - x * 0.006, 9) - 0.12) * 6, 0, 1) * 0.24 * math.exp(y / 120)
+		local grain = stroke + 0.86 + 0.14 * math.noise(x * 0.031, z * 0.031, 4) - math.min(0.35, math.sqrt(dx * dx + dz * dz) * 0.06)
 		s.mesh:SetColor(s.colors[k], Color3.new(tone.R * grain, tone.G * grain, tone.B * grain))
 	end
 end
@@ -1583,33 +2107,23 @@ end
 
 ---------------------------------------------------------------------- eels, lifts, finds: the server's parts, drawn here
 
-type Eel = { hole: BasePart, links: { Part }, out: number }
-local eels: { [Instance]: Eel } = {}
+local eels: { [Instance]: any } = {}
 
-local function stepEel(e: Eel, now: number)
-	local at = e.hole:GetAttribute("Strikes")
-	local want = 1.6 + 0.5 * math.sin(now * 0.7) -- it only looks out
-	local gape = 0.1
-	if type(at) == "number" then
-		local t = now - at
-		if t > -EEL.Shows and t < 0 then
-			want, gape = 3.4, 0.6 -- the warning: it rises, stands still and opens its mouth
-		elseif t >= 0 and t < 0.22 then
-			want, gape = EEL.Reach, 0.9
-		elseif t >= 0.22 and t < 1.4 then
-			want, gape = 1, 0
+-- What an eel sees: the nearest swimmer, and whether a lamp shines on it.
+local function stepEel(e: any, dt: number, now: number, eye: Vector3)
+	local hole = (e.burrow :: BasePart).Position
+	local nearest: Vector3?, best, lamp = nil, EEL.Sees * 1.6, false
+	for char, d in dressed do
+		local root = char.PrimaryPart
+		local far = root and (root.Position - hole).Magnitude or math.huge
+		if root and far < best then
+			nearest, best = root.Position, far
+		end
+		if d.lamp and far < EEL.Sees then
+			lamp = true
 		end
 	end
-	e.out += (want - e.out) * (if want > 8 then 0.55 else 0.12)
-	local from = e.hole.CFrame
-	for i, link in e.links do
-		local back = (i - 1) * EELS.Length / EELS.Links
-		local z = e.out - back
-		-- one standing bend that draws tight in the warning and runs out straight in the bite; no wave travels down the body
-		local coil = math.clamp(1.15 - e.out / EEL.Reach, 0.1, 1)
-		local wave = (math.sin(back * 0.55 + 0.5) * 0.7 * coil + math.sin(now * 0.7) * 0.12) * math.clamp(z / 3, 0, 1)
-		link.CFrame = from * CFrame.new(wave, wave * 0.4, -z) * CFrame.Angles(if i == 2 then -gape else 0, 0, 0)
-	end
+	Eel.step(e, dt, now, eye, nearest, lamp)
 end
 
 local function came(child: Instance)
@@ -1626,23 +2140,14 @@ local function came(child: Instance)
 	if child.Name ~= "DiveEel" then
 		return
 	end
-	local links = {}
-	for i = 1, EELS.Links do
-		local thick = EELS.Thick * (1 - 0.06 * i)
-		local link = dark(Vector3.new(thick, if i <= 2 then thick * 0.55 else thick * 1.15, EELS.Length / EELS.Links * 1.25), if i == 2 then Theme.Dive.Eel.Belly else Theme.Dive.Eel.Skin)
-		link.Parent = folder
-		links[i] = link
-	end
-	eels[child] = { hole = child, links = links, out = 0 }
+	eels[child] = Eel.new(child, folder)
 end
 
 local function went(child: Instance)
 	local e = eels[child]
 	if e then
 		eels[child] = nil
-		for _, link in e.links do
-			link:Destroy()
-		end
+		Eel.drop(e)
 	end
 end
 
@@ -1739,12 +2244,11 @@ function Scene.step(dt: number, now: number, under: boolean)
 		return
 	end
 	stepFloor(eye)
+	Life.step(dt, now, under)
 	if under then
 		stepWeed(eye, now)
 		for _, e in eels do
-			if (e.hole.Position - eye).Magnitude < LOOK.Range then
-				stepEel(e, now)
-			end
+			stepEel(e, dt, now, eye)
 		end
 	end
 end
@@ -1788,6 +2292,7 @@ local DIVE = UI.Theme.Dive
 
 local Hud = {}
 local WIDTH, BOTTOM = 380, 250
+local PLATE = 0.35 -- lighter than the theme's own plate: the sea stays in sight
 local STEP = 0.1 -- the numbers change ten times a second at most
 
 local gui: ScreenGui
@@ -1878,6 +2383,8 @@ function Hud.start(on: { up: (boolean) -> (), down: (boolean) -> (), strong: () 
 	gui = screen
 	gui.Enabled = false
 	local box = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -BOTTOM), Size = UDim2.fromOffset(WIDTH, 92), Parent = root })
+	-- a dark plate, so the words stand out against bright water and pale sand
+	UI.new("Frame", { BackgroundColor3 = UI.Theme.Color.HudPlate, BackgroundTransparency = PLATE, Position = UDim2.fromOffset(-12, -6), Size = UDim2.new(1, 24, 0, 60), ZIndex = 0, Parent = box })
 	line = UI.text("Prose", "", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.fromOffset(WIDTH + 200, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = box })
 	waterName = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 22), Parent = box })
 	depthText = UI.text("HudValue", "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, Parent = box })
@@ -2399,6 +2906,262 @@ end
 
 return Client
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.MorayMotion', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how the Moray moves: looking out of its burrow, rising to warn, striking, sliding back, shrinking from a lamp. Maths only.
+-- Dependencies: MotionMath, StrikeFlow, BoneRig.
+-- Public: MorayMotion.new(parts, seed) -> state; update(state, dt, input) -> pose; Strike (its frames, 60 a second).
+--
+-- The axes are those of the middle of its opening, upright and never turned: the body turns by itself towards `aim` and `look`.
+-- pose: name -> CFrame about the joint, axes as at rest: exactly a Bone's Transform. Put the mesh's Root bone in the middle of the opening.
+-- What shows of the body lies along one curve from the opening to the snout; the rest hangs straight down under the ground. So nothing
+-- stretches: as the snout goes out, the body is drawn after it out of the burrow.
+local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
+local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
+
+export type Input = {
+	since: number?, -- seconds since its warning began; nil or past the end: at rest
+	aim: Vector3?, -- where it strikes: a direction from the opening, kept from the start of the warning
+	reach: number?, -- studs from the opening to whom it strikes
+	look: Vector3?, -- the nearest diver, from the opening
+	lamp: boolean?, -- a lamp shines on it
+}
+
+local CFG = {
+	Snout = 14, -- studs from the tail's end to the snout
+	Longest = 13.1, Far = 12.2, Least = 5.5, -- studs of it that ever leave the burrow; and it strikes no farther and no shorter than this
+	Points = 24, -- of the curve
+	Low = 1.35, Near = { 7, 0.35 }, -- studs over the ground its snout strikes at least; and nearer than so many studs, higher by so much a stud: it cannot bend that tight
+	-- shapes: where the snout is, how the body leaves the opening, and how it comes to the head (the longer, the farther it runs that way)
+	Rest = { snout = Vector3.new(0, 2.9, -3.6), from = Vector3.new(0, 6, 0), to = Vector3.new(0, -1.2, -4.2) },
+	Coil = { snout = Vector3.new(0, 5.2, -1.5), from = Vector3.new(0, 8.5, -9), to = 10 }, -- `to`: along the aim
+	Across = 0.6, -- studs that S also goes to the side, so it shows from the front
+	Strike = { from = Vector3.new(0, 11, 0), to = 8 },
+	Hide = 0.6, -- studs its snout is under the ground when it hides from a lamp
+	Slow = { 0.9, 0.7, 0.8 }, -- studs its head goes forward, up and down on its own at rest, over many seconds; and how much its snout sinks and lifts with it
+	Sink = { 0.06, 0.45 }, -- sometimes it sinks back: times a second, and how much of that time it does not
+	Sunk = { snout = Vector3.new(0, 1.75, -1.9), from = Vector3.new(0, 2.6, 0.3), to = Vector3.new(0, 1, -2.8) }, -- then its nose leans over the edge, the eyes above the sand
+	Breath = 3.4, Gape = { 0.04, 0.27 }, -- seconds a breath; radians the jaw is open, out and in: a moray breathes through its mouth
+	Sway = { 0.5, 0.11, 0.16, 0.17 }, -- studs and swings a second: to the side, then up and down
+	Wander = { 0.35, 0.07 }, -- radians and turns a second it looks about when nobody is there
+	Turn = { 2.2, 10 }, -- how fast it turns after a diver, and to its aim
+	Shy = { 16, 2.4 }, -- how fast it goes in from a lamp, and comes out again
+	Wave = { 0.22, 0.85, 1.5 }, -- a slow bend that runs along what shows: studs, radians a stud, radians a second
+	Shake = { 1.15, 27, 1.5, 0.45 }, -- after the bite, two hard shakes: studs, frames, frames a bend takes to run a stud down the body, and how much weaker the second is
+	Bunch = { 0.75, 2.6, 1.7 }, -- as the bite stops it, the body runs up behind the head: studs its neck lifts, studs behind the head, studs long
+	Nod = { Head = 0.16, Body11 = 0.09, Body10 = 0.05 }, -- the share of the jaw's opening that skull and neck tip back
+	Soft = 5, -- so many joints behind the head share a sharp bend
+	Shut = { 45, 3, 0.2 }, -- from a lamp its mouth snaps shut first and stays shut until it is out again: how fast, how slowly it opens, and how far it must have shut before it goes
+}
+
+-- frames: warning up to `strike`, the jaws close at `hit`, back in its burrow at `frames`
+local MorayMotion = { Strike = { strike = 45, hit = 58, frames = 146 } }
+local STRIKE = MorayMotion.Strike
+
+-- frame, how far it is drawn up, how far it is out, radians the jaw is open
+local KEYS = {
+	{ 0, 0, 0, 0.09 }, { 20, 0.74, 0, 0.24 }, { 36, 1, 0, 0.56 }, { 45, 1.1, 0, 0.66 }, { 49, 0.92, 0.13, 0.8 }, { 54, 0.24, 0.76, 0.86 }, { 57, 0, 0.99, 0.62 },
+	{ 59, 0, 1.05, 0.02 }, { 62, 0, 1.08, 0 }, { 68, 0, 0.99, 0 }, { 84, 0.02, 0.97, 0 }, { 93, 0.2, 0.55, 0 }, { 104, 0.24, 0.36, 0.03 }, { 126, 0.1, 0.09, 0.1 }, { 146, 0, 0, 0.09 },
+}
+
+local pi, sin, cos = math.pi, math.sin, math.cos
+local UP = Vector3.yAxis
+
+type Curve = { at: { Vector3 }, along: { number } } -- points, and studs along the curve to each
+export type State = { rig: any, chain: { string }, along: { number }, t: number, yaw: number?, home: number, spin: { x: number, v: number }, shy: { x: number, v: number }, shut: { x: number, v: number }, curve: Curve }
+
+function MorayMotion.new(parts: { [string]: any }, seed: number?): State
+	local chain, along = {}, {}
+	local name: string? = "Head"
+	while name and name ~= "Root" do
+		table.insert(chain, 1, name :: string)
+		table.insert(along, 1, CFG.Snout + parts[name :: string].pivot.Z) -- studs behind the snout
+		name = parts[name :: string].parent
+	end
+	return {
+		rig = RIG.new(parts), chain = chain, along = along, t = 60 * MM.chance(seed or 1), yaw = nil, home = 0, spin = { x = 0, v = 0 }, shy = { x = 0, v = 0 }, shut = { x = 0, v = 0 },
+		curve = { at = table.create(CFG.Points + 1, Vector3.zero), along = table.create(CFG.Points + 1, 0) },
+	}
+end
+
+-- The curve from the opening to the snout; returns its length.
+local function draw(curve: Curve, snout: Vector3, from: Vector3, to: Vector3): number
+	local at, along, n = curve.at, curve.along, CFG.Points
+	at[1], along[1] = Vector3.zero, 0
+	for i = 1, n do
+		local u = i / n
+		local uu, uuu = u * u, u * u * u
+		at[i + 1] = from * (uuu - 2 * uu + u) + snout * (3 * uu - 2 * uuu) + to * (uuu - uu)
+		along[i + 1] = along[i] + (at[i + 1] - at[i]).Magnitude
+	end
+	return along[n + 1]
+end
+
+-- The point so many studs along it; before its start it hangs straight down, and past its end it goes straight on.
+local function point(curve: Curve, s: number, ahead: Vector3): Vector3
+	if s <= 0 then return Vector3.new(0, s, 0) end
+	local over = s - curve.along[CFG.Points + 1]
+	if over >= 0 then return curve.at[CFG.Points + 1] + ahead * over end
+	local along, i = curve.along, 1
+	while i < CFG.Points and along[i + 1] < s do i += 1 end
+	return curve.at[i]:Lerp(curve.at[i + 1], (s - along[i]) / math.max(along[i + 1] - along[i], 1e-6))
+end
+
+local function yawOf(way: Vector3): number return math.atan2(-way.X, -way.Z) end
+
+-- Turns towards `goal` the short way round.
+local function turn(state: State, goal: number, speed: number, dt: number): number
+	local yaw = state.yaw or goal
+	local spin = state.spin
+	spin.x = yaw
+	yaw = MM.follow(spin, yaw + (goal - yaw + pi) % (2 * pi) - pi, speed, dt)
+	state.yaw = yaw
+	return yaw
+end
+
+function MorayMotion.update(state: State, dt: number, input: Input): { [string]: CFrame }
+	state.t += dt
+	local t, rig = state.t, state.rig
+	local frame = if input.since then input.since * 60 else -1
+	local busy = frame >= 0 and frame < STRIKE.frames
+	local flat = if busy then input.aim else input.look
+	if flat and flat.X ^ 2 + flat.Z ^ 2 < 0.04 then flat = nil end -- straight above it: it keeps its way
+	if flat then state.home = yawOf(flat) end
+	local goal = state.home + (if flat then 0 else CFG.Wander[1] * sin(t * CFG.Wander[2] * 2 * pi))
+	local yaw = turn(state, goal, if busy then CFG.Turn[2] else CFG.Turn[1], dt)
+	local shut = MM.follow(state.shut, if input.lamp or state.shy.x > 0.12 then 1 else 0, if input.lamp then CFG.Shut[1] else CFG.Shut[2], dt)
+	local flees = input.lamp and shut > 1 - CFG.Shut[3]
+	local shy = MM.follow(state.shy, if flees then 1 elseif input.lamp then state.shy.x else 0, if input.lamp then CFG.Shy[1] else CFG.Shy[2], dt)
+
+	-- how much of each shape it has now
+	local coil, out = 0, 0
+	local breath = 0.5 - 0.5 * cos(t * 2 * pi / CFG.Breath)
+	local gape = CFG.Gape[1] + (CFG.Gape[2] - CFG.Gape[1]) * breath
+	local aim = Vector3.new(0, 0, -1)
+	if busy then
+		coil, out = FLOW.at(KEYS, frame, 2), FLOW.at(KEYS, frame, 3)
+		local calm = MM.smooth(math.clamp(math.min(frame / 20, (STRIKE.frames - frame) / 16), 0, 1))
+		gape += (FLOW.at(KEYS, frame, 4) - gape) * calm
+		local way = (input.aim or aim)
+		aim = Vector3.new(0, way.Y, -math.sqrt(way.X ^ 2 + way.Z ^ 2)).Unit -- in the plane it has turned to
+	end
+	gape *= 1 - shut
+	local rest = 1 - coil - out
+	local hit = aim * math.clamp(input.reach or CFG.Far, CFG.Least, CFG.Far)
+	hit = Vector3.new(0, math.max(hit.Y, CFG.Low + math.max(CFG.Near[1] - hit.Magnitude, 0) * CFG.Near[2]), hit.Z)
+	local snout = CFG.Rest.snout * rest + CFG.Coil.snout * coil + hit * out
+	local from = CFG.Rest.from * rest + CFG.Coil.from * coil + CFG.Strike.from * out
+	local to = CFG.Rest.to * rest + aim * (CFG.Coil.to * coil + CFG.Strike.to * out)
+
+	-- alive: it is never twice in the same place
+	local easy = math.max(rest, 0) * 0.8 + 0.2
+	local idle = math.max(rest, 0) ^ 2
+	local slow = sin(t * 0.37) * 0.6 + sin(t * 0.23 + 2) * 0.4
+	local lift = sin(t * 0.29 + 1) * 0.6 + sin(t * 0.47) * 0.4
+	snout += Vector3.new(CFG.Sway[1] * sin(t * CFG.Sway[2] * 2 * pi) * easy, CFG.Sway[3] * sin(t * CFG.Sway[4] * 2 * pi + 1) * easy + CFG.Slow[2] * lift * idle, CFG.Slow[1] * slow * idle)
+	to += Vector3.new(0, CFG.Slow[3] * 2 * sin(t * 0.41 + 0.6) * idle, 0)
+	local sunk = MM.smooth(math.clamp((sin(t * CFG.Sink[1] * 2 * pi) - CFG.Sink[2]) / (1 - CFG.Sink[2]) * 1.6, 0, 1)) * idle
+	snout, from, to = snout:Lerp(CFG.Sunk.snout, sunk), from:Lerp(CFG.Sunk.from, sunk), to:Lerp(CFG.Sunk.to, sunk)
+
+	-- the head is one stiff piece at the end of the curve
+	local curve, head = state.curve, state.along[#state.along]
+	local ahead = to.Unit
+	local neck = snout - ahead * head
+	local long = draw(curve, neck, from, to)
+	if long + head > CFG.Longest then -- it cannot come farther out
+		neck *= (CFG.Longest - head) / long
+		long = draw(curve, neck, from, to)
+	end
+	local after = if busy then frame - STRIKE.hit else -1
+	local bunch = if after > 0 then CFG.Bunch[1] * MM.pulse(after, 5, 14) else 0
+	local function aside(s: number): number -- how far the body is to the side, so many studs along it; nothing at the opening
+		local x = CFG.Wave[1] * sin(s * CFG.Wave[2] - t * CFG.Wave[3]) * easy
+		local shaken = (after - 2 - math.max(long + head - s, 0) * CFG.Shake[3]) / CFG.Shake[2]
+		if shaken > 0 and shaken < 1 then x += CFG.Shake[1] * sin(shaken * 4 * pi) * (1 - CFG.Shake[4] * shaken) * math.min(shaken * 8, (1 - shaken) * 4, 1) end
+		return x * MM.smooth(math.min(s / 7, 1)) - CFG.Across * coil * sin(math.clamp(s / math.max(long, 1), 0, 1) * 2 * pi)
+	end
+	for i, p in curve.at do
+		local s = curve.along[i]
+		local up = bunch * math.exp(-((long - CFG.Bunch[2] - s) / CFG.Bunch[3]) ^ 2) * math.min(s / 3, 1)
+		curve.at[i] = p + Vector3.new(aside(s), up, 0)
+	end
+	ahead = (ahead * head + Vector3.new(aside(long + head) - aside(long), 0, 0)).Unit
+
+	-- from a lamp it slides back the way it came out
+	long += head
+	long -= shy * (long + CFG.Hide)
+
+	-- the bones along the curve; the skin keeps its back on the outside of the bend, so nothing twists
+	local chain, along = state.chain, state.along
+	local count = #chain
+	local way, held = UP, CFrame.fromMatrix(Vector3.zero, Vector3.xAxis, Vector3.zAxis, -UP)
+	local around = CFrame.Angles(0, yaw, 0)
+	local here = point(curve, long - CFG.Snout, ahead)
+	local turns: { CFrame } = table.create(count)
+	local root = held
+	local spot, drift, weight = point(curve, long - along[1], ahead), Vector3.zero, 0
+	local ways = table.create(count)
+	for k = 1, count do
+		local a, b = point(curve, long - along[k], ahead), point(curve, if k < count then long - along[k + 1] else long, ahead)
+		ways[k] = if (b - a).Magnitude > 1e-4 then (b - a).Unit else UP
+	end
+	for _ = 1, 2 do -- no joint of the throat takes a bend alone
+		local before = ways[count - CFG.Soft]
+		for k = count - CFG.Soft + 1, count - 1 do
+			local this = ways[k]
+			ways[k] = (before + this * 2 + ways[k + 1]).Unit
+			before = this
+		end
+	end
+	for k = 1, count do
+		local start = long - along[k]
+		local a = point(curve, start, ahead)
+		local new = ways[k]
+		-- a rigid piece is a little shorter than the bend it spans: what adds up is taken back where the body leaves the opening
+		local w = math.max(1 - math.abs(start) / 1.6, 0)
+		drift += (a - spot) * w
+		weight += w
+		spot += new * ((if k < count then along[k] - along[k + 1] else along[k]))
+		held = MM.align(way, new) * held
+		way = new
+		turns[k] = held
+	end
+	if weight > 0 then drift /= weight end
+	RIG.place(rig, "Root", CFrame.new(around * (here + drift)) * around * root)
+	for k, name in chain do
+		RIG.stand(rig, name, around * turns[k] * CFrame.Angles(gape * (CFG.Nod[name] or 0), 0, 0))
+	end
+	RIG.place(rig, "Jaw", CFrame.Angles(-gape, 0, 0))
+	return rig.pose
+end
+
+return MorayMotion
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.MorayRig', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the pieces of the Moray: what each hangs on, its pivot and its middle, in studs, at rest.
+-- Dependencies: none. Made by tools/keeper/rig.py from diving/models/moray/Moray.json; do not edit.
+-- Public: MorayRig.Parts (what MorayMotion.new takes).
+return {
+	Parts = {
+		Body1 = { parent = "Root", pivot = Vector3.new(0, 0, -0.62), centre = Vector3.new(0.0001, 0.0336, -0.8094) },
+		Body10 = { parent = "Body9", pivot = Vector3.new(0, 0, -10.52), centre = Vector3.new(0.0008, 0.0804, -11.054) },
+		Body11 = { parent = "Body10", pivot = Vector3.new(0, 0, -11.62), centre = Vector3.new(-0, 0.0414, -11.7531) },
+		Body2 = { parent = "Body1", pivot = Vector3.new(0, 0, -1.72), centre = Vector3.new(0.0007, 0.0532, -2.2703) },
+		Body3 = { parent = "Body2", pivot = Vector3.new(0, 0, -2.82), centre = Vector3.new(-0.0008, 0.0612, -3.3697) },
+		Body4 = { parent = "Body3", pivot = Vector3.new(0, 0, -3.92), centre = Vector3.new(0.0008, 0.0697, -4.4694) },
+		Body5 = { parent = "Body4", pivot = Vector3.new(0, 0, -5.02), centre = Vector3.new(-0.0009, 0.1039, -5.5631) },
+		Body6 = { parent = "Body5", pivot = Vector3.new(0, 0, -6.12), centre = Vector3.new(0.0009, 0.118, -6.6696) },
+		Body7 = { parent = "Body6", pivot = Vector3.new(0, 0, -7.22), centre = Vector3.new(-0.0008, 0.1207, -7.7701) },
+		Body8 = { parent = "Body7", pivot = Vector3.new(0, 0, -8.32), centre = Vector3.new(0.0008, 0.1219, -8.8702) },
+		Body9 = { parent = "Body8", pivot = Vector3.new(0, 0, -9.42), centre = Vector3.new(-0.0007, 0.1166, -9.9695) },
+		Head = { parent = "Body11", pivot = Vector3.new(0, 0.06, -12.12), centre = Vector3.new(0.0003, 0.0969, -13.1336) },
+		Jaw = { parent = "Head", pivot = Vector3.new(0, -0.13, -12.42), centre = Vector3.new(0, -0.2489, -13.1067) },
+		Root = { pivot = Vector3.new(0, 0, 0), centre = Vector3.new(0, 0, 0) },
+	} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3?, shut: Vector3?, axis: Vector3?, open: number?, at: Vector3? } },
+}
+]=] })
 table.insert(NEW, { path = 'ServerScriptService.DiveService', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: owns every swimmer on the server: breath, cold, pressure, harm, the finds of the dive sites, diver's kit, lift bladders, eels, names given back, places a leviathan holds.
@@ -2433,7 +3196,7 @@ type Diver = {
 	stone: boolean, lamp: number, taken: number, dry: number, packAt: number, tellAt: number, lureAt: number, leapt: number,
 	last: Vector3, tokens: number, holding: { [any]: number },
 }
-type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3 }
+type Eel = { x: number, y: number, z: number, part: BasePart, at: number, ready: number, aim: Vector3, reach: number }
 type Awake = { site: any, seen: number, finds: { [number]: Model }, eels: { Eel } }
 type Lift = { part: BasePart, x: number, z: number, y0: number, t0: number, id: string, count: number }
 
@@ -2903,18 +3666,31 @@ end
 
 ---------------------------------------------------------------------- eels
 
+local function lampAt(hole: Vector3): boolean
+	for _, d in divers do
+		if d.lamp > 0 and (d.root.Position - hole).Magnitude < EEL.Sees then
+			return true
+		end
+	end
+	return false
+end
+
 local function eelStep(a: Awake, eel: Eel, now: number)
 	local hole = Vector3.new(eel.x, eel.y, eel.z)
 	if eel.at > 0 then
-		if now < eel.at then
+		if now < eel.at then -- at = the moment its mouth arrives
 			return
 		end
 		eel.at = 0
 		eel.ready = now + EEL.Again
-		-- whoever is still in front of the hole when it comes out
+		if lampAt(hole) then
+			return -- the light drove it in while it still warned
+		end
+		-- whoever is on the line of its strike when the mouth arrives
 		for player, d in divers do
 			local to = d.root.Position - hole
-			if d.wet and to.Magnitude < EEL.Reach and to.Unit:Dot(eel.aim) > 0.8 and d.lamp <= 0 then
+			local along = math.clamp(to:Dot(eel.aim), 0, eel.reach + 1)
+			if d.wet and (to - eel.aim * along).Magnitude < EEL.Wide then
 				d.human.Health -= EEL.Bite * d.human.MaxHealth
 				Rules.struck(d.rules)
 				tell(player, d)
@@ -2928,15 +3704,27 @@ local function eelStep(a: Awake, eel: Eel, now: number)
 	if now < eel.ready then
 		return
 	end
+	if lampAt(hole) then
+		return
+	end
 	for _, d in divers do
 		local to = d.root.Position - hole
-		if d.wet and d.lamp <= 0 and to.Magnitude < EEL.Sees then
-			eel.at, eel.aim = now + EEL.Shows, to.Unit
-			eel.part.CFrame = CFrame.lookAt(hole, hole + eel.aim)
-			eel.part:SetAttribute("Strikes", eel.at) -- clients draw head, warning and bite from this moment
+		local far = to.Magnitude
+		if d.wet and far < EEL.Sees and far > 0.5 then
+			eel.at, eel.aim, eel.reach = now + EEL.Shows + EEL.Arrives, to.Unit, math.clamp(far, EEL.Least, EEL.Reach)
+			eel.part:SetAttribute("Aim", eel.aim)
+			eel.part:SetAttribute("Reach", eel.reach)
+			eel.part:SetAttribute("Warned", now) -- clients draw warning, strike and sliding back from this moment
 			return
 		end
 	end
+end
+
+local function burrow(a: Awake, x: number, z: number, out: Vector3)
+	local y = floorAt(x, z) + 0.2
+	local part = plain(Vector3.one, CFrame.new(x, y, z), Theme.Dive.Finds.DarkShell, "Block", folder)
+	part.Name, part.Transparency = "DiveEel", 1
+	table.insert(a.eels, { x = x, y = y, z = z, part = part, at = 0, ready = 0, aim = out, reach = EEL.Least })
 end
 
 local function wake(site: any): Awake
@@ -2949,11 +3737,7 @@ local function wake(site: any): Awake
 	end
 	for _, spot in site.eels do
 		local x, z = Sites.place(site, spot.x, spot.z)
-		local y = floorAt(x, z) + spot.y
-		local out = CFrame.Angles(0, site.yaw + spot.yaw, 0).LookVector
-		local part = plain(Vector3.one, CFrame.lookAt(Vector3.new(x, y, z), Vector3.new(x, y, z) + out), Theme.Dive.Finds.DarkShell, "Block", folder)
-		part.Name, part.Transparency = "DiveEel", 1
-		table.insert(a.eels, { x = x, y = y, z = z, part = part, at = 0, ready = 0, aim = out })
+		burrow(a, x, z, CFrame.Angles(0, site.yaw + spot.yaw, 0).LookVector)
 	end
 	return a
 end
@@ -3277,6 +4061,18 @@ function ADMIN.find(_, d, kindId)
 	lay({ site = { id = "admin", x = p.X, z = p.Z, yaw = 0 }, seen = 0, finds = a.finds, eels = {} }, index, { kind = kindId, x = 0, y = p.Y - floorAt(p.X, p.Z) - 2, z = 0 })
 	return Sites.Kinds[kindId].name .. " lies ahead of you."
 end
+function ADMIN.eel(_, d)
+	local a: Awake = awake.admin or { site = { id = "admin", yaw = 0 }, seen = 0, finds = {}, eels = {} }
+	awake.admin = a
+	a.seen = os.clock() + 600
+	local p = d.root.Position + d.root.CFrame.LookVector * 11
+	burrow(a, p.X, p.Z, -d.root.CFrame.LookVector)
+	return "An eel has its burrow ahead of you."
+end
+function ADMIN.life(_, d)
+	ReplicatedStorage:SetAttribute("DiveLifeAt", d.root.Position + d.root.CFrame.LookVector * 26)
+	return "A school and three jellyfish live ahead of you."
+end
 function ADMIN.guard(player, _, args)
 	local kind = type(args) == "table" and args.kind
 	if type(kind) ~= "string" or not siteOf(kind) then
@@ -3398,7 +4194,7 @@ UI.Dive = {
 	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
 	Lamp = hex("#A3231A"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
-	Eel = { Skin = hex("#3B4A40"), Belly = hex("#8C8A66"), Eye = hex("#CFE3EA") },
+	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#9FB4B4"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
 	Finds = {
@@ -3558,6 +4354,8 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		row(dl, "Breath", nil, "SET YOUR BREATH", { { text = "Full", width = 70, onClick = function() call("Dive", "breath", 1) end }, { text = "Low", width = 70, onClick = function() call("Dive", "breath", 0.2) end } }, 2)
 		row(dl, "Cold", nil, "SET HOW COLD YOU ARE", { { text = "Warm", width = 70, onClick = function() call("Dive", "cold", 0) end }, { text = "Numb", width = 70, onClick = function() call("Dive", "cold", 0.8) end } }, 3)
 		row(dl, "Finds", nil, "EVERY FIND BACK IN ITS PLACE", { { text = "Renew", onClick = function() call("Dive", "finds") end } }, 4)
+		row(dl, "Moray", nil, "A BURROW AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "eel") end } }, 5)
+		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
 		for i, site in ipairs(dives.Sites.Sites) do
 			local buttons = {
 				{ text = "Above", width = 70, onClick = function() call("Dive", "site", site.id) end },

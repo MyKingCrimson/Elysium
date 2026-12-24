@@ -1,8 +1,8 @@
 -- One server and one client in one world, on the sea thread's real water: swim out, dive, take, lift, drown, open a held place.
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
-for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
-for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData" } do place(n, RS) end
+for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
+for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear" } do place(n, RS) end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
 place("QualityService", RS, { GetLevel = function() return 3 end, OnChanged = function() end })
@@ -14,6 +14,8 @@ local shown = {}
 local function label(_, _, props) local l = make("TextLabel") l.Text = "" for k, v in props or {} do l[k] = v end table.insert(shown, l) return l end
 place("ElysiumUI", RS, { Theme = theme, isTouch = function() return false end, screen = function() local r, g = make("Frame"), make("ScreenGui") return r, g end, new = function(c, props) local i = make(c) for k, v in props or {} do i[k] = v end return i end, text = label, halo = function() end, button = function(_, _, props) return make("TextButton") end, bar = function() local b = { frame = make("Frame"), fill = make("Frame") } b.fill.BackgroundColor3 = 0 function b.set(v) assert(v == v) b.v = v end return b end })
 -- the neighbours
+place("MorayRig", RS, { Parts = {} })
+place("MorayMotion", RS, { Strike = { frames = 146 }, new = function() return {} end, update = function() return {} end })
 local ended, slain, dry, deeds, passes, circles, lured = signal(), signal(), signal(), {}, {}, {}, 0
 place("LeviathanService", SSS, { Ended = ended, Slain = slain, lure = function() lured += 1 end, guard = function(kind, x) circles[kind] = x ~= nil end })
 place("SeaFavourService", SSS, { deed = function(_, n) deeds[n] = (deeds[n] or 0) + 1 return 10 end, get = function() return {} end, pass = function(p, kind, s) if s then passes[kind] = s end return passes[kind] or 0 end })
@@ -171,15 +173,37 @@ human.Health = 100
 grab("toll") check(count("TollCoin") >= 4 and deeds.offering_robbed == 1, "but what was given is still hers")
 clock += 2500 tick(0.2) check(circles.Nuru == true, "afterwards another one comes")
 -- eel
+local function typeof_(v) return v ~= nil and v.X ~= nil end
 local street = Sites.ById.street
 char:Destroy() char, root, human = body(street.x, -10, street.z)
 for _ = 1, 3 do tick(0.2) end
 local hole = finds:FindFirstChild("DiveEel")
 check(hole, "an eel lives here")
-root.CFrame = hole.CFrame * CFrame.new(0, 0, -9)
+root.CFrame = hole.CFrame * CFrame.new(0, 3, -9)
 local hp = human.Health
 for _ = 1, 8 do tick(0.2) Client.step(0.03) end
 check(human.Health < hp - 5, "it bites whoever stays")
+check(typeof_(hole:GetAttribute("Aim")) and hole:GetAttribute("Reach") <= 12.2, "clients know where to and how far")
+hp = human.Health
+for _ = 1, 60 do tick(0.2) root.CFrame = hole.CFrame * CFrame.new(math.sin(clock * 2.2) * 9, 5, math.cos(clock * 2.2) * 9) end
+check(human.Health > hp - 30, "whoever keeps moving is mostly missed: " .. hp - human.Health)
+-- life: the same for everybody, inside the quality level's number, and in soft steps
+local Life = lib("DiveLife")
+local fish, jellies, worst = 0, 0, 0
+for i = -200, 200, 7 do for j = -200, 200, 7 do local h = Life.home(i, j) if h.school then fish += 1 check(h.school.y < -6 and h.school.y > Sites.floor(h.school.x, h.school.z, Sea.bed(h.school.x, h.school.z)) + 5, "a school swims in the water") end jellies += #h.jellies end end
+check(fish > 100 and jellies > 100, "the sea lives: " .. fish .. " schools, " .. jellies .. " jellyfish")
+for seed = 1, 9 do local _, was = Life.beat(0, seed) for n = 1, 900 do local k, gone = Life.beat(n / 60, seed) check(k >= 0 and k <= 1 and gone >= was - 1e-9 and gone - was < 0.06, "a beat without a jump: " .. gone - was) was = gone end end
+local reef = Sites.ById.gardens
+workspace.CurrentCamera.CFrame = CFrame.new(reef.x, -30, reef.z)
+for n = 1, 60 do tick(0.05) Life.step(0.05, clock, true) local f, l = Life.count() check(f <= 66 and l <= 20, "within its number") end
+local f, l = Life.count() check(f + l > 0 and MOVED > 0, "something swims at the gardens: " .. f .. " pieces, " .. l .. " jellyfish")
+print("  at the gardens:", f, "pieces of fish,", l, "jellyfish,", MOVED, "parts moved in the last frame")
+workspace.CurrentCamera.CFrame = CFrame.new(reef.x, 25, reef.z)
+for n = 1, 20 do tick(0.05) Life.step(0.05, clock, false) end
+local parts0 = KEEPS.Part
+RS:SetAttribute("DiveLifeAt", Vector3.new(reef.x, -20, reef.z)) for n = 1, 20 do tick(0.05) Life.step(0.05, clock, true) end
+workspace.CurrentCamera.CFrame = CFrame.new(0, 200, 0) RS:SetAttribute("DiveLifeAt", nil) for n = 1, 30 do tick(0.05) Life.step(0.05, clock, false) end
+f, l = Life.count() check(f == 0 and l == 0, "put away: " .. f .. ", " .. l)
 -- everything sleeps when nobody is there
 char:Destroy() ME.Character = nil
 local parts = KEEPS.Model

@@ -1,7 +1,8 @@
 """What a diver can take, one small model each. Sizes in studs; the foot of every model stands on the floor at (0, 0, 0)."""
 import math
 import numpy as np
-from kit import Mesh, box, fan, join, lathe, noise, ribbon, rng, rock, rot, tube
+from figure import devotee
+from kit import Mesh, box, fan, join, lathe, noise, quads, ribbon, rng, rock, rot, tube
 
 
 def amphora(s=1.0, C=(1, 1, 1)):
@@ -86,20 +87,17 @@ def red():
     return [fan(3.4, (.95, .30, .27), 3, 4, "coral", .5), fan(2.7, (.86, .26, .25), 8, 4, "coral", .55).move((.7, 0, .5), rot(70)), rock((.8, .3, .7), 1, .3, "stone", (.7, .66, .62))]
 
 
-def clam(C=(1, 1, 1), pearl=(1.5, 1.48, 1.42), gape=34):
-    from kit import quads
-    out = []
-    for s in (0, 1):
-        n, k = 28, 6; P = []
-        for j in range(k + 1):
-            v = j / k
-            for i in range(n + 1):
-                a = math.pi * (i / n); r = 1.5 * v * (1 + .10 * math.cos(a * 11) * v); P.append([-math.cos(a) * r * 1.15, .62 * (1 - (1 - v) ** 2) * math.sin(min(1, v * 1.3) * math.pi * .78) + .06 * v * math.cos(a * 11), -math.sin(a) * r])
-        m = quads(np.array(P), k, n, None, "shell").tint(C)
-        out.append(m.move((0, .5, .9), rot(0, 12, 0)).move() if s else Mesh(m.P * [1, -1, 1], None, m.U, m.C, "shell", True).move((0, .55, .9), rot(0, 0, 0)))
-    up = out[1]; out[1] = up.move((0, -.5, -.9)).move((0, .55, .9), rot(0, gape, 0))
-    out.append(rock((1.0, .22, .7), 2, .2, "coral", (.62, .5, .55)).move((0, .42, .05))); out.append(rock(.24, 2, 0, "shell", pearl).move((0, .74, -.1)))
-    return out
+def clam(C=(1, 1, 1), pearl=(.86, .96, 1.0), gape=28, size=2.3):
+    """A giant clam, wide as a diver is long: two deep folded shells, half open, one pale gleam between them."""
+    out = []; n, k = 44, 7; v, a = np.meshgrid(np.linspace(0, 1, k + 1), np.linspace(0, math.pi, n + 1), indexing="ij")
+    fold = np.abs(np.sin(a * 5)) ** .8; r = v * (1.36 + .20 * fold * v) * (1 - .12 * np.abs(np.cos(a)) ** 3)
+    x, z = -np.cos(a) * r * 1.25, -np.sin(a) * r * .95; bowl = .74 * np.sin(np.clip(v * 1.12, 0, 1) * math.pi * .80) ** .8 * (.55 + .45 * np.sin(a)); lip = (fold - .5) * .22 * v ** 2
+    for s in (-1, 1):
+        for skin, tone in ((0, np.asarray(C) * .92), (.09, np.asarray(C) * (1.18, 1.10, 1.12))):  # rough outside, pale inside
+            P = np.stack([x * (1 - skin * .4), s * (bowl * (1 - skin * 1.6)) + lip, z * (1 - skin * .3)], 2); m = quads(P, k, n, np.stack([a, v * 1.2], 2), "shell").tint(tone); m.C *= (.62 + .5 * np.clip(np.linalg.norm(m.P[:, ::2], axis=1) / 1.6, 0, 1))[:, None]
+            out.append(m.move((0, .66, .95)) if s < 0 else m.move((0, .70, .95), rot(0, gape, 0)))
+    out.append(rock((1.15, .26, .72), 2, .22, "coral", np.asarray(C) * (.70, .52, .62)).move((0, .50, .22))); out.append(rock(.27, 2, 0, "glow", pearl).move((0, .92, .05)))
+    return [m.move(scale=size) for m in out]
 
 
 def glass():
@@ -108,11 +106,8 @@ def glass():
 
 
 def idol():
-    """A praying figure in lapis: wide eyes, folded hands, a skirt of tufts, on a step."""
-    L = (1, 1, 1); out = [box(1.5, .5, 1.3, "stone", .03).move((0, .25, 0)), lathe([(.52, .5), (.56, .9), (.46, 1.5), (.36, 1.9), (.44, 2.3), (.3, 2.62), (.14, 2.7)], 10, "lapis", L), rock((.29, .36, .3), 2, .04, "lapis", L).move((0, 3.0, 0)), lathe([(.34, 2.98), (.37, 3.1), (.33, 3.3), (.16, 3.5), (0, 3.52)], 10, "lapis", (.75, .75, .8))]
-    for y in (.8, 1.05, 1.3): out.append(lathe([(.5, y), (.6, y - .12), (.5, y - .14)], 10, "lapis", (.9, .9, .95)))
-    for s in (1, -1): out += [tube([(s * .42, 2.35, 0), (s * .56, 1.95, -.1), (s * .1, 1.95, -.44)], .12, .1, 5, "lapis", L), rock(.075, 1, 0, "shell", (1.5, 1.45, 1.35)).move((s * .12, 3.05, -.26))]
-    out.append(lathe([(.33, 2.5), (.38, 2.46), (.33, 2.42)], 10, "silver", (1.1, .95, .6))); return out
+    """The praying figure of the Offering Floor, a hand high, in lapis on a stone step."""
+    return [m.move(scale=.34) for m in devotee(False, "lapis", (1.15, 1.15, 1.2), (.35, .35, .45))]
 
 
 def hoard():
@@ -132,4 +127,4 @@ def name():
 
 FINDS = {"amphorae": lambda: [amphora(1).move((0, .15, 0), rot(20, 0, 8)), amphora(.92, (1.12, 1.05, .95)).move((1.3, .55, .5), rot(60, 80, 0)), amphora(1.05, (.86, .84, .84)).move((-1.0, .5, 1.0), rot(-35, 74, 0)), amphora(.85, (1, .9, .8)).move((-.9, -.5, -.8), rot(0, -12, -14))],
          "iron": iron, "oak": oak, "copper": copper, "cask": lambda: [m.move((0, 1.0, 0), rot(25, 90, 0)) for m in cask()], "bell": bell, "chest": chest, "silver": silver, "red": red, "clam": clam,
-         "dark_clam": lambda: clam((.34, .36, .42), (.34, .34, .42), 24), "glass": glass, "toll": toll, "idol": idol, "hoard": hoard, "name": name}
+         "dark_clam": lambda: clam((.40, .42, .50), (.50, .54, .85), 26), "glass": glass, "toll": toll, "idol": idol, "hoard": hoard, "name": name}

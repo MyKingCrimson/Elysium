@@ -8,7 +8,7 @@ def module(name, path): return 'MODS["%s"] = function(script, require)\n%s\nend\
 own = [n for n in sorted(os.listdir(SET)) if re.fullmatch(r'(Dive\w+|SwimPose)\.lua', n)]
 out = 'MODS = {}\n' + read(os.path.join(HERE, 'stubs.luau'))
 out += ''.join(module(n[:-4], os.path.join(SET, n)) for n in own)
-out += ''.join(module(os.path.splitext(n)[0], os.path.join(SEA, n)) for n in sorted(os.listdir(SEA)) if re.fullmatch(r'Sea(Config|Field|BedData|ShoreData|)\.luau?', n))
+out += ''.join(module(os.path.splitext(n)[0], os.path.join(SEA, n)) for n in sorted(os.listdir(SEA)) if re.fullmatch(r'Sea(Config|Field|BedData|ShoreData|Clear|)\.luau?', n))
 out += 'function THEME(UI, hex)\n%s\nend\n' % read(os.path.join(SET, 'theme_dive.lua.txt'))
 code = 0
 for test in ('rules_test', 'game_test'):

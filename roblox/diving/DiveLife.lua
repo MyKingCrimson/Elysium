@@ -1,0 +1,416 @@
+--!strict
+-- Purpose: life in the sea that is only looked at: schools of fish and jellyfish that carry their own light, seen by divers and from a ship above.
+-- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear and SeaRender.below (optional: how much of a thing shows from above; soft lights in the far water); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
+-- Public: step(dt, now, under), count() -> fish, jellies; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; home(i, j) -> what lives in a square of the sea.
+
+local Lighting = game:GetService("Lighting")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local here = script.Parent :: any
+local Config = require(here.DiveConfig) :: any
+local Sites = require(here.DiveSites) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local LIFE = Config.Life
+
+local Life = {}
+
+export type School = { x: number, y: number, z: number, wide: number, round: number, turn: number, seed: number, size: number, light: boolean }
+export type Jelly = { x: number, y: number, z: number, r: number, seed: number, tint: number }
+type Home = { school: School?, jellies: { Jelly } }
+
+local function hash(a: number, b: number): number
+	return (math.sin(a * 127.1 + b * 311.7) * 43758.5453) % 1
+end
+
+---------------------------------------------------------------------- where they live: the same squares hold the same life for everybody
+
+function Life.home(i: number, j: number): Home
+	local cell = LIFE.Cell
+	local x, z = (i + 0.2 + 0.6 * hash(i, j)) * cell, (j + 0.2 + 0.6 * hash(j + 5, i)) * cell
+	local home: Home = { jellies = {} }
+	if not Sea.covers(x, z) then
+		return home
+	end
+	local bed = Sites.floor(x, z, Sea.bed(x, z))
+	if bed > LIFE.Shallow then
+		return home
+	end
+	local reef = Sea.region(x, z) == "reefs"
+	local h = hash(i + 3, j + 9)
+	if h < (if reef then LIFE.SchoolsReef else LIFE.Schools) then
+		local wide = 7 + 5 * hash(j, i + 2)
+		-- half of them just under the surface, where a ship sees them; the rest over the ground
+		local y = if hash(i, j + 4) < 0.5 then -(8 + 14 * hash(i + 1, j)) else bed + 10 + 12 * hash(i + 1, j)
+		home.school = {
+			x = x, y = math.clamp(y, bed + 6, -7), z = z, wide = wide, round = 14 + 10 * hash(j + 2, i),
+			turn = (0.2 + 0.12 * h) * (if hash(i, j + 8) < 0.5 then -1 else 1), seed = hash(i + 11, j) * 100, size = 0.6 + 0.6 * hash(i, j + 1), light = hash(j + 6, i) < LIFE.LitSchools,
+		}
+	end
+	local n = if hash(i + 21, j) < (if reef then LIFE.BloomsReef else LIFE.Blooms) then 3 + math.floor(4 * hash(i, j + 21)) else 0 -- one large, the others small, close together
+	for k = 1, n do
+		local a, b, c = hash(i + k, j + 31), hash(j + k, i + 37), hash(i + k * 3, j + k)
+		table.insert(home.jellies, { x = x + (a - 0.5) * 38, y = math.max(bed + 9, -LIFE.Deepest * (0.12 + 0.88 * b)), z = z + (c - 0.5) * 38, r = if k == 1 then 3 + 3 * a else 0.9 + 1.8 * c * a, seed = (a + b + c) * 50, tint = if reef then 1 + k % 2 else 1 + math.floor(h * 2.999) })
+	end
+	return home
+end
+
+---------------------------------------------------------------------- how they move
+
+-- A bell draws together quickly and opens slowly. The push is spent within the beat, so it goes on in soft steps.
+function Life.beat(t: number, seed: number): (number, number)
+	local x = t / (3.2 + seed % 1.6) + seed
+	local n = math.floor(x)
+	local p = x - n
+	local together = if p < 0.28 then math.sin(p / 0.28 * math.pi / 2) else math.cos((p - 0.28) / 0.72 * math.pi / 2) ^ 1.4
+	return together, n + 1 - (1 - p) ^ 2.4
+end
+
+-- It climbs beat by beat, tires, and sinks back: a slow round that never ends.
+local function drift(j: Jelly, t: number): Vector3
+	local _, gone = Life.beat(t, j.seed)
+	local a = gone * 0.11 + j.seed
+	return Vector3.new(j.x + math.cos(a) * 9 + math.sin(t * 0.21 + j.seed) * 0.8, j.y + math.sin(a * 0.7) * 4.5, j.z + math.sin(a) * 9 + math.cos(t * 0.19 + j.seed) * 0.8)
+end
+
+function Life.swim(s: School, k: number, t: number): Vector3
+	local a, b, c = hash(k, s.seed), hash(s.seed, k), hash(k + 7, s.seed + 3)
+	local u = t - a * 2.2 -- each follows the same way a little later than the one before it
+	local w = s.turn * u + s.seed
+	local v = u * 0.9 + c * 6.28
+	return Vector3.new(
+		s.x + math.cos(w) * s.round + (b - 0.5) * s.wide * 1.6 + math.sin(v) * 0.8,
+		s.y + math.sin(u * 0.4 + s.seed) * 2.4 + (c - 0.5) * s.wide * 0.7 + math.sin(v * 1.3) * 0.4,
+		s.z + math.sin(w) * s.round + (a - 0.5) * s.wide * 1.6 + math.cos(v) * 0.8
+	)
+end
+
+---------------------------------------------------------------------- drawing: parts from a store, moved together
+
+type ShownSchool = { kind: "school", s: School, parts: { BasePart } }
+type ShownJelly = { kind: "jelly", j: Jelly, parts: { BasePart } }
+type Shown = { [string]: { school: ShownSchool?, jellies: { ShownJelly } } }
+
+local shown: Shown = {}
+local spare: { [string]: { BasePart } } = {}
+local fish, jellies = 0, 0
+local folder: Folder? = nil
+local clear: any, below: any = nil, nil
+
+local function part(name: string, size: Vector3): BasePart
+	local kept = spare[name] and table.remove(spare[name])
+	if kept then
+		kept.Parent = folder
+		return kept
+	end
+	local meshes = ReplicatedStorage:FindFirstChild("DiveMeshes")
+	local source = meshes and meshes:FindFirstChild(name)
+	local p: BasePart
+	if source and source:IsA("BasePart") then
+		p = source:Clone()
+	else
+		p = Instance.new("Part") -- the models are not there yet: a plain shape of the same size
+		p.Size = size
+	end
+	p.Name = name
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Parent = folder
+	return p
+end
+
+local function store(p: BasePart)
+	p.Parent = nil
+	spare[p.Name] = spare[p.Name] or {}
+	table.insert(spare[p.Name], p)
+end
+
+local function putAway(key: string)
+	local home = shown[key]
+	shown[key] = nil
+	if home.school then
+		for _, p in home.school.parts do
+			store(p)
+		end
+		fish -= #home.school.parts
+	end
+	for _, j in home.jellies do
+		for _, p in j.parts do
+			store(p)
+		end
+		jellies -= 1
+	end
+end
+
+local function bringOut(key: string, home: Home, level: number)
+	local made: { school: ShownSchool?, jellies: { ShownJelly } } = { jellies = {} }
+	local s = home.school
+	if s then
+		local n = math.min(LIFE.Each[level], LIFE.Fish[level] - fish)
+		if n >= 5 then
+			local parts = table.create(n)
+			for k = 1, n do
+				local p = part("Fish", Vector3.new(1.6, 1.2, 3)) -- four slim fish in one mesh
+				p.Size = Vector3.new(3.4, 2.2, 5.2) * s.size * (0.75 + 0.5 * hash(k, s.seed))
+				p.Material = if s.light then Enum.Material.Neon else Enum.Material.SmoothPlastic
+				p.Color = if s.light then Theme.Dive.Life.Glow[1 + math.floor(s.seed) % 2] else Theme.Dive.Life.Fish
+				parts[k] = p
+			end
+			fish += n
+			made.school = { kind = "school", s = s, parts = parts }
+		end
+	end
+	for _, j in home.jellies do
+		if jellies >= LIFE.Jellies[level] then
+			break
+		end
+		local parts = { part("JellyBell", Vector3.new(2, 1, 2)) }
+		for k = 1, 3 do
+			parts[k + 1] = part("JellyArms" .. k, Vector3.new(1.2, 0.9, 1.2))
+		end
+		for k, p in parts do
+			p.Material = Enum.Material.Neon
+			p.Color = Theme.Dive.Life.Glow[j.tint]:Lerp(Theme.Dive.Life.Deep, 0.12 * k)
+		end
+		jellies += 1
+		table.insert(made.jellies, { kind = "jelly", j = j, parts = parts } :: ShownJelly)
+	end
+	shown[key] = made
+end
+
+local places: { BasePart }, frames: { CFrame } = {}, {}
+local function move(p: BasePart, cf: CFrame)
+	table.insert(places, p)
+	table.insert(frames, cf)
+end
+
+local function drawSchool(d: ShownSchool, eye: Vector3, now: number, under: boolean)
+	for k, p in d.parts do
+		local at, next_ = Life.swim(d.s, k, now), Life.swim(d.s, k, now + 0.12)
+		if under then -- it parts before a diver
+			local away = at - eye
+			local far = away.Magnitude
+			if far < LIFE.Shy and far > 0.1 then
+				local push = away * ((1 - far / LIFE.Shy) ^ 2 * 9 / far)
+				at += push
+				next_ += push
+			end
+		end
+		move(p, CFrame.lookAt(at, next_) * CFrame.Angles(0, math.sin(now * 11 + k) * 0.07, 0))
+	end
+end
+
+local function drawJelly(d: ShownJelly, now: number)
+	local j = d.j
+	local at = drift(j, now)
+	local together = Life.beat(now, j.seed)
+	local on = drift(j, now + 0.4) - drift(j, now - 0.4)
+	local up = Vector3.new(on.X * 0.35, 2.4, on.Z * 0.35).Unit
+	local turn = CFrame.lookAt(Vector3.zero, up:Cross(Vector3.new(0, 0, 1)), up)
+	local r = j.r * (1 - 0.26 * together)
+	d.parts[1].Size = Vector3.new(r * 2, j.r * (1 + 0.22 * together), r * 2)
+	move(d.parts[1], turn + at)
+	for k = 1, 3 do -- the arms follow late, each piece later than the one above it
+		local then_ = now - k * 0.32
+		local drawn = Life.beat(then_, j.seed)
+		local wide = j.r * (1.5 - 0.22 * k) * (1 - 0.24 * drawn)
+		local long = j.r * 1.05
+		d.parts[k + 1].Size = Vector3.new(wide, long, wide)
+		move(d.parts[k + 1], CFrame.new(drift(j, then_) - up * (long * (k - 0.35))) * turn * CFrame.Angles(math.sin(now * 0.9 + k + j.seed) * 0.05 * k, 0, math.cos(now * 0.8 + k + j.seed) * 0.05 * k))
+	end
+end
+
+-- From above, the water takes a thing's colour away the deeper it lies: Roblox puts no fog inside the water (the rule is SEA-CONTRACT's).
+-- What lies too far for the clear water is handed to the sea as soft lights, which it paints into its own colours.
+local handed = false
+local function tone(under: boolean, now: number, eye: Vector3)
+	if clear == nil then
+		local found = ReplicatedStorage:FindFirstChild("SeaClear")
+		clear = found and (require :: any)(found) or false
+	end
+	local night = if clear then clear.night(Lighting.ClockTime) else 0
+	local deep = Theme.Dive.Life.Deep
+	local still = Sea.level(eye.X, eye.Z, now)
+	local function seen(y: number, kind: string): number
+		return if under or not clear then 1 else clear.seen(math.max(0, still - y), kind, night, 0)
+	end
+	local spots = {}
+	for _, home in shown do
+		local s = home.school
+		if s then
+			local own = if s.s.light then Theme.Dive.Life.Glow[1 + math.floor(s.s.seed) % 2] else Theme.Dive.Life.Fish
+			local c = deep:Lerp(own, seen(s.s.y, if s.s.light then "light" else "pale"))
+			for _, p in s.parts do
+				p.Color = c
+			end
+		end
+		for _, d in home.jellies do
+			local share = seen(d.j.y, "light")
+			local own = Theme.Dive.Life.Glow[d.j.tint]
+			for k, p in d.parts do
+				p.Color = deep:Lerp(own, share * (1.12 - 0.12 * k))
+			end
+			if not under and #spots < LIFE.Glows and d.j.r > 2.5 and share > 0.1 then
+				table.insert(spots, { x = d.j.x, y = d.j.y, z = d.j.z, radius = d.j.r * 2.5, colour = own, strength = share * 0.7, light = true })
+			end
+		end
+	end
+	if clear and (handed or #spots > 0) then
+		if below == nil then
+			local scripts = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerScripts")
+			local render = scripts and scripts:FindFirstChild("SeaRender")
+			below = render and (require :: any)(render).below or false
+		end
+		if below then
+			below("dive", if #spots > 0 then spots else nil)
+		end
+		handed = #spots > 0
+	end
+end
+
+-- A few soft lights on stone and water, where a bell or a glowing coral is nearest to the eye; they move from one to the next.
+type Lit = { at: Vector3, r: number, tint: number }
+local lit: { { part: BasePart, light: PointLight } } = {}
+local function lamps(eye: Vector3, level: number)
+	local near: { Lit } = {}
+	local function offer(at: Vector3, r: number, tint: number)
+		if (at - eye).Magnitude < LIFE.LightRange then
+			table.insert(near, { at = at, r = r, tint = tint })
+		end
+	end
+	for _, home in shown do
+		for _, d in home.jellies do
+			offer(d.parts[1].Position, 9 + d.j.r * 4, d.j.tint)
+		end
+	end
+	local site = Sites.near(eye.X, eye.Z, LIFE.LightRange)
+	if site and site.glow then
+		for _, g in site.glow do
+			local x, z = Sites.place(site, g.x, g.z)
+			offer(Vector3.new(x, site.floor + g.y + 2, z), 20, g.tint)
+		end
+	end
+	table.sort(near, function(a, b)
+		return (a.at - eye).Magnitude < (b.at - eye).Magnitude
+	end)
+	for n = 1, math.max(#lit, LIFE.Lights[level]) do
+		local want = if n <= LIFE.Lights[level] then near[n] else nil
+		local have = lit[n]
+		if want and not have then
+			local p = Instance.new("Part")
+			p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow, p.Transparency, p.Size = true, false, false, false, false, 1, Vector3.one
+			local l = Instance.new("PointLight")
+			l.Shadows, l.Brightness = false, 1.1
+			l.Parent, p.Parent = p, folder
+			have = { part = p, light = l }
+			lit[n] = have
+		end
+		if have then
+			have.light.Enabled = want ~= nil
+			if want then
+				have.part.CFrame = CFrame.new(want.at)
+				have.light.Range, have.light.Color = want.r, Theme.Dive.Life.Glow[want.tint]
+			end
+		end
+	end
+end
+
+function Life.count(): (number, number)
+	return fish, jellies
+end
+
+function Life.clear()
+	for key in shown do
+		putAway(key)
+	end
+end
+
+local slow, frame, level = 0, 0, -1
+local made: any = nil
+function Life.step(dt: number, now: number, under: boolean)
+	local eye = workspace.CurrentCamera.CFrame.Position
+	slow -= dt
+	if slow <= 0 then
+		slow = 0.5
+		if not folder then
+			local f = Instance.new("Folder")
+			f.Name, f.Parent = "DiveLife", workspace
+			folder = f
+		end
+		local cell, range = LIFE.Cell, LIFE.Range[Quality.GetLevel()]
+		if level ~= Quality.GetLevel() then
+			Life.clear()
+			level = Quality.GetLevel()
+		end
+		local wet = Sea.covers(eye.X, eye.Z) and eye.Y < LIFE.Above
+		for key in shown do
+			local i, j = key:match("^(-?%d+):(-?%d+)$")
+			if not i then
+				continue -- the one the F2 menu asked for
+			end
+			local dx, dz = ((tonumber(i) :: number) + 0.5) * cell - eye.X, ((tonumber(j) :: number) + 0.5) * cell - eye.Z
+			if not wet or dx * dx + dz * dz > (range + cell * 0.8) ^ 2 then
+				putAway(key)
+			end
+		end
+		if wet then
+			local ci, cj, reach = math.floor(eye.X / cell), math.floor(eye.Z / cell), math.ceil(range / cell)
+			for ring = 0, reach do -- the nearest squares first: they get what the quality level allows
+				for i = -ring, ring do
+					for j = -ring, ring do
+						local dx, dz = (ci + i + 0.5) * cell - eye.X, (cj + j + 0.5) * cell - eye.Z
+						local key = (ci + i) .. ":" .. (cj + j)
+						if math.max(math.abs(i), math.abs(j)) == ring and dx * dx + dz * dz < range * range and not shown[key] then
+							bringOut(key, Life.home(ci + i, cj + j), level)
+						end
+					end
+				end
+			end
+		end
+		local asked = ReplicatedStorage:GetAttribute("DiveLifeAt") -- the F2 menu: a school and jellyfish before you
+		if asked ~= made then
+			made = asked
+			if shown.asked then
+				putAway("asked")
+			end
+			if typeof(asked) == "Vector3" then
+				local at: Vector3 = asked
+				local y = at.Y - 6
+				bringOut("asked", {
+					school = { x = at.X, y = y + 4, z = at.Z, wide = 9, round = 15, turn = 0.28, seed = 8, size = 1, light = true },
+					jellies = { { x = at.X + 9, y = y, z = at.Z, r = 3, seed = 3, tint = 1 }, { x = at.X - 8, y = y + 3, z = at.Z + 6, r = 2, seed = 9, tint = 2 }, { x = at.X, y = y - 3, z = at.Z - 9, r = 4.4, seed = 21, tint = 3 } },
+				}, level)
+			end
+		end
+		tone(under, now, eye)
+		lamps(eye, level)
+	end
+	if next(shown) == nil then
+		return
+	end
+	frame += 1
+	table.clear(places)
+	table.clear(frames)
+	local n = 0
+	for _, home in shown do
+		n += 1
+		local s = home.school
+		if s then
+			local far = (Vector3.new(s.s.x, s.s.y, s.s.z) - eye).Magnitude > LIFE.Near
+			if not far or (frame + n) % 4 == 0 then
+				drawSchool(s, eye, now, under)
+			end
+		end
+		for _, d in home.jellies do
+			local far = (Vector3.new(d.j.x, d.j.y, d.j.z) - eye).Magnitude > LIFE.Near
+			if not far or (frame + n) % 4 == 0 then
+				drawJelly(d, now)
+			end
+		end
+	end
+	if #places > 0 then
+		workspace:BulkMoveTo(places, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	end
+end
+
+return Life
