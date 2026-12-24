@@ -23,6 +23,7 @@ AURAMVALE = "3b07b36"  # the coin road add-on
 LIVE = "388bf1c"  # what install_lore_combined.lua wrote: the outfits of the named people, daily life on
 TOWNS = "473d156"  # what install_town_people.lua wrote on Dec 23 2026, 22:38 Brussels
 EIGHT = "58e92d0"  # the next one, with the eight of the woods and fields (studio-turn-hand-tools): this runs over it or without it
+CRITIC = "7fcc959"  # the critic's round (studio-turn-critic-round): this runs over it or without it
 OUTFITS = "20ec030"  # NpcOutfits as it went in with it
 TURNS = {
     "harbour": ("install_harbour_people.lua", "HarbourPeopleReport", "harbour people", "Siren's End people for the harbour turn", "sirens_end.quay"),
@@ -107,7 +108,7 @@ for where, name, rel, commit in SCRIPTS:
         texts = [old, new] if old else [new]
         if name not in ("LifeCraftThree", "LifeCraftFour"):  # came later
             texts.append(was(rel, TOWNS))
-        texts.append(was(rel, EIGHT))
+        texts += [was(rel, EIGHT), was(rel, CRITIC)]
         if name == "NpcOutfits":
             texts.append(dressed(was(rel, EIGHT)))
         if name == "NpcWorld":  # the sheaf loader's hair, flat under the straw hat (the same turn)

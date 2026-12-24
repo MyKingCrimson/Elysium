@@ -514,5 +514,253 @@
 "NpcFoFlowerSkirt_Kneel": {
 "triangles": 2432,
 "unit": "LowerTorso"
+},
+"NpcDairyScarf": {
+"triangles": 490,
+"unit": "Head"
+},
+"NpcDairySkirt": {
+"triangles": 610,
+"unit": "LowerTorso"
+},
+"NpcNeighbour": {
+"triangles": 516,
+"unit": "UpperTorso"
+},
+"NpcNeighbourSkirt": {
+"triangles": 698,
+"unit": "LowerTorso"
+},
+"NpcFarmhandHat": {
+"triangles": 554,
+"unit": "Head"
+},
+"NpcFarmhandBelt": {
+"triangles": 404,
+"unit": "LowerTorso"
+},
+"NpcSefaScarf": {
+"triangles": 490,
+"unit": "Head"
+},
+"NpcFisherCap": {
+"triangles": 476,
+"unit": "Head"
+},
+"NpcPaverBelt": {
+"triangles": 302,
+"unit": "LowerTorso"
+},
+"NpcMasonCap": {
+"triangles": 436,
+"unit": "Head"
+},
+"NpcMason": {
+"triangles": 796,
+"unit": "UpperTorso"
+},
+"NpcFisherBelt": {
+"triangles": 434,
+"unit": "LowerTorso"
+},
+"NpcCooper": {
+"triangles": 640,
+"unit": "UpperTorso"
+},
+"NpcCooperApron": {
+"triangles": 536,
+"unit": "LowerTorso"
+},
+"NpcHopHat": {
+"triangles": 1082,
+"unit": "Head"
+},
+"NpcHopSkirt": {
+"triangles": 698,
+"unit": "LowerTorso"
+},
+"NpcBuyerSkirt": {
+"triangles": 686,
+"unit": "LowerTorso"
+},
+"NpcMaltCap": {
+"triangles": 574,
+"unit": "Head"
+},
+"NpcMaltApron": {
+"triangles": 396,
+"unit": "LowerTorso"
+},
+"NpcDrinkerHat": {
+"triangles": 602,
+"unit": "Head"
+},
+"NpcDrinker": {
+"triangles": 360,
+"unit": "UpperTorso"
+},
+"NpcSummerSkirt": {
+"triangles": 666,
+"unit": "LowerTorso"
+},
+"NpcHild": {
+"triangles": 692,
+"unit": "UpperTorso"
+},
+"NpcHildRobe": {
+"triangles": 904,
+"unit": "LowerTorso"
+},
+"NpcPerrinCap": {
+"triangles": 553,
+"unit": "Head"
+},
+"NpcPerrin": {
+"triangles": 472,
+"unit": "UpperTorso"
+},
+"NpcPerrinApron": {
+"triangles": 966,
+"unit": "LowerTorso"
+},
+"NpcBerit": {
+"triangles": 614,
+"unit": "UpperTorso"
+},
+"NpcBeritRobe": {
+"triangles": 1072,
+"unit": "LowerTorso"
+},
+"NpcDorrin": {
+"triangles": 904,
+"unit": "UpperTorso"
+},
+"NpcDorrinBelt": {
+"triangles": 492,
+"unit": "LowerTorso"
+},
+"NpcSefa": {
+"triangles": 982,
+"unit": "UpperTorso"
+},
+"NpcSefaBelt": {
+"triangles": 612,
+"unit": "LowerTorso"
+},
+"NpcNovice": {
+"triangles": 676,
+"unit": "UpperTorso"
+},
+"NpcNoviceRobe": {
+"triangles": 862,
+"unit": "LowerTorso"
+},
+"NpcPaverHat": {
+"triangles": 788,
+"unit": "Head"
+},
+"NpcPaver": {
+"triangles": 588,
+"unit": "UpperTorso"
+},
+"NpcCoinlayerScarf": {
+"triangles": 599,
+"unit": "Head"
+},
+"NpcCoinlayer": {
+"triangles": 394,
+"unit": "UpperTorso"
+},
+"NpcCoinlayerTray": {
+"triangles": 848,
+"unit": "LowerTorso"
+},
+"NpcPriest": {
+"triangles": 866,
+"unit": "UpperTorso"
+},
+"NpcPriestRobe": {
+"triangles": 868,
+"unit": "LowerTorso"
+},
+"NpcPilgrimHood": {
+"triangles": 490,
+"unit": "Head"
+},
+"NpcPilgrim": {
+"triangles": 628,
+"unit": "UpperTorso"
+},
+"NpcPilgrimSkirt": {
+"triangles": 878,
+"unit": "LowerTorso"
+},
+"NpcCarterHat": {
+"triangles": 606,
+"unit": "Head"
+},
+"NpcCarter": {
+"triangles": 702,
+"unit": "UpperTorso"
+},
+"NpcCarterBelt": {
+"triangles": 774,
+"unit": "LowerTorso"
+},
+"NpcDairySkirt_Sit": {
+"triangles": 2402,
+"unit": "LowerTorso"
+},
+"NpcMarketSkirt_Sit": {
+"triangles": 2590,
+"unit": "LowerTorso"
+},
+"NpcNeighbourSkirt_Sit": {
+"triangles": 2474,
+"unit": "LowerTorso"
+},
+"NpcNeighbourSkirt_Work": {
+"triangles": 2474,
+"unit": "LowerTorso"
+},
+"NpcFisherBelt_Sit": {
+"triangles": 1326,
+"unit": "LowerTorso"
+},
+"NpcCooperApron_Sit": {
+"triangles": 1486,
+"unit": "LowerTorso"
+},
+"NpcCooperApron_Work": {
+"triangles": 1486,
+"unit": "LowerTorso"
+},
+"NpcMaltApron_Sit": {
+"triangles": 1010,
+"unit": "LowerTorso"
+},
+"NpcMaltApron_Work": {
+"triangles": 1010,
+"unit": "LowerTorso"
+},
+"NpcPerrinApron_Work": {
+"triangles": 1990,
+"unit": "LowerTorso"
+},
+"NpcPriestRobe_Kneel": {
+"triangles": 3064,
+"unit": "LowerTorso"
+},
+"NpcPilgrimSkirt_Kneel": {
+"triangles": 2658,
+"unit": "LowerTorso"
+},
+"NpcBuyerSkirt_Sit": {
+"triangles": 2574,
+"unit": "LowerTorso"
+},
+"NpcBuyerSkirt_Work": {
+"triangles": 2574,
+"unit": "LowerTorso"
 }
 }

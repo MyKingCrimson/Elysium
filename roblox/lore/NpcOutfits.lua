@@ -304,6 +304,80 @@ local gear: { [string]: { Piece } } = {
 	as_neighbour = worn(thrones, shoes),
 	-- scarf and satchel
 	as_student = worn({ { model = "NpcStudent", part = "UpperTorso" }, { model = "NpcStudentBelt", part = "LowerTorso" } }, shoes),
+	-- Hearthholm -------------------------------------------------------------------------------------------------------
+	-- bonnet, a cloth at the hip for the udder
+	hh_villager_1 = { { model = "NpcDairyScarf", part = "Head" }, { model = "NpcDairySkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
+	-- a warm scarf, apron over the skirt
+	hh_villager_2 = { { model = "NpcNeighbour", part = "UpperTorso" }, { model = "NpcNeighbourSkirt", part = "LowerTorso", skirt = true, cuts = BENT } },
+	-- a skirt with the little scales on it
+	hh_stall = { { model = "NpcMarketSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
+	-- straw hat, a bag of seed at the belt
+	hh_farmhand = worn({ { model = "NpcFarmhandHat", part = "Head" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
+	hh_talker_1 = worn({ { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
+	hh_talker_2 = { { model = "NpcBuyerSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
+	hh_oldman = worn({ { model = "NpcFarmhandHat", part = "Head" } }, shoes),
+	-- somebody's red scarf over the hair
+	hh_child_1 = worn({ { model = "NpcSefaScarf", part = "Head" } }, shoes),
+	hh_child_2 = worn({ { model = "NpcNeighbourSkirt", part = "LowerTorso", skirt = true, cuts = BENT } }, shoes),
+	-- a sash to spare the back
+	hh_carrier = worn({ { model = "NpcPaverBelt", part = "LowerTorso" } }, shoes),
+	-- a mason's leather apron with the pegs, cap
+	hh_waller = worn({ { model = "NpcMasonCap", part = "Head" }, { model = "NpcMason", part = "UpperTorso" } }, shoes),
+	-- knitted cap, oiled apron with cork floats
+	hh_fisher = worn({ { model = "NpcFisherCap", part = "Head" }, { model = "NpcFisherBelt", part = "LowerTorso", apron = true, cuts = { "Sit" } } }, shoes),
+	-- Brewham ----------------------------------------------------------------------------------------------------------
+	br_hopper_1 = { { model = "NpcNeighbourSkirt", part = "LowerTorso", skirt = true, cuts = BENT } },
+	br_hopper_2 = worn({ { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
+	-- hazel hoops on a strap, small ones at the belt, leather apron
+	br_cooper = worn({ { model = "NpcCooper", part = "UpperTorso" }, { model = "NpcCooperApron", part = "LowerTorso", apron = true, cuts = BENT } }, shoes),
+	-- straw hat with a hop vine round it, apron over the skirt
+	br_market = { { model = "NpcHopHat", part = "Head" }, { model = "NpcHopSkirt", part = "LowerTorso", skirt = true } },
+	-- a good skirt with the house keys
+	br_buyer = { { model = "NpcBuyerSkirt", part = "LowerTorso", skirt = true } },
+	-- sacking cap white with malt dust, half a malt sack for an apron
+	br_maltster = worn({ { model = "NpcMaltCap", part = "Head" }, { model = "NpcMaltApron", part = "LowerTorso", apron = true, cuts = BENT } }, shoes),
+	-- waistcoat, a tally stick in the hatband: that is how the tavern keeps count
+	br_drinker = worn({ { model = "NpcDrinkerHat", part = "Head" }, { model = "NpcDrinker", part = "UpperTorso" } }, shoes),
+	br_child_1 = worn(shoes),
+	-- a summer skirt
+	br_child_2 = worn({ { model = "NpcSummerSkirt", part = "LowerTorso", skirt = true } }, shoes),
+	-- the golden road: waystations, crew, travellers -----------------------------------------------------------------------
+	-- red collar, the guest book with a ribbon for every priest not back yet
+	hild = worn({ { model = "NpcHild", part = "UpperTorso" }, { model = "NpcHildRobe", part = "LowerTorso", skirt = true } }, shoes),
+	-- cap with an ear of barley, green waistcoat, apron
+	perrin = worn({ { model = "NpcPerrinCap", part = "Head" }, { model = "NpcPerrin", part = "UpperTorso" }, { model = "NpcPerrinApron", part = "LowerTorso", apron = true, cuts = { "Work" } } }, shoes),
+	-- slate mantle, wick and oil for the lamp, day cords the paladins left
+	berit = worn({ { model = "NpcBerit", part = "UpperTorso" }, { model = "NpcBeritRobe", part = "LowerTorso", skirt = true } }, shoes),
+	-- line, pegs and level; one sea-green coin from Siren's End
+	dorrin = worn({ { model = "NpcDorrin", part = "UpperTorso" }, { model = "NpcDorrinBelt", part = "LowerTorso" } }, shoes),
+	-- red scarf, a horn for the wagons, a coin worn blank
+	sefa = worn({ { model = "NpcSefaScarf", part = "Head" }, { model = "NpcSefa", part = "UpperTorso" }, { model = "NpcSefaBelt", part = "LowerTorso" } }, shoes),
+	-- leather apron with the pegs, knee pads, his mark on a chip of his first stone
+	rw_mason = worn({ { model = "NpcMasonCap", part = "Head" }, { model = "NpcMason", part = "UpperTorso" } }, both("NpcMagsKnee", "LowerLeg"), shoes),
+	-- a robe taken up to fit, the map, a very small purse
+	rw_novice = worn({ { model = "NpcNovice", part = "UpperTorso" }, { model = "NpcNoviceRobe", part = "LowerTorso", apron = true } }, shoes),
+	-- a daisy chain round the hat, towel, sash
+	rw_paver = worn({ { model = "NpcPaverHat", part = "Head" }, { model = "NpcPaver", part = "UpperTorso" }, { model = "NpcPaverBelt", part = "LowerTorso" } }, shoes),
+	-- wound scarf, a tray of copper, silver and a little gold, knee pads
+	rw_coinlayer = worn({ { model = "NpcCoinlayerScarf", part = "Head" }, { model = "NpcCoinlayer", part = "UpperTorso" }, { model = "NpcCoinlayerTray", part = "LowerTorso" } }, both("NpcMagsKnee", "LowerLeg"), shoes),
+	-- a stole with the road and the sun worked in, bedroll, robe
+	ws_priest = worn({ { model = "NpcPriest", part = "UpperTorso" }, { model = "NpcPriestRobe", part = "LowerTorso", skirt = true } }, shoes),
+	tr_priest = worn({ { model = "NpcPriest", part = "UpperTorso" }, { model = "NpcPriestRobe", part = "LowerTorso", skirt = true, cuts = { "Kneel" } } }, shoes),
+	-- hood, two bowls, a board with room for one more coin
+	gp_pilgrim = worn({ { model = "NpcPilgrimHood", part = "Head" }, { model = "NpcPilgrim", part = "UpperTorso" }, { model = "NpcPilgrimSkirt", part = "LowerTorso", skirt = true, cuts = { "Kneel" } } }, shoes),
+	tr_pilgrim = worn({ { model = "NpcPilgrimHood", part = "Head" }, { model = "NpcPilgrim", part = "UpperTorso" }, { model = "NpcPilgrimSkirt", part = "LowerTorso", skirt = true, cuts = { "Kneel" } } }, shoes),
+	-- hat with a teal feather, sheepskin, a bell off the lead horse
+	ws_carter = worn({ { model = "NpcCarterHat", part = "Head" }, { model = "NpcCarter", part = "UpperTorso" }, { model = "NpcCarterBelt", part = "LowerTorso" } }, shoes),
+	gp_carter = worn({ { model = "NpcCarter", part = "UpperTorso" }, { model = "NpcCarterBelt", part = "LowerTorso" } }, shoes),
+	tr_carter = worn({ { model = "NpcCarter", part = "UpperTorso" }, { model = "NpcPaverBelt", part = "LowerTorso" } }, shoes),
+	tr_trader = worn({ { model = "NpcTerraceBelt", part = "LowerTorso" } }, shoes),
+	tr_singer = worn({ { model = "NpcSefaBelt", part = "LowerTorso" } }, shoes),
+	tr_elf = worn({ { model = "NpcStudent", part = "UpperTorso" }, { model = "NpcStudentBelt", part = "LowerTorso" } }, shoes),
+	wine_drover = worn({ { model = "NpcCarterHat", part = "Head" }, { model = "NpcCarterBelt", part = "LowerTorso" } }, shoes),
+	goods_drover = worn({ { model = "NpcFisherCap", part = "Head" }, { model = "NpcPaverBelt", part = "LowerTorso" } }, shoes),
+	hay_drover = worn({ { model = "NpcFarmhandHat", part = "Head" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
+	-- a town skirt with the house keys
+	as_buyer = { { model = "NpcBuyerSkirt", part = "LowerTorso", skirt = true, cuts = BENT } },
 }
 
 -- What a townsperson has drawn on the body (a Shirt and a Pants sheet, the names of BodyCloth and OutfitSheets) instead of
@@ -358,12 +432,65 @@ local drawn: { [string]: Drawn } = {
 	ww_watcher = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6e60"), legs = "ClothTrousers", legsDye = Color3.fromHex("4a403a") },
 	ww_raker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("b8aa8a"), legs = "LeatherBreeches", legsDye = Color3.fromHex("4e4034") },
 	ww_beekeeper = { shirt = "BeekeeperShirt", legs = "BeekeeperLegs" },
+	hh_villager_1 = { shirt = "DairyShirt", legs = "DairyLegs" },
+	hh_villager_2 = { shirt = "HedgelaneShirt", legs = "HedgelaneLegs" },
+	hh_stall = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7a4a52") },
+	hh_farmhand = { shirt = "DungareesShirt", legs = "DungareesLegs" },
+	hh_talker_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8c5a48"), legs = "ClothTrousers", legsDye = Color3.fromHex("5a5246") },
+	hh_talker_2 = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("c9d2b8") },
+	hh_oldman = { shirt = "WalkerShirt", legs = "WalkerLegs" },
+	hh_child_1 = { shirt = "JumperShirt", shirtDye = Color3.fromHex("d8b46a"), legs = "ClothTrousers", legsDye = Color3.fromHex("5a6470") },
+	hh_child_2 = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a8c0b4"), legs = "PlaindayLegs" },
+	hh_carrier = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b89a5c") },
+	hh_waller = { shirt = "MasonShirt", legs = "MasonLegs" },
+	hh_fisher = { shirt = "JumperShirt", legs = "JumperLegs" },
+	br_hopper_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b8864a"), legs = "HedgelaneLegs" },
+	br_hopper_2 = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("a8b07c") },
+	br_cooper = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("c9b48a"), legs = "LeatherBreeches", legsDye = Color3.fromHex("6a5440") },
+	br_market = { shirt = "RiverbankShirt", legs = "RiverbankLegs" },
+	br_buyer = { shirt = "ShawlShirt", legs = "ShawlLegs" },
+	br_maltster = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("9fb0a6") },
+	br_drinker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e6dcc4") },
+	br_child_1 = { shirt = "HandmeShirt", legs = "HandmeLegs" },
+	br_child_2 = { shirt = "SummerShirt", legs = "SummerDrawersLegs" },
+	hild = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
+	perrin = { shirt = "LinenShirt", shirtDye = Color3.fromHex("e2d8c2"), legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5a44") },
+	berit = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
+	dorrin = { shirt = "RoadcrewShirt", legs = "RoadcrewLegs" },
+	sefa = { shirt = "RoadcrewShirt", legs = "RoadcrewLegs" },
+	rw_mason = { shirt = "MasonShirt", legs = "MasonLegs" },
+	rw_novice = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
+	rw_paver = { shirt = "RoadcrewShirt", legs = "RoadcrewLegs" },
+	rw_coinlayer = { shirt = "RoadcrewShirt", legs = "RoadcrewLegs" },
+	ws_priest = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
+	tr_priest = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
+	gp_pilgrim = { shirt = "WalkerShirt", legs = "WalkerLegs" },
+	tr_pilgrim = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8f8a9c"), legs = "WalkerLegs" },
+	ws_carter = { shirt = "MuleteerShirt", legs = "MuleteerLegs" },
+	gp_carter = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("c4b08a") },
+	tr_carter = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7d8f7a") },
+	tr_trader = { shirt = "SundayShirt", legs = "CoinroadLegs" },
+	tr_singer = { shirt = "UnderroofShirt", legs = "UnderroofLegs" },
+	tr_elf = { shirt = "StudentShirt", legs = "StudentLegs" },
+	wine_drover = { shirt = "MuleteerShirt", legs = "MuleteerLegs" },
+	goods_drover = { shirt = "CopperroofShirt", legs = "CopperroofLegs" },
+	hay_drover = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("d9c78e") },
+	as_buyer = { shirt = "BlouseShirt", legs = "BlouseLegs" },
 }
 
 -- Until a drawn shirt is uploaded, the nearest one the game already has stands in for it, in the dye of its wearer or in its own.
 local spare: { [string]: { sheet: string, dye: Color3? } } = {
 	TownWoolShirt = { sheet = "WoolTunic" },
 	TownLinenShirt = { sheet = "LinenShirt" },
+	DairyShirt = { sheet = "TownLinenShirt", dye = Color3.fromHex("a9c4dc") },
+	HedgelaneShirt = { sheet = "TownWoolShirt", dye = Color3.fromHex("3f8a55") },
+	DungareesShirt = { sheet = "TownLinenShirt", dye = Color3.fromHex("e2ddb8") },
+	JumperShirt = { sheet = "TownWoolShirt", dye = Color3.fromHex("4a6a8c") },
+	MasonShirt = { sheet = "TownLinenShirt", dye = Color3.fromHex("d9d4c6") },
+	RiverbankShirt = { sheet = "TownLinenShirt", dye = Color3.fromHex("c98f4a") },
+	ShawlShirt = { sheet = "TownWoolShirt", dye = Color3.fromHex("b9879c") },
+	SummerShirt = { sheet = "TownLinenShirt", dye = Color3.fromHex("e8cf7e") },
+	RoadcrewShirt = { sheet = "TownWoolShirt", dye = Color3.fromHex("cf9a4a") },
 	BeekeeperShirt = { sheet = "LinenShirt", dye = Color3.fromHex("e8dfc4") },
 }
 

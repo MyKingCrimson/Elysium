@@ -434,7 +434,7 @@ local function drawOwn(rig: Model, id: string, outfitId: string)
 	local shirt, shirtDye = own.shirt, own.shirtDye
 	local spare = if shirt and not sheetOf(shirt) then reg.spare[shirt] else nil
 	if spare then
-		shirt, shirtDye = spare.sheet, spare.dye or shirtDye
+		shirt, shirtDye = spare.sheet, shirtDye or spare.dye
 	end
 	for _, layer in ipairs({ { "Shirt", "ShirtTemplate", shirt, shirtDye }, { "Pants", "PantsTemplate", lower.legs, lower.legsDye } }) do
 		local sheet = sheetOf(layer[3])
