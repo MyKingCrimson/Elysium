@@ -155,6 +155,7 @@ local ClothData = {
 	Water = { Gravity = 9, Damping = 2.2, Drag = 3.4, Bend = 0.6 } :: { [string]: number },
 	WaterAttribute = "SeaSwim", WaterTime = 0.5, -- seconds in which water takes hold of a cloth, and lets go of it
 	WaterHold = 0.12, WaterFollow = 14, -- the share of Kinds[..].Hold that is left there; Follow, there
+	WaterLean = 180, WaterLimbHold = 0.4, -- and for a cloak on an arm: its Lean there, and the share of its Hold
 	WaterSway = 1.3, -- studs a second the water moves by itself, to and fro
 	-- How much of the body's own movement the cloth shares: nothing below the first number, CarryMost from the second.
 	CarrySpin = { 4, 11 }, -- radians a second (a turn on the spot is about 3, a roll 12)
