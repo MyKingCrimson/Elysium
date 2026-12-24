@@ -75,12 +75,12 @@ return {
 		Along = 1, Cap = { [0] = 1, 1, 2, 3 },
 		Water = S.Sea:Lerp(S.SeaDeep, 0.6), Clear = 0.3, OwnClear = 0.6, WaveClear = 0.12, -- how see-through: on the leash, on the striker's or victim's own screen, as a wave
 		-- the leash: one sheet on the path the blade has travelled, always late, outside the swing
-		Outside = 1.4, Chase = { 34, 8 }, -- studs beyond the blade's path; it runs after the blade at this many studs per second, plus this for each stud it is behind
+		Outside = 1.4, Chase = { 34, 8 }, Late = 0.12, -- studs beyond the blade's path; it runs after the blade at this many studs per second, plus this for each stud it is behind; seconds it waits before it follows the next cut
 		Long = { 7, 9.5 }, Wide = { 1.8, 2.7 }, Low = 1, High = 4.6, -- its length and width after the first hit and with all its water; never lower than this over the ground, never higher (heads stay clear)
 		Spring = 330, Damp = 27, Ripple = 0.16,
 		Drop = 0.9, -- a combo broken off this long lets its water fall
 		-- the wave after a power move: run forward from the striker along the attack
-		Gather = 0.1, Free = 0.46, Speed = 13.6, Start = 0.6, Wave = { 0.7, 1 }, Half = 2.7, Tall = 0.8, -- seconds after the hit it lets go of the blade, seconds it holds its shape, studs per second, size with one hit's water and with all, half its width, share of the profile's height
+		Gather = 0.1, Free = 0.46, Speed = 13.6, Start = 0.6, Short = 2.6, Wave = { 0.7, 1 }, Half = 2.7, Tall = 0.8, -- seconds after the hit it lets go of the blade, seconds it holds its shape, studs per second, how far short of the victim it starts, size with one hit's water and with all, half its width, share of the profile's height
 		Profile = { { -3.4, 0.15 }, { -1.9, 0.6 }, { -0.8, 1.6 }, { -0.1, 2.9 }, { 0.5, 4.1 }, { 1.4, 4.9 }, { 2.4, 4.8 }, { 3.1, 4.1 }, { 3.2, 3.2 } }, -- forward, up: tail, back, crest, curling lip
 		Gravity = 46, Rub = 1.8, Lie = 0.35, Sink = 0.5, -- after it breaks: fall, how fast the ground stops it, seconds it lies there, seconds it takes to sink in
 		Send = { Strength = 1, Length = 9, Half = 2.7, Seconds = 0.6 },

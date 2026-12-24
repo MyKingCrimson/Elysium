@@ -156,5 +156,46 @@ for _, f in a do ws.DescendantAdded:fire(f.trail) end
 swing(a, foe, "heavy", 1 / 60, 3)
 rest(10, 1 / 60)
 assert(#M.errors == 0, tostring(M.errors[1]))
+-- creatures: one that is hit has only its root and Humanoid; one that strikes has no blade and says so with "Swing"
+local beast = M.new("Model")
+beast.Name = "Drake"
+M.new("Humanoid").Parent = beast
+local beastRoot = M.new("Part")
+beastRoot.Name = "HumanoidRootPart"
+beastRoot.CFrame = CFrame.lookAt(vec(0, 3, 0), vec(-1, 3, 0))
+beastRoot.Parent = beast
+beast.Parent = ws
+remote.OnClientEvent:fire("Swing", beast, { creature = "Bite" })
+remote.OnClientEvent:fire("Hit", a[1].model, beast, "Torso", "L", false, { kind = "heavy", reaction = "stagger" })
+rest(1, 1 / 60)
+local touches = storage:FindFirstChild("WorldTouch") and require(storage:FindFirstChild("WorldTouch"))
+local expected = { fire = { "Burn", "Burn", "Burn" }, storm = { "Charge", "Bolt" }, sea = { "Water" }, holy = { "Bless" } }
+for _, school in ONLY do
+	a[1].model:SetAttribute("StrikeSchool", if school == "plain" then nil else school)
+	local told, power = {}, false
+	local stop = touches and touches.listen(function(t, widened) table.insert(told, { t.kind, widened, t.size, t.strength, power }) end)
+	for _, kind in { "light", "light", "finisher" } do
+		power = kind == "finisher"
+		swing({ a[1] }, { model = beast }, kind, 1 / 60, 3)
+		rest(0.45, 1 / 60)
+	end
+	rest(8, 1 / 60)
+	assert(#M.errors == 0, school .. " on a creature: " .. tostring(M.errors[1]))
+	assert(StrikeFX.stats().effects == 0 or StrikeFX.stats().cracks > 0, school .. " on a creature never ended")
+	if stop then
+		stop()
+		local names = {}
+		for _, t in told do table.insert(names, t[1] .. (if t[2] then "+" else "") .. string.format("(%.1f, %.2f)", t[3], t[4])) end
+		print(school .. " tells the ground: " .. table.concat(names, " "))
+		local last = expected[school] or {}
+		for i, kind in last do
+			local t = told[#told - #last + i]
+			assert(t and t[1] == kind, school .. ": expected " .. kind .. " as touch " .. i .. " of the last " .. #last)
+			assert(school ~= "fire" or i == 1 or t[2], "a second fire was started instead of feeding the first")
+		end
+		assert(#last > 0 or #told == 0, school .. " told the ground something")
+		for _, t in told do assert((t[4] >= touches.POWER) == t[5], school .. ": only a power move strikes the ground hard, and always does") end
+	end
+end
 print("beams made in all: " .. (M.made.Beam or 0) .. ", emitters: " .. (M.made.ParticleEmitter or 0))
 print("ALL PASSED")

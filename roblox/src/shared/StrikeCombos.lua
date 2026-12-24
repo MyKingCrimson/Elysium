@@ -560,8 +560,8 @@ local storm = {
 type Water = {
 	body: Model, skin: any, template: MeshPart, lip: { any }, crest: { any },
 	p: { Vector3 }, v: { Vector3 }, path: { Vector3 }, back: number, length: number, fresh: boolean,
-	swings: number, last: number, phase: string, since: number,
-	own: boolean, from: Vector3, way: Vector3, foot: Vector3, normal: Vector3, size: number, crowns: number, cards: number, landed: number?, landedAt: { [number]: boolean }, sent: boolean,
+	swings: number, last: number, seen: number, phase: string, since: number,
+	turn: number, own: boolean, from: Vector3, way: Vector3, foot: Vector3, normal: Vector3, size: number, crowns: number, cards: number, landed: number?, landedAt: { [number]: boolean }, sent: boolean,
 	tip: Attachment?, swing: any,
 }
 local waters: { [Model]: Water } = setmetatable({}, { __mode = "k" }) :: any
@@ -615,9 +615,11 @@ local function swingOver(w: Water, root: BasePart, to: Vector3)
 	-- angle from straight ahead: 0 is the front, so going from one to the other passes it
 	local a0, b0 = math.atan2(a.X, -a.Z), math.atan2(b.X, -b.Z)
 	local ra, rb = Vector3.new(a.X, 0, a.Z).Magnitude, Vector3.new(b.X, 0, b.Z).Magnitude
+	local bow = 2.6 * (1 - math.clamp(math.abs(b0 - a0) / math.pi, 0, 1))
 	for k = 1, 9 do
 		local u = k / 10
-		local angle, r = lerp(a0, b0, u), lerp(ra, rb, u)
+		-- bowed outward, more so for a short way over: water that turns back on the spot would fold up into a lump
+		local angle, r = lerp(a0, b0, u), lerp(ra, rb, u) + math.sin(math.pi * u) * bow
 		extend(w, root.CFrame * Vector3.new(math.sin(angle) * r, lerp(a.Y, b.Y, u), -math.cos(angle) * r))
 	end
 end
@@ -653,7 +655,10 @@ local function leash(row: any, w: Water, now: number, h: number)
 		end
 		extend(w, at)
 	end
-	w.back = math.max(0, w.back - (row.Chase[1] + row.Chase[2] * w.back) * h)
+	-- heavy: it hangs on a moment longer before it follows a new cut, and no longer follows once the wave is coming
+	if w.phase == "leash" and (w.swings == 1 or now - w.last > row.Late) then
+		w.back = math.max(0, w.back - (row.Chase[1] + row.Chase[2] * w.back) * h)
+	end
 	if #w.path == 0 then return end
 	local full = math.clamp((w.swings - 1) / 2, 0, 1)
 	local long, wide = lerp(row.Long[1], row.Long[2], full), lerp(row.Wide[1], row.Wide[2], full) / 2
@@ -688,7 +693,8 @@ local function roll(row: any, w: Water, now: number, h: number)
 	local t = now - w.since
 	local run = row.Start + row.Speed * t - 1.4 * math.exp(-6 * t)
 	local rise, curl = smooth(0, 0.26, t), smooth(0.16, 0.44, t)
-	local side = w.way:Cross(UP)
+	local side = w.way:Cross(UP) * w.turn
+	local pull = lerp(90, 300, smooth(0, 0.16, t)) -- gathers first, then snaps up
 	for i = 1, ALONG do
 		local s = (i - 1) / (ALONG - 1)
 		local ahead, high = profileAt(row, s)
@@ -702,7 +708,7 @@ local function roll(row: any, w: Water, now: number, h: number)
 			local edge = 1 - 0.42 * a * a
 			local spot = w.from + w.way * (run + (ahead * (0.75 + 0.25 * edge) - 1.4 * a * a) * w.size) + side * (a * row.Half * w.size * (0.6 + 0.4 * rise))
 			local goal = onSlope(w.foot, w.normal, spot.X, spot.Z) + UP * (0.2 + high * row.Tall * edge * w.size * (0.35 + 0.65 * rise))
-			w.v[k] += ((goal - w.p[k]) * 300 - (w.v[k] - w.way * row.Speed) * 26) * h
+			w.v[k] += ((goal - w.p[k]) * pull - (w.v[k] - w.way * row.Speed) * 26) * h
 			w.p[k] += w.v[k] * h
 		end
 	end
@@ -765,7 +771,9 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 			w.skin.bones[k].WorldCFrame = CFrame.fromMatrix(p[k] - UP * (0.6 * sunk), x, y) * w.skin.turn[k]
 		end
 	end
-	local born = smooth(0, 0.1, now - w.last + (if w.swings > 1 or w.phase ~= "leash" then 1 else 0))
+	-- the first drops are not a sheet yet: it shows once there is enough of it to be drawn out
+	w.seen = math.max(w.seen, if w.phase == "leash" then smooth(1.5, 4.5, w.length - w.back) else smooth(0, 0.12, now - w.since))
+	local born = w.seen
 	local clear = if w.phase == "leash" then row.Clear else row.WaveClear
 	if w.own then clear = math.max(clear, row.OwnClear) end
 	local shown = born * (1 - sunk)
@@ -859,7 +867,7 @@ local sea = {
 		local tip = s.body:FindFirstChild("TrailTip", true)
 		local made: Water = {
 			body = s.body, skin = skin, template = template, lip = lip, crest = crest, p = table.create(ALONG * ACROSS, at), v = table.create(ALONG * ACROSS, Vector3.zero), path = {}, back = 0, length = 0, fresh = false,
-			swings = 1, last = now, phase = "leash", since = now, own = kit.isMe(s.body), from = at, way = Vector3.zero, foot = at, normal = UP, size = 1,
+			swings = 1, last = now, seen = 0, phase = "leash", since = now, turn = 1, own = kit.isMe(s.body), from = at, way = Vector3.zero, foot = at, normal = UP, size = 1,
 			crowns = row.Puffs.Crown.Count[kit.host.level()], cards = row.Cards[kit.host.level()], landed = nil, landedAt = {}, sent = false,
 			tip = if tip and tip:IsA("Attachment") then tip else nil, swing = s,
 		}
@@ -880,7 +888,13 @@ local sea = {
 		waters[w.body] = nil
 		w.way = attackLine(root, info.attacker, info.blow)
 		w.foot, w.normal = groundUnder(root.Position, { info.target, w.body })
-		w.from = Vector3.new(mine.Position.X, w.foot.Y, mine.Position.Z)
+		-- it breaks loose where it hangs, beside the victim, not back at the striker's feet
+		local reach = math.max(0, ((root.Position - mine.Position) * FLAT).Magnitude - row.Short)
+		w.from = Vector3.new(mine.Position.X, w.foot.Y, mine.Position.Z) + w.way * reach
+		-- the sheet hangs on edge: it opens out to the side its lower edge already leans to
+		local lean = Vector3.zero
+		for k = 1, #w.p, ACROSS do lean += w.p[k + ACROSS - 1] - w.p[k] end
+		w.turn = if lean:Dot(w.way:Cross(UP)) < 0 then -1 else 1
 		w.size = lerp(row.Wave[1], row.Wave[2], math.clamp((w.swings - 1) / 2, 0, 1)) * bulk(root)
 	end,
 }

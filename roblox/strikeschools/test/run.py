@@ -1,5 +1,6 @@
 """Runs the strike effects outside Studio against a small stand-in for the Roblox API.
-Usage: python3 roblox/strikeschools/test/run.py <path to the luau command line>"""
+Usage: python3 roblox/strikeschools/test/run.py <path to the luau command line> [<path to WorldTouch.lua>]
+With the grass thread's WorldTouch it also checks what each strike tells the ground, and in which order."""
 import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..', '..', 'src', 'shared')
@@ -30,6 +31,8 @@ parts = ['local M = (function()\n' + read(HERE, 'mock.luau') + '\nend)()',
          'local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end']
 for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
     parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(source(name))))
+if len(sys.argv) > 2:
+    parts.append('do local m = M.new("ModuleScript") m.Name = "WorldTouch" m.Parent = storage end sources.WorldTouch = %s' % quote(read(sys.argv[2])))
 parts += [splashes(os.path.join(HERE, '..', '..')), 'M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal() -- read when the modules load',
           'local fx = env.require(storage:FindFirstChild("StrikeFX"))',
           'local scenario = setfenv(assert(loadstring(%s, "=scenario")), env)' % quote(read(HERE, 'scenario.luau')),
