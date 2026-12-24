@@ -5,9 +5,11 @@
 --
 -- Public API
 --   WorldTouch.send(kind, position, { Size, Strength, Direction, Length, Seconds, Id }) -> touch or nil
---       kind       "Cut" | "Burn" | "Bolt" | "Water" | "Blast" | "Wind" | "Bless" | "Charge"
+--       kind       "Cut" | "Burn" | "Bolt" | "Water" | "Blast" | "Wind" | "Bless" | "Charge" | "Warn"
+--                  (Warn: a ground warning is shown here; the grass lies low for Seconds so everyone can read it)
 --       Size       radius in studs (half the width when Length is given)
---       Strength   0 to 1
+--       Strength   0 to 1. The move decides how hard the ground is hit: below WorldTouch.POWER (0.7) grass only
+--                  bends, with a few blades nicked or singed; from there up it is cut, scorched or laid flat
 --       Direction  where it goes, Length how far: a line instead of a circle (a wave, a gust, a drake's breath)
 --       Seconds    how long it takes to spread
 --       Id         a Burn with the Id of a fire that still burns widens that fire instead of lighting another
@@ -45,6 +47,7 @@ local KINDS: { [string]: { Seconds: number, Keep: number, Max: number } } = {
 	Wind = { Seconds = 0.4, Keep = 0.5, Max = 16 },
 	Bless = { Seconds = 0.8, Keep = 2, Max = 16 },
 	Charge = { Seconds = 0.25, Keep = 0.2, Max = 10 },
+	Warn = { Seconds = 1, Keep = 0.3, Max = 24 },
 }
 
 -- Range = studs from the camera beyond which a touch is dropped, Live = how many are remembered at once
@@ -56,7 +59,7 @@ local QUALITY = {
 }
 local MAX_LENGTH = 80
 
-local WorldTouch = { KINDS = KINDS, QUALITY = QUALITY }
+local WorldTouch = { KINDS = KINDS, QUALITY = QUALITY, POWER = 0.7 }
 
 local quality = QUALITY.High
 local touches: { Touch } = {}
@@ -129,7 +132,7 @@ function WorldTouch.send(kind: string, position: Vector3, options: any?): Touch?
 
 	local size = number(o.Size, 4, 0.5, rules.Max)
 	local strength = number(o.Strength, 1, 0, 1)
-	local seconds = number(o.Seconds, rules.Seconds, 0.05, 5)
+	local seconds = number(o.Seconds, rules.Seconds, 0.05, 10)
 
 	if kind == "Burn" and o.Id ~= nil then
 		for _, touch in touches do
