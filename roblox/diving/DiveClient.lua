@@ -141,7 +141,19 @@ end
 
 ---------------------------------------------------------------------- hands and keys
 
-local function readInput(human: Humanoid, top: boolean)
+local BLOW = { windup = true, active = true, recovery = true }
+local struck: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Is this one in the middle of a blow, or just out of it? (between two blows the body does not lie down again)
+local function striking(char: Model): boolean
+	local now = os.clock()
+	if BLOW[char:GetAttribute("CombatPhase") :: any] then
+		struck[char] = now
+	end
+	return now - (struck[char] or -math.huge) < Config.Fight.After
+end
+
+local function readInput(char: Model, human: Humanoid, top: boolean)
 	local dir = human.MoveDirection
 	local typing = UserInputService:GetFocusedTextBox() ~= nil
 	local function key(code: Enum.KeyCode): boolean
@@ -173,6 +185,12 @@ local function readInput(human: Humanoid, top: boolean)
 	end
 	input.x, input.y, input.z = v.X, v.Y, v.Z
 	input.kick, kickAsked = kickAsked, false
+	-- a blow goes where you look, not to where the body happens to lie
+	if striking(char) then
+		input.strike, input.tip = math.atan2(-look.X, -look.Z), math.asin(math.clamp(look.Y, -1, 1))
+	else
+		input.strike = nil
+	end
 end
 
 ---------------------------------------------------------------------- hands at a find
@@ -380,7 +398,7 @@ function Client.step(dt: number)
 	if view.held then
 		env.hx, env.hz = Sites.stream(site, p.X, p.Z)
 	end
-	readInput(human, top)
+	readInput(char, human, top)
 	stepTaking(dt, p)
 	if jumpAsked then
 		jumpAsked = false
@@ -470,6 +488,9 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 		if s.at <= 0 then -- a few times a second: strokes do not flicker
 			s.at = 0.25
 			s.mode = guess(root, Sea.height(root.Position.X, root.Position.Z, SeaClock.now()), char:GetAttribute("DiveStone") == true)
+		end
+		if char:GetAttribute("Swim") == "under" and striking(char) then
+			s.mode, s.at = "fight", 0
 		end
 		s.phase = (s.phase + ((M.Cycle :: any)[s.mode] or 0.35) * dt) % 1
 		poseInput.climb, poseInput.strain, poseInput.lift = nil, 0, nil

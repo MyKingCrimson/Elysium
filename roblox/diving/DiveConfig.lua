@@ -107,7 +107,7 @@ Config.Guard = { Pass = 7200, Open = 2400, Told = 20 } -- seconds; Told = second
 Config.Names = { Depth = 30 }
 
 -- Blows under water are slower; nobody fights while keeping their head up.
-Config.Fight = { Rate = 0.72 }
+Config.Fight = { Rate = 0.72, Rise = 11, Tip = 1.1, Speed = 0.45, After = 0.35 } -- a blow: how quickly the body comes upright for it, how far it tips after the look (radians), what is left of the stroke, how long it stays so
 
 -- What a drowned body carried sinks no farther than this below it.
 Config.Loot = { Sinks = 60 }
@@ -140,9 +140,9 @@ Config.Beasts = {
 	Cell = 230, Share = 0.5, Apart = 90, Range = { [0] = 130, 190, 250, 300 }, Most = { [0] = 1, 3, 5, 7 }, Near = 130, -- Apart = studs from a site's edge without strays; beyond Near they are moved every third frame
 	Roof = 38, Foot = 1.06, Above = { 0.62, 0.42 }, Top = 3, -- over a site they keep this high over its floor; share of its radius on which they go round its foot, or above it; the back stays Top under the still water
 	Shy = 13, Push = 9, -- they make room for a diver this near, by so much
-	Kinds = { -- under = from, to under the surface; over = over the ground; needs = depth of ground; stroke = seconds; bob = studs, speed
-		turtle = { speed = 4.6, size = { 0.75, 1.15 }, under = { 13, 30 }, needs = 26, clear = 3, stroke = 2.7, strokes = 6, bob = { 5, 0.09 }, bank = 0.12 },
-		ray = { speed = 6.2, size = { 1, 1.7 }, under = { 18, 46 }, needs = 42, clear = 5, stroke = 4.4, bob = { 4, 0.13 }, bank = 0.2 },
+	Kinds = { -- under = from, to under the surface; over = over the ground; needs = depth of ground; stroke = seconds; glide = share of it spent gliding; wave = how far the front of the wing goes ahead of its back; bob = studs, speed
+		turtle = { speed = 4.6, size = { 0.75, 1.15 }, under = { 13, 30 }, needs = 26, clear = 3, stroke = 3.6, strokes = 6, glide = 0.42, bob = { 5, 0.09 }, bank = 0.12 },
+		ray = { speed = 6.2, size = { 1, 1.7 }, under = { 18, 46 }, needs = 42, clear = 5, stroke = 5.2, wave = 0.16, bob = { 4, 0.13 }, bank = 0.2 },
 		bass = { speed = 3, size = { 0.8, 1.35 }, under = { 20, 40 }, over = { 5, 11 }, needs = 30, clear = 3, stroke = 2.6, bob = { 1.2, 0.21 }, bank = 0.03 },
 	},
 	Regions = { reefs = { "turtle", "ray", "turtle", "bass" }, orchard = { "bass", "turtle", "ray" }, bay = { "turtle", "bass" }, south = { "ray", "bass" }, cradle = { "bass", "ray" }, storm = { "ray", "bass" } }, -- the north is too cold for all three
@@ -153,9 +153,9 @@ Config.Beasts = {
 		RayBody = { size = Vector3.new(2.5, 0.975, 11.431), middle = Vector3.new(0, 0.132, 2.485), hinge = Vector3.new(0, 0, 0) },
 		RayInner = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(2.05, 0.06, -0.125), hinge = Vector3.new(0.95, 0, 0) },
 		RayOuter = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(4.625, 0.052, 0.57), hinge = Vector3.new(3.18, 0.03, 0.3) },
-		BassFront = { size = Vector3.new(3.3, 3.92, 4.463), middle = Vector3.new(0, 0.21, -1.432), hinge = Vector3.new(0, 0, 0.2) },
-		BassMiddle = { size = Vector3.new(1.82, 3.685, 3), middle = Vector3.new(0, 0.292, 1.1), hinge = Vector3.new(0, 0, 0.2) },
-		BassTail = { size = Vector3.new(0.92, 2.44, 2.45), middle = Vector3.new(0, 0, 2.925), hinge = Vector3.new(0, 0, 2.1) },
+		BassFront = { size = Vector3.new(3.24, 3.781, 4.463), middle = Vector3.new(0, 0.231, -1.432), hinge = Vector3.new(0, 0, 0.2) },
+		BassMiddle = { size = Vector3.new(1.82, 3.423, 2.77), middle = Vector3.new(0, 0.208, 0.985), hinge = Vector3.new(0, 0, 0.2) },
+		BassTail = { size = Vector3.new(0.92, 2.4, 2.48), middle = Vector3.new(0, 0, 2.94), hinge = Vector3.new(0, 0, 2.1) },
 		TurtleFlipperL = { size = Vector3.new(3.3, 0.313, 2.59), middle = Vector3.new(-2.8, 0.013, -0.325), hinge = Vector3.new(-1.2, 0, -1.1) },
 		RayInnerL = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(-2.05, 0.06, -0.125), hinge = Vector3.new(-0.95, 0, 0) },
 		RayOuterL = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(-4.625, 0.052, 0.57), hinge = Vector3.new(-3.18, 0.03, 0.3) },

@@ -6,7 +6,7 @@ local PICTURE = { -- the number of each uploaded picture, as "rbxassetid://...";
 }
 local SAME = { --[[SAME]] }
 local SOLID = { stone = true, wood_hull = true, wood_deck = true, bone = true } -- a swimmer bumps into these
-local THIN = { weed = true, canvas = true, coral = true, shell = true, glow = true } -- seen from both sides
+local THIN = { weed = true, canvas = true, coral = true, shell = true, glow = true, fish = true } -- seen from both sides
 local GLOW = { GlowTeal = Color3.fromRGB(70, 235, 210), GlowViolet = Color3.fromRGB(165, 110, 255) }
 local FILES = { -- mesh, material, middle, size
 --[[FILES]]

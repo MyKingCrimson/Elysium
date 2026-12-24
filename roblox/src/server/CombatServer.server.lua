@@ -804,6 +804,10 @@ local function capsuleOf(target, pos)
 		return pos - Vector3.new(0, 2.7 * s, 0), pos - Vector3.new(0, 1.4 * s, 0), 2.1 * s
 	end
 	local top = 2.2
+	if target.char:GetAttribute("Swim") then -- [ElysiumDiving] a swimmer is met where the body lies
+		local up = target.root.CFrame.UpVector
+		return pos - up * 2.7 * s, pos + up * top * s, 1.0 * s + 0.35
+	end -- [ElysiumDiving] end
 	if target.dash and target.dash.def.low then top = 0.2 end
 	return pos - Vector3.new(0, 2.7 * s, 0), pos + Vector3.new(0, top * s, 0), 1.0 * s + 0.35
 end
@@ -853,7 +857,7 @@ end
 -- A falling body is late as well, and a blow that lands on their screen would pass overhead. It is
 -- moved down by the fall that is still on the way, never through the ground and never more than Net.DropMax.
 local function dropRoom(f, a)
-	if not f.player then return 0 end
+	if not f.player or f.char:GetAttribute("Swim") then return 0 end -- [ElysiumDiving] nobody falls in the water
 	local late = ACFG.Net.BodyDelay
 	local fall = workspace.Gravity * late * late / 2 - f.root.AssemblyLinearVelocity.Y * late
 	if fall <= 0 then return 0 end

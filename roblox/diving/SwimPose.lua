@@ -201,6 +201,23 @@ local function take(w: { [string]: Angles }, t: number, lift: number)
 	end
 end
 
+-- A blow under water: the legs hold the body against it, one drawn up, one stretched back; arms and chest are the weapon's (CombatClient).
+local function fight(w: { [string]: Angles }, t: number)
+	set(w, "R", 0, 0, 0)
+	set(w, "W", 0, 0, 0)
+	set(w, "N", 0, 0, 0)
+	pair(w, "S", 30, 0, 16)
+	pair(w, "E", 40, 0, 0)
+	pair(w, "W", 0, 0, 0)
+	for i, side in { "R", "L" } do
+		local s = if i == 1 then 1 else -1
+		local own = math.sin(t * 4.2 + i * math.pi)
+		set(w, side .. "H", (if i == 1 then -8 else 46) + 13 * own, 0, s * 13)
+		set(w, side .. "K", (if i == 1 then -34 else -66) - 15 * math.sin(t * 4.2 + i * math.pi - 1), 0, 0)
+		set(w, side .. "A", -30 + 8 * own, 0, 0)
+	end
+end
+
 local function tumble(w: { [string]: Angles }, t: number)
 	set(w, "R", 0, 0, 0)
 	set(w, "W", -26, 14 * math.sin(t * 7), 0)
@@ -247,7 +264,7 @@ local function climb(w: { [string]: Angles }, u: number)
 end
 
 -- how quickly the body goes over into each way of moving
-local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, climb = 22, take = 7 }
+local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, climb = 22, take = 7, fight = 13 }
 
 function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles }
 	s.time += dt
@@ -281,12 +298,14 @@ function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles
 		sink(w, t, input.stone == true)
 	elseif mode == "take" then
 		take(w, t, input.lift or 0)
+	elseif mode == "fight" then
+		fight(w, t)
 	elseif mode == "tumble" then
 		tumble(w, t)
 	else
 		glide(w, t, input.speed)
 	end
-	if mode ~= "climb" and mode ~= "tumble" then
+	if mode ~= "climb" and mode ~= "tumble" and mode ~= "fight" then
 		-- the body bends into a turn, chest and hips after the head
 		w.W[2] += input.turn * 16
 		w.W[3] -= input.turn * 9

@@ -254,6 +254,33 @@ def crusted(m, seed):
     m.C = m.C * (1 - k * .8) + np.array(REEF[seed % 6]) * .85 * k * .8; m.C = m.C * (1 - b * .7) + np.array(REEF[(seed + 2) % 6]) * .75 * b * .7; return m
 
 
+def reef_arch(P, seed):
+    """Old reef worn through: broken into firm planes, thick and thin, cracked across, on a broad foot. Returns the stone and how thick it is at every point of the way P."""
+    own = np.random.default_rng(seed * 13 + 3); s = np.linspace(0, 1, len(P)); cuts = np.sort(own.uniform(.16, .84, 4)); q = np.sort(np.concatenate([np.linspace(0, 1, 27), *[(c - .012, c, c + .012) for c in cuts]]))
+    L = np.stack([np.interp(q, s, P[:, i]) for i in range(3)], 1); foot = np.exp(-(np.minimum(q, 1 - q) / .10) ** 2)
+    R = 2.15 * (1 + .95 * foot + .50 * noise(np.c_[q * 7 + seed * 3.3, q * 0, q * 0], 1.0, 2)); L = L + (.9 * np.stack([noise(np.c_[q * 6 + k, q * 0, q * 0], 1.0, 2) for k in (seed * 7.1, seed * 2.9 + 20, seed * 5.7 + 50)], 1)) * (1 - foot)[:, None]
+    t = np.gradient(L, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; u = np.cross(t, (0, 0, 1.0)); u /= np.linalg.norm(u, axis=1)[:, None]; w = np.cross(t, u); a = np.arange(15) / 14 * 2 * math.pi
+    face = np.sort(own.uniform(-.35, .35, 6) + np.arange(6) * 1.0472); far = own.uniform(.78, 1.08, 6); turn = (own.uniform(-1.2, 1.2) * q)[:, None]  # six flat sides, each its own way out, winding a little
+    cut = np.stack([f / np.clip(np.cos(a[None] - b - turn), .25, 1) for b, f in zip(face, far)], 0).min(0) * (1 + .10 * noise(np.stack([np.cos(a)[None] + q[:, None] * 9, np.sin(a)[None] + q[:, None] * 0 + seed, q[:, None] * 5 + a[None] * 0], 2).reshape(-1, 3), .8, 2).reshape(len(q), 15))
+    crack = 1 - .24 * np.isin(np.round(q, 6), np.round(cuts, 6))[:, None]; cut = cut * crack; cut[:, -1] = cut[:, 0]
+    X = L[:, None] + (R[:, None] * cut)[..., None] * (np.cos(a)[None, :, None] * u[:, None] + np.sin(a)[None, :, None] * w[:, None]); C = np.where(crack < 1, .45, 1.0)[..., None] * np.ones((1, 15, 3))
+    m = quads(X, len(q) - 1, 14, None, "stone", False, C); c = (m.P.reshape(-1, 3, 3).mean(1)[:, None] - L[None]); near = L[np.linalg.norm(c, axis=2).argmin(1)]; T = m.P.reshape(-1, 3, 3)
+    if (np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0]) * (T.mean(1) - near)).sum() < 0: m = Mesh(T[:, ::-1].reshape(-1, 3), None, None, m.C.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3), "stone", False)
+    return m, lambda k: (np.array([np.interp(s[k], q, L[:, i]) for i in range(3)]), np.interp(s[k], q, R) * .88)
+
+
+def pearl_shell(seed):
+    """A shell a hand wide, open on its stone, with the pearl the merfolk count."""
+    out = []; v, a = np.meshgrid(np.linspace(0, 1, 3), np.linspace(0, math.pi, 13), indexing="ij"); wave = 1 + .05 * np.cos(a * 12) * v; x, z = np.cos(a) * v * wave * 1.05, -np.sin(a) * v * wave * 1.15; y = -.42 * (1 - (v ** 2)) * np.sin(a) ** .4
+    for up in (0, 1):
+        for inside in (0, 1):
+            P = np.stack([x, (y + .05 * inside) * (-1 if up else 1), z], 2); m = quads(P, 2, 12, None, "shell", True, np.broadcast_to(np.array((1.30, 1.30, 1.28) if inside else (.62, .64, .66)), (*P.shape[:2], 3)) * (.75 + .3 * v[..., None]))
+            T = m.P.reshape(-1, 3, 3); n = np.cross(T[:, 1] - T[:, 0], T[:, 2] - T[:, 0])[:, 1].sum(); want = (1 if inside else -1) * (-1 if up else 1)
+            if n * want < 0: m = Mesh(T[:, ::-1].reshape(-1, 3), None, None, m.C.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3), "shell", True)
+            out.append(m.move((0, 0, 0), rot(0, 58, 0)) if up else m)
+    return join(out)[0], rock(.30, 1, .02, "shell", (1.6, 1.6, 1.6), seed).move((0, .02, -.72))
+
+
 def reef_stack(x, z, h, r, seed, g):
     """A pillar of old reef, waisted and ledged, dressed with shelves, fans and thickets."""
     own = np.random.default_rng(seed * 77 + 5); lean = g.normal(0, .10, 2) * h; n, k = 17, 16; a = np.arange(k + 1) / k * 2 * math.pi; ring = np.stack([np.cos(a), np.sin(a)], 1)
@@ -273,8 +300,8 @@ def reef_stack(x, z, h, r, seed, g):
         c = bend(np.array([q]))[0]; e = np.interp(q, y, [np.interp(b % 6.283, a, row) for row in wide]) * .80; return (x + c[0] + math.cos(b) * e, q * h, z + c[1] + math.sin(b) * e * .88)
     out = [outward(quads(P, n - 1, k, None, "stone")).tint(np.array((1.02, .92, .82)) * g.uniform(.8, 1.05)), rock((w.mean() * 1.5, 1.0, w.mean() * 1.3), 2, .4, "coral", REEF[seed % 6], seed, .5).move(tuple(top - (0, .1, 0)))]
     for i in range(int(3 + h / 3.2)):
-        t = .18 + .74 * i / (2 + h / 3.2) + own.uniform(-.04, .04); b = i * 2.3 + seed + own.uniform(-.5, .5); at = skin(t, b)
-        if i % 5 != 4: out.append(shelf(g.uniform(2.4, 4.6) * (1.15 - .4 * t), REEF[(seed + i) % 6], seed * 31 + i, True).move(at, rot(-math.degrees(b), 0, g.uniform(2, 12))))
+        t = .18 + .74 * i / (2 + h / 3.2) + own.uniform(-.04, .04); b = seed + (i % 2) * 2.6 + own.uniform(-.55, .55) + (i % 5 == 4) * 1.6; at = skin(t, b)  # growth keeps to two sides, the rest of the stone stays bare
+        if i % 5 != 4: out.append(shelf(g.uniform(2.4, 4.6) * (1.15 - .4 * t) * own.choice((.45, .7, 1, 1.3)), REEF[(seed + i) % 6], seed * 31 + i, True).move(at, rot(-math.degrees(b), own.normal(0, 9), g.uniform(2, 12) + own.normal(0, 6))))
         else: out.append(fan(g.uniform(5, 8), REEF[(seed + i * 2) % 6], seed * 17 + i, 4, "coral", g.uniform(.34, .5)).move(at, rot(-math.degrees(b) + 90, 0, 0)))
     out.append(staghorn(g.uniform(3.0, 4.6), REEF[(seed + 1) % 6], seed + 70, 7).move(tuple(top))); crusted(out[0], seed)
     for i in range(6):  # its foot: fallen blocks grown over
@@ -341,12 +368,14 @@ def gardens():
     for i, (x, z, h, r) in enumerate([(34, 30, 19, 4.6), (14, 42, 13, 3.6), (-14, 48, 22, 5.2), (-44, 12, 17, 4.4), (-38, -12, 24, 5.4), (-24, -38, 14, 3.8), (10, -46, 21, 5.0), (30, -50, 12, 3.6), (56, -14, 23, 5.4), (62, 12, 16, 4.2), (30, 66, 17, 4.6), (-56, 48, 19, 5.0), (-88, -10, 21, 5.4), (-42, -74, 20, 5.2), (76, -52, 18, 5.0), (84, 36, 22, 5.6)]):
         tall += reef_stack(x, z, h, r, i + 1, g)
     for i, (x, z, w, h, yaw) in enumerate([(24, 36, 13, 17, -32), (-41, 0, 14, 19, 82), (0, -43, 15, 18, 8), (59, -1, 13, 18, 84)]):  # arches a diver swims through
-        t = np.linspace(-.1, math.pi + .1, 17); P = np.c_[np.cos(t) * w, np.sin(t) * h, np.sin(t * 2 + i) * 1.6]; m = tube(P, 2.5, 2.2, 11, "stone", None, cap=False)
-        m = m.bend(lambda p: p + p * 0 + (noise(p + i * 9, 3.2, 3)[:, None] * 1.5) * np.c_[np.ones(len(p)), np.full(len(p), .5), np.ones(len(p))]).tint((1.0, .9, .8)); crusted(m, i + 3); R = rot(yaw); tall.append(m.move((x, 0, z), R))
+        t = np.linspace(-.1, math.pi + .1, 17); P = np.c_[np.cos(t) * w, np.sin(t) * h, np.sin(t * 2 + i) * 1.6]; m, on = reef_arch(P, i + 1); m = m.tint((1.0, .9, .8)); crusted(m, i + 3); R = rot(yaw); tall.append(m.move((x, 0, z), R))
         for k in range(7):
-            q = P[2 + k * 2] ; s = q + [0, 1.9, 0] if .5 < t[2 + k * 2] < 2.6 else q + [np.sign(q[0]) * 1.9, 0, 0]
+            q, thick = on(2 + k * 2); s = q + [0, thick, 0] if .5 < t[2 + k * 2] < 2.6 else q + [np.sign(q[0]) * thick, 0, 0]
             o = staghorn(g.uniform(2.4, 3.8), REEF[(i + k) % 6], 200 + i * 9 + k, 5) if k % 3 == 1 else shelf(g.uniform(2.2, 3.4), REEF[(i + k) % 6], 300 + i * 9 + k) if k % 3 else fan(g.uniform(4, 6), REEF[(i + k) % 6], 400 + i * 9 + k, 4, "coral", .42)
             tall.append(o.move(tuple(s), rot(g.uniform(0, 360))).move((x, 0, z), R))
+        own = np.random.default_rng(i + 60)
+        for k in range(7):  # shelves in two families, on one flank each
+            q, thick = on((3, 12)[k > 3] + k % 4 // 2); side = (1, -1)[(i + (k > 3)) % 2]; tall.append(shelf((3.6, 1.6, 2.5, 1.2, 3.0, 1.5, 2.2)[k], REEF[(i + (k > 3) * 2 + k % 2) % 6], 700 + i * 9 + k, True).move((q[0] + own.normal(0, .4), q[1] - 1.6 + (k % 4) * 1.15, q[2] + side * thick * .75), rot(-90 * side + own.normal(0, 16), own.normal(0, 8), own.uniform(-2, 14))).move((x, 0, z), R))
         for k in range(3): u = w * (-.45 + .45 * k); fans.append(tube([(u, h * .92 * math.sin(math.acos(u / w)) - 1, .4), (u + .3, h * .60, .2), (u + .1, h * (.42 + .1 * k), .6)], .10, .03, 4, "weed", (.9, .72, .5), cap=False).move((x, 0, z), R))
     for i in range(30):  # low growth: tables in tiers, thickets, folded heads
         a = i * 2.39996; d = 21 + 74 * math.sqrt(i / 30); x, z = math.cos(a) * d, math.sin(a) * d
@@ -362,10 +391,10 @@ def gardens():
     out["Reef"] = tall; out["Low"] = low; out["Fans"] = fans; S = []
     for R, n in ((13, 7), (47, 13)):
         for k in range(n):
-            a = k / n * 6.283 + R; x, z = math.cos(a) * R, math.sin(a) * R; h = 2.4 + 1.5 * (k % 3 == 0)
+            a = k / n * 6.283 + R; x, z = math.cos(a) * R, math.sin(a) * R
             if not free(x, z, 0): continue
-            S.append(box(1.3, h, .8, "stone", .12, (1.05, 1.05, 1.0)).move((x, h / 2 - .2, z), rot(90 - math.degrees(a), g.normal(0, 5), g.normal(0, 5)))); S.append(rock(.42, 1, .1, "shell", (1.5, 1.48, 1.42)).move((x, h + .1, z)))
-            for j in range(3): S.append(box(.7, .08, .06, "shell", 0, (1.1, 1.1, 1.05)).move((math.cos(a) * (R - .46), h * .75 - j * .3, math.sin(a) * (R - .46)), rot(90 - math.degrees(a))))
+            yaw = 90 - math.degrees(a); lid, pearl = pearl_shell(k); low_ = .55 + .25 * (k % 3 == 0); face = rot(yaw + g.normal(0, 8), 0, 0); S.append(rock((1.7, .6, 1.5), 1, .16, "stone", (1.0, .98, .92), k + int(R), .7).move((x, low_ - .45, z), face))
+            for part in (lid, pearl): S.append(Mesh(part.P * 1.35, part.N, part.U, part.C, part.mat).move((0, low_ + .55, .75)).move((x, 0, z), face))
     out["CountingStones"] = S; out["Silt"] = mounds(14, 16, 33, [(0, 14), (-20, -20), (40, 0), (-50, 30), (30, -70), (0, 70)], (.8, 2.2))
     out["Life"] = garden(90, ((-90, 90), (-90, 90)), 21, 2.4, [(0, 0, 14)]); 
     more, at = stands([(-52, -63), (82, 44), (20, 63), (44, 76), (38, 36), (-52, 46)], tall + low, clams, 90)
@@ -500,5 +529,5 @@ def den(x, z, seed):
     return out + [fan(1.9, (.62, .40, .50), seed, 3, "coral", .5).move((x + 2.3, .5, z - 1.2), rot(40)), rock((1.2, .5, 1.0), 1, .3, "silt").move((x - 2.6, 0, z + 1.4))]
 
 
-DENS = {"Street": [(24, -14)], "Barge": [(-13, 2)], "Gardens": [(34, 40), (-46, -30)], "Jaeger": [(15, -4), (-17, 25)], "Press": [(-28, -8)], "TollFleet": [(30, -26)]}  # DiveSites.eels
+DENS = {"Street": [(24, -14)], "Barge": [(-13, 2)], "Gardens": [(40, 52), (-46, -30)], "Jaeger": [(15, -4), (-17, 25)], "Press": [(-28, -8)], "TollFleet": [(30, -26)]}  # DiveSites.eels
 SITES = {"Street": street, "Barge": barge, "Jaeger": jaeger, "Gardens": gardens, "Press": press, "TollFleet": tollfleet, "Grave": grave, "Offering": offering}

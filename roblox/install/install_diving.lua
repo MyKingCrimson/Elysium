@@ -128,7 +128,7 @@ Config.Guard = { Pass = 7200, Open = 2400, Told = 20 } -- seconds; Told = second
 Config.Names = { Depth = 30 }
 
 -- Blows under water are slower; nobody fights while keeping their head up.
-Config.Fight = { Rate = 0.72 }
+Config.Fight = { Rate = 0.72, Rise = 11, Tip = 1.1, Speed = 0.45, After = 0.35 } -- a blow: how quickly the body comes upright for it, how far it tips after the look (radians), what is left of the stroke, how long it stays so
 
 -- What a drowned body carried sinks no farther than this below it.
 Config.Loot = { Sinks = 60 }
@@ -161,9 +161,9 @@ Config.Beasts = {
 	Cell = 230, Share = 0.5, Apart = 90, Range = { [0] = 130, 190, 250, 300 }, Most = { [0] = 1, 3, 5, 7 }, Near = 130, -- Apart = studs from a site's edge without strays; beyond Near they are moved every third frame
 	Roof = 38, Foot = 1.06, Above = { 0.62, 0.42 }, Top = 3, -- over a site they keep this high over its floor; share of its radius on which they go round its foot, or above it; the back stays Top under the still water
 	Shy = 13, Push = 9, -- they make room for a diver this near, by so much
-	Kinds = { -- under = from, to under the surface; over = over the ground; needs = depth of ground; stroke = seconds; bob = studs, speed
-		turtle = { speed = 4.6, size = { 0.75, 1.15 }, under = { 13, 30 }, needs = 26, clear = 3, stroke = 2.7, strokes = 6, bob = { 5, 0.09 }, bank = 0.12 },
-		ray = { speed = 6.2, size = { 1, 1.7 }, under = { 18, 46 }, needs = 42, clear = 5, stroke = 4.4, bob = { 4, 0.13 }, bank = 0.2 },
+	Kinds = { -- under = from, to under the surface; over = over the ground; needs = depth of ground; stroke = seconds; glide = share of it spent gliding; wave = how far the front of the wing goes ahead of its back; bob = studs, speed
+		turtle = { speed = 4.6, size = { 0.75, 1.15 }, under = { 13, 30 }, needs = 26, clear = 3, stroke = 3.6, strokes = 6, glide = 0.42, bob = { 5, 0.09 }, bank = 0.12 },
+		ray = { speed = 6.2, size = { 1, 1.7 }, under = { 18, 46 }, needs = 42, clear = 5, stroke = 5.2, wave = 0.16, bob = { 4, 0.13 }, bank = 0.2 },
 		bass = { speed = 3, size = { 0.8, 1.35 }, under = { 20, 40 }, over = { 5, 11 }, needs = 30, clear = 3, stroke = 2.6, bob = { 1.2, 0.21 }, bank = 0.03 },
 	},
 	Regions = { reefs = { "turtle", "ray", "turtle", "bass" }, orchard = { "bass", "turtle", "ray" }, bay = { "turtle", "bass" }, south = { "ray", "bass" }, cradle = { "bass", "ray" }, storm = { "ray", "bass" } }, -- the north is too cold for all three
@@ -174,9 +174,9 @@ Config.Beasts = {
 		RayBody = { size = Vector3.new(2.5, 0.975, 11.431), middle = Vector3.new(0, 0.132, 2.485), hinge = Vector3.new(0, 0, 0) },
 		RayInner = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(2.05, 0.06, -0.125), hinge = Vector3.new(0.95, 0, 0) },
 		RayOuter = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(4.625, 0.052, 0.57), hinge = Vector3.new(3.18, 0.03, 0.3) },
-		BassFront = { size = Vector3.new(3.3, 3.92, 4.463), middle = Vector3.new(0, 0.21, -1.432), hinge = Vector3.new(0, 0, 0.2) },
-		BassMiddle = { size = Vector3.new(1.82, 3.685, 3), middle = Vector3.new(0, 0.292, 1.1), hinge = Vector3.new(0, 0, 0.2) },
-		BassTail = { size = Vector3.new(0.92, 2.44, 2.45), middle = Vector3.new(0, 0, 2.925), hinge = Vector3.new(0, 0, 2.1) },
+		BassFront = { size = Vector3.new(3.24, 3.781, 4.463), middle = Vector3.new(0, 0.231, -1.432), hinge = Vector3.new(0, 0, 0.2) },
+		BassMiddle = { size = Vector3.new(1.82, 3.423, 2.77), middle = Vector3.new(0, 0.208, 0.985), hinge = Vector3.new(0, 0, 0.2) },
+		BassTail = { size = Vector3.new(0.92, 2.4, 2.48), middle = Vector3.new(0, 0, 2.94), hinge = Vector3.new(0, 0, 2.1) },
 		TurtleFlipperL = { size = Vector3.new(3.3, 0.313, 2.59), middle = Vector3.new(-2.8, 0.013, -0.325), hinge = Vector3.new(-1.2, 0, -1.1) },
 		RayInnerL = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(-2.05, 0.06, -0.125), hinge = Vector3.new(-0.95, 0, 0) },
 		RayOuterL = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(-4.625, 0.052, 0.57), hinge = Vector3.new(-3.18, 0.03, 0.3) },
@@ -362,6 +362,7 @@ local M, V = Config.Move, Config.Wave
 export type Input = {
 	x: number, y: number, z: number, -- where the player wants to go, world space, length 0..1; y from the look and the keys
 	strong: boolean, kick: boolean, down: boolean,
+	strike: number?, tip: number?, -- a blow under water: the yaw it goes to, and how far the look is raised (radians)
 	take: number?, lift: number?, -- both hands at a find: the way the body faces meanwhile; how far it is lifted
 }
 export type Env = {
@@ -479,6 +480,8 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	end
 	if input.take and not top then
 		mode = "take"
+	elseif input.strike and not top and not env.stone then
+		mode = "fight"
 	end
 	s.mode = mode
 
@@ -510,7 +513,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 		local own = if s.riding then s.vy - rose else s.vy - s.rise
 		s.vy = (if own > M.Leap then own else toward(own, lift, 9, dt)) + s.rise
 	else
-		local speed = (if mode == "strong" then M.Strong else M.Under) * slow * (1 + M.Pulse * pulse(mode, s.phase))
+		local speed = (if mode == "strong" then M.Strong else M.Under) * slow * (1 + M.Pulse * pulse(mode, s.phase)) * (if mode == "fight" then Config.Fight.Speed else 1)
 		local rate = if wants > 0.15 then M.Thrust else M.Drag
 		if s.kicked > 0 then
 			rate = 0.6 -- the burst carries on by itself
@@ -540,6 +543,8 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	local before = s.yaw
 	if mode == "take" then
 		s.yaw = turn(s.yaw, input.take :: number, M.Turn * 0.6, dt)
+	elseif mode == "fight" then
+		s.yaw = turn(s.yaw, input.strike :: number, Config.Fight.Rise, dt)
 	elseif flat > 0.15 or (going > 2.5 and not top) then
 		local tx, tz = if flat > 0.15 then input.x else vx, if flat > 0.15 then input.z else vz
 		s.yaw = turn(s.yaw, math.atan2(-tx, -tz), if top then M.TurnTop else M.Turn, dt)
@@ -547,6 +552,8 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	local lie: number
 	if mode == "take" then
 		lie = M.Take.Lie[1] + (M.Take.Lie[2] - M.Take.Lie[1]) * (input.lift or 0)
+	elseif mode == "fight" then
+		lie = math.clamp(-(input.tip or 0), -Config.Fight.Tip, Config.Fight.Tip) -- the blow goes where the look goes
 	elseif mode == "tread" then
 		lie = 0.1
 	elseif mode == "crawl" then
@@ -562,7 +569,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	else
 		lie = math.pi / 2 - math.atan2(s.vy, math.max(going, 0.01))
 	end
-	s.pitch = turn(s.pitch, lie, if s.plunge > 0 then 6.5 else 4.2, dt)
+	s.pitch = turn(s.pitch, lie, if mode == "fight" then Config.Fight.Rise elseif s.plunge > 0 then 6.5 else 4.2, dt)
 	local bank = ((s.yaw - before + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-4)
 	s.roll = turn(s.roll, if top then 0 else math.clamp(bank * 0.22, -0.75, 0.75), 4, dt)
 	return s.vx + env.hx, s.vy, s.vz + env.hz
@@ -774,6 +781,23 @@ local function take(w: { [string]: Angles }, t: number, lift: number)
 	end
 end
 
+-- A blow under water: the legs hold the body against it, one drawn up, one stretched back; arms and chest are the weapon's (CombatClient).
+local function fight(w: { [string]: Angles }, t: number)
+	set(w, "R", 0, 0, 0)
+	set(w, "W", 0, 0, 0)
+	set(w, "N", 0, 0, 0)
+	pair(w, "S", 30, 0, 16)
+	pair(w, "E", 40, 0, 0)
+	pair(w, "W", 0, 0, 0)
+	for i, side in { "R", "L" } do
+		local s = if i == 1 then 1 else -1
+		local own = math.sin(t * 4.2 + i * math.pi)
+		set(w, side .. "H", (if i == 1 then -8 else 46) + 13 * own, 0, s * 13)
+		set(w, side .. "K", (if i == 1 then -34 else -66) - 15 * math.sin(t * 4.2 + i * math.pi - 1), 0, 0)
+		set(w, side .. "A", -30 + 8 * own, 0, 0)
+	end
+end
+
 local function tumble(w: { [string]: Angles }, t: number)
 	set(w, "R", 0, 0, 0)
 	set(w, "W", -26, 14 * math.sin(t * 7), 0)
@@ -820,7 +844,7 @@ local function climb(w: { [string]: Angles }, u: number)
 end
 
 -- how quickly the body goes over into each way of moving
-local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, climb = 22, take = 7 }
+local EASE = { tread = 7, breast = 12, crawl = 20, under = 12, strong = 14, glide = 4.5, sink = 4.5, tumble = 13, leap = 9, climb = 22, take = 7, fight = 13 }
 
 function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles }
 	s.time += dt
@@ -854,12 +878,14 @@ function SwimPose.update(s: State, dt: number, input: Input): { [string]: Angles
 		sink(w, t, input.stone == true)
 	elseif mode == "take" then
 		take(w, t, input.lift or 0)
+	elseif mode == "fight" then
+		fight(w, t)
 	elseif mode == "tumble" then
 		tumble(w, t)
 	else
 		glide(w, t, input.speed)
 	end
-	if mode ~= "climb" and mode ~= "tumble" then
+	if mode ~= "climb" and mode ~= "tumble" and mode ~= "fight" then
 		-- the body bends into a turn, chest and hips after the head
 		w.W[2] += input.turn * 16
 		w.W[3] -= input.turn * 9
@@ -947,8 +973,8 @@ Sites.Sites = {
 		id = "gardens", name = "The Pearl Gardens", line = "The merfolk count them. They will not say why.", guard = "Labbu", region = "reefs",
 		x = 14420, z = -7180, yaw = 0, floor = -62, radius = 150, model = "Gardens",
 		finds = { f("clam", 18, 0, 12), f("clam", -26, 0, 30), f("clam", 44, 0, -34), f("clam", -52, 0, -18), f("red", 30, 0, 47), f("red", -19, 0, -52), f("red", 57, 0, 2), f("dark_clam", -70, 0, -60), f("hoard", 4, 0, -14) },
-		glow = { { x = -52, y = 11, z = -63, tint = 1 }, { x = 78, y = 9, z = 51, tint = 1 }, { x = 16, y = 12, z = 60, tint = 2 }, { x = 51, y = 9, z = 80, tint = 1 }, { x = 45, y = 10, z = 40, tint = 1 }, { x = -46, y = 10, z = 36, tint = 2 }, { x = 77, y = 20, z = -52, tint = 1 }, { x = 51, y = 4, z = -12, tint = 1 }, { x = 54, y = 4, z = -56, tint = 1 }, { x = -41, y = 3, z = -4, tint = 2 }, { x = -35, y = 2, z = -89, tint = 2 }, { x = -80, y = 3, z = -7, tint = 1 } },
-		air = {}, eels = { { x = 34, y = 0.2, z = 40, yaw = 2.4 }, { x = -46, y = 0.2, z = -30, yaw = -0.8 } },
+		glow = { { x = -52, y = 11, z = -63, tint = 1 }, { x = 79, y = 9, z = 48, tint = 1 }, { x = 16, y = 12, z = 60, tint = 2 }, { x = 51, y = 9, z = 80, tint = 1 }, { x = 46, y = 10, z = 36, tint = 1 }, { x = -41, y = 10, z = 46, tint = 2 }, { x = 77, y = 20, z = -52, tint = 1 }, { x = 51, y = 4, z = -12, tint = 1 }, { x = 54, y = 4, z = -56, tint = 1 }, { x = -41, y = 3, z = -4, tint = 2 }, { x = -35, y = 2, z = -89, tint = 2 }, { x = -80, y = 3, z = -7, tint = 1 } },
+		air = {}, eels = { { x = 40, y = 0.2, z = 52, yaw = 2.4 }, { x = -46, y = 0.2, z = -30, yaw = -0.8 } },
 	},
 	{
 		id = "jaeger", name = "The Broken Jaeger", line = "Siren's End buries its ships loudly. Not this one.", region = "cradle",
@@ -2020,29 +2046,32 @@ end
 local ANGLES = CFrame.Angles
 local MOVE: { [string]: ({ { any } }, number, number, number) -> () } = {}
 
--- Three or four strokes, then it glides with its wings a little lifted. Down fast and turned into the water, up slowly and edge first.
+-- One stroke, then a glide with the wings a little lifted; after a few strokes a longer glide. In a hurry it hardly glides.
 function MOVE.turtle(out, t, seed, gait)
 	local k = BEASTS.Kinds.turtle
 	local p = t / k.stroke + seed
 	local rows = math.clamp(math.sin(p * 2 * math.pi / k.strokes) * 2.2 + 0.9 + gait * 2, 0, 1)
-	local a = p * 2 * math.pi
-	local beat = math.sin(a + 0.35 * math.sin(a))
-	local flap, twist = 0.10 + (0.62 * beat - 0.05) * rows, 0.38 * math.cos(a) * rows
-	local body = ANGLES(0.05 * math.cos(a) * rows, 0, 0.03 * math.sin(a * 0.31))
+	local x = math.min(p % 1 / (1 - k.glide * (1 - 0.6 * math.clamp(gait, 0, 1))), 1)
+	local e = math.sin(x * math.pi) ^ 2 * rows -- nothing turns while it glides
+	local a = x * x * (3 - 2 * x) * 2 * math.pi
+	local flap, twist, sweep = 0.12 + 0.62 * math.sin(a) * rows, 0.38 * math.cos(a) * e, 0.14 * math.cos(a) * e
+	local body = ANGLES(0.05 * math.sin(a) * rows, 0, 0.03 * math.sin(p * 1.9))
 	piece(out, "TurtleBody", body)
-	piece(out, "TurtleFlipper", body, ANGLES(0, 0.12 * math.cos(a) * rows, flap) * ANGLES(-twist, 0, 0))
-	piece(out, "TurtleFlipperL", body, ANGLES(0, -0.12 * math.cos(a) * rows, -flap) * ANGLES(-twist, 0, 0))
+	piece(out, "TurtleFlipper", body, ANGLES(0, sweep, flap) * ANGLES(-twist, 0, 0))
+	piece(out, "TurtleFlipperL", body, ANGLES(0, -sweep, -flap) * ANGLES(-twist, 0, 0))
 end
 
--- The beat runs outward: the tip follows the root.
+-- A slow wave runs through the wings: outward, the tip after the root, and from front to back, the front edge ahead of the hind one.
 function MOVE.ray(out, t, seed, gait)
-	local a = (t / BEASTS.Kinds.ray.stroke + seed) * 2 * math.pi
+	local k = BEASTS.Kinds.ray
+	local a = (t / k.stroke + seed) * 2 * math.pi
 	local much = 0.72 + 0.28 * math.sin(a * 0.13 + seed) + gait * 0.3
 	local root, tip = 0.06 + 0.30 * much * math.sin(a), 0.05 + 0.46 * much * math.sin(a - 1.05)
+	local near, far = k.wave * 0.45 * much * math.cos(a), k.wave * much * math.cos(a - 1.05)
 	local body = CFrame.new(0, -0.22 * much * math.sin(a), 0) * ANGLES(0.05 * much * math.cos(a), 0, 0)
 	piece(out, "RayBody", body)
-	piece(out, "RayOuter", piece(out, "RayInner", body, ANGLES(0, 0, root)), ANGLES(-0.10 * math.cos(a), 0, tip))
-	piece(out, "RayOuterL", piece(out, "RayInnerL", body, ANGLES(0, 0, -root)), ANGLES(-0.10 * math.cos(a), 0, -tip))
+	piece(out, "RayOuter", piece(out, "RayInner", body, ANGLES(near, 0, root)), ANGLES(far, 0, tip))
+	piece(out, "RayOuterL", piece(out, "RayInnerL", body, ANGLES(near, 0, -root)), ANGLES(far, 0, -tip))
 end
 
 -- A heavy body: the head hardly moves, the tail does the work.
@@ -3237,7 +3266,19 @@ end
 
 ---------------------------------------------------------------------- hands and keys
 
-local function readInput(human: Humanoid, top: boolean)
+local BLOW = { windup = true, active = true, recovery = true }
+local struck: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
+
+-- Is this one in the middle of a blow, or just out of it? (between two blows the body does not lie down again)
+local function striking(char: Model): boolean
+	local now = os.clock()
+	if BLOW[char:GetAttribute("CombatPhase") :: any] then
+		struck[char] = now
+	end
+	return now - (struck[char] or -math.huge) < Config.Fight.After
+end
+
+local function readInput(char: Model, human: Humanoid, top: boolean)
 	local dir = human.MoveDirection
 	local typing = UserInputService:GetFocusedTextBox() ~= nil
 	local function key(code: Enum.KeyCode): boolean
@@ -3269,6 +3310,12 @@ local function readInput(human: Humanoid, top: boolean)
 	end
 	input.x, input.y, input.z = v.X, v.Y, v.Z
 	input.kick, kickAsked = kickAsked, false
+	-- a blow goes where you look, not to where the body happens to lie
+	if striking(char) then
+		input.strike, input.tip = math.atan2(-look.X, -look.Z), math.asin(math.clamp(look.Y, -1, 1))
+	else
+		input.strike = nil
+	end
 end
 
 ---------------------------------------------------------------------- hands at a find
@@ -3476,7 +3523,7 @@ function Client.step(dt: number)
 	if view.held then
 		env.hx, env.hz = Sites.stream(site, p.X, p.Z)
 	end
-	readInput(human, top)
+	readInput(char, human, top)
 	stepTaking(dt, p)
 	if jumpAsked then
 		jumpAsked = false
@@ -3566,6 +3613,9 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 		if s.at <= 0 then -- a few times a second: strokes do not flicker
 			s.at = 0.25
 			s.mode = guess(root, Sea.height(root.Position.X, root.Position.Z, SeaClock.now()), char:GetAttribute("DiveStone") == true)
+		end
+		if char:GetAttribute("Swim") == "under" and striking(char) then
+			s.mode, s.at = "fight", 0
 		end
 		s.phase = (s.phase + ((M.Cycle :: any)[s.mode] or 0.35) * dt) % 1
 		poseInput.climb, poseInput.strain, poseInput.lift = nil, 0, nil
@@ -5056,6 +5106,18 @@ table.insert(PATCHES, { path = 'ServerScriptService.LootService', hunks = { { [=
 	end -- [ElysiumDiving] end
 ]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CombatServer', hunks = { { [=[
+	local top = 2.2
+]=], [=[
+	local top = 2.2
+	if target.char:GetAttribute("Swim") then -- [ElysiumDiving] a swimmer is met where the body lies
+		local up = target.root.CFrame.UpVector
+		return pos - up * 2.7 * s, pos + up * top * s, 1.0 * s + 0.35
+	end -- [ElysiumDiving] end
+]=] }, { [=[
+	if not f.player then return 0 end
+	local late = ]=], [=[
+	if not f.player or f.char:GetAttribute("Swim") then return 0 end -- [ElysiumDiving] nobody falls in the water
+	local late = ]=] }, { [=[
 function attack(f, kind)
 ]=], [=[
 function attack(f, kind)
@@ -5135,6 +5197,29 @@ local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(Replicat
 ]=], [=[
 local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(ReplicatedStorage.Parkour) -- optional: momentum moves
 local DIVE = ReplicatedStorage:FindFirstChild("Diving") and require(ReplicatedStorage.Diving:WaitForChild("DiveClient")) -- [ElysiumDiving] how swimmers look
+]=] }, { [=[
+		local moveW = 1 - r.fullW
+]=], [=[
+		local moveW = 1 - r.fullW
+		-- [ElysiumDiving] a blow under water: the swimming body gives arms and chest back to the weapon, the legs only for a kick
+		r.waterW = math.clamp((r.waterW or 0) + (r.locoOpts.swim and r.play and not riding and dt / 0.12 or -dt / 0.2), 0, 1)
+		local dryW = r.waterW * r.waterW * (3 - 2 * r.waterW) -- [ElysiumDiving] end
+]=] }, { [=[
+				local cw = mp and r.legW * combatW or 1
+]=], [=[
+				local cw = mp and r.legW * (src and LEG_BLOWS[src] and math.max(combatW, dryW) or combatW) or 1 -- [ElysiumDiving]
+]=] }, { [=[
+				local cw = combatW
+]=], [=[
+				local cw = math.max(combatW, dryW) -- [ElysiumDiving]
+]=] }, { [=[
+((riding and key == "R") and 1 or upperMove)
+]=], [=[
+((riding and key == "R") and 1 or upperMove) * (1 - dryW) -- [ElysiumDiving]
+]=] }, { [=[
+ and (weights.full or 0) < 0.5
+]=], [=[
+ and ((weights.full or 0) < 0.5 or dryW > 0.5) -- [ElysiumDiving]
 ]=] }, { [=[
 char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 ]=], [=[

@@ -10,6 +10,7 @@ local M, V = Config.Move, Config.Wave
 export type Input = {
 	x: number, y: number, z: number, -- where the player wants to go, world space, length 0..1; y from the look and the keys
 	strong: boolean, kick: boolean, down: boolean,
+	strike: number?, tip: number?, -- a blow under water: the yaw it goes to, and how far the look is raised (radians)
 	take: number?, lift: number?, -- both hands at a find: the way the body faces meanwhile; how far it is lifted
 }
 export type Env = {
@@ -127,6 +128,8 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	end
 	if input.take and not top then
 		mode = "take"
+	elseif input.strike and not top and not env.stone then
+		mode = "fight"
 	end
 	s.mode = mode
 
@@ -158,7 +161,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 		local own = if s.riding then s.vy - rose else s.vy - s.rise
 		s.vy = (if own > M.Leap then own else toward(own, lift, 9, dt)) + s.rise
 	else
-		local speed = (if mode == "strong" then M.Strong else M.Under) * slow * (1 + M.Pulse * pulse(mode, s.phase))
+		local speed = (if mode == "strong" then M.Strong else M.Under) * slow * (1 + M.Pulse * pulse(mode, s.phase)) * (if mode == "fight" then Config.Fight.Speed else 1)
 		local rate = if wants > 0.15 then M.Thrust else M.Drag
 		if s.kicked > 0 then
 			rate = 0.6 -- the burst carries on by itself
@@ -188,6 +191,8 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	local before = s.yaw
 	if mode == "take" then
 		s.yaw = turn(s.yaw, input.take :: number, M.Turn * 0.6, dt)
+	elseif mode == "fight" then
+		s.yaw = turn(s.yaw, input.strike :: number, Config.Fight.Rise, dt)
 	elseif flat > 0.15 or (going > 2.5 and not top) then
 		local tx, tz = if flat > 0.15 then input.x else vx, if flat > 0.15 then input.z else vz
 		s.yaw = turn(s.yaw, math.atan2(-tx, -tz), if top then M.TurnTop else M.Turn, dt)
@@ -195,6 +200,8 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	local lie: number
 	if mode == "take" then
 		lie = M.Take.Lie[1] + (M.Take.Lie[2] - M.Take.Lie[1]) * (input.lift or 0)
+	elseif mode == "fight" then
+		lie = math.clamp(-(input.tip or 0), -Config.Fight.Tip, Config.Fight.Tip) -- the blow goes where the look goes
 	elseif mode == "tread" then
 		lie = 0.1
 	elseif mode == "crawl" then
@@ -210,7 +217,7 @@ function Move.step(s: State, input: Input, env: Env, dt: number): (number, numbe
 	else
 		lie = math.pi / 2 - math.atan2(s.vy, math.max(going, 0.01))
 	end
-	s.pitch = turn(s.pitch, lie, if s.plunge > 0 then 6.5 else 4.2, dt)
+	s.pitch = turn(s.pitch, lie, if mode == "fight" then Config.Fight.Rise elseif s.plunge > 0 then 6.5 else 4.2, dt)
 	local bank = ((s.yaw - before + math.pi) % (2 * math.pi) - math.pi) / math.max(dt, 1e-4)
 	s.roll = turn(s.roll, if top then 0 else math.clamp(bank * 0.22, -0.75, 0.75), 4, dt)
 	return s.vx + env.hx, s.vy, s.vz + env.hz

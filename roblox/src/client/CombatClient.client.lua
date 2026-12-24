@@ -686,6 +686,9 @@ RunService.PreSimulation:Connect(function(dt)
 
 		local combatW = 1 - (weights.full or 0)
 		local moveW = 1 - r.fullW
+		-- [ElysiumDiving] a blow under water: the swimming body gives arms and chest back to the weapon, the legs only for a kick
+		r.waterW = math.clamp((r.waterW or 0) + (r.locoOpts.swim and r.play and not riding and dt / 0.12 or -dt / 0.2), 0, 1)
+		local dryW = r.waterW * r.waterW * (3 - 2 * r.waterW) -- [ElysiumDiving] end
 		-- whose legs: the movement layer's (its feet stand on the ground, stance included), a
 		-- clip's while it plays, shared when you strike on the move; a kick or knee always has its own
 		local src = r.play and r.play.move and r.play.move.src
@@ -707,13 +710,13 @@ RunService.PreSimulation:Connect(function(dt)
 			local result
 			if LEGS[key] and not riding then
 				result = mp and ANIM.toJoint(joint, mp) or CFrame.identity
-				local cw = mp and r.legW * combatW or 1
+				local cw = mp and r.legW * (src and LEG_BLOWS[src] and math.max(combatW, dryW) or combatW) or 1 -- [ElysiumDiving]
 				if cw > 0.001 then
 					scratchAngles[1], scratchAngles[2], scratchAngles[3] = cx, cy, cz
 					result = result:Lerp(ANIM.toJoint(joint, scratchAngles), cw)
 				end
 			else
-				local cw = combatW
+				local cw = math.max(combatW, dryW) -- [ElysiumDiving]
 				if riding and (LEGS[key] or key == "R" or not r.play and r.guardMode == "off") then cw = 0 end
 				local combat = CFrame.identity
 				if cw > 0.001 and (cx ~= 0 or cy ~= 0 or cz ~= 0) then
@@ -721,7 +724,7 @@ RunService.PreSimulation:Connect(function(dt)
 					combat = ANIM.toJoint(joint, scratchAngles)
 				end
 				result = combat
-				local mw = moveW * ((riding and key == "R") and 1 or upperMove)
+				local mw = moveW * ((riding and key == "R") and 1 or upperMove) * (1 - dryW) -- [ElysiumDiving]
 				if mp and mw > 0 then
 					scratchAngles[1], scratchAngles[2], scratchAngles[3] = mp[1] * mw, mp[2] * mw, mp[3] * mw
 					result = ANIM.toJoint(joint, scratchAngles) * combat
@@ -745,7 +748,7 @@ RunService.PreSimulation:Connect(function(dt)
 		-- two-handed weapons: the left hand finds the shaft --------------------------
 		local p = r.play
 		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed and not LAYERS.casting(char)
-			and not (p and ((p.move and p.move.lhFree) or p.clip.full)) and (weights.full or 0) < 0.5
+			and not (p and ((p.move and p.move.lhFree) or p.clip.full)) and ((weights.full or 0) < 0.5 or dryW > 0.5) -- [ElysiumDiving]
 		if p and p.clip.free then wantIK = false end -- the technique gives this hand its own job
 		r.ikW += ((wantIK and 1 or 0) - r.ikW) * (1 - math.exp(-14 * dt))
 		if r.ikW > 0.02 and w and w.LeftHand and r.joints.LS and r.joints.LE then

@@ -2,7 +2,7 @@
 DiveLife gives every piece its size, so the shapes only have to be right among themselves. Snout and fore side look to -Z; the bell's top to +Y."""
 import math
 import numpy as np
-from kit import Mesh, _ico, join, outward, quads, ribbon, tube
+from kit import Mesh, _ico, join, noise, outward, quads, ribbon, tube
 
 
 def one_fish(size, at, seed):
@@ -134,33 +134,53 @@ def ray_outer():
     return [plate([[(3.15, .03, -.64), (3.10, .03, 1.22)], [(4.0, .03, .02), (3.85, .03, 1.20)], [(4.9, .02, .62), (4.65, .02, 1.36)], [(5.7, .02, 1.22), (5.5, .02, 1.62)], [(6.15, .02, 1.75), (6.12, .02, 1.78)]], .11, RAY, UNDER, shoulder)]
 
 
-def slabs(P):  # a mottled hide
-    return .62 + .30 * cells(P, .62, 11, .45, .35) + .30 * np.clip(np.sin(P[..., 2] * 2.1 + .5 * np.sin(P[..., 1] * 2.4)) * 1.6, -1, 1) * .5 + .10 * np.sign(np.sin(P[..., 2] * 9) * np.sin(P[..., 1] * 9))
+DEEP_, PALE_ = (.40, .45, .40), (1.0, 1.0, .88)
 
 
-DEEP_, PALE_ = (.32, .33, .30), (.66, .66, .56)
+def blots(P):
+    """Broad painted blotches on back and flanks, none on the belly."""
+    n = noise(P * (1, 1.15, .9) + (3.1, 7.7, 1.3), .95, 2); k = np.clip((n - .02) / .07, 0, 1) - .7 * np.clip((-n - .15) / .07, 0, 1); return 1 - .46 * k * np.clip((P[..., 1] + .75) / .5, 0, 1)
 
 
-def fin(points, C=(.24, .25, .23)):
-    """A thin fin: foot and rim rows, folded like a fan."""
-    a, b = (np.asarray(q, float) for q in points); n = len(a); t = np.linspace(0, 1, 3)[:, None, None]; P = a[None] * (1 - t) + b[None] * t; c = np.array(C) * (.75 + .5 * (np.arange(n) % 2))[None, :, None] * np.array([1.1, 1, .7])[:, None, None]
-    return quads(P, 2, n - 1, None, "fish", True, c)
+def bass_skin(z, *rest, **o):
+    """The body, with rows close enough for the blotches to have an edge."""
+    q = np.sort(np.concatenate([z, (np.array(z[1:]) + z[:-1]) / 2])); y = o.pop("y", None); return loft(q, *(np.interp(q, z, r) for r in rest), 0 if y is None else np.interp(q, z, y), 22, two(DEEP_, PALE_, -.12, .40, blots))
+
+
+def bass_eye(x, y, z):
+    """A pale ring, a dark middle and a small glint above it."""
+    ball = lambda r, d, c, n=1: Mesh(_ico(n) * np.array(r) + (x + d[0], y + d[1], z + d[2]), None, None, np.array(c, float), "fish", True)
+    one = [ball((.09, .175, .175), (0, 0, 0), (.62, .62, .48)), ball((.10, .125, .125), (.045, 0, 0), (.03, .04, .05)), ball((.025, .032, .032), (.13, .05, -.045), (1, 1, 1), 0)]; return one + [mirror(m) for m in one]
+
+
+def fin(a, b, C=(.30, .34, .31), rows=2):
+    """A thin fin: foot and rim rows, every second ray a little darker, paler to the rim."""
+    a, b = np.asarray(a, float), np.asarray(b, float); n = len(a); t = np.linspace(0, 1, rows + 1)[:, None, None]
+    return quads(a[None] * (1 - t) + b[None] * t, rows, n - 1, None, "fish", True, np.array(C) * (.84 + .32 * (np.arange(n) % 2))[None, :, None] * (.85 + .55 * t))
+
+
+def crest(z):
+    """The one fin of its back, from the neck to the tail: a row of spines, then a soft round sail. Front and middle piece each carry their half and meet at the hinge."""
+    foot = np.interp(z, [-1.7, -1.3, -.8, .2, .9, 1.4, 1.8, 2.2], [1.22, 1.34, 1.40, 1.36, 1.14, .88, .70, .52]) - .10
+    rise = np.interp(z, [-1.7, -1.45, -1.0, -.4, .2, .5, 1.0, 1.5, 1.9, 2.2], [.0, .50, .74, .70, .56, .55, .78, .84, .60, .12]); spine = np.arange(len(z)) % 2; rise = rise * np.where(z < .35, .84 + .16 * (1 - spine), 1)
+    return fin(np.c_[z * 0, foot, z], np.c_[z * 0, foot + .10 + rise, z + .12 + .42 * rise])
 
 
 def bass_front():
-    head = loft([-3.45, -3.3, -2.9, -2.5, -2.1, -1.7, -1.3, -.8, -.3, .2, .8], [.18, .42, .70, .84, .93, .98, 1.0, .985, .95, .88, .74], [.16, .36, .74, .98, 1.16, 1.29, 1.38, 1.44, 1.46, 1.40, 1.16], [.22, .52, .82, .94, 1.03, 1.09, 1.12, 1.12, 1.10, 1.04, .88], [-.22, -.20, -.10, -.03, 0, 0, 0, 0, 0, 0, 0], 20, two(DEEP_, PALE_, -.35, .5, slabs))
-    lip = tube([(-.62, -.42, -2.75), (-.44, -.36, -3.25), (0, -.33, -3.56), (.44, -.36, -3.25), (.62, -.42, -2.75)], .11, .11, 6, "fish", (.50, .50, .43)); z = np.linspace(-1.5, .3, 6)
-    top = fin((np.c_[z * 0, np.interp(z, [-1.5, .3], [1.28, 1.34]), z], np.c_[z * 0, 1.95 + .22 * (np.arange(6) % 2), z + .35])); a = np.linspace(-.6, .9, 6); side = fin((np.c_[np.full(6, .94), -.35 + a * .22, -1.15 + a * 0], np.c_[1.55 + .1 * np.cos(a), -.45 + a * .85, .15 - .35 * np.abs(a)]))
-    under = fin((np.c_[np.full(4, .35), np.full(4, -.98), np.linspace(-1.5, -.9, 4)], np.c_[np.full(4, .62), np.linspace(-1.75, -1.5, 4), np.linspace(-1.0, -.2, 4)])); return [head, lip, top, side, mirror(side), under, mirror(under), *eyes(.70, .42, -2.62, .15)]
+    head = bass_skin([-3.45, -3.3, -2.9, -2.5, -2.1, -1.7, -1.3, -.8, -.3, .2, .8], [.18, .42, .70, .84, .93, .98, 1.0, .985, .95, .88, .74], [.16, .36, .74, .98, 1.16, 1.29, 1.38, 1.44, 1.46, 1.40, 1.16], [.22, .52, .82, .94, 1.03, 1.09, 1.12, 1.12, 1.10, 1.04, .88], y=[-.22, -.20, -.10, -.03, 0, 0, 0, 0, 0, 0, 0])
+    lip = tube([(-.62, -.42, -2.75), (-.44, -.36, -3.25), (0, -.33, -3.56), (.44, -.36, -3.25), (.62, -.42, -2.75)], .11, .11, 6, "fish", (.62, .62, .54))
+    side = plate([[(.78, -.22, -1.30), (.78, -.66, -.95)], [(1.12, -.26, -1.02), (1.06, -.82, -.52)], [(1.42, -.36, -.56), (1.30, -.94, -.10)], [(1.60, -.52, -.02), (1.46, -.90, .22)], [(1.62, -.66, .30), (1.58, -.76, .34)]], .09, (.30, .35, .34), (.52, .55, .50), lambda P: .86 + .14 * np.sign(np.sin(P[..., 1] * 16)))
+    under = plate([[(.24, -.86, -1.75), (.24, -.92, -1.15)], [(.46, -1.28, -1.45), (.42, -1.26, -.80)], [(.62, -1.62, -.98), (.56, -1.50, -.55)], [(.64, -1.66, -.70), (.62, -1.62, -.56)]], .08, (.34, .39, .37), (.52, .55, .50))
+    return [head, lip, crest(np.linspace(-1.7, .2, 13)), side, mirror(side), under, mirror(under), *bass_eye(.735, .42, -2.60)]
 
 
 def bass_middle():
-    z = np.linspace(.1, 2.1, 7); body = loft([-.4, .1, .5, .9, 1.4, 1.8, 2.3], [.91, .885, .835, .75, .60, .48, .35], [1.41, 1.405, 1.32, 1.18, .92, .73, .50], [1.05, 1.045, .99, .90, .74, .61, .45], 0, 20, two(DEEP_, PALE_, -.35, .5, slabs))
-    top = fin((np.c_[z * 0, np.interp(z, [.1, 2.1], [1.32, .55]), z], np.c_[z * 0, np.interp(z, [.1, 1.2, 2.1], [2.0, 1.95, 1.05]) + .15 * (np.arange(7) % 2), z + .5])); y = np.linspace(.9, 1.9, 5); low = fin((np.c_[y * 0, np.interp(y, [.9, 1.9], [-.86, -.5]), y], np.c_[y * 0, np.interp(y, [.9, 1.9], [-1.55, -1.15]), y + .6])); return [body, top, low]
+    body = bass_skin([-.4, .1, .5, .9, 1.4, 1.8, 2.3], [.91, .885, .835, .75, .60, .48, .35], [1.41, 1.405, 1.32, 1.18, .92, .73, .50], [1.05, 1.045, .99, .90, .74, .61, .45]); y = np.linspace(.75, 1.95, 8); k = np.sin(np.linspace(.35, 2.9, 8)) ** .6
+    return [body, crest(np.linspace(.2, 2.2, 12)), fin(np.c_[y * 0, np.interp(y, [.75, 1.95], [-.82, -.46]), y], np.c_[y * 0, np.interp(y, [.75, 1.95], [-.95, -.55]) - .72 * k, y + .18 + .42 * k])]
 
 
 def bass_tail():
-    a = np.linspace(-1, 1, 9); stem = loft([1.7, 2.1, 2.5, 2.9], [.46, .41, .27, .12], [.70, .59, .46, .42], [.58, .50, .42, .40], 0, 16, two(DEEP_, PALE_, -.35, .5, slabs)); return [stem, fin((np.c_[a * 0, a * .42, np.full(9, 2.8)], np.c_[a * 0, a * 1.22, 4.15 - .28 * a ** 4]))]
+    a = np.linspace(-1, 1, 15); stem = bass_skin([1.7, 2.1, 2.5, 2.9], [.46, .41, .27, .12], [.70, .59, .46, .42], [.58, .50, .42, .40]); return [stem, fin(np.c_[a * 0, a * .42, np.full(15, 2.7)], np.c_[a * 0, a * 1.20, 4.18 - .30 * np.abs(a) ** 3], rows=3)]
 
 
 HINGES = {"TurtleBody": (0, 0, 0), "TurtleFlipper": (1.2, 0, -1.1), "RayBody": (0, 0, 0), "RayInner": (.95, 0, 0), "RayOuter": (3.18, .03, .3), "BassFront": (0, 0, .2), "BassMiddle": (0, 0, .2), "BassTail": (0, 0, 2.1)}

@@ -89,29 +89,32 @@ end
 local ANGLES = CFrame.Angles
 local MOVE: { [string]: ({ { any } }, number, number, number) -> () } = {}
 
--- Three or four strokes, then it glides with its wings a little lifted. Down fast and turned into the water, up slowly and edge first.
+-- One stroke, then a glide with the wings a little lifted; after a few strokes a longer glide. In a hurry it hardly glides.
 function MOVE.turtle(out, t, seed, gait)
 	local k = BEASTS.Kinds.turtle
 	local p = t / k.stroke + seed
 	local rows = math.clamp(math.sin(p * 2 * math.pi / k.strokes) * 2.2 + 0.9 + gait * 2, 0, 1)
-	local a = p * 2 * math.pi
-	local beat = math.sin(a + 0.35 * math.sin(a))
-	local flap, twist = 0.10 + (0.62 * beat - 0.05) * rows, 0.38 * math.cos(a) * rows
-	local body = ANGLES(0.05 * math.cos(a) * rows, 0, 0.03 * math.sin(a * 0.31))
+	local x = math.min(p % 1 / (1 - k.glide * (1 - 0.6 * math.clamp(gait, 0, 1))), 1)
+	local e = math.sin(x * math.pi) ^ 2 * rows -- nothing turns while it glides
+	local a = x * x * (3 - 2 * x) * 2 * math.pi
+	local flap, twist, sweep = 0.12 + 0.62 * math.sin(a) * rows, 0.38 * math.cos(a) * e, 0.14 * math.cos(a) * e
+	local body = ANGLES(0.05 * math.sin(a) * rows, 0, 0.03 * math.sin(p * 1.9))
 	piece(out, "TurtleBody", body)
-	piece(out, "TurtleFlipper", body, ANGLES(0, 0.12 * math.cos(a) * rows, flap) * ANGLES(-twist, 0, 0))
-	piece(out, "TurtleFlipperL", body, ANGLES(0, -0.12 * math.cos(a) * rows, -flap) * ANGLES(-twist, 0, 0))
+	piece(out, "TurtleFlipper", body, ANGLES(0, sweep, flap) * ANGLES(-twist, 0, 0))
+	piece(out, "TurtleFlipperL", body, ANGLES(0, -sweep, -flap) * ANGLES(-twist, 0, 0))
 end
 
--- The beat runs outward: the tip follows the root.
+-- A slow wave runs through the wings: outward, the tip after the root, and from front to back, the front edge ahead of the hind one.
 function MOVE.ray(out, t, seed, gait)
-	local a = (t / BEASTS.Kinds.ray.stroke + seed) * 2 * math.pi
+	local k = BEASTS.Kinds.ray
+	local a = (t / k.stroke + seed) * 2 * math.pi
 	local much = 0.72 + 0.28 * math.sin(a * 0.13 + seed) + gait * 0.3
 	local root, tip = 0.06 + 0.30 * much * math.sin(a), 0.05 + 0.46 * much * math.sin(a - 1.05)
+	local near, far = k.wave * 0.45 * much * math.cos(a), k.wave * much * math.cos(a - 1.05)
 	local body = CFrame.new(0, -0.22 * much * math.sin(a), 0) * ANGLES(0.05 * much * math.cos(a), 0, 0)
 	piece(out, "RayBody", body)
-	piece(out, "RayOuter", piece(out, "RayInner", body, ANGLES(0, 0, root)), ANGLES(-0.10 * math.cos(a), 0, tip))
-	piece(out, "RayOuterL", piece(out, "RayInnerL", body, ANGLES(0, 0, -root)), ANGLES(-0.10 * math.cos(a), 0, -tip))
+	piece(out, "RayOuter", piece(out, "RayInner", body, ANGLES(near, 0, root)), ANGLES(far, 0, tip))
+	piece(out, "RayOuterL", piece(out, "RayInnerL", body, ANGLES(near, 0, -root)), ANGLES(far, 0, -tip))
 end
 
 -- A heavy body: the head hardly moves, the tail does the work.

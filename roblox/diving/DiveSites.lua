@@ -58,8 +58,8 @@ Sites.Sites = {
 		id = "gardens", name = "The Pearl Gardens", line = "The merfolk count them. They will not say why.", guard = "Labbu", region = "reefs",
 		x = 14420, z = -7180, yaw = 0, floor = -62, radius = 150, model = "Gardens",
 		finds = { f("clam", 18, 0, 12), f("clam", -26, 0, 30), f("clam", 44, 0, -34), f("clam", -52, 0, -18), f("red", 30, 0, 47), f("red", -19, 0, -52), f("red", 57, 0, 2), f("dark_clam", -70, 0, -60), f("hoard", 4, 0, -14) },
-		glow = { { x = -52, y = 11, z = -63, tint = 1 }, { x = 78, y = 9, z = 51, tint = 1 }, { x = 16, y = 12, z = 60, tint = 2 }, { x = 51, y = 9, z = 80, tint = 1 }, { x = 45, y = 10, z = 40, tint = 1 }, { x = -46, y = 10, z = 36, tint = 2 }, { x = 77, y = 20, z = -52, tint = 1 }, { x = 51, y = 4, z = -12, tint = 1 }, { x = 54, y = 4, z = -56, tint = 1 }, { x = -41, y = 3, z = -4, tint = 2 }, { x = -35, y = 2, z = -89, tint = 2 }, { x = -80, y = 3, z = -7, tint = 1 } },
-		air = {}, eels = { { x = 34, y = 0.2, z = 40, yaw = 2.4 }, { x = -46, y = 0.2, z = -30, yaw = -0.8 } },
+		glow = { { x = -52, y = 11, z = -63, tint = 1 }, { x = 79, y = 9, z = 48, tint = 1 }, { x = 16, y = 12, z = 60, tint = 2 }, { x = 51, y = 9, z = 80, tint = 1 }, { x = 46, y = 10, z = 36, tint = 1 }, { x = -41, y = 10, z = 46, tint = 2 }, { x = 77, y = 20, z = -52, tint = 1 }, { x = 51, y = 4, z = -12, tint = 1 }, { x = 54, y = 4, z = -56, tint = 1 }, { x = -41, y = 3, z = -4, tint = 2 }, { x = -35, y = 2, z = -89, tint = 2 }, { x = -80, y = 3, z = -7, tint = 1 } },
+		air = {}, eels = { { x = 40, y = 0.2, z = 52, yaw = 2.4 }, { x = -46, y = 0.2, z = -30, yaw = -0.8 } },
 	},
 	{
 		id = "jaeger", name = "The Broken Jaeger", line = "Siren's End buries its ships loudly. Not this one.", region = "cradle",

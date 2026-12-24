@@ -144,6 +144,18 @@ table.insert(PATCHES, { path = 'ServerScriptService.LootService', hunks = { { [=
 	end -- [ElysiumDiving] end
 ]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CombatServer', hunks = { { [=[
+	local top = 2.2
+]=], [=[
+	local top = 2.2
+	if target.char:GetAttribute("Swim") then -- [ElysiumDiving] a swimmer is met where the body lies
+		local up = target.root.CFrame.UpVector
+		return pos - up * 2.7 * s, pos + up * top * s, 1.0 * s + 0.35
+	end -- [ElysiumDiving] end
+]=] }, { [=[
+	if not f.player then return 0 end
+	local late = ]=], [=[
+	if not f.player or f.char:GetAttribute("Swim") then return 0 end -- [ElysiumDiving] nobody falls in the water
+	local late = ]=] }, { [=[
 function attack(f, kind)
 ]=], [=[
 function attack(f, kind)
@@ -223,6 +235,29 @@ local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(Replicat
 ]=], [=[
 local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(ReplicatedStorage.Parkour) -- optional: momentum moves
 local DIVE = ReplicatedStorage:FindFirstChild("Diving") and require(ReplicatedStorage.Diving:WaitForChild("DiveClient")) -- [ElysiumDiving] how swimmers look
+]=] }, { [=[
+		local moveW = 1 - r.fullW
+]=], [=[
+		local moveW = 1 - r.fullW
+		-- [ElysiumDiving] a blow under water: the swimming body gives arms and chest back to the weapon, the legs only for a kick
+		r.waterW = math.clamp((r.waterW or 0) + (r.locoOpts.swim and r.play and not riding and dt / 0.12 or -dt / 0.2), 0, 1)
+		local dryW = r.waterW * r.waterW * (3 - 2 * r.waterW) -- [ElysiumDiving] end
+]=] }, { [=[
+				local cw = mp and r.legW * combatW or 1
+]=], [=[
+				local cw = mp and r.legW * (src and LEG_BLOWS[src] and math.max(combatW, dryW) or combatW) or 1 -- [ElysiumDiving]
+]=] }, { [=[
+				local cw = combatW
+]=], [=[
+				local cw = math.max(combatW, dryW) -- [ElysiumDiving]
+]=] }, { [=[
+((riding and key == "R") and 1 or upperMove)
+]=], [=[
+((riding and key == "R") and 1 or upperMove) * (1 - dryW) -- [ElysiumDiving]
+]=] }, { [=[
+ and (weights.full or 0) < 0.5
+]=], [=[
+ and ((weights.full or 0) < 0.5 or dryW > 0.5) -- [ElysiumDiving]
 ]=] }, { [=[
 char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
 ]=], [=[

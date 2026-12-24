@@ -161,3 +161,12 @@ for _, kit in { env({}).kit, skins } do for _, goal in { 25, 60, 110, 178 } do
 	end
 	check(told, "told")
 end end
+
+do -- a blow under water: the body comes upright, turned to the look and tipped after it, whatever way it lay
+	local s = Move.new()
+	local env = { y = -30, surface = 0, level = 0, slope = 0, slopeX = 0, slopeZ = -1, cx = 0, cz = 0, hx = 0, hz = 0, floor = -400, load = 0, armour = 0, extra = 0, speed = 1, stone = false }
+	for _ = 1, 120 do Move.step(s, { x = 0, y = 0, z = -1, strong = false, kick = false, down = false }, env, 1 / 60) end
+	check(s.pitch > 1.2, "a swimmer lies along the way")
+	for _ = 1, 20 do Move.step(s, { x = 0, y = 0, z = -1, strong = false, kick = false, down = false, strike = 1, tip = -0.4 }, env, 1 / 60) end
+	check(s.mode == "fight" and math.abs(s.pitch - 0.4) < 0.08 and math.abs(s.yaw - 1) < 0.08, "a blow goes where the look goes")
+end

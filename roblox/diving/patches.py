@@ -43,6 +43,8 @@ PATCHES = [
     ]),
     ("ServerScriptService.LootService", [hunk('src/server/LootService.lua', "	local spot = hit and hit.Position or position\n", "	if not hit then -- [ElysiumDiving]", END)]),
     ("ServerScriptService.CombatServer", [
+        hunk(C, "	local top = 2.2\n", '	if target.char:GetAttribute("Swim") then', END),
+        line(C, "	if not f.player then return 0 end\n	local late = ", '	if not f.player or f.char:GetAttribute("Swim") then return 0 end -- [ElysiumDiving] nobody falls in the water\n	local late = '),
         hunk(C, "function attack(f, kind)\n", '	local swim = f.char:GetAttribute("Swim")', END),
         line(C, "		if inAir and set.Air then\n", "		if not swim and inAir and set.Air then -- [ElysiumDiving]\n"),
         line(C, "		elseif t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed) then\n",
@@ -54,6 +56,11 @@ PATCHES = [
     ("StarterPlayer.StarterPlayerScripts.AdminClient", [hunk('src/client/AdminClient.client.lua', "	end -- [ElysiumLore] end\n", "	-- [ElysiumDiving]", END)]),
     ("StarterPlayer.StarterPlayerScripts.CombatClient", [
         hunk(K, 'local PARKOUR = ReplicatedStorage:FindFirstChild("Parkour") and require(ReplicatedStorage.Parkour) -- optional: momentum moves\n', "local DIVE = ", "how swimmers look\n"),
+        hunk(K, "		local moveW = 1 - r.fullW\n", "		-- [ElysiumDiving] a blow", END),
+        line(K, "				local cw = mp and r.legW * combatW or 1\n", "				local cw = mp and r.legW * (src and LEG_BLOWS[src] and math.max(combatW, dryW) or combatW) or 1 -- [ElysiumDiving]\n"),
+        line(K, "				local cw = combatW\n", "				local cw = math.max(combatW, dryW) -- [ElysiumDiving]\n"),
+        line(K, "((riding and key == \"R\") and 1 or upperMove)\n", "((riding and key == \"R\") and 1 or upperMove) * (1 - dryW) -- [ElysiumDiving]\n"),
+        line(K, " and (weights.full or 0) < 0.5\n", " and ((weights.full or 0) < 0.5 or dryW > 0.5) -- [ElysiumDiving]\n"),
         hunk(K, 'char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")\n', "			opts.swim = ", ONE),
     ]),
 ]
