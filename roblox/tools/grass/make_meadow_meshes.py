@@ -11,6 +11,9 @@ Shapes (each one MeshPart, exactly 1 x 1 x 1 so MeshPart.Size sets its size; the
   Broad1..2   120 wide blades, about 11 studs wide: the middle distance
   Horizon1..2 130 ragged blades, 34 studs wide: from there to the horizon, never moves
 
+Weeds (own colours in the vertices, Part.Color stays near white): Dock, Thistle, Nettle, Parsley, Bracken,
+Bramble, Dandelion, Mullein, Poppy; and Lawn1..2, short even turf with clover for kept places.
+
 Colour is in the vertices (root to tip, a little different per blade) and multiplies Part.Color, so depth
 costs nothing. Normals point up, so grass and ground take the same light.
 Writes JSON for meadow_preview.py: { name: { v, n, c, tris } } with flat triangle lists.
@@ -63,7 +66,7 @@ class Mesh:
     def done(self):
         """Stretches the mesh to exactly 1 x 1 x 1 (roots at the bottom) and returns flat lists."""
         ps = [c[0] for t in self.t for c in t]
-        ex, ez = (max(abs(p[k]) for p in ps) * 2 for k in (0, 2))
+        ex, ez = [max(max(abs(p[k]) for p in ps) * 2 for k in (0, 2))] * 2 if isinstance(self, Weed) else [max(abs(p[k]) for p in ps) * 2 for k in (0, 2)]
         top = max(p[1] for p in ps)
         v, n, c = [], [], []
         for t in self.t:
@@ -71,7 +74,7 @@ class Mesh:
                 v += [round(p[0] / ex, 4), round(p[1] / top, 4), round(p[2] / ez, 4)]
                 n += [round(a, 3) for a in q]
                 c += [round(min(1, a), 3) for a in k]
-        return dict(v=v, n=n, c=c, tris=len(self.t))
+        return dict(v=v, n=n, c=c, tris=len(self.t), size=[round(max(ex, ez), 3), round(top, 3)])
 
 
 def disc(rng, n, r):
@@ -134,6 +137,182 @@ def stand(seed):
     return m.done()
 
 
+# ---- weeds: every leaf is a folded diamond (4 triangles seen from both sides), every stem a thin strip -----------------
+def rgb(r, g, b):
+    return (r / 255, g / 255, b / 255)
+
+
+class Weed(Mesh):
+    def __init__(self, seed):
+        super().__init__()
+        self.rng = random.Random(seed)
+
+    def both(self, a, b, c):
+        self.tri(a, b, c)
+        self.tri(c, b, a)
+
+    def leaf(self, at, way, length, width, col, rise=.3, droop=.25, dark=.6):
+        """A leaf from point `at` in direction `way` (angle), rising then drooping, creased along the middle."""
+        c, s = math.cos(way), math.sin(way)
+        x, y, z = at
+        mid = (x + c * length * .5, y + rise * length, z + s * length * .5)
+        end = (x + c * length, y + (rise - droop) * length, z + s * length)
+        w = width / 2
+        l, r = ((mid[0] - s * w * k, mid[1] + w * .25, mid[2] + c * w * k) for k in (1, -1))
+        n = lambda k: unit((-s * k * .35 + c * .1, 1, c * k * .35 + s * .1))
+        lo, hi = tuple(v * dark for v in col), col
+        p, m, q = (at, (0, 1, 0), lo), (mid, (0, 1, 0), tuple(v * .82 for v in col)), (end, (0, 1, 0), hi)
+        for v, k in ((l, 1), (r, -1)):
+            e = (v, n(k), hi)
+            self.both(p, m, e)
+            self.both(m, q, e)
+
+    def stem(self, a, b, w, col, dark=.6):
+        for ox, oz in ((w / 2, 0), (0, w / 2)):
+            n = (0, 1, 0)
+            lo = tuple(v * dark for v in col)
+            p, q = ((a[0] - ox, a[1], a[2] - oz), n, lo), ((a[0] + ox, a[1], a[2] + oz), n, lo)
+            self.both(p, q, (b, n, col))
+
+    def head(self, at, r, h, col, top=None, n=5):
+        """A flower: a low cone with its point up (or down when h < 0)."""
+        x, y, z = at
+        a0 = self.rng.random() * math.tau
+        rim = [((x + math.cos(a0 + i / n * math.tau) * r, y, z + math.sin(a0 + i / n * math.tau) * r), (0, 1, 0), col) for i in range(n)]
+        tip = ((x, y + h, z), (0, 1, 0), top or col)
+        for i in range(n):
+            self.both(rim[i], rim[(i + 1) % n], tip)
+
+
+def dock(seed):  # broad leaves on the ground, a rusty seed spike
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(9):
+        m.leaf((0, .05, 0), i * 2.4, r.uniform(1.1, 1.7), r.uniform(.5, .72), rgb(104, 138, 66), r.uniform(.35, .7), r.uniform(.3, .6))
+    for k in range(2):
+        a, h = r.random() * 6.28, r.uniform(2, 2.6)
+        top = (math.cos(a) * .4, h, math.sin(a) * .4)
+        m.stem((0, 0, 0), top, .1, rgb(150, 96, 62))
+        for i in range(5):
+            t = .5 + i * .11
+            m.head((top[0] * t, h * t, top[2] * t), .16 - i * .015, .3, rgb(158, 88, 58), rgb(186, 116, 74), 4)
+    return m.done()
+
+
+def thistle(seed):
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(7):
+        m.leaf((0, .05, 0), i * 2.4, r.uniform(1.0, 1.5), .42, rgb(118, 142, 100), .3, .3)
+    for k in range(3):
+        a, h = k * 2.1 + r.random(), r.uniform(1.9, 2.9)
+        top = (math.cos(a) * .5, h, math.sin(a) * .5)
+        m.stem((0, 0, 0), top, .1, rgb(112, 136, 96))
+        for i in range(5):
+            t = .25 + i * .15
+            m.leaf((top[0] * t, h * t, top[2] * t), a + i * 2.4, 1.0 - i * .12, .26, rgb(124, 148, 104), .45, .1)
+        m.head(top, .13, -.2, rgb(110, 128, 92))
+        m.head((top[0], top[1] + .22, top[2]), .2, -.24, rgb(176, 96, 176), rgb(128, 70, 140))
+    return m.done()
+
+
+def nettle(seed):
+    m, r = Weed(seed), random.Random(seed + 1)
+    for k in range(6):
+        a, d, h = k * 2.4, .12 + .11 * k, r.uniform(1.5, 2.3)
+        x, z = math.cos(a) * d, math.sin(a) * d
+        top = (x * 1.35, h, z * 1.35)
+        m.stem((x, 0, z), top, .08, rgb(92, 112, 62))
+        for i in range(4):
+            t = .3 + i * .22
+            for s in (0, math.pi):
+                m.leaf((x * (1 + .35 * t), h * t, z * (1 + .35 * t)), k + i * 1.57 + s, 1.0 - i * .13, .55, rgb(70, 116, 60), .12, .38)
+    return m.done()
+
+
+def parsley(seed):  # tall white umbels
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(6):
+        m.leaf((0, .1, 0), i * 2.4, r.uniform(.8, 1.2), .4, rgb(108, 146, 82), .5, .3)
+    for k in range(3):
+        a, h = k * 2.1 + r.random(), r.uniform(2.1, 3.0)
+        fork = (math.cos(a) * .3, h * .68, math.sin(a) * .3)
+        m.stem((0, 0, 0), fork, .09, rgb(120, 146, 92))
+        for i in range(4):
+            b, d = a + i * 1.6, .42
+            p = (fork[0] + math.cos(b) * d, h + r.uniform(-.15, .1), fork[2] + math.sin(b) * d)
+            m.stem(fork, p, .05, rgb(132, 156, 100), .8)
+            m.head(p, .27, .12, rgb(196, 204, 176), rgb(232, 232, 218), 6)
+    return m.done()
+
+
+def bracken(seed):
+    m, r = Weed(seed), random.Random(seed + 1)
+    for k in range(7):
+        a, reach, h = k * 2.4, r.uniform(1.2, 1.9), r.uniform(1.4, 2.1)
+        c, s = math.cos(a), math.sin(a)
+        at = lambda t: (c * reach * t, h * math.sin(min(1, t * 1.12) * 1.9) / .95 * .95, s * reach * t)
+        col = rgb(96, 132, 58) if k % 4 else rgb(168, 124, 64)
+        m.stem((0, 0, 0), at(.5), .07, col)
+        for i in range(6):
+            t = .32 + i * .13
+            for side in (1, -1):
+                m.leaf(at(t), a + side * 1.25, 1.15 * (1.1 - t) + .15, .42, col, .02, .2, .75)
+    return m.done()
+
+
+def bramble(seed):  # arching canes, dark berries
+    m, r = Weed(seed), random.Random(seed + 1)
+    for k in range(9):
+        a, reach, h = k * 2.4 + r.random() * .5, r.uniform(1.2, 2.5), r.uniform(1.0, 2.0)
+        c, s = math.cos(a), math.sin(a)
+        at = lambda t: (c * reach * t, h * 4 * t * (1 - t) * .95 + .08, s * reach * t)
+        for i in range(3):
+            m.stem(at(i / 3), at((i + 1) / 3), .09, rgb(116, 72, 62), .8)
+        for i in range(9):
+            t = .08 + i * .105
+            m.leaf(at(t), a + (i % 2 * 2 - 1) * 1.1, .66, .5, rgb(74, 106, 54) if (i + k) % 9 else rgb(136, 88, 54), .12, .2)
+        p = at(.8)
+        m.head((p[0], p[1] + .1, p[2]), .12, .2, rgb(52, 30, 58), rgb(92, 56, 92), 4)
+    return m.done()
+
+
+def dandelion(seed):
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(8):
+        m.leaf((0, .03, 0), i * 2.4, r.uniform(.5, .8), .17, rgb(96, 136, 58), .15, .12)
+    for k in range(4):
+        a, h = k * 1.7, r.uniform(.6, 1.0)
+        p = (math.cos(a) * .28, h, math.sin(a) * .28)
+        m.stem((0, 0, 0), p, .05, rgb(150, 160, 104))
+        if k < 3:
+            m.head(p, .19, .06, rgb(232, 190, 62), rgb(246, 214, 96), 6)
+        else:
+            m.head(p, .2, .2, rgb(226, 226, 218), n=6)
+            m.head(p, .2, -.16, rgb(206, 206, 200), n=6)
+    return m.done()
+
+
+def mullein(seed):  # one tall yellow candle over woolly leaves
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(8):
+        m.leaf((0, .05, 0), i * 2.4, r.uniform(.9, 1.3), .42, rgb(148, 162, 118), .4, .35, .7)
+    m.stem((0, 0, 0), (.1, 3.5, 0), .16, rgb(140, 152, 104))
+    for i in range(9):
+        m.head((.05 + .005 * i, 1.7 + i * .2, 0), .2 - i * .013, .2, rgb(214, 178, 74) if i < 7 else rgb(150, 160, 96), rgb(236, 206, 104) if i < 7 else None, 5)
+    return m.done()
+
+
+def poppy(seed):
+    m, r = Weed(seed), random.Random(seed + 1)
+    for i in range(6):
+        m.leaf((0, .05, 0), i * 2.4, r.uniform(.5, .9), .16, rgb(108, 134, 82), .5, .2)
+    for k in range(5):
+        a, h, d = k * 2.4, r.uniform(1.2, 1.8), .3 + .07 * k
+        p = (math.cos(a) * d, h, math.sin(a) * d)
+        m.stem((0, 0, 0), p, .05, rgb(116, 136, 84))
+        m.head((p[0], p[1] + .12, p[2]), .27, -.16, rgb(206, 74, 54), rgb(70, 34, 36), 6)
+    return m.done()
+
+
 def build():
     out = {}
     for i in range(3):
@@ -144,6 +323,9 @@ def build():
         out["Stand%d" % (i + 1)] = stand(431 + i)
         out["Broad%d" % (i + 1)] = field(441 + i, 120, 11.5, 1.6, .5, .7, False)
         out["Horizon%d" % (i + 1)] = field(451 + i, 130, 36, 2.0, 2.8, 1.2, False, both=False, rough=.4, root=(.66, .7, .62))
+        out["Lawn%d" % (i + 1)] = field(461 + i, 170, 5.6, .7, .21, .2, False, rough=.16)
+    for i, make in enumerate((dock, thistle, nettle, parsley, bracken, bramble, dandelion, mullein, poppy)):
+        out[make.__name__.capitalize()] = make(501 + i * 7)
     return out
 
 
