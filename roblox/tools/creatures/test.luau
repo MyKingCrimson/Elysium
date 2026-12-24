@@ -1,13 +1,13 @@
 -- The creatures of CreatureData in the game: they notice, hunt, strike, are blocked, parried, dodged and struck, die and are cleaned up; and what
 -- a player's own client draws of it: no jump in place, one shape and one detail at a time. The engine is ../animlab/engine.luau.
--- python3 run.py LUAU [clinger | large | sides | crowd]
+-- python3 run.py LUAU [clinger | large | sides | crowd | cradle]
 local level = 3
 CACHE.QualityService = { GetLevel = function() return level end }
 workspace.CurrentCamera = { CFrame = CFrame.new(0, 6, 30) }
 local RINGS = {}
-CACHE.CreatureDust = { ring = function(at) table.insert(RINGS, { at = at, T = T }) end }
+CACHE.CreatureDust = { grass = function() end, ring = function(at) table.insert(RINGS, { at = at, T = T }) end, line = function(from, to) table.insert(RINGS, { from = from, to = to }) end }
 local SHAPES = { "Body", "Rolled", "FedBody", "FedRolled" }
-local RIGS = { Clinger = "ClingerRig", FieldKeeperCrawl = "KeeperRig", Stooper = "StooperRig", ElderWalker = "ElderRig" }
+local RIGS = { Clinger = "ClingerRig", FieldKeeperCrawl = "KeeperRig", Stooper = "StooperRig", ElderWalker = "ElderRig", Cradle = "CradleRig" }
 -- a body as install_creatures files it: every shape near, mid and far
 CACHE.CreatureVisuals = { attach = function(rig, id)
 	local root, b = rig:FindFirstChild("HumanoidRootPart"), new("Model", id)
@@ -25,6 +25,34 @@ CACHE.CreatureVisuals = { attach = function(rig, id)
 	b.Parent = rig
 	return b
 end }
+-- what the Cradle's view copies: one feeler, and people with joints
+function I.Clone(o)
+	local copy = new(o.ClassName, o.Name)
+	for _, k in { "CFrame", "Transparency", "Color", "Size", "C0", "Transform", "HipHeight" } do if o[k] ~= nil then copy[k] = o[k] end end
+	copy.attrs = table.clone(o.attrs)
+	for _, kid in o.kids do I.Clone(kid).Parent = copy end
+	return copy
+end
+CACHE.ElysiumTheme = { Color = { Ink = Color3.fromRGB(230, 220, 210) } }
+do
+	local creatures = new("Folder", "Creatures", rs)
+	local feeler = new("Model", "CradleFeeler", creatures)
+	for _, detail in { "Near", "Mid", "Far" } do
+		local mesh = new("MeshPart", detail, feeler, { Color = Color3.fromRGB(200, 200, 200), Transparency = 0, CFrame = CFrame.new() })
+		mesh:SetAttribute("Detail", detail) mesh:SetAttribute("Rest", CFrame.new(0, 17, 0))
+		for name in require({ __mod = "CradleRig" }).Strand do new("Bone", name, mesh, { Transform = CFrame.new() }) end
+	end
+	local ANIM, asleep = require({ __mod = "WeaponAnims" }), new("Folder", "CreatureSleepers", rs)
+	for i = 1, 4 do
+		local rig = new("Model", "Sleeper" .. i, asleep)
+		new("Part", "HumanoidRootPart", rig, { CFrame = CFrame.new(), Size = Vector3.new(2, 2, 1), Transparency = 1 }) new("Humanoid", "Humanoid", rig, { HipHeight = 2 })
+		for _, at in ANIM.Joints do new("Motor6D", at[2], new("Part", at[1], rig, { CFrame = CFrame.new(), Transparency = 0 }), { C0 = CFrame.new(), Transform = CFrame.new() }) end
+	end
+	asleep:SetAttribute("Ready", true)
+	CACHE.CreatureSleepers = { ready = function() return asleep end }
+	local module = services.ReplicatedStorage.WaitForChild
+	services.ReplicatedStorage.WaitForChild = function(o, n) return if n == "CreatureSleepers" then asleep else module(o, n) end
+end
 require({ __mod = "CombatServer" })
 for _, m in table.clone(workspace.kids) do m:Destroy() end
 local SERVICE, DATA, MOTION = require({ __mod = "CreatureService" }), require({ __mod = "CreatureData" }), require({ __mod = "ClingerMotion" })
@@ -233,6 +261,74 @@ function PARTS.crowd()
 		end
 		print(string.format("forty Clingers: %.2f ms a server frame, %.2f ms a client frame here (without the compiler)", server / n * 1000, client / n * 1000))
 	end
+end
+function PARTS.cradle()
+	-- nobody near: she feeds; somebody comes: four feelers rise, strike, wound; her young come out; she calls; left alone she feeds again; struck; her end
+	local def = DATA.Kinds.Cradle
+	clear() table.clear(RINGS)
+	workspace.CurrentCamera.CFrame = CFrame.lookAt(Vector3.new(0, 6, 30), Vector3.new(0, 6, 60))
+	local _, char, root, hum = player(0, 0) hum.MaxHealth = 1000 hum.Health = 1000
+	local k = assert(spawnHook:Invoke("Cradle", Vector3.new(0, 3, 60)), "spawns")
+	local kr, khum = k:FindFirstChild("HumanoidRootPart"), k:FindFirstChild("Humanoid")
+	local home = kr.CFrame
+	go(6) assert(mode(k) == "roam", mode(k))
+	local view = assert(workspace:FindFirstChild("CradleView"), "her feelers show")
+	local feelers, people = 0, 0
+	for _, one in view.kids do if one.Name == "CradleFeeler" then feelers += 1 elseif string.match(one.Name, "^Sleeper") then people += 1 end end
+	assert(feelers == 27 and people == 27, feelers .. " feelers, " .. people .. " people")
+	assert(kr.CFrame == home and kr.Anchored, "she stays") assert(kr.CFrame.LookVector.Z < -0.99, "her front is to who is there")
+	root.CFrame = CFrame.new(0, 3, 60 - 20)
+	until_(k, "fight", 2)
+	local used, hits, young, was, busy, start = {}, {}, 0, nil, 0, T
+	local seenModes = {}
+	local first = nil
+	go(100, function()
+		seenModes[mode(k)] = (seenModes[mode(k)] or 0) + 1
+		local at, id = k:GetAttribute("At"), k:GetAttribute("Move")
+		if mode(k) == "strike" and at ~= was then was = at first = first or T - start used[id] = (used[id] or 0) + 1 end
+		if hum.Health < 1000 and mode(k) == "strike" then if 1000 - hum.Health > 10 then hits[id] = (hits[id] or 0) + 1 end end
+		hum.Health = 1000 root.CFrame = CFrame.new(0, 3, 60 - 20) -- a blow throws them back: they come again
+		local n = 0 for _, m in folder.kids do if m:GetAttribute("Kind") == "Clinger" then n += 1 if (m:FindFirstChild("Humanoid").Health > 0) and T % 9 < 0.02 then m:FindFirstChild("Humanoid").Health = 0 end end end
+		young = math.max(young, n)
+	end)
+	local text, total, wounds = {}, 0, 0
+	for id in def.attacks do if used[id] then total += used[id] wounds += hits[id] or 0 table.insert(text, string.format("%s %d/%d", id, hits[id] or 0, used[id])) end end
+	table.sort(text)
+	print(string.format("The Cradle against somebody who stands 20 studs before her, 100 s: first blow after %.1f s, wounds/blows %s; most young at once %d; frames calling %d, giving birth %d", first or -1, table.concat(text, " "), young, seenModes.call or 0, seenModes.birth or 0))
+	assert(total >= 12 and wounds >= total * 0.8 and young >= 4 and (seenModes.birth or 0) > 0)
+	assert(#RINGS > 0, "dust")
+	for _, line in RINGS do assert(line.to and line.to.Y < 4 and (line.to - root.Position).Magnitude < 16, string.format("the feeler comes down before her: %.1f %.1f %.1f", line.to.X, line.to.Y, line.to.Z)) end
+	-- what she costs a player who stands before her
+	local cost = 0
+	for _ = 1, 300 do run(1 / 60) hum.Health = 1000 local c = CLOCK() services.RunService.PreAnimation:Fire(1 / 60) cost += CLOCK() - c end
+	print(string.format("%.2f ms a client frame here (without the compiler), with stand-ins for the engine", cost / 300 * 1000))
+	-- where she reaches: a map before her
+	local STRIKES = require({ __mod = "CreatureStrikes" })
+	for z = 8, 32, 3 do
+		local row = {}
+		for x = -20, 20, 4 do
+			local n = 0
+			for id in def.attacks do for _, aim in def.own.Aims do if STRIKES.reaches("Cradle", id, aim, Vector3.new(x, 3 - kr.Position.Y, -z)) then n += 1 break end end end
+			table.insert(row, tostring(n))
+		end
+		print(string.format("  %2d studs before her: %s", z, table.concat(row, " ")))
+	end
+	-- somebody behind her: no feeler reaches, her young do
+	do
+		root.CFrame = CFrame.new(0, 3, 60 + 9) was = k:GetAttribute("At") local struck, bit = 0, 0
+		go(40, function() if mode(k) == "strike" and k:GetAttribute("At") ~= was then was = k:GetAttribute("At") struck += 1 end if hum.Health < 1000 then bit += 1 hum.Health = 1000 end end)
+		print(string.format("behind her, 40 s: %d blows of hers, wounded %d times by her young", struck, bit)) assert(struck <= 1 and bit > 0)
+	end
+	-- blades reach her
+	do
+		local left = khum.Health root.CFrame = CFrame.new(0, 3, 60 - 6) * CFrame.Angles(0, math.pi, 0)
+		for _ = 1, 4 do combat("attack", char, "Light") go(1) end
+		assert(khum.Health < left, "a blade reaches her")
+	end
+	-- they leave: she takes her sleepers up again
+	root.CFrame = CFrame.new(0, 3, -200) go(1) assert(mode(k) == "roam", mode(k)) go(9)
+	khum.Health = 0 assert(mode(k) == "dying") go(DATA.Service.Remains + def.remains + 0.3)
+	assert(k.Parent == nil and workspace:FindFirstChild("CradleView") == nil, "nothing is left")
 end
 PARTS[ARGS[1]]()
 clear() assert(SERVICE.count() == 0)

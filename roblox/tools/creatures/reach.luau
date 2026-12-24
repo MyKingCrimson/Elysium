@@ -61,3 +61,41 @@ for _, kind in { "Keeper", "Stooper", "ElderMind" } do
 		print(table.concat({ "MOVE", kind, id, m.hit[1], m.hit[2], m.next or m.frames, m.frames }, "|"))
 	end
 end
+
+-- The Cradle: each of its four feelers, in three directions (`near` is the aim in radians); and when and where the balls of its brood land.
+if ARGS[1] ~= "look" then
+	local motion, rig = require({ __mod = "CradleMotion" }), require({ __mod = "CradleRig" })
+	local up = V(0, 20.5, 0)
+	local function ready()
+		local s = motion.new(rig.Parts, rig.Feelers, rig.Pockets)
+		for _ = 1, 480 do motion.update(s, DT, { mode = "fighting", look = V(0, -16, -24) }) end
+		return s
+	end
+	for arm, feeler in { 1, 12, 13, 27 } do
+		for _, name in { "Slam", "Sweep" } do
+			local m = motion.Moves[name]
+			for _, aim in { -0.42, -0.25, -0.08 } do
+				local s = ready()
+				for frame = 1, m.hit[2] do
+					motion.update(s, DT, { mode = "fighting", look = V(0, -16, -24), strikes = { [arm] = { move = name, frame = frame, aim = aim * s.feelers[feeler].side } } })
+					if frame >= m.hit[1] then
+						local p = s.feelers[feeler].points
+						print(table.concat({ "ROW", "Cradle", name .. arm, aim, frame, 1, row({ p[13] + up, p[11] + up, p[9] + up, p[7] + up, p[5] + up, p[3] + up, p[1] + up }) }, "|"))
+					end
+				end
+			end
+			print(table.concat({ "MOVE", "Cradle", name .. arm, m.hit[1], m.hit[2], m.next, m.frames }, "|"))
+		end
+	end
+	local s, done = ready(), {}
+	for i = 1, 60 * motion.BirthSeconds do
+		motion.update(s, DT, { mode = "fighting", look = V(0, -16, -24), birth = i * DT })
+		for k, one in rig.Pockets do
+			local born = s.born[one.name]
+			if born.down and not done[k] then
+				done[k] = true
+				print(string.format("BORN|%.2f|%.1f|%.1f", i * DT, born.at.X, born.at.Z))
+			end
+		end
+	end
+end

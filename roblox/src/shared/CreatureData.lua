@@ -22,6 +22,10 @@ export type Kind = {
 	glow: number?, -- how strongly the lights in its eyes shine (none: CreatureMeshes)
 	height: number?, -- studs from the ground to the point its model was made about (none: 0)
 	turn: number?, -- radians a second it can turn at most; none: at once
+	rooted: boolean?, -- it never leaves its place
+	sleepers: boolean?, -- people sleep under its feelers (CreatureSleepers)
+	remains: number?, -- seconds a dead one lies there longer than the others
+	room: number?, -- studs from you at which the admin menu puts it (none: 12)
 	hit: { radius: number, below: number, above: number, back: number }?, -- its body for blades, studs from the middle of the root
 	bodies: { Body }?, -- the same for a large one: studs from the spot on the ground under it, forward -Z; only what a blade can reach counts
 	attacks: { [string]: Attack },
@@ -84,7 +88,7 @@ CreatureData.Kinds = {
 		name = "Stooper", desc = "Slow and high on its legs. A sickle on one arm, a lash on the other.",
 		mind = "Hunter", body = "Stooper",
 		health = 480, speed = 4.8, stroll = 2.6, notice = 45, giveUp = 80,
-		root = Vector3.new(5, 5, 8), float = 2, height = 3, turn = 0.9,
+		root = Vector3.new(5, 5, 8), float = 2, height = 3, turn = 0.9, room = 26,
 		bodies = {
 			{ from = Vector3.new(-6, 0.5, 4), to = Vector3.new(-4.5, 5, 6), radius = 1.1 }, { from = Vector3.new(6, 0.5, 4), to = Vector3.new(4.5, 5, 6), radius = 1.1 },
 			{ from = Vector3.new(-7.5, 0.5, 10), to = Vector3.new(-6, 5, 10.5), radius = 1.1 }, { from = Vector3.new(7.8, 0.5, 10), to = Vector3.new(6, 5, 10.5), radius = 1.1 },
@@ -102,7 +106,7 @@ CreatureData.Kinds = {
 		name = "Elder Mind", desc = "The greatest of them, on its legs. Four lances, and a stamp that runs through the ground: jump it.",
 		mind = "Hunter", body = "ElderWalker",
 		health = 2200, speed = 13, stroll = 6, notice = 90, giveUp = 170,
-		root = Vector3.new(9, 8, 16), float = 5, height = 14, turn = 0.75,
+		root = Vector3.new(9, 8, 16), float = 5, height = 14, turn = 0.75, room = 45,
 		bodies = {
 			{ from = Vector3.new(-10, 0.5, -25), to = Vector3.new(-12.5, 11, -20.5), radius = 1.7 }, { from = Vector3.new(10, 0.5, -25), to = Vector3.new(12.5, 11, -20.5), radius = 1.7 },
 			{ from = Vector3.new(-16.4, 0.5, 0.7), to = Vector3.new(-13, 13, 3.5), radius = 1.6 }, { from = Vector3.new(16.4, 0.5, 0.7), to = Vector3.new(13, 13, 3.5), radius = 1.6 },
@@ -118,8 +122,31 @@ CreatureData.Kinds = {
 		},
 		own = { Alert = 1.8, Engage = 28, Rouse = 0.8, Dash = { 20, 40 }, Pause = { 2, 6 }, Roam = 70 },
 	},
+	Cradle = { -- with its feelers on 27 sleepers
+		name = "The Cradle", desc = "It never leaves its place. Four feelers slam and sweep before it, and its young come out for whoever they cannot reach.",
+		mind = "Brooder", body = "Cradle",
+		health = 1800, speed = 0, stroll = 0, notice = 42, giveUp = 70,
+		root = Vector3.new(24, 14, 5), float = 3.5, height = 20.5, rooted = true, sleepers = true, remains = 14, room = 42,
+		bodies = { -- the underside of its curl, over the heads of the people round it
+			{ from = Vector3.new(-14, 9, 1), to = Vector3.new(-9, 5.6, 1.4), radius = 2.8 },
+			{ from = Vector3.new(-9, 5.6, 1.4), to = Vector3.new(6.5, 5.6, 1), radius = 2.8 },
+			{ from = Vector3.new(6.5, 5.6, 1), to = Vector3.new(12, 9, 0), radius = 2.8 },
+		},
+		attacks = {},
+		own = {
+			Rouse = 5, -- seconds until its four feelers have laid their sleepers down and stand
+			Aims = { -0.25, -0.08, -0.42 }, -- radians a feeler turns inward: the rows of CreatureReach, the first that touches somebody counts
+			Birth = { First = 9, Every = 22, Below = 2, Roll = 5, Dazed = 1.2 }, -- seconds; only while fewer than Below of its young live; studs and seconds they roll on
+			Call = { First = 30, Every = 34 }, -- seconds between two calls: its young leap at once, then it hangs open and still
+		},
+	},
 } :: { [string]: Kind }
-CreatureData.Order = { "Clinger", "Keeper", "Stooper", "ElderMind" }
+for arm = 1, 4 do
+	local K = CreatureData.Kinds.Cradle.attacks
+	K["Slam" .. arm] = { kind = "heavy", damage = 26, poise = 50, knockback = 20, reach = { 0, 40 }, rest = { 0.3, 1 }, armor = true }
+	K["Sweep" .. arm] = { kind = "light", damage = 20, poise = 35, knockback = 14, reach = { 0, 40 }, rest = { 0.3, 1 }, armor = true }
+end
+CreatureData.Order = { "Clinger", "Keeper", "Stooper", "Cradle", "ElderMind" }
 
 -- The ring a stamp sends out over the ground, from the spot `Ahead` studs before its middle: it starts `From` studs wide and runs `Far` studs further in
 -- `Seconds`, slower and slower (its speed halves `Halves` times a second). It wounds whoever stands on the ground where it passes.

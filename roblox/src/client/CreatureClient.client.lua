@@ -17,7 +17,7 @@ local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains
 
 type Body = {
 	model: Model, root: BasePart, hum: Humanoid, looks: any, meshes: any, state: any, own: { [string]: any }, lift: number, height: number,
-	prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
+	remains: number, prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
 }
 local bodies: { [Model]: Body } = {}
 
@@ -45,9 +45,10 @@ local function drop(inst: Instance)
 	if not body then return end
 	bodies[inst :: Model] = nil
 	MESHES.drop(body.meshes)
+	if body.looks.drop then body.looks.drop(body) end
 end
 
-local function update(body: Body, dt: number, now: number)
+local function update(body: Body, dt: number, now: number, dist: number)
 	local model = body.model
 	local prey = model:FindFirstChild("Prey")
 	local char = if prey and prey:IsA("ObjectValue") then prey.Value else nil
@@ -63,8 +64,9 @@ local function update(body: Body, dt: number, now: number)
 		MESHES.fade(body.meshes, fade)
 	elseif body.hum.Health <= 0 then
 		body.died = body.died or now
-		MESHES.fade(body.meshes, math.clamp((now - (body.died :: number) - DATA.Service.Remains + FADE) / FADE, 0, 1))
+		MESHES.fade(body.meshes, math.clamp((now - (body.died :: number) - DATA.Service.Remains - body.remains + FADE) / FADE, 0, 1))
 	end
+	if body.looks.show then body.looks.show(body, dt, now, dist, body.meshes.dark, body.meshes.faded) end
 end
 
 local function add(inst: Instance)
@@ -79,11 +81,11 @@ local function add(inst: Instance)
 	if bodies[inst] or not inst:IsDescendantOf(workspace) then return end
 	local body: Body = {
 		model = inst, root = root, hum = hum, looks = looks, meshes = MESHES.new(skin, looks.Parts, def.glow),
-		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0,
+		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0, remains = def.remains or 0,
 		prey = nil, waited = math.random() / VIEW.FarHz, died = nil, ground = ground,
 	}
 	bodies[inst] = body
-	update(body, 1 / 60, workspace:GetServerTimeNow()) -- at once, however far: until then all its shapes would show
+	update(body, 1 / 60, workspace:GetServerTimeNow(), 0) -- at once, however far: until then all its shapes would show
 end
 
 local function step(dt: number)
@@ -107,7 +109,7 @@ local function step(dt: number)
 		local passed = math.min(body.waited, 0.25)
 		body.waited = 0
 		MESHES.choose(body.meshes, dist)
-		update(body, passed, now)
+		update(body, passed, now, dist)
 	end
 end
 

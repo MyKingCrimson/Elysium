@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how the Cradle moves: breathing and feeding what it holds, waking, curling tighter, striking with loose feelers, letting its brood out, its end. Maths only.
 -- Dependencies: MotionMath, BoneRig, StrikeFlow, EyeCluster, StooperMotion (how a sleeper is laid down).
--- Public: CradleMotion.new(parts, feelers, brood) -> state; update(state, dt, input) -> pose, sleepers; Moves, EndSeconds, BirthSeconds.
+-- Public: CradleMotion.new(parts, feelers, brood) -> state; update(state, dt, input) -> pose, sleepers; Moves, EndSeconds, BirthSeconds, GrowSeconds, Call, Arms.
 --
 -- parts: name -> { parent, pivot, centre, hinge? }, studs from the middle of the curl, at rest (= feeding), forward -Z.
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's Transform. sleepers[k]: joint -> degrees, as StooperMotion's.
@@ -65,7 +65,7 @@ local CFG = {
 	Apart = 14, -- degrees the outer two rise further to their own side, clear of the inner two
 	Rear = 0.95, -- how far she draws back while a strike builds up, against how far she comes forward with it
 	Dust = 1.1, -- seconds the dust of a blow hangs
-	Birth = { Each = 0.75, Push = 1.1, Rest = 0.35, Gravity = 55, Out = 3.6, Apart = { -0.9, 1.2, 0.2, -1.6 } }, -- seconds between two, seconds to squeeze out, to hang in the rim; studs a second squared; studs a second away from her; and to which side each goes
+	Birth = { Grow = 6, Each = 0.75, Push = 1.1, Rest = 0.35, Gravity = 55, Out = 3.6, Apart = { -0.9, 1.2, 0.2, -1.6 } }, -- seconds in which the next one grows in the pocket, seconds between two, seconds to squeeze out, to hang in the rim; studs a second squared; studs a second away from her; and to which side each goes
 	End = { Shut = 0.5, Hold = 2.6, Unroll = { 0.45, 5 }, Out = { 6.5, 1.8 }, Settle = 0.7, Lift = 3.2, Hang = { 6.2, 13 }, Sink = 7.5, Arms = 5.4, Low = 3.75, Roll = 5, Go = 3.4, Each = 0.25, Gently = 0.85, Dark = 0.55 }, -- all plates shut at once; for one breath; then she opens like a fern that dies, each coil so many seconds after the one before it and for so long; her light goes out in the time it takes from tail to hood, and each part for so long; studs the unborn settles into her hollow, studs her hood lifts as she opens, and the seconds in which it sinks again, last of all, until it rests just over the unborn; she has sunk so many studs and rolled over so many degrees by then, her loose feelers lie on the floor sooner; the first sleeper is let go, and one after another, from her tail to her hood, so many seconds apart, laid down so much slower
 }
 CFG.Under = {} :: any -- where that light lies: on the skin of the hollow, in the axes of each coil
@@ -75,7 +75,8 @@ for k, name in { "Coil1", "Coil2", "Coil3", "Coil4", "Coil5", "Coil6", "Coil7", 
 end
 CradleMotion.EndSeconds = 17.5
 local BIRTH, END = CFG.Birth, CFG.End
-CradleMotion.BirthSeconds = 5
+CradleMotion.BirthSeconds, CradleMotion.GrowSeconds = 5, BIRTH.Grow
+CradleMotion.Call, CradleMotion.Arms = CFG.Call, CFG.Arms
 
 local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
 local place, tilt, soft, swung, bounded, carry = RIG.place, RIG.tilt, RIG.soft, RIG.swung, RIG.bounded, RIG.carry
@@ -98,6 +99,7 @@ type Strand = {
 	takes: boolean?, -- it takes its sleeper up again
 	arm: number?, side: number, loose: number, seed: number,
 	waited: number, -- seconds since it was last worked out while it holds on
+	fresh: boolean?, -- worked out since whoever draws it last looked, who then clears this
 }
 
 ---------------------------------------------------------------------------
@@ -113,8 +115,8 @@ local SHAPES: { [string]: Shape } = {
 	SlamWarn = { up = { -26, 22, 116, 116, -8 }, side = { 10, 14, 10, -6, -14 } },
 	SlamHigh = { up = { -8, 64, 100, 84, -22 }, side = { 8, 12, 10, 0, -10 } },
 	SlamFall = { up = { -26, -8, 28, 22, 6 }, side = { 4, 0, -4, -5, -5 } },
-	Slam = { up = { -34, -22, -4, 0, 0 }, side = { 0, -3, -5, -5, -5 } },
-	Lie = { up = { -34, -22, -4, 0, 0 }, side = { 0, -2, -4, -3, 1 } },
+	Slam = { up = { -36, -28, -14, -8, -4 }, side = { 0, -3, -5, -5, -5 } },
+	Lie = { up = { -36, -29, -15, -8, -3 }, side = { 0, -2, -4, -3, 1 } },
 	-- far out to its own side and high, bent back like a hook
 	SweepWarn = { up = { -20, 16, 54, 50, 8 }, side = { 30, 44, 64, 100, 156 } },
 	SweepHigh = { up = { -14, 34, 66, 58, 14 }, side = { 38, 58, 84, 122, 176 } },
@@ -349,6 +351,7 @@ local function strand(state: any, s: any, dt: number, input: Input, hum: number,
 	if strike then
 		if not own or own.move ~= strike.move or strike.frame < own.frame then own = { move = strike.move, aim = math.clamp(strike.aim * s.side, CFG.Aim[1], CFG.Aim[2]) } s.strike = own end
 		own.frame = strike.frame
+		if own.frame < MOVES[own.move].strike - 4 then own.aim = math.clamp(strike.aim * s.side, CFG.Aim[1], CFG.Aim[2]) end -- until it comes forward it may still follow whom it is meant for
 	end
 	local act = soft(state, "act" .. s.seed, if strike then 1 else 0, 14, dt)
 	local aside = 0
@@ -619,7 +622,7 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 	-- the brood turns over in its pockets, one here and one there; a wave of them is let out
 	for _, b in state.balls do
 		local out = state.born[b.name]
-		if not (out and out.out > 0) then
+		if not (out and (out.out > 0 or out.grown)) then
 			local turn = calm / 5 + MM.chance(b.n) * 7
 			local much = MM.chance(math.floor(turn) + b.n * 5)
 			local go = if much < 0.45 then MM.swell(turn % 1, 0.2, 0.34, 0.42, 0.7) else 0
@@ -630,7 +633,16 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 	for k, one in state.brood do
 		local out = state.born[one.name]
 		local at = if input.birth then input.birth - (k - 1) * BIRTH.Each else -1
-		if at <= 0 then out.out, out.down = 0, false continue end
+		if at <= 0 then
+			if out.down then out.grown = 0 end
+			out.out, out.down = 0, false
+			if out.grown then -- the next one comes up from deep in the pocket
+				out.grown += dt / BIRTH.Grow
+				place(state, one.name, CFrame.new(one.out * (-2.6 * one.size * (1 - MM.smooth(math.min(1, out.grown))))))
+				if out.grown >= 1 then out.grown = nil end
+			end
+			continue
+		end
 		out.out = at
 		local part = parts[one.name]
 		local body = carry(state, part.parent)
@@ -685,13 +697,14 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 			dress(state, k)
 			strand(state, s, dt, input, hum, not let, if fed > 0.3 and light > 0 and light < 1 then light else 0, silent, fighting, ending, MM.between(gone, END.Hold, END.Arms))
 			s.pad = s.at[1] * s.padRest
+			s.fresh = true
 		end
 		if fed > 0.05 and light > 0 and light < 1 then
 			local x = 1 + light * LINKS
 			local i = math.min(math.floor(x), LINKS)
 			table.insert(beads, { s.points[i]:Lerp(s.points[i + 1], x - i) + Vector3.new(0, 0.1, 0), 0.34 * MM.swell(light, 0, 0.1, 0.92, 1), fed, 1.2 })
 		end
-			end
+	end
 	-- a pale light under her own skin, breathing from the tail to the hood; at her end it goes out the same way
 	for _, name in COILS do
 		local along = ALONG[name]

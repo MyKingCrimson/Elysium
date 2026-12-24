@@ -1,7 +1,8 @@
 --!strict
 -- Purpose: how each creature of CreatureData looks at a moment on this client: from what the server says it does to its pose, its place and its shape.
 -- Dependencies: the creatures' motion and rig modules, MotionMath, CreatureData.
--- Public: CreaturePoses[kind] = { Parts, new(seed) -> state, update(body, dt, since) -> pose, origin?, shapes?, dark?, fade?, event? }.
+-- Public: CreaturePoses[kind] = { Parts, new(seed) -> state, update(body, dt, since) -> pose, origin?, shapes?, dark?, fade?, event?;
+--   show?(body, dt, now, dist, dark, fade), drop?(body): what it has beside its own meshes }.
 --
 -- body (CreatureClient): model, root, state, own (a free table), prey (character?), ground(at, up) -> RaycastResult?. since: seconds since its mode began, by the server's clock.
 -- origin: where the point is that the model was made about; shapes: which of its shapes show; dark, fade: 0 to 1; event: something that happens this once ("Stamp").
@@ -16,6 +17,10 @@ local STOOPER = require(ReplicatedStorage:WaitForChild("StooperMotion")) :: any
 local STOOPER_RIG = require(ReplicatedStorage:WaitForChild("StooperRig")) :: any
 local ELDER = require(ReplicatedStorage:WaitForChild("ElderMotion")) :: any
 local ELDER_RIG = require(ReplicatedStorage:WaitForChild("ElderRig")) :: any
+
+local CRADLE = require(ReplicatedStorage:WaitForChild("CradleMotion")) :: any
+local CRADLE_RIG = require(ReplicatedStorage:WaitForChild("CradleRig")) :: any
+local CRADLE_VIEW = require(ReplicatedStorage:WaitForChild("CradleView")) :: any
 
 local CreaturePoses: { [string]: any } = {}
 
@@ -258,5 +263,83 @@ end)
 CreaturePoses.ElderMind = hunter("ElderMind", ELDER_RIG, ELDER, 18, 12, nil, function(state, dt, origin, h)
 	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame }))
 end)
+
+---------------------------------------------------------------------------
+-- The Cradle: she stays where she is. Her feelers go on moving after the server has begun the next thing, each by itself.
+---------------------------------------------------------------------------
+local BROOD = {
+	Hard = 0.008, Again = 1.2, -- the share of her health a blow must take for her to flinch, and seconds until she may again
+	Fight = { fight = true, strike = true, call = true, birth = true, stunned = true },
+	Lands = 90, -- the frame of a slam at which the feeler lies on the ground
+	Hangs = 3, -- seconds into a call: how she hangs when she is stunned
+}
+local Cradle = { Parts = CRADLE_RIG.Parts }
+
+function Cradle.new(_seed: number): any
+	return CRADLE.new(CRADLE_RIG.Parts, CRADLE_RIG.Feelers, CRADLE_RIG.Pockets)
+end
+
+function Cradle.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame?, any, number?, number?, string?)
+	local own, state, model = body.own, body.state, body.model
+	local mode, at = model:GetAttribute("Mode") :: string, model:GetAttribute("At")
+	local dying = body.hum.Health <= 0
+	own.origin = own.origin or body.root.CFrame * CFrame.new(0, body.height - body.lift, 0)
+	own.strikes = own.strikes or {}
+	if mode == "strike" then
+		local id = model:GetAttribute("Move") :: string
+		local arm = tonumber(string.match(id, "%d")) :: number
+		local side = state.feelers[CRADLE.Arms[arm]].side
+		local one = own.strikes[arm]
+		if at ~= own.struckAt then
+			own.struckAt = at
+			one = { move = string.gsub(id, "%d", ""), frame = 0, aim = 0 }
+			own.strikes[arm] = one
+		end
+		if one then
+			one.aim = (model:GetAttribute("Near") or 0) :: number * side
+			one.frame = math.max(one.frame, since * 60 - dt * 60) -- what is added below brings it to now
+		end
+	elseif mode == "birth" and at ~= own.bornAt then
+		own.bornAt, own.birth = at, since - dt
+	elseif mode == "stunned" then
+		table.clear(own.strikes)
+	end
+	own.struck = nil
+	for arm, one in own.strikes do
+		local before, move = one.frame, CRADLE.Moves[one.move]
+		one.frame += dt * 60
+		if one.move == "Slam" and before < BROOD.Lands and one.frame >= BROOD.Lands then own.struck = CRADLE.Arms[arm] end
+		if one.frame > move.frames then own.strikes[arm] = nil end
+	end
+	if own.birth then
+		own.birth += dt
+		if own.birth > CRADLE.BirthSeconds then own.birth = nil end
+	end
+	local health = body.hum.Health
+	own.hurt = (own.hurt or math.huge) + dt
+	if health < (own.health or health) - BROOD.Hard * body.hum.MaxHealth and own.hurt > BROOD.Again then own.hurt = 0 end
+	own.health = health
+	local head = part(body.prey, "Head")
+	local pose, sleepers = CRADLE.update(state, dt, {
+		mode = if dying then "ending" elseif BROOD.Fight[mode] then "fighting" else "still",
+		look = if head and not dying then own.origin:PointToObjectSpace(head.Position) else nil,
+		hurt = if own.hurt < 1 then own.hurt else nil, strikes = if dying then nil else own.strikes, birth = own.birth,
+		call = if mode == "call" then since elseif mode == "stunned" then BROOD.Hangs else nil,
+	})
+	own.sleepers = sleepers
+	return pose, nil, nil, if dying then state.dark else nil
+end
+
+function Cradle.show(body: any, dt: number, now: number, dist: number, dark: number, fade: number)
+	local own = body.own
+	own.view = own.view or CRADLE_VIEW.new(own.origin, body.state)
+	CRADLE_VIEW.update(own.view, dt, now, { state = body.state, sleepers = own.sleepers, dist = dist, dark = dark, fade = fade, struck = own.struck })
+end
+
+function Cradle.drop(body: any)
+	if body.own.view then CRADLE_VIEW.drop(body.own.view) end
+end
+
+CreaturePoses.Cradle = Cradle
 
 return CreaturePoses

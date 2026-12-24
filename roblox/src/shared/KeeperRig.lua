@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: the pieces of the FieldKeeper: what each hangs on, its pivot and its middle, in studs from the sleeper's HumanoidRootPart, at rest.
--- Dependencies: none. Made by tools/keeper/rig.py from FieldKeeper.json (keeper-v4, wing cases) after hinges.py; do not edit.
+-- Dependencies: none. Made by tools/keeper/rig.py from FieldKeeper.json (keeper-v5) after hinges.py; do not edit.
 -- Public: KeeperRig.Parts (what KeeperMotion.new takes).
 return {
 	Parts = {

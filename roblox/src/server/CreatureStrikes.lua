@@ -1,17 +1,19 @@
 --!strict
 -- Purpose: the attacks of every creature of CreatureData as CombatServer fights them: numbers, frames, and what the striking parts touch.
 -- Dependencies: CreatureData, CreatureReach (where the parts are), Kinematics, ClingerMotion (its leap).
--- Public: CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale, char) -> frame? } | nil.
+-- Public: CreatureStrikes.reaches; CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale, char) -> frame? } | nil.
 --
--- char's attribute Near: studs to whom it strikes; the parts of some reach out to there.
+-- char's attribute Near: which row of CreatureReach counts: studs to whom it strikes, as the parts of some reach out to there, or how far a feeler of the Cradle turns.
+-- reaches(kind, id, near, at) -> boolean: whether that attack passes through somebody who stands at `at`, studs from the middle of the root part.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local KIN = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
-local REACH = require(script.Parent:WaitForChild("CreatureReach")) :: any
+local REACH = require(script.Parent:WaitForChild("CreatureReach")).Kinds :: any
 
 local FPS = 60
-local THICK = { Clinger = 0.35, Keeper = 0.35, Stooper = 0.5, ElderMind = 0.7 } -- studs, half of what strikes
+local THICK = { Clinger = 0.35, Keeper = 0.35, Stooper = 0.5, ElderMind = 0.7, Cradle = 0.6 } -- studs, half of what strikes
+local PERSON = { Half = 1.5, Radius = 0.8 } -- somebody who stands there, a little slimmer than CombatServer counts them
 local AGAIN = { Volley = 13 } -- frames after which the next lance of a volley can wound the same person
 
 type Frames = { hit: { number }, free: number, frames: number } -- it strikes from..to, may begin another, ends
@@ -90,6 +92,12 @@ local function ring(kind: string, from: number, to: number, hit: number, a: Vect
 	return if far >= inner - R.Thick and far <= outer + R.Thick then to else nil
 end
 
+function CreatureStrikes.reaches(kind: string, id: string, near: number, at: Vector3): boolean
+	local f = CreatureStrikes.of(kind)
+	local hit = REACH[kind][id].hit
+	return f.reaches(id, hit[1], hit[2], at, near)
+end
+
 function CreatureStrikes.of(kind: string): any
 	local found = made[kind]
 	if found then return found end
@@ -97,6 +105,24 @@ function CreatureStrikes.of(kind: string): any
 	local way = WAYS[kind] or baked(kind)
 	local thick = THICK[kind]
 	local attacks: { [string]: any } = {}
+	-- the first frame between `from` and `to` at which a striking part meets the capsule a b (seen from the root), or nil
+	local function sweep(id: string, from: number, to: number, a: Vector3, b: Vector3, radius: number, near: number): number?
+		local before: { Line }? = nil
+		for frame = math.floor(from), math.floor(to) do
+			local lines = way.lines(id, frame, near)
+			for n, line in lines or {} do
+				local tip, was = line[#line], before and before[n]
+				local touched = was ~= nil and KIN.segDist(was[#was], tip, a, b) <= radius + thick -- the way its end came
+				for i = 1, #line - 1 do
+					if touched then break end
+					touched = KIN.segDist(line[i], line[i + 1], a, b) <= radius + thick
+				end
+				if touched then return math.clamp(frame, from, to) end
+			end
+			before = lines
+		end
+		return nil
+	end
 	found = {
 		start = function(id: string): any
 			if not way.frames[id] then return nil end
@@ -107,22 +133,10 @@ function CreatureStrikes.of(kind: string): any
 		touch = function(id: string, from: number, to: number, root: CFrame, q0: Vector3, q1: Vector3, radius: number, _scale: number?, char: Model): number?
 			local a, b = root:PointToObjectSpace(q0), root:PointToObjectSpace(q1)
 			if id == "Stamp" then return ring(kind, from, to, way.frames[id].hit[1], a, b) end
-			local near = (char:GetAttribute("Near") or 0) :: number
-			local before: { Line }? = nil
-			for frame = math.floor(from), math.floor(to) do
-				local lines = way.lines(id, frame, near)
-				for n, line in lines or {} do
-					local tip, was = line[#line], before and before[n]
-					local touched = was ~= nil and KIN.segDist(was[#was], tip, a, b) <= radius + thick -- the way its end came
-					for i = 1, #line - 1 do
-						if touched then break end
-						touched = KIN.segDist(line[i], line[i + 1], a, b) <= radius + thick
-					end
-					if touched then return math.clamp(frame, from, to) end
-				end
-				before = lines
-			end
-			return nil
+			return sweep(id, from, to, a, b, radius, (char:GetAttribute("Near") or 0) :: number)
+		end,
+		reaches = function(id: string, from: number, to: number, at: Vector3, near: number): boolean
+			return sweep(id, from, to, at - Vector3.new(0, PERSON.Half, 0), at + Vector3.new(0, PERSON.Half, 0), PERSON.Radius, near) ~= nil
 		end,
 	}
 	made[kind] = found

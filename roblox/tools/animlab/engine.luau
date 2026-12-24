@@ -68,6 +68,7 @@ function I.SetAttribute(o, n, x) o.attrs[n] = x if o.sig[n] then o.sig[n]:Fire()
 function I.GetAttributeChangedSignal(o, n) o.sig[n] = o.sig[n] or signal() return o.sig[n] end
 function I.GetPropertyChangedSignal(o, n) return I.GetAttributeChangedSignal(o, "@" .. n) end
 function I.PivotTo(o, cf) o:FindFirstChild("HumanoidRootPart").CFrame = cf end
+function I.GetPivot(o) return o:FindFirstChild("HumanoidRootPart").CFrame end
 function I.GetScale() return 1 end
 function I.GetExtentsSize(o) return o:FindFirstChild("HumanoidRootPart").Size or Vector3.new(4, 5, 1) end
 function I.SetNetworkOwner() end

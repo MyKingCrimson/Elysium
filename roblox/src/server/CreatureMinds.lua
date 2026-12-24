@@ -1,10 +1,12 @@
 --!strict
 -- Purpose: what each creature of CreatureData does, and when: one table of functions per `mind`.
--- Dependencies: CreatureData, CreatureReach (when an attack begins to strike); CreatureService hands its World over (what a mind may do and ask); ClingerMotion (the leap players see).
+-- Dependencies: CreatureData, CreatureReach and CreatureStrikes (when and where an attack strikes); CreatureService hands its World over (what a mind may do and ask); ClingerMotion and CradleMotion (what players see).
 -- Public: start(world); per mind think(b, now) up to ThinkHz times a second, beat(b, now) every frame, struck(b, target, attack, result), died(b), gone(b).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local REACH = require(script.Parent:WaitForChild("CreatureReach")) :: any
+local STRIKES = require(script.Parent:WaitForChild("CreatureStrikes")) :: any
+local CRADLE = require(ReplicatedStorage:WaitForChild("CradleMotion")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
 
 local CreatureMinds: { [string]: any } = {}
@@ -283,7 +285,7 @@ local function strike(b: any, id: string, dist: number, now: number)
 	if b.model:GetAttribute("CombatState") ~= "windup" then return end
 	b.own.last, b.own.nextAt, b.own.plan = id, nil, nil
 	b.own.aside = (b.def.attacks[id].aside or 0) * (if math.random() < 0.5 then 1 else -1)
-	b.own.locksAt = now + (REACH[b.kind][id].hit[1] - LOCKS) / 60
+	b.own.locksAt = now + (REACH.Kinds[b.kind][id].hit[1] - LOCKS) / 60
 	b.own.rest = between(b.def.attacks[id].rest)
 	b.model:SetAttribute("Move", id)
 	World.show(b, "strike")
@@ -394,6 +396,134 @@ function Hunter.died(b: any)
 end
 
 CreatureMinds.Hunter = Hunter
+
+---------------------------------------------------------------------------
+-- The Brooder: it stays where it is and feeds. When somebody comes near, four feelers lay their sleepers down and strike whoever stands before it, one
+-- after another; its young come out for everybody else; and now and then it calls them, and hangs open afterwards: that is the players' chance.
+---------------------------------------------------------------------------
+local Brooder = {}
+local MOVES, CALL = CRADLE.Moves, CRADLE.Call
+local FOLLOWS = 12 -- frames before a feeler comes forward from which on it no longer turns to whom it is meant for: what a client may learn too late
+
+local function moveOf(id: string): string
+	return (string.gsub(id, "%d", ""))
+end
+
+-- How far the feeler turns so that it passes through somebody there; nil: not at all.
+local function aimAt(b: any, id: string, at: Vector3): number?
+	local spot = b.root.CFrame:PointToObjectSpace(at)
+	for _, aim in b.def.own.Aims do
+		if STRIKES.reaches(b.kind, id, aim, spot) then return aim end
+	end
+	return nil
+end
+
+-- An attack that reaches somebody near it, not the last one again if there is another.
+local function within(b: any): (string?, number?, Model?)
+	local fits: { { id: string, aim: number, who: Model } } = {}
+	for _, who in World.around(b.root.Position, b.def.giveUp) do
+		local at = (World.fair(who) :: BasePart).Position
+		for id in b.def.attacks do
+			local aim = if id ~= b.own.last then aimAt(b, id, at) else nil
+			if aim then table.insert(fits, { id = id, aim = aim, who = who }) end
+		end
+	end
+	if #fits == 0 then return nil end
+	local one = fits[math.random(#fits)]
+	return one.id, one.aim, one.who
+end
+
+local function youngOf(b: any): number
+	local young = b.own.young
+	for i = #young, 1, -1 do
+		if not young[i].model.Parent or young[i].hum.Health <= 0 then table.remove(young, i) end
+	end
+	return #young
+end
+
+-- One of its young has come down on the ground: it rolls on, away from her, and opens.
+local function born(b: any, at: Vector3)
+	if b.hum.Health <= 0 or not b.model.Parent then return end
+	local spot = World.origin(b) * at
+	local one = World.bear("Clinger", spot)
+	if not one then return end
+	table.insert(b.own.young, one)
+	local birth, away = b.def.own.Birth, flat(spot - b.root.Position)
+	thrown(one, if away.Magnitude > 0.1 then away.Unit else Vector3.zAxis, birth.Roll, 0.8, birth.Dazed)
+end
+
+local function busy(b: any, mode: string, seconds: number, now: number)
+	b.own.busyUntil = now + seconds
+	World.show(b, mode)
+end
+
+function Brooder.think(b: any, now: number)
+	local def, own = b.def, b.def.own
+	b.own.young = b.own.young or {}
+	local state = b.model:GetAttribute("CombatState")
+	local prey = if b.calm then nil else World.nearest(b.root.Position, if b.mode == "roam" then def.notice else def.giveUp)
+	if b.mode ~= "strike" then World.after(b, prey) end
+	if state == "stunned" then
+		show(b, "stunned")
+		return
+	elseif b.mode == "strike" then
+		if state == "idle" then
+			World.show(b, "fight")
+			b.own.nextAt = now + b.own.rest
+		elseif now < b.own.followsUntil then
+			local target = World.fair(b.own.target)
+			local aim = target and aimAt(b, b.own.last, target.Position)
+			if aim and aim ~= b.model:GetAttribute("Near") then b.model:SetAttribute("Near", aim) end
+		end
+		return
+	elseif b.mode == "stunned" then
+		World.show(b, "fight")
+	elseif now < (b.own.busyUntil or 0) then
+		return
+	end
+	if not prey then
+		show(b, "roam")
+		return
+	elseif b.mode == "roam" then
+		World.show(b, "fight")
+		b.own.nextAt = now + own.Rouse
+		b.own.nextBirth, b.own.nextCall = now + own.Birth.First, now + own.Call.First
+		return
+	end
+	show(b, "fight")
+	if now < b.own.nextAt then return end
+	if now >= b.own.nextCall and youngOf(b) > 0 then
+		b.own.nextCall = now + own.Call.Every
+		busy(b, "call", CALL.Over, now)
+		task.delay(CALL.Hum, function()
+			for _, one in b.own.young do one.own.nextLeap = 0 end
+		end)
+		return
+	end
+	if now >= b.own.nextBirth and youngOf(b) < own.Birth.Below then
+		b.own.nextBirth = now + own.Birth.Every
+		busy(b, "birth", CRADLE.BirthSeconds, now)
+		for _, one in REACH.Births do task.delay(one.after, born, b, one.at) end
+		return
+	end
+	local id, aim, who = within(b)
+	if not id then return end
+	b.model:SetAttribute("Near", aim)
+	World.combat("attack", b.model, id)
+	if b.model:GetAttribute("CombatState") ~= "windup" then return end
+	b.own.last, b.own.target = id, who
+	b.own.followsUntil = now + (MOVES[moveOf(id)].strike - FOLLOWS) / 60
+	b.own.rest = between(def.attacks[id].rest)
+	b.model:SetAttribute("Move", id)
+	World.show(b, "strike")
+end
+
+function Brooder.died(b: any)
+	World.after(b, nil)
+	World.show(b, "dying")
+end
+
+CreatureMinds.Brooder = Brooder
 
 function CreatureMinds.start(world: any)
 	World = world
