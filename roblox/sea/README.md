@@ -15,7 +15,7 @@ Counted offline on Dec 24 from the code and from the water saved in the main fil
 They lie 3 and 4 studs under the still water, so no hole shows at the joint. In the drawing from 600 studs up the joint is a faint line at most.
 
 ## Looking into the water
-- Within 256 studs of the camera (128 on the two lowest levels) the water lets the eye through where you look down into it, at most 46 percent: its own colour comes first, life below is a hint. It closes at a flat angle, under foam, in storms, sooner over the open deep (`Sea.open`), and murkier patches drift through it (`SeaClear.opacity`, `Config.Clear`). The mesh of those rings has painted transparency; the rest stays closed, so most of the sea costs what it did.
+- Within 256 studs of the camera (128 on the two lowest levels) the water lets the eye through where you look down into it, at most 54 percent: its own colour comes first, life below is a hint. It closes at a flat angle, under foam, in storms, sooner over the open deep (`Sea.open`), and murkier patches drift through it (`SeaClear.opacity`, `Config.Clear`). The mesh of those rings has painted transparency; the rest stays closed, so most of the sea costs what it did.
 - Behind it lies a dark floor at y -230 in the deep colour of that sea, hidden for swimmers. The clear water's colour is worked out so that over the empty deep the picture is the same as the closed painted water (tested).
 - The engine puts no fog inside the water: whatever lives there takes its colour from `SeaClear.tone`, in three steps: tinted, a bare dark shape, nothing.
 - Further away, and as a soft shine at night, `SeaRender.below(owner, spots)` paints bodies and lights into the water's own colours. The reefs' coral glows there by itself at night.

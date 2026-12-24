@@ -213,9 +213,9 @@ Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch =
 -- Glow = strength of the reefs' own light at night, Breath = studs across and seconds of its slow pulse; Spots = most things painted from below, Slide = how far a deep one shifts towards the eye,
 -- Halo = share of a light's shine on the clear water above it at night (half of it by day) and Shine = how far it may close that water, Gloom = how strongly a dark body darkens the water above it, FromBelow = how closed the surface is for a swimmer looking up.
 Config.Clear = {
-	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.46, Open = 0.75, Flat = 0.1, Steep = 0.62, Rim = 0.3, Storm = 0.5, Drift = { 46, 5, 0.35 }, Drop = 400, Floor = -230, Tone = 0.75,
-	Reach = { detail = { day = 30, night = 18, open = 0.7, storm = 0.5 }, shape = { day = 72, night = 44, open = 0.75, storm = 0.4 }, light = { day = 30, night = 48, open = 0.8, storm = 0.3 } },
-	Shape = 0.5, Dusk = { 5.4, 7 }, Glow = 0.75, Breath = { 90, 6 }, Spots = 24, Slide = 0.6, Halo = 0.6, Shine = 0.86, Gloom = 0.8, FromBelow = 0.55,
+	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.54, Open = 0.64, Flat = 0.1, Steep = 0.62, Rim = 0.3, Storm = 0.5, Drift = { 46, 5, 0.35 }, Drop = 400, Floor = -230, Tone = 0.75,
+	Reach = { detail = { day = 62, night = 22, open = 0.4, storm = 0.5 }, shape = { day = 90, night = 50, open = 0.62, storm = 0.4 }, light = { day = 30, night = 48, open = 0.8, storm = 0.3 } },
+	Shape = 0.5, Dusk = { 5.4, 7 }, Glow = 1, Breath = { 90, 6 }, Spots = 24, Slide = 0.6, Halo = 0.85, Shine = 0.86, Gloom = 0.8, FromBelow = 0.55,
 }
 
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
