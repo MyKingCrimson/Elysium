@@ -609,7 +609,7 @@ local function overboard(ship: any, c: Crewed)
 				c.water[userId] = -1 -- in the water, and told
 				local where = Muster.bearing(ship.state.yaw, at.X - ship.state.x, at.Z - ship.state.z)
 				for _, mate in Service.crew(ship) do
-					ShipService.send(mate, "overboard", userId, p.DisplayName, where)
+					ShipService.send(mate, "overboard", userId, p.DisplayName, where, (root.Parent :: Instance):GetAttribute("SeaDive") == true)
 				end
 			else
 				c.water[userId] = nil -- on a pier or another deck
