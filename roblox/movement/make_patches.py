@@ -46,7 +46,7 @@ for path, file in FILES.items():
         if ours in old: continue
         assert new.count(ours) == 1, path
         new = new.replace(ours, theirs)
-    hs = hunks(old, new); got = old
+    hs = hunks(old, new, 1 if path.endswith("CombatClient") else 3); got = old # (CombatClient is patched by the strikes installer too: small hunks, so either may go first)
     for x, y in hs:
         if y not in got:
             assert got.count(x) == 1, (path, x[:80])

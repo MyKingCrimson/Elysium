@@ -2125,30 +2125,16 @@ end)
 
 ]=] } } })
 table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.CombatClient', hunks = { { [=[
-local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
-local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 -- riding poses, when the horse system is installed
-local RIDING
-do
 ]=], [=[
-local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
-local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 -- riding poses, when the horse system is installed
-local RIDING
-do
 ]=] }, { [=[
----------------------------------------------------------------------------
-local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
-local clipScratch = {}
-local scratchAngles = { 0, 0, 0 }
 ]=], [=[
----------------------------------------------------------------------------
-local rayParams = RaycastParams.new()
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 
 -- the ground under the feet: only what a body can stand on, only for bodies near the camera
@@ -2173,28 +2159,18 @@ local function wireFeet(r, root, hum)
 	end
 end
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
-local clipScratch = {}
-local scratchAngles = { 0, 0, 0 }
 ]=] }, { [=[
-			opts.carry = wantCarry and carryClass or nil
-			opts.hold = carryClass
 			opts.build = char:GetAttribute("Build")
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
-			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop
-			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
-			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
-			opts.scale = r.scale
-			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
-			local seat = hum.SeatPart
-			if RIDING and seat and seat:GetAttribute("MountSeat") then
 ]=], [=[
-			opts.carry = wantCarry and carryClass or nil
-			opts.hold = carryClass
 			opts.build = char:GetAttribute("Build")
 			opts.load = math.clamp(((char:GetAttribute("GearArmor") or 0) - ACFG.Loco.Load.From) / (ACFG.Loco.Load.Full - ACFG.Loco.Load.From), 0, 1)
 			opts.parkour = char:GetAttribute("Traverse") or (char == player.Character and PARKOUR and PARKOUR.Local.state) or char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")
-			opts.baseR, opts.baseYaw, opts.sink = shown.R, yaw, cdrop
-			opts.feet = set and set.Feet and (set.Feet[r.stance] or set.Feet.Guard) or nil
+]=] }, { [=[
+			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
+			opts.scale = r.scale
+			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
+]=], [=[
 			opts.guard, opts.quiet, opts.upper = set ~= nil and not relaxed, math.max(r.legW, r.fullW), attackingNow and 0.35 or 1
 			opts.scale, opts.skirt = r.scale, char:GetAttribute("LongSkirt") ~= nil
 			local cam = workspace.CurrentCamera
@@ -2202,34 +2178,18 @@ local scratchAngles = { 0, 0, 0 }
 			if near and not r.ground then wireFeet(r, root, hum) end
 			opts.ground, opts.onFoot = near and r.ground or nil, near and r.onFoot or nil
 			pose, drop, weights = LOCO.update(r.loco, dt, root, grounded, opts)
-			local seat = hum.SeatPart
-			if RIDING and seat and seat:GetAttribute("MountSeat") then
 ]=] }, { [=[
-		r.riding = riding
-
 		-- carry: travelling out of guard, the weapon is carried, not presented
 		local carryTarget = wantCarry and (relaxed and weights.move or weights.run) or 0
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
-		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
-
 ]=], [=[
-		r.riding = riding
-
 		-- carry: travelling out of guard, the weapon is carried, not presented
 		local carryTarget = wantCarry and (relaxed and weights.travel or weights.run) or 0
 		r.carryW += (carryTarget - r.carryW) * (1 - math.exp(-9 * dt))
-		local carry = r.carryW > 0.01 and LOCO.carryPose(carryClass, weights.run, r.carryPose) or nil
-
 ]=] }, { [=[
-	flashLight(to + Vector3.new(0, 1, 0), color, 4)
-end
 
 RunService.Heartbeat:Connect(function(dt)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
 ]=], [=[
-	flashLight(to + Vector3.new(0, 1, 0), color, 4)
-end
 
 -- How much of a step is left before the walker stands `Gap` from somebody in the way (AnimConfig.Step).
 -- Great creatures are left to the ray: their root lies deep inside them.
@@ -2255,18 +2215,10 @@ local function stopAtBodies(char, from, dir, dist, move)
 end
 
 RunService.Heartbeat:Connect(function(dt)
-	local char = player.Character
-	local root = char and char:FindFirstChild("HumanoidRootPart")
 ]=] }, { [=[
-		if math.abs(d) > 1e-4 then
-			local look = root.CFrame.LookVector
 			add += Vector3.new(look.X, 0, look.Z).Unit * d
 		end
-	end
-	-- slides: block push, stagger, knockback
 ]=], [=[
-		if math.abs(d) > 1e-4 then
-			local look = root.CFrame.LookVector
 			add += Vector3.new(look.X, 0, look.Z).Unit * d
 		end
 		-- an attack out of a run does not stop dead: what is left of the speed runs out after the blow
@@ -2278,23 +2230,13 @@ RunService.Heartbeat:Connect(function(dt)
 			add += Vector3.new(look.X, 0, look.Z).Unit * (gone - (p.ranOut or 0))
 			p.ranOut = gone
 		end
-	end
-	-- slides: block push, stagger, knockback
 ]=] }, { [=[
-		rayParams.FilterDescendantsInstances = { char }
-		local hit = workspace:Raycast(root.Position, dir * (dist + 1.3), rayParams)
 		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
 		if dist > 0 then root.CFrame += dir * dist end
-	end
-end)
 ]=], [=[
-		rayParams.FilterDescendantsInstances = { char }
-		local hit = workspace:Raycast(root.Position, dir * (dist + 1.3), rayParams)
 		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
 		if not d then dist = stopAtBodies(char, root.Position, dir, dist, p and p.kind == "attack" and p.move) end
 		if dist > 0 then root.CFrame += dir * dist end
-	end
-end)
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSim', hunks = { { [=[
 	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
