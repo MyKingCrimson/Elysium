@@ -52,6 +52,7 @@ interface services; each thread adds the services it owns.
 ## Drawn clothing (underarmour on the body)
 - Owner: `roblox/src/shared/BodyCloth.lua` (ReplicatedStorage.BodyCloth). Draws the Underarmor slot and cloth-style Pants on the character with one Shirt and one Pants instance (`ElysiumShirt`, `ElysiumPants`), tinted by the item's `look.color`. No parts, no triangles.
 - API: `BodyCloth.sheetFor(slotType, def)`, `BodyCloth.apply(char, equipment)` returns the slot types it drew. Only ArmorVisuals.apply calls it (patch markers `[BodyCloth]`); it then skips those slots.
+- The Ringbearer Ring (`def.locked`) is drawn by `ArmorVisuals` `buildBoundRing`: parts `Ring1` (with child `Ring1Seat`) and `Ring1Gem`, sizes in `CFG.BoundRing`, no light, not drawn while the Gloves slot is filled. Install and undo: `install/install_ring.lua`, `install/undo_ring.lua` (built by `tools/build_install_ring.py`, tested by `tools/test_install_ring.py`).
 - `CFG.Base`: the shirt and trousers drawn when a drawn slot is empty, so nobody is bare under armour.
 - Config: `CFG.Sheets` (uploaded image ids; 0 means the slot falls back to the old drawing), `CFG.ByStyle`, `CFG.Quilted`; an item may name a sheet with `look.sheet`.
 - Sheets: `roblox/assets/cloth/*.png` (585 x 559 classic layout, pale and neutral), painted by `roblox/textures/tools/paint_body_cloth.py`. Add a sheet there, upload it, add its id.
