@@ -20,13 +20,16 @@ local CFG = {
 	Ambient = Color3.fromHex("#3F555B"),
 	Sun = Color3.fromHex("#B4D3D8"),
 	SunFrom = Vector3.new(-0.25, 0.86, -0.42),
-	Given = Color3.fromHex("#CDEFF3"), -- the light she gives
+	Given = Color3.fromHex("#E4F8F9"), -- the light she gives
 	Hers = Color3.fromHex("#E6F4F6"), -- her own paleness, as the light reaches her
 	Haze = { Near = 520, Deep = 900, Bend = 1.25 }, -- the water swallows what is far
-	Veil = { -- pale water between her and what lies behind her: across, down, radius in screen heights
-		Color = Color3.fromHex("#5C7078"), Flat = 0.1, Ring = 0.035, Rings = 9,
-		At = { { 0.55, 0.29, 0.75 }, { 0.65, 0.44, 0.34 } },
+	Veil = { Color = Color3.fromHex("#1D3A3E"), Flat = 0.12 }, -- thin water between her and what lies behind her
+	Halo = { -- the pale light in the water behind her head: across, down, radius in screen heights, strength
+		Color = Color3.fromHex("#86AEB2"),
+		At = { { 0.56, 0.3, 0.95, 0.5 }, { 0.66, 0.45, 0.42, 0.42 } },
 	},
+	Light = { { 36, 0.6 }, { 15, 0.85 }, { 7, 1 } }, -- the light she gives, soft pictures on each other: studs across, strength
+	Lit = Color3.fromHex("#93B4B8"), -- how that light fills the shadows on the swimmer
 	In = 1.1, Out = 1.3, Dark = 0.7, -- seconds: her picture comes, goes, and the dark before it
 	Motes = 46,
 	Parts = { "Goddess", "CoilL", "CoilM", "CoilS", "Eye" },
@@ -44,8 +47,11 @@ end
 
 function Scene.ready(): boolean
 	local folder = ReplicatedStorage:FindFirstChild("SeaGoddess")
+	if not (folder and folder:GetAttribute("Glow")) then
+		return false
+	end
 	for _, name in CFG.Parts do
-		if not (folder and folder:FindFirstChild(name)) then
+		if not folder:FindFirstChild(name) then
 			return false
 		end
 	end
@@ -196,10 +202,14 @@ local function round(parent: Instance, color: Color3, size: UDim2, z: number): F
 	return f
 end
 
--- a soft light: thin discs laid on each other, many and faint outside, dense in its heart: { size, transparency }
-local RINGS: { { number } } = {}
-for i = 0, 15 do
-	RINGS[i + 1] = { (1 - i / 16) ^ 1.7, 0.984 - 0.45 * (i / 15) ^ 5 }
+-- a soft round light, sizes in screen heights
+local function soft(parent: Instance, color: Color3, z: number): ImageLabel
+	local i = Instance.new("ImageLabel")
+	i.Image = (ReplicatedStorage :: any).SeaGoddess:GetAttribute("Glow")
+	i.ImageColor3, i.ImageTransparency, i.BackgroundTransparency, i.ZIndex = color, 1, 1, z
+	i.AnchorPoint, i.SizeConstraint = Vector2.new(0.5, 0.5), Enum.SizeConstraint.RelativeYY
+	i.Parent = parent
+	return i
 end
 
 local HALF = math.tan(math.rad(Stage.Tilt / 2))
@@ -252,17 +262,13 @@ function Scene.play(seconds: number): boolean
 	local veil = Instance.new("Frame")
 	veil.Size, veil.BackgroundColor3, veil.BorderSizePixel, veil.BackgroundTransparency, veil.ZIndex = UDim2.fromScale(1, 1), CFG.Veil.Color, 0, 1, 3
 	veil.Parent = water
-	local pale: { Frame } = {}
-	for _, v in CFG.Veil.At do
-		for i = 1, CFG.Veil.Rings do
-			local size = 2 * v[3] * (1 - (i - 1) / CFG.Veil.Rings * 0.94)
-			local f = round(water, CFG.Veil.Color, UDim2.fromScale(size, size), 3)
-			f.SizeConstraint, f.Position = Enum.SizeConstraint.RelativeYY, UDim2.fromScale(v[1], v[2])
-			table.insert(pale, f)
-		end
+	local halo: { ImageLabel } = {}
+	for i, h in CFG.Halo.At do
+		halo[i] = soft(water, CFG.Halo.Color, 3)
+		halo[i].Position, halo[i].Size = UDim2.fromScale(h[1], h[2]), UDim2.fromScale(2 * h[3], 2 * h[3])
 	end
 	local mid, midWorld = window(water, 4) -- she, and the coils no farther off than she is
-	local near, nearWorld = window(water, 6) -- the swimmer
+	local near, nearWorld = window(water, 8) -- the swimmer, in front of the light
 	local her = body("Goddess", joints(), midWorld)
 	local seat = her.mesh:GetAttribute("Rest") :: CFrame
 	local moves = keys(her)
@@ -286,13 +292,9 @@ function Scene.play(seconds: number): boolean
 	end
 	local you = swimmer(nearWorld)
 
-	local glow = Instance.new("Frame")
-	glow.BackgroundTransparency, glow.AnchorPoint, glow.ZIndex, glow.Visible = 1, Vector2.new(0.5, 0.5), 7, false
-	glow.SizeConstraint = Enum.SizeConstraint.RelativeYY
-	glow.Parent = water
-	local rings: { Frame } = {}
-	for i, r in RINGS do
-		rings[i] = round(glow, CFG.Given, UDim2.fromScale(r[1], r[1]), 7)
+	local glow: { ImageLabel } = {}
+	for i in CFG.Light do
+		glow[i] = soft(water, CFG.Given, 7)
 	end
 	local motes: { { frame: Frame, at: Vector3, drift: number } } = {}
 	local chance = Random.new(8)
@@ -328,11 +330,7 @@ function Scene.play(seconds: number): boolean
 		local shown = math.clamp((past - CFG.Dark) / CFG.In, 0, 1) * math.clamp((left - CFG.Dark) / CFG.Out, 0, 1)
 		far.ImageTransparency, mid.ImageTransparency, near.ImageTransparency = 1 - shown, 1 - shown, 1 - shown
 		veil.BackgroundTransparency = 1 - CFG.Veil.Flat * shown
-		for _, f in pale do
-			f.BackgroundTransparency = 1 - CFG.Veil.Ring * shown
-		end
 		if shown <= 0 then
-			glow.Visible = false
 			return
 		end
 		local screen = water.AbsoluteSize
@@ -358,18 +356,25 @@ function Scene.play(seconds: number): boolean
 		tint(her, Color3.new():Lerp(CFG.Hers, haze(mouth.Magnitude)))
 		local at, strength = Stage.light(t, vector.create(mouth.X, mouth.Y, mouth.Z))
 		local light = V3(at)
-		local big = 24 / light.Z / HALF
-		glow.Visible = strength > 0.01
-		glow.Position, glow.Size = seen(light, wide), UDim2.fromScale(big, big)
-		for i, r in RINGS do
-			rings[i].BackgroundTransparency = 1 - (1 - r[2]) * strength * shown
+		for i, l in CFG.Light do
+			local size = l[1] / light.Z / HALF / 2
+			glow[i].Position, glow[i].Size = seen(light, wide), UDim2.fromScale(size, size)
+			glow[i].ImageTransparency = 1 - l[2] * strength * shown
+		end
+		-- her light in the water grows as her head comes near and dies as she leaves
+		local present = Stage.key(t, { 0.2, 0.25, 4.6, 1, 11.6, 1, 13.6, 0.2 }) * shown
+		for i, h in CFG.Halo.At do
+			halo[i].ImageTransparency = 1 - h[4] * present
 		end
 		if you then
 			local p, yaw, pitch = Stage.swimmer(t)
 			you:PivotTo(CFrame.new(V3(p)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(-pitch, 0, 0)) -- a character looks along -z, the film's along +z
-			local close = strength * math.clamp(1 - (light - V3(p)).Magnitude / 420, 0, 1)
+			local close = strength * math.clamp(1.15 - (light - V3(p)).Magnitude / 420, 0, 1)
 			near.LightColor = CFG.Sun:Lerp(CFG.Given, close)
-			near.Ambient = CFG.Ambient:Lerp(CFG.Sun, close * 0.6)
+			-- it hangs behind the swimmer; shone from there it would leave the side we see dark, so it shines from this side
+			local lamp = light * ((p.z - 10) / light.Z)
+			near.LightDirection = (-CFG.SunFrom.Unit):Lerp((V3(p) - lamp).Unit, close)
+			near.Ambient = CFG.Ambient:Lerp(CFG.Lit, close)
 		end
 		for _, m in motes do
 			m.frame.Position = seen(m.at + Vector3.new(0, m.drift * t * m.at.Z * 0.003, 0), wide)

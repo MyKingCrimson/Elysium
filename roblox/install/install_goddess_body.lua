@@ -2,10 +2,10 @@
 -- Run in Edit mode after importing the SeaGoddess_*.fbx files. Files nothing unless every mesh is there and right. Safe to run again.
 local RS, SS = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage")
 local PIECES = {
-	Goddess = { mesh = "SeaGoddess_Goddess", size = Vector3.new(77.2844, 435.745, 233.224), centre = Vector3.new(0.3217, 156.184, -10.6242), bones = 191 },
-	CoilL = { mesh = "SeaGoddess_CoilL", size = Vector3.new(74.3509, 61.9796, 661.5), centre = Vector3.new(0.2349, -0.5232, 330.75), bones = 25 },
-	CoilM = { mesh = "SeaGoddess_CoilM", size = Vector3.new(59.1772, 49.3307, 661.5), centre = Vector3.new(0.187, -0.4165, 330.75), bones = 25, skin = "CoilL" },
-	CoilS = { mesh = "SeaGoddess_CoilS", size = Vector3.new(44.019, 37.579, 661.5), centre = Vector3.new(-0.0213, -0.61, 330.75), bones = 25 },
+	Goddess = { mesh = "SeaGoddess_Goddess", size = Vector3.new(77.287, 435.745, 233.2), centre = Vector3.new(0.323, 156.184, -10.6122), bones = 191 },
+	CoilL = { mesh = "SeaGoddess_CoilL", size = Vector3.new(68.5131, 59.0009, 661.5), centre = Vector3.new(-0.0091, -0.3458, 330.75), bones = 25 },
+	CoilM = { mesh = "SeaGoddess_CoilM", size = Vector3.new(54.5308, 46.9599, 661.5), centre = Vector3.new(-0.0073, -0.2752, 330.75), bones = 25, skin = "CoilL" },
+	CoilS = { mesh = "SeaGoddess_CoilS", size = Vector3.new(40.6264, 35.0718, 661.5), centre = Vector3.new(0.0153, -0.1826, 330.75), bones = 25 },
 	Eye = { mesh = "SeaGoddess_Eye", size = Vector3.new(15.0135, 15.0102, 9.9242), centre = Vector3.new(-0.0013, 0.0029, 2.5443), bones = 0 },
 }
 local log = {}
@@ -28,6 +28,7 @@ end
 
 local found, imports, wanted, wrong = {}, {}, {}, {}
 for name, p in pairs(PIECES) do wanted[p.mesh] = name end
+wanted["SeaGoddess_Glow"] = "Glow" -- a card that only brings the picture of a soft light
 for _, top in ipairs(workspace:GetChildren()) do
 	local mine = false
 	for _, d in ipairs(top:IsA("MeshPart") and { top } or top:GetDescendants()) do
@@ -59,6 +60,13 @@ for name, p in pairs(PIECES) do
 	if not p.skin and not mesh:FindFirstChildOfClass("SurfaceAppearance") then table.insert(wrong, name .. " has no textures") end
 end
 
+local function picture(mesh)
+	local skin = mesh:FindFirstChildOfClass("SurfaceAppearance")
+	return skin and skin.ColorMap ~= "" and skin.ColorMap or mesh.TextureID
+end
+if not found.Glow then table.insert(wrong, "Glow missing")
+elseif picture(found.Glow) == "" then table.insert(wrong, "Glow has no picture") end
+
 local old = RS:FindFirstChild("SeaGoddess")
 if next(found) == nil then
 	note(old and "nothing imported, the filed models stay" or "NOTHING IMPORTED, NO MODELS YET")
@@ -68,6 +76,8 @@ elseif #wrong > 0 then
 else
 	local folder = Instance.new("Folder")
 	folder.Name = "SeaGoddess"
+	folder:SetAttribute("Glow", picture(found.Glow))
+	found.Glow.Parent = nil
 	for name, p in pairs(PIECES) do
 		local mesh = found[name]
 		local rest = p.bones > 0 and rootOf(mesh):Inverse() or CFrame.new(p.centre)
@@ -93,7 +103,7 @@ else
 	for _, top in ipairs(imports) do
 		if top.Parent == workspace then top.Parent = nil end
 	end
-	note("filed, 5 meshes")
+	note("filed, 5 meshes and a light")
 end
 local report = SS:FindFirstChild("GoddessBodyReport") or Instance.new("StringValue")
 report.Name, report.Value, report.Parent = "GoddessBodyReport", table.concat(log, "\n"), SS

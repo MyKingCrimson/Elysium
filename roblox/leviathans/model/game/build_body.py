@@ -26,6 +26,7 @@ end
 
 local found, imports, wanted, wrong = {}, {}, {}, {}
 for name, p in pairs(PIECES) do wanted[p.mesh] = name end
+wanted["SeaGoddess_Glow"] = "Glow" -- a card that only brings the picture of a soft light
 for _, top in ipairs(workspace:GetChildren()) do
 	local mine = false
 	for _, d in ipairs(top:IsA("MeshPart") and { top } or top:GetDescendants()) do
@@ -57,6 +58,13 @@ for name, p in pairs(PIECES) do
 	if not p.skin and not mesh:FindFirstChildOfClass("SurfaceAppearance") then table.insert(wrong, name .. " has no textures") end
 end
 
+local function picture(mesh)
+	local skin = mesh:FindFirstChildOfClass("SurfaceAppearance")
+	return skin and skin.ColorMap ~= "" and skin.ColorMap or mesh.TextureID
+end
+if not found.Glow then table.insert(wrong, "Glow missing")
+elseif picture(found.Glow) == "" then table.insert(wrong, "Glow has no picture") end
+
 local old = RS:FindFirstChild("SeaGoddess")
 if next(found) == nil then
 	note(old and "nothing imported, the filed models stay" or "NOTHING IMPORTED, NO MODELS YET")
@@ -66,6 +74,8 @@ elseif #wrong > 0 then
 else
 	local folder = Instance.new("Folder")
 	folder.Name = "SeaGoddess"
+	folder:SetAttribute("Glow", picture(found.Glow))
+	found.Glow.Parent = nil
 	for name, p in pairs(PIECES) do
 		local mesh = found[name]
 		local rest = p.bones > 0 and rootOf(mesh):Inverse() or CFrame.new(p.centre)
@@ -91,7 +101,7 @@ else
 	for _, top in ipairs(imports) do
 		if top.Parent == workspace then top.Parent = nil end
 	end
-	note("filed, 5 meshes")
+	note("filed, 5 meshes and a light")
 end
 local report = SS:FindFirstChild("GoddessBodyReport") or Instance.new("StringValue")
 report.Name, report.Value, report.Parent = "GoddessBodyReport", table.concat(log, "\n"), SS

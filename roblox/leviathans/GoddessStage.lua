@@ -117,7 +117,7 @@ local SINGLES: { Single } = {
 local LID = 1.45 -- roll of a coil that is a lid: its pale edge lies along the seam
 local STEPS = 44
 
-type Eye = { s0: number, size: number, opens: number, blinks: number, n: number }
+type Eye = { s0: number, size: number, wide: number, opens: number, blinks: number, n: number }
 type Seam = { path: Path, s: { number }, c: { V }, n: { V }, eyes: { Eye }, sway: number, roll: number, turns: { number } }
 
 local function framed(path: Path, s: number, side: boolean?): (V, V, V)
@@ -149,7 +149,7 @@ for i, def in SEAMS do
 				best, s0 = off, path.long * j / 200
 			end
 		end
-		table.insert(seam.eyes, { s0 = s0, size = e[3], opens = e[4], blinks = e[5], n = (i - 1) * 2 + k - 1 })
+		table.insert(seam.eyes, { s0 = s0, size = e[3], wide = math.max(80, 0.9 * math.sqrt(2 * e[3] * 42 * math.max(RADIUS[def.upper], RADIUS[def.lower]))), opens = e[4], blinks = e[5], n = (i - 1) * 2 + k - 1 })
 	end
 	table.insert(seams, seam)
 end
@@ -163,11 +163,12 @@ local function opened(e: Eye, t: number): number
 	local to, shut = e.opens, e.n % 3 == 0 and 1 or 0.12
 	return key(t, { to - 0.5, 0, to + 0.5, 0.55, to + 0.9, 0.48, to + 1.7, 1, e.blinks, 1, e.blinks + 0.13, shut, e.blinks + 0.42, 1, 11.4 + e.n * 0.12, 1, 12.2 + e.n * 0.12, 0 })
 end
+-- An opening is as long as its lids need: bent tighter than a coil is thick, the skin would fold over itself.
 local function gap(seam: Seam, s: number, open: { number }): number
 	local g = -4
 	for i, e in seam.eyes do
 		if open[i] > 0 then
-			g += open[i] * e.size * REACH * math.exp(-((s - e.s0) / math.max(80, e.size * 46)) ^ 2)
+			g += open[i] * e.size * REACH * math.exp(-((s - e.s0) / e.wide) ^ 2)
 		end
 	end
 	return g

@@ -17,14 +17,21 @@ VC,VN=avg(C),avg(N);first=np.zeros(len(V),int);first[inv]=np.arange(n);VJ,VW=J[f
 if '--mesh' in sys.argv: d_=np.load(sys.argv[sys.argv.index('--mesh')+1]);v,f=d_['v'],d_['f']
 else: v,f=fs.simplify(V.astype('f4'),F.astype('i4'),target_reduction=max(0,1-tris/len(F)),agg=9)
 v=v.astype(float)
-a=np.linalg.norm(np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]),axis=1);f=f[a>1e-6];tree=cKDTree(V)
-at=xatlas.Atlas();at.add_mesh(v.astype('f4'),f.astype('u4'));co=xatlas.ChartOptions();co.max_iterations=2;co.max_cost=4.;po=xatlas.PackOptions();po.resolution=tex;po.padding=3;po.bilinear=True;po.rotate_charts=True;po.texels_per_unit=0.;at.generate(co,po);vm,fi,uv=at[0];print('atlas',at.width,at.height,at.chart_count,'charts, use',round(at.utilization,2))
-uv=uv*np.array([at.width,at.height])/max(at.width,at.height);v2=v[vm];fn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);nr=np.zeros_like(v);[np.add.at(nr,f[:,i],fn) for i in range(3)];nr/=np.maximum(np.linalg.norm(nr,axis=1,keepdims=True),1e-9);n2=nr[vm]
+own_uv='--mesh' in sys.argv and 'uv' in d_;a=np.linalg.norm(np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]),axis=1);f=f if own_uv else f[a>1e-6];tree=cKDTree(V)
+if own_uv: vm,fi,uv=d_['vm'],d_['fi'],d_['uv'];at=None
+else:
+    at=xatlas.Atlas();at.add_mesh(v.astype('f4'),f.astype('u4'));co=xatlas.ChartOptions();co.max_iterations=2;co.max_cost=4.;po=xatlas.PackOptions();po.resolution=tex;po.padding=3;po.bilinear=True;po.rotate_charts=True;po.texels_per_unit=0.;at.generate(co,po);vm,fi,uv=at[0];print('atlas',at.width,at.height,at.chart_count,'charts, use',round(at.utilization,2))
+if at: uv=uv*np.array([at.width,at.height])/max(at.width,at.height)
+v2=v[vm];fn=np.cross(v[f[:,1]]-v[f[:,0]],v[f[:,2]]-v[f[:,0]]);nr=np.zeros_like(v);[np.add.at(nr,f[:,i],fn) for i in range(3)];nr/=np.maximum(np.linalg.norm(nr,axis=1,keepdims=True),1e-9);n2=nr[vm]
 q=tree.query(v,k=6)[1]  # bone weights: mean of the nearest sculpt points, four strongest
 A=np.zeros((len(v),len(bones)));
 for k in range(6):
     for c in range(4): np.add.at(A,(np.arange(len(v)),VJ[q[:,k],c]),VW[q[:,k],c])
 jj=np.argsort(-A,1)[:,:4];ww=np.take_along_axis(A,jj,1);ww/=ww.sum(1,keepdims=True)
+if '--mesh' in sys.argv and 'along' in d_:  # feelers: every ring shares its turn between the two nearest joints
+    al,i0_=d_['along'],d_['chain'];k=np.flatnonzero(al>=0)
+    for x in k:
+        q=al[x]-.5;i=int(np.floor(q));u=q-i;m=d_['joints'][x]-1;jj[x]=[i0_[x]+max(i,0),i0_[x]+min(i+1,m),i0_[x],i0_[x]];ww[x]=[1-u,u,0,0]
 # texture: every texel's place on the thin mesh, colour and normal from the sculpt there
 S=tex;pos=np.zeros((S,S,3));nn=np.zeros((S,S,3));tt=np.zeros((S,S,3));mask=np.zeros((S,S),bool);px=uv*S if uv.max()<=1.01 else uv
 for t in fi:
@@ -52,6 +59,9 @@ def hide(p): w=v3(p*.11)[:,None]*2;return -(1-abs(v3(p*[.30,.30,.17]+w)*2-1))**7
 DET=float(sys.argv[sys.argv.index('--det')+1]) if '--det' in sys.argv else .55
 rp=pp+off if 'off' in globals() else pp;H=hide(rp);e=.7;gT=(hide(rp+T*e)-H)/e;gB=(hide(rp+B*e)-H)/e;tn=tn-np.stack([gT,gB,gT*0],1)*.55*DET;tn/=np.linalg.norm(tn,axis=1,keepdims=True)
 lin=(col[:,:3]/255)**2.2*np.clip(1+.42*DET*(H-.12),.5,1.35)[:,None];col[:,:3]=np.clip(lin,0,1)**(1/2.2)*255
+st=np.linalg.norm(tn[:,:2],axis=1);tn[:,:2]*=np.minimum(1,.72/np.maximum(st,1e-9))[:,None];tn[:,2]=np.sqrt(np.clip(1-(tn[:,:2]**2).sum(1),0,1))
+from scipy.ndimage import distance_transform_edt as edt_
+ed=np.clip((edt_(np.pad(mask,1))[1:-1,1:-1][mask]-1)/3,.15,1)[:,None];tn[:,:2]*=ed;tn/=np.linalg.norm(tn,axis=1,keepdims=True)   # at the rim of a piece the direction of the relief is a guess: flat there, or it shows as coloured specks
 IC=np.zeros((S,S,4));IC[mask]=col;IN=np.zeros((S,S,3));IN[mask]=tn*.5+.5;IC=fill(IC,mask);IN=fill(IN,mask)
 Image.fromarray(IC[::-1,:,:3].clip(0,255).astype('u1')).save(out+'_c.png');Image.fromarray(IC[::-1,:,3].clip(0,255).astype('u1')).save(out+'_g.png');Image.fromarray((IN[::-1]*255).clip(0,255).astype('u1')).save(out+'_n.png')
 np.savez(out+'.npz',v=v2,n=n2,uv=px/S,f=fi,j=jj[vm],w=ww[vm],bones=bones,parent=np.array(par),names=np.array(names),glow=VC[tree.query(v2)[1],3])

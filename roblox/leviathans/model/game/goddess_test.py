@@ -34,7 +34,7 @@ I.__index=function(i,k) if k=="Parent" then return rawget(i,"par") end if I[k] t
 function I.FindFirstChild(i,n) for _,c in i.kids do if c.Name==n then return c end end return nil end I.WaitForChild=I.FindFirstChild
 function I.FindFirstChildOfClass(i,n) for _,c in i.kids do if c.ClassName==n then return c end end return nil end
 function I.GetDescendants(i) local o={} local function w(x) for _,c in x.kids do table.insert(o,c) w(c) end end w(i) return o end
-function I.GetAttribute(i,k) return i.attrs[k] end function I.IsA(i,k) return i.ClassName==k end function I.Destroy(i) i.dead=true i.Parent=nil end
+V.Lerp=function(a,b,k) return a+(b-a)*k end function I.GetAttribute(i,k) return i.attrs[k] end function I.IsA(i,k) return i.ClassName==k end function I.Destroy(i) i.dead=true i.Parent=nil end
 local made=0 function I.Clone(i) made+=1 local n=inst(i.ClassName,i.Name) for k,v in i do if k~="kids" and k~="par" and k~="attrs" then rawset(n,k,v) end end n.order=made n.attrs=table.clone(i.attrs) for _,c in i.kids do c:Clone().Parent=n end return n end
 function I.PivotTo(i,c) i.pivot=c end
 local Instance={new=function(c) local i=inst(c) if c=="Frame" then i.AbsoluteSize={X=1920,Y=1080} end return i end}
@@ -47,7 +47,7 @@ local function model(name,rows,neat)
 	for i,r in rows do local b_=inst("Bone",r[1]) local w=cf(r[3],r[4],r[5])*(neat and cf(0,0,0) or CFrame.Angles(i*.7,i*1.3,i)) world[i]=w local p=made[r[2]] b_.CFrame=(p and world[r[2]] or cf(0,0,0)):Inverse()*w b_.Parent=p or root made[i]=b_ end
 	return m
 end
-local RS=inst("Folder","ReplicatedStorage") local SG=inst("Folder","SeaGoddess") SG.Parent=RS
+local RS=inst("Folder","ReplicatedStorage") local SG=inst("Folder","SeaGoddess") SG.Parent=RS SG.attrs.Glow="rbxassetid://1"
 model("Goddess",{%G%}).Parent=SG for _,n in {"CoilL","CoilM","CoilS"} do model(n,{%C%}).Parent=SG end model("Eye",{}).Parent=SG
 local you=inst("Model","You") inst("Humanoid").Parent=you
 local step,clock=nil,100
@@ -72,8 +72,8 @@ for _,t in {%T%} do clock=began+t step()
 		local D={} local seat=m.attrs.Rest
 		local function walk(b,restUp,nowUp,first) for _,c in b.kids do if c.ClassName=="Bone" then local rest=restUp*c.CFrame local now=nowUp*c.CFrame*(c.Transform or cf(0,0,0)) if c.Name~="Root" then table.insert(D,'"'..c.Name..'":'..out(now*rest:Inverse())) end walk(c,rest,now) end end end
 		walk(m,seat,m.CFrame) table.insert(lines,'{"n":"'..m.Name..'","i":'..(m.order or 0)..',"near":'..(layer-1)..',"tint":'..m.Color[1]..',"D":{'..table.concat(D,",")..'}}') end end end end
-	local gl for _,k in screen.kids do if k.AnchorPoint and k.Visible~=nil then gl=k end end local yo=views[3].kids[1].kids[1]
-	print('{"t":'..t..',"dark":'..screen.BackgroundTransparency..',"glow":['..(gl.Position and gl.Position[1] or 0)..','..(gl.Position and gl.Position[2] or 0)..','..(gl.Visible and gl.Size and gl.Size[1] or 0)..'],"you":'..out(yo.pivot)..',"m":['..table.concat(lines,",").."]}")
+	local soft={} for _,k in screen.kids do if k.ClassName=="ImageLabel" and k.Position then table.insert(soft,string.format("[%f,%f,%f,%f,%d,%f,%f,%f]",k.Position[1],k.Position[2],k.Size[1],1-k.ImageTransparency,k.ZIndex,k.ImageColor3[1],k.ImageColor3[2],k.ImageColor3[3])) end end local function tri(a,b,c) return "["..a..","..b..","..c.."]" end local n=views[3] local yo=views[3].kids[1].kids[1]
+	print('{"t":'..t..',"dark":'..screen.BackgroundTransparency..',"soft":['..table.concat(soft,",")..'],"amb":'..tri(n.Ambient[1],n.Ambient[2],n.Ambient[3])..',"sun":'..tri(n.LightColor[1],n.LightColor[2],n.LightColor[3])..',"dir":'..tri(-n.LightDirection.X,-n.LightDirection.Y,-n.LightDirection.Z)..',"you":'..out(yo.pivot)..',"m":['..table.concat(lines,",").."]}")
 end
 local a=real.clock() for i=1,100 do clock=began+4+i*.05 step() end print("ms a frame "..(real.clock()-a)*10)
 clock=began+14.01 step() assert(step==nil and #gui.kids==0,"not cleaned up") assert(S.play(14)) S.stop() assert(#gui.kids==0) SG.Parent=nil assert(not S.play(14)) print("ALL OK")
