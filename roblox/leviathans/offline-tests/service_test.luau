@@ -25,7 +25,7 @@ local UI = loose(); UI.anyOverlay = function() return false end; UI.setOverlay =
 UI.text = function(_, s) return { Text = s, Visible = false } end; UI.button = function(_, fn) return { Visible = false, press = fn } end
 local toasts = {}; UI.styleText = function(_, s) assert(type(s) == "string"); table.insert(toasts, s); return s end; UI.toast = function() end
 module("ElysiumUI", RS, UI)
-local painted = {}; module("SeaRender", RS, { below = function(owner, spots) assert(#spots <= 16); for _, s in spots do assert(s.x == s.x and s.radius > 0 and s.strength >= 0 and s.strength <= 1) end; painted[owner] = #spots > 0 and spots or nil end })
+local painted = {}; module("SeaRender", named("Folder", "PlayerScripts", (function() players.LocalPlayer = named("Player", "Local"); return players.LocalPlayer end)()), { below = function(owner, spots) assert(#spots <= 16); for _, s in spots do assert(s.x == s.x and s.radius > 0 and s.strength >= 0 and s.strength <= 1) end; painted[owner] = #spots > 0 and spots or nil end })
 
 local chars, crowd = {}, named("Folder", "Players")
 local function player(name)

@@ -3,6 +3,7 @@
 -- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
 -- Public: start(), toggle() opens or closes the favour panel.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -150,15 +151,7 @@ type Coming = { from: number, till: number }
 local coming: { [number]: Coming } = {} -- leviathan id -> her next blow
 local painted: { [string]: boolean } = {}
 
-local function paint(world: Folder)
-	local module_ = ReplicatedStorage:FindFirstChild("SeaRender", true)
-	if not module_ then
-		return -- the clear water is not installed: her real body still shows
-	end
-	local render = require(module_) :: any
-	if not render.below then
-		return
-	end
+local function paint(world: Folder, render: any)
 	local t = workspace:GetServerTimeNow()
 	local seen: { [string]: boolean } = {}
 	for _, model in world:GetChildren() do
@@ -198,13 +191,18 @@ end
 
 local function watchBelow()
 	local world = workspace:WaitForChild("Leviathans") :: Folder
+	local module_ = Players.LocalPlayer:WaitForChild("PlayerScripts"):WaitForChild("SeaRender", 30)
+	local render = module_ and require(module_) :: any
+	if not render or not render.below then
+		return -- the clear water is not installed: only her real body shows
+	end
 	local since = 0
 	RunService.Heartbeat:Connect(function(dt)
 		since += dt
 		if since >= CFG.Paint then
 			since = 0
 			if next(painted) or #world:GetChildren() > 0 then
-				paint(world)
+				paint(world, render)
 			end
 		end
 	end)

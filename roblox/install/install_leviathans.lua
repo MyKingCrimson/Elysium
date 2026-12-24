@@ -805,18 +805,18 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanBelow', class 
 --!strict
 -- Purpose: how each leviathan reads from the deck while she is still under water: a few dark, pale and lit places for the sea to paint.
 -- Dependencies: none (pure). The sea draws them: SeaRender.below(owner, spots), at most 16 for one owner.
--- Public: spots(kindId, back, zones, t, warn) -> { { x, y, z, radius, colour, strength } }; back = her back from head to tail, zones = her hit parts by id,
+-- Public: spots(kindId, back, zones, t, warn) -> { { x, y, z, radius, colour, strength, light? } }; back = her back from head to tail, zones = her hit parts by id,
 --   warn 0..1 = how close the next blow is. Every kind has a shape of its own, and its lights always wake in the same order before a blow.
 
 type Place = { X: number, Y: number, Z: number }
-export type Spot = { x: number, y: number, z: number, radius: number, colour: string, strength: number }
+export type Spot = { x: number, y: number, z: number, radius: number, colour: string, strength: number, light: boolean? }
 
 local MOST = 16
-local DARK, PALE = "#071216", "#B9CDD0"
+local DARK, PALE = "#071216", "#B9CDD0" -- bodies: they tint the water, every other colour here shines
 local Below = {}
 
 local function spot(p: Place, radius: number, colour: string, strength: number): Spot
-	return { x = p.X, y = p.Y, z = p.Z, radius = radius, colour = colour, strength = math.clamp(strength, 0, 1) }
+	return { x = p.X, y = p.Y, z = p.Z, radius = radius, colour = colour, strength = math.clamp(strength, 0, 1), light = colour ~= DARK and colour ~= PALE }
 end
 
 -- a light that wakes in its turn: u is its place in the row, 0 first
@@ -862,7 +862,7 @@ function draw.Lotan(add, back, _zones, _t, warn)
 	end
 end
 
--- a drowned hill: one broad shape without an edge, and the feet that stand round it
+-- a drowned hill: one broad shape without an edge, the feet that stand round it, one eye
 function draw.Kishar(add, back, zones, _t, warn)
 	for _, p in pick(back, 4) do
 		add(p, 135, DARK, 0.7)
@@ -873,8 +873,8 @@ function draw.Kishar(add, back, zones, _t, warn)
 			add(p, 34, DARK, 0.8)
 		end
 	end
-	for i, p in pick(back, 3) do
-		add(p, 14, "#BFE6DD", wake(warn, i / 3, 0.08))
+	if back[1] then
+		add(back[1], 18, "#BFE6DD", wake(warn, 0.5, 0.08)) -- one eye, far forward
 	end
 end
 
@@ -1187,6 +1187,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanClient', class
 -- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
 -- Public: start(), toggle() opens or closes the favour panel.
 
+local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Lighting = game:GetService("Lighting")
 local RunService = game:GetService("RunService")
@@ -1334,15 +1335,7 @@ type Coming = { from: number, till: number }
 local coming: { [number]: Coming } = {} -- leviathan id -> her next blow
 local painted: { [string]: boolean } = {}
 
-local function paint(world: Folder)
-	local module_ = ReplicatedStorage:FindFirstChild("SeaRender", true)
-	if not module_ then
-		return -- the clear water is not installed: her real body still shows
-	end
-	local render = require(module_) :: any
-	if not render.below then
-		return
-	end
+local function paint(world: Folder, render: any)
 	local t = workspace:GetServerTimeNow()
 	local seen: { [string]: boolean } = {}
 	for _, model in world:GetChildren() do
@@ -1382,13 +1375,18 @@ end
 
 local function watchBelow()
 	local world = workspace:WaitForChild("Leviathans") :: Folder
+	local module_ = Players.LocalPlayer:WaitForChild("PlayerScripts"):WaitForChild("SeaRender", 30)
+	local render = module_ and require(module_) :: any
+	if not render or not render.below then
+		return -- the clear water is not installed: only her real body shows
+	end
 	local since = 0
 	RunService.Heartbeat:Connect(function(dt)
 		since += dt
 		if since >= CFG.Paint then
 			since = 0
 			if next(painted) or #world:GetChildren() > 0 then
-				paint(world)
+				paint(world, render)
 			end
 		end
 	end)
