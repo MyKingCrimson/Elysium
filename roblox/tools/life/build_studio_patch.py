@@ -1,5 +1,5 @@
-"""Writes a Studio script that changes lore scripts from a commit to the working copy, checked by hash. Usage, from roblox/: build_studio_patch.py <out.lua> <commit in the place> Name=path ..."""
-import subprocess,difflib,sys
+"""Writes a Studio script that changes lore scripts from a commit to the working copy, checked by hash. Usage, from roblox/: build_studio_patch.py <out.lua> <commit in the place, or a folder that rbxl_scripts.py filled from the saved place> Name=path ..."""
+import subprocess,difflib,sys,json,os
 out=sys.argv[1]; base=sys.argv[2]; F=dict(x.split('=') for x in sys.argv[3:])
 def h(s):
     x=7
@@ -11,7 +11,13 @@ def q(s):
     return f'[{e}[\n{s}]{e}]'
 o='-- Edit mode. Each script is changed only if it is the expected version, checked before and after.\nlocal RS, SS, SSS = game:GetService("ReplicatedStorage"), game:GetService("ServerStorage"), game:GetService("ServerScriptService")\nlocal function hash(s) local h = 7 for i = 1, #s do h = (h * 31 + string.byte(s, i)) % 2147483647 end return h end\nlocal P = {\n'
 for n,p in F.items():
-    a=subprocess.run(['git','show',f'{base}:roblox/'+p],capture_output=True,text=True).stdout; b=open(p).read()
+    if os.path.isdir(base):
+        at=[i['file'] for i in json.load(open(base+'/_index.json')) if i['path'].split('.')[-1]==n]
+        assert len(at)==1,(n,at)
+        a=open(base+'/'+at[0],newline='').read()
+    else:
+        a=subprocess.run(['git','show',f'{base}:roblox/'+p],capture_output=True,text=True).stdout
+    b=open(p).read()
     A,B=a.splitlines(True),b.splitlines(True); R=[]; H=[]
     for tag,i,j,k,l in difflib.SequenceMatcher(None,A,B,False).get_opcodes():
         if tag=='equal': continue
