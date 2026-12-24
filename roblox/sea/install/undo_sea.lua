@@ -204,15 +204,18 @@ Config.Look = {
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
 
--- Looking into the water (SeaClear). Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),
--- Most = how clear straight down, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
+-- Looking into the water (SeaClear). The water's own colour comes first; what is below is only hinted at.
+-- Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),
+-- Most = how clear straight down, Open = share of it left over the open deep, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
+-- Drift = { studs across, studs a second, least share }: clearer and murkier patches that pass over what is below, so that it comes and goes,
 -- Drop = how far below the water the middle of its part hangs (drawing order), Floor = height of the dark that lies behind everything (under the deepest dive), Tone = its brightness against the region's deep colour,
--- Reach = the depth at which a dark body, a pale one and a light are gone, storm = share a storm takes from it, Dusk = hours from noon between day and night.
--- Glow = strength of the reefs' own light at night, Breath = studs across and seconds of its slow pulse; Spots = most things painted from below, Slide = how far a deep one shifts towards the eye, Halo = share of a light's shine on clear water at night and Shine = how far it may close the water, FromBelow = how closed the surface is for a swimmer looking up.
+-- Reach = the depth at which colour and detail, then the bare dark shape, then a light's own body are gone; open = share left in the open sea, storm = share a storm takes from it; Shape = brightness of that shape against the deep; Dusk = hours from noon between day and night.
+-- Glow = strength of the reefs' own light at night, Breath = studs across and seconds of its slow pulse; Spots = most things painted from below, Slide = how far a deep one shifts towards the eye,
+-- Halo = share of a light's shine on the clear water above it at night (half of it by day) and Shine = how far it may close that water, Gloom = how strongly a dark body darkens the water above it, FromBelow = how closed the surface is for a swimmer looking up.
 Config.Clear = {
-	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.72, Flat = 0.05, Steep = 0.4, Rim = 0.5, Storm = 0.4, Drop = 400, Floor = -230, Tone = 0.75,
-	Reach = { dark = { day = 85, night = 45, storm = 0.4 }, pale = { day = 95, night = 60, storm = 0.4 }, light = { day = 85, night = 190, storm = 0.15 } },
-	Dusk = { 5.4, 7 }, Glow = 0.75, Breath = { 90, 6 }, Spots = 24, Slide = 0.6, Halo = 0.45, Shine = 0.45, FromBelow = 0.55,
+	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.46, Open = 0.75, Flat = 0.1, Steep = 0.62, Rim = 0.3, Storm = 0.5, Drift = { 46, 5, 0.35 }, Drop = 400, Floor = -230, Tone = 0.75,
+	Reach = { detail = { day = 30, night = 18, open = 0.7, storm = 0.5 }, shape = { day = 72, night = 44, open = 0.75, storm = 0.4 }, light = { day = 30, night = 48, open = 0.8, storm = 0.3 } },
+	Shape = 0.5, Dusk = { 5.4, 7 }, Glow = 0.75, Breath = { 90, 6 }, Spots = 24, Slide = 0.6, Halo = 0.6, Shine = 0.86, Gloom = 0.8, FromBelow = 0.55,
 }
 
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
@@ -1211,7 +1214,7 @@ return SeaField
 --!native
 -- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
 -- Dependencies: SeaConfig, SeaField. Runs the same on server, client and in the offline Luau tool.
--- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, nextGreat, place + surface (drawing),
+-- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, place + surface (drawing),
 --         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
@@ -1627,6 +1630,13 @@ Sea.shore = Field.shore
 Sea.region = Field.region
 Sea.deepness = Field.deepness
 
+-- 0 over shallows and the reefs, 1 over the open deep: how soon the water closes to the eye (SeaClear).
+function Sea.open(x: number, z: number, t: number): number
+	local near = Config.Look.Clear
+	local s = clamp((Sea.depth(x, z, t) - near[1]) / (near[2] - near[1]), 0, 1)
+	return s * s * (3 - 2 * s) * (1 - Sea.place(x, z).weights[Field.Index.reefs])
+end
+
 -- True where this sea is the water: not on land, not in the Sunless Sea, not at the city copies in the far south.
 function Sea.covers(x: number, z: number): boolean
 	return z < Config.Look.HideZ and Field.shore(x, z) > -Config.Shore.LandSink and Field.region(x, z) ~= "sunless"
@@ -1968,7 +1978,7 @@ return SeaLight
 --!native
 -- Purpose: the one rule for looking into the water: how closed the surface is, and how much of a thing below it shows at which depth.
 -- Dependencies: SeaConfig.Clear (pure numbers, no instances).
--- Public: opacity(facing, rim, foam, grey) -> 0..1, night(hour) -> 0..1, seen(depth, kind, night, grey) -> 0..1, fade(colour, deep, seen) -> Color3
+-- Public: opacity(facing, rim, foam, grey, open) -> 0..1, night(hour) -> 0..1, seen(depth, kind, night, grey, open) -> 0..1, tone(colour, deep, depth, light, night, grey, open) -> Color3
 
 local here = script.Parent :: any
 local CLEAR = require(here.SeaConfig).Clear
@@ -1976,17 +1986,18 @@ local CLEAR = require(here.SeaConfig).Clear
 local SeaClear = {}
 local min, max = math.min, math.max
 
-export type Kind = "dark" | "pale" | "light"
+export type Kind = "detail" | "shape" | "light"
 
 local function smooth(a: number): number
 	a = min(max(a, 0), 1)
 	return a * a * (3 - 2 * a)
 end
 
--- facing = cosine between the surface and the way to the eye, rim = distance from the middle of the clear water as a share of its half width.
-function SeaClear.opacity(facing: number, rim: number, foam: number, grey: number): number
-	local open = smooth((facing - CLEAR.Flat) / (CLEAR.Steep - CLEAR.Flat)) * (1 - smooth((rim - CLEAR.Rim) / (0.95 - CLEAR.Rim)))
-	return 1 - CLEAR.Most * open * (1 - foam) * (1 - CLEAR.Storm * grey)
+-- facing = cosine between the surface and the way to the eye, rim = distance from the middle of the clear water as a share of its half width,
+-- open = 0 over shallows and reefs, 1 in the open sea (Sea.open).
+function SeaClear.opacity(facing: number, rim: number, foam: number, grey: number, open: number): number
+	local through = smooth((facing - CLEAR.Flat) / (CLEAR.Steep - CLEAR.Flat)) * (1 - smooth((rim - CLEAR.Rim) / (0.95 - CLEAR.Rim)))
+	return 1 - CLEAR.Most * (1 - (1 - CLEAR.Open) * open) * through * (1 - foam) * (1 - CLEAR.Storm * grey)
 end
 
 -- 1 in the dark hours, 0 by day, with a dusk and a dawn between.
@@ -1994,16 +2005,22 @@ function SeaClear.night(hour: number): number
 	return smooth((math.abs(hour - 12) - CLEAR.Dusk[1]) / (CLEAR.Dusk[2] - CLEAR.Dusk[1]))
 end
 
--- How much of a body this many studs under the surface is left: whole down to a quarter of its limit, gone at the limit.
-function SeaClear.seen(depth: number, kind: Kind, night: number, grey: number): number
+-- How much of a thing this many studs under the surface is left: its colour and detail, its bare shape, or the body of a light. Gone at the limit.
+function SeaClear.seen(depth: number, kind: Kind, night: number, grey: number, open: number): number
 	local reach = CLEAR.Reach[kind]
-	local limit = (reach.day + (reach.night - reach.day) * night) * (1 - reach.storm * grey)
-	return 1 - smooth((depth / limit - 0.25) / 0.75)
+	local limit = (reach.day + (reach.night - reach.day) * night) * (1 - reach.storm * grey) * (1 - (1 - reach.open) * open)
+	return 1 - smooth(depth / limit)
 end
 
--- The engine puts no fog inside the water, so whatever lives there takes on the colour of the deep by itself.
-function SeaClear.fade(colour: Color3, deep: Color3, seen: number): Color3
-	return deep:Lerp(colour, seen)
+-- The engine puts no fog inside the water, so whatever lives there takes on its colour by itself, in three steps:
+-- tinted just under the surface, then only a darker shape, then nothing but water. light = the thing shines by itself: it has no dark shape.
+function SeaClear.tone(colour: Color3, deep: Color3, depth: number, light: boolean, night: number, grey: number, open: number): Color3
+	if light then
+		return deep:Lerp(colour, SeaClear.seen(depth, "light", night, grey, open))
+	end
+	local shape = Color3.new(deep.R * CLEAR.Shape, deep.G * CLEAR.Shape, deep.B * CLEAR.Shape)
+	local tinted = shape:Lerp(colour, SeaClear.seen(depth, "detail", night, grey, open))
+	return deep:Lerp(tinted, SeaClear.seen(depth, "shape", night, grey, open))
 end
 
 return SeaClear
@@ -2545,18 +2562,22 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		local a = 1
 		local out = max(math.abs(gx[i]), math.abs(gz[i]))
 		if window and out < window then
-			a = Clear.opacity(NX[i] * vx + NY[i] * vy + NZ[i] * vz, out / window, max(F[i], M[i]), air.grey)
+			local D = CLEARING.Drift
+			local patch = D[3] + (1 - D[3]) * smooth(math.noise(X[i] / D[1], (Z[i] + t * D[2]) / D[1], t / 14) * 1.6 + 0.55)
+			a = Clear.opacity(NX[i] * vx + NY[i] * vy + NZ[i] * vz, out / window, max(F[i], M[i]), air.grey, 1 - clear[i])
+			a = 1 - (1 - a) * patch
 			a = max(a, closedFor(r, g, b, under))
 		end
-		-- bodies and lights below, painted where the eye cannot look in; at night their shine spreads in the clear water too
-		local closed = max(smooth((a - 0.6) / 0.4), CLEARING.Halo * night) * (1 - F[i])
+		-- bodies and lights below, painted where the eye cannot look in; their shine spreads in the clear water too, most at night, because their own bodies are lost there soon
+		local closed = max(smooth((a - 0.6) / 0.4), CLEARING.Halo * (0.5 + 0.5 * night)) * (1 - F[i])
 		for _, s in spots do
 			local dx, dz = X[i] - s.x, Z[i] - s.z
 			local away = dx * dx + dz * dz
 			if away < s.r * s.r then
-				local k = s.strength * closed * (1 - smooth(sqrt(away) / s.r))
+				-- a dark body also darkens the clear water above it, before it can be seen itself
+				local k = s.strength * (if s.light then closed else max(closed, CLEARING.Gloom * (1 - F[i]))) * (1 - smooth(sqrt(away) / s.r))
 				if s.light then
-					r, g, b = min(r + s.colour[1] * k, 1), min(g + s.colour[2] * k, 1), min(b + s.colour[3] * k, 1)
+					r, g, b = r + s.colour[1] * k * (1 - r), g + s.colour[2] * k * (1 - g), b + s.colour[3] * k * (1 - b)
 				else
 					r, g, b = r + (s.colour[1] - r) * k, g + (s.colour[2] - g) * k, b + (s.colour[3] - b) * k
 				end
@@ -2564,10 +2585,11 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		end
 		-- mixed so that clear water over the empty deep looks just as it was painted; over a near floor the floor itself is the colour
 		if a < 1 then
-			a = max(a, min(closedFor(r, g, b, under), CLEARING.Shine)) -- the shine may veil what it comes from, not hide it
+			a = max(a, min(closedFor(r, g, b, under), CLEARING.Shine)) -- a shine is a soft patch without edges: it hides what it comes from
 			local left, own = (1 - a) * (1 - shelf[i]), (1 - a) * shelf[i]
 			r, g, b = max(r * (1 - own) - left * under[1], 0) / a, max(g * (1 - own) - left * under[2], 0) / a, max(b * (1 - own) - left * under[3], 0) / a
-			r, g, b = min(r, 1), min(g, 1), min(b, 1)
+			local top = max(r, g, b, 1) -- too bright: all three give way together, or the hue would turn
+			r, g, b = r / top, g / top, b / top
 		end
 		alpha[i], R[i], G[i], B[i] = a, r, g, b
 	end

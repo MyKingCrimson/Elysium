@@ -284,20 +284,21 @@ end
 do
 	-- clear water: open looking down, closed at a flat angle, under foam and at its edge
 	local Clear, Surface, Light = require("./SeaClear"), require("./SeaSurface"), require("./SeaLight")
-	local down, flat = Clear.opacity(1, 0, 0, 0), Clear.opacity(0.03, 0, 0, 0)
-	check("looking into the water", down < 0.35 and flat == 1 and Clear.opacity(1, 1, 0, 0) == 1 and Clear.opacity(1, 0, 1, 0) == 1 and Clear.opacity(1, 0, 0, 1) > down,
-		("closed for %.2f straight down, %.2f at a flat angle, %.2f in a storm"):format(down, flat, Clear.opacity(1, 0, 0, 1)))
+	local down, flat = Clear.opacity(1, 0, 0, 0, 0), Clear.opacity(0.03, 0, 0, 0, 0)
+	check("looking into the water", down > 0.45 and down < 0.65 and flat == 1 and Clear.opacity(1, 1, 0, 0, 0) == 1 and Clear.opacity(1, 0, 1, 0, 0) == 1 and Clear.opacity(1, 0, 0, 1, 0) > down,
+		("closed for %.2f straight down, %.2f at a flat angle, %.2f in a storm"):format(down, flat, Clear.opacity(1, 0, 0, 1, 0)))
 	local falls = true
-	for _, kind in { "dark", "pale", "light" } do
+	for _, kind in { "detail", "shape", "light" } do
 		local last = 1
 		for depth = 0, 220, 5 do
-			local now = Clear.seen(depth, kind, 0.5, 0.3)
+			local now = Clear.seen(depth, kind, 0.5, 0.3, 0)
 			falls = falls and now <= last and now >= 0
 			last = now
 		end
 		falls = falls and last == 0
 	end
-	check("depth swallows everything", falls and Clear.seen(60, "light", 1, 0) > Clear.seen(60, "light", 0, 0) and Clear.seen(30, "dark", 1, 0) < Clear.seen(30, "dark", 0, 0), "lights reach further at night, dark bodies less far")
+	check("the open sea closes sooner", Clear.opacity(1, 0, 0, 0, 1) > down and Clear.seen(30, "shape", 0, 0, 1) < Clear.seen(30, "shape", 0, 0, 0) and Sea.open(20060, 60, 100) < 0.1 and Sea.open(-14790, 1830, 100) > 0.9, ("reefs %.2f, Orchard's deep %.2f"):format(Sea.open(20060, 60, 100), Sea.open(-14790, 1830, 100)))
+	check("depth swallows everything", falls and Clear.seen(25, "light", 1, 0, 0) > Clear.seen(25, "light", 0, 0, 0) and Clear.seen(30, "shape", 1, 0, 0) < Clear.seen(30, "shape", 0, 0, 0) and Clear.seen(20, "detail", 0, 0, 0) < Clear.seen(20, "shape", 0, 0, 0), "lights reach further at night, shapes less far")
 	-- over the empty deep the painted look stays as it was
 	local tone = { deep = { 0.1, 0.24, 0.29 }, mid = { 0.16, 0.42, 0.45 }, shallow = { 0.5, 0.7, 0.65 }, glow = { 0.26, 0.7, 0.66 } }
 	local pal: any = { orchard = tone, foam = { 0.9, 0.95, 0.95 }, sand = { 0.5, 0.5, 0.4 }, light = { 0.7, 0.9, 0.9 }, coral = { 0.1, 0.25, 0.3 }, living = { { 0.2, 0.9, 0.8 }, { 0.5, 0.5, 1 } } }
@@ -313,7 +314,7 @@ do
 	local worst, seen = 0, 0
 	for i = 1, shut.count do
 		local a = open.alpha[i]
-		seen += if a < 0.6 then 1 else 0
+		seen += if a < 0.85 then 1 else 0
 		if a < 1 and open.shelf[i] < 0.01 then
 			for c, name in { "r", "g", "b" } do
 				worst = math.max(worst, math.abs(open[name][i] * a + open.under[c] * (1 - a) - shut[name][i]))

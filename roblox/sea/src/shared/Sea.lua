@@ -2,7 +2,7 @@
 --!native
 -- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
 -- Dependencies: SeaConfig, SeaField. Runs the same on server, client and in the offline Luau tool.
--- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, nextGreat, place + surface (drawing),
+-- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, place + surface (drawing),
 --         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
@@ -417,6 +417,13 @@ Sea.bed = Field.bed
 Sea.shore = Field.shore
 Sea.region = Field.region
 Sea.deepness = Field.deepness
+
+-- 0 over shallows and the reefs, 1 over the open deep: how soon the water closes to the eye (SeaClear).
+function Sea.open(x: number, z: number, t: number): number
+	local near = Config.Look.Clear
+	local s = clamp((Sea.depth(x, z, t) - near[1]) / (near[2] - near[1]), 0, 1)
+	return s * s * (3 - 2 * s) * (1 - Sea.place(x, z).weights[Field.Index.reefs])
+end
 
 -- True where this sea is the water: not on land, not in the Sunless Sea, not at the city copies in the far south.
 function Sea.covers(x: number, z: number): boolean

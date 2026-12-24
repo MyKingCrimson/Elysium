@@ -420,18 +420,22 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		local a = 1
 		local out = max(math.abs(gx[i]), math.abs(gz[i]))
 		if window and out < window then
-			a = Clear.opacity(NX[i] * vx + NY[i] * vy + NZ[i] * vz, out / window, max(F[i], M[i]), air.grey)
+			local D = CLEARING.Drift
+			local patch = D[3] + (1 - D[3]) * smooth(math.noise(X[i] / D[1], (Z[i] + t * D[2]) / D[1], t / 14) * 1.6 + 0.55)
+			a = Clear.opacity(NX[i] * vx + NY[i] * vy + NZ[i] * vz, out / window, max(F[i], M[i]), air.grey, 1 - clear[i])
+			a = 1 - (1 - a) * patch
 			a = max(a, closedFor(r, g, b, under))
 		end
-		-- bodies and lights below, painted where the eye cannot look in; at night their shine spreads in the clear water too
-		local closed = max(smooth((a - 0.6) / 0.4), CLEARING.Halo * night) * (1 - F[i])
+		-- bodies and lights below, painted where the eye cannot look in; their shine spreads in the clear water too, most at night, because their own bodies are lost there soon
+		local closed = max(smooth((a - 0.6) / 0.4), CLEARING.Halo * (0.5 + 0.5 * night)) * (1 - F[i])
 		for _, s in spots do
 			local dx, dz = X[i] - s.x, Z[i] - s.z
 			local away = dx * dx + dz * dz
 			if away < s.r * s.r then
-				local k = s.strength * closed * (1 - smooth(sqrt(away) / s.r))
+				-- a dark body also darkens the clear water above it, before it can be seen itself
+				local k = s.strength * (if s.light then closed else max(closed, CLEARING.Gloom * (1 - F[i]))) * (1 - smooth(sqrt(away) / s.r))
 				if s.light then
-					r, g, b = min(r + s.colour[1] * k, 1), min(g + s.colour[2] * k, 1), min(b + s.colour[3] * k, 1)
+					r, g, b = r + s.colour[1] * k * (1 - r), g + s.colour[2] * k * (1 - g), b + s.colour[3] * k * (1 - b)
 				else
 					r, g, b = r + (s.colour[1] - r) * k, g + (s.colour[2] - g) * k, b + (s.colour[3] - b) * k
 				end
@@ -439,10 +443,11 @@ function SeaSurface.shade(self: any, a: number, z1: number)
 		end
 		-- mixed so that clear water over the empty deep looks just as it was painted; over a near floor the floor itself is the colour
 		if a < 1 then
-			a = max(a, min(closedFor(r, g, b, under), CLEARING.Shine)) -- the shine may veil what it comes from, not hide it
+			a = max(a, min(closedFor(r, g, b, under), CLEARING.Shine)) -- a shine is a soft patch without edges: it hides what it comes from
 			local left, own = (1 - a) * (1 - shelf[i]), (1 - a) * shelf[i]
 			r, g, b = max(r * (1 - own) - left * under[1], 0) / a, max(g * (1 - own) - left * under[2], 0) / a, max(b * (1 - own) - left * under[3], 0) / a
-			r, g, b = min(r, 1), min(g, 1), min(b, 1)
+			local top = max(r, g, b, 1) -- too bright: all three give way together, or the hue would turn
+			r, g, b = r / top, g / top, b / top
 		end
 		alpha[i], R[i], G[i], B[i] = a, r, g, b
 	end

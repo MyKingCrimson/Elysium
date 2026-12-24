@@ -199,15 +199,18 @@ Config.Look = {
 -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
 Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
 
--- Looking into the water (SeaClear). Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),
--- Most = how clear straight down, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
+-- Looking into the water (SeaClear). The water's own colour comes first; what is below is only hinted at.
+-- Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),
+-- Most = how clear straight down, Open = share of it left over the open deep, Flat and Steep = cosines of the view between closed and open, Rim = where it starts to close towards the edge, Storm = share a storm takes away,
+-- Drift = { studs across, studs a second, least share }: clearer and murkier patches that pass over what is below, so that it comes and goes,
 -- Drop = how far below the water the middle of its part hangs (drawing order), Floor = height of the dark that lies behind everything (under the deepest dive), Tone = its brightness against the region's deep colour,
--- Reach = the depth at which a dark body, a pale one and a light are gone, storm = share a storm takes from it, Dusk = hours from noon between day and night.
--- Glow = strength of the reefs' own light at night, Breath = studs across and seconds of its slow pulse; Spots = most things painted from below, Slide = how far a deep one shifts towards the eye, Halo = share of a light's shine on clear water at night and Shine = how far it may close the water, FromBelow = how closed the surface is for a swimmer looking up.
+-- Reach = the depth at which colour and detail, then the bare dark shape, then a light's own body are gone; open = share left in the open sea, storm = share a storm takes from it; Shape = brightness of that shape against the deep; Dusk = hours from noon between day and night.
+-- Glow = strength of the reefs' own light at night, Breath = studs across and seconds of its slow pulse; Spots = most things painted from below, Slide = how far a deep one shifts towards the eye,
+-- Halo = share of a light's shine on the clear water above it at night (half of it by day) and Shine = how far it may close that water, Gloom = how strongly a dark body darkens the water above it, FromBelow = how closed the surface is for a swimmer looking up.
 Config.Clear = {
-	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.72, Flat = 0.05, Steep = 0.4, Rim = 0.5, Storm = 0.4, Drop = 400, Floor = -230, Tone = 0.75,
-	Reach = { dark = { day = 85, night = 45, storm = 0.4 }, pale = { day = 95, night = 60, storm = 0.4 }, light = { day = 85, night = 190, storm = 0.15 } },
-	Dusk = { 5.4, 7 }, Glow = 0.75, Breath = { 90, 6 }, Spots = 24, Slide = 0.6, Halo = 0.45, Shine = 0.45, FromBelow = 0.55,
+	Rings = { [0] = 1, 1, 2, 2 }, Most = 0.46, Open = 0.75, Flat = 0.1, Steep = 0.62, Rim = 0.3, Storm = 0.5, Drift = { 46, 5, 0.35 }, Drop = 400, Floor = -230, Tone = 0.75,
+	Reach = { detail = { day = 30, night = 18, open = 0.7, storm = 0.5 }, shape = { day = 72, night = 44, open = 0.75, storm = 0.4 }, light = { day = 30, night = 48, open = 0.8, storm = 0.3 } },
+	Shape = 0.5, Dusk = { 5.4, 7 }, Glow = 0.75, Breath = { 90, 6 }, Spots = 24, Slide = 0.6, Halo = 0.6, Shine = 0.86, Gloom = 0.8, FromBelow = 0.55,
 }
 
 -- Light painted into the water's colours (SeaLight). Sky = strength of the mirrored sky and SkyMost its limit, Rough = ripples too small for the grid,
