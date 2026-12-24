@@ -31,7 +31,7 @@ SHELL_THICK = .13
 WINGS_AT = .6, -.6, .6  # s (each half on its own side), f, u: the line each half of the shell turns about goes through here, near the neck
 WINGS = 25, 60, 20  # degrees at most: how far the tip rises, spreads to the side, and the half leans outwards; like the wing cases of a scarab
 EYES_AT, EYES_FACE = (.02, .925, -.40), (0, .97, -.16)
-EYES = dict(size=.30, sizes=(1, .82, .68, .52, .40), seed=5, shape=(.85, 1.2), shut=(3,), raised=.16)
+EYES = dict(size=.30, sizes=(1, .82, .68, .52, .40), seed=5, shape=(.85, 1.2), shut=(), raised=.16, bold={3: (.75, .22, .55), 4: (-.75, .22, .60)})  # the outer two stand up to their rims and look sideways: a point or two of light shows from each side
 
 
 def head_frame():

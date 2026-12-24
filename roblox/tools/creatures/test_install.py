@@ -132,9 +132,34 @@ RS.Creatures.FieldKeeper.ShellHeadMid.Name = "HeadMid" -- as it was filed on Dec
 local second = run()
 assert(RS.Creatures.FieldKeeper:FindFirstChild("ShellHeadMid") and not RS.Creatures.FieldKeeper:FindFirstChild("HeadMid"))
 has(second, "the filed body stays")
-assert(not string.find(second, "PICTURE MISSING"), second)
+for picture in string.gmatch(second, "PICTURE MISSING, ([%w_]+)") do assert(string.find(picture, "_Skin$"), picture) end
 for _, name in { "FieldKeeper", "FieldKeeperCrawl" } do assert(RS.Creatures[name].ShellHeadFar.SurfaceAppearance.EmissiveMaskContent == 7) end
 assert(RS.Creatures.Cradle.VeilMid.SurfaceAppearance.ColorMapContent == 7 and RS.Creatures.Cradle.Veil.Transparency == 0)
+-- the wet skin comes on small squares: one without its pictures is named and leaves the old skin, the rest go over to every filed body
+local skins = 0
+for name in string.gmatch(INSTALL, 'skin = "([%w_]+)"') do
+	if not world:FindFirstChild(name) then
+		skins += 1
+		local look = new("SurfaceAppearance", nil, new("MeshPart", name .. ".001", new("Model", name, world)))
+		look.ColorMap, look.RoughnessMap = name == "Stooper_Body_Skin" and "" or "c", "r"
+		look.ColorMapContent, look.RoughnessMapContent = name .. "Color", name .. "Rough"
+	end
+end
+assert(skins == 23, skins .. " skins")
+has(second, "PICTURE MISSING, FieldKeeper_Head_Skin")
+local third = run()
+has(third, "NO PICTURES ON Stooper_Body_Skin")
+has(third, "PICTURE MISSING, Stooper_Body_Skin")
+assert(#world:GetChildren() == 0, "squares left in the world")
+for _, name in { "FieldKeeper", "FieldKeeperCrawl" } do
+	for _, far in { "", "Mid", "Far" } do
+		local look = RS.Creatures[name]["ShellHead" .. far].SurfaceAppearance
+		assert(look.ColorMapContent == "FieldKeeper_Head_SkinColor" and look.RoughnessMapContent == "FieldKeeper_Head_SkinRough" and look.EmissiveMaskContent == 7)
+	end
+end
+assert(RS.Creatures.Clinger.FedRolled.SurfaceAppearance.ColorMapContent == "ClingerFed_Rolled_SkinColor" and RS.Creatures.Stooper.Body.SurfaceAppearance.ColorMapContent == nil)
+local late = new("SurfaceAppearance", nil, new("MeshPart", "Stooper_Body_Skin", world))
+late.ColorMap, late.RoughnessMap, late.ColorMapContent, late.RoughnessMapContent = "c", "r", 1, 2
 local report = run()
 has(report, "NPCs tab: already patched")
 assert(not string.find(report, "ANCHOR NOT FOUND") and not string.find(report, "MISSING"), report)

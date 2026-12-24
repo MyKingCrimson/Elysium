@@ -141,6 +141,7 @@ class Eye:
     middle: np.ndarray
     size: float
     seed: float
+    deep: float = 1.45  # how far in its light lies, in shares of its size
 
     def share(self, x, y):
         """1 on the edge of its hole, less inside."""
@@ -156,10 +157,11 @@ class Cluster:
     ground(x, y) = how high the body's own skin lies over the plane at centre. size = half the width of the largest, in studs; sizes = shares of it.
     shut = numbers of those that are nearly closed. carried = {bone: weight} of the skin it sits on; the first bone also carries the eyes.
     bright = how much wider the lights are, for a creature that is seen from afar; up to 1.4.
+    bold = {number of the eye: (lean sideways, lift, deep)}: one that shows from the side as well, leaning out by that slope, lifted by shares of the largest, and shallow.
     plain = for a small creature: every way in is one funnel with its rims painted on, turned by one joint."""
     CELLS, EDGE = 260, 1.05  # EDGE: how far the patch reaches past the holes, in sizes of the nearest
 
-    def __init__(self, centre, axes, ground, size, sizes, seed, skin, carried, shape=(1, 1), spread=.24, deep=1.45, raised=.10, shut=(), first=1, rough=.8, plain=False, bright=1.0):
+    def __init__(self, centre, axes, ground, size, sizes, seed, skin, carried, shape=(1, 1), spread=.24, deep=1.45, raised=.10, shut=(), first=1, rough=.8, plain=False, bright=1.0, bold=None):
         from scipy.ndimage import gaussian_filter, map_coordinates
         self.centre, self.axes, self.size, self.skin, self.carried, self.first, self.deep, self.rough, self.plain, self.bright = centre, axes, size, skin, carried, first, deep, rough, plain, bright
         a, b, out = axes
@@ -182,10 +184,12 @@ class Cluster:
         for k, (px, py, s) in enumerate(spots):
             tilt = np.array((px, py)) / reach * spread + rs.uniform(-.13, .13, 2) - .32 * np.array([look(g, px, py) for g in slope])
             tilt = np.clip(tilt, -.5, .5)
+            lean, lift, own_deep = (bold or {}).get(k, (0, 0, deep))
+            tilt[0] += lean
             turn, flat = rs.uniform(-.7, .7), rs.uniform(.70, .92) * (.38 if k in shut else 1)
-            height = look(calm, px, py) + raised * size + .05 * s
+            height = look(calm, px, py) + raised * size + .05 * s + lift * size
             way = out + tilt[0] * a + tilt[1] * b
-            eye = Eye(px, py, s, s * flat, turn, way / np.linalg.norm(way), centre + px * a + py * b + height * out, s, float(k))
+            eye = Eye(px, py, s, s * flat, turn, way / np.linalg.norm(way), centre + px * a + py * b + height * out, s, float(k), own_deep)
             self.eyes.append(eye)
             past = (eye.share(x, y) - 1) * (eye.wide + eye.high) / 2 / s
             near = (np.exp(-np.clip(past, 0, None) * 3) + 1e-9) ** 2
@@ -399,7 +403,7 @@ class Cluster:
 
         def middle(q):
             wander = .16 * q * (1.25 - q) * eye.wide
-            return eye.middle + side * wander * math.sin(q * 7.6 + .4 + seed) + up * wander * math.sin(q * 6.4 + 1.2 + seed) + eye.out * (.06 * half - self.deep * eye.size * q ** .8)
+            return eye.middle + side * wander * math.sin(q * 7.6 + .4 + seed) + up * wander * math.sin(q * 6.4 + 1.2 + seed) + eye.out * (.06 * half - eye.deep * eye.size * q ** .8)
         return max(5, round(5 + 5 * eye.size / self.size)), middle, side, up, half, seed
 
     def sheets(self, k) -> list[Sheet]:

@@ -46,6 +46,19 @@ local CREATURES = {
 -- the light masks and the veil: no FBX carries them, they are imported as pictures
 local PICTURES = {%PICTURES%}
 
+-- the wet skin: small squares called <mesh>_Skin, imported from *-skin.fbx, wear the two pictures of a mesh. They are taken over and the squares cleared away.
+local SKINS, squares = {}, {}
+for _, d in ipairs(workspace:GetDescendants()) do
+	local mesh = d:IsA("MeshPart") and string.match(d.Name, "^(%w+_%w+_Skin)")
+	local look = mesh and d:FindFirstChildOfClass("SurfaceAppearance")
+	if mesh then
+		if look and look.ColorMap ~= "" and look.RoughnessMap ~= "" then SKINS[mesh] = look else note("NO PICTURES ON " .. d.Name) end
+		local top = d
+		while top.Parent ~= workspace do top = top.Parent end
+		squares[top] = true
+	end
+end
+
 -- 1. The imported meshes become one template: skinned meshes with their place and their own textures.
 local folder = RS:FindFirstChild("Creatures") or Instance.new("Folder")
 folder.Name = "Creatures"
@@ -55,6 +68,13 @@ local function dress(body, def) -- what the import cannot bring: light masks, th
 	for name, p in pairs(def.pieces) do
 		local mesh = body:FindFirstChild(name)
 		local look, picture = mesh:FindFirstChildOfClass("SurfaceAppearance"), PICTURES[p.picture or ""]
+		local skin = SKINS[p.skin or ""]
+		if skin and look then
+			look.ColorMapContent, look.RoughnessMapContent = skin.ColorMapContent, skin.RoughnessMapContent
+			mesh:SetAttribute("WetSkin", true)
+		elseif p.skin and not mesh:GetAttribute("WetSkin") then
+			missing[p.skin] = true
+		end
 		if p.picture and not picture then missing[p.picture] = true end
 		if p.plain == "Neon" then
 			if look then look.Parent = nil end
@@ -193,6 +213,8 @@ for id, def in pairs(CREATURES) do
 	end
 end
 
+for top in pairs(squares) do top.Parent = nil end
+
 -- 2. The module that hangs a body on a rig.
 local module = RS:FindFirstChild("CreatureVisuals") or Instance.new("ModuleScript")
 module.Name = "CreatureVisuals"
@@ -242,6 +264,8 @@ def pieces(name: str, folders: list[Path], built: dict):
                 fields["shadow"] = "true"
             if picture := next((x for x in (f"{stem}_Emissive", f"{stem}_Color" if PLAIN.get(stem) == "Veil" else "") if x in pictures), None):
                 fields["picture"] = json.dumps(picture)
+            if f"{stem}_SkinColor" in pictures:
+                fields["skin"] = json.dumps(f"{stem}_Skin")
             final = what.get("renamed", {}).get(called + near)
             if final:
                 fields["old"] = json.dumps(called + piece)

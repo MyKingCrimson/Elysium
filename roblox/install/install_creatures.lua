@@ -10,12 +10,12 @@ local CREATURES = {
 		attributes = { DisplayName = "Keeper", BodyTag = "KeeperBody", Weapon = "KeeperTendrils", HitRadius = 1.8, HitBelow = 2.7, HitAbove = 5.2, HitBack = 0.8, MidFrom = 45, FarFrom = 100 },
 		also = { FieldKeeperCrawl = { BodyTag = "CreatureBody" } },
 		pieces = {
-			Body = { mesh = "FieldKeeper_Body", size = Vector3.new(6.5195, 8.8796, 5.5265), centre = Vector3.new(-0.1276, 1.4007, 0.9364), bones = 101, detail = "Near", shadow = true },
-			BodyMid = { mesh = "FieldKeeper_BodyMid", size = Vector3.new(6.5195, 8.8796, 5.5265), centre = Vector3.new(-0.1276, 1.4007, 0.9364), bones = 101, detail = "Mid", near = "Body", shadow = true },
-			BodyFar = { mesh = "FieldKeeper_BodyFar", size = Vector3.new(6.5195, 8.8796, 5.5265), centre = Vector3.new(-0.1276, 1.4007, 0.9364), bones = 101, detail = "Far", near = "Body" },
-			ShellHead = { mesh = "FieldKeeper_Head", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Near", shadow = true, picture = "FieldKeeper_Head_Emissive", old = "Head" },
-			ShellHeadMid = { mesh = "FieldKeeper_HeadMid", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Mid", near = "ShellHead", shadow = true, picture = "FieldKeeper_Head_Emissive", old = "HeadMid" },
-			ShellHeadFar = { mesh = "FieldKeeper_HeadFar", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Far", near = "ShellHead", picture = "FieldKeeper_Head_Emissive", old = "HeadFar" },
+			Body = { mesh = "FieldKeeper_Body", size = Vector3.new(6.5195, 8.8796, 5.5266), centre = Vector3.new(-0.1276, 1.4007, 0.9363), bones = 101, detail = "Near", shadow = true, skin = "FieldKeeper_Body_Skin" },
+			BodyMid = { mesh = "FieldKeeper_BodyMid", size = Vector3.new(6.5195, 8.8796, 5.5266), centre = Vector3.new(-0.1276, 1.4007, 0.9363), bones = 101, detail = "Mid", near = "Body", shadow = true, skin = "FieldKeeper_Body_Skin" },
+			BodyFar = { mesh = "FieldKeeper_BodyFar", size = Vector3.new(6.5195, 8.8796, 5.5266), centre = Vector3.new(-0.1276, 1.4007, 0.9363), bones = 101, detail = "Far", near = "Body", skin = "FieldKeeper_Body_Skin" },
+			ShellHead = { mesh = "FieldKeeper_Head", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Near", shadow = true, picture = "FieldKeeper_Head_Emissive", skin = "FieldKeeper_Head_Skin", old = "Head" },
+			ShellHeadMid = { mesh = "FieldKeeper_HeadMid", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Mid", near = "ShellHead", shadow = true, picture = "FieldKeeper_Head_Emissive", skin = "FieldKeeper_Head_Skin", old = "HeadMid" },
+			ShellHeadFar = { mesh = "FieldKeeper_HeadFar", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Far", near = "ShellHead", picture = "FieldKeeper_Head_Emissive", skin = "FieldKeeper_Head_Skin", old = "HeadFar" },
 		},
 	},
 	Clinger = {
@@ -23,14 +23,14 @@ local CREATURES = {
 		attributes = { DisplayName = "Clinger", BodyTag = "CreatureBody", MidFrom = 25, FarFrom = 60 },
 		also = {  },
 		pieces = {
-			Body = { mesh = "Clinger_Body", size = Vector3.new(1.7022, 0.5309, 2.4449), centre = Vector3.new(-0, 0.2572, -0.1224), bones = 24, detail = "Near", shape = "Body", shadow = true, picture = "Clinger_Body_Emissive" },
-			Rolled = { mesh = "Clinger_Rolled", size = Vector3.new(0.9022, 0.9867, 0.9867), centre = Vector3.new(-0, 0.5, 0), bones = 2, detail = "Near", shape = "Rolled", shadow = true },
-			FedBody = { mesh = "ClingerFed_Body", size = Vector3.new(2.3285, 1.1305, 2.5249), centre = Vector3.new(-0.0001, 0.559, -0.0824), bones = 24, detail = "Near", shape = "FedBody", shadow = true, picture = "ClingerFed_Body_Emissive" },
-			FedBodyMid = { mesh = "ClingerFed_BodyMid", size = Vector3.new(2.3285, 1.1305, 2.5249), centre = Vector3.new(-0.0001, 0.559, -0.0824), bones = 24, detail = "Mid", near = "FedBody", shape = "FedBody", shadow = true, picture = "ClingerFed_Body_Emissive" },
-			FedBodyFar = { mesh = "ClingerFed_BodyFar", size = Vector3.new(2.3285, 1.1305, 2.5249), centre = Vector3.new(-0.0001, 0.559, -0.0824), bones = 24, detail = "Far", near = "FedBody", shape = "FedBody", picture = "ClingerFed_Body_Emissive" },
-			FedRolled = { mesh = "ClingerFed_Rolled", size = Vector3.new(1.2293, 1.3033, 1.3094), centre = Vector3.new(0.0027, 0.4696, -0.0142), bones = 2, detail = "Near", shape = "FedRolled", shadow = true },
-			FedRolledMid = { mesh = "ClingerFed_RolledMid", size = Vector3.new(1.2293, 1.3033, 1.3094), centre = Vector3.new(0.0027, 0.4696, -0.0142), bones = 2, detail = "Mid", near = "FedRolled", shape = "FedRolled", shadow = true },
-			FedRolledFar = { mesh = "ClingerFed_RolledFar", size = Vector3.new(1.2293, 1.3033, 1.3094), centre = Vector3.new(0.0027, 0.4696, -0.0142), bones = 2, detail = "Far", near = "FedRolled", shape = "FedRolled" },
+			Body = { mesh = "Clinger_Body", size = Vector3.new(1.7022, 0.5309, 2.4449), centre = Vector3.new(-0, 0.2572, -0.1224), bones = 24, detail = "Near", shape = "Body", shadow = true, picture = "Clinger_Body_Emissive", skin = "Clinger_Body_Skin" },
+			Rolled = { mesh = "Clinger_Rolled", size = Vector3.new(0.9022, 0.9867, 0.9867), centre = Vector3.new(-0, 0.5, 0), bones = 2, detail = "Near", shape = "Rolled", shadow = true, skin = "Clinger_Rolled_Skin" },
+			FedBody = { mesh = "ClingerFed_Body", size = Vector3.new(2.3285, 1.1305, 2.5249), centre = Vector3.new(-0.0001, 0.559, -0.0824), bones = 24, detail = "Near", shape = "FedBody", shadow = true, picture = "ClingerFed_Body_Emissive", skin = "ClingerFed_Body_Skin" },
+			FedBodyMid = { mesh = "ClingerFed_BodyMid", size = Vector3.new(2.3285, 1.1305, 2.5249), centre = Vector3.new(-0.0001, 0.559, -0.0824), bones = 24, detail = "Mid", near = "FedBody", shape = "FedBody", shadow = true, picture = "ClingerFed_Body_Emissive", skin = "ClingerFed_Body_Skin" },
+			FedBodyFar = { mesh = "ClingerFed_BodyFar", size = Vector3.new(2.3285, 1.1305, 2.5249), centre = Vector3.new(-0.0001, 0.559, -0.0824), bones = 24, detail = "Far", near = "FedBody", shape = "FedBody", picture = "ClingerFed_Body_Emissive", skin = "ClingerFed_Body_Skin" },
+			FedRolled = { mesh = "ClingerFed_Rolled", size = Vector3.new(1.2293, 1.3033, 1.3094), centre = Vector3.new(0.0027, 0.4696, -0.0142), bones = 2, detail = "Near", shape = "FedRolled", shadow = true, skin = "ClingerFed_Rolled_Skin" },
+			FedRolledMid = { mesh = "ClingerFed_RolledMid", size = Vector3.new(1.2293, 1.3033, 1.3094), centre = Vector3.new(0.0027, 0.4696, -0.0142), bones = 2, detail = "Mid", near = "FedRolled", shape = "FedRolled", shadow = true, skin = "ClingerFed_Rolled_Skin" },
+			FedRolledFar = { mesh = "ClingerFed_RolledFar", size = Vector3.new(1.2293, 1.3033, 1.3094), centre = Vector3.new(0.0027, 0.4696, -0.0142), bones = 2, detail = "Far", near = "FedRolled", shape = "FedRolled", skin = "ClingerFed_Rolled_Skin" },
 		},
 	},
 	Stooper = {
@@ -38,12 +38,12 @@ local CREATURES = {
 		attributes = { DisplayName = "Stooper", BodyTag = "CreatureBody", MidFrom = 70, FarFrom = 150 },
 		also = {  },
 		pieces = {
-			Body = { mesh = "Stooper_Body", size = Vector3.new(15.2133, 17.62, 17.8392), centre = Vector3.new(0.197, 5.7626, 12.0002), bones = 64, detail = "Near", shadow = true },
-			BodyMid = { mesh = "Stooper_BodyMid", size = Vector3.new(15.2133, 17.616, 17.8336), centre = Vector3.new(0.197, 5.7616, 12.002), bones = 64, detail = "Mid", near = "Body", shadow = true },
-			BodyFar = { mesh = "Stooper_BodyFar", size = Vector3.new(15.1138, 17.6401, 17.809), centre = Vector3.new(0.1966, 5.7611, 12.0173), bones = 64, detail = "Far", near = "Body" },
-			Front = { mesh = "Stooper_Front", size = Vector3.new(10.9255, 9.7844, 11.7437), centre = Vector3.new(0.0036, 5.9105, 3.3224), bones = 168, detail = "Near", shadow = true, picture = "Stooper_Front_Emissive" },
-			FrontMid = { mesh = "Stooper_FrontMid", size = Vector3.new(10.9257, 9.7864, 11.7444), centre = Vector3.new(0.004, 5.9095, 3.322), bones = 168, detail = "Mid", near = "Front", shadow = true, picture = "Stooper_Front_Emissive" },
-			FrontFar = { mesh = "Stooper_FrontFar", size = Vector3.new(10.8909, 9.7937, 11.753), centre = Vector3.new(0.0033, 5.9009, 3.328), bones = 168, detail = "Far", near = "Front", picture = "Stooper_Front_Emissive" },
+			Body = { mesh = "Stooper_Body", size = Vector3.new(15.2133, 17.62, 17.8392), centre = Vector3.new(0.197, 5.7626, 12.0002), bones = 64, detail = "Near", shadow = true, skin = "Stooper_Body_Skin" },
+			BodyMid = { mesh = "Stooper_BodyMid", size = Vector3.new(15.2133, 17.616, 17.8336), centre = Vector3.new(0.197, 5.7616, 12.002), bones = 64, detail = "Mid", near = "Body", shadow = true, skin = "Stooper_Body_Skin" },
+			BodyFar = { mesh = "Stooper_BodyFar", size = Vector3.new(15.1138, 17.6401, 17.809), centre = Vector3.new(0.1966, 5.7611, 12.0173), bones = 64, detail = "Far", near = "Body", skin = "Stooper_Body_Skin" },
+			Front = { mesh = "Stooper_Front", size = Vector3.new(10.9255, 9.7844, 11.7437), centre = Vector3.new(0.0036, 5.9105, 3.3224), bones = 168, detail = "Near", shadow = true, picture = "Stooper_Front_Emissive", skin = "Stooper_Front_Skin" },
+			FrontMid = { mesh = "Stooper_FrontMid", size = Vector3.new(10.9257, 9.7864, 11.7444), centre = Vector3.new(0.004, 5.9095, 3.322), bones = 168, detail = "Mid", near = "Front", shadow = true, picture = "Stooper_Front_Emissive", skin = "Stooper_Front_Skin" },
+			FrontFar = { mesh = "Stooper_FrontFar", size = Vector3.new(10.8909, 9.7937, 11.753), centre = Vector3.new(0.0033, 5.9009, 3.328), bones = 168, detail = "Far", near = "Front", picture = "Stooper_Front_Emissive", skin = "Stooper_Front_Skin" },
 		},
 	},
 	Cradle = {
@@ -51,24 +51,24 @@ local CREATURES = {
 		attributes = { DisplayName = "Cradle", BodyTag = "CreatureBody", MidFrom = 90, FarFrom = 180 },
 		also = {  },
 		pieces = {
-			Tail = { mesh = "Cradle_Tail", size = Vector3.new(25.7588, 16.8293, 10.408), centre = Vector3.new(-5.2705, -8.0121, 1.2536), bones = 30, detail = "Near", shadow = true },
-			Front = { mesh = "Cradle_Front", size = Vector3.new(12.8885, 26.3714, 12.2889), centre = Vector3.new(11.2985, -1.9709, 0.0185), bones = 60, detail = "Near", shadow = true },
-			Head = { mesh = "Cradle_Head", size = Vector3.new(17.2636, 11.216, 7.0958), centre = Vector3.new(2.3731, 8.8182, -2.3768), bones = 62, detail = "Near", shadow = true, picture = "Cradle_Head_Emissive" },
-			HeadMid = { mesh = "Cradle_HeadMid", size = Vector3.new(17.2636, 11.216, 7.0958), centre = Vector3.new(2.3731, 8.8182, -2.3768), bones = 62, detail = "Mid", near = "Head", shadow = true, picture = "Cradle_Head_Emissive" },
-			HeadFar = { mesh = "Cradle_HeadFar", size = Vector3.new(17.2636, 11.216, 7.0958), centre = Vector3.new(2.3731, 8.8182, -2.3768), bones = 62, detail = "Far", near = "Head", picture = "Cradle_Head_Emissive" },
-			Brood = { mesh = "Cradle_Brood", size = Vector3.new(28.6541, 21.9099, 10.1247), centre = Vector3.new(-0.0395, -2.574, -1.4464), bones = 67, detail = "Near", shadow = true },
-			BroodMid = { mesh = "Cradle_BroodMid", size = Vector3.new(28.6541, 21.9099, 10.1247), centre = Vector3.new(-0.0395, -2.574, -1.4464), bones = 67, detail = "Mid", near = "Brood", shadow = true },
-			BroodFar = { mesh = "Cradle_BroodFar", size = Vector3.new(28.6541, 21.9099, 10.1247), centre = Vector3.new(-0.0395, -2.574, -1.4464), bones = 67, detail = "Far", near = "Brood" },
-			Larva = { mesh = "Cradle_Larva", size = Vector3.new(27.5358, 14.7751, 10.9409), centre = Vector3.new(-1.165, -4.6248, -0.9345), bones = 55, detail = "Near", shadow = true, picture = "Cradle_Larva_Emissive" },
-			LarvaMid = { mesh = "Cradle_LarvaMid", size = Vector3.new(27.5358, 14.7751, 10.9409), centre = Vector3.new(-1.165, -4.6248, -0.9345), bones = 55, detail = "Mid", near = "Larva", shadow = true, picture = "Cradle_Larva_Emissive" },
-			LarvaFar = { mesh = "Cradle_LarvaFar", size = Vector3.new(27.5358, 14.7751, 10.9409), centre = Vector3.new(-1.165, -4.6248, -0.9345), bones = 55, detail = "Far", near = "Larva", picture = "Cradle_Larva_Emissive" },
+			Tail = { mesh = "Cradle_Tail", size = Vector3.new(25.7588, 16.8293, 10.408), centre = Vector3.new(-5.2705, -8.0121, 1.2536), bones = 30, detail = "Near", shadow = true, skin = "Cradle_Tail_Skin" },
+			Front = { mesh = "Cradle_Front", size = Vector3.new(12.8885, 26.3714, 12.2889), centre = Vector3.new(11.2985, -1.9709, 0.0185), bones = 60, detail = "Near", shadow = true, skin = "Cradle_Front_Skin" },
+			Head = { mesh = "Cradle_Head", size = Vector3.new(17.2636, 11.216, 7.0958), centre = Vector3.new(2.3731, 8.8182, -2.3768), bones = 62, detail = "Near", shadow = true, picture = "Cradle_Head_Emissive", skin = "Cradle_Head_Skin" },
+			HeadMid = { mesh = "Cradle_HeadMid", size = Vector3.new(17.2636, 11.216, 7.0958), centre = Vector3.new(2.3731, 8.8182, -2.3768), bones = 62, detail = "Mid", near = "Head", shadow = true, picture = "Cradle_Head_Emissive", skin = "Cradle_Head_Skin" },
+			HeadFar = { mesh = "Cradle_HeadFar", size = Vector3.new(17.2636, 11.216, 7.0958), centre = Vector3.new(2.3731, 8.8182, -2.3768), bones = 62, detail = "Far", near = "Head", picture = "Cradle_Head_Emissive", skin = "Cradle_Head_Skin" },
+			Brood = { mesh = "Cradle_Brood", size = Vector3.new(28.6541, 21.9099, 10.1247), centre = Vector3.new(-0.0395, -2.574, -1.4464), bones = 67, detail = "Near", shadow = true, skin = "Cradle_Brood_Skin" },
+			BroodMid = { mesh = "Cradle_BroodMid", size = Vector3.new(28.6541, 21.9099, 10.1247), centre = Vector3.new(-0.0395, -2.574, -1.4464), bones = 67, detail = "Mid", near = "Brood", shadow = true, skin = "Cradle_Brood_Skin" },
+			BroodFar = { mesh = "Cradle_BroodFar", size = Vector3.new(28.6541, 21.9099, 10.1247), centre = Vector3.new(-0.0395, -2.574, -1.4464), bones = 67, detail = "Far", near = "Brood", skin = "Cradle_Brood_Skin" },
+			Larva = { mesh = "Cradle_Larva", size = Vector3.new(27.5358, 14.7751, 10.9409), centre = Vector3.new(-1.165, -4.6248, -0.9345), bones = 55, detail = "Near", shadow = true, picture = "Cradle_Larva_Emissive", skin = "Cradle_Larva_Skin" },
+			LarvaMid = { mesh = "Cradle_LarvaMid", size = Vector3.new(27.5358, 14.7751, 10.9409), centre = Vector3.new(-1.165, -4.6248, -0.9345), bones = 55, detail = "Mid", near = "Larva", shadow = true, picture = "Cradle_Larva_Emissive", skin = "Cradle_Larva_Skin" },
+			LarvaFar = { mesh = "Cradle_LarvaFar", size = Vector3.new(27.5358, 14.7751, 10.9409), centre = Vector3.new(-1.165, -4.6248, -0.9345), bones = 55, detail = "Far", near = "Larva", picture = "Cradle_Larva_Emissive", skin = "Cradle_Larva_Skin" },
 			Veil = { mesh = "Cradle_Veil", size = Vector3.new(13.631, 13.1223, 11.2305), centre = Vector3.new(-1.1594, -2.9647, -2.0431), bones = 8, detail = "Near", plain = "Veil", picture = "Cradle_Veil_Color" },
 			VeilMid = { mesh = "Cradle_VeilMid", size = Vector3.new(13.631, 13.1223, 11.2305), centre = Vector3.new(-1.1594, -2.9647, -2.0431), bones = 8, detail = "Mid", near = "Veil", plain = "Veil", picture = "Cradle_Veil_Color" },
 			VeilFar = { mesh = "Cradle_VeilFar", size = Vector3.new(13.631, 13.1223, 11.2305), centre = Vector3.new(-1.1594, -2.9647, -2.0431), bones = 8, detail = "Far", near = "Veil", plain = "Veil", picture = "Cradle_Veil_Color" },
-			TailMid = { mesh = "Cradle_TailMid", size = Vector3.new(25.7588, 16.8293, 10.408), centre = Vector3.new(-5.2705, -8.0121, 1.2536), bones = 30, detail = "Mid", near = "Tail", shadow = true },
-			FrontMid = { mesh = "Cradle_FrontMid", size = Vector3.new(12.8885, 26.3714, 12.2889), centre = Vector3.new(11.2985, -1.9709, 0.0185), bones = 60, detail = "Mid", near = "Front", shadow = true },
-			TailFar = { mesh = "Cradle_TailFar", size = Vector3.new(25.7588, 16.8293, 10.408), centre = Vector3.new(-5.2705, -8.0121, 1.2536), bones = 30, detail = "Far", near = "Tail" },
-			FrontFar = { mesh = "Cradle_FrontFar", size = Vector3.new(12.8885, 26.3714, 12.2889), centre = Vector3.new(11.2985, -1.9709, 0.0185), bones = 60, detail = "Far", near = "Front" },
+			TailMid = { mesh = "Cradle_TailMid", size = Vector3.new(25.7588, 16.8293, 10.408), centre = Vector3.new(-5.2705, -8.0121, 1.2536), bones = 30, detail = "Mid", near = "Tail", shadow = true, skin = "Cradle_Tail_Skin" },
+			FrontMid = { mesh = "Cradle_FrontMid", size = Vector3.new(12.8885, 26.3714, 12.2889), centre = Vector3.new(11.2985, -1.9709, 0.0185), bones = 60, detail = "Mid", near = "Front", shadow = true, skin = "Cradle_Front_Skin" },
+			TailFar = { mesh = "Cradle_TailFar", size = Vector3.new(25.7588, 16.8293, 10.408), centre = Vector3.new(-5.2705, -8.0121, 1.2536), bones = 30, detail = "Far", near = "Tail", skin = "Cradle_Tail_Skin" },
+			FrontFar = { mesh = "Cradle_FrontFar", size = Vector3.new(12.8885, 26.3714, 12.2889), centre = Vector3.new(11.2985, -1.9709, 0.0185), bones = 60, detail = "Far", near = "Front", skin = "Cradle_Front_Skin" },
 		},
 	},
 	CradleFeeler = {
@@ -76,9 +76,9 @@ local CREATURES = {
 		attributes = { DisplayName = "Cradle's feeler", BodyTag = "CreatureBody", PartOf = "Cradle", MidFrom = 90, FarFrom = 180 },
 		also = {  },
 		pieces = {
-			Body = { mesh = "CradleFeeler_Body", size = Vector3.new(1.3022, 25.7288, 10.036), centre = Vector3.new(0.0006, 17.0834, -4.5591), bones = 18, detail = "Near", shadow = true },
-			BodyMid = { mesh = "CradleFeeler_BodyMid", size = Vector3.new(1.3022, 25.7288, 10.036), centre = Vector3.new(0.0006, 17.0834, -4.5591), bones = 18, detail = "Mid", near = "Body", shadow = true },
-			BodyFar = { mesh = "CradleFeeler_BodyFar", size = Vector3.new(1.3022, 25.7288, 10.036), centre = Vector3.new(0.0006, 17.0834, -4.5591), bones = 18, detail = "Far", near = "Body" },
+			Body = { mesh = "CradleFeeler_Body", size = Vector3.new(1.3022, 25.7288, 10.036), centre = Vector3.new(0.0006, 17.0834, -4.5591), bones = 18, detail = "Near", shadow = true, skin = "CradleFeeler_Body_Skin" },
+			BodyMid = { mesh = "CradleFeeler_BodyMid", size = Vector3.new(1.3022, 25.7288, 10.036), centre = Vector3.new(0.0006, 17.0834, -4.5591), bones = 18, detail = "Mid", near = "Body", shadow = true, skin = "CradleFeeler_Body_Skin" },
+			BodyFar = { mesh = "CradleFeeler_BodyFar", size = Vector3.new(1.3022, 25.7288, 10.036), centre = Vector3.new(0.0006, 17.0834, -4.5591), bones = 18, detail = "Far", near = "Body", skin = "CradleFeeler_Body_Skin" },
 		},
 	},
 	ElderRest = {
@@ -86,24 +86,24 @@ local CREATURES = {
 		attributes = { DisplayName = "Elder Mind, at rest", BodyTag = "CreatureBody", MidFrom = 120, FarFrom = 260 },
 		also = {  },
 		pieces = {
-			HillLeft = { mesh = "ElderRest_HillLeft", size = Vector3.new(35.8804, 23.1159, 56.9898), centre = Vector3.new(-16.8869, -2.842, 0.0076), bones = 26, detail = "Near", shadow = true },
-			ShellLeft = { mesh = "ElderRest_ShellLeft", size = Vector3.new(30.6564, 20.4239, 56.8), centre = Vector3.new(-24.3282, -16.1915, 0), bones = 20, detail = "Near", shadow = true },
-			ShellLeftMid = { mesh = "ElderRest_ShellLeftMid", size = Vector3.new(30.6564, 20.4239, 56.8), centre = Vector3.new(-24.3282, -16.1915, 0), bones = 20, detail = "Mid", near = "ShellLeft", shadow = true },
-			ShellLeftFar = { mesh = "ElderRest_ShellLeftFar", size = Vector3.new(30.6564, 20.4239, 56.8), centre = Vector3.new(-24.3282, -16.1915, 0), bones = 20, detail = "Far", near = "ShellLeft" },
-			HillRight = { mesh = "ElderRest_HillRight", size = Vector3.new(35.3733, 24.7842, 56.5367), centre = Vector3.new(16.4278, -2.0079, -0.1666), bones = 30, detail = "Near", shadow = true },
-			ShellRight = { mesh = "ElderRest_ShellRight", size = Vector3.new(30.6588, 20.4516, 56.8), centre = Vector3.new(24.3294, -16.0776, 0), bones = 20, detail = "Near", shadow = true },
-			ShellRightMid = { mesh = "ElderRest_ShellRightMid", size = Vector3.new(30.6588, 20.4516, 56.8), centre = Vector3.new(24.3294, -16.0776, 0), bones = 20, detail = "Mid", near = "ShellRight", shadow = true },
-			ShellRightFar = { mesh = "ElderRest_ShellRightFar", size = Vector3.new(30.6588, 20.4516, 56.8), centre = Vector3.new(24.3294, -16.0776, 0), bones = 20, detail = "Far", near = "ShellRight" },
-			Limbs = { mesh = "ElderRest_Limbs", size = Vector3.new(65.7642, 52.2, 61.6106), centre = Vector3.new(-0.5351, 11.9, -0.1056), bones = 112, detail = "Near", shadow = true, picture = "ElderRest_Limbs_Emissive" },
-			LimbsMid = { mesh = "ElderRest_LimbsMid", size = Vector3.new(65.7642, 52.2, 61.6106), centre = Vector3.new(-0.5351, 11.9, -0.1056), bones = 112, detail = "Mid", near = "Limbs", shadow = true, picture = "ElderRest_Limbs_Emissive" },
-			LimbsFar = { mesh = "ElderRest_LimbsFar", size = Vector3.new(65.7642, 52.2, 61.6106), centre = Vector3.new(-0.5351, 11.9, -0.1056), bones = 112, detail = "Far", near = "Limbs", picture = "ElderRest_Limbs_Emissive" },
-			Eyes = { mesh = "ElderRest_Eyes", size = Vector3.new(44.0474, 17.211, 19.9613), centre = Vector3.new(-1.775, -3.189, -17.4498), bones = 57, detail = "Near", picture = "ElderRest_Eyes_Emissive" },
-			EyesMid = { mesh = "ElderRest_EyesMid", size = Vector3.new(44.0474, 17.211, 19.9613), centre = Vector3.new(-1.775, -3.189, -17.4498), bones = 57, detail = "Mid", near = "Eyes", picture = "ElderRest_Eyes_Emissive" },
-			EyesFar = { mesh = "ElderRest_EyesFar", size = Vector3.new(44.0474, 17.211, 19.9613), centre = Vector3.new(-1.775, -3.189, -17.4498), bones = 57, detail = "Far", near = "Eyes", picture = "ElderRest_Eyes_Emissive" },
-			HillLeftMid = { mesh = "ElderRest_HillLeftMid", size = Vector3.new(35.8804, 23.1159, 56.9898), centre = Vector3.new(-16.8869, -2.842, 0.0076), bones = 26, detail = "Mid", near = "HillLeft", shadow = true },
-			HillRightMid = { mesh = "ElderRest_HillRightMid", size = Vector3.new(35.3733, 24.7842, 56.5367), centre = Vector3.new(16.4278, -2.0079, -0.1666), bones = 30, detail = "Mid", near = "HillRight", shadow = true },
-			HillLeftFar = { mesh = "ElderRest_HillLeftFar", size = Vector3.new(35.8804, 23.1159, 56.9898), centre = Vector3.new(-16.8869, -2.842, 0.0076), bones = 26, detail = "Far", near = "HillLeft" },
-			HillRightFar = { mesh = "ElderRest_HillRightFar", size = Vector3.new(35.3733, 24.7842, 56.5367), centre = Vector3.new(16.4278, -2.0079, -0.1666), bones = 30, detail = "Far", near = "HillRight" },
+			HillLeft = { mesh = "ElderRest_HillLeft", size = Vector3.new(35.8804, 23.1159, 56.9898), centre = Vector3.new(-16.8869, -2.842, 0.0076), bones = 26, detail = "Near", shadow = true, skin = "ElderRest_HillLeft_Skin" },
+			ShellLeft = { mesh = "ElderRest_ShellLeft", size = Vector3.new(30.6564, 20.4239, 56.8), centre = Vector3.new(-24.3282, -16.1915, 0), bones = 20, detail = "Near", shadow = true, skin = "ElderRest_ShellLeft_Skin" },
+			ShellLeftMid = { mesh = "ElderRest_ShellLeftMid", size = Vector3.new(30.6564, 20.4239, 56.8), centre = Vector3.new(-24.3282, -16.1915, 0), bones = 20, detail = "Mid", near = "ShellLeft", shadow = true, skin = "ElderRest_ShellLeft_Skin" },
+			ShellLeftFar = { mesh = "ElderRest_ShellLeftFar", size = Vector3.new(30.6564, 20.4239, 56.8), centre = Vector3.new(-24.3282, -16.1915, 0), bones = 20, detail = "Far", near = "ShellLeft", skin = "ElderRest_ShellLeft_Skin" },
+			HillRight = { mesh = "ElderRest_HillRight", size = Vector3.new(35.3733, 24.7842, 56.5367), centre = Vector3.new(16.4278, -2.0079, -0.1666), bones = 30, detail = "Near", shadow = true, skin = "ElderRest_HillRight_Skin" },
+			ShellRight = { mesh = "ElderRest_ShellRight", size = Vector3.new(30.6588, 20.4516, 56.8), centre = Vector3.new(24.3294, -16.0776, 0), bones = 20, detail = "Near", shadow = true, skin = "ElderRest_ShellRight_Skin" },
+			ShellRightMid = { mesh = "ElderRest_ShellRightMid", size = Vector3.new(30.6588, 20.4516, 56.8), centre = Vector3.new(24.3294, -16.0776, 0), bones = 20, detail = "Mid", near = "ShellRight", shadow = true, skin = "ElderRest_ShellRight_Skin" },
+			ShellRightFar = { mesh = "ElderRest_ShellRightFar", size = Vector3.new(30.6588, 20.4516, 56.8), centre = Vector3.new(24.3294, -16.0776, 0), bones = 20, detail = "Far", near = "ShellRight", skin = "ElderRest_ShellRight_Skin" },
+			Limbs = { mesh = "ElderRest_Limbs", size = Vector3.new(65.7642, 52.2, 61.6106), centre = Vector3.new(-0.5351, 11.9, -0.1056), bones = 112, detail = "Near", shadow = true, picture = "ElderRest_Limbs_Emissive", skin = "ElderRest_Limbs_Skin" },
+			LimbsMid = { mesh = "ElderRest_LimbsMid", size = Vector3.new(65.7642, 52.2, 61.6106), centre = Vector3.new(-0.5351, 11.9, -0.1056), bones = 112, detail = "Mid", near = "Limbs", shadow = true, picture = "ElderRest_Limbs_Emissive", skin = "ElderRest_Limbs_Skin" },
+			LimbsFar = { mesh = "ElderRest_LimbsFar", size = Vector3.new(65.7642, 52.2, 61.6106), centre = Vector3.new(-0.5351, 11.9, -0.1056), bones = 112, detail = "Far", near = "Limbs", picture = "ElderRest_Limbs_Emissive", skin = "ElderRest_Limbs_Skin" },
+			Eyes = { mesh = "ElderRest_Eyes", size = Vector3.new(44.0474, 17.211, 19.9613), centre = Vector3.new(-1.775, -3.189, -17.4498), bones = 57, detail = "Near", picture = "ElderRest_Eyes_Emissive", skin = "ElderRest_Eyes_Skin" },
+			EyesMid = { mesh = "ElderRest_EyesMid", size = Vector3.new(44.0474, 17.211, 19.9613), centre = Vector3.new(-1.775, -3.189, -17.4498), bones = 57, detail = "Mid", near = "Eyes", picture = "ElderRest_Eyes_Emissive", skin = "ElderRest_Eyes_Skin" },
+			EyesFar = { mesh = "ElderRest_EyesFar", size = Vector3.new(44.0474, 17.211, 19.9613), centre = Vector3.new(-1.775, -3.189, -17.4498), bones = 57, detail = "Far", near = "Eyes", picture = "ElderRest_Eyes_Emissive", skin = "ElderRest_Eyes_Skin" },
+			HillLeftMid = { mesh = "ElderRest_HillLeftMid", size = Vector3.new(35.8804, 23.1159, 56.9898), centre = Vector3.new(-16.8869, -2.842, 0.0076), bones = 26, detail = "Mid", near = "HillLeft", shadow = true, skin = "ElderRest_HillLeft_Skin" },
+			HillRightMid = { mesh = "ElderRest_HillRightMid", size = Vector3.new(35.3733, 24.7842, 56.5367), centre = Vector3.new(16.4278, -2.0079, -0.1666), bones = 30, detail = "Mid", near = "HillRight", shadow = true, skin = "ElderRest_HillRight_Skin" },
+			HillLeftFar = { mesh = "ElderRest_HillLeftFar", size = Vector3.new(35.8804, 23.1159, 56.9898), centre = Vector3.new(-16.8869, -2.842, 0.0076), bones = 26, detail = "Far", near = "HillLeft", skin = "ElderRest_HillLeft_Skin" },
+			HillRightFar = { mesh = "ElderRest_HillRightFar", size = Vector3.new(35.3733, 24.7842, 56.5367), centre = Vector3.new(16.4278, -2.0079, -0.1666), bones = 30, detail = "Far", near = "HillRight", skin = "ElderRest_HillRight_Skin" },
 		},
 	},
 	ElderWalker = {
@@ -111,15 +111,15 @@ local CREATURES = {
 		attributes = { DisplayName = "Elder Mind, hunting", BodyTag = "CreatureBody", MidFrom = 120, FarFrom = 260 },
 		also = {  },
 		pieces = {
-			Body = { mesh = "ElderWalker_Body", size = Vector3.new(19.7152, 25.5834, 58.3529), centre = Vector3.new(-0.2576, 0.6624, 7.7765), bones = 58, detail = "Near", shadow = true },
-			BodyMid = { mesh = "ElderWalker_BodyMid", size = Vector3.new(19.7152, 25.5834, 58.3529), centre = Vector3.new(-0.2576, 0.6624, 7.7765), bones = 58, detail = "Mid", near = "Body", shadow = true },
-			BodyFar = { mesh = "ElderWalker_BodyFar", size = Vector3.new(19.7152, 25.5834, 58.3529), centre = Vector3.new(-0.2576, 0.6624, 7.7765), bones = 58, detail = "Far", near = "Body" },
-			Limbs = { mesh = "ElderWalker_Limbs", size = Vector3.new(35.4355, 31.4514, 70.2686), centre = Vector3.new(-0.0376, 1.568, -4.1392), bones = 82, detail = "Near", shadow = true },
-			LimbsMid = { mesh = "ElderWalker_LimbsMid", size = Vector3.new(35.4355, 31.4514, 70.2686), centre = Vector3.new(-0.0376, 1.568, -4.1392), bones = 82, detail = "Mid", near = "Limbs", shadow = true },
-			LimbsFar = { mesh = "ElderWalker_LimbsFar", size = Vector3.new(35.4355, 31.4514, 70.2686), centre = Vector3.new(-0.0376, 1.568, -4.1392), bones = 82, detail = "Far", near = "Limbs" },
-			Front = { mesh = "ElderWalker_Front", size = Vector3.new(28.9479, 26.6514, 26.5078), centre = Vector3.new(-0.0262, 0.0824, -13.0341), bones = 56, detail = "Near", shadow = true, picture = "ElderWalker_Front_Emissive" },
-			FrontMid = { mesh = "ElderWalker_FrontMid", size = Vector3.new(28.9479, 26.6514, 26.5078), centre = Vector3.new(-0.0262, 0.0824, -13.0341), bones = 56, detail = "Mid", near = "Front", shadow = true, picture = "ElderWalker_Front_Emissive" },
-			FrontFar = { mesh = "ElderWalker_FrontFar", size = Vector3.new(28.9479, 26.6514, 26.5078), centre = Vector3.new(-0.0262, 0.0824, -13.0341), bones = 56, detail = "Far", near = "Front", picture = "ElderWalker_Front_Emissive" },
+			Body = { mesh = "ElderWalker_Body", size = Vector3.new(19.7152, 25.5834, 58.3529), centre = Vector3.new(-0.2576, 0.6624, 7.7765), bones = 58, detail = "Near", shadow = true, skin = "ElderWalker_Body_Skin" },
+			BodyMid = { mesh = "ElderWalker_BodyMid", size = Vector3.new(19.7152, 25.5834, 58.3529), centre = Vector3.new(-0.2576, 0.6624, 7.7765), bones = 58, detail = "Mid", near = "Body", shadow = true, skin = "ElderWalker_Body_Skin" },
+			BodyFar = { mesh = "ElderWalker_BodyFar", size = Vector3.new(19.7152, 25.5834, 58.3529), centre = Vector3.new(-0.2576, 0.6624, 7.7765), bones = 58, detail = "Far", near = "Body", skin = "ElderWalker_Body_Skin" },
+			Limbs = { mesh = "ElderWalker_Limbs", size = Vector3.new(35.4355, 31.4514, 70.2686), centre = Vector3.new(-0.0376, 1.568, -4.1392), bones = 82, detail = "Near", shadow = true, skin = "ElderWalker_Limbs_Skin" },
+			LimbsMid = { mesh = "ElderWalker_LimbsMid", size = Vector3.new(35.4355, 31.4514, 70.2686), centre = Vector3.new(-0.0376, 1.568, -4.1392), bones = 82, detail = "Mid", near = "Limbs", shadow = true, skin = "ElderWalker_Limbs_Skin" },
+			LimbsFar = { mesh = "ElderWalker_LimbsFar", size = Vector3.new(35.4355, 31.4514, 70.2686), centre = Vector3.new(-0.0376, 1.568, -4.1392), bones = 82, detail = "Far", near = "Limbs", skin = "ElderWalker_Limbs_Skin" },
+			Front = { mesh = "ElderWalker_Front", size = Vector3.new(28.9479, 26.6514, 26.5078), centre = Vector3.new(-0.0262, 0.0824, -13.0341), bones = 56, detail = "Near", shadow = true, picture = "ElderWalker_Front_Emissive", skin = "ElderWalker_Front_Skin" },
+			FrontMid = { mesh = "ElderWalker_FrontMid", size = Vector3.new(28.9479, 26.6514, 26.5078), centre = Vector3.new(-0.0262, 0.0824, -13.0341), bones = 56, detail = "Mid", near = "Front", shadow = true, picture = "ElderWalker_Front_Emissive", skin = "ElderWalker_Front_Skin" },
+			FrontFar = { mesh = "ElderWalker_FrontFar", size = Vector3.new(28.9479, 26.6514, 26.5078), centre = Vector3.new(-0.0262, 0.0824, -13.0341), bones = 56, detail = "Far", near = "Front", picture = "ElderWalker_Front_Emissive", skin = "ElderWalker_Front_Skin" },
 			Glow = { mesh = "ElderWalker_Glow", size = Vector3.new(7.7306, 12.3834, 36.2845), centre = Vector3.new(1.8651, 6.8403, -2.0835), bones = 8, detail = "Near", plain = "Neon" },
 			GlowMid = { mesh = "ElderWalker_GlowMid", size = Vector3.new(7.7306, 12.3834, 36.2845), centre = Vector3.new(1.8651, 6.8403, -2.0835), bones = 8, detail = "Mid", near = "Glow", plain = "Neon" },
 			GlowFar = { mesh = "ElderWalker_GlowFar", size = Vector3.new(7.7306, 12.3834, 36.2845), centre = Vector3.new(1.8651, 6.8403, -2.0835), bones = 8, detail = "Far", near = "Glow", plain = "Neon" },
@@ -128,6 +128,19 @@ local CREATURES = {
 }
 -- the light masks and the veil: no FBX carries them, they are imported as pictures
 local PICTURES = {ClingerFed_Body_Emissive = 87149237725417, Clinger_Body_Emissive = 110478102702464, Cradle_Head_Emissive = 80036568452507, Cradle_Larva_Emissive = 128188205536977, Cradle_Veil_Color = 82834651737066, ElderRest_Eyes_Emissive = 138321919128723, ElderRest_Limbs_Emissive = 86703922606632, ElderWalker_Front_Emissive = 137061019849465, FieldKeeper_Head_Emissive = 121922635542711, Stooper_Front_Emissive = 134312533774930}
+
+-- the wet skin: small squares called <mesh>_Skin, imported from *-skin.fbx, wear the two pictures of a mesh. They are taken over and the squares cleared away.
+local SKINS, squares = {}, {}
+for _, d in ipairs(workspace:GetDescendants()) do
+	local mesh = d:IsA("MeshPart") and string.match(d.Name, "^(%w+_%w+_Skin)")
+	local look = mesh and d:FindFirstChildOfClass("SurfaceAppearance")
+	if mesh then
+		if look and look.ColorMap ~= "" and look.RoughnessMap ~= "" then SKINS[mesh] = look else note("NO PICTURES ON " .. d.Name) end
+		local top = d
+		while top.Parent ~= workspace do top = top.Parent end
+		squares[top] = true
+	end
+end
 
 -- 1. The imported meshes become one template: skinned meshes with their place and their own textures.
 local folder = RS:FindFirstChild("Creatures") or Instance.new("Folder")
@@ -138,6 +151,13 @@ local function dress(body, def) -- what the import cannot bring: light masks, th
 	for name, p in pairs(def.pieces) do
 		local mesh = body:FindFirstChild(name)
 		local look, picture = mesh:FindFirstChildOfClass("SurfaceAppearance"), PICTURES[p.picture or ""]
+		local skin = SKINS[p.skin or ""]
+		if skin and look then
+			look.ColorMapContent, look.RoughnessMapContent = skin.ColorMapContent, skin.RoughnessMapContent
+			mesh:SetAttribute("WetSkin", true)
+		elseif p.skin and not mesh:GetAttribute("WetSkin") then
+			missing[p.skin] = true
+		end
 		if p.picture and not picture then missing[p.picture] = true end
 		if p.plain == "Neon" then
 			if look then look.Parent = nil end
@@ -275,6 +295,8 @@ for id, def in pairs(CREATURES) do
 		report(id, missing)
 	end
 end
+
+for top in pairs(squares) do top.Parent = nil end
 
 -- 2. The module that hangs a body on a rig.
 local module = RS:FindFirstChild("CreatureVisuals") or Instance.new("ModuleScript")
