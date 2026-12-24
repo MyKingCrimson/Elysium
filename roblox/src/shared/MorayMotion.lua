@@ -26,11 +26,13 @@ local CFG = {
 	Low = 1.35, Near = { 7, 0.35 }, -- studs over the ground its snout strikes at least; and nearer than so many studs, higher by so much a stud: it cannot bend that tight
 	-- shapes: where the snout is, how the body leaves the opening, and how it comes to the head (the longer, the farther it runs that way)
 	Rest = { snout = Vector3.new(0, 2.9, -3.6), from = Vector3.new(0, 6, 0), to = Vector3.new(0, -1.2, -4.2) },
-	Coil = { snout = Vector3.new(0, 5.2, -2.1), from = Vector3.new(0, 8, -5), to = 7.5 }, -- `to`: along the aim
+	Coil = { snout = Vector3.new(0, 5.2, -1.5), from = Vector3.new(0, 8.5, -9), to = 10 }, -- `to`: along the aim
+	Across = 0.6, -- studs that S also goes to the side, so it shows from the front
 	Strike = { from = Vector3.new(0, 11, 0), to = 8 },
 	Hide = 0.6, -- studs its snout is under the ground when it hides from a lamp
 	Slow = { 0.9, 0.7, 0.8 }, -- studs its head goes forward, up and down on its own at rest, over many seconds; and how much its snout sinks and lifts with it
-	Sink = { 0.5, 0.06, 0.45 }, -- sometimes it sinks back: the share of what shows, times a second, and how much of that time it does not
+	Sink = { 0.06, 0.45 }, -- sometimes it sinks back: times a second, and how much of that time it does not
+	Sunk = { snout = Vector3.new(0, 1.75, -1.9), from = Vector3.new(0, 2.6, 0.3), to = Vector3.new(0, 1, -2.8) }, -- then its nose leans over the edge, the eyes above the sand
 	Breath = 3.4, Gape = { 0.04, 0.27 }, -- seconds a breath; radians the jaw is open, out and in: a moray breathes through its mouth
 	Sway = { 0.5, 0.11, 0.16, 0.17 }, -- studs and swings a second: to the side, then up and down
 	Wander = { 0.35, 0.07 }, -- radians and turns a second it looks about when nobody is there
@@ -150,7 +152,8 @@ function MorayMotion.update(state: State, dt: number, input: Input): { [string]:
 	local lift = sin(t * 0.29 + 1) * 0.6 + sin(t * 0.47) * 0.4
 	snout += Vector3.new(CFG.Sway[1] * sin(t * CFG.Sway[2] * 2 * pi) * easy, CFG.Sway[3] * sin(t * CFG.Sway[4] * 2 * pi + 1) * easy + CFG.Slow[2] * lift * idle, CFG.Slow[1] * slow * idle)
 	to += Vector3.new(0, CFG.Slow[3] * 2 * sin(t * 0.41 + 0.6) * idle, 0)
-	local sunk = MM.smooth(math.clamp((sin(t * CFG.Sink[2] * 2 * pi) - CFG.Sink[3]) / (1 - CFG.Sink[3]) * 1.6, 0, 1)) * CFG.Sink[1] * idle
+	local sunk = MM.smooth(math.clamp((sin(t * CFG.Sink[1] * 2 * pi) - CFG.Sink[2]) / (1 - CFG.Sink[2]) * 1.6, 0, 1)) * idle
+	snout, from, to = snout:Lerp(CFG.Sunk.snout, sunk), from:Lerp(CFG.Sunk.from, sunk), to:Lerp(CFG.Sunk.to, sunk)
 
 	-- the head is one stiff piece at the end of the curve
 	local curve, head = state.curve, state.along[#state.along]
@@ -167,7 +170,7 @@ function MorayMotion.update(state: State, dt: number, input: Input): { [string]:
 		local x = CFG.Wave[1] * sin(s * CFG.Wave[2] - t * CFG.Wave[3]) * easy
 		local shaken = (after - 2 - math.max(long + head - s, 0) * CFG.Shake[3]) / CFG.Shake[2]
 		if shaken > 0 and shaken < 1 then x += CFG.Shake[1] * sin(shaken * 4 * pi) * (1 - CFG.Shake[4] * shaken) * math.min(shaken * 8, (1 - shaken) * 4, 1) end
-		return x * MM.smooth(math.min(s / 7, 1))
+		return x * MM.smooth(math.min(s / 7, 1)) - CFG.Across * coil * sin(math.clamp(s / math.max(long, 1), 0, 1) * 2 * pi)
 	end
 	for i, p in curve.at do
 		local s = curve.along[i]
@@ -178,7 +181,7 @@ function MorayMotion.update(state: State, dt: number, input: Input): { [string]:
 
 	-- from a lamp it slides back the way it came out
 	long += head
-	long -= (shy + sunk * (1 - shy)) * (long + CFG.Hide)
+	long -= shy * (long + CFG.Hide)
 
 	-- the bones along the curve; the skin keeps its back on the outside of the bend, so nothing twists
 	local chain, along = state.chain, state.along
