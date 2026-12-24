@@ -135,10 +135,10 @@ def parts() -> list[dict]:
     add("Collar", draw_collar, lambda v: "Crown")
 
     for name, sheets in keeper_head.pieces().items():
-        add(name, lambda m, fine, sheets=sheets: draw(m, sheets, fine), lambda v, sheets=sheets: weights(sheets, v), mesh="Body" if name.startswith("Folds") else "Head")
+        add(name, lambda m, fine, sheets=sheets: draw(m, sheets, fine), lambda v, sheets=sheets: weights(sheets, v), mesh="Body" if name == "Folds" else "Head")  # the Body stays under the 20,000 triangles Studio takes
 
     eyes = keeper_head.eyes()
-    add("Around", eyes.draw, lambda v: eyes.weights())
+    add("Around", eyes.draw, lambda v: eyes.weights(), mesh="Head")
 
     for name, (path, radius, like, split) in legs().items():
         limb = crooked(path, radius)

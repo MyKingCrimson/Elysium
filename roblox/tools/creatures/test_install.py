@@ -58,7 +58,8 @@ function M.Clone(o)
 	return c
 end
 Instance = { new = function(class) return new(class) end }
-Enum = { CollisionFidelity = { Box = 1 } }
+Enum = { CollisionFidelity = { Box = 1 }, Material = { Neon = "Neon" }, AlphaMode = { Transparency = "Transparency" } }
+Content = { fromAssetId = function(id) return id end }
 Color3 = Color3 or {}
 Color3.new = function() return 0 end
 local world, services, tagged = new("Workspace"), {}, {}
@@ -72,13 +73,16 @@ script("Script", "AdminServer", dm:GetService("ServerScriptService"), SERVER)
 local sps = new("Folder", "StarterPlayerScripts", dm:GetService("StarterPlayer"))
 script("LocalScript", "AdminClient", sps, CLIENT)
 
+local COUNT = 0
 local function import(skipBones)
-	for piece, size, count in string.gmatch(INSTALL, "\t\t\t(%w+) = { size = Vector3%.new%(([^)]*)%)[^\n]-bones = (%d+)") do
+	COUNT = 0
+	for name, size, count in string.gmatch(INSTALL, "{ mesh = \"([%w_]+)\", size = Vector3%.new%(([^)]*)%)[^\n]-bones = (%d+)") do
+		COUNT += 1
 		local x, y, z = string.match(size, "([^,]+), ([^,]+), ([^,]+)")
-		local top = new("Model", "FieldKeeper_" .. piece, world)
-		local mesh = new("MeshPart", "FieldKeeper_" .. piece, top)
+		local top = new("Model", name, world)
+		local mesh = new("MeshPart", name, top)
 		mesh.Size, mesh.CFrame = Vector3.new(tonumber(x), tonumber(y), tonumber(z)), CFrame.new(5, 6, 7)
-		new("SurfaceAppearance", nil, mesh)
+		if not (string.find(name, "Veil") or string.find(name, "Glow")) then new("SurfaceAppearance", nil, mesh) end
 		if not skipBones then
 			local above = mesh
 			for i = 1, tonumber(count) :: number do above = new("Bone", "Bone" .. i, above) end
@@ -93,8 +97,40 @@ import(true)
 has(run(), "NOT FILED")
 for _, top in world:GetChildren() do top.Parent = nil end
 import()
-has(run(), "filed, 6 skinned meshes, 273 bones")
-has(run(), "the filed body stays")
+local first = run()
+print(first)
+has(first, "FieldKeeper: filed, 6 skinned meshes")
+has(first, "Clinger: filed, 8 skinned meshes")
+assert(not string.find(first, "NOT FILED") and not string.find(first, "NO BODY"))
+local filed = 0
+for _, model in RS.Creatures:GetChildren() do
+	assert(model.PrimaryPart and model:GetAttribute("BodyTag"), model.Name)
+	for _, piece in model:GetChildren() do
+		if model.Name ~= "FieldKeeperCrawl" then filed += 1 end
+		local lit = piece:FindFirstChildOfClass("SurfaceAppearance")
+		local veil = string.find(piece.Name, "Veil") ~= nil
+		assert(lit or veil or piece.Material == Enum.Material.Neon, model.Name .. " " .. piece.Name .. " is bare")
+		assert(not veil or piece.Transparency == 1, "a veil without its picture must not show")
+		assert(#piece:GetChildren() == (lit and 2 or 1), piece.Name .. " wears two looks")
+	end
+end
+assert(filed == COUNT, "meshes lost: " .. filed .. " of " .. COUNT)
+assert(RS.Creatures.FieldKeeperCrawl:GetAttribute("BodyTag") == "CreatureBody" and RS.Creatures.FieldKeeper:GetAttribute("BodyTag") == "KeeperBody")
+local shapes = {}
+for _, piece in RS.Creatures.Clinger:GetChildren() do shapes[piece:GetAttribute("Shape") .. piece:GetAttribute("Detail")] = true end
+for _, s in { "BodyNear", "RolledNear", "FedBodyNear", "FedBodyMid", "FedBodyFar", "FedRolledNear", "FedRolledMid", "FedRolledFar" } do assert(shapes[s], s) end
+-- the pictures get their ids later: running it again brings them to the filed bodies
+local names = {}
+for picture in string.gmatch(INSTALL, 'picture = "([%w_]+)"') do names[picture] = true end
+local ids = {}
+for picture in names do table.insert(ids, picture .. " = 7") end
+assert(#ids == 10, #ids .. " pictures")
+INSTALL = string.gsub(INSTALL, "local PICTURES = {[^}]*}", "local PICTURES = { " .. table.concat(ids, ", ") .. " }")
+local second = run()
+has(second, "the filed body stays")
+assert(not string.find(second, "PICTURE MISSING"), second)
+for _, name in { "FieldKeeper", "FieldKeeperCrawl" } do assert(RS.Creatures[name].HeadFar.SurfaceAppearance.EmissiveMaskContent == 7) end
+assert(RS.Creatures.Cradle.VeilMid.SurfaceAppearance.ColorMapContent == 7 and RS.Creatures.Cradle.Veil.Transparency == 0)
 local report = run()
 has(report, "NPCs tab: already patched")
 assert(not string.find(report, "ANCHOR NOT FOUND") and not string.find(report, "MISSING"), report)
@@ -102,7 +138,7 @@ assert(#world:GetChildren() == 0, "imports left in the world")
 for name, text in { server = services.ServerScriptService.AdminServer.Source, client = sps.AdminClient.Source } do assert(loadstring(text), name .. " no longer compiles") end
 
 local CV = assert(loadstring(RS.CreatureVisuals.Source))()
-assert(CV.list()[1] == "FieldKeeper")
+assert(table.find(CV.list(), "FieldKeeper"))
 local rig = new("Model", "Rig", world)
 local root = new("Part", "HumanoidRootPart", rig)
 root.CFrame = CFrame.new(3, 4, 5) * CFrame.Angles(0, 1, 0)
@@ -120,7 +156,7 @@ end
 local copies = 0
 for _, c in rig:GetChildren() do if c.Name == "FieldKeeper" then copies += 1 end end
 assert(welds == 6 and copies == 1 and tagged.KeeperBody == body and far < 1e-3, "meshes off by " .. far)
-RS.Creatures.FieldKeeper.Eye:SetAttribute("Rest", nil)
+RS.Creatures.FieldKeeper.Head:SetAttribute("Rest", nil)
 assert(not pcall(CV.attach, rig, "FieldKeeper") and rig:FindFirstChild("FieldKeeper") == body, "a failed attach must leave the old body")
 print("ok: " .. welds .. " meshes, off by at most " .. far)
 '''

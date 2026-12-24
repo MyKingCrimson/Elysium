@@ -224,7 +224,7 @@ local function loreEntities()
 end
 -- [ElysiumLore] end
 
--- [ElysiumCreatures] every creature body filed in ReplicatedStorage.Creatures is listed here by itself
+-- [ElysiumCreatures] every creature that is worn by a host is listed here by itself; those that walk alone are listed by the creature service
 local CREATURE_STATES = { "still", "speaking", "fighting", "letting_go" }
 local CREATURE_LEAVES = 10 -- seconds it takes to let its host go
 
@@ -232,7 +232,7 @@ local function creatureList()
 	local list = {}
 	local folder = ReplicatedStorage:FindFirstChild("Creatures")
 	for _, body in ipairs(folder and folder:GetChildren() or {}) do
-		table.insert(list, { id = body.Name, name = body:GetAttribute("DisplayName") or body.Name })
+		if body:GetAttribute("BodyTag") ~= "CreatureBody" then table.insert(list, { id = body.Name, name = body:GetAttribute("DisplayName") or body.Name }) end
 	end
 	table.sort(list, function(a, b) return a.name < b.name end)
 	return list

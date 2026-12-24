@@ -74,29 +74,33 @@ def _along(points, t) -> np.ndarray:
 
 
 # ---- the shell
-PLATES = (  # (rows (f, u, half width) from the hidden root to the free edge, how far its sides come down, growth rings, wear seeds left and right, shade, room beside the slit)
-    (((.62, .40, 1.12), (1.28, .30, 1.24), (1.84, -.16, 1.10), (2.06, -.80, .78), (2.04, -1.24, .40)), .92, 7, (31, 32), .06, .075, .16),
-    (((-.02, .62, 1.28), (.66, .71, 1.46), (1.26, .51, 1.50)), 1.02, 4, (71, 83), .03, .02, .20),
-    (((-.78, .42, 1.25), (-.2, .70, 1.42), (.46, .74, 1.52)), .80, 3, (35, 36), 0, 0, .22),
+PLATES = (  # (rows (f, u, half width) from the hidden root to the free edge, how far its sides come down, growth rings, wear seeds left and right, shade, how far the free edge draws back at the sides)
+    (((.62, .40, 1.12), (1.28, .30, 1.24), (1.84, -.16, 1.10), (2.06, -.80, .78), (2.04, -1.24, .40)), .92, 7, (31, 32), .06, .16),
+    (((-.02, .62, 1.28), (.66, .71, 1.46), (1.30, .40, 1.42)), 1.02, 4, (71, 83), .03, .20),
+    (((-.78, .42, 1.25), (-.2, .745, 1.42), (.50, .735, 1.50)), .80, 3, (35, 36), 0, .22),
 )
+LAP, LAP_DEEP, LAP_WAY = .12, .14, .05  # studs: the left half runs on under the right one, this far down, and dives over this length
 
 
 def _plate(k: int, half: int) -> list[Sheet]:
     """Plate k of the left (-1) or right (1) half: a worn, thick leaf of shell with slow growth rings."""
     from scipy.ndimage import gaussian_filter1d as soft
-    curve, arch, rings, seeds, shade, slit, blunt = PLATES[k]
+    curve, arch, rings, seeds, shade, blunt = PLATES[k]
     seed = seeds[half > 0]
     rs = np.random.RandomState(seed)
     ph = rs.rand(8) * 6.28
     rows, cols = 150, 220
     a, x = np.linspace(0, 1, rows)[:, None], np.linspace(-1, 1, cols)[None]
-    x0, x1 = (.012, 1) if half > 0 else (-1, -.012)
+    lap = LAP / 1.3
+    x0, x1 = (-.004, 1) if half > 0 else (-1, lap)
     across = (x0 + x1) / 2 + (x1 - x0) / 2 * x
+    outer = np.clip(half * x, 0, 1)  # 1 = the side that hangs free, 0 = the seam, where both halves are one surface
+    own = smooth_step(.02, .40, np.abs(across))  # what makes the halves differ starts away from the seam
     worn = .028 * np.sin(3.1 * across + ph[0]) + .018 * np.sin(7.3 * across + ph[1])
     for _ in range(2):
         chip = rs.uniform(-.8, .8)
         worn = worn - .075 * np.exp(-((across - chip) / .045) ** 2) * rs.uniform(.4, 1)
-    share = a * (1 - blunt * np.abs(across) ** 3.2 + .45 * worn - .10 * np.abs(x) ** 8)
+    share = a * (1 - blunt * np.abs(across) ** 3.2 + .45 * worn * own - .10 * outer ** 8 - .05 * smooth_step(-.002, .02, across * -half))
     f, u, wide = np.moveaxis(_along(curve, np.clip(share, 0, 1)), -1, 0)
     t = np.stack([np.gradient(f, axis=0), np.gradient(u, axis=0)], -1)
     t /= np.maximum(np.linalg.norm(t, axis=-1, keepdims=True), 1e-9)
@@ -104,14 +108,15 @@ def _plate(k: int, half: int) -> list[Sheet]:
     drop = arch * across ** 2 * (.55 + .45 * share)
     s = wide * np.sin(np.clip(across, -1, 1) * 1.25) / math.sin(1.25)
     s = s + (.045 * np.sin(5.2 * share + .6) + .02 * np.sin(11 * share)) * np.clip(1 - np.abs(across) / .8, 0, 1)  # both halves follow one crooked line
-    s = s + half * slit * np.exp(-((share - .52) / .26) ** 2) * np.clip(1 - np.abs(across) / .9, 0, 1)
     run = (share + .05 * np.sin(9 * share + ph[4])) * rings + .12 * np.sin(3 * across + ph[2]) + .30 * across ** 2 + .05 * np.sin(11 * across + ph[5])
     ring = 0
     for shift in np.linspace(-.05, .05, 5):  # each band rises slowly and steps down onto the next
         z = np.mod(run + shift, 1)
         ring = ring + np.where(z < .86, (z / .86) ** 1.4, ((1 - z) / .14) ** .8) / 5
     calm = 1 - np.clip((np.abs(x) - .80) / .2, 0, 1) ** 2
-    lift = .55 * (.026 * (ring - .45) + .0016 * np.sin(run * 8 * math.pi + ph[6] + 2 * np.sin(3 * across))) * calm + .05 * share ** 3 + .03 * np.sin(2.2 * across + ph[3]) * share
+    lift = .55 * (.026 * (ring - .45) + .0016 * np.sin(run * 8 * math.pi + ph[6] + 2 * np.sin(3 * across))) * calm + .02 * share ** 3 + .03 * np.sin(2.2 * across + ph[3]) * share * own
+    if half < 0:
+        lift = lift - LAP_DEEP * smooth_step(-.004, LAP_WAY / 1.3, across)
     p = at(s, f - nf * drop + nf * lift, u - nu * drop + nu * lift)
     n = soft(soft(_normals(p), 5, axis=0, mode="nearest"), 3, axis=1, mode="nearest")
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
@@ -119,11 +124,11 @@ def _plate(k: int, half: int) -> list[Sheet]:
     edge = np.minimum((1 - a) / .035, (1 - np.abs(x)) / .03).clip(0, 1)
     thick = SHELL_THICK / 2 * np.sqrt(1 - (1 - edge) ** 2)  # a round lip, not a cut one
     colour = mix(SHELL, .205 + .30 * ring * .7075 + .10 * share + shade + .10 * _noise(p, 1.6, 3) + .05 * _noise(p, 7, seed))
-    pale = ((1 - edge) * .6)[..., None]
+    pale = ((1 - np.minimum((1 - a) / .035, (1 - outer) / .03).clip(0, 1)) * .6)[..., None]  # the seam stays dark
     colour = colour * (1 - pale) + rgb(PALE_EDGE) * pale
     carried = {"HalfRight" if half > 0 else "HalfLeft": np.ones(p.shape[:2])}
     long = 12 if k == 0 else 8
-    down, over = [0, *np.linspace(.08, .94, long), .985, 1], [0, .015, *np.linspace(.08, .92, 7), .985, 1]
+    down, over = [0, *np.linspace(.08, .94, long), .985, 1], [0, .015, *np.linspace(.08, .92, 7), .985, 1] if half > 0 else [0, .015, *np.linspace(.08, .80, 6), .907, .945, .985, 1]
     return [Sheet(p + n * thick[..., None], colour, .42, carried, n, _pick(rows, down), _pick(cols, over)),
             Sheet(p - n * thick[..., None], mix(INSIDE, .35 + .3 * ring), .6, carried, -n, _pick(rows, down), _pick(cols, over), room=.6)]  # cut alike, so the lip has no gaps
 
@@ -215,7 +220,7 @@ def _folds() -> list[Sheet]:
 # ---- into meshes
 @functools.lru_cache(None)
 def pieces() -> dict:
-    """{part: its sheets}. Parts that begin with Folds belong to the body's mesh."""
+    """{part: its sheets}. The Folds belong to the body's mesh, the rest to the head's."""
     out = {f"Shell{k + 1}{'Right' if half > 0 else 'Left'}": _plate(k, half) for half in (-1, 1) for k in range(len(PLATES))}
     skin, inner, roof = _folds()
     out |= {f"Eye{k + 1}": eyes().sheets(k) for k in range(len(EYES["sizes"]))}
