@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: how the Clinger moves: resting, skittering, noticing, leaping, holding on, feeding, rolling up. Maths only.
 -- Dependencies: MotionMath, StrikeFlow, EyeCluster.
--- Public: ClingerMotion.new(parts, seed, fed) -> state; update(state, dt, input) -> pose, ball, fed; leap(from, to, t) -> root; onBack(chest, hips) -> root, ground; carry(state, was, now); Leap.
+-- Public: ClingerMotion.new(parts, seed, fed) -> state; update(state, dt, input) -> pose, ball, fed; leap(from, to, t) -> root; fall(from, to, u) -> root; onBack(chest, hips) -> root, ground; carry(state, was, now); Leap.
 --
 -- parts: name -> { parent, pivot, centre and what EyeCluster needs }, studs from the spot under its middle, forward -Z, up away from what it sits on.
 -- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's Transform.
@@ -149,6 +149,18 @@ function ClingerMotion.leap(from: CFrame, to: CFrame, t: number): CFrame
 	if u <= 0 then return from end
 	local spot = from.Position:Lerp(to.Position, u) + Vector3.new(0, 4 * LEAP.High * u * (1 - u), 0)
 	return from.Rotation:Lerp(to.Rotation, MM.smooth(u ^ 0.72)) + spot
+end
+
+-- Shaken off: where its root is on the way from one place down to another, `u` from 0 to 1. It lands, and hops once more.
+function ClingerMotion.fall(from: CFrame, to: CFrame, u: number): CFrame
+	local far = (to.Position - from.Position).Magnitude
+	local hop = 0.72 -- the share of the way at which it touches the ground first
+	local first, second = math.clamp(u / hop, 0, 1), math.clamp((u - hop) / (1 - hop), 0, 1)
+	local over = to.Position - from.Position
+	local down = first * first -- it falls faster and faster
+	local high = math.min(0.18 * far, 1.4) * 4 * first * (1 - first) + math.min(0.05 * far, 0.35) * 4 * second * (1 - second)
+	local along = 1 - (1 - u) ^ 1.6
+	return from.Rotation:Lerp(to.Rotation, MM.smooth(first)) + from.Position + Vector3.new(over.X * along, over.Y * down + high, over.Z * along)
 end
 
 -- Its place high on someone's back, and the surface there: the chest, and below it the hips and legs. All in world axes.

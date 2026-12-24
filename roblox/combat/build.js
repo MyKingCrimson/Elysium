@@ -28,7 +28,8 @@ const FILES = [
 	["RS", "ModuleScript", "MoveBank", "src/shared/MoveBank.lua"],
 	["RS", "ModuleScript", "Locomotion", "src/shared/Locomotion.lua"],
 	["RS", "ModuleScript", "DashGhosts", "src/shared/DashGhosts.lua"],
-	...["MotionMath", "EyeCluster", "KeeperMotion", "KeeperRig", "KeeperAttacks"].map((n) => ["RS", "ModuleScript", n, `src/shared/${n}.lua`]), // CombatServer needs them
+	...["MotionMath", "StrikeFlow", "EyeCluster", "KeeperMotion", "KeeperRig", "KeeperAttacks", "ClingerMotion", "CreatureData"].map((n) => ["RS", "ModuleScript", n, `src/shared/${n}.lua`]), // CombatServer needs them
+	["SSS", "ModuleScript", "CreatureStrikes", "src/server/CreatureStrikes.lua"],
 	["RS", "ModuleScript", "WeaponDebug", "combat/WeaponDebug.lua"],
 	["RS", "ModuleScript", "OrientationAudit", "combat/OrientationAudit.lua"],
 	["SSS", "ModuleScript", "CombatTests", "combat/CombatTests.lua"],

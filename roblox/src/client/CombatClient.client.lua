@@ -954,7 +954,7 @@ end
 local handlers = {}
 
 handlers.Swing = function(char, weaponName, _, index, _, _, info)
-	if not (char and char.Parent and info) then return end
+	if not (char and char.Parent and info) or info.creature then return end -- [ElysiumCreatures] creatures move by KeeperClient and CreatureClient
 	local r = getRig(char)
 	refreshWeapon(r)
 	local set = MOVESETS.Sets[info.set] or r.set

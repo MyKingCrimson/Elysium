@@ -8215,11 +8215,105 @@ end
 return MotionMath
 ]==========])
 
+put(SERVICES.RS, "ModuleScript", "StrikeFlow", [==========[
+--!strict
+-- Purpose: attacks of creatures moved by code as one flowing line: they build up without ever standing still, whip through, swing past and settle. Maths only.
+-- Dependencies: none.
+-- Public: StrikeFlow.between(p0, p1, p2, p3, h0, h1, h2, u) -> number; at(keys, frame, column) -> number; build(u), drawn(frame, from, strike, hit) -> 0 to 1; way(keys, shapes, idle, frame, piece) -> Vector3; shape(list) -> Shape; above(line, long, from, floor).
+--
+-- keys: rows sorted by frame. Between them runs one curve without corners that never goes past a key by itself: to overshoot, write a key for it.
+-- A limb plays its keys piece by piece, each a little later than the one before: that is what makes it a whip.
+local StrikeFlow = {}
+
+export type Shape = { Vector3 }
+export type ArmKey = { at: number, to: string? } -- to: a shape; nil: wherever the limb would be without an attack
+
+-- How steep the curve is at a key, from the slopes before and after it over `h0` and `h1` frames.
+local function steep(d0: number, d1: number, h0: number, h1: number): number
+	if d0 * d1 <= 0 then return 0 end -- it turns round here
+	local a, b = 2 * h1 + h0, h1 + 2 * h0
+	return (a + b) / (a / d0 + b / d1)
+end
+
+-- From p1 to p2, on the way from p0 and to p3; h0, h1, h2: the frames between them; u: 0 to 1 between the middle two.
+function StrikeFlow.between(p0: number, p1: number, p2: number, p3: number, h0: number, h1: number, h2: number, u: number): number
+	local d = (p2 - p1) / h1
+	local into = if h0 > 0 then steep((p1 - p0) / h0, d, h0, h1) else 0
+	local out = if h2 > 0 then steep(d, (p3 - p2) / h2, h1, h2) else 0
+	local v = u * u * (3 - 2 * u)
+	return p1 + (p2 - p1) * v + h1 * u * (1 - u) * (into * (1 - u) - out * u)
+end
+
+-- How far a wind-up is, u from 0 to 1: soon under way, then slower and slower, and never still before the end.
+function StrikeFlow.build(u: number): number
+	return 1 - (1 - math.clamp(u, 0, 1) ^ 1.4) ^ 1.5
+end
+
+-- The same from frame to frame, and gone again with the strike: `from` it starts, at `strike` it is full, at `hit` over.
+function StrikeFlow.drawn(frame: number, from: number, strike: number, hit: number): number
+	local u = math.clamp((frame - strike) / (hit - strike), 0, 1)
+	return StrikeFlow.build((frame - from) / (strike - from)) * (1 - u * u * (3 - 2 * u))
+end
+
+-- A column of numbers in the keys ({ frame, a, b, ... }) at a frame.
+function StrikeFlow.at(keys: { { number } }, frame: number, column: number): number
+	local last = #keys
+	if frame <= keys[1][1] then return keys[1][column] end
+	if frame >= keys[last][1] then return keys[last][column] end
+	local i = 1
+	while frame >= keys[i + 1][1] do i += 1 end
+	local a, b, c, d = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, last)]
+	return StrikeFlow.between(a[column], b[column], c[column], d[column], b[1] - a[1], c[1] - b[1], d[1] - c[1], (frame - b[1]) / (c[1] - b[1]))
+end
+
+-- Where piece `k` of a limb points at a frame.
+function StrikeFlow.way(keys: { ArmKey }, shapes: { [string]: Shape }, idle: Vector3, frame: number, k: number): Vector3
+	local last = #keys
+	if frame <= keys[1].at or frame >= keys[last].at then
+		local to = if frame <= keys[1].at then keys[1].to else keys[last].to
+		return if to then shapes[to][k] else idle
+	end
+	local i = 1
+	while frame >= keys[i + 1].at do i += 1 end
+	local ka, kb, kc, kd = keys[math.max(i - 1, 1)], keys[i], keys[i + 1], keys[math.min(i + 2, last)]
+	local a, b = if ka.to then shapes[ka.to][k] else idle, if kb.to then shapes[kb.to][k] else idle
+	local c, d = if kc.to then shapes[kc.to][k] else idle, if kd.to then shapes[kd.to][k] else idle
+	local h0, h1, h2 = kb.at - ka.at, kc.at - kb.at, kd.at - kc.at
+	local u = (frame - kb.at) / h1
+	return Vector3.new(StrikeFlow.between(a.X, b.X, c.X, d.X, h0, h1, h2, u), StrikeFlow.between(a.Y, b.Y, c.Y, d.Y, h0, h1, h2, u), StrikeFlow.between(a.Z, b.Z, c.Z, d.Z, h0, h1, h2, u)).Unit
+end
+
+function StrikeFlow.shape(list: { { number } }): Shape
+	local out = {}
+	for i, v in list do out[i] = Vector3.new(v[1], v[2], v[3]).Unit end
+	return out
+end
+
+-- Keeps a limb over the ground without a corner in its way: all of it lifts, its end the most. `line`: where its pieces point; `long`: their lengths; `from`: height of its joint.
+function StrikeFlow.above(line: { Vector3 }, long: { number }, from: number, floor: number)
+	for _ = 1, 3 do
+		local y, least, far = from, math.huge, 0
+		for k, way in line do
+			y += way.Y * long[k]
+			far += long[k]
+			least = math.min(least, y)
+		end
+		local under = floor + 0.25 - least
+		if under < -1 then return end
+		local up = math.log(1 + math.exp(5 * under)) / 5
+		for k, way in line do line[k] = (way + Vector3.new(0, 1.7 * up / far * k / #line, 0)).Unit end
+	end
+end
+
+return StrikeFlow
+]==========])
+
 put(SERVICES.RS, "ModuleScript", "EyeCluster", [==========[
 --!strict
 -- Purpose: the eyes of a mindflayer: a small cluster that finds you one after another, and whose cold lights come on in the same order as a strike builds up. Maths only.
 -- Dependencies: MotionMath.
--- Public: EyeCluster.new(parts, seed?) -> state; EyeCluster.update(state, dt, pose, look?, wind?, lit?) writes the eyes and lights into pose.
+-- Public: EyeCluster.new(parts, seed?, on?) -> state; EyeCluster.groups(parts, seed?) -> one state for each piece that carries eyes (its name: state.on);
+--   EyeCluster.update(state, dt, pose, look?, wind?, lit?) writes the eyes and lights into pose.
 --
 -- What it needs is in the parts: `eye` (which eye a joint belongs to, 1 notices first), `most` (degrees it may turn), `looks` (where the eye looks at rest);
 -- `light` (whose light it is) and `rise` (how far it slides until all of it shows). The first eye is the deepest, a chain of joints from its rim down to its floor.
@@ -8237,16 +8331,17 @@ local CFG = {
 	Hold = 0.16, -- seconds it looks before it turns again
 	Quick = 19, Slow = 0.62, -- how fast the floor of an eye turns, and each ring above it as a share of the one below
 	Wander = { 1.3, 3.1 }, WanderWide = 0.7, -- alone: seconds from one look to the next, and how far, in shares of the most
-	Calm = 0.16, CalmBreath = 0.07, Breath = 5.2, -- how much of its light the deepest eye shows with nobody near; the others are dark
+	Calm = 0.16, CalmBreath = 0.07, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
 	Seen = 0.42, -- how much of its light an eye shows once it has found you
 	Light = 9, -- how fast a light comes and goes
 }
 
 type Joint = { name: string, most: number, x: { any } }
 type Eye = { n: number, joints: { Joint }, pivot: Vector3, looks: Vector3, most: number, aim: Vector3, at: number, wait: number, glow: any, light: string?, rise: Vector3 }
-export type State = { eyes: { Eye }, t: number, seed: number, seen: boolean, since: number }
+export type State = { on: string?, last: number, eyes: { Eye }, t: number, seed: number, seen: boolean, since: number }
 
-function EyeCluster.new(parts: { [string]: Part }, seed: number?): State
+-- on: only the eyes that sit on this piece.
+function EyeCluster.new(parts: { [string]: Part }, seed: number?, on: string?): State
 	local found: { [number]: Eye } = {}
 	local function eyeOf(n: number): Eye
 		local known = found[n]
@@ -8261,19 +8356,34 @@ function EyeCluster.new(parts: { [string]: Part }, seed: number?): State
 			table.insert(e.joints, { name = name, most = part.most, x = { { x = 0, v = 0 }, { x = 0, v = 0 }, { x = 0, v = 0 } } })
 			e.most += part.most
 			e.looks, e.aim = part.looks.Unit, part.looks.Unit
-			e.pivot = part.pivot
 		elseif part.light and part.rise then
 			local e = eyeOf(part.light)
 			e.light, e.rise = name, part.rise
 		end
 	end
-	local state: State = { eyes = {}, t = 0, seed = seed or 1, seen = false, since = -10 }
+	local state: State = { on = on, last = 0, eyes = {}, t = 0, seed = seed or 1, seen = false, since = -10 }
 	for _, e in found do
 		table.sort(e.joints, function(a, b) return a.name < b.name end) -- from the rim to the floor
-		table.insert(state.eyes, e)
+		local first = e.joints[1] and parts[e.joints[1].name]
+		if first then
+			e.pivot = first.pivot
+			state.last = math.max(state.last, e.n)
+			if not on or first.parent == on then table.insert(state.eyes, e) end
+		end
 	end
 	table.sort(state.eyes, function(a, b) return a.n < b.n end)
 	return state
+end
+
+function EyeCluster.groups(parts: { [string]: Part }, seed: number?): { State }
+	local on: { string }, list: { State } = {}, {}
+	for name, part in parts do
+		local up = part.parent and parts[part.parent]
+		if part.eye and part.parent and up and not up.eye and not table.find(on, part.parent) then table.insert(on, part.parent) end
+	end
+	table.sort(on)
+	for _, name in on do table.insert(list, EyeCluster.new(parts, seed, name)) end
+	return list
 end
 
 -- Where an eye with nobody to look at turns next.
@@ -8286,10 +8396,11 @@ end
 
 function EyeCluster.update(state: State, dt: number, pose: { [string]: CFrame }, look: Vector3?, wind: number?, lit: number?)
 	state.t += dt
-	local t, count = state.t, #state.eyes
+	local t, count = state.t, state.last
 	local sees = look ~= nil
 	if sees ~= state.seen then state.seen, state.since = sees, t end
-	for i, e in state.eyes do
+	for _, e in state.eyes do
+		local i = e.n
 		-- it has found you, or lost you, a moment after the eye before it
 		local found = sees == (t - state.since >= CFG.Later * (i - 1))
 		if found and look then
@@ -8313,7 +8424,7 @@ function EyeCluster.update(state: State, dt: number, pose: { [string]: CFrame },
 			quick *= CFG.Slow
 		end
 		if e.light then
-			local calm = if i == 1 then CFG.Calm + CFG.CalmBreath * math.sin(t * 2 * math.pi / CFG.Breath) else 0
+			local calm = if i == 1 or #e.joints > 1 then CFG.Calm + CFG.CalmBreath * math.sin(t * 2 * math.pi / CFG.Breath) else 0
 			local glow = if found then CFG.Seen else calm
 			glow += (1 - glow) * MM.smooth(((wind or 0) * (count + 1) - (i - 1)) / 2)
 			glow *= math.clamp((lit or 1) * count - (i - 1), 0, 1)
@@ -9257,6 +9368,586 @@ end
 return KeeperAttacks
 ]==========])
 
+put(SERVICES.RS, "ModuleScript", "ClingerMotion", [==========[
+--!strict
+-- Purpose: how the Clinger moves: resting, skittering, noticing, leaping, holding on, feeding, rolling up. Maths only.
+-- Dependencies: MotionMath, StrikeFlow, EyeCluster.
+-- Public: ClingerMotion.new(parts, seed, fed) -> state; update(state, dt, input) -> pose, ball, fed; leap(from, to, t) -> root; fall(from, to, u) -> root; onBack(chest, hips) -> root, ground; carry(state, was, now); Leap.
+--
+-- parts: name -> { parent, pivot, centre and what EyeCluster needs }, studs from the spot under its middle, forward -Z, up away from what it sits on.
+-- pose: name -> CFrame about the pivot, axes as at rest: exactly a Bone's Transform.
+-- ball: 0 while the unrolled body shows; above 0 the rolled one shows instead, this many times its size.
+-- fed: 0 while the thin body or ball shows; above 0 the fed ones show instead, 1 once the ball has swollen (it then lies Radius.Fed - Radius.Thin higher).
+-- Its feet stay where they are on whatever it stands on (`on`), and its three body parts lie along the surface (`ground`), round corners too.
+local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
+
+export type Part = { parent: string?, pivot: Vector3, centre: Vector3 }
+export type Ground = (ahead: number) -> CFrame -- the surface so many studs ahead of its middle, in the axes of the root
+export type Input = {
+	root: CFrame, -- where it is
+	on: CFrame?, -- what it stands on, if that moves (a chest)
+	ground: Ground?, -- nil: flat
+	mode: string?, -- nil: at rest or on its way | "alert" | "leaping" | "holding" | "feeding"
+	since: number?, -- seconds since the leap began
+	look: Vector3?, -- whom it noticed, in its own axes
+	head: CFrame?, -- the head it feeds on, in its own axes: the feelers lie on the back of it
+	curl: boolean?, -- it rolls up
+	spin: number?, -- radians the ball has rolled
+	fed: boolean?, -- it has fed: the next time it rolls up, the fed ball takes over at once and swells on its way down
+	breath: number?, -- 0 to 1: the sleeper's breath; its own follows a beat later
+}
+
+local ClingerMotion = {}
+
+local CFG = {
+	Breath = 3.4, BreathHigh = 0.035, Later = 0.7, -- seconds a breath, studs the back rises, seconds behind the sleeper's
+	Low = -0.045, Grip = -0.085, Walk = 0.035, -- studs its body lies lower at rest, lower still as it holds on (its belly touches), and higher on its way
+	Cycle = 1.0, Swing = 0.4, StepHigh = 0.13, Least = 0.075, -- studs in which every leg steps once, the share of it a leg is up, studs up, and never quicker than so many seconds
+	Wave = 0.2, -- of a cycle from one leg to the next: the steps run along the body in a wave
+	Lead = 0.17, -- studs a foot comes down ahead of its spot at most
+	Loose = 0.07, Tidy = 0.12, -- standing: a foot farther than this from its spot is set right, one after another so many seconds apart
+	FootWide = 0.86, FootLong = 1.12, -- where the feet stand: studs from the middle line, and the spacing of the hips times this
+	Bend = 0.16, BendMax = 0.42, -- radians the front turns into a curve for each radian a second, the tail the other way
+	Roll = 0.035, -- radians it rocks as it runs
+	Feel = { 0.9, 2.6 }, -- seconds between two touches of a feeler
+	FedFeet = { 1.05, 1.15, 1.14, 1.02, 0.89 }, -- studs from the middle line to each foot of the fed body, back to front
+	Wobble = { 17, 3.2, 0.016 }, -- the fed body's soft rolls: swings (radians a second), how fast they die down, studs for each stud a second it speeds up or stops
+	Swell = 0.45, -- seconds in which the ball swells from the thin one's size to its own
+	Curl = 0.2, Uncurl = 0.75, -- seconds
+	CurlTurn = 1.95, -- radians the front and the tail turn under
+	Ball = 0.78, BallFrom = 1.32, -- the ball takes over at this share of the curl, so many times its size, and draws tight
+	Short = 0.17, Long = 0.13, -- studs nose and tail each draw in before a leap, and reach out in the air
+	Spring = { 0.3, 0.4, 0.17 }, Back = 0.2, Tremble = 0.06, -- radians nose and tail are drawn under before a leap, studs the back rises with it: bent like a spring; studs it leans back; radians its tail trembles
+	Bow = { 0.72, 0.85 }, -- radians nose and tail bend back in the air, belly first
+	Slap = { 0.5, 0.75, 0.13, 0.1 }, -- radians the middle and the tail still stand off as the front takes hold, seconds the middle takes to come down, and the tail after it
+	Close = 0.26, Whip = { 0.55, 8, 21 }, -- seconds from the first legs taking hold to the last; radians the feelers whip on, how fast that dies down, swings
+	Press = 2.6, -- seconds from one press of the feelers to the next as it feeds
+}
+-- seconds: it has turned to its aim, has shrunk down lower and lower until it springs, flies, and settles
+ClingerMotion.Leap = { Aim = 0.26, Spring = 0.66, Land = 1.1, Settled = 1.46, High = 1.1 }
+ClingerMotion.Radius = { Thin = 0.48, Fed = 0.6 } -- studs, of the ball
+local LEAP, RADIUS = ClingerMotion.Leap, ClingerMotion.Radius
+
+local pi, sin, cos, exp = math.pi, math.sin, math.cos, math.exp
+local SIDES = { Left = -1, Right = 1 }
+
+type Leg = { name: string, side: number, index: number, parent: string, hip: Vector3, tip: Vector3, spot: Vector3, foot: Vector3?, from: Vector3, since: number, long: number, up: boolean, phase: number }
+type Feeler = { name: string, side: number, base: Vector3, tip: Vector3, nextAt: number, began: number, kind: number, yaw: any, pitch: any, lay: any }
+export type State = {
+	parts: { [string]: Part }, pose: { [string]: CFrame }, legs: { Leg }, feelers: { Feeler }, springs: { [string]: any }, eyes: any,
+	t: number, seed: number, count: number, stride: number, last: CFrame?, speed: number, way: Vector3, turn: number, tidyAt: number, curl: number, alertFor: number, held: number, air: number, leapt: boolean, fed: number, wobble: number, wobbling: number, pace: number,
+}
+
+-- The fed body stands wider.
+local function widen(state: State)
+	for _, leg in state.legs do
+		local wide = CFG.FedFeet[leg.index]
+		leg.tip = Vector3.new(wide * leg.side, 0, leg.tip.Z)
+		leg.spot = Vector3.new((wide + 0.01) * leg.side, 0, leg.spot.Z)
+	end
+end
+
+-- `fed`: it has the fed body from the start.
+function ClingerMotion.new(parts: { [string]: Part }, seed: number?, fed: boolean?): State
+	local n = seed or 1
+	local state: State = {
+		parts = parts, pose = {}, legs = {}, feelers = {}, springs = {}, eyes = EYES.new(parts, n),
+		t = 20 * MM.chance(n), seed = n, count = 0, stride = 0, last = nil, speed = 0, way = Vector3.new(), turn = 0, tidyAt = 0, curl = 0, alertFor = 0, held = 0, air = 0, leapt = false, fed = 0, wobble = 0, wobbling = 0, pace = 0,
+	}
+	for name, part in parts do
+		state.pose[name] = CFrame.new()
+		local index, side = string.match(name, "^Leg(%d)(%a+)$")
+		if index and side then
+			local i, s = tonumber(index) :: number, SIDES[side]
+			table.insert(state.legs, {
+				name = name, side = s, index = i, parent = part.parent :: string, hip = part.pivot,
+				tip = Vector3.new(0.84 * s, 0, part.pivot.Z - 0.08 * (3 - i)),
+				spot = Vector3.new(CFG.FootWide * s, 0, part.pivot.Z * CFG.FootLong),
+				foot = nil, from = Vector3.new(), since = 1, long = 0.1, up = false, phase = (i * CFG.Wave + (if s > 0 then 0.5 else 0)) % 1,
+			})
+		end
+		local feeler = string.match(name, "^Feeler(%a+)$")
+		if feeler then
+			local s = SIDES[feeler]
+			table.insert(state.feelers, {
+				name = name, side = s, base = part.pivot, tip = Vector3.new(0.46 * s, 0.06, -1.32), nextAt = state.t + 1 + 2 * MM.chance(n + s), began = -9, kind = 0,
+				yaw = { x = 0, v = 0 }, pitch = { x = 0, v = 0 }, lay = { x = 0, v = 0 },
+			})
+		end
+	end
+	table.sort(state.legs, function(a, b) return a.name < b.name end) -- the same order everywhere
+	if fed then state.fed = 1 widen(state) end
+	return state
+end
+
+local function follow(state: State, key: string, goal: number, speed: number, dt: number): number
+	local s = state.springs[key]
+	if not s then s = { x = goal, v = 0 } state.springs[key] = s end
+	return MM.follow(s, goal, speed, dt)
+end
+
+local FLAT: Ground = function(ahead) return CFrame.new(0, 0, -ahead) end
+
+-- The turn of a body part that lies on the surface from one point ahead to another.
+local function along(ground: Ground, back: number, front: number): CFrame
+	local a, b = ground(back), ground(front)
+	local look, up = (b.Position - a.Position).Unit, a.UpVector + b.UpVector
+	local right = look:Cross(up).Unit
+	return CFrame.fromMatrix(Vector3.new(), right, right:Cross(look), -look)
+end
+
+-- The turn of a body part whose joint is at `from` and whose far end is at `to`, ahead (way 1) or behind (-1).
+local function lieTo(from: Vector3, to: Vector3, way: number, beside: CFrame): CFrame
+	local look = (to - from).Unit * way
+	local up = beside.RightVector:Cross(look).Unit
+	return CFrame.fromMatrix(Vector3.new(), look:Cross(up), up, -look)
+end
+
+-- A limb that turns about its joint so its tip is at `to`; what is missing it slides out from under the shell.
+local function point(rest: Vector3, to: Vector3): CFrame
+	local turn = MM.align(rest.Unit, to.Unit)
+	local slide = to - turn * rest
+	local far = slide.Magnitude
+	if far > 0.16 then slide *= 0.16 / far end
+	return turn + slide
+end
+
+-- Where its root is in a leap from one place onto another, `t` seconds after it began.
+function ClingerMotion.leap(from: CFrame, to: CFrame, t: number): CFrame
+	local u = math.clamp((t - LEAP.Spring) / (LEAP.Land - LEAP.Spring), 0, 1)
+	if u <= 0 then return from end
+	local spot = from.Position:Lerp(to.Position, u) + Vector3.new(0, 4 * LEAP.High * u * (1 - u), 0)
+	return from.Rotation:Lerp(to.Rotation, MM.smooth(u ^ 0.72)) + spot
+end
+
+-- Shaken off: where its root is on the way from one place down to another, `u` from 0 to 1. It lands, and hops once more.
+function ClingerMotion.fall(from: CFrame, to: CFrame, u: number): CFrame
+	local far = (to.Position - from.Position).Magnitude
+	local hop = 0.72 -- the share of the way at which it touches the ground first
+	local first, second = math.clamp(u / hop, 0, 1), math.clamp((u - hop) / (1 - hop), 0, 1)
+	local over = to.Position - from.Position
+	local down = first * first -- it falls faster and faster
+	local high = math.min(0.18 * far, 1.4) * 4 * first * (1 - first) + math.min(0.05 * far, 0.35) * 4 * second * (1 - second)
+	local along = 1 - (1 - u) ^ 1.6
+	return from.Rotation:Lerp(to.Rotation, MM.smooth(first)) + from.Position + Vector3.new(over.X * along, over.Y * down + high, over.Z * along)
+end
+
+-- Its place high on someone's back, and the surface there: the chest, and below it the hips and legs. All in world axes.
+local UPRIGHT = CFrame.fromMatrix(Vector3.new(0, -0.1, 0.5), Vector3.new(1, 0, 0), Vector3.new(0, 0, 1))
+-- `low`: studs it sits lower, on someone who is awake and throws the head about.
+function ClingerMotion.onBack(chest: CFrame, hips: CFrame, low: number?): (CFrame, Ground)
+	local down = low or 0
+	local root = chest * UPRIGHT * CFrame.new(0, 0, down)
+	local waist = down - 0.7 -- studs ahead of its middle where the chest ends
+	local bottom = chest * Vector3.new(0, -0.8, 0.5)
+	local below = root:Inverse() * (CFrame.fromMatrix(bottom, hips.RightVector, -hips.LookVector))
+	return root, function(ahead: number): CFrame
+		if ahead >= waist then return CFrame.new(0, 0, -ahead) end
+		return below * CFrame.new(0, 0, waist - ahead)
+	end
+end
+
+-- It passes from one thing it stands on (`was`) to another (`now`): its feet stay where they are.
+function ClingerMotion.carry(state: State, was: CFrame, now: CFrame)
+	local over = now:Inverse() * was
+	for _, leg in state.legs do
+		if leg.foot then leg.foot, leg.from = over * leg.foot, over * leg.from end
+	end
+	if state.last then state.last = over * state.last end
+end
+
+-- Its legs -----------------------------------------------------------------------------------------------------------------------------------------
+local function walkLegs(state: State, dt: number, input: Input, on: CFrame, ground: Ground, held: { [string]: CFrame }, spread: number)
+	local base = on:Inverse() * input.root
+	local rate = state.speed / CFG.Cycle -- cycles a second
+	local moving = state.speed > 0.25
+	local toRoot = base:Inverse()
+	local all = spread
+	for _, leg in state.legs do
+		local spread = if input.mode == "leaping" then all else MM.smooth(math.clamp(2.2 * all - 0.3 * (leg.index - 1), 0, 1))
+		local lead = if moving then state.way * math.min(CFG.Lead, state.speed * 0.5) else Vector3.new()
+		local at = leg.spot + lead
+		local spot = ground(-at.Z) * Vector3.new(at.X, 0, 0)
+		if not leg.foot then leg.foot = base * spot end
+		local phase = (state.stride + leg.phase) % 1
+		if leg.up then
+			leg.since += dt
+			local u = leg.since / leg.long
+			local s = MM.smooth(u)
+			local a = (toRoot * leg.from):Lerp(spot, s)
+			local lift = ground(-a.Z).UpVector * (CFG.StepHigh * sin(pi * math.clamp(u, 0, 1)))
+			leg.foot = base * (a + lift)
+			if u >= 1 then leg.up = false leg.foot = base * spot end
+		else
+			local off = (toRoot * (leg.foot :: Vector3) - spot).Magnitude
+			local due = moving and phase < CFG.Swing and off > 0.05 or off > 0.3
+			if not due and not moving and off > CFG.Loose and state.t > state.tidyAt then due = true state.tidyAt = state.t + CFG.Tidy end
+			if due then
+				leg.up, leg.since, leg.from = true, 0, leg.foot :: Vector3
+				leg.long = math.max(CFG.Least, if moving then CFG.Swing * 0.9 / math.max(rate, 0.01) else 0.16)
+				leg.long = math.min(leg.long, 0.2)
+			end
+		end
+		local foot = toRoot * (leg.foot :: Vector3)
+		if spread > 0 then -- in the air: wide open, ready to close
+			local t = (input.since or 0)
+			local push = MM.swell(t, LEAP.Spring - 0.05, LEAP.Spring + 0.05, LEAP.Spring + 0.06, LEAP.Spring + 0.2)
+			local open = Vector3.new(0.86 * leg.side, -0.16 * MM.between(t, LEAP.Spring + 0.06, LEAP.Spring + 0.2) * (1 - MM.between(t, LEAP.Land - 0.14, LEAP.Land)) + 0.03 * leg.side * sin(t * 31 + leg.index), leg.spot.Z * 1.12 + 0.24 * push - 0.07 * (1 - push) - (if leg.index > 3 then 0.16 * MM.between(t, LEAP.Land - 0.2, LEAP.Land - 0.04) else 0))
+			foot = foot:Lerp(open, spread)
+			if spread > 0.99 then leg.foot, leg.up = base * foot, false end
+		end
+		local up = held[leg.parent]
+		local rest = leg.tip - leg.hip
+		local to = up:PointToObjectSpace(foot) + state.parts[leg.parent].pivot - leg.hip
+		local tuck = MM.between(state.curl, 0, 0.75)
+		if tuck > 0 then to = to:Lerp(Vector3.new(-0.12 * leg.side, -0.3, 0.1 * (leg.index - 3)), tuck) end
+		state.pose[leg.name] = point(rest, to)
+	end
+end
+
+-- Its feelers --------------------------------------------------------------------------------------------------------------------------------------
+local function feel(state: State, dt: number, input: Input, front: CFrame, ground: Ground)
+	local wall = front:VectorToObjectSpace(ground(2).Position - ground(1.1).Position)
+	local ahead = if input.head and input.mode == "feeding" then 0 else math.clamp(math.atan2(wall.Y, -wall.Z), 0, 1.3)
+	local t, mode = state.t, input.mode
+	for k, f in state.feelers do
+		local yaw, pitch, lay, speed = 0, 0, 0, 11
+		if t > f.nextAt then
+			state.count += 1
+			local n = state.seed * 17 + state.count
+			f.began, f.kind = t, MM.chance(n)
+			f.nextAt = t + CFG.Feel[1] + (CFG.Feel[2] - CFG.Feel[1]) * MM.chance(n + 0.5)
+		end
+		local a = t - f.began
+		if mode == "alert" then -- both go up, one after the other, and point at whoever it is; then nothing moves
+			local risen = MM.between(state.alertFor, 0.12 + 0.3 * (k - 1), 0.42 + 0.3 * (k - 1))
+			pitch = 0.62 * risen
+			if input.look then
+				local to = front:PointToObjectSpace(input.look)
+				yaw = math.clamp(math.atan2(-to.X, -to.Z), -0.8, 0.8) * risen + 0.3 * f.side * risen
+			end
+			speed = 16
+		elseif mode == "leaping" then -- laid back along its sides, then reaching
+			local s = input.since or 0
+			local back = 1 - MM.between(s, LEAP.Land - 0.06, LEAP.Land + 0.1)
+			yaw, pitch, speed = -0.75 * f.side * back + 0.2 * f.side * (1 - back), 0.1 * back + 0.5 * (1 - back), 22
+		elseif mode == "feeding" and input.head then
+			lay = 1
+		elseif state.speed > 0.4 then -- on its way they tap the ground in turn
+			local tap = sin(state.stride * 2 * pi * 0.5 + (if f.side > 0 then pi else 0))
+			yaw, pitch, speed = 0.12 * f.side + 0.2 * tap, 0.1 + 0.12 * tap, 24
+		else -- at rest: one sweeps or taps, the other lies still
+			local go = MM.swell(a, 0, 0.16, 0.34, 0.6)
+			if f.kind < 0.5 then yaw = 0.5 * go * (if f.kind < 0.25 then 1 else -1) pitch = 0.22 * go
+			else pitch = 0.3 * MM.swell(a, 0, 0.12, 0.13, 0.24) + 0.24 * MM.swell(a, 0.26, 0.36, 0.37, 0.5) end
+			if mode == "holding" then yaw, pitch = 0.35 * go * f.side, 0.25 + 0.2 * go end
+			if state.leapt and state.held < 0.6 then -- they whip on over its head as it stops
+				local w = CFG.Whip
+				local a = state.held - 0.03 * k
+				pitch, speed = pitch - w[1] * exp(-w[2] * math.max(0, a)) * sin(w[3] * math.max(0, a)), 34
+			end
+		end
+		if state.curl > 0 then -- folded in under the shell, and the last thing to come out again
+			local fold = MM.between(state.curl, 0.05, 0.6)
+			yaw, pitch = yaw * (1 - fold) - 2.5 * f.side * fold, pitch * (1 - fold) - 0.08 * fold
+		end
+		pitch += ahead -- up along a wall in front of it
+		yaw, pitch, lay = MM.follow(f.yaw, yaw, speed, dt), MM.follow(f.pitch, pitch, speed, dt), MM.follow(f.lay, lay, 5 - k, dt)
+		local rest = f.tip - f.base
+		local to = CFrame.Angles(0, yaw, 0) * CFrame.Angles(pitch, 0, 0) * rest
+		if lay > 0.001 and input.head then
+			-- flat on the back of the head; now and then they press, one after the other
+			local press = MM.pulse((t + 0.25 * k) % CFG.Press, 0.3, 0.7)
+			local spot = input.head * Vector3.new((0.4 - 0.05 * press) * f.side, -0.14 + 0.07 * press, 0.645)
+			local far = front:PointToObjectSpace(spot) + state.parts.Front.pivot - f.base
+			to = to:Lerp(far, lay) + Vector3.new(0, 0.3 * 4 * lay * (1 - lay), 0)
+		end
+		state.pose[f.name] = point(rest, to)
+	end
+end
+
+function ClingerMotion.update(state: State, dt: number, input: Input): ({ [string]: CFrame }, number, number)
+	state.t += dt
+	local t, mode, parts, pose = state.t, input.mode, state.parts, state.pose
+	local on, ground = input.on or CFrame.new(), input.ground or FLAT
+	local flying = mode == "leaping" and (input.since or 0) > LEAP.Spring and (input.since or 0) < LEAP.Land
+	-- how it goes over what it stands on
+	local here = on:Inverse() * input.root
+	local last = state.last or here
+	state.last = here
+	local gone = last:PointToObjectSpace(here.Position) / dt
+	local swing = last.Rotation:Inverse() * here.Rotation
+	local turned = math.atan2(-swing.LookVector.X, -swing.LookVector.Z) / dt
+	local free = flying or state.curl > 0.3 or gone.Magnitude > 40
+	local speed = if free then 0 else gone.Magnitude + 0.6 * math.abs(turned)
+	state.speed = follow(state, "speed", speed, 40, dt)
+	state.turn = follow(state, "turn", if free then 0 else turned, 14, dt)
+	if not free and gone.Magnitude > 0.05 then state.way = gone.Unit end
+	state.stride += (if free then 0 else speed) * dt / CFG.Cycle
+	state.alertFor = if mode == "alert" then state.alertFor + dt else 0
+	if mode == "leaping" then state.leapt = true elseif mode ~= "holding" then state.leapt = false end
+	state.held = if mode == "holding" or mode == "feeding" then state.held + dt else 0
+	state.curl = math.clamp(state.curl + dt / (if input.curl then CFG.Curl else -CFG.Uncurl), 0, 1)
+	local curl = MM.smooth(state.curl)
+
+	-- the three parts of its body lie along the ground
+	local run = math.clamp(state.speed / 4, 0, 1)
+	local breath = 0.5 - 0.5 * cos(2 * pi * t / CFG.Breath)
+	if input.breath then breath = follow(state, "breath", input.breath, 2 / CFG.Later, dt) end
+	local arch = CFG.BreathHigh * breath * (1 - run)
+	local low = if state.held > 0 then CFG.Grip else CFG.Low
+	local lift = follow(state, "lift", low + (CFG.Walk - low) * run, 12, dt)
+	local down = 0 -- how far it has shrunk for the leap
+	local nose, rump, high, long, back, quick, tilt = 0, 0, 0, 0, 0, 26, 0 -- tilt: radians its middle stands off, hinged at the front
+	if mode == "alert" then
+		local seen = MM.between(state.alertFor, 0, 0.3)
+		nose, high = 0.13 * seen, 0.05 * seen
+	elseif mode == "leaping" then
+		local s = input.since or 0
+		-- lower and tighter, back on its hind legs, its tail trembling: the warning
+		down = FLOW.drawn(s, 0, LEAP.Spring, LEAP.Spring + 0.07)
+		-- the front goes up first and the tail pushes after it; then the whole body is one bow, belly first; the front comes to the back first
+		local off = MM.swell(s, LEAP.Spring - 0.02, LEAP.Spring + 0.05, LEAP.Spring + 0.08, LEAP.Spring + 0.2)
+		local bow = MM.swell(s, LEAP.Spring + 0.04, LEAP.Spring + 0.17, LEAP.Land - 0.16, LEAP.Land)
+		tilt = MM.between(s, LEAP.Land - 0.2, LEAP.Land)
+		nose = -CFG.Spring[1] * down + 0.45 * off + CFG.Bow[1] * bow
+		rump = -CFG.Spring[2] * down - 0.3 * off + CFG.Bow[2] * bow + CFG.Slap[2] * tilt + CFG.Tremble * down * down * down * sin(46 * s)
+		tilt *= CFG.Slap[1]
+		high = CFG.Spring[3] * down
+		back = CFG.Back * down
+		long = -CFG.Short * down + CFG.Long * math.max(off, bow)
+		quick = 40
+	elseif state.held > 0 then
+		-- the front holds; the middle slaps down, then the tail; it gives, and draws itself tight
+		local slap = CFG.Slap
+		local from = if state.leapt then 1 else 0
+		tilt = from * slap[1] * (1 - MM.between(state.held, 0, slap[3]))
+		rump = from * slap[2] * (1 - MM.between(state.held, 0.6 * slap[3], slap[3] + slap[4]))
+		high = 0.3 * (1 - from) * (1 - MM.between(state.held, 0, 0.11)) - 0.03 * MM.swell(state.held, 0.08 + 0.05 * from, 0.14 + 0.04 * from, 0.16 + 0.07 * from, 0.34 + 0.08 * from)
+		quick = 40
+	end
+	if state.fed > 0 then -- every start and stop sends a swing through its soft rolls
+		local w = CFG.Wobble
+		local kick = state.speed - (state.pace)
+		state.pace = state.speed
+		state.wobbling += (-w[1] * w[1] * state.wobble - 2 * w[2] * state.wobbling) * dt + kick * w[3] * w[1]
+		state.wobble = math.clamp(state.wobble + state.wobbling * dt, -0.07, 0.07)
+		high += 0.6 * state.wobble
+		rump += 1.4 * state.wobble
+		nose -= 0.7 * state.wobble
+	end
+	nose = follow(state, "nose", nose, quick, dt)
+	rump = follow(state, "rump", rump, quick, dt)
+	high = follow(state, "high", high, quick, dt)
+	long = follow(state, "long", long, quick, dt)
+	tilt = follow(state, "tilt", tilt, quick, dt)
+	local bend = math.clamp(state.turn * CFG.Bend, -CFG.BendMax, CFG.BendMax)
+	local late = follow(state, "late", bend, 9, dt)
+	local rock = CFG.Roll * (1 + 0.8 * state.fed) * run * sin(state.stride * 2 * pi)
+	local shake = 0.03 * run * sin(state.stride * 2 * pi + 0.9)
+
+	local middle = along(ground, -0.42, 0.42) * CFrame.Angles(-tilt, shake, rock)
+	local pm = parts.Middle.pivot
+	local seat = (ground(0.42).Position + ground(-0.42).Position) / 2
+	local spot = seat + middle * Vector3.new(0, pm.Y + lift + high + arch, pm.Z + back) + Vector3.new(0, 0.42 * sin(tilt), 0)
+	-- rolled up, the middle rides on top of the ball
+	spot = spot:Lerp(Vector3.new(0, 0.66, 0.06), curl)
+	-- and rises in time, so nose and tail do not go through the ground as they turn under
+	local under = CFG.CurlTurn * curl
+	if curl > 0 then spot = Vector3.new(spot.X, math.max(spot.Y, 0.05 + 0.62 * sin(under) + 0.29 * sin(2 * under)), spot.Z) end
+	local mid = middle.Rotation + spot
+	pose.Root = CFrame.new()
+	pose.Middle = mid.Rotation + (spot - pm)
+	-- nose and tail reach for the ground at their own ends, so they stay down as the back rises, and go up along a wall
+	local tip = Vector3.new(0, pm.Y + lift + high, 0)
+	local fore = lieTo(mid * (parts.Front.pivot - pm), ground(0.98) * tip, 1, middle)
+	local aft = lieTo(mid * (parts.Tail.pivot - pm), ground(-1.05) * tip, -1, middle)
+	local front = middle:Inverse() * fore * CFrame.Angles(0, bend, 0) * CFrame.Angles(nose, 0, 0)
+	local tail = middle:Inverse() * aft * CFrame.Angles(0, -late, 0) * CFrame.Angles(-rump, 0, 0)
+	-- drawn in, its ends slide under the plates of the middle; stretched, they slide out
+	pose.Front = CFrame.new(0, 0, -long) * front:Lerp(CFrame.Angles(-CFG.CurlTurn, 0, 0), curl)
+	pose.Tail = CFrame.new(0, 0, 1.15 * long) * tail:Lerp(CFrame.Angles(CFG.CurlTurn, 0, 0), curl)
+	local frontNow = mid * CFrame.new(parts.Front.pivot - pm) * pose.Front
+	local tailNow = mid * CFrame.new(parts.Tail.pivot - pm) * pose.Tail
+
+	local spread = 0
+	if mode == "leaping" then
+		local s = input.since or 0
+		spread = MM.between(s, LEAP.Spring - 0.05, LEAP.Spring + 0.05)
+		state.air = spread
+	else
+		-- after the landing the legs close, from the front to the back
+		state.air = math.max(0, state.air - dt / CFG.Close)
+		spread = state.air
+	end
+	walkLegs(state, dt, input, on, ground, { Middle = mid, Front = frontNow, Tail = tailNow }, spread)
+	feel(state, dt, input, frontNow, ground)
+	local sees = mode == "alert" or (mode == "leaping" and (input.since or 0) < LEAP.Land)
+	EYES.update(state.eyes, dt, pose, if sees and input.look then parts.Front.pivot + frontNow:PointToObjectSpace(input.look) else nil, down)
+
+	-- the ball takes over while everything is on the move
+	pose.Rolled = CFrame.Angles(input.spin or 0, 0, 0)
+	if state.curl < CFG.Ball then return pose, 0, state.fed end
+	if state.fed == 0 and input.fed then widen(state) end
+	if state.fed > 0 or input.fed then state.fed = math.min(1, state.fed + dt / CFG.Swell) end
+	local tight = MM.smooth((state.curl - CFG.Ball) / (1 - CFG.Ball))
+	local size = CFG.BallFrom + (1 - CFG.BallFrom) * tight
+	if state.fed > 0 then local thin = RADIUS.Thin / RADIUS.Fed size *= thin + (1 - thin) * MM.smooth(state.fed) end
+	-- as it comes loose on the ground the ball gives upwards, not into the floor
+	if not input.curl then pose.Rolled += Vector3.new(0, math.max(0, size - 1) * (if state.fed > 0 then RADIUS.Fed else RADIUS.Thin), 0) end
+	return pose, size, state.fed
+end
+
+return ClingerMotion
+]==========])
+
+put(SERVICES.RS, "ModuleScript", "CreatureData", [==========[
+--!strict
+-- Purpose: every creature that has a body of its own: its numbers, its attacks, how it is built. (Animals to hunt are in Skills.SkillConfig.)
+-- Dependencies: none.
+-- Public: CreatureData.Kinds[kind], CreatureData.Order, CreatureData.Service, CreatureData.View.
+
+export type Attack = {
+	kind: string, -- "light" | "heavy": how much of it a guard and a parry take, as with every weapon
+	damage: number, poise: number, knockback: number?, stun: number?,
+	reach: { number }, -- studs from its middle at which it chooses this one: from, to
+	rest: { number }, -- seconds before its next attack: least, most
+}
+export type Kind = {
+	name: string, desc: string, -- what players may read about it
+	mind: string, -- CreatureMinds
+	body: string, -- the template in ReplicatedStorage.Creatures
+	health: number, speed: number, stroll: number, -- studs a second when it hunts and when it does not
+	notice: number, giveUp: number, -- studs
+	root: Vector3, float: number, -- its HumanoidRootPart, and how far the underside of that hangs over the ground
+	hit: { radius: number, below: number, above: number, back: number }, -- its body for blades, studs from the middle of the root
+	attacks: { [string]: Attack },
+	own: { [string]: any }, -- what only its mind reads
+}
+
+local CreatureData = {}
+
+CreatureData.Service = {
+	ThinkHz = 10, FarHz = 1, Far = 160, -- decisions a second near a player, and further off than Far studs
+	Most = 40, -- alive at once on the whole server
+	Remains = 6, -- seconds a dead one lies there
+}
+
+CreatureData.View = {
+	Far = 140, Near = 50, FarHz = 20, -- studs: beyond Far nothing moves, closer than Near every frame
+	NearHz = { [0] = 30, [1] = 45, [2] = 240, [3] = 240 }, -- per quality level
+	Behind = 20, -- studs: one out of view still moves when it is this close
+}
+
+CreatureData.Kinds = {
+	Clinger = {
+		name = "Clinger", desc = "Small and quick. Leaps onto your back and drinks; a dodge shakes it off.",
+		mind = "Clinger", body = "Clinger",
+		health = 45, speed = 15, stroll = 7, notice = 32, giveUp = 70,
+		root = Vector3.new(1.3, 0.5, 1.8), float = 0.1,
+		hit = { radius = 1.2, below = 0.3, above = 2.5, back = 0 }, -- far taller than it is: blades swing at the height of a person's chest
+		attacks = {
+			Leap = { kind = "light", damage = 5, poise = 12, reach = { 4, 12 }, rest = { 1.6, 2.8 } },
+		},
+		own = {
+			Alert = 0.9, -- seconds it watches you before it comes
+			Dash = { 3, 8 }, Pause = { 0.8, 3.5 }, Roam = 24, -- it goes in short dashes: studs, seconds between two, studs from home
+			Low = 0.35, -- studs it sits lower on the back of someone awake than on a sleeper's
+			Hold = 1.2, -- seconds from taking hold to the first mouthful
+			Sip = 1.4, Sips = 6, Drink = 3, Heal = 6, -- seconds between mouthfuls, how many, health each takes from you and gives it
+			Slow = 0.7, -- how fast someone it sits on still is
+			Throw = { 7, 0.75 }, Dazed = 1.5, -- studs and seconds it flies when shaken off, rolled up; seconds it then lies there
+			Flee = 16, -- studs it rolls away once it has fed
+		},
+	},
+} :: { [string]: Kind }
+CreatureData.Order = { "Clinger" }
+
+return CreatureData
+]==========])
+
+put(SERVICES.SSS, "ModuleScript", "CreatureStrikes", [==========[
+--!strict
+-- Purpose: the attacks of every creature of CreatureData as CombatServer fights them: numbers, frames, and what the striking parts touch.
+-- Dependencies: CreatureData, Kinematics, the creatures' motion modules (the frames players see).
+-- Public: CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale?) -> frame? } | nil.
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
+local KIN = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
+local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
+
+local FPS = 60
+local SAMPLE = 0.5 -- frames between two looks at the striking parts
+
+type Frames = { hit: { number }, free: number, frames: number } -- it strikes from..to, may turn and walk again, ends
+type Way = {
+	frames: { [string]: Frames },
+	thick: number, -- studs, half of what strikes
+	lines: (id: string, frame: number) -> { { Vector3 } }, -- the striking parts at a frame, each a row of points in the axes of the root
+}
+
+local leap = CLINGER.Leap
+local WAYS: { [string]: Way } = {
+	Clinger = { -- all of it is the blow; the root itself flies
+		frames = { Leap = { hit = { leap.Spring * FPS, leap.Land * FPS }, free = leap.Settled * FPS, frames = leap.Settled * FPS } },
+		thick = 0.35,
+		lines = function() return { { Vector3.new(0, 0, -0.9), Vector3.new(0, 0, 0.9) } } end,
+	},
+}
+
+local CreatureStrikes = {}
+local made: { [string]: any } = {}
+
+local function build(kind: string, id: string): any
+	local n, f = DATA.Kinds[kind].attacks[id], WAYS[kind].frames[id]
+	return {
+		id = id, kind = n.kind,
+		-- the fields every attack of the game has (Movesets.attackOf)
+		atk = {
+			Damage = n.damage, Poise = n.poise, Cost = 0, Stun = n.stun, Knockback = n.knockback, Lift = 0,
+			Windup = f.hit[1] / FPS, Active = (f.hit[2] - f.hit[1]) / FPS, Recovery = (f.frames - f.hit[2]) / FPS,
+			HyperArmor = false, Zone = "mid", Kind = n.kind, Move = id, Anim = { id }, Range = n.reach[2], Cone = 0.35,
+		},
+		move = { id = id, kind = n.kind, type = "blunt", zone = "mid" },
+		clip = { len = f.frames, startup = f.hit[1], recovery = f.frames - f.hit[2],
+			marks = { HitStart = f.hit[1], HitEnd = f.hit[2], Cancel = f.free } },
+	}
+end
+
+function CreatureStrikes.of(kind: string): any
+	local way = WAYS[kind]
+	if not (way and DATA.Kinds[kind]) then return nil end
+	local found = made[kind]
+	if found then return found end
+	local attacks: { [string]: any } = {}
+	found = {
+		start = function(id: string): any
+			if not way.frames[id] then return nil end
+			attacks[id] = attacks[id] or build(kind, id)
+			return attacks[id]
+		end,
+		-- the first frame between `from` and `to` at which a striking part meets the capsule q0 q1 (world), or nil
+		touch = function(id: string, from: number, to: number, root: CFrame, q0: Vector3, q1: Vector3, radius: number): number?
+			local a, b = root:PointToObjectSpace(q0), root:PointToObjectSpace(q1)
+			for sample = math.floor(from / SAMPLE), math.floor(to / SAMPLE) do
+				for _, line in way.lines(id, sample * SAMPLE) do
+					for i = 1, #line - 1 do
+						if KIN.segDist(line[i], line[i + 1], a, b) <= radius + way.thick then return math.clamp(sample * SAMPLE, from, to) end
+					end
+				end
+			end
+			return nil
+		end,
+	}
+	made[kind] = found
+	return found
+end
+
+return CreatureStrikes
+]==========])
+
 put(SERVICES.RS, "ModuleScript", "WeaponDebug", [==========[
 -- Elysium: Ringbearers — weapon debug visualiser (client)
 -- ModuleScript in ReplicatedStorage, named "WeaponDebug". CombatClient calls
@@ -9971,6 +10662,11 @@ local MODELS = require(ReplicatedStorage:WaitForChild("WeaponModels"))
 MODELS.ensure() -- part-built stand-ins for weapons without a mesh
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 local TENDRILS = require(ReplicatedStorage:WaitForChild("KeeperAttacks")) -- [ElysiumKeeper]
+local STRIKES = require(ServerScriptService:WaitForChild("CreatureStrikes")) -- [ElysiumCreatures]
+-- what became of a creature's blow: Fire(creature, target, attack, "hit" | "blocked" | "parried" | "dodged") (CreatureService listens)
+local struck = ServerStorage:FindFirstChild("CreatureStruck") or Instance.new("BindableEvent")
+struck.Name = "CreatureStruck"
+struck.Parent = ServerStorage
 -- [ElysiumFight] limb damage and fist styles
 local LIMBS = require(ServerScriptService:WaitForChild("LimbService"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
@@ -10297,6 +10993,7 @@ local function register(char, player)
 	char:GetAttributeChangedSignal("MoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumFight]
 	char:GetAttributeChangedSignal("NoSprint"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
+	char:GetAttributeChangedSignal("HeldMul"):Connect(function() updateSpeed(f) end) -- [ElysiumCreatures]
 	char:GetAttributeChangedSignal("CastMoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumMagic] slowed while casting
 	char.AncestryChanged:Connect(function(_, parent)
 		if not parent then
@@ -10342,6 +11039,7 @@ function updateSpeed(f)
 			+ ((f.sprinting and s == "idle" and not f.char:GetAttribute("NoSprint")) and CFG.SprintBonus or 0)
 			- (f.char:GetAttribute("CarrySlow") or 0)) -- set by GameServer when over the carry limit
 		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
+		speed *= f.char:GetAttribute("HeldMul") or 1 -- [ElysiumCreatures] something sits on its back
 		speed *= f.char:GetAttribute("CastMoveMul") or 1 -- [ElysiumMagic] set by MagicService while a spell is being cast
 		f.hum.WalkSpeed = speed
 	end
@@ -10605,6 +11303,7 @@ local function resolveHit(attacker, target, a, th)
 	-- i-frames (dash, get-up)
 	if th >= target.iStart and th <= target.iEnd then
 		send("Dodged", target.char, attacker.char)
+		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "dodged") end
 		return
 	end
 	local P, B = ACFG.Parry, ACFG.Block
@@ -10632,6 +11331,7 @@ local function resolveHit(attacker, target, a, th)
 			else
 				stun(attacker, P.Stagger, "Stunned", "parried", -dir)
 			end
+			if a.creature then struck:Fire(attacker.char, target.char, a.creature, "parried") end
 			return
 		end
 	end
@@ -10641,6 +11341,7 @@ local function resolveHit(attacker, target, a, th)
 		applyDamage(target, atk.Damage * a.dmgMul * B.Chip, attacker, atk)
 		if not target.unhurt then LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) end -- [ElysiumFight]
 		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block)
+		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "blocked") end
 		hitStop(a, ACFG.Feel.HitStop.block, attacker)
 		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
 		local broke = damagePoise(target, atk.Poise)
@@ -10705,6 +11406,7 @@ local function resolveHit(attacker, target, a, th)
 	hitStop(a, stop, attacker)
 	send("Hit", target.char, attacker.char, region, lk, atk.Finisher == true,
 		{ kind = kind, reaction = reaction, stop = stop, charge = a.charge or 0 })
+	if a.creature then struck:Fire(attacker.char, target.char, a.creature, "hit") end
 end
 
 local function queueHit(attacker, target, a, frame)
@@ -10763,7 +11465,7 @@ local function sweep(f, a, f0, f1, t)
 	if a.creature then -- [ElysiumKeeper] its arms, not a blade
 		for _, target in ipairs(cands) do
 			local q0, q1, radius = capsuleOf(target, rewind > 0.001 and posAt(target, t - rewind) or target.root.Position)
-			local fr = TENDRILS.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale)
+			local fr = a.strikes.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale)
 			if fr then queueHit(f, target, a, fr) end
 			if f.atk ~= a then return end -- parried
 		end
@@ -10844,14 +11546,16 @@ local function simpleAttack(f, kind)
 	return true
 end
 
--- [ElysiumKeeper] the FieldKeeper: its own three attacks (KeeperAttacks), then the same steps as every other
+-- [ElysiumKeeper] [ElysiumCreatures] a creature's own attacks (KeeperAttacks, CreatureStrikes), then the same steps as every other
 local function creatureAttack(f, kind)
-	local c = TENDRILS.start(kind, f.lastCreatureMove)
+	local strikes = f.strikes or TENDRILS
+	local c = strikes.start(kind, f.lastCreatureMove)
+	if not c then return false end
 	f.lastCreatureMove = c.id
 	if c.aside and not f.player then -- both arms pass beside someone straight ahead: it turns a little, so that one meets them
 		f.root.CFrame *= CFrame.Angles(0, if math.random() < 0.5 then c.aside else -c.aside, 0)
 	end
-	f.atk = { creature = c.id, move = c.move, clip = c.clip, atk = c.atk, kind = c.kind, slot = kind, wdef = WEAPONS[f.weapon],
+	f.atk = { creature = c.id, strikes = strikes, move = c.move, clip = c.clip, atk = c.atk, kind = c.kind, slot = kind, wdef = f.customWeapon or WEAPONS[f.weapon],
 		t0 = now(), rate = 1, hits = {}, lastFrame = 0, dmgMul = 1, charge = 0 }
 	f.lastAttackAt = f.atk.t0
 	setState(f, "windup")
@@ -10870,6 +11574,7 @@ function attack(f, kind)
 		end
 		return false
 	end
+	if f.strikes then return creatureAttack(f, kind) end -- [ElysiumCreatures]
 	if f.customWeapon then return simpleAttack(f, kind) end
 	local wdef = styledWeapon(f)
 	if wdef and wdef.Creature then return creatureAttack(f, kind) end -- [ElysiumKeeper]
@@ -11509,7 +12214,8 @@ dummyHook.Parent = ServerStorage
 
 ---------------------------------------------------------------------------
 -- [ElysiumSkills] creatures and spells fight through the same fighters:
---   ServerStorage.CombatNPC:Invoke("register", model, { creature = id, weapon = {...}, walkSpeed = n }) -> true
+--   ServerStorage.CombatNPC:Invoke("register", model, { creature = id, weapon = {...}, walkSpeed = n, strikes = kind, hit = body }) -> true
+--     (strikes: a kind of CreatureData; "attack" then takes the name of one of its attacks. hit: as for SpawnDummy)
 --   ServerStorage.CombatNPC:Invoke("attack", model, "Light")
 --   ServerStorage.CombatNPC:Invoke("state", model) -> combat state
 --   ServerStorage.CombatNPC:Invoke("damage", attackerChar, targetChar, amount, atk) -> HP removed
@@ -11540,6 +12246,10 @@ do
 				f.hitHalf = math.max(0.5, size.Y / 2)
 				local okS, s = pcall(function() return a:GetScale() end)
 				f.scale = okS and s or 1
+			end
+			if opts.strikes then -- [ElysiumCreatures] a creature of CreatureData: its attacks by name
+				f.strikes = STRIKES.of(opts.strikes)
+				f.hitBody, f.unhurt, f.noKnockdown = opts.hit, true, true
 			end
 			updateSpeed(f)
 			return true
@@ -12585,7 +13295,7 @@ end
 local handlers = {}
 
 handlers.Swing = function(char, weaponName, _, index, _, _, info)
-	if not (char and char.Parent and info) then return end
+	if not (char and char.Parent and info) or info.creature then return end -- [ElysiumCreatures] creatures move by KeeperClient and CreatureClient
 	local r = getRig(char)
 	refreshWeapon(r)
 	local set = MOVESETS.Sets[info.set] or r.set

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: moves every FieldKeeper this player can see: the creature's pieces and the sleeper under it. Looks only.
--- Dependencies: KeeperMotion (the motion), KeeperRig (the bones), CharacterLayers (holds the sleeper), QualityService, ElysiumTheme, AnimConfig (sounds),
+-- Dependencies: KeeperMotion (the motion), KeeperRig (the bones), CreatureMeshes (its meshes), CharacterLayers (holds the sleeper), QualityService, ElysiumTheme, AnimConfig (sounds),
 --   the tag KeeperBody on the creature's model inside the sleeper's rig (CreatureVisuals.attach: skinned meshes in up to three details), the rig's attribute KeeperState, CombatRemote "Swing", "SwingCancel", "Hit", "React".
 -- Public: none.
 local CollectionService = game:GetService("CollectionService")
@@ -9,6 +9,7 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local RunService = game:GetService("RunService")
 local MOTION = require(ReplicatedStorage:WaitForChild("KeeperMotion")) :: any
 local RIG = require(ReplicatedStorage:WaitForChild("KeeperRig")) :: any
+local MESHES = require(ReplicatedStorage:WaitForChild("CreatureMeshes")) :: any
 local LAYERS = require(ReplicatedStorage:WaitForChild("CharacterLayers")) :: any
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
@@ -22,8 +23,6 @@ local CFG = {
 	FarHz = 20,
 	-- per quality level: updates a second close by (the motion itself, and so every warning, stays)
 	NearHz = { [0] = 30, [1] = 45, [2] = 240, [3] = 240 },
-	-- the lighter meshes come this much nearer on the lower quality levels; and a body changes back only when it is this much closer again
-	Detail = { [0] = 0.5, [1] = 0.75, [2] = 1, [3] = 1 }, Keep = 0.9,
 	Behind = 25, -- studs: a body out of view still moves when it is this close
 	LookFrom = 80, -- its eye follows the nearest player within this range
 	Walk = 3, -- studs a second from which the sleeper's legs are its own
@@ -33,94 +32,24 @@ local CFG = {
 }
 
 type Swing = { id: string, t0: number, rate: number, sounded: boolean, stopFrame: number, stopUntil: number }
-type Look = { inst: BasePart | SurfaceAppearance, color: Color3 }
--- One set of the creature's meshes: Near, Mid or Far. Only one shows, and only its bones move.
-type Set = { bones: { [string]: { Bone } }, pieces: { BasePart } }
 type Body = {
 	model: Model, rig: Model, root: BasePart, chest: BasePart, rest: CFrame, state: any,
-	sets: { [string]: Set }, detail: string, joints: { [string]: Motor6D },
-	puppet: any, legs: number, waited: number, swing: Swing?, hurt: boolean, shown: { number },
-	tints: { Look }, sound: Sound?, rim: PointLight?, links: { RBXScriptConnection },
+	meshes: any, joints: { [string]: Motor6D },
+	puppet: any, legs: number, waited: number, swing: Swing?, hurt: boolean, sound: Sound?, rim: PointLight?,
 }
 
 local bodies: { [Model]: Body } = {}
 local byRig: { [Model]: Body } = {}
 
 ---------------------------------------------------------------------------
--- Finding a body and its meshes. They may stream in later, or go.
+-- Finding a body
 ---------------------------------------------------------------------------
-local DETAILS = { "Near", "Mid", "Far" }
-
-local function setOf(body: Body, mesh: Instance?): Set
-	local detail = mesh and mesh:GetAttribute("Detail")
-	return body.sets[if type(detail) == "string" and body.sets[detail] then detail else "Near"]
-end
-
--- What shows now has the transparency of the moment, the other sets are hidden.
-local function reveal(body: Body)
-	for detail, set in body.sets do
-		local here = detail == body.detail
-		for _, part in set.pieces do part.Transparency = if here then body.shown[2] else 1 end
-	end
-end
-
-local function take(body: Body, inst: Instance)
-	if inst:IsA("Bone") then
-		if RIG.Parts[inst.Name] then
-			local bones = setOf(body, inst:FindFirstAncestorWhichIsA("BasePart")).bones
-			bones[inst.Name] = bones[inst.Name] or {}
-			table.insert(bones[inst.Name], inst)
-		end
-	elseif inst:IsA("BasePart") then
-		local set = setOf(body, inst)
-		table.insert(set.pieces, inst)
-		table.insert(body.tints, { inst = inst, color = inst.Color })
-		inst.Transparency = if set == body.sets[body.detail] then body.shown[2] else 1
-	elseif inst:IsA("SurfaceAppearance") then
-		table.insert(body.tints, { inst = inst, color = inst.Color })
-	end
-end
-
-local function lose(body: Body, inst: Instance)
-	if not (inst:IsA("Bone") or inst:IsA("BasePart") or inst:IsA("SurfaceAppearance")) then return end
-	for _, set in body.sets do
-		for _, list in { set.pieces :: { any }, set.bones[inst.Name] or {} :: { any } } do
-			local at = table.find(list, inst)
-			if at then table.remove(list, at) end
-		end
-	end
-	for i = #body.tints, 1, -1 do
-		if body.tints[i].inst == inst then table.remove(body.tints, i) end
-	end
-end
-
--- The mesh set for this distance; one that has not arrived is passed over for the next finer, or any that has.
-local function choose(body: Body, dist: number)
-	local scale = CFG.Detail[QualityService.GetLevel()] or 1
-	local model = body.model
-	local from = { 0, (model:GetAttribute("MidFrom") or math.huge) :: number, (model:GetAttribute("FarFrom") or math.huge) :: number }
-	local wanted = 1
-	for i = 2, 3 do
-		local keep = if i <= (table.find(DETAILS, body.detail) or 1) then CFG.Keep else 1
-		if dist > from[i] * scale * keep then wanted = i end
-	end
-	-- a set is whole once it has as many meshes as the fullest one: never a body without its head
-	local all = 0
-	for _, set in body.sets do all = math.max(all, #set.pieces) end
-	while wanted > 1 and #body.sets[DETAILS[wanted]].pieces < all do wanted -= 1 end
-	while wanted < 3 and #body.sets[DETAILS[wanted]].pieces < all do wanted += 1 end
-	if body.detail ~= DETAILS[wanted] then
-		body.detail = DETAILS[wanted]
-		reveal(body)
-	end
-end
-
 local function drop(model: Model)
 	local body = bodies[model]
 	if not body then return end
 	bodies[model] = nil
 	if byRig[body.rig] == body then byRig[body.rig] = nil end
-	for _, link in body.links do link:Disconnect() end
+	MESHES.drop(body.meshes)
 	local layer = LAYERS.peek(body.rig)
 	if layer and layer.puppet == body.puppet then layer.puppet = nil end
 	if body.sound then body.sound:Destroy() end
@@ -141,19 +70,14 @@ local function add(model: Instance)
 	local body: Body = {
 		model = model, rig = rig, root = root, chest = chest,
 		rest = (rootJoint.C0 * rootJoint.C1:Inverse() * waist.C0 * waist.C1:Inverse()):Inverse(),
-		state = MOTION.new(RIG.Parts), sets = {}, detail = "Near", joints = {},
-		puppet = { angles = {}, drop = 0, legs = 1, seen = 0 }, legs = 1, waited = 0, swing = nil, hurt = false, shown = { 0, 0 },
-		tints = {}, sound = nil, rim = nil, links = {},
+		state = MOTION.new(RIG.Parts), meshes = MESHES.new(model, RIG.Parts), joints = {},
+		puppet = { angles = {}, drop = 0, legs = 1, seen = 0 }, legs = 1, waited = 0, swing = nil, hurt = false, sound = nil, rim = nil,
 	}
-	for _, detail in DETAILS do body.sets[detail] = { bones = {}, pieces = {} } end
 	for key, j in ANIM.Joints do
 		local part = rig:FindFirstChild(j[1])
 		local joint = part and part:FindFirstChild(j[2])
 		if joint and joint:IsA("Motor6D") then body.joints[key] = joint end
 	end
-	for _, inst in model:GetDescendants() do take(body, inst) end
-	table.insert(body.links, model.DescendantAdded:Connect(function(inst) take(body, inst) end))
-	table.insert(body.links, model.DescendantRemoving:Connect(function(inst) lose(body, inst) end))
 	bodies[model] = body
 	byRig[rig] = body
 	LAYERS.get(rig).puppet = body.puppet
@@ -213,13 +137,8 @@ end
 
 -- Only while it lets go: the meshes turn dark, then go.
 local function show(body: Body, dark: number, fade: number, trunk: CFrame?)
-	local was = body.shown
-	if was[1] ~= dark then
-		for _, look in body.tints do (look.inst :: any).Color = look.color:Lerp(Color3.new(), dark) end
-	end
-	local changed = was[2] ~= fade
-	was[1], was[2] = dark, fade
-	if changed then reveal(body) end
+	MESHES.tint(body.meshes, dark)
+	MESHES.fade(body.meshes, fade)
 	local power = dark * (1 - fade)
 	if power > 0 or body.rim then rim(body, power, trunk) end
 end
@@ -250,13 +169,7 @@ local function update(body: Body, dt: number, now: number)
 		torso = root.CFrame:Inverse() * body.chest.CFrame * body.rest,
 	})
 	body.hurt = false
-	-- every bone rests with the axes of the sleeper's root, so the pose is its Transform as it is
-	for name, list in body.sets[body.detail].bones do
-		local cf = pose[name]
-		if cf then
-			for _, bone in list do bone.Transform = cf end
-		end
-	end
+	MESHES.pose(body.meshes, pose)
 
 	-- the sleeper: its legs are its own while it is walked about
 	local v = root.AssemblyLinearVelocity
@@ -285,7 +198,7 @@ local function step(dt: number)
 		if body.waited < 1 / (if dist < CFG.Near then nearHz else CFG.FarHz) - 0.004 then continue end
 		local passed = body.waited
 		body.waited = 0
-		choose(body, dist)
+		MESHES.choose(body.meshes, dist)
 		update(body, passed, now)
 	end
 end

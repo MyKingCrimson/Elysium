@@ -6,6 +6,7 @@ OUT = 'install_keeper.lua'
 NEW = [
 	('ReplicatedStorage.MotionMath', 'ModuleScript', 'roblox/src/shared/MotionMath.lua'),
 	('ReplicatedStorage.EyeCluster', 'ModuleScript', 'roblox/src/shared/EyeCluster.lua'),
+	('ReplicatedStorage.CreatureMeshes', 'ModuleScript', 'roblox/src/shared/CreatureMeshes.lua'),
 	('ReplicatedStorage.KeeperMotion', 'ModuleScript', 'roblox/src/shared/KeeperMotion.lua'),
 	('ReplicatedStorage.KeeperRig', 'ModuleScript', 'roblox/src/shared/KeeperRig.lua'),
 	('ReplicatedStorage.KeeperAttacks', 'ModuleScript', 'roblox/src/shared/KeeperAttacks.lua'),

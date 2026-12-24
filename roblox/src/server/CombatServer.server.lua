@@ -29,6 +29,11 @@ local MODELS = require(ReplicatedStorage:WaitForChild("WeaponModels"))
 MODELS.ensure() -- part-built stand-ins for weapons without a mesh
 local WEAPONS = require(ReplicatedStorage:WaitForChild("WeaponData"))
 local TENDRILS = require(ReplicatedStorage:WaitForChild("KeeperAttacks")) -- [ElysiumKeeper]
+local STRIKES = require(ServerScriptService:WaitForChild("CreatureStrikes")) -- [ElysiumCreatures]
+-- what became of a creature's blow: Fire(creature, target, attack, "hit" | "blocked" | "parried" | "dodged") (CreatureService listens)
+local struck = ServerStorage:FindFirstChild("CreatureStruck") or Instance.new("BindableEvent")
+struck.Name = "CreatureStruck"
+struck.Parent = ServerStorage
 -- [ElysiumFight] limb damage and fist styles
 local LIMBS = require(ServerScriptService:WaitForChild("LimbService"))
 local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
@@ -355,6 +360,7 @@ local function register(char, player)
 	char:GetAttributeChangedSignal("MoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumFight]
 	char:GetAttributeChangedSignal("NoSprint"):Connect(function() updateSpeed(f) end)
 	char:GetAttributeChangedSignal("SkillRunMul"):Connect(function() updateSpeed(f) end) -- [ElysiumSkills] Dexterity run speed
+	char:GetAttributeChangedSignal("HeldMul"):Connect(function() updateSpeed(f) end) -- [ElysiumCreatures]
 	char:GetAttributeChangedSignal("CastMoveMul"):Connect(function() updateSpeed(f) end) -- [ElysiumMagic] slowed while casting
 	char.AncestryChanged:Connect(function(_, parent)
 		if not parent then
@@ -400,6 +406,7 @@ function updateSpeed(f)
 			+ ((f.sprinting and s == "idle" and not f.char:GetAttribute("NoSprint")) and CFG.SprintBonus or 0)
 			- (f.char:GetAttribute("CarrySlow") or 0)) -- set by GameServer when over the carry limit
 		if f.atk and not f.atk.freed then speed *= ACFG.Input.AttackMove end
+		speed *= f.char:GetAttribute("HeldMul") or 1 -- [ElysiumCreatures] something sits on its back
 		speed *= f.char:GetAttribute("CastMoveMul") or 1 -- [ElysiumMagic] set by MagicService while a spell is being cast
 		f.hum.WalkSpeed = speed
 	end
@@ -663,6 +670,7 @@ local function resolveHit(attacker, target, a, th)
 	-- i-frames (dash, get-up)
 	if th >= target.iStart and th <= target.iEnd then
 		send("Dodged", target.char, attacker.char)
+		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "dodged") end
 		return
 	end
 	local P, B = ACFG.Parry, ACFG.Block
@@ -690,6 +698,7 @@ local function resolveHit(attacker, target, a, th)
 			else
 				stun(attacker, P.Stagger, "Stunned", "parried", -dir)
 			end
+			if a.creature then struck:Fire(attacker.char, target.char, a.creature, "parried") end
 			return
 		end
 	end
@@ -699,6 +708,7 @@ local function resolveHit(attacker, target, a, th)
 		applyDamage(target, atk.Damage * a.dmgMul * B.Chip, attacker, atk)
 		if not target.unhurt then LIMBS.hit(target.char, attacker.char, atk, lk, 1, true) end -- [ElysiumFight]
 		send("Blocked", target.char, attacker.char, heavy, ACFG.Feel.HitStop.block)
+		if a.creature then struck:Fire(attacker.char, target.char, a.creature, "blocked") end
 		hitStop(a, ACFG.Feel.HitStop.block, attacker)
 		target.resolve = math.max(0, target.resolve - atk.Poise * B.StaminaPerPoise)
 		local broke = damagePoise(target, atk.Poise)
@@ -763,6 +773,7 @@ local function resolveHit(attacker, target, a, th)
 	hitStop(a, stop, attacker)
 	send("Hit", target.char, attacker.char, region, lk, atk.Finisher == true,
 		{ kind = kind, reaction = reaction, stop = stop, charge = a.charge or 0 })
+	if a.creature then struck:Fire(attacker.char, target.char, a.creature, "hit") end
 end
 
 local function queueHit(attacker, target, a, frame)
@@ -821,7 +832,7 @@ local function sweep(f, a, f0, f1, t)
 	if a.creature then -- [ElysiumKeeper] its arms, not a blade
 		for _, target in ipairs(cands) do
 			local q0, q1, radius = capsuleOf(target, rewind > 0.001 and posAt(target, t - rewind) or target.root.Position)
-			local fr = TENDRILS.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale)
+			local fr = a.strikes.touch(a.creature, f0, f1, rootCF, q0, q1, radius, f.scale)
 			if fr then queueHit(f, target, a, fr) end
 			if f.atk ~= a then return end -- parried
 		end
@@ -902,14 +913,16 @@ local function simpleAttack(f, kind)
 	return true
 end
 
--- [ElysiumKeeper] the FieldKeeper: its own three attacks (KeeperAttacks), then the same steps as every other
+-- [ElysiumKeeper] [ElysiumCreatures] a creature's own attacks (KeeperAttacks, CreatureStrikes), then the same steps as every other
 local function creatureAttack(f, kind)
-	local c = TENDRILS.start(kind, f.lastCreatureMove)
+	local strikes = f.strikes or TENDRILS
+	local c = strikes.start(kind, f.lastCreatureMove)
+	if not c then return false end
 	f.lastCreatureMove = c.id
 	if c.aside and not f.player then -- both arms pass beside someone straight ahead: it turns a little, so that one meets them
 		f.root.CFrame *= CFrame.Angles(0, if math.random() < 0.5 then c.aside else -c.aside, 0)
 	end
-	f.atk = { creature = c.id, move = c.move, clip = c.clip, atk = c.atk, kind = c.kind, slot = kind, wdef = WEAPONS[f.weapon],
+	f.atk = { creature = c.id, strikes = strikes, move = c.move, clip = c.clip, atk = c.atk, kind = c.kind, slot = kind, wdef = f.customWeapon or WEAPONS[f.weapon],
 		t0 = now(), rate = 1, hits = {}, lastFrame = 0, dmgMul = 1, charge = 0 }
 	f.lastAttackAt = f.atk.t0
 	setState(f, "windup")
@@ -928,6 +941,7 @@ function attack(f, kind)
 		end
 		return false
 	end
+	if f.strikes then return creatureAttack(f, kind) end -- [ElysiumCreatures]
 	if f.customWeapon then return simpleAttack(f, kind) end
 	local wdef = styledWeapon(f)
 	if wdef and wdef.Creature then return creatureAttack(f, kind) end -- [ElysiumKeeper]
@@ -1567,7 +1581,8 @@ dummyHook.Parent = ServerStorage
 
 ---------------------------------------------------------------------------
 -- [ElysiumSkills] creatures and spells fight through the same fighters:
---   ServerStorage.CombatNPC:Invoke("register", model, { creature = id, weapon = {...}, walkSpeed = n }) -> true
+--   ServerStorage.CombatNPC:Invoke("register", model, { creature = id, weapon = {...}, walkSpeed = n, strikes = kind, hit = body }) -> true
+--     (strikes: a kind of CreatureData; "attack" then takes the name of one of its attacks. hit: as for SpawnDummy)
 --   ServerStorage.CombatNPC:Invoke("attack", model, "Light")
 --   ServerStorage.CombatNPC:Invoke("state", model) -> combat state
 --   ServerStorage.CombatNPC:Invoke("damage", attackerChar, targetChar, amount, atk) -> HP removed
@@ -1598,6 +1613,10 @@ do
 				f.hitHalf = math.max(0.5, size.Y / 2)
 				local okS, s = pcall(function() return a:GetScale() end)
 				f.scale = okS and s or 1
+			end
+			if opts.strikes then -- [ElysiumCreatures] a creature of CreatureData: its attacks by name
+				f.strikes = STRIKES.of(opts.strikes)
+				f.hitBody, f.unhurt, f.noKnockdown = opts.hit, true, true
 			end
 			updateSpeed(f)
 			return true
