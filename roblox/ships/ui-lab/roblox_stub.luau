@@ -69,6 +69,7 @@ CF = tagged(class("CFrame", {
 	Rotation = function(s) return cf(v3(), s.x, s.y, s.z) end,
 }, {
 	Inverse = inverse,
+	ToOrientation = function(s) return math.asin(math.clamp(-s.z.Y, -1, 1)), math.atan2(s.z.X, s.z.Z), math.atan2(s.x.Y, s.y.Y) end,
 	ToObjectSpace = function(a, b) return inverse(a) * b end,
 	ToWorldSpace = function(a, b) return a * b end,
 	PointToObjectSpace = function(a, v) return inverse(a) * v end,
@@ -97,6 +98,8 @@ CFrame = {
 		return cf(from, right, back:Cross(right), back)
 	end,
 }
+CFrame.fromEulerAnglesYXZ = function(x, y, z) return ry(y) * rx(x) * rz(z) end
+CFrame.lookAlong = function(from, dir) return CFrame.lookAt(from, from + dir) end
 CFrame.fromEulerAnglesXYZ, CFrame.identity = CFrame.Angles, CFrame.new()
 CFrame.fromAxisAngle = function(axis, a)
 	local c, s = math.cos(a), math.sin(a)
@@ -192,6 +195,7 @@ end
 IM = tagged({
 	__index = function(self, k)
 		if I[k] then return I[k] end
+		for _, c in ipairs(self._c) do if c._p.Name == k then return c end end -- children by name, as in the engine
 		if SIGNALS[k] then
 			self._s[k] = self._s[k] or signal()
 			return self._s[k]
@@ -199,7 +203,6 @@ IM = tagged({
 		local p = rawget(self, "_p")
 		if k == "Position" and p.CFrame and ISA.BasePart[p.ClassName] then return p.CFrame.p end
 		if p[k] ~= nil then return p[k] end
-		for _, c in ipairs(self._c) do if c._p.Name == k then return c end end -- children by name, as in the engine
 		return nil
 	end,
 	__newindex = function(self, k, v)

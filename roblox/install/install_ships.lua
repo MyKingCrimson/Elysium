@@ -3312,10 +3312,7 @@ local function drawHud(now: number)
 	hud.title.Text = ShipConfig.hull(ship.hull).name .. "  ·  " .. set
 	hud.note.Text = state
 	hud.blow.Text = blow
-	local fill = hud.bar:FindFirstChildWhichIsA("Frame")
-	if fill then
-		UI.tweenLinear(fill, 0.2, { Size = UDim2.fromScale(math.clamp(ship.health / ship.maxHealth, 0, 1), 1) })
-	end
+	hud.bar.set(ship.health / ship.maxHealth)
 end
 
 local cameraWas: Enum.CameraType? = nil

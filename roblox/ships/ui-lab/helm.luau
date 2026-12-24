@@ -1,0 +1,53 @@
+-- Purpose: runs the real ShipClient at the wheel on the stub: a ship with parts comes by, the wheel is taken, the keys and the book are tried, the HUD is pictured.
+local L = LAB
+local storage, uis = game:GetService("ReplicatedStorage"), game:GetService("UserInputService")
+local ShipSim, Client = require(storage.ShipSim), require(storage.ShipClient)
+local folder = Instance.new("Folder", storage) folder.Name = "ShipRemotes"
+local sent = {}
+for _, n in { "Ask", "Event", "Input", "State", "Rider" } do
+	local r = Instance.new("RemoteEvent", folder) r.Name = n
+	rawset(r, "FireServer", function(_, ...) sent[n] = { ... } sent[n .. "N"] = (sent[n .. "N"] or 0) + 1 end)
+end
+local hulls = storage.ShipMeshes
+local function mesh(parent, name) local p = Instance.new("MeshPart", parent) p.Name = name return p end
+mesh(hulls.Jaeger, "Hull") mesh(hulls.Jaeger, "Lamp") mesh(hulls.Jaeger, "RibBow")
+local sail = mesh(hulls.Jaeger, "SailMain") sail:SetAttribute("OpensFrom", 0) sail:SetAttribute("OpensTo", 1)
+local fits = Instance.new("Model", hulls) fits.Name = "JaegerFits"
+for _, n in { "Fit_RedLantern", "Fit_RedLanternLight", "Fit_IronBeak" } do mesh(fits, n) end
+Instance.new("SurfaceAppearance", hulls).Name = "Pale"
+local me = game:GetService("Players").LocalPlayer me.UserId = 7
+local char = Instance.new("Model", workspace) local root = Instance.new("Part", char) root.Name = "HumanoidRootPart" me.Character = char
+Client.company = L.Client
+Client.start()
+local FRAME
+local s = ShipSim.new("Jaeger", 0, 0, 0, CLOCK)
+local ev = folder.Event.OnClientEvent
+ev:Fire("spawned", { id = 1, hull = "Jaeger", owner = 7, helm = 0, health = 1500, maxHealth = 1800, flags = 0, state = ShipSim.pack(s), fit = { "RedLantern", "StormCanvas", "AshBowArms" } })
+local function frames(n) for _ = 1, n do CLOCK += 1 / 60 for _, fn in BOUND do fn(1 / 60) end end end
+local x, y, z = ShipSim.toWorld(s, 0, 18.4, 30)
+root.CFrame = CFrame.new(x, y, z)
+frames(3)
+assert(Client.aboard() == 1, "aboard")
+ev:Fire("helm", 1, 7) assert(Client.atHelm(), "helm")
+local cas = game:GetService("ContextActionService")
+local B, E = Enum.UserInputState.Begin, Enum.UserInputState.End
+local key = { UserInputType = Enum.UserInputType.Keyboard }
+for _ = 1, 4 do cas.BOUND.ShipSailUp("ShipSailUp", B, key) end
+frames(200)
+local model = workspace.ClientShips.Ship1
+assert(model:FindFirstChild("Fit_RedLantern") and not model:FindFirstChild("Fit_IronBeak"), "fitted parts")
+assert(model.SailMain:FindFirstChild("Pale") and model.RibBow:FindFirstChild("Pale"), "dyed")
+folder.State.OnClientEvent:Fire(1, ShipSim.pack(s), 0, 1100, 0.8, 0, 1, 1, 1, 1, 0, 1, 1, 0.5, 3, 0, false, 64)
+frames(1) assert(model:FindFirstChild("Lantern", true).Parent and model.Fit_RedLanternLight.Material == Enum.Material.Neon, "lit")
+L.Client.act("buyShip", { id = "Jaeger" })
+L.tell.OnClientEvent:Fire("Tick", 57, 3.4, "Deep water, by night", 23, 17, 9, 6, 4, true, false, nil)
+CLOCK += 0.2 frames(2) L.shot("20-at-the-wheel", L.toasts)
+cas.BOUND.ShipBook("ShipBook", B, key) frames(1) assert(L.Client.isOpen(), "book opens at the wheel")
+assert(uis.MouseBehavior == Enum.MouseBehavior.Default, "mouse is free")
+assert(cas.BOUND.ShipFire("ShipFire", B, { UserInputType = Enum.UserInputType.MouseButton1 }) == Enum.ContextActionResult.Pass, "a click belongs to the book")
+cas.BOUND.ShipBook("ShipBook", B, key) frames(1) assert(uis.MouseBehavior == Enum.MouseBehavior.LockCenter, "mouse is back at the wheel")
+ev:Fire("fitted", 1, { "IronBeak" }) frames(2) assert(model:FindFirstChild("Fit_IronBeak") and not model:FindFirstChild("Fit_RedLantern") and not model.SailMain:FindFirstChild("Pale"), "refit")
+char:SetAttribute("SeaSwim", true) frames(1) assert(Client.aboard() == nil and not Client.atHelm(), "overboard")
+char:SetAttribute("SeaSwim", nil) ev:Fire("board", 1, 8.5, 8.1, 0) frames(2) assert(Client.aboard() == 1, "back aboard")
+ev:Fire("removed", 1, "moored") frames(1) assert(Client.aboard() == nil, "gone")
+print("helm: all ok")
