@@ -7,22 +7,23 @@ class Kin:
     def __init__(s,B,hide=HIDE,olive=OLIVE,seam=ICE,bone=BONE,tan=TAN,seed=0): s.B=B; s.hide,s.olive,s.seam,s.bone,s.tan=hide,olive,seam,bone,tan; s.rng=np.random.default_rng(seed+5); s.seed=seed
     def skin(s,p,sh,v,f=1.):
         """v 0 back .. 1 belly, f = pattern scale (1 for a body about 25 studs thick)"""
-        a=noise(p,.06/f,3,s.seed+3); c=lerp(s.hide,s.olive,sm(-.15,.55,a+(v-.35)*.8)[:,None]); sp=noise(p,.55/f,2,s.seed+8); c=c*(1-.45*sm(.15,.5,sp)*sm(-.2,.3,a))[:,None]; c=lerp(c,s.seam*.55,(sm(.35,.75,noise(p,.11/f,2,s.seed+6))*.35)[:,None]); return c*(1-.62*sh)[:,None]
+        a=noise(p,.06/f,3,s.seed+3); c=lerp(s.hide,s.olive,sm(-.15,.55,a+(v-.35)*.8)[:,None]); sp=noise(p,.55/f,2,s.seed+8); c=c*(1-.45*sm(.15,.5,sp)*sm(-.2,.3,a))[:,None]; c=lerp(c,s.seam*.55,(sm(.35,.75,noise(p,.11/f,2,s.seed+6))*.35)[:,None]); e=cells(p*V(1,1,.6),.16/f); return c*((1-.62*sh)*(.66+.42*sm(.0,.22,e[:,1]-e[:,0])))[:,None]
     def seamc(s,p,v,f=1.):
         """bone seam colour: cold rim, warm ribbed heart"""
         r=np.abs(((p[:,2]/(5.2*f))%1)-.5)*2; c=lerp(s.seam*1.02,s.bone*.92,sm(.3,.7,v)[:,None]); return c*(.62+.38*sm(.10,.45,r))[:,None]*(.85+.25*noise(p,.3/f,2,2))[:,None]
     def limbp(s,f=1.,tip=.0,knots=4):
         def q(u,v,p,n):
-            k=np.abs(((u*knots)%1)-.5)*2; t=np.minimum(v,1-v)*2; c=lerp(s.hide*1.25,s.olive*.85,sm(.2,.8,noise(p,.18/f,2,4)*.5+.5)[:,None]); c=lerp(c,s.seam*.55,(np.exp(-((t-.45+noise(p,.12/f,2,9)*.10)/.07)**2)*(1-sm(.5,.95,u))*.55)[:,None]); c=lerp(c,DARK,(np.exp(-((t-.62)/.10)**2)*.45+sm(.80,.98,k)*.35)[:,None]); c=lerp(c,s.bone*.55,(sm(.25,.6,noise(p,.4/f,2,5))*sm(.3,.9,u)*.4)[:,None]); g=sm(1-tip,1,u) if tip else np.zeros(len(u)); return lerp(c,V(.9,.95,1.),(g*.8)[:,None]),g
+            # black skin drawn over long strands, as on the goddess's own limbs; worn pale only where a joint rubs
+            k=np.abs(((u*knots)%1)-.5)*2; st=np.sin(v*2*np.pi*6+noise(p,.05/f,2,6)*3+u*4); c=lerp(s.hide*.55,s.olive*.80,(sm(.1,.95,st)*.8*(.55+.45*noise(p,.09/f,2,4)))[:,None]); c=lerp(c,s.seam*.42,(sm(.5,.95,noise(p*V(1,.5,1),.10/f,3,9))*.45)[:,None]); c=lerp(c,s.bone*.42,(sm(.80,.99,k)*sm(-.2,.5,noise(p,.3/f,2,5))*.7)[:,None]); c=c*(1-.45*sm(.60,.78,k)*(1-sm(.84,.95,k)))[:,None]; g=sm(1-tip,1,u) if tip else np.zeros(len(u)); return lerp(c,V(.9,.95,1.),(g*.8)[:,None]),g
         return q
     def limb(s,name,P,R,par,f=1.,tip=0.,spur=True,sides=7,n=None):
         """jointed limb through the points P; knees swell and carry a spur"""
         P=np.asarray(P,float); R=np.asarray(R,float); s.B.chain(name,P,R*.8,par); rows=[]
         for i in range(len(P)):
-            r=R[i]; rows.append([*P[i],r*(1.16 if 0<i<len(P)-1 else 1)])
+            r=R[i]; rows.append([*P[i],r*(1.22 if 0<i<len(P)-1 else 1.12)])
             if i<len(P)-1:
-                for t,q in ((.14,1.0),(.36,1.04),(.80,.80)): rows.append([*lerp(P[i],P[i+1],t),lerp(R[i],R[i+1],t)*q])
-        tube(s.B,rows,s.limbp(f,tip,len(P)-1),n=n or (len(rows)-1)*2+1,sides=sides,bones=[name],hard=.62,cell=1.3*f)
+                for t,q in ((.14,.92),(.36,1.16),(.80,.70)): rows.append([*lerp(P[i],P[i+1],t),lerp(R[i],R[i+1],t)*q])
+        tube(s.B,rows,s.limbp(f,tip,len(P)-1),n=n or (len(rows)-1)*2+1,sides=sides+3,bones=[name],hard=.35,cell=1.3*f,rf=lambda u,v:1+.075*np.cos(v*2*np.pi*3+u*3)+.03*np.cos(v*2*np.pi*5-u*9))
         if spur:
             for i in range(1,len(P)-1):
                 a=unit(P[i]-P[i-1]); b=unit(P[i+1]-P[i]); o=unit(a-b+V(0,.01,0)); r=R[i]; tube(s.B,[[*(P[i]+o*r*.4),r*.8],[*(P[i]+o*r*1.9+a*r*.6),r*.45],[*(P[i]+o*r*3.0+a*r*2.2),.05]],lambda u,v,p,n_:(lerp(s.hide*1.2,s.bone*.8,sm(.3,1,u)[:,None]),0.),n=6,sides=5,bones=[name],cell=1.2*f)
@@ -54,6 +55,14 @@ class Kin:
             fin([[0,16,18,9],[0,34,-14,13],[0,34+28*k,-52,10],[0,34+44*k,-88,5],[0,34+50*k,-122,2.6],[0,34+48*k,-146,1.2]],(.5,1,1)); 
             for a in (-1,1):
                 fin([[a*7,14,2,10],[a*13,24,-36,13],[a*20,30,-72,9],[a*26,38,-100,4.6],[a*29,34,-126,2.6],[a*30,26,-140,1.3]],(.5,1,1)); fin([[a*12,2,-4,12],[a*20,-1,-44,12],[a*29,3,-88,8.5],[a*38,10,-128,5.6],[a*45,0,-166,3.6],[a*48,-14,-196,1.6]],(.5,1,1))
+        if crest:                                                                                                               # her mother's webbed crest: skin between the spikes, torn at the hem
+            k=crest; mid=curve(np.array([[0,30,-6],[0,34+20*k,-40],[0,34+34*k,-70],[0,34+46*k,-104],[0,34+49*k,-132]],float),12)
+            for a in (-1,1):
+                sd=curve(np.array([[a*9,20,-6],[a*14,26,-40],[a*20,30,-72],[a*26,38,-100],[a*29.5,30,-133]],float),12); lo=curve(np.array([[a*11,6,-6],[a*20,1,-44],[a*29,5,-88],[a*37,12,-124],[a*42,6,-150]],float),12)
+                for A_,B_ in ((mid,sd),(sd,lo)):
+                    G=np.array([[T(*(lambda t:(lambda i,g:A_[min(i,11)]*(1-v)*(1-g)+A_[min(i+1,11)]*(1-v)*g+B_[min(i,11)]*v*(1-g)+B_[min(i+1,11)]*v*g+V(0,-3*math.sin(math.pi*v)*t,0))(int(t*11),t*11%1))(t*(1-.42*math.sin(math.pi*v)**.8))) for v in np.linspace(0,1,9)] for t in np.linspace(0,1,14)])
+                    def web(p,x,n_): ve=np.exp(-((np.abs(((x[:,1]*4+x[:,0]*.4)%1)-.5)*2)/.2)**2); c=lerp(s.hide*.6,s.olive*.55,sm(-.3,.5,noise(p,.07/f,3,9))[:,None]); c=lerp(c,s.bone*.14,(ve*.5+sm(.9,1,x[:,0])*.3)[:,None]); return c,np.where((x[:,0]>.90)&(noise(p,.16/f,2,3)>.12),-1.,0.)
+                    B.grid(G,np.stack(np.meshgrid(np.linspace(0,1,14),np.linspace(0,1,9),indexing='ij'),-1),web,both=True,bones=[name+'skull'],hard=.4,cell=1.6*f)
         rs=np.random.default_rng(s.seed+41); SC=[]
         for q in range(9):                                                                                                      # old scars, raked back over snout and cheeks
             a=rs.choice([-1,1]); z=rs.uniform(-6,86); y=rs.uniform(-8,16); L=rs.uniform(14,34); w=np.interp(z,[-10,40,70,100],[21,20,16,10]); c((a*w,y,z),(a*(w+1.5),y+(dy:=rs.uniform(2,9)),z-L),.55,.95,.8,cut=True); SC.append((a,y,z,dy,L))
@@ -61,10 +70,10 @@ class Kin:
             q=(p-o)/f; e=np.hypot(q[:,1]-3,(q[:,2]-46)*.7); cc=cells(p,.13/f); w=noise(p,.07/f,3,s.seed+12); return f*(.9*noise(p,.12/f,3,s.seed+2)+.7*(cc[:,1]-cc[:,0]-.35)+.5*np.sin(e*1.0+w*11)*sm(9,13,e)*sm(30,15,e)*sm(-.3,.3,noise(p,.09/f,2,s.seed+3))+.8*np.sin(q[:,2]*.62+w*6+np.abs(q[:,1])*.1)*sm(-2,-12,q[:,1]))
         C.bake(); C.push(folds)
         def paint(p,n,sh):
-            q=(p-o)/f; v=np.clip(.45-(q[:,1]-2-.0*q[:,2])/46,0,1); c=s.skin(p,sh,v,f*.8); g=np.zeros(len(p)); rid=np.exp(-((np.abs(q[:,0])-11.5)/2.2)**2)*sm(6,13,q[:,1])*sm(60,40,q[:,2])*sm(-42,-10,q[:,2]); c=lerp(c,s.seam*.85,(rid*.75)[:,None]); lip=np.exp(-((q[:,1]+4+np.clip(q[:,2]-70,0,99)*.42)/2.6)**2)*sm(46,58,q[:,2]); c=lerp(c,s.bone*.7,(lip*.6)[:,None])
+            q=(p-o)/f; v=np.clip(.45-(q[:,1]-2-.0*q[:,2])/46,0,1); c=s.skin(p,sh,v,f*.8); g=np.zeros(len(p)); rid=np.exp(-((np.abs(q[:,0])-11.5)/2.2)**2)*sm(6,13,q[:,1])*sm(60,40,q[:,2])*sm(-42,-10,q[:,2]); c=lerp(c,s.seam*.85,(rid*.34*sm(-.3,.3,noise(p,.1/f,2,s.seed+77)))[:,None]); lip=np.exp(-((q[:,1]+4+np.clip(q[:,2]-70,0,99)*.42)/2.6)**2)*sm(46,58,q[:,2]); c=lerp(c,s.bone*.7,(lip*.32)[:,None])
             for a in range(4): g=np.maximum(g,np.exp(-((q[:,2]+7+a*8+(q[:,1])*.12)/1.6)**2)*sm(-13,-9,q[:,1])*(1-sm(6,10,q[:,1]))*sm(15,18,np.abs(q[:,0]))*sm(.12,.4,sh))
             for a in range(9): d=np.hypot(q[:,2]+34+a*8.5,(q[:,1]-(21+a*1.1+math.sin(a*.6)*2)));  m=np.exp(-(d/(2.3-.13*a))**2)*(q[:,2]<-20); c=lerp(c,V(.7,.85,.85),(m*.7)[:,None]); g=np.maximum(g,m*.75)
-            for a,y,z,dy,L in SC: t=np.clip((z-q[:,2])/L,0,1); m=np.exp(-(np.hypot(q[:,1]-y-dy*t+.5*np.sin(t*17),(q[:,2]-z+L*t))/(.75+.5*np.sin(t*np.pi)))**2)*(q[:,0]*a>0); c=lerp(c,s.bone*.95,(m*.8)[:,None])
+            for a,y,z,dy,L in SC: t=np.clip((z-q[:,2])/L,0,1); m=np.exp(-(np.hypot(q[:,1]-y-dy*t+.5*np.sin(t*17),(q[:,2]-z+L*t))/(.75+.5*np.sin(t*np.pi)))**2)*(q[:,0]*a>0); c=lerp(c,s.bone*.95,(m*.38)[:,None])
             thr=sm(.55,.8,np.abs(((q[:,2]+3)/13%1)-.5)*2)*(q[:,1]<-13)*(q[:,2]<70); c=lerp(c,s.tan*.7,((q[:,1]<-13)*(1-thr)*.6)[:,None]); c=lerp(c,DARK*.6,(sm(.5,.85,sh)*.6)[:,None]); return c*(.8+.35*sm(.02,.2,cells(p,.13/f)[:,1]-cells(p,.13/f)[:,0]))[:,None],g
         B.clay(C,faces,paint,bones=[name+'skull'],cell=1.5*f,hard=.6)
         for a in (-1,1):

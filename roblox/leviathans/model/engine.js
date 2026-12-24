@@ -32,9 +32,13 @@ in vec4 aCol;in vec4 aJ;in vec4 aW;uniform sampler2D uBones;uniform mat4 uObj;ou
 mat4 bm(float i){int k=int(i+.5);return mat4(texelFetch(uBones,ivec2(0,k),0),texelFetch(uBones,ivec2(1,k),0),texelFetch(uBones,ivec2(2,k),0),texelFetch(uBones,ivec2(3,k),0));}
 void main(){mat4 m=bm(aJ.x)*aW.x+bm(aJ.y)*aW.y+bm(aJ.z)*aW.z+bm(aJ.w)*aW.w;vec4 p=uObj*m*vec4(position,1.);vP=p.xyz;vR=position;vN=mat3(uObj)*mat3(m)*normal;vC=aCol;gl_Position=projectionMatrix*viewMatrix*p;}`;
 const OF=COMMON+`
-in vec3 vP;in vec3 vN;in vec4 vC;in vec3 vR;out vec4 o;uniform float uCharge,uLive,uKey,uDark;uniform vec3 uGlowCol;uniform sampler2D uSh;uniform float uMir;uniform mat4 uShM;uniform float uShOn;uniform vec4 uLamp[6];uniform vec4 uLampC[6];
+in vec3 vP;in vec3 vN;in vec4 vC;in vec3 vR;out vec4 o;uniform float uCharge,uLive,uKey,uDark,uDet;
+float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
+float v3(vec3 p){p=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*p;vec3 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+// hide: creases, pores and brush grain, in rest space so it stays on the moving body
+float hide(vec3 p,float D){float a=1.-smoothstep(500.,1500.,D),b=1.-smoothstep(120.,420.,D),c=1.-smoothstep(40.,160.,D);float w=v3(p*.11)*2.;float r1=1.-abs(v3(p*vec3(.30,.30,.17)+w)*2.-1.),r2=1.-abs(v3(p*vec3(.95,.95,.6)+w*2.)*2.-1.);return a*(-pow(r1,7.)*.6+(v3(p*.2)*.6+v3(p*.47)*.4)*.8)+b*(-pow(r2,4.)*.40+v3(p*1.3)*.22)+c*v3(p*4.)*.12;}uniform vec3 uGlowCol;uniform sampler2D uSh;uniform float uMir;uniform mat4 uShM;uniform float uShOn;uniform vec4 uLamp[6];uniform vec4 uLampC[6];
 float shadow(vec3 p,vec3 n){if(uShOn<.5)return 1.;vec4 q=uShM*vec4(p+n*1.5,1.);vec3 s=q.xyz*.5+.5;if(s.x<0.||s.y<0.||s.x>1.||s.y>1.||s.z>1.)return 1.;float r=0.;for(int i=-1;i<2;i++)for(int j=-1;j<2;j++)r+=step(s.z-.0022,texture(uSh,s.xy+vec2(i,j)*.0009).r);return r/9.;}
-void main(){vec3 n=normalize(vN);vec3 v=normalize(uCam-vP);float nv0=dot(n,v);if(nv0<0.)n=normalize(n-v*nv0*1.02);vec3 c=pow(vC.rgb,vec3(2.2));
+void main(){vec3 n=normalize(vN);vec3 v=normalize(uCam-vP);float nv0=dot(n,v);if(nv0<0.)n=normalize(n-v*nv0*1.02);vec3 c=pow(vC.rgb,vec3(2.2));if(uDet>0.){float DD=length(vP-uCam);float hh=hide(vR,DD);vec3 sx=dFdx(vP),sy=dFdy(vP);vec3 r1=cross(sy,n),r2=cross(n,sx);float dt=dot(sx,r1);vec3 gr=sign(dt)*(dFdx(hh)*r1+dFdy(hh)*r2);n=normalize(abs(dt)*n-clamp(gr*.55*uDet,-abs(dt)*.55,abs(dt)*.55));c*=clamp(1.+.42*uDet*(hh-.12),.5,1.35);}
  float wl=uLive>.5?wave(vP.xz):-1e4;if(uMir>.5&&vP.y<wl-1.)discard;float wet=1.-smoothstep(wl+2.,wl+15.+8.*n2(vR.xz*.08),vP.y);c*=mix(1.,.55,wet*uLive);
  float nl=dot(n,uSunDir);float sh=shadow(vP,n);float df=smoothstep(-.12,1.,nl)*sh;
  vec3 amb=mix(uDeep*1.2+uHor*.10,mix(uHor,uZen,.45)*1.15,n.y*.5+.5);amb*=mix(1.,.80,uDark);
@@ -131,7 +135,7 @@ const basis=(t,n)=>{t.normalize();const s=n.clone().cross(t).normalize();const u
 function frames(P,up){const n=P.length,F=[];let u=up.clone();for(let i=0;i<n;i++){const t=P[Math.min(i+1,n-1)].clone().sub(P[Math.max(i-1,0)]).normalize();u.addScaledVector(t,-u.dot(t));if(u.lengthSq()<1e-6)u.set(0,0,1).addScaledVector(t,-t.z);u.normalize();F.push(basis(t,u))}return F}
 export class Body{
  constructor(E,g,j,name){this.E=E;this.j=j;this.name=name;this.b=j.bones.map(b=>V(...b));this.n=this.b.length;this.D=this.b.map(()=>new T.Matrix4());this.obj=new T.Matrix4();const N=this.n;this.tx=new T.DataTexture(new Float32Array(N*16),4,N,T.RGBAFormat,T.FloatType);
-  const un={uBones:{value:this.tx},uObj:{value:this.obj},uCharge:{value:0},uLive:{value:1},uGlowCol:{value:V(1,1,1)}};this.un=un;this.mt=E.M(OV,OF,{un,p:{side:T.FrontSide}});this.md=E.M(OV,DF,{un});this.mesh=new T.Mesh(g,this.mt);this.mesh.frustumCulled=false;
+  const un={uBones:{value:this.tx},uObj:{value:this.obj},uCharge:{value:0},uLive:{value:1},uDet:{value:/ship|boat|man|harpoon|rope|gull|standin|floes/.test(name)?0:name=='labbulow'?.8:1},uGlowCol:{value:V(1,1,1)}};this.un=un;this.mt=E.M(OV,OF,{un,p:{side:T.FrontSide}});this.md=E.M(OV,DF,{un});this.mesh=new T.Mesh(g,this.mt);this.mesh.frustumCulled=false;
   this.rest={};this.up={};for(const [k,[i0,n]] of Object.entries(j.chains)){const P=this.b.slice(i0,i0+n);const dir=n>1?P[n-1].clone().sub(P[0]).normalize():V(0,0,1);const up=Math.abs(dir.y)>.9?V(0,0,-1):V(0,1,0);this.up[k]=up;if(n>1)this.rest[k]=frames(P,up.clone())}this.reset()}
  clone(){const b=new Body(this.E,this.mesh.geometry,this.j,this.name);return this.E.add(b)}
  reset(){for(const d of this.D)d.identity();this.done=new Set();this.loc={}}

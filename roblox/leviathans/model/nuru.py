@@ -3,10 +3,10 @@ from seakin import *
 rng=np.random.default_rng(31); B=Body(cell=2.3); K=Kin(B,seed=9,hide=hx('#191a22'),olive=hx('#33313a'),seam=hx('#8f93a6'),bone=hx('#b3a58a'),tan=hx('#5d4650'))
 WINE,CREAM,INK=hx('#2e1a1c'),hx('#8d8370'),hx('#14131a'); B.chain('shell',[[0,150,-120],[0,110,-30]],[90,80]); B.chain('hood',[[0,34,20],[0,16,70],[0,0,112]],[58,50,40],1)
 # ---- shell: a tight coil in the y-z plane, mouth forwards ------------------------------------------------------------------------------------------
-n=118; S=24; th=np.linspace(0,2.62*2*np.pi,n); g=.182; R=np.exp(g*(th-th[-1])); cy,cz=150.,-46.; ph=np.linspace(0,2*np.pi,S,endpoint=False); A0=.36
+n=230; S=40; th=np.linspace(0,2.62*2*np.pi,n); g=.182; R=np.exp(g*(th-th[-1])); cy,cz=150.,-46.; ph=np.linspace(0,2*np.pi,S,endpoint=False); A0=.36
 Rc=138*R; r=84*R; ang=A0-(th[-1]-th); cen=np.stack([0*th,cy-Rc*np.cos(ang),cz+Rc*np.sin(ang)],-1)
 def ringp(i): o=unit(cen[i]-V(0,cy,cz)); side=V(1,0,0); return o,side
-kn=1+.040*np.abs(np.sin(th*7.5)); Q=np.array([[cen[i]+(ringp(i)[0]*math.cos(q)*1.02*(1+.10*max(math.cos(q),0)**6)+V(1,0,0)*math.sin(q)*.98)*r[i]*(kn[i]) for q in ph] for i in range(n)]); UV=np.stack(np.meshgrid(th,ph/(2*np.pi),indexing='ij'),-1)
+kn=1+.055*np.abs(np.sin(th*7.5))+.018*np.sin(th*41); Q=np.array([[cen[i]+(ringp(i)[0]*math.cos(q)*1.02*(1+.10*max(math.cos(q),0)**6)+V(1,0,0)*math.sin(q)*.98)*r[i]*(kn[i]) for q in ph] for i in range(n)]); UV=np.stack(np.meshgrid(th,ph/(2*np.pi),indexing='ij'),-1)
 def shell(p,x,n_):
     t,v=x[:,0],np.minimum(x[:,1]%1,1-x[:,1]%1)*2; w=noise(p,.022,3,2)*.55; st=np.sin(t*7.5*2/2+w*4+v*2.6); m=sm(-.25,.25,st+noise(p,.09,2,7)*.5)*(1-sm(.55,.9,v)); c=lerp(CREAM*lerp(.62,1.,sm(-.5,.5,noise(p,.05,2,3)))[:,None],WINE*.95,m[:,None]); gr=np.abs(((t*30+w)%1)-.5)*2; c=c*(1-.28*sm(.7,1,gr))[:,None]
     al=sm(.0,.45,noise(p,.045,3,5)+n_[:,1]*.45-.12); c=lerp(c,hx('#39422c')*.9,(al*.85)[:,None]); ba=cells(p,.16)[:,0]; k=(noise(p,.03,2,12)>.10)&(ba<.26); c=lerp(c,K.bone*.95,(k*.75)[:,None]); c=lerp(c,INK,(sm(.25,.6,noise(p,.02,2,21))*.45)[:,None]); return c,0.
@@ -14,20 +14,20 @@ B.grid(Q,UV,shell,close=True,flip=True,hard=.55,joint=0)
 li=Q[-1]; ln=np.array([li,li+(li-cen[-1])*.07+V(0,2,9),(cen[-1]+(li-cen[-1])*.80)+V(0,1,2),(cen[-1]+(li-cen[-1])*.55)+V(0,-8,-40)]); B.grid(ln,np.stack(np.meshgrid(np.arange(4)/3.,ph/(2*np.pi),indexing='ij'),-1),lambda p,x,n_:(lerp(CREAM*.9,INK,sm(.3,.9,x[:,0])[:,None]),0.),close=True,flip=True,joint=1)
 # spires along the coil: what sank and stuck. Broken masts, a chapel, chains of lamps nobody lit
 def st(p,x,n): return lerp(lerp(hx('#55524c'),hx('#8f897a'),sm(-.5,.5,noise(p,.2,3,3))[:,None]),hx('#39422c'),(sm(.1,.5,noise(p,.1,2,5))*.7)[:,None]),0.
-for i,sc in ((n-34,1.0),(n-47,.7),(n-24,.62),(n-60,.55)):
+for i,sc in ((n-66,1.0),(n-92,.7),(n-47,.62),(n-117,.55)):
     o=unit(cen[i]-V(0,cy,cz)); b=cen[i]+o*r[i]*1.05; t=unit(np.cross(V(1,0,0),o)); Rm=np.stack([V(1,0,0),o,np.cross(V(1,0,0),o)],-1); 
     for k,(w,h) in enumerate(((26,16),(20,22),(13,22))): slab(B,b+o*sum((8,26,46)[:k+1][-1:])*sc,V(w,h,w)*sc,st,Rm,taper=.93,jit=.05,rng=rng,joint=0)
     slab(B,b+o*72*sc,V(13,32,13)*sc,st,Rm,taper=.06,joint=0)
     for a in (-1,1):
         for c_ in (-1,1): slab(B,b+o*40*sc+V(a*12,0,0)*sc+t*c_*12*sc,V(5,34,5)*sc,st,Rm,taper=.1,joint=0)
 for i in range(12):
-    j=int(rng.uniform(n-70,n-12)); q=rng.uniform(-1.1,1.1); o=ringp(j)[0]*math.cos(q)+V(1,0,0)*math.sin(q); b=cen[j]+o*r[j]; L=rng.uniform(26,64); d=unit(o+V(*rng.uniform(-.4,.4,3))); tube(B,[[*(b-d*3),2.0],[*(b+d*L*.6),1.5],[*(b+d*L),.5]],lambda u,v,p,n_:(np.tile(hx('#3a2e26'),(len(p),1)),0.),n=4,sides=5,joint=0)
+    j=int(rng.uniform(n-137,n-23)); q=rng.uniform(-1.1,1.1); o=ringp(j)[0]*math.cos(q)+V(1,0,0)*math.sin(q); b=cen[j]+o*r[j]; L=rng.uniform(26,64); d=unit(o+V(*rng.uniform(-.4,.4,3))); tube(B,[[*(b-d*3),2.0],[*(b+d*L*.6),1.5],[*(b+d*L),.5]],lambda u,v,p,n_:(np.tile(hx('#3a2e26'),(len(p),1)),0.),n=4,sides=5,joint=0)
 # ---- hood and head ---------------------------------------------------------------------------------------------------------------------------------
 C=Clay((-120,-76,-70),(120,140,196),2.0); C.ball((0,34,-6),(70,64,56),14); C.ball((0,22,52),(66,54,58),20); C.ball((0,2,104),(50,42,40),18); C.chain([[0,82,-20,18],[0,78,40,17],[0,52,92,12],[0,28,122,7]],16,n=10,sq=(1.7,1,1))
 for s in (-1,1): C.ball((s*58,20,78),(22,24,25),14); C.ball((s*78,20,80),(12,14.5,17),4,cut=True); C.chain([[s*36,64,30,11],[s*60,46,76,8],[s*56,28,108,5]],10,n=8); C.chain([[s*40,86,-20,9],[s*64,104,-46,6],[s*82,112,-66,2.4]],8,n=8,sq=(1,.7,1))
-C.ball((0,-12,150),(24,22,30),8,cut=True); C.bake(); C.push(lambda p:2.2*noise(p,.045,3,2)+1.0*(cells(p,.075)[:,1]-cells(p,.075)[:,0]-.35))
+C.ball((0,-12,150),(24,22,30),8,cut=True); C.bake(); C.push(lambda p:3.2*noise(p,.045,3,2)+2.0*np.sin(p[:,2]*.30+noise(p,.03,2,6)*5)*sm(-.2,.3,noise(p,.02,2,16))+1.9*(cells(p,.075)[:,1]-cells(p,.075)[:,0]-.35))
 def hood(p,n_,sh):
-    v=np.clip(.55-(p[:,1]-20)/130,0,1); c=K.skin(p,sh*0,v,2.); w=noise(p,.03,3,5); c=lerp(c,WINE*.8,(sm(.0,.6,w)*sm(20,60,p[:,1])*.7)[:,None]); c=lerp(c,K.seam*.8,(np.exp(-(noise(p*V(1,1,.5),.045,2,8)/.07)**2)*.4)[:,None]); d=np.hypot(np.hypot(p[:,1]-20,p[:,2]-80),(np.abs(p[:,0])-66)*.8); c=lerp(c,CREAM*.7,(np.exp(-((d-23)/3.)**2)*.6)[:,None]); return c*(1-.6*sh)[:,None],0.
+    v=np.clip(.55-(p[:,1]-20)/130,0,1); c=K.skin(p,sh*0,v,2.); w=noise(p,.03,3,5); c=lerp(c,WINE*.8,(sm(.0,.6,w)*sm(20,60,p[:,1])*.7)[:,None]); c=lerp(c,K.seam*.8,(np.exp(-(noise(p*V(1,1,.5),.045,2,8)/.05)**2)*.13)[:,None]); d=np.hypot(np.hypot(p[:,1]-20,p[:,2]-80),(np.abs(p[:,0])-66)*.8); c=lerp(c,CREAM*.7,(np.exp(-((d-23)/3.)**2)*.6)[:,None]); return c*(1-.6*sh)[:,None],0.
 B.clay(C,8000,hood,bones=['hood'],hard=.55,cell=2.)
 for s in (-1,1):                                                                                                                                  # great eye: a bent slit in a drowned lamp
     e=V(s*67,20,80); t=np.linspace(0,np.pi,9); q=np.linspace(0,2*np.pi,20,endpoint=False); Tm,Pm=np.meshgrid(t,q,indexing='ij'); G=e+np.stack([np.cos(Tm)*11*s,np.sin(Tm)*np.cos(Pm)*14,np.sin(Tm)*np.sin(Pm)*16.5],-1)

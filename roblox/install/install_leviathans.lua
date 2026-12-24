@@ -60,8 +60,9 @@ C.Favour = {
 	},
 	Unmet = 3, -- where everyone begins
 	Low = -1000, High = 6000,
-	Deed = { offering = 15, letgo = 80, words = 60, silent = -200, waste = -90, slain = 120, heart = 500, crossed = -20 },
+	Deed = { offering = 15, letgo = 80, words = 60, silent = -200, waste = -90, slain = 120, heart = 500, crossed = -20, name_returned = 10, offering_robbed = -60 },
 	OfferingRest = 1200, -- one offering counts in this time
+	Names = { Most = 6, Rest = 3600 }, -- this many returned names count in this time, so nobody farms them
 	Carry = { boon = 3, skill = 2, gift = 1 },
 	LetGoPeace = 1800, -- seconds that sea leaves the captain alone
 	SlainPeace = 3600,
@@ -804,19 +805,23 @@ local F = Config.Favour
 local CARRY: { [string]: number }, DEED: { [string]: number } = F.Carry :: any, F.Deed :: any
 
 export type Boon = { id: string, name: string, kind: string, tier: number, text: string, stats: { [string]: number }?, skill: string?, wait: number?, gift: string? }
-export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, o: number }
+export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, o: number, n: number?, nt: number? }
 
 local Favour = {}
 
--- Stat keys are those of ShipConfig.Stats, and the crew's `dread` and `stores` (how fast each one runs, so below 1 is better). Skill keys "gust" and "mend" belong to the ships, "calm" and "wave" to the sea.
+-- Stat keys are those of ShipConfig.Stats, the crew's `dread` and `stores`, a diver's `breath`, `cold` and `press` (how fast each one runs, so below 1 is better).
+-- Skill key "light" belongs to the divers. Skill keys "gust" and "mend" belong to the ships, "calm" and "wave" to the sea.
 Favour.List = {
 	{ id = "read", name = "Read water", kind = "boon", tier = 4, text = "Currents and coming great waves show as faint lines." },
 	{ id = "follow", name = "Following sea", kind = "boon", tier = 4, text = "Speed +6%.", stats = { speed = 1.06 } },
 	{ id = "steady", name = "Steady hearts", kind = "boon", tier = 4, text = "The crew's dread rises 20% slower.", stats = { dread = 0.8 } },
+	{ id = "lungs", name = "Long breath", kind = "boon", tier = 4, text = "Under water your breath lasts 25% longer.", stats = { breath = 0.8 } },
 	{ id = "tight", name = "Tight seams", kind = "boon", tier = 4, text = "Leaks 20% slower.", stats = { flood = 0.8 } },
 	{ id = "mend", name = "Barnacle mend", kind = "skill", tier = 4, text = "Leaks close by themselves for a while.", skill = "mend", wait = 90 },
 	{ id = "climb", name = "Climbing heart", kind = "boon", tier = 5, text = "Loses 12% less speed uphill on a wave.", stats = { slopePull = 0.88 } },
 	{ id = "table", name = "Her table", kind = "boon", tier = 5, text = "Fish come to your nets: food lasts 25% longer.", stats = { stores = 0.8 } },
+	{ id = "salt", name = "Salt in the blood", kind = "boon", tier = 5, text = "Cold and depth press you 20% less.", stats = { cold = 0.8, press = 0.8 } },
+	{ id = "light", name = "Drowning light", kind = "skill", tier = 5, text = "Under water her pale light shows finds and the way up.", skill = "light", wait = 90 },
 	{ id = "berth", name = "Easy berth", kind = "boon", tier = 5, text = "Waves hurt the hull 15% less.", stats = { waveDamage = 0.85 } },
 	{ id = "breath", name = "Breath of the deep", kind = "skill", tier = 5, text = "The sails fill at once.", skill = "gust", wait = 60 },
 	{ id = "blue", name = "Blue fire", kind = "skill", tier = 5, text = "Your lanterns burn under water and show weak points.", skill = "reveal", wait = 75 },
@@ -919,6 +924,16 @@ function Favour.deed(state: State, name: string, now: number?): number
 		end
 		state.o = now or 0
 	end
+	if name == "name_returned" then
+		local t = now or 0
+		if t - (state.nt or 0) >= F.Names.Rest then
+			state.nt, state.n = t, 0
+		end
+		if (state.n or 0) >= F.Names.Most then
+			return 0
+		end
+		state.n = (state.n or 0) + 1
+	end
 	return Favour.add(state, DEED[name])
 end
 
@@ -954,6 +969,7 @@ function Favour.clean(raw: any): State
 		return (type(v) == "number" and v == v) and v or 0
 	end
 	s.p, s.o = math.clamp(num(raw.p), F.Low, F.High), num(raw.o)
+	s.n, s.nt = num(raw.n), num(raw.nt)
 	s.m = type(raw.m) == "string" and raw.m or nil
 	for id in type(raw.g) == "table" and raw.g or {} do
 		if Favour.Boons[id] and Favour.Boons[id].gift then
@@ -1401,7 +1417,7 @@ function Service.use(player: Player, id: string): (boolean, string?)
 		return false, ("Not yet: %d seconds."):format(math.ceil(mine[id] - now))
 	end
 	local ship = shipOf(player)
-	if not ship and boon.skill ~= "carry" then
+	if not ship and boon.skill ~= "carry" and boon.skill ~= "light" then -- both are for someone in the water
 		return false, "Stand on your ship."
 	end
 	local fn = Service.onSkill[boon.skill]
@@ -1847,6 +1863,19 @@ function Service.hit(id: number, zone: string, amount: number, kind: string, _sh
 	return taken
 end
 
+local function lureAll(x: number, z: number, seconds: number, reach: number)
+	for _, l in live do
+		if (l.hunt.x - x) ^ 2 + (l.hunt.z - z) ^ 2 < reach * reach then
+			l.hunt:lure(x, z, seconds)
+		end
+	end
+end
+
+-- A light or a sound that draws the hunting beasts within reach (default 700 studs).
+function Service.lure(x: number, z: number, seconds: number, reach: number?)
+	lureAll(x, z, seconds, reach or 700)
+end
+
 -- Beasts within radius of a place, for a crew's dread and for lookouts. up = she shows above the water.
 function Service.near(x: number, z: number, radius: number): { { id: number, kind: string, stage: string, up: boolean, x: number, z: number } }
 	local out = {}
@@ -1866,13 +1895,6 @@ end
 
 ---------------------------------------------------------------------- skills that need a leviathan or a ship
 
-local function lureAll(x: number, z: number, seconds: number, reach: number)
-	for _, l in live do
-		if (l.hunt.x - x) ^ 2 + (l.hunt.z - z) ^ 2 < reach * reach then
-			l.hunt:lure(x, z, seconds)
-		end
-	end
-end
 local function skills()
 	local S = Favour.onSkill
 	function S.echo(_player, ship)

@@ -156,7 +156,7 @@ function Service.use(player: Player, id: string): (boolean, string?)
 		return false, ("Not yet: %d seconds."):format(math.ceil(mine[id] - now))
 	end
 	local ship = shipOf(player)
-	if not ship and boon.skill ~= "carry" then
+	if not ship and boon.skill ~= "carry" and boon.skill ~= "light" then -- both are for someone in the water
 		return false, "Stand on your ship."
 	end
 	local fn = Service.onSkill[boon.skill]

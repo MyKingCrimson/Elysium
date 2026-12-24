@@ -22,6 +22,13 @@ Owner: thread "Create leviathans and sea goddess favour". Repo `roblox/leviathan
 - Labbu's sleeping ring on the dry reef: thirteen worn stones, 118 studs from the middle, 26 to 132 high, a round pool in the middle about 60 across, in the Eastern Reefs. Its place is `SeaConfig.SleepingRing`: x 13650, z -5070, ground about y -7.7. It is scenery: the hunting Labbu rises in deep water.
 - `LeviathanService.Ended(kind, how, player, x, z)`: with how = "taken" part of the cargo should wash up near there at the next low tide.
 
+## For the divers
+- `LeviathanService.near(x, z, radius)`; `up` = she is at the surface. She only looks at a swimmer and never strikes one: a hunt is between her and a ship.
+- `LeviathanService.lure(x, z, seconds, reach?)`: hunting beasts within 700 studs turn to it, as to a burning cask.
+- `SeaFavourService.deed(player, "name_returned")` gives 10 points (six an hour count, after that it returns 0), `"offering_robbed"` takes 60.
+- `SeaFavourService.get(player)`: `breath`, `cold`, `press`, all "how fast it runs", so 0.8 is better than 1.
+- `SeaFavourService.Skill(player, "light", shipId?)`: Drowning light, 15 seconds are yours to time; the cooldown is kept here.
+
 ## Ends of a hunt
 "letgo", "escaped", "taken", "slain", "lost" (the ship was removed; the mark stays with the captain).
 

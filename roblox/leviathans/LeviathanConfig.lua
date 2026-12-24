@@ -39,8 +39,9 @@ C.Favour = {
 	},
 	Unmet = 3, -- where everyone begins
 	Low = -1000, High = 6000,
-	Deed = { offering = 15, letgo = 80, words = 60, silent = -200, waste = -90, slain = 120, heart = 500, crossed = -20 },
+	Deed = { offering = 15, letgo = 80, words = 60, silent = -200, waste = -90, slain = 120, heart = 500, crossed = -20, name_returned = 10, offering_robbed = -60 },
 	OfferingRest = 1200, -- one offering counts in this time
+	Names = { Most = 6, Rest = 3600 }, -- this many returned names count in this time, so nobody farms them
 	Carry = { boon = 3, skill = 2, gift = 1 },
 	LetGoPeace = 1800, -- seconds that sea leaves the captain alone
 	SlainPeace = 3600,

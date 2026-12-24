@@ -398,6 +398,19 @@ function Service.hit(id: number, zone: string, amount: number, kind: string, _sh
 	return taken
 end
 
+local function lureAll(x: number, z: number, seconds: number, reach: number)
+	for _, l in live do
+		if (l.hunt.x - x) ^ 2 + (l.hunt.z - z) ^ 2 < reach * reach then
+			l.hunt:lure(x, z, seconds)
+		end
+	end
+end
+
+-- A light or a sound that draws the hunting beasts within reach (default 700 studs).
+function Service.lure(x: number, z: number, seconds: number, reach: number?)
+	lureAll(x, z, seconds, reach or 700)
+end
+
 -- Beasts within radius of a place, for a crew's dread and for lookouts. up = she shows above the water.
 function Service.near(x: number, z: number, radius: number): { { id: number, kind: string, stage: string, up: boolean, x: number, z: number } }
 	local out = {}
@@ -417,13 +430,6 @@ end
 
 ---------------------------------------------------------------------- skills that need a leviathan or a ship
 
-local function lureAll(x: number, z: number, seconds: number, reach: number)
-	for _, l in live do
-		if (l.hunt.x - x) ^ 2 + (l.hunt.z - z) ^ 2 < reach * reach then
-			l.hunt:lure(x, z, seconds)
-		end
-	end
-end
 local function skills()
 	local S = Favour.onSkill
 	function S.echo(_player, ship)

@@ -70,7 +70,7 @@ chars[other].sea = { v = 1, p = 0, s = { storm = 1e9 } } -- the sea leaves Bob i
 for _, id in { "Kishar", "Shaqum", "Nuru", "Labbu", "Lotan" } do
 	assert(call("call", { kind = id, stage = "hunt" }).ok); run(40); check("F2 calls " .. id .. ", one at a time", count() == 1)
 end
-Ships.OilDropped:Fire(0, 0, 60, 10, 2)
+Ships.OilDropped:Fire(0, 0, 60, 10, 2); L.lure(0, 0, 10)
 chars[ME].sea = nil; chars[ME] = {}; bag = { PathCoin = 3 }; rep = {}
 assert(call("call", { kind = "Lotan", stage = "hunt" }).ok); run(1); local id
 for p in tagged do id = p:GetAttribute("LeviathanId") end

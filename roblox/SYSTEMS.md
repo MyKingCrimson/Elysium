@@ -377,7 +377,7 @@ Status Dec 24: written and tested offline only (`roblox/leviathans/offline-tests
 | Salvage (data) | `leviathans/LeviathanItems.lua`, merged by ItemData | `Items`, `Fittings`, `share(kind, n)` | none | the module |
 | One hunt (pure) | `leviathans/LeviathanHunt.lua` | `new`, `step`, `hit`, `pull`, `give`, `lure`, `cut`, `words`, `heart`, `zones`, `along`, `force` | the `emit` it is given | `Stage`, `Shelf`, `Hit`, `Pull`, `Rage` |
 | Favour (pure) | `leviathans/SeaFavour.lua` | `new`, `clean`, `tier`, `can`, `carry`, `get`, `deed`, `List`, `Boons` | none | `Favour` |
-| Leviathans (server) | `leviathans/LeviathanService.lua`, started by `LeviathanServer` | `start`, `begin`, `hit`, `pull`, `near`; hook `ServerStorage.LeviathanAdmin` | `Ended`, `Slain`, `Stage`; remotes in `ReplicatedStorage.LeviathanRemotes`: `Ask`, `Event` | `Mark`, `MaxHunts`, `Net` |
+| Leviathans (server) | `leviathans/LeviathanService.lua`, started by `LeviathanServer` | `start`, `begin`, `hit`, `pull`, `near`, `lure`; hook `ServerStorage.LeviathanAdmin` | `Ended`, `Slain`, `Stage`; remotes in `ReplicatedStorage.LeviathanRemotes`: `Ask`, `Event` | `Mark`, `MaxHunts`, `Net` |
 | Favour (server) | `leviathans/SeaFavourService.lua`, `init` from GameServer | `state`, `deed`, `get`, `carry`, `use`, `offer`, `setTier`, `onSkill` | `Skill`, `Changed` | `Favour`, `Offerings` |
 | Client | `leviathans/LeviathanClient.lua`, started by `LeviathanBoot` | `start`, `toggle` (key U) | none | `CFG` |
 

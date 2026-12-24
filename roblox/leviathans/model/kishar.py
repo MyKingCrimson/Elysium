@@ -3,7 +3,7 @@ towers of legs, so when the tide draws away the island stands up."""
 from seakin import *
 rng=np.random.default_rng(12); B=Body(cell=2.2); K=Kin(B,seed=3,olive=hx('#3d4230'),tan=hx('#86765a')); H0=0.                       # y=0: rim of the shell
 B.chain('hull',[[0,20,-190],[0,30,-60],[0,30,60],[0,18,170]],[60,95,95,60])
-ROCK,WET,WEED,SAND,STONE=[hx(c) for c in ('#4b4f4e','#23292a','#4a5230','#958565','#8d8878')]
+ROCK,WET,WEED,SAND,STONE=[hx(c) for c in ('#4b4f4e','#23292a','#4a5230','#7f745c','#8d8878')]
 # ---- shell and shore: one clay --------------------------------------------------------------------------------------------------------------
 C=Clay((-190,-52,-262),(190,176,232),2.3)
 C.ball((0,4,-10),(156,62,206),30); C.ball((0,2,-120),(118,50,112),30); C.ball((0,10,92),(120,52,92),30); C.ball((0,-50,-10),(170,46,220),18,cut=True)
@@ -12,13 +12,13 @@ C.cone((-44,60,-78),(-58,142,-92),22,9,12); C.cone((-26,70,-64),(-20,118,-56),15
 C.cone((92,36,-44),(100,82,-52),13,6,8)
 C.bake()
 def terr(p):
-    up=sm(26,46,p[:,1]); st=np.abs(((p[:,1]+noise(p,.03,2,4)*7)/9.)%1-.5)*2; d=noise(p,.032,3,1)*7+noise(p,.12,2,2)*2.2; pl=cells(p*V(1,.35,1),.021); rim=(1-up)*(3.6*sm(.02,.18,pl[:,1]-pl[:,0])-2.2+1.6*np.sin(p[:,2]*.0)); return up*(d+(st-.5)*3.2)+rim
+    up=sm(26,46,p[:,1]); st=np.abs(((p[:,1]+noise(p,.03,2,4)*7)/9.)%1-.5)*2; d=noise(p,.032,3,1)*7+noise(p,.12,2,2)*2.2; pl=cells(p*V(1,.35,1),.021); rim=(1-up)*(3.6*sm(.02,.18,pl[:,1]-pl[:,0])-2.2+1.6*np.sin(p[:,2]*.0)); return up*(d+(st-.5)*1.7*sm(-.4,.4,noise(p,.02,2,14))+noise(p,.06,2,15)*2.5)+rim
 C.push(terr,16)
 def shore(p,n,sh):
-    y=p[:,1]; up=n[:,1]; ns=noise(p,.05,3,6); c=lerp(ROCK*.55,ROCK*1.15,sm(-.4,.7,ns+noise(p*V(.3,3,.3),.09,2)*.6)[:,None]); flat=sm(.60,.84,up); c=lerp(c,WEED*lerp(.6,1.25,sm(-.5,.6,noise(p,.18,2,8)))[:,None],(flat*sm(-.55,.1,ns)*sm(30,56,y))[:,None]); c=lerp(c,SAND*.62,(flat*(1-sm(48,64,y+ns*12))*sm(20,38,y)*.9)[:,None])
+    y=p[:,1]; up=n[:,1]; ns=noise(p,.05,3,6); c=lerp(ROCK*.55,ROCK*1.15,sm(-.4,.7,ns+noise(p*V(.3,3,.3),.09,2)*.6)[:,None]); flat=sm(.60,.84,up); c=lerp(c,WEED*lerp(.6,1.25,sm(-.5,.6,noise(p,.18,2,8)))[:,None],(flat*sm(-.55,.1,ns)*sm(30,56,y))[:,None]); c=lerp(c,SAND*.30,(flat*(1-sm(48,64,y+ns*12))*sm(20,38,y)*.9)[:,None])
     pl=cells(p*V(1,.35,1),.021); e=pl[:,1]-pl[:,0]; sh_=K.skin(p,sh*0,np.full(len(p),.35),2.); gr=np.abs(((pl[:,0]*9+ns*.5)%1)-.5)*2; sh_=lerp(sh_,K.seam*.62,(sm(.75,.98,gr)*.12)[:,None]); sh_=lerp(DARK,sh_,sm(.0,.10,e)[:,None]); sh_=lerp(sh_,K.bone*.8,(sm(.30,.55,noise(p,.16,2,11))*sm(.2,.6,ns)*.7)[:,None])
     k=sm(20,40,y+ns*10); c=lerp(sh_,c,k[:,None]); c=lerp(c,WET,(sm(.35,.8,sh)*.8)[:,None]); return c*(1-.55*sh)[:,None],0.
-B.clay(C,15000,shore,bones=['hull'],hard=.72,cell=2.0)
+B.clay(C,15000,shore,bones=['hull'],hard=.72,cell=2.6)
 top=lambda x,z,lo=-4: C.hit((x,20,z),(0,1,0),200)[1]+lo
 # ---- what the tide has left her: a drowned village, its arch and tower, a wreck, anchors --------------------------------------------------------
 def st(p,x,n):
@@ -64,6 +64,12 @@ D.bake(); B.clay(D,3600,lambda p,n,sh:(lerp(K.skin(p,sh,np.full(len(p),.7),2),K.
 for i,(z,fz,L) in enumerate(((104,.62,1.0),(34,.18,1.06),(-44,-.22,1.06),(-122,-.66,.98))):
     for s,nm in ((1,'L'),(-1,'R')):
         b=V(s*102,-10,z); P=[b,b+V(s*66,30,fz*46)*L,b+V(s*124,-44,fz*104)*L,b+V(s*118,-168,fz*116)*L,b+V(s*112,-262,fz*112)*L]; K.limb(f'leg{i}{nm}',P,np.array([24,19,14.5,10.5,2.2])*L,1 if z<0 else 2,2.2,spur=True,sides=9)
+        for j in range(4):                                                                                                       # armour: each joint wears an overlapping cuff, old and chipped
+            for g,(t0,t1,w0,w1) in enumerate(((.02,.30,1.42,1.20),(.26,.52,1.34,1.12))):
+                if j==3 and g: continue
+                q0,q1=lerp(P[j],P[j+1],t0),lerp(P[j],P[j+1],t1); R0=(np.array([24,19,14.5,10.5,2.2])*L); ra,rb=lerp(R0[j],R0[j+1],t0)*w0,lerp(R0[j],R0[j+1],t1)*w1; jg=rng.uniform(-.09,.09,16)
+                def cuff(u,v,p,n): c=lerp(K.hide*.9,K.olive*.95,sm(-.4,.4,noise(p,.06,3,21))[:,None]); c=lerp(c,K.bone*.55,(sm(.72,1,1-u)*.0+sm(.80,1,u)*.55*sm(-.3,.4,noise(p,.15,2,22)))[:,None]); ba=cells(p,.14)[:,0]; c=lerp(c,K.bone*.8,((ba<.27)&(noise(p,.035,2,23)>.24))[:,None]*.5); gr=np.abs(((u*5+noise(p,.05,2,7)*.6)%1)-.5)*2; return c*(1-.35*sm(.7,1,gr))[:,None],0.
+                tube(B,[[*q0,ra*.80],[*lerp(q0,q1,.25),ra],[*lerp(q0,q1,.7),(ra+rb)/2*1.05],[*q1,rb*1.10],[*lerp(q0,q1,.985),rb*.72]],cuff,n=13,sides=14,bones=[f'leg{i}{nm}'],hard=.5,cell=3.6,rf=lambda u,v,jg=jg:1+jg[(np.round(v*16).astype(int))%16]*sm(.5,1,u)+.06*np.cos(v*2*np.pi*4))
         for k in range(3): q=lerp(P[2],P[3],.2+.28*k); K.claw(q+V(s*9,0,0),(0,-1,0),(s,0,0),20,4.5,[f'leg{i}{nm}'],1.6)
 # ---- neck and head: she hangs it low and combs the sand; great shovelling arms --------------------------------------------------------------
 P=np.array([[0,-6,150],[0,-6,186],[0,-14,220],[0,-26,252]],float); B.chain('neck',P,[34,29,25,22],3)

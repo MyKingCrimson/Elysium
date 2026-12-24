@@ -105,7 +105,7 @@ class Body:
         lo=np.min([d[2] for d in D],0); tot=0
         for i0,n,b,w in D: g=np.exp(-(b-lo)/k)[:,None]*w; E[:,i0:i0+n]+=g
         j=np.argsort(-E,1)[:,:4]; w=np.take_along_axis(E,j,1); w/=w.sum(1,keepdims=True); return j.reshape(*sh,4),w.reshape(*sh,4)
-    def add(s,T,paint,X=None,soft=None,hard=.7,bones=None,k=6.,both=False,cell=None,joint=None,smooth=False):
+    def add(s,T,paint,X=None,soft=None,hard=.7,bones=None,k=6.,both=False,cell=None,joint=None,smooth=True):
         T=np.asarray(T,float); n=len(T); s.tris+=n; X=np.zeros((n,3,1)) if X is None else np.asarray(X,float); fn=unit(np.cross(T[:,1]-T[:,0],T[:,2]-T[:,0])); N=np.repeat(fn[:,None],3,1); N=N if soft is None else unit(N*hard+soft*(1-hard))
         e=np.linalg.norm(T-np.roll(T,1,1),axis=2).max(1); lv=np.clip(np.round(np.log2(np.maximum(e/(cell or s.cell),1))),0,5).astype(int)
         for L in np.unique(lv):

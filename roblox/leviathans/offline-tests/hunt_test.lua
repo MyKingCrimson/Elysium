@@ -146,7 +146,8 @@ do -- favour
 	check("no gift without the heart", not Favour.carry(s, "thunder", true)); Favour.giveGift(s, "thunder"); check("gift", Favour.carry(s, "thunder", true))
 	local back = Favour.clean(s); check("saves and loads the same", back.p == s.p and #back.on == #s.on and back.g.thunder)
 	check("offerings once in twenty minutes", Favour.deed(s, "offering", 5000) == 15 and Favour.deed(s, "offering", 5100) == 0)
-	Favour.add(s, -900); check("what falls out of reach is laid down, the gift stays", #s.on == 1 and s.on[1] == "thunder", table.concat(s.on, ","))
+	local names = 0; for i = 1, 9 do names += Favour.deed(s, "name_returned", 90000 + i) end; check("six returned names an hour count", names == 60 and Favour.deed(s, "name_returned", 94000) == 10, names)
+	Favour.add(s, -70); Favour.add(s, -900); check("what falls out of reach is laid down, the gift stays", #s.on == 1 and s.on[1] == "thunder", table.concat(s.on, ","))
 	local bad = Favour.clean({ p = 0 / 0, on = { "ninth", 4, "zzz" }, g = { follow = true, thunder = 1 }, s = { storm = "x" }, r = 3, m = 9 }); check("bad saves are cleaned", bad.p == 0 and #bad.on == 0 and bad.g.thunder and not bad.g.follow and bad.m == nil)
 end
 print(fails == 0 and "ALL OK" or (fails .. " FAILED"))
