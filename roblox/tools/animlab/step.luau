@@ -8,7 +8,7 @@ local function test(nm, set)
 	local wdef = WEAPONS[nm]
 	for _, move in ipairs(MOVESETS.moves(set)) do
 		local clip = MOVESETS.clip(nm, wdef, set, move, 1)
-		local ST = R_('AnimConfig').Step local NEAR = ST.GapOf[move.id] or ST.GapOf[move.src] or ST.Gap
+		local ST = R_('AnimConfig').Step local NEAR = R_('AnimConfig').stepGap(move)
 		local function run(D, stop, side)
 			local mv, last, prev, best = 0, 0, nil, 99
 			for f = 0, clip.marks.HitEnd, 0.25 do

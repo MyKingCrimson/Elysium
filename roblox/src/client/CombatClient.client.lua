@@ -835,7 +835,7 @@ local STEP, RUNOUT = ACFG.Step, ACFG.Step.RunOut
 local bodyParams = OverlapParams.new()
 bodyParams.FilterType = Enum.RaycastFilterType.Exclude
 local function stopAtBodies(char, from, dir, dist, move)
-	local gap = move and (STEP.GapOf[move.id] or STEP.GapOf[move.src]) or STEP.Gap
+	local gap = ACFG.stepGap(move, move and KIN.rigOf(char).body)
 	bodyParams.FilterDescendantsInstances = { char }
 	for _, part in ipairs(workspace:GetPartBoundsInRadius(from, gap + dist, bodyParams)) do
 		local body = part.Name == "HumanoidRootPart" and part.Parent
@@ -852,6 +852,22 @@ local function stopAtBodies(char, from, dir, dist, move)
 	return dist
 end
 
+-- Whoever keeps walking during a blow doesn't walk into the other body either: what the feet carried past the gap since the last frame is taken back.
+-- Only the walker's own steps count; an opponent who comes closer pushes nobody.
+local function walkedInto(char, root, p)
+	local was = p.stoodAt
+	if not was then return end
+	local walked = (root.Position - was) * Vector3.new(1, 0, 1)
+	local far = walked.Magnitude
+	if far < 1e-3 or far > 3 then return end
+	local dir = walked / far
+	local over = far - stopAtBodies(char, was, dir, far, p.move)
+	if over < 1e-3 then return end
+	root.CFrame -= dir * over
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = v - dir * math.max(0, v:Dot(dir))
+end
+
 RunService.Heartbeat:Connect(function(dt)
 	local char = player.Character
 	local root = char and char:FindFirstChild("HumanoidRootPart")
@@ -862,6 +878,8 @@ RunService.Heartbeat:Connect(function(dt)
 	-- the lunge of the attack clip
 	local r = rigs[char]
 	local p = r and r.play
+	local striking = p and p.kind == "attack" and p.clip.marks and p.clip.marks.HitEnd and frameOf(p, t) < p.clip.marks.HitEnd + RUNOUT.Frames
+	if striking then walkedInto(char, root, p) end
 	if p and p.kind == "attack" and p.clip.move then
 		local frame = math.min(frameOf(p, t), p.clip.len)
 		local d = CLIPS.track(p.clip.move, frame) - CLIPS.track(p.clip.move, p.lastMove)
@@ -927,6 +945,7 @@ RunService.Heartbeat:Connect(function(dt)
 		if not d then dist = stopAtBodies(char, root.Position, dir, dist, p and p.kind == "attack" and p.move) end
 		if dist > 0 then root.CFrame += dir * dist end
 	end
+	if striking then p.stoodAt = root.Position end
 end)
 
 ---------------------------------------------------------------------------

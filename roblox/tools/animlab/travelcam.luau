@@ -24,7 +24,7 @@ game = { GetService = function(_, n)
 	else return { WaitForChild = function(_, k) return { __mod = k } end } end end }
 local settings = { TravelCamera = true, ReducedMotion = false }
 local real = require
-require = function(m) if m.__mod == "ElysiumUI" then return { Settings = settings } end return real(m) end
+require = function(m) if m.__mod == "ElysiumUI" then return { Settings = settings } elseif m.__mod == "ClearView" then return { mark = function() end } end return real(m) end
 local TC = real({ __mod = "TravelCam" })
 TC.Start()
 local char = attrs({})
@@ -79,5 +79,11 @@ for _, fps in ipairs({ 60, 30 }) do
 	play("the wheel: 12.5 to 4 studs", 2, function(t) zoom = 12.5 - 8.5 * math.min(t / 0.5, 1) end) play("wheel to 40", 3, function(t) zoom = 4 + 36 * math.min(t, 1) end) zoom = 12.5 play("wheel back", 3)
 	hum.Health = 90 play("hit: first 0.3 s", 0.3) play("to 1 s", 0.7) play("next 6 s", 6) hum.Health = 80 play("hit again: 7 s", 7) play("walking on 8 s", 8)
 	over = true play("into a house 4 s", 4) play("staying 4 s", 4) over = false
-	settings.TravelCamera = false play("switched off", 3) settings.TravelCamera = true
+	settings.TravelCamera = false play("switched off", 3)
+	-- the fight view works without the wide one
+	hum.Health = 60
+	local function shift() local c = cam.CFrame.Position return string.format("right %.2f, up %.2f", c.X, c.Y - 5 - math.sin(math.rad(-pitch)) * zoom) end
+	play("wide view off, a fight: 0.4 s", 0.4) print("   ", shift()) play("to 1.5 s", 1.1) print("   ", shift())
+	wall = 9 play("a wall at 9 studs", 2) wall = nil play("and gone", 3)
+	play("fight over, 9 s", 9) print("   ", shift()) settings.TravelCamera = true
 end

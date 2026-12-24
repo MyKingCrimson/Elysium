@@ -29,6 +29,7 @@ local CFG = PARKOUR.Config
 local LOCAL = PARKOUR.Local
 local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam"))
 TRAVEL.Start()
+local CLEAR = require(ReplicatedStorage:WaitForChild("ClearView"))
 local INK = (THEME.Color and THEME.Color.Ink) or Color3.fromRGB(233, 227, 217)
 local remote = ReplicatedStorage:WaitForChild("ParkourRemote")
 
@@ -692,6 +693,7 @@ RunService:BindToRenderStep("ParkourCamera", Enum.RenderPriority.Camera.Value + 
 		if cam.CameraType == Enum.CameraType.Custom then cam.CFrame -= UP * camDip end
 	end
 	TRAVEL.step(dt, char, root, hum) -- the wide view while roaming comes last
+	CLEAR.step(dt, char, root) -- then nothing green may hide the player
 end)
 
 -- character ---------------------------------------------------------------------

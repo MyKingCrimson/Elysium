@@ -98,7 +98,7 @@ local stock
 function K.stockRig(scale)
 	scale = scale or 1
 	if scale == 1 and stock then return stock end
-	local rig = { scale = scale, joints = {} }
+	local rig = { scale = scale, body = scale, joints = {} }
 	for key, v in pairs(STOCK) do
 		rig.joints[key] = { p0 = CFrame.new(v[1] * scale), fix = CFrame.new(-v[2] * scale) }
 	end
@@ -133,6 +133,8 @@ function K.rigOf(char)
 			if not rig.joints[key] then rig.joints[key] = j end
 		end
 	end
+	local leg = rig.joints.RK.p0.Position.Magnitude + rig.joints.RA.p0.Position.Magnitude
+	rig.body = math.clamp(leg / (STOCK.RK[1].Magnitude + STOCK.RA[1].Magnitude), 0.6, 1.6) -- how big this body is against the stock one (`scale` stays 1: a weapon's reach is the same in every hand)
 	rigs[char] = rig
 	return rig
 end

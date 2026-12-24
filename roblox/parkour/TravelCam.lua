@@ -1,6 +1,7 @@
 --!strict
 -- TravelCam: a wider, lower camera while roaming; the normal camera as soon as you fight or are hit.
--- Dependencies: ElysiumUI (settings TravelCamera, ReducedMotion), the default Roblox camera, attributes CombatState, CombatPhase, Parkour, Sprinting, Traverse.
+-- In a fight the normal camera stands a little over the right shoulder and higher, so the opponent's weapon can be read.
+-- Dependencies: ClearView (trees never push the view), ElysiumUI (settings TravelCamera, ReducedMotion), the default Roblox camera, attributes CombatState, CombatPhase, Parkour, Sprinting, Traverse.
 -- API: Start() once; step(dt, char, root, hum) by ParkourClient, last in its camera step (before the head-injury sway);
 --      lens() / setLens(value) = the field of view the rest of the game wants, for code that writes it while a frame is drawn (MountClient).
 -- Off until Lighting has the attribute TravelCam = 1.
@@ -8,6 +9,7 @@ local RunService = game:GetService("RunService")
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
+local CLEAR = require(ReplicatedStorage:WaitForChild("ClearView")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 if UI.Settings.TravelCamera == nil then UI.Settings.TravelCamera = true end
 
@@ -21,6 +23,7 @@ local CFG = {
 	ZoomFrom = 5, ZoomFull = 10, ZoomLess = 20, ZoomNone = 45,
 	-- how fast each thing settles (seconds until nearly there); all of them start and stop softly
 	OpenOver = 3.5, OpenTime = 2.8, FightTime = 0.8, CloseTime = 2.2, OffsetTime = 3, -- (OpenOver: the seconds over which the goal itself moves, so the opening starts from nothing)
+	FightSide = 3.2, FightUp = 3, FightIn = 1.2, FightOut = 2.6, -- in a fight: studs to the right and up, and the seconds it takes to go there and back
 	WalkFirst = 2, MoveFrom = 5, -- seconds on the move (faster than MoveFrom studs/s, also on a horse) before the view opens; standing takes the count back at half speed
 	FightHold = 8, -- quiet seconds after a fight before it may open again
 	Roof = 45, RoofHold = 1.2, -- something overhead this near and this long = indoors; a branch or gate in passing changes nothing
@@ -34,8 +37,6 @@ local CFG = {
 	Ahead = 0.35, AheadMost = 0.4, -- on the move or while the view turns, the walls of this many seconds from now draw it in by up to this share
 	WallSoft = 6, WallHard = 22, WallOut = 3.2, -- how quickly each of them moves it, and the seconds in which it goes back
 	ZoomRate = 6, -- the player's zoom is followed softly
-	-- a tree never pushes the view to and fro: its trunk turns see-through while it stands in the way
-	TreeFade = 0.75, TreeIn = 14, TreeOut = 5, TreeNear = 9, -- how see-through, how quickly (per second), and how near a trunk behind you already counts
 }
 -- values can be tried live: Lighting attributes TC_Back, TC_Up, TC_Side, TC_Fov ... 
 local function v(k: string): number
@@ -63,6 +64,7 @@ local aim, backTo = 0, CFG.Back -- the goal of `open` on its way to 1; how far b
 local back: Glide = { x = CFG.Back, v = 0 }
 local side: Glide = { x = CFG.Side, v = 0 }
 local up: Glide = { x = CFG.Up, v = 0 }
+local guard: Glide = { x = 0, v = 0 } -- how far it stands over the shoulder, 0 to 1
 local turn: Glide = { x = 0, v = 0 } -- degrees a second the view is rising or sinking by itself
 local lastFight, lastTouch, lastParkour, walkedFor, nextLook = -99, -99, -99, 0, 0
 local roof, roofSince, tall = false, 0, 0
@@ -85,27 +87,6 @@ local function fighting(char: Model): boolean
 	return (s ~= nil and not QUIET[string.lower(tostring(s))]) or (p ~= nil and not QUIET[string.lower(tostring(p))])
 end
 
-local trunks: { [BasePart]: { seen: number, fade: number } } = {}
-local near = OverlapParams.new()
-near.FilterType = Enum.RaycastFilterType.Exclude
-local nextNear = 0
-local function inTheWay(part: BasePart)
-	local t = trunks[part]
-	if t then t.seen = os.clock() else trunks[part] = { seen = os.clock(), fade = 0 } end
-end
-local function fadeTrunks(dt: number, now: number)
-	for part, t in trunks do
-		local goal = if now - t.seen < 0.25 and part.Parent then CFG.TreeFade else 0
-		t.fade += (goal - t.fade) * (1 - math.exp(-dt * (if goal > 0 then CFG.TreeIn else CFG.TreeOut)))
-		if goal == 0 and t.fade < 0.02 then
-			part.LocalTransparencyModifier = 0
-			trunks[part] = nil
-		else
-			part.LocalTransparencyModifier = t.fade
-		end
-	end
-end
-
 -- how much of the way back is free; thin things and trees are looked past
 local function freeWay(from: Vector3, way: Vector3, radius: number): number
 	local start, left = from, way
@@ -115,7 +96,7 @@ local function freeWay(from: Vector3, way: Vector3, radius: number): number
 		local size = (hit.Instance :: BasePart).Size
 		local tree = hit.Instance.Name == "Trunk"
 		if tree then
-			inTheWay(hit.Instance :: BasePart)
+			CLEAR.mark(hit.Instance :: BasePart)
 		elseif hit.Instance:IsA("Terrain") or math.min(size.X, size.Z) >= CFG.Thin or math.max(size.X, size.Z) >= CFG.Thin * 2 then
 			return math.clamp(((start - from).Magnitude + hit.Distance - v("Skin")) / way.Magnitude, 0.05, 1)
 		end
@@ -133,7 +114,6 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	if not cam then return end
 	dt = math.min(dt, 0.1)
 	local now = os.clock()
-	if next(trunks) then fadeTrunks(dt, now) end
 	local moving = (root.AssemblyLinearVelocity * Vector3.new(1, 0, 1)).Magnitude > v("MoveFrom")
 	-- own fighting, or being hit by anyone, brings the normal camera back
 	if fighting(char) or hum.Health < health then lastFight = now end
@@ -163,6 +143,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 
 	if cam.CameraType ~= Enum.CameraType.Custom then -- a scene or menu holds the camera
 		open.x, open.v, aim, turn.x, turn.v, lastPitch, running, walkedFor = 0, 0, 0, 0, 0, nil, false, 0
+		guard.x, guard.v = 0, 0
 		return
 	end
 	-- it takes a walk to open, but standing still does not close it
@@ -178,27 +159,17 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	local settle = if on then v("OpenTime") elseif calm then v("CloseTime") else v("FightTime")
 	aim = if on then math.min(1, math.max(aim, open.x) + dt / v("OpenOver")) else 0
 	local e = math.clamp(glide(open, aim, settle, dt), 0, 1)
+	local g = math.clamp(glide(guard, if calm or hum.Health <= 0 then 0 else 1, if calm then v("FightOut") else v("FightIn"), dt), 0, 1)
 	local ownZoom = (cam.CFrame.Position - cam.Focus.Position).Magnitude
-	if e < 0.001 then
+	if e < 0.001 and g < 0.001 then
 		lastPitch, zoom, risen, room.x, room.v = nil, ownZoom, 0, 1, 0
 		return
 	end
 	zoom += (ownZoom - zoom) * (1 - math.exp(-dt * v("ZoomRate")))
-	e *= smooth(v("ZoomFrom"), v("ZoomFull"), zoom)
+	local close = smooth(v("ZoomFrom"), v("ZoomFull"), zoom)
+	e *= close
+	g *= close
 	local far = e * (1 - smooth(v("ZoomLess"), v("ZoomNone"), zoom))
-	-- trunks just behind the player, before the default camera is stopped by one
-	if now >= nextNear then
-		nextNear = now + 0.1
-		near.FilterDescendantsInstances = { char }
-		local back = -cam.CFrame.LookVector * Vector3.new(1, 0, 1)
-		for _, part in workspace:GetPartBoundsInRadius(root.Position + back * 4, v("TreeNear"), near) do
-			if part.Name == "Trunk" and part.CanCollide then
-				local to = (part.Position - root.Position) * Vector3.new(1, 0, 1)
-				local along = to:Dot(back)
-				if along > 0 and (to - back * along).Magnitude < v("TreeNear") / 2 then inTheWay(part) end
-			end
-		end
-	end
 	lens = cam.FieldOfView
 	cam.FieldOfView += (v("Fov") - 70) * e
 	shown = cam.FieldOfView
@@ -227,7 +198,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 
 	-- only our own offset is added, so the landing dip and other camera moves stay
 	local focus = cam.Focus.Position
-	local dir = cf.Position - focus - cf.LookVector * back.x * far + cf.RightVector * side.x * e + Vector3.yAxis * up.x * e
+	local dir = cf.Position - focus - cf.LookVector * back.x * far + cf.RightVector * (side.x * e + v("FightSide") * g) + Vector3.yAxis * (up.x * e + v("FightUp") * g)
 	local limit, soft = freeWay(focus, dir, v("Probe")), freeWay(focus, dir, v("Wide"))
 	-- round a corner the wall comes from the side: look where the camera will stand in a moment
 	local look = Vector3.new(cf.LookVector.X, 0, cf.LookVector.Z)
@@ -249,7 +220,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 		glide(room, free, v("WallOut"), dt)
 	end
 	-- the wall check fades in with the view: with a wall right behind, nothing jumps when it starts to open
-	cam.CFrame = CFrame.new(cf.Position:Lerp(focus + dir * room.x, smooth(0, 0.2, e))) * cf.Rotation
+	cam.CFrame = CFrame.new(cf.Position:Lerp(focus + dir * room.x, smooth(0, 0.2, math.max(e, g)))) * cf.Rotation
 end
 
 function TravelCam.lens(): number

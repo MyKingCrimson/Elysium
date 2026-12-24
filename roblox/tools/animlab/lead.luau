@@ -12,7 +12,7 @@ local function test(nm, set)
 	local wdef = WEAPONS[nm]
 	for _, move in ipairs(MOVESETS.moves(set)) do if move.kind == "sprint" then
 		local clip = MOVESETS.clip(nm, wdef, set, move, 1)
-		local gap = CFG.Step.GapOf[move.id] or CFG.Step.GapOf[move.src] or CFG.Step.Gap
+		local gap = CFG.stepGap(move)
 		local trk = (clip.hit or clip).move or clip.move
 		local at = function(f) return trk and CLIPS.track(trk, f) or 0 end
 		local most = 0

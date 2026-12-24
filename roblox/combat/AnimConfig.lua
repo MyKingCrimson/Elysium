@@ -94,13 +94,23 @@ C.Step = {
 	Gap = 3, -- (proposed) studs between the middles of the two: an arm's length
 	GapOf = { -- what only wounds closer up: a move's id, or what it strikes with (Movesets `src`)
 		Shoulder = 1.8, Body = 1.8, Head = 1.9, LKnee = 1.8, RKnee = 1.8, LElbow = 2.2, RElbow = 2,
-		Dagger3 = 2.5, DaggerKick = 2.5, Silat3 = 2.4, SilatSprint = 2.7, Kali3 = 2.8, KaliRedonda = 2.6, Spear2 = 1.8,
-		Brawl2 = 2.7, MuayTeep = 2.5, Fist2 = 2.7, Fist3 = 2.5, FistHeavy = 2.6,
+		Dagger3 = 2.5, DaggerKick = 2.8, Silat3 = 2.4, SilatKick = 3.2, SilatSprint = 2.7, Kali3 = 2.8, KaliRedonda = 2.6, Spear2 = 1.8,
+		Brawl2 = 2.8, Muay3 = 3.2, Fist1 = 3.2, Fist2 = 2.9, Fist3 = 2.5, FistHeavy = 2.8,
+		-- the sole or the knuckles touch the body here, instead of going into it (tools/animlab/reach.luau)
+		MuaySprint = 3.4, FistSprint = 3.3, BrawlSprint = 2.4, SwordShove = 3.4, FistShove = 3.5, BrawlOverhand = 3.3, MuayTeep = 2.8,
+		FistAir = 3.3, BrawlAir = 3.2, MuayAir = 2.4,
 	},
 	RunOut = { Speed = 14, Frames = 15 }, -- (proposed) studs/s a running attack still has as the blow ends, and the frames in which it fades
 	Beside = 1.5, -- a body whose middle lies further beside the way than this doesn't stop it
 	Height = 4, -- nor does one this far above or below
+	Chest = 0.85, -- (proposed) the share of a GapOf that is the other's chest and the striker's sole or knuckles; the rest grows and shrinks with the striker
 }
+-- Where a move's step ends, for a striker of this size (`body` of Kinematics.rigOf, 1 = human): short legs step in closer, or a dwarf's kick would fall short.
+function C.stepGap(move, body)
+	local gap = move and (C.Step.GapOf[move.id] or C.Step.GapOf[move.src])
+	if not gap then return C.Step.Gap end
+	return C.Step.Chest + (gap - C.Step.Chest) * (body or 1)
+end
 
 ---------------------------------------------------------------------------
 -- HUES. The Elysium Game design system's Sunless palette: an effect's hue says

@@ -842,7 +842,7 @@ local function leadRoom(f, a, look)
 end
 -- never nearer to a target than the lunge itself would end (AnimConfig.Step)
 local function leadTo(a, from, look, lead, pos)
-	local gap = ACFG.Step.GapOf[a.move.id] or ACFG.Step.GapOf[a.move.src] or ACFG.Step.Gap
+	local gap = ACFG.stepGap(a.move, a.rig.body)
 	local off = pos - from
 	local ahead = off:Dot(look)
 	local beside = (Vector3.new(off.X, 0, off.Z) - look * ahead).Magnitude

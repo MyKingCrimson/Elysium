@@ -9,6 +9,11 @@ local VM = {}
 function VM.Dot(a, b) return a.X * b.X + a.Y * b.Y + a.Z * b.Z end
 function VM.Cross(a, b) return v3(a.Y * b.Z - a.Z * b.Y, a.Z * b.X - a.X * b.Z, a.X * b.Y - a.Y * b.X) end
 function VM.Lerp(a, b, t) return v3(a.X + (b.X - a.X) * t, a.Y + (b.Y - a.Y) * t, a.Z + (b.Z - a.Z) * t) end
+function VM.Angle(a, b, axis)
+	local c = VM.Cross(a, b)
+	local angle = math.atan2(sqrt(VM.Dot(c, c)), VM.Dot(a, b))
+	return if axis and VM.Dot(c, axis) < 0 then -angle else angle
+end
 V.__index = function(a, k)
 	if k == "Magnitude" then return sqrt(a.X * a.X + a.Y * a.Y + a.Z * a.Z) end
 	if k == "Unit" then local m = sqrt(a.X * a.X + a.Y * a.Y + a.Z * a.Z) return v3(a.X / m, a.Y / m, a.Z / m) end
@@ -22,7 +27,10 @@ V.__mul = function(a, b)
 	if type(b) == "number" then return v3(a.X * b, a.Y * b, a.Z * b) end
 	return v3(a.X * b.X, a.Y * b.Y, a.Z * b.Z)
 end
-V.__div = function(a, b) return v3(a.X / b, a.Y / b, a.Z / b) end
+V.__div = function(a, b)
+	if type(b) ~= "number" then return v3(a.X / b.X, a.Y / b.Y, a.Z / b.Z) end
+	return v3(a.X / b, a.Y / b, a.Z / b)
+end
 V.__eq = function(a, b) return a.X == b.X and a.Y == b.Y and a.Z == b.Z end
 Vector3.zero, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis, Vector3.one = v3(), v3(1), v3(0, 1), v3(0, 0, 1), v3(1, 1, 1)
 Vector2 = { new = function(x, y) return { X = x, Y = y } end }
