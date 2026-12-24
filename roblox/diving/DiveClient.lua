@@ -25,9 +25,9 @@ local Client = {}
 
 export type View = {
 	swimming: boolean, under: boolean, depth: number, breath: number, full: number, cold: number, squeezed: number,
-	taken: number, byShip: boolean, held: string?, rules: any, mode: string,
+	taken: number, turn: boolean, byShip: boolean, held: string?, rules: any, mode: string,
 }
-local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, byShip = false, held = nil, rules = nil, mode = "tread" }
+local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, turn = false, byShip = false, held = nil, rules = nil, mode = "tread" }
 Client.view = view
 
 local player = Players.LocalPlayer
@@ -303,6 +303,9 @@ local function feel(dt: number, p: Vector3, up: Vector3, wet: boolean)
 	Rules.step(rules, ruleEnv, dt) -- the server's own step decides; this one only keeps the bar moving between its words
 	view.under, view.depth, view.breath, view.full = ruleEnv.under, ruleEnv.depth, rules.breath, Rules.full(rules)
 	view.cold, view.squeezed, view.mode, view.byShip, view.rules = rules.cold, rules.squeezed, move.mode, ruleEnv.byShip, rules
+	local spare = Config.Breath.Turn
+	local need = Rules.way(rules, ruleEnv) * spare.Share + spare.Spare
+	view.turn = ruleEnv.under and rules.breath < need * (if view.turn then 1.15 else 1) and rules.breath < view.full * 0.98 -- once said it stays until there is clearly enough again
 	env.speed, env.extra = Rules.speed(rules), ruleEnv.extra
 end
 
@@ -445,7 +448,8 @@ local function guess(root: BasePart, surface: number, stone: boolean): string
 end
 
 function Client.pose(char: Model, root: BasePart, dt: number): any
-	if char:GetAttribute("SeaSwim") ~= true then
+	local own = char == player.Character
+	if own and not driver or not own and char:GetAttribute("SeaSwim") ~= true then -- your own body needs no word from the server
 		return nil
 	end
 	local s = seen[char]
@@ -454,7 +458,7 @@ function Client.pose(char: Model, root: BasePart, dt: number): any
 		seen[char] = s
 	end
 	local speed = root.AssemblyLinearVelocity.Magnitude
-	if char == player.Character and driver then
+	if own then
 		s.mode, s.phase = move.mode, move.phase
 		poseInput.climb, poseInput.lift = climb and climb.t or nil, input.lift
 		poseInput.strain = if view.under then math.clamp(1 - view.breath / view.full / Config.Breath.Low, 0, 1) else 0

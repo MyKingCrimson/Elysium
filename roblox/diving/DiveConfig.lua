@@ -5,12 +5,12 @@
 
 local Config = {}
 
--- Four waters, by depth under the still water. from = where it begins; sight = how far you see at noon; light = share of daylight left.
+-- Four waters, by depth under the still water. from = where it begins; sight = how far you see at noon; clear = share of it before the water begins to thicken; light = share of daylight left; eyes = the faint light by which eyes used to the dark still make out shapes.
 Config.Bands = {
-	{ id = "green", name = "The Green", from = 0, sight = 180, light = 1 },
-	{ id = "blue", name = "The Blue", from = 30, sight = 135, light = 0.62 },
-	{ id = "dim", name = "The Dim", from = 90, sight = 92, light = 0.26 },
-	{ id = "black", name = "The Black", from = 160, sight = 46, light = 0.05 },
+	{ id = "green", name = "The Green", from = 0, sight = 180, clear = 0.07, light = 1, eyes = 0 },
+	{ id = "blue", name = "The Blue", from = 30, sight = 135, clear = 0.07, light = 0.62, eyes = 0.1 },
+	{ id = "dim", name = "The Dim", from = 90, sight = 105, clear = 0.1, light = 0.26, eyes = 0.45 },
+	{ id = "black", name = "The Black", from = 160, sight = 85, clear = 0.16, light = 0.05, eyes = 0.9 },
 }
 
 Config.Breath = {
@@ -20,6 +20,7 @@ Config.Breath = {
 	Kick = 3.5, -- one burst of speed costs this many seconds
 	Tumbled = 9, Struck = 5, -- a breaking wave, a bite or a blow
 	Low = 0.3, Last = 0.12, -- shares at which the diver is warned
+	Turn = { Share = 1.25, Spare = 4 }, -- told to turn back while there is still this much more than the way up needs, and so many seconds besides
 	Drown = 0.09, -- share of full health lost each second with no breath left
 }
 
@@ -70,7 +71,7 @@ Config.Wave = { Height = 13, Steep = 0.34, Under = 12, Seconds = 1.7, Down = 15,
 Config.Climb = { Reach = 5, High = 11, Seconds = 0.75, ShipSpeed = 12, ShipReach = 14 }
 
 -- The oil lamp burns dark red under water until the oil is gone (sourcebook, Siren's End). What it throws on stone is amber (Theme.Dive.LampCast, the ships' ShipConfig.LampCast): red light on pale stone looks like blood.
-Config.Lamp = { Oil = 150, Range = 34, Brightness = 2.4, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
+Config.Lamp = { Oil = 150, Range = 46, Brightness = 3.2, Seen = 260 } -- seconds a flask lasts; Seen = how far beasts notice it
 
 -- Kit works from the pack; the best of each kind counts.
 Config.Kit = {
@@ -117,7 +118,7 @@ Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashor
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
 Config.Look = {
 	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
-	Clear = 0.07, -- share of the sight that is clear; from there the water thickens to one flat colour
+	EyesRange = 60, EyesNight = 0.35, -- how far that faint light reaches; how much of it is added by night in every water
 	Range = 320, -- finds, weed and eels are only drawn this near
 	LightUpTo = 1, -- quality levels 0 to this one stand the light version of a place (<model>_Low), where there is one
 	Fade = 0.35, -- seconds for the eye to change between air and water

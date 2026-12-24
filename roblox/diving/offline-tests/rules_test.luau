@@ -146,3 +146,17 @@ for _, r in Items.Recipes do
 	for _, m in r.materials do check(Items.Items[m[1]] or KNOWN[m[1]], "material " .. m[1]) end
 end
 for id in Items.Items do check((Items.Value[id] or 0) > 0, "value of " .. id) end
+
+-- told to turn back, a diver who then swims straight up gets to the air; and the word comes long before the chest burns
+for _, kit in { env({}).kit, skins } do for _, goal in { 25, 60, 110, 178 } do
+	local s, e, y, told, turnedAt = Rules.new(0), env({ kit = kit }), 0, false, 0
+	for _ = 1, 4000 do
+		told = told or s.breath < Rules.way(s, e) * Config.Breath.Turn.Share + Config.Breath.Turn.Spare
+		if told and turnedAt == 0 then turnedAt = y end
+		y = if told then y - Config.Move.Under * Rules.speed(s) * 0.1 else math.min(goal, y + Config.Move.Under * 0.1)
+		if y <= 0 then break end
+		e.depth = y Rules.step(s, e, 0.1)
+		check(s.breath > 0, ("alive on the way up from %d"):format(turnedAt))
+	end
+	check(told, "told")
+end end

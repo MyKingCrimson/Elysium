@@ -32,7 +32,7 @@ From a ship everything takes on the water's colour by the sea's rule (`SeaClear.
 `DiveEel`: the moray, moved by `ReplicatedStorage.MorayMotion` (from PR 53, unchanged; needs MotionMath, StrikeFlow, BoneRig). The server judges the bite when the mouth arrives.
 
 ## The water's look
-After the user's words of 24 December (Abzû, Sea of Thieves; subtle, never quite clear): near things clear, then the water thickens to one flat colour (`Look.Clear`, `Bands.sight`), few but broad bands of light, a strong colour for each of the four waters (`ElysiumTheme.Dive.Bands`).
+After the user's words of 24 December (Abzû, Sea of Thieves; subtle, never quite clear): near things clear, then the water thickens to one flat colour (`Bands.clear`, `Bands.sight`), few but broad bands of light, a strong colour for each of the four waters (`ElysiumTheme.Dive.Bands`).
 
 ## Not done
 - The models are not imported yet; until then the places stand as plain shapes.

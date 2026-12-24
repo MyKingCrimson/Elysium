@@ -20,6 +20,7 @@ local gui: ScreenGui
 local breath: any, cold: any
 local waterName: TextLabel, depthText: TextLabel, line: TextLabel, given: TextLabel
 local buttons: Frame
+local linePlate: Frame -- under the warning, so that it is read against any water
 local wait, said, saidUntil = 0, "", 0
 local low = false
 
@@ -41,6 +42,8 @@ local function warning(v: any): string
 		return ("The water pushes you out. %s is still here."):format(v.held)
 	elseif v.under and v.breath <= 0 then
 		return "Up. Now."
+	elseif v.turn then
+		return if v.squeezed > 0 then "Turn back now. You are too deep for these lungs." else "Turn back now. This breath only just reaches the air."
 	elseif v.squeezed > Config.Pressure.HurtFrom then
 		return "Your ribs are giving way."
 	elseif v.under and v.breath < v.full * Config.Breath.Low then
@@ -70,7 +73,7 @@ function Hud.step(dt: number, v: any)
 	wait = STEP
 	local share = v.breath / math.max(v.full, 1)
 	breath.set(share)
-	local isLow = v.under and share < Config.Breath.Low
+	local isLow = v.turn or v.under and share < Config.Breath.Low
 	if isLow ~= low then
 		low = isLow
 		breath.fill.BackgroundColor3 = if low then DIVE.Low else DIVE.Breath
@@ -80,6 +83,8 @@ function Hud.step(dt: number, v: any)
 	set(waterName, Config.Bands[(Rules.band(v.depth))].name)
 	set(depthText, tostring(math.floor(v.depth + 0.5)))
 	set(line, warning(v))
+	linePlate.Visible = line.Text ~= ""
+	linePlate.BackgroundTransparency = if v.turn then PLATE * (0.5 + 0.5 * math.cos(os.clock() * 6)) else PLATE -- the one that saves a life beats like a heart
 	local left = Config.Given.Finds - v.taken
 	set(given, if v.taken == 0 then "" elseif left > 0 then ("%d more is given"):format(left) elseif left == 0 then "No more is given" else ("%d more than was given"):format(-left))
 	buttons.Visible = UI.isTouch() and v.swimming
@@ -106,6 +111,7 @@ function Hud.start(on: { up: (boolean) -> (), down: (boolean) -> (), strong: () 
 	local box = UI.new("Frame", { BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -BOTTOM), Size = UDim2.fromOffset(WIDTH, 92), Parent = root })
 	-- a dark plate, so the words stand out against bright water and pale sand
 	UI.new("Frame", { BackgroundColor3 = UI.Theme.Color.HudPlate, BackgroundTransparency = PLATE, Position = UDim2.fromOffset(-12, -6), Size = UDim2.new(1, 24, 0, 60), ZIndex = 0, Parent = box })
+	linePlate = UI.new("Frame", { BackgroundColor3 = UI.Theme.Color.HudPlate, BackgroundTransparency = PLATE, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -8), Size = UDim2.fromOffset(WIDTH + 40, 30), Visible = false, ZIndex = 0, Parent = box })
 	line = UI.text("Prose", "", { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0, -6), Size = UDim2.fromOffset(WIDTH + 200, 30), TextXAlignment = Enum.TextXAlignment.Center, Parent = box })
 	waterName = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 22), Parent = box })
 	depthText = UI.text("HudValue", "", { AnchorPoint = Vector2.new(1, 0), Position = UDim2.fromScale(1, 0), Size = UDim2.new(0.4, 0, 0, 22), TextXAlignment = Enum.TextXAlignment.Right, Parent = box })

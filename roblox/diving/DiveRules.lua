@@ -2,7 +2,8 @@
 -- Purpose: what the water does to a body: breath, cold, pressure, weight, the measure of what is given. Pure numbers, no instances.
 -- Dependencies: DiveConfig.
 -- Public: new(vigor), step(state, env, dt) -> harm (share of full health lost), band(depth) -> index, share; limit(kit), kit(counts) -> Kit,
---   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), kick(state) -> boolean, full(state).
+--   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), kick(state) -> boolean, full(state),
+--   way(state, env) -> breath the way up to the air costs from here.
 
 local Config = require("./DiveConfig")
 local B, P, C, W = Config.Breath, Config.Pressure, Config.Cold, Config.Weight
@@ -110,6 +111,15 @@ function Rules.step(s: State, env: Env, dt: number): number
 		s.breath = math.min(full, s.breath + full / (if env.byShip then B.RefillByShip else B.Refill) * dt)
 	end
 	return harm
+end
+
+-- What the straight way up costs, in seconds of breath, with quiet strokes. Deep down that is far more than the clock says, because every breath is shorter there.
+function Rules.way(s: State, env: Env): number
+	local limit, speed = Rules.limit(env.kit, env.press), Config.Move.Under * Rules.speed(s)
+	local near = math.min(env.depth, limit)
+	local squeezed = env.depth - near
+	local deep = if squeezed > 0 then P.Breath / math.log(2) * (2 ^ (squeezed / P.Breath) - 1) else 0
+	return (near + deep) / speed * B.Swim * env.breath
 end
 
 -- Falling (below 0) or rising of a body that does nothing.

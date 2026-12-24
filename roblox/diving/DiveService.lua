@@ -231,11 +231,11 @@ local function swim(player: Player, dt: number, now: number)
 	local deep = surface - feet
 	-- lying in the water the feet are not under the middle: the depth of the middle counts once afloat
 	local afloat = deep > MOVE.Enter
-	if d.wet then
+	if d.wet or not afloat and p.Y < surface + 0.5 then -- whoever dropped in upright rides at the surface before the next look, and is never seen this deep
 		rays.FilterDescendantsInstances = { d.char }
 		local ground = workspace:Raycast(p, Vector3.new(0, -9, 0), rays)
 		local floor = math.max(floorAt(p.X, p.Z), if ground then ground.Position.Y else -math.huge)
-		afloat = p.Y < surface + 3 and surface - floor > MOVE.Leave
+		afloat = p.Y < surface + 3 and surface - floor > (if d.wet then MOVE.Leave else MOVE.Enter)
 	end
 	local ships = neighbour("ShipService")
 	if afloat and ships and ships.riderAt(player) then
@@ -875,7 +875,9 @@ function ADMIN.floor(_, d, id)
 	end
 	local x, z = Sites.place(site, 0, site.radius * 0.5)
 	d.char:PivotTo(CFrame.new(x, site.floor + 10, z))
-	return "You stand before " .. site.name .. "."
+	d.rules.breath = Rules.full(d.rules)
+	d.tellAt = 0
+	return if -site.floor > Rules.limit(d.env.kit, d.env.press) + Config.Pressure.Breath then ("%s is %d studs down. Bare lungs last seconds here: take the Diver's kit first."):format(site.name, -site.floor) else "You stand before " .. site.name .. "."
 end
 function ADMIN.finds()
 	table.clear(spent)

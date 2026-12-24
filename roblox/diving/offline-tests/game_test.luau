@@ -245,6 +245,37 @@ do
 	there = level(3) check(there:FindFirstChild("Stone") and not there:FindFirstChild("Few"), "full on high")
 	find:Destroy()
 end
+-- put straight at the surface (F2 "Above", a fall between two looks) the server sees a swimmer too, at high water as well
+do
+	local hook = SS:FindFirstChild("DiveAdmin")
+	for k = 0, 6 do
+		root.CFrame = CFrame.new(0, 400, 0) go(4)
+		check(char:GetAttribute("SeaSwim") ~= true and not Service.state(ME).wet, "dry in the air")
+		clock += 211 * k
+		hook:Invoke("site", ME, "offering")
+		go(3)
+		check(Client.isSwimming() and Service.state(ME).wet and char:GetAttribute("SeaSwim") == true, "both sides know the swimmer")
+		check(Client.pose(char, root, 1 / 30) ~= nil, "a pose")
+	end
+	table.clear(pack.bag) table.clear(pack.bar) go(3)
+	local told = hook:Invoke("floor", ME, "offering") check(tostring(told.msg):find("Bare lungs"), "warned at the floor of the Offering: " .. tostring(told.msg))
+	go(6, function() return Client.view.turn end) check(Client.view.turn and Client.view.breath > lib("DiveRules").way(Client.view.rules, Service.state(ME).env), ("told to turn back: under %s depth %.0f breath %.1f of %.1f way %.1f"):format(tostring(Client.view.under), Client.view.depth, Client.view.breath, Client.view.full, lib("DiveRules").way(Client.view.rules, Service.state(ME).env)))
+	-- not everybody in the water is afloat: on a deck under the surface's line one stands
+	human.Health = 100
+end
+-- the deep is dark, not black: what the screen shows of the water itself, by day and by night
+do
+	local Look, L, cam = lib("DiveLook"), services.Lighting, workspace.CurrentCamera
+	local colour = L:FindFirstChild("DiveColour")
+	for _, hour in { 0, 12 } do for depth = 5, 185, 20 do
+		L.ClockTime = hour cam.CFrame = CFrame.new(7077, -depth, 13775)
+		for _ = 1, 10 do Look.step(0.1, true, depth, clock) end
+		local function shown(k) return (L.FogColor[k] * colour.TintColor[k] + colour.Brightness - 0.5) * (1 + colour.Contrast) + 0.5 end
+		local lum = 0.3 * shown("R") + 0.59 * shown("G") + 0.11 * shown("B")
+		check(lum > 0.04, ("nothing to see at %d by hour %d: %.3f"):format(depth, hour, lum))
+		if depth > 130 then check(lum < 0.2, "the deep stays dark: " .. lum) end
+	end end
+end
 -- everything sleeps when nobody is there
 char:Destroy() ME.Character = nil
 local parts = KEEPS.Model

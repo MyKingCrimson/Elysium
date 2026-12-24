@@ -28,6 +28,7 @@ local colour: ColorCorrectionEffect?
 local muffle: EqualizerSoundEffect?
 local wall: MeshPart?
 local motes: ParticleEmitter?
+local eyes: PointLight? -- so faint that it only gives shapes back
 local nest: Part? -- an unseen part at the eye that carries motes and shafts
 local shafts: { { beam: Beam, a: Attachment, b: Attachment, x: number, z: number, at: number } } = {}
 
@@ -151,8 +152,10 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		local k = shown
 		colour.TintColor = Color3.new(1, 1, 1):Lerp(mix(depth, "tint"), k)
 		colour.Saturation = 0.04 * k
-		colour.Brightness = -0.1 * (1 - light) * k
-		colour.Contrast = 0.08 * k
+		-- darkest in the middle waters: at the bottom the picture is dark already, and any more would leave nothing to see
+		local left = number(depth, "light")
+		colour.Brightness = -0.2 * (1 - left) * left * k
+		colour.Contrast = 0.08 * math.min(1, left * 2) * k
 	end
 	if muffle then
 		muffle.Enabled = true
@@ -167,15 +170,18 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 	if own then
 		fog = fog:Lerp(own, 0.3 * number(depth, "light"))
 	end
-	fog = Color3.new(0, 0, 0):Lerp(fog, 0.25 + 0.75 * sun)
+	fog = Color3.new(0, 0, 0):Lerp(fog, 1 - 0.75 * (1 - sun) * number(depth, "light")) -- night takes nothing from water the day never reached
 	local sight = number(depth, "sight") * (0.7 + 0.3 * sun)
-	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, sight * LOOK.Clear, sight
+	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, sight * number(depth, "clear"), sight
 	if wall then
 		wall.Color = fog
 		wall.CFrame = CFrame.new(eye.X, eye.Y + math.min(0, depth - WALL.Up + 6), eye.Z)
 	end
 	if nest then
 		nest.CFrame = CFrame.new(eye)
+		if eyes then
+			eyes.Brightness = number(depth, "eyes") + LOOK.EyesNight * (1 - sun)
+		end
 		stepShafts(eye, now, light, mix(depth, "shaft"))
 	end
 end
@@ -223,6 +229,10 @@ function Look.start()
 	p.Shape, p.ShapeStyle = Enum.ParticleEmitterShape.Box, Enum.ParticleEmitterShapeStyle.Volume
 	p.Parent = n
 	motes = p
+	local l = Instance.new("PointLight")
+	l.Color, l.Range, l.Brightness, l.Shadows = Theme.Dive.Eyes, LOOK.EyesRange, 0, false
+	l.Parent = n
+	eyes = l
 	build(Quality.GetLevel())
 	Quality.OnChanged(build)
 	task.spawn(function()
