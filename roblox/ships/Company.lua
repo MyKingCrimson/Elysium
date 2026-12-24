@@ -710,7 +710,7 @@ end
 
 -- A blow took `share` of the whole hull (after bracing). Some of the hands go with it. Returns how many.
 function Company.struck(c: C, share: number, stats: Stats, out: { any }): number
-	c.hurt += Company.quarters(c) * R.Losses * share * (stats.losses or 1)
+	c.hurt += Company.quarters(c) * R.Losses * min(share, 1) * (stats.losses or 1)
 	local n = min(floor(c.hurt), c.hands)
 	c.hurt -= floor(c.hurt)
 	if n > 0 then

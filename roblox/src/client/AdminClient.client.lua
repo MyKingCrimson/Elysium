@@ -591,7 +591,7 @@ local function build()
 		for _, id in ipairs(shipConfig.HullOrder) do
 			row(cl, "Own: " .. shipConfig.Hulls[id].name, nil, "YOURS, WHOLE, WITH A FULL CREW", { tool("Take", "ship", { id = id }, 80, "primary") }, nextO())
 		end
-		row(cl, "Crew and hold", nil, "FULL HANDS, STORES, OIL, TIMBER, CLOTH; UPGRADES ONE LEVEL UP; THREE ENTRIES IN THE LOG", {
+		row(cl, "Crew and hold", nil, "FILL HANDS AND HOLD; EVERY UPGRADE ON OR OFF; FIVE MORE PAGES IN THE LOG", {
 			tool("Fill", "fill"), tool("Upgrade", "level"), tool("Log", "log"),
 		}, nextO())
 		row(cl, "Dread", nil, "HOW AFRAID THE CREW IS, 0 TO 100", { tool("-25", "dread", { by = -25 }, 64), tool("+25", "dread", { by = 25 }, 64) }, nextO())

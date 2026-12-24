@@ -1,0 +1,24 @@
+"""Runs service_test.luau: the server modules as they are, on ui-lab/roblox_stub.luau. Usage: python3 roblox/ships/offline-tests/run_service.py"""
+import os, subprocess, sys, tempfile
+HERE = os.path.dirname(os.path.abspath(__file__)); SHIPS = os.path.dirname(HERE)
+read = lambda p: open(p, encoding='utf-8').read().replace('--!strict', '')
+wrap = lambda s: '(function()\n' + s + '\nend)'
+out = [read(SHIPS + '/ui-lab/roblox_stub.luau').replace('function require(module)\n', 'function require(module)\n\tif type(module) == "string" then module = { Name = module:match("[%w_]+$") } end\n')]
+out.append('CLOCK = 1000 os = setmetatable({ clock = function() return CLOCK end, time = function() return math.floor(CLOCK) end }, { __index = os }) rawset(workspace, "GetServerTimeNow", function() return CLOCK end)')
+shared = ['ShipConfig', 'ShipSim', 'ShipGunnery', 'ShipDamage', 'ShipWorld', 'ShipCaptain', 'ShipDeck', 'CompanyData', 'Company']
+for n in shared + ['ShipService', 'CompanyService']:
+    out.append('MODS[%r] = %s' % (n, wrap(read(SHIPS + '/' + n + '.lua'))))
+out.append('''do -- where each one lives in the game
+	local rs, sss = game:GetService("ReplicatedStorage"), game:GetService("ServerScriptService")
+	local ships = Instance.new("Folder", rs) ships.Name = "Ships"
+	for _, n in {%s} do rs:FindFirstChild(n).Parent = ships end
+	MODS.CraftService = true
+	for _, n in { "ShipService", "CompanyService", "CraftService" } do rs:FindFirstChild(n).Parent = sss end
+	game:GetService("Lighting").ClockTime = 12
+end''' % ', '.join('"%s"' % n for n in shared))
+out.append('STAND = ' + wrap(read(HERE + '/sea_standin.lua')) + '()')
+out.append('''MODS.Sea = function() local s = STAND.make("rough")
+	return { height = s.height, bed = s.ground, current = s.current or function() return 0, 0 end, depth = function() return 60 end, deepness = function() return 0.6 end, shore = function() return 200, 1, 0 end, region = function() return "orchard", 1 end } end''')
+out.append(read(HERE + '/service_test.luau'))
+f = os.path.join(tempfile.mkdtemp(), 'service.luau'); open(f, 'w').write('\n'.join(out))
+r = subprocess.run(['luau', f], capture_output=True, text=True); print(r.stdout + r.stderr); print(f if r.returncode else ''); sys.exit(r.returncode or 'ALL OK' not in r.stdout)

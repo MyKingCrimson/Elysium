@@ -4751,7 +4751,7 @@ end
 
 -- A blow took `share` of the whole hull (after bracing). Some of the hands go with it. Returns how many.
 function Company.struck(c: C, share: number, stats: Stats, out: { any }): number
-	c.hurt += Company.quarters(c) * R.Losses * share * (stats.losses or 1)
+	c.hurt += Company.quarters(c) * R.Losses * min(share, 1) * (stats.losses or 1)
 	local n = min(floor(c.hurt), c.hands)
 	c.hurt -= floor(c.hurt)
 	if n > 0 then
@@ -6239,11 +6239,11 @@ end
 
 ---------------------------------------------------------------------- for other systems
 
-export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: number }?, home: any?, hp: number?, sl: number?, spend: ((string) -> boolean)? }
+export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: number }?, home: any?, hp: number?, sl: number?, spend: ((string) -> boolean)?, fit: { string }? }
 function ShipService.spawn(hullId: string, position: Vector3, yaw: number, opts: SpawnOpts?): any
 	local o: any = opts or {}
 	local captain = o.npc and ShipCaptain.new(world, { home = o.home }) or nil
-	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats, hp = o.hp, sl = o.sl, spend = o.spend })
+	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats, hp = o.hp, sl = o.sl, spend = o.spend, fit = o.fit })
 end
 
 function ShipService.near(x: number, z: number, radius: number): { any }
@@ -6457,7 +6457,7 @@ local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local R = Data.Rules
 local ASKS = 6 -- requests a second, per player
 local HAVE = { "ShipTimber", "SailCanvas", "WhaleBone", "WhaleSinew", "WhaleOil", "Bar_Iron", "Bar_Copper", "Bar_Lead", "Bar_Silver", "Bandage", "Ration", "PathCoin",
-	"LeviathanRib", "LeviathanFin", "LeviathanVertebra", "LeviathanSinew", "LeviathanTusk", "LeviathanHide", "SeamPlate" }
+	"LeviathanRib", "LeviathanFin", "LeviathanVertebra", "LeviathanSinew", "LeviathanTusk", "LeviathanHide", "SeamPlate", "BogOak", "CopperSheathing", "ShipsBell" }
 
 local Service = {}
 local host: any = nil
@@ -7257,7 +7257,7 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		for _, id in ipairs(shipConfig.HullOrder) do
 			row(cl, "Own: " .. shipConfig.Hulls[id].name, nil, "YOURS, WHOLE, WITH A FULL CREW", { tool("Take", "ship", { id = id }, 80, "primary") }, nextO())
 		end
-		row(cl, "Crew and hold", nil, "FULL HANDS, STORES, OIL, TIMBER, CLOTH; UPGRADES ONE LEVEL UP; THREE ENTRIES IN THE LOG", {
+		row(cl, "Crew and hold", nil, "FILL HANDS AND HOLD; EVERY UPGRADE ON OR OFF; FIVE MORE PAGES IN THE LOG", {
 			tool("Fill", "fill"), tool("Upgrade", "level"), tool("Log", "log"),
 		}, nextO())
 		row(cl, "Dread", nil, "HOW AFRAID THE CREW IS, 0 TO 100", { tool("-25", "dread", { by = -25 }, 64), tool("+25", "dread", { by = 25 }, 64) }, nextO())

@@ -439,11 +439,11 @@ end
 
 ---------------------------------------------------------------------- for other systems
 
-export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: number }?, home: any?, hp: number?, sl: number?, spend: ((string) -> boolean)? }
+export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: number }?, home: any?, hp: number?, sl: number?, spend: ((string) -> boolean)?, fit: { string }? }
 function ShipService.spawn(hullId: string, position: Vector3, yaw: number, opts: SpawnOpts?): any
 	local o: any = opts or {}
 	local captain = o.npc and ShipCaptain.new(world, { home = o.home }) or nil
-	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats, hp = o.hp, sl = o.sl, spend = o.spend })
+	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats, hp = o.hp, sl = o.sl, spend = o.spend, fit = o.fit })
 end
 
 function ShipService.near(x: number, z: number, radius: number): { any }

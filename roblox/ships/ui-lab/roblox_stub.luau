@@ -165,7 +165,7 @@ local function signal()
 	return s
 end
 local SIGNALS = {}
-for name in ("Activated MouseEnter MouseLeave InputBegan InputChanged InputEnded Focused FocusLost SelectionGained SelectionLost Changed Completed ChildAdded ChildRemoved DescendantAdded AncestryChanged Destroying RenderStepped Heartbeat TouchPinch TouchMoved LastInputTypeChanged PlayerRemoving PlayerAdded CharacterAdded Event OnClientEvent GetInstanceAddedSignal"):gmatch("%S+") do SIGNALS[name] = true end
+for name in ("Activated MouseEnter MouseLeave InputBegan InputChanged InputEnded Focused FocusLost SelectionGained SelectionLost Changed Completed ChildAdded ChildRemoved DescendantAdded AncestryChanged Destroying RenderStepped Heartbeat TouchPinch TouchMoved LastInputTypeChanged PlayerRemoving PlayerAdded CharacterAdded Event OnClientEvent OnServerEvent Triggered GetInstanceAddedSignal"):gmatch("%S+") do SIGNALS[name] = true end
 local ISA = {
 	PVInstance = { Part = true, MeshPart = true, Model = true }, BasePart = { Part = true, MeshPart = true, WedgePart = true }, GuiButton = { TextButton = true, ImageButton = true },
 	GuiObject = { Frame = true, TextButton = true, TextLabel = true, TextBox = true, ImageLabel = true, ImageButton = true, ViewportFrame = true, ScrollingFrame = true },
