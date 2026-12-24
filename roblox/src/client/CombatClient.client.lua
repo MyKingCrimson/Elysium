@@ -43,6 +43,7 @@ local STYLES = require(ReplicatedStorage:WaitForChild("FightingStyles"))
 local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))
 local WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade's exact way from it
 local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
+local TRAVEL = require(ReplicatedStorage:WaitForChild("TravelCam")) -- the field of view without the wide roaming view on top
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 -- riding poses, when the horse system is installed
 local RIDING
@@ -527,6 +528,7 @@ local function wireFeet(r, root, hum)
 		FOOTFALL.fire(r.char, side, Vector3.new(x, y - standHeight(hum, root), z), kind, strength)
 	end
 end
+local LEG_BLOWS = { LFoot = true, RFoot = true, LKnee = true, RKnee = true }
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 local clipScratch = {}
 local scratchAngles = { 0, 0, 0 }
@@ -683,8 +685,9 @@ RunService.PreSimulation:Connect(function(dt)
 		local combatW = 1 - (weights.full or 0)
 		local moveW = 1 - r.fullW
 		-- whose legs: the movement layer's (its feet stand on the ground, stance included), a
-		-- clip's while it plays, shared when you strike on the move
-		local wantLegs = full and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
+		-- clip's while it plays, shared when you strike on the move; a kick or knee always has its own
+		local src = r.play and r.play.move and r.play.move.src
+		local wantLegs = (full or src and LEG_BLOWS[src]) and 1 or (r.play and 1 - 0.75 * math.max(weights.move, weights.air * 0.3)) or 0
 		r.legW += (wantLegs - r.legW) * (1 - math.exp(-16 * dt))
 		if math.abs(wantLegs - r.legW) < 0.01 then r.legW = wantLegs end
 		-- the upper body of the stride gives way to an attack so the blade goes where the clip says
@@ -930,12 +933,17 @@ end)
 -- Camera feel
 ---------------------------------------------------------------------------
 local sprintFov = 0
+-- The tween moves a number, not the camera: a tween on the camera could start from the lens of the wide roaming view.
+local eye = Instance.new("NumberValue")
+eye.Value = BASE_FOV
+eye.Changed:Connect(function(value) TRAVEL.setLens(value) end)
+local function easeLens(from, to, info)
+	eye.Value = from
+	TweenService:Create(eye, info, { Value = to }):Play()
+end
 fovKick = function()
-	local cam = workspace.CurrentCamera
-	if not cam then return end
 	local base = BASE_FOV + sprintFov
-	cam.FieldOfView = base + 8
-	TweenService:Create(cam, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out), { FieldOfView = base }):Play()
+	easeLens(base + 8, base, TweenInfo.new(0.35, Enum.EasingStyle.Quad, Enum.EasingDirection.Out))
 end
 
 ---------------------------------------------------------------------------
@@ -951,10 +959,7 @@ local function setSprint(on)
 	sprinting = on
 	remote:FireServer("Sprint", on)
 	sprintFov = on and 6 or 0
-	local cam = workspace.CurrentCamera
-	if cam then
-		TweenService:Create(cam, TweenInfo.new(0.3, Enum.EasingStyle.Sine), { FieldOfView = BASE_FOV + sprintFov }):Play()
-	end
+	easeLens(TRAVEL.lens(), BASE_FOV + sprintFov, TweenInfo.new(0.5, Enum.EasingStyle.Sine, Enum.EasingDirection.InOut))
 end
 
 local function watchSprint(char)
@@ -1253,12 +1258,9 @@ end
 local function act(kind, hold)
 	local r, move = localMove(kind)
 	if r and move then startAttack(r, move, 1, true) end
-	if kind == "Heavy" then
-		heavyDown = hold == true
-		remote:FireServer("Heavy", hold == true)
-	else
-		remote:FireServer(kind)
-	end
+	if kind == "Heavy" then heavyDown = hold == true end
+	local hum = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	remote:FireServer(kind, hold == true, hum ~= nil and hum.FloorMaterial == Enum.Material.Air)
 end
 
 local function doDodge()

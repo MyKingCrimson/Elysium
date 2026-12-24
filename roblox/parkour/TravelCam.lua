@@ -20,7 +20,7 @@ local CFG = {
 	-- the player's own zoom decides how much of this is laid on: nothing when close, less when already far
 	ZoomFrom = 5, ZoomFull = 10, ZoomLess = 20, ZoomNone = 45,
 	-- how fast each thing settles (seconds until nearly there); all of them start and stop softly
-	OpenTime = 4.5, FightTime = 0.8, CloseTime = 2.2, OffsetTime = 2.2,
+	OpenOver = 3.5, OpenTime = 2.8, FightTime = 0.8, CloseTime = 2.2, OffsetTime = 3, -- (OpenOver: the seconds over which the goal itself moves, so the opening starts from nothing)
 	WalkFirst = 2, MoveFrom = 5, -- seconds on the move (faster than MoveFrom studs/s, also on a horse) before the view opens; standing takes the count back at half speed
 	FightHold = 8, -- quiet seconds after a fight before it may open again
 	Roof = 45, RoofHold = 1.2, -- something overhead this near and this long = indoors; a branch or gate in passing changes nothing
@@ -56,6 +56,7 @@ local function smooth(e0: number, e1: number, x: number): number
 end
 
 local open: Glide = { x = 0, v = 0 }
+local aim, backTo = 0, CFG.Back -- the goal of `open` on its way to 1; how far back it stands while roaming
 local back: Glide = { x = CFG.Back, v = 0 }
 local side: Glide = { x = CFG.Side, v = 0 }
 local up: Glide = { x = CFG.Up, v = 0 }
@@ -132,7 +133,7 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	end
 
 	if cam.CameraType ~= Enum.CameraType.Custom then -- a scene or menu holds the camera
-		open.x, open.v, turn.x, turn.v, lastPitch, running, walkedFor = 0, 0, 0, 0, nil, false, 0
+		open.x, open.v, aim, turn.x, turn.v, lastPitch, running, walkedFor = 0, 0, 0, 0, 0, nil, false, 0
 		return
 	end
 	-- it takes a walk to open, but standing still does not close it
@@ -146,7 +147,8 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	end
 	running = on == true
 	local settle = if on then v("OpenTime") elseif calm then v("CloseTime") else v("FightTime")
-	local e = math.clamp(glide(open, if on then 1 else 0, settle, dt), 0, 1)
+	aim = if on then math.min(1, math.max(aim, open.x) + dt / v("OpenOver")) else 0
+	local e = math.clamp(glide(open, aim, settle, dt), 0, 1)
 	local ownZoom = (cam.CFrame.Position - cam.Focus.Position).Magnitude
 	if e < 0.001 then
 		lastPitch, zoom, risen, room.x, room.v = nil, ownZoom, 0, 1, 0
@@ -163,7 +165,8 @@ function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	if parkour then lastParkour = now end
 	local busy = hook or now - lastParkour < v("ParkourHold")
 	local time = v("OffsetTime")
-	glide(back, if char:GetAttribute("Sprinting") == true then v("SprintBack") else v("Back"), time, dt)
+	if moving then backTo = if char:GetAttribute("Sprinting") == true then v("SprintBack") else v("Back") end -- stopping moves nothing
+	glide(back, backTo, time, dt)
 	glide(side, if busy then 0 else v("Side"), time, dt)
 	glide(up, if hook then 0 else v("Up"), time, dt)
 

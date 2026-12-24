@@ -62,6 +62,7 @@ C.Net = {
 	InterpDelay = 0.030, -- (proposed) what clients add on top of ping when drawing others
 	BodyDelay = 0.150, -- (measured Dec 24: 0.15 to 0.17) how late a running player's own body arrives on the server, whatever their ping
 	LeadMax = 4, -- (proposed) studs an attack out of a run is moved ahead for that at most
+	DropMax = 6, -- (proposed) studs an attack out of a jump is moved down for the same delay at most
 	LeadSpeed = 4, -- (proposed) studs/s the body must still be coming forward for it
 	DefenderGrace = 0.150, -- a block, parry or dash is back-dated by the defender's ping, up to this
 	GraceJitter = 0.035, -- (proposed) a hit waits this much longer than the defender's ping for their answer, so an input that arrives a frame or two late still counts
