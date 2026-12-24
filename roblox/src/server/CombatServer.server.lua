@@ -173,7 +173,6 @@ local function flash(f, kind) setTell(f, kind, 0.15) end
 ---------------------------------------------------------------------------
 -- Weapons in the hand
 ---------------------------------------------------------------------------
-local GRIP_OFFSET = KIN.GRIP
 local SHIELD_C0 = CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) * CFrame.new(0, 0, -0.5) -- strapped in front of the left forearm, face forward in the shield guard
 local SHEATH_C0 = CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)) -- through the belt at the left, mouth forward where the right hand can draw
 
@@ -213,7 +212,7 @@ local function giveWeapon(char, name)
 	if not (hand and template) then return end
 	local model = template:Clone()
 	model:SetAttribute("WeaponName", name)
-	local c0 = GRIP_OFFSET * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
+	local c0 = KIN.held(def) * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
 	attach(char, model, "EquippedWeapon", hand, c0)
 	local off = def and def.OffHand
 	local offTemplate = off and folder:FindFirstChild(off.Model)

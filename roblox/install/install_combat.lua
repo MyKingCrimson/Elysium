@@ -405,7 +405,14 @@ local STOCK = {
 }
 
 -- The grip sits in the palm; the weapon's +Y (blade) points forward out of the fist.
+-- A two-handed shaft lies under both palms (deeper it runs through the left forearm); a one-handed grip sits inside the fist.
 K.GRIP = CFrame.new(0, -0.25, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+K.FIST = CFrame.new(0, -0.14, 0) * CFrame.Angles(-math.pi / 2, 0, 0)
+
+-- Where a weapon (WeaponData entry) is held in the hand. Every weapon in a hand is placed with this, on the server and here.
+function K.held(wdef)
+	return if wdef and not wdef.LeftHand then K.FIST else K.GRIP
+end
 
 local ID = CFrame.identity
 local ZERO = { 0, 0, 0 }
@@ -491,11 +498,11 @@ function K.part(rig, pose, key)
 end
 
 -- The weapon's grip frame in root space. hand: "R" or "L".
--- grip: optional per-weapon CFrame offset; roll: degrees about the blade axis.
-function K.grip(rig, pose, hand, grip, roll, cache)
+-- wdef: WeaponData entry, optional; roll: degrees about the blade axis.
+function K.grip(rig, pose, hand, wdef, roll, cache)
 	local h = partCF(rig, pose, hand == "L" and "LW" or "RW", cache or {})
-	local cf = h * K.GRIP
-	if grip then cf = cf * grip end
+	local cf = h * K.held(wdef)
+	if wdef and wdef.GripCF then cf = cf * wdef.GripCF end
 	if roll and roll ~= 0 then cf = cf * CFrame.Angles(0, math.rad(roll), 0) end
 	return cf
 end
@@ -504,7 +511,7 @@ end
 -- base and tip of the striking length, blade axis, edge direction.
 -- wdef: WeaponData entry (Reach, Butt, Edge, GripCF); hand "R"/"L".
 function K.blade(rig, pose, wdef, hand, roll)
-	local g = K.grip(rig, pose, hand, wdef and wdef.GripCF, (roll or 0) + (wdef and wdef.GripRoll or 0))
+	local g = K.grip(rig, pose, hand, wdef, (roll or 0) + (wdef and wdef.GripRoll or 0))
 	local reach = (wdef and wdef.Reach or 3) * (rig.scale or 1)
 	local from = (wdef and wdef.StrikeFrom or 0.2) * reach
 	local up = g.UpVector
@@ -12069,7 +12076,6 @@ local function flash(f, kind) setTell(f, kind, 0.15) end
 ---------------------------------------------------------------------------
 -- Weapons in the hand
 ---------------------------------------------------------------------------
-local GRIP_OFFSET = KIN.GRIP
 local SHIELD_C0 = CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) * CFrame.new(0, 0, -0.5) -- strapped in front of the left forearm, face forward in the shield guard
 local SHEATH_C0 = CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)) -- through the belt at the left, mouth forward where the right hand can draw
 
@@ -12109,7 +12115,7 @@ local function giveWeapon(char, name)
 	if not (hand and template) then return end
 	local model = template:Clone()
 	model:SetAttribute("WeaponName", name)
-	local c0 = GRIP_OFFSET * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
+	local c0 = KIN.held(def) * (def and def.GripCF or CFrame.identity) * CFrame.Angles(0, math.rad(def and def.GripRoll or 0), 0)
 	attach(char, model, "EquippedWeapon", hand, c0)
 	local off = def and def.OffHand
 	local offTemplate = off and folder:FindFirstChild(off.Model)
