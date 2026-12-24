@@ -270,12 +270,16 @@ UI.Sky = {
 	MistSkyOn = true,
 	-- BEGIN MIST SKIES (generated)
 	MistSkies = {
-		ClearDawn = { Lf = "rbxassetid://133955957613749", Bk = "rbxassetid://111527219458835", Rt = "rbxassetid://138819575527788", Ft = "rbxassetid://82401807157243", Up = "rbxassetid://104491257465344", Haze = hex("#DDBEC6"), Cloud = hex("#FBDCC0"), SunAt = 45 },
+		ClearDawn = { Lf = "rbxassetid://98541687206001", Bk = "rbxassetid://139801891925105", Rt = "rbxassetid://86312418831536", Ft = "rbxassetid://139776911352257", Up = "rbxassetid://88987853104493", Haze = hex("#DDBEC6"), Cloud = hex("#FBDCC0"), SunAt = 45 },
 		ClearDay = { Lf = "rbxassetid://71310200564649", Bk = "rbxassetid://98357511775172", Rt = "rbxassetid://102620365402678", Ft = "rbxassetid://96291674584304", Up = "rbxassetid://110533616080710", Haze = hex("#DACEDA"), Cloud = hex("#FAEBD8") },
+		ClearDusk = { Lf = "rbxassetid://115935363172340", Bk = "rbxassetid://113805714383324", Rt = "rbxassetid://87517789713662", Ft = "rbxassetid://106287743419844", Up = "rbxassetid://120619048727451", Haze = hex("#C5B1A9"), Cloud = hex("#D0D0BC"), SunAt = 238, HazeSun = hex("#FAB689"), HazeAway = hex("#91ACCA") },
 		ClearNight = { Lf = "rbxassetid://71304353931598", Bk = "rbxassetid://123150287864566", Rt = "rbxassetid://103602777548815", Ft = "rbxassetid://91037204037621", Up = "rbxassetid://93804990711269", Haze = hex("#33276A"), Cloud = hex("#8478C8") },
 		CloudyDawn = { Lf = "rbxassetid://125305354472679", Bk = "rbxassetid://132294323697561", Rt = "rbxassetid://83743842803272", Ft = "rbxassetid://70934275640185", Up = "rbxassetid://113074170011872", Haze = hex("#D2B6C4"), Cloud = hex("#F6D6C0") },
 		CloudyDay = { Lf = "rbxassetid://73371094608127", Bk = "rbxassetid://140283558177766", Rt = "rbxassetid://84736971903438", Ft = "rbxassetid://135365601380920", Up = "rbxassetid://93864880674409", Haze = hex("#CCC0D2"), Cloud = hex("#F4E5D4") },
+		CloudyDusk = { Lf = "rbxassetid://110494001806387", Bk = "rbxassetid://115688802901830", Rt = "rbxassetid://135891570054438", Ft = "rbxassetid://89059227591407", Up = "rbxassetid://132062784585187", Haze = hex("#B7A8A4"), Cloud = hex("#CCC6B4"), SunAt = 222, HazeSun = hex("#E7AB86"), HazeAway = hex("#88A6C3") },
 		FullMoon = { Lf = "rbxassetid://134162339192073", Bk = "rbxassetid://120434964805257", Rt = "rbxassetid://105828540361926", Ft = "rbxassetid://101034095151790", Up = "rbxassetid://88558812170781", Haze = hex("#443E88"), Cloud = hex("#C8C4F0") },
+		StormDawn = { Lf = "rbxassetid://129443196182223", Bk = "rbxassetid://120741709273414", Rt = "rbxassetid://115747777766067", Ft = "rbxassetid://115146424395684", Up = "rbxassetid://97258428837860", Haze = hex("#74767E"), Cloud = hex("#8A8A90"), RainAt = 290 },
+		StormDay = { Lf = "rbxassetid://132081307284662", Bk = "rbxassetid://96089882070307", Rt = "rbxassetid://88340865799333", Ft = "rbxassetid://106348892568883", Up = "rbxassetid://99705693428600", Haze = hex("#626B76"), Cloud = hex("#767F8A"), RainAt = 290 },
 	},
 	-- END MIST SKIES
 	-- BEGIN CLOUD CARDS (generated)
