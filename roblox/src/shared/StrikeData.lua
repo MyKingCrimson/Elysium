@@ -20,7 +20,6 @@ local StrikeData = {
 		Spark = 107653231548236, -- [spark_leaf.png]
 		Splatter = 138570541373044, -- [blood_sheet.png] 2x2 flipbook
 		Dust = 102767354141270, -- [dust_puff.png]
-		Ring = 94117677791162, -- [fx_ring.png] the ring a thrust punches through the air
 		Cracks = { 87050333700622, 85847696455494, 95200348093274 }, -- [crack_1.png, crack_2.png, crack_3.png]
 		-- colourable stroke: white masks of the ink stroke's dark body and light rim, each tinted by Colors (0 = the baked two-value stroke above)
 		InkBody = 108771891169122, -- [ink_body.png]
@@ -78,7 +77,7 @@ local StrikeData = {
 	-- stays where it was cut and dissolves tail first. Thrusts still use the thrust mesh below.
 	-- Which part of the blade's way is the cut (StrikeFX.cutOf); measured on the real moves of 22 weapons (tools: strikeschools/test/moves).
 	Cut = {
-		Speed = 30, -- studs per second the tip must reach (the slowest real thrust peaks at 49, a heavy at 540)
+		Speed = 18, -- studs per second the tip must reach (the slowest real thrust, a dagger's air stab, peaks at 25, a heavy at 540)
 		More = 0.3, -- and, where the animation is known, a further round this share of the move's fastest frame
 		Slow = 0.25, -- share of its fastest speed under which the cut is over
 		Turn = -0.2, -- it is also over once the tip travels this much against its fastest moment (cosine: -0.2 = 102 degrees)
@@ -87,6 +86,7 @@ local StrikeData = {
 		Whirl = 0.9, Round = 150, -- except in a whirl, where the blade keeps circling level (cosine of its turning axis to straight up): so many degrees to each side of that moment
 		Again = 0.3, -- a whirl that goes on at this share of its fastest speed draws its next round as a cut of its own
 		Still = 0.02, Wait = 0.1, -- less than so many studs is a frame without movement, which counts as a stop only after so many seconds
+		Freeze = 0.25, -- where the animation is known, it may stand still this long in the middle of a cut (the longest hit freeze is 0.1)
 		Fine = 6, FineMost = 12, -- a fast blade jumps 90 degrees and more in one frame: its way in between is read from the animation (SwingWay) in so many steps per animation frame, at most so many per frame on screen
 		Step = 25, Way = 2.5, Pivot = 0.9, -- where the animation is not known: an arc round the shoulder (so far over the root) in steps of at most so many degrees and studs
 		Most = 240, -- points kept of one swing
@@ -97,6 +97,7 @@ local StrikeData = {
 		Keys = 8, -- points along the swept path (Keys - 1 beams per layer)
 		Segments = 6, -- Beam.Segments per beam (curve smoothness)
 		Inner = 0, -- where the band starts along the blade (0 = trail base, 1 = tip): the whole blade cuts (critic Dec 17)
+		Tilt = 0.32, -- how far the inner side of a level round is lifted, for each stud of blade (18 degrees), so that it has width from the side
 		Outer = 1.04, -- where it ends: just past the tip, under half a stud (critic Dec 24)
 		Taper = { 0.02, 0.75 }, -- band width share at the tail and at the head (the head is where the blade is); 0.75 keeps the opponent readable through a heavy (critic)
 		TaperCurve = 0.7,
@@ -193,9 +194,8 @@ local StrikeData = {
 			Starburst = { Asset = "Starburst", Star = true, Flipbook = true, Life = { 0.04, 0.04 }, Speed = { 0, 0 }, Spread = 0, Size = { 1.1, 1.3 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
 			Core = { Asset = "Core", Star = true, Flash = true, Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 1.8, 1.8 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
 			Sparks = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 8, 14 }, Spread = 35, Drag = 8, Acceleration = Vector3.zero, Velocity = true, Size = { 0.15, 0 }, Heavy = 1.2, Alpha = { 0, 0.3 }, Count = { [0] = 2, 3, 6, 8 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 }, -- flat short slivers that stay within a body width: a flash, not debris (critic)
-			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.18, 0.22 }, Speed = { 2, 4 }, Spread = 25, Size = { 0.9, 1.3 }, Heavy = 1.25, Alpha = { 0.1, 0.3 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35), ZOffset = 1, Spin = true },
+			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.14, 0.2 }, Speed = { 5, 10 }, Spread = 25, Acceleration = Vector3.new(0, -60, 0), Size = { 0.9, 1.3 }, Heavy = 1.25, Alpha = { 0.1, 0.3 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35), ZOffset = 1, Spin = true },
 			Dust = { Asset = "Dust", Dust = true, Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
-			Ring = { Asset = "Ring", Star = true, Thrust = true, Facing = true, Life = { 0.1, 0.1 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 1.5 }, Heavy = 1, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 }, -- thrusts only; never wider than 1.5 studs or it reads as a target marker (critic Dec 22)
 			-- a finisher's dust column, rising from the ground under the one who fell
 			Column = { Asset = "Dust", Dust = true, Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
 		},
@@ -357,7 +357,7 @@ local StrikeData = {
 		Gravity = 0.55, -- share of workspace.Gravity (drops are a little floaty, so they read)
 		Size = { 0.1, 0.22 },
 		Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35),
-		Splat = { Size = { 0.35, 0.8 }, Thick = 0.03, Darken = 0.75, Stay = 6, Fade = 2 },
+		Splat = { Size = { 0.35, 0.8 }, Thick = 0.03, Darken = 0.75, Stay = 6, Fade = 2, Vary = { 0.55, 1.5 }, Long = { 0.5, 1 }, Join = 0.4 }, -- no two alike: size, width for its length, how often a smaller one runs into it
 		MaxDrops = 30,
 		MaxSplats = { [0] = 3, 6, 10, 14 },
 		Level0Splat = true, -- level 0: no drops, one splat under the hit
@@ -370,14 +370,14 @@ local StrikeData = {
 		Watch = 0.45, -- seconds after the hit a thrown body is followed for a wall
 		Reach = 2.4, -- studs ahead of the body's centre a wall must be
 		FloorAfter = 0.3, -- a knockdown cracks the floor this long after the hit
-		Rays = { 6, 9 },
-		Length = { 1.4, 3.2 }, -- studs per crack ray
+		Painted = false, -- true = the uploaded images (Assets.Cracks); their many thin even legs read as a spider (critic, Dec 24)
+		Rays = { 3, 5 }, Side = { 0.3, 0.6 }, Bend = 38, -- two halves of one long break, the rest side cracks: their share of its length and width; degrees a piece may turn
+		Length = { 1.6, 2.8 }, -- studs per crack ray
 		Bends = 3, -- segments per ray
-		Width = { 0.07, 0.15 },
+		Width = { 0.18, 0.32 },
 		Thick = 0.04,
 		Lift = 0.02, -- studs off the surface
 		Darken = 0.3, -- crack colour: the surface's own, this bright
-		Dent = 0.9, -- diameter of the dark centre (studs)
 		Stay = 14,
 		Fade = 3,
 		Max = { [0] = 2, 3, 6, 10 }, -- level 0 keeps the crack itself (it marks a knockdown); no chips or dust there
@@ -391,10 +391,10 @@ local StrikeData = {
 	-- Chips knocked out of a cracked surface, and a puff of its dust.
 	Debris = {
 		Count = { [0] = 0, 3, 5, 8 },
-		Size = { 0.15, 0.4 },
+		Size = { 0.12, 0.45 }, Flat = { 0.25, 0.5 }, Long = { 0.6, 1.3 }, -- studs; thickness and length for its size
 		Speed = { 8, 16 },
 		Life = 1.1,
-		Dust = { Count = 3, Size = { 1.2, 2.6 }, Life = 0.6, Alpha = 0.45, Color = Theme.Color.Fog, TowardFog = 0.3 }, -- dust = the surface colour lightened toward fog
+		Dust = { Asset = "Dust", Count = { [0] = 0, 0, 3, 4 }, Life = { 0.5, 0.8 }, Speed = { 2, 5 }, Spread = 60, Drag = 3, Acceleration = Vector3.new(0, 1, 0), Size = { 0.9, 2.4 }, Alpha = { 0.55, 1 }, LightInfluence = 1, Spin = true, Color = Theme.Color.Fog, TowardFog = 0.3 }, -- dust = the surface colour lightened toward fog
 	},
 }
 

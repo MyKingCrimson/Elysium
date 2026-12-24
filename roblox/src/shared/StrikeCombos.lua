@@ -87,17 +87,30 @@ end
 -- Fire: a hunger. The cut burns away, the flames jump to the victim and eat outward along the ground, then starve.
 ---------------------------------------------------------------------------
 type Spot = { at: Vector3, field: number, big: boolean, lit: number?, next: number, lasts: number, ash: boolean }
-type Fire = { target: Model, centre: Vector3, hits: number, size: number, steps: { { from: number, to: number, t0: number, seconds: number } }, touch: any, spots: { Spot }, heat: number, last: number, untilT: number, owed: number }
+type Fire = { target: Model, centre: Vector3, hits: number, size: number, steps: { { from: number, to: number, t0: number, seconds: number } }, touch: any, spots: { Spot }, heat: number, last: number, untilT: number, owed: number, tall: number, from: Model? }
 local fires: { [Model]: Fire } = setmetatable({}, { __mode = "k" }) :: any
 local fireCount = 0
 
 local CUT_FLAME = { "LickS" }
 local LICK = { { "LickA" }, { "LickB" } }
 local FLOOR_FLAME = { { "GroundS" }, { "GroundL" } }
+local FLOOR_FOOT = { "GroundFoot" } -- small flames and a low glow in front: no flame shows where it stands
 
-local function flame(row: any, names: { string }, at: Vector3, size: number?)
+-- A flame that is dragged along behind the blade: its foot on the cut, its tip back where the blade came from.
+local function dragged(row: any, at: Vector3, way: Vector3, size: number)
+	local lean = row.CutLean
+	local up = unit(UP * lerp(lean[1], lean[2], math.random()) - way, UP)
+	kit.burst(row, CUT_FLAME, at + up * (row.Puffs[CUT_FLAME[1]].Size[1] * size * 0.34), up, Vector3.zero, 1, size)
+end
+
+-- Many small ones, few large: a row of equal flames reads as candles.
+local function cutSize(row: any): number
+	return lerp(row.CutSize[1], row.CutSize[2], math.random() ^ 1.5)
+end
+
+local function flame(row: any, names: { string }, at: Vector3, size: number?, foot: number?)
 	-- a flame stands on the lower third of its picture
-	kit.burst(row, names, at + UP * (row.Puffs[names[1]].Size[1] * (size or 1) * 0.36), UP, Vector3.zero, 1, size or 1)
+	kit.burst(row, names, at + UP * (row.Puffs[names[1]].Size[1] * (size or 1) * (foot or 0.36)), UP, Vector3.zero, 1, size or 1)
 end
 
 -- WorldTouch owns the burn edge, so that flames stand on the scorch line; without it a plain ragged circle.
@@ -137,6 +150,16 @@ local function scatter(row: any, f: Fire, foot: Vector3, normal: Vector3, far: n
 	end
 end
 
+-- Does a flame here stand between the camera and a fighter?
+local function hides(at: Vector3, eye: Vector3, root: BasePart?): boolean
+	if not root then return false end
+	local to, on = (root.Position - eye) * FLAT, (at - eye) * FLAT
+	local far = to.Magnitude
+	if far < 1e-3 then return false end
+	local along = on:Dot(to) / far
+	return along < far + 0.3 and (on - to * (along / far)).Magnitude < 1.7
+end
+
 local function burn(row: any, f: Fire)
 	kit.shine(row, function(): Vector3?
 		local root = kit.rootOf(f.target)
@@ -163,6 +186,9 @@ local function burn(row: any, f: Fire)
 			end
 			-- on the ground: a spot catches when the front reaches it, burns a while and is ash
 			local reach = reachOf(f, now)
+			local striker = if f.from then kit.rootOf(f.from) else nil
+			local camera = workspace.CurrentCamera
+			local eye = if camera then camera.CFrame.Position else f.centre + UP * 1000
 			for _, spot in f.spots do
 				if spot.field > reach then continue end
 				local lit = spot.lit
@@ -174,8 +200,16 @@ local function burn(row: any, f: Fire)
 				if now - (lit :: number) < spot.lasts then
 					if now >= spot.next then
 						spot.next = now + between(row.Again)
-						local dying = now - (lit :: number) > spot.lasts * 0.55
-						flame(row, FLOOR_FLAME[if spot.big and not dying then 2 else 1], spot.at)
+						if striker and ((striker.Position - spot.at) * FLAT).Magnitude < row.Clear then continue end -- it eats the victim, not the one who struck
+						-- a power move stands tall for a moment, then it is down at the knee
+						local tall = spot.big and now < f.tall and not hides(spot.at, eye, root) and not hides(spot.at, eye, striker)
+						local size = lerp(row.Low[1], row.Low[2], math.random()) * (if now - (lit :: number) > spot.lasts * 0.55 then 0.75 else 1)
+						flame(row, FLOOR_FLAME[if tall then 2 else 1], spot.at, if tall then 1 else size, row.Foot)
+						if spot.big then
+							local near = unit((eye - spot.at) * FLAT, Vector3.xAxis)
+							flame(row, FLOOR_FOOT, spot.at + near * 0.4 + near:Cross(UP) * (math.random() - 0.5), 1, row.Foot)
+							kit.burst(row, { "Bed" }, spot.at + UP * 0.35, UP, Vector3.zero, 1, 1)
+						end
 						if math.random() < 0.3 then kit.burst(row, { "Fly" }, spot.at + UP * 0.5, UP, Vector3.zero, 1, 1) end
 					end
 				elseif not spot.ash then
@@ -199,15 +233,18 @@ local fire = {
 		local row = s.row
 		local before = s.points[#s.points - 1]
 		if not before then return end
-		local step, most = (at - before).Magnitude, row.CutFlames[kit.host.level()] * row.CutEarly
-		local fed = s.flames or 0
-		-- a fast blade is studs further each time: the flames are laid out evenly along the way in between
-		while fed < most and s.travelled >= row.CutEvery * (fed + 2) do
+		local step, most = (at - before).Magnitude, row.CutFlames[kit.host.level()] * row.CutEarly * math.clamp(s.travelled / row.CutLong, 1, 2) -- a whirl has a second round
+		if step < 1e-3 then return end
+		local fed, due, way = s.flames or 0, s.flameAt or 0.3, (at - before) / step
+		-- a fast blade is studs further each time: the flames are laid out along the way in between, each over a third of the last
+		while fed < most and s.travelled >= due do
 			fed += 1
-			-- never in step: a row of equal flames reads as candles
-			local back = (s.travelled - row.CutEvery * (fed + 0.6 + 0.8 * math.random())) / math.max(step, 1e-3)
-			flame(row, CUT_FLAME, at:Lerp(before, math.clamp(back, 0, 1)) - UP * 0.15, between(row.CutSize))
+			local size = cutSize(row)
+			dragged(row, at:Lerp(before, math.clamp((s.travelled - due) / step, 0, 1)), way, size)
+			due += row.Puffs[CUT_FLAME[1]].Size[1] * size * row.CutLap
+			if fed > 2 and math.random() < row.CutGap[1] then due += row.CutGap[2] * (0.6 + 0.8 * math.random()) end
 		end
+		s.flameAt = due
 		s.flames = fed
 	end,
 	-- the cut that was left in the air feeds the rest while it burns away (StrikeFX draws the burning, row.Cut.Burn)
@@ -222,9 +259,11 @@ local fire = {
 				local u = (now - t0) / row.CutFeed
 				while fed < flames * math.min(u, 1) do
 					fed += 1
-					local x = lerp(1, n - 0.01, 0.15 + 0.8 * math.random())
+					-- the start of the cut goes out first: what is still fed is fed near its end
+					local x = lerp(1, n - 0.01, 0.35 + 0.6 * math.random() ^ 0.7)
 					local k = math.floor(x)
-					flame(row, CUT_FLAME, s.points[k]:Lerp(s.points[k + 1], x - k) - UP * 0.15, row.CutSize[1])
+					local a, b = s.points[k], s.points[k + 1]
+					dragged(row, a:Lerp(b, x - k), unit(b - a, UP), row.CutSize[1])
 				end
 				while thrown < embers * math.min(u, 1) do
 					thrown += 1
@@ -254,12 +293,14 @@ local fire = {
 		if not f then
 			if not kit.claim(row) then return end
 			fireCount += 1
-			f = { target = info.target, centre = foot, hits = 0, size = 0, steps = {}, touch = nil, spots = {}, heat = 0.1, last = now, untilT = now, owed = 0 }
+			f = { target = info.target, centre = foot, hits = 0, size = 0, steps = {}, touch = nil, spots = {}, heat = 0.1, last = now, untilT = now, owed = 0, tall = 0, from = info.attacker }
 			fires[info.target] = f
 			burn(row, f)
 		end
 		f.hits += 1
 		f.last = now
+		f.from = info.attacker
+		if big then f.tall = now + row.Tall end
 		f.heat += row.Heat[if big then 3 else math.min(f.hits, 2)]
 		local stage = if big then 3 else math.min(f.hits, 2)
 		local scale = (if soft then 1 else row.Stone) * bulk(root)
@@ -566,7 +607,9 @@ local storm = {
 				local size = lerp(row.Stone[1], row.Stone[2], math.random() ^ 1.8)
 				local home = onSlope(foot, normal, foot.X + math.cos(a) * d, foot.Z + math.sin(a) * d) + UP * (size * 0.3)
 				local part = stonePool:take() :: Part
-				part.Size = Vector3.new(size, size * 0.7, size * 0.85)
+				-- flat, broken shards, no two alike: wedges and corners, never cubes
+				part.Shape = if math.random() < 0.6 then Enum.PartType.CornerWedge else Enum.PartType.Wedge
+				part.Size = Vector3.new(size, size * lerp(0.3, 0.55, math.random()), size * lerp(0.6, 1.3, math.random()))
 				part.Color = row.StoneColor
 				part.Material = row.Material
 				part.Transparency = 0
@@ -587,7 +630,7 @@ local storm = {
 -- Sea: a weight. One sheet of water hangs on the path the blade has travelled, always late; when the blade stops it cannot.
 ---------------------------------------------------------------------------
 type Water = {
-	body: Model, skin: any, template: MeshPart, lip: { any }, crest: { any },
+	body: Model, skin: any, template: MeshPart, lip: { any }, crest: { any }, veins: { { any } },
 	p: { Vector3 }, v: { Vector3 }, path: { Vector3 }, back: number, length: number, fresh: boolean,
 	swings: number, last: number, seen: number, phase: string, since: number,
 	turn: number, own: boolean, from: Vector3, way: Vector3, foot: Vector3, normal: Vector3, size: number, crowns: number, cards: number, landed: number?, landedAt: { [number]: boolean }, sent: boolean,
@@ -815,18 +858,34 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 	-- the pale rim: along the sheet's upper edge on the leash, along the crest as a wave
 	local L = row.Lip
 	if #w.lip > 0 then
-		local alpha = if kit.isNight() then L.Alpha.Night else L.Alpha.Day
-		local leashed = w.phase == "leash"
-		if leashed then
-			local edge = {}
+		local night = kit.isNight()
+		local alpha = if night then L.Alpha.Night else L.Alpha.Day
+		-- a line along the sheet, between its middle and a side; the sheet narrows toward its ends (sea_sheet.py, outline)
+		local function along(side: number, out: number): { Vector3 }
+			local made = {}
 			for i = 1, ALONG do
-				-- the sheet narrows toward its ends (sea_sheet.py, outline)
 				local full = math.max(0, math.sin(math.pi * math.clamp((i - 1) / (ALONG - 1) * 0.8 + 0.02, 0, 1))) ^ 0.62
-				edge[i] = p[(i - 1) * ACROSS + 3]:Lerp(p[(i - 1) * ACROSS + 1], full * 0.95)
+				table.insert(made, p[(i - 1) * ACROSS + 3]:Lerp(p[(i - 1) * ACROSS + side], full * out))
 			end
+			return made
+		end
+		local leashed = w.phase == "leash"
+		if leashed or night then
+			local edge = along(1, 0.95)
 			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number return 1 - (1 - alpha) * shown * s end)
 		else
 			for _, link in w.lip do link.beam.Enabled = false end
+		end
+		for k, links in w.veins do
+			local V = L.Veins
+			-- as a wave the lower one moves out to the far edge, which the crest does not reach
+			kit.lay(links, along(V.Side[k], if leashed or k == 1 then V.Out[k] else 0.95), true, function(s: number): number return V.Width * math.sin(math.pi * (0.06 + 0.88 * s)) end, function(s: number): number
+				-- broken and slowly sliding, as light on water is; a whole line would read as a wire
+				local glint = math.clamp(0.35 + 0.75 * math.sin(s * V.Breaks[k] * 6.28 + k * 2 - now * V.Slide), 0, 1)
+				return 1 - (1 - V.Alpha) * shown * glint * math.sin(math.pi * (0.08 + 0.84 * s))
+			end)
+		end
+		if not leashed then
 			local crest = {}
 			local mid = p[(ALONG - 2) * ACROSS + 3]
 			for j = 1, ACROSS do crest[j] = mid:Lerp(p[(ALONG - 2) * ACROSS + j], 0.8) end
@@ -869,6 +928,7 @@ local function flow(row: any, w: Water)
 		done = function()
 			kit.giveSkin(w.template, w.skin)
 			kit.giveAll(w.lip)
+			for _, links in w.veins do kit.giveAll(links) end
 			kit.giveAll(w.crest)
 			if waters[w.body] == w then waters[w.body] = nil end
 			kit.release(row)
@@ -894,11 +954,18 @@ local sea = {
 		-- a see-through part shows only the painted streaks of a plain texture: the sheet in the place carries them as an overlay on its own colour
 		if not skin.part:FindFirstChildOfClass("SurfaceAppearance") then skin.part.TextureID = kit.image("SeaStrikeSkin") or "" end
 		skin.part.Transparency = 1
-		local lip, crest = {}, {}
+		local lip, crest, veins = {}, {}, {}
 		if kit.host.level() >= row.Lip.From then
 			local pale = row.Lip.Color:Lerp(Color3.new(), 1 - (if kit.isNight() then row.Lip.Dim.Night else row.Lip.Dim.Day))
 			for k = 1, ALONG - 1 do lip[k] = kit.takeLink(kit.image("StrikeGlow"), pale, 0.1, 0.1, 3) end
-			for k = 1, ACROSS - 1 do crest[k] = kit.takeLink(kit.image("StrikeGlow"), pale, 0.1, 0.1, 3) end
+			for k = 1, ACROSS - 1 do crest[k] = kit.takeLink(kit.image("StrikeGlow"), pale, 0.1, row.Lip.Over, 3) end
+			if kit.isNight() then
+				-- by night the streaks of the water carry a little light too: the edge alone does not show its body
+				for k in row.Lip.Veins.Side do
+					veins[k] = {}
+					for i = 1, ALONG - 1 do veins[k][i] = kit.takeLink(nil, row.Lip.Veins.Color, 0.3, row.Lip.Over, 4) end
+				end
+			end
 			for _, links in { lip, crest } do
 				for _, link in links do link.beam.Texture = "" end -- a plain soft line; its width does the drawing
 			end
@@ -906,7 +973,7 @@ local sea = {
 		local at = s.points[1] or s.body:GetPivot().Position
 		local tip = s.body:FindFirstChild("TrailTip", true)
 		local made: Water = {
-			body = s.body, skin = skin, template = template, lip = lip, crest = crest, p = table.create(ALONG * ACROSS, at), v = table.create(ALONG * ACROSS, Vector3.zero), path = {}, back = 0, length = 0, fresh = false,
+			body = s.body, skin = skin, template = template, lip = lip, crest = crest, veins = veins, p = table.create(ALONG * ACROSS, at), v = table.create(ALONG * ACROSS, Vector3.zero), path = {}, back = 0, length = 0, fresh = false,
 			swings = 1, last = now, seen = 0, phase = "leash", since = now, turn = 1, own = kit.isMe(s.body), from = at, way = Vector3.zero, foot = at, normal = UP, size = 1,
 			crowns = row.Puffs.Crown.Count[kit.host.level()], cards = row.Cards[kit.host.level()], landed = nil, landedAt = {}, sent = false,
 			tip = if tip and tip:IsA("Attachment") then tip else nil, swing = s,

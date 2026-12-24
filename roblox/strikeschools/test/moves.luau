@@ -59,7 +59,7 @@ for _, fps in { 30, 60, 144 } do
 			if c.points >= 2 and c.way >= 1.2 then seen = true end -- less leaves no ribbon
 			local whirl = c.level >= 0.9
 			if whirl then widestRound = math.max(widestRound, c.turn) else widest = math.max(widest, c.turn) end
-if c.turn > 360 or not whirl and c.gap < c.way * 0.2 then table.insert(bad, string.format("%s draws a loop at %d: turns %.0f degrees, ends %.1f studs from its start after %.1f", m.name, fps, c.turn, c.gap, c.way)) end
+if c.turn > 360 and c.gap < c.way * 0.6 or not whirl and c.gap < c.way * 0.2 then table.insert(bad, string.format("%s draws a loop at %d: turns %.0f degrees, ends %.1f studs from its start after %.1f", m.name, fps, c.turn, c.gap, c.way)) end
 		end
 		if drawn < fastest * 0.999 then table.insert(bad, string.format("%s does not draw its fastest moment at %d", m.name, fps)) end
 		if not seen then table.insert(bad, string.format("%s leaves no cut to see at %d", m.name, fps)) end

@@ -7,6 +7,7 @@ a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); 
 a.add_argument('--view', default=''); a.add_argument('--t', default='0,0.05,0.1,0.18,0.25,0.35,0.45,0.6'); a.add_argument('--fps', type=int, default=60); a.add_argument('--movie', action='store_true')
 a.add_argument('--stab', action='store_true', help='a spear thrust instead of a cut, at 1.3 s when the arm is at rest: contact is --t 0.88')
 a.add_argument('--move', help='a real move of a weapon from ../test/moves/moves.json, such as Sword:SwordHeavy, starting at --t 0.8')
+a.add_argument('--stop', help='with --move: the hit freezes the blade, as <animation frame>:<frames>, such as 33:6')
 a.add_argument('--data', action='store_true', help='only write the frames, no pictures')
 a.add_argument('--grey', action='store_true')
 o = a.parse_args(); SCENE = os.environ.get('SCENE', '/tmp/fx3'); LUAU = os.environ.get('LUAU', '/tmp/luau/luau')
@@ -37,15 +38,18 @@ if o.move:
     span = range(12, min(len(way), round((m['he'] - m['hs'] + 2) * 6) + 1))
     reach = min(span, key=lambda i: min(sum((a + (b - a) * k / 8 - c) ** 2 for a, b, c in zip(way[i][:3], way[i][3:], (.4, 3.8, -4.3))) for k in range(9)))
     swings = ['{from=1.3,hit=%g,to=%g,kind="%s",life=%g}' % (1.3 + reach / 360, 1.3 + len(way) / 360, kind, m['life'])]; path = []
+    held, rest = [float(v) for v in o.stop.split(':')] if o.stop else (1e9, 0); held -= m['hs'] - 2
+    if o.stop: swings = ['{from=1.3,hit=%g,to=%g,kind="%s",life=%g}' % (1.3 + held / 60, 1.3 + len(way) / 360 + rest / 60, kind, m['life'])]
     for f in range(frames):
-        p = way[min(max(round((f / o.fps - 1.3) * 360), 0), len(way) - 1)]
+        at = max((f / o.fps - 1.3) * 60, 0); at = max(held, at - rest) if at > held else at
+        p = way[min(round(at * 6), len(way) - 1)]
         path.append([-p[2], p[1], p[0], -p[5], p[4], p[3]]) # the attacker looks along x here, along -z in the list
     # the stand-in for the combat's SwingWay: the same move, seen from the attacker's root
     seen = ','.join('{%g,%g,%g,%g,%g,%g}' % (p[0], p[1] - 3, p[2], p[3], p[4] - 3, p[5]) for p in way)
-    WAY = ('local P = {%s} local v = Vector3.new return { frame = function() return math.clamp((workspace:GetAttribute("ViewTime") - 1.3) * 60, 0, (#P - 1) / 6) end,'
+    WAY = ('local P = {%s} local v = Vector3.new return { frame = function() local x = (workspace:GetAttribute("ViewTime") - 1.3) * 60 if x > %g then x = math.max(%g, x - %g) end return math.clamp(x, 0, (#P - 1) / 6) end,'
            ' at = function(_, f) local x = math.clamp(f * 6, 0, #P - 1) local a, b, k = P[math.floor(x) + 1], P[math.ceil(x) + 1], x %% 1'
            ' return v(a[1], a[2], a[3]):Lerp(v(b[1], b[2], b[3]), k), v(a[4], a[5], a[6]):Lerp(v(b[4], b[5], b[6]), k) end,'
-           ' clip = function() return P, 0, (#P - 1) / 6 end }') % seen
+           ' clip = function() return P, 0, (#P - 1) / 6 end }') % (seen, held, held, rest)
 def source(name):
     """A module's text; pictures that still have to be uploaded get a made-up number, so that their schools are drawn."""
     import re

@@ -111,8 +111,8 @@ return {
 		Needs = { "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround" }, -- not uploaded = the older look of this school is drawn
 		-- the plain white cut stays in the air and burns away like paper
 		Cut = {
-			Body = S.Cut:Lerp(S.FireHot, 0.35), Rim = S.FireHot, Linger = { 0.2, 0.24 }, Still = true, Width = 0.45, Emission = 0.6,
-			Burn = { Paper = S.Cut:Lerp(S.FireHot, 0.35), Lip = S.FireHot, Hot = S.Fire, Char = S.FireDeep:Lerp(Theme.Color.Bg, 0.6), Grain = 5.3, LipWide = 0.26, CharWide = 0.34 }, -- Grain = how many holes along the cut; shares of a spot's life its glowing lip and its char last
+			Body = S.Cut:Lerp(S.FireHot, 0.35), Rim = S.FireHot, Linger = { 0.32, 0.38 }, Still = true, Width = 0.4, Emission = 0.6,
+			Burn = { Paper = S.Cut:Lerp(S.FireHot, 0.35), Lip = S.FireHot, Hot = S.Fire, Char = S.FireDeep:Lerp(Theme.Color.Bg, 0.6), Grain = 5.3, LipWide = 0.26, CharWide = 0.34, Over = 0.6 }, -- Grain = how many holes along the cut; shares of a spot's life its glowing lip and its char last; the share of Linger after which the paper is gone and only the thin hot edge under the flames is left
 		},
 		Light = { Color = S.Fire:Lerp(S.FireHot, 0.6), Brightness = 1.7, Day = 0.6, Range = 16, Fade = 0.6 },
 		Along = 0.95, Cap = { [0] = 1, 2, 3, 4 },
@@ -124,14 +124,18 @@ return {
 		Burn = { 0.5, 1 }, Again = { 0.42, 0.55 }, -- seconds a spot feeds flames, seconds between two of its flames
 		Body = { [0] = 5, 9, 14, 19 }, Heat = { 0.8, 0.7, 1.1 }, Starve = 0.5, Cool = 1.3, -- flames per second on the victim at full heat; heat a hit adds; seconds after the last hit it starts to starve, heat lost per second then
 		Own = 0.4, -- share of that on the player's own body
-		CutFlames = { [0] = 5, 10, 16, 22 }, CutEmbers = { [0] = 0, 2, 4, 6 }, CutEarly = 0.85, CutEvery = 0.5, CutSize = { 0.5, 1.3 }, CutFeed = 0.06, -- off the burning cut: how many, the share that catches behind the blade, studs of cut for each, how big they are, seconds the rest takes
+		CutFlames = { [0] = 5, 10, 16, 22 }, CutEmbers = { [0] = 0, 2, 4, 6 }, CutEarly = 0.85, CutSize = { 0.5, 1.4 }, CutFeed = 0.06, -- off the burning cut: how many, the share that catches behind the blade, how big they are, seconds the rest takes
+		CutLong = 16, CutLap = 0.6, CutGap = { 0.18, 1.1 }, CutLean = { 0.25, 0.7 }, -- studs of cut that number is for; share of its size after which the next flame stands; how often there is a gap and its studs; how much a flame rises for each stud it is dragged back
+		Tall = 0.25, Low = { 0.7, 1.15 }, Foot = 0.26, Clear = 2.2, -- seconds a power move's fire stands tall; size of the knee-high flames after that; where on its picture a flame meets the ground; studs round the striker that stay free
 		Limbs = { "UpperTorso", "LowerTorso", "RightUpperArm", "LeftUpperArm", "UpperTorso", "Head" },
 		Puffs = {
-			LickS = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.2, 0.3 }, Speed = { 0.4, 1.2 }, Spread = 20, Rise = 2, Drag = 1, Size = { 1.3, 1.1 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } }, -- off the burning cut
+			LickS = { Asset = "FireStrikeLickA", Flipbook = 8, Velocity = true, Life = { 0.22, 0.34 }, Speed = { 1.5, 3 }, Spread = 12, Rise = 3, Drag = 2, Size = { 1.5, 1.2 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } }, -- off the burning cut
 			LickA = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.4, 0.55 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 2.1, 2.3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
 			LickB = { Asset = "FireStrikeLickB", Flipbook = 8, Upright = true, Life = { 0.42, 0.6 }, Speed = { 0.4, 1.2 }, Spread = 15, Rise = 2, Drag = 1, Size = { 2.6, 2.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
-			GroundS = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.6, 0.75 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 1.9, 1.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
-			GroundL = { Asset = "FireStrikeGround", Flipbook = 8, Upright = true, Life = { 0.65, 0.85 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 3.6, 2.8 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
+			GroundS = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.5, 0.7 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 1.9, 1.6 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
+			GroundL = { Asset = "FireStrikeLickB", Flipbook = 8, Upright = true, Life = { 0.3, 0.38 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 4, 3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
+			GroundFoot = { Asset = "FireStrikeLickA", Flipbook = 8, Upright = true, Life = { 0.4, 0.6 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 1, 0.8 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.1, Colors = { S.Cut }, ZOffset = 0.4, Count = { [0] = 0, 1, 1, 1 } },
+			Bed = { Asset = "StrikeGlow", Life = { 0.5, 0.75 }, Speed = { 0, 0.2 }, Spread = 10, Size = { 1.8, 2.2 }, Alpha = { 0.8, 0.95 }, Emission = 0.6, Colors = { S.Fire }, ZOffset = 0.5, Count = { [0] = 0, 1, 1, 1 } }, -- a low glow at their feet
 			Ember = { Asset = "StrikeGlow", Life = { 0.6, 1.3 }, Speed = { 2, 7 }, Spread = 70, Rise = 2, Drag = 1.6, Size = { 0.11, 0.02 }, Alpha = { 0, 0.4 }, Emission = 1, Bright = 2, Colors = { S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 0, 2, 5, 8 } },
 			Fly = { Asset = "StrikeGlow", Life = { 0.6, 1.2 }, Speed = { 1.5, 4 }, Spread = 30, Rise = 1, Drag = 1, Size = { 0.09, 0.02 }, Alpha = { 0, 0.4 }, Emission = 1, Bright = 2, Colors = { S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 0, 0, 1, 1 } },
 			Ash = { Asset = "StrikeGlow", Life = { 1.1, 1.9 }, Speed = { 0.7, 1.8 }, Spread = 25, Rise = 0.3, Size = { 0.1, 0.07 }, Alpha = { 0.2, 0.6 }, Emission = 0, Colors = { S.FireDeep:Lerp(Theme.Color.Bg, 0.75) }, ZOffset = 0.3, Count = { [0] = 0, 0, 1, 1 } },
@@ -146,7 +150,7 @@ return {
 		Delay = { 0.13, 0.27 }, -- seconds from the hit to the bolt: quick, power move. Looks only: the damage is the server's and already done
 		Send = { 0.35, 1 }, ChargeSize = 3.5, BoltSize = { 2, 4.5 },
 		-- stones that lift while it waits
-		Stones = { [0] = 0, 10, 18, 28 }, Stone = { 0.18, 0.62 }, Around = { 0.9, 3.6 }, Lift = { 2.4, 6 }, Fall = 70, Kick = 11, Rest = 0.7, -- edge length, studs from the victim, studs they rise, gravity, sideways push of a power bolt, seconds they lie before they fade
+		Stones = { [0] = 0, 7, 12, 18 }, Stone = { 0.2, 0.75 }, Around = { 0.9, 3.6 }, Lift = { 2.4, 6 }, Fall = 120, Kick = 11, Rest = 0.7, -- edge length, studs from the victim, studs they rise, gravity, sideways push of a power bolt, seconds they lie before they fade
 		StoneColor = Theme.Color.Fog:Lerp(S.Cut, 0.35), Material = Enum.Material.SmoothPlastic, -- the place's painted Slate and Rock turn them into black lumps
 		-- faint threads that feel their way up before a power bolt
 		Leaders = { [0] = 0, 2, 4, 6 }, LeaderAlpha = 0.45, LeaderWidth = 0.14, LeaderHigh = { 1.8, 3.8 },
@@ -181,7 +185,8 @@ return {
 		Profile = { { -3.4, 0.15 }, { -1.9, 0.6 }, { -0.8, 1.6 }, { -0.1, 2.9 }, { 0.5, 4.1 }, { 1.4, 4.9 }, { 2.4, 4.8 }, { 3.1, 4.1 }, { 3.2, 3.2 } }, -- forward, up: tail, back, crest, curling lip
 		Gravity = 46, Rub = 1.8, Lie = 0.35, Sink = 0.5, -- after it breaks: fall, how fast the ground stops it, seconds it lies there, seconds it takes to sink in
 		Send = { Strength = 1, Length = 9, Half = 2.7, Seconds = 0.6 },
-		Lip = { Color = S.SeaFoam, Width = { 0.08, 0.2 }, Alpha = { Day = 0.55, Night = 0.2 }, Dim = { Day = 1, Night = 0.75 }, From = 1 }, -- the pale rim that keeps it readable at night
+		Lip = { Color = S.SeaFoam, Width = { 0.08, 0.2 }, Alpha = { Day = 0.55, Night = 0.2 }, Dim = { Day = 1, Night = 0.8 }, From = 1, Over = 0.7, -- studs the crest and the streaks are drawn in front of the water's thickness
+			Veins = { Side = { 1, 5 }, Out = { 0.45, 0.55 }, Width = 0.15, Alpha = 0.5, Breaks = { 1.7, 1.2 }, Slide = 5, Color = S.SeaPale:Lerp(S.Sea, 0.35) } }, -- at night only -- the pale rim that keeps it readable at night
 		Card = { Element = "SeaCard", Cap = { [0] = 0, 2, 4, 6 }, From = 1, Film = S.SeaDeep, FilmAlpha = 0.6, FoamAlpha = 0.25, Length = { 2.5, 5 }, Slide = 2.4, Seconds = 0.8, Lift = 0.06 }, Cards = { [0] = 0, 1, 2, 3 },
 		Foam = S.SeaFoam,
 		Puffs = {
@@ -306,17 +311,30 @@ end
 -- Fire: a hunger. The cut burns away, the flames jump to the victim and eat outward along the ground, then starve.
 ---------------------------------------------------------------------------
 type Spot = { at: Vector3, field: number, big: boolean, lit: number?, next: number, lasts: number, ash: boolean }
-type Fire = { target: Model, centre: Vector3, hits: number, size: number, steps: { { from: number, to: number, t0: number, seconds: number } }, touch: any, spots: { Spot }, heat: number, last: number, untilT: number, owed: number }
+type Fire = { target: Model, centre: Vector3, hits: number, size: number, steps: { { from: number, to: number, t0: number, seconds: number } }, touch: any, spots: { Spot }, heat: number, last: number, untilT: number, owed: number, tall: number, from: Model? }
 local fires: { [Model]: Fire } = setmetatable({}, { __mode = "k" }) :: any
 local fireCount = 0
 
 local CUT_FLAME = { "LickS" }
 local LICK = { { "LickA" }, { "LickB" } }
 local FLOOR_FLAME = { { "GroundS" }, { "GroundL" } }
+local FLOOR_FOOT = { "GroundFoot" } -- small flames and a low glow in front: no flame shows where it stands
 
-local function flame(row: any, names: { string }, at: Vector3, size: number?)
+-- A flame that is dragged along behind the blade: its foot on the cut, its tip back where the blade came from.
+local function dragged(row: any, at: Vector3, way: Vector3, size: number)
+	local lean = row.CutLean
+	local up = unit(UP * lerp(lean[1], lean[2], math.random()) - way, UP)
+	kit.burst(row, CUT_FLAME, at + up * (row.Puffs[CUT_FLAME[1]].Size[1] * size * 0.34), up, Vector3.zero, 1, size)
+end
+
+-- Many small ones, few large: a row of equal flames reads as candles.
+local function cutSize(row: any): number
+	return lerp(row.CutSize[1], row.CutSize[2], math.random() ^ 1.5)
+end
+
+local function flame(row: any, names: { string }, at: Vector3, size: number?, foot: number?)
 	-- a flame stands on the lower third of its picture
-	kit.burst(row, names, at + UP * (row.Puffs[names[1]].Size[1] * (size or 1) * 0.36), UP, Vector3.zero, 1, size or 1)
+	kit.burst(row, names, at + UP * (row.Puffs[names[1]].Size[1] * (size or 1) * (foot or 0.36)), UP, Vector3.zero, 1, size or 1)
 end
 
 -- WorldTouch owns the burn edge, so that flames stand on the scorch line; without it a plain ragged circle.
@@ -356,6 +374,16 @@ local function scatter(row: any, f: Fire, foot: Vector3, normal: Vector3, far: n
 	end
 end
 
+-- Does a flame here stand between the camera and a fighter?
+local function hides(at: Vector3, eye: Vector3, root: BasePart?): boolean
+	if not root then return false end
+	local to, on = (root.Position - eye) * FLAT, (at - eye) * FLAT
+	local far = to.Magnitude
+	if far < 1e-3 then return false end
+	local along = on:Dot(to) / far
+	return along < far + 0.3 and (on - to * (along / far)).Magnitude < 1.7
+end
+
 local function burn(row: any, f: Fire)
 	kit.shine(row, function(): Vector3?
 		local root = kit.rootOf(f.target)
@@ -382,6 +410,9 @@ local function burn(row: any, f: Fire)
 			end
 			-- on the ground: a spot catches when the front reaches it, burns a while and is ash
 			local reach = reachOf(f, now)
+			local striker = if f.from then kit.rootOf(f.from) else nil
+			local camera = workspace.CurrentCamera
+			local eye = if camera then camera.CFrame.Position else f.centre + UP * 1000
 			for _, spot in f.spots do
 				if spot.field > reach then continue end
 				local lit = spot.lit
@@ -393,8 +424,16 @@ local function burn(row: any, f: Fire)
 				if now - (lit :: number) < spot.lasts then
 					if now >= spot.next then
 						spot.next = now + between(row.Again)
-						local dying = now - (lit :: number) > spot.lasts * 0.55
-						flame(row, FLOOR_FLAME[if spot.big and not dying then 2 else 1], spot.at)
+						if striker and ((striker.Position - spot.at) * FLAT).Magnitude < row.Clear then continue end -- it eats the victim, not the one who struck
+						-- a power move stands tall for a moment, then it is down at the knee
+						local tall = spot.big and now < f.tall and not hides(spot.at, eye, root) and not hides(spot.at, eye, striker)
+						local size = lerp(row.Low[1], row.Low[2], math.random()) * (if now - (lit :: number) > spot.lasts * 0.55 then 0.75 else 1)
+						flame(row, FLOOR_FLAME[if tall then 2 else 1], spot.at, if tall then 1 else size, row.Foot)
+						if spot.big then
+							local near = unit((eye - spot.at) * FLAT, Vector3.xAxis)
+							flame(row, FLOOR_FOOT, spot.at + near * 0.4 + near:Cross(UP) * (math.random() - 0.5), 1, row.Foot)
+							kit.burst(row, { "Bed" }, spot.at + UP * 0.35, UP, Vector3.zero, 1, 1)
+						end
 						if math.random() < 0.3 then kit.burst(row, { "Fly" }, spot.at + UP * 0.5, UP, Vector3.zero, 1, 1) end
 					end
 				elseif not spot.ash then
@@ -418,15 +457,18 @@ local fire = {
 		local row = s.row
 		local before = s.points[#s.points - 1]
 		if not before then return end
-		local step, most = (at - before).Magnitude, row.CutFlames[kit.host.level()] * row.CutEarly
-		local fed = s.flames or 0
-		-- a fast blade is studs further each time: the flames are laid out evenly along the way in between
-		while fed < most and s.travelled >= row.CutEvery * (fed + 2) do
+		local step, most = (at - before).Magnitude, row.CutFlames[kit.host.level()] * row.CutEarly * math.clamp(s.travelled / row.CutLong, 1, 2) -- a whirl has a second round
+		if step < 1e-3 then return end
+		local fed, due, way = s.flames or 0, s.flameAt or 0.3, (at - before) / step
+		-- a fast blade is studs further each time: the flames are laid out along the way in between, each over a third of the last
+		while fed < most and s.travelled >= due do
 			fed += 1
-			-- never in step: a row of equal flames reads as candles
-			local back = (s.travelled - row.CutEvery * (fed + 0.6 + 0.8 * math.random())) / math.max(step, 1e-3)
-			flame(row, CUT_FLAME, at:Lerp(before, math.clamp(back, 0, 1)) - UP * 0.15, between(row.CutSize))
+			local size = cutSize(row)
+			dragged(row, at:Lerp(before, math.clamp((s.travelled - due) / step, 0, 1)), way, size)
+			due += row.Puffs[CUT_FLAME[1]].Size[1] * size * row.CutLap
+			if fed > 2 and math.random() < row.CutGap[1] then due += row.CutGap[2] * (0.6 + 0.8 * math.random()) end
 		end
+		s.flameAt = due
 		s.flames = fed
 	end,
 	-- the cut that was left in the air feeds the rest while it burns away (StrikeFX draws the burning, row.Cut.Burn)
@@ -441,9 +483,11 @@ local fire = {
 				local u = (now - t0) / row.CutFeed
 				while fed < flames * math.min(u, 1) do
 					fed += 1
-					local x = lerp(1, n - 0.01, 0.15 + 0.8 * math.random())
+					-- the start of the cut goes out first: what is still fed is fed near its end
+					local x = lerp(1, n - 0.01, 0.35 + 0.6 * math.random() ^ 0.7)
 					local k = math.floor(x)
-					flame(row, CUT_FLAME, s.points[k]:Lerp(s.points[k + 1], x - k) - UP * 0.15, row.CutSize[1])
+					local a, b = s.points[k], s.points[k + 1]
+					dragged(row, a:Lerp(b, x - k), unit(b - a, UP), row.CutSize[1])
 				end
 				while thrown < embers * math.min(u, 1) do
 					thrown += 1
@@ -473,12 +517,14 @@ local fire = {
 		if not f then
 			if not kit.claim(row) then return end
 			fireCount += 1
-			f = { target = info.target, centre = foot, hits = 0, size = 0, steps = {}, touch = nil, spots = {}, heat = 0.1, last = now, untilT = now, owed = 0 }
+			f = { target = info.target, centre = foot, hits = 0, size = 0, steps = {}, touch = nil, spots = {}, heat = 0.1, last = now, untilT = now, owed = 0, tall = 0, from = info.attacker }
 			fires[info.target] = f
 			burn(row, f)
 		end
 		f.hits += 1
 		f.last = now
+		f.from = info.attacker
+		if big then f.tall = now + row.Tall end
 		f.heat += row.Heat[if big then 3 else math.min(f.hits, 2)]
 		local stage = if big then 3 else math.min(f.hits, 2)
 		local scale = (if soft then 1 else row.Stone) * bulk(root)
@@ -785,7 +831,9 @@ local storm = {
 				local size = lerp(row.Stone[1], row.Stone[2], math.random() ^ 1.8)
 				local home = onSlope(foot, normal, foot.X + math.cos(a) * d, foot.Z + math.sin(a) * d) + UP * (size * 0.3)
 				local part = stonePool:take() :: Part
-				part.Size = Vector3.new(size, size * 0.7, size * 0.85)
+				-- flat, broken shards, no two alike: wedges and corners, never cubes
+				part.Shape = if math.random() < 0.6 then Enum.PartType.CornerWedge else Enum.PartType.Wedge
+				part.Size = Vector3.new(size, size * lerp(0.3, 0.55, math.random()), size * lerp(0.6, 1.3, math.random()))
 				part.Color = row.StoneColor
 				part.Material = row.Material
 				part.Transparency = 0
@@ -806,7 +854,7 @@ local storm = {
 -- Sea: a weight. One sheet of water hangs on the path the blade has travelled, always late; when the blade stops it cannot.
 ---------------------------------------------------------------------------
 type Water = {
-	body: Model, skin: any, template: MeshPart, lip: { any }, crest: { any },
+	body: Model, skin: any, template: MeshPart, lip: { any }, crest: { any }, veins: { { any } },
 	p: { Vector3 }, v: { Vector3 }, path: { Vector3 }, back: number, length: number, fresh: boolean,
 	swings: number, last: number, seen: number, phase: string, since: number,
 	turn: number, own: boolean, from: Vector3, way: Vector3, foot: Vector3, normal: Vector3, size: number, crowns: number, cards: number, landed: number?, landedAt: { [number]: boolean }, sent: boolean,
@@ -1034,18 +1082,34 @@ local function drawWater(row: any, w: Water, sunk: number, now: number)
 	-- the pale rim: along the sheet's upper edge on the leash, along the crest as a wave
 	local L = row.Lip
 	if #w.lip > 0 then
-		local alpha = if kit.isNight() then L.Alpha.Night else L.Alpha.Day
-		local leashed = w.phase == "leash"
-		if leashed then
-			local edge = {}
+		local night = kit.isNight()
+		local alpha = if night then L.Alpha.Night else L.Alpha.Day
+		-- a line along the sheet, between its middle and a side; the sheet narrows toward its ends (sea_sheet.py, outline)
+		local function along(side: number, out: number): { Vector3 }
+			local made = {}
 			for i = 1, ALONG do
-				-- the sheet narrows toward its ends (sea_sheet.py, outline)
 				local full = math.max(0, math.sin(math.pi * math.clamp((i - 1) / (ALONG - 1) * 0.8 + 0.02, 0, 1))) ^ 0.62
-				edge[i] = p[(i - 1) * ACROSS + 3]:Lerp(p[(i - 1) * ACROSS + 1], full * 0.95)
+				table.insert(made, p[(i - 1) * ACROSS + 3]:Lerp(p[(i - 1) * ACROSS + side], full * out))
 			end
+			return made
+		end
+		local leashed = w.phase == "leash"
+		if leashed or night then
+			local edge = along(1, 0.95)
 			kit.lay(w.lip, edge, true, function(s: number): number return lerp(L.Width[1], L.Width[2], s) * math.sin(math.pi * (0.08 + 0.88 * s)) end, function(s: number): number return 1 - (1 - alpha) * shown * s end)
 		else
 			for _, link in w.lip do link.beam.Enabled = false end
+		end
+		for k, links in w.veins do
+			local V = L.Veins
+			-- as a wave the lower one moves out to the far edge, which the crest does not reach
+			kit.lay(links, along(V.Side[k], if leashed or k == 1 then V.Out[k] else 0.95), true, function(s: number): number return V.Width * math.sin(math.pi * (0.06 + 0.88 * s)) end, function(s: number): number
+				-- broken and slowly sliding, as light on water is; a whole line would read as a wire
+				local glint = math.clamp(0.35 + 0.75 * math.sin(s * V.Breaks[k] * 6.28 + k * 2 - now * V.Slide), 0, 1)
+				return 1 - (1 - V.Alpha) * shown * glint * math.sin(math.pi * (0.08 + 0.84 * s))
+			end)
+		end
+		if not leashed then
 			local crest = {}
 			local mid = p[(ALONG - 2) * ACROSS + 3]
 			for j = 1, ACROSS do crest[j] = mid:Lerp(p[(ALONG - 2) * ACROSS + j], 0.8) end
@@ -1088,6 +1152,7 @@ local function flow(row: any, w: Water)
 		done = function()
 			kit.giveSkin(w.template, w.skin)
 			kit.giveAll(w.lip)
+			for _, links in w.veins do kit.giveAll(links) end
 			kit.giveAll(w.crest)
 			if waters[w.body] == w then waters[w.body] = nil end
 			kit.release(row)
@@ -1113,11 +1178,18 @@ local sea = {
 		-- a see-through part shows only the painted streaks of a plain texture: the sheet in the place carries them as an overlay on its own colour
 		if not skin.part:FindFirstChildOfClass("SurfaceAppearance") then skin.part.TextureID = kit.image("SeaStrikeSkin") or "" end
 		skin.part.Transparency = 1
-		local lip, crest = {}, {}
+		local lip, crest, veins = {}, {}, {}
 		if kit.host.level() >= row.Lip.From then
 			local pale = row.Lip.Color:Lerp(Color3.new(), 1 - (if kit.isNight() then row.Lip.Dim.Night else row.Lip.Dim.Day))
 			for k = 1, ALONG - 1 do lip[k] = kit.takeLink(kit.image("StrikeGlow"), pale, 0.1, 0.1, 3) end
-			for k = 1, ACROSS - 1 do crest[k] = kit.takeLink(kit.image("StrikeGlow"), pale, 0.1, 0.1, 3) end
+			for k = 1, ACROSS - 1 do crest[k] = kit.takeLink(kit.image("StrikeGlow"), pale, 0.1, row.Lip.Over, 3) end
+			if kit.isNight() then
+				-- by night the streaks of the water carry a little light too: the edge alone does not show its body
+				for k in row.Lip.Veins.Side do
+					veins[k] = {}
+					for i = 1, ALONG - 1 do veins[k][i] = kit.takeLink(nil, row.Lip.Veins.Color, 0.3, row.Lip.Over, 4) end
+				end
+			end
 			for _, links in { lip, crest } do
 				for _, link in links do link.beam.Texture = "" end -- a plain soft line; its width does the drawing
 			end
@@ -1125,7 +1197,7 @@ local sea = {
 		local at = s.points[1] or s.body:GetPivot().Position
 		local tip = s.body:FindFirstChild("TrailTip", true)
 		local made: Water = {
-			body = s.body, skin = skin, template = template, lip = lip, crest = crest, p = table.create(ALONG * ACROSS, at), v = table.create(ALONG * ACROSS, Vector3.zero), path = {}, back = 0, length = 0, fresh = false,
+			body = s.body, skin = skin, template = template, lip = lip, crest = crest, veins = veins, p = table.create(ALONG * ACROSS, at), v = table.create(ALONG * ACROSS, Vector3.zero), path = {}, back = 0, length = 0, fresh = false,
 			swings = 1, last = now, seen = 0, phase = "leash", since = now, turn = 1, own = kit.isMe(s.body), from = at, way = Vector3.zero, foot = at, normal = UP, size = 1,
 			crowns = row.Puffs.Crown.Count[kit.host.level()], cards = row.Cards[kit.host.level()], landed = nil, landedAt = {}, sent = false,
 			tip = if tip and tip:IsA("Attachment") then tip else nil, swing = s,
@@ -1400,7 +1472,6 @@ local StrikeData = {
 		Spark = 107653231548236, -- [spark_leaf.png]
 		Splatter = 138570541373044, -- [blood_sheet.png] 2x2 flipbook
 		Dust = 102767354141270, -- [dust_puff.png]
-		Ring = 94117677791162, -- [fx_ring.png] the ring a thrust punches through the air
 		Cracks = { 87050333700622, 85847696455494, 95200348093274 }, -- [crack_1.png, crack_2.png, crack_3.png]
 		-- colourable stroke: white masks of the ink stroke's dark body and light rim, each tinted by Colors (0 = the baked two-value stroke above)
 		InkBody = 108771891169122, -- [ink_body.png]
@@ -1458,7 +1529,7 @@ local StrikeData = {
 	-- stays where it was cut and dissolves tail first. Thrusts still use the thrust mesh below.
 	-- Which part of the blade's way is the cut (StrikeFX.cutOf); measured on the real moves of 22 weapons (tools: strikeschools/test/moves).
 	Cut = {
-		Speed = 30, -- studs per second the tip must reach (the slowest real thrust peaks at 49, a heavy at 540)
+		Speed = 18, -- studs per second the tip must reach (the slowest real thrust, a dagger's air stab, peaks at 25, a heavy at 540)
 		More = 0.3, -- and, where the animation is known, a further round this share of the move's fastest frame
 		Slow = 0.25, -- share of its fastest speed under which the cut is over
 		Turn = -0.2, -- it is also over once the tip travels this much against its fastest moment (cosine: -0.2 = 102 degrees)
@@ -1467,6 +1538,7 @@ local StrikeData = {
 		Whirl = 0.9, Round = 150, -- except in a whirl, where the blade keeps circling level (cosine of its turning axis to straight up): so many degrees to each side of that moment
 		Again = 0.3, -- a whirl that goes on at this share of its fastest speed draws its next round as a cut of its own
 		Still = 0.02, Wait = 0.1, -- less than so many studs is a frame without movement, which counts as a stop only after so many seconds
+		Freeze = 0.25, -- where the animation is known, it may stand still this long in the middle of a cut (the longest hit freeze is 0.1)
 		Fine = 6, FineMost = 12, -- a fast blade jumps 90 degrees and more in one frame: its way in between is read from the animation (SwingWay) in so many steps per animation frame, at most so many per frame on screen
 		Step = 25, Way = 2.5, Pivot = 0.9, -- where the animation is not known: an arc round the shoulder (so far over the root) in steps of at most so many degrees and studs
 		Most = 240, -- points kept of one swing
@@ -1477,6 +1549,7 @@ local StrikeData = {
 		Keys = 8, -- points along the swept path (Keys - 1 beams per layer)
 		Segments = 6, -- Beam.Segments per beam (curve smoothness)
 		Inner = 0, -- where the band starts along the blade (0 = trail base, 1 = tip): the whole blade cuts (critic Dec 17)
+		Tilt = 0.32, -- how far the inner side of a level round is lifted, for each stud of blade (18 degrees), so that it has width from the side
 		Outer = 1.04, -- where it ends: just past the tip, under half a stud (critic Dec 24)
 		Taper = { 0.02, 0.75 }, -- band width share at the tail and at the head (the head is where the blade is); 0.75 keeps the opponent readable through a heavy (critic)
 		TaperCurve = 0.7,
@@ -1573,9 +1646,8 @@ local StrikeData = {
 			Starburst = { Asset = "Starburst", Star = true, Flipbook = true, Life = { 0.04, 0.04 }, Speed = { 0, 0 }, Spread = 0, Size = { 1.1, 1.3 }, Heavy = 1.5, Alpha = { 0, 0.2 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1.5, Spin = true },
 			Core = { Asset = "Core", Star = true, Flash = true, Life = { 0.034, 0.034 }, Speed = { 0, 0 }, Spread = 0, Size = { 1.8, 1.8 }, Heavy = 1.4, Alpha = { 0, 0 }, Count = { [0] = 1, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 2, Spin = true },
 			Sparks = { Asset = "Spark", Life = { 0.08, 0.12 }, Speed = { 8, 14 }, Spread = 35, Drag = 8, Acceleration = Vector3.zero, Velocity = true, Size = { 0.15, 0 }, Heavy = 1.2, Alpha = { 0, 0.3 }, Count = { [0] = 2, 3, 6, 8 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 }, -- flat short slivers that stay within a body width: a flash, not debris (critic)
-			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.18, 0.22 }, Speed = { 2, 4 }, Spread = 25, Size = { 0.9, 1.3 }, Heavy = 1.25, Alpha = { 0.1, 0.3 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35), ZOffset = 1, Spin = true },
+			Splatter = { Asset = "Splatter", Flipbook = true, Blood = true, Life = { 0.14, 0.2 }, Speed = { 5, 10 }, Spread = 25, Acceleration = Vector3.new(0, -60, 0), Size = { 0.9, 1.3 }, Heavy = 1.25, Alpha = { 0.1, 0.3 }, Count = { [0] = 0, 1, 1, 1 }, Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35), ZOffset = 1, Spin = true },
 			Dust = { Asset = "Dust", Dust = true, Life = { 0.45, 0.7 }, Speed = { 3, 6 }, Spread = 60, Drag = 4, Size = { 0.8, 2.4 }, Heavy = 1.3, Alpha = { 0.5, 1 }, Count = { [0] = 0, 0, 2, 3 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.6), LightInfluence = 1 },
-			Ring = { Asset = "Ring", Star = true, Thrust = true, Facing = true, Life = { 0.1, 0.1 }, Speed = { 1, 1 }, Spread = 0, Size = { 0.4, 1.5 }, Heavy = 1, Alpha = { 0, 1 }, Count = { [0] = 0, 1, 1, 1 }, Tint = "Rim", Color = Theme.Color.Ink, ZOffset = 1 }, -- thrusts only; never wider than 1.5 studs or it reads as a target marker (critic Dec 22)
 			-- a finisher's dust column, rising from the ground under the one who fell
 			Column = { Asset = "Dust", Dust = true, Ground = true, Finisher = true, Life = { 0.9, 1.4 }, Speed = { 8, 14 }, Spread = 18, Drag = 2.5, Size = { 1.5, 5 }, Heavy = 1, Alpha = { 0.2, 1 }, Count = { [0] = 0, 0, 6, 10 }, Color = Theme.Color.Ink:Lerp(Theme.Color.Fog, 0.45), LightInfluence = 1 },
 		},
@@ -1737,7 +1809,7 @@ local StrikeData = {
 		Gravity = 0.55, -- share of workspace.Gravity (drops are a little floaty, so they read)
 		Size = { 0.1, 0.22 },
 		Color = Theme.Color.Blood:Lerp(Theme.Color.Bg, 0.35),
-		Splat = { Size = { 0.35, 0.8 }, Thick = 0.03, Darken = 0.75, Stay = 6, Fade = 2 },
+		Splat = { Size = { 0.35, 0.8 }, Thick = 0.03, Darken = 0.75, Stay = 6, Fade = 2, Vary = { 0.55, 1.5 }, Long = { 0.5, 1 }, Join = 0.4 }, -- no two alike: size, width for its length, how often a smaller one runs into it
 		MaxDrops = 30,
 		MaxSplats = { [0] = 3, 6, 10, 14 },
 		Level0Splat = true, -- level 0: no drops, one splat under the hit
@@ -1750,14 +1822,14 @@ local StrikeData = {
 		Watch = 0.45, -- seconds after the hit a thrown body is followed for a wall
 		Reach = 2.4, -- studs ahead of the body's centre a wall must be
 		FloorAfter = 0.3, -- a knockdown cracks the floor this long after the hit
-		Rays = { 6, 9 },
-		Length = { 1.4, 3.2 }, -- studs per crack ray
+		Painted = false, -- true = the uploaded images (Assets.Cracks); their many thin even legs read as a spider (critic, Dec 24)
+		Rays = { 3, 5 }, Side = { 0.3, 0.6 }, Bend = 38, -- two halves of one long break, the rest side cracks: their share of its length and width; degrees a piece may turn
+		Length = { 1.6, 2.8 }, -- studs per crack ray
 		Bends = 3, -- segments per ray
-		Width = { 0.07, 0.15 },
+		Width = { 0.18, 0.32 },
 		Thick = 0.04,
 		Lift = 0.02, -- studs off the surface
 		Darken = 0.3, -- crack colour: the surface's own, this bright
-		Dent = 0.9, -- diameter of the dark centre (studs)
 		Stay = 14,
 		Fade = 3,
 		Max = { [0] = 2, 3, 6, 10 }, -- level 0 keeps the crack itself (it marks a knockdown); no chips or dust there
@@ -1771,10 +1843,10 @@ local StrikeData = {
 	-- Chips knocked out of a cracked surface, and a puff of its dust.
 	Debris = {
 		Count = { [0] = 0, 3, 5, 8 },
-		Size = { 0.15, 0.4 },
+		Size = { 0.12, 0.45 }, Flat = { 0.25, 0.5 }, Long = { 0.6, 1.3 }, -- studs; thickness and length for its size
 		Speed = { 8, 16 },
 		Life = 1.1,
-		Dust = { Count = 3, Size = { 1.2, 2.6 }, Life = 0.6, Alpha = 0.45, Color = Theme.Color.Fog, TowardFog = 0.3 }, -- dust = the surface colour lightened toward fog
+		Dust = { Asset = "Dust", Count = { [0] = 0, 0, 3, 4 }, Life = { 0.5, 0.8 }, Speed = { 2, 5 }, Spread = 60, Drag = 3, Acceleration = Vector3.new(0, 1, 0), Size = { 0.9, 2.4 }, Alpha = { 0.55, 1 }, LightInfluence = 1, Spin = true, Color = Theme.Color.Fog, TowardFog = 0.3 }, -- dust = the surface colour lightened toward fog
 	},
 }
 
@@ -3104,7 +3176,7 @@ type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
 -- least = the speed a cut of this move must reach, 0 = not known
 type Path = { tips: { Vector3 }, bases: { Vector3 }, speeds: { number }, first: number, last: number, over: boolean, round: number, waited: number, least: number }
 -- frame = the move's frame at the last point (SwingWay), seen = the blade on the last frame before the cut began; tips, bases = the cut so far; fed = the last point of the path the school has been told about
-type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, root: BasePart?, path: Path, tips: { Vector3 }, bases: { Vector3 }, fed: number, frame: number?, seen: { frame: number, tip: Vector3, base: Vector3 }?, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
+type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, root: BasePart?, path: Path, tips: { Vector3 }, bases: { Vector3 }, fed: number, frame: number?, held: number?, seen: { frame: number, tip: Vector3, base: Vector3 }?, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
 type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment }, grain: number } -- grain = where a burning cut opens first
 type Swing = { tip: Vector3, base: Vector3, dir: Vector3?, thrust: boolean, at: number }
 type Colours = { body: Color3, rim: Color3, cut: any } -- cut = the school's Cut table, nil for a plain strike
@@ -3799,9 +3871,9 @@ local function burnAway(beam: Beam, burn: any, alpha: number, s0: number, s1: nu
 	for k = 0, BURN_KEYS do
 		local t = k / BURN_KEYS
 		local s = lerp(s0, s1, t)
-		-- what is left of this spot's life; the ends of the cut go first
+		-- what is left of this spot's life; the start of the cut goes first
 		local rough = 0.5 + 0.3 * math.sin(s * burn.Grain * 6.3 + grain) + 0.2 * math.sin(s * burn.Grain * 17 + grain * 2.7)
-		local left = 0.2 + 0.65 * rough + 0.25 * math.sin(math.pi * s) - u * 1.15
+		local left = 0.15 + 0.45 * rough + 0.5 * s - u * 1.15
 		local colour = if left < burn.LipWide then burn.Lip:Lerp(burn.Hot, math.clamp(1 - left / burn.LipWide, 0, 1)) elseif left < burn.CharWide then burn.Char else burn.Paper
 		clear[k + 1] = NumberSequenceKeypoint.new(t, if left <= 0 then 1 else alpha)
 		tint[k + 1] = ColorSequenceKeypoint.new(t, colour)
@@ -3823,6 +3895,13 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 	local thin = if cut then cut.Width or 1 else 1
 	local length = 0
 	for i = 2, #tips do length += (tips[i] - tips[i - 1]).Magnitude end
+	-- a whirl flat round the fighter would be a line from the side: its inner side is lifted a little, all along the same
+	local flat = 0
+	for k = 2, keys do
+		local round = (tipsK[k] - basesK[k]):Cross(tipsK[k] - tipsK[k - 1])
+		if round.Magnitude > 1e-3 then flat += math.abs(round.Unit.Y) / (keys - 1) end
+	end
+	local lift = RIB.Tilt * math.clamp((flat - 0.8) / 0.15, 0, 1)
 	local mids: { Vector3 }, blades: { Vector3 }, widths: { number } = {}, {}, {}
 	for k = 1, keys do
 		local base, tip = basesK[k], tipsK[k]
@@ -3830,6 +3909,7 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 			base = centre + (base - centre) * grow
 			tip = centre + (tip - centre) * grow
 		end
+		base += UP * ((tip - base).Magnitude * lift)
 		local blade = tip - base
 		local a = base + blade * RIB.Inner + shift
 		local b = base + blade * RIB.Outer + shift
@@ -3886,8 +3966,13 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		for _, beam in { body, rim } do
 			beam.CurveSize0, beam.CurveSize1 = c0, c1
 			local a = if beam == body then bodyAlpha else alpha
-			if burns then
-				burnAway(beam, cut.Burn, a, s0, s1, u, ribbon.grain + (if beam == body then 0 else 1.7))
+			if burns and beam == rim then
+				-- the hot edge stays under the flames, whole, and cools from the start of the cut
+				local g0, g1 = math.clamp(u * 1.7 - s0 * 0.7, 0, 1), math.clamp(u * 1.7 - s1 * 0.7, 0, 1)
+				beam.Transparency = NumberSequence.new(g0 ^ 3, g1 ^ 3)
+				beam.Color = ColorSequence.new(cut.Burn.Lip:Lerp(cut.Burn.Hot, g0), cut.Burn.Lip:Lerp(cut.Burn.Hot, g1))
+			elseif burns then
+				burnAway(beam, cut.Burn, a, s0, s1, math.min(u / cut.Burn.Over, 1), ribbon.grain)
 			else
 				beam.Transparency = NumberSequence.new(a + (1 - a) * f0, a + (1 - a) * f1)
 			end
@@ -4048,7 +4133,8 @@ local function follow(path: Path, pivot: Vector3?, tip: Vector3, base: Vector3, 
 		local a, b = before - (pivot or before), tip - (pivot or tip)
 		if between and frames then
 			steps = math.clamp(math.ceil(frames * CUT.Fine), 1, CUT.FineMost)
-			path.least = (if path.first == 0 then CUT.Slow else CUT.More) * (peak or 0) * frames / path.waited
+			path.waited = frames / 60 -- the animation's own time: a hit freeze or a slow frame rate does not slow the cut
+			path.least = (if path.first == 0 then CUT.Slow else CUT.More) * (peak or 0) * 60
 		elseif pivot and a.Magnitude > 1 and b.Magnitude > 1 then
 			local angle = math.deg(math.acos(math.clamp(a.Unit:Dot(b.Unit), -1, 1)))
 			if angle < 170 then steps = math.max(1, math.ceil(angle / CUT.Step), math.ceil((tip - before).Magnitude / CUT.Way)) end -- half a circle in one frame: no telling which way round
@@ -4254,7 +4340,7 @@ end
 ---------------------------------------------------------------------------
 -- Blood
 ---------------------------------------------------------------------------
-local function splat(hit: RaycastResult, size: number)
+local function splat(hit: RaycastResult, size: number, joined: boolean?)
 	local cap = BLOOD.MaxSplats[level()] or 0
 	if cap <= 0 then return end
 	while #splats >= cap do
@@ -4263,11 +4349,15 @@ local function splat(hit: RaycastResult, size: number)
 	end
 	local S = BLOOD.Splat
 	local part = take(discPool, BLOOD.Color:Lerp(Color3.new(0, 0, 0), 1 - S.Darken), Enum.Material.SmoothPlastic, 0.05)
-	local d = lerp(S.Size[1], S.Size[2], math.clamp(size / BLOOD.Size[2], 0, 1))
-	local u = across(hit.Normal)
-	part.Size = Vector3.new(S.Thick, d, d * (0.7 + math.random() * 0.5))
-	part.CFrame = CFrame.fromMatrix(hit.Position + hit.Normal * (S.Thick / 2 + 0.005), hit.Normal, u)
+	local d = lerp(S.Size[1], S.Size[2], math.clamp(size / BLOOD.Size[2], 0, 1)) * pick(S.Vary) * (if joined then 0.6 else 1)
+	local u, v = across(hit.Normal)
+	local turn = math.random() * TAU
+	local along = u * math.cos(turn) + v * math.sin(turn)
+	local at = hit.Position + along * (if joined then S.Size[2] * 0.4 else 0)
+	part.Size = Vector3.new(S.Thick, d, d * pick(S.Long))
+	part.CFrame = CFrame.fromMatrix(at + hit.Normal * (S.Thick / 2 + 0.005), hit.Normal, along)
 	table.insert(splats, { part = part, born = os.clock() })
+	if not joined and math.random() < S.Join and level() > 1 then splat(hit, size, true) end -- a smaller one runs into it
 end
 
 -- The body part a hit landed on: the region's first limb part, else the torso.
@@ -4332,6 +4422,7 @@ end
 ---------------------------------------------------------------------------
 -- Cracks, chips and dust
 ---------------------------------------------------------------------------
+local slotAt, emitterFor -- the points and emitters of a contact, below
 local function chips(position: Vector3, normal: Vector3, colour: Color3, material: Enum.Material)
 	local q = level()
 	local count = DEBRIS.Count[q] or 0
@@ -4339,7 +4430,7 @@ local function chips(position: Vector3, normal: Vector3, colour: Color3, materia
 	for _ = 1, count do
 		local size = pick(DEBRIS.Size)
 		local chip = take(blockPool, colour, material, 0)
-		chip.Size = Vector3.new(size, size * 0.7, size * 0.9)
+		chip.Size = Vector3.new(size, size * pick(DEBRIS.Flat), size * pick(DEBRIS.Long))
 		local spread = Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.2
 		local v = (normal + spread).Unit * pick(DEBRIS.Speed)
 		local spin = Vector3.new(math.random(), math.random(), math.random()) * 12
@@ -4358,28 +4449,18 @@ local function chips(position: Vector3, normal: Vector3, colour: Color3, materia
 		})
 	end
 	local D = DEBRIS.Dust
-	if q < 2 then return end
-	for _ = 1, D.Count do
-		-- toward fog, but never darker than the surface (a dark halo reads as soot)
-		local toward = colour:Lerp(D.Color, D.TowardFog)
-		local tint = Color3.new(math.max(colour.R, toward.R), math.max(colour.G, toward.G), math.max(colour.B, toward.B))
-		local puff = take(ballPool, tint, Enum.Material.SmoothPlastic, D.Alpha)
-		local size = pick(D.Size)
-		local drift = (normal + Vector3.new(math.random() - 0.5, math.random() * 0.4, math.random() - 0.5)).Unit * 2.2
-		local t0 = os.clock()
-		run({
-			step = function(now: number): boolean
-				local u = (now - t0) / D.Life
-				if u >= 1 then return false end
-				local d = size * (0.5 + u)
-				puff.Size = Vector3.new(d, d, d)
-				puff.CFrame = CFrame.new(position + normal * 0.4 + drift * u)
-				puff.Transparency = D.Alpha + (1 - D.Alpha) * u
-				return true
-			end,
-			done = function() give(puff) end,
-		})
-	end
+	local puffs = D.Count[q] or 0
+	if puffs <= 0 then return end
+	nextSlot = nextSlot % CONTACT.Slots + 1
+	local slot = slotAt(nextSlot)
+	slot.hit.WorldCFrame = CFrame.fromMatrix(position + normal * 0.3, (across(normal)), normal)
+	local e = emitterFor(slot, "Rubble", D)
+	if not e then return end
+	-- toward fog, but never darker than the surface (a dark halo reads as soot)
+	local toward = colour:Lerp(D.Color, D.TowardFog)
+	e.Color = ColorSequence.new(Color3.new(math.max(colour.R, toward.R), math.max(colour.G, toward.G), math.max(colour.B, toward.B)))
+	e.Size = NumberSequence.new(D.Size[1], D.Size[2])
+	e:Emit(puffs)
 end
 
 -- A painted crack: one decal that grows out from the centre over Draw, stays, then fades.
@@ -4438,31 +4519,29 @@ function StrikeFX.crack(position: Vector3, normal: Vector3, colour: Color3?, mat
 		local image = assetId(id)
 		if image then table.insert(images, image) end
 	end
-	if #images > 0 then
+	if CRACK.Painted and #images > 0 then
 		decalCrack(images[math.random(#images)], position, normal, u, v, base) -- the image carries its own dark; tinted by the surface
 		if level() > 0 then chips(position, normal, base, material or Enum.Material.Slate) end
 		return
 	end
 	local parts: { Part } = {}
 	local reach: { number } = {} -- each piece's share of the way out, for drawing the crack outward
-	local dent = take(discPool, dark, Enum.Material.SmoothPlastic, 0)
-	dent.Size = Vector3.new(CRACK.Thick, CRACK.Dent, CRACK.Dent)
-	dent.CFrame = CFrame.fromMatrix(position + normal * CRACK.Lift, normal, u)
-	table.insert(parts, dent)
-	table.insert(reach, 0)
 	local rays = math.random(CRACK.Rays[1], CRACK.Rays[2])
+	local turn = math.random() * TAU
 	for r = 1, rays do
-		local angle = (r - 1 + math.random() * 0.6) / rays * TAU
+		-- one long break through the point, the others shorter and unevenly spaced: equal legs all round read as a spider
+		local angle = turn + (if r == 1 then 0 elseif r == 2 then math.pi + (math.random() - 0.5) * 0.7 else math.random() * TAU)
 		local dir = u * math.cos(angle) + v * math.sin(angle)
-		local length = pick(CRACK.Length)
-		local at = position
-		local width = pick(CRACK.Width)
+		local share = if r <= 2 then 1 else pick(CRACK.Side)
+		local length = pick(CRACK.Length) * share
+		local at = if r <= 2 then position else position + (u * math.cos(turn) + v * math.sin(turn)) * ((math.random() - 0.5) * CRACK.Length[1])
+		local width = pick(CRACK.Width) * share
 		for b = 1, CRACK.Bends do
-			local bend = math.rad((math.random() * 2 - 1) * 28)
+			local bend = math.rad((math.random() * 2 - 1) * CRACK.Bend)
 			dir = (dir * math.cos(bend) + normal:Cross(dir) * math.sin(bend)).Unit
 			local seg = length / CRACK.Bends
 			local nextAt = at + dir * seg
-			local w = width * (1 - (b - 1) / CRACK.Bends * 0.7)
+			local w = width * (1 - (b - 1) / CRACK.Bends * 0.85) * (0.75 + 0.5 * math.random())
 			local part = take(blockPool, dark, Enum.Material.SmoothPlastic, 0)
 			part.Size = Vector3.new(w, CRACK.Thick, seg + w * 0.5)
 			part.CFrame = CFrame.lookAt((at + nextAt) / 2 + normal * CRACK.Lift, nextAt + normal * CRACK.Lift, normal)
@@ -4500,7 +4579,7 @@ end
 ---------------------------------------------------------------------------
 -- Contact: the short stack of layers where a hit lands
 ---------------------------------------------------------------------------
-local function slotAt(index: number): Slot
+function slotAt(index: number): Slot
 	local slot = slots[index]
 	if slot and slot.hit.Parent and slot.ground.Parent then return slot end
 	if not (holder and holder.Parent) then
@@ -4525,7 +4604,7 @@ local function slotAt(index: number): Slot
 	return slot
 end
 
-local function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter?
+function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter?
 	local made = slot.emitters[layer]
 	if made then return made end
 	local texture = assetId(ASSETS[spec.Asset])
@@ -4548,7 +4627,6 @@ local function emitterFor(slot: Slot, layer: string, spec: any): ParticleEmitter
 	e.EmissionDirection = Enum.NormalId.Top
 	if spec.Spin then e.Rotation = NumberRange.new(0, 360) end
 	if spec.Velocity then e.Orientation = Enum.ParticleOrientation.VelocityParallel end
-	if spec.Facing then e.Orientation = Enum.ParticleOrientation.VelocityPerpendicular end
 	if spec.Flipbook then
 		e.FlipbookLayout = Enum.ParticleFlipbookLayout.Grid2x2
 		e.FlipbookMode = Enum.ParticleFlipbookMode.OneShot
@@ -4666,12 +4744,10 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 	local ownBlood, ownHit = Schools.hit(attacker, target, position, blow, strength, finisher, bright)
 	local school = Schools.rowOf(attacker)
 	local bleeds = not ownBlood and (BLOOD.Drops[kind] or 0) > 0
-	local thrust = swing ~= nil and swing.thrust
 	for layer, spec in CONTACT.Layers do
 		local count = spec.Count[q] or 0
 		local wanted = count > 0
 			and (not spec.Blood or bleeds)
-			and (not spec.Thrust or thrust)
 			and (not spec.Finisher or finisher)
 			and (not spec.Flash or bright)
 			and not (spec.Star and ownHit)
@@ -4806,6 +4882,13 @@ local function sample(s: Sampling, now: number, dt: number)
 					dt *= 1 - share
 				end
 			end
+		end
+		if frame and s.frame and #whole > 0 and frame - s.frame < 0.01 then
+			-- the blow has landed and the animation holds still for a moment: the cut goes on after it
+			s.held = (s.held or 0) + dt
+			if s.held < CUT.Freeze then return end
+		else
+			s.held = 0
 		end
 		if frame and s.frame and frame > s.frame and #whole > 0 then between = betweenOf(s.body, root, s.frame, frame, whole[#whole], path.bases[#whole], tip, base) end
 	end

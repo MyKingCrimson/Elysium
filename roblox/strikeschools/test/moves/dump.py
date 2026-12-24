@@ -13,12 +13,16 @@ mock=mock.replace('	if k == "PointToObjectSpace"','	if k == "X" or k == "Y" or k
 o=['local M=(function()\n'+mock+'\nend)()','local env=setmetatable(M.env,{__index=getfenv()})','local storage=M.service("ReplicatedStorage")','local loaded,src={},{}',
 'env.warn=print',
 'env.Random={new=function() return {NextNumber=function() return .5 end} end}',
-'env.require=function(m) local n=m.Name if loaded[n]==nil then local f=assert(loadstring(src[n],"="..n)) loaded[n]=setfenv(f,setmetatable({script=m},{__index=env}))() end return loaded[n] end']
-def mod(n,p,par='storage'): o.append('do local m=M.new("ModuleScript") m.Name=%r m.Parent=%s src[%r]=%s end'%(n,par,n,q(read(p))))
+'env.require=function(m) local n=m.Name if m.Parent and m.Parent.Name=="ClipBank" then n="bank/"..n end if loaded[n]==nil then local f=assert(loadstring(src[n],"="..n)) loaded[n]=setfenv(f,setmetatable({script=m},{__index=env}))() end return loaded[n] end']
+def mod(n,p,par='storage',key=None): o.append('do local m=M.new("ModuleScript") m.Name=%r m.Parent=%s src[%r]=%s end'%(n,par,key or n,q(read(p))))
 mod('WeaponAnims',SRC+'/src/shared/WeaponAnims.lua'); mod('Tech',C+'/Tech.lua')
 for n in ('AnimConfig','Kinematics','Clips','Movesets'): mod(n,C+'/%s.lua'%n)
 mod('SwingWay',R+'/combat/SwingWay.lua')
 for f in sorted(os.listdir(C+'/movesets')): mod(f[:-4],C+'/movesets/'+f,'storage:FindFirstChild("Movesets")')
+# the finished motion the game really plays; without it every move is the rough one it was made from
+mod('ClipBank',C+'/ClipBank.lua')
+for f in sorted(os.listdir(C+'/clipbank')):
+    if f.endswith('.lua'): mod(f[:-4],C+'/clipbank/'+f,'storage:FindFirstChild("ClipBank")','bank/'+f[:-4])
 mod('WeaponData',SRC+'/src/shared/WeaponData.lua')
 o.append('''
 local g=function(n) return env.require(storage:FindFirstChild(n)) end

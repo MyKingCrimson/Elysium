@@ -34,8 +34,10 @@ return {
 					keys(d.Transparency, n), keys(d.Color, rgb), d.Texture or "", n(d.LightEmission), n(d.ZOffset or 0), if d.FaceCamera then 1 else 0, d.Segments, n(d.TextureLength or 1), n(d.d.offset or 0), n(d.TextureSpeed or 0), n(d.Brightness or 1), n(d.LightInfluence or 0), tostring(d):gsub("table: ", "")))
 			elseif class == "PointLight" then
 				table.insert(lights, string.format('{"p":[%s],"col":[%s],"b":%s,"r":%s}', v3(d.Parent.WorldPosition), rgb(d.Color), n(d.Brightness), n(d.Range)))
-			elseif class == "Part" and d.Name == "StormStone" and d.Transparency < 1 then
-				table.insert(stones, "[" .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "," .. v3(d.Size) .. "," .. rgb(d.Color) .. "," .. n(d.Transparency) .. "]")
+			elseif class == "Part" and (d.Name == "StormStone" or d.Name == "StrikeDrop" or d.Name == "StrikeDisc" or d.Name == "StrikeBlock") and d.Transparency < 1 then
+				local shape = tostring(d.Shape)
+				local kind = if shape:find("CornerWedge") then 2 elseif shape:find("Wedge") then 1 elseif shape:find("Ball") then 3 elseif shape:find("Cylinder") then 4 else 0
+				table.insert(stones, "[" .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "," .. v3(d.Size) .. "," .. rgb(d.Color) .. "," .. n(d.Transparency) .. "," .. kind .. "]")
 			elseif class == "CornerWedgePart" and d.Transparency < 1 then
 				table.insert(ice, "[" .. v3(d.CFrame.Position) .. "," .. v3(d.CFrame.XVector) .. "," .. v3(d.CFrame.YVector) .. "," .. v3(d.CFrame.ZVector) .. "," .. v3(d.Size) .. "," .. rgb(d.Color) .. "," .. n(d.Transparency) .. "]")
 			elseif class == "MeshPart" and d.d.bones and (d.Transparency or 0) < 1 then
