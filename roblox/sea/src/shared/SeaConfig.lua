@@ -161,6 +161,7 @@ Config.Finds = {
 	PerBeach = 7, Search = 60, -- finds per beach and low water; tries to find a dry spot for each
 	Nearest = 0.35, Farthest = 0.95, -- how far out they lie, as a share of the beach's width
 	Reach = 9, Hold = 1.4, -- prompt distance in studs, seconds to dig
+	Wash = { Ships = 6, Chests = 1, Barrels = 3 }, -- what comes ashore of a ship the sea took
 	Kinds = { -- w = weight, items = what the server gives: id, least, most
 		{ id = "sea_chest", name = "Drowned chest", w = 14, items = { { "PathCoin", 8, 18 }, { "WhaleOil", 1, 2 } } },
 		{ id = "barrel", name = "Ship's barrel", w = 24, items = { { "Ration", 1, 3 }, { "WhaleOil", 1, 1 } } },
@@ -195,6 +196,8 @@ Config.Stones = {
 	{ x = 20040, z = 190, r = 9 }, { x = 20085, z = 235, r = 17 }, { x = 20185, z = 330, r = 24 }, -- the Eastern Reefs
 	{ x = 19925, z = 400, r = 30 }, { x = 19850, z = 260, r = 12 }, { x = 20260, z = 180, r = 10 },
 }
+-- The map's spot for Labbu's sleeping ring: flat, dry at every low water, clear of the ship channel.
+Config.SleepingRing = { x = 13650, z = -5070, y = -7.7, r = 118 }
 -- White water that lies close round a stone or a hull: how many at once and how often, by quality level 0..3.
 Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100, Lift = 0.35, LiftFar = 0.0024, FarFrom = 1000, Before = { 30, 70 }, Around = 28, Width = 0.55 }
 -- Water torn off the crests by the wind: emitters by quality level, how far, from which foam on.

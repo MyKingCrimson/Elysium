@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what the sea leaves on the bared reef at low water: chests, coins, coral, clams. First hand takes it.
 -- Dependencies: SeaService, Sea, SeaConfig, ElysiumTheme, ServerStorage.GiveItem (GameServer).
--- Public: start(), spawnAt(position, kindId?) -> boolean (F2 menu), clear(), count().
+-- Public: start(), spawnAt(position, kindId?) -> boolean (F2 menu), wash(x, z) (a ship lost there: wreckage at the next low water), clear(), count().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
@@ -20,6 +20,7 @@ local FINDS = Config.Finds
 local rng = Random.new()
 local folder: Folder
 local alive: { [Model]: boolean } = {}
+local lost: { { x: number, z: number } } = {} -- ships taken since the last low water
 
 local function pickKind(id: string?): Kind
 	local total = 0
@@ -149,27 +150,57 @@ local function ground(x: number, z: number): Vector3?
 	return hit and hit.Position
 end
 
+-- Lays up to `left` finds on dry sand along a beach; side = where along the coast, -1..1, or nil for anywhere.
+local function scatter(beach: any, left: number, side: number?, kindId: string?)
+	local _, outX, outZ = Sea.shore(beach.x, beach.z)
+	for _ = 1, FINDS.Search do
+		local along = (if side then math.clamp(side + rng:NextNumber(-0.08, 0.08), -0.75, 0.75) else rng:NextNumber(-0.75, 0.75)) * beach.r
+		local x, z = beach.x - outZ * along, beach.z + outX * along
+		local toShore, ox, oz = Sea.shore(x, z)
+		local out = rng:NextNumber(FINDS.Nearest, FINDS.Farthest) * beach.w - toShore
+		local spot = ground(x + ox * out, z + oz * out)
+		if spot and SeaService.isDry(spot + Vector3.new(0, 0.6, 0)) then
+			place(pickKind(kindId), spot)
+			left -= 1
+			if left == 0 then
+				return
+			end
+		end
+	end
+end
+
+-- The sea brings a lost ship's goods to the tidal beach nearest to where she went down.
+local function washUp()
+	for _, wreck in lost do
+		local best, least = Config.Beaches[1], math.huge
+		for _, beach in Config.Beaches do
+			local d = (beach.x - wreck.x) ^ 2 + (beach.z - wreck.z) ^ 2
+			if d < least then
+				best, least = beach, d
+			end
+		end
+		local _, outX, outZ = Sea.shore(best.x, best.z)
+		local side = ((wreck.z - best.z) * outX - (wreck.x - best.x) * outZ) / best.r
+		scatter(best, FINDS.Wash.Chests, side, "sea_chest")
+		scatter(best, FINDS.Wash.Barrels, side, "barrel")
+		task.wait()
+	end
+	table.clear(lost)
+end
+
 local function spread()
 	SeaFinds.clear()
 	params.FilterDescendantsInstances = { folder }
 	for _, beach in Config.Beaches do
-		local left = FINDS.PerBeach
-		for _ = 1, FINDS.Search do
-			local _, outX, outZ = Sea.shore(beach.x, beach.z)
-			local along = rng:NextNumber(-0.75, 0.75) * beach.r
-			local x, z = beach.x - outZ * along, beach.z + outX * along
-			local toShore, ox, oz = Sea.shore(x, z)
-			local out = rng:NextNumber(FINDS.Nearest, FINDS.Farthest) * beach.w - toShore
-			local spot = ground(x + ox * out, z + oz * out)
-			if spot and SeaService.isDry(spot + Vector3.new(0, 0.6, 0)) then
-				place(pickKind(), spot)
-				left -= 1
-				if left == 0 then
-					break
-				end
-			end
-		end
+		scatter(beach, FINDS.PerBeach)
 		task.wait() -- one beach a frame
+	end
+	washUp()
+end
+
+function SeaFinds.wash(x: number, z: number)
+	if #lost < FINDS.Wash.Ships then
+		table.insert(lost, { x = x, z = z })
 	end
 end
 

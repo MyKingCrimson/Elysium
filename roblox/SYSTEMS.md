@@ -382,7 +382,7 @@ Not in the game yet: run `roblox/sea/install/install_sea.lua` on a copy first. O
 | SeaCollar, SeaSpray | `sea/src/client/` | started by SeaRender: foam round `SeaConfig.Stones` and hulls; water blown off the crests | none | `SeaConfig.Collar`, `Spray`, `Stones` |
 | SeaSwim | `sea/src/client/SeaSwim.lua` | `isSwimming()`; character attribute `SeaSwim` | none | `SeaConfig.Swim` |
 | SeaService (server) | `sea/src/server/SeaService.lua` | `disturb(record) -> id?`, `calm(id)`, `isDry(position)` | `DryChanged`, `Turning`; attributes on ReplicatedStorage `SeaTide`, `SeaTideEnds`, `SeaTurns`, `SeaDisturb` | `SeaConfig.Tide`, `MaxDisturbances` |
-| SeaFinds (server) | `sea/src/server/SeaFinds.lua` | `spawnAt(position, kind)`, `clear()`, `count()` | none | `SeaConfig.Finds`, `Reef` |
+| SeaFinds (server) | `sea/src/server/SeaFinds.lua` | `spawnAt(position, kind)`, `wash(x, z)` (a ship lost there comes ashore at the next low water), `clear()`, `count()` | none | `SeaConfig.Finds`, `Reef` |
 
 - High water is today's shoreline, so nothing dry now ever floods. Low water comes twice a game day. Everything is worked out from server time: no height is ever sent.
 - PvP: 45 s before the flood `SeaTurns` is set, players on the reef get a toast. The flood's edge moves at most 3.3 studs/s, a player walks 16.

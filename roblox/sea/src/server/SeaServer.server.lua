@@ -15,6 +15,18 @@ local Config = require((ReplicatedStorage :: any).SeaConfig)
 SeaFinds.start()
 SeaService.start()
 
+-- ships a leviathan takes come ashore in pieces, once that system is in the place
+local leviathans = game:GetService("ServerScriptService"):FindFirstChild("LeviathanService")
+if leviathans then
+	task.spawn(function()
+		(require :: any)(leviathans).Ended:Connect(function(_, how, _, x, z)
+			if how == "taken" and type(x) == "number" and type(z) == "number" then
+				SeaFinds.wash(x, z)
+			end
+		end)
+	end)
+end
+
 local HOURS = { low = 17, high = 12, ebb = 14, flood = 20 }
 local ops: { [string]: (Player, any) -> (boolean, string) } = {}
 
