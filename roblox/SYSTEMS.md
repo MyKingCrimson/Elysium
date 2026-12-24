@@ -305,6 +305,7 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
   - Currencies: Gold (CraftService), Silver Marks (`ServerStorage.StableAdmin`), Path Coins (`ItemData.Items.PathCoin`).
   - Pets: `ReplicatedStorage.PetData` + `ServerStorage.GrantPet` hook, when pets exist.
   - Spells: every id in `SpellData.Order` gets a Cast row in the Tools tab (`CastSpell "<id>"`); `BreakLimbs` is there for testing healing.
+  - Sea: every kind in `SeaConfig.Finds.Kinds` and every beach gets a row in the Tools tab.
 - What needs a code change in AdminServer: a new NPC or creature kind (add it to `ENTITIES` and make `ServerStorage.SpawnDummy` or a new hook spawn it), a new currency (`currencyList` + `handlers.Currency`), or items kept outside `ItemData` (feed them into ItemData, or add a catalog source).
 - Quick test in Play, client command bar: `game.ReplicatedStorage.AdminRemote:InvokeServer("GiveItem", "<id>", 1)`; also `SpawnHorse {count}`, `SpawnEntity {kind}`, `GiveHorse {}`, `GiveForged {type, metal, grade}`, `GrantMount "<id>"`. Server errors come back in `msg`.
 
@@ -366,3 +367,25 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - F2 admin menu: every lore NPC, townsfolk extra and quest object is in the NPCs tab (`lore:<id>`); the Lore tab moves any quest's stage (back, next, done, reset), spawns each quest fight, adds or removes standing with any faction, swears oaths, takes, marks, drops and un-cools feuds, and resets the character's story. Quest items appear in Items (kind `quest`).
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
+
+## Sea: tides, waves, swimming, finds on the bared reef
+
+Not in the game yet: run `roblox/sea/install/install_sea.lua` on a copy first. Once it is in, `Sea` owns all open sea. `WaterSystem` keeps rivers, waterfalls, wading there, and the Sunless Sea, which is reserved: no tide, waves only south, built later. Never add a second source of sea height.
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Sea (pure function, both sides) | `sea/src/shared/Sea.lua` (ReplicatedStorage.Sea) | `height(x,z,t)`, `sample` (height, normal, velocity), `level`, `depth`, `current`, `bed`, `shore` (studs offshore, negative on land), `region`, `deepness`, `covers(x,z)`, `tide(t)`; `place`, `surface`, `mercy` for the drawn water | none | `SeaConfig` |
+| SeaClock | `sea/src/shared/SeaClock.lua` | `start()`, `now()`, `tide()`. Always pass `now()` as t | `Changed` | WorldTime's and the weather's attributes |
+| SeaFloat | `sea/src/shared/SeaFloat.lua` | `drowned(p)`, `wet(p)`, `surface(x,z,ground)`, `horse(human, root)`: what older scripts ask now that the open sea is no Terrain water | none | `SeaConfig.Swim.Horse` |
+| SeaSurface | `sea/src/shared/SeaSurface.lua` | the moving grid and its colours, no Roblox instances | none | `SeaConfig.Look` |
+| SeaRender, SeaPaint | `sea/src/client/` (StarterPlayerScripts) | `start()`, `stop()`, `step(dt)`, `useShips(ShipClient)`, `stats()` | none | `SeaConfig.Look`, `Wake`; colours `ElysiumTheme.Sea` |
+| SeaSwim | `sea/src/client/SeaSwim.lua` | `isSwimming()`; character attribute `SeaSwim` | none | `SeaConfig.Swim` |
+| SeaService (server) | `sea/src/server/SeaService.lua` | `disturb(record) -> id?`, `calm(id)`, `isDry(position)` | `DryChanged`, `Turning`; attributes on ReplicatedStorage `SeaTide`, `SeaTideEnds`, `SeaTurns`, `SeaDisturb` | `SeaConfig.Tide`, `MaxDisturbances` |
+| SeaFinds (server) | `sea/src/server/SeaFinds.lua` | `spawnAt(position, kind)`, `clear()`, `count()` | none | `SeaConfig.Finds`, `Reef` |
+
+- High water is today's shoreline, so nothing dry now ever floods. Low water comes twice a game day. Everything is worked out from server time: no height is ever sent.
+- PvP: 45 s before the flood `SeaTurns` is set, players on the reef get a toast. The flood's edge moves at most 3.3 studs/s, a player walks 16.
+- F2 admin menu, Tools tab: tide, every find, every beach, disturbances (`handlers.Sea`, `ServerStorage.SeaAdmin`). `SeaCoral` and `SeaPearl` are in Items.
+- Install: `python3 roblox/sea/install/build.py <folder with live scripts>` checks the lines it hangs on to and writes `install_sea.lua` and `undo_sea.lua`.
+- Offline tests: `sh roblox/sea/test/run.sh <luau>`, `sh roblox/sea/test/install_test.sh <luau> <folder with live scripts>`.
+- Needs ground: six tidal beaches (`SeaConfig.Beaches`), baked by `sea/tools/make_sea_field.py`.
