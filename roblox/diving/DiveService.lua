@@ -52,7 +52,7 @@ rays.FilterType = Enum.RaycastFilterType.Exclude
 local cache: { [string]: any } = {}
 local function neighbour(name: string): any
 	local found = cache[name]
-	if found == nil then
+	if not found then -- asked again: its owner may start later
 		local m = ServerScriptService:FindFirstChild(name)
 		found = m and (require :: any)(m) or false
 		cache[name] = found
@@ -909,6 +909,14 @@ end
 function ADMIN.life(_, d)
 	ReplicatedStorage:SetAttribute("DiveLifeAt", d.root.Position + d.root.CFrame.LookVector * 26)
 	return "A school and three jellyfish live ahead of you."
+end
+function ADMIN.beast(_, d, kind)
+	if type(kind) ~= "string" or not Config.Beasts.Kinds[kind] then
+		return "No such animal."
+	end
+	ReplicatedStorage:SetAttribute("DiveBeast", kind)
+	ReplicatedStorage:SetAttribute("DiveBeastAt", d.root.Position + d.root.CFrame.LookVector * 30)
+	return "It goes round ahead of you, if its model is in the game."
 end
 function ADMIN.guard(player, _, args)
 	local kind = type(args) == "table" and args.kind

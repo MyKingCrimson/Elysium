@@ -618,6 +618,10 @@ local function build()
 		row(dl, "Finds", nil, "EVERY FIND BACK IN ITS PLACE", { { text = "Renew", onClick = function() call("Dive", "finds") end } }, 4)
 		row(dl, "Moray", nil, "A BURROW AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "eel") end } }, 5)
 		row(dl, "Glowing fish and jellyfish", nil, "A SCHOOL AND THREE JELLYFISH AHEAD OF YOU", { { text = "Spawn", onClick = function() call("Dive", "life") end } }, 6)
+		local beasts = {}
+		for kind in pairs(dives.Config.Beasts.Kinds) do table.insert(beasts, { text = kind:sub(1, 1):upper() .. kind:sub(2), width = 70, onClick = function() call("Dive", "beast", kind) end }) end
+		table.sort(beasts, function(a, b) return a.text < b.text end)
+		row(dl, "Large sea animals", nil, "ONE GOES ROUND AHEAD OF YOU", beasts, 7)
 		for i, site in ipairs(dives.Sites.Sites) do
 			local buttons = {
 				{ text = "Above", width = 70, onClick = function() call("Dive", "site", site.id) end },

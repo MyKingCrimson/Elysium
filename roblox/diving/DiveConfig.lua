@@ -20,7 +20,7 @@ Config.Breath = {
 	Kick = 3.5, -- one burst of speed costs this many seconds
 	Tumbled = 9, Struck = 5, -- a breaking wave, a bite or a blow
 	Low = 0.3, Last = 0.12, -- shares at which the diver is warned
-	Turn = { Share = 1.25, Spare = 4 }, -- told to turn back while there is still this much more than the way up needs, and so many seconds besides
+	Turn = { Share = 1.25, Spare = 4, Health = 0.3 }, -- told to turn back while there is still this much more than the way up needs, and so many seconds besides; and while the deep has left at least this share of health
 	Drown = 0.09, -- share of full health lost each second with no breath left
 }
 
@@ -128,10 +128,38 @@ Config.Look = {
 Config.Life = {
 	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
 	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 6, GlowWide = 40, Shine = 0.95, -- Glows = the strongest groups of shining corals, handed to the sea, which paints their light (GlowWide studs) into the water above them
+	FootWide = 13, FootDown = 3, FootShine = 0.8, BellHeart = 3.4, -- the sea's bright soft hearts: one low on each group of corals, one in every jellyfish (times its radius)
 	Bells = 2, BellWide = 18, BellShine = 0.6, -- so many of the largest jellyfish over a reef carry a light of their own (the sea takes eight from divers)
 	Rides = -45, Least = 18, -- what lives above Rides goes down with the tide; with less water than Least over the ground nothing swims there
 	Shallow = -20, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
 	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
+}
+
+-- Turtles, rays and sea bass, by quality level 0..3. One square of Cell studs holds one or none; Sites = what always lives at a dive site.
+Config.Beasts = {
+	Cell = 230, Share = 0.5, Apart = 90, Range = { [0] = 130, 190, 250, 300 }, Most = { [0] = 1, 3, 5, 7 }, Near = 130, -- Apart = studs from a site's edge without strays; beyond Near they are moved every third frame
+	Roof = 38, Foot = 1.06, Above = { 0.62, 0.42 }, Top = 3, -- over a site they keep this high over its floor; share of its radius on which they go round its foot, or above it; the back stays Top under the still water
+	Shy = 13, Push = 9, -- they make room for a diver this near, by so much
+	Kinds = { -- under = from, to under the surface; over = over the ground; needs = depth of ground; stroke = seconds; bob = studs, speed
+		turtle = { speed = 4.6, size = { 0.75, 1.15 }, under = { 13, 30 }, needs = 26, clear = 3, stroke = 2.7, strokes = 6, bob = { 5, 0.09 }, bank = 0.12 },
+		ray = { speed = 6.2, size = { 1, 1.7 }, under = { 18, 46 }, needs = 42, clear = 5, stroke = 4.4, bob = { 4, 0.13 }, bank = 0.2 },
+		bass = { speed = 3, size = { 0.8, 1.35 }, under = { 20, 40 }, over = { 5, 11 }, needs = 30, clear = 3, stroke = 2.6, bob = { 1.2, 0.21 }, bank = 0.03 },
+	},
+	Regions = { reefs = { "turtle", "ray", "turtle", "bass" }, orchard = { "bass", "turtle", "ray" }, bay = { "turtle", "bass" }, south = { "ray", "bass" }, cradle = { "bass", "ray" }, storm = { "ray", "bass" } }, -- the north is too cold for all three
+	Sites = { street = { "turtle" }, barge = { "bass", "turtle" }, gardens = { "turtle", "ray", "bass", "turtle" }, jaeger = { "bass", "ray" }, press = { "bass", "bass" }, toll = { "ray" }, offering = { "ray", "ray" } },
+	Pieces = { -- written by model/life.py: size and middle of every piece as Studio sees it, and the point it turns about
+		TurtleBody = { size = Vector3.new(3.785, 1.8, 6.7), middle = Vector3.new(0, 0.4, -0.15), hinge = Vector3.new(0, 0, 0) },
+		TurtleFlipper = { size = Vector3.new(3.3, 0.313, 2.59), middle = Vector3.new(2.8, 0.013, -0.325), hinge = Vector3.new(1.2, 0, -1.1) },
+		RayBody = { size = Vector3.new(2.5, 0.975, 11.431), middle = Vector3.new(0, 0.132, 2.485), hinge = Vector3.new(0, 0, 0) },
+		RayInner = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(2.05, 0.06, -0.125), hinge = Vector3.new(0.95, 0, 0) },
+		RayOuter = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(4.625, 0.052, 0.57), hinge = Vector3.new(3.18, 0.03, 0.3) },
+		BassFront = { size = Vector3.new(3.3, 3.92, 4.463), middle = Vector3.new(0, 0.21, -1.432), hinge = Vector3.new(0, 0, 0.2) },
+		BassMiddle = { size = Vector3.new(1.82, 3.685, 3), middle = Vector3.new(0, 0.292, 1.1), hinge = Vector3.new(0, 0, 0.2) },
+		BassTail = { size = Vector3.new(0.92, 2.44, 2.45), middle = Vector3.new(0, 0, 2.925), hinge = Vector3.new(0, 0, 2.1) },
+		TurtleFlipperL = { size = Vector3.new(3.3, 0.313, 2.59), middle = Vector3.new(-2.8, 0.013, -0.325), hinge = Vector3.new(-1.2, 0, -1.1) },
+		RayInnerL = { size = Vector3.new(2.4, 0.48, 3.75), middle = Vector3.new(-2.05, 0.06, -0.125), hinge = Vector3.new(-0.95, 0, 0) },
+		RayOuterL = { size = Vector3.new(3.05, 0.176, 2.42), middle = Vector3.new(-4.625, 0.052, 0.57), hinge = Vector3.new(-3.18, 0.03, 0.3) },
+	},
 }
 
 return Config

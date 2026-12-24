@@ -5,7 +5,7 @@
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
-local Config = require((script.Parent :: any).DiveConfig) :: any
+local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Motion = require(ReplicatedStorage:WaitForChild("MorayMotion")) :: any
 local Rig = require(ReplicatedStorage:WaitForChild("MorayRig")) :: any

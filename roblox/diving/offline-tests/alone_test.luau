@@ -2,7 +2,7 @@
 LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
-for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
+for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
 for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear" } do place(n, RS) end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })

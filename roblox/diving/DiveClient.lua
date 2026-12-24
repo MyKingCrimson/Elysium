@@ -9,14 +9,14 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Rules = require(here.DiveRules) :: any
-local Move = require(here.DiveMove) :: any
-local Pose = require(here.SwimPose) :: any
-local Sites = require(here.DiveSites) :: any
-local Look = require(here.DiveLook) :: any
-local Scene = require(here.DiveScene) :: any
-local Hud = require(here.DiveHud) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Rules = require(here:WaitForChild("DiveRules")) :: any
+local Move = require(here:WaitForChild("DiveMove")) :: any
+local Pose = require(here:WaitForChild("SwimPose")) :: any
+local Sites = require(here:WaitForChild("DiveSites")) :: any
+local Look = require(here:WaitForChild("DiveLook")) :: any
+local Scene = require(here:WaitForChild("DiveScene")) :: any
+local Hud = require(here:WaitForChild("DiveHud")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local SeaClock = require(ReplicatedStorage:WaitForChild("SeaClock")) :: any
 local M, CLIMB = Config.Move, Config.Climb
@@ -25,9 +25,9 @@ local Client = {}
 
 export type View = {
 	swimming: boolean, under: boolean, depth: number, breath: number, full: number, cold: number, squeezed: number,
-	taken: number, turn: boolean, byShip: boolean, held: string?, rules: any, mode: string,
+	taken: number, turn: boolean, broken: boolean, byShip: boolean, held: string?, rules: any, mode: string,
 }
-local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, turn = false, byShip = false, held = nil, rules = nil, mode = "tread" }
+local view: View = { swimming = false, under = false, depth = 0, breath = 1, full = 1, cold = 0, squeezed = 0, taken = 0, turn = false, broken = false, byShip = false, held = nil, rules = nil, mode = "tread" }
 Client.view = view
 
 local player = Players.LocalPlayer
@@ -305,7 +305,10 @@ local function feel(dt: number, p: Vector3, up: Vector3, wet: boolean)
 	view.cold, view.squeezed, view.mode, view.byShip, view.rules = rules.cold, rules.squeezed, move.mode, ruleEnv.byShip, rules
 	local spare = Config.Breath.Turn
 	local need = Rules.way(rules, ruleEnv) * spare.Share + spare.Spare
-	view.turn = ruleEnv.under and rules.breath < need * (if view.turn then 1.15 else 1) and rules.breath < view.full * 0.98 -- once said it stays until there is clearly enough again
+	local out = rules.breath < need * (if view.turn then 1.15 else 1) and rules.breath < view.full * 0.98 -- once said it stays until there is clearly enough again
+	local human = driver and driver.human
+	view.broken = human ~= nil and rules.squeezed > Config.Pressure.HurtFrom and human.Health / math.max(human.MaxHealth, 1) < Rules.pain(rules, ruleEnv) * spare.Share + spare.Health
+	view.turn = ruleEnv.under and (out or view.broken)
 	env.speed, env.extra = Rules.speed(rules), ruleEnv.extra
 end
 

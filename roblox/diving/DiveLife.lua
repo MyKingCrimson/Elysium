@@ -1,14 +1,14 @@
 --!strict
 -- Purpose: life in the sea that is only looked at: schools of fish and jellyfish that carry their own light, seen by divers and from a ship above.
 -- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
--- Public: step(dt, now, under), count() -> fish, jellies; fromAbove(colour, shines, x, y, z, under, now) -> the colour a ship sees; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; home(i, j) -> what lives in a square of the sea.
+-- Public: step(dt, now, under), count() -> fish, jellies; fromAbove(colour, shines, x, y, z, under, now) -> the colour a ship sees; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; hash(a, b), ride(y, bed, level); home(i, j) -> what lives in a square of the sea.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Sites = require(here.DiveSites) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -23,6 +23,8 @@ type Home = { school: School?, jellies: { Jelly }, bed: number } -- heights are 
 local function hash(a: number, b: number): number
 	return (math.sin(a * 127.1 + b * 311.7) * 43758.5453) % 1
 end
+
+Life.hash = hash
 
 ---------------------------------------------------------------------- where they live: the same squares hold the same life for everybody
 
@@ -104,7 +106,7 @@ local shown: Shown = {}
 local spare: { [string]: { BasePart } } = {}
 local fish, jellies = 0, 0
 local folder: Folder? = nil
-local clear: any, below: any = nil, nil
+local clear: any = nil
 
 -- Until the models are uploaded a round body stands in for each piece: how much of the piece's size it fills. A slim fish, a bell, a thin arm.
 local PLAIN = { Fish = Vector3.new(0.22, 0.36, 0.62), JellyBell = Vector3.one, JellyArms = Vector3.new(0.3, 1.1, 0.3) }
@@ -262,7 +264,7 @@ end
 -- From above, a thing takes on the water's colour the deeper it lies, by the sea's own rule: tinted, then a dark shape, then only water.
 -- Under water the fog does this by itself.
 function Life.fromAbove(own: Color3, shines: boolean, x: number, y: number, z: number, under: boolean, now: number): Color3
-	if clear == nil then
+	if not clear then
 		local found = ReplicatedStorage:FindFirstChild("SeaClear")
 		clear = found and (require :: any)(found) or false
 	end
@@ -271,6 +273,48 @@ function Life.fromAbove(own: Color3, shines: boolean, x: number, y: number, z: n
 	end
 	local sea = Theme.Sea[Sea.region(x, z)] or Theme.Sea.orchard
 	return clear.tone(own, sea.deep, math.max(0, Sea.level(x, z, now) - y), shines, clear.night(Lighting.ClockTime), 0, Sea.open(x, z, now))
+end
+
+type Heart = { x: number, y: number, z: number, radius: number, colour: Color3, strength: number, core: boolean, j: Jelly?, far: number }
+local hearts: { Heart } = {} -- the sea keeps this very list; only its numbers change from frame to frame
+local laid = false
+local render: any = nil
+
+local function sea(): any
+	if not render then -- asked again until it is there: what the game sends may arrive late
+		local scripts = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerScripts")
+		local found = scripts and scripts:FindFirstChild("SeaRender")
+		render = found and (require :: any)(found) or false
+	end
+	return render
+end
+
+-- A heart follows its jellyfish, a little above the middle of the bell.
+local function follow(h: Heart, now: number)
+	if h.j then
+		local at = drift(h.j, now)
+		h.x, h.y, h.z = at.X, at.Y + 0.3 * h.j.r, at.Z
+	end
+end
+
+-- The sea shows as many as the quality level allows, the first ones first: the corals, then the nearest jellyfish; on the two low levels simply the nearest.
+local function layHearts(feet: { Heart }, bells: { Jelly }, glow: { Color3 }, now: number, eye: Vector3)
+	for _, j in bells do
+		table.insert(feet, { x = 0, y = 0, z = 0, radius = LIFE.BellHeart * j.r, colour = glow[1 + j.tint % 2], strength = 1, core = true, j = j, far = 0 })
+	end
+	local mixed = Quality.GetLevel() <= 1
+	for _, h in feet do
+		follow(h, now)
+		h.far = (Vector3.new(h.x, h.y, h.z) - eye).Magnitude + (if h.core and not mixed then 1e4 else 0)
+	end
+	table.sort(feet, function(a, b)
+		return a.far < b.far
+	end)
+	hearts = feet
+	if #feet > 0 or laid then
+		sea().hearts("dive", if #feet > 0 then feet else nil)
+		laid = #feet > 0
+	end
 end
 
 -- What shines deeper down is handed to the sea, which paints it into its own colours: a soft glow without edges.
@@ -284,7 +328,8 @@ local function tone(under: boolean, now: number, eye: Vector3)
 			table.insert(spots, { x = x, y = y, z = z, radius = radius, colour = own, strength = (0.25 + 0.75 * night) * math.clamp(1.2 - (still - y) / 160, 0, 1) * most, light = true })
 		end
 	end
-	local bells: { Jelly } = {}
+	local bells: { Jelly }, feet: { Heart } = {}, {}
+	local bright = clear and sea() and sea().hearts ~= nil -- an older sea has only the broad shine
 	for key, home in shown do
 		if key ~= "asked" then -- down with the tide, and away where the sand falls dry
 			local x, z = if home.school then home.school.s.x else home.jellies[1] and home.jellies[1].j.x, if home.school then home.school.s.z else home.jellies[1] and home.jellies[1].j.z
@@ -324,26 +369,25 @@ local function tone(under: boolean, now: number, eye: Vector3)
 			local g = site.glow[i]
 			local x, z = Sites.place(site, g.x, g.z)
 			shine(x, site.floor + g.y, z, LIFE.GlowWide, glow[g.tint], LIFE.Shine)
+			table.insert(feet, { x = x, y = site.floor + g.y - LIFE.FootDown, z = z, radius = LIFE.FootWide, colour = glow[g.tint], strength = LIFE.FootShine, core = false, far = 0 })
 		end
-		-- the two largest jellyfish carry a small light of their own
+		-- without the hearts the two largest jellyfish carry a small light of their own
 		table.sort(bells, function(a, b)
 			return a.r > b.r
 		end)
-		for i = 1, math.min(LIFE.Bells, #bells) do
+		for i = 1, if bright then 0 else math.min(LIFE.Bells, #bells) do
 			local at = drift(bells[i], now)
 			shine(at.X, at.Y, at.Z, LIFE.BellWide, glow[1 + bells[i].tint % 2], LIFE.BellShine)
 		end
 	end
 	if clear and (handed or #spots > 0) then
-		if below == nil then
-			local scripts = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerScripts")
-			local render = scripts and scripts:FindFirstChild("SeaRender")
-			below = render and (require :: any)(render).below or false
-		end
-		if below then
-			below("dive", if #spots > 0 then spots else nil)
+		if sea() then
+			sea().below("dive", if #spots > 0 then spots else nil)
 		end
 		handed = #spots > 0
+	end
+	if bright then
+		layHearts(if under then {} else feet, if under then {} else bells, glow, now, eye)
 	end
 end
 
@@ -470,6 +514,9 @@ function Life.step(dt: number, now: number, under: boolean)
 	end
 	if next(shown) == nil then
 		return
+	end
+	for _, h in hearts do
+		follow(h, now)
 	end
 	frame += 1
 	table.clear(places)

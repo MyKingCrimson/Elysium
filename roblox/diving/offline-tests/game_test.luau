@@ -2,7 +2,7 @@
 LEVELS = {}
 local RS, SSS, SS = services.ReplicatedStorage, services.ServerScriptService, services.ServerStorage
 local set = make("Folder", "Diving", RS)
-for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
+for _, n in { "DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient" } do place(n, set) end
 for _, n in { "Sea", "SeaConfig", "SeaField", "SeaBedData", "SeaShoreData", "SeaClear" } do place(n, RS) end
 local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
@@ -216,6 +216,70 @@ local parts0 = KEEPS.Part
 RS:SetAttribute("DiveLifeAt", Vector3.new(reef.x, -20, reef.z)) for n = 1, 20 do tick(0.05) Life.step(0.05, clock, true) end
 workspace.CurrentCamera.CFrame = CFrame.new(0, 200, 0) RS:SetAttribute("DiveLifeAt", nil) for n = 1, 30 do tick(0.05) Life.step(0.05, clock, false) end
 f, l = Life.count() check(f == 0 and l == 0, "put away: " .. f .. ", " .. l)
+-- the large animals: the same for everybody, always in the water, clear of the ground and of one another's walls, in whole and smooth bodies
+do
+	local Beasts, B = lib("DiveBeasts"), lib("DiveConfig").Beasts
+	local kinds = {}
+	for i = -90, 90 do for j = -90, 90 do local b = Beasts.home(i, j) if b then
+		kinds[b.kind] = (kinds[b.kind] or 0) + 1
+		check(b.y < -B.Kinds[b.kind].bob[1] - 2 and b.y > b.bed + 2, b.kind .. " in the water: " .. b.y .. " over " .. b.bed)
+	end end end
+	check(kinds.turtle > 50 and kinds.ray > 50 and kinds.bass > 50, "all three live in the sea")
+	print("  large animals in the whole sea:", kinds.turtle, "turtles,", kinds.ray, "rays,", kinds.bass, "bass")
+	for _, site in Sites.Sites do for _, b in Beasts.around(site) do check(b.y < -5 and b.y > site.floor + 3, site.id .. " " .. b.kind .. " at " .. b.y .. " over " .. site.floor) end end
+	for kind in B.Kinds do -- no jump from one frame to the next, and every joint holds: the point a wing turns about is the same on both sides
+		local was = Beasts.pieces(kind, 0, 1, 0)
+		for n = 1, 1200 do
+			local is = Beasts.pieces(kind, n / 60, 1, 0)
+			for k, one in is do check((one[2].Position - was[k][2].Position).Magnitude < 0.12, kind .. " moves softly") end
+			local function seam(a, b) local h = B.Pieces[is[b][1]].hinge local p, q = is[a][2] * (h - B.Pieces[is[a][1]].middle), is[b][2] * (h - B.Pieces[is[b][1]].middle) check((p - q).Magnitude < 1e-4, kind .. " holds together") end
+			if kind == "turtle" then seam(1, 2) seam(1, 3) elseif kind == "ray" then seam(1, 2) seam(2, 3) seam(1, 4) seam(4, 5) else seam(1, 2) seam(2, 3) end
+			was = is
+		end
+	end
+	workspace.CurrentCamera.CFrame = CFrame.new(reef.x, -30, reef.z)
+	for n = 1, 30 do tick(0.05) Beasts.step(0.05, clock, true) end
+	check(Beasts.count() == 0, "without its models nothing is drawn")
+	local meshes = make("Folder", "DiveMeshes", RS)
+	for name in B.Pieces do make("MeshPart", name, meshes) end
+	for level, most in B.Most do
+		LEVEL = level
+		local before = nil
+		for n = 1, 100 do
+			tick(0.05) Beasts.step(0.05, clock, true)
+			check(n < 12 or Beasts.count() <= most, "within its number")
+			local box, first = workspace:FindFirstChild("DiveBeasts"), nil
+			for _, p in box:GetChildren() do local c = p.CFrame.Position check(c.Y < Sea.level(c.X, c.Z, clock) and c.Y > Sites.floor(c.X, c.Z, Sea.bed(c.X, c.Z)), p.Name .. " between ground and surface") end
+		end
+		check(Beasts.count() > 0, "the gardens have large animals on level " .. level)
+	end
+	LEVEL = nil for n = 1, 30 do tick(0.05) Beasts.step(0.05, clock, true) end
+	print("  at the gardens:", Beasts.count(), "large animals,", MOVED, "parts moved in a frame")
+	local kinds0 = KEEPS.MeshPart
+	RS:SetAttribute("DiveBeast", "ray") RS:SetAttribute("DiveBeastAt", Vector3.new(reef.x, -40, reef.z)) local c0 = Beasts.count()
+	for n = 1, 20 do tick(0.05) Beasts.step(0.05, clock, true) end
+	check(Beasts.count() == c0 + 1, "the F2 menu brings one")
+	RS:SetAttribute("DiveBeastAt", nil) workspace.CurrentCamera.CFrame = CFrame.new(0, 200, 0) for n = 1, 20 do tick(0.05) Beasts.step(0.05, clock, false) end
+	check(Beasts.count() == 0, "put away")
+	meshes:Destroy()
+end
+-- the bright hearts for the sea: each jellyfish's own, following it every frame, and none under water
+do
+	local laid, sent = nil, 0
+	local list = make("Folder", "PlayerScripts", ME)
+	local clock0 = services.Lighting.ClockTime services.Lighting.ClockTime = 1
+	place("SeaRender", list, { below = function() end, hearts = function(_, l) laid = l sent += 1 end })
+	workspace.CurrentCamera.CFrame = CFrame.new(reef.x, 25, reef.z)
+	for n = 1, 60 do tick(0.05) Life.step(0.05, clock, false) end
+	check(laid and #laid > 6 and not laid[1].core and laid[#laid].core, "corals first, then jellyfish: " .. (laid and #laid or 0))
+	local h, times = laid[#laid], sent
+	local x = h.x tick(0.02) Life.step(0.02, clock, false) tick(0.02) Life.step(0.02, clock, false) check(h.x ~= x and sent <= times + 1, "it follows without being sent again")
+	LEVEL = 0 for n = 1, 30 do tick(0.05) Life.step(0.05, clock, false) end
+	for n = 2, #laid do check(laid[n].far >= laid[n - 1].far, "the nearest first on the lowest level") end
+	LEVEL = nil for n = 1, 30 do tick(0.05) Life.step(0.05, clock, true) end check(laid == nil, "none under water")
+	workspace.CurrentCamera.CFrame = CFrame.new(0, 200, 0) for n = 1, 30 do tick(0.05) Life.step(0.05, clock, false) end check(laid == nil, "none far away")
+	services.Lighting.ClockTime = clock0
+end
 -- at the lowest water nothing swims in the air, and nothing lies in the sand
 do
 	local low, at = 99, 0
@@ -267,7 +331,7 @@ do
 	end
 	table.clear(pack.bag) table.clear(pack.bar) go(3)
 	local told = hook:Invoke("floor", ME, "offering") check(tostring(told.msg):find("Bare lungs"), "warned at the floor of the Offering: " .. tostring(told.msg))
-	go(6, function() return Client.view.turn end) check(Client.view.turn and Client.view.breath > lib("DiveRules").way(Client.view.rules, Service.state(ME).env), ("told to turn back: under %s depth %.0f breath %.1f of %.1f way %.1f"):format(tostring(Client.view.under), Client.view.depth, Client.view.breath, Client.view.full, lib("DiveRules").way(Client.view.rules, Service.state(ME).env)))
+	go(6, function() return Client.view.turn end) check(Client.view.broken and human.Health > 5 and Client.view.turn and Client.view.breath > lib("DiveRules").way(Client.view.rules, Service.state(ME).env), ("told to turn back: under %s depth %.0f breath %.1f of %.1f way %.1f"):format(tostring(Client.view.under), Client.view.depth, Client.view.breath, Client.view.full, lib("DiveRules").way(Client.view.rules, Service.state(ME).env)))
 	-- not everybody in the water is afloat: on a deck under the surface's line one stands
 	human.Health = 100
 end

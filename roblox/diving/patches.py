@@ -57,7 +57,7 @@ PATCHES = [
         hunk(K, 'char:GetAttribute("Parkour") opts.lean = char:GetAttribute("TraverseLean")\n', "			opts.swim = ", ONE),
     ]),
 ]
-CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
+CHILDREN = ["DiveConfig", "DiveRules", "DiveMove", "SwimPose", "DiveSites", "DiveItems", "DiveLook", "DiveLife", "DiveBeasts", "DiveEel", "DiveScene", "DiveHud", "DiveClient"]
 NEW = [("ReplicatedStorage.Diving", "ModuleScript", "roblox/diving/Diving.lua")]
 NEW += [("ReplicatedStorage.Diving." + n, "ModuleScript", "roblox/diving/%s.lua" % n) for n in CHILDREN]
 NEW += [("ReplicatedStorage." + n, "ModuleScript", "roblox/src/shared/%s.lua" % n) for n in ("MorayMotion", "MorayRig")]  # the animation thread's

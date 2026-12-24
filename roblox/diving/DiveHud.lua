@@ -6,8 +6,8 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Rules = require(here.DiveRules) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Rules = require(here:WaitForChild("DiveRules")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local DIVE = UI.Theme.Dive
 
@@ -43,7 +43,7 @@ local function warning(v: any): string
 	elseif v.under and v.breath <= 0 then
 		return "Up. Now."
 	elseif v.turn then
-		return if v.squeezed > 0 then "Turn back now. You are too deep for these lungs." else "Turn back now. This breath only just reaches the air."
+		return if v.broken then "Turn back now. The deep is breaking your ribs." elseif v.squeezed > 0 then "Turn back now. You are too deep for these lungs." else "Turn back now. This breath only just reaches the air."
 	elseif v.squeezed > Config.Pressure.HurtFrom then
 		return "Your ribs are giving way."
 	elseif v.under and v.breath < v.full * Config.Breath.Low then

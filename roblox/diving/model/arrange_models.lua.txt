@@ -82,7 +82,7 @@ local function group(name, parent, at)
 end
 for _, job in ipairs(jobs) do
 	local kinds, whole = {}, nil
-	if job.file ~= "Finds" and job.file ~= "Life" then
+	if job.file ~= "Finds" and job.file ~= "Life" and job.file ~= "Beasts" then
 		whole = group(job.file, folder("DiveModels"), job.shift)
 	end
 	for _, one in ipairs(job.parts) do
@@ -91,7 +91,7 @@ for _, job in ipairs(jobs) do
 		dress(one.part, one.mat, base)
 		if whole then
 			one.part.Parent = whole
-		elseif job.file == "Life" then
+		elseif job.file == "Life" or job.file == "Beasts" then
 			local meshes = folder("DiveMeshes")
 			local old = meshes:FindFirstChild(base)
 			if old and old ~= one.part then

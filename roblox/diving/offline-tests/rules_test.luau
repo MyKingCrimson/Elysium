@@ -1,4 +1,5 @@
 -- The numbers of diving, checked the way a player would feel them.
+do local set = make("Folder", "Diving") for _, n in { "DiveConfig", "DiveRules", "DiveMove", "DiveSites", "DiveItems" } do place(n, set) end end
 local Config, Rules, Move, Sites, Items = lib("DiveConfig"), lib("DiveRules"), lib("DiveMove"), lib("DiveSites"), lib("DiveItems")
 local function env(over)
 	local e = { under = true, wet = true, depth = 10, effort = 1, region = "orchard", night = false, byShip = false, kit = Rules.kit(function() return false end), breath = 1, cold = 1, press = 1, extra = 0 }

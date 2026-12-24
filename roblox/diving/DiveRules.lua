@@ -1,11 +1,11 @@
 --!strict
 -- Purpose: what the water does to a body: breath, cold, pressure, weight, the measure of what is given. Pure numbers, no instances.
 -- Dependencies: DiveConfig.
--- Public: new(vigor), step(state, env, dt) -> harm (share of full health lost), band(depth) -> index, share; limit(kit), kit(counts) -> Kit,
+-- Public: way(state, env) and pain(state, env) = what the way up costs in breath and in health; new(vigor), step(state, env, dt) -> harm (share of full health lost), band(depth) -> index, share; limit(kit), kit(counts) -> Kit,
 --   drift(depth, load, armour, extra) -> studs/s, tumbled(state), struck(state), kick(state) -> boolean, full(state),
 --   way(state, env) -> breath the way up to the air costs from here.
 
-local Config = require("./DiveConfig")
+local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
 local B, P, C, W = Config.Breath, Config.Pressure, Config.Cold, Config.Weight
 
 export type Kit = { press: number, cold: number, pry: number }
@@ -120,6 +120,12 @@ function Rules.way(s: State, env: Env): number
 	local squeezed = env.depth - near
 	local deep = if squeezed > 0 then P.Breath / math.log(2) * (2 ^ (squeezed / P.Breath) - 1) else 0
 	return (near + deep) / speed * B.Swim * env.breath
+end
+
+-- What the straight way up still costs a crushed chest, as a share of full health.
+function Rules.pain(s: State, env: Env): number
+	local over = env.depth - Rules.limit(env.kit, env.press) - P.HurtFrom
+	return math.max(0, over) / (Config.Move.Under * Rules.speed(s)) * P.Hurt
 end
 
 -- Falling (below 0) or rising of a body that does nothing.

@@ -3,8 +3,8 @@
 -- Dependencies: DiveConfig, DiveRules (drift, burden).
 -- Public: new(), step(state, input, env, dt) -> vx, vy, vz (what the body's speed becomes); facing(from, find, yaw, front?), take(state, input, from, find, yaw, lift) (sets the input so that the hands come to a find and the body keeps away); state.mode, .phase, .pitch, .yaw, .roll for the pose.
 
-local Config = require("./DiveConfig")
-local Rules = require("./DiveRules")
+local Config = require((script.Parent :: any):WaitForChild("DiveConfig")) :: any
+local Rules = require((script.Parent :: any):WaitForChild("DiveRules")) :: any
 local M, V = Config.Move, Config.Wave
 
 export type Input = {

@@ -8,13 +8,14 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Sites = require(here.DiveSites) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Sites = require(here:WaitForChild("DiveSites")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
-local Eel = require(here.DiveEel) :: any
-local Life = require(here.DiveLife) :: any
+local Eel = require(here:WaitForChild("DiveEel")) :: any
+local Life = require(here:WaitForChild("DiveLife")) :: any
+local Beasts = require(here:WaitForChild("DiveBeasts")) :: any
 local LOOK, EEL, LIFT = Config.Look, Config.Eel, Config.Lift
 
 local Scene = {}
@@ -510,7 +511,7 @@ end
 
 local wakes: any
 function Scene.shipNear(at: Vector3): boolean
-	if wakes == nil then
+	if not wakes then
 		local ships = ReplicatedStorage:FindFirstChild("Ships")
 		local client = ships and ships:FindFirstChild("ShipClient")
 		wakes = client and (require :: any)(client).Wakes or false
@@ -552,6 +553,7 @@ function Scene.step(dt: number, now: number, under: boolean)
 	end
 	stepFloor(eye, under, now)
 	Life.step(dt, now, under)
+	Beasts.step(dt, now, under)
 	if under then
 		stepWeed(eye, now)
 		for _, e in eels do

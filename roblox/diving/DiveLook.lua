@@ -9,8 +9,8 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local SoundService = game:GetService("SoundService")
 
 local here = script.Parent :: any
-local Config = require(here.DiveConfig) :: any
-local Rules = require(here.DiveRules) :: any
+local Config = require(here:WaitForChild("DiveConfig")) :: any
+local Rules = require(here:WaitForChild("DiveRules")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
