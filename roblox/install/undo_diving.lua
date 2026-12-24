@@ -92,9 +92,7 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.Locomotion', hunks = { { [=[
 	-- parkour: the pose of the move takes the whole body, eased in and out ----------
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.Craft.RecipeConfig', hunks = { { [=[
-R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Clothing", "Leather", "Bags", "Charms" }
-]=], [=[
-R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Clothing", "Leather", "Bags", "Charms" }
+R.SmithingCategoryOrder = {]=], [=[
 -- [ElysiumDiving] diver's kit (ReplicatedStorage.Diving.DiveItems)
 do
 	local set = game:GetService("ReplicatedStorage"):WaitForChild("Diving", 5)
@@ -103,7 +101,7 @@ do
 		table.insert(R.CraftingCategoryOrder, "Diving")
 	end
 end -- [ElysiumDiving] end
-]=] } } })
+R.SmithingCategoryOrder = {]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.Craft.CraftData', hunks = { { [=[
 function D.extend(ext) table.insert(D.extensions, ext) end
 ]=], [=[

@@ -1432,6 +1432,9 @@ local fish, jellies = 0, 0
 local folder: Folder? = nil
 local clear: any, below: any = nil, nil
 
+-- Until the models are uploaded a round body stands in for each piece: how much of the piece's size it fills. A slim fish, a bell, a thin arm.
+local PLAIN = { Fish = Vector3.new(0.22, 0.36, 0.62), JellyBell = Vector3.one, JellyArms = Vector3.new(0.3, 1.1, 0.3) }
+
 local function part(name: string, size: Vector3): BasePart
 	local kept = spare[name] and table.remove(spare[name])
 	if kept then
@@ -1444,8 +1447,11 @@ local function part(name: string, size: Vector3): BasePart
 	if source and source:IsA("BasePart") then
 		p = source:Clone()
 	else
-		p = Instance.new("Part") -- the models are not there yet: a plain shape of the same size
+		p = Instance.new("Part")
 		p.Size = size
+		local round = Instance.new("SpecialMesh")
+		round.MeshType, round.Scale = Enum.MeshType.Sphere, PLAIN[name] or PLAIN.JellyArms
+		round.Parent = p
 	end
 	p.Name = name
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
@@ -4531,9 +4537,7 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.Locomotion', hunks = { { [=[
 	-- parkour: the pose of the move takes the whole body, eased in and out ----------
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.Craft.RecipeConfig', hunks = { { [=[
-R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Clothing", "Leather", "Bags", "Charms" }
-]=], [=[
-R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Clothing", "Leather", "Bags", "Charms" }
+R.SmithingCategoryOrder = {]=], [=[
 -- [ElysiumDiving] diver's kit (ReplicatedStorage.Diving.DiveItems)
 do
 	local set = game:GetService("ReplicatedStorage"):WaitForChild("Diving", 5)
@@ -4542,7 +4546,7 @@ do
 		table.insert(R.CraftingCategoryOrder, "Diving")
 	end
 end -- [ElysiumDiving] end
-]=] } } })
+R.SmithingCategoryOrder = {]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.Craft.CraftData', hunks = { { [=[
 function D.extend(ext) table.insert(D.extensions, ext) end
 ]=], [=[

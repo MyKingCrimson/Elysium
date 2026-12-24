@@ -31,7 +31,7 @@ PATCHES = [
     ("ReplicatedStorage.ItemData", [hunk('src/shared/ItemData.lua', "\n-- What a new Ringbearer starts with.", "\n-- [ElysiumDiving]", END, False)]),
     ("ReplicatedStorage.ControlsData", [hunk('src/shared/ControlsData.lua', '	{\n		name = "World",\n', "	{ -- [ElysiumDiving]", END, False)]),
     ("ReplicatedStorage.Locomotion", [hunk(L, "	-- parkour: the pose of the move takes the whole body, eased in and out ----------\n", "	-- [ElysiumDiving]", END + "\n", False)]),
-    ("ReplicatedStorage.Craft.RecipeConfig", [hunk('craft/RecipeConfig.lua', 'R.CraftingCategoryOrder = { "Bandages", "Underarmour", "Clothing", "Leather", "Bags", "Charms" }\n', "-- [ElysiumDiving]", END)]),
+    ("ReplicatedStorage.Craft.RecipeConfig", [hunk('craft/RecipeConfig.lua', "R.SmithingCategoryOrder = {", "-- [ElysiumDiving]", END, False)]),
     ("ReplicatedStorage.Craft.CraftData", [hunk('craft/CraftData.lua', "function D.extend(ext) table.insert(D.extensions, ext) end\n", "-- [ElysiumDiving]", END)]),
     ("ReplicatedStorage.Craft.Recipes", [
         line('craft/Recipes.lua', "for _, e in ipairs(R.Crafting) do gradedBase[e.output] = true end", "for _, e in ipairs(R.Crafting) do if e.graded ~= false then gradedBase[e.output] = true end end -- [ElysiumDiving] a row may say it is not graded"),

@@ -106,6 +106,9 @@ local fish, jellies = 0, 0
 local folder: Folder? = nil
 local clear: any, below: any = nil, nil
 
+-- Until the models are uploaded a round body stands in for each piece: how much of the piece's size it fills. A slim fish, a bell, a thin arm.
+local PLAIN = { Fish = Vector3.new(0.22, 0.36, 0.62), JellyBell = Vector3.one, JellyArms = Vector3.new(0.3, 1.1, 0.3) }
+
 local function part(name: string, size: Vector3): BasePart
 	local kept = spare[name] and table.remove(spare[name])
 	if kept then
@@ -118,8 +121,11 @@ local function part(name: string, size: Vector3): BasePart
 	if source and source:IsA("BasePart") then
 		p = source:Clone()
 	else
-		p = Instance.new("Part") -- the models are not there yet: a plain shape of the same size
+		p = Instance.new("Part")
 		p.Size = size
+		local round = Instance.new("SpecialMesh")
+		round.MeshType, round.Scale = Enum.MeshType.Sphere, PLAIN[name] or PLAIN.JellyArms
+		round.Parent = p
 	end
 	p.Name = name
 	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
