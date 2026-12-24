@@ -3876,7 +3876,8 @@ local function advance(entry: Entry, dt: number)
 	local floor: Solver.Floor? = if ground then { at = ground.at - ground.up * entry.sunk, up = ground.up, spread = ground.spread } else nil
 	local spec = Data.Kinds[entry.kind]
 	if outward and hold and spec.Lean then
-		hang = limbHang(entry, outward, partCFrame, spec.Lean, hold, dt)
+		-- (under water the arms reach ahead of the body for a long time: there it goes all the way with the arm, or it would lie through it)
+		hang = limbHang(entry, outward, partCFrame, spec.Lean + (Data.WaterLean - spec.Lean) * wet, spec.Hold * (1 + (Data.WaterLimbHold - 1) * wet), dt)
 	elseif outward and boxes and hold then
 		-- the way it falls: the ground's, or the body's own while it rolls
 		local down = -Vector3.yAxis:Lerp(-entry.down, math.max(entry.share, wet))
@@ -4339,6 +4340,7 @@ Over: boolean?, Thick: number?]=] }, { [=[
 	Water = { Gravity = 9, Damping = 2.2, Drag = 3.4, Bend = 0.6 } :: { [string]: number },
 	WaterAttribute = "SeaSwim", WaterTime = 0.5, -- seconds in which water takes hold of a cloth, and lets go of it
 	WaterHold = 0.12, WaterFollow = 14, -- the share of Kinds[..].Hold that is left there; Follow, there
+	WaterLean = 180, WaterLimbHold = 0.4, -- and for a cloak on an arm: its Lean there, and the share of its Hold
 	WaterSway = 1.3, -- studs a second the water moves by itself, to and fro
 ]=] } } })
 table.insert(PATCHES, { path = 'ServerScriptService.CombatServer', hunks = { { [=[

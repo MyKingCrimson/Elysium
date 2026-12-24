@@ -20,7 +20,7 @@ KEEP = {"StarterPlayer.StarterPlayerScripts.CombatClient": [(
     "	if not (char and char.Parent and info) then return end\n")]}
 # Modules where the game is ahead of this branch (ClothData holds every armour's hems): only the named lines of the repo go in, after the line before them, and what over_any_skirt changes.
 LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", [["	GroundGap = ", "	GroundTumble = "],
-    ["	-- Under water ", "	Water = ", "	WaterAttribute = ", "	WaterHold = ", "	WaterSway = "]])} # (cloth in water sleeps until a character has SeaSwim)
+    ["	-- Under water ", "	Water = ", "	WaterAttribute = ", "	WaterHold = ", "	WaterLean = ", "	WaterSway = "]])} # (cloth in water sleeps until a character has SeaSwim)
 
 SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
     ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.shown(def, hand.Size.Z) * ")])}
