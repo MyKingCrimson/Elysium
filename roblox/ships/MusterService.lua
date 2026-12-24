@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: several people on one ship: signing on, posts, the captain's orders, the lookout, the wind on the sails, somebody overboard, a captain who loses the connection, shares.
 -- Dependencies: ShipService (its tables .ask, .muster, .company), ReplicatedStorage.Ships (Muster, ShipConfig, CompanyData), Sea; optional LeviathanService; hooks GiveItem, SpawnLootBag.
--- Public: MusterService.start(), .of(shipId) -> muster?, .serving(player) -> ship?, sailor?, .crew(ship) -> { Player } aboard, .effects(ship), .refresh(ship), .share(ship, items), .say(ship, title, text, warn), .stand(player, post) for F2.
+-- Public: MusterService.start(), .of(shipId) -> muster?, .serving(player) -> ship?, sailor?, .crew(ship) -> { Player } aboard, .effects(ship), .refresh(ship), .share(ship, items), .say(ship, title, text, warn), .stand(player, post) and .over(player) for F2.
 
 local Lighting = game:GetService("Lighting")
 local Players = game:GetService("Players")
@@ -152,6 +152,16 @@ local function syncCrew(ship: any, c: Crewed)
 	end
 end
 
+-- A player at the repairs has the hammer in hand: the same attributes the forge uses.
+local function tools(player: Player?, on_: boolean)
+	local char = player and player.Character
+	if char then
+		char:SetAttribute("CraftPhase", on_ and "hammer" or nil)
+		char:SetAttribute("CraftTool", on_ and "Hammer" or nil)
+		char:SetAttribute("CraftAction", on_ and "Forge" or nil)
+	end
+end
+
 local function leavePost(ship: any, userId: number): string?
 	local c = crewed[ship.id]
 	local id = c and Muster.leave(c.m, userId)
@@ -159,6 +169,9 @@ local function leavePost(ship: any, userId: number): string?
 		return nil
 	end
 	local p = byId(userId)
+	if id == "mend" then
+		tools(p, false)
+	end
 	if id == "helm" and p and ship.helm == p then
 		ShipService.freeHelm(ship)
 	end
@@ -341,7 +354,11 @@ function ask.post(player: Player, id: any)
 	if ship.helm == player then
 		ShipService.freeHelm(ship)
 	end
+	leavePost(ship, player.UserId)
 	Muster.take(c.m, id, player.UserId)
+	if id == "mend" then
+		tools(player, true)
+	end
 	c.haulAt = ship.state.t + Muster.nextHaul(math.random())
 	changed(ship)
 	return true, nil
@@ -459,6 +476,11 @@ function ask.stroke(player: Player)
 		return false, nil
 	end
 	local ok, why = stroke(ship)
+	local char = player.Character
+	if ok and char then
+		-- the smith's hammer stroke, seen by everyone (CraftAnim plays it from these attributes)
+		char:SetAttribute("CraftSwing", (char:GetAttribute("CraftSwing") or 0) + 1)
+	end
 	if not ok and why then
 		ShipService.send(player, "word", "Nothing to mend now", why)
 	end
@@ -692,6 +714,19 @@ function Service.stand(player: Player, id: string): string
 	ShipService.send(player, "board", ship.id, place.x, place.y, place.z)
 	c.m.roll[player.UserId] = c.m.roll[player.UserId] or { rank = "hand", name = player.DisplayName, served = 0, seen = ship.state.t }
 	return Muster.Posts[id].name .. ": press E there."
+end
+
+-- F2: over the side with this player.
+function Service.over(player: Player): string
+	local ship, _, at = here(player)
+	local char = player.Character
+	if not ship or not at or not char then
+		return "Stand on a ship first."
+	end
+	local side = at.X < 0 and -1 or 1
+	local x, y, z = ShipService.toWorld(ship.id, side * (ShipConfig.hull(ship.hull).beam / 2 + 14), at.Y + 6, at.Z)
+	char:PivotTo(CFrame.new(x, y, z))
+	return "Over the side. Climb back aboard."
 end
 
 function Service.start()

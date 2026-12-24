@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: a player's side of the ships: predicts and draws them, carries the player on deck, the wheel, the camera, aiming and firing.
 -- Dependencies: ReplicatedStorage.Ships (all of it), ReplicatedStorage.Sea, ShipRemotes, ElysiumUI, ControlsData for key names.
--- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
+-- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } for the sea), .aboard() -> ship id?, .atHelm() -> boolean; for ShipStation: .ship(), .byId(id), .send(what, ...), .readyAt(battery), .takeHelm(), .lookDelta(), .reading(), .book().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -19,6 +19,7 @@ local ShipView = require(Ships.ShipView) :: any
 local ShipCamera = require(Ships.ShipCamera) :: any
 local ShipFire = require(Ships.ShipFire) :: any
 local ShipCrew = require(Ships.ShipCrew) :: any
+local ShipStation = require(Ships.ShipStation) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -37,6 +38,8 @@ local ShipClient = {}
 local Wakes: { any } = {}
 ShipClient.Wakes = Wakes
 ShipClient.company = nil :: any -- CompanyClient, set by ShipBoot
+ShipClient.signing = nil :: any -- MusterClient.signing and .changed, set by ShipBoot
+ShipClient.changed = nil :: any
 
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
@@ -257,7 +260,12 @@ local function battery(): string?
 	local y = (look.yaw + math.pi) % (2 * math.pi) - math.pi
 	local side = math.abs(y) < math.rad(32) and "fore" or math.abs(y) > math.rad(148) and "aft" or y > 0 and "port" or "starboard"
 	local ship = mine and ships[mine]
-	return ship and ShipConfig.hull(ship.hull).batteries[side] and side or nil
+	local all = ship and ShipConfig.hull(ship.hull).batteries or {}
+	if all[side] then
+		return side
+	end
+	-- a small hull has one rail bow forward instead of broadsides
+	return all.swivel and not all.port and math.abs(y) <= math.rad(ShipConfig.weapon(all.swivel.weapon).arc) and "swivel" or nil
 end
 
 local function aimPitch(): number
@@ -293,6 +301,24 @@ local held = { left = false, right = false }
 local function reading(): boolean
 	return ShipClient.company ~= nil and ShipClient.company.isOpen()
 end
+ShipClient.reading = reading
+function ShipClient.book()
+	if not ShipClient.company then
+		return
+	elseif reading() then
+		ShipClient.company.close()
+	else
+		ShipClient.company.open("ship")
+	end
+end
+
+-- How far the view was turned since the last frame: the mouse, or a finger on the free part of the screen.
+local swipe = Vector2.zero
+function ShipClient.lookDelta(): Vector2
+	local d = UserInputService:GetMouseDelta() + swipe
+	swipe = Vector2.zero
+	return d
+end
 local function action(name: string, state: Enum.UserInputState, input: InputObject?): Enum.ContextActionResult
 	if not helm then
 		return PASS
@@ -325,11 +351,7 @@ local function action(name: string, state: Enum.UserInputState, input: InputObje
 	elseif down and name == "ShipLamp" then
 		ShipClient.company.act("lamp", {})
 	elseif down and name == "ShipBook" then
-		if reading() then
-			ShipClient.company.close()
-		else
-			ShipClient.company.open("ship")
-		end
+		ShipClient.book()
 	elseif down and name == "ShipLash" then
 		local id = nearestCrippled()
 		if id then
@@ -352,15 +374,13 @@ local PRIORITY = 3000 -- over walking and fighting: at the wheel these keys belo
 
 local function buildHud()
 	local C = UI.Color
-	local gui = UI.screen("ShipHud", 6)
-	local plate = UI.new("Frame", { Name = "Ship", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(320, 64), Parent = gui })
+	local screen, gui = UI.screen("ShipHud", 6)
+	local plate = UI.panel({ Name = "Ship", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(348, 80), Parent = screen }, { plate = true })
+	UI.padding(plate, 10, 14)
 	local title = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 18), Parent = plate })
 	local back = UI.bar(C.Ink, 6, { Position = UDim2.fromOffset(0, 24), Parent = plate })
-	local note = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.fromOffset(0, 36), Parent = plate })
-	local blow = UI.text("HudLabel", "", { Size = UDim2.new(0.4, 0, 0, 18), Position = UDim2.new(0.6, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Right, Parent = plate })
-	for _, label in { title, note, blow } do
-		UI.halo(label) -- they stand straight on the sea
-	end
+	local note = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.fromOffset(0, 38), Parent = plate })
+	local blow = UI.text("HudLabel", "", { Size = UDim2.new(0.4, 0, 0, 18), Position = UDim2.new(0.6, 0, 0, 38), TextXAlignment = Enum.TextXAlignment.Right, Parent = plate })
 	hud = { gui = gui, title = title, bar = back, note = note, blow = blow, shown = "" }
 	gui.Enabled = false
 end
@@ -439,7 +459,7 @@ local function steer(now: number, dt: number)
 		bookOpen = busy
 		UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
 	end
-	local delta = busy and Vector2.zero or UserInputService:GetMouseDelta()
+	local delta = busy and Vector2.zero or ShipClient.lookDelta()
 	if busy then
 		x, lx, ly = 0, 0, 0
 	end
@@ -696,6 +716,7 @@ local function frame(dt: number)
 	carry(now)
 	placeRiders(now)
 	camera(now, dt)
+	ShipStation.frame(now, dt, mine and ships[mine], helm)
 	ShipView.frame(now)
 	ShipFire.frame(now)
 	drawHud(now)
@@ -709,18 +730,18 @@ function ShipClient.atHelm(): boolean
 	return helm
 end
 
--- E at the wheel; the combat and riding scripts keep their own E, so this one only answers beside a free wheel
-local function wheelKey(input: InputObject, taken: boolean)
-	local ship = mine and ships[mine]
-	local r = root()
-	if taken or helm or not ship or not r or (input.KeyCode ~= K.E and input.KeyCode ~= K.ButtonX) then
-		return
-	end
-	local w = ShipDeck.wheel(ship.hull)
-	local x, _, z = ShipSim.toShip(ship.predict.pose, r.Position.X, r.Position.Y, r.Position.Z)
-	if (Vector2.new(x, z) - Vector2.new(w.x, w.z)).Magnitude < 7 then
-		ShipClient.takeHelm()
-	end
+-- For the posts (ShipStation): the ship under my feet, any ship, a word to the server, when a battery is loaded.
+function ShipClient.ship(): any
+	return mine and ships[mine] or nil
+end
+function ShipClient.byId(id: number): any
+	return ships[id]
+end
+function ShipClient.send(what: string, ...)
+	remotes.Ask:FireServer(what, ...)
+end
+function ShipClient.readyAt(b: string): number
+	return ready[b] or 0
 end
 
 function ShipClient.start()
@@ -728,6 +749,7 @@ function ShipClient.start()
 		return
 	end
 	remotes = ReplicatedStorage:WaitForChild("ShipRemotes")
+	ShipStation.init(ShipClient)
 	buildHud()
 	local function quality()
 		local level = player:GetAttribute("Quality") or 2
@@ -740,12 +762,17 @@ function ShipClient.start()
 	table.insert(cons, remotes.State.OnClientEvent:Connect(onState))
 	table.insert(cons, remotes.Rider.OnClientEvent:Connect(onRider))
 	table.insert(cons, remotes.Event.OnClientEvent:Connect(function(name, ...)
-		local fn = on[name]
+		local fn = on[name] or ShipStation.on[name]
 		if fn then
 			fn(...)
 		end
 	end))
-	table.insert(cons, UserInputService.InputBegan:Connect(wheelKey))
+	ShipStation.start()
+	table.insert(cons, UserInputService.InputChanged:Connect(function(input, taken)
+		if not taken and input.UserInputType == Enum.UserInputType.Touch then
+			swipe += Vector2.new(input.Delta.X, input.Delta.Y)
+		end
+	end))
 	-- before the camera scripts and the body's own step, so the deck and the feet move in the same frame
 	RunService:BindToRenderStep(CFG.Bind, Enum.RenderPriority.Camera.Value + 1, frame)
 	remotes.Ask:FireServer("list")

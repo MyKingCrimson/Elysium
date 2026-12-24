@@ -818,6 +818,24 @@ function admin.launch(player, c, _)
 	local ok, why = do_.launch(player, c, {}, { harbour = "sirens_end" })
 	return ok and "She lies ahead." or why or "Not possible."
 end
+function admin.nohands(_, c)
+	c.hands = 0
+	return "Not a hired hand aboard. Players at the posts make up for them."
+end
+function admin.post(player, _, args)
+	return MusterService.stand(player, args.id)
+end
+function admin.over(player, _)
+	return MusterService.over(player)
+end
+function admin.prize(player, _)
+	local ship = MusterService.serving(player)
+	if not ship then
+		return "Stand on a ship as one of her crew first."
+	end
+	MusterService.share(ship, { ShipTimber = 6, SailCanvas = 4, WhaleOil = 3 })
+	return "Six timber, four sailcloth, three oil: shared out."
+end
 function admin.reset(player, _)
 	if shipOf(player) then
 		ShipService.remove(afloat[player], "admin")
@@ -827,6 +845,7 @@ function admin.reset(player, _)
 	return "No ship, no crew, no debts."
 end
 
+local CREW = { post = true, over = true, prize = true } -- these also work on somebody else's ship
 local function onAdmin(op: string, player: Player, args: any): any
 	if op == "catalog" then
 		local officers = {}
@@ -842,7 +861,7 @@ local function onAdmin(op: string, player: Player, args: any): any
 		return { ok = false, msg = "Play a character first." }
 	elseif op == "ship" and not Data.Ships[args.id] or (op == "officer" or op == "chapter") and not Data.Officers[args.id] then
 		return { ok = false, msg = "No such thing." }
-	elseif op ~= "ship" and op ~= "reset" and not c.ship then
+	elseif not CREW[op] and op ~= "ship" and op ~= "reset" and not c.ship then
 		return { ok = false, msg = "Take a ship first." }
 	end
 	local msg = fn(player, c, args)

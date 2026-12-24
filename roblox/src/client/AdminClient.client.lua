@@ -601,6 +601,13 @@ local function build()
 				tool("Sign on", "officer", { id = id }, 90, "primary"), tool("Chapter", "chapter", { id = id }, 90),
 			}, nextO())
 		end
+		local okPosts, muster = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").Muster) end)
+		for _, id in ipairs(okPosts and muster.Order or {}) do
+			row(cl, "Post: " .. muster.Posts[id].name, nil, "PUTS YOU THERE ON THE SHIP UNDER YOUR FEET, SIGNED ON; THEN PRESS E", { tool("Stand", "post", { id = id }, 80, "primary") }, nextO())
+		end
+		row(cl, "Crew of players", nil, "NO HIRED HANDS AT ALL; OVER THE SIDE; SHARE OUT A PRIZE AS IF TAKEN", {
+			tool("No hands", "nohands", nil, 100), tool("Overboard", "over", nil, 100), tool("Prize", "prize"),
+		}, nextO())
 		row(cl, "Reset my ships", C.Danger, "SHIPS, CREW, OFFICERS AND LOG OF THIS CHARACTER", { tool("Reset", "reset") }, nextO())
 	end
 	-- [ElysiumShips] end

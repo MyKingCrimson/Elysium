@@ -129,6 +129,15 @@ ControlsData.Groups = {
 		{ text = "Hands to repairs, or back", kb = { K.T }, pad = { K.DPadLeft } },
 		{ text = "Light the lantern, or put it out", kb = { K.L }, pad = { K.DPadRight } },
 	},
+	{ -- [ElysiumShips]
+		name = "At a post on a ship",
+		{ text = "Take the post you stand at, or ask to sign on", kb = { K.E }, pad = { K.ButtonX } },
+		{ text = "The work: loose, haul, strike, throw, call it out", kb = { "LMB" }, pad = { K.ButtonR2 } },
+		{ text = "Oil bolts at the bows; cut the harpoon's line", kb = { K.R }, pad = { K.ButtonR1 } },
+		{ text = "Look along the bows", kb = { "Mouse" }, pad = { "Right stick" } },
+		{ text = "Leave the post", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "Captain: take somebody on, or not", kb = { K.Y, K.N }, pad = { "In the ship's book" } },
+	},
 	{
 		name = "World",
 		{ text = "Use, talk, search a sack", kb = { K.E }, pad = { K.ButtonX } },

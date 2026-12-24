@@ -10,6 +10,9 @@ Sailing and ship combat for Elysium. Start with "Ships" in `../SYSTEMS.md`.
 - `film/night/`: scenes drawn with the sea thread's tool (project files `sea/viewer/`): `shots.js`, `voyage_scenes.js`, `voyage.js`, cut by `cut.py`.
 - `film/`: the test films. `run_sail.lua` and `run_fight.lua` print what the game code does on the sea thread's waves; `film.js` draws it. Copy the sea code to `film/sea/` first (ignored by git). The films are drawings, not Roblox.
 
+- `Muster.lua`, `MusterService.lua`, `ShipStation.lua`, `MusterClient.lua`: players as crew. `offline-tests/crew_test.luau` runs five fake players on the real services, `ui-lab/crew.luau` the client side.
+- `STUDIO-TURN.md`: what to test with two real players.
+
 ## Install order in Studio (not done yet)
 1. The sea thread's `ReplicatedStorage.Sea`.
 2. The Jaeger's meshes, grouped as `ReplicatedStorage.ShipMeshes.Jaeger` in ship space; `OpensFrom` / `OpensTo` on the sails from `jaeger.json`; `Falls` = true on every mesh its `mast.falls` names, sails included. The white-oak (`ShipMeshes.WhiteOak`) is built on the Jaeger's lines: scale it by 0.84.

@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the ship's book (ship, crew, hold, yard, log) at a harbour or at the wheel, and the crew's plate on the HUD at sea.
 -- Dependencies: ReplicatedStorage.Ships (Company, CompanyData, ShipConfig), CompanyRemotes, ElysiumUI, ItemData; optional Leviathans.LeviathanItems, ShipMeshes.
--- Public: CompanyClient.start(), .open(tab?), .close(), .act(what, args?), .isOpen().
+-- Public: CompanyClient.start(), .open(tab?), .close(), .act(what, args?), .isOpen(), .refresh().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -20,7 +20,7 @@ local ROW, H_ALIGN = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment
 
 local CFG = {
 	Width = 780, Height = 800, Left = 424, -- the book, and its left page
-	TABS = { { "Ship", "ship" }, { "Crew", "crew" }, { "Hold", "hold" }, { "Yard", "yard" }, { "Log", "log" } },
+	TABS = { { "Ship", "ship" }, { "Posts", "posts" }, { "Crew", "crew" }, { "Hold", "hold" }, { "Yard", "yard" }, { "Log", "log" } },
 	-- where the eight slots sit above and below the drawing of the ship, in pixels of the left page
 	SLOTS = ({
 		figurehead = { 0, 0 }, lantern = { 123, 0 }, sails = { 245, 0 }, bows = { 368, 0 }, ram = { 0, 376 }, plating = { 123, 376 }, keel = { 245, 376 }, rudder = { 368, 376 },
@@ -121,9 +121,18 @@ local function run(what: string, args: any?)
 	CompanyClient.act(what, args)
 end
 
+-- What a mate may order from the captain's book; the captain may order everything.
+local function mates(what: string): boolean
+	local ship = require(Ships.ShipStation) :: any
+	return ship.rank() == "mate" and (what == "lamp" or what == "mend")
+end
+
 -- A button that asks the server for `what`; greyed, with the reason beside it, when the rules say no.
 local function deal(parent: any, label: string, what: string, args: any, props: any, variant: string?): (any, string?, boolean)
 	local cost, why = quote(what, args)
+	if view.crew and not mates(what) then
+		cost, why = nil, nil
+	end
 	local ok = cost ~= nil
 	if cost then
 		local _, pays = costLines(cost)
@@ -135,6 +144,7 @@ local function deal(parent: any, label: string, what: string, args: any, props: 
 		end
 	end, props, variant)
 	b.Active = ok
+	b.Visible = ok or not view.crew -- on somebody else's ship the captain's business is not on offer
 	b.Parent = parent
 	return b, why, ok
 end
@@ -316,16 +326,23 @@ local function shipPage(body: any)
 		local stats = Company.stats(view.c)
 		for i, s in CFG.STATS do
 			local k = stats[s[2]] or 1
-			local better = (k > 1) ~= (s[3] == true)
 			local row = UI.new("Frame", { BackgroundTransparency = 1, Size = U(1, 0, 0, 22), LayoutOrder = 10 + i, Parent = list })
 			UI.text("Table", s[1], { Size = U(0.6, 0, 1, 0), TextColor3 = C.InkSoft, Parent = row })
-			UI.text("Table", percent(k), { Size = U(0.4, 0, 1, 0), Position = U(0.6, 0, 0, 0), TextXAlignment = RIGHT, TextColor3 = math.abs(k - 1) < 0.005 and C.InkFaint or better and C.Verdigris or C.Alarm, Parent = row })
+			UI.text("Table", percent(k), { Size = U(0.4, 0, 1, 0), Position = U(0.6, 0, 0, 0), TextXAlignment = RIGHT, TextColor3 = math.abs(k - 1) < 0.005 and C.InkFaint or C.Ink, Parent = row })
 		end
 	end
 	-- what can be done with her, along the foot of the page
 	local foot = frame(body, U(0, 0, 1, -44), U(0, CFG.Left, 0, 44))
 	UI.list(foot, 8, ROW)
-	if view.out then
+	if view.crew then
+		if mates("mend") then
+			UI.button(view.mending and "Stop the repairs" or "Hands to repairs", function()
+				run("mend")
+			end, { Size = off(180, 40), Parent = foot })
+		else
+			UI.text("Small", "You sail on this ship. What she carries is the captain's to spend.", { Size = U(1, 0, 0, 40), Parent = foot })
+		end
+	elseif view.out then
 		local yours = UI.button("Tie her up", function()
 			run("moor")
 		end, { Size = off(150, 40), Parent = foot }, "primary")
@@ -402,9 +419,10 @@ local function officerPage(right: any, id: string)
 		wrap("Small", "It is told.", list, 11)
 	elseif o.ch >= #def.chapters then
 		wrap("Small", def.name .. " waits for your answer.", list, 11)
-		UI.button("Answer", function()
+		local b = UI.button("Answer", function()
 			read({ id = id, title = def.chapters[3].title, text = def.chapters[3].text, choose = true })
 		end, { Size = U(1, 0, 0, 38), LayoutOrder = 12, Parent = list }, "primary")
+		b.Visible = not view.crew
 	else
 		local open, _, ch = Company.chapter(view.c, id, view.place)
 		wrap("CardTitle", ch.title, list, 11)
@@ -416,7 +434,7 @@ local function officerPage(right: any, id: string)
 			end
 		end, { Size = U(1, 0, 0, 38), LayoutOrder = 13, Parent = list }, "primary")
 		local cost = open and quote("story", { id = id })
-		b.Active = cost ~= nil and cost ~= false and select(2, costLines(cost)) == true
+		b.Active, b.Visible = cost ~= nil and cost ~= false and select(2, costLines(cost)) == true, not view.crew
 	end
 	if view.place.harbour then
 		deal(list, "Put ashore", "dismiss", { id = id }, { Size = U(1, 0, 0, 32), LayoutOrder = 20 })
@@ -428,7 +446,7 @@ local function crewPage(body: any)
 	local left = column(body, off(0, 0), off(CFG.Left, 600), 6)
 	local waiting: { [string]: { string } } = {}
 	if view.place.harbour then
-		for _, id in Data.OfficerOrder do
+		for _, id in view.crew and {} or Data.OfficerOrder do
 			local def = Data.Officers[id]
 			if def.harbour == view.place.harbour and not c.offs[id] and not c.gone[id] then
 				waiting[def.post] = waiting[def.post] or {}
@@ -453,7 +471,11 @@ local function crewPage(body: any)
 			local open = Company.chapter(c, id, view.place)
 			local o = c.offs[id :: string]
 			local word = open and "Wants a word" or not o.path and o.ch >= 3 and "Waits" or ""
-			UI.text("Flag", word, { Position = U(1, -112, 0, 0), Size = off(100, 44), TextXAlignment = RIGHT, TextColor3 = C.Wine, Parent = b })
+			UI.text("Flag", word, { Position = U(1, -112, 0, 0), Size = off(100, 44), TextXAlignment = RIGHT, TextColor3 = C.Ink, Parent = b })
+			if word ~= "" then
+				local wedge = UI.pips(1, C.Wine, b, 9)
+				wedge.AnchorPoint, wedge.Position = V2(1, 0.5), U(1, -110, 0.5, 0)
+			end
 		end
 	end
 	for _, post in Data.PostOrder do
@@ -478,10 +500,10 @@ local function crewPage(body: any)
 		local row = frame(foot, off(0, 68), off(CFG.Left, 40))
 		UI.list(row, 8, ROW)
 		local each = Data.Harbours[view.place.harbour].hand
-		deal(row, ("One  ·  %d g"):format(each), "hands", { n = 1 }, { Size = off(100, 38) })
+		deal(row, ("Hire one  ·  %d g"):format(each), "hands", { n = 1 }, { Size = off(128, 38) })
 		local all = math.min(quarters - c.hands, 99)
 		if all > 1 then
-			deal(row, ("All %d  ·  %d g"):format(all, all * each), "hands", { n = all }, { Size = off(140, 38) })
+			deal(row, ("Hire %d  ·  %d g"):format(all, all * each), "hands", { n = all }, { Size = off(140, 38) })
 		end
 		if c.lost > 0 and Data.Harbours[view.place.harbour].funeral then
 			deal(row, ("Loud funeral  ·  %d g"):format(c.lost * R.FuneralGold), "funeral", {}, { Size = off(168, 38) })
@@ -538,7 +560,7 @@ local function holdPage(body: any)
 	local foot = frame(body, U(0, 0, 1, -44), U(1, 0, 0, 44))
 	UI.list(foot, 8, ROW)
 	deal(foot, c.lamp and "Put the lantern out" or "Light the lantern", "lamp", {}, { Size = off(210, 40) })
-	if view.out and not view.place.harbour then
+	if view.out and not view.place.harbour and not view.crew then
 		local wait = view.prayed
 		local b = UI.button(wait > 0 and ("Sailor's Petition  ·  %d min"):format(math.ceil(wait / 60)) or "Sailor's Petition", function()
 			run("petition")
@@ -690,9 +712,16 @@ local function talePage(body: any)
 	end
 end
 
+---------------------------------------------------------------------- the posts
+
+local function postsPage(body: any)
+	local page = require(Ships.MusterClient) :: any
+	page.page(body, { column = column, scroller = scroller, wrap = wrap, render = render })
+end
+
 ---------------------------------------------------------------------- the book
 
-local PAGES: { [string]: (any) -> () } = { ship = shipPage, crew = crewPage, hold = holdPage, yard = yardPage, log = logPage }
+local PAGES: { [string]: (any) -> () } = { ship = shipPage, posts = postsPage, crew = crewPage, hold = holdPage, yard = yardPage, log = logPage }
 
 render = function()
 	if not isOpen or not view then
@@ -706,9 +735,9 @@ render = function()
 	local harbour = at and Data.Harbours[at]
 	local page = frame(book, off(0, 0), UDim2.fromScale(1, 1), { Name = "Page" })
 	UI.padding(page, 22, 26)
-	UI.text("Eyebrow", harbour and harbour.name or view.out and "At sea" or "Ashore", { Size = U(1, -260, 0, 16), Parent = page })
+	UI.text("Eyebrow", view.crew and "Captain " .. view.crew or harbour and harbour.name or view.out and "At sea" or "Ashore", { Size = U(1, -260, 0, 16), Parent = page })
 	UI.text("WindowTitle", c.ship and ShipConfig.hull(c.ship).name or "Your ship", { Position = off(0, 20), Size = U(1, -260, 0, 30), Parent = page })
-	UI.text("Number", view.gold .. " g", { Position = U(1, -250, 0, 8), Size = off(190, 24), TextXAlignment = RIGHT, Parent = page })
+	UI.text("Number", view.crew and "" or view.gold .. " g", { Position = U(1, -250, 0, 8), Size = off(190, 24), TextXAlignment = RIGHT, Parent = page })
 	UI.button("X", CompanyClient.close, { Position = U(1, -44, 0, 0), Size = off(44, 38), Parent = page })
 	if harbour then
 		UI.text("Lede", harbour.line, { Position = off(0, 50), Size = U(1, 0, 0, 24), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Parent = page })
@@ -716,6 +745,9 @@ render = function()
 	local tabs = frame(page, off(0, 84), U(1, 0, 0, 32))
 	UI.list(tabs, 6, ROW)
 	for i, t in CFG.TABS do
+		if view.crew and t[2] == "yard" then
+			continue
+		end
 		local b, set = UI.tabButton(t[1], tabs)
 		b.LayoutOrder, b.Size = i, off(108, 32)
 		set(tab == t[2] and not tale)
@@ -761,6 +793,13 @@ function CompanyClient.act(what: string, args: any?): boolean
 	return done == true
 end
 
+-- Something the book shows has changed from another side: the posts.
+function CompanyClient.refresh()
+	if isOpen and tab == "posts" then
+		render()
+	end
+end
+
 function CompanyClient.isOpen(): boolean
 	return isOpen
 end
@@ -776,6 +815,9 @@ function CompanyClient.open(which: string?)
 		return
 	end
 	view, tab, tale, slot = now, which or tab, nil, nil
+	if view.crew and tab == "yard" then
+		tab = "ship"
+	end
 	isOpen = true
 	gui.Enabled = true
 	UI.setOverlay("ShipBook", true)
@@ -823,7 +865,7 @@ local function buildHud()
 	hud = { gui = screen, word = word, bar = fear, why = why, cells = cells }
 end
 
-local function onTick(dread: number, rate: number, why: string, hands: number, stores: number, oil: number, timber: number, canvas: number, lamp: boolean, mending: boolean, harbour: string?)
+local function onTick(dread: number, rate: number, why: string, hands: number, stores: number, oil: number, timber: number, canvas: number, lamp: boolean, mending: boolean, harbour: string?, most: number?)
 	if view then
 		local c = view.c
 		c.dread, c.hands, c.lamp = dread, hands, lamp
@@ -843,7 +885,7 @@ local function onTick(dread: number, rate: number, why: string, hands: number, s
 	hud.bar.fill.BackgroundColor3 = afraid and C.Alarm or C.InkSoft
 	hud.bar.set(dread / 100)
 	hud.why.Text = mending and "The hands are at repairs" or why
-	local quarters = view and Company.quarters(view.c) or hands
+	local quarters = most or view and Company.quarters(view.c) or hands
 	for i, n in { hands, stores, oil, timber } do
 		hud.cells[i].Text = i == 1 and ("%d / %d"):format(hands, quarters) or tostring(n)
 		hud.cells[i].TextColor3 = (i == 1 and hands < quarters / 2 or i == 2 and stores <= 3 or i == 3 and lamp and oil <= 2) and C.Alarm or C.Ink
@@ -853,6 +895,9 @@ end
 local on: { [string]: (...any) -> () } = {}
 function on.State(now)
 	view = now
+	if now.crew and tab == "yard" then
+		tab = "ship"
+	end
 	if not now.out then
 		hud.gui.Enabled = false
 	end

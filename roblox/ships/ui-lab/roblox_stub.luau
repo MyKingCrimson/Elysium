@@ -208,6 +208,7 @@ IM = tagged({
 	__newindex = function(self, k, v)
 		local p = rawget(self, "_p")
 		assert(not p.Dead or k ~= "Parent" or v == nil, "Parent of a destroyed " .. p.ClassName .. " set: " .. p.Name)
+		assert(k ~= "Enabled" or not p.ClassName:match("^Frame$") and not p.ClassName:match("^Text") and p.ClassName ~= "ScrollingFrame", "Enabled is not a property of " .. p.ClassName .. " (" .. p.Name .. ")")
 		if k == "Parent" then
 			local old = p.Parent
 			if old then table.remove(old._c, table.find(old._c, self)) end

@@ -108,8 +108,8 @@ ShipConfig.Weapons = {
 		speed = 210, gravity = 48, damage = 14, sailDamage = 0, spread = 0.5, pitch = { min = -10, max = 14 }, hold = 9,
 	},
 	RailBow = { -- swivel: one crew member, aimed by hand, for open weak points
-		name = "Rail bow", kind = "swivel", arc = 75, reload = 1.6, stagger = 0,
-		speed = 320, gravity = 40, damage = 70, sailDamage = 0, spread = 0, pitch = { min = -30, max = 35 },
+		name = "Rail bow", kind = "swivel", arc = 75, reload = 2.6, stagger = 0,
+		speed = 320, gravity = 40, damage = 48, sailDamage = 0, spread = 0, pitch = { min = -30, max = 35 },
 	},
 	OilThrower = { -- lobbed from the waist over long range
 		name = "Oil thrower", kind = "lob", arc = 180, reload = 14, stagger = 0.35,
@@ -638,6 +638,9 @@ function ShipGunnery.volley(s: ShipSim.State, battery: string, yaw: number, pitc
 	local yy, pp = ShipGunnery.aim(s.hull, battery, yaw, pitch)
 	local list = {}
 	for i, m in ShipGunnery.mounts(s.hull, battery) do
+		if i > 1 and w.kind == "swivel" then
+			break -- one gunner, one rail bow: the foremost
+		end
 		-- small own generator: math.random differs between machines
 		local a = (sin((seed + i) * 127.1) * 43758.5453) % 1
 		local c = (sin((seed + i) * 311.7) * 43758.5453) % 1
@@ -1005,6 +1008,8 @@ export type Ship = {
 	boons: { [string]: number }?, lit: number?, -- noise a burning lantern adds
 	fit: { string }, -- fitted parts, for those who draw her
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
+	posts: { [string]: Who }?, -- batteries a player holds: only that player looses them
+	keep: number?, -- her captain has lost the connection, but a crew sails her until then
 	spend: ((weapon: string) -> boolean)?, -- takes the oil for a volley out of the hold; nil: a ship without a company never runs dry
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
@@ -1159,7 +1164,10 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	if not b then
 		return nil, "no such battery"
 	end
-	if who and ship.helm ~= who then
+	local gunner = ship.posts and ship.posts[battery]
+	if who and gunner and gunner ~= who then
+		return nil, ship.helm == who and "held" or "not your post"
+	elseif who and not gunner and ship.helm ~= who then
 		return nil, "not at the wheel"
 	end
 	if ship.damage.sinkingAt or ship.lashed or ship.damage.crippled and not ship.owner then
@@ -1183,10 +1191,11 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	end
 	ship.firedAt = t
 	ship.input.sail = min(ship.input.sail, 3)
-	ship.ready[battery] = t + w.reload * (ship.stats.reload or 1) * (ship.hands.reload or 1)
+	ship.ready[battery] = t + w.reload * (ship.stats.reload or 1) * (ship.hands["reload_" .. battery] or ship.hands.reload or 1)
 	local seed = math.floor(t * 30) % 100000 + ship.id
 	local shots = ShipGunnery.volley(ship.state, battery, yaw, pitch, seed, kind)
 	for _, shot in shots do
+		(shot :: any).by = who
 		table.insert(self.shots, { shot = shot, from = ship.id })
 	end
 	self.emit("fired", ship, battery, yaw, pitch, seed, kind, shots, ship.ready[battery] - t)
@@ -1475,7 +1484,7 @@ function ShipWorld.step(self: World, now: number): number
 			local d = ship.damage
 			if d.sinkingAt and self.t - d.sinkingAt > Combat.SinkTime then
 				self:remove(id, "sunk")
-			elseif ship.left and self.t - max(ship.left, d.lastHit) > Combat.CombatHold and not ship.helm then
+			elseif ship.left and self.t - max(ship.left, d.lastHit) > Combat.CombatHold and (if ship.keep then self.t > ship.keep else not ship.helm) then
 				self:remove(id, "harbour")
 			end
 		end
@@ -2285,8 +2294,8 @@ return ShipFire
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCrew', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the hands on deck of a ship, seen from the wheel: they stand at the bows and all go down together when the captain calls "Brace".
--- Dependencies: ShipConfig, ShipDeck, ShipGunnery, ElysiumTheme, ElysiumUI. Client only; decoration, never part of the rules.
--- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, roll, mending), crew:shout(), crew:destroy(); ShipCrew.setQuality(level).
+-- Dependencies: ShipConfig, ShipDeck, ShipGunnery, Muster, ElysiumTheme, ElysiumUI. Client only; decoration, never part of the rules.
+-- Public: ShipCrew.places(hullId) -> { { x, y, z, yaw } }, .new(hullId, parent) -> crew; crew:pose(cf, brace, now, distance, roll, mending), crew:held({ post = userId }) (the hand there steps aside), crew:shout(), crew:destroy(); ShipCrew.setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -2294,12 +2303,13 @@ local Ships = script.Parent :: any
 local ShipConfig = require(Ships.ShipConfig) :: any
 local ShipDeck = require(Ships.ShipDeck) :: any
 local ShipGunnery = require(Ships.ShipGunnery) :: any
+local Muster = require(Ships.Muster) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local CFG = {
 	Range = 420, -- studs from the camera within which hands are drawn
-	Hands = { [0] = 4, 6, 8, 12 }, -- at most, by quality
+	Hands = { [0] = 5, 8, 11, 16 }, -- at most, by quality
 	Down = 0.2, -- the last of them is down this many seconds after the call
 	Bend = math.rad(62), -- how far they fold over the rail
 	Knock = 1.15, -- hammer blows a second while they mend her
@@ -2320,10 +2330,16 @@ local PIECES: { { size: Vector3, at: Vector3, back: boolean, color: string } } =
 	{ size = Vector3.new(1.05, 1.1, 1.05), at = Vector3.new(0, 2.7, 0), back = true, color = "Ink" },
 }
 local HIP = 2.3
+local AWAY = CFrame.new(0, -5000, 0) -- below the world: cheaper than making and destroying a figure at every change of posts
 
--- Where they stand: one behind each second bow, then one at each mast's foot. Facing outboard.
-function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, yaw: number } }
-	local list = {}
+-- Where they stand: one at every post but the wheel, then one behind each bow. Facing outboard.
+function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, yaw: number, post: string? } }
+	local list: { any } = {}
+	for _, p in Muster.list(hullId) do
+		if p.id ~= "helm" and p.id ~= "port" and p.id ~= "starboard" then
+			table.insert(list, { x = p.x, y = p.y, z = p.z, yaw = p.yaw, post = p.id })
+		end
+	end
 	local function floor(x: number, z: number): number?
 		for _, f in ShipDeck.floors(hullId) do
 			if x >= f.x0 and x <= f.x1 and z >= f.z0 and z <= f.z1 then
@@ -2335,7 +2351,7 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 	local function add(x: number, z: number, yaw: number)
 		local y = floor(x, z)
 		if y then
-			table.insert(list, { x = x, y = y, z = z, yaw = yaw })
+			table.insert(list, { x = x, y = y, z = z, yaw = yaw, post = x < 0 and "port" or "starboard" })
 		end
 	end
 	local hull = ShipConfig.hull(hullId)
@@ -2362,7 +2378,7 @@ end
 function ShipCrew.new(hullId: string, parent: Instance): any
 	local places = ShipCrew.places(hullId)
 	local self = setmetatable({
-		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"),
+		hull = hullId, places = places, parent = parent, parts = {}, frames = {}, hands = 0, brace = false, called = -10, folder = Instance.new("Folder"), away = {},
 	}, ShipCrew)
 	self.folder.Name = "Crew"
 	return self
@@ -2413,8 +2429,15 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 		if not brace then
 			k = 1 - k
 		end
+		if self.away[i] then
+			for j in PIECES do
+				n += 1
+				frames[n] = AWAY
+			end
+			continue
+		end
 		local arm = 0
-		if mending and i % 2 == 0 and k < 0.8 then
+		if mending and (at.post == "mend" or not at.post or i % 2 == 0) and k < 0.8 then
 			k = 0.8
 			-- up slowly, down at once
 			local beat = (now * CFG.Knock + i * 0.37) % 1
@@ -2441,9 +2464,33 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 	end
 end
 
+-- Posts that players hold. One hired figure makes room at each: the nearest to the post.
+function ShipCrew.held(self: any, at: { [string]: number })
+	table.clear(self.away)
+	for id in at do
+		local post = Muster.post(self.hull, id)
+		local best, far = nil :: number?, math.huge
+		for i, p in post and self.places or {} do
+			local d = (p.x - post.x) ^ 2 + (p.z - post.z) ^ 2
+			if p.post == id and d < far then
+				best, far = i, d
+			end
+		end
+		if best then
+			self.away[best] = true
+		end
+	end
+end
+
 -- The mate's call, written over the deck so it is read without sound.
 function ShipCrew.shout(self: any)
-	local on = self.parts[2]
+	local on = nil
+	for i = 1, self.hands do
+		if not self.away[i] then
+			on = self.parts[(i - 1) * #PIECES + 2]
+			break
+		end
+	end
 	if not on then
 		return
 	end
@@ -3002,7 +3049,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipClient', class = 'Module
 --!strict
 -- Purpose: a player's side of the ships: predicts and draws them, carries the player on deck, the wheel, the camera, aiming and firing.
 -- Dependencies: ReplicatedStorage.Ships (all of it), ReplicatedStorage.Sea, ShipRemotes, ElysiumUI, ControlsData for key names.
--- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } for the sea), .aboard() -> ship id?, .atHelm() -> boolean.
+-- Public: ShipClient.start(), .stop(), .Wakes (array of { x, z, yaw, speed, length, beam, slam, dig, leanX, leanZ } for the sea), .aboard() -> ship id?, .atHelm() -> boolean; for ShipStation: .ship(), .byId(id), .send(what, ...), .readyAt(battery), .takeHelm(), .lookDelta(), .reading(), .book().
 
 local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -3020,6 +3067,7 @@ local ShipView = require(Ships.ShipView) :: any
 local ShipCamera = require(Ships.ShipCamera) :: any
 local ShipFire = require(Ships.ShipFire) :: any
 local ShipCrew = require(Ships.ShipCrew) :: any
+local ShipStation = require(Ships.ShipStation) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -3038,6 +3086,8 @@ local ShipClient = {}
 local Wakes: { any } = {}
 ShipClient.Wakes = Wakes
 ShipClient.company = nil :: any -- CompanyClient, set by ShipBoot
+ShipClient.signing = nil :: any -- MusterClient.signing and .changed, set by ShipBoot
+ShipClient.changed = nil :: any
 
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
@@ -3258,7 +3308,12 @@ local function battery(): string?
 	local y = (look.yaw + math.pi) % (2 * math.pi) - math.pi
 	local side = math.abs(y) < math.rad(32) and "fore" or math.abs(y) > math.rad(148) and "aft" or y > 0 and "port" or "starboard"
 	local ship = mine and ships[mine]
-	return ship and ShipConfig.hull(ship.hull).batteries[side] and side or nil
+	local all = ship and ShipConfig.hull(ship.hull).batteries or {}
+	if all[side] then
+		return side
+	end
+	-- a small hull has one rail bow forward instead of broadsides
+	return all.swivel and not all.port and math.abs(y) <= math.rad(ShipConfig.weapon(all.swivel.weapon).arc) and "swivel" or nil
 end
 
 local function aimPitch(): number
@@ -3294,6 +3349,24 @@ local held = { left = false, right = false }
 local function reading(): boolean
 	return ShipClient.company ~= nil and ShipClient.company.isOpen()
 end
+ShipClient.reading = reading
+function ShipClient.book()
+	if not ShipClient.company then
+		return
+	elseif reading() then
+		ShipClient.company.close()
+	else
+		ShipClient.company.open("ship")
+	end
+end
+
+-- How far the view was turned since the last frame: the mouse, or a finger on the free part of the screen.
+local swipe = Vector2.zero
+function ShipClient.lookDelta(): Vector2
+	local d = UserInputService:GetMouseDelta() + swipe
+	swipe = Vector2.zero
+	return d
+end
 local function action(name: string, state: Enum.UserInputState, input: InputObject?): Enum.ContextActionResult
 	if not helm then
 		return PASS
@@ -3326,11 +3399,7 @@ local function action(name: string, state: Enum.UserInputState, input: InputObje
 	elseif down and name == "ShipLamp" then
 		ShipClient.company.act("lamp", {})
 	elseif down and name == "ShipBook" then
-		if reading() then
-			ShipClient.company.close()
-		else
-			ShipClient.company.open("ship")
-		end
+		ShipClient.book()
 	elseif down and name == "ShipLash" then
 		local id = nearestCrippled()
 		if id then
@@ -3353,15 +3422,13 @@ local PRIORITY = 3000 -- over walking and fighting: at the wheel these keys belo
 
 local function buildHud()
 	local C = UI.Color
-	local gui = UI.screen("ShipHud", 6)
-	local plate = UI.new("Frame", { Name = "Ship", BackgroundTransparency = 1, AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(320, 64), Parent = gui })
+	local screen, gui = UI.screen("ShipHud", 6)
+	local plate = UI.panel({ Name = "Ship", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(348, 80), Parent = screen }, { plate = true })
+	UI.padding(plate, 10, 14)
 	local title = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 18), Parent = plate })
 	local back = UI.bar(C.Ink, 6, { Position = UDim2.fromOffset(0, 24), Parent = plate })
-	local note = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.fromOffset(0, 36), Parent = plate })
-	local blow = UI.text("HudLabel", "", { Size = UDim2.new(0.4, 0, 0, 18), Position = UDim2.new(0.6, 0, 0, 36), TextXAlignment = Enum.TextXAlignment.Right, Parent = plate })
-	for _, label in { title, note, blow } do
-		UI.halo(label) -- they stand straight on the sea
-	end
+	local note = UI.text("HudLabel", "", { Size = UDim2.new(0.6, 0, 0, 18), Position = UDim2.fromOffset(0, 38), Parent = plate })
+	local blow = UI.text("HudLabel", "", { Size = UDim2.new(0.4, 0, 0, 18), Position = UDim2.new(0.6, 0, 0, 38), TextXAlignment = Enum.TextXAlignment.Right, Parent = plate })
 	hud = { gui = gui, title = title, bar = back, note = note, blow = blow, shown = "" }
 	gui.Enabled = false
 end
@@ -3440,7 +3507,7 @@ local function steer(now: number, dt: number)
 		bookOpen = busy
 		UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
 	end
-	local delta = busy and Vector2.zero or UserInputService:GetMouseDelta()
+	local delta = busy and Vector2.zero or ShipClient.lookDelta()
 	if busy then
 		x, lx, ly = 0, 0, 0
 	end
@@ -3697,6 +3764,7 @@ local function frame(dt: number)
 	carry(now)
 	placeRiders(now)
 	camera(now, dt)
+	ShipStation.frame(now, dt, mine and ships[mine], helm)
 	ShipView.frame(now)
 	ShipFire.frame(now)
 	drawHud(now)
@@ -3710,18 +3778,18 @@ function ShipClient.atHelm(): boolean
 	return helm
 end
 
--- E at the wheel; the combat and riding scripts keep their own E, so this one only answers beside a free wheel
-local function wheelKey(input: InputObject, taken: boolean)
-	local ship = mine and ships[mine]
-	local r = root()
-	if taken or helm or not ship or not r or (input.KeyCode ~= K.E and input.KeyCode ~= K.ButtonX) then
-		return
-	end
-	local w = ShipDeck.wheel(ship.hull)
-	local x, _, z = ShipSim.toShip(ship.predict.pose, r.Position.X, r.Position.Y, r.Position.Z)
-	if (Vector2.new(x, z) - Vector2.new(w.x, w.z)).Magnitude < 7 then
-		ShipClient.takeHelm()
-	end
+-- For the posts (ShipStation): the ship under my feet, any ship, a word to the server, when a battery is loaded.
+function ShipClient.ship(): any
+	return mine and ships[mine] or nil
+end
+function ShipClient.byId(id: number): any
+	return ships[id]
+end
+function ShipClient.send(what: string, ...)
+	remotes.Ask:FireServer(what, ...)
+end
+function ShipClient.readyAt(b: string): number
+	return ready[b] or 0
 end
 
 function ShipClient.start()
@@ -3729,6 +3797,7 @@ function ShipClient.start()
 		return
 	end
 	remotes = ReplicatedStorage:WaitForChild("ShipRemotes")
+	ShipStation.init(ShipClient)
 	buildHud()
 	local function quality()
 		local level = player:GetAttribute("Quality") or 2
@@ -3741,12 +3810,17 @@ function ShipClient.start()
 	table.insert(cons, remotes.State.OnClientEvent:Connect(onState))
 	table.insert(cons, remotes.Rider.OnClientEvent:Connect(onRider))
 	table.insert(cons, remotes.Event.OnClientEvent:Connect(function(name, ...)
-		local fn = on[name]
+		local fn = on[name] or ShipStation.on[name]
 		if fn then
 			fn(...)
 		end
 	end))
-	table.insert(cons, UserInputService.InputBegan:Connect(wheelKey))
+	ShipStation.start()
+	table.insert(cons, UserInputService.InputChanged:Connect(function(input, taken)
+		if not taken and input.UserInputType == Enum.UserInputType.Touch then
+			swipe += Vector2.new(input.Delta.X, input.Delta.Y)
+		end
+	end))
 	-- before the camera scripts and the body's own step, so the deck and the feet move in the same frame
 	RunService:BindToRenderStep(CFG.Bind, Enum.RenderPriority.Camera.Value + 1, frame)
 	remotes.Ask:FireServer("list")
@@ -3766,6 +3840,402 @@ function ShipClient.stop()
 end
 
 return ShipClient
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.Muster', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: people as a ship's crew: which posts a deck has, who may hold them, who is signed on, what an empty or a held post does, and how spoils are shared. Pure rules, no instances.
+-- Dependencies: ShipConfig, ShipDeck.
+-- Public: .Posts, .Order, .Rules, .list(hullId), .post(hullId, id), .new(captain), .mayTake, .take, .leave, .postOf, .ask, .answer, .rank, .dismiss, .effects, .serve, .split, .bearing.
+--
+-- One rule runs through all of it: a post held by a player does exactly what it does with hired hands on it.
+-- The hands step aside when a player comes and step back in when the player goes, falls overboard or loses the connection.
+
+local ShipConfig = require("./ShipConfig")
+local ShipDeck = require("./ShipDeck")
+
+local clamp, floor, abs, max = math.clamp, math.floor, math.abs, math.max
+
+export type Who = any -- a player's user id
+export type Post = { name: string, hired: string, does: string, batteries: { string }?, mate: boolean? }
+export type Place = { id: string, x: number, y: number, z: number, yaw: number }
+export type Sailor = { rank: string, name: string, served: number, seen: number }
+export type Muster = {
+	captain: Who?, roll: { [Who]: Sailor }, at: { [string]: Who }, asks: { [Who]: { name: string, at: number } }, refused: { [Who]: number },
+	deaf: { [string]: { n: number, at: number } }, owed: { [string]: { [Who]: number } },
+}
+
+local Muster = {}
+
+Muster.Rules = {
+	Reach = 7, -- studs from a post's place within which it is taken
+	Leash = 13, -- and how far its holder may step away before the hands take over again
+	AskEvery = 60, -- seconds after a refusal before the same player may ask again
+	AskLives = 45, -- a question nobody answers goes away
+	Serve = 30, -- seconds aboard before somebody has a share
+	Grace = 90, -- and how long after going over the side the share still stands
+	CaptainShares = 2, -- the captain pays the hands, the stores and the yard
+	Deaf = 2, DeafEvery = 4, -- orders to loose, this many seconds apart, that a gunner may let pass before the hands take the bows back
+	Orphan = 300, OrphanWarn = 60, -- a ship whose captain lost the connection sails on this long with the crew aboard
+	Haul = { 24, 44 }, HaulTime = 9, HaulLoss = 0.9, -- the wind shifts every so often; time to answer it; what a flogging sail leaves of her way
+	Stroke = 2.6, -- seconds one blow of the hammer keeps the repairs going
+	Sight = 1500, SightDark = 900, -- studs a lookout sees, by day and by night
+	SightEvery = 6, -- seconds the hired lookout needs to be sure
+	SightLate = 18, -- and what it takes them behind a player who does not call out
+	MarkLives = 25, Aim = math.rad(9), -- a mark stays this long; how closely a player has to look at the thing
+	Overboard = 1200, -- studs astern at which the deck stops looking for somebody
+	MostAboard = 12,
+}
+
+Muster.Order = { "helm", "sails", "port", "starboard", "fore", "oil", "mend", "watch" }
+Muster.Posts = {
+	helm = { name = "The wheel", hired = "Nobody", does = "Steers, sets sail, calls the brace.", mate = true },
+	sails = { name = "Sails", hired = "The hands aloft", does = "Hauls when the wind shifts, so she keeps her way." },
+	port = { name = "Port bows", hired = "The port gunners", does = "Aims and looses the bows to port.", batteries = { "port" } },
+	starboard = { name = "Starboard bows", hired = "The starboard gunners", does = "Aims and looses the bows to starboard.", batteries = { "starboard" } },
+	fore = { name = "The bow", hired = "The harpooner", does = "Throws the harpoon or looses the rail bow, and cuts the line.", batteries = { "fore", "swivel" } },
+	oil = { name = "Oil casks", hired = "The oil hand", does = "Drops burning casks astern.", batteries = { "aft" } },
+	mend = { name = "Repairs", hired = "The carpenter's hands", does = "Mends hull, sails and mast with what is in the hold." },
+	watch = { name = "Lookout", hired = "The lookout", does = "Calls out ships, beasts and harbours, and marks them for everyone aboard." },
+} :: { [string]: Post }
+
+-- Every rank may hold any post; the wheel, the lantern and the orders to mend belong to captain and mate.
+Muster.Ranks = { captain = "Captain", mate = "Mate", hand = "Crew" } :: { [string]: string }
+
+---------------------------------------------------------------------- places on deck
+
+local lists: { [string]: { Place } } = {}
+
+local function floorAt(hullId: string, x: number, z: number): number
+	for _, f in ShipDeck.floors(hullId) do
+		if x >= f.x0 and x <= f.x1 and z >= f.z0 and z <= f.z1 then
+			return f.y
+		end
+	end
+	return ShipConfig.hull(hullId).deck
+end
+
+-- The posts of a hull and where one stands to hold them. yaw is where the holder faces, like ship yaw: 0 is the bow.
+function Muster.list(hullId: string): { Place }
+	local list = lists[hullId]
+	if list then
+		return list
+	end
+	list = {}
+	local hull = ShipConfig.hull(hullId)
+	local floors = ShipDeck.floors(hullId)
+	local bow, stern, half = floors[1].z0, floors[1].z1, floors[1].x1
+	for _, f in floors do
+		bow, stern = math.min(bow, f.z0), max(stern, f.z1)
+	end
+	local function add(id: string, x: number, z: number, yaw: number)
+		table.insert(list, { id = id, x = x, y = floorAt(hullId, x, z), z = z, yaw = yaw })
+	end
+	local wheel = ShipDeck.wheel(hullId)
+	table.insert(list, { id = "helm", x = wheel.x, y = wheel.y, z = wheel.z, yaw = 0 })
+	add("sails", hull.beam * 0.14, hull.mast.z + hull.length * 0.05, 0)
+	if hull.batteries.port then
+		add("port", -half * 0.74, 0, math.pi / 2)
+		add("starboard", half * 0.74, 0, -math.pi / 2)
+	end
+	if hull.batteries.fore or hull.batteries.swivel then
+		add("fore", 0, bow + hull.length * 0.05, 0)
+	end
+	if hull.batteries.aft then
+		add("oil", 0, stern - 3, math.pi)
+	end
+	add("mend", -half * 0.6, hull.mast.z + hull.length * 0.11, math.pi / 2)
+	if hull.length > 40 then
+		add("watch", half * 0.4, bow + hull.length * 0.16, 0)
+	end
+	lists[hullId] = list
+	return list
+end
+
+function Muster.post(hullId: string, id: string): Place?
+	for _, p in Muster.list(hullId) do
+		if p.id == id then
+			return p
+		end
+	end
+	return nil
+end
+
+-- the post somebody at x, z on deck could take
+function Muster.nearest(hullId: string, x: number, z: number, reach: number): Place?
+	local best, far = nil :: Place?, reach
+	for _, p in Muster.list(hullId) do
+		local d = math.sqrt((p.x - x) ^ 2 + (p.z - z) ^ 2)
+		if d <= far then
+			best, far = p, d
+		end
+	end
+	return best
+end
+
+---------------------------------------------------------------------- the roll
+
+function Muster.new(captain: Who?, name: string?): Muster
+	local m: Muster = { captain = captain, roll = {}, at = {}, asks = {}, refused = {}, deaf = {}, owed = {} }
+	if captain then
+		m.roll[captain] = { rank = "captain", name = name or "", served = 0, seen = 0 }
+	end
+	return m
+end
+
+function Muster.postOf(m: Muster, who: Who): string?
+	for id, holder in m.at do
+		if holder == who then
+			return id
+		end
+	end
+	return nil
+end
+
+-- Who gives the orders: captain or mate.
+function Muster.commands(m: Muster, who: Who): boolean
+	local s = m.roll[who]
+	return s ~= nil and s.rank ~= "hand"
+end
+
+function Muster.mayTake(m: Muster, hullId: string, id: any, who: Who, x: number, z: number): (boolean, string?)
+	local place = type(id) == "string" and Muster.post(hullId, id) or nil
+	if not place then
+		return false, "no such post"
+	elseif not m.roll[who] then
+		return false, "not crew"
+	elseif Muster.Posts[id].mate and not Muster.commands(m, who) then
+		return false, "mate only"
+	elseif (place.x - x) ^ 2 + (place.z - z) ^ 2 > Muster.Rules.Reach ^ 2 then
+		return false, "too far"
+	end
+	local holder = m.at[id]
+	-- nobody takes a post out of another's hands, except the captain the wheel
+	if holder and holder ~= who and not (id == "helm" and who == m.captain) then
+		return false, "taken"
+	end
+	return true, nil
+end
+
+-- Returns the post left behind and whoever had to make room.
+function Muster.take(m: Muster, id: string, who: Who): (string?, Who?)
+	local before, out = Muster.postOf(m, who), m.at[id]
+	if before then
+		m.at[before] = nil
+	end
+	m.at[id] = who
+	m.deaf[id] = nil
+	return before ~= id and before or nil, out ~= who and out or nil
+end
+
+function Muster.leave(m: Muster, who: Who): string?
+	local id = Muster.postOf(m, who)
+	if id then
+		m.at[id], m.deaf[id] = nil, nil
+	end
+	return id
+end
+
+-- Somebody aboard wants to sign on.
+function Muster.ask(m: Muster, who: Who, name: string, now: number): (boolean, string?)
+	local R = Muster.Rules
+	local n = 0
+	for _ in m.roll do
+		n += 1
+	end
+	if m.roll[who] then
+		return false, "already crew"
+	elseif not m.captain then
+		return false, "no captain"
+	elseif m.asks[who] and now - m.asks[who].at < R.AskLives then
+		return false, "asked"
+	elseif m.refused[who] and now - m.refused[who] < R.AskEvery then
+		return false, "refused"
+	elseif n >= R.MostAboard then
+		return false, "full"
+	end
+	m.asks[who] = { name = name, at = now }
+	return true, nil
+end
+
+function Muster.answer(m: Muster, by: Who, who: Who, yes: boolean, now: number): boolean
+	local a = m.asks[who]
+	if not a or not Muster.commands(m, by) then
+		return false
+	end
+	m.asks[who] = nil
+	if yes then
+		m.roll[who] = { rank = "hand", name = a.name, served = 0, seen = now }
+	else
+		m.refused[who] = now
+	end
+	return true
+end
+
+function Muster.rank(m: Muster, by: Who, who: Who, rank: any): boolean
+	local s = m.roll[who]
+	if by ~= m.captain or by == who or not s or rank ~= "mate" and rank ~= "hand" then
+		return false
+	end
+	s.rank = rank
+	if rank == "hand" and m.at.helm == who then
+		m.at.helm = nil
+	end
+	return true
+end
+
+-- Struck off: by the captain, or by themselves. What they have earned so far is lost with the name only if the captain is not the one who does it.
+function Muster.dismiss(m: Muster, by: Who, who: Who): boolean
+	if who == m.captain or not m.roll[who] or by ~= who and by ~= m.captain then
+		return false
+	end
+	Muster.leave(m, who)
+	m.roll[who] = nil
+	for _, owed in m.owed do
+		owed[who] = nil
+	end
+	return true
+end
+
+-- The captain's connection is gone: a mate has the ship, or else whoever has served longest.
+function Muster.acting(m: Muster, aboard: (Who) -> boolean): Who?
+	local best, most = nil :: Who?, -1
+	for who, s in m.roll do
+		if who ~= m.captain and aboard(who) then
+			local worth = s.served + (s.rank == "mate" and 1e6 or 0)
+			if worth > most then
+				best, most = who, worth
+			end
+		end
+	end
+	if best then
+		m.roll[best].rank = "mate"
+	end
+	return best
+end
+
+---------------------------------------------------------------------- what a post does
+
+-- hands: ship.hands as Company.crew filled it. short: 0 with half her hands or more, 1 with nobody. trim: 1, or less while a sail flogs.
+-- A player at a post is worth all the hands who would stand there; fear still runs through the whole ship.
+function Muster.effects(m: Muster, hands: { [string]: number }, trim: number)
+	if m.at.sails then
+		hands.speed = (hands.speed or 1) / (hands.short or 1) * trim
+		hands.accel = (hands.accel or 1) / (hands.short or 1) * trim
+	end
+	local band = hands.reloadBand or 1
+	for id, post in Muster.Posts do
+		for _, battery in post.batteries or {} do
+			hands["reload_" .. battery] = m.at[id] and band or nil
+		end
+	end
+end
+
+-- An order to loose that nobody follows. True: the hands take the post back.
+function Muster.unheard(m: Muster, id: string, now: number): boolean
+	local R = Muster.Rules
+	local d = m.deaf[id]
+	if not d then
+		m.deaf[id] = { n = 1, at = now }
+		return false
+	elseif now - d.at < R.DeafEvery then
+		return false
+	end
+	d.n, d.at = d.n + 1, now
+	return d.n > R.Deaf
+end
+
+---------------------------------------------------------------------- shares
+
+-- Once a beat: who is aboard earns their share.
+function Muster.serve(m: Muster, aboard: (Who) -> boolean, now: number, dt: number)
+	for who, s in m.roll do
+		if aboard(who) then
+			s.served += dt
+			s.seen = now
+		end
+	end
+	for who, a in m.asks do
+		if now - a.at > Muster.Rules.AskLives or not aboard(who) then
+			m.asks[who] = nil
+		end
+	end
+end
+
+-- { who = shares }: everyone signed on who has served, aboard or gone over the side only just now. The captain counts wherever they stand; nobody counts without a connection (present).
+function Muster.shares(m: Muster, now: number, present: ((Who) -> boolean)?): ({ [Who]: number }, number)
+	local R = Muster.Rules
+	local out, total = {}, 0
+	for who, s in m.roll do
+		local n = who == m.captain and R.CaptainShares or s.served >= R.Serve and now - s.seen <= R.Grace and 1 or 0
+		if n > 0 and (not present or present(who)) then
+			out[who] = n
+			total += n
+		end
+	end
+	return out, total
+end
+
+-- Splits { item = count } to the last piece. What a share is short of today it is owed the next time, so nobody is passed over for ever.
+function Muster.split(m: Muster, items: { [string]: number }, now: number, present: ((Who) -> boolean)?): { [Who]: { [string]: number } }
+	local shares, total = Muster.shares(m, now, present)
+	local out: { [Who]: { [string]: number } } = {}
+	if total == 0 then
+		return out
+	end
+	local who = {}
+	for w in shares do
+		table.insert(who, w)
+	end
+	table.sort(who, function(a, b)
+		return m.roll[a].served == m.roll[b].served and tostring(a) < tostring(b) or m.roll[a].served > m.roll[b].served
+	end)
+	for id, n in items do
+		local owed = m.owed[id] or {}
+		m.owed[id] = owed
+		for _, w in who do
+			owed[w] = (owed[w] or 0) + n * shares[w] / total
+		end
+		for _ = 1, floor(n) do
+			local best = who[1]
+			for _, w in who do
+				if owed[w] > owed[best] + 1e-9 then
+					best = w
+				end
+			end
+			owed[best] -= 1
+			out[best] = out[best] or {}
+			out[best][id] = (out[best][id] or 0) + 1
+		end
+	end
+	return out
+end
+
+---------------------------------------------------------------------- words
+
+-- Where something lies, as a lookout says it. yaw: the ship's; dx, dz: from the ship to the thing.
+function Muster.bearing(yaw: number, dx: number, dz: number): string
+	local a = (math.atan2(-dx, -dz) - yaw + math.pi) % (2 * math.pi) - math.pi -- 0 ahead, positive to port
+	local side = a > 0 and "port" or "starboard"
+	local off = abs(math.deg(a))
+	if off < 12 then
+		return "dead ahead"
+	elseif off < 60 then
+		return "off the " .. side .. " bow"
+	elseif off < 120 then
+		return "to " .. side
+	elseif off < 168 then
+		return "off the " .. side .. " quarter"
+	end
+	return "astern"
+end
+
+-- How long until the wind shifts again.
+function Muster.nextHaul(k: number): number
+	local h = Muster.Rules.Haul
+	return h[1] + (h[2] - h[1]) * clamp(k, 0, 1)
+end
+
+return Muster
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.CompanyData', class = 'ModuleScript', source = [=[
 --!strict
@@ -4320,6 +4790,7 @@ function Company.crew(c: C, out: Stats?): Stats
 	local slow = (1 - (1 - R.HalfSpeed) * short)
 	o.speed = slow * (1 - R.LoadSlow * full)
 	o.accel = slow
+	o.short, o.reloadBand = slow, band.reload -- the parts of it that a player at a post makes good (Muster.effects)
 	o.turn = band.turn
 	o.reload = (1 + R.HalfReload * short) * band.reload
 	o.brace = band.brace
@@ -4874,22 +5345,21 @@ function Company.petitioned(c: C, now: number, stats: Stats, out: { any })
 end
 
 -- One step of repairs at sea. hull, sails: shares left; mast: does it stand. Returns what it takes, or nil and why.
-function Company.mendCost(c: C, hull: number, sails: number, mast: boolean, stats: Stats): ({ timber: number, canvas: number, hull: number, sails: number, mast: boolean }?, string?)
-	if c.hands < 1 then
+function Company.mendCost(c: C, hull: number, sails: number, mast: boolean, stats: Stats, manned: boolean?): ({ timber: number, canvas: number, hull: number, sails: number, mast: boolean }?, string?)
+	if c.hands < 1 and not manned then
 		return nil, "There is nobody to do it."
 	end
 	local ready = hull >= ShipConfig.Combat.MastHealth + 0.02 and sails >= ShipConfig.Combat.MastSails + 0.02
-	if not mast and ready then
-		local t = max(1, math.round(R.MastTimber * (stats.timber or 1)))
-		if c.hold.timber < t or c.hold.canvas < R.MastCanvas then
-			return nil, ("A new mast takes %d timber and %d sailcloth."):format(t, R.MastCanvas)
-		end
+	local t = max(1, math.round(R.MastTimber * (stats.timber or 1)))
+	if not mast and ready and c.hold.timber >= t and c.hold.canvas >= R.MastCanvas then
 		return { timber = t, canvas = R.MastCanvas, hull = 0, sails = 0, mast = true }, nil
 	end
 	if hull < R.MendMost and c.hold.timber > 0 then
 		return { timber = R.MendTimber * (stats.timber or 1), canvas = 0, hull = min(R.MendShare, R.MendMost - hull), sails = 0, mast = false }, nil
 	elseif sails < R.MendMost and c.hold.canvas > 0 then
 		return { timber = 0, canvas = 1, hull = 0, sails = min(R.MendShare * 2, R.MendMost - sails), mast = false }, nil
+	elseif not mast and ready then
+		return nil, ("A new mast takes %d timber and %d sailcloth."):format(t, R.MastCanvas)
 	elseif hull >= R.MendMost and sails >= R.MendMost then
 		return nil, "The rest needs a yard."
 	end
@@ -4897,8 +5367,9 @@ function Company.mendCost(c: C, hull: number, sails: number, mast: boolean, stat
 end
 
 -- Hands work faster when there are more of them.
-function Company.mendSeconds(c: C): number
-	return R.MendSeconds / clamp(c.hands / max(1, Company.quarters(c)), 0.35, 1)
+-- manned: a player stands at the repairs, which is worth all the hands who would
+function Company.mendSeconds(c: C, manned: boolean?): number
+	return manned and R.MendSeconds or R.MendSeconds / clamp(c.hands / max(1, Company.quarters(c)), 0.35, 1)
 end
 
 ---------------------------------------------------------------------- coming home
@@ -4975,11 +5446,763 @@ end
 
 return M
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipStation', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: a player's side of a post that is not the wheel: the prompt beside it, the keys, the view along the bows, the work the post asks for, marks on the sea.
+-- Dependencies: ShipClient (through .init), ReplicatedStorage.Ships (Muster, ShipConfig, ShipGunnery, ShipSim, ShipView), Sea, ElysiumUI.
+-- Public: ShipStation.init(client), .start(), .frame(now, dt, ship?, helm), .post() -> id?, .muster() -> the roll?, .on (events from MusterService and ShipService), .leave().
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local ContextActionService = game:GetService("ContextActionService")
+
+local Ships = script.Parent :: any
+local Muster = require(Ships.Muster) :: any
+local ShipConfig = require(Ships.ShipConfig) :: any
+local ShipGunnery = require(Ships.ShipGunnery) :: any
+local ShipSim = require(Ships.ShipSim) :: any
+local ShipView = require(Ships.ShipView) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+
+local player = Players.LocalPlayer
+local K, C = Enum.KeyCode, UI.Color
+local PASS, SINK = Enum.ContextActionResult.Pass, Enum.ContextActionResult.Sink
+
+local CFG = {
+	Priority = 2900, -- over walking and fighting, under the wheel
+	Mouse = 0.0032, Pad = 2.4, -- radians per pixel, radians per second: the same as at the wheel
+	Level = 0.17, -- level sight is a shot at middle range, as at the wheel
+	Behind = 7.5, Above = 6.5, Aside = 2.6, -- where a gunner's eye is, from the post
+	Turn = math.rad(58), -- how far a gunner may look to each side of the bows
+	Knock = 0.75, -- seconds between two blows of the hammer
+	Marks = 8,
+}
+
+-- What the keys do at each post: { main, second }. Words of the plate; nil: that key does nothing there.
+local WORK: { [string]: { main: string, second: string?, quiet: string } } = {
+	sails = { main = "Haul", quiet = "The sails stand well" },
+	port = { main = "Loose", second = "Oil bolts", quiet = "Ready" },
+	starboard = { main = "Loose", second = "Oil bolts", quiet = "Ready" },
+	fore = { main = "Throw", second = "Cut the line", quiet = "Ready" },
+	oil = { main = "Drop a cask", quiet = "Ready" },
+	mend = { main = "Strike", quiet = "Hammer, nails and planks lie here" },
+	watch = { main = "Call it out", quiet = "Look at a thing on the water and call it out" },
+}
+
+local ShipStation = {}
+local client: any
+local post: string? = nil
+local roll: any = nil -- the server's last word on the crew of the ship under my feet
+local near: any = nil -- the post I could take
+local look = { yaw = 0, pitch = -0.1 }
+local haulUntil, orderUntil, knockAt = 0, 0, 0
+local order = ""
+local plate: any
+local cameraWas: Enum.CameraType? = nil
+local points = table.create(64, Vector3.zero)
+local marks: { any } = {} -- { gui, label, key, x, z, till, ship?, userId? }
+
+local function me(): number
+	return player.UserId
+end
+
+local function battery(ship: any): string?
+	for _, b in post and Muster.Posts[post].batteries or {} do
+		if ShipConfig.hull(ship.hull).batteries[b] then
+			return b
+		end
+	end
+	return nil
+end
+
+---------------------------------------------------------------------- the plate over the action bar
+
+local function buildPlate()
+	local screen, gui = UI.screen("ShipPost", 6)
+	local box = UI.panel({ Name = "Post", AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 1, -140), Size = UDim2.fromOffset(340, 84), Parent = screen }, { plate = true })
+	UI.padding(box, 10, 14)
+	local title = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 18), Parent = box })
+	local line = UI.text("Small", "", { Size = UDim2.new(1, 0, 0, 18), Position = UDim2.fromOffset(0, 20), Parent = box })
+	local keys = UI.new("Frame", { BackgroundTransparency = 1, Size = UDim2.new(1, 0, 0, 20), Position = UDim2.fromOffset(0, 44), Parent = box })
+	UI.list(keys, 6, Enum.FillDirection.Horizontal, nil, Enum.VerticalAlignment.Center)
+	plate = { gui = gui, box = box, title = title, line = line, keys = keys, shown = "", hints = "" }
+	gui.Enabled = false
+end
+
+local PAD = { E = "X", LMB = "RT", R = "RB", X = "B" }
+local function hints(list: { { string } })
+	local gamepad = UI.isGamepad()
+	local key = (gamepad and "pad" or "kb")
+	for _, h in list do
+		key ..= h[1] .. h[2]
+	end
+	if key == plate.hints then
+		return
+	end
+	plate.hints = key
+	for _, child in plate.keys:GetChildren() do
+		if child:IsA("GuiObject") then
+			child:Destroy()
+		end
+	end
+	for i, h in list do
+		if not UI.isTouch() then -- on a phone the buttons carry their names themselves
+			UI.keycap(gamepad and PAD[h[1]] or h[1], { LayoutOrder = i * 2, Parent = plate.keys })
+		end
+		UI.text("HudLabel", h[2], { LayoutOrder = i * 2 + 1, AutomaticSize = Enum.AutomaticSize.X, Size = UDim2.fromOffset(0, 20), Parent = plate.keys })
+	end
+end
+
+-- texts change when what they say changes, not every frame
+local function show(title: string?, line: string, keys: { { string } }, warn: boolean?)
+	plate.gui.Enabled = title ~= nil
+	if not title then
+		return
+	end
+	local key = title .. line .. tostring(warn)
+	if key ~= plate.shown then
+		plate.shown = key
+		plate.title.Text, plate.line.Text = title, line
+		plate.line.TextColor3 = warn and C.Ink or C.InkSoft
+	end
+	hints(keys)
+end
+
+local function nameOf(userId: number): string
+	for _, s in roll and roll.roll or {} do
+		if s.id == userId then
+			return s.name
+		end
+	end
+	return "Somebody"
+end
+
+local function rankOf(): string?
+	for _, s in roll and roll.roll or {} do
+		if s.id == me() then
+			return s.rank
+		end
+	end
+	return nil
+end
+ShipStation.rank = rankOf
+
+---------------------------------------------------------------------- the work
+
+local function fire(weapon: string?)
+	local ship = client.ship()
+	local b = ship and battery(ship)
+	if b then
+		local yaw, pitch = ShipGunnery.aim(ship.hull, b, look.yaw, look.pitch + CFG.Level)
+		client.send("fire", b, yaw, pitch, weapon)
+	end
+end
+
+local function main()
+	local now = os.clock()
+	if post == "sails" then
+		if haulUntil > 0 then
+			client.send("haul")
+		end
+	elseif post == "mend" then
+		if now >= knockAt then
+			knockAt = now + CFG.Knock
+			client.send("stroke")
+		end
+	elseif post == "watch" then
+		local lens = workspace.CurrentCamera
+		if lens then
+			local v = lens.CFrame.LookVector
+			client.send("sight", math.atan2(-v.X, -v.Z))
+		end
+	else
+		fire(nil)
+	end
+end
+
+local function action(name: string, state: Enum.UserInputState, _input: InputObject?): Enum.ContextActionResult
+	if not post then
+		return PASS
+	elseif client.reading() then
+		return PASS
+	elseif state == Enum.UserInputState.Begin then
+		if name == "PostMain" then
+			main()
+		elseif name == "PostSecond" then
+			if post == "fore" then
+				client.send("cut")
+			elseif post == "port" or post == "starboard" then
+				fire("OilBolt")
+			end
+		elseif name == "PostLeave" then
+			client.send("unpost")
+		elseif name == "PostBook" then
+			client.book()
+		end
+	end
+	return SINK
+end
+
+local ACTIONS: { { any } } = {
+	{ "PostMain", "Work", Enum.UserInputType.MouseButton1, K.ButtonR2 }, { "PostSecond", "Second", K.R, K.ButtonR1 },
+	{ "PostLeave", "Leave", K.X, K.ButtonB }, { "PostBook", "Crew", K.C, K.ButtonY },
+}
+
+local function letGo()
+	if not post then
+		return
+	end
+	post, haulUntil, orderUntil = nil, 0, 0
+	for _, a in ACTIONS do
+		ContextActionService:UnbindAction(a[1])
+	end
+	ShipView.hideAim()
+	local lens = workspace.CurrentCamera
+	if lens and cameraWas then
+		lens.CameraType, cameraWas = cameraWas, nil
+		UserInputService.MouseBehavior = Enum.MouseBehavior.Default
+	end
+end
+
+local function take(id: string, ship: any)
+	letGo()
+	post = id
+	local work = WORK[id]
+	for _, a in ACTIONS do
+		if a[1] ~= "PostSecond" or work.second then
+			local touch = UI.isTouch()
+			ContextActionService:BindActionAtPriority(a[1], action, touch, CFG.Priority, table.unpack(a, 3))
+			if touch then
+				ContextActionService:SetTitle(a[1], a[1] == "PostMain" and work.main or a[1] == "PostSecond" and work.second or a[2])
+			end
+		end
+	end
+	local b = battery(ship)
+	if b then
+		look.yaw, look.pitch = ShipGunnery.Facing[b], -0.1
+		local lens = workspace.CurrentCamera
+		cameraWas = lens and lens.CameraType or Enum.CameraType.Custom
+		UserInputService.MouseBehavior = Enum.MouseBehavior.LockCenter
+	end
+end
+
+function ShipStation.leave()
+	if post then
+		client.send("unpost")
+	end
+	letGo()
+end
+
+function ShipStation.post(): string?
+	return post
+end
+
+function ShipStation.muster(): any
+	return roll
+end
+
+-- E beside a post. Whoever is not on the roll asks to be.
+local function use(input: InputObject, taken: boolean)
+	if taken or post or not near or input.KeyCode ~= K.E and input.KeyCode ~= K.ButtonX then
+		return
+	end
+	if roll and not rankOf() then
+		client.send("sign")
+	elseif near.id == "helm" then
+		client.takeHelm()
+	elseif not near.holder then
+		client.send("post", near.id)
+	end
+end
+
+---------------------------------------------------------------------- marks on the sea
+
+local function mark(key: string, text: string, x: number, z: number, seconds: number, shipId: number?, userId: number?)
+	local m = nil
+	for _, other in marks do
+		if other.key == key then
+			m = other
+		end
+	end
+	if not m then
+		if #marks >= CFG.Marks then
+			m = table.remove(marks, 1) -- the oldest makes room
+		else
+			local anchor = Instance.new("Attachment")
+			local gui = Instance.new("BillboardGui")
+			gui.Name, gui.Size, gui.AlwaysOnTop, gui.LightInfluence = "ShipMark", UDim2.fromOffset(260, 40), true, 0
+			gui.Adornee, gui.ResetOnSpawn = anchor, false
+			local label = UI.text("HudValue", "", { Size = UDim2.new(1, 0, 0, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = gui })
+			local far = UI.text("HudLabel", "", { Size = UDim2.new(1, 0, 0, 16), Position = UDim2.fromOffset(0, 20), TextXAlignment = Enum.TextXAlignment.Center, Parent = gui })
+			UI.halo(label)
+			UI.halo(far)
+			anchor.Parent = workspace.Terrain
+			gui.Parent = player:WaitForChild("PlayerGui")
+			m = { anchor = anchor, gui = gui, label = label, far = far }
+		end
+		table.insert(marks, m)
+	end
+	m.key, m.x, m.z, m.ship, m.userId = key, x, z, shipId, userId
+	m.till = workspace:GetServerTimeNow() + seconds
+	m.label.Text, m.gui.Enabled, m.told = text, true, nil
+end
+
+local function drop(m: any)
+	m.gui:Destroy()
+	m.anchor:Destroy()
+end
+
+local function drawMarks(now: number)
+	local lens = workspace.CurrentCamera
+	for i = #marks, 1, -1 do
+		local m = marks[i]
+		local ship = m.ship and client.byId(m.ship)
+		local other = m.userId and Players:GetPlayerByUserId(m.userId)
+		local root = other and other.Character and other.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if now > m.till or m.userId and not root then
+			drop(m)
+			table.remove(marks, i)
+		else
+			if ship then
+				m.x, m.z = ship.predict.pose.x, ship.predict.pose.z
+			elseif root then
+				m.x, m.z = root.Position.X, root.Position.Z
+			end
+			local at = Vector3.new(m.x, Sea.height(m.x, m.z, now) + (m.userId and 6 or 34), m.z)
+			m.anchor.WorldPosition = at
+			local far = lens and math.round((at - lens.CFrame.Position).Magnitude / 10) * 10 or 0
+			if far ~= m.told then
+				m.told = far
+				m.far.Text = far .. " studs"
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------- what the server says
+
+local on: { [string]: (...any) -> () } = {}
+ShipStation.on = on
+
+function on.muster(now: any)
+	roll = now
+	local ship = client.ship()
+	local mine: string? = nil
+	for id, userId in now and now.at or {} do
+		if userId == me() and id ~= "helm" then
+			mine = id
+		end
+	end
+	if mine ~= post then
+		if mine and ship then
+			take(mine, ship)
+		else
+			letGo()
+		end
+	end
+	if client.changed then
+		client.changed()
+	end
+end
+
+function on.posts(shipId: number, at: { [string]: number })
+	local ship = client.byId(shipId)
+	if ship then
+		ship.crew:held(at)
+	end
+end
+
+function on.word(title: string, text: string, warn: boolean)
+	UI.toast("ShipWord", title, text, warn and "warn" or nil, 5)
+end
+
+function on.order(kind: string, what: any)
+	local now = workspace:GetServerTimeNow()
+	if kind == "haul" then
+		haulUntil = now + what
+	elseif kind == "hauled" then
+		haulUntil = 0
+		if what == "late" then
+			order, orderUntil = "The hands hauled for you", now + 3
+		end
+	elseif kind == "loose" then
+		order, orderUntil = "The captain calls for a volley", now + 3
+	elseif kind == "sail" then
+		order, orderUntil = "The captain calls: " .. string.lower(what), now + 4
+	elseif kind == "mend" then
+		order, orderUntil = "The captain wants her mended", now + 6
+	elseif kind == "post" then
+		UI.toast("ShipOrder", "The captain sends you", Muster.Posts[what].name .. ". " .. Muster.Posts[what].does, nil, 6)
+	end
+end
+
+function on.sighted(key: string, name: string, x: number, z: number, where: string, by: string?, warn: boolean, shipId: number?)
+	mark(key, name, x, z, Muster.Rules.MarkLives, shipId, nil)
+	UI.toast("ShipSight", name .. ", " .. where, (by or "The lookout") .. " calls it out.", warn and "warn" or nil, 5)
+end
+
+function on.overboard(userId: number, name: string, where: string)
+	mark("p" .. userId, name, 0, 0, 180, nil, userId)
+	UI.toast("ShipOver", name .. " is overboard", "They are " .. where .. ". Take the way off her and let them climb.", "warn", 7)
+end
+
+function on.share(items: { [string]: number })
+	local out = {}
+	for id, n in items do
+		table.insert(out, n .. " " .. (Items[id] and Items[id].name or id))
+	end
+	table.sort(out)
+	UI.toast("ShipShare", "Your share", table.concat(out, ", "), nil, 7)
+end
+
+function on.signing(userId: number, name: string)
+	if client.signing then
+		client.signing(userId, name)
+	end
+end
+
+---------------------------------------------------------------------- one frame
+
+local function aimCamera(ship: any, dt: number)
+	local lens = workspace.CurrentCamera
+	local b = battery(ship)
+	if not lens or not b then
+		return
+	end
+	local busy = client.reading()
+	UserInputService.MouseBehavior = busy and Enum.MouseBehavior.Default or Enum.MouseBehavior.LockCenter
+	if not busy then
+		local d = client.lookDelta()
+		local lx, ly = 0, 0
+		for _, pad in UserInputService:GetGamepadState(Enum.UserInputType.Gamepad1) do
+			if pad.KeyCode == K.Thumbstick2 and pad.Position.Magnitude > 0.15 then
+				lx, ly = pad.Position.X, pad.Position.Y
+			end
+		end
+		look.yaw -= d.X * CFG.Mouse + lx * CFG.Pad * dt
+		look.pitch = math.clamp(look.pitch - d.Y * CFG.Mouse + ly * CFG.Pad * 0.6 * dt, -0.6, 0.35)
+	end
+	local face = ShipGunnery.Facing[b]
+	look.yaw = math.clamp(look.yaw, face - CFG.Turn, face + CFG.Turn)
+	local place, pose = Muster.post(ship.hull, post), ship.predict.pose
+	-- the eye goes with the deck, the sight stays level: the ship rolls under the gunner
+	local sin, cos = math.sin(look.yaw), math.cos(look.yaw)
+	local x, y, z = ShipSim.toWorld(pose, place.x + sin * CFG.Behind + cos * CFG.Aside, place.y + CFG.Above, place.z + cos * CFG.Behind - sin * CFG.Aside)
+	lens.CameraType = Enum.CameraType.Scriptable
+	lens.CFrame = CFrame.new(x, y, z) * CFrame.Angles(0, pose.yaw + look.yaw, 0) * CFrame.Angles(look.pitch, 0, pose.roll * 0.15)
+	local w = ShipConfig.weapon(ShipConfig.hull(ship.hull).batteries[b].weapon)
+	if w.kind == "drop" then
+		return
+	end
+	local n = ShipGunnery.preview(ship.predict.sim, b, look.yaw, look.pitch + CFG.Level, Sea.height, points, Vector3.new)
+	ShipView.aim(points, n, workspace:GetServerTimeNow() >= client.readyAt(b))
+end
+
+local function plateOf(ship: any, now: number)
+	local work = WORK[post :: string]
+	local line, warn = work.quiet, false
+	local b = battery(ship)
+	if post == "sails" and haulUntil > 0 then
+		line, warn = "The wind shifts. Haul", true
+	elseif post == "mend" and ship.health >= ship.maxHealth * 0.7 then
+		line = "Sound enough. The rest needs a yard"
+	elseif b then
+		local left = client.readyAt(b) - now
+		if left > 0 then
+			line = ("Loading %d"):format(math.ceil(left))
+		end
+	end
+	if now < orderUntil then
+		line, warn = order, true
+	end
+	local keys = { { "LMB", work.main } }
+	if work.second then
+		table.insert(keys, { "R", work.second })
+	end
+	table.insert(keys, { "X", "Leave" })
+	show(Muster.Posts[post :: string].name, line, keys, warn)
+end
+
+local function promptOf(ship: any)
+	near = nil
+	local char = player.Character
+	local r = char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not r then
+		return show(nil, "", {})
+	end
+	local x, _, z = ShipSim.toShip(ship.predict.pose, r.Position.X, r.Position.Y, r.Position.Z)
+	local place = Muster.nearest(ship.hull, x, z, Muster.Rules.Reach)
+	if not place then
+		return show(nil, "", {})
+	end
+	local def, holder = Muster.Posts[place.id], roll and roll.at[place.id]
+	near = { id = place.id, holder = holder } :: any
+	if not roll then
+		near.id = "helm" -- a ship without a roll has only her wheel
+		if place.id ~= "helm" then
+			near = nil
+			return show(nil, "", {})
+		end
+		return show(def.name, "", { { "E", "Take it" } })
+	elseif not rankOf() then
+		return show(def.name, "You are not one of this crew.", { { "E", "Ask to sign on" } })
+	elseif holder and not (place.id == "helm" and roll.captain == me()) then
+		return show(def.name, nameOf(holder) .. " stands here.", {})
+	elseif def.mate and rankOf() == "hand" then
+		near = nil
+		return show(def.name, "For the captain and the mate.", {})
+	end
+	return show(def.name, def.does, { { "E", holder and "Take it back" or "Take the post" } })
+end
+
+-- ship: the one under my feet, or nil. helm: I am at the wheel, which has its own plate.
+function ShipStation.frame(now: number, dt: number, ship: any, helm: boolean)
+	drawMarks(now)
+	if not ship then
+		if post then
+			letGo()
+		end
+		near = nil
+		show(nil, "", {})
+	elseif helm or client.reading() then
+		near = nil
+		show(nil, "", {})
+		if post then
+			aimCamera(ship, dt)
+		end
+	elseif post then
+		if haulUntil > 0 and now > haulUntil + 12 then
+			haulUntil = 0
+		end
+		plateOf(ship, now)
+		aimCamera(ship, dt)
+	else
+		promptOf(ship)
+	end
+end
+
+function ShipStation.init(api: any)
+	client = api
+end
+
+function ShipStation.start()
+	buildPlate()
+	UserInputService.InputBegan:Connect(use)
+end
+
+return ShipStation
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.MusterClient', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the crew of players in the ship's book (who stands where, ranks, sending somebody to a post) and the card of whoever asks to sign on.
+-- Dependencies: ReplicatedStorage.Ships (Muster, ShipClient, ShipStation), ElysiumUI.
+-- Public: MusterClient.start(), .page(body, kit), .any() -> boolean (is there a roll to show).
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+
+local Ships = script.Parent :: any
+local Muster = require(Ships.Muster) :: any
+local ShipClient = require(Ships.ShipClient) :: any
+local ShipStation = require(Ships.ShipStation) :: any
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+
+local C = UI.Color
+local U, off, V2 = UDim2.new, UDim2.fromOffset, Vector2.new
+local ROW, RIGHT = Enum.FillDirection.Horizontal, Enum.TextXAlignment.Right
+local WAIT = 40 -- seconds the card stands: a little less than the question lives on the server
+
+local MusterClient = {}
+local picked: number? = nil -- the sailor being sent to a post
+local card: any
+local asking: { { id: number, name: string, till: number } } = {}
+
+function MusterClient.any(): boolean
+	return ShipStation.muster() ~= nil
+end
+
+local function who(userId: number): string
+	for _, s in ShipStation.muster().roll do
+		if s.id == userId then
+			return s.id == Players.LocalPlayer.UserId and "You" or s.name
+		end
+	end
+	return "Somebody"
+end
+
+---------------------------------------------------------------------- the page
+
+-- kit: { column, scroller, wrap, render } of CompanyClient, so both write the same book.
+function MusterClient.page(body: any, kit: any)
+	local m = ShipStation.muster()
+	local ship = ShipClient.ship()
+	if not m or not ship then
+		kit.wrap("Lede", "Posts are filled at sea. Go aboard with your people first.", kit.column(body, off(0, 20), U(1, 0, 0, 0), 8), 1)
+		return
+	end
+	local rank = ShipStation.rank()
+	local captain, commands = rank == "captain", rank == "captain" or rank == "mate"
+	local left = kit.column(body, off(0, 0), off(392, 640), 6)
+	UI.text("Eyebrow", picked and who(picked) .. " goes to" or "Posts", { LayoutOrder = 0, Parent = left })
+	for i, id in Muster.Order do
+		local def = Muster.Posts[id]
+		if Muster.post(ship.hull, id) then
+			local holder = m.at[id]
+			local row = UI.panel({ Size = U(1, 0, 0, 56), LayoutOrder = i, Parent = left }, { raised = holder ~= nil })
+			UI.text("CardTitle", def.name, { Position = off(12, 8), Size = off(150, 20), Parent = row })
+			UI.text("Small", holder and who(holder) or def.hired, { Position = off(12, 30), Size = off(230, 18), TextColor3 = holder and C.Ink or C.InkFaint, Parent = row })
+			if picked and id ~= "helm" and not holder then
+				UI.button("Send", function()
+					ShipClient.send("call", picked, id)
+					picked = nil
+					kit.render()
+				end, { Position = U(1, -92, 0, 11), Size = off(80, 34), Parent = row })
+			elseif holder then
+				UI.text("Flag", holder == Players.LocalPlayer.UserId and "Your post" or "Held", { Position = U(1, -112, 0, 0), Size = off(100, 56), TextXAlignment = RIGHT, TextColor3 = C.InkSoft, Parent = row })
+			end
+		end
+	end
+	local right = kit.scroller(body, off(412, 0), U(1, -412, 1, 0), 8)
+	UI.text("Eyebrow", "On the roll", { LayoutOrder = 0, Parent = right })
+	for i, s in m.roll do
+		local mine = s.id == Players.LocalPlayer.UserId
+		local tools = captain and not mine or mine and not captain
+		local row = UI.panel({ Size = U(1, -8, 0, commands and not mine and 96 or tools and 96 or 52), LayoutOrder = i, Parent = right }, { raised = true })
+		UI.text("CardTitle", s.name, { Position = off(12, 8), Size = U(1, -110, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
+		UI.text("Flag", Muster.Ranks[s.rank], { Position = U(1, -102, 0, 8), Size = off(90, 20), TextXAlignment = RIGHT, TextColor3 = C.InkSoft, Parent = row })
+		UI.text("Small", s.rank == "captain" and "Two shares, and pays for the ship" or "One share of what she takes", { Position = off(12, 28), Size = U(1, -24, 0, 18), Parent = row })
+		local buttons = UI.new("Frame", { BackgroundTransparency = 1, Position = off(12, 54), Size = U(1, -24, 0, 32), Parent = row })
+		UI.list(buttons, 6, ROW)
+		if commands and not mine then
+			UI.button(picked == s.id and "Never mind" or "Send", function()
+				picked = picked ~= s.id and s.id or nil
+				kit.render()
+			end, { Size = off(picked == s.id and 104 or 64, 32), Parent = buttons })
+		end
+		if captain and not mine then
+			UI.button(s.rank == "mate" and "Crew" or "Mate", function()
+				ShipClient.send("rank", s.id, s.rank == "mate" and "hand" or "mate")
+			end, { Size = off(68, 32), Parent = buttons })
+		end
+		if tools then
+			UI.button(mine and "Leave the crew" or "Strike off", function()
+				ShipClient.send("dismiss", s.id)
+			end, { Size = off(mine and 136 or 96, 32), Parent = buttons })
+		end
+	end
+	for i, a in commands and m.asks or {} do
+		local row = UI.panel({ Size = U(1, -8, 0, 88), LayoutOrder = 100 + i, Parent = right }, { raised = true })
+		UI.text("CardTitle", a.name .. " asks to sign on", { Position = off(12, 8), Size = U(1, -24, 0, 20), TextTruncate = Enum.TextTruncate.AtEnd, Parent = row })
+		local buttons = UI.new("Frame", { BackgroundTransparency = 1, Position = off(12, 42), Size = U(1, -24, 0, 34), Parent = row })
+		UI.list(buttons, 6, ROW)
+		UI.button("Take them on", function()
+			ShipClient.send("answer", a.id, true)
+		end, { Size = off(128, 34), Parent = buttons }, "primary")
+		UI.button("Not today", function()
+			ShipClient.send("answer", a.id, false)
+		end, { Size = off(104, 34), Parent = buttons })
+	end
+	if #m.roll == 1 and #m.asks == 0 and captain then
+		kit.wrap("Small", "Friends who come aboard can sign on at any post. The hands there step aside for them, and step back in when they go.", right, 90)
+	end
+end
+
+---------------------------------------------------------------------- the card at the edge of the screen
+
+local function showCard()
+	local a = asking[1]
+	card.gui.Enabled = a ~= nil
+	if a then
+		card.title.Text = a.name .. " asks to sign on"
+	end
+end
+
+local function answer(yes: boolean)
+	local a = table.remove(asking, 1)
+	if a then
+		ShipClient.send("answer", a.id, yes)
+	end
+	showCard()
+end
+
+local function buildCard()
+	local screen, gui = UI.screen("ShipSigning", 7)
+	local box = UI.panel({ Name = "Signing", AnchorPoint = V2(1, 0.5), Position = U(1, -UI.Size.HudMargin, 0.5, 0), Size = off(300, 116), Parent = screen }, { plate = true })
+	UI.padding(box, 14, 16)
+	local title = UI.text("CardTitle", "", { Size = U(1, 0, 0, 22), TextTruncate = Enum.TextTruncate.AtEnd, Parent = box })
+	UI.text("Small", "They take a post and one share.", { Position = off(0, 22), Size = U(1, 0, 0, 18), Parent = box })
+	UI.button("Take them on", function()
+		answer(true)
+	end, { Position = off(0, 52), Size = off(140, 36), Parent = box }, "primary")
+	UI.button("Not today", function()
+		answer(false)
+	end, { Position = off(150, 52), Size = off(118, 36), Parent = box })
+	if not UI.isTouch() then
+		-- at the wheel the mouse steers, so two keys answer as well; a gamepad answers in the ship's book
+		UI.keycap("Y", { AnchorPoint = V2(1, 0), Position = off(140, 44), Parent = box })
+		UI.keycap("N", { AnchorPoint = V2(1, 0), Position = off(268, 44), Parent = box })
+	end
+	card = { gui = gui, title = title }
+	gui.Enabled = false
+end
+
+function MusterClient.signing(userId: number, name: string)
+	for _, a in asking do
+		if a.id == userId then
+			return
+		end
+	end
+	table.insert(asking, { id = userId, name = name, till = os.clock() + WAIT })
+	showCard()
+	task.delay(WAIT, function()
+		for i, a in asking do
+			if a.id == userId then
+				table.remove(asking, i)
+				break
+			end
+		end
+		showCard()
+	end)
+end
+
+-- Somebody else may have answered in the book.
+function MusterClient.changed()
+	local m = ShipStation.muster()
+	for i = #asking, 1, -1 do
+		local still = false
+		for _, a in m and m.asks or {} do
+			still = still or a.id == asking[i].id
+		end
+		if not still then
+			table.remove(asking, i)
+		end
+	end
+	if picked and not m then
+		picked = nil
+	end
+	showCard()
+end
+
+function MusterClient.start()
+	buildCard()
+	UserInputService.InputBegan:Connect(function(input, taken)
+		if #asking > 0 and not taken and (input.KeyCode == Enum.KeyCode.Y or input.KeyCode == Enum.KeyCode.N) then
+			answer(input.KeyCode == Enum.KeyCode.Y)
+		end
+	end)
+end
+
+return MusterClient
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.CompanyClient', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the ship's book (ship, crew, hold, yard, log) at a harbour or at the wheel, and the crew's plate on the HUD at sea.
 -- Dependencies: ReplicatedStorage.Ships (Company, CompanyData, ShipConfig), CompanyRemotes, ElysiumUI, ItemData; optional Leviathans.LeviathanItems, ShipMeshes.
--- Public: CompanyClient.start(), .open(tab?), .close(), .act(what, args?), .isOpen().
+-- Public: CompanyClient.start(), .open(tab?), .close(), .act(what, args?), .isOpen(), .refresh().
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
@@ -4998,7 +6221,7 @@ local ROW, H_ALIGN = Enum.FillDirection.Horizontal, Enum.HorizontalAlignment
 
 local CFG = {
 	Width = 780, Height = 800, Left = 424, -- the book, and its left page
-	TABS = { { "Ship", "ship" }, { "Crew", "crew" }, { "Hold", "hold" }, { "Yard", "yard" }, { "Log", "log" } },
+	TABS = { { "Ship", "ship" }, { "Posts", "posts" }, { "Crew", "crew" }, { "Hold", "hold" }, { "Yard", "yard" }, { "Log", "log" } },
 	-- where the eight slots sit above and below the drawing of the ship, in pixels of the left page
 	SLOTS = ({
 		figurehead = { 0, 0 }, lantern = { 123, 0 }, sails = { 245, 0 }, bows = { 368, 0 }, ram = { 0, 376 }, plating = { 123, 376 }, keel = { 245, 376 }, rudder = { 368, 376 },
@@ -5099,9 +6322,18 @@ local function run(what: string, args: any?)
 	CompanyClient.act(what, args)
 end
 
+-- What a mate may order from the captain's book; the captain may order everything.
+local function mates(what: string): boolean
+	local ship = require(Ships.ShipStation) :: any
+	return ship.rank() == "mate" and (what == "lamp" or what == "mend")
+end
+
 -- A button that asks the server for `what`; greyed, with the reason beside it, when the rules say no.
 local function deal(parent: any, label: string, what: string, args: any, props: any, variant: string?): (any, string?, boolean)
 	local cost, why = quote(what, args)
+	if view.crew and not mates(what) then
+		cost, why = nil, nil
+	end
 	local ok = cost ~= nil
 	if cost then
 		local _, pays = costLines(cost)
@@ -5113,6 +6345,7 @@ local function deal(parent: any, label: string, what: string, args: any, props: 
 		end
 	end, props, variant)
 	b.Active = ok
+	b.Visible = ok or not view.crew -- on somebody else's ship the captain's business is not on offer
 	b.Parent = parent
 	return b, why, ok
 end
@@ -5294,16 +6527,23 @@ local function shipPage(body: any)
 		local stats = Company.stats(view.c)
 		for i, s in CFG.STATS do
 			local k = stats[s[2]] or 1
-			local better = (k > 1) ~= (s[3] == true)
 			local row = UI.new("Frame", { BackgroundTransparency = 1, Size = U(1, 0, 0, 22), LayoutOrder = 10 + i, Parent = list })
 			UI.text("Table", s[1], { Size = U(0.6, 0, 1, 0), TextColor3 = C.InkSoft, Parent = row })
-			UI.text("Table", percent(k), { Size = U(0.4, 0, 1, 0), Position = U(0.6, 0, 0, 0), TextXAlignment = RIGHT, TextColor3 = math.abs(k - 1) < 0.005 and C.InkFaint or better and C.Verdigris or C.Alarm, Parent = row })
+			UI.text("Table", percent(k), { Size = U(0.4, 0, 1, 0), Position = U(0.6, 0, 0, 0), TextXAlignment = RIGHT, TextColor3 = math.abs(k - 1) < 0.005 and C.InkFaint or C.Ink, Parent = row })
 		end
 	end
 	-- what can be done with her, along the foot of the page
 	local foot = frame(body, U(0, 0, 1, -44), U(0, CFG.Left, 0, 44))
 	UI.list(foot, 8, ROW)
-	if view.out then
+	if view.crew then
+		if mates("mend") then
+			UI.button(view.mending and "Stop the repairs" or "Hands to repairs", function()
+				run("mend")
+			end, { Size = off(180, 40), Parent = foot })
+		else
+			UI.text("Small", "You sail on this ship. What she carries is the captain's to spend.", { Size = U(1, 0, 0, 40), Parent = foot })
+		end
+	elseif view.out then
 		local yours = UI.button("Tie her up", function()
 			run("moor")
 		end, { Size = off(150, 40), Parent = foot }, "primary")
@@ -5380,9 +6620,10 @@ local function officerPage(right: any, id: string)
 		wrap("Small", "It is told.", list, 11)
 	elseif o.ch >= #def.chapters then
 		wrap("Small", def.name .. " waits for your answer.", list, 11)
-		UI.button("Answer", function()
+		local b = UI.button("Answer", function()
 			read({ id = id, title = def.chapters[3].title, text = def.chapters[3].text, choose = true })
 		end, { Size = U(1, 0, 0, 38), LayoutOrder = 12, Parent = list }, "primary")
+		b.Visible = not view.crew
 	else
 		local open, _, ch = Company.chapter(view.c, id, view.place)
 		wrap("CardTitle", ch.title, list, 11)
@@ -5394,7 +6635,7 @@ local function officerPage(right: any, id: string)
 			end
 		end, { Size = U(1, 0, 0, 38), LayoutOrder = 13, Parent = list }, "primary")
 		local cost = open and quote("story", { id = id })
-		b.Active = cost ~= nil and cost ~= false and select(2, costLines(cost)) == true
+		b.Active, b.Visible = cost ~= nil and cost ~= false and select(2, costLines(cost)) == true, not view.crew
 	end
 	if view.place.harbour then
 		deal(list, "Put ashore", "dismiss", { id = id }, { Size = U(1, 0, 0, 32), LayoutOrder = 20 })
@@ -5406,7 +6647,7 @@ local function crewPage(body: any)
 	local left = column(body, off(0, 0), off(CFG.Left, 600), 6)
 	local waiting: { [string]: { string } } = {}
 	if view.place.harbour then
-		for _, id in Data.OfficerOrder do
+		for _, id in view.crew and {} or Data.OfficerOrder do
 			local def = Data.Officers[id]
 			if def.harbour == view.place.harbour and not c.offs[id] and not c.gone[id] then
 				waiting[def.post] = waiting[def.post] or {}
@@ -5431,7 +6672,11 @@ local function crewPage(body: any)
 			local open = Company.chapter(c, id, view.place)
 			local o = c.offs[id :: string]
 			local word = open and "Wants a word" or not o.path and o.ch >= 3 and "Waits" or ""
-			UI.text("Flag", word, { Position = U(1, -112, 0, 0), Size = off(100, 44), TextXAlignment = RIGHT, TextColor3 = C.Wine, Parent = b })
+			UI.text("Flag", word, { Position = U(1, -112, 0, 0), Size = off(100, 44), TextXAlignment = RIGHT, TextColor3 = C.Ink, Parent = b })
+			if word ~= "" then
+				local wedge = UI.pips(1, C.Wine, b, 9)
+				wedge.AnchorPoint, wedge.Position = V2(1, 0.5), U(1, -110, 0.5, 0)
+			end
 		end
 	end
 	for _, post in Data.PostOrder do
@@ -5456,10 +6701,10 @@ local function crewPage(body: any)
 		local row = frame(foot, off(0, 68), off(CFG.Left, 40))
 		UI.list(row, 8, ROW)
 		local each = Data.Harbours[view.place.harbour].hand
-		deal(row, ("One  ·  %d g"):format(each), "hands", { n = 1 }, { Size = off(100, 38) })
+		deal(row, ("Hire one  ·  %d g"):format(each), "hands", { n = 1 }, { Size = off(128, 38) })
 		local all = math.min(quarters - c.hands, 99)
 		if all > 1 then
-			deal(row, ("All %d  ·  %d g"):format(all, all * each), "hands", { n = all }, { Size = off(140, 38) })
+			deal(row, ("Hire %d  ·  %d g"):format(all, all * each), "hands", { n = all }, { Size = off(140, 38) })
 		end
 		if c.lost > 0 and Data.Harbours[view.place.harbour].funeral then
 			deal(row, ("Loud funeral  ·  %d g"):format(c.lost * R.FuneralGold), "funeral", {}, { Size = off(168, 38) })
@@ -5516,7 +6761,7 @@ local function holdPage(body: any)
 	local foot = frame(body, U(0, 0, 1, -44), U(1, 0, 0, 44))
 	UI.list(foot, 8, ROW)
 	deal(foot, c.lamp and "Put the lantern out" or "Light the lantern", "lamp", {}, { Size = off(210, 40) })
-	if view.out and not view.place.harbour then
+	if view.out and not view.place.harbour and not view.crew then
 		local wait = view.prayed
 		local b = UI.button(wait > 0 and ("Sailor's Petition  ·  %d min"):format(math.ceil(wait / 60)) or "Sailor's Petition", function()
 			run("petition")
@@ -5668,9 +6913,16 @@ local function talePage(body: any)
 	end
 end
 
+---------------------------------------------------------------------- the posts
+
+local function postsPage(body: any)
+	local page = require(Ships.MusterClient) :: any
+	page.page(body, { column = column, scroller = scroller, wrap = wrap, render = render })
+end
+
 ---------------------------------------------------------------------- the book
 
-local PAGES: { [string]: (any) -> () } = { ship = shipPage, crew = crewPage, hold = holdPage, yard = yardPage, log = logPage }
+local PAGES: { [string]: (any) -> () } = { ship = shipPage, posts = postsPage, crew = crewPage, hold = holdPage, yard = yardPage, log = logPage }
 
 render = function()
 	if not isOpen or not view then
@@ -5684,9 +6936,9 @@ render = function()
 	local harbour = at and Data.Harbours[at]
 	local page = frame(book, off(0, 0), UDim2.fromScale(1, 1), { Name = "Page" })
 	UI.padding(page, 22, 26)
-	UI.text("Eyebrow", harbour and harbour.name or view.out and "At sea" or "Ashore", { Size = U(1, -260, 0, 16), Parent = page })
+	UI.text("Eyebrow", view.crew and "Captain " .. view.crew or harbour and harbour.name or view.out and "At sea" or "Ashore", { Size = U(1, -260, 0, 16), Parent = page })
 	UI.text("WindowTitle", c.ship and ShipConfig.hull(c.ship).name or "Your ship", { Position = off(0, 20), Size = U(1, -260, 0, 30), Parent = page })
-	UI.text("Number", view.gold .. " g", { Position = U(1, -250, 0, 8), Size = off(190, 24), TextXAlignment = RIGHT, Parent = page })
+	UI.text("Number", view.crew and "" or view.gold .. " g", { Position = U(1, -250, 0, 8), Size = off(190, 24), TextXAlignment = RIGHT, Parent = page })
 	UI.button("X", CompanyClient.close, { Position = U(1, -44, 0, 0), Size = off(44, 38), Parent = page })
 	if harbour then
 		UI.text("Lede", harbour.line, { Position = off(0, 50), Size = U(1, 0, 0, 24), TextSize = 15, TextTruncate = Enum.TextTruncate.AtEnd, Parent = page })
@@ -5694,6 +6946,9 @@ render = function()
 	local tabs = frame(page, off(0, 84), U(1, 0, 0, 32))
 	UI.list(tabs, 6, ROW)
 	for i, t in CFG.TABS do
+		if view.crew and t[2] == "yard" then
+			continue
+		end
 		local b, set = UI.tabButton(t[1], tabs)
 		b.LayoutOrder, b.Size = i, off(108, 32)
 		set(tab == t[2] and not tale)
@@ -5739,6 +6994,13 @@ function CompanyClient.act(what: string, args: any?): boolean
 	return done == true
 end
 
+-- Something the book shows has changed from another side: the posts.
+function CompanyClient.refresh()
+	if isOpen and tab == "posts" then
+		render()
+	end
+end
+
 function CompanyClient.isOpen(): boolean
 	return isOpen
 end
@@ -5754,6 +7016,9 @@ function CompanyClient.open(which: string?)
 		return
 	end
 	view, tab, tale, slot = now, which or tab, nil, nil
+	if view.crew and tab == "yard" then
+		tab = "ship"
+	end
 	isOpen = true
 	gui.Enabled = true
 	UI.setOverlay("ShipBook", true)
@@ -5801,7 +7066,7 @@ local function buildHud()
 	hud = { gui = screen, word = word, bar = fear, why = why, cells = cells }
 end
 
-local function onTick(dread: number, rate: number, why: string, hands: number, stores: number, oil: number, timber: number, canvas: number, lamp: boolean, mending: boolean, harbour: string?)
+local function onTick(dread: number, rate: number, why: string, hands: number, stores: number, oil: number, timber: number, canvas: number, lamp: boolean, mending: boolean, harbour: string?, most: number?)
 	if view then
 		local c = view.c
 		c.dread, c.hands, c.lamp = dread, hands, lamp
@@ -5821,7 +7086,7 @@ local function onTick(dread: number, rate: number, why: string, hands: number, s
 	hud.bar.fill.BackgroundColor3 = afraid and C.Alarm or C.InkSoft
 	hud.bar.set(dread / 100)
 	hud.why.Text = mending and "The hands are at repairs" or why
-	local quarters = view and Company.quarters(view.c) or hands
+	local quarters = most or view and Company.quarters(view.c) or hands
 	for i, n in { hands, stores, oil, timber } do
 		hud.cells[i].Text = i == 1 and ("%d / %d"):format(hands, quarters) or tostring(n)
 		hud.cells[i].TextColor3 = (i == 1 and hands < quarters / 2 or i == 2 and stores <= 3 or i == 3 and lamp and oil <= 2) and C.Alarm or C.Ink
@@ -5831,6 +7096,9 @@ end
 local on: { [string]: (...any) -> () } = {}
 function on.State(now)
 	view = now
+	if now.crew and tab == "yard" then
+		tab = "ship"
+	end
 	if not now.out then
 		hud.gui.Enabled = false
 	end
@@ -5880,7 +7148,7 @@ table.insert(NEW, { path = 'ServerScriptService.ShipService', class = 'ModuleScr
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -5909,7 +7177,9 @@ local sunk = Instance.new("BindableEvent")
 ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId)
 ShipService.Sunk = sunk.Event -- (shipId, hullId, x, z, byShipId?)
 -- CompanyService puts its functions in here: struck(ship, share), sunk(ship), removed(ship, why), claimed(ship, prey, choice). Empty: ships without a company.
-ShipService.company = {} :: { [string]: (...any) -> () }
+ShipService.company = {} :: { [string]: (...any) -> any }
+-- MusterService does the same for a crew of players: spawned, removed, mayHelm, helm, rider, left, back, loose, fired, orders.
+ShipService.muster = {} :: { [string]: (...any) -> ...any }
 
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
@@ -5993,14 +7263,32 @@ local function company(name: string, ...)
 	end
 end
 
+local function muster(name: string, ...): ...any
+	local fn = ShipService.muster[name]
+	if fn then
+		return fn(...)
+	end
+	return nil
+end
+
+-- one player only
+function ShipService.send(player: Player?, name: string, ...)
+	if player then
+		remotes.Event:FireClient(player, name, ...)
+	end
+end
+ShipService.tell = tell -- everyone in sight of the ship
+
 local on: { [string]: (...any) -> () } = {}
 function on.struck(ship, share)
 	company("struck", ship, share)
 end
 function on.spawned(ship)
 	remotes.Event:FireAllClients("spawned", describe(ship))
+	muster("spawned", ship)
 end
 function on.removed(ship, why)
+	muster("removed", ship, why)
 	company("removed", ship, why)
 	stamp[ship.id], lastHitBy[ship.id] = nil, nil
 	for player, a in aboard do
@@ -6015,6 +7303,7 @@ function on.refit(ship)
 end
 -- a volley is one message: every client works out the same bolts from the ship's pose and the seed
 function on.fired(ship, battery, yaw, pitch, seed, weapon, _shots, reload)
+	muster("fired", ship, battery)
 	tell(ship, "fired", ship.id, battery, yaw, pitch, seed, weapon, ShipSim.pack(ship.state), reload)
 	if weapon == "OilCask" then
 		local s = ship.state
@@ -6063,10 +7352,14 @@ function on.claimed(a, b, choice)
 	company("claimed", a, b, choice)
 	if choice == "salvage" and a.owner then
 		local tier = ShipConfig.hull(b.hull).tier
-		give(a.owner, "WhaleOil", 1 + tier)
-		give(a.owner, "Bar_Iron", 2 * tier)
-		give(a.owner, "SailCanvas", 2 * tier)
-		give(a.owner, "ShipTimber", 3 * tier)
+		local spoils = { WhaleOil = 1 + tier, Bar_Iron = 2 * tier, SailCanvas = 2 * tier, ShipTimber = 3 * tier }
+		if ShipService.muster.share then
+			ShipService.muster.share(a, spoils) -- everyone on the roll has a part in it
+		else
+			for id, n in spoils do
+				give(a.owner, id, n)
+			end
+		end
 	end
 end
 
@@ -6096,7 +7389,7 @@ local function meets(p: any, t0: number, t1: number, from: number): boolean
 	local w = ShipConfig.weapon(p.weapon)
 	local part = hit.Instance
 	local id, zone = part:GetAttribute("LeviathanId"), part:GetAttribute("Zone")
-	service.hit(id, zone, w.damage * (ship.stats.damage or 1), w.burn and "fire" or KIND[w.kind], from, ship.helm)
+	service.hit(id, zone, w.damage * (ship.stats.damage or 1), w.burn and "fire" or KIND[w.kind], from, p.by or ship.helm or ship.owner)
 	if w.hold then
 		world:tether(from, id, function()
 			return service.pull(id)
@@ -6190,23 +7483,38 @@ function ShipService.takeHelm(player: Player, id: number): (boolean, string?)
 	if (Vector3.new(a.x, a.y, a.z) - Vector3.new(w.x, a.y, w.z)).Magnitude > HELM_REACH then
 		return false, "too far from the wheel"
 	end
+	if ShipService.muster.mayHelm then
+		local may, whyNot = ShipService.muster.mayHelm(player, ship, a)
+		if not may then
+			return false, whyNot
+		end
+	end
 	local ok, why = world:setHelm(id, player)
 	if ok then
 		refreshBoons(ship)
 		tell(ship, "helm", id, player.UserId)
+		muster("helm", ship, player)
 	end
 	return ok, why
 end
 
+function ShipService.freeHelm(ship: any)
+	if ship.helm then
+		world:setHelm(ship.id, nil)
+		tell(ship, "helm", ship.id, 0)
+		muster("helm", ship, nil)
+	end
+end
+
 local ask: { [string]: (Player, ...any) -> (boolean, string?) } = {}
+ShipService.ask = ask
 function ask.helm(player, id)
 	return ShipService.takeHelm(player, id)
 end
 function ask.leave(player)
 	local ship = shipOf(player)
 	if ship and ship.helm == player then
-		world:setHelm(ship.id, nil)
-		tell(ship, "helm", ship.id, 0)
+		ShipService.freeHelm(ship)
 	end
 	return true, nil
 end
@@ -6216,11 +7524,15 @@ function ask.fire(player, battery, yaw, pitch, weapon)
 		return false, "not aboard"
 	end
 	local shots, why = world:fire(ship.id, player, battery, yaw, pitch, weapon)
+	if why == "held" then
+		muster("loose", ship, battery)
+		return true, nil
+	end
 	return shots ~= nil, why
 end
 function ask.cut(player)
 	local ship = shipOf(player)
-	if ship and ship.line then
+	if ship and ship.line and (ship.helm == player or ship.owner == player or ship.posts and ship.posts.fore == player) then
 		world:untether(ship.id, true)
 	end
 	return true, nil
@@ -6252,22 +7564,30 @@ local function onAsk(player: Player, what: any, ...)
 		return
 	end
 	local ok, why = fn(player, ...)
-	if not ok then
+	if not ok and why then
 		remotes.Event:FireClient(player, "refused", what, why)
 	end
 end
 
 local function onInput(player: Player, sail: any, rudder: any, brace: any, at: any)
 	local ship = shipOf(player)
+	local before = ship and ship.input.sail
 	if ship and world:input(ship.id, player, sail, rudder, brace) and type(at) == "number" and at == at then
 		stamp[ship.id] = math.clamp(workspace:GetServerTimeNow() - at, 0, 1)
+		if ship.input.sail ~= before then
+			muster("orders", ship, ship.input.sail, before)
+		end
 	end
 end
 
 -- A sailor's place on the deck, in ship space. The client carries its own body; here it is only checked and passed on.
 local function onRider(player: Player, id: any, x: any, y: any, z: any, yaw: any)
 	if id == nil then
+		local was = aboard[player]
 		aboard[player] = nil
+		if was then
+			muster("rider", player, nil, was.ship)
+		end
 		return
 	end
 	local ship = type(id) == "number" and world.ships[id]
@@ -6291,6 +7611,9 @@ local function onRider(player: Player, id: any, x: any, y: any, z: any, yaw: any
 		end
 	end
 	aboard[player] = { ship = id, x = x, y = y, z = z, at = now }
+	if not a or a.ship ~= id then
+		muster("rider", player, id, a and a.ship)
+	end
 	eachNear(ship, function(other)
 		if other ~= player then
 			remotes.Rider:FireClient(other, player.UserId, id, x, y, z, yaw)
@@ -6501,13 +7824,22 @@ function ShipService.start()
 	remotes.Rider.OnServerEvent:Connect(onRider)
 	folder.Parent = ReplicatedStorage
 	Players.PlayerRemoving:Connect(function(player)
+		for _, ship in world.ships do
+			if ship.helm == player then
+				ShipService.freeHelm(ship)
+			end
+		end
 		world:ownerLeft(player)
+		muster("left", player)
 		aboard[player], budget[player] = nil, nil
 	end)
 	Players.PlayerAdded:Connect(function(player)
-		world:ownerBack(player, function(old)
+		local ship = world:ownerBack(player, function(old)
 			return old ~= nil and old.UserId == player.UserId
 		end)
+		if ship then
+			muster("back", player, ship)
+		end
 	end)
 	local hook = Instance.new("BindableFunction")
 	hook.Name = "ShipAdmin"
@@ -6517,6 +7849,751 @@ function ShipService.start()
 end
 
 return ShipService
+]=] })
+table.insert(NEW, { path = 'ServerScriptService.MusterService', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: several people on one ship: signing on, posts, the captain's orders, the lookout, the wind on the sails, somebody overboard, a captain who loses the connection, shares.
+-- Dependencies: ShipService (its tables .ask, .muster, .company), ReplicatedStorage.Ships (Muster, ShipConfig, CompanyData), Sea; optional LeviathanService; hooks GiveItem, SpawnLootBag.
+-- Public: MusterService.start(), .of(shipId) -> muster?, .serving(player) -> ship?, sailor?, .crew(ship) -> { Player } aboard, .effects(ship), .refresh(ship), .share(ship, items), .say(ship, title, text, warn), .stand(player, post) and .over(player) for F2.
+
+local Lighting = game:GetService("Lighting")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Ships = ReplicatedStorage:WaitForChild("Ships")
+local Muster = require(Ships:WaitForChild("Muster")) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local Data = require(Ships:WaitForChild("CompanyData")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
+
+local R = Muster.Rules
+local BEAT = 0.5 -- seconds between two looks at every crewed ship
+
+type Crewed = { m: any, trim: number, haulAt: number, haulBy: number?, seen: { [string]: number }, called: { [string]: number }, water: { [number]: number }, acting: number?, warned: boolean? }
+
+local Service = {}
+local crewed: { [number]: Crewed } = {}
+local ask, on = ShipService.ask, ShipService.muster
+
+---------------------------------------------------------------------- who is where
+
+local function byId(userId: number): Player?
+	return Players:GetPlayerByUserId(userId)
+end
+
+local function isAboard(shipId: number): (number) -> boolean
+	return function(userId: number): boolean
+		local p = byId(userId)
+		return p ~= nil and (ShipService.riderAt(p)) == shipId
+	end
+end
+
+function Service.of(shipId: number): any
+	local c = crewed[shipId]
+	return c and c.m or nil
+end
+
+-- The ship somebody stands on, if they are on her roll.
+function Service.serving(player: Player): (any, any)
+	local id = ShipService.riderAt(player)
+	local c = id and crewed[id]
+	local sailor = c and c.m.roll[player.UserId]
+	return sailor and ShipService.get(id) or nil, sailor
+end
+
+function Service.crew(ship: any): { Player }
+	local out = {}
+	local c = crewed[ship.id]
+	local aboard = isAboard(ship.id)
+	for userId in c and c.m.roll or {} do
+		if aboard(userId) then
+			table.insert(out, byId(userId) :: Player)
+		end
+	end
+	return out
+end
+
+function Service.say(ship: any, title: string, text: string, warn: boolean?)
+	for _, p in Service.crew(ship) do
+		ShipService.send(p, "word", title, text, warn == true)
+	end
+end
+
+-- The whole roll, for those aboard. Sent when it changes and to whoever comes aboard.
+local function describe(shipId: number): any
+	local c = crewed[shipId]
+	local roll, asks = {}, {}
+	for userId, s in c.m.roll do
+		table.insert(roll, { id = userId, name = s.name, rank = s.rank })
+	end
+	table.sort(roll, function(a, b)
+		return a.rank == "captain" and b.rank ~= "captain" or a.rank == b.rank and a.id < b.id or a.rank == "mate" and b.rank == "hand"
+	end)
+	for userId, a in c.m.asks do
+		table.insert(asks, { id = userId, name = a.name })
+	end
+	local at = {}
+	for id, userId in c.m.at do
+		at[id] = userId
+	end
+	return { ship = shipId, captain = c.m.captain, roll = roll, asks = asks, at = at }
+end
+
+local function publish(ship: any)
+	local c = crewed[ship.id]
+	if not c then
+		return
+	end
+	local d = describe(ship.id)
+	for _, p in Players:GetPlayers() do
+		if (ShipService.riderAt(p)) == ship.id then
+			ShipService.send(p, "muster", d)
+		end
+	end
+	ShipService.tell(ship, "posts", ship.id, d.at) -- so that everyone in sight sees the hands step aside
+end
+
+---------------------------------------------------------------------- what posts do to the ship
+
+function Service.effects(ship: any)
+	local c = crewed[ship.id]
+	if c then
+		Muster.effects(c.m, ship.hands, c.trim)
+	end
+end
+
+function Service.refresh(ship: any)
+	local refresh = ShipService.company.refresh
+	if not refresh or not refresh(ship) then
+		-- a ship without a company: every post is worked, only the trim counts
+		ship.hands.speed, ship.hands.accel = nil, nil
+		Service.effects(ship)
+	end
+end
+
+-- After any change of posts: the world's weapons, the crew's effect, everybody's picture.
+local function changed(ship: any)
+	local c = crewed[ship.id]
+	if not c then
+		return
+	end
+	local posts = {}
+	for id, userId in c.m.at do
+		for _, battery in Muster.Posts[id].batteries or {} do
+			posts[battery] = byId(userId)
+		end
+	end
+	ship.posts = posts
+	if not c.m.at.sails then
+		c.trim, c.haulBy = 1, nil
+	end
+	Service.refresh(ship)
+	publish(ship)
+end
+
+local function syncCrew(ship: any, c: Crewed)
+	table.clear(ship.crew)
+	for userId in c.m.roll do
+		local p = byId(userId)
+		if p then
+			ship.crew[p] = true
+		end
+	end
+end
+
+-- A player at the repairs has the hammer in hand: the same attributes the forge uses.
+local function tools(player: Player?, on_: boolean)
+	local char = player and player.Character
+	if char then
+		char:SetAttribute("CraftPhase", on_ and "hammer" or nil)
+		char:SetAttribute("CraftTool", on_ and "Hammer" or nil)
+		char:SetAttribute("CraftAction", on_ and "Forge" or nil)
+	end
+end
+
+local function leavePost(ship: any, userId: number): string?
+	local c = crewed[ship.id]
+	local id = c and Muster.leave(c.m, userId)
+	if not id then
+		return nil
+	end
+	local p = byId(userId)
+	if id == "mend" then
+		tools(p, false)
+	end
+	if id == "helm" and p and ship.helm == p then
+		ShipService.freeHelm(ship)
+	end
+	changed(ship)
+	return id
+end
+
+---------------------------------------------------------------------- hooks of ShipService
+
+function on.spawned(ship)
+	if ship.owner then
+		local now = ship.state.t
+		crewed[ship.id] = { m = Muster.new(ship.owner.UserId, ship.owner.DisplayName), trim = 1, haulAt = now + R.Haul[1], seen = {}, called = {}, water = {} }
+		ship.crew[ship.owner] = true
+	end
+end
+
+-- Nobody is dropped into the sea because she is tied up or goes home: whoever is aboard stands on the pier.
+function on.removed(ship, why: string)
+	if crewed[ship.id] and (why == "moored" or why == "harbour") then
+		local pier = ShipService.company.pier
+		local at: Vector3? = pier and pier(ship.state.x, ship.state.z) or nil
+		if at then
+			local n = 0
+			for _, p in Players:GetPlayers() do
+				if (ShipService.riderAt(p)) == ship.id and p.Character then
+					n += 1
+					p.Character:PivotTo(CFrame.new(at + Vector3.new(3 * math.cos(n), 4, 3 * math.sin(n))))
+				end
+			end
+		end
+	end
+	crewed[ship.id] = nil
+end
+
+-- May this player take the wheel? A captain always may, also out of a mate's hands.
+function on.mayHelm(player: Player, ship, at: any): (boolean, string?)
+	local c = crewed[ship.id]
+	if not c then
+		return true, nil
+	end
+	local ok, why = Muster.mayTake(c.m, ship.hull, "helm", player.UserId, at.x, at.z)
+	if ok and ship.helm and ship.helm ~= player then
+		ShipService.freeHelm(ship)
+	end
+	return ok, why
+end
+
+function on.helm(ship, player: Player?)
+	local c = crewed[ship.id]
+	if not c then
+		return
+	end
+	if player then
+		Muster.take(c.m, "helm", player.UserId)
+	else
+		c.m.at.helm = nil
+	end
+	changed(ship)
+end
+
+-- Somebody came aboard (ship) or is off the deck (nil).
+function on.rider(player: Player, shipId: number?, before: number?)
+	if before and before ~= shipId and crewed[before] then
+		local ship, c = ShipService.get(before), crewed[before]
+		if ship then
+			leavePost(ship, player.UserId)
+			if c.m.roll[player.UserId] then
+				c.water[player.UserId] = ship.state.t -- perhaps only a step onto the pier: the next beat looks
+			end
+		end
+		ShipService.send(player, "muster", nil)
+		if ShipService.company.ashore then
+			ShipService.company.ashore(player)
+		end
+	end
+	if shipId and crewed[shipId] then
+		local c = crewed[shipId]
+		if c.water[player.UserId] == -1 then
+			Service.say(ShipService.get(shipId), player.DisplayName .. " is back aboard", "Wet through and in one piece.")
+		end
+		c.water[player.UserId] = nil
+		ShipService.send(player, "muster", describe(shipId))
+		if c.m.roll[player.UserId] and ShipService.company.aboard then
+			ShipService.company.aboard(player)
+		end
+	end
+end
+
+-- The connection is gone. A captain's ship stays under whoever is left aboard, for a while.
+function on.left(player: Player)
+	for shipId, c in crewed do
+		local ship = ShipService.get(shipId)
+		if ship and c.m.roll[player.UserId] then
+			c.water[player.UserId], ship.crew[player] = nil, nil
+			leavePost(ship, player.UserId)
+			if c.m.captain == player.UserId then
+				local aboard = isAboard(shipId)
+				local who = Muster.acting(c.m, function(userId)
+					return userId ~= player.UserId and aboard(userId)
+				end)
+				if who then
+					c.acting, c.warned = who, false
+					ship.keep = ship.state.t + R.Orphan
+					Service.say(ship, "The captain is gone", c.m.roll[who].name .. " has the ship until they are back.", true)
+					publish(ship)
+				end
+			end
+		end
+	end
+end
+
+function on.back(player: Player, ship)
+	local c = crewed[ship.id]
+	if c then
+		c.acting, ship.keep = nil, nil
+		ship.crew[player] = true
+		Service.say(ship, "The captain is back", "She is " .. player.DisplayName .. "'s again.")
+		publish(ship)
+	end
+end
+
+-- The captain wants a volley from bows a player holds: the order goes to the gunner. After a few in vain the hands take over again.
+function on.loose(ship, battery: string)
+	local c = crewed[ship.id]
+	local holder = ship.posts and ship.posts[battery]
+	if not c or not holder then
+		return
+	end
+	local id = Muster.postOf(c.m, holder.UserId)
+	if id and Muster.unheard(c.m, id, ship.state.t) then
+		leavePost(ship, holder.UserId)
+		ShipService.send(holder, "word", "The hands take over", "The captain called and nobody loosed.", true)
+	else
+		ShipService.send(holder, "order", "loose")
+	end
+end
+
+function on.fired(ship, battery: string)
+	local c = crewed[ship.id]
+	for id, post in c and Muster.Posts or {} do
+		if table.find(post.batteries or {}, battery) then
+			c.m.deaf[id] = nil
+		end
+	end
+end
+
+-- The captain sets the sails or calls the brace: whoever works them hears it.
+function on.orders(ship, sail: number, sailBefore: number)
+	local c = crewed[ship.id]
+	local p = c and c.m.at.sails and byId(c.m.at.sails)
+	if p and sail ~= sailBefore then
+		ShipService.send(p, "order", "sail", ShipConfig.Sails[sail].name)
+	end
+end
+
+---------------------------------------------------------------------- what clients ask
+
+local function here(player: Player): (any, Crewed?, Vector3?)
+	local id, at = ShipService.riderAt(player)
+	if not id or not crewed[id] then
+		return nil, nil, nil
+	end
+	return ShipService.get(id), crewed[id], at
+end
+
+function ask.post(player: Player, id: any)
+	local ship, c, at = here(player)
+	if not ship or not c or not at then
+		return false, "not aboard"
+	elseif id == "helm" then
+		return ShipService.takeHelm(player, ship.id)
+	elseif ship.damage.sinkingAt then
+		return false, "sinking"
+	end
+	local ok, why = Muster.mayTake(c.m, ship.hull, id, player.UserId, at.X, at.Z)
+	if not ok then
+		return false, why
+	end
+	if ship.helm == player then
+		ShipService.freeHelm(ship)
+	end
+	leavePost(ship, player.UserId)
+	Muster.take(c.m, id, player.UserId)
+	if id == "mend" then
+		tools(player, true)
+	end
+	c.haulAt = ship.state.t + Muster.nextHaul(math.random())
+	changed(ship)
+	return true, nil
+end
+
+function ask.unpost(player: Player)
+	local ship = here(player)
+	if ship then
+		leavePost(ship, player.UserId)
+	end
+	return true, nil
+end
+
+function ask.sign(player: Player)
+	local ship, c = here(player)
+	if not ship or not c then
+		return false, "not aboard"
+	end
+	local ok, why = Muster.ask(c.m, player.UserId, player.DisplayName, ship.state.t)
+	if ok then
+		publish(ship)
+		for _, p in Service.crew(ship) do
+			if Muster.commands(c.m, p.UserId) then
+				ShipService.send(p, "signing", player.UserId, player.DisplayName)
+			end
+		end
+	end
+	return ok, why
+end
+
+function ask.answer(player: Player, userId: any, yes: any)
+	local ship, c = here(player)
+	if not ship or not c or not Muster.answer(c.m, player.UserId, userId, yes == true, ship.state.t) then
+		return false, "nothing to answer"
+	end
+	syncCrew(ship, c)
+	publish(ship)
+	local p = byId(userId)
+	if p then
+		if yes == true then
+			Service.say(ship, p.DisplayName .. " signs on", "One more name on the roll.")
+			if ShipService.company.aboard then
+				ShipService.company.aboard(p)
+			end
+		else
+			ShipService.send(p, "word", "Not on this ship", "The captain has all the hands they want.", true)
+		end
+	end
+	return true, nil
+end
+
+function ask.rank(player: Player, userId: any, rank: any)
+	local ship, c = here(player)
+	if not ship or not c or not Muster.rank(c.m, player.UserId, userId, rank) then
+		return false, "the captain's to say"
+	end
+	local p = byId(userId)
+	if p and ship.helm == p and rank == "hand" then
+		ShipService.freeHelm(ship)
+	end
+	changed(ship)
+	if p then
+		ShipService.send(p, "word", rank == "mate" and "You are mate" or "You are one of the crew", rank == "mate" and "The wheel and the lantern are yours, too." or "The wheel is the captain's.")
+	end
+	return true, nil
+end
+
+function ask.dismiss(player: Player, userId: any)
+	local ship, c = here(player)
+	local p = type(userId) == "number" and byId(userId) or nil
+	if ship and p and ship.helm == p and c and c.m.captain == player.UserId then
+		ShipService.freeHelm(ship)
+	end
+	if not ship or not c or not Muster.dismiss(c.m, player.UserId, userId) then
+		return false, "the captain's to say"
+	end
+	syncCrew(ship, c)
+	changed(ship)
+	if p then
+		ShipService.send(p, "word", "You are off the roll", "Whatever you earn aboard is no longer shared with you.", true)
+		if ShipService.company.ashore then
+			ShipService.company.ashore(p)
+		end
+	end
+	return true, nil
+end
+
+-- The captain sends somebody to a post. They answer by going there.
+function ask.call(player: Player, userId: any, post: any)
+	local ship, c = here(player)
+	local p = type(userId) == "number" and byId(userId) or nil
+	if not ship or not c or not p or not Muster.commands(c.m, player.UserId) or not c.m.roll[userId] or type(post) ~= "string" or not Muster.post(ship.hull, post) then
+		return false, "the captain's to say"
+	end
+	ShipService.send(p, "order", "post", post)
+	return true, nil
+end
+
+function ask.haul(player: Player)
+	local ship, c = here(player)
+	if not ship or not c or c.m.at.sails ~= player.UserId or not c.haulBy then
+		return false, nil
+	end
+	c.haulBy, c.trim = nil, 1
+	c.haulAt = ship.state.t + Muster.nextHaul(math.random())
+	Service.refresh(ship)
+	ShipService.send(player, "order", "hauled")
+	return true, nil
+end
+
+function ask.stroke(player: Player)
+	local ship, c = here(player)
+	local stroke = ShipService.company.stroke
+	if not ship or not c or c.m.at.mend ~= player.UserId or not stroke then
+		return false, nil
+	end
+	local ok, why = stroke(ship)
+	local char = player.Character
+	if ok and char then
+		-- the smith's hammer stroke, seen by everyone (CraftAnim plays it from these attributes)
+		char:SetAttribute("CraftSwing", (char:GetAttribute("CraftSwing") or 0) + 1)
+	end
+	if not ok and why then
+		ShipService.send(player, "word", "Nothing to mend now", why)
+	end
+	return true, nil
+end
+
+---------------------------------------------------------------------- the lookout
+
+local function optional(name: string): any
+	local m = ServerScriptService:FindFirstChild(name)
+	return m and require(m) or nil
+end
+
+-- Everything there is to call out, whoever holds the post.
+local function sights(ship: any): { any }
+	local h = Lighting.ClockTime
+	local far = (h < 5.6 or h > 19) and R.SightDark or R.Sight
+	local x, z, list = ship.state.x, ship.state.z, {}
+	for _, s in ShipService.near(x, z, far) do
+		if s.id ~= ship.id then
+			table.insert(list, { key = "s" .. s.id, name = ShipConfig.hull(s.hull).name, x = s.x, z = s.z, ship = s.id })
+		end
+	end
+	local beasts = optional("LeviathanService")
+	for _, b in beasts and beasts.near and beasts.near(x, z, far) or {} do
+		if b.x and b.z then
+			table.insert(list, { key = "b" .. tostring(b.id), name = b.up and "Something great above the water" or "A shadow under the water", x = b.x, z = b.z, warn = true })
+		end
+	end
+	for id, p in Data.Harbours do
+		if (p.x - x) ^ 2 + (p.z - z) ^ 2 < far * far then
+			table.insert(list, { key = "h" .. id, name = p.name, x = p.x, z = p.z })
+		end
+	end
+	return list
+end
+
+local function callOut(ship: any, c: Crewed, s: any, by: string?)
+	c.called[s.key] = ship.state.t
+	local where = Muster.bearing(ship.state.yaw, s.x - ship.state.x, s.z - ship.state.z)
+	for _, p in Service.crew(ship) do
+		ShipService.send(p, "sighted", s.key, s.name, s.x, s.z, where, by, s.warn == true, s.ship)
+	end
+end
+
+function ask.sight(player: Player, yaw: any)
+	local ship, c = here(player)
+	if not ship or not c or c.m.at.watch ~= player.UserId or type(yaw) ~= "number" or yaw ~= yaw then
+		return false, nil
+	end
+	local best, close = nil, R.Aim
+	for _, s in sights(ship) do
+		local a = math.atan2(-(s.x - ship.state.x), -(s.z - ship.state.z)) - yaw
+		local off = math.abs((a + math.pi) % (2 * math.pi) - math.pi)
+		if off < close then
+			best, close = s, off
+		end
+	end
+	if not best then
+		return false, "nothing there"
+	end
+	callOut(ship, c, best, player.DisplayName)
+	return true, nil
+end
+
+-- The hired lookout, or the next pair of eyes when a player at the post says nothing.
+local function watch(ship: any, c: Crewed)
+	if (ship.hands.count or 1) <= 0 or #Service.crew(ship) == 0 then
+		return
+	end
+	local need, now = c.m.at.watch and R.SightLate or R.SightEvery, ship.state.t
+	local there = {}
+	for _, s in sights(ship) do
+		there[s.key] = true
+		c.seen[s.key] = c.seen[s.key] or now
+		if now - c.seen[s.key] >= need and not c.called[s.key] then
+			callOut(ship, c, s, nil)
+		end
+	end
+	for key in c.seen do
+		if not there[key] then
+			c.seen[key], c.called[key] = nil, nil
+		end
+	end
+end
+
+---------------------------------------------------------------------- the beat
+
+local function wind(ship: any, c: Crewed)
+	local now = ship.state.t
+	local userId = c.m.at.sails
+	if not userId then
+		return
+	end
+	if c.haulBy then
+		if now > c.haulBy and c.trim == 1 then
+			if (ship.hands.count or 0) > 0 then
+				-- there are hands enough to do it for them, a little late
+				c.haulBy, c.haulAt = nil, now + Muster.nextHaul(math.random())
+				ShipService.send(byId(userId), "order", "hauled", "late")
+			else
+				c.trim = R.HaulLoss
+				Service.refresh(ship)
+			end
+		end
+	elseif now > c.haulAt and ship.state.sail > 0.6 then
+		c.haulBy = now + R.HaulTime
+		ShipService.send(byId(userId), "order", "haul", R.HaulTime)
+	end
+end
+
+local function overboard(ship: any, c: Crewed)
+	for userId, since in c.water do
+		local p = byId(userId)
+		local root = p and p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not p or not root then
+			c.water[userId] = nil
+			continue
+		end
+		local at = root.Position
+		local gone = (at.X - ship.state.x) ^ 2 + (at.Z - ship.state.z) ^ 2 > R.Overboard ^ 2
+		if gone then
+			c.water[userId] = nil
+		elseif since ~= -1 and ship.state.t - since > 1 then
+			if Sea.depth(at.X, at.Z, ship.state.t) > 5 and at.Y < Sea.height(at.X, at.Z, ship.state.t) + 3 then
+				c.water[userId] = -1 -- in the water, and told
+				local where = Muster.bearing(ship.state.yaw, at.X - ship.state.x, at.Z - ship.state.z)
+				for _, mate in Service.crew(ship) do
+					ShipService.send(mate, "overboard", userId, p.DisplayName, where)
+				end
+			else
+				c.water[userId] = nil -- on a pier or another deck
+			end
+		end
+	end
+end
+
+local function orphan(ship: any, c: Crewed)
+	if not ship.keep then
+		return
+	end
+	local left = ship.keep - ship.state.t
+	if #Service.crew(ship) == 0 then
+		ship.keep = 0
+	elseif left < R.OrphanWarn and not c.warned then
+		c.warned = true
+		Service.say(ship, "She makes for harbour", "The captain has not come back. In a minute she is taken in.", true)
+	end
+end
+
+local function beat(dt: number)
+	for shipId, c in crewed do
+		local ship = ShipService.get(shipId)
+		if ship and not ship.damage.sinkingAt then
+			local aboard = isAboard(shipId)
+			local asked = next(c.m.asks) ~= nil
+			Muster.serve(c.m, aboard, ship.state.t, dt)
+			if asked and next(c.m.asks) == nil then
+				publish(ship)
+			end
+			for id, userId in table.clone(c.m.at) do
+				local p = byId(userId)
+				local on_, at = nil, nil
+				if p then
+					on_, at = ShipService.riderAt(p)
+				end
+				local place = Muster.post(ship.hull, id)
+				if on_ ~= shipId or not at or (at.X - place.x) ^ 2 + (at.Z - place.z) ^ 2 > R.Leash ^ 2 then
+					leavePost(ship, userId)
+				end
+			end
+			wind(ship, c)
+			watch(ship, c)
+			overboard(ship, c)
+			orphan(ship, c)
+		end
+	end
+end
+
+---------------------------------------------------------------------- shares
+
+local function hook(name: string, ...: any): any
+	local b = ServerStorage:FindFirstChild(name)
+	if not b or not b:IsA("BindableFunction") then
+		return nil
+	end
+	local r = table.pack(pcall(b.Invoke, b, ...))
+	if not r[1] then
+		warn("MusterService: " .. name .. " failed:", r[2])
+		return nil
+	end
+	return r[2]
+end
+
+-- Spoils for everyone who earned them. What does not fit into a pack lies at that player's feet.
+function Service.share(ship: any, items: { [string]: number })
+	local c = crewed[ship.id]
+	local parts = c and Muster.split(c.m, items, ship.state.t, function(userId)
+		return byId(userId) ~= nil
+	end) or {}
+	for userId, mine in parts do
+		local p = byId(userId) :: Player
+		local over = {}
+		for id, n in mine do
+			local left = hook("GiveItem", p, id, n) or 0
+			if left > 0 then
+				table.insert(over, { id = id, count = left })
+			end
+		end
+		local root = p.Character and p.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if #over > 0 and root then
+			hook("SpawnLootBag", root.Position, over)
+		end
+		ShipService.send(p, "share", mine)
+	end
+end
+on.share = Service.share
+
+---------------------------------------------------------------------- F2 and start
+
+-- F2: puts the player at a post, wherever they stand on deck.
+function Service.stand(player: Player, id: string): string
+	local ship, c = here(player)
+	if not ship or not c then
+		return "Stand on your own ship first."
+	end
+	local place = Muster.post(ship.hull, id)
+	if not place then
+		return "She has no such post."
+	end
+	ShipService.send(player, "board", ship.id, place.x, place.y, place.z)
+	c.m.roll[player.UserId] = c.m.roll[player.UserId] or { rank = "hand", name = player.DisplayName, served = 0, seen = ship.state.t }
+	return Muster.Posts[id].name .. ": press E there."
+end
+
+-- F2: over the side with this player.
+function Service.over(player: Player): string
+	local ship, _, at = here(player)
+	local char = player.Character
+	if not ship or not at or not char then
+		return "Stand on a ship first."
+	end
+	local side = at.X < 0 and -1 or 1
+	local x, y, z = ShipService.toWorld(ship.id, side * (ShipConfig.hull(ship.hull).beam / 2 + 14), at.Y + 6, at.Z)
+	char:PivotTo(CFrame.new(x, y, z))
+	return "Over the side. Climb back aboard."
+end
+
+function Service.start()
+	local since = 0
+	RunService.Heartbeat:Connect(function(dt)
+		since += dt
+		if since >= BEAT then
+			beat(since)
+			since = 0
+		end
+	end)
+end
+
+return Service
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.CompanyService', class = 'ModuleScript', source = [=[
 --!strict
@@ -6533,9 +8610,11 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Ships = ReplicatedStorage:WaitForChild("Ships")
 local Company = require(Ships:WaitForChild("Company")) :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
 local Data = require(Ships:WaitForChild("CompanyData")) :: any
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
+local MusterService = require(ServerScriptService:WaitForChild("MusterService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 
 local R = Data.Rules
@@ -6551,7 +8630,9 @@ local cleaned: { [Player]: any } = {}
 local afloat: { [Player]: number } = {} -- the ship each captain has at sea
 local captains: { [number]: Player } = {}
 local mending: { [Player]: { done: number, paid: number } } = {}
+local lostAway: { [number]: string } = {} -- user id -> the hull that went down while its captain had no connection
 local budget: { [Player]: { left: number, at: number } } = {}
+local IDLE = 8 -- seconds without a blow of the hammer until a player's repairs count as laid down
 local whisperAt: { [Player]: number } = {}
 
 ---------------------------------------------------------------------- state
@@ -6652,13 +8733,21 @@ end
 
 ---------------------------------------------------------------------- what the client sees
 
-local function view(player: Player): any
+local function view(player: Player, crewed: boolean?): any
 	local c = Service.state(player)
 	if not c then
 		return nil
 	end
 	local place, stats, ship = Service.place(player), statsOf(player, c), shipOf(player)
 	local rate, why = Company.dreadRate(c, place, stats)
+	if crewed then
+		-- one of the crew reads the captain's book, without the captain's purse and pack
+		return {
+			c = c, place = place, rate = rate, why = why, gold = 0, have = {}, parts = {}, crew = player.DisplayName,
+			out = ship and { id = ship.id, hp = ship.damage.health / ship.damage.maxHealth, sl = ship.damage.sails / ship.damage.maxSails, mast = ship.damage.mast } or nil,
+			mending = mending[player] ~= nil, wages = Company.wages(c), prayed = 0,
+		}
+	end
 	local have = {}
 	for _, id in HAVE do
 		have[id] = hook("CountItem", player, id) or 0
@@ -6678,8 +8767,19 @@ local function view(player: Player): any
 	}
 end
 
+-- Whose company somebody serves in just now, if it is not their own: the captain, and whether they are mate there.
+local function captainOf(player: Player): (Player?, boolean)
+	local ship, sailor = MusterService.serving(player)
+	local captain = ship and captains[ship.id]
+	if captain and captain ~= player then
+		return captain, sailor.rank == "mate"
+	end
+	return nil, false
+end
+
 function Service.push(player: Player)
-	local v = view(player)
+	local captain = captainOf(player)
+	local v = captain and view(captain, true) or not captain and view(player)
 	if v then
 		tell:FireClient(player, "State", v)
 	end
@@ -6687,6 +8787,17 @@ end
 
 local function say(player: Player, title: string, text: string, warn: boolean?)
 	tell:FireClient(player, "Say", title, text, warn == true)
+end
+
+-- What happens to the ship is everybody's business who sails on her.
+local function sayAll(player: Player, title: string, text: string, warn: boolean?)
+	say(player, title, text, warn)
+	local ship = shipOf(player)
+	for _, p in ship and MusterService.crew(ship) or {} do
+		if p ~= player then
+			say(p, title, text, warn)
+		end
+	end
 end
 
 -- What follows from one beat of the clock, a blow or a prayer.
@@ -6698,25 +8809,25 @@ local function report(player: Player, c: any, out: { any })
 			local now = os.clock()
 			if lines and now - (whisperAt[player] or -1000) > R.Whisper then
 				whisperAt[player] = now
-				say(player, Data.Bands[e.band].name, lines[math.random(#lines)], e.band >= 3)
+				sayAll(player, Data.Bands[e.band].name, lines[math.random(#lines)], e.band >= 3)
 			end
 			tell:FireClient(player, "Band", e.band)
 		elseif e.kind == "hungry" then
-			say(player, "The stores are gone", "They look at the empty barrels, and then at you.", true)
+			sayAll(player, "The stores are gone", "They look at the empty barrels, and then at you.", true)
 		elseif e.kind == "low" then
-			say(player, "Three barrels left", "Bread and water for a little while yet.")
+			sayAll(player, "Three barrels left", "Bread and water for a little while yet.")
 		elseif e.kind == "dark" then
-			say(player, "The lantern is out", "There is no oil left to feed it.", true)
+			sayAll(player, "The lantern is out", "There is no oil left to feed it.", true)
 		elseif e.kind == "lost" then
-			say(player, e.hands == 1 and "A hand is lost" or e.hands .. " hands are lost", c.hands .. " still stand.", true)
+			sayAll(player, e.hands == 1 and "A hand is lost" or e.hands .. " hands are lost", c.hands .. " still stand.", true)
 		elseif e.kind == "steadied" then
-			say(player, Data.Officers[e.officer].name .. " stands between you", "It was close. It will not work twice on this voyage.", true)
+			sayAll(player, Data.Officers[e.officer].name .. " stands between you", "It was close. It will not work twice on this voyage.", true)
 		elseif e.kind == "break" then
-			say(player, "They will not go on", e.hands .. " take the boat. For a while nobody answers the wheel.", true)
+			sayAll(player, "They will not go on", e.hands .. " take the boat. For a while nobody answers the wheel.", true)
 			if ship then
 				local who = ship.helm
 				local world = ShipService.world()
-				world:setHelm(ship.id, nil)
+				ShipService.freeHelm(ship)
 				ship.input.sail, ship.input.rudder = 0, 0
 				world:hold(ship.id, "crew", 0.85, e.seconds)
 				tell:FireClient(who or player, "Break", e.seconds)
@@ -6729,6 +8840,7 @@ local function trim(player: Player, c: any)
 	local ship = shipOf(player)
 	if ship then
 		Company.crew(c, ship.hands).count = c.hands
+		MusterService.effects(ship)
 		ship.lit = c.lamp and R.NoiseLit or nil
 	end
 end
@@ -6771,7 +8883,7 @@ end
 
 ---------------------------------------------------------------------- putting to sea and coming home
 
-local do_: { [string]: (Player, any, any, any) -> (boolean, string?) } = {}
+local do_: { [string]: (Player, any, any, any, Player?) -> (boolean, string?) } = {}
 
 -- The nearest water deep enough for her, straight out from where the captain stands.
 local function berth(player: Player, hullId: string): (Vector3?, number)
@@ -6806,6 +8918,12 @@ local function adopt(player: Player, c: any)
 		if ship.owner == player and ship.hull == c.ship and not captains[id] and not ship.damage.sinkingAt then
 			afloat[player], captains[id] = id, player
 			ship.spend = spender(player, c)
+			local was = ship.book
+			if was and was ~= c then
+				-- the crew sailed on without them: what they used is used
+				c.hold.oil, c.hands = math.min(c.hold.oil, was.hold.oil), math.min(c.hands, was.hands)
+			end
+			ship.book = c
 		end
 	end
 end
@@ -6830,7 +8948,7 @@ function do_.launch(player, c, _, place)
 		owner = player, stats = Company.stats(c), hp = h.hp, sl = h.sl,
 		spend = spender(player, c), fit = Company.fitted(c),
 	})
-	afloat[player], captains[ship.id] = ship.id, player
+	afloat[player], captains[ship.id], ship.book = ship.id, player, c
 	c.away = 0
 	ShipService.boons(ship.id)
 	trim(player, c)
@@ -6875,9 +8993,10 @@ end
 
 ---------------------------------------------------------------------- repairs and prayers at sea
 
-function do_.mend(player, c)
+-- by: the mate, when the order is theirs
+function do_.mend(player, c, _, _, by)
 	local ship = shipOf(player)
-	if not ship or ShipService.riderAt(player) ~= ship.id then
+	if not ship or ShipService.riderAt(by or player) ~= ship.id then
 		return false, "Not from here."
 	elseif mending[player] then
 		mending[player] = nil
@@ -6886,12 +9005,41 @@ function do_.mend(player, c)
 		return false, "Not while they are shooting at you."
 	end
 	local d = ship.damage
-	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, statsOf(player, c))
+	local m = MusterService.of(ship.id)
+	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, statsOf(player, c), m ~= nil and m.at.mend ~= nil)
 	if not job then
 		return false, why
 	end
-	mending[player] = { done = 0, paid = 0 }
-	return true, "Hands to repairs. Keep her slow."
+	mending[player] = { done = 0, paid = 0, stroke = os.clock() }
+	local holder = m and m.at.mend and Players:GetPlayerByUserId(m.at.mend)
+	if holder and holder ~= (by or player) then
+		ShipService.send(holder, "order", "mend")
+	end
+	return true, holder and "The word goes to the repairs. Keep her slow." or "Hands to repairs. Keep her slow."
+end
+
+-- A player's hammer at the repairs. It starts the work by itself; the hold and the rules are the same as for the hands.
+local function stroke(ship: any): (boolean, string?)
+	local player = captains[ship.id]
+	local c = player and Service.state(player)
+	if not c then
+		return false, nil
+	end
+	local m = mending[player]
+	if not m then
+		if ship.state.t - ship.damage.lastHit < R.MendQuiet then
+			return false, "Not while they are shooting at you."
+		end
+		local d = ship.damage
+		local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, statsOf(player, c), true)
+		if not job then
+			return false, why
+		end
+		m = { done = 0, paid = 0, own = true }
+		mending[player] = m
+	end
+	m.stroke = os.clock()
+	return true, nil
 end
 
 local function mendBeat(player: Player, c: any, ship: any, dt: number)
@@ -6902,19 +9050,28 @@ local function mendBeat(player: Player, c: any, ship: any, dt: number)
 	local d = ship.damage
 	if ship.state.t - d.lastHit < R.MendQuiet or d.sinkingAt then
 		mending[player] = nil
-		say(player, "The repairs stop", "All hands to their posts.", true)
+		sayAll(player, "The repairs stop", "All hands to their posts.", true)
+		return
+	end
+	local crew = MusterService.of(ship.id)
+	local manned = crew ~= nil and crew.at.mend ~= nil
+	local idle = os.clock() - (m.stroke or 0)
+	if manned and idle > IDLE or not manned and m.own then
+		mending[player] = nil -- the hammer was laid down; the captain's order would keep the hands at it
+		return
+	elseif manned and idle > Muster.Rules.Stroke then
 		return
 	end
 	m.done += ship.input.sail > 1 and dt * 0.4 or dt -- under more than battle sail the hands are busy aloft
-	if m.done < Company.mendSeconds(c) then
+	if m.done < Company.mendSeconds(c, manned) then
 		return
 	end
 	m.done = 0
 	local stats = statsOf(player, c)
-	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, stats)
+	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, stats, manned)
 	if not job then
 		mending[player] = nil
-		say(player, "The repairs are done", why or "")
+		sayAll(player, "The repairs are done", why or "")
 		return
 	end
 	m.paid += job.timber -- a good shipwright gets more than one step out of a baulk
@@ -6925,7 +9082,7 @@ local function mendBeat(player: Player, c: any, ship: any, dt: number)
 	c.hold.canvas -= job.canvas
 	ShipService.world():patch(ship.id, job.hull, job.sails, job.mast)
 	if job.mast then
-		say(player, "A new mast stands", "It is shorter than the old one, and nobody says so.")
+		sayAll(player, "A new mast stands", "It is shorter than the old one, and nobody says so.")
 	end
 end
 
@@ -6968,16 +9125,27 @@ end
 -- These change what a ship at sea is made of: only with her tied up.
 local ASHORE = { pickShip = true, raise = true, repair = true, upgrade = true, fit = true, unfit = true }
 
-local function act(player: Player, what: any, args: any): (boolean, string?)
+local MATE = { lamp = true, mend = true } -- what a mate may order on the captain's ship
+
+local function act(from: Player, what: any, args: any): (boolean, string?)
+	if type(what) ~= "string" or not allowed(from) then
+		return false, "Not now."
+	end
+	-- aboard somebody else's ship the book is the captain's
+	local captain, mate = captainOf(from)
+	local player = captain or from
+	if captain and not (mate and MATE[what]) then
+		return false, mate and "That is the captain's to say." or "The captain or the mate says that."
+	end
 	local c = Service.state(player)
-	if not c or type(what) ~= "string" or not allowed(player) then
+	if not c then
 		return false, "Not now."
 	end
 	args = type(args) == "table" and args or {}
 	local place = Service.place(player)
 	local own = do_[what]
 	if own then
-		return own(player, c, args, place)
+		return own(player, c, args, place, from)
 	end
 	if ASHORE[what] and shipOf(player) then
 		return false, "Tie her up first."
@@ -7000,17 +9168,49 @@ local function act(player: Player, what: any, args: any): (boolean, string?)
 end
 
 local function onAsk(player: Player, what: any, args: any): (boolean, string?, any)
+	local function book(): any
+		local captain = captainOf(player)
+		return captain and view(captain, true) or not captain and view(player) or nil
+	end
 	if what == "open" then
-		return true, nil, allowed(player) and view(player) or nil
+		return true, nil, allowed(player) and book() or nil
 	end
 	local ok, line = act(player, what, args)
-	return ok, line, view(player)
+	return ok, line, book()
 end
 
 ---------------------------------------------------------------------- the clock at sea
 
 local REGION = "region:"
+-- Captains whose connection came back while a crew kept the ship, and those whose ship did not wait for them.
+local function returns()
+	for id, ship in ShipService.world().ships do
+		if ship.owner and not ship.left and not captains[id] and ship.owner.Parent then
+			local c = Service.state(ship.owner)
+			if c then
+				adopt(ship.owner, c)
+				trim(ship.owner, c)
+				Service.push(ship.owner)
+			end
+		end
+	end
+	if next(lostAway) == nil then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		local c = lostAway[player.UserId] and Service.state(player)
+		if c then
+			if c.ship == lostAway[player.UserId] then
+				Company.sunk(c)
+				say(player, "She is gone", "She went down while you were away.", true)
+			end
+			lostAway[player.UserId] = nil
+		end
+	end
+end
+
 local function beat(dt: number)
+	returns()
 	for player, id in afloat do
 		local c, ship = Service.state(player), ShipService.get(id)
 		if c and ship and not ship.damage.sinkingAt then
@@ -7033,7 +9233,15 @@ local function beat(dt: number)
 			report(player, c, out)
 			trim(player, c)
 			local rate, why = Company.dreadRate(c, place, stats)
-			tell:FireClient(player, "Tick", c.dread, rate, why, c.hands, c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas, c.lamp, mending[player] ~= nil, place.harbour)
+			local function tick(to: Player)
+				tell:FireClient(to, "Tick", c.dread, rate, why, c.hands, c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas, c.lamp, mending[player] ~= nil, place.harbour, Company.quarters(c))
+			end
+			tick(player)
+			for _, p in MusterService.crew(ship) do
+				if p ~= player then
+					tick(p)
+				end
+			end
 		end
 	end
 end
@@ -7049,6 +9257,28 @@ end
 
 local function watchShips()
 	local h = ShipService.company
+	h.stroke = stroke
+	h.aboard, h.ashore = Service.push, Service.push -- the book in their hands: the captain's, or their own again
+	function h.refresh(ship): boolean
+		local player = captains[ship.id]
+		local c = player and Service.state(player)
+		if c then
+			trim(player, c)
+		end
+		return c ~= nil
+	end
+	-- the nearest pier that stands on the map
+	function h.pier(x: number, z: number): Vector3?
+		local best, far = nil :: Vector3?, math.huge
+		for _, p in Data.Harbours do
+			local at = marker(p.at)
+			local d = at and (at.X - x) ^ 2 + (at.Z - z) ^ 2
+			if d and d < far then
+				best, far = at, d
+			end
+		end
+		return best
+	end
 	function h.struck(ship, share)
 		local player = captains[ship.id]
 		local c = player and Service.state(player)
@@ -7066,6 +9296,8 @@ local function watchShips()
 			afloat[player], captains[ship.id], mending[player] = nil, nil, nil
 			say(player, "She is gone", "The hold and half the hands with her. Any harbour can raise the hull.", true)
 			Service.push(player)
+		elseif not player and ship.owner and ship.book then
+			lostAway[ship.owner.UserId] = ship.hull
 		end
 	end
 	function h.removed(ship)
@@ -7184,6 +9416,24 @@ function admin.launch(player, c, _)
 	local ok, why = do_.launch(player, c, {}, { harbour = "sirens_end" })
 	return ok and "She lies ahead." or why or "Not possible."
 end
+function admin.nohands(_, c)
+	c.hands = 0
+	return "Not a hired hand aboard. Players at the posts make up for them."
+end
+function admin.post(player, _, args)
+	return MusterService.stand(player, args.id)
+end
+function admin.over(player, _)
+	return MusterService.over(player)
+end
+function admin.prize(player, _)
+	local ship = MusterService.serving(player)
+	if not ship then
+		return "Stand on a ship as one of her crew first."
+	end
+	MusterService.share(ship, { ShipTimber = 6, SailCanvas = 4, WhaleOil = 3 })
+	return "Six timber, four sailcloth, three oil: shared out."
+end
 function admin.reset(player, _)
 	if shipOf(player) then
 		ShipService.remove(afloat[player], "admin")
@@ -7193,6 +9443,7 @@ function admin.reset(player, _)
 	return "No ship, no crew, no debts."
 end
 
+local CREW = { post = true, over = true, prize = true } -- these also work on somebody else's ship
 local function onAdmin(op: string, player: Player, args: any): any
 	if op == "catalog" then
 		local officers = {}
@@ -7208,7 +9459,7 @@ local function onAdmin(op: string, player: Player, args: any): any
 		return { ok = false, msg = "Play a character first." }
 	elseif op == "ship" and not Data.Ships[args.id] or (op == "officer" or op == "chapter") and not Data.Officers[args.id] then
 		return { ok = false, msg = "No such thing." }
-	elseif op ~= "ship" and op ~= "reset" and not c.ship then
+	elseif not CREW[op] and op ~= "ship" and op ~= "reset" and not c.ship then
 		return { ok = false, msg = "Take a ship first." }
 	end
 	local msg = fn(player, c, args)
@@ -7270,23 +9521,31 @@ return Service
 table.insert(NEW, { path = 'ServerScriptService.ShipServer', class = 'Script', source = [=[
 --!strict
 -- Purpose: starts the ships and their companies on the server.
--- Dependencies: ServerScriptService (ShipService, CompanyService).
+-- Dependencies: ServerScriptService (ShipService, MusterService, CompanyService).
 -- Public: none.
 local ServerScriptService = game:GetService("ServerScriptService")
 require(ServerScriptService:WaitForChild("ShipService")).start()
+require(ServerScriptService:WaitForChild("MusterService")).start()
 require(ServerScriptService:WaitForChild("CompanyService")).start()
 ]=] })
 table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.ShipBoot', class = 'LocalScript', source = [=[
 --!strict
 -- Purpose: starts the ships and their crews' book on the client.
--- Dependencies: ReplicatedStorage.Ships (ShipClient, CompanyClient).
+-- Dependencies: ReplicatedStorage.Ships (ShipClient, CompanyClient, MusterClient).
 -- Public: none.
 local Ships = game:GetService("ReplicatedStorage"):WaitForChild("Ships")
 local ShipClient = require(Ships:WaitForChild("ShipClient")) :: any
 local CompanyClient = require(Ships:WaitForChild("CompanyClient")) :: any
+local MusterClient = require(Ships:WaitForChild("MusterClient")) :: any
 ShipClient.company = CompanyClient
+ShipClient.signing = MusterClient.signing
+function ShipClient.changed()
+	MusterClient.changed()
+	CompanyClient.refresh() -- the page of posts, if it is open
+end
 ShipClient.start()
 CompanyClient.start()
+MusterClient.start()
 ]=] })
 table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = { { [=[
 local lastCall = {}
@@ -7352,6 +9611,13 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 				tool("Sign on", "officer", { id = id }, 90, "primary"), tool("Chapter", "chapter", { id = id }, 90),
 			}, nextO())
 		end
+		local okPosts, muster = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").Muster) end)
+		for _, id in ipairs(okPosts and muster.Order or {}) do
+			row(cl, "Post: " .. muster.Posts[id].name, nil, "PUTS YOU THERE ON THE SHIP UNDER YOUR FEET, SIGNED ON; THEN PRESS E", { tool("Stand", "post", { id = id }, 80, "primary") }, nextO())
+		end
+		row(cl, "Crew of players", nil, "NO HIRED HANDS AT ALL; OVER THE SIDE; SHARE OUT A PRIZE AS IF TAKEN", {
+			tool("No hands", "nohands", nil, 100), tool("Overboard", "over", nil, 100), tool("Prize", "prize"),
+		}, nextO())
 		row(cl, "Reset my ships", C.Danger, "SHIPS, CREW, OFFICERS AND LOG OF THIS CHARACTER", { tool("Reset", "reset") }, nextO())
 	end
 	-- [ElysiumShips] end
@@ -7403,6 +9669,15 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ControlsData', hunks = { { [=[
 		{ text = "The ship's book: crew, hold, parts, log", kb = { K.C }, pad = { K.ButtonY } },
 		{ text = "Hands to repairs, or back", kb = { K.T }, pad = { K.DPadLeft } },
 		{ text = "Light the lantern, or put it out", kb = { K.L }, pad = { K.DPadRight } },
+	},
+	{ -- [ElysiumShips]
+		name = "At a post on a ship",
+		{ text = "Take the post you stand at, or ask to sign on", kb = { K.E }, pad = { K.ButtonX } },
+		{ text = "The work: loose, haul, strike, throw, call it out", kb = { "LMB" }, pad = { K.ButtonR2 } },
+		{ text = "Oil bolts at the bows; cut the harpoon's line", kb = { K.R }, pad = { K.ButtonR1 } },
+		{ text = "Look along the bows", kb = { "Mouse" }, pad = { "Right stick" } },
+		{ text = "Leave the post", kb = { K.X }, pad = { K.ButtonB } },
+		{ text = "Captain: take somebody on, or not", kb = { K.Y, K.N }, pad = { "In the ship's book" } },
 	},
 	{
 		name = "World",]=] } } })

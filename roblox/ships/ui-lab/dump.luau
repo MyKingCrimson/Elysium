@@ -44,7 +44,7 @@ local function node(n, flow, out)
 		local italic = ff[3] and ff[3].Name == "Italic"
 		local xa, ya = n.TextXAlignment and n.TextXAlignment.Name or "Center", n.TextYAlignment and n.TextYAlignment.Name or "Center"
 		local s = {
-			"display:flex", grows and "position:relative" or "position:absolute;inset:0", "padding:" .. p("PaddingTop") .. "px " .. p("PaddingRight") .. "px",
+			"display:flex", (grows or autoX(n)) and "position:relative" or "position:absolute;inset:0", "padding:" .. p("PaddingTop") .. "px " .. p("PaddingRight") .. "px",
 			"font-family:" .. FAMILY[fam], "font-size:" .. n.TextSize .. "px", "line-height:" .. 1.2 * (n.LineHeight or 1), "color:" .. rgba(n.TextColor3 or Color3.new(0, 0, 0), n.TextTransparency),
 			"font-weight:" .. (weight == "SemiBold" and 600 or weight == "Medium" and 500 or 400), italic and "font-style:italic" or "",
 			"justify-content:" .. (xa == "Left" and "flex-start" or xa == "Right" and "flex-end" or "center"), "align-items:" .. (ya == "Top" and "flex-start" or ya == "Bottom" and "flex-end" or "center"),
@@ -92,7 +92,7 @@ return function(skip)
 	local guis = game:GetService("Players").LocalPlayer:FindFirstChild("PlayerGui"):GetChildren()
 	table.sort(guis, function(a, b) return (a.DisplayOrder or 0) < (b.DisplayOrder or 0) end)
 	for _, g in ipairs(guis) do
-		if g.Enabled and not (skip and skip[g.Name]) then
+		if g.Enabled and g.ClassName == "ScreenGui" and not (skip and skip[g.Name]) then
 			table.insert(out, '<div class="gui" data-n="' .. g.Name .. '">')
 			for _, c in ipairs(g:GetChildren()) do node(c, nil, out) end
 			table.insert(out, "</div>")
