@@ -98,6 +98,25 @@ local admin = server.CompanyAdmin.OnInvoke
 for _, t in { { "ship", { id = "Coaster" } }, { "fill" }, { "level" }, { "dread", { by = 25 } }, { "log" }, { "launch" }, { "officer", { id = "Wick" } }, { "chapter", { id = "Wick" } }, { "officer", { id = "wick" } }, { "reset" } } do
 	CLOCK += 1 local r = admin(t[1], player, t[2]) print("      F2 " .. t[1], r.ok, r.msg)
 end
+rawset(player.Character, "PivotTo", function(_, cf) root.CFrame = cf end)
+-- F2 "Sail": from anywhere to the wheel of each hull, wind on the quarter
+for _, id in { "Coaster", "Longship", "WhiteOak", "Jaeger" } do
+	CLOCK += 1 local r = server.ShipAdmin.OnInvoke("sail", player, { id = id })
+	local newest for _, s in w.ships do if not newest or s.id > newest.id then newest = s end end
+	local a = math.rad(storage:GetAttribute("W_WindAngle") or 20)
+	local st = newest and newest.state
+	local off = st and math.deg(math.acos(-(math.cos(a) * -math.sin(st.yaw) + math.sin(a) * -math.cos(st.yaw))))
+	check("F2 sail " .. id, r.ok and newest and newest.hull == id and newest.helm == nil and newest.owner == player and math.abs(off - 115) < 3, r.msg .. " " .. tostring(off))
+	ship = newest
+	if not ship then continue end
+	local wheel = require(storage.Ships.ShipDeck).wheel(id)
+	local function stand() local x, y, z = require(storage.Ships.ShipSim).toWorld(ship.state, 0, wheel.y + 3, wheel.z + 1.4) root.CFrame = CFrame.new(x, y, z) storage.ShipRemotes.Rider.OnServerEvent:Fire(player, ship.id, 0, wheel.y + 3, wheel.z + 1.4, 0) end
+	stand() CLOCK += 1 storage.ShipRemotes.Ask.OnServerEvent:Fire(player, "helm", ship.id)
+	check("  the wheel is free", ship.helm == player)
+	for _ = 1, 25 do stand() storage.ShipRemotes.Input.OnServerEvent:Fire(player, 3, 0, false, CLOCK) run(1) end
+	check("  and she makes way", ship.state.u > require(storage.Ships.ShipConfig).hull(id).speed * 0.5, ("%.0f studs/s"):format(ship.state.u))
+end
+server.ShipAdmin.OnInvoke("clear", player)
 check("reset leaves nothing", next(sheet.ship.ships) == nil and next(w.ships) == nil)
 -- an old save, or a broken one
 for _, junk in { { ship = "Ark", hands = -3, hold = "x" }, "x", { ship = "Jaeger" }, {} } do sheet = { ship = junk } local r = { pcall(ask, "open") } check("a broken save still opens", r[1] and r[2] == true, r[1] and "" or r[2]) end

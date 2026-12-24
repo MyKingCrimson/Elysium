@@ -562,11 +562,12 @@ local function build()
 	-- [ElysiumLoot] a bag of random items on the ground, to test dropping and looting
 	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
 	-- [ElysiumShips] every hull in ShipConfig is listed here by itself
-	local okShips, shipConfig = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").ShipConfig) end)
+	local okShips, shipConfig = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("ShipConfig", 20)) end)
 	if okShips and type(shipConfig) == "table" then
 		for i, id in ipairs(shipConfig.HullOrder) do
-			row(tl, "Ship: " .. shipConfig.Hulls[id].name, nil, "FACE THE SEA; SHE LIES IN THE FIRST DEEP WATER AHEAD", {
-				{ text = "Mine", variant = "primary", width = 80, onClick = function() call("Ship", "spawn", { id = id }) end },
+			row(tl, "Ship: " .. shipConfig.Hulls[id].name, nil, "SAIL PUTS YOU ABOARD AT THE WHEEL; MINE AND FOE LIE IN THE DEEP WATER YOU FACE", {
+				{ text = "Sail", variant = "primary", width = 80, onClick = function() call("Ship", "sail", { id = id }) end },
+				{ text = "Mine", width = 80, onClick = function() call("Ship", "spawn", { id = id }) end },
 				{ text = "Foe", width = 80, onClick = function() call("Ship", "spawn", { id = id, foe = true }) end },
 			}, 40 + i)
 		end
@@ -578,7 +579,7 @@ local function build()
 		}, 49)
 	end
 	-- [ElysiumShips] the ship's company, a tab of its own: every hull, officer and part in CompanyData is listed by itself
-	local okCrew, company = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").CompanyData) end)
+	local okCrew, company = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("CompanyData", 20)) end)
 	if okShips and okCrew and type(company) == "table" then
 		local ct = addTab("Ship", 10)
 		local cl = scroller(ct, { Size = UDim2.fromScale(1, 1) })
@@ -601,7 +602,7 @@ local function build()
 				tool("Sign on", "officer", { id = id }, 90, "primary"), tool("Chapter", "chapter", { id = id }, 90),
 			}, nextO())
 		end
-		local okPosts, muster = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").Muster) end)
+		local okPosts, muster = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("Muster", 20)) end)
 		for _, id in ipairs(okPosts and muster.Order or {}) do
 			row(cl, "Post: " .. muster.Posts[id].name, nil, "PUTS YOU THERE ON THE SHIP UNDER YOUR FEET, SIGNED ON; THEN PRESS E", { tool("Stand", "post", { id = id }, 80, "primary") }, nextO())
 		end

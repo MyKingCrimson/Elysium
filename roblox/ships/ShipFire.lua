@@ -6,7 +6,7 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ships = script.Parent :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local C = Theme.Color

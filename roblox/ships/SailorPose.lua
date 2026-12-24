@@ -9,7 +9,7 @@
 -- hip = { x, drop, z, turn }, UT = trunk { bow, lean, turn }, HD = head { nod, tilt, turn } in degrees (turn + = to the left), FL, FR = foot { x, lift, z },
 -- L, R = hand { x, y, z, free }: free 0 = held to that place on the ship, 1 = carried along by the trunk. EL, ER = elbow, 0 down to 1 out.
 
-local SailorData = require(script.Parent.SailorData) :: any
+local SailorData = require(script.Parent:WaitForChild("SailorData")) :: any
 
 export type Pose = { [string]: any }
 

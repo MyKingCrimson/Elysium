@@ -6,12 +6,12 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ships = script.Parent :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
-local ShipDeck = require(Ships.ShipDeck) :: any
-local ShipGunnery = require(Ships.ShipGunnery) :: any
-local Muster = require(Ships.Muster) :: any
-local SailorData = require(Ships.SailorData) :: any
-local SailorPose = require(Ships.SailorPose) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
+local SailorData = require(Ships:WaitForChild("SailorData")) :: any
+local SailorPose = require(Ships:WaitForChild("SailorPose")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 

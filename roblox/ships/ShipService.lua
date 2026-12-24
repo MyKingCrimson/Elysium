@@ -593,7 +593,75 @@ function ShipService.riderAt(player: Player): (number?, Vector3?)
 	return a.ship, Vector3.new(a.x, a.y, a.z)
 end
 
--- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list
+-- F2 "Sail": open water with a long clear run and the wind on the quarter, near the player or else off SAIL.Home.
+local SAIL = {
+	Home = { x = -9700, z = -1500 }, -- the water off Wine Sands
+	Rings = { 0, 120, 200, 320, 500, 700, 1000, 1400 }, -- studs from the start
+	OffWind = 115, -- degrees between the bow and the wind's eye: about the best point of sailing
+	Clear = 6, Run = 900, Enough = 600, -- studs: water under the keel, how far ahead is looked, how much is enough
+	Tries = 8, Every = 0.5, -- until the player's own machine says they stand on deck
+}
+local function openWater(cx: number, cz: number, hull: any, t: number): (number?, number, number, number)
+	local w = wind()
+	local bestRun, bestX, bestZ, bestYaw = nil :: number?, 0, 0, 0
+	local function deep(x: number, z: number): boolean
+		return z < NORTH_EDGE and Sea.covers(x, z) and Sea.depth(x, z, t) > hull.draft + SAIL.Clear
+	end
+	for _, r in SAIL.Rings do
+		for i = 0, r == 0 and 0 or 11 do
+			local x, z = cx + r * math.cos(i * math.pi / 6), cz + r * math.sin(i * math.pi / 6)
+			-- she must float over her whole length and lie clear of other ships
+			if deep(x, z) and #world:near(x, z, hull.length * 1.5) == 0 then
+				for side = -1, 1, 2 do
+					local a = math.atan2(-w.z, -w.x) + side * math.rad(SAIL.OffWind)
+					local fx, fz = math.cos(a), math.sin(a)
+					local run = 0
+					if deep(x - fx * hull.length * 0.6, z - fz * hull.length * 0.6) then
+						while run < SAIL.Run and deep(x + fx * (run + 50), z + fz * (run + 50)) do
+							run += 50
+						end
+					end
+					if run > (bestRun or hull.length) then
+						bestRun, bestX, bestZ, bestYaw = run, x, z, math.atan2(-fx, -fz)
+					end
+				end
+			end
+		end
+		if bestRun and bestRun >= SAIL.Enough then
+			break
+		end
+	end
+	return bestRun, bestX, bestZ, bestYaw
+end
+
+local function setSail(player: Player, root: BasePart, id: string): any
+	local hull, t = ShipConfig.hull(id), workspace:GetServerTimeNow()
+	local run, x, z, yaw = openWater(root.Position.X, root.Position.Z, hull, t)
+	if not run then
+		run, x, z, yaw = openWater(SAIL.Home.x, SAIL.Home.z, hull, t)
+	end
+	if not run then
+		return { ok = false, msg = "No open water found, not even off Wine Sands." }
+	end
+	local ship = ShipService.spawn(id, Vector3.new(x, 0, z), yaw, { owner = player })
+	local w = ShipDeck.wheel(id)
+	local px, py, pz = w.x, w.y, w.z + 1.4
+	task.spawn(function()
+		for _ = 1, SAIL.Tries do
+			local a, body, char = aboard[player], rootOf(player), player.Character
+			if a and a.ship == ship.id or not body or not char or not world.ships[ship.id] then
+				return
+			end
+			local wx, wy, wz = ShipSim.toWorld(ship.state, px, py + 4, pz)
+			char:PivotTo(CFrame.new(wx, wy, wz) * CFrame.Angles(0, yaw, 0))
+			remotes.Event:FireClient(player, "board", ship.id, px, py, pz)
+			task.wait(SAIL.Every)
+		end
+	end)
+	return { ok = true, msg = hull.name .. ": you are aboard. Press E at the wheel, then make sail." }
+end
+
+-- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "sail" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list
 local function admin(op: string, player: Player, args: any): any
 	if op == "catalog" then
 		local list = {}
@@ -608,7 +676,13 @@ local function admin(op: string, player: Player, args: any): any
 		return { ok = false, msg = "You have no character." }
 	end
 	local p = root.Position
-	if op == "spawn" then
+	if op == "sail" then
+		local id = type(args) == "table" and args.id
+		if not ShipConfig.Hulls[id] then
+			return { ok = false, msg = "No such ship." }
+		end
+		return setSail(player, root, id)
+	elseif op == "spawn" then
 		local id = type(args) == "table" and args.id
 		if not ShipConfig.Hulls[id] then
 			return { ok = false, msg = "No such ship." }

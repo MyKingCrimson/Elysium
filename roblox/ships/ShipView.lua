@@ -6,10 +6,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ships = script.Parent :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
-local ShipSim = require(Ships.ShipSim) :: any
-local ShipGunnery = require(Ships.ShipGunnery) :: any
-local ShipDeck = require(Ships.ShipDeck) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -68,32 +68,78 @@ local burstPool = ObjectPool.new(function(): Instance
 	return p
 end, 12)
 
+local STAND = { RampRun = 1.3, RampWide = 4, Rail = 3 } -- the stand-in hull, in studs (the run: per stud of rise)
+
 -- What stands in for a hull whose meshes are not in the place: decks and sides one can really stand on.
 local function standIn(hullId: string): Model
 	local hull = ShipConfig.hull(hullId)
 	local m = Instance.new("Model")
-	for _, f in ShipDeck.floors(hullId) do
-		local p = plain(Vector3.new(f.x1 - f.x0, 0.8, f.z1 - f.z0), Theme.Color.Surface2, "Deck")
-		p.CFrame = CFrame.new((f.x0 + f.x1) / 2, f.y - 0.4, (f.z0 + f.z1) / 2)
-		p.CanCollide, p.CanQuery = true, true
+	local wood = Color3.fromHex(ShipConfig.NewWood)
+	local dark = wood:Lerp(Theme.Color.Surface, 0.55)
+	local function board(name: string, color: Color3, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, walk: boolean)
+		local p = plain(Vector3.new(x1 - x0, y1 - y0, z1 - z0), color, name)
+		p.Material = Enum.Material.WoodPlanks
+		p.CFrame = CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+		p.CanCollide, p.CanQuery = true, walk
 		p.Parent = m
 	end
-	for _, s in hull.sections do
-		local a, b = s.min, s.max
+	local floors = ShipDeck.floors(hullId)
+	local first, last = floors[1], floors[1] -- the decks nearest the bow and the stern
+	for _, f in floors do
+		board("Deck", wood, f.x0, f.x1, f.y - 0.8, f.y, f.z0, f.z1, true)
+		first, last = f.z0 < first.z0 and f or first, f.z1 > last.z1 and f or last
+		-- a ramp up to the next deck, on the port side, so that nobody is stuck on the lower one
+		for _, up in floors do
+			local rise = up.y - f.y
+			local aft = up.z0 == f.z1
+			if rise > 0 and (aft or up.z1 == f.z0) then
+				local run = rise * STAND.RampRun
+				local ramp = Instance.new("WedgePart")
+				ramp.Name, ramp.Anchored, ramp.Material, ramp.Color = "Ramp", true, Enum.Material.WoodPlanks, dark
+				ramp.CanTouch, ramp.Size = false, Vector3.new(STAND.RampWide, rise, run)
+				-- a wedge is high at its +Z end
+				ramp.CFrame = CFrame.new(up.x0 + STAND.RampWide / 2 + 0.5, f.y + rise / 2, aft and f.z1 - run / 2 or f.z0 + run / 2) * CFrame.Angles(0, aft and 0 or math.pi, 0)
+				ramp.Parent = m
+			end
+		end
+	end
+	local nose, tail = hull.sections[1], hull.sections[#hull.sections]
+	for i, s in hull.sections do
+		local a, b, nextOne = s.min, s.max, hull.sections[i + 1]
 		for side = -1, 1, 2 do
-			local p = plain(Vector3.new(0.8, b.y - a.y, b.z - a.z), Theme.Color.Surface, "Side")
-			p.CFrame = CFrame.new(side * b.x, (a.y + b.y) / 2, (a.z + b.z) / 2)
-			p.CanCollide = true
-			p.Parent = m
+			board("Side", dark, side * b.x - 0.4, side * b.x + 0.4, a.y, b.y, a.z, b.z, false)
+			-- close the step where the next length of hull is wider or narrower
+			if nextOne and nextOne.max.x ~= b.x then
+				local inner, outer = math.min(b.x, nextOne.max.x), math.max(b.x, nextOne.max.x)
+				board("Step", dark, side < 0 and -outer or inner, side < 0 and -inner or outer, a.y, math.min(b.y, nextOne.max.y), b.z - 0.4, b.z + 0.4, false)
+			end
+		end
+	end
+	board("Stem", dark, -nose.max.x, nose.max.x, nose.min.y, nose.max.y, nose.min.z, nose.min.z + 0.8, false)
+	board("Transom", dark, -tail.max.x, tail.max.x, tail.min.y, tail.max.y, tail.max.z - 0.8, tail.max.z, false)
+	-- rails where the walking decks end, and planks beyond them out to the hull's ends
+	board("Rail", dark, first.x0, first.x1, first.y, first.y + STAND.Rail, first.z0 - 0.6, first.z0, false)
+	board("Rail", dark, last.x0, last.x1, last.y, last.y + STAND.Rail, last.z1, last.z1 + 0.6, false)
+	board("Foredeck", wood, first.x0, first.x1, first.y - 0.8, first.y, nose.min.z, first.z0, false)
+	board("Afterdeck", wood, last.x0, last.x1, last.y - 0.8, last.y, last.z1, tail.max.z, false)
+	-- the wheel, and a block where each great bow of the broadside stands
+	local w = ShipDeck.wheel(hullId)
+	board("WheelPost", dark, w.x - 0.3, w.x + 0.3, w.y, w.y + 3, w.z - 1, w.z - 0.4, false)
+	board("Wheel", wood, w.x - 1.5, w.x + 1.5, w.y + 1.6, w.y + 4.6, w.z - 0.4, w.z - 0.1, false)
+	for side, key in { [-1] = "port", [1] = "starboard" } do
+		local battery = hull.batteries[key]
+		for i = 1, battery and battery.count or 0 do
+			local z = battery.from + (battery.to - battery.from) * (battery.count > 1 and (i - 1) / (battery.count - 1) or 0)
+			board("BowBlock", wood, side * hull.beam / 2 - 1, side * hull.beam / 2 + 1, battery.y - 0.6, battery.y + 0.6, z - 1.8, z + 1.8, false)
 		end
 	end
 	-- the main mast with one plain sail, so that the breaking is seen on it too
 	local at = hull.mast
-	local mast = plain(Vector3.new(1.4, at.top - at.foot, 1.4), Theme.Color.Surface2, "Mast")
+	local mast = plain(Vector3.new(1.4, at.top - at.foot, 1.4), dark, "Mast")
 	mast.CFrame = CFrame.new(0, (at.foot + at.top) / 2, at.z)
 	mast:SetAttribute("Falls", true)
 	mast.Parent = m
-	local stump = plain(Vector3.new(1.6, at.foot - hull.deck, 1.6), Theme.Color.Surface2, "Stump")
+	local stump = plain(Vector3.new(1.6, at.foot - hull.deck, 1.6), dark, "Stump")
 	stump.CFrame = CFrame.new(0, (at.foot + hull.deck) / 2, at.z)
 	stump.Parent = m
 	local sail = plain(Vector3.new(hull.beam * 1.15, (at.top - at.foot) * 0.7, 0.3), Theme.Color.InkSoft, "SailMain")

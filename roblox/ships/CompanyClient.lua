@@ -7,9 +7,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Ships = script.Parent :: any
-local Company = require(Ships.Company) :: any
-local Data = require(Ships.CompanyData) :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
+local Company = require(Ships:WaitForChild("Company")) :: any
+local Data = require(Ships:WaitForChild("CompanyData")) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
 
@@ -123,7 +123,7 @@ end
 
 -- What a mate may order from the captain's book; the captain may order everything.
 local function mates(what: string): boolean
-	local ship = require(Ships.ShipStation) :: any
+	local ship = require(Ships:WaitForChild("ShipStation")) :: any
 	return ship.rank() == "mate" and (what == "lamp" or what == "mend")
 end
 
@@ -715,7 +715,7 @@ end
 ---------------------------------------------------------------------- the posts
 
 local function postsPage(body: any)
-	local page = require(Ships.MusterClient) :: any
+	local page = require(Ships:WaitForChild("MusterClient")) :: any
 	page.page(body, { column = column, scroller = scroller, wrap = wrap, render = render })
 end
 

@@ -306,7 +306,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipSim', class = 'ModuleScr
 -- inputs, so the wheel answers at once and only inputs cross the network. A client
 -- never sends where its ship is, so there is no position to lie about.
 
-local ShipConfig = require("./ShipConfig")
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 local C = ShipConfig.Sim
 
 local sin, cos, exp, clamp, sqrt, abs, max, min = math.sin, math.cos, math.exp, math.clamp, math.sqrt, math.abs, math.max, math.min
@@ -559,8 +559,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipGunnery', class = 'Modul
 -- Bolts are not parts. A shot is a start, a velocity and a time; the server walks
 -- it against the ships' hull boxes, and every client draws the same path by itself.
 
-local ShipConfig = require("./ShipConfig")
-local ShipSim = require("./ShipSim")
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
 
 local sin, cos, rad, clamp, abs, min, max = math.sin, math.cos, math.rad, math.clamp, math.abs, math.min, math.max
 
@@ -749,7 +749,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipDamage', class = 'Module
 -- Dependencies: ShipConfig.
 -- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .patch(d, hull, sails, mast), .set(d, hull, sails), .flags(d), .mods(d, out).
 
-local ShipConfig = require("./ShipConfig")
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 local C = ShipConfig.Combat
 
 local clamp, max, min = math.clamp, math.max, math.min
@@ -1002,10 +1002,10 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWorld', class = 'ModuleS
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
 -- the offline tests play whole fights on the same code the server runs.
 
-local ShipConfig = require("./ShipConfig")
-local ShipSim = require("./ShipSim")
-local ShipGunnery = require("./ShipGunnery")
-local ShipDamage = require("./ShipDamage")
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
+local ShipGunnery = require(script.Parent:WaitForChild("ShipGunnery")) :: any
+local ShipDamage = require(script.Parent:WaitForChild("ShipDamage")) :: any
 
 local Combat, Net, Sim = ShipConfig.Combat, ShipConfig.Net, ShipConfig.Sim
 local clamp, abs, sqrt, min, max = math.clamp, math.abs, math.sqrt, math.min, math.max
@@ -1725,8 +1725,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCaptain', class = 'Modul
 -- Dependencies: ShipConfig, ShipGunnery.
 -- Public: ShipCaptain.new(world, opts) -> captain(ship, t) for ShipWorld.spawn's `captain`.
 
-local ShipConfig = require("./ShipConfig")
-local ShipGunnery = require("./ShipGunnery")
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipGunnery = require(script.Parent:WaitForChild("ShipGunnery")) :: any
 
 local clamp, abs, pi, sqrt = math.clamp, math.abs, math.pi, math.sqrt
 
@@ -1841,8 +1841,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipDeck', class = 'ModuleSc
 -- the character did too. Its place is sent in ship space, so everybody sees a sailor
 -- on the plank where the sailor stands, however late the ship itself arrives.
 
-local ShipConfig = require("./ShipConfig")
-local ShipSim = require("./ShipSim")
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
 
 local REACH = ShipConfig.Net.DeckReach
 local HIGH = 70 -- masts are climbed: a sailor aloft still rides the ship
@@ -1952,8 +1952,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipPredict', class = 'Modul
 -- it, replay our own inputs up to now (5 to 10 steps of about 8 microseconds), and
 -- let the small difference fade over EaseSeconds.
 
-local ShipConfig = require("./ShipConfig")
-local ShipSim = require("./ShipSim")
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
 
 local exp, abs, min, sqrt = math.exp, math.abs, math.min, math.sqrt
 local DT = ShipConfig.Sim.Step
@@ -2056,8 +2056,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCamera', class = 'Module
 -- Dependencies: ShipConfig, ShipSim.
 -- Public: ShipCamera.new(yaw, y) -> cam, .struck(cam, now, side, weight), .fight(cam, now, foeId), .foe(cam, now) -> id?, .touched(cam, now), .frame(cam, now, dt, view) -> x, y, z, yaw, pitch, roll, fov.
 
-local ShipConfig = require("./ShipConfig")
-local ShipSim = require("./ShipSim")
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
 
 local exp, clamp, abs, sin, cos, rad, pi = math.exp, math.clamp, math.abs, math.sin, math.cos, math.rad, math.pi
 
@@ -2176,7 +2176,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipFire', class = 'ModuleSc
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ships = script.Parent :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local C = Theme.Color
@@ -2445,7 +2445,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.SailorPose', class = 'Module
 -- hip = { x, drop, z, turn }, UT = trunk { bow, lean, turn }, HD = head { nod, tilt, turn } in degrees (turn + = to the left), FL, FR = foot { x, lift, z },
 -- L, R = hand { x, y, z, free }: free 0 = held to that place on the ship, 1 = carried along by the trunk. EL, ER = elbow, 0 down to 1 out.
 
-local SailorData = require(script.Parent.SailorData) :: any
+local SailorData = require(script.Parent:WaitForChild("SailorData")) :: any
 
 export type Pose = { [string]: any }
 
@@ -2800,12 +2800,12 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCrew', class = 'ModuleSc
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ships = script.Parent :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
-local ShipDeck = require(Ships.ShipDeck) :: any
-local ShipGunnery = require(Ships.ShipGunnery) :: any
-local Muster = require(Ships.Muster) :: any
-local SailorData = require(Ships.SailorData) :: any
-local SailorPose = require(Ships.SailorPose) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
+local SailorData = require(Ships:WaitForChild("SailorData")) :: any
+local SailorPose = require(Ships:WaitForChild("SailorPose")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -3203,11 +3203,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ships = script.Parent :: any
-local Muster = require(Ships.Muster) :: any
-local ShipDeck = require(Ships.ShipDeck) :: any
-local ShipSim = require(Ships.ShipSim) :: any
-local ShipCrew = require(Ships.ShipCrew) :: any
-local SailorPose = require(Ships.SailorPose) :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
+local SailorPose = require(Ships:WaitForChild("SailorPose")) :: any
 local Layers = require(ReplicatedStorage:WaitForChild("CharacterLayers")) :: any
 
 local CFG = {
@@ -3382,10 +3382,10 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipView', class = 'ModuleSc
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ships = script.Parent :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
-local ShipSim = require(Ships.ShipSim) :: any
-local ShipGunnery = require(Ships.ShipGunnery) :: any
-local ShipDeck = require(Ships.ShipDeck) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -3444,32 +3444,78 @@ local burstPool = ObjectPool.new(function(): Instance
 	return p
 end, 12)
 
+local STAND = { RampRun = 1.3, RampWide = 4, Rail = 3 } -- the stand-in hull, in studs (the run: per stud of rise)
+
 -- What stands in for a hull whose meshes are not in the place: decks and sides one can really stand on.
 local function standIn(hullId: string): Model
 	local hull = ShipConfig.hull(hullId)
 	local m = Instance.new("Model")
-	for _, f in ShipDeck.floors(hullId) do
-		local p = plain(Vector3.new(f.x1 - f.x0, 0.8, f.z1 - f.z0), Theme.Color.Surface2, "Deck")
-		p.CFrame = CFrame.new((f.x0 + f.x1) / 2, f.y - 0.4, (f.z0 + f.z1) / 2)
-		p.CanCollide, p.CanQuery = true, true
+	local wood = Color3.fromHex(ShipConfig.NewWood)
+	local dark = wood:Lerp(Theme.Color.Surface, 0.55)
+	local function board(name: string, color: Color3, x0: number, x1: number, y0: number, y1: number, z0: number, z1: number, walk: boolean)
+		local p = plain(Vector3.new(x1 - x0, y1 - y0, z1 - z0), color, name)
+		p.Material = Enum.Material.WoodPlanks
+		p.CFrame = CFrame.new((x0 + x1) / 2, (y0 + y1) / 2, (z0 + z1) / 2)
+		p.CanCollide, p.CanQuery = true, walk
 		p.Parent = m
 	end
-	for _, s in hull.sections do
-		local a, b = s.min, s.max
+	local floors = ShipDeck.floors(hullId)
+	local first, last = floors[1], floors[1] -- the decks nearest the bow and the stern
+	for _, f in floors do
+		board("Deck", wood, f.x0, f.x1, f.y - 0.8, f.y, f.z0, f.z1, true)
+		first, last = f.z0 < first.z0 and f or first, f.z1 > last.z1 and f or last
+		-- a ramp up to the next deck, on the port side, so that nobody is stuck on the lower one
+		for _, up in floors do
+			local rise = up.y - f.y
+			local aft = up.z0 == f.z1
+			if rise > 0 and (aft or up.z1 == f.z0) then
+				local run = rise * STAND.RampRun
+				local ramp = Instance.new("WedgePart")
+				ramp.Name, ramp.Anchored, ramp.Material, ramp.Color = "Ramp", true, Enum.Material.WoodPlanks, dark
+				ramp.CanTouch, ramp.Size = false, Vector3.new(STAND.RampWide, rise, run)
+				-- a wedge is high at its +Z end
+				ramp.CFrame = CFrame.new(up.x0 + STAND.RampWide / 2 + 0.5, f.y + rise / 2, aft and f.z1 - run / 2 or f.z0 + run / 2) * CFrame.Angles(0, aft and 0 or math.pi, 0)
+				ramp.Parent = m
+			end
+		end
+	end
+	local nose, tail = hull.sections[1], hull.sections[#hull.sections]
+	for i, s in hull.sections do
+		local a, b, nextOne = s.min, s.max, hull.sections[i + 1]
 		for side = -1, 1, 2 do
-			local p = plain(Vector3.new(0.8, b.y - a.y, b.z - a.z), Theme.Color.Surface, "Side")
-			p.CFrame = CFrame.new(side * b.x, (a.y + b.y) / 2, (a.z + b.z) / 2)
-			p.CanCollide = true
-			p.Parent = m
+			board("Side", dark, side * b.x - 0.4, side * b.x + 0.4, a.y, b.y, a.z, b.z, false)
+			-- close the step where the next length of hull is wider or narrower
+			if nextOne and nextOne.max.x ~= b.x then
+				local inner, outer = math.min(b.x, nextOne.max.x), math.max(b.x, nextOne.max.x)
+				board("Step", dark, side < 0 and -outer or inner, side < 0 and -inner or outer, a.y, math.min(b.y, nextOne.max.y), b.z - 0.4, b.z + 0.4, false)
+			end
+		end
+	end
+	board("Stem", dark, -nose.max.x, nose.max.x, nose.min.y, nose.max.y, nose.min.z, nose.min.z + 0.8, false)
+	board("Transom", dark, -tail.max.x, tail.max.x, tail.min.y, tail.max.y, tail.max.z - 0.8, tail.max.z, false)
+	-- rails where the walking decks end, and planks beyond them out to the hull's ends
+	board("Rail", dark, first.x0, first.x1, first.y, first.y + STAND.Rail, first.z0 - 0.6, first.z0, false)
+	board("Rail", dark, last.x0, last.x1, last.y, last.y + STAND.Rail, last.z1, last.z1 + 0.6, false)
+	board("Foredeck", wood, first.x0, first.x1, first.y - 0.8, first.y, nose.min.z, first.z0, false)
+	board("Afterdeck", wood, last.x0, last.x1, last.y - 0.8, last.y, last.z1, tail.max.z, false)
+	-- the wheel, and a block where each great bow of the broadside stands
+	local w = ShipDeck.wheel(hullId)
+	board("WheelPost", dark, w.x - 0.3, w.x + 0.3, w.y, w.y + 3, w.z - 1, w.z - 0.4, false)
+	board("Wheel", wood, w.x - 1.5, w.x + 1.5, w.y + 1.6, w.y + 4.6, w.z - 0.4, w.z - 0.1, false)
+	for side, key in { [-1] = "port", [1] = "starboard" } do
+		local battery = hull.batteries[key]
+		for i = 1, battery and battery.count or 0 do
+			local z = battery.from + (battery.to - battery.from) * (battery.count > 1 and (i - 1) / (battery.count - 1) or 0)
+			board("BowBlock", wood, side * hull.beam / 2 - 1, side * hull.beam / 2 + 1, battery.y - 0.6, battery.y + 0.6, z - 1.8, z + 1.8, false)
 		end
 	end
 	-- the main mast with one plain sail, so that the breaking is seen on it too
 	local at = hull.mast
-	local mast = plain(Vector3.new(1.4, at.top - at.foot, 1.4), Theme.Color.Surface2, "Mast")
+	local mast = plain(Vector3.new(1.4, at.top - at.foot, 1.4), dark, "Mast")
 	mast.CFrame = CFrame.new(0, (at.foot + at.top) / 2, at.z)
 	mast:SetAttribute("Falls", true)
 	mast.Parent = m
-	local stump = plain(Vector3.new(1.6, at.foot - hull.deck, 1.6), Theme.Color.Surface2, "Stump")
+	local stump = plain(Vector3.new(1.6, at.foot - hull.deck, 1.6), dark, "Stump")
 	stump.CFrame = CFrame.new(0, (at.foot + hull.deck) / 2, at.z)
 	stump.Parent = m
 	local sail = plain(Vector3.new(hull.beam * 1.15, (at.top - at.foot) * 0.7, 0.3), Theme.Color.InkSoft, "SailMain")
@@ -3939,17 +3985,17 @@ local UserInputService = game:GetService("UserInputService")
 local ContextActionService = game:GetService("ContextActionService")
 
 local Ships = script.Parent :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
-local ShipSim = require(Ships.ShipSim) :: any
-local ShipGunnery = require(Ships.ShipGunnery) :: any
-local ShipPredict = require(Ships.ShipPredict) :: any
-local ShipDeck = require(Ships.ShipDeck) :: any
-local ShipView = require(Ships.ShipView) :: any
-local ShipCamera = require(Ships.ShipCamera) :: any
-local ShipFire = require(Ships.ShipFire) :: any
-local ShipCrew = require(Ships.ShipCrew) :: any
-local ShipHands = require(Ships.ShipHands) :: any
-local ShipStation = require(Ships.ShipStation) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
+local ShipPredict = require(Ships:WaitForChild("ShipPredict")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ShipView = require(Ships:WaitForChild("ShipView")) :: any
+local ShipCamera = require(Ships:WaitForChild("ShipCamera")) :: any
+local ShipFire = require(Ships:WaitForChild("ShipFire")) :: any
+local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
+local ShipHands = require(Ships:WaitForChild("ShipHands")) :: any
+local ShipStation = require(Ships:WaitForChild("ShipStation")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
@@ -4780,8 +4826,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.Muster', class = 'ModuleScri
 -- One rule runs through all of it: a post held by a player does exactly what it does with hired hands on it.
 -- The hands step aside when a player comes and step back in when the player goes, falls overboard or loses the connection.
 
-local ShipConfig = require("./ShipConfig")
-local ShipDeck = require("./ShipDeck")
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipDeck = require(script.Parent:WaitForChild("ShipDeck")) :: any
 
 local clamp, floor, abs, max = math.clamp, math.floor, math.abs, math.max
 
@@ -5544,8 +5590,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.Company', class = 'ModuleScr
 -- One table per character, saved as it is: numbers and short ids only. Money and items never change in here:
 -- `quote` says what a thing costs, CompanyService takes it from the player, then `apply` does it. No step can half happen.
 
-local Data = require("./CompanyData")
-local ShipConfig = require("./ShipConfig")
+local Data = require(script.Parent:WaitForChild("CompanyData")) :: any
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 
 local R = Data.Rules
 local clamp, max, min, floor, ceil = math.clamp, math.max, math.min, math.floor, math.ceil
@@ -6387,7 +6433,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipItems', class = 'ModuleS
 -- Dependencies: CompanyData. ItemData merges .Items (patch marker [ElysiumShips]).
 -- Public: .Items { [itemId] = def }.
 
-local Data = require("./CompanyData")
+local Data = require(script.Parent:WaitForChild("CompanyData")) :: any
 
 local M = { Items = {} :: { [string]: any } }
 
@@ -6417,12 +6463,12 @@ local UserInputService = game:GetService("UserInputService")
 local ContextActionService = game:GetService("ContextActionService")
 
 local Ships = script.Parent :: any
-local Muster = require(Ships.Muster) :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
-local ShipGunnery = require(Ships.ShipGunnery) :: any
-local ShipSim = require(Ships.ShipSim) :: any
-local ShipView = require(Ships.ShipView) :: any
-local ShipCrew = require(Ships.ShipCrew) :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
+local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipView = require(Ships:WaitForChild("ShipView")) :: any
+local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
@@ -7017,9 +7063,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Ships = script.Parent :: any
-local Muster = require(Ships.Muster) :: any
-local ShipClient = require(Ships.ShipClient) :: any
-local ShipStation = require(Ships.ShipStation) :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
+local ShipClient = require(Ships:WaitForChild("ShipClient")) :: any
+local ShipStation = require(Ships:WaitForChild("ShipStation")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local C = UI.Color
@@ -7219,9 +7265,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Ships = script.Parent :: any
-local Company = require(Ships.Company) :: any
-local Data = require(Ships.CompanyData) :: any
-local ShipConfig = require(Ships.ShipConfig) :: any
+local Company = require(Ships:WaitForChild("Company")) :: any
+local Data = require(Ships:WaitForChild("CompanyData")) :: any
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 local Items = (require(ReplicatedStorage:WaitForChild("ItemData")) :: any).Items
 
@@ -7335,7 +7381,7 @@ end
 
 -- What a mate may order from the captain's book; the captain may order everything.
 local function mates(what: string): boolean
-	local ship = require(Ships.ShipStation) :: any
+	local ship = require(Ships:WaitForChild("ShipStation")) :: any
 	return ship.rank() == "mate" and (what == "lamp" or what == "mend")
 end
 
@@ -7927,7 +7973,7 @@ end
 ---------------------------------------------------------------------- the posts
 
 local function postsPage(body: any)
-	local page = require(Ships.MusterClient) :: any
+	local page = require(Ships:WaitForChild("MusterClient")) :: any
 	page.page(body, { column = column, scroller = scroller, wrap = wrap, render = render })
 end
 
@@ -8766,7 +8812,75 @@ function ShipService.riderAt(player: Player): (number?, Vector3?)
 	return a.ship, Vector3.new(a.x, a.y, a.z)
 end
 
--- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list
+-- F2 "Sail": open water with a long clear run and the wind on the quarter, near the player or else off SAIL.Home.
+local SAIL = {
+	Home = { x = -9700, z = -1500 }, -- the water off Wine Sands
+	Rings = { 0, 120, 200, 320, 500, 700, 1000, 1400 }, -- studs from the start
+	OffWind = 115, -- degrees between the bow and the wind's eye: about the best point of sailing
+	Clear = 6, Run = 900, Enough = 600, -- studs: water under the keel, how far ahead is looked, how much is enough
+	Tries = 8, Every = 0.5, -- until the player's own machine says they stand on deck
+}
+local function openWater(cx: number, cz: number, hull: any, t: number): (number?, number, number, number)
+	local w = wind()
+	local bestRun, bestX, bestZ, bestYaw = nil :: number?, 0, 0, 0
+	local function deep(x: number, z: number): boolean
+		return z < NORTH_EDGE and Sea.covers(x, z) and Sea.depth(x, z, t) > hull.draft + SAIL.Clear
+	end
+	for _, r in SAIL.Rings do
+		for i = 0, r == 0 and 0 or 11 do
+			local x, z = cx + r * math.cos(i * math.pi / 6), cz + r * math.sin(i * math.pi / 6)
+			-- she must float over her whole length and lie clear of other ships
+			if deep(x, z) and #world:near(x, z, hull.length * 1.5) == 0 then
+				for side = -1, 1, 2 do
+					local a = math.atan2(-w.z, -w.x) + side * math.rad(SAIL.OffWind)
+					local fx, fz = math.cos(a), math.sin(a)
+					local run = 0
+					if deep(x - fx * hull.length * 0.6, z - fz * hull.length * 0.6) then
+						while run < SAIL.Run and deep(x + fx * (run + 50), z + fz * (run + 50)) do
+							run += 50
+						end
+					end
+					if run > (bestRun or hull.length) then
+						bestRun, bestX, bestZ, bestYaw = run, x, z, math.atan2(-fx, -fz)
+					end
+				end
+			end
+		end
+		if bestRun and bestRun >= SAIL.Enough then
+			break
+		end
+	end
+	return bestRun, bestX, bestZ, bestYaw
+end
+
+local function setSail(player: Player, root: BasePart, id: string): any
+	local hull, t = ShipConfig.hull(id), workspace:GetServerTimeNow()
+	local run, x, z, yaw = openWater(root.Position.X, root.Position.Z, hull, t)
+	if not run then
+		run, x, z, yaw = openWater(SAIL.Home.x, SAIL.Home.z, hull, t)
+	end
+	if not run then
+		return { ok = false, msg = "No open water found, not even off Wine Sands." }
+	end
+	local ship = ShipService.spawn(id, Vector3.new(x, 0, z), yaw, { owner = player })
+	local w = ShipDeck.wheel(id)
+	local px, py, pz = w.x, w.y, w.z + 1.4
+	task.spawn(function()
+		for _ = 1, SAIL.Tries do
+			local a, body, char = aboard[player], rootOf(player), player.Character
+			if a and a.ship == ship.id or not body or not char or not world.ships[ship.id] then
+				return
+			end
+			local wx, wy, wz = ShipSim.toWorld(ship.state, px, py + 4, pz)
+			char:PivotTo(CFrame.new(wx, wy, wz) * CFrame.Angles(0, yaw, 0))
+			remotes.Event:FireClient(player, "board", ship.id, px, py, pz)
+			task.wait(SAIL.Every)
+		end
+	end)
+	return { ok = true, msg = hull.name .. ": you are aboard. Press E at the wheel, then make sail." }
+end
+
+-- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "sail" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list
 local function admin(op: string, player: Player, args: any): any
 	if op == "catalog" then
 		local list = {}
@@ -8781,7 +8895,13 @@ local function admin(op: string, player: Player, args: any): any
 		return { ok = false, msg = "You have no character." }
 	end
 	local p = root.Position
-	if op == "spawn" then
+	if op == "sail" then
+		local id = type(args) == "table" and args.id
+		if not ShipConfig.Hulls[id] then
+			return { ok = false, msg = "No such ship." }
+		end
+		return setSail(player, root, id)
+	elseif op == "spawn" then
 		local id = type(args) == "table" and args.id
 		if not ShipConfig.Hulls[id] then
 			return { ok = false, msg = "No such ship." }
@@ -10574,6 +10694,10 @@ table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.ShipBoot', class 
 -- Dependencies: ReplicatedStorage.Ships (ShipClient, CompanyClient, MusterClient).
 -- Public: none.
 local Ships = game:GetService("ReplicatedStorage"):WaitForChild("Ships")
+-- Every module must have arrived before the first require: a require that fails once stays failed for the whole visit.
+for _, name in { "ShipConfig", "ShipSim", "ShipGunnery", "ShipDamage", "ShipWorld", "ShipCaptain", "ShipDeck", "ShipPredict", "ShipCamera", "ShipFire", "SailorData", "SailorPose", "ShipCrew", "ShipHands", "ShipView", "ShipClient", "Muster", "CompanyData", "Company", "ShipItems", "ShipStation", "MusterClient", "CompanyClient" } do
+	Ships:WaitForChild(name)
+end
 local ShipClient = require(Ships:WaitForChild("ShipClient")) :: any
 local CompanyClient = require(Ships:WaitForChild("CompanyClient")) :: any
 local MusterClient = require(Ships:WaitForChild("MusterClient")) :: any
@@ -10629,11 +10753,12 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 ]=], [=[
 { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
 	-- [ElysiumShips] every hull in ShipConfig is listed here by itself
-	local okShips, shipConfig = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").ShipConfig) end)
+	local okShips, shipConfig = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("ShipConfig", 20)) end)
 	if okShips and type(shipConfig) == "table" then
 		for i, id in ipairs(shipConfig.HullOrder) do
-			row(tl, "Ship: " .. shipConfig.Hulls[id].name, nil, "FACE THE SEA; SHE LIES IN THE FIRST DEEP WATER AHEAD", {
-				{ text = "Mine", variant = "primary", width = 80, onClick = function() call("Ship", "spawn", { id = id }) end },
+			row(tl, "Ship: " .. shipConfig.Hulls[id].name, nil, "SAIL PUTS YOU ABOARD AT THE WHEEL; MINE AND FOE LIE IN THE DEEP WATER YOU FACE", {
+				{ text = "Sail", variant = "primary", width = 80, onClick = function() call("Ship", "sail", { id = id }) end },
+				{ text = "Mine", width = 80, onClick = function() call("Ship", "spawn", { id = id }) end },
 				{ text = "Foe", width = 80, onClick = function() call("Ship", "spawn", { id = id, foe = true }) end },
 			}, 40 + i)
 		end
@@ -10645,7 +10770,7 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 		}, 49)
 	end
 	-- [ElysiumShips] the ship's company, a tab of its own: every hull, officer and part in CompanyData is listed by itself
-	local okCrew, company = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").CompanyData) end)
+	local okCrew, company = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("CompanyData", 20)) end)
 	if okShips and okCrew and type(company) == "table" then
 		local ct = addTab("Ship", 10)
 		local cl = scroller(ct, { Size = UDim2.fromScale(1, 1) })
@@ -10668,7 +10793,7 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 				tool("Sign on", "officer", { id = id }, 90, "primary"), tool("Chapter", "chapter", { id = id }, 90),
 			}, nextO())
 		end
-		local okPosts, muster = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").Muster) end)
+		local okPosts, muster = pcall(function() return require(game:GetService("ReplicatedStorage"):WaitForChild("Ships", 20):WaitForChild("Muster", 20)) end)
 		for _, id in ipairs(okPosts and muster.Order or {}) do
 			row(cl, "Post: " .. muster.Posts[id].name, nil, "PUTS YOU THERE ON THE SHIP UNDER YOUR FEET, SIGNED ON; THEN PRESS E", { tool("Stand", "post", { id = id }, 80, "primary") }, nextO())
 		end

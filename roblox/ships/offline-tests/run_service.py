@@ -18,7 +18,7 @@ out.append('''do -- where each one lives in the game
 end''' % ', '.join('"%s"' % n for n in shared))
 out.append('STAND = ' + wrap(read(HERE + '/sea_standin.lua')) + '()')
 out.append('''MODS.Sea = function() local s = STAND.make("rough")
-	return { height = s.height, bed = s.ground, current = s.current or function() return 0, 0 end, depth = function() return 60 end, deepness = function() return 0.6 end, shore = function() return 200, 1, 0 end, region = function() return "orchard", 1 end } end''')
+	return { covers = function() return true end, height = s.height, bed = s.ground, current = s.current or function() return 0, 0 end, depth = function() return 60 end, deepness = function() return 0.6 end, shore = function() return 200, 1, 0 end, region = function() return "orchard", 1 end } end''')
 bad = 0
 for test in sys.argv[1:] or ['service_test', 'crew_test']:
     f = os.path.join(tempfile.mkdtemp(), test + '.luau'); open(f, 'w').write('\n'.join(out + [read(HERE + '/' + test + '.luau')]))

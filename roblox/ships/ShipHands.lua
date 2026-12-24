@@ -9,11 +9,11 @@ local Players = game:GetService("Players")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ships = script.Parent :: any
-local Muster = require(Ships.Muster) :: any
-local ShipDeck = require(Ships.ShipDeck) :: any
-local ShipSim = require(Ships.ShipSim) :: any
-local ShipCrew = require(Ships.ShipCrew) :: any
-local SailorPose = require(Ships.SailorPose) :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
+local SailorPose = require(Ships:WaitForChild("SailorPose")) :: any
 local Layers = require(ReplicatedStorage:WaitForChild("CharacterLayers")) :: any
 
 local CFG = {

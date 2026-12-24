@@ -26,6 +26,10 @@ CLIENT_ANCHOR = """{ { text = "Spawn", onClick = function() call("LootBag") end 
 CONTROLS_ANCHOR = """	{
 		name = "World","""
 LAYER_HEAD = "function L.apply(char, key, joint, cf)\n\tlocal s = states[char]\n\tif not s then return cf end\n"
+def INSTALLED(text):
+    """in the game a module waits for its neighbours: on a player's machine they arrive one by one"""
+    return re.sub(r'require\("\./(\w+)"\)', r'require(script.Parent:WaitForChild("\1")) :: any', text)
+
 PATCHES = [
     ("ReplicatedStorage.CharacterLayers", [(LAYER_HEAD, LAYER_HEAD + block('shared/CharacterLayers.lua', "\t-- [ElysiumShips]", "\tlocal w = s.overW[key]"))]),
     ("ServerScriptService.AdminServer", [(SERVER_END, block('server/AdminServer.server.lua', "-- [ElysiumShips]", SERVER_END) + SERVER_END)]),

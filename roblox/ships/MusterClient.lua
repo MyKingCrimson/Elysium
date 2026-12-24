@@ -8,9 +8,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local UserInputService = game:GetService("UserInputService")
 
 local Ships = script.Parent :: any
-local Muster = require(Ships.Muster) :: any
-local ShipClient = require(Ships.ShipClient) :: any
-local ShipStation = require(Ships.ShipStation) :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
+local ShipClient = require(Ships:WaitForChild("ShipClient")) :: any
+local ShipStation = require(Ships:WaitForChild("ShipStation")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local C = UI.Color
