@@ -385,7 +385,7 @@ def bulwark():
         for a_ in (0, PI / 2, PI, -PI / 2): s.glow.box(c + V(6.9 * math.cos(a_), 40.5, 6.9 * math.sin(a_)), (1.2, 2.4, 1.2))
     w.box((0, 36, zg + 2), (22, 3.2, 5)); [w.box((x, 39.4, zg + 1), (4, 3.8, 2)) for x in (-8, 0, 8)]
     # the keep: one square tower, every storey a little wider, crowned like the wall, with the beacon of StormWall on it
-    kz, sizes = 67, ((19.5, 32, 58), (18.2, 58, 84), (17.2, 84, 108))
+    kz, sizes = 67, ((19.5, 32, 56), (18.2, 56, 75), (17.2, 75, 94))
     for h, y0, y1 in sizes:
         stone.loft([[V(x * k, y, kz + z * k) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for k, y in ((h, y0), (h - .8, y1))])
         for x in (-1, 1):
@@ -396,19 +396,19 @@ def bulwark():
             for x in (-9, 0, 9):
                 p = V(0, 0, kz) + T @ V(x, 0, -(h - .2)); s.glow.box(p + V(0, y0 + 14, 0), (2.6, 6, .5), T); w.box(p + V(0, y0 + 10.4, 0), (4, .8, 1.4), T); w.box(p + V(0, y0 + 17.6, 0), (4, .8, 1.4), T)
     H = 21.5  # the crown stands out on corbels
-    stone.loft([[V(x * k, y, kz + z * k) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for k, y in ((16.4, 106), (H, 112), (H, 118))])
+    stone.loft([[V(x * k, y, kz + z * k) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for k, y in ((16.4, 92), (H, 98), (H, 104))])
     for f in range(4):
         T = roty(f * PI / 2)
-        for x in np.linspace(-H + 2.6, H - 2.6, 5): p = V(0, 0, kz) + T @ V(x, 0, -(H - 1)); stone.box(p + V(0, 121, 0), (5, 6.4, 2.2), T); cap.box(p + V(0, 124.6, 0), (5.8, .7, 3), T)
-    s.m("Roof", cu, 20, VERDIGRIS).loft([[V(x * k, y, kz + z * k) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for k, y in ((14.5, 119), (13.4, 122), (4.5, 142))])
-    c = V(0, 0, kz); w.loft([ring(c + V(0, y, 0), 5, 8) for y in (141, 143)])
+        for x in np.linspace(-H + 2.6, H - 2.6, 5): p = V(0, 0, kz) + T @ V(x, -14, -(H - 1)); stone.box(p + V(0, 121, 0), (5, 6.4, 2.2), T); cap.box(p + V(0, 124.6, 0), (5.8, .7, 3), T)
+    s.m("Roof", cu, 20, VERDIGRIS).loft([[V(x * k, y, kz + z * k) for x, z in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for k, y in ((14.5, 105), (13.4, 108), (4.5, 128))])
+    c = V(0, -14, kz); w.loft([ring(c + V(0, y, 0), 5, 8) for y in (141, 143)])
     for k in range(6): a_ = k * PI / 3; ir.tube([c + V(3.8 * math.cos(a_), 143, 3.8 * math.sin(a_)), c + V(3.8 * math.cos(a_), 151, 3.8 * math.sin(a_))], .4, 5, up=(1, 0, 0))
     s.lamp.box(c + V(0, 147, 0), (4, 6, 4)); s.meshes["Roof"].loft([ring(c + V(0, y, 0), r, 8) for y, r in ((151, 5.4), (156, 2.6), (161, .3))])
     rod = s.m("CopperRod", cu, 40, (.62, .74, .64)); rod.tube([c + V(0, 160, 0), c + V(0, 170, 0), c + V(0, 182, 0)], [.7, .5, .05], 5, up=(1, 0, 0))
     for d in (164, 169): rod.loft([ring(c + V(0, d, 0), 1.7, 8), ring(c + V(0, d + .9, 0), 2.1, 8), ring(c + V(0, d + 2, 0), .3, 8)])
     for sd in (1, -1): s.line(c + V(0, 160, 0), (sd * 22, D1 + 2, 90), .22, mesh=rod)
     # the captain's gallery on the face of the keep: from there one steers and sees over the wall
-    GY = 58
+    GY = 56
     s.planks.box((0, GY, 38.5), (30, 1.4, 19)); s.wheel(33.5, GY + .7, 1.3)
     for x in (-13.5, 13.5): w.box((x, (GY + D1) / 2, 30.5), (1.8, GY - D1, 1.8)); w.tube([(x, GY - 11, 31), (x * .5, GY - 1, 31)], .7, 5, up=(0, 0, 1)); s.stairs(x * 1.42, D1, GY, 62, -24, 5)
     s.balusters([(-15, GY + .7, 47), (-15, GY + .7, 29.4), (15, GY + .7, 29.4), (15, GY + .7, 47)], 3, 2, r=.22)
@@ -417,10 +417,10 @@ def bulwark():
     for n, (z, h, k) in enumerate(((-46, 112, 1.0), (2, 124, 1.12))):
         a = s.mast(z, D0, h, 3.8 * k, .0, bands=9); t = D0 + h
         rod.tube([a(t - 1), a(t + 8), a(t + 17)], [.5, .4, .05], 5, up=(1, 0, 0)); rod.loft([ring(a(t + 4), 1.5, 8), ring(a(t + 4.8), 1.9, 8), ring(a(t + 5.8), .3, 8)])
-        s.square("Sail%d0" % n, a, t - 8, 27 * k, 33 * k, 25 * k, 6 * k, G); s.square("Sail%d1" % n, a, t - 38 * k, 36 * k, 38 * k, 42 * k, 9 * k, G)
+        s.square("Sail%d0" % n, a, t - 8, 27 * k, 33 * k, 25 * k, 6 * k, G); s.square("Sail%d1" % n, a, t - 38 * k, 36 * k, 37 * k, 30 * k, 7 * k, G)
         N = a(t - 38 * k + 6); w.loft([ring(N + V(0, d, 0), r, 10) for d, r in ((-1.4, 4), (0, 5.4), (4.6, 6), (4.6, 5.2), (.6, 4.6))])
         s.shrouds(a, D0 + h * .62, z + 3, 6, 3.0, r=.22, steps=22)
-    s.line((0, 128, -46), (0, 44, zg + 2), .3); s.line((0, 138, 2), (0, 122, -46), .24); s.line((0, 138, 2), (0, 112, kz - 20), .24)
+    s.line((0, 128, -46), (0, 44, zg + 2), .3); s.line((0, 138, 2), (0, 122, -46), .24); s.line((0, 138, 2), (0, 98, kz - 20), .24)
     # what stands in a yard behind walls
     for x, z in ((-13, -30), (13, -30), (-13, 12)): s.house(x, z, 9, 11, D0, 7, .8, cu, eave=1.0)
     for i, p in enumerate(((10, D0, 10), (13, D0, 13), (11.6, D0 + 2.6, 11.4), (-9, D0, -52), (9, D0, -52))): s.crate(p, 2.6, i * .7)

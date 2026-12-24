@@ -158,7 +158,7 @@ def ghostwood():
     s.deck(-88, 58, D0, 15, 1.4, wall=False); s.deck(-122, -88, D1, 5, 1.0, wall=False); s.deck(58, 124, D2, 8, .9, wall=False)
     for z, y0, y1, f in ((-88, D0, D1, 1), (58, D0, D2, -1)):
         b_ = s.inside(z, y0) - 1.2; n0 = len(dk.f); dk.poly([(-b_, y0, z), (-b_, y1, z), (b_, y1, z), (b_, y0, z)], [(0, 0), (0, 1), (4, 1), (4, 0)]); dk.facing(n0, lambda p: (0, 0, f))
-    for sd in (1, -1): s.stairs(sd * 13, D0, D2, 45, 13, 7); s.stairs(sd * 9, D0, D1, -78, -10, 6)
+    for sd in (1, -1): s.stairs(sd * 13, D0, D2, 45, 13, 7, dk); s.stairs(sd * 9, D0, D1, -78, -10, 6, dk)
     ir = s.iron
     # three living trunks for masts: roots grip the deck, bare crowns hold the sails
     q = np.random.default_rng(12)

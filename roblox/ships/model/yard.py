@@ -200,9 +200,9 @@ class Ship:
                     self.wood.box((c[0], c[1] - 1.3, c[2]), (.7 if dx else 2.3, .3, 2.3 if dx else .7)); self.wood.box((c[0], c[1] + 1.3, c[2]), (.6 if dx else 2.3, .3, 2.3 if dx else .6))
         if chimney: self.iron.tube([(x + w * .25, y + h, z), (x + w * .25, y + h + roof * W / 2 + 3, z)], .7, 6, up=(0, 0, 1))
 
-    def stairs(self, x, y0, y1, z, dz, w=4):
+    def stairs(self, x, y0, y1, z, dz, w=4, mesh=None):
         n = max(2, int((y1 - y0) / 1.05))
-        for i in range(n): self.wood.box((x, y0 + (i + .5) * (y1 - y0) / n, z + dz * (i + .5) / n), (w, .35, abs(dz) / n + .3))
+        for i in range(n): (mesh or self.wood).box((x, y0 + (i + .5) * (y1 - y0) / n, z + dz * (i + .5) / n), (w, .35, abs(dz) / n + .3))
 
     def balusters(self, pts, h=3.0, step=1.6, mesh=None, r=.16):
         """A rail on posts along a line of points."""

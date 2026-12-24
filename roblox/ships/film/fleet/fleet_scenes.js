@@ -15,12 +15,13 @@ const NIGHT={sky:'MistFullMoon',az:MOON,el:26,hour:0,storm:.1,rough:.5,hemi:1.5,
 const G=(o)=>({...DAY,n:64,c:12,model:'ghostwood',shade:260,hull:HULL.ghostwood,dress:GD,...o});
 // a small ship close by; and the view from the wheel: the camera behind and above whoever steers
 const S=(m,o)=>G({n:50,c:6.4,model:m,shade:70,hull:HULL[m],...o});
-const W=(m,g,z,y,d=13,x=5)=>G({model:m,aboard:1,shade:200,hull:HULL[m],helm:[z*g+d,y*g+11,x,y*g+2],at:[-z*g+45,0],fov:66,az:120,el:38,dress:{lamp:'#ffb46a',tone:{Deck:[1.5,1.4,1.3]},crew:[A('BoatWoman',0,y*g,z*g+4,0,'helm'),A('BoatCaptain',-7,y*g,z*g+3,.2,'officer')]}});
+// side and up: where the camera stands from the wheel, in studs. Beside the mast, over the captain's shoulder, bow and horizon in view.
+const W=(m,g,z,y,side=11,up=17,d=16,o={})=>G({model:m,aboard:1,shade:200,hull:HULL[m],helm:[z*g+d,y*g+up,side,y*g+up*.55],at:[-z*g+45,side*.25],fov:68,az:75,el:44,hemi:5,dress:{lamp:'#ffb46a',tone:{Deck:[2.3,2.15,2]},crew:[A('BoatWoman',0,y*g,z*g+4,0,'helm'),...(o.alone?[]:[A('BoatCaptain',-6,y*g,z*g+2,.2,'officer')])]},...o.s});
 module.exports={
  gside:G({helm:[-330,40,-330,60],at:[0,0],fov:44}),
  gbow:G({helm:[-330,16,-240,85],at:[-40,0],fov:52}),
  gnight:{...G({}),...NIGHT,helm:[300,14,150,85],at:[60,0],fov:52,dress:{...GD,vapour:'#a9c4dc',seam:'#c9f2ff'}},
- ghelm:G({aboard:1,helm:[88,58.5,7,50],at:[-10,0],fov:70,az:120,el:38}),
+ ghelm:G({aboard:1,helm:[84,61,17,52],at:[-10,4],fov:70,az:120,el:38}),
  gdeck:G({aboard:1,shade:150,helm:[38,41,-9,41],at:[-60,6],fov:62,az:200,el:42}),
  tbow:G({model:'titan',shade:330,hull:HULL.titan,dress:{...TD(185),wave:TW('#f2f0f4')},helm:[-520,22,-330,140],at:[-40,0],fov:48}),
  tnight:{...G({}),...NIGHT,model:'titan',shade:330,hull:HULL.titan,dress:{...TD(-185),wave:TW('#8fa3c8'),mist:{n:60,y:-4,color:'#5a6890',a:.22,b:70,l:260}},helm:[-520,24,330,140],at:[-40,0],fov:50},
@@ -33,5 +34,8 @@ module.exports={
  cut:S('cutter',{helm:[-84,8,-78,40],at:[-18,0],fov:62,dress:{crew:[A('BoatWoman',0,3.6,30,0,'helm'),A('Fisher',3,3.6,-20,0,'look')]}}),
  cogg:S('cog',{helm:[-78,12,-78,36],at:[-6,0],fov:60,dress:{crew:[A('BoatWoman',0,25.3,45,0,'helm'),A('SeMender',7,8.7,-4,.5,'officer'),A('Fisher',-8,8.7,6,P/2,'rail')]}}),
  coas:S('coaster',{helm:[-34,6,-42,17],at:[0,0],fov:58,dress:{crew:[A('Fisher',2,1.9,8,-P/2,'rail'),A('BayMender',0,1.9,16,0,'helm')]}}),
- lifthelm:W('lifter',1.35,27.4,7.1),coghelm:W('cog',1.35,31,18.2,8,-3),oakhelm:W('whiteoak',1.3,29,17,8,4),jaehelm:W('jaeger',1.3,35,20,11),bulhelm:W('bulwark',1.55,33.5,58.7,10),drahelm:W('drakewing',1.3,46,28),tithelm:W('titan',1.25,84,44),
+ coashelm:W('coaster',1.35,12,1.4,5,9,11,{alone:1,s:{hull:{...HULL.coaster,l:22,b:8,low:-3}}}),bellhelm:W('bellboat',1.35,12,1.6,3,9,2,{alone:1,s:{hull:{...HULL.bellboat,l:24,b:10,low:-3}}}),
+ cuthelm:W('cutter',1.35,20,2.6,6,10,12,{alone:1}),lifthelm:W('lifter',1.35,27.4,7.1,8,12,13),coghelm:W('cog',1.35,31,18.7,9,12,10),
+ oakhelm:W('whiteoak',1.3,29,17,12,13,8),ironhelm:W('ironside',1.3,46,20,11,15),jaehelm:W('jaeger',1.3,35,20,14,17,8),
+ bulhelm:W('bulwark',1.55,33.5,56.7,20,17,12),drahelm:W('drakewing',1.3,46,28,15,20),tithelm:W('titan',1.25,84,44,27,30,6,{s:{helm:[108,80,25,74]}}),
 };
