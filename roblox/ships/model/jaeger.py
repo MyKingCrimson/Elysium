@@ -1,6 +1,7 @@
 """Purpose: builds the Jaeger, the bone-ribbed working ship of Siren's End, and paints its textures.
 Dependencies: numpy, Pillow, bpy (only for the shade baked into the vertices and the export).
-Public: python3 jaeger.py <out folder>  ->  jaeger.glb, tex/*.png, jaeger.json (counts and pivots).
+Public: python3 jaeger.py <out folder> [oak]  ->  jaeger.glb, tex/*.png, jaeger.json (counts and pivots).
+"oak" builds the Onsrun white-oak on the same lines (whiteoak.glb): all timber, no bone, because bone means Siren's End.
 
 Ship space as in ShipConfig: X starboard, Y up from the waterline, Z aft, one unit = one stud.
 """
@@ -8,6 +9,8 @@ import json, math, os, sys
 import numpy as np
 
 OUT = sys.argv[1] if len(sys.argv) > 1 else "out"
+OAK = "oak" in sys.argv[2:]
+NAME = "whiteoak" if OAK else "jaeger"
 os.makedirs(OUT + "/tex", exist_ok=True)
 rng = np.random.default_rng(7)
 V = lambda *a: np.array(a, float)
@@ -185,6 +188,7 @@ bone = Mesh("Bone", "bone", 50)
 iron = Mesh("Iron", "iron", 35)
 rope = Mesh("Rope", "rope", 60)
 glow = Mesh("Glow", "glow", 20)
+trim = hull if OAK else bone  # rails, yards, brackets, lanterns, wheel
 
 STR = 11  # strakes, each lapping over the one below
 S = np.concatenate([np.linspace(-1, -0.72, 7), np.linspace(-0.64, 0.8, 15), [0.9, 1.0]])
@@ -282,11 +286,11 @@ for side in (1, -1):
         hull.box((side * 5.6, DECK + 0.45 + i * 0.85, ZF + 3.6 - i * 0.95), (3.8, 0.35, 1.2))
 # rails of small bones along the quarterdeck front
 for x in np.arange(-3.6, 3.7, 1.2):
-    bone.tube([(x, QUARTER, ZQ + .3), (x, QUARTER + 1.6, ZQ + .3), (x, QUARTER + 3.0, ZQ + .3)], [.3, .16, .3], 6)
-bone.tube([(-4.2, QUARTER + 3.1, ZQ + .3), (0, QUARTER + 3.25, ZQ + .3), (4.2, QUARTER + 3.1, ZQ + .3)], .28, 6)
+    trim.tube([(x, QUARTER, ZQ + .3), (x, QUARTER + 1.6, ZQ + .3), (x, QUARTER + 3.0, ZQ + .3)], [.3, .16, .3], 6)
+trim.tube([(-4.2, QUARTER + 3.1, ZQ + .3), (0, QUARTER + 3.25, ZQ + .3), (4.2, QUARTER + 3.1, ZQ + .3)], .28, 6)
 
 # ------------------------------------------------------------------ ribs: the whale that carries the hull
-RIBS = [z / HALF for z in range(-32, 33, 8)]  # one between every two ports
+RIBS = [] if OAK else [z / HALF for z in range(-32, 33, 8)]  # one between every two ports
 for n, s in enumerate(RIBS):
     for side in (1, -1):
         pts, rad = [], []
@@ -305,7 +309,7 @@ for n, s in enumerate(RIBS):
         cur = bez(pts, 17)
         r = np.interp(np.linspace(0, 1, 17), np.linspace(0, 1, len(rad)), rad) * (0.86 + .1 * big)
         r = r * (1 + 0.05 * np.sin(np.arange(17) * 2.1 + n))
-        bone.tube(cur, list(r), 7, 1.25, up=(side, 0, 0), s=0.07)
+        trim.tube(cur, list(r), 7, 1.25, up=(side, 0, 0), s=0.07)
         # iron straps that pin the rib to the wale
         x, y, z = hullpoint(s, 0.60)
         iron.box((side * (x + .95), y, z), (1.0, .75, 3.1)); 
@@ -324,45 +328,58 @@ def ring(z, y, w, h, n=12, top=1.0, sq=2.4, dy=0):
         out.append((x, y + yy + dy * abs(c), z))
     return out
 # cranium wraps the stem head, the beak runs forward and dips, then lifts at the tip
-sk = [(-40.5, 13.6, 5.0, 3.6, 1.2), (-44.0, 14.4, 5.9, 4.3, 1.45), (-48.0, 14.7, 5.6, 4.0, 1.4), (-51.5, 14.0, 4.1, 2.9, 1.1), (-55.0, 13.0, 2.7, 1.9, .8),
-      (-59.5, 12.2, 1.95, 1.35, .75), (-64.0, 12.0, 1.45, 1.05, .8), (-68.0, 12.5, 1.0, .8, .9), (-70.6, 13.2, .42, .4, 1)]
-bone.loft([ring(z, y, w, h, 14, tp) for z, y, w, h, tp in sk], flip=False)
-for side in (1, -1):
-    # brow ridge, eye hollow with a small dark red lamp behind it, cheek arch, lower jaw, teeth
-    bone.tube(bez([(side * 3.2, 19.6, -42.5), (side * 5.6, 18.6, -45.6), (side * 5.6, 17.0, -49.4), (side * 3.0, 15.6, -53.4), (side * 1.4, 14.2, -58)], 10), [.6, 1.25, 1.15, .7, .3, .3, .28, .2, .2, .1][:10], 7)
-    iron.loft([[(side * (5.05 + dx), 15.0 + 1.55 * math.sin(a), -47.6 + 1.9 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 9)[:-1]] for dx in (-.2, .62)], flip=side < 0)
-    glow.loft([[(side * (5.6 + dx), 15.0 + .5 * math.sin(a), -47.6 + .5 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]] for dx in (0, .14)], flip=side < 0)
-    bone.tube(bez([(side * 6.3, 13.6, -41.5), (side * 7.0, 12.0, -45), (side * 6.0, 10.9, -49.5), (side * 3.6, 11.6, -53)], 9), [.9, .85, .7, .6, .55, .5, .45, .4, .3], 6)
-    jaw = bez([(side * 7.2, 12.6, -39.5), (side * 6.6, 8.2, -43.5), (side * 4.6, 6.6, -50), (side * 2.6, 6.9, -58), (side * 1.0, 8.4, -65)], 15)
-    bone.tube(jaw, list(np.interp(np.linspace(0, 1, 15), [0, .15, .5, 1], [1.5, 1.35, .95, .3])), 7, .8)
-    for i, t in enumerate(np.linspace(.36, .97, 11)):
-        p = jaw[int(t * 14)] * (1 - (t * 14) % 1) + jaw[min(14, int(t * 14) + 1)] * ((t * 14) % 1)
-        h = 1.6 - .7 * abs(t - .55)
-        bone.tube([p + V(0, .3, 0), p + V(side * .15, h * .6, -.15), p + V(side * .02, h * 1.15, -.5)], [.34, .24, .03], 5)
-    for i, t in enumerate(np.linspace(-53, -68.5, 12)):
-        w = np.interp(-t, [51.5, 55, 59.5, 64, 68, 70.6], [4.1, 2.7, 1.95, 1.45, 1.0, .42]); y = np.interp(-t, [51.5, 55, 59.5, 64, 68, 70.6], [12.0, 11.7, 11.2, 11.2, 11.9, 12.9])
-        bone.tube([(side * w * .8, y + .3, t), (side * w * .84, y - .7, t - .1), (side * w * .7, y - 1.35, t - .45)], [.3, .2, .03], 5)
-# iron collar where the skull is bolted on, and the stem post of vertebrae under it
-for z, r in ((-40.2, 1.0), (-52.6, .72)):
-    k = np.interp(-z, [40.5, 44, 48, 51.5, 55], [5.0, 5.9, 5.6, 4.1, 2.7]); h = np.interp(-z, [40.5, 44, 48, 51.5, 55], [3.6, 4.3, 4, 2.9, 1.9]); y = np.interp(-z, [40.5, 44, 48, 51.5, 55], [13.6, 14.4, 14.7, 14, 13.0]); tp = np.interp(-z, [40.5, 44, 48, 51.5, 55], [1.2, 1.45, 1.4, 1.1, .8])
-    iron.loft([ring(z - .5, y, k + .28, h + .28, 14, tp), ring(z + .5, y, k + .28, h + .28, 14, tp)], flip=True)
+if not OAK:
+    sk = [(-40.5, 13.6, 5.0, 3.6, 1.2), (-44.0, 14.4, 5.9, 4.3, 1.45), (-48.0, 14.7, 5.6, 4.0, 1.4), (-51.5, 14.0, 4.1, 2.9, 1.1), (-55.0, 13.0, 2.7, 1.9, .8),
+          (-59.5, 12.2, 1.95, 1.35, .75), (-64.0, 12.0, 1.45, 1.05, .8), (-68.0, 12.5, 1.0, .8, .9), (-70.6, 13.2, .42, .4, 1)]
+    trim.loft([ring(z, y, w, h, 14, tp) for z, y, w, h, tp in sk], flip=False)
+    for side in (1, -1):
+        # brow ridge, eye hollow with a small dark red lamp behind it, cheek arch, lower jaw, teeth
+        trim.tube(bez([(side * 3.2, 19.6, -42.5), (side * 5.6, 18.6, -45.6), (side * 5.6, 17.0, -49.4), (side * 3.0, 15.6, -53.4), (side * 1.4, 14.2, -58)], 10), [.6, 1.25, 1.15, .7, .3, .3, .28, .2, .2, .1][:10], 7)
+        iron.loft([[(side * (5.05 + dx), 15.0 + 1.55 * math.sin(a), -47.6 + 1.9 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 9)[:-1]] for dx in (-.2, .62)], flip=side < 0)
+        glow.loft([[(side * (5.6 + dx), 15.0 + .5 * math.sin(a), -47.6 + .5 * math.cos(a)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]] for dx in (0, .14)], flip=side < 0)
+        trim.tube(bez([(side * 6.3, 13.6, -41.5), (side * 7.0, 12.0, -45), (side * 6.0, 10.9, -49.5), (side * 3.6, 11.6, -53)], 9), [.9, .85, .7, .6, .55, .5, .45, .4, .3], 6)
+        jaw = bez([(side * 7.2, 12.6, -39.5), (side * 6.6, 8.2, -43.5), (side * 4.6, 6.6, -50), (side * 2.6, 6.9, -58), (side * 1.0, 8.4, -65)], 15)
+        trim.tube(jaw, list(np.interp(np.linspace(0, 1, 15), [0, .15, .5, 1], [1.5, 1.35, .95, .3])), 7, .8)
+        for i, t in enumerate(np.linspace(.36, .97, 11)):
+            p = jaw[int(t * 14)] * (1 - (t * 14) % 1) + jaw[min(14, int(t * 14) + 1)] * ((t * 14) % 1)
+            h = 1.6 - .7 * abs(t - .55)
+            trim.tube([p + V(0, .3, 0), p + V(side * .15, h * .6, -.15), p + V(side * .02, h * 1.15, -.5)], [.34, .24, .03], 5)
+        for i, t in enumerate(np.linspace(-53, -68.5, 12)):
+            w = np.interp(-t, [51.5, 55, 59.5, 64, 68, 70.6], [4.1, 2.7, 1.95, 1.45, 1.0, .42]); y = np.interp(-t, [51.5, 55, 59.5, 64, 68, 70.6], [12.0, 11.7, 11.2, 11.2, 11.9, 12.9])
+            trim.tube([(side * w * .8, y + .3, t), (side * w * .84, y - .7, t - .1), (side * w * .7, y - 1.35, t - .45)], [.3, .2, .03], 5)
+    # iron collar where the skull is bolted on, and the stem post of vertebrae under it
+    for z, r in ((-40.2, 1.0), (-52.6, .72)):
+        k = np.interp(-z, [40.5, 44, 48, 51.5, 55], [5.0, 5.9, 5.6, 4.1, 2.7]); h = np.interp(-z, [40.5, 44, 48, 51.5, 55], [3.6, 4.3, 4, 2.9, 1.9]); y = np.interp(-z, [40.5, 44, 48, 51.5, 55], [13.6, 14.4, 14.7, 14, 13.0]); tp = np.interp(-z, [40.5, 44, 48, 51.5, 55], [1.2, 1.45, 1.4, 1.1, .8])
+        iron.loft([ring(z - .5, y, k + .28, h + .28, 14, tp), ring(z + .5, y, k + .28, h + .28, 14, tp)], flip=True)
 def vertebra(p, d, r, up=V(0, 1, 0), spine=1.8):
     d = d / np.linalg.norm(d)
     a = np.cross(d, up); a /= np.linalg.norm(a) + 1e-9
-    bone.tube([p - d * r * .55, p - d * r * .15, p + d * r * .15, p + d * r * .55], [r, r * .78, r * .78, r], 8)
+    trim.tube([p - d * r * .55, p - d * r * .15, p + d * r * .15, p + d * r * .55], [r, r * .78, r * .78, r], 8)
     b2 = np.cross(a, d)
     if spine:
-        bone.tube([p + b2 * r * .6, p + b2 * r * (1 + spine * .5) - d * .2, p + b2 * r * (1 + spine) - d * .7], [r * .4, r * .28, r * .08], 5)
+        trim.tube([p + b2 * r * .6, p + b2 * r * (1 + spine * .5) - d * .2, p + b2 * r * (1 + spine) - d * .7], [r * .4, r * .28, r * .08], 5)
         for sd in (1, -1):
-            bone.tube([p + a * sd * r * .6, p + a * sd * r * 1.9 + b2 * .1], [r * .35, r * .1], 5)
+            trim.tube([p + a * sd * r * .6, p + a * sd * r * 1.9 + b2 * .1], [r * .35, r * .1], 5)
 stem = bez([(0, 10.4, -49.3), (0, 6.0, -46.8), (0, 1.0, -42.6), (0, -3.6, -36.0)], 9)
-for i in range(9):
+if OAK:  # a carved stem post that curls over the bow, a bowsprit, frames outside the planking, a pale belt under the ports
+    post = bez([(0, -4.5, -35), (0, 3, -44.5), (0, 12, -50), (0, 21, -53), (0, 26, -51), (0, 25.6, -47.6), (0, 23, -47.4)], 19)
+    hull.tube(post, list(np.interp(np.linspace(0, 1, 19), [0, .55, .85, 1], [1.5, 1.45, .95, .35])), 6, 1.2, up=(1, 0, 0))
+    hull.tube([(0, 13.5, -41), (0, 17.6, -56), (0, 21.0, -70)], [1.0, .8, .4], 7, up=(1, 0, 0))
+    for side in (1, -1):
+        for z in range(-32, 41, 8):
+            pts = [(side * (hullpoint(z / HALF, u)[0] + .3), hullpoint(z / HALF, u)[1], z) for u in np.linspace(.45, 1.0, 6)]
+            hull.tube(pts, .42, 4, 1.0, up=(side, 0, 0))
+        for u in (.40, .80):
+            deck.tube([(side * (hullpoint(q, u)[0] + .3), hullpoint(q, u)[1], hullpoint(q, u)[2]) for q in S], .42, 4, .7, twist=math.pi / 4)
+    hull.tube(bez([(0, 20.5, ztr(20) + 1.0), (0, 14.0, ztr(14) + 1.2), (0, 6.0, ztr(6) + 1.2), (0, -1.5, ztr(0) + 1.1)], 9), .7, 4, 1.0, up=(1, 0, 0))
+    hull.tube([(-8.6, 21.4, ztr(20) + .9), (0, 22.4, ztr(20) + 1.2), (8.6, 21.4, ztr(20) + .9)], [.5, .9, .5], 5)
+for i in range(0 if OAK else 9):
     vertebra(stem[i], stem[min(8, i + 1)] - stem[max(0, i - 1)], 1.0, V(0, 0, -1), 0)
 # sternpost: tail vertebrae down to the rudder, a carved fluke over the windows
 tail = bez([(0, 21.6, ztr(20) + 1.2), (0, 14.0, ztr(14) + 1.5), (0, 6.0, ztr(6) + 1.5), (0, -1.5, ztr(0) + 1.3)], 11)
-for i in range(11):
+for i in range(0 if OAK else 11):
     vertebra(tail[i], tail[min(10, i + 1)] - tail[max(0, i - 1)], 1.05 - .02 * i, V(0, 0, 1), 0)
-for side in (1, -1):
+for side in () if OAK else (1, -1):
     zt = ztr(20) + 1.3
     rows = [[(side * x, y + dy, zt + dz + x * -.1) for x, y in ((0, 21.2), (3.2, 22.6), (6.4, 24.4), (9.4, 27.4))] for dy, dz in ((1.7, 0), (0, .75), (-1.7, 0), (0, -.55))]
     for r_, t_ in zip(range(4), (1.0, 1, 1, 1)):
@@ -370,7 +387,7 @@ for side in (1, -1):
             x, y, z = rows[r_][c_]; m = (21.2, 22.6, 24.4, 27.4)[c_]
             k = (1.0, 1.25, .95, .06)[c_]
             rows[r_][c_] = (x, m + (y - m) * k, z)
-    bone.loft([[rows[r_][c_] for r_ in range(4)] for c_ in range(4)], flip=side < 0)
+    trim.loft([[rows[r_][c_] for r_ in range(4)] for c_ in range(4)], flip=side < 0)
 # stern windows: three, dark frames, warm light
 for x in (-4.6, 0, 4.6):
     w = 2.5 if x else 2.3
@@ -385,9 +402,9 @@ for x in (-4.6, 0, 4.6):
 for y in (9.0, 14.3):  # the gallery's two boards, on small bone brackets
     hull.box((0, y, ztr(y) + .75), (15.4, .55, 1.7))
     for x in (-7, -4.6, -2.4, 2.4, 4.6, 7):
-        bone.tube([(x, y - .2, ztr(y) + 1.3), (x, y - 1.1, ztr(y - 1) + .9), (x, y - 1.8, ztr(y - 2) + .4)], [.32, .3, .12], 5)
+        trim.tube([(x, y - .2, ztr(y) + 1.3), (x, y - 1.1, ztr(y - 1) + .9), (x, y - 1.8, ztr(y - 2) + .4)], [.32, .3, .12], 5)
 for side in (1, -1):  # corner posts close the seam between planking and transom
-    bone.tube([(side * (x + .1), y, z + .1) for x, y, z in half[2:]], [.35, .5, .6, .65, .65, .6, .45], 6)
+    trim.tube([(side * (x + .1), y, z + .1) for x, y, z in half[2:]], [.35, .5, .6, .65, .65, .6, .45], 6)
 rud = [(0, 3.6, ztr(3) + 2.0), (0, -5.6, ztr(-2) + 1.6)]
 hull.box((0, -1.0, ztr(0) + 3.6), (.8, 10.4, 4.0)); 
 for y in (2.2, -1.2, -4.2): iron.box((0, y, ztr(0) + 3.0), (1.05, .6, 4.6))
@@ -395,7 +412,7 @@ for y in (2.2, -1.2, -4.2): iron.box((0, y, ztr(0) + 3.0), (1.05, .6, 4.6))
 # lanterns: dwarf whale oil, dark red, held between two curved bones
 def lantern(x, y, z, k=1.0):
     for sd in (1, -1):
-        bone.tube(bez([(x, y, z), (x + sd * 1.0 * k, y + 1.0 * k, z), (x + sd * 1.05 * k, y + 2.7 * k, z), (x, y + 3.8 * k, z)], 8), [.3 * k, .26 * k, .24 * k, .22 * k, .2 * k, .18 * k, .15 * k, .1 * k], 5)
+        trim.tube(bez([(x, y, z), (x + sd * 1.0 * k, y + 1.0 * k, z), (x + sd * 1.05 * k, y + 2.7 * k, z), (x, y + 3.8 * k, z)], 8), [.3 * k, .26 * k, .24 * k, .22 * k, .2 * k, .18 * k, .15 * k, .1 * k], 5)
     iron.loft([[(x + r * math.cos(a), yy, z + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]] for yy, r in ((y + .75 * k, .62 * k), (y + 1.0 * k, .62 * k))], flip=True)
     lamp.loft([[(x + r * math.cos(a), yy, z + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]] for yy, r in ((y + 1.0 * k, .48 * k), (y + 1.7 * k, .6 * k), (y + 2.4 * k, .4 * k))], flip=True)
     iron.loft([[(x + r * math.cos(a), yy, z + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 7)[:-1]] for yy, r in ((y + 2.4 * k, .68 * k), (y + 3.0 * k, .12 * k))], flip=True)
@@ -405,10 +422,10 @@ for sd in (1, -1):
     lantern(sd * 8.0, castle(.98) + .4, 45.5, 1.0)
 
 # ------------------------------------------------------------------ wheel, hatches, barrels, rails
-bone.tube([(math.cos(a) * 2.5, QUARTER + 3.3 + math.sin(a) * 2.5, 27.8) for a in np.linspace(0, 2 * math.pi, 21)], .26, 6, up=(0, 0, 1), cap=False)
+trim.tube([(math.cos(a) * 2.5, QUARTER + 3.3 + math.sin(a) * 2.5, 27.8) for a in np.linspace(0, 2 * math.pi, 21)], .26, 6, up=(0, 0, 1), cap=False)
 for a in np.arange(0, 2 * math.pi - .01, math.pi / 4):
     d = V(math.cos(a), math.sin(a), 0); c = V(0, QUARTER + 3.3, 27.8)
-    bone.tube([c + d * .3, c + d * 1.9, c + d * 3.3], [.2, .13, .2], 5, up=(0, 0, 1))
+    trim.tube([c + d * .3, c + d * 1.9, c + d * 3.3], [.2, .13, .2], 5, up=(0, 0, 1))
 iron.loft([[(.55 * math.cos(a), QUARTER + 3.3 + .55 * math.sin(a), z) for a in np.linspace(0, 2 * math.pi, 9)[:-1]] for z in (27.3, 28.7)], flip=True)
 hull.box((0, QUARTER + 1.7, 27.0), (1.4, 3.4, 1.0)); hull.box((0, QUARTER + .2, 28.6), (3.4, .4, 3.4))
 hull.box((0, DECK + .7, -9), (7, 1.0, 8)); iron.box((0, DECK + 1.25, -9), (6, .15, 7))
@@ -450,7 +467,7 @@ def yard(at, w, lift=.5):
     """A yard made of two long jaw bones lashed at the mast."""
     c = at + V(0, 0, -1.6)
     for sd in (1, -1):
-        bone.tube(bez([c + V(-sd * 2.4, -.1, 0), c + V(sd * w * .3, .55 * lift, .1), c + V(sd * w * .7, 1.0 * lift, .35), c + V(sd * w, .7 * lift, .9)], 10), [.35, .55, .62, .6, .56, .5, .42, .34, .25, .12], 7, s=.07)
+        trim.tube(bez([c + V(-sd * 2.4, -.1, 0), c + V(sd * w * .3, .55 * lift, .1), c + V(sd * w * .7, 1.0 * lift, .35), c + V(sd * w, .7 * lift, .9)], 10), [.35, .55, .62, .6, .56, .5, .42, .34, .25, .12], 7, s=.07)
     for x in (-1.6, -.5, .5, 1.6):
         rope.tube([(x + c[0], c[1] - .75, c[2]), (x + c[0], c[1] + .1, c[2] + .8), (x + c[0], c[1] + .8, c[2])], .16, 4)
     return c
@@ -525,14 +542,14 @@ for at, w, y in ((M1, 14.0, 38.5), (M1, 10, 58), (M2, 15.7, 45.5), (M2, 11.2, 68
 # crow's nest: a ring of ribs
 for a in np.linspace(0, 2 * math.pi, 9)[:-1]:
     c = M2(53.5); d = V(math.cos(a), 0, math.sin(a))
-    bone.tube([c + d * 1.2, c + d * 2.9 + V(0, .9, 0), c + d * 2.7 + V(0, 3.6, 0)], [.3, .3, .1], 5)
+    trim.tube([c + d * 1.2, c + d * 2.9 + V(0, .9, 0), c + d * 2.7 + V(0, 3.6, 0)], [.3, .3, .1], 5)
 hull.loft([[M2(53.5) + V(r * math.cos(a), dy, r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 11)[:-1]] for r, dy in ((2.6, -.2), (2.8, .3))], flip=True)
 # pennant
 pen = Mesh("Pennant", "canvas", 60); pen.pivot = M2(80) + V(0, 0, .3)
 pen.quadgrid([[pen.pivot + V(.5 * math.sin(i * 1.1), (1 - i / 7) * (1 if j else -1) * 1.0 - i * .1, i * 1.6) for j in range(2)] for i in range(8)], lambda i, j: (i * .1, .4 + j * .1))
 
 # ------------------------------------------------------------------ rib bow (one mesh, used for every place in the broadside)
-bow = Mesh("RibBow", "bone", 50); stock = Mesh("RibBowStock", "wood_hull", 20); bolt = Mesh("Bolt", "iron", 20)
+bow = Mesh("RibBow", "wood_deck" if OAK else "bone", 50); stock = Mesh("RibBowStock", "wood_hull", 20); bolt = Mesh("Bolt", "iron", 20)
 # looks along -X in its own space here: muzzle at -X
 stock.box((.6, 0, 0), (6.4, .8, .9)); stock.box((2.6, -.8, 0), (1.6, 1.2, .7))
 for sd in (1, -1):
@@ -591,10 +608,11 @@ def wood(seed, dark, light, boards, along="x", gap=.05, wear=.35, worn=None):
                 dd = np.hypot(((u - u0 - o + .5) % 1 - .5) * 1.0, (v_ * boards - b_ - f_) / boards)
                 seam = np.maximum(seam, np.exp(-(dd / .005) ** 2))
     return c * (1 - .6 * seam[..., None])
-save("wood_hull", wood(11, (.135, .105, .095), (.375, .295, .245), 4, wear=.32, worn=(.46, .40, .345)))
+if OAK: save("wood_hull", wood(11, (.255, .215, .175), (.56, .49, .405), 4, wear=.32, worn=(.66, .60, .52)))
+else: save("wood_hull", wood(11, (.135, .105, .095), (.375, .295, .245), 4, wear=.32, worn=(.46, .40, .345)))
 save("wood_deck", wood(23, (.245, .195, .150), (.56, .47, .365), 8, along="y", gap=.06, wear=.36, worn=(.66, .60, .50)))
 g = noise(N, 14, 31, (4, .8)) * .5 + noise(N, 60, 32) * .5
-c = mix((.52, .465, .375), (.90, .865, .77), np.clip(g * 1.5 - .25, 0, 1))
+c = mix((.455, .44, .405), (.80, .785, .745), np.clip(g * 1.5 - .25, 0, 1))
 cr = np.abs(noise(N, 34, 33, (3.0, .8)) - .5); c *= (1 - .42 * np.exp(-(cr / .012) ** 2))[..., None]
 pits = np.clip((noise(N, 7, 34) - .80) * 7, 0, 1); c *= (1 - .35 * pits[..., None]); save("bone", c)
 g = noise(N, 20, 41) * .6 + noise(N, 5, 42) * .4
@@ -608,8 +626,8 @@ def up(a): return np.asarray(Image.fromarray((np.clip(a, 0, 1) * 255).astype(np.
 blot, fine, weave = up(noise(N, 120, 71)), up(noise(N, 26, 72, (.6, 3))), up(noise(N, 5, 73, (.5, 6)))
 cloth = np.floor(xx2 * 9).astype(int); tone = np.random.default_rng(5).random(9)[np.clip(cloth, 0, 8)]
 t = .34 * blot + .26 * fine + .14 * weave + .26 * tone
-c = mix((.25, .040, .062), (.52, .125, .125), np.clip((t - .22) * 1.55, 0, 1))
-fade = np.clip((yy2 - .5) * 1.3, 0, .5) * blot; c = c * (1 - fade[..., None]) + np.array((.58, .27, .22)) * fade[..., None]
+c = mix((.165, .028, .046), (.36, .082, .092), np.clip((t - .22) * 1.55, 0, 1))
+fade = np.clip((yy2 - .5) * 1.3, 0, .5) * blot; c = c * (1 - fade[..., None]) + np.array((.40, .19, .17)) * fade[..., None]
 e = np.abs(xx2 * 9 - np.round(xx2 * 9)) / 9; c *= (1 - .42 * np.exp(-(e / .0022) ** 2))[..., None]; c *= (1 + .16 * np.exp(-((e - .008) / .003) ** 2))[..., None]
 for y0 in (.30, .62): c *= (1 - .33 * np.exp(-((yy2 - y0) / .003) ** 2))[..., None]
 rs = np.random.default_rng(12)
@@ -692,12 +710,13 @@ def export(m, bake=True, tex=None):
     ob = bpy.data.objects.new(m.name, me); ob.location = tuple(m.pivot); bpy.context.collection.objects.link(ob)
     me.materials.append(material(tex or m.tex))
     tris = sum(len(f) - 2 for f in faces); info["meshes"][m.name] = dict(tris=tris, pivot=[round(float(q), 3) for q in m.pivot]); info["total"] += tris
-for m in (hull, deck, bone, iron): export(m)
+for m in (hull, deck, bone, iron):
+    if m.f: export(m)
 for m in (rope, glow, lamp, pen, bow, stock, bolt): export(m, False)
 for s_ in sails:
-    export(s_["mesh"], False, "canvas_mark" if s_["name"] == "SailMainCourse" else None)
+    export(s_["mesh"], False, "canvas_mark" if s_["name"] == "SailMainCourse" and not OAK else None)
     if "furled" in s_: export(s_["furled"], False)
     info["sails"].append(dict(name=s_["name"], opens=s_["opens"], height=s_["height"], belly=s_["belly"], furled="furled" in s_))
-json.dump(info, open(OUT + "/jaeger.json", "w"), indent=1)
-bpy.ops.export_scene.gltf(filepath=OUT + "/jaeger.glb", export_format="GLB", export_yup=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
+json.dump(info, open(OUT + "/" + NAME + ".json", "w"), indent=1)
+bpy.ops.export_scene.gltf(filepath=OUT + "/" + NAME + ".glb", export_format="GLB", export_yup=False, export_vertex_color="ACTIVE", export_all_vertex_colors=False)
 print(info["total"], {k: v["tris"] for k, v in info["meshes"].items()})

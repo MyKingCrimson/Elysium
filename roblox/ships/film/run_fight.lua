@@ -1,19 +1,19 @@
--- Purpose: a broadside fight between two Jaegers with the game's own gunnery and damage, printed per film frame. Offline only.
+-- Purpose: a broadside fight between the Jaeger and an Onsrun white-oak with the game's own gunnery and damage, printed per film frame. Offline only.
 -- Run from roblox/ships: luau film/run_fight.lua > fight.txt
 local ShipConfig = require("../ShipConfig")
 local ShipSim = require("../ShipSim")
 local Gun = require("../ShipGunnery")
 local Dmg = require("../ShipDamage")
 local realSea = require("./real_sea")
-local sea = realSea(-15500, 2000, 1.0)
+local sea = realSea(-15500, 2000, 1.15)
 local DT = ShipConfig.Sim.Step
 local wind = { x = 0.35, z = 0.937, strength = 1 }
 sea.print()
 local GAP = 128
 -- both sail towards the light; the foe lies to port (yaw pi looks along +Z, so port is +X)
 local a = ShipSim.new("Jaeger", 0, 0, math.pi, 60)
-local b = ShipSim.new("Jaeger", GAP + 14, 6, math.pi, 60)
-local da, db = Dmg.new("Jaeger"), Dmg.new("Jaeger")
+local b = ShipSim.new("WhiteOak", GAP + 14, 6, math.pi, 60)
+local da, db = Dmg.new("Jaeger"), Dmg.new("WhiteOak")
 local ia, ib = { sail = 1, rudder = 0, brace = false }, { sail = 1, rudder = 0, brace = false }
 local function keep(s, input, want) local off = (want - s.yaw + math.pi) % (2 * math.pi) - math.pi; input.rudder = math.clamp(-(off * 2.4 - s.r * 2.2), -1, 1) end
 for _ = 1, 10 / DT do keep(a, ia, math.pi); keep(b, ib, math.pi); ShipSim.step(a, ia, sea, wind, DT); ShipSim.step(b, ib, sea, wind, DT) end
@@ -31,10 +31,10 @@ local function lay(from, to, weapon, rise)
 end
 local function fire(from, to, side, weapon, seed, rise)
 	local yaw, pitch = lay(from, to, weapon, rise)
-	local hull = ShipConfig.Hulls.Jaeger
+	local hull = ShipConfig.Hulls[from == b and "WhiteOak" or "Jaeger"]
 	local was = hull.batteries[side].weapon
 	hull.batteries[side].weapon = weapon
-	assert(Gun.allowed("Jaeger", side, yaw, pitch), "aim out of the arc")
+	assert(Gun.allowed(from == b and "WhiteOak" or "Jaeger", side, yaw, pitch), "aim out of the arc")
 	for _, p in Gun.volley(from, side, yaw, pitch, seed) do
 		table.insert(shots, { p = p, from = from, to = to, w = weapon })
 		print(string.format("S %.4f %.3f %.3f %.3f %.3f %.3f %.3f %.2f %s %s %d", p.born, p.x, p.y, p.z, p.vx, p.vy, p.vz, p.g, weapon, from == a and "a" or "b", p.mount))
@@ -46,10 +46,10 @@ local plan = { { 5.0, a, b, "port", "RibBow", 11, 4, 5 }, { 9.0, b, a, "starboar
 local function good(p)
 	local from, to = ShipSim.copy(p[2]), ShipSim.copy(p[3])
 	local yaw, pitch = lay(from, to, p[5], p[7])
-	local hull = ShipConfig.Hulls.Jaeger
+	local hull = ShipConfig.Hulls[p[2] == b and "WhiteOak" or "Jaeger"]
 	local was = hull.batteries[p[4]].weapon
 	hull.batteries[p[4]].weapon = p[5]
-	local list = Gun.allowed("Jaeger", p[4], yaw, pitch) and Gun.volley(from, p[4], yaw, pitch, p[6]) or {}
+	local list = Gun.allowed(p[2] == b and "WhiteOak" or "Jaeger", p[4], yaw, pitch) and Gun.volley(from, p[4], yaw, pitch, p[6]) or {}
 	hull.batteries[p[4]].weapon = was
 	local n, calm = 0, { sail = 1.4, rudder = 0, brace = false }
 	for _ = 1, 2 / DT do
@@ -64,8 +64,8 @@ local function good(p)
 end
 for i = 0, 25 / DT do
 	local t = i * DT
-	ia.sail = 1.4
-	ib.sail = t > 15 and 1 or 1.4
+	ia.sail = t > 18.5 and 0.5 or 1.4
+	ib.sail = 1.6
 	ia.brace = t > 8.6 and t < 11.4
 	keep(a, ia, math.pi + (t > 19 and -0.25 or 0)); keep(b, ib, math.pi - (t > 14.5 and 0.35 or 0))
 	ShipSim.step(a, ia, sea, wind, DT); ShipSim.step(b, ib, sea, wind, DT)

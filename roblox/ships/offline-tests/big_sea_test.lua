@@ -1,0 +1,31 @@
+-- Purpose: every hull at full sail for a minute on the sea's real waves plus one great wave: never lost, never stalled, never over. Offline only.
+-- Dependencies: a copy of the sea code as film/sea/ (see README). Run from roblox/ships: luau -O2 offline-tests/big_sea_test.lua
+-- Public: none; prints one line a sea and hull, then ALL OK or stops with an error.
+local ShipConfig = require("../ShipConfig")
+local ShipSim = require("../ShipSim")
+local realSea = require("../film/real_sea")
+local DT = ShipConfig.Sim.Step
+local SEAS = { { "orchard", -15500, 2000, 1.5 }, { "storm", -20000, -6000, 1.5 }, { "south", 4000, 17500, 1 }, { "north", 0, -18000, 1 } }
+local wind = { x = 0.35, z = 0.937, strength = 1.2 }
+for _, place in SEAS do
+	for hull in ShipConfig.Hulls do
+		local roll, pitch, slowest = 0, 0, math.huge
+		for _, yaw in { math.pi, 0, math.pi / 2 } do
+			local sea = realSea(place[2], place[3], place[4], { z = 1200, t0 = 104, t1 = 190, radius = 290, height = 95, speed = 30 })
+			local s = ShipSim.new(hull, 0, 0, yaw, 100)
+			local input = { sail = 3, rudder = 0, brace = false }
+			for step = 1, 60 / DT do
+				local off = (yaw - s.yaw + math.pi) % (2 * math.pi) - math.pi
+				input.rudder = math.clamp(-(off * 2.4 - s.r * 2.2), -1, 1)
+				ShipSim.step(s, input, sea, wind, DT)
+				assert(s.y == s.y and s.u == s.u, hull .. " lost its numbers")
+				roll, pitch = math.max(roll, math.abs(s.roll)), math.max(pitch, math.abs(s.pitch))
+				if step > 5 / DT then slowest = math.min(slowest, s.u) end
+			end
+		end
+		print(string.format("%-8s %-9s roll %2.0f pitch %2.0f slowest %2.0f studs/s", place[1], hull, math.deg(roll), math.deg(pitch), slowest))
+		assert(slowest > 0, hull .. " was stopped by a wave")
+		assert(roll < ShipConfig.Sim.Capsize, hull .. " went over")
+	end
+end
+print("ALL OK")
