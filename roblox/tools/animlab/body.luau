@@ -229,7 +229,7 @@ do
 		local w = self.wdef
 		if self.grip then
 			local mine = not (self.move and self.move.src == "L")
-			self.grip.CFrame = self.parts.RW.CFrame * KIN.GRIP * CFrame.Angles(0, math.rad((w.GripRoll or 0) + (mine and self.roll or 0)), 0)
+			self.grip.CFrame = self.parts.RW.CFrame * KIN.held(w) * CFrame.Angles(0, math.rad((w.GripRoll or 0) + (mine and self.roll or 0)), 0)
 		end
 	end
 	-- frame -> flat number list: 15 parts then the weapon (right, left), x y z qw qx qy qz each
@@ -244,7 +244,7 @@ do
 		local mine = self.move and self.move.src == "L"
 		local off = self.wdef and self.wdef.OffHand
 		if off and off.Kind == "weapon" then
-			put(self.parts.LW.CFrame * KIN.GRIP * CFrame.Angles(0, math.rad((self.wdef.GripRoll or 0) + (mine and self.roll or 0)), 0))
+			put(self.parts.LW.CFrame * KIN.held(self.wdef) * CFrame.Angles(0, math.rad((self.wdef.GripRoll or 0) + (mine and self.roll or 0)), 0))
 		elseif off and off.Kind == "shield" then
 			put(self.parts.LE.CFrame * CFrame.new(-0.15, -0.3, 0.3) * CFrame.Angles(math.rad(-134), 0, 0) * CFrame.new(0, 0, -0.5))
 		elseif off and off.Kind == "sheath" then put(self.parts.R.CFrame * CFrame.new(-0.8, 0.15, -0.72) * CFrame.Angles(math.rad(121), 0, math.rad(17)))
