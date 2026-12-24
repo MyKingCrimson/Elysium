@@ -176,6 +176,9 @@ local CFG = {
 		HaloPhase = { 0.08, 0.22 }, -- halo opacity at crescent .. full
 		Seed = 5,
 		Craters = 90,
+		-- pale moonlight in the air round it: one flat card in the world, so whatever stands nearer than
+		-- Distance (towers, trees) is dark against it without any ray
+		Glow = { Image = "MoonHalo", Distance = 1500, Angle = 46, Alpha = { 0.05, 0.17 } }, -- degrees across; opacity at crescent .. full
 	},
 	-- The moving clouds in front of the suns and the moon (SkyDisc): the body turns see-through where the
 	-- cloud is, so the cloud in the world shows there (owner, Dec 23: the sun sits behind the clouds).
@@ -1448,6 +1451,8 @@ local function applySeasonSkybox(season)
 	skyObj.SkyboxUp, skyObj.SkyboxDn = box.Up, box.Dn or box.Down
 end
 
+local moonGlow -- { part, gui, label, alpha at this phase, shown }
+
 local function buildBodies()
 	screen = Instance.new("ScreenGui")
 	screen.Name = "SkyBodies"
@@ -1516,6 +1521,42 @@ local function buildBodies()
 	m.gui.Parent = screen
 end
 
+local function buildMoonGlow()
+	local spec = CFG.Moon.Glow
+	local part = Instance.new("Part")
+	part.Name = "ClientMoonGlow"
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	part.Transparency = 1
+	part.Size = Vector3.one
+	local gui = Instance.new("BillboardGui")
+	local across = 2 * spec.Distance * math.tan(math.rad(spec.Angle / 2))
+	gui.Size = UDim2.fromScale(across, across) -- scale is studs here
+	gui.LightInfluence = 0
+	gui.Enabled = false
+	gui.Parent = part
+	local label = Instance.new("ImageLabel")
+	label.BackgroundTransparency = 1
+	label.Size = UDim2.fromScale(1, 1)
+	label.ImageColor3 = LOOK.Moon.Glow
+	label.ImageTransparency = 1
+	label.Parent = gui
+	useImage(spec.Image, { label })
+	part.Parent = workspace
+	moonGlow = { part = part, gui = gui, label = label, alpha = 0, shown = 0 }
+end
+
+-- level: how much of the moon the weather and the hour leave, 0..1
+local function stepMoonGlow(cam, moonDir, level)
+	if not moonGlow then return end
+	local alpha = math.floor(moonGlow.alpha * level * 200 + 0.5) / 200 -- steps too small to see, so the label is seldom written
+	if alpha ~= moonGlow.shown then
+		moonGlow.shown = alpha
+		moonGlow.label.ImageTransparency = 1 - alpha
+		moonGlow.gui.Enabled = alpha > 0
+	end
+	if alpha > 0 then moonGlow.part.CFrame = CFrame.new(cam.CFrame.Position + moonDir * CFG.Moon.Glow.Distance) end
+end
+
 local function applyMoonPhase(phase)
 	local m = bodies.Moon
 	if canPaint() then
@@ -1547,6 +1588,7 @@ local function applyMoonPhase(phase)
 	m.rim.base = if phase ~= 4 then 1 elseif m.rim.image then 1 - CFG.Moon.Gilt.Alpha else 0 -- gold touches the sky on the full moon only
 	m.lastFade = nil
 	m.stale = true
+	if moonGlow then moonGlow.alpha = lerp(CFG.Moon.Glow.Alpha[1], CFG.Moon.Glow.Alpha[2], (phase - 1) / 3) end
 end
 
 ---------------------------------------------------------------------------
@@ -1616,6 +1658,7 @@ local function step(dt)
 	setFade(b, visible ^ CFG.BlueDwarf.Hold * smoothstep(-0.05, 0.01, blueDir.Y))
 	local dayGlow = math.max(redUp, blueUp * 0.6)
 	setFade(m, visible * smoothstep(-0.06, 0.03, moonDir.Y) * (1 - 0.75 * dayGlow))
+	stepMoonGlow(cam, moonDir, visible * smoothstep(-0.12, 0.1, moonDir.Y) * (1 - dayGlow)) -- by night only
 
 	-- seasons and stars
 	if st.season ~= seasonNow then
@@ -1777,6 +1820,7 @@ function Sky.start()
 	skyObj.SunAngularSize = CFG.RedGiant.SkySunAngularSize
 	skyObj.CelestialBodiesShown = true
 	buildBodies()
+	if canPaint() then buildMoonGlow() end
 	if CFG.Horizon.Enabled then HorizonRing.start() end
 	scanMapClouds()
 	task.spawn(function()
@@ -1804,6 +1848,8 @@ function Sky.stop()
 	for _, c in ipairs(filterConns) do c:Disconnect() end
 	table.clear(filterConns)
 	if folder then folder:Destroy() end
+	if moonGlow then moonGlow.part:Destroy() end
+	moonGlow = nil
 	table.clear(bodies)
 	StarSky.stop()
 	table.clear(meteors)

@@ -56,6 +56,7 @@ CF.__mul = function(a, o)
 	if getmetatable(o) == V3 then return a.Position + turn(o) end
 	return cf(a.Position + turn(o.Position), turn(o.r), turn(o.u), turn(o.b))
 end
+function CFrame.new(at) return cf(at, Vector3.xAxis, Vector3.yAxis, Vector3.zAxis) end
 function CFrame.lookAt(at, to)
 	local b = (at - to).Unit
 	local r = Vector3.yAxis:Cross(b).Unit
@@ -83,6 +84,7 @@ local Enum, Font, NumberSequence, ColorSequence, TweenInfo = Any, Any, Any, Any,
 local NumberRange, NumberSequenceKeypoint, ColorSequenceKeypoint, Rect = Any, Any, Any, Any
 local Content = { fromObject = function(o) return { object = o } end }
 local RaycastParams = { new = function() return {} end }
+math.randomseed(7) -- the same clouds in every run
 local Random = { new = function()
 	return {
 		NextNumber = function(_, a, b) a, b = a or 0, b or 1 return a + (b - a) * math.random() end,

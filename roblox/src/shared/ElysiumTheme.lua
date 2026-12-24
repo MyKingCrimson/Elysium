@@ -331,7 +331,7 @@ UI.Sky = {
 		Painted = { Centre = hex("#FFFFFF"), Edge = hex("#9CC8FF"), Rim = hex("#4A80D0"), Glow = UI.Color.Tide, Rays = hex("#DCEAFA"), Ring = UI.Color.Tide, Hot = hex("#EEF6FF"), Halo = UI.Color.Tide },
 	},
 	BlueHour = { Tint = UI.Color.Tide, Strength = 0.45 },
-	Moon = { Tint = UI.Color.Ink, Sea = hex("#9A9DA9"), Halo = UI.Color.Ink, GiltRim = UI.Color.Gold, Earthshine = UI.Color.Tide },
+	Moon = { Tint = UI.Color.Ink, Sea = hex("#9A9DA9"), Halo = UI.Color.Ink, Glow = hex("#B4BCE6"), GiltRim = UI.Color.Gold, Earthshine = UI.Color.Tide },
 	Lightning = { Ambient = UI.Color.Ink, Outdoor = UI.Vellum.Surface, Bolt = UI.Vellum.Surface, Light = UI.Color.Ink },
 	Clouds = { Fair = UI.Vellum.Surface2, Storm = rgb(66, 61, 56), MapFair = UI.Vellum.Surface2, MapStorm = rgb(86, 80, 74) },
 	-- fog tint (design system `fog`): FogService and GroundMist; night uses the dark value.
