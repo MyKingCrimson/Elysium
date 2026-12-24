@@ -677,7 +677,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipDamage', class = 'Module
 --!strict
 -- Purpose: what hits do to a ship: sections, leaks, fire, sails, weak points, crippled, sinking. Pure rules, no instances.
 -- Dependencies: ShipConfig.
--- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .repair(d, share), .mods(d).
+-- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .mods(d).
 
 local ShipConfig = require("./ShipConfig")
 local C = ShipConfig.Combat
@@ -815,6 +815,14 @@ function ShipDamage.tick(d: Damage, dt: number, t: number)
 	end
 end
 
+-- Closes the leaks without healing the hull.
+function ShipDamage.mend(d: Damage)
+	for id, share in d.sections do
+		d.sections[id] = max(share, C.LeakFrom)
+	end
+	countLeaks(d)
+end
+
 function ShipDamage.repair(d: Damage, share: number)
 	if d.sinkingAt then
 		return
@@ -863,7 +871,7 @@ export type Ship = {
 	id: number, hull: string, state: ShipSim.State, damage: ShipDamage.Damage,
 	owner: Who?, helm: Who?, crew: { [Who]: boolean }, captain: ((Ship, number) -> ())?,
 	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
-	still: boolean, lashed: number?, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
+	still: boolean, lashed: number?, base: { [string]: number }, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
 export type World = any
@@ -887,12 +895,46 @@ function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw:
 		id = self.nextId, hull = hullId, state = state, damage = ShipDamage.new(hullId, o.stats),
 		owner = o.owner, helm = nil, crew = {}, captain = o.captain,
 		input = { sail = 0, rudder = 0, brace = false }, ready = {}, holds = {},
-		still = false, lashed = nil, line = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
+		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
 	}
 	self.nextId += 1
 	self.ships[ship.id] = ship
 	self.emit("spawned", ship)
 	return ship
+end
+
+-- The captain's boons on top of the ship's own fittings: { [stat] = multiplier }, or nil for none.
+function ShipWorld.setBoons(self: World, id: number, boons: { [string]: number }?)
+	local ship = self.ships[id]
+	if not ship then
+		return
+	end
+	local stats: { [string]: number } = table.clone(ship.base)
+	for stat, by in boons or {} do
+		stats[stat] = (stats[stat] or 1) * by
+	end
+	local d, hull = ship.damage, ShipConfig.hull(ship.hull)
+	local health, sails = hull.hullHealth * (stats.hullHealth or 1), hull.sailHealth * (stats.sailHealth or 1)
+	-- the share of damage stays, so a boon neither heals nor hurts
+	d.health, d.maxHealth = d.health / d.maxHealth * health, health
+	d.sails, d.maxSails = d.sails / d.maxSails * sails, sails
+	ship.stats, d.stats = stats, stats
+end
+
+-- Skills of the sea goddess that work on a ship. "gust": full sails at once. "mend": the leaks close.
+function ShipWorld.skill(self: World, id: number, key: string): boolean
+	local ship = self.ships[id]
+	if not ship or ship.damage.sinkingAt or ship.damage.crippled then
+		return false
+	end
+	if key == "gust" then
+		ship.input.sail, ship.state.sail = 3, 3
+		return true
+	elseif key == "mend" then
+		ShipDamage.mend(ship.damage)
+		return true
+	end
+	return false
 end
 
 function ShipWorld.remove(self: World, id: number, why: string)
@@ -2604,7 +2646,7 @@ return ShipClient
 table.insert(NEW, { path = 'ServerScriptService.ShipService', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
--- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService.
+-- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
 -- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .riderAt(player), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
@@ -2836,6 +2878,37 @@ local function shipOf(player: Player): any
 	return a and world.ships[a.ship] or nil
 end
 
+-- The sea goddess's favour: only the captain's counts, that is the owner, or whoever steers a ship without one.
+local function seaFavour(): any
+	local m = game:GetService("ServerScriptService"):FindFirstChild("SeaFavourService")
+	return m and require(m) or nil
+end
+local function refreshBoons(ship: any)
+	local captain, favour = ship.owner or ship.helm, seaFavour()
+	if captain and favour then
+		world:setBoons(ship.id, favour.get(captain))
+	end
+end
+local function watchFavour()
+	local favour = seaFavour()
+	if not favour then
+		return
+	end
+	favour.Changed:Connect(function(player)
+		for _, ship in world.ships do
+			if (ship.owner or ship.helm) == player then
+				refreshBoons(ship)
+			end
+		end
+	end)
+	favour.Skill:Connect(function(player, key, shipId)
+		local ship = world.ships[shipId]
+		if ship and (ship.owner or ship.helm) == player then
+			world:skill(shipId, key)
+		end
+	end)
+end
+
 function ShipService.takeHelm(player: Player, id: number): (boolean, string?)
 	local ship = world.ships[id]
 	local a = aboard[player]
@@ -2848,6 +2921,7 @@ function ShipService.takeHelm(player: Player, id: number): (boolean, string?)
 	end
 	local ok, why = world:setHelm(id, player)
 	if ok then
+		refreshBoons(ship)
 		tell(ship, "helm", id, player.UserId)
 	end
 	return ok, why
@@ -3108,6 +3182,7 @@ function ShipService.start()
 	end)
 	world.meets = meets
 	watchZones()
+	watchFavour()
 	remotes.Ask.OnServerEvent:Connect(onAsk)
 	remotes.Input.OnServerEvent:Connect(onInput)
 	remotes.Rider.OnServerEvent:Connect(onRider)

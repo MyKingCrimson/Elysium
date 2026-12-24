@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
--- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService.
+-- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
 -- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .riderAt(player), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
@@ -232,6 +232,37 @@ local function shipOf(player: Player): any
 	return a and world.ships[a.ship] or nil
 end
 
+-- The sea goddess's favour: only the captain's counts, that is the owner, or whoever steers a ship without one.
+local function seaFavour(): any
+	local m = game:GetService("ServerScriptService"):FindFirstChild("SeaFavourService")
+	return m and require(m) or nil
+end
+local function refreshBoons(ship: any)
+	local captain, favour = ship.owner or ship.helm, seaFavour()
+	if captain and favour then
+		world:setBoons(ship.id, favour.get(captain))
+	end
+end
+local function watchFavour()
+	local favour = seaFavour()
+	if not favour then
+		return
+	end
+	favour.Changed:Connect(function(player)
+		for _, ship in world.ships do
+			if (ship.owner or ship.helm) == player then
+				refreshBoons(ship)
+			end
+		end
+	end)
+	favour.Skill:Connect(function(player, key, shipId)
+		local ship = world.ships[shipId]
+		if ship and (ship.owner or ship.helm) == player then
+			world:skill(shipId, key)
+		end
+	end)
+end
+
 function ShipService.takeHelm(player: Player, id: number): (boolean, string?)
 	local ship = world.ships[id]
 	local a = aboard[player]
@@ -244,6 +275,7 @@ function ShipService.takeHelm(player: Player, id: number): (boolean, string?)
 	end
 	local ok, why = world:setHelm(id, player)
 	if ok then
+		refreshBoons(ship)
 		tell(ship, "helm", id, player.UserId)
 	end
 	return ok, why
@@ -504,6 +536,7 @@ function ShipService.start()
 	end)
 	world.meets = meets
 	watchZones()
+	watchFavour()
 	remotes.Ask.OnServerEvent:Connect(onAsk)
 	remotes.Input.OnServerEvent:Connect(onInput)
 	remotes.Rider.OnServerEvent:Connect(onRider)

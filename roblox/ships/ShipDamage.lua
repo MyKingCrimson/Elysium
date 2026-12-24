@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what hits do to a ship: sections, leaks, fire, sails, weak points, crippled, sinking. Pure rules, no instances.
 -- Dependencies: ShipConfig.
--- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .repair(d, share), .mods(d).
+-- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .mods(d).
 
 local ShipConfig = require("./ShipConfig")
 local C = ShipConfig.Combat
@@ -137,6 +137,14 @@ function ShipDamage.tick(d: Damage, dt: number, t: number)
 			lose(d, min(loss, d.health - floor), t)
 		end
 	end
+end
+
+-- Closes the leaks without healing the hull.
+function ShipDamage.mend(d: Damage)
+	for id, share in d.sections do
+		d.sections[id] = max(share, C.LeakFrom)
+	end
+	countLeaks(d)
 end
 
 function ShipDamage.repair(d: Damage, share: number)

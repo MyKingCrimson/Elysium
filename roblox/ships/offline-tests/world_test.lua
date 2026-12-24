@@ -56,6 +56,20 @@ do -- the wheel and its checks
 	check("not while bracing", why == "bracing", why)
 end
 
+do -- the captain's boons and the goddess's skills
+	local w = world()
+	local a = w:spawn("Jaeger", 0, 0, 0, 100, { owner = "Bob", stats = { speed = 1.1 } })
+	a.damage.health = a.damage.maxHealth / 2
+	w:setBoons(a.id, { speed = 1.2, hullHealth = 1.5 })
+	check("a boon comes on top of the fittings", math.abs(a.stats.speed - 1.32) < 1e-6 and a.damage.maxHealth == 2700 and a.damage.health == 1350)
+	w:setBoons(a.id, nil)
+	check("and goes without a trace", math.abs(a.stats.speed - 1.1) < 1e-6 and a.damage.health == 900)
+	a.damage.sections.bow, a.damage.leaks = 0.1, 1
+	check("mend closes the leaks", w:skill(a.id, "mend") and a.damage.leaks == 0)
+	check("a gust fills the sails", w:skill(a.id, "gust") and a.state.sail == 3)
+	check("nothing for an unknown skill", not w:skill(a.id, "fly"))
+end
+
 do -- a solo captain against an NPC ship, start to finish
 	math.randomseed(4)
 	local w, log = world()

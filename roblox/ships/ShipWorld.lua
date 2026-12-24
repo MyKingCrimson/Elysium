@@ -19,7 +19,7 @@ export type Ship = {
 	id: number, hull: string, state: ShipSim.State, damage: ShipDamage.Damage,
 	owner: Who?, helm: Who?, crew: { [Who]: boolean }, captain: ((Ship, number) -> ())?,
 	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
-	still: boolean, lashed: number?, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
+	still: boolean, lashed: number?, base: { [string]: number }, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
 export type World = any
@@ -43,12 +43,46 @@ function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw:
 		id = self.nextId, hull = hullId, state = state, damage = ShipDamage.new(hullId, o.stats),
 		owner = o.owner, helm = nil, crew = {}, captain = o.captain,
 		input = { sail = 0, rudder = 0, brace = false }, ready = {}, holds = {},
-		still = false, lashed = nil, line = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
+		base = table.clone(o.stats or {}), still = false, lashed = nil, line = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
 	}
 	self.nextId += 1
 	self.ships[ship.id] = ship
 	self.emit("spawned", ship)
 	return ship
+end
+
+-- The captain's boons on top of the ship's own fittings: { [stat] = multiplier }, or nil for none.
+function ShipWorld.setBoons(self: World, id: number, boons: { [string]: number }?)
+	local ship = self.ships[id]
+	if not ship then
+		return
+	end
+	local stats: { [string]: number } = table.clone(ship.base)
+	for stat, by in boons or {} do
+		stats[stat] = (stats[stat] or 1) * by
+	end
+	local d, hull = ship.damage, ShipConfig.hull(ship.hull)
+	local health, sails = hull.hullHealth * (stats.hullHealth or 1), hull.sailHealth * (stats.sailHealth or 1)
+	-- the share of damage stays, so a boon neither heals nor hurts
+	d.health, d.maxHealth = d.health / d.maxHealth * health, health
+	d.sails, d.maxSails = d.sails / d.maxSails * sails, sails
+	ship.stats, d.stats = stats, stats
+end
+
+-- Skills of the sea goddess that work on a ship. "gust": full sails at once. "mend": the leaks close.
+function ShipWorld.skill(self: World, id: number, key: string): boolean
+	local ship = self.ships[id]
+	if not ship or ship.damage.sinkingAt or ship.damage.crippled then
+		return false
+	end
+	if key == "gust" then
+		ship.input.sail, ship.state.sail = 3, 3
+		return true
+	elseif key == "mend" then
+		ShipDamage.mend(ship.damage)
+		return true
+	end
+	return false
 end
 
 function ShipWorld.remove(self: World, id: number, why: string)
