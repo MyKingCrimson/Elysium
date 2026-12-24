@@ -241,6 +241,7 @@ local function refreshBoons(ship: any)
 	local captain, favour = ship.owner or ship.helm, seaFavour()
 	if captain and favour then
 		world:setBoons(ship.id, favour.get(captain))
+		tell(ship, "boons", ship.id, ship.damage.maxHealth)
 	end
 end
 local function watchFavour()

@@ -2508,6 +2508,12 @@ function on.hit(id: number, _section: string, x: number, y: number, z: number, _
 		ShipView.burst(ShipConfig.weapon(weapon).burn and "oil" or "wood", Vector3.new(wx, wy, wz))
 	end
 end
+function on.boons(id: number, maxHealth: number)
+	local ship = ships[id]
+	if ship then
+		ship.maxHealth = maxHealth
+	end
+end
 function on.crippled(id: number)
 	local ship = ships[id]
 	if ship then
@@ -2887,6 +2893,7 @@ local function refreshBoons(ship: any)
 	local captain, favour = ship.owner or ship.helm, seaFavour()
 	if captain and favour then
 		world:setBoons(ship.id, favour.get(captain))
+		tell(ship, "boons", ship.id, ship.damage.maxHealth)
 	end
 end
 local function watchFavour()
