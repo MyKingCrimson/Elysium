@@ -79,9 +79,10 @@ local StrikeData = {
 	-- Which part of the blade's way is the cut (StrikeFX.cutOf); measured on the real moves of 22 weapons (tools: strikeschools/test/moves).
 	Cut = {
 		Speed = 30, -- studs per second the tip must reach (the slowest real thrust peaks at 49, a heavy at 540)
-		Main = 0.6, More = 0.3, -- and this share of the move's fastest frame, where the animation is known: the first cut, and a further round. Smaller swings before and after it are not its cut
+		More = 0.3, -- and, where the animation is known, a further round this share of the move's fastest frame
 		Slow = 0.25, -- share of its fastest speed under which the cut is over
 		Turn = -0.2, -- it is also over once the tip travels this much against its fastest moment (cosine: -0.2 = 102 degrees)
+		Behind = 190, -- its beginning may turn so many degrees when it goes round the same way: a heavy starts behind the shoulder
 		Short = 2.5, -- studs; of a shorter one (a jab) all that is fast is drawn, whichever way it wavers
 		Whirl = 0.9, Round = 150, -- except in a whirl, where the blade keeps circling level (cosine of its turning axis to straight up): so many degrees to each side of that moment
 		Again = 0.3, -- a whirl that goes on at this share of its fastest speed draws its next round as a cut of its own
@@ -104,7 +105,7 @@ local StrikeData = {
 		Alpha = { 0.1, 0 }, -- starting transparency, light to heavy
 		FlatAlpha = 0.6, -- the same for the body while its texture (StrikeCut) is missing: a flat band must stay thin
 		LightEmission = 0.6, -- 1 = pure light (lost on bright ground), 0 = paint
-		Linger = { 0.15, 0.2 }, Close = 0.25, -- Close = share of it in which the head closes to a point; seconds it stays after the blade stops, light to heavy
+		Linger = { 0.15, 0.2 }, Close = 0.25, Head = 0.6, -- the head is the band from this share of its length on; Close = share of it in which the head closes to a point; seconds it stays after the blade stops, light to heavy
 		Grow = { 1, 1.03 }, -- outward spread from the blade's turning point while it dissolves
 		Drift = { 0, 0.2 }, -- studs it drifts along the swing's facing while it dissolves
 		WidthAxis = "Y", -- the attachment axis a Beam's width runs along (FaceCamera off): Y, seen in Studio Dec 17 (Z left the rim floating beside the band)

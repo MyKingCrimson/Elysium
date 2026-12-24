@@ -1,35 +1,25 @@
 --!strict
 -- SwingWay: where a move's blade goes between two frames on screen, read from the animation itself. A fast blade turns
 -- half a circle and more in one frame at 60 fps, so what the screen shows is too little to draw its cut from.
--- Needs AnimConfig, Clips, Kinematics. API: note(char, clip, move, wdef, frame) by CombatClient; frame(char), at(char, frame), peak(char) by StrikeFX.
+-- Needs AnimConfig, Clips, Kinematics. API: note(char, clip, move, wdef, frame) by CombatClient; frame(char), at(char, frame), clip(char) by StrikeFX.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local CFG = require(ReplicatedStorage:WaitForChild("AnimConfig")) :: any
 local Clips = require(ReplicatedStorage:WaitForChild("Clips")) :: any
 local K = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
 
 local GRID = 6 -- positions kept per animation frame (360 a second); each is worked out once per clip, when first needed
+local LEAD = 2 -- frames before HitStart in which the trail comes on (CombatClient)
+local AHEAD = 10 -- spots worked out per call while the blade is still being drawn back, so that the cut finds them ready
 local STOCK = K.stockRig(1)
 
 export type Spot = { base: Vector3, tip: Vector3 }
-type Swing = { clip: any, move: any, wdef: any, frame: number, scale: number }
+type Swing = { clip: any, move: any, wdef: any, frame: number, scale: number, ready: number }
 
 local SwingWay = {}
 
 local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local ways: { [any]: { [number]: Spot } } = setmetatable({}, { __mode = "k" }) :: any -- by clip: goes when the clip goes
-local peaks: { [any]: number } = setmetatable({}, { __mode = "k" }) :: any
 local scratch = {}
-
--- The frame of the move this character shows now.
-function SwingWay.note(char: Model, clip: any, move: any, wdef: any, frame: number)
-	local s = swings[char]
-	if s and s.clip == clip then
-		s.frame = frame
-		return
-	end
-	local ok, scale = pcall(char.GetScale, char)
-	swings[char] = { clip = clip, move = move, wdef = wdef, frame = frame, scale = if ok then scale else 1 }
-end
 
 function SwingWay.frame(char: Model): number?
 	local s = swings[char]
@@ -57,6 +47,20 @@ local function spotOf(s: Swing, index: number): Spot?
 	return spot
 end
 
+-- The frame of the move this character shows now; called through the whole attack.
+function SwingWay.note(char: Model, clip: any, move: any, wdef: any, frame: number)
+	local s = swings[char]
+	if not s or s.clip ~= clip then
+		local ok, scale = pcall(char.GetScale, char)
+		s = { clip = clip, move = move, wdef = wdef, frame = frame, scale = if ok then scale else 1, ready = 0 }
+		swings[char] = s
+	end
+	s.frame = frame
+	local from, to = (clip.marks.HitStart - LEAD) * GRID, (clip.marks.HitEnd + CFG.Keying.FollowFrames) * GRID
+	for index = from + s.ready, math.min(from + s.ready + AHEAD - 1, to) do spotOf(s, index) end
+	s.ready = math.min(s.ready + AHEAD, to - from + 1)
+end
+
 -- The blade's base and tip at a frame of the move, seen from the character's root.
 function SwingWay.at(char: Model, frame: number): (Vector3?, Vector3?)
 	local s = swings[char]
@@ -67,21 +71,11 @@ function SwingWay.at(char: Model, frame: number): (Vector3?, Vector3?)
 	return a.base:Lerp(b.base, x % 1) * s.scale, a.tip:Lerp(b.tip, x % 1) * s.scale
 end
 
--- How far the tip goes in the fastest frame of the move: what is much slower than that is not its cut.
-function SwingWay.peak(char: Model): number
+-- The clip shown and the frames its trail is on for: together they say where the whole cut will go.
+function SwingWay.clip(char: Model): (any, number, number)
 	local s = swings[char]
-	if not s then return 0 end
-	local peak = peaks[s.clip]
-	if not peak then
-		peak = 0
-		local marks = s.clip.marks
-		for index = (marks.HitStart - 2) * GRID, marks.HitEnd * GRID, GRID / 2 do -- every half frame is close enough
-			local a, b = spotOf(s, index), spotOf(s, index + GRID / 2)
-			if a and b then peak = math.max(peak, (b.tip - a.tip).Magnitude * 2) end
-		end
-		peaks[s.clip] = peak
-	end
-	return peak * s.scale
+	if not s then return nil, 0, 0 end
+	return s.clip, s.clip.marks.HitStart - LEAD, s.clip.marks.HitEnd + CFG.Keying.FollowFrames
 end
 
 return SwingWay

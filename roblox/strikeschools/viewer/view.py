@@ -33,7 +33,10 @@ if o.stab: # the point drives 2.6 studs along the shaft, at the chest
 if o.move:
     m = next(r for r in json.load(open(os.path.join(HERE, '..', 'test', 'moves', 'moves.json'))) if r['w'] + ':' + r['id'] == o.move)
     way, kind = m['p'], 'finisher' if m['life'] > .11 else 'light'
-    swings = ['{from=1.3,hit=%g,to=%g,kind="%s",life=%g}' % (1.3 + 4 / 60, 1.3 + len(way) / 360, kind, m['life'])]; path = []
+    # as the server does it: the hit comes when the blade is at the target's chest, during the hit frames
+    span = range(12, min(len(way), round((m['he'] - m['hs'] + 2) * 6) + 1))
+    reach = min(span, key=lambda i: min(sum((a + (b - a) * k / 8 - c) ** 2 for a, b, c in zip(way[i][:3], way[i][3:], (.4, 3.8, -4.3))) for k in range(9)))
+    swings = ['{from=1.3,hit=%g,to=%g,kind="%s",life=%g}' % (1.3 + reach / 360, 1.3 + len(way) / 360, kind, m['life'])]; path = []
     for f in range(frames):
         p = way[min(max(round((f / o.fps - 1.3) * 360), 0), len(way) - 1)]
         path.append([-p[2], p[1], p[0], -p[5], p[4], p[3]]) # the attacker looks along x here, along -z in the list
@@ -42,7 +45,7 @@ if o.move:
     WAY = ('local P = {%s} local v = Vector3.new return { frame = function() return math.clamp((workspace:GetAttribute("ViewTime") - 1.3) * 60, 0, (#P - 1) / 6) end,'
            ' at = function(_, f) local x = math.clamp(f * 6, 0, #P - 1) local a, b, k = P[math.floor(x) + 1], P[math.ceil(x) + 1], x %% 1'
            ' return v(a[1], a[2], a[3]):Lerp(v(b[1], b[2], b[3]), k), v(a[4], a[5], a[6]):Lerp(v(b[4], b[5], b[6]), k) end,'
-           ' peak = function() local n = 0 for i = 4, #P, 3 do local a, b = P[i - 3], P[i] n = math.max(n, (v(b[4], b[5], b[6]) - v(a[4], a[5], a[6])).Magnitude * 2) end return n end }') % seen
+           ' clip = function() return P, 0, (#P - 1) / 6 end }') % seen
 def source(name):
     """A module's text; pictures that still have to be uploaded get a made-up number, so that their schools are drawn."""
     import re

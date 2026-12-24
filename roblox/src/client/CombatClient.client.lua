@@ -533,7 +533,7 @@ local function sourcePose(r, t)
 				glint(r.char, r.wdef, move)
 			end
 			local on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames
-			if on and WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
+			if WAY then WAY.note(r.char, clip, move, r.wdef, frame) end
 			if on and not p.fired.swing then
 				p.fired.swing = true
 				local heavy = move.kind ~= "light" and move.kind ~= "sprint"

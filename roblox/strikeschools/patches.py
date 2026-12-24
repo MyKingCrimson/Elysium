@@ -17,7 +17,7 @@ PATCHES = [
 		('local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))\n-- riding poses, when the horse system is installed\n',
 		 'local DEBUG = require(ReplicatedStorage:WaitForChild("WeaponDebug"))\nlocal WAY = ReplicatedStorage:FindFirstChild("SwingWay") and require(ReplicatedStorage.SwingWay) -- [ElysiumStrikes] optional: the strikes read the blade\'s exact way from it\n-- riding poses, when the horse system is installed\n'),
 		('\t\t\tlocal on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames\n\t\t\tif on and not p.fired.swing then\n',
-		 '\t\t\tlocal on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames\n\t\t\tif on and WAY then WAY.note(r.char, clip, move, r.wdef, frame) end\n\t\t\tif on and not p.fired.swing then\n'),
+		 '\t\t\tlocal on = frame >= marks.HitStart - 2 and frame <= marks.HitEnd + K.FollowFrames\n\t\t\tif WAY then WAY.note(r.char, clip, move, r.wdef, frame) end\n\t\t\tif on and not p.fired.swing then\n'),
 	]),
 	('StarterPlayer.StarterPlayerScripts.MenuClient', [
 	]),

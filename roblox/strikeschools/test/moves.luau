@@ -19,15 +19,24 @@ local bad = {}
 for _, fps in { 30, 60, 144 } do
 	local widest, widestRound, again, rounds, most = 0, 0, 0, 0, 0
 	for _, m in MOVES do
-		local peak = 0 -- as SwingWay.peak: the longest half frame, twice
-		for i = 4, #m.p, 3 do peak = math.max(peak, (at(m.p, (i - 1) / 360, 4) - at(m.p, (i - 4) / 360, 4)).Magnitude * 2) end
-		local path, cut, cuts, fastest, before = StrikeFX.newPath(), nil, {}, 0, nil
+		local all, roots = {}, {}
+		for i = 1, #m.p do all[i], roots[i] = at(m.p, (i - 1) / 360, 4), at(m.p, (i - 1) / 360, 1) end
+		local first, peak = StrikeFX.beginOf(all, roots)
+		local start = (first - 1) / 360 -- the cut begins here: StrikeFX begins to follow the blade then
+		local path, cut, cuts, fastest, before, last = StrikeFX.newPath(), nil, {}, 0, nil, start
+		StrikeFX.follow(path, nil, all[first], roots[first], 0)
 		for f = 0, math.floor((#m.p - 1) / 360 * fps) do
-			local tip = at(m.p, f / fps, 4)
-			local change = StrikeFX.follow(path, vec(0, 3.9, 0), tip, at(m.p, f / fps, 1), 1 / fps, 60 / fps, function(share)
-				local t = (f - 1 + share) / fps
-				return at(m.p, t, 1), at(m.p, t, 4)
-			end, peak)
+			local now = f / fps
+			local tip = at(m.p, now, 4)
+			local change = nil
+			if now > start then
+				local from, seconds = last, now - last
+				change = StrikeFX.follow(path, nil, tip, at(m.p, now, 1), seconds, seconds * 60, function(share)
+					local t = from + seconds * share
+					return at(m.p, t, 1), at(m.p, t, 4)
+				end, peak)
+				last = now
+			end
 			if before then fastest = math.max(fastest, (tip - before).Magnitude * fps) end
 			before = tip
 			if change then
