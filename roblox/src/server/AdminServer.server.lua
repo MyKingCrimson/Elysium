@@ -202,6 +202,20 @@ local function craftCatalog()
 		recipes = ServerStorage:FindFirstChild("CraftDebug") ~= nil and game:GetService("ServerScriptService"):FindFirstChild("RecipeService") ~= nil }
 end
 
+-- [ElysiumCreatures] every creature of CreatureData, hostile or calm
+local function creatureEntities()
+	local list = {}
+	local data = ReplicatedStorage:FindFirstChild("CreatureData")
+	if not (data and ServerStorage:FindFirstChild("SpawnCreature")) then return list end
+	local DATA = require(data)
+	for _, kind in ipairs(DATA.Order) do
+		local def = DATA.Kinds[kind]
+		table.insert(list, { id = "creature:" .. kind, name = def.name, desc = "Hostile. " .. def.desc })
+		table.insert(list, { id = "creature:" .. kind .. ":calm", name = def.name .. " (calm)", desc = "The same, but it hunts nobody." })
+	end
+	return list
+end
+-- [ElysiumCreatures] end
 -- [ElysiumLore] lore NPCs, quest objects and townsfolk join the NPC list; the Lore tab reads loreCatalog
 local function loreCatalog()
 	local hook = ServerStorage:FindFirstChild("LoreAdmin")
@@ -211,6 +225,7 @@ local function loreCatalog()
 end
 local function loreEntities()
 	local list = table.clone(ENTITIES)
+	for _, e in ipairs(creatureEntities()) do table.insert(list, e) end -- [ElysiumCreatures]
 	local lore = loreCatalog()
 	for _, n in ipairs(lore and lore.npcs or {}) do
 		table.insert(list, { id = "lore:" .. n.id, name = n.name, desc = n.desc })
@@ -493,6 +508,29 @@ handlers.GiveHorse = function(player, opts)
 	return { ok = true, msg = ("%s is in your stable."):format(h.name) }
 end
 
+-- [ElysiumCreatures] id: "creature:Clinger" or "creature:Clinger:calm"
+local function spawnCreatures(player, id, n)
+	local hook = ServerStorage:FindFirstChild("SpawnCreature")
+	if not hook then return { ok = false, msg = "The creatures are not installed." } end
+	local parts = string.split(id, ":")
+	local def = require(ReplicatedStorage:WaitForChild("CreatureData")).Kinds[parts[2]]
+	local made = 0
+	for i = 1, n do
+		local pos = spotFor(player, i, n, def and def.room or 12)
+		if not pos then return { ok = false, msg = "You have no character." } end
+		local ok, model = pcall(function() return hook:Invoke(parts[2], pos + Vector3.new(0, 3, 0), { calm = parts[3] == "calm" }) end)
+		if ok and model then
+			mark(model, player)
+			made += 1
+		elseif not ok then
+			warn("Admin spawn:", model)
+		end
+	end
+	if made == 0 then return { ok = false, msg = "Nothing spawned: there are too many already, or its body is not in the game (see the output)." } end
+	return { ok = true, msg = ("Spawned %d %s."):format(made, made == 1 and "creature" or "creatures") }
+end
+-- [ElysiumCreatures] end
+
 handlers.SpawnEntity = function(player, opts)
 	opts = type(opts) == "table" and opts or {}
 	if type(opts.kind) == "string" and string.sub(opts.kind, 1, 5) == "lore:" then -- [ElysiumLore]
@@ -503,6 +541,7 @@ handlers.SpawnEntity = function(player, opts)
 	end
 	local kind = opts.kind
 	local n = count(opts.count)
+	if type(kind) == "string" and string.sub(kind, 1, 9) == "creature:" then return spawnCreatures(player, kind, n) end -- [ElysiumCreatures]
 	if kind == "horse" then
 		return handlers.SpawnHorse(player, { count = n })
 	end
@@ -639,6 +678,13 @@ handlers.Heal = function(player)
 	if not hum or hum.Health <= 0 then return { ok = false, msg = "You have no living character." } end
 	hum.Health = hum.MaxHealth
 	return { ok = true, msg = "Healed." }
+end
+
+-- [ElysiumCombat] shows your attacks as a fighter of this level would make them (nil = your own level). Looks only
+handlers.WeaponLevel = function(player, level)
+	if level ~= nil and (type(level) ~= "number" or level ~= level) then return { ok = false, msg = "Unknown level." } end
+	player:SetAttribute("WeaponLevelOverride", level and math.clamp(math.floor(level), 1, 99) or nil)
+	return { ok = true, msg = if level then "Attacks shown at weapon level " .. player:GetAttribute("WeaponLevelOverride") .. "." else "Attacks shown at your own level." }
 end
 
 -- [ElysiumMagic] spells go through the real spell service, so cast time and cooldown apply

@@ -44,7 +44,7 @@ PATCHES = [
     ("ServerScriptService.LootService", [hunk('src/server/LootService.lua', "	local spot = hit and hit.Position or position\n", "	if not hit then -- [ElysiumDiving]", END)]),
     ("ServerScriptService.CombatServer", [
         hunk(C, "function attack(f, kind)\n", '	local swim = f.char:GetAttribute("Swim")', END),
-        line(C, "		if airborne(f) and set.Air then\n", "		if not swim and airborne(f) and set.Air then -- [ElysiumDiving]\n"),
+        line(C, "		if inAir and set.Air then\n", "		if not swim and inAir and set.Air then -- [ElysiumDiving]\n"),
         line(C, "		elseif t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed) then\n",
              "		elseif not swim and (t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed)) then -- [ElysiumDiving]\n"),
         hunk(C, "	rate = math.clamp(rate, 0.6, range and move.f[1] / range.startup[1] or 1.25)\n", "	if swim then rate *=", "Fight.Rate\n"),

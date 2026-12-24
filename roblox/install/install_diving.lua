@@ -4502,9 +4502,9 @@ function attack(f, kind)
 	local swim = f.char:GetAttribute("Swim") -- [ElysiumDiving] "top": both arms keep the head up; "under": light blows only, slower
 	if swim and (swim == "top" or kind ~= "Light") then return false end -- [ElysiumDiving] end
 ]=] }, { [=[
-		if airborne(f) and set.Air then
+		if inAir and set.Air then
 ]=], [=[
-		if not swim and airborne(f) and set.Air then -- [ElysiumDiving]
+		if not swim and inAir and set.Air then -- [ElysiumDiving]
 ]=] }, { [=[
 		elseif t <= (f.dashAttackUntil or 0) or (f.sprinting and flatSpeed(f) >= ACFG.Input.SprintAttackSpeed) then
 ]=], [=[
