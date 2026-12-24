@@ -19,9 +19,10 @@ TRIANGLES = 20_000  # the most Studio takes for one mesh
 
 # Every template: `from` = the built models whose meshes it holds {model: what their meshes are called in it}, `values` = its attributes.
 # `hit` = the body a blade can strike, in studs round the root (CombatServer SpawnDummy). BodyTag CreatureBody = moved by the creature service, not worn by a host.
+# `renamed` = {near mesh as built: its name in the template}: a worn mesh called Head makes the engine see two joints that move the host's Head.
 # `shapes` = {mesh as built: Shape}: only one shape shows at a time. `also` = the same body once more under another name, with these values changed.
 CREATURES = {
-    "FieldKeeper": {"from": {"FieldKeeper": ""}, "also": {"FieldKeeperCrawl": {"BodyTag": "CreatureBody"}},
+    "FieldKeeper": {"from": {"FieldKeeper": ""}, "renamed": {"Head": "ShellHead"}, "also": {"FieldKeeperCrawl": {"BodyTag": "CreatureBody"}},
                     "values": {"DisplayName": "Keeper", "BodyTag": "KeeperBody", "Weapon": "KeeperTendrils",
                                "HitRadius": 1.8, "HitBelow": 2.7, "HitAbove": 5.2, "HitBack": .8, "MidFrom": 45, "FarFrom": 100}},
     "Clinger": {"from": {"Clinger": "", "ClingerFed": "Fed"}, "shapes": {"Body": "Body", "Rolled": "Rolled", "FedBody": "FedBody", "FedRolled": "FedRolled"},
@@ -89,7 +90,8 @@ local function rootBone(mesh)
 end
 local function seat(id, body, def)
 	for name, p in pairs(def.pieces) do
-		local mesh = body:FindFirstChild(name)
+		local mesh = body:FindFirstChild(name) or body:FindFirstChild(p.old or name) -- filed before it was renamed
+		mesh.Name = name
 		local root = rootBone(mesh)
 		if root then
 			local rest = root:Inverse()
@@ -231,7 +233,7 @@ def pieces(name: str, folders: list[Path], built: dict):
             stem = f"{model}_{near}"
             fields = {"mesh": json.dumps(p["mesh"]), "size": vector(p["size"]), "centre": vector(p["centre"]), "bones": p["bones"], "detail": json.dumps(p["detail"])}
             if near != piece:
-                fields["near"] = json.dumps(called + near)
+                fields["near"] = json.dumps(what.get("renamed", {}).get(called + near, called + near))
             if shape := what.get("shapes", {}).get(called + near):
                 fields["shape"] = json.dumps(shape)
             if stem in PLAIN:
@@ -240,7 +242,10 @@ def pieces(name: str, folders: list[Path], built: dict):
                 fields["shadow"] = "true"
             if picture := next((x for x in (f"{stem}_Emissive", f"{stem}_Color" if PLAIN.get(stem) == "Veil" else "") if x in pictures), None):
                 fields["picture"] = json.dumps(picture)
-            yield called + piece, fields
+            final = what.get("renamed", {}).get(called + near)
+            if final:
+                fields["old"] = json.dumps(called + piece)
+            yield (final + piece[len(near):] if final else called + piece), fields
 
 
 def table(values: dict) -> str:

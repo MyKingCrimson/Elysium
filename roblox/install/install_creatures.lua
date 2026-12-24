@@ -13,9 +13,9 @@ local CREATURES = {
 			Body = { mesh = "FieldKeeper_Body", size = Vector3.new(6.5195, 8.8796, 5.5265), centre = Vector3.new(-0.1276, 1.4007, 0.9364), bones = 101, detail = "Near", shadow = true },
 			BodyMid = { mesh = "FieldKeeper_BodyMid", size = Vector3.new(6.5195, 8.8796, 5.5265), centre = Vector3.new(-0.1276, 1.4007, 0.9364), bones = 101, detail = "Mid", near = "Body", shadow = true },
 			BodyFar = { mesh = "FieldKeeper_BodyFar", size = Vector3.new(6.5195, 8.8796, 5.5265), centre = Vector3.new(-0.1276, 1.4007, 0.9364), bones = 101, detail = "Far", near = "Body" },
-			Head = { mesh = "FieldKeeper_Head", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Near", shadow = true, picture = "FieldKeeper_Head_Emissive" },
-			HeadMid = { mesh = "FieldKeeper_HeadMid", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Mid", near = "Head", shadow = true, picture = "FieldKeeper_Head_Emissive" },
-			HeadFar = { mesh = "FieldKeeper_HeadFar", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Far", near = "Head", picture = "FieldKeeper_Head_Emissive" },
+			ShellHead = { mesh = "FieldKeeper_Head", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Near", shadow = true, picture = "FieldKeeper_Head_Emissive", old = "Head" },
+			ShellHeadMid = { mesh = "FieldKeeper_HeadMid", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Mid", near = "ShellHead", shadow = true, picture = "FieldKeeper_Head_Emissive", old = "HeadMid" },
+			ShellHeadFar = { mesh = "FieldKeeper_HeadFar", size = Vector3.new(3.028, 2.8408, 3.368), centre = Vector3.new(-0.0762, 1.8804, -0.872), bones = 47, detail = "Far", near = "ShellHead", picture = "FieldKeeper_Head_Emissive", old = "HeadFar" },
 		},
 	},
 	Clinger = {
@@ -173,7 +173,8 @@ local function rootBone(mesh)
 end
 local function seat(id, body, def)
 	for name, p in pairs(def.pieces) do
-		local mesh = body:FindFirstChild(name)
+		local mesh = body:FindFirstChild(name) or body:FindFirstChild(p.old or name) -- filed before it was renamed
+		mesh.Name = name
 		local root = rootBone(mesh)
 		if root then
 			local rest = root:Inverse()

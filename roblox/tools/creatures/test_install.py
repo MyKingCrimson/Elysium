@@ -128,10 +128,12 @@ local ids = {}
 for picture in names do table.insert(ids, picture .. " = 7") end
 assert(#ids == 10, #ids .. " pictures")
 INSTALL = string.gsub(INSTALL, "local PICTURES = {[^}]*}", "local PICTURES = { " .. table.concat(ids, ", ") .. " }")
+RS.Creatures.FieldKeeper.ShellHeadMid.Name = "HeadMid" -- as it was filed on Dec 24
 local second = run()
+assert(RS.Creatures.FieldKeeper:FindFirstChild("ShellHeadMid") and not RS.Creatures.FieldKeeper:FindFirstChild("HeadMid"))
 has(second, "the filed body stays")
 assert(not string.find(second, "PICTURE MISSING"), second)
-for _, name in { "FieldKeeper", "FieldKeeperCrawl" } do assert(RS.Creatures[name].HeadFar.SurfaceAppearance.EmissiveMaskContent == 7) end
+for _, name in { "FieldKeeper", "FieldKeeperCrawl" } do assert(RS.Creatures[name].ShellHeadFar.SurfaceAppearance.EmissiveMaskContent == 7) end
 assert(RS.Creatures.Cradle.VeilMid.SurfaceAppearance.ColorMapContent == 7 and RS.Creatures.Cradle.Veil.Transparency == 0)
 local report = run()
 has(report, "NPCs tab: already patched")
@@ -158,7 +160,7 @@ end
 local copies = 0
 for _, c in rig:GetChildren() do if c.Name == "FieldKeeper" then copies += 1 end end
 assert(welds == 6 and copies == 1 and tagged.KeeperBody == body and far < 1e-3, "meshes off by " .. far)
-RS.Creatures.FieldKeeper.Head:SetAttribute("Rest", nil)
+RS.Creatures.FieldKeeper.ShellHead:SetAttribute("Rest", nil)
 assert(not pcall(CV.attach, rig, "FieldKeeper") and rig:FindFirstChild("FieldKeeper") == body, "a failed attach must leave the old body")
 print("ok: " .. welds .. " meshes, off by at most " .. far)
 '''
