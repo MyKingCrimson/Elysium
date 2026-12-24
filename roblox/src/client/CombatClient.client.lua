@@ -820,7 +820,7 @@ end
 
 -- How much of a step is left before the walker stands `Gap` from somebody in the way (AnimConfig.Step).
 -- Great creatures are left to the ray: their root lies deep inside them.
-local STEP = ACFG.Step
+local STEP, RUNOUT = ACFG.Step, ACFG.Step.RunOut
 local bodyParams = OverlapParams.new()
 bodyParams.FilterType = Enum.RaycastFilterType.Exclude
 local function stopAtBodies(char, from, dir, dist, move)
@@ -858,6 +858,15 @@ RunService.Heartbeat:Connect(function(dt)
 		if math.abs(d) > 1e-4 then
 			local look = root.CFrame.LookVector
 			add += Vector3.new(look.X, 0, look.Z).Unit * d
+		end
+		-- an attack out of a run does not stop dead: what is left of the speed runs out after the blow
+		if p.move and p.move.kind == "sprint" then
+			local from = p.clip.marks.HitEnd - 1
+			local left = 1 - math.clamp((frame - from) / RUNOUT.Frames, 0, 1)
+			local gone = (1 - left * left * left) * RUNOUT.Speed * RUNOUT.Frames / FPS / 3
+			local look = root.CFrame.LookVector
+			add += Vector3.new(look.X, 0, look.Z).Unit * (gone - (p.ranOut or 0))
+			p.ranOut = gone
 		end
 	end
 	-- slides: block push, stagger, knockback

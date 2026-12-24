@@ -93,6 +93,7 @@ C.Step = {
 		Dagger3 = 2.5, DaggerKick = 2.5, Silat3 = 2.4, SilatSprint = 2.7, Kali3 = 2.8, KaliRedonda = 2.6, Spear2 = 1.8,
 		Brawl2 = 2.7, MuayTeep = 2.5, Fist2 = 2.7, Fist3 = 2.5, FistHeavy = 2.6,
 	},
+	RunOut = { Speed = 14, Frames = 15 }, -- (proposed) studs/s a running attack still has as the blow ends, and the frames in which it fades
 	Beside = 1.5, -- a body whose middle lies further beside the way than this doesn't stop it
 	Height = 4, -- nor does one this far above or below
 }
