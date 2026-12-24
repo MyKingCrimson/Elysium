@@ -4,6 +4,11 @@ import os, subprocess, sys, tempfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, '..', '..', 'src', 'shared')
 read = lambda *p: open(os.path.join(*p), encoding='utf-8').read()
+def source(name):
+    """A module's text; pictures that still have to be uploaded get a made-up number, so that their schools are drawn."""
+    import re
+    text, n = read(SRC, name + '.lua'), iter(range(900000001, 900000099))
+    return re.sub(r'(\t\w+ = )0(, -- \[\w+\.png\])', lambda m: m[1] + str(next(n)) + m[2], text) if name == 'StrikeData' else text
 def quote(s):
     n = 1
     while ']' + '=' * n + ']' in s: n += 1
@@ -12,6 +17,7 @@ def splashes(root):
     """Luau that puts the blood splash meshes (joints only) in the stand-in place."""
     import json
     data = json.load(open(os.path.join(root, 'models', 'strikefx', 'out', 'blood', 'splashes.json')))
+    data.update(json.load(open(os.path.join(root, 'models', 'strikefx', 'out', 'combo', 'sheet.json'))))
     out = ['local assets = M.new("Folder") assets.Name = "StrikeAssets" assets.Parent = storage']
     for name, m in data.items():
         out.append('M.skinned(%r, {%s}, {%s}).Parent = assets' % (name, ','.join('"%s"' % b for b in m['bones']), ','.join('{%g,%g,%g}' % tuple(p) for p in m['rest'])))
@@ -22,8 +28,8 @@ parts = ['local M = (function()\n' + read(HERE, 'mock.luau') + '\nend)()',
          'local loaded, sources = {}, {}',
          'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) '
          'local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end']
-for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeData', 'StrikeSchools', 'StrikeFX'):
-    parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(read(SRC, name + '.lua'))))
+for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
+    parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(source(name))))
 parts += [splashes(os.path.join(HERE, '..', '..')), 'M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal() -- read when the modules load',
           'local fx = env.require(storage:FindFirstChild("StrikeFX"))',
           'local scenario = setfenv(assert(loadstring(%s, "=scenario")), env)' % quote(read(HERE, 'scenario.luau')),

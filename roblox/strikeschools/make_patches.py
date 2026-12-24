@@ -12,6 +12,8 @@ spec = importlib.util.spec_from_file_location('mp', os.path.join(REPO, 'roblox',
 mp = importlib.util.module_from_spec(spec); spec.loader.exec_module(mp)
 
 NEW = [
+    ('ReplicatedStorage.StrikeComboData', 'ModuleScript', 'roblox/src/shared/StrikeComboData.lua'),
+    ('ReplicatedStorage.StrikeCombos', 'ModuleScript', 'roblox/src/shared/StrikeCombos.lua'),
     ('ReplicatedStorage.StrikeData', 'ModuleScript', 'roblox/src/shared/StrikeData.lua'),
     ('ReplicatedStorage.StrikeSchools', 'ModuleScript', 'roblox/src/shared/StrikeSchools.lua'),
     ('ReplicatedStorage.StrikeFX', 'ModuleScript', 'roblox/src/shared/StrikeFX.lua'),

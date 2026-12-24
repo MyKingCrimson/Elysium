@@ -6,16 +6,17 @@ HERE = os.path.dirname(os.path.abspath(__file__)); RB = os.path.join(HERE, '..',
 a = argparse.ArgumentParser(); a.add_argument('school'); a.add_argument('out'); a.add_argument('--q', type=int, default=3); a.add_argument('--night', action='store_true')
 a.add_argument('--view', default=''); a.add_argument('--t', default='0,0.05,0.1,0.18,0.25,0.35,0.45,0.6'); a.add_argument('--fps', type=int, default=60); a.add_argument('--movie', action='store_true')
 a.add_argument('--stab', action='store_true', help='a spear thrust instead of a cut, at 1.3 s when the arm is at rest: contact is --t 0.88')
+a.add_argument('--grey', action='store_true')
 o = a.parse_args(); SCENE = os.environ.get('SCENE', '/tmp/fx3'); LUAU = os.environ.get('LUAU', '/tmp/luau/luau')
 src = os.path.join(RB, 'tools', 'strikepreview', 'scene3d')
 for f in ('scene.js', 'game.js', 'i.html'): shutil.copy(os.path.join(src, f), SCENE)
 os.makedirs(os.path.join(SCENE, 'tex'), exist_ok=True)
 outs = os.path.join(RB, 'models', 'strikefx', 'out')
-for d in (outs, os.path.join(outs, 'schools')):
+for d in (outs, os.path.join(outs, 'schools'), os.path.join(outs, 'combo')):
     for f in os.listdir(d):
         if f.endswith('.png'): shutil.copy(os.path.join(d, f), os.path.join(SCENE, 'tex'))
-blood = o.school == 'blood'; mode = 'bloodf' if blood else 'plain'
-frames = int((4.6 if blood else 1.7) * o.fps)
+blood = o.school != 'plain'; mode = 'bloodf' if blood else 'plain' # every school is drawn as a whole combo: hits at 0.57, 1.37 and 2.17 s
+frames = int((4.9 if blood else 1.7) * o.fps)
 pathfile = os.path.join(SCENE, 'path_%s_%d.json' % (mode, o.fps)); shot = os.path.join(HERE, 'shot.js')
 if not os.path.exists(pathfile): subprocess.check_call(['node', shot, SCENE, 'path', mode, str(frames), str(o.fps), pathfile])
 path = json.load(open(pathfile))
@@ -27,6 +28,11 @@ if o.stab: # the point drives 2.6 studs along the shaft, at the chest
     for f in range(frames):
         k = min(max((f / o.fps - 1.3) / .1334, 0), 1); x = .3 + 2.6 * k * k * (3 - 2 * k)
         path.append([x, 3.3, 1.2, x + 3.4, 3.7, .7])
+def source(name):
+    """A module's text; pictures that still have to be uploaded get a made-up number, so that their schools are drawn."""
+    import re
+    text, n = read(SRC, name + '.lua'), iter(range(900000001, 900000099))
+    return re.sub(r'(\t\w+ = )0(, -- \[\w+\.png\])', lambda m: m[1] + str(next(n)) + m[2], text) if name == 'StrikeData' else text
 def quote(s):
     n = 1
     while ']' + '=' * n + ']' in s: n += 1
@@ -36,16 +42,18 @@ def splashes(root):
     """Luau that puts the blood splash meshes (joints only) in the stand-in place."""
     import json
     data = json.load(open(os.path.join(root, 'models', 'strikefx', 'out', 'blood', 'splashes.json')))
+    data.update(json.load(open(os.path.join(root, 'models', 'strikefx', 'out', 'combo', 'sheet.json'))))
     out = ['local assets = M.new("Folder") assets.Name = "StrikeAssets" assets.Parent = storage']
     for name, m in data.items():
         out.append('M.skinned(%r, {%s}, {%s}).Parent = assets' % (name, ','.join('"%s"' % b for b in m['bones']), ','.join('{%g,%g,%g}' % tuple(p) for p in m['rest'])))
     return '\n'.join(out)
-shutil.copy(os.path.join(outs, 'blood', 'splashes.json'), SCENE)
+skins = json.load(open(os.path.join(outs, 'blood', 'splashes.json'))); skins.update(json.load(open(os.path.join(outs, 'combo', 'sheet.json'))))
+json.dump(skins, open(os.path.join(SCENE, 'splashes.json'), 'w'))
 T = os.path.join(HERE, '..', 'test'); SRC = os.path.join(RB, 'src', 'shared')
 parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local env = setmetatable(M.env, { __index = getfenv() })', 'local storage = M.service("ReplicatedStorage")', 'local loaded, sources = {}, {}',
   'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end']
-for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeData', 'StrikeSchools', 'StrikeFX'):
-    parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(read(SRC, name + '.lua'))))
+for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
+    parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(source(name))))
 eye = {'': (-3, 6.6, 14.5), 'behind': (-7.5, 5.2, 3.2), 'side': (4.5, 4.5, 16)}[o.view] if not blood else {'': (-2.2, 7.4, 18.5), 'behind': (-11, 7.2, 4.6), 'side': (4.5, 4.5, 16)}[o.view]
 opt = 'math.randomseed(5) local OPT = { fps=%d, quality=%d, clock=%d, school=%r, eye=M.vec(%g,%g,%g), look=M.vec(2,3.5,0), swings={%s}, path={%s} }' % (o.fps, o.q, 23 if o.night else 12, o.school, *eye, ','.join(swings), ','.join('{%s}' % ','.join('%g' % v for v in p) for p in path))
 parts += [splashes(RB), 'M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()', 'local fx = env.require(storage:FindFirstChild("StrikeFX"))', opt,
@@ -54,7 +62,7 @@ f = os.path.join(tempfile.mkdtemp(), 'r.luau'); open(f, 'w').write('\n'.join(par
 r = subprocess.run([LUAU, f], capture_output=True, text=True)
 lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]
 if len(lines) < len(path): sys.exit(r.stdout[-1500:] + r.stderr[-1500:])
-ids = {'rbxassetid://' + i: n for i, n in re.findall(r'(\d{9,}), -- \[([\w.]+)', read(SRC, 'StrikeData.lua'))}
+ids = {'rbxassetid://' + i: n for i, n in re.findall(r'(\d{9,}), -- \[([\w.]+)', source('StrikeData'))}
 name = '%s%s_q%d_%s%s' % (o.school, '_stab' if o.stab else '', o.q, 'night' if o.night else 'day', '_' + o.view if o.view else '')
 open(os.path.join(SCENE, 'g_%s.json' % name), 'w').write('{"fps":%d,"stick":%s,"tex":%s,"frames":[%s]}' % (o.fps, json.dumps(path if o.stab else None), json.dumps(ids), ',\n'.join(lines)))
 os.makedirs(o.out, exist_ok=True)

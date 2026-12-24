@@ -34,13 +34,14 @@ V.__div = function(a, b) return vec(a.X / b, a.Y / b, a.Z / b) end
 local Vector3 = { new = vec, zero = vec(), xAxis = vec(1), yAxis = vec(0, 1), zAxis = vec(0, 0, 1) }
 
 local C = {}
-local function cf(p, x, y, z) return setmetatable({ Position = p, XVector = x, YVector = y, ZVector = z, UpVector = y, LookVector = -z, kind = "CFrame" }, C) end
+local function cf(p, x, y, z) return setmetatable({ Position = p, XVector = x, YVector = y, ZVector = z, UpVector = y, RightVector = x, LookVector = -z, kind = "CFrame" }, C) end
 C.__index = function(a, k)
 	if k == "Rotation" then return cf(vec(), a.XVector, a.YVector, a.ZVector) end
 	if k == "Inverse" then return function(c)
 		local x, y, z = c.XVector, c.YVector, c.ZVector
 		return cf(vec(-c.Position:Dot(x), -c.Position:Dot(y), -c.Position:Dot(z)), vec(x.X, y.X, z.X), vec(x.Y, y.Y, z.Y), vec(x.Z, y.Z, z.Z))
 	end end
+	if k == "PointToObjectSpace" then return function(c, v) return c:Inverse() * v end end
 	if k == "ToObjectSpace" then return function(c, d) return c:Inverse() * d end end
 	return nil
 end
@@ -71,6 +72,7 @@ CFrame.fromEulerAnglesXYZ = CFrame.Angles
 
 local K = {}
 local function colour(r, g, b)
+	r, g, b = r or 0, g or 0, b or 0
 	for _, c in { r, g, b } do if c < 0 or c > 1 then error("colour outside 0..1", 3) end end
 	return setmetatable({ R = r, G = g, B = b, kind = "Color3" }, K)
 end
@@ -205,7 +207,7 @@ ground.Anchored = true
 ground.Color = colour(0.4, 0.5, 0.3)
 calls.Raycast = function(_, origin, dir)
 	if dir.Y < 0 and origin.Y > 0 and origin.Y + dir.Y <= 0 then
-		return { Position = vec(origin.X, 0, origin.Z), Normal = vec(0, 1), Instance = ground, Material = "Grass" }
+		return { Position = vec(origin.X, 0, origin.Z), Normal = vec(0, 1), Instance = ground, Material = "Material.Grass" }
 	end
 	return nil
 end

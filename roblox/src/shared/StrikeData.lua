@@ -1,9 +1,11 @@
 --!strict
 -- Purpose: every number and colour of the strike effects (sword wind, blood, cracks in walls and floors), read by StrikeFX.
--- Dependencies: ElysiumTheme (colours, through the world tone).
+-- Dependencies: StrikeComboData, ElysiumTheme (colours, through the world tone).
 -- Public: the config table: Range, Assets, Colors, Trail, Ribbon, Crescent, Wind, Contact, Schools, Blood, Crack, Debris.
 
 local Theme = require((script.Parent :: Instance):WaitForChild("ElysiumTheme")) :: any
+
+local ComboRows = require((script.Parent :: Instance):WaitForChild("StrikeComboData")) :: any
 
 local StrikeData = {
 	-- nothing is drawn for a strike further than this from the camera
@@ -34,6 +36,13 @@ local StrikeData = {
 		SeaStrikeFoam = 134722898771108, -- [sea_strike_foam.png] foam lace on the ground
 		SeaStrikeDrop = 95708489313014, -- [sea_strike_drop.png] torn drop of a splash
 		HolyStrikeShaft = 103715762922881, -- [holy_strike_shaft.png] soft shaft of light
+		-- The combo strikes, made by roblox/models/strikefx/combo_textures.py (out/combo). While one is 0 its school keeps the older look.
+		FireStrikeLickA = 0, -- [fire_strike_lick_a.png] 8x8 flipbook of a simulated flame, in its own colours
+		FireStrikeLickB = 0, -- [fire_strike_lick_b.png]
+		FireStrikeGround = 0, -- [fire_strike_ground.png] the same for a flame that keeps burning
+		SeaStrikeSkin = 0, -- [sea_strike_skin.png] streaks and foam on the sheet of water; its clear parts show the mesh's colour
+		HolyStrikeWedge = 0, -- [holy_strike_wedge.png] one line of the Wholeness sign
+		HolyStrikeStar = 0, -- [holy_strike_star.png] the star in its middle
 	},
 
 	-- Colours of the strike look. Change them here for everyone, per weapon in Weapons, or per character with the
@@ -184,6 +193,9 @@ local StrikeData = {
 	-- Every { [0] = ... } table is by quality level: level 0 keeps one simple shape per school so it can still be told apart.
 	Schools = {
 		Attribute = "StrikeSchool",
+		-- "combo" = the strikes redesigned as whole combos (owner, Dec 24; rows in StrikeComboData, drawn by StrikeCombos),
+		-- "classic" = the looks below, one strike at a time. A workspace attribute of the name LookAttribute wins, so the two can be compared in Play.
+		Look = "combo", LookAttribute = "StrikeLook", Combo = ComboRows,
 		Order = { "fire", "storm", "sea", "holy", "blood" },
 		Far = 60, -- studs from the camera beyond which only the cut is drawn, in the school's colour
 		Remember = 0.35, -- seconds a finished swing still owns the hit that lands late

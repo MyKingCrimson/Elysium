@@ -23,7 +23,7 @@ local StrikeFX = {}
 
 type Effect = { step: (now: number, dt: number) -> boolean, done: () -> () }
 type Sampling = { trail: Trail, a0: Attachment, a1: Attachment, tips: { Vector3 }, bases: { Vector3 }, body: Model?, life: number, colours: Colours, ribbon: Ribbon?, school: Schools.Swing? }
-type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment } }
+type Ribbon = { body: { Beam }, rim: { Beam }, inner: { Attachment }, outer: { Attachment }, edge: { Attachment }, grain: number } -- grain = where a burning cut opens first
 type Swing = { tip: Vector3, base: Vector3, dir: Vector3?, thrust: boolean, at: number }
 type Colours = { body: Color3, rim: Color3, cut: any } -- cut = the school's Cut table, nil for a plain strike
 type Slot = { hit: Attachment, ground: Attachment, emitters: { [string]: ParticleEmitter } }
@@ -647,7 +647,7 @@ local function takeRibbon(): Ribbon?
 	local parent = ribbonParent()
 	local ribbon = table.remove(freeRibbons)
 	if not ribbon then
-		local made: Ribbon = { body = {}, rim = {}, inner = {}, outer = {}, edge = {} }
+		local made: Ribbon = { body = {}, rim = {}, inner = {}, outer = {}, edge = {}, grain = 0 }
 		for k = 1, RIB.Keys do
 			for _, list in { made.inner, made.outer, made.edge } do
 				local a = Instance.new("Attachment")
@@ -662,6 +662,7 @@ local function takeRibbon(): Ribbon?
 		end
 		ribbon = made
 	end
+	ribbon.grain = math.random() * 40
 	ribbonsAlive += 1
 	return ribbon
 end
@@ -709,6 +710,24 @@ local function keyFrame(at: Vector3, along: Vector3, blade: Vector3): CFrame?
 end
 
 -- Lays the ribbon on the swept path. u: 0 while live, then 0..1 while it dissolves; centre/shift spread and drift it.
+-- A cut that burns like paper (fire): holes open along it, each with a glowing lip and a charred edge. u runs 0 to 1.
+local BURN_KEYS = 9
+local function burnAway(beam: Beam, burn: any, alpha: number, s0: number, s1: number, u: number, grain: number)
+	local clear: { NumberSequenceKeypoint }, tint: { ColorSequenceKeypoint } = {}, {}
+	for k = 0, BURN_KEYS do
+		local t = k / BURN_KEYS
+		local s = lerp(s0, s1, t)
+		-- what is left of this spot's life; the ends of the cut go first
+		local rough = 0.5 + 0.3 * math.sin(s * burn.Grain * 6.3 + grain) + 0.2 * math.sin(s * burn.Grain * 17 + grain * 2.7)
+		local left = 0.2 + 0.65 * rough + 0.25 * math.sin(math.pi * s) - u * 1.15
+		local colour = if left < burn.LipWide then burn.Lip:Lerp(burn.Hot, math.clamp(1 - left / burn.LipWide, 0, 1)) elseif left < burn.CharWide then burn.Char else burn.Paper
+		clear[k + 1] = NumberSequenceKeypoint.new(t, if left <= 0 then 1 else alpha)
+		tint[k + 1] = ColorSequenceKeypoint.new(t, colour)
+	end
+	beam.Transparency = NumberSequence.new(clear)
+	beam.Color = ColorSequence.new(tint)
+end
+
 local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, strength: number, colours: Colours, u: number, centre: Vector3?, shift: Vector3)
 	if #tips < 2 then return end
 	-- few samples (a fast swing, a slow frame rate): use them as they are, so the curves bend through the blade's
@@ -778,10 +797,15 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 			f0 = math.clamp((u - 0.4) / 0.6, 0, 1)
 			f1 = f0
 		end
+		local burns = cut ~= nil and cut.Burn ~= nil and u > 0
 		for _, beam in { body, rim } do
 			beam.CurveSize0, beam.CurveSize1 = c0, c1
 			local a = if beam == body then bodyAlpha else alpha
-			beam.Transparency = NumberSequence.new(a + (1 - a) * f0, a + (1 - a) * f1)
+			if burns then
+				burnAway(beam, cut.Burn, a, s0, s1, u, ribbon.grain + (if beam == body then 0 else 1.7))
+			else
+				beam.Transparency = NumberSequence.new(a + (1 - a) * f0, a + (1 - a) * f1)
+			end
 		end
 		body.FaceCamera, rim.FaceCamera = false, false -- a gust may have used them before
 		if body.Texture ~= bodyImage then body.Texture = bodyImage end
@@ -794,8 +818,10 @@ local function layRibbon(ribbon: Ribbon, tips: { Vector3 }, bases: { Vector3 }, 
 		rim.Width0, rim.Width1 = widths[k] * rimShare, widths[k + 1] * rimShare
 		body.LightEmission = if cut then cut.Emission or RIB.LightEmission else RIB.LightEmission
 		rim.LightEmission = body.LightEmission
-		body.Color = ColorSequence.new(colours.body)
-		rim.Color = ColorSequence.new(colours.rim)
+		if not burns then
+			body.Color = ColorSequence.new(colours.body)
+			rim.Color = ColorSequence.new(colours.rim)
+		end
 		body.Enabled = true
 		rim.Enabled = level() > 0
 	end

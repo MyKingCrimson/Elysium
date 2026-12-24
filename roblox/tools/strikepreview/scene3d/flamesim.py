@@ -1,5 +1,5 @@
 # 2D burning-gas simulation -> 8x8 flipbook (1024 px, the size a Roblox ParticleEmitter takes). R = heat, G = soot.
-# usage: flamesim.py <seed> <lick|loop> <out.png>
+# usage: flamesim.py <seed> <lick|loop> <out.png> [steps between pictures: 4, the game's licks use 2 so that all 64 pictures burn]
 import sys,numpy as np
 from scipy.fft import dctn,idctn
 from scipy.ndimage import map_coordinates,gaussian_filter,zoom
@@ -9,7 +9,7 @@ g=np.random.default_rng(seed);W,H=192,192;Y,X=np.mgrid[0:H,0:W].astype(float)
 u=np.zeros((H,W));v=u.copy();T=u.copy();S=u.copy();dt=1.
 k=2*np.cos(np.pi*np.arange(W)/W)[None]+2*np.cos(np.pi*np.arange(H)/H)[:,None]-4;k[0,0]=1
 adv=lambda f,bx,by:map_coordinates(f,[by,bx],order=1,mode='constant')
-frames=[];N=64;SUB=4;pre=130 if kind=='lick' else 160;tot=pre+N*SUB
+frames=[];N=64;SUB=4;KEEP=int(sys.argv[4]) if len(sys.argv)>4 else SUB;pre=130 if kind=='lick' else 160;tot=pre+N*SUB
 ph=g.uniform(0,6.3,8);lean=g.uniform(-.35,.35)
 for i in range(tot+(64 if kind=='loop' else 0)):
     p=max(0,i-pre)/(N*SUB)
@@ -30,7 +30,7 @@ for i in range(tot+(64 if kind=='loop' else 0)):
     u*=.994;v*=.994
     bx,by=X-dt*(u+.05*(X-W/2)*-.16),Y-dt*(v+1.5+.5*Y/H);u,v,T,S=adv(u,bx,by),adv(v,bx,by),adv(T,bx,by),adv(S,bx,by)
     cool=.0040+.0085*(Y/H)+(0 if kind=='loop' else .010*np.clip(p*1.6-.45,0,1));T=np.clip(T-cool-.004*T**3,0,1);S=np.clip(S*.985+.004*(T>.05)*(T<.35),0,1)
-    if i>=pre and (i-pre)%SUB==SUB-1:frames.append((T.copy(),S.copy()))
+    if i>=pre and (i-pre)%KEEP==KEEP-1:frames.append((T.copy(),S.copy()))
 if kind=='loop':
     F=frames[:N]
     for q in range(16):

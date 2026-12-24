@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: what a school of magic adds to a sword strike (client): fire, storm, sea, holy light or blood on top of the white cut that StrikeFX draws.
--- Dependencies: StrikeData (Schools: every number and colour), ObjectPool; StrikeFX calls it and lends it its loop, folder and rays.
+-- Dependencies: StrikeData (Schools: every number and colour), StrikeCombos (the strikes drawn as whole combos), ObjectPool; StrikeFX calls it and lends it its loop, folder and rays.
 -- Public: init(host), rowOf(body), begin(body, strength, tip), feed(swing, tip, base), finish(swing), hit(attacker, target, position, blow, strength, finisher, bright),
 --   allowFlash(body?), reduced(), stats(), stop().
 
@@ -10,7 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local CFG = require(ReplicatedStorage:WaitForChild("StrikeData"))
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool"))
+local StrikeCombos = require(ReplicatedStorage:WaitForChild("StrikeCombos"))
 local DATA = CFG.Schools
+local COMBO = DATA.Combo :: { [string]: any }
 local ASSETS, STAND_IN = CFG.Assets :: { [string]: any }, CFG.Schools.StandIn :: { [string]: string }
 local ROWS = DATA.Rows :: { [string]: any }
 local UP = Vector3.yAxis
@@ -56,9 +58,9 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar" }
 local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
-local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 4, 0.98 -- how long, studs per image, images side by side, how clear
+local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 5, 0.98 -- how long, studs per image, images side by side, how clear
 
 ---------------------------------------------------------------------------
 -- Helpers
@@ -184,6 +186,7 @@ local function takeLink(texture: string?, colour: Color3, emission: number, z: n
 	beam.CurveSize0, beam.CurveSize1 = 0, 0
 	beam.TextureSpeed = 0
 	beam.TextureLength = 1
+	beam.Brightness = 1
 	beam:SetTextureOffset(0)
 	beam.Enabled = false
 	link.a0.Parent = parent
@@ -247,7 +250,7 @@ local function lay(links: { Link }, points: { Vector3 }, curved: boolean, width:
 	end
 end
 
-local FLIPBOOK = { [2] = Enum.ParticleFlipbookLayout.Grid2x2, [4] = Enum.ParticleFlipbookLayout.Grid4x4 }
+local FLIPBOOK = { [2] = Enum.ParticleFlipbookLayout.Grid2x2, [4] = Enum.ParticleFlipbookLayout.Grid4x4, [8] = Enum.ParticleFlipbookLayout.Grid8x8 }
 
 local function emitterOf(node: Node, key: string, spec: any): ParticleEmitter?
 	local made = node.emitters[key]
@@ -260,14 +263,21 @@ local function emitterOf(node: Node, key: string, spec: any): ParticleEmitter?
 	e.Rate = 0
 	e.Texture = texture
 	e.LightEmission = spec.Emission
-	e.LightInfluence = 0
+	e.LightInfluence = if spec.Lit then 1 else 0
 	e.Lifetime = NumberRange.new(spec.Life[1], spec.Life[2])
 	e.Speed = NumberRange.new(spec.Speed[1], spec.Speed[2])
 	e.SpreadAngle = Vector2.new(spec.Spread, spec.Spread)
 	e.Drag = spec.Drag or 0
 	e.ZOffset = spec.ZOffset or 0
 	e.EmissionDirection = Enum.NormalId.Top
-	e.Transparency = NumberSequence.new({
+	e.Brightness = spec.Bright or 1
+	-- Hold: a flipbook that burns out by itself is only let in and out
+	e.Transparency = NumberSequence.new(if spec.Hold then {
+		NumberSequenceKeypoint.new(0, 1),
+		NumberSequenceKeypoint.new(0.08, spec.Alpha[1]),
+		NumberSequenceKeypoint.new(0.8, spec.Alpha[2]),
+		NumberSequenceKeypoint.new(1, 1),
+	} else {
 		NumberSequenceKeypoint.new(0, spec.Alpha[1]),
 		NumberSequenceKeypoint.new(0.6, lerp(spec.Alpha[1], spec.Alpha[2], 0.5)),
 		NumberSequenceKeypoint.new(1, 1),
@@ -277,7 +287,7 @@ local function emitterOf(node: Node, key: string, spec: any): ParticleEmitter?
 	for i, colour in colours do table.insert(keys, ColorSequenceKeypoint.new((i - 1) / math.max(1, #colours - 1), colour)) end
 	if #keys == 1 then table.insert(keys, ColorSequenceKeypoint.new(1, colours[1])) end
 	e.Color = ColorSequence.new(keys)
-	if spec.Velocity then e.Orientation = Enum.ParticleOrientation.VelocityParallel end
+	if spec.Velocity then e.Orientation = Enum.ParticleOrientation.VelocityParallel elseif spec.Upright then e.Orientation = Enum.ParticleOrientation.FacingCameraWorldUp end
 	-- the flipbook only applies to the real sheet, not to a stand-in image
 	if spec.Flipbook and (ASSETS[spec.Asset] or 0) > 0 then
 		e.FlipbookLayout = FLIPBOOK[spec.Flipbook]
@@ -867,7 +877,8 @@ local function shapeOf(name: string): Shape?
 	return shape
 end
 
-local function takeSkin(template: MeshPart, colour: Color3, material: Enum.Material, shine: number): Skin
+local function takeSkin(template: MeshPart, colour: Color3, material: Enum.Material, shine: number, read: ((part: Instance) -> { Bone })?): Skin
+	local bonesIn = read or bonesOf
 	local pool = skinPools[template]
 	if not pool then
 		pool = ObjectPool.new(function(): Instance
@@ -886,8 +897,8 @@ local function takeSkin(template: MeshPart, colour: Color3, material: Enum.Mater
 	part.Material = material
 	part.Reflectance = shine
 	part.Parent = holderPart()
-	local bones, turn = bonesOf(part), {}
-	for k, bone in bonesOf(template) do turn[k] = template.CFrame:ToObjectSpace(bone.WorldCFrame).Rotation end
+	local bones, turn = bonesIn(part), {}
+	for k, bone in bonesIn(template) do turn[k] = template.CFrame:ToObjectSpace(bone.WorldCFrame).Rotation end
 	return { part = part, bones = bones, turn = turn }
 end
 
@@ -1096,6 +1107,19 @@ elements.Blood = {
 }
 
 ---------------------------------------------------------------------------
+-- The strikes drawn as whole combos: StrikeCombos adds its elements and uses the pieces above
+---------------------------------------------------------------------------
+local function lendPieces()
+	StrikeCombos.install({
+		host = host, lay = lay, takeLink = takeLink, giveAll = giveAll, burst = burst, shine = shine, claim = claim, release = release, image = image, isNight = isNight,
+		rootOf = rootOf, homeOf = homeOf, broken = broken, groundCard = groundCard, takeSkin = takeSkin, giveSkin = giveSkin, pool = ObjectPool.new,
+		uploaded = function(name: string): boolean return (ASSETS[name] or 0) > 0 end,
+		assets = function(): Instance return ReplicatedStorage:FindFirstChild(CFG.Crescent.Folder) or ReplicatedStorage end,
+		isMe = function(body: Model): boolean return player ~= nil and body == player.Character end,
+	}, elements)
+end
+
+---------------------------------------------------------------------------
 -- What StrikeFX calls
 ---------------------------------------------------------------------------
 -- Draws every image and blood mesh once, so that the first strike with a school already looks right.
@@ -1119,6 +1143,9 @@ local function warmUp()
 				table.insert(skins, { template = template, skin = takeSkin(template, Color3.new(), Enum.Material.SmoothPlastic, 0) })
 			end
 		end
+	end
+	for _, template in StrikeCombos.warm(COMBO) do
+		table.insert(skins, { template = template, skin = takeSkin(template, Color3.new(), Enum.Material.SmoothPlastic, 0) })
 	end
 	local t0 = os.clock()
 	host.run({
@@ -1151,6 +1178,7 @@ end
 
 function StrikeSchools.init(lent: Host)
 	host = lent
+	lendPieces()
 	local last = -math.huge
 	player.CharacterAdded:Connect(function(body)
 		if os.clock() - last < WARM_AGAIN then return end
@@ -1164,7 +1192,10 @@ end
 -- The school row a body strikes with, or nil for a plain strike.
 function StrikeSchools.rowOf(body: Model?): any
 	local id = body and body:GetAttribute(DATA.Attribute)
-	return if type(id) == "string" then ROWS[id] else nil
+	if type(id) ~= "string" then return nil end
+	local combo = COMBO[id]
+	if combo and (workspace:GetAttribute(DATA.LookAttribute) or DATA.Look) == "combo" and StrikeCombos.ready(combo) then return combo end
+	return ROWS[id]
 end
 
 -- A swing starts. Plain strikes get a record too: the flash gate counts one flash per swing.
@@ -1229,6 +1260,7 @@ end
 
 -- After StrikeFX has ended every running effect (their done() gives everything back).
 function StrikeSchools.stop()
+	StrikeCombos.stop()
 	beamPool:destroy()
 	for _, pool in skinPools do pool:destroy() end
 	table.clear(skinPools)
