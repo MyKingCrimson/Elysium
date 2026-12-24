@@ -196,7 +196,7 @@ Config.Stones = {
 	{ x = 19925, z = 400, r = 30 }, { x = 19850, z = 260, r = 12 }, { x = 20260, z = 180, r = 10 },
 }
 -- White water that lies close round a stone or a hull: how many at once and how often, by quality level 0..3.
-Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100, Lift = 0.35, Around = 28, Width = 0.55 }
+Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100, Lift = 0.35, LiftFar = 0.0024, FarFrom = 1000, Before = { 30, 70 }, Around = 28, Width = 0.55 }
 -- Water torn off the crests by the wind: emitters by quality level, how far, from which foam on.
 Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
 	Texture = "rbxasset://textures/particles/smoke_main.dds" }

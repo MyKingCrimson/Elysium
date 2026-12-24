@@ -73,10 +73,17 @@ function SeaCollar.new(folder: Instance, lace: SurfaceAppearance, level: number)
 end
 
 -- half: half the length and half the width of what stands in the water. The ring lies on a circle or along a hull.
-local function lay(c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number)
+local function lay(c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number, lift: number, eye: Vector3?)
 	local s, k = math.sin(yaw), math.cos(yaw)
 	local hull = long > wide * 1.5
 	local middle = Sea.height(x, z, now)
+	if eye then -- far off, a crest in front of the stone hides its foot: the foam rides that crest
+		local dx, dz = eye.X - x, eye.Z - z
+		local far = math.sqrt(dx * dx + dz * dz)
+		for _, step in COLLAR.Before do
+			middle = math.max(middle, Sea.height(x + dx / far * step, z + dz / far * step, now))
+		end
+	end
 	local climb = math.clamp(1.5 + wide * 0.16, 1.5, 4.5)
 	for i = 0, AROUND do
 		local a = i / AROUND * math.pi * 2
@@ -91,7 +98,7 @@ local function lay(c: Collar, x: number, z: number, yaw: number, long: number, w
 			local px, pz = -s * along + k * side, -k * along - s * side
 			local y = if hull then Sea.height(x + px, z + pz, now) - middle else 0
 			local n = j * (AROUND + 1) + i + 1
-			c.spots[n] = Vector3.new(px, y + COLLAR.Lift + (if j == 0 and not hull then climb * (0.7 + 0.3 * math.sin(a * 7 + now * 1.3)) else 0), pz)
+			c.spots[n] = Vector3.new(px, y + lift + (if j == 0 and not hull then climb * (0.7 + 0.3 * math.sin(a * 7 + now * 1.3)) else 0), pz)
 			c.alphas[n] = POWER[j + 1] * power
 		end
 	end
@@ -130,7 +137,7 @@ function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes:
 		kept[n.key] = true
 		local c = self.made[n.key]
 		if c then
-			lay(c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power)
+			lay(c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power, COLLAR.Lift + math.max(n.d, 0) * COLLAR.LiftFar, if n.long == n.wide and n.d > COLLAR.FarFrom then eye else nil)
 		elseif not self.building[n.key] then
 			self.building[n.key] = true
 			task.spawn(function()
