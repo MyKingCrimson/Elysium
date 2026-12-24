@@ -51,7 +51,7 @@ local function strike(aim, reach, name)
 	go(MO.Strike.frames - MO.Strike.hit + 4, input)
 end
 local S = {
-	rest = function() mark("Looks out of its burrow") go(240, {}) mark("Follows a diver") for i = 1, 300 do local a = i / 300 * 2.4 step({ look = V(9 * math.sin(a), 4, -9 * math.cos(a)) }) end end,
+	rest = function() mark("Looks out of its burrow") go(780, {}) mark("Follows a diver") for i = 1, 300 do local a = i / 300 * 2.4 step({ look = V(9 * math.sin(a), 4, -9 * math.cos(a)) }) end end,
 	strike = function() go(70, { look = V(0, 4, -12) }) strike(V(0, 4, -11.5), 12, "Warning and strike") go(60, { look = V(0, 4, -12) }) end,
 	up = function() go(40, { look = V(0, 9, -5) }) strike(V(0, 9, -5), 10.5, "Strikes upward") go(40, {}) end,
 	behind = function() go(40, { look = V(0, 3, -9) }) strike(V(3, 3, 9), 10, "The diver is behind it") go(40, {}) end,
