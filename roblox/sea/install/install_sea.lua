@@ -1,0 +1,3481 @@
+-- Built by roblox/sea/install/build.py. Installs the sea.
+-- Command bar, Edit mode, on a COPY of the place. Safe to run twice.
+local UNDO = false
+local MODULES = {
+{ place = "ReplicatedStorage", name = "SeaConfig", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: every number of the sea: regions, waves, tide, shore, harbours, beaches (data only, no logic).
+-- Dependencies: none (plain numbers, so server, client and the offline tools read the same table).
+-- Public: the table below. Colours are in ElysiumTheme.Sea, not here. Lengths in studs, times in seconds.
+-- Directions are degrees the wave TRAVELS towards: 0 = east (+X), 90 = south (+Z), 180 = west, 270 = north.
+
+export type Wave = { L: number, A: number, dir: number, Q: number }
+export type Region = {
+	id: string, name: string, range: number, breaker: number, great: number, drift: { number },
+	seeds: { { number } }, waves: { Wave },
+}
+
+local Config = {}
+
+Config.Gravity = 22 -- studs/s^2 for the wave speed; a 560 stud swell runs 44 studs/s
+Config.Wrap = 14400 -- every wave repeats exactly after this many seconds, so huge server times lose no precision
+
+-- Order matters: other systems may store the index. "sunless" is reserved and stays as it is today.
+Config.Regions = {
+	{
+		id = "orchard", name = "The Orchard's Sea", range = 27, breaker = 1, great = 1, drift = { 0.4, 1.6 },
+		seeds = { { -14800, 1800 }, { -14200, -1200 }, { -12600, 4300 } },
+		waves = { -- long rolling hills that all go home to the Orchard
+			{ L = 560, A = 20, dir = 8, Q = 0.75 }, { L = 390, A = 8.5, dir = 31, Q = 0.7 },
+			{ L = 205, A = 3.2, dir = -17, Q = 0.7 }, { L = 96, A = 1, dir = 48, Q = 0.6 },
+		},
+	},
+	{
+		id = "storm", name = "The Western Waters", range = 32, breaker = 1.35, great = 1.25, drift = { 1.8, 2.6 },
+		seeds = { { -18200, -4900 }, { -21500, -6500 }, { -24500, 3000 }, { -19500, 9500 } },
+		waves = { -- Hadad's: three swells that cross each other and pile up in peaks
+			{ L = 620, A = 27, dir = 22, Q = 0.8 }, { L = 470, A = 18, dir = 104, Q = 0.8 },
+			{ L = 290, A = 9.5, dir = -41, Q = 0.8 }, { L = 128, A = 2.6, dir = 66, Q = 0.7 },
+		},
+	},
+	{
+		id = "north", name = "The Beleth Sea", range = 18, breaker = 0.85, great = 0.6, drift = { 2.2, -0.6 },
+		seeds = { { -12000, -17500 }, { 0, -18000 }, { 12000, -17000 } },
+		waves = { -- short, steep and hard, one behind the other
+			{ L = 270, A = 13.5, dir = 78, Q = 0.95 }, { L = 176, A = 6.5, dir = 96, Q = 0.95 },
+			{ L = 92, A = 2.1, dir = 58, Q = 0.9 },
+		},
+	},
+	{
+		id = "reefs", name = "The Eastern Reefs", range = 24, breaker = 0.7, great = 0.45, drift = { -0.8, 1.2 },
+		seeds = { { 19500, -6500 }, { 22000, 1000 }, { 20000, 7000 } },
+		waves = { -- broken by a hundred reefs: low, quick, glittering
+			{ L = 260, A = 4.6, dir = 186, Q = 0.55 }, { L = 131, A = 2.5, dir = 214, Q = 0.65 },
+			{ L = 70, A = 1.3, dir = 152, Q = 0.7 },
+		},
+	},
+	{
+		id = "south", name = "The Southern Deep", range = 14, breaker = 1.2, great = 1.45, drift = { -1.2, 0 },
+		seeds = { { -9000, 17500 }, { 4000, 17500 }, { 15500, 15500 } },
+		waves = { -- glass mountains: enormous, slow and almost silent
+			{ L = 1120, A = 48, dir = 262, Q = 0.5 }, { L = 720, A = 17, dir = 291, Q = 0.5 },
+			{ L = 240, A = 1.6, dir = 240, Q = 0.4 },
+		},
+	},
+	{
+		id = "cradle", name = "The Cradle", range = 16, breaker = 0.4, great = 0.3, drift = { 0.3, 0.7 },
+		seeds = {}, waves = { -- the sheltered, sunlit band before Siren's End
+			{ L = 190, A = 2.0, dir = 196, Q = 0.5 }, { L = 88, A = 0.9, dir = 222, Q = 0.5 },
+			{ L = 41, A = 0.4, dir = 170, Q = 0.5 },
+		},
+	},
+	{
+		id = "bay", name = "The Fishing Bay", range = 3, breaker = 0.14, great = 0, drift = { 0.1, 0.1 },
+		seeds = {}, waves = { -- closed in by land
+			{ L = 74, A = 0.6, dir = 35, Q = 0.4 }, { L = 33, A = 0.3, dir = 71, Q = 0.4 },
+		},
+	},
+	{
+		id = "sunless", name = "The Sunless Sea", range = 0, breaker = 0, great = 0, drift = { 0, 0 },
+		seeds = {}, waves = {}, -- RESERVED: no tide, its waves will only run south; built later
+	},
+} :: { Region }
+
+Config.Sunless = { x = 9560, z = 960, inner = 4700, outer = 5500, rim = 6900, eastFrom = 12000 }
+Config.Bay = { x0 = -300, x1 = 4600, z0 = -5700, z1 = -2500, bendX = 900, bend = 0.25, fade = 120 } -- its south shore climbs north-east from bendX
+Config.RegionCell = 800 -- region weights are worked out once per corner of this grid
+Config.RegionBlend = 2300 -- how softly neighbouring seas run into each other
+Config.RegionHalf = 64800 -- the sea is known this far from the middle of the world
+
+-- Tide. High water is TODAY'S shoreline (level 0): nothing that is dry now ever floods. The sea only draws away.
+-- Hours count from high water (noon and midnight by WorldTime); low water sits on dawn and dusk.
+Config.Tide = {
+	HighEnds = 1.5, EbbEnds = 4.5, LowEnds = 7.5, FloodEnds = 10.5,
+	Spring = { 0.78, 0.62, 0.86, 1 }, -- by the night's moon: crescent, half, gibbous, full
+	DaySeconds = 2700, NightSeconds = 1800, -- must match WorldTime.CFG; SeaClock copies them at start
+	WarnSeconds = 45, -- the harbour bells ring this long before the water turns
+}
+
+-- Swell loses its strength towards the land; a second family of waves runs straight at the shore and dies there.
+Config.Shore = {
+	FadeFrom = 60, FadeBase = 420, FadePerL = 3, -- full height at FadeFrom + FadeBase + FadePerL * L studs out
+	BedShare = 0.4, -- a swell is never taller than this share of the depth under it
+	Breaker = 4.2, BreakerEdge = 0.5, BreakerDepth = 8, BreakerPeriod = 9, -- period divides Wrap
+	BreakerL = 170, BreakerFrom = 500, BreakerTo = 1500,
+	CapFold = 0.3, -- a swell that folds more than this carries white water
+	LandSink = 220, Sunk = -40, -- the drawn water ends this far under the land, and this low
+}
+
+-- The great wave: every Period one unnaturally big wave comes in, the water drawing back before it,
+-- lays itself down before it reaches the green land, and pulls the shore bare again as it leaves.
+Config.Great = {
+	Period = 96, Travel = 60, From = 2400, Height = 86, Edge = 1.1, Full = 1200,
+	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 290, -- steep front, long back; a hull climbs it at about 20 degrees
+	DepthShare = 2.4, -- unnaturally tall for the water it stands in, yet it still sinks with the depth
+	Draw = 8.5, DrawReach = 1000, Runup = 1.4, Stagger = 13,
+}
+
+-- Places where the tide is held back: river mouths, and harbours whose temple pays the prayer-toll. keep = share of the tide left.
+Config.Holds = {
+	{ name = "River of Wine", x = -10160, z = 120, r0 = 200, r1 = 1300, keep = 0 },
+	{ name = "Astorre meltwater", x = -10107, z = -3184, r0 = 60, r1 = 420, keep = 0 },
+	{ name = "Ravine mouth", x = 3240, z = 720, r0 = 60, r1 = 420, keep = 0 },
+	{ name = "Arrendell stream", x = 2640, z = 5520, r0 = 60, r1 = 420, keep = 0 },
+	{ name = "Siren's End", x = 4390, z = -2950, r0 = 450, r1 = 1300, keep = 0.3 },
+	{ name = "Hearthholm", x = -6700, z = 5250, r0 = 500, r1 = 1400, keep = 0.35 },
+}
+
+-- New tidal ground: where the bared bed runs far out. The seabed tool and the map thread build exactly these.
+-- r = reach along the coast, w = studs of sand and reef at the lowest water.
+Config.Beaches = {
+	{ id = "long_strand", name = "The Long Strand", x = -10050, z = -1500, r = 1500, w = 1000 },
+	{ id = "wine_sands", name = "The Wine Sands", x = -9300, z = 2800, r = 1100, w = 800 },
+	{ id = "dalbry_flats", name = "The Dalbry Flats", x = -13350, z = -7600, r = 900, w = 620 },
+	{ id = "beleth_skerries", name = "The Beleth Skerries", x = -2600, z = -13900, r = 1300, w = 620 },
+	{ id = "merfolk_tables", name = "The Tables", x = 14500, z = -5300, r = 1100, w = 800 },
+	{ id = "silent_shore", name = "The Silent Shore", x = 6800, z = 12200, r = 1400, w = 700 },
+}
+
+-- Weather makes the waves bigger or smaller (share of the region's own), by WeatherData's state names.
+Config.Weather = { Clear = 0.85, Cloudy = 1, Overcast = 1.1, Rain = 1.2, Storm = 1.5, Fog = 0.7 }
+Config.WeatherSeconds = 40 -- the sea never changes faster than this
+
+-- A ship's white water: how long it lasts, the speed at which it is fullest, how wide it opens per stud behind her.
+Config.Wake = { Seconds = 7, Full = 40, Open = 0.17 }
+
+-- Swimming in the open sea (it has no Terrain water of its own). Depths and heights in studs, speeds in studs/s.
+Config.Swim = {
+	Enter = 4.2, Leave = 3.4, -- depth at which feet lose the ground, and find it again
+	Float = 1.1, -- the chest rides this far under the surface
+	Speed = 13, Dive = 11, Pull = 6, Drag = 0.8, -- drag = share of the sea's own current that carries a swimmer
+	Tint = 0.35, FogEnd = 160,
+	-- horses: water over this share of the leg height lifts them; Sunk = how much of the body rides under
+	Horse = { Enter = 0.95, Leave = 0.75, Sunk = 0.1, Pull = 5, Rise = 18, Sink = 12, HighWater = 1, Highest = 90 },
+}
+
+-- What the sea leaves behind. A place counts as bared reef this far out from the shore line and below this height.
+Config.Reef = { From = -30, Below = 3 }
+Config.Finds = {
+	PerBeach = 7, Search = 60, -- finds per beach and low water; tries to find a dry spot for each
+	Nearest = 0.35, Farthest = 0.95, -- how far out they lie, as a share of the beach's width
+	Reach = 9, Hold = 1.4, -- prompt distance in studs, seconds to dig
+	Kinds = { -- w = weight, items = what the server gives: id, least, most
+		{ id = "sea_chest", name = "Drowned chest", w = 14, items = { { "PathCoin", 8, 18 }, { "WhaleOil", 1, 2 } } },
+		{ id = "barrel", name = "Ship's barrel", w = 24, items = { { "Ration", 1, 3 }, { "WhaleOil", 1, 1 } } },
+		{ id = "coins", name = "Coins in the sand", w = 26, items = { { "PathCoin", 3, 8 } } },
+		{ id = "coral", name = "Coral branch", w = 22, items = { { "SeaCoral", 1, 2 } } },
+		{ id = "pearl", name = "Giant clam", w = 8, items = { { "SeaPearl", 1, 1 } } },
+	},
+}
+
+-- The drawn sea, per quality level 0..3. n = cells across (its rings always reach 2048 studs: cell = 256 / n),
+-- Rate = how often each ring is worked out per second (in between it glides), Foam = rings that carry lace.
+Config.Look = {
+	Reach = 2048, Rings = 5,
+	Cells = { [0] = 16, 24, 32, 40 },
+	Rate = { [0] = { 8, 6, 4, 3, 2 }, { 10, 8, 6, 3, 2 }, { 12, 10, 7, 4, 2 }, { 12, 10, 8, 4, 2 } },
+	Foam = { [0] = 1, 2, 3, 3 },
+	Far = { [0] = 3, 4, 5, 6 }, -- flat tiles of 2048 beyond the waves, in each direction
+	FarLow = 3, -- they lie this much under the still water
+	Texture = 256, StrokeTile = 74, LaceTile = 46, -- picture size in pixels, studs per repeat
+	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
+	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
+}
+
+-- How far out somebody is: 0 on the shelf, 1 in her open ocean.
+Config.Deep = { From = 1600, To = 5200 }
+-- Ships must stay north of this line: the walkable city copies stand at z 22500 and beyond.
+Config.Bounds = { x0 = -60000, x1 = 60000, z0 = -60000, z1 = 20000 }
+Config.MaxDisturbances = 8
+
+return Config
+]=] },
+{ place = "ReplicatedStorage", name = "SeaBedData", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: height of the seabed (and of the first land) per 100 studs (generated by roblox/sea/tools/make_sea_field.py, do not edit).
+-- Dependencies: none. Public: the table below; SeaField decodes Text (one character v per cell: height = 24 - (v / 63)^2 * 344).
+return {
+	Cell = 100,
+	X0 = -24600,
+	Z0 = -18800,
+	Width = 493,
+	Height = 377,
+	Text = [[
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////62222238/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////1ggggffghkqmmry7/////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++99988776665544332211100000011122222333332221111100000110000000
+00111112222333344445555665555444332221111110111yedcbaaacdeefffgiv34444333333223332222223333333333444455555554444444445555544444444433333222222211111111110111110000000111101111111221111111000zzzzzzzzzzzxxxxxxxxxyz00000000111112223333444455666778899+++//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////+987643210yxwutsqonljhgedcbbcdefhiklllmmnomljihgfeddddddeedcbbbbbcdeefghijklmnoppqrsstuvwxwutsrrqonljihgffeeddefdcbZZYXXYaaaabcdfgjopnkjjjkkllllmllllllllmmmmmnnoppqrrstuuttssrrrrrrrsttutssrrrrrrqponnmllllkjiihgfeeeffeddeefgedbaZacdfeeddeeeffghiihhggggfdbaYSLLLLVMLLAAAAAAAAAAASZabcdddddefghiklmnoopqrstvwxz012356789+////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+87654320zyxvusrpomkihedbZYZabcdfhjkjjklmmmkihfedcbaaaabccbaZYYYZaabcdefgijkllmnoppqrstuvwvusrqponmkihfedccbbbcccaYWWWWXXXXYYYYZbegiihfeeeefhjjkkjjjjjjjkkkkkklmmnoopqrtttsrrqqqqqqqqqrsssrqqqqqqqpnmmlkkjjjjihgfedcccddcbbbcdedbZVSYacdccbbbcccdegggffeeeddcaWEAAAAAAAAAAAAAAAAAAAAATX
+Zaaaaabcdefhjkklmnopqrtuvxyz12345679+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654210zxwvtsqpnlkigebZWQRWZacegiihhijkkljhfecbaZXXXWYaaZWSAGLUWXZabcdfghijklmnnopqrstuvutsqponmljhfecbaaZYZaaaYWUUVVVVWXXWWWWYadgfdbZZZbdeghiiihhhhhhiiiiiijkllmnoprssrrqppooooooopqqrq
+ppooooponmlkjiihhhhhfedbaaaabbaZYZabdcaXAARZaaaaZYaaaabdeeddccccbaaYNAAAAAAAAAAAAAAAAAAAAAAAAJUXXWVYabceghijjklmoprstvwyz012456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98754321zyxvutrqomljhfdbXMAAATYbdfggffghijjigecbZXSAAAARYWTAAAAAAFLVVYacdefghijklmmopqrstuusr
+ponmkkihfcaZXUULSUXYWUUUUUUUUVVWWWWXYadbZYYYYZbdefgggffffffgggggghijkkmnpqrqqpoonmmmmmmnnoppponnmmnnnmlkihhgfffffecaZYTUXYZXPFUYabaZQAAAYZYVSKGUVTVabccbbaaaaaXSMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIVZbdffghijklnoqrtuwxy012345789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+
+98654321zyxvutrqomljhfdaWAAAANXacefeddefhiihfdbZUHAAAAAAXAAAAAAAAAAAAQYabcdefhhijklmopqrtutsqpnmkjihgebZVAAAAAAITSSSSSTUUUTTUUUVWXYZYYXWWWWZbcdeedddddddeeeeeefghijlmoppponnmllllllllmmnnnmllllllmlkihgeeddddddbZTBAAAPWAAAAAXaZTAAAAALAAAAAAAAAXZaZZZXPRPPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUacddefghjlmoprsuvwyz023456789+//////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutrqomljhfdaWAAAAVZbdddcbbcdfggfecaXHAAAAAAAAAAAAAAAAAAAAARXZabceffghjklmoprsttrqomljihfedbZMAAAAAAAAANOOQRSTTTTTTTUWXXYXXWVVVVXZaabcbaaaaabbcccccdefhiklnoonmmlkjjjjjjjjkllmlkkjjjjkkkihgecbbaaabbaXAAAAAAAAAAAAAXVAAAAAAAAAAAAAAAAAWZTLCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARZaabcdegiklnoqstuwx
+y012356789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987643210yxwutrqonljhfdbZRAETZbcdcaZYYacefedcbZTAAAAAAAAAAAAAAAAAAAAAAAKUYZaccdeghjklnoqrssrpnmkigfdcbZYAAAAAAAAAAAAAAGPRRRRRSTUVXXXXVVVUUTUXXYZaZYXXVWYZaaaaabcdfhjlmonmlkjiihhhhhhhijkkjjihhhhijihgedbZYYXWYaYMAAAAA
+AAAAAAAASEAAAAAAAAAAAAAAAAAASAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVXXYabdfhjkmoprsuvxyz02345678+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvtsqpnmkigecaYUWZacdcaYWQUZbddcbaYXMAAAAAAAAAAAAAAAAAAAAAAAAAIWYZabdeghjkmnpqrrqonljhfdcaZWOAAAAAAAAAAAAAAAAA
+AAAAQTUVWXXWVUTSSSSTNNUVTCAAAANWWVVUVYacegikmnmljihggfffffffghiiihgffffghhgedbaWAAAAPUSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGXacegiklnpqstvwxz012456789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutrqomljhfdcaZa
+bcddbYRAAEWaccbZUQAAAAAAAAAAAAAAAAAAAAAAAAAAAAATUXZbdegijlmnpqqpomkigecaZTAAAAAAAAAAAAAAAAAAAAAAAPSUUWXWVUUTRPMAAAAAAAAAAAAAAAAADKUZbdfhjlmljihfeddddddddefghgfeddddeffedbZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZbdfhjlmoqrtuwxyz12345789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////+987654210zxwvtsqpnlkigfddccdeecaWAAAAVZaaZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOXabdfhiklmooponlkigebZTAAAAAAAAAAAAAAAAAAAAAAAAOSUUVWVUUTSIAAAAAAAAAAAAAAAAAAAAAJXacegiklkihfecbaaaaaabcdefedcbaabcdedbZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWacegikmnprstvwyz013456789+///////////////
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+87654320zyxvusrpomkjiggfeeffebZUAAAAIXXYYPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQXaceghiklmnnnmkjhfdbYEAAAAAAAAAAAAAAAAAAAAAAAAERTUVVUUTTRAAAAAAAAAAAAAAAAAAAAAAARZbdfhjkjhfecaZYWWWWWZabcddbaXXXXabdcaWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQZbdfhjlnoqrtuwxy012346789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987643210yxwutrqonlkjiihgggfdbYMAAAAAAAANAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQYbdeghjkklmmljihfdbZFAAAAAAAAAAAAAAAAAAAAAAAAARTUUUUTSRLAAAAAAAAAAAAA
+AAAAAAAAAAJYbdfhjihgecbZWFAAAAAQWZbcbZXFAAAXabbaTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWacfhjkmoprsuvxyz02345678+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvusrponmlkjjiihfdaXCAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAXZbdeghijjkkjihfedbYFAAAAAAAAAAAAAAAAAAAAAAAAAQTUUUTSQAAAAAAAAAAAAAAAAAAAAAAAAAJYbdfhhhfedbZUAAAAAAAAAXabZYGAAAAAWXXYTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATacegikmoprsuvwyz023456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////+98754321zyxwutrqponnmllkihfdbYNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJXZbdefghhijihfecbaYFAAAAAAAAAAAAAAAAAAAAAAAAAQTTTTSRPAAAAAAAAAAAAAAAAAAAAAAAAAJYbdfgffecbaYAAAAAAAAAAVZYVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUacegikmnpqstvwxz012456789+//////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654210zxwvtsrqqpoonlkigecaYOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALYabcdeffghgfecaZXXAAAAAAAAAAAAAAAAAAAAAAAAAAPTTTSPGAAAAAAAAAAAAAAAAAAAAAAAAAAJXbdfedccbZYRAAAAAAAAAASXQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAWacegijlnoqrtuwxy012346789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+97654321zyxvutssrqpomljhfdbZWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASXZabccdefedcaZVHAAAAAAAAAAAAAAAAAAAAAAAAAAAPSTSPAAAAAAAAAAAAAAAAAAAAAAAAAAAAJYbdedbaZZVKAAAAAA
+AAAAAALAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHYacdfhikmoprsuvwyz023456789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210yxwvuutsrpnmkigecaWMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAL
+SYZZabcddbaYUAAAAAAAAAAAAAAAAAAAAAAAAAAAAARSSPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGZbddbaXQPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOWZacdfhjlnoqstuwxy012356789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////+987654320zyxwwvtsqpnljigebZSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIPTYZabbaXOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMRRKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFYabbZXKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQYacfhjkmoprsuvxyz02345679+/////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////////////+987643210zyxwvtsqpnljigdbYPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJTYZaZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQQFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGXaZYXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATZ
+cegikmnpqstvwxz012456789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+9876543210zxwvtsqpnljigdbYMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANXZXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGXYWJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMZbdgijlnpqstvwxz012356789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+986543210zxwvtsqpnljigdbYNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIRNAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOYWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOZbdgijlnpqstvwxz012356789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210zxwv
+tsqpnljigdbYPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMZbdgijlnpqstvwxz012356789+////////////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////////+987654310zywvtsrpnmkigecZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPYYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJZbdgijlnpqstvwxz012356789+///
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutrqomljhfdaYLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGGTXVVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJZbdgijlnpqstvwxz012356789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987643210yxwutrqonljhfdbYPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAABTVXWVNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARZbegiklnpqstvwxz012456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvusrpnmkigecaXNAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATZZZYJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASVYacehikmoprsuvxyz02345678++////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////+98654321zyxvutrqomljhfdbaXTGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXZZXOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPYabcdfhjlnoqrtuwxy012346789+////////////////////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654210zxwvtsqpnlkigedbaZXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXYTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAMQRSWZabdefgikmnprsuvwyz013456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+97654320zyxvusrpomkjhgedcaYOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWRAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVZZZZabcdeghijlmoqrtuwxyz12345789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987643210yxwutsqonlkjhgfecZXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYZbccccdefghjkklnpqstvwxz012456789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//////////////////////////+987654310zywvusrpomlkjihfcaYCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHYZabceeeefghijklmnoprsuvxyz02345679+//////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987543210yxwutrqpomlljhfdbZTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWabcde
+fggghijkllmoopqstvwxz012356789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654210zxwvtsrqponmkigecZWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQZbdefghiiijkllmnopqrrsuvwyz013456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutsrqpnmkigecaVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWaceghijkkklmmnoopqrsttuwxy012346789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
++987653210zxwvutsqpnlkigebZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXXZbdfhjkllmmnnoppqrrstuvvwxz012456789+///////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////+987654320zyxvutrqomljhfdaYJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYabceghjlmnnoopqqrssttuvwxxyz12345689
++////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+9887654321zyxvutrqomljhfdaXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATZabdfhjkmoppqrrsstuuvvwxyyz012356789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+9876654321zyxvutrqomljhfdaYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPYabegiklnpqrsttuuvwwxxyz00123456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98765543210zyxvusrpomljhfdbYR
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGYbdfhjlnoqrtuvvwwxxyzz01123346789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////+9876433221zyxwvtsqpnmkjigecZWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXadfhjlmoqrtuvwxyyzz0012234456789+////////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98765432110zywvutrqomljihfecaVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXacegikmoprsuvwyzz00122334556789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210zzyxwutsrpnmkigfedbZXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARZbegiklnpqstvwxz012233445667789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+97654321zyyxwvusrqonljhfdcaZYWAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGYbdfhjlnoqrtuwxy01234455667889+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////+987654210zxwwvutsqpomkigecaYUMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZbegiklnpqstvwxz0124556677899++//////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++987543210yxwuutsrqonljigdbZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AATZbcfhjkmoprsuvxyz02345678889++/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvussrqpnmkjhfdaXJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZacefhjlnoqstuwxy0123567899+++//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+976653210yxwutsqqponljigecaVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHWWZacefhikmoprsuvwyz023456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+///+987654320zyxvusrponnmkihfecaTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVabcefhijlnoqrtuwxyz12345789+/////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////+987543210zxwvtsqpnmlkjhfecbZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQZabdegiklnpqstvwxz012456789+
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654321zyxvutrqomljihgfcaYWPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGWZbdfhjlnoqstuwxy012356789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210zywvusrpnmkihffecZUKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXacfhjkmoprsuvxyz12345679+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+87654320zyxwutrqonljhfdcc
+bZOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUacegikmoprsuvwyz023456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////////+987654210zxwvusrpomkigecaZZTMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUacegikmoprsuvwyz023456789+///////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutsqpnlkigebZTMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXacfhjkmoprsuvxyz12345679+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvtsrqpnlkigebZTOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALXabdfhjlnoqstuwxy012356789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987643210yxwutrqponmkigecaZYVLAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASXYabdegikmoprsuvwyz0134567899++///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////+987654320zyxvusrponmlkjhfdccbYRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATYaabcdeghjlnoqrtuwxy0123456778899++////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210zxwvtsqpnllkjihgfedbZSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAVZacddefghikmnpqstvwyz013455566778899+++//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutrqomljihgfffedaYOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYbceffghijklmoqrtuvxyz123444455667788899++///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654210zywvtsqpnmkigfeddddbZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKVaceghhijkklmnpqstvwxz012333334455666778899+++/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+///////+98754321zyxwutrqomjhgfdcbbbbaYLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHZacdfhijkllmnopqrsuvxyz023322222334455667788999++//////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvusrpnkfeedcaZYYYYOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEYbcefhiklmnoopqrstuwxy0122
+21111122334455667778899+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210yxwutsqplhdcbbaZUNKMJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZacefhjlnopqrrstuvwyz011100zz0001223334455667789++///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987643210yxwutrqoieaZYXYYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATZbcfhjkmoprsttuvwxyz0100zzyyyzz00112233445566789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++++++///////////////+87654320zyxwutrqmgdYX
+WVVWOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVZbegiklnpqstuvwxyz00zzyyxxxxxyzz001122334456678+////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////++999999+++++/////////+987654210zyxvutrpifbYXWUTTOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZbdfhjlnoqrtuwxyzzzzyyxxwvvwwxxyyzz0011223456789+//
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++99988888889999+++//////+98654321zyxwvtsqkgdZXXWUTSOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYbdfhjlnoqrtuwxyzyyxxwwvvuuuvvwwxyyzz00112345689+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++9988777777778888899++///+987654310zywvutroieaYXWVUTTQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYbdfhjlnoqrtuwxyyxxwwvuutttttuvvwwxxyyz0123456789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+++99887766666666667778899++++987643210yxwutsrmgdYXWVUTTSQAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYbdfhjlnoqrtuwxxwwvvuutssrrrsstuuvvwxxyz012346789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//////////++99888776655444455555667788999987654320zywvusrqkfbXXWVUTSPGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZbdfhjlnoqrtuwwwvuuttssrqqqqqrssttuvvwxyz023456789+////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////+++9988777665544333344444556677788987653210zxwvtsqnieaXWVUTSOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAARZbegiklnpqstvwwvuttsrrqppoooppqrrsttuvwxz012356789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++999887766554433222222333344455667787654321zyxvusrojgcZXVVUTRHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYacegikmoprsuvwvutsrqqpoonmmnnoppqrrstuvxyz02345679+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++99887776655443322111111222223344556677654210zxwvtsqkgdZYWVVUTRDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAURAAAAAARYacdfhjlnoqrtuvvutsrqponnmlllllmnoopqrstvwxz012456789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+9988776655544332211000000
+011112233445556543210yxwutroheaXXWVUUTRDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFZaXVWWXYZacdfgikmnprsuvvutsrqpnmmlkkjjjkklmnopqrtuwxyz12345789+///////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////+987766554433221100zzyyyyzzzzz0011223344554310zywvusrlgcYXWWVUUSRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIabbaaaaabcdfhijlmoqrtuvvu
+srqpnmlkjiihhhijjklmoprsuvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98766554433221100zzyyxxxxyyyyyzz00112233443210yxwutrqjfaXXWUUTSSPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYaccdddddefhijkmnpqstvvutsqpnmlkihhgfffghijklnoqstuwxy012356789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98765443221100zzyyxxwwwwwwxxxxxyyzz0112223320zyxvusroieZYXVUTSOQKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQZbdeffffghijkmnoprsuvvusrpomlkihgeedddefghjlmoprsuvxyz02345678+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++976543221100zzyyxxwvvuuuuvvvvvwxxyyzz00112210zywvtsqnh
+dYXWVUSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXabdfghhijklmnopqstuvvtsqpnlkihgecbaabcdegiklnpqstvwxz012456789+/////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////+98765431100zyyxxwwvvuttttttuuuuvvwwxxyyz001110zxwvtsqngdYXWVUSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFYacegijklmmnopqrsuvvutrqomljhgedbZXXYabdfhjlmoqrtuv
+xyz12345789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////9876543210zyyxxwwvuuttsrrrrssttttuuvwwxxyyzz01zyxwutrqmgbYXWVUSPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOZbdfhjlmnoppqrstuvvtsrpnmkigedbZWKAOYacegikmnprstvwyz013456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////876654310zyxwwvvuttssrqqqqqqrrrrsstuuvvwwxyzz0zywvusrpkfaXWWUTSMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYbdfhjlnopqrrstuvvutrqonljhfdbZWAAAATZbdfhjlnoqrtuwxy012346789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////865543210yxwvvuttsrrqppooooppqqqqrssttuuvwxyzzyxwutrqojeaXWVTTREAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAARZbdfhjlnpqrsttuvwvusrpomkifecaWAAAAAAXacegikmoprsuvwyz023456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////76543220zyxvuttsrrqpponnnnnnooooppqrrsttuvwxyyyxvusrpoidaYWUTTQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOXAAAAAAAAEGADGJSYacegikmnprstuuvwwvtsqpmiedcbbZSAAAAAATacegikmnpqstvwyz013456789+//////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////////75432110zxwvtsrqqpoonmmllllmmmmmnoopqqrstuvwxxxwvtsqpnhdbZXWVTRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZYA
+AAAAAAUYYYZaZZacdfhjlmnpqrsttuvvutsqmgecbaZZXPAAAAAAQacegikmnpqstvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////7532100zyxvutrqponnmlkkjjjjkkllllmnnopqrstuvvwwvutrqomkfdbZYWVLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALZXLAAAAATZbbbbbbbcdfgijklmopqrrsttutsrpiebbZYXWUNAAAAAASacegikmnpqstvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////64321zyyxwvtsrponmlkjjihhhhijjjjkklmmnpqrsttuvwvtsrpnmkifdbZVJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZYYWAAOYZbcdddddddefghijklmopqqqrsssrpifbZYXVUUSOAAAAAAWacegikmoprsuvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////53210zyxwvutrqonlkj
+iihgffffghhhhiijklmnpqrrstvwvtsqpnljigdbZOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASYYZZabcefeddccccdefghjklnooopqqrrpiebZYXVVUTSQAAAAITXacehjlnoqrtuwxyz12345789+///////////////////////////////////////////
+//////////////////////////////////////////////////////////////////////////5221zyxwvutsrpomkjihgfeddddeffffghhiklmnopqrtuvvtsqpnljigdbYMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZabbcddeedcaaaZabcdeghjkmnmn
+nopnliebZXWWVVUUTSQADPSUWYbchklnpqstvwxz012456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////5210zywvutsrqonljigfedcbbbbccdddeeghiklmnoprstvutsqpnljigdbYNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZbdccbcccbZYTPQWZabdegikllllmmmggfbZXWVVVVUUTTSSSSTTVXZcekmoqrtuvxyz12345689+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////410zyxwutsrqpomkjhfdbbZZYZZaaaaabceghijklnoqrtuvtsqpnmkigecZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZbcbaZZaaZRAAAAARXabdfhjkjjjklhedbZXWVVVUUUTTTTTTTTTUWZbdinpqstvwxz012356789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////410yxwvusrqoonlkigecaYVAAAATXXXYZbdeghijkmoprsu
+vusrpomkjhfcaYRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZbbZWMWXXXVQMAAAAJXacegiihhhiiedbZYXWVVUTSSSSTTTTTUVVVXadfnprsuvwyz023456789+////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////40zyxvutsqpnmlkjhfdbYAAAAAAAAAAJWZbdefgijlnpqstuutsqonljhfdcaYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAHDAAAAAAAAAAAAAMYaaXFAAAAALVSAAAAALYbdfhgfffgfdbaYXXVVUTSRQQQSSTTTUVVVWZ
+cflqrtuwxy012346789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////30zxwvtsrqomlkjigecaWAAAAAAAAAAAAWZbcdfhjkmoprsuvusrpomkihfdcaWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAATYYXYXVOOPPAAAAAAAASVXYXMAAAAAAAAAAAAAAXbdffedddedbZYXWWVVUSRMAAAMQRSTUUUVWZcglrstvwyz013456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////3zyxvutrqpnmkihgfdbYAAAAAAAAAAAAAAVYacegiklnpqstvutrqonljigfdbZVLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGXXWVVVVVVVVUTNAAAASUVVVVUUTQAAAAAAAAAAAYbdfecbabccaYWVWWUUUSRAAAAAALRTTUUUVYbflrsuvxyz0123456789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////2zywvtsqpomljhfedcaWAAAAAAAAAAAAAAARXbdfhjlnoqrtuvtsqpnmkjigecaZYSAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAKVVVWWWWVVVVVVVUVVVVVVVWVVVVVVUURMKIAAAAQZbeedaZXYabZXVVVVVUTTRAAAAAAAPSTTUUVXaekrsuvwyz0122356789+////////////////////////////////////////////////////////////////////////////////////////////////////
+//////////////////2yxwutrqonlkigecbbYAAAAAAAAAAAAAAAAAWadfhjlmoqrtuvutrqonmkjhfecbaXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASFOKAAAAAAAAAEQSSYZWAAKMKAAAAAAAAAAAAAAAAAAOAAAAAAAAAAAAAAWXPBNVVVWWWWWWWWWWWVVVVVVVVWWWWVVVVVVVVVVNAAAXaceecaVPQYZYWUUUVVUTTSPAAAAAAAQSTUUVWadiqstvwxyz012345679+///////
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////2ywvusrpomkjhfdbYMAAAAAAAAAAAAAAAAAAWadfhjlmoqrtuvvtsqponlkihfedaYMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZaaZYVSTUUUTSTZaaaabZWUZZZUAAAAAAAAAAAAAAAAAUPLOTAABIOOPSSUVVVVVVVWWXXXXXXXXW
+WWWWWWWWWWXXWWWWWWVVVVVTGAIWZdffdaXUMUTXUTTTUUUTTSRAAAAAAEPSTUUVWZdiqrtuvwxyz012456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////1xwutsqpnljigecaZAAAAAAAAAAAAAAAAAAAWadfhjlmoqrtuvvusrqpomljihgebZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAFRUZcccbaaaaaaaaaaabccccbaabbaZVAAAAAAAAAAAAAATTXXTOPAAAHXWWWVVVVVVVWWWXXZaZYYYYXXXWWWWWXXXYYXXXXWWWWWVVVTRTVWadfdcbZXWTUQSTTUTTSRQLNKAAACQRSTUVVWZdipsttuvwxyz12345789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////1xvusrpomkjhfdbaAAAAAAAAAAAAAAAAAAAJZbdfhjlnoqrtuwwutsrqpnmlkigecaWBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJWZbcdeeddcccccccccdeeeeedccddcbZVAAAAAAAAAAAAHZYVHAAAAAJSVVVVVWWWWWWWWXXZceecbbbaZYXXXXXYZaccaZYYXXXXWWVVVVVVVWXbddbaYXYUIRSTTTTRMAAAAALORSTTTUUWXadhnrrstuvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////0wvtsqpnlk
+igecaYAAAAAAAAAAAAAAAAAAAUacegikmnpqstvwwvutsrponmljhfdbYTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYacdfgggfeeeeeeeeefggghgffeffecaZTAAAAAAAAAAANXRAAAAAAQUUVVWWWWWXXWXXXYZcfjjhhhgfdcaZZZZbdfhhfdcbZZYXXWWWWVVWWWXYXYZYMAXYTSTTTTSOAAAAAAAFRSTTUUVWXadfmpqrstuwxy0123467899++///////////////////////////////
+///////////////////////////////////////////////////////////////////////////////////0wutrqomljhfdbXAAAAAAAAAAAAAAAAAAAAZbdfhjkmoprsuvxxwvutsrqpnlkigecaYWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANWZbdfgiiihggggggggghiiiiihhghhfecaXAAAAAAAAMUUUNAAAAALUUVVVWWXXXXYYXYZacegjmnmmmlljigeeeegikmmkiigedcaYXXWWWWW
+XXXXWWVWMAXYWUTUTTSIAAAAAAAANSTUUVVWXacemopqrsuvxyz02345678899++////////////////////////////////////////////////////////////////////////////////////////////////////////////////0vusrpomkjhfcaVAAAAAAAAAAAAAAAAAAAVZbcegikmoprsuvxxxwvutsrpomkjhfdcaZXRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHRXadegijkjjiiiiiii
+iijkkkkkjjijigfdaXAAAAAAAAUZUAAAAAARVVVVWWWXXYZacbbbdfhjlnppppppponlkkkkmnopponmljjiebaYXXXXXYZZXXWVVUVYaYWVUUTSHAAAAAAAAKRTUUVVVXadflnopqstvwxz0124566778899+///////////////////////////////////////////////////////////////////////////////////////////////////////////////0wutsqonljhfdbZAAAAAAAAAAAAAAAAAAAAVZbegiklnpqstvwxyxwvutsqpnljigfedbaXQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFMWZbdfhjklllkkkkkkkkkllmmmmlkkkjhfcaXAAAAAAANYTAAAAGPUVVVWWWWXYZbdfhgggjlmopqqqqqrrrqqpppppqqqqqqqpponmjhfcaZZZabdcYXWWVVVWZaYWVUTSNAAAAAAAAKSTUUUUVXadhklnoqrtuvxyz123455667788+///////////////////////////////////////////////////////////////////////////////////////////////////////////////1wvusrpomkigecaVAAAAAAAAAAAAAAAAAAAAYb
+dfhjlmoqrtuvxyxxwvusrpomkjihgedbaXLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQWYacegiklnnmmmmmmmmmmmnnnmmlkkjigecZTAAAAAAADEAAAERVVVVVWWWXYZbdfikmllmnpqqrrrrrrrsssssrrrrrrrrrrrrrqqpomkigdddegheaXWWWWVWWZZXWVUSRJAAAAAAAPSTTUUUWYbdhjkmnpqstvwyz0123445566789+///////////////////////////////////////////////////////
+///////////////////////////////////////////////////////1xwutrqonljhfdbaAAAAAAAAAAAAAAAAAAAAYbdfhjlmoqrtuvxyyyxwutrqonlkjihgedbZPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKSYabdfhjlmooooooooooooonmllkjiihgfdbYKAAAAAAAAAAALVVVVVWWWXYZbdgilmopppqqrrrrsssssssssssssssssssssssrrrrqqonljiiklkgcYXXWWWWXXZZXVUTSRQKAAAAK
+RSSSSSUWZcegijlnoqrtuwxy0112233445789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////1xwvtsqpnljigdbZAAAAAAAAAAAAAAAAAAAVZbegiklnpqstvwxzzzywvtsqponlkihfecaZOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOXacdegikmnpqppppppppppnmlkjihhggfdcaXAAAAAAAAAAA
+PUVVVWWWXXYadgilnopqqrrrrssssstttttttttttttttttttttsssssrrrqponnnomjebaYXXXXYYZZYWVUTTSSROAMRRRRRRSVXZbdfgikmoprsuvwyz0011223456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////1ywvtsrpnmkigecZRAAAAAAAAAAAAAAAAAVZbcehikmoprsuvxyz0zyxvutrqonljhfecaZTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGLUYbdfghjlmopqpppppppppomljihgfeeddcaZFAAAAAAAAAATUVVWWWXXYZcehlnopqrrrrsssttttttuuuuuuuuuuuuuuuuuuttttttssssrrqqqqpoljgecaZYZaccaZYWVUUUTSSRRRRNAAAAAMXabdgijlnpqstuwxyyzz0012346789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////2yxvutrqomljhfdbZPAAAAAAAAAAAAAAAWZbdeghjlnoqstuwxy00zyxvusrpomkjh
+fcaZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANTVYacegijklnopoooooooooonmkihfedcbbbaZHAAAAAAAAAASVVVWWWXYZbegjlopqrrrssstttttuuuuuuvvvvvvvvvvvvvvuuuuuuuttttssssrrqqponljhfdcdfgfcZYYXVVUTTTSSPAAAAAAAAMYadfhjlmoqrtuvwxxyyzz023456789+/////////////////////////////////////////////////////////////////////////////////
+///////////////////////////2zxwvtsqpnlkigecbZJAAAAAAAAAAAAATabdeghikmnprsuvwyz00zxwvtsqpnlkigebZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARXZacdfhjklmnnnmmmmmmmmmmmljhfdcbaZYZXAAAAAAAAAAAOVVVWWWXZbegjlnpqrrrssstttuuuuuvvvvvvvvvvwwwwwvvvvvvvvvuuuuuttttsssrrqqponmkihijjhecaZZYXWVUTTSJAAAAAAAAAUZcegikmnprstuvvwwx
+xz012356789+////////////////////////////////////////////////////////////////////////////////////////////////////////////3zyxvusrpomkihfecbaRAAAAAAAAAAMWabdeghiklmoqrtuwxyz00yxwutrqonljhfdbYNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQXacdfgiklmmmmllkkkkkkkkkkkigecaaXAAAAAAAAAAAAAAAVVVWWXXZbfjlnpqrrrsstttuuuuvvvv
+vvwwwwwwwwwwwwwwwwwwwwwvvvvvuuuutttsssrrqqppnmllmlkigecaZaZYXWVUKAAAAAAAAATZcegikmnpqrsttuuvwxyz12345679+////////////////////////////////////////////////////////////////////////////////////////////////////////////30yxwutrqonljihfecbbAAAAAAAAAKZabceghiklmnpqstvwxz010yxwutrqonljhfdbXJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAMVZceghjkllkkkkjiiiiiiiiiiihgdbZJAAAAAAAAAAAAAAAAUVWWXYZcfjmpqqrrsstttuuuuvvvvwwwwwwxxxxxxxxxxxxxxxxwwwwwwwvvvvuuutttsssrrqqpoonnmmkjhgecaabaZYXNAAAAAAAAATZcegikmnopqrrsstuvwyz012456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////30zywvusrpnmljihfecaXAAAAAAASabcdeghiklmnpqrtuvxyz010yxwutrqonljhfdbXLAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASZbdgijkkjjiiihggggggggggggfdaYAAAAAAAAAAAAAAAAAVVWWXZdhkmpqrrsstttuuuvvvvwwwwwxxxxxxxxxyyyyyyyxxxxxxxxxwwwwwvvvuuutttssrrrqqpoonnmlkjhebZbcbbZOAAAAAAAAAVZcegikmmnoopqqrstuwxy012345789+///////////////////////////////////////////////////////////////////////////////////////////////////////////4
+1zyxwutrqonmljihfdbaWTLAAJUZbcefghiklmnpqrstuwxy0110zywvtsqpnmkigecZVLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZbegijjihhgggfeeeeeeeeeeeeecZHAAAAAAAAAAAAAAAAMUVWWXbglopqrsssttuuuvvvwwwwxxxxxxyyyyyyyyyyyyyyyyyyyyyxxxxxwwwwvvvuuutttssrrqqpponnmlkjgcZYacbZTAAAAAAAAQYadfhjklllmnnopprsuvwyz023456789+//////////////
+////////////////////////////////////////////////////////////////////////////////////////////410zxwvtsrponmljigedbaaZXXYabcefhijklmnpqrstuvwyz0121zyxvutrpomkjhfdbZYXVWXWXXWXWXYUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHTYacehijhgffeeedcccccccccccccbZAAAAAAAAAAAAAAAAAPVVWXYcinqrrssttuuuvvvwwwwxxxxyyyyyyyzzzzzzzzzzzzzzyyyyyyyxx
+xxxwwwvvvuuuttssrrqqpponnmlkieaYXYbaYXXXWWVMQYabdgijkkjjklmmnpqstuwxy012356789+//////////////////////////////////////////////////////////////////////////////////////////////////////////520zyxvutsrponmkjhgedccbaabcdefhijlmmnpqrstuvwxy012210zxwvtsqpnljigecbbaaaaabaaaaaaYSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPVYabdfhihgedcccb
+aaaaaaaaaaaaaaaZAAAAAAAAAAAAAAAAAPVVWXZdjorrssttuuvvvwwwxxxxyyyyyyzzzzzzzzzzzzzzzzzzzzzzzyyyyyxxxxwwwvvvuuuttssrrqppoonmljgcZXWYbbaaaaaZYZacdfgijiihiijklmoprsuvxyz02345678+//////////////////////////////////////////////////////////////////////////////////////////////////////////5210yxwvutsrponlkihgffeddddefghijlmnopqrstuvwxyz012320zyxvusrpomkjhgeeddddddddddddcaYQAAAAAAKTNJIEAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZacdfgggfedbaZZZYWWWWVSRTTVWVUNPAAAAAAAAAAAAAAAAATVWWXaflprsttuuuvvwwwxxxxyyyyzzzzzzz00000000000000000zzzzzzyyyyyxxxwwwvvvuuttssrrqqpoonmlieaXWXbdddddccbbcdfgiihhgfgghiklnpqstvwxz012456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////5310zyxwvutsrpomlkjihhgffffgh
+ijklmnopqrstuvwxyzz1233210yxwutrqonlkihhgffffffffffffecZXVSAAANVTUWXWMMFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASYacdefeeedcbaXUUTQLEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJVVWXYchnrsttuuvvvwwwxxxyyyzzzzzz0000000000001000000000000zzzzzyyyyxxxwwwvvuuttssrrqqpoonmkgcYXXZefffffeddefgiihgeeddefhjlmoqrtuwxyz12345789+/////////////////////////////////////////
+////////////////////////////////////////////////////////////////63210yxxwvutrqpnmmlkjjihhhhijkklmnoprsstuvwxyzz01234310zywvtsrpnmlkjiihhhhhhhhhhhgfdbaZZUHNWXXYYXXVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYacdeedcccbaZXJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANVVWXYdjpsttuuvvwwwxxxyyyzzzzz0000001111111111111111110000000zzzzyyyxxxxwwvvuuuttsrrqqpoo
+nliebZYXZfhhhhgffghijihedbbbcegikmnprstvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////64310zyxxwvtsrqponnmlkkjjjjklmmnopprstuuvwxyz0012344321zyxwutrqpnmmlkkjjjjjjjjjjjigedcbaZUVWWVVVVUTDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKXabdddbaaaaaZOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAKUVWWXagmrttuuvvwwxxxyyyzzzz000001111111111222222111111111100000zzzzyyyxxxwwwvvuuttssrqqpoomkhfdbZYchjjjihhiijjigebZYZbdfhjlnoqrtuwxy012346789+////////////////////////////////////////////////////////////////////////////////////////////////////////643210zyxwvutsrqqpoonmmllllmmnoppqrstuvwwxyzz01234554210zxwvtsrqponnmlllllllllllkjhgecbZXWVUUUUTSSPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALXacdcaZYWWWWFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABUVVVWWYcjosuuvvvwwxxxyyzzzz0000111111122222222222222222221111110000zzzzyyyxxwwwvvuuttssrqqponmkjhfdbbikkkjiihhhihfdbYUXacfhjkmoprsuvxyz023456789+///////////////////////////////////////////////////////////////////////////////////////////////////////7543210zyxwvutssrqqpoonnmmnnoppqrrstuvwwxyzz012345554320z
+yxvutsrqqpoonmmmmmmmmmmlkjfcbZYWUTTUUUTSRMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADVZbdbZWRGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATVVVWWWXaflrtuvvwwwxxyyyzzz00001111122222222222333332222222222111110000zzzyyyxxxwwvvuuttssrqqponmlkigfdejlkihgfffggfdbZXYbdfhjlnoqrtuwxy0123356789+///////////////////////////////////////////////////////////////////
+////////////////////////////////////75443210zyxwvuuttsrrqppoooopqqrssttuvwxxyz011234556653210yxwvuttsrrqppooooooooonmmgdcaXWVUUUUVUTSRMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPYacaXNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWVVWWWWXYciosuvvwwxxxyyzzzz00011112222222333333333333333333222222211110000zzzyyyxxwwvvuuttsrrqpponmmkjhgeejihfedcdefgecbab
+cegikmnpqstvwxz0012345679+///////////////////////////////////////////////////////////////////////////////////////////////////////865443210zyxwwvvuttssrrqqqqrrsstuuvvwxxyz0122345567654310zyxwvuuttssrqqqqqqqqqppojdbaYWVUVVVVVUTRQIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFVZaYTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGVVVWWWXXZcglquvvwwxxxyyzzz0001
+1112222223333333333333333333333333222221111000zzzyyyxxwwvvuuttsrrqpponmlkjhdbfhgecbabcegfedcdefhjlmoqrtuvxxyzz012456789+//////////////////////////////////////////////////////////////////////////////////////////////////////876544310zzyyxxwvvuutsssrrssttuuvwwxxyzz012334556777543210zyxwwvvuutssrrrrrrrrrqnfcaZXWVVVVVVUTSRPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAQWYWMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASAAAVUVVVVWWWXYadgkpsvvwwxxyyyzzz00011122222333333344444444444444443333333222221111000zzzyyxxwwvvuuttsrrqpoonmljgcZYcedbZWYbdfggfffghiklnpqstuvwwxxyz12345789+//////////////////////////////////////////////////////////////////////////////////////////////////////98765432100zzyyxxwwvuutttttuuvvwwxyyzz00123445667887654210zzyyxxwwvuutttttttttsrhebaY
+WWWWVVVVVUTRPIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMSNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYNATVVVVVWWWXZdgjmpsuvwwxxyyyzz00011112222333333444444444444444444444443333322222111000zzzyyxxwwvvuuttsrrqponnljfbYXYcbZXRXacfhihhhijkkmoprsttuuvwwyz013456789+/////////////////////////////////////////////////////////////////////////////////////////////
+////////98876543221100zzyyxwwvvuuuuvwwxxyyzz0012234456778887654321100zyyxxwwvvuuuuuuuuuoifbZYWWXXXWVVUUSRQNDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWUTVVWWWWWWXadimprtuvwwxxyyyzz0001112222333334444444455555555555544444444433332222111000zzzyyxxwwvvuutssrqqponlieaXWWYZTVXZbdfhjjjjkllmnopqrrsstuuwxy012346789+
+/////////////////////////////////////////////////////////////////////////////////////////////////////+987655433221100zzyyxxwwvvwwxxyzz001122334456788999876543221100zzyyxxwvvvvvvvvvtjgdaYXWXXXXVVVUTSROIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQVVVVVWWWXXYadimqsuuvwwxxyyzzz0001112223333344444455555555555555555
+55544444443333222211100zzzyyxxwwvvuttssrqppomidZXWWVXLMXacegiklklmmnnnnoopqqrssuvxyz023456789+/////////////////////////////////////////////////////////////////////////////////////////////////////+98766554433221100zyyyxxxxyyzz00112233445567889++987655443222110zzyyxxxxxxxxxwvnhecaYYYXXXWVVUTSRPHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAWVVVWWWXXYacfimqsuuvvwxxyyyzz00011222233334444455555555555555555555555555444443333322211100zzzyyxxwwvvuttsrrqpomieZXWWVVGAUZcegikmmmnnmlllmnnoppqstvwxz012456789+/////////////////////////////////////////////////////////////////////////////////////////////////////+9887766554433221100zzyyyyzz001223334455667889+//+98766554433221100zzyyyyyyyyxwsigedcaZYXWWVVUTSRPHAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATVVWWXXYacfiknpstuvvwwxxyyzz0011122223334444455555555666666666666665555555544444333322211100zzzyyxxwwvuuttsrqqpnjeaXWWVVKATacegikmnmmlkkjkklmmnoqrtuvxyz12345689+//////////////////////////////////////////////////////////////////////////////////////////////////////+99887766554433321
+1100zz00112233445566777889+///+9887766554433221100zzzzzzzzyyxohgfedbYXWWVUUTSSPJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATVVWXXZbeiknprstuvvwwxxyyzz001112223333444455555566666666666666666666665555554444333322211100zzzyyxxwvvuutssrqpnkfaXWWVURUYadfhjlmmlkjjihiijklmnpqstvwyz012456789+//////////////////////////
+////////////////////////////////////////////////////////////////////////////++9988776665544332211111122334455667788999+/////+99887766555443322111111110zzyyulhgecZXWWVUUUSSRNFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUVWWXZdgjloqrstuuvwwxxyyzz00111222333444445555566666666666677666666666666555555444433322211100z
+zyyxxwwvvuttsrqqolhcYXWVVVXacegijkllkihhgfgghijlnoqrtuwxy012346789+////////////////////////////////////////////////////////////////////////////////////////////////////////++99988776655443332222334455666778899+++///////++998887766554433222222221100zzxohecZYXVWVUUTSRQNDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARVVV
+WWXafknpqrsttuvvwxxyyzz0001122233344445555566666666777777777777777666666655555444433322211100zzyyxxwwvuutssrqpnjeZXWWVVYcdeghijkkjhffedeefhikmoprsuvwyz02345678+//////////////////////////////////////////////////////////////////////////////////////////////////////////+++998877666554433334455667788899++////////////++99988776655444333333322110zyvhfcaYXWWVVUUTSRQMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWWVVWWXYcimpqrsttuvvwwxyyzzz00112223334444555566666667777777777777777777766666665555544433322211100zzyyxxwvvuutsrrqolgbYWWWWXcddefgikkigecbbbcdfhjlnoqstuwxy012356789/////////////////////////////////////////////////////////////////////////////////////////////////////////////++9988877665554455566778899+++////////
+////////+++998877766554444444433210zxjgdbYXXWWVUUUTSROCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZWVWWWXafkoqrrstuuvwwxxyyzz0011122333444455556666677777777777777777777777777666666555544433322211000zzyyxwwvvutssrqpnidZYXXWWbbbcdfhjjhfdbZYZacfhjkmoprsuvxyz02345679//////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////+++99887766655667778899++//////////////////////++9998877665555555544320zypgebZXWWWWVUUTSRQLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXYWWWXXZchmpqrsttuvvwwxyyzz00111223334444555566666777777778888888888887777777776666655554443332221100zzyyxxwwvuutsrrqokgcaYXWVX
+YYacegiigecaVNWZcegikmnpqstvwxz01245679//////////////////////////////////////////////////////////////////////////////////////////////////////////////////++9988777667788999++//////////////////////////+++99887776666666543210yvifdaYXWWWWUUTTSRMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATYYWWXYZbfjnqrrstuuvwwxxyyz00011223
+33444555566666777777788888888888888888877777776666655554443332211100zzyyxwwvvuttsrqpmjfaYXWVVVQYbdfhigecaVJVZbegiklnpqstvwxz01245679////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++99988888899+++///////////////////////////////++998888888877654310zymgecaYXWWWUUUTSRMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPYYWWWXadfimpqrsttuvvwxxyyzz0011222333444555666667777778888888888888888888888877777766665555444333221100zzyyxxwwvuutsrrqokgbYXWVVTQZbdfhihfdaYWYacegikmoprsuvwyz02345679//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+++999999++////////////////////////////////////+++9999999
+87654320zyuifdaYXXWVUUTTSQJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVZZVWXYcgjmoqrrstuuvwwxxyzz001112233344455566667777778888888888888888888888888877777766665555444332221100zzyyxxwvvutssrqpmicZXWVVVYacegijigdcaaabdfhjlnoqrtuwxy012345789//////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////++++++/////////////////////////////////////////++++++987654210zxwifdaYXXWVUUTSRNBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMZaYWXXaeimopqrsstuvvwxxyyzz0011223334445556666777778888888889999999999998888888887777766665554443332211100zyyxxwwvuttsrqpnkfaXWWVVZcdfhjkigfedcddegikmnpqstvw
+yz01345678+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywlfdaYXXWVUUTSRPKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATZaWWXYbgknppqrsttuvwwxxyzz00112223344455556667777788888888999999
+999999999998888888777776666555444333221100zzyyxwwvuutsrrqolhcYXWWVZefgikljihgfefgghjlmoqrtuvxyz12345689+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98754321zyxlgdbXXXWVVUUSRRRPLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAWZZWWXZchlopqrrstuvvwwxyyzz001122333444555666777778888888999999999999999999999888888777776666555444332211100zyyxxwvvuttsrqpnjeZXXXWaghijklkjjihghiijklnpqstvwxz012356789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654210zxngebYXXWUVUUTSSSR
+QMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWXVWXYbgkopqrsttuvvwxxyyz0011222334445556666777788888899999999999999999999999998888877777666555544333221100zzyyxwwvuutsrqqokgcaZYXZgjjklkllkkjijjklmmoprsuvxyz02345678+///////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////+97654321zyphecZXXXWUUUUTSSSROAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASVVWWYafkopqrstuuvwwxyyzz00112233344555666677778888889999999999999+9999999999999888887777766655544433221100zzyyxxwvvutssrqpmjgecaZagkkkjjjkkllkllmnnopqstuwxy012346789+//////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+97654320zyogecZYXWWVUUUTSSSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASVVWWYafkoqrrstuvvwxxyyzz01122233444555666777788888999999999++++++++++++99999999988888777766
+6655544333221100zzyxxwvvuttsrqpomkigecbhkjihhhijkklmnoopqqrsuvwyz013456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654210zwifdbYXWWWUTUTSSRQGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+ARVVWWYafkoqrsttuvvwxxyzz0011223334455566667777888899999999++++++++++++++++9999999988888777766655544433221100zzyyxwwvuutsrqppnmljhecfihgfffghijlmopqrrsstuwxyz12345789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987543210yrhecZYWWVUUUUTSRNGAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQVVWWXafloqrsttuvwwxyyzz001122334445556667777888889999999+++++++9999++++++++999999988888777666655544332221100zyyxxwvuutsrrqponmkifbaffedcdefhiklnpqrstuuvwxz012456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////+987654310zyngdbZYWVVUUTTSRQKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATVVWXYbhmpqrstuuvwwxyyz00112223344555666677788888999999+++++++975555789++++++99999998888777766655544433221100zzyxxwvvutssrqponmkieaYeecbabcdfhjlmoqrtuvwwxyz02345678+////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987643210yxlgdaYYWVUUUTTSRPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMVVWWXZdjnqrrstuvvwxxyzz0011223334455566677778888999999+++++98741xwwwz3689+++++9999998888877766665544433221100zzyyxwwvutt
+srqponmkhcZYddbZXYacegikmnpqstvwxyz012356789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+97654320zyxogdaYXWVUUTTSRQLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALVVWWXaejoqrsstuvvwxxyzz0011
+22334445566667778888999999++++9863zvqmlllpty1479++++999999888877776665554433222110zzyyxwwvuutsrqponmjgbYXacaXJSZbdfhjlnoqrtuwxyz013456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywtiebYWVVVUTTSRNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJUVWWXaekoqrsttuvwwxyyzz001122334455566677778888999999++++82xtokfbbbbdinrw059++++999998888877766655544433221100zyyxxwvuutsrqppomkfbYXYbaWAAXacegikmoprsuvwyz013456789++////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//////+987654310zywvmgdaYWXVUUUSSNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMUVWWXaekoqrstuuvwwxyyzz01122333445556667778888999999++++95xoidaYXXXXXZcglt059+++999999888877776665544433221100zzyxxwvvutsrrqpomkgbYXXbaXAARZbdgijlnpqstuwxz01235678899++/////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvrifcaZZYWWWVVTKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATVVWXYbglpqrstuuvwxxyyz00112233444555666777888899999+++++82siaXXWWWWWWXXYdkt059+++99999888877776665554433221100zzyxxwvvutssrqponlhcZXXbbYSAVZbegiklnp
+qstvwxz0124556778889////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvumhfdccbZZZYXXXOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATVVWXYbglpqrstuvvwxxyzz00112233444556667777888899999++++
++6yncXWWWVVVVWWWWYdkt17++++9999988887776665554433221100zzyyxwwvuttsrqponlieaYYccaZXZbcfhjkmoprsuvxyz0234555566778/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutpkgeedccbaYVWWSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEUVWWXafkoqrstuvvwxxyzz0011223344455666777888899999+++++93uiZWWVVVVVVVVWWXYdmx59+++9999988887776665554433322110zzyyxwwvuttsrqponmjgbYZedcbabcefhjlnoqstuwxy01234444455668/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210yxwutsqomjh
+fedbZSMUVVURAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADUVWWXafkorrstuvvwxxyzz0011223344555666777888899999+++++70pdXWWVVUTTUUVVWWXZht28+++9999988887777665554433322110zzyyxwwvuttsrqponmkhdZZgfedcdefhikmoprsuvwyz02333223344557/////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////+987653210zxwvtsqpnljigdbZSEAJQTTTQNPQQNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOVVWXXafkorsstuvvwxxyzz0011223344555666777888899999++++94vkaXWVVUODAJRUVVWWXdoz6++++9999888877776665544433221100zyyxwwvuutsrqponmliebbhhgfffghijlnoqrtuwxyz12222112233346////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210zxwvtsqpnljigdbZSDAAAAAQSSRONPOOLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOUVWWXafkorsstuvwwxyyzz0012223344555666777888899999++++81rfYWWVVSAAAAARUVVWXaju49+++
+9999988877776665544433221100zyyxwwvuutsrqponmjhecbiiihhhijklmnpqstvwxz012210000112235/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210yxwutsqonljhfdbZTAAAAAAAAAAAAAAIMMLKJHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAALVVWWXafkorsstuvwwxyyzz001223334455566677788889999+++++6yncXWWVUAAAAAAASUVWWXeq07+++9999988887776665544433221100zyyxxwvuutsrqponmiebZchiiiijkllmnoqrtuvxyz11100zzzz001124/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutrqomljhfdaYTFAAAAAAAAAAAAAAAAAAAAG
+CAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALUVWXXafkorsttuvwwxyyzz001223334455566677788889999++++94vkaXWVVUAAAAAAAOUVWWXdny69++9999988887776665544433221100zyyxxwvuutsrqponlhcZXZgggghijlmooprstvwxz0000zyyxxyyzz003/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+///////////////////////////////////////////+987654310zywvusrpnmkigecaXTLDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMUVWWXafkorsttuvwwxyyzz001223334455566677788889999++++81rhZWWVVSAAAAAAAPUVWWXdoz6+++9999988887776665544433221100zyyxxwvuutsrqponjfbYWXdeeefhikmopqrtuvwyz0zzyyxxwwwxyyzz2////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutrqomljhfdaYWTUMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMUVWWXafkorsstuvwwxyyzz001223334455566677788889999++++93ujZXWVVTAAAAAAASUVWWYgs28+++9999988887776665544433221100
+zyyxxwvuutsrqpomidZXWWabbcdfhjlnoqstuwxyzzyyxwwvvvvwwxxy1/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210zxwutsqpnljigdcaZYZWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALVVWWXafkorsstuvwwx
+yyzz0012233344555666777888899999++++6yncXWWVVNAAAAAMTVVWXblw59+++9999988877776665544433221100zyyxwwvuutsrqpolgcYXWWZZZacfhjkmoprsuvxyyxxwwvuuttuuvvwx0/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654320zywvusrpomkigfedcbbZWMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKVVWWXafkorsstuvvwxyyzz0011223344555666777888899999++++82shYWWVVUPAAFRTVVWWXeq07++++9999888877776665544433221100zyyxwwvuutsrqpnjfaXWWWYSVZcegikmnpqstvwxxwvvuutssssttuvvz/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////+987643210yxwutrqonljigedccbaXPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKUVWWXZejorsstuvvwxxyzz0011223344555666777888899999++++95xlbXWWVVUSRUVVVVWXaju49+++9999988887777665554443322110zzyyxwwvuttsrqpnidZXWWWYVXacegikmnprsuvwwvvuttssrqqrrsttuy////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvtsqpnmkgedcbaZYXPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUVVWXYcinqrstuvvwxxyzz0011223344555666777888899999+++++71qfYWWWVVVVVVVWWWYdoz6++++9999988887776665554433322110zzyyxwwvuttsrqplhcYXWVWWVZbdf
+hjkmoprsuvvuuttsrrqppppqqrssx///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutrqolgeccaZXWWUOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARVVWWXbgmprstuvvwxxyzz001122334445566677778888
+99999++++94vlcYWWWVVVVWWWWXbjt28++++9999988887776665554433222100zzyyxwwvuttsrqokfbYWWVWSOXbdfhjkmnprsuvvussrqqpoonnoopqqrw///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654210zxwvtsqpjgdbaZXVUUSOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQVVWWXbglprstuuvwxxyyz00112233444555667777888899999+++++70rjcXWWWWWWWWXZchpy69+++99999888887776665554433221100zzyxxwvvutssrqokfaXWWVVPPYbdfghjlnoqrtuutsqqpoonmmlmnnoppv////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+87654320
+zyxvusrqmhdaYXWVUTSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJUVVWXYchmqrstuuvwwxyyzz01122333445556667778888999999++++94zrjdZYXWWXXYbflqx38++++99999888877776665544433221100zzyxxwvvutssrqolgbYXWVVVWZbcdegikmoprsuusrponnmlkkkklmmnou////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////+987643210yxwuttsoheZYXWVUUSRKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPUVVWWXZejoqrsttuvwwxyyzz00122233445556667777888899999+++++84ytojebYYadhmrv048++++999999888877766655544433221100zyyxxwvuutsrqqpmidZXWWWZaZZabdgijlnpqsttsqpnmlkjjiiijkllm
+t////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvvutpheaYXWVUUTRMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOXZWVWWYbgloqrsttuvwwxxyzz001122334445566677778888999999+++++852zuqlhhjosx147
+9+++++999998888777766655544333221100zyyxwwvuutsrqponjfbYWWZcaYUYadfhjlmoqrstrqomljihhggghijkmt/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98754321zyxwwvupheaYYWVUUTRMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAATZbXWWXZdimpqrsstuvvwxxyzz0011223344455566677778888999999+++++98640wssuz2589++++++999999888877776665544433221100zzyyxwwvuutsrqponlgcYXYcdaXLWacegikmoprssrpnmkihffeeefghjlt/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654210zyywvuoheaYXXVUTTRMAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUacXWXYaejnpqrrstuuvwxxyyz00112233344555666777788888999999+++++++975224689+++++++9999998888777766655544433221100zzyxxwvvuttsrqponlidaYYddaYNXacegikmoprsrqonljhfdccbcdegiks////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+//////////////////////////////////////////////////////////+976543210zxwvtmheaYXWVUTTRLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUacYWYadgknopqrstuuvwwxyyzz00112233444555666777788889999999++++++++9889++++++++999999988888777766655544333221100zyyxxwvvutssrqponmjfcZZedbZYZbdfhjlnoqrsrpomkigecaZZabdgijs///////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210zxwutlhdaYXWVUTTRIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATXYXNASacaXYaeilnopqrsttuvwwxxyzz0011223334455566677778888899999999+++++++++++++++++999999988888777766655544433
+221100zzyyxwwvuutsrqqponljhdabfecbabcegikmnpqssqpnlkigebZVVYadfhjr//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+++++///////////////////+987654310zywvumhdaYXVVUTTSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWZaZWMUaceYYaejmno
+pqrsstuvvwxxyyz00112223344455566677778888899999999++++++++++++++99999999888887777666655544333221100zzyxxwwvuttsrqponmljfdbfhfedcdefhjlmoqrsrqonljhfdbYPOWacegir///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+++99999+++/////////////////+98754321zyxwuohebXWVVVUTTROAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATZbbZVYadeYYbfjmnopqqrstuuvwwxyyzz0011223344455566667777888889999999999++++++++99999999998888887777666555444332221100zyyxxwvvutssrqponmkhdaZehggfffghiklnpqssrqonljhfdbYTSYadfhjr////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/++99988788999++///////////////+987654210zywvrifcYXWVVUUTSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQYbcbaacefbZcgjlmnopqrsttuvwwxxyzz0011223334445556667777788888999999999999999999999999998888887777666655544333221100zzyyxwwvuutsrrqponmjgcZYegfeffghijkmoprstsqpnmkigecZYYacegiks///////////////////////////////////////////////////////
+///////////////////////////////////////////////////////////////////////////////////////////+++998887767778899++//////////////+98654321zyxvukgdaXWWVVUTSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXacccddfhgacfhjlnopqrsstuvvwxxyyzz001122333445556666777788888889999999999999999999999888888877776666555444332221100zzyxxwwvuttsrqpponlieaY
+afedcddegiklnoqrtutrpomkjhfdbaacdfhjks///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+++998887776655667788999++///////////+987653210zxwvohecZYWVVUTSQDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASZbdeffgihaacegikmoqqrstuuvwwxxyzz00112223344
+455566667777788888889999999999999999999888888877776666555444333221100zzyyxxwvvutssrqponmkhdZXadcaaabdfhjlnoqrtutsqpnljigedcdefgijlt/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++99988776665554455667788899++/////////+987654210zywvtjgdaYXWVUUSQGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXacdfgiigZXYacegknpqrsttuvvwxxyyzz0011223334445556666777778888888899999999999999888888888777766665555444332221100zzyyxwwvuutsrrqponmjfbYXadaXVYacegikmoprsuusrpomkjhgfffghijkmt///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++998887766555443334455566778899+++//
+////+987654310zywvtlheaYXWVUTTRKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYacdfhhgcXXXYadhloqrrstuuvwwxyyzz001122233444555566667777778888888888999999988888888887777766665555444333221100zzyyxxwvvuttsrqpoonlidaXYdcaULUZcegiklnpqstutrqonlkjihhhijjklnu///////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////+++99887776655443332222334455667788899++////+987654310zywvumhebYXVVUTTROAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASYacfffecWWWXYadimpqrsttuvvwxxyyzz00112223344455556666777777888888888888888888888888877777666655554443332211100zzyyxwwvuutsrrqponmkhdZXZecaVUYacehikmoprsuvtsrpnmmlk
+jjjkklmnou//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++998887766554433322111112233445566777889++////+98754321zyxwuohfbYXWVUTTSRNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATZcdddcaXWWWXYafkoqrsstuuvwwxxyzz0011122333444555566667777777888888888
+888888888888777777666655554443332221100zzyyxxwvvuttsrqqponljfbYXcdcbZZacdfhjlnoqrtuvutrqponnmlkllmnoopv///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+++9988777665544332211100zz001123334455667789++///+987654210zxwvsifcZXXWVUTTSRHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAARZbdcaaZXVVWWXZdinpqrsttuvvwxxyyzz00112223334445555666667777777788888888888888877777776666655554444332221100zzyyxxwwvuutssrqponmlhdZXZdcaaabcdfgikmnprsuvwutsrqpponnmmnoopqqw/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++99988776655444332211000zyyyzz001122334455677899++//+98654321zyxvukgdaXXXW
+UUUTROAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANXacdaYTSVVVVWXYbgloqrsstuuvwwxxyzzz0011222333444555566666677777777777788877777777777766666555544443332211100zzyyxxwvvuttsrqqponmjgcYXcdbZUYbdegijlmoqrtuvvutsrqpponnmmnnoppqv///////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////++998877766554433221100zzzyyxxxxyzz001122334456778899+++987653210zxwvohebYXXWWVUUSRMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQXabdcaVHAATVVWWXZejnqqrsttuvvwxxyyzz000112223334445555566666677777777777777777777777666666555544443332211100zzyyxxwwvuutssrqponmkheaYXccaXHSacegiklnpqstvwvtsrqponnmlkllmnnopu//////////////////
+//////////////////////////////////////////////////////////////////////////////////////////////////////////+++998877665554433221100zzyyxxwwvwwxxyyzz0011223456677889++987654320zywvqifcZXXXWVUUTSQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUYabdedbYPAAATVVWXYchmpqrsstuuvwwxxyyzz00111222333444455556666666777777777777777777666666655555444433
+32221100zzyyxxwwvvuttsrqqponmjfbYXZdbZWTXadfhjlmoprsuvwutrqpnmmlkjjjkkllmnt///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++98887766554433221100zzyyxxwwwvuuuvvwwxyyzz001223455667889+987654310zywvpiebYXXWVUUUTSSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVZbdefec
+aWFAASVVWXYbgloqqrsttuvvwwxxyyzz001112223334444555556666666666777777777666666666555554444333322211000zzyyxxwvvuutsrrqponmlhdZXXddbZXXabdgijlnpqstvwvusrpomlkjihhhiijklls//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////++9877666554433221100zzyyxxwvvvuutsttuuvwwxxyyz01223445567889987653210yxwuqheaYXWVUUUTTUTAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPYaceghfdbZTASWVWWXZdhmopqrrsttuvvwwxyyzzz0011122233344444555556666666666666666666666665555554444333322211000zzyyxxwwvuutssrqpponmjfbYXadcbaaabdegikmoprsuvwutsqonlkihgfffgghijjr////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+++9876655443322110
+0zzyyxxwwvvutttssrrsstuuvvwxxyz011233445678887654320zyxvuqheaYXWVVUUUUTOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYaceghgecaZYZaXWWXaejmoppqrsstuuvwwxxyyzzz00111222333344445555555666666666666666666555555544444333222211000zzyyxxwwvvuttsrrqponmlieaXXbcaaYacdeghjlnoqrtuvvusrpomkjhgedcdeefghiq//////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////++998877654433221100zzyyxwwwvuuttssrrqpqqrssttuvvwxyz00122344567887654210zxwvtrifbaZYXXWWTMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIVZbdfhhfdcbabcaWXYbfjmnopqrrsttuvvwwxxyyzzz001112223333444445555555555666666665555555555444443333222111000zzyyxxwwvvuutssrqpoonmk
+gcYXYdbZWRZbdfhjkmnprsuvvutsqpnlkigedbaabcdefgp/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+99887766543322100zzyyxxwwvvuutssrrqqpoooppqrrsttuvwxyzz001234456787643210yxwutrkgdcbaaZZYRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGWacfhigfedddefaXZdgkmnoopqrrsttuvvw
+wxxyyzzz0011122223333444444555555555555555555555544444433333222111000zzyyxxxwvvuutssrqqponmliebYXbcaWJVZbegiklmoqrtuuttsrqomljhfdbZYYZabcdeo////////////////////////////////////////////////////////////////////////////////////////////////////////////////////+9887766554322100zzyyxxwvvuuttsrrqqppoonmmnoppqqrstuvwxxyzz012345677654320zyxvusrnhfedccbaYNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWacegiihgfffgheYaehklmnoppqrsstuuvvwwxxyyzzz00111122233333444444455555555555555554444444333332222111000zzyyxxxwwvuuttsrrqponnmkieaYadcaXPYacfhjkmopqstttsrrqpnmkigecZXRSVXYabdo///////////////////////////////////////////////////////////////////////////////////////////////////////////////////+988766554433210zzyxxwwvvuttssrrqpponnnmlkllmnoopqrs
+tuvvwxxyz01234577654310zywvtsqpnligfdcZTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANXacfhjjjihhhijjgcfhklmmnopqqrsstuuvvwwxxyyzzz000111222233333444444444444444444444444443333322221111000zzyyxxxwwvuuttsrrqpoonmlkifbcgfdbZYZbdfhjlnoqrsssrqqqqpnljigebZTFFLQUYacn//////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////+98765543332210zyxxwwvuuttsrrqqpoonmmllkjjjkklmnopqrsttuvwxxyz0134567654310zywvtsqpnmkigecZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZbdfhjllkjjjklmlfgijklmnoopqrrsttuuvvwwxxyyzzz000111122223333334444444444444444444433333322222111000zzzyyxxxwwvvuttssrqppomlkjjifcgigecbbbdegikmoprrrrqqpooo
+onljigdbZTAAEKNVZcn//////////////////////////////////////////////////////////////////////////////////////////////////////////////////+98765443221100zyxwvvuutssrrqpponnmllkjjihhhijjklnopqrrstuvwwxy0123467654320zyxvusrpomkjhfcaXQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVZbdgijlmmlllmmnolhhijklmnoppqrrsttuuvvwwxxyyyzz0000111122222333
+333333444444444333333333222221111000zzzyyxxxwwvvuttssrqppnmkigghhghkjhfeddeeghjlnoqrrqpponnmnnnlkigebZULHAAKVZcn//////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654321100zzyxwvuttssrqqpoonnmlkkjiihgfffghijklnoppqrstuvwxyz0234567643210yxwutrqonljhfdbaYUGAAAAAAAAAAAAAAAAAAAAAAAAAAAAUXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAASYbdfhjlmnnmnnoppqmgijkllmnoppqrrsttuuvvwwxxyyyzzz000111112222223333333333333333333332222221111000zzzyyyxxwwwvvuttssrqpomkifdcdeegmlkihggfghhikmnpqqpoonmmlllmmmkigecaYTRMAIVZcn/////////////////////////////////////////////////////////////////////////////////////////////////////////////////+99865432100zyyxxwvutsrrqpponnmllkjiihggfedcdefgijklmnopprstuvwxz0124567654310zywv
+usrpnmkigedbaYRAAAAAAAAAAAAAAAAAAAAAAAAAAAMXYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXacegikmoooopqqrsqihijklmnnopqqrssttuuvvwwxxxyyzzzz000111112222222233333333333332222222111110000zzzyyyxxwwwvvuttssrqpnkifdbZYZabhmmlkjiihiijklmoqqponmllkjjjkllljhfdbaYXVNQXacn//////////////////////////////////////////////////////////////////////////////////////////////////////
+///////////+987654210zyyxwwvvutsrqpoonmmlkkjiihgfeddcbabcdfgijkklmnoprstuvxyz1234566543210yxwutrqonljhgedbZVAAAAAAAAAAAAAAAAAAAAAAAAAANWZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOYadfhjlmopqqrrssturjhijklmnnopqqrssttuuvvwwxxxyyyzzz000001111122222222222222222222221111110000zzzzyyxxxwwvvvuttssrqpnkhdaZYXXXYeklmmmlkjjkklmmnpqqpnlkkjihhhijkkkigedcbaZWWZbdn/////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////+876543210yxxwvvuttsrqponmllkjiihggfedcbbaZXYabdfghijklmnoprstvwyz0134567654210zxwvtsqpnmkjhgecaWGAAAAAAAAAAAAAAAAAAAAAAAANWZRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATZbdgijlnopqrrstuuvvlhhijklmnoopqqrssttuuvvwwwxxyyyyzzz0000011111111222222222222211111110000
+0zzzzyyyxxxwwvvuuttssrrpnkhdaYXXWWWXgiklmnnmlllmnnopqrqomljihgfffghijkjhgfedcbZZbceo////////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zyxwvutssrrqpomllkjihggfeedcbZYYXUPSYacdefghijlmnoqrtuwxy0123467654321zyxvusrpomlkigecaWHAAAAAAAAAAAAAAAAAAAAAALUXZbVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+ATZcegiklmnopqrstuuvvukhijjklmnoopqqrrsttuuvvvwwxxxyyyyzzzz000001111111111111111111111000000zzzzyyyxxxwwwvvuuttssrrqnkhdZYXWWWVXcfhjkmooonmnoopqqrqpnmkigfedddefhijkjihgfedccdefp////////////////////////////////////////////////////////////////////////////////////////////////////////////////+986543210yxwvutsrqqpoonmkjihgfeedccbaZVPNFAAAQYabcdefhijlmoprsuvwyz0234567653210zxwvtsqpnmkigecaWEAAAAAAAAAAAA
+AAAAAAAAIQVZabbaUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASZceghijlmmnpqrssttuvtlhijkklmnoopqqrrssttuuvvwwwxxxyyyyzzzz0000000011111111111100000000zzzzzyyyyxxxwwvvvuuttssrrqolhdaYXWWVVVZcegijlnoppoppqrrsrqonljhfdcbabcdfhjkkjjihgfeefghp///////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zyxvutsrq
+ponnmlljhgfedcbbaaZYUAAAAAAAAMUZabcefhiklnpqstvwxz0123567654210zxwvtsqpnlkigebZVAAAAAAAAAAAAAAAAAAHRSUYZbccbYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANZbdfghijklmnopqrrsttvulhijkllmnoopqqrrssttuuvvvwwwxxxyyyyzzzzzz00000000000000000000zzzzzzyyyyyxxxwwwvvuuuttssrqqomjeaYXWWVVUVZbdfhjkmopqqqrsstsrpomkihecaYXYacegikllkjiihgghiiq/////////////////////////////////////
+//////////////////////////////////////////////////////////////////////////+987643210zxwvtsrponnmlkkjigedcbaZYUUTFAAAAAAAAAAAQXZbcefhjlmoqrtuvxyz12345654321zyxwutrqomljhfdbYTMAAAAAAAAAAAAAAAAAOXZZabcdcaXLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWZcdefghiklmnoppqrrtuvohhijkllmnooppqrrssttuuuvvwwwxxxxyyyyyzzzzzzzzz000000000zzzzzzzzyyyyyxxxxwwwvvvuuttssrrqpnligbYXW
+WVVVRMVZcegikmnpqrsstttsqpnlkigebZTPUYbdfhjlmmlkkjiijkkr//////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654320zyxvutrqonmlkjjihgfdbaZVPJAAAAAAAAAAAAAAAAATZacegiklnpqstvwxz012456653210zxwvtsqpnljigdbZXWTMAAAAAAAAAAAAAAJVZbccdeecZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEXabcdeghiklmmnoppqstvvnhh
+ijkllmnnoppqqrrssttuuvvvwwwwxxxxyyyyyyzzzzzzzzzzzzzzzzzzyyyyyyxxxxxwwwvvvuuuttssrrqpnkhebZXWWVVVSAALZbdfhjlnoqrtuuutsqpnlkigebZUPSYacfhjkmnnmllkkllmt//////////////////////////////////////////////////////////////////////////////////////////////////////////////+987653210zxwvusrpomljiihgfedcaXMAAAAAAAAAAAAAAAAAAAAATZbdfhjlnoqrtuwxyz12345654320zywvusrpomkigecbaaYWLAAAAAAAAAAAJUYYaceffgecZQAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXZabdeghijkllmnoqrtuwwnghijkllmnnoppqqrrssttuuuvvvwwwwxxxxxyyyyyyyyyyyyyyyyyyyyyyyyxxxxxwwwwvvvuuuttsssrrqpolhdaYXWWVVVSAAARZbdfhjlnpqstuwvusrpomkihecaYXXZbdfhjlnooonmmmmnou//////////////////////////////////////////////////////////////////////////////////////////////////////////////+98654321zyxvutrqonlkihgfedcbaZUAAAAAAAAAAAAAAAA
+AAAAAAAWacegikmoprsuvwyz013456643210yxwutrqonljhfedcaZXVNAAAAAAAAOVYYYZbdfhhgecaXJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGESYZbdefghijklmnprsuvwwnghijkklmnnoopqqrrsssttuuuvvvvwwwwxxxxxxxyyyyyyyyyyyyyyxxxxxxxwwwwwvvvuuutttssrrqqppnjeaXXWWWVVTAAAOYacegikmoprsuvwwutrqonljhfdcbaabcegikmnpqpponnoppv/////////////////////////////////////////////////////////////////
+////////////////////////////////////////////+987654210zxwvtsrpomkjhfedbaaZXRAAAAAAAAAAAAAAAAAAAAAAAAUZcegikmnprstvwyz013456654310zywvtsrpnmkihfdbaYYYYUKAAHNSWYYYYYaceghihfdbYMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVZbcdefghijlnoqstuvwvnhhijkklmmnooppqqrrsssttuuuuvvvvwwwwwxxxxxxxxxxxxxxxxxxxxwwwwwwvvvvuuutttssrrrqqponlhcYXWWVVVVPAJVYacdfhjlnoqrtuwxwvusrpn
+mkigfeddddefhjlmoqrrqqppqqrw/////////////////////////////////////////////////////////////////////////////////////////////////////////////+987543210yxwutrqpnlkigecbZYVSAAAAAAAAAAAAAAAAAAAAAAAAANYadfhjlmoqrtuvxyz123456654320zyxvusrpomkihfcaYYYYYYYXYYXYYYYYYZbdfggggfdbXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWZabcdefhjkmoprsuuvvvmghijjklmmnnoppqqqrrsssttuu
+uuvvvvvwwwwwwwwwwwxxwwwwwwwwwwwvvvvvuuuutttsssrrqqppoomjeaXWWVVUVSAAXZabdfgikmnpqstvwxxwutrqomljihgfffgghiklnpqsssrrrrssx////////////////////////////////////////////////////////////////////////////////////////////////////////////+987654310zywvusrpomljhfdbZUNAAAAAAAAAAAAAAAAAAAAAAAAAAUYabdgijlnpqstuwxz0123566654310zywvtsqpnmkigecZYYYYYYYYYYYYYZaaabceeeeeeedbAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWXYabcegiklnpqrsttuutnkhiijkllmnnooppqqrrrssstttuuuuuvvvvvvwwwwwwwwwwwwwwvvvvvvvuuuuttttsssrrqqppoonnkhcZXWWVVSOAAAVZcdfgijlmoqrtuvxyxwvtsqpnlkkjihhhiijklmoprstttssttuy////////////////////////////////////////////////////////////////////////////////////////////////////////////+987643210yxwutsqonlkigecZVAAAAAAAAAAAAAAAAAAAAAAAAAAAYabcdfgikmoprsuvwyz02345
+66654320zywvusrpomkigecaYYYYYYYYYYYZabcccdddcccccccbZHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADQVYadfhjlmopqrrsttttskhiijkklmmnnooppqqrrrsssttttuuuuuuvvvvvvvvvvvvvvvvvvuuuuuuttttssssrrqqqppoonmljfbYXWVVUAAAAAPZbdfhjklnpqstvwxyyxvusrponmllkjjjjklmmnpqstuvuttuvvz/////////////////////////////////////////////////////////////////////////////////////////////
+////////+++////+97654320zyxvusrpomkjhfdbYKAAAAAAAAAAAAAAAAAAAAAAAAAARZbdefgijlnoqrtuwxy012344555543210yxwutrqonljhfdbaZYYYYYYYYZacdeeeedbaaaaaabbZPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATacegikmnoopqrrrrstrjhhijjkllmnnoopppqqrrrsssstttttuuuuuuuuuuuuuuuuuuuuuutttttssssrrrqqqppoonmlkjhebYXWWXWLAAAANZbdgijlnoprsuvxyzyxwvtsqpoonmmllllmnnopprsuvwvvvvwx0
+///////////////////////////////////////////////////////////////////////////////////////////////////++99+++/+987654210zxwvtsqpnlkigecaTAAAAAAAAAAAAAAAAAAAAAAAAAAARacefhijkmnpqstvwyz012333444332210zywvtsrpnmkigedcbaZZYYYYYZcdeeffdbaYRQNOUYaYWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARZcegijllmnoopqqqqrsrkihiijkklmmnnoopppqqqrrrsssssttttttttuuuuuuuuttttt
+ttttssssrrrrqqpppoonmljihfedbYYYaaZTAAAASZbegiklnpqrtuwxyzzywvusrrqpponnmmnoopqqrstuwxxwwxxy1///////////////////////////////////////////////////////////////////////////////////////////////////+988899++98654321zyxvutrqomljhfdbZTAAAAAAAAAAAAAAAAAAAAAAAAAAARZcegijklnoqrtuvxyz122222233221100zyxvutrqomljhgfedcbaZYYYZaccccdddaYAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAARaceghijkklmnooooppqrrpihhijjkllmmnnoooppqqqqrrrrssssssttttttttttttttssssssrrrrrqqqpppoonmljhfecbaaaZcfdaZQAAAAXacehikmoprstvwyz00yxwuttsrrqqpoooppqrrsstuvwxyyyyzz2///////////////////////////////////////////////////////////////////////////////////////////////////98777889987654310zywvusrpnmkigecaXFAAAAAAAAAAAAAAAAAAAAAAAAAAARacegiklnopqstvwxz01111011211000zzyxxwvtsqpnlkjihfeca
+ZYYYZZaaaaabbbaVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWaceffghijkllmmnnnoppqroihhiijkkllmmnnooopppqqqqrrrrrrssssssssssssssssrrrrrrqqqqpppooonmkjhfdbaZYYZadgecaVAAAAUZbdfhjlnoqrtuvxyz10zxwvvuutssrqqqqqrrsttuuvwxyzzzz003///////////////////////////////////////////////////////////////////////////////////////////////////87666778887643210yxwut
+sqonljhfdbYOAAAAAAAAAAAAAAAAAAAAAAAAAAAAQZcegikmnpqrsuvxyz0100zzz0000zzyyyxwwvutrqonlkjihfdbZYYYYYYZYYYZZZZZSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIZabcddefghjkkklllmmnoopqpnhhhijjkkllmmnnnoooppppqqqqqrrrrrrrrrrrrrrrrrrqqqqppoopoooonnljgecaZYXXXXafhgecZUAAATYacegikmnprsuvwxz011zyxxwwvuuttsrrrssttuvvwwxxz0001124////////////////////////////
+///////////////////////////////////////////////////////////////////////75555667777643210yxwutrqonljhfdbXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQacegikmnpqstuwxyz00zzyyyzzzzyxxxwwvuutsrpomkjigfecaZYYYYYYYYYYYVRQRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVXZabbcdeghiiijjjkklmnnpqrojhhiijjkkllmmmnnnooopppppqqqqpppqqqqqqqqqqqpooonllllmnnnmmljgdaYYXXXXYae
+fggfdaYWUXYacdfhjlmoqrtuwxyz0110zyyxxwwvvutttttuuvvwxxyyzz0112235///////////////////////////////////////////////////////////////////////////////////////////////////64444455666643210yxwutrqonljhfdbXAAAAAAAAAAAAAAAAAAAAAAAAAAAAASacegikmnpqstvwyyzzyyxxwxxyyxxwwvvvutssrqpnljigfdcaZYYYYYYYYYXUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANVYYZ
+abdefggghhhijjklmnpqrsnkghiijjkklllmmmnnnooooopoonmklnnnnnnooponmkkkiggfgijklkkigdaYXWWWZabccdeffdcbaaabcdfgiklnpqstvwxz0122100zzyyxxwvvuuuvvwwxxyyzz001233346///////////////////////////////////////////////////////////////////////////////////////////////////5332334455654321zyxwutrqomljhfdbYAAAAAAAAAAAAAAAAAAAAAAAAAAAAASZcegikmnpqstvwxxxxxxwvvwwxwwvvuuuttsrqppomkjhfdcaZZYYYYYYYYTAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOPSXabdeeeefffghijklmopqrrqmjhhhijjjkklllmmmnnnnnmlkjhfgijjjjjjlmljhffedbaabdeghhgfdaYXWWXZabaaabcdefedcccdefhijlmoprsuvxyz023222110zzyyxxwwvvwwxyyzz001122344557///////////////////////////////////////////////////////////////////////////////////////////////////4221223344554320zywvusrpomkigecaVAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAASZcegikmnpqstvwwwwwwvvuuuvvvuutttssrqqponmlkigecaZYYYYYYYYVDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPXabccbcdddefghikmnoopqpponihhhiijjkkklllmmmlkjhfdcabceeeeeeghgecaaaZYXXYZabdcccaYXWXZaaaZWVXZabdfffeeefghijkmnpqstvwxz0123433221100zzyyxxxxyyzz00112233445668////////////////////////////////////////////////////////
+///////////////////////////////////////////3100011223343210zxwvtsqpnlkigebYNAAAAAAAAAAAAAAAAAAAAAAAAAAAADUacegikmnprsuvvvvvvuuttsttuutssrrrqqpoomllkjhfdbZYYYYYYYWMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPXZZZZabbbcdeghjllmnoooooppmihhhiiijjkkkklkjgecaZYXXYZZZZZZbcbZYYXXXXWWXXXYZZYYYXYZcbaYSQAAAPXacefhggghijkkmnoprsuvwyz01
+3454433221100zzyyyzz00112233445566778///////////////////////////////////////////////////////////////////////////////////////////////////20zzz00112233210zxwvtsqpnljigdbYJAAAAAAAAAAAAAAAAAAAAAAAAAAAAVZadfhjlmoqrtuuutttttssrrrssssrqqqpponnmlkjihgecaYYYYYYXRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANTWUUXYYYZbcegijkklmnmmnno
+oplkjghhiiijjijigdaYXXXWWXXXXXXXXYYXXWWWWWWWWWWXXXXYccedbaXAAAAAAARZbcegiiijkllmnopqstuwxy0123456554433221100zz0011223344556677889///////////////////////////////////////////////////////////////////////////////////////////////////1yyxyyzz00112210zxwvtsqpnljigdbZLAAAAAAAAAAAAAAAAAAAAAAAAAAASYbcegiklnpqstutsssssrrqqpqqrrqppooonmmlkkjhgfedcaZYYYYUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGLLOXZbefghijkllkkllmnooppnighhhggfggeaYXWWWWWWWWWWWWXXXWWWWWWVVVVVWXXXaeffecaWAAAAAAAAAWZbegijklmmnoopqrsuvwxz012456766554433221111122334445566778899+///////////////////////////////////////////////////////////////////////////////////////////////////0xwwxxyyzz001110yxwutrqonljhfdbZIAAAAAAAAAAAAAAAAAAAAAAAAAAAXacefhjkmoprssssrq
+qqqqppooopppponnmmllkjiihgedcbbZYYYUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOYacdefghjjjjijkllmnopqonnifecccdcZXWWWVVVVWWWWWWWWWWVVVVVVUVVVWaccdddddbZHAAAAAAAAAJYadfhjlmnoppqrrstuwxyz1234567776655444332222334455667778899++/////////////////////////////////////////////////////////////////////////////////////
+///////////////zwvvvwwxxyzz000zyxvusrpomkjhfcaXAAAAAAAAAAAAAAAAAAAAAAAAAAAASZbeghjlnoqrrrrqpppppoonmmmnoonmlllkkjihgggfdbaZZZXVHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXaabcdegiihhghijklmnnpponmliccccaYWWVVVUUVVVVVVVVWWVVVVVVSMHOXadcbbaabbaZUAAAAAAAAAAXadfhjlmopqrrsttuvwxz01235678887776655443333445566778
+8999++//////////////////////////////////////////////////////////////////////////////////////////////////////yuutuuvwwxxyyzzzywvtsqpnmkigecZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAQZbdgijlnpqqqqpoonnnnnmllkllmmlkkjjjihgfeeedbaWPNMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEXZYYabdfggffefghijklmoonllkjihihdbaaXUTPRTUU
+UUUUVVWWWSNMMAAAAVbcaZVGAAUYZZTAAAAAAAAQYbdfhjlnoqrstuuvvwxyz023456789998877665544455666778899+++////////////////////////////////////////////////////////////////////////////////////////////////////////xtssstuuvvwwxxyzywvtsqpnmkigecZTAAAAAAAAAAAAAAAAAAAAAAAAAAAKYacegikmnppoooonmmllllkjjijkkkjjihhhhgedccccaXJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFXYRPXacefedccdefhijkmnnlkjihgggghfedaVLAAAAACFMRWYbZYNAAAAAAAXbbXAAAAAAAGZZXXXWYYWVYacegiklnpqstuvvwxxyz012346789+++99887766655667788899++///////////////////////////////////////////////////////////////////////////////////////////////////////////wrrqrrsttuvvwwxyywvtsqpnmkigecZTAAAAAAAAAAAAAAAAAAAAAAAAALTYacdfhjlnoonnmmmlkkjjjjiihghiiiihgffffedbaZZZZV
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJXXJAQZbcccbaabcefghjllmljigfedeefffdaWIAAAAAAAAVZbdcZVAAAAIQVZaaPAAAAAAAAXabaZYWYZZbcdfhjkmoprsuvwxxyyz0123456789+++++998887766778899+++/////////////////////////////////////////////////////////////////////////////////////////////////////////////vqpppqrrsstuu
+vxyxwvusrpnmkigecZUAAAAAAAAAAAAAAAAAAAAAAOVVXZabdfgikmnnmmlllkjjiiiihggfefghggfeddddcbZXTTSPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHXVAACWZaaZZXWZacdegijkkkigfdcbbcddedbZXWQAAAAAOYacecbZXVVVYZZaZYAAAAAAAAAXabZULARWacdfgijlnpqstuwxxyz00123345678899++/+++9988888899++////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////uoonoopqqrsstvwwxxvutrqomljhfdaZRAAAAAAAAAAAAAAAAUYXXXZaaabcdfgijlmmmlkjjjihhggggfeddcdeeeedcbaaaaZWNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQFAAALXYYVQFDVYabdfhiiijhfdbaZZaabcdcbaZYXXXUKVZbcddcbaaaaabaZHAAAAAAAAA
+ATbaXAAAAOZbdfhikmnprstuvwxyz012234556677889++///++999999++//////////////////////////////////////////////////////////////////////////////////////////////////////////////////tnmlmnnoppqrtuvvwwwvtsqpnlkigecaZZXAAAAAAAAAAAANYZaaaabccddefgijklmlkjihhhgffedddddbaabcdcbaZYXYXXVMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAINLAAAAAPYacfgggghgecaYUTVXZacddccbaaaZYXYZabdedccccdcaXAAAAAAAAAAAAaYHAAAAFYacegikmnpqsttuvwxy0122334455667789++////++++++////////////////////////////////////////////////////////////////////////////////////////////////////////////////////slkkklmmnoprsttuuvvvusrpomkjhfdcbaaXAAAAAAAAAAAVZbcddddeefgghijkllkjihgfffedccbbbbbaXWYabaZYVPGECAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVaceeeeeffebZSAAAAWZbdeeedcccaYNMWYacddddeedcZSAAAAAAAAAAAORAAAAAAATYbdfhjlnoqqrstuvxyz0011223344567789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////rjiiijkllnoqqrsstuuvutsqonljigfeedbaXAAAA
+AAAAAMYbdeffffgghiijklllkjihfedddcbaZZZZZZWPHQYZWSRIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOTDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQZbdcbbcddcbZNAAAAAXZbcddccbaaXAAATZbbbbccddbZAAAAAAAAAAAAAAAAAAAAAAUacegikmnopqrstvwxyzz001122334567789+/////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////phgghhijkmnopqqrssttutsrpnmkjihggedbaYWUAAAAADXZceghhhhiijjklmmljiigfdcbaaaZYTQNFAAAAAALOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMYXKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALXabaZZabaaaYNAAAAALWYaaaaZYYYTAAANZZYYZZabbaXAAAAAAAAAAAAAAAAAAAAAASacegiklmmnpqrtuv
+wxxyyz0011233456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////ofeeefgiklmnnoppqrrstutrqonmlkjihgedcbaZXXVSRXZbdfhijjjkkllmmmljihgfdcaZXXXVEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVZXKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAASYaZVSZYYXXUAAAAAAAANXXXWWNGDAAAAAUSAAOWYYZZMAAAAAAAAAJUPAAAAAAAALRXadfgiijklmnprstuvvwxxyyzz0123345679+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////ndcbcdfhijklmmnoopqrsttsqponmmlkjhgfedcbbbaaZabcegijkllmmmnnmljihfedcaYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWZXLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACSYYSGTTKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMVVAAAAAAAAAAYaZQAAAAPSUYZabdefghhiklnoqrstuuvvwwxxyz0123456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////mbaZaceghijjkllmnopqrttsrqpponmlkjihgfeedddcccdefhjkmmnnooonmkihfecbZ
+XRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGWZXLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASXOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYaaWAAARYZaabbbbcdeeghjkmopqrrsttuuvwwxyz012345789++///////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////laYWYbcefghhijkklmopqrstssrqqpomlkjjihggfffeeffghiklnoopppomljhfecbZVMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWZZXLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXaaVAAAOZbbbaaZZaabcegijlnoppqrrsstuuvwxyz0134567899++////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////lYVMXZacdfffghijklnopqrsttssrqponmlkkjiihhhgghhijklmopqqqonlkigecbZVFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZaZWMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANZaWAAALZbbZYWTSVXZbdfhjkmnnoopqqrsstuvwxz012356778899++///////////////////////////////////////////////////////////////////////////////////////////////////////////////////////lXiFQWYacdddefghjkmnopqrrsstsrqpoonmllkkjjjiijjklmmnoqrqpnmkjhgdbZTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAZaaYTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHYZUAAAAYZZWMAAAANXZcegiklllmnnoppqrstuvxyz023456677889++//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////lXfAAOUZabbbcdegijllmoppqrrstsrrqpponnmllllkkklmnnopqrrqonljigedaXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYbaXNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAXYIAAAAMOMAAAAAAAAZbdfhjkkkklmmnopqrstvwxz0123455667789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////lXhA
+ADQXYYYYabdfhijklmnoopqrstssrrqppoonnnmmmmnoopqqrrqpnmkigfdcaXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGXbaXNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFAAAAAAAAAAAAAAANYbdfgiiiiijklmnopqrtuvxyz1223345567789++///////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////lXlAAAHPQQQRYacefghjkllmnopqrstttssrqqppooonnoopqqrssrqomljigdcaYWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGYbaYNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAABXabdfggggghijkmnoprstvwyz011223345678899+++/////////////////////////////////////////////////////////////////////////////////////////////////////////////////lXlAAAAAAAAJTYacdeghijkkmnopqrsttutssrrqqqqpppqrrsttsqpnmkihfdaYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGYbaXLAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOYabdfeeeefgijkmnpqrtuwxyzz0112234567788999++///////////////////////////////////////////////////////////////////////////////////////////////////////////////lXrAAAAAAAAAQWYabdefghijkmmnoprstuuuttssrrrrqrssttutrqonljhgecZTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOZaZSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATYacdcbbcdfhijlmoprsuvwxyyzz0123455667778899++/////////////////////////////////////////////////////////////////////////////////////////////////////////////lXsAAAAAAAAAJQTYaccdefhijklmnopr
+suvvvuuttttssstuuuusrpomkigecbZQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKYZaYRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASYabaZZacdfhiklnpqstuvwwxyyz01234455566778899++//////////////////////////////////////////////
+/////////////////////////////////////////////////////////////lXrAAAAAAAAAAELVZaabcdfghijlmnpqstuvvvvvuuuutuuvvutsqonljhfdbZXGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEYaaZVBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AUZaZVVYacdfhjlmoqrstuuvwwxyz012233445566778889+//////////////////////////////////////////////////////////////////////////////////////////////////////////lYXEAAAAAAAAAAFQVWXZacdefhijlmoprstuuvvvvvuuuuuuttsrpomkjhfcaXPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAATZaZXIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANVYVMMVZacegikmnpqrsstuuvwxyz011223344556677889+/////////////////////////////////////////////////////////////////////////////////////////////////////////lZWGAAAAAAAAAAABKKOTZabcefhiklnpqrssttuvuuttsssssrrqpnlkigebZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASZZVRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQLAANVZbdfhjlnopqqrsstuvxyyzz00122233445567889+////////////////////////////////////////////////////////////////////////////////////////////////////////maWHAAAAAAAAAAAAAAAJUYZbcefhjlmoppqrrstttssrrrrrqqpoonljhfdb
+YPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQZVFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAADQXacegikmnnopqqrstvwwxyyzz0011223344567889+//////////////////////////////////////////////////////////////////////
+/////////////////////////////////maWHAAAAAAAAAAAAAAAAKRWZbcegiklmnoopqrsssrqqpppppoonmmljhfdbYKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASZRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKUZbdfhjklmmnopqrtuv
+vwwxxyyz00112234456789+///////////////////////////////////////////////////////////////////////////////////////////////////////maWJAAAAAAAAAAAAAAAAAANWZbdfhjkllmnopqrrqppooooonnmlkkjjhfdbXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKXZRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEQYbdfhiijklmnoprsttuuvwwxxyyzz00123445679+///////////////////////////////////////////////////////////////////////////////////////////////////////maWJAAAAAAAAAAAAAAAAAAAPYaceghijkklmopqpponmmmmmmlkjjiihgecaXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAATWYZaXJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYbdefgghijklnoqqrssttuvvwwxyyzz0123456789+//////////////////////////////////////////////////////////////////////////////////////////////////////maXOAAAAAAAAAAAAAAAAAAAGUZbdfgghijklnooonmllkkkkkjihhgggfdbZUAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPZaabaYPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQYacdddefgijkmnopqrrrsttuuvwwxxyz0123457899+////////////////////////////////////////////////////////////////////////////////////////////////
+/////mbZTAAAAAAAAAAAAAAAAAAAAOYacdeefghjlmnnmlkkjiiiijihffedddcaXKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAELUacddbZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOYZaaabcdfgiklmnopppqrrsstuuvwxxyz013456789+///
+//////////////////////////////////////////////////////////////////////////////////////////////////ncZVAAAAAAAAAAAAAAAAAAAABSYabbcdegikmnmkjjihgggghhfdccbbbbZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOYYZbdfecaYJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHSWXXYZabdfhijklmnooopqqrsstuvwwxy012346678+/////////////////////////////////////////////////////////////////////////////////////////////////////ncZUCAAAAAAAAAAAAAAAAAAAAKWYZZabdfhjklljihgfeeeeffecaZYZZZYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUYabcdegfdaXIAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAELPQSVYaceghijkllmmnnoppqrstuvwxyz023456789+////////////////////////////////////////////////////////////////////////////////////////////////////mbZUFAAAAAAAAAAAAAAAAAAAAAPTTUXacegijjkigfedcccccddbZWSSRSQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJUZacdefggfdaWLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHTYbcefgijjkkklmmnopprstuvwxz012345689+////////////////////////////////////////////////////////////////////////////////////////////////////maYQAAAAAAAAAAAAAAAAAAA
+AAAAACLVZcefghiihgdcbaaaaabbaYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALWXZacdfghhgfdbYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANXZacdfghhiijjkllmnoprstuvxyz013456789+/////////////////////////////
+//////////////////////////////////////////////////////////////////////maWJAAAAAAAAAAAAAAAAAAAAAAAAAIVZcddefghhfdaYWWWXXZYXXOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMWZabcdfgiihgecaYQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAADRWYabdeffgghhijklmnoprstvwyz012346789+///////////////////////////////////////////////////////////////////////////////////////////////////lZWJAAAAAAAAAAAAAAAAAAAAAAAAAHVZbbbcdefgecZVNMMNRVUTRJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALXZbdeefghhhgfdbZVKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALTYabcddeeffghijlmnoqrtuwxyz02345678+///////////////////////////////////////////////////////////////////////////////////////////////////lYWFAAAAAAAAAAAAAAAAAAAAAAAAAHVYZYYZbddeecZUIAAAJLMLIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOYacefgggggfedbZWPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFTXZaabbccdefhijlmoprsuvwxz012356789///////////////////////////////////////////////////////////////////////////////////////////////////kXlAAAAAAAAAAAAAAAAAAAAAAAAAAAQWVQSXZabddcZVJAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMYacdfffedddcbaYUIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIQVXXYZaabcefhiklnpqstuvxyz12345689/////////////////////////////////////////////////////////
+//////////////////////////////////////////jorAAAAAAAAAAAAAAAAAAAAAAAAAAAANIAKVWYabdcZVMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACTYacdddcbbbaYXUNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAINNSWWXZbcefhjlmoqrstvwxz01245679///////////////////////////////////////////////////////////////////////////////////////////////////kxnAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKNRXZbbZVNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHTYaccbZYZYXVQKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHMMQWZbcegiklnpqrtuwxy01234578///////////////////////////////////////////////////////////////////////////////////////////////////p1jAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJRXYaZVMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAHUYbbZXTTTPLHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGPWZbdfhjlmoprsuvwyz0134568///////////////////////////////////////////////////////////////////////////////////////////////////jtsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJQUYYVMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFKOIAAMXZZXRCAEBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGQXacegiklnoqstuwxy0123468/////////////////////////////////////////////////////////////////////////////////////
+//////////////jtpAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEMTWSKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKSWXUSNRYYWQKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJVZbeghjkmoprsuvx
+yz023457///////////////////////////////////////////////////////////////////////////////////////////////////jtfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKNKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFQXZaZYXXYVOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJJKKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACSYadegiklnpqstvwxz012457///////////////////////////////////////////////////////////////////////////////////////////////////jtiAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEOQRQQVYbcaZZYXSBAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKOOOOOOQRSSROAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIQPPUVRQQOJAAAAAAAAAAAAAAAAAAAAAAAAAAALWZbdfhjlmoqrtuvxyz12346///////////////////////////////////////////////////////////////////////////////////////////////////jvuAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAMZXUOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARWYYXXZaccaYXWRMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMTSSSSSSSTTTSRLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEGGIMQVYYYZZYYYXUTOAAAAAAAAAAAAAAAAAAAAAAAAACSYacegikmnprsuvwyz01346///////////////////////////////////////////////////////////////////////////////////////////////////s3wAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPaaaZKAAAAAAAAIQRMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHUZabbbbcdbZTPNGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIVVUUUUTTTTTTTSQKAAAADAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIGAAAAISUVVVWXZabbbbbbbaZYXPLLGAAAAAADOTMAAAAAAAAAAAAKTZbdfhjlnoqstuwxy01236////////////////////
+///////////////////////////////////////////////////////////////////////////////v4oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYaccaYTAAAAAAAXZZYOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIVZcddddeecZXSIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALWVUUUUUUUUUVUTSQAAHOQOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGNVVO
+MMRVYZZZZZabcdddddddcbbZXWWTOOLAALVXXRBAAAAAAAAAAAOTZbdfhjlnoqstuwxy01236///////////////////////////////////////////////////////////////////////////////////////////////////v4oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVXXXXYabddcaZYXXVIAAYabaXMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIVZcefffgfdbZWNAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAALWWUUVVVUUVVVUUSRJMQRSRPGAAAAFAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHOQPTXYYYXXYZabccccddefffffffeecbaaZYYXUIHVYaZXSLAAAAAAAAAOXYacegikmnprsuvwyz01346///////////////////////////////////////////////////////////////////////////////////////////////////54oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAWYYYYZZWAAAAAAAAAUZaaaabcdffedbbaaaZZZabdcaYYWFAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIVZbefghhfdcaXSAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKWWUUVVVWWXWVVUTRQRSTTSRQQPPPQQKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHUYYYZabbaaabbcdeeeefgghhhhhhhhfedcccbaZXQQXabbZZVRSSRSSTTTXZacdfhjlmoqrtuvxyz12346///////////////////////////////////////////////////////////////////////////////////////////////////64kAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAVZabbbbaZKAAAAAAAAYacddddefghgfedddcbbbcdedcbaZWDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGTYbcdfhhfcbZXQCAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARVUUUVVWXXXWUUTTSSTUUTSSSSSSSRQNJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARXabbbcddddddeefgggghiijjjjjjjihgffeedcbZXXZbddcaZZZZZZZZZZabcefgiklnpqstvwxz012457////////////////////////////////////////////////
+///////////////////////////////////////////////////64jAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKZbcddddcaZAAAAAAIYaceffffghiiihgfffedddefgfedcbZWEAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPWZaceggebZWSMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQTTUUVVWXXXVUUTTUUVVUUTTUTUTTSTURNMNMIAAAAAAAAAAAAAAAAAAAAAADOWZbdddeffffffghhiiiijjklllllllkjihhggf
+edbaabdefedcbbbbbbbbbcdeghijkmoprsuvxyz023457///////////////////////////////////////////////////////////////////////////////////////////////////64ZAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJXaceffffdcaZSLRYaabcdfghhhijkkjjihhhgfffghihgfedbZWIAAAAAAAAAAAAATWVMAAAAAAAAAAAAAAAAAAAAAJQVZbeffdbYSMHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQSTUUV
+VXXXWWVUUUVVVVVUUUVVUUUWYYXXXXWOAAAAAAAAAAAAAAAAAAAAMUYZaceffghhhhhhiijkkkkllmnnnnnnmmlkjjiihgedccdegggfeddddddddeefghijklnoqstuwxy0123468///////////////////////////////////////////////////////////////////////////////////////////////////64gAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHLNMAAPWabdfhhhgfdcbbaabccdefgijjjkllmlkkjjjihhhijkjihgecbZWRPONKIAAAAAQVYaZXTLFAAAAAAA
+AAAAAAAAAAAGOWZbeffdbYRHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQSSRAAAAAAAAAAAAAAAAAAAAAAAAAAAAQSTTUVWXXXWVVUWWWWWVVWVVVVUVXZaaaaaZUAAAAAAAFGAAAAAAAAAALWZabcefhhijjjjjjkklmmmmmnoooppooonnmlkkjihgfeefghiihggggggggggghijklmnoprsuvwyz0134568///////////////////////////////////////////////////////////////////////////////////////////////////64uAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAOXYYYZWWYabdegijjihfedddddeefghijkllmmnnnmlllkkjjjklllkihgedbZYZZZYYVTTTVYZabbZYWSKGAAAAAAAAAAAAAAAAIQXacegfdbYRDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYYYXRAAAAAAAAAAAAAAAAAAAAAAAAAAAAOSTUVVXXXXVVVWXXXXXXXXXWWWXZbcdddcaYQBAAAANUVPCAAAAAAAATZbcdefhijklllllllmnnnnnoppqqqqqqqpoonmmlkjihgghijkjjiiiiiiiiiiijkklmnopqrtuwxy01234578////////////////////////////////////////////////////////////////////////////
+///////////////////////64pAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKPMAQYabbbbaabcdeghjkkjihgffffggghijjklmnnoppponnmmmlllmmnmlkihgedcbbbbbaaZZZZabcddcaZYWSKAAAAAAAAAAAAAAAJQXacegfdbYRGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJWZbaZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAGRTUVVXXYXXXXXXYYXYXXXXWXYabdefffdbaYWWVWWXYZXWUQQAAAAAWacefghijlmmnmmmmnooppppqqrrrssrrrqqpoonmllkjiijkllllkjjjjjjjjjkllmnop
+qqrstvwxz01245679///////////////////////////////////////////////////////////////////////////////////////////////////w4oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMUXXYYXXYabddddccdefghjklllkjihhhhiiijkklmnoopqqrqppooonnnnnoonmlkihgfeedddddcccccddeffedbaZXQEAAAAAAAAAAAAAAHPWZbeffdbYSHAAAAAAAAAAAAAAAAAAAAAAAAAAAAALVZbccZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAPSTUVWXXabaaZaabbaZZZZZYYZbdfhhh
+gedbaaaaaaabbaZZYXQAAAGWacegijklmnooooooppqqqqrrsstttttttsrrqpponmmlkklmmnnmmlllllllllmmnoopqrsttuvxyz12345689///////////////////////////////////////////////////////////////////////////////////////////////////v4fAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGVYaaabaabcdffgfeefghijklmnmmlkjjjjjkkllmnoopqqrsssrqqqpppoopqqpnmlkjihgggggffeeeeefgghhgfecbYUJAAAAAAAAAAAAAAAMSYbdffdbYRIAAAA
+AAAAAAAAAAAAAAAAAAAAAAHLRVZacdcaWNAAAAAAAAAAAAAAAAAAAAAAAAAAHSVUVVWXYbeedddeeeedddddcccdfijjjhgeddccccccddccbaaXTKALWacegiklmnopqqqqqqrsssssttuuuuuuuuttsrrqpponnmmnnopponnnnnnnnnnnoppqrrstuvvwxz012356789///////////////////////////////////////////////////////////////////////////////////////////////////v4mAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGONNSUVYacddddddefghihgghijkllmooonmmlll
+llmmmnoppqqrsttutssrrrrqqqrrrqpnmlkkjiiiiihhggggghiijiihgecaXOAAAAAAAAAAAAAAAKSYbdffdbYSIAAAAAAAAAAAAAAAAAAAAAAAAGOTVYZacdedbZXUSMAAAAAAAAAAAAAAAAAAAAAAASWXWWWXXZdfhhhhhiihggggggghhjllkkjhggfeeeeeefffedcbaYTNSYbdfhjlmopprrrrrrsstttttuuvwwwwwwvvuutssrqqpoooopqqqqpppppppppppqqrssttuvwwxyz02345678+///////////////////////////////////////////////////////////////////////////////////////////////////v4qAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHQWWWYZZabdefffffghijjjiijkllmnopqpponnmmmnnooppqrrsttuvvvuttttssrssssrqponmllkjjjjjjiiiiijjklkjihfdbYUGAAAAAAAAAAAAAAJSYbdffdbYSHAAAAAAAAAAAAAAAAAAAAAAANVXZZabcdfgedbaZYUGAAAAAAAAAAAAAAAAAAAAAHWZaZYXXYaehlooopqrpnmmnoooononnmlkjiihgggggghhhgfedcaYWYacegiklnpqrsstttttuuvvvvvwwxxxxxxxwwvuutssrrqppqrrssrrqqqqqqqqqrrsstuuvvwxyyz012346789+///////////
+////////////////////////////////////////////////////////////////////////////////////////v4kAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIPSSWZaaabccdeghhhhhijkkllkklmmnoopqrrqqpoooopppqqrssttuvvwwwvvuuuutttuutsrqpoonmmllllllkkkkkllmmmljigebZVIAAAAAAAAAAAAAAIRYbdffdbYSHAAAAAAAAAAAAAAAAAAAAAAAUYabcddefhhgedcbaXOAAAAAAAAAAAAAAAAAAAAAOXacbaaZZcfiqsssttttssssssrqqppoommlkjjiiiiiijjjihgfdbaaacdfhj
+kmoprstuuuuuvvwwwwwxxyyyyyyyyxxwwvuuttsrrrrsttttsssssssssssttuuvwwxxyzz0113456789+///////////////////////////////////////////////////////////////////////////////////////////////////v4dAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPUXYYZbccdeeefghijjjjkllmnnmmnnoppqrrsssrrqqqqqrrrsstuuvvwxxyxxwwvvvuuuvvutsrrqpponnnnnnmmmmmmmnoonmkigecZVJAAAAAAAAAAAAAAHRYbdffdbYSIAAAAAAAAAAAAAAAAAAAAAAAUZbdefggh
+iihgfedbZVOAAAAAAAAAAAAAAAAAAAOXZbdddccdfinstttuvvuuttttttsrrqqponnmllkkkkkkllkkjigeddcdefgijlnpqstuvvvvvwxxxyyyyzz000000zzyxxwwvvuttssttuvvuttttttttttuuvvwwxyyzz00122345689+////////////////////////////////////////////////////////////////////////////////////////////////////v4qAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANXYabbcceefggghijkllllmmnoooooopqqrssttuttssrrrsssttuuvwwxxyyzzyxxxxwwwwww
+vuttssrqqpppppoonnnnnopppnmkigecZUJAAACGGEAAACGIMMSYbdffdbYSIAAAAAAAAAAAAAAAAAAAAAAAVZceghiijkkjihgecbZVNAAAAAAAAAAAAAAAAAMWZbdegfeehjortuvvvwwwvvvvvuuttssrqqpoonmmmmmmmnnmlkjhggfefghijkmoprsuvwxxxxxyyzzzzz0011111100zzyyxxwvvuuuuvvwwvvvvvvvvvvvvvwxxyyzz0011234456789+////////////////////////////////////////////////////////////////////////////////////////////////////v4tAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAPYacddeffghiiijkllmmmnnoppqqppqrrsstuuvvvuutttttuuuvvwwxyyzz000zzyyyyxxxxxwvvuutssrrqqqqqqpppppqqponlkigecZULAAAHKKIDAAHMQUVXZcegfdbYSHAAAAAAAAAAAAAAAAAAAAAAIWZcegijkllllkjhfecaZWOAAAAAAAAASUJAANVXZbdeghjihlpqstvwwxxyxwwwwwwvvuutssrrqppoooooooooonlkjiihghijjklnoqrtuwxyyyyzz000001122222222100zzyyxxwwvvwwxxxxwwwwwwwwwwwxxyyz001122334556678+/////////////////////////////////////////
+////////////////////////////////////////////////////////////v4oAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPYbdffghhijkkklmmnoooopqqrrrrrrsttuuvwwwwwvuuuuvvvwwxxyyzz00111000zzzyyyyyxxwwvuuttssssssrrqqqrrqpnmkjigecaWPICFJKKFAAAJTXZaabdfgfdbYSHAAAAAAAAAAAAAAAAAAAAAARYadfhjlmnnnmlkihfecbZYUIAAAAAOTYZWPOWZabdeghikmnoqrtuvxyyzzyyxxxxxxwwvuuttsrrqqppppppqqpommlkjjijkklmnopqstvwyzzzz0011111223333333
+3221100zzyyxwwxyyzzyyxxxxxxxxxyyzz00112233445567789+/////////////////////////////////////////////////////////////////////////////////////////////////////w4pAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQYbdfhijjkllmmnnoppqqqqrssttssttuvvwwxxyxxwwvvvwwwxxyzz001122222111100000zzyyxwwvvuuttttttsssssrqonljihfedaYTLJJKLIAAAAMTYbccdeghfdbYTLJFAAAAAAAAAAAAAAAAAAANVZbdfhjlnoppomljihfecbaZVLAANSXYaaZWXZ
+bcdeghiklmoprstvwxyz000zzzzzyyxxwwvvuutssrrrrrrrrrqponnmllkllmnoopqrtuvxyz0111222333334445544433221100zzyyyyzz00zzzzzzzzzzzzz0112233344556678899+/////////////////////////////////////////////////////////////////////////////////////////////////////64qAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYbdfhjklmmnnoopqqrrrrsttuuuuuuvvwxxyyzzzyyxxxxxyyyzz0011223343322221111100zzyyxxwvvvvvvuuutttsrpomkih
+fdcbaYSMLLKJAAAAAISYbdefghhgebZWUTMAAAAAAAAAAAAAAAAAAAKUYacegikmopqonmljihfedcaZWSRXZabccbZZbcefghiklmnpqstuvwyz0111000000zzyyxxwvvuuttsssssstsrqqpoonmmmnoppqqrstvwxz01222334444455566665554433221100zz00111100000000000112233445566677889++//////////////////////////////////////////////////////////////////////////////////////////////////////vzuKAAAAAAAKMNNNONMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAACTZbdfhjln
+nopppqrrssttttuvvwwvvwwxxyyzz000zzyyyyzzzz001123334455443333222221100zyyxxwwwwwwvvvutsqonljhfdcaZYWPLLKGAAAAAAARYbdfhijihfcbaZYSHAAAAAAAAAAAAAAAAAAALVZbdgijlnpqponmljihgfdcaZYXZbcdeedccdefhijklmnpqrsuvwxy0122221111110zzyyxxwwvvuuuuuuuutssrrqppoooppqrrsttuvxyz02334445555566777777665544332211001122221111111111122334455667788999+////////////////////////////////////////////////////////////////////////
+////////////////////////////////jXXWSRRRRQRWWWXXXXWRMAAADKKLLLLLKKKJIHHILKAFOHAAAAANWZcegikmnpqqqrrsttuuuuvvwxxxwwxyyzz001121100zzz000112233445566655444433333221100zzyyxxxxxxwvusrpomkjhfcaYVUSMLKJAAAAAAAKUZbdfhjkjhfedcbZTLFAAAAAAAAAAADOPPIAAGSYadfhjlmoqqponmlkjigfedbbabdefggfeefghijlmmnpqrstuwxyz0133332222221100zzyyxxwvvvvvvvvuuttsrrqqpqqrssttuvvwxy0123455666666778888887766555443322223343332222222
+22334455666778899+++/////////////////////////////////////////////////////////////////////////////////////////////////////////laaZYYYYYYYZaaaaaaZYWTSMOTUTTUUUTUUTTSTTUVSUYUTSSSSUYbdfhjlmoqrsssttuvvvvwwxxyyyyyyzz0011223221111111222334455667776655555444433322110zzzzzzyxwvtsqpnmkigecZVNKMNMQMCAAAAAAOXacegiklkihgfecZXTSSPHDADGGLQSUXYYVSPQVYadfhjlmoqrrponmlkjihgfedcdeghiihgghiijlmnopqrstuvwyyz1234444333
+33221100zzyyxxwwwwwwwwvvuutssrrrsstuuvvwxxyz0134566777778889999998877766554433334455443333333334455667788899++////////////////////////////////////////////////////////////////////////////////////////////////////////////mdcbbbbbbbbccddddccaZZYWWYZZZZZZZZZZZZZZZZZZZZZZZZZZacegiklnpqsttuuvvwxxxxyyzz00zz0011223344433222223334455566778887776666666554433221100000zxwvtsqpnlkigebZUMSVVVXUMEGJKLLQXadfhjlmlk
+jihfdbZZZZXUTUVVVWYZZaaaZYXXZabdgijlnpqsrrpponmkjiihgfffghikjjiijkklmnopqrstuvwxyz0124555555554433221100zzyyyyyyyyxxwvvuuttsttuuvwwxxyyz0123456788888999++++++99988776655444455665555555555555667788999++//////////////////////////////////////////////////////////////////////////////////////////////////////////////ofeedddddddeffffffedcbaZabbbbbbbbbbbbbbbccbbccbbbbbbcdfhjkmoprsuvvwwxxyyyyzz0011001122334
+455544333334445566778889999888777777665544332211110zywvusrpomkigecaYWYZZZZYWSTWWWVWZbdgijlnmlljigedcbbbaZZZZZZaabbcdcbbaabcdegikmoprsssrqponmlkjjihhhijklllkkllmnnoprrstuvwxyz0123456666666554433221100zzzzzzzzyyxxwwvvuuuvvwwxyyzz001224567899999+++//////+++99887776655667776666666666667778899+++////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////phggfffffffghhhhhggfeddccdddddddddddddddeedeeedddddeefgiklnoqstuwwxyyzzzz001122222233445556665554445555667788999++++9999888887766655443322210yxwutrqonljhfdbaaabccbbZYYaaaaabcegikmnonmkihgfedddccccccccddeefeedccdefghjlnoqrtttsrqponnmlkkjjjklmmnmmmmnoopqrstuuvwxyzz0234567777777665554433221100000000zzyyxxwvvwwxxyyzz001122345678+++++////////////++9988877667788887777777777788999++//////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////qjiihhhhhhhijjjjjiihgffeefgggggggggggggggggggggggggghhijkmoprsuvwyyzz0011112233333344556677777665556667778899++/////++++999998887766554433310zywvtsqpnmkigeddcdeeeedcbbcccccdefhjlnoponljiihgggfeeeeeeeeffgghhgfeefghijkmnprsuvutsrqqpoonmllklmnnooonnoppqrrstuvwwxyz00123456788888887766554433222222221100zzyy
+xxwxxyzz001122334456789+//////////////////+++9988778899998888888888899+++/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////rlkkjjjjjjjkkllllkkjihhgghiiiiiiiiiiiiiiiiiiiiiiiiiiijkllnoqrtuwxyz0112222334444444556677888887766677788999++///////////+++++9998877665554321zyxvutrqomljhggfefggggfeddeeeeffghikmnpqpnmlkkjiiihgggggggghhiijiihgg
+hijkllmoqrtuvvuttsrqqpponmmnoopqqqppqqrrsttuvwxxyzz01234567899999998877665544333333333221100zzyyyzz00112233445567789+/////////////////////++998899++++99999999999++////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////422222222222222222222211112222222222222222222222222222223334455566777888888889999999999+++++++++++++++++++///////////
+//////////+++++9999988877665544433222111111111110111111111222334333222222211111111112222221111222233344555555544444333333334444444444555556666777788899++++///++++++999999888888888888777776677777788888999999+++/////////////////////////++++//////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////
+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////////]],
+}
+]=] },
+{ place = "ReplicatedStorage", name = "SeaShoreData", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: distance to the shore per 200 studs (sea positive) (generated by roblox/sea/tools/make_sea_field.py, do not edit).
+-- Dependencies: none. Public: the table below; SeaField decodes Text (two characters v per cell: distance = v * 2 - 400).
+return {
+	Cell = 200,
+	X0 = -24600,
+	Z0 = -18800,
+	Width = 246,
+	Height = 188,
+	Text = [[
+/////////////////////////////////////////////////////j+O857l6S5A3v2g1R0Dy3xswjvbuVtRsPrPqRpVobnkmwmAlSkokBjfjAiniSiCh3hwhvhxh4iFiWirjDjHi1ikiXiPiIiDh7hvhohlhkhmhth4iIidi2jSjvkPkylWlulek7kaj8jgjGixihiViPiNiRiZini5jQjrkJknlDlalrl3l2lrljlflclXlVlUlVlXlelql5mKmYmnm6nRnsoGoSoSoSoToInpnImrmQlulIkkkFjrjUjDi2iuiriniXh+hnhVhIhAg9g/hHhThlh7iTidiLhthSg7gqgegXgUgMf+fzfufsfsfsfsftfvf3gEgWguhKhriOisjEjfj/kilKl2
+mlnVoIo9p1qvrqsitcuXvVwVxXybzg0n1v254E5Q6d7s87+L/c//////////////////////////////////////////////////////////////////////////////////////////////+29g8K615h4O281r0bzMx+wxvnudtWsQrMqLpLoOnTmalkkykDjXiviLhshRg7gqgegYgWgZgggtg/hWhuhxhehMg/g3gwgqgjgXgPgMgMgOgVgggxhHhhh9iai8jgkEkdkNjpjGioiLhwhahJg9g2g1g5hBhQhjh7iXi0jSjukDkTkgkfkTkLkHkDj/j8j8j8j/kGkSkikzlBlQlkl7mXmxm6m6m6m7mzmXl1lWk7kcj2jRixiVh+hrhehWhShQ
+hCgogQf9fwfoflfnfvf8gOglg9hHg3gZf8flfTfGe/e7e1enebeVeUeUeUeUeUeXefetfAfYf2gYg7hWhuiLisjRj6kolXmJm8nzotpoqhrasVtSuRvTwWxbyizq001+3L4Y5n628G9X+p/8///////////////////////////////////////////////////////////////////////////////////////////d+F8u7X6B4s3X2D0xzfyPw/vxultasQrIqDo/n+m/mClIkQjbiqh9hTgugMfwfZfHe7e0eze1e9fLfdf1gOgRf9fqfcfTfMfHfAe0esepeoeqexe+fPfngBgdg8hfiDiojDiyiMhohIgrgQf5fnfafTfRfVfeftgBgag3
+hVhziNihixi+i8iwinijigibiYiYiYibijivjAjRjejukCkbk4lQlWlWlWlXlUk5kWj3jbi/iah0hSg1gcgJf7fyfvfsfhfIevebeNeEeBeDeMeZetfFfcflfZe6eceDdwdjdbdYdSdEc4cycwcwcwcwcwc0c8dLdfd5eYe8fdf1gOgshPh2ihjQkAkzlpmhncoWpPqJrFsEtGuJvOwVxdymzy0+2M3b4q577M8e9x/F//////////////////////////////////////////////////////////////////////////////////////////+v9W7+6m5O342i1Nz5ymxUwDuztlsYrMqDo7n1mylxkzj3i9iGhTgkf4fQeueQd4dldYdQdPdR
+dadod8eVevexebeHd5dvdodjdddRdIdFdEdHdOdbdueGehe+fegBgmhNhphXgwgKfpfLeveXeEd3dvdtdxd7eLege6fYf2gTgsg/hOhchahNhDg/g8g3g0g0g0g4g/hMhehuh7iMihi7jZjvjyjyjyj0jzjci5iXh7hgg+gXfzfVe7eneYePeLeJd/dodOc5cpcgcdcgcoc3dLdld6eCd6dcc8cicOb/b3b0bvbhbUbObMbMbMbMbMbQbZbob+cZc6dfd9eUeufOfygbhIh4iqjekWlQmLnEn9o5p4q4r8tBuHvPwZxlyxz/1O2e3v5B6T7n87+Q/m//////////////////////////////////////////////////////////////////////
+/////////////////e+D8p7Q534e3G1v0ZzDxvwbvIt3snrYqLo/n1mulokljkinhrgyf9fLeed0dPcwcWcCb0btbrbub3cGcbc2dQdRc6clcWcMcFb/b5bubkbhbgbjbqb4cMcmdBdfeAekfJfygQf+fUeteLdsdPc2chcTcLcJcOcYcpc/dbd4eXezfKfcfrf6f3fqfgfbfYfTfQfQfQfUfcfqf7gLgYgqhAhch6iNiOiOiOiQiSiAhcg5gbgAfie7eVd1dadEc1crcnclcecIbtbWbGa8a5a8bFbVbqcEcYcfcab+bdbBaracaTaQaMZ+ZxZqZoZoZoZoZoZsZ2aGada6bdcBccczdPdweWfBfwghhUiLjFkAk5lymtnrorpuqzr6tCuMvYwl
+xzzC0T1k224J5c6x8H9d+0//////////////////////////////////////////////////////////////////////////////////////+19a7/6k5K3w2X0/znyQw6vluQs9rrqbpMn+mylokgjbiYhYgafgeod0dEcZbybQa1agaRaJaHaKaTaka6bWbybybabDayaoahabaWaLaBZ9Z8Z/aHaWarbGbhcAcjdHdueZe3eld6dRcscMbvbVa/awanalaqa1bHbfb7cZc4dSdpd5eJeYeVeGd8d3d0dvdsdsdtdwd5eHeZeoe1fIfgf9gbgrgrgqgqgsgwgjf/fbe7egeEdfc4cWb5bibSbHbDbBa7aoaMZ1ZjZZZVZYZiZzaKaka1a8a7ah
+Z+ZhZJY5YwYsYpYcYOYGYEYEYEYEYFYIYTYkY9ZcaBaja7bTbwcTc8dpeZfLgAg5h0iujmkhlemenhomptq1r/tLuYvnw2yHzY0r1+3S4o5+7U8s+E/c///////////////////////////////////////////////////////////////////////////////////s+P8z7W574f3E1q0Qy3xfwIuxtbsGqypgoPm/lxkljbiThOgLfLePdUcebsa+aVZyZUY+YuYlYjYmYwZCZaZ3aUaTZ5ZhZPZEY9Y4YzYoYdYZYYYbYkY0ZLZlaCaibFbqcTdAdhdNcgb1bPataPZ0ZdZNZEZBZGZSZlZ/aca6bYbxcHcXcnc3czcjcYcTcQcLcIcIcJcM
+cWclc3dEdTdmd/eee8fIfHfGfGfIfNfFejd9dbc/cmcEbca3aZaAZvZjZfZdZYZIYsYTYAX1XxX0X/YRYpZEZSZYZbZEYgYBXoXWXMXIXFW5WqWiWgWgWgWgWhWlWwXDXdX/YlZEZZZyaSa3bicRdCd2eufpgjhbiVjSkRlUmYnfoopyq+sMtauqv7xNygz01J2f315M6k799W+v///////////////////////////////////////////////////////////////////////////////////J9r8N6w5U332b1AzlyLwxvYuAsorSp8oonVmDkzjkiYhOgGfAd+c/cDbKaVZlY5YUX0XcXLXBW/XDXOXgX6YZY3Y2YZYAXtXhXZXUXQXFW5W1
+W0W3XBXSXqYFYjZEZoaPa6bqcLb2bHaaZyZOYwYTX7XqXgXeXjXwYEYfY8ZbZ4aQala0bFbVbRbBa1avataoakakalapaybDbUbhbwcFcgdAdddldjdididkdqdldHcgb9bfbGaoaAZaY5YfYMYAX7X6X1XoXNWyWeWSWNWRWcWvXKXjXuX1X6XoXDWhWGVzVoVkViVXVHU/U8U8U8U8U9VBVNViV+WiXIXjX4YTY0ZcaJa6bscjddeYfRgJhFiEjGkLlSmanloxp/rOsftwvCwWxqzA0W1t3F4d527P8p+C/c////////////////////////////////////////////////////////////////////////////////+o9J7r6N4v3S110Yy8
+xgwFurtRr4qgpJnzmelKj4inhYgLfAd4czbxazZ3Y/YMXfW2WVV6VoVeVbVfVrV/WaW8XcXZW6WeWKV9V2VwVsViVWVRVQVUVeVwWKWlXEXnYLY0ZiaUa4ahZvZAYWXwXQWzWaWHV8V6V/WNWjW/XdX8YXYvZDZRZjZ1ZvZeZRZLZJZEZAZAZBZFZPZgZyZ+aOakbBbib+cCb/b+b+cBcGcFbsbEafZ/ZlZLYmX9XaW+WpWcWXWWWSWHVuVRU7UuUpUtU6VOVqWBWLWRWZWLVnVCUlURUFUAT/T1TkTbTYTYTYTYTZTeTrUBUgVHVrWBWXW0XYYCYyZjaYbRcNdGd+e5f4g5h+jEkNlYmknzpCqTrls4uMvhw3yOzl0+2W3w5J6i789W+w//////
+/////////////////////////////////////////////////////////////////////////o+J8p7K5s4N2v1RzzyWw5vduBsmrMpyoZnBlqkUjAhsgbfLd+czbramZlYnXsW2WFVaU2UZUFT6T3T7UIUeU8VfWBV9VcU+UoUaUSUMUJT/TyTtTsTwT7UPUqVGVmWKWvXaYMZBZnZOYZXoW7WTVxVTU5UkUZUWUcUrVDVgV+WdW2XOXgXuYCYUYOX7XuXnXlXgXdXcXdXhXtX/YPYbYsZEZiaFafafabaaaaadajajaPZpZBYfYEXsXLWhV8VdVHU5UzUyUuUlUPTxTZTLTGTKTXTuULUfUnUuU4UvULTlTFSuShSdSbSSSCR3R0R0R0R0R1R6
+SJSiTDTsUMUgU3VWV9WqXaYOZGaBa7bzctdresfwg3iAjLkYlnm3oIpaqtsCtYuuwGxey30Q1p3D4c527Q8r+G/h/////////////////////////////////////////////////////////////////////////////M9s8M6s5M3t2O0vzRxzwVu3tar+qipHnsmSk5jiiLg2fiePc/bxamZeYZXYWbVhUtT/TYS5SjSWSTSYSmS+TeUEUoUjT/TeTGS3SuSoSmSdSPSJSISMSZSvTKTnUJUtVVWDW3XwYXX9XFWQVhU3UST0TYTCS1SyS5TKTjUAUfU9VVVtV+WMWhW0WuWZWKWEWBV8V5V4V5V+WKWdWsW4XKXkYEYpY/Y7Y3Y2Y2Y5ZAZA
+YxYPXlXBWjWMVwVHUeT9TlTWTPTOTLTDSxSRR3RnRiRmR1SOSrS8TETLTXTSSwSIRlRMQ+Q5Q3QwQfQTQQQQQQQQQRQXQnRDRoSRSrS+TXT5UjVSWEW6X1YwZoahbecfdjeqfzg+iLjakrl8nPojp5rPsmt+vXwwyKzj092X3x5L6m8C9e+6////////////////////////////////////////////////////////////////////////////+y9R7x6Q4w3Q1w0QyxxSvzuVs3rZp8ofnDlnkNizhagCesdXcEazZlYZXQWMVLUPTXSmR7RZRAQzQvQ1RFReSBSqTQTKSjR/RkRTRLRFRDQ6QsQlQkQpQ3RORqSISrTQT7UtVlWgXHWuV0U7
+UITbS1SUR4RgRSRORWRoSDShTBTdT1UMUbUpVAVVVNU3UnUgUeUZUVUUUVUaUoU7VJVWVpWFWoXNXfXYXTXSXSXVXdXdXSW1WKVjVDUrUTTtTCSeSDRyRrRqRnRgRSQzQWQEP+QDQUQvRMRZRgRnR2R3RVQsQHPrPaPVPUPOO9OwOsOsOsOsOtO0PGPlQOQ1RKRcR4SeTLT7UwVpWlXeYWZSaSbWccdmexf/hOifjxlFmanwpHqfr4tRuqwExdy30R1s3H4i5/7b84+V/z/////////////////////////////////////////////////////////////////////////8+b857Y534W211Uz0yUw0vUt1sWq3pZn6mdlAjkiIgtfTd7cjbNZ5
+YnXYWMVDT/S/SEROQgP6PfPPPLPSPjQAQlRRR5RzRIQhQDPwPnPhPfPYPJPBPBPFPVPuQKQqROR1SkTaUVVOV0VhUlToSySCRYQ1QYP+PuPrPzQIQkRCRjR8SUSrS4TITgT2TtTVTES8S6S1SxSwSxS3TFTZTmTzUIUmVMVyV+V1VvVuVuVxV5V6VwVaUwUGTkTKS1SURnRAQiQPQHQGQEP9PzPVO2OhOaOgOzPRPsP2P8QEQVQcP8PROpOKN3NxNwNsNbNMNININININJNRNmOJO1PYPoP8QbRERzSmTeUaVUWLXGYFZIaPbYckdzfDgUhni7kRlom/oYpxrLskt+vXwyyMzn1D2g385Z638V9z/R//////////////////////////////////
+///////////////////////////////////////o+G8k7C5g3+2d08zbx6wZu4tYr4qYo5nal7kci/hhgFepdOb0abZEXvWcVMT/S2RyQzP5PHOdN+NsNoNvODOiPKP6QlQePwPEOiOOOEN9N8N3NmNdNdNiN0OOOrPNPyQcRPSJTET4UfUWTZSYRdQpP8PXO4OdOLOHOROnPEPkQEQbQ0RJRVRmSBSXSMR0RhRYRWRRRNRMRNRTRkR3SDSRSoTJTxUXUdURULUKUKUOUWUXUOT+TYSrSFRoRUQ5QOPjPCOtOkOiOgOaOTN5NWM/M3M9NTN0OLOSOZOhO1PBOkN2NNMqMUMNMMMJL6LpLkLkLkLkLlLvMIMwNeN4OFOcO/PrQcRSSOTJUAU6V4W7
+YCZLaYbnc3eJfdgyiIjgk5mSnrpEqer4tSutwIxkzB0d173Z436V709T+y/////////////////////////////////////////////////////////////////////////W9z8R6v5M3q2I0mzExiwBufs+rdp9ocm8lcj9idg/fgeDcmbJZuYUW8VlURTARyQpPlOnNwNBMeMJMEMMMjNGNyOlPSPJOZNpNDMrMgMZMZMWMEL6L5L/MTMuNMNwOWPGP+Q6RwSgTKTLSRRMQMPTOiN5NYM8MoMjMvNINlOGOjO6PVPnPyQFQjQ5QtQTP/P0PzPuPpPoPpPwQCQVQgQvRJRtSYS9S8SuSnSmSmSqS0S1SrSgSBRRQoQIPyPdO2OINjNKNAM/M9M2
+MyMdL4LdLTLbL1MXMpMvM1M/NVNlNNMeLyLMKyKpKoKmKZKGKAKAKAKAKCKNKrLZMFMXMjM9NlOUPIQCQ/R2SuTrUuV0W+YLZbasb+dTepgBhZiykLllm+oYpzrNspuFviw/ycz61Z234W527V81+U/0///////////////////////////////////////////////////////////////////////H9k8B6e473Y120TyxxOvsuKsorGploDmilBjgiAggfBdhcDakZHXqWPU1TdSHQ0PlOcNZMcLoK/KnKgKqLELrMcNTOBN1NEMRLmLJK9K2K2K1KiKWKVKdKzLPLvMTM9NzOvPnQZRIR2SDRMQEO/OBNKMdL5LcLGLALNLoMHMoNDNaN1OE
+OPOlPHPdPNOzOcOROPOLOFOEOFOOOhOzO8POPrQSRBRiRbRLRDRCRCRHRRRSRHRAQpP6PMOoOQN/NeMvMFLpLcLbLaLTLQLDKdJ8JwJ6KYK8LHLMLSLdL2MGL1LIKYJvJRJFJEJDI4IkIdIcIcIcIeItJSKEKoK0LCLgMMM+N2O0PtQjRfShTnUyV/XPYhZ0bKchd5fSgsiFjfk5mTnupKqmsDthu+wdx7za062Z355Y648X92/V//////////////////////////////////////////////////////////////////////+69X7z6Q4t3K1n0Eyhw+vbt4sWqzpRnumMkqjJhngGeldEbkaFYlXHVpUMSwRWP+OpNZMPLMKSJjJFI9JJJnKT
+LJMDMsMiLwK7KLJpJZJSJUJVJBIzIxI7JTJwKSK4LoMjNeOSPBPwQkQ9QMPAN3MzL2LDKbJ8JkJdJtKJKpLKLiL6MWMhMtNHNsOCNuNSM6MtMsMnMhMgMiMrNANQNaNtOOO6PsQIP6PoPgPePfPjPvPwPkPePQOlNzNKMvMfMFLYKqKIJ5J3J3JvJtJoJEIdINIaI/JgJkJoJuJ8KZKnKaJ2JAITHxHiHgHgHYHDG5G4G4G4G7HPH8ItJJJRJiKGK1LrMpNjOZPSQURaSlTzVDWWXrZCaabzdMemf/hZi0kPlrnHolqCrhs/uev9xdy90c183b466Y739W+1////////////////////////////////////////////////////////////////
+//////+w9M7p6F4h2+1bz3yUwwvNtqsHqkpBnel7kYi2hTfxePctbLZqYJWpVJTpSLQtPRN3MgLOKCJAIKHlHaHpINI+J6KyLRLQKfJmIzIKH2HvHyH1HhHPHOHaH0IRI1JfKYLVMKM7NpOcPVP4POOCM0LqKmJsI/IdIDH7INIqJLJrKAKcK2K+LLLqMTMnMQLyLZLKLJLEK9K8K+LJLgLuL3MOMzNkOaOuOaOFN8N6N7OAOOOPOBN7N0NTMdLuLOK+KsKBJQIpIWIUIVIMILIPHxHBGrG9HpIEIBIGIMIcI+JII7IkHvG6GSF/F8F8F3FjFVFUFUFUFZF2GoHSHnHuIDItJhKdLaMPNHOHPNQYRnS4UMVjW6YTZtbGcgd6fUgwiMjplGmkoDpi
+rBshuBvhxAyfz+1c274Z547Y83+X/2////////////////////////////////////////////////////////////////////+o9E7g594Z211SzuyKwnvDtfr8qYo1nRlukLinhEfhd+cba4ZWXzWRUvTORtQNOuNPLyKYJDH2G2GHF4GKG1HvIvJcJzJ+JUIUHdGuGUGMGQGXGCFtFqF7GVG0HaINJKKCK0LjMSNLOKOwOKNEL2KoJdIbHlG+GiGZGtHMHvIMIgI/JVJbJrKQK+LMKyKSJ4JnJmJiJaJYJaJoKAKKKVKwLbMTNLNVM6MjMYMWMXMdMtMuMeMXMVMBLLKUJuJbJQIsH5HMGzGxG0GqGoG2GlFsFNFmGWGlGeGkGqHBHoHrHaHM
+GiFnE4EdEXEZEWEFDxDtDtDuD5EiFSF2GFGMGoHXIRJRKHK8L6NAOMPbQuSETbU0WNXnZAaab1dRetgKhojHkmmFnlpFqlsEtjvCwgx/zd082b375b678b97/c////////////////////////////////////////////////////////////////////+j8/7b534T2w1MzoyEwgu8tYr0qRotnJllkCieg6fWdzcPasZIXlWCUeS8RZP2OUMzLSJzIVG8FsEvEXEvFkGoHmIAIWIvIPHKGKFWEzEpEyE+EmELEIEeE4FYGDG/H6IsJdKKK/L+NANpNGMAK5JsIcHRGQFhFEE6FPFvGTGsHBHiHzH4INI7JvJzJUIzIXIEIDIBH2H0H3IIIfIn
+I0JVKILHMAL+LbLBK0KyKzK6LNLPK8KzK0KsJ9JAIRH5HyHaGmFzFTFPFXFIFHFfFfEkD5EYFFFGE8FEFLFrGUGQF5FuFSEeDjC7CwC2CyClCOCECDCGCcDPD5EYEiEsFQGHHIIBIyJtKzMANROlP8RUSuUHVhW7YWZybPcseLfqhJipkJlpnIonqGrktDuhwAxfy/0f1/3f4/6g8B9i/D////////////////////////////////////////////////////////////////////+h897Z514R2t1JzlyBwdu5tVrxqNopnFlhj9iZg1fRdtcJamZCXeV6UWSyRPPrOHMkLBJeH7GaE8DpDADgElFzGeGiG8HkHRGKE/EADUDGDbDtDNCpCmDA
+DcD/E0FxGlHWIFI1JyK0L5MpMHK8JzIuHjGTFGEJDmDeDzEVE3FMFlGEGPGWG0HvInIeH3HVG3GiGiGhGTGQGUGqG+HEHVH+I7KDK6KrJ/JgJRJOJPJYJwJyJaJQJRJUIxHyG4GXGQGHFaEfD2DxEADqDmEJEbDlC2DYD0DlDaDkDwEdE/E1EaEOD5DSCaBiBOBYBRBDAwAgAeAlBIB3CbC1C9DND+FCGAGsHiInJ0LHMdN1POQnSBTbU3WTXwZPaucNdtfOgtiNjslKmooGplrEsjuDvjxDyj0E1l3G4n6I7q9L+t////////////////////////////////////////////////////////////////////+g887Y504Q2s1IzkyAwcu4tUrw
+qMoonElgj8iYg0fQdscIakZAXcV4UUSwRMPpOFMhK9JZH1GSEwDSCjDOEcFTFRFGFrGaGLFSEDCzB6BuCXCnB6BOBKBjB/CpDoEfFQGBGtHmInJtK4LwLRKBIwHnGjFcEOC+CLCBCYC7DZDqEIEkEsE4FnGyHqHQGcF3FYFBFCFDExEsEzFNFdFhF5GwH4JHJ4JbImIAHuHrHrH4IVIYH6HsHvH6HlGoFnE5EtExEaDXCgCbC0CWCLC6DaCnB3CMCaCEB3CCCbDTDpDVC8CrCcB7BQAWAAAAAAAAAAAAAAAAAAAdA9BSBbB6C/EHEvFZGbHpI+KVLvNIOiP8RYS1UTVyXSYyaSbydSewgOhsjKkpmInnpHqnsHtovIwqyLzs1O2v4R5z7V83+a/8
+//////////////////////////////////////////////////////////////////+h897Z514R2t1JzlyBwdu5tVrxqNopnGlij+iag2fSducKamZCXfV7UXSzRQPsOJMmLDJhH/GhFGD4DaEFE2EsD+DyEmFXE+ENDPB8AzAmBRBZArAAAAAGAnBcCVDID9EqFbGbHhIuJ+K4KiJQH4GlFbEZDWCKBCAoBABfB2CICoC+DHDnEyGLG7GQFLEcD7DhDgDjDNDFDTDvD4EAEnFtG/IQI4IPHSGiGLGHGIGaG9HDGeGJGMGhGdFhEcDhDJDUDUCeBbBWBxBSBCB5CaBrAzAyA8AnAYAkBOCKCXB2BdBJA+AhAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AFA+CLC6DWEQFgG2IPJpLCMdN6PXQ2SWT3VXW3YXZ1bTcxeOfthMirkLlrnMosqNrvtQuywTx1zX062c3+5h7D8m+J/s//////////////////////////////////////////////////////////////////+k9A7c544U2w1NzpyFwhu9tZr2qSounKlnkDifg8fYd1cRauZKXnWEUhS+RcP6OZM4LYJ7IhHMF+FDEwFJFCD9CzCuDuEXD3C7CJBKAAAAAAAAAAAAAAAAAAAOBAByClDSEOFVGkH1I/JvJuItHRF1EeDQCLBNAIAAAAACAUApBIBbB1C6EZFwGJFWEMDICeCCB9B/BsBgB0CKCPCkDjE3GQHkH+HIGEFKEqEkEmE/FoF3FKEo
+EsFNFZEgDTCQBpByB6BbAhAOAdAIADAzBLAoAAAAAAAAAAAAAFA+BFAfAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGBCBfCIDXExGKHkI/KcL8NcO9QeR+TdU6WYX1ZTaxcQdvfPgviQjxlSm0oWp4ras8uewBxjzG0p2M3u5R608X97/e//////////////////////////////////////////////////////////////////+p9G7i5+4a231TzvyMwovFthr+qao3nTlwkNiqhHfkeBcea8ZZX3WVU0TTRzQTO1NZL/KoJWIKHIGbGJF7E7DdCHB5CqDECxByA3ADAAAAAAAAAAAAAAAAAAAAAAAfBNCBDKEbFsG2HyIWInICG3Fg
+ECCiBLAFAAAAAAAAAAAAAAAHBDCeEBFRFREVDVCKBLAmAcAcANACAXAnAzBhC1EWF1G8G/GGE8D4DKC+DEDoEeEzEADNDPEAEbDrCXBJAUATAZAGAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPBSCrEHFkHDIkKFLmNGOkQBRdS6UXV1XUYzaTb0dVe2gYh6jck+mhoDpmrJsruOvxxUy40b1+3h5F6o8L9v/S//////////////////////////////////////////////////////////////////+x9O7q6H4k3A1dz5yWwzvQttsJqmpEnhl+kbi5hXf1eTcxbQZvYOWuVPTx
+STQ3PdOGMyLiKWJSIbHxHJGME0DSB0BFBSBjBdAtAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABACQDgEsFtGbG6HTG6GCFBD1CWA0AAAAAAAAAAAAAAAAAAAsCPD0EtEUDaCVBOAGAAAAAAAAAAAAAAAABHCoEOFnGFFuFCD9CuBxBcBrClDpDvC1B8B+CzDNC4B1AeAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA5CTD0FWG3IVJxLLMlN/PcQ5SYT4VYW5YbZ8bedBejgGhpjLkumSn1pYq7sfuCvlxJys0Q103X476e8C9m/J////////////////////////////////
+//////////////////////////////////+89Z726T4w3M1p0HykxBvet8sZq3pUnymQkvjNhsgLeqdKbqaLYsXPVyUWS9RlQQO9NuMjLdKdJfIaHJFzEcDCBmAXAAACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFBQCdDlEbE/FgF/FrE0D6DDCAAnAAAAAAAAAAAAAAAAAAAxCQDoD+DLCXBdASAAAAAAAAAAAAAAAAAABCCnEMFQFBEWDyC6BxAoAHAtB7C0CgBoAxAyBdBsBnBDAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABICgD0FJGeHyJIKiL+NdO9Qe
+R/ThVDWmYJZsbPcyeVf5hcjAkjmHnrpOqysWt5vdxByl0I1s3Q406Y779f/D///////////////////////////////////////////////////////////////////G9m8E6h4+3c150Xy0xSvwuOssrLppoImnlGjmiGgmfHdocKatZRX2WcVETuSaRJP6OvNkMYLHJuIQGwFQDyCXA/AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQBbCUDADhEHEwEnDnCoByBDAAAAAAAAAAAAAAAAAAAABRClDVC+CABGAXAAAAAAAAAAAAAAAAAAAAA+CjEBEhD5DACYBqAvAAAAAABEBmBMAYAAAAAAAJAHAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABCCODPEaFtHGIjKDLlNHOqQNRwTUU3WbX+ZibGcqeNfxhVi5kdmAnkpIqssQt0vYw8yf0D1n3L4v6T739b+//////////////////////////////////////////////////////////////////q+z9r8S6y5Q3u2M0qzIxnwFuktDriqCoinClikDikhGfpeMcwbVZ7YjXMV4UlTVSFQ2PiOJMrLJJmIDGgE+DbB4AaAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPA9BkCECuDhDoCnBdAfAAAAAAAAAAAAAAAAAAAAAABaCcCgBw
+A1AAAAAAAAAAAAAAAAAAAAAAAABICmDrDcCrBvA/AVAAAAAAAAAAAKAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAMBMCVDvFPGxIUJ3LbM/OjQGRqTOUyWWX6ZdbBcleJfthRi0kYl8ngpEqosLtvvTw3ybz/1i3G4q6O7y9W+6/////////////////////////////////////////////////////////////l+7+T9s9B8I695j4D2i1Azfx/weu+tdr+qeo/ngmCkkjHhrgPe0dbcCarZWYCWwVfULS0RYP3OUMxLOJqIHGkFCDfB8AfAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIAqBZCOCbBqAeAAAAAAAAAAAAAAAAAAAAAAAAApBQBLAgAAAAAAAAAAAAAAAAAAAAAAAlBCBzC8DWCbBcAiAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAmB9DjFJGsIQJzLXM7OeQCRmTJUtWRX0ZYa8cgeEfohLivkTl3nbo/qjsHtqvOwyyWz61e3C4m6K7u9S+2/////////////////////////////////////////////////////////o+5+L9g
+838R7s7H6c5h4T251az5yZw6vat7scq+pgoDmmlKjuiUg6fheKc0bgaMY5XjWIUqTIRlQCOfM9LaJ4IWG1FWD5CbBIACAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA1A/AgAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABLCACcCxDJC6BvAdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANBGCLDkFGGpIMJvLSM2OaP+RhTFUpWNXxZVa5cdeBflhJitkRl1nZo9
+qhsFtpvNwwyUz41c3A4k6I7s9Q+0/////////////////////////////////////////////////////3/D+R9g8y8G7c606P5s5J4m362/1w0Vy3xZv6ucs/riqFopnOlzkajBhpgTe9dpcTa6ZeX+WcU5TXR0QSOxNPLvKPIwHTF2EdDMCJBLABAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApCDDLDfDFCaB2A8AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAIA5BPBhCODEEDFYG2IWJ3LZM8OfQCRlTJUsWQX0ZXa7cfeDfnhLiukSl2nao+qisGtqvOwyyWz61e3B4l6J7t9R+1///////////////////////////////////////////////////b+j9u868J7Z6s6B5Y4y4O3s3K2r2K1g0jzUx6wdvAtksIqtpTn5mglIjyichFfueTc0bUZyYQWuVMTrSKQqPKNsMNKwJTH4GhFVEUDVCIAyAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6CcDcDKCRBQAg
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAqBbCQCyDBDiETFGGIHaI0KRLwNQOwQSRzTVU4WbX+ZhbEcneKfuhRi1kYl8ngpDqnsLtvvSw2yaz+1i3F4p6N7x9V+5/////////////////////////////////////////////////D+I9Q8Z7k6y6B5S4m393V2x2O1s1M0v0Tz2zNyQxAvnuNsyrZqAoonRl6kijJhsgMerdKboaHYmXGVmUGSnRJPrOOMxLWJ+IrHgGdFbENC0BXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA8CcC+CHBGAHAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAvB4CxDmETElE9FmGYHOISJhK3MSNuPNQsSLTrVMWtYPZxbTc1eYf6hdjAkjmGnqpNqwsUt3vbw+yi0F1p3M4w6U739b+//////////////////////////////////////////////v+w9z83797F6P5b4p363M2h151T0w0OztzPy0ycyFxrxDwFu2te
+sGqupXn+mjlFjliEgjfCdhcBahZCXjWFUnTJRsQQO1NcMGK2JsInHgGOE1DWB1AVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA6CVCoBdAJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAtBsC5ECE6FrGGGaG+HsIfJZKeLrM/OWPwRNSqUJVnXHYnaHbodJeqgMhujQkzmVn4paq9sguDvmxJys0Q1z3W466d8A9k/H////
+///////////////////////////////////////k+i9i8j7m6r5y474F3S2h1z1H0dz2zSywyOxvxTw7wlwSwBvqvBt7sjrKpvoSm0lWj3iYg5fad8cebAZiYFWnVKTvSUQ7PkOQNBL0KoJZIBGmFJDnCBAdAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAApBzB9A+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAjBzCuDyFD
+GIHAHkH5IZJDJ0KoLlMrN3PIQdR1TPUrWIXmZFakcDdjfDgjiEjllGmooKpsrOswuTv1xYy60d2A3j5G6p8M9v/T/////////////////////////////////////////e+a9X8V7V6X5b4g3n2x181K0aztzCyax1xSwwwQvzvZvDuwuhuUuGtfsSq2pZn9mglEjpiOg0faeBcobQZ3YeXGVuUWS/RpQVPENxMaK9JcH7GaE6DZB3AXAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAoAsAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA2CVDhEdFnG4IBI5JXJ2KcLKL9MzNyO4QDRSSmT8VUWuYKZnbEcieBfgg/ifj+lfm/ogqBrjtEumwIxqzM0u2Q3z5V648b99/g///////////////////////////////////////d+W9R8M7K6I5J4L3P2V1d0nzzzCyTxnw+wYv0vSuxuTt5thtOs+sxsosZrpqUo2nZl7kfjDhogNe0dccFavZbYJW4VqUcTMR3QgPJNxMWK3JXH1GTExDPBwAUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAkB9DIEHFTGsIHJcKeLNL3MiNTOGO+P/RFSPTeUwWEXbY0aObpdFeigAhei9kcl7nbo6qar7tbu8wdx/zg1C2k4F5n7K8s+O/x/////////////////////////////////////g+Y9Q8J7D5/4937281/1D0KzSydxrw7wNvju7uWt0tSszsYsArrrbrOrFq+qrpuoVm3lYj6idhAfkeIcubVZ9YnXTWB
+UzTnSeRRP8OjNJLxKaJEHuGYFBDlCFAkAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAABDCGDVExGOHtJLKnL7NBN3OpPbQQRKSMTSUcVqW6YOZja6cTdtfIgkiBjek8man5pYq3sXt2vWw2yXz41Z264b587e9A+h/////////////////////////////////////p
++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
+ZCZAZAZAZCZJZVZYZVZWZeZtaCada9bhcJcpcjcQcBb4b1b3b/cOcic6dMdZdseEehfCfogShAhximjckTlLl4l5lklQlBk1kikBjgjEiriYiJiAh7h7h9iFiSiji5jUj0kXk/lqmZnLoBo6pzqXqNp2pjpTpIpAo9o9pBpIpPpQpQpQpQpQpTpapkpzqFqcq2rUr1sZtBtsuavLv+w0xsynzi0e1b2a3b4d5h6m7t819+/J////////////yDw5vnuVtFr2qopcoSnKmElAj/jBiGhOgafqe+eWdwdPczcdcNcDb/b7b2b0b2bubXbBaxaoalapaybCbRbRbNbMbMbMbMbMbMbMbObUbgbycLcpdNd2ejfVgLhFiCjCkFlKmPnDnfnyoGoPoMoL
+oNoToeoso/pWpwqJqFpKn8mvljkajSiNhLgLfPeXdicycHbhbBanaSaFZ+Z9Z7ZyZqZpZrZ0Z8aEaRaka+babhbPa8auamakakakamata4a8a5a6bCbPbjb9ccc+dkeFeEdydkdbdZdbdjdweDebeue8fNfkgAgghEhsiYjHj7kwlmmdnOnYnFmzmkmXmAlflAkkkNj7jtjkjfjejhjpj0kFkak0lSl0manEnxohpVqMrErvrtrYrFq2qrqkqhqhqlqsqyq0q0q0q0q0q3q9rIrWrnr9sWsztTt2udvGvzwixUyIy/z30y1u2q3o4n5o6q7u8096/C//////////////y6xywhvRuCs1rpqfpXoRnNmMlNkRjYijhxhDgZfyfOeueUd/dwdndidf
+dadYdZdPc4cjcUcMcJcMcWclczc1cxcwcwcwcwcwcwcwcxc3dDdUdreIepfQf8grhfiWjRkPlPmSnXoXo/pUpopypwpvpxp3qBqPqhq3rQrlrOqIo8nwmnlgkbjYiYhbghfre6eMdjc/chcIb1bobibhbfbVbObNbPbXbgbnbzcGcec5dCcxcecRcKcIcIcIcKcQcbcfcdceclcydFddd6ebfAfhflfUfHe/e9e/fGfTflf8gRgfgvhFhfh+igjHjxkflQmEm6nwojo2onoVoHn5nfm9mfmFlvldlQlHlDlClFlMlXlnl8mUmxnSn2oepKp4qqrfsWtGtMs6sosZsPsIsFsFsIsPsWsYsYsYsYsYsbshsrs4tJtet2uSuxvTv4whxMx6yqzd0S1J
+2D2+36435060718398/B////////////////z0ysxdwPvCt3strlqfpboZnamdljksj5jJidh1hPgsgOf1fifTfKfGfDe+e8e8eweZeGd4dvdtdwd5eHeWeYeVeUeUeUeUeUeUeUeVebele2fMfngHgshViDi0jpkhldmbncogpkqaq2rKrVrUrTrVrarkrysDsYsws7sSrIp+o0ntmollkkjnish1hCgSfnfAeeeBdqdYdMdGdFdCc5cycwczc7dDdLdWdod+eYeieSeBd1dudsdsdsdud0d+eDeBeCeIeVeme9faf5gcg+hFg3grgjghgjgqg2hHhdhziCiSimi/jdj+kjlLl3mnnZoOpEp4qTqJp4pqpao9ocn/nmnRnAmzmrmnmmmpmwm7nK
+ndn1oQowpTp5qjrQsBs0tpuburucuKt9tytstptptstzt6t8t8t8t8t8t/uFuOubusvAvXvywQwxxVx8ymzS0B0z1m2c3V4P5K6G7D8B9B+C/F//////////////////0vzpybxPwEu6tyssroqmpmopnum2mClQkjj4jRisiLhvhXhEg3gugqgmgigggfgRf7fofbfTfRfUfcfqf5f8f5f4f4f4f4f4f4f4f5f+gJgYgthHhliIiwjbkKk9l0mtnpoopqqtrssVsrs4s4s3s5s+tHtUtlt5uPuMtUsLrCp7o1nymxlzk4j/jKiZhrhCgdf9fifLe7eveqepeleceWeUeXeeeneue5fKfff4gDf0fkfYfSfQfQfQfSfXfhfmflfmfsf3gIgeg5hY
+h5ibimiaiOiHiFiHiNiZipi+jUjlj0kIkgk8lcl/mmnRn+ovpjqZrNrwrrrbrNq6qbp8pgpHozojoXoPoLoKoNoToeoso/pWpwqOqwrVr+sptYuJu9vxwJv+vtvgvWvQvNvNvQvXvevgvgvgvgvgvjvovxv+wOwhw4xSxvyPyyzY0A0r1Z2J283w4n5g6a7W8S9P+O/O////////////////////1t0ozcyRxHwAu5t1szrzq1p5pBoLnYmpl9lUktkKjqjPi5iniaiSiOiKiGiEiChyhdhLg+g3g1g4g/hMhbhfhdhchchchchchchchdhihsh6iOinjEjlkLk1limTnHn/o5p2q1r3s5tvuNubucubucuiuru3vHvbvsvYuYtPsIrDp/o+n/nD
+mKlUkhjxjGieh7hdhDgugegTgOgMgJgAf6f4f7gCgLgSgcgshAhYhkhWhHg8g2g0g0g0g2g7hEhKhJhKhQhahqh/iZi3jXj5kHj9jyjrjpjqjxj8kLkfk2lIlXlpmAmbm6ncoCorpXqGq4rtsitKtMs+swsZr6rbrAqpqWqGp6pzpvpupxp3qBqPqhq3rQrtsOsxtZuDuwvgwSxGxmxgxQxDw6w0wxwxw0w6xBxExExExExExHxMxVxhxxyDyZyyzOzt0P001b2F2y3h4S5F566y7r8m9i+e/c//////////////////////2s1p0ezVyNxHwCvAt/tBsFrLqVphowoCnYmwmKlolKkwkbkKj9j2jyjujqjojkjTi/iuiiibiZibijivi+jDjBjA
+jAjAjAjAjAjAjBjGjPjdjwkHkjlDlnmPm7nqocpRqKrFsCtCuEvCvsv+wAv/wAwGwOwawqw8xGwhvcuVtQsMrLqMpPoVndmpl4lLkhj7jai9ikiQiBh3hxhwhshjhehchfhlhuh2iAiOiii5jFi5iqifiaiYiYiYiZieioiuitiuizi+jNjhj5kWk1lWlolglVlPlNlOlUlflumBmXmqm5nLnhn7oZo6peqFqwresOtBt3ukutuhuRt4tYs7shsLr4rprerWrTrSrVrarkrysDsYswtMtsuOu0vdwJw3xoybzBzCyzynydyXyVyVyYyeylyoyoyoyoyoyrywy4zEzTzlz60T0u1M1t2Q233g4L455o6b7P8F8993+y/u////////////////////
+////3r2p1g0YzSyNxLwKvLuOtUscrnq1qGpaowoJnlnEmnmPl6lqlelXlTlPlLlJlEkykekOkDj8j6j8kDkPkekkkikhkhkhkhkhkhkhkiknkvk9lPllmAmenBnnoRo/pvqjrasTtOuMvNwOxExdxhxgxhxmxvx7yKyayZxmwhvbuXtVsWrYqdplown9nOmjl7lWk2kakDjwjhjXjTjRjNjEi/i9jAjGjPjXjgjukAkXkjkYkKkAj7j5j5j5j6j/kIkOkOkPkUkeksk/lXlymRmxnFnAm2mwmumvm1m/nNngn2oKoZoqo/pYp1qVq4resIs0tjuUvJv5wLwBvwvUu1uYt/tqtYtJs/s3s0szs2s7tFtStit2uOupvHvpwOw1xgyNy9zu0Z0g0T0H
+z+z4z2z2z5z/0G0J0J0J0J0J0M0R0Z0k0z1E1Z1x2L2o3I3r4Q445i6P697u8h9W+N/G////////////////////////////]],
+}
+]=] },
+{ place = "ReplicatedStorage", name = "SeaField", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: seabed height, distance to the shore and region weights for any place, from baked grids.
+-- Dependencies: SeaConfig, SeaBedData, SeaShoreData.
+-- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z).
+
+local here = script.Parent :: any
+local Config = require(here.SeaConfig)
+local BedData = require(here.SeaBedData)
+local ShoreData = require(here.SeaShoreData)
+
+local SeaField = {}
+
+local floor, sqrt, exp, clamp, huge = math.floor, math.sqrt, math.exp, math.clamp, math.huge
+local REGIONS = Config.Regions
+local COUNT = #REGIONS
+
+local DIGIT = buffer.create(256)
+do
+	local alphabet = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/"
+	for i = 1, #alphabet do
+		buffer.writeu8(DIGIT, string.byte(alphabet, i), i - 1)
+	end
+end
+
+local function decode(data: any, chars: number, value: (number) -> number): buffer
+	local text = buffer.fromstring((string.gsub(data.Text, "%s", "")))
+	local n = data.Width * data.Height
+	local out = buffer.create(n * 4)
+	for i = 0, n - 1 do
+		local v = 0
+		for c = 0, chars - 1 do
+			v = v * 64 + buffer.readu8(DIGIT, buffer.readu8(text, i * chars + c))
+		end
+		buffer.writef32(out, i * 4, value(v))
+	end
+	return out
+end
+
+local bedGrid = decode(BedData, 1, function(v)
+	return 24 - (v / 63) ^ 2 * 344
+end)
+local shoreGrid = decode(ShoreData, 2, function(v)
+	return v * 2 - 400
+end)
+local BW, BH, BC, BX, BZ = BedData.Width, BedData.Height, BedData.Cell, BedData.X0, BedData.Z0
+local SW, SH, SC, SX, SZ = ShoreData.Width, ShoreData.Height, ShoreData.Cell, ShoreData.X0, ShoreData.Z0
+
+-- Height of the seabed at a place (coarse: 100 studs; the server's raycasts have the last word for footing).
+function SeaField.bed(x: number, z: number): number
+	local fx, fz = (x - BX) / BC - 0.5, (z - BZ) / BC - 0.5
+	if fx < 0 or fz < 0 or fx >= BW - 1 or fz >= BH - 1 then
+		return -320
+	end
+	local ix, iz = floor(fx), floor(fz)
+	fx -= ix
+	fz -= iz
+	local at = (iz * BW + ix) * 4
+	local a, b = buffer.readf32(bedGrid, at), buffer.readf32(bedGrid, at + 4)
+	local c, d = buffer.readf32(bedGrid, at + BW * 4), buffer.readf32(bedGrid, at + BW * 4 + 4)
+	local top = a + (b - a) * fx
+	return top + (c + (d - c) * fx - top) * fz
+end
+
+-- Studs to the nearest shore (sea positive, land negative) and the direction that leads out to sea.
+function SeaField.shore(x: number, z: number): (number, number, number)
+	local cx = clamp(x, SX + SC, SX + SC * (SW - 1))
+	local cz = clamp(z, SZ + SC, SZ + SC * (SH - 1))
+	local fx, fz = (cx - SX) / SC - 0.5, (cz - SZ) / SC - 0.5
+	local ix, iz = floor(fx), floor(fz)
+	fx -= ix
+	fz -= iz
+	local at = (iz * SW + ix) * 4
+	local a, b = buffer.readf32(shoreGrid, at), buffer.readf32(shoreGrid, at + 4)
+	local c, d = buffer.readf32(shoreGrid, at + SW * 4), buffer.readf32(shoreGrid, at + SW * 4 + 4)
+	local top, low = a + (b - a) * fx, c + (d - c) * fx
+	local gx = (b - a) + ((d - c) - (b - a)) * fz
+	local gz = low - top
+	local g = sqrt(gx * gx + gz * gz)
+	if g > 1e-3 then
+		gx /= g
+		gz /= g
+	else
+		gx, gz = -1, 0
+	end
+	local far = sqrt((x - cx) ^ 2 + (z - cz) ^ 2)
+	return top + (low - top) * fz + far, gx, gz
+end
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+local INDEX: { [string]: number } = {}
+for i, r in REGIONS do
+	INDEX[r.id] = i
+end
+SeaField.Index = INDEX
+
+-- Region weights at a place, worked out from the seeds (slow; only for the cached corners).
+local function measure(x: number, z: number, out: { number })
+	local s = Config.Sunless
+	local r = sqrt((x - s.x) ^ 2 + (z - s.z) ^ 2)
+	local ring = 1 - smooth((r - s.rim) / 500)
+	local sunless = 1 - smooth((r - s.inner) / (s.outer - s.inner))
+	local east = smooth((x - s.eastFrom) / 1500 + 0.5)
+	local best = huge
+	for i, region in REGIONS do
+		local near = huge
+		for _, seed in region.seeds do
+			near = math.min(near, sqrt((x - seed[1]) ^ 2 + (z - seed[2]) ^ 2))
+		end
+		out[i] = near
+		best = math.min(best, near)
+	end
+	local sum = 0
+	for i = 1, COUNT do
+		out[i] = if out[i] == huge then 0 else exp(-((out[i] - best) / Config.RegionBlend) ^ 2 * 3)
+		sum += out[i]
+	end
+	for i = 1, COUNT do
+		out[i] *= (1 - ring) / sum
+	end
+	out[INDEX.sunless] += ring * sunless
+	out[INDEX.reefs] += ring * (1 - sunless) * east
+	out[INDEX.cradle] += ring * (1 - sunless) * (1 - east)
+end
+
+local CELL, HALF = Config.RegionCell, Config.RegionHalf
+local RN = floor(2 * HALF / CELL) + 2
+local corners = buffer.create(RN * RN * COUNT * 4)
+local known = buffer.create(RN * RN)
+local scratch = table.create(COUNT, 0)
+
+local function corner(ix: number, iz: number): number
+	local n = iz * RN + ix
+	if buffer.readu8(known, n) == 0 then
+		buffer.writeu8(known, n, 1)
+		measure(ix * CELL - HALF, iz * CELL - HALF, scratch)
+		for i = 1, COUNT do
+			buffer.writef32(corners, (n * COUNT + i - 1) * 4, scratch[i])
+		end
+	end
+	return n * COUNT * 4
+end
+
+-- How enclosed a place is by the Fishing Bay's shores, 0 or 1 with a soft edge.
+local function bayShare(x: number, z: number): number
+	local b = Config.Bay
+	if x < b.x0 or x > b.x1 or z < b.z0 or z > b.z1 then
+		return 0
+	end
+	local south = b.z1 - math.max(0, x - b.bendX) * b.bend
+	return smooth(math.min(x - b.x0, b.x1 - x, z - b.z0, south - z) / b.fade)
+end
+
+-- Fills out[1..#Regions] with the share each region has here (they add up to 1).
+function SeaField.weights(x: number, z: number, out: { number })
+	local fx = clamp((x + HALF) / CELL, 0, RN - 1.001)
+	local fz = clamp((z + HALF) / CELL, 0, RN - 1.001)
+	local ix, iz = floor(fx), floor(fz)
+	fx -= ix
+	fz -= iz
+	local a, b, c, d = corner(ix, iz), corner(ix + 1, iz), corner(ix, iz + 1), corner(ix + 1, iz + 1)
+	local wa, wb, wc, wd = (1 - fx) * (1 - fz), fx * (1 - fz), (1 - fx) * fz, fx * fz
+	local bay = bayShare(x, z)
+	for i = 0, COUNT - 1 do
+		local o = i * 4
+		out[i + 1] = (buffer.readf32(corners, a + o) * wa + buffer.readf32(corners, b + o) * wb
+			+ buffer.readf32(corners, c + o) * wc + buffer.readf32(corners, d + o) * wd) * (1 - bay)
+	end
+	out[INDEX.bay] += bay
+end
+
+local pick = table.create(COUNT, 0)
+-- The region that rules a place: its id and its index in SeaConfig.Regions.
+function SeaField.region(x: number, z: number): (string, number)
+	SeaField.weights(x, z, pick)
+	local best = 1
+	for i = 2, COUNT do
+		if pick[i] > pick[best] then
+			best = i
+		end
+	end
+	return REGIONS[best].id, best
+end
+
+-- 0 on the shelf, in the Cradle, the Bay and the Sunless Sea; 1 in her open ocean.
+function SeaField.deepness(x: number, z: number): number
+	local id = SeaField.region(x, z)
+	if id == "bay" or id == "cradle" or id == "sunless" then
+		return 0
+	end
+	local from, to = Config.Deep.From, Config.Deep.To
+	return smooth((SeaField.shore(x, z) - from) / (to - from))
+end
+
+-- Share of the tide a place gets (1 = all of it, 0 = held still: river mouths, paid harbours).
+function SeaField.hold(x: number, z: number): number
+	local share = 1
+	for _, h in Config.Holds do
+		local dx, dz = x - h.x, z - h.z
+		local r2 = dx * dx + dz * dz
+		if r2 < h.r1 * h.r1 then
+			share *= h.keep + (1 - h.keep) * smooth((sqrt(r2) - h.r0) / (h.r1 - h.r0))
+		end
+	end
+	return share
+end
+
+return SeaField
+]=] },
+{ place = "ReplicatedStorage", name = "Sea", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
+-- Dependencies: SeaConfig, SeaField. Runs the same on server, client and in the offline Luau tool.
+-- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, place + surface (drawing),
+--         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
+
+local here = script.Parent :: any
+local Config = require(here.SeaConfig)
+local Field = require(here.SeaField)
+
+local Sea = {}
+
+local sin, cos, sqrt, exp, log, max, min, clamp, floor = math.sin, math.cos, math.sqrt, math.exp, math.log, math.max, math.min, math.clamp, math.floor
+local TAU = math.pi * 2
+local WRAP = Config.Wrap
+local COUNT = #Config.Regions
+local Shore, Great, Tide = Config.Shore, Config.Great, Config.Tide
+
+export type Disturbance = {
+	kind: string, -- "swell" | "ring" | "hollow" | "hush" | "rogue"
+	x: number, z: number, t0: number, t1: number, radius: number,
+	height: number?, dirX: number?, dirZ: number?, speed: number?, span: number?, spin: number?, strength: number?,
+}
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+---------------------------------------------------------------- waves, unpacked once
+type Packed = { n: number, k: { number }, w: { number }, dx: { number }, dz: { number }, A: { number }, Q: { number }, ph: { number }, L: { number }, fade: { number } }
+local packed: { Packed } = {}
+for i, region in Config.Regions do
+	local p: Packed = { n = #region.waves, k = {}, w = {}, dx = {}, dz = {}, A = {}, Q = {}, ph = {}, L = {}, fade = {} }
+	for j, wave in region.waves do
+		local k = TAU / wave.L
+		-- snapped so that the wave closes after WRAP seconds
+		local turns = floor(sqrt(Config.Gravity * k) * WRAP / TAU + 0.5)
+		p.k[j], p.w[j] = k, turns * TAU / WRAP
+		p.dx[j], p.dz[j] = cos(math.rad(wave.dir)), sin(math.rad(wave.dir))
+		p.A[j], p.L[j], p.ph[j] = wave.A, wave.L, (i * 2.39 + j * 1.71) % TAU
+		p.Q[j] = wave.Q / (k * wave.A * #region.waves) * min(1, k * wave.A * #region.waves) -- crests never fold over
+		p.fade[j] = 1 / (Shore.FadeBase + Shore.FadePerL * wave.L)
+	end
+	packed[i] = p
+end
+local WB = floor(WRAP / Shore.BreakerPeriod + 0.5) * TAU / WRAP
+
+---------------------------------------------------------------- shared state (same on every side)
+local epoch, clockScale = 0, 1
+local daySeconds, nightSeconds = Tide.DaySeconds, Tide.NightSeconds
+local roughFrom, roughTo, roughT0, roughT1 = 1, 1, 0, 1
+local disturbances: { Disturbance } = {}
+
+-- WorldTime's epoch and scale (WT_Epoch, WT_Scale); the tide follows the game clock and the moon.
+function Sea.setClock(e: number, scale: number, day: number?, night: number?)
+	epoch, clockScale = e, scale
+	daySeconds, nightSeconds = day or daySeconds, night or nightSeconds
+end
+
+-- Weather: wave size goes from one share to another between two server times (1 = the region's own waves).
+function Sea.setRough(from: number, to: number, t0: number, t1: number)
+	roughFrom, roughTo, roughT0, roughT1 = from, to, t0, max(t1, t0 + 0.01)
+end
+
+function Sea.rough(t: number): number
+	return roughFrom + (roughTo - roughFrom) * smooth((t - roughT0) / (roughT1 - roughT0))
+end
+
+-- At most Config.MaxDisturbances records; replace the whole list when one starts or ends.
+function Sea.setDisturbances(list: { Disturbance })
+	disturbances = list
+end
+
+---------------------------------------------------------------- tide
+local STATES = { "high", "ebb", "low", "flood", "high" }
+
+-- ebb 0 (high water) .. 1 (low water), the moon's pull 0.6..1, the state, and real seconds until the next state.
+function Sea.tide(t: number): (number, number, string, number)
+	local cycle = daySeconds + nightSeconds
+	local run = (t - epoch) * clockScale / cycle
+	local n = floor(run)
+	local pos = (run - n) * cycle
+	local clock = if pos < daySeconds then 6 + pos / daySeconds * 12 else 18 + (pos - daySeconds) / nightSeconds * 12
+	-- the morning before noon still belongs to last night's moon
+	local night = if clock < 12 then n - 1 else n
+	local pull = Tide.Spring[night % 4 + 1]
+	local h = clock % 12
+	local ebb, state, edge
+	if h < Tide.HighEnds then
+		ebb, state, edge = 0, 1, Tide.HighEnds
+	elseif h < Tide.EbbEnds then
+		ebb, state, edge = smooth((h - Tide.HighEnds) / (Tide.EbbEnds - Tide.HighEnds)), 2, Tide.EbbEnds
+	elseif h < Tide.LowEnds then
+		ebb, state, edge = 1, 3, Tide.LowEnds
+	elseif h < Tide.FloodEnds then
+		ebb, state, edge = 1 - smooth((h - Tide.LowEnds) / (Tide.FloodEnds - Tide.LowEnds)), 4, Tide.FloodEnds
+	else
+		ebb, state, edge = 0, 5, 12 + Tide.HighEnds
+	end
+	local function posOf(c: number): number
+		return if c < 18 then (c - 6) / 12 * daySeconds else daySeconds + (c - 18) / 12 * nightSeconds
+	end
+	local start = clock - h
+	local to = start + edge
+	if clock < 6 then
+		clock += 24
+		to += 24
+	end
+	local left = if to > 30 then posOf(30) - posOf(clock) + posOf(to - 24) else posOf(to) - posOf(clock)
+	return ebb, pull, STATES[state], left / clockScale
+end
+
+---------------------------------------------------------------- the surface
+-- What a place always is; the drawn surface keeps one per vertex so that only the waves are worked out each time.
+export type Place = {
+	weights: { number }, range: number, breaker: number, great: number, hold: number,
+	shore: number, outX: number, outZ: number, bed: number,
+}
+local function newPlace(): Place
+	return { weights = table.create(COUNT, 0), range = 0, breaker = 0, great = 0, hold = 1, shore = 0, outX = 0, outZ = 0, bed = 0 }
+end
+local scratch = newPlace()
+local weights = scratch.weights
+-- what the last prepare() worked out for its place
+local pTide, pBreaker, pGreat, pDepth, pShore, pBed, pOutX, pOutZ, pRough, pHush = 0, 0, 0, 0, 0, 0, 0, 0, 1, 1
+local pT = 0
+
+local tideT, tideNow = -1, 0
+local function tideShare(t: number): number
+	if t ~= tideT then
+		local ebb, pull = Sea.tide(t)
+		tideT, tideNow = t, ebb * pull
+	end
+	return tideNow
+end
+
+local function gather(x: number, z: number, into: Place)
+	local share = into.weights
+	Field.weights(x, z, share)
+	local range, breaker, great = 0, 0, 0
+	for i = 1, COUNT do
+		local w = share[i]
+		if w > 0.004 then
+			local r = Config.Regions[i]
+			range += r.range * w
+			breaker += r.breaker * w
+			great += r.great * w
+		end
+	end
+	local hold = Field.hold(x, z)
+	local calm = 0.35 + 0.65 * hold
+	into.range, into.hold, into.breaker, into.great = range * hold, hold, breaker * calm, great * calm
+	into.shore, into.outX, into.outZ = Field.shore(x, z)
+	into.bed = Field.bed(x, z)
+end
+
+local function use(place: Place, x: number, z: number, t: number)
+	weights = place.weights
+	pTide = -place.range * tideShare(t)
+	pShore, pOutX, pOutZ, pBed = place.shore, place.outX, place.outZ, place.bed
+	pDepth = pTide - pBed
+	pBreaker, pGreat = place.breaker, place.great
+	pRough = Sea.rough(t)
+	pHush = 1
+	for _, d in disturbances do
+		if d.kind == "hush" then
+			local env = smooth((t - d.t0) / 6) * (1 - smooth((t - d.t1 + 8) / 8))
+			local r = sqrt((x - d.x) ^ 2 + (z - d.z) ^ 2)
+			pHush *= 1 - (d.strength or 1) * env * (1 - smooth((r - d.radius * 0.5) / (d.radius * 0.5)))
+		end
+	end
+	pT = t % WRAP
+end
+
+local function prepare(x: number, z: number, t: number)
+	gather(x, z, scratch)
+	use(scratch, x, z, t)
+end
+
+-- One Gerstner sum over the regions that matter here: rise, sideways motion and how far the crest folds (0..1).
+local function swell(x: number, z: number, minL: number): (number, number, number, number)
+	local y, ox, oz, fold = 0, 0, 0, 0
+	local lim = max(0, pDepth) * Shore.BedShare
+	local out = pShore - Shore.FadeFrom
+	if out <= 0 or pDepth <= 0 then
+		return 0, 0, 0, 0
+	end
+	local scale = pRough * pHush
+	for i = 1, COUNT do
+		local share = weights[i] * scale
+		if share > 0.004 then
+			local p = packed[i]
+			for j = 1, p.n do
+				if p.L[j] >= minL then
+					local f = out * p.fade[j]
+					local a = p.A[j] * share * (if f >= 1 then 1 else f * f * (3 - 2 * f))
+					if a > lim then
+						a = lim
+					end
+					local dx, dz = p.dx[j], p.dz[j]
+					local th = p.k[j] * (dx * x + dz * z) - p.w[j] * pT + p.ph[j]
+					local c = cos(th)
+					y += a * c
+					fold += p.Q[j] * a * p.k[j] * c
+					local q = p.Q[j] * a * sin(th)
+					ox -= q * dx
+					oz -= q * dz
+				end
+			end
+		end
+	end
+	return y, ox, oz, fold
+end
+
+-- Where the great wave stands now for this stretch of coast: studs from the shore, 0..1 of its run, seconds into the period.
+local function greatAt(x: number, z: number): (number, number)
+	local tau = (pT + Great.Stagger * (sin(x * 0.00061 + 1.3) + cos(z * 0.00053 + x * 0.00017))) % Great.Period
+	local run = tau / Great.Travel
+	return if run < 1 then Great.From * (1 - run) ^ 1.5 else 0, tau
+end
+
+-- The waves that run at the shore, and the great wave. Returns rise, white water 0..1 and how much the great wave lifts here.
+local function shoreWaves(x: number, z: number): (number, number, number)
+	local D = pShore
+	if D > Great.From + 700 or pBreaker + pGreat < 0.01 then
+		return 0, 0, 0
+	end
+	local d = max(pDepth, 0)
+	local rough = 0.7 + 0.3 * pRough
+	local y, foam, lift = 0, 0, 0
+	-- the steady breakers
+	local far = 1 - smooth((D - Shore.BreakerFrom) / (Shore.BreakerTo - Shore.BreakerFrom))
+	if far > 0 then
+		local along = 1.1 * sin(x * 0.0043 + z * 0.0021) + 0.9 * sin(z * 0.0051 - x * 0.0016)
+		local e = max(D, 0)
+		local ph = TAU * (e / Shore.BreakerL + 0.35 * log(1 + e / 60)) + WB * pT + along
+		local s = ph + 0.55 * sin(ph)
+		local c = 0.5 + 0.5 * cos(s)
+		local crest = c * c * (0.6 + 0.4 * c)
+		local grow = smooth(d / Shore.BreakerDepth)
+		local a = pBreaker * rough * pHush * far * (Shore.BreakerEdge + (Shore.Breaker - Shore.BreakerEdge) * grow)
+		a *= 0.75 + 0.25 * sin(pT * TAU / 72 + along * 2) -- they come in sets
+		y += a * (crest - 0.3)
+		foam = smooth((crest - 0.62) / 0.3) * clamp(1.5 - d / 11, 0, 1) * min(1, pBreaker * 1.4)
+	end
+	if pGreat > 0.01 then
+		local at, tau = greatAt(x, z)
+		local run = tau / Great.Travel
+		-- the shore is drawn bare, then the last thin sheet runs up, then all of it slides back
+		local draw = smooth((run - 0.3) / 0.45) * (1 - smooth((run - 0.86) / 0.13))
+			+ 0.8 * smooth((tau - Great.Travel - 5) / 9) * (1 - smooth((tau - Great.Travel - 14) / 16))
+		local up = smooth((run - 0.9) / 0.1) * (1 - smooth((tau - Great.Travel - 2) / 9))
+		local reach = 1 - smooth(D / Great.DrawReach)
+		y += pGreat * pHush * (up * Great.Runup - draw * Great.Draw) * reach
+		if run < 1.06 then
+			local s = D - at
+			local w = Great.Width + Great.WidthFar * smooth(at / Great.Full)
+			s /= w * (if s > 0 then Great.Back else Great.Front)
+			if s < 3 and s > -3 then
+				local H = Great.Edge + Great.Height * smooth((at + 60) / Great.Full) ^ 1.15
+				H *= pGreat * rough * pHush * (0.86 + 0.14 * sin(x * 0.0031 - z * 0.0027))
+				H *= smooth(tau / 9) * (1 - smooth((run - 0.97) / 0.09))
+				H = min(H, Great.DepthShare * d + Great.Edge)
+				local bell = exp(-s * s)
+				lift = H * bell
+				y += lift
+				-- it breaks from the crest forward and leaves a white road behind it
+				local broke = 1 - smooth((at - 500) / 700)
+				local white = if s < 0 then bell else exp(-s * 1.1)
+				foam = max(foam, broke * white * smooth(H / 2.5) * (if s < 0 then smooth((bell - 0.25) / 0.4) else 1))
+			end
+		end
+	end
+	return y, foam, lift
+end
+
+-- Leviathans, storms and skills that move the water. Returns rise and white water.
+local function disturbed(x: number, z: number, t: number): (number, number)
+	local y, foam = 0, 0
+	for _, d in disturbances do
+		if d.kind ~= "hush" and t > d.t0 and t < d.t1 then
+			local age = t - d.t0
+			local env = smooth(age / 2.5) * smooth((d.t1 - t) / 3)
+			local h = d.height or 0
+			local speed = d.speed or 0
+			local dx, dz = x - d.x, z - d.z
+			if d.kind == "swell" then -- a hump over something that moves under the surface, with a trailing wake
+				local ux, uz = d.dirX or 1, d.dirZ or 0
+				dx -= ux * speed * age
+				dz -= uz * speed * age
+				local along, side = dx * ux + dz * uz, dx * uz - dz * ux
+				local r = d.radius
+				local hump = exp(-(along * along / (r * r * 2.6) + side * side / (r * r)))
+				y += env * h * hump
+				if along < 0 and along > -r * 7 then
+					local arm = math.abs(side) + along * 0.45
+					local w = r * 0.45
+					local wake = exp(-(arm / w) ^ 2) * (1 + along / (r * 7))
+					y += env * h * 0.3 * wake
+					foam = max(foam, env * wake * 0.7)
+				end
+			elseif d.kind == "ring" then -- one circle running outward
+				local r = sqrt(dx * dx + dz * dz)
+				local at = speed * age
+				local s = (r - at) / d.radius
+				if s < 3 and s > -3 then
+					local fall = smooth(age / 0.4) * (1 - (age / (d.t1 - d.t0))) / (1 + at / (d.radius * 6))
+					y += h * fall * (exp(-s * s) - 0.45 * exp(-(s + 1.5) ^ 2))
+					foam = max(foam, fall * exp(-(s + 0.5) ^ 2 * 2))
+				end
+			elseif d.kind == "hollow" then -- drawn down, and turning if it has spin
+				local r = sqrt(dx * dx + dz * dz) / d.radius
+				if r < 3 then
+					y -= env * h * (exp(-r * r) - 0.22 * exp(-(r - 1.5) ^ 2 * 3))
+					if d.spin then
+						foam = max(foam, env * smooth(1.4 - r) * (0.35 + 0.35 * sin(math.atan2(dz, dx) * 3 + r * 5 - t * d.spin * 2)))
+					end
+				end
+			elseif d.kind == "rogue" then -- a wall of water, steep in front, `span` studs long
+				local ux, uz = d.dirX or 1, d.dirZ or 0
+				local s = dx * ux + dz * uz - speed * age
+				local side = math.abs(dx * uz - dz * ux)
+				local span = d.span or 1200
+				s = -s / (d.radius * (if s < 0 then 1.6 else 0.6))
+				if s < 3 and s > -3 and side < span then
+					local crest = env * exp(-s * s) * (1 - smooth(side / span * 1.6 - 0.6))
+					y += h * crest * smooth(pDepth / 40)
+					foam = max(foam, crest * 0.8 * smooth(1 - math.abs(s + 0.15) * 2.4))
+				end
+			end
+		end
+	end
+	return y, foam
+end
+
+---------------------------------------------------------------- public: reading the water
+
+-- Height of the visible surface at x, z (the waves' sideways motion is already undone).
+function Sea.height(x: number, z: number, t: number): number
+	prepare(x, z, t)
+	local _, ox, oz = swell(x, z, 0)
+	_, ox, oz = swell(x - ox, z - oz, 0)
+	local y = swell(x - ox, z - oz, 0)
+	local s = shoreWaves(x, z)
+	return pTide + y + s + (if #disturbances > 0 then (disturbed(x, z, t)) else 0)
+end
+
+-- Height, unit normal and velocity of the water there: y, nx, ny, nz, vx, vy, vz.
+function Sea.sample(x: number, z: number, t: number): (number, number, number, number, number, number, number)
+	local e = 3
+	local y = Sea.height(x, z, t)
+	local later = Sea.height(x, z, t + 0.1)
+	local sx = (Sea.height(x + e, z, t) - y) / e
+	local sz = (Sea.height(x, z + e, t) - y) / e
+	local n = 1 / sqrt(sx * sx + sz * sz + 1)
+	local cx, cz = Sea.current(x, z, t)
+	-- water at a crest moves with the wave, in a trough against it
+	prepare(x, z, t)
+	local _, ax, az = swell(x, z, 0)
+	prepare(x, z, t + 0.1)
+	local _, bx, bz = swell(x, z, 0)
+	return y, -sx * n, n, -sz * n, cx + (bx - ax) * 10, (later - y) * 10, cz + (bz - az) * 10
+end
+
+-- The still water level (tide and holds, no waves). Compare it with the ground to know if a place is dry.
+function Sea.level(x: number, z: number, t: number): number
+	prepare(x, z, t)
+	return pTide
+end
+
+function Sea.depth(x: number, z: number, t: number): number
+	prepare(x, z, t)
+	return pDepth
+end
+
+-- Slow drift of the water in studs/s: the region's own stream, the tide going out or in, and whirlpools.
+function Sea.current(x: number, z: number, t: number): (number, number)
+	prepare(x, z, t)
+	local cx, cz = 0, 0
+	for i = 1, COUNT do
+		local w = weights[i]
+		if w > 0.004 then
+			local d = Config.Regions[i].drift
+			cx += d[1] * w
+			cz += d[2] * w
+		end
+	end
+	local open = smooth(pShore / 1500)
+	cx *= open
+	cz *= open
+	local outX, outZ, D = pOutX, pOutZ, pShore
+	-- the tide pulls out on the ebb and pushes in on the flood, strongest over the flats
+	local pull = (tideShare(t + 1) - tideShare(t)) * 700 * (1 - smooth(D / 1800)) * smooth((D + 40) / 80)
+	tideT = -1
+	cx += outX * pull
+	cz += outZ * pull
+	for _, d in disturbances do
+		if d.kind == "hollow" and d.spin and t > d.t0 and t < d.t1 then
+			local env = smooth((t - d.t0) / 2.5) * smooth((d.t1 - t) / 3)
+			local dx, dz = x - d.x, z - d.z
+			local r = max(sqrt(dx * dx + dz * dz), 1)
+			local q = r / d.radius
+			local turn = env * d.spin * min(q, 1) * 2 * exp(-max(q - 1, 0) * 1.4) * 10
+			cx += -dz / r * turn - dx / r * turn * 0.35
+			cz += dx / r * turn - dz / r * turn * 0.35
+		end
+	end
+	return cx, cz
+end
+
+Sea.bed = Field.bed
+Sea.shore = Field.shore
+Sea.region = Field.region
+Sea.deepness = Field.deepness
+
+-- True where this sea is the water: not on land, not in the Sunless Sea, not at the city copies in the far south.
+function Sea.covers(x: number, z: number): boolean
+	return z < Config.Look.HideZ and Field.shore(x, z) > -Config.Shore.LandSink and Field.region(x, z) ~= "sunless"
+end
+
+-- For the drawn surface only. place() reads the ground once per vertex; surface() then gives the moved point and what colours it.
+function Sea.place(x: number, z: number): Place
+	local place = newPlace()
+	gather(x, z, place)
+	return place
+end
+
+-- How strongly the great wave is laying itself down at this stretch of shore now, 0..1.
+function Sea.mercy(place: Place, x: number, z: number, t: number): number
+	if place.great < 0.01 or place.shore > Great.DrawReach then
+		return 0
+	end
+	pT = t % WRAP
+	local _, tau = greatAt(x, z)
+	return smooth((tau / Great.Travel - 0.92) / 0.08) * (1 - smooth((tau - Great.Travel - 5) / 9)) * min(1, place.great)
+end
+
+-- minL drops waves too short for the caller's grid. Returns y, sidewaysX, sidewaysZ, white water 0..1,
+-- depth of the water there (waves included), fold of the swell 0..1, the great wave's lift, still water depth.
+function Sea.surface(place: Place, x: number, z: number, t: number, minL: number): (number, number, number, number, number, number, number, number)
+	use(place, x, z, t)
+	local y, ox, oz, fold = swell(x, z, minL)
+	local s, foam, lift = shoreWaves(x, z)
+	local dy, df = 0, 0
+	if #disturbances > 0 then
+		dy, df = disturbed(x, z, t)
+	end
+	y += pTide + s + dy
+	return y, ox, oz, max(foam, df), y - pBed, fold, lift, pDepth
+end
+
+return Sea
+]=] },
+{ place = "ReplicatedStorage", name = "SeaClock", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: feeds the water function what changes: the game clock (tide), the weather (roughness), disturbances.
+-- Dependencies: Sea, SeaConfig, WorldTime's and WeatherService's attributes on ReplicatedStorage. Same on server and client.
+-- Public: start(), now() -> server time, tide() -> ebb, pull, state, secondsLeft, Changed (clock or weather set anew).
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local here = script.Parent :: any
+local Config = require(here.SeaConfig)
+local Sea = require(here.Sea)
+
+local SeaClock = {}
+SeaClock.Attribute = "SeaDisturb" -- the server's list, as JSON on ReplicatedStorage
+
+local changed = Instance.new("BindableEvent")
+SeaClock.Changed = changed.Event
+local started = false
+
+function SeaClock.now(): number
+	return workspace:GetServerTimeNow()
+end
+
+function SeaClock.tide(): (number, number, string, number)
+	return Sea.tide(SeaClock.now())
+end
+
+local function number(name: string, fallback: number): number
+	local v = ReplicatedStorage:GetAttribute(name)
+	return if type(v) == "number" then v else fallback
+end
+
+local function readClock()
+	local ok, cfg = pcall(function()
+		return (require(ReplicatedStorage:FindFirstChild("WorldTime") :: any) :: any).CFG
+	end)
+	local day = if ok and cfg and cfg.DayMinutes then cfg.DayMinutes * 60 else Config.Tide.DaySeconds
+	local night = if ok and cfg and cfg.NightMinutes then cfg.NightMinutes * 60 else Config.Tide.NightSeconds
+	Sea.setClock(number("WT_Epoch", 0), math.max(number("WT_Scale", 1), 0.01), day, night)
+	changed:Fire()
+end
+
+local function readWeather()
+	local waves = Config.Weather :: { [string]: number }
+	local from = waves[tostring(ReplicatedStorage:GetAttribute("W_From"))] or 1
+	local to = waves[tostring(ReplicatedStorage:GetAttribute("W_To"))] or 1
+	local start = number("W_Start", 0)
+	Sea.setRough(from, to, start, start + math.max(number("W_Len", 0), Config.WeatherSeconds))
+end
+
+local function readDisturbances()
+	local text = ReplicatedStorage:GetAttribute(SeaClock.Attribute)
+	if type(text) ~= "string" or text == "" then
+		Sea.setDisturbances({})
+		return
+	end
+	local ok, list = pcall(HttpService.JSONDecode, HttpService, text)
+	if ok and type(list) == "table" then
+		Sea.setDisturbances(list)
+	end
+end
+
+function SeaClock.start()
+	if started then
+		return
+	end
+	started = true
+	for _, name in { "WT_Epoch", "WT_Scale" } do
+		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(readClock)
+	end
+	for _, name in { "W_From", "W_To", "W_Start", "W_Len" } do
+		ReplicatedStorage:GetAttributeChangedSignal(name):Connect(readWeather)
+	end
+	ReplicatedStorage:GetAttributeChangedSignal(SeaClock.Attribute):Connect(readDisturbances)
+	readClock()
+	readWeather()
+	readDisturbances()
+end
+
+return SeaClock
+]=] },
+{ place = "ReplicatedStorage", name = "SeaFloat", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: answers the older systems' question "is this water?" now that the open sea is no longer Terrain water.
+-- Dependencies: Sea, SeaClock (client side for the moving height), SeaConfig.Swim.
+-- Public: drowned(p) (under today's high water), wet(p) (under water now), surface(x, z, ground) -> y, horse(human, root) -> boolean
+
+local here = script.Parent :: any
+local Sea = require(here.Sea)
+local SeaClock = require(here.SeaClock)
+local Config = require(here.SeaConfig)
+local HORSE = Config.Swim.Horse
+
+local SeaFloat = {}
+
+-- Ground the sea covers at high water. World builders must not put land things there.
+function SeaFloat.drowned(p: Vector3): boolean
+	return p.Y < HORSE.HighWater and Sea.covers(p.X, p.Z)
+end
+
+function SeaFloat.wet(p: Vector3): boolean
+	return p.Y < HORSE.Highest and Sea.covers(p.X, p.Z) and p.Y < Sea.height(p.X, p.Z, SeaClock.now())
+end
+
+-- What lies on top at x, z: the ground, or the still water over it.
+function SeaFloat.surface(x: number, z: number, ground: number): number
+	if ground > HORSE.HighWater or not Sea.covers(x, z) then
+		return ground
+	end
+	return math.max(ground, Sea.level(x, z, SeaClock.now()))
+end
+
+local STATES = { Enum.HumanoidStateType.Freefall, Enum.HumanoidStateType.Running, Enum.HumanoidStateType.GettingUp, Enum.HumanoidStateType.Landed }
+local afloat: { [Humanoid]: boolean } = setmetatable({}, { __mode = "k" }) :: any
+
+local function set(human: Humanoid, on: boolean)
+	if (afloat[human] == true) == on then
+		return
+	end
+	afloat[human] = if on then true else nil
+	for _, state in STATES do
+		human:SetStateEnabled(state, not on)
+	end
+	human:ChangeState(if on then Enum.HumanoidStateType.Swimming else Enum.HumanoidStateType.GettingUp)
+end
+
+-- Called by the rider's client each frame while riding. Lifts the horse until its back is above the water.
+function SeaFloat.horse(human: Humanoid, root: BasePart): boolean
+	local p = root.Position
+	local hip = human.HipHeight + root.Size.Y / 2
+	if p.Y - hip > HORSE.Highest or not Sea.covers(p.X, p.Z) then
+		set(human, false)
+		return false
+	end
+	local y = Sea.height(p.X, p.Z, SeaClock.now())
+	local deep = y - (p.Y - hip)
+	set(human, deep > hip * (if afloat[human] then HORSE.Leave else HORSE.Enter))
+	if not afloat[human] then
+		return false
+	end
+	local up = math.clamp((y - root.Size.Y * HORSE.Sunk - p.Y) * HORSE.Pull, -HORSE.Sink, HORSE.Rise)
+	local v = root.AssemblyLinearVelocity
+	root.AssemblyLinearVelocity = Vector3.new(v.X, up, v.Z)
+	return true
+end
+
+return SeaFloat
+]=] },
+{ place = "ReplicatedStorage", name = "SeaSurface", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: the drawn water as plain numbers: a grid that follows the camera, fine near it and coarse far out.
+-- Dependencies: Sea, SeaField, SeaConfig (no instances: SeaClient puts the numbers into meshes, the offline film draws them).
+-- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move and :slope(corner, corner).
+
+local here = script.Parent :: any
+local Config = require(here.SeaConfig)
+local Sea = require(here.Sea)
+local Field = require(here.SeaField)
+
+local SeaSurface = {}
+SeaSurface.__index = SeaSurface
+
+local floor, sqrt, min, max, clamp = math.floor, math.sqrt, math.min, math.max, math.clamp
+
+-- n cells across (a multiple of 4), the finest cell in studs, how many rings (each doubles the cell)
+export type Layout = { n: number, cell: number, levels: number }
+export type Tone = { deep: { number }, mid: { number }, shallow: { number }, glow: { number } } -- r, g, b in 0..1
+export type Palette = { [string]: Tone, foam: any, sand: any, light: any }
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+function SeaSurface.new(layout: Layout, palette: Palette)
+	local n, cell, levels = layout.n, layout.cell, layout.levels
+	local gx: { number }, gz: { number }, level: { number }, first: { number } = {}, {}, {}, {}
+	local index: { [number]: number } = {}
+	local function key(x: number, z: number): number
+		return (x + 100000) * 200000 + z + 100000
+	end
+	-- corners, ring by ring; a ring's inner edge belongs to the finer grid
+	for l = 1, levels do
+		local c = cell * 2 ^ (l - 1)
+		local half = n / 2
+		first[l] = #gx + 1
+		for iz = -half, half do
+			for ix = -half, half do
+				if l == 1 or math.abs(ix) > half / 2 or math.abs(iz) > half / 2 then
+					local x, z = ix * c, iz * c
+					gx[#gx + 1], gz[#gz + 1], level[#level + 1] = x, z, l
+					index[key(x, z)] = #gx
+				end
+			end
+		end
+	end
+	first[levels + 1] = #gx + 1
+	local count = #gx
+	local tris: { number } = {}
+	local function at(x: number, z: number): number
+		return index[key(x, z)]
+	end
+	local function tri(a: number, b: number, c: number)
+		table.insert(tris, a)
+		table.insert(tris, b)
+		table.insert(tris, c)
+	end
+	for l = 1, levels do
+		local c = cell * 2 ^ (l - 1)
+		local half = n / 2
+		local inner = if l == 1 then -1 else half / 2
+		for iz = -half, half - 1 do
+			for ix = -half, half - 1 do
+				if not (ix >= -inner and ix < inner and iz >= -inner and iz < inner) then
+					local x, z = ix * c, iz * c
+					local a, b, d, e = at(x, z), at(x + c, z), at(x + c, z + c), at(x, z + c)
+					-- the side that touches the finer ring has a corner more in its middle
+					local inX, inZ = ix >= -inner and ix < inner, iz >= -inner and iz < inner
+					if inX and iz == inner then
+						local m = at(x + c / 2, z)
+						tri(a, e, m)
+						tri(m, e, d)
+						tri(m, d, b)
+					elseif inX and iz == -inner - 1 then
+						local m = at(x + c / 2, z + c)
+						tri(e, m, a)
+						tri(m, b, a)
+						tri(m, d, b)
+					elseif inZ and ix == inner then
+						local m = at(x, z + c / 2)
+						tri(a, m, b)
+						tri(m, d, b)
+						tri(m, e, d)
+					elseif inZ and ix == -inner - 1 then
+						local m = at(x + c, z + c / 2)
+						tri(b, a, m)
+						tri(m, a, e)
+						tri(m, e, d)
+					elseif (ix + iz) % 2 == 0 then
+						tri(a, e, d)
+						tri(a, d, b)
+					else
+						tri(a, e, b)
+						tri(b, e, d)
+					end
+				end
+			end
+		end
+	end
+	-- neighbours for the slope of each corner
+	local east, west, south, north = table.create(count, 0), table.create(count, 0), table.create(count, 0), table.create(count, 0)
+	for i = 1, count do
+		local c = cell * 2 ^ (level[i] - 1)
+		local function find(dx: number, dz: number): number
+			return index[key(gx[i] + dx * c, gz[i] + dz * c)] or index[key(gx[i] + dx * c * 2, gz[i] + dz * c * 2)] or i
+		end
+		east[i], west[i], south[i], north[i] = find(1, 0), find(-1, 0), find(0, 1), find(0, -1)
+	end
+	-- the last stretch lies down to still water, so the flat sea beyond can take over
+	local edge = table.create(count, 1)
+	local reach = n / 2 * cell * 2 ^ (levels - 1)
+	for i = 1, count do
+		edge[i] = 1 - smooth((max(math.abs(gx[i]), math.abs(gz[i])) / reach - 0.8) / 0.2)
+	end
+	local tones = {}
+	for i, region in Config.Regions do
+		tones[i] = palette[region.id] or palette.orchard
+	end
+	local function zeros(): { number }
+		return table.create(count, 0)
+	end
+	return setmetatable({
+		count = count, tris = tris, first = first, levels = levels, level = level, cell = cell,
+		reach = n / 2 * cell * 2 ^ (levels - 1), -- half the width of the whole grid
+		step = cell * 8, -- the grid jumps this far, so near corners always stand on the same spots of the sea
+		cx = 0, cz = 0, gx = gx, gz = gz, east = east, west = west, south = south, north = north,
+		ships = nil :: { any }?, -- set by the client: { x, z, yaw, speed, length, beam, slam } per ship near by
+		ground = nil :: ((number, number) -> number?)?, -- set by the client: height of the true ground at x, z
+		places = table.create(count) :: { any }, looks = table.create(count) :: { any }, known = {} :: { [number]: any },
+		ids = table.create(count, 0), edge = edge, tones = tones, palette = palette,
+		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(count, 1), nz = zeros(),
+		r = zeros(), g = zeros(), b = zeros(), foam = zeros(), light = zeros(),
+	}, SeaSurface)
+end
+
+-- Moves the grid under the camera. Returns true when it jumped (the caller then moves its parts as well).
+function SeaSurface.follow(self: any, x: number, z: number): boolean
+	local cx, cz = floor(x / self.step + 0.5) * self.step, floor(z / self.step + 0.5) * self.step
+	if cx == self.cx and cz == self.cz and self.places[1] then
+		return false
+	end
+	self.cx, self.cz = cx, cz
+	local old, kept = self.known, {}
+	for i = 1, self.count do
+		local px, pz = cx + self.gx[i], cz + self.gz[i]
+		local id = floor(px / self.cell + 1e6 + 0.5) * 4e6 + floor(pz / self.cell + 1e6 + 0.5)
+		self.ids[i] = id
+		local spot = old[id]
+		if not spot or (self.ground and not spot[3] and self.level[i] <= 2) then
+			local place = Sea.place(px, pz)
+			local look = table.create(12, 0)
+			for r, tone in self.tones do
+				local w = place.weights[r]
+				if w > 0.004 then
+					for c = 1, 3 do
+						look[c] += tone.deep[c] * w
+						look[c + 3] += tone.mid[c] * w
+						look[c + 6] += tone.shallow[c] * w
+						look[c + 9] += tone.glow[c] * w
+					end
+				end
+			end
+			-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
+			local ground: any = self.ground
+			if ground ~= nil and self.level[i] <= 2 and math.abs(place.shore) < 700 then
+				place.bed = ground(px, pz) or place.bed
+			end
+			spot = { place, look, self.level[i] <= 2 }
+		end
+		kept[id] = spot
+		self.places[i], self.looks[i] = spot[1], spot[2]
+	end
+	self.known = kept
+	return true
+end
+
+-- White water a ship leaves: a collar round the hull and two arms that open behind her. ships = the sailing client's list.
+local WAKE = Config.Wake
+local function wakeAt(ships: { any }, x: number, z: number): number
+	local foam = 0
+	for _, ship in ships do
+		local dx, dz = x - ship.x, z - ship.z
+		local reach = ship.length + ship.speed * WAKE.Seconds
+		if dx * dx + dz * dz < reach * reach then
+			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
+			local ahead, side = dx * ax + dz * az, math.abs(dx * az - dz * ax)
+			local go = min(ship.speed / WAKE.Full, 1)
+			local e = sqrt((ahead / (ship.length * 0.54)) ^ 2 + (side / (ship.beam * 0.75)) ^ 2)
+			foam = max(foam, (1 - smooth(math.abs(e - 1) / 0.45)) * (0.35 + 0.55 * max(go, ship.slam or 0)))
+			local behind = -ahead + ship.length * 0.35
+			if behind > 0 then
+				local arm = ship.beam * 0.45 + behind * WAKE.Open
+				local age = 1 - smooth(behind / (ship.speed * WAKE.Seconds + 1))
+				local ridge = 1 - smooth(math.abs(side - arm) / (ship.beam * 0.35 + behind * 0.05))
+				local churn = (1 - smooth(side / arm)) * 0.6
+				foam = max(foam, go * age * max(ridge, churn))
+			end
+		end
+	end
+	return min(foam, 0.95)
+end
+
+local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
+local SUNLESS = Field.Index.sunless
+-- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
+function SeaSurface.update(self: any, t: number, from: number, to: number)
+	self:move(t, self.first[from], self.first[to + 1] - 1)
+	self:slope(self.first[from], self.first[to + 1] - 1)
+end
+
+-- Corners a..z1 only, so that a caller can spread one ring over several frames.
+function SeaSurface.move(self: any, t: number, a: number, z1: number)
+	local X, Y, Z = self.x, self.y, self.z
+	local cx, cz, gx, gz = self.cx, self.cz, self.gx, self.gz
+	local R, G, B, F, M = self.r, self.g, self.b, self.foam, self.light
+	local places, looks = self.places, self.looks
+	local foamTone, sandTone, lightTone = self.palette.foam, self.palette.sand, self.palette.light
+	local edge, ships = self.edge, self.ships
+	for i = a, z1 do
+		local place = places[i]
+		local x, z = cx + gx[i], cz + gz[i]
+		if place.shore < -LAND or place.weights[SUNLESS] > 0.5 then
+			X[i], Y[i], Z[i], F[i], M[i] = x, SUNK, z, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
+		else
+			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
+			local y, ox, oz, foam, depth, fold, lift, still = Sea.surface(place, x, z, t, minL)
+			if ships and self.level[i] <= 3 then
+				foam = max(foam, wakeAt(ships, x, z))
+			end
+			local rim = edge[i]
+			if rim < 1 then
+				ox *= rim
+				oz *= rim
+				y = place.bed + still + (y - place.bed - still) * rim
+				foam *= rim
+			end
+			X[i], Y[i], Z[i] = x + ox, y, z + oz
+			local look = looks[i]
+			-- shallow water is pale, the shelf is clear, the deep is dark
+			local thick = still + max(lift, 0) * 2.2 -- a tall wave is dark, however thin the water it stands in
+			local s1 = 1 - smooth((thick - 1) / 15)
+			local s2 = 1 - smooth((thick - 14) / 110)
+			local wet = 1 - smooth(depth / 3.2)
+			-- light shines through the top of a wave
+			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - 24) / 50) * 0.35, 0.6)
+			-- white water where the swell folds over, and a lace along the very edge
+			foam = max(foam, smooth((fold - CAPS) / 0.3) * 0.9)
+			if depth < 3 and depth > -1.5 then
+				foam = max(foam, 0.75 * (1 - math.abs(depth - 0.6) / 2.4))
+			end
+			-- her mercy: where the sea lays itself down, a pale light runs along its edge
+			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.5) / 1.7))
+			for c = 1, 3 do
+				local v = look[c] + (look[c + 3] - look[c]) * s2
+				v += (look[c + 6] - v) * s1
+				v += (look[c + 9] - v) * glow
+				v += (sandTone[c] - v) * wet * 0.75
+				v += (foamTone[c] - v) * foam * 0.35
+				v += (lightTone[c] - v) * mercy * 0.9
+				if c == 1 then R[i] = v elseif c == 2 then G[i] = v else B[i] = v end
+			end
+			F[i], M[i] = max(foam, mercy * 0.8), mercy
+		end
+	end
+end
+
+function SeaSurface.slope(self: any, a: number, z1: number)
+	local X, Y, Z = self.x, self.y, self.z
+	local NX, NY, NZ, east, west, south, north = self.nx, self.ny, self.nz, self.east, self.west, self.south, self.north
+	for i = a, z1 do
+		local e, w, s, n = east[i], west[i], south[i], north[i]
+		local ax, ay, az = X[e] - X[w], Y[e] - Y[w], Z[e] - Z[w]
+		local bx, by, bz = X[s] - X[n], Y[s] - Y[n], Z[s] - Z[n]
+		local ux, uy, uz = by * az - bz * ay, bz * ax - bx * az, bx * ay - by * ax
+		local m = sqrt(ux * ux + uy * uy + uz * uz)
+		if m > 1e-6 then
+			NX[i], NY[i], NZ[i] = ux / m, uy / m, uz / m
+		end
+	end
+end
+
+return SeaSurface
+]=] },
+{ place = "ServerScriptService", name = "SeaService", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: the server's hand on the sea: tide turns, dry reef, and everything that disturbs the water.
+-- Dependencies: Sea, SeaClock, SeaConfig.
+-- Public: start(), disturb(record) -> id?, calm(id), isDry(position), DryChanged(state, secondsLeft), Turning(secondsLeft).
+
+local HttpService = game:GetService("HttpService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local folder = ReplicatedStorage :: any
+local Config = require(folder.SeaConfig)
+local Sea = require(folder.Sea)
+local SeaClock = require(folder.SeaClock)
+
+local SeaService = {}
+
+local dryChanged, turning = Instance.new("BindableEvent"), Instance.new("BindableEvent")
+SeaService.DryChanged = dryChanged.Event -- "high" | "ebb" | "low" | "flood", seconds until the next
+SeaService.Turning = turning.Event -- the water comes back in this many seconds
+
+---------------------------------------------------------------- disturbances
+local list: { any } = {}
+local nextId = 0
+local KINDS = { swell = true, ring = true, hollow = true, hush = true, rogue = true }
+local NUMBERS = { "x", "z", "t0", "t1", "radius", "height", "dirX", "dirZ", "speed", "span", "spin", "strength" }
+
+local function publish()
+	ReplicatedStorage:SetAttribute(SeaClock.Attribute, if #list == 0 then "" else HttpService:JSONEncode(list))
+end
+
+function SeaService.calm(id: number)
+	for i, d in list do
+		if d.id == id then
+			table.remove(list, i)
+			publish()
+			return
+		end
+	end
+end
+
+-- Server code only (leviathans, storms, skills). Returns nil when the record is bad or the sea already carries its fill.
+function SeaService.disturb(record: any): number?
+	if type(record) ~= "table" or not KINDS[record.kind] then
+		return nil
+	end
+	local clean: any = { kind = record.kind }
+	for _, key in NUMBERS do
+		local v = record[key]
+		if v ~= nil then
+			if type(v) ~= "number" or v ~= v or math.abs(v) == math.huge then
+				return nil
+			end
+			clean[key] = math.round(v * 100) / 100
+		end
+	end
+	if not (clean.x and clean.z and clean.t0 and clean.t1 and clean.radius) or clean.radius <= 0 or clean.t1 <= clean.t0 then
+		return nil
+	end
+	local now = SeaClock.now()
+	if clean.t1 <= now or #list >= Config.MaxDisturbances then
+		return nil
+	end
+	nextId += 1
+	clean.id = nextId
+	table.insert(list, clean)
+	publish()
+	local id = nextId
+	task.delay(clean.t1 - now, SeaService.calm, id)
+	return id
+end
+
+---------------------------------------------------------------- tide
+local token = 0
+
+local function follow()
+	token += 1
+	local mine = token
+	local _, _, state, left = SeaClock.tide()
+	ReplicatedStorage:SetAttribute("SeaTide", state)
+	ReplicatedStorage:SetAttribute("SeaTideEnds", SeaClock.now() + left)
+	dryChanged:Fire(state, left)
+	if state == "low" then
+		task.delay(math.max(0, left - Config.Tide.WarnSeconds), function()
+			if mine == token then
+				ReplicatedStorage:SetAttribute("SeaTurns", SeaClock.now() + math.min(left, Config.Tide.WarnSeconds))
+				turning:Fire(math.min(left, Config.Tide.WarnSeconds))
+			end
+		end)
+	end
+	-- a breath past the edge, so the next look lands in the next state
+	task.delay(left + 0.25, function()
+		if mine == token then
+			follow()
+		end
+	end)
+end
+
+-- True where the sea has drawn away and left its bed bare: below today's shoreline, above the still water.
+function SeaService.isDry(position: Vector3): boolean
+	if Sea.shore(position.X, position.Z) < Config.Reef.From then
+		return false
+	end
+	return position.Y > Sea.level(position.X, position.Z, SeaClock.now()) + 0.5 and position.Y < Config.Reef.Below
+end
+
+function SeaService.start()
+	SeaClock.start()
+	SeaClock.Changed:Connect(follow) -- the clock was set by hand
+	follow()
+end
+
+return SeaService
+]=] },
+{ place = "ServerScriptService", name = "SeaFinds", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: what the sea leaves on the bared reef at low water: chests, coins, coral, clams. First hand takes it.
+-- Dependencies: SeaService, Sea, SeaConfig, ElysiumTheme, ServerStorage.GiveItem (GameServer).
+-- Public: start(), spawnAt(position, kindId?) -> boolean (F2 menu), clear(), count().
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerStorage = game:GetService("ServerStorage")
+
+local shared = ReplicatedStorage :: any
+local Config = require(shared.SeaConfig)
+local Sea = require(shared.Sea)
+local SeaClock = require(shared.SeaClock)
+local Theme = require(shared.ElysiumTheme) :: any
+local SeaService = require((script.Parent :: any).SeaService)
+
+local SeaFinds = {}
+
+type Kind = { id: string, name: string, w: number, items: { any } }
+local FINDS = Config.Finds
+local rng = Random.new()
+local folder: Folder
+local alive: { [Model]: boolean } = {}
+
+local function pickKind(id: string?): Kind
+	local total = 0
+	for _, kind in FINDS.Kinds do
+		if kind.id == id then
+			return kind :: any
+		end
+		total += kind.w
+	end
+	local at = rng:NextNumber(0, total)
+	for _, kind in FINDS.Kinds do
+		at -= kind.w
+		if at <= 0 then
+			return kind :: any
+		end
+	end
+	return FINDS.Kinds[1] :: any
+end
+
+local function part(model: Model, size: Vector3, offset: CFrame, color: Color3, material: Enum.Material, shape: Enum.PartType?): Part
+	local p = Instance.new("Part")
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery = true, false, false, false
+	p.Size, p.CFrame, p.Color, p.Material = size, offset, color, material
+	p.Shape = shape or Enum.PartType.Block
+	p.TopSurface, p.BottomSurface = Enum.SurfaceType.Smooth, Enum.SurfaceType.Smooth
+	p.Parent = model
+	return p
+end
+
+-- Half sunk in the sand and leaning, as the sea laid them down. The first part carries the prompt.
+local LOOKS: { [string]: (Model, CFrame) -> () } = {
+	sea_chest = function(model, at)
+		local tone = Theme.Sea.Finds
+		local lean = at * CFrame.Angles(0.18, 0, -0.22)
+		part(model, Vector3.new(3.4, 1.8, 2.1), lean * CFrame.new(0, 0.35, 0), tone.Wood, Enum.Material.WoodPlanks)
+		part(model, Vector3.new(3.5, 0.7, 2.2), lean * CFrame.new(0, 1.5, -0.25) * CFrame.Angles(-0.35, 0, 0), tone.Wood, Enum.Material.WoodPlanks)
+		part(model, Vector3.new(0.35, 1.9, 2.25), lean * CFrame.new(0.9, 0.35, 0), tone.Metal, Enum.Material.Metal)
+	end,
+	barrel = function(model, at)
+		local tone = Theme.Sea.Finds
+		local lean = at * CFrame.Angles(0, 0, 0.35)
+		part(model, Vector3.new(3, 2.2, 2.2), lean * CFrame.new(0, 0.5, 0), tone.Wood, Enum.Material.WoodPlanks, Enum.PartType.Cylinder)
+		part(model, Vector3.new(0.3, 2.34, 2.34), lean * CFrame.new(0.9, 0.5, 0), tone.Metal, Enum.Material.Metal, Enum.PartType.Cylinder)
+	end,
+	coins = function(model, at)
+		local tone = Theme.Sea.Finds
+		for i = 1, 5 do
+			local a = i * 2.4
+			part(model, Vector3.new(0.12, 0.55, 0.55), at * CFrame.new(math.cos(a) * 0.28 * i, 0.12, math.sin(a) * 0.28 * i) * CFrame.Angles(0, a, 1.35), tone.Gold, Enum.Material.Metal, Enum.PartType.Cylinder)
+		end
+	end,
+	coral = function(model, at)
+		local tone = Theme.Sea.Finds
+		for i = 1, 5 do
+			local a = i * 1.26
+			local tall = 1.2 + (i % 3) * 0.6
+			part(model, Vector3.new(0.35, tall, 0.35), at * CFrame.Angles(math.cos(a) * 0.45, 0, math.sin(a) * 0.45) * CFrame.new(0, tall / 2, 0), tone.Coral, Enum.Material.Slate)
+		end
+	end,
+	pearl = function(model, at)
+		local tone = Theme.Sea.Finds
+		part(model, Vector3.new(2.6, 0.7, 2), at * CFrame.new(0, 0.25, 0), tone.Shell, Enum.Material.Slate)
+		part(model, Vector3.new(2.6, 0.6, 2), at * CFrame.new(0, 1.05, -0.7) * CFrame.Angles(-0.7, 0, 0), tone.Shell, Enum.Material.Slate)
+		part(model, Vector3.new(0.8, 0.8, 0.8), at * CFrame.new(0, 0.85, 0.15), tone.Pearl, Enum.Material.SmoothPlastic, Enum.PartType.Ball)
+	end,
+}
+
+local function take(model: Model)
+	alive[model] = nil
+	model:Destroy()
+end
+
+local function give(player: Player, model: Model, kind: Kind)
+	if not alive[model] then
+		return
+	end
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	local human = player.Character and player.Character:FindFirstChildOfClass("Humanoid")
+	if not root or not root:IsA("BasePart") or not human or human.Health <= 0 then
+		return
+	end
+	if (root.Position - model:GetPivot().Position).Magnitude > FINDS.Reach + 5 then
+		return
+	end
+	local hook = ServerStorage:FindFirstChild("GiveItem")
+	if not hook or not hook:IsA("BindableFunction") then
+		return
+	end
+	alive[model] = nil -- claimed before anything can yield: nobody gets it twice
+	local took = false
+	for _, item in kind.items do
+		local count = rng:NextInteger(item[2], item[3])
+		local ok, left = pcall(hook.Invoke, hook, player, item[1], count)
+		took = took or (ok and (tonumber(left) or 0) < count)
+	end
+	if took then
+		model:Destroy()
+	else
+		alive[model] = true -- a full pack: it stays where it is
+	end
+end
+
+local function place(kind: Kind, position: Vector3)
+	local model = Instance.new("Model")
+	model.Name = kind.name
+	model:SetAttribute("SeaFind", kind.id)
+	LOOKS[kind.id](model, CFrame.new(position) * CFrame.Angles(0, rng:NextNumber(0, math.pi * 2), 0))
+	local first = model:FindFirstChildWhichIsA("BasePart") :: BasePart
+	model.PrimaryPart = first
+	local prompt = Instance.new("ProximityPrompt")
+	prompt.ActionText, prompt.ObjectText = "Take", kind.name
+	prompt.HoldDuration, prompt.MaxActivationDistance = FINDS.Hold, FINDS.Reach
+	prompt.RequiresLineOfSight = false
+	prompt.Parent = first
+	prompt.Triggered:Connect(function(player) -- goes with the model
+		give(player, model, kind)
+	end)
+	alive[model] = true
+	model.Parent = folder
+end
+
+local params = RaycastParams.new()
+params.FilterType = Enum.RaycastFilterType.Exclude
+
+local function ground(x: number, z: number): Vector3?
+	local hit = workspace:Raycast(Vector3.new(x, 60, z), Vector3.new(0, -160, 0), params)
+	return hit and hit.Position
+end
+
+local function spread()
+	SeaFinds.clear()
+	params.FilterDescendantsInstances = { folder }
+	for _, beach in Config.Beaches do
+		local left = FINDS.PerBeach
+		for _ = 1, FINDS.Search do
+			local _, outX, outZ = Sea.shore(beach.x, beach.z)
+			local along = rng:NextNumber(-0.75, 0.75) * beach.r
+			local x, z = beach.x - outZ * along, beach.z + outX * along
+			local toShore, ox, oz = Sea.shore(x, z)
+			local out = rng:NextNumber(FINDS.Nearest, FINDS.Farthest) * beach.w - toShore
+			local spot = ground(x + ox * out, z + oz * out)
+			if spot and SeaService.isDry(spot + Vector3.new(0, 0.6, 0)) then
+				place(pickKind(), spot)
+				left -= 1
+				if left == 0 then
+					break
+				end
+			end
+		end
+		task.wait() -- one beach a frame
+	end
+end
+
+function SeaFinds.clear()
+	for model in alive do
+		take(model)
+	end
+end
+
+function SeaFinds.count(): number
+	local n = 0
+	for _ in alive do
+		n += 1
+	end
+	return n
+end
+
+function SeaFinds.spawnAt(position: Vector3, kindId: string?): boolean
+	params.FilterDescendantsInstances = { folder }
+	local spot = ground(position.X, position.Z) or position
+	place(pickKind(kindId), spot)
+	return true
+end
+
+function SeaFinds.start()
+	folder = Instance.new("Folder")
+	folder.Name = "SeaFinds"
+	folder.Parent = workspace
+	SeaService.DryChanged:Connect(function(state: string, left: number)
+		if state == "low" then
+			spread()
+		elseif state == "flood" then
+			task.delay(left * 0.5, function() -- the water is over them by now
+				local _, _, now = SeaClock.tide()
+				if now ~= "low" then
+					SeaFinds.clear()
+				end
+			end)
+		end
+	end)
+end
+
+return SeaFinds
+]=] },
+{ place = "ServerScriptService", name = "SeaServer", class = "Script", source = [=[
+--!strict
+-- Purpose: starts the sea on the server and answers the F2 menu.
+-- Dependencies: SeaService, SeaFinds. Installed as ServerScriptService.SeaServer.
+-- Public: ServerStorage.SeaAdmin (BindableFunction): op, player, argument -> ok, message.
+
+local ServerStorage = game:GetService("ServerStorage")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local here = script.Parent :: any
+local SeaService = require(here.SeaService)
+local SeaFinds = require(here.SeaFinds)
+local SeaClock = require((ReplicatedStorage :: any).SeaClock)
+local Config = require((ReplicatedStorage :: any).SeaConfig)
+
+SeaFinds.start()
+SeaService.start()
+
+local HOURS = { low = 17, high = 12, ebb = 14, flood = 20 }
+local ops: { [string]: (Player, any) -> (boolean, string) } = {}
+
+function ops.tide(_, state)
+	local hook = ServerStorage:FindFirstChild("SetClock")
+	if not HOURS[state] or not hook then
+		return false, "Unknown tide."
+	end
+	(hook :: BindableFunction):Invoke(HOURS[state])
+	return true, "The sea is at " .. state .. " water."
+end
+
+function ops.find(player, kind)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false, "You have no character."
+	end
+	SeaFinds.spawnAt(root.Position + root.CFrame.LookVector * 7, kind)
+	return true, "It lies ahead of you."
+end
+
+function ops.disturb(player, kind)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart")
+	if not root or not root:IsA("BasePart") then
+		return false, "You have no character."
+	end
+	local now = SeaClock.now()
+	local look = root.CFrame.LookVector
+	local at = root.Position + look * 500
+	local id = SeaService.disturb({
+		kind = kind, x = at.X, z = at.Z, t0 = now, t1 = now + 40, radius = if kind == "hush" then 700 else 90,
+		height = 30, dirX = -look.X, dirZ = -look.Z, speed = 30, span = 900, spin = 2, strength = 1,
+	})
+	return id ~= nil, if id then "The water stirs." else "The sea carries enough already."
+end
+
+function ops.beach(player, id)
+	for _, beach in Config.Beaches do
+		if beach.id == id and player.Character then
+			local hit = workspace:Raycast(Vector3.new(beach.x, 300, beach.z), Vector3.new(0, -400, 0))
+			player.Character:PivotTo(CFrame.new(beach.x, (if hit then hit.Position.Y else 0) + 6, beach.z))
+			return true, beach.name
+		end
+	end
+	return false, "Unknown beach."
+end
+
+local hook = Instance.new("BindableFunction")
+hook.Name = "SeaAdmin"
+hook.OnInvoke = function(op: string, player: Player, arg: any)
+	local run = ops[op]
+	if not run then
+		return false, "Unknown request."
+	end
+	return run(player, arg)
+end
+hook.Parent = ServerStorage
+]=] },
+{ place = "StarterPlayerScripts", name = "SeaPaint", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: paints the sea's two small pictures once: brush strokes for the water, lace for the foam (no uploads).
+-- Dependencies: none (pixel buffers only). Both tile without a seam.
+-- Public: strokes(size, seed) -> buffer, lace(size, seed) -> buffer. RGBA, 8 bits, row by row.
+
+local SeaPaint = {}
+
+local floor, max, min, clamp, sqrt = math.floor, math.max, math.min, math.clamp, math.sqrt
+
+-- Smooth noise that repeats after px by pz cells.
+local function noise(rng: Random, px: number, pz: number): (number, number) -> number
+	local grid = table.create(px * pz, 0)
+	for i = 1, px * pz do
+		grid[i] = rng:NextNumber(-1, 1)
+	end
+	return function(u: number, v: number): number
+		local x, z = u * px, v * pz
+		local ix, iz = floor(x), floor(z)
+		local fx, fz = x - ix, z - iz
+		fx, fz = fx * fx * (3 - 2 * fx), fz * fz * (3 - 2 * fz)
+		local x0, x1, z0, z1 = ix % px, (ix + 1) % px, (iz % pz) * px, ((iz + 1) % pz) * px
+		local a = grid[z0 + x0 + 1] + (grid[z0 + x1 + 1] - grid[z0 + x0 + 1]) * fx
+		local b = grid[z1 + x0 + 1] + (grid[z1 + x1 + 1] - grid[z1 + x0 + 1]) * fx
+		return a + (b - a) * fz
+	end
+end
+
+local function rest()
+	task.wait() -- the pictures are painted over a few frames while the game loads
+end
+
+function SeaPaint.strokes(size: number, seed: number): buffer
+	local rng = Random.new(seed)
+	local long, short, wide = noise(rng, 7, 22), noise(rng, 17, 60), noise(rng, 4, 4)
+	local out = buffer.create(size * size * 4)
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local u, v = x / size, y / size
+			local tone = 0.86 + 0.13 * long(u, v) + 0.08 * short(u, v) + 0.07 * wide(u, v)
+			local c = floor(clamp(tone, 0, 1) * 255 + 0.5)
+			buffer.writeu32(out, (y * size + x) * 4, 0xFF000000 + c * 0x010101)
+		end
+		if y % 32 == 31 then
+			rest()
+		end
+	end
+	return out
+end
+
+-- Cells of open water in threads of foam: bright where two cells meet.
+function SeaPaint.lace(size: number, seed: number): buffer
+	local rng = Random.new(seed)
+	local bendX, bendZ, thin, patch, streak = noise(rng, 6, 6), noise(rng, 6, 6), noise(rng, 9, 9), noise(rng, 23, 23), noise(rng, 14, 48)
+	local function cells(n: number): (number, number) -> number
+		local jx, jz = table.create(n * n, 0), table.create(n * n, 0)
+		for i = 1, n * n do
+			jx[i], jz[i] = rng:NextNumber(), rng:NextNumber()
+		end
+		return function(u: number, v: number): number
+			local x, z = u * n, v * n
+			local ix, iz = floor(x), floor(z)
+			local best, second = 9, 9
+			for dz = -1, 1 do
+				for dx = -1, 1 do
+					local i = ((iz + dz) % n) * n + (ix + dx) % n + 1
+					local ex, ez = ix + dx + jx[i] - x, iz + dz + jz[i] - z
+					local d = sqrt(ex * ex + ez * ez)
+					if d < best then
+						best, second = d, best
+					elseif d < second then
+						second = d
+					end
+				end
+			end
+			return second - best
+		end
+	end
+	local big, small = cells(11), cells(22)
+	local out = buffer.create(size * size * 4)
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local u, v = x / size, y / size
+			local bu, bv = u + bendX(u, v) * 0.03, v + bendZ(u, v) * 0.03
+			local a = max(0.9 * (1 - min(big(bu, bv) / 0.34, 1)) ^ 1.3, 0.7 * (1 - min(small(bu, bv) / 0.34, 1)) ^ 1.3)
+			local torn = clamp(0.55 + 0.8 * thin(u, v) + 0.45 * patch(u, v), 0, 1) -- threads break off, nothing repeats
+			a = clamp((a + 0.5 * clamp(streak(u, v) * 1.4 - 0.2, 0, 1)) * torn * 1.25, 0, 1)
+			buffer.writeu32(out, (y * size + x) * 4, floor(a * 255 + 0.5) * 0x1000000 + 0xFFFFFF)
+		end
+		if y % 16 == 15 then
+			rest()
+		end
+	end
+	return out
+end
+
+return SeaPaint
+]=] },
+{ place = "StarterPlayerScripts", name = "SeaRender", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: puts SeaSurface's numbers on the screen: four water meshes around the camera, foam lace, flat far sea.
+-- Dependencies: SeaSurface, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client). One step a frame; every ring is worked out in slices.
+
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage :: any
+local Config = require(shared.SeaConfig)
+local Sea = require(shared.Sea)
+local Field = require(shared.SeaField)
+local SeaClock = require(shared.SeaClock)
+local SeaSurface = require(shared.SeaSurface)
+local QualityService = require(shared.QualityService)
+local Theme = require(shared.ElysiumTheme) :: any
+local SeaPaint = require((script.Parent :: any).SeaPaint)
+
+local SeaRender = {}
+local LOOK = Config.Look
+local REACH, TILE = LOOK.Reach, 2048
+local BOX = 200 -- half the height of a mesh's box; keeps its middle on the part's middle
+
+type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, ox: number, oz: number, lift: number }
+type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
+
+local folder: Folder?
+local surface: any
+local sheets: { Sheet } = {}
+local foam: Sheet?
+local rings: { Ring } = {}
+local tiles: { Part } = {}
+local from: { Vector3 }, to: { Vector3 } = {}, {}
+local shown: { Vector3 } = {}
+local connections: { RBXScriptConnection } = {}
+local images: { any } = {}
+local lastCost = 0
+local ships: any = nil
+
+local function rgb(c: Color3): { number }
+	return { c.R, c.G, c.B }
+end
+
+local function palette(): any
+	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light) }
+	for _, region in Config.Regions do
+		local tone = Theme.Sea[region.id]
+		out[region.id] = { deep = rgb(tone.deep), mid = rgb(tone.mid), shallow = rgb(tone.shallow), glow = rgb(tone.glow) }
+	end
+	return out
+end
+
+---------------------------------------------------------------- building
+local function picture(pixels: buffer): EditableImage?
+	local size = Vector2.new(LOOK.Texture, LOOK.Texture)
+	local image = AssetService:CreateEditableImage({ Size = size })
+	if image then
+		image:WritePixelsBuffer(Vector2.zero, size, pixels)
+		table.insert(images, image)
+	end
+	return image
+end
+
+-- keep(x, z) chooses the triangles by their middle, given in studs from the grid's middle.
+local function sheet(ox: number, oz: number, tile: number, lift: number, dress: (MeshPart) -> (), keep: (number, number) -> boolean): Sheet?
+	local mesh = AssetService:CreateEditableMesh()
+	if not mesh then
+		return nil -- the device's memory for editable meshes is spent
+	end
+	local s = surface
+	local mine: { [number]: number } = {}
+	local out: Sheet = { mesh = mesh, part = nil :: any, map = {}, verts = {}, normals = {}, colors = {}, ox = ox, oz = oz, lift = lift }
+	local uvs: { number } = {}
+	local function corner(i: number): number
+		local n = mine[i]
+		if not n then
+			n = #out.map + 1
+			mine[i] = n
+			out.map[n] = i
+			out.verts[n] = mesh:AddVertex(Vector3.new(s.gx[i] - ox, 0, s.gz[i] - oz))
+			out.normals[n] = mesh:AddNormal(Vector3.yAxis)
+			out.colors[n] = mesh:AddColor(Color3.new(1, 1, 1), 1)
+			uvs[n] = mesh:AddUV(Vector2.new(s.gx[i] / tile, s.gz[i] / tile))
+		end
+		return n
+	end
+	local function face(a: number, b: number, c: number)
+		local id = mesh:AddTriangle(out.verts[a], out.verts[b], out.verts[c])
+		mesh:SetFaceNormals(id, { out.normals[a], out.normals[b], out.normals[c] })
+		mesh:SetFaceColors(id, { out.colors[a], out.colors[b], out.colors[c] })
+		mesh:SetFaceUVs(id, { uvs[a], uvs[b], uvs[c] })
+	end
+	for k = 1, #s.tris, 3 do
+		local a, b, c = s.tris[k], s.tris[k + 1], s.tris[k + 2]
+		if keep((s.gx[a] + s.gx[b] + s.gx[c]) / 3, (s.gz[a] + s.gz[b] + s.gz[c]) / 3) then
+			face(corner(a), corner(b), corner(c))
+		end
+	end
+	if #out.map == 0 then
+		mesh:Destroy()
+		return nil
+	end
+	-- two specks far above and below hold the box around the waves
+	for _, y in { -BOX, BOX } do
+		local v = { mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)) }
+		mesh:AddTriangle(v[1], v[2], v[3])
+	end
+	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
+	if not ok then
+		warn("SeaRender: no water mesh:", part)
+		mesh:Destroy()
+		return nil
+	end
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	part.DoubleSided = true
+	part.Material = Enum.Material.SmoothPlastic
+	dress(part)
+	part.Parent = folder
+	out.part = part
+	return out
+end
+
+local function buildTiles(level: number)
+	local span = LOOK.Far[level]
+	for ix = -span, span - 1 do
+		for iz = -span, span - 1 do
+			if ix < -1 or ix > 0 or iz < -1 or iz > 0 then
+				local p = Instance.new("Part")
+				p.Name = "Far"
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				p.Material = Enum.Material.SmoothPlastic
+				p.Size = Vector3.new(TILE, 1, TILE)
+				p:SetAttribute("X", (ix + 0.5) * TILE)
+				p:SetAttribute("Z", (iz + 0.5) * TILE)
+				p.Parent = folder
+				table.insert(tiles, p)
+			end
+		end
+	end
+end
+
+local farWeights = table.create(#Config.Regions, 0)
+local function placeTiles(t: number)
+	local cx, cz = surface.cx, surface.cz
+	for _, p in tiles do
+		local x, z = cx + (p:GetAttribute("X") :: number), cz + (p:GetAttribute("Z") :: number)
+		Field.weights(x, z, farWeights)
+		local r, g, b = 0, 0, 0
+		for i, region in Config.Regions do
+			local w = farWeights[i]
+			if w > 0.004 then
+				local deep = Theme.Sea[region.id].deep :: Color3
+				r += deep.R * w
+				g += deep.G * w
+				b += deep.B * w
+			end
+		end
+		p.Color = Color3.new(r, g, b)
+		p.Transparency = if farWeights[Field.Index.sunless] > 0.5 or z > LOOK.HideZ then 1 else 0
+		p.CFrame = CFrame.new(x, Sea.level(x, z, t) - LOOK.FarLow - 0.5, z)
+	end
+end
+
+---------------------------------------------------------------- moving
+local function vectors(into: { Vector3 }, a: number, b: number)
+	local X, Y, Z = surface.x, surface.y, surface.z
+	for i = a, b do
+		into[i] = Vector3.new(X[i], Y[i], Z[i])
+	end
+end
+
+local function paint(target: Sheet, a: number, b: number, lace: boolean)
+	local s = surface
+	local nIds, nVals, cIds, cVals, aVals = {}, {}, {}, {}, {}
+	local k = 0
+	for n, i in target.map do
+		if i >= a and i <= b then
+			k += 1
+			nIds[k], nVals[k] = target.normals[n], Vector3.new(s.nx[i], s.ny[i], s.nz[i])
+			cIds[k] = target.colors[n]
+			if lace then
+				local m = s.light[i]
+				cVals[k] = Theme.Sea.foam:Lerp(Theme.Sea.light, m)
+				aVals[k] = math.clamp(s.foam[i], 0, 0.92)
+			else
+				cVals[k] = Color3.new(s.r[i], s.g[i], s.b[i])
+			end
+		end
+	end
+	if k > 0 then
+		target.mesh:BatchSetValues(nIds, nVals)
+		target.mesh:BatchSetValues(cIds, cVals)
+		if lace then
+			target.mesh:BatchSetValues(cIds, aVals)
+		end
+	end
+end
+
+local function paintAll(a: number, b: number)
+	for _, target in sheets do
+		paint(target, a, b, false)
+	end
+	if foam then
+		paint(foam, a, b, true)
+	end
+end
+
+local function put(target: Sheet)
+	local values = table.create(#target.map)
+	local shift = Vector3.new(surface.cx + target.ox, -target.lift, surface.cz + target.oz)
+	for n, i in target.map do
+		values[n] = shown[i] - shift
+	end
+	target.mesh:BatchSetValues(target.verts, values)
+end
+
+local function placeParts(now: number)
+	for _, target in sheets do
+		target.part.CFrame = CFrame.new(surface.cx + target.ox, 0, surface.cz + target.oz)
+	end
+	if foam then
+		foam.part.CFrame = CFrame.new(surface.cx + foam.ox, 0, surface.cz + foam.oz)
+	end
+	placeTiles(now)
+end
+
+-- Works out and shows every ring at once: at the start and after the sea was hidden.
+local function whole(now: number)
+	surface:follow(workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Z)
+	placeParts(now)
+	for _, ring in rings do
+		surface:move(now, ring.a, ring.b)
+		surface:slope(ring.a, ring.b)
+		vectors(from, ring.a, ring.b)
+		vectors(to, ring.a, ring.b)
+		paintAll(ring.a, ring.b)
+		ring.t0, ring.t1, ring.cursor = now, now + ring.period, ring.a
+	end
+end
+
+local function recentre(now: number)
+	local ids, old = table.clone(surface.ids), {}
+	if not surface:follow(workspace.CurrentCamera.CFrame.X, workspace.CurrentCamera.CFrame.Z) then
+		return
+	end
+	-- corners that stand on the same spot of the sea keep their motion; only new ones are worked out
+	for i, id in ids do
+		old[id] = i
+	end
+	local a, b = table.clone(from), table.clone(to)
+	for _, ring in rings do
+		for i = ring.a, ring.b do
+			local j = old[surface.ids[i]]
+			if j and surface.level[j] <= surface.level[i] and from[j] then
+				from[i], to[i] = a[j], b[j]
+			else
+				surface:move(ring.t1, i, i)
+				local v = Vector3.new(surface.x[i], surface.y[i], surface.z[i])
+				from[i], to[i] = v, v
+			end
+		end
+		ring.cursor = ring.a
+	end
+	placeParts(now)
+end
+
+local function hidden(): boolean
+	local player = game:GetService("Players").LocalPlayer
+	return workspace.CurrentCamera.CFrame.Z > LOOK.HideZ or (player and player:GetAttribute("InCave") == true)
+end
+
+-- The sailing thread's client hands over its list: { x, z, yaw, speed, length, beam, slam } per ship.
+function SeaRender.useShips(client: any)
+	ships = client
+end
+
+-- No wave may stand on a deck: inside a ship the water stays under the boards. The hull hides the rest.
+local function emptyHulls(now: number)
+	local wakes = ships and ships.Wakes
+	if not wakes then
+		return
+	end
+	local last = rings[math.min(2, #rings)].b
+	for _, ship in wakes do
+		local dx, dz = ship.x - surface.cx, ship.z - surface.cz
+		if dx * dx + dz * dz < 160000 then
+			local top = Sea.height(ship.x, ship.z, now) + ship.beam * LOOK.DeckShare
+			local ax, az = -math.sin(ship.yaw), -math.cos(ship.yaw) -- the bow looks along -Z
+			local long, wide = ship.length * 0.46, ship.beam * 0.5
+			for i = 1, last do
+				local v = shown[i]
+				if v.Y > top then
+					local px, pz = v.X - ship.x, v.Z - ship.z
+					local along = (px * ax + pz * az) / long
+					local side = (px * az - pz * ax) / wide
+					if along * along * along * along + side * side < 1 then
+						shown[i] = Vector3.new(v.X, top, v.Z)
+					end
+				end
+			end
+		end
+	end
+end
+
+local tideStep = 0
+function SeaRender.step(dt: number)
+	if not surface or not folder then
+		return
+	end
+	if hidden() then
+		folder.Parent = nil
+		return
+	end
+	local clock = os.clock()
+	local now = SeaClock.now()
+	if folder.Parent ~= workspace then
+		folder.Parent = workspace
+		whole(now)
+	end
+	recentre(now)
+	surface.ships = if ships then ships.Wakes else nil
+	for _, ring in rings do
+		-- a slice of the next picture of this ring, ready just before the last one is reached
+		local aim = ring.t1 + ring.period
+		if ring.cursor <= ring.b then
+			local share = math.ceil((ring.b - ring.a + 1) * math.min(dt * 1.15 / ring.period, 1))
+			local stop = math.min(ring.cursor + share, ring.b)
+			surface:move(aim, ring.cursor, stop)
+			ring.cursor = stop + 1
+		end
+		if now >= ring.t1 then
+			if ring.cursor <= ring.b then
+				surface:move(aim, ring.cursor, ring.b)
+			end
+			surface:slope(ring.a, ring.b)
+			for i = ring.a, ring.b do
+				from[i] = to[i]
+			end
+			vectors(to, ring.a, ring.b)
+			paintAll(ring.a, ring.b)
+			ring.t0, ring.t1 = ring.t1, aim
+			if now > ring.t1 then -- a long frame: start again from here
+				ring.t0, ring.t1 = now, now + ring.period
+			end
+			ring.cursor = ring.a
+		end
+		local k = math.clamp((now - ring.t0) / (ring.t1 - ring.t0), 0, 1)
+		for i = ring.a, ring.b do
+			shown[i] = from[i]:Lerp(to[i], k)
+		end
+	end
+	emptyHulls(now)
+	for _, target in sheets do
+		put(target)
+	end
+	if foam then
+		put(foam)
+	end
+	tideStep += dt
+	if tideStep > 2 then
+		tideStep = 0
+		placeTiles(now)
+	end
+	lastCost += (os.clock() - clock - lastCost) * 0.05
+end
+
+---------------------------------------------------------------- start and stop
+local function clear()
+	for _, target in sheets do
+		target.part:Destroy()
+		target.mesh:Destroy()
+	end
+	if foam then
+		foam.part:Destroy()
+		foam.mesh:Destroy()
+		foam = nil
+	end
+	for _, p in tiles do
+		p:Destroy()
+	end
+	table.clear(sheets)
+	table.clear(tiles)
+	table.clear(rings)
+	surface = nil
+end
+
+local strokes: EditableImage?, laceLook: SurfaceAppearance?
+local rays = RaycastParams.new()
+rays.FilterType = Enum.RaycastFilterType.Exclude
+
+local function build(level: number): boolean
+	clear()
+	local n = LOOK.Cells[level]
+	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, palette())
+	surface.ground = function(x: number, z: number): number?
+		local hit = workspace:Raycast(Vector3.new(x, 30, z), Vector3.new(0, -90, 0), rays)
+		return hit and hit.Position.Y
+	end
+	for i = 1, LOOK.Rings do
+		rings[i] = { a = surface.first[i], b = surface.first[i + 1] - 1, period = 1 / LOOK.Rate[level][i], t0 = 0, t1 = 0, cursor = surface.first[i] }
+	end
+	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
+		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, function(part)
+			part.Name = "Water"
+			part.Reflectance = 0.06
+			if strokes then
+				part.TextureContent = Content.fromObject(strokes)
+			end
+		end, function(x, z)
+			return x * q[1] > 0 and z * q[2] > 0
+		end)
+		if not made then
+			clear()
+			return false
+		end
+		table.insert(sheets, made)
+	end
+	if laceLook then
+		local half = REACH / 2 ^ (LOOK.Rings - LOOK.Foam[level])
+		foam = sheet(0, 0, LOOK.LaceTile, 0.12, function(part)
+			part.Name = "Foam"
+			laceLook:Clone().Parent = part
+		end, function(x, z)
+			return math.max(math.abs(x), math.abs(z)) < half
+		end)
+	end
+	buildTiles(level)
+	whole(SeaClock.now())
+	return true
+end
+
+function SeaRender.start(): boolean
+	if folder then
+		return true
+	end
+	SeaClock.start()
+	folder = Instance.new("Folder")
+	folder.Name = "ClientSea"
+	folder.Parent = workspace
+	rays.FilterDescendantsInstances = { folder }
+	strokes = picture(SeaPaint.strokes(LOOK.Texture, 11))
+	local lace = picture(SeaPaint.lace(LOOK.Texture, 23))
+	if lace then
+		local ok, look = pcall(function()
+			return (AssetService :: any):CreateSurfaceAppearanceAsync({ ColorMap = Content.fromObject(lace) })
+		end)
+		if ok and look then
+			look.AlphaMode = Enum.AlphaMode.Transparency
+			laceLook = look
+		else
+			warn("SeaRender: foam without lace:", look)
+		end
+	end
+	if not build(QualityService.GetLevel()) then
+		SeaRender.stop()
+		return false
+	end
+	table.insert(connections, QualityService.OnChanged(function(level)
+		build(level)
+	end))
+	return true
+end
+
+function SeaRender.stop()
+	for _, c in connections do
+		c:Disconnect()
+	end
+	table.clear(connections)
+	clear()
+	for _, image in images do
+		image:Destroy()
+	end
+	table.clear(images)
+	if folder then
+		folder:Destroy()
+		folder = nil
+	end
+	strokes, laceLook = nil, nil
+end
+
+function SeaRender.stats(): { [string]: number }
+	return { ms = lastCost * 1000, corners = if surface then surface.count else 0, triangles = if surface then #surface.tris / 3 else 0, sheets = #sheets, tiles = #tiles }
+end
+
+return SeaRender
+]=] },
+{ place = "StarterPlayerScripts", name = "SeaSwim", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: lets your own character swim in the waves, be carried by the current, and see the sea from below.
+-- Dependencies: Sea, SeaClock, SeaConfig, ElysiumTheme.Sea. The character's owner moves it, as Roblox does for walking.
+-- Public: start(), step(dt), isSwimming() -> boolean. Character attribute "SeaSwim" is true while afloat.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local UserInputService = game:GetService("UserInputService")
+local Lighting = game:GetService("Lighting")
+
+local shared = ReplicatedStorage :: any
+local Sea = require(shared.Sea)
+local SeaClock = require(shared.SeaClock)
+local Config = require(shared.SeaConfig)
+local Theme = require(shared.ElysiumTheme) :: any
+local SWIM = Config.Swim
+
+local SeaSwim = {}
+
+local player = Players.LocalPlayer
+local swimming = false
+local move: LinearVelocity?, hold: Attachment?
+local tint: ColorCorrectionEffect?
+
+local OFF = { Enum.HumanoidStateType.Freefall, Enum.HumanoidStateType.Running, Enum.HumanoidStateType.GettingUp, Enum.HumanoidStateType.Landed, Enum.HumanoidStateType.Jumping }
+
+local function set(human: Humanoid, root: BasePart, on: boolean)
+	if on == swimming then
+		return
+	end
+	swimming = on
+	for _, state in OFF do
+		human:SetStateEnabled(state, not on)
+	end
+	if on then
+		human:ChangeState(Enum.HumanoidStateType.Swimming)
+		local at = Instance.new("Attachment")
+		at.Name = "SeaSwim"
+		at.Parent = root
+		local force = Instance.new("LinearVelocity")
+		force.Name = "SeaSwim"
+		force.Attachment0 = at
+		force.RelativeTo = Enum.ActuatorRelativeTo.World
+		force.MaxForce = root.AssemblyMass * workspace.Gravity * 3
+		force.Parent = root
+		move, hold = force, at
+	else
+		if move then
+			move:Destroy()
+		end
+		if hold then
+			hold:Destroy()
+		end
+		move, hold = nil, nil
+		human:ChangeState(Enum.HumanoidStateType.GettingUp)
+	end
+	if human.Parent then
+		human.Parent:SetAttribute("SeaSwim", on)
+	end
+end
+
+local function under(depth: number)
+	if depth <= 0 then
+		if tint then
+			tint:Destroy()
+			tint = nil
+		end
+		return
+	end
+	if not tint then
+		local made = Instance.new("ColorCorrectionEffect")
+		made.Name = "SeaUnder"
+		made.Parent = Lighting
+		tint = made
+	end
+	local k = math.clamp(0.4 + depth / 40, 0, 1)
+	tint.TintColor = Color3.new(1, 1, 1):Lerp(Theme.Sea.Under.Tint, k)
+	tint.Saturation = -SWIM.Tint * k
+	tint.Brightness = -0.12 * k
+end
+
+function SeaSwim.isSwimming(): boolean
+	return swimming
+end
+
+function SeaSwim.step(_: number)
+	local now = SeaClock.now()
+	local eye = workspace.CurrentCamera.CFrame.Position
+	under(if Sea.covers(eye.X, eye.Z) and eye.Y < Config.Look.Reach then Sea.height(eye.X, eye.Z, now) - eye.Y else 0)
+
+	local char = player.Character
+	local human = char and char:FindFirstChildOfClass("Humanoid")
+	local root = human and human.RootPart
+	if not human or not root or human.Health <= 0 or human.Sit or root.Anchored then
+		if human and root and swimming then
+			set(human, root, false)
+		end
+		return
+	end
+	local p = root.Position
+	if not Sea.covers(p.X, p.Z) then
+		set(human, root, false)
+		return
+	end
+	local y = Sea.height(p.X, p.Z, now)
+	local feet = p.Y - root.Size.Y / 2 - human.HipHeight
+	local deep = y - feet
+	set(human, root, if swimming then deep > SWIM.Leave else deep > SWIM.Enter)
+	local force = move
+	if not swimming or not force then
+		return
+	end
+	if human:GetState() ~= Enum.HumanoidStateType.Swimming then
+		human:ChangeState(Enum.HumanoidStateType.Swimming)
+	end
+	local cx, cz = Sea.current(p.X, p.Z, now)
+	local want = human.MoveDirection * SWIM.Speed
+	-- look down and swim forward to dive; let go, or press jump, and the sea lifts you
+	local look = workspace.CurrentCamera.CFrame.LookVector
+	local forward = human.MoveDirection:Dot(Vector3.new(look.X, 0, look.Z))
+	local rise = (y - SWIM.Float - p.Y) * SWIM.Pull
+	local up = math.clamp(rise, -SWIM.Dive, SWIM.Dive * 1.6)
+	if forward > 0.3 and look.Y < -0.35 then
+		up = look.Y * SWIM.Dive
+	elseif p.Y < y - 5 and not UserInputService:IsKeyDown(Enum.KeyCode.Space) and human.MoveDirection.Magnitude > 0.1 then
+		up = math.max(look.Y, 0) * SWIM.Dive
+	end
+	force.VectorVelocity = Vector3.new(want.X + cx * SWIM.Drag, up, want.Z + cz * SWIM.Drag)
+end
+
+function SeaSwim.start()
+	player.CharacterAdded:Connect(function()
+		swimming, move, hold = false, nil, nil
+	end)
+end
+
+return SeaSwim
+]=] },
+{ place = "StarterPlayerScripts", name = "SeaClient", class = "LocalScript", source = [=[
+--!strict
+-- Purpose: starts the drawn sea, swimming and the tide's warning on this client.
+-- Dependencies: SeaRender, SeaSwim, Sea, ElysiumUI (toast), the server's SeaTurns attribute. Installed as StarterPlayerScripts.SeaClient.
+-- Public: none.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local here = script.Parent :: any
+local shared = ReplicatedStorage :: any
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaClock = require(shared:WaitForChild("SeaClock"))
+local SeaRender = require(here:WaitForChild("SeaRender"))
+local SeaSwim = require(here:WaitForChild("SeaSwim"))
+local UI = require(shared:WaitForChild("ElysiumUI")) :: any
+
+SeaClock.start()
+SeaSwim.start()
+if not SeaRender.start() then
+	warn("SeaClient: this device cannot draw the moving sea")
+end
+-- ships leave wakes and keep their decks dry, once the sailing system is in the place
+local function board(ships: Instance)
+	SeaRender.useShips((require :: any)(ships:WaitForChild("ShipClient")))
+end
+local ships = ReplicatedStorage:FindFirstChild("Ships")
+if ships then
+	task.spawn(board, ships)
+end
+RunService:BindToRenderStep("ElysiumSea", Enum.RenderPriority.Camera.Value + 1, function(dt)
+	SeaRender.step(dt)
+	SeaSwim.step(dt)
+end)
+
+-- Only those who stand on the bared reef are told; everybody else hears nothing.
+local function warnReef()
+	local root = Players.LocalPlayer.Character and Players.LocalPlayer.Character:FindFirstChild("HumanoidRootPart")
+	local ends = ReplicatedStorage:GetAttribute("SeaTurns")
+	if not root or not root:IsA("BasePart") or type(ends) ~= "number" then
+		return
+	end
+	local p = root.Position
+	local left = math.floor(ends - SeaClock.now() + 0.5)
+	if left > 0 and Sea.shore(p.X, p.Z) > Config.Reef.From and p.Y < Config.Reef.Below + 4 then
+		UI.toast("SeaTurns", "The sea is coming back", ("The water turns in %d seconds. Make for the green land."):format(left), "warn")
+	end
+end
+ReplicatedStorage:GetAttributeChangedSignal("SeaTurns"):Connect(warnReef)
+]=] },
+}
+local PATCHES = {
+{ place = "ServerScriptService", name = "AdminServer", label = "F2 menu, server side", how = "before", find = [=[
+local lastCall = {}]=], put = [=[
+-- [ElysiumSea] tide, finds, disturbances and beaches go through the sea's own service
+handlers.Sea = function(player, op, arg)
+	local hook = ServerStorage:FindFirstChild("SeaAdmin")
+	if not hook then return { ok = false, msg = "The sea is not installed." } end
+	local ok, msg = hook:Invoke(op, player, arg)
+	return { ok = ok, msg = msg }
+end
+
+]=] },
+{ place = "StarterPlayerScripts", name = "AdminClient", label = "F2 menu, rows", how = "after", find = [=[
+	row(tl, "Loot bag", nil,]=], put = [=[
+	-- [ElysiumSea] the tide, what the sea leaves behind, disturbances and the tidal beaches
+	do
+		local function seaRow(order, title, caption, op, picks)
+			local buttons = {}
+			for _, p in ipairs(picks) do
+				table.insert(buttons, { text = p[2], width = p[3] or 80, onClick = function() call("Sea", op, p[1]) end })
+			end
+			row(tl, title, nil, caption, buttons, order)
+		end
+		seaRow(60, "Tide", "SETS THE HOUR, THE SEA FOLLOWS", "tide", { { "low", "Low" }, { "flood", "Rising" }, { "high", "High" }, { "ebb", "Falling" } })
+		local seaConfig = game:GetService("ReplicatedStorage"):FindFirstChild("SeaConfig")
+		local sea = seaConfig and require(seaConfig)
+		if sea then
+			local order = 61
+			for _, kind in ipairs(sea.Finds.Kinds) do
+				seaRow(order, "Sea find: " .. kind.name, "LIES ON THE GROUND AHEAD OF YOU", "find", { { kind.id, "Spawn" } })
+				order += 1
+			end
+			for _, beach in ipairs(sea.Beaches) do
+				seaRow(order, "Beach: " .. beach.name, "TAKES YOU THERE", "beach", { { beach.id, "Go" } })
+				order += 1
+			end
+			seaRow(order, "Stir the sea", "500 STUDS AHEAD OF YOU, 40 SECONDS", "disturb", { { "swell", "Swell" }, { "hollow", "Whirl" }, { "hush", "Hush" } })
+		end
+	end
+]=] },
+{ place = "ReplicatedStorage", name = "ItemData", label = "coral and pearl", how = "after", find = [=[
+local Items = {]=], put = [=[
+	-- [ElysiumSea] what the sea leaves on the reef at low water
+	SeaCoral = {
+		name = "Reef Coral", kind = "material", rarity = "common", stack = 20,
+		icon = "roll", weight = 0.4, iconColor = Color3.fromHex("#c98f86"),
+		caption = "Material",
+		desc = "A rose-grey branch, broken off by the last big wave. It was alive this morning.",
+	},
+	SeaPearl = {
+		name = "Tide Pearl", kind = "material", rarity = "rare", stack = 10,
+		icon = "coin", weight = 0.1, iconColor = Color3.fromHex("#f0eae0"),
+		caption = "Material",
+		desc = "Clams close on whatever hurts them and make it smooth. Sailors of Siren's End throw every tenth one back.",
+	},
+]=] },
+{ place = "ReplicatedStorage", name = "WaterSystem", label = "no wading shelf in the open sea", how = "before", find = [=[
+	local S = Q.Spacing
+	local key = floor(p.X / S + 0.5)]=], put = [=[
+	if seaCovers(p.X, p.Z) then -- [ElysiumSea] the new sea carries its own swimmers
+		if shelf then
+			shelf.Parent = nil
+		end
+		return
+	end
+]=] },
+{ place = "ReplicatedStorage", name = "WaterSystem", label = "asks the new sea", how = "before", find = [=[
+local shelf
+local function updateWading]=], put = [=[
+local function seaCovers(x, z) -- [ElysiumSea] open sea: rivers, falls and the Sunless Sea stay with this module
+	local sea = game:GetService("ReplicatedStorage"):FindFirstChild("Sea")
+	return sea ~= nil and require(sea).covers(x, z)
+end
+]=] },
+{ place = "ReplicatedStorage", name = "HorseGait", label = "legs paddle in the sea", how = "after", find = [=[
+	local pos = root.Position - Vector3.new(0, 0.6 * size, 0)]=], put = [=[
+	if SeaFloat.wet(pos) then return true end -- [ElysiumSea]
+]=] },
+{ place = "ReplicatedStorage", name = "HorseGait", label = "asks the new sea", how = "before", find = [=[
+local function inWater(root, size)]=], put = [=[
+local SeaFloat = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaFloat")) -- [ElysiumSea]
+]=] },
+{ place = "StarterPlayerScripts", name = "MountClient", label = "horses float", how = "after", find = [=[
+	local ws = ride.speed]=], put = [=[
+	SeaFloat.horse(hh, hroot) -- [ElysiumSea] lifts the horse in deep water; it then swims at the pace below
+]=] },
+{ place = "StarterPlayerScripts", name = "MountClient", label = "asks the new sea", how = "before", find = [=[
+local function steer(]=], put = [=[
+local SeaFloat = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaFloat")) -- [ElysiumSea]
+]=] },
+{ place = "ServerScriptService", name = "CraftWorld", label = "nothing grows under the high-water line", how = "after", find = [=[
+	if hit.Material == Enum.Material.Water then return nil end]=], put = [=[
+	if SeaFloat.drowned(hit.Position) then return nil end -- [ElysiumSea]
+]=] },
+{ place = "ServerScriptService", name = "CraftWorld", label = "asks the new sea", how = "before", find = [=[
+local function dropTo(x, z, fromY)]=], put = [=[
+local SeaFloat = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaFloat")) -- [ElysiumSea]
+]=] },
+{ place = "ServerScriptService", name = "HuntingService", label = "no game under the high-water line", how = "after", find = [=[
+	if hit.Material == Enum.Material.Water then return nil end]=], put = [=[
+	if SeaFloat.drowned(hit.Position) then return nil end -- [ElysiumSea]
+]=] },
+{ place = "ServerScriptService", name = "HuntingService", label = "asks the new sea", how = "before", find = [=[
+local function dropTo(x, z)]=], put = [=[
+local SeaFloat = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaFloat")) -- [ElysiumSea]
+]=] },
+{ place = "ReplicatedStorage", name = "WeatherFX", label = "no puddles under the sea", how = "replace", find = [=[
+hit.Normal.Y > 0.97 and math.abs(hit.Position.Y - feetY) < 12 and hit.Material ~= Enum.Material.Water then]=], put = [=[
+hit.Normal.Y > 0.97 and math.abs(hit.Position.Y - feetY) < 12 and hit.Material ~= Enum.Material.Water and not SeaFloat.wet(hit.Position) then -- [ElysiumSea]]=] },
+{ place = "ReplicatedStorage", name = "GroundMist", label = "mist lies on the water, not on the sea floor", how = "replace", find = [=[
+			local y = hit.Position.Y]=], put = [=[
+			local y = SeaFloat.surface(x, z, hit.Position.Y) -- [ElysiumSea]]=] },
+{ place = "ReplicatedStorage", name = "GroundMist", label = "the sea counts as water", how = "replace", find = [=[
+			local onWater = hit.Material == Enum.Material.Water or waterNear(hit.Position)]=], put = [=[
+			local onWater = hit.Material == Enum.Material.Water or y > hit.Position.Y or waterNear(hit.Position) -- [ElysiumSea]]=] },
+{ place = "ReplicatedStorage", name = "WeatherFX", label = "asks the new sea", how = "before", find = [=[
+local FX = {}]=], put = [=[
+local SeaFloat = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaFloat")) -- [ElysiumSea]
+]=] },
+{ place = "ReplicatedStorage", name = "GroundMist", label = "asks the new sea", how = "before", find = [=[
+local GroundMist = {}]=], put = [=[
+local SeaFloat = require(game:GetService("ReplicatedStorage"):WaitForChild("SeaFloat")) -- [ElysiumSea]
+]=] },
+{ place = "ReplicatedStorage", name = "ElysiumTheme", label = "the sea's colours", how = "before", find = [=[
+
+return UI]=], put = [=[
+
+-- [ElysiumSea] the sea's colours by region (SeaConfig.Regions ids): the deep, the shelf, the shallows, light through a crest
+UI.Sea = {
+	orchard = { deep = hex("#1F4152"), mid = hex("#2F6470"), shallow = hex("#86AFA6"), glow = hex("#78BBAE") },
+	storm = { deep = hex("#1E2D3A"), mid = hex("#33505A"), shallow = hex("#778B88"), glow = hex("#6FA39F") },
+	north = { deep = hex("#17343A"), mid = hex("#285554"), shallow = hex("#7C9F98"), glow = hex("#62AE9C") },
+	reefs = { deep = hex("#1D5266"), mid = hex("#2B7884"), shallow = hex("#A2DCC6"), glow = hex("#84DCCB") },
+	south = { deep = hex("#17253C"), mid = hex("#2A3C5C"), shallow = hex("#75829F"), glow = hex("#5F86AC") },
+	cradle = { deep = hex("#3A5560"), mid = hex("#6F9196"), shallow = hex("#B9C9B6"), glow = hex("#A9C6BB") },
+	bay = { deep = hex("#3A5A60"), mid = hex("#5F8A8C"), shallow = hex("#AEBFAE"), glow = hex("#9CC0B2") },
+	sunless = { deep = hex("#20303C"), mid = hex("#3A4F58"), shallow = hex("#7A8A88"), glow = hex("#6A8890") },
+	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#CFE6EA"),
+	Under = { Tint = hex("#5C8C94"), Fog = hex("#2B5560") },
+	Finds = {
+		Wood = hex("#5D4B3C"), Metal = hex("#6E6A5E"), Gold = hex("#C9A14A"),
+		Coral = hex("#C98F86"), Shell = hex("#B8AE9C"), Pearl = hex("#F0EAE0"),
+	},
+}
+]=] },
+}
+-- Shared by install_sea.lua and undo_sea.lua (pasted in by build.py). UNDO is set by build.py.
+local RS = game:GetService("ReplicatedStorage")
+local SP = game:GetService("StarterPlayer"):WaitForChild("StarterPlayerScripts")
+local PLACES = { ReplicatedStorage = RS, ServerScriptService = game:GetService("ServerScriptService"), StarterPlayerScripts = SP }
+local log = {}
+
+-- 1. check every line we hang on to before anything changes
+local missing = {}
+for _, p in PATCHES do
+	local s = PLACES[p.place]:FindFirstChild(p.name)
+	local src = s and s.Source or ""
+	local done = string.find(src, p.put, 1, true) ~= nil
+	if not done and not UNDO then
+		local a, b = string.find(src, p.find, 1, true)
+		if not a then
+			table.insert(missing, p.name .. ": " .. p.label)
+		elseif string.find(src, p.find, b + 1, true) then
+			table.insert(missing, p.name .. ": found twice: " .. p.label)
+		end
+	end
+end
+if #missing > 0 then
+	error("Nothing was changed. These scripts look different from what the installer knows:\n" .. table.concat(missing, "\n"))
+end
+
+-- 2. scripts of the sea itself
+for _, m in MODULES do
+	local parent = PLACES[m.place]
+	local s = parent:FindFirstChild(m.name)
+	if UNDO then
+		if s and s:GetAttribute("ElysiumSea") then
+			s:Destroy()
+		end
+	else
+		if s and s.ClassName ~= m.class then
+			s:Destroy()
+			s = nil
+		end
+		s = s or Instance.new(m.class)
+		s.Name = m.name
+		s.Source = m.source
+		s:SetAttribute("ElysiumSea", true)
+		s.Parent = parent
+	end
+end
+table.insert(log, (UNDO and "removed " or "installed ") .. #MODULES .. " sea scripts")
+
+-- 3. the few lines in other systems' scripts
+for i = 1, #PATCHES do
+	local p = PATCHES[UNDO and #PATCHES + 1 - i or i]
+	local s = PLACES[p.place]:FindFirstChild(p.name)
+	local src = s and s.Source or ""
+	local a, b = string.find(src, p.put, 1, true)
+	if UNDO then
+		if a then
+			s.Source = string.sub(src, 1, a - 1) .. (p.how == "replace" and p.find or "") .. string.sub(src, b + 1)
+			table.insert(log, "taken out: " .. p.name .. ", " .. p.label)
+		end
+	elseif not a then
+		a, b = string.find(src, p.find, 1, true)
+		if p.how == "before" then
+			s.Source = string.sub(src, 1, a - 1) .. p.put .. string.sub(src, a)
+		elseif p.how == "after" then
+			local line = string.find(src, "\n", b, true) or #src
+			s.Source = string.sub(src, 1, line) .. p.put .. string.sub(src, line + 1)
+		else
+			s.Source = string.sub(src, 1, a - 1) .. p.put .. string.sub(src, b + 1)
+		end
+		table.insert(log, "changed: " .. p.name .. ", " .. p.label)
+	end
+end
+
+-- 4. the old Terrain water leaves the open sea (rivers, lakes, the Sunless Sea and the city copies keep theirs)
+local folder = Instance.new("Folder")
+for _, m in MODULES do -- fresh copies: the command bar remembers old ones
+	if m.place == "ReplicatedStorage" then
+		local c = Instance.new("ModuleScript")
+		c.Name, c.Source, c.Parent = m.name, m.source, folder
+	end
+end
+local Sea = require(folder.Sea)
+local T = workspace.Terrain
+local WATER, AIR = Enum.Material.Water, Enum.Material.Air
+local FROM, TO, BLOCK, CELL = Vector3.new(-19456, 0, -14848), Vector3.new(19456, 0, 21504), 256, 32
+local blocks, cells = 0, 0
+local function swap(x, z, size)
+	-- top of the old sheet is 0; on the way back only what lies under it is filled
+	local region = Region3.new(Vector3.new(x, -64, z), Vector3.new(x + size, UNDO and 0 or 4, z + size))
+	T:ReplaceMaterial(region, 4, UNDO and AIR or WATER, UNDO and WATER or AIR)
+end
+local function riverAbove(x, z, size)
+	local mats = T:ReadVoxels(Region3.new(Vector3.new(x, 4, z), Vector3.new(x + size, 44, z + size)), 4)
+	for i = 1, mats.Size.X do
+		for j = 1, mats.Size.Y do
+			for k = 1, mats.Size.Z do
+				if mats[i][j][k] == WATER then
+					return true
+				end
+			end
+		end
+	end
+	return false
+end
+local clock = os.clock()
+for x = FROM.X, TO.X - BLOCK, BLOCK do
+	for z = FROM.Z, TO.Z - BLOCK, BLOCK do
+		local mid = BLOCK / 2
+		if Sea.shore(x + mid, z + mid) > 300 and Sea.covers(x, z) and Sea.covers(x + BLOCK, z) and Sea.covers(x, z + BLOCK) and Sea.covers(x + BLOCK, z + BLOCK) then
+			swap(x, z, BLOCK)
+			blocks += 1
+		else
+			for cx = x, x + BLOCK - CELL, CELL do
+				for cz = z, z + BLOCK - CELL, CELL do
+					if Sea.covers(cx + CELL / 2, cz + CELL / 2) and not riverAbove(cx, cz, CELL) then
+						swap(cx, cz, CELL)
+						cells += 1
+					end
+				end
+			end
+		end
+		if os.clock() - clock > 0.5 then
+			task.wait()
+			clock = os.clock()
+		end
+	end
+end
+folder:Destroy()
+table.insert(log, ("Terrain water %s: %d large blocks, %d small ones"):format(UNDO and "put back" or "taken out", blocks, cells))
+print("[ElysiumSea]\n" .. table.concat(log, "\n"))
+return table.concat(log, "\n")

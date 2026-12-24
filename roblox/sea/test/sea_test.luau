@@ -1,0 +1,131 @@
+-- Purpose: proves the water function offline: same answer on two sides, no jumps, dry towns, gentle slopes, disturbances.
+-- Run: sh roblox/sea/test/run.sh <folder with the luau command>. Prints ok or FAIL per check.
+local Config = require("./SeaConfig")
+local Sea = require("./Sea")
+local Surface = require("./SeaSurface")
+local failed = 0
+local function check(name, good, note)
+	print((good and "ok    " or "FAIL  ") .. name .. (note and ("  " .. note) or ""))
+	failed += good and 0 or 1
+end
+Sea.setClock(0, 1)
+Sea.setRough(1, 1, 0, 1)
+local seed = 7
+local function rnd(a, b)
+	seed = (seed * 16807) % 2147483647
+	return a + (b - a) * seed / 2147483647
+end
+
+-- 1. the answer depends on place and time alone, not on what was asked before
+local worst = 0
+for _ = 1, 3000 do
+	local x, z, t = rnd(-24000, 24000), rnd(-18000, 19000), rnd(0, 1e6)
+	local a = Sea.height(x, z, t)
+	Sea.sample(rnd(-9000, 9000), rnd(-9000, 9000), rnd(0, 1e6))
+	Sea.current(rnd(-9000, 9000), rnd(-9000, 9000), t + 5)
+	worst = math.max(worst, math.abs(a - Sea.height(x, z, t)))
+end
+check("same place and time, same height", worst == 0, ("worst %.6f"):format(worst))
+
+-- 2. no jumps from one moment to the next, at real server times (about 1.8e9)
+local jump = 0
+for _ = 1, 400 do
+	local x, z, t = rnd(-24000, 24000), rnd(-18000, 19000), 1.7979e9 + rnd(0, 20000)
+	local last = Sea.height(x, z, t)
+	for i = 1, 40 do
+		local y = Sea.height(x, z, t + i / 30)
+		jump = math.max(jump, math.abs(y - last))
+		last = y
+	end
+end
+check("no jumps between frames", jump < 3.2, ("largest step %.2f studs in 1/30 s"):format(jump))
+
+-- 3. the sea never reaches the green land
+local high, where = -99, ""
+for _, b in Config.Beaches do
+	for _ = 1, 400 do
+		local x, z = b.x + rnd(-b.r, b.r), b.z + rnd(-b.r, b.r)
+		local d = Sea.shore(x, z)
+		if d > 0 or d < -40 then
+			continue
+		end
+		for t = 17000, 17300, 2 do
+			local y = Sea.height(x, z, t)
+			if y > high then
+				high, where = y, b.id
+			end
+		end
+	end
+end
+check("highest water at the shore stays under 5 studs", high < 5, ("%.2f at %s"):format(high, where))
+
+-- 4. a hull can climb what the open sea and the great wave throw at it
+for _, spot in { { "orchard", -14800, 1800 }, { "storm", -21500, -6500 }, { "north", 0, -18000 }, { "reefs", 20000, 0 }, { "south", 4000, 17500 }, { "great wave", -10700, -1500 } } do
+	local lo, hi, steep = 1e9, -1e9, 0
+	for t = 17085, 17185, 1.5 do
+		for i = -10, 10 do
+			local x = spot[2] + i * 60
+			local a, b = Sea.height(x, spot[3], t), Sea.height(x + 50, spot[3], t)
+			lo, hi, steep = math.min(lo, a), math.max(hi, a), math.max(steep, math.abs(a - b) / 50)
+		end
+	end
+	check("sailable: " .. spot[1], steep < 0.95, ("%.0f studs from trough to crest, steepest %.0f degrees under a hull"):format(hi - lo, math.deg(math.atan(steep))))
+end
+
+-- 5. disturbances come, stay in place and go
+local t = 100
+local x, z = -14800, 1800
+local calm = Sea.height(x, z, t)
+for _, d in {
+	{ kind = "swell", radius = 90, height = 30, dirX = 1, dirZ = 0, speed = 0 }, { kind = "hollow", radius = 200, height = 40, spin = 2 },
+	{ kind = "rogue", radius = 90, height = 60, dirX = 1, dirZ = 0, speed = 0, span = 900 }, { kind = "ring", radius = 60, height = 20, speed = 8 }, { kind = "hush", radius = 600, strength = 1 },
+} do
+	d.x, d.z, d.t0, d.t1 = x, z, t - 10, t + 10
+	Sea.setDisturbances({ d })
+	local best = 0
+	for i = 0, 40 do
+		best = math.max(best, math.abs(Sea.height(x + i * 10, z, t) - (function() Sea.setDisturbances({}) local y = Sea.height(x + i * 10, z, t) Sea.setDisturbances({ d }) return y end)()))
+	end
+	local after = Sea.height(x, z, t + 60)
+	Sea.setDisturbances({})
+	check("disturbance " .. d.kind, best > 1 and math.abs(after - Sea.height(x, z, t + 60)) < 1e-6, ("moves the water %.1f studs, gone afterwards"):format(best))
+end
+check("calm again", Sea.height(x, z, t) == calm)
+
+-- 6. the tide: every state comes, its end is right, and the flood gives time to walk home
+local seen, slip = {}, 0
+for s = 0, 18000, 7 do
+	local _, _, state, left = Sea.tide(s)
+	seen[state] = (seen[state] or 0) + 7
+	local _, _, still = Sea.tide(s + left - 0.05)
+	if still ~= state then
+		slip += 1
+	end
+end
+check("four states, right ends", seen.high and seen.ebb and seen.low and seen.flood and slip == 0, ("low water %.0f real minutes a day"):format((seen.low or 0) / 240))
+local fastest = 0
+for s = 0, 18000, 5 do
+	fastest = math.max(fastest, (Sea.level(-10400, -1400, s + 5) - Sea.level(-10400, -1400, s)) / 5)
+end
+-- the flattest beach rises 27 studs over 1000 studs of sand
+check("the flood walks slower than a player", fastest / (27 / 1000) < 14, ("front %.1f studs a second at most, a player walks 16"):format(fastest / (27 / 1000)))
+
+-- 7. the drawn surface shows the same water a ship feels
+local tones = { foam = { 1, 1, 1 }, sand = { 1, 1, 1 }, light = { 1, 1, 1 } }
+for _, r in Config.Regions do
+	tones[r.id] = { deep = { 0, 0, 0 }, mid = { 0, 0, 0 }, shallow = { 0, 0, 0 }, glow = { 0, 0, 0 } }
+end
+local s = Surface.new({ n = 40, cell = 6.4, levels = 5 }, tones)
+s:follow(x, z)
+s:update(t, 1, 5)
+local off = 0
+for i = 1, s.first[2] - 1 do
+	off = math.max(off, math.abs(s.y[i] - Sea.height(s.x[i], s.z[i], t)))
+end
+check("drawn water and felt water agree near the camera", off < 1.2, ("largest gap %.2f studs"):format(off))
+local clock = os.clock()
+for i = 1, 40 do
+	Sea.height(x + i, z, t)
+end
+print(("cost: %.2f microseconds a height"):format((os.clock() - clock) / 40 * 1e6))
+print(failed == 0 and "ALL OK" or (failed .. " FAILED"))

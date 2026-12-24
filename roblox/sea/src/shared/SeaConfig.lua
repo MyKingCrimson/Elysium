@@ -1,0 +1,186 @@
+--!strict
+-- Purpose: every number of the sea: regions, waves, tide, shore, harbours, beaches (data only, no logic).
+-- Dependencies: none (plain numbers, so server, client and the offline tools read the same table).
+-- Public: the table below. Colours are in ElysiumTheme.Sea, not here. Lengths in studs, times in seconds.
+-- Directions are degrees the wave TRAVELS towards: 0 = east (+X), 90 = south (+Z), 180 = west, 270 = north.
+
+export type Wave = { L: number, A: number, dir: number, Q: number }
+export type Region = {
+	id: string, name: string, range: number, breaker: number, great: number, drift: { number },
+	seeds: { { number } }, waves: { Wave },
+}
+
+local Config = {}
+
+Config.Gravity = 22 -- studs/s^2 for the wave speed; a 560 stud swell runs 44 studs/s
+Config.Wrap = 14400 -- every wave repeats exactly after this many seconds, so huge server times lose no precision
+
+-- Order matters: other systems may store the index. "sunless" is reserved and stays as it is today.
+Config.Regions = {
+	{
+		id = "orchard", name = "The Orchard's Sea", range = 27, breaker = 1, great = 1, drift = { 0.4, 1.6 },
+		seeds = { { -14800, 1800 }, { -14200, -1200 }, { -12600, 4300 } },
+		waves = { -- long rolling hills that all go home to the Orchard
+			{ L = 560, A = 20, dir = 8, Q = 0.75 }, { L = 390, A = 8.5, dir = 31, Q = 0.7 },
+			{ L = 205, A = 3.2, dir = -17, Q = 0.7 }, { L = 96, A = 1, dir = 48, Q = 0.6 },
+		},
+	},
+	{
+		id = "storm", name = "The Western Waters", range = 32, breaker = 1.35, great = 1.25, drift = { 1.8, 2.6 },
+		seeds = { { -18200, -4900 }, { -21500, -6500 }, { -24500, 3000 }, { -19500, 9500 } },
+		waves = { -- Hadad's: three swells that cross each other and pile up in peaks
+			{ L = 620, A = 27, dir = 22, Q = 0.8 }, { L = 470, A = 18, dir = 104, Q = 0.8 },
+			{ L = 290, A = 9.5, dir = -41, Q = 0.8 }, { L = 128, A = 2.6, dir = 66, Q = 0.7 },
+		},
+	},
+	{
+		id = "north", name = "The Beleth Sea", range = 18, breaker = 0.85, great = 0.6, drift = { 2.2, -0.6 },
+		seeds = { { -12000, -17500 }, { 0, -18000 }, { 12000, -17000 } },
+		waves = { -- short, steep and hard, one behind the other
+			{ L = 270, A = 13.5, dir = 78, Q = 0.95 }, { L = 176, A = 6.5, dir = 96, Q = 0.95 },
+			{ L = 92, A = 2.1, dir = 58, Q = 0.9 },
+		},
+	},
+	{
+		id = "reefs", name = "The Eastern Reefs", range = 24, breaker = 0.7, great = 0.45, drift = { -0.8, 1.2 },
+		seeds = { { 19500, -6500 }, { 22000, 1000 }, { 20000, 7000 } },
+		waves = { -- broken by a hundred reefs: low, quick, glittering
+			{ L = 260, A = 4.6, dir = 186, Q = 0.55 }, { L = 131, A = 2.5, dir = 214, Q = 0.65 },
+			{ L = 70, A = 1.3, dir = 152, Q = 0.7 },
+		},
+	},
+	{
+		id = "south", name = "The Southern Deep", range = 14, breaker = 1.2, great = 1.45, drift = { -1.2, 0 },
+		seeds = { { -9000, 17500 }, { 4000, 17500 }, { 15500, 15500 } },
+		waves = { -- glass mountains: enormous, slow and almost silent
+			{ L = 1120, A = 48, dir = 262, Q = 0.5 }, { L = 720, A = 17, dir = 291, Q = 0.5 },
+			{ L = 240, A = 1.6, dir = 240, Q = 0.4 },
+		},
+	},
+	{
+		id = "cradle", name = "The Cradle", range = 16, breaker = 0.4, great = 0.3, drift = { 0.3, 0.7 },
+		seeds = {}, waves = { -- the sheltered, sunlit band before Siren's End
+			{ L = 190, A = 2.0, dir = 196, Q = 0.5 }, { L = 88, A = 0.9, dir = 222, Q = 0.5 },
+			{ L = 41, A = 0.4, dir = 170, Q = 0.5 },
+		},
+	},
+	{
+		id = "bay", name = "The Fishing Bay", range = 3, breaker = 0.14, great = 0, drift = { 0.1, 0.1 },
+		seeds = {}, waves = { -- closed in by land
+			{ L = 74, A = 0.6, dir = 35, Q = 0.4 }, { L = 33, A = 0.3, dir = 71, Q = 0.4 },
+		},
+	},
+	{
+		id = "sunless", name = "The Sunless Sea", range = 0, breaker = 0, great = 0, drift = { 0, 0 },
+		seeds = {}, waves = {}, -- RESERVED: no tide, its waves will only run south; built later
+	},
+} :: { Region }
+
+Config.Sunless = { x = 9560, z = 960, inner = 4700, outer = 5500, rim = 6900, eastFrom = 12000 }
+Config.Bay = { x0 = -300, x1 = 4600, z0 = -5700, z1 = -2500, bendX = 900, bend = 0.25, fade = 120 } -- its south shore climbs north-east from bendX
+Config.RegionCell = 800 -- region weights are worked out once per corner of this grid
+Config.RegionBlend = 2300 -- how softly neighbouring seas run into each other
+Config.RegionHalf = 64800 -- the sea is known this far from the middle of the world
+
+-- Tide. High water is TODAY'S shoreline (level 0): nothing that is dry now ever floods. The sea only draws away.
+-- Hours count from high water (noon and midnight by WorldTime); low water sits on dawn and dusk.
+Config.Tide = {
+	HighEnds = 1.5, EbbEnds = 4.5, LowEnds = 7.5, FloodEnds = 10.5,
+	Spring = { 0.78, 0.62, 0.86, 1 }, -- by the night's moon: crescent, half, gibbous, full
+	DaySeconds = 2700, NightSeconds = 1800, -- must match WorldTime.CFG; SeaClock copies them at start
+	WarnSeconds = 45, -- the harbour bells ring this long before the water turns
+}
+
+-- Swell loses its strength towards the land; a second family of waves runs straight at the shore and dies there.
+Config.Shore = {
+	FadeFrom = 60, FadeBase = 420, FadePerL = 3, -- full height at FadeFrom + FadeBase + FadePerL * L studs out
+	BedShare = 0.4, -- a swell is never taller than this share of the depth under it
+	Breaker = 4.2, BreakerEdge = 0.5, BreakerDepth = 8, BreakerPeriod = 9, -- period divides Wrap
+	BreakerL = 170, BreakerFrom = 500, BreakerTo = 1500,
+	CapFold = 0.3, -- a swell that folds more than this carries white water
+	LandSink = 220, Sunk = -40, -- the drawn water ends this far under the land, and this low
+}
+
+-- The great wave: every Period one unnaturally big wave comes in, the water drawing back before it,
+-- lays itself down before it reaches the green land, and pulls the shore bare again as it leaves.
+Config.Great = {
+	Period = 96, Travel = 60, From = 2400, Height = 86, Edge = 1.1, Full = 1200,
+	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 290, -- steep front, long back; a hull climbs it at about 20 degrees
+	DepthShare = 2.4, -- unnaturally tall for the water it stands in, yet it still sinks with the depth
+	Draw = 8.5, DrawReach = 1000, Runup = 1.4, Stagger = 13,
+}
+
+-- Places where the tide is held back: river mouths, and harbours whose temple pays the prayer-toll. keep = share of the tide left.
+Config.Holds = {
+	{ name = "River of Wine", x = -10160, z = 120, r0 = 200, r1 = 1300, keep = 0 },
+	{ name = "Astorre meltwater", x = -10107, z = -3184, r0 = 60, r1 = 420, keep = 0 },
+	{ name = "Ravine mouth", x = 3240, z = 720, r0 = 60, r1 = 420, keep = 0 },
+	{ name = "Arrendell stream", x = 2640, z = 5520, r0 = 60, r1 = 420, keep = 0 },
+	{ name = "Siren's End", x = 4390, z = -2950, r0 = 450, r1 = 1300, keep = 0.3 },
+	{ name = "Hearthholm", x = -6700, z = 5250, r0 = 500, r1 = 1400, keep = 0.35 },
+}
+
+-- New tidal ground: where the bared bed runs far out. The seabed tool and the map thread build exactly these.
+-- r = reach along the coast, w = studs of sand and reef at the lowest water.
+Config.Beaches = {
+	{ id = "long_strand", name = "The Long Strand", x = -10050, z = -1500, r = 1500, w = 1000 },
+	{ id = "wine_sands", name = "The Wine Sands", x = -9300, z = 2800, r = 1100, w = 800 },
+	{ id = "dalbry_flats", name = "The Dalbry Flats", x = -13350, z = -7600, r = 900, w = 620 },
+	{ id = "beleth_skerries", name = "The Beleth Skerries", x = -2600, z = -13900, r = 1300, w = 620 },
+	{ id = "merfolk_tables", name = "The Tables", x = 14500, z = -5300, r = 1100, w = 800 },
+	{ id = "silent_shore", name = "The Silent Shore", x = 6800, z = 12200, r = 1400, w = 700 },
+}
+
+-- Weather makes the waves bigger or smaller (share of the region's own), by WeatherData's state names.
+Config.Weather = { Clear = 0.85, Cloudy = 1, Overcast = 1.1, Rain = 1.2, Storm = 1.5, Fog = 0.7 }
+Config.WeatherSeconds = 40 -- the sea never changes faster than this
+
+-- A ship's white water: how long it lasts, the speed at which it is fullest, how wide it opens per stud behind her.
+Config.Wake = { Seconds = 7, Full = 40, Open = 0.17 }
+
+-- Swimming in the open sea (it has no Terrain water of its own). Depths and heights in studs, speeds in studs/s.
+Config.Swim = {
+	Enter = 4.2, Leave = 3.4, -- depth at which feet lose the ground, and find it again
+	Float = 1.1, -- the chest rides this far under the surface
+	Speed = 13, Dive = 11, Pull = 6, Drag = 0.8, -- drag = share of the sea's own current that carries a swimmer
+	Tint = 0.35, FogEnd = 160,
+	-- horses: water over this share of the leg height lifts them; Sunk = how much of the body rides under
+	Horse = { Enter = 0.95, Leave = 0.75, Sunk = 0.1, Pull = 5, Rise = 18, Sink = 12, HighWater = 1, Highest = 90 },
+}
+
+-- What the sea leaves behind. A place counts as bared reef this far out from the shore line and below this height.
+Config.Reef = { From = -30, Below = 3 }
+Config.Finds = {
+	PerBeach = 7, Search = 60, -- finds per beach and low water; tries to find a dry spot for each
+	Nearest = 0.35, Farthest = 0.95, -- how far out they lie, as a share of the beach's width
+	Reach = 9, Hold = 1.4, -- prompt distance in studs, seconds to dig
+	Kinds = { -- w = weight, items = what the server gives: id, least, most
+		{ id = "sea_chest", name = "Drowned chest", w = 14, items = { { "PathCoin", 8, 18 }, { "WhaleOil", 1, 2 } } },
+		{ id = "barrel", name = "Ship's barrel", w = 24, items = { { "Ration", 1, 3 }, { "WhaleOil", 1, 1 } } },
+		{ id = "coins", name = "Coins in the sand", w = 26, items = { { "PathCoin", 3, 8 } } },
+		{ id = "coral", name = "Coral branch", w = 22, items = { { "SeaCoral", 1, 2 } } },
+		{ id = "pearl", name = "Giant clam", w = 8, items = { { "SeaPearl", 1, 1 } } },
+	},
+}
+
+-- The drawn sea, per quality level 0..3. n = cells across (its rings always reach 2048 studs: cell = 256 / n),
+-- Rate = how often each ring is worked out per second (in between it glides), Foam = rings that carry lace.
+Config.Look = {
+	Reach = 2048, Rings = 5,
+	Cells = { [0] = 16, 24, 32, 40 },
+	Rate = { [0] = { 8, 6, 4, 3, 2 }, { 10, 8, 6, 3, 2 }, { 12, 10, 7, 4, 2 }, { 12, 10, 8, 4, 2 } },
+	Foam = { [0] = 1, 2, 3, 3 },
+	Far = { [0] = 3, 4, 5, 6 }, -- flat tiles of 2048 beyond the waves, in each direction
+	FarLow = 3, -- they lie this much under the still water
+	Texture = 256, StrokeTile = 74, LaceTile = 46, -- picture size in pixels, studs per repeat
+	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
+	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
+}
+
+-- How far out somebody is: 0 on the shelf, 1 in her open ocean.
+Config.Deep = { From = 1600, To = 5200 }
+-- Ships must stay north of this line: the walkable city copies stand at z 22500 and beyond.
+Config.Bounds = { x0 = -60000, x1 = 60000, z0 = -60000, z1 = 20000 }
+Config.MaxDisturbances = 8
+
+return Config
