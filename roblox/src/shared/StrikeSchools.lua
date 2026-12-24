@@ -58,7 +58,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud" }
 local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
 local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 5, 0.98 -- how long, studs per image, images side by side, how clear
 
@@ -263,7 +263,7 @@ local function emitterOf(node: Node, key: string, spec: any): ParticleEmitter?
 	e.Rate = 0
 	e.Texture = texture
 	e.LightEmission = spec.Emission
-	e.LightInfluence = if spec.Lit then 1 else 0
+	e.LightInfluence = if spec.Lit == true then 1 else spec.Lit or 0 -- a share: partly lit by the world, partly by itself
 	e.Lifetime = NumberRange.new(spec.Life[1], spec.Life[2])
 	e.Speed = NumberRange.new(spec.Speed[1], spec.Speed[2])
 	e.SpreadAngle = Vector2.new(spec.Spread, spec.Spread)
@@ -1109,14 +1109,20 @@ elements.Blood = {
 ---------------------------------------------------------------------------
 -- The strikes drawn as whole combos: StrikeCombos adds its elements and uses the pieces above
 ---------------------------------------------------------------------------
-local function lendPieces()
-	StrikeCombos.install({
+local function pieces(): any
+	return {
 		host = host, lay = lay, takeLink = takeLink, giveAll = giveAll, burst = burst, shine = shine, claim = claim, release = release, image = image, isNight = isNight,
 		rootOf = rootOf, homeOf = homeOf, broken = broken, groundCard = groundCard, takeSkin = takeSkin, giveSkin = giveSkin, pool = ObjectPool.new,
 		uploaded = function(name: string): boolean return (ASSETS[name] or 0) > 0 end,
 		assets = function(): Instance return ReplicatedStorage:FindFirstChild(CFG.Crescent.Folder) or ReplicatedStorage end,
 		isMe = function(body: Model): boolean return player ~= nil and body == player.Character end,
-	}, elements)
+	}
+end
+
+-- The same tools for effects that are no sword strike but must look like the schools (BreathFX). After init.
+function StrikeSchools.lend(): any
+	assert(host, "StrikeFX.start() comes first")
+	return pieces()
 end
 
 ---------------------------------------------------------------------------
@@ -1178,7 +1184,7 @@ end
 
 function StrikeSchools.init(lent: Host)
 	host = lent
-	lendPieces()
+	StrikeCombos.install(pieces(), elements)
 	local last = -math.huge
 	player.CharacterAdded:Connect(function(body)
 		if os.clock() - last < WARM_AGAIN then return end

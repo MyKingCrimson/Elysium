@@ -104,11 +104,11 @@ end
 
 local I = {}
 local made = {}
-local IS = { Part = "BasePart", MeshPart = "BasePart" }
+local IS = { Part = "BasePart", MeshPart = "BasePart", CornerWedgePart = "BasePart" }
 local function new(class)
 	local inst = setmetatable({ kind = "Instance", d = { ClassName = class, Name = class }, kids = {}, attrs = {}, changed = {} }, I)
 	made[class] = (made[class] or 0) + 1
-	if class == "Part" or class == "MeshPart" then inst.d.Size, inst.d.CFrame = vec(1, 1, 1), CFrame.identity end
+	if IS[class] then inst.d.Size, inst.d.CFrame = vec(1, 1, 1), CFrame.identity end
 	if class == "Trail" then inst.d.Enabled = false end
 	if class == "Highlight" then inst.d.Adornee = nil end
 	return inst
@@ -134,7 +134,23 @@ function calls:FindFirstChildOfClass(c) for k in self.kids do if k.d.ClassName =
 function calls:WaitForChild(name) return assert(self:FindFirstChild(name), "no child " .. name) end
 function calls:IsDescendantOf(other) local n = self.Parent while n do if n == other then return true end n = n.Parent end return false end
 function calls:GetAttribute(k) return self.attrs[k] end
-function calls:SetAttribute(k, v) self.attrs[k] = v end
+function calls:SetAttribute(k, v)
+	local other = self.attrs[k] ~= v
+	self.attrs[k] = v
+	if other and self.changed["@" .. k] then self.changed["@" .. k]:fire() end
+end
+function calls:GetAttributeChangedSignal(k) return self:GetPropertyChangedSignal("@" .. k) end
+function calls:GetServerTimeNow() return clock + 5000 end -- the server's clock is not this machine's
+local tagged = {}
+local function tagSignal(name)
+	tagged[name] = tagged[name] or { all = {}, added = signal(), removed = signal() }
+	return tagged[name]
+end
+function calls:AddTag(name) tagSignal(name).all[self] = true tagSignal(name).added:fire(self) end
+function calls:RemoveTag(name) tagSignal(name).all[self] = nil tagSignal(name).removed:fire(self) end
+function calls:GetInstanceAddedSignal(name) return tagSignal(name).added end
+function calls:GetInstanceRemovedSignal(name) return tagSignal(name).removed end
+function calls:GetTagged(name) local out = {} for k in tagSignal(name).all do table.insert(out, k) end return out end
 function calls:GetPropertyChangedSignal(k) self.changed[k] = self.changed[k] or signal() return self.changed[k] end
 function calls:GetPivot() return self:FindFirstChild("HumanoidRootPart").CFrame end
 function calls:Destroy() for _, k in self:GetChildren() do k:Destroy() end self.Parent = nil self.d.dead = true end
@@ -207,7 +223,8 @@ ground.Anchored = true
 ground.Color = colour(0.4, 0.5, 0.3)
 calls.Raycast = function(_, origin, dir)
 	if dir.Y < 0 and origin.Y > 0 and origin.Y + dir.Y <= 0 then
-		return { Position = vec(origin.X, 0, origin.Z), Normal = vec(0, 1), Instance = ground, Material = "Material.Grass" }
+		local k = origin.Y / -dir.Y
+		return { Position = vec(origin.X + dir.X * k, 0, origin.Z + dir.Z * k), Normal = vec(0, 1), Instance = ground, Material = "Material.Grass" }
 	end
 	return nil
 end

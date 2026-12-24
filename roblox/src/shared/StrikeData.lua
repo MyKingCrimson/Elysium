@@ -43,6 +43,7 @@ local StrikeData = {
 		SeaStrikeSkin = 0, -- [sea_strike_skin.png] streaks and foam on the sheet of water; its clear parts show the mesh's colour
 		HolyStrikeWedge = 0, -- [holy_strike_wedge.png] one line of the Wholeness sign
 		HolyStrikeStar = 0, -- [holy_strike_star.png] the star in its middle
+		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 
 	-- Colours of the strike look. Change them here for everyone, per weapon in Weapons, or per character with the

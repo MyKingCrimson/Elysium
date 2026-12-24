@@ -57,7 +57,7 @@ for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'Strik
 eye = {'': (-3, 6.6, 14.5), 'behind': (-7.5, 5.2, 3.2), 'side': (4.5, 4.5, 16)}[o.view] if not blood else {'': (-2.2, 7.4, 18.5), 'behind': (-11, 7.2, 4.6), 'side': (4.5, 4.5, 16)}[o.view]
 opt = 'math.randomseed(5) local OPT = { fps=%d, quality=%d, clock=%d, school=%r, eye=M.vec(%g,%g,%g), look=M.vec(2,3.5,0), swings={%s}, path={%s} }' % (o.fps, o.q, 23 if o.night else 12, o.school, *eye, ','.join(swings), ','.join('{%s}' % ','.join('%g' % v for v in p) for p in path))
 parts += [splashes(RB), 'M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()', 'local fx = env.require(storage:FindFirstChild("StrikeFX"))', opt,
-  'setfenv(assert(loadstring(%s, "=record")), env)(M, fx, env.require(storage:FindFirstChild("StrikeSchools")), env.require(storage:FindFirstChild("StrikeData")), OPT)' % quote(read(HERE, 'record.luau'))]
+  'setfenv(assert(loadstring(%s, "=record")), env)(M, fx, env.require(storage:FindFirstChild("StrikeSchools")), env.require(storage:FindFirstChild("StrikeData")), OPT, setfenv(assert(loadstring(%s, "=frame")), env))' % (quote(read(HERE, 'record.luau')), quote(read(HERE, 'frame.luau')))]
 f = os.path.join(tempfile.mkdtemp(), 'r.luau'); open(f, 'w').write('\n'.join(parts))
 r = subprocess.run([LUAU, f], capture_output=True, text=True)
 lines = [l for l in r.stdout.splitlines() if l.startswith('{"t"')]

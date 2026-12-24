@@ -19,7 +19,7 @@ export async function gameView(T,sc,cam,url,{night,sun,hemi}){
   for(let i=0;i<=N;i++){const s=i/N,r=1-s;const p=P0.clone().multiplyScalar(r*r*r).addScaledVector(P1,3*r*r*s).addScaledVector(P2,3*r*s*s).addScaledVector(P3,s*s*s);
    const tg=P1.clone().sub(P0).multiplyScalar(r*r).addScaledVector(P2.clone().sub(P1),2*r*s).addScaledVector(P3.clone().sub(P2),s*s);if(tg.lengthSq()<1e-9)tg.copy(P3).sub(P0);
    const to=eye.clone().sub(p).normalize();let side=b.fc?tg.clone().cross(to).normalize():V(b.ay).lerp(V(b.by),s).normalize();const w=mix(b.w[0],b.w[1],s)/2;p.addScaledVector(to,b.z);
-   const v=1-(s*b.tl+b.to-t*b.ts);const col=lin(at(b.col,s)).map(v=>v*(b.br||1)),al=1-at(b.al,s)[0];
+   const v=1-(s*b.tl+b.to-t*b.ts);const col=lin(at(b.col,s)).map(v=>v*(b.br||1)*(1-(b.lit||0)*(night?.85:.12))),al=1-at(b.al,s)[0];
    for(const k of[-1,1]){const x=p.clone().addScaledVector(side,k*w);pos.push(x.x,x.y,x.z);q.push((b.fc?k>0:k<0)?1:0,v);c.push(...col,al);e.push(b.em)}
    if(i<N){const k=i*2;id.push(k,k+1,k+2,k+1,k+3,k+2)}}
   put(layer(b.tex,b.z),pos,q,c,e,id)}
@@ -30,7 +30,7 @@ export async function gameView(T,sc,cam,url,{night,sun,hemi}){
  function place(o,a){const p=o.p.clone(),v=o.v.clone(),h=1/120;for(let s=0;s<a;s+=h){v.addScaledVector(V(o.b.acc),h);v.multiplyScalar(Math.pow(.5,o.b.drag*h));p.addScaledVector(v,h)}return[p,v]}
  function particles(t){const by={};for(const o of parts){const a=t-o.t0;if(a<0||a>=o.life)continue;const k=o.b.tex+'|'+o.b.z;(by[k]=by[k]||[]).push([o,a])}
   for(const k in by){const pos=[],q=[],c=[],e=[],id=[];for(const[o,a]of by[k]){const b=o.b,u=a/o.life,[p,v]=place(o,a);const to=cam.position.clone().sub(p).normalize();let up=b.vel&&v.lengthSq()>.01?v.clone().projectOnPlane(to).normalize():new T.Vector3(0,1,0).projectOnPlane(to).normalize();const sd=up.clone().cross(to).normalize();
-    const s=at(b.size,u)[0]*.9,col=lin(at(b.col,u)).map(v=>v*(b.br||1)).map(v=>D.tex[b.tex]=='dust_puff.png'?v*(night?.03:.35):v),al=(1-at(b.alpha,u)[0])*(D.tex[b.tex]=='dust_puff.png'?.12:1);p.addScaledVector(to,b.z);let q0=[0,1,0,1];if(b.flip){const n=b.flip,i=Math.min(n*n-1,Math.floor(u*n*n)),fx=i%n,fy=Math.floor(i/n);q0=[fx/n,(fx+1)/n,1-(fy+1)/n,1-fy/n]}
+    const s=at(b.size,u)[0]*.9,col=lin(at(b.col,u)).map(v=>v*(b.br||1)).map(v=>(D.tex[b.tex]=='dust_puff.png'&&b.lit!==0)?v*(night?.03:.35):v*(1-(b.lit||0)*(night?.75:.12))),al=(1-at(b.alpha,u)[0])*((D.tex[b.tex]=='dust_puff.png'&&b.lit!==0)?.12:1);p.addScaledVector(to,b.z);let q0=[0,1,0,1];if(b.flip){const n=b.flip,i=Math.min(n*n-1,Math.floor(u*n*n)),fx=i%n,fy=Math.floor(i/n);q0=[fx/n,(fx+1)/n,1-(fy+1)/n,1-fy/n]}
     const k0=pos.length/3;for(const[x,y]of[[-1,-1],[1,-1],[1,1],[-1,1]]){const w=p.clone().addScaledVector(sd,x*s).addScaledVector(up,y*s);pos.push(w.x,w.y,w.z);q.push(x<0?q0[0]:q0[1],y<0?q0[2]:q0[3]);c.push(...col,al);e.push(b.em)}id.push(k0,k0+1,k0+2,k0,k0+2,k0+3)}
    const[n,z]=k.split('|');put(layer(n,+z),pos,q,c,e,id)}}
  const lights=[0,1,2,3].map(()=>{const l=new T.PointLight('#fff',0,16,1.2);sc.add(l);return l});

@@ -37,9 +37,15 @@ parts += [splashes(os.path.join(HERE, '..', '..')), 'M.service("Players").LocalP
           'local fx = env.require(storage:FindFirstChild("StrikeFX"))',
           'local scenario = setfenv(assert(loadstring(%s, "=scenario")), env)' % quote(read(HERE, 'scenario.luau')),
           'scenario(M, fx, env.require(storage:FindFirstChild("StrikeSchools")), env.require(storage:FindFirstChild("StrikeData")), { %ONLY% })']
+breath = parts[:-2] + ['do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (n, n, quote(read(SRC, n + '.lua'))) for n in ('BreathData', 'BreathFX')] + [
+          'local get = function(n) return env.require(storage:FindFirstChild(n)) end',
+          'local drake = setfenv(assert(loadstring(%s, "=drake")), env)(M, get("BreathData"))' % quote(read(HERE, '..', 'viewer', 'drake.luau')),
+          'setfenv(assert(loadstring(%s, "=breath")), env)(M, fx, get("BreathFX"), get("BreathData"), get("ElysiumTheme"), drake)' % quote(read(HERE, 'breath.luau'))]
 with tempfile.TemporaryDirectory() as d:
-    jobs = []
-    for k, group in enumerate((('plain', 'fire'), ('storm', 'holy'), ('sea',), ('blood',))): # side by side: a quarter of the time
+    f = os.path.join(d, 'breath.luau')
+    open(f, 'w', encoding='utf-8').write('\n'.join(breath))
+    jobs = [subprocess.Popen([sys.argv[1], f])]
+    for k, group in enumerate(() if os.environ.get("ONLY") == "breath" else (('plain', 'fire'), ('storm', 'holy'), ('sea',), ('blood',))): # side by side: a quarter of the time
         f = os.path.join(d, 'part%d.luau' % k)
         open(f, 'w', encoding='utf-8').write('\n'.join(parts).replace('%ONLY%', ', '.join('"%s"' % g for g in group)))
         jobs.append(subprocess.Popen([sys.argv[1], f]))
