@@ -22,6 +22,9 @@ LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", ["	GroundGap = "
 
 SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
     ("-\nlocal GRIP_OFFSET = KIN.GRIP\n", "-\n"), ("	local c0 = GRIP_OFFSET * ", "	local c0 = KIN.shown(def, hand.Size.Z) * ")])}
+# Hit-stop shows the weapon in the target (PR 53, a1fd13e): the server tells the frame of the touch.
+TOUCHED = [("heavy, ACFG.Feel.HitStop.block)", "heavy, ACFG.Feel.HitStop.block, a.hits[target])"),
+    ("stop = stop, charge = a.charge or 0 })", "stop = stop, charge = a.charge or 0, frame = a.hits[target] })")]
 # The hit check of running attacks: the function `sweep` and the two before it go in as they stand in the repo.
 SWEEP = ("ServerScriptService.CombatServer", "src/server/CombatServer.server.lua", "-- An attack out of a run: the attacker's own body")
 
@@ -85,6 +88,8 @@ for path, (file, swaps) in SWAPS.items():
     assert all(old.count(a) == 1 and a not in new and b in new for a, b in swaps), path
     tail = lambda a: old[old.index(a) + len(a):].split(" ", 2)[:2] # the first words after it, so that the new text is told from the old
     patches.append([path, [(a + " ".join(tail(a)), b + " ".join(tail(a))) for a, b in swaps]]); print(path, len(swaps), "lines")
+    patches[-1][1] += TOUCHED
+    assert all(old.count(a) == 1 and b in new for a, b in TOUCHED), path
     assert not any(b in old for a, b in patches[-1][1]), path
 path, file, start = SWEEP
 old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); new = (root / file).read_text(encoding="utf-8")

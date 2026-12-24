@@ -1783,6 +1783,21 @@ C.Step = {
 
 ---------------------------------------------------------------------------
 ]=] }, { [=[
+	FxRange = 150, -- studs from the camera beyond which no combat effect is spawned (proposed)
+	AnimRange = 260, -- studs beyond which other characters are not posed at all (proposed)
+	HitStop = { light = 3, heavy = 6, finisher = 6, sprint = 4, air = 5, skill = 6, block = 2, parry = 8 }, -- frames (proposed)
+	CameraKick = { light = 0, heavy = 0.45, finisher = 0.4, sprint = 0, air = 0.35, skill = 0.5 }, -- studs; one small kick on a heavy hit, nothing else moves the camera
+	CameraKickTime = 0.16,
+	ParrySlow = { scale = 0.35, time = 0.22 }, -- the parried attacker plays at this speed for this long (proposed)
+]=], [=[
+	FxRange = 150, -- studs from the camera beyond which no combat effect is spawned (proposed)
+	AnimRange = 260, -- studs beyond which other characters are not posed at all (proposed)
+	HitStop = { light = 3, heavy = 6, finisher = 6, sprint = 4, air = 5, skill = 6, block = 2, parry = 8 }, -- frames (proposed)
+	HitStopIn = 0.3, HitStopAhead = 1.5, -- frames past the touch in which a hit-stop shows the weapon; the most a clip skips ahead for that
+	CameraKick = { light = 0, heavy = 0.45, finisher = 0.4, sprint = 0, air = 0.35, skill = 0.5 }, -- studs; one small kick on a heavy hit, nothing else moves the camera
+	CameraKickTime = 0.16,
+	ParrySlow = { scale = 0.35, time = 0.22 }, -- the parried attacker plays at this speed for this long (proposed)
+]=] }, { [=[
 	-- The hips: sink and bob in studs (bob > 0 rises over the standing leg, < 0 drops
 	-- into it), sway in studs over the standing foot, roll and twist in degrees.
 	Gaits = {
@@ -2217,6 +2232,28 @@ local GHOSTS = require(ReplicatedStorage:WaitForChild("DashGhosts"))
 local FOOTFALL = require(ReplicatedStorage:WaitForChild("Footfall"))
 -- riding poses, when the horse system is installed
 ]=] }, { [=[
+
+-- hit-stop: the clip freezes for a few frames on contact
+local function freeze(p, frames, t)
+	if not p or p.holdAt then return end
+	p.freezeFrame = frameOf(p, t)
+	p.freezeUntil = t + frames / FPS
+	p.t0 += frames / FPS
+]=], [=[
+
+-- hit-stop: the clip freezes for a few frames on contact. `touched` = the frame of the clip in which the server saw the
+-- weapon arrive: a fast blade that is still short of it here is shown in the target, and stands until its own time gets there.
+local function freeze(p, frames, t, touched)
+	if not p or p.holdAt then return end
+	local feel, frame, ahead = ACFG.Feel, frameOf(p, t), 0
+	if touched and p.kind == "attack" then
+		ahead = math.min(touched + feel.HitStopIn, p.clip.marks.HitEnd) - frame
+		if ahead < 0 or ahead > feel.HitStopAhead then ahead = 0 end -- already past it, or a blow of an earlier clip
+	end
+	p.freezeFrame = frame + ahead
+	p.freezeUntil = t + (frames + ahead / p.rate) / FPS
+	p.t0 += frames / FPS
+]=] }, { [=[
 rayParams.FilterType = Enum.RaycastFilterType.Exclude
 local LEGS = { RH = true, LH = true, RK = true, LK = true, RA = true, LA = true }
 ]=], [=[
@@ -2322,6 +2359,30 @@ RunService.Heartbeat:Connect(function(dt)
 		if hit then dist = math.min(dist, math.max(0, hit.Distance - 1.3)) end
 		if not d then dist = stopAtBodies(char, root.Position, dir, dist, p and p.kind == "attack" and p.move) end
 		if dist > 0 then root.CFrame += dir * dist end
+]=] }, { [=[
+
+handlers.Blocked = function(a, b, heavy, stop)
+	local pos, dir = midpoint(a, b)
+]=], [=[
+
+handlers.Blocked = function(a, b, heavy, stop, touched)
+	local pos, dir = midpoint(a, b)
+]=] }, { [=[
+	local rb = b and rigs[b]
+	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock()) end
+end
+]=], [=[
+	local rb = b and rigs[b]
+	if rb then freeze(rb.play, stop or ACFG.Feel.HitStop.block, clock(), touched) end
+end
+]=] }, { [=[
+	local rb = b and rigs[b]
+	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t) end
+	-- one small kick on a heavy hit, given or taken; the camera never shakes
+]=], [=[
+	local rb = b and rigs[b]
+	if rb and (info.stop or 0) > 0 then freeze(rb.play, info.stop, t, info.frame) end
+	-- one small kick on a heavy hit, given or taken; the camera never shakes
 ]=] } } })
 table.insert(PATCHES, { path = 'ReplicatedStorage.ClothSim', hunks = { { [=[
 	bones: { Bone },
@@ -3006,6 +3067,10 @@ local SHIELD_C0]=], [=[
 local SHIELD_C0]=] }, { [=[
 	local c0 = GRIP_OFFSET * (def and]=], [=[
 	local c0 = KIN.shown(def, hand.Size.Z) * (def and]=] }, { [=[
+heavy, ACFG.Feel.HitStop.block)]=], [=[
+heavy, ACFG.Feel.HitStop.block, a.hits[target])]=] }, { [=[
+stop = stop, charge = a.charge or 0 })]=], [=[
+stop = stop, charge = a.charge or 0, frame = a.hits[target] })]=] }, { [=[
 local function sweep(f, a, f0, f1, t)
 	local clip, move = a.clip, a.move
 	local path = clip.hit or clip -- a finished clip carries the path that wounds apart from what is shown
