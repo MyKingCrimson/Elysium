@@ -2,7 +2,7 @@
 -- ClothSolver: the cloth mathematics, free of any instance: a grid of points hung from a pinned top row.
 -- Dependencies: the Luau vector library only (so it also runs in the offline tests).
 -- Public API: ClothSolver.new(rest, cols, rows, cfg) -> Cloth, ClothSolver.drape(...) -> Hang, ClothSolver.step(cloth, pins, dt, env), ClothSolver.hang(cloth, pins),
--- ClothSolver.tailBlocks(origin, x, y, z, lo, hi) -> { Box }
+-- ClothSolver.lay(pos, cols, rows, under, underCols, underRows, right, down, out, gap, lift, keep), ClothSolver.tailBlocks(origin, x, y, z, lo, hi) -> { Box }
 
 local ClothSolver = {}
 
@@ -24,7 +24,6 @@ export type Capsule = { a: vector, b: vector, radius: number }
 -- to the body's side of its own pin. This is what stops a cape wrapping round to the chest in a hard sidestep.
 -- boxes: optional solid blocks (limbs with their armour). A point whose outward line runs through a block is moved out
 -- of its far face, so a sheet can never end up inside a leg or on the body's side of it. Needs `outward`.
--- late: capsules checked on the last pass only (many small ones, such as the points of a cloth worn underneath).
 -- fall: optional, one vector per column: which way it falls and how hard (1 = Gravity), instead of straight down.
 -- hang: optional, how each column falls from its pin over the limbs (ClothSolver.drape), instead of `boxes`. No point may lie
 -- further in or lower than that, and `hold` draws the sheet to it.
@@ -32,7 +31,7 @@ export type Capsule = { a: vector, b: vector, radius: number }
 export type Box = { centre: vector, x: vector, y: vector, z: vector, half: vector, room: number? } -- room: how much of `half` is air round the limb
 -- floor: optional, the ground as a plane (a point on it and its way up): no point goes under it, and what is too long for its height lies on it.
 export type Floor = { at: vector, up: vector, spread: number } -- spread: the share of that length that goes outward; the rest lies in folds
-export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, late: { Capsule }?, fall: { vector }?, hang: Hang?, floor: Floor? }
+export type Env = { wind: vector, capsules: { Capsule }, flutter: number, outward: { vector }?, inward: number?, boxes: { Box }?, fall: { vector }?, hang: Hang?, floor: Floor? }
 -- Per column: `out` away from the body, `down` the way it falls, `along` across the two; per point how far along each it hangs.
 export type Hang = { out: { vector }, down: vector, along: { vector }, far: { number }, bare: { number }, low: { number }, aside: { number }, hold: number }
 export type Cloth = {
@@ -274,7 +273,6 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 			pos[i] += (pins[col] + hang.out[col] * hang.far[i] + hang.down * hang.low[i] + hang.along[col] * hang.aside[i] - p) * hold
 		end
 	end
-	local late = env.late
 	for pass = 1, cfg.Iterations do
 		local last = pass == cfg.Iterations
 		for row = 2, rows do
@@ -303,11 +301,6 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 				local col = (i - 1) % cols + 1
 				local depth = vector.dot(p - pos[col], outward[col]) + slack
 				if depth < 0 then p -= outward[col] * depth end
-				if last and late then
-					for _, capsule in ipairs(late) do
-						p = pushOut(p, capsule)
-					end
-				end
 				if last and boxes then
 					for _, box in ipairs(boxes) do
 						local out = exitDistance(p, outward[col], box)
@@ -356,6 +349,99 @@ local function substep(cloth: Cloth, pins: { vector }, h: number, env: Env)
 				end
 			end
 		end
+	end
+end
+
+type Seen = { x: { number }, y: { number }, z: { number } } -- a sheet as it is seen from outside: across, down, and how far out
+local laidOver: Seen, laidUnder: Seen = { x = {}, y = {}, z = {} }, { x = {}, y = {}, z = {} }
+
+local function look(into: Seen, pos: { vector }, count: number, right: vector, down: vector, out: vector)
+	for i = 1, count do
+		into.x[i], into.y[i], into.z[i] = vector.dot(pos[i], right), vector.dot(pos[i], down), vector.dot(pos[i], out)
+	end
+end
+
+-- For every triangle of `sheet` that covers a point of `points`: visit(point, corners a b c, their shares).
+-- Points and cells that lie further in than `least` are left out: the far side of a skirt is not looked at.
+local near: { number }, inCell: { number } = {}, {}
+local function covering(sheet: Seen, cols: number, rows: number, points: Seen, first: number, count: number, least: number, visit: (number, number, number, number, number, number, number) -> ())
+	local X, Y, Z, px, py, pz = sheet.x, sheet.y, sheet.z, points.x, points.y, points.z
+	local many = 0
+	for n = first, count do
+		if pz[n] >= least then
+			many += 1
+			near[many] = n
+		end
+	end
+	for row = 1, rows - 1 do
+		for col = 1, cols - 1 do
+			local a = (row - 1) * cols + col
+			local b, c, d = a + 1, a + cols, a + cols + 1
+			if math.max(Z[a], Z[b], Z[c], Z[d]) < least then continue end
+			local left, right = math.min(X[a], X[b], X[c], X[d]), math.max(X[a], X[b], X[c], X[d])
+			local top, low = math.min(Y[a], Y[b], Y[c], Y[d]), math.max(Y[a], Y[b], Y[c], Y[d])
+			local found = 0
+			for m = 1, many do
+				local n = near[m]
+				local x = px[n]
+				if x >= left and x <= right then
+					local y = py[n]
+					if y >= top and y <= low then
+						found += 1
+						inCell[found] = n
+					end
+				end
+			end
+			if found == 0 then continue end
+			for half = 1, 2 do
+				local i, j, k = if half == 1 then a else d, if half == 1 then b else c, if half == 1 then c else b
+				local ux, uy, vx, vy = X[j] - X[i], Y[j] - Y[i], X[k] - X[i], Y[k] - Y[i]
+				local area = ux * vy - uy * vx
+				if math.abs(area) < 1e-4 then continue end -- seen edge on, or a closed vent
+				for m = 1, found do
+					local n = inCell[m]
+					local x, y = px[n] - X[i], py[n] - Y[i]
+					local s, t = (x * vy - y * vx) / area, (ux * y - uy * x) / area
+					if s >= 0 and t >= 0 and s + t <= 1 then visit(n, i, j, k, 1 - s - t, s, t) end
+				end
+			end
+		end
+	end
+end
+
+-- Lays a sheet over the one worn under it: wherever the two cover each other, seen along `out`, `pos` ends up at least `gap`
+-- outside `under`, between the points as well as at them. The pinned row stays. `lift` is how far out each point was laid a frame
+-- ago and is written anew; `keep` is the share of it that remains, so the sheet does not beat with the skirt at every stride.
+function ClothSolver.lay(pos: { vector }, cols: number, rows: number, under: { vector }, underCols: number, underRows: number, right: vector, down: vector, out: vector, gap: number, lift: { number }, keep: number)
+	local count, beneath = cols * rows, underCols * underRows
+	look(laidOver, pos, count, right, down, out)
+	look(laidUnder, under, beneath, right, down, out)
+	local Z, low = laidOver.z, laidUnder.z
+	local least = math.huge
+	for i = 1, count do
+		lift[i] = if i > cols then (lift[i] or 0) * keep else 0
+		least = math.min(least, Z[i] - gap)
+	end
+	covering(laidUnder, underCols, underRows, laidOver, cols + 1, count, least, function(n, i, j, k, a, b, c)
+		lift[n] = math.max(lift[n], low[i] * a + low[j] * b + low[k] * c + gap - Z[n])
+	end)
+	covering(laidOver, cols, rows, laidUnder, 1, beneath, least, function(n, i, j, k, a, b, c)
+		local short = low[n] + gap - (Z[i] + lift[i]) * a - (Z[j] + lift[j]) * b - (Z[k] + lift[k]) * c
+		if short > 0 then
+			short /= a * a + b * b + c * c
+			lift[i] += short * a
+			lift[j] += short * b
+			lift[k] += short * c
+		end
+	end)
+	for i = cols + 1, count do -- a point does not stand out alone: it takes the ones beside, above and below along
+		local col = (i - 1) % cols
+		local beside = if col > 0 and col < cols - 1 then (lift[i - 1] + lift[i + 1]) * 0.5 else 0
+		local along = if i > cols and i <= count - cols then (lift[i - cols] + lift[i + cols]) * 0.5 else lift[i - cols]
+		lift[i] = math.max(lift[i], beside, along)
+	end
+	for i = cols + 1, count do
+		if lift[i] > 0 then pos[i] += out * lift[i] end
 	end
 end
 

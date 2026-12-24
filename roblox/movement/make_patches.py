@@ -1,6 +1,6 @@
 """python3 make_patches.py LIVE: works out how the live scripts (a folder from tools/rbxl_scripts.py) become the ones in the repo.
 Writes patches.json (read by patches.py) and checks that applying it the installer's way gives exactly the wanted text."""
-import difflib, json, pathlib, sys
+import difflib, json, pathlib, re, sys
 here = pathlib.Path(__file__).resolve().parent; root = here.parent; live = pathlib.Path(sys.argv[1])
 FILES = {
     "ReplicatedStorage.Locomotion": "src/shared/Locomotion.lua",
@@ -10,14 +10,14 @@ FILES = {
     "ReplicatedStorage.Parkour": "parkour/Parkour.lua",
     "StarterPlayer.StarterPlayerScripts.ParkourClient": "parkour/ParkourClient.client.lua",
     "StarterPlayer.StarterPlayerScripts.CombatClient": "src/client/CombatClient.client.lua",
-    "ReplicatedStorage.ClothSim": "cloth/ClothSim.lua", # these two: the animation thread's, from PR 53
+    "ReplicatedStorage.ClothSim": "cloth/ClothSim.lua", # these two and ClothData below: the animation thread's, from PR 53, only as a set
     "ReplicatedStorage.ClothSolver": "cloth/ClothSolver.lua",
 }
 # lines the repo has ahead of the game that belong to other work: they stay out of this install, as long as the game lacks them
 KEEP = {"StarterPlayer.StarterPlayerScripts.CombatClient": [(
     "	if not (char and char.Parent and info) or info.creature then return end -- [ElysiumCreatures] creatures move by KeeperClient and CreatureClient\n",
     "	if not (char and char.Parent and info) then return end\n")]}
-# Modules where the game is ahead of this branch (ClothData holds every armour's hems): only the named lines of the repo go in, after the line before them.
+# Modules where the game is ahead of this branch (ClothData holds every armour's hems): only the named lines of the repo go in, after the line before them, and what over_any_skirt changes.
 LINES = {"ReplicatedStorage.ClothData": ("cloth/ClothData.lua", ["	GroundGap = ", "	GroundTumble = "])}
 
 SWAPS = {"ServerScriptService.CombatServer": ("src/server/CombatServer.server.lua", [
@@ -31,6 +31,19 @@ KICKS = {"ReplicatedStorage.WeaponAnims": "src/shared/WeaponAnims.lua", "Replica
     "ReplicatedStorage.Movesets.Starters": "combat/movesets/Starters.lua"} | {
     f"{BANK}{n}{g.title()}": f"combat/clipbank/{g + '/' if g else ''}{n}.lua" for n in ("Silat", "EightLimbs") for g in ("", "adept", "master")}
 
+# Cloaks and tabards lie over whatever skirt is worn (PR 53, 76fe2e4). ClothSim and ClothSolver need it in every kind the game has, also in those this branch lacks.
+def over_any_skirt(old):
+    out = [(m[0], m[1] + "true") for m in re.finditer(r'(\w+ = \{ Mesh = "[^\n]*Over = )"\w+"', old)]
+    for kind in ("Tabard", "BackTabard", "FoldedTabard"):
+        head = re.search(rf'\t{kind} = \{{ Mesh = [^\n]*Thin = true,', old)[0]
+        out.append((head, head + " Over = true,"))
+    rows = (root / "cloth/ClothData.lua").read_text(encoding="utf-8").splitlines()
+    note = next(i for i, r in enumerate(rows) if "-- Over: it is worn" in r)
+    row = lambda text, among: next(r for r in among if text in r)
+    game = old.splitlines()
+    return out + [('LadyGown = { Mesh = "LadyGown", Hold = 90,', 'LadyGown = { Mesh = "LadyGown", Hold = 90, Thick = 0.25,'), ("Over: string?", "Over: boolean?, Thick: number?"),
+        (row("-- Over: ", game), "\n".join(rows[note:note + 2])), (row("	OverRadius = ", game), row("	OverGap = ", rows))]
+
 def hunks(old, new, around=3):
     a, b = old.splitlines(True), new.splitlines(True)
     out = []
@@ -38,6 +51,8 @@ def hunks(old, new, around=3):
         i0, i1, j0, j1 = group[0][1], group[-1][2], group[0][3], group[-1][4]
         while old.count("".join(a[i0:i1])) > 1: # more lines until the place is certain
             i0, j0, i1, j1 = i0 - 1, j0 - 1, i1 + 1, j1 + 1
+        while "".join(b[j0:j1]) in old and i1 < len(a): # something taken away: more lines, or the shorter text is found before the patch ran
+            i1, j1 = i1 + 1, j1 + 1
         out.append(("".join(a[i0:i1]), "".join(b[j0:j1])))
     return out
 
@@ -62,7 +77,9 @@ for path, (file, starts) in LINES.items():
     new = "".join(rows[i] for i in at); before = rows[at[0] - 1]
     if new in old: continue
     assert old.count(before) == 1 and not any(s in old for s in starts), path
-    patches.append([path, [(before, before + new)]]); print(path, len(at), "lines")
+    hs = [(before, before + new)] + over_any_skirt(old)
+    assert all(old.count(a) == 1 and b not in old for a, b in hs), path
+    patches.append([path, hs]); print(path, len(at), "lines,", len(hs) - 1, "kinds")
 for path, (file, swaps) in SWAPS.items():
     old = (live / f"{path}.lua").read_text(encoding="utf-8").replace("\r\n", "\n"); new = (root / file).read_text(encoding="utf-8")
     assert all(old.count(a) == 1 and a not in new and b in new for a, b in swaps), path

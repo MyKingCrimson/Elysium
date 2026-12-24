@@ -25,6 +25,8 @@ type Entry = {
 	bones: { Bone },
 	restLocal: { CFrame }, -- each bone's rest CFrame in the part's space
 	shown: { vector }, -- where each point is drawn, from the middle of the part (see Data.Follow)
+	drawn: { vector }, -- and where that is in the world
+	lift: { number }, -- how far out each point is laid over the skirt below
 	offset: { CFrame }, -- from the frame the solver gives a point to the bone's own frame
 	pins: { vector },
 	outward: { vector },
@@ -42,7 +44,7 @@ type Entry = {
 	side: Vector3?, -- their outer side in that part's space,
 	colliders: { BasePart }, -- and the parts that push them away
 	armor: { [string]: Reach }, -- studs worn armour stands off each limb, measured when cloths are re-ranked
-	under: Entry?, -- the cloth worn under this one on the same body (a coat skirt under a cape)
+	under: Entry?, -- the skirt worn under this one on the same body (Data.Kinds[..].Over)
 	from: CFrame?, -- where the part was when this cloth was last stepped
 	share: number, -- 0..1 how much of the body's movement it shares now
 	tumble: number, -- the part of that which comes from tipping over (a roll, a flip), not from speed
@@ -131,7 +133,7 @@ local function bind(part: Instance)
 	local entry: Entry = {
 		part = part, kind = kind, char = characterOf(part), cloth = cloth,
 		anchor = (anchor and anchor:IsA("BasePart")) and anchor or nil, side = (typeof(side) == "Vector3") and side or nil, colliders = colliders, bones = bones, restLocal = restLocal,
-		offset = offset, shown = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, tumble = 0, sunk = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
+		offset = offset, shown = {}, drawn = {}, lift = {}, aim = {}, gap = {}, speed = 0, pins = table.create(cols), outward = table.create(cols), away = {}, shape = {}, snug = {}, down = -Vector3.yAxis, share = 0, tumble = 0, sunk = 0, fall = table.create(cols), distance = math.huge, wait = 0, hanging = true, armor = {},
 	}
 	entries[part] = entry
 	table.insert(order, entry)
@@ -211,22 +213,6 @@ local function bodyOf(entry: Entry): { Solver.Capsule }
 	if spec.Arms then -- so a cape blown sideways drapes over the arm, not through it
 		for _, side in ipairs({ "Left", "Right" }) do
 			capsule(char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), 0, list, entry)
-		end
-	end
-	return list
-end
-
--- The points of the cloth worn underneath that face this cloth's side, as small balls to stay outside of.
-local function underOf(entry: Entry, outward: { vector }?): { Solver.Capsule }?
-	local under = entry.under
-	if not (under and outward and not under.hanging and under.part.Parent) then return nil end
-	local inner, facing = under.cloth, under.outward
-	local list: { Solver.Capsule } = {}
-	for i = inner.cols + 1, inner.cols * inner.rows do
-		local normal = facing[(i - 1) % inner.cols + 1]
-		if normal and (normal :: any):Dot(outward[1]) > 0.3 then
-			local at = inner.pos[i]
-			table.insert(list, { a = at, b = at, radius = Data.OverRadius })
 		end
 	end
 	return list
@@ -493,7 +479,6 @@ local function floorOf(entry: Entry): Solver.Floor?
 	return { at = (hit.Position + hit.Normal * Data.GroundGap) :: any, up = hit.Normal :: any, spread = Data.GroundSpread }
 end
 
-local drawn: { vector } = {} -- this frame's points as they are drawn; shared, each cloth fills it anew
 local function advance(entry: Entry, dt: number)
 	local part, cloth = entry.part, entry.cloth
 	local cols, rows = cloth.cols, cloth.rows
@@ -505,6 +490,7 @@ local function advance(entry: Entry, dt: number)
 		Solver.hang(cloth, entry.pins)
 		entry.hanging, entry.from, entry.share, entry.tumble, entry.sunk, entry.hang, entry.swung = false, nil, 0, 0, 0, nil, nil
 		table.clear(entry.shown)
+		table.clear(entry.lift)
 	end
 	local spun = entry.from and (partCFrame * entry.from:Inverse()).Rotation
 	if entry.from and dt > 0 then entry.speed += ((partCFrame.Position - entry.from.Position).Magnitude / dt - entry.speed) * (1 - math.exp(-20 * dt)) end
@@ -534,13 +520,13 @@ local function advance(entry: Entry, dt: number)
 	end
 	Solver.step(cloth, entry.pins, dt, {
 		wind = wind :: any, capsules = bodyOf(entry), flutter = Data.Flutter,
-		outward = outward, inward = Data.InwardSlack, fall = fall, late = underOf(entry, outward),
+		outward = outward, inward = Data.InwardSlack, fall = fall,
 		hang = hang, boxes = if hang and not spec.Lean then nil else boxes, floor = floor,
 	})
 	-- A knee or a heel that strikes the sheet moves a point a long way in one frame, which shows as a jerk. So the points are
 	-- drawn a moment behind the simulated ones, seen from the body: the swing stays, the jerks go. In a roll they turn with the
 	-- body, but not when it only turns on its feet: the hem would be flung round with it.
-	local shown, follow, middle = entry.shown, 1 - math.exp(-Data.Follow * dt), here :: any
+	local shown, drawn, follow, middle = entry.shown, entry.drawn, 1 - math.exp(-Data.Follow * dt), here :: any
 	for i, p in ipairs(cloth.pos) do
 		local to = p - middle
 		local was = i > cols and shown[i] or to
@@ -556,9 +542,18 @@ local function advance(entry: Entry, dt: number)
 				if least > 0 then drawn[i] += hang.out[col] * least end
 			end
 		end
-		if ground and i > cols then
-			local under = vector.dot(drawn[i] - ground.at, ground.up)
-			if under < 0 then drawn[i] -= ground.up * under end
+	end
+	local under = entry.under
+	if under and outward and not under.hanging and under.part.Parent then
+		local out = outward[1]
+		local along: vector = -partCFrame.UpVector :: any
+		local gap = Data.OverGap + (Data.Kinds[under.kind].Thick or 0)
+		Solver.lay(drawn, cols, rows, under.drawn, under.cloth.cols, under.cloth.rows, vector.cross(along, out), along, out, gap, entry.lift, math.exp(-dt / Data.OverSink))
+	end
+	if ground then
+		for i = cols + 1, cols * rows do
+			local deep = vector.dot(ground.at - drawn[i], ground.up)
+			if deep > 0 then drawn[i] += ground.up * deep end
 		end
 	end
 	for row = 2, rows do
@@ -582,19 +577,19 @@ local function frame(dt: number)
 	sortClock += dt
 	if sortClock >= Data.SortEvery then
 		sortClock = 0
+		local skirts: { [Model]: Entry } = {}
 		for _, entry in ipairs(order) do
 			entry.distance = (entry.part.Position - eye).Magnitude
+			local spec = Data.Kinds[entry.kind]
+			if entry.char and spec.Outward == "Ring" and spec.Legs then skirts[entry.char] = entry end
+		end
+		for _, entry in ipairs(order) do
+			entry.under = if entry.char and Data.Kinds[entry.kind].Over then skirts[entry.char] else nil
+			if entry.under then entry.distance = math.max(entry.distance, entry.under.distance + 0.01) end -- its turn comes after the skirt's
 		end
 		table.sort(order, function(a: Entry, b: Entry) return a.distance < b.distance end)
 		for _, entry in ipairs(order) do
 			if entry.distance <= Data.SlowRange then measureArmor(entry) end
-			local inner = Data.Kinds[entry.kind].Over
-			entry.under = nil
-			if inner and entry.char then
-				for _, other in ipairs(order) do
-					if other.kind == inner and other.char == entry.char then entry.under = other break end
-				end
-			end
 		end
 		-- a cloth is tagged before its character reaches the workspace (or streams in), so look again for unbound ones
 		for _, part in ipairs(CollectionService:GetTagged(Data.Tag)) do
