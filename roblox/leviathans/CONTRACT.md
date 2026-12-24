@@ -1,0 +1,47 @@
+# Leviathans: what other threads can rely on
+Owner: thread "Create leviathans and sea goddess favour". Repo `roblox/leviathans/`, branch `claude/project-thread-rzv7o9`. Version 1, Dec 24. Names stay, numbers may move.
+
+## For the ships (ServerScriptService.LeviathanService)
+- `hit(leviathanId, zone, amount, kind, shipId?, player?) -> taken`. kind "bolt" | "harpoon" | "fire" | "ram" | "blade". Safe with an unknown id.
+- `pull(leviathanId) -> 0..1`, called while a line is tied. The calls themselves tire her: about half a minute on the line and she lies still.
+- Hit parts: tag `LeviathanZone`, attributes `LeviathanId`, `Zone`, `Open` (a blow counts there now). `CanCollide` is on only while she lies tired or dead, so a crew can cross.
+- She calls `near`, `pose`, `damage`, `push`, `hold`, `riderAt`, and listens to `OilDropped` (she goes for the oil) and `Sunk`.
+- `SeaFavourService.get(player) -> { [stat] = multiplier }` with your stat keys. Only the captain's count. `SeaFavourService.Changed(player)` when they change.
+- `SeaFavourService.Skill(player, key, shipId)`: yours are "gust" (sails full at once) and "mend" (leaks close). The cooldown is already kept.
+- Great parts: `ReplicatedStorage.Leviathans.LeviathanItems.Fittings[itemId] = { slot, stats, from }`. The common salvage uses the names in your `Upgrades` (LeviathanRib, LeviathanFin, LeviathanVertebra, LeviathanSinew, LeviathanTusk).
+- `owner` in the records of `near` is the captain, whoever steers. Only a ship without a connected owner counts her `helm`. If the captain loses the connection the hunt goes on against the ship; on return they are its captain again. With no captain anyone in `crew` may choose where the heart-bone goes.
+- `Stage(kind, stage, player, shipId, x, z)` on every step: "mark" = that ship is marked, "measure" and "hunt" = she is at the surface. `near(x, z, radius) -> { { id, kind, stage, up, x, z } }`.
+- `Slain({ kind, captain, witnesses, at })`.
+- Two stats of `SeaFavourService.get` are for the crew: `dread` (how fast it rises) and `stores` (how fast food runs out). Below 1 is better.
+- The ships fit great parts at Siren's End (their code). Hide and Seam-plate pay for plating and the lantern.
+
+## For the sea
+- Used: `height`, `deepness`, `region`, `tide`, `disturb`, `calm`. She keeps at most three of your eight disturbances alive in a fight, one of them a ring or a whirlpool.
+- Every part of her body asks for `Sea.height` at its own place, so the big storm waves carry her along her length.
+- She needs `deepness` 0.12 or more to swim. Below that is the shelf, where a ship can wait for the tide.
+- Labbu's sleeping ring on the dry reef: thirteen worn stones, 118 studs from the middle, 26 to 132 high, a round pool in the middle about 60 across, in the Eastern Reefs. Its place is `SeaConfig.SleepingRing`: x 13650, z -5070, ground about y -7.7. It is scenery: the hunting Labbu rises in deep water.
+- `LeviathanService.Ended(kind, how, player, x, z)`: with how = "taken" part of the cargo should wash up near there at the next low tide.
+
+- The water: `SeaRender.below(owner, spots)` is called ten times a second for every hunt near the client, at most 16 spots each (`LeviathanBelow.spots`, pure). Owner = the name of her folder. An empty list ends it. Spots that shine carry `light = true`; the ones with `lamp = true` are only our own small Neon bodies and are not sent to the sea; heights are world heights. From above she is an outline a little darker than the sea (deep blue-green, never black): Lotan her measured outline in eight long strokes (`to`) from the snout to the tail and four soft gleams on the flank, with one slow bend, Kishar a hill, Shaqum a paler patch that grows, Nuru two harbour lamps, Labbu a ring. In the warning before a blow small lights wake along her flank from head to tail, the pale eye last (`LIGHTS` in LeviathanBelow).
+
+## The goddess
+She shows herself only while someone receives her blessing, and she never leaves the sea. No other scene, text or place may show her. "She looks at a swimmer" below is the leviathan.
+- Owed: `SeaFavourService.owed(player)`: a new step of favour that opens boons, or a heart-bone given back to the sea. New boons and gifts can be carried only after it.
+- It happens by itself when that player is 10 studs under water where `Sea.deepness` is 0.3 or more and no hunt is within 900 studs. 14 seconds; the character is held still with an invisible ForceField.
+- `SeaFavourService.blessing[player]` = server time until which she holds them; meanwhile `get(player)` gives `breath`, `cold` and `press` as 0. Damage that does not go through `Humanoid:TakeDamage` should look at it too.
+
+## For the divers
+- `LeviathanService.near(x, z, radius)`; `up` = she is at the surface. The leviathan only looks at a swimmer and never strikes one: a hunt is between her and a ship.
+- `LeviathanService.guard(kindId, x, z, radius)`: once per held dive site. Her shadow circles it (drawn on the client) while she hunts nobody. `guard(kindId)` without a place: she leaves it.
+- `LeviathanService.Ended(kind, how, player, x, z, aboard)`: `aboard` is everyone on that ship and the captain. "letgo" and "slain" open her site, the other ends do not.
+- `SeaFavourService.pass(player, kindId, seconds?)` -> seconds left. Her leave to dive there, saved with the character in real time. A shorter leave never cuts a longer one.
+- `LeviathanService.lure(x, z, seconds, reach?)`: hunting beasts within 700 studs turn to it, as to a burning cask.
+- `SeaFavourService.deed(player, "name_returned")` gives 10 points (six an hour count, after that it returns 0), `"offering_robbed"` takes 60.
+- `SeaFavourService.get(player)`: `breath`, `cold`, `press`, all "how fast it runs", so 0.8 is better than 1.
+- `SeaFavourService.Skill(player, "light", shipId?)`: Drowning light, 15 seconds are yours to time; the cooldown is kept here.
+
+## Ends of a hunt
+"letgo", "escaped", "taken", "slain", "lost" (the ship was removed; the mark stays with the captain).
+
+## Standing
+Heart-bone to Siren's End: 400 with `bloc:sirens_end`, 600 more with `h_pristane`. A kill seen by the master of another house: 250 with the bloc for everyone who fought. Player attribute `House` decides who is of another house.

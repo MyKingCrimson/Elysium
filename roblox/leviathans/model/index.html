@@ -1,0 +1,4 @@
+<!doctype html><body style="margin:0;background:#000"><script type="module">
+const q=new URLSearchParams(location.search);const S=await import('/src/'+q.get('m')+'.js');window.S=S;await S.init(+q.get('w'),+q.get('h'),+(q.get('ss')||1));window.ready=1;
+window.shot=async(name,t,quality=.95)=>{await S.frame(name,t);const E=S.E;let c=E.cv;if(E.W!=E.w){const d=window.dc||(window.dc=document.createElement('canvas'));d.width=E.w;d.height=E.h;const x=d.getContext('2d');x.imageSmoothingQuality='high';x.drawImage(c,0,0,E.w,E.h);c=d}return c.toDataURL('image/jpeg',quality)};
+</script>

@@ -1,0 +1,3780 @@
+-- Elysium: Leviathans installer.
+-- Built by roblox/loot/build_install.py. Run in Edit mode from the command bar. Safe to re-run.
+local report = {}
+local function log(s) table.insert(report, s) print("[LeviathansInstall] " .. s) end
+local function find(path)
+	local node = game
+	for part in string.gmatch(path, "[^%.]+") do
+		node = node and (node == game and game:GetService(part) or node:FindFirstChild(part))
+	end
+	return node
+end
+local NEW = {}
+local PATCHES = {}
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the leviathans' folder in ReplicatedStorage; its children are the modules (LeviathanConfig, LeviathanData, LeviathanItems, LeviathanHunt, SeaFavour, LeviathanClient).
+-- Dependencies: none.
+-- Public: nothing of its own; require the child you need.
+return {}
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanConfig', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: every number of the mark, the hunt, the carcass and the sea goddess's favour (data only).
+-- Dependencies: none, so the server, the client and the offline tests read the same table.
+-- Public: the table below. Lengths in studs, times in seconds.
+local C = {}
+
+C.Tick = 0.1 -- seconds between two thoughts of a leviathan
+C.MaxHunts = 3 -- at once on one server
+
+C.Mark = {
+	Deep = 0.55, -- Sea.deepness from which she notices a captain
+	Need = 40, -- seconds out there before the hush begins
+	Quick = 18, -- the same for a captain she has refused, or one who is already marked
+	Reach = 700, -- ships this close belong to the same hunt as onlookers and witnesses
+}
+C.Stage = { hush = 16, mark = 12, shadow = 45, measure = 34, slack = 28, slackAgain = 40, carcass = 480 }
+C.Shelf = { Deep = 0.12, Longest = 240, Forget = 900 } -- hold the shelf until the tide turns, at most Longest
+C.Notice = { Loud = 0.62, Quicken = 1.8 } -- noise that cuts the shadow short, and by how much
+
+C.Hit = {
+	Closed = 0.08, -- share of a hit on a shut zone
+	Broken = 0.25, -- share of a hit on a broken zone that still reaches the heart's strength
+	Tire = 1 / 32, -- tiredness a second on a harpoon line
+	Rest = 1 / 90, -- and what she wins back without one
+	TireBreak = 0.22, -- tiredness from a broken zone
+	Edge = 0.7, -- share of a blow lost at the edge of its reach
+	Longest = 4000, -- more than this in one hit is a mistake or a cheat
+}
+C.Pull = { hunt = 0.7, slack = 0.12, other = 0.35 } -- how hard she hauls on a harpoon line, 0..1
+C.Rage = { { left = 0.33, rest = 0.62 }, { left = 0.66, rest = 0.8 } } -- the less heart left, the shorter her rests
+
+C.Carcass = { Shares = 8, Free = 5, Reach = 60 }
+
+C.Favour = {
+	Tiers = { -- lowest points for each step
+		{ id = "refused", name = "Refused", from = -math.huge }, { id = "trespassing", name = "Trespassing", from = -250 },
+		{ id = "unmet", name = "Unmet", from = 0 }, { id = "notrefused", name = "Not refused", from = 60 },
+		{ id = "acknowledged", name = "Acknowledged", from = 600 }, { id = "known", name = "Known by name", from = 2000 },
+	},
+	Unmet = 3, -- where everyone begins
+	Low = -1000, High = 6000,
+	Deed = { offering = 15, letgo = 80, words = 60, silent = -200, waste = -90, slain = 120, heart = 500, crossed = -20, name_returned = 10, offering_robbed = -60 },
+	OfferingRest = 1200, -- one offering counts in this time
+	Names = { Most = 6, Rest = 3600 }, -- this many returned names count in this time, so nobody farms them
+	Carry = { boon = 3, skill = 2, gift = 1 },
+	LetGoPeace = 1800, -- seconds that sea leaves the captain alone
+	SlainPeace = 3600,
+}
+-- Her blessing is the only time she shows herself, and she stays in the sea: the swimmer goes to her.
+C.Bless = {
+	Deep = 0.3, -- Sea.deepness she needs
+	Under = 10, -- studs below the surface
+	Seconds = 14, -- how long the swimmer is hers; nothing can hurt them meanwhile
+	Clear = 900, -- no hunt this close
+}
+C.Standing = { heart = 400, pristane = 600, witnessed = 250 } -- with the bloc sirens_end and House Pristane
+C.Offerings = { "PathCoin", "Ration", "WhaleOil" } -- what the sea takes, first one carried
+C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the heart
+C.Net = { Asks = 4, Interest = 1600 }
+
+return C
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanData', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the five leviathans: which sea, how long, where they can be hurt, what they ask, how they strike, what is left of them.
+-- Dependencies: none. Zone places are studs behind the head (at), to starboard (side) and above the water (up).
+-- Public: Data.Order, Data.Kinds[id], Data.ofRegion(region) -> kind?
+--
+-- A zone is open "always", "slack" (while she lies tired on the surface), "strike" (while she winds up a blow) or
+-- after `needs` zones of the group `after` are broken. `heart` zones kill. body: "serpent" follows its own head,
+-- "island" is one stiff piece, "ring" never leaves its place.
+
+export type Zone = { id: string, group: string, at: number, side: number, up: number, size: { number }, hp: number, open: string, after: string?, needs: number?, heart: boolean?, weak: { [string]: number }? }
+export type Attack = { id: string, kind: string, near: number, far: number, windup: number, rest: number, reach: number, amount: number, push: number?, hold: number?, wave: { kind: string, radius: number, height: number, speed: number?, spin: number? }?, group: string?, tell: string }
+export type Kind = { id: string, name: string, title: string, region: string, length: number, body: string, girth: number, speed: number, turn: number, depth: number, ride: number, question: string, ask: { [string]: any }, zones: { Zone }, attacks: { Attack }, gift: string, parts: { string }, bone: string }
+
+local function pairsOf(list: { Zone }, id: string, group: string, n: number, from: number, step: number, side: number, up: number, size: { number }, hp: number, weak: any?)
+	for i = 1, n do
+		for _, s in { 1, -1 } do
+			table.insert(list, { id = id .. i .. (s > 0 and "R" or "L"), group = group, at = from + (i - 1) * step, side = side * s, up = up, size = size, hp = hp, open = "always", weak = weak })
+		end
+	end
+end
+local function ring(list: { Zone }, id: string, group: string, n: number, radius: number, up: number, size: { number }, hp: number, open: string, weak: any?)
+	for i = 1, n do
+		local a = (i - 1) / n * math.pi * 2
+		table.insert(list, { id = id .. i, group = group, at = math.cos(a) * radius, side = math.sin(a) * radius, up = up, size = size, hp = hp, open = open, weak = weak })
+	end
+end
+
+local lotan: { Zone } = {}
+pairsOf(lotan, "limb", "limb", 6, 90, 56, 16, 62, { 14, 120, 14 }, 260)
+pairsOf(lotan, "mouth", "mouth", 2, -18, 16, 12, 14, { 12, 30, 24 }, 340)
+table.insert(lotan, { id = "seam", group = "seam", at = 210, side = 0, up = 26, size = { 40, 14, 190 }, hp = 900, open = "strike" })
+table.insert(lotan, { id = "heart", group = "heart", at = 170, side = 0, up = 30, size = { 26, 18, 40 }, hp = 1900, open = "slack", after = "limb", needs = 5, heart = true })
+
+local kishar: { Zone } = {}
+pairsOf(kishar, "knee", "knee", 4, 110, 130, 170, 40, { 60, 90, 60 }, 420, { ram = 1.5 })
+table.insert(kishar, { id = "crest", group = "face", at = -10, side = 0, up = 120, size = { 90, 60, 60 }, hp = 700, open = "always" })
+table.insert(kishar, { id = "tower", group = "tower", at = 330, side = 20, up = 210, size = { 40, 120, 40 }, hp = 1200, open = "always", weak = { fire = 1.3 } })
+table.insert(kishar, { id = "heart", group = "heart", at = 330, side = 0, up = 120, size = { 40, 40, 40 }, hp = 3600, open = "always", after = "tower", needs = 1, heart = true })
+
+local shaqum: { Zone } = {}
+pairsOf(shaqum, "leg", "leg", 7, 0, 18, 42, 30, { 22, 90, 18 }, 210)
+table.insert(shaqum, { id = "tusk", group = "tusk", at = -70, side = 0, up = 40, size = { 24, 24, 130 }, hp = 800, open = "always", weak = { ram = 1.5 } })
+table.insert(shaqum, { id = "dish", group = "dish", at = 60, side = 0, up = 190, size = { 110, 90, 30 }, hp = 900, open = "always", weak = { fire = 2 } })
+table.insert(shaqum, { id = "heart", group = "heart", at = 150, side = 0, up = 110, size = { 50, 40, 60 }, hp = 2100, open = "slack", after = "dish", needs = 1, heart = true })
+
+local nuru: { Zone } = {}
+pairsOf(nuru, "lantern", "lantern", 1, -120, 0, 90, 60, { 30, 40, 30 }, 480)
+pairsOf(nuru, "eye", "eye", 1, 10, 0, 46, 80, { 26, 26, 26 }, 420)
+table.insert(nuru, { id = "shell", group = "shell", at = 150, side = 0, up = 150, size = { 90, 80, 60 }, hp = 1600, open = "always", weak = { fire = 1.25 } })
+table.insert(nuru, { id = "heart", group = "heart", at = 190, side = 0, up = 110, size = { 44, 40, 50 }, hp = 3400, open = "always", after = "shell", needs = 1, heart = true })
+
+local labbu: { Zone } = {}
+ring(labbu, "stone", "stone", 13, 118, 70, { 34, 150, 34 }, 300, "always", { ram = 1.6 })
+ring(labbu, "feeler", "feeler", 5, 260, 8, { 26, 18, 120 }, 260, "always", nil)
+table.insert(labbu, { id = "throat", group = "heart", at = 0, side = 0, up = -10, size = { 110, 40, 110 }, hp = 3800, open = "strike", heart = true, weak = { fire = 1.6 } })
+
+local Data = {}
+Data.Order = { "Kishar", "Lotan", "Shaqum", "Nuru", "Labbu" }
+Data.Kinds = {
+	Kishar = {
+		id = "Kishar", name = "Kishar", title = "The Drowned Shore", region = "orchard", length = 750, body = "island", girth = 260, speed = 34, turn = 0.10, depth = 170, ride = 0,
+		question = "What will you take?", ask = { kind = "give" }, zones = kishar, gift = "reef", bone = "KisharHeartBone",
+		parts = { "ShoreShellPlating", "DrownedBell" },
+		attacks = {
+			{ id = "stamp", kind = "wave", near = 0, far = 420, windup = 3.4, rest = 7, reach = 260, amount = 190, push = 16, group = "knee", wave = { kind = "ring", radius = 60, height = 16, speed = 60 }, tell = "A leg as thick as a tower lifts out of the water." },
+			{ id = "tilt", kind = "wave", near = 0, far = 600, windup = 4.2, rest = 9, reach = 340, amount = 230, push = 22, wave = { kind = "hollow", radius = 240, height = 20 }, tell = "The whole shore leans towards you." },
+			{ id = "feelers", kind = "grip", near = 0, far = 260, windup = 2.6, rest = 8, reach = 110, amount = 120, hold = 0.5, tell = "Roots crawl out from under the beach." },
+		},
+	},
+	Lotan = {
+		id = "Lotan", name = "Lotan", title = "The Thunder's Coil", region = "storm", length = 1200, body = "serpent", girth = 52, speed = 74, turn = 0.42, depth = 112, ride = 12,
+		question = "Will you turn?", ask = { kind = "headon", need = 6, angle = 28 }, zones = lotan, gift = "thunder", bone = "LotanHeartBone",
+		parts = { "StormLimbBows", "CoilKeel" },
+		attacks = {
+			{ id = "bolt", kind = "fire", near = 0, far = 520, windup = 2.8, rest = 6, reach = 45, amount = 210, group = "limb", tell = "Her raised limbs drink the lightning." },
+			{ id = "coil", kind = "grip", near = 0, far = 240, windup = 3.0, rest = 9, reach = 90, amount = 130, hold = 0.65, tell = "Her back rises on both sides of the ship." },
+			{ id = "ram", kind = "ram", near = 160, far = 700, windup = 2.4, rest = 7, reach = 60, amount = 260, push = 26, tell = "Her crest folds flat and she comes straight at you." },
+			{ id = "tail", kind = "tail", near = 0, far = 420, windup = 2.6, rest = 6, reach = 100, amount = 170, push = 18, wave = { kind = "ring", radius = 45, height = 12, speed = 70 }, tell = "Her tail stands out of the sea behind you." },
+		},
+	},
+	Shaqum = {
+		id = "Shaqum", name = "Shaqum", title = "The White Silence", region = "north", length = 730, body = "serpent", girth = 80, speed = 58, turn = 0.30, depth = 140, ride = 0,
+		question = "Can you be quiet?", ask = { kind = "quiet", need = 16, noise = 0.45 }, zones = shaqum, gift = "echo", bone = "ShaqumHeartBone",
+		parts = { "SilentTusk", "HushHideSails" },
+		attacks = {
+			{ id = "tusk", kind = "ram", near = 100, far = 640, windup = 3.0, rest = 8, reach = 70, amount = 300, push = 24, group = "tusk", tell = "The tusk lies level with the water, pointing at the last sound." },
+			{ id = "breach", kind = "wave", near = 0, far = 360, windup = 3.6, rest = 9, reach = 220, amount = 210, push = 26, wave = { kind = "ring", radius = 70, height = 20, speed = 62 }, tell = "The ice lifts." },
+			{ id = "legs", kind = "grip", near = 0, far = 220, windup = 2.4, rest = 7, reach = 90, amount = 140, hold = 0.45, group = "leg", tell = "Fourteen pale legs open under the bow." },
+		},
+	},
+	Nuru = {
+		id = "Nuru", name = "Nuru", title = "The Drowning Lantern", region = "south", length = 710, body = "island", girth = 120, speed = 40, turn = 0.24, depth = 200, ride = 0,
+		question = "What are you following?", ask = { kind = "away", need = 12, angle = 100 }, zones = nuru, gift = "harbour", bone = "NuruHeartBone",
+		parts = { "DrownedLantern", "ShellRudder" },
+		attacks = {
+			{ id = "arms", kind = "grip", near = 0, far = 330, windup = 2.6, rest = 7, reach = 110, amount = 150, hold = 0.6, tell = "Lights run up the arms beside you." },
+			{ id = "drown", kind = "wave", near = 0, far = 420, windup = 3.8, rest = 9, reach = 230, amount = 200, push = 14, wave = { kind = "hollow", radius = 200, height = 26 }, tell = "The harbour lights go out." },
+			{ id = "lure", kind = "tail", near = 80, far = 560, windup = 2.2, rest = 6, reach = 90, amount = 160, push = 14, group = "lantern", tell = "One lantern swings back like a mace." },
+		},
+	},
+	Labbu = {
+		id = "Labbu", name = "Labbu", title = "The Ring of Stones", region = "reefs", length = 300, body = "ring", girth = 0, speed = 0, turn = 0, depth = 60, ride = 0,
+		question = "Will you leave in time?", ask = { kind = "leave", radius = 420, time = 20 }, zones = labbu, gift = "ring", bone = "LabbuHeartBone",
+		parts = { "WhirlKeel", "StandingTooth" },
+		attacks = {
+			{ id = "drink", kind = "jaw", near = 0, far = 520, windup = 6.5, rest = 8, reach = 130, amount = 320, wave = { kind = "hollow", radius = 320, height = 34, spin = 2.2 }, tell = "She drinks. The sea turns towards her." },
+			{ id = "stones", kind = "jaw", near = 0, far = 190, windup = 2.6, rest = 6, reach = 150, amount = 220, group = "stone", tell = "The stones bend inwards." },
+			{ id = "feeler", kind = "tail", near = 120, far = 460, windup = 2.4, rest = 5, reach = 90, amount = 130, push = 16, hold = 0.35, group = "feeler", tell = "A feeler as long as the ship lifts out of the reef." },
+		},
+	},
+} :: { [string]: Kind }
+
+function Data.ofRegion(region: string): Kind?
+	for _, id in Data.Order do
+		if Data.Kinds[id].region == region then
+			return Data.Kinds[id]
+		end
+	end
+	return nil
+end
+
+return Data
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanItems', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what is cut from a leviathan: common salvage, five heart-bones, ten great ship parts, in ItemData's item shape.
+-- Dependencies: none. ItemData merges .Items (patch marker [ElysiumLeviathans]), so inventory, F2 and GiveItem see them by themselves.
+-- Public: .Items { [itemId] = def }, .Fittings { [itemId] = { slot, stats } } (slots and stats are ShipConfig's), .share(kind, n) -> { { id, count } }.
+
+local function hex(s: string): Color3
+	return Color3.fromHex(s)
+end
+
+local M = {}
+M.Items = {} :: { [string]: any }
+M.Fittings = {} :: { [string]: { slot: string, stats: { [string]: number }, from: string } }
+
+local function material(id: string, name: string, rarity: string, icon: string, color: string, weight: number, desc: string)
+	M.Items[id] = { name = name, kind = "material", rarity = rarity, stack = 20, weight = weight, icon = icon, iconColor = hex(color), caption = "Salvage", desc = desc }
+end
+-- Rib, fin, vertebra, sinew and tusk are the names ShipConfig.Upgrades already asks for.
+material("LeviathanRib", "Leviathan Rib", "rare", "charm", "#A9A28A", 6, "Pale, curved and lighter than it should be. The bone-shipwrights build hulls inside such ribs.")
+material("LeviathanVertebra", "Leviathan Vertebra", "rare", "charm", "#B6AE97", 5, "One joint of a back that carried weather on it.")
+material("LeviathanFin", "Leviathan Fin", "rare", "roll", "#86A0AA", 3, "A sheet of cold skin on fine bones. It fills with wind like canvas and does not tear.")
+material("LeviathanSinew", "Leviathan Sinew", "rare", "roll", "#7D7053", 2, "Strung in a rib bow it never tires.")
+material("LeviathanTusk", "Leviathan Tusk", "legendary", "charm", "#E7E3DA", 8, "Mounted under a bow it opens a hull like a door.")
+material("LeviathanHide", "Leviathan Hide", "rare", "roll", "#39422F", 4, "Olive black. Water runs off it as if it were still in a hurry to go home.")
+material("SeamPlate", "Seam-plate", "rare", "charm", "#A9D6DE", 1.5, "One of the oval plates along her side. In the dark a thin cold light still walks round its edge.")
+
+local function heart(id: string, whose: string, color: string)
+	M.Items[id] = {
+		name = "Heart-bone of " .. whose, kind = "material", rarity = "unique", stack = 1, weight = 10, icon = "charm", iconColor = hex(color), caption = "Heart-bone",
+		desc = "It is still warm, and it still answers the tide. Siren's End would honour it. So would the sea. Not both.",
+	}
+end
+heart("KisharHeartBone", "Kishar", "#8D9A72")
+heart("LotanHeartBone", "Lotan", "#C9D2FF")
+heart("ShaqumHeartBone", "Shaqum", "#E7EEF0")
+heart("NuruHeartBone", "Nuru", "#E0C08A")
+heart("LabbuHeartBone", "Labbu", "#A3826F")
+
+local function part(id: string, name: string, from: string, slot: string, stats: { [string]: number }, color: string, desc: string)
+	M.Items[id] = { name = name, kind = "material", rarity = "legendary", stack = 1, weight = 20, icon = "charm", iconColor = hex(color), caption = "Great ship part", desc = desc }
+	M.Fittings[id] = { slot = slot, stats = stats, from = from }
+end
+part("ShoreShellPlating", "Shore-shell Plating", "Kishar", "plating", { hullHealth = 1.25, speed = 0.96 }, "#6F7A5E", "Shell from the drowned shore, thick as a wall. Hull +25%, speed -4%.")
+part("DrownedBell", "Drowned Bell", "Kishar", "figurehead", { waveDamage = 0.80 }, "#7FB09A", "It rings by itself before a great wave. Waves hurt the hull 20% less.")
+part("StormLimbBows", "Storm-limb Bows", "Lotan", "bows", { reload = 0.85, damage = 1.08 }, "#86A0AA", "Bow arms from the limbs that drank lightning. Reload 15% faster, damage +8%.")
+part("CoilKeel", "Coil Keel", "Lotan", "keel", { turn = 1.14, slopePull = 0.85 }, "#39422F", "A keel cut from her back. Turns 14% better, loses less speed uphill.")
+part("SilentTusk", "Silent Tusk", "Shaqum", "ram", { ram = 1.35 }, "#E7EEF0", "It goes in without a sound. Ramming +35%.")
+part("HushHideSails", "Hush-hide Sails", "Shaqum", "sails", { noise = 0.60 }, "#C9CED2", "White sails that do not flap. Heard 40% less.")
+part("DrownedLantern", "Drowned Lantern", "Nuru", "lantern", { brace = 1.15, noise = 0.85 }, "#E0C08A", "One of her harbour lights. The crew braces 15% better by it.")
+part("ShellRudder", "Shell Rudder", "Nuru", "rudder", { turn = 1.20 }, "#A3826F", "It remembers which way the water goes. Turns 20% better.")
+part("WhirlKeel", "Whirl Keel", "Labbu", "keel", { accel = 1.18 }, "#7D5557", "Grooved by a thousand years of whirlpools. Gathers speed 18% faster.")
+part("StandingTooth", "Standing Tooth", "Labbu", "ram", { ram = 1.20, hullHealth = 1.08 }, "#8D8D86", "A standing stone that was never a stone. Ramming +20%, hull +8%.")
+
+-- Eight shares, best ones first, so five are worth taking and three are greed.
+local SHARES = {
+	{ { "PART1", 1 }, { "SeamPlate", 2 } }, { { "LeviathanRib", 2 }, { "LeviathanHide", 2 } }, { { "PART2", 1 }, { "LeviathanSinew", 1 } },
+	{ { "LeviathanTusk", 1 }, { "LeviathanHide", 2 } }, { { "LeviathanVertebra", 2 }, { "LeviathanFin", 2 } }, { { "LeviathanRib", 1 }, { "LeviathanHide", 2 } },
+	{ { "LeviathanSinew", 2 } }, { { "LeviathanFin", 1 }, { "SeamPlate", 1 } },
+}
+M.Shares = #SHARES
+
+function M.share(kind: any, n: number): { { id: string, count: number } }
+	local out = {}
+	for _, s in SHARES[n] or {} do
+		local id: any = s[1]
+		id = id == "PART1" and kind.parts[1] or id == "PART2" and kind.parts[2] or id
+		table.insert(out, { id = id, count = s[2] :: any })
+	end
+	return out
+end
+
+return M
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanHunt', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: one hunt from the hush to the last cut: stages, movement, question, blows, weak zones, tiredness, carcass. The rules, no instances.
+-- Dependencies: LeviathanConfig, LeviathanData; the sea, the ships and an event sink come in as `ctx`.
+-- Public: Hunt.new(ctx, kindId, ship, t, seed) with :step(t), :hit(zone, amount, kind), :pull(), :give(), :cut(who), :words(who), :heart(where), :lure(x, z, seconds), :zones(), :along(at, side, up), :force(stage).
+--
+-- LeviathanService is a thin shell round this file, so the offline tests play whole hunts on the code the server runs.
+-- Yaw is the ships': forward is (-sin yaw, -cos yaw).
+
+local Config = require("./LeviathanConfig")
+local Data = require("./LeviathanData")
+local S: { [string]: number }, H, Shelf = Config.Stage :: any, Config.Hit, Config.Shelf
+local sin, cos, sqrt, min, max, clamp = math.sin, math.cos, math.sqrt, math.min, math.max, math.clamp
+
+export type Ship = { id: number, x: number, z: number, yaw: number, speed: number, noise: number }
+export type Ctx = {
+	height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
+	ship: (number) -> (Ship?, string?), near: (number, number, number) -> { Ship },
+	strike: (number, any) -> (), push: (number, number, number, number) -> (), hold: (number, any, number, number) -> (),
+	disturb: (any) -> number?, calm: (number) -> (), emit: (string, any, ...any) -> (),
+}
+export type ZoneState = { def: any, hp: number, broken: boolean }
+export type Hunt = any
+
+local Hunt = {}
+Hunt.__index = Hunt
+
+local GAP = 12 -- studs between two points of the trail her body follows
+local FOLLOW = { hush = false, mark = false, shadow = true, measure = true, hunt = true, slack = true }
+
+function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number): Hunt
+	local kind = Data.Kinds[kindId]
+	assert(kind, "no such leviathan: " .. tostring(kindId))
+	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
+	local gap = kind.body == "ring" and 300 or 620
+	-- ahead if that is deep water, else the first deep side
+	for turn = 0, 7 do
+		local a = ship.yaw + turn * math.pi / 4
+		if ctx.deepness(ship.x - sin(a) * gap, ship.z - cos(a) * gap) >= Shelf.Deep then
+			fx, fz = -sin(a), -cos(a)
+			break
+		end
+	end
+	local self = setmetatable({
+		ctx = ctx, kind = kind, ship = ship.id, seen = ship, t = t, stage = "", since = t, left = 0, rng = seed % 2147483647 + 1,
+		x = ship.x + fx * gap, z = ship.z + fz * gap, yaw = ship.yaw + math.pi, speed = 0, depth = kind.depth, wantDepth = kind.depth,
+		trail = {}, zone = {} :: { [string]: ZoneState }, order = {}, broken = {} :: { [string]: number }, tired = 0, line = -10, slacks = 0,
+		blow = nil :: any, nextBlow = t, last = "", asked = 0, given = false, anchor = nil :: any, decoy = nil :: any, shelf = nil :: any, waves = {},
+		shares = Config.Carcass.Shares, cuts = 0, spoken = nil :: any, heartGone = nil :: string?, over = nil :: string?,
+	}, Hunt)
+	for _, z in kind.zones do
+		self.zone[z.id] = { def = z, hp = z.hp, broken = false }
+		table.insert(self.order, z.id)
+	end
+	local bx, bz = -sin(self.yaw), -cos(self.yaw)
+	for i = 0, math.ceil(kind.length / GAP) do
+		table.insert(self.trail, { self.x - bx * i * GAP, self.z - bz * i * GAP })
+	end
+	self:force("hush")
+	return self
+end
+
+local function roll(self: Hunt): number
+	self.rng = self.rng * 16807 % 2147483647
+	return self.rng / 2147483647
+end
+
+local function wave(self: Hunt, record: any, seconds: number)
+	record.t0, record.t1 = self.t, self.t + seconds
+	local id = self.ctx.disturb(record)
+	if id then
+		table.insert(self.waves, { id = id, till = record.t1 })
+	end
+end
+
+local function away(ax: number, az: number, bx: number, bz: number): number
+	return sqrt((ax - bx) ^ 2 + (az - bz) ^ 2)
+end
+
+---------------------------------------------------------------------- stages
+
+function Hunt.finish(self: Hunt, how: string)
+	if self.over then
+		return
+	end
+	self.over = how
+	for _, w in self.waves do
+		self.ctx.calm(w.id)
+	end
+	table.clear(self.waves)
+	self.ctx.emit("ended", self, how)
+end
+
+-- Also the F2 menu's way to jump to a stage.
+function Hunt.force(self: Hunt, stage: string)
+	local kind, ship = self.kind, self.seen
+	self.stage, self.since, self.left, self.blow, self.asked = stage, self.t, S[stage] or math.huge, nil, 0
+	self.wantDepth = kind.depth
+	local fx, fz = -sin(ship.yaw), -cos(ship.yaw)
+	if stage == "hush" then
+		wave(self, { kind = "hush", x = ship.x, z = ship.z, radius = 1100, strength = 1 }, S.hush + S.mark + 8)
+	elseif stage == "shadow" and kind.body == "ring" then
+		self:place(ship.x + fx * 420, ship.z + fz * 420)
+	elseif stage == "measure" then
+		self.wantDepth, self.left = -kind.ride, kind.ask.time or S.measure
+		-- she rises where the captain has to do something about her: abeam, dead ahead for the lantern, ahead for the ring
+		if kind.ask.kind == "away" then
+			self.anchor = { ship.x + fx * 460, ship.z + fz * 460, fx, fz }
+			self:place(self.anchor[1], self.anchor[2]) -- she is still far under; only her lights are at the surface
+		elseif kind.body == "ring" then
+			self:place(ship.x + fx * 260, ship.z + fz * 260)
+		elseif kind.ask.kind == "headon" then
+			self.anchor = { ship.x - fz * 420 + fx * 120, ship.z + fx * 420 + fz * 120 }
+		else
+			self.anchor = nil
+		end
+	elseif stage == "hunt" then
+		self.wantDepth, self.nextBlow = -kind.ride, self.t + 3
+	elseif stage == "slack" then
+		self.slacks += 1
+		self.wantDepth = -kind.ride
+		self.left = self.slacks > 1 and S.slackAgain or S.slack
+	elseif stage == "carcass" then
+		self.wantDepth = -kind.ride
+	end
+	self.ctx.emit("stage", self, stage, self.left)
+end
+
+-- A ring has no way to swim after a ship: she goes down and comes up somewhere else.
+function Hunt.place(self: Hunt, x: number, z: number)
+	if self.ctx.deepness(x, z) >= Shelf.Deep then
+		self.x, self.z = x, z
+		self.depth = self.kind.depth
+	end
+end
+
+local ANSWER = {}
+-- Kishar: something of yours over the rail, before you touch anything of hers
+function ANSWER.give(self: Hunt, _ask: any, _ship: Ship, _dt: number): boolean
+	return self.given
+end
+-- Lotan: put the bow on her and do not flinch
+function ANSWER.headon(self: Hunt, ask: any, ship: Ship, dt: number): boolean
+	local dx, dz = self.x - ship.x, self.z - ship.z
+	local d = max(1, sqrt(dx * dx + dz * dz))
+	local facing = (dx * -sin(ship.yaw) + dz * -cos(ship.yaw)) / d
+	self.asked = (facing > cos(math.rad(ask.angle)) and ship.speed > 8) and self.asked + dt or max(0, self.asked - dt * 2)
+	return self.asked >= ask.need
+end
+-- Shaqum: nothing she can hear
+function ANSWER.quiet(self: Hunt, ask: any, ship: Ship, dt: number): boolean
+	self.asked = ship.noise <= ask.noise and self.asked + dt or 0
+	return self.asked >= ask.need
+end
+-- Nuru: turn your back on the harbour lights
+function ANSWER.away(self: Hunt, ask: any, ship: Ship, dt: number): boolean
+	local dx, dz = self.anchor[1] - ship.x, self.anchor[2] - ship.z
+	local d = max(1, sqrt(dx * dx + dz * dz))
+	local facing = (dx * -sin(ship.yaw) + dz * -cos(ship.yaw)) / d
+	self.asked = (facing < cos(math.rad(ask.angle)) and ship.speed > 8) and self.asked + dt or max(0, self.asked - dt)
+	return self.asked >= ask.need
+end
+-- Labbu: be gone when she begins to drink
+function ANSWER.leave(self: Hunt, ask: any, ship: Ship, _dt: number): boolean
+	return self.left <= 0.2 and away(self.x, self.z, ship.x, ship.z) > ask.radius
+end
+
+-- Burning oil or a false harbour: for a while she takes it for the ship.
+function Hunt.lure(self: Hunt, x: number, z: number, seconds: number)
+	self.decoy = { id = 0, x = x, z = z, yaw = 0, speed = 0, noise = 1, till = self.t + seconds }
+end
+
+function Hunt.give(self: Hunt): boolean
+	if self.over or self.stage == "carcass" or self.stage == "hunt" or self.stage == "slack" then
+		return false
+	end
+	self.given = true
+	return true
+end
+
+---------------------------------------------------------------------- body
+
+local function swim(self: Hunt, tx: number, tz: number, speed: number, dt: number)
+	local kind = self.kind
+	if kind.body == "ring" then
+		return
+	end
+	local want = math.atan2(-(tx - self.x), -(tz - self.z))
+	local turn = (want - self.yaw + math.pi) % (2 * math.pi) - math.pi
+	local gap = away(tx, tz, self.x, self.z)
+	self.speed += clamp(min(speed, gap * 0.8) - self.speed, -30 * dt, 22 * dt)
+	self.yaw += clamp(turn, -kind.turn * dt, kind.turn * dt)
+	local nx, nz = self.x - sin(self.yaw) * self.speed * dt, self.z - cos(self.yaw) * self.speed * dt
+	if self.ctx.deepness(nx, nz) < Shelf.Deep and self.ctx.deepness(nx, nz) < self.ctx.deepness(self.x, self.z) then
+		self.speed = 0 -- the shelf is not hers
+		return
+	end
+	self.x, self.z = nx, nz
+	local first = self.trail[1]
+	if away(first[1], first[2], nx, nz) >= GAP then
+		local last = table.remove(self.trail)
+		last[1], last[2] = nx, nz
+		table.insert(self.trail, 1, last)
+	end
+end
+
+-- World place of a point on her: along the trail for a serpent, stiff for an island, round the middle for a ring.
+function Hunt.along(self: Hunt, at: number, side: number, up: number): (number, number, number, number)
+	local x, z, yaw = self.x, self.z, self.yaw
+	if self.kind.body == "ring" then
+		x, z = x + at, z + side
+		return x, self.ctx.height(x, z, self.t) + up - self.depth, z, math.atan2(at, side)
+	elseif self.kind.body == "serpent" and at > 0 then
+		local n = at / GAP
+		local i = min(#self.trail - 1, math.floor(n) + 1)
+		local a, b = self.trail[i], self.trail[i + 1]
+		local f = min(1, n - math.floor(n))
+		x, z = a[1] + (b[1] - a[1]) * f, a[2] + (b[2] - a[2]) * f
+		yaw = math.atan2(-(a[1] - b[1]), -(a[2] - b[2]))
+	else
+		x, z = x + sin(yaw) * at, z + cos(yaw) * at
+	end
+	x, z = x + cos(yaw) * side, z - sin(yaw) * side
+	return x, self.ctx.height(x, z, self.t) + up - self.depth, z, yaw
+end
+
+function Hunt.where(self: Hunt, id: string): (number, number, number, number)
+	local z = self.zone[id].def
+	return self:along(z.at, z.side, z.up)
+end
+
+function Hunt.open(self: Hunt, id: string): boolean
+	local s = self.zone[id]
+	local z = s.def
+	if s.broken or (z.after and (self.broken[z.after] or 0) < (z.needs or 1)) then
+		return false
+	end
+	return z.open == "always" or (z.open == "slack" and self.stage == "slack") or (z.open == "strike" and (self.blow ~= nil or self.stage == "slack"))
+end
+
+-- For the shell: every zone with its place and whether a blow counts there now.
+function Hunt.zones(self: Hunt): { any }
+	local out = {}
+	for _, id in self.order do
+		local x, y, z, yaw = self:where(id)
+		table.insert(out, { id = id, x = x, y = y, z = z, yaw = yaw, open = self:open(id), broken = self.zone[id].broken, size = self.zone[id].def.size })
+	end
+	return out
+end
+
+---------------------------------------------------------------------- hurting her
+
+function Hunt.hit(self: Hunt, zoneId: string, amount: number, kind: string): (number, string)
+	local s = self.zone[zoneId]
+	if self.over or not s or self.stage == "carcass" or amount ~= amount or amount <= 0 then
+		return 0, "none"
+	end
+	if self.stage ~= "hunt" and self.stage ~= "slack" then
+		self:force("hunt") -- fired first
+	end
+	amount = min(amount, H.Longest) * (s.def.weak and s.def.weak[kind] or 1)
+	local result = "hit"
+	if s.broken then
+		amount, result = 0, "broken"
+	elseif not self:open(zoneId) then
+		amount, result = amount * H.Closed, "shut"
+	end
+	-- a shut heart can be worn down but never stopped from outside
+	s.hp = max(result == "shut" and 1 or 0, s.hp - amount)
+	if s.hp <= 0 and not s.broken then
+		s.broken, result = true, "broke"
+		self.broken[s.def.group] = (self.broken[s.def.group] or 0) + 1
+		self.ctx.emit("broke", self, zoneId)
+		if s.def.heart then
+			self:force("carcass")
+			self.ctx.emit("slain", self)
+			return amount, "slain"
+		end
+		self.tired += H.TireBreak
+		if self.blow and self.blow.def.group == s.def.group then
+			self.blow, self.nextBlow = nil, self.t + 4 -- the limb she was lifting is gone
+		end
+	end
+	return amount, result
+end
+
+function Hunt.pull(self: Hunt): number
+	self.line = self.t
+	return self.stage == "slack" and Config.Pull.slack or self.stage == "hunt" and Config.Pull.hunt or Config.Pull.other
+end
+
+---------------------------------------------------------------------- her blows
+
+local function strength(self: Hunt, group: string?): number
+	if not group then
+		return 1
+	end
+	local n = 0
+	for _, id in self.order do
+		if self.zone[id].def.group == group then
+			n += 1
+		end
+	end
+	return n > 0 and 1 - (self.broken[group] or 0) / n or 1
+end
+
+local function choose(self: Hunt, ship: Ship): any
+	local d = away(self.x, self.z, ship.x, ship.z)
+	local fit, only = {}, nil
+	for _, a in self.kind.attacks do
+		if d >= a.near and d <= a.far and strength(self, a.group) > 0 then
+			if a.id == self.last then
+				only = a
+			else
+				table.insert(fit, a)
+			end
+		end
+	end
+	return fit[1 + math.floor(roll(self) * #fit)] or only
+end
+
+local function rage(self: Hunt): number
+	for _, id in self.order do
+		local s = self.zone[id]
+		if s.def.heart then
+			for _, r in Config.Rage do
+				if s.hp / s.def.hp <= r.left then
+					return r.rest
+				end
+			end
+		end
+	end
+	return 1
+end
+
+local function land(self: Hunt)
+	local a, x, z = self.blow.def, self.blow.x, self.blow.z
+	local k = max(0.35, strength(self, a.group))
+	self.blow, self.last, self.nextBlow = nil, a.id, self.t + a.rest * rage(self)
+	self.ctx.emit("blow", self, a.id, x, z)
+	if a.wave and a.id ~= "drink" then -- her whirlpool began with the warning
+		wave(self, { kind = a.wave.kind, x = x, z = z, radius = a.wave.radius, height = a.wave.height, speed = a.wave.speed, spin = a.wave.spin }, 7)
+	end
+	for _, ship in self.ctx.near(x, z, a.reach) do
+		local d = away(x, z, ship.x, ship.z)
+		self.ctx.strike(ship.id, { amount = a.amount * k * (1 - H.Edge * d / a.reach), kind = a.kind, x = x, z = z })
+		if a.push then
+			local dx, dz = ship.x - x, ship.z - z
+			if d < 1 then
+				dx, dz, d = -sin(self.yaw), -cos(self.yaw), 1
+			end
+			self.ctx.push(ship.id, dx / d * a.push, a.push * 0.2, dz / d * a.push)
+		end
+		if a.hold then
+			self.ctx.hold(ship.id, self, a.hold * k, 4)
+		end
+	end
+end
+
+local function fight(self: Hunt, ship: Ship, dt: number)
+	if self.blow then
+		if self.blow.def.kind == "ram" then
+			swim(self, self.blow.x, self.blow.z, self.kind.speed * 1.7, dt)
+		end
+		if self.t >= self.blow.at then
+			land(self)
+		end
+		return
+	end
+	-- circles the ship, always a little ahead of where it goes
+	local a = self.t * 0.16
+	swim(self, ship.x + cos(a) * 190 - sin(ship.yaw) * 60, ship.z + sin(a) * 190 - cos(ship.yaw) * 60, self.kind.speed, dt)
+	if self.kind.body == "ring" and away(self.x, self.z, ship.x, ship.z) > 700 and self.t >= self.nextBlow then
+		self:place(ship.x - sin(ship.yaw) * 380, ship.z - cos(ship.yaw) * 380)
+		self.nextBlow = self.t + 7
+		self.ctx.emit("moved", self)
+		return
+	end
+	if self.t < self.nextBlow then
+		return
+	end
+	local def = choose(self, ship)
+	if not def then
+		self.nextBlow = self.t + 1
+		return
+	end
+	-- the place is chosen now and does not move: a ship that turns or stops is not there any more
+	local lead = def.id == "drink" and 0 or def.windup * 0.8 * ship.speed
+	local x, z = ship.x - sin(ship.yaw) * lead, ship.z - cos(ship.yaw) * lead
+	if def.id == "drink" or def.id == "stones" then
+		x, z = self.x, self.z
+	end
+	self.blow = { def = def, x = x, z = z, at = self.t + def.windup }
+	if def.id == "drink" then
+		wave(self, { kind = "hollow", x = x, z = z, radius = def.wave.radius, height = def.wave.height, spin = def.wave.spin }, def.windup + 5)
+	end
+	self.ctx.emit("windup", self, def.id, x, z, def.windup, def.tell, def.reach)
+end
+
+---------------------------------------------------------------------- the clock
+
+function Hunt.step(self: Hunt, t: number)
+	local dt = min(0.5, t - self.t)
+	if dt <= 0 or self.over then
+		return
+	end
+	self.t = t
+	self.left -= dt
+	for i = #self.waves, 1, -1 do
+		if self.waves[i].till <= t then
+			table.remove(self.waves, i)
+		end
+	end
+	self.depth += clamp(self.wantDepth - self.depth, -26 * dt, 26 * dt)
+	if self.stage == "carcass" then
+		if self.left <= 0 or self.shares <= 0 and self.heartGone then
+			self:finish("slain")
+		end
+		return
+	end
+	local ship, why = self.ctx.ship(self.ship)
+	if not ship then
+		self:finish(why == "sunk" and "taken" or "lost")
+		return
+	end
+	self.seen = ship
+	local prey = self.decoy and self.decoy.till > t and self.decoy or ship
+
+	if FOLLOW[self.stage] then
+		if self.ctx.deepness(ship.x, ship.z) < Shelf.Deep then
+			local tide = self.ctx.tide(t)
+			self.shelf = self.shelf or { at = t, tide = tide }
+			if tide ~= self.shelf.tide or t - self.shelf.at > Shelf.Longest then
+				self:finish("escaped")
+				return
+			end
+		else
+			self.shelf = nil
+		end
+	end
+
+	if self.stage == "hush" then
+		if self.left <= 0 then
+			self:force("mark")
+		end
+	elseif self.stage == "mark" then
+		if self.left <= 0 then
+			self:force("shadow")
+		end
+	elseif self.stage == "shadow" then
+		if ship.noise > Config.Notice.Loud then
+			self.left -= dt * (Config.Notice.Quicken - 1)
+		end
+		local a = t * 0.12
+		swim(self, prey.x + cos(a) * 110, prey.z + sin(a) * 110, max(self.kind.speed * 0.7, prey.speed * 1.15), dt)
+		if self.left <= 0 then
+			self:force("measure")
+		end
+	elseif self.stage == "measure" then
+		local ax, az = ship.x + cos(ship.yaw) * 150 - sin(ship.yaw) * 40, ship.z - sin(ship.yaw) * 150 - cos(ship.yaw) * 40
+		if self.anchor then
+			local a = self.anchor
+			if a[3] then -- harbour lights keep their distance from whoever follows them
+				a[1], a[2] = a[1] + a[3] * ship.speed * dt, a[2] + a[4] * ship.speed * dt
+			end
+			ax, az = a[1], a[2]
+		end
+		swim(self, ax, az, max(self.kind.speed * 0.6, ship.speed * 1.1), dt)
+		if ANSWER[self.kind.ask.kind](self, self.kind.ask, ship, dt) then
+			self:finish("letgo")
+		elseif self.left <= 0 then
+			self:force("hunt")
+		end
+	else
+		local held = t - self.line < 1
+		if self.stage == "slack" then
+			self.speed = max(0, self.speed - 20 * dt)
+			if self.left <= 0 then
+				self.tired = 0
+				self:force("hunt")
+			end
+		else
+			self.tired = clamp(self.tired + (held and H.Tire or -H.Rest) * dt, 0, 2)
+			if self.tired >= 1 and not self.blow then
+				self:force("slack")
+			else
+				fight(self, prey, dt)
+			end
+		end
+	end
+end
+
+---------------------------------------------------------------------- the rite
+
+-- The words count only before the first cut.
+function Hunt.words(self: Hunt, who: any): boolean
+	if self.stage ~= "carcass" or self.over or self.cuts > 0 or self.spoken then
+		return false
+	end
+	self.spoken = who
+	return true
+end
+
+-- One of eight shares. Returns the number of the cut; from Free + 1 on it is waste.
+function Hunt.cut(self: Hunt, _who: any): (number?, boolean?)
+	if self.stage ~= "carcass" or self.over or self.shares <= 0 then
+		return nil, nil
+	end
+	self.shares -= 1
+	self.cuts += 1
+	return self.cuts, self.cuts > Config.Carcass.Free
+end
+
+function Hunt.heart(self: Hunt, where: string): boolean
+	if self.stage ~= "carcass" or self.over or self.heartGone or (where ~= "house" and where ~= "sea") then
+		return false
+	end
+	self.heartGone = where
+	return true
+end
+
+return Hunt
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanBelow', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how each leviathan reads from the deck while she is still under water: an outline a little darker than the sea, and before a blow a row of small lights along her flank.
+-- Dependencies: none (pure). The sea draws them: SeaRender.below(owner, spots), at most 16 for one owner.
+-- Public: spots(kindId, back, zones, t, warn) -> { { x, y, z, radius, colour, strength, light?, lamp?, to? } }; back = her back from head to tail, zones = her hit parts by id,
+--   warn 0..1 = how close the next blow is. The lights wake one after another from the head to the tail, the pale eye last: a crew can learn to read it. A spot with lamp = true is only a small shining body, the sea does not paint it.
+
+type Place = { X: number, Y: number, Z: number }
+export type Spot = { x: number, y: number, z: number, radius: number, colour: string, strength: number, light: boolean?, lamp: boolean?, to: { x: number, z: number, radius: number }? }
+
+local MOST = 16
+local DARK, PALE = "#05171F", "#6F8F98" -- they tint the water (the sea's own agreed dark blue-green, never black); every other colour here shines
+local LIGHTS = { first = 0.12, last = 0.72, eye = 0.82, rise = 0.12, radius = 19, eyeRadius = 24, strength = 0.5 } -- shares of the warning
+-- Lotan's outline: studs behind the nose, half width there, strength. Measured on the sculpt from straight above (project file leviathans/models/lotan-from-above).
+local LOTAN = {
+	line = { { 0, 12, 1 }, { 90, 19, 1 }, { 190, 24, 0.97 }, { 300, 30, 0.92 }, { 440, 28, 0.86 }, { 580, 24, 0.78 }, { 740, 18, 0.7 }, { 900, 11, 0.62 }, { 1080, 3, 0.55 } },
+	snout = 30, -- the first piece of her back lies this far behind her nose; without it the head swims ahead of its own dark
+	shines = { first = 190, apart = 170, side = 15, radius = 26, strength = 0.2 }, -- four soft gleams along one flank, so she is a body and not a stripe
+	sway = 62, wave = 0.0062, beat = 0.785, -- one bend about as long as she is, eight seconds from head to tail
+	lights = 5, first = 70, apart = 130, eye = 34,
+}
+local Below = {}
+
+local function woken(warn: number, at: number): number
+	return math.clamp((warn - at) / LIGHTS.rise, 0, 1)
+end
+
+local function row(add, places: { Place }, warn: number, colour: string, eye: Place?, lamps: boolean?)
+	for i, p in places do
+		local at = LIGHTS.first + (LIGHTS.last - LIGHTS.first) * (i - 1) / math.max(#places - 1, 1)
+		add(p, LIGHTS.radius * (0.85 + 0.3 * math.sin(i * 2.4)), colour, LIGHTS.strength * woken(warn, at), nil, lamps)
+	end
+	if eye then
+		add(eye, LIGHTS.eyeRadius, colour, 0.8 * woken(warn, LIGHTS.eye))
+	end
+end
+
+-- the place `far` studs behind her nose, `side` studs out from the middle
+local function along(back: { Place }, far: number, side: number): Place
+	local seg, before = 1, 0
+	local a, b, long
+	repeat
+		a, b = back[seg], back[seg + 1]
+		long = math.max(math.sqrt((b.X - a.X) ^ 2 + (b.Z - a.Z) ^ 2), 0.01)
+		local inside = far <= before + long or seg >= #back - 1
+		if not inside then
+			before += long
+			seg += 1
+		end
+	until inside
+	local k = (far - before) / long
+	return { X = a.X + (b.X - a.X) * k - (b.Z - a.Z) / long * side, Y = a.Y + (b.Y - a.Y) * math.min(k, 1), Z = a.Z + (b.Z - a.Z) * k + (b.X - a.X) / long * side }
+end
+
+-- strongest in the middle and weak at both ends, so the rest of her sinks into the colour of the water
+local function hill(add, back: { Place }, n: number, radius: number, strength: number)
+	for i = 1, n do
+		local u = (i - 1) / math.max(n - 1, 1)
+		local p = back[math.clamp(math.floor((0.05 + 0.9 * u) * #back + 0.5), 1, math.max(#back, 1))]
+		if p then
+			add(p, radius * (0.8 + 0.4 * math.sin(math.pi * u)), DARK, strength * (0.35 + 0.65 * math.sin(math.pi * u)))
+		end
+	end
+end
+
+local function some(zones: { [string]: Place }, prefix: string, first: number, last: number, step: number): { Place }
+	local list = {}
+	for i = first, last, step do
+		if zones[prefix .. i] then
+			table.insert(list, zones[prefix .. i])
+		end
+	end
+	return list
+end
+
+local draw: { [string]: (any, { Place }, { [string]: Place }, number, number) -> () } = {}
+
+-- her true outline, eight strokes from the nose to the tail and four gleams on her flank, with one slow bend running through it
+function draw.Lotan(add, back, _zones, t, warn)
+	if #back < 2 then
+		return
+	end
+	local function at(far: number, side: number): Place
+		return along(back, far - LOTAN.snout, side + LOTAN.sway * (0.25 + 0.75 * math.min(far / 1000, 1)) * math.sin(t * LOTAN.beat - far * LOTAN.wave))
+	end
+	for i = 1, #LOTAN.line - 1 do
+		local a, b = LOTAN.line[i], LOTAN.line[i + 1]
+		local q = at(b[1], 0)
+		add(at(a[1], 0), a[2], DARK, a[3], { x = q.X, z = q.Z, radius = b[2] })
+	end
+	local gleam = LOTAN.shines
+	for i = 0, 3 do
+		add(at(gleam.first + i * gleam.apart, gleam.side), gleam.radius, PALE, gleam.strength)
+	end
+	local flank = {}
+	for i = 0, LOTAN.lights - 1 do
+		table.insert(flank, at(LOTAN.first + i * LOTAN.apart, 20))
+	end
+	row(add, flank, warn, "#C9D2FF", at(LOTAN.eye, 9), true)
+end
+
+-- the sea goes dark over a whole hill, its shore lights up
+function draw.Kishar(add, back, _zones, _t, warn)
+	hill(add, back, 5, 150, 0.8)
+	if #back >= 2 then
+		local shore = {}
+		for i = 1, 7 do
+			table.insert(shore, along(back, i * 40, 95))
+		end
+		row(add, shore, warn, "#BFE6DD", along(back, 6, 20))
+	end
+end
+
+-- a paler patch straight below that grows; a ring of lights closes round it
+function draw.Shaqum(add, back, zones, _t, warn)
+	local dish = zones.dish or back[1]
+	if dish then
+		add(dish, 105, DARK, 0.6)
+		add(dish, 50 + 30 * warn, PALE, 0.25 + 0.25 * warn)
+		local ring = {}
+		for i = 1, 10 do
+			local a = i / 10 * 2 * math.pi
+			table.insert(ring, { X = dish.X + math.cos(a) * 62, Y = dish.Y, Z = dish.Z + math.sin(a) * 62 })
+		end
+		row(add, ring, warn, "#9FD8E8", dish)
+	end
+end
+
+-- two lamps, as if a harbour lay down there. They go out first; then the arms show where they are.
+function draw.Nuru(add, back, zones, t, warn)
+	for i, id in { "lantern1L", "lantern1R" } do
+		if zones[id] then
+			add(zones[id], 28, "#7FE6D8", (0.42 + 0.06 * math.sin(t * 0.7 + i * 2)) * math.clamp(1.2 - warn * 4, 0, 1))
+		end
+	end
+	hill(add, back, 4, 80, 0.35 + 0.55 * warn)
+	local arms = {}
+	for i = 1, #back, math.max(1, math.floor(#back / 7)) do
+		if #arms < 7 then
+			table.insert(arms, back[i])
+		end
+	end
+	row(add, arms, warn, "#7FE6D8", nil)
+end
+
+-- the water darkens in a ring round the ship; every second stone lights up in turn, the throat last
+function draw.Labbu(add, _back, zones, _t, warn)
+	local waking = warn > LIGHTS.first
+	for _, p in some(zones, "stone", 1, 13, waking and 2 or 1) do
+		add(p, waking and 44 or 34, DARK, 0.75)
+	end
+	row(add, some(zones, "stone", 2, 13, 2), warn, "#C9F2E6", zones.throat)
+end
+
+function Below.spots(kindId: string, back: { any }, zones: { [string]: any }, t: number, warn: number): { Spot }
+	local list: { Spot } = {}
+	local drawn = 0
+	local fn = draw[kindId]
+	if fn then
+		fn(function(p: Place, radius: number, colour: string, strength: number, to: any?, lamp: boolean?)
+			if (lamp or drawn < MOST) and strength > 0.02 then
+				drawn += lamp and 0 or 1
+				table.insert(list, { x = p.X, y = p.Y, z = p.Z, radius = radius, colour = colour, strength = math.clamp(strength, 0, 1), light = colour ~= DARK and colour ~= PALE, lamp = lamp, to = to })
+			end
+		end, back, zones, t, warn)
+	end
+	return list
+end
+
+return Below
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.GoddessStage', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: her blessing as pure motion: where every coil, eye, the swimmer and the light are at second t of the scene (0 to 14). Nothing here touches the game.
+-- Dependencies: none. Same numbers as the film (project file leviathans/round-3, scene `blessing`); offline-tests/goddess_test.py holds both against each other.
+-- Public: Seconds, Tilt; coils(t) -> { { mesh, near (no farther off than she is), places, aims, ups } }, eyes(t) -> { { near, at, back, size, yaw, pitch, open } }, head(t), swimmer(t), light(t) -> at, strength.
+--   Space of the scene: the eye of the viewer at 0,0,0 looking along +z with y up, so the right of the picture is -x.
+
+local Stage = { Seconds = 14, Tilt = 50 }
+type V = vector
+local vec, dot, cross = vector.create, vector.dot, vector.cross
+local unit, long = vector.normalize, vector.magnitude
+
+local TY = math.tan(math.rad(Stage.Tilt / 2))
+local TX = TY * 16 / 9
+local JOINTS = 24 -- bones of one coil
+local THICK = 1.35 -- how much bigger than its model a coil is laid
+local LENGTH = 1960 * THICK
+local RADIUS = { L = 98 * THICK, M = 78 * THICK, S = 58 * THICK } -- the three thicknesses there are models of
+local REACH = 33 -- how far an eye of size 1 pushes the coils apart
+
+local function smooth(u: number): number
+	u = math.clamp(u, 0, 1)
+	return u * u * u * (u * (u * 6 - 15) + 10)
+end
+local function lerp(a: number, b: number, k: number): number
+	return a + (b - a) * k
+end
+-- a value that rests at each key and eases between them: { second, value, second, value, ... }
+local function key(t: number, k: { number }): number
+	if t <= k[1] then
+		return k[2]
+	end
+	for i = 3, #k, 2 do
+		if t < k[i] then
+			return lerp(k[i - 1], k[i + 1], smooth((t - k[i - 2]) / (k[i] - k[i - 2])))
+		end
+	end
+	return k[#k]
+end
+Stage.key = key
+
+-- a place in the picture: right and up from -1 to 1, and how far off
+local function at(right: number, up: number, far: number): V
+	return vec(-right * far * TX, up * far * TY, far)
+end
+
+---------------------------------------------------------------------- paths
+
+type Path = { p: { V }, s: { number }, long: number }
+
+-- lengths along a row of points
+local function measure(p: { V }): Path
+	local s = table.create(#p, 0)
+	for i = 2, #p do
+		s[i] = s[i - 1] + long(p[i] - p[i - 1])
+	end
+	return { p = p, s = s, long = s[#p] }
+end
+
+-- a soft curve through a few points (centripetal, as in the film), cut into short pieces
+local function curve(list: { V }): Path
+	local out = { list[1] }
+	for i = 1, #list - 1 do
+		local b, c = list[i], list[i + 1]
+		local a, d = list[i - 1] or (b * 2 - c), list[i + 2] or (c * 2 - b)
+		local ab, bc, cd = math.sqrt(math.max(long(b - a), 1e-4)), math.sqrt(long(c - b)), math.sqrt(math.max(long(d - c), 1e-4))
+		local m1 = ((b - a) / ab - (c - a) / (ab + bc) + (c - b) / bc) * bc
+		local m2 = ((c - b) / bc - (d - b) / (bc + cd) + (d - c) / cd) * bc
+		for k = 1, 40 do
+			local u = k / 40
+			local u2, u3 = u * u, u * u * u
+			table.insert(out, b * (2 * u3 - 3 * u2 + 1) + m1 * (u3 - 2 * u2 + u) + c * (3 * u2 - 2 * u3) + m2 * (u3 - u2))
+		end
+	end
+	return measure(out)
+end
+
+-- the point `s` studs along; past the ends it goes straight on. `from` = where the last search ended, so a walk along the path is cheap.
+local function along(path: Path, s: number, from: number?): (V, number)
+	local p, l = path.p, path.s
+	local n = #p
+	if s <= 0 then
+		return p[1] + unit(p[2] - p[1]) * s, 1
+	elseif s >= path.long then
+		return p[n] + unit(p[n] - p[n - 1]) * (s - path.long), n - 1
+	end
+	local i = from or 1
+	while l[i + 1] < s do
+		i += 1
+	end
+	return p[i] + (p[i + 1] - p[i]) * ((s - l[i]) / (l[i + 1] - l[i])), i
+end
+
+---------------------------------------------------------------------- her body
+
+-- Two coils lie against each other along `line`; where they part, an eye looks out: the coils are its lids. eyes: right, up, size, second it opens, second it blinks.
+type Pair = { upper: string, lower: string, side: boolean?, near: boolean?, line: { V }, eyes: { { number } } }
+local SEAMS: { Pair } = {
+	{ upper = "L", lower = "L", line = { at(-1.75, 0.48, 1080), at(-1.22, 0.5, 1010), at(-0.72, 0.34, 1000), at(-0.4, -0.1, 1040), at(0, -0.62, 1100) }, eyes = { { -0.8, 0.4, 2.2, 4.3, 7.9 }, { -0.46, -0.02, 1.2, 6.3, 8.6 } } },
+	{ upper = "M", lower = "S", line = { at(-1.6, 1.12, 1560), at(-1.05, 0.78, 1500), at(-0.52, 0.86, 1480), at(-0.05, 1.25, 1500) }, eyes = { { -0.8, 0.8, 1.7, 5, 8.2 }, { -0.22, 1, 1.1, 7, 9 } } },
+	{ upper = "M", lower = "M", side = true, line = { at(1.3, 1.7, 980), at(1, 0.95, 960), at(0.8, 0.2, 950), at(0.86, -0.45, 960), at(1.1, -1.2, 980) }, eyes = { { 0.8, 0.16, 1.9, 4.9, 9.9 }, { 0.86, -0.46, 1.1, 6.7, 8.4 } } },
+	{ upper = "L", lower = "M", near = true, line = { at(-1.7, -0.85, 820), at(-0.95, -0.62, 790), at(-0.25, -0.98, 780), at(0.5, -0.84, 780), at(1.15, -1.12, 800) }, eyes = { { -0.88, -0.62, 1.9, 5.6, 8.8 }, { 0.52, -0.84, 1.35, 5.2, 7.7 } } },
+	{ upper = "S", lower = "S", line = { at(-0.05, 1.35, 1680), at(0.42, 0.8, 1640), at(0.98, 0.74, 1620), at(1.7, 0.46, 1650) }, eyes = { { 0.44, 0.79, 1.4, 5.9, 9.3 }, { 0.88, 0.74, 1.9, 6.1, 8.1 } } },
+	{ upper = "S", lower = "S", line = { at(-1.5, -0.42, 2000), at(-0.55, -0.16, 1980), at(0.1, 0.1, 1960), at(0.68, 0.16, 1940), at(1.5, -0.16, 1960) }, eyes = { { 0.6, 0.15, 1.3, 6.5, 8.5 }, { -0.72, -0.2, 1.3, 7.2, 9.2 } } },
+}
+-- Single coils cross in front of them and behind: roll, studs it slides and from which second.
+type Single = { mesh: string, near: boolean?, roll: number, slide: number, from: number, line: { V } }
+local SINGLES: { Single } = {
+	{ mesh = "M", near = true, roll = 2.2, slide = 90, from = 1, line = { at(-1.35, 1.5, 720), at(-1.13, 0.95, 700), at(-1.26, 0.35, 690), at(-1.75, -0.05, 680) } },
+	{ mesh = "S", near = true, roll = -1.8, slide = -80, from = 2, line = { at(1.75, -0.22, 690), at(1.22, -0.62, 680), at(0.98, -1.02, 680), at(1.05, -1.6, 700) } },
+	{ mesh = "L", roll = 1.7, slide = -110, from = 2.2, line = { at(1.75, 1.25, 1290), at(1.02, 0.62, 1260), at(0.58, 0.02, 1260), at(0.4, -0.45, 1270), at(0.75, -0.95, 1280), at(1.2, -1.5, 1290) } },
+	{ mesh = "L", roll = 2, slide = 80, from = 0.6, line = { at(-0.8, -1.5, 1270), at(-0.42, -0.62, 1260), at(-0.6, 0.1, 1255), at(-0.98, 0.6, 1260), at(-1.15, 1.5, 1280) } },
+	{ mesh = "L", roll = 1.6, slide = 100, from = 1.6, line = { at(-1.8, 0.55, 2350), at(-0.6, 0.4, 2300), at(0.22, 0.62, 2300), at(1.1, 0.22, 2300), at(1.8, 0.55, 2350) } },
+	{ mesh = "M", roll = -2, slide = -90, from = 2.7, line = { at(-0.25, -1.5, 1720), at(0.02, -0.62, 1690), at(0.58, -0.32, 1680), at(1.22, -0.52, 1690), at(1.8, -0.3, 1700) } },
+	{ mesh = "S", roll = 1.9, slide = -60, from = 3.6, line = { at(-1.8, -0.15, 1380), at(-1.15, -0.38, 1300), at(-0.72, -0.95, 1290), at(-0.3, -1.5, 1300) } },
+	{ mesh = "S", roll = 2.1, slide = 60, from = 2, line = { at(-0.62, 1.6, 1950), at(-0.22, 0.72, 1950), at(0.12, 0.3, 2140), at(0.7, -0.1, 2180), at(1.05, -0.75, 2100), at(1.2, -1.5, 2000) } },
+}
+local LID = 1.45 -- roll of a coil that is a lid: its pale edge lies along the seam
+local STEPS = 44
+
+type Eye = { s0: number, size: number, wide: number, opens: number, blinks: number, n: number }
+type Seam = { path: Path, s: { number }, c: { V }, n: { V }, eyes: { Eye }, sway: number, roll: number, turns: { number } }
+
+local function framed(path: Path, s: number, side: boolean?): (V, V, V)
+	local c = along(path, s)
+	local d = unit(along(path, s + 6) - along(path, s - 6))
+	local v = unit(c)
+	local n = unit(cross(d, v))
+	if side and n.x > 0 or not side and n.y < 0 then
+		n = -n
+	end
+	return c, n, v
+end
+
+local seams: { Seam } = {}
+for i, def in SEAMS do
+	local path = curve(def.line)
+	local seam: Seam = { path = path, s = {}, c = {}, n = {}, eyes = {}, turns = {}, sway = (i - 1) * 1.7, roll = LID + 0.12 * math.sin((i - 1) * 2.3) }
+	for k = 0, STEPS do
+		local s = path.long * (k / STEPS * 1.2 - 0.1)
+		seam.s[k + 1] = s
+		seam.c[k + 1], seam.n[k + 1] = framed(path, s, def.side)
+	end
+	for k, e in def.eyes do
+		local best, s0 = math.huge, 0
+		for j = 0, 200 do
+			local c = along(path, path.long * j / 200)
+			local off = (-c.x / c.z / TX - e[1]) ^ 2 + ((c.y / c.z / TY - e[2]) * 0.56) ^ 2
+			if off < best then
+				best, s0 = off, path.long * j / 200
+			end
+		end
+		table.insert(seam.eyes, { s0 = s0, size = e[3], wide = math.max(80, 0.9 * math.sqrt(2 * e[3] * 42 * math.max(RADIUS[def.upper], RADIUS[def.lower]))), opens = e[4], blinks = e[5], n = (i - 1) * 2 + k - 1 })
+	end
+	table.insert(seams, seam)
+end
+local singles = {}
+for i, def in SINGLES do
+	singles[i] = curve(def.line)
+end
+
+-- The eye pushes its lids apart, slowly, stops half way, then all the way. Now and then they press shut for a moment.
+local function opened(e: Eye, t: number): number
+	local to, shut = e.opens, e.n % 3 == 0 and 1 or 0.12
+	return key(t, { to - 0.5, 0, to + 0.5, 0.55, to + 0.9, 0.48, to + 1.7, 1, e.blinks, 1, e.blinks + 0.13, shut, e.blinks + 0.42, 1, 11.4 + e.n * 0.12, 1, 12.2 + e.n * 0.12, 0 })
+end
+-- An opening is as long as its lids need: bent tighter than a coil is thick, the skin would fold over itself.
+local function gap(seam: Seam, s: number, open: { number }): number
+	local g = -4
+	for i, e in seam.eyes do
+		if open[i] > 0 then
+			g += open[i] * e.size * REACH * math.exp(-((s - e.s0) / e.wide) ^ 2)
+		end
+	end
+	return g
+end
+local function wave(seam: Seam, s: number, t: number): number
+	return 13 * math.sin(t * 0.6 - s * 0.0045 + seam.sway)
+end
+
+export type Coil = { mesh: string, near: boolean, places: { V }, aims: { V }, ups: { V } }
+
+-- lays the bones along the path; every bone looks along it, and none is twisted against the one before
+local function lay(mesh: string, near: boolean?, roll: number, place: (number) -> V): Coil
+	local places: { V }, aims: { V }, ups: { V } = {}, {}, {}
+	for i = 1, JOINTS do
+		places[i] = place(((i - 1) / (JOINTS - 1) - 0.5) * LENGTH)
+	end
+	local u = vec(0, 1, 0)
+	local c, s = math.cos(roll), math.sin(roll)
+	for i = 1, JOINTS do
+		local a = unit(places[math.min(i + 1, JOINTS)] - places[math.max(i - 1, 1)])
+		u = unit(u - a * dot(u, a))
+		aims[i] = a
+		ups[i] = u * c - cross(u, a) * s
+	end
+	return { mesh = mesh, near = near == true, places = places, aims = aims, ups = ups }
+end
+
+function Stage.coils(t: number): { Coil }
+	local list = {}
+	for i, def in SINGLES do
+		local path, slid, from = singles[i], key(t, { def.from, 0, def.from + 4.4, 1, def.from + 5.4, 0.97 }) * def.slide, 1
+		table.insert(list, lay(def.mesh, def.near, def.roll, function(s)
+			local p
+			p, from = along(path, path.long * 0.5 + s + slid, from)
+			return p + vec(0, 16 * math.sin(t * 0.55 - s * 0.004 + def.roll), 0)
+		end))
+	end
+	for i, seam in seams do
+		local def, open = SEAMS[i], {}
+		for k, e in seam.eyes do
+			open[k] = opened(e, t)
+		end
+		for lid = 1, 2 do
+			local mesh, sign, wide = lid == 1 and def.upper or def.lower, lid == 1 and 1 or -1, lid == 1 and 1.28 or 0.72
+			local r, pts: { V }, before = RADIUS[mesh] * 0.93, {}, 0
+			for k = 1, STEPS + 1 do
+				local s = seam.s[k]
+				pts[k] = seam.c[k] + seam.n[k] * (wave(seam, s, t) + sign * (r + gap(seam, s, open) * wide))
+				if k > 1 and s <= seam.eyes[1].s0 then
+					before += long(pts[k] - pts[k - 1])
+				end
+			end
+			-- one bone of the coil always lies right beside the first eye, so the lid bends where it should
+			local path, step, from = measure(pts), LENGTH / (JOINTS - 1), 1
+			local shift = before - path.long * 0.5 + step * 0.5
+			seam.turns[lid] = seam.turns[lid] or math.floor(shift / step) -- counted once: counted anew, the skin would leap by a whole bone
+			shift -= seam.turns[lid] * step
+			table.insert(list, lay(mesh, def.near, sign * seam.roll, function(s)
+				local p
+				p, from = along(path, path.long * 0.5 + s + shift, from)
+				return p
+			end))
+		end
+	end
+	return list
+end
+
+local LOOKED = at(0.4, -0.4, 430) -- where her eyes meet: a little before the swimmer
+
+export type Look = { near: boolean, at: V, back: V, size: number, yaw: number, pitch: number, open: number }
+
+-- The eyeballs lie behind the seams, the largest deeper, or its back would push through a lid. They open looking past the swimmer, wait, and find them a moment late, a little too far first.
+function Stage.eyes(t: number): { Look }
+	local list = {}
+	for i, seam in seams do
+		local def, open = SEAMS[i], {}
+		for k, e in seam.eyes do
+			open[k] = opened(e, t)
+		end
+		local thin = math.min(RADIUS[def.upper], RADIUS[def.lower])
+		for k, e in seam.eyes do
+			local c, n, v = framed(seam.path, e.s0, def.side)
+			local size = e.size * 2.15
+			local p = c + n * (wave(seam, e.s0, t) + gap(seam, e.s0, open) * 0.28) + v * (size * 30 + thin + math.max(0, e.size - 1.9) * 180)
+			local back = -v
+			local right = unit(cross(vec(0, 1, 0), back))
+			local up = cross(back, right)
+			local f = unit(LOOKED - p)
+			local found = e.opens + 1.35 + (e.n * 0.61) % 1.1
+			local k2 = key(t, { found, 0, found + 0.22, 1.12, found + 0.5, 1 })
+			local past = (e.n % 2 == 1 and -1 or 1) * 0.42 + 0.05 * math.sin(t * 0.9 + e.n)
+			table.insert(list, {
+				near = def.near == true, at = p, back = back, size = size, open = open[k],
+				yaw = math.clamp(lerp(past, math.atan2(dot(f, right), dot(f, back)), k2), -0.62, 0.62),
+				pitch = math.clamp(lerp((e.n % 3 - 1) * 0.22, -math.asin(math.clamp(dot(f, up), -1, 1)), k2), -0.45, 0.45),
+			})
+		end
+	end
+	return list
+end
+
+function Stage.swimmer(t: number): (V, number, number)
+	return at(0.4, -0.4, 96) + vec(0, key(t, { 0, -3, 4, 0, 9, 1.2 }), 0), key(t, { 0, 0.7, 5, 0.25 }), key(t, { 0, -1.15, 5.4, -0.62, 8, -0.7 })
+end
+
+-- the light she gives: it leaves her mouth and comes down to the swimmer
+function Stage.light(t: number, mouth: V): (V, number)
+	local to = Stage.swimmer(t)
+	return mouth + (to - mouth) * key(t, { 5.6, 0.12, 9.2, 0.9 }), key(t, { 5.4, 0, 7.8, 1 })
+end
+
+return Stage
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.GoddessPose', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: her movement at a blessing, baked from the film by model/game/pose.py. Data only; do not edit by hand.
+-- Dependencies: none. GoddessScene.lua plays it.
+-- Public: Step, Keys, Size, Place (nine numbers of her turn, row by row), At (where she stands at every key), Joints { name, mean turn x y z, reach }, Steps (one byte per joint and axis, key after key, base64).
+
+return {
+	Step = 0.5,
+	Keys = 29,
+	Size = 2.15,
+	Place = { -0.3515, -0.2767, -0.8944, 0, 0.9553, -0.2955, 0.9362, -0.1039, -0.3358 },
+	At = { vector.create(477.40, -1032.17, 1084.88), vector.create(476.91, -1032.69, 1084.02), vector.create(470.15, -1040.69, 1071.39), vector.create(453.12, -1061.32, 1037.72), vector.create(429.26, -1091.45, 984.87), vector.create(405.43, -1123.66, 922.08), vector.create(387.18, -1150.86, 861.86), vector.create(376.28, -1169.19, 815.90), vector.create(371.48, -1178.25, 790.97), vector.create(370.43, -1180.39, 784.87), vector.create(370.45, -1180.43, 784.85), vector.create(370.47, -1180.45, 784.85), vector.create(370.48, -1180.47, 784.86), vector.create(370.49, -1180.48, 784.86), vector.create(370.49, -1180.47, 784.86), vector.create(370.48, -1180.47, 784.86), vector.create(370.48, -1180.47, 784.87), vector.create(370.48, -1180.47, 784.87), vector.create(370.46, -1180.45, 784.87), vector.create(370.44, -1180.43, 784.87), vector.create(370.42, -1180.40, 784.86), vector.create(370.40, -1180.39, 784.86), vector.create(370.39, -1180.37, 784.85), vector.create(370.39, -1180.37, 784.85), vector.create(370.40, -1180.38, 784.85), vector.create(370.40, -1180.38, 784.85), vector.create(370.40, -1180.38, 784.85), vector.create(370.41, -1180.40, 784.85), vector.create(370.44, -1180.43, 784.86) },
+	Joints = {
+	{ "spine0", 0.0001082, -3.941e-05, 0.000217, 0.001417 },
+	{ "spine1", 0.02713, -0.0001001, 0.0005059, 0.003086 },
+	{ "spine2", 0.04056, -0.0001104, 0.0005352, 0.003766 },
+	{ "spine3", 0.0405, -0.0001163, 0.0005619, 0.004506 },
+	{ "spine4", 0.03478, -0.0001474, 0.0005837, 0.02508 },
+	{ "spine5", 0.007337, -0.000146, 0.0006122, 0.02555 },
+	{ "spine6", -0.006424, 0.00581, 0.0007432, 0.02593 },
+	{ "spine7", -0.03327, 0.005815, 0.0006723, 0.02585 },
+	{ "spine8", 0.04243, 0.005764, 0.0009612, 0.0257 },
+	{ "spine9", 0.04964, 0.005763, 0.0009895, 0.02544 },
+	{ "spine10", 0.04986, 0.005783, 0.0009923, 0.02522 },
+	{ "spine11", 0.05, 0.005798, 0.001007, 0.02493 },
+	{ "spine12", 0.04676, 0.005814, 0.001008, 0.0246 },
+	{ "spine13", 0.04367, 0.005845, 0.001003, 0.02411 },
+	{ "spine14", 0.0329, 0.005865, 0.000931, 0.01631 },
+	{ "spine15", 0.02938, 0.005871, 0.0009391, 0.01643 },
+	{ "spine16", 0.02589, 0.005889, 0.00095, 0.01652 },
+	{ "spine17", 0.02243, 0.005901, 0.0009643, 0.0166 },
+	{ "spine18", 0.02241, 0.005892, 0.0009977, 0.01668 },
+	{ "spine19", 0.02238, 0.005893, 0.001018, 0.01674 },
+	{ "spine20", 0.02239, -0.0002142, 0.00104, 0.008607 },
+	{ "spine21", 0.02244, -0.0002193, 0.001065, 0.008809 },
+	{ "spine22", -0.03909, -0.0001907, 0.001098, 0.009047 },
+	{ "spine23", -0.03912, -0.0001949, 0.001124, 0.009251 },
+	{ "spine24", -0.03911, -0.0002027, 0.001164, 0.009455 },
+	{ "spine25", -0.03907, -0.0002093, 0.001189, 0.009652 },
+	{ "spine26", -0.03909, -0.0002134, 0.001214, 0.009871 },
+	{ "spine27", -0.03912, -0.0002174, 0.00124, 0.01007 },
+	{ "spine28", -0.03912, -0.0002212, 0.001266, 0.01027 },
+	{ "spine29", 0.001288, -0.0002525, 0.001262, 0.01033 },
+	{ "spine30", 0.001136, -0.0002487, 0.001238, 0.01037 },
+	{ "spine31", 0.0009305, -0.0002567, 0.001275, 0.0104 },
+	{ "spine32", 0.0007942, -0.0002643, 0.001314, 0.01047 },
+	{ "spine33", 0.0008686, -0.0002675, 0.001329, 0.0107 },
+	{ "back0L0", 0.04212, 0.0005728, -0.0002424, 0.07798 },
+	{ "back0L1", 0.04032, 0.00204, -0.00104, 0.1367 },
+	{ "back0L2", 0.02465, 0.002618, -0.003793, 0.16 },
+	{ "back0L3", 0.004205, 0.003242, -0.01427, 0.1683 },
+	{ "back0L4", -0.005665, 0.00456, -0.01826, 0.1538 },
+	{ "back0R0", 0.0407, 7.043e-05, 0.001054, 0.07932 },
+	{ "back0R1", 0.03507, 0.0006838, 0.004456, 0.1237 },
+	{ "back0R2", 0.02026, 0.0009966, 0.006422, 0.1354 },
+	{ "back0R3", -0.002083, 0.001759, 0.01799, 0.1362 },
+	{ "back0R4", -0.001299, 0.001774, 0.02188, 0.1637 },
+	{ "back1R0", 0.3527, 0.0001991, 0.0008913, 0.02366 },
+	{ "back1R1", 0.3596, 0.0005873, 0.0009087, 0.06489 },
+	{ "back1R2", 0.01917, 5.732e-05, -0.000413, 0.07191 },
+	{ "back1R3", 0.02272, -0.001553, -0.0002758, 0.08477 },
+	{ "back1R4", 0.02627, -0.001622, -0.0001686, 0.09743 },
+	{ "back1R5", 0.01818, -0.00166, -0.0003352, 0.09836 },
+	{ "back1R6", 0.006036, -0.001674, -0.0001779, 0.09634 },
+	{ "back1L0", 0.3461, -0.001251, 0.002468, 0.0275 },
+	{ "back1L1", 0.3383, -0.004599, 0.006414, 0.08089 },
+	{ "back1L2", 0.008612, -0.004625, 0.008823, 0.09041 },
+	{ "back1L3", 0.01761, -0.006017, 0.01048, 0.1083 },
+	{ "back1L4", 0.02157, -0.003604, 0.004499, 0.1189 },
+	{ "back1L5", 0.02484, -0.004489, 0.0079, 0.1393 },
+	{ "back2R0", 0.001181, 0.0003712, -0.001854, 0.02566 },
+	{ "back2R1", -0.003602, 0.0005647, -0.005024, 0.08234 },
+	{ "back2R2", -0.005595, 0.0005313, -0.01112, 0.1042 },
+	{ "back2R3", -0.006509, 0.0009436, -0.02946, 0.1249 },
+	{ "back2R4", -0.002527, 0.0005994, -0.0341, 0.1508 },
+	{ "back2R5", 0.003883, 9.775e-05, -0.03887, 0.1799 },
+	{ "armL0", 0.01899, 0.347, 0.001593, 0.3221 },
+	{ "armL1", 0.01188, -0.0003173, -0.004905, 0.2984 },
+	{ "armL2", 0.03951, -0.00234, -0.002196, 0.3246 },
+	{ "armL3", 0.02317, -0.00151, 0.003752, 0.1982 },
+	{ "armL4", 0.0185, -0.002931, 0.0103, 0.2275 },
+	{ "fL00", -0.05734, -0.001623, 0.001977, 0.1216 },
+	{ "fL01", -0.03447, -0.00128, 0.005699, 0.3393 },
+	{ "fL02", -0.04897, -0.001544, -0.02865, 0.4808 },
+	{ "fL10", -0.04319, 0.000131, -8.718e-05, 0.0997 },
+	{ "fL11", -0.04012, 0.003144, 0.01629, 0.2692 },
+	{ "fL12", -0.04065, 0.009749, 0.03806, 0.3625 },
+	{ "fL20", -0.05912, 0.001707, -0.005237, 0.1281 },
+	{ "fL21", -0.07852, 0.0002297, -0.033, 0.3299 },
+	{ "fL22", -0.1183, -0.001969, -0.05182, 0.3863 },
+	{ "fL30", -0.02728, -0.001353, -0.002315, 0.08566 },
+	{ "fL31", -0.06939, 0.002396, -0.02268, 0.2822 },
+	{ "fL32", -0.0336, 0.008817, -0.03911, 0.3963 },
+	{ "armR0", 0.02983, -0.3473, -0.00694, 0.3168 },
+	{ "armR1", 0.04693, -0.0001962, -0.002084, 0.3465 },
+	{ "armR2", 0.03719, -0.002763, 0.0001675, 0.3747 },
+	{ "armR3", 0.003034, -0.003113, -0.008035, 0.2442 },
+	{ "fR00", -0.05916, 0.001401, -0.008398, 0.1016 },
+	{ "fR01", -0.03304, -0.006821, -0.04154, 0.2524 },
+	{ "fR02", 0.05233, 0.01608, -0.05897, 0.3767 },
+	{ "fR10", -0.03281, -0.0008537, 4.465e-05, 0.09617 },
+	{ "fR11", -0.03997, 0.004603, 0.0005242, 0.2696 },
+	{ "fR12", -0.01543, -0.00441, 0.0001271, 0.3625 },
+	{ "fR20", -0.01787, -0.001738, 0.003076, 0.08265 },
+	{ "fR21", -0.02893, 0.001337, 0.01989, 0.2702 },
+	{ "fR22", 0.02413, 0.005236, 0.03016, 0.4281 },
+	{ "fR30", -0.04513, 0.001692, 0.0003518, 0.1229 },
+	{ "fR31", -0.002745, 0.004318, 0.005017, 0.325 },
+	{ "fR32", 0.007296, 0.004856, 0.03151, 0.4453 },
+	{ "hornL0", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornL1", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornL2", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornL3", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "mouthL00", -0.05262, -0.0006803, -0.0004358, 0.183 },
+	{ "mouthL01", -0.0145, -0.003238, -0.003784, 0.1814 },
+	{ "mouthL10", -0.04492, -0.0006752, -0.0004875, 0.1628 },
+	{ "mouthL11", -0.008905, 0.001835, 0.00181, 0.132 },
+	{ "mouthL12", -0.033, 0.001505, -0.01065, 0.1847 },
+	{ "mouthL20", -0.05913, 0.0009331, 0.0003284, 0.1822 },
+	{ "mouthL21", -0.01456, 0.005337, 0.0001556, 0.1408 },
+	{ "mouthL22", -0.01128, 0.006728, -0.0006854, 0.1778 },
+	{ "mouthL30", -0.04464, 0.0003017, -3.092e-05, 0.1609 },
+	{ "mouthL31", -0.0003759, -0.007326, -0.009643, 0.1477 },
+	{ "mouthL32", -0.008206, -0.007239, -0.007055, 0.1928 },
+	{ "mouthL40", -0.03947, -0.0009724, -0.001541, 0.1677 },
+	{ "mouthL41", -0.03319, -0.007718, -0.003652, 0.2371 },
+	{ "mouthL50", -0.05593, -0.00055, 0.001601, 0.183 },
+	{ "mouthL51", 0.007004, 0.01116, -0.006164, 0.1889 },
+	{ "mouthL60", -0.05849, -0.002502, -0.0007523, 0.184 },
+	{ "mouthL61", -0.04323, -0.01398, -0.01034, 0.2088 },
+	{ "mouthL70", -0.05887, -0.0001979, 0.002299, 0.1803 },
+	{ "mouthL71", -0.003324, 0.006387, -0.007594, 0.188 },
+	{ "whipL00", 0.002255, 0.005, -6.712e-05, 0.025 },
+	{ "whipL01", 0.004629, 0.007441, -0.0004193, 0.03173 },
+	{ "whipL02", 0.004624, 0.01478, -0.001813, 0.07246 },
+	{ "whipL03", 0.003437, 0.02054, 0.000976, 0.1256 },
+	{ "whipL04", 0.001296, 0.01879, 0.0004668, 0.1485 },
+	{ "whipL05", -0.003762, 0.01676, -0.008737, 0.17 },
+	{ "whipL06", -0.009412, 0.01565, -0.009629, 0.1847 },
+	{ "whipL07", -0.009732, 0.01633, -0.01041, 0.202 },
+	{ "whipL10", 0.00225, 0.005, -6.75e-05, 0.025 },
+	{ "whipL11", -0.0002396, 0.009238, -0.0001532, 0.02733 },
+	{ "whipL12", 0.0003195, 0.0173, -0.001256, 0.05623 },
+	{ "whipL13", 0.01258, 0.01934, -0.003742, 0.1132 },
+	{ "whipL14", 0.01916, 0.01788, -0.004957, 0.1356 },
+	{ "whipL15", 0.03207, 0.01741, -0.005638, 0.1619 },
+	{ "whipL16", 0.04892, 0.0175, -0.007029, 0.1703 },
+	{ "whipL17", 0.0441, 0.01823, -0.007297, 0.1953 },
+	{ "hornR0", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornR1", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornR2", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "hornR3", -2.041e-18, 4.494e-20, -1.015e-19, 1e-06 },
+	{ "mouthR00", -0.03645, 0.0005184, 0.002112, 0.1651 },
+	{ "mouthR01", -0.01082, 0.002675, 0.007832, 0.2145 },
+	{ "mouthR10", -0.05527, -0.002038, -0.001658, 0.1732 },
+	{ "mouthR11", -0.03019, -0.00643, 0.004701, 0.1512 },
+	{ "mouthR12", 0.001884, -0.007417, 0.006713, 0.1691 },
+	{ "mouthR20", -0.04963, 0.00048, -0.002721, 0.1655 },
+	{ "mouthR21", -0.01437, -0.001712, -0.006326, 0.1223 },
+	{ "mouthR22", -0.03029, -0.007326, -0.006118, 0.1665 },
+	{ "mouthR30", -0.04722, 0.0009705, 0.002034, 0.1673 },
+	{ "mouthR31", -0.001951, 0.007693, 0.006655, 0.1446 },
+	{ "mouthR32", -0.02418, 0.009873, 0.009824, 0.2006 },
+	{ "mouthR40", -0.059, -0.001331, 0.00122, 0.1875 },
+	{ "mouthR41", -0.002344, -0.0006253, 0.01201, 0.202 },
+	{ "mouthR50", -0.03584, -0.002346, 0.001637, 0.1619 },
+	{ "mouthR51", -0.016, 0.01089, 0.01201, 0.1793 },
+	{ "mouthR60", -0.03752, -0.001023, 0.0009017, 0.1586 },
+	{ "mouthR61", -0.01519, 0.009066, 0.0003682, 0.1824 },
+	{ "mouthR70", -0.03021, 0.0008064, -0.0002167, 0.1664 },
+	{ "mouthR71", 0.000167, 0.002468, 0.0006093, 0.2192 },
+	{ "whipR00", 0.002255, -0.005, 6.712e-05, 0.025 },
+	{ "whipR01", -0.0002268, -0.005142, -0.001184, 0.03259 },
+	{ "whipR02", -0.004985, -0.006446, -0.005924, 0.06184 },
+	{ "whipR03", 0.005126, -0.008895, -0.009675, 0.1048 },
+	{ "whipR04", 0.01502, -0.01083, -0.009199, 0.1216 },
+	{ "whipR05", 0.0298, -0.008948, -0.004667, 0.144 },
+	{ "whipR06", 0.03334, -0.005089, -0.005826, 0.1596 },
+	{ "whipR07", 0.03077, -0.002629, -0.006794, 0.1847 },
+	{ "whipR10", 0.00225, -0.005, 6.75e-05, 0.025 },
+	{ "whipR11", -0.0002142, -0.002935, 0.0002961, 0.02441 },
+	{ "whipR12", -0.005028, -0.002504, 0.001309, 0.06537 },
+	{ "whipR13", -0.006914, -0.006712, 0.002108, 0.1097 },
+	{ "whipR14", -0.003336, -0.000775, 0.002101, 0.122 },
+	{ "whipR15", 0.003837, -0.001443, 0.002188, 0.1402 },
+	{ "whipR16", 0.005621, -0.002337, 0.002445, 0.1567 },
+	{ "whipR17", 0.006359, -0.00408, 0.002777, 0.1719 },
+	{ "tail0", -0.0004189, -0.0004876, 0.0004465, 0.01397 },
+	{ "tail1", -0.00103, 3.427e-05, -1.433e-05, 0.03642 },
+	{ "tail2", -0.001129, 0.0001156, -0.0002519, 0.04207 },
+	{ "tail3", -0.001224, 0.001073, -0.001307, 0.04765 },
+	{ "tail4", -0.001319, 0.002792, -0.003023, 0.05315 },
+	{ "tail5", -0.003537, 0.003013, -0.003341, 0.06065 },
+	{ "tail6", -0.003992, 0.003223, -0.004315, 0.06625 },
+	{ "tail7", -0.00447, 0.003491, -0.00492, 0.0717 },
+	{ "tail8", -0.004622, 0.003771, -0.005455, 0.07733 },
+	{ "tail9", -0.004501, 0.003935, -0.005937, 0.08308 },
+	{ "tail10", -0.004663, 0.003729, -0.006371, 0.08903 },
+	{ "stalk0", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	{ "stalk1", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	{ "stalk2", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	{ "stalk3", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	{ "stalk4", 1.692e-17, 8.224e-18, -7.989e-18, 1e-06 },
+	} :: { { any } },
+	Steps = table.concat({
+	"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",
+	}),
+}
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.GoddessScene', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: shows her blessing over the whole screen: her coils slide past in the dark, eyes open between them, her head comes down to the swimmer and gives the light.
+-- Dependencies: GoddessStage (where everything is), GoddessPose (her own movement), CharacterPreview (copy of the swimmer), QualityService; models in ReplicatedStorage.SeaGoddess, filed by install_goddess_body.lua.
+-- Public: ready() -> are her models here; play(seconds) -> shown?, stop().
+--   It is a picture of its own (ViewportFrames), so no sea floor, weather or fog of the place can stand in her way and nothing in the place has to change.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+
+local Stage = require((script.Parent :: any):WaitForChild("GoddessStage")) :: any
+local Pose = require((script.Parent :: any):WaitForChild("GoddessPose")) :: any
+local Preview = require(ReplicatedStorage:WaitForChild("CharacterPreview")) :: any
+local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+
+local CFG = {
+	Layer = 11, -- over the player's own bars, under the words of the sea
+	Scale = 0.25, -- studs in the picture for one stud of the scene
+	Water = Color3.fromHex("#04090B"),
+	Ambient = Color3.fromHex("#3F555B"),
+	Sun = Color3.fromHex("#B4D3D8"),
+	SunFrom = Vector3.new(-0.25, 0.86, -0.42),
+	Given = Color3.fromHex("#E4F8F9"), -- the light she gives
+	Hers = Color3.fromHex("#E6F4F6"), -- her own paleness, as the light reaches her
+	Haze = { Near = 520, Deep = 900, Bend = 1.25 }, -- the water swallows what is far
+	Veil = { Color = Color3.fromHex("#1D3A3E"), Flat = 0.12 }, -- thin water between her and what lies behind her
+	Halo = { -- the pale light in the water behind her head: across, down, radius in screen heights, strength
+		Color = Color3.fromHex("#86AEB2"),
+		At = { { 0.56, 0.3, 0.95, 0.5 }, { 0.66, 0.45, 0.42, 0.42 } },
+	},
+	Light = { { 36, 0.6 }, { 15, 0.85 }, { 7, 1 } }, -- the light she gives, soft pictures on each other: studs across, strength
+	Lit = Color3.fromHex("#93B4B8"), -- how that light fills the shadows on the swimmer
+	In = 1.1, Out = 1.3, Dark = 0.7, -- seconds: her picture comes, goes, and the dark before it
+	Motes = 46,
+	Parts = { "Goddess", "CoilL", "CoilM", "CoilS", "Eye" },
+}
+
+type Joint = { bone: Bone, rest: CFrame, turn: CFrame }
+type Body = { mesh: MeshPart, skin: SurfaceAppearance?, joints: { Joint } }
+
+local Scene = {}
+local running: (() -> ())? = nil
+
+local V3 = function(v: any): Vector3
+	return Vector3.new(v.x, v.y, v.z)
+end
+
+function Scene.ready(): boolean
+	local folder = ReplicatedStorage:FindFirstChild("SeaGoddess")
+	if not (folder and folder:GetAttribute("Glow")) then
+		return false
+	end
+	for _, name in CFG.Parts do
+		if not folder:FindFirstChild(name) then
+			return false
+		end
+	end
+	return true
+end
+
+---------------------------------------------------------------------- models
+
+-- A copy of a model with its bones in the order of `names`. rest: where a bone lies in the model, turn: how it is turned there.
+local function body(name: string, names: { string }, world: Instance): Body
+	local mesh = ((ReplicatedStorage :: any).SeaGoddess:FindFirstChild(name) :: MeshPart):Clone()
+	mesh.Anchored, mesh.CastShadow = true, false
+	local seat = mesh:GetAttribute("Rest") :: CFrame
+	local bones: { [string]: Bone } = {}
+	for _, d in mesh:GetDescendants() do
+		if d:IsA("Bone") then
+			bones[d.Name] = d
+		end
+	end
+	local joints = {}
+	for i, n in names do
+		local bone = bones[n]
+		local rest, up = bone.CFrame, bone.Parent
+		while up ~= mesh do
+			if up and up:IsA("Bone") then
+				rest = up.CFrame * rest
+			end
+			up = up and up.Parent
+		end
+		rest = seat * rest
+		joints[i] = { bone = bone, rest = rest, turn = rest.Rotation }
+	end
+	mesh.Parent = world
+	return { mesh = mesh, skin = mesh:FindFirstChildOfClass("SurfaceAppearance"), joints = joints }
+end
+
+local function haze(far: number): number
+	return math.exp(-((math.max(far - CFG.Haze.Near, 0) / CFG.Haze.Deep) ^ CFG.Haze.Bend))
+end
+local function tint(b: Body, color: Color3)
+	if b.skin then
+		b.skin.Color = color
+	end
+	b.mesh.Color = color
+end
+
+-- bones that hang on nothing but the root: each is put where the stage says
+local function lay(b: Body, coil: any)
+	local seat = b.mesh:GetAttribute("Rest") :: CFrame
+	local middle = V3(coil.places[#coil.places // 2]) * CFG.Scale
+	b.mesh.CFrame = CFrame.new(middle) * seat
+	for i, j in b.joints do
+		local up, aim = V3(coil.ups[i]), V3(coil.aims[i])
+		local place = CFrame.fromMatrix(V3(coil.places[i]) * CFG.Scale - middle, up:Cross(aim), up, aim)
+		j.bone.Transform = j.rest:Inverse() * place * j.turn
+	end
+end
+
+---------------------------------------------------------------------- her own movement
+
+local function decode(text: string): { number }
+	local value: { [number]: number } = {}
+	for i = 1, 64 do
+		value[string.byte("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/", i)] = i - 1
+	end
+	local out = table.create(#text * 3 // 4)
+	for i = 1, #text, 4 do
+		local a, b, c, d = string.byte(text, i, i + 3)
+		local n = value[a] * 262144 + value[b] * 4096 + (value[c] or 0) * 64 + (value[d] or 0)
+		table.insert(out, n // 65536)
+		table.insert(out, n // 256 % 256)
+		table.insert(out, n % 256)
+	end
+	return out
+end
+
+local function joints(): { string }
+	local names = table.create(#Pose.Joints)
+	for i, j in Pose.Joints do
+		names[i] = j[1]
+	end
+	return names
+end
+
+-- turns of every joint at every key, already as each bone counts them
+local function keys(b: Body): { { Vector3 } }
+	local steps, out = decode(Pose.Steps), table.create(Pose.Keys)
+	local n = 0
+	for k = 1, Pose.Keys do
+		local row = table.create(#b.joints)
+		for i, j in b.joints do
+			local def = Pose.Joints[i]
+			local s = def[5] / 127
+			local turn = Vector3.new(def[2] + (steps[n + 1] - 128) * s, def[3] + (steps[n + 2] - 128) * s, def[4] + (steps[n + 3] - 128) * s)
+			row[i] = j.turn:VectorToObjectSpace(turn)
+			n += 3
+		end
+		out[k] = row
+	end
+	return out
+end
+
+local function swim(b: Body, table_: { { Vector3 } }, t: number): CFrame
+	local x = math.clamp(t / Pose.Step, 0, Pose.Keys - 1.001)
+	local i = math.floor(x)
+	local f = x - i
+	local f2, f3 = f * f, f * f * f
+	-- a soft line through four keys
+	local wa, wb, wc, wd = (-f + 2 * f2 - f3) / 2, (2 - 5 * f2 + 3 * f3) / 2, (f + 4 * f2 - 3 * f3) / 2, (f3 - f2) / 2
+	local ia, ib, ic, id = math.max(i, 1), i + 1, i + 2, math.min(i + 3, Pose.Keys)
+	local A, B, C, D = table_[ia], table_[ib], table_[ic], table_[id]
+	for n, j in b.joints do
+		local turn = A[n] * wa + B[n] * wb + C[n] * wc + D[n] * wd
+		local angle = turn.Magnitude
+		j.bone.Transform = if angle > 1e-5 then CFrame.fromAxisAngle(turn / angle, angle) else CFrame.identity
+	end
+	local at = Pose.At
+	local p = V3(at[ia] * wa + at[ib] * wb + at[ic] * wc + at[id] * wd) * CFG.Scale
+	local r = Pose.Place
+	return CFrame.new(p.X, p.Y, p.Z, r[1], r[2], r[3], r[4], r[5], r[6], r[7], r[8], r[9])
+end
+
+---------------------------------------------------------------------- the picture
+
+local function window(parent: Instance, z: number): (ViewportFrame, WorldModel, Camera)
+	local v = Instance.new("ViewportFrame")
+	v.Size, v.BackgroundTransparency, v.ZIndex = UDim2.fromScale(1, 1), 1, z
+	v.Ambient, v.LightColor, v.LightDirection = CFG.Ambient, CFG.Sun, -CFG.SunFrom.Unit
+	v.ImageTransparency = 1
+	local world = Instance.new("WorldModel")
+	world.Parent = v
+	local eye = Instance.new("Camera")
+	eye.FieldOfView, eye.CFrame = Stage.Tilt, CFrame.lookAt(Vector3.zero, Vector3.zAxis)
+	eye.Parent = v
+	v.CurrentCamera = eye
+	v.Parent = parent
+	return v, world, eye
+end
+
+local function round(parent: Instance, color: Color3, size: UDim2, z: number): Frame
+	local f = Instance.new("Frame")
+	f.AnchorPoint, f.Position, f.Size = Vector2.new(0.5, 0.5), UDim2.fromScale(0.5, 0.5), size
+	f.BackgroundColor3, f.BorderSizePixel, f.ZIndex = color, 0, z
+	local c = Instance.new("UICorner")
+	c.CornerRadius = UDim.new(0.5, 0)
+	c.Parent = f
+	f.Parent = parent
+	return f
+end
+
+-- a soft round light, sizes in screen heights
+local function soft(parent: Instance, color: Color3, z: number): ImageLabel
+	local i = Instance.new("ImageLabel")
+	i.Image = (ReplicatedStorage :: any).SeaGoddess:GetAttribute("Glow")
+	i.ImageColor3, i.ImageTransparency, i.BackgroundTransparency, i.ZIndex = color, 1, 1, z
+	i.AnchorPoint, i.SizeConstraint = Vector2.new(0.5, 0.5), Enum.SizeConstraint.RelativeYY
+	i.Parent = parent
+	return i
+end
+
+local HALF = math.tan(math.rad(Stage.Tilt / 2))
+-- where a place of the scene falls on the screen: across and down, 0 to 1
+local function seen(p: Vector3, wide: number): UDim2
+	return UDim2.fromScale(0.5 - p.X / p.Z / HALF / wide / 2, 0.5 - p.Y / p.Z / HALF / 2)
+end
+
+local function swimmer(world: Instance): Model?
+	local character = Players.LocalPlayer.Character
+	local copy: Model? = character and Preview.cloneCharacter(character)
+	if not copy then
+		return nil
+	end
+	local human = copy:FindFirstChildOfClass("Humanoid")
+	if human then
+		human.DisplayDistanceType = Enum.HumanoidDisplayDistanceType.None
+		human.EvaluateStateMachine = false
+	end
+	for _, d in copy:GetDescendants() do
+		if d:IsA("BasePart") then
+			d.Anchored = true
+		end
+	end
+	copy.Parent = world
+	return copy
+end
+
+function Scene.stop()
+	if running then
+		running()
+	end
+end
+
+function Scene.play(seconds: number): boolean
+	if not Scene.ready() then
+		return false
+	end
+	Scene.stop()
+	local plain = Quality.GetLevel() == 0
+
+	local gui = Instance.new("ScreenGui")
+	gui.Name, gui.DisplayOrder, gui.IgnoreGuiInset, gui.ResetOnSpawn = "SeaBlessing", CFG.Layer, true, false
+	local water = Instance.new("Frame")
+	water.Size, water.BackgroundColor3, water.BorderSizePixel, water.BackgroundTransparency = UDim2.fromScale(1, 1), CFG.Water, 0, 1
+	water.Parent = gui
+
+	-- three pictures behind each other, so pale water can lie between them
+	local far, farWorld = window(water, 2)
+	local veil = Instance.new("Frame")
+	veil.Size, veil.BackgroundColor3, veil.BorderSizePixel, veil.BackgroundTransparency, veil.ZIndex = UDim2.fromScale(1, 1), CFG.Veil.Color, 0, 1, 3
+	veil.Parent = water
+	local halo: { ImageLabel } = {}
+	for i, h in CFG.Halo.At do
+		halo[i] = soft(water, CFG.Halo.Color, 3)
+		halo[i].Position, halo[i].Size = UDim2.fromScale(h[1], h[2]), UDim2.fromScale(2 * h[3], 2 * h[3])
+	end
+	local mid, midWorld = window(water, 4) -- she, and the coils no farther off than she is
+	local near, nearWorld = window(water, 8) -- the swimmer, in front of the light
+	local her = body("Goddess", joints(), midWorld)
+	local seat = her.mesh:GetAttribute("Rest") :: CFrame
+	local moves = keys(her)
+	local names = {}
+	for i = 1, 24 do
+		names[i] = "c" .. i - 1
+	end
+	local coils: { Body } = {}
+	for i, coil in Stage.coils(0) do
+		coils[i] = body("Coil" .. coil.mesh, names, if coil.near then midWorld else farWorld)
+		local mid = V3(coil.places[12])
+		tint(coils[i], Color3.new():Lerp(Color3.new(1, 1, 1), haze(mid.Magnitude)))
+	end
+	local eyes: { MeshPart } = {}
+	local eyeSeat = ((ReplicatedStorage :: any).SeaGoddess.Eye:GetAttribute("Rest") :: CFrame).Position
+	for i, look in Stage.eyes(0) do
+		local mesh = ((ReplicatedStorage :: any).SeaGoddess.Eye :: MeshPart):Clone()
+		mesh.Anchored, mesh.CastShadow = true, false
+		mesh.Size *= look.size
+		eyes[i] = mesh
+	end
+	local you = swimmer(nearWorld)
+
+	local glow: { ImageLabel } = {}
+	for i in CFG.Light do
+		glow[i] = soft(water, CFG.Given, 7)
+	end
+	local motes: { { frame: Frame, at: Vector3, drift: number } } = {}
+	local chance = Random.new(8)
+	for i = 1, plain and 0 or CFG.Motes do
+		local z = 60 + chance:NextNumber() ^ 1.6 * 500
+		local size = 0.0016 + 0.0028 * chance:NextNumber()
+		local f = round(water, CFG.Sun, UDim2.fromScale(size, size), 5)
+		f.SizeConstraint = Enum.SizeConstraint.RelativeYY
+		f.BackgroundTransparency = 1
+		motes[i] = { frame = f, at = Vector3.new(chance:NextNumber(-1, 1) * z * HALF * 1.8, chance:NextNumber(-1, 1) * z * HALF, z), drift = chance:NextNumber(0.1, 0.9) }
+	end
+	gui.Parent = Players.LocalPlayer:WaitForChild("PlayerGui")
+
+	local began = os.clock()
+	local beat: RBXScriptConnection
+	local function finish()
+		beat:Disconnect()
+		gui:Destroy()
+		running = nil
+	end
+	running = finish
+
+	local function draw()
+		local past = os.clock() - began
+		if past >= seconds then
+			finish()
+			return
+		end
+		local t = past * Stage.Seconds / seconds
+		local left = seconds - past
+		-- first the dark, then she; at the end she goes and the dark lifts
+		water.BackgroundTransparency = 1 - math.clamp(past / CFG.Dark, 0, 1) * math.clamp(left / CFG.Dark, 0, 1)
+		local shown = math.clamp((past - CFG.Dark) / CFG.In, 0, 1) * math.clamp((left - CFG.Dark) / CFG.Out, 0, 1)
+		far.ImageTransparency, mid.ImageTransparency, near.ImageTransparency = 1 - shown, 1 - shown, 1 - shown
+		veil.BackgroundTransparency = 1 - CFG.Veil.Flat * shown
+		if shown <= 0 then
+			return
+		end
+		local screen = water.AbsoluteSize
+		local wide = screen.X / math.max(screen.Y, 1)
+
+		for i, coil in Stage.coils(t) do
+			lay(coils[i], coil)
+		end
+		for i, look in Stage.eyes(t) do
+			local mesh = eyes[i]
+			if look.open < 0.01 then
+				mesh.Parent = nil
+				continue
+			end
+			local back = V3(look.back)
+			local right = Vector3.yAxis:Cross(back).Unit
+			mesh.CFrame = CFrame.fromMatrix(V3(look.at) * CFG.Scale, right, back:Cross(right), back) * CFrame.Angles(0, look.yaw, 0) * CFrame.Angles(look.pitch, 0, 0) * CFrame.new(eyeSeat * look.size)
+			mesh.Parent = if look.near then midWorld else farWorld
+		end
+		local place = swim(her, moves, t)
+		her.mesh.CFrame = place * seat
+		local mouth = (place * her.joints[1].rest.Position) / CFG.Scale
+		tint(her, Color3.new():Lerp(CFG.Hers, haze(mouth.Magnitude)))
+		local at, strength = Stage.light(t, vector.create(mouth.X, mouth.Y, mouth.Z))
+		local light = V3(at)
+		for i, l in CFG.Light do
+			local size = l[1] / light.Z / HALF / 2
+			glow[i].Position, glow[i].Size = seen(light, wide), UDim2.fromScale(size, size)
+			glow[i].ImageTransparency = 1 - l[2] * strength * shown
+		end
+		-- her light in the water grows as her head comes near and dies as she leaves
+		local present = Stage.key(t, { 0.2, 0.25, 4.6, 1, 11.6, 1, 13.6, 0.2 }) * shown
+		for i, h in CFG.Halo.At do
+			halo[i].ImageTransparency = 1 - h[4] * present
+		end
+		if you then
+			local p, yaw, pitch = Stage.swimmer(t)
+			you:PivotTo(CFrame.new(V3(p)) * CFrame.Angles(0, yaw, 0) * CFrame.Angles(-pitch, 0, 0)) -- a character looks along -z, the film's along +z
+			local close = strength * math.clamp(1.15 - (light - V3(p)).Magnitude / 420, 0, 1)
+			near.LightColor = CFG.Sun:Lerp(CFG.Given, close)
+			-- it hangs behind the swimmer; shone from there it would leave the side we see dark, so it shines from this side
+			local lamp = light * ((p.z - 10) / light.Z)
+			near.LightDirection = (-CFG.SunFrom.Unit):Lerp((V3(p) - lamp).Unit, close)
+			near.Ambient = CFG.Ambient:Lerp(CFG.Lit, close)
+		end
+		for _, m in motes do
+			m.frame.Position = seen(m.at + Vector3.new(0, m.drift * t * m.at.Z * 0.003, 0), wide)
+			m.frame.BackgroundTransparency = 1 - 0.3 * m.drift * shown
+		end
+	end
+	beat = RunService.PreRender:Connect(draw)
+	draw()
+	return true
+end
+
+return Scene
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.SeaFavour', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the sea goddess's favour as plain rules: points, steps, boons, skills, gifts and the captain's mark. No instances.
+-- Dependencies: LeviathanConfig.
+-- Public: new, clean(saved), tier(state) -> index, tierInfo, deed(state, name) -> points, can(state, id), carry(state, id, on) -> ok, why,
+--   owed(state) -> a blessing waits, bless(state) -> what it opened,
+--   get(state) -> { [stat] = mult }, peace(state, region, now, seconds), pass(state, kind, now, seconds?) -> left, left(state, region, now), giveGift; Boons, Order.
+local Config = require("./LeviathanConfig")
+local F = Config.Favour
+local CARRY: { [string]: number }, DEED: { [string]: number } = F.Carry :: any, F.Deed :: any
+
+export type Boon = { id: string, name: string, kind: string, tier: number, text: string, stats: { [string]: number }?, skill: string?, wait: number?, gift: string? }
+export type State = { v: number, p: number, on: { string }, g: { [string]: boolean }, s: { [string]: number }, m: string?, r: { [string]: number }, w: { [string]: number }, b: number, h: { [string]: boolean }, o: number, n: number?, nt: number? }
+
+local Favour = {}
+
+-- Stat keys are those of ShipConfig.Stats, the crew's `dread` and `stores`, a diver's `breath`, `cold` and `press` (how fast each one runs, so below 1 is better).
+-- Skill key "light" belongs to the divers. Skill keys "gust" and "mend" belong to the ships, "calm" and "wave" to the sea.
+Favour.List = {
+	{ id = "read", name = "Read water", kind = "boon", tier = 4, text = "Currents and coming great waves show as faint lines." },
+	{ id = "follow", name = "Following sea", kind = "boon", tier = 4, text = "Speed +6%.", stats = { speed = 1.06 } },
+	{ id = "steady", name = "Steady hearts", kind = "boon", tier = 4, text = "The crew's dread rises 20% slower.", stats = { dread = 0.8 } },
+	{ id = "lungs", name = "Long breath", kind = "boon", tier = 4, text = "Under water your breath lasts 25% longer.", stats = { breath = 0.8 } },
+	{ id = "tight", name = "Tight seams", kind = "boon", tier = 4, text = "Leaks 20% slower.", stats = { flood = 0.8 } },
+	{ id = "mend", name = "Barnacle mend", kind = "skill", tier = 4, text = "Leaks close by themselves for a while.", skill = "mend", wait = 90 },
+	{ id = "climb", name = "Climbing heart", kind = "boon", tier = 5, text = "Loses 12% less speed uphill on a wave.", stats = { slopePull = 0.88 } },
+	{ id = "table", name = "Her table", kind = "boon", tier = 5, text = "Fish come to your nets: food lasts 25% longer.", stats = { stores = 0.8 } },
+	{ id = "salt", name = "Salt in the blood", kind = "boon", tier = 5, text = "Cold and depth press you 20% less.", stats = { cold = 0.8, press = 0.8 } },
+	{ id = "light", name = "Drowning light", kind = "skill", tier = 5, text = "Under water her pale light shows finds and the way up.", skill = "light", wait = 90 },
+	{ id = "berth", name = "Easy berth", kind = "boon", tier = 5, text = "Waves hurt the hull 15% less.", stats = { waveDamage = 0.85 } },
+	{ id = "breath", name = "Breath of the deep", kind = "skill", tier = 5, text = "The sails fill at once.", skill = "gust", wait = 60 },
+	{ id = "blue", name = "Blue fire", kind = "skill", tier = 5, text = "Your lanterns burn under water and show weak points.", skill = "reveal", wait = 75 },
+	{ id = "quiet", name = "Quiet wake", kind = "boon", tier = 6, text = "Heard 20% less.", stats = { noise = 0.8 } },
+	{ id = "hush", name = "Her hush", kind = "skill", tier = 6, text = "The sea around your ship falls flat.", skill = "calm", wait = 150 },
+	{ id = "ninth", name = "The ninth wave", kind = "skill", tier = 6, text = "One great wave rises and runs where you point.", skill = "wave", wait = 180 },
+	{ id = "carry", name = "Carry me back", kind = "skill", tier = 6, text = "Overboard, a wave returns you to your deck.", skill = "carry", wait = 1800 },
+	{ id = "reef", name = "Standing reef", kind = "gift", tier = 6, text = "Rock rises behind your ship and stays for twenty seconds.", skill = "reef", wait = 120, gift = "Kishar" },
+	{ id = "thunder", name = "Borrowed thunder", kind = "gift", tier = 6, text = "Your next hit within ten seconds calls a bolt on that spot.", skill = "thunder", wait = 120, gift = "Lotan" },
+	{ id = "echo", name = "No echo", kind = "gift", tier = 6, text = "For twelve seconds nothing at sea can hear your ship.", skill = "echo", wait = 120, gift = "Shaqum" },
+	{ id = "harbour", name = "False harbour", kind = "gift", tier = 6, text = "A lantern on the water that beasts and lookouts take for your ship.", skill = "harbour", wait = 120, gift = "Nuru" },
+	{ id = "ring", name = "The ring closes", kind = "gift", tier = 6, text = "A small whirlpool that drags at everything in it but you.", skill = "ring", wait = 120, gift = "Labbu" },
+} :: { Boon }
+Favour.Boons = {} :: { [string]: Boon }
+for _, b in Favour.List do
+	Favour.Boons[b.id] = b
+end
+
+function Favour.new(): State
+	return { v = 1, p = 0, on = {}, g = {}, s = {}, m = nil, r = {}, w = {}, b = 0, h = {}, o = 0 }
+end
+
+function Favour.tier(state: State): number
+	if state.p == 0 and next(state.r) == nil then
+		return F.Unmet
+	end
+	local at = 1
+	for i, t in F.Tiers do
+		if state.p >= t.from then
+			at = i
+		end
+	end
+	return at
+end
+
+function Favour.tierInfo(state: State): (string, number?)
+	local i = Favour.tier(state)
+	local after = F.Tiers[i + 1]
+	return F.Tiers[i].name, after and after.from or nil
+end
+
+function Favour.can(state: State, id: string): (boolean, string?)
+	local b = Favour.Boons[id]
+	if not b then
+		return false, "She knows no such boon."
+	elseif b.gift then
+		-- the gift comes with the heart-bone, whatever the step: it was given back
+		return state.g[id] == true, "Give that leviathan's heart-bone back to the sea, then go down to her."
+	end
+	if Favour.tier(state) < b.tier then
+		return false, "Her favour does not reach that far yet."
+	end
+	return state.b >= b.tier, "She gives this herself. Go down to her in deep water."
+end
+
+-- She blesses once for every step that offers something new, and for every heart-bone that came back to her.
+function Favour.owed(state: State): boolean
+	local tier = Favour.tier(state)
+	return next(state.h) ~= nil or (tier >= Favour.List[1].tier and tier > state.b)
+end
+
+-- The blessing itself: opens the boons of this step and the gifts of the hearts. Gives back their names.
+function Favour.bless(state: State): { string }
+	local was, names = state.b, {}
+	state.b = math.max(was, Favour.tier(state))
+	for _, b in Favour.List do
+		if b.gift and state.h[b.id] then
+			state.g[b.id] = true
+			table.insert(names, b.name)
+		elseif not b.gift and b.tier > was and b.tier <= state.b then
+			table.insert(names, b.name)
+		end
+	end
+	state.h = {}
+	return names
+end
+
+function Favour.carry(state: State, id: string, on: boolean): (boolean, string?)
+	local at = table.find(state.on, id)
+	if not on then
+		if at then
+			table.remove(state.on, at)
+		end
+		return true, nil
+	elseif at then
+		return true, nil
+	end
+	local ok, why = Favour.can(state, id)
+	if not ok then
+		return false, why
+	end
+	local kind, n = Favour.Boons[id].kind, 0
+	for _, other in state.on do
+		if Favour.Boons[other].kind == kind then
+			n += 1
+		end
+	end
+	if n >= CARRY[kind] then
+		return false, ("You carry %d of these already."):format(n)
+	end
+	table.insert(state.on, id)
+	return true, nil
+end
+
+-- What falls out of reach is laid down, so a lost step never leaves a boon working.
+local function settle(state: State)
+	for i = #state.on, 1, -1 do
+		if not Favour.can(state, state.on[i]) then
+			table.remove(state.on, i)
+		end
+	end
+end
+
+function Favour.add(state: State, points: number): number
+	local was = state.p
+	state.p = math.clamp(state.p + points, F.Low, F.High)
+	settle(state)
+	return state.p - was
+end
+
+function Favour.deed(state: State, name: string, now: number?): number
+	if name == "offering" then
+		if (now or 0) - state.o < F.OfferingRest then
+			return 0
+		end
+		state.o = now or 0
+	end
+	if name == "name_returned" then
+		local t = now or 0
+		if t - (state.nt or 0) >= F.Names.Rest then
+			state.nt, state.n = t, 0
+		end
+		if (state.n or 0) >= F.Names.Most then
+			return 0
+		end
+		state.n = (state.n or 0) + 1
+	end
+	return Favour.add(state, DEED[name])
+end
+
+function Favour.giveGift(state: State, id: string)
+	state.g[id] = true
+end
+
+function Favour.get(state: State): { [string]: number }
+	local out: { [string]: number } = {}
+	for _, id in state.on do
+		for stat, k in Favour.Boons[id].stats or {} do
+			out[stat] = (out[stat] or 1) * k
+		end
+	end
+	return out
+end
+
+function Favour.peace(state: State, region: string, now: number, seconds: number)
+	state.s[region] = now + seconds
+end
+
+-- The leviathan's leave to dive at the place she holds, until a moment in real time. A shorter leave never cuts a longer one.
+function Favour.pass(state: State, kind: string, now: number, seconds: number?): number
+	if seconds and seconds > 0 then
+		state.w[kind] = math.max(state.w[kind] or 0, now + seconds)
+	end
+	return math.max(0, (state.w[kind] or 0) - now)
+end
+
+function Favour.left(state: State, region: string, now: number): number
+	return math.max(0, (state.s[region] or 0) - now)
+end
+
+-- Saved data comes from a store: every field is checked and unknown ones are dropped.
+function Favour.clean(raw: any): State
+	local s = Favour.new()
+	if type(raw) ~= "table" then
+		return s
+	end
+	local function num(v: any): number
+		return (type(v) == "number" and v == v) and v or 0
+	end
+	s.p, s.o = math.clamp(num(raw.p), F.Low, F.High), num(raw.o)
+	s.n, s.nt = num(raw.n), num(raw.nt)
+	s.b = math.clamp(num(raw.b), 0, #F.Tiers)
+	s.m = type(raw.m) == "string" and raw.m or nil
+	for id in type(raw.g) == "table" and raw.g or {} do
+		if Favour.Boons[id] and Favour.Boons[id].gift then
+			s.g[id] = true
+		end
+	end
+	for id in type(raw.h) == "table" and raw.h or {} do
+		if Favour.Boons[id] and Favour.Boons[id].gift then
+			s.h[id] = true
+		end
+	end
+	for k, v in type(raw.s) == "table" and raw.s or {} do
+		if type(k) == "string" and num(v) > 0 then
+			s.s[k] = v
+		end
+	end
+	for k, v in type(raw.w) == "table" and raw.w or {} do
+		if type(k) == "string" and num(v) > 0 then
+			s.w[k] = v
+		end
+	end
+	for k, v in type(raw.r) == "table" and raw.r or {} do
+		if type(k) == "string" and num(v) > 0 then
+			s.r[k] = v
+		end
+	end
+	for _, id in type(raw.on) == "table" and raw.on or {} do
+		if type(id) == "string" then
+			Favour.carry(s, id, true)
+		end
+	end
+	return s
+end
+
+return Favour
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanClient', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what a sailor sees and reads of a hunt: her shape under the water, her question, the warning and its place on the water, and the panel of the sea's favour.
+-- Dependencies: ElysiumUI, ElysiumTheme, Sea, SeaRender (optional: paints what is below); LeviathanBelow, GoddessScene, SeaFavour (texts) and LeviathanData beside this module; ReplicatedStorage.LeviathanRemotes.
+-- Public: start(), toggle() opens or closes the favour panel.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local Lighting = game:GetService("Lighting")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+local UserInputService = game:GetService("UserInputService")
+
+local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local Favour = require((script.Parent :: any):WaitForChild("SeaFavour")) :: any
+local Data = require((script.Parent :: any):WaitForChild("LeviathanData")) :: any
+local Below = require((script.Parent :: any):WaitForChild("LeviathanBelow")) :: any
+local Goddess = require((script.Parent :: any):WaitForChild("GoddessScene")) :: any
+
+local CFG = {
+	Key = "U", -- printed letter, like the other menus
+	Rings = 6, -- places on the water shown at once
+	Cold = Color3.fromHex("#A9D6DE"), -- her light is cold and pale, never gold
+	Fade = 0.6,
+	Shadow = { Seen = 900, Deep = 34, Size = Vector3.new(46, 14, 250), Speed = 16, Clear = 0.35 }, -- her shape circling a place she holds
+	Paint = 0.1, -- seconds between two pictures of her under the water
+	Dark = { Tint = Color3.fromHex("#5E8790"), Brightness = -0.32, In = 2.5, Out = 3 }, -- the sea while she holds you
+	Width = 400, Height = 620,
+}
+local LINES = {
+	hush = "The wind dies. Something under the sea knows you are here, and is pleased.",
+	mark = "You came further than most. She has marked you.",
+	shadow = "The water under the ship goes dark.",
+	slack = "She is tired. Now, across.",
+	carcass = "It is over. Say the words before the first cut.",
+}
+local ENDS = {
+	letgo = "She lets you go. That is not approval. It is the absence of refusal.",
+	escaped = "The tide turns, and she with it. She remembers that you ran.",
+	taken = "The sea has your ship.",
+	slain = "The water closes over her.",
+}
+
+local Client = {}
+local ask: RemoteEvent
+local line: TextLabel, under: TextLabel, offer: TextButton
+local lineTill = 0
+type Ring = { part: BasePart, x: number, z: number, till: number, born: number }
+local rings: { Ring } = {}
+local spare: { BasePart } = {}
+local beat: RBXScriptConnection? = nil
+
+---------------------------------------------------------------------- places on the water
+
+local function follow()
+	local t = workspace:GetServerTimeNow()
+	for i = #rings, 1, -1 do
+		local r = rings[i]
+		if t >= r.till then
+			r.part.Parent = nil
+			table.insert(spare, r.part)
+			table.remove(rings, i)
+		else
+			local k = math.clamp((t - r.born) / CFG.Fade, 0, 1)
+			r.part.Transparency = 1 - 0.38 * k
+			r.part.CFrame = CFrame.new(r.x, Sea.height(r.x, r.z, t) + 0.6, r.z) * CFrame.Angles(0, 0, math.rad(90))
+		end
+	end
+	if line.Visible and os.clock() > lineTill then
+		line.Visible, under.Visible = false, false
+	end
+	if #rings == 0 and not line.Visible and beat then
+		beat:Disconnect()
+		beat = nil
+	end
+end
+local function wake()
+	beat = beat or RunService.Heartbeat:Connect(follow)
+end
+
+local function ring(x: number, z: number, radius: number, seconds: number)
+	if #rings >= CFG.Rings then
+		rings[1].till = 0
+		follow()
+	end
+	local p = table.remove(spare) or Instance.new("Part")
+	p.Name, p.Shape, p.Material, p.Color = "SeaMark", Enum.PartType.Cylinder, Enum.Material.Neon, CFG.Cold
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Size, p.Transparency = Vector3.new(0.6, radius * 2, radius * 2), 1
+	p.Parent = workspace
+	local t = workspace:GetServerTimeNow()
+	table.insert(rings, { part = p, x = x, z = z, born = t, till = t + seconds })
+	wake()
+end
+
+---------------------------------------------------------------------- the shadow over a place she holds
+
+local shadows: { [string]: BasePart } = {}
+local circling: RBXScriptConnection? = nil
+
+local function circle(world: Folder)
+	local cam = workspace.CurrentCamera
+	local t, any = workspace:GetServerTimeNow(), false
+	for _, id in Data.Order do
+		local at = world:GetAttribute("Guard" .. id) :: Vector3?
+		any = any or at ~= nil
+		local p = shadows[id]
+		local seen = at and cam and (Vector3.new(at.X, 0, at.Z) - cam.CFrame.Position).Magnitude < CFG.Shadow.Seen + at.Y
+		if not seen then
+			if p then
+				p:Destroy()
+				shadows[id] = nil
+			end
+		else
+			local place = at :: Vector3
+			if not p then
+				p = Instance.new("Part")
+				p.Name, p.Material, p.Color = "SeaShadow", Enum.Material.SmoothPlastic, Color3.new(0, 0, 0)
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				p.Transparency = CFG.Shadow.Clear
+				local mesh = Instance.new("SpecialMesh") -- a stretched sphere: long, soft, no edges
+				mesh.MeshType, mesh.Parent = Enum.MeshType.Sphere, p
+				p.Size, p.Parent = CFG.Shadow.Size, workspace
+				shadows[id] = p
+			end
+			-- the server's clock places her, so every diver sees her in the same spot
+			local a = t * CFG.Shadow.Speed / place.Y
+			local x, z = place.X + math.cos(a) * place.Y, place.Z + math.sin(a) * place.Y;
+			(p :: BasePart).CFrame = CFrame.new(x, Sea.height(x, z, t) - CFG.Shadow.Deep, z) * CFrame.Angles(0, -a, 0)
+		end
+	end
+	if not any and circling then
+		circling:Disconnect()
+		circling = nil
+	end
+end
+
+local function watchPlaces()
+	local world = workspace:WaitForChild("Leviathans") :: Folder
+	local function wakeShadows()
+		circling = circling or RunService.Heartbeat:Connect(function()
+			circle(world)
+		end)
+	end
+	world.AttributeChanged:Connect(wakeShadows)
+	wakeShadows()
+end
+
+---------------------------------------------------------------------- what the captain sees under the water
+
+type Coming = { from: number, till: number }
+local coming: { [number]: Coming } = {} -- leviathan id -> her next blow
+local painted: { [string]: boolean } = {}
+
+-- what shines gets a small Neon body just under the surface; the painter's light spot is only the glow round it
+local LAMP_DEPTH, LAMP_SIZE = 20, 0.3 -- studs under the surface; share of the glow's radius
+local lamps: { [string]: { BasePart } } = {}
+
+local function shine(name: string, spots: { any }, t: number)
+	local list, n = lamps[name] or {}, 0
+	lamps[name] = list
+	for _, s in spots do
+		if s.light then
+			n += 1
+			local p = list[n]
+			if not p then
+				p = Instance.new("Part")
+				p.Name, p.Shape, p.Material = "SeaLight", Enum.PartType.Ball, Enum.Material.Neon
+				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+				p.Parent = workspace
+				list[n] = p
+			end
+			local size = math.max(s.radius * LAMP_SIZE * math.min(s.strength / 0.5, 1), 0.05)
+			p.Size, p.Color = Vector3.new(size, size, size), Color3.fromHex(s.colour)
+			p.CFrame = CFrame.new(s.x, math.max(s.y, Sea.level(s.x, s.z, t) - LAMP_DEPTH), s.z)
+		end
+	end
+	for i = #list, n + 1, -1 do
+		list[i]:Destroy()
+		list[i] = nil
+	end
+	if n == 0 then
+		lamps[name] = nil
+	end
+end
+
+local function paint(world: Folder, render: any)
+	local t = workspace:GetServerTimeNow()
+	local seen: { [string]: boolean } = {}
+	for _, model in world:GetChildren() do
+		local back: { any }, zones: { [string]: any }, id = {}, {}, nil
+		for _, p in model:GetChildren() do
+			if p:IsA("BasePart") then
+				local n = string.match(p.Name, "^Back(%d+)$")
+				if n then
+					table.insert(back, { n = tonumber(n), at = p.Position })
+				else
+					zones[p.Name] = p.Position
+				end
+				id = p:GetAttribute("LeviathanId")
+			end
+		end
+		table.sort(back, function(a, b)
+			return a.n < b.n
+		end)
+		for i, b in back do
+			back[i] = b.at
+		end
+		local blow = id and coming[id]
+		local warn = blow and t < blow.till and math.clamp((t - blow.from) / math.max(blow.till - blow.from, 0.1), 0, 1) or 0
+		local spots = Below.spots(string.match(model.Name, "^%a+") or "", back, zones, t, warn)
+		if #spots > 0 then
+			seen[model.Name], painted[model.Name] = true, true
+			local water = {}
+			for _, s in spots do
+				if not s.lamp then
+					table.insert(water, s)
+				end
+			end
+			render.below(model.Name, water)
+			shine(model.Name, spots, t)
+		end
+	end
+	for name in painted do
+		if not seen[name] then
+			painted[name] = nil
+			render.below(name, {})
+			shine(name, {}, t)
+		end
+	end
+end
+
+local function watchBelow()
+	local world = workspace:WaitForChild("Leviathans") :: Folder
+	local module_ = Players.LocalPlayer:WaitForChild("PlayerScripts"):WaitForChild("SeaRender", 30)
+	local render = module_ and require(module_) :: any
+	if not render or not render.below then
+		return -- the clear water is not installed: only her real body shows
+	end
+	local since = 0
+	RunService.Heartbeat:Connect(function(dt)
+		since += dt
+		if since >= CFG.Paint then
+			since = 0
+			if next(painted) or #world:GetChildren() > 0 then
+				paint(world, render)
+			end
+		end
+	end)
+end
+
+---------------------------------------------------------------------- words on the screen
+
+local function say(text: string, small: string?, seconds: number)
+	line.Text, under.Text = UI.styleText("Judgement", text), small or ""
+	line.Visible, under.Visible = true, small ~= nil
+	lineTill = os.clock() + seconds
+	wake()
+end
+
+local on: { [string]: (...any) -> () } = {}
+function on.stage(_id, stage, kind, _ship, left, text)
+	local name = Data.Kinds[kind] and Data.Kinds[kind].name or ""
+	offer.Visible = stage == "hush" or stage == "mark" or stage == "shadow" or stage == "measure"
+	if stage == "measure" then
+		say(text, name .. " is waiting for an answer.", math.min(left, 14))
+	elseif stage == "hunt" then
+		say(name, text, 5)
+	else
+		say(LINES[stage] or "", nil, 7)
+	end
+end
+function on.windup(id, _what, x, z, seconds, text, reach)
+	local t = workspace:GetServerTimeNow()
+	coming[id] = { from = t, till = t + seconds }
+	ring(x, z, reach, seconds)
+	say(text, nil, seconds)
+end
+function on.broke(_id, zone)
+	if zone ~= "heart" and zone ~= "throat" then
+		UI.toast("leviathan", "Broken", "She is weaker there.", nil, 2)
+	end
+end
+function on.words(_id, who)
+	say("The words are spoken", who, 5)
+end
+function on.slain(_id, witnesses)
+	if witnesses then
+		say("Written in the Rolls of the Cradle", "Witnessed by " .. table.concat(witnesses, ", "), 8)
+	end
+end
+function on.thunder(_id, x, _y, z)
+	ring(x, z, 14, 0.8)
+end
+function on.reef(_id, x, z, seconds)
+	ring(x, z, 45, seconds)
+end
+function on.ended(id, how)
+	coming[id] = nil
+	offer.Visible = false
+	if ENDS[how] then
+		say(ENDS[how], nil, 7)
+	end
+end
+-- Her blessing. Without her models in the place the sea goes dark and cold round the swimmer and the words carry it.
+function on.blessing(_id, seconds, names)
+	if Goddess.play(seconds) then
+		task.delay(seconds * 0.62, function() -- when the light has reached you
+			say("She gives you her leave.", #names > 0 and table.concat(names, ", ") or nil, seconds * 0.3)
+		end)
+		return
+	end
+	local dark = Instance.new("ColorCorrectionEffect")
+	dark.Name, dark.TintColor, dark.Brightness = "SeaBlessing", Color3.new(1, 1, 1), 0
+	dark.Parent = Lighting
+	TweenService:Create(dark, TweenInfo.new(CFG.Dark.In), { TintColor = CFG.Dark.Tint, Brightness = CFG.Dark.Brightness }):Play()
+	say("She has come to see who you are.", nil, seconds / 2)
+	task.delay(seconds / 2, function()
+		say("She gives you her leave.", #names > 0 and table.concat(names, ", ") or nil, seconds / 2)
+	end)
+	task.delay(seconds - CFG.Dark.Out, function()
+		TweenService:Create(dark, TweenInfo.new(CFG.Dark.Out), { TintColor = Color3.new(1, 1, 1), Brightness = 0 }):Play()
+	end)
+	task.delay(seconds, function()
+		dark:Destroy()
+	end)
+end
+-- Blue fire: open places glow for a while. Parts carry `Open` from the server.
+function on.reveal(_id, seconds)
+	local marks = {}
+	for _, p in game:GetService("CollectionService"):GetTagged("LeviathanZone") do
+		if p:GetAttribute("Open") and #marks < 12 then
+			local h = Instance.new("Highlight")
+			h.FillColor, h.OutlineColor, h.FillTransparency, h.Adornee = CFG.Cold, CFG.Cold, 0.55, p
+			h.Parent = p
+			table.insert(marks, h)
+		end
+	end
+	task.delay(seconds, function()
+		for _, h in marks do
+			h:Destroy()
+		end
+	end)
+end
+
+---------------------------------------------------------------------- the panel
+
+local panel: Frame, step: TextLabel, points: TextLabel, dock: any
+local rows: { [string]: { mark: TextLabel, button: any, use: any, on: boolean } } = {}
+local open = false
+
+function on.favour(_id, info, show)
+	if not info then
+		UI.setOverlay("Favour", open)
+		return
+	end
+	step.Text = UI.styleText("Judgement", info.step)
+	points.Text = info.owed and "She is waiting for you in deep water." or info.after and ("%d, the next step at %d"):format(info.points, info.after) or tostring(info.points)
+	for _, b in info.list do
+		local r = rows[b.id]
+		r.on = b.on
+		r.mark.Text = b.on and "Carried" or b.can and "Offered" or "Not yet"
+		r.button.Visible = b.can
+		if r.use then
+			r.use.Visible = b.on
+		end
+	end
+	if show and not open then
+		open = true
+		dock.show()
+	end
+end
+
+local function build()
+	local root = UI.screen("LeviathanUI", 12)
+	line = UI.text("Judgement", "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.14, 0), Size = UDim2.new(0.7, 0, 0, 40), TextXAlignment = Enum.TextXAlignment.Center, TextWrapped = true, Visible = false, Parent = root })
+	under = UI.text("Lede", "", { AnchorPoint = Vector2.new(0.5, 0), Position = UDim2.new(0.5, 0, 0.14, 48), Size = UDim2.new(0.6, 0, 0, 24), TextXAlignment = Enum.TextXAlignment.Center, Visible = false, Parent = root })
+	UI.halo(line)
+	UI.halo(under)
+	offer = UI.button("Give something to the sea", function()
+		ask:FireServer("offer")
+	end, { AnchorPoint = Vector2.new(0.5, 1), Position = UDim2.new(0.5, 0, 0.8, 0), Size = UDim2.fromOffset(260, 38), Visible = false, Parent = root })
+
+	panel = UI.panel({ Name = "Favour", Visible = false, Parent = root }, { frieze = true })
+	UI.padding(panel, 20)
+	dock = UI.dock(panel, "right", CFG.Width, CFG.Height)
+	UI.text("Eyebrow", "The sea's favour", { Position = UDim2.fromOffset(0, 8), Parent = panel })
+	step = UI.text("Judgement", "Unmet", { Position = UDim2.fromOffset(0, 26), Parent = panel })
+	points = UI.text("Small", "", { Position = UDim2.fromOffset(0, 64), Parent = panel })
+	UI.button("Give to the sea", function()
+		ask:FireServer("offer")
+	end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 26), Size = UDim2.fromOffset(150, 34), Parent = panel })
+	local list = UI.new("ScrollingFrame", {
+		Position = UDim2.fromOffset(0, 96), Size = UDim2.new(1, 0, 1, -96), BackgroundTransparency = 1, BorderSizePixel = 0, ScrollBarThickness = 4,
+		AutomaticCanvasSize = Enum.AutomaticSize.Y, CanvasSize = UDim2.new(), Parent = panel,
+	})
+	UI.list(list, 6)
+	for i, b in Favour.List do
+		local row = UI.new("Frame", { Size = UDim2.new(1, -8, 0, 78), BackgroundTransparency = 1, LayoutOrder = i, Parent = list })
+		UI.text("CardTitle", b.name, { Size = UDim2.new(1, -170, 0, 22), Parent = row })
+		UI.text("Small", b.text, { Position = UDim2.fromOffset(0, 22), Size = UDim2.new(1, -170, 0, 38), TextWrapped = true, TextYAlignment = Enum.TextYAlignment.Top, Parent = row })
+		local mark = UI.text("Eyebrow", "Not yet", { Position = UDim2.fromOffset(0, 60), Size = UDim2.new(1, -170, 0, 14), Parent = row })
+		local r: any = { mark = mark, on = false }
+		r.button = UI.button("Carry", function()
+			ask:FireServer("carry", b.id, not r.on)
+		end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, 0, 0, 0), Size = UDim2.fromOffset(78, 32), Visible = false, Parent = row })
+		if b.skill then
+			r.use = UI.button("Use", function()
+				ask:FireServer("use", b.id)
+			end, { AnchorPoint = Vector2.new(1, 0), Position = UDim2.new(1, -84, 0, 0), Size = UDim2.fromOffset(78, 32), Visible = false, Parent = row })
+		end
+		rows[b.id] = r
+	end
+end
+
+function Client.toggle()
+	if open then
+		open = false
+		UI.setOverlay("Favour", false)
+		dock.hide()
+	elseif not UI.anyOverlay("Favour") then
+		UI.setOverlay("Favour", true)
+		ask:FireServer("panel") -- the panel opens with the answer
+	end
+end
+
+function Client.start()
+	local remotes = ReplicatedStorage:WaitForChild("LeviathanRemotes")
+	ask = remotes:WaitForChild("Ask") :: RemoteEvent
+	build()
+	task.spawn(watchPlaces)
+	task.spawn(watchBelow);
+	(remotes:WaitForChild("Event") :: RemoteEvent).OnClientEvent:Connect(function(name: string, ...)
+		local fn = on[name]
+		if fn then
+			fn(...)
+		end
+	end)
+	UserInputService.InputBegan:Connect(function(input, taken)
+		if taken then
+			return
+		end
+		if UI.keyIs(input, CFG.Key) or (open and (input.KeyCode == Enum.KeyCode.Escape or input.KeyCode == Enum.KeyCode.ButtonB)) then
+			Client.toggle()
+		end
+	end)
+	-- F2 has a button for it too
+	local g = _G :: any
+	g.SeaFavourUI = Client
+end
+
+return Client
+]=] })
+table.insert(NEW, { path = 'ServerScriptService.SeaFavourService', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: owns each character's favour with the sea goddess on the server: deeds, boons, skills, saving (field `sea` of the character).
+-- Dependencies: ReplicatedStorage.Leviathans (SeaFavour, LeviathanConfig); SeaService and ShipService for skills; LeviathanService hands in its share.
+-- Public: init({ current, notify }), state(player), deed(player, name), get(player) -> { [stat] = mult }, carry(player, id, on), use(player, id) -> ok, why,
+--   bless(player) -> names, blessing[player] = server time until which she holds them,
+--   pass(player, kindId, seconds?) -> seconds left, offer(player) -> ok, why, describe(player), setTier(player, i), onSkill[key] = fn(player, shipRecord) -> boolean, signal Skill (player, key, shipId), signal Changed (player).
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+local Players = game:GetService("Players")
+
+local folder = ReplicatedStorage:WaitForChild("Leviathans")
+local Config = require(folder:WaitForChild("LeviathanConfig")) :: any
+local Favour = require(folder:WaitForChild("SeaFavour")) :: any
+
+local Service = {}
+local skill, changed = Instance.new("BindableEvent"), Instance.new("BindableEvent")
+Service.Skill = skill.Event -- the ships listen for "gust" and "mend"
+Service.Changed = changed.Event
+
+local game_: { current: (Player) -> any, notify: (Player, string) -> () }? = nil
+local cleaned: { [Player]: any } = {} -- the character table whose `sea` was checked, so a loaded save is cleaned once
+Service.blessing = {} :: { [Player]: number }
+local ready: { [Player]: { [string]: number } } = {}
+
+function Service.init(host: any)
+	game_ = host
+end
+
+function Service.state(player: Player): any
+	local c = game_ and game_.current(player)
+	if not c then
+		return nil
+	end
+	if cleaned[player] ~= c then
+		c.sea = Favour.clean(c.sea)
+		cleaned[player], ready[player] = c, nil
+	end
+	return c.sea
+end
+
+local function say(player: Player, text: string)
+	if game_ then
+		game_.notify(player, text)
+	end
+end
+Service.say = say
+
+local function stepName(state: any): string
+	return (Favour.tierInfo(state))
+end
+
+function Service.deed(player: Player, name: string): number
+	local state = Service.state(player)
+	if not state then
+		return 0
+	end
+	local was = Favour.tier(state)
+	local got = Favour.deed(state, name, os.time())
+	local now = Favour.tier(state)
+	if now ~= was then
+		say(player, (now > was and "The sea thinks better of you: %s." or "The sea thinks less of you: %s."):format(stepName(state)))
+	end
+	if now > was and Favour.owed(state) then
+		say(player, "She wants to see you. Dive in deep water, away from every hunt.")
+	end
+	changed:Fire(player)
+	return got
+end
+
+function Service.get(player: Player): { [string]: number }
+	local state = Service.state(player)
+	local got = state and Favour.get(state) or {}
+	if (Service.blessing[player] or 0) > workspace:GetServerTimeNow() then
+		got.breath, got.cold, got.press = 0, 0, 0 -- in her keeping nobody drowns
+	end
+	return got
+end
+
+function Service.owed(player: Player): boolean
+	local state = Service.state(player)
+	return state ~= nil and Favour.owed(state)
+end
+
+-- What she is about to give, for the words on the screen.
+function Service.preview(player: Player): { string }
+	local state = Service.state(player)
+	return state and Favour.bless(Favour.clean(state)) or {}
+end
+
+function Service.touch(player: Player)
+	changed:Fire(player)
+end
+
+function Service.bless(player: Player): { string }
+	local state = Service.state(player)
+	local names = state and Favour.bless(state) or {}
+	changed:Fire(player)
+	return names
+end
+
+-- Her leave to dive at the place that leviathan holds. With seconds it is given, without it is only read.
+function Service.pass(player: Player, kindId: string, seconds: number?): number
+	local state = Service.state(player)
+	return state and Favour.pass(state, string.lower(kindId), os.time(), seconds) or 0
+end
+
+function Service.carry(player: Player, id: string, on: boolean): (boolean, string?)
+	local state = Service.state(player)
+	if not state then
+		return false, "Play a character first."
+	end
+	local ok, why = Favour.carry(state, id, on)
+	if ok then
+		changed:Fire(player)
+	end
+	return ok, why
+end
+
+function Service.offer(player: Player): (boolean, string?)
+	local take = ServerStorage:FindFirstChild("TakeItem") :: BindableFunction?
+	if not take or not Service.state(player) then
+		return false, "Play a character first."
+	end
+	for _, id in Config.Offerings do
+		if take:Invoke(player, id, 1) == 1 then
+			local got = Service.deed(player, "offering")
+			say(player, got > 0 and "The water closes over it without a ring." or "She has had enough from you for now.")
+			return true, nil
+		end
+	end
+	return false, "You carry nothing the sea would want: a coin, bread or oil."
+end
+
+---------------------------------------------------------------------- skills
+
+-- The ship whose wheel the player holds, or the one they own when nobody steers.
+local function shipOf(player: Player): any
+	local m = ServerScriptService:FindFirstChild("ShipService")
+	if not m then
+		return nil
+	end
+	local ships = (require(m) :: any)
+	local id = ships.riderAt(player)
+	if not id then
+		return nil
+	end
+	for _, s in ships.near(0, 0, 1e6) do
+		if s.id == id then
+			return s
+		end
+	end
+	return nil
+end
+
+local function sea(): any
+	local m = ServerScriptService:FindFirstChild("SeaService")
+	return m and require(m) or nil
+end
+
+local function disturb(record: any, seconds: number): boolean
+	local s = sea()
+	record.t0 = workspace:GetServerTimeNow()
+	record.t1 = record.t0 + seconds
+	return s ~= nil and s.disturb(record) ~= nil
+end
+
+Service.onSkill = {
+	calm = function(_player, ship)
+		return disturb({ kind = "hush", x = ship.x, z = ship.z, radius = 260, strength = 1 }, 22)
+	end,
+	wave = function(_player, ship)
+		local fx, fz = -math.sin(ship.yaw), -math.cos(ship.yaw)
+		return disturb({ kind = "rogue", x = ship.x + fx * 110, z = ship.z + fz * 110, radius = 45, height = 26, dirX = fx, dirZ = fz, speed = 62, span = 260 }, 14)
+	end,
+	ring = function(_player, ship)
+		local bx, bz = math.sin(ship.yaw), math.cos(ship.yaw)
+		return disturb({ kind = "hollow", x = ship.x + bx * 210, z = ship.z + bz * 210, radius = 120, height = 18, spin = 1.6 }, 14)
+	end,
+} :: { [string]: (Player, any) -> boolean }
+
+function Service.use(player: Player, id: string): (boolean, string?)
+	local state = Service.state(player)
+	local boon = Favour.Boons[id]
+	if not state or not boon or not boon.skill or not table.find(state.on, id) then
+		return false, "You do not carry that."
+	end
+	local mine = ready[player] or {}
+	ready[player] = mine
+	local now = os.clock()
+	if (mine[id] or 0) > now then
+		return false, ("Not yet: %d seconds."):format(math.ceil(mine[id] - now))
+	end
+	local ship = shipOf(player)
+	if not ship and boon.skill ~= "carry" and boon.skill ~= "light" then -- both are for someone in the water
+		return false, "Stand on your ship."
+	end
+	local fn = Service.onSkill[boon.skill]
+	if fn and not fn(player, ship) then
+		return false, "The sea does not answer here."
+	end
+	mine[id] = now + boon.wait
+	skill:Fire(player, boon.skill, ship and ship.id)
+	return true, nil
+end
+
+---------------------------------------------------------------------- for the panel and F2
+
+function Service.describe(player: Player): any
+	local state = Service.state(player)
+	if not state then
+		return nil
+	end
+	local name, after = Favour.tierInfo(state)
+	local list, now = {}, os.clock()
+	for _, b in Favour.List do
+		local ok, why = Favour.can(state, b.id)
+		table.insert(list, { id = b.id, can = ok, why = why, on = table.find(state.on, b.id) ~= nil, wait = math.max(0, ((ready[player] or {})[b.id] or 0) - now) })
+	end
+	return { step = name, owed = Favour.owed(state), points = state.p, after = after, list = list, mark = state.m, slain = state.r }
+end
+
+function Service.setTier(player: Player, i: number): boolean
+	local state = Service.state(player)
+	local t = Config.Favour.Tiers[i]
+	if not state or not t then
+		return false
+	end
+	state.b = math.max(state.b, i) -- the F2 menu gives the step with its boons; the blessing has its own button
+	Favour.add(state, (i == 1 and Config.Favour.Low or i == Config.Favour.Unmet and 1 or t.from + 1) - state.p)
+	changed:Fire(player)
+	return true
+end
+
+Players.PlayerRemoving:Connect(function(player)
+	cleaned[player], ready[player], Service.blessing[player] = nil, nil, nil
+end)
+
+return Service
+]=] })
+table.insert(NEW, { path = 'ServerScriptService.LeviathanService', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: leviathans in the world: finds captains who sailed too far out, runs each hunt on one clock, moves the hit parts, pays out carcass and favour.
+-- Dependencies: ReplicatedStorage.Leviathans (LeviathanHunt, Data, Config, Items), Sea, SeaService, ShipService, SeaFavourService; optional ReputationService; hook GiveItem.
+-- Public: start(), hit(id, zone, amount, kind, shipId?, player?) -> taken, pull(id) -> 0..1, begin(kindId, ship, player?) -> id?, near, lure, guard(kindId, x?, z?, radius?),
+--   signals Ended(kind, how, player, x, z, aboard), Slain(record), Stage(kind, stage, player, shipId, x, z).
+
+local CollectionService = game:GetService("CollectionService")
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerScriptService = game:GetService("ServerScriptService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local folder = ReplicatedStorage:WaitForChild("Leviathans")
+local Config = require(folder:WaitForChild("LeviathanConfig")) :: any
+local Data = require(folder:WaitForChild("LeviathanData")) :: any
+local Items = require(folder:WaitForChild("LeviathanItems")) :: any
+local Hunt = require(folder:WaitForChild("LeviathanHunt")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local SeaService = require(ServerScriptService:WaitForChild("SeaService")) :: any
+local Ships = require(ServerScriptService:WaitForChild("ShipService")) :: any
+local Favour = require(ServerScriptService:WaitForChild("SeaFavourService")) :: any
+
+local EVERYWHERE = 1e6 -- radius that takes in the whole sea
+local SEGMENT = 60 -- studs of back per stand-in part
+local BOLT = 420 -- borrowed thunder
+
+local Service = {}
+local ended, slain, staged = Instance.new("BindableEvent"), Instance.new("BindableEvent"), Instance.new("BindableEvent")
+Service.Ended, Service.Slain, Service.Stage = ended.Event, slain.Event, staged.Event
+
+type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean }
+local live: { [number]: Live } = {}
+local nextId = 0
+local ships: { [number]: any } = {}
+local sunk: { [number]: boolean } = {}
+local out: { [Player]: number } = {} -- seconds a captain has been in her open ocean
+local quiet: { [number]: number } = {} -- ship id -> unheard until (No echo)
+local thunder: { [Player]: number } = {} -- Borrowed thunder until
+local asks: { [Player]: { left: number, at: number } } = {}
+local event: RemoteEvent
+local world: Folder
+local guards: { [string]: Vector3 } = {} -- kind -> x, radius, z of the dive site she holds
+
+local function now(): number
+	return workspace:GetServerTimeNow()
+end
+
+local function captainOf(ship: any): Player?
+	local owner = ship.owner
+	if owner and owner.Parent then
+		return owner -- the captain stays the captain, whoever stands at the wheel
+	end
+	return ship.helm
+end
+
+local function hear(ship: any): any
+	return { id = ship.id, x = ship.x, z = ship.z, yaw = ship.yaw, speed = ship.speed, noise = (quiet[ship.id] or 0) > now() and 0 or ship.noise }
+end
+
+---------------------------------------------------------------------- telling clients
+
+local function eachNear(l: Live, fn: (Player) -> ())
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and ((root.Position.X - l.hunt.x) ^ 2 + (root.Position.Z - l.hunt.z) ^ 2) < Config.Net.Interest ^ 2 then
+			fn(player)
+		end
+	end
+end
+local function tell(l: Live, name: string, ...)
+	local args = table.pack(...)
+	eachNear(l, function(player)
+		event:FireClient(player, name, l.id, table.unpack(args, 1, args.n))
+	end)
+end
+
+---------------------------------------------------------------------- her body as parts
+
+local PALE, HIDE = Color3.fromHex("#86A0AA"), Color3.fromHex("#39422F")
+local function part(l: Live, name: string, size: Vector3, zone: string, color: Color3): BasePart
+	local p = Instance.new("Part")
+	p.Name, p.Size, p.Color = name, size, color
+	p.Anchored, p.CanCollide, p.CanTouch, p.CastShadow = true, false, false, false
+	p.Material = Enum.Material.SmoothPlastic
+	-- with a finished body in place these parts only catch bolts
+	p.Transparency = ReplicatedStorage:FindFirstChild("LeviathanMeshes") and 1 or 0
+	p:SetAttribute("LeviathanId", l.id)
+	p:SetAttribute("Zone", zone)
+	p.Parent = l.model
+	CollectionService:AddTag(p, "LeviathanZone")
+	return p
+end
+
+local function build(l: Live)
+	local kind = l.hunt.kind
+	for _, z in kind.zones do
+		l.parts[z.id] = part(l, z.id, Vector3.new(z.size[1], z.size[2], z.size[3]), z.id, PALE)
+	end
+	if kind.girth > 0 then
+		for i = 1, math.floor(kind.length / SEGMENT) do
+			table.insert(l.back, part(l, "Back" .. i, Vector3.new(kind.girth, 40, SEGMENT + 6), "hide", HIDE))
+		end
+	end
+end
+
+local function move(l: Live)
+	local list, frames = {}, {}
+	for _, z in l.hunt:zones() do
+		local p = l.parts[z.id]
+		if z.broken then
+			p.CanQuery, p.Transparency = false, 1
+		end
+		p:SetAttribute("Open", z.open)
+		table.insert(list, p)
+		table.insert(frames, CFrame.new(z.x, z.y, z.z) * CFrame.Angles(0, z.yaw, 0))
+	end
+	for i, p in l.back do
+		local x, y, z, yaw = l.hunt:along((i - 0.5) * SEGMENT, 0, -10)
+		table.insert(list, p)
+		table.insert(frames, CFrame.new(x, y, z) * CFrame.Angles(0, yaw, 0))
+	end
+	workspace:BulkMoveTo(list, frames, Enum.BulkMoveMode.FireCFrameChanged)
+	-- feet hold on her only while she lies still
+	local climb = l.hunt.stage == "slack" or l.hunt.stage == "carcass"
+	if climb ~= l.climb then
+		l.climb = climb
+		for _, p in list do
+			(p :: BasePart).CanCollide = climb and (p :: BasePart).CanQuery
+		end
+	end
+end
+
+---------------------------------------------------------------------- favour and standing
+
+local function give(player: Player, id: string, n: number)
+	local hook = ServerStorage:FindFirstChild("GiveItem") :: BindableFunction?
+	if hook then
+		local ok, why = pcall(hook.Invoke, hook, player, id, n)
+		if not ok then
+			warn("LeviathanService: salvage not given:", why)
+		end
+	end
+end
+
+local function standing(player: Player, faction: string, points: number)
+	local m = ServerScriptService:FindFirstChild("ReputationService")
+	if m then
+		local ok, why = pcall(function()
+			(require(m) :: any).add(player, faction, points)
+		end)
+		if not ok then
+			warn("LeviathanService: standing not changed:", why)
+		end
+	end
+end
+
+-- Everyone on the hunted ship and its captain: they share how it ended.
+local function aboard(l: Live): { Player }
+	local list = {}
+	local ship = ships[l.hunt.ship]
+	for who in ship and ship.crew or {} do
+		table.insert(list, who)
+	end
+	if l.player and not table.find(list, l.player) then
+		table.insert(list, l.player)
+	end
+	return list
+end
+
+-- She circles the place she holds while nobody is hunted by her. Clients draw the shadow from this attribute.
+local function showGuard(kindId: string)
+	local at: Vector3? = guards[kindId]
+	for _, l in live do
+		if l.hunt.kind.id == kindId then
+			at = nil
+		end
+	end
+	world:SetAttribute("Guard" .. kindId, at)
+end
+
+-- The rite: the master of another house has to see it.
+local function witnesses(l: Live): { Player }
+	local list = {}
+	local mine = l.player and l.player:GetAttribute("House")
+	for _, ship in ships do
+		local who = captainOf(ship)
+		if who and who ~= l.player and not l.helpers[who] and (ship.x - l.hunt.x) ^ 2 + (ship.z - l.hunt.z) ^ 2 < Config.Mark.Reach ^ 2 then
+			local house = who:GetAttribute("House")
+			if house and house ~= mine then
+				table.insert(list, who)
+			end
+		end
+	end
+	return list
+end
+
+local function close(player: Player?, how: string, region: string)
+	local state = player and Favour.state(player)
+	if not state then
+		return
+	end
+	if how ~= "lost" then
+		state.m = nil
+	end
+	if how == "letgo" then
+		state.s[region] = os.time() + Config.Favour.LetGoPeace
+	elseif how == "slain" then
+		state.s[region] = os.time() + Config.Favour.SlainPeace
+	elseif how == "escaped" then
+		state.s[region] = os.time() + Config.Shelf.Forget
+	end
+end
+
+---------------------------------------------------------------------- the carcass
+
+local function near(l: Live, player: Player): boolean
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	local heart = l.parts.heart or l.parts.throat
+	return root ~= nil and (root.Position - heart.Position).Magnitude < Config.Carcass.Reach + heart.Size.Magnitude / 2
+end
+
+local function prompts(l: Live)
+	local heart = l.parts.heart or l.parts.throat
+	heart.CanQuery = true
+	local function prompt(name: string, key: Enum.KeyCode, pad: Enum.KeyCode, hold: number, row: number, fn: (Player) -> boolean)
+		local p = Instance.new("ProximityPrompt")
+		p.ActionText, p.ObjectText, p.KeyboardKeyCode, p.GamepadKeyCode, p.HoldDuration = name, l.hunt.kind.name, key, pad, hold
+		p.MaxActivationDistance, p.RequiresLineOfSight, p.Exclusivity = Config.Rail.Reach, false, Enum.ProximityPromptExclusivity.AlwaysShow
+		p.UIOffset = Vector2.new(0, row * 74)
+		p.Parent = heart
+		table.insert(l.prompts, p)
+		p.Triggered:Connect(function(player)
+			if near(l, player) and fn(player) then
+				p:Destroy()
+			end
+		end)
+	end
+	prompt("Speak the words", Enum.KeyCode.T, Enum.KeyCode.ButtonY, 1.5, -1, function(player)
+		if l.hunt:words(player) then
+			Favour.deed(player, "words")
+			tell(l, "words", player.DisplayName)
+		end
+		return true
+	end)
+	prompt("Cut a share", Enum.KeyCode.E, Enum.KeyCode.ButtonX, Config.Rail.Hold, 0, function(player)
+		local n, waste = l.hunt:cut(player)
+		if n then
+			for _, s in Items.share(l.hunt.kind, n) do
+				give(player, s.id, s.count)
+			end
+			if waste then
+				Favour.deed(player, "waste")
+				Favour.say(player, "That was more than was given.")
+			end
+		end
+		return l.hunt.shares <= 0
+	end)
+	local function choice(where: string)
+		return function(player: Player): boolean
+			-- with the captain gone the crew decides, or a heart would lie there for nobody
+			if l.player and player ~= l.player or not l.player and not table.find(aboard(l), player) then
+				Favour.say(player, "The heart-bone is the captain's to give.")
+				return false
+			end
+			if not l.hunt:heart(where) then
+				return true
+			end
+			local kind = l.hunt.kind
+			if where == "sea" then
+				Favour.deed(player, "heart")
+				local state = Favour.state(player)
+				if state then
+					state.h[kind.gift] = true
+				end
+				Favour.say(player, "It sinks without a sound. Follow it down: she wants to see who gave it back.")
+			else
+				give(player, kind.bone, 1)
+				standing(player, "bloc:sirens_end", Config.Standing.heart)
+				standing(player, "h_pristane", Config.Standing.pristane)
+				Favour.say(player, "Siren's End will hear of this before you are home.")
+			end
+			tell(l, "heart", where)
+			for _, p in l.prompts do
+				if string.find(p.ActionText, "Heart-bone", 1, true) then
+					p:Destroy() -- one heart, one choice
+				end
+			end
+			return false
+		end
+	end
+	prompt("Heart-bone: give it back to the sea", Enum.KeyCode.Y, Enum.KeyCode.DPadUp, 2.5, 1, choice("sea"))
+	prompt("Heart-bone: carry it to Siren's End", Enum.KeyCode.G, Enum.KeyCode.DPadDown, 2.5, 2, choice("house"))
+end
+
+---------------------------------------------------------------------- what a hunt tells us
+
+local ctx = {
+	height = Sea.height, deepness = Sea.deepness,
+	tide = function(t: number): string
+		local _, _, state = Sea.tide(t)
+		return state
+	end,
+	ship = function(id: number): (any, string?)
+		if sunk[id] then
+			return nil, "sunk"
+		end
+		local s = ships[id]
+		return s and hear(s) or nil, "gone"
+	end,
+	near = function(x: number, z: number, r: number): { any }
+		return Ships.near(x, z, r)
+	end,
+	strike = function(id: number, hit: any)
+		Ships.damage(id, hit)
+	end,
+	push = function(id: number, x: number, y: number, z: number)
+		Ships.push(id, x, y, z)
+	end,
+	hold = function(id: number, holder: any, slow: number, seconds: number)
+		Ships.hold(id, holder, slow, seconds)
+	end,
+	disturb = SeaService.disturb, calm = SeaService.calm,
+} :: any
+
+local on: { [string]: (Live, ...any) -> () } = {}
+function on.stage(l, stage, left)
+	local kind = l.hunt.kind
+	local text = stage == "measure" and kind.question or stage == "hunt" and kind.title or nil
+	tell(l, "stage", stage, kind.id, l.hunt.ship, left, text)
+	if stage == "mark" and l.player then
+		local state = Favour.state(l.player)
+		if state then
+			state.m = kind.region
+		end
+	elseif stage == "carcass" then
+		prompts(l)
+	end
+	staged:Fire(kind.id, stage, l.player, l.hunt.ship, l.hunt.x, l.hunt.z)
+end
+function on.windup(l, id, x, z, seconds, text, reach)
+	tell(l, "windup", id, x, z, seconds, text, reach)
+end
+function on.blow(l, id, x, z)
+	tell(l, "blow", id, x, z)
+end
+function on.broke(l, zone)
+	tell(l, "broke", zone)
+end
+function on.slain(l)
+	local seen = witnesses(l)
+	local names = {}
+	for _, who in seen do
+		table.insert(names, who.Name)
+	end
+	if l.player then
+		l.helpers[l.player] = true
+	end
+	for player in l.helpers do
+		Favour.deed(player, "slain")
+		local state = Favour.state(player)
+		if state and #seen > 0 then
+			state.r[l.hunt.kind.id] = (state.r[l.hunt.kind.id] or 0) + 1 -- the Rolls of the Cradle
+			standing(player, "bloc:sirens_end", Config.Standing.witnessed)
+		end
+	end
+	slain:Fire({ kind = l.hunt.kind.id, captain = l.player, witnesses = seen, at = os.time() })
+	tell(l, "slain", #seen > 0 and names or nil)
+end
+function on.ended(l, how)
+	local kind = l.hunt.kind
+	if how == "slain" and not l.hunt.spoken and l.player then
+		Favour.deed(l.player, "silent")
+	elseif how == "letgo" and l.player then
+		Favour.deed(l.player, "letgo")
+	end
+	close(l.player, how, kind.region)
+	tell(l, "ended", how, kind.id)
+	ended:Fire(kind.id, how, l.player, l.hunt.x, l.hunt.z, aboard(l))
+	live[l.id] = nil
+	showGuard(kind.id)
+	l.model:Destroy() -- parts, tags and prompts go with it
+end
+
+---------------------------------------------------------------------- for ships and other systems
+
+function Service.begin(kindId: string, ship: any, player: Player?): number?
+	if not Data.Kinds[kindId] then
+		return nil
+	end
+	nextId += 1
+	local id = nextId
+	local model = Instance.new("Folder")
+	model.Name = kindId .. id
+	model.Parent = world
+	local l: any = { id = id, player = player, model = model, parts = {}, back = {}, helpers = {}, prompts = {}, climb = false }
+	local c = table.clone(ctx)
+	c.emit = function(name: string, hunt: any, ...)
+		l.hunt = hunt
+		local fn = on[name]
+		if fn then
+			fn(l, ...)
+		end
+	end
+	l.hunt = Hunt.new(c, kindId, hear(ship), now(), math.random(1, 2 ^ 30))
+	live[id] = l
+	showGuard(kindId)
+	build(l)
+	move(l)
+	return id
+end
+
+function Service.hit(id: number, zone: string, amount: number, kind: string, _shipId: number?, player: Player?): number
+	local l = live[id]
+	if not l or type(amount) ~= "number" then
+		return 0
+	end
+	if player then
+		l.helpers[player] = true
+		if (thunder[player] or 0) > now() and l.hunt.zone[zone] then
+			thunder[player] = nil
+			amount += BOLT
+			local p = l.parts[zone].Position
+			tell(l, "thunder", p.X, p.Y, p.Z)
+		end
+	end
+	local taken, how = l.hunt:hit(zone, amount, kind)
+	if live[id] and taken > 0 then
+		tell(l, "hit", zone, how)
+	end
+	return taken
+end
+
+local function lureAll(x: number, z: number, seconds: number, reach: number)
+	for _, l in live do
+		if (l.hunt.x - x) ^ 2 + (l.hunt.z - z) ^ 2 < reach * reach then
+			l.hunt:lure(x, z, seconds)
+		end
+	end
+end
+
+-- A light or a sound that draws the hunting beasts within reach (default 700 studs).
+function Service.lure(x: number, z: number, seconds: number, reach: number?)
+	lureAll(x, z, seconds, reach or 700)
+end
+
+-- The place a leviathan holds, once per site: her shadow circles there while she hunts nobody. Without a place she leaves it.
+function Service.guard(kindId: string, x: number?, z: number?, radius: number?)
+	for _, id in Data.Order do -- small letters are welcome: the divers name them so
+		if string.lower(id) == string.lower(kindId) then
+			guards[id] = (x and z) and Vector3.new(x, radius or 160, z) or nil :: any
+			showGuard(id)
+		end
+	end
+end
+
+-- Beasts within radius of a place, for a crew's dread and for lookouts. up = she shows above the water.
+function Service.near(x: number, z: number, radius: number): { { id: number, kind: string, stage: string, up: boolean, x: number, z: number } }
+	local out = {}
+	for id, l in live do
+		local h = l.hunt
+		if (h.x - x) ^ 2 + (h.z - z) ^ 2 <= radius * radius then
+			table.insert(out, { id = id, kind = h.kind.id, stage = h.stage, up = h.stage == "measure" or h.stage == "hunt" or h.stage == "slack", x = h.x, z = h.z })
+		end
+	end
+	return out
+end
+
+function Service.pull(id: number): number
+	local l = live[id]
+	return l and l.hunt:pull() or 0
+end
+
+---------------------------------------------------------------------- skills that need a leviathan or a ship
+
+local function skills()
+	local S = Favour.onSkill
+	function S.echo(_player, ship)
+		quiet[ship.id] = now() + 12
+		return true
+	end
+	function S.thunder(player)
+		thunder[player] = now() + 10
+		return true
+	end
+	function S.harbour(_player, ship)
+		lureAll(ship.x + math.sin(ship.yaw) * 160, ship.z + math.cos(ship.yaw) * 160, 20, Config.Net.Interest)
+		return true
+	end
+	function S.reveal(player)
+		event:FireClient(player, "reveal", 0, 15)
+		return true
+	end
+	-- the rock is a place ships run onto, not terrain: whoever comes near it is held
+	function S.reef(_player, ship)
+		local x, z = ship.x + math.sin(ship.yaw) * 90, ship.z + math.cos(ship.yaw) * 90
+		event:FireAllClients("reef", 0, x, z, 20)
+		task.spawn(function()
+			for _ = 1, 20 do
+				for _, other in Ships.near(x, z, 45) do
+					if other.id ~= ship.id then
+						Ships.hold(other.id, S, 0.85, 1.2)
+						Ships.damage(other.id, { amount = 14, kind = "ram", x = x, z = z })
+					end
+				end
+				task.wait(1)
+			end
+		end)
+		return true
+	end
+	function S.carry(player)
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if not root or Ships.riderAt(player) then
+			return false
+		end
+		for _, ship in ships do
+			if ship.owner == player or ship.crew[player] then
+				local _, y = Ships.pose(ship.id)
+				root.CFrame = CFrame.new(ship.x, (y or 0) + 16, ship.z)
+				return true
+			end
+		end
+		return false
+	end
+end
+
+---------------------------------------------------------------------- the clock
+
+local function look()
+	table.clear(ships)
+	for _, s in Ships.near(0, 0, EVERYWHERE) do
+		ships[s.id] = s
+	end
+end
+
+local function hunted(player: Player): boolean
+	for _, l in live do
+		if l.player == player then
+			return true
+		end
+	end
+	return false
+end
+
+---------------------------------------------------------------------- her blessing
+
+-- She shows herself only here. The swimmer hangs still in her keeping; the client darkens the sea and shows her.
+local function bless(player: Player)
+	local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+	if not root or Favour.blessing[player] then
+		return
+	end
+	local held = root.Anchored
+	local shield = Instance.new("ForceField")
+	shield.Visible, shield.Parent = false, player.Character
+	root.Anchored = true
+	Favour.blessing[player] = now() + Config.Bless.Seconds
+	Favour.touch(player) -- breath and cold stop now
+	event:FireClient(player, "blessing", 0, Config.Bless.Seconds, Favour.preview(player))
+	task.delay(Config.Bless.Seconds, function()
+		shield:Destroy()
+		if root.Parent then
+			root.Anchored = held
+		end
+		if Favour.blessing[player] then -- still here, so it counts
+			Favour.blessing[player] = nil
+			Favour.bless(player)
+			event:FireClient(player, "favour", 0, Favour.describe(player), false)
+		end
+	end)
+end
+
+local function called()
+	for _, player in Players:GetPlayers() do
+		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
+		if root and not Favour.blessing[player] and Favour.owed(player) then
+			local p = root.Position
+			if Sea.deepness(p.X, p.Z) >= Config.Bless.Deep and p.Y < Sea.height(p.X, p.Z, now()) - Config.Bless.Under and #Service.near(p.X, p.Z, Config.Bless.Clear) == 0 then
+				bless(player)
+			end
+		end
+	end
+end
+
+-- A captain who lost the line is captain again on return, as long as she still hunts the ship.
+local function returned()
+	for _, l in live do
+		local ship = not l.player and ships[l.hunt.ship]
+		local owner = ship and ship.owner
+		if owner and owner.Parent then
+			l.player = owner
+		end
+	end
+end
+
+-- Who has sailed too far out?
+local function watch(dt: number)
+	local n, taken = 0, {}
+	for _, l in live do
+		n += 1
+		taken[l.hunt.ship] = true
+	end
+	for _, ship in ships do
+		local player = captainOf(ship)
+		if player and not taken[ship.id] and not hunted(player) then
+			local region = Sea.region(ship.x, ship.z)
+			local kind = Data.ofRegion(region)
+			local state = kind and Favour.state(player)
+			if state and Sea.deepness(ship.x, ship.z) >= Config.Mark.Deep and (state.s[region] or 0) < os.time() then
+				out[player] = (out[player] or 0) + dt
+				local need = (state.m == region or state.p < 0) and Config.Mark.Quick or Config.Mark.Need
+				if out[player] >= need and n < Config.MaxHunts then
+					out[player] = nil
+					n += 1
+					Service.begin(kind.id, ship, player)
+				end
+			else
+				out[player] = nil
+			end
+		end
+	end
+end
+
+local sinceTick, sinceWatch = 0, 0
+local function beat(dt: number)
+	sinceTick += dt
+	sinceWatch += dt
+	if sinceTick < Config.Tick then
+		return
+	end
+	sinceTick = 0
+	local watching = sinceWatch >= 2
+	if next(live) or watching then
+		look()
+	end
+	if watching then
+		returned()
+		watch(sinceWatch)
+		called()
+		sinceWatch = 0
+	end
+	local t = now()
+	for id, l in table.clone(live) do
+		l.hunt:step(t)
+		if live[id] then
+			move(l)
+		end
+	end
+end
+
+---------------------------------------------------------------------- what clients ask
+
+local ask: { [string]: (Player, ...any) -> (boolean, string?) } = {}
+function ask.offer(player)
+	local ok, why = Favour.offer(player)
+	if ok then
+		for _, l in live do
+			if l.player == player then
+				l.hunt:give()
+			end
+		end
+	end
+	return ok, why
+end
+function ask.carry(player, id, on_)
+	if type(id) ~= "string" then
+		return false, nil
+	end
+	return Favour.carry(player, id, on_ == true)
+end
+function ask.use(player, id)
+	if type(id) ~= "string" then
+		return false, nil
+	end
+	return Favour.use(player, id)
+end
+function ask.panel()
+	return true, nil
+end
+
+local function onAsk(player: Player, what: any, ...)
+	local fn = type(what) == "string" and ask[what]
+	local b = asks[player] or { left = Config.Net.Asks, at = os.clock() }
+	asks[player] = b
+	b.left, b.at = math.min(Config.Net.Asks, b.left + (os.clock() - b.at) * 2), os.clock()
+	if not fn or b.left < 1 then
+		return
+	end
+	b.left -= 1
+	local ok, why = fn(player, ...)
+	if not ok and why then
+		Favour.say(player, why)
+	end
+	event:FireClient(player, "favour", 0, Favour.describe(player), what == "panel")
+end
+
+---------------------------------------------------------------------- F2
+
+local function admin(op: string, player: Player, args: any): any
+	local a = type(args) == "table" and args or {}
+	local mine: any
+	for _, l in live do
+		if l.player == player then
+			mine = l
+		end
+	end
+	if op == "favour" then
+		return { ok = Favour.setTier(player, a.tier), msg = "The sea has changed its mind about you." }
+	elseif op == "gifts" then
+		local state = Favour.state(player)
+		for _, id in Data.Order do
+			state.g[Data.Kinds[id].gift] = true
+		end
+		return { ok = true, msg = "All five gifts are yours." }
+	elseif op == "bless" then
+		if not Favour.state(player) then
+			return { ok = false, msg = "Play a character first." }
+		end
+		bless(player)
+		return { ok = true, msg = "She has come for you." }
+	elseif op == "clear" then
+		for _, l in table.clone(live) do
+			l.hunt:finish("lost")
+		end
+		return { ok = true, msg = "The sea is empty." }
+	elseif op == "call" then
+		look()
+		local shipId = Ships.riderAt(player)
+		local ship = shipId and ships[shipId]
+		if not ship then
+			return { ok = false, msg = "Stand on a ship first." }
+		end
+		if mine then
+			mine.hunt:finish("lost")
+		end
+		local id = Service.begin(a.kind, ship, player)
+		if id and a.stage then
+			live[id].hunt:force(a.stage)
+		end
+		return { ok = id ~= nil, msg = id and (Data.Kinds[a.kind].name .. " has noticed you.") or "No such leviathan." }
+	elseif not mine then
+		return { ok = false, msg = "Nothing is hunting you." }
+	elseif op == "stage" then
+		local order = { "hush", "mark", "shadow", "measure", "hunt", "slack", "carcass" }
+		local i = table.find(order, mine.hunt.stage) or 1
+		mine.hunt:force(order[math.min(#order, i + 1)])
+		return { ok = true, msg = "Now: " .. mine.hunt.stage }
+	elseif op == "break" then
+		for _, id in mine.hunt.order do
+			if mine.hunt:open(id) then
+				mine.hunt:hit(id, mine.hunt.zone[id].hp + 1, "bolt")
+				return { ok = true, msg = id .. " is broken." }
+			end
+		end
+		return { ok = false, msg = "Nothing is open now." }
+	end
+	return { ok = false, msg = "Unknown leviathan tool." }
+end
+
+function Service.start()
+	if world then
+		return
+	end
+	world = Instance.new("Folder")
+	world.Name = "Leviathans"
+	world.Parent = workspace
+	local remotes = Instance.new("Folder")
+	remotes.Name = "LeviathanRemotes"
+	event = Instance.new("RemoteEvent")
+	event.Name = "Event"
+	event.Parent = remotes
+	local askRemote = Instance.new("RemoteEvent")
+	askRemote.Name = "Ask"
+	askRemote.Parent = remotes
+	askRemote.OnServerEvent:Connect(onAsk)
+	remotes.Parent = ReplicatedStorage
+	Ships.Sunk:Connect(function(id)
+		sunk[id] = true
+		task.delay(60, function()
+			sunk[id] = nil -- the ship is long gone from the list by then
+		end)
+	end)
+	Ships.OilDropped:Connect(function(x, z, _depth, seconds)
+		lureAll(x, z, seconds, 700)
+	end)
+	Players.PlayerRemoving:Connect(function(player)
+		out[player], thunder[player], asks[player] = nil, nil, nil
+		for _, l in live do
+			l.helpers[player] = nil
+			if l.player == player then
+				l.player = nil -- the mark is saved with the captain; the beast stays with the ship
+			end
+		end
+	end)
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "LeviathanAdmin"
+	hook.OnInvoke = admin
+	hook.Parent = ServerStorage
+	skills()
+	RunService.Heartbeat:Connect(beat)
+end
+
+return Service
+]=] })
+table.insert(NEW, { path = 'ServerScriptService.LeviathanServer', class = 'Script', source = [=[
+--!strict
+-- Purpose: starts the leviathans on the server.
+-- Dependencies: ServerScriptService.LeviathanService (which waits for the sea, the ships and the favour).
+-- Public: none.
+require(game:GetService("ServerScriptService"):WaitForChild("LeviathanService")).start()
+]=] })
+table.insert(NEW, { path = 'StarterPlayer.StarterPlayerScripts.LeviathanBoot', class = 'LocalScript', source = [=[
+--!strict
+-- Purpose: starts the leviathans' client side.
+-- Dependencies: ReplicatedStorage.Leviathans.LeviathanClient.
+-- Public: none.
+require(game:GetService("ReplicatedStorage"):WaitForChild("Leviathans"):WaitForChild("LeviathanClient")).start()
+]=] })
+table.insert(PATCHES, { path = 'ReplicatedStorage.ItemData', hunks = { { [=[
+
+-- What a new Ringbearer starts with.]=], [=[
+
+-- [ElysiumLeviathans] salvage, heart-bones and great ship parts (ReplicatedStorage.Leviathans.LeviathanItems)
+do
+	local set = script.Parent:WaitForChild("Leviathans", 5)
+	local m = set and set:FindFirstChild("LeviathanItems")
+	if m then
+		local ok, L = pcall(require, m)
+		if ok and type(L) == "table" then
+			for id, def in pairs(L.Items) do Items[id] = def end
+		end
+	end
+end -- [ElysiumLeviathans] end
+
+-- What a new Ringbearer starts with.]=] } } })
+table.insert(PATCHES, { path = 'ReplicatedStorage.ControlsData', hunks = { { [=[
+"Menu, then Journal" } }, -- [ElysiumLore]
+]=], [=[
+"Menu, then Journal" } }, -- [ElysiumLore]
+		{ text = "The sea's favour: boons and skills", kb = { "=U" } }, -- [ElysiumLeviathans]
+]=] } } })
+table.insert(PATCHES, { path = 'ServerScriptService.GameServer', hunks = { { [=[
+pm = c.lore.pm } or c.lore, -- [ElysiumLore]
+]=], [=[
+pm = c.lore.pm } or c.lore, -- [ElysiumLore]
+				sea = c.sea, -- [ElysiumLeviathans] the sea goddess's favour (SeaFavourService)
+]=] }, { [=[
+quests, flags, standing (QuestService)
+]=], [=[
+quests, flags, standing (QuestService)
+				sea = type(c.sea) == "table" and c.sea or nil, -- [ElysiumLeviathans] cleaned by SeaFavour.clean on first use
+]=] }, { [=[
+WaitForChild("StyleService")).init({ current = current, notify = notify })
+]=], [=[
+WaitForChild("StyleService")).init({ current = current, notify = notify })
+require(game:GetService("ServerScriptService"):WaitForChild("SeaFavourService")).init({ current = current, notify = notify }) -- [ElysiumLeviathans]
+]=] } } })
+table.insert(PATCHES, { path = 'ServerScriptService.AdminServer', hunks = { { [=[
+-- Test hook: ServerStorage.AdminDebug]=], [=[
+-- [ElysiumLeviathans] call one of the five to your ship, step the hunt, set the sea's favour
+handlers.Leviathan = function(player, op, args)
+	local hook = ServerStorage:FindFirstChild("LeviathanAdmin")
+	if not hook then return { ok = false, msg = "Leviathans are not installed." } end
+	if type(op) ~= "string" then return { ok = false, msg = "Unknown leviathan tool." } end
+	return hook:Invoke(op, player, args)
+end -- [ElysiumLeviathans] end
+
+-- Test hook: ServerStorage.AdminDebug]=] } } })
+table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient', hunks = { { [=[
+	end -- [ElysiumLore] end
+]=], [=[
+	end -- [ElysiumLore] end
+	-- [ElysiumLeviathans] every leviathan in LeviathanData and every step of favour is listed here by itself
+	local okSea, sea = pcall(function()
+		local set = game:GetService("ReplicatedStorage"):FindFirstChild("Leviathans")
+		return { data = require(set.LeviathanData), config = require(set.LeviathanConfig) }
+	end)
+	if okSea then
+		local lt = addTab("Sea", 10)
+		local ll = scroller(lt, { Size = UDim2.fromScale(1, 1) })
+		for i, id in ipairs(sea.data.Order) do
+			local k = sea.data.Kinds[id]
+			row(ll, "Leviathan: " .. k.name, nil, string.upper(k.title) .. " · STAND ON A SHIP", {
+				{ text = "Mark me", variant = "primary", width = 96, onClick = function() call("Leviathan", "call", { kind = id }) end },
+				{ text = "Hunt", width = 70, onClick = function() call("Leviathan", "call", { kind = id, stage = "hunt" }) end },
+				{ text = "Dead", width = 70, onClick = function() call("Leviathan", "call", { kind = id, stage = "carcass" }) end },
+			}, i)
+		end
+		row(ll, "The hunt", nil, "NEXT STAGE, BREAK WHAT IS OPEN, OR SEND HER AWAY", {
+			{ text = "Next", width = 70, onClick = function() call("Leviathan", "stage") end },
+			{ text = "Break", width = 80, onClick = function() call("Leviathan", "break") end },
+			{ text = "Clear", width = 80, onClick = function() call("Leviathan", "clear") end },
+		}, 20)
+		for i, t in ipairs(sea.config.Favour.Tiers) do
+			row(ll, "Favour: " .. t.name, nil, "THE SEA GODDESS'S STANDING WITH THIS CHARACTER", {
+				{ text = "Set", onClick = function() call("Leviathan", "favour", { tier = i }) end },
+			}, 30 + i)
+		end
+		row(ll, "Her blessing", nil, "SHE SHOWS HERSELF ONLY FOR THIS. BEST UNDER WATER", {
+			{ text = "Receive", width = 90, onClick = function() call("Leviathan", "bless") end },
+		}, 39)
+		row(ll, "The five gifts", nil, "AS IF EVERY HEART-BONE WENT BACK TO THE SEA", {
+			{ text = "Give", width = 80, onClick = function() call("Leviathan", "gifts") end },
+			{ text = "Panel", width = 80, onClick = function() if _G.SeaFavourUI then _G.SeaFavourUI.toggle() end end },
+		}, 40)
+	end -- [ElysiumLeviathans] end
+]=] } } })
+
+-- 1. work out every patched source first; any missing anchor stops the whole install
+local planned = {}
+for _, p in ipairs(PATCHES) do
+	local s = find(p.path)
+	assert(s and s:IsA("LuaSourceContainer"), "missing script " .. p.path)
+	local src = s.Source:gsub("\r\n", "\n")
+	-- each hunk on its own: one already in place is skipped, so a newer
+	-- installer adds only what is missing
+	local applied = 0
+	for i, h in ipairs(p.hunks) do
+		local a, r = h[1], h[2]
+		if not string.find(src, r, 1, true) then
+			local at = string.find(src, a, 1, true)
+			assert(at, ("anchor %d not found in %s"):format(i, p.path))
+			assert(not string.find(src, a, at + 1, true), ("anchor %d twice in %s"):format(i, p.path))
+			src = src:sub(1, at - 1) .. r .. src:sub(at + #a)
+			applied += 1
+		end
+	end
+	if applied > 0 then
+		table.insert(planned, { script = s, source = src, path = p.path, hunks = applied })
+	else
+		log("already patched: " .. p.path)
+	end
+end
+-- 2. back up what will change
+local ServerStorage = game:GetService("ServerStorage")
+local backup = ServerStorage:FindFirstChild("LeviathansInstallBackup") or Instance.new("Folder")
+backup.Name = "LeviathansInstallBackup"
+backup.Parent = ServerStorage
+for _, p in ipairs(planned) do
+	if not backup:FindFirstChild(p.path) then
+		local copy = p.script:Clone()
+		copy.Name = p.path
+		if copy:IsA("BaseScript") then copy.Disabled = true end
+		copy.Parent = backup
+	end
+end
+-- 3. new scripts (replaced whole: they belong to this feature only)
+for _, n in ipairs(NEW) do
+	local parentPath, name = n.path:match("^(.*)%.([^%.]+)$")
+	local parent = find(parentPath)
+	assert(parent, "missing " .. parentPath)
+	local s = parent:FindFirstChild(name)
+	if s and s.ClassName ~= n.class then s.Parent = nil s = nil end
+	if not s then
+		s = Instance.new(n.class)
+		s.Name = name
+		s.Parent = parent
+	end
+	s.Source = n.source
+	log(("wrote %s (%d chars)"):format(n.path, #n.source))
+end
+-- 4. patches
+for _, p in ipairs(planned) do
+	p.script.Source = p.source
+	log(("patched %s: %d hunks (%d chars)"):format(p.path, p.hunks, #p.source))
+end
+local rv = ServerStorage:FindFirstChild("LeviathansInstallReport") or Instance.new("StringValue")
+rv.Name = "LeviathansInstallReport"
+rv.Value = os.date("%Y-%m-%d %H:%M") .. "\n" .. table.concat(report, "\n")
+rv.Parent = ServerStorage
+print("[LeviathansInstall] done: " .. #planned .. " patched, " .. #NEW .. " written")
+

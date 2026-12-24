@@ -1,0 +1,155 @@
+-- Purpose: whole hunts, all five questions, the shelf, the carcass and the favour on the server's own code.
+-- Run from roblox/leviathans: luau offline-tests/hunt_test.lua
+local Config = require("../LeviathanConfig")
+local Data = require("../LeviathanData")
+local Hunt = require("../LeviathanHunt")
+local Favour = require("../SeaFavour")
+local fails = 0
+local function check(name, ok, note)
+	print((ok and "ok    " or "FAIL  ") .. name .. (note and ("  [" .. tostring(note) .. "]") or ""))
+	if not ok then fails += 1 end
+end
+
+-- a flat test sea: deep where x > -2000, shelf beyond
+local function world()
+	local w = { ships = {}, log = {}, waves = 0, most = 0, tide = "high", hurt = 0 }
+	w.ctx = {
+		height = function() return 0 end,
+		deepness = function(x) return math.clamp((x + 2000) / 800, 0, 1) end,
+		tide = function() return w.tide end,
+		ship = function(id) local s = w.ships[id]; if not s then return nil, "gone" end; if s.sunk then return nil, "sunk" end; return s end,
+		near = function(x, z, r) local o = {} for _, s in w.ships do if (s.x - x) ^ 2 + (s.z - z) ^ 2 <= r * r then table.insert(o, s) end end return o end,
+		strike = function(id, hit) assert(hit.amount == hit.amount and hit.amount > 0); w.hurt += hit.amount; w.ships[id].hp -= hit.amount end,
+		push = function(_, x, y, z) assert(x == x and y == y and z == z) end, hold = function() end,
+		disturb = function(rec) assert(rec.t1 > rec.t0 and rec.radius > 0); w.waves += 1; w.most = math.max(w.most, w.waves); return w.waves end, calm = function() end,
+		emit = function(name, _, ...) w.log[name] = w.log[name] or {}; table.insert(w.log[name], { ... }) end,
+	}
+	return w
+end
+local function ship(w, id, o)
+	local s = { id = id, x = 0, z = 0, yaw = 0, speed = 30, noise = 0.65, hp = 1800 }
+	for k, v in o or {} do s[k] = v end
+	w.ships[id] = s
+	return s
+end
+local function play(h, w, seconds, each)
+	local t0 = h.t
+	while h.t < t0 + seconds and not h.over do
+		local t = h.t + 0.1
+		for _, s in w.ships do s.x -= math.sin(s.yaw) * s.speed * 0.1; s.z -= math.cos(s.yaw) * s.speed * 0.1 end
+		if each then each(t, h) end
+		h:step(t)
+	end
+end
+local function turnTo(s, yaw, rate) local d = (yaw - s.yaw + math.pi) % (2 * math.pi) - math.pi; s.yaw += math.clamp(d, -rate * 0.1, rate * 0.1) end
+
+for _, id in Data.Order do -- data
+	local k = Data.Kinds[id]
+	local hearts, seen = 0, {}
+	for _, z in k.zones do if z.heart then hearts += 1 end; assert(not seen[z.id], z.id); seen[z.id] = true end
+	check(id .. ": one heart, own region, gift known", hearts == 1 and Data.ofRegion(k.region) == k and Favour.Boons[k.gift] and Favour.Boons[k.gift].gift == id)
+end
+
+-- each question: the right answer lets go, sailing on does not
+local good = {
+	Kishar = function(_, h) if h.stage == "measure" then h:give() end end,
+	Lotan = function(_, h) local s = h.seen; if h.stage == "measure" then turnTo(s, math.atan2(-(h.x - s.x), -(h.z - s.z)), 0.3) end end,
+	Shaqum = function(_, h) if h.stage == "measure" then h.seen.noise, h.seen.speed = 0.4, 18 end end,
+	Nuru = function(_, h) local s = h.seen; if h.stage == "measure" then turnTo(s, math.pi, 0.3) end end,
+	Labbu = function(_, h) local s = h.seen; if h.stage == "measure" then turnTo(s, math.pi, 0.3) end end,
+}
+for _, id in Data.Order do
+	local w = world(); local h = Hunt.new(w.ctx, id, ship(w, 1), 100, 7)
+	play(h, w, 200, good[id])
+	check(id .. ": the right answer and she lets go", h.over == "letgo", h.over or h.stage)
+	w = world(); h = Hunt.new(w.ctx, id, ship(w, 1), 100, 7)
+	play(h, w, 125)
+	check(id .. ": sailing on as if nothing happened brings the hunt", h.over == nil and h.stage == "hunt", h.over or h.stage)
+end
+
+do -- noise shortens the shadow
+	local function shadow(noise) local w = world(); local h = Hunt.new(w.ctx, "Lotan", ship(w, 1, { noise = noise }), 0, 3); play(h, w, 200, function(t, hh) if hh.stage == "measure" and not w.at then w.at = t end end); return w.at end
+	local loud, soft = shadow(0.9), shadow(0.4)
+	check("a loud ship is found sooner", loud < soft - 10, ("%.0f s against %.0f s"):format(loud, soft))
+end
+
+for _, id in Data.Order do -- a whole fight: one Jaeger, middling aim, lines, then the heart
+	local w = world(); local s = ship(w, 1, { speed = 26, hp = 1e9 }); local h = Hunt.new(w.ctx, id, s, 100, 11)
+	h:step(100.1); h:force("hunt")
+	local order = {}
+	for _, z in h.order do table.insert(order, z) end
+	local n, worst, started = 0, 0, h.t
+	play(h, w, 1500, function(t, hh)
+		s.yaw += 0.008
+		n += 1
+		for _, z in hh:zones() do assert(z.x == z.x and z.y == z.y and z.z == z.z) end
+		worst = math.max(worst, math.sqrt((hh.x - s.x) ^ 2 + (hh.z - s.z) ^ 2))
+		if n % 130 < 90 then hh:pull() end
+		if n % 10 == 0 then -- about 30 a second on whatever is open, outer parts first
+			for _, z in order do if hh:open(z) then hh:hit(z, 30, "bolt"); break end end
+		end
+		if hh.stage == "carcass" then hh.over = "x" end
+	end)
+	check(id .. ": can be killed by one good ship", h.stage == "carcass", ("%.1f min, %d blows, %d damage dealt to a circling ship, never more than %d studs off, %d waves"):format((h.t - started) / 60, #(w.log.blow or {}), w.hurt, worst, w.most))
+	check(id .. ": every blow is told before it lands", #(w.log.windup or {}) >= #(w.log.blow or {}))
+end
+
+do -- a dodge works: the place is fixed when the blow is told
+	local function hurt(dodge)
+		local w = world(); local s = ship(w, 1, { hp = 1e9, speed = 40 }); local h = Hunt.new(w.ctx, "Lotan", s, 0, 5); h:step(0.1); h:force("hunt")
+		play(h, w, 240, function(_, hh) if dodge then s.speed += math.clamp((hh.blow and 6 or 50) - s.speed, -2.5, 2.5); s.yaw += hh.blow and 0.03 or 0 end end)
+		return w.hurt
+	end
+	local still, moving = hurt(false), hurt(true)
+	check("turning and shortening sail avoids much of it", moving < still * 0.7, ("%d against %d"):format(moving, still))
+end
+
+do -- burning oil
+	local w = world(); local s = ship(w, 1, { hp = 1e9, speed = 45 }); local h = Hunt.new(w.ctx, "Lotan", s, 0, 5); h:step(0.1); h:force("hunt"); play(h, w, 20); h:lure(h.x, h.z, 30); w.hurt = 0; play(h, w, 28)
+	check("oil on the water keeps her busy", w.hurt == 0 and #w.log.windup > 3, w.hurt)
+end
+
+do -- shut heart, broken limb, nonsense amounts
+	local w = world(); local h = Hunt.new(w.ctx, "Lotan", ship(w, 1), 0, 5); h:step(0.1); h:force("hunt")
+	for _ = 1, 400 do h:hit("heart", 4000, "bolt") end
+	check("a shut heart never dies", h.stage == "hunt" and h.zone.heart.hp >= 1)
+	check("nonsense hits do nothing", h:hit("heart", 0 / 0, "bolt") == 0 and h:hit("heart", -5, "bolt") == 0 and h:hit("nothing", 50, "bolt") == 0)
+	local _, r = h:hit("limb1R", 300, "bolt"); check("a limb breaks", r == "broke"); local a, r2 = h:hit("limb1R", 300, "bolt"); check("and only once", r2 == "broken" and a == 0)
+end
+do -- firing first
+	local w = world(); local h = Hunt.new(w.ctx, "Shaqum", ship(w, 1), 0, 5); play(h, w, 40); local was = h.stage; h:hit("dish", 34, "bolt")
+	check("firing first starts the hunt", was == "shadow" and h.stage == "hunt")
+end
+do -- the shelf
+	local w = world(); local s = ship(w, 1, { x = -1700, yaw = math.pi / 2, speed = 40 }); local h = Hunt.new(w.ctx, "Lotan", s, 0, 5); h:step(0.1); h:force("hunt"); local far = 0
+	play(h, w, 60, function() if s.x < -2300 then s.speed = 0 end; far = math.min(far, h.x) end)
+	check("she does not follow onto the shelf", far > -1960 and not h.over, math.floor(far)); w.tide = "ebb"; play(h, w, 1); check("the tide turns and she gives up", h.over == "escaped")
+	w = world(); h = Hunt.new(w.ctx, "Kishar", ship(w, 1, { x = -2400, speed = 0 }), 0, 5); play(h, w, 400); check("or after four minutes", h.over == "escaped", h.t)
+end
+do -- taken, gone
+	local w = world(); local s = ship(w, 1); local h = Hunt.new(w.ctx, "Nuru", s, 0, 5); play(h, w, 5); s.sunk = true; play(h, w, 1); check("a sunk ship is taken", h.over == "taken")
+	w = world(); ship(w, 1); h = Hunt.new(w.ctx, "Nuru", w.ships[1], 0, 5); w.ships[1] = nil; play(h, w, 1); check("a ship that left is lost, not taken", h.over == "lost")
+end
+do -- the rite
+	local w = world(); local h = Hunt.new(w.ctx, "Kishar", ship(w, 1), 0, 5); check("nothing to cut on a living one", h:cut("a") == nil and not h:words("a") and not h:heart("sea")); h:force("carcass")
+	check("words before the first cut", h:words("a") and not h:words("b")); local waste = 0
+	for _ = 1, 12 do local n, w2 = h:cut("a"); if n and w2 then waste += 1 end end
+	check("eight shares, three of them waste", h.cuts == 8 and waste == 3); check("one heart, one choice", h:heart("sea") and not h:heart("house")); h:step(0.2); check("then the sea closes", h.over == "slain")
+	h = Hunt.new(w.ctx, "Kishar", w.ships[1], 0, 5); h:force("carcass"); h:cut("a"); check("no words after a cut", not h:words("a")); play(h, w, 481); check("eight minutes, then she sinks", h.over == "slain" and h.t < 482, h.t)
+end
+do -- favour
+	local s = Favour.new(); check("everyone begins unmet", Favour.tierInfo(s) == "Unmet"); check("no boon yet", not Favour.carry(s, "follow", true))
+	Favour.deed(s, "letgo"); check("one leviathan met and left alive: not refused", Favour.tierInfo(s) == "Not refused", s.p)
+	check("no boon before her blessing", Favour.owed(s) and not Favour.carry(s, "follow", true)); check("she names what she gives", #Favour.bless(s) == 6 and not Favour.owed(s))
+	check("carry", Favour.carry(s, "follow", true) and Favour.get(s).speed == 1.06)
+	for _, d in { "slain", "words", "heart" } do Favour.deed(s, d) end; check("a rite with the heart given back: acknowledged", Favour.tierInfo(s) == "Acknowledged", s.p); check("a new step, a new blessing", Favour.owed(s) and #Favour.bless(s) > 0)
+	Favour.carry(s, "tight", true); Favour.carry(s, "climb", true); check("three quiet boons at most", not Favour.carry(s, "berth", true)); check("skills count apart", Favour.carry(s, "mend", true) and Favour.carry(s, "breath", true) and not Favour.carry(s, "blue", true))
+	check("no gift without the heart", not Favour.carry(s, "thunder", true)); Favour.giveGift(s, "thunder"); check("gift", Favour.carry(s, "thunder", true))
+	local back = Favour.clean(s); check("saves and loads the same", back.p == s.p and #back.on == #s.on and back.g.thunder)
+	check("offerings once in twenty minutes", Favour.deed(s, "offering", 5000) == 15 and Favour.deed(s, "offering", 5100) == 0)
+	local names = 0; for i = 1, 9 do names += Favour.deed(s, "name_returned", 90000 + i) end; check("six returned names an hour count", names == 60 and Favour.deed(s, "name_returned", 94000) == 10, names)
+	Favour.add(s, -70); Favour.add(s, -900); check("what falls out of reach is laid down, the gift stays", #s.on == 1 and s.on[1] == "thunder", table.concat(s.on, ","))
+	local bad = Favour.clean({ p = 0 / 0, on = { "ninth", 4, "zzz" }, g = { follow = true, thunder = 1 }, s = { storm = "x" }, r = 3, m = 9 }); check("bad saves are cleaned", bad.p == 0 and #bad.on == 0 and bad.g.thunder and not bad.g.follow and bad.m == nil)
+end
+print(fails == 0 and "ALL OK" or (fails .. " FAILED"))
+if fails > 0 then error("tests failed") end

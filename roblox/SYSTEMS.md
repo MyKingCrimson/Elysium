@@ -366,3 +366,25 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - F2 admin menu: every lore NPC, townsfolk extra and quest object is in the NPCs tab (`lore:<id>`); the Lore tab moves any quest's stage (back, next, done, reset), spawns each quest fight, adds or removes standing with any faction, swears oaths, takes, marks, drops and un-cools feuds, and resets the character's story. Quest items appear in Items (kind `quest`).
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
+
+## Leviathans, the mark and the sea goddess's favour
+
+Status Dec 24: written and tested offline only (`roblox/leviathans/offline-tests/`). Never run in Studio. Needs the sea and the ships. Other threads: `roblox/leviathans/CONTRACT.md`.
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Numbers and data | `leviathans/LeviathanConfig.lua`, `LeviathanData.lua` (`ReplicatedStorage.Leviathans.*`) | `Data.Order`, `Data.Kinds[id]`, `Data.ofRegion(region)` | none | all of it |
+| Salvage (data) | `leviathans/LeviathanItems.lua`, merged by ItemData | `Items`, `Fittings`, `share(kind, n)` | none | the module |
+| One hunt (pure) | `leviathans/LeviathanHunt.lua` | `new`, `step`, `hit`, `pull`, `give`, `lure`, `cut`, `words`, `heart`, `zones`, `along`, `force` | the `emit` it is given | `Stage`, `Shelf`, `Hit`, `Pull`, `Rage` |
+| Her shape under water (pure) | `leviathans/LeviathanBelow.lua`, painted by `SeaRender.below` | `spots(kindId, back, zones, t, warn)` | none | the module |
+| Favour (pure) | `leviathans/SeaFavour.lua` | `new`, `clean`, `tier`, `can`, `carry`, `owed`, `bless`, `get`, `deed`, `List`, `Boons` | none | `Favour` |
+| Her blessing, the picture | `leviathans/GoddessScene.lua` (client, own ViewportFrames), motion from `GoddessStage.lua` (pure) and `GoddessPose.lua` (baked); models `ReplicatedStorage.SeaGoddess`, filed by `install_goddess_body.lua` | `ready`, `play(seconds)`, `stop` | none | `CFG` |
+| Leviathans (server) | `leviathans/LeviathanService.lua`, started by `LeviathanServer` | `start`, `begin`, `hit`, `pull`, `near`, `lure`, `guard`; hook `ServerStorage.LeviathanAdmin` | `Ended`, `Slain`, `Stage`; remotes in `ReplicatedStorage.LeviathanRemotes`: `Ask`, `Event` | `Mark`, `MaxHunts`, `Net`, `Bless` |
+| Favour (server) | `leviathans/SeaFavourService.lua`, `init` from GameServer | `state`, `deed`, `pass`, `owed`, `bless`, `blessing`, `get`, `carry`, `use`, `offer`, `setTier`, `onSkill` | `Skill`, `Changed` | `Favour`, `Offerings` |
+| Client | `leviathans/LeviathanClient.lua`, started by `LeviathanBoot` | `start`, `toggle` (key U) | none | `CFG` |
+
+- Saved per character in the field `sea` (GameServer): points, carried boons, gifts, the mark, peace per sea, kills in the Rolls. Cleaned on first use.
+- One clock: a single Heartbeat, ten thoughts a second, nothing while no ship is out and no hunt runs (one look for ships every two seconds).
+- F2: tab "Sea" (every leviathan in `Data.Order`, next stage, break, clear, favour steps, gifts). Salvage, heart-bones and ship parts are in the Items tab by themselves.
+- Goddess effects are cold pale sea light, never gold.
+- Installer: `install/install_leviathans.lua`, built by `python3 roblox/loot/build_install.py --set leviathans`, after the sea and the ships.

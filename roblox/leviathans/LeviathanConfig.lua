@@ -1,0 +1,61 @@
+--!strict
+-- Purpose: every number of the mark, the hunt, the carcass and the sea goddess's favour (data only).
+-- Dependencies: none, so the server, the client and the offline tests read the same table.
+-- Public: the table below. Lengths in studs, times in seconds.
+local C = {}
+
+C.Tick = 0.1 -- seconds between two thoughts of a leviathan
+C.MaxHunts = 3 -- at once on one server
+
+C.Mark = {
+	Deep = 0.55, -- Sea.deepness from which she notices a captain
+	Need = 40, -- seconds out there before the hush begins
+	Quick = 18, -- the same for a captain she has refused, or one who is already marked
+	Reach = 700, -- ships this close belong to the same hunt as onlookers and witnesses
+}
+C.Stage = { hush = 16, mark = 12, shadow = 45, measure = 34, slack = 28, slackAgain = 40, carcass = 480 }
+C.Shelf = { Deep = 0.12, Longest = 240, Forget = 900 } -- hold the shelf until the tide turns, at most Longest
+C.Notice = { Loud = 0.62, Quicken = 1.8 } -- noise that cuts the shadow short, and by how much
+
+C.Hit = {
+	Closed = 0.08, -- share of a hit on a shut zone
+	Broken = 0.25, -- share of a hit on a broken zone that still reaches the heart's strength
+	Tire = 1 / 32, -- tiredness a second on a harpoon line
+	Rest = 1 / 90, -- and what she wins back without one
+	TireBreak = 0.22, -- tiredness from a broken zone
+	Edge = 0.7, -- share of a blow lost at the edge of its reach
+	Longest = 4000, -- more than this in one hit is a mistake or a cheat
+}
+C.Pull = { hunt = 0.7, slack = 0.12, other = 0.35 } -- how hard she hauls on a harpoon line, 0..1
+C.Rage = { { left = 0.33, rest = 0.62 }, { left = 0.66, rest = 0.8 } } -- the less heart left, the shorter her rests
+
+C.Carcass = { Shares = 8, Free = 5, Reach = 60 }
+
+C.Favour = {
+	Tiers = { -- lowest points for each step
+		{ id = "refused", name = "Refused", from = -math.huge }, { id = "trespassing", name = "Trespassing", from = -250 },
+		{ id = "unmet", name = "Unmet", from = 0 }, { id = "notrefused", name = "Not refused", from = 60 },
+		{ id = "acknowledged", name = "Acknowledged", from = 600 }, { id = "known", name = "Known by name", from = 2000 },
+	},
+	Unmet = 3, -- where everyone begins
+	Low = -1000, High = 6000,
+	Deed = { offering = 15, letgo = 80, words = 60, silent = -200, waste = -90, slain = 120, heart = 500, crossed = -20, name_returned = 10, offering_robbed = -60 },
+	OfferingRest = 1200, -- one offering counts in this time
+	Names = { Most = 6, Rest = 3600 }, -- this many returned names count in this time, so nobody farms them
+	Carry = { boon = 3, skill = 2, gift = 1 },
+	LetGoPeace = 1800, -- seconds that sea leaves the captain alone
+	SlainPeace = 3600,
+}
+-- Her blessing is the only time she shows herself, and she stays in the sea: the swimmer goes to her.
+C.Bless = {
+	Deep = 0.3, -- Sea.deepness she needs
+	Under = 10, -- studs below the surface
+	Seconds = 14, -- how long the swimmer is hers; nothing can hurt them meanwhile
+	Clear = 900, -- no hunt this close
+}
+C.Standing = { heart = 400, pristane = 600, witnessed = 250 } -- with the bloc sirens_end and House Pristane
+C.Offerings = { "PathCoin", "Ration", "WhaleOil" } -- what the sea takes, first one carried
+C.Rail = { Hold = 2.5, Reach = 45 } -- seconds to cut a share, studs from the heart
+C.Net = { Asks = 4, Interest = 1600 }
+
+return C
