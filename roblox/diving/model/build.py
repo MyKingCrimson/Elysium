@@ -13,6 +13,7 @@ for name in want:
         groups = {k: shade(list(f()), silted=.35, rays=26, reach=4) for k, f in finds.FINDS.items()}
     elif name == "Beasts":
         groups = {k: list(f()) for k, f in life.BEASTS.items()}
+        for m in [m for v in groups.values() for m in v]: m.C = m.C * 1.6  # they wear no picture, so nothing gives back what save() divides by (a viewer that multiplies by 1.6 shows them too bright)
     elif name == "Life":
         groups = {k: list(f()) for k, f in life.LIFE.items()}
     else:

@@ -18,6 +18,20 @@ local function folder(name)
 	f.Parent = RS
 	return f
 end
+-- a picture whose number is empty is taken from the models that already hang in the game
+for _, name in ipairs({ "DiveModels", "DiveMeshes" }) do
+	local have = RS:FindFirstChild(name)
+	for _, p in ipairs(have and have:GetDescendants() or {}) do
+		if p:IsA("MeshPart") and p.TextureID ~= "" then
+			local own = p.Name:gsub("_%d+$", "")
+			for mat, id in pairs(PICTURE) do
+				if id == "" and own:sub(-#mat - 1) == "_" .. mat then
+					PICTURE[mat] = p.TextureID
+				end
+			end
+		end
+	end
+end
 -- 1. look, and complain before anything is touched
 local jobs, faults = {}, {}
 for file, rows in pairs(FILES) do
