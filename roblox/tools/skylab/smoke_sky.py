@@ -93,9 +93,12 @@ end }
 local signal = { Connect = function() return { Disconnect = function() end } end }
 local alive = 0
 local IM = {}
+local gradeEffect -- the last ColorCorrectionEffect made
 local Instance = { new = function(class)
 	alive += 1
-	return setmetatable({ ClassName = class, _a = {} }, IM)
+	local made = setmetatable({ ClassName = class, _a = {} }, IM)
+	if class == "ColorCorrectionEffect" then gradeEffect = made end
+	return made
 end }
 local methods = {
 	FindFirstChild = function() return nil end, FindFirstChildOfClass = function() return nil end,
@@ -197,6 +200,34 @@ for q = 0, 3 do
 	end
 	for _ = 1, 400 do frame(0, 0.05) end
 end
+-- the shade: by day and dusk brighter and cooler where the sky is hidden, the night untouched (owner), never brighter than the open land, and nothing changes when it is off
+Lighting:SetAttribute("SkyOverride", false)
+local function shadeLight(hour, strength)
+	now.clock, now.phase, now.moonLight = hour, 4, 1
+	Lighting:SetAttribute("ShadeStrength", strength)
+	for _ = 1, 3 do frame(0, 0.05) end
+	return Lighting.Ambient, Lighting.OutdoorAmbient, gradeEffect.Contrast
+end
+for _, hour in { 0.5, 6.3, 12, 17.6, 22 } do
+	local plain, plainOut, plainContrast = shadeLight(hour, 0)
+	local night = hour < 5.2 or hour > 18.9
+	for _, strength in { 1, 2 } do
+		local amb, out, contrast = shadeLight(hour, strength)
+		if night then
+			assert(amb == plain and out == plainOut and contrast == plainContrast, "the night must not change at " .. hour)
+			continue
+		end
+		assert(amb.G > plain.G and amb.B > plain.B, "shade not lighter at " .. hour)
+		assert(amb.B - amb.R > plain.B - plain.R, "shade not cooler at " .. hour)
+		assert(amb.R <= out.R + 1e-6 and amb.G <= out.G + 1e-6 and amb.B <= out.B + 1e-6, "ambient spills onto the open land")
+		assert(contrast < plainContrast, "contrast not lowered")
+		if strength == 1 then
+			local function text(c) return string.format("%d %d %d", c.R * 255 + 0.5, c.G * 255 + 0.5, c.B * 255 + 0.5) end
+			print(string.format("shade at %4.1f: ambient %s, was %s; outdoor %s, was %s", hour, text(amb), text(plain), text(out), text(plainOut)))
+		end
+	end
+end
+Lighting:SetAttribute("ShadeStrength", nil)
 -- how far apart the two suns stand through the day
 local gaps = {}
 for h = 6.25, 17.75, 0.5 do
