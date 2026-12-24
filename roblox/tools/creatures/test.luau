@@ -1,13 +1,13 @@
 -- The creatures of CreatureData in the game: they notice, hunt, strike, are blocked, parried, dodged and struck, die and are cleaned up; and what
 -- a player's own client draws of it: no jump in place, one shape and one detail at a time. The engine is ../animlab/engine.luau.
--- python3 run.py LUAU [clinger | large | sides | crowd | cradle]
+-- python3 run.py LUAU [clinger | large | sides | crowd | cradle | hatch]
 local level = 3
 CACHE.QualityService = { GetLevel = function() return level end }
 workspace.CurrentCamera = { CFrame = CFrame.new(0, 6, 30) }
 local RINGS = {}
-CACHE.CreatureDust = { grass = function() end, ring = function(at) table.insert(RINGS, { at = at, T = T }) end, line = function(from, to) table.insert(RINGS, { from = from, to = to }) end }
+CACHE.CreatureDust = { grass = function() end, ring = function(at) table.insert(RINGS, { at = at, T = T }) end, round = function(at, radius) table.insert(RINGS, { round = at, radius = radius }) end, line = function(from, to) table.insert(RINGS, { from = from, to = to }) end }
 local SHAPES = { "Body", "Rolled", "FedBody", "FedRolled" }
-local RIGS = { Clinger = "ClingerRig", FieldKeeperCrawl = "KeeperRig", Stooper = "StooperRig", ElderWalker = "ElderRig", Cradle = "CradleRig" }
+local RIGS = { Clinger = "ClingerRig", FieldKeeperCrawl = "KeeperRig", Stooper = "StooperRig", ElderWalker = "ElderRig", Cradle = "CradleRig", ElderRest = "ElderRestRig" }
 -- a body as install_creatures files it: every shape near, mid and far
 CACHE.CreatureVisuals = { attach = function(rig, id)
 	local root, b = rig:FindFirstChild("HumanoidRootPart"), new("Model", id)
@@ -326,9 +326,32 @@ function PARTS.cradle()
 		assert(khum.Health < left, "a blade reaches her")
 	end
 	-- they leave: she takes her sleepers up again
-	root.CFrame = CFrame.new(0, 3, -200) go(1) assert(mode(k) == "roam", mode(k)) go(9)
+	root.CFrame = CFrame.new(0, 3, -200) until_(k, "roam", 6) go(9)
 	khum.Health = 0 assert(mode(k) == "dying") go(DATA.Service.Remains + def.remains + 0.3)
 	assert(k.Parent == nil and workspace:FindFirstChild("CradleView") == nil, "nothing is left")
+end
+function PARTS.hatch()
+	-- it sleeps; calm it lets one come near; else it closes, breaks open, and what comes out fights on; killed before that it is just dead
+	clear() table.clear(RINGS)
+	local _, char, root, hum = player(0, 0)
+	local calm = spawnHook:Invoke("ElderRest", Vector3.new(0, 3, -40), { calm = true }) go(3) assert(mode(calm) == "roam") calm:Destroy() go(0.1)
+	root.CFrame = CFrame.new(0, 3, 40)
+	local k = assert(spawnHook:Invoke("ElderRest", Vector3.new(0, 3, -40)), "spawns") go(2) assert(mode(k) == "roam", "asleep")
+	root.CFrame = CFrame.new(0, 3, 2) until_(k, "shelling", 2)
+	k:FindFirstChild("Humanoid").Health *= 0.8
+	until_(k, "hatching", 16) assert(#RINGS == 1, "it falls shut once: " .. #RINGS)
+	local walker
+	go(7, function() for _, m in folder.kids do if m:GetAttribute("Kind") == "ElderMind" then walker = m end end hum.Health = 100 end)
+	assert(walker and #RINGS == 2, "it bursts")
+	local wr = walker:FindFirstChild("HumanoidRootPart")
+	assert(mode(walker) == "birth" and wr.CFrame.LookVector:Dot(k:FindFirstChild("HumanoidRootPart").CFrame.LookVector) > 0.99, "it comes out as it lay")
+	assert(math.abs(walker:FindFirstChild("Humanoid").Health / 2200 - 0.8) < 0.01, "as hurt as it was")
+	go(12) assert(k.Parent == nil, "the shell is gone")
+	local struck = false go(20, function() hum.Health = 100 if mode(walker) == "strike" then struck = true end end) assert(struck, "it fights")
+	print(string.format("hatched: biggest step on screen %.2f in %s", seen[walker].worst, seen[walker].mode))
+	clear() local _, _, r2 = player(0, 0) r2.CFrame = CFrame.new(0, 3, 0)
+	k = spawnHook:Invoke("ElderRest", Vector3.new(0, 3, -40)) until_(k, "shelling", 2) go(2) k:FindFirstChild("Humanoid").Health = 0 assert(mode(k) == "dying")
+	go(DATA.Service.Remains + DATA.Kinds.ElderRest.remains + 0.3) assert(SERVICE.count() == 0, "nothing hatches from a dead one")
 end
 PARTS[ARGS[1]]()
 clear() assert(SERVICE.count() == 0)

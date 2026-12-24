@@ -3,7 +3,7 @@ Installer: python3 roblox/loot/build_install.py --set creatures. Run it after in
 NAME = 'CreatureLife'
 OUT = 'install_creature_life.lua'
 SHARED = ['MotionMath', 'StrikeFlow', 'EyeCluster', 'ClingerMotion', 'ClingerRig', 'CreatureData', 'CreatureMeshes', 'CreaturePoses', 'CreatureDust',
-	'BoneRig', 'LegGait', 'KeeperCrawl', 'StooperFalls', 'StooperArms', 'StooperMotion', 'StooperRig', 'ElderMotion', 'ElderRig', 'CradleMotion', 'CradleRig', 'CradleView']
+	'BoneRig', 'LegGait', 'KeeperCrawl', 'StooperFalls', 'StooperArms', 'StooperMotion', 'StooperRig', 'ElderMotion', 'ElderRig', 'CradleMotion', 'CradleRig', 'CradleView', 'CreaturePearls', 'ElderRestMotion', 'ElderRestRig', 'ElderShelling']
 NEW = [('ReplicatedStorage.' + n, 'ModuleScript', 'roblox/src/shared/%s.lua' % n) for n in SHARED] + [
 	('ServerScriptService.CreatureReach', 'ModuleScript', 'roblox/src/server/CreatureReach.lua'),
 	('ServerScriptService.CreatureStrikes', 'ModuleScript', 'roblox/src/server/CreatureStrikes.lua'),

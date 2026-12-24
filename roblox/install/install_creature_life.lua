@@ -816,6 +816,7 @@ export type Kind = {
 	rooted: boolean?, -- it never leaves its place
 	sleepers: boolean?, -- people sleep under its feelers (CreatureSleepers)
 	remains: number?, -- seconds a dead one lies there longer than the others
+	wide: number?, -- studs from its middle to the farthest of it, so it is still moved when only a side of it is in view (none: 8)
 	room: number?, -- studs from you at which the admin menu puts it (none: 12)
 	hit: { radius: number, below: number, above: number, back: number }?, -- its body for blades, studs from the middle of the root
 	bodies: { Body }?, -- the same for a large one: studs from the spot on the ground under it, forward -Z; only what a blade can reach counts
@@ -879,7 +880,7 @@ CreatureData.Kinds = {
 		name = "Stooper", desc = "Slow and high on its legs. A sickle on one arm, a lash on the other.",
 		mind = "Hunter", body = "Stooper",
 		health = 480, speed = 4.8, stroll = 2.6, notice = 45, giveUp = 80,
-		root = Vector3.new(5, 5, 8), float = 2, height = 3, turn = 0.9, room = 26,
+		root = Vector3.new(5, 5, 8), float = 2, height = 3, turn = 0.9, room = 26, wide = 18,
 		bodies = {
 			{ from = Vector3.new(-6, 0.5, 4), to = Vector3.new(-4.5, 5, 6), radius = 1.1 }, { from = Vector3.new(6, 0.5, 4), to = Vector3.new(4.5, 5, 6), radius = 1.1 },
 			{ from = Vector3.new(-7.5, 0.5, 10), to = Vector3.new(-6, 5, 10.5), radius = 1.1 }, { from = Vector3.new(7.8, 0.5, 10), to = Vector3.new(6, 5, 10.5), radius = 1.1 },
@@ -897,7 +898,7 @@ CreatureData.Kinds = {
 		name = "Elder Mind", desc = "The greatest of them, on its legs. Four lances, and a stamp that runs through the ground: jump it.",
 		mind = "Hunter", body = "ElderWalker",
 		health = 2200, speed = 13, stroll = 6, notice = 90, giveUp = 170,
-		root = Vector3.new(9, 8, 16), float = 5, height = 14, turn = 0.75, room = 45,
+		root = Vector3.new(9, 8, 16), float = 5, height = 14, turn = 0.75, room = 45, wide = 38,
 		bodies = {
 			{ from = Vector3.new(-10, 0.5, -25), to = Vector3.new(-12.5, 11, -20.5), radius = 1.7 }, { from = Vector3.new(10, 0.5, -25), to = Vector3.new(12.5, 11, -20.5), radius = 1.7 },
 			{ from = Vector3.new(-16.4, 0.5, 0.7), to = Vector3.new(-13, 13, 3.5), radius = 1.6 }, { from = Vector3.new(16.4, 0.5, 0.7), to = Vector3.new(13, 13, 3.5), radius = 1.6 },
@@ -913,11 +914,27 @@ CreatureData.Kinds = {
 		},
 		own = { Alert = 1.8, Engage = 28, Rouse = 0.8, Dash = { 20, 40 }, Pause = { 2, 6 }, Roam = 70 },
 	},
+	ElderRest = { -- the same Elder Mind before it has legs: a hill of bodies in its shell, its feelers holding on to the rock 52 studs over the ground
+		name = "Elder Mind, at rest", desc = "It sleeps under its shell. Whoever comes close or strikes it makes it close up, and what breaks out has legs.",
+		mind = "Chrysalis", body = "ElderRest",
+		health = 2200, speed = 0, stroll = 0, notice = 46, giveUp = 110,
+		root = Vector3.new(50, 18, 44), float = 0.1, height = 14, rooted = true, remains = 4, room = 64, wide = 40,
+		bodies = { -- its rim, a little before what one bumps into
+			{ from = Vector3.new(-28, 3.5, -16), to = Vector3.new(-28, 3.5, 16), radius = 4.5 }, { from = Vector3.new(28, 3.5, -16), to = Vector3.new(28, 3.5, 16), radius = 4.5 },
+			{ from = Vector3.new(-20, 3.5, -23), to = Vector3.new(20, 3.5, -23), radius = 4.5 }, { from = Vector3.new(-20, 3.5, 23), to = Vector3.new(20, 3.5, 23), radius = 4.5 },
+		},
+		attacks = {},
+		own = {
+			Child = "ElderMind", Ahead = 2, -- what breaks out, and studs before the middle at which it does
+			Dark = 3, -- seconds it stays shut before the first blow from within
+			Least = 0.5, -- the share of its health that what comes out has at least
+		},
+	},
 	Cradle = { -- with its feelers on 27 sleepers
 		name = "The Cradle", desc = "It never leaves its place. Four feelers slam and sweep before it, and its young come out for whoever they cannot reach.",
 		mind = "Brooder", body = "Cradle",
 		health = 1800, speed = 0, stroll = 0, notice = 42, giveUp = 70,
-		root = Vector3.new(24, 14, 5), float = 3.5, height = 20.5, rooted = true, sleepers = true, remains = 14, room = 42,
+		root = Vector3.new(24, 14, 5), float = 3.5, height = 20.5, rooted = true, sleepers = true, remains = 14, room = 42, wide = 26,
 		bodies = { -- the underside of its curl, over the heads of the people round it
 			{ from = Vector3.new(-14, 9, 1), to = Vector3.new(-9, 5.6, 1.4), radius = 2.8 },
 			{ from = Vector3.new(-9, 5.6, 1.4), to = Vector3.new(6.5, 5.6, 1), radius = 2.8 },
@@ -937,7 +954,7 @@ for arm = 1, 4 do
 	K["Slam" .. arm] = { kind = "heavy", damage = 26, poise = 50, knockback = 20, reach = { 0, 40 }, rest = { 0.3, 1 }, armor = true }
 	K["Sweep" .. arm] = { kind = "light", damage = 20, poise = 35, knockback = 14, reach = { 0, 40 }, rest = { 0.3, 1 }, armor = true }
 end
-CreatureData.Order = { "Clinger", "Keeper", "Stooper", "Cradle", "ElderMind" }
+CreatureData.Order = { "Clinger", "Keeper", "Stooper", "Cradle", "ElderRest", "ElderMind" }
 
 -- The ring a stamp sends out over the ground, from the spot `Ahead` studs before its middle: it starts `From` studs wide and runs `Far` studs further in
 -- `Seconds`, slower and slower (its speed halves `Halves` times a second). It wounds whoever stands on the ground where it passes.
@@ -1149,6 +1166,9 @@ local STOOPER_RIG = require(ReplicatedStorage:WaitForChild("StooperRig")) :: any
 local ELDER = require(ReplicatedStorage:WaitForChild("ElderMotion")) :: any
 local ELDER_RIG = require(ReplicatedStorage:WaitForChild("ElderRig")) :: any
 
+local NEST = require(ReplicatedStorage:WaitForChild("ElderRestMotion")) :: any
+local NEST_RIG = require(ReplicatedStorage:WaitForChild("ElderRestRig")) :: any
+local PEARLS = require(ReplicatedStorage:WaitForChild("CreaturePearls")) :: any
 local CRADLE = require(ReplicatedStorage:WaitForChild("CradleMotion")) :: any
 local CRADLE_RIG = require(ReplicatedStorage:WaitForChild("CradleRig")) :: any
 local CRADLE_VIEW = require(ReplicatedStorage:WaitForChild("CradleView")) :: any
@@ -1312,7 +1332,7 @@ local function onGround(body: any, dt: number, long: number, wide: number): CFra
 	return CFrame.lookAt(Vector3.zero, ahead) * CFrame.Angles(lay[2], 0, lay[3]) + at + Vector3.new(0, lay[1] - body.lift, 0)
 end
 
-type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, hurt: boolean, dying: boolean }
+type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, hurt: boolean, dying: boolean, born: number? }
 
 local function hunter(kind: string, rig: any, motion: any, long: number, wide: number, new: (() -> any)?, play: (state: any, dt: number, origin: CFrame, h: Hunted) -> ({ [string]: CFrame }, number?, number?))
 	local def = DATA.Kinds[kind]
@@ -1359,7 +1379,7 @@ local function hunter(kind: string, rig: any, motion: any, long: number, wide: n
 		local origin = foot * height
 		local pose, dark, fade = play(body.state, dt, origin, {
 			mode = mode, fighting = HUNT.Fight[mode] == true and not dying, look = if head and not dying then head.Position else nil,
-			walk = walk, turn = turn, move = own.move, frame = own.frame, hurt = own.hurt > 0 or mode == "stunned", dying = dying,
+			walk = walk, turn = turn, move = own.move, frame = own.frame, hurt = own.hurt > 0 or mode == "stunned", dying = dying, born = if mode == "birth" then since else nil,
 		})
 		if dying and not dark then
 			own.gone = (own.gone or 0) + dt
@@ -1392,7 +1412,7 @@ end, function(state, dt, origin, h)
 end)
 
 CreaturePoses.ElderMind = hunter("ElderMind", ELDER_RIG, ELDER, 18, 12, nil, function(state, dt, origin, h)
-	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame }))
+	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame, birth = h.born }))
 end)
 
 ---------------------------------------------------------------------------
@@ -1473,13 +1493,52 @@ end
 
 CreaturePoses.Cradle = Cradle
 
+---------------------------------------------------------------------------
+-- The resting Elder Mind: it breathes; shells up; breaks open, and the empty shell stays a moment.
+---------------------------------------------------------------------------
+local Nest = { Parts = NEST_RIG.Parts }
+local SHUT, PEARLS_FAR = 9.4, 130 -- seconds into its closing at which the shell falls shut; studs
+
+function Nest.new(_seed: number): any
+	return NEST.new(NEST_RIG.Parts)
+end
+
+function Nest.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame?, any, number?, number?, string?)
+	local own, mode = body.own, body.model:GetAttribute("Mode")
+	own.origin = own.origin or body.root.CFrame * CFrame.new(0, body.height - body.lift, 0)
+	local head = part(body.prey, "Head")
+	local pose = NEST.update(body.state, dt, {
+		look = if head then own.origin:PointToObjectSpace(head.Position) else nil,
+		shelling = if mode == "shelling" then since elseif mode == "hatching" then 60 else nil, hatch = if mode == "hatching" then since else nil,
+	})
+	-- dust all round it, as it falls shut and as it bursts
+	local before, event = own.since or since, nil
+	if mode == own.mode and ((mode == "shelling" and before < SHUT and since >= SHUT) or (mode == "hatching" and before < NEST.BurstSeconds and since >= NEST.BurstSeconds)) then event = "Round" end
+	own.since, own.mode = since, mode
+	if mode ~= "dying" then return pose, nil, nil, nil, nil, event end
+	own.gone = (own.gone or 0) + dt
+	return pose, nil, nil, HUNT.Dark * MM.smooth(math.min(1, own.gone / HUNT.Dying[1]))
+end
+
+function Nest.show(body: any, _dt: number, _now: number, dist: number, dark: number, fade: number)
+	local own = body.own
+	own.pearls = own.pearls or PEARLS.new(body.model)
+	PEARLS.draw(own.pearls, own.origin, if dist < PEARLS_FAR then body.state.beads else {}, math.max(dark, fade))
+end
+
+function Nest.drop(body: any)
+	if body.own.pearls then PEARLS.drop(body.own.pearls) end
+end
+
+CreaturePoses.ElderRest = Nest
+
 return CreaturePoses
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.CreatureDust', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the ring of dust a stamp sends out over the ground. It is what the players jump over, so it shows on every quality level and where the server says it is.
 -- Dependencies: ObjectPool, QualityService, CreatureData.Ring, StrikeData (the dust picture), ElysiumTheme, WorldTouch (if the place has it).
--- Public: ring(at): at = the spot on the ground it runs out from; line(from, to): what a feeler throws up along the ground it comes down on; grass(kind, at, options).
+-- Public: ring(at): at = the spot on the ground it runs out from; line(from, to): what a feeler throws up along the ground it comes down on; round(at, radius); grass(kind, at, options).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
@@ -1490,7 +1549,8 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local CFG = {
 	Puffs = { [0] = 40, 60, 90, 120 }, -- per quality level
 	Size = { 2.2, 5.5 }, Alpha = { 0.35, 1 }, Tint = 0.5,
-	Spare = 2, -- emitters kept for the next one
+	Spare = 8, -- emitters kept for the next one
+	Round = 8, -- lines round something large
 	Line = { Puffs = { [0] = 8, 14, 22, 30 }, Speed = { 3, 9 }, Seconds = { 0.6, 1.2 }, Wide = 1.6, Grass = 0.6 },
 }
 
@@ -1516,7 +1576,7 @@ local function emitter(): Instance
 	dust.Parent = part
 	return part
 end
-local pool = POOL.new(emitter, CFG.Spare)
+local pool = POOL.new(emitter, 2)
 
 local lines = POOL.new(function(): Instance
 	local part = emitter() :: Part
@@ -1555,6 +1615,15 @@ function CreatureDust.line(from: Vector3, to: Vector3)
 	local dust = part:FindFirstChild("Dust") :: ParticleEmitter
 	dust:Emit(CFG.Line.Puffs[QualityService.GetLevel()] or CFG.Line.Puffs[3])
 	task.delay(CFG.Line.Seconds[2] + 0.2, function() lines:give(part) end)
+end
+
+-- All round something large that falls shut or bursts.
+function CreatureDust.round(at: CFrame, radius: number)
+	local sides = CFG.Round
+	for k = 1, sides do
+		local a, b = (k - 0.4) * 2 * math.pi / sides, (k + 0.4) * 2 * math.pi / sides
+		CreatureDust.line(at * Vector3.new(radius * math.cos(a), 0.3, radius * math.sin(a)), at * Vector3.new(radius * math.cos(b), 0.3, radius * math.sin(b)))
+	end
 end
 
 return CreatureDust
@@ -6070,20 +6139,20 @@ return {
 table.insert(NEW, { path = 'ReplicatedStorage.CradleView', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what the Cradle has beside her own body, on this client only: her feelers, the people asleep under them, the light that runs up the feelers, dust and pressed grass.
--- Dependencies: CradleRig, CreatureMeshes, CreatureDust, ObjectPool, QualityService, WeaponAnims (joints), CreatureSleepers (the bodies).
+-- Dependencies: CradleRig, CreatureMeshes, CreatureDust, CreaturePearls, QualityService, WeaponAnims (joints), CreatureSleepers (the bodies).
 -- Public: new(origin, state) -> view; update(view, dt, now, { state, sleepers, dist, dark, fade, struck }); drop(view). She never moves, so all of it is anchored where she stands.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
 local MESHES = require(ReplicatedStorage:WaitForChild("CreatureMeshes")) :: any
 local DUST = require(ReplicatedStorage:WaitForChild("CreatureDust")) :: any
-local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local PEARLS = require(ReplicatedStorage:WaitForChild("CreaturePearls")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local RIG = require(ReplicatedStorage:WaitForChild("CradleRig")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 
 local CFG = {
 	Pearl = Theme.Color.Ink, -- the light she draws from them
-	Beads = { [0] = 0, 10, 28, 32 }, BeadsFar = 70, Bead = 1.5, Clear = 0.25, -- per quality level; studs; against the size the motion gives; how clear the brightest of them still is
+	PearlsFar = 70, -- studs
 	Lamp = { 2.2, 14 }, -- brightness and reach of the light in the unborn; from quality level 1 on
 	Sleepers = { Hz = { [0] = 5, 8, 12, 15 }, Far = 60 }, -- times a second those who only breathe are moved, and studs from which on they are not
 	Grass = { Size = 26, Every = 5, Seconds = 8 }, -- pressed down under her and the sleepers
@@ -6097,16 +6166,10 @@ local PAD = CFrame.new(RIG.Strand.Pad)
 type Sleeper = { rig: Model, joints: { [string]: any }, age: number }
 export type View = {
 	folder: Folder, origin: CFrame, feelers: { any }, poses: { { [string]: CFrame } }, sleepers: { Sleeper }, looks: { any },
-	beads: { Part }, lamp: PointLight, lampPart: Part, pressed: number, gone: boolean, faded: number,
+	pearls: any, lamp: PointLight, lampPart: Part, pressed: number, gone: boolean, faded: number,
 }
 
-local pool = POOL.new(function(): Instance
-	local ball = Instance.new("Part")
-	ball.Name, ball.Shape, ball.Material, ball.Color = "Pearl", Enum.PartType.Ball, Enum.Material.Neon, CFG.Pearl
-	ball.Anchored, ball.CanCollide, ball.CanTouch, ball.CanQuery, ball.CastShadow = true, false, false, false, false
-	return ball
-end, CFG.Beads[3])
-
+local NONE = {}
 local CradleView = {}
 
 local function feeler(view: View, template: Instance, seat: CFrame)
@@ -6165,7 +6228,7 @@ function CradleView.new(origin: CFrame, state: any): View
 	lampPart.Parent = folder
 	local view: View = {
 		folder = folder, origin = origin, feelers = {}, poses = {}, sleepers = {}, looks = {},
-		beads = {}, lamp = lamp, lampPart = lampPart, pressed = -math.huge, gone = false, faded = 0,
+		pearls = PEARLS.new(folder), lamp = lamp, lampPart = lampPart, pressed = -math.huge, gone = false, faded = 0,
 	}
 	folder.Parent = workspace
 	local bodies = ReplicatedStorage:FindFirstChild("Creatures")
@@ -6195,28 +6258,9 @@ local function pose(one: Sleeper, s: any)
 	end
 end
 
-local function light(view: View, state: any, near: boolean, level: number)
-	local n = 0
-	if near then
-		local most = CFG.Beads[level] or CFG.Beads[3]
-		for _, bead in state.beads do
-			if not bead[4] or bead[3] < 0.05 then continue end -- the others are her own skin's
-			if n >= most then break end
-			n += 1
-			local ball = view.beads[n]
-			if not ball then
-				ball = pool:take() :: Part
-				ball.Parent = view.folder
-				view.beads[n] = ball
-			end
-			local size = CFG.Bead * bead[2]
-			ball.Size = Vector3.new(size, size, size)
-			ball.CFrame = view.origin * CFrame.new(bead[1])
-			ball.Transparency = 1 - (1 - CFG.Clear) * math.min(1, bead[3]) * (1 - view.faded)
-		end
-	end
-	for i = #view.beads, n + 1, -1 do pool:give(table.remove(view.beads) :: Part) end
-	view.lamp.Brightness = if level > 0 then CFG.Lamp[1] * state.glow * (1 - view.faded) else 0
+local function light(view: View, state: any, near: boolean)
+	PEARLS.draw(view.pearls, view.origin, if near then state.beads else NONE, view.faded)
+	view.lamp.Brightness = if QualityService.GetLevel() > 0 then CFG.Lamp[1] * state.glow * (1 - view.faded) else 0
 	view.lampPart.CFrame = view.origin * CFrame.new(state.glowAt)
 end
 
@@ -6251,7 +6295,7 @@ function CradleView.update(view: View, dt: number, now: number, input: Input)
 		view.faded = input.fade
 		for _, look in view.looks do look.inst.Transparency = look.clear + (1 - look.clear) * input.fade end
 	end
-	light(view, state, input.dist < CFG.BeadsFar, level)
+	light(view, state, input.dist < CFG.PearlsFar)
 	if now - view.pressed > CFG.Grass.Every and input.fade == 0 then
 		view.pressed = now
 		DUST.grass("Press", view.origin * Vector3.new(0, CFG.Floor, 0), { Size = CFG.Grass.Size, Strength = 0.8, Seconds = CFG.Grass.Seconds, Id = view.folder })
@@ -6265,13 +6309,817 @@ end
 
 function CradleView.drop(view: View)
 	view.gone = true
-	for _, ball in view.beads do pool:give(ball) end
-	table.clear(view.beads)
+	PEARLS.drop(view.pearls)
 	for _, meshes in view.feelers do MESHES.drop(meshes) end
 	view.folder:Destroy()
 end
 
 return CradleView
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.CreaturePearls', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: small balls of pale light that run along a creature's feelers, on this client only: pooled, capped by the quality level.
+-- Dependencies: ObjectPool, QualityService, ElysiumTheme.
+-- Public: new(folder) -> pearls; draw(pearls, origin, beads, faded): beads as the motion modules give them, { place, size, strength, 1.2 } (those without a fourth value are a glow under the skin and stay out); drop(pearls).
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
+local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
+
+local CFG = {
+	Most = { [0] = 0, 10, 28, 40 }, -- per quality level
+	Size = 1.5, Clear = 0.25, Faint = 0.05, -- against the size the motion gives; how clear the brightest still is; weaker than this is not drawn
+}
+export type Pearls = { folder: Instance, balls: { Part } }
+
+local pool = POOL.new(function(): Instance
+	local ball = Instance.new("Part")
+	ball.Name, ball.Shape, ball.Material, ball.Color = "Pearl", Enum.PartType.Ball, Enum.Material.Neon, Theme.Color.Ink
+	ball.Anchored, ball.CanCollide, ball.CanTouch, ball.CanQuery, ball.CastShadow = true, false, false, false, false
+	return ball
+end, CFG.Most[3])
+
+local CreaturePearls = {}
+
+function CreaturePearls.new(folder: Instance): Pearls
+	return { folder = folder, balls = {} }
+end
+
+function CreaturePearls.draw(pearls: Pearls, origin: CFrame, beads: { any }, faded: number)
+	local most, n = CFG.Most[QualityService.GetLevel()] or CFG.Most[3], 0
+	for _, bead in beads do
+		if n >= most then break end
+		if not bead[4] or bead[3] < CFG.Faint then continue end
+		n += 1
+		local ball = pearls.balls[n]
+		if not ball then
+			ball = pool:take() :: Part
+			ball.Parent = pearls.folder
+			pearls.balls[n] = ball
+		end
+		local size = CFG.Size * bead[2]
+		ball.Size = Vector3.new(size, size, size)
+		ball.CFrame = origin * CFrame.new(bead[1])
+		ball.Transparency = 1 - (1 - CFG.Clear) * math.min(1, bead[3]) * (1 - faded)
+	end
+	for i = #pearls.balls, n + 1, -1 do pool:give(table.remove(pearls.balls) :: Part) end
+end
+
+function CreaturePearls.drop(pearls: Pearls)
+	for _, ball in pearls.balls do pool:give(ball) end
+	table.clear(pearls.balls)
+end
+
+return CreaturePearls
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.ElderRestMotion', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the resting Elder Mind: it breathes through all its bodies, light climbs its feelers in double beats; frightened, it shells up, swells from within, and breaks open.
+-- Dependencies: MotionMath, BoneRig, EyeCluster, ElderShelling (the model's closing steps).
+-- Public: new(parts) -> state; update(state, dt, input) -> pose (bone -> Transform); state.shine, state.beads, state.puffs, state.empty; ShellSeconds, BurstSeconds, HatchSeconds.
+local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
+local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
+local STEPS = require(script.Parent:WaitForChild("ElderShelling")) :: { [string]: { { number } } }
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
+
+export type Input = {
+	look: Vector3?, -- whoever is near, in its own axes: all its eyes find them
+	shelling: number?, -- seconds since it began to shell up; it stays shut
+	hatch: number?, -- seconds since it began to break out
+}
+
+local ElderRestMotion = {}
+
+local CFG = {
+	Floor = -14,
+	Breath = 9, Later = 0.045, -- seconds; the wave of a breath, in turns a stud
+	Heave = 1.8, Lift = 3.2, Swing = 1.1, Tilt = 9, Plates = 0.4, -- studs the whole hill, and each body in it, rises; studs outward; degrees; how far the plates at the rim lift, of their first step
+	Turn = { Every = 5, Tilt = 22, Lift = 2.6 }, -- now and then one of them turns over in its sleep
+	Sway = 3.2, SwayTime = 9, -- studs a feeler sways in the middle, seconds
+	Curve = { 22, 20 }, -- how hard a feeler leaves the hill upward and meets the rock upward: one soft bow between
+	Bead = { Size = 0.62, Off = 0.88, Turns = 1.4, Count = 3, Apart = 0.12 }, -- the light that climbs: studs, studs from the middle of the feeler, times it winds round it, beads one after another, share of the way between two
+	Rock = { Reach = 15, Seconds = 2.2, Dots = 6 }, -- where it reaches a pad a faint glow runs on along the rock: studs, seconds
+	Cling = { 13, 22 }, -- degrees the rim of a pad lies spread, and pressed flat against the rock as the light reaches it (more would go into the rock)
+	Beat = 5.2, Second = 0.55, Climb = 1.7, -- seconds between two double beats; the second one after the first; seconds up a feeler
+	-- shelling up. { seconds, how far along the model's steps }: a jerk as the feelers let go of the rock, they are pulled in, the plates grind up in three heaves, and it falls shut
+	Shell = { { 0, 0 }, { 1.5, 0 }, { 2.0, 0.1 }, { 4.6, 0.5 }, { 5.3, 0.52 }, { 6.1, 0.62 }, { 6.6, 0.63 }, { 7.4, 0.72 }, { 7.9, 0.73 }, { 8.6, 0.8 }, { 9.1, 0.81 }, { 9.45, 1 } },
+	Strain = 1.5, Shut = 9.42, Dust = 1.6,
+	-- breaking out: three blows from within, each stronger, then it bursts
+	Seam = 0.92, Blows = { { 1.2, 0.06 }, { 2.7, 0.11 }, { 4.0, 0.18 } }, Blow = { 0.1, 0.75 },
+	Burst = 5.2, Open = 0.6, Bursts = 0.7, Past = 0.05, -- seconds; the step at which the shell stays behind; seconds it takes; how far it swings past. Seam: the step at which the edges just touch
+}
+ElderRestMotion.ShellSeconds = 10
+ElderRestMotion.BurstSeconds = CFG.Burst
+ElderRestMotion.HatchSeconds = CFG.Burst + 1.5
+
+local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
+
+-- Where a bone is at u = 0 to 1 of the closing, one flow through all steps.
+local function step(name: string, u: number): CFrame
+	local list = STEPS[name]
+	local x = math.clamp(u, 0, 1) * 10
+	local n = math.floor(x)
+	if n + 1 >= #list then
+		local e = list[#list]
+		return CFrame.new(e[1] / 1000, e[2] / 1000, e[3] / 1000, e[4], e[5], e[6], e[7])
+	end
+	local a, b, c, d = list[math.max(n, 1)], list[n + 1], list[n + 2], list[math.min(n + 3, #list)]
+	local w = x - n
+	local function at(k: number): number
+		local p, q = (c[k] - a[k]) / 2, (d[k] - b[k]) / 2
+		return b[k] + w * (p + w * (3 * (c[k] - b[k]) - 2 * p - q + w * (2 * (b[k] - c[k]) + p + q)))
+	end
+	return CFrame.new(at(1) / 1000, at(2) / 1000, at(3) / 1000, at(4), at(5), at(6), at(7))
+end
+
+-- How far the edge of the right half, `z` from the middle, has gone from where it was shut.
+local function held(z: number, u: number): CFrame
+	local ring = math.clamp((z + 22) / 9.14 + 1, 1, 6)
+	local n = math.min(math.floor(ring), 5)
+	local function gone(k: number): CFrame local name = "PlateRight" .. k .. "C" return step(name, u) * step(name, 1):Inverse() end
+	return gone(n):Lerp(gone(n + 1), ring - n)
+end
+
+local function put(state: any, name: string, at: CFrame) -- from the root, not from its parent
+	local up = state.world[state.parts[name].parent]
+	state.world[name] = at
+	state.pose[name] = (up * state.seated[name]):ToObjectSpace(at)
+end
+
+function ElderRestMotion.new(parts: any): any
+	local state: any = RIG.new(parts)
+	state.t, state.shine, state.empty = 0, 0, false
+	state.eyes = EYES.groups(parts)
+	state.beads, state.puffs = {}, {}
+	state.bodies, state.rims, state.plates, state.ridge, state.feelers = {}, {}, {}, {}, {}
+	for name, part in parts do
+		local n = tonumber(string.match(name, "%d+")) or 0
+		local one = { name = name, n = n, at = part.pivot, late = CFG.Later * (part.pivot.X * 0.8 + part.pivot.Z) }
+		if string.match(name, "^Body") then table.insert(state.bodies, one)
+		elseif string.match(name, "^Rim") then table.insert(state.rims, one)
+		elseif string.match(name, "^Plate") then table.insert(state.plates, one)
+		elseif string.match(name, "^Ridge") then table.insert(state.ridge, one)
+		elseif string.match(name, "^Foot") then
+			-- the body it grows from
+			local near, on = math.huge, ""
+			for other, p in parts do
+				local far = (p.pivot - part.pivot).Magnitude
+				if string.match(other, "^Body") and far < near then near, on = far, other end
+			end
+			local line, ways = {}, {}
+			local names, share = {}, { 0 } -- share: how far along it each piece begins
+			while parts["Feeler" .. n .. string.char(65 + #names)] do table.insert(names, "Feeler" .. n .. string.char(65 + #names)) end
+			for i, piece in names do line[i] = parts[piece].pivot end
+			local last = #names + 1
+			line[last] = parts["Pad" .. n].pivot
+			for i = 1, #names do
+				ways[i] = (line[i + 1] - line[i]).Unit
+				share[i + 1] = share[i] + (line[i + 1] - line[i]).Magnitude
+			end
+			for i = 2, last do share[i] /= share[last] end
+			state.feelers[n] = { foot = name, on = on, line = line, ways = ways, names = names, share = share, last = last, points = table.clone(line), n = n }
+		end
+	end
+	for _, list in { state.bodies, state.rims, state.plates, state.ridge } do table.sort(list, function(a, b) return a.name < b.name end) end
+	return state
+end
+
+local function along(keys: { { number } }, t: number): number -- eased between two keys
+	for i = #keys - 1, 1, -1 do
+		if t >= keys[i][1] then return keys[i][2] + (keys[i + 1][2] - keys[i][2]) * MM.between(t, keys[i][1], keys[i + 1][1]) end
+	end
+	return keys[1][2]
+end
+
+function ElderRestMotion.update(state: any, dt: number, input: Input): { [string]: CFrame }
+	state.t += dt
+	local t, parts = state.t, state.parts
+	local shelling, hatch = input.shelling or (if input.hatch then 60 else 0), input.hatch or 0
+	local strain = MM.swell(shelling, 0, CFG.Strain * 0.8, CFG.Strain, CFG.Strain + 0.4)
+	local life = 1 - MM.between(shelling, 0.1, CFG.Strain * 0.8)
+	local u = along(CFG.Shell, math.min(shelling, 9.45))
+	local open = 0
+	local beads, puffs = state.beads, state.puffs
+	table.clear(beads)
+	table.clear(puffs)
+
+	-- breaking out
+	local inside = 0 -- the light within, seen through the cracks
+	if hatch > 0 then
+		local blow = 0
+		for _, one in CFG.Blows do
+			local ago = hatch - one[1]
+			blow += one[2] * MM.pulse(ago, CFG.Blow[1], CFG.Blow[2])
+			inside += MM.pulse(ago, 0.12, 1)
+		end
+		open = MM.between(hatch, CFG.Burst - 0.12, CFG.Burst + CFG.Bursts)
+		local past = CFG.Past * MM.pulse(hatch - CFG.Burst - CFG.Bursts * 0.55, 0.25, 0.8)
+		u = 1 - (1 - CFG.Seam) * MM.between(hatch, 0, 0.6) - blow * (1 - open) - (CFG.Seam - CFG.Open) * open - past
+		inside += 1.4 * MM.swell(hatch, CFG.Burst - 0.5, CFG.Burst, CFG.Burst + 0.2, CFG.Burst + 1.4)
+	end
+	state.empty = shelling > CFG.Shut + 0.2 -- what was soft is gone from under the shell
+
+	-- the hill, and every body in it, a wave across all of them
+	local breath = 2 * pi * t / CFG.Breath
+	local shiver = 0.25 * strain * sin(t * 2 * pi * 9)
+	RIG.place(state, "Root", CFrame.new())
+	local heave = CFrame.new(shiver, CFG.Heave * life * sin(breath) - 0.8 * strain, 0)
+	put(state, "Hill", if state.empty then CFrame.new(0, -80, 0) else step("Hill", u) * heave)
+	for _, on in state.eyes do put(state, on.on, if state.empty then CFrame.new(0, -85, 0) else step(on.on, u) * heave) end
+	for _, b in state.bodies do
+		local wave = sin(breath - 2 * pi * b.late)
+		local turn = t / CFG.Turn.Every + MM.chance(b.n) * 7
+		local go = if MM.chance(math.floor(turn) * 3 + b.n * 5) < 0.2 then MM.swell(turn % 1, 0.1, 0.42, 0.5, 0.95) else 0
+		local out = Vector3.new(b.at.X, 0, b.at.Z).Unit
+		local about = out:Cross(Vector3.yAxis)
+		local at = step(b.name, u) * CFrame.new(out * (CFG.Swing * life * wave - 1.2 * strain) + Vector3.new(shiver, life * (CFG.Lift * wave + CFG.Turn.Lift * go) - 0.6 * strain, 0))
+			* CFrame.fromAxisAngle(about, rad(life * (CFG.Tilt * cos(breath - 2 * pi * b.late) + CFG.Turn.Tilt * go * (if b.n % 2 == 0 then 1 else -1))))
+		put(state, b.name, if state.empty then CFrame.new(b.at.X, -90, b.at.Z) else at)
+	end
+	for _, r in state.rims do
+		local out = Vector3.new(r.at.X, 0, r.at.Z).Unit
+		local at = step(r.name, u) * CFrame.new(out * (0.7 * life * sin(breath - 2 * pi * r.late - 0.6) - 1.2 * strain))
+		put(state, r.name, if state.empty then CFrame.new(r.at.X, -90, r.at.Z) else at)
+	end
+
+	-- the shell: folded round the rim it lifts a little with each breath; every plate turns about its own joint
+	for _, side in { "ShellLeft", "ShellRight" } do put(state, side, step(side, u)) end
+	for _, p in state.plates do
+		local at = step(p.name, u)
+		if life > 0 then
+			local lift = CFG.Plates * life * (0.5 + 0.5 * sin(breath - 2 * pi * p.late - 1))
+			at = CFrame.new(at.Position) * at.Rotation:Lerp(step(p.name, 0.6).Rotation, lift)
+		end
+		put(state, p.name, at)
+	end
+	-- the ridge; as the shell breaks open it stays on the right half
+	local flown = hatch - CFG.Burst
+	for _, r in state.ridge do
+		local at = step(r.name, if hatch > 0 then 1 else u)
+		if life > 0 then at *= CFrame.new(0, life * CFG.Heave * sin(breath - 2 * pi * r.late), 0) end
+		if hatch > 0 then at = held(at.Position.Z, u) * at end
+		put(state, r.name, at)
+	end
+
+	-- its eyes, in groups between the bodies; as it shells up the lights in them go out one by one
+	if not state.empty then
+		for _, on in state.eyes do
+			EYES.update(on, dt, state.pose, if input.look then RIG.carry(state, on.on):PointToObjectSpace(input.look) else nil, 0, 1 - MM.between(shelling, 0.2, 5))
+		end
+	end
+
+	-- the feelers: the pads hold on to the rock, the feet go with the bodies under them, and what is between sways
+	local beat = t % CFG.Beat
+	local bright = 0.05 + 0.1 * (MM.pulse(beat, 0.25, 0.9) + MM.pulse(beat - CFG.Second, 0.25, 1.4)) -- the feelers themselves only glimmer
+	state.shine = life * bright + 0.16 * MM.swell(shelling, 0.05, 0.5, 0.8, CFG.Strain)
+	for _, f in state.feelers do
+		local on = RIG.carry(state, f.on)
+		put(state, f.foot, if life > 0 then step(f.foot, u):Lerp(on * CFrame.new(f.line[1]), life) else (if state.empty then CFrame.new(0, -85, 0) else step(f.foot, u)))
+		if state.empty then
+			for _, name in f.names do RIG.place(state, name, RIG.Stay) end
+			put(state, "Pad" .. f.n, CFrame.new(0, -85, 0))
+		elseif u > 0 then
+			for _, name in f.names do put(state, name, step(name, u)) end
+			put(state, "Pad" .. f.n, step("Pad" .. f.n, u))
+		else
+			local last = f.last
+			local foot, pad = on * f.line[1], f.line[last]
+			local phase = 2 * pi * t / (CFG.SwayTime + 0.7 * MM.chance(f.n)) + f.n * 1.9
+			local up, down = Vector3.new(0, CFG.Curve[1], 0), Vector3.new(0, CFG.Curve[2], 0)
+			for i = 1, last do -- one soft bow from the hill to the rock, and a slow wave that runs up it
+				local s = f.share[i]
+				local s2, s3 = s * s, s * s * s
+				local bow = CFG.Sway * sin(pi * s)
+				local soft = foot * (2 * s3 - 3 * s2 + 1) + up * (s3 - 2 * s2 + s) + pad * (3 * s2 - 2 * s3) + down * (s3 - s2)
+					+ Vector3.new(bow * sin(phase - 2.4 * s), 0, bow * cos(0.8 * phase - 2.4 * s))
+				f.points[i] = f.line[i]:Lerp(soft, life) - (f.line[i] - f.line[1]:Lerp(pad, s)) * 0.8 * strain
+			end
+			for i, name in f.names do put(state, name, MM.align(f.ways[i], (f.points[i + 1] - f.points[i]).Unit) + f.points[i]) end
+			put(state, "Pad" .. f.n, CFrame.new(pad))
+			local late = 0.25 * MM.chance(f.n + 3)
+			for k = 0, 1 do -- light climbs them: twice, close together, small beads one after another
+				local since = beat - k * CFG.Second - late
+				for m = 0, CFG.Bead.Count - 1 do
+					local x = since / CFG.Climb - m * CFG.Bead.Apart
+					if x > 0 and x < 1 and life > 0 then
+						local i = 1
+						while i < last - 1 and f.share[i + 1] < x do i += 1 end
+						local at = f.points[i]:Lerp(f.points[i + 1], (x - f.share[i]) / (f.share[i + 1] - f.share[i]))
+						local a = 2 * pi * (CFG.Bead.Turns * x + 0.5 * k) + f.n
+						at += Vector3.new(CFG.Bead.Off * cos(a), 0, CFG.Bead.Off * sin(a))
+						table.insert(beads, { at, CFG.Bead.Size * (1 - 0.13 * m) * MM.swell(x, 0, 0.08, 0.93, 1), 0.6 * life * (1 - 0.15 * m), 1.2 })
+					end
+				end
+				local ago = (since - CFG.Climb) / CFG.Rock.Seconds
+				if ago > 0 and ago < 1 then
+					for d = 1, CFG.Rock.Dots do
+						local a = d * 2 * pi / CFG.Rock.Dots + f.n + 0.5 * k
+						local far = 3 + CFG.Rock.Reach * (1 - (1 - ago) ^ 2) * (0.7 + 0.3 * MM.chance(d + 7 * f.n))
+						table.insert(beads, { pad + Vector3.new(far * cos(a), -1.5, far * sin(a)), 6.5, 0.13 * life * MM.swell(ago, 0, 0.1, 0.25, 1) })
+					end
+				end
+			end
+			local cling = (CFG.Cling[1] + (CFG.Cling[2] - CFG.Cling[1]) * MM.pulse(beat - CFG.Climb - late, 0.35, 1.8)) * life
+			for d = 0, 3 do
+				local flap = "Pad" .. f.n .. "Rim" .. string.char(65 + d)
+				if parts[flap] then RIG.tilt(state, flap, CFrame.fromAxisAngle(parts[flap].hinge, rad(cling))) end
+			end
+		end
+	end
+
+	if inside > 0 then
+		for k = -1, 1 do table.insert(beads, { Vector3.new(0, 0, 13 * k), 9, 0.8 * math.min(inside, 1.5) }) end
+	end
+	-- dust: as it falls shut, at every blow, and as it bursts
+	local function dust(ago: number, much: number)
+		if ago <= 0 or ago >= CFG.Dust then return end
+		local s = ago / CFG.Dust
+		for k = 1, 16 do
+			local a = k * pi / 8 + 0.2
+			table.insert(puffs, { Vector3.new((31 + 6 * math.sqrt(s)) * cos(a), CFG.Floor + 0.8 + 2.5 * s, (29 + 6 * math.sqrt(s)) * sin(a)), much * (1.5 + 3.5 * math.sqrt(s)), 0.45 * (1 - s) * math.min(1, ago * 15) })
+		end
+	end
+	if hatch > 0 then
+		for _, one in CFG.Blows do dust(hatch - one[1], one[2] * 6) end
+		dust(flown, 1.6)
+	else
+		dust(shelling - CFG.Shut, 1.1)
+	end
+	return state.pose
+end
+
+return ElderRestMotion
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.ElderRestRig', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the pieces of the ElderRest: what each hangs on, its pivot and its middle, in studs, at rest.
+-- Dependencies: none. Made by tools/keeper/rig.py from the model's ElderRest.json; do not edit.
+-- Public: ElderRestRig.Parts (what ElderRestMotion.new takes).
+return {
+	Parts = {
+		Around1 = { parent = "Hill", pivot = Vector3.new(-13.5014, -4.4931, -25.1524), centre = Vector3.new(-13.0896, -4.99, -23.4379) },
+		Around2 = { parent = "Hill", pivot = Vector3.new(15.9872, -4.9615, -24.7179), centre = Vector3.new(15.9315, -4.9458, -24.4093) },
+		Around3 = { parent = "Hill", pivot = Vector3.new(-20.506, 4.0103, -10.5854), centre = Vector3.new(-20.3761, 3.9333, -10.0113) },
+		Body1 = { parent = "Hill", pivot = Vector3.new(13.0708, -1.4248, -18.9056), centre = Vector3.new(13.315, 0.944, -19.215) },
+		Body10 = { parent = "Hill", pivot = Vector3.new(-4.7999, -0.1499, 11.8219), centre = Vector3.new(-3.5253, 2.9108, 11.3895) },
+		Body11 = { parent = "Hill", pivot = Vector3.new(18.9786, -1.3181, -14.4754), centre = Vector3.new(19.4455, 1.9418, -14.2007) },
+		Body12 = { parent = "Hill", pivot = Vector3.new(-16.999, -3.0755, -17.0278), centre = Vector3.new(-16.9945, 0.3767, -17.12) },
+		Body13 = { parent = "Hill", pivot = Vector3.new(5.7033, -0.6869, -16.7676), centre = Vector3.new(3.6337, 1.2491, -17.6839) },
+		Body14 = { parent = "Hill", pivot = Vector3.new(-27.0503, -4.548, -10.0187), centre = Vector3.new(-28.2205, -2.3825, -10.5167) },
+		Body15 = { parent = "Hill", pivot = Vector3.new(28.9754, -4.7956, -0.9992), centre = Vector3.new(29.2121, -1.6891, -0.7072) },
+		Body16 = { parent = "Hill", pivot = Vector3.new(-14.009, 1.1181, -9.0295), centre = Vector3.new(-12.5824, 4.5646, -9.0579) },
+		Body17 = { parent = "Hill", pivot = Vector3.new(14.9628, 6.5303, -1.9984), centre = Vector3.new(14.7011, 7.4659, -4.7162) },
+		Body18 = { parent = "Hill", pivot = Vector3.new(13.953, -0.6628, 14.0343), centre = Vector3.new(13.558, 2.3749, 14.3849) },
+		Body19 = { parent = "Hill", pivot = Vector3.new(-16.9932, -1.5971, 13.9726), centre = Vector3.new(-16.9363, 1.3451, 13.9956) },
+		Body2 = { parent = "Hill", pivot = Vector3.new(-8.7486, -3.2399, -20.184), centre = Vector3.new(-7.6594, 0.7748, -17.7617) },
+		Body3 = { parent = "Hill", pivot = Vector3.new(2.4135, 1.9622, -9.3802), centre = Vector3.new(0.5601, 4.6303, -7.2634) },
+		Body4 = { parent = "Hill", pivot = Vector3.new(23.0504, -0.5648, -6.0131), centre = Vector3.new(22.9756, 2.7154, -6.3627) },
+		Body5 = { parent = "Hill", pivot = Vector3.new(-21.0381, -0.4259, -9.0171), centre = Vector3.new(-21.544, 2.8442, -8.7309) },
+		Body6 = { parent = "Hill", pivot = Vector3.new(-11.9696, 1.8648, 0.9869), centre = Vector3.new(-9.5333, 4.2491, 1.5147) },
+		Body7 = { parent = "Hill", pivot = Vector3.new(11.0093, 4.4005, 2.033), centre = Vector3.new(8.7712, 6.9711, 2.3623) },
+		Body8 = { parent = "Hill", pivot = Vector3.new(-26.0605, -2.2374, 3.007), centre = Vector3.new(-25.7942, 1.0048, 3.1562) },
+		Body9 = { parent = "Hill", pivot = Vector3.new(25.9515, -3.723, 6.987), centre = Vector3.new(25.847, -0.3397, 7.1756) },
+		Eye10 = { parent = "Around1", pivot = Vector3.new(-10.0625, -7.0095, -26.8847), centre = Vector3.new(-10.0547, -7.157, -26.333), eye = 10, most = 8, looks = Vector3.new(-0.0126, 0.263, -0.9647) },
+		Eye11_1 = { parent = "Around2", pivot = Vector3.new(16.5535, -4.9905, -24.7992), centre = Vector3.new(16.4881, -5.0932, -24.3991), eye = 11, most = 3, looks = Vector3.new(0.1459, 0.2045, -0.9679) },
+		Eye11_2 = { parent = "Eye11_1", pivot = Vector3.new(16.4514, -5.2708, -23.9407), centre = Vector3.new(16.4328, -5.2969, -23.7868), eye = 11, most = 6, looks = Vector3.new(0.1459, 0.2045, -0.9679) },
+		Eye11_3 = { parent = "Eye11_2", pivot = Vector3.new(16.3672, -5.2776, -23.4838), centre = Vector3.new(16.301, -5.2582, -23.2302), eye = 11, most = 6, looks = Vector3.new(0.1459, 0.2045, -0.9679) },
+		Eye11_4 = { parent = "Eye11_3", pivot = Vector3.new(16.247, -5.3132, -22.8686), centre = Vector3.new(16.2408, -5.3849, -22.7184), eye = 11, most = 6, looks = Vector3.new(0.1459, 0.2045, -0.9679) },
+		Eye12 = { parent = "Around2", pivot = Vector3.new(13.7238, -5.2972, -25.4043), centre = Vector3.new(13.6872, -5.5061, -24.5269), eye = 12, most = 8, looks = Vector3.new(0.0421, 0.2343, -0.9713) },
+		Eye13 = { parent = "Around2", pivot = Vector3.new(19.001, -4.9465, -23.5447), centre = Vector3.new(18.6657, -5.1768, -23.0119), eye = 13, most = 8, looks = Vector3.new(0.4988, 0.3385, -0.7979) },
+		Eye14 = { parent = "Around2", pivot = Vector3.new(14.3942, -3.6184, -24.7708), centre = Vector3.new(14.3428, -3.8051, -24.2981), eye = 14, most = 8, looks = Vector3.new(0.0984, 0.3686, -0.9243) },
+		Eye15_1 = { parent = "Around3", pivot = Vector3.new(-20.0168, 4.0733, -11.1881), centre = Vector3.new(-19.935, 3.9053, -10.9415), eye = 15, most = 3, looks = Vector3.new(-0.2879, 0.5331, -0.7956) },
+		Eye15_2 = { parent = "Eye15_1", pivot = Vector3.new(-19.8238, 3.6654, -10.6988), centre = Vector3.new(-19.7839, 3.5974, -10.6121), eye = 15, most = 6, looks = Vector3.new(-0.2879, 0.5331, -0.7956) },
+		Eye15_3 = { parent = "Eye15_2", pivot = Vector3.new(-19.7184, 3.5072, -10.4227), centre = Vector3.new(-19.6784, 3.4595, -10.2356), eye = 15, most = 6, looks = Vector3.new(-0.2879, 0.5331, -0.7956) },
+		Eye15_4 = { parent = "Eye15_3", pivot = Vector3.new(-19.6066, 3.3613, -9.9891), centre = Vector3.new(-19.5643, 3.2777, -9.9097), eye = 15, most = 6, looks = Vector3.new(-0.2879, 0.5331, -0.7956) },
+		Eye16 = { parent = "Around3", pivot = Vector3.new(-22.005, 3.4195, -10.0202), centre = Vector3.new(-21.6084, 3.1641, -9.4948), eye = 16, most = 8, looks = Vector3.new(-0.5579, 0.3649, -0.7454) },
+		Eye17 = { parent = "Around3", pivot = Vector3.new(-19.116, 5.0023, -9.2342), centre = Vector3.new(-19.1268, 4.6357, -8.9358), eye = 17, most = 8, looks = Vector3.new(0.0249, 0.7718, -0.6354) },
+		Eye1_1 = { parent = "Around1", pivot = Vector3.new(-13.2706, -4.7343, -25.3597), centre = Vector3.new(-12.9819, -5.0666, -24.6438), eye = 1, most = 3, looks = Vector3.new(-0.3017, 0.3396, -0.8909) },
+		Eye1_2 = { parent = "Eye1_1", pivot = Vector3.new(-12.6777, -5.3492, -23.7673), centre = Vector3.new(-12.6276, -5.3936, -23.4474), eye = 1, most = 6, looks = Vector3.new(-0.3017, 0.3396, -0.8909) },
+		Eye1_3 = { parent = "Eye1_2", pivot = Vector3.new(-12.5649, -5.457, -22.8231), centre = Vector3.new(-12.3715, -5.6917, -22.4128), eye = 1, most = 6, looks = Vector3.new(-0.3017, 0.3396, -0.8909) },
+		Eye1_4 = { parent = "Eye1_3", pivot = Vector3.new(-12.0012, -6.1595, -21.8891), centre = Vector3.new(-11.9013, -6.293, -21.611), eye = 1, most = 6, looks = Vector3.new(-0.3017, 0.3396, -0.8909) },
+		Eye2 = { parent = "Around1", pivot = Vector3.new(-19.2579, -6.1201, -22.5109), centre = Vector3.new(-18.5042, -7.0803, -20.6997), eye = 2, most = 8, looks = Vector3.new(-0.3424, 0.4355, -0.8326) },
+		Eye3 = { parent = "Around1", pivot = Vector3.new(-7.4164, -5.1798, -26.7431), centre = Vector3.new(-7.3292, -5.7868, -25.001), eye = 3, most = 8, looks = Vector3.new(-0.0499, 0.3284, -0.9432) },
+		Eye4 = { parent = "Around1", pivot = Vector3.new(-8.9654, -1.6061, -23.5743), centre = Vector3.new(-8.8358, -2.4275, -22.2124), eye = 4, most = 8, looks = Vector3.new(-0.0778, 0.5185, -0.8515) },
+		Eye5 = { parent = "Around1", pivot = Vector3.new(-17.1327, -2.0597, -21.0613), centre = Vector3.new(-16.6064, -2.6986, -20.0263), eye = 5, most = 8, looks = Vector3.new(-0.3965, 0.4775, -0.7841) },
+		Eye6 = { parent = "Around1", pivot = Vector3.new(-11.3204, -8.9207, -27.1026), centre = Vector3.new(-11.1411, -9.1836, -25.9886), eye = 6, most = 8, looks = Vector3.new(-0.1571, 0.2263, -0.9613) },
+		Eye7 = { parent = "Around1", pivot = Vector3.new(-16.4575, -8.4759, -24.9805), centre = Vector3.new(-16.2015, -8.7249, -24.062), eye = 7, most = 8, looks = Vector3.new(-0.2555, 0.2553, -0.9325) },
+		Eye8 = { parent = "Around1", pivot = Vector3.new(-12.1263, -1.1598, -22.3697), centre = Vector3.new(-11.9638, -1.7429, -21.8041), eye = 8, most = 8, looks = Vector3.new(-0.1977, 0.6998, -0.6864) },
+		Eye9 = { parent = "Around1", pivot = Vector3.new(-14.1975, -1.5513, -22.1181), centre = Vector3.new(-14.0609, -1.9381, -21.5594), eye = 9, most = 8, looks = Vector3.new(-0.1992, 0.5607, -0.8037) },
+		Feeler1A = { parent = "Foot1", pivot = Vector3.new(7.1463, 5.2689, -8.8985), centre = Vector3.new(7.1493, 6.9217, -8.901) },
+		Feeler1B = { parent = "Feeler1A", pivot = Vector3.new(7.1572, 8.5613, -8.9167), centre = Vector3.new(7.3132, 10.3998, -9.1105) },
+		Feeler1C = { parent = "Feeler1B", pivot = Vector3.new(7.4201, 11.8237, -9.2378), centre = Vector3.new(7.7491, 13.4129, -9.6319) },
+		Feeler1D = { parent = "Feeler1C", pivot = Vector3.new(8.0634, 14.957, -10.0048), centre = Vector3.new(8.4852, 16.4855, -10.4705) },
+		Feeler1E = { parent = "Feeler1D", pivot = Vector3.new(8.9019, 18.0028, -10.9338), centre = Vector3.new(9.2815, 19.5947, -11.2593) },
+		Feeler1F = { parent = "Feeler1E", pivot = Vector3.new(9.6517, 21.1386, -11.5884), centre = Vector3.new(9.9433, 22.807, -11.7117) },
+		Feeler1G = { parent = "Feeler1F", pivot = Vector3.new(10.2193, 24.371, -11.8372), centre = Vector3.new(10.5287, 26.0964, -11.8968) },
+		Feeler1H = { parent = "Feeler1G", pivot = Vector3.new(10.7907, 27.6117, -11.945), centre = Vector3.new(11.269, 29.2783, -12.13) },
+		Feeler1I = { parent = "Feeler1H", pivot = Vector3.new(11.6956, 30.754, -12.295), centre = Vector3.new(12.2276, 32.371, -12.5773) },
+		Feeler1J = { parent = "Feeler1I", pivot = Vector3.new(12.7164, 33.8353, -12.8346), centre = Vector3.new(12.8764, 35.4248, -12.928) },
+		Feeler2A = { parent = "Foot2", pivot = Vector3.new(-5.9912, 3.9465, -6.036), centre = Vector3.new(-5.9785, 5.6611, -6.0307) },
+		Feeler2B = { parent = "Feeler2A", pivot = Vector3.new(-5.9777, 7.356, -6.0256), centre = Vector3.new(-6.1301, 9.2948, -6.0785) },
+		Feeler2C = { parent = "Feeler2B", pivot = Vector3.new(-6.2236, 10.7537, -6.1137), centre = Vector3.new(-6.5503, 12.499, -6.2399) },
+		Feeler2D = { parent = "Feeler2C", pivot = Vector3.new(-6.8425, 14.0967, -6.3542), centre = Vector3.new(-7.2245, 15.819, -6.5509) },
+		Feeler2E = { parent = "Feeler2D", pivot = Vector3.new(-7.5786, 17.4047, -6.7282), centre = Vector3.new(-7.84, 19.1619, -6.9897) },
+		Feeler2F = { parent = "Feeler2E", pivot = Vector3.new(-8.0832, 20.7397, -7.2178), centre = Vector3.new(-8.2099, 22.5383, -7.5324) },
+		Feeler2G = { parent = "Feeler2F", pivot = Vector3.new(-8.321, 24.0904, -7.8006), centre = Vector3.new(-8.4856, 25.9238, -8.1644) },
+		Feeler2H = { parent = "Feeler2G", pivot = Vector3.new(-8.6012, 27.4234, -8.4566), centre = Vector3.new(-9.0718, 29.1607, -8.8657) },
+		Feeler2I = { parent = "Feeler2H", pivot = Vector3.new(-9.4705, 30.6229, -9.2145), centre = Vector3.new(-10.125, 32.2747, -9.5628) },
+		Feeler2J = { parent = "Feeler2I", pivot = Vector3.new(-10.7108, 33.7248, -9.8766), centre = Vector3.new(-10.8843, 35.3773, -9.951) },
+		Feeler3A = { parent = "Foot3", pivot = Vector3.new(14.9822, 6.0549, 0), centre = Vector3.new(14.9727, 7.8183, -0.0013) },
+		Feeler3B = { parent = "Feeler3A", pivot = Vector3.new(14.9737, 9.5185, -0.001), centre = Vector3.new(15.1776, 11.5483, -0.0228) },
+		Feeler3C = { parent = "Feeler3B", pivot = Vector3.new(15.2916, 12.9648, -0.0375), centre = Vector3.new(15.7459, 14.8186, -0.0832) },
+		Feeler3D = { parent = "Feeler3C", pivot = Vector3.new(16.1053, 16.328, -0.1203), centre = Vector3.new(16.7467, 18.1687, -0.1606) },
+		Feeler3E = { parent = "Feeler3D", pivot = Vector3.new(17.2389, 19.5998, -0.1943), centre = Vector3.new(17.9594, 21.4923, -0.1936) },
+		Feeler3F = { parent = "Feeler3E", pivot = Vector3.new(18.4637, 22.8398, -0.1953), centre = Vector3.new(19.274, 24.7872, -0.1697) },
+		Feeler3G = { parent = "Feeler3F", pivot = Vector3.new(19.775, 26.0451, -0.1494), centre = Vector3.new(20.8662, 27.9248, -0.1825) },
+		Feeler3H = { parent = "Feeler3G", pivot = Vector3.new(21.4715, 29.057, -0.1908), centre = Vector3.new(22.9943, 30.5571, -0.3726) },
+		Feeler3I = { parent = "Feeler3H", pivot = Vector3.new(23.9266, 31.4627, -0.4825), centre = Vector3.new(25.4211, 32.8431, -0.7297) },
+		Feeler3J = { parent = "Feeler3I", pivot = Vector3.new(26.4631, 33.7554, -0.9012), centre = Vector3.new(26.8269, 35.4426, -0.9672) },
+		Feeler4A = { parent = "Foot4", pivot = Vector3.new(-16.0284, 4.5059, -0), centre = Vector3.new(-16.0332, 6.3136, 0.0045) },
+		Feeler4B = { parent = "Feeler4A", pivot = Vector3.new(-16.0477, 8.0819, 0.0155), centre = Vector3.new(-16.3119, 10.1144, 0.1642) },
+		Feeler4C = { parent = "Feeler4B", pivot = Vector3.new(-16.481, 11.6187, 0.2592), centre = Vector3.new(-17.0165, 13.4058, 0.5489) },
+		Feeler4D = { parent = "Feeler4C", pivot = Vector3.new(-17.4851, 15.0047, 0.8008), centre = Vector3.new(-18.1809, 16.7542, 1.1321) },
+		Feeler4E = { parent = "Feeler4D", pivot = Vector3.new(-18.7826, 18.2792, 1.4222), centre = Vector3.new(-19.504, 20.1011, 1.6831) },
+		Feeler4F = { parent = "Feeler4E", pivot = Vector3.new(-20.0848, 21.5752, 1.9025), centre = Vector3.new(-20.8295, 23.4837, 2.0811) },
+		Feeler4G = { parent = "Feeler4F", pivot = Vector3.new(-21.37, 24.8977, 2.2202), centre = Vector3.new(-22.3016, 26.814, 2.32) },
+		Feeler4H = { parent = "Feeler4G", pivot = Vector3.new(-22.901, 28.1215, 2.3979), centre = Vector3.new(-24.1959, 29.7981, 2.361) },
+		Feeler4I = { parent = "Feeler4H", pivot = Vector3.new(-25.0849, 30.9401, 2.3397), centre = Vector3.new(-26.4129, 32.5027, 2.1954) },
+		Feeler4J = { parent = "Feeler4I", pivot = Vector3.new(-27.4128, 33.6286, 2.086), centre = Vector3.new(-27.7841, 35.3694, 2.0325) },
+		Feeler5A = { parent = "Foot5", pivot = Vector3.new(1.1598, 3.3967, 5.3084), centre = Vector3.new(1.1684, 5.1244, 5.3019) },
+		Feeler5B = { parent = "Feeler5A", pivot = Vector3.new(1.166, 6.8292, 5.3025), centre = Vector3.new(1.089, 8.7973, 5.346) },
+		Feeler5C = { parent = "Feeler5B", pivot = Vector3.new(1.0468, 10.2585, 5.3688), centre = Vector3.new(0.8902, 12.0635, 5.4601) },
+		Feeler5D = { parent = "Feeler5C", pivot = Vector3.new(0.7541, 13.674, 5.5384), centre = Vector3.new(0.6066, 15.4773, 5.6403) },
+		Feeler5E = { parent = "Feeler5D", pivot = Vector3.new(0.4705, 17.089, 5.7326), centre = Vector3.new(0.4539, 18.9207, 5.7851) },
+		Feeler5F = { parent = "Feeler5E", pivot = Vector3.new(0.4294, 20.5185, 5.8352), centre = Vector3.new(0.5461, 22.3805, 5.8417) },
+		Feeler5G = { parent = "Feeler5F", pivot = Vector3.new(0.635, 23.9444, 5.8445), centre = Vector3.new(0.8703, 25.8361, 5.9239) },
+		Feeler5H = { parent = "Feeler5G", pivot = Vector3.new(1.0425, 27.3485, 5.9672), centre = Vector3.new(1.4772, 29.1237, 6.3526) },
+		Feeler5I = { parent = "Feeler5H", pivot = Vector3.new(1.8418, 30.5983, 6.6757), centre = Vector3.new(2.3508, 32.2571, 7.2515) },
+		Feeler5J = { parent = "Feeler5I", pivot = Vector3.new(2.8055, 33.7038, 7.7639), centre = Vector3.new(2.9248, 35.3677, 7.9083) },
+		Feeler6A = { parent = "Foot6", pivot = Vector3.new(10.1985, 2.157, -15.8403), centre = Vector3.new(10.2216, 4.0296, -15.8248) },
+		Feeler6B = { parent = "Feeler6A", pivot = Vector3.new(10.2368, 5.8885, -15.8169), centre = Vector3.new(10.1165, 8.0049, -15.9089) },
+		Feeler6C = { parent = "Feeler6B", pivot = Vector3.new(10.0404, 9.6106, -15.9661), centre = Vector3.new(9.7699, 11.5229, -16.1619) },
+		Feeler6D = { parent = "Feeler6C", pivot = Vector3.new(9.5283, 13.2872, -16.3375), centre = Vector3.new(9.1002, 15.1509, -16.5934) },
+		Feeler6E = { parent = "Feeler6D", pivot = Vector3.new(8.7103, 16.8937, -16.8297), centre = Vector3.new(8.1036, 18.7203, -17.1088) },
+		Feeler6F = { parent = "Feeler6E", pivot = Vector3.new(7.5577, 20.4016, -17.3635), centre = Vector3.new(6.8167, 22.2081, -17.6627) },
+		Feeler6G = { parent = "Feeler6F", pivot = Vector3.new(6.1648, 23.8176, -17.9256), centre = Vector3.new(5.3349, 25.6255, -18.2888) },
+		Feeler6H = { parent = "Feeler6G", pivot = Vector3.new(4.6427, 27.1602, -18.584), centre = Vector3.new(3.717, 28.8602, -19.1225) },
+		Feeler6I = { parent = "Feeler6H", pivot = Vector3.new(2.9201, 30.3112, -19.584), centre = Vector3.new(2.0515, 31.9903, -20.216) },
+		Feeler6J = { parent = "Feeler6I", pivot = Vector3.new(1.2722, 33.4283, -20.7797), centre = Vector3.new(1.0945, 35.2374, -20.9226) },
+		Foot1 = { parent = "Hill", pivot = Vector3.new(7.1463, 5.2689, -8.8985), centre = Vector3.new(7.2468, 7.9689, -8.8721) },
+		Foot2 = { parent = "Hill", pivot = Vector3.new(-5.9912, 3.9465, -6.036), centre = Vector3.new(-5.8086, 6.3478, -5.7712) },
+		Foot3 = { parent = "Hill", pivot = Vector3.new(14.9822, 6.0549, 0), centre = Vector3.new(15.0462, 8.8445, 0.0961) },
+		Foot4 = { parent = "Hill", pivot = Vector3.new(-16.0284, 4.5059, -0), centre = Vector3.new(-16.2041, 7.134, -0.0172) },
+		Foot5 = { parent = "Hill", pivot = Vector3.new(1.1598, 3.3967, 5.3084), centre = Vector3.new(1.4884, 6.7369, 4.5333) },
+		Foot6 = { parent = "Hill", pivot = Vector3.new(10.1985, 2.157, -15.8403), centre = Vector3.new(9.8964, 5.1446, -15.6819) },
+		Hill = { parent = "Root", pivot = Vector3.new(-0, -6, 0), centre = Vector3.new(-0.3215, 4.3753, 0.3278) },
+		Light1 = { parent = "Eye1_4", pivot = Vector3.new(-11.8789, -6.3338, -21.5579), centre = Vector3.new(-11.7606, -6.4674, -21.2071), light = 1, rise = Vector3.new(-0.1183, 0.1332, -0.3494) },
+		Light10 = { parent = "Eye10", pivot = Vector3.new(-10.0157, -7.2708, -25.9645), centre = Vector3.new(-10.0146, -7.2951, -25.8754), light = 10, rise = Vector3.new(-0.0012, 0.0242, -0.0888) },
+		Light11 = { parent = "Eye11_4", pivot = Vector3.new(16.2487, -5.421, -22.689), centre = Vector3.new(16.2202, -5.4606, -22.5012), light = 11, rise = Vector3.new(0.0282, 0.0395, -0.1871) },
+		Light12 = { parent = "Eye12", pivot = Vector3.new(13.7073, -5.6784, -23.9294), centre = Vector3.new(13.6961, -5.7152, -23.7904), light = 12, rise = Vector3.new(0.006, 0.0337, -0.1395) },
+		Light13 = { parent = "Eye13", pivot = Vector3.new(18.4144, -5.3024, -22.6448), centre = Vector3.new(18.3576, -5.3372, -22.5634), light = 13, rise = Vector3.new(0.0522, 0.0354, -0.0836) },
+		Light14 = { parent = "Eye14", pivot = Vector3.new(14.3074, -3.932, -23.9639), centre = Vector3.new(14.2978, -3.9553, -23.9118), light = 14, rise = Vector3.new(0.0057, 0.0212, -0.0531) },
+		Light15 = { parent = "Eye15_4", pivot = Vector3.new(-19.5517, 3.2504, -9.903), centre = Vector3.new(-19.5087, 3.1706, -9.7837), light = 15, rise = Vector3.new(-0.043, 0.0796, -0.1188) },
+		Light16 = { parent = "Eye16", pivot = Vector3.new(-21.3351, 2.9428, -9.1501), centre = Vector3.new(-21.2714, 2.9011, -9.065), light = 16, rise = Vector3.new(-0.0635, 0.0415, -0.0848) },
+		Light17 = { parent = "Eye17", pivot = Vector3.new(-19.1521, 4.3884, -8.7262), centre = Vector3.new(-19.1571, 4.3296, -8.68), light = 17, rise = Vector3.new(0.0019, 0.0575, -0.0474) },
+		Light2 = { parent = "Eye2", pivot = Vector3.new(-18.0423, -7.741, -19.4174), centre = Vector3.new(-17.9348, -7.8984, -19.1289), light = 2, rise = Vector3.new(-0.1179, 0.15, -0.2867) },
+		Light3 = { parent = "Eye3", pivot = Vector3.new(-7.315, -6.1542, -23.7671), centre = Vector3.new(-7.3129, -6.2501, -23.5042), light = 3, rise = Vector3.new(-0.0139, 0.0915, -0.2628) },
+		Light4 = { parent = "Eye4", pivot = Vector3.new(-8.7022, -3.0761, -21.3262), centre = Vector3.new(-8.6819, -3.2083, -21.1092), light = 4, rise = Vector3.new(-0.0198, 0.1317, -0.2163) },
+		Light5 = { parent = "Eye5", pivot = Vector3.new(-16.2659, -3.139, -19.2721), centre = Vector3.new(-16.2127, -3.217, -19.1458), light = 5, rise = Vector3.new(-0.0622, 0.0748, -0.1229) },
+		Light6 = { parent = "Eye6", pivot = Vector3.new(-11.0573, -9.3464, -25.2095), centre = Vector3.new(-11.0301, -9.3855, -25.0431), light = 6, rise = Vector3.new(-0.0271, 0.039, -0.1659) },
+		Light7 = { parent = "Eye7", pivot = Vector3.new(-16.0093, -8.9506, -23.4606), centre = Vector3.new(-15.9771, -8.9909, -23.3093), light = 7, rise = Vector3.new(-0.0406, 0.0406, -0.1483) },
+		Light8 = { parent = "Eye8", pivot = Vector3.new(-11.8702, -2.1301, -21.4048), centre = Vector3.new(-11.8428, -2.2271, -21.3098), light = 8, rise = Vector3.new(-0.0273, 0.0966, -0.0948) },
+		Light9 = { parent = "Eye9", pivot = Vector3.new(-13.9597, -2.1858, -21.1584), centre = Vector3.new(-13.9504, -2.227, -21.0921), light = 9, rise = Vector3.new(-0.0155, 0.0437, -0.0626) },
+		Pad1 = { parent = "Feeler1J", pivot = Vector3.new(13, 37.1, -13), centre = Vector3.new(13, 36.5778, -13.0029) },
+		Pad1RimA = { parent = "Pad1", pivot = Vector3.new(13, 37.1, -15.8), centre = Vector3.new(13.0379, 36.8279, -17.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad1RimB = { parent = "Pad1", pivot = Vector3.new(10.2, 37.1, -13), centre = Vector3.new(9.1044, 36.8334, -12.9019), hinge = Vector3.new(0, 0, -1) },
+		Pad1RimC = { parent = "Pad1", pivot = Vector3.new(13, 37.1, -10.2), centre = Vector3.new(12.9796, 36.7016, -8.6575), hinge = Vector3.new(-1, 0, 0) },
+		Pad1RimD = { parent = "Pad1", pivot = Vector3.new(15.8, 37.1, -13), centre = Vector3.new(16.8775, 36.835, -12.955), hinge = Vector3.new(0, 0, 1) },
+		Pad2 = { parent = "Feeler2J", pivot = Vector3.new(-11, 37.1, -10), centre = Vector3.new(-11, 36.5777, -10.0029) },
+		Pad2RimA = { parent = "Pad2", pivot = Vector3.new(-11, 37.1, -12.8), centre = Vector3.new(-10.9621, 36.8271, -14.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad2RimB = { parent = "Pad2", pivot = Vector3.new(-13.8, 37.1, -10), centre = Vector3.new(-14.8956, 36.8318, -9.9019), hinge = Vector3.new(0, 0, -1) },
+		Pad2RimC = { parent = "Pad2", pivot = Vector3.new(-11, 37.1, -7.2), centre = Vector3.new(-11.0204, 36.7015, -5.6575), hinge = Vector3.new(-1, 0, 0) },
+		Pad2RimD = { parent = "Pad2", pivot = Vector3.new(-8.2, 37.1, -10), centre = Vector3.new(-7.1225, 36.836, -9.955), hinge = Vector3.new(0, 0, 1) },
+		Pad3 = { parent = "Feeler3J", pivot = Vector3.new(27, 37.1, -1), centre = Vector3.new(27, 36.5777, -1.0029) },
+		Pad3RimA = { parent = "Pad3", pivot = Vector3.new(27, 37.1, -3.8), centre = Vector3.new(27.0379, 36.8284, -5.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad3RimB = { parent = "Pad3", pivot = Vector3.new(24.2, 37.1, -1), centre = Vector3.new(23.1044, 36.8329, -0.9019), hinge = Vector3.new(0, 0, -1) },
+		Pad3RimC = { parent = "Pad3", pivot = Vector3.new(27, 37.1, 1.8), centre = Vector3.new(26.9796, 36.7017, 3.3425), hinge = Vector3.new(-1, 0, 0) },
+		Pad3RimD = { parent = "Pad3", pivot = Vector3.new(29.8, 37.1, -1), centre = Vector3.new(30.8775, 36.8359, -0.955), hinge = Vector3.new(0, 0, 1) },
+		Pad4 = { parent = "Feeler4J", pivot = Vector3.new(-28, 37.1, 2), centre = Vector3.new(-28, 36.5772, 1.9971) },
+		Pad4RimA = { parent = "Pad4", pivot = Vector3.new(-28, 37.1, -0.8), centre = Vector3.new(-27.9621, 36.8181, -2.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad4RimB = { parent = "Pad4", pivot = Vector3.new(-30.8, 37.1, 2), centre = Vector3.new(-31.8956, 36.829, 2.0981), hinge = Vector3.new(0, 0, -1) },
+		Pad4RimC = { parent = "Pad4", pivot = Vector3.new(-28, 37.1, 4.8), centre = Vector3.new(-28.0204, 36.7012, 6.3425), hinge = Vector3.new(-1, 0, 0) },
+		Pad4RimD = { parent = "Pad4", pivot = Vector3.new(-25.2, 37.1, 2), centre = Vector3.new(-24.1225, 36.8342, 2.045), hinge = Vector3.new(0, 0, 1) },
+		Pad5 = { parent = "Feeler5J", pivot = Vector3.new(3, 37.1, 8), centre = Vector3.new(3, 36.5778, 7.9971) },
+		Pad5RimA = { parent = "Pad5", pivot = Vector3.new(3, 37.1, 5.2), centre = Vector3.new(3.0379, 36.8284, 3.9651), hinge = Vector3.new(1, 0, 0) },
+		Pad5RimB = { parent = "Pad5", pivot = Vector3.new(0.2, 37.1, 8), centre = Vector3.new(-0.8956, 36.8331, 8.0981), hinge = Vector3.new(0, 0, -1) },
+		Pad5RimC = { parent = "Pad5", pivot = Vector3.new(3, 37.1, 10.8), centre = Vector3.new(2.9796, 36.7017, 12.3425), hinge = Vector3.new(-1, 0, 0) },
+		Pad5RimD = { parent = "Pad5", pivot = Vector3.new(5.8, 37.1, 8), centre = Vector3.new(6.8775, 36.8358, 8.045), hinge = Vector3.new(0, 0, 1) },
+		Pad6 = { parent = "Feeler6J", pivot = Vector3.new(1, 37.1, -21), centre = Vector3.new(1, 36.578, -21.0029) },
+		Pad6RimA = { parent = "Pad6", pivot = Vector3.new(1, 37.1, -23.8), centre = Vector3.new(1.0379, 36.8155, -25.0349), hinge = Vector3.new(1, 0, 0) },
+		Pad6RimB = { parent = "Pad6", pivot = Vector3.new(-1.8, 37.1, -21), centre = Vector3.new(-2.8956, 36.8281, -20.9019), hinge = Vector3.new(0, 0, -1) },
+		Pad6RimC = { parent = "Pad6", pivot = Vector3.new(1, 37.1, -18.2), centre = Vector3.new(0.9796, 36.7014, -16.6575), hinge = Vector3.new(-1, 0, 0) },
+		Pad6RimD = { parent = "Pad6", pivot = Vector3.new(3.8, 37.1, -21), centre = Vector3.new(4.8775, 36.8332, -20.955), hinge = Vector3.new(0, 0, 1) },
+		PlateLeft1A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -21.9627), centre = Vector3.new(-25.5131, -15.2191, -21.8824) },
+		PlateLeft1B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -21.9627), centre = Vector3.new(-24.7559, -14.3416, -21.9007) },
+		PlateLeft1C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -21.9627), centre = Vector3.new(-23.953, -13.7458, -21.9028) },
+		PlateLeft2A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -12.496), centre = Vector3.new(-34.1461, -16.4839, -12.4734) },
+		PlateLeft2B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -12.496), centre = Vector3.new(-33.311, -15.3353, -12.4207) },
+		PlateLeft2C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -12.496), centre = Vector3.new(-32.3508, -13.0631, -12.4593) },
+		PlateLeft3A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -3.0293), centre = Vector3.new(-36.4835, -16.8934, -2.9627) },
+		PlateLeft3B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -3.0293), centre = Vector3.new(-35.6994, -14.4521, -2.9883) },
+		PlateLeft3C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, -3.0293), centre = Vector3.new(-34.7172, -12.9418, -2.9769) },
+		PlateLeft4A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 6.4373), centre = Vector3.new(-36.091, -15.9394, 6.4674) },
+		PlateLeft4B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 6.4373), centre = Vector3.new(-35.2047, -14.9236, 6.4899) },
+		PlateLeft4C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 6.4373), centre = Vector3.new(-34.266, -13.6064, 6.4675) },
+		PlateLeft5A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 15.904), centre = Vector3.new(-32.0512, -16.5393, 16.0971) },
+		PlateLeft5B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 15.904), centre = Vector3.new(-31.231, -15.0856, 16.0971) },
+		PlateLeft5C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 15.904), centre = Vector3.new(-30.2688, -12.9844, 16.0971) },
+		PlateLeft6A = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 23.6667), centre = Vector3.new(-21.6088, -15.2351, 23.7958) },
+		PlateLeft6B = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 23.6667), centre = Vector3.new(-20.8905, -14.2132, 23.7958) },
+		PlateLeft6C = { parent = "ShellLeft", pivot = Vector3.new(-9, -14, 23.6667), centre = Vector3.new(-20.0943, -13.6922, 23.7958) },
+		PlateRight1A = { parent = "ShellRight", pivot = Vector3.new(9, -14, -21.9627), centre = Vector3.new(25.4526, -15.7391, -21.9038) },
+		PlateRight1B = { parent = "ShellRight", pivot = Vector3.new(9, -14, -21.9627), centre = Vector3.new(24.7458, -14.2738, -21.9162) },
+		PlateRight1C = { parent = "ShellRight", pivot = Vector3.new(9, -14, -21.9627), centre = Vector3.new(23.9272, -13.2848, -21.9181) },
+		PlateRight2A = { parent = "ShellRight", pivot = Vector3.new(9, -14, -12.496), centre = Vector3.new(34.1997, -15.9448, -12.4446) },
+		PlateRight2B = { parent = "ShellRight", pivot = Vector3.new(9, -14, -12.496), centre = Vector3.new(33.3199, -14.8089, -12.4805) },
+		PlateRight2C = { parent = "ShellRight", pivot = Vector3.new(9, -14, -12.496), centre = Vector3.new(32.3617, -13.6912, -12.4815) },
+		PlateRight3A = { parent = "ShellRight", pivot = Vector3.new(9, -14, -3.0293), centre = Vector3.new(36.4958, -16.79, -3.0069) },
+		PlateRight3B = { parent = "ShellRight", pivot = Vector3.new(9, -14, -3.0293), centre = Vector3.new(35.6712, -15.3134, -2.9881) },
+		PlateRight3C = { parent = "ShellRight", pivot = Vector3.new(9, -14, -3.0293), centre = Vector3.new(34.7129, -12.8188, -3.0014) },
+		PlateRight4A = { parent = "ShellRight", pivot = Vector3.new(9, -14, 6.4373), centre = Vector3.new(36.0141, -16.667, 6.5101) },
+		PlateRight4B = { parent = "ShellRight", pivot = Vector3.new(9, -14, 6.4373), centre = Vector3.new(35.2265, -14.3277, 6.4621) },
+		PlateRight4C = { parent = "ShellRight", pivot = Vector3.new(9, -14, 6.4373), centre = Vector3.new(34.2561, -13.0744, 6.4568) },
+		PlateRight5A = { parent = "ShellRight", pivot = Vector3.new(9, -14, 15.904), centre = Vector3.new(32.1197, -15.8121, 16.0971) },
+		PlateRight5B = { parent = "ShellRight", pivot = Vector3.new(9, -14, 15.904), centre = Vector3.new(31.2342, -15.0171, 16.0971) },
+		PlateRight5C = { parent = "ShellRight", pivot = Vector3.new(9, -14, 15.904), centre = Vector3.new(30.2905, -13.6716, 16.0971) },
+		PlateRight6A = { parent = "ShellRight", pivot = Vector3.new(9, -14, 23.6667), centre = Vector3.new(21.5879, -15.4318, 23.7958) },
+		PlateRight6B = { parent = "ShellRight", pivot = Vector3.new(9, -14, 23.6667), centre = Vector3.new(20.8809, -14.5227, 23.7958) },
+		PlateRight6C = { parent = "ShellRight", pivot = Vector3.new(9, -14, 23.6667), centre = Vector3.new(20.0846, -13.4446, 23.7958) },
+		Ridge1 = { parent = "Root", pivot = Vector3.new(-0.0097, -11.4276, -29.5525), centre = Vector3.new(0.0028, -11.2325, -29.4119) },
+		Ridge10 = { parent = "Root", pivot = Vector3.new(-0.9564, 2.1845, 13.4779), centre = Vector3.new(-0.9335, 2.4309, 13.4873) },
+		Ridge11 = { parent = "Root", pivot = Vector3.new(-0.5158, 0.6647, 18.6699), centre = Vector3.new(-0.5028, 0.7166, 18.7464) },
+		Ridge12 = { parent = "Root", pivot = Vector3.new(0.0073, -2.4405, 23.2612), centre = Vector3.new(-0.0289, -2.4243, 23.2639) },
+		Ridge13 = { parent = "Root", pivot = Vector3.new(0.0834, -6.9658, 26.5414), centre = Vector3.new(0.0739, -6.8074, 26.6777) },
+		Ridge14 = { parent = "Root", pivot = Vector3.new(-0.0047, -11.427, 29.5585), centre = Vector3.new(0.0174, -9.9653, 28.9194) },
+		Ridge2 = { parent = "Root", pivot = Vector3.new(0.1472, -6.7538, -26.8421), centre = Vector3.new(0.1682, -6.6231, -26.9063) },
+		Ridge3 = { parent = "Root", pivot = Vector3.new(0.5637, -2.4729, -23.2922), centre = Vector3.new(0.5846, -2.5526, -23.2284) },
+		Ridge4 = { parent = "Root", pivot = Vector3.new(1.0742, -0.7393, -18.0521), centre = Vector3.new(1.0154, -0.4958, -18.1761) },
+		Ridge5 = { parent = "Root", pivot = Vector3.new(0.8111, 1.2932, -13.012), centre = Vector3.new(0.7976, 1.5181, -13.0531) },
+		Ridge6 = { parent = "Root", pivot = Vector3.new(0.3035, 3.7906, -8.0293), centre = Vector3.new(0.2901, 3.8848, -8.0756) },
+		Ridge7 = { parent = "Root", pivot = Vector3.new(-0.322, 4.7678, -2.639), centre = Vector3.new(-0.2993, 4.9232, -2.683) },
+		Ridge8 = { parent = "Root", pivot = Vector3.new(-0.8482, 4.7906, 2.725), centre = Vector3.new(-0.8382, 4.9538, 2.7607) },
+		Ridge9 = { parent = "Root", pivot = Vector3.new(-1.0888, 4.0433, 8.2076), centre = Vector3.new(-1.0751, 4.1687, 8.2402) },
+		Rim1 = { parent = "Root", pivot = Vector3.new(-32.3281, -6.3756, 0), centre = Vector3.new(-26.2945, -2.3006, 0.0826) },
+		Rim10 = { parent = "Root", pivot = Vector3.new(0.1758, -6.5506, -26.5031), centre = Vector3.new(0.9574, -2.891, -21.0099) },
+		Rim11 = { parent = "Root", pivot = Vector3.new(-14.128, -6.4968, -24.5293), centre = Vector3.new(-9.7964, -0.7005, -16.1176) },
+		Rim12 = { parent = "Root", pivot = Vector3.new(-27.1231, -6.4454, -15.6596), centre = Vector3.new(-22.5106, -2.1087, -11.7939) },
+		Rim2 = { parent = "Root", pivot = Vector3.new(-27.5686, -6.4959, 15.9167), centre = Vector3.new(-21.4207, -2.5208, 12.2099) },
+		Rim3 = { parent = "Root", pivot = Vector3.new(-14.5313, -6.5201, 25.1798), centre = Vector3.new(-11.6882, -2.7779, 20.0442) },
+		Rim4 = { parent = "Root", pivot = Vector3.new(0.0888, -6.4939, 26.1763), centre = Vector3.new(-0.0391, -3.017, 21.9062) },
+		Rim5 = { parent = "Root", pivot = Vector3.new(14.0817, -6.4996, 24.3805), centre = Vector3.new(11.8782, -2.7926, 20.4421) },
+		Rim6 = { parent = "Root", pivot = Vector3.new(27.5229, -6.4847, 15.8904), centre = Vector3.new(22.296, -2.4434, 12.8159) },
+		Rim7 = { parent = "Root", pivot = Vector3.new(31.7144, -6.3682, 0), centre = Vector3.new(26.4261, -2.0655, -0.0783) },
+		Rim8 = { parent = "Root", pivot = Vector3.new(28.3889, -6.4397, -16.3903), centre = Vector3.new(22.5319, -1.7143, -12.8479) },
+		Rim9 = { parent = "Root", pivot = Vector3.new(14.3691, -6.4545, -24.8369), centre = Vector3.new(11.6, -2.1869, -20.1697) },
+		Root = { pivot = Vector3.new(-0, 0, 0), centre = Vector3.new(-0, 0, 0) },
+		ShellLeft = { parent = "Root", pivot = Vector3.new(-9, -14, 0), centre = Vector3.new(-9, -14, 0) },
+		ShellRight = { parent = "Root", pivot = Vector3.new(9, -14, 0), centre = Vector3.new(9, -14, 0) },
+	} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3?, shut: Vector3?, axis: Vector3?, open: number?, at: Vector3? } },
+}
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.ElderShelling', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: how the resting Elder Mind shells up: where each bone is at eleven even steps from open (1) to shut (11).
+-- Dependencies: none. Made by tools/elder/shelling.py from the model (never change it here); read by ElderRestMotion.
+-- Public: bone -> its steps, each { x, y, z } in thousandths of a stud from the root and its turn { x, y, z, w } in ten-thousandths. A bone that stops early has fewer steps.
+return {
+	Hill = { { 0, -6000, 0, 0, 0, 0, 10000 }, { 0, -6000, 0, 0, 0, 0, 10000 }, { 0, -6357, 0, 0, 0, 0, 10000 }, { 0, -7536, 0, 0, 0, 0, 10000 }, { 0, -9066, 0, 0, 0, 0, 10000 }, { 0, -10445, 0, 0, 0, 0, 10000 }, { 0, -11176, 0, 0, 0, 0, 10000 }, { 0, -11200, 0, 0, 0, 0, 10000 } },
+	Rim1 = { { -32328, -6376, 0, 0, 0, 0, 10000 }, { -32328, -6376, 0, 0, 0, 0, 10000 }, { -31352, -6602, 0, 0, 0, 0, 10000 }, { -28125, -7352, 0, 0, 0, 0, 10000 }, { -23942, -8324, 0, 0, 0, 0, 10000 }, { -20168, -9200, 0, 0, 0, 0, 10000 }, { -18170, -9664, 0, 0, 0, 0, 10000 }, { -18104, -9680, 0, 0, 0, 0, 10000 } },
+	Rim2 = { { -27569, -6496, 15917, 0, 0, 0, 10000 }, { -27569, -6496, 15917, 0, 0, 0, 10000 }, { -26736, -6719, 15502, 0, 0, 0, 10000 }, { -23984, -7457, 14130, 0, 0, 0, 10000 }, { -20417, -8413, 12351, 0, 0, 0, 10000 }, { -17199, -9276, 10746, 0, 0, 0, 10000 }, { -15495, -9732, 9897, 0, 0, 0, 10000 }, { -15438, -9748, 9868, 0, 0, 0, 10000 } },
+	Rim3 = { { -14531, -6520, 25180, 0, 0, 0, 10000 }, { -14531, -6520, 25180, 0, 0, 0, 10000 }, { -14093, -6742, 24523, 0, 0, 0, 10000 }, { -12642, -7478, 22352, 0, 0, 0, 10000 }, { -10762, -8431, 19539, 0, 0, 0, 10000 }, { -9066, -9291, 17000, 0, 0, 0, 10000 }, { -8167, -9746, 15656, 0, 0, 0, 10000 }, { -8137, -9761, 15611, 0, 0, 0, 10000 } },
+	Rim4 = { { 89, -6494, 26176, 0, 0, 0, 10000 }, { 89, -6494, 26176, 0, 0, 0, 10000 }, { 86, -6717, 25494, 0, 0, 0, 10000 }, { 77, -7455, 23237, 0, 0, 0, 10000 }, { 66, -8412, 20312, 0, 0, 0, 10000 }, { 55, -9274, 17673, 0, 0, 0, 10000 }, { 50, -9731, 16276, 0, 0, 0, 10000 }, { 50, -9747, 16229, 0, 0, 0, 10000 } },
+	Rim5 = { { 14082, -6500, 24380, 0, 0, 0, 10000 }, { 14082, -6500, 24380, 0, 0, 0, 10000 }, { 13657, -6723, 23745, 0, 0, 0, 10000 }, { 12251, -7460, 21643, 0, 0, 0, 10000 }, { 10429, -8416, 18918, 0, 0, 0, 10000 }, { 8785, -9278, 16461, 0, 0, 0, 10000 }, { 7915, -9735, 15159, 0, 0, 0, 10000 }, { 7886, -9750, 15116, 0, 0, 0, 10000 } },
+	Rim6 = { { 27523, -6485, 15890, 0, 0, 0, 10000 }, { 27523, -6485, 15890, 0, 0, 0, 10000 }, { 26692, -6708, 15476, 0, 0, 0, 10000 }, { 23944, -7447, 14106, 0, 0, 0, 10000 }, { 20383, -8405, 12330, 0, 0, 0, 10000 }, { 17171, -9269, 10728, 0, 0, 0, 10000 }, { 15469, -9726, 9880, 0, 0, 0, 10000 }, { 15413, -9741, 9852, 0, 0, 0, 10000 } },
+	Rim7 = { { 31714, -6368, 0, 0, 0, 0, 10000 }, { 31714, -6368, 0, 0, 0, 0, 10000 }, { 30757, -6595, 0, 0, 0, 0, 10000 }, { 27591, -7345, 0, 0, 0, 0, 10000 }, { 23487, -8318, 0, 0, 0, 0, 10000 }, { 19786, -9195, 0, 0, 0, 0, 10000 }, { 17825, -9660, 0, 0, 0, 0, 10000 }, { 17760, -9675, 0, 0, 0, 0, 10000 } },
+	Rim8 = { { 28389, -6440, -16390, 0, 0, 0, 10000 }, { 28389, -6440, -16390, 0, 0, 0, 10000 }, { 27532, -6664, -15963, 0, 0, 0, 10000 }, { 24698, -7408, -14550, 0, 0, 0, 10000 }, { 21024, -8371, -12718, 0, 0, 0, 10000 }, { 17711, -9240, -11066, 0, 0, 0, 10000 }, { 15956, -9700, -10191, 0, 0, 0, 10000 }, { 15898, -9716, -10162, 0, 0, 0, 10000 } },
+	Rim9 = { { 14369, -6454, -24837, 0, 0, 0, 10000 }, { 14369, -6454, -24837, 0, 0, 0, 10000 }, { 13935, -6679, -24189, 0, 0, 0, 10000 }, { 12501, -7421, -22048, 0, 0, 0, 10000 }, { 10642, -8382, -19273, 0, 0, 0, 10000 }, { 8964, -9250, -16769, 0, 0, 0, 10000 }, { 8076, -9709, -15443, 0, 0, 0, 10000 }, { 8047, -9724, -15399, 0, 0, 0, 10000 } },
+	Rim10 = { { 176, -6551, -26503, 0, 0, 0, 10000 }, { 176, -6551, -26503, 0, 0, 0, 10000 }, { 170, -6772, -25812, 0, 0, 0, 10000 }, { 153, -7504, -23527, 0, 0, 0, 10000 }, { 130, -8454, -20566, 0, 0, 0, 10000 }, { 110, -9310, -17894, 0, 0, 0, 10000 }, { 99, -9764, -16479, 0, 0, 0, 10000 }, { 98, -9779, -16432, 0, 0, 0, 10000 } },
+	Rim11 = { { -14128, -6497, -24529, 0, 0, 0, 10000 }, { -14128, -6497, -24529, 0, 0, 0, 10000 }, { -13702, -6720, -23890, 0, 0, 0, 10000 }, { -12291, -7458, -21775, 0, 0, 0, 10000 }, { -10463, -8414, -19034, 0, 0, 0, 10000 }, { -8814, -9276, -16561, 0, 0, 0, 10000 }, { -7941, -9733, -15252, 0, 0, 0, 10000 }, { -7912, -9748, -15208, 0, 0, 0, 10000 } },
+	Rim12 = { { -27123, -6445, -15660, 0, 0, 0, 10000 }, { -27123, -6445, -15660, 0, 0, 0, 10000 }, { -26304, -6670, -15251, 0, 0, 0, 10000 }, { -23597, -7413, -13901, 0, 0, 0, 10000 }, { -20087, -8375, -12151, 0, 0, 0, 10000 }, { -16921, -9244, -10573, 0, 0, 0, 10000 }, { -15245, -9704, -9737, 0, 0, 0, 10000 }, { -15189, -9719, -9709, 0, 0, 0, 10000 } },
+	Body1 = { { 13071, -1425, -18906, 0, 0, 0, 10000 }, { 13071, -1425, -18906, 0, 0, 0, 10000 }, { 12676, -1782, -18413, 0, 0, 0, 10000 }, { 11371, -2961, -16783, 0, 0, 0, 10000 }, { 9680, -4491, -14670, 0, 0, 0, 10000 }, { 8154, -5870, -12764, 0, 0, 0, 10000 }, { 7346, -6600, -11755, 0, 0, 0, 10000 }, { 7320, -6625, -11722, 0, 0, 0, 10000 } },
+	Body2 = { { -8749, -3240, -20184, 0, 0, 0, 10000 }, { -8749, -3240, -20184, 0, 0, 0, 10000 }, { -8484, -3560, -19658, 0, 0, 0, 10000 }, { -7611, -4618, -17918, 0, 0, 0, 10000 }, { -6479, -5989, -15662, 0, 0, 0, 10000 }, { -5458, -7226, -13627, 0, 0, 0, 10000 }, { -4917, -7881, -12550, 0, 0, 0, 10000 }, { -4899, -7903, -12514, 0, 0, 0, 10000 } },
+	Body3 = { { 2414, 1962, -9380, 0, 0, 0, 10000 }, { 2414, 1962, -9380, 0, 0, 0, 10000 }, { 2341, 1605, -9136, 0, 0, 0, 10000 }, { 2100, 426, -8327, 0, 0, 0, 10000 }, { 1787, -1104, -7279, 0, 0, 0, 10000 }, { 1506, -2483, -6333, 0, 0, 0, 10000 }, { 1356, -3214, -5832, 0, 0, 0, 10000 }, { 1352, -3238, -5816, 0, 0, 0, 10000 } },
+	Body4 = { { 23050, -565, -6013, 0, 0, 0, 10000 }, { 23050, -565, -6013, 0, 0, 0, 10000 }, { 22355, -922, -5856, 0, 0, 0, 10000 }, { 20054, -2101, -5338, 0, 0, 0, 10000 }, { 17071, -3630, -4666, 0, 0, 0, 10000 }, { 14380, -5010, -4060, 0, 0, 0, 10000 }, { 12956, -5740, -3739, 0, 0, 0, 10000 }, { 12908, -5765, -3728, 0, 0, 0, 10000 } },
+	Body5 = { { -21038, -426, -9017, 0, 0, 0, 10000 }, { -21038, -426, -9017, 0, 0, 0, 10000 }, { -20403, -783, -8782, 0, 0, 0, 10000 }, { -18303, -1962, -8005, 0, 0, 0, 10000 }, { -15581, -3492, -6997, 0, 0, 0, 10000 }, { -13125, -4871, -6088, 0, 0, 0, 10000 }, { -11825, -5602, -5607, 0, 0, 0, 10000 }, { -11781, -5626, -5591, 0, 0, 0, 10000 } },
+	Body6 = { { -11970, 1865, 987, 0, 0, 0, 10000 }, { -11970, 1865, 987, 0, 0, 0, 10000 }, { -11608, 1508, 961, 0, 0, 0, 10000 }, { -10413, 328, 876, 0, 0, 0, 10000 }, { -8864, -1201, 766, 0, 0, 0, 10000 }, { -7467, -2580, 666, 0, 0, 0, 10000 }, { -6728, -3311, 614, 0, 0, 0, 10000 }, { -6703, -3335, 612, 0, 0, 0, 10000 } },
+	Body7 = { { 11009, 4400, 2033, 0, 0, 0, 10000 }, { 11009, 4400, 2033, 0, 0, 0, 10000 }, { 10677, 4044, 1980, 0, 0, 0, 10000 }, { 9578, 2864, 1805, 0, 0, 0, 10000 }, { 8153, 1335, 1578, 0, 0, 0, 10000 }, { 6868, -45, 1373, 0, 0, 0, 10000 }, { 6188, -775, 1264, 0, 0, 0, 10000 }, { 6165, -800, 1260, 0, 0, 0, 10000 } },
+	Body8 = { { -26060, -2237, 3007, 0, 0, 0, 10000 }, { -26060, -2237, 3007, 0, 0, 0, 10000 }, { -25274, -2587, 2929, 0, 0, 0, 10000 }, { -22672, -3744, 2669, 0, 0, 0, 10000 }, { -19300, -5242, 2333, 0, 0, 0, 10000 }, { -16258, -6595, 2030, 0, 0, 0, 10000 }, { -14648, -7311, 1870, 0, 0, 0, 10000 }, { -14594, -7334, 1864, 0, 0, 0, 10000 } },
+	Body9 = { { 25952, -3723, 6987, 0, 0, 0, 10000 }, { 25952, -3723, 6987, 0, 0, 0, 10000 }, { 25168, -4028, 6805, 0, 0, 0, 10000 }, { 22578, -5039, 6202, 0, 0, 0, 10000 }, { 19220, -6349, 5422, 0, 0, 0, 10000 }, { 16190, -7530, 4717, 0, 0, 0, 10000 }, { 14586, -8156, 4344, 0, 0, 0, 10000 }, { 14533, -8176, 4332, 0, 0, 0, 10000 } },
+	Body10 = { { -4800, -150, 11822, 0, 0, 0, 10000 }, { -4800, -150, 11822, 0, 0, 0, 10000 }, { -4655, -507, 11514, 0, 0, 0, 10000 }, { -4176, -1686, 10494, 0, 0, 0, 10000 }, { -3555, -3216, 9173, 0, 0, 0, 10000 }, { -2994, -4595, 7982, 0, 0, 0, 10000 }, { -2698, -5326, 7351, 0, 0, 0, 10000 }, { -2688, -5350, 7330, 0, 0, 0, 10000 } },
+	Body11 = { { 18979, -1318, -14475, 0, 0, 0, 10000 }, { 18979, -1318, -14475, 0, 0, 0, 10000 }, { 18406, -1675, -14098, 0, 0, 0, 10000 }, { 16511, -2855, -12850, 0, 0, 0, 10000 }, { 14055, -4384, -11232, 0, 0, 0, 10000 }, { 11840, -5763, -9773, 0, 0, 0, 10000 }, { 10667, -6494, -9000, 0, 0, 0, 10000 }, { 10628, -6518, -8975, 0, 0, 0, 10000 } },
+	Body12 = { { -16999, -3076, -17028, 0, 0, 0, 10000 }, { -16999, -3076, -17028, 0, 0, 0, 10000 }, { -16486, -3400, -16584, 0, 0, 0, 10000 }, { -14789, -4474, -15116, 0, 0, 0, 10000 }, { -12589, -5866, -13213, 0, 0, 0, 10000 }, { -10605, -7122, -11496, 0, 0, 0, 10000 }, { -9554, -7787, -10588, 0, 0, 0, 10000 }, { -9519, -7809, -10557, 0, 0, 0, 10000 } },
+	Body13 = { { 5703, -687, -16768, 0, 0, 0, 10000 }, { 5703, -687, -16768, 0, 0, 0, 10000 }, { 5531, -1044, -16330, 0, 0, 0, 10000 }, { 4962, -2224, -14885, 0, 0, 0, 10000 }, { 4224, -3753, -13011, 0, 0, 0, 10000 }, { 3558, -5132, -11321, 0, 0, 0, 10000 }, { 3206, -5863, -10426, 0, 0, 0, 10000 }, { 3194, -5887, -10396, 0, 0, 0, 10000 } },
+	Body14 = { { -27050, -4548, -10019, 0, 0, 0, 10000 }, { -27050, -4548, -10019, 0, 0, 0, 10000 }, { -26234, -4829, -9758, 0, 0, 0, 10000 }, { -23533, -5758, -8894, 0, 0, 0, 10000 }, { -20033, -6963, -7774, 0, 0, 0, 10000 }, { -16876, -8049, -6764, 0, 0, 0, 10000 }, { -15204, -8625, -6229, 0, 0, 0, 10000 }, { -15148, -8644, -6212, 0, 0, 0, 10000 } },
+	Body15 = { { 28975, -4796, -999, 0, 0, 0, 10000 }, { 28975, -4796, -999, 0, 0, 0, 10000 }, { 28101, -5069, -973, 0, 0, 0, 10000 }, { 25208, -5974, -887, 0, 0, 0, 10000 }, { 21459, -7147, -775, 0, 0, 0, 10000 }, { 18077, -8205, -675, 0, 0, 0, 10000 }, { 16286, -8766, -621, 0, 0, 0, 10000 }, { 16226, -8784, -620, 0, 0, 0, 10000 } },
+	Body16 = { { -14009, 1118, -9030, 0, 0, 0, 10000 }, { -14009, 1118, -9030, 0, 0, 0, 10000 }, { -13586, 761, -8794, 0, 0, 0, 10000 }, { -12188, -418, -8016, 0, 0, 0, 10000 }, { -10375, -1948, -7007, 0, 0, 0, 10000 }, { -8740, -3327, -6096, 0, 0, 0, 10000 }, { -7874, -4058, -5614, 0, 0, 0, 10000 }, { -7845, -4082, -5598, 0, 0, 0, 10000 } },
+	Body17 = { { 14963, 6530, -1998, 0, 0, 0, 10000 }, { 14963, 6530, -1998, 0, 0, 0, 10000 }, { 14511, 6174, -1946, 0, 0, 0, 10000 }, { 13017, 4994, -1774, 0, 0, 0, 10000 }, { 11081, 3465, -1551, 0, 0, 0, 10000 }, { 9335, 2085, -1349, 0, 0, 0, 10000 }, { 8410, 1355, -1243, 0, 0, 0, 10000 }, { 8379, 1330, -1239, 0, 0, 0, 10000 } },
+	Body18 = { { 13953, -663, 14034, 0, 0, 0, 10000 }, { 13953, -663, 14034, 0, 0, 0, 10000 }, { 13532, -1020, 13668, 0, 0, 0, 10000 }, { 12139, -2199, 12458, 0, 0, 0, 10000 }, { 10334, -3728, 10890, 0, 0, 0, 10000 }, { 8705, -5108, 9475, 0, 0, 0, 10000 }, { 7842, -5838, 8726, 0, 0, 0, 10000 }, { 7814, -5863, 8701, 0, 0, 0, 10000 } },
+	Body19 = { { -16993, -1597, 13973, 0, 0, 0, 10000 }, { -16993, -1597, 13973, 0, 0, 0, 10000 }, { -16480, -1954, 13608, 0, 0, 0, 10000 }, { -14784, -3134, 12404, 0, 0, 0, 10000 }, { -12585, -4663, 10842, 0, 0, 0, 10000 }, { -10602, -6042, 9434, 0, 0, 0, 10000 }, { -9551, -6773, 8688, 0, 0, 0, 10000 }, { -9516, -6797, 8663, 0, 0, 0, 10000 } },
+	Foot1 = { { 7146, 5269, -8898, 0, 0, 0, 10000 }, { 7146, 5102, -8898, 0, 0, 0, 10000 }, { 6930, 4349, -8666, 0, 0, 0, 10000 }, { 6217, 2696, -7899, 0, 0, 0, 10000 }, { 5292, 770, -6905, 0, 0, 0, 10000 }, { 4458, -776, -6008, 0, 0, 0, 10000 }, { 4017, -1507, -5533, 0, 0, 0, 10000 }, { 4002, -1531, -5517, 0, 0, 0, 10000 } },
+	Foot2 = { { -5991, 3946, -6036, 0, 0, 0, 10000 }, { -5991, 3780, -6036, 0, 0, 0, 10000 }, { -5810, 3027, -5879, 0, 0, 0, 10000 }, { -5212, 1373, -5358, 0, 0, 0, 10000 }, { -4437, -553, -4684, 0, 0, 0, 10000 }, { -3738, -2099, -4075, 0, 0, 0, 10000 }, { -3367, -2829, -3753, 0, 0, 0, 10000 }, { -3355, -2854, -3742, 0, 0, 0, 10000 } },
+	Foot3 = { { 14982, 6055, 0, 0, 0, 0, 10000 }, { 14982, 5888, 0, 0, 0, 0, 10000 }, { 14530, 5135, 0, 0, 0, 0, 10000 }, { 13034, 3482, 0, 0, 0, 0, 10000 }, { 11096, 1556, 0, 0, 0, 0, 10000 }, { 9347, 10, 0, 0, 0, 0, 10000 }, { 8421, -721, 0, 0, 0, 0, 10000 }, { 8390, -745, 0, 0, 0, 0, 10000 } },
+	Foot4 = { { -16028, 4506, 0, 0, 0, 0, 10000 }, { -16028, 4340, 0, 0, 0, 0, 10000 }, { -15545, 3586, 0, 0, 0, 0, 10000 }, { -13944, 1933, 0, 0, 0, 0, 10000 }, { -11870, 7, 0, 0, 0, 0, 10000 }, { -10000, -1539, 0, 0, 0, 0, 10000 }, { -9009, -2270, 0, 0, 0, 0, 10000 }, { -8976, -2294, 0, 0, 0, 0, 10000 } },
+	Foot5 = { { 1160, 3397, 5308, 0, 0, 0, 10000 }, { 1160, 3230, 5308, 0, 0, 0, 10000 }, { 1125, 2477, 5170, 0, 0, 0, 10000 }, { 1009, 823, 4712, 0, 0, 0, 10000 }, { 859, -1103, 4119, 0, 0, 0, 10000 }, { 724, -2648, 3584, 0, 0, 0, 10000 }, { 652, -3379, 3301, 0, 0, 0, 10000 }, { 650, -3403, 3291, 0, 0, 0, 10000 } },
+	Foot6 = { { 10198, 2157, -15840, 0, 0, 0, 10000 }, { 10198, 1991, -15840, 0, 0, 0, 10000 }, { 9891, 1237, -15427, 0, 0, 0, 10000 }, { 8873, -416, -14062, 0, 0, 0, 10000 }, { 7553, -2342, -12292, 0, 0, 0, 10000 }, { 6362, -3888, -10695, 0, 0, 0, 10000 }, { 5732, -4619, -9849, 0, 0, 0, 10000 }, { 5711, -4643, -9821, 0, 0, 0, 10000 } },
+	Around1 = { { -13501, -4493, -25152, 0, 0, 0, 10000 }, { -13501, -4493, -25152, 0, 0, 0, 10000 }, { -13107, -4733, -24604, 0, 0, 0, 10000 }, { -11802, -5525, -22792, 0, 0, 0, 10000 }, { -10110, -6552, -20442, 0, 0, 0, 10000 }, { -8584, -7478, -18323, 0, 0, 0, 10000 }, { -7776, -7969, -17200, 0, 0, 0, 10000 }, { -7749, -7985, -17163, 0, 0, 0, 10000 } },
+	Eye1_1 = { { -13271, -4734, -25360, 0, 0, 0, 10000 }, { -13271, -4734, -25360, 0, 0, 0, 10000 }, { -12876, -4974, -24812, 0, 0, 0, 10000 }, { -11571, -5766, -22999, 0, 0, 0, 10000 }, { -9879, -6793, -20650, 0, 0, 0, 10000 }, { -8353, -7720, -18530, 0, 0, 0, 10000 }, { -7545, -8210, -17408, 0, 0, 0, 10000 }, { -7518, -8226, -17370, 0, 0, 0, 10000 } },
+	Eye1_2 = { { -12678, -5349, -23767, 0, 0, 0, 10000 }, { -12678, -5349, -23767, 0, 0, 0, 10000 }, { -12283, -5589, -23219, 0, 0, 0, 10000 }, { -10978, -6381, -21407, 0, 0, 0, 10000 }, { -9286, -7408, -19057, 0, 0, 0, 10000 }, { -7760, -8334, -16938, 0, 0, 0, 10000 }, { -6952, -8825, -15815, 0, 0, 0, 10000 }, { -6925, -8841, -15778, 0, 0, 0, 10000 } },
+	Eye1_3 = { { -12565, -5457, -22823, 0, 0, 0, 10000 }, { -12565, -5457, -22823, 0, 0, 0, 10000 }, { -12170, -5697, -22275, 0, 0, 0, 10000 }, { -10865, -6489, -20462, 0, 0, 0, 10000 }, { -9174, -7516, -18113, 0, 0, 0, 10000 }, { -7648, -8442, -15994, 0, 0, 0, 10000 }, { -6839, -8933, -14871, 0, 0, 0, 10000 }, { -6812, -8949, -14834, 0, 0, 0, 10000 } },
+	Eye1_4 = { { -12001, -6160, -21889, 0, 0, 0, 10000 }, { -12001, -6160, -21889, 0, 0, 0, 10000 }, { -11606, -6399, -21341, 0, 0, 0, 10000 }, { -10301, -7191, -19528, 0, 0, 0, 10000 }, { -8610, -8218, -17179, 0, 0, 0, 10000 }, { -7084, -9145, -15060, 0, 0, 0, 10000 }, { -6276, -9635, -13937, 0, 0, 0, 10000 }, { -6249, -9652, -13900, 0, 0, 0, 10000 } },
+	Light1 = { { -11879, -6334, -21558, 0, 0, 0, 10000 }, { -11879, -6334, -21558, 0, 0, 0, 10000 }, { -11484, -6573, -21010, 0, 0, 0, 10000 }, { -10179, -7366, -19197, 0, 0, 0, 10000 }, { -8488, -8393, -16848, 0, 0, 0, 10000 }, { -6962, -9319, -14728, 0, 0, 0, 10000 }, { -6153, -9810, -13606, 0, 0, 0, 10000 }, { -6126, -9826, -13569, 0, 0, 0, 10000 } },
+	Eye2 = { { -19258, -6120, -22511, 0, 0, 0, 10000 }, { -19258, -6120, -22511, 0, 0, 0, 10000 }, { -18863, -6360, -21963, 0, 0, 0, 10000 }, { -17558, -7152, -20150, 0, 0, 0, 10000 }, { -15866, -8179, -17801, 0, 0, 0, 10000 }, { -14340, -9105, -15681, 0, 0, 0, 10000 }, { -13532, -9596, -14559, 0, 0, 0, 10000 }, { -13506, -9612, -14522, 0, 0, 0, 10000 } },
+	Light2 = { { -18042, -7741, -19417, 0, 0, 0, 10000 }, { -18042, -7741, -19417, 0, 0, 0, 10000 }, { -17648, -7981, -18869, 0, 0, 0, 10000 }, { -16343, -8773, -17057, 0, 0, 0, 10000 }, { -14651, -9800, -14707, 0, 0, 0, 10000 }, { -13125, -10726, -12588, 0, 0, 0, 10000 }, { -12317, -11217, -11466, 0, 0, 0, 10000 }, { -12290, -11233, -11428, 0, 0, 0, 10000 } },
+	Eye3 = { { -7416, -5180, -26743, 0, 0, 0, 10000 }, { -7416, -5180, -26743, 0, 0, 0, 10000 }, { -7022, -5419, -26195, 0, 0, 0, 10000 }, { -5717, -6212, -24382, 0, 0, 0, 10000 }, { -4025, -7239, -22033, 0, 0, 0, 10000 }, { -2499, -8165, -19914, 0, 0, 0, 10000 }, { -1691, -8656, -18791, 0, 0, 0, 10000 }, { -1664, -8672, -18754, 0, 0, 0, 10000 } },
+	Light3 = { { -7315, -6154, -23767, 0, 0, 0, 10000 }, { -7315, -6154, -23767, 0, 0, 0, 10000 }, { -6920, -6394, -23219, 0, 0, 0, 10000 }, { -5615, -7186, -21406, 0, 0, 0, 10000 }, { -3924, -8213, -19057, 0, 0, 0, 10000 }, { -2398, -9140, -16938, 0, 0, 0, 10000 }, { -1590, -9630, -15815, 0, 0, 0, 10000 }, { -1563, -9646, -15778, 0, 0, 0, 10000 } },
+	Eye4 = { { -8965, -1606, -23574, 0, 0, 0, 10000 }, { -8965, -1606, -23574, 0, 0, 0, 10000 }, { -8571, -1846, -23026, 0, 0, 0, 10000 }, { -7266, -2638, -21214, 0, 0, 0, 10000 }, { -5574, -3665, -18864, 0, 0, 0, 10000 }, { -4048, -4591, -16745, 0, 0, 0, 10000 }, { -3240, -5082, -15622, 0, 0, 0, 10000 }, { -3213, -5098, -15585, 0, 0, 0, 10000 } },
+	Light4 = { { -8702, -3076, -21326, 0, 0, 0, 10000 }, { -8702, -3076, -21326, 0, 0, 0, 10000 }, { -8308, -3316, -20778, 0, 0, 0, 10000 }, { -7002, -4108, -18965, 0, 0, 0, 10000 }, { -5311, -5135, -16616, 0, 0, 0, 10000 }, { -3785, -6061, -14497, 0, 0, 0, 10000 }, { -2977, -6552, -13374, 0, 0, 0, 10000 }, { -2950, -6568, -13337, 0, 0, 0, 10000 } },
+	Eye5 = { { -17133, -2060, -21061, 0, 0, 0, 10000 }, { -17133, -2060, -21061, 0, 0, 0, 10000 }, { -16738, -2299, -20513, 0, 0, 0, 10000 }, { -15433, -3092, -18701, 0, 0, 0, 10000 }, { -13741, -4119, -16351, 0, 0, 0, 10000 }, { -12215, -5045, -14232, 0, 0, 0, 10000 }, { -11407, -5536, -13109, 0, 0, 0, 10000 }, { -11380, -5552, -13072, 0, 0, 0, 10000 } },
+	Light5 = { { -16266, -3139, -19272, 0, 0, 0, 10000 }, { -16266, -3139, -19272, 0, 0, 0, 10000 }, { -15871, -3379, -18724, 0, 0, 0, 10000 }, { -14566, -4171, -16911, 0, 0, 0, 10000 }, { -12874, -5198, -14562, 0, 0, 0, 10000 }, { -11348, -6124, -12442, 0, 0, 0, 10000 }, { -10540, -6615, -11320, 0, 0, 0, 10000 }, { -10514, -6631, -11283, 0, 0, 0, 10000 } },
+	Eye6 = { { -11320, -8921, -27103, 0, 0, 0, 10000 }, { -11320, -8921, -27103, 0, 0, 0, 10000 }, { -10926, -9160, -26554, 0, 0, 0, 10000 }, { -9621, -9953, -24742, 0, 0, 0, 10000 }, { -7929, -10980, -22392, 0, 0, 0, 10000 }, { -6403, -11906, -20273, 0, 0, 0, 10000 }, { -5595, -12396, -19151, 0, 0, 0, 10000 }, { -5568, -12413, -19113, 0, 0, 0, 10000 } },
+	Light6 = { { -11057, -9346, -25210, 0, 0, 0, 10000 }, { -11057, -9346, -25210, 0, 0, 0, 10000 }, { -10663, -9586, -24661, 0, 0, 0, 10000 }, { -9358, -10378, -22849, 0, 0, 0, 10000 }, { -7666, -11405, -20499, 0, 0, 0, 10000 }, { -6140, -12332, -18380, 0, 0, 0, 10000 }, { -5332, -12822, -17258, 0, 0, 0, 10000 }, { -5305, -12838, -17220, 0, 0, 0, 10000 } },
+	Eye7 = { { -16458, -8476, -24980, 0, 0, 0, 10000 }, { -16458, -8476, -24980, 0, 0, 0, 10000 }, { -16063, -8716, -24432, 0, 0, 0, 10000 }, { -14758, -9508, -22620, 0, 0, 0, 10000 }, { -13066, -10535, -20270, 0, 0, 0, 10000 }, { -11540, -11461, -18151, 0, 0, 0, 10000 }, { -10732, -11952, -17029, 0, 0, 0, 10000 }, { -10705, -11968, -16991, 0, 0, 0, 10000 } },
+	Light7 = { { -16009, -8951, -23461, 0, 0, 0, 10000 }, { -16009, -8951, -23461, 0, 0, 0, 10000 }, { -15615, -9190, -22912, 0, 0, 0, 10000 }, { -14310, -9982, -21100, 0, 0, 0, 10000 }, { -12618, -11010, -18750, 0, 0, 0, 10000 }, { -11092, -11936, -16631, 0, 0, 0, 10000 }, { -10284, -12426, -15509, 0, 0, 0, 10000 }, { -10257, -12443, -15471, 0, 0, 0, 10000 } },
+	Eye8 = { { -12126, -1160, -22370, 0, 0, 0, 10000 }, { -12126, -1160, -22370, 0, 0, 0, 10000 }, { -11732, -1399, -21822, 0, 0, 0, 10000 }, { -10426, -2192, -20009, 0, 0, 0, 10000 }, { -8735, -3219, -17660, 0, 0, 0, 10000 }, { -7209, -4145, -15540, 0, 0, 0, 10000 }, { -6401, -4636, -14418, 0, 0, 0, 10000 }, { -6374, -4652, -14380, 0, 0, 0, 10000 } },
+	Light8 = { { -11870, -2130, -21405, 0, 0, 0, 10000 }, { -11870, -2130, -21405, 0, 0, 0, 10000 }, { -11476, -2370, -20857, 0, 0, 0, 10000 }, { -10170, -3162, -19044, 0, 0, 0, 10000 }, { -8479, -4189, -16695, 0, 0, 0, 10000 }, { -6953, -5115, -14575, 0, 0, 0, 10000 }, { -6145, -5606, -13453, 0, 0, 0, 10000 }, { -6118, -5622, -13416, 0, 0, 0, 10000 } },
+	Eye9 = { { -14198, -1551, -22118, 0, 0, 0, 10000 }, { -14198, -1551, -22118, 0, 0, 0, 10000 }, { -13803, -1791, -21570, 0, 0, 0, 10000 }, { -12498, -2583, -19757, 0, 0, 0, 10000 }, { -10806, -3610, -17408, 0, 0, 0, 10000 }, { -9280, -4537, -15289, 0, 0, 0, 10000 }, { -8472, -5027, -14166, 0, 0, 0, 10000 }, { -8445, -5044, -14129, 0, 0, 0, 10000 } },
+	Light9 = { { -13960, -2186, -21158, 0, 0, 0, 10000 }, { -13960, -2186, -21158, 0, 0, 0, 10000 }, { -13565, -2425, -20610, 0, 0, 0, 10000 }, { -12260, -3218, -18798, 0, 0, 0, 10000 }, { -10568, -4245, -16448, 0, 0, 0, 10000 }, { -9042, -5171, -14329, 0, 0, 0, 10000 }, { -8234, -5662, -13206, 0, 0, 0, 10000 }, { -8207, -5678, -13169, 0, 0, 0, 10000 } },
+	Eye10 = { { -10062, -7010, -26885, 0, 0, 0, 10000 }, { -10062, -7010, -26885, 0, 0, 0, 10000 }, { -9668, -7249, -26337, 0, 0, 0, 10000 }, { -8363, -8041, -24524, 0, 0, 0, 10000 }, { -6671, -9068, -22174, 0, 0, 0, 10000 }, { -5145, -9995, -20055, 0, 0, 0, 10000 }, { -4337, -10485, -18933, 0, 0, 0, 10000 }, { -4310, -10502, -18896, 0, 0, 0, 10000 } },
+	Light10 = { { -10016, -7271, -25964, 0, 0, 0, 10000 }, { -10016, -7271, -25964, 0, 0, 0, 10000 }, { -9621, -7510, -25416, 0, 0, 0, 10000 }, { -8316, -8303, -23604, 0, 0, 0, 10000 }, { -6624, -9330, -21254, 0, 0, 0, 10000 }, { -5098, -10256, -19135, 0, 0, 0, 10000 }, { -4290, -10747, -18013, 0, 0, 0, 10000 }, { -4263, -10763, -17975, 0, 0, 0, 10000 } },
+	Around2 = { { 15987, -4962, -24718, 0, 0, 0, 10000 }, { 15987, -4962, -24718, 0, 0, 0, 10000 }, { 15511, -5219, -24105, 0, 0, 0, 10000 }, { 13936, -6071, -22080, 0, 0, 0, 10000 }, { 11895, -7175, -19454, 0, 0, 0, 10000 }, { 10053, -8171, -17085, 0, 0, 0, 10000 }, { 9078, -8698, -15831, 0, 0, 0, 10000 }, { 9046, -8716, -15789, 0, 0, 0, 10000 } },
+	Eye11_1 = { { 16554, -4990, -24799, 0, 0, 0, 10000 }, { 16554, -4990, -24799, 0, 0, 0, 10000 }, { 16077, -5248, -24187, 0, 0, 0, 10000 }, { 14502, -6100, -22161, 0, 0, 0, 10000 }, { 12461, -7204, -19535, 0, 0, 0, 10000 }, { 10620, -8200, -17166, 0, 0, 0, 10000 }, { 9644, -8727, -15912, 0, 0, 0, 10000 }, { 9612, -8745, -15870, 0, 0, 0, 10000 } },
+	Eye11_2 = { { 16451, -5271, -23941, 0, 0, 0, 10000 }, { 16451, -5271, -23941, 0, 0, 0, 10000 }, { 15975, -5528, -23328, 0, 0, 0, 10000 }, { 14400, -6380, -21302, 0, 0, 0, 10000 }, { 12359, -7484, -18676, 0, 0, 0, 10000 }, { 10517, -8480, -16308, 0, 0, 0, 10000 }, { 9542, -9008, -15053, 0, 0, 0, 10000 }, { 9510, -9025, -15012, 0, 0, 0, 10000 } },
+	Eye11_3 = { { 16367, -5278, -23484, 0, 0, 0, 10000 }, { 16367, -5278, -23484, 0, 0, 0, 10000 }, { 15891, -5535, -22871, 0, 0, 0, 10000 }, { 14316, -6387, -20845, 0, 0, 0, 10000 }, { 12275, -7491, -18220, 0, 0, 0, 10000 }, { 10433, -8487, -15851, 0, 0, 0, 10000 }, { 9458, -9014, -14596, 0, 0, 0, 10000 }, { 9426, -9032, -14555, 0, 0, 0, 10000 } },
+	Eye11_4 = { { 16247, -5313, -22869, 0, 0, 0, 10000 }, { 16247, -5313, -22869, 0, 0, 0, 10000 }, { 15771, -5571, -22256, 0, 0, 0, 10000 }, { 14196, -6423, -20230, 0, 0, 0, 10000 }, { 12154, -7527, -17604, 0, 0, 0, 10000 }, { 10313, -8523, -15236, 0, 0, 0, 10000 }, { 9338, -9050, -13981, 0, 0, 0, 10000 }, { 9305, -9068, -13940, 0, 0, 0, 10000 } },
+	Light11 = { { 16249, -5421, -22689, 0, 0, 0, 10000 }, { 16249, -5421, -22689, 0, 0, 0, 10000 }, { 15772, -5679, -22076, 0, 0, 0, 10000 }, { 14198, -6530, -20051, 0, 0, 0, 10000 }, { 12156, -7634, -17425, 0, 0, 0, 10000 }, { 10315, -8630, -15056, 0, 0, 0, 10000 }, { 9340, -9158, -13802, 0, 0, 0, 10000 }, { 9307, -9175, -13760, 0, 0, 0, 10000 } },
+	Eye12 = { { 13724, -5297, -25404, 0, 0, 0, 10000 }, { 13724, -5297, -25404, 0, 0, 0, 10000 }, { 13248, -5555, -24792, 0, 0, 0, 10000 }, { 11673, -6406, -22766, 0, 0, 0, 10000 }, { 9631, -7511, -20140, 0, 0, 0, 10000 }, { 7790, -8507, -17771, 0, 0, 0, 10000 }, { 6815, -9034, -16517, 0, 0, 0, 10000 }, { 6782, -9052, -16475, 0, 0, 0, 10000 } },
+	Light12 = { { 13707, -5678, -23929, 0, 0, 0, 10000 }, { 13707, -5678, -23929, 0, 0, 0, 10000 }, { 13231, -5936, -23317, 0, 0, 0, 10000 }, { 11656, -6788, -21291, 0, 0, 0, 10000 }, { 9615, -7892, -18665, 0, 0, 0, 10000 }, { 7773, -8888, -16296, 0, 0, 0, 10000 }, { 6798, -9415, -15042, 0, 0, 0, 10000 }, { 6766, -9433, -15000, 0, 0, 0, 10000 } },
+	Eye13 = { { 19001, -4946, -23545, 0, 0, 0, 10000 }, { 19001, -4946, -23545, 0, 0, 0, 10000 }, { 18525, -5204, -22932, 0, 0, 0, 10000 }, { 16950, -6056, -20906, 0, 0, 0, 10000 }, { 14908, -7160, -18280, 0, 0, 0, 10000 }, { 13067, -8156, -15912, 0, 0, 0, 10000 }, { 12092, -8683, -14657, 0, 0, 0, 10000 }, { 12059, -8701, -14616, 0, 0, 0, 10000 } },
+	Light13 = { { 18414, -5302, -22645, 0, 0, 0, 10000 }, { 18414, -5302, -22645, 0, 0, 0, 10000 }, { 17938, -5560, -22032, 0, 0, 0, 10000 }, { 16363, -6412, -20006, 0, 0, 0, 10000 }, { 14322, -7516, -17380, 0, 0, 0, 10000 }, { 12480, -8512, -15012, 0, 0, 0, 10000 }, { 11505, -9039, -13758, 0, 0, 0, 10000 }, { 11473, -9057, -13716, 0, 0, 0, 10000 } },
+	Eye14 = { { 14394, -3618, -24771, 0, 0, 0, 10000 }, { 14394, -3618, -24771, 0, 0, 0, 10000 }, { 13918, -3876, -24158, 0, 0, 0, 10000 }, { 12343, -4728, -22132, 0, 0, 0, 10000 }, { 10302, -5832, -19506, 0, 0, 0, 10000 }, { 8460, -6828, -17138, 0, 0, 0, 10000 }, { 7485, -7355, -15884, 0, 0, 0, 10000 }, { 7453, -7373, -15842, 0, 0, 0, 10000 } },
+	Light14 = { { 14307, -3932, -23964, 0, 0, 0, 10000 }, { 14307, -3932, -23964, 0, 0, 0, 10000 }, { 13831, -4190, -23351, 0, 0, 0, 10000 }, { 12256, -5041, -21326, 0, 0, 0, 10000 }, { 10215, -6146, -18700, 0, 0, 0, 10000 }, { 8373, -7141, -16331, 0, 0, 0, 10000 }, { 7398, -7669, -15077, 0, 0, 0, 10000 }, { 7366, -7686, -15035, 0, 0, 0, 10000 } },
+	Around3 = { { -20506, 4010, -10585, 0, 0, 0, 10000 }, { -20506, 4010, -10585, 0, 0, 0, 10000 }, { -19892, 3667, -10333, 0, 0, 0, 10000 }, { -17860, 2530, -9499, 0, 0, 0, 10000 }, { -15227, 1056, -8417, 0, 0, 0, 10000 }, { -12852, -272, -7442, 0, 0, 0, 10000 }, { -11594, -976, -6925, 0, 0, 0, 10000 }, { -11552, -1000, -6908, 0, 0, 0, 10000 } },
+	Eye15_1 = { { -20017, 4073, -11188, 0, 0, 0, 10000 }, { -20017, 4073, -11188, 0, 0, 0, 10000 }, { -19402, 3730, -10936, 0, 0, 0, 10000 }, { -17371, 2593, -10102, 0, 0, 0, 10000 }, { -14738, 1120, -9020, 0, 0, 0, 10000 }, { -12363, -210, -8045, 0, 0, 0, 10000 }, { -11105, -913, -7528, 0, 0, 0, 10000 }, { -11063, -937, -7511, 0, 0, 0, 10000 } },
+	Eye15_2 = { { -19824, 3665, -10699, 0, 0, 0, 10000 }, { -19824, 3665, -10699, 0, 0, 0, 10000 }, { -19210, 3322, -10446, 0, 0, 0, 10000 }, { -17178, 2185, -9612, 0, 0, 0, 10000 }, { -14545, 712, -8531, 0, 0, 0, 10000 }, { -12170, -618, -7555, 0, 0, 0, 10000 }, { -10912, -1321, -7039, 0, 0, 0, 10000 }, { -10870, -1345, -7022, 0, 0, 0, 10000 } },
+	Eye15_3 = { { -19718, 3507, -10423, 0, 0, 0, 10000 }, { -19718, 3507, -10423, 0, 0, 0, 10000 }, { -19104, 3164, -10170, 0, 0, 0, 10000 }, { -17073, 2027, -9336, 0, 0, 0, 10000 }, { -14440, 553, -8255, 0, 0, 0, 10000 }, { -12064, -776, -7279, 0, 0, 0, 10000 }, { -10807, -1480, -6763, 0, 0, 0, 10000 }, { -10765, -1503, -6746, 0, 0, 0, 10000 } },
+	Eye15_4 = { { -19607, 3361, -9989, 0, 0, 0, 10000 }, { -19607, 3361, -9989, 0, 0, 0, 10000 }, { -18992, 3018, -9737, 0, 0, 0, 10000 }, { -16961, 1881, -8902, 0, 0, 0, 10000 }, { -14328, 408, -7821, 0, 0, 0, 10000 }, { -11953, -922, -6846, 0, 0, 0, 10000 }, { -10695, -1625, -6329, 0, 0, 0, 10000 }, { -10653, -1649, -6312, 0, 0, 0, 10000 } },
+	Light15 = { { -19552, 3250, -9903, 0, 0, 0, 10000 }, { -19552, 3250, -9903, 0, 0, 0, 10000 }, { -18937, 2907, -9651, 0, 0, 0, 10000 }, { -16906, 1770, -8816, 0, 0, 0, 10000 }, { -14273, 297, -7735, 0, 0, 0, 10000 }, { -11898, -1032, -6760, 0, 0, 0, 10000 }, { -10640, -1736, -6243, 0, 0, 0, 10000 }, { -10598, -1760, -6226, 0, 0, 0, 10000 } },
+	Eye16 = { { -22005, 3420, -10020, 0, 0, 0, 10000 }, { -22005, 3420, -10020, 0, 0, 0, 10000 }, { -21391, 3076, -9768, 0, 0, 0, 10000 }, { -19359, 1939, -8934, 0, 0, 0, 10000 }, { -16726, 466, -7852, 0, 0, 0, 10000 }, { -14351, -863, -6877, 0, 0, 0, 10000 }, { -13093, -1567, -6360, 0, 0, 0, 10000 }, { -13051, -1591, -6343, 0, 0, 0, 10000 } },
+	Light16 = { { -21335, 2943, -9150, 0, 0, 0, 10000 }, { -21335, 2943, -9150, 0, 0, 0, 10000 }, { -20721, 2599, -8898, 0, 0, 0, 10000 }, { -18689, 1462, -8064, 0, 0, 0, 10000 }, { -16056, -11, -6982, 0, 0, 0, 10000 }, { -13681, -1340, -6007, 0, 0, 0, 10000 }, { -12423, -2044, -5490, 0, 0, 0, 10000 }, { -12381, -2067, -5473, 0, 0, 0, 10000 } },
+	Eye17 = { { -19116, 5002, -9234, 0, 0, 0, 10000 }, { -19116, 5002, -9234, 0, 0, 0, 10000 }, { -18502, 4658, -8982, 0, 0, 0, 10000 }, { -16470, 3522, -8148, 0, 0, 0, 10000 }, { -13837, 2048, -7066, 0, 0, 0, 10000 }, { -11462, 719, -6091, 0, 0, 0, 10000 }, { -10204, 16, -5574, 0, 0, 0, 10000 }, { -10162, -8, -5557, 0, 0, 0, 10000 } },
+	Light17 = { { -19152, 4388, -8726, 0, 0, 0, 10000 }, { -19152, 4388, -8726, 0, 0, 0, 10000 }, { -18538, 4045, -8474, 0, 0, 0, 10000 }, { -16506, 2908, -7640, 0, 0, 0, 10000 }, { -13873, 1435, -6558, 0, 0, 0, 10000 }, { -11498, 106, -5583, 0, 0, 0, 10000 }, { -10240, -598, -5066, 0, 0, 0, 10000 }, { -10198, -622, -5049, 0, 0, 0, 10000 } },
+	Feeler1A = { { 7150, 5269, -8899, -1, 0, 4, 10000 }, { 7599, 1708, -8980, 147, 3, 680, 9976 }, { 278, -3183, -7499, -936, -26, -5339, 8403 }, { -7987, -6256, -1526, -5758, -1, -3629, 7326 }, { -7205, -8742, 7241, -5784, 39, 3611, 7315 }, { -5088, -10522, 9992, -3536, 44, 5843, 7305 }, { -5529, -11253, 10467, -3536, 44, 5843, 7305 }, { -5544, -11277, 10483, -3536, 44, 5843, 7305 } },
+	Feeler1B = { { 7158, 8562, -8918, -1, 0, -1, 10000 }, { 7176, 4872, -8904, 484, 4, 441, 9979 }, { 3239, -1837, -8025, -585, -413, -4673, 8812 }, { -6249, -6037, -4283, -3720, -246, -5543, 7441 }, { -8930, -8523, 4475, -6428, 596, 796, 7596 }, { -7876, -10303, 8303, -5503, 810, 3727, 7428 }, { -8318, -11034, 8778, -5503, 810, 3727, 7428 }, { -8332, -11058, 8794, -5503, 810, 3727, 7428 } },
+	Feeler1C = { { 7422, 11823, -9240, 2, 0, 2, 10000 }, { 7150, 8175, -8907, 738, 2, 629, 9953 }, { 6094, -283, -8520, 647, -466, -1361, 9875 }, { -3582, -6080, -6071, -565, -990, -4518, 8848 }, { -9311, -8304, 1241, -5405, 685, -1735, 8204 }, { -9680, -10084, 5592, -5810, 1432, 978, 7952 }, { -10121, -10815, 6068, -5810, 1432, 978, 7952 }, { -10136, -10839, 6083, -5810, 1432, 978, 7952 } },
+	Feeler1D = { { 8063, 14956, -10005, 2, 0, 1, 10000 }, { 7390, 11458, -9201, 309, 21, 348, 9989 }, { 7490, 2376, -8766, 1584, 209, 2115, 9642 }, { -583, -4900, -6705, -183, -1172, -4008, 9084 }, { -8290, -8085, -1851, -3836, -53, -3637, 8488 }, { -10167, -9866, 2373, -5166, 975, -1466, 8379 }, { -10609, -10596, 2848, -5166, 975, -1466, 8379 }, { -10624, -10620, 2864, -5166, 975, -1466, 8379 } },
+	Feeler1E = { { 8902, 18004, -10933, -1, 0, 0, 10000 }, { 8011, 14620, -9944, -421, 70, -145, 9990 }, { 6931, 5616, -8668, 821, 13, 1001, 9916 }, { 2380, -3560, -7232, -279, -759, -3958, 9148 }, { -6049, -7866, -4218, -2017, -587, -5125, 8326 }, { -9239, -9646, -752, -4224, 231, -3734, 8256 }, { -9681, -10377, -278, -4224, 231, -3734, 8256 }, { -9696, -10401, -262, -4224, 231, -3734, 8256 } },
+	Feeler1F = { { 9652, 21140, -11588, 0, 0, 0, 10000 }, { 8844, 17682, -10875, -649, 90, -308, 9974 }, { 7035, 8994, -8796, -376, 84, 226, 9990 }, { 5247, -2024, -7729, -125, -118, -1815, 9832 }, { -3161, -7530, -5394, -773, -223, -4660, 8811 }, { -7075, -9427, -3187, -2440, 3, -5529, 7967 }, { -7517, -10158, -2712, -2440, 3, -5529, 7967 }, { -7532, -10182, -2696, -2440, 3, -5529, 7967 } },
+	Feeler1G = { { 10220, 24372, -11837, -2, 0, -2, 10000 }, { 9604, 20829, -11553, -243, 43, -6, 9997 }, { 7461, 12311, -9310, -1147, 192, -297, 9928 }, { 6805, 566, -8004, 281, 8, 1713, 9848 }, { -181, -6243, -5950, -785, -12, -4519, 8886 }, { -4207, -9166, -4453, -883, 0, -4682, 8792 }, { -4649, -9896, -3978, -883, 0, -4682, 8792 }, { -4663, -9920, -3962, -883, 0, -4682, 8792 } },
+	Feeler1H = { { 10793, 27614, -11946, 0, 0, 1, 10000 }, { 10180, 24076, -11825, 371, -46, 545, 9978 }, { 8225, 15492, -10200, -756, 227, 83, 9968 }, { 6242, 3852, -7926, 277, 50, 1161, 9928 }, { 2754, -4840, -6463, -422, -257, -3396, 9393 }, { -1225, -7883, -5015, -574, -285, -4038, 9126 }, { -1667, -8613, -4540, -574, -285, -4038, 9126 }, { -1682, -8638, -4524, -574, -285, -4038, 9126 } },
+	Feeler1I = { { 11697, 30757, -12296, 4, 0, 8, 10000 }, { 10741, 27332, -11931, 314, -63, 231, 9992 }, { 9076, 18648, -11086, 68, 70, 528, 9986 }, { 6405, 7396, -8116, 57, 138, 893, 9959 }, { 5456, -3051, -6934, 841, 3, 1609, 9834 }, { 1713, -6494, -5530, -263, -488, -3285, 9429 }, { 1271, -7224, -5055, -263, -488, -3285, 9429 }, { 1256, -7248, -5040, -263, -488, -3285, 9429 } },
+	Feeler1J = { { 12712, 33838, -12832, -3, 0, -7, 10000 }, { 11628, 30500, -12265, -585, -8, -1168, 9914 }, { 9778, 21918, -11609, -22, -19, -401, 9992 }, { 6883, 10883, -8684, -1100, 58, -744, 9911 }, { 5435, 32, -6930, 84, 15, 445, 9990 }, { 4458, -4761, -6008, 188, -13, 69, 9998 }, { 4016, -5491, -5533, 188, -13, 69, 9998 }, { 4001, -5515, -5517, 188, -13, 69, 9998 } },
+	Pad1 = { { 13000, 37100, -13000, 0, 0, 0, 10000 }, { 12662, 33583, -12805, 0, 0, 0, 10000 }, { 10338, 25244, -11793, 0, 0, 0, 10000 }, { 7483, 13261, -8560, 0, 0, -159, 9999 }, { 5836, 5940, -1647, 0, 0, -1129, 9936 }, { 5900, 6300, -800, 0, 0, -1305, 9914 } },
+	Pad1RimA = { { 13000, 37100, -15800, 0, 0, 0, 10000 }, { 12662, 33583, -15605, 0, 0, 0, 10000 }, { 10338, 25244, -14593, 0, 0, 0, 10000 }, { 7483, 13261, -11360, 0, 0, -159, 9999 }, { 5836, 5940, -4447, 0, 0, -1129, 9936 }, { 5900, 6300, -3600, 0, 0, -1305, 9914 } },
+	Pad1RimB = { { 10200, 37100, -13000, 0, 0, 0, 10000 }, { 9862, 33583, -12805, 0, 0, 0, 10000 }, { 7538, 25244, -11793, 0, 0, 0, 10000 }, { 4684, 13350, -8560, 0, 0, -159, 9999 }, { 3107, 6568, -1647, 0, 0, -1129, 9936 }, { 3195, 7025, -800, 0, 0, -1305, 9914 } },
+	Pad1RimC = { { 13000, 37100, -10200, 0, 0, 0, 10000 }, { 12662, 33583, -10005, 0, 0, 0, 10000 }, { 10338, 25244, -8993, 0, 0, 0, 10000 }, { 7483, 13261, -5760, 0, 0, -159, 9999 }, { 5836, 5940, 1153, 0, 0, -1129, 9936 }, { 5900, 6300, 2000, 0, 0, -1305, 9914 } },
+	Pad1RimD = { { 15800, 37100, -13000, 0, 0, 0, 10000 }, { 15462, 33583, -12805, 0, 0, 0, 10000 }, { 13138, 25244, -11793, 0, 0, 0, 10000 }, { 10282, 13172, -8560, 0, 0, -159, 9999 }, { 8564, 5312, -1647, 0, 0, -1129, 9936 }, { 8605, 5575, -800, 0, 0, -1305, 9914 } },
+	Feeler2A = { { -5990, 3947, -6042, 8, 0, 3, 10000 }, { -5932, 234, -6314, 367, -2, 101, 9993 }, { -7252, -5339, 824, -5032, 23, -968, 8587 }, { -150, -7744, 8115, -2353, -10, 6430, 7288 }, { 7995, -10249, 5192, 4927, -34, 4733, 7302 }, { 9739, -12038, 2352, 6558, -32, 1882, 7311 }, { 10109, -12768, 2674, 6558, -32, 1882, 7311 }, { 10121, -12793, 2685, 6558, -32, 1882, 7311 } },
+	Feeler2B = { { -5979, 7358, -6026, 0, 0, 1, 10000 }, { -5986, 3545, -6061, 184, 3, -382, 9991 }, { -6679, -3712, -2119, -4563, -364, -1298, 8796 }, { -3318, -7518, 6956, -4745, -225, 4545, 7535 }, { 5658, -10022, 7626, 2296, 327, 6192, 7502 }, { 8809, -11811, 5594, 5007, 478, 4463, 7402 }, { 9179, -12541, 5916, 5007, 478, 4463, 7402 }, { 9192, -12566, 5927, 5007, 478, 4463, 7402 } },
+	Feeler2C = { { -6226, 10756, -6114, 0, 0, -1, 10000 }, { -5972, 6969, -6024, 239, 2, -587, 9980 }, { -6032, -1868, -4910, -1922, -451, -1333, 9712 }, { -5657, -7291, 4526, -5974, -969, 1911, 7728 }, { 2493, -9796, 8788, -594, 327, 6073, 7916 }, { 6554, -11584, 8100, 2392, 857, 5759, 7770 }, { 6924, -12315, 8423, 2392, 857, 5759, 7770 }, { 6936, -12339, 8433, 2392, 857, 5759, 7770 } },
+	Feeler2D = { { -6844, 14100, -6355, 0, 0, -1, 10000 }, { -6195, 10386, -6103, 212, 24, -210, 9996 }, { -5716, 966, -6325, 1192, 157, -959, 9881 }, { -6669, -7060, 1479, -4513, -1174, -1501, 8718 }, { -862, -9569, 8448, -3112, -127, 5001, 8080 }, { 3427, -11357, 9365, -370, 588, 5928, 8023 }, { 3798, -12088, 9687, -370, 588, 5928, 8023 }, { 3810, -12112, 9698, -370, 588, 5928, 8023 } },
+	Feeler2E = { { -7579, 17410, -6729, 0, 0, 0, 10000 }, { -6796, 13752, -6334, 175, 76, 335, 9993 }, { -5802, 4357, -5877, 676, 9, -634, 9957 }, { -6109, -5441, -1470, -4046, -829, -1477, 8987 }, { -3728, -9342, 6670, -5152, -282, 3390, 7867 }, { 61, -11130, 9132, -3013, 315, 5249, 7954 }, { 431, -11861, 9455, -3013, 315, 5249, 7954 }, { 444, -11885, 9465, -3013, 315, 5249, 7954 } },
+	Feeler2F = { { -8084, 20746, -7219, 0, 0, 0, 10000 }, { -7534, 17078, -6699, 144, 81, 409, 9990 }, { -5880, 7858, -5910, 626, 84, 229, 9977 }, { -5461, -3611, -4271, -1679, -268, -853, 9817 }, { -5588, -9216, 3855, -5206, -364, 34, 8530 }, { -2859, -10903, 7443, -5091, 253, 3532, 7845 }, { -2488, -11634, 7765, -5091, 253, 3532, 7845 }, { -2476, -11658, 7776, -5091, 253, 3532, 7845 } },
+	Feeler2G = { { -8322, 24099, -7802, -1, 1, 5, 10000 }, { -8056, 20430, -7182, 122, 0, -50, 9999 }, { -6290, 11333, -6069, 508, 161, 600, 9968 }, { -5113, -834, -5829, 1615, 86, -251, 9865 }, { -5674, -8276, 812, -4061, -583, -1229, 9036 }, { -4777, -10729, 4666, -5274, -382, 311, 8482 }, { -4406, -11459, 4988, -5274, -382, 311, 8482 }, { -4394, -11484, 4999, -5274, -382, 311, 8482 } },
+	Feeler2H = { { -8605, 27431, -8459, 0, 0, 2, 10000 }, { -8305, 23798, -7759, 199, -158, -897, 9956 }, { -7005, 14750, -6378, 499, 61, -314, 9982 }, { -5226, 2604, -5375, 1023, 11, -1128, 9883 }, { -5041, -6584, -2080, -3203, -1287, -1758, 9219 }, { -5014, -9933, 1627, -3855, -1442, -1667, 8960 }, { -4644, -10664, 1949, -3855, -1442, -1667, 8960 }, { -4631, -10688, 1960, -3855, -1442, -1667, 8960 } },
+	Feeler2I = { { -9476, 30629, -9216, 4, 0, -10, 10000 }, { -8565, 27144, -8408, -90, -166, -610, 9980 }, { -7697, 18150, -6813, 249, -170, -1263, 9915 }, { -5352, 6263, -5455, 718, 18, -1260, 9894 }, { -4435, -4518, -4696, 852, -63, -1890, 9783 }, { -4389, -8258, -1268, -3333, -1784, -2118, 9013 }, { -4019, -8989, -946, -3333, -1784, -2118, 9013 }, { -4006, -9013, -935, -3333, -1784, -2118, 9013 } },
+	Feeler2J = { { -10708, 33730, -9875, -3, 0, 5, 10000 }, { -9399, 30373, -9165, -837, -19, 1452, 9859 }, { -8107, 21585, -7356, -712, -65, -98, 9974 }, { -5802, 9902, -5659, -303, -3, 623, 9976 }, { -4414, -1286, -4795, 209, 8, -271, 9994 }, { -3768, -6249, -3939, -302, -45, -528, 9981 }, { -3397, -6980, -3617, -302, -45, -528, 9981 }, { -3385, -7004, -3606, -302, -45, -528, 9981 } },
+	Pad2 = { { -11000, 37100, -10000, 0, 0, 0, 10000 }, { -10642, 33467, -9842, 0, 0, 0, 10000 }, { -8332, 25007, -7979, 0, 0, 0, 10000 }, { -6484, 12268, -6423, -117, -2, 159, 9998 }, { -5714, 3443, -8773, -824, -94, 1125, 9902 }, { -5900, 3600, -9400, -950, -125, 1299, 9869 } },
+	Pad2RimA = { { -11000, 37100, -12800, 0, 0, 0, 10000 }, { -10642, 33467, -12642, 0, 0, 0, 10000 }, { -8332, 25007, -10779, 0, 0, 0, 10000 }, { -6482, 12202, -9223, -117, -2, 159, 9998 }, { -5611, 2993, -11534, -824, -94, 1125, 9902 }, { -5762, 3084, -12149, -950, -125, 1299, 9869 } },
+	Pad2RimB = { { -13800, 37100, -10000, 0, 0, 0, 10000 }, { -13442, 33467, -9842, 0, 0, 0, 10000 }, { -11132, 25007, -7979, 0, 0, 0, 10000 }, { -9282, 12178, -6423, -117, -2, 159, 9998 }, { -8443, 2815, -8773, -824, -94, 1125, 9902 }, { -8605, 2875, -9400, -950, -125, 1299, 9869 } },
+	Pad2RimC = { { -11000, 37100, -7200, 0, 0, 0, 10000 }, { -10642, 33467, -7042, 0, 0, 0, 10000 }, { -8332, 25007, -5179, 0, 0, 0, 10000 }, { -6486, 12333, -3624, -117, -2, 159, 9998 }, { -5818, 3894, -6012, -824, -94, 1125, 9902 }, { -6038, 4116, -6651, -950, -125, 1299, 9869 } },
+	Pad2RimD = { { -8200, 37100, -10000, 0, 0, 0, 10000 }, { -7842, 33467, -9842, 0, 0, 0, 10000 }, { -5532, 25007, -7979, 0, 0, 0, 10000 }, { -3685, 12357, -6423, -117, -2, 159, 9998 }, { -2986, 4072, -8773, -824, -94, 1125, 9902 }, { -3195, 4325, -9400, -950, -125, 1299, 9869 } },
+	Feeler3A = { { 14991, 6056, 5, -7, 0, 11, 10000 }, { 15470, 2438, 277, -394, -1, 682, 9969 }, { 8075, -1880, -3673, 2868, 6, -5045, 8144 }, { -2653, -5351, -7462, 931, 0, -6777, 7295 }, { -11044, -7864, -2234, -5885, -15, -3473, 7301 }, { -12996, -9656, 1414, -6823, -17, -281, 7305 }, { -13922, -10387, 1414, -6823, -17, -281, 7305 }, { -13953, -10411, 1414, -6823, -17, -281, 7305 } },
+	Feeler3B = { { 14975, 9524, -1, 0, 0, -2, 10000 }, { 15017, 5662, 20, 24, 3, 533, 9986 }, { 10923, -740, -2052, 2693, -296, -4484, 8518 }, { 746, -5122, -6996, 3134, -346, -5398, 7805 }, { -9300, -7633, -5190, -3561, 271, -5456, 7581 }, { -12856, -9425, -2013, -5812, 502, -3157, 7484 }, { -13782, -10156, -2013, -5812, 502, -3157, 7484 }, { -13812, -10180, -2013, -5812, 502, -3157, 7484 } },
+	Feeler3C = { { 15295, 12975, -38, 0, 0, -1, 10000 }, { 14966, 9141, 0, 72, 2, 767, 9970 }, { 13705, 590, -470, 1449, -384, -1363, 9793 }, { 3607, -4638, -5366, 2701, -758, -4248, 8607 }, { -6424, -7402, -7056, -677, 19, -5873, 8065 }, { -11204, -9195, -5016, -3456, 716, -4895, 7974 }, { -12130, -9925, -5016, -3456, 716, -4895, 7974 }, { -12161, -9949, -5016, -3456, 716, -4895, 7974 } },
+	Feeler3D = { { 16110, 16342, -121, 0, 0, 0, 10000 }, { 15258, 12611, -34, -6, 14, 527, 9986 }, { 15174, 3166, 366, -412, 201, 2572, 9653 }, { 6474, -3573, -3733, 2532, -963, -3776, 8855 }, { -3017, -7172, -7448, 2068, -839, -5426, 8098 }, { -8388, -8964, -6971, -812, 157, -5462, 8335 }, { -9315, -9694, -6971, -812, 157, -5462, 8335 }, { -9345, -9718, -6971, -812, 157, -5462, 8335 } },
+	Feeler3E = { { 17246, 19619, -194, 0, 0, 0, 10000 }, { 16045, 16003, -115, -101, 38, 168, 9998 }, { 14530, 6521, 1, -14, 6, 1614, 9869 }, { 9324, -2437, -2111, 2363, -894, -3409, 9055 }, { 107, -7126, -6264, 2500, -946, -3764, 8871 }, { -4995, -8733, -7468, 1864, -706, -5405, 8174 }, { -5921, -9464, -7468, 1864, -706, -5405, 8174 }, { -5952, -9488, -7468, 1864, -706, -5405, 8174 } },
+	Feeler3F = { { 18473, 22865, -195, -1, 0, -4, 10000 }, { 17167, 19302, -192, -69, 26, 151, 9999 }, { 14663, 10081, -11, -140, 41, 1156, 9932 }, { 12112, -1118, -525, 1316, -526, -859, 9862 }, { 2979, -6083, -4619, 2400, -930, -3594, 8970 }, { -1833, -8726, -6379, 2445, -948, -3664, 8927 }, { -2759, -9456, -6379, 2445, -948, -3664, 8927 }, { -2790, -9481, -6379, 2445, -948, -3664, 8927 } },
+	Feeler3G = { { 19790, 26074, -150, -3, 1, -14, 10000 }, { 18389, 22566, -196, 114, -55, 652, 9978 }, { 15219, 13601, -67, -48, 43, 1128, 9936 }, { 13712, 1397, 385, -450, 300, 3385, 9394 }, { 5842, -4993, -2989, 2219, -1290, -2943, 9206 }, { 1040, -7699, -4728, 2259, -1315, -3094, 9143 }, { 113, -8429, -4728, 2259, -1315, -3094, 9143 }, { 83, -8454, -4728, 2259, -1315, -3094, 9143 } },
+	Feeler3H = { { 21494, 29080, -193, -2, 1, -6, 10000 }, { 19687, 25793, -150, 343, -172, 1473, 9884 }, { 16227, 17018, -153, 358, -100, 2191, 9750 }, { 13088, 4795, 1, 441, -22, 3527, 9347 }, { 8668, -3800, -1382, 1803, -1974, -1106, 9572 }, { 3898, -6616, -3100, 1871, -2120, -1732, 9434 }, { 2972, -7346, -3100, 1871, -2120, -1732, 9434 }, { 2942, -7370, -3100, 1871, -2120, -1732, 9434 } },
+	Feeler3I = { { 23953, 31482, -487, 4, 0, 26, 10000 }, { 21346, 28835, -182, 162, -129, 274, 9994 }, { 17454, 20356, -202, 608, -253, 2295, 9711 }, { 13358, 8506, -9, 581, -61, 3187, 9461 }, { 11324, -2220, 130, 612, 82, 4155, 9075 }, { 6722, -5436, -1494, 1834, -2219, -1040, 9520 }, { 5796, -6167, -1494, 1834, -2219, -1040, 9520 }, { 5765, -6191, -1494, 1834, -2219, -1040, 9520 } },
+	Feeler3J = { { 26463, 33775, -901, -1, 0, -5, 10000 }, { 23769, 31283, -460, -538, -13, -3367, 9401 }, { 18740, 23669, -177, 176, -67, -1313, 9912 }, { 14036, 12175, -63, 26, -26, -739, 9973 }, { 11239, 886, 81, 40, 12, 617, 9981 }, { 9412, -3930, 37, 314, -36, 496, 9983 }, { 8486, -4660, 37, 314, -36, 496, 9983 }, { 8455, -4685, 37, 314, -36, 496, 9983 } },
+	Pad3 = { { 27000, 37100, -1000, 0, 0, 0, 10000 }, { 26301, 33502, -873, 0, 0, 0, 10000 }, { 20172, 26855, -148, 0, 0, 0, 10000 }, { 14026, 14221, 819, -85, 1900, -134, 9816 }, { 6642, 3736, 6743, 926, 9698, 567, 2184 }, { 5900, 3600, 7800, 1299, 9869, 950, 125 } },
+	Pad3RimA = { { 27000, 37100, -3800, 0, 0, 0, 10000 }, { 26301, 33502, -3673, 0, 0, 0, 10000 }, { 20172, 26855, -2948, 0, 0, 0, 10000 }, { 12981, 14189, -1778, -85, 1900, -134, 9816 }, { 5426, 3542, 9258, 926, 9698, 567, 2184 }, { 5762, 3084, 10549, 1299, 9869, 950, 125 } },
+	Pad3RimB = { { 24200, 37100, -1000, 0, 0, 0, 10000 }, { 23501, 33502, -873, 0, 0, 0, 10000 }, { 17372, 26855, -148, 0, 0, 0, 10000 }, { 11429, 14304, 1863, -85, 1900, -134, 9816 }, { 9127, 3164, 7900, 926, 9698, 567, 2184 }, { 8605, 2875, 7800, 1299, 9869, 950, 125 } },
+	Pad3RimC = { { 27000, 37100, 1800, 0, 0, 0, 10000 }, { 26301, 33502, 1927, 0, 0, 0, 10000 }, { 20172, 26855, 2652, 0, 0, 0, 10000 }, { 15072, 14254, 3416, -85, 1900, -134, 9816 }, { 7857, 3931, 4228, 926, 9698, 567, 2184 }, { 6038, 4116, 5051, 1299, 9869, 950, 125 } },
+	Pad3RimD = { { 29800, 37100, -1000, 0, 0, 0, 10000 }, { 29101, 33502, -873, 0, 0, 0, 10000 }, { 22972, 26855, -148, 0, 0, 0, 10000 }, { 16623, 14139, -225, -85, 1900, -134, 9816 }, { 4157, 4309, 5586, 926, 9698, 567, 2184 }, { 3195, 4325, 7800, 1299, 9869, 950, 125 } },
+	Feeler4A = { { -16042, 4507, -7, 11, 0, -16, 10000 }, { -16527, 819, -258, 345, 5, -738, 9967 }, { -8602, -3366, 3580, -2702, -37, 5212, 8095 }, { 2586, -6886, 7481, -1181, -36, 6751, 7282 }, { 11337, -9418, 2158, 5874, 17, 3438, 7327 }, { 13352, -11218, -1608, 6811, 36, 150, 7320 }, { 14342, -11949, -1608, 6811, 36, 150, 7320 }, { 14375, -11973, -1608, 6811, 36, 150, 7320 } },
+	Feeler4B = { { -16049, 8086, 16, 0, 0, 0, 10000 }, { -16055, 4104, -15, -310, 6, -636, 9975 }, { -11630, -2264, 2018, -2650, -642, 4604, 8448 }, { -889, -6688, 6875, -3104, -742, 5257, 7885 }, { 9549, -9180, 5212, 3374, 46, 5325, 7763 }, { 13273, -10980, 1929, 5609, 479, 3017, 7695 }, { 14264, -11710, 1929, 5609, 479, 3017, 7695 }, { 14296, -11735, 1929, 5609, 479, 3017, 7695 } },
+	Feeler4C = { { -16483, 11623, 260, 0, 0, 0, 10000 }, { -16035, 7692, 8, -455, 4, -868, 9952 }, { -14596, -979, 490, -1970, -811, 1421, 9667 }, { -3844, -6090, 5214, -2711, -1486, 4265, 8500 }, { 6562, -8942, 7102, 443, -765, 5604, 8235 }, { 11583, -10742, 5033, 3135, 195, 4594, 8309 }, { 12574, -11473, 5033, 3135, 195, 4594, 8309 }, { 12607, -11497, 5033, 3135, 195, 4594, 8309 } },
+	Feeler4D = { { -17487, 15011, 802, 0, 0, 0, 10000 }, { -16437, 11253, 235, -154, 31, -485, 9987 }, { -16271, 1571, -377, -380, 384, -2816, 9580 }, { -6887, -5059, 3639, -2604, -1755, 3813, 8695 }, { 3041, -8704, 7413, -2244, -1864, 5139, 8068 }, { 8659, -10504, 7018, 579, -757, 5197, 8490 }, { 9650, -11234, 7018, 579, -757, 5197, 8490 }, { 9683, -11259, 7018, 579, -757, 5197, 8490 } },
+	Feeler4E = { { -18786, 18290, 1424, -1, 0, 0, 10000 }, { -17411, 14672, 763, 183, 75, -20, 9998 }, { -15551, 5011, -5, -571, 7, -1598, 9855 }, { -9916, -3961, 2076, -2494, -1507, 3584, 8869 }, { -117, -8572, 6082, -2570, -1584, 3904, 8697 }, { 5147, -10266, 7444, -2099, -1593, 5240, 8100 }, { 6138, -10996, 7444, -2099, -1593, 5240, 8100 }, { 6170, -11020, 7444, -2099, -1593, 5240, 8100 } },
+	Feeler4F = { { -20090, 21590, 1904, 0, 0, 2, 10000 }, { -18699, 17970, 1386, 225, 84, 30, 9997 }, { -15745, 8677, 81, 30, 94, -862, 9962 }, { -12890, -2685, 544, -1746, -797, 1271, 9731 }, { -3160, -7550, 4494, -2471, -1328, 3892, 8774 }, { 1956, -10183, 6191, -2506, -1345, 3927, 8746 }, { 2946, -10913, 6191, -2506, -1345, 3927, 8746 }, { 2979, -10938, 6191, -2506, -1345, 3927, 8746 } },
+	Feeler4G = { { -21378, 24916, 2221, -2, -1, 8, 10000 }, { -20004, 21286, 1877, 180, 107, -386, 9990 }, { -16453, 12263, 447, 504, 268, -524, 9970 }, { -14707, -202, -396, 264, 298, -3131, 9489 }, { -6200, -6496, 2923, -2255, -1261, 3437, 9028 }, { -1086, -9164, 4599, -2290, -1284, 3574, 8963 }, { -95, -9895, 4599, -2290, -1284, 3574, 8963 }, { -62, -9919, 4599, -2290, -1284, 3574, 8963 } },
+	Feeler4H = { { -22915, 28138, 2398, -1, -1, 1, 10000 }, { -21284, 24627, 2205, 284, 196, -1127, 9930 }, { -17653, 15688, 1045, 710, 523, -1347, 9870 }, { -14007, 3283, -5, 168, 72, -2816, 9594 }, { -9210, -5341, 1371, -1675, -1257, 1958, 9580 }, { -4125, -8115, 3028, -1793, -1338, 2492, 9423 }, { -3135, -8845, 3028, -1793, -1338, 2492, 9423 }, { -3102, -8870, 3028, -1793, -1338, 2492, 9423 } },
+	Feeler4I = { { -25100, 30957, 2338, 1, 0, -9, 10000 }, { -22786, 27875, 2393, 238, 174, -336, 9990 }, { -19020, 19047, 1627, 771, 509, -1685, 9814 }, { -14345, 7105, 73, 713, 388, -2431, 9666 }, { -12074, -3826, -105, 412, 21, -3561, 9335 }, { -7132, -6972, 1478, -1479, -1113, 1776, 9665 }, { -6142, -7703, 1478, -1479, -1113, 1776, 9665 }, { -6109, -7727, 1478, -1479, -1113, 1776, 9665 } },
+	Feeler4J = { { -27415, 33640, 2086, 0, 0, 0, 10000 }, { -24941, 30731, 2349, -262, 23, 2740, 9614 }, { -20351, 22444, 2044, 473, 107, 1099, 9928 }, { -15186, 10851, 424, 873, 171, 941, 9916 }, { -12024, -674, -81, 222, 22, -625, 9978 }, { -10019, -5511, -10, -85, -25, -436, 9990 }, { -9029, -6241, -10, -85, -25, -436, 9990 }, { -8996, -6266, -10, -85, -25, -436, 9990 } },
+	Pad4 = { { -28000, 37100, 2000, 0, 0, 0, 10000 }, { -27273, 33368, 2103, 0, 0, 0, 10000 }, { -21720, 25793, 2307, 0, 0, 0, 10000 }, { -15220, 13411, 789, 0, 0, 159, 9999 }, { -6752, 5877, -692, 0, 0, 1129, 9936 }, { -5900, 6300, -800, 0, 0, 1305, 9914 } },
+	Pad4RimA = { { -28000, 37100, -800, 0, 0, 0, 10000 }, { -27273, 33368, -697, 0, 0, 0, 10000 }, { -21720, 25793, -493, 0, 0, 0, 10000 }, { -15220, 13411, -2011, 0, 0, 159, 9999 }, { -6752, 5877, -3492, 0, 0, 1129, 9936 }, { -5900, 6300, -3600, 0, 0, 1305, 9914 } },
+	Pad4RimB = { { -30800, 37100, 2000, 0, 0, 0, 10000 }, { -30073, 33368, 2103, 0, 0, 0, 10000 }, { -24520, 25793, 2307, 0, 0, 0, 10000 }, { -18019, 13322, 789, 0, 0, 159, 9999 }, { -9481, 5249, -692, 0, 0, 1129, 9936 }, { -8605, 5575, -800, 0, 0, 1305, 9914 } },
+	Pad4RimC = { { -28000, 37100, 4800, 0, 0, 0, 10000 }, { -27273, 33368, 4903, 0, 0, 0, 10000 }, { -21720, 25793, 5107, 0, 0, 0, 10000 }, { -15220, 13411, 3589, 0, 0, 159, 9999 }, { -6752, 5877, 2108, 0, 0, 1129, 9936 }, { -5900, 6300, 2000, 0, 0, 1305, 9914 } },
+	Pad4RimD = { { -25200, 37100, 2000, 0, 0, 0, 10000 }, { -24473, 33368, 2103, 0, 0, 0, 10000 }, { -18920, 25793, 2307, 0, 0, 0, 10000 }, { -12422, 13501, 789, 0, 0, 159, 9999 }, { -4024, 6506, -692, 0, 0, 1129, 9936 }, { -3195, 7025, -800, 0, 0, 1305, 9914 } },
+	Feeler5A = { { 1156, 3397, 5310, -2, 0, -6, 10000 }, { 946, -367, 5385, -99, 0, -289, 9995 }, { 7216, -6293, 2612, 2411, 3, 4330, 8686 }, { 3810, -8362, -6960, 4831, -17, -4827, 7305 }, { -4585, -10870, -7342, -2529, -6, -6335, 7313 }, { -7106, -12660, -5147, -5204, 2, -4410, 7313 }, { -7178, -13390, -5430, -5204, 2, -4410, 7313 }, { -7180, -13415, -5440, -5204, 2, -4410, 7313 } },
+	Feeler5B = { { 1166, 6831, 5303, 0, 0, 0, 10000 }, { 1146, 2994, 5313, -114, 0, -206, 9997 }, { 4694, -4578, 4016, 1310, -34, 4134, 9011 }, { 6211, -8133, -4558, 6428, 266, -2213, 7329 }, { -1430, -10641, -8602, 528, 152, -6928, 7190 }, { -4911, -12432, -7738, -2788, 27, -6391, 7168 }, { -4982, -13162, -8021, -2788, 27, -6391, 7168 }, { -4985, -13186, -8030, -2788, 27, -6391, 7168 } },
+	Feeler5C = { { 1046, 10262, 5369, 0, 0, 0, 10000 }, { 1169, 6443, 5301, -160, 0, -269, 9995 }, { 2064, -2543, 4865, 454, -43, 1645, 9853 }, { 7307, -7904, -1345, 6924, 579, 300, 7186 }, { 1956, -10413, -8339, 3522, 601, -6025, 7137 }, { -1798, -12203, -9094, 298, 379, -7111, 7014 }, { -1870, -12934, -9378, 298, 379, -7111, 7014 }, { -1873, -12958, -9387, 298, 379, -7111, 7014 } },
+	Feeler5D = { { 754, 13680, 5539, 0, 0, -1, 10000 }, { 1060, 9892, 5361, -44, -3, 0, 10000 }, { 756, 394, 5303, -475, 15, -960, 9942 }, { 7167, -7973, 2029, 2341, -29, 3923, 8896 }, { 4878, -10185, -6608, 5655, 683, -3756, 7311 }, { 1593, -11975, -8940, 3319, 624, -6124, 7148 }, { 1522, -12705, -9223, 3319, 624, -6124, 7148 }, { 1519, -12730, -9233, 3319, 624, -6124, 7148 } },
+	Feeler5E = { { 471, 17097, 5733, 0, 0, -1, 10000 }, { 774, 13327, 5526, 135, -9, 362, 9993 }, { 1133, 3822, 5170, -109, -1, -23, 9999 }, { 4694, -6313, 3518, 1295, -112, 4251, 8958 }, { 6737, -9956, -3767, 6674, 105, -830, 7400 }, { 4569, -11746, -7304, 5528, 183, -3895, 7364 }, { 4497, -12477, -7588, 5528, 183, -3895, 7364 }, { 4495, -12501, -7597, 5528, 183, -3895, 7364 } },
+	Feeler5F = { { 430, 20528, 5835, 0, 0, 0, 10000 }, { 484, 16759, 5722, 145, -10, 385, 9992 }, { 1107, 7348, 5199, 158, -11, 565, 9983 }, { 2055, -4294, 4375, 745, -52, 2550, 9640 }, { 7152, -9728, -398, 6036, -369, 2571, 7538 }, { 6519, -11518, -4525, 6698, -399, -1016, 7344 }, { 6447, -12248, -4808, 6698, -399, -1016, 7344 }, { 6445, -12272, -4818, 6698, -399, -1016, 7344 } },
+	Feeler5G = { { 636, 23956, 5845, 5, 0, -3, 10000 }, { 425, 20207, 5831, -164, 8, 320, 9994 }, { 920, 10866, 5320, 109, -50, 1031, 9946 }, { 623, -1406, 4852, -352, 41, 27, 9994 }, { 6018, -9258, 2334, 1569, -365, 4917, 8557 }, { 7042, -11289, -1169, 6227, -826, 2222, 7457 }, { 6970, -12020, -1452, 6227, -826, 2222, 7457 }, { 6968, -12044, -1462, 6227, -826, 2222, 7457 } },
+	Feeler5H = { { 1046, 27358, 5971, 2, 0, -1, 10000 }, { 615, 23650, 5841, -896, 83, 630, 9940 }, { 611, 14372, 5524, -799, -122, 1461, 9860 }, { 1020, 2071, 4728, -955, -25, 1194, 9882 }, { 3334, -7367, 3330, 471, -1168, 4825, 8668 }, { 6063, -10930, 1707, 1024, -1385, 5198, 8367 }, { 5991, -11661, 1424, 1024, -1385, 5198, 8367 }, { 5989, -11685, 1414, 1024, -1385, 5198, 8367 } },
+	Feeler5I = { { 1846, 30605, 6680, -9, 0, 7, 10000 }, { 1002, 27064, 5941, -628, 84, 316, 9975 }, { 407, 17875, 5704, -1526, -3, 1359, 9789 }, { 1011, 5751, 4799, -1420, -136, 1645, 9760 }, { 882, -5130, 4111, -1572, -72, 1596, 9746 }, { 3392, -9056, 2732, 40, -1747, 4949, 8512 }, { 3321, -9787, 2449, 40, -1747, 4949, 8512 }, { 3318, -9811, 2440, 40, -1747, 4949, 8512 } },
+	Feeler5J = { { 2803, 33709, 7762, 4, 0, -3, 10000 }, { 1782, 30348, 6616, 1290, 8, -1173, 9847 }, { 465, 21396, 5776, -302, 25, -111, 9995 }, { 845, 9432, 4961, -11, -47, 685, 9976 }, { 772, -1836, 4150, -277, 7, 122, 9995 }, { 891, -6862, 3527, -179, -43, 761, 9969 }, { 819, -7592, 3244, -179, -43, 761, 9969 }, { 817, -7617, 3235, -179, -43, 761, 9969 } },
+	Pad5 = { { 3000, 37100, 8000, 0, 0, 0, 10000 }, { 2753, 33444, 7703, 0, 0, 0, 10000 }, { 743, 24888, 5806, 0, 0, 0, 10000 }, { -234, 11928, 5522, -145, 1897, 178, 9816 }, { -4979, 3372, 7312, -1274, 9658, 1043, 2001 }, { -5900, 3600, 7800, -1299, 9869, 950, -125 } },
+	Pad5RimA = { { 3000, 37100, 5200, 0, 0, 0, 10000 }, { 2753, 33444, 4903, 0, 0, 0, 10000 }, { 743, 24888, 3006, 0, 0, 0, 10000 }, { -1275, 11830, 2924, -145, 1897, 178, 9816 }, { -5987, 2666, 9827, -1274, 9658, 1043, 2001 }, { -5762, 3084, 10549, -1299, 9869, 950, -125 } },
+	Pad5RimB = { { 200, 37100, 8000, 0, 0, 0, 10000 }, { -47, 33444, 7703, 0, 0, 0, 10000 }, { -2057, 24888, 5806, 0, 0, 0, 10000 }, { -2831, 11846, 6566, -145, 1897, 178, 9816 }, { -2494, 3944, 8469, -1274, 9658, 1043, 2001 }, { -3195, 4325, 7800, -1299, 9869, 950, -125 } },
+	Pad5RimC = { { 3000, 37100, 10800, 0, 0, 0, 10000 }, { 2753, 33444, 10503, 0, 0, 0, 10000 }, { 743, 24888, 8606, 0, 0, 0, 10000 }, { 807, 12027, 8119, -145, 1897, 178, 9816 }, { -3971, 4079, 4798, -1274, 9658, 1043, 2001 }, { -6038, 4116, 5051, -1299, 9869, 950, -125 } },
+	Pad5RimD = { { 5800, 37100, 8000, 0, 0, 0, 10000 }, { 5553, 33444, 7703, 0, 0, 0, 10000 }, { 3543, 24888, 5806, 0, 0, 0, 10000 }, { 2363, 12011, 4478, -145, 1897, 178, 9816 }, { -7464, 2800, 6156, -1274, 9658, 1043, 2001 }, { -8605, 2875, 7800, -1299, 9869, 950, -125 } },
+	Feeler6A = { { 10209, 2158, -15847, 8, 0, 15, 10000 }, { 10723, -1553, -16204, 482, -10, 793, 9957 }, { 3097, -5424, -10697, -3467, 67, -4948, 7968 }, { -6895, -9121, -3239, -3788, 75, -5730, 7267 }, { -9113, -11679, 7339, -6590, 56, 1908, 7275 }, { -7502, -13490, 11686, -4732, 17, 4983, 7265 }, { -8132, -14220, 12532, -4732, 17, 4983, 7265 }, { -8153, -14244, 12560, -4732, 17, 4983, 7265 } },
+	Feeler6B = { { 10236, 5892, -15817, -1, 0, 1, 10000 }, { 10226, 1747, -15861, 262, 3, -281, 9993 }, { 6052, -4433, -12754, -3293, -372, -4940, 8038 }, { -3991, -8943, -5157, -3423, -389, -5193, 7820 }, { -10137, -11430, 3797, -6554, -404, -1460, 7399 }, { -10175, -13241, 9146, -6303, -251, 2034, 7488 }, { -10805, -13972, 9992, -6303, -251, 2034, 7488 }, { -10826, -13996, 10020, -6303, -251, 2034, 7488 } },
+	Feeler6C = { { 10039, 9616, -15967, 0, 0, 0, 10000 }, { 10240, 5492, -15814, 319, -1, -452, 9985 }, { 8962, -3268, -14782, -1563, -561, -3399, 9257 }, { -1000, -8032, -7197, -3369, -1006, -5310, 7710 }, { -9350, -11182, 196, -5112, -1170, -4531, 7209 }, { -11316, -12993, 5641, -6362, -1011, -1241, 7547 }, { -11946, -13723, 6487, -6362, -1011, -1241, 7547 }, { -11967, -13748, 6515, -6362, -1011, -1241, 7547 } },
+	Feeler6D = { { 9526, 13294, -16338, 0, 0, 1, 10000 }, { 10062, 9235, -15950, 187, -19, -448, 9988 }, { 10696, -789, -15988, 1394, 311, -37, 9897 }, { 1974, -7111, -9259, -3275, -1482, -5416, 7599 }, { -6960, -10981, -2553, -3223, -1550, -6001, 7155 }, { -10648, -12744, 2016, -5167, -1762, -4324, 7176 }, { -11278, -13475, 2862, -5167, -1762, -4324, 7176 }, { -11299, -13499, 2890, -5167, -1762, -4324, 7176 } },
+	Feeler6E = { { 8707, 16903, -16831, 0, 0, 0, 10000 }, { 9570, 12934, -16310, 82, -49, -496, 9987 }, { 9925, 2732, -15428, 640, -28, -1568, 9855 }, { 4930, -6123, -11316, -3110, -1862, -5522, 7508 }, { -3941, -10448, -4312, -3318, -1953, -5672, 7281 }, { -8333, -12496, -852, -3288, -2029, -6235, 6797 }, { -8963, -13226, -7, -3288, -2029, -6235, 6797 }, { -8984, -13251, 22, -3288, -2029, -6235, 6797 } },
+	Feeler6F = { { 7553, 20413, -17365, 0, 0, 0, 10000 }, { 8772, 16565, -16797, 60, -37, -374, 9993 }, { 9926, 6556, -15497, 420, -81, -1535, 9872 }, { 7843, -4969, -13346, -1438, -1331, -4528, 8698 }, { -958, -9542, -6369, -3274, -2282, -5758, 7136 }, { -5330, -12054, -2579, -3294, -2296, -5792, 7095 }, { -5960, -12785, -1734, -3294, -2296, -5792, 7095 }, { -5981, -12809, -1706, -3294, -2296, -5792, 7095 } },
+	Feeler6G = { { 6159, 23831, -17928, -3, -1, 2, 10000 }, { 7637, 20099, -17329, 142, 21, -221, 9997 }, { 9642, 10361, -15776, 315, -114, -1306, 9909 }, { 9712, -2566, -14646, 1530, 489, -1055, 9814 }, { 2009, -8597, -8430, -3091, -2535, -5724, 7160 }, { -2346, -11149, -4635, -3184, -2585, -5764, 7068 }, { -2976, -11879, -3790, -3184, -2585, -5764, 7068 }, { -2997, -11903, -3762, -3184, -2585, -5764, 7068 } },
+	Feeler6H = { { 4634, 27175, -18589, -2, -1, 1, 10000 }, { 6255, 23540, -17888, 477, 144, -370, 9981 }, { 9040, 14108, -16248, 678, -13, -1208, 9904 }, { 8940, 1004, -14112, 1174, -159, -2524, 9603 }, { 4952, -7555, -10481, -2333, -3017, -5487, 7440 }, { 623, -10207, -6697, -2737, -3264, -5570, 7129 }, { -8, -10938, -5852, -2737, -3264, -5570, 7129 }, { -29, -10962, -5824, -2737, -3264, -5570, 7129 } },
+	Feeler6I = { { 2910, 30327, -19591, 10, 0, -13, 10000 }, { 4743, 26905, -18534, 265, 156, 42, 9995 }, { 8120, 17769, -16804, 865, 179, -724, 9935 }, { 9050, 4991, -14311, 1206, -162, -2083, 9705 }, { 7783, -6162, -12451, 1738, 73, -2205, 9598 }, { 3565, -9176, -8747, -2208, -3208, -5318, 7520 }, { 2934, -9906, -7901, -2208, -3208, -5318, 7520 }, { 2914, -9931, -7873, -2208, -3208, -5318, 7520 } },
+	Feeler6J = { { 1276, 33441, -20777, -5, 0, 6, 10000 }, { 3028, 30079, -19515, -1414, 15, 2005, 9694 }, { 6893, 21326, -17387, -550, 51, 1533, 9866 }, { 8881, 8954, -14717, -460, -19, 245, 9986 }, { 7711, -3018, -12404, 122, -21, -490, 9987 }, { 6417, -7847, -10732, 39, -41, -734, 9973 }, { 5787, -8578, -9887, 39, -41, -734, 9973 }, { 5766, -8602, -9859, 39, -41, -734, 9973 } },
+	Pad6 = { { 1000, 37100, -21000, 0, 0, 0, 10000 }, { 1356, 33150, -20717, 0, 0, 0, 10000 }, { 5493, 24771, -18005, 0, 0, 0, 10000 }, { 8096, 11702, -14594, -117, 2, -159, 9998 }, { 6159, 3248, -9826, -824, 94, -1125, 9902 }, { 5900, 3600, -9400, -950, 125, -1299, 9869 } },
+	Pad6RimA = { { 1000, 37100, -23800, 0, 0, 0, 10000 }, { 1356, 33150, -23517, 0, 0, 0, 10000 }, { 5493, 24771, -20805, 0, 0, 0, 10000 }, { 8094, 11637, -17393, -117, 2, -159, 9998 }, { 6055, 2797, -12588, -824, 94, -1125, 9902 }, { 5762, 3084, -12149, -950, 125, -1299, 9869 } },
+	Pad6RimB = { { -1800, 37100, -21000, 0, 0, 0, 10000 }, { -1444, 33150, -20717, 0, 0, 0, 10000 }, { 2693, 24771, -18005, 0, 0, 0, 10000 }, { 5297, 11791, -14594, -117, 2, -159, 9998 }, { 3430, 3876, -9826, -824, 94, -1125, 9902 }, { 3195, 4325, -9400, -950, 125, -1299, 9869 } },
+	Pad6RimC = { { 1000, 37100, -18200, 0, 0, 0, 10000 }, { 1356, 33150, -17917, 0, 0, 0, 10000 }, { 5493, 24771, -15205, 0, 0, 0, 10000 }, { 8098, 11767, -11795, -117, 2, -159, 9998 }, { 6262, 3698, -7065, -824, 94, -1125, 9902 }, { 6038, 4116, -6651, -950, 125, -1299, 9869 } },
+	Pad6RimD = { { 3800, 37100, -21000, 0, 0, 0, 10000 }, { 4156, 33150, -20717, 0, 0, 0, 10000 }, { 8293, 24771, -18005, 0, 0, 0, 10000 }, { 10894, 11613, -14594, -117, 2, -159, 9998 }, { 8887, 2619, -9826, -824, 94, -1125, 9902 }, { 8605, 2875, -9400, -950, 125, -1299, 9869 } },
+	ShellLeft = { { -9000, -14000, 0, 0, 0, 0, 10000 }, { -9000, -14000, 0, 0, 0, 0, 10000 }, { -8181, -14000, 0, 0, 0, 0, 10000 }, { -5589, -14000, 0, 0, 0, 0, 10000 }, { -2522, -14000, 0, 0, 0, 0, 10000 }, { -337, -14000, 0, 0, 0, 0, 10000 }, { 0, -14000, 0, 0, 0, 0, 10000 } },
+	PlateLeft1A = { { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -8181, -14000, -21963, 0, 0, 0, 10000 }, { -5589, -14000, -21963, 0, 0, 0, 10000 }, { -2522, -14000, -21963, 0, 0, 0, 10000 }, { -337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, -188, 9998 }, { 0, -14000, -21963, 0, 0, -997, 9950 }, { 0, -14000, -21963, 0, 0, -1628, 9867 }, { 0, -14000, -21963, 0, 0, -1743, 9847 } },
+	PlateLeft1B = { { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -8181, -14000, -21963, 0, 0, 0, 10000 }, { -5589, -14000, -21963, 0, 0, 0, 10000 }, { -2522, -14000, -21963, 0, 0, 0, 10000 }, { -337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, -431, 9991 }, { 0, -14000, -21963, 0, 0, -2274, 9738 }, { 0, -14000, -21963, 0, 0, -3669, 9303 }, { 0, -14000, -21963, 0, 0, -3917, 9201 } },
+	PlateLeft1C = { { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -9000, -14000, -21963, 0, 0, 0, 10000 }, { -8181, -14000, -21963, 0, 0, 0, 10000 }, { -5589, -14000, -21963, 0, 0, 0, 10000 }, { -2522, -14000, -21963, 0, 0, 0, 10000 }, { -337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, -685, 9977 }, { 0, -14000, -21963, 0, 0, -3562, 9344 }, { 0, -14000, -21963, 0, 0, -5617, 8273 }, { 0, -14000, -21963, 0, 0, -5965, 8026 } },
+	PlateLeft2A = { { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -8181, -14000, -12496, 0, 0, 0, 10000 }, { -5589, -14000, -12496, 0, 0, 0, 10000 }, { -2522, -14000, -12496, 0, 0, 0, 10000 }, { -337, -14000, -12496, 0, 0, 0, 10000 }, { 0, -14000, -12496, 0, 0, -407, 9992 }, { 0, -14000, -12496, 0, 0, -1315, 9913 }, { 0, -14000, -12496, 0, 0, -1820, 9833 }, { 0, -14000, -12496, 0, 0, -1837, 9830 } },
+	PlateLeft2B = { { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -8181, -14000, -12496, 0, 0, 0, 10000 }, { -5589, -14000, -12496, 0, 0, 0, 10000 }, { -2522, -14000, -12496, 0, 0, 0, 10000 }, { -337, -14000, -12496, 0, 0, 0, 10000 }, { 0, -14000, -12496, 0, 0, -915, 9958 }, { 0, -14000, -12496, 0, 0, -2924, 9563 }, { 0, -14000, -12496, 0, 0, -4003, 9164 }, { 0, -14000, -12496, 0, 0, -4040, 9148 } },
+	PlateLeft2C = { { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -9000, -14000, -12496, 0, 0, 0, 10000 }, { -8181, -14000, -12496, 0, 0, 0, 10000 }, { -5589, -14000, -12496, 0, 0, 0, 10000 }, { -2522, -14000, -12496, 0, 0, 0, 10000 }, { -337, -14000, -12496, 0, 0, -1, 10000 }, { 0, -14000, -12496, 0, 0, -1375, 9905 }, { 0, -14000, -12496, 0, 0, -4321, 9018 }, { 0, -14000, -12496, 0, 0, -5812, 8138 }, { 0, -14000, -12496, 0, 0, -5860, 8103 } },
+	PlateLeft3A = { { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -8181, -14000, -3029, 0, 0, 0, 10000 }, { -5589, -14000, -3029, 0, 0, 0, 10000 }, { -2522, -14000, -3029, 0, 0, 0, 10000 }, { -337, -14000, -3029, 0, 0, -61, 10000 }, { 0, -14000, -3029, 0, 0, -675, 9977 }, { 0, -14000, -3029, 0, 0, -1583, 9874 }, { 0, -14000, -3029, 0, 0, -1882, 9821 } },
+	PlateLeft3B = { { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -8181, -14000, -3029, 0, 0, 0, 10000 }, { -5589, -14000, -3029, 0, 0, 0, 10000 }, { -2522, -14000, -3029, 0, 0, 0, 10000 }, { -337, -14000, -3029, 0, 0, -129, 9999 }, { 0, -14000, -3029, 0, 0, -1417, 9899 }, { 0, -14000, -3029, 0, 0, -3285, 9445 }, { 0, -14000, -3029, 0, 0, -3880, 9216 } },
+	PlateLeft3C = { { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -9000, -14000, -3029, 0, 0, 0, 10000 }, { -8181, -14000, -3029, 0, 0, 0, 10000 }, { -5589, -14000, -3029, 0, 0, 0, 10000 }, { -2522, -14000, -3029, 0, 0, 0, 10000 }, { -337, -14000, -3029, 0, 0, -203, 9998 }, { 0, -14000, -3029, 0, 0, -2216, 9751 }, { 0, -14000, -3029, 0, 0, -5020, 8649 }, { 0, -14000, -3029, 0, 0, -5860, 8103 } },
+	PlateLeft4A = { { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -8181, -14000, 6437, 0, 0, 0, 10000 }, { -5589, -14000, 6437, 0, 0, 0, 10000 }, { -2522, -14000, 6437, 0, 0, 0, 10000 }, { -337, -14000, 6437, 0, 0, -56, 10000 }, { 0, -14000, 6437, 0, 0, -619, 9981 }, { 0, -14000, 6437, 0, 0, -1454, 9894 }, { 0, -14000, 6437, 0, 0, -1728, 9850 } },
+	PlateLeft4B = { { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -8181, -14000, 6437, 0, 0, 0, 10000 }, { -5589, -14000, 6437, 0, 0, 0, 10000 }, { -2522, -14000, 6437, 0, 0, 0, 10000 }, { -337, -14000, 6437, 0, 0, -132, 9999 }, { 0, -14000, 6437, 0, 0, -1452, 9894 }, { 0, -14000, 6437, 0, 0, -3363, 9418 }, { 0, -14000, 6437, 0, 0, -3971, 9178 } },
+	PlateLeft4C = { { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -9000, -14000, 6437, 0, 0, 0, 10000 }, { -8181, -14000, 6437, 0, 0, 0, 10000 }, { -5589, -14000, 6437, 0, 0, 0, 10000 }, { -2522, -14000, 6437, 0, 0, 0, 10000 }, { -337, -14000, 6437, 0, 0, -207, 9998 }, { 0, -14000, 6437, 0, 0, -2262, 9741 }, { 0, -14000, 6437, 0, 0, -5115, 8593 }, { 0, -14000, 6437, 0, 0, -5966, 8026 } },
+	PlateLeft5A = { { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -8181, -14000, 15904, 0, 0, 0, 10000 }, { -5589, -14000, 15904, 0, 0, 0, 10000 }, { -2522, -14000, 15904, 0, 0, 0, 10000 }, { -337, -14000, 15904, 0, 0, 0, 10000 }, { 0, -14000, 15904, 0, 0, -418, 9991 }, { 0, -14000, 15904, 0, 0, -1351, 9908 }, { 0, -14000, 15904, 0, 0, -1871, 9823 }, { 0, -14000, 15904, 0, 0, -1888, 9820 } },
+	PlateLeft5B = { { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -8181, -14000, 15904, 0, 0, 0, 10000 }, { -5589, -14000, 15904, 0, 0, 0, 10000 }, { -2522, -14000, 15904, 0, 0, 0, 10000 }, { -337, -14000, 15904, 0, 0, 0, 10000 }, { 0, -14000, 15904, 0, 0, -908, 9959 }, { 0, -14000, 15904, 0, 0, -2902, 9570 }, { 0, -14000, 15904, 0, 0, -3974, 9177 }, { 0, -14000, 15904, 0, 0, -4010, 9161 } },
+	PlateLeft5C = { { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -9000, -14000, 15904, 0, 0, 0, 10000 }, { -8181, -14000, 15904, 0, 0, 0, 10000 }, { -5589, -14000, 15904, 0, 0, 0, 10000 }, { -2522, -14000, 15904, 0, 0, 0, 10000 }, { -337, -14000, 15904, 0, 0, -1, 10000 }, { 0, -14000, 15904, 0, 0, -1365, 9906 }, { 0, -14000, 15904, 0, 0, -4293, 9032 }, { 0, -14000, 15904, 0, 0, -5776, 8163 }, { 0, -14000, 15904, 0, 0, -5825, 8128 } },
+	PlateLeft6A = { { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -8181, -14000, 23667, 0, 0, 0, 10000 }, { -5589, -14000, 23667, 0, 0, 0, 10000 }, { -2522, -14000, 23667, 0, 0, 0, 10000 }, { -337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, -197, 9998 }, { 0, -14000, 23667, 0, 0, -1046, 9945 }, { 0, -14000, 23667, 0, 0, -1708, 9853 }, { 0, -14000, 23667, 0, 0, -1828, 9831 } },
+	PlateLeft6B = { { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -8181, -14000, 23667, 0, 0, 0, 10000 }, { -5589, -14000, 23667, 0, 0, 0, 10000 }, { -2522, -14000, 23667, 0, 0, 0, 10000 }, { -337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, -426, 9991 }, { 0, -14000, 23667, 0, 0, -2243, 9745 }, { 0, -14000, 23667, 0, 0, -3621, 9321 }, { 0, -14000, 23667, 0, 0, -3867, 9222 } },
+	PlateLeft6C = { { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -9000, -14000, 23667, 0, 0, 0, 10000 }, { -8181, -14000, 23667, 0, 0, 0, 10000 }, { -5589, -14000, 23667, 0, 0, 0, 10000 }, { -2522, -14000, 23667, 0, 0, 0, 10000 }, { -337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, -677, 9977 }, { 0, -14000, 23667, 0, 0, -3523, 9359 }, { 0, -14000, 23667, 0, 0, -5561, 8311 }, { 0, -14000, 23667, 0, 0, -5906, 8069 } },
+	ShellRight = { { 9000, -14000, 0, 0, 0, 0, 10000 }, { 9000, -14000, 0, 0, 0, 0, 10000 }, { 8181, -14000, 0, 0, 0, 0, 10000 }, { 5589, -14000, 0, 0, 0, 0, 10000 }, { 2522, -14000, 0, 0, 0, 0, 10000 }, { 337, -14000, 0, 0, 0, 0, 10000 }, { 0, -14000, 0, 0, 0, 0, 10000 } },
+	PlateRight1A = { { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 8181, -14000, -21963, 0, 0, 0, 10000 }, { 5589, -14000, -21963, 0, 0, 0, 10000 }, { 2522, -14000, -21963, 0, 0, 0, 10000 }, { 337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, 205, 9998 }, { 0, -14000, -21963, 0, 0, 1088, 9941 }, { 0, -14000, -21963, 0, 0, 1776, 9841 }, { 0, -14000, -21963, 0, 0, 1902, 9818 } },
+	PlateRight1B = { { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 8181, -14000, -21963, 0, 0, 0, 10000 }, { 5589, -14000, -21963, 0, 0, 0, 10000 }, { 2522, -14000, -21963, 0, 0, 0, 10000 }, { 337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, 429, 9991 }, { 0, -14000, -21963, 0, 0, 2262, 9741 }, { 0, -14000, -21963, 0, 0, 3651, 9310 }, { 0, -14000, -21963, 0, 0, 3898, 9209 } },
+	PlateRight1C = { { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 9000, -14000, -21963, 0, 0, 0, 10000 }, { 8181, -14000, -21963, 0, 0, 0, 10000 }, { 5589, -14000, -21963, 0, 0, 0, 10000 }, { 2522, -14000, -21963, 0, 0, 0, 10000 }, { 337, -14000, -21963, 0, 0, 0, 10000 }, { 0, -14000, -21963, 0, 0, 668, 9978 }, { 0, -14000, -21963, 0, 0, 3479, 9375 }, { 0, -14000, -21963, 0, 0, 5496, 8354 }, { 0, -14000, -21963, 0, 0, 5839, 8118 } },
+	PlateRight2A = { { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 8181, -14000, -12496, 0, 0, 0, 10000 }, { 5589, -14000, -12496, 0, 0, 0, 10000 }, { 2522, -14000, -12496, 0, 0, 0, 10000 }, { 337, -14000, -12496, 0, 0, 0, 10000 }, { 0, -14000, -12496, 0, 0, 383, 9993 }, { 0, -14000, -12496, 0, 0, 1239, 9923 }, { 0, -14000, -12496, 0, 0, 1715, 9852 }, { 0, -14000, -12496, 0, 0, 1731, 9849 } },
+	PlateRight2B = { { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 8181, -14000, -12496, 0, 0, 0, 10000 }, { 5589, -14000, -12496, 0, 0, 0, 10000 }, { 2522, -14000, -12496, 0, 0, 0, 10000 }, { 337, -14000, -12496, 0, 0, 0, 10000 }, { 0, -14000, -12496, 0, 0, 892, 9960 }, { 0, -14000, -12496, 0, 0, 2852, 9585 }, { 0, -14000, -12496, 0, 0, 3907, 9205 }, { 0, -14000, -12496, 0, 0, 3943, 9190 } },
+	PlateRight2C = { { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 9000, -14000, -12496, 0, 0, 0, 10000 }, { 8181, -14000, -12496, 0, 0, 0, 10000 }, { 5589, -14000, -12496, 0, 0, 0, 10000 }, { 2522, -14000, -12496, 0, 0, 0, 10000 }, { 337, -14000, -12496, 0, 0, 1, 10000 }, { 0, -14000, -12496, 0, 0, 1404, 9901 }, { 0, -14000, -12496, 0, 0, 4408, 8976 }, { 0, -14000, -12496, 0, 0, 5920, 8059 }, { 0, -14000, -12496, 0, 0, 5969, 8023 } },
+	PlateRight3A = { { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 8181, -14000, -3029, 0, 0, 0, 10000 }, { 5589, -14000, -3029, 0, 0, 0, 10000 }, { 2522, -14000, -3029, 0, 0, 0, 10000 }, { 337, -14000, -3029, 0, 0, 61, 10000 }, { 0, -14000, -3029, 0, 0, 668, 9978 }, { 0, -14000, -3029, 0, 0, 1568, 9876 }, { 0, -14000, -3029, 0, 0, 1864, 9825 } },
+	PlateRight3B = { { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 8181, -14000, -3029, 0, 0, 0, 10000 }, { 5589, -14000, -3029, 0, 0, 0, 10000 }, { 2522, -14000, -3029, 0, 0, 0, 10000 }, { 337, -14000, -3029, 0, 0, 134, 9999 }, { 0, -14000, -3029, 0, 0, 1474, 9891 }, { 0, -14000, -3029, 0, 0, 3413, 9400 }, { 0, -14000, -3029, 0, 0, 4029, 9153 } },
+	PlateRight3C = { { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 9000, -14000, -3029, 0, 0, 0, 10000 }, { 8181, -14000, -3029, 0, 0, 0, 10000 }, { 5589, -14000, -3029, 0, 0, 0, 10000 }, { 2522, -14000, -3029, 0, 0, 0, 10000 }, { 337, -14000, -3029, 0, 0, 202, 9998 }, { 0, -14000, -3029, 0, 0, 2208, 9753 }, { 0, -14000, -3029, 0, 0, 5003, 8659 }, { 0, -14000, -3029, 0, 0, 5841, 8117 } },
+	PlateRight4A = { { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 8181, -14000, 6437, 0, 0, 0, 10000 }, { 5589, -14000, 6437, 0, 0, 0, 10000 }, { 2522, -14000, 6437, 0, 0, 0, 10000 }, { 337, -14000, 6437, 0, 0, 61, 10000 }, { 0, -14000, 6437, 0, 0, 666, 9978 }, { 0, -14000, 6437, 0, 0, 1563, 9877 }, { 0, -14000, 6437, 0, 0, 1858, 9826 } },
+	PlateRight4B = { { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 8181, -14000, 6437, 0, 0, 0, 10000 }, { 5589, -14000, 6437, 0, 0, 0, 10000 }, { 2522, -14000, 6437, 0, 0, 0, 10000 }, { 337, -14000, 6437, 0, 0, 129, 9999 }, { 0, -14000, 6437, 0, 0, 1413, 9900 }, { 0, -14000, 6437, 0, 0, 3276, 9448 }, { 0, -14000, 6437, 0, 0, 3870, 9221 } },
+	PlateRight4C = { { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 9000, -14000, 6437, 0, 0, 0, 10000 }, { 8181, -14000, 6437, 0, 0, 0, 10000 }, { 5589, -14000, 6437, 0, 0, 0, 10000 }, { 2522, -14000, 6437, 0, 0, 0, 10000 }, { 337, -14000, 6437, 0, 0, 203, 9998 }, { 0, -14000, 6437, 0, 0, 2225, 9749 }, { 0, -14000, 6437, 0, 0, 5040, 8637 }, { 0, -14000, 6437, 0, 0, 5882, 8087 } },
+	PlateRight5A = { { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 8181, -14000, 15904, 0, 0, 0, 10000 }, { 5589, -14000, 15904, 0, 0, 0, 10000 }, { 2522, -14000, 15904, 0, 0, 0, 10000 }, { 337, -14000, 15904, 0, 0, 0, 10000 }, { 0, -14000, 15904, 0, 0, 384, 9993 }, { 0, -14000, 15904, 0, 0, 1240, 9923 }, { 0, -14000, 15904, 0, 0, 1717, 9851 }, { 0, -14000, 15904, 0, 0, 1733, 9849 } },
+	PlateRight5B = { { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 8181, -14000, 15904, 0, 0, 0, 10000 }, { 5589, -14000, 15904, 0, 0, 0, 10000 }, { 2522, -14000, 15904, 0, 0, 0, 10000 }, { 337, -14000, 15904, 0, 0, 0, 10000 }, { 0, -14000, 15904, 0, 0, 904, 9959 }, { 0, -14000, 15904, 0, 0, 2891, 9573 }, { 0, -14000, 15904, 0, 0, 3959, 9183 }, { 0, -14000, 15904, 0, 0, 3996, 9167 } },
+	PlateRight5C = { { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 9000, -14000, 15904, 0, 0, 0, 10000 }, { 8181, -14000, 15904, 0, 0, 0, 10000 }, { 5589, -14000, 15904, 0, 0, 0, 10000 }, { 2522, -14000, 15904, 0, 0, 0, 10000 }, { 337, -14000, 15904, 0, 0, 1, 10000 }, { 0, -14000, 15904, 0, 0, 1401, 9901 }, { 0, -14000, 15904, 0, 0, 4397, 8981 }, { 0, -14000, 15904, 0, 0, 5906, 8069 }, { 0, -14000, 15904, 0, 0, 5956, 8033 } },
+	PlateRight6A = { { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 8181, -14000, 23667, 0, 0, 0, 10000 }, { 5589, -14000, 23667, 0, 0, 0, 10000 }, { 2522, -14000, 23667, 0, 0, 0, 10000 }, { 337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, 206, 9998 }, { 0, -14000, 23667, 0, 0, 1090, 9940 }, { 0, -14000, 23667, 0, 0, 1779, 9840 }, { 0, -14000, 23667, 0, 0, 1905, 9817 } },
+	PlateRight6B = { { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 8181, -14000, 23667, 0, 0, 0, 10000 }, { 5589, -14000, 23667, 0, 0, 0, 10000 }, { 2522, -14000, 23667, 0, 0, 0, 10000 }, { 337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, 440, 9990 }, { 0, -14000, 23667, 0, 0, 2315, 9728 }, { 0, -14000, 23667, 0, 0, 3734, 9277 }, { 0, -14000, 23667, 0, 0, 3987, 9171 } },
+	PlateRight6C = { { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 9000, -14000, 23667, 0, 0, 0, 10000 }, { 8181, -14000, 23667, 0, 0, 0, 10000 }, { 5589, -14000, 23667, 0, 0, 0, 10000 }, { 2522, -14000, 23667, 0, 0, 0, 10000 }, { 337, -14000, 23667, 0, 0, 0, 10000 }, { 0, -14000, 23667, 0, 0, 666, 9978 }, { 0, -14000, 23667, 0, 0, 3463, 9381 }, { 0, -14000, 23667, 0, 0, 5474, 8369 }, { 0, -14000, 23667, 0, 0, 5816, 8135 } },
+	Ridge1 = { { -10, -11428, -29552, 0, 0, 0, 10000 }, { -10, -11428, -29552, 0, 0, 0, 10000 }, { -8, -11491, -28096, -145, 0, 6, 9999 }, { -4, -11628, -24967, -458, -2, 19, 9989 }, { -1, -11757, -22023, -752, -3, 32, 9972 }, { 0, -11774, -21308, -813, -3, 36, 9967 }, { 0, -11546, -23604, -499, -6, 35, 9987 }, { 0, -11227, -26808, -58, -9, 35, 10000 }, { 0, -10999, -29104, 256, -11, 34, 9997 }, { 0, -10973, -29360, 291, -11, 34, 9996 } },
+	Ridge2 = { { 147, -6754, -26842, 0, 0, 0, 10000 }, { 147, -6754, -26842, 0, 0, 0, 10000 }, { 122, -6835, -25687, -275, -13, 42, 9996 }, { 68, -7010, -23206, -874, -42, 132, 9961 }, { 17, -7175, -20872, -1434, -69, 217, 9894 }, { 0, -7169, -20298, -1585, -79, 243, 9870 }, { 0, -6628, -22058, -1321, -92, 238, 9909 }, { 0, -5873, -24513, -950, -109, 229, 9952 }, { 0, -5332, -26273, -683, -121, 223, 9973 }, { 0, -5271, -26469, -653, -122, 222, 9975 } },
+	Ridge3 = { { 564, -2473, -23292, 0, 0, 0, 10000 }, { 564, -2473, -23292, 0, 0, 0, 10000 }, { 467, -2552, -22381, -293, -46, 69, 9995 }, { 260, -2722, -20424, -933, -147, 220, 9953 }, { 64, -2882, -18582, -1529, -242, 361, 9873 }, { 0, -2828, -18140, -1733, -271, 406, 9837 }, { 0, -1879, -19614, -1838, -263, 413, 9817 }, { 0, -555, -21671, -1984, -251, 422, 9789 }, { 0, 394, -23145, -2088, -242, 428, 9767 }, { 0, 500, -23310, -2100, -242, 429, 9765 } },
+	Ridge4 = { { 1074, -739, -18052, 0, 0, 0, 10000 }, { 1074, -739, -18052, 0, 0, 0, 10000 }, { 890, -489, -17506, -371, -11, 11, 9993 }, { 495, 48, -16332, -1189, -36, 33, 9929 }, { 123, 553, -15227, -1947, -58, 55, 9808 }, { 0, 883, -15014, -2210, -65, 62, 9752 }, { 0, 2349, -16363, -2404, -63, 65, 9706 }, { 0, 4394, -18246, -2673, -60, 69, 9636 }, { 0, 5859, -19595, -2864, -57, 71, 9581 }, { 0, 6023, -19746, -2885, -57, 72, 9574 } },
+	Ridge5 = { { 811, 1293, -13012, 0, 0, 0, 10000 }, { 811, 1293, -13012, 0, 0, 0, 10000 }, { 672, 1694, -12703, -153, 55, -37, 9999 }, { 374, 2556, -12040, -483, 172, -116, 9986 }, { 93, 3366, -11416, -792, 283, -190, 9963 }, { 0, 3834, -11328, -890, 319, -214, 9953 }, { 0, 5629, -12375, -859, 321, -212, 9956 }, { 0, 8133, -13838, -815, 322, -209, 9959 }, { 0, 9928, -14885, -783, 323, -207, 9962 }, { 0, 10128, -15003, -780, 323, -207, 9962 } },
+	Ridge6 = { { 304, 3791, -8029, 0, 0, 0, 10000 }, { 304, 3791, -8029, 0, 0, 0, 10000 }, { 252, 4140, -7843, 66, 84, -32, 9999 }, { 140, 4889, -7443, 207, 266, -102, 9994 }, { 35, 5594, -7067, 341, 436, -167, 9983 }, { 0, 6046, -7010, 396, 493, -187, 9978 }, { 0, 8001, -7608, 495, 497, -178, 9974 }, { 0, 10731, -8442, 633, 502, -164, 9966 }, { 0, 12687, -9040, 732, 506, -154, 9959 }, { 0, 12905, -9107, 743, 506, -153, 9958 } },
+	Ridge7 = { { -322, 4768, -2639, 0, 0, 0, 10000 }, { -322, 4768, -2639, 0, 0, 0, 10000 }, { -267, 5180, -2586, -165, 98, -15, 9998 }, { -148, 6065, -2474, -521, 311, -46, 9981 }, { -37, 6898, -2368, -855, 510, -75, 9950 }, { 0, 7386, -2354, -957, 575, -84, 9937 }, { 0, 9299, -2546, -895, 576, -77, 9943 }, { 0, 11970, -2813, -809, 576, -67, 9950 }, { 0, 13882, -3005, -747, 577, -60, 9955 }, { 0, 14096, -3026, -741, 577, -59, 9956 } },
+	Ridge8 = { { -848, 4791, 2725, 0, 0, 0, 10000 }, { -848, 4791, 2725, 0, 0, 0, 10000 }, { -703, 5199, 2658, 170, 65, 9, 9998 }, { -391, 6076, 2513, 536, 204, 30, 9984 }, { -97, 6900, 2377, 879, 335, 49, 9956 }, { 0, 7372, 2357, 994, 378, 56, 9943 }, { 0, 9152, 2577, 1019, 377, 58, 9941 }, { 0, 11638, 2884, 1053, 377, 60, 9937 }, { 0, 13418, 3104, 1078, 377, 62, 9934 }, { 0, 13618, 3129, 1081, 377, 63, 9934 } },
+	Ridge9 = { { -1089, 4043, 8208, 0, 0, 0, 10000 }, { -1089, 4043, 8208, 0, 0, 0, 10000 }, { -902, 4349, 7991, 11, 5, 2, 10000 }, { -501, 5005, 7526, 36, 17, 6, 10000 }, { -124, 5623, 7088, 59, 28, 11, 10000 }, { 0, 6044, 7016, 57, 31, 12, 10000 }, { 0, 7987, 7663, -32, 32, 11, 10000 }, { 0, 10698, 8566, -156, 32, 11, 9999 }, { 0, 12640, 9214, -245, 32, 10, 9997 }, { 0, 12858, 9286, -255, 32, 10, 9997 } },
+	Ridge10 = { { -956, 2184, 13478, 0, 0, 0, 10000 }, { -956, 2184, 13478, 0, 0, 0, 10000 }, { -793, 2433, 13090, 299, -43, -29, 9995 }, { -440, 2966, 12255, 951, -135, -91, 9953 }, { -109, 3468, 11470, 1559, -222, -149, 9874 }, { 0, 3840, 11330, 1739, -250, -167, 9843 }, { 0, 5688, 12401, 1588, -254, -159, 9869 }, { 0, 8267, 13895, 1377, -260, -147, 9900 }, { 0, 10114, 14965, 1226, -264, -139, 9920 }, { 0, 10321, 15085, 1208, -264, -138, 9922 } },
+	Ridge11 = { { -516, 665, 18670, 0, 0, 0, 10000 }, { -516, 665, 18670, 0, 0, 0, 10000 }, { -428, 674, 18018, 272, -62, -58, 9996 }, { -238, 694, 16616, 865, -195, -184, 9959 }, { -59, 713, 15298, 1419, -320, -301, 9889 }, { 0, 882, 15014, 1620, -359, -341, 9855 }, { 0, 2338, 16364, 1821, -346, -356, 9820 }, { 0, 4370, 18249, 2100, -327, -378, 9764 }, { 0, 5826, 19599, 2299, -312, -393, 9719 }, { 0, 5989, 19750, 2321, -311, -395, 9714 } },
+	Ridge12 = { { 7, -2440, 23261, 0, 0, 0, 10000 }, { 7, -2440, 23261, 0, 0, 0, 10000 }, { 6, -2525, 22356, 155, -25, -36, 9999 }, { 3, -2707, 20410, 488, -77, -115, 9987 }, { 1, -2878, 18579, 801, -126, -188, 9965 }, { 0, -2829, 18140, 916, -142, -213, 9955 }, { 0, -1886, 19614, 1025, -137, -216, 9944 }, { 0, -570, 21671, 1177, -131, -221, 9927 }, { 0, 373, 23146, 1285, -126, -224, 9914 }, { 0, 479, 23310, 1298, -126, -224, 9912 } },
+	Ridge13 = { { 83, -6966, 26541, 0, 0, 0, 10000 }, { 83, -6966, 26541, 0, 0, 0, 10000 }, { 69, -7011, 25438, 282, 1, 4, 9996 }, { 38, -7108, 23068, 896, 4, 13, 9960 }, { 10, -7199, 20838, 1470, 7, 21, 9891 }, { 0, -7169, 20298, 1626, 8, 24, 9867 }, { 0, -6634, 22059, 1363, 9, 23, 9907 }, { 0, -5886, 24516, 994, 11, 22, 9950 }, { 0, -5351, 26277, 729, 12, 22, 9973 }, { 0, -5291, 26474, 700, 12, 22, 9975 } },
+	Ridge14 = { { -5, -11427, 29558, 0, 0, 0, 10000 }, { -5, -11427, 29558, 0, 0, 0, 10000 }, { -4, -11491, 28101, 156, 0, 4, 9999 }, { -2, -11628, 24969, 493, 1, 14, 9988 }, { 0, -11757, 22024, 808, 2, 22, 9967 }, { 0, -11774, 21308, 875, 2, 25, 9962 }, { 0, -11551, 23606, 539, 4, 24, 9985 }, { 0, -11239, 26814, 67, 6, 24, 10000 }, { 0, -11016, 29112, -270, 8, 23, 9996 }, { 0, -10991, 29370, -307, 8, 23, 9995 } },
+}
 ]=] })
 table.insert(NEW, { path = 'ServerScriptService.CreatureReach', class = 'ModuleScript', source = [=[
 --!strict
@@ -7095,7 +7943,7 @@ local WAYS: { [string]: Way } = {
 
 -- The large ones: from the table, seen from the middle of the root part.
 local function baked(kind: string): Way
-	local def, table_ = DATA.Kinds[kind], REACH[kind]
+	local def, table_ = DATA.Kinds[kind], REACH[kind] or {} -- some never strike
 	local down = Vector3.new(0, def.float + def.root.Y / 2, 0)
 	local rows: { [string]: { { near: number, at: { { Line } } } } } = {}
 	for id, attack in table_ do
@@ -7289,12 +8137,14 @@ return CreatureSleepers
 table.insert(NEW, { path = 'ServerScriptService.CreatureMinds', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: what each creature of CreatureData does, and when: one table of functions per `mind`.
--- Dependencies: CreatureData, CreatureReach and CreatureStrikes (when and where an attack strikes); CreatureService hands its World over (what a mind may do and ask); ClingerMotion and CradleMotion (what players see).
+-- Dependencies: CreatureData, CreatureReach and CreatureStrikes (when and where an attack strikes); CreatureService hands its World over (what a mind may do and ask); ClingerMotion, CradleMotion, ElderRestMotion and ElderMotion (what players see, and how long it takes).
 -- Public: start(world); per mind think(b, now) up to ThinkHz times a second, beat(b, now) every frame, struck(b, target, attack, result), died(b), gone(b).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local REACH = require(script.Parent:WaitForChild("CreatureReach")) :: any
 local STRIKES = require(script.Parent:WaitForChild("CreatureStrikes")) :: any
+local NEST = require(ReplicatedStorage:WaitForChild("ElderRestMotion")) :: any
+local ELDER = require(ReplicatedStorage:WaitForChild("ElderMotion")) :: any
 local CRADLE = require(ReplicatedStorage:WaitForChild("CradleMotion")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
 
@@ -7605,7 +8455,9 @@ function Hunter.think(b: any, now: number)
 	local def, own, state = b.def, b.def.own, b.model:GetAttribute("CombatState")
 	local prey = b.prey
 	local target = prey and World.fair(prey)
-	if state == "stunned" then
+	if b.mode == "birth" and now - b.since < ELDER.BirthSeconds then -- it climbs out of its shell
+		return
+	elseif state == "stunned" then
 		show(b, "stunned")
 		World.halt(b)
 		World.keep(b)
@@ -7734,7 +8586,7 @@ end
 local function born(b: any, at: Vector3)
 	if b.hum.Health <= 0 or not b.model.Parent then return end
 	local spot = World.origin(b) * at
-	local one = World.bear("Clinger", spot)
+	local one = World.bear("Clinger", CFrame.new(spot))
 	if not one then return end
 	table.insert(b.own.young, one)
 	local birth, away = b.def.own.Birth, flat(spot - b.root.Position)
@@ -7814,6 +8666,45 @@ end
 
 CreatureMinds.Brooder = Brooder
 
+---------------------------------------------------------------------------
+-- The Chrysalis: it sleeps. Woken, it closes its shell for good, and what breaks out of it after a while is another creature. Its calm form only wakes when struck.
+---------------------------------------------------------------------------
+local Chrysalis = {}
+
+local function hatch(b: any)
+	local own, share = b.def.own, b.hum.Health / b.hum.MaxHealth
+	b.root.CanCollide = false
+	local one = World.bear(own.Child, World.origin(b) * CFrame.new(0, 0, -own.Ahead))
+	if one then
+		one.hum.Health = one.hum.MaxHealth * math.max(own.Least, share)
+		World.show(one, "birth")
+	end
+	b.own.hatched = true
+	b.hum.Health = 0 -- an empty shell is left
+end
+
+function Chrysalis.think(b: any, now: number)
+	local gone = now - b.since
+	if b.mode == "roam" then
+		local seen = if b.calm then nil else World.nearest(b.root.Position, b.def.notice)
+		if seen or b.hum.Health < b.hum.MaxHealth then
+			World.after(b, seen)
+			World.show(b, "shelling")
+		end
+	elseif b.mode == "shelling" and gone >= NEST.ShellSeconds + b.def.own.Dark then
+		World.show(b, "hatching")
+	elseif b.mode == "hatching" and gone >= NEST.BurstSeconds then
+		hatch(b)
+	end
+end
+
+function Chrysalis.died(b: any)
+	World.after(b, nil)
+	if not b.own.hatched then World.show(b, "dying") end
+end
+
+CreatureMinds.Chrysalis = Chrysalis
+
 function CreatureMinds.start(world: any)
 	World = world
 end
@@ -7824,7 +8715,7 @@ table.insert(NEW, { path = 'ServerScriptService.CreatureService', class = 'Modul
 --!strict
 -- Purpose: creatures with a body of their own (CreatureData): makes them, lets them think, carries them through a leap or a fall, takes them away.
 -- Dependencies: CreatureData, CreatureVisuals, CreatureMinds, CreatureSleepers, CombatServer (ServerStorage.CombatNPC, .CreatureStruck: every blow goes through it).
--- Public: start(), spawn(kind, position, { calm? }?) -> model?, clear() -> number, count() -> number; ServerStorage.SpawnCreature:Invoke(kind, position, options).
+-- Public: start(), spawn(kind, position, { calm?, facing? }?) -> model?, clear() -> number, count() -> number; ServerStorage.SpawnCreature:Invoke(kind, position, options).
 --
 -- Clients work out every pose themselves (CreatureClient). For that the model carries: Kind, Mode, At (server time the mode began), From and To (CFrame,
 -- places of its origin: the spot on the ground under its middle), Span (seconds between them), Seed, and an ObjectValue Prey.
@@ -7962,8 +8853,8 @@ function World.keep(b: Beast)
 end
 
 -- Another one, made by this one; it is handed over at once.
-function World.bear(kind: string, at: Vector3): Beast?
-	local model = CreatureService.spawn(kind, at)
+function World.bear(kind: string, at: CFrame): Beast?
+	local model = CreatureService.spawn(kind, at.Position, { facing = at.LookVector })
 	return model and beasts[model]
 end
 
@@ -8061,7 +8952,7 @@ local function build(kind: string, def: any): (Model, BasePart, Humanoid)
 	return model, root, hum
 end
 
-function CreatureService.spawn(kind: string, position: Vector3, options: { calm: boolean? }?): Model?
+function CreatureService.spawn(kind: string, position: Vector3, options: { calm: boolean?, facing: Vector3? }?): Model?
 	local def = DATA.Kinds[kind]
 	local mind = def and MINDS[def.mind]
 	if not (def and mind and folder) or alive >= CFG.Most then return nil end
@@ -8069,8 +8960,11 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 	local model, root, hum = build(kind, def)
 	local lift = CFrame.new(0, def.float + def.root.Y / 2, 0)
 	local yaw = math.random() * 2 * math.pi
-	local witness = if def.rooted then World.nearest(ground, CFG.Far) else nil
-	if witness then -- one that cannot turn has its front to who is there
+	local facing = options and options.facing
+	local witness = if def.rooted and not facing then World.nearest(ground, CFG.Far) else nil
+	if facing then
+		yaw = math.atan2(-facing.X, -facing.Z)
+	elseif witness then -- one that cannot turn has its front to who is there
 		local to = ground - witness:GetPivot().Position
 		yaw = math.atan2(to.X, to.Z)
 	end
@@ -8092,7 +8986,7 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 	for _, weld in model:GetDescendants() do
 		if weld:IsA("Weld") and weld.Part0 == root then weld.C0 = toOrigin * weld.C0 end
 	end
-	local facing = if def.turn then turner(root, def.turn) else nil
+	local turning = if def.turn then turner(root, def.turn) else nil
 	model.Parent = folder
 	if def.rooted then root.Anchored = true else root:SetNetworkOwner(nil) end
 	local bodies, size = bodiesOf(def)
@@ -8105,7 +8999,7 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 	end
 	hum.WalkSpeed = def.stroll
 	local b: Beast = {
-		kind = kind, def = def, mind = mind, model = model, root = root, hum = hum, lift = lift, facing = facing,
+		kind = kind, def = def, mind = mind, model = model, root = root, hum = hum, lift = lift, facing = turning,
 		home = ground, calm = options ~= nil and options.calm == true, mode = "roam", since = os.clock(), prey = nil, preyValue = preyValue,
 		flight = nil, thinkAt = 0, own = {}, links = {},
 	}
@@ -8179,7 +9073,7 @@ local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains
 
 type Body = {
 	model: Model, root: BasePart, hum: Humanoid, looks: any, meshes: any, state: any, own: { [string]: any }, lift: number, height: number,
-	remains: number, prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
+	remains: number, wide: number, prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
 }
 local bodies: { [Model]: Body } = {}
 
@@ -8217,6 +9111,7 @@ local function update(body: Body, dt: number, now: number, dist: number)
 	body.prey = if char and char:IsA("Model") then char else nil
 	local since = math.max(0, now - ((model:GetAttribute("At") or now) :: number))
 	local pose, origin, shapes, dark, fade, event = body.looks.update(body, dt, since)
+	if event == "Round" then DUST.round(body.root.CFrame * CFrame.new(0, -body.lift, 0), body.wide * 0.8) end
 	if event == "Stamp" and origin then DUST.ring(origin * CFrame.new(0, -body.height, -DATA.Ring.Ahead)) end
 	if shapes then MESHES.shape(body.meshes, shapes) end
 	MESHES.pose(body.meshes, pose)
@@ -8243,7 +9138,7 @@ local function add(inst: Instance)
 	if bodies[inst] or not inst:IsDescendantOf(workspace) then return end
 	local body: Body = {
 		model = inst, root = root, hum = hum, looks = looks, meshes = MESHES.new(skin, looks.Parts, def.glow),
-		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0, remains = def.remains or 0,
+		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0, remains = def.remains or 0, wide = def.wide or 8,
 		prey = nil, waited = math.random() / VIEW.FarHz, died = nil, ground = ground,
 	}
 	bodies[inst] = body
@@ -8265,7 +9160,7 @@ local function step(dt: number)
 		body.waited += dt
 		local at = body.root.Position
 		local dist = (at - eye.Position).Magnitude
-		if dist > VIEW.Far or (dist > VIEW.Behind and (at - eye.Position):Dot(eye.LookVector) < -8) then continue end
+		if dist > VIEW.Far or (dist > math.max(VIEW.Behind, body.wide) and (at - eye.Position):Dot(eye.LookVector) < -body.wide) then continue end
 		-- a little early rather than a frame late
 		if body.waited < 1 / (if dist < VIEW.Near then nearHz else VIEW.FarHz) - 0.004 then continue end
 		local passed = math.min(body.waited, 0.25)

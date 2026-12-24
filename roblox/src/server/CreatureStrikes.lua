@@ -30,7 +30,7 @@ local WAYS: { [string]: Way } = {
 
 -- The large ones: from the table, seen from the middle of the root part.
 local function baked(kind: string): Way
-	local def, table_ = DATA.Kinds[kind], REACH[kind]
+	local def, table_ = DATA.Kinds[kind], REACH[kind] or {} -- some never strike
 	local down = Vector3.new(0, def.float + def.root.Y / 2, 0)
 	local rows: { [string]: { { near: number, at: { { Line } } } } } = {}
 	for id, attack in table_ do

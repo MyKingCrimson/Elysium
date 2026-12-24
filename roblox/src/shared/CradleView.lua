@@ -1,19 +1,19 @@
 --!strict
 -- Purpose: what the Cradle has beside her own body, on this client only: her feelers, the people asleep under them, the light that runs up the feelers, dust and pressed grass.
--- Dependencies: CradleRig, CreatureMeshes, CreatureDust, ObjectPool, QualityService, WeaponAnims (joints), CreatureSleepers (the bodies).
+-- Dependencies: CradleRig, CreatureMeshes, CreatureDust, CreaturePearls, QualityService, WeaponAnims (joints), CreatureSleepers (the bodies).
 -- Public: new(origin, state) -> view; update(view, dt, now, { state, sleepers, dist, dark, fade, struck }); drop(view). She never moves, so all of it is anchored where she stands.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ANIM = require(ReplicatedStorage:WaitForChild("WeaponAnims")) :: any
 local MESHES = require(ReplicatedStorage:WaitForChild("CreatureMeshes")) :: any
 local DUST = require(ReplicatedStorage:WaitForChild("CreatureDust")) :: any
-local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
+local PEARLS = require(ReplicatedStorage:WaitForChild("CreaturePearls")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local RIG = require(ReplicatedStorage:WaitForChild("CradleRig")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 
 local CFG = {
 	Pearl = Theme.Color.Ink, -- the light she draws from them
-	Beads = { [0] = 0, 10, 28, 32 }, BeadsFar = 70, Bead = 1.5, Clear = 0.25, -- per quality level; studs; against the size the motion gives; how clear the brightest of them still is
+	PearlsFar = 70, -- studs
 	Lamp = { 2.2, 14 }, -- brightness and reach of the light in the unborn; from quality level 1 on
 	Sleepers = { Hz = { [0] = 5, 8, 12, 15 }, Far = 60 }, -- times a second those who only breathe are moved, and studs from which on they are not
 	Grass = { Size = 26, Every = 5, Seconds = 8 }, -- pressed down under her and the sleepers
@@ -27,16 +27,10 @@ local PAD = CFrame.new(RIG.Strand.Pad)
 type Sleeper = { rig: Model, joints: { [string]: any }, age: number }
 export type View = {
 	folder: Folder, origin: CFrame, feelers: { any }, poses: { { [string]: CFrame } }, sleepers: { Sleeper }, looks: { any },
-	beads: { Part }, lamp: PointLight, lampPart: Part, pressed: number, gone: boolean, faded: number,
+	pearls: any, lamp: PointLight, lampPart: Part, pressed: number, gone: boolean, faded: number,
 }
 
-local pool = POOL.new(function(): Instance
-	local ball = Instance.new("Part")
-	ball.Name, ball.Shape, ball.Material, ball.Color = "Pearl", Enum.PartType.Ball, Enum.Material.Neon, CFG.Pearl
-	ball.Anchored, ball.CanCollide, ball.CanTouch, ball.CanQuery, ball.CastShadow = true, false, false, false, false
-	return ball
-end, CFG.Beads[3])
-
+local NONE = {}
 local CradleView = {}
 
 local function feeler(view: View, template: Instance, seat: CFrame)
@@ -95,7 +89,7 @@ function CradleView.new(origin: CFrame, state: any): View
 	lampPart.Parent = folder
 	local view: View = {
 		folder = folder, origin = origin, feelers = {}, poses = {}, sleepers = {}, looks = {},
-		beads = {}, lamp = lamp, lampPart = lampPart, pressed = -math.huge, gone = false, faded = 0,
+		pearls = PEARLS.new(folder), lamp = lamp, lampPart = lampPart, pressed = -math.huge, gone = false, faded = 0,
 	}
 	folder.Parent = workspace
 	local bodies = ReplicatedStorage:FindFirstChild("Creatures")
@@ -125,28 +119,9 @@ local function pose(one: Sleeper, s: any)
 	end
 end
 
-local function light(view: View, state: any, near: boolean, level: number)
-	local n = 0
-	if near then
-		local most = CFG.Beads[level] or CFG.Beads[3]
-		for _, bead in state.beads do
-			if not bead[4] or bead[3] < 0.05 then continue end -- the others are her own skin's
-			if n >= most then break end
-			n += 1
-			local ball = view.beads[n]
-			if not ball then
-				ball = pool:take() :: Part
-				ball.Parent = view.folder
-				view.beads[n] = ball
-			end
-			local size = CFG.Bead * bead[2]
-			ball.Size = Vector3.new(size, size, size)
-			ball.CFrame = view.origin * CFrame.new(bead[1])
-			ball.Transparency = 1 - (1 - CFG.Clear) * math.min(1, bead[3]) * (1 - view.faded)
-		end
-	end
-	for i = #view.beads, n + 1, -1 do pool:give(table.remove(view.beads) :: Part) end
-	view.lamp.Brightness = if level > 0 then CFG.Lamp[1] * state.glow * (1 - view.faded) else 0
+local function light(view: View, state: any, near: boolean)
+	PEARLS.draw(view.pearls, view.origin, if near then state.beads else NONE, view.faded)
+	view.lamp.Brightness = if QualityService.GetLevel() > 0 then CFG.Lamp[1] * state.glow * (1 - view.faded) else 0
 	view.lampPart.CFrame = view.origin * CFrame.new(state.glowAt)
 end
 
@@ -181,7 +156,7 @@ function CradleView.update(view: View, dt: number, now: number, input: Input)
 		view.faded = input.fade
 		for _, look in view.looks do look.inst.Transparency = look.clear + (1 - look.clear) * input.fade end
 	end
-	light(view, state, input.dist < CFG.BeadsFar, level)
+	light(view, state, input.dist < CFG.PearlsFar)
 	if now - view.pressed > CFG.Grass.Every and input.fade == 0 then
 		view.pressed = now
 		DUST.grass("Press", view.origin * Vector3.new(0, CFG.Floor, 0), { Size = CFG.Grass.Size, Strength = 0.8, Seconds = CFG.Grass.Seconds, Id = view.folder })
@@ -195,8 +170,7 @@ end
 
 function CradleView.drop(view: View)
 	view.gone = true
-	for _, ball in view.beads do pool:give(ball) end
-	table.clear(view.beads)
+	PEARLS.drop(view.pearls)
 	for _, meshes in view.feelers do MESHES.drop(meshes) end
 	view.folder:Destroy()
 end

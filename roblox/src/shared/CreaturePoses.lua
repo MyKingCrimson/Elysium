@@ -18,6 +18,9 @@ local STOOPER_RIG = require(ReplicatedStorage:WaitForChild("StooperRig")) :: any
 local ELDER = require(ReplicatedStorage:WaitForChild("ElderMotion")) :: any
 local ELDER_RIG = require(ReplicatedStorage:WaitForChild("ElderRig")) :: any
 
+local NEST = require(ReplicatedStorage:WaitForChild("ElderRestMotion")) :: any
+local NEST_RIG = require(ReplicatedStorage:WaitForChild("ElderRestRig")) :: any
+local PEARLS = require(ReplicatedStorage:WaitForChild("CreaturePearls")) :: any
 local CRADLE = require(ReplicatedStorage:WaitForChild("CradleMotion")) :: any
 local CRADLE_RIG = require(ReplicatedStorage:WaitForChild("CradleRig")) :: any
 local CRADLE_VIEW = require(ReplicatedStorage:WaitForChild("CradleView")) :: any
@@ -181,7 +184,7 @@ local function onGround(body: any, dt: number, long: number, wide: number): CFra
 	return CFrame.lookAt(Vector3.zero, ahead) * CFrame.Angles(lay[2], 0, lay[3]) + at + Vector3.new(0, lay[1] - body.lift, 0)
 end
 
-type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, hurt: boolean, dying: boolean }
+type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, hurt: boolean, dying: boolean, born: number? }
 
 local function hunter(kind: string, rig: any, motion: any, long: number, wide: number, new: (() -> any)?, play: (state: any, dt: number, origin: CFrame, h: Hunted) -> ({ [string]: CFrame }, number?, number?))
 	local def = DATA.Kinds[kind]
@@ -228,7 +231,7 @@ local function hunter(kind: string, rig: any, motion: any, long: number, wide: n
 		local origin = foot * height
 		local pose, dark, fade = play(body.state, dt, origin, {
 			mode = mode, fighting = HUNT.Fight[mode] == true and not dying, look = if head and not dying then head.Position else nil,
-			walk = walk, turn = turn, move = own.move, frame = own.frame, hurt = own.hurt > 0 or mode == "stunned", dying = dying,
+			walk = walk, turn = turn, move = own.move, frame = own.frame, hurt = own.hurt > 0 or mode == "stunned", dying = dying, born = if mode == "birth" then since else nil,
 		})
 		if dying and not dark then
 			own.gone = (own.gone or 0) + dt
@@ -261,7 +264,7 @@ end, function(state, dt, origin, h)
 end)
 
 CreaturePoses.ElderMind = hunter("ElderMind", ELDER_RIG, ELDER, 18, 12, nil, function(state, dt, origin, h)
-	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame }))
+	return (ELDER.update(state, dt, { mode = if h.fighting then "fighting" else "still", walk = h.walk, turn = h.turn, look = seen(origin, h.look), move = h.move, frame = h.frame, birth = h.born }))
 end)
 
 ---------------------------------------------------------------------------
@@ -341,5 +344,44 @@ function Cradle.drop(body: any)
 end
 
 CreaturePoses.Cradle = Cradle
+
+---------------------------------------------------------------------------
+-- The resting Elder Mind: it breathes; shells up; breaks open, and the empty shell stays a moment.
+---------------------------------------------------------------------------
+local Nest = { Parts = NEST_RIG.Parts }
+local SHUT, PEARLS_FAR = 9.4, 130 -- seconds into its closing at which the shell falls shut; studs
+
+function Nest.new(_seed: number): any
+	return NEST.new(NEST_RIG.Parts)
+end
+
+function Nest.update(body: any, dt: number, since: number): ({ [string]: CFrame }, CFrame?, any, number?, number?, string?)
+	local own, mode = body.own, body.model:GetAttribute("Mode")
+	own.origin = own.origin or body.root.CFrame * CFrame.new(0, body.height - body.lift, 0)
+	local head = part(body.prey, "Head")
+	local pose = NEST.update(body.state, dt, {
+		look = if head then own.origin:PointToObjectSpace(head.Position) else nil,
+		shelling = if mode == "shelling" then since elseif mode == "hatching" then 60 else nil, hatch = if mode == "hatching" then since else nil,
+	})
+	-- dust all round it, as it falls shut and as it bursts
+	local before, event = own.since or since, nil
+	if mode == own.mode and ((mode == "shelling" and before < SHUT and since >= SHUT) or (mode == "hatching" and before < NEST.BurstSeconds and since >= NEST.BurstSeconds)) then event = "Round" end
+	own.since, own.mode = since, mode
+	if mode ~= "dying" then return pose, nil, nil, nil, nil, event end
+	own.gone = (own.gone or 0) + dt
+	return pose, nil, nil, HUNT.Dark * MM.smooth(math.min(1, own.gone / HUNT.Dying[1]))
+end
+
+function Nest.show(body: any, _dt: number, _now: number, dist: number, dark: number, fade: number)
+	local own = body.own
+	own.pearls = own.pearls or PEARLS.new(body.model)
+	PEARLS.draw(own.pearls, own.origin, if dist < PEARLS_FAR then body.state.beads else {}, math.max(dark, fade))
+end
+
+function Nest.drop(body: any)
+	if body.own.pearls then PEARLS.drop(body.own.pearls) end
+end
+
+CreaturePoses.ElderRest = Nest
 
 return CreaturePoses

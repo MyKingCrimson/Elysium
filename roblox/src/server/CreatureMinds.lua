@@ -1,11 +1,13 @@
 --!strict
 -- Purpose: what each creature of CreatureData does, and when: one table of functions per `mind`.
--- Dependencies: CreatureData, CreatureReach and CreatureStrikes (when and where an attack strikes); CreatureService hands its World over (what a mind may do and ask); ClingerMotion and CradleMotion (what players see).
+-- Dependencies: CreatureData, CreatureReach and CreatureStrikes (when and where an attack strikes); CreatureService hands its World over (what a mind may do and ask); ClingerMotion, CradleMotion, ElderRestMotion and ElderMotion (what players see, and how long it takes).
 -- Public: start(world); per mind think(b, now) up to ThinkHz times a second, beat(b, now) every frame, struck(b, target, attack, result), died(b), gone(b).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
 local REACH = require(script.Parent:WaitForChild("CreatureReach")) :: any
 local STRIKES = require(script.Parent:WaitForChild("CreatureStrikes")) :: any
+local NEST = require(ReplicatedStorage:WaitForChild("ElderRestMotion")) :: any
+local ELDER = require(ReplicatedStorage:WaitForChild("ElderMotion")) :: any
 local CRADLE = require(ReplicatedStorage:WaitForChild("CradleMotion")) :: any
 local CLINGER = require(ReplicatedStorage:WaitForChild("ClingerMotion")) :: any
 
@@ -316,7 +318,9 @@ function Hunter.think(b: any, now: number)
 	local def, own, state = b.def, b.def.own, b.model:GetAttribute("CombatState")
 	local prey = b.prey
 	local target = prey and World.fair(prey)
-	if state == "stunned" then
+	if b.mode == "birth" and now - b.since < ELDER.BirthSeconds then -- it climbs out of its shell
+		return
+	elseif state == "stunned" then
 		show(b, "stunned")
 		World.halt(b)
 		World.keep(b)
@@ -445,7 +449,7 @@ end
 local function born(b: any, at: Vector3)
 	if b.hum.Health <= 0 or not b.model.Parent then return end
 	local spot = World.origin(b) * at
-	local one = World.bear("Clinger", spot)
+	local one = World.bear("Clinger", CFrame.new(spot))
 	if not one then return end
 	table.insert(b.own.young, one)
 	local birth, away = b.def.own.Birth, flat(spot - b.root.Position)
@@ -524,6 +528,45 @@ function Brooder.died(b: any)
 end
 
 CreatureMinds.Brooder = Brooder
+
+---------------------------------------------------------------------------
+-- The Chrysalis: it sleeps. Woken, it closes its shell for good, and what breaks out of it after a while is another creature. Its calm form only wakes when struck.
+---------------------------------------------------------------------------
+local Chrysalis = {}
+
+local function hatch(b: any)
+	local own, share = b.def.own, b.hum.Health / b.hum.MaxHealth
+	b.root.CanCollide = false
+	local one = World.bear(own.Child, World.origin(b) * CFrame.new(0, 0, -own.Ahead))
+	if one then
+		one.hum.Health = one.hum.MaxHealth * math.max(own.Least, share)
+		World.show(one, "birth")
+	end
+	b.own.hatched = true
+	b.hum.Health = 0 -- an empty shell is left
+end
+
+function Chrysalis.think(b: any, now: number)
+	local gone = now - b.since
+	if b.mode == "roam" then
+		local seen = if b.calm then nil else World.nearest(b.root.Position, b.def.notice)
+		if seen or b.hum.Health < b.hum.MaxHealth then
+			World.after(b, seen)
+			World.show(b, "shelling")
+		end
+	elseif b.mode == "shelling" and gone >= NEST.ShellSeconds + b.def.own.Dark then
+		World.show(b, "hatching")
+	elseif b.mode == "hatching" and gone >= NEST.BurstSeconds then
+		hatch(b)
+	end
+end
+
+function Chrysalis.died(b: any)
+	World.after(b, nil)
+	if not b.own.hatched then World.show(b, "dying") end
+end
+
+CreatureMinds.Chrysalis = Chrysalis
 
 function CreatureMinds.start(world: any)
 	World = world

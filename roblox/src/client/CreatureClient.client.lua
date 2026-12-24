@@ -17,7 +17,7 @@ local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains
 
 type Body = {
 	model: Model, root: BasePart, hum: Humanoid, looks: any, meshes: any, state: any, own: { [string]: any }, lift: number, height: number,
-	remains: number, prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
+	remains: number, wide: number, prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
 }
 local bodies: { [Model]: Body } = {}
 
@@ -55,6 +55,7 @@ local function update(body: Body, dt: number, now: number, dist: number)
 	body.prey = if char and char:IsA("Model") then char else nil
 	local since = math.max(0, now - ((model:GetAttribute("At") or now) :: number))
 	local pose, origin, shapes, dark, fade, event = body.looks.update(body, dt, since)
+	if event == "Round" then DUST.round(body.root.CFrame * CFrame.new(0, -body.lift, 0), body.wide * 0.8) end
 	if event == "Stamp" and origin then DUST.ring(origin * CFrame.new(0, -body.height, -DATA.Ring.Ahead)) end
 	if shapes then MESHES.shape(body.meshes, shapes) end
 	MESHES.pose(body.meshes, pose)
@@ -81,7 +82,7 @@ local function add(inst: Instance)
 	if bodies[inst] or not inst:IsDescendantOf(workspace) then return end
 	local body: Body = {
 		model = inst, root = root, hum = hum, looks = looks, meshes = MESHES.new(skin, looks.Parts, def.glow),
-		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0, remains = def.remains or 0,
+		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0, remains = def.remains or 0, wide = def.wide or 8,
 		prey = nil, waited = math.random() / VIEW.FarHz, died = nil, ground = ground,
 	}
 	bodies[inst] = body
@@ -103,7 +104,7 @@ local function step(dt: number)
 		body.waited += dt
 		local at = body.root.Position
 		local dist = (at - eye.Position).Magnitude
-		if dist > VIEW.Far or (dist > VIEW.Behind and (at - eye.Position):Dot(eye.LookVector) < -8) then continue end
+		if dist > VIEW.Far or (dist > math.max(VIEW.Behind, body.wide) and (at - eye.Position):Dot(eye.LookVector) < -body.wide) then continue end
 		-- a little early rather than a frame late
 		if body.waited < 1 / (if dist < VIEW.Near then nearHz else VIEW.FarHz) - 0.004 then continue end
 		local passed = math.min(body.waited, 0.25)

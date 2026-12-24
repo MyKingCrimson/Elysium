@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: creatures with a body of their own (CreatureData): makes them, lets them think, carries them through a leap or a fall, takes them away.
 -- Dependencies: CreatureData, CreatureVisuals, CreatureMinds, CreatureSleepers, CombatServer (ServerStorage.CombatNPC, .CreatureStruck: every blow goes through it).
--- Public: start(), spawn(kind, position, { calm? }?) -> model?, clear() -> number, count() -> number; ServerStorage.SpawnCreature:Invoke(kind, position, options).
+-- Public: start(), spawn(kind, position, { calm?, facing? }?) -> model?, clear() -> number, count() -> number; ServerStorage.SpawnCreature:Invoke(kind, position, options).
 --
 -- Clients work out every pose themselves (CreatureClient). For that the model carries: Kind, Mode, At (server time the mode began), From and To (CFrame,
 -- places of its origin: the spot on the ground under its middle), Span (seconds between them), Seed, and an ObjectValue Prey.
@@ -139,8 +139,8 @@ function World.keep(b: Beast)
 end
 
 -- Another one, made by this one; it is handed over at once.
-function World.bear(kind: string, at: Vector3): Beast?
-	local model = CreatureService.spawn(kind, at)
+function World.bear(kind: string, at: CFrame): Beast?
+	local model = CreatureService.spawn(kind, at.Position, { facing = at.LookVector })
 	return model and beasts[model]
 end
 
@@ -238,7 +238,7 @@ local function build(kind: string, def: any): (Model, BasePart, Humanoid)
 	return model, root, hum
 end
 
-function CreatureService.spawn(kind: string, position: Vector3, options: { calm: boolean? }?): Model?
+function CreatureService.spawn(kind: string, position: Vector3, options: { calm: boolean?, facing: Vector3? }?): Model?
 	local def = DATA.Kinds[kind]
 	local mind = def and MINDS[def.mind]
 	if not (def and mind and folder) or alive >= CFG.Most then return nil end
@@ -246,8 +246,11 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 	local model, root, hum = build(kind, def)
 	local lift = CFrame.new(0, def.float + def.root.Y / 2, 0)
 	local yaw = math.random() * 2 * math.pi
-	local witness = if def.rooted then World.nearest(ground, CFG.Far) else nil
-	if witness then -- one that cannot turn has its front to who is there
+	local facing = options and options.facing
+	local witness = if def.rooted and not facing then World.nearest(ground, CFG.Far) else nil
+	if facing then
+		yaw = math.atan2(-facing.X, -facing.Z)
+	elseif witness then -- one that cannot turn has its front to who is there
 		local to = ground - witness:GetPivot().Position
 		yaw = math.atan2(to.X, to.Z)
 	end
@@ -269,7 +272,7 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 	for _, weld in model:GetDescendants() do
 		if weld:IsA("Weld") and weld.Part0 == root then weld.C0 = toOrigin * weld.C0 end
 	end
-	local facing = if def.turn then turner(root, def.turn) else nil
+	local turning = if def.turn then turner(root, def.turn) else nil
 	model.Parent = folder
 	if def.rooted then root.Anchored = true else root:SetNetworkOwner(nil) end
 	local bodies, size = bodiesOf(def)
@@ -282,7 +285,7 @@ function CreatureService.spawn(kind: string, position: Vector3, options: { calm:
 	end
 	hum.WalkSpeed = def.stroll
 	local b: Beast = {
-		kind = kind, def = def, mind = mind, model = model, root = root, hum = hum, lift = lift, facing = facing,
+		kind = kind, def = def, mind = mind, model = model, root = root, hum = hum, lift = lift, facing = turning,
 		home = ground, calm = options ~= nil and options.calm == true, mode = "roam", since = os.clock(), prey = nil, preyValue = preyValue,
 		flight = nil, thinkAt = 0, own = {}, links = {},
 	}

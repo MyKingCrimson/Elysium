@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the ring of dust a stamp sends out over the ground. It is what the players jump over, so it shows on every quality level and where the server says it is.
 -- Dependencies: ObjectPool, QualityService, CreatureData.Ring, StrikeData (the dust picture), ElysiumTheme, WorldTouch (if the place has it).
--- Public: ring(at): at = the spot on the ground it runs out from; line(from, to): what a feeler throws up along the ground it comes down on; grass(kind, at, options).
+-- Public: ring(at): at = the spot on the ground it runs out from; line(from, to): what a feeler throws up along the ground it comes down on; round(at, radius); grass(kind, at, options).
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local POOL = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
@@ -12,7 +12,8 @@ local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local CFG = {
 	Puffs = { [0] = 40, 60, 90, 120 }, -- per quality level
 	Size = { 2.2, 5.5 }, Alpha = { 0.35, 1 }, Tint = 0.5,
-	Spare = 2, -- emitters kept for the next one
+	Spare = 8, -- emitters kept for the next one
+	Round = 8, -- lines round something large
 	Line = { Puffs = { [0] = 8, 14, 22, 30 }, Speed = { 3, 9 }, Seconds = { 0.6, 1.2 }, Wide = 1.6, Grass = 0.6 },
 }
 
@@ -38,7 +39,7 @@ local function emitter(): Instance
 	dust.Parent = part
 	return part
 end
-local pool = POOL.new(emitter, CFG.Spare)
+local pool = POOL.new(emitter, 2)
 
 local lines = POOL.new(function(): Instance
 	local part = emitter() :: Part
@@ -77,6 +78,15 @@ function CreatureDust.line(from: Vector3, to: Vector3)
 	local dust = part:FindFirstChild("Dust") :: ParticleEmitter
 	dust:Emit(CFG.Line.Puffs[QualityService.GetLevel()] or CFG.Line.Puffs[3])
 	task.delay(CFG.Line.Seconds[2] + 0.2, function() lines:give(part) end)
+end
+
+-- All round something large that falls shut or bursts.
+function CreatureDust.round(at: CFrame, radius: number)
+	local sides = CFG.Round
+	for k = 1, sides do
+		local a, b = (k - 0.4) * 2 * math.pi / sides, (k + 0.4) * 2 * math.pi / sides
+		CreatureDust.line(at * Vector3.new(radius * math.cos(a), 0.3, radius * math.sin(a)), at * Vector3.new(radius * math.cos(b), 0.3, radius * math.sin(b)))
+	end
 end
 
 return CreatureDust
