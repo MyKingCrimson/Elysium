@@ -1,0 +1,6 @@
+import {createRequire} from 'module'; const {chromium}=createRequire('/opt/node22/lib/node_modules/')('playwright'); import fs from 'fs'; import http from 'http';
+const srv=http.createServer((q,a)=>{const p='/tmp/film'+decodeURI(q.url.split('?')[0]);try{const d=fs.readFileSync(p);a.setHeader('content-type',p.endsWith('js')?'text/javascript':p.endsWith('html')?'text/html':'application/octet-stream');a.end(d)}catch{a.statusCode=404;a.end()}}).listen(8123);
+const b=await chromium.launch({args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']}); const p=await b.newPage({viewport:{width:1600,height:900}}); p.on('console',m=>console.log(m.text())); p.on('pageerror',e=>console.log('ERR',e.message));
+await p.goto('http://localhost:8123/look.html'+(process.argv[2]||'')); await p.waitForFunction('window.ready',null,{timeout:60000});
+const shots={a:[[-120,45,-95],[0,24,0],42],b:[[95,30,-120],[0,20,-15],40],c:[[70,40,110],[0,20,10],40],d:[[-26,22,-86],[0,12,-46],44],e:[[0,34,62],[0,22,-10],60],f:[[-60,9,4],[0,8,2],40]};
+for(const k in shots){const d=await p.evaluate(a=>window.shot(...a),shots[k]); fs.writeFileSync(`/tmp/film/look_${k}.jpg`,Buffer.from(d.split(',')[1],'base64'))} await b.close(); srv.close();

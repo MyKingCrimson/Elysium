@@ -366,3 +366,27 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - F2 admin menu: every lore NPC, townsfolk extra and quest object is in the NPCs tab (`lore:<id>`); the Lore tab moves any quest's stage (back, next, done, reset), spawns each quest fight, adds or removes standing with any faction, swears oaths, takes, marks, drops and un-cools feuds, and resets the character's story. Quest items appear in Items (kind `quest`).
 - Install: `python3 roblox/tools/build_install_lore.py` (rebuilds `roblox/install/install_lore.lua` and keeps the repo's patched scripts in step), then run the installer in Studio in Edit mode. Report: `ServerStorage.LoreInstallReport`.
 - Offline tests: `python3 roblox/lore/offline-tests/bundle.py roblox/lore/offline-tests/data_test.luau /tmp/d.luau && luau /tmp/d.luau` (every reference resolves, every outfit item exists), same with `core_test.luau` (full playthrough of The sealed keep, standing, oaths, feuds, save round trip). The installer also patches MenuClient (Journal entry), CombatServer (`CombatDefeat`) and upgrades rows from earlier installs with `swap` patches.
+
+## Ships (sailing, ship combat, boarding)
+
+Status Dec 24: written and tested offline only (`roblox/ships/offline-tests/`). Never run in Studio. Needs the sea thread's `ReplicatedStorage.Sea`.
+
+| Service | Owner | Public API | Events | Config |
+| --- | --- | --- | --- | --- |
+| Ship numbers (data) | `ships/ShipConfig.lua` (`ReplicatedStorage.Ships.ShipConfig`) | `Hulls`, `HullOrder`, `Weapons`, `Sails`, `Upgrades`, `Slots`, `Stats`, `.hull(id)`, `.weapon(id)` | none | all of it |
+| Sailing (pure) | `ships/ShipSim.lua` | `new`, `step(state, input, sea, wind, dt)`, `toWorld`, `toShip`, `forward`, `pack`, `unpack` | none | `ShipConfig.Sim`, `.Sails` |
+| Gunnery (pure) | `ships/ShipGunnery.lua` | `aim`, `allowed`, `volley`, `at`, `lay`, `preview`, `hitShip`, `mounts` | none | `ShipConfig.Weapons` |
+| Damage (pure) | `ships/ShipDamage.lua` | `new`, `hit`, `weakPoint`, `wave`, `ram`, `tick`, `repair`, `mods` | none | `ShipConfig.Combat` |
+| The rules of a fight (pure) | `ships/ShipWorld.lua` | `spawn`, `setHelm`, `input`, `fire`, `step`, `near`, `strike`, `push`, `hold`, `lash`, `claim`, `ownerLeft`, `ownerBack` | the `emit` function it is given | `ShipConfig.Combat`, `.Net` |
+| NPC captains (pure) | `ships/ShipCaptain.lua` | `new(world, opts)` | none | `opts` |
+| Decks (pure) | `ships/ShipDeck.lua` | `floors`, `aboard`, `carry`, `wheel`, `believable` | none | `ShipConfig.Net.DeckReach` |
+| Helm prediction (pure) | `ships/ShipPredict.lua` | `new`, `steer`, `frame`, `server` | none | `ShipConfig.Net` |
+| Ship service (server) | `ships/ShipService.lua` (ServerScriptService), started by `ShipServer` | `start`, `spawn`, `near`, `pose`, `toShip`, `toWorld`, `damage`, `push`, `hold`, `release`, `takeHelm`, `riderAt`; hook `ServerStorage.ShipAdmin` | `OilDropped`, `Sunk`; remotes in `ReplicatedStorage.ShipRemotes`: `Ask`, `Event`, `Input`, `State`, `Rider` (the last three unreliable) | `ShipConfig.Net` |
+| Ship client | `ships/ShipClient.lua` + `ShipView.lua`, started by `ShipBoot` | `start`, `stop`, `aboard`, `atHelm`, `Wakes` (the sea reads it) | none | `CFG` in both |
+
+- The server owns every ship. Helm and server run the same `ShipSim` at 1/30 s on `workspace:GetServerTimeNow()`; the client sends sail stage, rudder and brace only. A volley is one message with a seed: every client works out the same bolts.
+- Ships are not physics. Clients move the meshes, and each client carries its own character with the deck; places on a deck travel in ship space.
+- Meshes: `ReplicatedStorage.ShipMeshes.<HullId>`, a Model stored in ship space (X starboard, Y up from the waterline, Z aft). Sail parts carry `OpensFrom` / `OpensTo` (share of sail set). Without meshes a plain hull with real decks stands in. Built by `ships/model/jaeger.py`.
+- F2, Tools tab: one row per hull in `HullOrder` (Mine, Foe), and "Ship under my feet" (Hit, Mend, Clear all).
+- Installer: `install/install_ships.lua`, built by `python3 roblox/loot/build_install.py --set ships`.
+- Not there yet: saving owned ships and upgrades, harbours, the crew fight after boarding, swivel weak points on the client, wounds between sailors in deck space.

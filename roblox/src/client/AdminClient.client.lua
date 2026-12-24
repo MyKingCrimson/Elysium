@@ -561,6 +561,21 @@ local function build()
 	row(tl, "Swing and hook course", nil, "THREE SWING BARS AND TWO HOOK RINGS AHEAD OF YOU", { { text = "Build", onClick = function() call("TraverseCourse") end } }, 32)
 	-- [ElysiumLoot] a bag of random items on the ground, to test dropping and looting
 	row(tl, "Loot bag", nil, "A BAG OF RANDOM ITEMS AHEAD OF YOU", { { text = "Spawn", onClick = function() call("LootBag") end } }, 33)
+	-- [ElysiumShips] every hull in ShipConfig is listed here by itself
+	local okShips, shipConfig = pcall(function() return require(game:GetService("ReplicatedStorage"):FindFirstChild("Ships").ShipConfig) end)
+	if okShips and type(shipConfig) == "table" then
+		for i, id in ipairs(shipConfig.HullOrder) do
+			row(tl, "Ship: " .. shipConfig.Hulls[id].name, nil, "FACE THE SEA; SHE LIES IN THE FIRST DEEP WATER AHEAD", {
+				{ text = "Mine", variant = "primary", width = 80, onClick = function() call("Ship", "spawn", { id = id }) end },
+				{ text = "Foe", width = 80, onClick = function() call("Ship", "spawn", { id = id, foe = true }) end },
+			}, 40 + i)
+		end
+		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, OR MAKE HER WHOLE", {
+			{ text = "Hit", width = 80, onClick = function() call("Ship", "hit") end },
+			{ text = "Mend", width = 80, onClick = function() call("Ship", "mend") end },
+			{ text = "Clear all", width = 100, onClick = function() call("Ship", "clear") end },
+		}, 49)
+	end
 
 	-- [ElysiumLore] Lore: quest stages, standing, oaths, quest fights (lore NPCs are in the NPCs tab)
 	if cat.lore then

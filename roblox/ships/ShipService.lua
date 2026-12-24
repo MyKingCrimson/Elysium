@@ -1,0 +1,457 @@
+--!strict
+-- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
+-- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .takeHelm, .riderAt(player), signals .OilDropped, .Sunk.
+
+local Players = game:GetService("Players")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+local RunService = game:GetService("RunService")
+local ServerStorage = game:GetService("ServerStorage")
+
+local Ships = ReplicatedStorage:WaitForChild("Ships")
+local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
+local ShipWorld = require(Ships:WaitForChild("ShipWorld")) :: any
+local ShipCaptain = require(Ships:WaitForChild("ShipCaptain")) :: any
+local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+
+local Net = ShipConfig.Net
+local HELM_REACH = 9 -- studs in ship space from the wheel
+local ASKS = 8 -- requests a second, per player, besides the input stream
+local NORTH_EDGE = 20000 -- the sea's southern edge for ships (SEA-CONTRACT)
+
+local ShipService = {}
+local oil = Instance.new("BindableEvent")
+local sunk = Instance.new("BindableEvent")
+ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId)
+ShipService.Sunk = sunk.Event -- (shipId, hullId, x, z, byShipId?)
+
+local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
+local windNow = { x = 0, z = -1, strength = 1 }
+local world: any
+local remotes: { [string]: any } = {}
+local aboard: { [Player]: { ship: number, x: number, y: number, z: number, at: number } } = {}
+local budget: { [Player]: { left: number, at: number } } = {}
+local stamp: { [number]: number } = {} -- ship id -> how old the helm's last input was on arrival
+local lastHitBy: { [number]: number } = {}
+
+-- The prevailing wind is the same number on every machine (attributes set by WeatherService); gusts are only for the eye.
+local function wind(): any
+	local a = math.rad(ReplicatedStorage:GetAttribute("W_WindAngle") or 20)
+	windNow.x, windNow.z = math.cos(a), math.sin(a)
+	return windNow
+end
+
+local function remote(class: string, name: string, folder: Instance): any
+	local r = Instance.new(class)
+	r.Name = name
+	r.Parent = folder
+	remotes[name] = r
+	return r
+end
+
+local function rootOf(player: Player): BasePart?
+	local char = player.Character
+	return char and char:FindFirstChild("HumanoidRootPart") :: BasePart?
+end
+
+local function eachNear(ship: any, fn: (Player) -> ())
+	for _, player in Players:GetPlayers() do
+		local root = rootOf(player)
+		if root then
+			local dx, dz = root.Position.X - ship.state.x, root.Position.Z - ship.state.z
+			if dx * dx + dz * dz < Net.Interest * Net.Interest then
+				fn(player)
+			end
+		end
+	end
+end
+
+local function tell(ship: any, name: string, ...)
+	local args = table.pack(...)
+	eachNear(ship, function(player)
+		remotes.Event:FireClient(player, name, table.unpack(args, 1, args.n))
+	end)
+end
+
+local function describe(ship: any): { [string]: any }
+	local d = ship.damage
+	return {
+		id = ship.id, hull = ship.hull, owner = ship.owner and ship.owner.UserId or 0, helm = ship.helm and ship.helm.UserId or 0,
+		npc = ship.captain ~= nil, health = d.health, maxHealth = d.maxHealth, sinkingAt = d.sinkingAt, state = ShipSim.pack(ship.state),
+	}
+end
+
+---------------------------------------------------------------------- what the world tells us
+
+local function give(player: Player, id: string, n: number)
+	local hook = ServerStorage:FindFirstChild("GiveItem") :: BindableFunction?
+	if hook then
+		local ok, why = pcall(function()
+			return hook:Invoke(player, id, n)
+		end)
+		if not ok then
+			warn("ShipService: salvage not given:", why)
+		end
+	end
+end
+
+local on: { [string]: (...any) -> () } = {}
+function on.spawned(ship)
+	remotes.Event:FireAllClients("spawned", describe(ship))
+end
+function on.removed(ship, why)
+	stamp[ship.id], lastHitBy[ship.id] = nil, nil
+	for player, a in aboard do
+		if a.ship == ship.id then
+			aboard[player] = nil
+		end
+	end
+	remotes.Event:FireAllClients("removed", ship.id, why)
+end
+-- a volley is one message: every client works out the same bolts from the ship's pose and the seed
+function on.fired(ship, battery, yaw, pitch, seed, weapon)
+	tell(ship, "fired", ship.id, battery, yaw, pitch, seed, weapon, ShipSim.pack(ship.state))
+	if weapon == "OilCask" then
+		local s = ship.state
+		oil:Fire(s.x, s.z, math.max(0, Sea.depth(s.x, s.z, s.t)), ShipConfig.weapon(weapon).burn, ship.id)
+	end
+end
+function on.hit(ship, section, x, y, z, taken, shot, t, from)
+	lastHitBy[ship.id] = from
+	tell(ship, "hit", ship.id, section, x, y, z, math.round(taken), shot.weapon, shot.born)
+end
+function on.splash(_x, _z, _shot) end -- each client sees its own splash
+function on.rammed(a, b, closing)
+	tell(a, "rammed", a.id, b.id, math.round(closing))
+end
+function on.wave(ship, taken)
+	tell(ship, "wave", ship.id, math.round(taken))
+end
+function on.crippled(ship)
+	tell(ship, "crippled", ship.id)
+end
+function on.sinking(ship, by)
+	tell(ship, "sinking", ship.id, ship.damage.sinkingAt)
+	sunk:Fire(ship.id, ship.hull, ship.state.x, ship.state.z, by or lastHitBy[ship.id])
+end
+function on.lashed(a, b)
+	tell(a, "lashed", a.id, b.id)
+end
+function on.unlashed(a, b)
+	tell(a, "unlashed", a.id, b and b.id)
+end
+function on.claimed(a, b, choice)
+	tell(a, "claimed", a.id, b.id, choice)
+	if choice == "salvage" and a.owner then
+		local tier = ShipConfig.hull(b.hull).tier
+		give(a.owner, "WhaleOil", 1 + tier)
+		give(a.owner, "Iron", 3 * tier)
+		give(a.owner, "ClothWrap", 2 * tier)
+	end
+end
+
+---------------------------------------------------------------------- what clients ask
+
+local function allowed(player: Player): boolean
+	local b = budget[player]
+	local now = os.clock()
+	if not b then
+		b = { left = ASKS, at = now }
+		budget[player] = b
+	end
+	b.left = math.min(ASKS, b.left + (now - b.at) * ASKS)
+	b.at = now
+	if b.left < 1 then
+		return false
+	end
+	b.left -= 1
+	return true
+end
+
+local function shipOf(player: Player): any
+	local a = aboard[player]
+	return a and world.ships[a.ship] or nil
+end
+
+function ShipService.takeHelm(player: Player, id: number): (boolean, string?)
+	local ship = world.ships[id]
+	local a = aboard[player]
+	if not ship or not a or a.ship ~= id then
+		return false, "not aboard"
+	end
+	local w = ShipDeck.wheel(ship.hull)
+	if (Vector3.new(a.x, a.y, a.z) - Vector3.new(w.x, a.y, w.z)).Magnitude > HELM_REACH then
+		return false, "too far from the wheel"
+	end
+	local ok, why = world:setHelm(id, player)
+	if ok then
+		tell(ship, "helm", id, player.UserId)
+	end
+	return ok, why
+end
+
+local ask: { [string]: (Player, ...any) -> (boolean, string?) } = {}
+function ask.helm(player, id)
+	return ShipService.takeHelm(player, id)
+end
+function ask.leave(player)
+	local ship = shipOf(player)
+	if ship and ship.helm == player then
+		world:setHelm(ship.id, nil)
+		tell(ship, "helm", ship.id, 0)
+	end
+	return true, nil
+end
+function ask.fire(player, battery, yaw, pitch, weapon)
+	local ship = shipOf(player)
+	if not ship then
+		return false, "not aboard"
+	end
+	local shots, why = world:fire(ship.id, player, battery, yaw, pitch, weapon)
+	return shots ~= nil, why
+end
+function ask.lash(player, targetId)
+	local ship = shipOf(player)
+	if not ship or type(targetId) ~= "number" then
+		return false, "not aboard"
+	end
+	return world:lash(ship.id, targetId, player)
+end
+function ask.claim(player, choice)
+	local ship = shipOf(player)
+	if not ship or type(choice) ~= "string" then
+		return false, "not aboard"
+	end
+	return world:claim(ship.id, player, choice)
+end
+function ask.list(player)
+	for _, ship in world.ships do
+		remotes.Event:FireClient(player, "spawned", describe(ship))
+	end
+	return true, nil
+end
+
+local function onAsk(player: Player, what: any, ...)
+	local fn = type(what) == "string" and ask[what]
+	if not fn or not allowed(player) then
+		return
+	end
+	local ok, why = fn(player, ...)
+	if not ok then
+		remotes.Event:FireClient(player, "refused", what, why)
+	end
+end
+
+local function onInput(player: Player, sail: any, rudder: any, brace: any, at: any)
+	local ship = shipOf(player)
+	if ship and world:input(ship.id, player, sail, rudder, brace) and type(at) == "number" and at == at then
+		stamp[ship.id] = math.clamp(workspace:GetServerTimeNow() - at, 0, 1)
+	end
+end
+
+-- A sailor's place on the deck, in ship space. The client carries its own body; here it is only checked and passed on.
+local function onRider(player: Player, id: any, x: any, y: any, z: any, yaw: any)
+	if id == nil then
+		aboard[player] = nil
+		return
+	end
+	local ship = type(id) == "number" and world.ships[id]
+	if not ship or type(x) ~= "number" or type(y) ~= "number" or type(z) ~= "number" or type(yaw) ~= "number" or yaw ~= yaw then
+		return
+	end
+	local now = os.clock()
+	local a = aboard[player]
+	if a and a.ship == id then
+		if not ShipDeck.believable(ship.hull, x, y, z, a.x, a.y, a.z, now - a.at) then
+			return
+		end
+	elseif not ShipDeck.aboard(ship.hull, x, y, z) then
+		return
+	else
+		-- coming aboard: the body must really be there, within what lag can explain
+		local root = rootOf(player)
+		local px, _, pz = ShipSim.toWorld(ship.state, x, y, z)
+		if not root or (Vector3.new(px, 0, pz) - root.Position * Vector3.new(1, 0, 1)).Magnitude > 40 then
+			return
+		end
+	end
+	aboard[player] = { ship = id, x = x, y = y, z = z, at = now }
+	eachNear(ship, function(other)
+		if other ~= player then
+			remotes.Rider:FireClient(other, player.UserId, id, x, y, z, yaw)
+		end
+	end)
+end
+
+---------------------------------------------------------------------- the clock
+
+local sinceState = 0
+local function beat(dt: number)
+	world:step(workspace:GetServerTimeNow())
+	sinceState += dt
+	if sinceState < 1 / Net.StateHz then
+		return
+	end
+	sinceState = 0
+	for id, ship in world.ships do
+		if ship.state.z > NORTH_EDGE then
+			ship.state.z = NORTH_EDGE
+			ship.state.u *= 0.5
+		end
+		local d, m, i = ship.damage, ship.state.mods, ship.input
+		local packed = ShipSim.pack(ship.state)
+		eachNear(ship, function(player)
+			remotes.State:FireClient(player, id, packed, stamp[id] or 0, d.health, d.sails, d.openUntil, m.sails, m.speed, m.turn, m.drag, i.sail, i.rudder, i.brace)
+		end)
+	end
+end
+
+---------------------------------------------------------------------- for other systems
+
+export type SpawnOpts = { owner: Player?, npc: boolean?, stats: { [string]: number }?, home: any? }
+function ShipService.spawn(hullId: string, position: Vector3, yaw: number, opts: SpawnOpts?): any
+	local o: any = opts or {}
+	local captain = o.npc and ShipCaptain.new(world, { home = o.home }) or nil
+	return world:spawn(hullId, position.X, position.Z, yaw, workspace:GetServerTimeNow(), { owner = o.owner, captain = captain, stats = o.stats })
+end
+
+function ShipService.near(x: number, z: number, radius: number): { any }
+	return world:near(x, z, radius)
+end
+
+function ShipService.pose(id: number): (number?, number?, number?, number?, number?, number?)
+	local ship = world.ships[id]
+	if not ship then
+		return nil, nil, nil, nil, nil, nil
+	end
+	local s = ship.state
+	return s.x, s.y, s.z, s.yaw, s.pitch, s.roll
+end
+
+function ShipService.toShip(id: number, x: number, y: number, z: number): (number, number, number)
+	return ShipSim.toShip(world.ships[id].state, x, y, z)
+end
+
+function ShipService.toWorld(id: number, x: number, y: number, z: number): (number, number, number)
+	return ShipSim.toWorld(world.ships[id].state, x, y, z)
+end
+
+function ShipService.damage(id: number, hit: any): any
+	return world:strike(id, hit)
+end
+
+function ShipService.push(id: number, ix: number, iy: number, iz: number, x: number?, _y: number?, z: number?)
+	world:push(id, ix, iy, iz, x, z)
+end
+
+function ShipService.hold(id: number, holder: any, slow: number, seconds: number)
+	world:hold(id, holder, slow, seconds)
+end
+
+function ShipService.release(id: number, holder: any)
+	world:release(id, holder)
+end
+
+-- Which ship a player stands on and where, for hit checks between two sailors on one deck.
+function ShipService.riderAt(player: Player): (number?, Vector3?)
+	local a = aboard[player]
+	if not a then
+		return nil, nil
+	end
+	return a.ship, Vector3.new(a.x, a.y, a.z)
+end
+
+-- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list
+local function admin(op: string, player: Player, args: any): any
+	if op == "catalog" then
+		local list = {}
+		for _, id in ShipConfig.HullOrder do
+			local h = ShipConfig.hull(id)
+			table.insert(list, { id = id, name = h.name, length = h.length, tier = h.tier })
+		end
+		return list
+	end
+	local root = rootOf(player)
+	if not root then
+		return { ok = false, msg = "You have no character." }
+	end
+	local p = root.Position
+	if op == "spawn" then
+		local id = type(args) == "table" and args.id
+		if not ShipConfig.Hulls[id] then
+			return { ok = false, msg = "No such ship." }
+		end
+		local look = root.CFrame.LookVector
+		local yaw = math.atan2(-look.X, -look.Z)
+		local hull = ShipConfig.hull(id)
+		local t = workspace:GetServerTimeNow()
+		-- the first place ahead with water under the keel
+		for gap = hull.length * 0.7, 700, 20 do
+			local at = p + Vector3.new(look.X, 0, look.Z).Unit * (gap + (args.foe and 200 or 0))
+			if Sea.depth(at.X, at.Z, t) > hull.draft + 4 then
+				ShipService.spawn(id, at, yaw + math.pi / 2, { owner = not args.foe and player or nil, npc = args.foe, home = args.foe and { x = at.X, z = at.Z, radius = 400 } or nil })
+				return { ok = true, msg = hull.name .. (args.foe and " (foe)" or "") .. " lies ahead of you." }
+			end
+		end
+		return { ok = false, msg = "No deep water ahead. Stand on a pier or beach and face the sea." }
+	end
+	local ship = shipOf(player)
+	if op == "clear" then
+		local n = 0
+		for id in table.clone(world.ships) do
+			world:remove(id, "admin")
+			n += 1
+		end
+		return { ok = true, msg = ("Removed %d ships."):format(n) }
+	elseif not ship then
+		return { ok = false, msg = "Stand on a ship first." }
+	elseif op == "hit" then
+		world:strike(ship.id, { amount = ship.damage.maxHealth * 0.25, kind = "tail", x = p.X, y = p.Y, z = p.Z })
+		return { ok = true, msg = "A quarter of her hull is gone." }
+	elseif op == "mend" then
+		require(Ships.ShipDamage :: any).repair(ship.damage, 1)
+		return { ok = true, msg = "She is whole again." }
+	end
+	return { ok = false, msg = "Unknown ship tool." }
+end
+
+function ShipService.start()
+	if world then
+		return
+	end
+	local folder = Instance.new("Folder")
+	folder.Name = "ShipRemotes"
+	remote("RemoteEvent", "Ask", folder)
+	remote("RemoteEvent", "Event", folder)
+	remote("UnreliableRemoteEvent", "Input", folder)
+	remote("UnreliableRemoteEvent", "State", folder)
+	remote("UnreliableRemoteEvent", "Rider", folder)
+	world = ShipWorld.new(sea, wind, function(name, ...)
+		local fn = on[name]
+		if fn then
+			fn(...)
+		end
+	end)
+	remotes.Ask.OnServerEvent:Connect(onAsk)
+	remotes.Input.OnServerEvent:Connect(onInput)
+	remotes.Rider.OnServerEvent:Connect(onRider)
+	folder.Parent = ReplicatedStorage
+	Players.PlayerRemoving:Connect(function(player)
+		world:ownerLeft(player)
+		aboard[player], budget[player] = nil, nil
+	end)
+	Players.PlayerAdded:Connect(function(player)
+		world:ownerBack(player, function(old)
+			return old ~= nil and old.UserId == player.UserId
+		end)
+	end)
+	local hook = Instance.new("BindableFunction")
+	hook.Name = "ShipAdmin"
+	hook.OnInvoke = admin
+	hook.Parent = ServerStorage
+	RunService.Heartbeat:Connect(beat)
+end
+
+return ShipService

@@ -1,0 +1,535 @@
+--!strict
+-- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
+-- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
+-- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
+--
+-- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
+-- the offline tests play whole fights on the same code the server runs.
+
+local ShipConfig = require("./ShipConfig")
+local ShipSim = require("./ShipSim")
+local ShipGunnery = require("./ShipGunnery")
+local ShipDamage = require("./ShipDamage")
+
+local Combat, Net, Sim = ShipConfig.Combat, ShipConfig.Net, ShipConfig.Sim
+local clamp, abs, sqrt, min, max = math.clamp, math.abs, math.sqrt, math.min, math.max
+
+export type Who = any -- a Player on the server, a plain name offline
+export type Ship = {
+	id: number, hull: string, state: ShipSim.State, damage: ShipDamage.Damage,
+	owner: Who?, helm: Who?, crew: { [Who]: boolean }, captain: ((Ship, number) -> ())?,
+	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
+	still: boolean, lashed: number?, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
+}
+export type Flying = { shot: ShipGunnery.Shot, from: number }
+export type World = any
+
+local ShipWorld = {}
+ShipWorld.__index = ShipWorld
+
+local LONGEST = 5 -- seconds a bolt lives if it meets nothing
+
+function ShipWorld.new(sea: ShipSim.Sea, wind: () -> ShipSim.Wind, emit: (name: string, ...any) -> ()): World
+	return setmetatable({ sea = sea, wind = wind, emit = emit, ships = {}, shots = {}, nextId = 1, t = nil }, ShipWorld)
+end
+
+function ShipWorld.spawn(self: World, hullId: string, x: number, z: number, yaw: number, t: number, opts: any?): Ship
+	local o = opts or {}
+	local state = ShipSim.new(hullId, x, z, yaw, self.t or t)
+	state.y = self.sea.height(x, z, state.t)
+	local ship: Ship = {
+		id = self.nextId, hull = hullId, state = state, damage = ShipDamage.new(hullId, o.stats),
+		owner = o.owner, helm = nil, crew = {}, captain = o.captain,
+		input = { sail = 0, rudder = 0, brace = false }, ready = {}, holds = {},
+		still = false, lashed = nil, ramAt = -10, waveAt = -10, left = nil, stats = o.stats or {},
+	}
+	self.nextId += 1
+	self.ships[ship.id] = ship
+	self.emit("spawned", ship)
+	return ship
+end
+
+function ShipWorld.remove(self: World, id: number, why: string)
+	local ship = self.ships[id]
+	if not ship then
+		return
+	end
+	self:unlash(id)
+	self.ships[id] = nil
+	self.emit("removed", ship, why)
+end
+
+---------------------------------------------------------------------- the helm
+
+-- who = nil frees the wheel. Only the owner's crew takes it, and a captured or sinking ship has no helm.
+function ShipWorld.setHelm(self: World, id: number, who: Who?): (boolean, string?)
+	local ship = self.ships[id]
+	if not ship then
+		return false, "gone"
+	end
+	if who == nil then
+		ship.helm = nil
+		ship.input.rudder, ship.input.brace = 0, false -- the sails stay as they are; the wheel comes back to the middle
+		return true, nil
+	end
+	if ship.damage.sinkingAt then
+		return false, "sinking"
+	end
+	if ship.helm and ship.helm ~= who then
+		return false, "taken"
+	end
+	if ship.owner ~= who and not ship.crew[who] then
+		return false, "not crew"
+	end
+	ship.helm = who
+	return true, nil
+end
+
+local function number(v: any): boolean
+	return type(v) == "number" and v == v and abs(v) < 1e6
+end
+
+-- Everything a client may say about how the ship moves. Anything odd is dropped.
+function ShipWorld.input(self: World, id: number, who: Who, sail: any, rudder: any, brace: any): boolean
+	local ship = self.ships[id]
+	if not ship or ship.helm ~= who or not number(sail) or not number(rudder) then
+		return false
+	end
+	ship.input.sail = clamp(math.round(sail), 0, 3)
+	ship.input.rudder = clamp(rudder, -1, 1)
+	ship.input.brace = brace == true
+	return true
+end
+
+---------------------------------------------------------------------- weapons
+
+-- battery: a key of the hull's batteries. yaw and pitch: the aim in the ship's own space. Returns the volley or nil and why not.
+function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: any, pitch: any, weapon: string?): (any, string?)
+	local ship = self.ships[id]
+	if not ship or type(battery) ~= "string" or not number(yaw) or not number(pitch) then
+		return nil, "bad request"
+	end
+	local b = ShipConfig.hull(ship.hull).batteries[battery]
+	if not b then
+		return nil, "no such battery"
+	end
+	if who and ship.helm ~= who then
+		return nil, "not at the wheel"
+	end
+	if ship.damage.sinkingAt or ship.lashed or ship.damage.crippled and not ship.owner then
+		return nil, "out of the fight"
+	end
+	if ship.input.brace then
+		return nil, "bracing"
+	end
+	local t = ship.state.t
+	if t < (ship.ready[battery] or 0) - Net.FireTolerance then
+		return nil, "loading"
+	end
+	if not ShipGunnery.allowed(ship.hull, battery, yaw, pitch) then
+		return nil, "outside the arc"
+	end
+	local kind = weapon == "OilBolt" and (battery == "port" or battery == "starboard") and "OilBolt" or b.weapon
+	local w = ShipConfig.weapon(kind)
+	ship.ready[battery] = t + w.reload * (ship.stats.reload or 1)
+	local seed = math.floor(t * 30) % 100000 + ship.id
+	local shots = ShipGunnery.volley(ship.state, battery, yaw, pitch, seed, kind)
+	for _, shot in shots do
+		table.insert(self.shots, { shot = shot, from = ship.id })
+	end
+	self.emit("fired", ship, battery, yaw, pitch, seed, kind, shots)
+	return shots
+end
+
+local function hurt(self: World, ship: Ship, hit: ShipDamage.Hit, by: number?): number
+	local d = ship.damage
+	local wasCrippled, wasSinking = d.crippled, d.sinkingAt
+	hit.brace = ship.state.brace
+	local taken = ShipDamage.hit(d, hit, ship.state.t)
+	if d.crippled and not wasCrippled then
+		self.emit("crippled", ship, by)
+	end
+	if d.sinkingAt and not wasSinking then
+		self:setHelm(ship.id, nil)
+		self:unlash(ship.id)
+		self.emit("sinking", ship, by)
+	end
+	return taken
+end
+
+local function flyShots(self: World, t0: number, t1: number)
+	local shots = self.shots
+	for i = #shots, 1, -1 do
+		local f = shots[i]
+		local p = f.shot
+		local over = t1 - p.born > LONGEST
+		if not over and t1 > p.born then
+			local x, y, z = ShipGunnery.at(p, t1)
+			for id, ship in self.ships do
+				local reach = ShipConfig.hull(ship.hull).length * 0.5 + 14
+				if id ~= f.from and abs(ship.state.x - x) < reach and abs(ship.state.z - z) < reach then
+					local section, sx, sy, sz, k = ShipGunnery.hitShip(p, max(t0, p.born), t1, ship.state)
+					if section then
+						local w = ShipConfig.weapon(p.weapon)
+						local from = self.ships[f.from]
+						local taken = hurt(self, ship, {
+							amount = w.damage * (from and from.stats.damage or 1), kind = w.kind == "tether" and "harpoon" or w.burn and "fire" or "bolt",
+							section = section, sail = w.sailDamage, burn = w.burn,
+						}, f.from)
+						self.emit("hit", ship, section, sx, sy, sz, taken, p, t0 + (t1 - t0) * k, f.from)
+						over = true
+						break
+					end
+				end
+			end
+			if not over and y < self.sea.height(x, z, t1) then
+				self.emit("splash", x, z, p, t1)
+				over = true
+			end
+		end
+		if over then
+			shots[i] = shots[#shots]
+			shots[#shots] = nil
+		end
+	end
+end
+
+---------------------------------------------------------------------- hull against hull
+
+-- Ships are three circles along the keel: cheap, and right enough for a shove or a ram.
+local function circles(s: ShipSim.State, hull: ShipConfig.Hull, i: number): (number, number, number)
+	local fx, fz = ShipSim.forward(s.yaw)
+	local along = (i - 2) * hull.length * 0.33
+	return s.x + fx * along, s.z + fz * along, hull.beam * 0.52
+end
+
+local function touch(self: World, a: Ship, b: Ship)
+	local ha, hb = ShipConfig.hull(a.hull), ShipConfig.hull(b.hull)
+	local dx, dz = b.state.x - a.state.x, b.state.z - a.state.z
+	local far = (ha.length + hb.length) * 0.5
+	if dx * dx + dz * dz > far * far then
+		return
+	end
+	local deepest, nx, nz, at = 0, 0, 0, 0
+	for i = 1, 3 do
+		local ax, az, ar = circles(a.state, ha, i)
+		for k = 1, 3 do
+			local bx, bz, br = circles(b.state, hb, k)
+			local ox, oz = bx - ax, bz - az
+			local d = sqrt(ox * ox + oz * oz)
+			local over = ar + br - d
+			if over > deepest and d > 0.01 then
+				deepest, nx, nz, at = over, ox / d, oz / d, k
+			end
+		end
+	end
+	if deepest <= 0 then
+		return
+	end
+	local ma, mb = ha.mass, hb.mass
+	local share = mb / (ma + mb)
+	a.state.x -= nx * deepest * share
+	a.state.z -= nz * deepest * share
+	b.state.x += nx * deepest * (1 - share)
+	b.state.z += nz * deepest * (1 - share)
+	local fax, faz = ShipSim.forward(a.state.yaw)
+	local fbx, fbz = ShipSim.forward(b.state.yaw)
+	local va, vb = (fax * nx + faz * nz) * a.state.u, (fbx * nx + fbz * nz) * b.state.u
+	local closing = va - vb
+	if closing <= 0 then
+		return
+	end
+	-- the one that points at the other and brings the speed is the rammer
+	local rammer, target, sign = a, b, 1
+	if -(fbx * nx + fbz * nz) * b.state.u > va then
+		rammer, target, sign = b, a, -1
+	end
+	local t = a.state.t
+	if t - rammer.ramAt > 1.5 and closing > Combat.RamFrom and not a.lashed and not b.lashed then
+		rammer.ramAt = t
+		local dealt, back = ShipDamage.ram(closing, rammer.stats.ram or 1)
+		local section = at == 1 and "stern" or at == 3 and "bow" or "waist"
+		hurt(self, target, { amount = dealt, kind = "ram", section = section }, rammer.id)
+		hurt(self, rammer, { amount = back, kind = "ram", section = "bow" }, target.id)
+		self.emit("rammed", rammer, target, closing)
+		target.state.vr += sign * clamp(closing * 0.012, 0, 0.5)
+	end
+	a.state.u -= (fax * nx + faz * nz) * closing * share * 0.9
+	b.state.u += (fbx * nx + fbz * nz) * closing * (1 - share) * 0.9
+end
+
+---------------------------------------------------------------------- one step of the whole sea
+
+local mods: { [string]: number } = {}
+
+local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
+	local s, d = ship.state, ship.damage
+	if ship.captain and not d.sinkingAt and not d.crippled then
+		ship.captain(ship, s.t)
+	end
+	ShipDamage.mods(d, mods)
+	local slow = 0
+	for holder, h in ship.holds do
+		if h.till < s.t then
+			ship.holds[holder] = nil
+		else
+			slow = max(slow, h.slow)
+		end
+	end
+	local m = s.mods
+	m.sails, m.drag = mods.sails, mods.drag
+	m.speed, m.turn = mods.speed * (1 - slow), mods.turn * (1 - slow)
+	if d.sinkingAt then
+		-- she settles by the stern, no longer steered and no longer lifted
+		local k = clamp((s.t - d.sinkingAt) / Combat.SinkTime, 0, 1)
+		ship.input.sail, ship.input.rudder, ship.input.brace = 0, 0, false
+		ShipSim.step(s, ship.input, self.sea, wind, dt)
+		local down = ShipWorld.sunk(ship.hull, k)
+		s.y = self.sea.height(s.x, s.z, s.t) - down
+		s.pitch += (0.32 * k - s.pitch) * dt * 0.6
+		s.vy = 0
+		return
+	end
+	if ship.lashed then
+		ship.input.sail, ship.input.rudder, ship.input.brace = 0, 0, false
+	end
+	if ship.still then
+		s.t += dt
+		return
+	end
+	ShipSim.step(s, ship.input, self.sea, wind, dt)
+	ShipDamage.tick(d, dt, s.t)
+
+	-- a breaking wave square on the side
+	if s.t - ship.waveAt > 3 then
+		local hull = ShipConfig.hull(ship.hull)
+		local fx, fz = ShipSim.forward(s.yaw)
+		local r = hull.beam
+		local gx = (self.sea.height(s.x + r, s.z, s.t) - self.sea.height(s.x - r, s.z, s.t)) / (2 * r)
+		local gz = (self.sea.height(s.x, s.z + r, s.t) - self.sea.height(s.x, s.z - r, s.t)) / (2 * r)
+		local slope = sqrt(gx * gx + gz * gz)
+		if slope > Combat.WaveFrom then
+			ship.waveAt = s.t
+			local bearing = abs(gx * -fz + gz * fx) / slope
+			local taken = ShipDamage.wave(d, slope, bearing, s.brace, s.t)
+			if taken > 0 then
+				self.emit("wave", ship, taken, bearing)
+			end
+		end
+	end
+end
+
+-- studs a sinking hull has gone down, by the share of the sinking that is over: slow, then quick
+function ShipWorld.sunk(hullId: string, k: number): number
+	local hull = ShipConfig.hull(hullId)
+	return (hull.deck + hull.length * 0.75) * k * k
+end
+
+-- Brings the world up to `now` in fixed steps. Returns the number of steps done.
+function ShipWorld.step(self: World, now: number): number
+	local dt = Sim.Step
+	if not self.t then
+		self.t = math.floor(now / dt) * dt
+		for _, ship in self.ships do
+			ship.state.t = self.t
+		end
+	end
+	local steps = min(math.floor((now - self.t) / dt), Sim.MaxSteps * 5)
+	for _ = 1, steps do
+		local wind = self.wind()
+		for _, ship in self.ships do
+			stepShip(self, ship, wind, dt)
+		end
+		flyShots(self, self.t, self.t + dt)
+		for id, a in self.ships do
+			for id2, b in self.ships do
+				if id2 > id and not a.damage.sinkingAt and not b.damage.sinkingAt then
+					touch(self, a, b)
+				end
+			end
+		end
+		self.t += dt
+		for id, ship in self.ships do
+			local d = ship.damage
+			if d.sinkingAt and self.t - d.sinkingAt > Combat.SinkTime then
+				self:remove(id, "sunk")
+			elseif ship.left and self.t - max(ship.left, d.lastHit) > Combat.CombatHold and not ship.helm then
+				self:remove(id, "harbour")
+			end
+		end
+	end
+	if now - self.t > 1 then -- the server stood still: do not try to catch up
+		self.t = math.floor(now / dt) * dt
+		for _, ship in self.ships do
+			ship.state.t = self.t
+		end
+	end
+	return steps
+end
+
+---------------------------------------------------------------------- for the sea and the leviathans
+
+function ShipWorld.near(self: World, x: number, z: number, radius: number): { any }
+	local list = {}
+	for id, ship in self.ships do
+		local s = ship.state
+		local dx, dz = s.x - x, s.z - z
+		if dx * dx + dz * dz <= radius * radius then
+			local hull = ShipConfig.hull(ship.hull)
+			table.insert(list, {
+				id = id, hull = ship.hull, x = s.x, z = s.z, yaw = s.yaw, speed = s.u, length = hull.length, beam = hull.beam,
+				crew = ship.crew, owner = ship.owner,
+				noise = clamp((0.15 + 0.25 * s.sail + (s.t - ship.damage.lastHit < 10 and 0.3 or 0)) * (ship.stats.noise or 1), 0, 1),
+			})
+		end
+	end
+	return list
+end
+
+-- A beast, a wave or a rock strikes a ship at a world place.
+function ShipWorld.strike(self: World, id: number, hit: { amount: number, kind: string, x: number?, y: number?, z: number? }): any
+	local ship = self.ships[id]
+	if not ship then
+		return nil
+	end
+	local section = "waist"
+	if hit.x and hit.z then
+		local _, _, pz = ShipSim.toShip(ship.state, hit.x, hit.y or ship.state.y, hit.z)
+		for _, box in ShipConfig.hull(ship.hull).sections do
+			if pz >= box.min.z and pz <= box.max.z then
+				section = box.id
+			end
+		end
+	end
+	local taken = hurt(self, ship, { amount = hit.amount, kind = hit.kind, section = section }, nil)
+	return { section = section, taken = taken, crippled = ship.damage.crippled, sunk = ship.damage.sinkingAt ~= nil }
+end
+
+-- A knock in studs/s for a ship of mass 10; lighter ships fly further.
+function ShipWorld.push(self: World, id: number, ix: number, iy: number, iz: number, x: number?, z: number?)
+	local ship = self.ships[id]
+	if not ship then
+		return
+	end
+	local s = ship.state
+	local k = min(10 / ShipConfig.hull(ship.hull).mass, 4)
+	local fx, fz = ShipSim.forward(s.yaw)
+	s.u += (ix * fx + iz * fz) * k
+	s.w += (ix * -fz + iz * fx) * k
+	s.vy += iy * k
+	if x and z then
+		local ox, oz = x - s.x, z - s.z
+		s.r += clamp((oz * ix - ox * iz) * k * 0.0004, -0.6, 0.6)
+	end
+	s.vr += clamp((ix * -fz + iz * fx) * k * -0.01, -0.5, 0.5)
+end
+
+function ShipWorld.hold(self: World, id: number, holder: any, slow: number, seconds: number)
+	local ship = self.ships[id]
+	if ship then
+		ship.holds[holder] = { slow = clamp(slow, 0, 1), till = ship.state.t + seconds }
+	end
+end
+
+function ShipWorld.release(self: World, id: number, holder: any)
+	local ship = self.ships[id]
+	if ship then
+		ship.holds[holder] = nil
+	end
+end
+
+---------------------------------------------------------------------- boarding
+
+-- Lines over the rail. The target must be crippled, close, and at nearly the same speed.
+function ShipWorld.lash(self: World, id: number, targetId: number, who: Who): (boolean, string?)
+	local a, b = self.ships[id], self.ships[targetId]
+	if not a or not b or a == b then
+		return false, "gone"
+	end
+	if a.helm ~= who then
+		return false, "not at the wheel"
+	end
+	if a.lashed or b.lashed or a.damage.sinkingAt or b.damage.sinkingAt then
+		return false, "busy"
+	end
+	if not b.damage.crippled then
+		return false, "still fighting"
+	end
+	local sa, sb = a.state, b.state
+	-- from hull to hull: the target's middle in our space, less both half beams; alongside, not bow to bow
+	local px, _, pz = ShipSim.toShip(sa, sb.x, sa.y, sb.z)
+	local ha, hb = ShipConfig.hull(a.hull), ShipConfig.hull(b.hull)
+	if abs(px) - (ha.beam + hb.beam) * 0.5 > Combat.BoardRange or abs(pz) > (ha.length + hb.length) * 0.35 then
+		return false, "too far"
+	end
+	if abs(sa.u - sb.u) > Combat.BoardSpeed then
+		return false, "too fast"
+	end
+	a.lashed, b.lashed = targetId, id
+	self.emit("lashed", a, b)
+	return true, nil
+end
+
+function ShipWorld.unlash(self: World, id: number)
+	local a = self.ships[id]
+	local other = a and a.lashed and self.ships[a.lashed]
+	if a and a.lashed then
+		a.lashed, a.still = nil, false
+		if other then
+			other.lashed, other.still = nil, false
+		end
+		self.emit("unlashed", a, other)
+	end
+end
+
+-- After the fight on deck is won. choice: "salvage" (her hold, and she sinks), "mend" (her timbers for ours, and she sinks), "spare" (lose nothing, gain a name).
+function ShipWorld.claim(self: World, id: number, who: Who, choice: string): (boolean, string?)
+	local a = self.ships[id]
+	local b = a and a.lashed and self.ships[a.lashed]
+	if not a or not b or a.helm ~= who and a.owner ~= who then
+		return false, "nothing to claim"
+	end
+	if choice ~= "salvage" and choice ~= "mend" and choice ~= "spare" then
+		return false, "bad request"
+	end
+	self:unlash(id)
+	if choice == "mend" then
+		ShipDamage.repair(a.damage, 0.4)
+	elseif choice == "spare" then
+		ShipDamage.repair(b.damage, 0.15)
+	end
+	self.emit("claimed", a, b, choice)
+	if choice ~= "spare" then
+		b.damage.health = 0
+		b.damage.sinkingAt = b.state.t
+		self.emit("sinking", b, id)
+	end
+	return true, nil
+end
+
+---------------------------------------------------------------------- people coming and going
+
+-- The owner's machine is gone. The ship stays CombatHold seconds after its last blow, so nobody saves a ship by pulling the plug.
+function ShipWorld.ownerLeft(self: World, who: Who)
+	for _, ship in self.ships do
+		ship.crew[who] = nil
+		if ship.helm == who then
+			self:setHelm(ship.id, nil)
+		end
+		if ship.owner == who then
+			ship.left = ship.state.t - Combat.CombatHold -- out of a fight she goes home at once
+		end
+	end
+end
+
+function ShipWorld.ownerBack(self: World, who: Who, same: (Who?) -> boolean): Ship?
+	for _, ship in self.ships do
+		if ship.left and same(ship.owner) then
+			ship.left, ship.owner = nil, who
+			return ship
+		end
+	end
+	return nil
+end
+
+return ShipWorld

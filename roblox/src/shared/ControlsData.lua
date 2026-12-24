@@ -115,6 +115,17 @@ ControlsData.Groups = {
 		{ text = "Rein back (at a standstill)", kb = { K.C } },
 		{ text = "Get off", kb = { K.X }, pad = { K.ButtonB } },
 	},
+	{ -- [ElysiumShips]
+		name = "At the wheel",
+		{ text = "More sail, less sail", kb = { K.W, K.S }, pad = { K.DPadUp, K.DPadDown } },
+		{ text = "Turn the wheel", kb = { K.A, K.D }, pad = { "Left stick" } },
+		{ text = "Look: the side you look at is the side that fires", kb = { "Mouse" }, pad = { "Right stick" } },
+		{ text = "Aim closer; fire", kb = { "RMB", "LMB" }, pad = { K.ButtonL2, K.ButtonR2 } },
+		{ text = "Fire oil bolts", kb = { K.R }, pad = { K.ButtonR1 } },
+		{ text = "Brace the crew against bolts and waves", kb = { K.F }, pad = { K.ButtonL1 } },
+		{ text = "Throw the lines at a crippled ship", kb = { K.E }, pad = { K.ButtonX } },
+		{ text = "Leave the wheel", kb = { K.X }, pad = { K.ButtonB } },
+	},
 	{
 		name = "World",
 		{ text = "Use, talk, search a sack", kb = { K.E }, pad = { K.ButtonX } },
