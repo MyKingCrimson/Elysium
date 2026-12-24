@@ -30,8 +30,9 @@ ArmorVisuals.CFG = {
 	TrimMaterial = Enum.Material.Metal,
 	-- [Ring] the Ringbearer's own ring, in studs on a hand one stud wide. Dull on purpose: it is on the sword hand in every fight.
 	BoundRing = {
-		Finger = 0.34, Band = 0.036, Proud = 0.045, -- the band: a round one, sunk into the hand up to how far it stands off
-		Seat = 0.1, Rim = 0.054, Stone = 0.086, Table = 0.07, -- the round setting and its height, the stone and how far its flat top stands off
+		Band = 0.026, Proud = 0.012, -- the band runs flat round the whole hand: how high it is, how far it stands off
+		Seat = 0.1, Rim = 0.034, Stone = 0.086, Table = 0.05, -- the round setting and its height, the stone and how far its flat top stands off
+		Gilt = Color3.fromHex("#94793f"), -- old gilt
 		StoneColor = Color3.fromHex("#bfb294"), StoneMaterial = Enum.Material.SmoothPlastic,
 	},
 	RingLight = { Range = 4, Brightness = 0.8 },
@@ -227,7 +228,7 @@ function build.Boots(ctx, look)
 end
 
 -- [Ring] The one ring nobody can take off: a narrow band with a small cut stone, no light. The stone is the cut gem's mesh.
-local function buildBoundRing(ctx, slotId, place, look)
+local function buildBoundRing(ctx, slotId, place)
 	local hand = ctx.char:FindFirstChild(place.hand)
 	if not (hand and hand:IsA("BasePart")) then return end
 	local k, scale, front = CFG.BoundRing, hand.Size.X, hand.Size.Z / 2
@@ -243,16 +244,15 @@ local function buildBoundRing(ctx, slotId, place, look)
 		w.Part0, w.Part1, w.Parent = hand, p, p
 		return p
 	end
-	local gilt = look.color or Color3.new(0.6, 0.6, 0.6)
-	local band = part(slotId, Vector3.new(k.Band, k.Finger, k.Finger) * scale, at * CFrame.new(0, 0, -front + (k.Finger / 2 - k.Proud) * scale) * CFrame.Angles(0, 0, math.pi / 2), gilt, CFG.TrimMaterial)
-	band.Shape = Enum.PartType.Cylinder
+	local round = Vector3.new(hand.Size.X + 2 * k.Proud * scale, k.Band * scale, hand.Size.Z + 2 * k.Proud * scale)
+	local band = part(slotId, round, hand.CFrame, k.Gilt, CFG.TrimMaterial)
 	band:SetAttribute("Locked", true)
 	local meshes = script.Parent:FindFirstChild("ItemMeshes")
 	local cut = meshes and meshes:FindFirstChild("CutGem_Tint")
 	local deep = k.Stone * (cut and cut.Size.Y / cut.Size.X or 0.7)
 	local stone = part(slotId .. "Gem", Vector3.new(k.Stone, deep, k.Stone) * scale,
 		at * CFrame.new(0, 0, -front - (k.Table - deep / 2) * scale) * CFrame.Angles(-math.pi / 2, 0, 0), k.StoneColor, k.StoneMaterial, cut)
-	local seat = part(slotId .. "Seat", Vector3.new(2 * k.Rim, k.Seat, k.Seat) * scale, at * CFrame.new(0, 0, -front) * CFrame.Angles(0, math.pi / 2, 0), gilt, CFG.TrimMaterial)
+	local seat = part(slotId .. "Seat", Vector3.new(2 * k.Rim, k.Seat, k.Seat) * scale, at * CFrame.new(0, 0, -front) * CFrame.Angles(0, math.pi / 2, 0), k.Gilt, CFG.TrimMaterial)
 	seat.Shape, seat.Parent = Enum.PartType.Cylinder, band
 	band.Parent, stone.Parent = ctx.folder, ctx.folder
 end
@@ -261,7 +261,7 @@ local function buildRing(ctx, slotId, def)
 	local place = CFG.RingPlaces[slotId]
 	if not place then return end
 	local look = def.look or {}
-	if def.locked then return buildBoundRing(ctx, slotId, place, look) end
+	if def.locked then return buildBoundRing(ctx, slotId, place) end
 	local band = piece(ctx, place.hand, V(0.3, 0.12, 1.12), V(place.x, -0.28, 0), look.color or Color3.new(0.6, 0.6, 0.6), CFG.TrimMaterial, nil, slotId)
 	if look.gem then
 		local gem = piece(ctx, place.hand, V(0.22, 0.14, 0.22), V(place.x, -0.28, -0.6), look.gem,
