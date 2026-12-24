@@ -7,8 +7,8 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local Sea = require(here.Sea)
+local Config = require(here:WaitForChild("SeaConfig"))
+local Sea = require(here:WaitForChild("Sea"))
 
 local SeaClock = {}
 SeaClock.Attribute = "SeaDisturb" -- the server's list, as JSON on ReplicatedStorage

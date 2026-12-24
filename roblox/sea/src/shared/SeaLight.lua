@@ -5,7 +5,7 @@
 -- Public: air(hours, hour, sunX, sunY, sunZ, grey) -> Air, shade(air, toEye x3, normal x3, through, glow x3, colour x3, foam, distance) -> r, g, b, cloud(x, z, t) -> 0..1, path(air, toEye x3, distance, x, z, t, cell) -> 0..1
 
 local here = script.Parent :: any
-local LIGHT = require(here.SeaConfig).Light
+local LIGHT = require(here:WaitForChild("SeaConfig")).Light
 
 local SeaLight = {}
 local sqrt, max, min, abs, clamp = math.sqrt, math.max, math.min, math.abs, math.clamp

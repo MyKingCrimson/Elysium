@@ -7,11 +7,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local shared = ReplicatedStorage :: any
-local Config = require(shared.SeaConfig)
-local Sea = require(shared.Sea)
-local SeaClock = require(shared.SeaClock)
-local Theme = require(shared.ElysiumTheme) :: any
-local SeaService = require((script.Parent :: any).SeaService)
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaClock = require(shared:WaitForChild("SeaClock"))
+local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
+local SeaService = require((script.Parent :: any):WaitForChild("SeaService"))
 
 local SeaFinds = {}
 

@@ -1,15 +1,16 @@
 --!strict
 --!native
 -- Purpose: white water lying close round stones, wrecks and hulls: a small ring that rides the surface and climbs a little.
--- Dependencies: Sea, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
+-- Dependencies: Sea, SeaMesh, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
 -- Public: new(folder, lace, level) -> collars; collars:step(now, dt, eye, wakes), collars:destroy()
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
-local Sea = require(shared.Sea)
-local Config = require(shared.SeaConfig)
+local Sea = require(shared:WaitForChild("Sea"))
+local Config = require(shared:WaitForChild("SeaConfig"))
+local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
 local COLLAR, WAKE = Config.Collar, Config.Wake
 local AROUND, RINGS = COLLAR.Around, 5
 local POWER = { 0.95, 0.95, 0.7, 0.35, 0 } -- white water from the stone outward
@@ -52,18 +53,16 @@ local function build(folder: Instance, lace: Content, reach: number): Collar?
 	for _, y in { -reach, reach } do -- specks that keep the box centred while the ring rides the waves
 		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
 	end
-	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		mesh:Destroy()
+	local fixed, part = SeaMesh.finish(mesh, { verts = verts, colors = colors })
+	if not fixed or not part then
 		return nil
 	end
 	part.Name = "Collar"
-	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 	part.DoubleSided = true
 	part.TextureContent = lace
 	part.Transparency = Config.Look.FoamClear
 	part.Parent = folder
-	return { mesh = mesh, part = part, verts = verts, colors = colors, spots = table.create(#verts, Vector3.zero), alphas = table.create(#verts, 0) }
+	return { mesh = fixed, part = part, verts = verts, colors = colors, spots = table.create(#verts, Vector3.zero), alphas = table.create(#verts, 0) }
 end
 
 function SeaCollar.new(folder: Instance, lace: Content, level: number)

@@ -9,10 +9,10 @@ local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 
 local shared = ReplicatedStorage :: any
-local Sea = require(shared.Sea)
-local SeaClock = require(shared.SeaClock)
-local Config = require(shared.SeaConfig)
-local Theme = require(shared.ElysiumTheme) :: any
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaClock = require(shared:WaitForChild("SeaClock"))
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
 local SWIM = Config.Swim
 
 local SeaSwim = {}

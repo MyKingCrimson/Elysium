@@ -22,6 +22,7 @@ MODULES = [("ReplicatedStorage", n, "ModuleScript", f"shared/{n}.lua") for n in 
     ("ServerScriptService", "SeaFinds", "ModuleScript", "server/SeaFinds.lua"),
     ("ServerScriptService", "SeaServer", "Script", "server/SeaServer.server.lua"),
     ("StarterPlayerScripts", "SeaPaint", "ModuleScript", "client/SeaPaint.lua"),
+    ("StarterPlayerScripts", "SeaMesh", "ModuleScript", "client/SeaMesh.lua"),
     ("StarterPlayerScripts", "SeaCollar", "ModuleScript", "client/SeaCollar.lua"),
     ("StarterPlayerScripts", "SeaSpray", "ModuleScript", "client/SeaSpray.lua"),
     ("StarterPlayerScripts", "SeaGlint", "ModuleScript", "client/SeaGlint.lua"),

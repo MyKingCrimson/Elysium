@@ -24,6 +24,6 @@ os.mkdir(tmp + "/run")
 import re
 for f in os.listdir(here + "/src/shared"):
     s = build.read(here, "src/shared", f).replace("local here = script.Parent :: any\n", "")
-    open(f"{tmp}/run/{f}u", "w").write(re.sub(r"require\(here\.(\w+)\)", r'require("./\1")', s))
+    open(f"{tmp}/run/{f}u", "w").write(re.sub(r'require\(here:WaitForChild\("(\w+)"\)\)', r'require("./\1")', s))
 P
 cp "$here/test/install_test.luau" "$tmp/"; "$1" "$tmp/go.luau"; rm -rf "$tmp"

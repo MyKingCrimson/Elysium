@@ -6,8 +6,8 @@
 --         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local Field = require(here.SeaField)
+local Config = require(here:WaitForChild("SeaConfig"))
+local Field = require(here:WaitForChild("SeaField"))
 
 local Sea = {}
 

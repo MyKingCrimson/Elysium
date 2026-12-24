@@ -5,10 +5,10 @@
 -- Public: tiles(tones) -> { Tile }, level(tile, t) -> y of its top, colour(tile, y, air, eye) -> r, g, b, under(tile, cx, cz) -> boolean, skirt() -> { { x, z } }, tile(x, z, tones) -> Tile?
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local Sea = require(here.Sea)
-local Field = require(here.SeaField)
-local Light = require(here.SeaLight)
+local Config = require(here:WaitForChild("SeaConfig"))
+local Sea = require(here:WaitForChild("Sea"))
+local Field = require(here:WaitForChild("SeaField"))
+local Light = require(here:WaitForChild("SeaLight"))
 
 local SeaFar = {}
 local LOOK = Config.Look

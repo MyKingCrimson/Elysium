@@ -43,7 +43,7 @@ local function warnReef()
 	end
 	local p = root.Position
 	local left = math.floor(ends - SeaClock.now() + 0.5)
-	if left > 0 and Sea.shore(p.X, p.Z) > Config.Reef.From and p.Y < Config.Reef.Below + 4 then
+	if left > 0 and Sea.shore(p.X, p.Z) > Config.Bared.From and p.Y < Config.Bared.Below + 4 then
 		UI.toast("SeaTurns", "The sea is coming back", ("The water turns in %d seconds. Make for the green land."):format(left), "warn")
 	end
 end

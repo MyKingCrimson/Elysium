@@ -7,10 +7,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local SeaService = require(here.SeaService)
-local SeaFinds = require(here.SeaFinds)
-local SeaClock = require((ReplicatedStorage :: any).SeaClock)
-local Config = require((ReplicatedStorage :: any).SeaConfig)
+local SeaService = require(here:WaitForChild("SeaService"))
+local SeaFinds = require(here:WaitForChild("SeaFinds"))
+local SeaClock = require((ReplicatedStorage :: any):WaitForChild("SeaClock"))
+local Config = require((ReplicatedStorage :: any):WaitForChild("SeaConfig"))
 
 SeaFinds.start()
 SeaService.start()

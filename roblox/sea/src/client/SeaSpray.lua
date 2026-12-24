@@ -6,10 +6,10 @@
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
-local Config = require(shared.SeaConfig)
-local Theme = require(shared.ElysiumTheme) :: any
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
 local SPRAY, BOW, WAKE = Config.Spray, Config.Bow, Config.Wake
-local Sea = require(shared.Sea)
+local Sea = require(shared:WaitForChild("Sea"))
 
 local SeaSpray = {}
 SeaSpray.__index = SeaSpray

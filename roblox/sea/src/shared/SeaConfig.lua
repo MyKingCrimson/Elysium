@@ -158,8 +158,8 @@ Config.Swim = {
 	Horse = { Enter = 0.95, Leave = 0.75, Sunk = 0.1, Pull = 5, Rise = 18, Sink = 12, HighWater = 1, Highest = 90 },
 }
 
--- What the sea leaves behind. A place counts as bared reef this far out from the shore line and below this height.
-Config.Reef = { From = -30, Below = 3 }
+-- What the sea leaves behind. A place counts as bared ground this far out from the shore line and below this height.
+Config.Bared = { From = -30, Below = 3 }
 Config.Finds = {
 	PerBeach = 7, Search = 60, -- finds per beach and low water; tries to find a dry spot for each
 	Nearest = 0.35, Farthest = 0.95, -- how far out they lie, as a share of the beach's width

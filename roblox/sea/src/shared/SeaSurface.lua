@@ -5,11 +5,11 @@
 -- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local Sea = require(here.Sea)
-local Field = require(here.SeaField)
-local Light = require(here.SeaLight)
-local Clear = require(here.SeaClear)
+local Config = require(here:WaitForChild("SeaConfig"))
+local Sea = require(here:WaitForChild("Sea"))
+local Field = require(here:WaitForChild("SeaField"))
+local Light = require(here:WaitForChild("SeaLight"))
+local Clear = require(here:WaitForChild("SeaClear"))
 
 local REEFS = Field.Index.reefs
 local SeaSurface = {}

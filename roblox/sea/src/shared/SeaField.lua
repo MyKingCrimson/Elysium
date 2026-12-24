@@ -5,9 +5,9 @@
 -- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z).
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local BedData = require(here.SeaBedData)
-local ShoreData = require(here.SeaShoreData)
+local Config = require(here:WaitForChild("SeaConfig"))
+local BedData = require(here:WaitForChild("SeaBedData"))
+local ShoreData = require(here:WaitForChild("SeaShoreData"))
 
 local SeaField = {}
 

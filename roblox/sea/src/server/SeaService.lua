@@ -7,9 +7,9 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local folder = ReplicatedStorage :: any
-local Config = require(folder.SeaConfig)
-local Sea = require(folder.Sea)
-local SeaClock = require(folder.SeaClock)
+local Config = require(folder:WaitForChild("SeaConfig"))
+local Sea = require(folder:WaitForChild("Sea"))
+local SeaClock = require(folder:WaitForChild("SeaClock"))
 
 local SeaService = {}
 
@@ -96,10 +96,10 @@ end
 
 -- True where the sea has drawn away and left its bed bare: below today's shoreline, above the still water.
 function SeaService.isDry(position: Vector3): boolean
-	if Sea.shore(position.X, position.Z) < Config.Reef.From then
+	if Sea.shore(position.X, position.Z) < Config.Bared.From then
 		return false
 	end
-	return position.Y > Sea.level(position.X, position.Z, SeaClock.now()) + 0.5 and position.Y < Config.Reef.Below
+	return position.Y > Sea.level(position.X, position.Z, SeaClock.now()) + 0.5 and position.Y < Config.Bared.Below
 end
 
 function SeaService.start()

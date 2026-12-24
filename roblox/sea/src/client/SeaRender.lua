@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), below(owner, spots). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
@@ -9,20 +9,21 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
-local Config = require(shared.SeaConfig)
-local Sea = require(shared.Sea)
-local SeaClock = require(shared.SeaClock)
-local SeaSurface = require(shared.SeaSurface)
-local SeaFar = require(shared.SeaFar)
-local SeaLight = require(shared.SeaLight)
-local SeaClear = require(shared.SeaClear)
-local QualityService = require(shared.QualityService)
-local Theme = require(shared.ElysiumTheme) :: any
-local SeaPaint = require((script.Parent :: any).SeaPaint)
-local SeaCollar = require((script.Parent :: any).SeaCollar)
-local SeaSpray = require((script.Parent :: any).SeaSpray)
-local SeaGlint = require((script.Parent :: any).SeaGlint)
-local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaClock = require(shared:WaitForChild("SeaClock"))
+local SeaSurface = require(shared:WaitForChild("SeaSurface"))
+local SeaFar = require(shared:WaitForChild("SeaFar"))
+local SeaLight = require(shared:WaitForChild("SeaLight"))
+local SeaClear = require(shared:WaitForChild("SeaClear"))
+local QualityService = require(shared:WaitForChild("QualityService"))
+local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
+local SeaPaint = require((script.Parent :: any):WaitForChild("SeaPaint"))
+local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
+local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
+local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
+local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
 
 local SeaRender = {}
 local LOOK, CLEAR = Config.Look, Config.Clear
@@ -69,7 +70,8 @@ end
 
 ---------------------------------------------------------------- building
 local function picture(pixels: buffer): EditableImage?
-	local size = Vector2.new(LOOK.Texture, LOOK.Texture)
+	local side = math.sqrt(buffer.len(pixels) / 4) -- square, four bytes a pixel
+	local size = Vector2.new(side, side)
 	local image = AssetService:CreateEditableImage({ Size = size })
 	if image then
 		image:WritePixelsBuffer(Vector2.zero, size, pixels)
@@ -150,13 +152,11 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, drop: n
 		local v = { mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)) }
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		warn("SeaRender: no water mesh:", part)
-		mesh:Destroy()
+	local fixed, part = SeaMesh.finish(mesh, out)
+	if not fixed or not part then
 		return nil
 	end
-	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	out.mesh = fixed
 	part.DoubleSided = true
 	part.Material = Enum.Material.SmoothPlastic
 	dress(part)

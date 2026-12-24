@@ -5,7 +5,7 @@
 -- Public: opacity(facing, rim, foam, grey, open) -> 0..1, night(hour) -> 0..1, seen(depth, kind, night, grey, open) -> 0..1, tone(colour, deep, depth, light, night, grey, open) -> Color3
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
+local Config = require(here:WaitForChild("SeaConfig"))
 local CLEAR = Config.Clear
 local BEHIND = CLEAR.Tone * Config.Look.StrokeTone -- the dark behind the clear water against the region's deep colour; what fades must end in that, or it stays visible as a pale shape
 

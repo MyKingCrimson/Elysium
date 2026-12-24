@@ -1,16 +1,17 @@
 --!strict
 --!native
 -- Purpose: the sun's light on the sea as painted strokes: pointed leaves that lie on the water in a line from the eye to the sun, open, and close again.
--- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, editable meshes. Client only.
+-- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, SeaMesh. Client only.
 -- Public: new(folder, level) -> glint; glint:step(dt, surface, eye, now), glint:destroy(). One mesh, two triangles a stroke.
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
-local Config = require(shared.SeaConfig)
-local Sea = require(shared.Sea)
-local SeaLight = require(shared.SeaLight)
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaLight = require(shared:WaitForChild("SeaLight"))
+local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
 local GLINT, WIDE = Config.Glint, Config.Light.Path.Wide
 local AWAY = Vector3.new(0, -250, 0) -- where a closed stroke waits, under the sea floor
 local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
@@ -52,17 +53,14 @@ function SeaGlint.new(folder: Instance, level: number): any
 		end
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		warn("SeaGlint: no strokes of light:", part)
-		mesh:Destroy()
+	local fixed, part = SeaMesh.finish(mesh, { verts = verts })
+	if not fixed or not part then
 		return nil
 	end
 	part.Name = "SunStrokes"
-	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 	part.Material = Enum.Material.Neon -- light, not something that is lit
 	part.Parent = folder
-	return setmetatable({ mesh = mesh, part = part, verts = verts, strokes = strokes, spots = table.create(#verts, AWAY), due = 0, turn = 0, shown = true, red = -1, rng = Random.new() }, SeaGlint)
+	return setmetatable({ mesh = fixed, part = part, verts = verts, strokes = strokes, spots = table.create(#verts, AWAY), due = 0, turn = 0, shown = true, red = -1, rng = Random.new() }, SeaGlint)
 end
 
 -- A new place for one stroke. Its two points ride the wave from where they are to where they will be when it closes.

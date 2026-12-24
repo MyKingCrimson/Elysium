@@ -4,9 +4,9 @@
 -- Public: drowned(p) (under today's high water), wet(p) (under water now), surface(x, z, ground) -> y, horse(human, root) -> boolean
 
 local here = script.Parent :: any
-local Sea = require(here.Sea)
-local SeaClock = require(here.SeaClock)
-local Config = require(here.SeaConfig)
+local Sea = require(here:WaitForChild("Sea"))
+local SeaClock = require(here:WaitForChild("SeaClock"))
+local Config = require(here:WaitForChild("SeaConfig"))
 local HORSE = Config.Swim.Horse
 
 local SeaFloat = {}

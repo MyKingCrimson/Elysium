@@ -163,8 +163,8 @@ Config.Swim = {
 	Horse = { Enter = 0.95, Leave = 0.75, Sunk = 0.1, Pull = 5, Rise = 18, Sink = 12, HighWater = 1, Highest = 90 },
 }
 
--- What the sea leaves behind. A place counts as bared reef this far out from the shore line and below this height.
-Config.Reef = { From = -30, Below = 3 }
+-- What the sea leaves behind. A place counts as bared ground this far out from the shore line and below this height.
+Config.Bared = { From = -30, Below = 3 }
 Config.Finds = {
 	PerBeach = 7, Search = 60, -- finds per beach and low water; tries to find a dry spot for each
 	Nearest = 0.35, Farthest = 0.95, -- how far out they lie, as a share of the beach's width
@@ -1003,9 +1003,9 @@ z+z4z2z2z5z/0G0J0J0J0J0J0M0R0Z0k0z1E1Z1x2L2o3I3r4Q445i6P697u8h9W+N/G////////////
 -- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z).
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local BedData = require(here.SeaBedData)
-local ShoreData = require(here.SeaShoreData)
+local Config = require(here:WaitForChild("SeaConfig"))
+local BedData = require(here:WaitForChild("SeaBedData"))
+local ShoreData = require(here:WaitForChild("SeaShoreData"))
 
 local SeaField = {}
 
@@ -1218,8 +1218,8 @@ return SeaField
 --         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local Field = require(here.SeaField)
+local Config = require(here:WaitForChild("SeaConfig"))
+local Field = require(here:WaitForChild("SeaField"))
 
 local Sea = {}
 
@@ -1697,8 +1697,8 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local Sea = require(here.Sea)
+local Config = require(here:WaitForChild("SeaConfig"))
+local Sea = require(here:WaitForChild("Sea"))
 
 local SeaClock = {}
 SeaClock.Attribute = "SeaDisturb" -- the server's list, as JSON on ReplicatedStorage
@@ -1776,9 +1776,9 @@ return SeaClock
 -- Public: drowned(p) (under today's high water), wet(p) (under water now), surface(x, z, ground) -> y, horse(human, root) -> boolean
 
 local here = script.Parent :: any
-local Sea = require(here.Sea)
-local SeaClock = require(here.SeaClock)
-local Config = require(here.SeaConfig)
+local Sea = require(here:WaitForChild("Sea"))
+local SeaClock = require(here:WaitForChild("SeaClock"))
+local Config = require(here:WaitForChild("SeaConfig"))
 local HORSE = Config.Swim.Horse
 
 local SeaFloat = {}
@@ -1844,7 +1844,7 @@ return SeaFloat
 -- Public: air(hours, hour, sunX, sunY, sunZ, grey) -> Air, shade(air, toEye x3, normal x3, through, glow x3, colour x3, foam, distance) -> r, g, b, cloud(x, z, t) -> 0..1, path(air, toEye x3, distance, x, z, t, cell) -> 0..1
 
 local here = script.Parent :: any
-local LIGHT = require(here.SeaConfig).Light
+local LIGHT = require(here:WaitForChild("SeaConfig")).Light
 
 local SeaLight = {}
 local sqrt, max, min, abs, clamp = math.sqrt, math.max, math.min, math.abs, math.clamp
@@ -1981,7 +1981,7 @@ return SeaLight
 -- Public: opacity(facing, rim, foam, grey, open) -> 0..1, night(hour) -> 0..1, seen(depth, kind, night, grey, open) -> 0..1, tone(colour, deep, depth, light, night, grey, open) -> Color3
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
+local Config = require(here:WaitForChild("SeaConfig"))
 local CLEAR = Config.Clear
 local BEHIND = CLEAR.Tone * Config.Look.StrokeTone -- the dark behind the clear water against the region's deep colour; what fades must end in that, or it stays visible as a pale shape
 
@@ -2038,10 +2038,10 @@ return SeaClear
 -- Public: tiles(tones) -> { Tile }, level(tile, t) -> y of its top, colour(tile, y, air, eye) -> r, g, b, under(tile, cx, cz) -> boolean, skirt() -> { { x, z } }, tile(x, z, tones) -> Tile?
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local Sea = require(here.Sea)
-local Field = require(here.SeaField)
-local Light = require(here.SeaLight)
+local Config = require(here:WaitForChild("SeaConfig"))
+local Sea = require(here:WaitForChild("Sea"))
+local Field = require(here:WaitForChild("SeaField"))
+local Light = require(here:WaitForChild("SeaLight"))
 
 local SeaFar = {}
 local LOOK = Config.Look
@@ -2152,11 +2152,11 @@ return SeaFar
 -- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
 
 local here = script.Parent :: any
-local Config = require(here.SeaConfig)
-local Sea = require(here.Sea)
-local Field = require(here.SeaField)
-local Light = require(here.SeaLight)
-local Clear = require(here.SeaClear)
+local Config = require(here:WaitForChild("SeaConfig"))
+local Sea = require(here:WaitForChild("Sea"))
+local Field = require(here:WaitForChild("SeaField"))
+local Light = require(here:WaitForChild("SeaLight"))
+local Clear = require(here:WaitForChild("SeaClear"))
 
 local REEFS = Field.Index.reefs
 local SeaSurface = {}
@@ -2649,9 +2649,9 @@ local HttpService = game:GetService("HttpService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local folder = ReplicatedStorage :: any
-local Config = require(folder.SeaConfig)
-local Sea = require(folder.Sea)
-local SeaClock = require(folder.SeaClock)
+local Config = require(folder:WaitForChild("SeaConfig"))
+local Sea = require(folder:WaitForChild("Sea"))
+local SeaClock = require(folder:WaitForChild("SeaClock"))
 
 local SeaService = {}
 
@@ -2738,10 +2738,10 @@ end
 
 -- True where the sea has drawn away and left its bed bare: below today's shoreline, above the still water.
 function SeaService.isDry(position: Vector3): boolean
-	if Sea.shore(position.X, position.Z) < Config.Reef.From then
+	if Sea.shore(position.X, position.Z) < Config.Bared.From then
 		return false
 	end
-	return position.Y > Sea.level(position.X, position.Z, SeaClock.now()) + 0.5 and position.Y < Config.Reef.Below
+	return position.Y > Sea.level(position.X, position.Z, SeaClock.now()) + 0.5 and position.Y < Config.Bared.Below
 end
 
 function SeaService.start()
@@ -2762,11 +2762,11 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local ServerStorage = game:GetService("ServerStorage")
 
 local shared = ReplicatedStorage :: any
-local Config = require(shared.SeaConfig)
-local Sea = require(shared.Sea)
-local SeaClock = require(shared.SeaClock)
-local Theme = require(shared.ElysiumTheme) :: any
-local SeaService = require((script.Parent :: any).SeaService)
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaClock = require(shared:WaitForChild("SeaClock"))
+local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
+local SeaService = require((script.Parent :: any):WaitForChild("SeaService"))
 
 local SeaFinds = {}
 
@@ -3010,10 +3010,10 @@ local ServerStorage = game:GetService("ServerStorage")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local here = script.Parent :: any
-local SeaService = require(here.SeaService)
-local SeaFinds = require(here.SeaFinds)
-local SeaClock = require((ReplicatedStorage :: any).SeaClock)
-local Config = require((ReplicatedStorage :: any).SeaConfig)
+local SeaService = require(here:WaitForChild("SeaService"))
+local SeaFinds = require(here:WaitForChild("SeaFinds"))
+local SeaClock = require((ReplicatedStorage :: any):WaitForChild("SeaClock"))
+local Config = require((ReplicatedStorage :: any):WaitForChild("SeaConfig"))
 
 SeaFinds.start()
 SeaService.start()
@@ -3203,19 +3203,93 @@ end
 
 return SeaPaint
 ]=] },
+{ place = "StarterPlayerScripts", name = "SeaMesh", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: turns a finished editable mesh into one of fixed size with its part. A growing mesh holds memory for 60,000 corners; a few of them
+-- use up what the engine grants, and then the sky's own pictures vanish.
+-- Dependencies: AssetService. Client only. Public: finish(mesh, ids) -> (mesh, part) or nil; the ids (verts, normals, colors, uvs) are brought up to date in place.
+
+local AssetService = game:GetService("AssetService")
+
+local SeaMesh = {}
+
+local LISTS = { verts = "GetVertices", normals = "GetNormals", colors = "GetColors", uvs = "GetUVs" }
+
+-- What each id of the first mesh is called in its copy; nil when the two don't match corner for corner.
+local function translate(old: any, new: any, ids: any): { [string]: { number } }?
+	local out = {}
+	for key, get in LISTS do
+		local mine = ids[key]
+		if not mine then
+			continue
+		end
+		local a, b = old[get](old), new[get](new)
+		if #a ~= #b then
+			return nil
+		end
+		local name = {}
+		for i, id in a do
+			if key == "verts" and (old:GetPosition(id) - new:GetPosition(b[i])).Magnitude > 0.01 then
+				return nil
+			end
+			name[id] = b[i]
+		end
+		local list = table.create(#mine)
+		for i, id in mine do
+			list[i] = name[id]
+		end
+		out[key] = list
+	end
+	return out
+end
+
+local function fix(mesh: EditableMesh, ids: any): EditableMesh
+	local ok, copy = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
+	if not ok or not copy then
+		warn("SeaMesh: the mesh keeps its growing size:", copy)
+		return mesh
+	end
+	local names = translate(mesh, copy, ids)
+	if not names then
+		warn("SeaMesh: the copy differs, the mesh keeps its growing size")
+		copy:Destroy()
+		return mesh
+	end
+	for key, list in names do
+		table.move(list, 1, #list, 1, ids[key])
+	end
+	mesh:Destroy()
+	return copy
+end
+
+function SeaMesh.finish(mesh: EditableMesh, ids: any): (EditableMesh?, MeshPart?)
+	local fixed = fix(mesh, ids)
+	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(fixed), { CollisionFidelity = Enum.CollisionFidelity.Box })
+	if not ok then
+		warn("SeaMesh: no part for the mesh:", part)
+		fixed:Destroy()
+		return nil, nil
+	end
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	return fixed, part
+end
+
+return SeaMesh
+]=] },
 { place = "StarterPlayerScripts", name = "SeaCollar", class = "ModuleScript", source = [=[
 --!strict
 --!native
 -- Purpose: white water lying close round stones, wrecks and hulls: a small ring that rides the surface and climbs a little.
--- Dependencies: Sea, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
+-- Dependencies: Sea, SeaMesh, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
 -- Public: new(folder, lace, level) -> collars; collars:step(now, dt, eye, wakes), collars:destroy()
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
-local Sea = require(shared.Sea)
-local Config = require(shared.SeaConfig)
+local Sea = require(shared:WaitForChild("Sea"))
+local Config = require(shared:WaitForChild("SeaConfig"))
+local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
 local COLLAR, WAKE = Config.Collar, Config.Wake
 local AROUND, RINGS = COLLAR.Around, 5
 local POWER = { 0.95, 0.95, 0.7, 0.35, 0 } -- white water from the stone outward
@@ -3258,18 +3332,16 @@ local function build(folder: Instance, lace: Content, reach: number): Collar?
 	for _, y in { -reach, reach } do -- specks that keep the box centred while the ring rides the waves
 		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
 	end
-	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		mesh:Destroy()
+	local fixed, part = SeaMesh.finish(mesh, { verts = verts, colors = colors })
+	if not fixed or not part then
 		return nil
 	end
 	part.Name = "Collar"
-	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 	part.DoubleSided = true
 	part.TextureContent = lace
 	part.Transparency = Config.Look.FoamClear
 	part.Parent = folder
-	return { mesh = mesh, part = part, verts = verts, colors = colors, spots = table.create(#verts, Vector3.zero), alphas = table.create(#verts, 0) }
+	return { mesh = fixed, part = part, verts = verts, colors = colors, spots = table.create(#verts, Vector3.zero), alphas = table.create(#verts, 0) }
 end
 
 function SeaCollar.new(folder: Instance, lace: Content, level: number)
@@ -3390,10 +3462,10 @@ return SeaCollar
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
-local Config = require(shared.SeaConfig)
-local Theme = require(shared.ElysiumTheme) :: any
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
 local SPRAY, BOW, WAKE = Config.Spray, Config.Bow, Config.Wake
-local Sea = require(shared.Sea)
+local Sea = require(shared:WaitForChild("Sea"))
 
 local SeaSpray = {}
 SeaSpray.__index = SeaSpray
@@ -3536,16 +3608,17 @@ return SeaSpray
 --!strict
 --!native
 -- Purpose: the sun's light on the sea as painted strokes: pointed leaves that lie on the water in a line from the eye to the sun, open, and close again.
--- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, editable meshes. Client only.
+-- Dependencies: SeaConfig.Glint and Light.Path, Sea.height, SeaLight.path and under, SeaSurface's air, SeaMesh. Client only.
 -- Public: new(folder, level) -> glint; glint:step(dt, surface, eye, now), glint:destroy(). One mesh, two triangles a stroke.
 
 local AssetService = game:GetService("AssetService")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
-local Config = require(shared.SeaConfig)
-local Sea = require(shared.Sea)
-local SeaLight = require(shared.SeaLight)
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaLight = require(shared:WaitForChild("SeaLight"))
+local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
 local GLINT, WIDE = Config.Glint, Config.Light.Path.Wide
 local AWAY = Vector3.new(0, -250, 0) -- where a closed stroke waits, under the sea floor
 local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
@@ -3587,17 +3660,14 @@ function SeaGlint.new(folder: Instance, level: number): any
 		end
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		warn("SeaGlint: no strokes of light:", part)
-		mesh:Destroy()
+	local fixed, part = SeaMesh.finish(mesh, { verts = verts })
+	if not fixed or not part then
 		return nil
 	end
 	part.Name = "SunStrokes"
-	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 	part.Material = Enum.Material.Neon -- light, not something that is lit
 	part.Parent = folder
-	return setmetatable({ mesh = mesh, part = part, verts = verts, strokes = strokes, spots = table.create(#verts, AWAY), due = 0, turn = 0, shown = true, red = -1, rng = Random.new() }, SeaGlint)
+	return setmetatable({ mesh = fixed, part = part, verts = verts, strokes = strokes, spots = table.create(#verts, AWAY), due = 0, turn = 0, shown = true, red = -1, rng = Random.new() }, SeaGlint)
 end
 
 -- A new place for one stroke. Its two points ride the wave from where they are to where they will be when it closes.
@@ -3683,7 +3753,7 @@ return SeaGlint
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: clear water round the camera, four closed meshes further out, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaLight, SeaClear, SeaConfig, SeaClock, SeaPaint, SeaMesh, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client), below(owner, spots). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
@@ -3691,20 +3761,21 @@ local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local shared = ReplicatedStorage :: any
-local Config = require(shared.SeaConfig)
-local Sea = require(shared.Sea)
-local SeaClock = require(shared.SeaClock)
-local SeaSurface = require(shared.SeaSurface)
-local SeaFar = require(shared.SeaFar)
-local SeaLight = require(shared.SeaLight)
-local SeaClear = require(shared.SeaClear)
-local QualityService = require(shared.QualityService)
-local Theme = require(shared.ElysiumTheme) :: any
-local SeaPaint = require((script.Parent :: any).SeaPaint)
-local SeaCollar = require((script.Parent :: any).SeaCollar)
-local SeaSpray = require((script.Parent :: any).SeaSpray)
-local SeaGlint = require((script.Parent :: any).SeaGlint)
-local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaClock = require(shared:WaitForChild("SeaClock"))
+local SeaSurface = require(shared:WaitForChild("SeaSurface"))
+local SeaFar = require(shared:WaitForChild("SeaFar"))
+local SeaLight = require(shared:WaitForChild("SeaLight"))
+local SeaClear = require(shared:WaitForChild("SeaClear"))
+local QualityService = require(shared:WaitForChild("QualityService"))
+local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
+local SeaPaint = require((script.Parent :: any):WaitForChild("SeaPaint"))
+local SeaMesh = require((script.Parent :: any):WaitForChild("SeaMesh"))
+local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
+local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
+local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
+local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
 
 local SeaRender = {}
 local LOOK, CLEAR = Config.Look, Config.Clear
@@ -3751,7 +3822,8 @@ end
 
 ---------------------------------------------------------------- building
 local function picture(pixels: buffer): EditableImage?
-	local size = Vector2.new(LOOK.Texture, LOOK.Texture)
+	local side = math.sqrt(buffer.len(pixels) / 4) -- square, four bytes a pixel
+	local size = Vector2.new(side, side)
 	local image = AssetService:CreateEditableImage({ Size = size })
 	if image then
 		image:WritePixelsBuffer(Vector2.zero, size, pixels)
@@ -3832,13 +3904,11 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, drop: n
 		local v = { mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)) }
 		mesh:AddTriangle(v[1], v[2], v[3])
 	end
-	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
-	if not ok then
-		warn("SeaRender: no water mesh:", part)
-		mesh:Destroy()
+	local fixed, part = SeaMesh.finish(mesh, out)
+	if not fixed or not part then
 		return nil
 	end
-	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	out.mesh = fixed
 	part.DoubleSided = true
 	part.Material = Enum.Material.SmoothPlastic
 	dress(part)
@@ -4390,10 +4460,10 @@ local UserInputService = game:GetService("UserInputService")
 local Lighting = game:GetService("Lighting")
 
 local shared = ReplicatedStorage :: any
-local Sea = require(shared.Sea)
-local SeaClock = require(shared.SeaClock)
-local Config = require(shared.SeaConfig)
-local Theme = require(shared.ElysiumTheme) :: any
+local Sea = require(shared:WaitForChild("Sea"))
+local SeaClock = require(shared:WaitForChild("SeaClock"))
+local Config = require(shared:WaitForChild("SeaConfig"))
+local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
 local SWIM = Config.Swim
 
 local SeaSwim = {}
@@ -4563,7 +4633,7 @@ local function warnReef()
 	end
 	local p = root.Position
 	local left = math.floor(ends - SeaClock.now() + 0.5)
-	if left > 0 and Sea.shore(p.X, p.Z) > Config.Reef.From and p.Y < Config.Reef.Below + 4 then
+	if left > 0 and Sea.shore(p.X, p.Z) > Config.Bared.From and p.Y < Config.Bared.Below + 4 then
 		UI.toast("SeaTurns", "The sea is coming back", ("The water turns in %d seconds. Make for the green land."):format(left), "warn")
 	end
 end
@@ -4707,7 +4777,7 @@ UI.Sea = {
 	cradle = { deep = hex("#3A5560"), mid = hex("#6F9196"), shallow = hex("#B9C9B6"), glow = hex("#A9C6BB") },
 	bay = { deep = hex("#3A5A60"), mid = hex("#5F8A8C"), shallow = hex("#AEBFAE"), glow = hex("#9CC0B2") },
 	sunless = { deep = hex("#20303C"), mid = hex("#3A4F58"), shallow = hex("#7A8A88"), glow = hex("#6A8890") },
-	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"), rain = hex("#7C848E"),
+	foam = UI.Strike.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"), rain = hex("#7C848E"),
 	-- the sky as the water mirrors it, by the hour (the mist look's haze, a little greyer): low beside the sun, low away from it, overhead; road = strength of the sun's road
 	Sky = {
 		{ hour = 0, toward = hex("#5A6C94"), away = hex("#3E4C78"), high = hex("#222B52"), sun = hex("#B4C8F0"), road = 0.18 },

@@ -83,4 +83,5 @@ The horizon is the same on every quality level, so nobody sees further by turnin
 15. Clear water: the ground, a hull and any part under the surface show through near the camera; no far wave shows through a near one; no gaps or doubled water at the edge of the clear part (256 studs); foam, spray and collars lie on top of it. If the order is wrong, change `Config.Clear.Drop`; if fps suffer, `Config.Clear.Rings` (0 rings are not allowed, 1 is the smallest).
 16. Fps with the camera straight above the water, where the clear part fills the screen: the worst case, High and Lowest.
 
+`sh test/start_test.sh <luau> <exported scripts>` starts the real client and server scripts in a strict stand-in for the engine: picture sizes, theme colours, scripts that arrive late, meshes that keep growing, the finds through a whole day of tides. Run it before every hand-over: the five faults of the first playtest (Dec 24) are all in it.
 `sh test/run.sh <luau>` checks the height of the sea at every mouth, that flat sea lies everywhere, and the triangle count of the flat pieces.
