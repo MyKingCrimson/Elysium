@@ -120,9 +120,9 @@ local SHAPES: { [string]: Shape } = {
 	-- far out to its own side and high, bent back like a hook
 	SweepWarn = { up = { -20, 16, 54, 50, 8 }, side = { 30, 44, 64, 100, 156 } },
 	SweepHigh = { up = { -14, 34, 66, 58, 14 }, side = { 38, 58, 84, 122, 176 } },
-	SweepIn = { up = { -14, -8, 2, 4, -8 }, side = { 0, 6, 28, 70, 124 } },
-	Sweep = { up = { -14, -12, -6, 0, 2 }, side = { -10, -20, -16, 16, 74 } },
-	SweepOut = { up = { -12, -6, 6, 16, 18 }, side = { -12, -26, -42, -48, -40 } },
+	SweepIn = { up = { -28, -18, -4, 1, 0 }, side = { 6, 14, 32, 62, 100 } },
+	Sweep = { up = { -28, -18, -4, 2, 3 }, side = { -4, -8, -4, 8, 26 } },
+	SweepOut = { up = { -26, -16, -2, 3, 4 }, side = { -14, -28, -42, -50, -50 } },
 	-- out of the way of another that swings low: straight up, close to her
 	Aside = { up = { -14, 26, 84, 74, -6 }, side = { 24, 30, 22, 8, -8 } },
 	-- after the call: all of it hangs
@@ -494,7 +494,7 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 		return most
 	end
 	swingTo = soft(state, "swingTo", math.clamp(swingTo, -2, 2), 13, dt)
-	local lean = Vector3.new(sway + 0.12 * jar, rise - sink + 0.3 * jar, 0.7 * CFG.Sway * alive * sin(breath * 0.31 + 1) + 1.6 * hurt) + Vector3.new(0, -0.35, -0.8) * heave
+	local lean = Vector3.new(sway + 0.12 * jar, rise - sink + 0.3 * jar, 0.7 * CFG.Sway * alive * sin(breath * 0.31 + 1) + 1.6 * hurt) + Vector3.new(0, -0.9, -0.8) * heave
 	place(state, "Root", CFrame.new(lean) * CFrame.Angles(rad(0.5 * alive * sin(breath * 0.31 + 0.4) + 4 * hurt - 2.4 * heave), rad(CFG.Yaw * alive * sin(breath * 0.37) + 1.6 * swingTo), rad(CFG.Roll * alive * sin(breath - 1.6) - 2.5 * hurt - END.Roll * spent)))
 	local C = CFG.Curls
 	state.woke = if fighting then state.woke + dt else 0

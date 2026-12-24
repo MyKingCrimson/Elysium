@@ -31,6 +31,8 @@ local CFG = {
 	Part = 0.4, -- how far the folds, shut with no head between them, part again when its shell stands open, in shares
 	Tuck = { Tip = 0.46, Hem = 0.62 }, -- studs each length of a fold draws up into the one above it while the head lies low
 	HalfLater = 0.015, HalfQuick = 24, -- seconds the second comes after the first; how fast they are
+	-- The shell parts slowly by this share, snaps wide open at this share of the wind-up within so many frames, and quivers: how much, how often a second, seconds until it is still
+	Shell = { Slow = 0.3, At = 0.5, Snap = 7, Quiver = 0.04, Often = 13, Still = 0.3 },
 	Breath = 4.2, Heave = 0.05,
 	Cycle = 3.4, Swing = 0.38, StepHigh = 0.42, Lead = 0.62, -- studs in which every leg steps once, the share it is up, studs up, studs ahead of its spot
 	Wave = 0.17, -- of a cycle from one pair to the pair before it: the steps run from the tail to the head
@@ -362,7 +364,15 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	local from, extra = KM.update(state.motion, dt, { mode = "fighting", look = look, flare = flare, wind = wind, hurt = input.hurt })
 	for name, cf in from do pose[name] = cf end
 	-- its head is a shut shell; only as a strike builds up do the two halves part, and after it they shut again
-	local gape = wind
+	local gape = 0
+	if move then
+		local S = CFG.Shell
+		local snap = move.strike * S.At
+		local since = (frame - snap - S.Snap) / 60 -- it stands open
+		gape = S.Slow * MM.between(frame, 0, snap) + (1 - S.Slow) * MM.between(frame, snap, snap + S.Snap)
+		if since > 0 then gape += S.Quiver * math.exp(-4 * since / S.Still) * sin(2 * pi * S.Often * since) end
+		gape *= 1 - MM.between(frame, move.strike, move.hit[1])
+	end
 	for i, half in state.halves do
 		local open = soft(state, half.name, gape, CFG.HalfQuick / (1 + (i - 1) * CFG.HalfLater * CFG.HalfQuick), dt)
 		pose[half.name] = CFrame.new(half.at) * CFrame.fromAxisAngle(half.axis, rad(half.open * open)) * CFrame.new(-half.at)
