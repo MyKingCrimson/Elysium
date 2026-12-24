@@ -9,6 +9,7 @@ local Config = require(here.SeaConfig)
 local Sea = require(here.Sea)
 local Field = require(here.SeaField)
 
+local REEFS = Field.Index.reefs
 local SeaSurface = {}
 SeaSurface.__index = SeaSurface
 
@@ -162,6 +163,17 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 					end
 				end
 			end
+			-- the reefs show through: pale sandbanks and dark coral in patches
+			local reef = place.weights[REEFS]
+			if reef > 0.05 then
+				local n = math.noise(px / 210, pz / 210, 3.7) + 0.45 * math.noise(px / 74, pz / 74, 9.1)
+				local bank, coral = smooth((n - 0.05) / 0.25) * reef * 0.85, smooth((-0.04 - n) / 0.14) * reef * 0.9
+				for c = 1, 3 do
+					local pale, dark = look[c + 6], self.palette.coral[c]
+					look[c] += (pale - look[c]) * bank + (dark - look[c]) * coral
+					look[c + 3] += (pale - look[c + 3]) * bank + (dark - look[c + 3]) * coral
+				end
+			end
 			-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
 			local ground: any = self.ground
 			if ground ~= nil and self.level[i] <= 2 and math.abs(place.shore) < 700 then
@@ -188,7 +200,7 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 			local ahead, side = dx * ax + dz * az, math.abs(dx * az - dz * ax)
 			local go = min(ship.speed / WAKE.Full, 1)
 			local e = sqrt((ahead / (ship.length * 0.54)) ^ 2 + (side / (ship.beam * 0.75)) ^ 2)
-			foam = max(foam, (1 - smooth(math.abs(e - 1) / 0.45)) * (0.35 + 0.55 * max(go, ship.slam or 0)))
+			foam = max(foam, (1 - smooth(math.abs(e - 1) / 0.45)) * (0.55 + 0.4 * max(go, ship.slam or 0)))
 			local behind = -ahead + ship.length * 0.35
 			if behind > 0 then
 				local arm = ship.beam * 0.45 + behind * WAKE.Open
@@ -202,6 +214,7 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 	return min(foam, 0.95)
 end
 
+local GREAT = Config.Great.Height
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
 local SUNLESS = Field.Index.sunless
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
@@ -239,19 +252,19 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			X[i], Y[i], Z[i] = x + ox, y, z + oz
 			local look = looks[i]
 			-- shallow water is pale, the shelf is clear, the deep is dark
-			local thick = still + max(lift, 0) * 2.2 -- a tall wave is dark, however thin the water it stands in
+			local thick = still + max(lift, 0) * 5 -- a tall wave is dark, however thin the water it stands in
 			local s1 = 1 - smooth((thick - 1) / 15)
 			local s2 = 1 - smooth((thick - 14) / 110)
 			local wet = 1 - smooth(depth / 3.2)
 			-- light shines through the top of a wave
-			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - 24) / 50) * 0.35, 0.6)
+			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - GREAT * 0.7) / (GREAT * 0.35)) * 0.5, 0.6)
 			-- white water where the swell folds over, and a lace along the very edge
 			foam = max(foam, smooth((fold - CAPS) / 0.3) * 0.9)
 			if depth < 3 and depth > -1.5 then
 				foam = max(foam, 0.75 * (1 - math.abs(depth - 0.6) / 2.4))
 			end
 			-- her mercy: where the sea lays itself down, a pale light runs along its edge
-			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.5) / 1.7))
+			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
 			for c = 1, 3 do
 				local v = look[c] + (look[c + 3] - look[c]) * s2
 				v += (look[c + 6] - v) * s1

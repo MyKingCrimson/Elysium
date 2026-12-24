@@ -25,6 +25,24 @@ def smooth(a):
     return a * a * (3 - 2 * a)
 
 
+def route(near, item, far):
+    """Points every 40 studs from the shore next to the place out to `far` studs from land."""
+    gz, gx = np.gradient(gaussian_filter(near, 8))
+    row, col = (item["z"] - Z0) / C - 0.5, (item["x"] - X0) / C - 0.5
+    line = []
+    for _ in range(400):
+        at = lambda a: float(map_coordinates(a, [[row], [col]], order=1, mode="nearest")[0])
+        s = at(near)
+        if s > -20:
+            line.append((X0 + (col + 0.5) * C, Z0 + (row + 0.5) * C))
+        if s > far:
+            break
+        dz, dx = at(gz), at(gx)
+        m = max(float(np.hypot(dz, dx)), 1e-6)
+        row, col = row + dz / m * 2, col + dx / m * 2
+    return line
+
+
 def main(ground, plan, config, lua, data):
     g = np.load(ground)
     d = json.load(open(plan))
@@ -58,10 +76,21 @@ def main(ground, plan, config, lua, data):
     reef = smooth((n1 * 0.6 + n2 * 0.7 - 0.28) / 0.12) * smooth((s - 380) / 160) * (1 - smooth((s - 930) / 120))
     flat += reef * (3.4 + 1.2 * n3)
     flat = np.where(mask > 0.02, flat - (1 - mask) * 40, -999)
+    # ships keep a deep way in; it follows the slope of the shore distance
+    routes = []
+    for item in cfg["Channels"]:
+        line = route(near, item, 1400)
+        d2 = np.min([np.hypot(x - a, z - b) for a, b in line], axis=0)
+        in_way = 1 - smooth((d2 - item["width"] / 2 + 12) / 24)
+        flat = np.where(flat > -900, flat + (np.minimum(flat, item["y"]) - flat) * in_way, flat)
+        routes.append((item, line))
     made = (flat > bed) & (near > -30) & (near < 1400) & (flat > -90)
     out = np.where(made, np.maximum(bed, flat), bed).astype(np.float32)
     np.savez_compressed(f"{data}/bed20.npz", bed=out, made=made, reef=(reef * made).astype(np.float32), shore=near.astype(np.float32))
     # bed: 100-stud cells, one character, fine near the surface: h = 24 - (v/63)^2 * 344
+    grid = lambda q: float(map_coordinates(out, [[(q[1] - Z0) / C - 0.5], [(q[0] - X0) / C - 0.5]], order=1)[0])
+    json.dump([{"name": r[0]["name"], "width": r[0]["width"], "points": [[round(float(q[0])), round(grid(q), 1), round(float(q[1]))] for q in r[1]]}
+               for r in routes], open(f"{data}/channels.json", "w"))
     k = 5
     H, W = bed.shape[0] // k, bed.shape[1] // k
     b100 = out[: H * k, : W * k].reshape(H, k, W, k).mean((1, 3))

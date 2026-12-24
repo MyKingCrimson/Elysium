@@ -109,8 +109,8 @@ Config.Shore = {
 -- The great wave: every Period one unnaturally big wave comes in, the water drawing back before it,
 -- lays itself down before it reaches the green land, and pulls the shore bare again as it leaves.
 Config.Great = {
-	Period = 96, Travel = 60, From = 2400, Height = 86, Edge = 1.1, Full = 1200,
-	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 290, -- steep front, long back; a hull climbs it at about 20 degrees
+	Period = 96, Travel = 60, From = 2400, Height = 114, Edge = 1.1, Full = 1200,
+	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 385, -- steep front, long back; a hull climbs it at about 20 degrees
 	DepthShare = 2.4, -- unnaturally tall for the water it stands in, yet it still sinks with the depth
 	Draw = 8.5, DrawReach = 1000, Runup = 1.4, Stagger = 13,
 }
@@ -118,6 +118,7 @@ Config.Great = {
 -- Places where the tide is held back: river mouths, and harbours whose temple pays the prayer-toll. keep = share of the tide left.
 Config.Holds = {
 	{ name = "River of Wine", x = -10160, z = 120, r0 = 200, r1 = 1300, keep = 0 },
+	{ name = "River by the Long Strand", x = -10500, z = -519, r0 = 120, r1 = 620, keep = 0 },
 	{ name = "Astorre meltwater", x = -10107, z = -3184, r0 = 60, r1 = 420, keep = 0 },
 	{ name = "Ravine mouth", x = 3240, z = 720, r0 = 60, r1 = 420, keep = 0 },
 	{ name = "Arrendell stream", x = 2640, z = 5520, r0 = 60, r1 = 420, keep = 0 },
@@ -134,6 +135,12 @@ Config.Beaches = {
 	{ id = "beleth_skerries", name = "The Beleth Skerries", x = -2600, z = -13900, r = 1300, w = 620 },
 	{ id = "merfolk_tables", name = "The Tables", x = 14500, z = -5300, r = 1100, w = 800 },
 	{ id = "silent_shore", name = "The Silent Shore", x = 6800, z = 12200, r = 1400, w = 700 },
+}
+
+-- Deep water kept open through the new floor for ships: from the shore nearest to the place, straight out. y = its bottom.
+Config.Channels = {
+	{ name = "Dalbry", x = -13173, z = -6282, y = -43, width = 110 },
+	{ name = "Ferry Isle", x = 15218, z = -4070, y = -37, width = 110 },
 }
 
 -- Weather makes the waves bigger or smaller (share of the region's own), by WeatherData's state names.
@@ -185,6 +192,20 @@ Config.Look = {
 -- How far out somebody is: 0 on the shelf, 1 in her open ocean.
 Config.Deep = { From = 1600, To = 5200 }
 -- Ships must stay north of this line: the walkable city copies stand at z 22500 and beyond.
+-- Stones and wrecks that stand in the water: x, z, r. The sea draws white water round them; the map builds them there.
+Config.Stones = {
+	{ x = -10449, z = -1325, r = 17 }, { x = -10430, z = -1410, r = 16 }, -- the drowned arch
+	{ x = -10405, z = -1522, r = 13 }, { x = -10463, z = -1262, r = 14 },
+	{ x = -9850, z = -1745, r = 40 }, -- the wreck
+	{ x = 20040, z = 190, r = 9 }, { x = 20085, z = 235, r = 17 }, { x = 20185, z = 330, r = 24 }, -- the Eastern Reefs
+	{ x = 19925, z = 400, r = 30 }, { x = 19850, z = 260, r = 12 }, { x = 20260, z = 180, r = 10 },
+}
+-- White water that lies close round a stone or a hull: how many at once and how often, by quality level 0..3.
+Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100, Lift = 0.35, Around = 28, Width = 0.55 }
+-- Water torn off the crests by the wind: emitters by quality level, how far, from which foam on.
+Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
+	Texture = "rbxasset://textures/particles/smoke_main.dds" }
+
 Config.Bounds = { x0 = -60000, x1 = 60000, z0 = -60000, z1 = 20000 }
 Config.MaxDisturbances = 8
 
@@ -350,9 +371,9 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOZbdfhjlmnoppqrstuvvtsrpnmkigedbZWKAOY
 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAYbdfhjlnopqrrstuvvutrqonljhfdbZWAAAATZbdfhjlnoqrtuwxy012346789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////865543210yxwvvuttsrrqppooooppqqqqrssttuuvwxyzzyxwutrqojeaXWVTTREAAAAAAAAAAAAAAAAAAAA
 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAEAAAAAAAAAAAAAAARZbdfhjlnpqrsttuvwvusrpomkifecaWAAAAAAXacegikmoprsuvwyz023456789+///////////////////////////////////////////////////////////////////////////////////////////////////////////
 /////////76543220zyxvuttsrrqpponnnnnnooooppqrrsttuvwxyyyxvusrpoidaYWUTTQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOXAAAAAAAAEGADGJSYacegikmnprstuuvwwvtsqpmiedcbbZSAAAAAATacegikmnpqstvwyz013456789+//////////////
-//////////////////////////////////////////////////////////////////////////////////////////////////////75432110zxwvtsrqqpoonmmllllmmmmmnoopqqrstuvwxxxwvtsqpnhdbZXWVTRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZYA
-AAAAAAUYYYZaZZacdfhjlmnpqrsttuvvutsqmgecbaZZXPAAAAAAQacegikmnpqstvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////7532100zyxvutrqponnmlkkjjjjkkllllmnnopqrstuvvwwvutrqomkfdbZYWVLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALZXLAAAAATZbbbbbbbcdfgijklmopqrrsttutsrpiebbZYXWUNAAAAAASacegikmnpqstvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////64321zyyxwvtsrponmlkjjihhhhijjjjkklmmnpqrsttuvwvtsrpnmkifdbZVJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+//////////////////////////////////////////////////////////////////////////////////////////////////////75432110zxwvtsrqqpoonmmllllmmmmmnoopqqrstuvwxxxwvtsqpnhdcbYWVTRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAUZYA
+AAAAAAUYYYZaZZacdfhjlmnpqrsttuvvutsqmgecbaZZXPAAAAAAQacegikmnpqstvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////7532100zyxvutrqponnmlkkjjjjkkllllmnnopqrstuvvwwvutrqomkfdccZXVLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAALZXLAAAAATZbbbbbbbcdfgijklmopqrrsttutsrpiebbZYXWUNAAAAAASacegikmnpqstvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////64321zyyxwvtsrponmlkjjihhhhijjjjkklmmnpqrsttuvwvtsrpnmkifdbZWJAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZYYWAAOYZbcdddddddefghijklmopqqqrsssrpifbZYXVUUSOAAAAAAWacegikmoprsuvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////53210zyxwvutrqonlkj
 iihgffffghhhhiijklmnpqrrstvwvtsqpnljigdbZOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAASYYZZabcefeddccccdefghjklnooopqqrrpiebZYXVVUTSQAAAAITXacehjlnoqrtuwxyz12345789+///////////////////////////////////////////
 //////////////////////////////////////////////////////////////////////////5221zyxwvutsrpomkjihgfeddddeffffghhiklmnopqrtuvvtsqpnljigdbYMAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAZabbcddeedcaaaZabcdeghjkmnmn
@@ -370,15 +391,15 @@ AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 WWWWWWWWWWXXWWWWWWVVVVVTGAIWZdffdaXUMUTXUTTTUUUTTSRAAAAAAEPSTUUVWZdiqrtuvwxyz012456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////1xwutsqpnljigecaZAAAAAAAAAAAAAAAAAAAWadfhjlmoqrtuvvusrqpomljihgebZUAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 AAAAAAAAAAAAFRUZcccbaaaaaaaaaaabccccbaabbaZVAAAAAAAAAAAAAATTXXTOPAAAHXWWWVVVVVVVWWWXXZaZYYYYXXXWWWWWXXXYYXXXXWWWWWVVVTRTVWadfdcbZXWTUQSTTUTTSRQLNKAAACQRSTUVVWZdipsttuvwxyz12345789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////////////1xvusrpomkjhfdbaAAAAAAAAAAAAAAAAAAAJZbdfhjlnoqrtuwwutsrqpnmlkigecaWBAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAJWZbcdeeddcccccccccdeeeeedccddcbZVAAAAAAAAAAAAHZYVHAAAAAJSVVVVVWWWWWWWWXXZceecbbbaZYXXXXXYZaccaZYYXXXXWWVVVVVVVWXbddbaYXYUIRSTTTTRMAAAAALORSTTTUUWXadhnrrstuvwyz013456789+////////////////////////////////////////////////////////////////////////////////////////////////////////////////////0wvtsqpnlk
-igecaYAAAAAAAAAAAAAAAAAAAUacegikmnpqstvwwvutsrponmljhfdbYTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYacdfgggfeeeeeeeeefggghgffeffecaZTAAAAAAAAAAANXRAAAAAAQUUVVWWWWWXXWXXXYZcfjjhhhgfdcaZZZZbdfhhfdcbZZYXXWWWWVVWWWXYXYZYMAXYTSTTTTSOAAAAAAAFRSTTUUVWXadfmpqrstuwxy0123467899++///////////////////////////////
+igecaYAAAAAAAAAAAAAAAAAAAUacegikmnpqstvwwvutsrponmljhfdbYTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARYacdfgggfeeeeeeeeefggghgffeffecaZTAAAAAAAAAAANXRAAAAAAQUUVVWWWWWXXWXXXYZcfjjhhhgfdcaZZZZbdfhhfdcbZZYXXWWWWVVWWWXYXYZYMAXYTSTTTTSOAAAAAAAFRSTTUUVYabdfmpqrstuwxy0123467899++///////////////////////////////
 ///////////////////////////////////////////////////////////////////////////////////0wutrqomljhfdbXAAAAAAAAAAAAAAAAAAAAZbdfhjkmoprsuvxxwvutsrqpnlkigecaYWQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANWZbdfgiiihggggggggghiiiiihhghhfecaXAAAAAAAAMUUUNAAAAALUUVVVWWXXXXYYXYZacegjmnmmmlljigeeeegikmmkiigedcaYXXWWWWW
-XXXXWWVWMAXYWUTUTTSIAAAAAAAANSTUUVVWXacemopqrsuvxyz02345678899++////////////////////////////////////////////////////////////////////////////////////////////////////////////////0vusrpomkjhfcaVAAAAAAAAAAAAAAAAAAAVZbcegikmoprsuvxxxwvutsrpomkjhfdcaZXRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHRXadegijkjjiiiiiii
-iijkkkkkjjijigfdaXAAAAAAAAUZUAAAAAARVVVVWWWXXYZacbbbdfhjlnppppppponlkkkkmnopponmljjiebaYXXXXXYZZXXWVVUVYaYWVUUTSHAAAAAAAAKRTUUVVVXadflnopqstvwxz0124566778899+///////////////////////////////////////////////////////////////////////////////////////////////////////////////0wutsqonljhfdbZAAAAAAAAAAAAAAAAAAAAVZbegiklnpqstvwxyxwvutsqpnljigfedbaXQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFMWZbdfhjklllkkkkkkkkkllmmmmlkkkjhfcaXAAAAAAANYTAAAAGPUVVVWWWWXYZbdfhgggjlmopqqqqqrrrqqpppppqqqqqqqpponmjhfcaZZZabdcYXWWVVVWZaYWVUTSNAAAAAAAAKSTUUUUVXadhklnoqrtuvxyz123455667788+///////////////////////////////////////////////////////////////////////////////////////////////////////////////1wvusrpomkigecaVAAAAAAAAAAAAAAAAAAAAYb
-dfhjlmoqrtuvxyxxwvusrpomkjihgedbaXLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQWYacegiklnnmmmmmmmmmmmnnnmmlkkjigecZTAAAAAAADEAAAERVVVVVWWWXYZbdfikmllmnpqqrrrrrrrsssssrrrrrrrrrrrrrqqpomkigdddegheaXWWWWVWWZZXWVUSRJAAAAAAAPSTTUUUWYbdhjkmnpqstvwyz0123445566789+///////////////////////////////////////////////////////
+XXXXWWVWMAXYWUTUTTSIAAAAAAAANSTUUWZaZacemopqrsuvxyz02345678899++////////////////////////////////////////////////////////////////////////////////////////////////////////////////0vusrpomkjhfcaVAAAAAAAAAAAAAAAAAAAVZbcegikmoprsuvxxxwvutsrpomkjhfdcaZXRAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAHRXadegijkjjiiiiiii
+iijkkkkkjjijigfdaXAAAAAAAAUZUAAAAAARVVVVWWWXXYZacbbbdfhjlnppppppponlkkkkmnopponmljjiebaYXXXXXYZZXXWVVUVYaYWVUUTSHAAAAAAAAKRTUVaYWXadflnopqstvwxz0124566778899+///////////////////////////////////////////////////////////////////////////////////////////////////////////////0wutsqonljhfdbZAAAAAAAAAAAAAAAAAAAAVZbegiklnpqstvwxyxwvutsqpnljigfedbaXQAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAFMWZbdfhjklllkkkkkkkkkllmmmmlkkkjhfcaXAAAAAAANYTAAAAGPUVVVWWWWXYZbdfhgggjlmopqqqqqrrrqqpppppqqqqqqqpponmjhfcaZZZabdcYXWWVVVWZaYWVUTSNAAAAAAAAKSTUZXUVXadhklnoqrtuvxyz123455667788+///////////////////////////////////////////////////////////////////////////////////////////////////////////////1wvusrpomkigecaVAAAAAAAAAAAAAAAAAAAAYb
+dfhjlmoqrtuvxyxxwvusrpomkjihgedbaXLAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAQWYacegiklnnmmmmmmmmmmmnnnmmlkkjigecZTAAAAAAADEAAAERVVVVVWWWXYZbdfikmllmnpqqrrrrrrrsssssrrrrrrrrrrrrrqqpomkigdddegheaXWWWWVWWZZXWVUSRJAAAAAAAPSTWZUUWYbdhjkmnpqstvwyz0123445566789+///////////////////////////////////////////////////////
 ///////////////////////////////////////////////////////1xwutrqonljhfdbaAAAAAAAAAAAAAAAAAAAAYbdfhjlmoqrtuvxyyyxwutrqonlkjihgedbZPAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAKSYabdfhjlmooooooooooooonmllkjiihgfdbYKAAAAAAAAAAALVVVVVWWWXYZbdgilmopppqqrrrrsssssssssssssssssssssssrrrrqqonljiiklkgcYXXWWWWXXZZXVUTSRQKAAAAK
-RSSSSSUWZcegijlnoqrtuwxy0112233445789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////1xwvtsqpnljigdbZAAAAAAAAAAAAAAAAAAAVZbegiklnpqstvwxzzzywvtsqponlkihfecaZOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOXacdegikmnpqppppppppppnmlkjihhggfdcaXAAAAAAAAAAA
-PUVVVWWWXXYadgilnopqqrrrrssssstttttttttttttttttttttsssssrrrqponnnomjebaYXXXXYYZZYWVUTTSSROAMRRRRRRSVXZbdfgikmoprsuvwyz0011223456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////1ywvtsrpnmkigecZRAAAAAAAAAAAAAAAAAVZbcehikmoprsuvxyz0zyxvutrqonljhfecaZTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
+RSSYWSUWZcegijlnoqrtuwxy0112233445789+//////////////////////////////////////////////////////////////////////////////////////////////////////////////1xwvtsqpnljigdbZAAAAAAAAAAAAAAAAAAAVZbegiklnpqstvwxzzzywvtsqponlkihfecaZOAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAOXacdegikmnpqppppppppppnmlkjihhggfdcaXAAAAAAAAAAA
+PUVVVWWWXXYadgilnopqqrrrrssssstttttttttttttttttttttsssssrrrqponnnomjebaYXXXXYYZZYWVUTTSSROAMRRRRWUSVXZbdfgikmoprsuvwyz0011223456789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////1ywvtsrpnmkigecZRAAAAAAAAAAAAAAAAAVZbcehikmoprsuvxyz0zyxvutrqonljhfecaZTAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA
 AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAGLUYbdfghjlmopqpppppppppomljihgfeeddcaZFAAAAAAAAAATUVVWWWXXYZcehlnopqrrrrsssttttttuuuuuuuuuuuuuuuuuuttttttssssrrqqqqpoljgecaZYZaccaZYWVUUUTSSRRRRNAAAAAMXabdgijlnpqstuwxyyzz0012346789+/////////////////////////////////////////////////////////////////////////////////////////////////////////////2yxvutrqomljhfdbZPAAAAAAAAAAAAAAAWZbdeghjlnoqstuwxy00zyxvusrpomkjh
 fcaZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAANTVYacegijklnopoooooooooonmkihfedcbbbaZHAAAAAAAAAASVVVWWWXYZbegjlopqrrrssstttttuuuuuuvvvvvvvvvvvvvvuuuuuuuttttssssrrqqponljhfdcdfgfcZYYXVVUTTTSSPAAAAAAAAMYadfhjlmoqrtuvwxxyyzz023456789+/////////////////////////////////////////////////////////////////////////////////
 ///////////////////////////2zxwvtsqpnlkigecbZJAAAAAAAAAAAAATabdeghikmnprsuvwyz00zxwvtsqpnlkigebZVAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAARXZacdfhjklmnnnmmmmmmmmmmmljhfdcbaZYZXAAAAAAAAAAAOVVVWWWXZbegjlnpqrrrssstttuuuuuvvvvvvvvvvwwwwwvvvvvvvvvuuuuuttttsssrrqqponmkihijjhecaZZYXWVUTTSJAAAAAAAAAUZcegikmnprstuvvwwx
@@ -1744,6 +1765,7 @@ local Config = require(here.SeaConfig)
 local Sea = require(here.Sea)
 local Field = require(here.SeaField)
 
+local REEFS = Field.Index.reefs
 local SeaSurface = {}
 SeaSurface.__index = SeaSurface
 
@@ -1897,6 +1919,17 @@ function SeaSurface.follow(self: any, x: number, z: number): boolean
 					end
 				end
 			end
+			-- the reefs show through: pale sandbanks and dark coral in patches
+			local reef = place.weights[REEFS]
+			if reef > 0.05 then
+				local n = math.noise(px / 210, pz / 210, 3.7) + 0.45 * math.noise(px / 74, pz / 74, 9.1)
+				local bank, coral = smooth((n - 0.05) / 0.25) * reef * 0.85, smooth((-0.04 - n) / 0.14) * reef * 0.9
+				for c = 1, 3 do
+					local pale, dark = look[c + 6], self.palette.coral[c]
+					look[c] += (pale - look[c]) * bank + (dark - look[c]) * coral
+					look[c + 3] += (pale - look[c + 3]) * bank + (dark - look[c + 3]) * coral
+				end
+			end
 			-- near the camera the true ground (if the caller can read it) decides where the edge of the water lies
 			local ground: any = self.ground
 			if ground ~= nil and self.level[i] <= 2 and math.abs(place.shore) < 700 then
@@ -1923,7 +1956,7 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 			local ahead, side = dx * ax + dz * az, math.abs(dx * az - dz * ax)
 			local go = min(ship.speed / WAKE.Full, 1)
 			local e = sqrt((ahead / (ship.length * 0.54)) ^ 2 + (side / (ship.beam * 0.75)) ^ 2)
-			foam = max(foam, (1 - smooth(math.abs(e - 1) / 0.45)) * (0.35 + 0.55 * max(go, ship.slam or 0)))
+			foam = max(foam, (1 - smooth(math.abs(e - 1) / 0.45)) * (0.55 + 0.4 * max(go, ship.slam or 0)))
 			local behind = -ahead + ship.length * 0.35
 			if behind > 0 then
 				local arm = ship.beam * 0.45 + behind * WAKE.Open
@@ -1937,6 +1970,7 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 	return min(foam, 0.95)
 end
 
+local GREAT = Config.Great.Height
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
 local SUNLESS = Field.Index.sunless
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
@@ -1974,19 +2008,19 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			X[i], Y[i], Z[i] = x + ox, y, z + oz
 			local look = looks[i]
 			-- shallow water is pale, the shelf is clear, the deep is dark
-			local thick = still + max(lift, 0) * 2.2 -- a tall wave is dark, however thin the water it stands in
+			local thick = still + max(lift, 0) * 5 -- a tall wave is dark, however thin the water it stands in
 			local s1 = 1 - smooth((thick - 1) / 15)
 			local s2 = 1 - smooth((thick - 14) / 110)
 			local wet = 1 - smooth(depth / 3.2)
 			-- light shines through the top of a wave
-			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - 24) / 50) * 0.35, 0.6)
+			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - GREAT * 0.7) / (GREAT * 0.35)) * 0.5, 0.6)
 			-- white water where the swell folds over, and a lace along the very edge
 			foam = max(foam, smooth((fold - CAPS) / 0.3) * 0.9)
 			if depth < 3 and depth > -1.5 then
 				foam = max(foam, 0.75 * (1 - math.abs(depth - 0.6) / 2.4))
 			end
 			-- her mercy: where the sea lays itself down, a pale light runs along its edge
-			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.5) / 1.7))
+			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
 			for c = 1, 3 do
 				local v = look[c] + (look[c + 3] - look[c]) * s2
 				v += (look[c + 6] - v) * s1
@@ -2523,6 +2557,254 @@ end
 
 return SeaPaint
 ]=] },
+{ place = "StarterPlayerScripts", name = "SeaCollar", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: white water lying close round stones, wrecks and hulls: a small ring that rides the surface and climbs a little.
+-- Dependencies: Sea, SeaConfig.Stones / Collar / Wake, the lace picture SeaRender paints. Client only.
+-- Public: new(folder, lace, level) -> collars; collars:step(now, dt, eye, wakes), collars:destroy()
+
+local AssetService = game:GetService("AssetService")
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage :: any
+local Sea = require(shared.Sea)
+local Config = require(shared.SeaConfig)
+local COLLAR, WAKE = Config.Collar, Config.Wake
+local AROUND, RINGS = COLLAR.Around, 5
+local POWER = { 0.95, 0.95, 0.7, 0.35, 0 } -- white water from the stone outward
+
+type Collar = { mesh: EditableMesh, part: MeshPart, verts: { number }, colors: { number }, spots: { Vector3 }, alphas: { number } }
+
+local SeaCollar = {}
+SeaCollar.__index = SeaCollar
+
+local function build(folder: Instance, lace: SurfaceAppearance, reach: number): Collar?
+	local mesh = AssetService:CreateEditableMesh()
+	if not mesh then
+		return nil
+	end
+	local verts, colors, normals, uvs = {}, {}, {}, {}
+	for j = 0, RINGS - 1 do
+		for i = 0, AROUND do
+			local n = #verts + 1
+			local a = i / AROUND * math.pi * 2
+			local r = reach * (0.6 + 0.4 * j / (RINGS - 1))
+			local p = Vector3.new(math.cos(a) * r, 0, math.sin(a) * r)
+			verts[n], colors[n], normals[n] = mesh:AddVertex(p), mesh:AddColor(Color3.new(1, 1, 1), 0), mesh:AddNormal(Vector3.yAxis)
+			uvs[n] = mesh:AddUV(Vector2.new(p.X, p.Z) * 2.2 / Config.Look.LaceTile)
+		end
+	end
+	local function face(a: number, b: number, c: number)
+		local id = mesh:AddTriangle(verts[a], verts[b], verts[c])
+		mesh:SetFaceNormals(id, { normals[a], normals[b], normals[c] })
+		mesh:SetFaceColors(id, { colors[a], colors[b], colors[c] })
+		mesh:SetFaceUVs(id, { uvs[a], uvs[b], uvs[c] })
+	end
+	for j = 0, RINGS - 2 do
+		for i = 1, AROUND do
+			local a = j * (AROUND + 1) + i
+			local b = a + AROUND + 1
+			face(a, a + 1, b)
+			face(a + 1, b + 1, b)
+		end
+	end
+	for _, y in { -reach, reach } do -- specks that keep the box centred while the ring rides the waves
+		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
+	end
+	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
+	if not ok then
+		mesh:Destroy()
+		return nil
+	end
+	part.Name = "Collar"
+	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
+	part.DoubleSided = true
+	lace:Clone().Parent = part
+	part.Parent = folder
+	return { mesh = mesh, part = part, verts = verts, colors = colors, spots = table.create(#verts, Vector3.zero), alphas = table.create(#verts, 0) }
+end
+
+function SeaCollar.new(folder: Instance, lace: SurfaceAppearance, level: number)
+	return setmetatable({
+		folder = folder, lace = lace, made = {} :: { [any]: Collar }, building = {} :: { [any]: boolean }, wait = 0, dead = false,
+		count = COLLAR.Count[level + 1], every = 1 / COLLAR.Rate[level + 1],
+	}, SeaCollar)
+end
+
+-- half: half the length and half the width of what stands in the water. The ring lies on a circle or along a hull.
+local function lay(c: Collar, x: number, z: number, yaw: number, long: number, wide: number, now: number, power: number)
+	local s, k = math.sin(yaw), math.cos(yaw)
+	local hull = long > wide * 1.5
+	local middle = Sea.height(x, z, now)
+	local climb = math.clamp(1.5 + wide * 0.16, 1.5, 4.5)
+	for i = 0, AROUND do
+		local a = i / AROUND * math.pi * 2
+		local ca, sa = math.cos(a), math.sin(a)
+		-- both ends of a hull are finer than its middle
+		local slim = if hull then 1 - math.abs(ca) ^ 3.2 * 0.55 else 1
+		local wob = 1 + 0.12 * math.sin(a * 5 + now * 0.7) + 0.08 * math.sin(a * 9 - now * 1.1)
+		for j = 0, RINGS - 1 do
+			local out = j / (RINGS - 1) * COLLAR.Width * wob
+			local along = ca * long * (1 + out * (if hull then 0.35 else 1))
+			local side = sa * wide * (1 + out) * slim
+			local px, pz = -s * along + k * side, -k * along - s * side
+			local y = if hull then Sea.height(x + px, z + pz, now) - middle else 0
+			local n = j * (AROUND + 1) + i + 1
+			c.spots[n] = Vector3.new(px, y + COLLAR.Lift + (if j == 0 and not hull then climb * (0.7 + 0.3 * math.sin(a * 7 + now * 1.3)) else 0), pz)
+			c.alphas[n] = POWER[j + 1] * power
+		end
+	end
+	c.part.Position = Vector3.new(x, middle, z)
+	c.mesh:BatchSetValues(c.verts, c.spots)
+	c.mesh:BatchSetValues(c.colors, c.alphas)
+end
+
+function SeaCollar.step(self: any, now: number, dt: number, eye: Vector3, wakes: { any }?)
+	self.wait += dt
+	if self.wait < self.every then
+		return
+	end
+	self.wait = 0
+	local near: { any } = {}
+	local function offer(key: any, x: number, z: number, yaw: number, long: number, wide: number, power: number)
+		local d = math.sqrt((x - eye.X) ^ 2 + (z - eye.Z) ^ 2)
+		if d < COLLAR.Range then
+			table.insert(near, { key = key, x = x, z = z, yaw = yaw, long = long, wide = wide, power = power, d = d - long })
+		end
+	end
+	for _, ship in wakes or {} do
+		offer(ship, ship.x, ship.z, ship.yaw, ship.length * 0.49, ship.beam * 0.57, 0.6 + 0.35 * math.min(ship.speed / WAKE.Full, 1))
+	end
+	for _, stone in Config.Stones do
+		if Sea.level(stone.x, stone.z, now) > Sea.bed(stone.x, stone.z) + 1 then
+			offer(stone, stone.x, stone.z, 0, stone.r, stone.r, 0.9)
+		end
+	end
+	table.sort(near, function(a, b)
+		return a.d < b.d
+	end)
+	local kept = {}
+	for i = 1, math.min(#near, self.count) do
+		local n = near[i]
+		kept[n.key] = true
+		local c = self.made[n.key]
+		if c then
+			lay(c, n.x, n.z, n.yaw, n.long, n.wide, now, n.power)
+		elseif not self.building[n.key] then
+			self.building[n.key] = true
+			task.spawn(function()
+				local made = build(self.folder, self.lace, math.max(n.long, n.wide) * (1.3 + COLLAR.Width))
+				if made and self.dead then
+					made.part:Destroy()
+					made.mesh:Destroy()
+				elseif made then
+					self.made[n.key], self.building[n.key] = made, nil
+				end -- no memory for it: stays marked as building, so it is not tried again
+			end)
+		end
+	end
+	for key, c in self.made do
+		if not kept[key] then
+			c.part:Destroy()
+			c.mesh:Destroy()
+			self.made[key] = nil
+		end
+	end
+end
+
+function SeaCollar.destroy(self: any)
+	self.dead = true
+	for _, c in self.made do
+		c.part:Destroy()
+		c.mesh:Destroy()
+	end
+	table.clear(self.made)
+end
+
+return SeaCollar
+]=] },
+{ place = "StarterPlayerScripts", name = "SeaSpray", class = "ModuleScript", source = [=[
+--!strict
+-- Purpose: water the wind tears off the crests: a few pooled emitters that jump to the whitest crests near the camera.
+-- Dependencies: SeaConfig.Spray, ElysiumTheme.Sea.foam, SeaSurface's own foam values, workspace.GlobalWind. Client only.
+-- Public: new(folder, level) -> spray; spray:step(dt, surface, eye), spray:destroy()
+
+local ReplicatedStorage = game:GetService("ReplicatedStorage")
+
+local shared = ReplicatedStorage :: any
+local Config = require(shared.SeaConfig)
+local Theme = require(shared.ElysiumTheme) :: any
+local SPRAY = Config.Spray
+
+local SeaSpray = {}
+SeaSpray.__index = SeaSpray
+
+function SeaSpray.new(folder: Instance, level: number)
+	local holder = Instance.new("Part")
+	holder.Name = "Spray"
+	holder.Size = Vector3.one
+	holder.Transparency = 1
+	holder.Anchored, holder.CanCollide, holder.CanTouch, holder.CanQuery, holder.CastShadow = true, false, false, false, false
+	local pool = {}
+	for i = 1, SPRAY.Count[level + 1] do
+		local at = Instance.new("Attachment")
+		at.Parent = holder
+		local e = Instance.new("ParticleEmitter")
+		e.Enabled = false
+		e.Texture = SPRAY.Texture
+		e.Color = ColorSequence.new(Theme.Sea.foam)
+		e.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.2, 0.55), NumberSequenceKeypoint.new(1, 1) })
+		e.Size = NumberSequence.new({ NumberSequenceKeypoint.new(0, 2), NumberSequenceKeypoint.new(1, 9) })
+		e.Lifetime = NumberRange.new(0.8, 1.6)
+		e.Speed = NumberRange.new(3, 8)
+		e.SpreadAngle = Vector2.new(35, 35)
+		e.Rotation = NumberRange.new(0, 360)
+		e.LightInfluence = 1
+		e.Parent = at
+		pool[i] = { at = at, emitter = e }
+	end
+	holder.Parent = folder
+	return setmetatable({ holder = holder, pool = pool, wait = 0, turn = 1, rng = Random.new() }, SeaSpray)
+end
+
+-- Each step moves one emitter, so the cost is one look-up however many there are.
+function SeaSpray.step(self: any, dt: number, surface: any, eye: Vector3)
+	self.wait += dt
+	local every = SPRAY.Every / #self.pool
+	if self.wait < every then
+		return
+	end
+	self.wait = 0
+	local last = surface.first[math.min(3, surface.levels)] - 1
+	for _ = 1, SPRAY.Tries do
+		local i = self.rng:NextInteger(1, last)
+		if surface.foam[i] > SPRAY.Foam and surface.y[i] > SPRAY.Above then
+			local p = Vector3.new(surface.x[i], surface.y[i] + 1, surface.z[i])
+			if (p - eye).Magnitude < SPRAY.Range then
+				local wind = workspace.GlobalWind
+				local one = self.pool[self.turn]
+				self.turn = self.turn % #self.pool + 1
+				self.holder.Position = eye
+				for _, other in self.pool do
+					other.at.WorldPosition = other.spot or p
+				end
+				one.spot = p
+				one.at.WorldPosition = p
+				one.emitter.Acceleration = Vector3.new(wind.X, -4, wind.Z) * SPRAY.Wind
+				one.emitter:Emit(math.ceil(SPRAY.Burst * math.clamp(wind.Magnitude / SPRAY.FullWind, 0.2, 1)))
+				return
+			end
+		end
+	end
+end
+
+function SeaSpray.destroy(self: any)
+	self.holder:Destroy()
+end
+
+return SeaSpray
+]=] },
 { place = "StarterPlayerScripts", name = "SeaRender", class = "ModuleScript", source = [=[
 --!strict
 --!native
@@ -2542,11 +2824,13 @@ local SeaSurface = require(shared.SeaSurface)
 local QualityService = require(shared.QualityService)
 local Theme = require(shared.ElysiumTheme) :: any
 local SeaPaint = require((script.Parent :: any).SeaPaint)
+local SeaCollar = require((script.Parent :: any).SeaCollar)
+local SeaSpray = require((script.Parent :: any).SeaSpray)
 
 local SeaRender = {}
 local LOOK = Config.Look
 local REACH, TILE = LOOK.Reach, 2048
-local BOX = 200 -- half the height of a mesh's box; keeps its middle on the part's middle
+local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
 type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, ox: number, oz: number, lift: number }
 type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
@@ -2563,13 +2847,14 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
+local collars: any, spray: any = nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
 end
 
 local function palette(): any
-	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light) }
+	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light), coral = rgb(Theme.Sea.coral) }
 	for _, region in Config.Regions do
 		local tone = Theme.Sea[region.id]
 		out[region.id] = { deep = rgb(tone.deep), mid = rgb(tone.mid), shallow = rgb(tone.shallow), glow = rgb(tone.glow) }
@@ -2883,6 +3168,13 @@ function SeaRender.step(dt: number)
 	if foam then
 		put(foam)
 	end
+	local eye = workspace.CurrentCamera.CFrame.Position
+	if collars then
+		collars:step(now, dt, eye, surface.ships)
+	end
+	if spray then
+		spray:step(dt, surface, eye)
+	end
 	tideStep += dt
 	if tideStep > 2 then
 		tideStep = 0
@@ -2893,6 +3185,13 @@ end
 
 ---------------------------------------------------------------- start and stop
 local function clear()
+	if collars then
+		collars:destroy()
+	end
+	if spray then
+		spray:destroy()
+	end
+	collars, spray = nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -2950,6 +3249,12 @@ local function build(level: number): boolean
 		end, function(x, z)
 			return math.max(math.abs(x), math.abs(z)) < half
 		end)
+	end
+	if laceLook and folder then
+		collars = SeaCollar.new(folder, laceLook, level)
+	end
+	if folder then
+		spray = SeaSpray.new(folder, level)
 	end
 	buildTiles(level)
 	whole(SeaClock.now())
@@ -3340,7 +3645,7 @@ UI.Sea = {
 	cradle = { deep = hex("#3A5560"), mid = hex("#6F9196"), shallow = hex("#B9C9B6"), glow = hex("#A9C6BB") },
 	bay = { deep = hex("#3A5A60"), mid = hex("#5F8A8C"), shallow = hex("#AEBFAE"), glow = hex("#9CC0B2") },
 	sunless = { deep = hex("#20303C"), mid = hex("#3A4F58"), shallow = hex("#7A8A88"), glow = hex("#6A8890") },
-	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#CFE6EA"),
+	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"),
 	Under = { Tint = hex("#5C8C94"), Fog = hex("#2B5560") },
 	Finds = {
 		Wood = hex("#5D4B3C"), Metal = hex("#6E6A5E"), Gold = hex("#C9A14A"),

@@ -8,7 +8,7 @@ UI.Sea = {
 	cradle = { deep = hex("#3A5560"), mid = hex("#6F9196"), shallow = hex("#B9C9B6"), glow = hex("#A9C6BB") },
 	bay = { deep = hex("#3A5A60"), mid = hex("#5F8A8C"), shallow = hex("#AEBFAE"), glow = hex("#9CC0B2") },
 	sunless = { deep = hex("#20303C"), mid = hex("#3A4F58"), shallow = hex("#7A8A88"), glow = hex("#6A8890") },
-	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#CFE6EA"),
+	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"),
 	Under = { Tint = hex("#5C8C94"), Fog = hex("#2B5560") },
 	Finds = {
 		Wood = hex("#5D4B3C"), Metal = hex("#6E6A5E"), Gold = hex("#C9A14A"),

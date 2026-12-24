@@ -16,11 +16,13 @@ local SeaSurface = require(shared.SeaSurface)
 local QualityService = require(shared.QualityService)
 local Theme = require(shared.ElysiumTheme) :: any
 local SeaPaint = require((script.Parent :: any).SeaPaint)
+local SeaCollar = require((script.Parent :: any).SeaCollar)
+local SeaSpray = require((script.Parent :: any).SeaSpray)
 
 local SeaRender = {}
 local LOOK = Config.Look
 local REACH, TILE = LOOK.Reach, 2048
-local BOX = 200 -- half the height of a mesh's box; keeps its middle on the part's middle
+local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
 type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, ox: number, oz: number, lift: number }
 type Ring = { a: number, b: number, period: number, t0: number, t1: number, cursor: number }
@@ -37,13 +39,14 @@ local connections: { RBXScriptConnection } = {}
 local images: { any } = {}
 local lastCost = 0
 local ships: any = nil
+local collars: any, spray: any = nil, nil
 
 local function rgb(c: Color3): { number }
 	return { c.R, c.G, c.B }
 end
 
 local function palette(): any
-	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light) }
+	local out: any = { foam = rgb(Theme.Sea.foam), sand = rgb(Theme.Sea.sand), light = rgb(Theme.Sea.light), coral = rgb(Theme.Sea.coral) }
 	for _, region in Config.Regions do
 		local tone = Theme.Sea[region.id]
 		out[region.id] = { deep = rgb(tone.deep), mid = rgb(tone.mid), shallow = rgb(tone.shallow), glow = rgb(tone.glow) }
@@ -357,6 +360,13 @@ function SeaRender.step(dt: number)
 	if foam then
 		put(foam)
 	end
+	local eye = workspace.CurrentCamera.CFrame.Position
+	if collars then
+		collars:step(now, dt, eye, surface.ships)
+	end
+	if spray then
+		spray:step(dt, surface, eye)
+	end
 	tideStep += dt
 	if tideStep > 2 then
 		tideStep = 0
@@ -367,6 +377,13 @@ end
 
 ---------------------------------------------------------------- start and stop
 local function clear()
+	if collars then
+		collars:destroy()
+	end
+	if spray then
+		spray:destroy()
+	end
+	collars, spray = nil, nil
 	for _, target in sheets do
 		target.part:Destroy()
 		target.mesh:Destroy()
@@ -424,6 +441,12 @@ local function build(level: number): boolean
 		end, function(x, z)
 			return math.max(math.abs(x), math.abs(z)) < half
 		end)
+	end
+	if laceLook and folder then
+		collars = SeaCollar.new(folder, laceLook, level)
+	end
+	if folder then
+		spray = SeaSpray.new(folder, level)
 	end
 	buildTiles(level)
 	whole(SeaClock.now())

@@ -104,8 +104,8 @@ Config.Shore = {
 -- The great wave: every Period one unnaturally big wave comes in, the water drawing back before it,
 -- lays itself down before it reaches the green land, and pulls the shore bare again as it leaves.
 Config.Great = {
-	Period = 96, Travel = 60, From = 2400, Height = 86, Edge = 1.1, Full = 1200,
-	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 290, -- steep front, long back; a hull climbs it at about 20 degrees
+	Period = 96, Travel = 60, From = 2400, Height = 114, Edge = 1.1, Full = 1200,
+	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 385, -- steep front, long back; a hull climbs it at about 20 degrees
 	DepthShare = 2.4, -- unnaturally tall for the water it stands in, yet it still sinks with the depth
 	Draw = 8.5, DrawReach = 1000, Runup = 1.4, Stagger = 13,
 }
@@ -113,6 +113,7 @@ Config.Great = {
 -- Places where the tide is held back: river mouths, and harbours whose temple pays the prayer-toll. keep = share of the tide left.
 Config.Holds = {
 	{ name = "River of Wine", x = -10160, z = 120, r0 = 200, r1 = 1300, keep = 0 },
+	{ name = "River by the Long Strand", x = -10500, z = -519, r0 = 120, r1 = 620, keep = 0 },
 	{ name = "Astorre meltwater", x = -10107, z = -3184, r0 = 60, r1 = 420, keep = 0 },
 	{ name = "Ravine mouth", x = 3240, z = 720, r0 = 60, r1 = 420, keep = 0 },
 	{ name = "Arrendell stream", x = 2640, z = 5520, r0 = 60, r1 = 420, keep = 0 },
@@ -129,6 +130,12 @@ Config.Beaches = {
 	{ id = "beleth_skerries", name = "The Beleth Skerries", x = -2600, z = -13900, r = 1300, w = 620 },
 	{ id = "merfolk_tables", name = "The Tables", x = 14500, z = -5300, r = 1100, w = 800 },
 	{ id = "silent_shore", name = "The Silent Shore", x = 6800, z = 12200, r = 1400, w = 700 },
+}
+
+-- Deep water kept open through the new floor for ships: from the shore nearest to the place, straight out. y = its bottom.
+Config.Channels = {
+	{ name = "Dalbry", x = -13173, z = -6282, y = -43, width = 110 },
+	{ name = "Ferry Isle", x = 15218, z = -4070, y = -37, width = 110 },
 }
 
 -- Weather makes the waves bigger or smaller (share of the region's own), by WeatherData's state names.
@@ -180,6 +187,20 @@ Config.Look = {
 -- How far out somebody is: 0 on the shelf, 1 in her open ocean.
 Config.Deep = { From = 1600, To = 5200 }
 -- Ships must stay north of this line: the walkable city copies stand at z 22500 and beyond.
+-- Stones and wrecks that stand in the water: x, z, r. The sea draws white water round them; the map builds them there.
+Config.Stones = {
+	{ x = -10449, z = -1325, r = 17 }, { x = -10430, z = -1410, r = 16 }, -- the drowned arch
+	{ x = -10405, z = -1522, r = 13 }, { x = -10463, z = -1262, r = 14 },
+	{ x = -9850, z = -1745, r = 40 }, -- the wreck
+	{ x = 20040, z = 190, r = 9 }, { x = 20085, z = 235, r = 17 }, { x = 20185, z = 330, r = 24 }, -- the Eastern Reefs
+	{ x = 19925, z = 400, r = 30 }, { x = 19850, z = 260, r = 12 }, { x = 20260, z = 180, r = 10 },
+}
+-- White water that lies close round a stone or a hull: how many at once and how often, by quality level 0..3.
+Config.Collar = { Count = { 2, 4, 6, 8 }, Rate = { 8, 12, 20, 30 }, Range = 1100, Lift = 0.35, Around = 28, Width = 0.55 }
+-- Water torn off the crests by the wind: emitters by quality level, how far, from which foam on.
+Config.Spray = { Count = { 3, 6, 10, 14 }, Range = 260, Foam = 0.45, Every = 0.25, Burst = 5, Tries = 12, Above = 2, Wind = 0.8, FullWind = 25,
+	Texture = "rbxasset://textures/particles/smoke_main.dds" }
+
 Config.Bounds = { x0 = -60000, x1 = 60000, z0 = -60000, z1 = 20000 }
 Config.MaxDisturbances = 8
 
