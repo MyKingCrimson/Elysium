@@ -14,6 +14,7 @@ Start with "Leviathans" in `../SYSTEMS.md`. For other systems: `CONTRACT.md`.
 4. Fitting a great part to a ship (`LeviathanItems.Fittings`) belongs to the ships and is not built there yet.
 5. Labbu's sleeping ring (scenery) belongs at `SeaConfig.SleepingRing`; the model and the reef floor there are not built yet. A taken ship's goods wash ashore through the sea's own listener on `LeviathanService.Ended`.
 6. Who can be a witness needs the player attribute `House`. No system sets it yet.
+7. Strike, asked by the critic: a dark, ever wilder patch of water where the head will land, a second smaller roll of the ship after the first, a thick sheet of water that falls back in streaks. The roll goes through the ships' own motion, great waves through the sea.
 
 ## Install order in Studio
 Sea, ships, then `install/install_leviathans.lua` (built by `python3 roblox/loot/build_install.py --set leviathans`).
