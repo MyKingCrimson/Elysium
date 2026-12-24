@@ -184,7 +184,7 @@ local function onGround(body: any, dt: number, long: number, wide: number): CFra
 	return CFrame.lookAt(Vector3.zero, ahead) * CFrame.Angles(lay[2], 0, lay[3]) + at + Vector3.new(0, lay[1] - body.lift, 0)
 end
 
-type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, hurt: boolean, dying: boolean, born: number? }
+type Hunted = { mode: string, fighting: boolean, look: Vector3?, walk: Vector3, turn: number, move: string?, frame: number?, near: number?, hurt: boolean, dying: boolean, born: number? }
 
 local function hunter(kind: string, rig: any, motion: any, long: number, wide: number, new: (() -> any)?, play: (state: any, dt: number, origin: CFrame, h: Hunted) -> ({ [string]: CFrame }, number?, number?))
 	local def = DATA.Kinds[kind]
@@ -214,6 +214,7 @@ local function hunter(kind: string, rig: any, motion: any, long: number, wide: n
 		local at = model:GetAttribute("At")
 		if mode == "strike" and at ~= own.struckAt then
 			own.struckAt, own.move, own.frame, own.stamped = at, model:GetAttribute("Move"), 0, false
+			own.near = model:GetAttribute("Near")
 		elseif dying or mode == "stunned" then
 			own.move = nil
 		end
@@ -231,7 +232,7 @@ local function hunter(kind: string, rig: any, motion: any, long: number, wide: n
 		local origin = foot * height
 		local pose, dark, fade = play(body.state, dt, origin, {
 			mode = mode, fighting = HUNT.Fight[mode] == true and not dying, look = if head and not dying then head.Position else nil,
-			walk = walk, turn = turn, move = own.move, frame = own.frame, hurt = own.hurt > 0 or mode == "stunned", dying = dying, born = if mode == "birth" then since else nil,
+			walk = walk, turn = turn, move = own.move, frame = own.frame, near = own.near, hurt = own.hurt > 0 or mode == "stunned", dying = dying, born = if mode == "birth" then since else nil,
 		})
 		if dying and not dark then
 			own.gone = (own.gone or 0) + dt
@@ -248,7 +249,7 @@ local function seen(origin: CFrame, look: Vector3?): Vector3?
 end
 
 CreaturePoses.Keeper = hunter("Keeper", KEEPER_RIG, KEEPER, 2.5, 1.5, nil, function(state, dt, origin, h)
-	return (KEEPER.update(state, dt, { root = origin, look = h.look, up = h.fighting, move = h.move, frame = h.frame, hurt = h.hurt }))
+	return (KEEPER.update(state, dt, { root = origin, look = h.look, up = h.fighting, move = h.move, frame = h.frame, near = h.near, hurt = h.hurt }))
 end)
 
 CreaturePoses.Stooper = hunter("Stooper", STOOPER_RIG, STOOPER, 9, 6, function()

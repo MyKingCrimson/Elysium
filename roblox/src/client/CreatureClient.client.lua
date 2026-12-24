@@ -13,12 +13,12 @@ local DUST = require(ReplicatedStorage:WaitForChild("CreatureDust")) :: any
 local QualityService = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 
 local VIEW = DATA.View
-local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains
+local FADE = 1.2 -- seconds a dead one takes to go, at the end of its Remains (CreatureData: fades)
 local SEED = 0.05 -- how large what will break out of a creature lies in it, against its true size
 
 type Body = {
 	model: Model, root: BasePart, hum: Humanoid, looks: any, meshes: any, state: any, own: { [string]: any }, lift: number, height: number,
-	remains: number, wide: number, prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
+	remains: number, fades: number, wide: number, prey: Model?, waited: number, died: number?, ground: (at: Vector3, up: number) -> RaycastResult?,
 }
 local bodies: { [Model]: Body } = {}
 
@@ -66,7 +66,7 @@ local function update(body: Body, dt: number, now: number, dist: number)
 		MESHES.fade(body.meshes, fade)
 	elseif body.hum.Health <= 0 then
 		body.died = body.died or now
-		MESHES.fade(body.meshes, math.clamp((now - (body.died :: number) - DATA.Service.Remains - body.remains + FADE) / FADE, 0, 1))
+		MESHES.fade(body.meshes, math.clamp((now - (body.died :: number) - DATA.Service.Remains - body.remains + body.fades) / body.fades, 0, 1))
 	end
 	if body.looks.show then body.looks.show(body, dt, now, dist, body.meshes.dark, body.meshes.faded) end
 end
@@ -102,7 +102,7 @@ local function add(inst: Instance)
 	if bodies[inst] or not inst:IsDescendantOf(workspace) then return end
 	local body: Body = {
 		model = inst, root = root, hum = hum, looks = looks, meshes = MESHES.new(skin, looks.Parts, def.glow),
-		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0, remains = def.remains or 0, wide = def.wide or 8,
+		state = looks.new((inst:GetAttribute("Seed") or 1) :: number), own = {}, lift = def.float + def.root.Y / 2, height = def.height or 0, remains = def.remains or 0, fades = def.fades or FADE, wide = def.wide or 8,
 		prey = nil, waited = math.random() / VIEW.FarHz, died = nil, ground = ground,
 	}
 	bodies[inst] = body

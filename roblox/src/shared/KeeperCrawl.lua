@@ -16,6 +16,7 @@ export type Input = {
 	look: Vector3?, -- the head of whoever is nearest, in the world
 	up: boolean?, -- it stands up to fight: from RiseSeconds before the first attack until after the last
 	move: string?, frame: number?, -- an attack of KeeperCrawl.Moves and its frame, 60 a second; the next may cut in from its `next` on, the arm that struck swings on by itself
+	near: number?, -- studs to whom the attack is meant for, as it began: the arms reach them, the head stops before them
 	hurt: boolean?,
 }
 
@@ -67,15 +68,19 @@ local CFG = {
 	Gather = 0.7, -- studs the front legs spread as it builds up, and close in as it strikes
 	Weave = { Trunk = 5, Neck = -7, Crown = -5, Head = 6, Tail = 5, TailEnd = 8 }, WeaveTime = 2.6, -- degrees it sways between two strikes; seconds
 	Spread = 1.1, -- studs the front legs stand away from where they hold a sleeper
+	Face = { Vector3.new(0.65, -1.2, -2.15), Vector3.new(-0.65, -1.2, -2.15) }, -- the front ends of its shut shell, from the joint of the head
+	Gap = 2.2, GapEase = 0.35, HoldBack = 4, -- studs its head stays before the middle of whoever it strikes; how softly it is stopped; the most all of it is held back for that
+	GapQuick = 11, -- how fast it is let go again
+	Aside = { Head = 1, Crown = 0.4 }, -- shares of the attack's `aside`
 	Floor = 0.16, -- studs the long arms stay above the ground
 }
 -- Its attacks. Each builds up all the way to the strike, first fast, then slower and tighter; the strike runs from the tail through the back
 -- into the arm; the arm swings past, and settles into whatever comes next. arm: +1, -1 or 0 (both); turn: which way the body winds up, and how far; next: from here on another attack may begin. keys: when the first piece of the arm is
--- where (the last one is there 6 x CFG.Whip frames later); body: frame, drawn back (above 0) or thrown forward (below), wound up to the side, raised.
-type Move = { frames: number, hit: { number }, next: number, arm: number, turn: number, strike: number, keys: { any }, body: { { number } } }
+-- where (the last one is there 6 x CFG.Whip frames later); aside: degrees the head turns out of the way of its own arm as it strikes; bow: the share of CFG.Throw its neck and head take (1), so that it can stand over somebody; gap: instead of CFG.Gap; body: frame, drawn back (above 0) or thrown forward (below), wound up to the side, raised.
+type Move = { frames: number, hit: { number }, next: number, arm: number, turn: number, strike: number, aside: number?, bow: number?, gap: number?, keys: { any }, body: { { number } } }
 local MOVES: { [string]: Move } = {
 	Lash = { -- the arm goes down and back, up behind it and over its head: a full circle, down on whoever stands before it
-		frames = 128, hit = { 64, 76 }, next = 88, arm = 1, turn = -1, strike = 46,
+		frames = 128, hit = { 64, 76 }, next = 88, arm = 1, turn = -1, strike = 46, aside = 16,
 		keys = { { at = 0 }, { at = 13, to = "Gather" }, { at = 27, to = "Rear" }, { at = 46, to = "Cock" }, { at = 53, to = "Over" }, { at = 60, to = "Hit" }, { at = 68, to = "Past" }, { at = 84, to = "Spent" }, { at = 118 } },
 		body = { { 0, 0, 0, 0 }, { 15, 0.55, 0.4, 0.2 }, { 30, 0.92, 0.85, 0.8 }, { 44, 1.12, 1.1, 1 }, { 57, -0.85, -0.6, 0 }, { 66, -1.12, -1, -0.6 }, { 80, -0.72, -0.7, -0.3 }, { 100, -0.15, -0.15, 0 }, { 118, 0, 0, 0 } },
 	},
@@ -85,7 +90,7 @@ local MOVES: { [string]: Move } = {
 		body = { { 0, 0, 0, 0 }, { 16, 0.4, 0.55, -0.4 }, { 32, 0.72, 0.95, -0.8 }, { 48, 0.85, 1.15, -1 }, { 61, -0.45, -0.5, -0.6 }, { 71, -0.8, -1.1, -0.5 }, { 86, -0.5, -0.75, -0.2 }, { 106, -0.1, -0.15, 0 }, { 124, 0, 0, 0 } },
 	},
 	Embrace = { -- both arms open like wings as it goes up to its full height; then it falls forward and they close from both sides
-		frames = 158, hit = { 82, 96 }, next = 116, arm = 0, turn = 0, strike = 64,
+		frames = 158, hit = { 82, 96 }, next = 116, arm = 0, turn = 0, strike = 64, bow = 0.1, gap = 0.9,
 		keys = { { at = 0 }, { at = 14, to = "Fold" }, { at = 34, to = "Wings" }, { at = 64, to = "High" }, { at = 72, to = "Open" }, { at = 80, to = "Clasp" }, { at = 89, to = "Close" }, { at = 108, to = "Spent" }, { at = 146 } },
 		body = { { 0, 0, 0, 0 }, { 14, -0.12, 0, -0.5 }, { 38, 0.9, 0, 0.8 }, { 62, 1.2, 0, 1.2 }, { 77, -0.9, 0, 0 }, { 87, -1.2, 0, -0.7 }, { 104, -0.8, 0, -0.4 }, { 128, -0.15, 0, 0 }, { 146, 0, 0, 0 } },
 	},
@@ -118,6 +123,7 @@ KeeperCrawl.Lower = CFG.Lower
 KeeperCrawl.RiseSeconds = CFG.RiseLater.Head + CFG.Rise
 
 local rad, sin, cos, pi = math.rad, math.sin, math.cos, math.pi
+local BOWS = { Neck = true, Crown = true, Head = true }
 local SPINE = { "Trunk", "Neck", "Crown", "Head", "Tail", "TailEnd" }
 
 type Leg = {
@@ -434,6 +440,11 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	local sways = soft(state, "sways", if move and frame < move.next then 0 else 1, 4, dt)
 	local at = lieAt:Lerp(upAt, raise) + Vector3.new(0, 0.35 * sin(pi * raise), 0.5 * sin(pi * raise)) -- it draws back as it goes up
 	local world: { [string]: CFrame } = {}
+	local after = if move then 1 - MM.between(frame, move.next, move.next + 20) else 0
+	local struck = soft(state, "struck", if move then MM.between(frame, 0.4 * move.strike, 0.8 * move.strike) * after else 0, CFG.GapQuick, dt) -- ready while its head is still far back
+	local turns = soft(state, "turns", if move and move.aside then move.aside * MM.between(frame, move.strike, move.hit[1]) * after else 0, CFG.GapQuick, dt)
+	local bow = soft(state, "bow", if move then move.bow or 1 else 1, CFG.GapQuick, dt)
+	local gap = soft(state, "gap", if move then move.gap or CFG.Gap else CFG.Gap, CFG.GapQuick, dt)
 	for _, name in SPINE do
 		local part = parts[name]
 		local up = if name == "Trunk" then nil else part.parent
@@ -441,10 +452,11 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 		local tall = (if name == "Head" then CFrame.Angles(0, rad(extra.N[2] + 0), 0) else from[name].Rotation) * CFrame.Angles(rad(rears[name] or 0), 0, 0)
 		local late = (CFG.Late :: any)[name]
 		local goes = flow("flow" .. name, late, 2)
-		local lean = if goes > 0 then (CFG.Draw :: any)[name] * goes else -(CFG.Throw :: any)[name] * goes
+		local lean = if goes > 0 then (CFG.Draw :: any)[name] * goes else -(CFG.Throw :: any)[name] * goes * (if BOWS[name] then bow else 1)
 		local wind = (CFG.Wind :: any)[name] * flow("flowSide" .. name, late, 3)
 		local weave = (CFG.Weave :: any)[name] * sways
 		tall *= CFrame.Angles(rad(lean + 0.4 * weave * sin(2 * t * 2 * pi / CFG.WeaveTime - (CFG.Late :: any)[name] * 0.3)), rad(wind), rad(weave * sin(t * 2 * pi / CFG.WeaveTime - (CFG.Late :: any)[name] * 0.3)))
+		if (CFG.Aside :: any)[name] then tall = CFrame.Angles(0, rad(turns * (CFG.Aside :: any)[name]), 0) * tall end
 		local now = low:Lerp(tall, ups[name])
 		if up then
 			pose[name] = now
@@ -453,6 +465,13 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 			pose[name] = now + (at - part.pivot)
 			world[name] = now + at
 		end
+	end
+	if struck > 0.001 and input.near then -- all of it is held back as far as its head would come too near; the arms are long enough
+		local ahead = -math.min((world.Head * CFG.Face[1]).Z, (world.Head * CFG.Face[2]).Z)
+		local over = ahead - (input.near - gap)
+		local held = math.min(CFG.GapEase * math.log(1 + math.exp(math.min(over / CFG.GapEase, 40))), CFG.HoldBack) * struck * raise
+		pose.Trunk += Vector3.new(0, 0, held)
+		for name, at in world do world[name] = at + Vector3.new(0, 0, held) end
 	end
 	state.headAt = world.Head
 

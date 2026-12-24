@@ -3,7 +3,7 @@
 -- Dependencies: CreatureData, CreatureReach (where the parts are), Kinematics, ClingerMotion (its leap).
 -- Public: CreatureStrikes.reaches; CreatureStrikes.of(kind) -> { start(id) -> Attack?, touch(id, from, to, root, q0, q1, radius, scale, char) -> frame? } | nil.
 --
--- char's attribute Near: which row of CreatureReach counts: studs to whom it strikes, as the parts of some reach out to there, or how far a feeler of the Cradle turns.
+-- char's attribute Near: where between the rows of CreatureReach it strikes: studs to whom it strikes, as the parts of some reach out to there, or how far a feeler of the Cradle turns.
 -- reaches(kind, id, near, at) -> boolean: whether that attack passes through somebody who stands at `at`, studs from the middle of the root part.
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local DATA = require(ReplicatedStorage:WaitForChild("CreatureData")) :: any
@@ -47,16 +47,25 @@ local function baked(kind: string): Way
 			end
 			table.insert(rows[id], { near = near, at = at })
 		end
+		table.sort(rows[id], function(a, b) return a.near < b.near end)
 	end
 	return {
 		frames = table_,
 		lines = function(id: string, frame: number, near: number): { Line }?
-			local best, least = nil, math.huge
-			for _, row in rows[id] do
-				local off = math.abs(row.near - near)
-				if off < least then best, least = row, off end
+			local list, i = rows[id], frame - table_[id].hit[1] + 1
+			local over = 1
+			while over < #list and list[over].near < near do over += 1 end
+			local high, low = list[over], list[math.max(over - 1, 1)]
+			local a, b = low.at[i], high.at[i]
+			if not (a and b) or high == low then return b end
+			local share = math.clamp((near - low.near) / (high.near - low.near), 0, 1)
+			if share == 0 then return a elseif share == 1 then return b end
+			local lines: { Line } = table.create(#b)
+			for n, line in b do -- between two rows its parts are between them too
+				lines[n] = table.create(#line)
+				for k, point in line do lines[n][k] = a[n][k]:Lerp(point, share) end
 			end
-			return best and best.at[frame - table_[id].hit[1] + 1]
+			return lines
 		end,
 	}
 end

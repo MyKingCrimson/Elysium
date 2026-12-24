@@ -15,7 +15,7 @@ local CFG = {
 	Pearl = Theme.Color.Ink, -- the light she draws from them
 	PearlsFar = 70, -- studs
 	Lamp = { 2.2, 14 }, -- brightness and reach of the light in the unborn; from quality level 1 on
-	Sleepers = { Hz = { [0] = 5, 8, 12, 15 }, Far = 60 }, -- times a second those who only breathe are moved, and studs from which on they are not
+	Sleepers = { Hz = { [0] = 5, 8, 12, 15 }, Far = 60, Goes = 0.45 }, -- times a second those who only breathe are moved, studs from which on they are not, and the share of her fading in which one of them goes: one after another
 	Grass = { Size = 26, Every = 5, Seconds = 8 }, -- pressed down under her and the sleepers
 	Floor = -20.5, Blade = 9, -- studs from the middle of her curl to the ground; the piece of a feeler from which on it lies on the ground after a blow
 }
@@ -56,8 +56,9 @@ local function sleeper(view: View, template: Model, seat: CFrame)
 		joints[key] = part and part:FindFirstChild(at[2])
 	end
 	rig.Parent = view.folder
+	local goes = math.random() * (1 - CFG.Sleepers.Goes)
 	for _, inst in rig:GetDescendants() do
-		if inst:IsA("BasePart") or inst:IsA("Decal") then table.insert(view.looks, { inst = inst, clear = inst.Transparency }) end
+		if inst:IsA("BasePart") or inst:IsA("Decal") then table.insert(view.looks, { inst = inst, clear = inst.Transparency, from = goes }) end
 	end
 	table.insert(view.sleepers, { rig = rig, joints = joints, age = math.random() })
 end
@@ -154,7 +155,10 @@ function CradleView.update(view: View, dt: number, now: number, input: Input)
 	end
 	if input.fade ~= view.faded then
 		view.faded = input.fade
-		for _, look in view.looks do look.inst.Transparency = look.clear + (1 - look.clear) * input.fade end
+		for _, look in view.looks do
+			local gone = math.clamp((input.fade - look.from) / CFG.Sleepers.Goes, 0, 1)
+			look.inst.Transparency = look.clear + (1 - look.clear) * gone * gone * (3 - 2 * gone)
+		end
 	end
 	light(view, state, input.dist < CFG.PearlsFar)
 	if now - view.pressed > CFG.Grass.Every and input.fade == 0 then

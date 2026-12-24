@@ -13,11 +13,12 @@ local state = KC.new(parts, 1)
 local frames, marks, at, worst, slip, last = {}, {}, 0, {}, 0, {}
 local pos, heading = V(0, 0, 0), 0
 local function root() return CFrame.new(pos + V(0, 3, 0)) * CFrame.Angles(0, heading, 0) end
-local up = false
+local up, near = false, nil -- near: studs to whom an attack is meant for, as it began
 local function step(move, frame, look)
 	at += DT
 	local r = root()
-	local pose, s = KC.update(state, DT, { root = r, look = look, up = up, move = move, frame = frame })
+	if frame == 1 and look then near = ((look - r.Position) * V(1, 0, 1)).Magnitude end
+	local pose, s = KC.update(state, DT, { root = r, look = look, up = up, move = move, frame = frame, near = near })
 	local out, world = {}, {}
 	local function put(cf) local w, x, y, z = QuatOf(cf) for _, n in ipairs({ cf.X, cf.Y, cf.Z, w, x, y, z }) do table.insert(out, string.format("%.5f", n)) end end
 	for _, key in ipairs(Body.ORDER) do put(b.parts[key].CFrame) end

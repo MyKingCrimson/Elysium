@@ -4,8 +4,8 @@ local V, DT = Vector3.new, 1 / 60
 local EVERY = 1 -- frames between two rows
 local function chain(name, from, to, last) local r = {} for k = from, to do table.insert(r, name .. k) end if last then table.insert(r, last) end return r end
 local KINDS = {
-	Keeper = { motion = "KeeperCrawl", rig = "KeeperRig", height = 3, near = { 6 },
-		input = function(root, look, id, frame) return { root = root, look = look, up = true, move = id, frame = frame } end,
+	Keeper = { motion = "KeeperCrawl", rig = "KeeperRig", height = 3, near = { 5, 6, 7, 8, 9, 10 },
+		input = function(root, look, id, frame) return { root = root, look = look, up = true, move = id, frame = frame, near = -look.Z } end,
 		lines = { Lash = { chain("ArmLeft", 3, 7) }, Sweep = { chain("ArmRight", 3, 7) }, Embrace = { chain("ArmRight", 3, 7), chain("ArmLeft", 3, 7) } } },
 	Stooper = { motion = "StooperMotion", rig = "StooperRig", height = 3, near = { 9 },
 		new = function(motion, parts) local s = motion.new(parts) for name in s.free do s.free[name] = 6.4 end return s end, -- it holds nobody

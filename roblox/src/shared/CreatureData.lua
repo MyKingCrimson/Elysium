@@ -25,6 +25,7 @@ export type Kind = {
 	rooted: boolean?, -- it never leaves its place
 	sleepers: boolean?, -- people sleep under its feelers (CreatureSleepers)
 	remains: number?, -- seconds a dead one lies there longer than the others
+	fades: number?, -- seconds it takes to go at the end of that (none: 1.2)
 	wide: number?, -- studs from its middle to the farthest of it, so it is still moved when only a side of it is in view (none: 8)
 	room: number?, -- studs from you at which the admin menu puts it (none: 12)
 	hit: { radius: number, below: number, above: number, back: number }?, -- its body for blades, studs from the middle of the root
@@ -143,7 +144,7 @@ CreatureData.Kinds = {
 		name = "The Cradle", desc = "It never leaves its place. Four feelers slam and sweep before it, and its young come out for whoever they cannot reach.",
 		mind = "Brooder", body = "Cradle",
 		health = 1800, speed = 0, stroll = 0, notice = 42, giveUp = 70,
-		root = Vector3.new(24, 14, 5), float = 3.5, height = 20.5, rooted = true, sleepers = true, remains = 14, room = 42, wide = 26,
+		root = Vector3.new(24, 14, 5), float = 3.5, height = 20.5, rooted = true, sleepers = true, remains = 14, fades = 6, room = 42, wide = 26,
 		bodies = { -- the underside of its curl, over the heads of the people round it
 			{ from = Vector3.new(-14, 9, 1), to = Vector3.new(-9, 5.6, 1.4), radius = 2.8 },
 			{ from = Vector3.new(-9, 5.6, 1.4), to = Vector3.new(6.5, 5.6, 1), radius = 2.8 },
