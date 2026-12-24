@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: life in the sea that is only looked at: schools of fish and jellyfish that carry their own light, seen by divers and from a ship above.
--- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear and SeaRender.below (optional: how much of a thing shows from above; soft lights in the far water); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
--- Public: step(dt, now, under), count() -> fish, jellies; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; home(i, j) -> what lives in a square of the sea.
+-- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
+-- Public: step(dt, now, under), count() -> fish, jellies; fromAbove(colour, shines, x, y, z, under, now) -> the colour a ship sees; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; home(i, j) -> what lives in a square of the sea.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -76,7 +76,7 @@ end
 
 function Life.swim(s: School, k: number, t: number): Vector3
 	local a, b, c = hash(k, s.seed), hash(s.seed, k), hash(k + 7, s.seed + 3)
-	local u = t - a * 2.2 -- each follows the same way a little later than the one before it
+	local u = t - a * LIFE.Trail -- each follows the same way a little later than the one before it
 	local w = s.turn * u + s.seed
 	local v = u * 0.9 + c * 6.28
 	return Vector3.new(
@@ -150,8 +150,8 @@ local function bringOut(key: string, home: Home, level: number)
 		if n >= 5 then
 			local parts = table.create(n)
 			for k = 1, n do
-				local p = part("Fish", Vector3.new(1.6, 1.2, 3)) -- four slim fish in one mesh
-				p.Size = Vector3.new(3.4, 2.2, 5.2) * s.size * (0.75 + 0.5 * hash(k, s.seed))
+				local p = part("Fish", Vector3.new(2.4, 1.7, 3.7)) -- eight slim fish in one mesh
+				p.Size = Vector3.new(4.6, 3.2, 7) * s.size * (0.75 + 0.5 * hash(k, s.seed))
 				p.Material = if s.light then Enum.Material.Neon else Enum.Material.SmoothPlastic
 				p.Color = if s.light then Theme.Dive.Life.Glow[1 + math.floor(s.seed) % 2] else Theme.Dive.Life.Fish
 				parts[k] = p
@@ -191,7 +191,7 @@ local function drawSchool(d: ShownSchool, eye: Vector3, now: number, under: bool
 			local away = at - eye
 			local far = away.Magnitude
 			if far < LIFE.Shy and far > 0.1 then
-				local push = away * ((1 - far / LIFE.Shy) ^ 2 * 9 / far)
+				local push = away * ((1 - far / LIFE.Shy) ^ 1.6 * LIFE.Push / far)
 				at += push
 				next_ += push
 			end
@@ -220,39 +220,54 @@ local function drawJelly(d: ShownJelly, now: number)
 	end
 end
 
--- From above, the water takes a thing's colour away the deeper it lies: Roblox puts no fog inside the water (the rule is SEA-CONTRACT's).
--- What lies too far for the clear water is handed to the sea as soft lights, which it paints into its own colours.
-local handed = false
-local function tone(under: boolean, now: number, eye: Vector3)
+-- From above, a thing takes on the water's colour the deeper it lies, by the sea's own rule: tinted, then a dark shape, then only water.
+-- Under water the fog does this by itself.
+function Life.fromAbove(own: Color3, shines: boolean, x: number, y: number, z: number, under: boolean, now: number): Color3
 	if clear == nil then
 		local found = ReplicatedStorage:FindFirstChild("SeaClear")
 		clear = found and (require :: any)(found) or false
 	end
-	local night = if clear then clear.night(Lighting.ClockTime) else 0
-	local deep = Theme.Dive.Life.Deep
-	local still = Sea.level(eye.X, eye.Z, now)
-	local function seen(y: number, kind: string): number
-		return if under or not clear then 1 else clear.seen(math.max(0, still - y), kind, night, 0)
+	if under or not clear then
+		return own
 	end
+	local sea = Theme.Sea[Sea.region(x, z)] or Theme.Sea.orchard
+	return clear.tone(own, sea.deep, math.max(0, Sea.level(x, z, now) - y), shines, clear.night(Lighting.ClockTime), 0, Sea.open(x, z, now))
+end
+
+-- What shines deeper down is handed to the sea, which paints it into its own colours: a soft glow without edges.
+local handed = false
+local function tone(under: boolean, now: number, eye: Vector3)
+	local night, still = if clear then clear.night(Lighting.ClockTime) else 0, Sea.level(eye.X, eye.Z, now)
 	local spots = {}
+	local function shine(x: number, y: number, z: number, radius: number, own: Color3)
+		if not under and #spots < LIFE.Glows then
+			table.insert(spots, { x = x, y = y, z = z, radius = radius, colour = own, strength = (0.25 + 0.75 * night) * math.clamp(1.2 - (still - y) / 160, 0, 1) * LIFE.Shine, light = true })
+		end
+	end
 	for _, home in shown do
 		local s = home.school
 		if s then
 			local own = if s.s.light then Theme.Dive.Life.Glow[1 + math.floor(s.s.seed) % 2] else Theme.Dive.Life.Fish
-			local c = deep:Lerp(own, seen(s.s.y, if s.s.light then "light" else "pale"))
+			local c = Life.fromAbove(own, s.s.light, s.s.x, s.s.y, s.s.z, under, now)
 			for _, p in s.parts do
 				p.Color = c
 			end
 		end
 		for _, d in home.jellies do
-			local share = seen(d.j.y, "light")
 			local own = Theme.Dive.Life.Glow[d.j.tint]
 			for k, p in d.parts do
-				p.Color = deep:Lerp(own, share * (1.12 - 0.12 * k))
+				p.Color = Life.fromAbove(own:Lerp(Theme.Dive.Life.Deep, 0.12 * (k - 1)), true, d.j.x, d.j.y, d.j.z, under, now)
 			end
-			if not under and #spots < LIFE.Glows and d.j.r > 2.5 and share > 0.1 then
-				table.insert(spots, { x = d.j.x, y = d.j.y, z = d.j.z, radius = d.j.r * 2.5, colour = own, strength = share * 0.7, light = true })
+			if d.j.r > 2.5 then
+				shine(d.j.x, d.j.y, d.j.z, d.j.r * 2.5, own)
 			end
+		end
+	end
+	local site = Sites.near(eye.X, eye.Z, LIFE.Near)
+	if site and site.glow then
+		for _, g in site.glow do
+			local x, z = Sites.place(site, g.x, g.z)
+			shine(x, site.floor + g.y, z, 14, Theme.Dive.Life.Glow[g.tint])
 		end
 	end
 	if clear and (handed or #spots > 0) then

@@ -7,10 +7,10 @@ local Config = {}
 
 -- Four waters, by depth under the still water. from = where it begins; sight = how far you see at noon; light = share of daylight left.
 Config.Bands = {
-	{ id = "green", name = "The Green", from = 0, sight = 230, light = 1 },
-	{ id = "blue", name = "The Blue", from = 30, sight = 170, light = 0.62 },
-	{ id = "dim", name = "The Dim", from = 90, sight = 105, light = 0.26 },
-	{ id = "black", name = "The Black", from = 160, sight = 48, light = 0.05 },
+	{ id = "green", name = "The Green", from = 0, sight = 180, light = 1 },
+	{ id = "blue", name = "The Blue", from = 30, sight = 135, light = 0.62 },
+	{ id = "dim", name = "The Dim", from = 90, sight = 92, light = 0.26 },
+	{ id = "black", name = "The Black", from = 160, sight = 46, light = 0.05 },
 }
 
 Config.Breath = {
@@ -115,16 +115,17 @@ Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashor
 
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
 Config.Look = {
-	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 3, 6, 9 }, Bubbles = { [0] = 3, 6, 10, 14 }, Fish = { [0] = 1, 1, 2, 3 },
+	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
+	Clear = 0.07, -- share of the sight that is clear; from there the water thickens to one flat colour
 	Range = 320, -- finds, weed and eels are only drawn this near
 	Fade = 0.35, -- seconds for the eye to change between air and water
 }
 
--- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of Four fish), Lights = jellyfish that light their surroundings.
+-- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of eight fish; Trail = seconds from the first fish of a school to its last), Lights = jellyfish that light their surroundings.
 Config.Life = {
 	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
-	Fish = { [0] = 12, 26, 44, 66 }, Each = { [0] = 6, 12, 18, 24 }, Four = 4, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 8, -- Glows = large lights handed to the sea, which paints them into the far water
-	Shallow = -14, Deepest = 90, Shy = 11,
+	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 8, Shine = 0.8, -- Glows = large lights handed to the sea, which paints them into the far water
+	Shallow = -14, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
 	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
 }
 

@@ -11,7 +11,7 @@ The user's words (24 December): "a proper swimming and diving mechanic that lets
 ## Build and test
 - `python3 roblox/loot/build_install.py --set diving` writes `roblox/install/install_diving.lua`. Order: movement, sea, ships, leviathans, diving.
 - `python3 roblox/diving/offline-tests/run.py <luau> <roblox/sea/src/shared>`: the rules, then a server and a client on the sea's real water.
-- `python3 roblox/diving/film/run.py <luau> <roblox folder with the movement rework> <scene>`: the swimmer's frames for pictures. Scenes: `dive`, `held`, `swim`.
+- `python3 roblox/diving/film/run.py <luau> <roblox folder with the movement rework> <scene>`: the swimmer's frames for pictures. Scenes: `dive`, `held`, `swim`, `pearl`, `eel`.
 - `film/scenes/`: the pages that draw those frames (three.js, headless; `shoot.cjs`, then `join.sh`). `surf.js` runs inside the sea's own viewer (`sea/viewer/`). Working paths are at the top of each file.
 - `model/build.py OUT [site]`: the ruins and finds as glb, `model/textures.py OUT`: their pictures. Needs numpy, scipy and bpy. Finished files: project files `diving/models/`.
 
@@ -19,11 +19,20 @@ The user's words (24 December): "a proper swimming and diving mechanic that lets
 A swimmer moves with the speed of the water below and swims only on top of it (`state.rise`), so nobody hangs over a trough. Lying in the crawl the body rides higher than upright (`FloatLying`, `Float`). Somebody who leaps in gets the character attribute `SeaDive` before `SeaSwim`: the crew then hears of a dive, not of a man overboard.
 
 ## Triangles of the models
-Street 58,403, Barge 57,334, Jaeger 57,007, Gardens 138,418 (30 meshes; the heavy one, to be thinned on low quality once measured in Studio), Press 26,026, TollFleet 56,001, Grave 23,060, Offering 43,835, all 16 finds together 15,828. Only one site is ever in sight.
+Street 60,472, Barge 59,481, Jaeger 61,930, Gardens 193,151 (41 meshes, largest 8,201; the heavy one, to be thinned on low quality once measured in Studio), Press 31,664, TollFleet 57,967, Grave 22,438, Offering 79,904, all 16 finds together 23,286. Only one site is ever in sight. A piece of a shoal (eight fish) 280, a jellyfish 464, the moray 3,538 near and 1,618 far.
+
+## Life
+`DiveLife`: the same squares of the sea hold the same shoals and jellyfish for everybody, worked out on each client, nothing sent. By quality level at most 12 / 30 / 50 / 72 pieces of eight fish and 4 / 8 / 14 / 20 jellyfish, moved with one BulkMoveTo; beyond 120 studs every fourth frame. Shoals part before a diver. One coral in five glows, in two colours (`model/sites.py`, `polyps`); `DiveSites.glow` says where the few real lights go.
+From a ship everything takes on the water's colour by the sea's rule (`SeaClear.tone`), glowing things deeper down go to `SeaRender.below`, and finds do not show at all.
+`DiveEel`: the moray, moved by `ReplicatedStorage.MorayMotion` (from PR 53, unchanged; needs MotionMath, StrikeFlow, BoneRig). The server judges the bite when the mouth arrives.
+
+## The water's look
+After the user's words of 24 December (Abzû, Sea of Thieves; subtle, never quite clear): near things clear, then the water thickens to one flat colour (`Look.Clear`, `Bands.sight`), few but broad bands of light, a strong colour for each of the four waters (`ElysiumTheme.Dive.Bands`).
 
 ## Not done
 - The models are not imported yet; until then the places stand as plain shapes.
 - Never run in Studio. Unproven there: the sky's Atmosphere taken away under water in favour of plain fog, the editable meshes of the floor, drag and turning force on the real body, touch buttons, frame rate.
-- The eel is a chain of parts and cannot be killed. Its real body belongs on the shared creature base.
+- The moray cannot be killed.
+- The colours a ship sees are set on the parts and their SurfaceAppearance; whether that tints the imported pictures must be seen in Studio.
 - A pass is saved once SeaFavourService.pass exists (leviathans, PR 72); before that it lasts for the visit.
 - No sounds of its own, except that everything is muffled under water.

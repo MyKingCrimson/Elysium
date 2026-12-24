@@ -1,4 +1,4 @@
-"""What lives in the water: a piece of a school (four slim fish in one mesh) and a jellyfish in four pieces that move by themselves.
+"""What lives in the water: a piece of a school (eight slim fish in one mesh) and a jellyfish in four pieces that move by themselves.
 DiveLife gives every piece its size, so the shapes only have to be right among themselves. Snout and fore side look to -Z; the bell's top to +Y."""
 import math
 import numpy as np
@@ -15,7 +15,7 @@ def one_fish(size, at, seed):
 
 
 def fish():
-    return join([m for i, (x, y, z, s) in enumerate([(0, .05, -1.3, 1.0), (.62, -.32, -.2, .86), (-.58, .34, .35, .92), (.12, -.05, 1.45, .8)]) for m in one_fish(s, (x, y, z), i)])
+    return join([m for i, (x, y, z, s) in enumerate([(0, .05, -1.3, 1.0), (.62, -.32, -.2, .86), (-.58, .34, .35, .92), (.12, -.05, 1.45, .8), (1.15, .42, -1.0, .84), (-1.2, -.38, -.75, .88), (1.05, .1, 1.0, .9), (-.95, .62, 1.7, .78)]) for m in one_fish(s, (x, y, z), i)])
 
 
 def bell():

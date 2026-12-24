@@ -226,6 +226,62 @@ end
 
 local standing: { [string]: Model } = {}
 
+-- From above a place is only hinted at: its colours are drawn towards the water's own (Roblox puts no fog inside the sea).
+-- What lies there to be taken doesn't show at all: that is what the dive is for.
+type Shade = { set: (Color3) -> (), own: Color3, glows: boolean, y: number }
+local shades: { [Model]: { list: { Shade }, last: Color3? } } = {}
+
+local function shadesOf(model: Model): { Shade }
+	local list: { Shade } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local p: BasePart = d
+			table.insert(list, { set = function(c)
+				p.Color = c
+			end, own = p.Color, glows = p.Material == Enum.Material.Neon, y = p.Position.Y })
+		elseif d:IsA("SurfaceAppearance") then
+			local s = d :: any
+			table.insert(list, { set = function(c)
+				s.Color = c
+			end, own = s.Color, glows = false, y = (d.Parent :: BasePart).Position.Y })
+		end
+	end
+	return list
+end
+
+local function shadeSites(under: boolean, now: number)
+	for _, site in Sites.Sites do
+		local model = standing[site.id]
+		if not model then
+			continue
+		end
+		local s = shades[model]
+		if not s then
+			s = { list = shadesOf(model), last = nil }
+			shades[model] = s
+		end
+		local probe = Life.fromAbove(Color3.new(1, 1, 1), false, site.x, site.floor + 6, site.z, under, now)
+		local last = s.last
+		if not last or math.abs(probe.R - last.R) + math.abs(probe.G - last.G) + math.abs(probe.B - last.B) > 0.01 then -- tide, hour or eye have changed it
+			s.last = probe
+			for _, one in s.list do
+				one.set(Life.fromAbove(one.own, one.glows, site.x, one.y, site.z, under, now))
+			end
+		end
+	end
+end
+
+local covered = false
+local function cover(child: Instance)
+	if child:IsA("Model") and child:GetAttribute("DiveFind") then
+		for _, p in child:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.LocalTransparencyModifier = if covered then 1 else 0
+			end
+		end
+	end
+end
+
 local function stepSites(eye: Vector3)
 	local models = ReplicatedStorage:FindFirstChild("DiveModels")
 	if not models then
@@ -244,6 +300,7 @@ local function stepSites(eye: Vector3)
 			end
 		elseif model and not near then
 			standing[site.id] = nil
+			shades[model] = nil
 			model:Destroy()
 		end
 	end
@@ -351,6 +408,7 @@ local function stepEel(e: any, dt: number, now: number, eye: Vector3)
 end
 
 local function came(child: Instance)
+	cover(child)
 	if not child:IsA("BasePart") then
 		if child:IsA("Model") and child:GetAttribute("DiveFind") then
 			local prompt = child:FindFirstChildWhichIsA("ProximityPrompt", true)
@@ -459,6 +517,13 @@ function Scene.step(dt: number, now: number, under: boolean)
 	if often then
 		slow = 0.5
 		stepSites(eye)
+		shadeSites(under, now)
+	end
+	if finds and covered == under then
+		covered = not under
+		for _, child in finds:GetChildren() do
+			cover(child)
+		end
 	end
 	stepSwimmers(eye, now)
 	if finds then

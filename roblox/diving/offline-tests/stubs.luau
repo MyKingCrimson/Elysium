@@ -62,7 +62,7 @@ local EVENTS = { ProximityPrompt = { "Triggered", "PromptButtonHoldBegan" }, Bin
 function make(class, name, parent)
 	local d = { ClassName = class, Name = name or class, attrs = {}, kids = {}, dead = false }
 	for _, e in EVENTS[class] or {} do d[e] = signal() end
-	if class == "MeshPart" or class == "Part" or class == "WedgePart" then d.Size, d.CFrame, d.Transparency, d.AssemblyLinearVelocity, d.AssemblyMass, d.Anchored = Vector3.one, CFrame.new(0, 0, 0), 0, Vector3.zero, 12, false end
+	if class == "MeshPart" or class == "Part" or class == "WedgePart" then d.Size, d.CFrame, d.Transparency, d.AssemblyLinearVelocity, d.AssemblyMass, d.Anchored, d.LocalTransparencyModifier = Vector3.one, CFrame.new(0, 0, 0), 0, Vector3.zero, 12, false, 0 end
 	if class == "Attachment" then d.WorldPosition, d.Position = Vector3.zero, Vector3.zero end
 	if class == "Humanoid" then d.Health, d.MaxHealth, d.HipHeight, d.Sit, d.MoveDirection, d.CameraOffset, d.state = 100, 100, 2, false, Vector3.zero, Vector3.zero, "x" end
 	KEEPS[class] = (KEEPS[class] or 0) + 1
@@ -100,13 +100,13 @@ function m.FindFirstChildOfClass(t, n) for _, c in rawget(t, "d").kids do if c.C
 function m.FindFirstChildWhichIsA(t, n, deep) for _, c in rawget(t, "d").kids do if m.IsA(c, n) then return c end if deep then local f = m.FindFirstChildWhichIsA(c, n, true) if f then return f end end end return nil end
 function m.WaitForChild(t, n) return m.FindFirstChild(t, n) or error("waits for ever for " .. n) end
 function m.IsA(t, n) local c = t.ClassName return c == n or n == "BasePart" and (c == "Part" or c == "MeshPart" or c == "WedgePart") end
-function m.GetDescendants(t) return {} end
+function m.GetDescendants(t) local out = {} for _, c in rawget(t, "d").kids do table.insert(out, c) for _, g in m.GetDescendants(c) do table.insert(out, g) end end return out end
 function m.GetChildren(t) return table.clone(rawget(t, "d").kids) end
 function m.SetAttribute(t, k, v) rawget(t, "d").attrs[k] = v end
 function m.GetAttribute(t, k) return rawget(t, "d").attrs[k] end
 function m.Destroy(t) local d = rawget(t, "d") if d.dead then return end for _, c in table.clone(d.kids) do c:Destroy() end t.Parent = nil d.dead = true KEEPS[d.ClassName] -= 1 end
-function m.Clone(t) error("no clones here") end
-function m.PivotTo(t, cf) t.PrimaryPart.CFrame = cf end
+function m.Clone(t) local i = make(t.ClassName) local d = rawget(i, "d") for k, v in rawget(t, "d") do if k ~= "kids" and k ~= "Parent" and k ~= "attrs" then d[k] = v end end d.attrs = table.clone(rawget(t, "d").attrs) for _, c in rawget(t, "d").kids do m.Clone(c).Parent = i end return i end
+function m.PivotTo(t, cf) local p = t.PrimaryPart if p then p.CFrame = cf end end
 function m.GetPivot(t) return t.PrimaryPart.CFrame end
 function m.Invoke(t, ...) return rawget(t, "d").OnInvoke(...) end
 function m.FireClient(t, player, ...) SENT = { player, ... } rawget(t, "d").OnClientEvent:Fire(...) end

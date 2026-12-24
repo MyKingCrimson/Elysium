@@ -18,7 +18,7 @@ local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
 local WALL = { Sides = 24, Radius = 1000, Up = 60, Down = 700 }
-local SHAFT = { Length = 90, Width = 7, Spread = 60, Again = 9 }
+local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9 }
 
 local shown = 0 -- 0 air, 1 water
 local light = 1
@@ -119,7 +119,7 @@ local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3)
 		s.b.WorldPosition = Vector3.new(s.x + 16, top - SHAFT.Length, s.z + 9)
 		local life = math.clamp((s.at - now) / 2, 0, 1) * (0.6 + 0.4 * math.sin(now * 1.3 + i * 2))
 		s.beam.Color = ColorSequence.new(tone)
-		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - 0.22 * life * day), NumberSequenceKeypoint.new(1, 1) })
+		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - 0.15 * life * day), NumberSequenceKeypoint.new(1, 1) })
 	end
 end
 
@@ -150,7 +150,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 	if colour then
 		local k = shown
 		colour.TintColor = Color3.new(1, 1, 1):Lerp(mix(depth, "tint"), k)
-		colour.Saturation = -0.12 * k
+		colour.Saturation = 0.04 * k
 		colour.Brightness = -0.1 * (1 - light) * k
 		colour.Contrast = 0.08 * k
 	end
@@ -168,7 +168,8 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		fog = fog:Lerp(own, 0.3 * number(depth, "light"))
 	end
 	fog = Color3.new(0, 0, 0):Lerp(fog, 0.25 + 0.75 * sun)
-	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, 2, number(depth, "sight") * (0.7 + 0.3 * sun)
+	local sight = number(depth, "sight") * (0.7 + 0.3 * sun)
+	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, sight * LOOK.Clear, sight
 	if wall then
 		wall.Color = fog
 		wall.CFrame = CFrame.new(eye.X, eye.Y + math.min(0, depth - WALL.Up + 6), eye.Z)

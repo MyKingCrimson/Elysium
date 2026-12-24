@@ -28,10 +28,10 @@ local Config = {}
 
 -- Four waters, by depth under the still water. from = where it begins; sight = how far you see at noon; light = share of daylight left.
 Config.Bands = {
-	{ id = "green", name = "The Green", from = 0, sight = 230, light = 1 },
-	{ id = "blue", name = "The Blue", from = 30, sight = 170, light = 0.62 },
-	{ id = "dim", name = "The Dim", from = 90, sight = 105, light = 0.26 },
-	{ id = "black", name = "The Black", from = 160, sight = 48, light = 0.05 },
+	{ id = "green", name = "The Green", from = 0, sight = 180, light = 1 },
+	{ id = "blue", name = "The Blue", from = 30, sight = 135, light = 0.62 },
+	{ id = "dim", name = "The Dim", from = 90, sight = 92, light = 0.26 },
+	{ id = "black", name = "The Black", from = 160, sight = 46, light = 0.05 },
 }
 
 Config.Breath = {
@@ -136,16 +136,17 @@ Config.Net = { Step = 0.2, Tell = 0.5, Burst = 6, PerSecond = 4, Pack = 2, Ashor
 
 -- Underwater look by quality level 0..3: motes, light shafts, bubbles a second.
 Config.Look = {
-	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 3, 6, 9 }, Bubbles = { [0] = 3, 6, 10, 14 }, Fish = { [0] = 1, 1, 2, 3 },
+	Motes = { [0] = 0, 14, 30, 46 }, Shafts = { [0] = 0, 2, 4, 6 }, Bubbles = { [0] = 3, 6, 10, 14 },
+	Clear = 0.07, -- share of the sight that is clear; from there the water thickens to one flat colour
 	Range = 320, -- finds, weed and eels are only drawn this near
 	Fade = 0.35, -- seconds for the eye to change between air and water
 }
 
--- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of Four fish), Lights = jellyfish that light their surroundings.
+-- Fish and jellyfish by quality level 0..3. Fish = most pieces in all, Each = in one school (a piece is one mesh of eight fish; Trail = seconds from the first fish of a school to its last), Lights = jellyfish that light their surroundings.
 Config.Life = {
 	Cell = 84, Range = { [0] = 110, 150, 200, 240 }, Near = 120, Above = 70, -- beyond Near they are moved every fourth frame; Above = the eye may be this high over the sea
-	Fish = { [0] = 12, 26, 44, 66 }, Each = { [0] = 6, 12, 18, 24 }, Four = 4, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 8, -- Glows = large lights handed to the sea, which paints them into the far water
-	Shallow = -14, Deepest = 90, Shy = 11,
+	Fish = { [0] = 12, 30, 50, 72 }, Each = { [0] = 8, 16, 28, 40 }, Trail = 5, Jellies = { [0] = 4, 8, 14, 20 }, Lights = { [0] = 0, 1, 3, 5 }, LightRange = 70, Glows = 8, Shine = 0.8, -- Glows = large lights handed to the sea, which paints them into the far water
+	Shallow = -14, Deepest = 90, Shy = 15, Push = 11, -- they part before a diver this near, by so much
 	Schools = 0.4, SchoolsReef = 0.75, LitSchools = 0.4, Blooms = 0.28, BloomsReef = 0.6, -- shares of the squares
 }
 
@@ -1049,7 +1050,7 @@ local LOOK, BANDS = Config.Look, Config.Bands
 
 local Look = {}
 local WALL = { Sides = 24, Radius = 1000, Up = 60, Down = 700 }
-local SHAFT = { Length = 90, Width = 7, Spread = 60, Again = 9 }
+local SHAFT = { Length = 90, Width = 20, Spread = 60, Again = 9 }
 
 local shown = 0 -- 0 air, 1 water
 local light = 1
@@ -1150,7 +1151,7 @@ local function stepShafts(eye: Vector3, now: number, day: number, tone: Color3)
 		s.b.WorldPosition = Vector3.new(s.x + 16, top - SHAFT.Length, s.z + 9)
 		local life = math.clamp((s.at - now) / 2, 0, 1) * (0.6 + 0.4 * math.sin(now * 1.3 + i * 2))
 		s.beam.Color = ColorSequence.new(tone)
-		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - 0.22 * life * day), NumberSequenceKeypoint.new(1, 1) })
+		s.beam.Transparency = NumberSequence.new({ NumberSequenceKeypoint.new(0, 1 - 0.15 * life * day), NumberSequenceKeypoint.new(1, 1) })
 	end
 end
 
@@ -1181,7 +1182,7 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 	if colour then
 		local k = shown
 		colour.TintColor = Color3.new(1, 1, 1):Lerp(mix(depth, "tint"), k)
-		colour.Saturation = -0.12 * k
+		colour.Saturation = 0.04 * k
 		colour.Brightness = -0.1 * (1 - light) * k
 		colour.Contrast = 0.08 * k
 	end
@@ -1199,7 +1200,8 @@ function Look.step(dt: number, under: boolean, depth: number, now: number)
 		fog = fog:Lerp(own, 0.3 * number(depth, "light"))
 	end
 	fog = Color3.new(0, 0, 0):Lerp(fog, 0.25 + 0.75 * sun)
-	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, 2, number(depth, "sight") * (0.7 + 0.3 * sun)
+	local sight = number(depth, "sight") * (0.7 + 0.3 * sun)
+	Lighting.FogColor, Lighting.FogStart, Lighting.FogEnd = fog, sight * LOOK.Clear, sight
 	if wall then
 		wall.Color = fog
 		wall.CFrame = CFrame.new(eye.X, eye.Y + math.min(0, depth - WALL.Up + 6), eye.Z)
@@ -1265,8 +1267,8 @@ return Look
 table.insert(NEW, { path = 'ReplicatedStorage.Diving.DiveLife', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: life in the sea that is only looked at: schools of fish and jellyfish that carry their own light, seen by divers and from a ship above.
--- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear and SeaRender.below (optional: how much of a thing shows from above; soft lights in the far water); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
--- Public: step(dt, now, under), count() -> fish, jellies; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; home(i, j) -> what lives in a square of the sea.
+-- Dependencies: DiveConfig.Life, DiveSites, ElysiumTheme.Dive.Life, QualityService, Sea, SeaClear.tone and SeaRender.below (optional: what a ship sees of it); ReplicatedStorage.DiveMeshes (Fish, JellyBell, JellyArms1..3). Client only.
+-- Public: step(dt, now, under), count() -> fish, jellies; fromAbove(colour, shines, x, y, z, under, now) -> the colour a ship sees; maths: beat(t, seed) -> draws together 0..1, pushed on; swim(school, k, t) -> position; home(i, j) -> what lives in a square of the sea.
 
 local Lighting = game:GetService("Lighting")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
@@ -1341,7 +1343,7 @@ end
 
 function Life.swim(s: School, k: number, t: number): Vector3
 	local a, b, c = hash(k, s.seed), hash(s.seed, k), hash(k + 7, s.seed + 3)
-	local u = t - a * 2.2 -- each follows the same way a little later than the one before it
+	local u = t - a * LIFE.Trail -- each follows the same way a little later than the one before it
 	local w = s.turn * u + s.seed
 	local v = u * 0.9 + c * 6.28
 	return Vector3.new(
@@ -1415,8 +1417,8 @@ local function bringOut(key: string, home: Home, level: number)
 		if n >= 5 then
 			local parts = table.create(n)
 			for k = 1, n do
-				local p = part("Fish", Vector3.new(1.6, 1.2, 3)) -- four slim fish in one mesh
-				p.Size = Vector3.new(3.4, 2.2, 5.2) * s.size * (0.75 + 0.5 * hash(k, s.seed))
+				local p = part("Fish", Vector3.new(2.4, 1.7, 3.7)) -- eight slim fish in one mesh
+				p.Size = Vector3.new(4.6, 3.2, 7) * s.size * (0.75 + 0.5 * hash(k, s.seed))
 				p.Material = if s.light then Enum.Material.Neon else Enum.Material.SmoothPlastic
 				p.Color = if s.light then Theme.Dive.Life.Glow[1 + math.floor(s.seed) % 2] else Theme.Dive.Life.Fish
 				parts[k] = p
@@ -1456,7 +1458,7 @@ local function drawSchool(d: ShownSchool, eye: Vector3, now: number, under: bool
 			local away = at - eye
 			local far = away.Magnitude
 			if far < LIFE.Shy and far > 0.1 then
-				local push = away * ((1 - far / LIFE.Shy) ^ 2 * 9 / far)
+				local push = away * ((1 - far / LIFE.Shy) ^ 1.6 * LIFE.Push / far)
 				at += push
 				next_ += push
 			end
@@ -1485,39 +1487,54 @@ local function drawJelly(d: ShownJelly, now: number)
 	end
 end
 
--- From above, the water takes a thing's colour away the deeper it lies: Roblox puts no fog inside the water (the rule is SEA-CONTRACT's).
--- What lies too far for the clear water is handed to the sea as soft lights, which it paints into its own colours.
-local handed = false
-local function tone(under: boolean, now: number, eye: Vector3)
+-- From above, a thing takes on the water's colour the deeper it lies, by the sea's own rule: tinted, then a dark shape, then only water.
+-- Under water the fog does this by itself.
+function Life.fromAbove(own: Color3, shines: boolean, x: number, y: number, z: number, under: boolean, now: number): Color3
 	if clear == nil then
 		local found = ReplicatedStorage:FindFirstChild("SeaClear")
 		clear = found and (require :: any)(found) or false
 	end
-	local night = if clear then clear.night(Lighting.ClockTime) else 0
-	local deep = Theme.Dive.Life.Deep
-	local still = Sea.level(eye.X, eye.Z, now)
-	local function seen(y: number, kind: string): number
-		return if under or not clear then 1 else clear.seen(math.max(0, still - y), kind, night, 0)
+	if under or not clear then
+		return own
 	end
+	local sea = Theme.Sea[Sea.region(x, z)] or Theme.Sea.orchard
+	return clear.tone(own, sea.deep, math.max(0, Sea.level(x, z, now) - y), shines, clear.night(Lighting.ClockTime), 0, Sea.open(x, z, now))
+end
+
+-- What shines deeper down is handed to the sea, which paints it into its own colours: a soft glow without edges.
+local handed = false
+local function tone(under: boolean, now: number, eye: Vector3)
+	local night, still = if clear then clear.night(Lighting.ClockTime) else 0, Sea.level(eye.X, eye.Z, now)
 	local spots = {}
+	local function shine(x: number, y: number, z: number, radius: number, own: Color3)
+		if not under and #spots < LIFE.Glows then
+			table.insert(spots, { x = x, y = y, z = z, radius = radius, colour = own, strength = (0.25 + 0.75 * night) * math.clamp(1.2 - (still - y) / 160, 0, 1) * LIFE.Shine, light = true })
+		end
+	end
 	for _, home in shown do
 		local s = home.school
 		if s then
 			local own = if s.s.light then Theme.Dive.Life.Glow[1 + math.floor(s.s.seed) % 2] else Theme.Dive.Life.Fish
-			local c = deep:Lerp(own, seen(s.s.y, if s.s.light then "light" else "pale"))
+			local c = Life.fromAbove(own, s.s.light, s.s.x, s.s.y, s.s.z, under, now)
 			for _, p in s.parts do
 				p.Color = c
 			end
 		end
 		for _, d in home.jellies do
-			local share = seen(d.j.y, "light")
 			local own = Theme.Dive.Life.Glow[d.j.tint]
 			for k, p in d.parts do
-				p.Color = deep:Lerp(own, share * (1.12 - 0.12 * k))
+				p.Color = Life.fromAbove(own:Lerp(Theme.Dive.Life.Deep, 0.12 * (k - 1)), true, d.j.x, d.j.y, d.j.z, under, now)
 			end
-			if not under and #spots < LIFE.Glows and d.j.r > 2.5 and share > 0.1 then
-				table.insert(spots, { x = d.j.x, y = d.j.y, z = d.j.z, radius = d.j.r * 2.5, colour = own, strength = share * 0.7, light = true })
+			if d.j.r > 2.5 then
+				shine(d.j.x, d.j.y, d.j.z, d.j.r * 2.5, own)
 			end
+		end
+	end
+	local site = Sites.near(eye.X, eye.Z, LIFE.Near)
+	if site and site.glow then
+		for _, g in site.glow do
+			local x, z = Sites.place(site, g.x, g.z)
+			shine(x, site.floor + g.y, z, 14, Theme.Dive.Life.Glow[g.tint])
 		end
 	end
 	if clear and (handed or #spots > 0) then
@@ -2002,6 +2019,62 @@ end
 
 local standing: { [string]: Model } = {}
 
+-- From above a place is only hinted at: its colours are drawn towards the water's own (Roblox puts no fog inside the sea).
+-- What lies there to be taken doesn't show at all: that is what the dive is for.
+type Shade = { set: (Color3) -> (), own: Color3, glows: boolean, y: number }
+local shades: { [Model]: { list: { Shade }, last: Color3? } } = {}
+
+local function shadesOf(model: Model): { Shade }
+	local list: { Shade } = {}
+	for _, d in model:GetDescendants() do
+		if d:IsA("BasePart") then
+			local p: BasePart = d
+			table.insert(list, { set = function(c)
+				p.Color = c
+			end, own = p.Color, glows = p.Material == Enum.Material.Neon, y = p.Position.Y })
+		elseif d:IsA("SurfaceAppearance") then
+			local s = d :: any
+			table.insert(list, { set = function(c)
+				s.Color = c
+			end, own = s.Color, glows = false, y = (d.Parent :: BasePart).Position.Y })
+		end
+	end
+	return list
+end
+
+local function shadeSites(under: boolean, now: number)
+	for _, site in Sites.Sites do
+		local model = standing[site.id]
+		if not model then
+			continue
+		end
+		local s = shades[model]
+		if not s then
+			s = { list = shadesOf(model), last = nil }
+			shades[model] = s
+		end
+		local probe = Life.fromAbove(Color3.new(1, 1, 1), false, site.x, site.floor + 6, site.z, under, now)
+		local last = s.last
+		if not last or math.abs(probe.R - last.R) + math.abs(probe.G - last.G) + math.abs(probe.B - last.B) > 0.01 then -- tide, hour or eye have changed it
+			s.last = probe
+			for _, one in s.list do
+				one.set(Life.fromAbove(one.own, one.glows, site.x, one.y, site.z, under, now))
+			end
+		end
+	end
+end
+
+local covered = false
+local function cover(child: Instance)
+	if child:IsA("Model") and child:GetAttribute("DiveFind") then
+		for _, p in child:GetDescendants() do
+			if p:IsA("BasePart") then
+				p.LocalTransparencyModifier = if covered then 1 else 0
+			end
+		end
+	end
+end
+
 local function stepSites(eye: Vector3)
 	local models = ReplicatedStorage:FindFirstChild("DiveModels")
 	if not models then
@@ -2020,6 +2093,7 @@ local function stepSites(eye: Vector3)
 			end
 		elseif model and not near then
 			standing[site.id] = nil
+			shades[model] = nil
 			model:Destroy()
 		end
 	end
@@ -2127,6 +2201,7 @@ local function stepEel(e: any, dt: number, now: number, eye: Vector3)
 end
 
 local function came(child: Instance)
+	cover(child)
 	if not child:IsA("BasePart") then
 		if child:IsA("Model") and child:GetAttribute("DiveFind") then
 			local prompt = child:FindFirstChildWhichIsA("ProximityPrompt", true)
@@ -2235,6 +2310,13 @@ function Scene.step(dt: number, now: number, under: boolean)
 	if often then
 		slow = 0.5
 		stepSites(eye)
+		shadeSites(under, now)
+	end
+	if finds and covered == under then
+		covered = not under
+		for _, child in finds:GetChildren() do
+			cover(child)
+		end
 	end
 	stepSwimmers(eye, now)
 	if finds then
@@ -4186,15 +4268,15 @@ table.insert(PATCHES, { path = 'ReplicatedStorage.ElysiumTheme', hunks = { { [=[
 -- [ElysiumDiving] the four waters: fog = what the eye loses itself in, tint = what the water does to colour, shaft = light from above
 UI.Dive = {
 	Bands = {
-		{ fog = hex("#4F8B8C"), tint = hex("#C6E4DC"), shaft = hex("#CFEDE4") },
-		{ fog = hex("#2C5F70"), tint = hex("#9CC6CE"), shaft = hex("#A6D0D8") },
-		{ fog = hex("#152F40"), tint = hex("#6E93A6"), shaft = hex("#7FA6B8") },
-		{ fog = hex("#060D16"), tint = hex("#4C6478"), shaft = hex("#4F6E84") },
+		{ fog = hex("#3F9A97"), tint = hex("#C6E4DC"), shaft = hex("#CFEDE4") },
+		{ fog = hex("#1F6C84"), tint = hex("#9CC6CE"), shaft = hex("#A6D0D8") },
+		{ fog = hex("#143A5A"), tint = hex("#6E93A6"), shaft = hex("#7FA6B8") },
+		{ fog = hex("#080F26"), tint = hex("#4C6478"), shaft = hex("#4F6E84") },
 	},
 	Region = { reefs = hex("#5FB0AE"), storm = hex("#51707A"), north = hex("#5C8F8E"), south = hex("#46598A"), cradle = hex("#6F9196") }, -- pulls the fog a little towards the sea it is in
 	Breath = hex("#BFE9F0"), Low = hex("#C98F86"), Cold = hex("#8FB4C6"),
 	Lamp = hex("#A3231A"), Glass = hex("#5A1512"), Bladder = hex("#A38B6A"), Bubble = hex("#D8F0F0"), Mote = hex("#A9C6BB"),
-	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#9FB4B4"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
+	Life = { Glow = { hex("#63F0DD"), hex("#A98CFF"), hex("#FF86A8") }, Fish = hex("#B9CDCA"), Deep = hex("#12303F") }, -- cold or the reef's own colours, never gold
 	Weed = { hex("#4A5638"), hex("#5B5A34"), hex("#3B4A3C") },
 	Floor = { orchard = hex("#7C7660"), storm = hex("#4D5558"), north = hex("#7E8C8C"), reefs = hex("#B0A98E"), south = hex("#54566A"), cradle = hex("#75766A"), bay = hex("#77786A") },
 	Finds = {

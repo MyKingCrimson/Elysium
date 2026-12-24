@@ -7,7 +7,7 @@ local Sea = lib("Sea") Sea.setClock(0, 1)
 place("SeaClock", RS, { now = function() return clock end })
 place("QualityService", RS, { GetLevel = function() return 3 end, OnChanged = function() end })
 local hex = Color3.fromHex
-local theme = { Color = {}, Sea = { foam = hex("#ffffff") } }
+local theme = { Color = {}, Sea = { foam = hex("#ffffff"), orchard = { deep = hex("#1d3d47") }, reefs = { deep = hex("#14505a") } } }
 THEME(theme, hex)
 place("ElysiumTheme", RS, theme)
 local shown = {}
@@ -195,7 +195,7 @@ check(fish > 100 and jellies > 100, "the sea lives: " .. fish .. " schools, " ..
 for seed = 1, 9 do local _, was = Life.beat(0, seed) for n = 1, 900 do local k, gone = Life.beat(n / 60, seed) check(k >= 0 and k <= 1 and gone >= was - 1e-9 and gone - was < 0.06, "a beat without a jump: " .. gone - was) was = gone end end
 local reef = Sites.ById.gardens
 workspace.CurrentCamera.CFrame = CFrame.new(reef.x, -30, reef.z)
-for n = 1, 60 do tick(0.05) Life.step(0.05, clock, true) local f, l = Life.count() check(f <= 66 and l <= 20, "within its number") end
+for n = 1, 60 do tick(0.05) Life.step(0.05, clock, true) local f, l = Life.count() check(f <= 72 and l <= 20, "within its number") end
 local f, l = Life.count() check(f + l > 0 and MOVED > 0, "something swims at the gardens: " .. f .. " pieces, " .. l .. " jellyfish")
 print("  at the gardens:", f, "pieces of fish,", l, "jellyfish,", MOVED, "parts moved in the last frame")
 workspace.CurrentCamera.CFrame = CFrame.new(reef.x, 25, reef.z)
@@ -204,6 +204,19 @@ local parts0 = KEEPS.Part
 RS:SetAttribute("DiveLifeAt", Vector3.new(reef.x, -20, reef.z)) for n = 1, 20 do tick(0.05) Life.step(0.05, clock, true) end
 workspace.CurrentCamera.CFrame = CFrame.new(0, 200, 0) RS:SetAttribute("DiveLifeAt", nil) for n = 1, 30 do tick(0.05) Life.step(0.05, clock, false) end
 f, l = Life.count() check(f == 0 and l == 0, "put away: " .. f .. ", " .. l)
+-- a place seen from above is only a hint, and what lies there doesn't show; under water it is whole again
+do
+	local Scene = lib("DiveScene")
+	local models = make("Folder", "DiveModels", RS) local model = make("Model", reef.model, models) local stone = make("Part", "Stone", model) local glow = make("Part", "Glow", model)
+	stone.CFrame, glow.CFrame = CFrame.new(reef.x, reef.floor + 12, reef.z), CFrame.new(reef.x, reef.floor + 12, reef.z)
+	stone.Color, stone.Material, glow.Color, glow.Material = Color3.new(1, 1, 1), "Enum.Material.Slate", Color3.new(1, 1, 1), Enum.Material.Neon
+	local find = make("Model", "clam", finds) find:SetAttribute("DiveFind", "clam") local shell = make("Part", "Shell", find)
+	local function look(y, under) workspace.CurrentCamera.CFrame = CFrame.new(reef.x, y, reef.z) for _ = 1, 25 do tick(0.05) Scene.step(0.05, clock, under) end local seenOne for _, f in workspace:GetChildren() do if f.Name == "DiveScene" then local c = f:FindFirstChild(reef.model) if c then seenOne = c end end end return seenOne end
+	local there = look(-30, true) check(there and there:FindFirstChild("Stone").Color.R == 1 and shell.LocalTransparencyModifier ~= 1, "whole under water")
+	there = look(25, false) check(there:FindFirstChild("Stone").Color.R < 0.6 and there:FindFirstChild("Glow").Color.R < 0.6, "only a hint from above: " .. there:FindFirstChild("Stone").Color.R) check(shell.LocalTransparencyModifier == 1, "a find doesn't show from the deck")
+	there = look(-30, true) check(there:FindFirstChild("Stone").Color.R == 1 and shell.LocalTransparencyModifier == 0, "whole again")
+	find:Destroy()
+end
 -- everything sleeps when nobody is there
 char:Destroy() ME.Character = nil
 local parts = KEEPS.Model
