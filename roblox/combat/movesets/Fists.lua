@@ -114,8 +114,8 @@ table.insert(sets, {
 	Heavy = L("MuayFlyingKnee", "RKnee", { 23, 5, 26 }, { armor = true, knockdown = true }),
 	-- a running switch kick to the body
 	Sprint = strike("MuaySprint", "LFoot", { 12, 5, 20 },
-		{ RS = { 70, 0, -5 }, RE = { 90, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, W = { 0, 28, 0 }, R = { 0, -25, 0 }, LH = { -22, 0, -8 }, LK = { -40, 0, 0 }, RK = { -14, 0, 0 } },
-		{ RS = { 70, 0, -5 }, RE = { 90, 0, 0 }, LS = { -35, 0, -40 }, LE = { 15, 0, 0 }, W = { 10, -18, 0 }, R = { 0, 78, -6 }, LH = { 62, 0, -58 }, LK = { -6, 0, 0 }, RK = { -12, 0, 0 } },
+		{ RS = { 70, 0, -5 }, RE = { 90, 0, 0 }, LS = { 20, 0, -30 }, LE = { 30, 0, 0 }, W = { 0, -28, 0 }, R = { 0, 25, 0 }, LH = { -22, 0, -8 }, LK = { -40, 0, 0 }, RK = { -14, 0, 0 } },
+		{ RS = { 70, 0, -5 }, RE = { 90, 0, 0 }, LS = { -35, 0, -40 }, LE = { 15, 0, 0 }, W = { 10, 18, 0 }, R = { 0, -78, -6 }, LH = { 62, 0, -58 }, LK = { -6, 0, 0 }, RK = { -12, 0, 0 } },
 		{ lunge = 4.5, zone = "mid" }),
 	-- a dropping elbow, the point of it coming down like an axe
 	Air = strike("MuayAir", "RElbow", { 10, 6, 19 },
