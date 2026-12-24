@@ -1941,6 +1941,8 @@ Cover.MEADOW = {
 	Medium = { Near = 40, Tries = 120, Sward = 84, Plants = 110, Broad = 190, Horizon = 520 },
 	High = { Near = 48, Tries = 148, Sward = 104, Plants = 130, Broad = 250, Horizon = 760 },
 }
+-- A thinner High to compare with in Studio (Grass.lean): the far grass goes first, everything that reacts stays.
+Cover.LEAN = { Near = 48, Tries = 148, Sward = 82, Plants = 100, Broad = 170, Horizon = 640 }
 
 for name, q in QUALITY do q.Meadow = Cover.MEADOW[name] end
 
@@ -4035,6 +4037,8 @@ local function step(dt)
 		-- live tuning while measuring: a number attribute TuneX on the folder sets
 		-- CFG.X, TuneQ_X sets the current quality's X (Studio only)
 		if RunService:IsStudio() then
+			local lean = folder:GetAttribute("Lean")
+			if lean ~= nil then Grass.lean(lean) end
 			for name, value in pairs(folder:GetAttributes()) do
 				if type(value) == "number" then
 					local q = string.match(name, "^TuneQ_(.+)$")
@@ -4186,6 +4190,16 @@ function Cover.startTouch()
 			Cover.Rings.flush()
 		end,
 	})
+end
+
+-- Studio only, for measuring: High with the thinner far grass, or back. Also the attribute Lean on workspace.ClientGrass.
+function Grass.lean(on)
+	local ranges = if on then Cover.LEAN else Cover.MEADOW.High
+	if QUALITY.High.Meadow == ranges then return end
+	QUALITY.High.Meadow = ranges
+	if started then clearAll() end
+	Cover.refresh()
+	planAt = 0
 end
 
 -- True while the meadow is the grass (GrassReactions swings more softly then).

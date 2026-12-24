@@ -469,8 +469,9 @@ check(gaps(2, 500) < 0.004, "ground that came late is grown over")
 
 end
 if PART == "levels" then
-for _, name in { "Lowest", "Low", "Medium", "High" } do
-	Grass.setQuality(name)
+for _, name in { "Lowest", "High", "High, thinner" } do
+	Grass.setQuality(string.match(name, "%a+"))
+	Grass.lean(name == "High, thinner")
 	run(15)
 	local n = 0
 	tris = 0
