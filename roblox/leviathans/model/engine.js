@@ -32,7 +32,7 @@ in vec4 aCol;in vec4 aJ;in vec4 aW;uniform sampler2D uBones;uniform mat4 uObj;ou
 mat4 bm(float i){int k=int(i+.5);return mat4(texelFetch(uBones,ivec2(0,k),0),texelFetch(uBones,ivec2(1,k),0),texelFetch(uBones,ivec2(2,k),0),texelFetch(uBones,ivec2(3,k),0));}
 void main(){mat4 m=bm(aJ.x)*aW.x+bm(aJ.y)*aW.y+bm(aJ.z)*aW.z+bm(aJ.w)*aW.w;vec4 p=uObj*m*vec4(position,1.);vP=p.xyz;vR=position;vN=mat3(uObj)*mat3(m)*normal;vC=aCol;gl_Position=projectionMatrix*viewMatrix*p;}`;
 const OF=COMMON+`
-in vec3 vP;in vec3 vN;in vec4 vC;in vec3 vR;out vec4 o;uniform float uCharge,uLive,uKey,uDark,uDet;
+in vec3 vP;in vec3 vN;in vec4 vC;in vec3 vR;out vec4 o;uniform float uCharge,uLive,uKey,uDark,uDet;uniform vec4 uWk;
 float h3(vec3 p){p=fract(p*vec3(.1031,.1030,.0973));p+=dot(p,p.yxz+33.33);return fract((p.x+p.y)*p.z);}
 float v3(vec3 p){p=mat3(.36,.48,-.8,-.8,.6,0.,.48,.64,.6)*p;vec3 i=floor(p),f=fract(p);f=f*f*f*(f*(f*6.-15.)+10.);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 // hide: creases, pores and brush grain, in rest space so it stays on the moving body
@@ -47,7 +47,8 @@ void main(){vec3 n=normalize(vN);vec3 v=normalize(uCam-vP);float nv0=dot(n,v);if
  vec3 hv=normalize(uSunDir+v);r+=uSunCol*pow(max(dot(n,hv),0.),mix(18.,70.,wet))*mix(.05,.55,wet*uLive)*sh*uKey*.6;r+=skyBase(reflect(-v,n)*vec3(1,1,1))*fr*mix(.05,.28,wet*uLive);
  for(int i=0;i<6;i++){if(uLampC[i].a<=0.)continue;vec3 l=uLamp[i].xyz-vP;float d=length(l);r+=c*uLampC[i].rgb*max(dot(n,l/d)*.75+.25,0.)*uLampC[i].a/(1.+pow(d/uLamp[i].w,2.));}
  r+=uFlash*c*vec3(.8,.8,1.)*(max(n.y,0.)*.8+.2);
- r+=uGlowCol*vC.a*uCharge;
+ float wk=1.;if(dot(uWk.xyz,uWk.xyz)>0.){float id=h3(floor(vR/34.)+7.);wk=smoothstep(0.,45.,uWk.w-dot(vP,uWk.xyz)-id*70.)*step(.42,id)*(.35+1.5*id*id);}
+ r+=uGlowCol*vC.a*uCharge*wk;
  o=vec4(fogIt(r,vP),1.);}`;
 const WV=COMMON+`out vec3 vP;out float vH;void main(){vec3 p=position+vec3(uCam.x,0.,uCam.z);float r=length(position.xz);p.y=wave(p.xz)*(1.-smoothstep(3200.,6500.,r)*.6);vH=p.y;vP=p;gl_Position=projectionMatrix*viewMatrix*vec4(p,1.);}`;
 const WF=COMMON+`
@@ -133,18 +134,25 @@ export class Engine{
 export function col(h){const c=[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255).map(x=>x<=.04045?x/12.92:Math.pow((x+.055)/1.055,2.4));return V(...c)}
 const basis=(t,n)=>{t.normalize();const s=n.clone().cross(t).normalize();const u=t.clone().cross(s);return new T.Matrix4().makeBasis(s,u,t)};
 function frames(P,up){const n=P.length,F=[];let u=up.clone();for(let i=0;i<n;i++){const t=P[Math.min(i+1,n-1)].clone().sub(P[Math.max(i-1,0)]).normalize();u.addScaledVector(t,-u.dot(t));if(u.lengthSq()<1e-6)u.set(0,0,1).addScaledVector(t,-t.z);u.normalize();F.push(basis(t,u))}return F}
+// Living limbs. A bend is pulled in at the root and runs out to the tip; the next one is another size and another length, so nothing repeats and no two limbs keep the same time.
+// Each pull gathers speed slowly, goes a little past its goal, settles, and now and then listens for a moment.
+const h1=n=>{const x=Math.sin(n*127.1+11.7)*43758.5453;return x-Math.floor(x)},seedOf=k=>{let q=7;for(const c of k)q=(q*31+c.charCodeAt(0))%9973;return q};
+const pull=(t,per,s)=>{const q=t/per+h1(s)+40,k=Math.floor(q),mv=.80+.2*h1(s+k*3.1),x=Math.min(1,(q-k)/mv),y=Math.min(1,x/.74),z=Math.max(0,(x-.56)/.44),e=y*y*y*(y*(6*y-15)+10)+.12*Math.sin(Math.PI*z)**2,g=j=>((j&1)?1:-1)*(.55+.45*h1(s*1.7+j*5.3));return g(k)+(g(k+1)-g(k))*e};
+const muscle=(t,u,o,k)=>{const s=(o.seed||0)+seedOf(k),per=o.per*(.84+.34*h1(s+.5)),q=t-u*per*(o.run??.9);return [pull(q,per*.6,s),pull(q-per*.25,per*.74,s+91)*.7]};
+const n0=(i,n)=>i==0?.25/n:(.55+1.1*i/n)/n;               // stiff root, supple end
 export class Body{
  constructor(E,g,j,name){this.E=E;this.j=j;this.name=name;this.b=j.bones.map(b=>V(...b));this.n=this.b.length;this.D=this.b.map(()=>new T.Matrix4());this.obj=new T.Matrix4();const N=this.n;this.tx=new T.DataTexture(new Float32Array(N*16),4,N,T.RGBAFormat,T.FloatType);
-  const un={uBones:{value:this.tx},uObj:{value:this.obj},uCharge:{value:0},uLive:{value:1},uDet:{value:/seye|ship|boat|man|harpoon|rope|gull|standin/.test(name)?0:name=='labbulow'?.8:name=='thalasys'?.55:name=='floes'?.32:1},uGlowCol:{value:V(1,1,1)}};this.un=un;this.mt=E.M(OV,OF,{un,p:{side:T.FrontSide}});this.md=E.M(OV,DF,{un});this.mesh=new T.Mesh(g,this.mt);this.mesh.frustumCulled=false;
+  const un={uBones:{value:this.tx},uObj:{value:this.obj},uCharge:{value:0},uWk:{value:new T.Vector4(0,0,0,0)},uLive:{value:1},uDet:{value:/seye|ship|boat|man|harpoon|rope|gull|standin/.test(name)?0:name=='labbulow'?.8:name=='thalasys'?.55:name=='floes'?.32:1},uGlowCol:{value:V(1,1,1)}};this.un=un;this.mt=E.M(OV,OF,{un,p:{side:T.FrontSide}});this.md=E.M(OV,DF,{un});this.mesh=new T.Mesh(g,this.mt);this.mesh.frustumCulled=false;
   this.rest={};this.up={};for(const [k,[i0,n]] of Object.entries(j.chains)){const P=this.b.slice(i0,i0+n);const dir=n>1?P[n-1].clone().sub(P[0]).normalize():V(0,0,1);const up=Math.abs(dir.y)>.9?V(0,0,-1):V(0,1,0);this.up[k]=up;if(n>1)this.rest[k]=frames(P,up.clone())}this.reset()}
  clone(){const b=new Body(this.E,this.mesh.geometry,this.j,this.name);return this.E.add(b)}
- reset(){for(const d of this.D)d.identity();this.done=new Set();this.loc={}}
+ side(k){this.sd??={};if(!this.sd[k]){const [i0,n]=this.j.chains[k],d=this.b[i0+n-1].clone().sub(this.b[i0]).normalize(),p=d.clone().cross(Math.abs(d.y)>.9?V(0,0,1):V(0,1,0)).normalize();this.sd[k]=[p,d.cross(p).normalize()]}return this.sd[k]}
+ reset(){this.live=null;for(const d of this.D)d.identity();this.done=new Set();this.loc={}}
  place(p,yaw=0,pitch=0,roll=0,s=1){this.obj.compose(p,new T.Quaternion().setFromEuler(new T.Euler(pitch,yaw,roll,'YXZ')),V(s,s,s));return this}
  // turn a chain joint by joint in rest space: f(i,u) -> [axis Vector3, angle] | list of those
  bend(name,f){this.loc[name]=f}
  // lay a chain along a curve (points in body space, resampled by the rest lengths); roll in radians
- lay(name,fn,up=V(0,1,0),roll=0,scale=1){const [i0,n]=this.j.chains[name];const P=[];if(typeof fn==='function')for(let i=0;i<n;i++)P.push(fn(i/(n-1),i));else P.push(...fn);const F=frames(P,up.clone()),R=this.rest[name];for(let i=0;i<n;i++){const ro=typeof roll==='function'?roll(i/(n-1)):roll;const sc=typeof scale==='function'?scale(i/(n-1)):scale;const m=F[i].clone();if(ro)m.multiply(new T.Matrix4().makeRotationZ(ro));if(sc!==1)m.scale(V(sc,sc,sc));m.multiply(R[i].clone().transpose());const b=this.b[i0+i];const d=this.D[i0+i];d.copy(m);const q=b.clone().applyMatrix4(m);d.setPosition(P[i].clone().sub(q))}this.done.add(name)}
- solve(){for(const [k,[i0,n]] of Object.entries(this.j.chains)){if(this.done.has(k))continue;const f=this.loc[k];const pa=this.j.parent[i0];const M=(pa>=0?this.D[pa]:new T.Matrix4()).clone();for(let i=0;i<n;i++){if(f){let r=f(i,n>1?i/(n-1):0);if(r){if(!Array.isArray(r[0]))r=[r];const b=this.b[i0+i];const q=new T.Quaternion();for(const [a,g] of r)q.multiply(new T.Quaternion().setFromAxisAngle(a,g));M.multiply(new T.Matrix4().makeTranslation(b.x,b.y,b.z)).multiply(new T.Matrix4().makeRotationFromQuaternion(q)).multiply(new T.Matrix4().makeTranslation(-b.x,-b.y,-b.z))}}this.D[i0+i].copy(M)}}}
+ lay(name,fn,up=V(0,1,0),roll=0,scale=1){const [i0,n]=this.j.chains[name];const P=[];if(typeof fn==='function')for(let i=0;i<n;i++)P.push(fn(i/(n-1),i));else P.push(...fn);const lo=this.live&&this.live.of(name);if(lo){const F0=frames(P,up.clone()),e=new T.Vector3(),g=new T.Vector3();for(let i=0;i<n;i++){const u=i/(n-1),m=muscle(this.live.t,lo.back?1-u:u,lo,name),w=lo.w?lo.w(u):u;P[i]=P[i].clone();P[i].add(e.setFromMatrixColumn(F0[i],0).multiplyScalar(m[0]*lo.a*w)).add(g.setFromMatrixColumn(F0[i],1).multiplyScalar(m[1]*lo.a*w*.6))}}const F=frames(P,up.clone()),R=this.rest[name];for(let i=0;i<n;i++){const ro=typeof roll==='function'?roll(i/(n-1)):roll;const sc=typeof scale==='function'?scale(i/(n-1)):scale;const m=F[i].clone();if(ro)m.multiply(new T.Matrix4().makeRotationZ(ro));if(sc!==1)m.scale(V(sc,sc,sc));m.multiply(R[i].clone().transpose());const b=this.b[i0+i];const d=this.D[i0+i];d.copy(m);const q=b.clone().applyMatrix4(m);d.setPosition(P[i].clone().sub(q))}this.done.add(name)}
+ solve(){const lv=this.live;for(const [k,[i0,n]] of Object.entries(this.j.chains)){if(this.done.has(k))continue;const f0=this.loc[k],lo=lv&&n>1&&lv.of(k);const f=lo?(i,u)=>{let r=f0?f0(i,u):null;r=r?(Array.isArray(r[0])?[...r]:[r]):[];const [p,q]=this.side(k),m=muscle(lv.t,u,lo,k),a=lo.a*n0(i,n)*(lv.s?.[k.replace(/[LR]?\d*$/,'')]??1)*(lo.late?Math.min(1,u/.35)**2:1);r.push([p,m[0]*a],[q,m[1]*a]);return r}:f0;const pa=this.j.parent[i0];const M=(pa>=0?this.D[pa]:new T.Matrix4()).clone();for(let i=0;i<n;i++){if(f){let r=f(i,n>1?i/(n-1):0);if(r){if(!Array.isArray(r[0]))r=[r];const b=this.b[i0+i];const q=new T.Quaternion();for(const [a,g] of r)q.multiply(new T.Quaternion().setFromAxisAngle(a,g));M.multiply(new T.Matrix4().makeTranslation(b.x,b.y,b.z)).multiply(new T.Matrix4().makeRotationFromQuaternion(q)).multiply(new T.Matrix4().makeTranslation(-b.x,-b.y,-b.z))}}this.D[i0+i].copy(M)}}}
  point(bone,p){const v=p?p.clone():this.b[bone].clone();return v.applyMatrix4(this.D[bone]).applyMatrix4(this.obj)}
  joint(name,i=0){return this.j.chains[name][0]+i}
  glow(c,k){this.un.uGlowCol.value.copy(col(c));this.un.uCharge.value=k}

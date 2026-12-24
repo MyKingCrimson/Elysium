@@ -23,7 +23,7 @@ def deep(Q,Nn):
             v=np.where(ins&(-h.mean(1)>.6*d[:,0]),d[:,0],0); out[a,c]=(np.sort(v)[-5:].mean() if len(v)>5 else 0,q[v.argmax()])
     return out
 R=deep(P,N); worst={}
-for f in sorted(glob.glob(f'/tmp/L/t1/b/{sc}_*.json'),key=lambda f:float(f[:-5].split('_')[-1])):
+for f in sorted(glob.glob(f'/tmp/L/t1/al/{sc}_*.json'),key=lambda f:float(f[:-5].split('_')[-1])):
     t=float(f[:-5].split('_')[-1])
     for B in json.load(open(f)):
         if B['name']!=name: continue

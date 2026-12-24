@@ -6,7 +6,7 @@ for _, n in { "LeviathanConfig", "LeviathanData", "LeviathanItems", "LeviathanHu
 
 -- the sea, the ships, standing, the bag
 local tide = "high"
-module("Sea", RS, { height = function() return 0 end, deepness = function(x) return x > -1000 and 1 or 0 end, tide = function() return 0, 0, tide, 100 end, region = function() return "storm", 2 end })
+module("Sea", RS, { height = function() return 0 end, level = function() return 0 end, deepness = function(x) return x > -1000 and 1 or 0 end, tide = function() return 0, 0, tide, 100 end, region = function() return "storm", 2 end })
 local waves = {}
 module("SeaService", SSS, { disturb = function(r) assert(r.t0 and r.t1 > r.t0); for _, k in { "x", "z", "radius" } do assert(r[k] == r[k] and r[k]) end; table.insert(waves, r.kind); return #waves end, calm = function() end })
 local ships, struck = {}, 0
