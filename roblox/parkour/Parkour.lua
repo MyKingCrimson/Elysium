@@ -61,7 +61,7 @@ P.Config = {
 		Time = 0.26, Forward = 1.8, MinSpeed = 10, ExitKeep = 0.9, -- a mantle from the air: time, how far onto the top, share of speed kept
 		-- from a sprint the edge height picks the vault: a step-over, a one-hand speed
 		-- vault (needs SideSpeed), or a two-hand kong
-		StepMin = 1.0, StepMax = 2.1, SideMax = 3.6, SideSpeed = 20,
+		StepMin = 1.2, StepMax = 2.1, SideMax = 3.6, SideSpeed = 20,
 		MaxDepth = 4, -- an obstacle no deeper than this is cleared; a deeper one is landed on
 		Past = 1.3, -- how far beyond the far edge the body is let go
 		Clear = { vaultstep = 2.2, vaultside = 2.0, vault = 1.9 }, -- the body's centre above the edge at the top of the arc (the legs tuck)

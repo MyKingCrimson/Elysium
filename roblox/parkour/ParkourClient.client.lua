@@ -254,6 +254,18 @@ local function wallFree(part, normal)
 	return part ~= lastWall or clock() - lastWallAt > CFG.SameWallLock or (normal ~= nil and normal:Dot(lastNormal) < 0.5)
 end
 
+-- A flight of steps is run up, not vaulted: a tread lies before this edge, or the next riser follows it.
+local function onStairs(face, top, above, pos, half, look)
+	local rise = CFG.Vault.StepMin + 0.4
+	local before = ray(Vector3.new(face.X, pos.Y, face.Z) - look * 0.4, -UP * (half + 0.5))
+	local tread = before and before.Position.Y - (pos.Y - half) or 0
+	if tread > 0.3 and above - tread < rise then return true end
+	if above > rise then return false end
+	local riser = ray(top + UP * 0.3, look * CFG.Vault.Reach)
+	local next_ = isWall(riser) and ray(riser.Position + look * 0.3 + UP * rise, -UP * (rise + 0.3))
+	return next_ and next_.Position.Y - top.Y < rise
+end
+
 local function tryVault(fromAir)
 	local V = CFG.Vault
 	local look = unit(flat(root.CFrame.LookVector))
@@ -272,6 +284,7 @@ local function tryVault(fromAir)
 	if above < (fromAir and V.MinHeight or V.StepMin) then return false end
 	if not fromAir and above > V.GroundMax then return false end
 	if ray(top.Position + UP * 0.2, UP * (half * 2 + 0.5)) then return false end -- no room to stand
+	if not fromAir and onStairs(front.Position, top.Position, above, pos, half, look) then return false end
 	local speed = math.max(flat(root.AssemblyLinearVelocity).Magnitude, hum.WalkSpeed)
 	local plan
 	if fromAir then
