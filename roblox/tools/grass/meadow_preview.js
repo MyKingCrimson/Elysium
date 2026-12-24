@@ -1,7 +1,7 @@
 // Drawn preview of the meadow grass at game scale: today's grass against the new one, on the same land.
 //   node roblox/tools/grass/meadow_preview.js <out_dir> <scene:version[:seconds]> ...
 //   scenes: meadow, far, road, wood, awe, and the regions valley, dry, coast, heath, marsh, ash;
-//   wild, kept, edge (kept beside wild), weeds (all nine); reactions: cut, slam, fire, bolt, wave, bless, regrow
+//   wild, kept, edge (kept beside wild), weeds (all nine); reactions: cut, slam, fire, bolt, wave (power moves), the same with Light behind (normal hits), bless, regrow
 //   versions: before, after
 //   a third part makes a clip instead of a still: frames <out_dir>/<scene>-<version>/0000.jpg ... at 24 a second
 // Needs <out_dir>/new.json (make_meadow_meshes.py) and old.json (the live meshes, same layout).
@@ -158,12 +158,12 @@ function page() { // runs in the browser
       for (let i = 0; i < 9; i++) {
         const x = x0 + r() * 8, z = z0 + r() * 8, q = r(), pick = r(), a = r(), b = r(), y = groundY(x, z), w = wildness(x, z), dark = shadeOf(x, z); if (y == null || bare(x, z) || S.lineup || Math.hypot(x - S.eye[0], z - S.eye[2]) < 11) continue
         if (kept(x, z) > .5) { if (q < .09) put('Dandelion', x, y - .05, z, 1.1, .55 + .2 * a, b * 6.28, 0, 0, [1, 1, 1], .6); continue }
-        const drift = ss(.0, .35, fbm(x / 17, z / 17, 66)), chance = mix(.03 + .5 * drift, .20 + .55 * drift, ss(.75, .95, w)) * mix(.14, 1, ss(.45, .9, w)) * (d > 70 ? .6 : 1); if (q > chance) continue
+        const drift = ss(.0, .35, fbm(x / 17, z / 17, 66)), chance = mix(.03 + .5 * drift, .20 + .55 * drift, ss(.75, .95, w)) * mix(.14, 1, ss(.45, .9, w)) * mix(1, .5, ss(45, 100, d)); if (q > chance) continue
         const sort = Math.floor(h2(Math.floor(x / 12 + noise(x / 9, z / 9, 5)), Math.floor(z / 12 + noise(x / 13, z / 13, 6)), pick < .3 ? 72 : 71) * 100)
         const open = w > .75 ? ['Bramble', 'Thistle', 'Nettle', 'Bracken', 'Parsley', 'Thistle', 'Mullein', 'Bracken', 'Dock', 'Parsley', 'Poppy'] : ['Dock', 'Parsley', 'Thistle', 'Dandelion', 'Poppy', 'Mullein']
         const list = dark > .4 ? ['Bracken', 'Nettle', 'Bramble', 'Bracken'] : nearRoad(x, z) > .1 ? ['Mullein', 'Dandelion', 'Poppy', 'Dock'] : open, kind = list[sort % list.length]
         const [sw, sh] = M_[kind].size, k = (.78 + .5 * a) * (w > .75 ? 1.28 : 1)
-        put(kind, x, y - .06, z, sw * k, sh * k, b * 6.28, 0, 0, [1, 1, 1].map(v => v * (.9 + .1 * a)), d < 60 ? .8 : 0)
+        put(d < 30 ? kind : kind + 'Far', x, y - .06, z, sw * k, sh * k, b * 6.28, 0, 0, [1, 1, 1].map(v => v * (.9 + .1 * a)), d < 60 ? .8 : 0)
       }
     }, 6)
     cells(8, 0, RING.broad * .8, (x0, z0, d, r) => { // tall patches with seed heads
@@ -214,7 +214,14 @@ function page() { // runs in the browser
   const REACT = `
   void react(vec2 p, out float hgt, out float burn, out float glow, out float wet, out vec2 lean, out float cutv){
     hgt=1.; burn=0.; glow=0.; wet=0.; lean=vec2(0.); cutv=0.;
-    for(int i=0;i<nFx;i++){ vec4 A=fxA[i],B=fxB[i]; vec2 v=p-A.xy; float d=length(v), a=t-A.w; if(int(A.z+.5)==4&&a<0.&&a>-.45){ cutv=max(cutv,smoothstep(4.6,2.,d)*smoothstep(-.45,-.2,a)*.001); hgt=1.+.18*smoothstep(4.6,2.,d)*smoothstep(-.45,-.2,a); lean+=vec2(-.35,0.)*smoothstep(4.6,2.,d)*smoothstep(-.45,-.2,a); } if(a<0.) continue; float n=vn(p*.55)*1.0+h2(p)*.5; int k=int(A.z+.5);
+    for(int i=0;i<nFx;i++){ vec4 A=fxA[i],B=fxB[i]; vec2 v=p-A.xy; float d=length(v), a=t-A.w; if(int(A.z+.5)==4&&B.w<.5&&a<0.&&a>-.45){ cutv=max(cutv,smoothstep(4.6,2.,d)*smoothstep(-.45,-.2,a)*.001); hgt=1.+.18*smoothstep(4.6,2.,d)*smoothstep(-.45,-.2,a); lean+=vec2(-.35,0.)*smoothstep(4.6,2.,d)*smoothstep(-.45,-.2,a); } if(a<0.) continue; float n=vn(p*.55)*1.0+h2(p)*.5; int k=int(A.z+.5);
+      float L=B.w; if(L>.5&&d<B.x*1.6+4.){ vec2 u=normalize(v+.001); float s=exp(-a*4.5)*cos(a*9.)*smoothstep(0.,.07,a);
+        if(k==1){ float e=d+n*1.2-.6; if(e<B.x){ float g=a-e/B.x*.35; float some=step(.45,h2(p+5.)); burn=max(burn,.62*some*smoothstep(.1,.7,g)); glow=max(glow,.5*some*smoothstep(0.,.1,g)*exp(-max(g,0.)*2.6)); hgt=min(hgt,1.-.16*some*smoothstep(.1,.7,g)); } lean+=u*.34*s*smoothstep(B.x*1.5,B.x*.5,d); }
+        if(k==2){ float an=atan(v.y,v.x)-B.y; an=mod(an+PI,2.*PI)-PI; float g=a-(an+1.25)*.07; float in_=smoothstep(1.4,2.4,d)*smoothstep(B.x,B.x*.6,d)*smoothstep(1.35,.8,abs(an)); if(g>0.) lean+=(vec2(-u.y,u.x)*.8+u*.45)*in_*.98*smoothstep(0.,.07,g)*exp(-g*3.6)*cos(g*7.); hgt=min(hgt,1.-.34*step(.86,h2(p+2.))*smoothstep(0.,.08,g)*step(.35,in_)); }
+        if(k==3){ float r=a*15.; lean+=u*.72*exp(-pow((d-r)/2.2,2.))*smoothstep(B.x,B.x*.3,d); }
+        if(k==4){ lean+=u*.85*s*smoothstep(B.x,B.x*.2,d); }
+        if(k==5){ vec2 f=vec2(cos(B.y),sin(B.y)); float al=dot(v,f), ac=abs(dot(v,vec2(-f.y,f.x))); float m=smoothstep(-1.,1.,al)*smoothstep(B.x,B.x*.6,al+n)*smoothstep(B.x*.26,B.x*.1,ac+n*.5); float g=a-max(al,0.)/16.; if(g>0.){ lean+=f*m*.75*smoothstep(0.,.15,g)*exp(-g*1.6); wet=max(wet,.4*m*smoothstep(0.,.3,g)); } }
+      } if(L>.5) continue;
       if(k==1){ float e=d+n*2.6-1.3; if(e<B.x){ float at=-log(1.-min(e/B.x,.985))/1.15; float g=a-max(at,0.); float on=smoothstep(0.,1.3,g); float back=smoothstep(B.z,B.z+1.8,t+h2(p)*.8)*step(.01,B.z);
           hgt=min(hgt,mix(mix(1.,.24,on),.8+.2*h2(p+3.),back)); burn=max(burn,smoothstep(.1,.9,g)*(1.-back)); glow=max(glow,smoothstep(-.35,.05,g)*exp(-max(g,0.)*(h2(p+9.)>.86?.32:1.5))*(1.-back)); } }
       if(k==2){ float an=atan(v.y,v.x)-B.y; an=mod(an+PI,2.*PI)-PI; if(d>1.6&&d+n*.8-.5<B.x&&abs(an)<1.25){ float g=a-(an+1.25)*.07; float back=smoothstep(B.z,B.z+1.8,t+h2(p)*.8)*step(.01,B.z); float on=smoothstep(0.,.08,g); hgt=min(hgt,mix(mix(1.,.30,on),1.,back)); cutv=max(cutv,on*(1.-back)); } }
@@ -282,6 +289,12 @@ function page() { // runs in the browser
     slam: () => ({ ...SCENES.stage(), me: [3, 10], fx: [[3, 10, 3, 1, 22]] }),
     bolt: () => ({ ...SCENES.stage(), fx: [[4, 14, 4, 1.5, 9]] }),
     wave: () => ({ ...SCENES.stage(), me: [-6, 8], fx: [[-5, 9, 5, 1, 24, .35]] }),
+    // the same five with a normal hit: grass bends, a few blades are nicked or singed, and it stands up again
+    fireLight: () => ({ ...SCENES.stage(), fx: [[4, 14, 1, 1, 2.4, 0, 0, 1]] }),
+    cutLight: () => ({ ...SCENES.stage(), me: [-6, 10], swing: [1, .1], fx: [[-6, 10, 2, 1, 8.4, .1, 0, 1]] }),
+    slamLight: () => ({ ...SCENES.stage(), me: [3, 10], fx: [[3, 10, 3, 1, 9, 0, 0, 1]] }),
+    boltLight: () => ({ ...SCENES.stage(), fx: [[4, 14, 4, 1.5, 5, 0, 0, 1]] }),
+    waveLight: () => ({ ...SCENES.stage(), me: [-6, 8], fx: [[-5, 9, 5, 1, 14, .35, 0, 1]] }),
     bless: () => ({ ...SCENES.stage(), me: [3, 11], fx: [[3, 11, 6, 1, 10]] }),
     regrow: () => ({ ...SCENES.stage(), me: [-60, -60], fx: [[4, 14, 1, -9, 5.6, 0, 1.2], [-11, 11, 2, -9, 9, .1, .5]] }),
     stage: () => ({ light: 'day', me: [-7, 7], eye: [-1, 11, -13], look: [3, -12, 34], fov: 56, trees: TREES(18, 5, -230, 270, 110, 400, 16, 26), rocks: [], noFlowers: 0, wild: () => .55 }),
@@ -303,16 +316,16 @@ function page() { // runs in the browser
   }
   function cardsAt(t) { // [x, y, z, half size, kind, stretch, life, seed]
     const o = []; (S.fx || []).forEach((f, fi) => {
-      const [X, Z, kind, t0, size, face] = f, a = t - t0; if (a < 0) return; const r = rngOf(fi * 77 + 5)
-      if (kind === 1) { for (let i = 0; i < 170; i++) { const an = r() * 6.28, d = Math.sqrt(r()) * size * .92, s = r(), long = r(), at = -Math.log(1 - Math.min(d / size, .985)) / 1.15 + r() * .2, g = a - at, life = .9 + long * 1.5, x = X + Math.cos(an) * d, z = Z + Math.sin(an) * d; if (g < 0) continue
+      const [X, Z, kind, t0, size, face, , light] = f, a = t - t0; if (a < 0) return; const r = rngOf(fi * 77 + 5)
+      if (kind === 1) { for (let i = 0; i < (light ? 9 : 170); i++) { const an = r() * 6.28, d = Math.sqrt(r()) * size * .92, s = r(), long = r(), at = -Math.log(1 - Math.min(d / size, .985)) / 1.15 + r() * .2, g = a - at, life = .9 + long * 1.5, x = X + Math.cos(an) * d, z = Z + Math.sin(an) * d; if (g < 0) continue
           const y = groundY(x, z); if (g < life) { const u = g / life, k = Math.min(1, g * 5) * (1 - u * .55); o.push([x, y + .95 * k * (1 + s), z, (.55 + .55 * s) * k, 0, 1.75, u * u, s]) }
           if (i % 6 === 0 && g > .5 && g < 4) { const u = (g - .5) / 3.5; o.push([x + u * 4.5, y + 1.6 + u * 7, z + u, 1 + u * 2.4, 1, 1, u, s]) }
           if (i % 3 === 0 && g < 1.8) { const u = g / 1.8; o.push([x + u * 3 * s + Math.sin(g * 6 + i) * .3, y + 1 + u * (3 + 5 * long), z + (long - .5) * u * 3, .075, 2, 1, u, s]) } } }
-      if (kind === 2) for (let i = 0; i < 110; i++) { const u0 = r(), an = face - 1.2 + u0 * 2.4, d = 2 + r() * (size - 2.4), g = a - u0 * 2.4 * .07, s = r(), v = 3 + 5 * r(), out = 1 + 4 * r(), side = 2 + 5 * r(); if (g < 0) continue
+      if (kind === 2) for (let i = 0; i < (light ? 9 : 110); i++) { const u0 = r(), an = face - 1.2 + u0 * 2.4, d = 2 + r() * (size - 2.4), g = a - u0 * 2.4 * .07, s = r(), v = 3 + 5 * r(), out = 1 + 4 * r(), side = 2 + 5 * r(); if (g < 0) continue
         const x0 = X + Math.cos(an) * d, z0 = Z + Math.sin(an) * d, y0 = groundY(x0, z0), h = 1 + v * g - 11 * g * g, down = h < .55 && g > .2, gg = down ? (v + Math.sqrt(v * v + 20)) / 22 : g; if (g > 2.6) continue
         o.push([x0 + (Math.cos(an) * out - Math.sin(an) * side + 2) * gg, y0 + Math.max(h, .55), z0 + (Math.sin(an) * out + Math.cos(an) * side) * gg, .34 + .2 * s, 3, 1, Math.min(gg, 1) * .8, s]) }
-      if (kind === 4) for (let i = 0; i < 26; i++) { const an = r() * 6.28, s = r(), g = a / (.5 + s); if (g < 1) o.push([X + Math.cos(an) * (1 + 6 * g * s), groundY(X, Z) + .8 + 4 * g * r() - 5 * g * g * .5, Z + Math.sin(an) * (1 + 6 * g * s), .08, 2, 1, g, s]); if (i % 4 === 0 && a < 0) { const u = a / 3; o.push([X + (s - .5) * 5 + u * 3, groundY(X, Z) + 1 + u * 5, Z + (r() - .5) * 5, .8 + u * 1.8, 1, 1, u, s]) } }
-      if (kind === 5) for (let i = 0; i < 90; i++) { const al = r() * size, w = (r() - .5) * size * .62, s = r(), g = (a - al / 16) / (.35 + .4 * s); if (g < 0 || g > 1) continue; const x = X + Math.cos(face) * (al + g * 3) - Math.sin(face) * w, z = Z + Math.sin(face) * (al + g * 3) + Math.cos(face) * w; o.push([x, groundY(x, z) + .8 + 3.4 * g * (1.1 - g) * (1 + s), z, .10 + .14 * s, 4, 1, g * g, s]) }
+      if (kind === 4) for (let i = 0; i < (light ? 8 : 26); i++) { const an = r() * 6.28, s = r(), g = a / (.5 + s); if (g < 1) o.push([X + Math.cos(an) * (1 + 6 * g * s), groundY(X, Z) + .8 + 4 * g * r() - 5 * g * g * .5, Z + Math.sin(an) * (1 + 6 * g * s), .08, 2, 1, g, s]); if (i % 4 === 0 && a < 0) { const u = a / 3; o.push([X + (s - .5) * 5 + u * 3, groundY(X, Z) + 1 + u * 5, Z + (r() - .5) * 5, .8 + u * 1.8, 1, 1, u, s]) } }
+      if (kind === 5) for (let i = 0; i < (light ? 22 : 90); i++) { const al = r() * size, w = (r() - .5) * size * .62, s = r(), g = (a - al / 16) / (.35 + .4 * s); if (g < 0 || g > 1) continue; const x = X + Math.cos(face) * (al + g * 3) - Math.sin(face) * w, z = Z + Math.sin(face) * (al + g * 3) + Math.cos(face) * w; o.push([x, groundY(x, z) + .8 + 3.4 * g * (1.1 - g) * (1 + s), z, .10 + .14 * s, 4, 1, g * g, s]) }
     }); return o
   }
   window.setup = (name, version, OLD, NEW) => {
@@ -358,13 +371,13 @@ function page() { // runs in the browser
     const V = [R[0], U[0], F[0], 0, R[1], U[1], F[1], 0, R[2], U[2], F[2], 0, -D(R, e), -D(U, e), -D(F, e), 1], P = [f / as, 0, 0, 0, 0, f, 0, 0, 0, 0, (fa + n) / (fa - n), 1, 0, 0, -2 * fa * n / (fa - n), 0]
     const VP = Array(16).fill(0); for (let c = 0; c < 4; c++) for (let r = 0; r < 4; r++) for (let k = 0; k < 4; k++) VP[c * 4 + r] += P[k * 4 + r] * V[c * 4 + k]
     const sun = nr(L.sun)
-    const use = ({ p, u }) => { gl.useProgram(p); gl.uniformMatrix4fv(u.VP, false, VP); const v3 = (k, v) => u[k] && gl.uniform3fv(u[k], v), v1 = (k, v) => u[k] && gl.uniform1f(u[k], v); v3('eye', e); v3('sunD', sun); v3('sunC', L.sunC); v3('amb', L.amb); v3('fogA', L.fogA); v3('fogB', L.fogB); v1('fogN', L.N); v1('fogF', L.F); v1('fogM', L.M); v1('t', t); if (u.nCrown) { gl.uniform1i(u.nCrown, crowns.length / 4); if (crowns.length) gl.uniform4fv(u.crown, crowns) } if (u.push) gl.uniform2fv(u.push, S.me); if (u.nFx) { const E = (S.fx || []); gl.uniform1i(u.nFx, E.length); if (E.length) { gl.uniform4fv(u.fxA, E.flatMap(f => [f[0], f[1], f[2], f[3]])); gl.uniform4fv(u.fxB, E.flatMap(f => [f[4], f[5] || 0, f[6] || 0, 0])) } } v3('F', F); v3('R', R); v3('U', U); v3('skyT', L.skyT); v3('skyC', L.skyC); if (u.k) gl.uniform2f(u.k, as / f, 1 / f); return u }
+    const use = ({ p, u }) => { gl.useProgram(p); gl.uniformMatrix4fv(u.VP, false, VP); const v3 = (k, v) => u[k] && gl.uniform3fv(u[k], v), v1 = (k, v) => u[k] && gl.uniform1f(u[k], v); v3('eye', e); v3('sunD', sun); v3('sunC', L.sunC); v3('amb', L.amb); v3('fogA', L.fogA); v3('fogB', L.fogB); v1('fogN', L.N); v1('fogF', L.F); v1('fogM', L.M); v1('t', t); if (u.nCrown) { gl.uniform1i(u.nCrown, crowns.length / 4); if (crowns.length) gl.uniform4fv(u.crown, crowns) } if (u.push) gl.uniform2fv(u.push, S.me); if (u.nFx) { const E = (S.fx || []); gl.uniform1i(u.nFx, E.length); if (E.length) { gl.uniform4fv(u.fxA, E.flatMap(f => [f[0], f[1], f[2], f[3]])); gl.uniform4fv(u.fxB, E.flatMap(f => [f[4], f[5] || 0, f[6] || 0, f[7] || 0])) } } v3('F', F); v3('R', R); v3('U', U); v3('skyT', L.skyT); v3('skyC', L.skyC); if (u.k) gl.uniform2f(u.k, as / f, 1 / f); return u }
     gl.viewport(0, 0, cv.width, cv.height); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT)
     let u = use(PL); gl.uniform1f(u.ground, 0); gl.bindVertexArray(props.vao); gl.drawArrays(gl.TRIANGLES, 0, props.count); gl.uniform1f(u.ground, 1); gl.bindVertexArray(land.vao); gl.drawArrays(gl.TRIANGLES, 0, land.count)
     gl.enable(gl.CULL_FACE); gl.cullFace(gl.FRONT); u = use(PG); gl.uniform1f(u.old, layers.old ? 1 : 0); for (const l of layers) { gl.bindVertexArray(l.vao); gl.drawArraysInstanced(gl.TRIANGLES, 0, l.count, l.n) } gl.disable(gl.CULL_FACE)
     use(PS); gl.bindVertexArray(sky); gl.drawArrays(gl.TRIANGLES, 0, 3)
     if (S.swing) actor(t, use)
-    const bolt = (S.fx || []).find(f => f[2] === 4); if (bolt && t >= bolt[3] - .02 && t < bolt[3] + .22) strike(bolt, 1 - ss(bolt[3] + .06, bolt[3] + .22, t), use)
+    const bolt = (S.fx || []).find(f => f[2] === 4); if (bolt && t >= bolt[3] - .02 && t < bolt[3] + .22) strike(bolt, (bolt[7] ? .4 : 1) * (1 - ss(bolt[3] + .06, bolt[3] + .22, t)), use)
     const cards = cardsAt(t); if (cards.length) {
       const D2 = c => (c[0] - e[0]) * F[0] + (c[1] - e[1]) * F[1] + (c[2] - e[2]) * F[2]; cards.sort((a, b) => D2(b) - D2(a))
       use(PB); gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); const v = gl.createVertexArray(); gl.bindVertexArray(v)

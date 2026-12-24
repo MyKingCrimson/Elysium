@@ -143,9 +143,13 @@ def rgb(r, g, b):
 
 
 class Weed(Mesh):
+    """lite = the version for further away: every other leaf, wider and flat, and simpler stems and flowers."""
+    lite = False
+
     def __init__(self, seed):
         super().__init__()
         self.rng = random.Random(seed)
+        self.leaves = 0
 
     def both(self, a, b, c):
         self.tri(a, b, c)
@@ -153,6 +157,11 @@ class Weed(Mesh):
 
     def leaf(self, at, way, length, width, col, rise=.3, droop=.25, dark=.6):
         """A leaf from point `at` in direction `way` (angle), rising then drooping, creased along the middle."""
+        self.leaves += 1
+        if self.lite:
+            if self.leaves % 2 == 0:
+                return
+            width *= 1.7
         c, s = math.cos(way), math.sin(way)
         x, y, z = at
         mid = (x + c * length * .5, y + rise * length, z + s * length * .5)
@@ -161,6 +170,11 @@ class Weed(Mesh):
         l, r = ((mid[0] - s * w * k, mid[1] + w * .25, mid[2] + c * w * k) for k in (1, -1))
         n = lambda k: unit((-s * k * .35 + c * .1, 1, c * k * .35 + s * .1))
         lo, hi = tuple(v * dark for v in col), col
+        if self.lite:
+            a, b = (l, n(1), tuple(v * .8 for v in col)), (r, n(-1), tuple(v * .8 for v in col))
+            self.both((at, (0, 1, 0), lo), a, b)
+            self.both(a, (end, (0, 1, 0), hi), b)
+            return
         p, m, q = (at, (0, 1, 0), lo), (mid, (0, 1, 0), tuple(v * .82 for v in col)), (end, (0, 1, 0), hi)
         for v, k in ((l, 1), (r, -1)):
             e = (v, n(k), hi)
@@ -168,7 +182,7 @@ class Weed(Mesh):
             self.both(m, q, e)
 
     def stem(self, a, b, w, col, dark=.6):
-        for ox, oz in ((w / 2, 0), (0, w / 2)):
+        for ox, oz in ((w * .7, 0),) if self.lite else ((w / 2, 0), (0, w / 2)):
             n = (0, 1, 0)
             lo = tuple(v * dark for v in col)
             p, q = ((a[0] - ox, a[1], a[2] - oz), n, lo), ((a[0] + ox, a[1], a[2] + oz), n, lo)
@@ -176,6 +190,7 @@ class Weed(Mesh):
 
     def head(self, at, r, h, col, top=None, n=5):
         """A flower: a low cone with its point up (or down when h < 0)."""
+        n = min(n, 4) if self.lite else n
         x, y, z = at
         a0 = self.rng.random() * math.tau
         rim = [((x + math.cos(a0 + i / n * math.tau) * r, y, z + math.sin(a0 + i / n * math.tau) * r), (0, 1, 0), col) for i in range(n)]
@@ -325,7 +340,8 @@ def build():
         out["Horizon%d" % (i + 1)] = field(451 + i, 130, 36, 2.0, 2.8, 1.2, False, both=False, rough=.4, root=(.66, .7, .62))
         out["Lawn%d" % (i + 1)] = field(461 + i, 170, 5.6, .7, .21, .2, False, rough=.16)
     for i, make in enumerate((dock, thistle, nettle, parsley, bracken, bramble, dandelion, mullein, poppy)):
-        out[make.__name__.capitalize()] = make(501 + i * 7)
+        for Weed.lite in (False, True):
+            out[make.__name__.capitalize() + ("Far" if Weed.lite else "")] = make(501 + i * 7)
     return out
 
 
