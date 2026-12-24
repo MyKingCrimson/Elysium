@@ -1,0 +1,335 @@
+--- a/roblox/sea/src/client/SeaCollar.lua
++++ b/roblox/sea/src/client/SeaCollar.lua
+@@ -8,8 +8,8 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+ local shared = ReplicatedStorage :: any
+-local Sea = require(shared.Sea)
+-local Config = require(shared.SeaConfig)
++local Sea = require(shared:WaitForChild("Sea"))
++local Config = require(shared:WaitForChild("SeaConfig"))
+ local COLLAR, WAKE = Config.Collar, Config.Wake
+ local AROUND, RINGS = COLLAR.Around, 5
+ local POWER = { 0.95, 0.95, 0.7, 0.35, 0 } -- white water from the stone outward
+@@ -52,6 +52,12 @@
+ 	for _, y in { -reach, reach } do -- specks that keep the box centred while the ring rides the waves
+ 		mesh:AddTriangle(mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)))
+ 	end
++	-- a finished mesh of fixed size only costs the memory it uses; a growing one reserves the largest size, and the sky and rivers went without
++	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
++	if slimmed and slim then
++		mesh:Destroy()
++		mesh = slim
++	end
+ 	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
+ 	if not ok then
+ 		mesh:Destroy()
+--- a/roblox/sea/src/client/SeaGlint.lua
++++ b/roblox/sea/src/client/SeaGlint.lua
+@@ -8,9 +8,9 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+ local shared = ReplicatedStorage :: any
+-local Config = require(shared.SeaConfig)
+-local Sea = require(shared.Sea)
+-local SeaLight = require(shared.SeaLight)
++local Config = require(shared:WaitForChild("SeaConfig"))
++local Sea = require(shared:WaitForChild("Sea"))
++local SeaLight = require(shared:WaitForChild("SeaLight"))
+ local GLINT, WIDE = Config.Glint, Config.Light.Path.Wide
+ local AWAY = Vector3.new(0, -250, 0) -- where a closed stroke waits, under the sea floor
+ local BOX = 1020 -- half the mesh's box: the engine's parts end at 2048 studs
+@@ -52,6 +52,12 @@
+ 		end
+ 		mesh:AddTriangle(v[1], v[2], v[3])
+ 	end
++	-- a finished mesh of fixed size only costs the memory it uses; a growing one reserves the largest size, and the sky and rivers went without
++	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
++	if slimmed and slim then
++		mesh:Destroy()
++		mesh = slim
++	end
+ 	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
+ 	if not ok then
+ 		warn("SeaGlint: no strokes of light:", part)
+--- a/roblox/sea/src/client/SeaRender.lua
++++ b/roblox/sea/src/client/SeaRender.lua
+@@ -9,20 +9,20 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+ local shared = ReplicatedStorage :: any
+-local Config = require(shared.SeaConfig)
+-local Sea = require(shared.Sea)
+-local SeaClock = require(shared.SeaClock)
+-local SeaSurface = require(shared.SeaSurface)
+-local SeaFar = require(shared.SeaFar)
+-local SeaLight = require(shared.SeaLight)
+-local SeaClear = require(shared.SeaClear)
+-local QualityService = require(shared.QualityService)
+-local Theme = require(shared.ElysiumTheme) :: any
+-local SeaPaint = require((script.Parent :: any).SeaPaint)
+-local SeaCollar = require((script.Parent :: any).SeaCollar)
+-local SeaSpray = require((script.Parent :: any).SeaSpray)
+-local SeaGlint = require((script.Parent :: any).SeaGlint)
+-local SkySystem = shared:FindFirstChild("SkySystem") and require(shared.SkySystem) :: any
++local Config = require(shared:WaitForChild("SeaConfig"))
++local Sea = require(shared:WaitForChild("Sea"))
++local SeaClock = require(shared:WaitForChild("SeaClock"))
++local SeaSurface = require(shared:WaitForChild("SeaSurface"))
++local SeaFar = require(shared:WaitForChild("SeaFar"))
++local SeaLight = require(shared:WaitForChild("SeaLight"))
++local SeaClear = require(shared:WaitForChild("SeaClear"))
++local QualityService = require(shared:WaitForChild("QualityService"))
++local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
++local SeaPaint = require((script.Parent :: any):WaitForChild("SeaPaint"))
++local SeaCollar = require((script.Parent :: any):WaitForChild("SeaCollar"))
++local SeaSpray = require((script.Parent :: any):WaitForChild("SeaSpray"))
++local SeaGlint = require((script.Parent :: any):WaitForChild("SeaGlint"))
++local SkySystem = shared:FindFirstChild("SkySystem") and require(shared:WaitForChild("SkySystem")) :: any
+ 
+ local SeaRender = {}
+ local LOOK, CLEAR = Config.Look, Config.Clear
+@@ -69,7 +69,8 @@
+ 
+ ---------------------------------------------------------------- building
+ local function picture(pixels: buffer): EditableImage?
+-	local size = Vector2.new(LOOK.Texture, LOOK.Texture)
++	local side = math.floor(math.sqrt(buffer.len(pixels) / 4) + 0.5) -- each picture has its own size
++	local size = Vector2.new(side, side)
+ 	local image = AssetService:CreateEditableImage({ Size = size })
+ 	if image then
+ 		image:WritePixelsBuffer(Vector2.zero, size, pixels)
+@@ -150,6 +151,13 @@
+ 		local v = { mesh:AddVertex(Vector3.new(0, y, 0)), mesh:AddVertex(Vector3.new(0.01, y, 0)), mesh:AddVertex(Vector3.new(0, y, 0.01)) }
+ 		mesh:AddTriangle(v[1], v[2], v[3])
+ 	end
++	-- a finished mesh of fixed size only costs the memory it uses; a growing one reserves the largest size, and the sky and rivers went without
++	local slimmed, slim = pcall(AssetService.CreateEditableMeshAsync, AssetService, Content.fromObject(mesh), { FixedSize = true })
++	if slimmed and slim then
++		mesh:Destroy()
++		mesh = slim
++		out.mesh = mesh
++	end
+ 	local ok, part = pcall(AssetService.CreateMeshPartAsync, AssetService, Content.fromObject(mesh), { CollisionFidelity = Enum.CollisionFidelity.Box })
+ 	if not ok then
+ 		warn("SeaRender: no water mesh:", part)
+--- a/roblox/sea/src/client/SeaSpray.lua
++++ b/roblox/sea/src/client/SeaSpray.lua
+@@ -6,10 +6,10 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+ local shared = ReplicatedStorage :: any
+-local Config = require(shared.SeaConfig)
+-local Theme = require(shared.ElysiumTheme) :: any
++local Config = require(shared:WaitForChild("SeaConfig"))
++local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
+ local SPRAY, BOW, WAKE = Config.Spray, Config.Bow, Config.Wake
+-local Sea = require(shared.Sea)
++local Sea = require(shared:WaitForChild("Sea"))
+ 
+ local SeaSpray = {}
+ SeaSpray.__index = SeaSpray
+--- a/roblox/sea/src/client/SeaSwim.lua
++++ b/roblox/sea/src/client/SeaSwim.lua
+@@ -9,10 +9,10 @@
+ local Lighting = game:GetService("Lighting")
+ 
+ local shared = ReplicatedStorage :: any
+-local Sea = require(shared.Sea)
+-local SeaClock = require(shared.SeaClock)
+-local Config = require(shared.SeaConfig)
+-local Theme = require(shared.ElysiumTheme) :: any
++local Sea = require(shared:WaitForChild("Sea"))
++local SeaClock = require(shared:WaitForChild("SeaClock"))
++local Config = require(shared:WaitForChild("SeaConfig"))
++local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
+ local SWIM = Config.Swim
+ 
+ local SeaSwim = {}
+--- a/roblox/sea/src/server/SeaFinds.lua
++++ b/roblox/sea/src/server/SeaFinds.lua
+@@ -7,11 +7,11 @@
+ local ServerStorage = game:GetService("ServerStorage")
+ 
+ local shared = ReplicatedStorage :: any
+-local Config = require(shared.SeaConfig)
+-local Sea = require(shared.Sea)
+-local SeaClock = require(shared.SeaClock)
+-local Theme = require(shared.ElysiumTheme) :: any
+-local SeaService = require((script.Parent :: any).SeaService)
++local Config = require(shared:WaitForChild("SeaConfig"))
++local Sea = require(shared:WaitForChild("Sea"))
++local SeaClock = require(shared:WaitForChild("SeaClock"))
++local Theme = require(shared:WaitForChild("ElysiumTheme")) :: any
++local SeaService = require((script.Parent :: any):WaitForChild("SeaService"))
+ 
+ local SeaFinds = {}
+ 
+--- a/roblox/sea/src/server/SeaServer.server.lua
++++ b/roblox/sea/src/server/SeaServer.server.lua
+@@ -7,10 +7,10 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+ local here = script.Parent :: any
+-local SeaService = require(here.SeaService)
+-local SeaFinds = require(here.SeaFinds)
+-local SeaClock = require((ReplicatedStorage :: any).SeaClock)
+-local Config = require((ReplicatedStorage :: any).SeaConfig)
++local SeaService = require(here:WaitForChild("SeaService"))
++local SeaFinds = require(here:WaitForChild("SeaFinds"))
++local SeaClock = require((ReplicatedStorage :: any):WaitForChild("SeaClock"))
++local Config = require((ReplicatedStorage :: any):WaitForChild("SeaConfig"))
+ 
+ SeaFinds.start()
+ SeaService.start()
+--- a/roblox/sea/src/server/SeaService.lua
++++ b/roblox/sea/src/server/SeaService.lua
+@@ -7,9 +7,9 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+ local folder = ReplicatedStorage :: any
+-local Config = require(folder.SeaConfig)
+-local Sea = require(folder.Sea)
+-local SeaClock = require(folder.SeaClock)
++local Config = require(folder:WaitForChild("SeaConfig"))
++local Sea = require(folder:WaitForChild("Sea"))
++local SeaClock = require(folder:WaitForChild("SeaClock"))
+ 
+ local SeaService = {}
+ 
+--- a/roblox/sea/src/shared/Sea.lua
++++ b/roblox/sea/src/shared/Sea.lua
+@@ -6,8 +6,8 @@
+ --         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
+ 
+ local here = script.Parent :: any
+-local Config = require(here.SeaConfig)
+-local Field = require(here.SeaField)
++local Config = require(here:WaitForChild("SeaConfig"))
++local Field = require(here:WaitForChild("SeaField"))
+ 
+ local Sea = {}
+ 
+--- a/roblox/sea/src/shared/SeaClear.lua
++++ b/roblox/sea/src/shared/SeaClear.lua
+@@ -5,7 +5,7 @@
+ -- Public: opacity(facing, rim, foam, grey, open) -> 0..1, night(hour) -> 0..1, seen(depth, kind, night, grey, open) -> 0..1, tone(colour, deep, depth, light, night, grey, open) -> Color3
+ 
+ local here = script.Parent :: any
+-local Config = require(here.SeaConfig)
++local Config = require(here:WaitForChild("SeaConfig"))
+ local CLEAR = Config.Clear
+ local BEHIND = CLEAR.Tone * Config.Look.StrokeTone -- the dark behind the clear water against the region's deep colour; what fades must end in that, or it stays visible as a pale shape
+ 
+--- a/roblox/sea/src/shared/SeaClock.lua
++++ b/roblox/sea/src/shared/SeaClock.lua
+@@ -7,8 +7,8 @@
+ local ReplicatedStorage = game:GetService("ReplicatedStorage")
+ 
+ local here = script.Parent :: any
+-local Config = require(here.SeaConfig)
+-local Sea = require(here.Sea)
++local Config = require(here:WaitForChild("SeaConfig"))
++local Sea = require(here:WaitForChild("Sea"))
+ 
+ local SeaClock = {}
+ SeaClock.Attribute = "SeaDisturb" -- the server's list, as JSON on ReplicatedStorage
+--- a/roblox/sea/src/shared/SeaConfig.lua
++++ b/roblox/sea/src/shared/SeaConfig.lua
+@@ -197,7 +197,7 @@
+ }
+ 
+ -- What shows through the reefs' water: Bank and Head = studs across of pale sandbanks and dark coral heads.
+-Config.Reef = { Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
++Config.Reef = { From = -30, Below = 3, Bank = 210, Head = 46, HeadFrom = 0.16, HeadSoft = 0.12, Patch = 170 }
+ 
+ -- Looking into the water (SeaClear). The water's own colour comes first; what is below is only hinted at.
+ -- Rings = how many of the finest rings let the eye through, per quality level (each ring doubles the 128 studs of the first),
+--- a/roblox/sea/src/shared/SeaFar.lua
++++ b/roblox/sea/src/shared/SeaFar.lua
+@@ -5,10 +5,10 @@
+ -- Public: tiles(tones) -> { Tile }, level(tile, t) -> y of its top, colour(tile, y, air, eye) -> r, g, b, under(tile, cx, cz) -> boolean, skirt() -> { { x, z } }, tile(x, z, tones) -> Tile?
+ 
+ local here = script.Parent :: any
+-local Config = require(here.SeaConfig)
+-local Sea = require(here.Sea)
+-local Field = require(here.SeaField)
+-local Light = require(here.SeaLight)
++local Config = require(here:WaitForChild("SeaConfig"))
++local Sea = require(here:WaitForChild("Sea"))
++local Field = require(here:WaitForChild("SeaField"))
++local Light = require(here:WaitForChild("SeaLight"))
+ 
+ local SeaFar = {}
+ local LOOK = Config.Look
+--- a/roblox/sea/src/shared/SeaField.lua
++++ b/roblox/sea/src/shared/SeaField.lua
+@@ -5,9 +5,9 @@
+ -- Public: bed(x,z), shore(x,z) -> distance, seawardX, seawardZ, weights(x,z,out), region(x,z), deepness(x,z), hold(x,z).
+ 
+ local here = script.Parent :: any
+-local Config = require(here.SeaConfig)
+-local BedData = require(here.SeaBedData)
+-local ShoreData = require(here.SeaShoreData)
++local Config = require(here:WaitForChild("SeaConfig"))
++local BedData = require(here:WaitForChild("SeaBedData"))
++local ShoreData = require(here:WaitForChild("SeaShoreData"))
+ 
+ local SeaField = {}
+ 
+--- a/roblox/sea/src/shared/SeaFloat.lua
++++ b/roblox/sea/src/shared/SeaFloat.lua
+@@ -4,9 +4,9 @@
+ -- Public: drowned(p) (under today's high water), wet(p) (under water now), surface(x, z, ground) -> y, horse(human, root) -> boolean
+ 
+ local here = script.Parent :: any
+-local Sea = require(here.Sea)
+-local SeaClock = require(here.SeaClock)
+-local Config = require(here.SeaConfig)
++local Sea = require(here:WaitForChild("Sea"))
++local SeaClock = require(here:WaitForChild("SeaClock"))
++local Config = require(here:WaitForChild("SeaConfig"))
+ local HORSE = Config.Swim.Horse
+ 
+ local SeaFloat = {}
+--- a/roblox/sea/src/shared/SeaLight.lua
++++ b/roblox/sea/src/shared/SeaLight.lua
+@@ -5,7 +5,7 @@
+ -- Public: air(hours, hour, sunX, sunY, sunZ, grey) -> Air, shade(air, toEye x3, normal x3, through, glow x3, colour x3, foam, distance) -> r, g, b, cloud(x, z, t) -> 0..1, path(air, toEye x3, distance, x, z, t, cell) -> 0..1
+ 
+ local here = script.Parent :: any
+-local LIGHT = require(here.SeaConfig).Light
++local LIGHT = require(here:WaitForChild("SeaConfig")).Light
+ 
+ local SeaLight = {}
+ local sqrt, max, min, abs, clamp = math.sqrt, math.max, math.min, math.abs, math.clamp
+--- a/roblox/sea/src/shared/SeaSurface.lua
++++ b/roblox/sea/src/shared/SeaSurface.lua
+@@ -5,11 +5,11 @@
+ -- Public: new(layout, palette) -> surface; surface:follow(x, z), :update(t, ring, ring), :move(t, corner, corner), :slope and :shade(corner, corner). Set .air and .eye for the light.
+ 
+ local here = script.Parent :: any
+-local Config = require(here.SeaConfig)
+-local Sea = require(here.Sea)
+-local Field = require(here.SeaField)
+-local Light = require(here.SeaLight)
+-local Clear = require(here.SeaClear)
++local Config = require(here:WaitForChild("SeaConfig"))
++local Sea = require(here:WaitForChild("Sea"))
++local Field = require(here:WaitForChild("SeaField"))
++local Light = require(here:WaitForChild("SeaLight"))
++local Clear = require(here:WaitForChild("SeaClear"))
+ 
+ local REEFS = Field.Index.reefs
+ local SeaSurface = {}
+--- a/roblox/sea/src/theme_sea.lua.txt
++++ b/roblox/sea/src/theme_sea.lua.txt
+@@ -8,7 +8,7 @@
+ 	cradle = { deep = hex("#3A5560"), mid = hex("#6F9196"), shallow = hex("#B9C9B6"), glow = hex("#A9C6BB") },
+ 	bay = { deep = hex("#3A5A60"), mid = hex("#5F8A8C"), shallow = hex("#AEBFAE"), glow = hex("#9CC0B2") },
+ 	sunless = { deep = hex("#20303C"), mid = hex("#3A4F58"), shallow = hex("#7A8A88"), glow = hex("#6A8890") },
+-	foam = UI.Color.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"), rain = hex("#7C848E"),
++	foam = UI.Strike.SeaFoam, sand = hex("#8A7C66"), light = hex("#BFE9F0"), coral = hex("#23424A"), rain = hex("#7C848E"),
+ 	-- the sky as the water mirrors it, by the hour (the mist look's haze, a little greyer): low beside the sun, low away from it, overhead; road = strength of the sun's road
+ 	Sky = {
+ 		{ hour = 0, toward = hex("#5A6C94"), away = hex("#3E4C78"), high = hex("#222B52"), sun = hex("#B4C8F0"), road = 0.18 },

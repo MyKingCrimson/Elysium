@@ -308,6 +308,13 @@ Standing rule from the owner: every item, craftable, horse, mount, NPC, pet and 
 - What needs a code change in AdminServer: a new NPC or creature kind (add it to `ENTITIES` and make `ServerStorage.SpawnDummy` or a new hook spawn it), a new currency (`currencyList` + `handlers.Currency`), or items kept outside `ItemData` (feed them into ItemData, or add a catalog source).
 - Quick test in Play, client command bar: `game.ReplicatedStorage.AdminRemote:InvokeServer("GiveItem", "<id>", 1)`; also `SpawnHorse {count}`, `SpawnEntity {kind}`, `GiveHorse {}`, `GiveForged {type, metal, grade}`, `GrantMount "<id>"`. Server errors come back in `msg`.
 
+### Travel, Stats and the mouse in menus (`roblox/playtest`, installer `install_playtest_tools.lua`)
+
+- `ServerScriptService.TravelService`: `list()` -> groups of places, `go(player, id)` -> ok, message, `spot(id)` -> a safe CFrame or nil, `beside(player, part)`. Names and positions come from the map, so a new Location, ruin or cave is listed by itself; a place without a safe spot is left out.
+- `handlers.Travel(player, "list" | "go", id)` and `handlers.Stats(player, "set" | "vigor" | "all" | "craft", args)` in AdminServer. Levels are set in the services that own them (SkillService, `CraftDebug`, `SetAttributePoints`), so gates, recipes and mini games follow at once. A new skill, craft or weapon shows by itself.
+- `SkillService.setWeaponXP(player, weapon, xp)`: one weapon's own XP, needs weapon mastery (`SkillConfig.Mastery`).
+- `StarterPlayerScripts.MenuMouse`: frees a locked mouse while a window with buttons is open. A new menu adds the name of its ScreenGui to `WINDOWS`.
+
 ## Lens flares and eye adaptation
 
 | Service | Owner | Public API | Events | Config |
