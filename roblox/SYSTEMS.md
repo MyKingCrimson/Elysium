@@ -378,6 +378,7 @@ Not in the game yet: run `roblox/sea/install/install_sea.lua` on a copy first. O
 | SeaClock | `sea/src/shared/SeaClock.lua` | `start()`, `now()`, `tide()`. Always pass `now()` as t | `Changed` | WorldTime's and the weather's attributes |
 | SeaFloat | `sea/src/shared/SeaFloat.lua` | `drowned(p)`, `wet(p)`, `surface(x,z,ground)`, `horse(human, root)`: what older scripts ask now that the open sea is no Terrain water | none | `SeaConfig.Swim.Horse` |
 | SeaSurface | `sea/src/shared/SeaSurface.lua` | the moving grid and its colours, no Roblox instances | none | `SeaConfig.Look` |
+| SeaFar | `sea/src/shared/SeaFar.lua` | the flat sea to the horizon as numbers: `tiles(tones)`, `level(tile,t)`, `skirt()`; costs in `sea/README.md` | none | `SeaConfig.Look.Far*`, `Tile` |
 | SeaRender, SeaPaint | `sea/src/client/` (StarterPlayerScripts) | `start()`, `stop()`, `step(dt)`, `useShips(ShipClient)`, `stats()` | none | `SeaConfig.Look`, `Wake`; colours `ElysiumTheme.Sea` |
 | SeaCollar, SeaSpray | `sea/src/client/` | started by SeaRender: foam round `SeaConfig.Stones` and hulls; water blown off the crests | none | `SeaConfig.Collar`, `Spray`, `Stones` |
 | SeaSwim | `sea/src/client/SeaSwim.lua` | `isSwimming()`; character attribute `SeaSwim` | none | `SeaConfig.Swim` |

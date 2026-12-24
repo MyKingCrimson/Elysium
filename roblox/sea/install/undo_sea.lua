@@ -117,13 +117,15 @@ Config.Great = {
 
 -- Places where the tide is held back: river mouths, and harbours whose temple pays the prayer-toll. keep = share of the tide left.
 Config.Holds = {
-	{ name = "River of Wine", x = -10160, z = 120, r0 = 200, r1 = 1300, keep = 0 },
+	{ name = "River of Wine", x = -9870, z = 210, r0 = 500, r1 = 1500, keep = 0 },
 	{ name = "River by the Long Strand", x = -10500, z = -519, r0 = 120, r1 = 620, keep = 0 },
-	{ name = "Astorre meltwater", x = -10107, z = -3184, r0 = 60, r1 = 420, keep = 0 },
-	{ name = "Ravine mouth", x = 3240, z = 720, r0 = 60, r1 = 420, keep = 0 },
-	{ name = "Arrendell stream", x = 2640, z = 5520, r0 = 60, r1 = 420, keep = 0 },
+	{ name = "Bay stream", x = 993, z = -4973, r0 = 250, r1 = 700, keep = 0 },
+	{ name = "Astorre meltwater", x = -9900, z = -3270, r0 = 300, r1 = 760, keep = 0 },
+	{ name = "Ravine mouth", x = 2990, z = 665, r0 = 340, r1 = 800, keep = 0 },
+	{ name = "Arrendell stream", x = 2500, z = 5580, r0 = 230, r1 = 700, keep = 0 },
 	{ name = "Siren's End", x = 4390, z = -2950, r0 = 450, r1 = 1300, keep = 0.3 },
 	{ name = "Hearthholm", x = -6700, z = 5250, r0 = 500, r1 = 1400, keep = 0.35 },
+	{ name = "The Sunless Sea", x = 9560, z = 960, r0 = 5200, r1 = 6800, keep = 0 }, -- its water never moves, so no step where the two meet
 }
 
 -- New tidal ground: where the bared bed runs far out. The seabed tool and the map thread build exactly these.
@@ -184,9 +186,14 @@ Config.Look = {
 	Cells = { [0] = 16, 24, 32, 40 },
 	Rate = { [0] = { 8, 6, 4, 3, 2 }, { 10, 8, 6, 3, 2 }, { 12, 10, 7, 4, 2 }, { 12, 10, 8, 4, 2 } },
 	Foam = { [0] = 1, 2, 3, 3 },
-	Far = { [0] = 3, 4, 5, 6 }, -- flat tiles of 2048 beyond the waves, in each direction
-	FarLow = 3, -- they lie this much under the still water
+	Tile = 2048, Far = 15, -- flat pieces beyond the waves, side in studs (the engine's largest part) and how many from the world's middle each way
+	FarLow = 3, FarStep = 1, -- they lie this much under the still water; the fixed ones another step under those that travel with the waves
+	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
+	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
+	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
+	StrokeTone = 0.86, -- mean brightness of the painted strokes; the flat pieces carry none and are toned down as much
 	Texture = 256, StrokeTile = 74, LaceTile = 46, -- picture size in pixels, studs per repeat
+	Shine = 0.06, -- reflectance of the water, near and far
 	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
 }
@@ -1760,6 +1767,110 @@ end
 
 return SeaFloat
 ]=] },
+{ place = "ReplicatedStorage", name = "SeaFar", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: the flat sea beyond the waves: which big still pieces lie where, how low and in what colour. Pure numbers.
+-- Dependencies: Sea, SeaField, SeaConfig.Look.
+-- Public: tiles(tones) -> { Tile }, level(tile, t) -> y of its top, under(tile, cx, cz) -> boolean, skirt() -> { { x, z } }, tile(x, z, tones) -> Tile?
+
+local here = script.Parent :: any
+local Config = require(here.SeaConfig)
+local Sea = require(here.Sea)
+local Field = require(here.SeaField)
+
+local SeaFar = {}
+local LOOK = Config.Look
+local SIZE, HALF = LOOK.Tile, LOOK.Tile / 2
+local SHARES = { -0.5, -0.25, 0, 0.25, 0.5 }
+
+export type Tile = { x: number, z: number, r: number, g: number, b: number, spots: { { number } } }
+type Tones = { [string]: { deep: { number }, mid: { number }, shallow: { number } } } -- r, g, b in 0..1
+
+local function between(v: number, range: { number }): number
+	v = math.clamp((v - range[1]) / (range[2] - range[1]), 0, 1)
+	return v * v * (3 - 2 * v)
+end
+
+local weights = table.create(#Config.Regions, 0)
+
+-- One piece with its middle at x, z; nil where it would lie wholly under land or in the Sunless Sea.
+function SeaFar.tile(x: number, z: number, tones: Tones): Tile?
+	local spots: { { number } } = {}
+	local mixed, sum = { 0, 0, 0 }, 0
+	for _, i in SHARES do
+		for _, j in SHARES do
+			local px, pz = x + i * SIZE, z + j * SIZE
+			if Field.shore(px, pz) > 0 then
+				Field.weights(px, pz, weights)
+				if weights[Field.Index.sunless] < 0.5 then
+					table.insert(spots, { px, pz })
+					-- the same turn from pale to dark as in the waves
+					local depth = -Field.bed(px, pz)
+					local clear, pale = 1 - between(depth, LOOK.Clear), 1 - between(depth, LOOK.Pale)
+					for n, region in Config.Regions do
+						local w, tone = weights[n], tones[region.id]
+						sum += w
+						for c = 1, 3 do
+							local v = tone.deep[c] + (tone.mid[c] - tone.deep[c]) * clear
+							mixed[c] += (v + (tone.shallow[c] - v) * pale) * w
+						end
+					end
+				end
+			end
+		end
+	end
+	if #spots == 0 then
+		return nil
+	end
+	local tone = LOOK.StrokeTone / sum
+	return { x = x, z = z, r = mixed[1] * tone, g = mixed[2] * tone, b = mixed[3] * tone, spots = spots }
+end
+
+-- The whole world's far sea, fixed in place.
+function SeaFar.tiles(tones: Tones): { Tile }
+	local out: { Tile } = {}
+	for ix = -LOOK.Far, LOOK.Far - 1 do
+		for iz = -LOOK.Far, LOOK.Far - 1 do
+			local tile = SeaFar.tile((ix + 0.5) * SIZE, (iz + 0.5) * SIZE, tones)
+			if tile then
+				table.insert(out, tile)
+			end
+		end
+	end
+	return out
+end
+
+-- Its lowest still water: harbours and river mouths that hold their water must not lift the piece above the open sea.
+function SeaFar.level(tile: Tile, t: number): number
+	local y = math.huge
+	for _, s in tile.spots do
+		y = math.min(y, Sea.level(s[1], s[2], t))
+	end
+	return y - LOOK.FarLow
+end
+
+-- True where the piece would lie under the waves around cx, cz and could show in a trough.
+function SeaFar.under(tile: { x: number, z: number }, cx: number, cz: number): boolean
+	local near = LOOK.Reach + HALF
+	return math.abs(tile.x - cx) < near and math.abs(tile.z - cz) < near
+end
+
+-- The pieces that travel with the waves and close the gap to the fixed ones, from the middle of the waves.
+function SeaFar.skirt(): { { number } }
+	local out: { { number } } = {}
+	for ix = -2, 1 do
+		for iz = -2, 1 do
+			if ix < -1 or ix > 0 or iz < -1 or iz > 0 then
+				table.insert(out, { (ix + 0.5) * SIZE, (iz + 0.5) * SIZE })
+			end
+		end
+	end
+	return out
+end
+
+return SeaFar
+]=] },
 { place = "ReplicatedStorage", name = "SeaSurface", class = "ModuleScript", source = [=[
 --!strict
 --!native
@@ -1981,6 +2092,8 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 end
 
 local GREAT = Config.Great.Height
+local PALE, PALE_W = Config.Look.Pale[1], Config.Look.Pale[2] - Config.Look.Pale[1]
+local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.Clear[1]
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
 local SUNLESS = Field.Index.sunless
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
@@ -2019,8 +2132,8 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local look = looks[i]
 			-- shallow water is pale, the shelf is clear, the deep is dark
 			local thick = still + max(lift, 0) * 5 -- a tall wave is dark, however thin the water it stands in
-			local s1 = 1 - smooth((thick - 1) / 15)
-			local s2 = 1 - smooth((thick - 14) / 110)
+			local s1 = 1 - smooth((thick - PALE) / PALE_W)
+			local s2 = 1 - smooth((thick - CLEAR) / CLEAR_W)
 			local wet = 1 - smooth(depth / 3.2)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			-- light shines through the top of a wave
@@ -2517,7 +2630,7 @@ hook.Parent = ServerStorage
 --!native
 -- Purpose: paints the sea's two small pictures once: brush strokes for the water, lace for the foam (no uploads).
 -- Dependencies: none (pixel buffers only). Both tile without a seam.
--- Public: strokes(size, seed) -> buffer, lace(size, seed) -> buffer. RGBA, 8 bits, row by row.
+-- Public: strokes(size, seed, mean brightness) -> buffer, lace(size, seed) -> buffer. RGBA, 8 bits, row by row.
 
 local SeaPaint = {}
 
@@ -2545,14 +2658,14 @@ local function rest()
 	task.wait() -- the pictures are painted over a few frames while the game loads
 end
 
-function SeaPaint.strokes(size: number, seed: number): buffer
+function SeaPaint.strokes(size: number, seed: number, mean: number): buffer
 	local rng = Random.new(seed)
 	local long, short, wide = noise(rng, 7, 22), noise(rng, 17, 60), noise(rng, 4, 4)
 	local out = buffer.create(size * size * 4)
 	for y = 0, size - 1 do
 		for x = 0, size - 1 do
 			local u, v = x / size, y / size
-			local tone = 0.86 + 0.13 * long(u, v) + 0.08 * short(u, v) + 0.07 * wide(u, v)
+			local tone = mean + 0.13 * long(u, v) + 0.08 * short(u, v) + 0.07 * wide(u, v)
 			local c = floor(clamp(tone, 0, 1) * 255 + 0.5)
 			buffer.writeu32(out, (y * size + x) * 4, 0xFF000000 + c * 0x010101)
 		end
@@ -2870,7 +2983,7 @@ return SeaSpray
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: four water meshes around the camera, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
@@ -2879,9 +2992,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage :: any
 local Config = require(shared.SeaConfig)
 local Sea = require(shared.Sea)
-local Field = require(shared.SeaField)
 local SeaClock = require(shared.SeaClock)
 local SeaSurface = require(shared.SeaSurface)
+local SeaFar = require(shared.SeaFar)
 local QualityService = require(shared.QualityService)
 local Theme = require(shared.ElysiumTheme) :: any
 local SeaPaint = require((script.Parent :: any).SeaPaint)
@@ -2890,7 +3003,7 @@ local SeaSpray = require((script.Parent :: any).SeaSpray)
 
 local SeaRender = {}
 local LOOK = Config.Look
-local REACH, TILE = LOOK.Reach, 2048
+local REACH = LOOK.Reach
 local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
 type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, ox: number, oz: number, lift: number }
@@ -2901,7 +3014,11 @@ local surface: any
 local sheets: { Sheet } = {}
 local foam: Sheet?
 local rings: { Ring } = {}
-local tiles: { Part } = {}
+type Flat = { part: Part, tile: SeaFar.Tile }
+local flats: { Flat } = {} -- the far sea, fixed in the world
+local skirt: { { part: Part, x: number, z: number } } = {} -- the flat pieces that travel with the waves
+local flatAt = 0 -- how far the tide has got in the list
+local tones: any = nil
 local from: { Vector3 }, to: { Vector3 } = {}, {}
 local shown: { Vector3 } = {}
 local connections: { RBXScriptConnection } = {}
@@ -2993,44 +3110,56 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, dress: 
 	return out
 end
 
-local function buildTiles(level: number)
-	local span = LOOK.Far[level]
-	for ix = -span, span - 1 do
-		for iz = -span, span - 1 do
-			if ix < -1 or ix > 0 or iz < -1 or iz > 0 then
-				local p = Instance.new("Part")
-				p.Name = "Far"
-				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
-				p.Material = Enum.Material.SmoothPlastic
-				p.Size = Vector3.new(TILE, 1, TILE)
-				p:SetAttribute("X", (ix + 0.5) * TILE)
-				p:SetAttribute("Z", (iz + 0.5) * TILE)
-				p.Parent = folder
-				table.insert(tiles, p)
-			end
-		end
+local function flat(): Part
+	local p = Instance.new("Part")
+	p.Name = "Far"
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Reflectance = LOOK.Shine
+	p.Size = Vector3.new(LOOK.Tile, LOOK.FarDeep, LOOK.Tile)
+	return p
+end
+
+local function lay(p: Part, tile: SeaFar.Tile, y: number)
+	p.CFrame = CFrame.new(tile.x, y - LOOK.FarDeep / 2, tile.z)
+end
+
+local function buildFar()
+	for _, tile in SeaFar.tiles(tones) do
+		local p = flat()
+		p.Color = Color3.new(tile.r, tile.g, tile.b)
+		table.insert(flats, { part = p, tile = tile })
+	end
+	for _, at in SeaFar.skirt() do
+		table.insert(skirt, { part = flat(), x = at[1], z = at[2] })
 	end
 end
 
-local farWeights = table.create(#Config.Regions, 0)
-local function placeTiles(t: number)
+-- The tide in the fixed pieces, a few of them at a time.
+local function sinkFar(now: number, share: number)
+	for _ = 1, math.min(math.ceil(#flats * share), #flats) do
+		flatAt = flatAt % #flats + 1
+		local f = flats[flatAt]
+		lay(f.part, f.tile, SeaFar.level(f.tile, now) - LOOK.FarStep)
+	end
+end
+
+-- After the waves moved: which fixed pieces make room, and where the travelling ones lie.
+local function placeFar(now: number)
 	local cx, cz = surface.cx, surface.cz
-	for _, p in tiles do
-		local x, z = cx + (p:GetAttribute("X") :: number), cz + (p:GetAttribute("Z") :: number)
-		Field.weights(x, z, farWeights)
-		local r, g, b = 0, 0, 0
-		for i, region in Config.Regions do
-			local w = farWeights[i]
-			if w > 0.004 then
-				local deep = Theme.Sea[region.id].deep :: Color3
-				r += deep.R * w
-				g += deep.G * w
-				b += deep.B * w
-			end
+	for _, f in flats do
+		local parent = if SeaFar.under(f.tile, cx, cz) then nil else folder
+		if f.part.Parent ~= parent then
+			f.part.Parent = parent
 		end
-		p.Color = Color3.new(r, g, b)
-		p.Transparency = if farWeights[Field.Index.sunless] > 0.5 or z > LOOK.HideZ then 1 else 0
-		p.CFrame = CFrame.new(x, Sea.level(x, z, t) - LOOK.FarLow - 0.5, z)
+	end
+	for _, s in skirt do
+		local tile = SeaFar.tile(cx + s.x, cz + s.z, tones)
+		if tile then
+			s.part.Color = Color3.new(tile.r, tile.g, tile.b)
+			lay(s.part, tile, SeaFar.level(tile, now))
+		end
+		s.part.Parent = if tile then folder else nil
 	end
 end
 
@@ -3094,7 +3223,7 @@ local function placeParts(now: number)
 	if foam then
 		foam.part.CFrame = CFrame.new(surface.cx + foam.ox, 0, surface.cz + foam.oz)
 	end
-	placeTiles(now)
+	placeFar(now)
 end
 
 -- Works out and shows every ring at once: at the start and after the sea was hidden.
@@ -3175,7 +3304,6 @@ local function emptyHulls(now: number)
 	end
 end
 
-local tideStep = 0
 function SeaRender.step(dt: number)
 	if not surface or not folder then
 		return
@@ -3236,11 +3364,7 @@ function SeaRender.step(dt: number)
 	if spray then
 		spray:step(dt, surface, eye)
 	end
-	tideStep += dt
-	if tideStep > 2 then
-		tideStep = 0
-		placeTiles(now)
-	end
+	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
 
@@ -3262,11 +3386,16 @@ local function clear()
 		foam.mesh:Destroy()
 		foam = nil
 	end
-	for _, p in tiles do
-		p:Destroy()
+	for _, f in flats do
+		f.part:Destroy()
+	end
+	for _, s in skirt do
+		s.part:Destroy()
 	end
 	table.clear(sheets)
-	table.clear(tiles)
+	table.clear(flats)
+	table.clear(skirt)
+	flatAt = 0
 	table.clear(rings)
 	surface = nil
 end
@@ -3278,7 +3407,8 @@ rays.FilterType = Enum.RaycastFilterType.Exclude
 local function build(level: number): boolean
 	clear()
 	local n = LOOK.Cells[level]
-	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, palette())
+	tones = tones or palette()
+	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones)
 	surface.ground = function(x: number, z: number): number?
 		local hit = workspace:Raycast(Vector3.new(x, 30, z), Vector3.new(0, -90, 0), rays)
 		return hit and hit.Position.Y
@@ -3289,7 +3419,7 @@ local function build(level: number): boolean
 	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, function(part)
 			part.Name = "Water"
-			part.Reflectance = 0.06
+			part.Reflectance = LOOK.Shine
 			if strokes then
 				part.TextureContent = Content.fromObject(strokes)
 			end
@@ -3317,7 +3447,8 @@ local function build(level: number): boolean
 	if folder then
 		spray = SeaSpray.new(folder, level)
 	end
-	buildTiles(level)
+	buildFar()
+	sinkFar(SeaClock.now(), 1)
 	whole(SeaClock.now())
 	return true
 end
@@ -3331,7 +3462,7 @@ function SeaRender.start(): boolean
 	folder.Name = "ClientSea"
 	folder.Parent = workspace
 	rays.FilterDescendantsInstances = { folder }
-	strokes = picture(SeaPaint.strokes(LOOK.Texture, 11))
+	strokes = picture(SeaPaint.strokes(LOOK.Texture, 11, LOOK.StrokeTone))
 	local lace = picture(SeaPaint.lace(LOOK.Texture, 23))
 	if lace then
 		local ok, look = pcall(function()
@@ -3372,7 +3503,7 @@ function SeaRender.stop()
 end
 
 function SeaRender.stats(): { [string]: number }
-	return { ms = lastCost * 1000, corners = if surface then surface.count else 0, triangles = if surface then #surface.tris / 3 else 0, sheets = #sheets, tiles = #tiles }
+	return { ms = lastCost * 1000, corners = if surface then surface.count else 0, triangles = if surface then #surface.tris / 3 else 0, sheets = #sheets, tiles = #flats + #skirt }
 end
 
 return SeaRender

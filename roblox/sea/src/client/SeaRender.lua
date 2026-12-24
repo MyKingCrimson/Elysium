@@ -1,7 +1,7 @@
 --!strict
 --!native
 -- Purpose: puts SeaSurface's numbers on the screen: four water meshes around the camera, foam lace, flat far sea.
--- Dependencies: SeaSurface, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
+-- Dependencies: SeaSurface, SeaFar, SeaConfig, SeaClock, SeaPaint, ElysiumTheme.Sea, QualityService, AssetService's editable meshes.
 -- Public: start() -> boolean, stop(), step(dt), stats(), useShips(client). One step a frame; every ring is worked out in slices.
 
 local AssetService = game:GetService("AssetService")
@@ -10,9 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local shared = ReplicatedStorage :: any
 local Config = require(shared.SeaConfig)
 local Sea = require(shared.Sea)
-local Field = require(shared.SeaField)
 local SeaClock = require(shared.SeaClock)
 local SeaSurface = require(shared.SeaSurface)
+local SeaFar = require(shared.SeaFar)
 local QualityService = require(shared.QualityService)
 local Theme = require(shared.ElysiumTheme) :: any
 local SeaPaint = require((script.Parent :: any).SeaPaint)
@@ -21,7 +21,7 @@ local SeaSpray = require((script.Parent :: any).SeaSpray)
 
 local SeaRender = {}
 local LOOK = Config.Look
-local REACH, TILE = LOOK.Reach, 2048
+local REACH = LOOK.Reach
 local BOX = 300 -- half the height of a mesh's box; keeps its middle on the part's middle
 
 type Sheet = { mesh: EditableMesh, part: MeshPart, map: { number }, verts: { number }, normals: { number }, colors: { number }, ox: number, oz: number, lift: number }
@@ -32,7 +32,11 @@ local surface: any
 local sheets: { Sheet } = {}
 local foam: Sheet?
 local rings: { Ring } = {}
-local tiles: { Part } = {}
+type Flat = { part: Part, tile: SeaFar.Tile }
+local flats: { Flat } = {} -- the far sea, fixed in the world
+local skirt: { { part: Part, x: number, z: number } } = {} -- the flat pieces that travel with the waves
+local flatAt = 0 -- how far the tide has got in the list
+local tones: any = nil
 local from: { Vector3 }, to: { Vector3 } = {}, {}
 local shown: { Vector3 } = {}
 local connections: { RBXScriptConnection } = {}
@@ -124,44 +128,56 @@ local function sheet(ox: number, oz: number, tile: number, lift: number, dress: 
 	return out
 end
 
-local function buildTiles(level: number)
-	local span = LOOK.Far[level]
-	for ix = -span, span - 1 do
-		for iz = -span, span - 1 do
-			if ix < -1 or ix > 0 or iz < -1 or iz > 0 then
-				local p = Instance.new("Part")
-				p.Name = "Far"
-				p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
-				p.Material = Enum.Material.SmoothPlastic
-				p.Size = Vector3.new(TILE, 1, TILE)
-				p:SetAttribute("X", (ix + 0.5) * TILE)
-				p:SetAttribute("Z", (iz + 0.5) * TILE)
-				p.Parent = folder
-				table.insert(tiles, p)
-			end
-		end
+local function flat(): Part
+	local p = Instance.new("Part")
+	p.Name = "Far"
+	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
+	p.Material = Enum.Material.SmoothPlastic
+	p.Reflectance = LOOK.Shine
+	p.Size = Vector3.new(LOOK.Tile, LOOK.FarDeep, LOOK.Tile)
+	return p
+end
+
+local function lay(p: Part, tile: SeaFar.Tile, y: number)
+	p.CFrame = CFrame.new(tile.x, y - LOOK.FarDeep / 2, tile.z)
+end
+
+local function buildFar()
+	for _, tile in SeaFar.tiles(tones) do
+		local p = flat()
+		p.Color = Color3.new(tile.r, tile.g, tile.b)
+		table.insert(flats, { part = p, tile = tile })
+	end
+	for _, at in SeaFar.skirt() do
+		table.insert(skirt, { part = flat(), x = at[1], z = at[2] })
 	end
 end
 
-local farWeights = table.create(#Config.Regions, 0)
-local function placeTiles(t: number)
+-- The tide in the fixed pieces, a few of them at a time.
+local function sinkFar(now: number, share: number)
+	for _ = 1, math.min(math.ceil(#flats * share), #flats) do
+		flatAt = flatAt % #flats + 1
+		local f = flats[flatAt]
+		lay(f.part, f.tile, SeaFar.level(f.tile, now) - LOOK.FarStep)
+	end
+end
+
+-- After the waves moved: which fixed pieces make room, and where the travelling ones lie.
+local function placeFar(now: number)
 	local cx, cz = surface.cx, surface.cz
-	for _, p in tiles do
-		local x, z = cx + (p:GetAttribute("X") :: number), cz + (p:GetAttribute("Z") :: number)
-		Field.weights(x, z, farWeights)
-		local r, g, b = 0, 0, 0
-		for i, region in Config.Regions do
-			local w = farWeights[i]
-			if w > 0.004 then
-				local deep = Theme.Sea[region.id].deep :: Color3
-				r += deep.R * w
-				g += deep.G * w
-				b += deep.B * w
-			end
+	for _, f in flats do
+		local parent = if SeaFar.under(f.tile, cx, cz) then nil else folder
+		if f.part.Parent ~= parent then
+			f.part.Parent = parent
 		end
-		p.Color = Color3.new(r, g, b)
-		p.Transparency = if farWeights[Field.Index.sunless] > 0.5 or z > LOOK.HideZ then 1 else 0
-		p.CFrame = CFrame.new(x, Sea.level(x, z, t) - LOOK.FarLow - 0.5, z)
+	end
+	for _, s in skirt do
+		local tile = SeaFar.tile(cx + s.x, cz + s.z, tones)
+		if tile then
+			s.part.Color = Color3.new(tile.r, tile.g, tile.b)
+			lay(s.part, tile, SeaFar.level(tile, now))
+		end
+		s.part.Parent = if tile then folder else nil
 	end
 end
 
@@ -225,7 +241,7 @@ local function placeParts(now: number)
 	if foam then
 		foam.part.CFrame = CFrame.new(surface.cx + foam.ox, 0, surface.cz + foam.oz)
 	end
-	placeTiles(now)
+	placeFar(now)
 end
 
 -- Works out and shows every ring at once: at the start and after the sea was hidden.
@@ -306,7 +322,6 @@ local function emptyHulls(now: number)
 	end
 end
 
-local tideStep = 0
 function SeaRender.step(dt: number)
 	if not surface or not folder then
 		return
@@ -367,11 +382,7 @@ function SeaRender.step(dt: number)
 	if spray then
 		spray:step(dt, surface, eye)
 	end
-	tideStep += dt
-	if tideStep > 2 then
-		tideStep = 0
-		placeTiles(now)
-	end
+	sinkFar(now, dt / LOOK.FarTurn)
 	lastCost += (os.clock() - clock - lastCost) * 0.05
 end
 
@@ -393,11 +404,16 @@ local function clear()
 		foam.mesh:Destroy()
 		foam = nil
 	end
-	for _, p in tiles do
-		p:Destroy()
+	for _, f in flats do
+		f.part:Destroy()
+	end
+	for _, s in skirt do
+		s.part:Destroy()
 	end
 	table.clear(sheets)
-	table.clear(tiles)
+	table.clear(flats)
+	table.clear(skirt)
+	flatAt = 0
 	table.clear(rings)
 	surface = nil
 end
@@ -409,7 +425,8 @@ rays.FilterType = Enum.RaycastFilterType.Exclude
 local function build(level: number): boolean
 	clear()
 	local n = LOOK.Cells[level]
-	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, palette())
+	tones = tones or palette()
+	surface = SeaSurface.new({ n = n, cell = REACH / 2 ^ (LOOK.Rings - 1) / (n / 2), levels = LOOK.Rings }, tones)
 	surface.ground = function(x: number, z: number): number?
 		local hit = workspace:Raycast(Vector3.new(x, 30, z), Vector3.new(0, -90, 0), rays)
 		return hit and hit.Position.Y
@@ -420,7 +437,7 @@ local function build(level: number): boolean
 	for _, q in { { -1, -1 }, { 1, -1 }, { -1, 1 }, { 1, 1 } } do
 		local made = sheet(q[1] * REACH / 2, q[2] * REACH / 2, LOOK.StrokeTile, 0, function(part)
 			part.Name = "Water"
-			part.Reflectance = 0.06
+			part.Reflectance = LOOK.Shine
 			if strokes then
 				part.TextureContent = Content.fromObject(strokes)
 			end
@@ -448,7 +465,8 @@ local function build(level: number): boolean
 	if folder then
 		spray = SeaSpray.new(folder, level)
 	end
-	buildTiles(level)
+	buildFar()
+	sinkFar(SeaClock.now(), 1)
 	whole(SeaClock.now())
 	return true
 end
@@ -462,7 +480,7 @@ function SeaRender.start(): boolean
 	folder.Name = "ClientSea"
 	folder.Parent = workspace
 	rays.FilterDescendantsInstances = { folder }
-	strokes = picture(SeaPaint.strokes(LOOK.Texture, 11))
+	strokes = picture(SeaPaint.strokes(LOOK.Texture, 11, LOOK.StrokeTone))
 	local lace = picture(SeaPaint.lace(LOOK.Texture, 23))
 	if lace then
 		local ok, look = pcall(function()
@@ -503,7 +521,7 @@ function SeaRender.stop()
 end
 
 function SeaRender.stats(): { [string]: number }
-	return { ms = lastCost * 1000, corners = if surface then surface.count else 0, triangles = if surface then #surface.tris / 3 else 0, sheets = #sheets, tiles = #tiles }
+	return { ms = lastCost * 1000, corners = if surface then surface.count else 0, triangles = if surface then #surface.tris / 3 else 0, sheets = #sheets, tiles = #flats + #skirt }
 end
 
 return SeaRender

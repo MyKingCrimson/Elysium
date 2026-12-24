@@ -153,6 +153,64 @@ do
 	check("a wake breaks open", near > 0.2 and near > mid * 1.5 and midOpen > nearOpen and last < 0.01,
 		("white %.2f, %.2f, %.2f along it; open water %.0f%%, then %.0f%%"):format(near, mid, last, nearOpen * 100, midOpen * 100))
 end
+-- 9. the flat sea reaches the horizon from everywhere, leaves no gap to the waves and costs next to nothing
+do
+	local Far, Field = require("./SeaFar"), require("./SeaField")
+	local tiles = Far.tiles(tones)
+	local size = Config.Look.Tile
+	local lying: { [string]: boolean } = {}
+	for _, tile in tiles do
+		lying[tile.x .. "," .. tile.z] = true
+	end
+	local spots, bare, skirtShort, high = 0, 0, 0, -math.huge
+	for px = -30000, 30000, 500 do
+		for pz = -30000, 30000, 500 do
+			if Field.shore(px, pz) > 300 and Field.region(px, pz) ~= "sunless" then
+				spots += 1
+				if not lying[(math.floor(px / size) + 0.5) * size .. "," .. (math.floor(pz / size) + 0.5) * size] then
+					bare += 1
+				end
+			end
+		end
+	end
+	-- a fixed piece that makes room is always covered by the waves and the pieces that travel with them
+	for shift = 0, size, 128 do
+		for _, tile in tiles do
+			if Far.under(tile, shift, -shift) and math.max(math.abs(tile.x - shift), math.abs(tile.z + shift)) + size / 2 > size * 2 then
+				skirtShort += 1
+			end
+		end
+	end
+	for _, tile in tiles do
+		for _, s in tile.spots do
+			high = math.max(high, Far.level(tile, 100) - Sea.level(s[1], s[2], 100))
+		end
+	end
+	local clock = os.clock()
+	for _, tile in tiles do
+		Far.level(tile, 100)
+	end
+	local turn = (os.clock() - clock) * 1000
+	check("flat sea to the horizon", bare == 0 and skirtShort == 0 and high < 0 and #Far.skirt() == 12,
+		("%d pieces, %d triangles, %d spots without sea of %d, a full turn of the tide costs %.1f ms"):format(#tiles + 12, (#tiles + 12) * 12, bare, spots, turn))
+end
+-- 10. the old water that stays (rivers, the Sunless Sea) meets a sea that doesn't sink away from it
+do
+	local worst, name = 0, ""
+	local meets = { { "Astorre meltwater", -9694, -3361 }, { "River of Wine", -9590, 300 }, { "Ravine", 2752, 608 }, { "Arrendell", 2352, 5648 }, { "Bay stream", 993, -4973 } }
+	for a = 0, 350, 10 do
+		table.insert(meets, { "Sunless Sea", 9560 + 5150 * math.cos(math.rad(a)), 960 + 5150 * math.sin(math.rad(a)) })
+	end
+	for _, m in meets do
+		for time = 0, 86400, 300 do
+			local low = -Sea.level(m[2] :: number, m[3] :: number, time)
+			if low > worst then
+				worst, name = low, m[1] :: any
+			end
+		end
+	end
+	check("no step beside the old water", worst < 0.5, ("the sea sinks %.2f studs at most, %s"):format(worst, name))
+end
 local clock = os.clock()
 for i = 1, 40 do
 	Sea.height(x + i, z, t)

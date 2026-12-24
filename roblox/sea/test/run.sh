@@ -3,7 +3,7 @@
 set -e
 here=$(cd "$(dirname "$0")/.." && pwd)
 tmp=$(mktemp -d)
-for f in Sea SeaConfig SeaField SeaSurface SeaBedData SeaShoreData; do
+for f in Sea SeaFar SeaConfig SeaField SeaSurface SeaBedData SeaShoreData; do
 	sed -E 's/^local here = script.Parent :: any$//; s/require\(here\.([A-Za-z]+)\)/require(".\/\1")/' "$here/src/shared/$f.lua" > "$tmp/$f.luau"
 done
 cp "$here/test/sea_test.luau" "$tmp/"

@@ -2,7 +2,7 @@
 --!native
 -- Purpose: paints the sea's two small pictures once: brush strokes for the water, lace for the foam (no uploads).
 -- Dependencies: none (pixel buffers only). Both tile without a seam.
--- Public: strokes(size, seed) -> buffer, lace(size, seed) -> buffer. RGBA, 8 bits, row by row.
+-- Public: strokes(size, seed, mean brightness) -> buffer, lace(size, seed) -> buffer. RGBA, 8 bits, row by row.
 
 local SeaPaint = {}
 
@@ -30,14 +30,14 @@ local function rest()
 	task.wait() -- the pictures are painted over a few frames while the game loads
 end
 
-function SeaPaint.strokes(size: number, seed: number): buffer
+function SeaPaint.strokes(size: number, seed: number, mean: number): buffer
 	local rng = Random.new(seed)
 	local long, short, wide = noise(rng, 7, 22), noise(rng, 17, 60), noise(rng, 4, 4)
 	local out = buffer.create(size * size * 4)
 	for y = 0, size - 1 do
 		for x = 0, size - 1 do
 			local u, v = x / size, y / size
-			local tone = 0.86 + 0.13 * long(u, v) + 0.08 * short(u, v) + 0.07 * wide(u, v)
+			local tone = mean + 0.13 * long(u, v) + 0.08 * short(u, v) + 0.07 * wide(u, v)
 			local c = floor(clamp(tone, 0, 1) * 255 + 0.5)
 			buffer.writeu32(out, (y * size + x) * 4, 0xFF000000 + c * 0x010101)
 		end

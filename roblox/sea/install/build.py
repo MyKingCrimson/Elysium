@@ -16,7 +16,7 @@ import patches
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 SRC = os.path.join(HERE, "..", "src")
-SHARED = ["SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "Sea", "SeaClock", "SeaFloat", "SeaSurface"]
+SHARED = ["SeaConfig", "SeaBedData", "SeaShoreData", "SeaField", "Sea", "SeaClock", "SeaFloat", "SeaFar", "SeaSurface"]
 MODULES = [("ReplicatedStorage", n, "ModuleScript", f"shared/{n}.lua") for n in SHARED] + [
     ("ServerScriptService", "SeaService", "ModuleScript", "server/SeaService.lua"),
     ("ServerScriptService", "SeaFinds", "ModuleScript", "server/SeaFinds.lua"),

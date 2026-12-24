@@ -1,0 +1,57 @@
+# The sea: what it costs and what happens to the old water
+
+Counted offline on Dec 24 from the code and from the water saved in the main file of 03:11. Nothing here has run in Studio yet: frame time, draw calls and memory are still to be measured there, on a copy.
+
+## In short
+- The old open sea leaves the terrain: 32.8 of its 39.1 million surface cells (84%).
+- The new sea draws at most about 33,000 triangles in all on High and 13,000 on Lowest, waves, foam and horizon together, against about 1.5 million for the old water seen from Brewham.
+- What still weighs: the Sunless Sea. It was to be left alone, so its old water stays: 5.1 million cells, a quarter of what Brewham sees. By the same measure that is about 360,000 triangles (an estimate).
+
+## How it is drawn
+1. **Waves** up to 2,048 studs around the camera: five rings, each twice as coarse as the one inside it, in four meshes. The last fifth lies down to still water.
+2. **Twelve flat pieces** of 2,048 studs travel with the waves and close the gap to the fixed ones.
+3. **816 flat pieces** lie fixed over the whole world, 30,720 studs from the middle each way. They sink and rise with the tide and carry the colour of their own sea and depth. Pieces under land and in the Sunless Sea are left out.
+
+They lie 3 and 4 studs under the still water, so no hole shows at the joint. In the drawing from 600 studs up the joint is a faint line at most.
+
+## Triangles
+
+| | Lowest (0) | 1 | 2 | High (3) |
+|---|---|---|---|---|
+| Waves | 2,176 | 4,800 | 8,448 | 13,120 |
+| Foam on them | 512 | 2,064 | 5,248 | 8,160 |
+| Foam round stones and hulls, at most | 448 | 896 | 1,344 | 1,792 |
+| Flat pieces, whole world | 9,936 | 9,936 | 9,936 | 9,936 |
+| **All of it, also behind the camera** | **13,072** | **17,696** | **24,976** | **33,008** |
+
+From Brewham looking east about 335 flat pieces are in view: 4,000 triangles. The waves around the camera are worked out there too, but lie under the land.
+
+The horizon is the same on every quality level, so nobody sees further by turning the quality down.
+
+## Old water that stays
+
+| | Surface cells |
+|---|---|
+| Sunless Sea | 5.11 million |
+| Rivers, lakes and Vessina's water | 1.13 million |
+| Under Siren's End | 0.02 million |
+
+**Choice for later (needs the user's word):** the Sunless Sea could get the same flat pieces, with today's still look, until its own sea is built. That would take away the last large weight.
+
+## What keeps working
+- **Swimming:** Terrain no longer carries swimmers in the open sea, `SeaSwim` does. Rivers and the Sunless Sea keep the engine's own swimming.
+- **Horses:** `SeaFloat.horse` lifts them, `HorseGait` lets the legs paddle, both through `SeaFloat`.
+- **Rivers and falls:** untouched, still `WaterSystem`. The sea now keeps its full height exactly where each river meets it. Before this check the sea would have sunk away up to 27 studs beside two mouths.
+- **Edge of the Sunless Sea:** the tide fades out before it. Before this check there would have been a wall of water up to 14 studs high.
+- **Harbours:** Siren's End and Hearthholm keep about two thirds of their depth at low tide.
+- **Digging for plants, hunting, puddles and mist** ask the sea where water is (`install/patches.py`).
+
+## To check in Studio, on a copy
+1. `Stats.SceneTriangleCount` from (-6680, 165.5, -3135) looking east, before and after, High and Lowest.
+2. Whether the engine still draws the flat pieces far away on the lowest graphics.
+3. The joint from a hill and from the golden road, by day and at dusk.
+4. Swimming and riding from the sea into a river and back, and at both harbours.
+5. Water under Siren's End: does any of it show at low tide?
+6. Frame time while sailing at full speed; phone.
+
+`sh test/run.sh <luau>` checks the height of the sea at every mouth, that flat sea lies everywhere, and the triangle count of the flat pieces.

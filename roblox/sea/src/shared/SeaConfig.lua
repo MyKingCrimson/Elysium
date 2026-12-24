@@ -112,13 +112,15 @@ Config.Great = {
 
 -- Places where the tide is held back: river mouths, and harbours whose temple pays the prayer-toll. keep = share of the tide left.
 Config.Holds = {
-	{ name = "River of Wine", x = -10160, z = 120, r0 = 200, r1 = 1300, keep = 0 },
+	{ name = "River of Wine", x = -9870, z = 210, r0 = 500, r1 = 1500, keep = 0 },
 	{ name = "River by the Long Strand", x = -10500, z = -519, r0 = 120, r1 = 620, keep = 0 },
-	{ name = "Astorre meltwater", x = -10107, z = -3184, r0 = 60, r1 = 420, keep = 0 },
-	{ name = "Ravine mouth", x = 3240, z = 720, r0 = 60, r1 = 420, keep = 0 },
-	{ name = "Arrendell stream", x = 2640, z = 5520, r0 = 60, r1 = 420, keep = 0 },
+	{ name = "Bay stream", x = 993, z = -4973, r0 = 250, r1 = 700, keep = 0 },
+	{ name = "Astorre meltwater", x = -9900, z = -3270, r0 = 300, r1 = 760, keep = 0 },
+	{ name = "Ravine mouth", x = 2990, z = 665, r0 = 340, r1 = 800, keep = 0 },
+	{ name = "Arrendell stream", x = 2500, z = 5580, r0 = 230, r1 = 700, keep = 0 },
 	{ name = "Siren's End", x = 4390, z = -2950, r0 = 450, r1 = 1300, keep = 0.3 },
 	{ name = "Hearthholm", x = -6700, z = 5250, r0 = 500, r1 = 1400, keep = 0.35 },
+	{ name = "The Sunless Sea", x = 9560, z = 960, r0 = 5200, r1 = 6800, keep = 0 }, -- its water never moves, so no step where the two meet
 }
 
 -- New tidal ground: where the bared bed runs far out. The seabed tool and the map thread build exactly these.
@@ -179,9 +181,14 @@ Config.Look = {
 	Cells = { [0] = 16, 24, 32, 40 },
 	Rate = { [0] = { 8, 6, 4, 3, 2 }, { 10, 8, 6, 3, 2 }, { 12, 10, 7, 4, 2 }, { 12, 10, 8, 4, 2 } },
 	Foam = { [0] = 1, 2, 3, 3 },
-	Far = { [0] = 3, 4, 5, 6 }, -- flat tiles of 2048 beyond the waves, in each direction
-	FarLow = 3, -- they lie this much under the still water
+	Tile = 2048, Far = 15, -- flat pieces beyond the waves, side in studs (the engine's largest part) and how many from the world's middle each way
+	FarLow = 3, FarStep = 1, -- they lie this much under the still water; the fixed ones another step under those that travel with the waves
+	FarDeep = 32, -- how thick they are: their sides close the small steps between one stretch of tide and the next
+	FarTurn = 4, -- seconds in which every fixed piece has followed the tide once
+	Pale = { 1, 16 }, Clear = { 14, 124 }, -- depths between which the water turns from pale to clear, and from clear to dark
+	StrokeTone = 0.86, -- mean brightness of the painted strokes; the flat pieces carry none and are toned down as much
 	Texture = 256, StrokeTile = 74, LaceTile = 46, -- picture size in pixels, studs per repeat
+	Shine = 0.06, -- reflectance of the water, near and far
 	DeckShare = 0.25, -- how high above her waterline a deck lies, as a share of the beam
 	HideZ = 21500, -- the walkable city copies stand beyond this line: no sea is drawn there
 }

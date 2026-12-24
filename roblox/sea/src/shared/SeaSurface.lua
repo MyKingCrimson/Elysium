@@ -218,6 +218,8 @@ local function wakeAt(ships: { any }, x: number, z: number): number
 end
 
 local GREAT = Config.Great.Height
+local PALE, PALE_W = Config.Look.Pale[1], Config.Look.Pale[2] - Config.Look.Pale[1]
+local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.Clear[1]
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
 local SUNLESS = Field.Index.sunless
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
@@ -256,8 +258,8 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local look = looks[i]
 			-- shallow water is pale, the shelf is clear, the deep is dark
 			local thick = still + max(lift, 0) * 5 -- a tall wave is dark, however thin the water it stands in
-			local s1 = 1 - smooth((thick - 1) / 15)
-			local s2 = 1 - smooth((thick - 14) / 110)
+			local s1 = 1 - smooth((thick - PALE) / PALE_W)
+			local s2 = 1 - smooth((thick - CLEAR) / CLEAR_W)
 			local wet = 1 - smooth(depth / 3.2)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			-- light shines through the top of a wave
