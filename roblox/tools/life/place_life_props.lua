@@ -1,4 +1,4 @@
--- Purpose: puts imported things of daily life (Prop*: harbour_props.fbx, fishing_bay_props.fbx, auramvale_props.fbx, timber_props.fbx, astorre_props.fbx, hand_tools.fbx) where it looks for them: MeshParts in
+-- Purpose: puts imported things of daily life (Prop*: harbour_props.fbx, fishing_bay_props.fbx, auramvale_props.fbx, timber_props.fbx, astorre_props.fbx, hand_tools.fbx, pack_axholm_props.fbx) where it looks for them: MeshParts in
 --   ReplicatedStorage.LifePropModels. Studio, EDIT mode, after the 3D Importer; safe to run again.
 -- Dependencies: none. Report: ServerStorage.LifePropsReport.
 local SIZES = {
@@ -37,6 +37,8 @@ local SIZES = {
 	PropGlassPost = Vector3.new(1.5, 2.65, 1.115),
 	PropWoodStick = Vector3.new(0.445, 4.292, 0.24), PropWoodRagsA = Vector3.new(1.931, 2.484, 0.144), PropWoodRagsB = Vector3.new(1.977, 2.566, 0.15), PropCrook = Vector3.new(0.737, 6.241, 0.163), PropSheaf = Vector3.new(1.432, 3.27, 1.44), PropBillets = Vector3.new(3.922, 0.731, 1.24),
 	PropTurf = Vector3.new(1.863, 1.05, 1.301), PropCoalRake = Vector3.new(1.9, 4.916, 0.469), PropSmokePot = Vector3.new(0.77, 0.86, 1.435),
+	-- Axholm (pack_axholm_props.fbx)
+	PropSplitLog = Vector3.new(5.821, 3.452, 2.691), PropOar = Vector3.new(7, 3.149, 1.435), PropDrawknife = Vector3.new(1.39, 0.146, 0.584), PropKnitting = Vector3.new(1.248, 0.824, 0.368), PropSeedling = Vector3.new(0.576, 1.44, 0.576), PropPelt = Vector3.new(2.636, 1.371, 1.38), PropToyBoat = Vector3.new(1.154, 0.99, 0.524), PropSailCloth = Vector3.new(2.352, 2.67, 1.914), PropTarPaddle = Vector3.new(0.4, 4.6, 0.16), PropTarKettle = Vector3.new(2.35, 1.629, 2.159), PropAshStaff = Vector3.new(0.288, 5.26, 0.288), PropChalkBoard = Vector3.new(1.9, 1.2, 0.095),
 }
 
 local RS, report = game:GetService("ReplicatedStorage"), {}

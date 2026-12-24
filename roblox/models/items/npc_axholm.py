@@ -375,9 +375,9 @@ def toy_boat():
 
 def sail_cloth():
     """A striped sail over the knees, one seam open between the hands; most of it lies folded on the ground."""
-    drop = S.skin("Sail", "Cloth", lambda u, v: ((v - 0.5) * 2.1 * (1 + 0.12 * u), np.interp(u, (0, 0.3, 0.5, 1), (0.25, -0.3, -0.55, -0.72)) + 0.05 * u * np.cos(v * 17), np.interp(u, (0, 0.3, 0.5, 1), (0.02, -0.1, -0.35, -3.05))), (0, 0.15, 0.3, 0.4, 0.5, 0.75, 1), np.linspace(0, 1, 13), 0.05, None,
+    drop = S.skin("Sail", "Cloth", lambda u, v: ((v - 0.5) * 2.1 * (1 + 0.12 * u), np.interp(u, (0, 0.3, 0.5, 1), (0.25, -0.3, -0.55, -0.72)) + 0.05 * u * np.cos(v * 17), np.interp(u, (0, 0.3, 0.5, 1), (0.02, -0.1, -0.35, -2.4))), (0, 0.15, 0.3, 0.4, 0.5, 0.75, 1), np.linspace(0, 1, 13), 0.05, None,
                   [CREAM, RED, "Cloth#C9BB98~s1.6"], lambda u, v: np.where(np.abs((v * 5) % 1 - 0.5) > 0.47, 2, (((v * 2.5) % 1) > 0.5).astype(int)), fine=(260, 300))
-    heap = [S.bar(f"Fold{k}", "Cloth", [(-1.1 + 0.1 * k, -0.9 - 0.24 * k, -3.16 - 0.02 * k), (0, -1.0 - 0.24 * k, -3.1 - 0.02 * k), (1.1 - 0.08 * k, -0.88 - 0.24 * k, -3.16 - 0.02 * k)], [(0.2, 0.11)] * 3, segs=6, square=3, fine_family=(CREAM, RED, CREAM)[k], smooth=1) for k in range(3)]
+    heap = [S.bar(f"Fold{k}", "Cloth", [(-1.1 + 0.1 * k, -0.9 - 0.24 * k, -2.5 - 0.02 * k), (0, -1.0 - 0.24 * k, -2.44 - 0.02 * k), (1.1 - 0.08 * k, -0.88 - 0.24 * k, -2.5 - 0.02 * k)], [(0.2, 0.11)] * 3, segs=6, square=3, fine_family=(CREAM, RED, CREAM)[k], smooth=1) for k in range(3)]
     return _prop([drop, heap])
 
 

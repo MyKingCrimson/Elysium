@@ -774,5 +774,125 @@
 "NpcVillageCuff": {
 "triangles": 416,
 "unit": "LowerArm"
+},
+"NpcAx": {
+"triangles": 288,
+"unit": "UpperTorso"
+},
+"NpcAxCap": {
+"triangles": 614,
+"unit": "Head"
+},
+"NpcAxFeltCap": {
+"triangles": 512,
+"unit": "Head"
+},
+"NpcAxFlapCap": {
+"triangles": 600,
+"unit": "Head"
+},
+"NpcAxFur": {
+"triangles": 680,
+"unit": "UpperTorso"
+},
+"NpcAxGardenSkirt": {
+"triangles": 806,
+"unit": "LowerTorso"
+},
+"NpcAxGardenSkirt_Work": {
+"triangles": 2534,
+"unit": "LowerTorso"
+},
+"NpcAxHem": {
+"triangles": 582,
+"unit": "LowerTorso"
+},
+"NpcAxHemTwo": {
+"triangles": 582,
+"unit": "LowerTorso"
+},
+"NpcAxHemTwo_Work": {
+"triangles": 1602,
+"unit": "LowerTorso"
+},
+"NpcAxHem_Sit": {
+"triangles": 1602,
+"unit": "LowerTorso"
+},
+"NpcAxKidCap": {
+"triangles": 646,
+"unit": "Head"
+},
+"NpcAxKnitSkirt": {
+"triangles": 766,
+"unit": "LowerTorso"
+},
+"NpcAxKnitSkirt_Sit": {
+"triangles": 2262,
+"unit": "LowerTorso"
+},
+"NpcAxSeaBoot": {
+"triangles": 230,
+"unit": "LowerLeg"
+},
+"NpcAxSeaCloak": {
+"triangles": 688,
+"unit": "UpperTorso"
+},
+"NpcAxSeedBelt": {
+"triangles": 648,
+"unit": "LowerTorso"
+},
+"NpcAxShawl": {
+"triangles": 634,
+"unit": "UpperTorso"
+},
+"NpcAxSkirt": {
+"triangles": 734,
+"unit": "LowerTorso"
+},
+"NpcAxSkirtTwo": {
+"triangles": 774,
+"unit": "LowerTorso"
+},
+"NpcAxSkirtTwo_Work": {
+"triangles": 2276,
+"unit": "LowerTorso"
+},
+"NpcAxSkirt_Sit": {
+"triangles": 2210,
+"unit": "LowerTorso"
+},
+"NpcAxStrap": {
+"triangles": 812,
+"unit": "UpperTorso"
+},
+"NpcAxStrapTwo": {
+"triangles": 812,
+"unit": "UpperTorso"
+},
+"NpcAxTarApron": {
+"triangles": 366,
+"unit": "LowerTorso"
+},
+"NpcAxTarApron_Work": {
+"triangles": 1300,
+"unit": "LowerTorso"
+},
+"NpcAxToll": {
+"triangles": 462,
+"unit": "UpperTorso"
+},
+"NpcMenderBelt": {
+"triangles": 360,
+"unit": "LowerTorso"
+},
+"NpcMenderCap": {
+"triangles": 444,
+"unit": "Head"
+},
+"NpcPriestRobe_Sit": {
+"triangles": 3064,
+"unit": "LowerTorso"
 }
 }

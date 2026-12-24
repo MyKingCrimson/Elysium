@@ -42,6 +42,18 @@ for what, list in pairs({ gear = reg.gear, people = reg.people, drawn = reg.draw
 		if not (reg.spawns[id] or reg.foes[id] or own[id]) then table.insert(problems, what .. " " .. id .. ": no such spawn, foe or extra") end
 	end
 end
+-- a piece hangs on a part of the body by its real name: a cuff on "LowerArm" (no side) hangs on nobody and nobody notices
+do
+	local BODY = { Head = true, UpperTorso = true, LowerTorso = true, HumanoidRootPart = true }
+	for _, side in ipairs({ "Left", "Right" }) do
+		for _, limb in ipairs({ "UpperArm", "LowerArm", "Hand", "UpperLeg", "LowerLeg", "Foot" }) do BODY[side .. limb] = true end
+	end
+	for id, pieces in pairs(reg.gear) do
+		for _, g in ipairs(pieces) do
+			if not BODY[g.part] then table.insert(problems, id .. ": " .. g.model .. " hangs on " .. tostring(g.part)) end
+		end
+	end
+end
 -- whoever works or sits in stiff cloth needs that cut of it, or the legs come through
 do
 	local Acts = require(ROOT:WaitForChild("LifeActs"))

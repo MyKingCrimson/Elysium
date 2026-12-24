@@ -110,8 +110,8 @@ local props: { [string]: Prop } = {
 	seedling = { model = "PropSeedling", part = "HumanoidRootPart", at = { 0, 0.5, 0 }, turn = { 0, 0, 0 } },
 	seedling_held = { model = "PropSeedling", part = "UpperTorso", at = { 0, 0.2, -1.5 }, turn = { 0, 0, 0 } },
 	knitting = { model = "PropKnitting", part = "UpperTorso", at = { 0, 0.009, -1.687 }, turn = { 0, 0, 0 } },
-	toy_boat = { model = "PropToyBoat", part = "UpperTorso", at = { 0, 0.445, -1.548 }, turn = { 0, 0, 0 } },
-	sail_cloth = { model = "PropSailCloth", part = "UpperTorso", at = { 0, -1.925, -1.996 }, turn = { 0, 0, 0 } }, -- from the lap down to the ground, from a seat 1.9 high
+	toy_boat = { model = "PropToyBoat", part = "UpperTorso", at = { 0, 0.055, -1.398 }, turn = { 0, 0, 0 } },
+	sail_cloth = { model = "PropSailCloth", part = "UpperTorso", at = { 0, -1.595, -1.996 }, turn = { 0, 0, 0 } }, -- from the lap down to the ground, from a seat 1.2 high
 	pelt = { model = "PropPelt", part = "UpperTorso", at = { -0.182, -0.235, -1.5 }, turn = { 0, 0, 0 } },
 	boat_up = { model = "PropToyBoat", part = "RightHand", at = { 0, -0.605, 0 }, turn = { 180, 0, 0 } }, -- the hull in the raised hand
 	ash_staff = { model = "PropAshStaff", part = "UpperTorso", at = { 1.55, -0.57, -1.25 }, turn = { 0, 0, 0 } },

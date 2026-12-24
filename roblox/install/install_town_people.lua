@@ -10,7 +10,7 @@ local WHERE = {
 	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
-	{ where = "shared", name = "LifeActs", known = { 42840828, 94010113, 135277870, 447747688, 640581345, 1088820908, 1169361351, 1172537012, 1218409159, 1321490594, 1870370095, 2103390537 }, awake = [=[
+	{ where = "shared", name = "LifeActs", known = { 42840828, 94010113, 135277870, 154396516, 447747688, 640581345, 1088820908, 1169361351, 1172537012, 1218409159, 1321490594, 1562419801, 1870370095, 2103390537 }, awake = [=[
 return acts]=], asleep = [=[
 return { stand = acts.stand, greet = { pose = {} } }]=],
 		text = [=[
@@ -338,9 +338,52 @@ acts.tie_ribbon = crafted("ribbon", { upright = true, rounds = 2, after = "stand
 acts.carry_flowers = { pose = { LS = { 8, 0, -11 }, LE = { 14, 0, 0 }, W = { 0, 0, 3 } }, tool = "flowers" }
 acts.carry_flowers_bare = { pose = acts.carry_flowers.pose, tool = "flowers_bare" }
 
+-- Axholm, the foresters' town. The split trunk, the oar, the kettle and the heaps they work at stand in the place (tools/life/place_axholm_props.lua).
+acts.shave_oar = crafted("shave", { upright = true, burst = { kind = "straw", every = 1 / 1.5, phase = 0.4, till = 6, at = { 0, 0, -1.7 } } }) -- a curl of pine at every pull
+acts.stir_tar = crafted("tar", { burst = { kind = "soot", every = 1 / 3.6, phase = 0.3, at = { 0.1, 0.4, -2.45 } } })
+acts.plant_pine = crafted("plant", { planted = false, kneel = true })
+acts.sound_log = crafted("sound", { upright = true, waits = { at = 5.4, long = { 0, 1.8, 0.6, 2.4 } } }) -- three knocks, the ear to it; a sound trunk rings
+acts.rake_low = crafted("rake_low", { upright = true, burst = { kind = "straw", every = 1 / 2.5, phase = 0.3, at = { -1.1, -2.2, -2.8 } } })
+acts.stack_wood_tall = crafted("stack_tall", { waits = { at = 6.8, long = { 0, 2.6, 0.9, 1.8 } } })
+-- sitting, something small between both hands; the eyes come up from it now and then
+local function handwork(arms: { [string]: { number } }, swing: { [string]: { number } }, tool: string, set: string?): Act
+	return { pose = sitting(arms), swing = swing, sit = true, tool = tool, set = set }
+end
+acts.knit = handwork({ RS = { 36, 34, 0 }, RE = { 70, 0, 0 }, LS = { 36, -34, 0 }, LE = { 70, 0, 0 }, W = { -4, 0, 0 }, N = { -14, 0, 0 } },
+	{ RE = { 5, 0, 0, 1.3, 0 }, LE = { 5, 0, 0, 1.3, 0.5 }, RS = { 0, 3, 0, 1.3, 0.25 }, N = { 6, 8, 0, 0.07, 0 } }, "knitting")
+acts.carve = handwork({ RS = { 24, 32, 0 }, RE = { 56, 0, 0 }, LS = { 24, -32, 0 }, LE = { 56, 0, 0 }, W = { -6, 0, 0 }, N = { -16, 0, 0 } },
+	{ RS = { 3, 7, 0, 0.55, 0 }, RE = { 7, 0, 0, 0.55, 0.2 }, N = { 8, 10, 0, 0.05, 0 } }, "toy_boat")
+acts.sew_sail = handwork({ RS = { 24, 24, 0 }, RE = { 62, 0, 0 }, LS = { 24, -24, 0 }, LE = { 62, 0, 0 }, W = { -7, 0, 0 }, N = { -18, 0, 0 } },
+	{ RS = { 9, -5, 0, 0.42, 0 }, RE = { 14, 0, 0, 0.42, 0.1 }, N = { 4, 5, 0, 0.42, 0.2 } }, "sail_cloth")
+acts.mend_pot = handwork({ RS = { 34, 14, 0 }, RE = { 64, 0, 0 }, LS = { 30, -22, 0 }, LE = { 48, 0, 0 }, W = { -9, 0, 0 }, N = { -18, 0, 0 } },
+	{ RE = { 13, 0, 0, 1.2, 0 }, N = { 3, 8, 0, 0.08, 0 } }, "small_hammer", "lap_pail")
+acts.mend_pot.more = { "stool" }
+-- on the hall's sill, forearms on the knees, hands empty: only the head follows whoever passes
+acts.sit_watch = { pose = sitting({ RS = { 40, 14, 0 }, RE = { 24, 0, 0 }, LS = { 40, -14, 0 }, LE = { 24, 0, 0 }, W = { -9, 0, 0 }, N = { 4, 0, 0 } }), swing = { N = { 2, 16, 0, 0.035, 0 }, W = { 1, 0, 0, 0.12, 0 } }, sit = true }
+-- a fox laid over both arms, turned to whoever stops
+acts.show_pelt = { pose = { RS = { 40, 26, 0 }, RE = { 42, 0, 0 }, LS = { 40, -26, 0 }, LE = { 42, 0, 0 }, W = { 2, 0, 0 } }, swing = { W = { 0, 6, 0, 0.08, 0 }, N = { 4, 14, 0, 0.11, 0.2 } }, tool = "pelt" }
+acts.carry_pelt = { pose = acts.show_pelt.pose, tool = "pelt" }
+-- the gate: a plain ash staff, its foot on the ground
+acts.guard_gate = { pose = acts.guard.pose, swing = acts.guard.swing, tool = "ash_staff" }
+acts.carry_ash_staff = { pose = acts.carry_staff.pose, tool = "ash_staff" }
+-- chalk on the wagon's board: small quick strokes, a step back with the head to see what it has become
+acts.draw_board = { pose = { RS = { 66, 6, 0 }, RE = { 22, 0, 0 }, LS = { 6, 0, -6 }, LE = { 18, 0, 0 }, N = { 4, 0, 0 } },
+	swing = { RS = { 8, 12, 0, 0.37, 0 }, RE = { 9, 0, 0, 0.83, 0.2 }, N = { 3, 7, 6, 0.09, 0 } }, tool = "chalk" }
+-- the new boat, high over the head, through every wave there is
+acts.sail_boat = { pose = { RS = { 150, 0, 8 }, RE = { 14, 0, 0 }, LS = { 14, 0, -14 }, LE = { 20, 0, 0 }, N = { 14, -10, 0 } },
+	swing = { RS = { 12, 16, 0, 0.45, 0 }, W = { 0, 14, 4, 0.22, 0 }, N = { 0, 12, 0, 0.22, 0.05 } }, tool = "boat_up" }
+acts.carry_boat = { pose = acts.sail_boat.pose, tool = "boat_up" }
+-- low in the beds: one hand between the leaves, the other parts them
+acts.pick_low = { pose = { W = { -40, 0, 0 }, N = { 12, 0, 0 }, RS = { 60, 10, 0 }, RE = { 14, 0, 0 }, LS = { 52, -14, 0 }, LE = { 26, 0, 0 }, LH = { 30, 0, -5 }, LK = { -34, 0, 0 }, RH = { 16, 0, 5 }, RK = { -34, 0, 0 } },
+	swing = { RS = { 14, 6, 0, 0.36, 0 }, RE = { 16, 0, 0, 0.36, 0.3 }, LS = { 5, 5, 0, 0.18, 0 }, W = { 3, 5, 0, 0.09, 0 }, N = { 3, 8, 0, 0.09, 0.3 } }, planted = true }
+-- on the way: two full pails; a plank on the right shoulder; a young pine with its ball of earth
+acts.carry_pails = { pose = { LS = { 6, 0, -9 }, LE = { 8, 0, 0 }, RS = { 6, 0, 9 }, RE = { 8, 0, 0 } }, tool = "pail", set = "pail_right" }
+acts.carry_plank = { pose = acts.carry_pole.pose, tool = "plank" }
+acts.carry_seedling = { pose = { RS = { 42, 36, 0 }, RE = { 28, 0, 0 }, LS = { 42, -36, 0 }, LE = { 28, 0, 0 } }, tool = "seedling_held" }
+
 return acts
 ]=] },
-	{ where = "shared", name = "LifeData", known = { 411137301, 530519891, 534702336, 537958795, 672856830, 796931988, 827155504, 962456645, 1093506898, 1693019559, 1693863950, 1824928492 }, awake = [=[
+	{ where = "shared", name = "LifeData", known = { 308162531, 411137301, 530519891, 534702336, 537958795, 672856830, 796931988, 827155504, 962456645, 1093506898, 1492444223, 1693019559, 1693863950, 1824928492 }, awake = [=[
 return { towns = towns, standing = standing, walk = WALK }]=], asleep = [=[
 return { towns = {}, standing = {}, walk = WALK }]=],
 		text = [=[
@@ -526,6 +569,87 @@ local towns: { [string]: Town } = {
 			br_child_1 = { speed = 7, side = 1, cover = "door_4", day = { { 8.5, "play_1", "play" }, { 12, "door_4", "home" }, { 13.2, "play_1", "play" }, { 18.2, "door_4", "home" } } },
 			br_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_6", day = { { 8.6, "play_2", "play" }, { 12.1, "door_6", "home" }, { 13.3, "play_2", "play" }, { 18, "door_6", "home" } } },
 			brewham_dog = { with = "br_buyer", behind = 5, side = 2.5, gait = true },
+		},
+	},
+	-- The foresters' town: the yard south of the hall, the fire behind it, one gate. Who works the timber eats at the fire at noon.
+	axholm = {
+		needs = "axholm.yard",
+		people = {
+			ax_splitter = { speed = WALK, side = 1, cover = "hall_in", day = {
+				{ 6.5, "split", "knock" }, { 9.8, "chips", "fold" }, { 10.3, "split", "knock" }, { 12, "fire_1", "warm" }, { 13, "split", "knock" }, { 16, "chips", "talk" }, { 16.5, "split", "knock" }, { 18, "hall_in", "home" }, { 22, "door_5", "home" },
+			} },
+			ax_oarmaker = { speed = WALK, side = 1, cover = "door_1", day = {
+				{ 7, "oars", "shave_oar" }, { 12.2, "oars", "talk" }, { 13, "oars", "shave_oar" }, { 17.5, "door_1", "home" },
+			} },
+			-- upwind of the kettle, all day; the paddle stays with it
+			ax_tar = { speed = 4.2, side = 1, day = {
+				{ 6.2, "tar", "stir_tar" }, { 12.6, "tar", "fold" }, { 13.2, "tar", "stir_tar" }, { 18.4, "tar_water", "fold" }, { 19, "door_7", "home" },
+			} },
+			ax_buyer = { speed = WALK, side = 1, cover = "hall_in", day = {
+				{ 8, "masts_1", "sound_log" }, { 10.2, "masts_2", "sound_log" }, { 12.2, "oars_talk", "talk" }, { 13, "fire_2", "warm" }, { 14, "masts_2", "sound_log" }, { 15.6, "masts_1", "sound_log" }, { 17, "hall_in", "home" },
+			} },
+			-- planks from the yard to the wagons outside the gate, four times
+			ax_hauler = { speed = 4.4, side = 1, cover = "door_3", day = rounds(
+				{ from = 6.6, to = 10.8, every = 1.4, { 0, "load_yard", "stand" }, { 0.5, "load_gate", "stand", "plank" } },
+				{ from = 12.2, { 0, "fire_3", "warm" } },
+				{ from = 13.4, to = 14.8, every = 1.4, { 0, "load_yard", "stand" }, { 0.5, "load_gate", "stand", "plank" } },
+				{ from = 16.6, { 0, "load_gate", "fold" }, { 1.6, "door_3", "home" } }) },
+			ax_cook = { speed = WALK, side = 1, cover = "hall_in", day = {
+				{ 6, "pot", "stir_pot" }, { 8.6, "hall_in", "home" }, { 11, "pot", "stir_pot" }, { 13.4, "hall_in", "home" }, { 17, "pot", "stir_pot" }, { 20.5, "door_6", "home" },
+			} },
+			-- a round along the inside of the houses at one, and once more before midnight
+			ax_guard = { speed = 4, side = 1, day = {
+				{ 6.5, "gate_1", "guard_gate", "ash_staff" }, { 13, "row_1", "guard_gate", "ash_staff" }, { 14.4, "gate_1", "guard_gate", "ash_staff" }, { 20, "fire_4", "guard_gate", "ash_staff" }, { 23, "gate_1", "guard_gate", "ash_staff" }, { 25.5, "door_14", "home" },
+			} },
+			ax_clerk = { speed = WALK, side = 1, cover = "door_4", day = {
+				{ 8, "gate_2", "read" }, { 10.4, "gate_2", "stand" }, { 11, "gate_2", "read" }, { 12.5, "hall_in", "home" }, { 13.5, "gate_2", "read" }, { 17.5, "hall_in", "home" }, { 20.4, "door_4", "home" },
+			} },
+			ax_furs = { speed = WALK, side = 1, cover = "door_8", day = {
+				{ 8, "furs", "show_pelt", "pelt" }, { 9.6, "furs", "trade" }, { 10.8, "furs", "show_pelt" }, { 12, "fire_5", "warm" }, { 13, "furs", "show_pelt" }, { 15, "furs", "trade" }, { 16.4, "furs", "show_pelt" }, { 18, "door_8", "home", "pelt" },
+			} },
+			ax_sail = { speed = WALK, side = 1, cover = "door_10", day = {
+				{ 7.5, "sail", "sew_sail" }, { 12.1, "sail", "sit" }, { 13, "sail", "sew_sail" }, { 17.4, "door_10", "home" },
+			} },
+			-- the bench at the fire: her needles, his little boats
+			ax_knitter = { speed = 3.4, side = 1, cover = "door_9", day = {
+				{ 9, "bench_1a", "knit" }, { 12, "bench_1a", "drink" }, { 13, "bench_1a", "sit_talk" }, { 14, "bench_1a", "knit" }, { 19, "door_9", "home" },
+			} },
+			ax_raftsman = { speed = 3, side = 1, cover = "hall_in", day = {
+				{ 8.5, "bench_1b", "carve" }, { 12, "bench_1b", "drink" }, { 13.3, "bench_1b", "sit_talk" }, { 15, "bench_1b", "carve" }, { 18.5, "bench_1b", "sit_talk" }, { 21, "hall_in", "home" },
+			} },
+			-- a young pine out of the bed, into the row, all day long
+			ax_planter = { speed = WALK, side = 1, cover = "door_13", day = rounds(
+				{ from = 6.4, to = 14.4, every = 2, { 0, "nursery_1", "crab" }, { 0.4, "row_1", "plant_pine", "seedling" }, { 1, "nursery_1", "crab" }, { 1.4, "row_2", "plant_pine", "seedling" } },
+				{ from = 16.6, { 0, "nursery_1", "fold" }, { 1.4, "door_13", "home" } }) },
+			ax_gardener_1 = { speed = WALK, side = 1, cover = "door_12", day = {
+				{ 7, "bed_1", "pick_low" }, { 10, "hall_in", "talk", "basket" }, { 10.7, "bed_1", "pick_low" }, { 12.2, "door_12", "home" }, { 13, "bed_1", "pick_low" }, { 17, "door_12", "home", "basket" },
+			} },
+			ax_gardener_2 = { speed = 4.2, side = 1, cover = "door_11", day = {
+				{ 6.5, "bed_2", "rake_low" }, { 12, "door_11", "home" }, { 13, "bed_2", "rake_low" }, { 17.6, "bed_2", "fold" }, { 18.5, "hall_in", "home" }, { 21.5, "door_11", "home" },
+			} },
+			-- two pails at a time: the cook's, the tar boiler's, the hall's; the way to the hall leads past the sill
+			ax_water = { speed = 4.4, side = 1, cover = "door_1", day = rounds(
+				{ from = 6.1, to = 10.1, every = 2, { 0, "well", "draw" }, { 0.5, "pot_water", "stand", "pails" }, { 0.8, "well", "draw" }, { 1.3, "tar_water", "stand", "pails" } },
+				{ from = 12.1, { 0, "well", "draw" }, { 0.4, "hall_in", "home", "pails" } },
+				{ from = 14, { 0, "well", "draw" }, { 0.4, "pot_water", "stand", "pails" }, { 0.8, "well", "draw" }, { 1.2, "step_front", "stand", "pails" }, { 3.6, "door_1", "home" } }) },
+			ax_stacker = { speed = WALK, side = 1, cover = "door_2", day = {
+				{ 7, "wood_3", "stack_wood_tall" }, { 8.7, "wood_4", "stack_wood_tall" }, { 10.4, "wood_5", "stack_wood_tall" }, { 12, "hall_in", "home" }, { 13, "wood_1", "stack_wood_tall" }, { 14.6, "wood_2", "stack_wood_tall" }, { 16.1, "wood_6", "stack_wood_tall" }, { 17.6, "hall_in", "home" }, { 21, "door_2", "home" },
+			} },
+			ax_tinker = { speed = 4.4, side = 1, day = {
+				{ 8, "wagon", "mend_pot" }, { 11.8, "wagon", "sit_stool" }, { 12.8, "wagon", "mend_pot" }, { 18.6, "wagon", "sit_stool" }, { 21.5, "wagon_step", "home" },
+			} },
+			ax_chalk = { speed = 6.4, side = 1, behind = 3, day = {
+				{ 8.5, "board", "draw_board" }, { 11, "play_1", "play" }, { 13.4, "board", "stand" }, { 15, "board", "draw_board" }, { 19.5, "wagon_step", "home" },
+			} },
+			ax_child_1 = { speed = 7, side = 1, cover = "door_5", day = {
+				{ 8.5, "play_1", "play" }, { 12, "door_5", "home" }, { 13, "boat", "stand" }, { 13.6, "play_2", "sail_boat", "boat" }, { 15, "play_1", "play" }, { 18, "door_5", "home" },
+			} },
+			ax_child_2 = { speed = 7, side = 1, behind = 1.6, cover = "door_9", day = {
+				{ 8.7, "play_1", "play" }, { 12, "door_9", "home" }, { 13.5, "wool", "stand" }, { 15.1, "play_1", "play" }, { 18.1, "door_9", "home" },
+			} },
+			ax_priest = { speed = 4.4, side = 1, day = { { 10, "gate_talk", "talk" }, { 11, "bench_2a", "sit_talk" }, { 12, "bench_2a", "drink" }, { 14, "gate_in", "home" } } },
+			-- comes out, sits on the hall's sill, looks at whoever passes. Who passes nods, and that is all (LifeShow)
+			ax_stranger = { speed = 4, side = 1, day = { { 6.5, "hall_step", "sit_watch" }, { 21, "hall_in", "home" } } },
 		},
 	},
 	-- By day the humans work the vines and the press in front of the wine gate.
@@ -1545,7 +1669,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeMaps", known = { 164012398, 572014126, 1395685067, 1516425149, 1914299157, 2136119855 }, awake = [=[
+	{ where = "shared", name = "LifeMaps", known = { 164012398, 572014126, 1395685067, 1516425149, 1914299157, 2133996778, 2136119855 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -1769,6 +1893,163 @@ return {
 			{ { -17567, 40.7, 23201 }, { -17562, 40.7, 23207 }, { -17561, 40.7, 23217 }, { -17550, 40.7, 23228 } },
 			{ { -17626, 40.8, 23265 }, { -17625, 40.8, 23265 } },
 			{ { -17634, 40.8, 23194 }, { -17632, 41, 23204 } },
+		},
+		graze = {
+		},
+		smoke = {
+		},
+	},
+	axholm = {
+		spots = {
+			{ id = "split", x = -12120, y = 104, z = -3862, yaw = 0 },
+			{ id = "oars", x = -12104, y = 104, z = -3857, yaw = 0 },
+			{ id = "tar", x = -12084.1, y = 104, z = -3856.5, yaw = 51 },
+			{ id = "masts_1", x = -12139.7, y = 104, z = -3859, yaw = 83 },
+			{ id = "masts_2", x = -12138.4, y = 104, z = -3869, yaw = 83 },
+			{ id = "oars_talk", x = -12109.5, y = 104, z = -3859.5, yaw = 246 },
+			{ id = "load_yard", x = -12138, y = 104, z = -3888, yaw = 186 },
+			{ id = "load_gate", x = -12181, y = 104.7, z = -4096, yaw = 270 },
+			{ id = "chips", x = -12112, y = 104, z = -3872, yaw = 127 },
+			{ id = "pot", x = -12094.6, y = 104, z = -3913.4, yaw = 260 },
+			{ id = "bench_1a", x = -12080, y = 104, z = -3903.9, yaw = 20, seat = 1.2 },
+			{ id = "bench_1b", x = -12083, y = 104, z = -3902.9, yaw = 20, seat = 1.2 },
+			{ id = "bench_2a", x = -12092.6, y = 104, z = -3904.5, yaw = 303, seat = 1.2 },
+			{ id = "bench_2b", x = -12094.4, y = 104, z = -3907.1, yaw = 303, seat = 1.2 },
+			{ id = "fire_1", x = -12087.1, y = 104, z = -3903.5, yaw = 342 },
+			{ id = "fire_2", x = -12077.1, y = 104, z = -3907.3, yaw = 60 },
+			{ id = "fire_3", x = -12076, y = 104, z = -3911.6, yaw = 90 },
+			{ id = "fire_4", x = -12077.1, y = 105, z = -3915.8, yaw = 120 },
+			{ id = "fire_5", x = -12080.2, y = 105, z = -3919, yaw = 150 },
+			{ id = "hall_step", x = -12128.2, y = 104, z = -3901.7, yaw = 145, seat = 1.1 },
+			{ id = "hall_in", x = -12124.1, y = 105.6, z = -3901.9, yaw = 325 },
+			{ id = "step_front", x = -12131.6, y = 104.4, z = -3894.7, yaw = 334 },
+			{ id = "well", x = -12072, y = 104, z = -3933, yaw = 0 },
+			{ id = "pot_water", x = -12095.4, y = 104, z = -3917.6, yaw = 241 },
+			{ id = "tar_water", x = -12080, y = 104, z = -3858.5, yaw = 95 },
+			{ id = "gate_1", x = -12186, y = 104.9, z = -4113.5, yaw = 23 },
+			{ id = "gate_2", x = -12203.5, y = 104, z = -4106.5, yaw = 266 },
+			{ id = "gate_in", x = -12200, y = 104.9, z = -4118.5, yaw = 202 },
+			{ id = "gate_talk", x = -12197.5, y = 104.9, z = -4106.2, yaw = 87 },
+			{ id = "furs", x = -12062.5, y = 104, z = -3907, yaw = 0 },
+			{ id = "furs_front", x = -12057, y = 104.9, z = -3911.8, yaw = 180 },
+			{ id = "sail", x = -12036, y = 104, z = -3906.3, yaw = 0, seat = 1.2 },
+			{ id = "wagon", x = -12199, y = 105, z = -4036, yaw = 236 },
+			{ id = "wagon_step", x = -12191.5, y = 104, z = -4036.2, yaw = 23 },
+			{ id = "board", x = -12198.4, y = 105, z = -4039.8, yaw = 298 },
+			{ id = "bed_1", x = -12200.2, y = 104, z = -3945.4, yaw = 90 },
+			{ id = "bed_2", x = -12200.2, y = 104, z = -3941.4, yaw = 90 },
+			{ id = "nursery_1", x = -12206, y = 104, z = -3785, yaw = 68 },
+			{ id = "row_1", x = -12200, y = 104, z = -3782.4, yaw = 172 },
+			{ id = "row_2", x = -12210, y = 104, z = -3781.4, yaw = 172 },
+			{ id = "play_1", x = -12166, y = 104, z = -3930, yaw = 0 },
+			{ id = "play_2", x = -12163, y = 104, z = -3920, yaw = 0 },
+			{ id = "boat", x = -12084.7, y = 104, z = -3905.5, yaw = 213 },
+			{ id = "wool", x = -12080.4, y = 104, z = -3906.9, yaw = 187 },
+			{ id = "wood_1", x = -12093.5, y = 104, z = -3964.2, yaw = 23 },
+			{ id = "wood_2", x = -12167.3, y = 104, z = -3976.5, yaw = 203 },
+			{ id = "wood_3", x = -12056.6, y = 104, z = -3950.3, yaw = 267 },
+			{ id = "wood_4", x = -12033, y = 104, z = -3949.8, yaw = 267 },
+			{ id = "wood_5", x = -12059.5, y = 104, z = -3888.4, yaw = 273 },
+			{ id = "wood_6", x = -12228, y = 104, z = -3911, yaw = 0 },
+			{ id = "door_1", x = -12046.5, y = 104.4, z = -3931.1, yaw = 357 },
+			{ id = "door_2", x = -12133.1, y = 104.4, z = -4003.6, yaw = 293 },
+			{ id = "door_3", x = -12142.4, y = 104.4, z = -4025, yaw = 293 },
+			{ id = "door_4", x = -12164.6, y = 104.4, z = -4015.4, yaw = 113 },
+			{ id = "door_5", x = -12146.5, y = 104.4, z = -3973.6, yaw = 113 },
+			{ id = "door_6", x = -12116.8, y = 104.4, z = -3965.9, yaw = 293 },
+			{ id = "door_7", x = -12023, y = 104.4, z = -3930, yaw = 357 },
+			{ id = "door_8", x = -12024.1, y = 104.4, z = -3905.8, yaw = 177 },
+			{ id = "door_9", x = -12001, y = 104.4, z = -3928.9, yaw = 357 },
+			{ id = "door_10", x = -12002.1, y = 104.4, z = -3904.8, yaw = 177 },
+			{ id = "door_11", x = -12247.6, y = 104.4, z = -3943.4, yaw = 270 },
+			{ id = "door_12", x = -12247.6, y = 104.4, z = -3921.4, yaw = 270 },
+			{ id = "door_13", x = -12247.6, y = 104.4, z = -3900.9, yaw = 270 },
+			{ id = "door_14", x = -12150.7, y = 104.4, z = -4044.2, yaw = 293 },
+		},
+		lanes = {
+			{ { -12194, 104.8, -4114 }, { -12134, 104.9, -3975 } },
+			{ { -12134, 104.9, -3975 }, { -12125, 105, -3957 } },
+			{ { -12125, 105, -3957 }, { -12116.7, 105, -3954.9 }, { -12116.5, 104, -3954.9 }, { -12089, 104, -3948 }, { -12092, 104, -3938 } },
+			{ { -12091.2, 104, -3940.5 }, { -12081, 104, -3934 }, { -12075.7, 104, -3928.7 }, { -12075.5, 105, -3928.5 }, { -12068, 105, -3921 } },
+			{ { -12068, 105, -3921 }, { -11965, 105, -3917 } },
+			{ { -12068, 105, -3921 }, { -12070.2, 105, -3912.5 }, { -12070.3, 104, -3912.3 }, { -12074, 104, -3898 } },
+			{ { -12074, 104, -3898 }, { -12095, 104, -3880 } },
+			{ { -12095, 104, -3880 }, { -12130, 104, -3886 } },
+			{ { -12130, 104, -3886 }, { -12150, 104, -3940 } },
+			{ { -12150, 104, -3940 }, { -12132.6, 104, -3952.3 }, { -12132.4, 105, -3952.4 }, { -12125.2, 105, -3957.4 } },
+			{ { -12130, 104, -3886 }, { -12165, 104, -3884 } },
+			{ { -12165, 104, -3884 }, { -12229, 104, -3860 }, { -12237.4, 104, -3866.5 }, { -12237.6, 104.4, -3866.6 }, { -12241.4, 104.4, -3869.5 }, { -12241.6, 105.1, -3869.7 }, { -12242, 105.1, -3870 }, { -12242.2, 105.1, -3870.5 }, { -12242.3, 104, -3870.7 }, { -12242.4, 104, -3870.9 }, { -12242.5, 105.1, -3871.2 }, { -12243, 105.1, -3872.3 }, { -12243.1, 104, -3872.5 }, { -12243.4, 104, -3873.2 }, { -12243.5, 105.1, -3873.5 }, { -12243.9, 105.1, -3874.4 }, { -12244.1, 104, -3874.6 }, { -12244.5, 104, -3875.5 }, { -12244.6, 105, -3875.8 }, { -12244.9, 105, -3876.5 }, { -12245, 104, -3876.7 }, { -12245.5, 104, -3877.8 }, { -12245.6, 105, -3878.1 }, { -12246.2, 105, -3879.5 }, { -12246.3, 104, -3879.7 }, { -12246.4, 104, -3879.9 }, { -12246.5, 105, -3880.2 }, { -12247, 104.9, -3881.3 }, { -12247.1, 104, -3881.5 }, { -12247.4, 104, -3882.2 }, { -12247.5, 104.9, -3882.5 }, { -12247.9, 104.9, -3883.4 }, { -12248.1, 104, -3883.6 }, { -12248.5, 104, -3884.5 }, { -12248.6, 104.9, -3884.8 }, { -12248.9, 104.9, -3885.5 }, { -12249, 104, -3885.7 }, { -12249.5, 104, -3886.8 }, { -12249.6, 104.9, -3887.1 }, { -12250, 104.9, -3888 } },
+			{ { -12250, 104.9, -3888 }, { -12250, 104.9, -3888.5 }, { -12250.1, 104, -3888.7 }, { -12251, 104, -3898.5 }, { -12251, 104.4, -3898.7 }, { -12251.5, 104.4, -3903.4 }, { -12251.5, 105, -3903.7 }, { -12256, 104.9, -3950 } },
+			{ { -12256, 104.9, -3950 }, { -12232.6, 104.9, -3995.7 }, { -12232.5, 104.4, -3995.9 }, { -12232.2, 104.4, -3996.4 }, { -12232.1, 104.9, -3996.6 }, { -12231.6, 104.9, -3997.7 }, { -12231.4, 104.4, -3997.9 }, { -12231.2, 104.4, -3998.4 }, { -12231.1, 104.9, -3998.6 }, { -12230.5, 104.9, -3999.7 }, { -12230.4, 104, -3999.9 }, { -12230.2, 104, -4000.4 }, { -12230.1, 104.9, -4000.6 }, { -12229.5, 104.9, -4001.7 }, { -12229.4, 104, -4001.9 }, { -12229.2, 104, -4002.4 }, { -12229, 104.9, -4002.6 }, { -12228.6, 104.9, -4003.5 }, { -12228.5, 104, -4003.7 }, { -12227.1, 104, -4006.4 }, { -12227, 105, -4006.6 }, { -12215, 104.9, -4030 } },
+			{ { -12215, 104.9, -4030 }, { -12204.7, 105, -4042.4 }, { -12204.5, 104, -4042.6 }, { -12204.4, 105, -4042.8 }, { -12203.9, 105, -4043.4 }, { -12203.7, 104, -4043.5 }, { -12203.5, 104, -4043.7 }, { -12203.4, 105, -4043.9 }, { -12203.1, 105, -4044.3 }, { -12202.9, 104, -4044.5 }, { -12202.6, 104, -4044.9 }, { -12202.4, 105, -4045.1 }, { -12202.1, 105, -4045.5 }, { -12201.9, 104, -4045.7 }, { -12201.6, 104, -4046.1 }, { -12201.5, 105, -4046.3 }, { -12201.3, 105, -4046.5 }, { -12201.1, 104, -4046.6 }, { -12200.6, 104, -4047.2 }, { -12200.5, 104.9, -4047.4 }, { -12200.3, 104, -4047.6 }, { -12200, 104, -4048 }, { -12199.5, 104, -4048.1 }, { -12199.3, 104.9, -4048.2 }, { -12169.6, 104.9, -4057.4 } },
+			{ { -11965, 105, -3917 }, { -11967.5, 104.9, -3924.1 }, { -11967.5, 104, -3924.3 }, { -11968.3, 104, -3926.5 }, { -11968.4, 104.9, -3926.7 }, { -11968.4, 104.9, -3926.9 }, { -11968.5, 104, -3927.2 }, { -11993.2, 104, -3998.4 }, { -11993.3, 105, -3998.6 }, { -11993.4, 105, -3999.1 }, { -11993.5, 104, -3999.3 }, { -11993.9, 104, -4000.5 }, { -11994, 105, -4000.7 }, { -12000, 104.9, -4018 } },
+			{ { -12000, 104.9, -4018 }, { -12011.4, 105, -4024.3 }, { -12011.6, 104, -4024.4 }, { -12042.5, 104, -4041.5 }, { -12042.7, 104.4, -4041.6 }, { -12047.3, 104.4, -4044.1 }, { -12047.5, 104, -4044.3 }, { -12074.5, 104, -4059.2 }, { -12074.7, 104.4, -4059.3 }, { -12074.9, 104.4, -4059.4 }, { -12075.1, 104.9, -4059.5 }, { -12076, 104.9, -4060 }, { -12090, 105, -4066 } },
+			{ { -12090, 105, -4066 }, { -12111, 104.9, -4075 }, { -12168.4, 104.9, -4054.6 } },
+			{ { -12128.2, 104.4, -3894.8 }, { -12131.3, 104.4, -3893.2 }, { -12131.6, 104, -3893.1 }, { -12132.4, 104, -3892.6 } },
+			{ { -12128.2, 104.4, -3894.8 }, { -12125.5, 104.5, -3899.5 }, { -12125.4, 105.1, -3899.7 }, { -12124.6, 105.1, -3901 }, { -12124.5, 105.6, -3901.2 }, { -12124.1, 105.6, -3901.9 } },
+			{ { -12131.2, 104.4, -3897.5 }, { -12131.5, 104.4, -3897.1 }, { -12131.7, 104, -3896.9 }, { -12133.3, 104, -3894.9 } },
+			{ { -12131.2, 104.4, -3897.5 }, { -12131, 104, -3897.7 }, { -12129.8, 104, -3899.4 }, { -12129.7, 104.5, -3899.6 }, { -12128.6, 104.5, -3901.1 }, { -12128.5, 105.1, -3901.3 }, { -12128.2, 105.1, -3901.7 } },
+			{ { -12120, 104, -3862 }, { -12114, 104, -3864 }, { -12113.7, 104, -3883.2 } },
+			{ { -12104, 104, -3857 }, { -12114, 104, -3864 } },
+			{ { -12084.1, 104, -3856.5 }, { -12093, 104, -3854 }, { -12104, 104, -3857 } },
+			{ { -12139.7, 104, -3859 }, { -12120, 104, -3862 } },
+			{ { -12138.4, 104, -3869 }, { -12136.2, 104, -3859.5 } },
+			{ { -12138, 104, -3888 }, { -12138, 104, -3885.5 } },
+			{ { -12181, 104.7, -4096 }, { -12185.5, 104.7, -4094.2 } },
+			{ { -12112, 104, -3872 }, { -12113.9, 104, -3871.6 } },
+			{ { -12094.6, 104, -3913.4 }, { -12081.6, 104, -3924.7 }, { -12081.5, 105, -3924.8 }, { -12077.3, 105, -3928.5 }, { -12077.1, 104, -3928.6 }, { -12076.3, 104, -3929.3 } },
+			{ { -12080, 104, -3903.9 }, { -12072.6, 104, -3903.4 } },
+			{ { -12083, 104, -3902.9 }, { -12076.7, 104, -3895.7 } },
+			{ { -12092.6, 104, -3904.5 }, { -12083, 104, -3900 }, { -12081.7, 104, -3901.4 } },
+			{ { -12094.4, 104, -3907.1 }, { -12094.6, 104, -3913.4 } },
+			{ { -12087.1, 104, -3903.5 }, { -12088.5, 104, -3902.6 } },
+			{ { -12077.1, 104, -3907.3 }, { -12076.3, 104, -3903.6 } },
+			{ { -12076, 104, -3911.6 }, { -12072.8, 104, -3912.5 }, { -12072.5, 105, -3912.5 }, { -12070, 105, -3913.2 } },
+			{ { -12077.1, 105, -3915.8 }, { -12076.3, 105, -3912.6 }, { -12076.2, 104, -3912.3 }, { -12076, 104, -3911.6 } },
+			{ { -12080.2, 105, -3919 }, { -12077.1, 105, -3915.8 } },
+			{ { -12131.6, 104.4, -3894.7 }, { -12132.5, 104.4, -3894.8 }, { -12132.7, 104, -3894.8 }, { -12133.3, 104, -3894.9 } },
+			{ { -12072, 104, -3933 }, { -12076.3, 104, -3929.3 } },
+			{ { -12095.4, 104, -3917.6 }, { -12093.1, 104, -3914.7 } },
+			{ { -12080, 104, -3858.5 }, { -12084.1, 104, -3856.5 } },
+			{ { -12186, 104.9, -4113.5 }, { -12193.4, 104.9, -4112.6 } },
+			{ { -12203.5, 104, -4106.5 }, { -12200.6, 104, -4108.5 }, { -12200.3, 104.9, -4108.6 }, { -12193.6, 104.9, -4113.1 } },
+			{ { -12200, 104.9, -4118.5 }, { -12195.8, 104.9, -4111.6 } },
+			{ { -12197.5, 104.9, -4106.2 }, { -12199.2, 104.9, -4109.4 } },
+			{ { -12062.5, 104, -3907 }, { -12071.3, 104, -3908.3 } },
+			{ { -12057, 104.9, -3911.8 }, { -12055, 104.9, -3920.5 } },
+			{ { -12036, 104, -3906.3 }, { -12033.9, 104, -3910.3 }, { -12033.7, 105, -3910.5 }, { -12029, 104.9, -3919.5 } },
+			{ { -12199, 105, -4036 }, { -12206.2, 105, -4040.6 } },
+			{ { -12191.5, 104, -4036.2 }, { -12196.4, 104, -4033.8 }, { -12196.6, 105, -4033.7 }, { -12196.8, 105, -4033.6 }, { -12197.1, 104, -4033.5 }, { -12198, 104, -4033 }, { -12198.3, 104, -4033.4 }, { -12198.4, 105, -4033.6 }, { -12200.7, 105, -4037.1 } },
+			{ { -12198.4, 105, -4039.8 }, { -12201.5, 105, -4037.6 } },
+			{ { -12200.2, 104, -3945.4 }, { -12190, 104, -3943 }, { -12149.8, 104, -3939.5 } },
+			{ { -12200.2, 104, -3941.4 }, { -12196.1, 104, -3944.4 } },
+			{ { -12206, 104, -3785 }, { -12210.8, 104, -3806.5 }, { -12210.9, 106.5, -3806.7 }, { -12215, 106.3, -3825 }, { -12215.9, 106.2, -3827.3 }, { -12216, 104, -3827.6 }, { -12228.5, 104, -3860.2 } },
+			{ { -12200, 104, -3782.4 }, { -12206, 104, -3785 } },
+			{ { -12210, 104, -3781.4 }, { -12204.6, 104, -3784.4 } },
+			{ { -12166, 104, -3930 }, { -12166.4, 104, -3941 } },
+			{ { -12163, 104, -3920 }, { -12166, 104, -3930 } },
+			{ { -12084.7, 104, -3905.5 }, { -12087.1, 104, -3903.5 } },
+			{ { -12080.4, 104, -3906.9 }, { -12077.1, 104, -3907.3 } },
+			{ { -12093.5, 104, -3964.2 }, { -12095.3, 104, -3949.6 } },
+			{ { -12167.3, 104, -3976.5 }, { -12148.6, 104, -3988.1 }, { -12148.4, 105, -3988.3 }, { -12141.5, 105, -3992.5 } },
+			{ { -12056.6, 104, -3950.3 }, { -12057.7, 104, -3927.7 }, { -12057.7, 104.9, -3927.4 }, { -12058, 104.9, -3920.6 } },
+			{ { -12033, 104, -3949.8 }, { -12035, 104, -3934 }, { -12035.3, 104, -3926.7 }, { -12035.3, 105, -3926.5 }, { -12035.5, 105, -3919.7 } },
+			{ { -12059.5, 104, -3888.4 }, { -12073.4, 104, -3900.4 } },
+			{ { -12228, 104, -3911 }, { -12251.5, 104, -3911 }, { -12251.7, 104.9, -3911 }, { -12252.2, 104.9, -3911 } },
+			{ { -12046.5, 104.4, -3931.1 }, { -12046.9, 104.4, -3926.5 }, { -12046.9, 105, -3926.3 }, { -12047.5, 105, -3920.2 } },
+			{ { -12133.1, 104.4, -4003.6 }, { -12136.4, 104.4, -4001.3 }, { -12136.7, 104.9, -4001.2 }, { -12143.3, 105, -3996.6 } },
+			{ { -12142.4, 104.4, -4025 }, { -12145.5, 104.4, -4022.8 }, { -12145.7, 105, -4022.7 }, { -12152.5, 105, -4017.8 } },
+			{ { -12164.6, 104.4, -4015.4 }, { -12161.7, 104.4, -4017.8 }, { -12161.5, 105, -4017.9 }, { -12154.9, 105, -4023.3 } },
+			{ { -12146.5, 104.4, -3973.6 }, { -12143.5, 104.4, -3976 }, { -12143.3, 105, -3976.2 }, { -12136.8, 105, -3981.4 } },
+			{ { -12116.8, 104.4, -3965.9 }, { -12120.4, 104.4, -3963.6 }, { -12120.6, 105, -3963.4 }, { -12126.4, 105, -3959.7 } },
+			{ { -12023, 104.4, -3930 }, { -12023.2, 104.4, -3925.7 }, { -12023.2, 104.9, -3925.4 }, { -12023.5, 104.9, -3919.3 } },
+			{ { -12024.1, 104.4, -3905.8 }, { -12026.4, 104.4, -3907.8 }, { -12026.5, 104, -3908 }, { -12029.4, 104, -3910.5 }, { -12029.6, 105, -3910.6 }, { -12032.4, 105, -3913.1 } },
+			{ { -12001, 104.4, -3928.9 }, { -12001.2, 104.4, -3924.6 }, { -12001.2, 105, -3924.3 }, { -12001.5, 105, -3918.4 } },
+			{ { -12002.1, 104.4, -3904.8 }, { -12002.1, 104.4, -3908.3 }, { -12002.1, 105, -3908.6 }, { -12002, 105, -3918.4 } },
+			{ { -12247.6, 104.4, -3943.4 }, { -12251.5, 104.4, -3943.2 }, { -12251.7, 104.9, -3943.2 }, { -12255.3, 104.9, -3943 } },
+			{ { -12247.6, 104.4, -3921.4 }, { -12251.4, 104.4, -3921.1 }, { -12251.7, 105, -3921.1 }, { -12253.2, 105, -3921 } },
+			{ { -12247.6, 104.4, -3900.9 }, { -12251.3, 104.4, -3901 } },
+			{ { -12150.7, 104.4, -4044.2 }, { -12154.5, 104.4, -4042.2 }, { -12154.7, 105, -4042.1 }, { -12161.4, 105, -4038.5 } },
 		},
 		graze = {
 		},
@@ -3022,7 +3303,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeProps", known = { 134729066, 510942321, 763594324, 1388183724, 1473714336 }, awake = [=[
+	{ where = "shared", name = "LifeProps", known = { 134729066, 510942321, 763594324, 978849858, 1388183724, 1473714336 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3132,6 +3413,21 @@ local props: { [string]: Prop } = {
 	flowers = { model = "PropFlowerBasket", part = "LeftHand", at = { 0.09, -0.868, 0.019 }, turn = { 0, -90, 0 } }, -- on the way, along the leg
 	flowers_bare = { model = "PropEmptyBasket", part = "LeftHand", at = { 0, -0.868, 0 }, turn = { 0, -90, 0 } },
 	smoke_pot = { model = "PropSmokePot", part = "HumanoidRootPart", at = { 0, 0.09, -0.297 }, turn = { 0, 0, 0 } },
+	-- Axholm: the drawknife, the paddle and the pine go where LifeCraft says; the others lie between two hands on the chest
+	drawknife = { model = "PropDrawknife", part = "HumanoidRootPart", at = { 0, 0, 0.032 }, turn = { 0, 0, 0 } },
+	tar_paddle = { model = "PropTarPaddle", part = "HumanoidRootPart", at = { 0, -0.3, 0 }, turn = { 0, 0, 0 } },
+	seedling = { model = "PropSeedling", part = "HumanoidRootPart", at = { 0, 0.5, 0 }, turn = { 0, 0, 0 } },
+	seedling_held = { model = "PropSeedling", part = "UpperTorso", at = { 0, 0.2, -1.5 }, turn = { 0, 0, 0 } },
+	knitting = { model = "PropKnitting", part = "UpperTorso", at = { 0, 0.009, -1.687 }, turn = { 0, 0, 0 } },
+	toy_boat = { model = "PropToyBoat", part = "UpperTorso", at = { 0, 0.055, -1.398 }, turn = { 0, 0, 0 } },
+	sail_cloth = { model = "PropSailCloth", part = "UpperTorso", at = { 0, -1.595, -1.996 }, turn = { 0, 0, 0 } }, -- from the lap down to the ground, from a seat 1.2 high
+	pelt = { model = "PropPelt", part = "UpperTorso", at = { -0.182, -0.235, -1.5 }, turn = { 0, 0, 0 } },
+	boat_up = { model = "PropToyBoat", part = "RightHand", at = { 0, -0.605, 0 }, turn = { 180, 0, 0 } }, -- the hull in the raised hand
+	ash_staff = { model = "PropAshStaff", part = "UpperTorso", at = { 1.55, -0.57, -1.25 }, turn = { 0, 0, 0 } },
+	small_hammer = { model = "PropHammer", part = "RightHand", at = { 0, -0.15, -0.5 }, turn = { -90, 180, 0 } }, -- held near the end, the head away from the thumb
+	lap_pail = { model = "PropPail", part = "UpperTorso", at = { -0.3, -0.42, -1.55 }, turn = { 0, 0, 78 } }, -- on its side over the knees
+	pail_right = { model = "PropPail", part = "RightHand", at = { 0, -0.72, 0 }, turn = { 0, 180, 0 } },
+	plank = { box = { size = { 0.6, 0.14, 6.4 }, color = "c9a26c", wood = true }, part = "UpperTorso", at = { 1.05, 0.88, 0 }, turn = { 0, 0, 0 } },
 }
 
 return props
@@ -3784,7 +4080,7 @@ end
 
 return M
 ]=] },
-	{ where = "story", name = "NpcWorld", known = { 762764124, 1110427338, 1115376694, 1572844387, 1755456306, 1794191899, 1816153377 }, awake = [=[
+	{ where = "story", name = "NpcWorld", known = { 762764124, 1110427338, 1115376694, 1528192880, 1572844387, 1755456306, 1794191899, 1816153377 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3876,6 +4172,7 @@ local places: { [string]: Place } = {
 	["brewham.war_wood"] = at({}, 0, 0),
 	["golden_road.fields"] = at({}, 0, 0),
 	["golden_road.working_wood"] = at({}, 0, 0),
+	["axholm.yard"] = at({}, 0, 0),
 	["brewham.fenner_maltings"] = at(BREW, -24, -12),
 	["brewham.river_road_inn"] = at({ "Riverside Road", "Brewham" }, 30, -30),
 	["auramvale.guildhall"] = at({ "Merchant's Guild Hall", "Auramvale" }, 0, 8),
@@ -4116,6 +4413,53 @@ local extras: { Extra } = {
 		look = { body = "Female", face = "Proud", skin = 1, brow = 2, hair = "DutchBraids", hairDye = 6 } },
 	{ id = "br_talker_2", name = "Neighbour", role = "Brewham", place = "brewham.market", needs = "brewham.market", offset = { 0, 0, 0 }, outfit = "villager_c", barks = "brewham",
 		look = { face = "Bright", skin = 5, brow = 1, hair = "SidePart", hairDye = 2 } },
+	-- Axholm, the foresters' town: pines come in by the gate, planks, oars and masts go out. The stranger on the hall's sill says nothing, and nobody explains them.
+	{ id = "ax_splitter", name = "Plank splitter", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "brannock", barks = "axholm",
+		look = { size = { 1.05, 1.12, 1.1, 1 }, iris = Color3.fromHex("5a7f9a"), face = "Proud", skin = 2, brow = 4, hair = "SweptUndercut", hairDye = 8, beard = "OnePlait", beardDye = 8 } },
+	{ id = "ax_oarmaker", name = "Oar maker", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "axholm",
+		look = { size = { 1.02, 1.06, 1.04, 1 }, iris = Color3.fromHex("5a3a20"), body = "Female", face = "Keen", skin = 5, brow = 2, hair = "CornrowTails", hairDye = 2 } },
+	{ id = "ax_tar", name = "Tar boiler", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "brannock", race = "Dwarf", barks = "axholm",
+		look = { iris = Color3.fromHex("5a3a20"), face = "Stern", skin = 2, brow = 2, hair = "Balding", hairDye = 2, beard = "Full", beardDye = 2 } },
+	{ id = "ax_buyer", name = "Timber buyer", role = "From Dalbry", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "villager", barks = "axholm",
+		look = { size = { 1.02, 1.04, 1.04, 1 }, iris = Color3.fromHex("4a7a86"), face = "Steady", skin = 3, brow = 5, hair = "Crew", hairDye = 10, beard = "Boxed", beardDye = 10 } },
+	{ id = "ax_hauler", name = "Timber hauler", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "brannock", barks = "axholm",
+		look = { size = { 1.05, 1.12, 1.1, 1 }, iris = Color3.fromHex("5a8a5a"), body = "Female", face = "Bright", skin = 2, brow = 3, hair = "SideBraid", hairDye = 5 } },
+	{ id = "ax_cook", name = "Hall cook", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "axholm",
+		look = { size = { 1, 1.14, 1.18, 1.02 }, iris = Color3.fromHex("6a5a3a"), body = "Female", face = "Proud", skin = 3, brow = 5, hair = "CrownBraid", hairDye = 10 } },
+	{ id = "ax_guard", name = "Guard for hire", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "quilted", barks = "axholm",
+		look = { size = { 1.08, 1.12, 1.1, 1.01 }, iris = Color3.fromHex("5a3a20"), face = "Weary", skin = 5, brow = 1, hair = "Crew", hairDye = 2, beard = "Stubble", beardDye = 2 } },
+	{ id = "ax_clerk", name = "Toll clerk", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "villager", race = "HighElf", barks = "axholm",
+		look = { size = { 0.98, 1.02, 1.02, 1.02 }, iris = Color3.fromHex("4f9a86"), face = "Sly", skin = 9, brow = 4, hair = "LowTied", hairDye = 2 } },
+	{ id = "ax_furs", name = "Fur seller", role = "Down from Houlgate", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "innkeeper", race = "Aesir", barks = "axholm",
+		look = { size = { 0.96, 0.99, 1.04, 1 }, iris = Color3.fromHex("c9a24a"), body = "Female", face = "Keen", skin = 6, brow = 2, hair = "SingleBraid", hairDye = 3 } },
+	{ id = "ax_sail", name = "Sail mender", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "axholm",
+		look = { size = { 1.03, 1, 1, 1 }, iris = Color3.fromHex("5a7f9a"), body = "Female", face = "Gentle", skin = 2, brow = 4, hair = "TwinBraids", hairDye = 8 } },
+	{ id = "ax_knitter", name = "Knitter", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "axholm",
+		look = { size = { 0.93, 1.02, 1.03, 1 }, iris = Color3.fromHex("6a8aa0"), body = "Female", face = "Bright", skin = 2, brow = 5, hair = "Chignon", hairDye = 12 } },
+	{ id = "ax_raftsman", name = "Old raftsman", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "villager", barks = "axholm",
+		look = { size = { 0.96, 1.04, 1.06, 1 }, iris = Color3.fromHex("5a6a7a"), face = "Gentle", skin = 3, brow = 5, hair = "LowTied", hairDye = 12, beard = "Boxed", beardDye = 12 } },
+	{ id = "ax_planter", name = "Tree planter", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "villager", race = "WoodElf", barks = "axholm",
+		look = { size = { 1.03, 1.03, 1.03, 1 }, iris = Color3.fromHex("c4b23a"), face = "Gentle", skin = 1, brow = 3, hair = "NapeTail", hairDye = 19 } },
+	{ id = "ax_gardener_1", name = "Gardener", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "innkeeper", barks = "axholm",
+		look = { size = { 1, 1.03, 1.03, 1 }, iris = Color3.fromHex("5a3a20"), body = "Female", face = "Steady", skin = 5, brow = 2, hair = "LowBun", hairDye = 2 } },
+	{ id = "ax_gardener_2", name = "Gardener", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "villager", race = "Dwarf", barks = "axholm",
+		look = { iris = Color3.fromHex("5a6a7a"), face = "Bright", skin = 1, brow = 1, hair = "LowTied", hairDye = 6, beard = "Handlebar", beardDye = 6 } },
+	{ id = "ax_water", name = "Water carrier", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "brannock", race = "Tiefling", barks = "axholm",
+		look = { size = { 1.03, 1.08, 1.06, 1 }, iris = Color3.fromHex("e0a63c"), face = "Weary", skin = 2, brow = 1, hair = "Tousled", hairDye = 2 } },
+	{ id = "ax_stacker", name = "Wood stacker", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "brannock", race = "Orc", barks = "axholm",
+		look = { size = { 0.99, 0.95, 0.97, 0.98 }, iris = Color3.fromHex("a8701e"), body = "Female", face = "Steady", skin = 1, brow = 1, hair = "Topknot", hairDye = 2 } },
+	{ id = "ax_tinker", name = "Pedlar", role = "The wagon by the gate", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "brannock", race = "Orc", barks = "axholm",
+		look = { size = { 0.98, 0.95, 0.96, 0.98 }, iris = Color3.fromHex("a8701e"), face = "Gentle", skin = 2, brow = 1, hair = "NapeTail", hairDye = 2, beard = "Stubble", beardDye = 2 } },
+	{ id = "ax_chalk", name = "Child", role = "The wagon by the gate", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "child", race = "Orc", barks = "axholm",
+		look = { size = { 0.59, 0.63, 0.68, 0.84 }, iris = Color3.fromHex("a8701e"), face = "Bright", skin = 1, brow = 1, hair = "Pixie", hairDye = 2, tusks = 0.52 } },
+	{ id = "ax_child_1", name = "Child", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "child", barks = "axholm",
+		look = { size = { 0.7, 0.74, 0.76, 0.9 }, iris = Color3.fromHex("5a6a7a"), face = "Bright", skin = 2, brow = 4, hair = "Tousled", hairDye = 8 } },
+	{ id = "ax_child_2", name = "Child", role = "Axholm", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "child", race = "Tiefling", barks = "axholm",
+		look = { size = { 0.66, 0.73, 0.76, 0.88 }, iris = Color3.fromHex("e0a63c"), body = "Female", face = "Keen", skin = 1, brow = 1, hair = "TwinBraids", hairDye = 2 } },
+	{ id = "ax_stranger", name = "Stranger", role = "At the hall", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "brannock",
+		look = { size = { 1.05, 1, 1.02, 0.99 }, iris = Color3.fromHex("6f8f98"), face = "Weary", skin = 3, brow = 5, hair = "LowTied", hairDye = 10, beard = "Stubble", beardDye = 10 } },
+	{ id = "ax_priest", name = "Road priest", role = "On the way to Beleth", place = "axholm.yard", needs = "axholm.yard", offset = { 0, 0, 0 }, outfit = "waystation", barks = "axholm",
+		look = { iris = Color3.fromHex("5a3a20"), face = "Gentle", skin = 6, brow = 5, hair = "Buzz", hairDye = 10, beard = "Full", beardDye = 10, wears = { "RoadCoin" } } },
 	{ id = "ve_picker_1", name = "Vine worker", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "labourer", barks = "vessina",
 		look = { body = "Female", face = "Bright", skin = 4, brow = 1, hair = "Pixie", hairDye = 2 } },
 	{ id = "ve_picker_2", name = "Vine worker", role = "Vessina Sangrata", place = "vessina.vineyard", needs = "vessina.vineyard", offset = { 0, 0, 0 }, outfit = "labourer", race = "Orc", barks = "vessina",
@@ -4356,7 +4700,7 @@ local scenery: { { id: string, goneWhen: { [string]: any } } } = {
 
 return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }
 ]=] },
-	{ where = "server", name = "NpcService", known = { 67784522, 459179261, 467487847, 1128358676, 1273454699, 1512964526 }, awake = [=[
+	{ where = "server", name = "NpcService", known = { 67784522, 459179261, 467487847, 1045040003, 1128358676, 1273454699, 1512964526 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -4921,6 +5265,18 @@ local function ownFace(rig: Model, look: any)
 	end
 end
 
+-- look.tusks = how long an orc child's tusks are against a grown one's: they shrink toward their root in the lip.
+local function youngTusks(rig: Model, share: number?)
+	for _, p in ipairs(share and rig:GetDescendants() or {}) do
+		local held = share and p:IsA("BasePart") and string.find(p.Name, "Tusks", 1, true) and p:FindFirstChildOfClass("Weld")
+		if share and held then
+			local was = p.Size
+			p.Size = was * Vector3.new(1, share, share)
+			held.C0 *= CFrame.new(0, (share - 1) * was.Y / 2, (1 - share) * was.Z / 2)
+		end
+	end
+end
+
 -- Builds and dresses a standing rig. Yields (the body description loads). nil on failure.
 local function buildRig(id: string, race: string, worldLook: any, outfitId: string, creature: string?): Model?
 	local person, look = personLook(id, worldLook)
@@ -4963,6 +5319,7 @@ local function buildRig(id: string, race: string, worldLook: any, outfitId: stri
 	if shirt and person.shirt then
 		shirt.Color3 = person.shirt
 	end
+	youngTusks(rig, look and look.tusks)
 	if look and (look.brows or look.calm or look.iris) then
 		ownFace(rig, look)
 	end
@@ -6619,7 +6976,7 @@ C.WalkIn = {
 
 return C
 ]=] },
-	{ where = "ambient", name = "Barks", known = { 85621574, 259257044, 1153380278, 2018357344 }, awake = [=[
+	{ where = "ambient", name = "Barks", known = { 13801417, 85621574, 259257044, 1153380278, 2018357344 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -6705,6 +7062,34 @@ local places: { [string]: { Bark } } = {
 		{ text = "Barley's good this year. Tell the river houses we're not selling.", by = { "br_maltster", "br_cooper", "br_drinker", "wat", "br_buyer" }, canon = "new" },
 		{ text = "Evening, neighbour.", when = { flag = "brewham_friend" }, canon = "derived", src = "IX Brewham (neighbours defended at any cost)" },
 		{ text = "That's the one who brought back the fund. Pour them one.", when = { flag = "brewham_friend" }, never = { "rosamund", "br_child_1", "br_child_2" }, canon = "new" },
+	},
+
+	-- Axholm ------------------------------------------------------------------------------------------------
+	-- Nobody says what the ships are for; whoever asks the sail mender gets stitches. The stranger at the hall never speaks.
+	axholm = {
+		{ text = "Cold hands? The fire's behind the hall. It's always lit.", never = { "ax_child_1", "ax_child_2", "ax_chalk" }, canon = "derived", src = "IX Axholm (the northern frontier)" },
+		{ text = "Cloven bends. Sawn breaks. Ask any plank.", by = { "ax_splitter" }, canon = "derived", src = "IX Axholm (pines felled for Dalbry's shipyards)" },
+		{ text = "Every oar I make has a partner. I never see them again.", by = { "ax_oarmaker" }, canon = "new" },
+		{ text = "Stand upwind, friend. You'll want to wear that again.", by = { "ax_tar" }, canon = "new" },
+		{ text = "Hear that? That one rings. That one goes to Dalbry.", by = { "ax_buyer" }, canon = "derived", src = "IX Axholm (pines felled for Dalbry's shipyards)" },
+		{ text = "Pines in by the gate, planks out by the gate. That's my day.", by = { "ax_hauler" }, canon = "new" },
+		{ text = "Work the timber, eat at the hall. Nobody asks for your name first.", by = { "ax_cook" }, canon = "new" },
+		{ text = "I'm paid by the month. This month I like the town.", by = { "ax_guard" }, canon = "derived", src = "IX The northern frontier (its lords hire strangers)" },
+		{ text = "Three seals or it stays here. Houlgate's, Dalbry's and ours.", by = { "ax_clerk" }, canon = "derived", src = "IX The northern frontier" },
+		{ text = "Fox, marten, beaver, hare. Don't ask me for wolf.", by = { "ax_furs" }, canon = "derived", src = "IX The northern frontier (wolves are holy)" },
+		{ text = "Two hundred and six. Don't talk to me. Two hundred and seven.", by = { "ax_sail" }, canon = "new" },
+		{ text = "If it has pines on the hem, it came off these needles.", by = { "ax_knitter" }, canon = "new" },
+		{ text = "Forty years on the river. My boats are smaller now.", by = { "ax_raftsman" }, canon = "new" },
+		{ text = "One out by the gate, one in the ground. I'm still behind.", by = { "ax_planter" }, canon = "new" },
+		{ text = "Everything we eat has to fit inside the palisade.", by = { "ax_gardener_1" }, canon = "new" },
+		{ text = "If you see a hen in here, you didn't.", by = { "ax_gardener_2" }, canon = "new" },
+		{ text = "Fire, tar and dry wood. Somebody has to carry the water.", by = { "ax_water" }, canon = "new" },
+		{ text = "Thirty stacks. Winter always finds the thirty-first.", by = { "ax_stacker" }, canon = "new" },
+		{ text = "Holes in pots I can mend. Bring me the pot, not the story.", by = { "ax_tinker" }, canon = "derived", src = "VIII Orcs (the Dum'Un)" },
+		{ text = "Stay there. I'm drawing you. Smaller.", by = { "ax_chalk" }, canon = "new" },
+		{ text = "My uncle's on the river. This one's going all the way to the sea!", by = { "ax_child_1" }, canon = "new" },
+		{ text = "You can't catch me. Nobody can. Try.", by = { "ax_child_2" }, canon = "new" },
+		{ text = "The road wears out faster from here on. So I walk it slowly.", by = { "ax_priest" }, canon = "derived", src = "IX The Gilded Path (the Viatic look after the road)" },
 	},
 
 	-- Auramvale ---------------------------------------------------------------------------------------------
@@ -6857,7 +7242,7 @@ local places: { [string]: { Bark } } = {
 
 return { rules = rules, places = places }
 ]=] },
-	{ where = "story", name = "NpcOutfits", known = { 149616048, 908993735, 937281174, 1272775172, 1374487949, 1484653613, 1931766191 }, awake = [=[
+	{ where = "story", name = "NpcOutfits", known = { 149616048, 610001169, 908993735, 937281174, 1272775172, 1374487949, 1484653613, 1931766191 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -7177,7 +7562,7 @@ local gear: { [string]: { Piece } } = {
 	-- straw hat, a bag of seed at the belt
 	hh_farmhand = worn({ { model = "NpcFarmhandHat", part = "Head" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
 	-- a checked neckcloth each, his mustard, hers madder; hide sewn over his worn elbows
-	hh_talker_1 = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcVillageCuff", part = "LowerArm" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
+	hh_talker_1 = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, both("NpcVillageCuff", "LowerArm"), shoes),
 	hh_talker_2 = { { model = "NpcVillageTwo", part = "UpperTorso" }, { model = "NpcBuyerSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
 	hh_oldman = worn({ { model = "NpcFarmhandHat", part = "Head" } }, shoes),
 	-- somebody's red scarf over the hair
@@ -7208,7 +7593,7 @@ local gear: { [string]: { Piece } } = {
 	-- wound scarf, a brush and a sponge at the apron: a kettle is scoured before it is filled
 	br_brewer = worn({ { model = "NpcCoinlayerScarf", part = "Head" }, { model = "NpcAsWashApron", part = "LowerTorso", apron = true, cuts = BENT } }, shoes),
 	br_roller = worn({ { model = "NpcPaverBelt", part = "LowerTorso" } }, shoes),
-	br_cask_1 = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcVillageCuff", part = "LowerArm" } }, shoes),
+	br_cask_1 = worn({ { model = "NpcVillage", part = "UpperTorso" } }, both("NpcVillageCuff", "LowerArm"), shoes),
 	br_cask_2 = worn({ { model = "NpcTerraceBelt", part = "LowerTorso" } }, shoes),
 	-- hat with a feather and the belt with the bell
 	br_carter = worn({ { model = "NpcCarterHat", part = "Head" }, { model = "NpcCarterBelt", part = "LowerTorso" } }, shoes),
@@ -7223,6 +7608,33 @@ local gear: { [string]: { Piece } } = {
 	br_elder_2 = { { model = "NpcNeighbour", part = "UpperTorso" }, { model = "NpcNeighbourSkirt", part = "LowerTorso", skirt = true, cuts = BENT } },
 	br_talker_1 = { { model = "NpcMarketSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
 	br_talker_2 = worn({ { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
+	-- Axholm, the foresters' town: a felling wedge on a cord for whoever works the timber, pines woven into every hem
+	ax_splitter = worn({ { model = "NpcAx", part = "UpperTorso" }, { model = "NpcTiSawBelt", part = "LowerTorso" } }, shoes),
+	ax_oarmaker = worn({ { model = "NpcAx", part = "UpperTorso" }, { model = "NpcTiPeelApron", part = "LowerTorso", apron = true, cuts = BENT } }, shoes),
+	ax_tar = worn({ { model = "NpcFoStackCap", part = "Head" }, { model = "NpcAx", part = "UpperTorso" }, { model = "NpcAxTarApron", part = "LowerTorso", apron = true, cuts = { "Work" } } }, both("NpcFoRakeCuff", "LowerArm"), shoes),
+	ax_buyer = worn({ { model = "NpcMenderCap", part = "Head" }, { model = "NpcMenderBelt", part = "LowerTorso" } }, shoes),
+	ax_hauler = worn({ { model = "NpcAx", part = "UpperTorso" }, { model = "NpcTiRoll", part = "UpperTorso" }, { model = "NpcTiRollBelt", part = "LowerTorso" } }, shoes),
+	ax_cook = { { model = "NpcAxStrapTwo", part = "UpperTorso" }, { model = "NpcAxSkirtTwo", part = "LowerTorso", skirt = true, cuts = { "Work" } } },
+	ax_guard = worn({ { model = "NpcAxCap", part = "Head" }, { model = "NpcAxFur", part = "UpperTorso" }, { model = "NpcTerraceBelt", part = "LowerTorso" } }, shoes),
+	-- the red sash of the toll: three lead seals, for Houlgate, Dalbry and Axholm
+	ax_clerk = worn({ { model = "NpcAuBookHat", part = "Head" }, { model = "NpcAxToll", part = "UpperTorso" }, { model = "NpcStudentBelt", part = "LowerTorso" } }, shoes),
+	ax_furs = { { model = "NpcAxCap", part = "Head" }, { model = "NpcAxFur", part = "UpperTorso" }, { model = "NpcNeighbourSkirt", part = "LowerTorso", skirt = true, cuts = BENT } },
+	ax_sail = { { model = "NpcAxStrap", part = "UpperTorso" }, { model = "NpcAxSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
+	ax_knitter = { { model = "NpcAxKnitSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
+	-- still the river crew's red neckcloth
+	ax_raftsman = worn({ { model = "NpcTiSawCap", part = "Head" }, { model = "NpcTi", part = "UpperTorso" }, { model = "NpcAxHem", part = "LowerTorso", apron = true, cuts = { "Sit" } } }, shoes),
+	ax_planter = worn({ { model = "NpcAx", part = "UpperTorso" }, { model = "NpcAxSeedBelt", part = "LowerTorso" } }, shoes),
+	ax_gardener_1 = { { model = "NpcAxFeltCap", part = "Head" }, { model = "NpcAxShawl", part = "UpperTorso" }, { model = "NpcAxGardenSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" } } },
+	ax_gardener_2 = worn({ { model = "NpcAxFlapCap", part = "Head" }, { model = "NpcAxHemTwo", part = "LowerTorso", apron = true, cuts = { "Work" } } }, shoes),
+	ax_water = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcAxHem", part = "LowerTorso", apron = true, cuts = { "Sit" } } }, both("NpcVillageCuff", "LowerArm"), shoes),
+	ax_stacker = worn({ { model = "NpcFoStack", part = "UpperTorso" }, { model = "NpcPaverBelt", part = "LowerTorso" } }, shoes),
+	ax_tinker = worn({ { model = "NpcCarter", part = "UpperTorso" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
+	ax_chalk = worn({ { model = "NpcSefaScarf", part = "Head" } }, shoes),
+	ax_child_1 = worn({ { model = "NpcAxKidCap", part = "Head" } }, shoes),
+	ax_child_2 = worn({ { model = "NpcSummerSkirt", part = "LowerTorso", skirt = true } }, shoes),
+	-- the sea has dried on the cloak and the boots; nobody here says a word about it
+	ax_stranger = worn({ { model = "NpcAxSeaCloak", part = "UpperTorso" } }, both("NpcAxSeaBoot", "LowerLeg"), shoes),
+	ax_priest = worn({ { model = "NpcPriest", part = "UpperTorso" }, { model = "NpcPriestRobe", part = "LowerTorso", skirt = true, cuts = { "Sit" } } }, shoes),
 	-- the golden road: waystations, crew, travellers -----------------------------------------------------------------------
 	-- red collar, the guest book with a ribbon for every priest not back yet
 	hild = worn({ { model = "NpcHild", part = "UpperTorso" }, { model = "NpcHildRobe", part = "LowerTorso", skirt = true } }, shoes),
@@ -7348,6 +7760,29 @@ local drawn: { [string]: Drawn } = {
 	br_elder_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7a6a80"), legs = "PlaindayLegs" },
 	br_talker_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("a85c4a"), legs = "PlaindayLegs" },
 	br_talker_2 = { shirt = "SundayShirt", legs = "SundayLegs" },
+	ax_splitter = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("9aa58c"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5e4a38") },
+	ax_oarmaker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e6d8b4"), legs = "PlainWool", legsDye = Color3.fromHex("5c6874") },
+	ax_tar = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a7f70"), legs = "LeatherBreeches", legsDye = Color3.fromHex("40362e") },
+	ax_buyer = { shirt = "JumperShirt", legs = "JumperLegs" },
+	ax_hauler = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("7f8f98"), legs = "PlainCord", legsDye = Color3.fromHex("7a5a40") },
+	ax_cook = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("efe6d2"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
+	ax_guard = { shirt = "QuiltedShirt", shirtDye = Color3.fromHex("9c9484"), legs = "PaddedHose", legsDye = Color3.fromHex("4e4a42") },
+	ax_clerk = { shirt = "SundayShirt", legs = "SundayLegs" },
+	ax_furs = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8c5a48"), legs = "PaddedHose", legsDye = Color3.fromHex("4a403a") },
+	ax_sail = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e8dcc0"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
+	ax_knitter = { shirt = "ShawlShirt", shirtDye = Color3.fromHex("c68a78"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
+	ax_raftsman = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b7b09c"), legs = "PlainCord", legsDye = Color3.fromHex("7a5a40") },
+	ax_planter = { shirt = "HedgelaneShirt", legs = "HedgelaneLegs" },
+	ax_gardener_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("a88a5c"), legs = "PaddedHose", legsDye = Color3.fromHex("5a5246") },
+	ax_gardener_2 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8a6c50"), legs = "PlainCord", legsDye = Color3.fromHex("6a5a48") },
+	ax_water = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("b7b09c"), legs = "LeatherBreeches", legsDye = Color3.fromHex("5a4a3c") },
+	ax_stacker = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("a85c44"), legs = "PlainCanvas", legsDye = Color3.fromHex("6a6450") },
+	ax_tinker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("c08a5c"), legs = "MuleteerLegs" },
+	ax_chalk = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("d8b070"), legs = "HandmeLegs" },
+	ax_child_1 = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("c0a060"), legs = "HandmeLegs" },
+	ax_child_2 = { shirt = "JumperShirt", legs = "PaddedHose", legsDye = Color3.fromHex("6a5e4c") },
+	ax_stranger = { shirt = "TownWoolShirt", shirtDye = Color3.fromHex("8e8674"), legs = "PlainWool", legsDye = Color3.fromHex("6a6e70") },
+	ax_priest = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
 	hild = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
 	perrin = { shirt = "LinenShirt", shirtDye = Color3.fromHex("e2d8c2"), legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5a44") },
 	berit = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
@@ -9058,12 +9493,12 @@ return {
 	} },
 }
 ]=] },
-	{ where = "shared", name = "LifeCraftThree", known = { 277383155, 1467466314 }, fresh = true, awake = [=[
+	{ where = "shared", name = "LifeCraftThree", known = { 161049567, 277383155, 1467466314 }, fresh = true, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
 --!strict
--- Purpose: work with tools as it was solved (hammer, mallet, broom, rake, coin and trowel, in every town; the brewers' vat and grain): where the body, the hands and the tool are at every moment. Made by
+-- Purpose: work with tools as it was solved (hammer, mallet, broom, rake, coin and trowel, in every town; the brewers' vat and grain; Axholm's yard and garden): where the body, the hands and the tool are at every moment. Made by
 --   tools/build_life_craft.py: never edit by hand. In four modules, because Roblox refuses a script of 200,000 characters or more.
 -- Dependencies: none (pure data); read it through LifeCraft. LifeActs unfolds it into keys. Studs and degrees, x right, y up from the ground, z back, from the spot they stand on.
 -- Public API: LifeCraftThree[act] = { every, tools, free = hands that hold nothing (R, L)?, keys = { { at, W 3, N 3, RS 2, RE, LS 2, LE, RH 3, RK, RA, LH 3, LK, LA,
@@ -9275,6 +9710,199 @@ return {
 		{ 4.1, -31.6, 3.4, 11, -8, 24, 0, 63.4, 96.9, 0.1, 58.3, -48.2, 0.1, 3.5, 0, 8, -25.6, 22.2, 23.8, 0, -6, -23.3, -0.5, 0, 0, -0.64, 2.64, -0.49, -0.47, 2.03, -1.32, -0.19, -0.6, -2.6, -0.98, 0, -0.21, -0.17, 0.58, 0.8, -0.19, 1.09, -2.6, -0.98, 0, -0.21, -0.17, 0.58, 0.8, -0.56, 2.34, -0.89, -0.98, 0, -0.21, -0.17, 0.58, 0.8 },
 		{ 4.3, -34.8, 1.9, 10.5, -8, 24, 0, 63.9, 96.5, 0.1, 60.3, -50.4, 0.1, 3.5, 0, 8, -25.6, 22.2, 23.8, 0, -6, -23.3, -0.5, 0, 0, -0.64, 2.61, -0.54, -0.36, 2, -1.35, 0.07, -0.6, -2.63, -0.95, 0, -0.32, -0.26, 0.58, 0.77, 0.07, 1.04, -2.63, -0.95, 0, -0.32, -0.26, 0.58, 0.77, -0.49, 2.29, -0.97, -0.95, 0, -0.32, -0.26, 0.58, 0.77 },
 		{ 4.4, -30.2, -3.5, 13, -8, 2, 0, 64.1, 96.9, 0.1, 57.4, -47.3, 0, 3.5, 0, 8, -25.6, 22.2, 23.8, 0, -6, -23.3, -0.5, 0, 0, -0.64, 2.61, -0.54, -0.35, 2, -1.35, 0.11, -0.6, -2.63, -0.94, 0, -0.34, -0.27, 0.58, 0.77, 0.11, 1.04, -2.63, -0.94, 0, -0.34, -0.27, 0.58, 0.77, -0.48, 2.28, -0.98, -0.94, 0, -0.34, -0.27, 0.58, 0.77 },
+	} },
+	shave = { every = 8.8, tools = { "drawknife" }, keys = {
+		{ 0, -20.5, 0, 0, -10, 0, 0, 87.8, 33, 6.6, 87.9, -33, 6.3, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.61, 3.12, -2.06, -0.61, 3.12, -2.06, 0, 3.1, -2.2, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 0.2, -16.6, 0, 0, -10.4, 0, 0, 84.7, 33, 2.7, 84.8, -33, 2.6, 0.8, 0, 8, -23.9, 23.2, 24.6, 0, -6, -25.2, 0.6, 0, 0, 0.61, 3.12, -1.96, -0.61, 3.12, -1.96, 0, 3.1, -2.1, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 0.4, -8.3, 0, 0, -11.3, 0, 0, 67.2, 34.2, 15.4, 67.3, -34.2, 15.2, -0.7, 0, 8, -21.1, 21.8, 23.1, 0, -6, -22.5, -0.6, 0, 0, 0.61, 3.12, -1.73, -0.61, 3.12, -1.73, 0, 3.1, -1.87, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 0.7, -5.1, 0, 0, -12.6, 0, 0, 29.5, 42, 67.1, 29.5, -42, 67.1, -3.4, 0, 8, -15.7, 19.2, 20.4, 0, -6, -17.5, -2.9, 0, 0, 0.61, 3.12, -1.36, -0.61, 3.12, -1.36, 0, 3.1, -1.5, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 0.9, -3.8, 0, 0, -13, 0, 0, 22.3, 44.6, 74.5, 22.3, -44.6, 74.5, -4.4, 0, 8, -13.9, 18.3, 19.5, 0, -6, -15.8, -3.7, 0, 0, 0.61, 3.12, -1.26, -0.61, 3.12, -1.26, 0, 3.1, -1.4, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 1, -4.9, 0, 0, -12.8, 0, 0, 26.7, 43.4, 75.6, 26.7, -43.4, 75.6, -3.8, 0, 8, -15, 18.8, 20, 0, -6, -16.8, -3.2, 0, 0, 0.61, 3.2, -1.32, -0.61, 3.2, -1.32, 0, 3.18, -1.46, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 1.2, -11.3, 0, 0, -11.5, 0, 0, 50.4, 37.6, 58.4, 50.4, -37.6, 58.4, -1.1, 0, 8, -20.3, 21.4, 22.7, 0, -6, -21.7, -1, 0, 0, 0.61, 3.28, -1.66, -0.61, 3.28, -1.66, 0, 3.26, -1.8, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 1.4, -18.6, 0, 0, -10.2, 0, 0, 77.6, 33.7, 25.1, 77.6, -33.7, 25.1, 1, 0, 8, -24.4, 23.4, 24.9, 0, -6, -25.6, 0.8, 0, 0, 0.61, 3.2, -2, -0.61, 3.2, -2, 0, 3.18, -2.14, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 1.5, -20.8, 0, 0, -10, 0, 0, 84.7, 33.1, 12.6, 84.7, -33.1, 12.6, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.61, 3.12, -2.06, -0.61, 3.12, -2.06, 0, 3.1, -2.2, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 1.7, -16.6, 0, 0, -10.4, 0, 0, 83.5, 33, 5, 83.5, -33, 5, 0.8, 0, 8, -23.9, 23.2, 24.6, 0, -6, -25.2, 0.6, 0, 0, 0.61, 3.12, -1.96, -0.61, 3.12, -1.96, 0, 3.1, -2.1, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 2, -7.6, 0, 0, -11.7, 0, 0, 48.6, 36.8, 44.1, 48.6, -36.8, 44.1, -1.6, 0, 8, -19.3, 20.9, 22.2, 0, -6, -20.8, -1.4, 0, 0, 0.61, 3.12, -1.6, -0.61, 3.12, -1.6, 0, 3.1, -1.73, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 2.3, -4.1, 0, 0, -12.9, 0, 0, 24.3, 43.8, 72.4, 24.3, -43.8, 72.4, -4.1, 0, 8, -14.4, 18.5, 19.8, 0, -6, -16.3, -3.4, 0, 0, 0.61, 3.12, -1.29, -0.61, 3.12, -1.29, 0, 3.1, -1.43, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 2.4, -3.8, 0, 0, -13, 0, 0, 22.3, 44.6, 74.5, 22.3, -44.6, 74.5, -4.4, 0, 8, -13.9, 18.3, 19.5, 0, -6, -15.8, -3.7, 0, 0, 0.61, 3.12, -1.26, -0.61, 3.12, -1.26, 0, 3.1, -1.4, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 2.5, -4.9, 0, 0, -12.8, 0, 0, 26.7, 43.4, 75.6, 26.7, -43.4, 75.6, -3.8, 0, 8, -15, 18.8, 20, 0, -6, -16.8, -3.2, 0, 0, 0.61, 3.2, -1.32, -0.61, 3.2, -1.32, 0, 3.18, -1.46, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 2.7, -11.3, 0, 0, -11.5, 0, 0, 50.4, 37.6, 58.4, 50.4, -37.6, 58.4, -1.1, 0, 8, -20.3, 21.4, 22.7, 0, -6, -21.7, -1, 0, 0, 0.61, 3.28, -1.66, -0.61, 3.28, -1.66, 0, 3.26, -1.8, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 2.9, -18.6, 0, 0, -10.2, 0, 0, 77.6, 33.7, 25.1, 77.6, -33.7, 25.1, 1, 0, 8, -24.4, 23.4, 24.9, 0, -6, -25.6, 0.8, 0, 0, 0.61, 3.2, -2, -0.61, 3.2, -2, 0, 3.18, -2.14, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 3, -20.8, 0, 0, -10, 0, 0, 84.7, 33.1, 12.6, 84.7, -33.1, 12.6, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.61, 3.12, -2.06, -0.61, 3.12, -2.06, 0, 3.1, -2.2, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 3.2, -16.6, 0, 0, -10.4, 0, 0, 83.5, 33, 5, 83.5, -33, 5, 0.8, 0, 8, -23.9, 23.2, 24.6, 0, -6, -25.2, 0.6, 0, 0, 0.61, 3.12, -1.96, -0.61, 3.12, -1.96, 0, 3.1, -2.1, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 3.5, -7.6, 0, 0, -11.7, 0, 0, 48.6, 36.8, 44.1, 48.6, -36.8, 44.1, -1.6, 0, 8, -19.3, 20.9, 22.2, 0, -6, -20.8, -1.4, 0, 0, 0.61, 3.12, -1.6, -0.61, 3.12, -1.6, 0, 3.1, -1.73, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 3.8, -4.1, 0, 0, -12.9, 0, 0, 24.3, 43.8, 72.4, 24.3, -43.8, 72.4, -4.1, 0, 8, -14.4, 18.5, 19.8, 0, -6, -16.3, -3.4, 0, 0, 0.61, 3.12, -1.29, -0.61, 3.12, -1.29, 0, 3.1, -1.43, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 3.9, -3.8, 0, 0, -13, 0, 0, 22.3, 44.6, 74.5, 22.3, -44.6, 74.5, -4.4, 0, 8, -13.9, 18.3, 19.5, 0, -6, -15.8, -3.7, 0, 0, 0.61, 3.12, -1.26, -0.61, 3.12, -1.26, 0, 3.1, -1.4, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 4, -4.9, 0, 0, -12.8, 0, 0, 26.7, 43.4, 75.6, 26.7, -43.4, 75.6, -3.8, 0, 8, -15, 18.8, 20, 0, -6, -16.8, -3.2, 0, 0, 0.61, 3.2, -1.32, -0.61, 3.2, -1.32, 0, 3.18, -1.46, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 4.2, -11.3, 0, 0, -11.5, 0, 0, 50.4, 37.6, 58.4, 50.4, -37.6, 58.4, -1.1, 0, 8, -20.3, 21.4, 22.7, 0, -6, -21.7, -1, 0, 0, 0.61, 3.28, -1.66, -0.61, 3.28, -1.66, 0, 3.26, -1.8, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 4.4, -18.6, 0, 0, -10.2, 0, 0, 77.6, 33.7, 25.1, 77.6, -33.7, 25.1, 1, 0, 8, -24.4, 23.4, 24.9, 0, -6, -25.6, 0.8, 0, 0, 0.61, 3.2, -2, -0.61, 3.2, -2, 0, 3.18, -2.14, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 4.5, -20.8, 0, 0, -10, 0, 0, 84.7, 33.1, 12.6, 84.7, -33.1, 12.6, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.61, 3.12, -2.06, -0.61, 3.12, -2.06, 0, 3.1, -2.2, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 4.7, -16.6, 0, 0, -10.4, 0, 0, 83.5, 33, 5, 83.5, -33, 5, 0.8, 0, 8, -23.9, 23.2, 24.6, 0, -6, -25.2, 0.6, 0, 0, 0.61, 3.12, -1.96, -0.61, 3.12, -1.96, 0, 3.1, -2.1, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 5, -7.6, 0, 0, -11.7, 0, 0, 48.6, 36.8, 44.1, 48.6, -36.8, 44.1, -1.6, 0, 8, -19.3, 20.9, 22.2, 0, -6, -20.8, -1.4, 0, 0, 0.61, 3.12, -1.6, -0.61, 3.12, -1.6, 0, 3.1, -1.73, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 5.3, -4.1, 0, 0, -12.9, 0, 0, 24.3, 43.8, 72.4, 24.3, -43.8, 72.4, -4.1, 0, 8, -14.4, 18.5, 19.8, 0, -6, -16.3, -3.4, 0, 0, 0.61, 3.12, -1.29, -0.61, 3.12, -1.29, 0, 3.1, -1.43, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 5.4, -3.8, 0, 0, -13, 0, 0, 22.3, 44.6, 74.5, 22.3, -44.6, 74.5, -4.4, 0, 8, -13.9, 18.3, 19.5, 0, -6, -15.8, -3.7, 0, 0, 0.61, 3.12, -1.26, -0.61, 3.12, -1.26, 0, 3.1, -1.4, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 5.5, -4.9, 0, 0, -12.8, 0, 0, 26.7, 43.4, 75.6, 26.7, -43.4, 75.6, -3.8, 0, 8, -15, 18.8, 20, 0, -6, -16.8, -3.2, 0, 0, 0.61, 3.2, -1.32, -0.61, 3.2, -1.32, 0, 3.18, -1.46, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 5.7, -11.3, 0, 0, -11.5, 0, 0, 50.4, 37.6, 58.4, 50.4, -37.6, 58.4, -1.1, 0, 8, -20.3, 21.4, 22.7, 0, -6, -21.7, -1, 0, 0, 0.61, 3.28, -1.66, -0.61, 3.28, -1.66, 0, 3.26, -1.8, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 5.9, -18.6, 0, 0, -10.2, 0, 0, 77.6, 33.7, 25.1, 77.6, -33.7, 25.1, 1, 0, 8, -24.4, 23.4, 24.9, 0, -6, -25.6, 0.8, 0, 0, 0.61, 3.2, -2, -0.61, 3.2, -2, 0, 3.18, -2.14, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 6, -20.8, 0, 0, -10, 0, 0, 84.7, 33.1, 12.6, 84.7, -33.1, 12.6, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.61, 3.12, -2.06, -0.61, 3.12, -2.06, 0, 3.1, -2.2, 1, 0, 0, 0, 0.98, -0.17 },
+		{ 6.1, -18, -0.1, 0, -9.8, 0.1, 0, 83.4, 32.9, 8.1, 83.6, -33.1, 7.8, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.61, 3.12, -1.99, -0.6, 3.12, -1.99, 0.01, 3.1, -2.13, 1, 0, 0, 0, 0.99, -0.12 },
+		{ 6.3, -8.6, 0, 0, -8.7, 2.6, 0, 51.1, 35.1, 40.9, 53.8, -37.1, 36.6, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.64, 3.09, -1.64, -0.58, 3.09, -1.64, 0.03, 3.11, -1.78, 1, 0, 0, 0, 0.98, 0.19 },
+		{ 6.4, -7.7, 0, 0, -8.2, 4.4, 0, 36.2, 38, 60.6, 38.9, -41, 56.5, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.66, 3.07, -1.49, -0.56, 3.07, -1.49, 0.04, 3.12, -1.62, 1, 0, 0, 0, 0.95, 0.32 },
+		{ 6.5, -7.6, 0, 0, -8, 5.6, 0, 30.4, 39.6, 67.8, 33.4, -42.9, 63.6, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.66, 3.07, -1.42, -0.56, 3.07, -1.42, 0.05, 3.12, -1.55, 1, 0, 0, 0, 0.93, 0.37 },
+		{ 7.2, -8, 0, 0, -8, 1.4, 0, 30, 39.8, 69, 32.9, -43.1, 64.9, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.66, 3.07, -1.42, -0.56, 3.07, -1.42, 0.05, 3.12, -1.55, 1, 0, 0, 0, 0.93, 0.37 },
+		{ 8, -8, 0, 0, -8, -6, 0, 30, 39.8, 69, 32.9, -43.1, 64.9, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.66, 3.07, -1.42, -0.56, 3.07, -1.42, 0.05, 3.12, -1.55, 1, 0, 0, 0, 0.93, 0.37 },
+		{ 8.3, -8, 0, 0, -8, -4, 0, 30, 39.8, 69, 32.9, -43.1, 64.9, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.66, 3.07, -1.42, -0.56, 3.07, -1.42, 0.05, 3.12, -1.55, 1, 0, 0, 0, 0.93, 0.37 },
+		{ 8.4, -9.1, 0, 0, -8.2, -2.5, 0, 34.5, 38.7, 65.2, 37.1, -41.6, 61.4, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.66, 3.07, -1.49, -0.56, 3.07, -1.49, 0.04, 3.12, -1.62, 1, 0, 0, 0, 0.95, 0.32 },
+		{ 8.7, -19, 0, 0, -9.8, 0.1, 0, 76.4, 33.4, 22.7, 77.1, -33.7, 21.5, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.61, 3.12, -1.99, -0.6, 3.12, -1.99, 0.01, 3.1, -2.13, 1, 0, 0, 0, 0.99, -0.12 },
+		{ 8.8, -20.7, 0, 0, -10, 0, 0, 85, 33.1, 12, 85.3, -33.1, 11.5, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.61, 3.12, -2.06, -0.61, 3.12, -2.06, 0, 3.1, -2.2, 1, 0, 0, 0, 0.98, -0.17 },
+	} },
+	tar = { every = 7.2, tools = { "tar_paddle" }, free = "L", keys = {
+		{ 0, -6, -1.2, 0, -8, 8, 0, 36.6, 43, 64.3, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 1.02, 2.49, -1.24, 0, 0, 0, 1.13, 2.84, -0.98, 0.96, -0.29, 0, 0.24, 0.78, 0.58 },
+		{ 0.6, -4.7, -2.6, 0, -8, 4, 0, 22.7, 52, 86.2, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.97, 2.56, -1.06, 0, 0, 0, 1.12, 2.92, -0.84, 0.93, -0.36, 0, 0.32, 0.81, 0.49 },
+		{ 1.1, -4.6, -4.7, 0, -8, -2.7, 0, 35, 56, 63.8, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.83, 2.5, -1.09, 0, 0, 0, 1.02, 2.85, -0.88, 0.88, -0.47, 0, 0.42, 0.78, 0.46 },
+		{ 1.6, -6, -2.3, 0, -8, -7.5, 0, 67.2, 54.2, 5.8, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.68, 2.39, -1.26, 0, 0, 0, 0.89, 2.72, -1.03, 0.85, -0.53, 0, 0.46, 0.73, 0.5 },
+		{ 2.1, -8.3, 6.3, 0, -8, -6.9, 0, 70.7, 46.5, 0.2, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.65, 2.32, -1.46, 0, 0, 0, 0.84, 2.63, -1.21, 0.85, -0.53, 0, 0.43, 0.7, 0.57 },
+		{ 2.6, -8.9, 7.4, -0.1, -8, -1.4, 0, 72.1, 39.6, 0.3, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.77, 2.32, -1.55, 0, 0, 0, 0.92, 2.63, -1.27, 0.89, -0.45, 0, 0.35, 0.7, 0.62 },
+		{ 3.1, -7.5, 1.1, 0, -6.8, 5.7, 0, 72.6, 39.1, 0.7, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.93, 2.39, -1.45, 0, 0, 0, 1.05, 2.72, -1.17, 0.94, -0.34, 0, 0.27, 0.73, 0.63 },
+		{ 3.4, -6.2, -3.5, 0, 5.3, 12.7, 0, 59.5, 41.5, 25.2, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 1, 2.45, -1.33, 0, 0, 0, 1.11, 2.79, -1.06, 0.95, -0.3, 0, 0.24, 0.76, 0.6 },
+		{ 3.7, -5.7, -1.5, 0, 14, 16, 0, 32.9, 44.4, 70.6, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 1.02, 2.51, -1.2, 0, 0, 0, 1.13, 2.87, -0.95, 0.96, -0.29, 0, 0.24, 0.79, 0.56 },
+		{ 4.3, -4.6, -3, 0, 14, 16, 0, 23.4, 53.2, 84.7, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.95, 2.55, -1.05, 0, 0, 0, 1.1, 2.92, -0.84, 0.92, -0.38, 0, 0.34, 0.81, 0.48 },
+		{ 4.9, -4.9, -5.2, 0, 14, 16, 0, 46.7, 56, 43.1, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.76, 2.45, -1.14, 0, 0, 0, 0.96, 2.8, -0.93, 0.86, -0.5, 0, 0.44, 0.76, 0.47 },
+		{ 5.2, -6, -2.3, 0, 5.3, 6.7, 0, 67.2, 54.2, 5.8, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.68, 2.39, -1.26, 0, 0, 0, 0.89, 2.72, -1.03, 0.85, -0.53, 0, 0.46, 0.73, 0.5 },
+		{ 5.5, -7.5, 3.6, 0, -6.8, -6.6, 0, 70.2, 49.9, 0.3, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.64, 2.34, -1.39, 0, 0, 0, 0.84, 2.66, -1.14, 0.84, -0.54, 0, 0.45, 0.71, 0.54 },
+		{ 6.1, -9, 7.8, -0.1, -8, -2.7, 0, 71.9, 40.6, 0.2, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.73, 2.31, -1.55, 0, 0, 0, 0.9, 2.62, -1.27, 0.88, -0.47, 0, 0.37, 0.7, 0.62 },
+		{ 6.6, -7.9, 2.8, 0, -8, 4, 0, 72.6, 38.6, 0.5, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.9, 2.37, -1.49, 0, 0, 0, 1.03, 2.69, -1.2, 0.93, -0.36, 0, 0.28, 0.72, 0.63 },
+		{ 6.9, -6.6, -2.7, 0, -8, 6.9, 0, 71, 40.7, 4.2, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 0.98, 2.43, -1.37, 0, 0, 0, 1.09, 2.77, -1.1, 0.95, -0.31, 0, 0.25, 0.75, 0.61 },
+		{ 7.2, -5.9, -1.8, 0, -8, 8, 0, 38.3, 43, 61.6, -12, -22, 48, 5.6, 0, 8, -28.2, 22.6, 24.5, 0, -7, -27.1, 2.5, 0, 0, 1.02, 2.49, -1.24, 0, 0, 0, 1.13, 2.84, -0.98, 0.96, -0.29, 0, 0.24, 0.78, 0.58 },
+	} },
+	plant = { every = 9.2, tools = { "seedling" }, keys = {
+		{ 0, -31.4, -1.4, 3.3, -12, -6, 0, 63.2, 75.4, 0.2, -4.6, 4.6, 98.3, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.39, 1.57, -1.05, -1.51, 1.57, -1.05, -0.95, 1.55, -1.15, 1, 0, 0, 0, 1, 0 },
+		{ 0.2, -26.9, -4, 2.4, -12, -6, 0, 64, 75.4, 0.3, -7.8, 5.3, 101.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.35, 1.67, -1.07, -1.47, 1.67, -1.07, -0.91, 1.65, -1.17, 1, 0, 0, 0, 1, 0 },
+		{ 0.6, -14.5, -13.3, 0.1, -12, -6, 0, 68.7, 73.8, 2.6, -15.4, 7, 115.5, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.2, 2.04, -1.14, -1.32, 2.04, -1.14, -0.76, 2.02, -1.24, 1, 0, 0, 0, 1, 0 },
+		{ 0.8, -13.3, -14.2, -0.1, -12, -6, 0, 67.7, 72.5, 4.9, -15.8, 5, 116, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.16, 2.07, -1.16, -1.28, 2.07, -1.16, -0.72, 2.05, -1.26, 1, 0, 0, 0, 1, 0 },
+		{ 1.1, -11.5, -12.9, -0.3, -12, -6, 0, 48.2, 59.8, 36.2, -8.2, -17.2, 107.5, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.18, 2.04, -1.27, -0.94, 2.04, -1.27, -0.38, 2.02, -1.38, 1, 0, 0, 0, 1, 0 },
+		{ 1.4, -13.8, -7, -0.1, -12, -6, 0, 32.9, 44.2, 62.9, 12.5, -34.9, 89.8, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.53, 2.02, -1.39, -0.59, 2.02, -1.39, -0.03, 2, -1.49, 1, 0, 0, 0, 1, 0 },
+		{ 2.7, -13.8, -5.6, 0, -12, -6, 0, 31, 42, 65.6, 16.2, -36.5, 85.3, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.56, 2.02, -1.4, -0.56, 2.02, -1.4, 0, 2, -1.5, 1, 0, 0, 0, 1, 0 },
+		{ 2.8, -14.2, -5.5, 0, -12, -6, 0, 31.7, 41.6, 63.2, 16.8, -36.2, 83.1, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.56, 1.99, -1.41, -0.56, 1.99, -1.41, 0, 1.97, -1.51, 1, 0, 0, 0, 1, 0 },
+		{ 3, -19.7, -5, 0, -11.8, -5.4, 0, 35.1, 39.6, 52.5, 21.3, -35.3, 71.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.58, 1.75, -1.47, -0.54, 1.75, -1.47, 0.02, 1.73, -1.57, 1, 0, 0, 0, 1, 0 },
+		{ 3.4, -47.9, -2.1, 0, -10.7, -2.1, 0, 56.7, 31.1, 26.2, 51, -32.3, 35.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.62, 0.92, -1.68, -0.5, 0.92, -1.68, 0.06, 0.9, -1.78, 1, 0, 0, 0, 1, 0 },
+		{ 3.6, -62.8, -1.3, -0.1, -10.2, -0.6, 0, 72.8, 28, 15.6, 71.7, -31.2, 17.5, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.64, 0.54, -1.78, -0.48, 0.54, -1.78, 0.08, 0.52, -1.88, 1, 0, 0, 0, 1, 0 },
+		{ 3.8, -72.4, -1.3, -0.2, -10, 0, 0, 85.5, 27.1, 8, 86.1, -31, 6.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.66, 0.29, -1.84, -0.46, 0.29, -1.84, 0.1, 0.27, -1.94, 1, 0, 0, 0, 1, 0 },
+		{ 4.3, -73.7, -1.3, -0.2, -10, 0, 0, 90.2, 27.1, 1.8, 90.4, -30.9, 1.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.66, 0.26, -1.85, -0.46, 0.26, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 4.4, -66, -1.4, -0.1, -10, 0, 0, 85.5, 27.1, 0.5, 85.6, -31.1, 0.1, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.66, 0.46, -1.85, -0.46, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 4.6, -66, -1.4, -0.1, -10, 0, 0, 84.7, 27.1, 1.9, 85, -31.1, 1.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.66, 0.46, -1.85, -0.46, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 4.7, -65.5, -1.1, -0.1, -10, 0, 0, 84, 24.9, 2.2, 84.4, -29.3, 1.4, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.72, 0.46, -1.85, -0.52, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 4.9, -64.3, -0.4, 0, -10, 0, 0, 82.6, 16.7, 2.6, 82.9, -22.5, 1.9, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.94, 0.46, -1.85, -0.74, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 5.2, -59.4, -0.3, 0, -10, 0, 0, 78.4, 16.1, 4.5, 79.1, -22.2, 3.4, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.96, 0.59, -1.85, -0.76, 0.59, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 5.5, -64.4, -0.3, 0, -10, 0, 0, 80.5, 16, 6.3, 81.2, -22.1, 5, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.96, 0.46, -1.85, -0.76, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 5.7, -64.4, -0.3, 0, -10, 0, 0, 81.1, 16, 5.3, 81.7, -22.1, 4.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.96, 0.46, -1.85, -0.76, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 6, -59.4, -0.3, 0, -10, 0, 0, 77.1, 16.1, 7.1, 78.1, -22.3, 5.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.96, 0.59, -1.85, -0.76, 0.59, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 6.3, -64.4, -0.3, 0, -10, 0, 0, 79.7, 16, 7.9, 80.7, -22.1, 6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.96, 0.46, -1.85, -0.76, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 6.5, -64.4, -0.3, 0, -10, 0, 0, 80.6, 16, 6.2, 81.4, -22.1, 4.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.96, 0.46, -1.85, -0.76, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 6.8, -59.4, -0.3, 0, -10, 0, 0, 76.7, 16.1, 7.9, 77.9, -22.3, 5.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.96, 0.59, -1.85, -0.76, 0.59, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 7.1, -64.5, -0.3, 0, -10, 0, 0, 79.5, 16.6, 8.5, 80.6, -22.6, 6.2, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.94, 0.46, -1.85, -0.74, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 7.3, -65.6, -1.1, -0.1, -10, 0, 0, 81.5, 24.9, 6.9, 82.8, -29.3, 4.4, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.72, 0.46, -1.85, -0.52, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 7.4, -66.1, -1.3, -0.1, -10, 0, 0, 82.3, 27.1, 6.3, 83.8, -31.1, 3.6, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.66, 0.46, -1.85, -0.46, 0.46, -1.85, 0.1, 0.24, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 7.5, -64.8, -1.1, -0.1, -10.1, -0.2, 0, 81.8, 27.4, 5.1, 83, -30.9, 2.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.65, 0.49, -1.84, -0.47, 0.49, -1.84, 0.1, 0.17, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 7.6, -61.3, -0.7, 0, -10.2, -0.6, 0, 79.4, 28.3, 3.4, 80.4, -30.3, 1.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.61, 0.57, -1.81, -0.51, 0.57, -1.81, 0.1, 0, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 7.8, -49.2, 1.2, 0.1, -10.7, -2.1, 0, 71.4, 32.3, 0.3, 71.6, -28.7, 0, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.48, 0.84, -1.71, -0.64, 0.84, -1.71, 0.1, -0.55, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 8, -34.3, 4.1, -0.1, -11.3, -3.9, 0, 62.3, 38.9, 0, 62.1, -26.4, 0, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.29, 1.16, -1.57, -0.83, 1.16, -1.57, 0.1, -1.17, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.1, -27.7, 5.9, -0.4, -11.6, -4.7, 0, 59, 42.9, 0, 58.6, -24.8, 0, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.19, 1.3, -1.49, -0.93, 1.3, -1.49, 0.1, -1.42, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.2, -22.5, 7.8, -0.6, -11.8, -5.4, 0, 56.8, 46.9, 0, 56.1, -22.8, 0, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, 0.08, 1.42, -1.41, -1.04, 1.42, -1.41, 0.1, -1.59, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.3, -24.1, 2.6, 0.2, -11.9, -5.8, 0, 59.3, 55.5, 0.5, 21.4, -16, 59.7, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.02, 1.49, -1.33, -1.14, 1.49, -1.33, 0.1, -1.66, -1.95, 1, 0, 0, 0, 1, 0 },
+		{ 8.4, -26.6, -2.4, 1.2, -12, -6, 0, 61.8, 63.2, 0.6, 5.4, -8.8, 84, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.12, 1.54, -1.26, -1.24, 1.54, -1.26, -0.95, -1.6, -1.15, 1, 0, 0, 0, 1, 0 },
+		{ 8.7, -31, -3.5, 2.7, -12, -6, 0, 63.5, 74.4, 0.2, -6.5, 3.8, 100.1, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.34, 1.57, -1.09, -1.46, 1.57, -1.09, -0.95, -1.6, -1.15, 1, 0, 0, 0, 1, 0 },
+		{ 8.9, -31.4, -1.4, 3.3, -12, -6, 0, 63.2, 75.5, 0.2, -4.6, 4.6, 98.4, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.39, 1.57, -1.05, -1.51, 1.57, -1.05, -0.95, -1.6, -1.15, 1, 0, 0, 0, 1, 0 },
+		{ 9, -31.4, -1.4, 3.3, -12, -6, 0, 63.2, 75.5, 0.2, -4.6, 4.6, 98.3, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.39, 1.57, -1.05, -1.51, 1.57, -1.05, -0.95, 1.55, -1.15, 1, 0, 0, 0, 1, 0 },
+		{ 9.2, -31.4, -1.4, 3.3, -12, -6, 0, 63.2, 75.4, 0.2, -4.6, 4.6, 98.3, 2, 0, 6, -88, -20, 90, 0, -8, -90, 0, 0, 0, -0.39, 1.57, -1.05, -1.51, 1.57, -1.05, -0.95, 1.55, -1.15, 1, 0, 0, 0, 1, 0 },
+	} },
+	sound = { every = 8.4, tools = {  }, keys = {
+		{ 0, -13.4, -0.3, 0, -6, -6, 0, 9.9, 44.8, 98.3, 58.9, -31.6, 4.1, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.04, -1.25, -0.72, 2.6, -1.6 },
+		{ 0.9, -13.4, -0.3, 0, -6, -6, 0, 10.7, 44.5, 96.9, 58.9, -31.6, 4.1, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.03, -1.26, -0.72, 2.6, -1.6 },
+		{ 1, -15.8, 2.8, -0.1, -6, -6, 0, 41.8, 34.3, 38.3, 59.7, -34, 6.9, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.62, 2.62, -1.6, -0.72, 2.6, -1.6 },
+		{ 1.3, -13.9, 0.3, 0, -6, -6, 0, 55.5, 35.2, 12.6, 58.1, -32.1, 6.5, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.62, 2.62, -1.6, -0.72, 2.6, -1.6 },
+		{ 1.5, -12.6, -1.4, 0, -6, -6, 0, 17.6, 42.5, 84.3, 57.9, -30.8, 4.4, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.7, 2.97, -1.31, -0.72, 2.6, -1.6 },
+		{ 1.6, -13.1, -0.7, 0, -6, -6, 0, 11.5, 44.4, 95.7, 58.5, -31.3, 4.4, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.03, -1.26, -0.72, 2.6, -1.6 },
+		{ 1.7, -15.8, 2.7, -0.1, -6, -6, 0, 42, 34.3, 38, 59.5, -34, 7.3, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.62, 2.62, -1.6, -0.72, 2.6, -1.6 },
+		{ 2, -13.9, 0.3, 0, -6, -6, 0, 55.5, 35.3, 12.6, 57.9, -32.1, 6.7, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.62, 2.62, -1.6, -0.72, 2.6, -1.6 },
+		{ 2.2, -12.6, -1.4, 0, -6, -6, 0, 17.6, 42.5, 84.3, 57.8, -30.8, 4.5, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.7, 2.97, -1.31, -0.72, 2.6, -1.6 },
+		{ 2.3, -13.1, -0.7, 0, -6, -6, 0, 11.5, 44.4, 95.7, 58.4, -31.3, 4.5, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.03, -1.26, -0.72, 2.6, -1.6 },
+		{ 2.4, -15.8, 2.7, -0.1, -6, -6, 0, 42, 34.3, 38, 59.4, -34, 7.4, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.62, 2.62, -1.6, -0.72, 2.6, -1.6 },
+		{ 2.6, -13.5, -0.2, 0, -6, -6, 0, 50.5, 35.8, 21.7, 57.8, -31.7, 6.3, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.63, 2.65, -1.57, -0.72, 2.6, -1.6 },
+		{ 2.9, -13, -0.9, 0, -6, -6, 0, 19.1, 41.7, 81.2, 58.3, -31.2, 4.4, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.69, 2.93, -1.34, -0.72, 2.6, -1.6 },
+		{ 3, -13.4, -0.4, -0.5, -6.2, -4.5, -1.2, 12.1, 43.5, 92.7, 57.8, -31.4, 5.8, 1.9, 0, 8, -26.1, 24.2, 25.8, 0, -6, -27.3, 1.5, 0, 0, 0.72, 2.97, -1.27, -0.72, 2.6, -1.6 },
+		{ 3.2, -18.2, -0.7, -3.6, -7.5, 4, -8, 7.2, 44.3, 95.5, 38.7, -31.2, 44, 4.6, 0, 8, -31.5, 26.9, 28.7, 0, -6, -32.5, 3.8, 0, 0, 0.8, 2.78, -1.25, -0.72, 2.6, -1.6 },
+		{ 3.4, -24.6, -2.5, -6.5, -8.8, 12.5, -14.8, 8.1, 44, 92.6, 24.9, -30.4, 72, 6.9, 0, 8, -36.1, 29.2, 31.2, 0, -6, -37, 5.8, 0, 0, 0.86, 2.56, -1.25, -0.72, 2.6, -1.6 },
+		{ 3.8, -25.9, -3, -7, -9, 14, -16, 8.7, 44, 91.9, 22.4, -30.2, 76.9, 7.3, 0, 8, -36.9, 29.6, 31.6, 0, -6, -37.7, 6.1, 0, 0, 0.87, 2.52, -1.25, -0.72, 2.6, -1.6 },
+		{ 5, -25.9, -3, -7, -9, 14, -16, 8.7, 44, 91.9, 22.4, -30.2, 76.9, 7.3, 0, 8, -36.9, 29.6, 31.6, 0, -6, -37.7, 6.1, 0, 0, 0.87, 2.52, -1.25, -0.72, 2.6, -1.6 },
+		{ 5.2, -22.8, -2.5, -5.2, -8.2, 8.8, -11.9, 7.8, 45.1, 94.7, 27.8, -30.6, 66.1, 6, 0, 8, -34.2, 28.3, 30.2, 0, -6, -35.1, 4.9, 0, 0, 0.83, 2.65, -1.25, -0.72, 2.6, -1.6 },
+		{ 5.5, -14.9, -1, -0.5, -6.2, -4.5, -1.2, 9.5, 45.6, 98.9, 46.4, -31.4, 27.9, 1.9, 0, 8, -26.1, 24.2, 25.8, 0, -6, -27.3, 1.5, 0, 0, 0.73, 3, -1.25, -0.72, 2.6, -1.6 },
+		{ 5.9, -13.5, -0.5, 0, -6, -6, 0, 10, 44.9, 98.5, 55.8, -31.6, 9.8, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.04, -1.25, -0.72, 2.6, -1.6 },
+		{ 6.2, -13.4, -0.4, 0, -6, -6, 0, 10, 44.9, 98.4, 57.4, -31.6, 6.8, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.04, -1.25, -0.72, 2.6, -1.6 },
+		{ 6.5, -13.4, -0.4, 0, 2, -6, 0, 10, 44.8, 98.4, 58.2, -31.6, 5.4, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.04, -1.25, -0.72, 2.6, -1.6 },
+		{ 7.1, -13.4, -0.3, 0, -13.8, -6, 0, 9.9, 44.8, 98.3, 58.7, -31.6, 4.4, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.04, -1.25, -0.72, 2.6, -1.6 },
+		{ 7.4, -13.4, -0.3, 0, -9.5, -6, 0, 9.9, 44.8, 98.3, 58.8, -31.6, 4.2, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.04, -1.25, -0.72, 2.6, -1.6 },
+		{ 7.6, -13.4, -0.3, 0, -6, -6, 0, 9.9, 44.8, 98.3, 58.8, -31.6, 4.2, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.04, -1.25, -0.72, 2.6, -1.6 },
+		{ 8.4, -13.4, -0.3, 0, -6, -6, 0, 9.9, 44.8, 98.3, 58.9, -31.6, 4.1, 1.4, 0, 8, -25.1, 23.7, 25.2, 0, -6, -26.2, 1, 0, 0, 0.72, 3.04, -1.25, -0.72, 2.6, -1.6 },
+	} },
+	rake_low = { every = 2.5, tools = { "rake" }, keys = {
+		{ 0, -18.1, -6.5, 23.2, -8, 12, 0, 80.7, 99.8, 0, 71.7, -56.9, 0.1, 6.6, 0, 7, -26.8, 20.2, 21.8, 0, -5, -26.8, 5, 0, 0, -0.45, 2.44, -0.63, -0.63, 1.86, -1.35, -0.7, 1.66, -1.6, 0.97, 0, -0.25, -0.2, -0.62, -0.76 },
+		{ 0.4, -10, -4.6, 21, -8.7, 12, 0, 81.1, 99.6, 0.1, 64.1, -59.3, 0, 6.6, 0, 7, -26.8, 20.2, 21.8, 0, -5, -26.8, 5, 0, 0, -0.43, 2.56, -0.53, -0.62, 1.94, -1.23, -0.68, 1.73, -1.46, 0.97, 0, -0.26, -0.2, -0.65, -0.73 },
+		{ 1, 9.4, 1.6, 14.4, -11.1, 12, 0, 88.7, 94.8, 0.2, 54.1, -69.7, 0.1, 6.6, 0, 7, -26.8, 20.2, 21.8, 0, -5, -26.8, 5, 0, 0, -0.39, 2.94, -0.3, -0.57, 2.22, -0.9, -0.63, 1.98, -1.1, 0.96, 0, -0.29, -0.19, -0.76, -0.63 },
+		{ 1.5, 14.8, 5, 12, -12, 12, 0, 94, 91.6, 0.2, 56.3, -72.8, 0.2, 6.6, 0, 7, -26.8, 20.2, 21.8, 0, -5, -26.8, 5, 0, 0, -0.36, 3.11, -0.23, -0.55, 2.36, -0.78, -0.61, 2.11, -0.97, 0.95, 0, -0.31, -0.19, -0.79, -0.58 },
+		{ 1.7, 17.4, 4.3, 10.6, -11.4, 12, 0, 93.8, 92.8, 0.1, 56.4, -72.7, 0.1, 6.6, 0, 7, -26.8, 20.2, 21.8, 0, -5, -26.8, 5, 0, 0, -0.34, 3.11, -0.15, -0.53, 2.41, -0.76, -0.6, 2.18, -0.97, 0.95, 0, -0.3, -0.2, -0.74, -0.65 },
+		{ 1.9, 14.8, 1.6, 11.3, -10.4, 12, 0, 89, 96.3, 0, 54.5, -70.8, 0.1, 6.6, 0, 7, -26.8, 20.2, 21.8, 0, -5, -26.8, 5, 0, 0, -0.34, 2.97, -0.16, -0.54, 2.34, -0.84, -0.61, 2.12, -1.07, 0.96, 0, -0.28, -0.21, -0.67, -0.71 },
+		{ 2.3, -8, -4.2, 19.7, -8.4, 12, 0, 80.4, 100.5, 0, 64, -59.9, 0.3, 6.6, 0, 7, -26.8, 20.2, 21.8, 0, -5, -26.8, 5, 0, 0, -0.41, 2.57, -0.48, -0.61, 2.01, -1.22, -0.67, 1.82, -1.47, 0.97, 0, -0.25, -0.2, -0.6, -0.78 },
+		{ 2.5, -18.1, -6.5, 23.2, -8, 12, 0, 80.7, 99.8, 0.1, 71.6, -56.9, 0.3, 6.6, 0, 7, -26.8, 20.2, 21.8, 0, -5, -26.8, 5, 0, 0, -0.45, 2.44, -0.63, -0.63, 1.86, -1.35, -0.7, 1.66, -1.6, 0.97, 0, -0.25, -0.2, -0.62, -0.76 },
+	} },
+	stack_tall = { every = 11.6, tools = { "billets" }, keys = {
+		{ 0, -101.6, -10.5, -25.4, -16, -21, 0, 92.1, 10.8, 0.3, 122.4, -56.4, 0.1, 22, 0, 8, -61.5, 39.5, 44.4, 0, -6, -60.5, 16.1, 0, 0, 2.2, 0.72, -0.48, 1.04, 0.72, -1.99, 1.7, 0.8, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 0.4, -100.8, -10.8, -24.8, -16, -20.9, 0, 90.9, 10.6, 0.2, 121.5, -56.1, 0.1, 22, 0, 8, -61.5, 39.5, 44.4, 0, -6, -60.5, 16.1, 0, 0, 2.19, 0.74, -0.49, 1.02, 0.74, -1.99, 1.68, 0.82, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 0.5, -95.2, -12.5, -20.3, -16, -19.8, 0, 83, 9.8, 0, 114.5, -54.1, 0, 22, 0, 8, -61.5, 39.5, 44.4, 0, -6, -60.5, 16.1, 0, 0, 2.1, 0.85, -0.55, 0.87, 0.85, -1.99, 1.56, 0.93, -1.34, 0.65, 0, 0.76, 0, 1, 0 },
+		{ 0.6, -84.3, -13.4, -13.9, -15.5, -17.6, 0, 71.4, 9.7, 0, 103.1, -50.1, 0, 21.3, 0, 8, -60.1, 38.7, 43.5, 0, -6, -59.1, 15.6, 0, 0, 1.96, 1.05, -0.66, 0.59, 1.05, -1.98, 1.35, 1.13, -1.39, 0.72, 0, 0.69, 0, 1, 0 },
+		{ 0.8, -53.9, -11.8, -3.9, -12.3, -10.7, 0, 55, 17.2, 0, 75.8, -38.5, 0, 17, 0, 8, -51.1, 34.2, 38.2, 0, -6, -50, 11.9, 0, 0, 1.58, 1.59, -1.03, -0.12, 1.59, -1.88, 0.78, 1.67, -1.54, 0.89, 0, 0.45, 0, 1, 0 },
+		{ 0.9, -40.1, -9.2, -1.3, -10.7, -6.7, 0, 53.4, 22.6, 0, 65.3, -33.9, 0, 14.4, 0, 8, -46, 31.6, 35.1, 0, -6, -44.8, 9.7, 0, 0, 1.37, 1.86, -1.25, -0.45, 1.86, -1.8, 0.49, 1.94, -1.62, 0.96, 0, 0.29, 0, 1, 0 },
+		{ 1, -30.6, -5.2, -0.3, -9.4, -3.2, 0, 54.5, 26.2, 0.6, 59.8, -30.8, 0, 12, 0, 8, -41.1, 29.1, 32.3, 0, -6, -39.8, 7.5, 0, 0, 1.17, 2.1, -1.46, -0.72, 2.1, -1.72, 0.24, 2.18, -1.69, 0.99, 0, 0.14, 0, 1, 0 },
+		{ 1.1, -25.4, -1.5, 0, -8.4, -0.9, 0, 56.5, 27.8, 1, 58.2, -28.9, 0.1, 10.1, 0, 8, -37.3, 27.2, 30.1, 0, -6, -35.9, 5.8, 0, 0, 1.01, 2.26, -1.6, -0.89, 2.26, -1.67, 0.07, 2.34, -1.73, 1, 0, 0.04, 0, 1, 0 },
+		{ 1.2, -23.8, 0, 0, -8.1, 0, 0, 57.6, 28.2, 1, 57.9, -28.2, 0.4, 9.3, 0, 8, -35.8, 26.5, 29.2, 0, -6, -34.3, 5.1, 0, 0, 0.95, 2.32, -1.65, -0.95, 2.32, -1.65, 0, 2.4, -1.75, 1, 0, 0, 0, 1, 0 },
+		{ 2.3, -24.6, 0, 0, -8.1, 0, 0, 58.4, 28, 0.8, 58.4, -28, 0.8, 9.4, 0, 8, -36.1, 26.6, 29.4, 0, -6, -34.6, 5.3, 0, 0, 0.95, 2.31, -1.66, -0.95, 2.31, -1.66, 0, 2.39, -1.76, 1, 0, 0, 0, 1, 0 },
+		{ 2.7, -36.9, 0, 0, -9.3, 0, 0, 70.1, 25.6, 1.3, 70.1, -25.6, 1.3, 11.9, 0, 8, -40.9, 29, 32.2, 0, -6, -39.6, 7.4, 0, 0, 0.95, 2.1, -1.91, -0.95, 2.1, -1.91, 0, 2.18, -2.01, 1, 0, 0, 0, 1, 0 },
+		{ 3.1, -50.4, 0, 0, -10.7, 0, 0, 86.1, 24.3, 0.9, 86.1, -24.3, 0.9, 14.4, 0, 8, -46, 31.6, 35.1, 0, -6, -44.8, 9.7, 0, 0, 0.95, 1.86, -2.2, -0.95, 1.86, -2.2, 0, 1.94, -2.3, 1, 0, 0, 0, 1, 0 },
+		{ 3.5, -52.8, 0, 0, -11, 0, 0, 89.5, 24.3, 0.4, 89.5, -24.3, 0.4, 14.8, 0, 8, -46.8, 32, 35.6, 0, -6, -45.7, 10, 0, 0, 0.95, 1.82, -2.25, -0.95, 1.82, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 3.9, -52.8, 0, 0, -11, 0, 0, 89.5, 24.3, 0.4, 89.5, -24.3, 0.4, 14.8, 0, 8, -46.8, 32, 35.6, 0, -6, -45.7, 10, 0, 0, 0.95, 1.82, -2.25, -0.95, 1.82, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 4, -49.1, 0, 0, -9.3, 0, 0, 90.8, 38.1, 0.5, 90.8, -38.1, 0.5, 11.9, 0, 8, -40.9, 29, 32.2, 0, -6, -39.6, 7.4, 0, 0, 0.52, 2.1, -2.25, -0.52, 2.1, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 4.1, -46, 0, 0, -8.6, 0, 0, 90.3, 38.1, 0.3, 90.3, -38.1, 0.4, 10.4, 0, 8, -38, 27.6, 30.5, 0, -6, -36.7, 6.2, 0, 0, 0.52, 2.23, -2.25, -0.52, 2.23, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 4.2, -44.8, 0, 0, -8.3, 0, 0, 90.1, 38.1, 0.4, 90.1, -38.1, 0.4, 9.8, 0, 8, -36.8, 27, 29.8, 0, -6, -35.4, 5.6, 0, 0, 0.52, 2.28, -2.25, -0.52, 2.28, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 4.3, -45.6, 0, 0, -8.5, 0, 0, 90.2, 38.1, 0.4, 90.2, -38.1, 0.4, 10.2, 0, 8, -37.6, 27.4, 30.3, 0, -6, -36.2, 6, 0, 0, 0.52, 2.25, -2.25, -0.52, 2.25, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 4.5, -52.5, 0, 0, -10.1, 0, 0, 91.8, 38.1, 0.5, 91.8, -38.1, 0.5, 13.3, 0, 8, -43.7, 30.4, 33.8, 0, -6, -42.5, 8.7, 0, 0, 0.52, 1.97, -2.25, -0.52, 1.97, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 4.7, -46.5, 0, 0, -8.7, 0, 0, 90.4, 38.1, 0.3, 90.4, -38.1, 0.3, 10.7, 0, 8, -38.5, 27.8, 30.8, 0, -6, -37.1, 6.4, 0, 0, 0.52, 2.21, -2.25, -0.52, 2.21, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 4.8, -44.9, 0, 0, -8.3, 0, 0, 90.1, 38.1, 0.3, 90.1, -38.1, 0.3, 9.8, 0, 8, -36.9, 27, 29.8, 0, -6, -35.5, 5.6, 0, 0, 0.52, 2.28, -2.25, -0.52, 2.28, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 4.9, -45.3, 0, 0, -8.4, 0, 0, 90.1, 38.1, 0.4, 90.1, -38.1, 0.4, 10.1, 0, 8, -37.3, 27.2, 30.1, 0, -6, -35.9, 5.8, 0, 0, 0.52, 2.26, -2.25, -0.52, 2.26, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 5.1, -51.6, 0, 0, -9.9, 0, 0, 91.5, 38.1, 0.5, 91.5, -38.1, 0.5, 12.9, 0, 8, -43, 30.1, 33.4, 0, -6, -41.7, 8.4, 0, 0, 0.52, 2.01, -2.25, -0.52, 2.01, -2.25, 0, 1.9, -2.35, 1, 0, 0, 0, 1, 0 },
+		{ 5.2, -53.1, 0, 0, -10.3, 0, 0, 91.8, 38, 0.4, 91.8, -38, 0.4, 13.6, 0, 8, -44.3, 30.8, 34.2, 0, -6, -43.1, 8.9, 0, 0, 0.53, 1.94, -2.25, -0.53, 1.94, -2.25, 0, 1.88, -2.38, 1, 0, 0, 0, 1, 0 },
+		{ 5.3, -51.6, 0, 0, -10, 0, 0, 90.1, 37.1, 0.2, 90.1, -37.1, 0.2, 13.3, 0, 8, -43.7, 30.5, 33.8, 0, -6, -42.5, 8.7, 0, 0, 0.55, 1.97, -2.22, -0.55, 1.97, -2.22, 0, 1.77, -2.56, 1, 0, 0, 0, 1, 0 },
+		{ 5.5, -45.6, 0, 0, -7.2, 0, 0, 83.2, 34.1, 0, 83.2, -34.1, 0, 11.4, 0, 8, -39.9, 28.6, 31.6, 0, -6, -38.6, 7, 0, 0, 0.65, 2.06, -2.12, -0.65, 2.06, -2.12, 0, 1.38, -3.16, 1, 0, 0, 0, 1, 0 },
+		{ 5.7, -37.1, 0, 0, -2.8, 0, 0, 73.8, 30.2, 0, 73.8, -30.2, 0, 8.5, 0, 8, -34.3, 25.7, 28.3, 0, -6, -32.7, 4.4, 0, 0, 0.8, 2.2, -1.96, -0.8, 2.2, -1.96, 0, 1, -3.74, 1, 0, 0, 0, 1, 0 },
+		{ 5.8, -32.3, 0, 0, -0.5, 0, 0, 68.9, 28.2, 0, 68.9, -28.2, 0, 7.1, 0, 8, -31.5, 24.4, 26.6, 0, -6, -29.8, 3.2, 0, 0, 0.88, 2.28, -1.88, -0.88, 2.28, -1.88, 0, 0.91, -3.89, 1, 0, 0, 0, 1, 0 },
+		{ 5.9, -27.3, 0, 0, 1.8, 0, 0, 64.2, 26.2, 0, 64.2, -26.2, 0, 5.9, 0, 8, -29, 23.2, 25.2, 0, -6, -27.2, 2, 0, 0, 0.96, 2.35, -1.79, -0.96, 2.35, -1.79, 0.07, 0.82, -3.8, 1, 0, 0, 0, 1, 0 },
+		{ 6, -22.3, 0, 0, 3.7, 0, 0, 60, 24.3, 0, 60, -24.3, 0, 4.9, 0, 8, -27.2, 22.3, 24.1, 0, -6, -25.3, 1.1, 0, 0, 1.04, 2.43, -1.71, -1.04, 2.43, -1.71, 0.41, 0.42, -3.27, 1, 0, 0, 0, 1, 0 },
+		{ 6.1, -17.6, 0, 0, 5.3, 0, 0, 56.3, 22.3, 0, 56.3, -22.3, 0, 4.3, 0, 8, -26, 21.7, 23.5, 0, -6, -24, 0.6, 0, 0, 1.12, 2.5, -1.63, -1.12, 2.5, -1.63, 0.9, -0.16, -2.52, 1, 0, 0, 0, 1, 0 },
+		{ 6.2, -13.4, -3, 0.7, 6.4, 3.2, 0, 52, 24.4, 0, 54.8, -17.7, 0.1, 4, 0, 8, -25.5, 21.4, 23.1, 0, -6, -23.4, 0.3, 0, 0, 1.17, 2.57, -1.47, -1.18, 2.57, -1.65, 1.37, -0.72, -1.8, 0.79, 0, 0.61, 0, 1, 0 },
+		{ 6.3, -9.8, -1.9, 0.7, 6.9, 8.7, 0, 50.1, 21.6, 0, 52.2, -17.4, 0, 3.9, 0, 8, -25.3, 21.3, 23, 0, -6, -23.2, 0.2, 0, 0, 1.23, 2.62, -1.44, -1.23, 2.62, -1.56, 1.67, -1.06, -1.35, 0.63, 0, 0.78, 0, 1, 0 },
+		{ 6.5, -5.9, 0.6, 0.7, 7, 17.8, 0, 48, 16.5, 0.3, 49.5, -17.7, 0.2, 3.9, 0, 8, -25.3, 21.3, 23, 0, -6, -23.2, 0.2, 0, 0, 1.3, 2.67, -1.44, -1.3, 2.67, -1.44, 1.7, -1.1, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 6.8, -5.8, 0.9, 0.9, 7, 24, 0, 47.4, 16.1, 0.9, 49.5, -18, 0.5, 3.9, 0, 8, -25.3, 21.3, 23, 0, -6, -23.2, 0.2, 0, 0, 1.3, 2.67, -1.44, -1.3, 2.67, -1.44, 1.7, -1.1, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 7.1, -5.8, 0.7, 0.7, 7, 18.9, 0, 47.5, 16.3, 1.1, 49.3, -17.8, 0.5, 3.9, 0, 8, -25.3, 21.3, 23, 0, -6, -23.2, 0.2, 0, 0, 1.3, 2.67, -1.44, -1.3, 2.67, -1.44, 1.7, -1.1, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 7.8, -5.8, -0.6, -0.6, 6.9, -15.7, 0, 49.1, 17.6, 0.6, 47.8, -16.4, 0.8, 3.9, 0, 8, -25.3, 21.3, 23, 0, -6, -23.2, 0.2, 0, 0, 1.3, 2.67, -1.44, -1.3, 2.67, -1.44, 1.7, -1.1, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 8, -5.8, -0.8, -0.8, 5.2, -19.1, 0, 49.3, 17.8, 0.6, 47.5, -16.3, 1, 3.9, 0, 8, -25.3, 21.3, 23, 0, -6, -23.2, 0.2, 0, 0, 1.3, 2.67, -1.44, -1.3, 2.67, -1.44, 1.7, -1.1, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 8.7, -6.6, -0.2, 0, -5.5, -0.5, 0, 48.1, 16.9, 2.2, 47.4, -17.4, 3.4, 4.1, 0, 8, -25.6, 21.5, 23.2, 0, -6, -23.6, 0.4, 0, 0, 1.31, 2.66, -1.44, -1.29, 2.66, -1.45, 1.7, -1.1, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 9.1, -13.6, -2.3, -0.1, -6.7, -1.9, 0, 51.8, 15.4, 2.6, 52.6, -21.4, 3, 5.9, 0, 8, -29.2, 23.2, 25.3, 0, -6, -27.4, 2.1, 0, 0, 1.38, 2.56, -1.49, -1.1, 2.56, -1.62, 1.7, -1.1, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 9.6, -29.8, -7.6, -1, -8.3, -5.8, 0, 61.7, 13.5, 1.1, 67.7, -27.6, 1.4, 9.7, 0, 8, -36.6, 26.9, 29.7, 0, -6, -35.2, 5.5, 0, 0, 1.55, 2.29, -1.55, -0.66, 2.29, -1.97, 1.7, -1.1, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 9.9, -41.8, -11.5, -2.3, -9.6, -8.8, 0, 67.1, 13, 0.7, 78.6, -31.7, 0.9, 12.4, 0, 8, -42, 29.6, 32.8, 0, -6, -40.8, 7.9, 0, 0, 1.68, 2.05, -1.52, -0.33, 2.05, -2.15, 1.7, -1.06, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 10.2, -55, -15, -4.6, -11.3, -11.9, 0, 70.8, 12.5, 0.5, 89.1, -36.7, 0.6, 15.3, 0, 8, -47.8, 32.5, 36.2, 0, -6, -46.7, 10.4, 0, 0, 1.81, 1.77, -1.39, 0.02, 1.77, -2.24, 1.7, -0.78, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 10.7, -78.7, -16.9, -12.2, -14.3, -16.6, 0, 77, 11.4, 0.4, 104.8, -46.7, 0.3, 19.8, 0, 8, -57, 37.1, 41.7, 0, -6, -56, 14.3, 0, 0, 2.01, 1.25, -0.99, 0.55, 1.25, -2.18, 1.7, -0.02, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 11.1, -94, -14, -20.2, -16, -19.5, 0, 84.9, 10.7, 0.5, 115.5, -53.2, 0.2, 22, 0, 8, -61.5, 39.5, 44.4, 0, -6, -60.5, 16.1, 0, 0, 2.13, 0.9, -0.66, 0.88, 0.9, -2.06, 1.7, 0.55, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 11.4, -100.3, -11.2, -24.5, -16, -20.8, 0, 90.6, 10.8, 0.5, 121.2, -55.8, 0.2, 22, 0, 8, -61.5, 39.5, 44.4, 0, -6, -60.5, 16.1, 0, 0, 2.19, 0.75, -0.52, 1.01, 0.75, -2.01, 1.7, 0.78, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
+		{ 11.6, -101.6, -10.5, -25.4, -16, -21, 0, 92, 10.8, 0.4, 122.4, -56.4, 0.1, 22, 0, 8, -61.5, 39.5, 44.4, 0, -6, -60.5, 16.1, 0, 0, 2.2, 0.72, -0.48, 1.04, 0.72, -1.99, 1.7, 0.8, -1.3, 0.61, 0, 0.79, 0, 1, 0 },
 	} },
 }
 ]=] },

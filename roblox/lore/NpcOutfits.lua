@@ -314,7 +314,7 @@ local gear: { [string]: { Piece } } = {
 	-- straw hat, a bag of seed at the belt
 	hh_farmhand = worn({ { model = "NpcFarmhandHat", part = "Head" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
 	-- a checked neckcloth each, his mustard, hers madder; hide sewn over his worn elbows
-	hh_talker_1 = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcVillageCuff", part = "LowerArm" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
+	hh_talker_1 = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, both("NpcVillageCuff", "LowerArm"), shoes),
 	hh_talker_2 = { { model = "NpcVillageTwo", part = "UpperTorso" }, { model = "NpcBuyerSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
 	hh_oldman = worn({ { model = "NpcFarmhandHat", part = "Head" } }, shoes),
 	-- somebody's red scarf over the hair
@@ -345,7 +345,7 @@ local gear: { [string]: { Piece } } = {
 	-- wound scarf, a brush and a sponge at the apron: a kettle is scoured before it is filled
 	br_brewer = worn({ { model = "NpcCoinlayerScarf", part = "Head" }, { model = "NpcAsWashApron", part = "LowerTorso", apron = true, cuts = BENT } }, shoes),
 	br_roller = worn({ { model = "NpcPaverBelt", part = "LowerTorso" } }, shoes),
-	br_cask_1 = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcVillageCuff", part = "LowerArm" } }, shoes),
+	br_cask_1 = worn({ { model = "NpcVillage", part = "UpperTorso" } }, both("NpcVillageCuff", "LowerArm"), shoes),
 	br_cask_2 = worn({ { model = "NpcTerraceBelt", part = "LowerTorso" } }, shoes),
 	-- hat with a feather and the belt with the bell
 	br_carter = worn({ { model = "NpcCarterHat", part = "Head" }, { model = "NpcCarterBelt", part = "LowerTorso" } }, shoes),
@@ -378,7 +378,7 @@ local gear: { [string]: { Piece } } = {
 	ax_planter = worn({ { model = "NpcAx", part = "UpperTorso" }, { model = "NpcAxSeedBelt", part = "LowerTorso" } }, shoes),
 	ax_gardener_1 = { { model = "NpcAxFeltCap", part = "Head" }, { model = "NpcAxShawl", part = "UpperTorso" }, { model = "NpcAxGardenSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" } } },
 	ax_gardener_2 = worn({ { model = "NpcAxFlapCap", part = "Head" }, { model = "NpcAxHemTwo", part = "LowerTorso", apron = true, cuts = { "Work" } } }, shoes),
-	ax_water = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcVillageCuff", part = "LowerArm" }, { model = "NpcAxHem", part = "LowerTorso", apron = true, cuts = { "Sit" } } }, shoes),
+	ax_water = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcAxHem", part = "LowerTorso", apron = true, cuts = { "Sit" } } }, both("NpcVillageCuff", "LowerArm"), shoes),
 	ax_stacker = worn({ { model = "NpcFoStack", part = "UpperTorso" }, { model = "NpcPaverBelt", part = "LowerTorso" } }, shoes),
 	ax_tinker = worn({ { model = "NpcCarter", part = "UpperTorso" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
 	ax_chalk = worn({ { model = "NpcSefaScarf", part = "Head" } }, shoes),
