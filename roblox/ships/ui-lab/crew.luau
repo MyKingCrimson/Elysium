@@ -63,14 +63,18 @@ do
 		for f = 1, 40 do crew:pose(cf, f > 20 and f < 30, CLOCK + f / 60, f % 2 == 0 and 60 or 300, f < 15 or f > 33, (f < 15 or f > 33) and stage or nil) end
 		assert(#crew.parts == crew.hands * 11 and #crew.frames == #crew.parts, hull .. ": eleven pieces each")
 		for _, p in crew.parts do local at = p.CFrame.Position assert(at.X == at.X and math.abs(at.X) < 90 and math.abs(at.Z) < 120, hull .. ": a piece went astray") end
-		assert((#crew.rig == 6) == (stage ~= nil), hull .. ": the plank")
+				assert((#crew.rig == 6) == (stage ~= nil), hull .. ": the plank")
+		crew:pose(cf, false, CLOCK + 4, 40, false, nil) -- everybody back at work
 		for i, at in crew.places do -- whoever hauls has a rope, and it runs through their fists
 			local line = crew.lines[i]
 			assert((line ~= nil and line.part.Parent ~= nil) == (at.job == "haul" and i <= crew.hands), hull .. ": a halyard for every hauler")
 			if line then
-				local fist = crew.parts[(i - 1) * 11 + 5].CFrame * require(storage.SailorPose).fist(at.who, -1)
-				local on = line.part.CFrame:PointToObjectSpace(fist)
-				assert(math.abs(on.X) < 0.9 and math.abs(on.Y) < 0.9, ("%s: the fist is %.1f %.1f off the rope"):format(hull, on.X, on.Y))
+				local near = math.huge -- one hand may just be reaching up
+				for piece, side in { [5] = -1, [7] = 1 } do
+					local on = line.part.CFrame:PointToObjectSpace(crew.parts[(i - 1) * 11 + piece].CFrame * require(storage.SailorPose).fist(at.who, side))
+					near = math.min(near, math.sqrt(on.X ^ 2 + on.Y ^ 2))
+				end
+				assert(near < 0.6, ("%s: the fist is %.1f off the rope"):format(hull, near))
 			end
 		end
 		crew:destroy()

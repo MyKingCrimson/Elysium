@@ -9,8 +9,8 @@ small = ImageFont.truetype(F, 15)
 @lru_cache(None)
 def ui(n): return Image.open(f'{hud}/{n}.png').convert('RGBA').resize((W, H), Image.LANCZOS)
 def pages(t): return 'book_0' if t < 1.9 else 'book_1' if t < 3.4 else 'book_3'
-half = lambda name, last: lambda t: f'{name}_{min(int(t * 2), last):02d}'
-SHOTS = [('refit', 132, pages), ('sail', 132, half('sail', 10)), ('dusk', 192, half('dusk', 16)), ('blow', 128, half('blow', 12)), ('mend', 168, half('mend', 20))]
+half = lambda name, last, first=0: lambda t: f'{name}_{min(first + int(t * 2), last):02d}'
+SHOTS = [('refit', 132, pages), ('sail', 132, half('sail', 10)), ('dusk', 192, half('dusk', 16)), ('alone', 108, half('dusk', 16, 16)), ('blow', 128, half('blow', 12)), ('mend', 208, half('mend', 20))]
 ff = subprocess.Popen(['ffmpeg', '-v', 'error', '-y', '-f', 'rawvideo', '-pix_fmt', 'rgb24', '-s', f'{W}x{H}', '-r', str(FPS), '-i', '-', '-c:v', 'libx264', '-crf', '19', '-preset', 'medium', '-pix_fmt', 'yuv420p', '-movflags', '+faststart', out], stdin=subprocess.PIPE)
 note = "Drawn from the game's own code, models and interface. Not a Roblox photo."
 for name, n, over in SHOTS:

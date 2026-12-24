@@ -13,7 +13,7 @@ window.plate=(name,line)=>{const c=document.createElement('canvas');c.width=512;
  const t=new K.T.CanvasTexture(c);t.colorSpace=K.T.SRGBColorSpace;const s=new K.T.Sprite(new K.T.SpriteMaterial({map:t,depthTest:true,transparent:true,fog:false}));s.scale.set(5.4,1.35,1);return s};
 // A halyard: from aloft straight down through the place where the fists close on it (SailorPose.rope), then slack to a loose coil on the planks.
 window.halyard=(j,m,top,feet,yaw,h)=>{const T=K.T,v=(...a)=>new T.Vector3(...a),fwd=v(-Math.sin(yaw),0,-Math.cos(yaw)),side=v(-fwd.z,0,fwd.x),up=v(0,1,0);
- const line=feet.clone().addScaledVector(fwd,1.3*h),coil=line.clone().addScaledVector(fwd,.5).addScaledVector(side,.9);
+ const line=feet.clone().addScaledVector(fwd,1.25*h).addScaledVector(side,.62*h),coil=line.clone().addScaledVector(fwd,.5).addScaledVector(side,.9);
  const a=line.clone().add(v(0,5.4*h,0)),b=line.clone().add(v(0,2.5*h,0)),P=[top,a,b,...new T.CubicBezierCurve3(b,b.clone().add(v(0,-1.7*h,0)),coil.clone().addScaledVector(side,-.9).add(v(0,.9,0)),coil.clone().addScaledVector(side,-.85).add(v(0,.2,0))).getPoints(12).slice(1)];
  for(let i=0;i<4;i++){const t=new T.Mesh(new T.TorusGeometry(.95-.13*(i%2)-.05*i,.085,5,22),m);t.rotation.set(Math.PI/2+.05*(i%3-1),.06*(i%2),0);t.position.copy(coil).add(v(.12*(i%2),.1+.13*i,.1*((i+1)%2)));t.castShadow=t.receiveShadow=true;j.add(t)}
  for(let i=0;i<P.length-1;i++){const d=P[i+1].clone().sub(P[i]),l=d.length(),q=new T.Mesh(new T.CylinderGeometry(.075,.075,l*1.03,6),m);q.position.copy(P[i]).addScaledVector(d,.5);q.quaternion.setFromUnitVectors(up,d.divideScalar(l));q.castShadow=true;j.add(q)}};

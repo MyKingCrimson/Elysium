@@ -23,7 +23,7 @@ local CFG = {
 	Shout = 0.9, -- seconds the call is read
 	Rope = Vector3.new(0.13, 0.13, 1), -- the ropes of the plank over the side
 	RopeUp = 8.2, -- studs from the plank to the rail
-	Halyard = { Thick = 0.16, Aloft = 0.62 }, -- the rope a hauler pulls on, and how far up the mast it leads
+	Halyard = { Thick = 0.16, Aloft = 0.62, Grip = 4.2 }, -- the rope a hauler pulls on, how far up the mast it leads, and at what height the fists hold it
 }
 
 local ShipCrew = {}
@@ -187,8 +187,10 @@ local function halyards(self: any, cf: CFrame)
 			continue
 		elseif not line then
 			local x, z = SailorPose.rope(at.who)
-			local foot = CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0) * Vector3.new(x, 0, z)
+			local grip = CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0) * Vector3.new(x, CFG.Halyard.Grip * SailorData[at.who].h, z)
 			local top = Vector3.new(at.x, mast.foot + (mast.top - mast.foot) * CFG.Halyard.Aloft, mast.z)
+			local way = (top - grip).Unit
+			local foot = grip - way * ((grip.Y - at.y) / way.Y) -- straight through the fists and on to the planks
 			local p = Instance.new("Part")
 			p.Name, p.Color, p.Material = "Halyard", Theme.Color.InkFaint, Enum.Material.Fabric
 			p.Size = Vector3.new(CFG.Halyard.Thick, CFG.Halyard.Thick, (top - foot).Magnitude)
