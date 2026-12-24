@@ -25,6 +25,7 @@ CAGE = 0.03  # studs the bake rays start outside the light mesh
 REACH = 0.09  # studs they travel inward
 CAGE_OF: dict[str, float] = {}  # item name -> its own CAGE, for soft goods whose folds and straps stand further out
 SAMPLES = 4
+HEAL = False  # True: repair the texels the bake rays missed or met from behind (black spots on broken stone), see heal()
 SUPER = 2  # maps are baked this much larger and shrunk, which smooths engraved and painted edges
 CREASES = 0.42  # softer than forge's: deep recesses (mace flanges) must stay metal, not holes
 RELIEF = 0.4  # hammer dents and grain stay in the background
@@ -567,6 +568,23 @@ def finish(name: str, parts: list):
     return item
 
 
+def heal(paths: dict[str, Path]) -> None:
+    """Repairs what the bake rays got wrong. No swatch is perfectly glossy, so roughness 0 marks texels no ray reached;
+    a normal pointing into the surface (blue below the middle) comes from a ray that met a back side, and renders black."""
+    from scipy.ndimage import distance_transform_edt
+    missed = np.asarray(Image.open(paths["Roughness"]).convert("L")) < 6
+    for channel, path in paths.items():
+        pixels = np.asarray(Image.open(path).convert("RGB")).copy()
+        if channel == "Normal":
+            wrong = pixels[..., 2] < 136
+            pixels[missed | wrong] = (128, 128, 255)
+        elif missed.any() and not missed.all():
+            pixels = pixels[tuple(distance_transform_edt(missed, return_distances=False, return_indices=True))]
+        else:
+            continue
+        Image.fromarray(pixels).save(path)
+
+
 def bake(item, out: Path, size: int = forge.MAP_SIZE) -> dict[str, Path]:
     """Carries the fine mesh's Color, Roughness, Metalness and Normal onto the item."""
     out.mkdir(parents=True, exist_ok=True)
@@ -608,6 +626,8 @@ def bake(item, out: Path, size: int = forge.MAP_SIZE) -> dict[str, Path]:
             small = large.convert("RGB").resize((size, size), Image.BOX)
         small.save(path)
         paths[channel] = path
+    if HEAL:
+        heal(paths)
     settings.use_selected_to_active, settings.use_cage = False, False
     settings.cage_extrusion, settings.max_ray_distance = 0, 0
     scene.cycles.samples, settings.margin = before

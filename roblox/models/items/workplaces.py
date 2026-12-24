@@ -20,6 +20,7 @@ import sculpt as S
 import weapon_kit as K
 
 WORKSHOP = S
+S.HEAL = True
 
 STONE, STONE_LIGHT, STONE_WARM = "PaleRock#B8B2AA~s0.6~h1.6", "PaleRock#D2CBC0~s0.6~h1.6", "PaleRock#BCA892~s0.6~h1.6"
 MORTAR, SOOT = "PaleRock#6E655C~s0.6", "PaleRock#4A423C~s0.6"
@@ -59,6 +60,8 @@ def hull(points) -> bmesh.types.BMesh:
     bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(9), verts=bm.verts, edges=bm.edges)
     bmesh.ops.triangulate(bm, faces=bm.faces)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if bm.calc_volume(signed=True) < 0:  # inside out bakes black
+        bmesh.ops.reverse_faces(bm, faces=bm.faces)
     return bm
 
 
@@ -77,7 +80,8 @@ def boulder(family: str, at, half, seed: int, count: int = 26, turn: float = 0.0
     bm.normal_update()
     for v, n in [(v, v.normal.copy()) for v in bm.verts]:
         v.co += n * (grain * 0.6 * noise.noise(v.co * 2.1) + grain * 0.35 * noise.noise(v.co * 6.3) - grain * 0.5 * max(0.0, 0.12 - abs(noise.noise(v.co * 1.1 + Vector((seed, 0, 0))))) * 6)
-    return [lo, S._tag(forge._object("StoneHi", bm, family), "hi")]
+    core = hull([move @ (Vector(q) * 0.96) for q in p])  # catches the bake rays where a clamped bevel leaves a hole
+    return [lo, S._tag(forge._object("StoneHi", bm, family), "hi"), S._tag(forge._object("Core", core, family), "hi")]
 
 
 def masonry(at, half, course: float = 0.62, seed: int = 1, tones=BRICKS, taper: float = 1.0, length: float = 1.25) -> list:
@@ -167,16 +171,20 @@ def vein_rock(kind: str):
     return [boulder(STONE if i % 2 == 0 else STONE_WARM, at, half, seed, turn=turn, lean=lean) for i, (at, half, seed, turn, lean) in enumerate(ROCKS[kind])]
 
 
-def _seats(kind: str, count: int, tilt: float, spread: float, seed: int, apart: float) -> list[tuple[Vector, Vector]]:
-    """Places (point, outward) on the rock along one slanting seam, on every side, so the ore shows from wherever one stands."""
+def _trees(kind: str) -> list[BVHTree]:
     trees = []
     for at, half, s, turn, lean in ROCKS[kind]:
-        lo, hi = boulder(STONE, at, half, s, turn=turn, lean=lean, cuts=0)
-        me = lo.data
+        made = boulder(STONE, at, half, s, turn=turn, lean=lean, cuts=0)
+        me = made[0].data
         trees.append(BVHTree.FromPolygons([v.co.copy() for v in me.vertices], [tuple(p.vertices) for p in me.polygons]))
-        for o in (lo, hi):
+        for o in made:
             S.bpy.data.objects.remove(o)
-    rng = np.random.default_rng(seed)
+    return trees
+
+
+def _seats(kind: str, count: int, tilt: float, spread: float, seed: int, apart: float) -> list[tuple[Vector, Vector]]:
+    """Places (point, outward) on the rock along one slanting seam, on every side, so the ore shows from wherever one stands."""
+    trees, rng = _trees(kind), np.random.default_rng(seed)
     found: list = []
     for i in range(4000):
         a = 2 * math.pi * (i * 0.61803 % 1)
@@ -200,14 +208,18 @@ def _aim(outward: Vector) -> Matrix:
 
 def ore_metal(kind: str):
     """Native metal: heavy lumps breaking out of a seam, with small ones round them."""
-    parts, rng = [], np.random.default_rng(3)
+    parts, rng, trees = [], np.random.default_rng(3), _trees(kind)
     for i, (point, out) in enumerate(_seats(kind, 9, 0.55, 0.28, 4, 0.75)):
         size = rng.uniform(0.34, 0.6)
-        parts.append(moved(boulder(NATIVE, (0, 0, 0), (size * 1.25, size, size * 0.75), 40 + i, count=16, soft=0.03, grain=0.03, cuts=5), point - out * size * 0.15, [math.degrees(a) for a in _aim(out).to_euler()]))
+        parts.append(moved(boulder(NATIVE, (0, 0, 0), (size * 1.2, size, size * 0.95), 40 + i, count=16, soft=0.03, grain=0.03, cuts=5), point - out * size * 0.4, [math.degrees(a) for a in _aim(out).to_euler()]))
         side = out.orthogonal().normalized()
         for k in range(2):
             small = size * rng.uniform(0.3, 0.42)
-            spot = point + (Matrix.Rotation(k * 2.6 + i, 3, out) @ side) * size * 1.25 - out * 0.08
+            beside = point + (Matrix.Rotation(k * 2.6 + i, 3, out) @ side) * size * 1.25
+            hits = [h for h in (t.ray_cast(beside + out * 0.6, -out, 1.0) for t in trees) if h[0]]
+            if not hits:  # over the rock's edge: it would hang in the air
+                continue
+            spot = min(hits, key=lambda h: h[3])[0] - out * small * 0.3
             parts.append(boulder(NATIVE, spot, (small,) * 3, 80 + 3 * i + k, count=9, soft=0.02, grain=0.02, cuts=4))
     return parts
 
@@ -245,7 +257,7 @@ def ore_gem(kind: str):
 def ore_glass(kind: str):
     """Volcanic glass: flat blades with long sharp tips."""
     rng = np.random.default_rng(12)
-    return [_cluster(p, n, rng, 4 if i < 4 else 3, 1.45 if i < 3 else 0.95, 4, 0.45, 0.72, 0.6) for i, (p, n) in enumerate(_seats(kind, 7, 0.45, 0.3, 15, 1.15))]
+    return [_cluster(p, n, rng, 4 if i < 3 else 2, 1.3 if i < 3 else 0.85, 5, 0.55, 0.6, 0.5) for i, (p, n) in enumerate(_seats(kind, 7, 0.45, 0.3, 15, 1.15))]
 
 
 def ore_coal(kind: str):
