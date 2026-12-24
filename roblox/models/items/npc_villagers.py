@@ -2492,7 +2492,7 @@ def binder_skirt():
         up = np.exp(-((((turn - 0.58) + 0.5) % 1 - 0.5) / 0.09) ** 2) * np.clip((0.1 - co[:, 2]) / 2.1, 0, 1)
         co = co.copy()
         co[:, 2] += 0.95 * up
-        co[:, :2] *= (1 + 0.05 * up)[:, None]
+        co[:, :2] *= (1 - 0.15 * up)[:, None]  # it lies on the pale one, or a dark gap opens at her side
         return co
     over = S.warp(S._flat(over), lift)
     bands = [S.bar(f"Band{k}", "Cloth", [(-0.5 - 0.1 * k, -0.7, 0.2), (-0.52 - 0.1 * k, -0.84, 0.06), (-0.56 - 0.12 * k, -0.88, -0.34), (-0.6 - 0.14 * k, -0.88, -0.86 + 0.1 * (k % 2))], [(0.035, 0.03), (0.04, 0.03), (0.045, 0.035), (0.03, 0.02)], side=(1, 0, 0), segs=5, fine_family=(STRAW, STRAW_PALE)[k % 2], smooth=1) for k in range(4)]

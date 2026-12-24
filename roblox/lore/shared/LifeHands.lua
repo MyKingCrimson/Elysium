@@ -3,6 +3,7 @@
 --   body of any size, so no hand ever slips off a saw or a pole.
 -- Dependencies: ReplicatedStorage.WeaponAnims (joints and their signs).
 -- Public API: clock(act, since, left?) -> seconds in the round, which round, whether at work: only whole rounds, so nobody walks off in the middle of one;
+--   an act with waits = { at, long = { seconds, .. } } stays at that moment a little longer, another time each round;
 --   at(act, t) -> Moment (shared table: read it at once); reach(model, pose, drop, root, spot, moment, w): turns the arms of the pose
 --   to the grips; place(part, model, spot, at): a prop where the work has it.
 
@@ -13,7 +14,32 @@ local M = {}
 
 export type Moment = { go: Vector3, R: Vector3?, L: Vector3?, tools: { CFrame }, turned: number }
 
+local function uneven(act: any, since: number, left: number?): (number, number, boolean)
+	local waits = act.waits.long
+	local span = #waits * act.every
+	for _, wait in ipairs(waits) do
+		span += wait
+	end
+	local n = math.floor(since / span) * #waits
+	local rest = since % span
+	for i, wait in ipairs(waits) do
+		local long = act.every + wait
+		if rest < long or i == #waits then
+			if left and long - rest > left then
+				return 0, n, false
+			end
+			return if rest > act.waits.at then math.max(act.waits.at, rest - wait) else rest, n, true
+		end
+		rest -= long
+		n += 1
+	end
+	return 0, n, false
+end
+
 function M.clock(act: any, since: number, left: number?): (number, number, boolean)
+	if act.waits then
+		return uneven(act, since, left)
+	end
 	local rounds = math.min(if left then math.floor((since + left) / act.every) else math.huge, act.rounds or math.huge)
 	local n = math.floor(since / act.every)
 	if n >= rounds then

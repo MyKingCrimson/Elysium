@@ -127,7 +127,7 @@ local LINES = [==[
 	NpcFoBind = { meshes = { "NpcFoBind" }, triangles = 240, unit = "UpperTorso" },
 	NpcFoBindHat = { meshes = { "NpcFoBindHat" }, triangles = 1118, unit = "Head" },
 	NpcFoBindSkirt = { meshes = { "NpcFoBindSkirt" }, triangles = 1168, unit = "LowerTorso" },
-	NpcFoBindSkirt_Work = { meshes = { "NpcFoBindSkirt_Work" }, triangles = 3662, unit = "LowerTorso" },
+	NpcFoBindSkirt_Work = { meshes = { "NpcFoBindSkirt_Work" }, triangles = 3648, unit = "LowerTorso" },
 	NpcFoCoal = { meshes = { "NpcFoCoal" }, triangles = 366, unit = "UpperTorso" },
 	NpcFoCoalUp = { meshes = { "NpcFoCoalUp" }, triangles = 366, unit = "UpperTorso" },
 	NpcFoFlowerHair = { meshes = { "NpcFoFlowerHair" }, triangles = 360, unit = "Head" },

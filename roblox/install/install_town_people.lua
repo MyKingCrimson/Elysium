@@ -10,7 +10,7 @@ local WHERE = {
 	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
-	{ where = "shared", name = "LifeActs", known = { 42840828, 94010113, 135277870, 447747688, 835294266, 1169361351, 1172537012, 1854126298, 1870370095, 2103390537 }, awake = [=[
+	{ where = "shared", name = "LifeActs", known = { 42840828, 94010113, 135277870, 447747688, 640581345, 1169361351, 1172537012, 1218409159, 1870370095, 2103390537 }, awake = [=[
 return acts]=], asleep = [=[
 return { stand = acts.stand, greet = { pose = {} } }]=],
 		text = [=[
@@ -29,6 +29,7 @@ return { stand = acts.stand, greet = { pose = {} } }]=],
 --   they just stand. walks = { from, to, { studs forward, one per round } }: a step between two seconds of the round (with once: the one step). lid = how far the shutter they
 --   push stands open, in degrees (LifeFx.shutters).
 -- hands = both arms are closed round a tool that has its own path (LifeHands), in rounds from the moment they arrive (with together: on the shared clock);
+--   waits = they stay at one moment longer, another time each round (LifeHands);
 --   rounds = at most so many, after = what they do then; rides = it is done on a raft that moves (LifeWork). Their keys also hold go, R, L, tools, turned.
 -- solemn = whoever has a second, calm mouth (NpcWorld look.calm) stops smiling while they do it.
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
@@ -317,9 +318,10 @@ acts.lay = crafted("lay", { planted = false, kneel = true })
 -- The woods and fields along the golden road. What they pick up comes out of a heap and goes onto another: the map puts both there.
 acts.warn_off = crafted("warn", { upright = true }) -- a flat palm against whoever comes, the stick across the way in
 acts.lean_crook = crafted("lean", {})
-acts.bind_sheaf = crafted("bind", { burst = { kind = "straw", every = 1 / 10.4, phase = 0.585, at = { 0.1, -0.6, -1.5 } } })
+-- waits: how much longer they look round, sheaf by sheaf, so nobody works like a clock
+acts.bind_sheaf = crafted("bind", { waits = { at = 9.1, long = { 0.4, 2.6, 0, 1.5, 3.4 } }, burst = { kind = "straw", every = 1 / 10.4, phase = 0.585, at = { 0.1, -0.6, -1.5 } } })
 acts.load_sheaf = crafted("load", { burst = { kind = "straw", every = 1 / 6.6, phase = 0.63, at = { 0, 1.9, -3.8 } } }) -- it lands on the wagon
-acts.stack_wood = crafted("stack", {})
+acts.stack_wood = crafted("stack", { waits = { at = 6.8, long = { 1.9, 0, 3.1, 0.7 } } })
 acts.lay_turf = crafted("turf", {})
 acts.rake_coal = crafted("coal", { burst = { kind = "soot", every = 1 / 2.9, phase = 0.5, at = { -0.6, -2.7, -2.8 } } })
 acts.tend_hives = crafted("bees", { burst = { kind = "steam", every = 1 / 1.3, phase = 0.3, at = { 0.7, 0.2, -2.1 } } }) -- the smoke pot's thin smoke
@@ -9897,7 +9899,7 @@ for _, name in ipairs({ "LifeCraftTwo", "LifeCraftThree", "LifeCraftFour" }) do
 end
 return craft
 ]=] },
-	{ where = "shared", name = "LifeHands", known = { 545910971 }, fresh = true, awake = [=[
+	{ where = "shared", name = "LifeHands", known = { 115868936, 545910971 }, fresh = true, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -9906,6 +9908,7 @@ return craft
 --   body of any size, so no hand ever slips off a saw or a pole.
 -- Dependencies: ReplicatedStorage.WeaponAnims (joints and their signs).
 -- Public API: clock(act, since, left?) -> seconds in the round, which round, whether at work: only whole rounds, so nobody walks off in the middle of one;
+--   an act with waits = { at, long = { seconds, .. } } stays at that moment a little longer, another time each round;
 --   at(act, t) -> Moment (shared table: read it at once); reach(model, pose, drop, root, spot, moment, w): turns the arms of the pose
 --   to the grips; place(part, model, spot, at): a prop where the work has it.
 
@@ -9916,7 +9919,32 @@ local M = {}
 
 export type Moment = { go: Vector3, R: Vector3?, L: Vector3?, tools: { CFrame }, turned: number }
 
+local function uneven(act: any, since: number, left: number?): (number, number, boolean)
+	local waits = act.waits.long
+	local span = #waits * act.every
+	for _, wait in ipairs(waits) do
+		span += wait
+	end
+	local n = math.floor(since / span) * #waits
+	local rest = since % span
+	for i, wait in ipairs(waits) do
+		local long = act.every + wait
+		if rest < long or i == #waits then
+			if left and long - rest > left then
+				return 0, n, false
+			end
+			return if rest > act.waits.at then math.max(act.waits.at, rest - wait) else rest, n, true
+		end
+		rest -= long
+		n += 1
+	end
+	return 0, n, false
+end
+
 function M.clock(act: any, since: number, left: number?): (number, number, boolean)
+	if act.waits then
+		return uneven(act, since, left)
+	end
 	local rounds = math.min(if left then math.floor((since + left) / act.every) else math.huge, act.rounds or math.huge)
 	local n = math.floor(since / act.every)
 	if n >= rounds then

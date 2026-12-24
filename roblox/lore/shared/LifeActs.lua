@@ -13,6 +13,7 @@
 --   they just stand. walks = { from, to, { studs forward, one per round } }: a step between two seconds of the round (with once: the one step). lid = how far the shutter they
 --   push stands open, in degrees (LifeFx.shutters).
 -- hands = both arms are closed round a tool that has its own path (LifeHands), in rounds from the moment they arrive (with together: on the shared clock);
+--   waits = they stay at one moment longer, another time each round (LifeHands);
 --   rounds = at most so many, after = what they do then; rides = it is done on a raft that moves (LifeWork). Their keys also hold go, R, L, tools, turned.
 -- solemn = whoever has a second, calm mouth (NpcWorld look.calm) stops smiling while they do it.
 -- Public API: LifeActs[act] = { pose = { [joint] = { x, y, z } }, swing = { [joint] = { x, y, z, perSecond, phase } }?, sit = true?, kneel = true?, ground = true?, tool?, set?, burst? }.
@@ -301,9 +302,10 @@ acts.lay = crafted("lay", { planted = false, kneel = true })
 -- The woods and fields along the golden road. What they pick up comes out of a heap and goes onto another: the map puts both there.
 acts.warn_off = crafted("warn", { upright = true }) -- a flat palm against whoever comes, the stick across the way in
 acts.lean_crook = crafted("lean", {})
-acts.bind_sheaf = crafted("bind", { burst = { kind = "straw", every = 1 / 10.4, phase = 0.585, at = { 0.1, -0.6, -1.5 } } })
+-- waits: how much longer they look round, sheaf by sheaf, so nobody works like a clock
+acts.bind_sheaf = crafted("bind", { waits = { at = 9.1, long = { 0.4, 2.6, 0, 1.5, 3.4 } }, burst = { kind = "straw", every = 1 / 10.4, phase = 0.585, at = { 0.1, -0.6, -1.5 } } })
 acts.load_sheaf = crafted("load", { burst = { kind = "straw", every = 1 / 6.6, phase = 0.63, at = { 0, 1.9, -3.8 } } }) -- it lands on the wagon
-acts.stack_wood = crafted("stack", {})
+acts.stack_wood = crafted("stack", { waits = { at = 6.8, long = { 1.9, 0, 3.1, 0.7 } } })
 acts.lay_turf = crafted("turf", {})
 acts.rake_coal = crafted("coal", { burst = { kind = "soot", every = 1 / 2.9, phase = 0.5, at = { -0.6, -2.7, -2.8 } } })
 acts.tend_hives = crafted("bees", { burst = { kind = "steam", every = 1 / 1.3, phase = 0.3, at = { 0.7, 0.2, -2.1 } } }) -- the smoke pot's thin smoke

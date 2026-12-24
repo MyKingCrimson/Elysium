@@ -110,4 +110,25 @@ for _ = 1, 80 do NOW += 0.05 FRAME(0.05) for id, m in pairs(people) do Show.pose
 check(props(people.fi_loader) == 0 and props(people.ww_raker) == 0, "tools away at night")
 check(props(people.wo_warner) == 3, -- the stick and the two bundles of strips on it
 	 "she is there at every hour")
+-- uneven rounds: time never jumps but at the end of a round, and nobody starts a round that does not fit in
+for name, act in pairs({ bind = Acts.bind_sheaf, stack = Acts.stack_wood }) do
+	local lengths, before, begun, start = {}, 0, 0, 0
+	for i = 1, 4000 do
+		local since = i * 0.05
+		local t, n, busy = Hands.clock(act, since)
+		check(busy and t >= 0 and t <= act.every, name .. " leaves its round")
+		if n ~= begun then
+			check(before > act.every - 0.11 and t < 0.06, name .. " cuts a round short")
+			lengths[string.format("%.1f", since - start)] = true
+			begun, start = n, since
+		else
+			check(t >= before and t - before < 0.051, name .. " jumps")
+		end
+		before = t
+	end
+	local kinds = 0
+	for _ in pairs(lengths) do kinds += 1 end
+	check(kinds >= 4, name .. " keeps even time")
+	check(not select(3, Hands.clock(act, 0, 5)), name .. " starts a round it cannot finish")
+end
 print(fails == 0 and "WOODS OK" or fails .. " FAILED")
