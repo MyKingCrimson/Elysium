@@ -9,7 +9,11 @@ Owner: thread "Create leviathans and sea goddess favour". Repo `roblox/leviathan
 - `SeaFavourService.get(player) -> { [stat] = multiplier }` with your stat keys. Only the captain's count. `SeaFavourService.Changed(player)` when they change.
 - `SeaFavourService.Skill(player, key, shipId)`: yours are "gust" (sails full at once) and "mend" (leaks close). The cooldown is already kept.
 - Great parts: `ReplicatedStorage.Leviathans.LeviathanItems.Fittings[itemId] = { slot, stats, from }`. The common salvage uses the names in your `Upgrades` (LeviathanRib, LeviathanFin, LeviathanVertebra, LeviathanSinew, LeviathanTusk).
-- Wish: a `helm` field in the records of `near`. Until then the owner counts as captain.
+- `helm` in the records of `near` is the captain; without it the owner counts.
+- `Stage(kind, stage, player, shipId, x, z)` on every step: "mark" = that ship is marked, "measure" and "hunt" = she is at the surface. `near(x, z, radius) -> { { id, kind, stage, up, x, z } }`.
+- `Slain({ kind, captain, witnesses, at })`.
+- Two stats of `SeaFavourService.get` are for the crew: `dread` (how fast it rises) and `stores` (how fast food runs out). Below 1 is better.
+- The ships fit great parts at Siren's End (their code). Hide and Seam-plate pay for plating and the lantern.
 
 ## For the sea
 - Used: `height`, `deepness`, `region`, `tide`, `disturb`, `calm`. She keeps at most three of your eight disturbances alive in a fight, one of them a ring or a whirlpool.

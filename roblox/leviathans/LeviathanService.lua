@@ -25,8 +25,8 @@ local SEGMENT = 60 -- studs of back per stand-in part
 local BOLT = 420 -- borrowed thunder
 
 local Service = {}
-local ended, slain = Instance.new("BindableEvent"), Instance.new("BindableEvent")
-Service.Ended, Service.Slain = ended.Event, slain.Event
+local ended, slain, staged = Instance.new("BindableEvent"), Instance.new("BindableEvent"), Instance.new("BindableEvent")
+Service.Ended, Service.Slain, Service.Stage = ended.Event, slain.Event, staged.Event
 
 type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean }
 local live: { [number]: Live } = {}
@@ -305,6 +305,7 @@ function on.stage(l, stage, left)
 	elseif stage == "carcass" then
 		prompts(l)
 	end
+	staged:Fire(kind.id, stage, l.player, l.hunt.ship, l.hunt.x, l.hunt.z)
 end
 function on.windup(l, id, x, z, seconds, text, reach)
 	tell(l, "windup", id, x, z, seconds, text, reach)
@@ -395,6 +396,18 @@ function Service.hit(id: number, zone: string, amount: number, kind: string, _sh
 		tell(l, "hit", zone, how)
 	end
 	return taken
+end
+
+-- Beasts within radius of a place, for a crew's dread and for lookouts. up = she shows above the water.
+function Service.near(x: number, z: number, radius: number): { { id: number, kind: string, stage: string, up: boolean, x: number, z: number } }
+	local out = {}
+	for id, l in live do
+		local h = l.hunt
+		if (h.x - x) ^ 2 + (h.z - z) ^ 2 <= radius * radius then
+			table.insert(out, { id = id, kind = h.kind.id, stage = h.stage, up = h.stage == "measure" or h.stage == "hunt" or h.stage == "slack", x = h.x, z = h.z })
+		end
+	end
+	return out
 end
 
 function Service.pull(id: number): number

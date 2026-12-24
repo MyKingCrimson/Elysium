@@ -37,6 +37,7 @@ ME:SetAttribute("House", "h_morrow"); other:SetAttribute("House", "h_skerrin")
 local notes = {}
 local Fav = require(SSS.SeaFavourService); Fav.init({ current = function(p) return chars[p] end, notify = function(_, s) table.insert(notes, s) end })
 local L = require(SSS.LeviathanService); L.start(); L.start()
+local stages = {}; L.Stage:Connect(function(kind, stage, who, shipId, x, z) assert(type(shipId) == "number" and x == x and z == z); table.insert(stages, stage) end)
 local Client = require(set.LeviathanClient); Client.start()
 local function run(seconds, each)
 	for _ = 1, seconds * 10 do
@@ -57,6 +58,8 @@ run(20); check("then she is noticed", count() == 1, count())
 run(20); check("the mark is on the captain and in the save", chars[ME].sea.m == "storm")
 check("parts are tagged with id and zone", next(tagged) and next(tagged):GetAttribute("LeviathanId") == 1)
 run(130); check("the hunt strikes", struck > 0, struck)
+check("the crew's dread hears every step", table.find(stages, "mark") and table.find(stages, "measure") and table.find(stages, "hunt"), table.concat(stages, ","))
+check("near finds her, and only near", (function() local h = L.near(ships[1].x, ships[1].z, 3000); return #h == 1 and h[1].up and h[1].kind == "Lotan" and #L.near(1e6, 0, 600) == 0 end)())
 players.PlayerRemoving:Fire(ME); Ships.Sunk:Fire(1); ships[1] = nil; run(3); check("sunk: everything is cleaned up", count() == 0 and next(tagged) == nil)
 
 local admin = SS.LeviathanAdmin

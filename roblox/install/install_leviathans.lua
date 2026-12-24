@@ -808,13 +808,15 @@ export type State = { v: number, p: number, on: { string }, g: { [string]: boole
 
 local Favour = {}
 
--- Stat keys are those of ShipConfig.Stats. Skill keys "gust" and "mend" belong to the ships, "calm" and "wave" to the sea.
+-- Stat keys are those of ShipConfig.Stats, and the crew's `dread` and `stores` (how fast each one runs, so below 1 is better). Skill keys "gust" and "mend" belong to the ships, "calm" and "wave" to the sea.
 Favour.List = {
 	{ id = "read", name = "Read water", kind = "boon", tier = 4, text = "Currents and coming great waves show as faint lines." },
 	{ id = "follow", name = "Following sea", kind = "boon", tier = 4, text = "Speed +6%.", stats = { speed = 1.06 } },
+	{ id = "steady", name = "Steady hearts", kind = "boon", tier = 4, text = "The crew's dread rises 20% slower.", stats = { dread = 0.8 } },
 	{ id = "tight", name = "Tight seams", kind = "boon", tier = 4, text = "Leaks 20% slower.", stats = { flood = 0.8 } },
 	{ id = "mend", name = "Barnacle mend", kind = "skill", tier = 4, text = "Leaks close by themselves for a while.", skill = "mend", wait = 90 },
 	{ id = "climb", name = "Climbing heart", kind = "boon", tier = 5, text = "Loses 12% less speed uphill on a wave.", stats = { slopePull = 0.88 } },
+	{ id = "table", name = "Her table", kind = "boon", tier = 5, text = "Fish come to your nets: food lasts 25% longer.", stats = { stores = 0.8 } },
 	{ id = "berth", name = "Easy berth", kind = "boon", tier = 5, text = "Waves hurt the hull 15% less.", stats = { waveDamage = 0.85 } },
 	{ id = "breath", name = "Breath of the deep", kind = "skill", tier = 5, text = "The sails fill at once.", skill = "gust", wait = 60 },
 	{ id = "blue", name = "Blue fire", kind = "skill", tier = 5, text = "Your lanterns burn under water and show weak points.", skill = "reveal", wait = 75 },
@@ -1472,8 +1474,8 @@ local SEGMENT = 60 -- studs of back per stand-in part
 local BOLT = 420 -- borrowed thunder
 
 local Service = {}
-local ended, slain = Instance.new("BindableEvent"), Instance.new("BindableEvent")
-Service.Ended, Service.Slain = ended.Event, slain.Event
+local ended, slain, staged = Instance.new("BindableEvent"), Instance.new("BindableEvent"), Instance.new("BindableEvent")
+Service.Ended, Service.Slain, Service.Stage = ended.Event, slain.Event, staged.Event
 
 type Live = { id: number, hunt: any, player: Player?, model: Folder, parts: { [string]: BasePart }, back: { BasePart }, helpers: { [Player]: boolean }, prompts: { ProximityPrompt }, climb: boolean }
 local live: { [number]: Live } = {}
@@ -1752,6 +1754,7 @@ function on.stage(l, stage, left)
 	elseif stage == "carcass" then
 		prompts(l)
 	end
+	staged:Fire(kind.id, stage, l.player, l.hunt.ship, l.hunt.x, l.hunt.z)
 end
 function on.windup(l, id, x, z, seconds, text, reach)
 	tell(l, "windup", id, x, z, seconds, text, reach)
@@ -1842,6 +1845,18 @@ function Service.hit(id: number, zone: string, amount: number, kind: string, _sh
 		tell(l, "hit", zone, how)
 	end
 	return taken
+end
+
+-- Beasts within radius of a place, for a crew's dread and for lookouts. up = she shows above the water.
+function Service.near(x: number, z: number, radius: number): { { id: number, kind: string, stage: string, up: boolean, x: number, z: number } }
+	local out = {}
+	for id, l in live do
+		local h = l.hunt
+		if (h.x - x) ^ 2 + (h.z - z) ^ 2 <= radius * radius then
+			table.insert(out, { id = id, kind = h.kind.id, stage = h.stage, up = h.stage == "measure" or h.stage == "hunt" or h.stage == "slack", x = h.x, z = h.z })
+		end
+	end
+	return out
 end
 
 function Service.pull(id: number): number
