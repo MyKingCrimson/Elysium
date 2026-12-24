@@ -29,11 +29,17 @@ do local x, y = 0, 0
 	end end
 local at = 1
 local function ground(x) while folds[at].to < x do at += 1 end while folds[at].x > x do at -= 1 end return folds[at].y + folds[at].m * (x - folds[at].x) end
+local KIND = "constraint" -- the joints of the body: constraint, motor, late (an attachment that is not obeyed)
 local function run(name, on, wobble, speedAt, fps, flat, hitch, jumps)
 	seed, at, lit.TC_Steady = 11, 1, on
-	local joint = { C0 = CFrame.identity, Parent = true, IsA = function() return true end }
-	local char = { GetAttribute = function() end, FindFirstChild = function() return { FindFirstChild = function() return joint end } end }
 	local root = { Anchored = false, Position = Vector3.new(0, 3, 0), CFrame = CFrame.new(0, 3, 0), AssemblyLinearVelocity = Vector3.zero }
+	local motor = KIND == "motor"
+	local joint = { C0 = CFrame.identity, Transform = CFrame.identity, Parent = true, IsA = function(_, c) return c == (motor and "Motor6D" or "AnimationConstraint") end }
+	if not motor then joint.Attachment0 = { CFrame = CFrame.identity, Parent = root } end
+	local function shift() return (motor and joint.C0 or KIND == "late" and CFrame.identity or joint.Attachment0.CFrame).Position + joint.Transform.Position end
+	local low = setmetatable({ FindFirstChild = function() return joint end }, { __index = function(_, k) if k == "Position" then return root.Position + shift() end return nil end })
+	local how
+	local char = { GetAttribute = function() end, SetAttribute = function(_, _, v) how = v end, FindFirstChild = function() return low end }
 	local hum = { Health = 100 }
 	local x, y, vx, vy, left, t = 0, 3 + (flat and 0 or ground(0)), 0, 0, 0, 0
 	local pc, pb, sc, sb, svy
@@ -51,9 +57,10 @@ local function run(name, on, wobble, speedAt, fps, flat, hitch, jumps)
 			y += vy / 240
 		end
 		root.Position = Vector3.new(x, y, 0) root.CFrame = CFrame.new(x, y, 0) root.AssemblyLinearVelocity = Vector3.new(vx, vy, 0)
+		joint.Transform = CFrame.identity -- the pose is written anew every frame
 		cam.Focus = CFrame.new(x, y + 2, 0) cam.CFrame = CFrame.new(x - 12, y + 5, 0)
 		TC.step(dt, char, root, hum)
-		local c, b = cam.CFrame.Position + Vector3.new(12, -5, 0), root.Position + joint.C0.Position
+		local c, b = cam.CFrame.Position + Vector3.new(12, -5, 0), root.Position + shift()
 		if f > 60 and pc then
 			-- how it reads on the screen: pictures come evenly, so the way per picture counts
 			local vc, vb = (c - pc).Magnitude, (b - pb).Magnitude
@@ -61,11 +68,11 @@ local function run(name, on, wobble, speedAt, fps, flat, hitch, jumps)
 			local cy = (c.Y - pc.Y) * fps
 			if svy then kick = math.max(kick, math.abs(cy - svy)) end
 			svy, sc, sb = cy, vc, vb
-			far = math.max(far, (b - c).Magnitude) foot = math.max(foot, joint.C0.Position.Magnitude)
+			far = math.max(far, (b - c).Magnitude) foot = math.max(foot, shift().Magnitude)
 		end
 		pc, pb = c, b
 	end
-	print(string.format("%-30s %-6s jumps over 25%%: view %4d, body %4d of %4d | biggest kick up or down %5.1f studs/s | body aside from its root at most %.2f, off its place in the picture %.2f", name, on == 1 and "steady" or "bare", cJump, bJump, n, kick, foot, far))
+	print(string.format("%-30s %-6s jumps over 25%%: view %4d, body %4d of %4d | biggest kick up or down %5.1f studs/s | body aside from its root at most %.2f, off its place in the picture %.2f, by %s", name, on == 1 and "steady" or "bare", cJump, bJump, n, kick, foot, far, how))
 end
 local go = function() return 25 end
 for on = 0, 1 do
@@ -78,3 +85,5 @@ for on = 0, 1 do
 	run("sprint and jump", on, 0.0015, go, 60, false, false, true)
 	run("stop and go", on, 0.0015, function(t) return t % 2 < 1.2 and 25 or 0 end, 60)
 end
+KIND = "motor" run("older joints", 1, 0.0015, go, 60)
+KIND = "late" run("attachment not obeyed", 1, 0.0015, go, 60)

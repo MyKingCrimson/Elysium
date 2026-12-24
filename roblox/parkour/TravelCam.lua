@@ -149,26 +149,81 @@ local owed, even = 0, 1 / 60 -- seconds the shown world is ahead of the physics;
 local lastPos, lastVel = nil :: Vector3?, Vector3.zero
 local rise0, riseV = 0, 0
 local stuck = 0 -- pictures in a row without a move although the body has speed: it pushes against something
-local hips, hipsRest, hipsSet, hipsOf = nil :: Motor6D?, CFrame.identity, nil :: CFrame?, nil :: Model?
+-- The body is shown a little aside from its root. Characters have Motor6Ds or Roblox's newer AnimationConstraints (the
+-- default since 2026), so the ways to do it are tried in turn until the hips really follow; if none does, the view stays bare too.
+local WAYS = { "C0", "Attachment", "Transform", "none" }
+local hips, hipsOf, low = nil :: any, nil :: Model?, nil :: BasePart?
+local hipsRest, hipsSet = CFrame.identity, nil :: CFrame?
+local way, wayTried, wayWorked, wayKept = 1, 0, 0, false
+local asideNow = Vector3.zero
 
--- the body is shown a little aside from its root; whoever else sets the joint's rest wins
-local function showBody(char: Model, root: BasePart, by: Vector3)
-	if hipsOf ~= char or not (hips and hips.Parent) then
-		local low = char:FindFirstChild("LowerTorso")
-		local joint = low and low:FindFirstChild("Root")
-		hips, hipsSet, hipsOf = if joint and joint:IsA("Motor6D") then joint else nil, nil, char
-	end
-	local joint = hips
-	if not joint then return end
-	local still = by.Magnitude < 0.004
-	if still and not hipsSet then return end
-	if not hipsSet or joint.C0 ~= hipsSet then hipsRest = joint.C0 end
-	if still then
-		joint.C0, hipsSet = hipsRest, nil
+local function readHips(): CFrame
+	if WAYS[way] == "C0" then return hips.C0 end
+	return if WAYS[way] == "Attachment" then hips.Attachment0.CFrame else hips.Transform
+end
+local function writeHips(cf: CFrame)
+	if WAYS[way] == "C0" then
+		hips.C0 = cf
+	elseif WAYS[way] == "Attachment" then
+		hips.Attachment0.CFrame = cf
 	else
-		joint.C0 = CFrame.new(root.CFrame:VectorToObjectSpace(by)) * hipsRest
-		hipsSet = joint.C0
+		hips.Transform = cf
 	end
+end
+-- a way that suits this kind of joint
+local function nextWay(char: Model, root: BasePart, from: number)
+	way, wayTried, wayWorked, wayKept, hipsSet = from, 0, 0, false, nil
+	local kind = if hips and hips:IsA("Motor6D") then 1 elseif hips and hips:IsA("AnimationConstraint") and hips.Attachment0 and hips.Attachment0.Parent == root then 2 else 4
+	if way < kind or (kind == 1 and way == 2) then way = if kind == 1 and way == 2 then 3 else kind end
+	char:SetAttribute("SteadyBy", WAYS[way]) -- to be read while testing
+end
+
+-- returns whether the body follows
+local function showBody(char: Model, root: BasePart, by: Vector3): boolean
+	if hipsOf ~= char or not (hips and hips.Parent) then
+		hipsOf, asideNow = char, Vector3.zero
+		low = char:FindFirstChild("LowerTorso") :: BasePart?
+		hips = low and low:FindFirstChild("Root")
+		nextWay(char, root, 1)
+	end
+	if WAYS[way] == "none" then return false end
+	local still = by.Magnitude < 0.004
+	if still and not hipsSet then return true end
+	-- whoever else sets the joint's rest wins; the pose of an animated joint is new every frame anyway
+	local now = readHips()
+	if not hipsSet or now ~= hipsSet then hipsRest = now end
+	local was = (low :: BasePart).Position
+	if still then
+		writeHips(hipsRest)
+		hipsSet, asideNow = nil, Vector3.zero
+		return true
+	end
+	local lay = root.CFrame:VectorToObjectSpace(by)
+	if WAYS[way] == "Transform" then
+		local rest = if hips:IsA("Motor6D") then hips.C0 else hips.Attachment0.CFrame
+		lay = rest:VectorToObjectSpace(lay)
+	end
+	writeHips(CFrame.new(lay) * hipsRest)
+	hipsSet = readHips()
+	if not wayKept then
+		local want = if WAYS[way] == "Transform" and hipsRest == now then by else by - asideNow
+		if want.Magnitude > 0.03 then
+			wayTried += 1
+			if ((low :: BasePart).Position - was - want).Magnitude < want.Magnitude * 0.3 then wayWorked += 1 end
+			if wayTried >= 6 then
+				if wayWorked >= 4 then
+					wayKept = true
+				else
+					writeHips(hipsRest)
+					asideNow = Vector3.zero
+					nextWay(char, root, way + 1)
+					return false
+				end
+			end
+		end
+	end
+	asideNow = by
+	return true
 end
 
 local function steady(dt: number, cam: Camera, char: Model, root: BasePart, hum: Humanoid)
@@ -204,7 +259,7 @@ local function steady(dt: number, cam: Camera, char: Model, root: BasePart, hum:
 		owed *= math.exp(-12 * dt)
 		by = vel * owed
 	end
-	showBody(char, root, by)
+	if not showBody(char, root, by) then by = Vector3.zero end -- never one without the other
 	-- height: runs up a slope without trailing, takes a fold or an edge as a soft curve
 	local y, most = pos.Y + by.Y, v("RiseMost")
 	local w = v("RiseRate") + (v("RiseAir") - v("RiseRate")) * smooth(15, 35, math.abs(vel.Y))
