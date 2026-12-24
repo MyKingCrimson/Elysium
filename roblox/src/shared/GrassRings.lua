@@ -154,7 +154,7 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 	local up = Vector3.new(-gx, 1, -gz).Unit
 	local names = if s.lawn and ring.Lawn then ring.Lawn else ring.Meshes
 	local shade = 0.95 + 0.1 * r1
-	local c = Meadow.lit(s.color)
+	local c = if s.lawn then Meadow.lawnColor(s.color, ground) else Meadow.lit(s.color)
 	table.insert(set.patches, {
 		-- the lower of the two heights: a patch may stand a little deep, it never floats
 		plane = CFrame.fromMatrix(Vector3.new(x, math.min(pos.Y, mean), z), up:Cross(Vector3.zAxis).Unit, up),
@@ -247,10 +247,18 @@ local function dressOne(p, show, tint)
 		entry.w, entry.h = w, h
 		part.Size = Vector3.new(w * mesh.Size.X, h * mesh.Size.Y, w * mesh.Size.Z)
 	end
-	local color = p.tC or (if tint > 0 and p.ground then p.color:Lerp(p.ground, tint) else p.color)
+	local color = p.tC
+	if not color then
+		color = p.color
+		if tint > 0 and p.ground then
+			-- a little brighter than the ground itself, because the meshes darken their own roots
+			local g, k = p.ground, Meadow.CFG.Lit
+			color = color:Lerp(Color3.new(math.min(1, g.R * k), math.min(1, g.G * k), math.min(1, g.B * k)), tint)
+		end
+	end
 	if entry.color ~= color then
 		entry.color = color
-		part.Color = color
+		Meadow.paint(part, color)
 	end
 	local off = mesh.Off
 	local cf = p.plane
@@ -451,7 +459,7 @@ function Rings.load(source)
 			t.Name = "Meadow"
 			t.Anchored, t.Massless, t.Locked = true, true, true
 			t.CanCollide, t.CanQuery, t.CanTouch, t.CastShadow = false, false, false, false
-			t.Material = Enum.Material.SmoothPlastic
+			t.Material = Enum.Material.Plaster -- matt: SmoothPlastic mirrors the low sun
 			templates[name], pools[name] = t, {}
 		end
 	end
@@ -485,9 +493,10 @@ function Rings.setRange(near, r)
 	-- the very edge sinks and takes the ground's colour, so the field has no visible end
 	if last then
 		local b = last.bands[#last.bands]
-		b.upTo = last.to * 0.8
-		table.insert(last.bands, { upTo = last.to * 0.92, show = 0.75, tint = 0.3 })
-		table.insert(last.bands, { upTo = last.to, show = 0.5, tint = 0.6 })
+		b.upTo = last.to * 0.7
+		table.insert(last.bands, { upTo = last.to * 0.82, show = 0.8, tint = 0.35 })
+		table.insert(last.bands, { upTo = last.to * 0.92, show = 0.55, tint = 0.65 })
+		table.insert(last.bands, { upTo = last.to, show = 0.3, tint = 0.9 })
 	end
 end
 

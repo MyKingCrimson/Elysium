@@ -26,8 +26,10 @@ local noise, clamp, floor = math.noise, math.clamp, math.floor
 
 local CFG = {
 	Tile = 16, -- studs per side of a tile of plants (the same as GrassSystem's chunks)
-	Lit = 1.62, -- parts are set this much brighter: the meshes darken their own roots
-	Grey = 0.16, -- and this far towards grey, so brightening does not turn neon
+	Lit = 1.35, -- parts are set this much brighter: the meshes darken their own roots (measured in Studio, Dec 24)
+	Grey = -0.35, -- and this far away from grey: Roblox's soft light washes pale blades out
+	Lawn = 1.8, -- the same for a mown lawn, over the ground's colour
+	Night = 0.5, -- by night every blade is this share brighter
 	WeedTries = 36, StandTries = 16, -- candidates per tile
 	Wind = Vector3.new(1, 0, 0.35), -- the prevailing wind, until WindField says otherwise
 	WeedScale = 1.12, -- weeds in wild places are this much larger
@@ -161,7 +163,7 @@ end
 Meadow.tallness = tallness
 
 -- The mist look (Dec 24, settled by the owner): the same rule its ground repaint uses, so blades and ground stay one.
-local LOOK = { Hue = 0.232, Saturation = 0.27, Most = 0.78, Value = 0.78, Mix = 0.88, Weeds = 0.82 }
+local LOOK = { Hue = 0.222, Saturation = 0.27, Most = 0.78, Value = 0.7, Mix = 0.88, Weeds = 0.82 }
 local look = false
 function Meadow.setLook(on)
 	on = on == true
@@ -182,6 +184,41 @@ function Meadow.lit(c)
 	local g = c.R * 0.3 + c.G * 0.6 + c.B * 0.1
 	local a, k = CFG.Grey, CFG.Lit
 	return Color3.new(math.min(1, (c.R + (g - c.R) * a) * k), math.min(1, (c.G + (g - c.G) * a) * k), math.min(1, (c.B + (g - c.B) * a) * k))
+end
+
+-- By night the dark roots would swallow the whole meadow, so every part is painted a little brighter then. The
+-- change goes in five steps through dusk and dawn; after each one the parts are painted again, a few a frame.
+local painted = setmetatable({}, { __mode = "k" }) -- part -> its colour by day
+local gain, queue, queueAt = 1, nil, 1
+function Meadow.bright(c)
+	if gain == 1 then return c end
+	return Color3.new(math.min(1, c.R * gain), math.min(1, c.G * gain), math.min(1, c.B * gain))
+end
+function Meadow.paint(part, c)
+	painted[part] = c
+	part.Color = Meadow.bright(c)
+end
+function Meadow.setNight(share) -- 0 by day, 1 at night
+	local g = 1 + math.round(share * 5) / 5 * CFG.Night
+	if g == gain then return end
+	gain, queue, queueAt = g, {}, 1
+	for part in painted do table.insert(queue, part) end
+end
+function Meadow.repaint(most) -- every frame
+	if not queue then return end
+	for _ = 1, most do
+		local part = queue[queueAt]
+		if not part then queue = nil return end
+		queueAt += 1
+		if painted[part] then part.Color = Meadow.bright(painted[part]) end
+	end
+end
+
+-- A lawn is short and thin, so its ground shows: the blades take the ground's own colour, a good deal brighter
+-- because their dark roots are most of what you see (otherwise they turn black in shade and at night).
+function Meadow.lawnColor(c, ground)
+	local g, k = if ground then c:Lerp(ground, 0.8) else c, CFG.Lawn
+	return Color3.new(math.min(1, g.R * k), math.min(1, g.G * k), math.min(1, g.B * k))
 end
 
 local spot = { color = Color3.new(), height = 1, tall = 0, wild = 0.5, kept = 0, density = 1, shade = 0, lawn = false, stands = 1, weeds = 1 }

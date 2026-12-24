@@ -417,7 +417,7 @@ function Cover.loadMeadow()
 		t.Name = "Sprig"
 		t.Anchored, t.Massless, t.Locked = true, true, true
 		t.CanCollide, t.CanQuery, t.CanTouch, t.CastShadow = false, false, false, false
-		t.Material = Enum.Material.SmoothPlastic
+		t.Material = Enum.Material.Plaster -- matt: SmoothPlastic mirrors the low sun
 		table.insert(sprigTemplates, t)
 		sprigPools[#sprigTemplates] = {}
 		Cover.meshOf[#sprigTemplates], Cover.variantOf[name] = mesh, #sprigTemplates
@@ -1381,9 +1381,9 @@ local function setSize(p, v)
 		sizedAs[p] = v
 	end
 end
-local function setColor(p, c)
+local function setColor(p, c, flower)
 	if colouredAs[p] ~= c then
-		p.Color = c
+		if Cover.meadow and not flower then Cover.Look.paint(p, c) else p.Color = c end
 		colouredAs[p] = c
 	end
 end
@@ -1448,7 +1448,7 @@ local function dressFlower(b)
 	if Cover.quiet(b) or (b.tH and b.tH < 0.6) then return end
 	local f, size, seat, color = takeFlower(b.flower, b.phase)
 	setSize(f, size)
-	setColor(f, color)
+	setColor(f, color, true)
 	b.fpart, b.seat, b.fsize = f, seat, size
 end
 
@@ -2388,6 +2388,7 @@ local function step(dt)
 
 	moveTimes += os.clock() - tMove
 	followMotes(here)
+	if Cover.meadow then Cover.Look.repaint(120) end
 	stepTimes += os.clock() - t0
 	stepCount += 1
 	if stepCount >= 120 then
@@ -2431,6 +2432,7 @@ local function step(dt)
 			end
 		end
 		tuneMotes(blades, ws, wx, wz)
+		if Cover.meadow then Cover.Look.setNight(nightShare()) end
 		stepTimes, stepCount = 0, 0
 	end
 end
@@ -2524,7 +2526,7 @@ function Cover.clip(b)
 	if #clippings >= CFG.Cut.MaxClippings then return false end
 	local part = table.remove(clipPool) or template:Clone()
 	part.Size = Vector3.new(CFG.Thickness, 0.35, 0.16)
-	part.Color = b.color
+	part.Color = if Cover.meadow then Cover.Look.bright(b.color) else b.color
 	part.Parent = folder
 	local a = b.phase
 	table.insert(clippings, {
@@ -2626,7 +2628,7 @@ function Grass.bloom(position, radius, seconds)
 		left -= 1
 		local f, size, seat, color = takeFlower(Theme.worldTone(colors[1 + math.floor(b.phase * 131) % #colors]), b.phase)
 		setSize(f, size * 0.05)
-		setColor(f, color)
+		setColor(f, color, true)
 		f.CFrame = CFrame.new(b.pos + Vector3.new(0, b.hShown, 0))
 		f.Parent = folder
 		b.fpart, b.bloom, b.seat, b.fsize = f, true, seat, size
@@ -2722,6 +2724,17 @@ function Grass.config()
 	return CFG, QUALITY
 end
 
+-- Bedrolls lie on the grass but rays pass through them, so the grass would grow through the blanket.
+Cover.bedrolls = {}
+function Cover.bedroll(d)
+	if not (string.find(d.Name, "Bedroll", 1, true) and d:IsA("BasePart")) then return end
+	local at = d.Position
+	local k = math.round(at.X) .. " " .. math.round(at.Z) -- streaming brings the same one in again
+	if Cover.bedrolls[k] then return end
+	Cover.bedrolls[k] = true
+	Grass.clear(at, d.Size.X * 0.3)
+end
+
 function Grass.start()
 	if started then return end
 	started = true
@@ -2774,7 +2787,11 @@ function Grass.start()
 	rescanAt = os.clock()
 	task.spawn(function()
 		local map = workspace:WaitForChild("ElysiumMap", 30)
-		if map and started then table.insert(connections, map.DescendantAdded:Connect(Cover.arrived)) end
+		if map and started then
+			table.insert(connections, map.DescendantAdded:Connect(Cover.arrived))
+			table.insert(connections, map.DescendantAdded:Connect(Cover.bedroll))
+			for _, d in map:GetDescendants() do Cover.bedroll(d) end
+		end
 	end)
 
 	pcall(function()

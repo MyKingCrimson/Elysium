@@ -299,8 +299,10 @@ local noise, clamp, floor = math.noise, math.clamp, math.floor
 
 local CFG = {
 	Tile = 16, -- studs per side of a tile of plants (the same as GrassSystem's chunks)
-	Lit = 1.62, -- parts are set this much brighter: the meshes darken their own roots
-	Grey = 0.16, -- and this far towards grey, so brightening does not turn neon
+	Lit = 1.35, -- parts are set this much brighter: the meshes darken their own roots (measured in Studio, Dec 24)
+	Grey = -0.35, -- and this far away from grey: Roblox's soft light washes pale blades out
+	Lawn = 1.8, -- the same for a mown lawn, over the ground's colour
+	Night = 0.5, -- by night every blade is this share brighter
 	WeedTries = 36, StandTries = 16, -- candidates per tile
 	Wind = Vector3.new(1, 0, 0.35), -- the prevailing wind, until WindField says otherwise
 	WeedScale = 1.12, -- weeds in wild places are this much larger
@@ -434,7 +436,7 @@ end
 Meadow.tallness = tallness
 
 -- The mist look (Dec 24, settled by the owner): the same rule its ground repaint uses, so blades and ground stay one.
-local LOOK = { Hue = 0.232, Saturation = 0.27, Most = 0.78, Value = 0.78, Mix = 0.88, Weeds = 0.82 }
+local LOOK = { Hue = 0.222, Saturation = 0.27, Most = 0.78, Value = 0.7, Mix = 0.88, Weeds = 0.82 }
 local look = false
 function Meadow.setLook(on)
 	on = on == true
@@ -455,6 +457,41 @@ function Meadow.lit(c)
 	local g = c.R * 0.3 + c.G * 0.6 + c.B * 0.1
 	local a, k = CFG.Grey, CFG.Lit
 	return Color3.new(math.min(1, (c.R + (g - c.R) * a) * k), math.min(1, (c.G + (g - c.G) * a) * k), math.min(1, (c.B + (g - c.B) * a) * k))
+end
+
+-- By night the dark roots would swallow the whole meadow, so every part is painted a little brighter then. The
+-- change goes in five steps through dusk and dawn; after each one the parts are painted again, a few a frame.
+local painted = setmetatable({}, { __mode = "k" }) -- part -> its colour by day
+local gain, queue, queueAt = 1, nil, 1
+function Meadow.bright(c)
+	if gain == 1 then return c end
+	return Color3.new(math.min(1, c.R * gain), math.min(1, c.G * gain), math.min(1, c.B * gain))
+end
+function Meadow.paint(part, c)
+	painted[part] = c
+	part.Color = Meadow.bright(c)
+end
+function Meadow.setNight(share) -- 0 by day, 1 at night
+	local g = 1 + math.round(share * 5) / 5 * CFG.Night
+	if g == gain then return end
+	gain, queue, queueAt = g, {}, 1
+	for part in painted do table.insert(queue, part) end
+end
+function Meadow.repaint(most) -- every frame
+	if not queue then return end
+	for _ = 1, most do
+		local part = queue[queueAt]
+		if not part then queue = nil return end
+		queueAt += 1
+		if painted[part] then part.Color = Meadow.bright(painted[part]) end
+	end
+end
+
+-- A lawn is short and thin, so its ground shows: the blades take the ground's own colour, a good deal brighter
+-- because their dark roots are most of what you see (otherwise they turn black in shade and at night).
+function Meadow.lawnColor(c, ground)
+	local g, k = if ground then c:Lerp(ground, 0.8) else c, CFG.Lawn
+	return Color3.new(math.min(1, g.R * k), math.min(1, g.G * k), math.min(1, g.B * k))
 end
 
 local spot = { color = Color3.new(), height = 1, tall = 0, wild = 0.5, kept = 0, density = 1, shade = 0, lawn = false, stands = 1, weeds = 1 }
@@ -763,7 +800,7 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 	local up = Vector3.new(-gx, 1, -gz).Unit
 	local names = if s.lawn and ring.Lawn then ring.Lawn else ring.Meshes
 	local shade = 0.95 + 0.1 * r1
-	local c = Meadow.lit(s.color)
+	local c = if s.lawn then Meadow.lawnColor(s.color, ground) else Meadow.lit(s.color)
 	table.insert(set.patches, {
 		-- the lower of the two heights: a patch may stand a little deep, it never floats
 		plane = CFrame.fromMatrix(Vector3.new(x, math.min(pos.Y, mean), z), up:Cross(Vector3.zAxis).Unit, up),
@@ -856,10 +893,18 @@ local function dressOne(p, show, tint)
 		entry.w, entry.h = w, h
 		part.Size = Vector3.new(w * mesh.Size.X, h * mesh.Size.Y, w * mesh.Size.Z)
 	end
-	local color = p.tC or (if tint > 0 and p.ground then p.color:Lerp(p.ground, tint) else p.color)
+	local color = p.tC
+	if not color then
+		color = p.color
+		if tint > 0 and p.ground then
+			-- a little brighter than the ground itself, because the meshes darken their own roots
+			local g, k = p.ground, Meadow.CFG.Lit
+			color = color:Lerp(Color3.new(math.min(1, g.R * k), math.min(1, g.G * k), math.min(1, g.B * k)), tint)
+		end
+	end
 	if entry.color ~= color then
 		entry.color = color
-		part.Color = color
+		Meadow.paint(part, color)
 	end
 	local off = mesh.Off
 	local cf = p.plane
@@ -1060,7 +1105,7 @@ function Rings.load(source)
 			t.Name = "Meadow"
 			t.Anchored, t.Massless, t.Locked = true, true, true
 			t.CanCollide, t.CanQuery, t.CanTouch, t.CastShadow = false, false, false, false
-			t.Material = Enum.Material.SmoothPlastic
+			t.Material = Enum.Material.Plaster -- matt: SmoothPlastic mirrors the low sun
 			templates[name], pools[name] = t, {}
 		end
 	end
@@ -1094,9 +1139,10 @@ function Rings.setRange(near, r)
 	-- the very edge sinks and takes the ground's colour, so the field has no visible end
 	if last then
 		local b = last.bands[#last.bands]
-		b.upTo = last.to * 0.8
-		table.insert(last.bands, { upTo = last.to * 0.92, show = 0.75, tint = 0.3 })
-		table.insert(last.bands, { upTo = last.to, show = 0.5, tint = 0.6 })
+		b.upTo = last.to * 0.7
+		table.insert(last.bands, { upTo = last.to * 0.82, show = 0.8, tint = 0.35 })
+		table.insert(last.bands, { upTo = last.to * 0.92, show = 0.55, tint = 0.65 })
+		table.insert(last.bands, { upTo = last.to, show = 0.3, tint = 0.9 })
 	end
 end
 
@@ -2132,7 +2178,7 @@ function Cover.loadMeadow()
 		t.Name = "Sprig"
 		t.Anchored, t.Massless, t.Locked = true, true, true
 		t.CanCollide, t.CanQuery, t.CanTouch, t.CastShadow = false, false, false, false
-		t.Material = Enum.Material.SmoothPlastic
+		t.Material = Enum.Material.Plaster -- matt: SmoothPlastic mirrors the low sun
 		table.insert(sprigTemplates, t)
 		sprigPools[#sprigTemplates] = {}
 		Cover.meshOf[#sprigTemplates], Cover.variantOf[name] = mesh, #sprigTemplates
@@ -3096,9 +3142,9 @@ local function setSize(p, v)
 		sizedAs[p] = v
 	end
 end
-local function setColor(p, c)
+local function setColor(p, c, flower)
 	if colouredAs[p] ~= c then
-		p.Color = c
+		if Cover.meadow and not flower then Cover.Look.paint(p, c) else p.Color = c end
 		colouredAs[p] = c
 	end
 end
@@ -3163,7 +3209,7 @@ local function dressFlower(b)
 	if Cover.quiet(b) or (b.tH and b.tH < 0.6) then return end
 	local f, size, seat, color = takeFlower(b.flower, b.phase)
 	setSize(f, size)
-	setColor(f, color)
+	setColor(f, color, true)
 	b.fpart, b.seat, b.fsize = f, seat, size
 end
 
@@ -4103,6 +4149,7 @@ local function step(dt)
 
 	moveTimes += os.clock() - tMove
 	followMotes(here)
+	if Cover.meadow then Cover.Look.repaint(120) end
 	stepTimes += os.clock() - t0
 	stepCount += 1
 	if stepCount >= 120 then
@@ -4146,6 +4193,7 @@ local function step(dt)
 			end
 		end
 		tuneMotes(blades, ws, wx, wz)
+		if Cover.meadow then Cover.Look.setNight(nightShare()) end
 		stepTimes, stepCount = 0, 0
 	end
 end
@@ -4239,7 +4287,7 @@ function Cover.clip(b)
 	if #clippings >= CFG.Cut.MaxClippings then return false end
 	local part = table.remove(clipPool) or template:Clone()
 	part.Size = Vector3.new(CFG.Thickness, 0.35, 0.16)
-	part.Color = b.color
+	part.Color = if Cover.meadow then Cover.Look.bright(b.color) else b.color
 	part.Parent = folder
 	local a = b.phase
 	table.insert(clippings, {
@@ -4341,7 +4389,7 @@ function Grass.bloom(position, radius, seconds)
 		left -= 1
 		local f, size, seat, color = takeFlower(Theme.worldTone(colors[1 + math.floor(b.phase * 131) % #colors]), b.phase)
 		setSize(f, size * 0.05)
-		setColor(f, color)
+		setColor(f, color, true)
 		f.CFrame = CFrame.new(b.pos + Vector3.new(0, b.hShown, 0))
 		f.Parent = folder
 		b.fpart, b.bloom, b.seat, b.fsize = f, true, seat, size
@@ -4437,6 +4485,17 @@ function Grass.config()
 	return CFG, QUALITY
 end
 
+-- Bedrolls lie on the grass but rays pass through them, so the grass would grow through the blanket.
+Cover.bedrolls = {}
+function Cover.bedroll(d)
+	if not (string.find(d.Name, "Bedroll", 1, true) and d:IsA("BasePart")) then return end
+	local at = d.Position
+	local k = math.round(at.X) .. " " .. math.round(at.Z) -- streaming brings the same one in again
+	if Cover.bedrolls[k] then return end
+	Cover.bedrolls[k] = true
+	Grass.clear(at, d.Size.X * 0.3)
+end
+
 function Grass.start()
 	if started then return end
 	started = true
@@ -4489,7 +4548,11 @@ function Grass.start()
 	rescanAt = os.clock()
 	task.spawn(function()
 		local map = workspace:WaitForChild("ElysiumMap", 30)
-		if map and started then table.insert(connections, map.DescendantAdded:Connect(Cover.arrived)) end
+		if map and started then
+			table.insert(connections, map.DescendantAdded:Connect(Cover.arrived))
+			table.insert(connections, map.DescendantAdded:Connect(Cover.bedroll))
+			for _, d in map:GetDescendants() do Cover.bedroll(d) end
+		end
 	end)
 
 	pcall(function()
