@@ -169,6 +169,7 @@ local fog = { Thick = 0.1, Density = 0.3, Haze = 1, Offset = 0, StartDistance = 
 local WindField = { direction = function() return 1, 0 end, mean = function() return 9 end }
 local QualityService = { GetLevel = function() return 3 end, OnChanged = function() return { Disconnect = function() end } end }
 local FogService = { atmosphere = function() return fog end, hasStartDistance = function() return true end, setContribution = function() end }
+local QualityService = { GetLevel = function() return 3 end, OnChanged = function() return { Disconnect = function() end } end }
 """
 
 DRIVE = r"""

@@ -63,6 +63,7 @@ local SkyOutline = require(ReplicatedStorage:WaitForChild("SkyOutline"))
 local SkyDisc = require(ReplicatedStorage:WaitForChild("SkyDisc"))
 local SkyPainter = require(ReplicatedStorage:WaitForChild("SkyPainter"))
 local HorizonRing = require(ReplicatedStorage:WaitForChild("HorizonRing"))
+local QualityService = require(ReplicatedStorage:WaitForChild("QualityService"))
 
 local Sky = {}
 
@@ -1832,6 +1833,8 @@ function Sky.start()
 	-- the sky is hidden by the world and by people (your own body too, seen from behind; in
 	-- first person it is see-through and skyBlocked crosses it), not by grass, rain or mist
 	refreshSkyFilter()
+	Sky.setQuality(QualityService.GetLevel())
+	table.insert(filterConns, QualityService.OnChanged(Sky.setQuality))
 	for _, signal in ipairs({ workspace.ChildAdded, workspace.ChildRemoved }) do
 		table.insert(filterConns, signal:Connect(function(child)
 			if table.find(CFG.Occlusion.Ignore, child.Name) then refreshSkyFilter() end

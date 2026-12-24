@@ -84,7 +84,7 @@ Status (Dec 14): installed and saved in the playtest place (4 meshes imported, c
 
 ## Sky (suns, moon, stars, lighting by hour, weather and season)
 
-- Owner: `roblox/src/shared/SkySystem.lua`, in the place `ReplicatedStorage.SkySystem`. Client only, started by `WorldClient`.
+- Owner: `roblox/src/shared/SkySystem.lua`, in the place `ReplicatedStorage.SkySystem`. Client only, started by `WorldClient`. Follows `QualityService` (level at start and `OnChanged`) through `Sky.setQuality`: number of stars, sight rays, horizon detail.
 - Every colour comes from `Theme.Sky` (palette by hour, night, suns, moon, fog, rain, lightning, clouds, skybox ids, what each season changes). Change the look there, not in the module.
 - API: `Sky.start()`, `Sky.stop()`, `Sky.flash(strength)` (lightning; at most 3 in any second, 0.3 s fade, a third as strong under reduced motion: `CFG.Flash`), `Sky.directions()`, `Sky.setQuality(0..3)` (level 0 keeps the figures' stars, drops their lines and most nameless stars; it also sets the skyline rays), `Sky.visibility(key)` ("red", "blue", "moon": open share of that disc after the world and cloud cards in front, or nil off screen; LensFX uses it), `Sky.setCloudCover(test)` (CloudCards hands over its cover test).
 - Shade: `ElysiumTheme.Sky.Shade` lightens and cools the light where the sky is hidden (under trees, indoors), per time of day. `Strength` is the switch (0 = off, 1 = the owner's choice, the default); night is left as it was; the client attribute `ShadeStrength` on `Lighting` overrides it (0 to 2) to compare while playing.
