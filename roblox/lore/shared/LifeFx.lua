@@ -6,10 +6,12 @@
 --   hold(model, tool?, set?, more?): what somebody has in hand and in front of them, more = a list of further things (attribute Slot = which one it is);
 --   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   loose(name), plain(name, size, color), seat(name, scale), sizeOf(name): things LifeWork moves; inHand(model): what M.hold gave them;
+--   fetch(days): the pictures of everything somebody has in hand on those days (LifePath), once, or a tool is grey for its first second;
 --   across(model): a pole between two hands; shutters(hour, now, eye, whereIs): the shop shutters of a street (tag LifeShutter), open by day;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Props = require(script.Parent:WaitForChild("LifeProps")) :: any
@@ -107,6 +109,52 @@ function M.along(model: Model, other: Model?, walked: number, stride: number)
 			end
 			weld.C0 = on.CFrame:ToObjectSpace(line * CFrame.new(middle[1], middle[2], 0))
 		end
+	end
+end
+
+local asked: { [any]: boolean } = {} -- whole plans and single models
+function M.fetch(days: { any })
+	if asked[days] then
+		return
+	end
+	asked[days] = true
+	local folder = ReplicatedStorage:FindFirstChild("LifePropModels")
+	local looks: { Instance } = {}
+	local function want(name: string?)
+		local def = name and Props[name]
+		local source = def and def.model and folder and not asked[def.model] and folder:FindFirstChild(def.model)
+		if source then
+			asked[def.model] = true
+			for _, look in ipairs(source:GetChildren()) do
+				if look:IsA("SurfaceAppearance") then
+					table.insert(looks, look)
+				end
+			end
+		end
+	end
+	local function act(name: string?)
+		local a = name and Acts[name]
+		if a then
+			want(a.tool)
+			want(a.set)
+			for _, more in ipairs(a.more or {}) do
+				want(more)
+			end
+		end
+	end
+	for _, day in ipairs(days) do
+		for _, stop in ipairs(day) do
+			act(stop.act)
+			act(Acts[stop.act] and Acts[stop.act].after)
+			act(stop.carry and "carry_" .. stop.carry)
+		end
+	end
+	if #looks > 0 then
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync(looks)
+			end)
+		end)
 	end
 end
 

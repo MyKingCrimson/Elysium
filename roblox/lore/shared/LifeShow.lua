@@ -304,6 +304,9 @@ local function step(dt: number)
 		local flat = Vector3.new(w.x, w.y, w.z)
 		local d = (flat - eye).Magnitude
 		b.near = d < CFG.Range and not w.inside
+		if d < CFG.FetchRange then
+			Fx.fetch(mover.days)
+		end
 		if d > CFG.FarRange then
 			continue
 		end

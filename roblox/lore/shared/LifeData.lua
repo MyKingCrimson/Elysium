@@ -129,12 +129,12 @@ local towns: { [string]: Town } = {
 				{ from = 12, { 0, "door_7", "home" } },
 				{ from = 13.2, to = 15, every = 1.8, { 0, "barrels", "stand" }, { 0.9, "dray", "stand", "barrel" } },
 				{ from = 17.4, { 0, "table_5", "drink" }, { 3.4, "door_7", "home" } }) },
-			br_cask_1 = { speed = 3, side = 0, pair = 5.6, day = rounds(
+			br_cask_1 = { speed = 3, side = 0, pair = 6.1, day = rounds(
 				{ from = 6.3, to = 11, every = 1.3, { 0, "cask_from", "stand", "cask" }, { 0.65, "cask_to", "stand", "cask" } },
 				{ from = 12.2, { 0, "door_12", "home" } },
 				{ from = 13.4, to = 16.1, every = 1.3, { 0, "cask_from", "stand", "cask" }, { 0.65, "cask_to", "stand", "cask" } },
 				{ from = 17.4, { 0, "door_12", "home" } }) },
-			br_cask_2 = { with = "br_cask_1", pair = 5.6 },
+			br_cask_2 = { with = "br_cask_1", pair = 6.1 },
 			-- it is their wagon: with the oxen in the morning, then everything has to be counted
 			br_carter = { speed = 4.4, side = 1, cover = "door_8", day = {
 				{ 6, "oxen", "talk" }, { 8.6, "stall_3_front", "trade" }, { 9.6, "oxen", "fold" }, { 12.6, "door_8", "home" }, { 13.8, "oxen", "talk" }, { 16.6, "door_8", "home" }, { 22.4, "table_3", "drink" }, { 26.8, "door_8", "home" },
@@ -315,12 +315,12 @@ local towns: { [string]: Town } = {
 				{ 15.5, "bench_2", "sit" }, { 17.3, "sweep", "sweep_street" }, { 20, "door_cloth_south", "home" },
 			} },
 			-- casks from the cart to the house across the road, until the cart is empty
-			au_cask_1 = { speed = 3, side = 0, pair = 5.6, day = rounds(
+			au_cask_1 = { speed = 3, side = 0, pair = 6.1, day = rounds(
 				{ from = 6.3, to = 11.3, every = 1, { 0, "cask_from", "stand", "cask_bare" }, { 0.5, "cask_to", "stand", "cask" } },
 				{ from = 12.2, { 0, "door_jars_south", "home" } },
 				{ from = 13.4, to = 16.4, every = 1, { 0, "cask_from", "stand", "cask_bare" }, { 0.5, "cask_to", "stand", "cask" } },
 				{ from = 17.4, { 0, "door_jars_south", "home" } }) },
-			au_cask_2 = { with = "au_cask_1", pair = 5.6 },
+			au_cask_2 = { with = "au_cask_1", pair = 6.1 },
 			-- in front of the painted board: the bouts are at noon and after dark
 			au_bookmaker = { speed = 3.8, side = 1, cover = "door_bets", day = {
 				{ 5.6, "board_2", "odds" }, { 12.3, "door_bets", "home" }, { 13.6, "board_2", "odds" }, { 21.5, "door_bets", "home" },

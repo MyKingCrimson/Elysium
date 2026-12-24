@@ -26,6 +26,7 @@ C.Idle = {
 -- Daily life of towns (LifeShow on the client, LifeService on the server)
 C.Life = {
 	Range = 130, -- studs from the camera: people in here move every frame and stand on the real ground
+	FetchRange = 200, -- the pictures of the tools somebody works with are fetched from here on (about 1 second)
 	FarRange = 420, -- up to here they move in coarse steps, beyond it not at all
 	FarSeconds = 0.2,
 	ServerRange = 450, -- the server moves a walking rig along only while a player is this close

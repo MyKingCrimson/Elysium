@@ -10,7 +10,7 @@ local WHERE = {
 	client = game:GetService("StarterPlayer"):FindFirstChild("StarterPlayerScripts"),
 }
 local SCRIPTS = {
-	{ where = "shared", name = "LifeActs", known = { 42840828, 94010113, 135277870, 204536541, 447747688, 640581345, 836655503, 1169361351, 1172537012, 1218409159, 1870370095, 2103390537 }, awake = [=[
+	{ where = "shared", name = "LifeActs", known = { 42840828, 94010113, 135277870, 447747688, 640581345, 1088820908, 1169361351, 1172537012, 1218409159, 1321490594, 1870370095, 2103390537 }, awake = [=[
 return acts]=], asleep = [=[
 return { stand = acts.stand, greet = { pose = {} } }]=],
 		text = [=[
@@ -225,7 +225,7 @@ acts.guard = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 }, LS = { 4, 0, 
 acts.carry_staff = { pose = { RS = { 25.4, -2.3, 0 }, RE = { 44, 0, 0 } }, tool = "watch_staff" }
 -- The folded stall in both arms.
 acts.carry_roll = { pose = { RS = { 34.4, 26.4, 0 }, RE = { 32.1, 0, 0 }, LS = { 34.4, -26.4, 0 }, LE = { 32.1, 0, 0 }, W = { -4, 0, 0 }, N = { -6, 0, 0 } }, tool = "roll" }
--- A cask in two slings under the pole, which lies out on the shoulder, clear of the face. Walked 5.6 studs apart, that shoulder dipped, the fist closed round the pole close in front.
+-- A cask in two slings under the pole, which lies out on the shoulder, clear of the face. Walked 6.1 studs apart, that shoulder dipped, the fist closed round the pole close in front.
 acts.carry_cask = { pose = { RS = { 30.3, 12.1, 0 }, RE = { 130.4, 0, 0 }, W = { -2, 0, -4 }, N = { 0, 0, 4 } }, tool = "cask_pole", set = "cask" }
 acts.carry_cask_rear = { pose = acts.carry_cask.pose }
 acts.carry_cask_bare = { pose = acts.carry_cask.pose, tool = "cask_pole" }
@@ -340,7 +340,7 @@ acts.carry_flowers_bare = { pose = acts.carry_flowers.pose, tool = "flowers_bare
 
 return acts
 ]=] },
-	{ where = "shared", name = "LifeData", known = { 231588345, 411137301, 530519891, 534702336, 537958795, 672856830, 696125225, 796931988, 1093506898, 1693019559, 1693863950, 1824928492 }, awake = [=[
+	{ where = "shared", name = "LifeData", known = { 411137301, 530519891, 534702336, 537958795, 672856830, 796931988, 827155504, 962456645, 1093506898, 1693019559, 1693863950, 1824928492 }, awake = [=[
 return { towns = towns, standing = standing, walk = WALK }]=], asleep = [=[
 return { towns = {}, standing = {}, walk = WALK }]=],
 		text = [=[
@@ -475,12 +475,12 @@ local towns: { [string]: Town } = {
 				{ from = 12, { 0, "door_7", "home" } },
 				{ from = 13.2, to = 15, every = 1.8, { 0, "barrels", "stand" }, { 0.9, "dray", "stand", "barrel" } },
 				{ from = 17.4, { 0, "table_5", "drink" }, { 3.4, "door_7", "home" } }) },
-			br_cask_1 = { speed = 3, side = 0, pair = 5.6, day = rounds(
+			br_cask_1 = { speed = 3, side = 0, pair = 6.1, day = rounds(
 				{ from = 6.3, to = 11, every = 1.3, { 0, "cask_from", "stand", "cask" }, { 0.65, "cask_to", "stand", "cask" } },
 				{ from = 12.2, { 0, "door_12", "home" } },
 				{ from = 13.4, to = 16.1, every = 1.3, { 0, "cask_from", "stand", "cask" }, { 0.65, "cask_to", "stand", "cask" } },
 				{ from = 17.4, { 0, "door_12", "home" } }) },
-			br_cask_2 = { with = "br_cask_1", pair = 5.6 },
+			br_cask_2 = { with = "br_cask_1", pair = 6.1 },
 			-- it is their wagon: with the oxen in the morning, then everything has to be counted
 			br_carter = { speed = 4.4, side = 1, cover = "door_8", day = {
 				{ 6, "oxen", "talk" }, { 8.6, "stall_3_front", "trade" }, { 9.6, "oxen", "fold" }, { 12.6, "door_8", "home" }, { 13.8, "oxen", "talk" }, { 16.6, "door_8", "home" }, { 22.4, "table_3", "drink" }, { 26.8, "door_8", "home" },
@@ -661,12 +661,12 @@ local towns: { [string]: Town } = {
 				{ 15.5, "bench_2", "sit" }, { 17.3, "sweep", "sweep_street" }, { 20, "door_cloth_south", "home" },
 			} },
 			-- casks from the cart to the house across the road, until the cart is empty
-			au_cask_1 = { speed = 3, side = 0, pair = 5.6, day = rounds(
+			au_cask_1 = { speed = 3, side = 0, pair = 6.1, day = rounds(
 				{ from = 6.3, to = 11.3, every = 1, { 0, "cask_from", "stand", "cask_bare" }, { 0.5, "cask_to", "stand", "cask" } },
 				{ from = 12.2, { 0, "door_jars_south", "home" } },
 				{ from = 13.4, to = 16.4, every = 1, { 0, "cask_from", "stand", "cask_bare" }, { 0.5, "cask_to", "stand", "cask" } },
 				{ from = 17.4, { 0, "door_jars_south", "home" } }) },
-			au_cask_2 = { with = "au_cask_1", pair = 5.6 },
+			au_cask_2 = { with = "au_cask_1", pair = 6.1 },
 			-- in front of the painted board: the bouts are at noon and after dark
 			au_bookmaker = { speed = 3.8, side = 1, cover = "door_bets", day = {
 				{ 5.6, "board_2", "odds" }, { 12.3, "door_bets", "home" }, { 13.6, "board_2", "odds" }, { 21.5, "door_bets", "home" },
@@ -911,7 +911,7 @@ local standing: { [string]: { { any } } } = {
 
 return { towns = towns, standing = standing, walk = WALK }
 ]=] },
-	{ where = "shared", name = "LifeFx", known = { 688917223, 1047928461, 1687600317 }, awake = [=[
+	{ where = "shared", name = "LifeFx", known = { 1047928461, 1436634715, 1687600317 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -923,10 +923,12 @@ return { towns = towns, standing = standing, walk = WALK }
 --   hold(model, tool?, set?, more?): what somebody has in hand and in front of them, more = a list of further things (attribute Slot = which one it is);
 --   along(model, other?, walked, stride): a load shared with somebody in line with them, a tub that sways, a barrel turned by the studs walked; burst(kind, cf): sparks or straw once;
 --   loose(name), plain(name, size, color), seat(name, scale), sizeOf(name): things LifeWork moves; inHand(model): what M.hold gave them;
+--   fetch(days): the pictures of everything somebody has in hand on those days (LifePath), once, or a tool is grey for its first second;
 --   across(model): a pole between two hands; shutters(hour, now, eye, whereIs): the shop shutters of a street (tag LifeShutter), open by day;
 --   town(id): a town whose life has begun; freed(on): the chimneys of the people who are back; step(dt, eye, hourNow).
 
 local CollectionService = game:GetService("CollectionService")
+local ContentProvider = game:GetService("ContentProvider")
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Props = require(script.Parent:WaitForChild("LifeProps")) :: any
@@ -1024,6 +1026,52 @@ function M.along(model: Model, other: Model?, walked: number, stride: number)
 			end
 			weld.C0 = on.CFrame:ToObjectSpace(line * CFrame.new(middle[1], middle[2], 0))
 		end
+	end
+end
+
+local asked: { [any]: boolean } = {} -- whole plans and single models
+function M.fetch(days: { any })
+	if asked[days] then
+		return
+	end
+	asked[days] = true
+	local folder = ReplicatedStorage:FindFirstChild("LifePropModels")
+	local looks: { Instance } = {}
+	local function want(name: string?)
+		local def = name and Props[name]
+		local source = def and def.model and folder and not asked[def.model] and folder:FindFirstChild(def.model)
+		if source then
+			asked[def.model] = true
+			for _, look in ipairs(source:GetChildren()) do
+				if look:IsA("SurfaceAppearance") then
+					table.insert(looks, look)
+				end
+			end
+		end
+	end
+	local function act(name: string?)
+		local a = name and Acts[name]
+		if a then
+			want(a.tool)
+			want(a.set)
+			for _, more in ipairs(a.more or {}) do
+				want(more)
+			end
+		end
+	end
+	for _, day in ipairs(days) do
+		for _, stop in ipairs(day) do
+			act(stop.act)
+			act(Acts[stop.act] and Acts[stop.act].after)
+			act(stop.carry and "carry_" .. stop.carry)
+		end
+	end
+	if #looks > 0 then
+		task.spawn(function()
+			pcall(function()
+				ContentProvider:PreloadAsync(looks)
+			end)
+		end)
 	end
 end
 
@@ -2974,7 +3022,7 @@ end
 
 return M
 ]=] },
-	{ where = "shared", name = "LifeProps", known = { 510942321, 763594324, 1388183724, 1473714336, 1899897740 }, awake = [=[
+	{ where = "shared", name = "LifeProps", known = { 134729066, 510942321, 763594324, 1388183724, 1473714336 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3025,8 +3073,8 @@ local props: { [string]: Prop } = {
 	chalk = { model = "PropChalk", part = "RightHand", at = { 0, -0.42, -0.1 }, turn = { 0, 0, 0 } },
 	watch_staff = { model = "PropWatchStaff", part = "UpperTorso", at = { 1.55, -0.13, -1.25 }, turn = { 0, 180, 0 } }, -- its foot a hair off the paving
 	shutter_pole = { model = "PropShutterPole", part = "RightHand", at = { 0, 0, 0 }, turn = { 0, 0, 0 }, across = "LeftHand", middle = { 0, 0.575, 0 } },
-	cask_pole = { model = "PropPole", part = "UpperTorso", at = { 1.35, 0.86, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.2 } },
-	cask = { model = "PropSlungCask", part = "UpperTorso", at = { 1.35, 0.86, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.102, 2.8 }, sway = { 2, 3 } },
+	cask_pole = { model = "PropPole", part = "UpperTorso", at = { 1.35, 0.86, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, 0, 2.45 } },
+	cask = { model = "PropSlungCask", part = "UpperTorso", at = { 1.35, 0.86, 0 }, turn = { 0, 0, 0 }, partner = true, middle = { 0, -1.102, 3.05 }, sway = { 2, 3 } },
 	stool = { model = "PropStool", part = "HumanoidRootPart", at = { 0, 0, 0.05 }, turn = { 0, 180, 0 }, stands = 0.7 }, -- as high as LoreUiConfig.Life.SeatHeight
 	-- A net on a rope (LifeFx.haul) is in nobody's hand: `at` = from its own zero (the net's knot, the ground under the others) to its middle, `turn` undoes
 	-- how Studio lands these files (back to front, as with the hair)
@@ -3088,7 +3136,7 @@ local props: { [string]: Prop } = {
 
 return props
 ]=] },
-	{ where = "shared", name = "LifeShow", known = { 386178312, 929811643, 978355325, 1269933524 }, awake = [=[
+	{ where = "shared", name = "LifeShow", known = { 386178312, 896087169, 929811643, 978355325, 1269933524 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -3398,6 +3446,9 @@ local function step(dt: number)
 		local flat = Vector3.new(w.x, w.y, w.z)
 		local d = (flat - eye).Magnitude
 		b.near = d < CFG.Range and not w.inside
+		if d < CFG.FetchRange then
+			Fx.fetch(mover.days)
+		end
 		if d > CFG.FarRange then
 			continue
 		end
@@ -6447,7 +6498,7 @@ remote.OnClientEvent:Connect(function(kind, data)
 end)
 remote:FireServer("Hello")
 ]=] },
-	{ where = "shared", name = "LoreUiConfig", known = { 149411078, 534535359, 748628329, 777272636, 891553483, 930061355, 1349937439, 1701770372 }, awake = [=[
+	{ where = "shared", name = "LoreUiConfig", known = { 149411078, 534535359, 748628329, 777272636, 891553483, 930061355, 1349937439, 1379838275, 1649076711, 1701770372 }, awake = [=[
 LookRange = 12, LookDegrees]=], asleep = [=[
 LookRange = 0, LookDegrees]=],
 		text = [=[
@@ -6479,6 +6530,7 @@ C.Idle = {
 -- Daily life of towns (LifeShow on the client, LifeService on the server)
 C.Life = {
 	Range = 130, -- studs from the camera: people in here move every frame and stand on the real ground
+	FetchRange = 200, -- the pictures of the tools somebody works with are fetched from here on (about 1 second)
 	FarRange = 420, -- up to here they move in coarse steps, beyond it not at all
 	FarSeconds = 0.2,
 	ServerRange = 450, -- the server moves a walking rig along only while a player is this close

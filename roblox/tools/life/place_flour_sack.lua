@@ -42,7 +42,7 @@ if #blocks > 0 then
 		local foot = CFrame.new(block.Position - Vector3.new(0, block.Size.Y / 2, 0)) * CFrame.Angles(0, math.rad(block.Orientation.Y), 0)
 		for _, r in ipairs(PIECES) do
 			local p = Instance.new("Part")
-			p.Name, p.Size, p.Color, p.Material = "Sack", Vector3.new(r[4], r[5], r[6]), Color3.fromHex(r[9]), Enum.Material.Fabric
+			p.Name, p.Size, p.Color, p.Material = "Sack", Vector3.new(r[4], r[5], r[6]), Color3.fromHex(r[9]), Enum.Material.SmoothPlastic -- Fabric comes out black on these round meshes
 			p.CFrame = foot * CFrame.new(r[1], r[2], r[3]) * CFrame.Angles(0, math.rad(r[7]), 0) * CFrame.Angles(0, 0, math.rad(r[8]))
 			p.Anchored, p.CanTouch, p.CanQuery, p.CanCollide, p.CastShadow = true, false, false, false, false
 			local round = Instance.new("SpecialMesh")
