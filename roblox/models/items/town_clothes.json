@@ -762,5 +762,17 @@
 "NpcBuyerSkirt_Work": {
 "triangles": 2574,
 "unit": "LowerTorso"
+},
+"NpcVillage": {
+"triangles": 344,
+"unit": "UpperTorso"
+},
+"NpcVillageTwo": {
+"triangles": 344,
+"unit": "UpperTorso"
+},
+"NpcVillageCuff": {
+"triangles": 416,
+"unit": "LowerArm"
 }
 }

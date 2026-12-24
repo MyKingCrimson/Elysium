@@ -2321,6 +2321,48 @@ def glass_post():
     return _prop([post, fork])
 
 
+# --- Hearthholm's two who always have something to tell each other: what their people wear round the neck, and mended elbows
+
+def _village_cloth(ground: str, line: str, edge: str, at_side: float) -> list:
+    """A neckcloth in checks: rolled round the neck, its corner on the chest, knotted at the side (at_side = degrees from the front)."""
+    neck = lambda u: (0.67 * np.sin(2 * np.pi * u), 0.06 - 0.62 * np.cos(2 * np.pi * u), 0.9 - 0.14 * np.clip(np.cos(2 * np.pi * u), 0, 1) ** 2)
+    check = lambda a, b: ((np.abs(a % 1 - 0.5) < 0.13) | (np.abs(b % 1 - 0.5) < 0.13)).astype(int)
+    roll = S.loop("Scarf", "Cloth", neck, (0.14, 0.11), 14, 6, side=(0, 0, 1), relief=lambda u, v: 0.02 * np.sin(2 * np.pi * (3 * v + 4 * u)), families=[ground, line], region=lambda u, v: check(u * 16, v * 3))
+    rim = lambda u, v: np.minimum(v, 1 - v) * (1 - u) < 0.045
+    point = S.skin("Point", "Cloth", lambda u, v: ((v - 0.5) * 1.5 * (1 - u) + 0.05 * u, -0.63 - 0.06 * np.sin(np.pi * u), 0.78 - 0.78 * u), (0, 0.5, 0.97), np.linspace(0, 1, 5), 0.035, None, [ground, line, edge],
+                   lambda u, v: np.where(rim(u, v), 2, check((v - 0.5) * (1 - u) * 7, u * 5)), fine=(200, 260))
+    a = np.radians(at_side)
+    x, y = 0.72 * np.sin(a), 0.06 - 0.68 * np.cos(a)
+    knot = S.turned("Knot", "Cloth", [(0, 0.11), (0.11, 0.06), (0.12, 0), (0.11, -0.06), (0, -0.11)], 8, at=(x, y, 0.82), rot=(0, 90, 0), fine_family=ground)
+    tails = [S.bar(f"Tail{k}", "Cloth", [(x, y - 0.02, 0.8), (x + 0.05 * k, y - 0.08, 0.6), (x + 0.12 * k, y - 0.07, 0.34 + 0.05 * k)], [(0.05, 0.03), (0.11, 0.022), (0.13, 0.014)], side=(1, 0, 0), fine_family=(edge, ground)[k > 0], smooth=2) for k in (-1, 1)]
+    return [roll, point, knot, tails]
+
+
+def village_neck():
+    """His: mustard with walnut checks, knotted at the side."""
+    return _on("UpperTorso", _village_cloth("Cloth#C79A48~s1.5", "Cloth#7A5030~s1.5", "Cloth#8E6430~s1.5", 38))
+
+
+def village_neck_two():
+    """Hers: madder with cream checks, knotted at the back like for work, so the corner lies smooth in front."""
+    return _on("UpperTorso", _village_cloth("Cloth#B4523E~s1.5", "Cloth#E6CDA0~s1.5", "Cloth#7E3428~s1.5", 180))
+
+
+def village_cuff():
+    """A patch of hide sewn over a worn elbow, wide enough to be seen from the side."""
+    def surf(u, v):
+        half = 128 * np.sqrt(np.clip(1 - (2 * u - 1) ** 2 * 0.72, 0, 1))
+        az = np.radians(180 + (v - 0.5) * 2 * half)
+        x, y = _round(np.sin(az), 0.25), -_round(np.cos(az), 0.25)
+        return 0.535 * x, 0.535 * y, 0.46 - 0.6 * u
+    edge = lambda u, v: np.minimum(np.minimum(v, 1 - v) * 3.2, np.minimum(u, 1 - u))
+    stitch = lambda u, v: (np.abs(edge(u, v) - 0.11) < 0.028) & ((v * 26) % 1 < 0.6)
+    patch = S.skin("Patch", "Leather", surf, np.linspace(0, 1, 7), np.linspace(0, 1, 15), 0.03, None, ["Leather#6E4A30~s2~h0.4", "Cloth#D8C08C~s1.5", "Leather#4E3422~s2~h0.4"],
+                   lambda u, v: np.where(stitch(u, v), 1, np.where(edge(u, v) < 0.05, 2, 0)), fine=(200, 420))
+    return _on("LowerArm", [patch])
+
+
+
 ASTORRE = {"NpcAs": as_rings, "NpcAsWeighCap": as_weigher_cap, "NpcAsWeigh": as_weigher, "NpcAsWeighSkirt": as_weigher_skirt, "NpcAsFitCap": as_fitter_cap, "NpcAsFit": as_fitter, "NpcAsFitApron": as_fitter_apron,
            "NpcAsLiftHat": as_lift_hat, "NpcAsLift": as_lift, "NpcAsLiftBelt": as_lift_belt, "NpcAsWash": as_washer, "NpcAsWashApron": as_washer_apron, "NpcAsBellCap": as_bell_cap, "NpcAsBell": as_bell, "NpcAsBellBelt": as_bell_belt,
            "NpcAsClothHat": as_cloth_hat, "NpcAsCloth": as_cloth, "NpcAsClothBelt": as_cloth_belt, "NpcAsWardHat": as_warden_hat, "NpcAsWard": as_warden, "NpcAsWardBelt": as_warden_belt}
@@ -2378,9 +2420,10 @@ def wood_woman():
     shawl = _cape("Shawl", [OLD_WOOL, OLD_WOOL_DARK, OLD_WOOL_PALE, BLUEBELL_DARK, "Cloth#7E5C48~s2~h1.1", "Cloth#6E7A56~s2~h1.1", "Cloth#8A6A7C~s2~h1.1"], -0.34, -1.0, 0.045, paint, lambda u, v: 0.02 * (_patches(u, v, places) > 0) - 0.03 * fringe(u, v), 1.25, 5)
     ends = [S.bar(f"End{s}", "Cloth", [(0.3 * s, -0.76, 0.36), (0.1 * s, -0.84, 0.16), (0.14 * s, -0.84, -0.22), (0.2 * s, -0.82, -0.56)], [(0.13, 0.05), (0.08, 0.05), (0.13, 0.045), (0.17, 0.03)], side=(1, 0, 0), square=3, fine_family=(OLD_WOOL, OLD_WOOL_DARK)[s > 0], smooth=1) for s in (-1, 1)]
     cord = [S.bar(f"Cord{s}", "Cloth", [(0.4 * s, -0.56, 0.8), (0.3 * s, -0.62, 0.5), (0.2 * s, -0.8, 0.2), (0.05 * s, -0.94, 0.08)], [(0.016, 0.016)] * 4, segs=5, fine_family=OLD_WOOL_PALE, smooth=2) for s in (-1, 1)]
-    # flat and uneven, broken off the row along the road; the hole is no wider than the cord needs
-    wide = lambda u: 0.135 + 0.03 * np.sin(2 * np.pi * (u + 0.1)) + 0.02 * np.sin(6 * np.pi * u)
-    stone = S.loop("Stone", "Bone", lambda u: (wide(u) * np.sin(2 * np.pi * u), -0.95 + 0 * u, -0.1 + 1.25 * wide(u) * np.cos(2 * np.pi * u)), (0.045, 0.1), 11, 6, square=3.2, relief=lambda u, v: 0.012 * S.noise(u * 9, v * 4, 1.0, 6), families=[WAY_STONE])
+    # a flat chip, broken off the row along the road: thin, no two sides alike, and a hole no wider than the cord needs
+    edge = lambda v: 0.25 + 0.035 * np.sin(2 * np.pi * (v + 0.1)) + 0.03 * np.sin(6 * np.pi * v + 0.6)
+    chip = lambda u, v: 0.04 + (edge(v) - 0.04) * u
+    stone = S.skin("Stone", "Bone", lambda u, v: (chip(u, v) * np.sin(2 * np.pi * v), -0.96 - 0.012 * np.sin(5 * u + 9 * v) * u, -0.12 + 1.2 * chip(u, v) * np.cos(2 * np.pi * v)), (0, 0.8, 1), np.linspace(0, 1, 9), 0.06, None, [WAY_STONE])
     return _on("UpperTorso", [shawl, ends, S.turned("Knot", "Cloth", [(0, 0.1), (0.11, 0.05), (0.11, -0.05), (0, -0.1)], 8, at=(0, -0.83, 0.22), rot=(90, 0, 0), fine_family=OLD_WOOL_DARK), cord, stone])
 
 
@@ -2395,19 +2438,28 @@ def wood_woman_skirt():
 
 
 def wood_stick():
-    """A blackthorn stick, crooked as it grew, its foot worn; strips of cloth from travellers who listened. (0, 0, 0) in the fist."""
+    """A blackthorn stick, crooked as it grew, its foot worn; the knots of cloth from travellers who listened. (0, 0, 0) in the fist. The strips are wood_rags."""
     shaft = S.bar("Stick", "Bone", [(0.05, 0, -3.35), (-0.05, 0.03, -2.3), (0.06, -0.02, -1.2), (-0.02, 0, 0), (0.02, 0, 0.5), (0.12, 0, 0.78), (0.3, 0, 0.86)], [(0.06, 0.06), (0.075, 0.075), (0.08, 0.08), (0.085, 0.085), (0.09, 0.09), (0.11, 0.1), (0.08, 0.08)], segs=7, square=2, fine_family="Cloth#9A7C5C~s0.8", smooth=2)
     stubs = [_rod(f"Stub{k}", (x, 0, z), (x + 0.14 * s, 0.02, z + 0.1), 0.035, "Cloth#7E6248~s0.8", "Cloth", 5) for k, (x, z, s) in enumerate(((0.03, -0.9, 1), (0.04, -1.6, -1), (-0.04, -2.4, 1)))]
-    # she holds it slanted across the way in: the strips hang straight down from there
-    down, side = np.array((0.77, 0.0, -0.64)), np.array((0.64, 0.0, 0.77))
-    faded = (BLUEBELL_PALE, "Cloth#B9776A~s1.8", "Cloth#DCCB9C~s1.8", "Cloth#8FA08A~s1.8", BLUEBELL, "Cloth#CFC6B4~s1.8", "Cloth#A98A9C~s1.8", "Cloth#C49A62~s1.8")
+    ties = [S.turned(f"Tie{k}", "Cloth", [(0.08, 0.075), (0.125, 0.06), (0.125, -0.06), (0.08, -0.075)], 8, at=(0.03, 0, z), fine_family=RAG_WOOL[k]) for k, (z, _) in enumerate(RAGS)]
+    return _prop([shaft, stubs, ties])
+
+
+RAG_WOOL = (BLUEBELL_PALE, "Cloth#B9776A~s1.8", "Cloth#DCCB9C~s1.8", "Cloth#8FA08A~s1.8", BLUEBELL, "Cloth#CFC6B4~s1.8", "Cloth#A98A9C~s1.8", "Cloth#C49A62~s1.8")
+RAGS = ((0.8, 1.15), (0.6, 1.45), (0.4, 1.05), (-0.62, 1.3), (-0.86, 0.95), (-1.12, 1.4), (-1.4, 1.05), (-1.66, 1.1))  # where on the stick, how long
+
+
+def wood_rags(first: int):
+    """Every second strip on her stick, hanging straight down while she holds it slanted (50 degrees) across the way in; the act lets them swing about the stick."""
+    slant = np.radians(50)
     rags = []
-    for k, (z, long_) in enumerate(((0.92, 1.15), (0.66, 1.45), (0.44, 1.05), (-0.62, 1.3), (-0.86, 0.95), (-1.12, 1.5), (-1.4, 1.1), (-1.66, 1.3))):
-        at, sway = np.array((0.05 if z > 0 else 0.03, -0.09, min(z, 0.8))), 0.05 * (-1) ** k
-        points = [tuple(at + down * long_ * t + side * sway * np.sin(5 * t) + np.array((0, -0.05 * np.sin(3 * t), 0))) for t in (0, 0.3, 0.65, 1)]
-        rags += [S.bar(f"Strip{k}", "Cloth", points, [(0.05, 0.022), (0.085, 0.02), (0.095, 0.016), (0.07, 0.008)], side=tuple(side), square=3, fine_family=faded[k], smooth=1),
-                 S.turned(f"Tie{k}", "Cloth", [(0.08, 0.075), (0.125, 0.06), (0.125, -0.06), (0.08, -0.075)], 8, at=(0.03, 0, min(z, 0.8)), fine_family=faded[k])]
-    return _prop([shaft, stubs, rags])
+    for k, (z, long_) in enumerate(RAGS):
+        if k % 2 != first:
+            continue
+        x, up, w = z * np.sin(slant), z * np.cos(slant), (-1) ** (k // 2)
+        points = [(x + 0.03 * w * np.sin(4 * t), -0.1 - 0.05 * np.sin(5 * t + k), up - 0.02 - long_ * t) for t in (0, 0.3, 0.65, 1)]
+        rags.append(S.bar(f"Strip{k}", "Cloth", points, [(0.07, 0.03), (0.095, 0.022), (0.105, 0.018), (0.08, 0.01)], side=(1, 0, 0), square=3, fine_family=RAG_WOOL[k], smooth=1))
+    return _prop(rags)
 
 
 def _straw_hat(brim: float, droop: float, band: str, seed: float, frayed: float = 0.0):
@@ -2857,9 +2909,9 @@ def posy():
 WOODFOLK = {"NpcFoFlowerShawl": flower_shawl, "NpcFoFlowerHair": flower_hair, "NpcFoFlowerSkirt": flower_skirt, "NpcFoWomanScarf": wood_woman_scarf, "NpcFoWoman": wood_woman, "NpcFoWomanSkirt": wood_woman_skirt, "NpcFoBindHat": binder_hat, "NpcFoBind": binder, "NpcFoBindSkirt": binder_skirt, "NpcFoLoadHat": loader_hat, "NpcFoLoad": loader, "NpcFoLoadBelt": loader_belt,
             "NpcFoCoal": coal_neck, "NpcFoCoalUp": lambda: coal_neck(1.0), "NpcFoStackCap": stacker_cap, "NpcFoStack": stacker, "NpcFoStackBelt": stacker_belt, "NpcFoWatchScarf": watcher_scarf, "NpcFoWatch": watcher, "NpcFoWatchSkirt": watcher_skirt, "NpcFoRake": raker, "NpcFoRakeCap": raker_cap, "NpcFoRakeCuff": raker_cuff, "NpcFoRakeBelt": raker_belt,
             "NpcFoKeepHat": keeper_hat, "NpcFoKeep": keeper, "NpcFoKeepBelt": keeper_belt}
-WOODFOLK_PROPS = {"PropFlowerBasket": flower_basket, "PropEmptyBasket": lambda: flower_basket(False), "PropSpearRibbon": spear_ribbon, "PropPosy": posy, "PropWoodStick": wood_stick, "PropSheaf": sheaf, "PropBillets": billets, "PropTurf": turf_sod, "PropCoalRake": coal_rake, "PropCoalHeap": coal_heap, "PropSmokePot": smoke_pot}
+WOODFOLK_PROPS = {"PropFlowerBasket": flower_basket, "PropEmptyBasket": lambda: flower_basket(False), "PropSpearRibbon": spear_ribbon, "PropPosy": posy, "PropWoodStick": wood_stick, "PropWoodRagsA": lambda: wood_rags(0), "PropWoodRagsB": lambda: wood_rags(1), "PropSheaf": sheaf, "PropBillets": billets, "PropTurf": turf_sod, "PropCoalRake": coal_rake, "PropCoalHeap": coal_heap, "PropSmokePot": smoke_pot}
 
-ITEMS = {**ASTORRE, **WOODFOLK, "NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "NpcTiSawBelt": sawyer_belt, "NpcTiSawBeltTwo": sawyer_belt_two, "NpcTiBandCap": sawyer_band, "NpcTiSawTwo": sawyer_two, "NpcTiPeelHat": barker_hat, "NpcTiPeel": barker, "NpcTiPeelApron": barker_apron,
+ITEMS = {**ASTORRE, **WOODFOLK, "NpcVillage": village_neck, "NpcVillageTwo": village_neck_two, "NpcVillageCuff": village_cuff, "NpcTi": timber_neck, "NpcTiSawCap": sawyer_cap, "NpcTiSaw": sawyer, "NpcTiSawBelt": sawyer_belt, "NpcTiSawBeltTwo": sawyer_belt_two, "NpcTiBandCap": sawyer_band, "NpcTiSawTwo": sawyer_two, "NpcTiPeelHat": barker_hat, "NpcTiPeel": barker, "NpcTiPeelApron": barker_apron,
          "NpcTiRoll": roller, "NpcTiRollBelt": roller_belt, "NpcTiCalk": calks, "NpcTiRaftHat": rafter_hat, "NpcTiRaft": rafter, "NpcTiRaftBelt": rafter_belt, "NpcTiCookCap": cook_hat, "NpcTiCook": cook, "NpcTiCookApron": cook_apron,
          "NpcTiForeHat": forewoman_hat, "NpcTiFore": forewoman, "NpcTiForeBelt": forewoman_belt,
          "NpcBayCord": bay_cord, "NpcBayScarf": bay_scarf, "NpcBay": bay_shawl, "NpcBaySkirt": bay_skirt, "NpcBayBelt": bay_belt,

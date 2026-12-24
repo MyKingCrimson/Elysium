@@ -301,7 +301,7 @@ acts.lay = crafted("lay", { planted = false, kneel = true })
 -- The woods and fields along the golden road. What they pick up comes out of a heap and goes onto another: the map puts both there.
 acts.warn_off = crafted("warn", { upright = true }) -- a flat palm against whoever comes, the stick across the way in
 acts.lean_crook = crafted("lean", {})
-acts.bind_sheaf = crafted("bind", { burst = { kind = "straw", every = 1 / 7.6, phase = 0.8, at = { 0.1, -0.6, -1.5 } } })
+acts.bind_sheaf = crafted("bind", { burst = { kind = "straw", every = 1 / 10.4, phase = 0.585, at = { 0.1, -0.6, -1.5 } } })
 acts.load_sheaf = crafted("load", { burst = { kind = "straw", every = 1 / 6.6, phase = 0.63, at = { 0, 1.9, -3.8 } } }) -- it lands on the wagon
 acts.stack_wood = crafted("stack", {})
 acts.lay_turf = crafted("turf", {})

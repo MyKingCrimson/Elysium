@@ -228,6 +228,9 @@ local LINES = [==[
 	NpcTiSawBeltTwo = { meshes = { "NpcTiSawBeltTwo" }, triangles = 504, unit = "LowerTorso" },
 	NpcTiSawCap = { meshes = { "NpcTiSawCap" }, triangles = 646, unit = "Head" },
 	NpcTiSawTwo = { meshes = { "NpcTiSawTwo" }, triangles = 312, unit = "UpperTorso" },
+	NpcVillage = { meshes = { "NpcVillage" }, triangles = 344, unit = "UpperTorso" },
+	NpcVillageCuff = { meshes = { "NpcVillageCuff" }, triangles = 416, unit = "LowerArm" },
+	NpcVillageTwo = { meshes = { "NpcVillageTwo" }, triangles = 344, unit = "UpperTorso" },
 ]==]
 if data then
 	-- The worn pieces of armour live in child modules (Armour1, ...), because Roblox refuses a script of 200,000 characters: a line is renewed

@@ -313,8 +313,9 @@ local gear: { [string]: { Piece } } = {
 	hh_stall = { { model = "NpcMarketSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
 	-- straw hat, a bag of seed at the belt
 	hh_farmhand = worn({ { model = "NpcFarmhandHat", part = "Head" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
-	hh_talker_1 = worn({ { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
-	hh_talker_2 = { { model = "NpcBuyerSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
+	-- a checked neckcloth each, his mustard, hers madder; hide sewn over his worn elbows
+	hh_talker_1 = worn({ { model = "NpcVillage", part = "UpperTorso" }, { model = "NpcVillageCuff", part = "LowerArm" }, { model = "NpcFarmhandBelt", part = "LowerTorso" } }, shoes),
+	hh_talker_2 = { { model = "NpcVillageTwo", part = "UpperTorso" }, { model = "NpcBuyerSkirt", part = "LowerTorso", skirt = true, cuts = { "Sit" } } },
 	hh_oldman = worn({ { model = "NpcFarmhandHat", part = "Head" } }, shoes),
 	-- somebody's red scarf over the hair
 	hh_child_1 = worn({ { model = "NpcSefaScarf", part = "Head" } }, shoes),
@@ -452,7 +453,7 @@ local drawn: { [string]: Drawn } = {
 	br_maltster = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("9fb0a6") },
 	br_drinker = { shirt = "TownLinenShirt", shirtDye = Color3.fromHex("e6dcc4") },
 	br_child_1 = { shirt = "HandmeShirt", legs = "HandmeLegs" },
-	br_child_2 = { shirt = "SummerShirt", legs = "SummerDrawersLegs" },
+	br_child_2 = { shirt = "SummerShirt", legs = "PlainLinen", legsDye = Color3.fromHex("a08c6a") },
 	hild = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
 	perrin = { shirt = "LinenShirt", shirtDye = Color3.fromHex("e2d8c2"), legs = "LeatherBreeches", legsDye = Color3.fromHex("6e5a44") },
 	berit = { shirt = "RoadpriestShirt", legs = "ViaticBreeches" },
