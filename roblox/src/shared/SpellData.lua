@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: every spell's rules and the look of its effect, as data (no logic). First spell: Mend (healing).
--- Dependencies: none (colours are named keys of ElysiumTheme.Color, resolved by SpellFX).
+-- Dependencies: none (colours are named keys of ElysiumTheme.Color, resolved by SpellFX and SigilFX).
 -- Public: the table below. Server rules are read by MagicService, Fx tables by SpellFX, Input by MagicClient.
 
 export type Spell = {
@@ -51,11 +51,18 @@ export type Mark = {
 	face: string, at: { number }, size: { number }, shade: string, t: { number },
 	thick: number?, turn: number?, grow: string?, from: number?, go: string?, slide: number?,
 	move: { number }?, part: number?, square: boolean?, along: number?, alongTo: number?, disc: boolean?, shadeTo: string?, shift: { number }?, on: string?, off: number?, hang: boolean?, line: number?, min: number?, alpha: number?, ball: boolean?, neon: boolean?,
+	mesh: string?, -- a piece of MendPieceData in place of a plain block, once those meshes are in the place
 	-- drawn marks: draw = image kind, variant = which drawing, single = one image without stages, tint = "cloth" | "piece",
 	-- layer = order above the surface; blocks = an old block mark that only stands in while the images are missing
 	draw: string?, variant: number?, single: boolean?, tint: string?, layer: number?, blocks: boolean?,
 	-- anatomical marks: wear = only over a piece (or garment) of this material; tint "worn" = that piece's colour
 	wear: string?,
+	-- pieces with real depth (WoundPieces): piece = a key of Mend.Pieces.Kinds, long = studs, healing = only while it heals; flat = a drawing they replace
+	piece: string?, long: number?, healing: boolean?, flat: boolean?,
+	host: string?, -- the body part it lies on, when that is not one of the region's own
+	-- bands round the trunk: wrap = which stretch of the way round, 1 (left side, far end) to WRAP; still = no chance shift;
+	-- belt = where it goes under a worn belt, as a share of the room left there
+	wrap: number?, still: boolean?, belt: number?,
 }
 export type Recipe = { Time: number, Marks: { Mark } }
 
@@ -257,70 +264,37 @@ local function battered(spots: { { any } }, split: { any }): Recipe
 	return { Time = 1.6, Marks = marks }
 end
 
--- Shared ending of the trunk and head recipes: bare skin closes over, then gives way to the body.
-local function skinOver(marks: { Mark }, faces: { string }, from: number)
-	for _, face in faces do
-		mark(marks, { face = face, at = { 0, 0 }, size = { 1, 1 }, shade = "Skin", thick = 0.1, grow = "up", from = 1,
-			t = { from, 0.88, 0.9, 1 }, go = "fade", min = if face == "Front" then 0 else 1 })
+-- Chest and hips: nothing is laid bare. Three gold bands are drawn across one after another, a wedge locks each, they turn verdigris and go.
+-- Each runs from side to side in short stretches (left side two, front three, right side two), so that it follows the body, and thins out on the sides.
+local BAND_TIME = 2.8 -- seconds, as long as a limb takes
+local WRAP = 7
+local WRAP_LOOK = { { 2, 0.62 }, { 1, 0.15 }, { 0, 0 }, { 0, 0 }, { 0, 0 }, { 1, 0.15 }, { 2, 0.62 } } -- { lowest quality, how clear }
+local function boundTrunk(tall: number, bands: { { any } }): Recipe -- tall in studs
+	local marks: { Mark } = {}
+	for index, band in bands do
+		local y, turn, belt = band[1], band[2], band[4]
+		local starts = band[3] / BAND_TIME
+		local least = if index == 1 then 0 else 1
+		for stretch = 1, WRAP do
+			local order = if index % 2 == 0 then WRAP - stretch else stretch - 1
+			local first = starts + 0.13 * order / WRAP
+			mark(marks, { face = "Front", at = { 0, y }, size = { 1, tall }, turn = turn, shade = "Stitch", shadeTo = "Glow", shift = { 0.68, 0.8 }, neon = true, mesh = "MendBand",
+				thick = 0.035, wrap = stretch, still = true, belt = belt, from = if index % 2 == 0 then 1 else -1, t = { first, first + 0.13 / WRAP, 0.82, 0.97 }, go = "fade",
+				alpha = WRAP_LOOK[stretch][2], min = math.max(least, WRAP_LOOK[stretch][1]) })
+		end
+		mark(marks, { face = "Front", at = { 0, y }, size = { tall * 0.9, tall * 2.35 }, square = true, turn = turn + 90, shade = "Stitch", shadeTo = "Glow", shift = { 0.68, 0.8 }, neon = true, mesh = "MendWedge",
+			thick = 0.06, slide = 0.2, still = true, belt = belt, t = { starts + 0.1, starts + 0.17, 0.82, 0.97 }, go = "fade", min = least })
 	end
+	return { Time = BAND_TIME, Marks = marks }
 end
 
--- Chest: breastbone and spine first, ribs reach round one pair after another, muscle lays over, skin closes.
+-- { height on the part, degrees, start in seconds, place under a belt }
 local function brokenTorso(): Recipe
-	local marks: { Mark } = {}
-	mark(marks, { face = "Front", at = { 0, 0.05 }, size = { 0.1, 0.8 }, shade = "Bone", thick = 0.06, grow = "up", from = 1, t = { 0, 0.16, 0.6, 0.66 }, go = "fade" })
-	mark(marks, { face = "Back", at = { 0, 0 }, size = { 0.12, 1 }, shade = "Bone", thick = 0.06, grow = "up", from = 1, t = { 0, 0.2, 0.6, 0.66 }, go = "fade", min = 1 })
-	for rib = 1, 4 do
-		local y = 0.42 - rib * 0.17
-		local starts = 0.05 + rib * 0.045
-		for side = -1, 1, 2 do
-			mark(marks, { face = "Front", at = { side * 0.27, y }, size = { 0.44 - rib * 0.02, 0.07 }, turn = side * -7, shade = "Bone", thick = 0.05,
-				grow = "across", from = -side, t = { starts, starts + 0.14, 0.6, 0.66 }, go = "fade", min = if rib % 2 == 0 then 1 else 0 })
-			mark(marks, { face = "Back", at = { side * 0.27, y }, size = { 0.44, 0.07 }, turn = side * 7, shade = "Bone", thick = 0.05,
-				grow = "across", from = -side, t = { starts, starts + 0.14, 0.6, 0.66 }, go = "fade", min = 3 })
-		end
-	end
-	for side = -1, 1, 2 do
-		mark(marks, { face = "Front", at = { side * 0.25, 0.24 }, size = { 0.46, 0.42 }, shade = "Muscle", thick = 0.08, grow = "across", from = side,
-			t = { 0.32, 0.5, 0.86, 0.9 }, go = "fade" })
-		for band = 1, 3 do
-			mark(marks, { face = "Front", at = { side * 0.13, 0.08 - band * 0.17 }, size = { 0.22, 0.14 }, shade = if band % 2 == 0 then "Muscle" else "MuscleDark",
-				thick = 0.08, grow = "up", from = 1, t = { 0.36 + band * 0.05, 0.5 + band * 0.05, 0.86, 0.9 }, go = "fade", min = 1 })
-		end
-		mark(marks, { face = "Back", at = { side * 0.25, 0.1 }, size = { 0.46, 0.75 }, shade = if side < 0 then "Muscle" else "MuscleDark", thick = 0.08,
-			grow = "up", from = 1, t = { 0.34, 0.6, 0.86, 0.9 }, go = "fade", min = 2 })
-	end
-	skinOver(marks, { "Front", "Back" }, 0.6)
-	-- bone and muscle are not drawn over hard armour: there the trunk knits out of sight under its cuts and dents
-	for _, made in marks do
-		made.on = "skin"
-	end
-	return { Time = 2.8, Marks = marks }
+	return boundTrunk(0.1, { { 0.02, -2, 0 }, { 0.24, -2, 0.42 }, { -0.2, -2, 0.84 } })
 end
 
--- Hips (a low, wide part): the base of the spine sets, the hip bones spread from it, two bands of muscle wrap, skin closes.
 local function brokenCore(): Recipe
-	local marks: { Mark } = {}
-	mark(marks, { face = "Back", at = { 0, 0 }, size = { 0.16, 0.9 }, shade = "Bone", thick = 0.07, grow = "up", from = 1, t = { 0, 0.14, 0.6, 0.66 }, go = "fade" })
-	mark(marks, { face = "Front", at = { 0, -0.1 }, size = { 0.12, 0.7 }, shade = "Bone", thick = 0.06, grow = "up", from = 1, t = { 0.04, 0.18, 0.6, 0.66 }, go = "fade", min = 1 })
-	for side = -1, 1, 2 do
-		mark(marks, { face = "Front", at = { side * 0.27, 0.05 }, size = { 0.44, 0.55 }, turn = side * 5, shade = "Bone", thick = 0.05, grow = "across", from = -side,
-			t = { 0.1, 0.3, 0.6, 0.66 }, go = "fade" })
-		mark(marks, { face = "Back", at = { side * 0.28, 0.1 }, size = { 0.42, 0.5 }, shade = "Bone", thick = 0.05, grow = "across", from = -side,
-			t = { 0.12, 0.32, 0.6, 0.66 }, go = "fade", min = 1 })
-	end
-	for band = 1, 2 do
-		mark(marks, { face = "Front", at = { 0, 0.75 - band * 0.5 }, size = { 0.96, 0.46 }, shade = if band == 1 then "Muscle" else "MuscleDark", thick = 0.08,
-			grow = "across", from = if band == 1 then -1 else 1, t = { 0.3 + band * 0.06, 0.52 + band * 0.06, 0.86, 0.9 }, go = "fade" })
-		mark(marks, { face = "Back", at = { 0, 0.75 - band * 0.5 }, size = { 0.96, 0.46 }, shade = if band == 1 then "MuscleDark" else "Muscle", thick = 0.08,
-			grow = "across", from = if band == 1 then 1 else -1, t = { 0.32 + band * 0.06, 0.54 + band * 0.06, 0.86, 0.9 }, go = "fade", min = 2 })
-	end
-	skinOver(marks, { "Front", "Back" }, 0.6)
-	-- bone and muscle are not drawn over hard armour: there the trunk knits out of sight under its cuts and dents
-	for _, made in marks do
-		made.on = "skin"
-	end
-	return { Time = 2.8, Marks = marks }
+	return boundTrunk(0.06, { { 0.28, 0, 0, 0.3 }, { -0.28, 0, 0.5, 0.78 } })
 end
 
 -- One crack: a crooked dark line over a face. Gold light runs along it from its first point, the dark closes
@@ -391,12 +365,12 @@ end
 --   drawn garment only  the cloth damage in the garment's colour, the open wounds through it, blood
 --   a worn piece        that material's damage in the piece's colour (plate, mail, leather, cloth) and the
 --                       wearer's blood on top, never tinted, so a hurt fighter reads as hurt in any armour
--- skin entries:  { drawing, variant, studs wide, across, up (studs), turn, drip }   drip = blood runs from the lower lip
+-- skin entries:  { drawing, variant, studs wide, across, up (studs), turn, drip, piece }   drip = blood runs from the lower lip, piece = instead of PIECE_SKIN's
 -- worn entries:  { drawing, variant, share of a torso's width, across, up (shares), turn, tinted }   untinted = blood
 ---------------------------------------------------------------------------
-local ANATOMY_SPOTS = { -- face, across, up (shares of the face), part, face width in studs (skin sizes are given in studs)
+local ANATOMY_SPOTS = { -- face, across, up (shares of the face), part, face width in studs (skin sizes are given in studs), body part it lies on instead of the region's own (a belt covers the whole LowerTorso, so a gut wound shows on the belly)
 	Head = { "Front", 0.08, 0.3, 1, 1.2 }, Eyes = { "Front", -0.19, 0.08, 1, 1.2 }, Torso = { "Front", -0.15, 0.05, 1, 2 },
-	Core = { "Front", 0.12, 0, 1, 2 }, Arm = { "Front", 0, 0, 1, 1 }, Leg = { "Front", 0, 0, 1, 1 },
+	Core = { "Front", 0.14, -0.3, 1, 2, "UpperTorso" }, Arm = { "Front", 0, 0, 1, 1 }, Leg = { "Front", 0, 0, 1, 1 },
 }
 -- worn damage is drawn for a torso; on other parts it is scaled and turned to lie along the limb
 local WORN_FIT = { Head = { 1.3, 0 }, Eyes = { 1.1, 0 }, Torso = { 1, 0 }, Core = { 1, 0 }, Arm = { 1.5, 70 }, Leg = { 1.5, 70 } }
@@ -408,35 +382,68 @@ local T_WOUND = { 0, 0.25, 0.55, 0.95 } -- fresh, closing (stitched with verdigr
 local T_WORN = { 0, 0.25, 0.6, 0.9 } -- the damage to what is worn goes with the injury under it
 local T_BLOOD = { 0, 0.12, 0.3, 0.45 } -- blood is the first thing Mend clears
 
-local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { any } } }): Recipe
+-- Damage with real depth (WoundPieces, approved by the owner Dec 22): these take the place of the flat drawings below once
+-- their meshes are in the place. Until then the drawings show as before.
+-- worn: material -> cause -> what is built for tiers 1..3 { kind, studs long on a torso }; what is missing keeps its drawing
+local PIECE_WORN = {
+	cloth = { cut = { { "Cloth", 0.6 }, { "Cloth", 1.05 }, { "Cloth", 1.3 } }, pierce = { { "Cloth", 0.32 }, { "Cloth", 0.42 }, { "Cloth", 0.55 } } },
+	leather = { cut = { { "Leather", 0.6 }, { "Leather", 1.05 }, { "Leather", 1.3 } }, pierce = { { "Leather", 0.32 }, { "Leather", 0.42 }, { "Leather", 0.55 } } },
+	plate = { cut = { nil :: any, { "Plate", 1 }, { "Plate", 1.25 } }, pierce = { nil :: any, { "PlateHole", 0.34 }, { "PlateHole", 0.46 } } },
+	mail = { cut = { nil :: any, { "Mail", 0.9 }, { "Mail", 1.15 } }, pierce = { nil :: any, { "Mail", 0.36 }, { "Mail", 0.48 } } },
+}
+-- how damage lies on each region: share of its torso length, degrees
+local PIECE_FIT = { Head = { 0.55, 14 }, Eyes = { 0.4, 10 }, Torso = { 1, 24 }, Core = { 0.55, -8 }, Arm = { 0.6, -30 }, Leg = { 0.62, 26 } }
+-- skin drawings that become a flat ink line or dot: { kind, length as a share of the drawing's width }
+local PIECE_SKIN: { [string]: { any } } = { Nick = { "Line", 0.7 }, Lac = { "Line", 0.85 }, Split = { "Line", 0.7 }, Skull = { "Line", 0.8 }, Slit = { "Dot", 0.28 }, Open = { "Line", 0.8 } }
+-- skin drawings a ring of light draws together as they heal
+local PIECE_RING = { Bruise = true, BlackEye = true, Egg = true, Ribs = true, Flank = true, Swollen = true, Closed = true }
+
+local function anatomy(group: string, skin: { { any } }, worn: { [string]: { { any } } }, cause: string, tier: number): Recipe
 	local spot = ANATOMY_SPOTS[group]
 	local face, x, y, part, studs = spot[1], spot[2], spot[3], spot[4], spot[5]
 	local fit = WORN_FIT[group]
 	local marks: { Mark } = {}
 	for material, list in worn do
+		local built = PIECE_WORN[material] and PIECE_WORN[material][cause] and PIECE_WORN[material][cause][tier]
+		if built then
+			local lie = PIECE_FIT[group]
+			mark(marks, { face = face, at = { x, y }, size = { 1 }, turn = lie[2], shade = "Skin", piece = built[1], long = built[2] * lie[1], t = T_WORN, part = part,
+				wear = material, square = true })
+		end
 		for index, w in list do
 			local blood = not w[7]
 			mark(marks, { face = face, at = { x + w[4] * fit[1], y + w[5] * fit[1] }, size = { w[3] * fit[1] }, turn = (w[6] or 0) + fit[2], shade = "Skin",
 				draw = w[1], variant = w[2], single = true, tint = if blood then nil else "worn", layer = index - 1, t = if blood then T_BLOOD else T_WORN,
-				part = part, wear = material, square = true, min = if blood and w[1] == "Soak" then 2 else 0 })
+				part = part, wear = material, square = true, min = if blood and w[1] == "Soak" then 2 else 0, flat = blood or built ~= nil })
 		end
 	end
 	for index, k in skin do
 		local size = k[3] / studs
 		local at = { x + k[4] / studs, y + k[5] / studs }
+		local built = k[8] or PIECE_SKIN[k[1]]
+		if built then
+			mark(marks, { face = face, at = at, size = { 1 }, turn = k[6], shade = "Skin", piece = built[1], long = math.min(k[3], studs) * built[2], t = T_WOUND, part = part,
+				on = "bare", square = true })
+		elseif PIECE_RING[k[1]] then
+			mark(marks, { face = face, at = at, size = { 1 }, shade = "Skin", piece = "Ring", long = math.min(k[3], studs) * 0.8, t = T_WOUND, part = part, on = "bare", square = true,
+				min = 1, healing = true })
+		end
 		mark(marks, { face = face, at = at, size = { size }, turn = k[6], shade = "Skin", draw = k[1], variant = k[2], single = SINGLE[k[1]],
-			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true })
+			layer = 3 + index, t = T_WOUND, part = part, on = if CLOSED[k[1]] then "bare" else "open", square = true, flat = built ~= nil })
 		if k[7] then
 			-- two runs of blood hang from the lower lip, one long, one short; quality 1 and up
 			for run = 1, 2 do
 				local share = if run == 1 then 0.42 else 0.32
 				mark(marks, { face = face, at = { at[1] + size * (if run == 1 then -0.1 else 0.14), at[2] - size * 0.04 }, size = { math.max(size * share, 0.07) },
 					shade = "Skin", draw = "Drip", variant = (index + run) % 3 + 1, single = true, hang = true, layer = 6 + run, t = T_BLOOD, part = part,
-					on = "bare", square = true, min = 1 }) -- fabric does not drip: runs show on bare skin only
+					on = "bare", square = true, min = 1, flat = true }) -- fabric does not drip: runs show on bare skin only
 			end
 		end
 	end
-	return { Time = 1.6, Marks = marks }
+	for _, made in marks do
+		made.host = spot[6]
+	end
+	return { Time = 2.4, Marks = marks } -- the thread needs 1.7 s after it lands (CloseAt)
 end
 
 local T, B = true, false -- worn entries: tinted with the piece, or blood
@@ -473,16 +480,20 @@ local WORN = {
 	},
 }
 
+-- A stab in the face is one thin slanted line on a cheek: dots above the eyes read as a second pair of eyebrows. The one of
+-- the Head and the one of the Eyes lie at different heights and slants, so that together they never make a pair.
+local FACE_STAB = { "Line", 0.85 }
+
 -- the skin drawings by region group, cause and tier (wounds-v4 chart)
 local SKIN = {
 	Head = {
 		cut = { { { "Nick", 1, 0.55, 0, 0, -12 } }, { { "Lac", 2, 0.5, 0, 0, -10, true } }, { { "Skull", 1, 0.62, 0, 0, -8, true } } },
-		pierce = { { { "Slit", 1, 0.18, 0, 0, 30 } }, { { "Slit", 1, 0.34, 0, 0, 30, true } }, { { "Skull", 2, 0.62, 0, 0, 30, true } } },
+		pierce = { { { "Slit", 1, 0.18, 0.2, -0.64, -32, false, FACE_STAB } }, { { "Slit", 1, 0.34, 0.2, -0.64, -32, true, FACE_STAB } }, { { "Skull", 2, 0.62, 0, 0, 30, true } } },
 		blunt = { { { "Egg", 1, 0.5, 0, 0, 0 } }, { { "Egg", 1, 0.5, 0, 0, 0 }, { "Split", 1, 0.4, 0, 0, -6, true } }, { { "Skull", 3, 0.66, 0, 0, 0, true } } },
 	},
 	Eyes = {
 		cut = { { { "Nick", 1, 0.5, 0, 0.15, -8 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Lac", 2, 0.3, 0, 0.15, -8, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
-		pierce = { { { "Slit", 1, 0.14, 0.05, 0.16, 20 } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Slit", 1, 0.22, 0.05, 0.16, 20, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
+		pierce = { { { "Slit", 1, 0.14, -0.1, -0.2, 58, false, FACE_STAB } }, { { "BlackEye", 1, 0.48, 0, 0, 0 }, { "Slit", 1, 0.22, -0.1, -0.2, 58, true, FACE_STAB } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
 		blunt = { { { "BlackEye", 1, 0.48, 0, 0, 0 } }, { { "BlackEye", 2, 0.5, 0, 0, 0 }, { "Split", 1, 0.24, 0, 0.17, 0, true } }, { { "Swollen", 1, 0.55, 0, 0.02, 0 } } },
 	},
 	Torso = {
@@ -513,7 +524,7 @@ local function anatomyAll(): { [string]: { [string]: Recipe } }
 		local byKey: { [string]: Recipe } = {}
 		for cause, tiers in causes do
 			for tier, skin in tiers do
-				byKey[cause .. tier] = anatomy(group, skin, WORN[cause][tier])
+				byKey[cause .. tier] = anatomy(group, skin, WORN[cause][tier], cause, tier)
 			end
 		end
 		all[group] = byKey
@@ -548,7 +559,7 @@ local MEND = {
 	-- each drawing sits (sheet, column, row from the top left). While Sheets[1] is 0 the block marks stand in.
 	-- Lift = studs a card floats off the surface, per layer (0.012 z-fought with the skin a few studs away). FlipU / FlipV turn the cell walk round if a face
 	-- shows the sheet mirrored.
-	-- DarkSkin: bare skin below this luminance gets its marks multiplied by Tint (darker, desaturated) so wounds,
+	-- DarkSkin: bare skin below this luminance gets its marks tinted by Tint, scaled down with the skin (darker, desaturated) so wounds,
 	-- bruises and scars darken dark skin instead of reading as pink or bright lines (VFX critic, Dec 17).
 	Drawn = { Lift = 0.022, Thick = 0.02, Fade = 0.08, Grid = 4, FlipU = false, FlipV = false,
 		DarkSkin = { Below = 0.5, Tint = Color3.fromRGB(150, 128, 124) },
@@ -556,6 +567,41 @@ local MEND = {
 		SkinTint = Color3.fromRGB(214, 204, 214) },
 	-- InjurySheet1..8 (v2 to v5 drawings, Dec 17); 0 until the installer uploads them. Their normal and roughness
 	-- maps (InjurySheet<N>_n / _r) wait for the PBR cards.
+	-- Damage with real depth (WoundPieces). Shapes come from WoundPieceData; lengths below are shares of the damage's own length unless they say studs.
+	Pieces = {
+		Folder = "WoundPieceMeshes", -- in ReplicatedStorage (not the module WoundPieces): one MeshPart per entry of WoundPieceData, built by the installer; without it the drawings stand in
+		-- Edge = the raised border (Sink = share of its height it goes down when shut; more on armour, whose damage sits off the surface), Hole = the layer seen through it (Inside = its colour, else the skin's), Lighten = torn metal is brighter, Ink = the flat mark on skin (Share of the length, Up from the lower edge)
+		-- Material: none = SmoothPlastic. Fabric and Leather are painted over in this game (their own brown shows through any tint)
+		Kinds = {
+			Cloth = { Edge = "TornClothEdge", Hole = "TornClothHole", Flap = "TornClothFlap", Ink = "InjuryInkLine", InkShare = 0.32, InkUp = 0.1, Stitches = true },
+			Leather = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Flap = "TornLeatherFlap", Ink = "InjuryInkLine", InkShare = 0.3, InkUp = 0.07, Stitches = true },
+			-- burst rings show the dark padding under them, not skin
+			Mail = { Edge = "TornLeatherEdge", Sink = 1.4, Hole = "TornLeatherHole", Inside = Color3.fromRGB(30, 27, 28), Stitches = true },
+			Plate = { Edge = "SplitPlateEdge", Sink = 1.35, Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true },
+			PlateHole = { Edge = "StabbedPlate", Material = Enum.Material.Metal, Lighten = 0.25, Stitches = true, Reach = 0.16 },
+			Line = { Ink = "InjuryInkLine", Stitches = true, Reach = 0.035 },
+			Dot = { Ink = "InjuryInkDot", Stitches = true, Reach = 0.25 },
+			Ring = { Ring = true },
+		} :: { [string]: any },
+		Time = { -- seconds after the thread lands
+			Run = 0.42, Shut = { 0.12, 0.62 }, Flash = 0.68, FlashWide = 0.12, Cool = { 0.72, 0.98 }, Sink = { 1.15, 1.7 }, Gone = { 0.85, 1.25 }, HoleGone = { 0.5, 0.64 }, FlapGone = { 0.5, 0.75 }, Ring = { 0.05, 0.85 },
+		},
+		Settle = "Verdigris", HotWhite = 0.25,
+		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkLift = 0.014, Scar = 0.22, HoleShade = 0.15, EdgeSink = 0.85,
+		Stitches = { [0] = 3, 5, 6, 8 }, StitchGap = 0.1, StitchSpread = 0.84, StitchOver = 0.07, StitchThick = 0.021, StitchWide = 0.082, StitchLean = 10, StitchVary = 0.15, -- Gap, Thick and Wide in studs: short damage gets fewer
+		SinkDeep = 0.03, -- studs
+		FlapFrom = 1, FlapTurn = 2.9, FlapLift = 0.08, -- Turn in radians
+		Lamps = 6, LampFrom = 2, LampRange = 4, LampLight = 0.3, Needle = 0.035, NeedleSoft = 0.35, NeedleUp = 0.07, -- lights alive at once on this client, all without shadows; studs
+		Lift = 0.012, -- studs off the surface
+		CoverLeast = 0.35, -- half width a worn piece needs, as a share of the damage's length, to be what is torn
+		Overlaid = { Steps = 3, Under = 0.06, Hang = { UpperTorso = "Head" } }, -- Hang = pieces of another body part that hang over this one (the cape of a hood); points looked at each side of the middle of a tear for a strap on top; studs a piece may lie below the torn one and still count
+		DrawnShade = 0.28, -- drawn garments and painted armour are darker than their tint (the drawing has its own shading): torn edges on them are taken this far to black
+		CurveRound = 6, -- how square armour meshes are across: 2 = a round tube, more = a flat front with rounded sides (fitted to the blocky bodies)
+		CurveMost = 0.95, -- how near the side of a curved piece damage still follows it (share of its half width)
+		Flip = { Core = true, RightArm = true, LeftLeg = true }, -- regions whose split metal lies the other way round, so that neighbours do not show one outline twice; not for pieces with a Flap, which would hang upward
+		Low = { Head = true, Eyes = true }, -- regions that strands reach from below
+		Spare = 24, -- unused copies kept of each piece
+	},
 	Sheets = { 75559387983694, 77843934621131, 136346363578823, 87304621428924, 80978553325741, 79570692131571, 119083019224869, 85729940060808 },
 	Images = {
 		BlackEye1_Closing = { 1, 0, 0 }, BlackEye1_Fresh = { 1, 1, 0 }, BlackEye1_Healed = { 1, 2, 0 }, BlackEye2_Closing = { 1, 3, 0 },
@@ -593,7 +639,11 @@ local MEND = {
 	-- parts that are round, not boxes: marks on their sides are wrapped onto the curve (value = radius as a share of half the part's depth)
 	Round = { Head = 1, ElysiumHeadShell = 1 },
 	RoundLimit = 0.92, -- how far round towards the silhouette a mark may sit (sine of the angle)
-	MaxMarks = 96, -- marks alive at once on this client; further recipes wait out
+	-- bands round a broken trunk: Round = studs they run on along each side, Inner = where the front stops being flat (share of its half width),
+	-- Belt = armour slot they keep clear of, BeltLeast = how wide a piece in it must be (share of the body), Room = least share left under it,
+	-- Pair = studs under it that two bands need
+	Wrap = { Round = 0.3, Inner = 0.55, Belt = "Belt", BeltLeast = 0.5, Room = 0.25, Pair = 0.3 },
+	MaxMarks = 128, -- marks alive at once on this client; further recipes wait out
 	-- Worn armour, found on any character without naming a single item. A piece is any BasePart inside one of
 	-- Models that carries the attribute BodyPart (the body part it is fixed to). What it is made of is read, in
 	-- this order, from: its attribute InjuryLook ("plate" | "soft" | "none"), its attribute ArmorStyle through
@@ -607,14 +657,17 @@ local MEND = {
 		Slots = { Underarmor = "soft" },
 		Default = "plate",
 		Gap = 0.025, -- studs a mark sits off a piece (0.01 z-fought with the piece at a distance: the flicker)
+		WornLighten = 0.1, -- dents, scrapes and scuffs drawn on a piece: its own colour, this much lighter
+		WornCool = Color3.new(0.9, 0.99, 1), -- those drawings are a little warm (measured on steel); this takes them back to grey
 		BurrLighten = 0.55, -- a rent's burr is the piece's own colour, this much lighter
 	},
 	-- drawn clothing (BodyCloth): which instance clothes which body parts, and how much darker torn weave is
-	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.6, Shadow = Color3.fromRGB(46, 30, 24), -- torn weave: the garment colour, this far towards Shadow
+	Clothing = { Shirt = { "UpperTorso", "UpperArm", "LowerArm" }, Pants = { "LowerTorso", "UpperLeg", "LowerLeg" }, Darken = 0.6, TearMax = 0.3, Shadow = Color3.fromRGB(46, 30, 24), -- torn weave: the garment colour, this far towards Shadow
 		Names = { Shirt = "ElysiumShirt", Pants = "ElysiumPants" } }, -- Names: BodyCloth's drawn garments, looked for before any other Shirt / Pants.
 	-- so no two injuries sit alike: each one is shifted and turned a little, the same way while held and while it mends
 	Vary = { Shift = 0.07, Turn = 16, Fixed = { Eyes = true } }, -- shares of the face, degrees; regions that must stay put
 	Strike = { [0] = 0, 3, 6, 9 }, -- flecks thrown when an injury lands, by quality level
+	CloseAt = 0.25, -- share of a recipe at which stitches appear (T_WOUND); a Mend sigil lands its strands on it
 	HoldAt = 0.1, -- share of a recipe at which an injury is shown while it lasts (cuts open, bruise dark, cracks dark)
 	MaxHeld = { [0] = 24, 60, 110, 160 }, -- marks held on bodies at once on this client, by quality level
 	Motes = { [0] = 0, 0, 3, 5 }, -- motes rising from a part as its injury closes
@@ -659,6 +712,13 @@ local MEND = {
 	},
 	-- by region group (Head, Eyes, Torso, Core, Arm, Leg), then "<cause><tier>" (cut1 .. blunt3); InjuryFX wears these
 	Anatomy = anatomyAll(),
+	Spots = ANATOMY_SPOTS, -- where each group's injury sits: the strands of a Mend land there
+	-- Damage does not run across a strap, a buckle or another layer: when something lies on top of its place it moves to the first of
+	-- these that is free (shares of the face, from its own place), else to the one with the least on it. Regions left out stay put.
+	Clear = {
+		Torso = { { 0, 0 }, { 0, -0.2 }, { 0.32, -0.18 }, { 0.36, 0.06 }, { -0.08, 0.16 }, { 0.32, 0.2 } },
+		Core = { { 0, 0 }, { 0, 0.1 }, { -0.3, 0 }, { 0.12, 0.04 }, { -0.42, 0.06 } },
+	} :: { [string]: { { number } } },
 }
 
 local Mend: Spell = {
@@ -700,7 +760,89 @@ return {
 			Glow = "",
 			Spark = "",
 		},
+		-- Wedge-script sigils (SigilFX): a spell's look names a layout here and draws that instead of its charge orb and
+		-- burst. All strokes are cells of one white sheet (roblox/tools/mend_sigil/paint.py), tinted from the Theme.
+		Sigil = {
+			Sheet = 106314385578885, -- image id of roblox/assets/vfx/MendSigilSheet.png; 0 = not uploaded, the look falls back to its orb and ring
+			CellSize = 256,
+			Cells = { -- column, row
+				SignKU3 = { 0, 0 }, SignZI = { 1, 0 }, SignTI = { 2, 0 }, SignLA = { 3, 0 }, SignME = { 0, 1 }, SignA = { 1, 1 }, SignZU = { 2, 1 }, SignSHU = { 3, 1 },
+				Ring = { 0, 2 }, Holy = { 1, 2 }, Crack = { 2, 2 }, Burst = { 3, 2 }, Star = { 0, 3 }, Halo = { 1, 3 }, Pulse = { 2, 3 }, Mote = { 3, 3 },
+			},
+			-- It is worn on the casting arm (owner, Dec 21): the seal round the wrist, two smaller hoops up the arm, the mark past the fingertips.
+			Radius = { Least = 1, Most = 1.4, Hole = 0.64 }, -- studs; Hole = the ring's opening as a share of its radius, made wide enough for the arm
+			Canvas = 2.4, -- the seal's sheet as a share of its width: room for the pieces to fly in
+			SealBack = 0, -- studs behind the fingertips: small as it is, it clears the hand there and stays off the face
+			Ahead = 0.4, -- the mark, studs past the fingertips: further out it slides over the rim when seen from the side
+			-- At = share of the arm from the shoulder, Size = share of the seal, Lean = degrees, Turn = degrees per second. On the release they run down the arm into the mark.
+			Hoops = { { At = 0.36, Size = 0.63, Lean = 9, Turn = 29 }, { At = 0.6, Size = 0.72, Lean = -8, Turn = -29 } },
+			HoopTime = { Gap = 0.07, Close = 0.12, Run = 0.16, Late = 0.04, Shrink = 0.45 },
+			-- The body behind it moves by MendBody: the left arm holds the seal, since the right may hold a weapon, unless the left is broken.
+			-- Seconds: Raise for a cast seen late, Drop from a broken cast. StillBelow = studs per second at which only the arm still takes the pose.
+			Arm = { Raise = 0.14, Drop = 0.2, StillBelow = 8 },
+			Offset = Vector3.new(-1.2, 0.8, -1.6), -- the fingertips of a body without hands, from its root
+			Spin = 8, -- degrees per second
+			Press = 0.15, -- how much larger a stroke is on the frame it is stamped
+			Glow = { Brightness = 2.3, Deepen = 0.85, Signs = 0.25 }, -- how far above white its guis shine, how much deeper the tint is made for it, how much hotter the signs are than the ring
+			-- light it throws, without shadows: Held on the caster from Below studs under the mark, so a pale face does not burn out (down to its share Dip while the strands fly), one Swell on the wounds as they close (Time seconds, Off studs in front of them); Most alive at once on this client
+			Light = { Range = 9, Held = 1.1, Below = 0.6, Dip = 0.5, Swell = 2.2, Time = 0.7, Off = 1.4, Most = 4 },
+			PeakWhite = 0.3, -- how far the shimmer and the release go from lit gold toward white
+			ClayFog = 0.35, -- shares toward another Theme colour: dry clay toward Fog, cracks toward Bg
+			CrackBg = 0.4,
+			CrackSize = 1.1, -- shares of the sigil's width; the cracks sit on the ring's own scale
+			BurstSize = 0.75,
+			FlashSize = 1.1,
+			Time = { -- seconds; Draw from the start of the cast, Lost past its end, the others from the release or the break
+				Draw = 0.27,
+				Press = 0.06,
+				Lost = 0.5,
+				Burst = 0.06,
+				Flash = 0.12,
+				Crack = 0.08,
+				Shatter = 0.3, -- the seal comes apart
+				Land = 0.3, -- strands reach the wound; SpellFX closes the marks on this beat
+			},
+			Strands = { Count = { [0] = 0, 3, 5, 5 }, Width = 0.09, Tail = 0.15, Stagger = 0.02, Lift = 0.18, MostLift = 2.5 },
+			-- How it goes (owner, Dec 21: "in a more distinct way"), counted from the shatter. The rim flies apart in its four quarters,
+			-- the signs burn out one by one, and the domain's mark rises alone and leaves a glint. Decoration only: the heal has landed.
+			Ending = {
+				Full = 4, -- seals that may end in full at once on this client; the rest end as at quality level 1
+				Inward = 0.15, -- share of their throw the pieces keep on the side of the caster's head
+				Quarters = { Away = 0.23, Turn = 32, Fall = 0.46, From = 0.3, To = 0.6 }, -- shares of the diameter, degrees, fade seconds
+				Signs = { Away = 0.75, Turn = 70, Fall = 0.38, First = 0.18, Gap = 0.035, Fade = 0.16 }, -- thrown at level 3, burn in place at 2
+				Mark = { Rise = 0.15, Swell = 0.6, Drift = 0.1, Leave = 0.4, Gone = 0.65, Still = 0.25 }, -- what stands inside the frame rises alone; Still = fade seconds at level 0 and for a broken cast
+				Frame = { Open = 0.9, Turn = 46, Time = 0.35, Fade = 0.15, Gone = 0.4 }, -- its frame opens outward and is gone
+				Wave = { From = 1.1, To = 1.6, Time = 0.22, Clear = 0.35 },
+				Glint = { Size = 0.55, Time = 0.18, Above = 0.25 },
+				Dust = { [0] = 0, 0, 8, 22 },
+			},
+			Pulse = { From = 0.4, To = 0.8, Time = 0.2, Forward = 0.9, Most = 5 }, -- ring card studs
+			Halo = { Size = 1.45, Strength = 0.85 },
+			Shimmer = { Turn = 0.75, Breath = 7 }, -- seconds for the light to run round the signs; the star's own pace
+			Motes = { Rate = { [0] = 0, 6, 11, 17 }, Size = 0.14 },
+			Wound = { Gain = 2.5, Hot = 0.1, Cool = 0.4 }, -- stitches: tint strength (ink is dark), and the seconds after landing between which they cool to Settle
+			Flakes = { Count = { [0] = 0, 0, 10, 20 }, Size = 0.13, Gravity = 6, Hold = 0.5, Gone = 0.9 },
+			-- One seal per spell, all of it data. Color, Clay and Settle are Theme.Color keys: the light it is drawn in, what it dries to,
+			-- what a wound it closes cools to. Gold is for Mend and holy magic only (owner, Dec 21); other schools take their lore colour.
+			-- Centre: the mark of the spell's domain, upright while the ring turns (owner, Dec 21). Frame Holy = a diamond of four
+			-- wedges (from the sign SILIM: whole, well), cell Star = the god-star inside it. edge = share of the radius where the strands leave its sides.
+			-- Strokes (the ring first, it is what breaks into quarters): at = share of the radius from the centre, turn = degrees, size = share of the radius, sheen = how the shimmer lights it, min = lowest quality level; stamped in this order
+			Layouts = {
+				Mend = { Color = "CastGold", Clay = "Gold", Settle = "Verdigris", Centre = { frame = "Holy", cell = "Star", size = 1.05, edge = 0.46 }, Strokes = { -- holy, breath, life (two signs), divine power, healer (two signs), hand
+					{ cell = "Ring", at = { 0, 0 }, size = 2.2 },
+					{ cell = "SignKU3", at = { 0.000, 0.692 }, turn = 0, size = 0.36, sheen = "run", place = 0 },
+					{ cell = "SignZI", at = { 0.489, 0.489 }, turn = -45, size = 0.42, sheen = "run", place = 0.125, min = 1 },
+					{ cell = "SignTI", at = { 0.692, 0.000 }, turn = -90, size = 0.42, sheen = "run", place = 0.25, min = 1 },
+					{ cell = "SignLA", at = { 0.489, -0.489 }, turn = -135, size = 0.42, sheen = "run", place = 0.375 },
+					{ cell = "SignME", at = { 0.000, -0.692 }, turn = -180, size = 0.42, sheen = "run", place = 0.5, min = 1 },
+					{ cell = "SignA", at = { -0.489, -0.489 }, turn = -225, size = 0.42, sheen = "run", place = 0.625 },
+					{ cell = "SignZU", at = { -0.692, 0.000 }, turn = -270, size = 0.42, sheen = "run", place = 0.75, min = 1 },
+					{ cell = "SignSHU", at = { -0.489, 0.489 }, turn = -315, size = 0.42, sheen = "run", place = 0.875, min = 1 },
+				} },
+			},
+		},
 		Heal = {
+			Sigil = "Mend", -- layout in Sigil.Layouts; everything below down to GrassImpulse is the look without it
 			Color = "Verdigris",
 			Accent = "Gold",
 			Radius = 7, -- ground ring, studs
@@ -722,7 +864,7 @@ return {
 			GrassImpulse = { Scale = 1.7, Strength = 0.9, Time = 0.7 },
 			GrassBloom = { Scale = 1.2, Time = 9 }, -- flowers open in the grass around the healed for this long
 		},
-		-- A broken region knitting back, in four clear stages: bone, muscle, skin, then the limb itself.
+		-- A broken region knitting back. Glass is what plays once its meshes are in the place (LimbMend); the block stages below stand in until then.
 		-- Stages are { from, until } as shares of Time; they overlap a little so nothing pops.
 		Regrow = {
 			Time = 2.8, -- seconds per region
@@ -748,6 +890,30 @@ return {
 			Outline = "Wine",
 			Gore = true, -- inward flecks of the muscle colour while it knits; false turns them off for everyone
 			GoreMotes = { [0] = 0, 6, 12, 18 }, -- per second per region
+			-- The see-through limb (owner's pick, Dec 23): it stays in place, heals inside in gold light, and three bands pull it straight.
+			Glass = {
+				Folder = "MendPieceMeshes", RingFolder = "WoundPieceMeshes", ClothKind = "ClothKind", -- in ReplicatedStorage: one MeshPart per entry of MendPieceData; the ring comes from the wound pieces; ClothKind = ClothData.KindAttribute
+				Time = { -- seconds after the strands land
+					Away = { 0, 0.2 }, Bone = { 0.1, 0.72 }, Cord = { 0.5, 1.4 }, Wind = 0.3, Pull = 0.12, Snap = 1.62, Snapped = 1.7,
+					Skin = { 1.72, 2.1 }, SkinIn = { 2.08, 2.16 }, Limb = { 2.14, 2.34 }, Ring = { 1.68, 2.1 }, Cool = { 2, 2.28 }, Sink = { 2.28, 2.72 }, All = 2.8,
+				},
+				-- At = place from the elbow or knee, as a share of the shorter part, above (+) or below (-) it; Lean = degrees, gone once the limb is straight; the last one is the only one on Lowest
+				Bands = { { At = -0.36, Lean = 3, Starts = 0.92, Flip = 1 }, { At = 0.36, Lean = 2, Starts = 1.12, Flip = -1 }, { At = 0, Lean = -2.5, Starts = 1.32, Flip = 1 } },
+				Most = { [0] = 2, 4, 8, 12 }, -- limbs healing in full at once on this client, by quality; more play as on Lowest
+				Front = 0.95, Pane = 0.84, Walls = 0.32, -- how clear the limb itself, the dark near sides and the dark far walls are
+				Dark = Color3.fromRGB(28, 21, 40), Bone = Color3.fromRGB(174, 142, 78), BoneMaterial = Enum.Material.Neon, CordMaterial = Enum.Material.Neon,
+				-- glowing pieces burn out to white in the game long before they look bright here: resting bands in Gold, CastGold only while one is pulled tight; from bright to dim: bands (skin edge and ring the same), bones, cords
+				Gold = "Gold", Hot = "CastGold", Settle = "Verdigris", CordDim = 0.32,
+				InnerTop = 0.12, -- studs bone and cords stay under the shoulder or hip end
+				LevelTo = { 25, 50 }, -- degrees the joint is bent: up to the first the lower band lies parallel to the others, from the second on square to its own part
+				BoneWide = 0.175, KnobWide = 0.36, KnobTall = 0.62, -- shares of the limb's thickness; Tall = of the knob's own width
+				Cords = { [0] = 0, 3, 5, 5 }, CordWide = 0.12, CordOut = 0.68, CordTurn = 0.7, CordStagger = 0.4, -- Wide in studs, Out = share of the half width, Turn in radians per part
+				BandOff = 0.012, BandLoose = 0.13, SinkDeep = 0.05, WedgeSize = 1.4, WedgeOver = 0.024, SkinWide = 0.975, SkinIn = 0.03,
+				RingFrom = 1.2, RingTo = 2.3, RingThick = 0.8, RingLean = 8, -- widths of the limb; degrees
+				Lamps = 4, LampFrom = 2, LampRange = 5, LampLight = 0.6, -- lights alive at once, all without shadows
+				Crooked = { Arm = 26, Leg = 14 }, Past = 0.14, -- degrees the lower part stands off while it is broken; how far past straight it gives on the snap
+				Spare = 32,
+			},
 		},
 		Mend = MEND,
 	},

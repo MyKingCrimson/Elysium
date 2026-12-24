@@ -1,0 +1,98 @@
+<!doctype html><html><body style="margin:0;background:#000">
+<script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js","three/addons/":"../node_modules/three/examples/jsm/"}}</script>
+<script type="module">
+// The whole Mend on a wounded ally: arm and seal, strands, every wound sewn shut. ?mode=day|night &view=wide|chest|arm|face|back
+import * as THREE from 'three';
+import * as W from './wounds.js';
+import { fighter } from './fighter.js';
+import * as Body from './mendbody.js';
+const { span, smooth, easeOut, LIT, HOT, VERD } = W;
+const P = new URLSearchParams(location.search), NIGHT = P.get('mode') === 'night';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1280, 720); r.shadowMap.enabled = true; r.shadowMap.type = THREE.PCFSoftShadowMap; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(NIGHT ? 0x1b2136 : 0x978c9c); scene.fog = new THREE.Fog(scene.background, 16, 60);
+scene.add(new THREE.HemisphereLight(NIGHT ? 0x7488b8 : 0xe9e2f0, NIGHT ? 0x1c1c22 : 0x5c5040, NIGHT ? 2.4 : 1.5));
+const sun = new THREE.DirectionalLight(NIGHT ? 0x9db4e6 : 0xffdfba, NIGHT ? 2.3 : 2.4); sun.position.set(6, 10, 1); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -7, right: 7, top: 7, bottom: -7 }); sun.shadow.bias = -0.0008; sun.shadow.normalBias = 0.006; scene.add(sun);
+const ground = new THREE.Mesh(new THREE.PlaneGeometry(200, 200), new THREE.MeshStandardMaterial({ color: NIGHT ? 0x39402f : 0x6f7048, roughness: 1 })); ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; scene.add(ground);
+{ // short grass, so scale and light read
+  const blade = new THREE.ConeGeometry(0.05, 0.5, 3), m = new THREE.InstancedMesh(blade, new THREE.MeshStandardMaterial({ color: NIGHT ? 0x4a5238 : 0x86864e, roughness: 1 }), 2600), o = new THREE.Object3D(); let s = 7; const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647;
+  for (let i = 0; i < 2600; i++) { o.position.set(rnd() * 34 - 17, 0.2, rnd() * 34 - 14); o.rotation.set(rnd() * 0.5 - 0.25, rnd() * 6, rnd() * 0.5 - 0.25); o.scale.setScalar(0.6 + rnd() * 0.8); o.updateMatrix(); m.setMatrixAt(i, o.matrix); } scene.add(m);
+}
+const caster = await fighter({ shirt: P.get('casterShirt') || 'InquisitorCassock', legs: 'InquisitorHose', skin: '#c79a78' }), ally = await fighter({ shirt: 'LinenShirt', legs: 'LeatherBreeches', skin: '#b07a58', hair: '#3a2417' });
+scene.add(caster.g, ally.g); ally.g.position.set(-1.0, 0, 6.0); ally.g.rotation.y = Math.PI - 1.15; caster.g.rotation.y = 0.05;
+// the ally's wounds: a cut through the shirt, a stab in the arm, a blow to the brow
+const LINEN = '#9a948a', wounds = [];
+const wound = (o, parent, x, y, z, turn, late) => { o.position.set(x, y, z); o.rotation.z = turn; parent.add(o); wounds.push({ o, late }); };
+wound(W.gash({ length: 1.25, width: 0.34, base: LINEN, stuff: 'cloth', under: ally.skin, seed: 6, stitches: 8 }), ally.waist, 0.1, 1.05, 0.502, 0.42, 0);
+wound(W.gash({ length: 0.78, width: 0.24, base: LINEN, stuff: 'cloth', under: ally.skin, seed: 21, stitches: 5 }), ally.arms.left, 0, 0.0, 0.502, -0.5, 0.12);
+wound(W.bruise({ radius: 0.25, base: ally.skin, seed: 5 }), ally.neck, -0.3, 0.46, 0.604, 0.3, 0.22);
+// the seal on the casting arm, as approved (mend3.html)
+const L = new THREE.TextureLoader(), tex = (n) => { const t = L.load(`../sig3/Sigil_${n}.png`); t.colorSpace = THREE.SRGBColorSpace; return t; };
+const card = (n, size, color = LIT) => new THREE.Mesh(new THREE.PlaneGeometry(size, size), new THREE.MeshBasicMaterial({ map: tex(n), transparent: true, depthWrite: false, side: THREE.DoubleSide, color: color.clone(), opacity: 0 }));
+const R = 1.13, EDGE = 2.2, seal = new THREE.Group(), tip = new THREE.Group(); scene.add(seal, tip);
+const halo = card('Halo', 2.9 * R), ring = card('Ring', EDGE * R), crack = card('Crack', EDGE * R, new THREE.Color('#2f2a26')); halo.position.z = -0.02; seal.add(halo, ring, crack);
+const signs = ['KU3', 'ZI', 'TI', 'LA', 'ME', 'A', 'ZU', 'SHU'].map((n, i) => { const a = (90 - i * 45) * Math.PI / 180, d = 0.692 * R, q = card('Sign' + n, (n === 'KU3' ? 0.36 : 0.42) * R); q.position.set(Math.cos(a) * d, Math.sin(a) * d, 0.01); q.rotation.z = a - Math.PI / 2; seal.add(q); return { q, x: q.position.x, y: q.position.y, i, rot: q.rotation.z }; });
+const quarters = [0, 1, 2, 3].map((k) => { const q = card('Ring', EDGE * R / 2), uv = q.geometry.attributes.uv, cx = k % 2, cy = k >> 1; for (let i = 0; i < 4; i++) uv.setXY(i, (uv.getX(i) + cx) / 2, (uv.getY(i) + cy) / 2); seal.add(q); return { q, dx: cx * 2 - 1, dy: cy * 2 - 1 }; });
+const wave = card('Pulse', R, LIT), frame = card('Holy', 1.05 * R), star = card('Star', 1.05 * R), burst = card('Burst', 1.5 * R, HOT), wink = card('Burst', 1, HOT); seal.add(wave); tip.add(frame, star, burst, wink);
+const hoops = [[0.72, 0.8, 0.16], [1.2, 0.92, -0.14]].map(([s, wide, lean], i) => { const q = card('Ring', EDGE); q.rotation.order = 'ZYX'; scene.add(q); return { q, s, wide, lean, i }; });
+const sealLamp = new THREE.PointLight(LIT, 0, 9, 1.6); scene.add(sealLamp);
+const SEAL_HOT = LIT.clone().lerp(HOT, 0.4), CAST = 0.9, LAND = 1.2, SHATTER = 0.3, FRAME = new THREE.Quaternion(), arm = caster.arms.left, CLAY = new THREE.Color('#9a8351');
+const along = (s) => arm.localToWorld(new THREE.Vector3(0, 0.5 - s, 0));
+// strands: two to every wound, each a tapered ribbon of light that bows out on its own side
+const strands = wounds.flatMap((w, k) => [0, 1].map((j) => { const m = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: LIT.clone().lerp(HOT, 0.45) })), h = new THREE.Mesh(new THREE.BufferGeometry(), new THREE.MeshBasicMaterial({ color: LIT, transparent: true, opacity: 0.13, depthWrite: false, blending: THREE.AdditiveBlending })), h2 = new THREE.Mesh(new THREE.BufferGeometry(), h.material), head = W.glow(HOT, 0.34, 0); scene.add(m, h, h2, head); return { w, k, j, m, h, h2, head }; }));
+const dust = Array.from({ length: 34 }, (_, i) => { const s = W.glow(LIT, 0.1 + (i % 3) * 0.03, 0); scene.add(s); return { s, i }; });
+const VIEWS = { front: [30, [1.2, 4.6, 13], [0.6, 3.9, 0]], wide: [32, [12.0, 5.2, 5.6], [0.0, 2.75, 2.9]], chest: [26, null, 'chest'], arm: [22, null, 'arm'], face: [22, null, 'face'], back: [38, [8.2, 5.8, -4.6], [0.2, 2.7, 3.0]] };
+const [fov, eye, look] = VIEWS[P.get('view') || 'wide'], cam = new THREE.PerspectiveCamera(fov, 1280 / 720, 0.1, 100);
+const rad = Math.PI / 180, sample = (list, t) => { // eased between keys, as the game does it
+  let a = list[0], b = list[list.length - 1]; if (t <= a.t) b = a; else if (t >= b.t) a = b; else for (let i = 1; i < list.length; i++) if (t <= list[i].t) { a = list[i - 1]; b = list[i]; break; }
+  const q = smooth(b.t > a.t ? (t - a.t) / (b.t - a.t) : 0), o = {}; for (const k in b) o[k] = Array.isArray(b[k]) ? b[k].map((v, i) => a[k][i] + (v - a[k][i]) * q) : a[k] + (b[k] - a[k]) * q; return o;
+};
+const axis = (x, y, z) => new THREE.Quaternion().setFromEuler(new THREE.Euler(x * rad, y * rad, z * rad, 'XYZ'));
+// Roblox bodies look down -z, these look down +z: x and z turn the other way. Shoulders sweep level as they rise (WeaponAnims).
+const turn = (o, [x, y, z]) => o.quaternion.copy(axis(-x, y, -z));
+const shoulder = (o, [x, y, z]) => { const s = Math.min(1, Math.max(0, Math.sin(x * rad))); o.quaternion.copy(axis(0, y - z * s, 0)).multiply(axis(-x, 0, 0)).multiply(axis(0, 0, -z * (1 - s))); };
+const plus = (a, b, k = 1) => a.map((v, i) => v + b[i] * k);
+function pose(t) {
+  const c = sample(Body.Caster, t), rest = { RS: [2, 0, 5], LS: [2, 0, -5] };
+  caster.waist.position.y = 2 - c.Drop; caster.waist.quaternion.copy(axis(-c.R[0], c.R[1], -c.R[2])).multiply(axis(-c.W[0], c.W[1], -c.W[2])); turn(caster.neck, c.N);
+  shoulder(caster.arms.right, plus(rest.RS, c.RS)); turn(caster.elbows.right, plus([8, 0, 0], c.RE));
+  shoulder(caster.arms.left, rest.LS.map((v, i) => v + (c.LS[i] - v) * c.Hold)); turn(caster.elbows.left, [8 * (1 - c.Hold), 0, 0]);
+  caster.thighs.left.rotation.x = -(0.05 + c.Drop * 0.9); caster.thighs.right.rotation.x = 0.05 + c.Drop * 1.1; caster.thighs.left.position.y = caster.thighs.right.position.y = 2 - c.Drop * 0.25;
+  const h = sample(Body.Healed, t), hurt = 1 - smooth(span(t, 1.3, 2.32)), sway = Math.sin(t * 2.3) * 0.9 * hurt; // the slump of a badly hurt body goes as the wounds shut
+  ally.waist.position.y = 2 - h.Drop - 0.07 * hurt; turn(ally.waist, plus(h.W, [-13, 0, 3 + sway], hurt)); turn(ally.neck, plus(h.N, [-13, 0, 2], hurt));
+  shoulder(ally.arms.right, plus(plus(rest.RS, h.RS), [14, 0, -3], hurt)); shoulder(ally.arms.left, plus(plus(rest.LS, h.LS), [9, 0, 2], hurt)); turn(ally.elbows.right, plus(plus([6, 0, 0], h.RE), [18, 0, 0], hurt)); turn(ally.elbows.left, plus(plus([6, 0, 0], h.LE), [10, 0, 0], hurt));
+  ally.thighs.left.rotation.x = -0.05 - 0.1 * hurt; ally.thighs.right.rotation.x = 0.05 + 0.08 * hurt; scene.updateMatrixWorld(true);
+}
+const keep = (side) => (side > 0 ? 1 : 0.15); // the pieces fly away from the caster's head (SigilFX keptOff)
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+window.renderAt = (t, angle = 0) => {
+  const hold = Math.min(t, CAST + SHATTER); pose(hold); FRAME.setFromUnitVectors(V(0, 0, 1), along(1).sub(along(0)).normalize());
+  seal.position.copy(along(1.92)); seal.quaternion.copy(FRAME); seal.rotateZ(-hold * 0.14); tip.position.copy(along(2.5)); const lampAt = along(2.1);
+  hoops.forEach((h) => { const at = h.i * 0.07, go = span(t, CAST + (1 - h.i) * 0.04, CAST + 0.16 + (1 - h.i) * 0.04); h.q.position.copy(along(h.s + (2.6 - h.s) * go * go)); h.q.quaternion.copy(FRAME); h.q.rotateY(h.lean * (1 - go)); h.q.rotateX(h.lean * 0.8 * (1 - go)); h.q.rotateZ((h.i ? -1 : 1) * t * 0.5); h.q.scale.setScalar(h.wide * (1.35 - 0.35 * easeOut(span(t, at, at + 0.12))) * (1 - 0.45 * go)); h.q.material.opacity = t >= at && go < 1 ? 1 : 0; });
+  pose(t);
+  // camera first: cards face it
+  if (eye) { cam.position.set(...eye); cam.lookAt(...look); } else { const w = wounds[{ chest: 0, arm: 1, face: 2 }[look]].o, c = w.getWorldPosition(V()), n = w.parent.localToWorld(V(w.position.x + Math.sin(angle), w.position.y + 0.18, w.position.z + Math.cos(angle))).sub(c).normalize(); if (!window.fixed) window.fixed = c; cam.position.copy(window.fixed).addScaledVector(n, look === 'chest' ? 4.6 : 3.6); cam.lookAt(window.fixed); }
+  tip.quaternion.copy(cam.quaternion);
+  const k = t - CAST - SHATTER, held = t >= 0 ? 1 : 0, gl = LIT.clone();
+  ring.material.opacity = held * (k < 0 ? 1 : 0); ring.material.color.copy(gl); halo.material.opacity = 0.8 * span(t, 0, 0.25) * (1 - span(k, 0, 0.1)); crack.material.opacity = t > CAST + 0.08 && k < 0 ? 0.9 : 0;
+  for (const s of signs) { const run = Math.max(0, Math.cos((t / 0.75 - s.i / 8) * 2 * Math.PI)) ** 4, a = easeOut(k / 0.55), out = 0.18 + s.i * 0.035; s.q.material.opacity = t >= (s.i + 1) / 9 * 0.24 ? 1 - span(k, out, out + 0.16) : 0; s.q.material.color.copy(LIT).lerp(SEAL_HOT, run); s.q.position.set(s.x * (1 + a * 0.75 * keep(s.x)), s.y * (1 + a * 0.75) - 0.9 * Math.max(0, k) ** 2, 0.01); s.q.rotation.z = s.rot + (s.i % 2 ? 1 : -1) * a * 1.2; }
+  quarters.forEach((o, i) => { const a = easeOut(k / 0.6), c = EDGE * R / 4 + a * 0.55; o.q.material.opacity = k < 0 ? 0 : 1 - span(k, 0.3, 0.6); o.q.position.set(o.dx * (EDGE * R / 4 + a * 0.55 * keep(o.dx)), o.dy * c - 1.1 * Math.max(0, k) ** 2, 0.04); o.q.rotation.z = (i % 2 ? 1 : -1) * a * 0.55; o.q.material.color.copy(LIT); });
+  wave.material.opacity = k >= 0 ? 0.65 * (1 - span(k, 0, 0.22)) : 0; wave.scale.setScalar(2.2 + 1 * easeOut(span(k, 0, 0.22)));
+  const on = t >= 0.24 ? 1 : 0, open = easeOut(span(k, 0.05, 0.4)), up = easeOut(span(k, 0.05, 0.45)), go = span(k, 0.4, 0.65);
+  frame.material.opacity = on * (1 - span(k, 0.15, 0.4)); frame.scale.setScalar(1 + 0.9 * open); frame.rotation.z = -0.8 * open; star.material.opacity = on * (1 - go); star.scale.setScalar(1 + 0.6 * up); star.position.y = 0.35 * up + 0.25 * go; frame.material.color.copy(gl); star.material.color.copy(gl);
+  burst.material.opacity = t >= CAST && t < CAST + 0.06 ? 1 : 0; const f = (t - CAST - 0.89) / 0.18; wink.material.opacity = f > 0 && f < 1 ? 1 : 0; wink.scale.setScalar(Math.max(0.01, 1.3 * Math.sin(Math.min(1, Math.max(0, f)) * Math.PI))); wink.position.y = 0.6;
+  sealLamp.position.copy(lampAt); sealLamp.intensity = (NIGHT ? 9 : 4) * (span(t, 0, 0.25) * (1 - span(k, 0, 0.35)) + 0.8 * (t >= CAST ? 1 - span(t, CAST, CAST + 0.2) : 0));
+  // strands fly, then every wound is sewn
+  for (const s of strands) {
+    const late = s.w.late * 0.5 + s.j * 0.03, g0 = (x) => span(x, CAST + late, LAND + late) ** 1.25, head = g0(t), tail = g0(t - 0.17), live = head > 0 && tail < 1; s.m.visible = s.h.visible = s.h2.visible = live; s.head.material.opacity = live && head < 1 ? 0.9 : 0; if (!live) continue;
+    const a = tip.position.clone().add(V((s.j ? 1 : -1) * 0.5, 0, 0).applyQuaternion(cam.quaternion)), end = s.w.o.getWorldPosition(V()), dir = end.clone().sub(a), sideways = V(-dir.z, 0, dir.x).normalize(), sg = s.j ? 1 : -1;
+    const c = new THREE.CubicBezierCurve3(a, a.clone().addScaledVector(dir, 0.3).addScaledVector(sideways, sg * (0.7 + 0.25 * s.k)).add(V(0, 0.9 - s.k * 0.35, 0)), a.clone().addScaledVector(dir, 0.72).addScaledVector(sideways, -sg * 0.45).add(V(0, 0.35 + s.k * 0.15, 0)), end), n = 26, pts = []; for (let i = 0; i <= n; i++) pts.push(c.getPoint(tail + (head - tail) * i / n));
+    const path = new THREE.CatmullRomCurve3(pts);
+    for (const [mesh, wide] of [[s.m, 0.017], [s.h, 0.045], [s.h2, 0.085]]) { mesh.geometry.dispose(); const geo = new THREE.TubeGeometry(path, n, wide, 6, false), q = geo.attributes.position, v = V(), m = V(); for (let i = 0; i <= n; i++) { path.getPointAt(i / n, m); for (let j = 0; j < 7; j++) { v.fromBufferAttribute(q, i * 7 + j).lerp(m, 1 - (0.05 + 0.95 * (i / n) ** 0.8)); q.setXYZ(i * 7 + j, v.x, v.y, v.z); } } mesh.geometry = geo; }
+    s.head.position.copy(pts[n]);
+  }
+  for (const w of wounds) w.o.play(t < LAND + w.late * 0.5 ? null : t - LAND - w.late * 0.5);
+  for (const o of dust) { const rise = o.i % 2, start = rise ? 1.75 + (o.i % 7) * 0.05 : 0.1 + (o.i * 0.618 % 1) * 0.6, u = (t - start) / 0.95, a = o.i * 2.39996; o.s.material.opacity = u > 0 && u < 1 ? Math.sin(u * Math.PI) * 0.8 : 0; if (rise) o.s.position.copy(ally.g.position).add(V(Math.cos(a) * 1.2, 1.4 + (o.i % 9) * 0.25 + u * 1.1, Math.sin(a) * 0.9)); else o.s.position.copy(V(Math.cos(a), Math.sin(a), 0).multiplyScalar(R * (0.6 + (o.i % 4) * 0.14)).applyQuaternion(FRAME).add(seal.position)).add(V(0, u * 0.7, 0)); }
+  r.render(scene, cam);
+};
+setTimeout(() => { document.title = 'ready'; }, 700);
+</script></body></html>

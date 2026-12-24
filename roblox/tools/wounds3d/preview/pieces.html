@@ -1,0 +1,28 @@
+<!doctype html><html><body style="margin:0"><script type="importmap">{"imports":{"three":"../node_modules/three/build/three.module.js"}}</script><script src="pieces.data.js"></script>
+<script type="module">
+// The real game pieces (models/wounds/out/pieces.json) closed by their bones, tinted as the game tints them. renderAt(shut 0..1)
+import * as THREE from 'three';
+const r = new THREE.WebGLRenderer({ antialias: true, preserveDrawingBuffer: true }); r.setSize(1280, 720); r.shadowMap.enabled = true; document.body.appendChild(r.domElement);
+const scene = new THREE.Scene(); scene.background = new THREE.Color(0x8d8590); scene.add(new THREE.HemisphereLight(0xe9e2f0, 0x54483c, 1.5));
+const sun = new THREE.DirectionalLight(0xffdfba, 2.6); sun.position.set(-4, 5, 5); sun.castShadow = true; sun.shadow.mapSize.set(2048, 2048); Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 2, bottom: -2 }); sun.shadow.bias = -0.0005; scene.add(sun);
+const movers = [];
+function piece(name, color, x, y, k = 1, o = {}) {
+  const d = window.PIECES[name], g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(d.v.flat(), 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(d.n.flat(), 3)); g.setAttribute('color', new THREE.Float32BufferAttribute(d.c.flatMap((c) => { const l = c ** 2.2; return [l, l, l]; }), 3)); g.setIndex(d.f.flat());
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, color, roughness: o.rough ?? 0.9, metalness: o.metal ?? 0 }); let mesh;
+  if (d.w) {
+    const at = Object.fromEntries(d.b.map((b, i) => [b[0], i])); g.setAttribute('skinIndex', new THREE.Uint16BufferAttribute(d.w.flatMap((w) => [0, 1, 2, 3].map((i) => w[i] ? at[w[i][0]] : 0)), 4)); g.setAttribute('skinWeight', new THREE.Float32BufferAttribute(d.w.flatMap((w) => [0, 1, 2, 3].map((i) => w[i] ? w[i][1] : 0)), 4));
+    mesh = new THREE.SkinnedMesh(g, m); const bones = d.b.map((b) => { const q = new THREE.Bone(); q.position.set(...b[1]); mesh.add(q); return q; }); mesh.updateMatrixWorld(true); mesh.bind(new THREE.Skeleton(bones)); mesh.frustumCulled = false; movers.push({ d, bones });
+  } else mesh = new THREE.Mesh(g, m);
+  mesh.position.set(x, y, 0.004); mesh.scale.setScalar(k); mesh.rotation.z = o.turn ?? 0.2; mesh.castShadow = mesh.receiveShadow = !o.flat; scene.add(mesh); return mesh;
+}
+const slab = (x, y, c, m = 0) => { const b = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.05, 0.5), new THREE.MeshStandardMaterial({ color: c, metalness: m, roughness: m ? 0.4 : 0.8 })); b.position.set(x, y, -0.25); b.receiveShadow = true; scene.add(b); };
+const SKIN = '#b8805e', INK = '#2a1a1e', LINEN = '#a59f94', HIDE = '#5b3f2c', STEEL = '#8f9299';
+slab(-1.6, .56, LINEN); slab(0, .56, HIDE); slab(1.6, .56, STEEL, .6); slab(-1.6, -.56, SKIN); slab(0, -.56, STEEL, .6); slab(1.6, -.56, LINEN);
+const flaps = [];
+for (const [kind, x, c] of [['Cloth', -1.6, LINEN], ['Leather', 0, HIDE]]) { piece(`Torn${kind}Hole`, SKIN, x, .56, 1.2, { flat: 1 }); piece(`Torn${kind}Edge`, c, x, .56, 1.2); const f = window.SEAMS[kind], m = piece(`Torn${kind}Flap`, c, 0, 0, 1.2), a = .2, q = [f[0] * 1.2, f[1] * 1.2]; m.position.set(x + q[0] * Math.cos(a) - q[1] * Math.sin(a), .56 + q[0] * Math.sin(a) + q[1] * Math.cos(a), .004); flaps.push(m); const l = piece('InjuryInkLine', INK, x + .03, .66, .4, { flat: 1, turn: .32 }); l.position.z = .018; }
+piece('SplitPlateEdge', STEEL, 1.6, .5, 1.2, { rough: .35, metal: .8 }); piece('InjuryInkLine', INK, -1.75, -.56, .8, { flat: 1, turn: .5 }); piece('InjuryInkDot', INK, -1.15, -.5, .13, { flat: 1 }); piece('PuncturedPlate', STEEL, 0, -.56, .5, { rough: .35, metal: .8 });
+for (let i = 0; i < 6; i++) { const s = piece('GoldStitch', '#FFD275', 1.2 + i * .1, -.56, .22, { turn: 0 }); s.material.emissive.set('#FFD275'); s.material.emissiveIntensity = .5; } piece('GoldRing', '#FFD275', 2.05, -.56, .4);
+const cam = new THREE.PerspectiveCamera(26, 1280 / 720, .1, 50); 
+window.renderAt = (k) => { for (const { d, bones } of movers) d.b.forEach((b, i) => { bones[i].position.y = b[1][1] + b[2] * k; }); flaps.forEach((f) => { f.rotation.order = 'ZYX'; f.rotation.x = -2.9 * k; f.position.z = .004 + .1 * k; }); cam.position.set(-.8, -.4, 5.6); cam.lookAt(0, 0, 0); r.render(scene, cam); };
+document.title = 'ready';
+</script></body></html>

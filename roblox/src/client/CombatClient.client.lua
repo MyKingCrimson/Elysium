@@ -689,7 +689,7 @@ RunService.PreSimulation:Connect(function(dt)
 
 		-- two-handed weapons: the left hand finds the shaft --------------------------
 		local p = r.play
-		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed
+		local wantIK = w and w.LeftHand and not riding and r.carryW < 0.5 and not relaxed and not LAYERS.casting(char)
 			and not (p and ((p.move and p.move.lhFree) or p.clip.full)) and (weights.full or 0) < 0.5
 		r.ikW += ((wantIK and 1 or 0) - r.ikW) * (1 - math.exp(-14 * dt))
 		if r.ikW > 0.02 and w and w.LeftHand and r.joints.LS and r.joints.LE then

@@ -4,6 +4,7 @@
 --   python3 roblox/tools/injuries_v2/test/run_check.py   (splices SpellData in where --@DATA stands; the CLI has no file reading)
 Color3 = { fromRGB = function(r, g, b) return { r, g, b } end, new = function(r, g, b) return { r, g, b } end }
 Enum = setmetatable({}, { __index = function(_, k) return setmetatable({}, { __index = function(_, v) return k .. "." .. v end }) end })
+Vector3 = { new = function(x, y, z) return { x, y, z } end }
 local data = (function()
 --@DATA
 end)()
@@ -11,7 +12,8 @@ local MEND = data.Fx.Mend
 local fails = 0
 local function fail(msg) fails += 1; print("FAIL " .. msg) end
 local covers = { "bare", "garment", "plate", "mail", "leather", "cloth" }
-local function shows(def, cover)
+local function shows(def, cover, built)
+	if (def.flat and built) or (def.piece and not built) or def.healing then return false end
 	local material = if cover == "garment" then "cloth" elseif cover == "bare" then nil else cover
 	local piece = cover ~= "bare" and cover ~= "garment"
 	if def.wear and def.wear ~= material then return false end
@@ -20,6 +22,8 @@ local function shows(def, cover)
 	return true
 end
 local looks = 0
+-- built = the pieces with real depth are in the place; without them the drawings stand in
+for _, built in { false, true } do
 for _, group in { "Head", "Eyes", "Torso", "Core", "Arm", "Leg" } do
 	local set = MEND.Anatomy[group]
 	if not set then fail("no group " .. group) continue end
@@ -30,6 +34,11 @@ for _, group in { "Head", "Eyes", "Torso", "Core", "Arm", "Leg" } do
 			if not recipe then fail(group .. " " .. key .. " missing") continue end
 			looks += 1
 			for _, def in recipe.Marks do
+				if def.piece then
+					if not MEND.Pieces.Kinds[def.piece] then fail(group .. " " .. key .. ": no piece " .. def.piece) end
+					if not (def.long > 0.05 and def.long < 1.5) then fail(group .. " " .. key .. ": length " .. def.long) end
+					continue
+				end
 				local name = def.draw .. tostring(def.variant or 1)
 				if def.single then
 					if not MEND.Images[name] then fail(group .. " " .. key .. ": no image " .. name) end
@@ -43,12 +52,13 @@ for _, group in { "Head", "Eyes", "Torso", "Core", "Arm", "Leg" } do
 			for _, cover in covers do
 				local n = 0
 				for _, def in recipe.Marks do
-					if shows(def, cover) and (def.min or 0) == 0 then n += 1 end
+					if shows(def, cover, built) and (def.min or 0) == 0 then n += 1 end
 				end
 				if n == 0 then fail(group .. " " .. key .. " shows nothing at quality 0 on " .. cover) end
 			end
 		end
 	end
+end
 end
 local sheets = 0
 for _, cell in MEND.Images do sheets = math.max(sheets, cell[1]) end
