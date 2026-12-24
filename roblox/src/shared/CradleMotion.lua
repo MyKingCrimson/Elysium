@@ -57,6 +57,7 @@ local CFG = {
 	Arms = { 1, 12, 13, 27 }, -- which feelers let go in a fight: the two at each side of the gap before her
 	Haste = 1.6, Let = 1.5, Take = 2.2, -- in a fight a sleeper is laid down so much faster; seconds in which a feeler then rises, or lies down again
 	Aim = { -0.42, -0.08 }, -- radians a strike turns inward and outward at most: further out the sleepers lie
+	HeldHz = { 20, 30 }, -- times a second a feeler that holds its sleeper is worked out, calm and in a fight: one after another, as they hardly move
 	Weave = 5, -- degrees they weave
 	Swing = 0.17, Crest = { 18, 0.34 }, -- a strike runs out along a feeler like a wave: seconds its end comes after its root; degrees the crest lifts it as it passes, and over which share of it
 	Teeter = 9, -- degrees the end of a raised feeler sways
@@ -96,6 +97,7 @@ type Strand = {
 	free: number, -- seconds since it let go of its sleeper
 	takes: boolean?, -- it takes its sleeper up again
 	arm: number?, side: number, loose: number, seed: number,
+	waited: number, -- seconds since it was last worked out while it holds on
 }
 
 ---------------------------------------------------------------------------
@@ -231,7 +233,7 @@ function CradleMotion.new(parts: any, feelers: { Feeler }, brood: { Pocket }): a
 		end
 		local s: Strand = {
 			seat = seat, path = f.path, rest = {}, home = CFrame.new(), padRest = CFrame.new(), coil = coil, grip = {}, floor = 7,
-			at = {}, pad = CFrame.new(), points = table.clone(f.path), held = {}, ways = {}, goes = {}, long = {}, limp = {}, free = 0, turn = 0, way = "Middle", side = if f.root.X < 0 then 1 else -1, loose = 0, seed = k,
+			at = {}, pad = CFrame.new(), points = table.clone(f.path), held = {}, ways = {}, goes = {}, long = {}, limp = {}, free = 0, turn = 0, way = "Middle", side = if f.root.X < 0 then 1 else -1, loose = 0, seed = k, waited = 1,
 		}
 		s.arm = table.find(CFG.Arms, k)
 		local lies = 1
@@ -674,11 +676,16 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 		s.loose = math.clamp(s.loose + (if s.arm and fighting and s.free > GO.Open[1] then dt / CFG.Let elseif ending then 0 else -dt / CFG.Take), 0, 1)
 		if s.loose == 0 or s.loose == 1 then s.sinks = s.loose == 1 end -- up: from her body on, the end trailing; down again: its end lies down last
 		if s.free == 0 or let then s.takes = false elseif s.arm and s.free > GO.Open[1] then s.takes = true end
-		dress(state, k)
 		local start = 2.4 * MM.chance(k + state.meal * 3)
 		local light = (since - start) / 2.6
-		strand(state, s, dt, input, hum, not let, if fed > 0.3 and light > 0 and light < 1 then light else 0, silent, fighting, ending, MM.between(gone, END.Hold, END.Arms))
-		s.pad = s.at[1] * s.padRest
+		s.waited += dt
+		if let or s.free > 0 or hurt > 0 or s.waited >= 1 / CFG.HeldHz[if fighting then 2 else 1] then
+			-- the first time all of them, from then on each at its own moment
+			s.waited = if s.free > 0 then 1 elseif s.waited >= 1 then MM.chance(k) / CFG.HeldHz[2] else s.waited % (1 / CFG.HeldHz[2])
+			dress(state, k)
+			strand(state, s, dt, input, hum, not let, if fed > 0.3 and light > 0 and light < 1 then light else 0, silent, fighting, ending, MM.between(gone, END.Hold, END.Arms))
+			s.pad = s.at[1] * s.padRest
+		end
 		if fed > 0.05 and light > 0 and light < 1 then
 			local x = 1 + light * LINKS
 			local i = math.min(math.floor(x), LINKS)

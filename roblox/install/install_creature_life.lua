@@ -1666,7 +1666,7 @@ local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 local KM = require(script.Parent:WaitForChild("KeeperMotion")) :: any
 local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
 
-type Part = { parent: string?, pivot: Vector3, centre: Vector3, shut: Vector3?, axis: Vector3?, open: number? }
+type Part = { parent: string?, pivot: Vector3, centre: Vector3, shut: Vector3?, axis: Vector3?, open: number?, at: Vector3? }
 export type Input = {
 	root: CFrame, -- upright, in the world
 	look: Vector3?, -- the head of whoever is nearest, in the world
@@ -1686,7 +1686,7 @@ local CFG = {
 	Notice = 26, Stare = 9, Peer = 14, -- studs: closer than the first it stops feeding its way and turns its head; degrees the front comes up then, and how much more the head, until its eyes look out from under the shell
 	Part = 0.4, -- how far the folds, shut with no head between them, part again when its shell stands open, in shares
 	Tuck = { Tip = 0.46, Hem = 0.62 }, -- studs each length of a fold draws up into the one above it while the head lies low
-	HalfLater = 0.07, HalfQuick = 24, -- seconds the second comes after the first; how fast they are
+	HalfLater = 0.015, HalfQuick = 24, -- seconds the second comes after the first; how fast they are
 	Breath = 4.2, Heave = 0.05,
 	Cycle = 3.4, Swing = 0.38, StepHigh = 0.42, Lead = 0.62, -- studs in which every leg steps once, the share it is up, studs up, studs ahead of its spot
 	Wave = 0.17, -- of a cycle from one pair to the pair before it: the steps run from the tail to the head
@@ -1780,7 +1780,7 @@ type Leg = {
 }
 type Arm = { names: { string }, rest: { Vector3 }, long: { number }, side: number, foot: Vector3?, from: Vector3, since: number, step: number, up: boolean, blow: Move?, frame: number, ways: { Vector3 }, was: { Vector3 }, line: { Vector3 }, over: number }
 export type State = {
-	parts: { [string]: Part }, motion: any, pose: { [string]: CFrame }, springs: { [string]: any }, yaw: { [string]: any }, legs: { Leg }, arms: { Arm }, folds: { { name: string, shut: Vector3, tuck: Vector3 } }, halves: { { name: string, axis: Vector3, open: number } }, skin: { { name: string, out: Vector3, row: number } },
+	parts: { [string]: Part }, motion: any, pose: { [string]: CFrame }, springs: { [string]: any }, yaw: { [string]: any }, legs: { Leg }, arms: { Arm }, folds: { { name: string, shut: Vector3, tuck: Vector3 } }, halves: { { name: string, axis: Vector3, open: number, at: Vector3 } }, skin: { { name: string, out: Vector3, row: number } },
 	t: number, seed: number, stride: number, last: CFrame?, speed: number, way: Vector3, tidyAt: number, headAt: CFrame, heading: number,
 	move: Move?, frame: number, carry: { [string]: number }, carried: number, tall: boolean, tallAt: number, ups: { [string]: number },
 }
@@ -1815,7 +1815,7 @@ function KeeperCrawl.new(parts: { [string]: Part }, seed: number?): State
 			table.insert(state.skin, { name = name, out = (out.Unit * 0.6 + Vector3.new(0, 0, 1)).Unit, row = tonumber(row) :: number })
 		end
 		if part.shut then table.insert(state.folds, { name = name, shut = part.shut, tuck = Vector3.new(0, (CFG.Tuck :: any)[string.match(name, "%a+$")] or 0, 0) }) end
-		if part.axis and part.open then table.insert(state.halves, { name = name, axis = part.axis.Unit, open = part.open }) end
+		if part.axis and part.open then table.insert(state.halves, { name = name, axis = part.axis.Unit, open = part.open, at = if part.at then part.at - part.pivot else Vector3.zero }) end
 		local kind, side = string.match(name, "^(%a+%d)(%a+)$")
 		local feet = kind and FEET[kind]
 		if kind and feet and (side == "Left" or side == "Right") then
@@ -2021,7 +2021,7 @@ function KeeperCrawl.update(state: State, dt: number, input: Input): ({ [string]
 	local gape = wind
 	for i, half in state.halves do
 		local open = soft(state, half.name, gape, CFG.HalfQuick / (1 + (i - 1) * CFG.HalfLater * CFG.HalfQuick), dt)
-		pose[half.name] = CFrame.fromAxisAngle(half.axis, rad(half.open * open))
+		pose[half.name] = CFrame.new(half.at) * CFrame.fromAxisAngle(half.axis, rad(half.open * open)) * CFrame.new(-half.at)
 	end
 	local low = 1 - MM.smooth(state.ups.Head or 0)
 	for _, fold in state.folds do pose[fold.name] = CFrame.new(fold.shut * (1 - CFG.Part * gape) + fold.tuck * low) end

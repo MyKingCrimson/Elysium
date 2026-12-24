@@ -1128,7 +1128,7 @@ return KeeperMotion
 table.insert(NEW, { path = 'ReplicatedStorage.KeeperRig', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: the pieces of the FieldKeeper: what each hangs on, its pivot and its middle, in studs from the sleeper's HumanoidRootPart, at rest.
--- Dependencies: none. Made by tools/keeper/rig.py from keeper-v4/FieldKeeper.json with the plates' axes; do not edit.
+-- Dependencies: none. Made by tools/keeper/rig.py from FieldKeeper.json (keeper-v4, wing cases) after hinges.py; do not edit.
 -- Public: KeeperRig.Parts (what KeeperMotion.new takes).
 return {
 	Parts = {
@@ -1198,8 +1198,8 @@ return {
 		Grip4LeftTip = { parent = "Grip4Left", pivot = Vector3.new(2, -2.05, 0.5), centre = Vector3.new(1.3239, -2.0627, -0.2881) },
 		Grip4Right = { parent = "Tail", pivot = Vector3.new(-0.4092, -1.8268, 1.2002), centre = Vector3.new(-1.404, -1.894, 0.7986) },
 		Grip4RightTip = { parent = "Grip4Right", pivot = Vector3.new(-2, -2.05, 0.5), centre = Vector3.new(-1.3153, -2.0636, -0.2932) },
-		HalfLeft = { parent = "Head", pivot = Vector3.new(0.3728, 3.1877, -0.4532), centre = Vector3.new(0.4742, 2.286, -1.5307), axis = Vector3.new(0.0127, -0.6925, 0.7213), open = -50 },
-		HalfRight = { parent = "Head", pivot = Vector3.new(-0.4668, 3.1968, -0.4297), centre = Vector3.new(-0.7718, 2.2962, -1.4995), axis = Vector3.new(-0.0127, 0.6925, -0.7213), open = -50 },
+		HalfLeft = { parent = "Head", pivot = Vector3.new(0.3728, 3.1877, -0.4532), centre = Vector3.new(0.4742, 2.286, -1.5307), axis = Vector3.new(0.5111, -0.8302, 0.2226), open = 63.26, at = Vector3.new(0.5527, 3.2324, -0.4763) },
+		HalfRight = { parent = "Head", pivot = Vector3.new(-0.4668, 3.1968, -0.4297), centre = Vector3.new(-0.7718, 2.2962, -1.4995), axis = Vector3.new(0.5157, 0.8191, -0.2514), open = 63.26, at = Vector3.new(-0.6467, 3.2454, -0.4427) },
 		Head = { parent = "Crown", pivot = Vector3.new(-0.0545, 2.5891, -0.4759), centre = Vector3.new(-0.0896, 1.925, -1.0187) },
 		Light1 = { parent = "Eye1_4", pivot = Vector3.new(-0.1151, 1.7883, -1.3205), centre = Vector3.new(-0.1176, 1.8015, -1.2832), light = 1, rise = Vector3.new(0.0024, -0.0132, -0.0371) },
 		Light2 = { parent = "Eye2", pivot = Vector3.new(-0.0618, 2.6195, -0.9537), centre = Vector3.new(-0.0607, 2.6216, -0.9221), light = 2, rise = Vector3.new(-0.0011, -0.0022, -0.0314) },
@@ -1248,7 +1248,7 @@ return {
 		Tail = { parent = "Trunk", pivot = Vector3.new(-0.0515, 0.089, 1.3046), centre = Vector3.new(-0.0299, -1.1227, 1.4338) },
 		TailEnd = { parent = "Tail", pivot = Vector3.new(0.0938, -2.2056, 2.0031), centre = Vector3.new(0.2213, -2.6363, 2.9197) },
 		Trunk = { parent = "Root", pivot = Vector3.new(-0.0689, 1.679, 1.8036), centre = Vector3.new(-0.1467, 1.8205, 1.769) },
-	} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3?, shut: Vector3?, axis: Vector3?, open: number? } },
+	} :: { [string]: { parent: string?, pivot: Vector3, centre: Vector3, along: Vector3?, hinge: Vector3?, eye: number?, most: number?, looks: Vector3?, light: number?, rise: Vector3?, shut: Vector3?, axis: Vector3?, open: number?, at: Vector3? } },
 }
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.KeeperAttacks', class = 'ModuleScript', source = [=[

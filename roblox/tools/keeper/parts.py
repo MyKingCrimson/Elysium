@@ -1,8 +1,8 @@
 """load(path): a creature's JSON from the models work with everything the motion needs written onto the piece it belongs to:
-eye / most / looks and light / rise (EyeCluster), shut (studs a fold slides when nobody is under it), axis / open (a half of the shell)."""
+eye / most / looks and light / rise (EyeCluster), shut (studs a fold slides when nobody is under it), axis / open / at (a half of the shell: it turns about the line through `at`, or through its pivot)."""
 import json
 
-KEYS = ("parent", "pivot", "centre", "along", "hinge", "eye", "most", "looks", "light", "rise", "shut", "axis", "open")
+KEYS = ("parent", "pivot", "centre", "along", "hinge", "eye", "most", "looks", "light", "rise", "shut", "axis", "open", "at")
 
 def load(path):
     rig = json.load(open(path))
@@ -12,7 +12,7 @@ def load(path):
         for joint, most in zip(e["joints"], e["most"]): parts[joint].update(eye=int(n), most=most, looks=e["looks"])
         parts[e["light"]].update(light=int(n), rise=e["lightRise"])
     for name, f in head.get("foldsShut", {}).items(): parts[name]["shut"] = f["slide"]  # its turn is under 0.1 degrees
-    for name, h in head.get("halves", {}).items(): parts[name].update(axis=h["axis"], open=h["open"])
+    for name, h in head.get("halves", {}).items(): parts[name].update(axis=h["axis"], open=h.get("degrees", h.get("open")), at=h.get("at") or h.get("pivot"))
     return rig
 
 def keep(part): return {k: part[k] for k in KEYS if part.get(k) is not None}
