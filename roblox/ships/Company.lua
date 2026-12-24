@@ -200,6 +200,7 @@ function Company.crew(c: C, out: Stats?): Stats
 	local slow = (1 - (1 - R.HalfSpeed) * short)
 	o.speed = slow * (1 - R.LoadSlow * full)
 	o.accel = slow
+	o.short, o.reloadBand = slow, band.reload -- the parts of it that a player at a post makes good (Muster.effects)
 	o.turn = band.turn
 	o.reload = (1 + R.HalfReload * short) * band.reload
 	o.brace = band.brace
@@ -754,22 +755,21 @@ function Company.petitioned(c: C, now: number, stats: Stats, out: { any })
 end
 
 -- One step of repairs at sea. hull, sails: shares left; mast: does it stand. Returns what it takes, or nil and why.
-function Company.mendCost(c: C, hull: number, sails: number, mast: boolean, stats: Stats): ({ timber: number, canvas: number, hull: number, sails: number, mast: boolean }?, string?)
-	if c.hands < 1 then
+function Company.mendCost(c: C, hull: number, sails: number, mast: boolean, stats: Stats, manned: boolean?): ({ timber: number, canvas: number, hull: number, sails: number, mast: boolean }?, string?)
+	if c.hands < 1 and not manned then
 		return nil, "There is nobody to do it."
 	end
 	local ready = hull >= ShipConfig.Combat.MastHealth + 0.02 and sails >= ShipConfig.Combat.MastSails + 0.02
-	if not mast and ready then
-		local t = max(1, math.round(R.MastTimber * (stats.timber or 1)))
-		if c.hold.timber < t or c.hold.canvas < R.MastCanvas then
-			return nil, ("A new mast takes %d timber and %d sailcloth."):format(t, R.MastCanvas)
-		end
+	local t = max(1, math.round(R.MastTimber * (stats.timber or 1)))
+	if not mast and ready and c.hold.timber >= t and c.hold.canvas >= R.MastCanvas then
 		return { timber = t, canvas = R.MastCanvas, hull = 0, sails = 0, mast = true }, nil
 	end
 	if hull < R.MendMost and c.hold.timber > 0 then
 		return { timber = R.MendTimber * (stats.timber or 1), canvas = 0, hull = min(R.MendShare, R.MendMost - hull), sails = 0, mast = false }, nil
 	elseif sails < R.MendMost and c.hold.canvas > 0 then
 		return { timber = 0, canvas = 1, hull = 0, sails = min(R.MendShare * 2, R.MendMost - sails), mast = false }, nil
+	elseif not mast and ready then
+		return nil, ("A new mast takes %d timber and %d sailcloth."):format(t, R.MastCanvas)
 	elseif hull >= R.MendMost and sails >= R.MendMost then
 		return nil, "The rest needs a yard."
 	end
@@ -777,8 +777,9 @@ function Company.mendCost(c: C, hull: number, sails: number, mast: boolean, stat
 end
 
 -- Hands work faster when there are more of them.
-function Company.mendSeconds(c: C): number
-	return R.MendSeconds / clamp(c.hands / max(1, Company.quarters(c)), 0.35, 1)
+-- manned: a player stands at the repairs, which is worth all the hands who would
+function Company.mendSeconds(c: C, manned: boolean?): number
+	return manned and R.MendSeconds or R.MendSeconds / clamp(c.hands / max(1, Company.quarters(c)), 0.35, 1)
 end
 
 ---------------------------------------------------------------------- coming home

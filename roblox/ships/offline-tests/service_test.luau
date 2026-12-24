@@ -14,6 +14,7 @@ local ShipService, CompanyService, Data = require(sss.ShipService), require(sss.
 local player = game:GetService("Players").LocalPlayer
 player.UserId, player.Name = 7, "Ann"
 rawset(game:GetService("Players"), "GetPlayers", function() return { player } end)
+rawset(game:GetService("Players"), "GetPlayerByUserId", function(_, id) return id == 7 and player or nil end)
 local char = Instance.new("Model", workspace)
 local root = Instance.new("Part", char) root.Name = "HumanoidRootPart"
 player.Character = char

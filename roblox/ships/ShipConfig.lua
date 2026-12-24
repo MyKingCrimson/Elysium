@@ -87,8 +87,8 @@ ShipConfig.Weapons = {
 		speed = 210, gravity = 48, damage = 14, sailDamage = 0, spread = 0.5, pitch = { min = -10, max = 14 }, hold = 9,
 	},
 	RailBow = { -- swivel: one crew member, aimed by hand, for open weak points
-		name = "Rail bow", kind = "swivel", arc = 75, reload = 1.6, stagger = 0,
-		speed = 320, gravity = 40, damage = 70, sailDamage = 0, spread = 0, pitch = { min = -30, max = 35 },
+		name = "Rail bow", kind = "swivel", arc = 75, reload = 2.6, stagger = 0,
+		speed = 320, gravity = 40, damage = 48, sailDamage = 0, spread = 0, pitch = { min = -30, max = 35 },
 	},
 	OilThrower = { -- lobbed from the waist over long range
 		name = "Oil thrower", kind = "lob", arc = 180, reload = 14, stagger = 0.35,

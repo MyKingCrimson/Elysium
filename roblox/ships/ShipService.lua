@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -30,7 +30,9 @@ local sunk = Instance.new("BindableEvent")
 ShipService.OilDropped = oil.Event -- (x, z, depth, seconds, shipId)
 ShipService.Sunk = sunk.Event -- (shipId, hullId, x, z, byShipId?)
 -- CompanyService puts its functions in here: struck(ship, share), sunk(ship), removed(ship, why), claimed(ship, prey, choice). Empty: ships without a company.
-ShipService.company = {} :: { [string]: (...any) -> () }
+ShipService.company = {} :: { [string]: (...any) -> any }
+-- MusterService does the same for a crew of players: spawned, removed, mayHelm, helm, rider, left, back, loose, fired, orders.
+ShipService.muster = {} :: { [string]: (...any) -> ...any }
 
 local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
 local windNow = { x = 0, z = -1, strength = 1 }
@@ -114,14 +116,32 @@ local function company(name: string, ...)
 	end
 end
 
+local function muster(name: string, ...): ...any
+	local fn = ShipService.muster[name]
+	if fn then
+		return fn(...)
+	end
+	return nil
+end
+
+-- one player only
+function ShipService.send(player: Player?, name: string, ...)
+	if player then
+		remotes.Event:FireClient(player, name, ...)
+	end
+end
+ShipService.tell = tell -- everyone in sight of the ship
+
 local on: { [string]: (...any) -> () } = {}
 function on.struck(ship, share)
 	company("struck", ship, share)
 end
 function on.spawned(ship)
 	remotes.Event:FireAllClients("spawned", describe(ship))
+	muster("spawned", ship)
 end
 function on.removed(ship, why)
+	muster("removed", ship, why)
 	company("removed", ship, why)
 	stamp[ship.id], lastHitBy[ship.id] = nil, nil
 	for player, a in aboard do
@@ -136,6 +156,7 @@ function on.refit(ship)
 end
 -- a volley is one message: every client works out the same bolts from the ship's pose and the seed
 function on.fired(ship, battery, yaw, pitch, seed, weapon, _shots, reload)
+	muster("fired", ship, battery)
 	tell(ship, "fired", ship.id, battery, yaw, pitch, seed, weapon, ShipSim.pack(ship.state), reload)
 	if weapon == "OilCask" then
 		local s = ship.state
@@ -184,10 +205,14 @@ function on.claimed(a, b, choice)
 	company("claimed", a, b, choice)
 	if choice == "salvage" and a.owner then
 		local tier = ShipConfig.hull(b.hull).tier
-		give(a.owner, "WhaleOil", 1 + tier)
-		give(a.owner, "Bar_Iron", 2 * tier)
-		give(a.owner, "SailCanvas", 2 * tier)
-		give(a.owner, "ShipTimber", 3 * tier)
+		local spoils = { WhaleOil = 1 + tier, Bar_Iron = 2 * tier, SailCanvas = 2 * tier, ShipTimber = 3 * tier }
+		if ShipService.muster.share then
+			ShipService.muster.share(a, spoils) -- everyone on the roll has a part in it
+		else
+			for id, n in spoils do
+				give(a.owner, id, n)
+			end
+		end
 	end
 end
 
@@ -217,7 +242,7 @@ local function meets(p: any, t0: number, t1: number, from: number): boolean
 	local w = ShipConfig.weapon(p.weapon)
 	local part = hit.Instance
 	local id, zone = part:GetAttribute("LeviathanId"), part:GetAttribute("Zone")
-	service.hit(id, zone, w.damage * (ship.stats.damage or 1), w.burn and "fire" or KIND[w.kind], from, ship.helm)
+	service.hit(id, zone, w.damage * (ship.stats.damage or 1), w.burn and "fire" or KIND[w.kind], from, p.by or ship.helm or ship.owner)
 	if w.hold then
 		world:tether(from, id, function()
 			return service.pull(id)
@@ -311,23 +336,38 @@ function ShipService.takeHelm(player: Player, id: number): (boolean, string?)
 	if (Vector3.new(a.x, a.y, a.z) - Vector3.new(w.x, a.y, w.z)).Magnitude > HELM_REACH then
 		return false, "too far from the wheel"
 	end
+	if ShipService.muster.mayHelm then
+		local may, whyNot = ShipService.muster.mayHelm(player, ship, a)
+		if not may then
+			return false, whyNot
+		end
+	end
 	local ok, why = world:setHelm(id, player)
 	if ok then
 		refreshBoons(ship)
 		tell(ship, "helm", id, player.UserId)
+		muster("helm", ship, player)
 	end
 	return ok, why
 end
 
+function ShipService.freeHelm(ship: any)
+	if ship.helm then
+		world:setHelm(ship.id, nil)
+		tell(ship, "helm", ship.id, 0)
+		muster("helm", ship, nil)
+	end
+end
+
 local ask: { [string]: (Player, ...any) -> (boolean, string?) } = {}
+ShipService.ask = ask
 function ask.helm(player, id)
 	return ShipService.takeHelm(player, id)
 end
 function ask.leave(player)
 	local ship = shipOf(player)
 	if ship and ship.helm == player then
-		world:setHelm(ship.id, nil)
-		tell(ship, "helm", ship.id, 0)
+		ShipService.freeHelm(ship)
 	end
 	return true, nil
 end
@@ -337,11 +377,15 @@ function ask.fire(player, battery, yaw, pitch, weapon)
 		return false, "not aboard"
 	end
 	local shots, why = world:fire(ship.id, player, battery, yaw, pitch, weapon)
+	if why == "held" then
+		muster("loose", ship, battery)
+		return true, nil
+	end
 	return shots ~= nil, why
 end
 function ask.cut(player)
 	local ship = shipOf(player)
-	if ship and ship.line then
+	if ship and ship.line and (ship.helm == player or ship.owner == player or ship.posts and ship.posts.fore == player) then
 		world:untether(ship.id, true)
 	end
 	return true, nil
@@ -373,22 +417,30 @@ local function onAsk(player: Player, what: any, ...)
 		return
 	end
 	local ok, why = fn(player, ...)
-	if not ok then
+	if not ok and why then
 		remotes.Event:FireClient(player, "refused", what, why)
 	end
 end
 
 local function onInput(player: Player, sail: any, rudder: any, brace: any, at: any)
 	local ship = shipOf(player)
+	local before = ship and ship.input.sail
 	if ship and world:input(ship.id, player, sail, rudder, brace) and type(at) == "number" and at == at then
 		stamp[ship.id] = math.clamp(workspace:GetServerTimeNow() - at, 0, 1)
+		if ship.input.sail ~= before then
+			muster("orders", ship, ship.input.sail, before)
+		end
 	end
 end
 
 -- A sailor's place on the deck, in ship space. The client carries its own body; here it is only checked and passed on.
 local function onRider(player: Player, id: any, x: any, y: any, z: any, yaw: any)
 	if id == nil then
+		local was = aboard[player]
 		aboard[player] = nil
+		if was then
+			muster("rider", player, nil, was.ship)
+		end
 		return
 	end
 	local ship = type(id) == "number" and world.ships[id]
@@ -412,6 +464,9 @@ local function onRider(player: Player, id: any, x: any, y: any, z: any, yaw: any
 		end
 	end
 	aboard[player] = { ship = id, x = x, y = y, z = z, at = now }
+	if not a or a.ship ~= id then
+		muster("rider", player, id, a and a.ship)
+	end
 	eachNear(ship, function(other)
 		if other ~= player then
 			remotes.Rider:FireClient(other, player.UserId, id, x, y, z, yaw)
@@ -622,13 +677,22 @@ function ShipService.start()
 	remotes.Rider.OnServerEvent:Connect(onRider)
 	folder.Parent = ReplicatedStorage
 	Players.PlayerRemoving:Connect(function(player)
+		for _, ship in world.ships do
+			if ship.helm == player then
+				ShipService.freeHelm(ship)
+			end
+		end
 		world:ownerLeft(player)
+		muster("left", player)
 		aboard[player], budget[player] = nil, nil
 	end)
 	Players.PlayerAdded:Connect(function(player)
-		world:ownerBack(player, function(old)
+		local ship = world:ownerBack(player, function(old)
 			return old ~= nil and old.UserId == player.UserId
 		end)
+		if ship then
+			muster("back", player, ship)
+		end
 	end)
 	local hook = Instance.new("BindableFunction")
 	hook.Name = "ShipAdmin"

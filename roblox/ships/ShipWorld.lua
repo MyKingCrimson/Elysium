@@ -23,6 +23,8 @@ export type Ship = {
 	boons: { [string]: number }?, lit: number?, -- noise a burning lantern adds
 	fit: { string }, -- fitted parts, for those who draw her
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
+	posts: { [string]: Who }?, -- batteries a player holds: only that player looses them
+	keep: number?, -- her captain has lost the connection, but a crew sails her until then
 	spend: ((weapon: string) -> boolean)?, -- takes the oil for a volley out of the hold; nil: a ship without a company never runs dry
 }
 export type Flying = { shot: ShipGunnery.Shot, from: number }
@@ -177,7 +179,10 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	if not b then
 		return nil, "no such battery"
 	end
-	if who and ship.helm ~= who then
+	local gunner = ship.posts and ship.posts[battery]
+	if who and gunner and gunner ~= who then
+		return nil, ship.helm == who and "held" or "not your post"
+	elseif who and not gunner and ship.helm ~= who then
 		return nil, "not at the wheel"
 	end
 	if ship.damage.sinkingAt or ship.lashed or ship.damage.crippled and not ship.owner then
@@ -201,10 +206,11 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	end
 	ship.firedAt = t
 	ship.input.sail = min(ship.input.sail, 3)
-	ship.ready[battery] = t + w.reload * (ship.stats.reload or 1) * (ship.hands.reload or 1)
+	ship.ready[battery] = t + w.reload * (ship.stats.reload or 1) * (ship.hands["reload_" .. battery] or ship.hands.reload or 1)
 	local seed = math.floor(t * 30) % 100000 + ship.id
 	local shots = ShipGunnery.volley(ship.state, battery, yaw, pitch, seed, kind)
 	for _, shot in shots do
+		(shot :: any).by = who
 		table.insert(self.shots, { shot = shot, from = ship.id })
 	end
 	self.emit("fired", ship, battery, yaw, pitch, seed, kind, shots, ship.ready[battery] - t)
@@ -493,7 +499,7 @@ function ShipWorld.step(self: World, now: number): number
 			local d = ship.damage
 			if d.sinkingAt and self.t - d.sinkingAt > Combat.SinkTime then
 				self:remove(id, "sunk")
-			elseif ship.left and self.t - max(ship.left, d.lastHit) > Combat.CombatHold and not ship.helm then
+			elseif ship.left and self.t - max(ship.left, d.lastHit) > Combat.CombatHold and (if ship.keep then self.t > ship.keep else not ship.helm) then
 				self:remove(id, "harbour")
 			end
 		end

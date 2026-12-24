@@ -97,6 +97,9 @@ function ShipGunnery.volley(s: ShipSim.State, battery: string, yaw: number, pitc
 	local yy, pp = ShipGunnery.aim(s.hull, battery, yaw, pitch)
 	local list = {}
 	for i, m in ShipGunnery.mounts(s.hull, battery) do
+		if i > 1 and w.kind == "swivel" then
+			break -- one gunner, one rail bow: the foremost
+		end
 		-- small own generator: math.random differs between machines
 		local a = (sin((seed + i) * 127.1) * 43758.5453) % 1
 		local c = (sin((seed + i) * 311.7) * 43758.5453) % 1

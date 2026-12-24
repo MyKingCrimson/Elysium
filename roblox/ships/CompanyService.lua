@@ -12,9 +12,11 @@ local ServerStorage = game:GetService("ServerStorage")
 
 local Ships = ReplicatedStorage:WaitForChild("Ships")
 local Company = require(Ships:WaitForChild("Company")) :: any
+local Muster = require(Ships:WaitForChild("Muster")) :: any
 local Data = require(Ships:WaitForChild("CompanyData")) :: any
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipService = require(ServerScriptService:WaitForChild("ShipService")) :: any
+local MusterService = require(ServerScriptService:WaitForChild("MusterService")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 
 local R = Data.Rules
@@ -30,7 +32,9 @@ local cleaned: { [Player]: any } = {}
 local afloat: { [Player]: number } = {} -- the ship each captain has at sea
 local captains: { [number]: Player } = {}
 local mending: { [Player]: { done: number, paid: number } } = {}
+local lostAway: { [number]: string } = {} -- user id -> the hull that went down while its captain had no connection
 local budget: { [Player]: { left: number, at: number } } = {}
+local IDLE = 8 -- seconds without a blow of the hammer until a player's repairs count as laid down
 local whisperAt: { [Player]: number } = {}
 
 ---------------------------------------------------------------------- state
@@ -131,13 +135,21 @@ end
 
 ---------------------------------------------------------------------- what the client sees
 
-local function view(player: Player): any
+local function view(player: Player, crewed: boolean?): any
 	local c = Service.state(player)
 	if not c then
 		return nil
 	end
 	local place, stats, ship = Service.place(player), statsOf(player, c), shipOf(player)
 	local rate, why = Company.dreadRate(c, place, stats)
+	if crewed then
+		-- one of the crew reads the captain's book, without the captain's purse and pack
+		return {
+			c = c, place = place, rate = rate, why = why, gold = 0, have = {}, parts = {}, crew = player.DisplayName,
+			out = ship and { id = ship.id, hp = ship.damage.health / ship.damage.maxHealth, sl = ship.damage.sails / ship.damage.maxSails, mast = ship.damage.mast } or nil,
+			mending = mending[player] ~= nil, wages = Company.wages(c), prayed = 0,
+		}
+	end
 	local have = {}
 	for _, id in HAVE do
 		have[id] = hook("CountItem", player, id) or 0
@@ -157,8 +169,19 @@ local function view(player: Player): any
 	}
 end
 
+-- Whose company somebody serves in just now, if it is not their own: the captain, and whether they are mate there.
+local function captainOf(player: Player): (Player?, boolean)
+	local ship, sailor = MusterService.serving(player)
+	local captain = ship and captains[ship.id]
+	if captain and captain ~= player then
+		return captain, sailor.rank == "mate"
+	end
+	return nil, false
+end
+
 function Service.push(player: Player)
-	local v = view(player)
+	local captain = captainOf(player)
+	local v = captain and view(captain, true) or not captain and view(player)
 	if v then
 		tell:FireClient(player, "State", v)
 	end
@@ -166,6 +189,17 @@ end
 
 local function say(player: Player, title: string, text: string, warn: boolean?)
 	tell:FireClient(player, "Say", title, text, warn == true)
+end
+
+-- What happens to the ship is everybody's business who sails on her.
+local function sayAll(player: Player, title: string, text: string, warn: boolean?)
+	say(player, title, text, warn)
+	local ship = shipOf(player)
+	for _, p in ship and MusterService.crew(ship) or {} do
+		if p ~= player then
+			say(p, title, text, warn)
+		end
+	end
 end
 
 -- What follows from one beat of the clock, a blow or a prayer.
@@ -177,25 +211,25 @@ local function report(player: Player, c: any, out: { any })
 			local now = os.clock()
 			if lines and now - (whisperAt[player] or -1000) > R.Whisper then
 				whisperAt[player] = now
-				say(player, Data.Bands[e.band].name, lines[math.random(#lines)], e.band >= 3)
+				sayAll(player, Data.Bands[e.band].name, lines[math.random(#lines)], e.band >= 3)
 			end
 			tell:FireClient(player, "Band", e.band)
 		elseif e.kind == "hungry" then
-			say(player, "The stores are gone", "They look at the empty barrels, and then at you.", true)
+			sayAll(player, "The stores are gone", "They look at the empty barrels, and then at you.", true)
 		elseif e.kind == "low" then
-			say(player, "Three barrels left", "Bread and water for a little while yet.")
+			sayAll(player, "Three barrels left", "Bread and water for a little while yet.")
 		elseif e.kind == "dark" then
-			say(player, "The lantern is out", "There is no oil left to feed it.", true)
+			sayAll(player, "The lantern is out", "There is no oil left to feed it.", true)
 		elseif e.kind == "lost" then
-			say(player, e.hands == 1 and "A hand is lost" or e.hands .. " hands are lost", c.hands .. " still stand.", true)
+			sayAll(player, e.hands == 1 and "A hand is lost" or e.hands .. " hands are lost", c.hands .. " still stand.", true)
 		elseif e.kind == "steadied" then
-			say(player, Data.Officers[e.officer].name .. " stands between you", "It was close. It will not work twice on this voyage.", true)
+			sayAll(player, Data.Officers[e.officer].name .. " stands between you", "It was close. It will not work twice on this voyage.", true)
 		elseif e.kind == "break" then
-			say(player, "They will not go on", e.hands .. " take the boat. For a while nobody answers the wheel.", true)
+			sayAll(player, "They will not go on", e.hands .. " take the boat. For a while nobody answers the wheel.", true)
 			if ship then
 				local who = ship.helm
 				local world = ShipService.world()
-				world:setHelm(ship.id, nil)
+				ShipService.freeHelm(ship)
 				ship.input.sail, ship.input.rudder = 0, 0
 				world:hold(ship.id, "crew", 0.85, e.seconds)
 				tell:FireClient(who or player, "Break", e.seconds)
@@ -208,6 +242,7 @@ local function trim(player: Player, c: any)
 	local ship = shipOf(player)
 	if ship then
 		Company.crew(c, ship.hands).count = c.hands
+		MusterService.effects(ship)
 		ship.lit = c.lamp and R.NoiseLit or nil
 	end
 end
@@ -250,7 +285,7 @@ end
 
 ---------------------------------------------------------------------- putting to sea and coming home
 
-local do_: { [string]: (Player, any, any, any) -> (boolean, string?) } = {}
+local do_: { [string]: (Player, any, any, any, Player?) -> (boolean, string?) } = {}
 
 -- The nearest water deep enough for her, straight out from where the captain stands.
 local function berth(player: Player, hullId: string): (Vector3?, number)
@@ -285,6 +320,12 @@ local function adopt(player: Player, c: any)
 		if ship.owner == player and ship.hull == c.ship and not captains[id] and not ship.damage.sinkingAt then
 			afloat[player], captains[id] = id, player
 			ship.spend = spender(player, c)
+			local was = ship.book
+			if was and was ~= c then
+				-- the crew sailed on without them: what they used is used
+				c.hold.oil, c.hands = math.min(c.hold.oil, was.hold.oil), math.min(c.hands, was.hands)
+			end
+			ship.book = c
 		end
 	end
 end
@@ -309,7 +350,7 @@ function do_.launch(player, c, _, place)
 		owner = player, stats = Company.stats(c), hp = h.hp, sl = h.sl,
 		spend = spender(player, c), fit = Company.fitted(c),
 	})
-	afloat[player], captains[ship.id] = ship.id, player
+	afloat[player], captains[ship.id], ship.book = ship.id, player, c
 	c.away = 0
 	ShipService.boons(ship.id)
 	trim(player, c)
@@ -354,9 +395,10 @@ end
 
 ---------------------------------------------------------------------- repairs and prayers at sea
 
-function do_.mend(player, c)
+-- by: the mate, when the order is theirs
+function do_.mend(player, c, _, _, by)
 	local ship = shipOf(player)
-	if not ship or ShipService.riderAt(player) ~= ship.id then
+	if not ship or ShipService.riderAt(by or player) ~= ship.id then
 		return false, "Not from here."
 	elseif mending[player] then
 		mending[player] = nil
@@ -365,12 +407,41 @@ function do_.mend(player, c)
 		return false, "Not while they are shooting at you."
 	end
 	local d = ship.damage
-	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, statsOf(player, c))
+	local m = MusterService.of(ship.id)
+	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, statsOf(player, c), m ~= nil and m.at.mend ~= nil)
 	if not job then
 		return false, why
 	end
-	mending[player] = { done = 0, paid = 0 }
-	return true, "Hands to repairs. Keep her slow."
+	mending[player] = { done = 0, paid = 0, stroke = os.clock() }
+	local holder = m and m.at.mend and Players:GetPlayerByUserId(m.at.mend)
+	if holder and holder ~= (by or player) then
+		ShipService.send(holder, "order", "mend")
+	end
+	return true, holder and "The word goes to the repairs. Keep her slow." or "Hands to repairs. Keep her slow."
+end
+
+-- A player's hammer at the repairs. It starts the work by itself; the hold and the rules are the same as for the hands.
+local function stroke(ship: any): (boolean, string?)
+	local player = captains[ship.id]
+	local c = player and Service.state(player)
+	if not c then
+		return false, nil
+	end
+	local m = mending[player]
+	if not m then
+		if ship.state.t - ship.damage.lastHit < R.MendQuiet then
+			return false, "Not while they are shooting at you."
+		end
+		local d = ship.damage
+		local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, statsOf(player, c), true)
+		if not job then
+			return false, why
+		end
+		m = { done = 0, paid = 0, own = true }
+		mending[player] = m
+	end
+	m.stroke = os.clock()
+	return true, nil
 end
 
 local function mendBeat(player: Player, c: any, ship: any, dt: number)
@@ -381,19 +452,28 @@ local function mendBeat(player: Player, c: any, ship: any, dt: number)
 	local d = ship.damage
 	if ship.state.t - d.lastHit < R.MendQuiet or d.sinkingAt then
 		mending[player] = nil
-		say(player, "The repairs stop", "All hands to their posts.", true)
+		sayAll(player, "The repairs stop", "All hands to their posts.", true)
+		return
+	end
+	local crew = MusterService.of(ship.id)
+	local manned = crew ~= nil and crew.at.mend ~= nil
+	local idle = os.clock() - (m.stroke or 0)
+	if manned and idle > IDLE or not manned and m.own then
+		mending[player] = nil -- the hammer was laid down; the captain's order would keep the hands at it
+		return
+	elseif manned and idle > Muster.Rules.Stroke then
 		return
 	end
 	m.done += ship.input.sail > 1 and dt * 0.4 or dt -- under more than battle sail the hands are busy aloft
-	if m.done < Company.mendSeconds(c) then
+	if m.done < Company.mendSeconds(c, manned) then
 		return
 	end
 	m.done = 0
 	local stats = statsOf(player, c)
-	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, stats)
+	local job, why = Company.mendCost(c, d.health / d.maxHealth, d.sails / d.maxSails, d.mast, stats, manned)
 	if not job then
 		mending[player] = nil
-		say(player, "The repairs are done", why or "")
+		sayAll(player, "The repairs are done", why or "")
 		return
 	end
 	m.paid += job.timber -- a good shipwright gets more than one step out of a baulk
@@ -404,7 +484,7 @@ local function mendBeat(player: Player, c: any, ship: any, dt: number)
 	c.hold.canvas -= job.canvas
 	ShipService.world():patch(ship.id, job.hull, job.sails, job.mast)
 	if job.mast then
-		say(player, "A new mast stands", "It is shorter than the old one, and nobody says so.")
+		sayAll(player, "A new mast stands", "It is shorter than the old one, and nobody says so.")
 	end
 end
 
@@ -447,16 +527,27 @@ end
 -- These change what a ship at sea is made of: only with her tied up.
 local ASHORE = { pickShip = true, raise = true, repair = true, upgrade = true, fit = true, unfit = true }
 
-local function act(player: Player, what: any, args: any): (boolean, string?)
+local MATE = { lamp = true, mend = true } -- what a mate may order on the captain's ship
+
+local function act(from: Player, what: any, args: any): (boolean, string?)
+	if type(what) ~= "string" or not allowed(from) then
+		return false, "Not now."
+	end
+	-- aboard somebody else's ship the book is the captain's
+	local captain, mate = captainOf(from)
+	local player = captain or from
+	if captain and not (mate and MATE[what]) then
+		return false, mate and "That is the captain's to say." or "The captain or the mate says that."
+	end
 	local c = Service.state(player)
-	if not c or type(what) ~= "string" or not allowed(player) then
+	if not c then
 		return false, "Not now."
 	end
 	args = type(args) == "table" and args or {}
 	local place = Service.place(player)
 	local own = do_[what]
 	if own then
-		return own(player, c, args, place)
+		return own(player, c, args, place, from)
 	end
 	if ASHORE[what] and shipOf(player) then
 		return false, "Tie her up first."
@@ -479,17 +570,49 @@ local function act(player: Player, what: any, args: any): (boolean, string?)
 end
 
 local function onAsk(player: Player, what: any, args: any): (boolean, string?, any)
+	local function book(): any
+		local captain = captainOf(player)
+		return captain and view(captain, true) or not captain and view(player) or nil
+	end
 	if what == "open" then
-		return true, nil, allowed(player) and view(player) or nil
+		return true, nil, allowed(player) and book() or nil
 	end
 	local ok, line = act(player, what, args)
-	return ok, line, view(player)
+	return ok, line, book()
 end
 
 ---------------------------------------------------------------------- the clock at sea
 
 local REGION = "region:"
+-- Captains whose connection came back while a crew kept the ship, and those whose ship did not wait for them.
+local function returns()
+	for id, ship in ShipService.world().ships do
+		if ship.owner and not ship.left and not captains[id] and ship.owner.Parent then
+			local c = Service.state(ship.owner)
+			if c then
+				adopt(ship.owner, c)
+				trim(ship.owner, c)
+				Service.push(ship.owner)
+			end
+		end
+	end
+	if next(lostAway) == nil then
+		return
+	end
+	for _, player in Players:GetPlayers() do
+		local c = lostAway[player.UserId] and Service.state(player)
+		if c then
+			if c.ship == lostAway[player.UserId] then
+				Company.sunk(c)
+				say(player, "She is gone", "She went down while you were away.", true)
+			end
+			lostAway[player.UserId] = nil
+		end
+	end
+end
+
 local function beat(dt: number)
+	returns()
 	for player, id in afloat do
 		local c, ship = Service.state(player), ShipService.get(id)
 		if c and ship and not ship.damage.sinkingAt then
@@ -512,7 +635,15 @@ local function beat(dt: number)
 			report(player, c, out)
 			trim(player, c)
 			local rate, why = Company.dreadRate(c, place, stats)
-			tell:FireClient(player, "Tick", c.dread, rate, why, c.hands, c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas, c.lamp, mending[player] ~= nil, place.harbour)
+			local function tick(to: Player)
+				tell:FireClient(to, "Tick", c.dread, rate, why, c.hands, c.hold.stores, c.hold.oil, c.hold.timber, c.hold.canvas, c.lamp, mending[player] ~= nil, place.harbour, Company.quarters(c))
+			end
+			tick(player)
+			for _, p in MusterService.crew(ship) do
+				if p ~= player then
+					tick(p)
+				end
+			end
 		end
 	end
 end
@@ -528,6 +659,28 @@ end
 
 local function watchShips()
 	local h = ShipService.company
+	h.stroke = stroke
+	h.aboard, h.ashore = Service.push, Service.push -- the book in their hands: the captain's, or their own again
+	function h.refresh(ship): boolean
+		local player = captains[ship.id]
+		local c = player and Service.state(player)
+		if c then
+			trim(player, c)
+		end
+		return c ~= nil
+	end
+	-- the nearest pier that stands on the map
+	function h.pier(x: number, z: number): Vector3?
+		local best, far = nil :: Vector3?, math.huge
+		for _, p in Data.Harbours do
+			local at = marker(p.at)
+			local d = at and (at.X - x) ^ 2 + (at.Z - z) ^ 2
+			if d and d < far then
+				best, far = at, d
+			end
+		end
+		return best
+	end
 	function h.struck(ship, share)
 		local player = captains[ship.id]
 		local c = player and Service.state(player)
@@ -545,6 +698,8 @@ local function watchShips()
 			afloat[player], captains[ship.id], mending[player] = nil, nil, nil
 			say(player, "She is gone", "The hold and half the hands with her. Any harbour can raise the hull.", true)
 			Service.push(player)
+		elseif not player and ship.owner and ship.book then
+			lostAway[ship.owner.UserId] = ship.hull
 		end
 	end
 	function h.removed(ship)
