@@ -1,12 +1,14 @@
 --!strict
 -- Purpose: the resting Elder Mind: it breathes through all its bodies, light climbs its feelers in double beats; frightened, it shells up, swells from within, and breaks open.
--- Dependencies: MotionMath, BoneRig, ElderShelling (the model's closing steps).
+-- Dependencies: MotionMath, BoneRig, EyeCluster, ElderShelling (the model's closing steps).
 -- Public: new(parts) -> state; update(state, dt, input) -> pose (bone -> Transform); state.shine, state.beads, state.puffs, state.empty; ShellSeconds, BurstSeconds, HatchSeconds.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
 local STEPS = require(script.Parent:WaitForChild("ElderShelling")) :: { [string]: { { number } } }
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
 
 export type Input = {
+	look: Vector3?, -- whoever is near, in its own axes: all its eyes find them
 	shelling: number?, -- seconds since it began to shell up; it stays shut
 	hatch: number?, -- seconds since it began to break out
 }
@@ -72,6 +74,7 @@ end
 function ElderRestMotion.new(parts: any): any
 	local state: any = RIG.new(parts)
 	state.t, state.shine, state.empty = 0, 0, false
+	state.eyes = EYES.groups(parts)
 	state.beads, state.puffs = {}, {}
 	state.bodies, state.rims, state.plates, state.ridge, state.feelers = {}, {}, {}, {}, {}
 	for name, part in parts do
@@ -181,6 +184,13 @@ function ElderRestMotion.update(state: any, dt: number, input: Input): { [string
 		if life > 0 then at *= CFrame.new(0, life * CFG.Heave * sin(breath - 2 * pi * r.late), 0) end
 		if hatch > 0 then at = held(at.Position.Z, u) * at end
 		put(state, r.name, at)
+	end
+
+	-- its eyes, in groups between the bodies; as it shells up the lights in them go out one by one
+	if not state.empty then
+		for _, on in state.eyes do
+			EYES.update(on, dt, state.pose, if input.look then RIG.carry(state, on.on):PointToObjectSpace(input.look) else nil, 0, 1 - MM.between(shelling, 0.2, 5))
+		end
 	end
 
 	-- the feelers: the pads hold on to the rock, the feet go with the bodies under them, and what is between sways

@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: how the Cradle moves: breathing and feeding what it holds, waking, curling tighter, striking with loose feelers, letting its brood out, its end. Maths only.
--- Dependencies: MotionMath, BoneRig, StrikeFlow, StooperMotion (how a sleeper is laid down).
+-- Dependencies: MotionMath, BoneRig, StrikeFlow, EyeCluster, StooperMotion (how a sleeper is laid down).
 -- Public: CradleMotion.new(parts, feelers, brood) -> state; update(state, dt, input) -> pose, sleepers; Moves, EndSeconds, BirthSeconds.
 --
 -- parts: name -> { parent, pivot, centre, hinge? }, studs from the middle of the curl, at rest (= feeding), forward -Z.
@@ -11,6 +11,7 @@
 -- A feeler has one end on a brow and one under a plate of her body: the floor between them keeps still while she breathes. Four at the front let go in a fight and strike.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
 local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
 local STOOPER = require(script.Parent:WaitForChild("StooperMotion")) :: any
 
@@ -179,6 +180,7 @@ function CradleMotion.new(parts: any, feelers: { Feeler }, brood: { Pocket }): a
 	local state: any = RIG.new(parts)
 	state.t, state.meal, state.mealAt, state.calm = 0, 0, 0, 0
 	state.woke, state.waves, state.heaves = 0, {}, 0
+	state.eyes = EYES.groups(parts)
 	state.beads, state.puffs, state.born, state.dark, state.ending = {}, {}, {}, 0, 0
 	state.sleepers, state.feelers, state.brood = {}, {}, brood
 	state.plates, state.lashes, state.balls, state.folds, state.bands, state.buds, state.scales, state.spring = {}, {}, {}, {}, {}, {}, {}, {}
@@ -462,9 +464,11 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 	table.clear(waves)
 	local puffs = state.puffs
 	table.clear(puffs)
+	local wind = 0 -- how near the next strike is
 	for arm, one in input.strikes or {} do
 		local move = MOVES[one.move]
 		local f = one.frame
+		wind = math.max(wind, FLOW.drawn(f, 0, move.strike, move.hit[1]))
 		local go = MM.swell(f, move.strike, move.hit[1] + 3, move.hit[1] + 6, move.frames - 40) - CFG.Rear * MM.swell(f, 4, move.strike, move.strike, move.hit[1])
 		heave += go
 		table.insert(waves, f - move.hit[1] + W.Ahead)
@@ -650,17 +654,11 @@ function CradleMotion.update(state: any, dt: number, input: Input): ({ [string]:
 		end
 	end
 
-	-- the one eye that is a little open: it wanders, and follows whoever is near
-	local eye = parts.Gaze11
-	if eye then
-		local up = state.world[eye.parent]
-		local x, y = 9 * sin(calm * 0.31) + 5 * sin(calm * 0.83), 6 * sin(calm * 0.43)
-		if look then
-			local way = (up * state.seated.Gaze11):PointToObjectSpace(look).Unit
-			x, y = math.clamp(math.deg(math.atan2(-way.X, -way.Z)), -16, 16), math.clamp(math.deg(math.asin(way.Y)), -9, 9)
-		end
-		x, y = soft(state, "eyeX", x, 8, dt), soft(state, "eyeY", y, 8, dt)
-		tilt(state, "Gaze11", CFrame.Angles(rad(y), rad(x), 0))
+	-- the eyes in her hood find whoever is near one after another, and light up in that order as a strike builds; the unborn's only wander.
+	-- At her end the lights go out one by one
+	for _, on in state.eyes do
+		local hers = on.on == "Head"
+		EYES.update(on, dt, state.pose, if look and hers then RIG.carry(state, on.on):PointToObjectSpace(look) else nil, if hers then wind else 0, 1 - MM.between(gone, END.Hold, END.Sink))
 	end
 
 	-- the feelers

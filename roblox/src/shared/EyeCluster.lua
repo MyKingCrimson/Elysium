@@ -1,7 +1,8 @@
 --!strict
 -- Purpose: the eyes of a mindflayer: a small cluster that finds you one after another, and whose cold lights come on in the same order as a strike builds up. Maths only.
 -- Dependencies: MotionMath.
--- Public: EyeCluster.new(parts, seed?) -> state; EyeCluster.update(state, dt, pose, look?, wind?, lit?) writes the eyes and lights into pose.
+-- Public: EyeCluster.new(parts, seed?, on?) -> state; EyeCluster.groups(parts, seed?) -> one state for each piece that carries eyes (its name: state.on);
+--   EyeCluster.update(state, dt, pose, look?, wind?, lit?) writes the eyes and lights into pose.
 --
 -- What it needs is in the parts: `eye` (which eye a joint belongs to, 1 notices first), `most` (degrees it may turn), `looks` (where the eye looks at rest);
 -- `light` (whose light it is) and `rise` (how far it slides until all of it shows). The first eye is the deepest, a chain of joints from its rim down to its floor.
@@ -19,16 +20,17 @@ local CFG = {
 	Hold = 0.16, -- seconds it looks before it turns again
 	Quick = 19, Slow = 0.62, -- how fast the floor of an eye turns, and each ring above it as a share of the one below
 	Wander = { 1.3, 3.1 }, WanderWide = 0.7, -- alone: seconds from one look to the next, and how far, in shares of the most
-	Calm = 0.16, CalmBreath = 0.07, Breath = 5.2, -- how much of its light the deepest eye shows with nobody near; the others are dark
+	Calm = 0.16, CalmBreath = 0.07, Breath = 5.2, -- how much of its light the first eye, or the deepest of a group, shows with nobody near; the others are dark
 	Seen = 0.42, -- how much of its light an eye shows once it has found you
 	Light = 9, -- how fast a light comes and goes
 }
 
 type Joint = { name: string, most: number, x: { any } }
 type Eye = { n: number, joints: { Joint }, pivot: Vector3, looks: Vector3, most: number, aim: Vector3, at: number, wait: number, glow: any, light: string?, rise: Vector3 }
-export type State = { eyes: { Eye }, t: number, seed: number, seen: boolean, since: number }
+export type State = { on: string?, last: number, eyes: { Eye }, t: number, seed: number, seen: boolean, since: number }
 
-function EyeCluster.new(parts: { [string]: Part }, seed: number?): State
+-- on: only the eyes that sit on this piece.
+function EyeCluster.new(parts: { [string]: Part }, seed: number?, on: string?): State
 	local found: { [number]: Eye } = {}
 	local function eyeOf(n: number): Eye
 		local known = found[n]
@@ -43,19 +45,34 @@ function EyeCluster.new(parts: { [string]: Part }, seed: number?): State
 			table.insert(e.joints, { name = name, most = part.most, x = { { x = 0, v = 0 }, { x = 0, v = 0 }, { x = 0, v = 0 } } })
 			e.most += part.most
 			e.looks, e.aim = part.looks.Unit, part.looks.Unit
-			e.pivot = part.pivot
 		elseif part.light and part.rise then
 			local e = eyeOf(part.light)
 			e.light, e.rise = name, part.rise
 		end
 	end
-	local state: State = { eyes = {}, t = 0, seed = seed or 1, seen = false, since = -10 }
+	local state: State = { on = on, last = 0, eyes = {}, t = 0, seed = seed or 1, seen = false, since = -10 }
 	for _, e in found do
 		table.sort(e.joints, function(a, b) return a.name < b.name end) -- from the rim to the floor
-		table.insert(state.eyes, e)
+		local first = e.joints[1] and parts[e.joints[1].name]
+		if first then
+			e.pivot = first.pivot
+			state.last = math.max(state.last, e.n)
+			if not on or first.parent == on then table.insert(state.eyes, e) end
+		end
 	end
 	table.sort(state.eyes, function(a, b) return a.n < b.n end)
 	return state
+end
+
+function EyeCluster.groups(parts: { [string]: Part }, seed: number?): { State }
+	local on: { string }, list: { State } = {}, {}
+	for name, part in parts do
+		local up = part.parent and parts[part.parent]
+		if part.eye and part.parent and up and not up.eye and not table.find(on, part.parent) then table.insert(on, part.parent) end
+	end
+	table.sort(on)
+	for _, name in on do table.insert(list, EyeCluster.new(parts, seed, name)) end
+	return list
 end
 
 -- Where an eye with nobody to look at turns next.
@@ -68,10 +85,11 @@ end
 
 function EyeCluster.update(state: State, dt: number, pose: { [string]: CFrame }, look: Vector3?, wind: number?, lit: number?)
 	state.t += dt
-	local t, count = state.t, #state.eyes
+	local t, count = state.t, state.last
 	local sees = look ~= nil
 	if sees ~= state.seen then state.seen, state.since = sees, t end
-	for i, e in state.eyes do
+	for _, e in state.eyes do
+		local i = e.n
 		-- it has found you, or lost you, a moment after the eye before it
 		local found = sees == (t - state.since >= CFG.Later * (i - 1))
 		if found and look then
@@ -95,7 +113,7 @@ function EyeCluster.update(state: State, dt: number, pose: { [string]: CFrame },
 			quick *= CFG.Slow
 		end
 		if e.light then
-			local calm = if i == 1 then CFG.Calm + CFG.CalmBreath * math.sin(t * 2 * math.pi / CFG.Breath) else 0
+			local calm = if i == 1 or #e.joints > 1 then CFG.Calm + CFG.CalmBreath * math.sin(t * 2 * math.pi / CFG.Breath) else 0
 			local glow = if found then CFG.Seen else calm
 			glow += (1 - glow) * MM.smooth(((wind or 0) * (count + 1) - (i - 1)) / 2)
 			glow *= math.clamp((lit or 1) * count - (i - 1), 0, 1)

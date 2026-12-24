@@ -7,7 +7,7 @@ local FLOOR = -20.5
 local base = CFrame.new(0, 20.5, 0) -- the root in the world: the floor is at 0
 local function rigOf(list)
 	local parts, names, seen, all = {}, {}, {}, {}
-	for name, p in pairs(list) do parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), hinge = v(p.hinge) } table.insert(all, name) end
+	for name, p in pairs(list) do parts[name] = { parent = p.parent, pivot = v(p.pivot), centre = v(p.centre), hinge = v(p.hinge), eye = p.eye, most = p.most, looks = v(p.looks), light = p.light, rise = v(p.rise) } table.insert(all, name) end
 	local function visit(name) if seen[name] then return end seen[name] = true if parts[name].parent then visit(parts[name].parent) end table.insert(names, name) end
 	table.sort(all) for _, name in ipairs(all) do visit(name) end
 	return parts, names

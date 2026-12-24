@@ -1,11 +1,12 @@
 --!strict
 -- Purpose: the Elder Mind on its legs: it crawls out of its shell, walks with its whole body, thrusts four lances and stamps with its forelegs.
--- Dependencies: MotionMath, BoneRig, LegGait, StrikeFlow.
+-- Dependencies: MotionMath, BoneRig, LegGait, StrikeFlow, EyeCluster.
 -- Public: new(parts) -> state; update(state, dt, input) -> pose (bone -> Transform); state.shine, state.beads, state.puffs; Moves; BirthSeconds.
 local MM = require(script.Parent:WaitForChild("MotionMath")) :: any
 local RIG = require(script.Parent:WaitForChild("BoneRig")) :: any
 local GAIT = require(script.Parent:WaitForChild("LegGait")) :: any
 local FLOW = require(script.Parent:WaitForChild("StrikeFlow")) :: any
+local EYES = require(script.Parent:WaitForChild("EyeCluster")) :: any
 
 export type Input = {
 	mode: string?, -- "still" or "fighting"
@@ -106,6 +107,7 @@ function ElderMotion.new(parts: any): any
 	state.turns, state.swum = {}, 0
 	state.plates, state.folds, state.mane, state.lances = {}, {}, {}, {}
 	state.gait = table.clone(CFG)
+	state.eyes = EYES.groups(parts)
 	for s, side in { "Left", "Right" } do
 		local sign = if s == 1 then -1 else 1
 		table.insert(state.legs, GAIT.leg({ "Foreleg" .. side, "Foreleg" .. side .. "Elbow", "Foreleg" .. side .. "Wrist", "Foreleg" .. side .. "Claw" }, sign, 2, 0.75 + 0.5 * (s - 1)))
@@ -417,6 +419,12 @@ function ElderMotion.update(state: any, dt: number, input: Input): { [string]: C
 		local wave = M.Wave * (0.6 + 0.4 * walk)
 		place(state, m.name, CFrame.Angles(rad(0.5 * blown + 0.6 * wave * sin(w)), 0, rad(m.side * 4 + 0.6 * wave * cos(0.7 * w))))
 		tilt(state, m.tip, CFrame.Angles(rad(0.6 * blown + 1.4 * wave * sin(w - 1.1)), 0, rad(wave * cos(0.7 * w - 1.1))))
+	end
+
+	-- its eyes find whoever is there one after another, and light up in that order as a strike builds; as it breaks out they are still dark
+	local wind = if move then FLOW.drawn(f, 0, move.strike, move.hit[1]) else 0
+	for _, on in state.eyes do
+		EYES.update(on, dt, state.pose, if input.look then RIG.carry(state, on.on):PointToObjectSpace(input.look) else nil, wind, 1 - low)
 	end
 
 	-- the light in its seams beats twice, fast
