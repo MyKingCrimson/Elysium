@@ -370,11 +370,11 @@ local function snug(rig: Model, piece: any, model: Model, part: BasePart)
 	end
 end
 
--- Cloth that was painted too dark: the factor of the piece on its own colours.
-local function lighten(piece: any, model: Model)
-	for _, d in ipairs(if piece.light then model:GetDescendants() else {}) do
+-- Cloth in another shade than it was painted: the factor of the piece on its own colours.
+local function shade(piece: any, model: Model)
+	for _, d in ipairs(if piece.tint then model:GetDescendants() else {}) do
 		if d:IsA("SurfaceAppearance") then
-			d.Color = piece.light
+			d.Color = piece.tint
 		end
 	end
 end
@@ -386,7 +386,7 @@ local function hangCuts(rig: Model, piece: any, part: BasePart)
 		local model = ItemModels.available(name) and ItemModels.wear(name, part) or nil
 		if model then
 			snug(rig, piece, model, part)
-			lighten(piece, model)
+			shade(piece, model)
 			model.Name = "NpcGear"
 			model:SetAttribute("Cut", cut)
 			for _, d in ipairs(model:GetDescendants()) do
@@ -415,7 +415,7 @@ local function hangGear(rig: Model, id: string)
 				hem(rig, model, part)
 			end
 			snug(rig, piece, model, part)
-			lighten(piece, model)
+			shade(piece, model)
 			if piece.cuts then
 				model:SetAttribute("Cut", "") -- the straight cut
 				hangCuts(rig, piece, part)

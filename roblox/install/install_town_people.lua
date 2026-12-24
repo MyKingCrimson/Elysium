@@ -4305,7 +4305,7 @@ local scenery: { { id: string, goneWhen: { [string]: any } } } = {
 
 return { places = places, spawns = spawns, extras = extras, scenery = scenery, objects = objects, peoples = peoples }
 ]=] },
-	{ where = "server", name = "NpcService", known = { 67784522, 459179261, 467487847, 546988293, 1128358676, 1273454699 }, awake = [=[
+	{ where = "server", name = "NpcService", known = { 67784522, 459179261, 467487847, 1128358676, 1273454699, 1512964526 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -4681,11 +4681,11 @@ local function snug(rig: Model, piece: any, model: Model, part: BasePart)
 	end
 end
 
--- Cloth that was painted too dark: the factor of the piece on its own colours.
-local function lighten(piece: any, model: Model)
-	for _, d in ipairs(if piece.light then model:GetDescendants() else {}) do
+-- Cloth in another shade than it was painted: the factor of the piece on its own colours.
+local function shade(piece: any, model: Model)
+	for _, d in ipairs(if piece.tint then model:GetDescendants() else {}) do
 		if d:IsA("SurfaceAppearance") then
-			d.Color = piece.light
+			d.Color = piece.tint
 		end
 	end
 end
@@ -4697,7 +4697,7 @@ local function hangCuts(rig: Model, piece: any, part: BasePart)
 		local model = ItemModels.available(name) and ItemModels.wear(name, part) or nil
 		if model then
 			snug(rig, piece, model, part)
-			lighten(piece, model)
+			shade(piece, model)
 			model.Name = "NpcGear"
 			model:SetAttribute("Cut", cut)
 			for _, d in ipairs(model:GetDescendants()) do
@@ -4726,7 +4726,7 @@ local function hangGear(rig: Model, id: string)
 				hem(rig, model, part)
 			end
 			snug(rig, piece, model, part)
-			lighten(piece, model)
+			shade(piece, model)
 			if piece.cuts then
 				model:SetAttribute("Cut", "") -- the straight cut
 				hangCuts(rig, piece, part)
@@ -6805,7 +6805,7 @@ local places: { [string]: { Bark } } = {
 
 return { rules = rules, places = places }
 ]=] },
-	{ where = "story", name = "NpcOutfits", known = { 149616048, 908993735, 937281174, 1272775172, 1374487949, 1587173651, 1931766191 }, awake = [=[
+	{ where = "story", name = "NpcOutfits", known = { 149616048, 908993735, 937281174, 1272775172, 1374487949, 1484653613, 1931766191 }, awake = [=[
 ]=], asleep = [=[
 ]=],
 		text = [=[
@@ -6902,9 +6902,9 @@ local notes: { [string]: string } = {
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
 -- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py, npc_auramvale.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
-type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }?, light: Color3? }
+type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }?, tint: Color3? }
 -- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps; cuts: the same cloth
--- for bent legs, meshes <model>_Sit, <model>_Work and <model>_Kneel (models/items/drape_cuts.py); light: a factor for the mesh's own colours, may be over 1
+-- for bent legs, meshes <model>_Sit, <model>_Work and <model>_Kneel (models/items/drape_cuts.py); tint: a factor for the mesh's own colours (Roblox cuts it at 1: it can only darken)
 
 local BENT = { "Sit", "Work" }
 
@@ -7078,8 +7078,8 @@ local gear: { [string]: { Piece } } = {
 	ow_flowers = worn({ { model = "NpcFoFlowerHair", part = "Head" }, { model = "NpcFoFlowerShawl", part = "UpperTorso" }, { model = "NpcFoFlowerSkirt", part = "LowerTorso", skirt = true, cuts = { "Kneel" } } }, shoes),
 	-- a whole sheepskin, felt hood, bell and flute
 	fi_shepherd = worn({ { model = "NpcShepherdScarf", part = "Head" }, { model = "NpcShepherd", part = "UpperTorso" }, { model = "NpcShepherdBelt", part = "LowerTorso" } }, shoes),
-	-- straw hat with the first ears, skirt tucked up out of the stubble; the linen under it came out tan and read as bare legs at sunrise, hence the light
-	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" }, light = Color3.new(1.25, 1.3, 1.42) } }, shoes),
+	-- straw hat with the first ears, skirt tucked up out of the stubble; the linen under it came out tan and read as bare legs at sunrise, hence the cool tint
+	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" }, tint = Color3.new(0.72, 0.9, 1) } }, shoes),
 	-- hat, a folded sack where the sheaves press, a gourd
 	fi_loader = worn({ { model = "NpcFoLoadHat", part = "Head" }, { model = "NpcFoLoad", part = "UpperTorso" }, { model = "NpcFoLoadBelt", part = "LowerTorso" } }, shoes),
 	-- the burners' sign: a lump of charcoal on a cord; hide on the shoulders, a string with a knot for each layer

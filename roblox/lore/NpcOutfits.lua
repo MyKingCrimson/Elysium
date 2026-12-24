@@ -91,9 +91,9 @@ local notes: { [string]: string } = {
 
 -- What one named person alone wears over their outfit, so they are known from afar: ItemModels meshes sized to a body
 -- part (roblox/models/items/npc_gear.py, npc_road.py, npc_brewham.py, npc_auramvale.py). Looks only; players cannot get them. A mesh the place lacks is skipped.
-type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }?, light: Color3? }
+type Piece = { model: string, part: string, skirt: boolean?, apron: boolean?, cuts: { string }?, tint: Color3? }
 -- skirt: long cloth, see Locomotion.skirt; apron: stiff cloth over the thighs, only shortens the steps; cuts: the same cloth
--- for bent legs, meshes <model>_Sit, <model>_Work and <model>_Kneel (models/items/drape_cuts.py); light: a factor for the mesh's own colours, may be over 1
+-- for bent legs, meshes <model>_Sit, <model>_Work and <model>_Kneel (models/items/drape_cuts.py); tint: a factor for the mesh's own colours (Roblox cuts it at 1: it can only darken)
 
 local BENT = { "Sit", "Work" }
 
@@ -267,8 +267,8 @@ local gear: { [string]: { Piece } } = {
 	ow_flowers = worn({ { model = "NpcFoFlowerHair", part = "Head" }, { model = "NpcFoFlowerShawl", part = "UpperTorso" }, { model = "NpcFoFlowerSkirt", part = "LowerTorso", skirt = true, cuts = { "Kneel" } } }, shoes),
 	-- a whole sheepskin, felt hood, bell and flute
 	fi_shepherd = worn({ { model = "NpcShepherdScarf", part = "Head" }, { model = "NpcShepherd", part = "UpperTorso" }, { model = "NpcShepherdBelt", part = "LowerTorso" } }, shoes),
-	-- straw hat with the first ears, skirt tucked up out of the stubble; the linen under it came out tan and read as bare legs at sunrise, hence the light
-	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" }, light = Color3.new(1.25, 1.3, 1.42) } }, shoes),
+	-- straw hat with the first ears, skirt tucked up out of the stubble; the linen under it came out tan and read as bare legs at sunrise, hence the cool tint
+	fi_binder = worn({ { model = "NpcFoBindHat", part = "Head" }, { model = "NpcFoBind", part = "UpperTorso" }, { model = "NpcFoBindSkirt", part = "LowerTorso", skirt = true, cuts = { "Work" }, tint = Color3.new(0.72, 0.9, 1) } }, shoes),
 	-- hat, a folded sack where the sheaves press, a gourd
 	fi_loader = worn({ { model = "NpcFoLoadHat", part = "Head" }, { model = "NpcFoLoad", part = "UpperTorso" }, { model = "NpcFoLoadBelt", part = "LowerTorso" } }, shoes),
 	-- the burners' sign: a lump of charcoal on a cord; hide on the shoulders, a string with a knot for each layer
