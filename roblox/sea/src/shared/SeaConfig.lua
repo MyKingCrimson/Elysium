@@ -104,8 +104,8 @@ Config.Shore = {
 -- The great wave: every Period one unnaturally big wave comes in, the water drawing back before it,
 -- lays itself down before it reaches the green land, and pulls the shore bare again as it leaves.
 Config.Great = {
-	Period = 96, Travel = 60, From = 2400, Height = 114, Edge = 1.1, Full = 1200,
-	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 385, -- steep front, long back; a hull climbs it at about 20 degrees
+	Period = 96, Travel = 60, From = 2400, Height = 150, Edge = 1.1, Full = 1200, Fade = 1.4, -- Fade: how much sooner than the depth asks it loses its height
+	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 500, -- steep front, long back; a hull climbs it at about 23 degrees
 	DepthShare = 2.4, -- unnaturally tall for the water it stands in, yet it still sinks with the depth
 	Draw = 8.5, DrawReach = 1000, Runup = 1.4, Stagger = 13,
 }

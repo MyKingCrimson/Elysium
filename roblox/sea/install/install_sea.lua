@@ -109,8 +109,8 @@ Config.Shore = {
 -- The great wave: every Period one unnaturally big wave comes in, the water drawing back before it,
 -- lays itself down before it reaches the green land, and pulls the shore bare again as it leaves.
 Config.Great = {
-	Period = 96, Travel = 60, From = 2400, Height = 114, Edge = 1.1, Full = 1200,
-	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 385, -- steep front, long back; a hull climbs it at about 20 degrees
+	Period = 96, Travel = 60, From = 2400, Height = 150, Edge = 1.1, Full = 1200, Fade = 1.4, -- Fade: how much sooner than the depth asks it loses its height
+	Front = 0.55, Back = 1.7, Width = 60, WidthFar = 500, -- steep front, long back; a hull climbs it at about 23 degrees
 	DepthShare = 2.4, -- unnaturally tall for the water it stands in, yet it still sinks with the depth
 	Draw = 8.5, DrawReach = 1000, Runup = 1.4, Stagger = 13,
 }
@@ -1368,6 +1368,9 @@ local function swell(x: number, z: number, minL: number): (number, number, numbe
 	return y, ox, oz, fold
 end
 
+-- Past this many studs from the shore even the wave's long back is flat.
+local GREAT_END = Great.From + 2.6 * Great.Back * (Great.Width + Great.WidthFar)
+
 -- Where the great wave stands now for this stretch of coast: studs from the shore, 0..1 of its run, seconds into the period.
 local function greatAt(x: number, z: number): (number, number)
 	local tau = (pT + Great.Stagger * (sin(x * 0.00061 + 1.3) + cos(z * 0.00053 + x * 0.00017))) % Great.Period
@@ -1378,7 +1381,7 @@ end
 -- The waves that run at the shore, and the great wave. Returns rise, white water 0..1 and how much the great wave lifts here.
 local function shoreWaves(x: number, z: number): (number, number, number)
 	local D = pShore
-	if D > Great.From + 700 or pBreaker + pGreat < 0.01 then
+	if D > GREAT_END or pBreaker + pGreat < 0.01 then
 		return 0, 0, 0
 	end
 	local d = max(pDepth, 0)
@@ -1413,7 +1416,7 @@ local function shoreWaves(x: number, z: number): (number, number, number)
 			local w = Great.Width + Great.WidthFar * smooth(at / Great.Full)
 			s /= w * (if s > 0 then Great.Back else Great.Front)
 			if s < 3 and s > -3 then
-				local H = Great.Edge + Great.Height * smooth((at + 60) / Great.Full) ^ 1.15
+				local H = Great.Edge + Great.Height * smooth((at + 60) / Great.Full) ^ Great.Fade
 				H *= pGreat * rough * pHush * (0.86 + 0.14 * sin(x * 0.0031 - z * 0.0027))
 				H *= smooth(tau / 9) * (1 - smooth((run - 0.97) / 0.09))
 				H = min(H, Great.DepthShare * d + Great.Edge)
@@ -2015,6 +2018,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local s1 = 1 - smooth((thick - 1) / 15)
 			local s2 = 1 - smooth((thick - 14) / 110)
 			local wet = 1 - smooth(depth / 3.2)
+			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			-- light shines through the top of a wave
 			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - GREAT * 0.7) / (GREAT * 0.35)) * 0.5, 0.6)
 			-- white water where the swell folds over, and a lace along the very edge
@@ -2026,7 +2030,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
 			for c = 1, 3 do
 				local v = look[c] + (look[c + 3] - look[c]) * s2
-				v += (look[c + 6] - v) * s1
+				v = (v + (look[c + 6] - v) * s1) * gloom
 				v += (look[c + 9] - v) * glow
 				v += (sandTone[c] - v) * wet * 0.75
 				v += (foamTone[c] - v) * foam * 0.35

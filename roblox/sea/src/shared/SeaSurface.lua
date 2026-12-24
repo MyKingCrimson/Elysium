@@ -256,6 +256,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local s1 = 1 - smooth((thick - 1) / 15)
 			local s2 = 1 - smooth((thick - 14) / 110)
 			local wet = 1 - smooth(depth / 3.2)
+			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			-- light shines through the top of a wave
 			local glow = min(smooth((fold - 0.12) / 0.6) * 0.55 + smooth((lift - GREAT * 0.7) / (GREAT * 0.35)) * 0.5, 0.6)
 			-- white water where the swell folds over, and a lace along the very edge
@@ -267,7 +268,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local mercy = Sea.mercy(place, x, z, t) * (1 - smooth(math.abs(depth - 0.8) / 2.6))
 			for c = 1, 3 do
 				local v = look[c] + (look[c + 3] - look[c]) * s2
-				v += (look[c + 6] - v) * s1
+				v = (v + (look[c + 6] - v) * s1) * gloom
 				v += (look[c + 9] - v) * glow
 				v += (sandTone[c] - v) * wet * 0.75
 				v += (foamTone[c] - v) * foam * 0.35

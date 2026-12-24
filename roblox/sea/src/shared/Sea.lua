@@ -214,6 +214,9 @@ local function swell(x: number, z: number, minL: number): (number, number, numbe
 	return y, ox, oz, fold
 end
 
+-- Past this many studs from the shore even the wave's long back is flat.
+local GREAT_END = Great.From + 2.6 * Great.Back * (Great.Width + Great.WidthFar)
+
 -- Where the great wave stands now for this stretch of coast: studs from the shore, 0..1 of its run, seconds into the period.
 local function greatAt(x: number, z: number): (number, number)
 	local tau = (pT + Great.Stagger * (sin(x * 0.00061 + 1.3) + cos(z * 0.00053 + x * 0.00017))) % Great.Period
@@ -224,7 +227,7 @@ end
 -- The waves that run at the shore, and the great wave. Returns rise, white water 0..1 and how much the great wave lifts here.
 local function shoreWaves(x: number, z: number): (number, number, number)
 	local D = pShore
-	if D > Great.From + 700 or pBreaker + pGreat < 0.01 then
+	if D > GREAT_END or pBreaker + pGreat < 0.01 then
 		return 0, 0, 0
 	end
 	local d = max(pDepth, 0)
@@ -259,7 +262,7 @@ local function shoreWaves(x: number, z: number): (number, number, number)
 			local w = Great.Width + Great.WidthFar * smooth(at / Great.Full)
 			s /= w * (if s > 0 then Great.Back else Great.Front)
 			if s < 3 and s > -3 then
-				local H = Great.Edge + Great.Height * smooth((at + 60) / Great.Full) ^ 1.15
+				local H = Great.Edge + Great.Height * smooth((at + 60) / Great.Full) ^ Great.Fade
 				H *= pGreat * rough * pHush * (0.86 + 0.14 * sin(x * 0.0031 - z * 0.0027))
 				H *= smooth(tau / 9) * (1 - smooth((run - 0.97) / 0.09))
 				H = min(H, Great.DepthShare * d + Great.Edge)
