@@ -34,7 +34,7 @@ function SeaFar.tile(x: number, z: number, tones: Tones): Tile?
 			local px, pz = x + i * SIZE, z + j * SIZE
 			if Field.shore(px, pz) > 0 then
 				Field.weights(px, pz, weights)
-				if weights[Field.Index.sunless] < 0.5 then
+				if Config.SunlessOurs or weights[Field.Index.sunless] < 0.5 then
 					table.insert(spots, { px, pz })
 					-- the same turn from pale to dark as in the waves
 					local depth = -Field.bed(px, pz)

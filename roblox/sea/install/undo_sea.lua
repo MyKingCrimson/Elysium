@@ -77,15 +77,37 @@ Config.Regions = {
 	},
 	{
 		id = "sunless", name = "The Sunless Sea", range = 0, breaker = 0, great = 0, drift = { 0, 0 },
-		seeds = {}, waves = {}, -- RESERVED: no tide, its waves will only run south; built later
+		seeds = {}, waves = { -- no tide, no shore waves: a low swell that only ever runs south
+			{ L = 260, A = 1.5, dir = 90, Q = 0.5 }, { L = 118, A = 0.7, dir = 90, Q = 0.5 },
+			{ L = 52, A = 0.3, dir = 90, Q = 0.5 },
+		},
 	},
 } :: { Region }
 
 Config.Sunless = { x = 9560, z = 960, inner = 4700, outer = 5500, rim = 6900, eastFrom = 12000 }
+-- false: the Sunless Sea still lies in the game's old Terrain water and this sea keeps out of it, whirlpool included.
+Config.SunlessOurs = false
+
+-- Great whirlpools, as SeaWhirl reads them. Studs, seconds, studs/s; a white-oak under full sail makes 46.
+-- Sailing tried these numbers with the ships' own code: change them only together with that thread.
+Config.Whirls = {
+	upper = {
+		x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
+		depth = 270, bowl = 2000, power = 3.2, throat = 130, -- the dish down to the brim, and the fall inside it
+		arms = 2, wind = 3, period = 44, armHigh = 13, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
+		stream = 19000, streamMost = 70, pull = 34, pullMost = 1.1,
+	},
+}
 Config.Bay = { x0 = -300, x1 = 4600, z0 = -5700, z1 = -2500, bendX = 900, bend = 0.25, fade = 120 } -- its south shore climbs north-east from bendX
 Config.RegionCell = 800 -- region weights are worked out once per corner of this grid
 Config.RegionBlend = 2300 -- how softly neighbouring seas run into each other
 Config.RegionHalf = 64800 -- the sea is known this far from the middle of the world
+
+-- The painted strokes on a whirlpool: lengths and widths at the middle and at the rim.
+Config.Strokes = {
+	count = 1400, joints = 9, from = 200, to = 2100, life = 16, long = { 50, 420 }, wide = { 7, 34 }, lift = 0.6, liftFar = 0.004,
+	calm = 0.12, most = 1, tone = { 0.55, 1.32 }, -- tone: the water itself in the dark roads and on the arms
+}
 
 -- Tide. High water is TODAY'S shoreline (level 0): nothing that is dry now ever floods. The sea only draws away.
 -- Hours count from high water (noon and midnight by WorldTime); low water sits on dawn and dusk.
@@ -1335,17 +1357,84 @@ end
 
 return SeaField
 ]=] },
+{ place = "ReplicatedStorage", name = "SeaWhirl", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: a great whirlpool as one pure function of place and time: its shape, its white arms and its pull.
+-- Dependencies: none (its numbers come in as a table, SeaConfig.Whirls; the sea above and the sea below each pass their own).
+-- Public: SeaWhirl.arm(w, x, z, t), .shape(w, x, z, t), .current(w, x, z, t). t = the sea's server time.
+
+local SeaWhirl = {}
+
+local sqrt, exp, log, cos, atan2, clamp, max, min = math.sqrt, math.exp, math.log, math.cos, math.atan2, math.clamp, math.max, math.min
+local TAU = math.pi * 2
+
+export type Whirl = {
+	x: number, z: number, reach: number, fade: number, brim: number,
+	depth: number, bowl: number, power: number, throat: number,
+	arms: number, wind: number, period: number, armHigh: number, armPull: number, armFrom: number, armTo: number,
+	stream: number, streamMost: number, pull: number, pullMost: number,
+}
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+-- Studs from the middle, and how far up an arm of white water this place stands: 0 in the dark road, 1 on the crest.
+function SeaWhirl.arm(w: Whirl, x: number, z: number, t: number): (number, number)
+	local dx, dz = x - w.x, z - w.z
+	local r = sqrt(dx * dx + dz * dz)
+	local turned = t % w.period / w.period * TAU
+	return r, smooth(0.5 + 0.5 * cos(w.arms * (atan2(dz, dx) - turned) + w.wind * log(max(r, 1) / w.brim)))
+end
+
+-- Rise (mostly below 0) and white water 0..1.
+function SeaWhirl.shape(w: Whirl, x: number, z: number, t: number): (number, number)
+	local r, arm = SeaWhirl.arm(w, x, z, t)
+	if r >= w.reach then
+		return 0, 0
+	end
+	local k = clamp(1 - (r - w.brim) / (w.bowl - w.brim), 0, 1)
+	local y = -w.depth * k ^ w.power
+	local fall = max(1 - r / w.brim, 0)
+	y -= w.throat * fall ^ 0.7
+	-- the arms are born at the rim, tower in the race and are swallowed at the brim
+	local out = 1 - smooth((r - w.armFrom) / (w.armTo - w.armFrom))
+	y += w.armHigh * (arm - 0.5) * out * smooth(r / w.brim - 0.6)
+	local lip = (r - w.brim) / (w.brim * 0.3)
+	-- the lace is only the ground of the white water, SeaStrokes paints the rest
+	return y, max(0.42 * smooth((arm - 0.75 + 0.3 * out) / 0.4) * out, exp(-lip * lip), smooth(fall * 3) * (0.35 + 0.5 * arm))
+end
+
+-- How the water carries a hull or a swimmer, studs/s along x and z. It turns from east to south: clockwise on the map.
+function SeaWhirl.current(w: Whirl, x: number, z: number, t: number): (number, number)
+	local r, arm = SeaWhirl.arm(w, x, z, t)
+	if r >= w.reach then
+		return 0, 0
+	end
+	r = max(r, 1)
+	local dx, dz = (x - w.x) / r, (z - w.z) / r
+	local edge = clamp((w.reach - r) / w.fade, 0, 1)
+	local round = min(w.stream / r, w.streamMost) * edge * min(r / w.brim, 1)
+	local inward = w.pull * min(w.brim / r, w.pullMost) * edge * (1 + w.armPull * (2 * arm - 1))
+	return -dz * round - dx * inward, dx * round - dz * inward
+end
+
+return SeaWhirl
+]=] },
 { place = "ReplicatedStorage", name = "Sea", class = "ModuleScript", source = [=[
 --!strict
 --!native
 -- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
--- Dependencies: SeaConfig, SeaField. Runs the same on server, client and in the offline Luau tool.
--- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, place + surface (drawing),
+-- Dependencies: SeaConfig, SeaField, SeaWhirl. Runs the same on server, client and in the offline Luau tool.
+-- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, whirl, place + surface (drawing),
 --         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
 local Field = require(here:WaitForChild("SeaField"))
+local Whirl = require(here:WaitForChild("SeaWhirl"))
 
 local Sea = {}
 
@@ -1370,7 +1459,7 @@ end
 type Packed = { n: number, k: { number }, w: { number }, dx: { number }, dz: { number }, A: { number }, Q: { number }, ph: { number }, L: { number }, fade: { number } }
 local packed: { Packed } = {}
 for i, region in Config.Regions do
-	local p: Packed = { n = #region.waves, k = {}, w = {}, dx = {}, dz = {}, A = {}, Q = {}, ph = {}, L = {}, fade = {} }
+	local p: Packed = { n = if region.id == "sunless" and not Config.SunlessOurs then 0 else #region.waves, k = {}, w = {}, dx = {}, dz = {}, A = {}, Q = {}, ph = {}, L = {}, fade = {} }
 	for j, wave in region.waves do
 		local k = TAU / wave.L
 		-- snapped so that the wave closes after WRAP seconds
@@ -1676,6 +1765,22 @@ local function disturbed(x: number, z: number, t: number): (number, number)
 	return y, foam
 end
 
+local WHIRL = Config.Whirls.upper
+-- Whether the great whirlpool reaches this place. Its middle lies far from every other region, so a box is enough.
+local function whirls(x: number, z: number): boolean
+	return Config.SunlessOurs and math.abs(x - WHIRL.x) < WHIRL.reach and math.abs(z - WHIRL.z) < WHIRL.reach
+end
+
+-- The great whirlpool at this place: studs from its middle, white arm 0..1 (strong pull) and the way its water runs; nil outside it.
+function Sea.whirl(x: number, z: number, t: number): (number?, number, number, number)
+	if not whirls(x, z) then
+		return nil, 0, 0, 0
+	end
+	local r, arm = Whirl.arm(WHIRL, x, z, t)
+	local m = max(r, 1)
+	return if r < WHIRL.reach then r else nil, arm, -(z - WHIRL.z) / m, (x - WHIRL.x) / m
+end
+
 ---------------------------------------------------------------- public: reading the water
 
 -- Height of the visible surface at x, z (the waves' sideways motion is already undone).
@@ -1685,7 +1790,7 @@ function Sea.height(x: number, z: number, t: number): number
 	_, ox, oz = swell(x - ox, z - oz, 0)
 	local y = swell(x - ox, z - oz, 0)
 	local s = shoreWaves(x, z)
-	return pTide + y + s + (if #disturbances > 0 then (disturbed(x, z, t)) else 0)
+	return pTide + y + s + (if #disturbances > 0 then (disturbed(x, z, t)) else 0) + (if whirls(x, z) then (Whirl.shape(WHIRL, x, z, t)) else 0)
 end
 
 -- Height, unit normal and velocity of the water there: y, nx, ny, nz, vx, vy, vz.
@@ -1748,6 +1853,11 @@ function Sea.current(x: number, z: number, t: number): (number, number)
 			cz += dx / r * turn - dz / r * turn * 0.35
 		end
 	end
+	if whirls(x, z) then
+		local wx, wz = Whirl.current(WHIRL, x, z, t)
+		cx += wx
+		cz += wz
+	end
 	return cx, cz
 end
 
@@ -1763,9 +1873,9 @@ function Sea.open(x: number, z: number, t: number): number
 	return s * s * (3 - 2 * s) * (1 - Sea.place(x, z).weights[Field.Index.reefs])
 end
 
--- True where this sea is the water: not on land, not in the Sunless Sea, not at the city copies in the far south.
+-- True where this sea is the water: not on land, not in the Sunless Sea while it keeps its old water, not at the city copies in the far south.
 function Sea.covers(x: number, z: number): boolean
-	return z < Config.Look.HideZ and Field.shore(x, z) > -Config.Shore.LandSink and Field.region(x, z) ~= "sunless"
+	return z < Config.Look.HideZ and Field.shore(x, z) > -Config.Shore.LandSink and (Config.SunlessOurs or Field.region(x, z) ~= "sunless")
 end
 
 -- For the drawn surface only. place() reads the ground once per vertex; surface() then gives the moved point and what colours it.
@@ -1807,11 +1917,105 @@ function Sea.surface(place: Place, x: number, z: number, t: number, minL: number
 	if #disturbances > 0 then
 		dy, df = disturbed(x, z, t)
 	end
+	if whirls(x, z) then
+		local wy, wf = Whirl.shape(WHIRL, x, z, t)
+		dy += wy
+		df = max(df, wf)
+	end
 	y += pTide + s + dy
 	return y, ox, oz, max(foam, df), y - pBed, fold, lift, pDepth
 end
 
 return Sea
+]=] },
+{ place = "ReplicatedStorage", name = "SeaStrokes", class = "ModuleScript", source = [=[
+--!strict
+--!native
+-- Purpose: the painted strokes of white water that run with a whirlpool's stream, as plain numbers (no instances).
+-- Dependencies: SeaWhirl for height and arms; its numbers and SeaConfig.Strokes come in as tables.
+-- Public: SeaStrokes.new(whirl, look) -> strokes; strokes:update(t, ex, ey, ez, from, to) fills .x .y .z .alpha (Points corners a stroke).
+--
+-- Stream and pull both fall off as 1/r, so every drop runs a logarithmic spiral: r^2 shrinks evenly in time. A stroke is a
+-- piece of such a path, a function of time alone: nothing is stored, and every client sees the same strokes.
+
+local here = script.Parent :: any
+local Whirl = require(here:WaitForChild("SeaWhirl"))
+
+local SeaStrokes = {}
+SeaStrokes.__index = SeaStrokes
+
+local sqrt, log, cos, sin, max, min, clamp, floor = math.sqrt, math.log, math.cos, math.sin, math.max, math.min, math.clamp, math.floor
+local TAU = math.pi * 2
+
+export type Look = {
+	count: number, joints: number, from: number, to: number, life: number, long: { number }, wide: { number }, lift: number, liftFar: number,
+	calm: number, most: number,
+}
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+local function hash(n: number): number
+	local v = sin(n * 12.9898) * 43758.5453
+	return v - floor(v)
+end
+
+function SeaStrokes.new(whirl: Whirl.Whirl, look: Look)
+	local n = look.count * look.joints * 2
+	return setmetatable({
+		whirl = whirl, look = look, points = look.joints * 2,
+		x = table.create(n, 0), y = table.create(n, 0), z = table.create(n, 0), alpha = table.create(n, 0),
+	}, SeaStrokes)
+end
+
+-- Works out strokes from..to for server time t and the eye at ex, ey, ez.
+function SeaStrokes.update(self: any, t: number, ex: number, ey: number, ez: number, from: number, to: number)
+	local w, look = self.whirl, self.look
+	local X, Y, Z, A = self.x, self.y, self.z, self.alpha
+	local joints, points = look.joints, self.points
+	local sink = 2 * w.pull * w.brim -- how fast r^2 shrinks
+	local bend = w.stream / (w.pull * w.brim) -- turn for every e-fold inward
+	for i = from, to do
+		local life = look.life * (0.7 + 0.6 * hash(i))
+		local run = t / life + hash(i + 0.31)
+		local turn = floor(run)
+		local age = run - turn
+		local seed = i + (turn % 997) * 0.618
+		-- born denser towards the middle, where the water is whitest
+		local share = hash(seed + 0.17)
+		local r0 = look.from + (look.to - look.from) * share ^ 1.7
+		local a0 = hash(seed + 0.53) * TAU
+		local size = r0 / look.to
+		local long = look.long[1] + (look.long[2] - look.long[1]) * sqrt(size) * (0.5 + hash(seed + 0.71))
+		local wide = (look.wide[1] + (look.wide[2] - look.wide[1]) * size) * (0.4 + 1.2 * hash(seed + 0.93) ^ 2)
+		local flow = min(sqrt(w.stream ^ 2 + (w.pull * w.brim) ^ 2) / r0, w.streamMost)
+		local now = age * life
+		local grown = smooth(age * 5) * smooth((1 - age) * 4)
+		local base = (i - 1) * points
+		for j = 1, joints do
+			local k = (j - 1) / (joints - 1)
+			local r = sqrt(max(r0 * r0 - sink * (now - long * k / flow), 400))
+			local a = a0 + bend * log(r0 / r)
+			local ca, sa = cos(a), sin(a)
+			local px, pz = w.x + ca * r, w.z + sa * r
+			local y = Whirl.shape(w, px, pz, t)
+			local _, arm = Whirl.arm(w, px, pz, t)
+			local d = sqrt((px - ex) ^ 2 + (y - ey) ^ 2 + (pz - ez) ^ 2)
+			y += look.lift + d * look.liftFar
+			-- a brush laid down round, dragged and lifted off thin; on the dark roads it hardly touches
+			local touch = look.calm + (1 - look.calm) * smooth((arm - 0.35) / 0.5)
+			local half = wide * grown * touch * min(k * 3.2, 1) ^ 0.6 * (1 - k) ^ 0.7 * 0.5
+			local o = base + j * 2 - 1
+			X[o], Y[o], Z[o] = px - ca * half, y, pz - sa * half
+			X[o + 1], Y[o + 1], Z[o + 1] = px + ca * half, y, pz + sa * half
+			A[o] = look.most * touch
+			A[o + 1] = A[o]
+		end
+	end
+end
+
+return SeaStrokes
 ]=] },
 { place = "ReplicatedStorage", name = "SeaClock", class = "ModuleScript", source = [=[
 --!strict
@@ -2193,7 +2397,7 @@ function SeaFar.tile(x: number, z: number, tones: Tones): Tile?
 			local px, pz = x + i * SIZE, z + j * SIZE
 			if Field.shore(px, pz) > 0 then
 				Field.weights(px, pz, weights)
-				if weights[Field.Index.sunless] < 0.5 then
+				if Config.SunlessOurs or weights[Field.Index.sunless] < 0.5 then
 					table.insert(spots, { px, pz })
 					-- the same turn from pale to dark as in the waves
 					local depth = -Field.bed(px, pz)
@@ -2521,7 +2725,8 @@ local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.
 local STEPS = Config.Light.Steps
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
-local SUNLESS = Field.Index.sunless
+local TURNING = Config.Strokes.tone
+local SUNLESS, KEEPS_OLD = Field.Index.sunless, not Config.SunlessOurs
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
 function SeaSurface.update(self: any, t: number, from: number, to: number)
 	self:move(t, self.first[from], self.first[to + 1] - 1)
@@ -2541,7 +2746,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	for i = a, z1 do
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
-		if place.shore < -LAND or place.weights[SUNLESS] > 0.5 then
+		if place.shore < -LAND or (KEEPS_OLD and place.weights[SUNLESS] > 0.5) then
 			X[i], Y[i], Z[i], F[i], M[i], thin[i] = x, SUNK, z, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
 		else
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
@@ -2566,6 +2771,11 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			local rise = y - place.bed - still -- above or below the still water
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim)
+			local r, arm = Sea.whirl(x, z, t)
+			if r then
+				local k = 1 - smooth((r - 900) / 1300)
+				tone *= 1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * arm - 1) * k
+			end
 			-- the three steps: which one this corner stands in, its border straying like a brush
 			local full = max(look[13], 1)
 			local at = rise / full + STEPS.Wander * (math.noise(x / 40, z / 17, 3.7) + 0.2 * math.noise(x / 15, z / 9, 8.2))

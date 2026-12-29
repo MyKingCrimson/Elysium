@@ -1,13 +1,14 @@
 --!strict
 --!native
 -- Purpose: THE water. One pure function of place and server time for height, slope, current and tide (no instances).
--- Dependencies: SeaConfig, SeaField. Runs the same on server, client and in the offline Luau tool.
--- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, place + surface (drawing),
+-- Dependencies: SeaConfig, SeaField, SeaWhirl. Runs the same on server, client and in the offline Luau tool.
+-- Public: height, sample, level, tide, depth, bed, shore, current, region, deepness, open, nextGreat, whirl, place + surface (drawing),
 --         setClock, setRough, setDisturbances. t is always workspace:GetServerTimeNow().
 
 local here = script.Parent :: any
 local Config = require(here:WaitForChild("SeaConfig"))
 local Field = require(here:WaitForChild("SeaField"))
+local Whirl = require(here:WaitForChild("SeaWhirl"))
 
 local Sea = {}
 
@@ -32,7 +33,7 @@ end
 type Packed = { n: number, k: { number }, w: { number }, dx: { number }, dz: { number }, A: { number }, Q: { number }, ph: { number }, L: { number }, fade: { number } }
 local packed: { Packed } = {}
 for i, region in Config.Regions do
-	local p: Packed = { n = #region.waves, k = {}, w = {}, dx = {}, dz = {}, A = {}, Q = {}, ph = {}, L = {}, fade = {} }
+	local p: Packed = { n = if region.id == "sunless" and not Config.SunlessOurs then 0 else #region.waves, k = {}, w = {}, dx = {}, dz = {}, A = {}, Q = {}, ph = {}, L = {}, fade = {} }
 	for j, wave in region.waves do
 		local k = TAU / wave.L
 		-- snapped so that the wave closes after WRAP seconds
@@ -338,6 +339,22 @@ local function disturbed(x: number, z: number, t: number): (number, number)
 	return y, foam
 end
 
+local WHIRL = Config.Whirls.upper
+-- Whether the great whirlpool reaches this place. Its middle lies far from every other region, so a box is enough.
+local function whirls(x: number, z: number): boolean
+	return Config.SunlessOurs and math.abs(x - WHIRL.x) < WHIRL.reach and math.abs(z - WHIRL.z) < WHIRL.reach
+end
+
+-- The great whirlpool at this place: studs from its middle, white arm 0..1 (strong pull) and the way its water runs; nil outside it.
+function Sea.whirl(x: number, z: number, t: number): (number?, number, number, number)
+	if not whirls(x, z) then
+		return nil, 0, 0, 0
+	end
+	local r, arm = Whirl.arm(WHIRL, x, z, t)
+	local m = max(r, 1)
+	return if r < WHIRL.reach then r else nil, arm, -(z - WHIRL.z) / m, (x - WHIRL.x) / m
+end
+
 ---------------------------------------------------------------- public: reading the water
 
 -- Height of the visible surface at x, z (the waves' sideways motion is already undone).
@@ -347,7 +364,7 @@ function Sea.height(x: number, z: number, t: number): number
 	_, ox, oz = swell(x - ox, z - oz, 0)
 	local y = swell(x - ox, z - oz, 0)
 	local s = shoreWaves(x, z)
-	return pTide + y + s + (if #disturbances > 0 then (disturbed(x, z, t)) else 0)
+	return pTide + y + s + (if #disturbances > 0 then (disturbed(x, z, t)) else 0) + (if whirls(x, z) then (Whirl.shape(WHIRL, x, z, t)) else 0)
 end
 
 -- Height, unit normal and velocity of the water there: y, nx, ny, nz, vx, vy, vz.
@@ -410,6 +427,11 @@ function Sea.current(x: number, z: number, t: number): (number, number)
 			cz += dx / r * turn - dz / r * turn * 0.35
 		end
 	end
+	if whirls(x, z) then
+		local wx, wz = Whirl.current(WHIRL, x, z, t)
+		cx += wx
+		cz += wz
+	end
 	return cx, cz
 end
 
@@ -425,9 +447,9 @@ function Sea.open(x: number, z: number, t: number): number
 	return s * s * (3 - 2 * s) * (1 - Sea.place(x, z).weights[Field.Index.reefs])
 end
 
--- True where this sea is the water: not on land, not in the Sunless Sea, not at the city copies in the far south.
+-- True where this sea is the water: not on land, not in the Sunless Sea while it keeps its old water, not at the city copies in the far south.
 function Sea.covers(x: number, z: number): boolean
-	return z < Config.Look.HideZ and Field.shore(x, z) > -Config.Shore.LandSink and Field.region(x, z) ~= "sunless"
+	return z < Config.Look.HideZ and Field.shore(x, z) > -Config.Shore.LandSink and (Config.SunlessOurs or Field.region(x, z) ~= "sunless")
 end
 
 -- For the drawn surface only. place() reads the ground once per vertex; surface() then gives the moved point and what colours it.
@@ -468,6 +490,11 @@ function Sea.surface(place: Place, x: number, z: number, t: number, minL: number
 	local dy, df = 0, 0
 	if #disturbances > 0 then
 		dy, df = disturbed(x, z, t)
+	end
+	if whirls(x, z) then
+		local wy, wf = Whirl.shape(WHIRL, x, z, t)
+		dy += wy
+		df = max(df, wf)
 	end
 	y += pTide + s + dy
 	return y, ox, oz, max(foam, df), y - pBed, fold, lift, pDepth

@@ -349,4 +349,32 @@ for i = 1, 40 do
 	Sea.height(x + i, z, t)
 end
 print(("cost: %.2f microseconds a height"):format((os.clock() - clock) / 40 * 1e6))
+
+-- 8. the great whirlpool: quiet while the Sunless Sea keeps its old water, then what a ship feels is what the strokes show
+local Whirl, Strokes = require("./SeaWhirl"), require("./SeaStrokes")
+local w = Config.Whirls.upper
+check("no whirlpool in the old water", Sea.whirl(w.x + 700, w.z, 60) == nil and Sea.current(w.x + 700, w.z, 60) == 0 and Sea.height(w.x + 700, w.z, 60) == 0, "")
+Config.SunlessOurs = true
+local r, arm, sx, sz = Sea.whirl(w.x + 700, w.z, 60)
+local cx, cz = Sea.current(w.x + 700, w.z, 60)
+check("it turns from east to south and draws in", r == 700 and arm >= 0 and arm <= 1 and sx == 0 and sz == 1 and cz > 25 and cx < -3, ("stream %.0f, pull %.0f"):format(cz, -cx))
+check("flat at its rim, deep at its brim", math.abs((Whirl.shape(w, w.x + w.reach - 1, w.z, 60))) < 0.5 and (Whirl.shape(w, w.x + w.brim, w.z, 60)) < -240, "")
+local look = table.clone(Config.Strokes) :: any
+look.count = 60
+local strokes, most = Strokes.new(w, look), 0
+strokes:update(60, w.x, 0, w.z, 1, 60)
+local ax, az = table.clone(strokes.x), table.clone(strokes.z)
+strokes:update(60.1, w.x, 0, w.z, 1, 60)
+for i = 1, 60 * strokes.points, strokes.points do
+	local mx, mz = (ax[i] + ax[i + 1]) / 2, (az[i] + az[i + 1]) / 2
+	local far = math.sqrt((mx - w.x) ^ 2 + (mz - w.z) ^ 2)
+	if far > 300 and far < w.reach - w.fade then
+		local vx, vz = (strokes.x[i] + strokes.x[i + 1]) / 2 - mx, (strokes.z[i] + strokes.z[i + 1]) / 2 - mz
+		if math.sqrt(vx * vx + vz * vz) < 20 then -- else a new stroke began here
+			most = math.max(most, math.abs((vx * -(mz - w.z) + vz * (mx - w.x)) / far * 10 - w.stream / far))
+		end
+	end
+end
+check("the strokes run as fast as the stream", most < 4, ("largest difference %.1f studs/s"):format(most))
+Config.SunlessOurs = false
 print(failed == 0 and "ALL OK" or (failed .. " FAILED"))

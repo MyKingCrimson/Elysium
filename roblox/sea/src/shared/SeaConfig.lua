@@ -72,15 +72,37 @@ Config.Regions = {
 	},
 	{
 		id = "sunless", name = "The Sunless Sea", range = 0, breaker = 0, great = 0, drift = { 0, 0 },
-		seeds = {}, waves = {}, -- RESERVED: no tide, its waves will only run south; built later
+		seeds = {}, waves = { -- no tide, no shore waves: a low swell that only ever runs south
+			{ L = 260, A = 1.5, dir = 90, Q = 0.5 }, { L = 118, A = 0.7, dir = 90, Q = 0.5 },
+			{ L = 52, A = 0.3, dir = 90, Q = 0.5 },
+		},
 	},
 } :: { Region }
 
 Config.Sunless = { x = 9560, z = 960, inner = 4700, outer = 5500, rim = 6900, eastFrom = 12000 }
+-- false: the Sunless Sea still lies in the game's old Terrain water and this sea keeps out of it, whirlpool included.
+Config.SunlessOurs = false
+
+-- Great whirlpools, as SeaWhirl reads them. Studs, seconds, studs/s; a white-oak under full sail makes 46.
+-- Sailing tried these numbers with the ships' own code: change them only together with that thread.
+Config.Whirls = {
+	upper = {
+		x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
+		depth = 270, bowl = 2000, power = 3.2, throat = 130, -- the dish down to the brim, and the fall inside it
+		arms = 2, wind = 3, period = 44, armHigh = 13, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
+		stream = 19000, streamMost = 70, pull = 34, pullMost = 1.1,
+	},
+}
 Config.Bay = { x0 = -300, x1 = 4600, z0 = -5700, z1 = -2500, bendX = 900, bend = 0.25, fade = 120 } -- its south shore climbs north-east from bendX
 Config.RegionCell = 800 -- region weights are worked out once per corner of this grid
 Config.RegionBlend = 2300 -- how softly neighbouring seas run into each other
 Config.RegionHalf = 64800 -- the sea is known this far from the middle of the world
+
+-- The painted strokes on a whirlpool: lengths and widths at the middle and at the rim.
+Config.Strokes = {
+	count = 1400, joints = 9, from = 200, to = 2100, life = 16, long = { 50, 420 }, wide = { 7, 34 }, lift = 0.6, liftFar = 0.004,
+	calm = 0.12, most = 1, tone = { 0.55, 1.32 }, -- tone: the water itself in the dark roads and on the arms
+}
 
 -- Tide. High water is TODAY'S shoreline (level 0): nothing that is dry now ever floods. The sea only draws away.
 -- Hours count from high water (noon and midnight by WorldTime); low water sits on dawn and dusk.

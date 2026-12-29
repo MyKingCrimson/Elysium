@@ -248,7 +248,8 @@ local CLEAR, CLEAR_W = Config.Look.Clear[1], Config.Look.Clear[2] - Config.Look.
 local STEPS = Config.Light.Steps
 local HEIGHT, HEIGHT_FULL, STREAK = Config.Light.Height, Config.Light.HeightFull, Config.Light.Streak
 local LAND, CAPS, SUNK = Config.Shore.LandSink, Config.Shore.CapFold, Config.Shore.Sunk
-local SUNLESS = Field.Index.sunless
+local TURNING = Config.Strokes.tone
+local SUNLESS, KEEPS_OLD = Field.Index.sunless, not Config.SunlessOurs
 -- Works out the rings from..to (1 = finest) for server time t: positions, slopes, colours and white water.
 function SeaSurface.update(self: any, t: number, from: number, to: number)
 	self:move(t, self.first[from], self.first[to + 1] - 1)
@@ -268,7 +269,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 	for i = a, z1 do
 		local place = places[i]
 		local x, z = cx + gx[i], cz + gz[i]
-		if place.shore < -LAND or place.weights[SUNLESS] > 0.5 then
+		if place.shore < -LAND or (KEEPS_OLD and place.weights[SUNLESS] > 0.5) then
 			X[i], Y[i], Z[i], F[i], M[i], thin[i] = x, SUNK, z, 0, 0, 0 -- under the land nobody sees it; the Sunless Sea keeps its own water
 		else
 			local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5
@@ -293,6 +294,11 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local gloom = 1 - 0.55 * smooth(lift / (GREAT * 0.55)) -- the great wave comes in dark
 			local rise = y - place.bed - still -- above or below the still water
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim)
+			local r, arm = Sea.whirl(x, z, t)
+			if r then
+				local k = 1 - smooth((r - 900) / 1300)
+				tone *= 1 + (TURNING[1] + (TURNING[2] - TURNING[1]) * arm - 1) * k
+			end
 			-- the three steps: which one this corner stands in, its border straying like a brush
 			local full = max(look[13], 1)
 			local at = rise / full + STEPS.Wander * (math.noise(x / 40, z / 17, 3.7) + 0.2 * math.noise(x / 15, z / 9, 8.2))
