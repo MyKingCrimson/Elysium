@@ -4,7 +4,7 @@ import numpy as np
 from figure import devotee
 from finds import FINDS, amphora, cask
 from sculpt import Clay
-from kit import Mesh, box, fan, join, lathe, load, noise, outward, quads, ribbon, rng, rock, rot, scatter, tube, tuft
+from kit import Mesh, _ico, box, fan, join, lathe, load, noise, outward, quads, ribbon, rng, rock, rot, scatter, tube, tuft
 
 SHIPS = os.environ.get("SHIP_MODELS", "/mnt/project-files/ships/model")
 WEED = [(.56, .62, .42), (.70, .66, .40), (.46, .56, .46), (.62, .48, .38)]
@@ -421,14 +421,18 @@ def giant_hand(side, seed, C):
     c.cone((1, -6, 0), (1, 8, 0), 7.2, 6.6, k, False, (1, 1, .72)); c.slab((0, 15, 0), (7.4, 6.5, 1.6), 2.4, 4.5); c.ball((6.2, 11.5, 2.4), (4.6, 6.4, 3.2), 2.5); c.ball((-6.0, 11, 2.0), (3.6, 6.2, 2.8), 2.5); c.ball((-.5, 15.5, 5.4), (5.4, 6.2, 3.2), 2.4, None, True)  # heel, ball of the thumb, hollow of the palm
     for i, (x, L, r) in enumerate([(-8.0, .76, 2.05), (-2.9, .95, 2.35), (2.6, 1.0, 2.45), (7.9, .90, 2.35)]):
         broke = (side > 0 and i == 1) or (side < 0 and i == 3); q = [(x, 21.5, 0), (x * 1.10, 21.5 + 9.5 * L, 1.0), (x * 1.12, 21.5 + 16.4 * L, 5.4 * L), (x * 1.10, 21.5 + 20.6 * L, 11.4 * L)]
-        for j in range(2 if broke else 3): c.cone(q[j], q[j + 1], r * (1 - .09 * j), r * (.93 - .11 * j), .5); c.ball(q[j + 1], r * (1.05 - .1 * j), .4)
+        for j in range(2 if broke else 3): c.cone(q[j], q[j + 1], r * (1 - .09 * j), r * (.93 - .11 * j), .5); c.ball(q[j + 1], r * (1.11 - .1 * j), .4); c.slab(np.array(q[j + 1]) + (0, 0, r * 1.02), (r * 1.1, .16, .5), .1, .25, None, True)
         c.ball((x * 1.05, 22.4, -1.6), 2.1, 1.6)
         if broke: c.slab((x * 1.12, 21.5 + 19 * L, 6 * L), (4, 2.4, 6), .1, .3, rot(12, 24, 14), True)
     c.chain([(8, 9, 1, 3.3), (13.2, 14, 3.4, 2.9), (14.6, 20.5, 6.6, 2.5), (13.6, 25.4, 9.4, 1.9)], 1.6)
     for y, z in ((17.6, 5.4), (12.6, 5.9)): c.cone((-7, y - 1, z), (6, y + 1.4, z + .3), .55, .5, .6, True)  # the lines of the palm
     for y in (3.2, 5.0): c.slab((1, y, 0), (9, .28, 9), .1, .4, None, True)
-    m = c.skin(2600); m.P = m.P * (side, 1, 1); m = m if side > 0 else Mesh(m.P.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3), mat="stone", smooth=True)
-    m = Mesh(m.P, mat="stone", smooth=True); crack = np.clip(np.abs(noise(m.P + seed, 5.0, 2)) / .07, 0, 1); return [m.tint(C).tint((1, 1, 1)) if False else Mesh(m.P, m.N, None, np.array(C) * (.62 + .38 * crack[:, None]) * (.92 + .16 * noise(m.P + 7, 9, 2)[:, None]), "stone")]
+    g = np.random.default_rng(seed)
+    for _ in range(9):  # frost, weight and twelve hundred years: splits that run through the stone, corners gone
+        x, y = g.uniform(-9, 9), g.uniform(6, 34); w = np.cumsum(np.c_[g.normal(0, 1.5, 5), g.uniform(1.2, 2.8, 5)], 0); z = [c.hit((x + d[0] * .5, min(y + d[1], 44), 0), (0, 0, 1))[0][2] for d in w]; c.chain([(x + d[0], y + d[1], e, .26) for d, e in zip(w, z)], .1, True)
+    for _ in range(12): p, n = c.hit((g.uniform(-8, 8), g.uniform(5, 40), 0), g.normal(0, 1, 3) * (1, .3, 1)); c.slab(p + n * 1.0, (2.4, 2.4, .8), .05, .1, rot(*g.uniform(0, 180, 3)), True)
+    m = c.skin(1900); m.P = m.P * (side, 1, 1); m = m if side > 0 else Mesh(m.P.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3), mat="stone", smooth=True)
+    m = Mesh(m.P, mat="stone", smooth=False); crack = np.clip(np.abs(noise(m.P + seed, 5.0, 2)) / .07, 0, 1); return [Mesh(m.P, m.N, None, np.array(C) * (.62 + .38 * crack[:, None]) * (.92 + .16 * noise(m.P + 7, 9, 2)[:, None]), "stone")]
 
 
 def prow(h, seed, C):
@@ -445,8 +449,8 @@ def prow(h, seed, C):
 
 
 def skylight(at, seed, h=.5, lit=(1.0, 1.15, 1.25)):
-    """A votive lamp: a clay cup, and in it the pale cold light that never went out."""
-    return [lathe([(0, 0), (.42, 0), (.30, .16), (.56, h), (.66, h * 1.25), (.56, h * 1.2), (0, h * 1.05)], 9, "clay", (1.0, 1.05, 1.1)).move(at), lathe([(.02, 0), (.15, .1), (.13, .26), (.05, .55), (0, .8)], 5, "glow", lit).move((at[0], at[1] + h * 1.05, at[2]), rot(seed * 40, 6, 4))]
+    """A votive lamp: a clay cup, and in it glowing pearls that nobody has taken."""
+    return [lathe([(0, 0), (.42, 0), (.30, .16), (.56, h), (.66, h * 1.25), (.56, h * 1.2), (0, h * 1.05)], 9, "clay", (1.0, 1.05, 1.1)).move(at), *[Mesh(_ico(1) * r, None, None, np.tile(np.array(lit) * k, (240, 1)), "glow", True).move((at[0] + x, at[1] + h * 1.05 + r * .7, at[2] + z)) for x, z, r, k in ((0, .02, .26, 1), (.27, .12, .13, .7), (-.2, .24, .10, .6))]]
 
 
 def bolt_tree(h, seed, lean=(0, 0), lit=(.80, 1.05, 1.25)):
@@ -458,11 +462,13 @@ def bolt_tree(h, seed, lean=(0, 0), lit=(.80, 1.05, 1.25)):
             q = d + g.normal(0, .60, 3) * (1, .25, 1); q /= np.linalg.norm(q); p = p + q * left / n; pts.append(p)
             if k < 3 and i < n - 1 and g.random() < (.55, .4, .2)[k] and (k or i > n * .3):
                 a = g.uniform(0, 6.283); e = d * .62 + np.array((math.cos(a), .15, math.sin(a))) * .85; go(p, e / np.linalg.norm(e), r * .58 * (1 - i / n * .5), left * g.uniform(.30, .52) * (1 - i / n * .35), k + 1)
-        t = np.linspace(0, 1, len(pts)); q = np.array(pts); w = r * (1 - .8 * t); w[1:-1] *= g.uniform(.85, 1.3, len(w) - 2); G.append(limb(np.r_[np.c_[q, w], [[*(q[-1] + (q[-1] - q[-2]) * .45), .02]]], 5, "glass", np.array((.62, .74, .82)) * g.uniform(.8, 1.15), .85, seed + k, .12))
-        a = g.uniform(0, 6.283); o = np.array((math.cos(a), 0, math.sin(a))); L.append(limb(np.c_[q + o * w[:, None] * .86, np.maximum(w * .30, .08)], 4, "glow", lit, 1, seed, .2))
+        t = np.linspace(0, 1, len(pts)); q = np.array(pts); w = r * (1 - .8 * t); w[1:-1] *= g.uniform(.85, 1.3, len(w) - 2); G.append(limb(np.r_[np.c_[q, w], [[*(q[-1] + (q[-1] - q[-2]) * .45), .02]]], 4, "ice", np.array((.90, 1.02, 1.10)) * g.uniform(.9, 1.15), .7, seed + k, .05))
+        L.append(limb(np.c_[q, np.maximum(w * .30, .05)], 4, "glow", lit, 1, seed, .3))
+        for _ in range(int(len(pts) * (3.4, 1.4, .5, .2)[min(k, 3)])):  # splinters
+            i = int(g.integers(0, len(pts) - 1)); o = g.normal(0, 1, 3) * (1, .5, 1); o /= np.linalg.norm(o); e = q[i] + (q[i + 1] - q[i]) * g.random(); x = np.cross(o, d); x /= np.linalg.norm(x) + 1e-9; z = r * g.uniform(1.6, 4.2); T = np.array([e - x * z * .16, e + x * z * .16, e + o * z + d * z * .6]); G.append(Mesh(np.concatenate([T, T[::-1]]), None, None, np.full((6, 3), 1.15), "ice"))
         if k: L.append(limb([(*(q[-1]), w[-1] * 1.1), (*(q[-1] + (q[-1] - q[-2]) * .5), .02)], 4, "glow", lit))
-    go(np.array((0, -1.0, 0)), np.array((lean[0], 1.0, lean[1])), h * .042, h, 0)
-    foot = [limb([(0, .1, 0, h * .07), (math.cos(a) * h * .12, .4, math.sin(a) * h * .12, h * .03), (math.cos(a + .5) * h * .22, .1, math.sin(a + .5) * h * .22, .1)], 5, "glass", (.5, .6, .66), .5, seed + 3, .2) for a in g.uniform(0, 6.283, 7)]
+    go(np.array((0, -1.0, 0)), np.array((lean[0], 1.0, lean[1])), h * .056, h, 0)
+    foot = [limb([(0, .1, 0, h * .07), (math.cos(a) * h * .12, .4, math.sin(a) * h * .12, h * .03), (math.cos(a + .5) * h * .22, .1, math.sin(a + .5) * h * .22, .1)], 4, "ice", (.9, 1.0, 1.1), .5, seed + 3, .1) for a in g.uniform(0, 6.283, 7)]
     return G + L + foot
 
 
@@ -504,9 +510,12 @@ def press():
         t = k / 30 * 6.283; r = 21 + 3 * math.sin(t * 4); F.append(rock((g.uniform(2.6, 4.4), g.uniform(1.4, 3.2), g.uniform(2, 3.4)), 1, .4, "stone", np.array((.72, .74, .68)) * g.uniform(.85, 1.1), k).move((58 + math.cos(t) * r, .3, 34 + math.sin(t) * r * .8), rot(-math.degrees(t))))
     out["Footprint"] = F + rubble(46, ((38, 78), (18, 52)), 6, W); st = rubble(50, ((-36, 36), (-34, 44)), 7, W); out["Rubble"] = st
     L = put(spawn(3.0, 2.5, 1), (-28, 0, 14)) + put(spawn(3.0, 2.1, 2), (-28, 0, 24)) + put(spawn(3.0, 2.5, 3), (30, 0, 26), 0, 14, 8); g2 = np.random.default_rng(12)
-    for _ in range(150):  # the roof of the cellar is a sky of its own: small cold lights that hang on threads
-        z = g2.uniform(-31, -7); a = g2.normal(math.pi / 2, .55); r = rad - .75; p = np.array((math.cos(a) * r, spring + math.sin(a) * r, z)); d = g2.uniform(.3, 2.6) * (g2.random() < .6); s = g2.uniform(.07, .19); L.append(rock((s, s * 1.3, s), 0, .1, "glow", np.array((.72, .95, 1.0)) * g2.uniform(.6, 1.1), 1).move(p - (0, d, 0)))
-        if d > .3: L.append(tube([p, p - (0, d, 0)], .02, .02, 3, "glow", (.28, .40, .42), cap=False))
+    for _ in range(17):  # the roof of the cellar is a sky of its own: cold lights in families, one large among many small
+        z0 = g2.uniform(-31, -8); a0 = g2.normal(math.pi / 2, .60); most = int(g2.integers(4, 17))
+        for k in range(most):
+            z = z0 + g2.normal(0, 1.1); a = a0 + g2.normal(0, .085); r = rad - .75; p = np.array((math.cos(a) * r, spring + math.sin(a) * r, z)); s = (g2.uniform(.17, .34) if k == 0 else g2.uniform(.04, .15)); d = (g2.uniform(1.2, 3.4) if k == 0 else g2.uniform(.05, 1.6) * (g2.random() < .6))
+            L.append(rock((s, s * 1.25, s), 1 if k == 0 else 0, .1, "glow", np.array((.72, .95, 1.0)) * (1.15 if k == 0 else g2.uniform(.45, .9)), 1).move(p - (0, d, 0)))
+            if d > .3: L.append(tube([p, p - (0, d, 0)], .02, .02, 3, "glow", (.28, .40, .42), cap=False))
     out["Living"] = L; A = []; big = np.array(W) * .92  # the colonnade of the great house behind: tall enough to be seen from the court
     for k in range(6):
         x = -45 + k * 18; hgt = (26, 26, 26, 17, 26, 9)[k]; A += put(column(hgt, 1.9, hgt < 26, big, k), (x, 0, -52))
@@ -519,7 +528,7 @@ def press():
 
 def tollfleet():
     """Three oak merchants that lightning found: one split along her keel, one on her side, one standing on her bow. Where it struck, the sand is glass."""
-    A = hulk("whiteoak", (48, 4.4, -18), rot(14, 3, -16), -2.5, .84, None, 2, [((8, 6, 6), 5), ((0, 10, -10), 6), ((-12, 4, 24), 4)], 23)
+    A = hulk("whiteoak", (48, 4.4, -18), rot(14, 3, -16), -2.5, .84, None, 2, [((8, 6, 6), 5), ((-5.5, 10, 4), 6.5), ((-12, 4, 24), 4)], 23)
     B = hulk("whiteoak", (-46, 6.4, 28), rot(-38, -2, 40), -2.5, .84, None, 5, [((0, 9, 0), 8), ((12, 3, -18), 5)], 21)
     C = hulk("whiteoak", (8, 0, 40), rot(105, 38, 14), -99, .84, (4, -1), 6, [((-12, 3, -20), 5)], 40)
     low = min(m.P[:, 1].min() for m in C) + 13; C = [m.move((0, -low, 0)) for m in C]; C = [m.clip(m.P[:, 1] + 2.5) for m in C]  # her bow is thirteen studs in the sand
@@ -529,6 +538,8 @@ def tollfleet():
         G.append(rock((h * .3, .5, h * .28), 2, .5, "glass", (.5, .56, .6), int(h)).move((x, .1, z)))
     T = []
     for x, z, h, q, seed in [(43, -14, 46, (.10, -.06), 3), (-30, -30, 34, (-.12, .10), 8), (22, 14, 27, (.05, .16), 11), (-10, 62, 30, (.1, .1), 21), (68, 34, 24, (.15, 0), 33), (-64, 6, 26, (-.1, 0), 41)]: T += put(bolt_tree(h, seed, q), (x, 0, z))
+    for k in range(26):  # where it came through her deck: the planks still stand up round it
+        a = k / 26 * 6.283 + g.uniform(-.1, .1); r = g.uniform(3.0, 5.2); L = g.uniform(3, 8); T.append(box(.9, .22, L, "wood_deck", .08, np.array((1.7, 1.6, 1.45)) * g.uniform(.7, 1.1)).move((44.4 + math.sin(a) * r, 11.6 + L * .30, -15 + math.cos(a) * r), rot(math.degrees(a), -g.uniform(30, 68), g.uniform(-20, 20))))
     out["StormTrees"] = T; out["StormGlass"] = G; D = []
     P, g = scatter(70, ((-60, 66), (-46, 66)), 41)
     for x, z in P: D.append(box(g.uniform(3, 9), .3, g.uniform(.7, 1.3), "wood_hull", .06, np.array((1.1, 1.05, 1.0)) * g.uniform(.7, 1.1)).move((x, g.uniform(.05, .4), z), rot(g.uniform(0, 360), g.uniform(-7, 7), g.uniform(-12, 12))))
