@@ -1,18 +1,18 @@
 --!strict
 -- Purpose: what a great whirlpool does to a ship: it drags a broad side harder, turns her head, strains the hull, floats wrecks at her and swallows her. Pure rules, no instances.
 -- Dependencies: ShipConfig; the water itself (shape, stream, foam) belongs to the sea and comes in as `whirl`.
--- Public: ShipWhirl.over(sea, whirl) -> sea for ShipSim, .drag, .ring(r), .strain(ship state, r, f, ...), .course(sx, sz, yaw, foam), .steer(...), .wreck(w, i, t), .fate(share, mast).
+-- Public: ShipWhirl.over(sea, whirl) -> sea for ShipSim, .drag, .at(seaConfig, x, z), .ring(r), .strain(ship state, r, f, ...), .course(sx, sz, yaw, foam), .wreck(w, i, t), .fate(share, mast).
 --
--- whirl(x, z, t) -> r, foam, sx, sz, ease; nil outside every whirlpool. r: studs from the
+-- whirl(x, z, t) -> r, foam, sx, sz, ease? (Sea.whirl); r nil outside every whirlpool. r: studs from the
 -- middle. foam: 0 on smooth dark water (weak pull) to 1 on white. sx, sz: the way the stream
 -- runs, a unit vector; the middle lies on its left hand seen from above with z down the page.
--- ease: the strength of it: 0 at the rim, 1 inside, less while the pull is weaker.
+-- ease: the strength of it, 0 at the rim to 1 inside, less while the pull rests; left out, the rim of ShipConfig.Whirl counts.
 
 local ShipConfig = require("./ShipConfig")
 local W = ShipConfig.Whirl
 local clamp, abs, min, max, exp, log, sqrt, sin, cos, pi = math.clamp, math.abs, math.min, math.max, math.exp, math.log, math.sqrt, math.sin, math.cos, math.pi
 
-export type Whirl = (x: number, z: number, t: number) -> (number?, number, number, number, number)
+export type Whirl = (x: number, z: number, t: number) -> (number?, number, number, number, number?)
 
 local ShipWhirl = {}
 
@@ -39,13 +39,20 @@ function ShipWhirl.over(sea: any, whirl: Whirl?): any
 			if not r then
 				return 0, 0, 0
 			end
-			local dx, dz = ShipWhirl.drag(r, foam, sx, sz, ease, fx, fz, load)
+			local dx, dz = ShipWhirl.drag(r, foam, sx, sz, ease or clamp((W.Edge - r) / W.Fade, 0, 1), fx, fz, load)
 			-- the stream runs faster at the end nearer the middle, and that turns her
 			local ax, az = current(x + fx * half, z + fz * half, t)
 			local bx, bz = current(x - fx * half, z - fz * half, t)
 			return dx, dz, -((ax - bx) * -fz + (az - bz) * fx) / (2 * half) * W.Shear
 		end,
 	}
+end
+
+-- The whirlpool of this sea that a place lies in, or nil. seaConfig: SeaConfig, whose Whirls are { x, z, reach, ... }.
+-- `more`: studs beyond the rim that still count.
+function ShipWhirl.at(seaConfig: any, x: number, z: number, more: number?): any
+	local w = seaConfig.SunlessOurs and seaConfig.Whirls and seaConfig.Whirls.upper
+	return w and (x - w.x) ^ 2 + (z - w.z) ^ 2 < (w.reach + (more or 0)) ^ 2 and w or nil
 end
 
 -- 0 outside, then one more for each ring further in. The last is the throat.

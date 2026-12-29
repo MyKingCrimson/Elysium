@@ -13,6 +13,7 @@ parts = [read(HERE + '/roblox_stub.luau').replace('function require(module)\n', 
 parts.append('CLOCK, BOUND = 1000, {} rawset(workspace, "GetServerTimeNow", function() return CLOCK end) rawset(workspace, "BulkMoveTo", function(_, p, f) assert(#p == #f, "parts and places differ") for i, x in p do x.CFrame = f[i] end end)')
 parts.append('do local r = game:GetService("RunService") rawset(r, "BindToRenderStep", function(_, n, _, fn) BOUND[n] = fn end) rawset(r, "UnbindFromRenderStep", function(_, n) BOUND[n] = nil end) local ps = game:GetService("Players") rawset(ps, "GetPlayerByUserId", function(_, id) local p = ps.LocalPlayer return p and p.UserId == id and p or nil end) local u = game:GetService("UserInputService") rawset(u, "GetMouseDelta", function() return Vector2.zero end) rawset(u, "GetGamepadState", function() return {} end) end')
 parts.append('MODS.Sea = function() return { height = function(x, z, t) return 3 * math.sin(x / 60 + t) end, bed = function() return -200 end, depth = function() return 200 end, current = function() return 0, 0 end } end')
+parts.append('MODS.SeaConfig = function() return {} end')
 def wrap(src): return '(function()\n' + src + '\nend)'
 for n, p in MODS.items():
     parts.append('MODS[%r] = %s' % (n, wrap(read(p).replace('--!strict', ''))))

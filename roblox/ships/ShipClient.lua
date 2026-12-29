@@ -23,6 +23,7 @@ local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
 local ShipHands = require(Ships:WaitForChild("ShipHands")) :: any
 local ShipStation = require(Ships:WaitForChild("ShipStation")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local player = Players.LocalPlayer
@@ -750,15 +751,6 @@ end
 
 ---------------------------------------------------------------------- one frame
 
-local function whirlNear(eye: Vector3): any
-	for _, w in Sea.Whirls do
-		if (eye.X - w.x) ^ 2 + (eye.Z - w.z) ^ 2 < Net.Interest ^ 2 then
-			return w
-		end
-	end
-	return nil
-end
-
 local function frame(dt: number)
 	local now = workspace:GetServerTimeNow()
 	frameNo += 1
@@ -798,7 +790,7 @@ local function frame(dt: number)
 	ShipStation.frame(now, dt, mine and ships[mine], helm)
 	ShipHands.frame(now, dt, ships)
 	ShipView.frame(now)
-	ShipView.wrecks(Sea.Whirls and whirlNear(eye) or nil, now)
+	ShipView.wrecks(ShipWhirl.at(SeaConfig, eye.X, eye.Z), now)
 	ShipFire.frame(now)
 	drawHud(now)
 end

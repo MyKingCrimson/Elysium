@@ -276,13 +276,13 @@ ShipConfig.Combat = {
 
 -- A great whirlpool, as a ship feels it (ShipWhirl). Its water, stream and foam are the sea's numbers.
 ShipConfig.Whirl = {
-	Edge = 2400, Throat = 190, -- the same as the sea's; a smaller whirlpool brings its own `edge`
+	Edge = 2400, Fade = 500, Throat = 190, -- the same as the sea's (SeaConfig.Whirls)
 	Free = 0.5, -- share of outward course up to which the stream slips along the hull
 	Grab = 44, GrabCalm = 0.55, GrabFoam = 0.9, GrabNear = 620, -- studs/s a ship across the stream is dragged inward, on dark and on white water, at full strength inside GrabNear
 	GrabLoad = 0.35, -- and how much harder with a full hold
 	Shear = 0.35, -- share of the water's own twist that turns her head
 	SlantDark = 0.56, SlantFoam = 0.35, -- outward share of the best course
-	StrainFrom = 520, Strain = 0.008, BraceCut = 0.7, -- share of the hull a second at the brim; what a braced crew saves
+	StrainFrom = 520, Strain = 0.014, BraceCut = 0.7, -- share of the hull a second at the brim; what a braced crew saves
 	SailsFrom = 950, SailStrain = 0.006, -- every sail set in there tears a little each second
 	Rings = { { within = 2400 }, { within = 950 }, { within = 500 }, { within = 190 } },
 	Wrecks = { Count = 7, Life = 280, From = 1500, To = 200, Turn = 19000, Radius = 9, Every = 4, Damage = 5.5, From0 = 8 }, -- damage per stud/s of way over From0, on a ship's own way through the water
@@ -1030,18 +1030,18 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWhirl', class = 'ModuleS
 --!strict
 -- Purpose: what a great whirlpool does to a ship: it drags a broad side harder, turns her head, strains the hull, floats wrecks at her and swallows her. Pure rules, no instances.
 -- Dependencies: ShipConfig; the water itself (shape, stream, foam) belongs to the sea and comes in as `whirl`.
--- Public: ShipWhirl.over(sea, whirl) -> sea for ShipSim, .drag, .ring(r), .strain(ship state, r, f, ...), .course(sx, sz, yaw, foam), .steer(...), .wreck(w, i, t), .fate(share, mast).
+-- Public: ShipWhirl.over(sea, whirl) -> sea for ShipSim, .drag, .at(seaConfig, x, z), .ring(r), .strain(ship state, r, f, ...), .course(sx, sz, yaw, foam), .wreck(w, i, t), .fate(share, mast).
 --
--- whirl(x, z, t) -> r, foam, sx, sz, ease; nil outside every whirlpool. r: studs from the
+-- whirl(x, z, t) -> r, foam, sx, sz, ease? (Sea.whirl); r nil outside every whirlpool. r: studs from the
 -- middle. foam: 0 on smooth dark water (weak pull) to 1 on white. sx, sz: the way the stream
 -- runs, a unit vector; the middle lies on its left hand seen from above with z down the page.
--- ease: the strength of it: 0 at the rim, 1 inside, less while the pull is weaker.
+-- ease: the strength of it, 0 at the rim to 1 inside, less while the pull rests; left out, the rim of ShipConfig.Whirl counts.
 
 local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 local W = ShipConfig.Whirl
 local clamp, abs, min, max, exp, log, sqrt, sin, cos, pi = math.clamp, math.abs, math.min, math.max, math.exp, math.log, math.sqrt, math.sin, math.cos, math.pi
 
-export type Whirl = (x: number, z: number, t: number) -> (number?, number, number, number, number)
+export type Whirl = (x: number, z: number, t: number) -> (number?, number, number, number, number?)
 
 local ShipWhirl = {}
 
@@ -1068,13 +1068,20 @@ function ShipWhirl.over(sea: any, whirl: Whirl?): any
 			if not r then
 				return 0, 0, 0
 			end
-			local dx, dz = ShipWhirl.drag(r, foam, sx, sz, ease, fx, fz, load)
+			local dx, dz = ShipWhirl.drag(r, foam, sx, sz, ease or clamp((W.Edge - r) / W.Fade, 0, 1), fx, fz, load)
 			-- the stream runs faster at the end nearer the middle, and that turns her
 			local ax, az = current(x + fx * half, z + fz * half, t)
 			local bx, bz = current(x - fx * half, z - fz * half, t)
 			return dx, dz, -((ax - bx) * -fz + (az - bz) * fx) / (2 * half) * W.Shear
 		end,
 	}
+end
+
+-- The whirlpool of this sea that a place lies in, or nil. seaConfig: SeaConfig, whose Whirls are { x, z, reach, ... }.
+-- `more`: studs beyond the rim that still count.
+function ShipWhirl.at(seaConfig: any, x: number, z: number, more: number?): any
+	local w = seaConfig.SunlessOurs and seaConfig.Whirls and seaConfig.Whirls.upper
+	return w and (x - w.x) ^ 2 + (z - w.z) ^ 2 < (w.reach + (more or 0)) ^ 2 and w or nil
 end
 
 -- 0 outside, then one more for each ring further in. The last is the throat.
@@ -4344,6 +4351,7 @@ local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
 local ShipHands = require(Ships:WaitForChild("ShipHands")) :: any
 local ShipStation = require(Ships:WaitForChild("ShipStation")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI")) :: any
 
 local player = Players.LocalPlayer
@@ -5071,15 +5079,6 @@ end
 
 ---------------------------------------------------------------------- one frame
 
-local function whirlNear(eye: Vector3): any
-	for _, w in Sea.Whirls do
-		if (eye.X - w.x) ^ 2 + (eye.Z - w.z) ^ 2 < Net.Interest ^ 2 then
-			return w
-		end
-	end
-	return nil
-end
-
 local function frame(dt: number)
 	local now = workspace:GetServerTimeNow()
 	frameNo += 1
@@ -5119,7 +5118,7 @@ local function frame(dt: number)
 	ShipStation.frame(now, dt, mine and ships[mine], helm)
 	ShipHands.frame(now, dt, ships)
 	ShipView.frame(now)
-	ShipView.wrecks(Sea.Whirls and whirlNear(eye) or nil, now)
+	ShipView.wrecks(ShipWhirl.at(SeaConfig, eye.X, eye.Z), now)
 	ShipFire.frame(now)
 	drawHud(now)
 end
@@ -8637,6 +8636,7 @@ local ShipDamage = require(Ships:WaitForChild("ShipDamage")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 
 local Net = ShipConfig.Net
 local HELM_REACH = 9 -- studs in ship space from the wheel
@@ -8870,7 +8870,7 @@ function giveBack(ship)
 		return
 	end
 	local a = math.atan2(ship.state.z - w.z, ship.state.x - w.x)
-	local far = (w.edge or ShipConfig.Whirl.Edge) + 80
+	local far = w.reach + 80
 	for i, player in players do
 		if player.Parent and player.Character and rootOf(player) then
 			local b = a + i * 0.005
@@ -9319,15 +9319,9 @@ local function openWater(cx: number, cz: number, hull: any, t: number): (number?
 	return bestRun, bestX, bestZ, bestYaw
 end
 
--- The whirlpool a place lies in: the sea's own list, { { x, z, edge? } }.
+-- The whirlpool a place lies in, from the sea's own table.
 function whirlAt(x: number, z: number): any
-	for _, w in Sea.Whirls or {} do
-		local dx, dz = x - w.x, z - w.z
-		if dx * dx + dz * dz < (w.edge or ShipConfig.Whirl.Edge) ^ 2 then
-			return w
-		end
-	end
-	return nil
+	return ShipWhirl.at(SeaConfig, x, z)
 end
 
 local function setSail(player: Player, root: BasePart, id: string): any
@@ -9417,7 +9411,7 @@ local function admin(op: string, player: Player, args: any): any
 		return { ok = true, msg = d.crippled and "She is already dead in the water." or "Her main mast comes down." }
 	elseif op == "whirl" then
 		-- on the stream, 1,100 studs from the middle, with way on her
-		local w = Sea.Whirls and Sea.Whirls[1]
+		local w = SeaConfig.SunlessOurs and SeaConfig.Whirls and SeaConfig.Whirls.upper
 		if not w then
 			return { ok = false, msg = "There is no whirlpool in this sea yet." }
 		end

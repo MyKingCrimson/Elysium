@@ -19,7 +19,8 @@ end''' % ', '.join('"%s"' % n for n in shared))
 out.append('STAND = ' + wrap(read(HERE + '/sea_standin.lua')) + '()')
 out.append('WATER = ' + wrap(read(HERE + '/whirl_water.lua')) + '()')
 out.append('''MODS.Sea = function() local s = STAND.make("rough") s = WATER.over({ height = s.height }, 60000, 0)
-	return { whirl = s.whirl, Whirls = { { x = 60000, z = 0 } }, covers = function() return true end, height = s.height, bed = s.ground, current = s.current or function() return 0, 0 end, depth = function() return 60 end, deepness = function() return 0.6 end, shore = function() return 200, 1, 0 end, region = function() return "orchard", 1 end } end''')
+	return { whirl = s.whirl, covers = function() return true end, height = s.height, bed = s.ground, current = s.current or function() return 0, 0 end, depth = function() return 60 end, deepness = function() return 0.6 end, shore = function() return 200, 1, 0 end, region = function() return "orchard", 1 end } end''')
+out.append('MODS.SeaConfig = function() return { SunlessOurs = true, Whirls = { upper = { x = 60000, z = 0, reach = 2400 } } } end')
 bad = 0
 for test in sys.argv[1:] or ['service_test', 'crew_test']:
     f = os.path.join(tempfile.mkdtemp(), test + '.luau'); open(f, 'w').write('\n'.join(out + [read(HERE + '/' + test + '.luau')]))

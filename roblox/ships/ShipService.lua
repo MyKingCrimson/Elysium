@@ -19,6 +19,7 @@ local ShipDamage = require(Ships:WaitForChild("ShipDamage")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
+local SeaConfig = require(ReplicatedStorage:WaitForChild("SeaConfig")) :: any
 
 local Net = ShipConfig.Net
 local HELM_REACH = 9 -- studs in ship space from the wheel
@@ -252,7 +253,7 @@ function giveBack(ship)
 		return
 	end
 	local a = math.atan2(ship.state.z - w.z, ship.state.x - w.x)
-	local far = (w.edge or ShipConfig.Whirl.Edge) + 80
+	local far = w.reach + 80
 	for i, player in players do
 		if player.Parent and player.Character and rootOf(player) then
 			local b = a + i * 0.005
@@ -701,15 +702,9 @@ local function openWater(cx: number, cz: number, hull: any, t: number): (number?
 	return bestRun, bestX, bestZ, bestYaw
 end
 
--- The whirlpool a place lies in: the sea's own list, { { x, z, edge? } }.
+-- The whirlpool a place lies in, from the sea's own table.
 function whirlAt(x: number, z: number): any
-	for _, w in Sea.Whirls or {} do
-		local dx, dz = x - w.x, z - w.z
-		if dx * dx + dz * dz < (w.edge or ShipConfig.Whirl.Edge) ^ 2 then
-			return w
-		end
-	end
-	return nil
+	return ShipWhirl.at(SeaConfig, x, z)
 end
 
 local function setSail(player: Player, root: BasePart, id: string): any
@@ -799,7 +794,7 @@ local function admin(op: string, player: Player, args: any): any
 		return { ok = true, msg = d.crippled and "She is already dead in the water." or "Her main mast comes down." }
 	elseif op == "whirl" then
 		-- on the stream, 1,100 studs from the middle, with way on her
-		local w = Sea.Whirls and Sea.Whirls[1]
+		local w = SeaConfig.SunlessOurs and SeaConfig.Whirls and SeaConfig.Whirls.upper
 		if not w then
 			return { ok = false, msg = "There is no whirlpool in this sea yet." }
 		end
