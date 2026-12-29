@@ -3,6 +3,7 @@ import math, os
 import numpy as np
 from figure import devotee
 from finds import FINDS, amphora, cask
+from sculpt import Clay
 from kit import Mesh, box, fan, join, lathe, load, noise, outward, quads, ribbon, rng, rock, rot, scatter, tube, tuft
 
 SHIPS = os.environ.get("SHIP_MODELS", "/mnt/project-files/ships/model")
@@ -185,7 +186,7 @@ def street():
     return out
 
 
-def hulk(name, at, R, floor_cut=-3, scale=1.0, z=None, seed=1, holes_=(), top=30, tint=(.84, .9, .82)):
+def hulk(name, at, R, floor_cut=-3, scale=1.0, z=None, seed=1, holes_=(), top=30, tint=(1.9, 2.0, 1.9)):
     """A whole ship or one end of it (z = (where, which way)), rotated and sunk in the floor."""
     s = ship(name, ("Sail", "Furled", "Pennant", "Bolt", "RibBow", "Rope", "MainRope", "MainMast", "MainYards", "MainIron", "Lamp", "Glow")); out = []
     for k in s:
@@ -405,6 +406,75 @@ def gardens():
     out.update(lit); gardens.glow = at; return out
 
 
+def limb(rows, sides=9, mat="stone", C=(1, 1, 1), squash=1.0, seed=0, rough=.05):
+    """A carved limb along rows of (x, y, z, radius): straight between its joints, as a mason cuts it."""
+    q = np.asarray(rows, float); p = q[:, :3]; t = np.gradient(p, axis=0); t /= np.linalg.norm(t, axis=1)[:, None]; u = np.cross(t[0], (.2, .1, .97)); a = np.arange(sides + 1) / sides * 2 * math.pi; R = []
+    for i in range(len(q)):
+        u = u - t[i] * (u @ t[i]); u /= np.linalg.norm(u); w = np.cross(t[i], u); R.append(p[i] + q[i, 3] * (np.cos(a)[:, None] * u + np.sin(a)[:, None] * w * squash))
+    R = np.array(R); k = 1 + rough * noise(R[:, :-1] + seed, 2.0, 2); m = p[:, None]; R[:, :-1] = m + (R[:, :-1] - m) * k[..., None]; R[:, -1] = R[:, 0]
+    return outward(quads(R, len(q) - 1, sides, None, mat)).tint(C)
+
+
+def giant_hand(side, seed, C):
+    """One of the two hands that hold the shrine: palm towards who comes, fingers up and closing over it. `side` 1 is the right one, its little finger to the middle."""
+    c = Clay((-17, -4, -10), (21, 52, 22), .62); k = 1.6
+    c.cone((1, -6, 0), (1, 8, 0), 7.2, 6.6, k, False, (1, 1, .72)); c.slab((0, 15, 0), (7.4, 6.5, 1.6), 2.4, 4.5); c.ball((6.2, 11.5, 2.4), (4.6, 6.4, 3.2), 2.5); c.ball((-6.0, 11, 2.0), (3.6, 6.2, 2.8), 2.5); c.ball((-.5, 15.5, 5.4), (5.4, 6.2, 3.2), 2.4, None, True)  # heel, ball of the thumb, hollow of the palm
+    for i, (x, L, r) in enumerate([(-8.0, .76, 2.05), (-2.9, .95, 2.35), (2.6, 1.0, 2.45), (7.9, .90, 2.35)]):
+        broke = (side > 0 and i == 1) or (side < 0 and i == 3); q = [(x, 21.5, 0), (x * 1.10, 21.5 + 9.5 * L, 1.0), (x * 1.12, 21.5 + 16.4 * L, 5.4 * L), (x * 1.10, 21.5 + 20.6 * L, 11.4 * L)]
+        for j in range(2 if broke else 3): c.cone(q[j], q[j + 1], r * (1 - .09 * j), r * (.93 - .11 * j), .5); c.ball(q[j + 1], r * (1.05 - .1 * j), .4)
+        c.ball((x * 1.05, 22.4, -1.6), 2.1, 1.6)
+        if broke: c.slab((x * 1.12, 21.5 + 19 * L, 6 * L), (4, 2.4, 6), .1, .3, rot(12, 24, 14), True)
+    c.chain([(8, 9, 1, 3.3), (13.2, 14, 3.4, 2.9), (14.6, 20.5, 6.6, 2.5), (13.6, 25.4, 9.4, 1.9)], 1.6)
+    for y, z in ((17.6, 5.4), (12.6, 5.9)): c.cone((-7, y - 1, z), (6, y + 1.4, z + .3), .55, .5, .6, True)  # the lines of the palm
+    for y in (3.2, 5.0): c.slab((1, y, 0), (9, .28, 9), .1, .4, None, True)
+    m = c.skin(2600); m.P = m.P * (side, 1, 1); m = m if side > 0 else Mesh(m.P.reshape(-1, 3, 3)[:, ::-1].reshape(-1, 3), mat="stone", smooth=True)
+    m = Mesh(m.P, mat="stone", smooth=True); crack = np.clip(np.abs(noise(m.P + seed, 5.0, 2)) / .07, 0, 1); return [m.tint(C).tint((1, 1, 1)) if False else Mesh(m.P, m.N, None, np.array(C) * (.62 + .38 * crack[:, None]) * (.92 + .16 * noise(m.P + 7, 9, 2)[:, None]), "stone")]
+
+
+def prow(h, seed, C):
+    """The stem of a ship, set upright: every ship that came gave one."""
+    g = np.random.default_rng(seed); b = g.uniform(.2, .34) * h; t = np.linspace(0, 1, 7); q = np.c_[t * 0, h * t, -b * t ** 2.2]; out = [limb(np.c_[q, 1.15 - .55 * t], 6, "wood_hull", C, .6, seed, .03)]
+    n = 7
+    for k in range(n):  # what is left of her planks: they leave the stem in a curve, lapped, and break off each in its own place
+        y0, y1 = h * (.03 + .115 * k), h * (.03 + .115 * (k + 1.18))
+        for s in (1, -1):
+            L = h * g.uniform(.16, .46) * (1 - .05 * k); u = np.linspace(0, 1, 5); x = s * (.35 + (1 - np.exp(-u * L / (h * .24))) * h * (.10 + .020 * k)); row = lambda y, o: np.c_[x + s * o, y + u * .4, -b * (y / h) ** 2.2 + u * L]
+            out.append(quads(np.stack([row(y0, .16), row(y1, 0)], 1), 4, 1, np.stack([np.c_[u * L / 8, u * 0], np.c_[u * L / 8, u * 0 + .2]], 1), "wood_hull", True).tint(np.array(C) * g.uniform(.78, 1.12)))
+    top = [(0, h, -b, .62), (0, h + 1.6, -b - .6, .8), (0, h + 2.6, -b - 1.9, .62), (0, h + 2.3, -b - 3.2, .22)] if seed % 2 else [(0, h, -b, .6), (0, h + 1.3, -b + .4, .7), (0, h + 1.9, -b + 1.6, .5), (0, h + 1.1, -b + 2.2, .3)]
+    return out + [limb(top, 6, "wood_hull", np.array(C) * 1.1, .8, seed)]
+
+
+def skylight(at, seed, h=.5, lit=(1.0, 1.15, 1.25)):
+    """A votive lamp: a clay cup, and in it the pale cold light that never went out."""
+    return [lathe([(0, 0), (.42, 0), (.30, .16), (.56, h), (.66, h * 1.25), (.56, h * 1.2), (0, h * 1.05)], 9, "clay", (1.0, 1.05, 1.1)).move(at), lathe([(.02, 0), (.15, .1), (.13, .26), (.05, .55), (0, .8)], 5, "glow", lit).move((at[0], at[1] + h * 1.05, at[2]), rot(seed * 40, 6, 4))]
+
+
+def bolt_tree(h, seed, lean=(0, 0), lit=(.80, 1.05, 1.25)):
+    """Where lightning stood in the sand long enough: a hollow tree of glass, taller than a house, a thread of it still alight inside."""
+    g = np.random.default_rng(seed); G = []; L = []
+    def go(p, d, r, left, k):
+        pts = [p]; n = max(2, int(left / (h * .10)))
+        for i in range(n):
+            q = d + g.normal(0, .60, 3) * (1, .25, 1); q /= np.linalg.norm(q); p = p + q * left / n; pts.append(p)
+            if k < 3 and i < n - 1 and g.random() < (.55, .4, .2)[k] and (k or i > n * .3):
+                a = g.uniform(0, 6.283); e = d * .62 + np.array((math.cos(a), .15, math.sin(a))) * .85; go(p, e / np.linalg.norm(e), r * .58 * (1 - i / n * .5), left * g.uniform(.30, .52) * (1 - i / n * .35), k + 1)
+        t = np.linspace(0, 1, len(pts)); q = np.array(pts); w = r * (1 - .8 * t); w[1:-1] *= g.uniform(.85, 1.3, len(w) - 2); G.append(limb(np.r_[np.c_[q, w], [[*(q[-1] + (q[-1] - q[-2]) * .45), .02]]], 5, "glass", np.array((.62, .74, .82)) * g.uniform(.8, 1.15), .85, seed + k, .12))
+        a = g.uniform(0, 6.283); o = np.array((math.cos(a), 0, math.sin(a))); L.append(limb(np.c_[q + o * w[:, None] * .86, np.maximum(w * .30, .08)], 4, "glow", lit, 1, seed, .2))
+        if k: L.append(limb([(*(q[-1]), w[-1] * 1.1), (*(q[-1] + (q[-1] - q[-2]) * .5), .02)], 4, "glow", lit))
+    go(np.array((0, -1.0, 0)), np.array((lean[0], 1.0, lean[1])), h * .042, h, 0)
+    foot = [limb([(0, .1, 0, h * .07), (math.cos(a) * h * .12, .4, math.sin(a) * h * .12, h * .03), (math.cos(a + .5) * h * .22, .1, math.sin(a + .5) * h * .22, .1)], 5, "glass", (.5, .6, .66), .5, seed + 3, .2) for a in g.uniform(0, 6.283, 7)]
+    return G + L + foot
+
+
+def spawn(r, y, seed, C=(.50, .88, .84)):
+    """What breeds in the old vats: a skin of pale light with buds standing up from it."""
+    g = np.random.default_rng(seed); out = [lathe([(0, y), (r, y)], 14, "glow", np.array(C) * .34)]
+    for _ in range(26):  # slender stalks that open like lilies
+        a = g.uniform(0, 6.283); d = r * .82 * math.sqrt(g.random()); q = g.uniform(.5, 1.9); l = g.normal(0, .25, 2); k = np.array(C) * g.uniform(.6, 1.1); x, z = math.cos(a) * d, math.sin(a) * d
+        out += [tube([(x, y, z), (x + l[0] * q, y + q, z + l[1] * q)], .07, .04, 4, "glow", k * .45, cap=False), lathe([(.03, 0), (.10, .12), (.26, .30), (.30, .28), (.08, .16), (0, .15)], 6, "glow", k).move((x + l[0] * q, y + q, z + l[1] * q), rot(g.uniform(0, 360), g.uniform(-25, 25), 0))]
+    return out
+
+
 def press():
     """The estate Kishar walked over: a colonnaded court, the great beam press, vats, and the barrel vault of the cellar that held."""
     W = (1.02, .98, .9); out = {}; g = np.random.default_rng(8); V = []; n, rad, spring = 17, 11.6, 6.2
@@ -433,6 +503,16 @@ def press():
     for k in range(30):
         t = k / 30 * 6.283; r = 21 + 3 * math.sin(t * 4); F.append(rock((g.uniform(2.6, 4.4), g.uniform(1.4, 3.2), g.uniform(2, 3.4)), 1, .4, "stone", np.array((.72, .74, .68)) * g.uniform(.85, 1.1), k).move((58 + math.cos(t) * r, .3, 34 + math.sin(t) * r * .8), rot(-math.degrees(t))))
     out["Footprint"] = F + rubble(46, ((38, 78), (18, 52)), 6, W); st = rubble(50, ((-36, 36), (-34, 44)), 7, W); out["Rubble"] = st
+    L = put(spawn(3.0, 2.5, 1), (-28, 0, 14)) + put(spawn(3.0, 2.1, 2), (-28, 0, 24)) + put(spawn(3.0, 2.5, 3), (30, 0, 26), 0, 14, 8); g2 = np.random.default_rng(12)
+    for _ in range(150):  # the roof of the cellar is a sky of its own: small cold lights that hang on threads
+        z = g2.uniform(-31, -7); a = g2.normal(math.pi / 2, .55); r = rad - .75; p = np.array((math.cos(a) * r, spring + math.sin(a) * r, z)); d = g2.uniform(.3, 2.6) * (g2.random() < .6); s = g2.uniform(.07, .19); L.append(rock((s, s * 1.3, s), 0, .1, "glow", np.array((.72, .95, 1.0)) * g2.uniform(.6, 1.1), 1).move(p - (0, d, 0)))
+        if d > .3: L.append(tube([p, p - (0, d, 0)], .02, .02, 3, "glow", (.28, .40, .42), cap=False))
+    out["Living"] = L; A = []; big = np.array(W) * .92  # the colonnade of the great house behind: tall enough to be seen from the court
+    for k in range(6):
+        x = -45 + k * 18; hgt = (26, 26, 26, 17, 26, 9)[k]; A += put(column(hgt, 1.9, hgt < 26, big, k), (x, 0, -52))
+        if k in (0, 1):
+            for j in range(9): t = (j + .5) / 9 * math.pi; A.append(box(3.1, 2.3, 3.0, "stone", .08, big * g2.uniform(.85, 1.08)).move((x + 9 + math.cos(t) * 8.4, 27.6 + math.sin(t) * 8.4, -52), rot(0, 0, math.degrees(t) - 90)))
+    A += [box(20, 2.6, 3.4, "stone", .1, big).move((36, 28.6, -52), rot(0, 0, -9)), box(17, 2.4, 3.2, "stone", .1, big).move((14, 1.6, -44), rot(28, 0, 11))]; out["House"] = A
     out["Silt"] = mounds(16, 10, 15, [(-28, 6), (16, 40), (-14, -14), (14, -10), (30, 14)], keep=2)
     out["Life"] = grow(out["Vault"] + C + out["Vats"], 90, 17, ("barnacle", "coral", "barnacle"), size=1.1) + grow(F, 24, 18, ("barnacle", "coral")); return out
 
@@ -447,10 +527,12 @@ def tollfleet():
     for x, z, h in [(26, 10, 12), (-34, -22, 15), (6, 58, 10), (18, -4, 20), (-8, -10, 8), (30, -40, 9), (-16, 12, 11), (66, 14, 7)]:
         for k in range(4): G.append(fan(h * g.uniform(.45, 1.0), np.array((1.05, 1.18, 1.25)) * g.uniform(.8, 1.1), int(g.integers(1e6)), 3, "glass", g.uniform(.16, .34)).move((x + g.normal(0, 1.4), -.2, z + g.normal(0, 1.4)), rot(g.uniform(0, 360), g.uniform(-12, 12), 0)))
         G.append(rock((h * .3, .5, h * .28), 2, .5, "glass", (.5, .56, .6), int(h)).move((x, .1, z)))
-    out["StormGlass"] = G; D = []
+    T = []
+    for x, z, h, q, seed in [(43, -14, 46, (.10, -.06), 3), (-30, -30, 34, (-.12, .10), 8), (22, 14, 27, (.05, .16), 11), (-10, 62, 30, (.1, .1), 21), (68, 34, 24, (.15, 0), 33), (-64, 6, 26, (-.1, 0), 41)]: T += put(bolt_tree(h, seed, q), (x, 0, z))
+    out["StormTrees"] = T; out["StormGlass"] = G; D = []
     P, g = scatter(70, ((-60, 66), (-46, 66)), 41)
-    for x, z in P: D.append(box(g.uniform(3, 9), .3, g.uniform(.7, 1.3), "wood_hull", .06, np.array((.46, .44, .42)) * g.uniform(.7, 1.1)).move((x, g.uniform(.05, .4), z), rot(g.uniform(0, 360), g.uniform(-7, 7), g.uniform(-12, 12))))
-    for x, z, a, p in [(20, 24, 30, 84), (-14, 30, -60, 80), (34, -34, 100, 74)]: D.append(lathe([(1.3, 0), (1.2, 18), (.9, 34)], 8, "wood_hull", (.5, .48, .45)).move((x, 1.4, z), rot(a, p, 0)))
+    for x, z in P: D.append(box(g.uniform(3, 9), .3, g.uniform(.7, 1.3), "wood_hull", .06, np.array((1.1, 1.05, 1.0)) * g.uniform(.7, 1.1)).move((x, g.uniform(.05, .4), z), rot(g.uniform(0, 360), g.uniform(-7, 7), g.uniform(-12, 12))))
+    for x, z, a, p in [(20, 24, 30, 84), (-14, 30, -60, 80), (34, -34, 100, 74)]: D.append(lathe([(1.3, 0), (1.2, 18), (.9, 34)], 8, "wood_hull", (1.2, 1.15, 1.05)).move((x, 1.4, z), rot(a, p, 0)))
     out["Debris"] = D; out["Silt"] = mounds(20, 11, 19, [(50, 0), (-40, 40), (10, 44), (44, -36), (-52, 14)])
     out["Life"] = grow(A + B + C, 120, 23, ("barnacle", "barnacle", "weed"), 1) + garden(60, ((-70, 76), (-60, 70)), 24, 2.6, [(6, 4, 10)]); return out
 
@@ -506,7 +588,15 @@ def offering():
     for j in range(5):
         p0, p1 = j / 5 * 1.45, (j + 1) / 5 * 1.45; n = 18 - 3 * j
         for k in range(n): a = (k + .5 * (j % 2)) / n * 6.283; m = (p0 + p1) / 2; D.append(box(2 * math.pi * 10.4 * math.cos(m) / n * 1.05, 3.3, 1.3, "stone", .06, np.array(W) * g.uniform(.82, 1.06)).move((math.sin(a) * 10.4 * math.cos(m), 16.4 + 10.4 * math.sin(m), -62 + math.cos(a) * 10.4 * math.cos(m)), rot(math.degrees(a), -math.degrees(m), 0)))
-    D.append(lathe([(10.0, 15.2), (11.4, 15.2), (11.4, 16.6), (10.0, 16.6), (10.0, 15.2)], 24, "stone", W).move((0, 0, -62))); D.append(lathe([(2.4, 0), (1.6, 1.2), (0, 1.6)], 10, "stone", W).move((0, 26.3, -62))); out["Shrine"] = D
+    H = (.98, 1.0, 1.04); out["Hands"] = put(giant_hand(1, 61, H), (13.4, 0, -84), -9) + put(giant_hand(-1, 71, H), (-13.4, 0, -84), 9); N = []
+    for k in range(9):
+        for s in (1, -1): N += put(prow(g.uniform(11, 21), k * 2 + (s > 0), np.array((1.5, 1.45, 1.35)) * g.uniform(.8, 1.1)), (s * (24 + g.uniform(0, 9)), 0, 34 + k * 8.5 + g.uniform(-2, 2)), s * -26 + g.uniform(-14, 14), g.uniform(-4, 9), g.uniform(-7, 7))
+    out["Prows"] = N; Q = []
+    for k in range(13):
+        for s in (1, -1): Q += skylight((s * (5.4 + g.normal(0, .2)), .35, 34 + k * 5.4), k)
+    for k in range(16): a = k / 16 * 6.283 + .1; Q += skylight((math.sin(a) * 18.4, 1.45, math.cos(a) * 18.4), k)
+    for k in range(9): Q += skylight((-10 + k * 2.5, 2.0, -52.4), k, .5) + skylight((-7 + k * 1.75, 4.0, -55.6), k, .4)
+    out["Lamps"] = Q; D.append(lathe([(10.0, 15.2), (11.4, 15.2), (11.4, 16.6), (10.0, 16.6), (10.0, 15.2)], 24, "stone", W).move((0, 0, -62))); D.append(lathe([(2.4, 0), (1.6, 1.2), (0, 1.6)], 10, "stone", W).move((0, 26.3, -62))); out["Shrine"] = D
     S = []
     for x, z, y in [(-22, 0, -90), (22, 0, 90), (-11, 26, -23), (11, 26, 23)]: S += put(devotee(True, "stone", (1.12, 1.12, 1.14)), (x, .8, z), y)
     out["Praying"] = S; O = []
