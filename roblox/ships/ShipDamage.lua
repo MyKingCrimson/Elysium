@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what hits do to a ship: sections, leaks, fire, sails, weak points, crippled, sinking. Pure rules, no instances.
 -- Dependencies: ShipConfig.
--- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .patch(d, hull, sails, mast), .set(d, hull, sails), .flags(d), .mods(d, out).
+-- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .strain(d, hull, sails, t), .mend(d), .repair(d, share), .patch(d, hull, sails, mast), .set(d, hull, sails), .flags(d), .mods(d, out).
 
 local ShipConfig = require("./ShipConfig")
 local C = ShipConfig.Combat
@@ -158,6 +158,14 @@ function ShipDamage.tick(d: Damage, dt: number, t: number)
 		if d.health > floor then
 			lose(d, min(loss, d.health - floor), t, true)
 		end
+	end
+end
+
+-- Shares of hull and sails lost to working timbers and overdriven canvas. No blow: it neither ends "out of a fight" nor frightens anyone.
+function ShipDamage.strain(d: Damage, hull: number, sails: number, t: number)
+	if not d.sinkingAt then
+		d.sails = max(0, d.sails - d.maxSails * sails)
+		lose(d, d.maxHealth * hull, t, true)
 	end
 end
 

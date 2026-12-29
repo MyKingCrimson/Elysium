@@ -253,6 +253,24 @@ ShipConfig.Combat = {
 	SideHide = 150, -- widest distance at which a volley line is still drawn, in studs of travel (see ShipGunnery.preview)
 }
 
+-- A great whirlpool, as a ship feels it (ShipWhirl). Its water, stream and foam are the sea's numbers.
+ShipConfig.Whirl = {
+	Edge = 2400, Throat = 190, -- the same as the sea's; a smaller whirlpool brings its own `edge`
+	Free = 0.5, -- share of outward course up to which the stream slips along the hull
+	Grab = 44, GrabCalm = 0.55, GrabFoam = 0.9, GrabNear = 620, -- studs/s a ship across the stream is dragged inward, on dark and on white water, at full strength inside GrabNear
+	GrabLoad = 0.35, -- and how much harder with a full hold
+	Shear = 0.35, -- share of the water's own twist that turns her head
+	SlantDark = 0.56, SlantFoam = 0.35, -- outward share of the best course
+	StrainFrom = 520, Strain = 0.008, BraceCut = 0.7, -- share of the hull a second at the brim; what a braced crew saves
+	SailsFrom = 950, SailStrain = 0.006, -- every sail set in there tears a little each second
+	Rings = { { within = 2400 }, { within = 950 }, { within = 500 }, { within = 190 } },
+	Wrecks = { Count = 7, Life = 280, From = 1500, To = 200, Turn = 19000, Radius = 9, Every = 4, Damage = 5.5, From0 = 8 }, -- damage per stud/s of way over From0, on a ship's own way through the water
+	Holds = 0.35, FallKeeps = 0.6, -- share of the hull with which she survives the Falls, and what she keeps of it
+	Shun = 1500, -- studs from the middle at which a captain who is no player turns back
+	CallEvery = 14, -- seconds between two calls of dark water
+	Swallow = 7, -- seconds from the brim until she is out of sight
+}
+
 ShipConfig.Net = {
 	InputHz = 15, StateHz = 10, -- helm inputs up, ship states down
 	SnapStuds = 24, -- a prediction further off than this jumps instead of easing

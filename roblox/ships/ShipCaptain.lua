@@ -1,10 +1,11 @@
 --!strict
 -- Purpose: how an NPC ship sails and fights: comes alongside, holds the range, times the volley on the roll, braces, breaks off.
--- Dependencies: ShipConfig, ShipGunnery.
+-- Dependencies: ShipConfig, ShipGunnery, ShipWhirl.
 -- Public: ShipCaptain.new(world, opts) -> captain(ship, t) for ShipWorld.spawn's `captain`.
 
 local ShipConfig = require("./ShipConfig")
 local ShipGunnery = require("./ShipGunnery")
+local ShipWhirl = require("./ShipWhirl")
 
 local clamp, abs, pi, sqrt = math.clamp, math.abs, math.pi, math.sqrt
 
@@ -57,6 +58,15 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 		end
 		nextThink = t + think
 		local s = ship.state
+		if world.sea.whirl then
+			local r, foam, sx, sz = world.sea.whirl(s.x, s.z, s.t)
+			if r and r < ShipConfig.Whirl.Shun then
+				-- no prize is worth that: she turns and runs for it
+				ship.input.sail, ship.input.brace = 3, false
+				steer(ship, ShipWhirl.course(sx, sz, foam))
+				return
+			end
+		end
 		local foe = prey and world.ships[prey] or nil
 		if not foe or foe.damage.sinkingAt or foe.lashed then
 			foe = pick(ship)

@@ -14,6 +14,7 @@ local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
 local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipPredict = require(Ships:WaitForChild("ShipPredict")) :: any
+local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipView = require(Ships:WaitForChild("ShipView")) :: any
 local ShipCamera = require(Ships:WaitForChild("ShipCamera")) :: any
@@ -45,7 +46,7 @@ ShipClient.company = nil :: any -- CompanyClient, set by ShipBoot
 ShipClient.signing = nil :: any -- MusterClient.signing and .changed, set by ShipBoot
 ShipClient.changed = nil :: any
 
-local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
+local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current }, Sea.whirl)
 local windNow = { x = 0, z = -1, strength = 1 }
 local ships: { [number]: any } = {}
 local pin: { x: number, y: number, z: number, yaw: number, over: boolean?, release: boolean? }? = nil -- where my work holds me, in ship space (feet)
@@ -427,6 +428,25 @@ local function drawHud(now: number)
 	local p, w = ship.predict.pose, wind()
 	local along = -(w.x * math.sin(p.yaw) + w.z * math.cos(p.yaw)) -- 1: it blows where she goes
 	local blow = along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
+	local r, foam = nil, 0
+	if sea.whirl then
+		r, foam = sea.whirl(p.x, p.z, now)
+	end
+	if r then
+		-- in a whirlpool the captain needs two things: is she winning, and what lies under her
+		local w0 = hud.whirl
+		if not w0 or now - w0.at > 3 then
+			w0 = { at = now, r = r, gain = 0 }
+			hud.whirl = w0
+		elseif now - w0.at > 0.5 then
+			w0.gain += ((r - w0.r) / (now - w0.at) - w0.gain) * 0.4
+			w0.at, w0.r = now, r
+		end
+		if left <= 0 and not b then
+			state = w0.gain > 1.5 and "Winning clear" or w0.gain > -1.5 and "Holding her own" or "Losing ground"
+		end
+		blow = foam > 0.5 and "White water" or "Dark water"
+	end
 	local key = set .. state .. blow .. math.round(ship.health)
 	if key == hud.shown then
 		return
@@ -668,6 +688,22 @@ function on.mended(id: number, flags: number, at: number)
 		setFlags(ship, flags, at)
 	end
 end
+-- over the brim of the great whirlpool
+function on.taken(id: number, at: number)
+	local ship = ships[id]
+	if ship then
+		ship.predict:fall(at)
+		if id == mine then
+			ShipClient.leaveHelm()
+			UI.toast("shipSinks", "The brim takes her", "Hold on to anything.", "warn", 6)
+		end
+	end
+end
+function on.wreck(id: number, x: number, z: number)
+	if id == mine then
+		ShipCamera.struck(cam, workspace:GetServerTimeNow(), (ShipSim.toShip(ships[id].predict.pose, x, 0, z)), 0.5)
+	end
+end
 function on.crippled(id: number)
 	local ship = ships[id]
 	if ship then
@@ -714,6 +750,15 @@ end
 
 ---------------------------------------------------------------------- one frame
 
+local function whirlNear(eye: Vector3): any
+	for _, w in Sea.Whirls do
+		if (eye.X - w.x) ^ 2 + (eye.Z - w.z) ^ 2 < Net.Interest ^ 2 then
+			return w
+		end
+	end
+	return nil
+end
+
 local function frame(dt: number)
 	local now = workspace:GetServerTimeNow()
 	frameNo += 1
@@ -753,6 +798,7 @@ local function frame(dt: number)
 	ShipStation.frame(now, dt, mine and ships[mine], helm)
 	ShipHands.frame(now, dt, ships)
 	ShipView.frame(now)
+	ShipView.wrecks(Sea.Whirls and whirlNear(eye) or nil, now)
 	ShipFire.frame(now)
 	drawHud(now)
 end

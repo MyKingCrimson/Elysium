@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .wrecks(whirl?, now), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -10,6 +10,7 @@ local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
 local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -580,6 +581,58 @@ function ShipView.frame(now: number)
 					f.part.Parent = folder
 				end
 			end
+		end
+	end
+end
+
+-- The wrecks that circle in a great whirlpool: broken hulls, half under, turning slowly. One part list per wreck, reused.
+local wrecks: { Model } = {}
+local function brokenHull(i: number): Model
+	local m = Instance.new("Model")
+	m.Name = "Wreck"
+	local dark = Color3.fromHex(ShipConfig.NewWood):Lerp(Theme.Color.Surface, 0.7)
+	local function beam(size: Vector3, at: CFrame)
+		local p = plain(size, dark, "Timber")
+		p.Material, p.CFrame, p.Parent = Enum.Material.WoodPlanks, at, m
+	end
+	local keel = Instance.new("Part")
+	keel.Name, keel.Transparency, keel.Anchored, keel.CanCollide, keel.CanQuery, keel.CanTouch, keel.Size, keel.CFrame, keel.Parent = "Middle", 1, true, false, false, false, Vector3.one, CFrame.identity, m
+	m.PrimaryPart = keel
+	beam(Vector3.new(1.4, 1.6, 26), CFrame.new(0, -2, 0))
+	for k = 1, 5 + i % 3 do -- ribs, the far ones broken short
+		for side = -1, 1, 2 do
+			local long = 9 - (k * 7 + i * 3 + side) % 5
+			beam(Vector3.new(0.9, long, 1.1), CFrame.new(side * 4.4, long * 0.38 - 2, k * 3.6 - 12) * CFrame.Angles(0, 0, -side * 0.45))
+		end
+	end
+	beam(Vector3.new(0.5, 5.5, 15), CFrame.new(-5, 0.6, -3) * CFrame.Angles(0, 0, 0.45))
+	beam(Vector3.new(1.1, 1.1, 24), CFrame.new(3, 2.6, 4) * CFrame.Angles(0.35, 0.5, 0))
+	return m
+end
+function ShipView.wrecks(w: any, now: number)
+	local cam = workspace.CurrentCamera
+	local n = w and ShipConfig.Whirl.Wrecks.Count or 0
+	for i = 1, math.max(n, #wrecks) do
+		local x, z, k, no = 0, 0, 0, 0
+		if i <= n then
+			x, z, k, no = ShipWhirl.wreck(w, i, now)
+		end
+		local seenAt = i <= n and cam and (Vector2.new(cam.CFrame.Position.X, cam.CFrame.Position.Z) - Vector2.new(x, z)).Magnitude < CFG.BoltRange
+		local m = wrecks[i]
+		if seenAt then
+			if not m then
+				m = brokenHull(i)
+				wrecks[i] = m
+			end
+			local sink = 20 * (math.clamp(1 - k * 30, 0, 1) + math.clamp(k * 30 - 29, 0, 1)) -- comes up out of the race, goes down at the brim
+			local y = Sea.height(x, z, now)
+			local gx, gz = Sea.height(x + 9, z, now) - y, Sea.height(x, z + 9, now) - y
+			m:PivotTo(CFrame.new(x, y - sink, z) * CFrame.Angles(gz / 9, 0, -gx / 9) * CFrame.Angles(0, now * 0.11 + no, 0) * CFrame.Angles(0.12, 0, 0.3 * math.sin(no)))
+			if not m.Parent then
+				m.Parent = folder
+			end
+		elseif m and m.Parent then
+			m.Parent = nil
 		end
 	end
 end

@@ -5,6 +5,7 @@ table.insert(NEW, 'ReplicatedStorage.Ships.ShipConfig')
 table.insert(NEW, 'ReplicatedStorage.Ships.ShipSim')
 table.insert(NEW, 'ReplicatedStorage.Ships.ShipGunnery')
 table.insert(NEW, 'ReplicatedStorage.Ships.ShipDamage')
+table.insert(NEW, 'ReplicatedStorage.Ships.ShipWhirl')
 table.insert(NEW, 'ReplicatedStorage.Ships.ShipWorld')
 table.insert(NEW, 'ReplicatedStorage.Ships.ShipCaptain')
 table.insert(NEW, 'ReplicatedStorage.Ships.ShipDeck')
@@ -80,10 +81,11 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 				{ text = "Foe", width = 80, onClick = function() call("Ship", "spawn", { id = id, foe = true }) end },
 			}, 40 + i)
 		end
-		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, BREAK HER MAST, OR MAKE HER WHOLE", {
+		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, BREAK HER MAST, MAKE HER WHOLE, OR LAY HER IN THE GREAT WHIRLPOOL", {
 			{ text = "Hit", width = 80, onClick = function() call("Ship", "hit") end },
 			{ text = "Mast", width = 80, onClick = function() call("Ship", "mast") end },
 			{ text = "Mend", width = 80, onClick = function() call("Ship", "mend") end },
+			{ text = "Whirlpool", width = 100, onClick = function() call("Ship", "whirl") end },
 			{ text = "Clear all", width = 100, onClick = function() call("Ship", "clear") end },
 		}, 49)
 	end

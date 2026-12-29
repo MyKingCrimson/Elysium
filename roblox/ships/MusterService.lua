@@ -190,6 +190,13 @@ function on.spawned(ship)
 	end
 end
 
+on.say = Service.say
+-- Is anybody up there to call out what the water does?
+function on.lookout(ship): boolean
+	local c = crewed[ship.id]
+	return c ~= nil and (c.m.at.watch ~= nil or (ship.hands.count or 0) > 0)
+end
+
 -- Nobody is dropped into the sea because she is tied up or goes home: whoever is aboard stands on the pier.
 function on.removed(ship, why: string)
 	if crewed[ship.id] and (why == "moored" or why == "harbour") then

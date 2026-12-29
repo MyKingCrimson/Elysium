@@ -274,6 +274,24 @@ ShipConfig.Combat = {
 	SideHide = 150, -- widest distance at which a volley line is still drawn, in studs of travel (see ShipGunnery.preview)
 }
 
+-- A great whirlpool, as a ship feels it (ShipWhirl). Its water, stream and foam are the sea's numbers.
+ShipConfig.Whirl = {
+	Edge = 2400, Throat = 190, -- the same as the sea's; a smaller whirlpool brings its own `edge`
+	Free = 0.5, -- share of outward course up to which the stream slips along the hull
+	Grab = 44, GrabCalm = 0.55, GrabFoam = 0.9, GrabNear = 620, -- studs/s a ship across the stream is dragged inward, on dark and on white water, at full strength inside GrabNear
+	GrabLoad = 0.35, -- and how much harder with a full hold
+	Shear = 0.35, -- share of the water's own twist that turns her head
+	SlantDark = 0.56, SlantFoam = 0.35, -- outward share of the best course
+	StrainFrom = 520, Strain = 0.008, BraceCut = 0.7, -- share of the hull a second at the brim; what a braced crew saves
+	SailsFrom = 950, SailStrain = 0.006, -- every sail set in there tears a little each second
+	Rings = { { within = 2400 }, { within = 950 }, { within = 500 }, { within = 190 } },
+	Wrecks = { Count = 7, Life = 280, From = 1500, To = 200, Turn = 19000, Radius = 9, Every = 4, Damage = 5.5, From0 = 8 }, -- damage per stud/s of way over From0, on a ship's own way through the water
+	Holds = 0.35, FallKeeps = 0.6, -- share of the hull with which she survives the Falls, and what she keeps of it
+	Shun = 1500, -- studs from the middle at which a captain who is no player turns back
+	CallEvery = 14, -- seconds between two calls of dark water
+	Swallow = 7, -- seconds from the brim until she is out of sight
+}
+
 ShipConfig.Net = {
 	InputHz = 15, StateHz = 10, -- helm inputs up, ship states down
 	SnapStuds = 24, -- a prediction further off than this jumps instead of easing
@@ -316,6 +334,8 @@ export type Sea = {
 	height: (x: number, z: number, t: number) -> number,
 	ground: (x: number, z: number) -> number,
 	current: ((x: number, z: number, t: number) -> (number, number))?,
+	-- a whirlpool's grip on this hull (ShipWhirl.over): studs/s, and radians/s her head is turned
+	drag: ((x: number, z: number, t: number, fx: number, fz: number, load: number, half: number) -> (number, number, number))?,
 }
 export type Wind = { x: number, z: number, strength: number } -- direction it blows TO, strength 0..1.5
 export type Input = { sail: number, rudder: number, brace: boolean }
@@ -524,6 +544,11 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 		cx, cz = (sea.current :: any)(s.x, s.z, t)
 		cx *= s.aground and 0 or 1
 		cz *= s.aground and 0 or 1
+	end
+	if sea.drag and not s.aground then
+		local gx, gz, twist = (sea.drag :: any)(s.x, s.z, t, fx, fz, mods.load or 0, halfL)
+		cx, cz = cx + gx, cz + gz
+		s.yaw += twist * dt
 	end
 	s.x += (fx * s.u + rx * s.w + cx) * dt
 	s.z += (fz * s.u + rz * s.w + cz) * dt
@@ -747,7 +772,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipDamage', class = 'Module
 --!strict
 -- Purpose: what hits do to a ship: sections, leaks, fire, sails, weak points, crippled, sinking. Pure rules, no instances.
 -- Dependencies: ShipConfig.
--- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .mend(d), .repair(d, share), .patch(d, hull, sails, mast), .set(d, hull, sails), .flags(d), .mods(d, out).
+-- Public: ShipDamage.new(hullId, stats?), .hit(d, hit, t), .weakPoint(d, index, amount, t), .wave(d, slope, bearing, t), .tick(d, dt, t), .strain(d, hull, sails, t), .mend(d), .repair(d, share), .patch(d, hull, sails, mast), .set(d, hull, sails), .flags(d), .mods(d, out).
 
 local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 local C = ShipConfig.Combat
@@ -907,6 +932,14 @@ function ShipDamage.tick(d: Damage, dt: number, t: number)
 	end
 end
 
+-- Shares of hull and sails lost to working timbers and overdriven canvas. No blow: it neither ends "out of a fight" nor frightens anyone.
+function ShipDamage.strain(d: Damage, hull: number, sails: number, t: number)
+	if not d.sinkingAt then
+		d.sails = max(0, d.sails - d.maxSails * sails)
+		lose(d, d.maxHealth * hull, t, true)
+	end
+end
+
 -- Closes the leaks without healing the hull.
 function ShipDamage.mend(d: Damage)
 	for id, share in d.sections do
@@ -993,10 +1026,115 @@ end
 
 return ShipDamage
 ]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWhirl', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: what a great whirlpool does to a ship: it drags a broad side harder, turns her head, strains the hull, floats wrecks at her and swallows her. Pure rules, no instances.
+-- Dependencies: ShipConfig; the water itself (shape, stream, foam) belongs to the sea and comes in as `whirl`.
+-- Public: ShipWhirl.over(sea, whirl) -> sea for ShipSim, .drag, .ring(r), .strain(ship state, r, f, ...), .course(sx, sz, yaw, foam), .steer(...), .wreck(w, i, t), .fate(share, mast).
+--
+-- whirl(x, z, t) -> r, foam, sx, sz, ease; nil outside every whirlpool. r: studs from the
+-- middle. foam: 0 on smooth dark water (weak pull) to 1 on white. sx, sz: the way the stream
+-- runs, a unit vector; the middle lies on its left hand seen from above with z down the page.
+-- ease: the strength of it: 0 at the rim, 1 inside, less while the pull is weaker.
+
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local W = ShipConfig.Whirl
+local clamp, abs, min, max, exp, log, sqrt, sin, cos, pi = math.clamp, math.abs, math.min, math.max, math.exp, math.log, math.sqrt, math.sin, math.cos, math.pi
+
+export type Whirl = (x: number, z: number, t: number) -> (number?, number, number, number, number)
+
+local ShipWhirl = {}
+
+-- Studs a second the hull is dragged inward over and above the stream that carries everything,
+-- and radians a second her head is turned. fx, fz: her bow. load: 0 to 1, how full the hold is.
+function ShipWhirl.drag(r: number, foam: number, sx: number, sz: number, ease: number, fx: number, fz: number, load: number): (number, number, number)
+	local ox, oz = sz, -sx -- outward
+	-- a hull along the radius lies square across the stream: the whole length of her is caught
+	local broad = clamp((abs(fx * ox + fz * oz) - W.Free) / (1 - W.Free), 0, 1)
+	local pull = W.Grab * broad * (2 - broad) * (W.GrabCalm + W.GrabFoam * foam) * min(1, W.GrabNear / r) * ease * (1 + W.GrabLoad * load)
+	return -ox * pull, -oz * pull, 0
+end
+
+-- The sea as a hull feels it. Without a whirlpool in it the sea is handed back as it is.
+function ShipWhirl.over(sea: any, whirl: Whirl?): any
+	if not whirl then
+		return sea
+	end
+	local current = sea.current
+	return {
+		height = sea.height, ground = sea.ground, current = current, whirl = whirl,
+		drag = function(x: number, z: number, t: number, fx: number, fz: number, load: number, half: number): (number, number, number)
+			local r, foam, sx, sz, ease = whirl(x, z, t)
+			if not r then
+				return 0, 0, 0
+			end
+			local dx, dz = ShipWhirl.drag(r, foam, sx, sz, ease, fx, fz, load)
+			-- the stream runs faster at the end nearer the middle, and that turns her
+			local ax, az = current(x + fx * half, z + fz * half, t)
+			local bx, bz = current(x - fx * half, z - fz * half, t)
+			return dx, dz, -((ax - bx) * -fz + (az - bz) * fx) / (2 * half) * W.Shear
+		end,
+	}
+end
+
+-- 0 outside, then one more for each ring further in. The last is the throat.
+function ShipWhirl.ring(r: number?): number
+	if not r then
+		return 0
+	end
+	local n = 0
+	for _, ring in W.Rings do
+		if r < ring.within then
+			n += 1
+		end
+	end
+	return n
+end
+
+-- Shares of the hull and of the sails lost in one second. sail: the stage set, brace: 0 to 1.
+function ShipWhirl.strain(r: number, foam: number, broad: number, sail: number, brace: number): (number, number)
+	local deep = clamp((W.StrainFrom - r) / (W.StrainFrom - W.Throat), 0, 1)
+	local hull = W.Strain * deep * (0.4 + 0.8 * foam) * (0.5 + broad) * (1 - W.BraceCut * brace)
+	local sails = r < W.SailsFrom and max(0, sail - 3) * W.SailStrain or 0
+	return hull, sails
+end
+
+-- The course that gains most: out, but slanting with the stream; more so on white water.
+function ShipWhirl.course(sx: number, sz: number, foam: number): number
+	local out = foam > 0.5 and W.SlantFoam or W.SlantDark
+	local with = sqrt(1 - out * out)
+	return math.atan2(-(sz * out + sx * with), -(-sx * out + sz * with))
+end
+
+-- Where wreck i drifts at time t: in from the race to the throat along the stream. One formula, so nobody has to send it.
+-- Returns x, z, how old it is (0 to 1), and its number, which changes when a new one comes.
+function ShipWhirl.wreck(w: { x: number, z: number }, i: number, t: number): (number, number, number, number)
+	local d = W.Wrecks
+	local at = t / d.Life + (i - 1) / d.Count
+	local no = math.floor(at)
+	local k = at - no
+	local shrink = log(d.From / d.To) / d.Life
+	local r = d.From * exp(-shrink * k * d.Life)
+	local start = (no * d.Count + i) * 2.399 -- the golden angle: never two on one line
+	local a = start + d.Turn / (2 * shrink) * (1 / (r * r) - 1 / (d.From * d.From))
+	return w.x + r * cos(a), w.z + r * sin(a), k, no * d.Count + i
+end
+
+-- Over the edge: does ship and crew arrive together, and how does she look?
+function ShipWhirl.fate(share: number): (boolean, number)
+	return share > W.Holds, share * W.FallKeeps
+end
+
+function ShipWhirl.near(a: number, b: number): number
+	return (a - b + pi) % (2 * pi) - pi
+end
+
+return ShipWhirl
+]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWorld', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
--- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
+-- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage, ShipWhirl; a sea, a wind and an event sink are passed in.
 -- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :patch, :refit, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
@@ -1006,8 +1144,9 @@ local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
 local ShipGunnery = require(script.Parent:WaitForChild("ShipGunnery")) :: any
 local ShipDamage = require(script.Parent:WaitForChild("ShipDamage")) :: any
+local ShipWhirl = require(script.Parent:WaitForChild("ShipWhirl")) :: any
 
-local Combat, Net, Sim = ShipConfig.Combat, ShipConfig.Net, ShipConfig.Sim
+local Combat, Net, Sim, Maelstrom = ShipConfig.Combat, ShipConfig.Net, ShipConfig.Sim, ShipConfig.Whirl
 local clamp, abs, sqrt, min, max = math.clamp, math.abs, math.sqrt, math.min, math.max
 
 export type Who = any -- a Player on the server, a plain name offline
@@ -1017,6 +1156,8 @@ export type Ship = {
 	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
 	still: boolean, lashed: number?, base: { [string]: number }, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, firedAt: number, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
 	boons: { [string]: number }?, lit: number?, -- noise a burning lantern adds
+	ring: number?, calledAt: number?, foamy: boolean?, wreckAt: number?, -- in a whirlpool: how far in, the last call of dark water, white water under her, the last wreck she met
+	gone: number?, -- over the brim since then
 	fit: { string }, -- fitted parts, for those who draw her
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
 	posts: { [string]: Who }?, -- batteries a player holds: only that player looses them
@@ -1033,6 +1174,7 @@ local LONGEST = 5 -- seconds a bolt lives if it meets nothing
 
 function ShipWorld.new(sea: ShipSim.Sea, wind: () -> ShipSim.Wind, emit: (name: string, ...any) -> ()): World
 	return setmetatable({ sea = sea, wind = wind, emit = emit, ships = {}, shots = {}, nextId = 1, t = nil,
+		whirls = nil, -- optional (x, z) -> { x, z }: the middle of the whirlpool a place lies in, for its wrecks
 		meets = nil, -- optional (shot, t0, t1, fromId) -> boolean: something that is no ship, such as a leviathan, stopped the bolt
 	}, ShipWorld)
 end
@@ -1124,7 +1266,7 @@ function ShipWorld.setHelm(self: World, id: number, who: Who?): (boolean, string
 		ship.input.rudder, ship.input.brace = 0, false -- the sails stay as they are; the wheel comes back to the middle
 		return true, nil
 	end
-	if ship.damage.sinkingAt then
+	if ship.damage.sinkingAt or ship.gone then
 		return false, "sinking"
 	end
 	if ship.helm and ship.helm ~= who then
@@ -1181,7 +1323,7 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	elseif who and not gunner and ship.helm ~= who then
 		return nil, "not at the wheel"
 	end
-	if ship.damage.sinkingAt or ship.lashed or ship.damage.crippled and not ship.owner then
+	if ship.damage.sinkingAt or ship.gone or ship.lashed or ship.damage.crippled and not ship.owner then
 		return nil, "out of the fight"
 	end
 	if ship.input.brace then
@@ -1396,8 +1538,69 @@ local function tow(self: World, ship: Ship, dt: number)
 	end
 end
 
+-- A great whirlpool: rings and dark water to call out, a hull that works itself loose, wrecks in the stream, and the brim.
+local function inWhirl(self: World, ship: Ship, dt: number)
+	local s = ship.state
+	local r, foam, sx, sz = self.sea.whirl(s.x, s.z, s.t)
+	local ring, was = ShipWhirl.ring(r), ship.ring or 0
+	if ring ~= was then
+		ship.ring = ring
+		self.emit("ring", ship, ring, was)
+	end
+	if ring == 0 then
+		return
+	end
+	if ring == #Maelstrom.Rings then
+		ship.gone = s.t
+		self:setHelm(ship.id, nil)
+		self:unlash(ship.id)
+		self:untether(ship.id, false)
+		self.emit("taken", ship, ShipWhirl.fate(ship.damage.health / ship.damage.maxHealth))
+		return
+	end
+	local white = foam > 0.5
+	if ship.foamy and not white and ring > 1 and s.t - (ship.calledAt or -100) > Maelstrom.CallEvery then
+		ship.calledAt = s.t
+		self.emit("lull", ship)
+	end
+	ship.foamy = white
+	local fx, fz = ShipSim.forward(s.yaw)
+	local hull, sails = ShipWhirl.strain(r :: number, foam, abs(fx * sz - fz * sx), s.sail, s.brace * (ship.hands.brace or 1))
+	if hull > 0 or sails > 0 then
+		ShipDamage.strain(ship.damage, hull * dt, sails * dt, s.t)
+	end
+	local w = self.whirls and self.whirls(s.x, s.z)
+	local d = Maelstrom.Wrecks
+	if w and s.t - (ship.wreckAt or -100) > d.Every then
+		local body = ShipConfig.hull(ship.hull)
+		for i = 1, d.Count do
+			local x, z = ShipWhirl.wreck(w, i, s.t)
+			for c = 1, 3 do
+				local along = (c - 2) * body.length * 0.33
+				local ox, oz = x - s.x - fx * along, z - s.z - fz * along
+				local reach = d.Radius + body.beam * 0.52
+				if ox * ox + oz * oz < reach * reach then
+					ship.wreckAt = s.t
+					local way = sqrt(s.u * s.u + s.w * s.w)
+					local taken = hurt(self, ship, { amount = max(4, way - d.From0) * d.Damage, kind = "ram", side = math.sign(ox * -fz + oz * fx), section = c == 1 and "stern" or c == 3 and "bow" or nil }, nil)
+					s.u *= 0.55
+					self.emit("wreck", ship, taken, x, z)
+					return
+				end
+			end
+		end
+	end
+end
+
 local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	local s, d = ship.state, ship.damage
+	if ship.gone then
+		s.t += dt -- down the wall of water: nobody steers and nothing floats
+		s.u *= 1 - dt
+		s.y -= 30 * dt * min(s.t - ship.gone, 3)
+		s.pitch = max(s.pitch - 0.25 * dt, -0.8)
+		return
+	end
 	if ship.captain and not d.sinkingAt and not d.crippled then
 		ship.captain(ship, s.t)
 	end
@@ -1439,9 +1642,15 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	ShipSim.step(s, ship.input, self.sea, wind, dt)
 	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
 	ShipDamage.tick(d, dt, s.t)
+	if self.sea.whirl then
+		inWhirl(self, ship, dt)
+		if ship.gone then
+			return
+		end
+	end
 
-	-- a breaking wave square on the side
-	if s.t - ship.waveAt > 3 then
+	-- a breaking wave square on the side; in the race it is the strain that counts, or the wall of water itself would pass for a wave
+	if s.t - ship.waveAt > 3 and (ship.ring or 0) < 2 then
 		local hull = ShipConfig.hull(ship.hull)
 		local fx, fz = ShipSim.forward(s.yaw)
 		local r = hull.beam
@@ -1485,7 +1694,7 @@ function ShipWorld.step(self: World, now: number): number
 		flyShots(self, self.t, self.t + dt)
 		for id, a in self.ships do
 			for id2, b in self.ships do
-				if id2 > id and not a.damage.sinkingAt and not b.damage.sinkingAt then
+				if id2 > id and not a.damage.sinkingAt and not b.damage.sinkingAt and not a.gone and not b.gone then
 					touch(self, a, b)
 				end
 			end
@@ -1493,7 +1702,9 @@ function ShipWorld.step(self: World, now: number): number
 		self.t += dt
 		for id, ship in self.ships do
 			local d = ship.damage
-			if d.sinkingAt and self.t - d.sinkingAt > Combat.SinkTime then
+			if ship.gone and self.t - ship.gone > Maelstrom.Swallow then
+				self:remove(id, "swallowed")
+			elseif d.sinkingAt and self.t - d.sinkingAt > Combat.SinkTime then
 				self:remove(id, "sunk")
 			elseif ship.left and self.t - max(ship.left, d.lastHit) > Combat.CombatHold and (if ship.keep then self.t > ship.keep else not ship.helm) then
 				self:remove(id, "harbour")
@@ -1722,11 +1933,12 @@ return ShipWorld
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipCaptain', class = 'ModuleScript', source = [=[
 --!strict
 -- Purpose: how an NPC ship sails and fights: comes alongside, holds the range, times the volley on the roll, braces, breaks off.
--- Dependencies: ShipConfig, ShipGunnery.
+-- Dependencies: ShipConfig, ShipGunnery, ShipWhirl.
 -- Public: ShipCaptain.new(world, opts) -> captain(ship, t) for ShipWorld.spawn's `captain`.
 
 local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 local ShipGunnery = require(script.Parent:WaitForChild("ShipGunnery")) :: any
+local ShipWhirl = require(script.Parent:WaitForChild("ShipWhirl")) :: any
 
 local clamp, abs, pi, sqrt = math.clamp, math.abs, math.pi, math.sqrt
 
@@ -1779,6 +1991,15 @@ function ShipCaptain.new(world: any, opts: Opts?): (any, number) -> ()
 		end
 		nextThink = t + think
 		local s = ship.state
+		if world.sea.whirl then
+			local r, foam, sx, sz = world.sea.whirl(s.x, s.z, s.t)
+			if r and r < ShipConfig.Whirl.Shun then
+				-- no prize is worth that: she turns and runs for it
+				ship.input.sail, ship.input.brace = 3, false
+				steer(ship, ShipWhirl.course(sx, sz, foam))
+				return
+			end
+		end
 		local foe = prey and world.ships[prey] or nil
 		if not foe or foe.damage.sinkingAt or foe.lashed then
 			foe = pick(ship)
@@ -1946,7 +2167,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipPredict', class = 'Modul
 --!strict
 -- Purpose: the helm's own copy of the ship: moves at once, takes the server's word, never jumps for the eye.
 -- Dependencies: ShipConfig, ShipSim.
--- Public: ShipPredict.new(state, sea, wind), :steer(input), :frame(now, dt) -> pose, :server(packed, mods, inputLag).
+-- Public: ShipPredict.new(state, sea, wind), :steer(input), :frame(now, dt) -> pose, :server(packed, mods, inputLag), :fall(at).
 --
 -- The server's state is older than ours by half a round trip. We start again from
 -- it, replay our own inputs up to now (5 to 10 steps of about 8 microseconds), and
@@ -1998,6 +2219,12 @@ end
 -- Once per drawn frame. The pose lies between two steps, so 144 Hz screens see smooth motion from a 30 Hz sim.
 function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 	local s = self.sim
+	if self.gone then -- over the brim of a whirlpool: she falls, nothing carries her
+		local k = math.max(now - self.gone, 0)
+		self.pose.y = self.fellFrom - (k < 3 and 15 * k * k or 135 + 90 * (k - 3))
+		self.pose.pitch = math.max(self.pose.pitch - 0.25 * dt, -0.8)
+		return self.pose
+	end
 	local n = 0
 	while s.t < now and n < ShipConfig.Sim.MaxSteps do
 		local k = key(s.t)
@@ -2015,8 +2242,15 @@ function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 	return pose
 end
 
+function ShipPredict.fall(self: Predict, at: number)
+	self.gone, self.fellFrom = at, self.pose.y
+end
+
 -- The server's word. `lag`: seconds its input was behind ours when it wrote this state.
 function ShipPredict.server(self: Predict, packed: { number }, mods: any?, lag: number?)
+	if self.gone then
+		return
+	end
 	local s = self.sim
 	local now = s.t
 	if mods then
@@ -3391,7 +3625,7 @@ table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipView', class = 'ModuleSc
 --!strict
 -- Purpose: draws one ship: the hull's meshes or a plain stand-in, sails that fill, tear and furl, the mast that breaks, bolts in the air, the aiming line, spray.
 -- Dependencies: ReplicatedStorage.ShipMeshes (one Model per hull, <hull>Fits with the parts one can fit, a SurfaceAppearance "Pale" for dyed cloth; see roblox/ships/README.md), ShipConfig, ShipSim, ShipGunnery, ShipDeck, ObjectPool, ElysiumTheme.
--- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .setQuality(level).
+-- Public: ShipView.new(id, hullId) -> view; view:pose(pose, sim, now), view:creak(at?), view:mastDown(side, at), view:mastUp(), view:cutLoose(at), view:tear(share), view:fit(ids), view:lantern(lit), view:planks(planks, holes), view:clear(eye?, dt), view:destroy(); ShipView.volley(shots), .frame(now), .aim(points, n), .hideAim(), .burst(kind, position), .wrecks(whirl?, now), .setQuality(level).
 
 local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
@@ -3400,6 +3634,7 @@ local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
 local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
@@ -3974,6 +4209,58 @@ function ShipView.frame(now: number)
 	end
 end
 
+-- The wrecks that circle in a great whirlpool: broken hulls, half under, turning slowly. One part list per wreck, reused.
+local wrecks: { Model } = {}
+local function brokenHull(i: number): Model
+	local m = Instance.new("Model")
+	m.Name = "Wreck"
+	local dark = Color3.fromHex(ShipConfig.NewWood):Lerp(Theme.Color.Surface, 0.7)
+	local function beam(size: Vector3, at: CFrame)
+		local p = plain(size, dark, "Timber")
+		p.Material, p.CFrame, p.Parent = Enum.Material.WoodPlanks, at, m
+	end
+	local keel = Instance.new("Part")
+	keel.Name, keel.Transparency, keel.Anchored, keel.CanCollide, keel.CanQuery, keel.CanTouch, keel.Size, keel.CFrame, keel.Parent = "Middle", 1, true, false, false, false, Vector3.one, CFrame.identity, m
+	m.PrimaryPart = keel
+	beam(Vector3.new(1.4, 1.6, 26), CFrame.new(0, -2, 0))
+	for k = 1, 5 + i % 3 do -- ribs, the far ones broken short
+		for side = -1, 1, 2 do
+			local long = 9 - (k * 7 + i * 3 + side) % 5
+			beam(Vector3.new(0.9, long, 1.1), CFrame.new(side * 4.4, long * 0.38 - 2, k * 3.6 - 12) * CFrame.Angles(0, 0, -side * 0.45))
+		end
+	end
+	beam(Vector3.new(0.5, 5.5, 15), CFrame.new(-5, 0.6, -3) * CFrame.Angles(0, 0, 0.45))
+	beam(Vector3.new(1.1, 1.1, 24), CFrame.new(3, 2.6, 4) * CFrame.Angles(0.35, 0.5, 0))
+	return m
+end
+function ShipView.wrecks(w: any, now: number)
+	local cam = workspace.CurrentCamera
+	local n = w and ShipConfig.Whirl.Wrecks.Count or 0
+	for i = 1, math.max(n, #wrecks) do
+		local x, z, k, no = 0, 0, 0, 0
+		if i <= n then
+			x, z, k, no = ShipWhirl.wreck(w, i, now)
+		end
+		local seenAt = i <= n and cam and (Vector2.new(cam.CFrame.Position.X, cam.CFrame.Position.Z) - Vector2.new(x, z)).Magnitude < CFG.BoltRange
+		local m = wrecks[i]
+		if seenAt then
+			if not m then
+				m = brokenHull(i)
+				wrecks[i] = m
+			end
+			local sink = 20 * (math.clamp(1 - k * 30, 0, 1) + math.clamp(k * 30 - 29, 0, 1)) -- comes up out of the race, goes down at the brim
+			local y = Sea.height(x, z, now)
+			local gx, gz = Sea.height(x + 9, z, now) - y, Sea.height(x, z + 9, now) - y
+			m:PivotTo(CFrame.new(x, y - sink, z) * CFrame.Angles(gz / 9, 0, -gx / 9) * CFrame.Angles(0, now * 0.11 + no, 0) * CFrame.Angles(0.12, 0, 0.3 * math.sin(no)))
+			if not m.Parent then
+				m.Parent = folder
+			end
+		elseif m and m.Parent then
+			m.Parent = nil
+		end
+	end
+end
+
 local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local LOOK: { [string]: { color: string, picture: string?, size: number, speed: number, life: number } } = {
 	splash = { color = "Ink", picture = SMOKE, size = 5, speed = 46, life = 1.5 },
@@ -4048,6 +4335,7 @@ local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(Ships:WaitForChild("ShipSim")) :: any
 local ShipGunnery = require(Ships:WaitForChild("ShipGunnery")) :: any
 local ShipPredict = require(Ships:WaitForChild("ShipPredict")) :: any
+local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipView = require(Ships:WaitForChild("ShipView")) :: any
 local ShipCamera = require(Ships:WaitForChild("ShipCamera")) :: any
@@ -4079,7 +4367,7 @@ ShipClient.company = nil :: any -- CompanyClient, set by ShipBoot
 ShipClient.signing = nil :: any -- MusterClient.signing and .changed, set by ShipBoot
 ShipClient.changed = nil :: any
 
-local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
+local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current }, Sea.whirl)
 local windNow = { x = 0, z = -1, strength = 1 }
 local ships: { [number]: any } = {}
 local pin: { x: number, y: number, z: number, yaw: number, over: boolean?, release: boolean? }? = nil -- where my work holds me, in ship space (feet)
@@ -4461,6 +4749,25 @@ local function drawHud(now: number)
 	local p, w = ship.predict.pose, wind()
 	local along = -(w.x * math.sin(p.yaw) + w.z * math.cos(p.yaw)) -- 1: it blows where she goes
 	local blow = along > 0.6 and "Wind behind" or along > -0.35 and "Wind on the beam" or "Into the wind"
+	local r, foam = nil, 0
+	if sea.whirl then
+		r, foam = sea.whirl(p.x, p.z, now)
+	end
+	if r then
+		-- in a whirlpool the captain needs two things: is she winning, and what lies under her
+		local w0 = hud.whirl
+		if not w0 or now - w0.at > 3 then
+			w0 = { at = now, r = r, gain = 0 }
+			hud.whirl = w0
+		elseif now - w0.at > 0.5 then
+			w0.gain += ((r - w0.r) / (now - w0.at) - w0.gain) * 0.4
+			w0.at, w0.r = now, r
+		end
+		if left <= 0 and not b then
+			state = w0.gain > 1.5 and "Winning clear" or w0.gain > -1.5 and "Holding her own" or "Losing ground"
+		end
+		blow = foam > 0.5 and "White water" or "Dark water"
+	end
 	local key = set .. state .. blow .. math.round(ship.health)
 	if key == hud.shown then
 		return
@@ -4702,6 +5009,22 @@ function on.mended(id: number, flags: number, at: number)
 		setFlags(ship, flags, at)
 	end
 end
+-- over the brim of the great whirlpool
+function on.taken(id: number, at: number)
+	local ship = ships[id]
+	if ship then
+		ship.predict:fall(at)
+		if id == mine then
+			ShipClient.leaveHelm()
+			UI.toast("shipSinks", "The brim takes her", "Hold on to anything.", "warn", 6)
+		end
+	end
+end
+function on.wreck(id: number, x: number, z: number)
+	if id == mine then
+		ShipCamera.struck(cam, workspace:GetServerTimeNow(), (ShipSim.toShip(ships[id].predict.pose, x, 0, z)), 0.5)
+	end
+end
 function on.crippled(id: number)
 	local ship = ships[id]
 	if ship then
@@ -4748,6 +5071,15 @@ end
 
 ---------------------------------------------------------------------- one frame
 
+local function whirlNear(eye: Vector3): any
+	for _, w in Sea.Whirls do
+		if (eye.X - w.x) ^ 2 + (eye.Z - w.z) ^ 2 < Net.Interest ^ 2 then
+			return w
+		end
+	end
+	return nil
+end
+
 local function frame(dt: number)
 	local now = workspace:GetServerTimeNow()
 	frameNo += 1
@@ -4787,6 +5119,7 @@ local function frame(dt: number)
 	ShipStation.frame(now, dt, mine and ships[mine], helm)
 	ShipHands.frame(now, dt, ships)
 	ShipView.frame(now)
+	ShipView.wrecks(Sea.Whirls and whirlNear(eye) or nil, now)
 	ShipFire.frame(now)
 	drawHud(now)
 end
@@ -8286,7 +8619,7 @@ table.insert(NEW, { path = 'ServerScriptService.ShipService', class = 'ModuleScr
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -8302,6 +8635,7 @@ local ShipWorld = require(Ships:WaitForChild("ShipWorld")) :: any
 local ShipCaptain = require(Ships:WaitForChild("ShipCaptain")) :: any
 local ShipDamage = require(Ships:WaitForChild("ShipDamage")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 
 local Net = ShipConfig.Net
@@ -8319,7 +8653,10 @@ ShipService.company = {} :: { [string]: (...any) -> any }
 -- MusterService does the same for a crew of players: spawned, removed, mayHelm, helm, rider, left, back, loose, fired, orders.
 ShipService.muster = {} :: { [string]: (...any) -> ...any }
 
-local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
+-- The place a whirlpool leads to puts `taken` in here. While it is empty the ship is lost and the sea gives the crew back.
+ShipService.whirl = {} :: { [string]: (...any) -> any }
+
+local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current }, Sea.whirl)
 local windNow = { x = 0, z = -1, strength = 1 }
 local world: any
 local remotes: { [string]: any } = {}
@@ -8327,6 +8664,7 @@ local aboard: { [Player]: { ship: number, x: number, y: number, z: number, at: n
 local budget: { [Player]: { left: number, at: number } } = {}
 local stamp: { [number]: number } = {} -- ship id -> how old the helm's last input was on arrival
 local lastHitBy: { [number]: number } = {}
+local whirlAt: (number, number) -> any
 
 -- The prevailing wind is the same number on every machine (attributes set by WeatherService); gusts are only for the eye.
 local function wind(): any
@@ -8425,7 +8763,9 @@ function on.spawned(ship)
 	remotes.Event:FireAllClients("spawned", describe(ship))
 	muster("spawned", ship)
 end
+local giveBack: (any) -> () -- below, with the whirlpool
 function on.removed(ship, why)
+	giveBack(ship)
 	muster("removed", ship, why)
 	company("removed", ship, why)
 	stamp[ship.id], lastHitBy[ship.id] = nil, nil
@@ -8478,6 +8818,66 @@ function on.tethered(ship, target)
 end
 function on.untethered(ship, target, cut)
 	tell(ship, "untethered", ship.id, target, cut)
+end
+-- what the lookout and the hands call out in a great whirlpool: { title, text }, by how far in she is
+local CALLS = {
+	{ "The water runs one way", "Birds, foam and driftwood, all to the same side. Something ahead is drinking the sea." },
+	{ "She's in the race", "Never show the stream her side. Slant out along it, with every sail that holds." },
+	{ "Black water", "Her timbers are working. Brace on the white, gain on the dark." },
+}
+local function call(ship, title: string, text: string, warn: boolean?)
+	if ShipService.muster.say then
+		ShipService.muster.say(ship, title, text, warn)
+	end
+end
+function on.ring(ship, ring, was)
+	if ring > was and CALLS[ring] then
+		call(ship, CALLS[ring][1], CALLS[ring][2], ring > 1)
+	elseif ring == 0 then
+		call(ship, "Clear of it", "The stream lets go of her. Look to her seams.")
+	end
+end
+function on.lull(ship)
+	if ShipService.muster.lookout and ShipService.muster.lookout(ship) then
+		call(ship, "Dark water", "The pull slackens. Gain what you can.")
+	end
+end
+function on.wreck(ship, _taken, x, z)
+	tell(ship, "wreck", ship.id, x, z)
+end
+local lostCrew: { [number]: { Player } } = {}
+function on.taken(ship, whole, keeps)
+	local players = {}
+	for player, a in aboard do
+		if a.ship == ship.id then
+			table.insert(players, player)
+		end
+	end
+	tell(ship, "taken", ship.id, ship.gone)
+	if ShipService.whirl.taken and ShipService.whirl.taken(ship, players, whole, keeps) then
+		return
+	end
+	lostCrew[ship.id] = players
+	company("sunk", ship)
+	sunk:Fire(ship.id, ship.hull, ship.state.x, ship.state.z, lastHitBy[ship.id])
+end
+-- Nobody drowns by the brim alone: the crew comes up outside the stream, in open water, with what they carry.
+function giveBack(ship)
+	local players = lostCrew[ship.id]
+	lostCrew[ship.id] = nil
+	local w = players and world.whirls(ship.state.x, ship.state.z)
+	if not players or not w then
+		return
+	end
+	local a = math.atan2(ship.state.z - w.z, ship.state.x - w.x)
+	local far = (w.edge or ShipConfig.Whirl.Edge) + 80
+	for i, player in players do
+		if player.Parent and player.Character and rootOf(player) then
+			local b = a + i * 0.005
+			local x, z = w.x + far * math.cos(b), w.z + far * math.sin(b)
+			player.Character:PivotTo(CFrame.new(x, Sea.height(x, z, ship.state.t) + 2, z))
+		end
+	end
 end
 function on.lashed(a, b)
 	tell(a, "lashed", a.id, b.id)
@@ -8919,6 +9319,17 @@ local function openWater(cx: number, cz: number, hull: any, t: number): (number?
 	return bestRun, bestX, bestZ, bestYaw
 end
 
+-- The whirlpool a place lies in: the sea's own list, { { x, z, edge? } }.
+function whirlAt(x: number, z: number): any
+	for _, w in Sea.Whirls or {} do
+		local dx, dz = x - w.x, z - w.z
+		if dx * dx + dz * dz < (w.edge or ShipConfig.Whirl.Edge) ^ 2 then
+			return w
+		end
+	end
+	return nil
+end
+
 local function setSail(player: Player, root: BasePart, id: string): any
 	local hull, t = ShipConfig.hull(id), workspace:GetServerTimeNow()
 	local run, x, z, yaw = openWater(root.Position.X, root.Position.Z, hull, t)
@@ -8946,7 +9357,7 @@ local function setSail(player: Player, root: BasePart, id: string): any
 	return { ok = true, msg = hull.name .. ": you are aboard. Press E at the wheel, then make sail." }
 end
 
--- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "sail" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list
+-- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "sail" | "whirl" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list
 local function admin(op: string, player: Player, args: any): any
 	if op == "catalog" then
 		local list = {}
@@ -9004,6 +9415,17 @@ local function admin(op: string, player: Player, args: any): any
 		local d = ship.damage
 		world:strike(ship.id, { amount = 1, sail = d.sails, kind = "tail", x = p.X, y = p.Y, z = p.Z })
 		return { ok = true, msg = d.crippled and "She is already dead in the water." or "Her main mast comes down." }
+	elseif op == "whirl" then
+		-- on the stream, 1,100 studs from the middle, with way on her
+		local w = Sea.Whirls and Sea.Whirls[1]
+		if not w then
+			return { ok = false, msg = "There is no whirlpool in this sea yet." }
+		end
+		local s = ship.state
+		s.x, s.z = w.x + 1100, w.z
+		s.yaw, s.pitch, s.roll, s.r, s.w = math.pi, 0, 0, 0, 0
+		s.y, s.u, s.vy = Sea.height(s.x, s.z, s.t), 25, 0
+		return { ok = true, msg = "She lies in the great whirlpool. Good luck." }
 	elseif op == "mend" then
 		world:repair(ship.id, 1)
 		return { ok = true, msg = "She is whole again." }
@@ -9029,6 +9451,7 @@ function ShipService.start()
 		end
 	end)
 	world.meets = meets
+	world.whirls = whirlAt
 	watchZones()
 	watchFavour()
 	remotes.Ask.OnServerEvent:Connect(onAsk)
@@ -9253,6 +9676,13 @@ function on.spawned(ship)
 		crewed[ship.id] = { m = Muster.new(ship.owner.UserId, ship.owner.DisplayName), trim = 1, haulAt = now + R.Haul[1], seen = {}, called = {}, water = {} }
 		ship.crew[ship.owner] = true
 	end
+end
+
+on.say = Service.say
+-- Is anybody up there to call out what the water does?
+function on.lookout(ship): boolean
+	local c = crewed[ship.id]
+	return c ~= nil and (c.m.at.watch ~= nil or (ship.hands.count or 0) > 0)
 end
 
 -- Nobody is dropped into the sea because she is tied up or goes home: whoever is aboard stands on the pier.
@@ -10828,10 +11258,11 @@ table.insert(PATCHES, { path = 'StarterPlayer.StarterPlayerScripts.AdminClient',
 				{ text = "Foe", width = 80, onClick = function() call("Ship", "spawn", { id = id, foe = true }) end },
 			}, 40 + i)
 		end
-		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, BREAK HER MAST, OR MAKE HER WHOLE", {
+		row(tl, "Ship under my feet", nil, "TAKE A QUARTER OF HER HULL, BREAK HER MAST, MAKE HER WHOLE, OR LAY HER IN THE GREAT WHIRLPOOL", {
 			{ text = "Hit", width = 80, onClick = function() call("Ship", "hit") end },
 			{ text = "Mast", width = 80, onClick = function() call("Ship", "mast") end },
 			{ text = "Mend", width = 80, onClick = function() call("Ship", "mend") end },
+			{ text = "Whirlpool", width = 100, onClick = function() call("Ship", "whirl") end },
 			{ text = "Clear all", width = 100, onClick = function() call("Ship", "clear") end },
 		}, 49)
 	end

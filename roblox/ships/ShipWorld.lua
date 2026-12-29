@@ -1,6 +1,6 @@
 --!strict
 -- Purpose: every ship on the sea and what they do to each other: helm, volleys, hits, rams, waves, boarding, sinking. The rules, no instances.
--- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage; a sea, a wind and an event sink are passed in.
+-- Dependencies: ShipConfig, ShipSim, ShipGunnery, ShipDamage, ShipWhirl; a sea, a wind and an event sink are passed in.
 -- Public: ShipWorld.new(sea, wind, emit) with :spawn, :remove, :setHelm, :input, :fire, :step, :near, :damage, :push, :hold, :release, :repair, :patch, :refit, :tether, :untether, :lash, :claim, :unlash, :ownerLeft, :ownerBack.
 --
 -- ShipService (server) is a thin shell round this file. It has no Roblox calls, so
@@ -10,8 +10,9 @@ local ShipConfig = require("./ShipConfig")
 local ShipSim = require("./ShipSim")
 local ShipGunnery = require("./ShipGunnery")
 local ShipDamage = require("./ShipDamage")
+local ShipWhirl = require("./ShipWhirl")
 
-local Combat, Net, Sim = ShipConfig.Combat, ShipConfig.Net, ShipConfig.Sim
+local Combat, Net, Sim, Maelstrom = ShipConfig.Combat, ShipConfig.Net, ShipConfig.Sim, ShipConfig.Whirl
 local clamp, abs, sqrt, min, max = math.clamp, math.abs, math.sqrt, math.min, math.max
 
 export type Who = any -- a Player on the server, a plain name offline
@@ -21,6 +22,8 @@ export type Ship = {
 	input: ShipSim.Input, ready: { [string]: number }, holds: { [any]: { slow: number, till: number } },
 	still: boolean, lashed: number?, base: { [string]: number }, line: { to: any, pull: () -> number, where: () -> (number?, number?), till: number }?, firedAt: number, ramAt: number, waveAt: number, left: number?, stats: { [string]: number },
 	boons: { [string]: number }?, lit: number?, -- noise a burning lantern adds
+	ring: number?, calledAt: number?, foamy: boolean?, wreckAt: number?, -- in a whirlpool: how far in, the last call of dark water, white water under her, the last wreck she met
+	gone: number?, -- over the brim since then
 	fit: { string }, -- fitted parts, for those who draw her
 	hands: { [string]: number }, -- what the state of the crew does just now (Company.crew)
 	posts: { [string]: Who }?, -- batteries a player holds: only that player looses them
@@ -37,6 +40,7 @@ local LONGEST = 5 -- seconds a bolt lives if it meets nothing
 
 function ShipWorld.new(sea: ShipSim.Sea, wind: () -> ShipSim.Wind, emit: (name: string, ...any) -> ()): World
 	return setmetatable({ sea = sea, wind = wind, emit = emit, ships = {}, shots = {}, nextId = 1, t = nil,
+		whirls = nil, -- optional (x, z) -> { x, z }: the middle of the whirlpool a place lies in, for its wrecks
 		meets = nil, -- optional (shot, t0, t1, fromId) -> boolean: something that is no ship, such as a leviathan, stopped the bolt
 	}, ShipWorld)
 end
@@ -128,7 +132,7 @@ function ShipWorld.setHelm(self: World, id: number, who: Who?): (boolean, string
 		ship.input.rudder, ship.input.brace = 0, false -- the sails stay as they are; the wheel comes back to the middle
 		return true, nil
 	end
-	if ship.damage.sinkingAt then
+	if ship.damage.sinkingAt or ship.gone then
 		return false, "sinking"
 	end
 	if ship.helm and ship.helm ~= who then
@@ -185,7 +189,7 @@ function ShipWorld.fire(self: World, id: number, who: Who?, battery: any, yaw: a
 	elseif who and not gunner and ship.helm ~= who then
 		return nil, "not at the wheel"
 	end
-	if ship.damage.sinkingAt or ship.lashed or ship.damage.crippled and not ship.owner then
+	if ship.damage.sinkingAt or ship.gone or ship.lashed or ship.damage.crippled and not ship.owner then
 		return nil, "out of the fight"
 	end
 	if ship.input.brace then
@@ -400,8 +404,69 @@ local function tow(self: World, ship: Ship, dt: number)
 	end
 end
 
+-- A great whirlpool: rings and dark water to call out, a hull that works itself loose, wrecks in the stream, and the brim.
+local function inWhirl(self: World, ship: Ship, dt: number)
+	local s = ship.state
+	local r, foam, sx, sz = self.sea.whirl(s.x, s.z, s.t)
+	local ring, was = ShipWhirl.ring(r), ship.ring or 0
+	if ring ~= was then
+		ship.ring = ring
+		self.emit("ring", ship, ring, was)
+	end
+	if ring == 0 then
+		return
+	end
+	if ring == #Maelstrom.Rings then
+		ship.gone = s.t
+		self:setHelm(ship.id, nil)
+		self:unlash(ship.id)
+		self:untether(ship.id, false)
+		self.emit("taken", ship, ShipWhirl.fate(ship.damage.health / ship.damage.maxHealth))
+		return
+	end
+	local white = foam > 0.5
+	if ship.foamy and not white and ring > 1 and s.t - (ship.calledAt or -100) > Maelstrom.CallEvery then
+		ship.calledAt = s.t
+		self.emit("lull", ship)
+	end
+	ship.foamy = white
+	local fx, fz = ShipSim.forward(s.yaw)
+	local hull, sails = ShipWhirl.strain(r :: number, foam, abs(fx * sz - fz * sx), s.sail, s.brace * (ship.hands.brace or 1))
+	if hull > 0 or sails > 0 then
+		ShipDamage.strain(ship.damage, hull * dt, sails * dt, s.t)
+	end
+	local w = self.whirls and self.whirls(s.x, s.z)
+	local d = Maelstrom.Wrecks
+	if w and s.t - (ship.wreckAt or -100) > d.Every then
+		local body = ShipConfig.hull(ship.hull)
+		for i = 1, d.Count do
+			local x, z = ShipWhirl.wreck(w, i, s.t)
+			for c = 1, 3 do
+				local along = (c - 2) * body.length * 0.33
+				local ox, oz = x - s.x - fx * along, z - s.z - fz * along
+				local reach = d.Radius + body.beam * 0.52
+				if ox * ox + oz * oz < reach * reach then
+					ship.wreckAt = s.t
+					local way = sqrt(s.u * s.u + s.w * s.w)
+					local taken = hurt(self, ship, { amount = max(4, way - d.From0) * d.Damage, kind = "ram", side = math.sign(ox * -fz + oz * fx), section = c == 1 and "stern" or c == 3 and "bow" or nil }, nil)
+					s.u *= 0.55
+					self.emit("wreck", ship, taken, x, z)
+					return
+				end
+			end
+		end
+	end
+end
+
 local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	local s, d = ship.state, ship.damage
+	if ship.gone then
+		s.t += dt -- down the wall of water: nobody steers and nothing floats
+		s.u *= 1 - dt
+		s.y -= 30 * dt * min(s.t - ship.gone, 3)
+		s.pitch = max(s.pitch - 0.25 * dt, -0.8)
+		return
+	end
 	if ship.captain and not d.sinkingAt and not d.crippled then
 		ship.captain(ship, s.t)
 	end
@@ -443,9 +508,15 @@ local function stepShip(self: World, ship: Ship, wind: ShipSim.Wind, dt: number)
 	ShipSim.step(s, ship.input, self.sea, wind, dt)
 	local wasMast, wasCrippled, wasSinking = d.mast, d.crippled, d.sinkingAt
 	ShipDamage.tick(d, dt, s.t)
+	if self.sea.whirl then
+		inWhirl(self, ship, dt)
+		if ship.gone then
+			return
+		end
+	end
 
-	-- a breaking wave square on the side
-	if s.t - ship.waveAt > 3 then
+	-- a breaking wave square on the side; in the race it is the strain that counts, or the wall of water itself would pass for a wave
+	if s.t - ship.waveAt > 3 and (ship.ring or 0) < 2 then
 		local hull = ShipConfig.hull(ship.hull)
 		local fx, fz = ShipSim.forward(s.yaw)
 		local r = hull.beam
@@ -489,7 +560,7 @@ function ShipWorld.step(self: World, now: number): number
 		flyShots(self, self.t, self.t + dt)
 		for id, a in self.ships do
 			for id2, b in self.ships do
-				if id2 > id and not a.damage.sinkingAt and not b.damage.sinkingAt then
+				if id2 > id and not a.damage.sinkingAt and not b.damage.sinkingAt and not a.gone and not b.gone then
 					touch(self, a, b)
 				end
 			end
@@ -497,7 +568,9 @@ function ShipWorld.step(self: World, now: number): number
 		self.t += dt
 		for id, ship in self.ships do
 			local d = ship.damage
-			if d.sinkingAt and self.t - d.sinkingAt > Combat.SinkTime then
+			if ship.gone and self.t - ship.gone > Maelstrom.Swallow then
+				self:remove(id, "swallowed")
+			elseif d.sinkingAt and self.t - d.sinkingAt > Combat.SinkTime then
 				self:remove(id, "sunk")
 			elseif ship.left and self.t - max(ship.left, d.lastHit) > Combat.CombatHold and (if ship.keep then self.t > ship.keep else not ship.helm) then
 				self:remove(id, "harbour")

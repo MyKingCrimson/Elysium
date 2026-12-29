@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: the helm's own copy of the ship: moves at once, takes the server's word, never jumps for the eye.
 -- Dependencies: ShipConfig, ShipSim.
--- Public: ShipPredict.new(state, sea, wind), :steer(input), :frame(now, dt) -> pose, :server(packed, mods, inputLag).
+-- Public: ShipPredict.new(state, sea, wind), :steer(input), :frame(now, dt) -> pose, :server(packed, mods, inputLag), :fall(at).
 --
 -- The server's state is older than ours by half a round trip. We start again from
 -- it, replay our own inputs up to now (5 to 10 steps of about 8 microseconds), and
@@ -53,6 +53,12 @@ end
 -- Once per drawn frame. The pose lies between two steps, so 144 Hz screens see smooth motion from a 30 Hz sim.
 function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 	local s = self.sim
+	if self.gone then -- over the brim of a whirlpool: she falls, nothing carries her
+		local k = math.max(now - self.gone, 0)
+		self.pose.y = self.fellFrom - (k < 3 and 15 * k * k or 135 + 90 * (k - 3))
+		self.pose.pitch = math.max(self.pose.pitch - 0.25 * dt, -0.8)
+		return self.pose
+	end
 	local n = 0
 	while s.t < now and n < ShipConfig.Sim.MaxSteps do
 		local k = key(s.t)
@@ -70,8 +76,15 @@ function ShipPredict.frame(self: Predict, now: number, dt: number): Pose
 	return pose
 end
 
+function ShipPredict.fall(self: Predict, at: number)
+	self.gone, self.fellFrom = at, self.pose.y
+end
+
 -- The server's word. `lag`: seconds its input was behind ours when it wrote this state.
 function ShipPredict.server(self: Predict, packed: { number }, mods: any?, lag: number?)
+	if self.gone then
+		return
+	end
 	local s = self.sim
 	local now = s.t
 	if mods then

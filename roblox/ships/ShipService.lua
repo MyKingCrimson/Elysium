@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: owns every ship on the server: runs ShipWorld on the clock, checks what clients ask, tells those in range.
 -- Dependencies: ReplicatedStorage.Ships (ShipConfig, ShipSim, ShipWorld, ShipCaptain, ShipDeck), ReplicatedStorage.Sea; hooks GiveItem; optional LeviathanService, SeaFavourService.
--- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
+-- Public: ShipService.start(), .spawn(hullId, position, yaw, opts), .near, .pose, .toShip, .toWorld, .damage, .push, .hold, .release, .untether, .takeHelm, .board(player, shipId, side) -> ok, why, .handsOn(id), .riderAt(player), .get(id), .remove(id, why), .world(), .company (hooks of CompanyService), .muster (hooks of MusterService), .whirl (hook of the sea below: taken(ship, players, whole, keeps) -> true when it receives them), .ask (what clients may ask), .send(player, event, ...), .tell(ship, event, ...), .freeHelm(ship), signals .OilDropped, .Sunk.
 
 local CollectionService = game:GetService("CollectionService")
 local Players = game:GetService("Players")
@@ -17,6 +17,7 @@ local ShipWorld = require(Ships:WaitForChild("ShipWorld")) :: any
 local ShipCaptain = require(Ships:WaitForChild("ShipCaptain")) :: any
 local ShipDamage = require(Ships:WaitForChild("ShipDamage")) :: any
 local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
+local ShipWhirl = require(Ships:WaitForChild("ShipWhirl")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 
 local Net = ShipConfig.Net
@@ -34,7 +35,10 @@ ShipService.company = {} :: { [string]: (...any) -> any }
 -- MusterService does the same for a crew of players: spawned, removed, mayHelm, helm, rider, left, back, loose, fired, orders.
 ShipService.muster = {} :: { [string]: (...any) -> ...any }
 
-local sea = { height = Sea.height, ground = Sea.bed, current = Sea.current }
+-- The place a whirlpool leads to puts `taken` in here. While it is empty the ship is lost and the sea gives the crew back.
+ShipService.whirl = {} :: { [string]: (...any) -> any }
+
+local sea = ShipWhirl.over({ height = Sea.height, ground = Sea.bed, current = Sea.current }, Sea.whirl)
 local windNow = { x = 0, z = -1, strength = 1 }
 local world: any
 local remotes: { [string]: any } = {}
@@ -42,6 +46,7 @@ local aboard: { [Player]: { ship: number, x: number, y: number, z: number, at: n
 local budget: { [Player]: { left: number, at: number } } = {}
 local stamp: { [number]: number } = {} -- ship id -> how old the helm's last input was on arrival
 local lastHitBy: { [number]: number } = {}
+local whirlAt: (number, number) -> any
 
 -- The prevailing wind is the same number on every machine (attributes set by WeatherService); gusts are only for the eye.
 local function wind(): any
@@ -140,7 +145,9 @@ function on.spawned(ship)
 	remotes.Event:FireAllClients("spawned", describe(ship))
 	muster("spawned", ship)
 end
+local giveBack: (any) -> () -- below, with the whirlpool
 function on.removed(ship, why)
+	giveBack(ship)
 	muster("removed", ship, why)
 	company("removed", ship, why)
 	stamp[ship.id], lastHitBy[ship.id] = nil, nil
@@ -193,6 +200,66 @@ function on.tethered(ship, target)
 end
 function on.untethered(ship, target, cut)
 	tell(ship, "untethered", ship.id, target, cut)
+end
+-- what the lookout and the hands call out in a great whirlpool: { title, text }, by how far in she is
+local CALLS = {
+	{ "The water runs one way", "Birds, foam and driftwood, all to the same side. Something ahead is drinking the sea." },
+	{ "She's in the race", "Never show the stream her side. Slant out along it, with every sail that holds." },
+	{ "Black water", "Her timbers are working. Brace on the white, gain on the dark." },
+}
+local function call(ship, title: string, text: string, warn: boolean?)
+	if ShipService.muster.say then
+		ShipService.muster.say(ship, title, text, warn)
+	end
+end
+function on.ring(ship, ring, was)
+	if ring > was and CALLS[ring] then
+		call(ship, CALLS[ring][1], CALLS[ring][2], ring > 1)
+	elseif ring == 0 then
+		call(ship, "Clear of it", "The stream lets go of her. Look to her seams.")
+	end
+end
+function on.lull(ship)
+	if ShipService.muster.lookout and ShipService.muster.lookout(ship) then
+		call(ship, "Dark water", "The pull slackens. Gain what you can.")
+	end
+end
+function on.wreck(ship, _taken, x, z)
+	tell(ship, "wreck", ship.id, x, z)
+end
+local lostCrew: { [number]: { Player } } = {}
+function on.taken(ship, whole, keeps)
+	local players = {}
+	for player, a in aboard do
+		if a.ship == ship.id then
+			table.insert(players, player)
+		end
+	end
+	tell(ship, "taken", ship.id, ship.gone)
+	if ShipService.whirl.taken and ShipService.whirl.taken(ship, players, whole, keeps) then
+		return
+	end
+	lostCrew[ship.id] = players
+	company("sunk", ship)
+	sunk:Fire(ship.id, ship.hull, ship.state.x, ship.state.z, lastHitBy[ship.id])
+end
+-- Nobody drowns by the brim alone: the crew comes up outside the stream, in open water, with what they carry.
+function giveBack(ship)
+	local players = lostCrew[ship.id]
+	lostCrew[ship.id] = nil
+	local w = players and world.whirls(ship.state.x, ship.state.z)
+	if not players or not w then
+		return
+	end
+	local a = math.atan2(ship.state.z - w.z, ship.state.x - w.x)
+	local far = (w.edge or ShipConfig.Whirl.Edge) + 80
+	for i, player in players do
+		if player.Parent and player.Character and rootOf(player) then
+			local b = a + i * 0.005
+			local x, z = w.x + far * math.cos(b), w.z + far * math.sin(b)
+			player.Character:PivotTo(CFrame.new(x, Sea.height(x, z, ship.state.t) + 2, z))
+		end
+	end
 end
 function on.lashed(a, b)
 	tell(a, "lashed", a.id, b.id)
@@ -634,6 +701,17 @@ local function openWater(cx: number, cz: number, hull: any, t: number): (number?
 	return bestRun, bestX, bestZ, bestYaw
 end
 
+-- The whirlpool a place lies in: the sea's own list, { { x, z, edge? } }.
+function whirlAt(x: number, z: number): any
+	for _, w in Sea.Whirls or {} do
+		local dx, dz = x - w.x, z - w.z
+		if dx * dx + dz * dz < (w.edge or ShipConfig.Whirl.Edge) ^ 2 then
+			return w
+		end
+	end
+	return nil
+end
+
 local function setSail(player: Player, root: BasePart, id: string): any
 	local hull, t = ShipConfig.hull(id), workspace:GetServerTimeNow()
 	local run, x, z, yaw = openWater(root.Position.X, root.Position.Z, hull, t)
@@ -661,7 +739,7 @@ local function setSail(player: Player, root: BasePart, id: string): any
 	return { ok = true, msg = hull.name .. ": you are aboard. Press E at the wheel, then make sail." }
 end
 
--- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "sail" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list
+-- F2 menu: ServerStorage.ShipAdmin:Invoke("catalog" | "spawn" | "sail" | "whirl" | "hit" | "mend" | "clear", player, args) -> { ok, msg } or the list
 local function admin(op: string, player: Player, args: any): any
 	if op == "catalog" then
 		local list = {}
@@ -719,6 +797,17 @@ local function admin(op: string, player: Player, args: any): any
 		local d = ship.damage
 		world:strike(ship.id, { amount = 1, sail = d.sails, kind = "tail", x = p.X, y = p.Y, z = p.Z })
 		return { ok = true, msg = d.crippled and "She is already dead in the water." or "Her main mast comes down." }
+	elseif op == "whirl" then
+		-- on the stream, 1,100 studs from the middle, with way on her
+		local w = Sea.Whirls and Sea.Whirls[1]
+		if not w then
+			return { ok = false, msg = "There is no whirlpool in this sea yet." }
+		end
+		local s = ship.state
+		s.x, s.z = w.x + 1100, w.z
+		s.yaw, s.pitch, s.roll, s.r, s.w = math.pi, 0, 0, 0, 0
+		s.y, s.u, s.vy = Sea.height(s.x, s.z, s.t), 25, 0
+		return { ok = true, msg = "She lies in the great whirlpool. Good luck." }
 	elseif op == "mend" then
 		world:repair(ship.id, 1)
 		return { ok = true, msg = "She is whole again." }
@@ -744,6 +833,7 @@ function ShipService.start()
 		end
 	end)
 	world.meets = meets
+	world.whirls = whirlAt
 	watchZones()
 	watchFavour()
 	remotes.Ask.OnServerEvent:Connect(onAsk)
