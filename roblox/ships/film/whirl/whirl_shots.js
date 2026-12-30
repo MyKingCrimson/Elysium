@@ -12,6 +12,7 @@ const sunA=s.az*Math.PI/180,sunE=s.el*Math.PI/180,sun=[Math.cos(sunA)*Math.cos(s
 const cam=[];let sy=null,sp=0; // eye and aim of every frame
 for(let i=0;i<nf;i++){const p=pose(ships[0],i);let e,a;if(s.wheel){const [up,back,pitch]=s.wheel,c=Math.cos(p[4]),n=Math.sin(p[4]);const y=p[2];sy=sy===null?y:sy+(y-sy)*.12;sp+=((p[5]||0)*.35-sp)*.1;e=[p[1]+n*back,sy+up,p[3]+c*back];const P=pitch+sp;a=[e[0]-n*100,e[1]+Math.tan(P)*100,e[2]-c*100]}
  else if(s.both){const q=pose(ships[1],i),[out,up,side,ay]=s.both,m=[(p[1]+q[1])/2,(p[2]+q[2])/2,(p[3]+q[3])/2],r=Math.hypot(m[0]-MID[0],m[2]-MID[1]),ux=(m[0]-MID[0])/r,uz=(m[2]-MID[1])/r;e=[m[0]+ux*out-uz*side,m[1]+up,m[2]+uz*out+ux*side];a=[m[0],m[1]+ay,m[2]]}
+ else if(s.post){const [t,out,up,side]=s.post,q=ships[0].trk[Math.round(t*24)],r=Math.hypot(q[1]-MID[0],q[3]-MID[1]),ux=(q[1]-MID[0])/r,uz=(q[3]-MID[1])/r;e=[q[1]+ux*out-uz*side,q[2]+up,q[3]+uz*out+ux*side];a=[p[1],Math.max(p[2],q[2]-45)+18,p[3]]} // stands still where she goes over
  else if(s.beside){const [out,up,fwd,ay,af]=s.beside,c=Math.cos(p[4]),n=Math.sin(p[4]);e=[p[1]-n*fwd+c*out,p[2]+up,p[3]-c*fwd-n*out];a=[p[1]-n*(af||0),p[2]+ay,p[3]-c*(af||0)]}
  else{e=[MID[0]+s.eye[0],s.eye[1],MID[1]+s.eye[2]];a=[MID[0]+s.aim[0],s.aim[1],MID[1]+s.aim[2]]}cam.push([e,a])}
 const p=await b.newPage();p.on('pageerror',e=>console.log('ERR',e.message));p.on('console',m=>{if(m.type()=='error')console.log(m.text().slice(0,500))});
