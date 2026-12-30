@@ -1,9 +1,10 @@
 --!strict
--- Purpose: the pieces every heavy strike is made of (client): a band behind the blade, a contact shape, pictures on the ground, light on the grass, the screen, a beat that comes later.
--- Dependencies: StrikeSchools lends its beams, bursts and loop (install, through StrikeCombos). Used by StrikeStorm, StrikeFire, StrikeSea, StrikeHoly; every number is in their rows of StrikeComboData.
+-- Purpose: the pieces every heavy strike is made of (client): a band behind the blade, a contact shape, pictures on the ground, light on the grass, the screen, air that bends, a body that is dragged or pressed, a beat that comes later.
+-- Dependencies: StrikeSchools lends its beams, bursts and loop (install, through StrikeCombos). CharacterLayers (optional). Used by every heavy strike; every number is in their rows of StrikeComboData.
 -- Public: the functions in the table at the end; install(kit), stop().
 
 local Players = game:GetService("Players")
+local RunService = game:GetService("RunService")
 
 local UP = Vector3.yAxis
 local WHITE = Color3.new(1, 1, 1)
@@ -304,6 +305,129 @@ local function aged(keys: { { number } }, t: number): (number?, number)
 	return nil, 1
 end
 
+-- Air that wavers, in the only way the engine offers: clear glass bends what lies behind it (transparency above 1 together with a
+-- Highlight, from graphics level 8 up; below quality 2 there is none). Glass hides beams and
+-- particles behind it, so it stands on the far side of what burns, seen from this player's eye, and comes when the flames have gone.
+local air: { model: Model?, light: Highlight?, free: { BasePart }, alive: number } = { free = {}, alive = 0 }
+
+local function lens(): BasePart
+	local model = air.model
+	if not model or not model.Parent then
+		local made, light = Instance.new("Model"), Instance.new("Highlight")
+		made.Name = "StrikeAir"
+		light.FillTransparency, light.OutlineTransparency = 1, 1
+		light.DepthMode = Enum.HighlightDepthMode.Occluded
+		light.Parent = made
+		made.Parent = workspace
+		air.model, air.light, model = made, light, made
+	end
+	local part = table.remove(air.free)
+	if not part then
+		part = Instance.new("Part")
+		part.Name, part.Shape, part.Material = "StrikeAir", Enum.PartType.Ball, Enum.Material.Glass
+		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
+	end
+	part.Transparency = 4
+	part.Parent = model
+	return part
+end
+
+local function waver(row: any, at: () -> Vector3?, size: number, life: number)
+	local A = row.Air
+	local last = at()
+	if not last then return end
+	if air.alive >= A.Most[kit.host.level()] then return end
+	air.alive += 1
+	local part = lens()
+	if air.light then air.light.Enabled = true end
+	local t0, seed = os.clock(), math.random() * 9
+	kit.host.run({
+		step = function(now: number): boolean
+			local u = (now - t0) / life
+			if u >= 1 then return false end
+			last = at() or last
+			local camera = workspace.CurrentCamera
+			local sight = unit(last - (if camera then camera.CFrame.Position else last), UP)
+			local far = size * math.max(0.05, math.max(0, math.sin(math.pi * u)) ^ 0.6)
+			part.Size = Vector3.new(far, far, far)
+			part.CFrame = CFrame.new(last + sight * (A.Beyond + far * 0.5) + UP * (A.Rise * (now - t0)) + aside(sight) * (0.3 * math.sin(now * 5 + seed)))
+			return true
+		end,
+		done = function()
+			air.alive -= 1
+			part.Parent = nil
+			table.insert(air.free, part)
+			if air.alive <= 0 and air.light then air.light.Enabled = false end
+		end,
+	})
+end
+
+---------------------------------------------------------------------------
+-- A body that is dragged or pressed: this client's picture of it only, through CharacterLayers (CombatClient poses every joint with it)
+---------------------------------------------------------------------------
+type Pull = { joints: { [string]: { number } }, sink: number }
+local pulls: { [Model]: Pull } = {}
+local layers: any = nil
+local pulling: RBXScriptConnection? = nil
+
+local function pullOf(body: Model): Pull
+	local mine = pulls[body]
+	if not mine then
+		mine = { joints = {}, sink = 0 }
+		pulls[body] = mine
+	end
+	if pulling or not layers then return mine end
+	-- after ConditionClient has written this frame's layers (RenderStepped), before CombatClient reads them (PreSimulation)
+	pulling = RunService.PreAnimation:Connect(function()
+		for who, p in pulls do
+			-- whoever strikes or guards is never moved: what they are about to do must stay readable
+			local phase = who:GetAttribute("CombatPhase")
+			if phase ~= nil and phase ~= "idle" then continue end
+			local state = layers.get(who)
+			for name, joint in p.joints do
+				-- a broken arm or a hand on a wound that holds the joint harder keeps it
+				if joint[4] > (state.overW[name] or 0) then
+					state.over[name] = joint
+					state.overW[name] = joint[4]
+				end
+			end
+			state.drop = math.max(state.drop, p.sink)
+		end
+	end)
+	return mine
+end
+
+-- A joint goes towards a pose (WeaponAnims' angles) by weight.
+local function pull(body: Model, key: string, angles: { number }, weight: number)
+	pullOf(body).joints[key] = { angles[1], angles[2], angles[3], weight }
+end
+
+local LEG = 1.2 -- studs of a thigh, and of a shin
+-- Knees that give way by so many studs; the feet stay where they are.
+local function buckle(body: Model, studs: number)
+	local mine = pullOf(body)
+	mine.sink = studs
+	local a = math.deg(math.acos(math.clamp(1 - studs / (2 * LEG), 0.3, 1)))
+	local weight = math.clamp(studs / 0.2, 0, 1)
+	for _, side in { "R", "L" } do
+		pull(body, side .. "H", { a, 0, 0 }, weight)
+		pull(body, side .. "K", { -2 * a, 0, 0 }, weight)
+		pull(body, side .. "A", { a, 0, 0 }, weight)
+	end
+end
+
+local function letGo(body: Model)
+	pulls[body] = nil
+	-- CharacterLayers' tables are only rebuilt near the camera
+	local state = if layers then layers.peek(body) else nil
+	if state then state.over, state.overW, state.drop = {}, {}, 0 end
+	if pulling and not next(pulls) then
+		pulling:Disconnect()
+		pulling = nil
+	end
+end
+
+StrikeHeavy.waver, StrikeHeavy.pull, StrikeHeavy.buckle, StrikeHeavy.letGo = waver, pull, buckle, letGo
 StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.aside = lerp, between, unit, around, aside
 StrikeHeavy.onGround, StrikeHeavy.limbOf, StrikeHeavy.shed, StrikeHeavy.sprinkle = onGround, limbOf, shed, sprinkle
 StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.aged = after, gash, aged
@@ -312,6 +436,8 @@ StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share = shades, grade, share
 
 function StrikeHeavy.install(lent: any)
 	kit = lent
+	local found = (script.Parent :: Instance):FindFirstChild("CharacterLayers")
+	layers = if found then require(found) :: any else nil
 end
 
 function StrikeHeavy.stop()
@@ -319,6 +445,10 @@ function StrikeHeavy.stop()
 	screen = nil
 	table.clear(shades)
 	table.clear(cuts)
+	for body in table.clone(pulls) do letGo(body) end
+	if air.model then air.model:Destroy() end
+	for _, part in air.free do part:Destroy() end
+	air = { free = {}, alive = 0 }
 end
 
 return StrikeHeavy

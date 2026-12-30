@@ -93,7 +93,10 @@ function drag(m, f)
 	M.service("RunService").PreAnimation:fire(1 / 60)
 	local s = LAYERS.all[m]
 	if not s then return end
-	local any = false
+	local any = s.drop > 0.002
+	if any then
+		for i, part in ORDER do m[part].CFrame = m[part].CFrame - vec(0, s.drop, 0) end
+	end
 	for _, c in CHAINS do
 		if (s.overW[c[2][1]] or 0) < 0.002 then continue end
 		any = true
@@ -120,7 +123,7 @@ function drag(m, f)
 			pivot = before * vec(0, -h, 0)
 		end
 	end
-	s.over, s.overW = {}, {}
+	s.over, s.overW, s.drop = {}, {}, 0
 	if not any then return end
 	local out = {}
 	for _, part in ORDER do

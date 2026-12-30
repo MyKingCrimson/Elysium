@@ -15,6 +15,8 @@ local lerp, between, unit, around, aside = StrikeHeavy.lerp, StrikeHeavy.between
 local onGround, after, cutOf = StrikeHeavy.onGround, StrikeHeavy.after, StrikeHeavy.cutOf
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
+local waver = StrikeHeavy.waver
+
 local StrikeFire = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
@@ -28,63 +30,6 @@ end
 
 local function eased(t: number): number
 	return 1 - (1 - math.clamp(t, 0, 1)) ^ 2.4
-end
-
--- Air that wavers, in the only way the engine offers: clear glass bends what lies behind it (transparency above 1 together with a
--- Highlight, from graphics level 8 up; below quality 2 there is none). Glass hides beams and
--- particles behind it, so it stands on the far side of what burns, seen from this player's eye, and comes when the flames have gone.
-local air: { model: Model?, light: Highlight?, free: { BasePart }, alive: number } = { free = {}, alive = 0 }
-
-local function lens(): BasePart
-	local model = air.model
-	if not model or not model.Parent then
-		local made, light = Instance.new("Model"), Instance.new("Highlight")
-		made.Name = "StrikeAir"
-		light.FillTransparency, light.OutlineTransparency = 1, 1
-		light.DepthMode = Enum.HighlightDepthMode.Occluded
-		light.Parent = made
-		made.Parent = workspace
-		air.model, air.light, model = made, light, made
-	end
-	local part = table.remove(air.free)
-	if not part then
-		part = Instance.new("Part")
-		part.Name, part.Shape, part.Material = "StrikeAir", Enum.PartType.Ball, Enum.Material.Glass
-		part.Anchored, part.CanCollide, part.CanQuery, part.CanTouch, part.CastShadow = true, false, false, false, false
-	end
-	part.Transparency = 4
-	part.Parent = model
-	return part
-end
-
-local function waver(row: any, at: () -> Vector3?, size: number, life: number)
-	local A = row.Air
-	local last = at()
-	if not last then return end
-	if air.alive >= A.Most[kit.host.level()] then return end
-	air.alive += 1
-	local part = lens()
-	if air.light then air.light.Enabled = true end
-	local t0, seed = os.clock(), math.random() * 9
-	kit.host.run({
-		step = function(now: number): boolean
-			local u = (now - t0) / life
-			if u >= 1 then return false end
-			last = at() or last
-			local camera = workspace.CurrentCamera
-			local sight = unit(last - (if camera then camera.CFrame.Position else last), UP)
-			local far = size * math.max(0.05, math.max(0, math.sin(math.pi * u)) ^ 0.6)
-			part.Size = Vector3.new(far, far, far)
-			part.CFrame = CFrame.new(last + sight * (A.Beyond + far * 0.5) + UP * (A.Rise * (now - t0)) + aside(sight) * (0.3 * math.sin(now * 5 + seed)))
-			return true
-		end,
-		done = function()
-			air.alive -= 1
-			part.Parent = nil
-			table.insert(air.free, part)
-			if air.alive <= 0 and air.light then air.light.Enabled = false end
-		end,
-	})
 end
 
 -- One straight piece of a picture between two points.
@@ -481,9 +426,6 @@ end
 function StrikeFire.stop()
 	table.clear(marks)
 	table.clear(blades)
-	if air.model then air.model:Destroy() end
-	for _, part in air.free do part:Destroy() end
-	air = { free = {}, alive = 0 }
 end
 
 return StrikeFire

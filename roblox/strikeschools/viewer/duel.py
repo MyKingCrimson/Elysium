@@ -50,8 +50,8 @@ function W.at(_, f) local a = rows[math.clamp(math.floor(f), 0, #rows)] local b 
 function W.clip() local s = W.swing if not s then return nil, 0, 0 end return s, CLOCK_[s.from], CLOCK_[s.to] end
 return W''' % (lst(D['frames']), ','.join(map(str, clock)), BLADE[1], BLADE[0])
 TOUCH = 'local W = { sent = {} } function W.send(kind, p, o) local s = { kind = kind, p = p, size = o and o.Size or 1, n = #W.sent } table.insert(W.sent, s) return s end function W.reach() return 0 end function W.field() return 0 end return W'
-LAYERS = 'local all = {} return { all = all, get = function(b) all[b] = all[b] or { over = {}, overW = {} } return all[b] end, peek = function(b) return all[b] end }' # as in the game: joints pulled towards a pose by weight
-names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
+LAYERS = 'local all = {} return { all = all, get = function(b) all[b] = all[b] or { over = {}, overW = {}, drop = 0 } return all[b] end, peek = function(b) return all[b] end }' # as in the game: joints pulled towards a pose by weight
+names = ['ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeSea', 'StrikeHoly', 'StrikeBlood', 'StrikeNature', 'StrikeDeath', 'StrikeForce', 'StrikeAsh', 'StrikePlain', 'StrikeCombos', 'StrikeSchools', 'StrikeFX']
 parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local CLOCK = os.clock', 'local env = setmetatable(M.env, { __index = getfenv() }) env.CLOCK = CLOCK', 'local storage = M.service("ReplicatedStorage")', 'local loaded, sources = {}, {}',
   'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end',
   'local assets = M.new("Folder") assets.Name = "StrikeAssets" assets.Parent = storage']

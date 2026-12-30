@@ -8,9 +8,11 @@ export async function gameView(T,sc,cam,url,{night,sun,hemi,keep}){
  const mat=new Map(),white=new T.DataTexture(new Uint8Array([255,255,255,255]),1,1);white.needsUpdate=true;
  const matOf=n=>{if(!mat.has(n))mat.set(n,new T.ShaderMaterial({transparent:true,depthWrite:false,side:T.DoubleSide,blending:T.CustomBlending,blendSrc:T.OneFactor,blendDst:T.OneMinusSrcAlphaFactor,uniforms:{m:{value:tex[n]||white}},
   vertexShader:`attribute vec2 q;attribute vec4 c;attribute float e;varying vec2 u;varying vec4 k;varying float g;void main(){u=q;k=c;g=e;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
-  fragmentShader:`uniform sampler2D m;varying vec2 u;varying vec4 k;varying float g;void main(){vec4 t=texture2D(m,u);float a=t.a*k.a;if(a<.003)discard;vec3 c=t.rgb*k.rgb;gl_FragColor=vec4(c*a,a*(1.-g));
+  fragmentShader:`uniform sampler2D m;varying vec2 u;varying vec4 k;varying float g;void main(){vec4 t=texture2D(m,u);float a=t.a*k.a;if(a<.003)discard;vec3 c=t.rgb*k.rgb;gl_FragColor=vec4(c,1.);
 #include <colorspace_fragment>
-}`}));return mat.get(n)};
+vec3 seen=gl_FragColor.rgb*a;gl_FragColor=vec4(c*a,1.);
+#include <colorspace_fragment>
+gl_FragColor=vec4(mix(seen,gl_FragColor.rgb,g),a*(1.-g));}`}));return mat.get(n)};
  const pool=[];let used=0;const layer=(n,z)=>{let o=pool[used++];if(!o){o=new T.Mesh(new T.BufferGeometry(),matOf(n));o.frustumCulled=false;sc.add(o);pool.push(o)}o.material=matOf(n);o.renderOrder=10+z;o.visible=true;return o};
  const put=(o,pos,q,c,e,id)=>{const g=o.geometry;g.setAttribute('position',new T.Float32BufferAttribute(pos,3));g.setAttribute('q',new T.Float32BufferAttribute(q,2));g.setAttribute('c',new T.Float32BufferAttribute(c,4));g.setAttribute('e',new T.Float32BufferAttribute(e,1));g.setIndex(id)};
  const at=(keys,s)=>{for(let i=1;i<keys.length;i++)if(s<=keys[i][0]){const a=keys[i-1],b=keys[i],k=(s-a[0])/Math.max(1e-6,b[0]-a[0]);return a.slice(1).map((v,j)=>mix(v,b[j+1],k))}return keys[keys.length-1].slice(1)};

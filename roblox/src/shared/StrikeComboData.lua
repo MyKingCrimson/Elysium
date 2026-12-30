@@ -263,6 +263,82 @@ return {
 		},
 	},
 
+	-- Force (owner's yes to the idea, Dec 30): gravity. No glow, only bent air. StrikeForce draws it.
+	forceHeavy = {
+		Name = "Force", Element = "ForceHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "ForceFall", "ForceCap", "ForceRing", "ForceCrater", "ForceBand" },
+		Cut = { Body = S.Force, Rim = S.Force, Linger = { 0.03, 0.04 }, Width = 0.06, Emission = 0 },
+		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- struck ones at once
+		Lasts = 1.5, Rejoin = 5, -- seconds the ground waits for another hit; studs they may walk before it gives way anew
+		Wake = {
+			Element = "ForceWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.12, Swell = 0.6, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
+			Layers = { { Picture = "ForceBand", Tint = WHITE, Dull = 0.45, Emission = 0, Wide = 2.4, Out = 0.1, Alpha = 0.1, Ends = 1, Z = 0, Flow = 0 } },
+		},
+		Air = { Most = { [0] = 0, 0, 5, 9 }, Beyond = 0.8, Rise = -1 }, -- glass that bends what is behind it (StrikeHeavy.waver)
+		Tint = WHITE, Night = 0.45, -- there is no light in it: it goes dark with the night
+		Knees = { 0.25, 0.42, 0.6, 1.15 }, KneesFor = 0.45, -- studs they sink under the first, second, third hit, the last one; seconds
+		Drop = { High = 13, Falls = 0.09, Stays = 0.07, Leaves = 0.2, Wide = { 3.2, 4, 4.8 }, Alpha = 0.05, Caps = 1, Runs = 60, Picture = 12 }, -- a light hit: the air over them comes down once
+		Sky = { Waits = 0.26, High = 34, Falls = 0.08, Stays = 0.62, Leaves = 0.3, Wide = 7.2, Alpha = 0.05, Caps = { [0] = 1, 3, 5, 7 }, Apart = 0.085, Runs = 60, Picture = 15 }, -- the last hit: all of it, front after front
+		Crater = { Size = { 1.8, 2.6, 3.4, 7.8 }, Alpha = 0.06, Pace = 26, Stays = 2.1, Heals = 0.7 },
+		Ring = { Size = { 4.5, 5.5, 6.5, 15 }, Seconds = { 0.24, 0.42 }, Alpha = 0.15 },
+		Blocks = { Count = { [0] = 0, 6, 9, 13 }, Most = { [0] = 0, 12, 26, 39 }, Out = { 3, 5 }, Size = { 1, 2.2 }, Lean = { 18, 42 }, Rises = 0.07, Color = S.ForceEarth, Dark = S.ForceDeep, Material = Enum.Material.SmoothPlastic, Rest = 1.5, Sinks = 0.6 },
+		Floats = { Count = { [0] = 0, 2, 3, 4 }, Last = { [0] = 0, 4, 8, 12 }, Size = { 0.16, 0.42 }, High = { 0.7, 2.8 } }, -- small stones that lose their weight and wait
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.08, 0.1, -0.3 }, DarkNight = { -0.02, 0.05, -0.2 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.95, 0.97, 1) },
+		Send = { Strength = 1, Size = 7.5, Seconds = 1.6 },
+		Puffs = {
+			Dust = { Asset = "Dust", Lit = true, Life = { 0.45, 0.9 }, Speed = { 10, 20 }, Spread = 16, Drag = 4.5, Rise = 1, Size = { 0.9, 2.8 }, Alpha = { 0.45, 1 }, Emission = 0, Colors = { S.ForceEarth:Lerp(S.Force, 0.45) }, ZOffset = 0.2, Count = { [0] = 1, 1, 2, 2 } },
+			Grit = { Asset = "Dust", Lit = true, Life = { 0.25, 0.5 }, Speed = { 6, 14 }, Spread = 40, Rise = -60, Size = { 0.22, 0.12 }, Alpha = { 0, 0.2 }, Emission = 0, Colors = { S.ForceEarth }, ZOffset = 0.3, Count = { [0] = 1, 3, 5, 8 } },
+		},
+	},
+
+	-- No school at all (owner's yes to the idea, Dec 30): one white line. StrikePlain draws it; StrikeSchools.rowOf hands it to every body without a school.
+	plainHeavy = {
+		Name = "Plain", Element = "PlainHeavy", OwnHit = true, KeepsBlood = true, NoDust = true, NoLines = true, BigFrom = BigFrom,
+		Needs = { "PlainBand", "PlainLine", "PlainGrass" },
+		Cut = { Body = S.Cut, Rim = S.Cut, Linger = { 0.03, 0.04 }, Width = 0.06, Emission = 0 },
+		Along = 1, Cap = { [0] = 2, 4, 6, 8 }, Big = 1.7,
+		Wake = {
+			Element = "PlainWake", Cap = { [0] = 2, 4, 6, 8 }, Pieces = { [0] = 6, 10, 16, 22 }, Piece = 0.75, Picture = 11, Life = 0.15, Swell = -0.75, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
+			Layers = { { Picture = "PlainBand", Tint = S.Cut, Dull = 0.25, Emission = 0.1, Wide = 0.85, Out = 0.05, Alpha = 0, Ends = 1.6, Z = 0, Flow = 0 } },
+		},
+		Line = { Tint = S.Cut, Night = 0.15, Emission = 0.2, Long = 3.1, Wide = 0.34, Holds = 0.05, Life = 0.2, Bits = { [0] = 0, 2, 3, 5 }, Flies = { 1.6, 3.6 }, Bit = { 0.5, 1.1 } }, -- half its length in studs, seconds until it breaks and until it is gone, splinters
+		Send = { Strength = 0.45, Size = { 3, 5.5 } },
+		Puffs = {
+			Dust = { Asset = "Dust", Lit = true, Life = { 0.35, 0.65 }, Speed = { 4, 9 }, Spread = 20, Drag = 5, Rise = -3, Size = { 0.6, 1.7 }, Alpha = { 0.5, 1 }, Emission = 0, Colors = { DUST }, ZOffset = 0.2, Count = { [0] = 1, 1, 1, 1 } },
+			Grass = { Asset = "PlainGrass", Lit = true, Life = { 0.45, 0.8 }, Speed = { 9, 18 }, Spread = 24, Drag = 1.5, Rise = -34, Turn = 360, Size = { 0.3, 0.24 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Colors = { S.Grass }, ZOffset = 0.3, Count = { [0] = 1, 1, 2, 3 } },
+		},
+	},
+
+	-- Ash (owner's yes to the idea, Dec 30): smothering. StrikeAsh draws it.
+	ashHeavy = {
+		Name = "Ash", Element = "AshHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
+		Needs = { "AshBillow", "AshGround", "AshBand" },
+		Cut = { Body = S.AshPale, Rim = S.Ash, Linger = { 0.04, 0.05 }, Width = 0.08, Emission = 0 },
+		Along = 1, Cap = { [0] = 1, 2, 2, 3 }, -- struck ones at once
+		Lasts = 1.6, Rejoin = 6,
+		Limbs = { "UpperTorso", "LowerTorso", "RightLowerArm", "LeftLowerArm", "RightUpperArm", "LeftUpperArm", "RightUpperLeg", "LeftUpperLeg", "Head" },
+		Wake = {
+			Element = "AshWake", Cap = { [0] = 1, 2, 4, 6 }, Pieces = { [0] = 5, 8, 12, 16 }, Piece = 1.1, Picture = 9, Life = 0.4, Swell = 0.7, Clear = { 0.7, 2.4, 0.12 }, Lean = 0.5, Corner = 0.8,
+			Layers = { { Picture = "AshBand", Tint = WHITE, Dull = 0.55, Emission = 0, Wide = 2.2, Out = 0.1, Alpha = 0.05, Ends = 1, Z = 0, Flow = 0 } },
+		},
+		Tint = WHITE, Night = 0.6,
+		Puff = { Count = { [0] = 2, 4, 6, 8 }, Size = { 2.4, 3.1, 3.9 }, Out = { 1, 4.2 }, Life = 0.95 }, -- a light hit: billows out of their back
+		Mountain = {
+			Count = { [0] = 7, 12, 20, 28 }, Wide = 6.4, High = 9.5, Size = { 3.6, 6.2 }, Grows = 0.3, Behind = 1.6, -- studs: half its foot, its top; a billow
+			Holds = 0.34, Parts = 0.1, Gap = 2.7, Clear = 0.5, Falls = 0.85, -- seconds until your cut opens it, how quickly, studs to each side, how long one sees through it, until it has slumped
+		},
+		Line = { Tint = WHITE, Wide = 0.55, Life = 0.16 },
+		Ground = { Size = { 2.4, 3.4, 4.4, 9.5 }, Alpha = 0.08, Pace = 7, Stays = 2.6, Sinks = 1 },
+		Grey = { Weight = { 0.18, 0.32, 0.45, 0.68 }, Color = S.Ash, Leaves = 1.3 }, -- how grey they are after each hit
+		Fall = { Every = { [0] = 0.3, 0.16, 0.09, 0.06 }, For = 2 }, -- flakes that come down after it
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.03, -0.1, -0.55 }, DarkNight = { -0.02, -0.03, -0.4 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(1, 0.99, 0.97) },
+		Send = { Strength = 0.8, Size = 6, Seconds = 1.2 },
+		Puffs = {
+			Flake = { Asset = "Dust", Lit = true, Life = { 1.2, 2 }, Speed = { 0.3, 1.2 }, Spread = 60, Drag = 1, Rise = -2.2, Size = { 0.13, 0.1 }, Alpha = { 0, 0.3 }, Emission = 0, Colors = { S.AshPale, S.Ash }, ZOffset = 0.3, Count = { [0] = 1, 1, 2, 2 } },
+			Shed = { Asset = "Dust", Lit = true, Life = { 0.5, 0.9 }, Speed = { 0.5, 2 }, Spread = 60, Drag = 2, Rise = -5, Size = { 0.5, 1.1 }, Alpha = { 0.45, 1 }, Emission = 0, Colors = { S.Ash }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 2 } },
+		},
+	},
+
 	storm = {
 		Name = "Storm", Element = "StormDelay", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
 		Cut = { Body = S.Storm, Rim = S.StormCore, Linger = { 0.06, 0.08 }, Width = 0.28, Emission = 0.2 }, -- near silent

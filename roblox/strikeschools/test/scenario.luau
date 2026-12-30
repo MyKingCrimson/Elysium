@@ -183,7 +183,8 @@ remote.OnClientEvent:fire("Swing", beast, { creature = "Bite" })
 remote.OnClientEvent:fire("Hit", a[1].model, beast, "Torso", "L", false, { kind = "heavy", reaction = "stagger" })
 rest(1, 1 / 60)
 local touches = storage:FindFirstChild("WorldTouch") and require(storage:FindFirstChild("WorldTouch"))
-local expected = { fire = { "Burn", "Burn", "Burn" }, storm = { "Charge", "Bolt" }, sea = { "Water" }, holy = { "Bless" }, nature = { "Bless" }, death = { "Bless" } }
+local expected = { fire = { "Burn", "Burn", "Burn" }, storm = { "Charge", "Bolt" }, sea = { "Water" }, holy = { "Bless" }, nature = { "Bless" }, death = { "Bless" }, force = { "Press" }, ash = { "Press" } }
+if LOOK == "heavy" then expected.plain = { "Wind" } end
 for _, school in ONLY do
 	a[1].model:SetAttribute("StrikeSchool", if school == "plain" then nil else school)
 	local told, power = {}, false

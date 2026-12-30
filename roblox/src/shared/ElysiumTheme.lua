@@ -65,6 +65,9 @@ UI.Strike = {
 	Holy = UI.Color.CastGold, HolyLight = hex("#FFA63D"), HolyCore = hex("#FFF0CC"), -- the light it throws (orange, or grass turns olive), the hot middle
 	Leaf = hex("#3C7A4E"), LeafPale = hex("#D8F0DC"), Soil = hex("#6B5236"), -- nature: a thorn briar
 	Death = hex("#8FA6C9"), DeathPale = hex("#E6EEFA"), DeathDark = hex("#1E2839"), -- death: cold slate, light only on the edges
+	Grass = hex("#98A652"), -- blades a blow tears up
+	Force = hex("#EFEDE7"), ForceEarth = hex("#836B50"), ForceDeep = hex("#3A2C20"), -- force: no colour of its own, only bent air and broken ground
+	Ash = hex("#A7A29A"), AshPale = hex("#D8D3CA"), AshDark = hex("#4C4845"), -- ash: grey, warm, dead
 	Blood = hex("#1A0710"), BloodEdge = hex("#7C1F5E"), BloodGlow = hex("#4A1A66"), -- near-black with a faint glow (owner's pick, Dec 22); never red
 }
 -- BackgroundTransparency for the tokens that carry an alpha.

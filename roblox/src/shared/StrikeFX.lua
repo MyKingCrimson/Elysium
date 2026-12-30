@@ -1619,7 +1619,7 @@ local function contact(target: Model, attacker: Model?, region: string?, kind: s
 		end
 	end
 	flash(target, colours.rim)
-	if attacker then speedLines(attacker, strength, colours.rim) end
+	if attacker and not (school and school.NoLines) then speedLines(attacker, strength, colours.rim) end
 	return ownBlood
 end
 

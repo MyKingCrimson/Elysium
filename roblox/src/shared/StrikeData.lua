@@ -95,6 +95,20 @@ local StrikeData = {
 		DeathShade = 0, -- [death_shade.png] the shade knocked out of a body
 		DeathWisp = 0, -- [death_wisp.png] the threads it leaves, tiles
 		DeathBand = 0, -- [death_band.png] the cut, tiles along it
+		-- The plain strike, made by roblox/models/strikefx/plain_textures.py (out/heavy). While one is 0 the white ribbon of StrikeFX is drawn.
+		PlainBand = 0, -- [plain_band.png] the cut, tiles along it
+		PlainLine = 0, -- [plain_line.png] half of the line that snaps
+		PlainGrass = 0, -- [plain_grass.png] a torn blade of grass
+		-- The force strike, made by roblox/models/strikefx/force_textures.py (out/heavy). While one is 0 its strikes are plain white.
+		ForceFall = 0, -- [force_fall.png] air that is pressed down, tiles
+		ForceCap = 0, -- [force_cap.png] the front of the weight, seen from the side
+		ForceRing = 0, -- [force_ring.png] the shock that runs out over the ground
+		ForceCrater = 0, -- [force_crater.png] ground that has given way, its cracks
+		ForceBand = 0, -- [force_band.png] the cut: only bent air, tiles along it
+		-- The ash strike, made by roblox/models/strikefx/ash_textures.py (out/heavy). While one is 0 its strikes are plain white.
+		AshBillow = 0, -- [ash_billow.png] four billows of ash, one above the other
+		AshGround = 0, -- [ash_ground.png] ash that lies on the ground
+		AshBand = 0, -- [ash_band.png] the cut, tiles along it
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 
@@ -269,7 +283,7 @@ local StrikeData = {
 		Look = "heavy", LookAttribute = "StrikeLook", Combo = ComboRows,
 		-- schools whose new look is in the place but still waits for the owner's yes: they show the classic one unless the attribute says "combo"
 		Waiting = {} :: { [string]: boolean },
-		Order = { "fire", "storm", "sea", "holy", "blood", "nature", "death" },
+		Order = { "fire", "storm", "sea", "holy", "blood", "nature", "death", "force", "ash" },
 		Far = 60, -- studs from the camera beyond which only the cut is drawn, in the school's colour
 		Remember = 0.35, -- seconds a finished swing still owns the hit that lands late
 		Night = { From = 18.5, To = 5.5 }, -- Lighting.ClockTime between which the night values are used
@@ -399,6 +413,8 @@ local StrikeData = {
 			-- the newer schools have only their heavy look (StrikeComboData): until its pictures are uploaded their strikes are plain white
 			nature = { Name = "Nature", New = true },
 			death = { Name = "Death", New = true },
+			force = { Name = "Force", New = true },
+			ash = { Name = "Ash", New = true },
 		} :: { [string]: any },
 	},
 

@@ -1,9 +1,8 @@
 --!strict
 -- Purpose: the holy strike as a heavy one (client): a judgement. Every hit calls a golden chain down from the heavens that shuts round a limb; on the last one light falls from above and its blow drags every chain its own way, until the shackles break.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts and loop (through StrikeCombos.install); CharacterLayers (optional: the dragged limbs); numbers in StrikeComboData.holyHeavy; WorldTouch (optional).
--- Public: element (start, feed, stop, hit), pulls (per body: joint -> {x, y, z, weight}), install(kit, helpers), stats(), stop(). Looks only: nobody is held by a chain, when a hit lands and what it does is the server's.
+-- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: nobody is held by a chain, when a hit lands and what it does is the server's.
 
-local RunService = game:GetService("RunService")
 
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
@@ -16,6 +15,8 @@ local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeav
 local lerp, unit, around = StrikeHeavy.lerp, StrikeHeavy.unit, StrikeHeavy.around
 local onGround, after, cutOf, limbOf, aside = StrikeHeavy.onGround, StrikeHeavy.after, StrikeHeavy.cutOf, StrikeHeavy.limbOf, StrikeHeavy.aside
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
+
+local pull, letGo = StrikeHeavy.pull, StrikeHeavy.letGo
 
 local StrikeHoly = {}
 local kit: any
@@ -30,49 +31,6 @@ end
 -- By day light is mostly paint (added light over a pale sky always ends white), by night it is light.
 local function lit(pair: { number }): number
 	return if kit.isNight() then pair[2] else pair[1]
-end
-
----------------------------------------------------------------------------
--- The limbs they drag: this client's picture of that body only, through CharacterLayers (CombatClient poses every joint with it)
----------------------------------------------------------------------------
-StrikeHoly.pulls = {} :: { [Model]: { [string]: { number } } }
-local layers: any = nil
-local pulling: RBXScriptConnection? = nil
-
-local function pull(body: Model, key: string, angles: { number }, weight: number)
-	local all = StrikeHoly.pulls[body]
-	if not all then
-		all = {}
-		StrikeHoly.pulls[body] = all
-	end
-	all[key] = { angles[1], angles[2], angles[3], weight }
-	if pulling or not layers then return end
-	-- after ConditionClient has written this frame's layers (RenderStepped), before CombatClient reads them (PreSimulation)
-	pulling = RunService.PreAnimation:Connect(function()
-		for who, joints in StrikeHoly.pulls do
-			local state = layers.get(who)
-			for name, p in joints do
-				-- a broken arm or a hand on a wound that holds the joint harder keeps it
-				if p[4] > (state.overW[name] or 0) then
-					state.over[name] = p
-					state.overW[name] = p[4]
-				end
-			end
-		end
-	end)
-end
-
-local function letGo(body: Model)
-	StrikeHoly.pulls[body] = nil
-	if layers then
-		-- CharacterLayers' tables are only rebuilt near the camera
-		local state = layers.peek(body)
-		if state then state.over, state.overW = {}, {} end
-	end
-	if pulling and not next(StrikeHoly.pulls) then
-		pulling:Disconnect()
-		pulling = nil
-	end
 end
 
 ---------------------------------------------------------------------------
@@ -108,9 +66,6 @@ local function moveChains(row: any, m: Mark, now: number)
 	local blow = if m.falls then now - m.falls - D.Waits - F.Drops else -1 -- seconds since the light has struck
 	local wrench = if blow > 0 then 1 - (1 - math.min(1, blow / D.Wrench)) ^ 3 else 0
 	local free = if m.falls then blow - D.Holds else now - m.last - row.Lasts + C.Leaves -- without a last blow they let go by themselves
-	-- whoever strikes or guards is never dragged: what they are about to do must stay readable
-	local phase = m.target:GetAttribute("CombatPhase")
-	local still = phase == nil or phase == "idle"
 	local ahead = -m.away -- the one who is hit looks at the striker
 	local right = ahead:Cross(UP)
 	for i, chain in m.chains do
@@ -181,7 +136,7 @@ local function moveChains(row: any, m: Mark, now: number)
 		end
 		-- and the limb goes where it is dragged
 		local weight = if free > 0 then math.max(0, 1 - free / C.Leaves) else math.max(C.Tug * math.clamp((t - C.Falls) / 0.05, 0, 1) * math.max(0, 1 - (t - C.Falls) / 0.4), wrench)
-		for key, angles in hold.Pose do pull(m.target, key, angles, if still then weight else 0) end
+		for key, angles in hold.Pose do pull(m.target, key, angles, weight) end
 	end
 end
 
@@ -325,8 +280,6 @@ StrikeHoly.element = {
 
 function StrikeHoly.install(lent: any, helpers: any)
 	kit, help = lent, helpers
-	local found = (script.Parent :: Instance):FindFirstChild("CharacterLayers")
-	layers = if found then require(found) :: any else nil
 end
 
 function StrikeHoly.stats(): { judged: number }
@@ -337,7 +290,6 @@ end
 
 function StrikeHoly.stop()
 	table.clear(marks)
-	for body in table.clone(StrikeHoly.pulls) do letGo(body) end
 end
 
 return StrikeHoly
