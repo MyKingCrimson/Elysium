@@ -27,7 +27,7 @@ def solve(J,ctl,turn={},head=None):
             p=par[n]; L=np.linalg.inv(R[p])@R[n]; W[n]=W[p]@L
             if n=='Head' and head is not None: W[n][:3,:3]=head
             if n in turn:
-                q=turn[n]; q=(q,) if np.ndim(q[1])==0 else q
+                q=turn[n]; q=q if isinstance(q[0][0],(tuple,list)) else (q,)
                 for ax,d in q: W[n]=W[n]@spin(ax,d)
     return {n:W[n]@np.linalg.inv(R[n]) for n in W},W
 def along(P,n=240):

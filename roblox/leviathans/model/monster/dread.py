@@ -98,7 +98,7 @@ def weather(path,C,D,R,pos,lens,c):
     H,W=D.shape; x=(np.arange(W)+.5)/W-.5; y=(.5-(np.arange(H)+.5)/H)*H/W; X,Y=np.meshgrid(x,y); ray=X[...,None]*R[:,0]+Y[...,None]*R[:,1]-(lens/36)*R[:,2]; ray/=np.linalg.norm(ray,axis=-1,keepdims=True); sky=D<=1e-3; d=np.where(sky,1e5,D); el=ray[...,2]; s_=unit(V(*c['glowdir'])); g=np.clip(ray@s_,0,1)
     lo,hi,gc=hx(c['lo']),hx(c['hi']),hx(c['glow'])
     def air(e): t=np.clip(e/c.get('top',.55),0,1)[...,None]; return lo*(1-t)+hi*t+gc*(c.get('gk',.6)*g**c.get('gp',14)+c.get('gw',.25)*g**3)[...,None]
-    S=air(np.maximum(el,0)); e_=np.maximum(el,.02)+.10; u=ray[...,0]/e_*c.get('cs',2.2)+30; v=ray[...,1]/e_*c.get('cs',2.2)+30; n=fbm(u+1.5*fbm(u*.5,v*.5,9,3),v,c.get('seed',1),6); cl=np.clip((n-.42)/.25,0,1)*np.clip(el*9,0,1); S=S*(1-c.get('ck',.55)*cl)[...,None]+gc[None,None]*(.12*c.get('gw',.25)*np.clip(1-np.abs(cl-.35)*4,0,1)*g**2)[...,None]
+    S=air(np.maximum(el,0)); e_=np.maximum(el,.02)+.10; u=ray[...,0]/e_*c.get('cs',2.2)+30; v=ray[...,1]/e_*c.get('cs',2.2)+30; n=fbm(u+c.get('t',0)*.012+1.5*fbm(u*.5,v*.5,9,3),v,c.get('seed',1),6); cl=np.clip((n-.42)/.25,0,1)*np.clip(el*9,0,1); S=S*(1-c.get('ck',.55)*cl)[...,None]+gc[None,None]*(.12*c.get('gw',.25)*np.clip(1-np.abs(cl-.35)*4,0,1)*g**2)[...,None]
     if 'bolt' in c:
         ss_=2; im=Image.new('L',(W*ss_,H*ss_)); dr=ImageDraw.Draw(im); rg=np.random.default_rng(c['bolt'][-1])
         def arc(p,ang,ln,w):
@@ -111,22 +111,22 @@ def weather(path,C,D,R,pos,lens,c):
     if 'surf' in c or 'whirl' in c: P0=np.where(sky[...,None],0,P); nn=np.cross(np.gradient(P0,axis=1),np.gradient(P0,axis=0)); flat=gf((np.abs(nn[...,2])/np.maximum(np.linalg.norm(nn,axis=-1),1e-9)>.72).astype('f'),1.)      # only what lies flat is water
     if 'pit' in c: kr=ss(13.2,9.2,np.hypot(P[...,0],P[...,1]))*~sky; C=C*np.exp(np.minimum(P[...,2]-c['pit'],0)/c['pitk']*kr)[...,None]      # the gullet runs down into black
     if 'whirl' in c:                                                                       # foam drawn a pixel at a time on the water the depth picture shows
-        hd,hr,hc=c['whirl']; u,v=P[...,0],P[...,1]; r_=np.hypot(u,v); zw=-hd*np.exp(-(r_/hr)**1.4); on=(np.abs(P[...,2]-zw)<.35+.5*ss(20,50,r_))&(r_>hc-.4)&~sky&(d<400); th=np.arctan2(v,u); L=np.log(np.maximum(r_,1)); q=th/(2*np.pi)
+        hd,hr,hc=c['whirl']; wt=c.get('t',0)*.11; u,v=P[...,0]*math.cos(wt)-P[...,1]*math.sin(wt),P[...,0]*math.sin(wt)+P[...,1]*math.cos(wt); r_=np.hypot(u,v); zw=-hd*np.exp(-(r_/hr)**1.4); on=(np.abs(P[...,2]-zw)<.35+.5*ss(20,50,r_))&(r_>hc-.4)&~sky&(d<400); th=np.arctan2(v,u); L=np.log(np.maximum(r_,1)); q=th/(2*np.pi)
         cu,cv=np.cos(th+L*1.9)*r_,np.sin(th+L*1.9)*r_; n1=fbm(cu*.10+30,cv*.10+30,21,4); n2=fbm(u*.55+60,v*.55+60,22,4); n3=fbm(u*1.8+90,v*1.8+90,23,3)
         def tr(x): return 1-np.abs(((x)%1)*2-1)
-        a_=np.maximum(ss(.80,.97,tr(q*3+L*1.8+.55*(n1-.5)))*ss(.42,.72,n2*.6+n3*.45),.55*ss(.82,1.,tr(q*7+L*4.2+.8*(n1-.5)))*ss(.50,.72,n2*.55+n3*.45)); a_=np.maximum(a_,.9*ss(hc+2.6,hc,r_+2.2*(n2-.5))*ss(.35,.6,n3)); a_=a_*ss(75,24,r_)*on*flat
+        a_=np.maximum(ss(.80,.97,tr(q*3+L*1.8+.55*(n1-.5)))*ss(.42,.72,n2*.6+n3*.45),.55*ss(.82,1.,tr(q*7+L*4.2+.8*(n1-.5)))*ss(.50,.72,n2*.55+n3*.45)); a_=np.maximum(a_,.9*ss(hc+2.6,hc,r_+2.2*(n2-.5))*ss(.35,.6,n3)); a_=a_*ss(75,24,r_)*on*flat*c.get('wk',1.)
         C=C*(1-a_[...,None]*.9)+np.array([.30,.30,.285])*a_[...,None]*.55; 
     fm=0.
     for (cx,cy,rx,ry,hh) in c.get('surf',()):                                              # where a body breaks the sea: foam, water running off, mist at the foot
         ux,uy=(P[...,0]-cx)/rx,(P[...,1]-cy)/ry; e=np.hypot(ux,uy); z_=P[...,2]; zw=swell(P[...,0],P[...,1],c['sea'])/(1+(d/170)**2); wat=(np.abs(z_-zw)<.30)&(flat>.5); near=(e<3.2)&~sky; th=np.arctan2(uy,ux)
         n2=fbm(P[...,0]*.55+60,P[...,1]*.55+60,31,4); n3=fbm(P[...,0]*2.2+90,P[...,1]*2.2+90,32,4); a_=ss(1.95,1.0,e+1.1*(n2-.5))*ss(.30,.52,n3*.6+n2*.4+.22*ss(1.5,1.,e)); a_=np.maximum(a_,.7*ss(3.,1.4,e)*ss(.93,1.,1-np.abs(((e*2.2+1.4*n2)%1)*2-1))*ss(.45,.6,n3))*near*wat
-        lat=P@R[:,0]; n4=fbm(lat*1.5+400,z_*.07+40,33,4); a2=near&~wat&(e<1.5)&(z_<hh); a2=a2*ss(hh,.0,z_+hh*.9*(fbm(lat*.6+400,z_*0+20,34,3)-.35))*ss(.46,.66,n4)*c.get('run',.6); a_=np.maximum(a_,a2)[...,None]
+        lat=P@R[:,0]; n4=fbm(lat*1.5+400,z_*.07+40+c.get('t',0)*.45,33,4); a2=near&~wat&(e<1.5)&(z_<hh); a2=a2*ss(hh,.0,z_+hh*.9*(fbm(lat*.6+400,z_*0+20,34,3)-.35))*ss(.46,.66,n4)*c.get('run',.6); a_=np.maximum(a_,a2)[...,None]
         C=C*(1-a_)+a_*lo*c.get('fw',1.05); fm=np.maximum(fm,near*c.get('mist',.62)*np.exp(-np.maximum(z_,0)/(hh*.42))*ss(2.9,.8,e)*(.45+1.1*fbm(P[...,0]*.12+P[...,2]*.1+10,P[...,1]*.12+P[...,2]*.16+10,35,4)))
     dens=(1+lowk*np.exp(-z/Hh)*(1+2.2*mist)); f=1-np.exp(-np.maximum(np.minimum(d,3000)-D0,0)/DD*np.clip(dens,.05,None)); f=np.where(sky,0,f)[...,None]; f=f*np.exp(np.minimum(P[...,2]-c['pit'],0)/3*kr)[...,None] if 'pit' in c else f; f=f*(1-.62*ss(12.9,12.0,np.hypot(P[...,0],P[...,1]))*ss(-3.6,-4.6,P[...,2])*(~sky))[...,None] if 'whirl' in c else f; F=air(np.maximum(el,.0)*.6)*c.get('fk',1.)
     f=1-(1-f)*(1-np.clip(fm,0,.9)[...,None]) if 'surf' in c else f
     lum=np.maximum(C.max(-1)-c.get('th',.55),0); br=C*(lum/(lum+.25))[...,None]*~sky[...,None]; out=np.where(sky[...,None],S,C*(1-f)+F*f)
     for s,k in ((H*.004,.5),(H*.018,.45),(H*.06,.55),(H*.16,.5)): out=out+np.stack([gf(br[...,i],s) for i in range(3)],-1)*k*c.get('bloom',1.)
-    rg=np.random.default_rng(3)
+    rg=np.random.default_rng(c.get('rs',3))
     for n_,ln,w,a,ang in c.get('rain',()):
         im=Image.new('L',(W,H)); dr=ImageDraw.Draw(im)
         for _ in range(int(n_*W/1500)): px,py=rg.uniform(-.1,1.1)*W,rg.uniform(-.1,1.1)*H; l=ln*H*rg.uniform(.5,1.4); dr.line([(px,py),(px+math.sin(ang)*l,py+math.cos(ang)*l)],fill=int(rg.uniform(60,255)),width=max(1,round(w*H/1000)))
