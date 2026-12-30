@@ -277,7 +277,7 @@ local function slam(row: any, m: Mark, mine: Load?, info: HitInfo, much: number)
 		kit.host.run({
 			step = function(now: number): boolean
 				local t = now - t0
-				b.dark = much * (1 - smooth(t / S.Dark))
+				b.dark = much * smooth(t / 0.12) * (1 - smooth((t - 0.12) / (S.Dark - 0.12)))
 				grade()
 				return t < S.Dark
 			end,

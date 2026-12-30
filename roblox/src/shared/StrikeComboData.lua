@@ -333,7 +333,7 @@ return {
 		Crater = { Size = { 2.4, 3.6, 4.8, 9.5 }, Alpha = 0.04, Pace = 26, Stays = 1.3, Heals = 0.6 },
 		Ring = { Size = { 3.6, 4.4, 5, 6.5 }, Seconds = { 0.24, 0.42 }, Alpha = 0.15 },
 		Blocks = { Rows = { { Out = 2.7, Big = 0.8, Count = { [0] = 0, 3, 5, 6 } }, { Out = 3.9, Big = 1.2, Count = { [0] = 0, 3, 5, 7 } }, { Out = 5, Big = 1.15, Count = { [0] = 0, 0, 4, 6 } } }, Fan = 2.5, Apart = 0.05, Most = { [0] = 0, 18, 46, 72 }, Size = { 1.2, 2.2 }, Lean = { 38, 62 }, Rises = 0.07, Color = S.ForceEarth, Stone = S.ForceEarth:Lerp(Color3.fromRGB(128, 124, 118), 0.55), Dark = S.ForceDeep, Material = Enum.Material.SmoothPlastic, Rest = 0.8, Sinks = 0.45 },
-		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.08, 0.1, -0.3 }, DarkNight = { -0.02, 0.05, -0.2 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.95, 0.97, 1) },
+		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.05, 0.07, -0.25 }, DarkNight = { -0.02, 0.05, -0.2 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0, 0, 0 }, Tint = Color3.new(0.95, 0.97, 1) },
 		Send = { Strength = 1, Size = 7.5, Seconds = 1.2 },
 		Puffs = {
 			Dust = { Asset = "Dust", Lit = true, Life = { 0.45, 0.9 }, Speed = { 10, 20 }, Spread = 16, Drag = 4.5, Rise = 1, Size = { 0.9, 2.8 }, Alpha = { 0.45, 1 }, Emission = 0, Colors = { S.ForceEarth:Lerp(S.Force, 0.45) }, ZOffset = 0.2, Count = { [0] = 1, 1, 2, 2 } },
