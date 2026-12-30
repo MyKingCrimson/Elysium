@@ -158,7 +158,7 @@ end
 -- somebody in the water: as tall and wide as a person
 function Hitbox.body(caps: { Capsule }, x: number, y: number, z: number): boolean
 	for _, c in caps do
-		if apart(c[1], c[2], c[3], c[4], c[5], c[6], x, y - 1.5, z, x, y + 1.5, z) <= c[7] + 1.5 then
+		if apart(c[1], c[2], c[3], c[4], c[5], c[6], x, y - C.Person.Down, z, x, y + C.Person.Up, z) <= c[7] + C.Person.Radius then
 			return true
 		end
 	end

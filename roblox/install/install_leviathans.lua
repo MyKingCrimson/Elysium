@@ -93,6 +93,7 @@ C.Contact = {
 	Wide = 260, -- studs round the warning in which her body can still touch something
 	High = 40, Under = 80, -- thrown water reaches this high and this deep
 	Water = 0.5, -- share of the push in the water a solid part throws up. It wounds nobody: only the limb does
+	Person = { Down = 1.9, Up = 1.2, Radius = 1.1 }, -- the body that is struck, from the root (HITBOX-RULES.md: 0.9 and 0.2 for lag)
 	Body = 0.25, BodyMost = 80, -- somebody in the water: share of the blow, and no more than this
 	Throw = 2.2, -- how hard thrown water pushes somebody swimming
 }
@@ -586,7 +587,7 @@ end
 -- somebody in the water: as tall and wide as a person
 function Hitbox.body(caps: { Capsule }, x: number, y: number, z: number): boolean
 	for _, c in caps do
-		if apart(c[1], c[2], c[3], c[4], c[5], c[6], x, y - 1.5, z, x, y + 1.5, z) <= c[7] + 1.5 then
+		if apart(c[1], c[2], c[3], c[4], c[5], c[6], x, y - C.Person.Down, z, x, y + C.Person.Up, z) <= c[7] + C.Person.Radius then
 			return true
 		end
 	end
