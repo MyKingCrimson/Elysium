@@ -27,5 +27,5 @@ Sailing and ship combat for Elysium. Start with "Ships" in `../SYSTEMS.md`.
 ## Check first in Studio
 String requires (`require("./ShipConfig")`), `BulkMoveTo` on collidable hull meshes with a character on deck, the camera at the wheel on touch and gamepad, two players on one deck, fps on High and Lowest, water showing inside the hull, the mast falling (F2, Mast), smoke and flames on Lowest.
 
-- `ShipSplash.lua`, `ShipSpray.lua`: the water a hull throws up. `offline-tests/splash_test.lua` tests the maths, `ui-lab/spray.luau` the renderer on stand-ins; `film/fleet/` scenes `wet_*` draw it (`moments.luau` finds the hardest strikes). A new hull needs its line in `ShipConfig.Lines`: `model/waterline.py`.
+- `ShipSplash.lua`, `ShipSpray.lua`: the water a hull throws up. `offline-tests/splash_test.lua` tests the maths, `ui-lab/spray.luau` the renderer on stand-ins; `film/fleet/` scenes `wet_*` draw it (`moments.luau` finds the hardest strikes, `leaps.luau` counts how much a hull leaps and how often the sea stands over her deck). A new hull needs its line in `ShipConfig.Lines`: `model/waterline.py`.
 - `offline-tests/big_sea_test.lua`: every hull on the sea thread's real waves and one great wave (needs `film/sea/`).

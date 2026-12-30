@@ -46,6 +46,8 @@ ShipConfig.Sim = {
 	Step = 1 / 30, -- fixed step in seconds; every machine runs the same steps
 	MaxSteps = 6, -- steps caught up in one frame before the ship jumps to the server's state
 	Gravity = 62, -- studs/s2 for ships: lighter than the world's 196, so 100 studs of hull move like a ship and not a toy
+	AirWeight = 0.5, -- how much heavier she falls with her whole hull out of the water: she leaps off a crest, but never hangs above it
+	Deep = 8, DeepFrom = 1.25, -- extra damping against sinking further once her points sit this many drafts deep: decks take spray, never a sea
 	Buoyancy = 1.0, -- 1 = the hull carries exactly its own weight
 	Sit = 0.43, -- how far below its drawn waterline a hull rides, as a share of its draft: the stern must never hang over the foam
 	HeaveDamping = 1.5, -- 1/s against the water's own rise and fall
@@ -55,13 +57,14 @@ ShipConfig.Sim = {
 	SlopePull = 1.05, -- how hard a wave face drags the ship down it: labouring up a great wave, surfing down its back
 	AirDrag = 0.25, -- drag left while most of the hull is out of the water
 	SlamSpeed = 15, -- studs/s at which the bow meeting water counts as a slam
-	SlamLoss = 0.10, -- share of speed a full slam costs
+	SlamLoss = 0.16, SlamHold = 0.45, SlamDip = 5, -- share of speed a full slam costs at once; 1/s it goes on costing, and holding the bow down, while the blow lasts
 	Surf = 1.5, -- how much harder the back of a wave pulls her down than its face holds her: the run after the climb
 	DigFrom = 2.1, DigFull = 3.4, -- the bow is under when it sits this many drafts deep, and wholly under
 	DigDrag = 0.3, -- 1/s of speed lost with the bow wholly under
 	LoadDeep = 0.12, -- a full hold sits her deeper by this share of her draft
 	HeelTurn = 0.062, HeelMost = 0.26, -- lean out of a turn, per stud/s of speed times rad/s of turn
 	HeelWind = 0.075, -- lean away from the wind under full sail
+	Looms = { Ahead = 1.2, Looks = 4, From = 0, Full = 1.2 }, -- seconds a sailor looks ahead, looks in it; drafts above (or, From, below) her deck at which a sea frightens and at which it is sure to come aboard
 	Capsize = 1.15, HeelRoom = 0.6, -- roll in radians the hull never passes
 	GroundGrip = 3.2, -- 1/s of speed lost per stud of keel in the sand
 }
@@ -162,7 +165,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-6.6, -4.8, -36), max = v(6.6, 7.6, -14) },
 			{ id = "waist", min = v(-9, -4.8, -14), max = v(9, 5.8, 14) },
 			{ id = "stern", min = v(-8.4, -4.8, 14), max = v(8.4, 7, 41) },
-		}, beachable = false, oars = 0, craftable = true, sit = -0.05,
+		}, beachable = false, oars = 0, craftable = true, sit = 0,
 	},
 	Lifter = {
 		name = "Breaker's lifter", lore = "Two old hulls and a gantry between them. What she has pulled up is nailed to her, so that buyers may look before they ask.",
@@ -398,9 +401,10 @@ ShipConfig.Lines = {
 
 -- The water a hull throws up (ShipSplash). Speeds in studs/s, times in seconds.
 ShipConfig.Splash = {
-	Ships = { [0] = 0, 1, 2, 4 }, Columns = { [0] = 0, 12, 17, 24 }, Rows = { [0] = 0, 3, 4, 5 }, Layers = { [0] = 0, 1, 2, 2 }, -- by quality: hulls at once, and how finely their sheets are cut
+	-- By quality: hulls at once, how finely their sheets are cut, clusters of drops and veils of mist per hull. The lowest keeps the burst at the bow and one plain sheet: they carry the weight.
+	Ships = { [0] = 1, 1, 2, 4 }, Columns = { [0] = 9, 12, 17, 24 }, Rows = { [0] = 3, 3, 4, 5 }, Layers = { [0] = 1, 1, 2, 2 }, Clusters = { [0] = 0, 10, 24, 44 }, Veils = { [0] = 0, 1, 2, 2 },
 	Range = 620, Every = 1 / 30, -- studs from the eye, seconds between two steps
-	Fall = 46, -- studs/s2 with which thrown water comes down
+	Fall = 46, Hang = 0.9, -- studs/s2 with which thrown water comes down; on a hull of 100 studs or more that much slower, so it hangs about half a second longer
 	Small = 0.35, -- a small hull is all bow: hulls under 100 studs throw harder for their size, by this power
 	Cut = 0.66, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
 	From = 2.4, -- less than this only laps at the planks of a hull of 100 studs
@@ -408,13 +412,16 @@ ShipConfig.Splash = {
 	Run = 0.6, Thin = 0.35, -- share of her way with which the sheets run off aft, and the share of their length over which they fade out there
 	Out = 0.42, Lean = 0.7, -- how far a sheet stands off the hull as it rises
 	Tile = 0.62, -- length of the torn picture in lengths of the ship
+	-- the burst at the bow: the share of her length that counts as bow, how hard it pushes, against the fastest throw at most, from which speed, seconds until the next, share of her way it keeps, how far it opens, its length, hulls longer than Over take water over the bow
+	Crown = { Bow = 0.16, Push = 0.85, Most = 0.95, From = 11, Again = 1.1, Carry = 0.95, Out = 0.7, Wide = 0.2, Over = 90, Tile = 0.55, Columns = { [0] = 5, 6, 9, 12 }, Rows = { [0] = 3, 3, 4, 5 }, Leaves = { [0] = 1, 1, 2, 2 } },
 	Burst = 9, Mist = 13, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side
 	Drain = 3.6, Scuppers = { -0.3, -0.12, 0.08, 0.27 }, Stream = 1.5, -- seconds a flooded deck runs dry, where along the hull, and how wide each stream is for a hull of 100 studs
-	Picture = { 512, 128 },
-	Along = { 0, 0.1, 0.2 }, Wide = 1.5, Patch = 7, Carry = 0.85, -- where along the hull a strike tears (shares of her length aft of it), how far outwards against upwards drops and mist fly, how wide the patch is they rise from (studs, hull of 100), and how much of the ship's way they keep
-	-- what tears off a hard throw, for a hull of 100 studs: pieces by quality, studs/s as a share of the throw, seconds, studs across at birth and at the end, how see-through at most (mist comes up out of nothing), fall in studs/s2, degrees of spread
-	Drops = { Count = { [0] = 0, 5, 12, 22 }, Speed = { 0.6, 1.4 }, Life = { 0.6, 1.3 }, Size = { 2.6, 0.9 }, Clear = 0, Fall = 46, Spread = 24 },
-	Haze = { Count = { [0] = 0, 1, 3, 5 }, Speed = { 0.35, 0.8 }, Life = { 0.8, 1.7 }, Size = { 9, 28 }, Clear = 0.8, Fall = 16, Spread = 40 },
+	Drips = { 0.03, 0.1, 0.18, 0.28 }, Drip = 1.8, Fringe = 0.06, -- where a lifted bow streams (shares of her length from the stem), for how many seconds, how far down before it is torn to drops
+	Picture = { 512, 256 },
+	Along = { 0, 0.1, 0.2 }, Wide = 0.8, Patch = 7, Carry = 0.85, -- where along the hull a strike tears (shares of her length aft of it), how far outwards against upwards, how wide the place is on 100 studs, share of her way the water keeps
+	Tear = 0.2, -- share of the clusters one hard tear takes
+	Drops = { Size = 1.7, Life = 1.5, Fall = 46 }, Blade = 0.8, -- clusters: half their width on a hull of 100 studs, seconds, studs/s2; how large at an oar's blade
+	Haze = { Long = 20, Tall = 17, Life = 2.4, Clear = 0.5, Shear = 0.35 }, -- the veil: half its length and its height on a hull of 100 studs, seconds, how dense at most, how much faster its top blows away
 }
 
 -- What the captain calls the stage she is under.

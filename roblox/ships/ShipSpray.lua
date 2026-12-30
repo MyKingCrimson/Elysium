@@ -1,7 +1,7 @@
 --!strict
--- Purpose: draws the water the nearest hulls throw up (ShipSplash): one editable mesh per hull with the torn picture painted at the start, and pooled drops and mist.
--- Dependencies: ShipConfig.Splash, ShipSplash, the sea's SeaMesh (PlayerScripts), Sea, ObjectPool, ElysiumTheme.Sea.foam, workspace.GlobalWind. Client only.
--- Public: ShipSpray.frame(now, dt, eye, ships), .drop(ship), .setQuality(level), .stop(). ships: the client's list; each near one gets wake.port, wake.star and wake.splash for the sea.
+-- Purpose: draws the water the nearest hulls throw up (ShipSplash): one editable mesh per hull (bursts, sheets, drops, mist, streams) with one picture painted at the start.
+-- Dependencies: ShipConfig.Splash, ShipSplash, the sea's SeaMesh (PlayerScripts), Sea, ElysiumTheme.Sea.foam, workspace.GlobalWind. Client only.
+-- Public: ShipSpray.frame(now, dt, eye, ships), .drop(ship), .setQuality(level), .stop(). ships: the client's list; each near one gets wake.port, wake.star, wake.fore and wake.splash for the sea; ship.view.dips = where blades went in since the last frame.
 
 local AssetService = game:GetService("AssetService")
 local Players = game:GetService("Players")
@@ -10,11 +10,9 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 local Ships = script.Parent :: any
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
 local ShipSplash = require(Ships:WaitForChild("ShipSplash")) :: any
-local ObjectPool = require(ReplicatedStorage:WaitForChild("ObjectPool")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
 local C = ShipConfig.Splash
-local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 
 type Sheet = { mesh: EditableMesh, part: MeshPart, verts: { number }, colors: { number }, uvs: { number }, at: { Vector3 }, alpha: { number }, spot: { Vector2 } }
 type Drawn = { splash: any, sheet: Sheet?, building: boolean, dead: boolean, wait: number }
@@ -79,46 +77,6 @@ local function build(splash: any, reach: number): Sheet?
 	return { mesh = fixed, part = part, verts = verts, colors = colors, uvs = uvs, at = table.create(n, Vector3.zero), alpha = table.create(n, 0), spot = table.create(n, Vector2.zero) }
 end
 
-local pool = ObjectPool.new(function(): Instance
-	local p = Instance.new("Part")
-	p.Name, p.Size, p.Transparency = "Drops", Vector3.one, 1
-	p.Anchored, p.CanCollide, p.CanTouch, p.CanQuery, p.CastShadow = true, false, false, false, false
-	local e = Instance.new("ParticleEmitter")
-	e.Enabled, e.LightInfluence, e.Texture, e.Drag = false, 1, SMOKE, 0.6
-	e.Color = ColorSequence.new(Theme.Sea.foam)
-	e.EmissionDirection = Enum.NormalId.Front
-	e.Parent = p
-	return p
-end, 24)
-
-local function throw(kind: any, e: any, big: number)
-	local count = kind.Count[quality]
-	if count == 0 then
-		return
-	end
-	local part = pool:take() :: BasePart
-	local emitter = part:FindFirstChildOfClass("ParticleEmitter") :: ParticleEmitter
-	local from = Vector3.new(e.x, e.y + 0.6, e.z)
-	part.Size = Vector3.new(C.Patch * big, C.Patch * big, 0.5) -- the face they leave from, so they never rise from one point
-	part.CFrame = CFrame.lookAt(from, from + Vector3.new(e.vx, e.vy, e.vz))
-	part.Parent = folder
-	emitter.Speed = NumberRange.new(e.speed * kind.Speed[1], e.speed * kind.Speed[2])
-	emitter.Lifetime = NumberRange.new(kind.Life[1], kind.Life[2])
-	emitter.SpreadAngle = Vector2.new(kind.Spread, kind.Spread)
-	emitter.Size = NumberSequence.new(kind.Size[1] * big, kind.Size[2] * big)
-	local wind = workspace.GlobalWind
-	emitter.Acceleration = Vector3.new(wind.X * 0.4, -kind.Fall, wind.Z * 0.4)
-	-- drops are drawn out along their way, mist is round
-	local drops = kind == C.Drops
-	emitter.Transparency = drops and NumberSequence.new(kind.Clear, 1) or NumberSequence.new({ NumberSequenceKeypoint.new(0, 1), NumberSequenceKeypoint.new(0.25, kind.Clear), NumberSequenceKeypoint.new(1, 1) })
-	emitter.Orientation = drops and Enum.ParticleOrientation.VelocityParallel or Enum.ParticleOrientation.FacingCamera
-	emitter.Squash = NumberSequence.new(drops and -1.2 or 0)
-	emitter:Emit(math.ceil(count * (0.4 + 0.6 * e.share)))
-	task.delay(kind.Life[2] + 0.1, function()
-		pool:give(part)
-	end)
-end
-
 local function away(ship: any)
 	local d = drawn[ship]
 	if d then
@@ -128,17 +86,17 @@ local function away(ship: any)
 			d.sheet.mesh:Destroy()
 		end
 	end
-	ship.wake.splash, ship.wake.port, ship.wake.star = nil, nil, nil
+	ship.wake.splash, ship.wake.port, ship.wake.star, ship.wake.fore = nil, nil, nil, nil
 end
 ShipSpray.drop = away
 
-local function show(d: Drawn, pose: any)
+local function show(d: Drawn, pose: any, eye: Vector3)
 	local s, sheet = d.splash, d.sheet :: Sheet
 	if not s.busy then
 		sheet.part.Parent = nil
 		return
 	end
-	s:lay()
+	s:lay(eye.X, eye.Y, eye.Z)
 	local x, y, z = pose.x, pose.y, pose.z
 	for i = 1, s.corners do
 		sheet.at[i] = Vector3.new(s.x[i] - x, s.y[i] - y, s.z3[i] - z)
@@ -182,12 +140,12 @@ function ShipSpray.frame(now: number, dt: number, eye: Vector3, ships: { [number
 			d = { splash = ShipSplash.new(ship.hull, quality), sheet = nil, building = true, dead = false, wait = 0 } :: Drawn
 			drawn[ship] = d
 			task.spawn(function()
-				local made = build(d.splash, ShipConfig.hull(ship.hull).length * 0.85)
+				local made = build(d.splash, ShipConfig.hull(ship.hull).length * 1.1)
 				if made and d.dead then
 					made.part:Destroy()
 					made.mesh:Destroy()
 				else
-					d.sheet = made -- nil: no memory for it, the drops alone must do
+					d.sheet = made -- nil: no memory for it, ShipView's plain burst stays
 				end
 				d.building = false
 			end)
@@ -199,19 +157,20 @@ function ShipSpray.frame(now: number, dt: number, eye: Vector3, ships: { [number
 			local s = d.splash
 			local pose, sim = ship.pose, ship.predict.sim
 			pose.u, pose.dig = sim.u, sim.dig
+			local wind, dips = workspace.GlobalWind, ship.view and ship.view.dips
+			s.windX, s.windZ = wind.X, wind.Z
+			if dips then
+				for _, p in dips do
+					s:dip(p.X, p.Y, p.Z, 1)
+				end
+				table.clear(dips)
+			end
 			s:step(pose, function(x: number, z: number): number
 				return Sea.height(x, z, now)
 			end, now, step)
-			local big = (ShipConfig.hull(ship.hull).length / 100) ^ 0.9
-			for _, e in s.events do
-				throw(C.Drops, e, big)
-				if e.mist then
-					throw(C.Haze, e, big)
-				end
-			end
-			ship.wake.splash, ship.wake.port, ship.wake.star = true, s.port, s.star
+			ship.wake.splash, ship.wake.port, ship.wake.star, ship.wake.fore = true, s.port, s.star, s.fore
 			if d.sheet then
-				show(d, pose)
+				show(d, pose, eye)
 			end
 		end
 		if d.sheet and d.splash.busy then -- between two steps the water stays with the hull that throws it
@@ -227,7 +186,8 @@ end
 
 -- Is the bow's water of this hull drawn here? Then ShipView leaves its plain burst away.
 function ShipSpray.has(ship: any): boolean
-	return drawn[ship] ~= nil
+	local d = drawn[ship]
+	return d ~= nil and d.sheet ~= nil
 end
 
 function ShipSpray.setQuality(level: number)

@@ -268,7 +268,7 @@ function ShipView.new(id: number, hullId: string): any
 	folder.Parent = workspace
 	model.Parent = folder
 	return setmetatable({
-		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
+		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0, dips = {} :: { Vector3 },
 		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0, turning = turning, stays = stays, nets = nets, swing = { angle = 0, speed = 0, at = 0 }, distant = nil :: any, isFar = false,
 	}, ShipView)
 end
@@ -629,7 +629,12 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 				k.beat = stroke
 				if k.splash and beat - stroke < 0.2 and ShipDeck.stroke((stroke - 0.88) * ShipConfig.Oars.Round, pull, sim.rudder, k.side, set) > 0.1 then
 					local far = k.lock.x + set.Blade
-					ShipView.burst("blade", cf * Vector3.new(k.side * far, 0.3, k.lock.z - math.sin(sweep) * set.Blade))
+					local blade = cf * Vector3.new(k.side * far, 0.3, k.lock.z - math.sin(sweep) * set.Blade)
+					if self.sheets then
+						table.insert(self.dips, blade) -- ShipSpray throws its drops
+					else
+						ShipView.burst("blade", blade)
+					end
 				end
 			end
 			local at = CFrame.new(k.side * k.lock.x, k.lock.y, k.lock.z)

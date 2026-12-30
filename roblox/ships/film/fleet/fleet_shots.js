@@ -12,10 +12,12 @@ swap("await voyage({ship,...v});","await dress(ship,s);if(!window.crewWork)windo
 swap("'voyage.js?'+Math.random()","'dress.js?'+Math.random()");
 // the water she throws up, from the game's own code (water.js)
 swap("'ride.luau'","'splash.luau'");swap("{cwd:process.env.HOME+'/w'}).toString().trim().split('\\n').map(l=>l.split(' ').map(Number));","{cwd:process.env.HOME+'/w',maxBuffer:4e9}).toString();s.ride=water.read(s.ride,s);{const h=HULLS[s.rides||'Jaeger'];s.length=h[0];water.sea(s,+(process.env.AT||0),h,name)}");
-swap("'dump.luau'","'dump_'+name+'.luau'");swap("await p.evaluate(()=>{window.lampU","s.bits=BITS;await p.evaluate(water.page);await p.evaluate(()=>{window.lampU");
+swap("'dump.luau'","'dump_'+name+'.luau'");swap("await p.evaluate(()=>{window.lampU","await p.evaluate(water.page);await p.evaluate(()=>{window.lampU");
+swap("s.long||1,s.rough||1,s.rides||'Jaeger'","s.long||1,s.rough||1,s.rides||'Jaeger',3,...s.helm.slice(0,3),(s.dress?.row||s.dress?.bank)?.sail||0,(s.dress?.row||s.dress?.bank)?.at||0");
+swap(".replace('const p=Math.atan2(f-b'",".replaceAll('*o.v*t','*wayOf(t,o.v)').replace('const p=Math.atan2(f-b'");swap("window.ride=s.ride;","window.ride=s.ride;window.wayOf=(t,v)=>{const R=s.ride,f=t*24,i=Math.max(0,Math.min(R.length-2,Math.floor(f)));return R[i][9]+(R[i+1][9]-R[i][9])*(f-i)};");
 swap("n:40,c:6.4","n:s.n||40,c:s.c||6.4");swap("'-a',40,6.4,5,cx","'-a',s.n||40,s.c||6.4,5,cx");
 const water=require('./water.js');
-// length and beam of every hull, drops and mist, from the game's own config
-const {execFileSync:run}=require('child_process');const lu=process.env.HOME+'/w/';fs.writeFileSync(lu+'hulls.luau',"local C=require('./ships/ShipConfig') local o={} for id,h in C.Hulls do table.insert(o,('%q:[%f,%f]'):format(id,h.length,h.beam)) end print('{'..table.concat(o,',')..'}') local function k(f) return ('{\"Count\":%d,\"Speed\":[%f,%f],\"Life\":[%f,%f],\"Size\":[%f,%f],\"Clear\":%f,\"Fall\":%f,\"Spread\":%f}'):format(f.Count[3],f.Speed[1],f.Speed[2],f.Life[1],f.Life[2],f.Size[1],f.Size[2],f.Clear,f.Fall,f.Spread) end print('{\"Drops\":'..k(C.Splash.Drops)..',\"Mist\":'..k(C.Splash.Haze)..'}')");
-const [HULLS,BITS]=run(lu+'luau/luau',['hulls.luau'],{cwd:lu}).toString().trim().split('\n').map(l=>JSON.parse(l));
-new Function('require','process','water','HULLS','BITS',src)(require,process,water,HULLS,BITS);
+// length and beam of every hull, from the game's own config
+const {execFileSync:run}=require('child_process');const lu=process.env.HOME+'/w/';const hl='hulls_'+process.pid+'.luau';fs.writeFileSync(lu+hl,"local C=require('./ships/ShipConfig') local o={} for id,h in C.Hulls do table.insert(o,('%q:[%f,%f]'):format(id,h.length,h.beam)) end print('{'..table.concat(o,',')..'}')");
+const [HULLS]=run(lu+'luau/luau',[hl],{cwd:lu}).toString().trim().split('\n').map(l=>JSON.parse(l));
+fs.unlinkSync(lu+hl);new Function('require','process','water','HULLS',src)(require,process,water,HULLS);

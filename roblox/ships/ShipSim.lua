@@ -50,7 +50,7 @@ function ShipSim.forward(yaw: number): (number, number)
 	return -sin(yaw), -cos(yaw)
 end
 
--- Ship space to world space. Order of turns: yaw, then pitch (bow up positive), then roll (port side up positive when looking forward).
+-- Ship space to world space. Order of turns: yaw, then pitch (bow up positive), then roll (starboard side up positive).
 function ShipSim.toWorld(s: State, px: number, py: number, pz: number): (number, number, number)
 	local cr, sr = cos(s.roll), sin(s.roll)
 	local x1, y1 = px * cr - py * sr, px * sr + py * cr
@@ -68,6 +68,22 @@ function ShipSim.toShip(s: State, wx: number, wy: number, wz: number): (number, 
 	local y1, z1 = dy * cp + z2 * sp, -dy * sp + z2 * cp
 	local cr, sr = cos(s.roll), sin(s.roll)
 	return x1 * cr + y1 * sr, -x1 * sr + y1 * cr, z1
+end
+
+-- How surely a sea comes over her bow in the next second or so, 0 to 1: what a sailor sees coming and ducks for.
+function ShipSim.looms(s: State, sea: any): number
+	local hull = ShipConfig.hull(s.hull)
+	local L, most = C.Looms, -math.huge
+	local half = hull.length * 0.42
+	local fx, fz = ShipSim.forward(s.yaw)
+	for i = 1, L.Looks do
+		local dt = L.Ahead * i / L.Looks
+		local far = half + s.u * dt
+		-- her bow carries on as it moves now for a moment, then the water under her middle has her
+		local own = s.y + s.vy * dt * 0.5 + half * sin(clamp(s.pitch + s.vp * dt, -0.6, 0.6))
+		most = max(most, sea.height(s.x + fx * far, s.z + fz * far, s.t + dt) - own - hull.deck)
+	end
+	return clamp((most + hull.draft * L.From) / (hull.draft * L.Full), 0, 1)
 end
 
 local function windShare(offBow: number): number
@@ -169,7 +185,8 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local astern = sea.height(s.x - fx * halfL * 0.5, s.z - fz * halfL * 0.5, t)
 	local slopeF = (ahead - astern) / halfL
 	rise += slopeF * s.u -- the ship runs into the slope
-	s.vy += (g * (lift / points * C.Buoyancy - 1) - (s.vy - rise) * C.HeaveDamping * wet * 2) * dt
+	local deep = s.vy < rise and max(lift / points - C.DeepFrom, 0) * C.Deep or 0
+	s.vy += (g * (lift / points * C.Buoyancy - 1 - C.AirWeight * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep)) * dt
 	local inertia = 0.34 -- radius of gyration squared over half length squared
 	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - s.vp * C.PitchDamping * (0.35 + wet)) * dt
 	local windLean = 0
@@ -182,7 +199,11 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.vr += (g * rollPush / points / (halfB * 2.4) + list + (lean - s.roll * 0.35) * 2.2 - s.vr * C.RollDamping * (0.35 + wet)) * dt
 
 	-- slam: the bow falls into the next wave
-	s.slam = max(0, s.slam - dt * 2.5)
+	s.slam = max(0, s.slam - dt * 2.5 / hull.length ^ 0.5 * 10) -- a long hull takes longer to shake it off
+	s.u -= s.u * s.slam * C.SlamHold * dt -- she stands for a moment,
+	if s.vp > 0 then
+		s.vp *= exp(-s.slam * C.SlamDip * dt) -- and her bow stays down before it lifts
+	end
 	if bowSlam > C.SlamSpeed then
 		local hit = clamp((bowSlam - C.SlamSpeed) / C.SlamSpeed, 0, 1)
 		if hit > s.slam + 0.15 then

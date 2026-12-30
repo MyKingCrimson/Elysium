@@ -1,7 +1,7 @@
 -- The renderer of the water a hull throws up, on stand-ins for the editable mesh and picture. Run: python3 ui-lab/run.py ui-lab/spray.luau <out> (no picture: it ends with "ok" lines).
 local storage = game:GetService("ReplicatedStorage")
 local ships = storage:FindFirstChild("Ships") or storage
-local alive, writes, emitted, painted = 0, 0, 0, 0
+local alive, writes, painted = 0, 0, 0
 local function mesh()
 	local m, n, known = {}, 0, { verts = {}, colors = {}, uvs = {} }
 	alive += 1
@@ -22,8 +22,6 @@ local function mesh()
 	return m
 end
 local asset = game:GetService("AssetService")
-local new = Instance.new
-Instance.new = function(class, parent) local i = new(class, parent) if class == "ParticleEmitter" then rawset(i, "Emit", function(_, n) assert(n > 0 and i.Speed and i.Transparency) emitted += 1 end) end return i end
 rawset(asset, "CreateEditableMesh", mesh)
 rawset(asset, "CreateEditableImage", function(_, o) return { WritePixelsBuffer = function(_, _, size, b) assert(buffer.len(b) == size.X * size.Y * 4) painted += 1 end } end)
 Content = { fromObject = function(o) return o end }
@@ -53,5 +51,5 @@ for level = 0, 3 do
 end
 Spray.frame(CLOCK, 1 / 60, Vector3.new(5000, 0, 0), list)
 assert(alive == 0 and not list[1].wake.splash, "far away nothing is kept")
-assert(painted == 1 and writes > 500 and emitted > 5)
+assert(painted == 1 and writes > 500)
 print("ok    one picture, meshes given back when nobody is near")

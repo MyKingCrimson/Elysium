@@ -1,6 +1,7 @@
 -- Run: luau offline-tests/whirl_test.lua (from roblox/ships). The great whirlpool on the rules the server runs: rings, calls, strain, wrecks, the brim, a line from a friend, captains who know better.
 local C, Sim, Whirl, World = require("../ShipConfig"), require("../ShipSim"), require("../ShipWhirl"), require("../ShipWorld")
 local Captain = require("../ShipCaptain")
+local Deck = require("../ShipDeck")
 local Sea, Water = require("./sea_standin"), require("./whirl_water")
 local DT, fails = C.Sim.Step, 0
 local function check(name, ok, note) print((ok and "ok    " or "FAIL  ") .. name .. "  " .. (note or "")) if not ok then fails += 1 end end
@@ -164,6 +165,19 @@ do
 	local s = w:spawn("Jaeger", 1450, 0, math.pi / 2, T0, { captain = nil }) s.captain = Captain.new(w, { home = { x = 1450, z = 0, radius = 300 } })
 	for _ = 1, 240 / DT do w:step(w.t + DT * 1.0001) end
 	check("a captain who is no player keeps out of it", not s.gone and out(s) > 1200, string.format("%.0f studs", out(s)))
+end
+do -- on the wall the feet feel the deck level, however far she leans in
+	local s = Water.over(Sea.make("rough"), 0, 0) local g = Whirl.over(s, s.whirl)
+	local st = Sim.new("Longship", 520, 0, 0, 0) local lean, felt, n = 0, 0, 0
+	for i = 1, 30 / DT do
+		local sx, sz, f = st.x, st.z, st.yaw
+		local r = math.sqrt(sx * sx + sz * sz)
+		local cx, cz = s.current(sx, sz, st.t) -- along the stream
+		st.x, st.z, st.yaw, st.r, st.u = sx * 520 / r, sz * 520 / r, math.atan2(-cx, -cz), 0, 40
+		Sim.step(st, { sail = 3, rudder = 0, brace = false }, g, { x = 0, z = 1, strength = 0.5 }, DT)
+		if i > 5 / DT then lean += math.abs(st.roll) felt += math.abs(Deck.felt("Longship", st, g)) n += 1 end
+	end
+	check("on the wall the feet feel little of her lean", felt < lean * 0.6, string.format("leans %.0f, felt %.0f degrees", math.deg(lean / n), math.deg(felt / n)))
 end
 do
 	local s = Water.over(Sea.make("rough"), 0, 0) local g = Whirl.over(s, s.whirl)

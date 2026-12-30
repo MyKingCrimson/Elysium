@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: standing on a moving ship: where the decks are, who is aboard, and how a sailor is carried. Pure maths, no instances.
 -- Dependencies: ShipConfig, ShipSim.
--- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side, set?) -> sweep, dip, .bankPull(sail), .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn.
+-- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .felt, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side, set?) -> sweep, dip, .bankPull(sail), .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn.
 --
 -- Each client carries its own character: whatever the ship did since the last frame,
 -- the character did too. Its place is sent in ship space, so everybody sees a sailor
@@ -115,6 +115,21 @@ function ShipDeck.carry(old: ShipSim.State, new: ShipSim.State, x: number, y: nu
 	local px, py, pz = ShipSim.toShip(old, x, y, z)
 	local wx, wy, wz = ShipSim.toWorld(new, px, py, pz)
 	return wx, wy, wz, yaw + (new.yaw - old.yaw)
+end
+
+-- The lean the feet feel across the deck, in radians, starboard down = positive: on the wall of a whirlpool the pull stands square to the deck,
+-- so there the water's own bank does not count. sea: as ShipSim.step takes it.
+function ShipDeck.felt(hullId: string, s: ShipSim.State, sea: any): number
+	local bank = 0
+	if sea.drag then
+		local half = ShipConfig.hull(hullId).length * 0.42
+		local fx, fz = ShipSim.forward(s.yaw)
+		local _, _, _, _, _, _, _, _, hold = sea.drag(s.x, s.z, s.t, fx, fz, 0, half, s.u)
+		if hold > 0 then
+			bank = hold * math.atan((sea.height(s.x - fz * 8, s.z + fx * 8, s.t) - sea.height(s.x + fz * 8, s.z - fx * 8, s.t)) / 16)
+		end
+	end
+	return bank - s.roll
 end
 
 -- One oar at time t. side: 1 starboard, -1 port; the oar on the outside of a turn does the work. sweep: radians the blade stands ahead of its lock, dip: below level.

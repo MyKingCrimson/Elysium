@@ -901,6 +901,22 @@ function ShipClient.atHelm(): boolean
 	return helm
 end
 
+-- For whoever moves a body on a deck: the ship it stands on. slope is the lean the feet feel, in radians, starboard down = positive (ShipDeck.felt).
+function ShipClient.deck(char: Model): { hull: string, pose: ShipSim.State, brace: boolean, wet: number, slope: number }?
+	local id = mine
+	if char ~= player.Character then
+		local who = Players:GetPlayerFromCharacter(char)
+		local a = who and riders[who.UserId]
+		id = a and a.ship
+	end
+	local ship = id and ships[id]
+	if not ship then
+		return nil
+	end
+	local pose = ship.predict.pose
+	return { hull = ship.hull, pose = pose, brace = ship.predict.input.brace, wet = pose.wet or 1, slope = ShipDeck.felt(ship.hull, pose, sea) }
+end
+
 -- For the posts (ShipStation): the ship under my feet, any ship, a word to the server, when a battery is loaded.
 function ShipClient.ship(): any
 	return mine and ships[mine] or nil

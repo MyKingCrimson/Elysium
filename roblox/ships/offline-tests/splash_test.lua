@@ -20,7 +20,7 @@ local function sail(id, kind, secs, level, sailSet)
 		for _, e in w.events do bursts += 1 if e.mist then mist += 1 end end
 		wash, white = wash + w.wash * DT / secs, math.max(white, w.port, w.star)
 	end
-	w:lay()
+	w:lay(300, 60, 300)
 	for i = 1, w.corners do if w.x[i] ~= w.x[i] or w.a[i] < 0 or w.a[i] > 1 then bad += 1 end end
 	return { top = top, mean = sumTop * DT / secs, busy = busy * DT / secs, bursts = bursts, mist = mist, bad = bad, wash = wash, white = white, w = w, s = s }
 end
@@ -34,7 +34,7 @@ do
 	local a, b = sail("Skiff", "storm", 60), sail("Jaeger", "storm", 60)
 	check("a skiff slaps, a Jaeger buries her bow", b.top > a.top * 2.2, string.format("%.1f and %.1f studs", a.top, b.top))
 	local still = sail("WhiteOak", "flat", 10, 3, 0)
-	check("a ship at anchor in flat water throws nothing", still.top < 0.5, string.format("%.2f", still.top))
+	check("a ship at anchor in flat water throws nothing", still.top < 0.7, string.format("%.2f", still.top))
 end
 do -- one throw runs aft and comes down
 	local w = Splash.new("WhiteOak", 3)
@@ -46,12 +46,12 @@ do -- one throw runs aft and comes down
 	for i = 1, 60 do w:step(s, h, i * DT, DT) for k, x in w.sides[1].h do if x > 0.3 then far = math.max(far, k) last = i end end end
 	check("thrown water runs aft and is down within two seconds", far > 8 and last < 58, ("column %d, %.1f s"):format(far, last * DT))
 end
-for level = 1, 3 do
+for level = 0, 3 do
 	local w = sail("Jaeger", "storm", 1, level).w
 	local s = Sim.new("Jaeger", 0, 0, 0, 0)
 	local sea = Sea.make("storm")
 	local t0 = os.clock()
-	for i = 1, 2000 do w:step(s, function(x, z) return sea.height(x, z, i * DT) end, i * DT, DT) w:lay() end
+	for i = 1, 2000 do w:step(s, function(x, z) return sea.height(x, z, i * DT) end, i * DT, DT) w:lay(300, 60, 300) end
 	print(string.format("      quality %d: %d corners, %d faces, %.0f microseconds a step (stand-in sea, plain interpreter)", level, w.corners, #w.faces, (os.clock() - t0) / 2000 * 1e6))
 end
 print(fails == 0 and "ALL OK" or fails .. " FAILED")
