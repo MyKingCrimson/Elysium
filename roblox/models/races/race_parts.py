@@ -89,7 +89,7 @@ def mane():
     for locks, width, thick, shade in ((under, .24, .11, (.40, .56, .70)), (over, .22, .12, (.66, .92, 1.0))):
         for k, lock in enumerate(locks):
             pts = [place(*q) for q in lock]
-            S.tuft(p, pts, width * (1.0, .92, 1.08, 1.0)[k], thick, [place(q[0], 1, up) for q, up in zip(lock, (.5, .6, .4))], rings=8, taper=.38, root=.12, shade=shade, point=1.15)
+            S.tuft(p, pts, width * (1.0, .92, 1.08, 1.0)[k], thick, [place(q[0], 1, up) for q, up in zip(lock, (.5, .6, .4))], rings=7, taper=.16, root=.9, shade=shade, point=1.15)
     p.both()
     S.tuft(p, [(0, -.50, -.46), (0, -.66, -.58), (0, -.70, -.76)], .13, .08, (0, -1, .4), rings=5, taper=.16, root=.9, shade=(.46, .66, .8), point=1.15)
     return p
@@ -441,7 +441,7 @@ SHAPES = {
 # anchor: Head, Waist (back of the hips), LowerArms (both), LeftLowerArm
 PEOPLES = {
     "Tiefling": [("Horns", "Head", ["Horns_Ram", "Horns_Swept", "Horns_Bull", "Horns_Crown"]), ("Tail", "Waist", ["Tail_Spade"]), ("Ears", "Head", ["Ears_Point"])],
-    "Werewolf": [("Ears", "Head", ["Ears_Wolf"]), ("Tail", "Waist", ["Tail_Wolf"]), ("Ruff", "Head", ["Ruff_Mane"]), ("Cuffs", "LowerArms", ["Cuffs_Fur"]), ("Muzzle", "Head", ["Muzzle_Wolf"])],
+    "Werewolf": [("Ears", "Head", ["Ears_Wolf"]), ("Tail", "Waist", ["Tail_Wolf"]), ("Ruff", "Head", ["Ruff_Mane"]), ("Cuffs", "LowerArms", ["Cuffs_Fur"])],
     "Human": [],
     "Dwarf": [("Beard", "Head", ["Beard_Full", "Beard_Twin", "Beard_Plait"])],
     "Vampire": [("Ears", "Head", ["Ears_Bat"])],
@@ -454,7 +454,10 @@ PEOPLES = {
 # What a new character wears where that is not the first shape in the list (the order itself is fixed by saved looks).
 DEFAULTS = {"Tiefling": {"Horns": "Horns_Swept"}, "Orc": {"Tusks": "Tusks_Boar"}}
 # Slots a player may leave empty; the others always show one of their shapes.
-OPTIONAL = {("Tiefling", "Ears"), ("Werewolf", "Ruff"), ("Werewolf", "Cuffs"), ("Werewolf", "Muzzle"), ("HighElf", "Circlet"), ("Aesir", "Arm"), ("Vanir", "Ears")}
+OPTIONAL = {("Tiefling", "Ears"), ("HighElf", "Circlet"), ("Aesir", "Arm"), ("Vanir", "Ears")}
+# Slots that show only in another form of the people (canon, Dec 30: a werewolf is a broad, hairy human until it changes).
+# They keep their place in the list because saved looks count on it. Muzzle_Wolf waits for that form too.
+FORMS = {("Werewolf", "Ears"): "Beast", ("Werewolf", "Tail"): "Beast", ("Werewolf", "Ruff"): "Beast", ("Werewolf", "Cuffs"): "Beast"}
 # What the character creator calls each shape.
 NAMES = {
     "Horns_Ram": "Grief", "Horns_Swept": "Longing", "Horns_Bull": "Rage", "Horns_Crown": "Pride", "Tail_Spade": "Spade", "Ears_Point": "Pointed",

@@ -254,8 +254,7 @@ function drawFace(c, f, pupil, tone) {
     const L = bez([-150, -128], [-166, -60], [-184, 60], [-196, 128]);
     ink(c, L, prof([[0, 0.5], [0.5, 19], [1, 0.5]]), soft(0.34)); ink(c, L, prof([[0, 0.5], [0.5, 11], [1, 0.5]]), T === TONES.deep ? 'rgba(206,150,126,.9)' : 'rgba(255,236,222,.8)');
   }
-  if (f.own) f.own(c, f);
-  else { // nose and mouth, a little larger than sketched
+  { // nose and mouth, a little larger than sketched
     c.save(); c.translate(0, 145); c.scale(1.22, 1.22); c.translate(0, -145); NOSES[f.nose || 'tip'](c); c.restore();
     c.save(); c.translate(0, 240); c.scale(1.26, 1.27); c.translate(0, -240); MOUTHS[f.mouth || 'calm'](c); c.restore();
   }
@@ -381,64 +380,24 @@ const MARKS = {
       c.beginPath(); c.moveTo(s * 178, 78); c.quadraticCurveTo(s * 190, 104, s * 178, 134); c.quadraticCurveTo(s * 166, 104, s * 178, 78); c.fillStyle = G; c.fill();
     }
   },
-  Werewolf(c) { // dyed with the fur colour: loose tufts on the cheeks and brow, and a long broad muzzle
-    const F = '#ffffff', D = 'rgba(0,0,0,.30)';
-    // a patch of fur: smooth where the coat lies flat, uneven gathered points towards the face
-    const patch = (P, back) => {
-      c.beginPath(); c.moveTo(...P[0][0]);
-      P.forEach(([root, tip], i) => { const next = P[i + 1] ? P[i + 1][0] : back[0], m = [(root[0] + tip[0]) / 2, (root[1] + tip[1]) / 2 - 14]; c.quadraticCurveTo(...m, ...tip); c.quadraticCurveTo((tip[0] + next[0]) / 2 + 10, (tip[1] + next[1]) / 2 + 12, ...next); });
-      c.bezierCurveTo(...back[1], ...back[2], ...P[0][0]); c.closePath();
-      const G = c.createLinearGradient(330, 0, 456, 0); G.addColorStop(0, F); G.addColorStop(1, 'rgba(255,255,255,0)'); c.fillStyle = G; c.fill(); // melts into the skin towards the side of the head
-      for (const [root, tip] of P) ink(c, bez([tip[0] + 16, tip[1] - 1], [tip[0] + 40, tip[1] - 12], [root[0] - 14, root[1] + 26], [root[0] + 4, root[1] + 22]), prof([[0, 0.5], [0.4, 7], [1, 0.5]]), D);
-    };
+  Werewolf(c) { // dyed with the brow colour: a human face with more hair on it: sideburns down to the jaw, a few hairs between the brows
+    const hair = (x, y, dx, dy, w, s, a) => ink(c, bez([s * x, y], [s * (x + dx * 0.15), y + dy * 0.4], [s * (x + dx * 0.55), y + dy * 0.8], [s * (x + dx), y + dy]), prof([[0, w * 0.6], [0.35, w], [1, 0.5]]), `rgba(255,255,255,${a})`);
     for (const s of [-1, 1]) {
-      c.save(); c.scale(s, 1);
-      patch([[[440, -226], [352, -150]], [[402, -128], [318, -58]], [[392, -44], [352, 0]]], [[424, 16], [466, -30], [474, -170]]);
-      patch([[[430, 44], [296, 92]], [[372, 122], [246, 190]], [[356, 206], [292, 244]], [[350, 260], [206, 344]], [[300, 350], [216, 398]]], [[250, 424], [420, 380], [476, 180]]);
-      c.restore();
+      // the body of the sideburn: broad at the temple, narrow by the ear, pointed towards the jaw
+      c.beginPath(); c.moveTo(s * 470, -210); c.lineTo(s * 384, -196); c.bezierCurveTo(s * 398, -90, s * 390, 0, s * 366, 96); c.quadraticCurveTo(s * 346, 170, s * 292, 232); c.quadraticCurveTo(s * 380, 236, s * 470, 176); c.closePath(); c.fillStyle = '#ffffff'; c.fill();
+      // locks along its front edge, longer towards the jaw
+      for (let i = 0; i < 17; i++) { const u = i / 16, k = i % 3 === 1 ? 1.3 : i % 3 ? 0.8 : 1; hair(lerp(398, 350, u * u), lerp(-180, 158, u), -lerp(12, 46, u) * k, lerp(44, 74, u) * k, lerp(9, 15, u), s, 0.95); }
+      // single hairs further in on the cheek
+      for (const [x, y, dx, dy] of [[344, 84, -28, 48], [326, 130, -32, 46], [302, 178, -36, 42], [354, 28, -22, 46], [320, 88, -24, 42]]) hair(x, y, dx, dy, 5, s, 0.5);
+      for (const [x, y] of [[20, -106], [34, -92], [12, -84]]) hair(x, y, 12, -30, 5, s, 0.6);
+      for (const [y0, y1, x] of [[-170, -60, 436], [-60, 50, 426], [30, 130, 398]]) ink(c, bez([s * x, y0], [s * (x + 4), y0 + 30], [s * (x - 2), y1 - 30], [s * (x - 14), y1]), prof([[0, 0.5], [0.5, 7], [1, 0.5]]), 'rgba(0,0,0,.24)');
     }
-    // muzzle: from a fork between the brows the bridge runs down, opens into two broad lip pads with
-    // a point of fur at each jaw, and narrows to the chin
-    const half = [[[30, -150], [58, -176], [74, -206]], [[70, -140], [56, -60], [64, 26]], [[76, 78], [140, 78], [186, 132]], [[214, 166], [222, 206], [246, 236]], [[222, 236], [208, 238], [196, 236]], [[204, 262], [206, 278], [214, 300]], [[190, 298], [166, 296], [146, 288]], [[128, 338], [72, 392], [0, 396]]];
-    c.beginPath(); c.moveTo(0, -112); for (const q of half) c.bezierCurveTo(...q.flat()); c.lineTo(0, -112); c.closePath(); c.fillStyle = F; c.fill();
-    c.save(); c.scale(-1, 1); c.beginPath(); c.moveTo(-1.5, -112); for (const q of half) c.bezierCurveTo(...q.flat()); c.lineTo(-1.5, 386); c.closePath(); c.fill(); c.restore();
-    // loose strokes along the edge of the bridge and the cheeks, so the coat thins out into the skin
-    const strands = [[62, -128, 26, -30, 7], [60, -84, 24, -22, 6], [58, -36, 22, -8, 6], [66, 34, 40, 6, 8], [84, 66, 52, 10, 9], [112, 78, 60, 14, 10], [140, 92, 66, 20, 11], [164, 112, 72, 30, 11], [186, 134, 74, 42, 12], [204, 160, 70, 50, 11], [220, 188, 62, 56, 11], [234, 214, 52, 60, 10], [214, 250, 44, 54, 10], [196, 282, 40, 44, 9]];
-    for (const s of [-1, 1]) strands.forEach(([x, y, dx, dy, w], i) => {
-      const k = i % 2 ? 0.72 : 1, L = (u) => [s * (x - dx * 0.25 + dx * 1.25 * k * u), y - dy * 0.25 + dy * 1.25 * k * u + Math.sin(u * Math.PI) * 6];
-      ink(c, L, prof([[0, w], [0.35, w * 0.8], [1, 0.5]]), F);
-    });
-    // the bridge's shaded sides give the muzzle its length
-    for (const s of [-1, 1]) ink(c, bez([s * 34, -66], [s * 48, -10], [s * 52, 40], [s * 88, 92]), prof([[0, 0.5], [0.6, 13], [1, 0.5]]), D);
   },
 };
-const GROWL = { firm: true, bared: true, straight: true, smirk: true, scowl: true }, GRIN = { smile: true, grin: true, wide: true };
-// peoples whose face replaces the shared nose and mouth
-const OWN = {
-  Werewolf(c, f) {
-    const N = '#1d1414', W = '#efe4cf';
-    // nose: broad and heavy, with its nostrils cut in at the sides
-    c.beginPath(); c.moveTo(0, 78); c.bezierCurveTo(44, 74, 88, 88, 84, 122); c.bezierCurveTo(80, 150, 46, 150, 26, 172); c.quadraticCurveTo(0, 190, -26, 172); c.bezierCurveTo(-46, 150, -80, 150, -84, 122); c.bezierCurveTo(-88, 88, -44, 74, 0, 78); c.closePath(); c.fillStyle = N; c.fill();
-    ink(c, bez([-50, 98], [-24, 86], [12, 86], [38, 94]), prof([[0, 0.5], [0.5, 13], [1, 0.5]]), 'rgba(255,240,226,.34)');
-    for (const s of [-1, 1]) ink(c, bez([s * 70, 128], [s * 56, 142], [s * 40, 138], [s * 34, 124]), prof([[0, 0.5], [0.5, 8], [1, 0.5]]), 'rgba(255,240,226,.20)');
-    ink(c, bez([0, 176], [0, 196], [1, 210], [0, 228]), () => 10, N);
-    // the lip line, longer and higher on one side, with the teeth behind it
-    // three tempers: a growl, a calm line and a grin, taken from the rolled face's own mouth
-    const mood = GRIN[f.mouth] ? 'grin' : GROWL[f.mouth] ? 'growl' : 'calm';
-    const jaw = (s) => mood === 'growl' ? bez([0, 224], [s * 40, 258], [s * 118, 226], [s * 172, s > 0 ? 252 : 268]) : mood === 'grin' ? bez([0, 226], [s * 40, 268], [s * 112, 262], [s * 170, s > 0 ? 188 : 204]) : bez([0, 226], [s * 40, 256], [s * 104, 250], [s * 158, s > 0 ? 232 : 236]);
-    const fang = (s, u, w, l, lean) => { const [x, y] = jaw(s)(u); c.beginPath(); c.moveTo(x - w, y); c.quadraticCurveTo(x - w * 0.7 + lean * 0.3, y + l * 0.6, x + lean, y + l); c.quadraticCurveTo(x + w * 0.9, y + l * 0.45, x + w, y); c.closePath(); c.fillStyle = W; c.fill(); c.lineWidth = 3; c.strokeStyle = rgba(N, 0.55); c.stroke(); };
-    if (mood !== 'calm') { fang(1, 0.6, 16, 56, 4); fang(1, 0.78, 9, 24, 2); }
-    fang(-1, 0.57, 14, 42, -3);
-    for (const s of [-1, 1]) ink(c, jaw(s), prof([[0, 9], [0.5, 11], [0.9, 14], [1, 1]]), N);
-    // whisker spots and the shadow under the jaw
-    for (const s of [-1, 1]) for (const [x, y] of [[104, 166], [134, 182], [112, 202]]) disc(c, s * x, y, 5.5, rgba(N, 0.5));
-    ink(c, bez([-60, 326], [-24, 340], [24, 340], [58, 324]), prof([[0, 0.5], [0.5, 12], [1, 0.5]]), rgba(N, 0.42));
-  },
-};
-// pupil: the eyes of the people; heavy: thicker, lower brows; noWing: beast and orc eyes wear plain lashes only.
+// marks: another name for the picture of the markings (so an older upload is never taken for it). pupil: the eyes of the people; heavy: thicker, lower brows; noWing: orc eyes wear plain lashes only.
 export const PEOPLE = {
   Human: {}, Dwarf: { heavy: true }, Vampire: { pupil: 'slit' }, HighElf: {}, WoodElf: { pupil: 'glow' }, Tiefling: { pupil: 'none' },
-  Orc: { heavy: true, noWing: true }, Werewolf: { heavy: true, noWing: true }, Aesir: { pupil: 'rune' }, Vanir: { pupil: 'goat' },
+  Orc: { heavy: true, noWing: true }, Werewolf: { heavy: true, marks: 'Hair' }, Aesir: { pupil: 'rune' }, Vanir: { pupil: 'goat' },
 };
 const HEAVY = { browW: 1.5, browY: 9 };
 
@@ -520,7 +479,7 @@ export function drawExtra(c, id) { T = TONES.fair; c.save(); c.translate(S / 2, 
 const FACE_SCALE = 1.07;
 export const LAYERS = ['Marks', 'Brows', 'Iris', 'Face'];
 export function drawLayer(c, L, faceId, peopleId, tone = 'fair') {
-  const pp = PEOPLE[peopleId], f = { ...FACES[faceId], own: OWN[peopleId] }, pupil = pp.pupil || 'round';
+  const pp = PEOPLE[peopleId], f = { ...FACES[faceId] }, pupil = pp.pupil || 'round';
   if (pp.noWing) Object.assign(f, { lashType: 'plain', lash: 1.1 });
   c.save(); c.translate(S / 2, S / 2); c.scale(FACE_SCALE, FACE_SCALE);
   if (L === 'Marks' && MARKS[peopleId]) MARKS[peopleId](c, f);
@@ -554,12 +513,12 @@ export const FACE_STYLES = Object.entries(GRADES).flatMap(([grade, ids]) => ids.
   id, name: id, grade, ownEyes: FACES[id].special ? true : undefined, noIris: NO_IRIS[FACES[id].special] || undefined, lit: LIT.includes(id.toLowerCase()) || undefined,
 })));
 export const hasMarks = (people) => !!MARKS[people];
+export const marksName = (people) => `Race2_${people}_${PEOPLE[people].marks || 'Marks'}`;
 // Which picture of a face a people uses. Faces with eyes of their own replace the people's eyes.
 export const irisName = (people, ownEyes) => (ownEyes ? 'Iris_own' : `Iris_${PEOPLE[people].pupil || 'round'}`);
 export const browName = (people) => (PEOPLE[people].heavy ? 'BrowsHeavy' : 'Brows');
 export const faceName = (people, ownEyes) => {
   const P = PEOPLE[people];
-  if (OWN[people]) return `Face_${people}`;
   if (P.noWing) return 'Face_plain';
   if (!ownEyes && (P.pupil === 'glow' || P.pupil === 'none')) return 'Face_solid';
   if (!ownEyes && P.pupil === 'rune') return 'Face_rune';

@@ -143,8 +143,9 @@ for _, name in MESHES do
 	m.Parent = store
 end
 local used = {}
-local function wear(id, look)
+local function wear(id, look, form)
 	local char = body()
+	char:SetAttribute("ElysiumForm", form)
 	for name, at in { LowerTorso = { 0, -2, 0, 2, 0.4, 1 }, LeftLowerArm = { -1.5, -2.3, 0, 1, 1.05, 1 }, RightLowerArm = { 1.5, -2.3, 0, 1, 1.05, 1 } } do
 		local p = Instance.new("MeshPart")
 		p.Name = name
@@ -164,7 +165,11 @@ for id, r in RB.Races do
 			local look = { parts = {} }
 			for j, other in r.slots do look.parts[j] = other.optional and 0 or 1 end
 			look.parts[i] = k
-			local char, holder = wear(id, look)
+			if slot.form then -- waits for its form
+				local _, plain = wear(id, look)
+				for _, p in plain:GetChildren() do assert(p:GetAttribute("RaceSlot") ~= slot.slot, shape.shape .. " on the everyday body") end
+			end
+			local char, holder = wear(id, look, slot.form)
 			local mine = {}
 			for _, p in holder:GetChildren() do if p:GetAttribute("RaceSlot") == slot.slot then mine[p.Name] = p end end
 			assert(count(mine) == #shape.meshes, ("%s %s: %d meshes, wanted %d"):format(id, shape.shape, count(mine), #shape.meshes))
@@ -179,7 +184,7 @@ for id, r in RB.Races do
 				RB.setCovered(char, { LeftLowerArm = true, RightLowerArm = true })
 				assert(p.Transparency == (m.on and 1 or 0), m.name .. " under a bracer")
 				RB.setCovered(char, { Tusks = true, Ruff = true })
-				assert(p.Transparency == ((slot.slot == "Tusks" or slot.slot == "Ruff" or slot.slot == "Muzzle") and 1 or 0), m.name .. " under a mask or collar")
+				assert(p.Transparency == ((slot.slot == "Tusks" or slot.slot == "Ruff") and 1 or 0), m.name .. " under a mask or collar")
 				RB.setCovered(char, {})
 				assert(p.Transparency == 0, m.name .. " shows again")
 			end

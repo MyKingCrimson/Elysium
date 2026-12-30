@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html><head><meta charset="utf-8"></head><body>
 <script type="module">
-import { S, PEOPLE, FACE_STYLES, GRADE_WEIGHTS, EXTRAS, DYED_EXTRAS, EXTRA_NAMES, EXTRA_COLORS, drawLayer, drawExtra, hasMarks, irisName, browName, faceName } from './faces-v2/faces2.js';
+import { S, PEOPLE, FACE_STYLES, GRADE_WEIGHTS, EXTRAS, DYED_EXTRAS, EXTRA_NAMES, EXTRA_COLORS, drawLayer, drawExtra, hasMarks, marksName, irisName, browName, faceName } from './faces-v2/faces2.js';
 import { RACES } from './races.js';
 
 // Images are drawn on the square the head's Front decal shows. export.cjs asks for them one face
@@ -20,7 +20,7 @@ window.drawFace = (faceId, deepPeoples) => {
     if (!st.noIris) add(irisName(people, st.ownEyes), 'Iris');
     add(faceName(people, st.ownEyes), 'Face', 'fair');
     if (deepPeoples[people]) add(faceName(people, st.ownEyes) + '_deep', 'Face', 'deep');
-    if (hasMarks(people)) out.push({ name: `Race2_${people}_Marks`, people, png: layerPng('Marks', faceId, people) });
+    if (hasMarks(people)) out.push({ name: marksName(people), people, png: layerPng('Marks', faceId, people) });
   }
   return out;
 };
@@ -29,7 +29,7 @@ window.drawExtras = () => Object.keys(EXTRAS).map((id) => ({ name: `Extra2_${id}
 // A people's layers. name: the picture; own: the picture with faces that bring their own eyes.
 function faceLayers(r) {
   const out = [];
-  if (hasMarks(r.id)) out.push({ layer: 'Marks', name: `Race2_${r.id}_Marks`, tint: r.markTint === 'hair' ? 'brow' : 'mark' });
+  if (hasMarks(r.id)) out.push({ layer: 'Marks', name: marksName(r.id), tint: r.markTint === 'hair' ? 'brow' : 'mark' });
   out.push({ layer: 'Brows', name: browName(r.id), tint: 'brow', style: true });
   out.push({ layer: 'Iris', name: irisName(r.id, false), own: irisName(r.id, true), tint: 'eye', style: true });
   const face = { layer: 'Face', name: faceName(r.id, false), own: faceName(r.id, true), style: true, toned: true };

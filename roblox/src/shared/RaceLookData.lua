@@ -9,13 +9,13 @@
 -- noIris = no dyed iris; lit = the eye colour is lifted to full strength).
 -- FaceExtras: picked extras (scars, paint, piercings), image Extra2_<id>. dyed = true: a white
 -- picture that takes a colour from ExtraColors; the others are drawn in their own colours.
--- slots: the race parts, one shape per slot (default = the shape a new character wears, else the first).
+-- slots: the race parts, one shape per slot (form = shows only in that form of the people; default = the shape a new character wears, else the first).
 -- Meshes: MeshParts of that name in ReplicatedStorage.RaceParts; size and offset in studs, Roblox axes, for a
 -- 1.2-stud head (Head), from the back of the hips (Waist), or for the forearm named by on (LowerArms, LeftLowerArm).
 -- covered: the meshes worn instead while the slot is covered (a tail under a cape or coat skirt, the antler under a brim).
 
 return {
-	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), wood = Color3.fromHex("#5a4632"), bloom = Color3.fromHex("#d08aa0"), fang = Color3.fromHex("#e9dfc6") },
+	Fixed = { gold = Color3.fromHex("#c9a85c"), iron = Color3.fromHex("#5a5e62"), gem = Color3.fromHex("#8a6bb8"), wood = Color3.fromHex("#5a4632"), bloom = Color3.fromHex("#d08aa0") },
 	FaceStyles = {
 		{ id = "Steady", name = "Steady", grade = "Common" },
 		{ id = "Keen", name = "Keen", grade = "Common" },
@@ -69,7 +69,7 @@ return {
 		{ name = "Ash", color = Color3.fromHex("#d8d4cc") },
 		{ name = "Gold", color = Color3.fromHex("#d0a850") },
 	},
-	ImageAlias = { Face2_Gentle_Iris_round = "Face2_Bright_Iris_round", Face2_Gentle_Iris_slit = "Face2_Bright_Iris_slit", Face2_Gentle_Iris_glow = "Face2_Bright_Iris_glow", Face2_Gentle_Iris_none = "Face2_Bright_Iris_none", Face2_Gentle_Face_Werewolf = "Face2_Bright_Face_Werewolf", Face2_Gentle_Face_Werewolf_deep = "Face2_Bright_Face_Werewolf_deep", Face2_Gentle_Iris_rune = "Face2_Bright_Iris_rune", Face2_Gentle_Iris_goat = "Face2_Bright_Iris_goat", Face2_Teary_Iris_own = "Face2_Bright_Iris_round" },
+	ImageAlias = { Face2_Gentle_Iris_round = "Face2_Bright_Iris_round", Face2_Gentle_Iris_slit = "Face2_Bright_Iris_slit", Face2_Gentle_Iris_glow = "Face2_Bright_Iris_glow", Face2_Gentle_Iris_none = "Face2_Bright_Iris_none", Face2_Gentle_Iris_rune = "Face2_Bright_Iris_rune", Face2_Gentle_Iris_goat = "Face2_Bright_Iris_goat", Face2_Teary_Iris_own = "Face2_Bright_Iris_round" },
 	Races = {
 		Human = {
 			build = "Medium height, even build",
@@ -202,8 +202,8 @@ return {
 			},
 		},
 		Werewolf = {
-			build = "The tallest people, heavy-shouldered",
-			scale = { Height = 1.14, Width = 1.12, Depth = 1.1, Head = 1, BodyType = 0.5, Proportion = 0.15 },
+			build = "Broad-shouldered and hairy",
+			scale = { Height = 1.04, Width = 1.16, Depth = 1.12, Head = 1, BodyType = 0.5, Proportion = 0.15 },
 			skins = {
 				{ name = "Weathered", color = Color3.fromHex("#d7a983") },
 				{ name = "Tanned", color = Color3.fromHex("#b07a52") },
@@ -224,29 +224,30 @@ return {
 				{ name = "Ember", color = Color3.fromHex("#c2601e") },
 			},
 			brows = {
-				{ name = "Grey wolf", color = Color3.fromHex("#6b5a48") },
+				{ name = "Grey", color = Color3.fromHex("#6b5a48") },
 				{ name = "Black", color = Color3.fromHex("#2a2420") },
 				{ name = "Red", color = Color3.fromHex("#8a4a24") },
 				{ name = "White", color = Color3.fromHex("#d8d0c0") },
 				{ name = "Brown", color = Color3.fromHex("#5a3e28") },
 			},
 			marks = {
-				{ name = "Fur", color = Color3.fromHex("#ffffff") },
+				{ name = "Hair", color = Color3.fromHex("#ffffff") },
 			},
 			partDyes = {
-				{ name = "Fur", color = Color3.fromHex("#6b5a48") },
+				{ name = "Hair", color = Color3.fromHex("#6b5a48") },
 			},
 			furFromBrow = true,
 			faces = {
-				{ layer = "Marks", name = "Race2_Werewolf_Marks", tint = "brow" },
+				{ layer = "Marks", name = "Race2_Werewolf_Hair", tint = "brow" },
 				{ layer = "Brows", name = "BrowsHeavy", tint = "brow", style = true },
 				{ layer = "Iris", name = "Iris_round", own = "Iris_own", tint = "eye", style = true },
-				{ layer = "Face", name = "Face_Werewolf", style = true, toned = true },
+				{ layer = "Face", name = "Face", style = true, toned = true },
 			},
 			slots = {
 				{
 					slot = "Ears",
 					anchor = "Head",
+					form = "Beast",
 					shapes = {
 						{
 							shape = "Ears_Wolf",
@@ -260,6 +261,7 @@ return {
 				{
 					slot = "Tail",
 					anchor = "Waist",
+					form = "Beast",
 					shapes = {
 						{
 							shape = "Tail_Wolf",
@@ -273,13 +275,13 @@ return {
 				{
 					slot = "Ruff",
 					anchor = "Head",
-					optional = true,
+					form = "Beast",
 					shapes = {
 						{
 							shape = "Ruff_Mane",
 							name = "Mane",
 							meshes = {
-								{ name = "RacePart_Ruff_Mane_Hair", channel = "hair", size = { 2.1128, 1.1633, 1.5664 }, offset = { 0, -0.4184, 0.0587 } },
+								{ name = "RacePart_Ruff_Mane_Hair", channel = "hair", size = { 2.1128, 1.1954, 1.5599 }, offset = { 0, -0.4023, 0.0554 } },
 							},
 						},
 					},
@@ -287,7 +289,7 @@ return {
 				{
 					slot = "Cuffs",
 					anchor = "LowerArms",
-					optional = true,
+					form = "Beast",
 					shapes = {
 						{
 							shape = "Cuffs_Fur",
@@ -295,21 +297,6 @@ return {
 							meshes = {
 								{ name = "RacePart_Cuffs_Fur_Hair", channel = "hair", size = { 0.5321, 1.045, 0.5155 }, offset = { -0.4443, 0.0425, 0.4478 }, on = "LeftLowerArm" },
 								{ name = "RacePart_Cuffs_Fur_Hair_R", channel = "hair", size = { 0.5321, 1.045, 0.5155 }, offset = { 0.4443, 0.0425, 0.4478 }, on = "RightLowerArm" },
-							},
-						},
-					},
-				},
-				{
-					slot = "Muzzle",
-					anchor = "Head",
-					optional = true,
-					shapes = {
-						{
-							shape = "Muzzle_Wolf",
-							name = "Snout",
-							meshes = {
-								{ name = "RacePart_Muzzle_Wolf_Hair", channel = "hair", size = { 1.06, 0.83, 0.6593 }, offset = { 0, -0.265, -0.7096 } },
-								{ name = "RacePart_Muzzle_Wolf_Fang", channel = "fang", size = { 0.262, 0.105, 0.0346 }, offset = { 0, -0.3475, -0.8959 } },
 							},
 						},
 					},

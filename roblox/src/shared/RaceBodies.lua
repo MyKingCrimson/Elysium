@@ -47,7 +47,8 @@ RaceBodies.CFG = {
 	-- slots that stay in sight although the helmet hides the hair, and the cover key that says so:
 	-- OpenCap = the ears are free, OpenCrown = nothing stands where the horns grow
 	ShowUnderOpenCap = { Ears = "OpenCap", Horns = "OpenCrown", Growth = "OpenCrown", Graft = "OpenCrown" },
-	HideWhenCovered = { Tusks = "Tusks", Ruff = "Ruff", Muzzle = "Tusks" }, -- slot -> the covered key that hides it: a mask over the mouth hides a snout too
+	HideWhenCovered = { Tusks = true, Ruff = true },
+	FormAttr = "ElysiumForm", -- on the character: slots with form = "Beast" show only while it holds that name
 	ClothColliderSlots = { Tail = true },
 	-- parts on a limb hide while armour covers that body part (attribute HideUnder on each part);
 	-- setCovered leaves a character attribute, this plus the body part, so rebuilt parts follow it
@@ -429,7 +430,7 @@ end
 
 local function hasImages(r: any, l: any): boolean
 	for _, f in ipairs(r.faces or {}) do
-		if shown(f, l) and imageId(imageName(r, l, f)) == 0 then return false end
+		if f.layer ~= "Marks" and shown(f, l) and imageId(imageName(r, l, f)) == 0 then return false end -- a face is whole without its markings
 	end
 	for _, e in ipairs(l.extras or {}) do
 		if imageId(CFG.ExtraImagePrefix .. e.id) == 0 then return false end
@@ -449,7 +450,7 @@ end
 
 local function faceDecals(head: BasePart, r: any, l: any)
 	for _, f in ipairs(r.faces) do
-		if shown(f, l) then faceDecal(head, f.layer, imageName(r, l, f), layerColor(r, l, f.tint)) end
+		if shown(f, l) and imageId(imageName(r, l, f)) ~= 0 then faceDecal(head, f.layer, imageName(r, l, f), layerColor(r, l, f.tint)) end
 	end
 end
 
@@ -567,7 +568,7 @@ local function racePart(char: Model, slot: any, m: any, source: BasePart, color:
 	p.Material = CFG.MetalChannels[m.channel] and Enum.Material.Metal or Enum.Material.SmoothPlastic
 	p:SetAttribute("RaceSlot", slot.slot)
 	p:SetAttribute("HideUnderHelm", CFG.HideUnderHelm[slot.slot] == true)
-	p:SetAttribute("HideUnder", m.on or CFG.HideWhenCovered[slot.slot])
+	p:SetAttribute("HideUnder", m.on or (if CFG.HideWhenCovered[slot.slot] then slot.slot else nil))
 	p.Transparency = if isCovered(char, p) then 1 else 0
 	if CFG.ClothColliderSlots[slot.slot] then CollectionService:AddTag(p, CFG.ClothColliderTag) end
 	weld(p, body, base * CFrame.new(Vector3.new(m.offset[1], m.offset[2], m.offset[3]) * scale) * CFG.MeshTurn, holder)
@@ -664,6 +665,7 @@ local function raceParts(char: Model, r: any, l: any, skin: Color3)
 	holder.Name = CFG.PartsModel
 	holder.Parent = char
 	for i, slot in ipairs(r.slots) do
+		if slot.form and slot.form ~= char:GetAttribute(CFG.FormAttr) then continue end -- a werewolf's wolf parts wait for its beast form
 		local shape = slot.shapes[l.parts[i]]
 		local hung = shape and shape.covered and char:GetAttribute(CFG.CoveredAttr .. slot.slot) == true
 		for j, m in ipairs(shape and (if hung then shape.covered else shape.meshes) or {}) do

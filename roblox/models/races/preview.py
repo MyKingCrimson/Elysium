@@ -2,7 +2,8 @@
 
 Usage: python preview.py <out-dir> <People> [new|old] [views=20,150] [shape per slot, e.g. Horns=Horns_Bull]
 Env: PREVIEW_SIZE (520), PREVIEW_CLOSE=1 (head and shoulders), PREVIEW_OUTLINE=1 (black shape), PREVIEW_ARMOUR=<set>,
-PREVIEW_METAL and PREVIEW_DYE=#hex (colour of the armour and of the race parts), PREVIEW_SKIN=#hex, PREVIEW_BODY=female, PREVIEW_CLOTHES=<shirt>#hex+<trousers>#hex.
+PREVIEW_METAL and PREVIEW_DYE=#hex (colour of the armour and of the race parts), PREVIEW_SKIN=#hex, PREVIEW_BODY=female, PREVIEW_CLOTHES=<shirt>#hex+<trousers>#hex,
+PREVIEW_BEARD=<beard of models/face, male only>.
 Needs the hair branch (HAIR_REPO, models/hair), the armour branch (ARMOUR_REPO, models/items) and face pictures in FACE_DIR/p_<People>_1.png,
 which faces-v2/draw.cjs writes. Dependencies: bpy, race_shape.py, race_parts.py.
 """
@@ -20,10 +21,11 @@ HERE = Path(__file__).resolve().parent
 HAIR_REPO = Path(os.environ.get("HAIR_REPO", "/tmp/hairwt")) / "roblox"
 FACE_DIR = Path(os.environ.get("FACE_DIR", "/tmp/f2/new"))
 ARMOUR_REPO = Path(os.environ.get("ARMOUR_REPO", "/tmp/armwt")) / "roblox"
-sys.path[:0] = [str(HERE), str(HAIR_REPO / "models" / "hair"), str(ARMOUR_REPO / "models" / "items")]
+sys.path[:0] = [str(HERE), str(HAIR_REPO / "models" / "hair"), str(HAIR_REPO / "models" / "face"), str(ARMOUR_REPO / "models" / "items")]
 import render as R  # noqa: E402  the hair branch's renderer: scene, materials, head
 import kit  # noqa: E402
 import styles  # noqa: E402
+import beards  # noqa: E402
 import armour_smith  # noqa: E402
 import forge  # noqa: E402
 import mannequin  # noqa: E402
@@ -33,11 +35,11 @@ import body_shape  # noqa: E402
 FIXED = {"gold": "#c9a85c", "iron": "#5a5e62", "gem": "#8a6bb8", "bead": "#e8e2d0", "inner": "#c98a7a", "wood": "#5a4632", "bloom": "#d08aa0", "fang": "#e9dfc6"}
 FACE_NO = 1  # which of the two drawn example faces of a people
 METAL = {"gold", "iron"}
-R.DYES |= {"wolf": "#6b5a48", "copper": "#7a3518", "flax": "#cdbb8a"}
+R.DYES |= {"wolf": "#6b5a48", "copper": "#7a3518", "flax": "#cdbb8a", "bark": "#5a3e28"}
 # height, width, depth, head; skin, part dye, fur; hair style and dye; clothes; old meshes (name, channel, size, offset)
 LOOKS = {
     "Tiefling": ((1.0, .98, .98, 1.0), "#a8514c", "#6e5e52", "#2a1c1c", ("SidePart", "black"), "LinenShirt#4a4346+ClothTrousers#4a3c3c"),
-    "Werewolf": ((1.14, 1.12, 1.1, 1.0), "#b07a52", "#6b5a48", "#6b5a48", ("SidePart", "wolf"), "LeatherJack#9a8a6a+LeatherBreeches#5e5042"),
+    "Werewolf": ((1.04, 1.16, 1.12, 1.0), "#c0906a", "#5a3e28", "#5a3e28", ("Shaggy", "bark"), "LeatherJack#9a8a6a+LeatherBreeches#5e5042"),
     "Human": ((1.0, 1.0, 1.0, 1.0), "#e2b48f", "#ffffff", "#4f3220", ("Tousled", "brown"), "LinenShirt#d8cfbd+ClothTrousers#6a5a48"),
     "Dwarf": ((.8, 1.25, 1.2, 1.1), "#c58f6c", "#ffffff", "#7a3518", ("SlickBack", "copper"), "LeatherJack#b9a27a+LeatherBreeches#5a4a3a"),
     "Vampire": ((1.05, .88, .9, .97), "#efe6dc", "#ffffff", "#241d1c", ("SlickLong", "black"), "LinenShirt#7a2e30+ClothTrousers#2e2628"),
@@ -245,6 +247,15 @@ def build(people, which, picks):
             ob = R.to_object(hs, c)
             ob.data.materials.append(R.material(c, R.lin(R.TIES["Tie"] if c == "Tie" else R.DYES[hair[1]]), .45 if c == "Tie" else .6, True, .6 if c == "Tie" else 0))
             objs.append(ob)
+    beard = os.environ.get("PREVIEW_BEARD")
+    if beard and not picks.get("Beard") == "none":
+        b = beards.build(beard)
+        for c in b.v:
+            if b.v[c]:
+                ob = R.to_object(b, c)
+                col = skin if c == "Stubble" else R.DYES[hair[1]]
+                ob.data.materials.append(R.material("Beard" + c, R.lin(col), .6, True, 0))
+                objs.append(ob)
     pivot((0, 0, neck + .6 * hd), (hd,) * 3, objs)
     if which == "old":
         for slot, waist, name, ch, size, off in old_parts()(people):
@@ -258,7 +269,7 @@ def build(people, which, picks):
                 pivot((0, 0, neck + .6 * hd), (hd * k,) * 3, [ob])
         return sc, root
     for slot, anchor, shapes in race_parts.PEOPLES.get(people, []):
-        if picks.get(slot) == "none":
+        if picks.get(slot) == "none" or (people, slot) in race_parts.FORMS and slot not in picks:
             continue
         part = race_parts.SHAPES[picks.get(slot, race_parts.DEFAULTS.get(people, {}).get(slot, shapes[0]))]()
         if anchor == "Head":

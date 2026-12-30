@@ -168,6 +168,7 @@
   {
    "slot": "Ears",
    "anchor": "Head",
+   "form": "Beast",
    "shapes": [
     {
      "shape": "Ears_Wolf",
@@ -195,6 +196,7 @@
   {
    "slot": "Tail",
    "anchor": "Waist",
+   "form": "Beast",
    "shapes": [
     {
      "shape": "Tail_Wolf",
@@ -222,7 +224,7 @@
   {
    "slot": "Ruff",
    "anchor": "Head",
-   "optional": true,
+   "form": "Beast",
    "shapes": [
     {
      "shape": "Ruff_Mane",
@@ -233,15 +235,15 @@
        "channel": "hair",
        "size": [
         2.1128,
-        1.1633,
-        1.5664
+        1.1954,
+        1.5599
        ],
        "offset": [
         0.0,
-        -0.4184,
-        0.0587
+        -0.4023,
+        0.0554
        ],
-       "tris": 1296
+       "tris": 1136
       }
      ]
     }
@@ -250,7 +252,7 @@
   {
    "slot": "Cuffs",
    "anchor": "LowerArms",
-   "optional": true,
+   "form": "Beast",
    "shapes": [
     {
      "shape": "Cuffs_Fur",
@@ -287,49 +289,6 @@
        ],
        "tris": 522,
        "on": "RightLowerArm"
-      }
-     ]
-    }
-   ]
-  },
-  {
-   "slot": "Muzzle",
-   "anchor": "Head",
-   "optional": true,
-   "shapes": [
-    {
-     "shape": "Muzzle_Wolf",
-     "name": "Snout",
-     "meshes": [
-      {
-       "name": "RacePart_Muzzle_Wolf_Hair",
-       "channel": "hair",
-       "size": [
-        1.06,
-        0.83,
-        0.6593
-       ],
-       "offset": [
-        0.0,
-        -0.265,
-        -0.7096
-       ],
-       "tris": 795
-      },
-      {
-       "name": "RacePart_Muzzle_Wolf_Fang",
-       "channel": "fang",
-       "size": [
-        0.262,
-        0.105,
-        0.0346
-       ],
-       "offset": [
-        0.0,
-        -0.3475,
-        -0.8959
-       ],
-       "tris": 44
       }
      ]
     }

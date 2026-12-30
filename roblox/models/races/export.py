@@ -79,6 +79,9 @@ def main():
             row = {"slot": slot, "anchor": anchor}
             if (people, slot) in race_parts.OPTIONAL:
                 row["optional"] = True
+            form = race_parts.FORMS.get((people, slot))
+            if form:
+                row["form"] = form
             default = race_parts.DEFAULTS.get(people, {}).get(slot)
             if default:
                 row["default"] = shapes.index(default) + 1

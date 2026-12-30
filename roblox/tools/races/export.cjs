@@ -109,7 +109,7 @@ const lua = (v, ind = '') => {
 -- noIris = no dyed iris; lit = the eye colour is lifted to full strength).
 -- FaceExtras: picked extras (scars, paint, piercings), image Extra2_<id>. dyed = true: a white
 -- picture that takes a colour from ExtraColors; the others are drawn in their own colours.
--- slots: the race parts, one shape per slot (default = the shape a new character wears, else the first).
+-- slots: the race parts, one shape per slot (form = shows only in that form of the people; default = the shape a new character wears, else the first).
 -- Meshes: MeshParts of that name in ReplicatedStorage.RaceParts; size and offset in studs, Roblox axes, for a
 -- 1.2-stud head (Head), from the back of the hips (Waist), or for the forearm named by on (LowerArms, LeftLowerArm).
 -- covered: the meshes worn instead while the slot is covered (a tail under a cape or coat skirt, the antler under a brim).

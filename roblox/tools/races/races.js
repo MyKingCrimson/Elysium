@@ -40,13 +40,13 @@ export const RACES = [
     look: { face: 'Sly', skin: 1, hair: { style: 'swept', color: '#1f1a1c' }, shirt: 'LinenShirt', tint: '#7a2e30', pants: '#2e2628' },
   },
   {
-    id: 'Werewolf', build: 'The tallest people, heavy-shouldered', h: 1.14, w: 1.12, d: 1.1, head: 1.0, proportion: 0.15, bodyType: 0.5,
+    id: 'Werewolf', build: 'Broad-shouldered and hairy', h: 1.04, w: 1.16, d: 1.12, head: 1.0, proportion: 0.15, bodyType: 0.5,
     skins: p([['Weathered', '#d7a983'], ['Tanned', '#b07a52'], ['Bark', '#8a5a3a'], ['Peat', '#5e3e29'], ['Frost', '#d9cbbd'],
       ['Fair', '#efcdb2'], ['Olive', '#c0986a'], ['Loam', '#4a3022'], ['Night', '#35251d'], ['Ash', '#9c9288']]),
     eyePalette: p([['Amber', '#d8a028'], ['Gold', '#c2a040'], ['Moon', '#c8d0c0'], ['Ember', '#c2601e']]),
-    browPalette: p([['Grey wolf', '#6b5a48'], ['Black', '#2a2420'], ['Red', '#8a4a24'], ['White', '#d8d0c0'], ['Brown', '#5a3e28']]),
-    markPalette: p([['Fur', '#ffffff']]), markTint: 'hair',
-    parts: { dye: p([['Fur', '#6b5a48']]), furFromBrow: true },
+    browPalette: p([['Grey', '#6b5a48'], ['Black', '#2a2420'], ['Red', '#8a4a24'], ['White', '#d8d0c0'], ['Brown', '#5a3e28']]),
+    markPalette: p([['Hair', '#ffffff']]), markTint: 'hair',
+    parts: { dye: p([['Hair', '#6b5a48']]), furFromBrow: true },
     look: { face: 'Keen', skin: 2, hair: { style: 'mane', color: '#6b5a48' }, shirt: 'QuiltedShirt', tint: '#9a8a6a', pants: '#4e4236' },
   },
   {
@@ -111,4 +111,4 @@ export const RACES = [
 ];
 
 // Fixed colours of part channels that are not dyed
-export const FIXED = { gold: '#c9a85c', iron: '#5a5e62', gem: '#8a6bb8', wood: '#5a4632', bloom: '#d08aa0', fang: '#e9dfc6' };
+export const FIXED = { gold: '#c9a85c', iron: '#5a5e62', gem: '#8a6bb8', wood: '#5a4632', bloom: '#d08aa0' };
