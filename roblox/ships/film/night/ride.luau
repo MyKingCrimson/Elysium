@@ -1,5 +1,5 @@
 -- The ship of a film scene on the game's own floating code (ShipSim), held on the straight line the scene gives it. Run from the folder that holds run/ (the sea) and ships/ (ShipConfig, ShipSim).
--- args: x z yaw speed t0 seconds rough [hull] -> a line for each 1/24 s: height, rise of the bow, dip of the starboard side (radians)
+-- args: x z yaw speed t0 seconds rough [hull] -> a line for each 1/24 s: height, rise of the bow, dip of the starboard side (radians), slam, dig
 local v = {} for i, s in { ... } do v[i] = tonumber(s) or s end
 local Sea = require("./run/Sea") local Sim = require("./ships/ShipSim")
 Sea.setClock(0, 1) Sea.setRough(v[7], v[7], 0, 1)
@@ -15,7 +15,7 @@ for f = -early * 24, v[6] * 24 + 24 do
 		local _, bow = Sim.toWorld(s, 0, 0, -1)
 		local _, right = Sim.toWorld(s, 1, 0, 0)
 		local p = math.asin(bow - y0)
-		print(("%.4f %.5f %.5f"):format(y0, p, -math.asin(math.clamp((right - y0) / math.cos(p), -1, 1))))
+		print(("%.4f %.5f %.5f %.3f %.3f"):format(y0, p, -math.asin(math.clamp((right - y0) / math.cos(p), -1, 1)), s.slam, s.dig))
 	end
 	for _ = 1, 5 do
 		Sim.step(s, { sail = 1, rudder = 0, brace = false }, sea, { x = c, z = -n, strength = 0.5 }, dt)

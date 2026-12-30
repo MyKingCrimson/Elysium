@@ -19,6 +19,7 @@ export type Hull = {
 	mast: { z: number, foot: number, top: number },
 	batteries: { [string]: { weapon: string, count: number, from: number, to: number, y: number } },
 	weakPoints: { Vec }, sections: { Box }, beachable: boolean, oars: number, craftable: boolean,
+	net: { Vec }?, -- the two ends of the boom a net swings from
 	rowed: boolean?, -- oars instead of sails: no wind, no mast to lose, no cloth to tear
 	sit: number?, -- how deep she rides, where Sim.Sit would put a small boat's boards under water
 	oarlock: Vec?, tiller: Vec?, -- the place the oars turn on (starboard; port is its mirror), and the place of the tiller's post
@@ -70,6 +71,9 @@ ShipConfig.Sails = {
 	[4] = { name = "Every sail", speed = 1.38, turn = 0.34, set = 1.12, cameraBack = 34 }, -- for the long way: nobody fights like this
 }
 ShipConfig.Strokes = { [0] = "Oars in", "Slow stroke", "Steady stroke", "Hard stroke", "Every breath" } -- the same stages on a boat that is rowed
+-- A stroke: seconds, how far the blade swings ahead and astern of its lock, how far it dips when it rests, comes back and pulls (radians), how far inboard of the lock
+-- the hands are and outboard the blade is; then how much of her power comes and goes with it, and how hard it lifts and drops her bow (rad/s2).
+ShipConfig.Oars = { Round = 3.2, Ahead = 0.55, Astern = 0.44, Rest = 0.17, Back = 0.10, Pull = 0.38, Inboard = 2.95, Blade = 7.7, Surge = 0.45, Nod = 0.22 }
 ShipConfig.SailLag = 1.3 -- seconds for the crew to work one stage
 ShipConfig.MostSail = 4
 ShipConfig.EverySail = { Quiet = 20, Set = 2.9 } -- seconds since the last blow or volley, and the stage she must have reached, before every sail goes up
@@ -114,7 +118,7 @@ ShipConfig.Hulls = {
 		weakPoints = {}, sections = {
 			{ id = "bow", min = v(-3.9, -0.8, -13.5), max = v(3.9, 3, -2) },
 			{ id = "stern", min = v(-3.9, -0.8, -2), max = v(3.9, 3, 13.5) },
-		}, beachable = true, oars = 2, craftable = true, rowed = true, sit = 0.05, oarlock = v(3.6, 2.94, 0.74),
+		}, beachable = true, oars = 2, craftable = true, rowed = true, sit = 0.3, oarlock = v(3.6, 2.94, 0.74),
 	},
 	Coaster = {
 		name = "Orchard coaster", lore = "A fishing boat of the Orchard harbours. It pays its prayer-toll and keeps to the shelf.",
@@ -127,7 +131,7 @@ ShipConfig.Hulls = {
 		weakPoints = {}, sections = {
 			{ id = "bow", min = v(-6, -2.3, -22.5), max = v(6, 5.2, -5) },
 			{ id = "stern", min = v(-7.2, -2.3, -5), max = v(7.2, 4.6, 22.5) },
-		}, beachable = true, oars = 0, craftable = true, sit = 0.3, tiller = v(0, 6.2, 22.3),
+		}, beachable = true, oars = 0, craftable = true, sit = 0.3, tiller = v(0, 6.2, 22.3), net = { v(5.67, 15.4, -0.27), v(12.69, 19.44, 4.32) },
 	},
 	BellTender = {
 		name = "Bell tender", lore = "A squat hull with a diving bell over the stern. She goes slowly to where the others will not go at all.",
@@ -231,7 +235,7 @@ ShipConfig.BoardSize = { Skiff = 0.34, Coaster = 0.52, BellTender = 0.52 } :: { 
 
 -- The colour of the sails. Their picture is undyed cloth (ShipMeshes.Pale); a fitted set of sails brings its own.
 ShipConfig.Cloth = "#551523"
-ShipConfig.Cloths = { Coaster = "#A8845F", BellTender = "#A98C5C" } :: { [string]: string } -- working boats: tan bark and ochre
+ShipConfig.Cloths = { Coaster = "own", BellTender = "#C6CAC8" } :: { [string]: string } -- "own": painted by hand, the picture on the mesh itself; the tender's is bleached by salt
 
 -- What a fitted part does to how she looks, besides its own mesh Fit_<id> (ShipMeshes.<hull>Fits): cloth and bow colours, and the light.
 ShipConfig.Looks = {

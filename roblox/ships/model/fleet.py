@@ -11,13 +11,14 @@ from yard import PI, Ship, ring
 
 TAN, CREAM, WINE = (.72, .60, .49), (1.0, .97, .90), (.33, .085, .14)
 VERDIGRIS, SLATE, FROST, OCHRE = (.42, .60, .54), (.42, .46, .50), (.97, .98, .97), (.74, .61, .43)
+SALT = (.93, .97, .98)
 
 
 # ==================================================================== Class I: boats. You reach the water with your hand.
 def skiff():
     """A harbour boat: one rower on the middle thwart, one passenger in the stern, pots for lobster."""
-    s = Ship("skiff", L=8.4, B=2.9, D=.55, R=2.0, sf=1.0, sa=.45, ea=2.2, eb=.8, rb=.35, stem=((0, 0), (1, 1.6)), stern=((0, 0), (1, .6)), kup=(1.2, .5))
-    s.hull(5, .1, ((.97, .16), (.62, .09)), 15)
+    s = Ship("skiff", L=8.4, B=2.9, D=.95, R=2.0, sf=1.0, sa=.45, ea=2.2, eb=.8, rb=.35, stem=((0, 0), (1, 1.6)), stern=((0, 0), (1, .6)), kup=(.15, .4))
+    s.hull(5, .1, ((.97, .19), (.62, .09)), 15, paint="paintblue", trim=(.96, .94, .86))
     s.deck(-7.2, 7.8, .75, 6, .25)
     for z in np.linspace(-6.0, 6.6, 8):  # ribs inside, up to the rail
         for sd in (1, -1): s.wood.tube([(sd * (s.inside(z, y) - .32), y, z) for y in (.78, 1.2, 1.8)], .1, 4, up=(0, 0, 1), cap=False)
@@ -32,10 +33,14 @@ def skiff():
             s.wood.loft([[V(sd * (b + x), y + dy * .045, zo + dz * w) for dy, dz in ((-1, -1), (1, -1), (1, 1), (-1, 1))] for x, w in ((4.4, .08), (5.0, .3), (6.6, .36), (6.7, .3))])
             s.iron.loft([[V(sd * (b + x), y, zo) + V(0, .125 * math.cos(a), .125 * math.sin(a)) for a in np.linspace(0, 2 * PI, 7)[:-1]] for x in (-.22, .22)])
     s.places["oarlock"] = (s.inside(zo, 1.9), 2.18, zo)
-    for x, z in ((-.75, -5.0), (.72, -5.9)):  # lobster pots
-        for k in range(5): s.rope.tube([V(x, .98, z - 1 + k * .45) + V(math.cos(a) * .75, max(0, math.sin(a)) * .95, 0) for a in np.linspace(0, PI, 7)], .06, 4, cap=False)
-        for a in (.5, PI / 2, PI - .5): s.rope.tube([V(x + math.cos(a) * .75, .98 + math.sin(a) * .95, z + d) for d in (-1, .8)], .05, 4, up=(0, 1, 0), cap=False)
-        s.planks.box((x, 1.0, z - .1), (1.5, .1, 1.9))
+    cane = s.m("RopePots", "paintpale", 60, (.86, .66, .40))  # lobster pots, piled over the rail in the bow where everybody sees them
+    for x, y, z, t in ((-.85, .98, -4.7, .05), (.85, .98, -4.9, -.08), (0, .98, -6.6, .1), (-.42, 2.02, -5.0, -.12), (.5, 2.06, -5.9, .16), (.02, 3.08, -5.3, -.3)):
+        T = roty(t); put = lambda a, b, c: V(x, y, z) + T @ V(a, b, c)
+        for k in range(4): cane.tube([put(math.cos(a) * .74, max(0, math.sin(a)) * 1.0, -.95 + k * .62) for a in np.linspace(0, PI, 7)], .075, 4, cap=False)
+        for a in (.5, PI / 2, PI - .5): cane.tube([put(math.cos(a) * .74, math.sin(a) * 1.0, d) for d in (-.95, .91)], .055, 4, up=(0, 1, 0), cap=False)
+        s.planks.box(put(0, .03, 0), (1.5, .1, 1.95), T)
+    buoy = s.m("Floats", "paintpale", 40, (.98, .70, .30))  # their floats
+    for x, y, z in ((1.05, 1.9, -3.55), (-1.15, 1.75, -3.5), (.55, 1.35, -3.3)): buoy.loft([ring((x, y + h, z), r, 8) for h, r in ((-.42, .12), (-.22, .36), (.12, .36), (.42, .12))])
     for i in range(3): s.rope.tube([V(.2, .9 + i * .16, 6.9) + V(math.cos(q) * .55, 0, math.sin(q) * .55) for q in np.linspace(0, 6.3, 10)], .1, 4, up=(0, 1, 0), cap=False)
     s.barrel((-1.15, 1.42, 3.4), .42, 1.2)  # the bailer's tub
     s.line((0, 2.9, -9.4), (.4, 1.0, -6), .07, .4, 5)
@@ -46,8 +51,8 @@ def skiff():
 
 def coaster():
     """Orchard fishing boat: one tan lug sail, the net hung from its boom to dry."""
-    s = Ship("coaster", L=14.5, B=5.2, D=1.7, R=3.1, sf=2.9, sa=1.2, ea=2.2, eb=.72, rb=.32, stem=((0, 0), (1, 1.2)), stern=((0, 0), (1, 2.0)), kup=(3, 1.5))
-    s.hull(7, .14, ((.72, .24), (.98, .28)), 17)
+    s = Ship("coaster", L=14.5, B=5.2, D=2.1, R=3.1, sf=2.9, sa=1.2, ea=2.2, eb=.72, rb=.32, stem=((0, 0), (1, 1.2)), stern=((0, 0), (1, 2.0)), kup=(.5, 1.0))
+    s.hull(7, .14, ((.72, .24), (.98, .30)), 17, paint="paintgreen", trim=(1, .93, .78), band=(5,))
     s.deck(-12.5, 13.6, 1.4, 8, .35)
     s.house(0, -6.75, 4.4, 4.9, 1.4, 3.4, .5, ridge="x", eave=.4, lit=(0, 0, 1, 0), chimney=False)
     s.deck(-12.9, -9.4, 2.9, 5, .3, wall=False)  # the foredeck: from here the rail bow looks over the stem
@@ -56,13 +61,13 @@ def coaster():
     with s.falling():
         a = s.mast(-3.6, 1.4, 27, .48, .03, bands=3, breaks=3.6)
         s.spar((.5, 21, -8.4), (.5, 28.4, 6.0), .3)
-        s.sheet("SailLug", [(.5, 20.6, -8.2), (.5, 27.8, 5.8), (.8, 6.6, 9.4), (.5, 5.6, -7.6)], (2.4, 0, 0), TAN, bow=(0, .6, .6, 0), opens=(.1, .95))
+        s.sheet("SailLug", [(.5, 20.6, -8.2), (.5, 27.8, 5.8), (.8, 6.6, 9.4), (.5, 5.6, -7.6)], (2.4, 0, 0), tex="orchardsail", bow=(0, .6, .6, 0), opens=(.1, .95))
         s.shrouds(a, 20, -3.4, 2, 1.8, r=.08, steps=0)
         s.line(a(27), (0, 6.6, -15.2), .08)
         s.line((.7, 6.4, 9.3), (2.2, 3.4, 12.4), .07)  # the sheet that holds the sail
     s.mast(10.4, 1.4, 16, .3, .05, bands=2, mesh=s.m("MastMizzen", "wood_hull", 40))
     miz = s.m("MastMizzen", "wood_hull", 40)
-    s.sheet("SailMizzen", [(0, 16.4, 11.4), (0, 14.4, 15.2), (0, 6.2, 18.4), (0, 5.6, 11.2)], (1.1, 0, 0), TAN, opens=(0, .34))
+    s.sheet("SailMizzen", [(0, 16.4, 11.4), (0, 14.4, 15.2), (0, 6.2, 18.4), (0, 5.6, 11.2)], (1.1, 0, 0), (1, .94, .80), tex="canvas", opens=(0, .34))
     s.spar((0, 5.4, 10.6), (0, 6.0, 19.6), .2, miz); s.spar((0, 16.8, 10.8), (0, 14.2, 15.8), .14, miz)
     # the net boom over the side, on a post of its own so that it stays when the mast goes; net and cork floats
     s.wood.tube([(3.5, 1.4, -2.2), (3.5, 9.4, -2.2)], .24, 6, up=(0, 0, 1))
@@ -71,8 +76,13 @@ def coaster():
     net = s.m("RopeNet", "rope", 60)
     for i in range(6): net.tube([r[i] for r in g], .05, 3, cap=False)
     for r in g: net.tube(r, .05, 3, cap=False)
-    for i in range(6): s.planks.box(g[6][i], (.5, .5, .5))
-    for p in ((3.3, 1.4, 4.6), (3.0, 1.4, 7.0), (-3.1, 1.4, 7.6)): s.crate(p, 1.6, .3)
+    fl = s.m("RopeFloats", "paintpale", 40, (1, .52, .18))  # painted floats, so that the net is found again
+    for i in range(6):
+        for r in ((g[6][i],) if i % 2 else (g[6][i], g[3][i])): fl.loft([ring(r + V(0, h, 0), q, 7) for h, q in ((-.4, .14), (-.2, .4), (.2, .4), (.4, .14))])
+    for p, q in (((-3.0, 1.4, 4.4), .95), ((-3.2, 1.4, 6.4), .85), ((1.0, 2.9, -10.9), .7)):  # baskets of apples and fish
+        s.m("Baskets", "rope", 40, (1, .90, .66)).loft([ring(V(*p) + V(0, h * q, 0), q * r, 10) for h, r in ((0, .72), (.5, .96), (1.1, 1.0), (1.2, 1.08), (1.2, .9), (.9, .86))], capends=False)
+        s.m("Apples", "paintpale", 40, (.80, .50, .22)).loft([ring(V(*p) + V(0, h * q, 0), q * r, 7) for h, r in ((.9, .86), (1.15, .6), (1.32, .2))])
+    for p in ((3.3, 1.4, 4.6), (3.0, 1.4, 7.0)): s.crate(p, 1.6, .3)
     s.barrel((3.1, 2.4, 9.4), .8, 1.9)
     s.bow((0, 6.2, -12.7), 0, .36, s.m("RibBow", "wood_deck", 40)); s.wood.tube([(0, 2.9, -12.4), (0, 6.1, -12.5)], [.26, .18], 6, up=(0, 0, 1))
     s.rudder(1.7, .35)
@@ -84,37 +94,51 @@ def coaster():
 
 
 def bellboat():
-    """Diving tender: a squat hull and three tall legs over the stern with the bell between them."""
-    s = Ship("bellboat", L=17, B=7.4, D=1.9, R=3.0, sf=1.6, sa=.2, ea=3.2, eb=.7, rb=.10, ra=3, stem=((0, 0), (1, .8)), stern=((0, 0), (1, .5)), kup=(3, .8), ub=.42)
-    s.hull(7, .16, ((.74, .3), (.98, .34)), 17)
+    """Diving tender of Siren's End: tarred black, edged with salt, bone at bow and rail; three tall legs over the stern, the bell lashed low on deck under them."""
+    s = Ship("bellboat", L=17, B=7.4, D=2.2, R=3.0, sf=1.6, sa=.2, ea=3.2, eb=.7, rb=.10, ra=3, stem=((0, 0), (1, .8)), stern=((0, 0), (1, .5)), kup=(.5, .8), ub=.42)
+    s.hull(7, .16, ((.74, .3), (.98, .42)), 17, paint="painttar", trim=(.95, .97, .96))
     s.deck(-15, 16.4, 1.6, 8, .4)
     top = V(0, 25, 21)
-    for f in ((-6.4, 1.6, 13.5), (6.4, 1.6, 13.5), (0, 1.6, -2.5)): s.spar(f, top + V(f[0] * .06, .6, 0), .55, s.m("MastLegs", "wood_hull", 40))
+    for f in ((-6.4, 1.6, 13.5), (6.4, 1.6, 13.5), (0, 1.6, -1.0)): s.spar(f, top + V(f[0] * .06, .6, 0), .55, s.m("MastLegs", "wood_hull", 40))
     s.wood.tube([(-4.4, 9.6, 15.9), (4.4, 9.6, 15.9)], .28, 5)
-    c = V(0, 13.4, 21.4)  # the bell, a mesh of its own: it goes down on its rope
-    b = s.m("Bell", "copper", 50, (.50, .36, .20)); b.pivot = c + V(0, 3.6, 0)
-    b.loft([ring(c + V(0, y, 0), r, 12) for y, r in ((3.6, .3), (3.4, 1.4), (2.4, 2.5), (.6, 3.1), (-2.2, 3.5), (-2.6, 3.8), (-3.0, 3.8), (-3.0, 3.3))])
-    for y, r in ((2.4, 2.56), (-.8, 3.36)): b.loft([ring(c + V(0, y + d, 0), r + .1, 12) for d in (-.16, .16)], capends=False)
+    # the bell, a mesh of its own: one casting, a thick lip, rivets round its bands
+    c = V(0, 4.95, 8.4); b = s.m("Bell", "bronze", 50); b.pivot = c + V(0, 3.6, 0)
+    b.loft([ring(c + V(0, y, 0), r, 18) for y, r in ((3.75, .3), (3.62, 1.2), (3.1, 2.1), (2.2, 2.62), (.6, 2.9), (-1.0, 3.12), (-2.0, 3.45), (-2.5, 3.85), (-2.75, 4.0), (-3.05, 4.0), (-3.2, 3.8), (-3.2, 3.2))])
+    b.loft([ring(c + V(0, y, 0), r, 18) for y, r in ((-2.0, 3.45), (-1.86, 3.66), (-1.6, 3.62), (-1.5, 3.2))], capends=False)
+    for y, r in ((2.25, 2.68), (-1.72, 3.66)):
+        for a in np.arange(0, 2 * PI - .01, PI / 9): e = V(math.cos(a), 0, math.sin(a)); b.loft([ring(c + V(0, y, 0) + e * r * h, q, 4, axis="z" if abs(e[2]) > .7 else "x") for h, q in ((.98, .17), (1.03, .12))])
+    b.tube([c + V(math.cos(a) * .62, 3.6 + math.sin(a) * .8, 0) for a in np.linspace(0, PI, 8)], .2, 6, up=(0, 0, 1), cap=False)
+    b.uv = [[(math.atan2(b.v[i][2] - c[2], b.v[i][0]) / PI, (b.v[i][1] - c[1]) * .14) for i in f] for f in b.f]
+    b.uv = [[(u + 2 if max(q[0] for q in t) - u > 1 else u, v) for u, v in t] for t in b.uv]  # the seam behind her
     bl = s.m("BellGlow", "glow", 20)
     for a in np.arange(PI / 6, 6.2, PI / 3):  # round panes, each in a thick bronze collar
-        n, w = V(math.cos(a), .14, math.sin(a)), V(-math.sin(a), 0, math.cos(a)); u = np.cross(w, n); p = c + V(math.cos(a) * 2.9, .75, math.sin(a) * 2.9)
-        disc = lambda r, o: [p + n * o + w * r * math.cos(t) + u * r * math.sin(t) for t in np.linspace(0, 2 * PI, 9)[:-1]]
-        b.loft([disc(.95, -.3), disc(.95, .22), disc(.62, .30), disc(.62, .1)], capends=False); bl.loft([disc(.64, .08), disc(.60, .2)])
-    b.uv = [[(q[0] * .45, q[1] * .45) for q in t] for t in b.uv]  # large plates, not scales
-    s.line(c + V(0, 3.4, 0), top, .16); s.line(top, (0, 4.6, 5.6), .14)
-    s.wood.tube([(-2.6, 4.4, 5.6), (2.6, 4.4, 5.6)], 1.0, 9); s.rope.tube([(-1.8, 4.4, 5.6), (1.8, 4.4, 5.6)], 1.35, 9)  # the windlass
+        n, w = V(math.cos(a), .14, math.sin(a)), V(-math.sin(a), 0, math.cos(a)); u = np.cross(w, n); p = c + V(math.cos(a) * 2.75, .75, math.sin(a) * 2.75)
+        disc = lambda r, o: [p + n * o + w * r * math.cos(t) + u * r * math.sin(t) for t in np.linspace(0, 2 * PI, 11)[:-1]]
+        k0 = len(b.f); b.loft([disc(.80, -.3), disc(.80, .20), disc(.54, .28), disc(.54, .1)], capends=False); bl.loft([disc(.55, .1), disc(.50, .2)])
+        b.uv[k0:] = [[(q[0] * .3, q[1] * .3) for q in t] for t in b.uv[k0:]]
+    for a in np.arange(PI / 4, 6.2, PI / 2):  # chocks under the lip, lashings from the crown to the deck
+        e = V(math.cos(a), 0, math.sin(a)); s.wood.box(c * V(1, 0, 1) + e * 3.6 + V(0, 1.75, 0), (1.3, .55, 1.3), roty(-a))
+        g = [c + e * .5 + V(0, 4.0, 0), c + e * 2.35 + V(0, 3.0, 0), c + e * 3.2 + V(0, .3, 0), c + e * 4.15 + V(0, -2.7, 0), c * V(1, 0, 1) + e * 4.7 + V(0, 1.7, 0)]; s.rope.tube(bez(g, 10), .13, 5, cap=False); s.iron.box(g[-1], (.5, .25, .5))
+    s.line(top + V(0, -.4, 0), c + V(0, 4.6, 0), .13, .9, 6); s.iron.box(c + V(0, 4.55, 0), (.5, .7, .3)); s.line(top, (.5, 4.6, -3.4), .13)
+    s.wood.tube([(-2.6, 4.4, -3.4), (2.6, 4.4, -3.4)], 1.0, 9); s.rope.tube([(-1.8, 4.4, -3.4), (1.8, 4.4, -3.4)], 1.35, 9)  # the windlass
     for sd in (1, -1):
-        s.wood.box((sd * 2.9, 3.2, 5.6), (.5, 3.6, 1.8))
-        s.iron.tube([(sd * 3.1, 4.4, 5.6), (sd * 3.9, 4.4, 5.6), (sd * 3.9, 6.3, 5.6), (sd * 4.8, 6.3, 5.6)], .16, 5, up=(0, 0, 1))
+        s.wood.box((sd * 2.9, 3.2, -3.4), (.5, 3.6, 1.8))
+        s.iron.tube([(sd * 3.1, 4.4, -3.4), (sd * 3.9, 4.4, -3.4), (sd * 3.9, 6.3, -3.4), (sd * 4.8, 6.3, -3.4)], .16, 5, up=(0, 0, 1))
     with s.falling():
         a = s.mast(-9, 1.6, 21, .42, -.03, bands=3, breaks=3.6)
         s.spar((0, 7.4, -9), (0, 9, 1.8), .24)
-        s.sheet("SailGaff", [(0, 18.6, -9.4), (0, 21.4, -2.6), (0, 9.4, 1.6), (0, 7.8, -8.6)], (1.7, 0, 0), OCHRE, opens=(0, .95)); s.spar((0, 18.4, -9.6), (0, 21.8, -2), .2)
+        s.sheet("SailGaff", [(0, 18.6, -9.4), (0, 21.4, -2.6), (0, 9.4, 1.6), (0, 7.8, -8.6)], (1.7, 0, 0), SALT, opens=(0, .95)); s.spar((0, 18.4, -9.6), (0, 21.8, -2), .2)
         s.line(a(22), (0, 5, -17.4), .08); s.shrouds(a, 18, -8.4, 2, 2.0, r=.08, steps=0)
-    s.hatch(-5.2, 1.5, 3.6, 3.2)
+    s.hatch(-6.0, 1.5, 3.0, 2.0)
     for z in (-3, .6): s.barrel((5.6, 2.7, z), .85, 2.1)
     for i in range(3): s.rope.tube([V(-5, 1.9 + i * .3, 1) + V(math.cos(q) * 1.1, 0, math.sin(q) * 1.1) for q in np.linspace(0, 6.3, 12)], .17, 4, up=(0, 1, 0), cap=False)
-    s.bow((0, 5.3, -14.7), 0, .4, s.m("RibBow", "wood_deck", 40)); s.wood.tube([(0, 1.6, -14.5), (0, 5.2, -14.6)], [.3, .2], 6, up=(0, 0, 1))
+    # her bone: a rib on each side of the stem, pins along the rail
+    bone = s.m("Bone", "bone", 40, (1, .98, .90))
+    for sd in (1, -1):
+        for a, h in ((-.985, 4.3), (-.90, 3.4), (-.79, 2.5)):
+            x, y, z = s.hp(a, .82); bone.tube(bez([(sd * x, y, z), (sd * (x + .55), y + h * .45, z - .5), (sd * (x * .8 + .15), y + h * .8, z - 1.1), (sd * x * .42, y + h, z - 1.5)], 7), [.36, .36, .33, .28, .22, .15, .06], 6, up=(1, 0, 0))
+        for a in np.linspace(-.62, .9, 9): x, y, z = s.hp(a, 1); bone.tube([(sd * (x - .1), y, z), (sd * (x - .05), y + .75, z), (sd * (x + .05), y + 1.0, z)], [.17, .13, .20], 5, up=(0, 0, 1))
+    s.bow((0, 5.3, -14.7), 0, .4, s.m("RibBow", "bone", 40)); s.wood.tube([(0, 1.6, -14.5), (0, 5.2, -14.6)], [.3, .2], 6, up=(0, 0, 1))
     s.rudder(1.9, .4)
     post = s.hp(1, 1)
     with s.turning("Tiller", (0, 3.7, post[2])): s.wood.tube([(0, 3.7, post[2] + .2), (0, 3.9, 15.6), (0, 4.6, 13.2)], [.24, .2, .12], 6, up=(1, 0, 0))

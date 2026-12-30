@@ -1,5 +1,5 @@
 // node bench.js <out.jpg> <scene.json> : models on a plain bench, for looking at parts, wrecks and far versions. Run in ~/w/film (three.js there, served on 8123).
-// scene: { w, h, bg, cam:[x,y,z], at:[x,y,z], fov, items:[{ file, at, yaw, scale, only:"regex", hide:"regex", ghost:"regex", tint:{ "regex":[r,g,b] }, sails:0..1, broken:radians, mast:{z,foot}, turn:{ name:[x,y,z radians] } }], people:[[x,y,z]] }
+// scene: { w, h, bg, cam:[x,y,z], at:[x,y,z], fov, items:[{ file, at, yaw, scale, only:"regex", hide:"regex", ghost:"regex", tint:{ "regex":[r,g,b] }, sails:0..1, broken:radians, mast:{z,foot}, turn:{ name:[x,y,z radians] } }], people:[[x,y,z]], figures:[[who,x,y,z,yaw]], fog:[from,to] }
 const { chromium } = require('playwright'), fs = require('fs');
 const s = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
 (async () => {
@@ -33,6 +33,11 @@ const s = JSON.parse(fs.readFileSync(process.argv[3], 'utf8'));
       g.rotation.set(i.pitch || 0, i.yaw || 0, i.roll || 0, 'YXZ'); g.position.set(...(i.at || [0, 0, 0])); g.scale.setScalar(i.scale || 1); S.add(g);
     }
     for (const q of s.people || []) for (const [x, y, z, w, h, d] of [[0, 4.95, 0, 1.1, 1.1, 1.1], [0, 3.4, 0, 1.9, 2, 1], [-1.4, 3.4, 0, .9, 2, 1], [1.4, 3.4, 0, .9, 2, 1], [-.5, 1.2, 0, .9, 2.4, 1], [.5, 1.2, 0, .9, 2.4, 1]]) { const m = new T.Mesh(new T.BoxGeometry(w, h, d), new T.MeshLambertMaterial({ color: '#b9ada0' })); m.position.set(q[0] + x, q[1] + y, q[2] + z); m.castShadow = true; S.add(m) }
+    for (const [who, x, y, z, yaw] of s.figures || []) { // the game's people (crew.js), standing
+      const j = await (await fetch('/' + who + '.json')).json(), a = new Float32Array(await (await fetch('/' + who + '.bin')).arrayBuffer()), n = j.n, m = await new T.TextureLoader().loadAsync('/' + who + '.jpg'); m.colorSpace = T.SRGBColorSpace;
+      for (const [, st, c, shown] of j.parts.map(q => [q[0], q[1], q[2], 1])) { const q = new T.BufferGeometry(); q.setAttribute('position', new T.BufferAttribute(a.slice(st * 3, (st + c) * 3), 3)); q.setAttribute('normal', new T.BufferAttribute(a.slice(n * 3 + st * 3, n * 3 + (st + c) * 3), 3)); q.setAttribute('uv', new T.BufferAttribute(a.slice(n * 6 + st * 2, n * 6 + (st + c) * 2), 2)); const e = new T.Mesh(q, new T.MeshLambertMaterial({ map: m, side: T.DoubleSide })); e.castShadow = true; e.position.set(x, y, z); e.rotation.y = yaw || 0; S.add(e) }
+    }
+    if (s.fog) S.fog = new T.Fog(s.bg, ...s.fog);
     const C = new T.PerspectiveCamera(s.fov || 35, innerWidth / innerHeight, .5, 2000); C.position.set(...s.cam); C.lookAt(...s.at); R.render(S, C); window.shot = R.domElement.toDataURL('image/png');
   }, s);
   fs.writeFileSync('/tmp/bench.png', Buffer.from((await p.evaluate(() => shot)).split(',')[1], 'base64')); await b.close();

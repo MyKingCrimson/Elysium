@@ -11,9 +11,9 @@ def wrap(d, t, f, w):
         else: o[-1] = (o[-1] + ' ' + q).strip()
     return o
 BOATS = [
-    ('one_skiff', 'Harbour skiff', 'Two oars, lobster pots, no sail and no weapon. The first boat anyone owns.', [('Price', '30 gold, in every harbour'), ('Length', '27 studs'), ('Speed', '24 studs a second, wind or none'), ('Hull', '120'), ('Aboard', '1 or 2, holds 4 crates')]),
-    ('one_coaster', 'Orchard coaster', 'The Orchard fishing boat: net on its boom, a small house, one bow on the rail.', [('Price', '120 gold'), ('Length', '45 studs'), ('Speed', '40 studs a second in a fair wind'), ('Hull', '320'), ('Aboard', 'up to 4 hired hands, holds 14 crates')]),
-    ('one_bell', 'Bell tender', "The diving boat of Siren's End: three legs over the stern, a bronze bell, a windlass.", [('Price', "340 gold, 8 ship timbers, 6 copper bars, at StormWall and Siren's End"), ('Length', '51 studs'), ('Speed', '30 studs a second, slow to turn'), ('Hull', '460'), ('Aboard', 'up to 6 hired hands, holds 24 crates')]),
+    ('one_skiff', 'Harbour skiff', 'Chalk blue paint worn to the wood, two oars, lobster pots. No sail and no weapon. The first boat anyone owns.', [('Price', '30 gold, in every harbour'), ('Length', '27 studs'), ('Speed', '24 studs a second, wind or none'), ('Hull', '120'), ('Aboard', '1 or 2, holds 4 crates')]),
+    ('one_coaster', 'Orchard coaster', 'The Orchard fishing boat: apple green, the apple bough on her sail, net on its boom, one bow on the rail.', [('Price', '120 gold'), ('Length', '45 studs'), ('Speed', '40 studs a second in a fair wind'), ('Hull', '320'), ('Aboard', 'up to 4 hired hands, holds 14 crates')]),
+    ('one_bell', 'Bell tender', "The diving boat of Siren's End: black tar, a white salt edge, bone at the bow, a bronze bell lashed on deck.", [('Price', "340 gold, 8 ship timbers, 6 copper bars, at StormWall and Siren's End"), ('Length', '51 studs'), ('Speed', '30 studs a second, slow to turn'), ('Hull', '460'), ('Aboard', 'up to 6 hired hands, holds 24 crates')]),
 ]
 PW, PH, W = 1280, 720, 2000
 def one():
@@ -36,11 +36,11 @@ def grid(name, cells):
     im.save(f'{out}/{name}.jpg', quality=92)
 def helm():
     h = 600; im = Image.new('RGB', (W, 3 * (h + 16)), BG); d = ImageDraw.Draw(im)
-    for i, (k, a, b) in enumerate([('see_skiff', 'Skiff', 'The rower faces the stern, as rowers do. You look ahead.'), ('see_coaster', 'Coaster', 'The sail turns see-through where it hides your course.'), ('see_bell', 'Bell tender', 'So does the bell. It is solid for everybody else.')]):
+    for i, (k, a, b) in enumerate([('see_skiff', 'Skiff', 'The rower faces the stern, as rowers do. You look ahead.'), ('see_coaster', 'Coaster', 'The sail turns see-through where it hides your course.'), ('see_bell', 'Bell tender', 'The bell lies low in front of you and turns see-through too. It is solid for everybody else.')]):
         s = Image.open(f'{shots}/v_{k}.jpg').resize((1500, 844), Image.LANCZOS).crop((90, 150, 1410, 150 + h)); y = i * (h + 16); im.paste(s, (0, y)); x = 1370
         d.text((x, y + 70), a, INK, F('cinzel', 42)); y += 146
         for l in wrap(d, b, F('gelasio', 29), W - x - 40): d.text((x, y), l, SOFT, F('gelasio', 29)); y += 42
     im.save(out + '/2-from-the-helm.jpg', quality=92)
 one(); helm()
 grid('3-parts-and-damage', [(bench + '/bp1.jpg', 'Coaster with parts from the harbours', 'Iron beak, painted eyes, iron strakes, deeper keel, red lantern. Sails furled.'), (bench + '/bp2.jpg', "Bell tender with parts from Siren's End", 'Salt-drake skull, leviathan-hide skin, drowned lantern.'),
-    (bench + '/bp3.jpg', 'Mast shot away', 'It breaks above the deck and goes over the side with its sail. The stump stays.'), (bench + '/bp4.jpg', 'What is left on the sea bed', 'Every boat has a wreck of its own in two halves. The figure is a player.')])
+    (bench + '/bp3.jpg', 'Mast shot away', 'It breaks above the deck and goes over the side with its sail. The stump stays.'), (bench + '/bp4.jpg', 'What is left on the sea bed', 'Every boat has a wreck of its own in two halves. Here the coaster.')])

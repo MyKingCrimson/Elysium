@@ -28,6 +28,8 @@ Round 5: the user wants the camera in the MIDDLE (Dec 24). `ShipCamera`: straigh
 
 ## Class one, Dec 30: ready for the game, offline only
 Skiff 27, Orchard coaster 45, bell tender 51 studs: models with fits, far version and wreck (`game.py`), hulls in `ShipConfig`, decks and tillers in `ShipDeck`, posts in `Muster`, prices in `CompanyData`. The skiff is rowed: no wind, no mast. Pictures `ships/fleet/class-1/` in the project files (`../film/fleet/`: scenes `one_*`, `see_*`, `film_*`, `bench.js`, `class_sheets.py`). Own proposals: numbers, prices, rowing. Not there yet: lowering the bell (waits for the diving thread).
+Colours (every ship has her own and names her port at thumb size): skiff chalk blue worn to grey wood, pale rim; coaster apple green, cream band, painted apple bough; bell tender black tar, salt-white edge, bone at bow and rail. Pictures made by `finish.py`: `paintblue`, `paintgreen`, `painttar`, `paintpale` (rims and floats, tinted by the vertices), `bronze`, `orchardsail`. The meshes are `HullPaint` and `HullTrim`; a sail with a picture of its own has `ShipConfig.Cloths = "own"`.
+A stroke is `ShipConfig.Oars` (sweep, dip, surge, nod); the net swings from `Hull.net`; the bell lies lashed at z 11.3, the captain stands beside it.
 Turning back at the whirlpool, last point sure from every side at full sail (every sail set): skiff 1000 (760), coaster 800 (680), bell tender 1040 (860), longship 660 (680), white-oak 840 (780), Jaeger 760 (740). The captain's chart counts nine sides of twelve: coaster 760 (620).
 
 ## Next, in this order

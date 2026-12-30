@@ -16,7 +16,7 @@ for f = 0, S.frames - 1 do
 	local t, line, tilt = S.from + f / 24, {}, S.sway[math.min(f + 1, #S.sway)]
 	for _, c in S.crew do
 		local h = c.hold local d = DATA[c.who] -- hold: { hull, sail, rudder }: a rower or whoever has the tiller, hands where ShipDeck.grip puts them
-		local pose = POSE.at(c.job, t, c.ph, h and DECK.grip(h.hull, { x = c.at[1], y = c.at[2], z = c.at[3], yaw = c.yaw }, d.h, d.w, t, h.sail, h.rudder))
+		local pose = POSE.at(c.job, t, c.ph, h and DECK.grip(h.hull, { x = c.at[1], y = c.at[2], z = c.at[3], yaw = c.yaw }, d.h, d.w, t + (h.at or 0), h.sail, h.rudder))
 		if c.to and t > c.when then local k = math.clamp((t - c.when) / 0.45, 0, 1) pose = POSE.mix(pose, POSE.at(c.to, t, c.ph), k * k * (3 - 2 * k)) end
 		if c.brace then local k = math.clamp((t - c.brace[1]) / 0.16, 0, 1) * (1 - math.clamp((t - c.brace[2]) / 0.6, 0, 1)) if k > 0 then pose = POSE.mix(pose, POSE.at("brace", t, c.ph), k * k * (3 - 2 * k)) end end
 		local co, si = math.cos(c.yaw), math.sin(c.yaw)

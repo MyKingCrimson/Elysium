@@ -100,11 +100,14 @@ class Ship:
         return self.hp(1, min(k, 1))[2] + max(0, k - 1) * 2
 
     # ---------------------------------------------------------------- hull and decks
-    def hull(self, strakes=9, lap=.22, wales=((.60, .45), (.985, .5)), n=24, mesh=None):
-        w = mesh or self.wood
+    def hull(self, strakes=9, lap=.22, wales=((.60, .45), (.985, .5)), n=24, mesh=None, paint=None, trim=(1, .97, .88), band=()):
+        """paint: the picture on her planks; trim: the colour of her rim; band: the strakes painted like the rim."""
+        self.paint, body = paint, mesh or (self.m("HullPaint", paint, 25) if paint else self.wood)
+        rim = self.m("HullTrim", "paintpale", 25, trim) if paint else body
         S = np.sin(np.linspace(-PI / 2, PI / 2, n)) * .5 + np.linspace(-1, 1, n) * .5
         for side in (1, -1):
             for k in range(strakes):
+                w = rim if k in band else body
                 u0, u1, r = k / strakes, (k + 1) / strakes, rng.random()
                 rows = []
                 for u, o in ((u0, 0 if k == 0 else -.05), (u0, lap), (u1, .02)):
@@ -113,14 +116,15 @@ class Ship:
                 w.quadgrid(rows, lambda i, j, k=k, r=r: (S[j] * self.L * .055 + r, k * .25 + (0 if i < 2 else .24)))
                 w.facing(n0, lambda p: (side, -.2, 0))
             for u, t in wales:
-                w.tube([(side * (self.hp(s, u)[0] + t * .4), *self.hp(s, u)[1:]) for s in S], t, 4, .75, twist=PI / 4)
+                (rim if u > .9 else body).tube([(side * (self.hp(s, u)[0] + t * .4), *self.hp(s, u)[1:]) for s in S], t, 4, .75, twist=PI / 4)
         self.S = S
         if not self.double:
             pts = [self.hp(1, u) for u in np.linspace(0, 1, 8)]
             rows = [[(x * q, y, z + (.5 if q else .8) * (1 - abs(q))) for q in (-1, -.5, 0, .5, 1)] for x, y, z in pts]
-            n0 = len(w.f)
+            n0, w = len(body.f), body
             w.quadgrid(rows, lambda i, j: (j * .5, i * .25))
             w.facing(n0, lambda p: (0, 0, 1))
+        w = self.wood
         # keel, stem and sternpost in one line
         P = [(0, *self.hp(-1, u)[1:]) for u in (1, .7, .4, .15)] + [(0, self.keel(s) - .1, self.L * s) for s in (-.9, -.6, 0, .6, .9)] + [(0, *self.hp(1, u)[1:]) for u in (.1, .4, .7, 1)]
         w.tube(P, max(.28, self.B * .05), 4, 1.0, up=(1, 0, 0), twist=PI / 4)
@@ -312,7 +316,8 @@ class Ship:
                 q = at(top) + V(sd * up, 0, .2)
                 self.line(p, q, r)
                 feet.append((p, q))
-                self.iron.box(p + V(0, .1, 0), (4 * r, 6 * r, 4 * r))
+                was, self._over = self._over, {}  # bolted to the hull: they stay when the mast goes
+                self.iron.box(p + V(0, .1, 0), (4 * r, 6 * r, 4 * r)); self._over = was
             for k in np.linspace(.06, .92, steps):
                 a, b = [f[0] + (f[1] - f[0]) * k for f in (feet[0], feet[-1])]
                 self.line(a, b, r * .55)

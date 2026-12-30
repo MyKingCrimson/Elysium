@@ -62,7 +62,7 @@ def fits(id):
     w, d = fit("PaintedEyes", (1.5, 1.45, 1.3), "bone", 40), fit("PaintedEyesDark", (.10, .07, .08), "iron", 40); a0, u0 = -.72, .80
     for sd in (1, -1):
         p = V(*s.hp(a0, u0)); ax = V(*s.hp(a0 + .04, u0)) - p; ax /= np.linalg.norm(ax); up = V(*s.hp(a0, u0 + .05)) - p; up /= np.linalg.norm(up); n = np.cross(ax, up); n = n if n[0] > 0 else -n; F = V(sd, 1, 1)
-        for m, rx, ry, out in ((w, 1.15, .62, .26), (d, .34, .40, .34)): m.loft([[(p + n * (out + h) * k + ax * rx * f * k * math.cos(t) + up * ry * f * k * math.sin(t)) * F for t in np.linspace(0, 2 * PI, 13)[:-1]] for h, f in ((-.3, 1), (.02, .94), (.06, .5))])
+        for m, rx, ry, out in ((w, 1.15, .62, .44), (d, .34, .40, .52)): m.loft([[(p + n * (out + h) * k + ax * rx * f * k * math.cos(t) + up * ry * f * k * math.sin(t)) * F for t in np.linspace(0, 2 * PI, 13)[:-1]] for h, f in ((-.3, 1), (.02, .94), (.06, .5))])
     # a drake's skull lashed to the stem head
     m, b = fit("DrakeSkull", (.92, .88, .76), "bone", 45), fit("DrakeSkullDark", (.34, .31, .31)); q = .36 * k; at = stem(1.0) + V(0, .9 * q, .4 * q); R = rotx(-.3); T = lambda x, y, z: at + R @ V(x * q, y * q, z * q)
     m.loft([[T(wd * math.cos(t), y + h * math.sin(t), z) for t in np.linspace(0, 2 * PI, 9)[:-1]] for z, y, wd, h in ((3, .6, 1.5, 1.2), (.5, .9, 2.3, 1.7), (-2.5, .5, 1.9, 1.3), (-6, -.4, 1.15, .8), (-9, -.7, .75, .6), (-10.4, -.9, .3, .3))])
@@ -106,7 +106,7 @@ def fits(id):
 def far(id):
     """Her outline in a handful of planes: hull and deck in one, mast and sails in one more each."""
     full, s = ready(id), lines(id); o = Ship(id); o.L = s.L; k = fleet.FLEET[id][6]
-    h = o.m("FarHull", "wood_hull", 40); S = np.linspace(-1, 1, 11)
+    h = o.m("FarHull", s.paint or "wood_hull", 40); S = np.linspace(-1, 1, 11)
     for sd in (1, -1):
         g = [[(sd * s.hp(a, u)[0], *s.hp(a, u)[1:]) for a in S] for u in (0, .35, .7, 1)]
         n0 = len(h.f); h.quadgrid(g, lambda i, j: (S[j] * s.L * .055, i * .6)); h.facing(n0, lambda p, sd=sd: (sd, -.2, 0))
@@ -121,7 +121,7 @@ def far(id):
         if name not in full.meshes: continue
         P = np.array(full.meshes[name].v) / k; m = o.m(tube, "wood_hull", 40)
         if name == "MastLegs":
-            for f in ((-6.4, 1.6, 13.5), (6.4, 1.6, 13.5), (0, 1.6, -2.5)): m.tube([f, (0, 25, 21)], .5, 3, up=(1, 0, 0), cap=False)
+            for f in ((-6.4, 1.6, 13.5), (6.4, 1.6, 13.5), (0, 1.6, -1.0)): m.tube([f, (0, 25, 21)], .5, 3, up=(1, 0, 0), cap=False)
         else:
             top = P[np.argmax(P[:, 1])]; z0 = s.post["z"] if name == "MastMain" and s.post else top[2] - .05 * 16
             m.tube([(0, y, z0), top], [.5, .2], 4, up=(0, 0, 1), cap=False)
@@ -138,7 +138,7 @@ def wreck(id):
     """She lies in two halves, her ribs bare where she broke. Each half stands on its own keel at y 0 and falls to its own side."""
     s = lines(id); o = Ship(id); o.L = s.L; k = fleet.FLEET[id][6]; q = np.random.default_rng(11); broke = -.06; t = max(.12, s.B * .035)
     for half, s0, s1, lean in (("Fore", -1.0, broke, .38), ("Aft", broke + .04, 1.0, -.27)):
-        h, r, d = o.m("Wreck" + half, "wood_hull", 25, (.98, 1.0, .88)), o.m("Ribs" + half, "wood_hull", 30, (.80, .86, .76)), o.m("Floor" + half, "wood_deck", 20, (.60, .66, .58))
+        h, r, d = o.m("Wreck" + half, s.paint or "wood_hull", 25, (.62, .68, .58) if s.paint else (.98, 1.0, .88)), o.m("Ribs" + half, "wood_hull", 30, (.80, .86, .76)), o.m("Floor" + half, "wood_deck", 20, (.60, .66, .58))
         inner = s0 if half == "Aft" else s1
         S = np.linspace(s0, s1, 13); n = 6
         for sd in (1, -1):

@@ -22,6 +22,8 @@ local CFG = {
 	Burst = { [0] = 4, 10, 18, 28 }, -- particles per splash or hit
 	Lamp = { [0] = 0, 1.2, 1.8, 2.4 }, -- brightness of the lantern's light by quality; level 0 keeps only the glowing glass
 	LampRange = 60,
+	NetPull = 5, NetDrag = 0.7, NetMost = 0.6, -- how a net swings: pull to the plumb line (1/s2), drag (1/s), radians at most
+	DigSpray = 0.35, -- how deep the bow must be under (0 to 1) before it throws spray
 	Far = 700, FarBack = 620, -- studs from the camera at which the light version takes over, and at which she is drawn whole again
 	SailStep = 0.012, BreathStep = 0.03, -- the smallest change of a sail that is drawn
 	SailSwing = 0.09, -- how much a full sail breathes
@@ -213,12 +215,14 @@ function ShipView.new(id: number, hullId: string): any
 		end
 	end
 	-- what turns on its own: oars and tiller; and the stays, which part when the mast goes
-	local turning, stays = {}, {}
+	local turning, stays, nets = {}, {}, {}
 	for i, p in parts do
 		if string.find(p.Name, "^Oar") then
 			table.insert(turning, { index = i, side = p.Name == "OarPort" and -1 or 1 })
 		elseif p.Name == "Tiller" then
 			table.insert(turning, { index = i, side = 0 })
+		elseif p.Name == "RopeNet" or p.Name == "RopeFloats" then
+			table.insert(nets, i)
 		elseif p.Name == "RopeStay" then
 			table.insert(stays, p)
 		end
@@ -239,12 +243,15 @@ function ShipView.new(id: number, hullId: string): any
 	model.Parent = folder
 	return setmetatable({
 		id = id, hull = hullId, model = model, parts = parts, rel = rel, frames = table.create(#parts), sails = sails, sprayAt = 0,
-		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0, turning = turning, stays = stays, distant = nil :: any, isFar = false,
+		spars = spars, loose = loose, mast = nil :: any, bare = #parts, glass = {}, lit = false, dyed = {}, cloth = cloth, hiding = hiding, cleared = false, planked = 0, holed = 0, turning = turning, stays = stays, nets = nets, swing = { angle = 0, speed = 0, at = 0 }, distant = nil :: any, isFar = false,
 	}, ShipView)
 end
 
 -- Dyed cloth or other bow wood: the pale picture in the wanted colour over the part's own.
 local function dye(self: any, part: BasePart, color: string)
+	if color == "own" then -- painted by hand: the picture is on the mesh
+		return
+	end
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 	local pale = meshes and meshes:FindFirstChild("Pale")
 	if pale then
@@ -553,6 +560,26 @@ local function fromAfar(self: any, cf: CFrame, sim: any, distance: number): bool
 	return far
 end
 
+-- A net under its boom hangs plumb, but late: she rolls first, the wet net follows and swings through.
+local function swingNet(self: any, cf: CFrame, now: number)
+	local boom = ShipConfig.hull(self.hull).net
+	if not boom or #self.nets == 0 then
+		return
+	end
+	local a, b, n = boom[1], boom[2], self.swing
+	local dt = math.clamp(now - n.at, 0, 0.1)
+	n.at = now
+	local axis = Vector3.new(b.x - a.x, b.y - a.y, b.z - a.z).Unit
+	local plumb = cf:VectorToObjectSpace(Vector3.new(0, -1, 0))
+	n.speed += ((axis.Z * plumb.X - axis.X * plumb.Z - n.angle) * CFG.NetPull - n.speed * CFG.NetDrag) * dt
+	n.angle = math.clamp(n.angle + n.speed * dt, -CFG.NetMost, CFG.NetMost)
+	local at = CFrame.new(a.x, a.y, a.z)
+	local turn = at * CFrame.fromAxisAngle(axis, n.angle) * at:Inverse()
+	for _, i in self.nets do
+		self.frames[i] = cf * turn * self.rel[i]
+	end
+end
+
 -- Every part of a ship moves in one BulkMoveTo call; sails also change size.
 function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: number?): CFrame
 	local cf = ShipView.cframe(pose)
@@ -570,10 +597,20 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 			frames[k.index] = cf * at * CFrame.Angles(0, ShipDeck.TillerTurn * sim.rudder, 0) * at:Inverse() * self.rel[k.index]
 		else
 			local sweep, dip = ShipDeck.stroke(now, sim.sail, sim.rudder, k.side)
+			local beat = now / ShipConfig.Oars.Round + 0.97 -- the splash goes up as the blade is in
+			local stroke = math.floor(beat)
+			if stroke ~= k.beat then
+				k.beat = stroke
+				if beat - stroke < 0.2 and ShipDeck.stroke((stroke - 0.88) * ShipConfig.Oars.Round, sim.sail, sim.rudder, k.side) > 0.1 then
+					local far = hull.oarlock.x + ShipConfig.Oars.Blade
+					ShipView.burst("blade", cf * Vector3.new(k.side * far, 0.3, hull.oarlock.z - math.sin(sweep) * ShipConfig.Oars.Blade))
+				end
+			end
 			local at = CFrame.new(k.side * hull.oarlock.x, hull.oarlock.y, hull.oarlock.z)
 			frames[k.index] = cf * at * CFrame.Angles(0, k.side * sweep, 0) * CFrame.Angles(0, 0, -k.side * dip) * at:Inverse() * self.rel[k.index]
 		end
 	end
+	swingNet(self, cf, now)
 	local broken = mastFrame(self, cf, now)
 	if broken then
 		for _, s in self.spars do
@@ -617,7 +654,7 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 			s.furled.Transparency = (k < 0.35 and not s.torn and not over) and 0 or 1
 		end
 	end
-	if sim.slam > 0.3 and now > self.sprayAt then
+	if (sim.slam > 0.3 or sim.dig > CFG.DigSpray and sim.u > 8) and now > self.sprayAt then
 		self.sprayAt = now + 0.8
 		local hull = ShipConfig.hull(self.hull)
 		for side = -1, 1, 2 do
@@ -757,6 +794,7 @@ local SMOKE = "rbxasset://textures/particles/smoke_main.dds"
 local LOOK: { [string]: { color: string, picture: string?, size: number, speed: number, life: number } } = {
 	splash = { color = "Ink", picture = SMOKE, size = 5, speed = 46, life = 1.5 },
 	spray = { color = "Ink", picture = SMOKE, size = 7, speed = 34, life = 1.7 },
+	blade = { color = "Ink", picture = SMOKE, size = 2.6, speed = 14, life = 0.8 },
 	wood = { color = "Surface2", size = 1.6, speed = 30, life = 1.2 },
 	oil = { color = "Alarm", size = 5, speed = 18, life = 1.0 },
 }

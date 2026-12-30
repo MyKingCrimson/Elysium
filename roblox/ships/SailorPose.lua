@@ -216,11 +216,11 @@ end
 -- On the thwart with the face to the stern: legs braced, the back swings with the oars, the arms only finish the stroke.
 function JOBS.row(t, ph, grip)
 	local l, r = grip and grip[1] or { -0.6, 2.5, -1.4 }, grip and grip[2] or { 0.6, 2.5, -1.4 }
-	local reach = clamp((-(l[3] + r[3]) / 2 - 0.45) / 2.1, 0, 1) -- 1 at the catch, 0 at the finish
+	local reach = clamp((-(l[3] + r[3]) / 2 - 0.35) / 2.7, 0, 1) -- 1 at the catch, 0 at the finish
 	local breath = sin(t * 1.5 + ph)
 	return {
 		L = { l[1], l[2], l[3], 0 }, R = { r[1], r[2], r[3], 0 }, EL = 0.3, ER = 0.3,
-		hip = { 0, 1.55, 0.05, 0 }, UT = { -9 + 33 * reach + breath, 0, 0 }, HD = { 3 - 6 * reach, 0, 24 * glance(t, ph + 2, 4.2) },
+		hip = { 0, 1.55, 0.05, 0 }, UT = { -20 + 58 * reach + breath, 0, 0 }, HD = { 10 - 26 * reach, 0, 24 * glance(t, ph + 2, 4.2) },
 		FL = { -0.55, 0.12, -2.15 }, FR = { 0.55, 0.12, -2.15 },
 	}
 end

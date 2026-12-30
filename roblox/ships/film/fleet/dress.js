@@ -1,5 +1,5 @@
 // What stands on a ship of the fleet besides her model: lit lamps, cold light in ghostwood, people for scale, vapour under a hull that never touches the sea.
-window.dress=async(j,s)=>{const k=K,T=k.T,by={};j.traverse(q=>{by[q.name]=q});const o=s.dress||{};
+window.dress=async(j,s)=>{const k=K,T=k.T,by={};j.traverse(q=>{by[q.name]=q});const o=s.dress||{};if(s.hemiCol)k.hemi.color.set(s.hemiCol);
  const mat=(n,f)=>j.traverse(m=>{if(m.isMesh&&(m.material.name===n||m.name.startsWith(n)||m.parent?.name.startsWith(n)))f(m)});
  mat('Lamp',m=>{m.material=new T.MeshBasicMaterial({color:o.lamp||'#ff5a30'})});mat('Glow',m=>{m.material=new T.MeshBasicMaterial({color:o.window||'#e89a4c'})});
  mat('Panes',m=>{m.material=new T.MeshBasicMaterial({color:o.pane||'#9fc4cc',transparent:true,opacity:.62,side:T.DoubleSide,depthWrite:false})});
@@ -19,11 +19,30 @@ window.dress=async(j,s)=>{const k=K,T=k.T,by={};j.traverse(q=>{by[q.name]=q});co
   for(let i=0;i<w.n;i++){const u=Math.pow(r(i,7),1.5),sd=i%2?1:-1,h=w.h*Math.pow(1-u,1.6),m=new T.Sprite(new T.SpriteMaterial({map:tx,color:w.color,transparent:true,opacity:(.75-.45*u)*(.6+.4*r(i,8)),depthWrite:false}));m.material.rotation=r(i,9)*6;const z=w.z0+(w.z1-w.z0)*u,q=w.s*(.35+.6*r(i,3))*(1-.5*u);m.scale.set(q,q*.7,1);m.position.set(sd*(w.b*Math.pow(u,.55)+3+w.s*.25*r(i,5)),w.y+h*r(i,6),z);j.add(m)}}
  if(o.mist){const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(255,255,255,.5)');g.addColorStop(.5,'rgba(255,255,255,.18)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128);const tx=new T.CanvasTexture(c),r=(n,q)=>{const v=Math.sin(n*12.98+q*78.2)*43758.5;return v-Math.floor(v)};
   for(let i=0;i<o.mist.n;i++){const a=r(i,1)*6.283,m=new T.Sprite(new T.SpriteMaterial({map:tx,color:o.mist.color,transparent:true,opacity:o.mist.a*(.6+.6*r(i,2)),depthWrite:false}));m.scale.set(120+110*r(i,3),26+26*r(i,4),1);m.position.set(Math.cos(a)*o.mist.b*(1+.5*r(i,5)),(o.mist.y||0)+4+10*r(i,6),Math.sin(a)*o.mist.l*(1+.2*r(i,5)));j.add(m)}}
+ // parts her owner has had fitted (ShipView.fit)
+ if(o.fit){const q=(await k.glb('fleet/'+s.model+'-fits.glb')).clone(true),keep=[...q.children].filter(m=>o.fit.includes(m.name.replace(/^Fit_/,'').replace(/(Light|Dark|Edge)$/,'')));for(const m of keep){m.traverse(e=>{if(!e.isMesh)return;e.castShadow=true;e.material=/Light$/.test(m.name)?new T.MeshBasicMaterial({color:o.fitLight||'#ff5a30'}):k.fogged(new T.MeshLambertMaterial({map:e.material.map,vertexColors:!!e.geometry.attributes.color,color:new T.Color(1.2,1.15,1.1)}))});j.add(m)}}
+ // sails taken in, or the mast shot away: it lies over the side, its sail gathered to a wet heap (ShipView, mastFrame)
+ if(o.furled){mat('Sail',m=>{m.visible=false})}
+ if(o.fallen){const f=o.fallen,g=new T.Group();g.position.set(0,f.foot,f.z);g.rotation.z=f.turn;j.add(g);const all=[];j.traverse(m=>{if(m.isMesh&&f.parts.includes(m.name)||m.isMesh&&f.parts.includes(m.parent?.name))all.push(m)});for(const m of all){if(/^Sail/.test(m.name)||/^Sail/.test(m.parent.name)){const G=m.geometry=m.geometry.clone(),P=G.attributes.position;for(let i=0;i<P.count;i++){const d=-P.getY(i)/27;P.setX(i,P.getX(i)*.3+(f.sag||5)*Math.sin(d*2.6)*(1+.4*Math.sin(P.getZ(i)*1.1+d*3)));P.setY(i,P.getY(i)*(f.sail||.5))}G.computeVertexNormals()}m.position.y-=f.foot;m.position.z-=f.z;g.add(m)}mat('RopeStay',m=>{m.visible=false})}
  const L=window.lampU,ls=(o.lights||[]).map(([x,y,z,pw,r,c])=>{const l=new T.PointLight(new T.Color(c||'#ff8f45'),pw,r,1);l.position.set(x,y,z);j.add(l);return l});
  const work=await crewAboard(j,o.crew||[]);window.crewWork=work;
- mat('Furled',m=>{m.visible=false});if(o.scale)for(const [n,q] of Object.entries(o.scale))mat(n,m=>{m.scale.y*=q});
+ if(!o.furled)mat('Furled',m=>{m.visible=false});if(o.scale)for(const [n,q] of Object.entries(o.scale))mat(n,m=>{m.scale.y*=q});
  // oars and tiller move as in ShipView (ShipDeck.stroke, TillerTurn): row = { sail, rudder }
- const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),oar=(t,g,r,sd)=>{const u=(t/2.5)%1;let a=u<.5?u*2:2-u*2;a=a*a*(3-2*a);const wet=cl(u/.06)*cl((.5-u)/.06),p=cl(g)*cl(.7+.1*g-.7*r*sd);return[(.40-.76*a)*p,.17+(.19+.17*wet-.17)*p]};
- const move=t=>{if(o.row)for(const [n,sd] of[['OarPort',-1],['OarStarboard',1]]){const m=by[n],[s,d]=oar(t,o.row.sail,o.row.rudder||0,sd);m.quaternion.setFromAxisAngle(new T.Vector3(0,1,0),sd*s).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-sd*d))}
-  if(o.helm&&by.Tiller)by.Tiller.rotation.y=-.45*o.helm};
+ const cl=(x,a=0,b=1)=>Math.min(b,Math.max(a,x)),oar=(t,g,r,sd)=>{const u=(t/3.2)%1;let a=u<.5?u*2:2-u*2;a=a*a*(3-2*a);const wet=cl(u/.06)*cl((.5-u)/.06),p=cl(g)*cl(.7+.1*g-.7*r*sd);return[(.55-.99*a)*p,.17+(.10+.28*wet-.17)*p]};
+ // water thrown up: `from` gives how much for each past frame, `kick` where it starts and how it flies; every drop follows one curve, so a still and a film show the same
+ const rn=(n,q)=>{const v=Math.sin(n*12.98+q*78.2)*43758.5;return v-Math.floor(v)};let drop;{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d');for(let i=0;i<46;i++){const a=rn(i,1)*6.283,d=Math.sqrt(rn(i,2))*25;x.fillStyle='rgba(255,255,255,'+(.3+.6*rn(i,3))+')';x.beginPath();x.arc(32+Math.cos(a)*d,32+Math.sin(a)*d,1+3.4*rn(i,4)*(1-d/32),0,7);x.fill()}drop=new T.CanvasTexture(c)}
+ const spray=(n,life,size,amount,kick)=>{const F=Math.ceil(life*24),P=[...Array(F*n)].map(()=>{const m=new T.Sprite(new T.SpriteMaterial({map:drop,color:'#f3f1ee',transparent:true,depthWrite:false}));j.add(m);return m});
+  return t=>{const now=Math.floor(t*24+1e-4);for(let b=0;b<F;b++){const f=now-b,a=(t-f/24),e=amount(f);for(let i=0;i<n;i++){const m=P[b*n+i],id=f*n+i+900,on=e>rn(id,9)&&a<life;m.visible=on;if(!on)continue;const[x,y,z,vx,vy,vz]=kick(q=>rn(id,q),e,i,f),u=a/life;m.position.set(x+vx*a,y+vy*a-15*a*a,z+vz*a);m.scale.setScalar(size*(.5+1.3*u)*(.6+.8*rn(id,8)));m.material.rotation=rn(id,7)*6;m.material.opacity=Math.pow(1-u,.7)*.95}}}};
+ const R=f=>window.ride[Math.max(0,Math.min(window.ride.length-1,f))]||[0,0,0,0,0],wet=[],v0=s.ship.v;
+ if(o.row)wet.push(spray(16,.8,1.9,f=>{const u=((f/24+(o.row.at||0))/3.2)%1;return u<.05?1:u>.06&&u<.42?.12:0},(q,e,i,f)=>{const sd=i%2?1:-1,[w]=oar(f/24+(o.row.at||0),o.row.sail,0,sd);return[sd*(3.6+7.2*Math.cos(w)+1.4*(q(1)-.5)),.9,.74-7.4*Math.sin(w)+(q(2)-.5),sd*2*q(3),4+7*q(4),v0*.7+4*q(5)]}));
+ if(o.spray){const w=o.spray;wet.push(spray(w.n||26,1.1,w.s||3.4,f=>{const d=(R(f-2)[1]-R(f)[1])*12;return cl(.16+(w.k||5)*Math.max(0,d)+R(f)[3]+R(f)[4]*.8)},(q,e,i)=>{const sd=i%2?1:-1,b=q(1);return[sd*(w.b||1)*(.4+b*1.6),(w.y||0)+1.2+q(4),w.z+7*b*b+q(6)*2,sd*(4+9*q(2))*(.6+e),(6+15*q(3))*(.35+.8*e),v0*.55+3*q(5)]}))}
+ // the net swings late from its boom (ShipView, swingNet)
+ let net;if(o.net){const A=new T.Vector3(5.67,15.4,-.27),ax=new T.Vector3(12.69,19.44,4.32).sub(A).normalize(),H=[];let a=0,sp=0;for(let f=0;f<window.ride.length*1;f++){const r=R(f),pl=new T.Vector3(0,-1,0).applyEuler(new T.Euler(-r[1],0,r[2]));const D=ax.z*pl.x-ax.x*pl.z;if(!f)a=D*.4;for(let i=0;i<4;i++){sp+=((D-a)*5-sp*.7)/96;a+=sp/96}H.push(a)}
+  net=['RopeNet','RopeFloats'].map(n=>by[n]).filter(Boolean).map(m=>{const g=new T.Group();g.position.copy(A);j.add(g);m.position.sub(A);g.add(m);return g});net.go=t=>{const a=H[Math.max(0,Math.min(H.length-1,Math.round(t*24)))];for(const g of net)g.quaternion.setFromAxisAngle(ax,a)}}
+ const j0=j.position.clone();
+ const move=t=>{if(o.row)for(const [n,sd] of[['OarPort',-1],['OarStarboard',1]]){const m=by[n],[s,d]=oar(t+(o.row.at||0),o.row.sail,o.row.rudder||0,sd);m.quaternion.setFromAxisAngle(new T.Vector3(0,1,0),sd*s).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),-sd*d))}
+   // she runs on in the pull (ShipSim: Surge)
+  if(o.row){const d=-1.9*Math.cos(((t+(o.row.at||0))/3.2)*6.2832+.42);j.position.z=j0.z-d*Math.min(1,v0/12)}
+  for(const w of wet)w(t);if(net)net.go(t);
+ if(o.helm&&by.Tiller)by.Tiller.rotation.y=-.45*o.helm};
  const was=window.step2;window.step2=(t=0)=>{was(t);move(t);j.updateWorldMatrix(true,true);work(t);if(o.each)o.each(t)}};

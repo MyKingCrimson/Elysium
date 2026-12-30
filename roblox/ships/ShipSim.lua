@@ -185,6 +185,11 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 
 	-- way: the wind's push against drag, plus the pull of the wave face
 	local power = hull.speed * stage(s.sail, "speed") * (hull.rowed and 1 or windShare(offBow) * (0.75 + 0.25 * min(wind.strength, 1.5)))
+	if hull.rowed then -- she runs on in the pull and sinks back while the blades return; her bow lifts and drops with it
+		local beat = math.sin(t / ShipConfig.Oars.Round * 2 * math.pi) * min(s.sail, 1) * (1 - s.brace)
+		power *= 1 + ShipConfig.Oars.Surge * beat
+		s.vp += ShipConfig.Oars.Nod * beat * wet * dt
+	end
 	power *= (mods.speed or 1) * (mods.sails or 1)
 	power *= 1 - (1 - ShipConfig.Combat.BraceSpeed) * s.brace
 	local grip = wet > 0.4 and 1 or C.AirDrag

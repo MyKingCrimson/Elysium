@@ -33,12 +33,10 @@ local FLOORS: { [string]: { Floor } } = {
 }
 
 local WHEEL: { [string]: Wheel } = {
-	Jaeger = { x = 0, y = 15.4, z = 30.9 }, Skiff = { x = 0, y = 1.02, z = -0.8, yaw = math.pi }, Coaster = { x = 0, y = 1.9, z = 16 }, BellTender = { x = 0, y = 2.2, z = 16.6 },
+	Jaeger = { x = 0, y = 15.4, z = 30.9 }, Skiff = { x = 0, y = 1.02, z = -0.8, yaw = math.pi }, Coaster = { x = 0, y = 1.9, z = 16 }, BellTender = { x = -1.8, y = 2.2, z = 18.6 },
 }
 
--- Rowing: seconds a stroke, how far the blade swings ahead and astern of its lock, how far it dips when it rests, comes back and pulls (radians), how high the
--- thwart is over the boards, how far inboard of the lock the hands are, and how far from the middle.
-local OARS = { Round = 2.5, Ahead = 0.40, Astern = 0.36, Rest = 0.17, Back = 0.19, Pull = 0.36, Inboard = 2.95 }
+local OARS = ShipConfig.Oars
 ShipDeck.TillerTurn = -0.45 -- radians the tiller swings at full rudder, against the way she turns
 local TILLER = 5 -- studs from its post to the hand on it
 

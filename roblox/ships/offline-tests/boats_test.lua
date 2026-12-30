@@ -43,11 +43,12 @@ end
 do -- the stroke
 	local lock = C.hull("Skiff").oarlock
 	local reach, low, high = 8.9, math.huge, -math.huge -- studs from the lock to the tip of the blade
-	for t = 0, 2.5, 0.05 do
+	local R = C.Oars.Round
+	for t = 0, R, 0.05 do
 		local sweep, dip = Deck.stroke(t, 3, 0, 1)
 		local tip = lock.y - reach * math.sin(dip)
-		if t > 0.3 and t < 1 then low = math.min(low, tip) check("  the blade is in the water while it goes astern", tip < 0.1, ("%.2f"):format(tip)) end
-		if t > 1.35 and t < 2.4 then high = math.max(high, tip) check("  and clear of it on the way back", tip > 0.8, ("%.2f"):format(tip)) end
+		if t > 0.12 * R and t < 0.4 * R then low = math.min(low, tip) check("  the blade is in the water while it goes astern", tip < 0.1, ("%.2f"):format(tip)) end
+		if t > 0.54 * R and t < 0.96 * R then high = math.max(high, tip) check("  and clear of it on the way back", tip > 0.8, ("%.2f"):format(tip)) end
 		local g = Deck.grip("Skiff", Muster.post("Skiff", "helm"), 1, 1, t, 3, 0)
 		check("  the hands stay within reach", g[1][1] < 0 and g[2][1] > 0 and g[1][3] < -0.2 and g[1][3] > -3.1 and g[1][2] > 1.6 and g[1][2] < 3.4, ("%.2f %.2f %.2f"):format(g[1][1], g[1][2], g[1][3]))
 	end
