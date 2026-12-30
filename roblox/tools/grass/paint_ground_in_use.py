@@ -99,13 +99,15 @@ A = strokes(A, 620, 47, np.clip(ss(.2, 1.8, fbm(170, 50)) + .06, 0, 1))
 A = strokes(A, 520, 53, ss(.8, 1.7, fbm(190, 29)), (.02, .05), .0026, ((.36, .42, .22), (.44, .48, .26), (.50, .48, .28)))  # grass trodden flat
 save("camp", A, rough)
 # WOOD: last year's leaves on dark earth, moss on the high places, twigs, acorns
-h = fbm(170, 111) + .3 * fbm(40, 114)
-A = np.ones((H, W, 3)) * EARTH * 1.25 * (1 + .10 * fbm(50, 117) + .06 * fbm(12, 120))[..., None]
-A = over(A, MOSS * .9, ss(.5, 1.6, h) * .75); A = over(A, (.36, .26, .17), ss(.2, 1.5, -h) * .5); A = relief(A, h + .1 * fbm(12, 123), 2.2)
+h = fbm(170, 111) + .3 * fbm(40, 114); cushion = ss(.35, 1.15, fbm(210, 141) + .35 * fbm(45, 144)); bare = ss(.45, 1.3, fbm(230, 151) + .3 * fbm(50, 154)) * (1 - cushion)
+A = np.ones((H, W, 3)) * EARTH * 1.2 * (1 + .10 * fbm(50, 117) + .06 * fbm(12, 120))[..., None]
+A = over(A, (.36, .26, .17), ss(.2, 1.5, -h) * .5); A = over(A, EARTH * .92, bare * .7)  # dark open earth
+tuft = fbm(9, 147) + .6 * fbm(26, 149)  # moss in cushions, lighter on their crowns
+A = over(A, MOSS * (.80 + .13 * np.clip(tuft, -1.6, 1.6))[..., None], cushion * .92); A = relief(A, h + .1 * fbm(12, 123) + cushion * (.55 + .12 * tuft), 2.2)
 LEAF = ((.50, .34, .18), (.42, .28, .16), (.56, .42, .24), (.36, .25, .17), (.46, .40, .22))
 def leaf(at, u, v, light, r):
     e = np.hypot(u, v / (.42 + .14 * np.cos(u * 3))) + .10 * np.cos(u * 11); g = np.array(LEAF[r.integers(5)]) * r.uniform(.7, 1.1)
     A[at] = over(A[at] * (1 - .35 * (1 - ss(.8, 1.4, np.hypot(u, v))))[..., None], g * (1 - .16 * light - .22 * (np.abs(v) < .06))[..., None], 1 - ss(.88, 1.02, e))
-spots(5200, 126, np.clip(.75 - .4 * h, .12, 1), (.016, .030), leaf)
-A = strokes(A, 260, 129, ALL * .5, (.05, .16), .0030, ((.30, .23, .17), (.38, .30, .22))); spots(260, 132, ALL * .5, (.004, .012), pebble(A))
+spots(4600, 126, np.clip(.8 - .3 * h, .15, 1) * (1 - .86 * cushion) * (1 - .8 * bare), (.014, .030), leaf)
+A = strokes(A, 260, 129, ALL * .5, (.05, .16), .0030, ((.30, .23, .17), (.38, .30, .22))); spots(150, 132, ALL * .5, (.004, .011), pebble(A, ((.36, .33, .29),)))
 save("wood", A, ALL * .95)

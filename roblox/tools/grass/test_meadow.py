@@ -636,6 +636,40 @@ check(made < live + 5000, `spare parts were given back: {made} made at most {mos
 local g2, o2 = gaps(2, 500)
 check(g2 < 0.004, `no gaps after the ride: {g2} of {o2}`)
 
+-- plants far off are fewer and broader; walking on, none vanishes or appears at once: they sink and rise
+do
+	local at, n = root.Position, { 0, 0 }
+	local to = 0
+	for _, e in patches() do if e.ring.Name == "Plants" then to = math.max(to, (Vector3.new(e.p.x, 0, e.p.z) - Vector3.new(at.X, 0, at.Z)).Magnitude) end end
+	for _, e in patches() do
+		if e.p.rank and not e.p.name:find("Tuft") then
+			local d = (Vector3.new(e.p.x, 0, e.p.z) - Vector3.new(at.X, 0, at.Z)).Magnitude / to
+			if d < 0.4 then n[1] += 1 / 0.16 elseif d > 0.85 then n[2] += 1 / 0.2775 end
+		end
+	end
+	check(n[2] < n[1] * 0.6, `fewer far off: {n[2]} against {n[1]} on the same ground`)
+	local X, Z, pops, sunk, last = at.X, at.Z, 0, 0, {}
+	for i = 1, 600 do
+		go(X + i * 0.4, Z) run(1 / 60, 1 / 60)
+		local now = {}
+		for _, e in patches() do
+			if e.p.rank then now[e.p] = e.p.entry end
+		end
+		for p, entry in last do
+			if not now[p] then
+				if entry.rise and entry.rise.down then sunk += 1 else pops += 1 end
+			end
+		end
+		last = now
+	end
+	print("plants to", to, "near", n[1], "far", n[2], "sank", sunk, "vanished at once", pops)
+	check(sunk > 20 and pops <= sunk * 0.02, `plants sink away: {sunk}, at once {pops}`)
+	run(3) run(3, 1 / 60)
+	local depth = 0
+	for _, e in patches() do if e.p.rank and not e.p.entry.rise and math.abs(e.p.entry.part.Position.Y - e.p.y) > 6 then depth += 1 end end
+	check(depth == 0, "none is left in the ground: " .. depth)
+end
+
 -- ground that streams in late
 loadedTo = 0 go(0, 0) run(6)
 loadedTo = math.huge run(30)
@@ -770,6 +804,30 @@ if PART == "use" then
 	check(common == 0, "no meadow on the bank: " .. common)
 	check((found.Sedge or 0) > 4, "sedge on the wet edge: " .. (found.Sedge or 0))
 	check((found.Reed or 0) + (found.ReedFar or 0) + (found.Cattail or 0) > 4, "reeds in the shallows")
+	-- a pier on the bank: a clear lane of water round it, and a line trodden bare on land
+	local function wet()
+		local inLane, reeds, onLine = 0, 0, 0
+		for cx = 3, 8 do for cz = -9, -4 do
+			for _, p in Use.tile(cx, cz) or {} do
+				local along, side, half, track = Use.nearPier({ { x = 100, z = -100, wx = 1, wz = 0, long = 8, half = 2.5 } }, p.x, p.z)
+				local water = p.kind == "Reed" or p.kind == "ReedFar" or p.kind == "Cattail" or p.kind == "Lily"
+				if water then reeds += 1 end
+				if along and water and along < 15 and side < 6 then inLane += 1 end
+				if along and not water and p.kind ~= "Sedge" and track < 0.9 and groundY(p.x, p.z) > groundY(100, -100) + 0.6 then onLine += 1 end
+			end
+		end end
+		return inLane, reeds, onLine
+	end
+	local lane0, reeds0, line0 = wet()
+	local pier = inst("Part", "Pier", map)
+	pier._.Size, pier._.CFrame, pier._.Anchored = v3(16, 1, 5), CFrame.new(100, groundY(100, -100) + 1, -100), true
+	tagAdded.Mooring(pier)
+	local lane1, reeds1, line1 = wet()
+	print("pier: in its lane", lane0, lane1, "water plants", reeds0, reeds1, "on the trodden line", line0, line1)
+	check(lane0 > 0 and lane1 == 0, "the water at a pier is clear")
+	check(reeds1 > reeds0 * 0.4, "and the reeds stay elsewhere")
+	check(line0 > 0 and line1 == 0, "a line is trodden to it")
+	tagGone.Mooring(pier)
 	-- the same tile twice is the same list, and it is remembered
 	local a, r0 = Use.tile(5, 5), rays
 	check(a and Use.tile(5, 5) == a and rays == r0, "a tile is worked out once")

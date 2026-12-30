@@ -304,33 +304,69 @@ def parsley(seed):  # white umbels: spokes spread from the top of the stalk, a s
 
 
 def bracken(seed):
+    """Fern: a ring of long fronds that rise, arch over and hang, each a tapering feather with a clear outline."""
     m, r = Weed(seed), random.Random(seed + 1)
-    for k in range(7):
-        a, reach, h = k * 2.4, r.uniform(1.2, 1.9), r.uniform(1.4, 2.1)
+    far = Weed.lite
+    for k in range(7 if far else 10):
+        a, reach, h = k * math.tau / (7 if far else 10) + r.uniform(-.22, .22), r.uniform(1.5, 2.25), r.uniform(1.25, 1.95)
         c, s = math.cos(a), math.sin(a)
-        at = lambda t: (c * reach * t, h * math.sin(min(1, t * 1.12) * 1.9) / .95 * .95, s * reach * t)
-        col = rgb(96, 132, 58) if k % 4 else rgb(168, 124, 64)
-        m.stem((0, 0, 0), at(.5), .07, col)
-        for i in range(6):
-            t = .32 + i * .13
+        at = lambda t: (c * reach * t ** 1.15, h * math.sin(min(1, t) * 2.35) / 1.0 * (1 if t < .67 else 1 - .25 * (t - .67)), s * reach * t ** 1.15)
+        col = rgb(98, 136, 62) if k % 5 else rgb(160, 122, 66)
+        dim = lambda t: tuple(v * (.55 + .45 * t) for v in col)
+        half = lambda t: .50 * math.sin(math.pi * min(1, (t - .12) / .9) ** .62) * (1 - t) ** .45 + .02  # widest low down, drawn out to a point
+        n = lambda side: unit((c * .25 - s * side * .4, 1, s * .25 + c * side * .4))
+        if far:
+            ts = (.10, .38, .70, 1)
+            wide = (.05, .44, .40, .02)
+            for t0, t1, w0, w1 in zip(ts, ts[1:], wide, wide[1:]):
+                p, q = at(t0), at(t1)
+                for side in (1, -1):
+                    e, f = ((o[0] - s * side * w, o[1] - .08, o[2] + c * side * w) for o, w in ((p, w0), (q, w1)))
+                    m.both((p, (0, 1, 0), dim(t0)), (e, n(side), dim(t0)), (q, (0, 1, 0), dim(t1)))
+                    if t1 < 1:
+                        m.both((e, n(side), dim(t0)), (f, n(side), dim(t1)), (q, (0, 1, 0), dim(t1)))
+            continue
+        m.stem((0, 0, 0), at(.34), .07, mix(col, rgb(110, 84, 58), .5))
+        m.stem(at(.30), at(.74), .05, col)
+        N = 9
+        for i in range(N):  # the side leaflets: narrow, close together, shorter towards the tip
+            t0 = .20 + .78 * i / N
+            t1 = t0 + .78 / N * 1.12
+            p, q = at(t0), at(min(1, t1))
+            w = half((t0 + t1) / 2)
             for side in (1, -1):
-                m.leaf(at(t), a + side * 1.25, 1.15 * (1.1 - t) + .15, .42, col, .02, .2, .75)
+                g = .55 * w  # they point forward
+                e = (p[0] - s * side * w + c * g, p[1] - .10 - .12 * t0, p[2] + c * side * w + s * g)
+                m.both((p, (0, 1, 0), dim(t0)), (e, n(side), dim(min(1, t0 + .35))), (q, (0, 1, 0), dim(t1)))
     return m.done()
 
 
-def bramble(seed):  # arching canes, dark berries
+def bramble(seed):
+    """Bramble: a few long canes arching low over the ground, small leaves in threes, dark berries."""
     m, r = Weed(seed), random.Random(seed + 1)
-    for k in range(9):
-        a, reach, h = k * 2.4 + r.random() * .5, r.uniform(1.2, 2.5), r.uniform(1.0, 2.0)
+    far = Weed.lite
+    for k in range(6):
+        a, reach, h = k * 1.05 + r.uniform(-.3, .3), r.uniform(1.7, 2.9), r.uniform(.7, 1.35)
         c, s = math.cos(a), math.sin(a)
-        at = lambda t: (c * reach * t, h * 4 * t * (1 - t) * .95 + .08, s * reach * t)
-        for i in range(3):
-            m.stem(at(i / 3), at((i + 1) / 3), .09, rgb(116, 72, 62), .8)
-        for i in range(9):
-            t = .08 + i * .105
-            m.leaf(at(t), a + (i % 2 * 2 - 1) * 1.1, .66, .5, rgb(74, 106, 54) if (i + k) % 9 else rgb(136, 88, 54), .12, .2)
-        p = at(.8)
-        m.head((p[0], p[1] + .1, p[2]), .12, .2, rgb(52, 30, 58), rgb(92, 56, 92), 4)
+        bow = r.uniform(-.5, .5)
+        at = lambda t: (c * reach * t - s * bow * t * t, h * (4 * t * (1 - t)) ** .8 * (1 - .25 * t) + .06, s * reach * t + c * bow * t * t)
+        for i in range(4):
+            m.stem(at(i / 4), at((i + 1) / 4), .075, rgb(124, 74, 62), .85)
+        for i in range(6):
+            t = .14 + i * .155
+            p, col = at(t), (rgb(78, 112, 56) if (i + k * 2) % 7 else rgb(146, 92, 56))
+            way = a + (i % 2 * 2 - 1) * .95
+            for j in ((0,) if far else (-1, 0, 1)):  # three leaflets on one stalk, the middle one longest
+                w, l = way + j * 1.05, (.46 if j == 0 else .34) * (1.5 if far else 1)
+                m.both((p, (0, 1, 0), tuple(v * .7 for v in col)),
+                       ((p[0] + math.cos(w + .42) * l * .62, p[1] + .10, p[2] + math.sin(w + .42) * l * .62), unit((-math.sin(w) * .3, 1, math.cos(w) * .3)), col),
+                       ((p[0] + math.cos(w) * l, p[1] + .05, p[2] + math.sin(w) * l), (0, 1, 0), col))
+                m.both((p, (0, 1, 0), tuple(v * .7 for v in col)),
+                       ((p[0] + math.cos(w) * l, p[1] + .05, p[2] + math.sin(w) * l), (0, 1, 0), col),
+                       ((p[0] + math.cos(w - .42) * l * .62, p[1] + .10, p[2] + math.sin(w - .42) * l * .62), unit((math.sin(w) * .3, 1, -math.cos(w) * .3)), tuple(v * .88 for v in col)))
+        if k % 2 == 0 and not far:
+            p = at(.86)
+            m.head((p[0], p[1] + .02, p[2]), .10, .17, rgb(52, 30, 58), rgb(92, 56, 92), 4)
     return m.done()
 
 

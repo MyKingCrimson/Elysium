@@ -34,7 +34,7 @@ local CFG = {
 	WeedTries = 36, StandTries = 16, -- candidates per tile
 	Wind = Vector3.new(1, 0, 0.35), -- the prevailing wind, until WindField says otherwise
 	Shade = 1.1, -- under trees the grass is this share brighter, or the look's deep shadow swallows it (black in the playtest)
-	ShadeThin = 0.3, -- share of the grass that is missing there: fern and leaf litter take its place
+	ShadeThin = 0.5, -- share of the grass that is missing there: fern and leaf litter take its place
 	WeedScale = 1.12, -- weeds in wild places are this much larger
 }
 Meadow.CFG = CFG
@@ -287,6 +287,7 @@ function Meadow.spot(x, y, z, groundKind)
 	spot.height = h * (1 + 0.3 * ss(0.6, 1, wild)) * (1 - 0.3 * shade) * landTall * c.tall
 	if spot.lawn then spot.height *= 0.7 end
 	spot.density = m.density * (1 - c.thin) * (1 - CFG.ShadeThin * shade)
+	if shade > 0.3 then spot.density *= 1 - 0.95 * ss(0.3, 0.7, shade) * Meadow.floor(x, z) end
 	spot.stands, spot.weeds = stands, weeds
 	return spot
 end
@@ -305,9 +306,25 @@ end
 ---------------------------------------------------------------------------
 local WILD = { "Bramble", "Thistle", "Nettle", "Bracken", "Parsley", "Thistle", "Mullein", "Bracken", "Dock", "Parsley", "Poppy" }
 local OPEN = { "Dock", "Parsley", "Thistle", "Dandelion", "Poppy", "Mullein" }
-local SHADE = { "Bracken", "Nettle", "Bramble", "Bracken" }
+local SHADE = { "Bracken", "Bracken", "Bramble" }
 local function hash(i, j, s)
 	return math.sin(i * 127.1 + j * 311.7 + s * 74.7) * 43758.5453 % 1
+end
+
+-- How bare the floor of a wood is at a spot: 0 grown over, 1 only leaves, moss and earth. Open patches between the
+-- drifts of fern, and here and there the narrow winding trail of an animal.
+local function trailField(x, z)
+	return noise(x / 74, z / 74, 93.1) + 0.22 * noise(x / 19, z / 19, 95.7)
+end
+function Meadow.floor(x, z)
+	local open = ss(0.0, 0.26, fbm(x / 24, z / 24, 88.4))
+	local f = trailField(x, z)
+	if math.abs(f) < 0.12 then
+		local gx, gz = trailField(x + 0.5, z) - f, trailField(x, z + 0.5) - f
+		local d = math.abs(f) * 0.5 / math.max(math.sqrt(gx * gx + gz * gz), 1e-4) -- studs from its middle, about
+		open = math.max(open, 1 - ss(1.3, 2.5, d))
+	end
+	return open
 end
 
 function Meadow.plants(cx, cz)
@@ -329,13 +346,13 @@ function Meadow.plants(cx, cz)
 		local tame, rough = 0.02 + 0.5 * drift, 0.05 + 0.75 * drift * drift
 		local shade = Biomes.forestAt(x, z)
 		-- a wood is never tame: fern stands in drifts under the trees, whatever the grass there is like
-		local many = math.max(quiet * (tame + (rough - tame) * far) * (0.14 + 0.86 * ss(0.45, 0.9, wild)), 0.5 * ss(0.3, 0.8, shade) * ss(-0.2, 0.25, fbm(x / 21, z / 21, 66.2)))
-		if q > many then continue end
+		local many = math.max(quiet * (tame + (rough - tame) * far) * (0.14 + 0.86 * ss(0.45, 0.9, wild)), 0.34 * ss(0.3, 0.8, shade) * ss(-0.2, 0.25, fbm(x / 21, z / 21, 66.2)))
+		if q > many or (shade > 0.3 and Meadow.floor(x, z) > 0.35) then continue end
 		local sort = floor(hash(floor(x / 12 + noise(x / 9, z / 9, 5.1)), floor(z / 12 + noise(x / 13, z / 13, 6.2)), if pick < 0.3 then 72 else 71) * 100)
 		local kinds = if shade > 0.4 then SHADE elseif wild > 0.75 then WILD else OPEN
 		table.insert(list, {
 			x = x, z = z, kind = kinds[1 + sort % #kinds], turn = b * 6.283, roll = a,
-			size = (0.78 + 0.5 * a) * (if wild > 0.75 then CFG.WeedScale else 1),
+			size = (if shade > 0.4 then 0.62 + 0.62 * a else 0.78 + 0.5 * a) * (if wild > 0.75 then CFG.WeedScale else 1),
 		})
 	end
 	for _ = 1, CFG.StandTries do -- tall patches with seed heads

@@ -227,7 +227,8 @@ def canal(mode):
     for a in (-2.5, 1, 4): box((6.8, 27 + a, .75), (3.2, .8, .16), pl)
     beam((6.8, 19.8, 1.6), (2.4, 14.2, 4.2), .06, material("rope", rgb(150, 128, 92)), 4)
     person(-3.4, 27.4, 1.4, 1.9, rgb(98, 74, 64)); person(-26.3, 52, 8.3, 1.6, rgb(84, 80, 96))
-    stage((-9.5, -9, 6.4), (2.5, 22, .6), 62, (.34, -.6, .5), sunc=(1, .78, .56), power=7, sky=(rgb(128, 126, 166), rgb(232, 192, 170)), amb=1.15, expo=.25)
+    stage((-14.6, -4, 7.8), (-3, 22, .5), 62, (.34, -.6, .5), sunc=(1, .78, .56), power=7, sky=(rgb(128, 126, 166), rgb(232, 192, 170)), amb=1.15, expo=.25)
+    PIERS[:] = [(-2.8, 27, 1, 0, 6.9, 2.5), (6.8, 27, 0, 1, 7.6, 2.1)] + [(2.4, 14 + i * 24, 1, 0, .2, .2) for i in range(5)]
     put, count = instances(); g = grids(-27, -9, 13, 82)
     if mode == "new": grow(put, g)
     else:
@@ -235,8 +236,8 @@ def canal(mode):
     return count
 
 
-def oak(x, y, r, h, seed):
-    q = random.Random(seed); bark, leaf = material("bark", rgb(92, 76, 62), "wood", .5, rgb(58, 47, 40), bump=.8), material("crown", rgb(74, 92, 46), "plain", .5, rgb(48, 64, 36), bump=.6)
+def oak(x, y, r, h, seed, mossy=False):
+    q = random.Random(seed); bark, leaf = material("bark", rgb(92, 76, 62), "mossy" if mossy else "wood", .5, rgb(58, 47, 40), bump=.8), material("crown", rgb(74, 92, 46), "plain", .5, rgb(48, 64, 36), bump=.6)
     lean = q.uniform(-2, 2); z = gz(x, y)
     pts = [(x, y, z - .6), (x + lean * .15, y, z + 2), (x + lean * .4, y, z + h * .45), (x + lean, y, z + h)]
     for (a, b), (p, w) in zip(zip(pts, pts[1:]), ((r * 1.55, r * 1.05), (r * 1.05, r * .85), (r * .85, r * .45))): beam(a, b, p, bark, 11, w)
@@ -251,14 +252,14 @@ def gz(x, y): return .9 * math.sin(x / 13 + 1) * math.cos(y / 17) + .35 * math.s
 
 def wood(mode):
     FOG.update(col=rgb(186, 184, 160), dist=150, start=34, power=.95)
-    sheet(lambda u, v: (lambda x, y: (x, y, gz(x, y)))(-60 + 120 * u, -14 + 170 * v), 150, 200, painted("wood", (1.25, 1.2, 1.1)) if mode == "new" else material("woodsoil", rgb(74, 80, 46), "plain", 1, rgb(58, 62, 38)), use=("Grass", 0, 0))
-    for i, (x, y, r, h) in enumerate([(-13, 15, 2.1, 34), (11.5, 23, 2.5, 38), (-4, 42, 2, 36), (24, 40, 2, 34), (-27, 34, 2.3, 36), (8, 62, 2.2, 38), (-19, 66, 2, 36), (30, 72, 2.4, 40), (-40, 58, 2, 34), (-6, 90, 2.2, 38), (17, 96, 2, 36), (-34, 92, 2.2, 38), (42, 100, 2.2, 38), (-14, 120, 2.2, 40), (28, 124, 2.2, 40), (4, 134, 2, 36), (-48, 124, 2, 36), (54, 60, 2, 36), (-56, 84, 2, 34)]): oak(x, y, r, h, i + 3)
+    sheet(lambda u, v: (lambda x, y: (x, y, gz(x, y)))(-60 + 120 * u, -14 + 170 * v), 150, 200, painted("wood", (1.7, 1.62, 1.5)) if mode == "new" else material("woodsoil", rgb(74, 80, 46), "plain", 1, rgb(58, 62, 38)), use=("Grass", 0, 0))
+    for i, (x, y, r, h) in enumerate([(-13, 15, 2.1, 34), (11.5, 23, 2.5, 38), (-4, 42, 2, 36), (24, 40, 2, 34), (-27, 34, 2.3, 36), (8, 62, 2.2, 38), (-19, 66, 2, 36), (30, 72, 2.4, 40), (-40, 58, 2, 34), (-6, 90, 2.2, 38), (17, 96, 2, 36), (-34, 92, 2.2, 38), (42, 100, 2.2, 38), (-14, 120, 2.2, 40), (28, 124, 2.2, 40), (4, 134, 2, 36), (-48, 124, 2, 36), (54, 60, 2, 36), (-56, 84, 2, 34)]): oak(x, y, r, h, i + 3, mode == "new")
     for i, (x, y, r) in enumerate([(5, 13, 1.5), (6.8, 14.6, .9), (-19, 27, 1.9), (17, 33, 1.4), (-9, 55, 2)]): blob((x, y, gz(x, y) + r * .1), r, material("rock", rgb(118, 116, 108), "plain", .8, rgb(82, 92, 58)), i, .7)
     person(1.5, 44, gz(1.5, 44), 2.9, rgb(88, 68, 52), cape=rgb(86, 58, 44))
-    stage((-1, -9, gz(-1, -9) + 5.4), (0, 22, 3.4), 62, (.5, .55, .72), sunc=(1, .87, .62), power=9, sky=(rgb(150, 156, 140), rgb(214, 204, 170)), amb=1.15, expo=.15, soft=1)
+    stage((-1, -9, gz(-1, -9) + 5.4), (0, 22, 3.4), 62, (.5, .55, .72), sunc=(1, .87, .62), power=9, sky=(rgb(150, 156, 140), rgb(214, 204, 170)), amb=1.4, expo=.2, soft=1)
     put, count = instances(); g = grids(-46, -9, 46, 100)
-    if mode == "new": real_meadow(put, g, (-2975, 2930), True, None, (-1, -9))
-    else: real_meadow(put, g, (-2975, 2930), True, "fd2bd04", (-1, -9))
+    if mode == "new": real_meadow(put, g, (-2400, 3040), True, None, (-1, -9))
+    else: real_meadow(put, g, (-2400, 3040), True, "fd2bd04", (-1, -9))
     return count
 
 

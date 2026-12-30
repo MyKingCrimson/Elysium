@@ -54,6 +54,9 @@ def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3, i
     def ramp(f, p, q):
         n = node("ShaderNodeMapRange"); L.new(f, n.inputs[0]); n.inputs[1].default_value, n.inputs[2].default_value = p, q; return n.outputs[0]
     height = None
+    moss = None
+    if kind == "mossy":
+        kind, moss = "wood", noise(1.1, 5, src)
     if kind == "plain":
         c = mixc(ramp(noise(.5 * scale), .35, .7), a, b)
     elif kind == "leafy":  # vertex colour x object colour
@@ -123,6 +126,17 @@ def material(name, col, kind="plain", scale=1.0, col2=None, rough=.9, bump=.3, i
     elif kind == "water":
         c = mixc(ramp(noise(.12, 3), .4, .7), a, b); height = noise(.9, 3)
         bs.inputs["Specular IOR Level"].default_value = .6
+    if moss is not None:  # moss creeps up from the ground, first over what faces the sky, patchy at its upper edge
+        def mt(op, x, y):
+            n = node("ShaderNodeMath", operation=op)
+            for i, q in enumerate((x, y)):
+                if hasattr(q, "links"): L.new(q, n.inputs[i])
+                else: n.inputs[i].default_value = q
+            return n.outputs[0]
+        geo, sp, sn = node("ShaderNodeNewGeometry"), node("ShaderNodeSeparateXYZ"), node("ShaderNodeSeparateXYZ")
+        L.new(geo.outputs["Position"], sp.inputs[0]); L.new(geo.outputs["True Normal"], sn.inputs[0])
+        v = mt("ADD", mt("ADD", mt("MULTIPLY", mt("SUBTRACT", moss, .5), 3.4), mt("MULTIPLY", sn.outputs[2], .9)), mt("DIVIDE", mt("SUBTRACT", 2.6, sp.outputs[2]), 3.2))
+        c = mixc(ramp(v, .15, .75), c, mixc(ramp(noise(3.5, 4, src), .35, .65), (*lin(rgb(66, 84, 40)), 1), (*lin(rgb(112, 128, 62)), 1)))
     if hasattr(c, "links"): L.new(c, bs.inputs["Base Color"])
     if height is not None and bump:
         bp = node("ShaderNodeBump"); bp.inputs["Strength"].default_value = bump; bp.inputs["Distance"].default_value = .25
@@ -243,6 +257,9 @@ def instances():
     return put, count
 
 
+PIERS = []  # x, y, direction x, y, half length, half width of the scene's moorings
+
+
 def grids(x0, y0, x1, y1, step=.25):
     """What the rays of the game would find: the marked ground and the standing things, on a fine grid."""
     dg = bpy.context.evaluated_depsgraph_get(); dg.update()
@@ -292,6 +309,8 @@ local function at(x,z) local i,j=(x-X0)//S,(z-Y0)//S if i<0 or j<0 or i>=NX or j
 local function full(x,z,tall) local k=at(x,z) local b=k and string.byte(OBS,k) return b==50 or (not tall and b==49) end
 local ask={{rest=function() end}}
 function ask.piece(x,z,rough) rays+=1 local k=at(x,z) if not k or (not rough and full(x,z)) then return nil end return names[string.sub(KIND,k,k)],H[k],WEAR[k],WAT[k] end
+local PIERS={{{",".join("{x=%f,z=%f,wx=%f,wz=%f,long=%f,half=%f}" % q for q in PIERS)}}}
+if #PIERS>0 then function ask.pier(x,z) return Ground.nearPier(PIERS,x,z) end end
 function ask.open() return true end
 function ask.wall(x,y,z,dx,dz,reach) rays+=1 local g=at(x,z) local tall=g and y-H[g]>1.5 for i=0,reach*8 do local d=i/8 if full(x+dx*d,z+dz*d,tall) then
 	local nx,nz=0,0 for a=0,15 do local c,s=math.cos(a*math.pi/8),math.sin(a*math.pi/8) if not full(x+dx*d+c*.9,z+dz*d+s*.9) then nx+=c nz+=s end end

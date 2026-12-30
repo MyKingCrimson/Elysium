@@ -2969,9 +2969,19 @@ function Grass.start()
 	task.spawn(function()
 		local map = workspace:WaitForChild("ElysiumMap", 30)
 		if map and started then
-			table.insert(connections, map.DescendantAdded:Connect(Cover.arrived))
-			table.insert(connections, map.DescendantAdded:Connect(Cover.bedroll))
-			for _, d in map:GetDescendants() do Cover.bedroll(d) end
+			-- smooth: ok one listener on the map alone; it only looks at the kind and size and puts large pieces in a queue
+			table.insert(connections, map.DescendantAdded:Connect(function(d)
+				if not d:IsA("BasePart") then return end
+				Cover.arrived(d)
+				Cover.bedroll(d)
+			end))
+			for i, d in map:GetDescendants() do -- smooth: ok a rest every 2000
+				if i % 2000 == 0 then
+					task.wait()
+					if not started then return end
+				end
+				Cover.bedroll(d)
+			end
 		end
 	end)
 

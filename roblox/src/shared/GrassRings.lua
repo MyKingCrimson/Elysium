@@ -180,6 +180,13 @@ local function placePatch(ring, set, x, z, size, splits, topY)
 	})
 end
 
+-- 0..1, always the same for a spot: plants with a high one go first with distance; the small ones all go early.
+local SMALL = { Joint = true, Dandelion = true, Trodden1 = true, Trodden2 = true }
+local function rankOf(x, z, kind)
+	local r = math.sin(x * 12.9898 + z * 78.233) * 43758.5453 % 1
+	return if SMALL[kind] then 0.5 + r / 2 else r
+end
+
 local function placePlant(set, plant, topY)
 	local pos, solid, ground, kind = groundAt(plant.x, plant.z, topY)
 	set.solid = set.solid or solid
@@ -194,7 +201,7 @@ local function placePlant(set, plant, topY)
 	table.insert(set.patches, {
 		plane = CFrame.new(plant.x, pos.Y, plant.z),
 		turn = plant.turn or (windYaw + (plant.roll - 0.5) * 1.1),
-		x = plant.x, y = pos.Y, z = plant.z, size = 2, plant = true,
+		x = plant.x, y = pos.Y, z = plant.z, size = 2, plant = true, rank = rankOf(plant.x, plant.z, plant.kind),
 		w = mesh.W * plant.size, h = mesh.H * plant.size * math.clamp(s.height, 0.7, 1.15),
 		color = Meadow.plantColor(plant, s), ground = ground, name = name,
 	})
@@ -206,7 +213,7 @@ local function placeUsed(set, p)
 	local mesh = MESH[name]
 	table.insert(set.patches, {
 		plane = CFrame.new(p.x, if Meadow.FLAT[p.kind] then p.y + 0.08 else p.y, p.z), turn = p.turn,
-		x = p.x, y = p.y, z = p.z, size = 2, plant = true, w = p.w, h = p.h, color = Meadow.useColor(p), name = name,
+		x = p.x, y = p.y, z = p.z, size = 2, plant = true, rank = rankOf(p.x, p.z, p.kind), w = p.w, h = p.h, color = Meadow.useColor(p), name = name,
 	})
 end
 
@@ -288,7 +295,7 @@ end
 local rising = {} -- patches coming up: { entry, cf = where it will stand, h, t }
 local instant = false -- true while patches take the place of others: those must not dip
 local clockNow = 0
-local function dressOne(p, show, tint)
+local function dressOne(p, show, tint, wide)
 	local entry, new = p.entry, false
 	if not entry then
 		entry, new = take(p.name), true
@@ -296,7 +303,7 @@ local function dressOne(p, show, tint)
 	end
 	p.show, p.tint = show, tint
 	local mesh, part = MESH[p.name], entry.part
-	local w, h = p.w, p.h * show * math.min(p.tH or 1, p.tW or 1) * clearShare(p)
+	local w, h = p.w * (wide or 1), p.h * show * math.min(p.tH or 1, p.tW or 1) * clearShare(p)
 	if entry.w ~= w or entry.h ~= h then
 		entry.w, entry.h = w, h
 		part.Size = Vector3.new(w * mesh.Size.X, h * mesh.Size.Y, w * mesh.Size.Z)
@@ -321,6 +328,7 @@ local function dressOne(p, show, tint)
 		cf *= CFrame.fromAxisAngle(Vector3.new(p.lz, 0, -p.lx), p.lean)
 	end
 	cf = cf * CFrame.Angles(0, p.turn, 0) * CFrame.new(w * off.X, h * off.Y - CFG.Root, w * off.Z)
+	entry.cf = cf
 	if entry.rise then -- still coming up: only its goal changes
 		entry.rise.cf = cf
 		return
@@ -344,7 +352,17 @@ local function riseAll(now)
 	for i = #rising, 1, -1 do
 		local r = rising[i]
 		local done = r.entry.rise ~= r -- given back meanwhile
-		if not done then
+		if not done and r.down then
+			local k = (now - r.t) / CFG.Rise
+			done = k >= 1
+			if done then
+				r.entry.rise = nil
+				give(r.entry)
+			else
+				table.insert(moveParts, r.entry.part)
+				table.insert(moveCFrames, r.cf * CFrame.new(0, -r.h * k * k, 0))
+			end
+		elseif not done then
 			local left = 1 - (now - r.t) / CFG.Rise
 			done = left <= 0
 			table.insert(moveParts, r.entry.part)
@@ -363,6 +381,16 @@ local function dropOne(p)
 		give(p.entry)
 		p.entry = nil
 	end
+end
+
+-- The same, but it sinks away instead of vanishing (a plant too far off to be shown).
+local function sinkOne(p)
+	local entry = p.entry
+	if not entry then return end
+	if #rising >= CFG.RiseMost or not entry.cf then return dropOne(p) end
+	local r = { entry = entry, cf = entry.cf, h = (entry.h or 1) * MESH[p.name].Size.Y, t = clockNow, down = true }
+	entry.rise, p.entry = r, nil
+	table.insert(rising, r)
 end
 
 -- a patch split for an effect: its four quarters stand in its place
@@ -405,7 +433,12 @@ local function dress(tile, set, band, stopAt)
 			instant = true
 		end
 		p.haze = band.haze
-		dressOne(p, show, tint)
+		if p.rank and tile.shownSet == set then instant = false end -- a plant that comes back rises
+		if band.keep and p.rank and p.rank > band.keep then
+			sinkOne(p)
+		else
+			dressOne(p, show, tint, band.wide)
+		end
 		instant = tile.shownSet ~= nil
 	end
 	return true
@@ -413,7 +446,7 @@ end
 
 local function undress(set)
 	for _, p in set.patches do
-		dropOne(p)
+		if p.rank then sinkOne(p) else dropOne(p) end
 		if p.kids then
 			for _, kid in p.kids do dropOne(kid) end
 		end
@@ -624,7 +657,13 @@ function Rings.setRange(near, r)
 		local to = r[ring.Name] or 0
 		if ring.Name == "Plants" then
 			ring.from, ring.to = near, to
-			ring.bands = { { upTo = to, show = 1, tint = 0 } }
+			-- fewer and broader with distance: thin stalks that are narrower than a pixel would shimmer
+			ring.bands = {
+				{ upTo = to * 0.5, show = 1, tint = 0 },
+				{ upTo = to * 0.68, show = 0.97, tint = 0, keep = 0.72, wide = 1.1 },
+				{ upTo = to * 0.84, show = 0.9, tint = 0, keep = 0.48, wide = 1.25 },
+				{ upTo = to, show = 0.75, tint = 0, keep = 0.26, wide = 1.45 },
+			}
 		else
 			ring.from, ring.to = math.max(0, from), to
 			ring.bands = { { upTo = to, show = 1, tint = 0 } }
@@ -757,6 +796,13 @@ function Rings.clearAll()
 		for _, tile in ring.tiles do hideTile(tile) end
 		table.clear(ring.tiles)
 		ring.work, ring.workAt, ring.planAt, ring.plan, ring.sweep = {}, 1, 0, nil, nil
+	end
+	for i = #rising, 1, -1 do -- those still sinking belong to no tile any more
+		local r = rising[i]
+		if r.down and r.entry.rise == r then
+			table.remove(rising, i)
+			give(r.entry)
+		end
 	end
 	flushPark()
 end
