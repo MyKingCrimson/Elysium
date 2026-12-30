@@ -44,3 +44,7 @@ for who in sys.argv[1:] or ['lotan','kishar','nuru','labbu','shaqum']:
     for p,z in Z.items():
         w=W[p]; w=np.pad(w,((0,0),(0,max(0,4-w.shape[1])))); k=np.argsort(-w,1)[:,:4]; v=np.take_along_axis(w,k,1); v/=v.sum(1,keepdims=True); all_=z['bones']+[a[0] for a in P0]; use=sorted(set(k[v>0])); m={u:i for i,u in enumerate(use)}; z['j']=np.vectorize(lambda q:m.get(q,0))(k); z['w']=np.where(v>0,v,0); z['bones']=np.array([all_[u] for u in use]); np.savez(f'out/{who}/{p}.npz',**z)
     json.dump(J,open(f'out/{who}/bones.json','w')); print(who,len(J['bones']),'bones; new',done,flush=True)
+if len(sys.argv)<2 or 'labbu' in sys.argv:                                        # the bottom of Labbu's throat goes into the dark
+    from PIL import Image,ImageDraw; z=np.load('out0/labbu/Gullet.npz'); P,F,U=z['P'],z['F'],z['UV']; low=ss(-300,-430,P[F].mean(1)[:,2]); k=Image.new('L',(1024,1024),0); d=ImageDraw.Draw(k)
+    for f in np.flatnonzero(low>0): d.polygon([tuple(a) for a in U[F[f]]*1024],fill=int(255*low[f]))
+    m=1-.88*np.asarray(k,float)[...,None]/255; L=np.load('out0/labbu/Gullet_lin.npy'); L[...,:3]*=m; np.save('out/labbu/Gullet_lin.npy',L); im=np.asarray(Image.open('out0/labbu/Gullet.png').convert('RGB'),float); Image.fromarray((im*m**.45).astype('u1')).save('out/labbu/Gullet.png')

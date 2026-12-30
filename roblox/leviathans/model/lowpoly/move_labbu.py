@@ -19,7 +19,7 @@ def at(t):
             i=int(n[5:])-1; a=labbu.ang(i); Q=spin((-math.sin(a),math.cos(a),0),-tilt(i,t)); T_[2,3]+=(lift(i,t)-sink)*SC
         elif n.startswith('Leg'): k=int(n[3:-1])-1; a,q=leg(k,t); Q=spin((-math.sin(a),math.cos(a),0),-q['ABC'.index(n[-1])])
         elif n.startswith('Eye'): Q=spin((0,0,1),9*math.sin(.8*t+int(n[3:])*1.7)+4*math.sin(2.1*t+int(n[3:])))
-        elif n.startswith('Fold'): i=int(n[4:])-1; a=2*math.pi*i/8; sw_=math.sin(.8*t-.785*i*2)*hump(t,OPEN,2); Q=spin((-math.sin(a),math.cos(a),0),3.*sw_+9.*hump(t,11.6,1.6))      # the throat swallows, fold after fold
+        elif n.startswith('Fold'): i=int(n[4:])-1; a=2*math.pi*i/8; sw_=math.sin(.8*t-.785*i*2)*hump(t,OPEN,2); Q=spin((-math.sin(a),math.cos(a),0),4.*sw_+25.*hump(t,11.6,1.6))      # the throat swallows, fold after fold
         elif n[0]=='S' and n!='S00': Q=spin((0,1,0),1.1*math.sin(.8*t-.5*int(n[1:])))
         W[n]=(W[p] if p in W else base)@T_@Q@I
     return W,None,None
