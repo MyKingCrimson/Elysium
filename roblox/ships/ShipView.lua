@@ -670,7 +670,7 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 			s.furled.Transparency = (k < 0.35 and not s.torn and not over) and 0 or 1
 		end
 	end
-	if (sim.slam > 0.3 or sim.dig > CFG.DigSpray and sim.u > 8) and now > self.sprayAt then
+	if (sim.slam > 0.3 or sim.dig > CFG.DigSpray and sim.u > 8) and now > self.sprayAt and not self.sheets then -- sheets: ShipSpray draws her water
 		self.sprayAt = now + 0.8
 		local hull = ShipConfig.hull(self.hull)
 		for side = -1, 1, 2 do

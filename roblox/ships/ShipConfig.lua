@@ -384,6 +384,37 @@ ShipConfig.Net = {
 	DeckReach = 1.5, -- studs outside the deck boxes at which a sailor still rides the ship
 }
 
+-- Where each hull cuts the water: half breadths from bow to stern at her waterline (y) and `up` studs above it, x = how far each of two hulls
+-- lies from the middle. Measured on the models by model/waterline.py. A hull without an entry gets a plain ship's lines from her length and beam.
+ShipConfig.Lines = {
+	Skiff = { x = 0, y = 0.22, up = 0.94, bow = -11.9, stern = 12.6, low = { 1.0, 2.3, 3.3, 3.6, 3.7, 3.6, 3.2, 2.7, 1.5 }, high = { 1.4, 2.7, 3.6, 3.9, 4.0, 4.0, 3.6, 3.4, 2.6 } },
+	Coaster = { x = 0, y = 0.69, up = 1.73, bow = -20.0, stern = 21.5, low = { 2.2, 5.1, 6.4, 7.0, 7.0, 7.0, 6.6, 5.9, 4.2 }, high = { 2.4, 5.3, 6.3, 7.0, 7.1, 7.1, 6.7, 5.9, 5.3 } },
+	BellTender = { x = 0, y = 0.78, up = 2.45, bow = -23.3, stern = 24.3, low = { 5.3, 8.2, 9.5, 9.9, 9.9, 9.9, 9.8, 9.5, 9.3 }, high = { 4.6, 7.9, 9.1, 9.3, 9.4, 9.3, 9.1, 8.5, 7.7 } },
+	StormCutter = { x = 0, y = -0.24, up = 2.16, bow = -32.6, stern = 35.3, low = { 2.0, 5.7, 7.7, 8.8, 8.9, 8.9, 8.3, 7.4, 4.6 }, high = { 2.7, 6.0, 7.9, 8.8, 9.0, 8.9, 8.3, 7.8, 6.9 } },
+	Lifter = { x = 16.2, y = 1.14, up = 5.40, bow = -42.7, stern = 42.5, low = { 2.0, 3.9, 5.6, 6.2, 6.2, 6.2, 5.7, 4.9, 2.2 }, high = { 2.2, 4.5, 5.3, 5.7, 5.7, 5.7, 5.4, 4.0, 1.6 } },
+	Cog = { x = 0, y = 2.19, up = 4.32, bow = -42.5, stern = 40.6, low = { 7.1, 11.8, 15.6, 16.4, 16.6, 16.5, 15.9, 13.3, 7.2 }, high = { 8.6, 14.2, 15.6, 16.4, 16.6, 16.5, 15.9, 14.9, 9.1 } },
+	Longship = { x = 0, y = -0.65, up = 2.64, bow = -51.4, stern = 51.4, low = { 1.0, 4.0, 5.9, 6.9, 7.0, 6.9, 6.0, 4.1, 1.0 }, high = { 3.0, 7.1, 9.3, 10.5, 10.5, 10.5, 9.6, 7.2, 3.0 } },
+} :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
+
+-- The water a hull throws up (ShipSplash). Speeds in studs/s, times in seconds.
+ShipConfig.Splash = {
+	Ships = { [0] = 0, 1, 2, 4 }, Columns = { [0] = 0, 12, 17, 24 }, Rows = { [0] = 0, 3, 4, 5 }, Layers = { [0] = 0, 1, 2, 2 }, -- by quality: hulls at once, and how finely their sheets are cut
+	Range = 620, Every = 1 / 30, -- studs from the eye, seconds between two steps
+	Fall = 46, -- studs/s2 with which thrown water comes down
+	Cut = 0.62, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
+	From = 2.4, -- less than this only laps at the planks
+	Most = { 9, 0.33 }, -- fastest throw: so much, and so much more for each stud of her length
+	Run = 0.85, -- share of her way with which the sheets run off aft
+	Out = 0.42, Lean = 0.7, -- how far a sheet stands off the hull as it rises
+	Tile = 0.62, -- length of the torn picture in lengths of the ship
+	Burst = 11, Mist = 17, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side
+	Drain = 3.6, Scuppers = { -0.3, -0.12, 0.08, 0.27 }, Stream = 1.5, -- seconds a flooded deck runs dry, where along the hull, and how wide each stream is for a hull of 100 studs
+	Picture = { 512, 128 },
+	-- what tears off a hard throw, for a hull of 100 studs: pieces by quality, studs/s as a share of the throw, seconds, studs across at birth and at the end, how see-through at birth, fall in studs/s2, degrees of spread
+	Drops = { Count = { [0] = 0, 8, 16, 26 }, Speed = { 0.7, 1.45 }, Life = { 0.55, 1.1 }, Size = { 0.9, 0.35 }, Clear = 0.15, Fall = 46, Spread = 24 },
+	Haze = { Count = { [0] = 0, 2, 4, 7 }, Speed = { 0.25, 0.6 }, Life = { 1.1, 2.1 }, Size = { 5, 17 }, Clear = 0.72, Fall = 7, Spread = 34 },
+}
+
 -- What the captain calls the stage she is under.
 function ShipConfig.stageName(id: string, sail: number): string
 	return ShipConfig.hull(id).rowed and ShipConfig.Strokes[sail] or ShipConfig.Sails[sail].name

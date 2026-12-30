@@ -20,6 +20,7 @@ local ShipDeck = require(Ships:WaitForChild("ShipDeck")) :: any
 local ShipView = require(Ships:WaitForChild("ShipView")) :: any
 local ShipCamera = require(Ships:WaitForChild("ShipCamera")) :: any
 local ShipFire = require(Ships:WaitForChild("ShipFire")) :: any
+local ShipSpray = require(Ships:WaitForChild("ShipSpray")) :: any
 local ShipLine = require(Ships:WaitForChild("ShipLine")) :: any
 local ShipCrew = require(Ships:WaitForChild("ShipCrew")) :: any
 local ShipHands = require(Ships:WaitForChild("ShipHands")) :: any
@@ -148,6 +149,7 @@ local function drop(id: number)
 	ship.crew:destroy()
 	ShipFire.drop(id)
 	ShipLine.drop(id)
+	ShipSpray.drop(ship)
 	ship.view:destroy()
 	ships[id] = nil
 	if mine == id then
@@ -851,6 +853,7 @@ local function frame(dt: number)
 				pose.y = Sea.height(pose.x, pose.z, now) - sinkOffset(ship, now)
 			end
 			local cf = ship.view:pose(pose, s, now, far)
+			ship.pose, ship.view.sheets = pose, ShipSpray.has(ship)
 			ship.view:clear(id == mine and sightFrom or nil, dt)
 			ShipFire.show(id, ship.hull, cf, ship.burning, ship.crippled, wind(), far)
 			local brace = ship.predict.input.brace
@@ -883,6 +886,7 @@ local function frame(dt: number)
 	ShipView.frame(now)
 	ShipView.wrecks(ShipWhirl.at(SeaConfig, eye.X, eye.Z), now)
 	ShipFire.frame(now)
+	ShipSpray.frame(now, dt, eye, ships)
 	ShipLine.frame(now, function(x: number, z: number): number
 		return Sea.height(x, z, now)
 	end)
@@ -943,6 +947,7 @@ function ShipClient.start()
 		ShipView.setQuality(level)
 		ShipFire.setQuality(level)
 		ShipLine.setQuality(level)
+		ShipSpray.setQuality(level)
 		ShipCrew.setQuality(level)
 	end
 	quality()
