@@ -251,7 +251,7 @@ def cold_mystic_arm(m):
     """A wide woollen sleeve with a woven band, one small plate of pale iron on the shoulder."""
     band = lambda c: smooth(0.075, 0.068, np.abs(c.P[..., 2] + 0.18))
     teeth = lambda c: band(c) * smooth(0.02, -0.01, np.abs((c.x / 0.14) % 1 - 0.5) * 0.14 - 0.05 * np.clip((c.P[..., 2] + 0.25) / 0.14, 0, 1))
-    return [Y.sleeve(PALE), sleeve_of(PALE, relief=lambda c: 0.012 * band(c) + 0.020 * (noise(c.x, c.y, 2, 5) - 0.5), layers=lambda c, h: [(band(c), LC.WOOLEN), (teeth(c), LC.FUR)]), shoulder_plate(m, "IcePlate", 0.34, 36, 0.0, "lancet", tone=LC.ICE)]
+    return [Y.sleeve(PALE), sleeve_of(PALE, relief=lambda c: 0.012 * band(c) + 0.020 * (noise(c.x, c.y, 2, 5) - 0.5), layers=lambda c, h: [(band(c), LC.WOOLEN), (teeth(c), LC.FUR)]), shoulder_plate(m, "IcePlate", 0.20, 56, 0.0, "lancet", tone=LC.ICE)]
 
 
 def cold_mystic_forearm(m):
@@ -450,8 +450,11 @@ def adamant_mystic_torso(m):
 
     def cut(c):
         x, front = np.abs(c.P[..., 0]), c.P[..., 1] < 0
-        c.st = smooth(0.006, -0.006, np.abs(x - 0.42) - 0.20)
-        c.key = c.st * np.maximum(key_edge(c, x - 0.22, m.rim, 0.11), smooth(0.012, 0.007, np.abs(np.abs(x - 0.42) - 0.180)))
+        # two bands in front; behind they meet in the middle, over the strip that hangs from the belt
+        mid, half = np.where(front, 0.42, 0.0), np.where(front, 0.20, 0.27)
+        off = np.abs(np.abs(x - mid) - half)
+        c.st = smooth(0.006, -0.006, np.abs(x - mid) - half)
+        c.key = c.st * np.maximum(np.where(front, key_edge(c, x - 0.22, m.rim, 0.11), 0), smooth(0.012, 0.007, np.abs(off - 0.020)))
         return 0.045 * c.st + 0.012 * c.key + (1 - c.st) * 0.012 * np.abs(np.sin(x * 14))
     parts = [Y.bodice(robe), Y.neck(robe, 0.86), L.fitted("Robe", robe, 0.050, -0.62, 0.82, relief=cut, layers=lambda c, h: [(c.st, stole), (c.key, m.main)])]
     parts.append(CU.plate(m, "Yoke", hemmed_round(((0.40, 0.130), (0.56, 0.125)), 0), 0, 38, "block", n=7, us=7, belly=0.0, thick=0.05))
