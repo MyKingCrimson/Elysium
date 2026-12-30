@@ -805,15 +805,25 @@ local function capsuleOf(target, pos)
 	if target.state == "knockdown" or target.state == "downed" then
 		return pos - Vector3.new(0, 2.7 * s, 0), pos - Vector3.new(0, 1.4 * s, 0), 2.1 * s
 	end
-	local top = 2.2
-	if target.dash and target.dash.def.low then top = 0.2 end
-	return pos - Vector3.new(0, 2.7 * s, 0), pos + Vector3.new(0, top * s, 0), 1.0 * s + 0.35
+	local top = 1.2 -- for the arms of creatures: one shape round all of a person; blades ask gapTo
+	if target.dash and target.dash.def.low then top = -0.5 end
+	return pos - Vector3.new(0, 1.9 * s, 0), pos + Vector3.new(0, top * s, 0), 0.9 * s + BOXES.Margin
+end
+
+local function stanceOf(target)
+	if target.state == "knockdown" or target.state == "downed" then return "lying" end
+	return if target.dash and target.dash.def.low then "low" else "stand"
 end
 
 -- [ElysiumCreatures] how near the line p0 p1 comes to a fighter; 0 or less: it touches. One with several bodies (`bodies`) turns with its root.
 local function gapTo(target, pos, p0, p1)
 	local bodies = target.hitBodies
 	if not bodies then
+		if not (target.hitBody or target.hitHalf) then
+			local stance = stanceOf(target)
+			local at = if stance == "lying" then CFrame.new(pos) else target.root.CFrame.Rotation + pos
+			return BOXES.bodyGap(KIN.segDist, at, target.scale or 1, stance, p0, p1)
+		end
 		local q0, q1, radius = capsuleOf(target, pos)
 		return KIN.segDist(p0, p1, q0, q1) - radius
 	end

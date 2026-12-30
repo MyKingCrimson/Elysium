@@ -9,13 +9,11 @@ local KIN = require(ReplicatedStorage:WaitForChild("Kinematics")) :: any
 local CLIPS = require(ReplicatedStorage:WaitForChild("Clips")) :: any
 local BOXES = require(ReplicatedStorage:WaitForChild("HitboxData"))
 
-export type Body = { char: Model, from: Vector3, to: Vector3, radius: number }
+export type Body = { char: Model, at: CFrame, scale: number, stance: string }
 export type Aim = { root: CFrame, rig: any, wdef: any, weapon: string? } -- who strikes: the root part's CFrame, the rig (Kinematics) and the weapon with its name
 
 local TouchGuess = {}
 
--- As CombatServer.capsuleOf: studs under and over the root at scale 1, and the radius.
-local STAND, LYING = { -2.7, 2.2, 1, 0.35 }, { -2.7, -1.4, 2.1, 0 }
 local LYING_IN = { knockdown = true, downed = true }
 local UNTOUCHED = { dead = true, dash = true } -- a dash may slip the blow: that is for the server to say
 local SAMPLES, LOOK = 8, 0.25 -- samples a frame, as the server; frames between two samples of a whole swing
@@ -31,14 +29,16 @@ local function sheltered(at: Vector3): boolean
 	return false
 end
 
--- The capsule of someone a blow can meet, or nil. `player`: you strike at another player's body.
+-- The body of someone a blow can meet, as HitboxData.Body has it, or nil. `player`: you strike at another player's body.
 function TouchGuess.body(char: Model, root: BasePart, player: boolean?): Body?
 	local phase = char:GetAttribute("CombatPhase")
 	if type(phase) ~= "string" or UNTOUCHED[phase] or (player and sheltered(root.Position)) then return nil end
-	local size, scale = if LYING_IN[phase] then LYING else STAND, char:GetScale()
-	local at = root.Position
-	local up = if char:GetAttribute("Swim") then root.CFrame.UpVector else Vector3.yAxis -- a swimmer is met where the body lies
-	return { char = char, from = at + up * size[1] * scale, to = at + up * size[2] * scale, radius = size[3] * scale + size[4] }
+	local lying = LYING_IN[phase]
+	return { char = char, at = if lying then CFrame.new(root.Position) else root.CFrame, scale = char:GetScale(), stance = if lying then "lying" else "stand" }
+end
+
+local function gapTo(at: CFrame, body: Body, p0: Vector3, p1: Vector3): number
+	return BOXES.bodyGap(KIN.segDist, at, body.scale, body.stance, p0, p1)
 end
 
 local scratch = {}
@@ -77,13 +77,12 @@ end
 -- The first frame from `from` on in which `clip` meets the body, if any.
 local function meets(clip: any, from: number, play: any, aim: Aim, body: Body): number?
 	local swing = swingOf(clip, play, aim)
-	local low, high = aim.root:PointToObjectSpace(body.from), aim.root:PointToObjectSpace(body.to)
-	local radius = body.radius + BOXES.radius(aim.weapon, play.move.src)
+	local there, wide = aim.root:ToObjectSpace(body.at), BOXES.radius(aim.weapon, play.move.src)
 	for i, at in swing.at do
 		if at >= from then
 			local tip = swing.tip[i]
-			if KIN.segDist(swing.base[i], tip, low, high) <= radius then return at end
-			if i > 1 and KIN.segDist(swing.tip[i - 1], tip, low, high) <= radius then return at end
+			if gapTo(there, body, swing.base[i], tip) <= wide then return at end
+			if i > 1 and gapTo(there, body, swing.tip[i - 1], tip) <= wide then return at end
 		end
 	end
 	return nil
@@ -116,9 +115,9 @@ function TouchGuess.sweep(play: any, frame: number, aim: Aim, bodies: { Body }):
 				play.met[body.char] = met
 			end
 			if not refused[body.char] and (not met.shown or (move.rehit and at - met.shown >= move.rehit)) then
-				local gap = KIN.segDist(a, b, body.from, body.to)
-				if gap > body.radius + wide and last then gap = math.min(gap, (KIN.segDist(last, b, body.from, body.to))) end
-				gap -= body.radius + wide
+				local gap = gapTo(body.at, body, a, b)
+				if gap > wide and last then gap = math.min(gap, gapTo(body.at, body, last, b)) end
+				gap -= wide
 				local passed = gap > met.near + 0.02 and met.near <= CLOSE and not meets(clip, at, play, aim, body)
 				if gap <= 0 or passed then
 					local wound = meets(clip.hit or clip, if met.wound then met.wound + move.rehit else 0, play, aim, body)

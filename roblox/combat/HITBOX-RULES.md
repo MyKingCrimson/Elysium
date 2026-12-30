@@ -3,7 +3,7 @@
 Two rules of the user (30 December 2026): "every attack gets an invisible hitbox that makes sense with the attack", and "clear pauses between light attacks to allow a parry timer against light spamming". The numbers stand in `combat/HitboxData.lua` and nowhere else. Offline so far, nothing here is in the game file.
 
 ## Hitbox
-1. **It is what you see.** The box runs along the blade or the limb and moves with the animation. It is as wide as the weapon looks (`radius` = half its width). The room for error is on the body side: 0.35 studs around whoever is struck, the same for every attack.
+1. **It is what you see.** The box runs along the blade or the limb and moves with the animation. It is as wide as the weapon looks (`radius` = half its width).
 2. **On only in the contact frames** (`HitStart` to `HitEnd`). Off in the wind-up, the pause and the recovery.
 3. **Once per blow.** Each opponent is hit at most once, unless the move is made to hit twice (`rehit`).
 4. **The server decides.** It works out the pose itself and never asks a client, and it never uses `Touched`. It checks eight times a frame, and also the way of the point between two checks, so a fast blade cannot skip through anybody. Lag is taken off on both sides, as before.
@@ -19,6 +19,19 @@ Two rules of the user (30 December 2026): "every attack gets an invisible hitbox
 | Tail, tentacle, neck | several short pieces along it, each as thick as it looks |
 
 Creatures already do this in `CreatureStrikes.touch` and `KeeperAttacks.touch`: pieces along the limb, tested by CombatServer at the frames of the motion. Leviathans do the same with their own pieces. Nobody writes a second system.
+
+## The body that is struck
+One shape for every attack, `HitboxData.Body`, tested with `HitboxData.bodyGap`. It turns with whoever is struck and grows with their size. Arms, weapon, hair and cloak do not count.
+
+| Part | Where (person of ordinary size, 5.1 studs) | Half width |
+|---|---|---|
+| Head | round the face | 0.6 |
+| Chest and hips | from shoulder to shoulder | 0.75 |
+| Legs | both together, down to the ankles | 0.8 |
+
+- **Room for lag: 0.2 studs all round** (`HitboxData.Margin`), about the width of a hand. Positions arrive about 20 times a second, so the true place of somebody who walks aside is always uncertain by a few tenths of a stud. The server already takes the rest of the lag off. It was 0.35, on one wide capsule that stood 1.4 studs above the crown.
+- **Low dash:** only the legs. **Lying:** one flat shape, because the server does not know which way somebody fell.
+- Creatures and leviathans keep their own bodies, and their arms and jaws meet a person as one slim capsule of the same height and width.
 
 ## Pauses between light attacks
 All in frames of 1/60 s.

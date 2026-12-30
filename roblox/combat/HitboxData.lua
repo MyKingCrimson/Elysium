@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: what every attack hits and when: shape, size, contact frames, and the pauses that leave time for a parry. One table for all threads.
 -- Dependencies: none (numbers only). Rules in words: HITBOX-RULES.md.
--- Public: Time, Weapons[weapon], radius(weapon, src), wait(last, now, startup, weapon), startup(row), sight(row), gap(row, next).
+-- Public: Time, Weapons[weapon], Body, Margin, bodyGap(segDist, cf, scale, stance, p0, p1), radius(weapon, src), wait(last, now, startup, weapon), startup(row), sight(row), gap(row, next).
 
 -- A weapon's blow. Frames at 60 a second: travel (into the raised pose), pause (held), active (contact, the only frames that wound), recovery.
 -- src: what wounds (Kinematics.striker): the blade when nil, else a limb; at: how far into the contact frames it lands (nil: the middle).
@@ -55,11 +55,39 @@ HitboxData.Weapons = {
 	},
 } :: { [string]: Weapon }
 
--- half the width of what strikes: a weapon that is not in the table yet counts as a line, as before
+-- What a blow has to reach: somebody of ordinary size, seen from the HumanoidRootPart (feet at -3, crown at 2.1). Arms and weapon do not count.
+export type Part = { from: Vector3, to: Vector3, radius: number }
+local V3 = Vector3.new
+HitboxData.Body = {
+	stand = {
+		{ from = V3(0, 1.4, 0), to = V3(0, 1.5, 0), radius = 0.6 }, -- head
+		{ from = V3(-0.3, 0.2, 0), to = V3(0.3, 0.2, 0), radius = 0.75 }, -- chest and hips
+		{ from = V3(0, -0.8, 0), to = V3(0, -2.2, 0), radius = 0.8 }, -- legs
+	},
+	low = { { from = V3(0, -0.5, 0), to = V3(0, -2.2, 0), radius = 0.8 } }, -- a slide under the blow
+	lying = { { from = V3(0, -1.4, 0), to = V3(0, -2.7, 0), radius = 2.1 } }, -- which way somebody fell is not known to the server
+} :: { [string]: { Part } }
+HitboxData.Margin = 0.2 -- studs added all round: between two reports of a moving body its true place is uncertain by about this much
+
+-- How near the line p0 p1 comes to a body at `cf`; 0 or less: it touches. segDist: Kinematics.segDist.
+function HitboxData.bodyGap(segDist: any, cf: CFrame, scale: number, stance: string, p0: Vector3, p1: Vector3): number
+	local least = math.huge
+	for _, part in HitboxData.Body[stance] do
+		local d = segDist(p0, p1, cf * (part.from * scale), cf * (part.to * scale))
+		least = math.min(least, d - part.radius * scale)
+	end
+	return least - HitboxData.Margin
+end
+
+-- Half the width of what strikes, for the weapons without a style of their own yet: a blade or stick, and the thick heads.
+local PLAIN = 0.15
+local HEADS: { [string]: number } = { Mace = 0.35, Fists = 0 }
+
+-- half the width of what strikes
 function HitboxData.radius(weapon: string?, src: string?): number
 	if src and LIMBS[src] then return HitboxData.Time.Limb end
 	local w = weapon and HitboxData.Weapons[weapon]
-	return if w then w.radius else 0
+	return if w then w.radius else HEADS[weapon or ""] or PLAIN
 end
 
 local function contact(row: Row): number return row.active * (row.at or 0.5) end

@@ -57,7 +57,7 @@ do
 			follow = { RS = { 44, 0, -14 }, RE = { 4, 0, 0 }, RW = { -62, 0, 0 }, W = { -30, 20, 0 }, R = { -8, 0, 0 }, RH = { 46, 0, 0 }, LH = { -28, 0, 0 }, RK = { -50, 0, 0 }, LK = { -8, 0, 0 } },
 		}, { lunge = 3.5, zone = "high", armor = true, rehit = 4, dmg = 0.7, charge = { max = 45, bonus = 0.5 }, knockdown = true }),
 		-- the sun comes over the hill: a rising cut out of the run
-		Sprint = T.move("SunCrest", "sprint", "slash", { 16, 7, 26 }, c(-30, 10, 140, -10, { e0 = 16, cock = -100, aim = 40, tw = 14, lean0 = 8, lean = -6, step = "deep" }), { lunge = 6, zone = "mid", armor = true }),
+		Sprint = T.move("SunCrest", "sprint", "slash", { 16, 7, 26 }, c(-30, 10, 140, -10, { e0 = 16, cock = -100, aim = 6, tw = 14, lean0 = 8, lean = -6, step = "deep" }), { lunge = 6, zone = "mid", armor = true }),
 		-- Meteor
 		Air = T.move("SunMeteor", "air", "slash", { 14, 10, 26 }, T.airborne(c(178, 0, 40, 0, { e0 = 44, aim = -30, tw = 4, lean0 = 20, lean = 38, step = "none" }), LAND), { zone = "head", armor = true, knockdown = true }),
 		-- Corona: the blade circles overhead like a halo, then the ring comes down level

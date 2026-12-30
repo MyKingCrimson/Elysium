@@ -673,11 +673,13 @@ local function animate(name, wdef, set, move, take, final)
 	-- where the fight's own path meets someone straight ahead, the eye has to see it meet him too: a blow that would pass
 	-- in front of him is reached out to his body, at the moment it is nearest (last, because keeping clear of the own body is what often draws the blow back)
 	if final and (armed or move.src == "RFist" or move.src == "LFist") then
+		local HIT = require({ __mod = "HitboxData" })
+		local wide = HIT.radius(w.Name or "", move.src)
 		local function gapTo(pose, D)
 			local base, tip, b = KIN.striker(RIG, pose, wdef, move.src, 0)
 			if not base then return 0 end
 			if old.type == "thrust" and b and b.grip and move.src ~= "Butt" then base = b.grip.Position + b.axis * math.min(0.5, (tip - b.grip.Position).Magnitude) end
-			return KIN.segDist(base, tip, V3(0, -2.7, -D), V3(0, 2.2, -D)) - 1.35, tip
+			return HIT.bodyGap(KIN.segDist, CFrame.new(0, 0, -D), 1, "stand", base, tip) - wide, tip
 		end
 		local far -- the furthest standing body (from its middle, studs) that the path touches
 		for _, D in ipairs({ 3, 3.5, 4 }) do
@@ -687,7 +689,7 @@ local function animate(name, wdef, set, move, take, final)
 				pose.yaw = ya
 				local gap, tip = gapTo(pose, D)
 				-- (as the server: also what the point passes between two looks)
-				if gap <= 0 or last and KIN.segDist(last, tip, V3(0, -2.7, -D), V3(0, 2.2, -D)) <= 1.35 then far = D break end
+				if gap <= 0 or last and HIT.bodyGap(KIN.segDist, CFrame.new(0, 0, -D), 1, "stand", last, tip) <= wide then far = D break end
 				last = tip
 			end
 		end
