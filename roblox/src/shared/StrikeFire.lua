@@ -7,7 +7,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Blade = { a0: Attachment, a1: Attachment, long: number, untilT: number, heat: number, want: number, most: number, smoke: number, leak: number, still: boolean }
+type Blade = { a0: Attachment, a1: Attachment, long: number, untilT: number, heat: number, want: number, most: number, leak: number, still: boolean }
 type Mark = { target: Model, hits: number, last: number, foot: Vector3, normal: Vector3, dry: number, holes: number, touch: any, over: boolean, spent: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
@@ -63,7 +63,7 @@ local function hold(row: any, body: Model, big: boolean)
 	end
 	local base, tip = body:FindFirstChild("TrailBase", true), body:FindFirstChild("TrailTip", true)
 	if not base or not tip or not base:IsA("Attachment") or not tip:IsA("Attachment") then return end
-	local blade: Blade = { a0 = base, a1 = tip, long = math.max(0.5, long(base, tip)), untilT = now + B.Stays, heat = 0, want = B.Heat[1], most = 0, smoke = now, leak = now + 0.2, still = false }
+	local blade: Blade = { a0 = base, a1 = tip, long = math.max(0.5, long(base, tip)), untilT = now + B.Stays, heat = 0, want = B.Heat[1], most = 0, leak = now + 0.2, still = false }
 	blades[body] = blade
 	local coal, edge = kit.takeLink(kit.image("FireBlade"), dull(B.Tint), 0, 0.28, 1), kit.takeLink(kit.image("FireEdge"), B.Tint, if kit.isNight() then 1 else B.Emission, 0.32, 1)
 	local seed = math.random() * 9
@@ -87,11 +87,6 @@ local function hold(row: any, body: Model, big: boolean)
 			edge.beam.Color = ColorSequence.new(B.Cool:Lerp(B.Tint, math.min(1, heat * 1.3)))
 			edge.beam.Transparency = NumberSequence.new(math.clamp(1 - lerp(0.5, 1, heat) * (1 - gone) * (if blade.want <= 0 then heat * 3 else 1), 0, 1))
 			if blade.still or gone > 0 then return true end
-			local quality = kit.host.level()
-			if t >= blade.smoke then
-				blade.smoke = t + B.SmokeEvery[quality]
-				kit.burst(row, { "Wisp" }, p:Lerp(q, 0.15 + 0.8 * math.random()), UP, Vector3.zero, 1, lerp(0.8, 1.2, math.random()))
-			end
 			if t >= blade.leak then
 				-- a lick gets out where it likes, once in a while two at a time
 				blade.leak = t + (if math.random() < 0.3 then 0.04 else lerp(B.LeakEvery[1], B.LeakEvery[2], math.random()) * lerp(1.4, 0.7, heat))
@@ -158,9 +153,9 @@ local function cutLine(row: any, at: Vector3, along: Vector3, size: number)
 	})
 end
 
-local function ash(row: any, count: number, seconds: number, size: number, from: () -> Vector3?, way: Vector3)
+local function ash(row: any, count: number, from0: number, seconds: number, size: number, from: () -> Vector3?, way: Vector3)
 	for i = 1, count do
-		after(row.Hole.AshFrom + seconds * (i - 1) / count, function()
+		after(from0 + seconds * (i - 1) / count, function()
 			local at = from()
 			if not at then return end
 			kit.burst(row, { "Ash" }, at + way * 0.9 + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.1, unit(way + aside(way) * 0.35 * math.random(), UP), Vector3.zero, 1, size * lerp(0.75, 1.25, math.random()))
@@ -168,7 +163,7 @@ local function ash(row: any, count: number, seconds: number, size: number, from:
 	end
 end
 
-local function eat(row: any, m: Mark, info: HitInfo, root: BasePart, along: Vector3, size: number)
+local function eat(row: any, m: Mark, info: HitInfo, root: BasePart, along: Vector3, size: number, big: boolean)
 	local H = row.Hole
 	local limb, near = root, math.huge
 	for _, name in H.Limbs do
@@ -183,7 +178,7 @@ local function eat(row: any, m: Mark, info: HitInfo, root: BasePart, along: Vect
 	local at, x, z = limb.CFrame:PointToObjectSpace(place), limb.CFrame:VectorToObjectSpace(along), limb.CFrame:VectorToObjectSpace(out)
 	local function where(): Vector3? return if limb:IsDescendantOf(workspace) then limb.CFrame:PointToWorldSpace(at) else nil end
 	-- the ash goes the way the blade went, and up
-	ash(row, H.Ash[kit.host.level()] * (if size > 1 then 2 else 1), row.Hole.AshFor, math.min(size, 1.1), where, unit(along * 0.8 - out * 1.1 + UP * 0.3, UP))
+	ash(row, H.Ash[kit.host.level()] * (if big then 2 else 1), if big then row.Power.Wait + 0.1 else H.AshFrom, row.Hole.AshFor, math.min(size, 1.1), where, unit(along * 0.8 - out * 1.1 + UP * 0.3, UP))
 	if m.holes >= H.Most then return end
 	m.holes += 1
 	local link = kit.takeLink(kit.image("FireEaten"), H.Tint, H.Emission, 0.06 + 0.03 * m.holes, 1)
@@ -369,6 +364,10 @@ local function sunder(row: any, info: HitInfo, root: BasePart, m: Mark, along: V
 	shades[s] = s
 	local t0 = os.clock()
 	local struck = false
+	-- in the silence a few loose flakes hang along the line, and nothing else
+	for i = 1, P.Flakes[kit.host.level()] do
+		kit.burst(row, { "Flake" }, middle + flat * (far * (math.random() * 1.5 - 0.75)) + UP * (high + lerp(0.4, 2.2, math.random())), UP, Vector3.zero, 1, lerp(0.7, 1.2, math.random()))
+	end
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
@@ -452,12 +451,17 @@ StrikeFire.element = {
 		local n = math.min(m.hits, 3)
 		local _, along = cutOf(info)
 		cutLine(row, info.position, along, if big then 1.4 else 0.75 + 0.25 * n)
-		eat(row, m, info, root, along, if big then 1.4 else 0.7 + 0.2 * n)
+		eat(row, m, info, root, along, if big then 1.4 else 0.7 + 0.2 * n, big)
 		if big then
 			sunder(row, info, root, m, along, share(row, m.foot, info))
 		else
 			m.dry = math.max(m.dry, row.Dry.Size[n])
-			kit.shine(row, function(): Vector3? return if os.clock() - now < 0.05 then info.position - info.blow else nil end, true)
+			-- its light falls on their whole side and on the grass, further with every hit
+			local G = row.Glow[n]
+			onGround("StrikeGlow", G.Light.Color, if kit.isNight() then 1 else 0.7, 0.8, 0.02, foot, normal, function(t: number): number?
+				return if t < G.Lives then G.Size * lerp(0.8, 1, eased(t / G.Lives)) else nil
+			end, function(t: number): number return 1 - G.Strong * math.min(1, t / 0.04) * (1 - t / G.Lives) end)
+			kit.shine(G, function(): Vector3? return if os.clock() - now < 0.12 then info.position - info.blow else nil end, true)
 			drink(row, info.attacker, info.position, row.Blade.Heat[n + 1], m.hits == 2)
 			m.touch = help.touch("Burn", m.foot, { Size = row.Dry.Size[n] * 0.5, Strength = 0.3 + 0.1 * n, Seconds = 0.6, Id = m }) or m.touch
 		end

@@ -161,7 +161,12 @@ return {
 		},
 		Blade = {
 			Tint = WHITE, Cool = S.Fire, Emission = 0.7, Bright = { 0.9, 2.2 }, Wide = 1.1, Chars = { 0.35, 1 }, Shown = 0.55, Most = 6, Stays = 1.7, Leaves = 0.5, -- Shown = share of the blade the trail of a light cut covers
-			Heat = { 0.25, 0.5, 0.75, 1 }, SmokeEvery = { [0] = 0.5, 0.2, 0.13, 0.09 }, LeakEvery = { 0.1, 0.42 }, -- how hot it is before the first hit, after the first, second, third
+			Heat = { 0.25, 0.5, 0.75, 1 }, LeakEvery = { 0.1, 0.42 }, -- how hot it is before the first hit, after the first, second, third
+		},
+		Glow = { -- what the hot cut lights: first, second, third hit
+			{ Size = 7, Strong = 0.32, Lives = 0.45, Light = { Color = S.Fire:Lerp(S.FireHot, 0.25), Brightness = 5, Range = 14, Fade = 0.35 } },
+			{ Size = 9, Strong = 0.4, Lives = 0.5, Light = { Color = S.Fire:Lerp(S.FireHot, 0.25), Brightness = 6.5, Range = 17, Fade = 0.4 } },
+			{ Size = 11, Strong = 0.48, Lives = 0.55, Light = { Color = S.Fire:Lerp(S.FireHot, 0.25), Brightness = 8, Range = 20, Fade = 0.45 } },
 		},
 		Drink = { Wait = 0.08, For = 0.3, Count = { [0] = 4, 9, 16, 24 } },
 		Line = { Core = WHITE, Glow = S.Fire, Emission = 0.9, Long = 2.6, Wide = 0.2, Holds = 0.08, Life = 0.24 },
@@ -172,7 +177,7 @@ return {
 		},
 		Dry = { Size = { 2.6, 3.8, 5, 8.5 }, Strong = 0.85, Tint = Color3.new(0.82, 0.8, 0.78), Stays = 2.5 },
 		-- the power move. Looks only: the damage is the server's and already done
-		Power = { Wait = 0.44, Race = 0.07, Falls = 0.1, Far = { [0] = 9, 12, 14, 15 }, Behind = 1.3, Wide = 0.42, Strip = 5, Core = WHITE, Glow = S.Fire, Light = { Color = S.Fire:Lerp(S.FireHot, 0.3), Brightness = 6, Range = 22, Fade = 0.15 } },
+		Power = { Flakes = { [0] = 1, 3, 5, 7 }, Wait = 0.44, Race = 0.07, Falls = 0.1, Far = { [0] = 9, 12, 14, 15 }, Behind = 1.3, Wide = 0.42, Strip = 5, Core = WHITE, Glow = S.Fire, Light = { Color = S.Fire:Lerp(S.FireHot, 0.3), Brightness = 6, Range = 22, Fade = 0.15 } },
 		Scar = { Pieces = { [0] = 3, 4, 6, 8 }, Wide = 2.6, Head = 5.5, Picture = 10, Stays = 3.6, Glows = 0.9, Tint = WHITE, Seam = S.Fire:Lerp(S.FireHot, 0.4) },
 		Upward = {
 			Race = 0.13, Foot = 0.42, Own = 0.6, Before = 0.4, Close = 26, Leans = 5, Late = 0.62, LateSize = { 4, 6 },
@@ -186,16 +191,16 @@ return {
 		Pool = { Tint = S.Fire:Lerp(S.FireHot, 0.2), Emission = 0.7, Bright = 0.8, Alpha = 0.58, Size = 18, Rises = 0.24, Lives = 1 }, -- light on the grass
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.2, 0.18, -0.55 }, DarkNight = { -0.05, 0.08, -0.4 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0.03, 0.12, 0.12 }, Tint = Color3.new(1, 0.93, 0.84), AfterFor = 0.4 },
 		Puffs = {
-			Ash = { Asset = "FireAsh", Flipbook = 8, Lit = 0.7, Turn = 180, Life = { 0.7, 1.3 }, Speed = { 16, 26 }, Spread = 20, Drag = 3.2, Rise = 0.6, Size = { 2, 3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Bright = 1.3, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
+			Ash = { Asset = "FireAsh", Flipbook = 8, Lit = 0.7, Turn = 180, Life = { 0.4, 0.7 }, Speed = { 9, 26 }, Spread = 34, Drag = 1.8, Rise = 0.6, Size = { 2, 3 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Bright = 1.3, Colors = { WHITE }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
+			Flake = { Asset = "FireAsh", Flipbook = 8, Lit = 0.6, Turn = 180, Life = { 1, 1.4 }, Speed = { 0, 0.2 }, Spread = 90, Rise = -0.5, Size = { 1.5, 2.2 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Bright = 1.4, Colors = { WHITE }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
 			Fall = { Asset = "FireAsh", Flipbook = 8, Lit = 0.7, Turn = 180, Life = { 1.5, 2.4 }, Speed = { 0.5, 2 }, Spread = 40, Drag = 0.6, Rise = -2.2, Size = { 2.4, 3.6 }, Alpha = { 0, 0 }, Hold = true, Emission = 0, Bright = 1.2, Colors = { WHITE }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
 			Ember = { Asset = "Spark", Squash = 1.5, Life = { 0.15, 0.19 }, Speed = { 23, 27 }, Spread = 4, Size = { 0.3, 0.1 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.4, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
 			Pulled = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.8, Life = { 0.15, 0.19 }, Speed = { 23, 27 }, Spread = 3, Size = { 1.5, 0.7 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Tongue = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.45, Life = { 0.38, 0.5 }, Speed = { 4, 7 }, Spread = 10, Drag = 1, Size = { 2.6, 1.8 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.2, Colors = { WHITE }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
 			Lick = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.3, Life = { 0.16, 0.28 }, Speed = { 1.5, 4 }, Spread = 14, Size = { 1.2, 0.5 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.2, Colors = { WHITE }, ZOffset = 0.4, Count = { [0] = 1, 1, 1, 1 } },
 			Spark = { Asset = "StrikeGlow", Life = { 0.4, 0.9 }, Speed = { 1, 3 }, Spread = 40, Rise = 2.5, Drag = 0.8, Size = { 0.1, 0.03 }, Alpha = { 0, 0.3 }, Emission = 1, Bright = 2.2, Colors = { S.FireHot, S.Fire }, ZOffset = 0.5, Count = { [0] = 0, 1, 1, 2 } },
-			Wisp = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.6, Life = { 0.6, 1.1 }, Speed = { 1, 2.2 }, Spread = 12, Rise = 1.5, Drag = 0.6, Size = { 0.4, 1.5 }, Turn = 60, Alpha = { 0.55, 0.85 }, Emission = 0, Colors = { SOOT, SOOT }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 			Smoke = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.6, Life = { 0.9, 1.6 }, Speed = { 3, 6 }, Spread = 16, Drag = 0.8, Rise = 1.5, Size = { 1.6, 4.2 }, Turn = 60, Alpha = { 0.5, 0.8 }, Emission = 0, Colors = { S.Fire:Lerp(Theme.Color.Bg, 0.6), SOOT, SOOT }, ZOffset = -1.5, Count = { [0] = 0, 1, 1, 1 } },
-			Molten = { Asset = "Spark", Squash = 1, Life = { 0.3, 0.75 }, Speed = { 12, 34 }, Spread = 30, Drag = 3, Rise = -30, Size = { 0.24, 0.05 }, Alpha = { 0, 0.1 }, Emission = 0.7, Bright = 2.4, Velocity = true, Colors = { S.FireCore, S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 1, 2, 3, 4 } },
+			Molten = { Asset = "Spark", Squash = 1.6, Life = { 0.3, 0.75 }, Speed = { 12, 34 }, Spread = 30, Drag = 3, Rise = -30, Size = { 0.12, 0.03 }, Alpha = { 0, 0.1 }, Emission = 0.7, Bright = 2.4, Velocity = true, Colors = { S.FireCore, S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 1, 2, 3, 4 } },
 			Pillar = { Asset = "FirePillar", Flipbook = 4, Upright = true, Life = { 0.62, 0.85 }, Speed = { 0.5, 1.5 }, Spread = 3, Size = { 10, 11 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.15, Bright = 1.15, Colors = { WHITE }, ZOffset = 0, Count = { [0] = 1, 1, 1, 1 } },
 		},
 	},
@@ -1475,7 +1480,7 @@ local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
 
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
-type Blade = { a0: Attachment, a1: Attachment, long: number, untilT: number, heat: number, want: number, most: number, smoke: number, leak: number, still: boolean }
+type Blade = { a0: Attachment, a1: Attachment, long: number, untilT: number, heat: number, want: number, most: number, leak: number, still: boolean }
 type Mark = { target: Model, hits: number, last: number, foot: Vector3, normal: Vector3, dry: number, holes: number, touch: any, over: boolean, spent: boolean }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
@@ -1531,7 +1536,7 @@ local function hold(row: any, body: Model, big: boolean)
 	end
 	local base, tip = body:FindFirstChild("TrailBase", true), body:FindFirstChild("TrailTip", true)
 	if not base or not tip or not base:IsA("Attachment") or not tip:IsA("Attachment") then return end
-	local blade: Blade = { a0 = base, a1 = tip, long = math.max(0.5, long(base, tip)), untilT = now + B.Stays, heat = 0, want = B.Heat[1], most = 0, smoke = now, leak = now + 0.2, still = false }
+	local blade: Blade = { a0 = base, a1 = tip, long = math.max(0.5, long(base, tip)), untilT = now + B.Stays, heat = 0, want = B.Heat[1], most = 0, leak = now + 0.2, still = false }
 	blades[body] = blade
 	local coal, edge = kit.takeLink(kit.image("FireBlade"), dull(B.Tint), 0, 0.28, 1), kit.takeLink(kit.image("FireEdge"), B.Tint, if kit.isNight() then 1 else B.Emission, 0.32, 1)
 	local seed = math.random() * 9
@@ -1555,11 +1560,6 @@ local function hold(row: any, body: Model, big: boolean)
 			edge.beam.Color = ColorSequence.new(B.Cool:Lerp(B.Tint, math.min(1, heat * 1.3)))
 			edge.beam.Transparency = NumberSequence.new(math.clamp(1 - lerp(0.5, 1, heat) * (1 - gone) * (if blade.want <= 0 then heat * 3 else 1), 0, 1))
 			if blade.still or gone > 0 then return true end
-			local quality = kit.host.level()
-			if t >= blade.smoke then
-				blade.smoke = t + B.SmokeEvery[quality]
-				kit.burst(row, { "Wisp" }, p:Lerp(q, 0.15 + 0.8 * math.random()), UP, Vector3.zero, 1, lerp(0.8, 1.2, math.random()))
-			end
 			if t >= blade.leak then
 				-- a lick gets out where it likes, once in a while two at a time
 				blade.leak = t + (if math.random() < 0.3 then 0.04 else lerp(B.LeakEvery[1], B.LeakEvery[2], math.random()) * lerp(1.4, 0.7, heat))
@@ -1626,9 +1626,9 @@ local function cutLine(row: any, at: Vector3, along: Vector3, size: number)
 	})
 end
 
-local function ash(row: any, count: number, seconds: number, size: number, from: () -> Vector3?, way: Vector3)
+local function ash(row: any, count: number, from0: number, seconds: number, size: number, from: () -> Vector3?, way: Vector3)
 	for i = 1, count do
-		after(row.Hole.AshFrom + seconds * (i - 1) / count, function()
+		after(from0 + seconds * (i - 1) / count, function()
 			local at = from()
 			if not at then return end
 			kit.burst(row, { "Ash" }, at + way * 0.9 + Vector3.new(math.random() - 0.5, math.random() - 0.5, math.random() - 0.5) * 1.1, unit(way + aside(way) * 0.35 * math.random(), UP), Vector3.zero, 1, size * lerp(0.75, 1.25, math.random()))
@@ -1636,7 +1636,7 @@ local function ash(row: any, count: number, seconds: number, size: number, from:
 	end
 end
 
-local function eat(row: any, m: Mark, info: HitInfo, root: BasePart, along: Vector3, size: number)
+local function eat(row: any, m: Mark, info: HitInfo, root: BasePart, along: Vector3, size: number, big: boolean)
 	local H = row.Hole
 	local limb, near = root, math.huge
 	for _, name in H.Limbs do
@@ -1651,7 +1651,7 @@ local function eat(row: any, m: Mark, info: HitInfo, root: BasePart, along: Vect
 	local at, x, z = limb.CFrame:PointToObjectSpace(place), limb.CFrame:VectorToObjectSpace(along), limb.CFrame:VectorToObjectSpace(out)
 	local function where(): Vector3? return if limb:IsDescendantOf(workspace) then limb.CFrame:PointToWorldSpace(at) else nil end
 	-- the ash goes the way the blade went, and up
-	ash(row, H.Ash[kit.host.level()] * (if size > 1 then 2 else 1), row.Hole.AshFor, math.min(size, 1.1), where, unit(along * 0.8 - out * 1.1 + UP * 0.3, UP))
+	ash(row, H.Ash[kit.host.level()] * (if big then 2 else 1), if big then row.Power.Wait + 0.1 else H.AshFrom, row.Hole.AshFor, math.min(size, 1.1), where, unit(along * 0.8 - out * 1.1 + UP * 0.3, UP))
 	if m.holes >= H.Most then return end
 	m.holes += 1
 	local link = kit.takeLink(kit.image("FireEaten"), H.Tint, H.Emission, 0.06 + 0.03 * m.holes, 1)
@@ -1837,6 +1837,10 @@ local function sunder(row: any, info: HitInfo, root: BasePart, m: Mark, along: V
 	shades[s] = s
 	local t0 = os.clock()
 	local struck = false
+	-- in the silence a few loose flakes hang along the line, and nothing else
+	for i = 1, P.Flakes[kit.host.level()] do
+		kit.burst(row, { "Flake" }, middle + flat * (far * (math.random() * 1.5 - 0.75)) + UP * (high + lerp(0.4, 2.2, math.random())), UP, Vector3.zero, 1, lerp(0.7, 1.2, math.random()))
+	end
 	kit.host.run({
 		step = function(now: number): boolean
 			local t = now - t0
@@ -1920,12 +1924,17 @@ StrikeFire.element = {
 		local n = math.min(m.hits, 3)
 		local _, along = cutOf(info)
 		cutLine(row, info.position, along, if big then 1.4 else 0.75 + 0.25 * n)
-		eat(row, m, info, root, along, if big then 1.4 else 0.7 + 0.2 * n)
+		eat(row, m, info, root, along, if big then 1.4 else 0.7 + 0.2 * n, big)
 		if big then
 			sunder(row, info, root, m, along, share(row, m.foot, info))
 		else
 			m.dry = math.max(m.dry, row.Dry.Size[n])
-			kit.shine(row, function(): Vector3? return if os.clock() - now < 0.05 then info.position - info.blow else nil end, true)
+			-- its light falls on their whole side and on the grass, further with every hit
+			local G = row.Glow[n]
+			onGround("StrikeGlow", G.Light.Color, if kit.isNight() then 1 else 0.7, 0.8, 0.02, foot, normal, function(t: number): number?
+				return if t < G.Lives then G.Size * lerp(0.8, 1, eased(t / G.Lives)) else nil
+			end, function(t: number): number return 1 - G.Strong * math.min(1, t / 0.04) * (1 - t / G.Lives) end)
+			kit.shine(G, function(): Vector3? return if os.clock() - now < 0.12 then info.position - info.blow else nil end, true)
 			drink(row, info.attacker, info.position, row.Blade.Heat[n + 1], m.hits == 2)
 			m.touch = help.touch("Burn", m.foot, { Size = row.Dry.Size[n] * 0.5, Strength = 0.3 + 0.1 * n, Seconds = 0.6, Id = m }) or m.touch
 		end
