@@ -52,7 +52,7 @@ return {
 	-- The fire as a heavy strike (owner, Dec 30: "the same treatment for all other strikes"): StrikeFire draws it.
 	fireHeavy = {
 		Name = "Fire", Element = "FireHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "FireTongue", "FireBurst", "FireBand", "FireRim", "FireChar", "FireVeins", "StormSmoke" },
+		Needs = { "FireTongue", "FireBurst", "FireBand", "FireRim", "FireChar", "FireVeins", "FireRope", "StormSmoke" },
 		Cut = { Body = S.FireCore, Rim = S.FireHot, Linger = { 0.14, 0.18 }, Width = 0.34, Emission = 0.5 },
 		Light = { Color = S.Fire:Lerp(S.FireHot, 0.55), Brightness = 3, Day = 0.7, Range = 24, Fade = 0.7 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- fires at once
@@ -73,19 +73,30 @@ return {
 		Wound = { Most = 3, Long = 0.95, Wide = 0.3, Tint = S.FireHot, Char = S.FireDeep:Lerp(Theme.Color.Bg, 0.85), Emission = 0.8, Bright = 2.2, Glows = 0.9, Cools = 1.6 },
 		Limbs = { "UpperTorso", "LowerTorso", "RightUpperArm", "LeftUpperArm", "RightUpperLeg", "LeftUpperLeg", "RightLowerLeg", "LeftLowerLeg", "UpperTorso", "RightLowerArm", "LeftLowerArm" },
 		Eats = 2.4, Body = { [0] = 6, 12, 18, 24 }, Own = 0.4, OwnSize = 0.6, Heat = { 0.6, 0.8, 1 }, Starve = 1, Cool = 0.75, Feast = 1.35, -- studs per second it eats from a wound over the body; flames per second there at full heat; seconds after the last hit it starts to starve
+		-- nobody controls it: flames that leap from the wound, catch where they land and run on; its own wind
+		Gust = { Every = { 0.16, 0.5 }, Force = { 6, 17 }, Calm = 0.25 },
+		Leap = {
+			Most = { [0] = 1, 3, 5, 7 }, Pieces = { [0] = 4, 5, 6, 7 }, PerHit = { [0] = 1, 1, 2, 3 }, Tint = WHITE, Day = 0.12, Night = 0.3, Bright = 1.1, Z = 0.2,
+			Wide = 2.3, Picture = 7.5, Flow = 1.6, Writhe = 0.85, Lets = 0.38, Drags = 0.55, -- studs one length of the picture covers; how far it swings on its way; share of the flight after which its tail lets go, share it needs longer than the head
+			Out = { 4, 6.5 }, Far = { 7, 12 }, High = { 2.4, 4.4 }, Over = { 4.5, 9 }, Big = 1.35, Flight = { 0.26, 0.42 }, Skip = { 2, 4 }, Again = 0.5, Shuns = 0.25, -- studs it leaps after a hit and after a power move, how high; seconds; its second leap; how likely that is; it never goes toward the one who struck
+		},
+		Loose = { [0] = 2, 3, 5, 7 },
+		Patch = { Most = { [0] = 2, 4, 6, 8 }, Wide = { 0.7, 1.3 }, Lives = { 0.35, 0.7 } },
+		Runner = { Share = 0.7, Speed = 13, Long = { 2, 5.5 }, Wild = 90, Balks = 5, Every = 0.55 },
+		Spot = { Most = { [0] = 2, 5, 9, 14 }, Stays = 2.6 },
 		-- the ground
-		Foot = 0.3, Rejoin = 6, Clear = 2.4,
-		Reach = { 1.2, 1.9, 2.6, 8 }, PerHit = 0.08, Pace = { 5, 2.6 }, -- studs eaten after the first, second, third hit, a power move (a longer combo feeds it more); how fast it gets there
+		Foot = 0.37, Rejoin = 6, Clear = 2.4,
+		Reach = { 1.2, 1.9, 2.6, 6 }, PerHit = 0.08, Pace = { 5, 2.6 }, -- studs eaten after the first, second, third hit, a power move (a longer combo feeds it more); how fast it gets there
 		Edge = { Count = { [0] = 8, 14, 22, 30 }, Again = { 0.3, 0.44 }, Low = 0.75, Before = 0.42, Full = 0.55, Dies = 0.6 },
 		Ground = { Picture = 1.25, Tint = WHITE, CharAlpha = 0.08, Embers = 1, CharFrom = 0, VeinsFrom = 1, Bright = 1.15, Stays = 3.2, Under = 0 }, -- Picture = its edge lies at 0.8 of the picture; Under = how far toward the eye it is drawn: below 0 it sinks into the ground, and the flames on it must stay well above it (0.8) or the two swap places from frame to frame
 		AshEvery = { [0] = 0.4, 0.12, 0.07, 0.05 },
 		-- the power move: it draws in its breath, then it feeds. Looks only: the damage is the server's and already done
-		Power = { Wait = 0.44, Hush = 0.35, Drawn = { [0] = 4, 10, 18, 26 }, Coal = S.Fire:Lerp(S.FireHot, 0.5), CoalHot = S.FireCore, CoalSize = 2.1, Past = 1.15 },
-		Thrown = { [0] = 3, 4, 6, 8 }, Tower = { [0] = 1, 3, 5, 5 }, WaveRing = { [0] = 0, 6, 10, 14 }, Plume = { [0] = 0, 2, 4, 6 },
+		Power = { Wait = 0.46, Hush = 0.36, Back = 0.2, Drawn = { [0] = 4, 10, 18, 26 }, Coal = S.Fire:Lerp(S.FireHot, 0.5), CoalHot = S.FireCore, CoalSize = 2.1, Past = 1.15 },
+		Thrown = { [0] = 3, 4, 6, 8 }, Tower = { [0] = 1, 3, 5, 5 }, Plume = { [0] = 0, 2, 4, 6 },
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.09, 0.12, -0.15 }, DarkNight = { -0.02, 0.04, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0.03, 0.12, 0.12 }, Tint = Color3.new(1, 0.93, 0.84), AfterFor = 0.35 },
 		Puffs = {
 			Bite = { Asset = "FireBurst", Flipbook = 8, Life = { 0.34, 0.4 }, Speed = { 0, 0.5 }, Spread = 0, Turn = 180, Size = { 3.6, 4.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.1, Bright = 1.1, Colors = { WHITE }, ZOffset = -0.6, Count = { [0] = 1, 1, 1, 1 } },
-			Bloom = { Asset = "FireBurst", Flipbook = 8, Life = { 0.62, 0.66 }, Speed = { 1.5, 2 }, Spread = 0, Turn = 14, Size = { 11, 15 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -2, Count = { [0] = 1, 1, 1, 1 } },
+			Bloom = { Asset = "FireBurst", Flipbook = 8, Life = { 0.46, 0.5 }, Speed = { 1.5, 2 }, Spread = 0, Turn = 14, Size = { 9, 12 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -2, Count = { [0] = 1, 1, 1, 1 } },
 			Driven = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.35, Life = { 0.26, 0.38 }, Speed = { 7, 12 }, Spread = 6, Drag = 5, Size = { 2.6, 3.2 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Thrown = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.1, Life = { 0.36, 0.7 }, Speed = { 12, 20 }, Spread = 6, Drag = 4, Size = { 4.6, 5.6 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -1.2, Count = { [0] = 1, 1, 1, 1 } },
 			Tower = { Asset = "FireTongue", Flipbook = 8, Upright = true, Life = { 0.6, 0.85 }, Speed = { 1, 2 }, Spread = 4, Size = { 9, 10.5 }, Squash = 0.25, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -1.5, Count = { [0] = 1, 1, 1, 1 } },
@@ -95,11 +106,11 @@ return {
 			Loose = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.7, Life = { 0.24, 0.38 }, Speed = { 2, 4.5 }, Spread = 16, Rise = 5, Drag = 2, Size = { 1.2, 0.7 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Pulled = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.7, Life = { 0.18, 0.22 }, Speed = { 23, 27 }, Spread = 3, Size = { 1.9, 1 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Drawn = { Asset = "Spark", Squash = 1.6, Life = { 0.18, 0.22 }, Speed = { 23, 27 }, Spread = 3, Size = { 0.34, 0.12 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.2, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
+			Shed = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.3, Life = { 0.2, 0.34 }, Speed = { 1, 5 }, Spread = 40, Rise = 4, Drag = 2, Size = { 1.5, 0.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 0, 1, 1, 1 } }, -- off the head of a flame that leaps
 			Molten = { Asset = "Spark", Squash = 1.7, Life = { 0.3, 0.75 }, Speed = { 12, 40 }, Spread = 48, Drag = 4, Rise = -34, Size = { 0.26, 0.05 }, Alpha = { 0, 0.1 }, Emission = 0.7, Bright = 2.4, Velocity = true, Colors = { S.FireCore, S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 4, 8, 14, 20 } },
 			Fly = { Asset = "StrikeGlow", Life = { 0.7, 1.4 }, Speed = { 1.5, 4.5 }, Spread = 35, Rise = 2.5, Drag = 0.8, Size = { 0.11, 0.03 }, Alpha = { 0, 0.3 }, Emission = 1, Bright = 2.2, Colors = { S.FireHot, S.Fire }, ZOffset = 0.5, Count = { [0] = 0, 1, 1, 1 } },
 			Ash = { Asset = "StrikeGlow", Life = { 1.2, 2.2 }, Speed = { 0.8, 2.2 }, Spread = 30, Rise = 0.5, Size = { 0.13, 0.08 }, Squash = 0.8, Turn = 180, Alpha = { 0.1, 0.5 }, Emission = 0, Colors = { S.FireDeep:Lerp(Theme.Color.Bg, 0.8) }, ZOffset = 0.2, Count = { [0] = 0, 1, 1, 1 } },
 			Smoke = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.6, Life = { 0.9, 1.5 }, Speed = { 2.5, 4.5 }, Spread = 16, Drag = 0.8, Rise = 1.5, Size = { 1, 2.8 }, Turn = 60, Alpha = { 0.55, 0.8 }, Emission = 0, Colors = { S.Fire:Lerp(Theme.Color.Bg, 0.6), SOOT, SOOT }, ZOffset = -1.5, Count = { [0] = 0, 1, 1, 1 } },
-			Wave = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.7, Life = { 0.4, 0.7 }, Speed = { 20, 32 }, Spread = 6, Drag = 4.2, Rise = 1, Size = { 0.9, 2.3 }, Squash = 0.6, Velocity = true, Alpha = { 0.6, 0.8 }, Emission = 0, Colors = { S.Fire:Lerp(SOOT, 0.5), SOOT, SOOT }, ZOffset = 0, Count = { [0] = 0, 1, 1, 1 } },
 		},
 	},
 

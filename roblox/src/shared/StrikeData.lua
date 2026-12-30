@@ -61,7 +61,8 @@ local StrikeData = {
 		FireBand = 0, -- [fire_band.png] flames dragged behind the blade, tiles along it
 		FireRim = 0, -- [fire_rim.png] the burning edge on the ground
 		FireChar = 0, -- [fire_char.png] burnt ground inside it
-		FireVeins = 0, -- [fire_veins.png] embers in its cracks
+		FireRope = 0, -- [fire_rope.png] a flame that leaps, licks torn back on both sides, tiles along it
+		FireVeins = 0, -- [fire_veins.png] embers in the ash
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 

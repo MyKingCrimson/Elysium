@@ -1,8 +1,8 @@
 """Pictures of the heavy fire strike (StrikeFire.lua), simulated: a gas that burns, rises and tears. In their own colours, because a
 particle has one tint and a flame has four tones. Never dark red (owner: no blood), no round feet, no pair of legs.
 out/heavy: fire_tongue (8x8, a lick torn off upward), fire_burst (8x8, a blaze that opens and is eaten from inside), fire_band (tiles
-along the cut), fire_rim (the burning edge on the ground), fire_char (what it leaves), fire_veins (embers in the cracks).
-python3 fire_textures.py [tongue burst band rim char veins]"""
+along the cut), fire_rim (the burning edge on the ground), fire_char (what it leaves), fire_veins (embers in the ash), fire_rope (a flame that leaps, tiles).
+python3 fire_textures.py [tongue burst band rim char veins rope]"""
 import sys
 import numpy as np
 from PIL import Image
@@ -102,12 +102,16 @@ def tongue():
             # the air goes up with it and closes in over it: that is what draws a flame to a point
             up = 1 - g.y / n
             g.t = nd.map_coordinates(g.t, [g.y + 0.8 + 0.9 * up, n / 2 + (g.x - n / 2) * (1 + 0.003 + 0.011 * up)], order=3, mode='constant')
-        if i >= 0:
+            # the pointed part of its life: from 24 on, two pictures for every three small steps
+            if (i - 24) * 3 + s < 0 or len(frames) >= 64 or ((i - 24) * 3 + s) % 3 == 2: continue
+            v, now = g.y / n, i + s / 3
             low = 0.3 * noise((n, n), 7, 3)
-            v = g.y / n
             top = 0.8 * smooth(0.42, 0.02, v) ** 1.4 # it is burnt out before the edge of its picture
-            left = 0.75 * smooth(40, 62, i) + 0.5 * smooth(0.93 - 0.75 * smooth(38, 60, i), 1.05 - 0.75 * smooth(38, 60, i), v + 0.12 * low)
-            frames.append(np.clip(g.t - top - left, 0, 1.2) * smooth(0.97, 0.83, v + 0.04 * low))
+            eaten = 0.75 * smooth(40, 58, now)
+            left = 0.75 * smooth(42, 56, now) + 0.5 * smooth(0.93 - eaten, 1.05 - eaten, v + 0.12 * low)
+            # its foot is no straight edge: round, and eaten into by small bites that wander
+            foot = v + 0.9 * (g.x / n - 0.5) ** 2 / 0.16 * 0.32 + 0.045 * np.roll(noise((n, n), 9, 50, True), -2 * len(frames), 0) * smooth(0.6, 0.85, v)
+            frames.append(np.clip(g.t - top - left - 0.9 * smooth(0.8, 0.97, foot), 0, 1.2) * smooth(1, 0.94, v))
     sheet(frames, 'fire_tongue.png')
 
 
@@ -148,7 +152,7 @@ def warp(shape, seed, scale, amount):
 
 
 def band():
-    """The flames a cut drags behind it: the top edge is the blade's way, licks hang back from it. Tiles along x."""
+    """The flames a cut drags behind it: the top edge is the blade's way, licks hang back from it. Drawn along x, saved upright, tiles."""
     h, w = 256, 1024
     y, x = np.mgrid[0:h, 0:w].astype(float)
     v = y / h
@@ -168,7 +172,31 @@ def band():
     t += 0.13 * noise((h, w), (5, 14), 12, True) * smooth(0.02, 0.2, v) * smooth(0.1, 0.4, t)
     t *= smooth(0, 0.03, v)
     rgb, a = paint(t, 0.2)
-    save('fire_band.png', rgb, a * smooth(1, 0.94, v))
+    a = a * smooth(1, 0.94, v)
+    save('fire_band.png', np.rot90(rgb, -1), np.rot90(a, -1)) # upright: the blade's way on the right, the newest end at the foot
+
+
+def rope():
+    """A flame that leaps: a hot core with licks torn back on both sides. Drawn along x, saved upright, tiles."""
+    h, w = 256, 1024
+    y, x = np.mgrid[0:h, 0:w].astype(float)
+    c = h / 2 + 16 * np.sin(x / w * 4 * np.pi) + 9 * np.sin(x / w * 10 * np.pi + 1)
+    v = np.abs(y - c) / (h / 2)
+    r = np.random.default_rng(33)
+    t = 1.1 * (1 - (v / 0.3) ** 2)
+    for k in range(74):
+        at, long, wide, side = r.uniform(0, w), 0.2 + 0.72 * r.uniform(0, 1) ** 1.6, r.uniform(16, 44), r.choice([-1, 1])
+        lean = 230 * v ** 1.3 + 12 * np.sin(v * 9 + k)
+        off = (x - at + lean + w / 2) % w - w / 2
+        u = np.clip(v / long, 0, 1.3)
+        t = np.maximum(t, (1.05 - 0.62 * u) * (1 - (off / (wide * np.clip(1 - u, 0.001, 1) ** 0.8 + 1)) ** 2) * (u < 1) * ((y - c) * side > -4))
+    wy, wx = warp((h, w), 5, 16, 8)
+    wy2, wx2 = warp((h, w), 9, 5, 2.5)
+    t = nd.map_coordinates(np.clip(t, 0, 1.2), [np.clip(wy + wy2 - y, 0, h - 1), wx + wx2 - x], order=1, mode='grid-wrap')
+    t += 0.13 * noise((h, w), (5, 14), 12, True) * smooth(0.1, 0.4, t)
+    rgb, a = paint(t, 0.2)
+    a = a * smooth(1, 0.93, np.abs(y - h / 2) / (h / 2))
+    save('fire_rope.png', np.rot90(rgb, -1), np.rot90(a, -1)) # a beam runs down its picture: the head is at the foot
 
 
 def ring_heat(n, seed, r0, rough):
@@ -247,5 +275,5 @@ def veins():
 
 
 if __name__ == '__main__':
-    for w in sys.argv[1:] or ['tongue', 'burst', 'band', 'rim', 'char', 'veins']:
+    for w in sys.argv[1:] or ['tongue', 'burst', 'band', 'rim', 'char', 'veins', 'rope']:
         globals()[w]()

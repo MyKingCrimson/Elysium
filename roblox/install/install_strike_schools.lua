@@ -149,7 +149,7 @@ return {
 	-- The fire as a heavy strike (owner, Dec 30: "the same treatment for all other strikes"): StrikeFire draws it.
 	fireHeavy = {
 		Name = "Fire", Element = "FireHeavy", OwnHit = true, NoSparks = true, NoDust = true, BigFrom = BigFrom,
-		Needs = { "FireTongue", "FireBurst", "FireBand", "FireRim", "FireChar", "FireVeins", "StormSmoke" },
+		Needs = { "FireTongue", "FireBurst", "FireBand", "FireRim", "FireChar", "FireVeins", "FireRope", "StormSmoke" },
 		Cut = { Body = S.FireCore, Rim = S.FireHot, Linger = { 0.14, 0.18 }, Width = 0.34, Emission = 0.5 },
 		Light = { Color = S.Fire:Lerp(S.FireHot, 0.55), Brightness = 3, Day = 0.7, Range = 24, Fade = 0.7 },
 		Along = 1, Cap = { [0] = 1, 2, 3, 4 }, -- fires at once
@@ -170,19 +170,30 @@ return {
 		Wound = { Most = 3, Long = 0.95, Wide = 0.3, Tint = S.FireHot, Char = S.FireDeep:Lerp(Theme.Color.Bg, 0.85), Emission = 0.8, Bright = 2.2, Glows = 0.9, Cools = 1.6 },
 		Limbs = { "UpperTorso", "LowerTorso", "RightUpperArm", "LeftUpperArm", "RightUpperLeg", "LeftUpperLeg", "RightLowerLeg", "LeftLowerLeg", "UpperTorso", "RightLowerArm", "LeftLowerArm" },
 		Eats = 2.4, Body = { [0] = 6, 12, 18, 24 }, Own = 0.4, OwnSize = 0.6, Heat = { 0.6, 0.8, 1 }, Starve = 1, Cool = 0.75, Feast = 1.35, -- studs per second it eats from a wound over the body; flames per second there at full heat; seconds after the last hit it starts to starve
+		-- nobody controls it: flames that leap from the wound, catch where they land and run on; its own wind
+		Gust = { Every = { 0.16, 0.5 }, Force = { 6, 17 }, Calm = 0.25 },
+		Leap = {
+			Most = { [0] = 1, 3, 5, 7 }, Pieces = { [0] = 4, 5, 6, 7 }, PerHit = { [0] = 1, 1, 2, 3 }, Tint = WHITE, Day = 0.12, Night = 0.3, Bright = 1.1, Z = 0.2,
+			Wide = 2.3, Picture = 7.5, Flow = 1.6, Writhe = 0.85, Lets = 0.38, Drags = 0.55, -- studs one length of the picture covers; how far it swings on its way; share of the flight after which its tail lets go, share it needs longer than the head
+			Out = { 4, 6.5 }, Far = { 7, 12 }, High = { 2.4, 4.4 }, Over = { 4.5, 9 }, Big = 1.35, Flight = { 0.26, 0.42 }, Skip = { 2, 4 }, Again = 0.5, Shuns = 0.25, -- studs it leaps after a hit and after a power move, how high; seconds; its second leap; how likely that is; it never goes toward the one who struck
+		},
+		Loose = { [0] = 2, 3, 5, 7 },
+		Patch = { Most = { [0] = 2, 4, 6, 8 }, Wide = { 0.7, 1.3 }, Lives = { 0.35, 0.7 } },
+		Runner = { Share = 0.7, Speed = 13, Long = { 2, 5.5 }, Wild = 90, Balks = 5, Every = 0.55 },
+		Spot = { Most = { [0] = 2, 5, 9, 14 }, Stays = 2.6 },
 		-- the ground
-		Foot = 0.3, Rejoin = 6, Clear = 2.4,
-		Reach = { 1.2, 1.9, 2.6, 8 }, PerHit = 0.08, Pace = { 5, 2.6 }, -- studs eaten after the first, second, third hit, a power move (a longer combo feeds it more); how fast it gets there
+		Foot = 0.37, Rejoin = 6, Clear = 2.4,
+		Reach = { 1.2, 1.9, 2.6, 6 }, PerHit = 0.08, Pace = { 5, 2.6 }, -- studs eaten after the first, second, third hit, a power move (a longer combo feeds it more); how fast it gets there
 		Edge = { Count = { [0] = 8, 14, 22, 30 }, Again = { 0.3, 0.44 }, Low = 0.75, Before = 0.42, Full = 0.55, Dies = 0.6 },
 		Ground = { Picture = 1.25, Tint = WHITE, CharAlpha = 0.08, Embers = 1, CharFrom = 0, VeinsFrom = 1, Bright = 1.15, Stays = 3.2, Under = 0 }, -- Picture = its edge lies at 0.8 of the picture; Under = how far toward the eye it is drawn: below 0 it sinks into the ground, and the flames on it must stay well above it (0.8) or the two swap places from frame to frame
 		AshEvery = { [0] = 0.4, 0.12, 0.07, 0.05 },
 		-- the power move: it draws in its breath, then it feeds. Looks only: the damage is the server's and already done
-		Power = { Wait = 0.44, Hush = 0.35, Drawn = { [0] = 4, 10, 18, 26 }, Coal = S.Fire:Lerp(S.FireHot, 0.5), CoalHot = S.FireCore, CoalSize = 2.1, Past = 1.15 },
-		Thrown = { [0] = 3, 4, 6, 8 }, Tower = { [0] = 1, 3, 5, 5 }, WaveRing = { [0] = 0, 6, 10, 14 }, Plume = { [0] = 0, 2, 4, 6 },
+		Power = { Wait = 0.46, Hush = 0.36, Back = 0.2, Drawn = { [0] = 4, 10, 18, 26 }, Coal = S.Fire:Lerp(S.FireHot, 0.5), CoalHot = S.FireCore, CoalSize = 2.1, Past = 1.15 },
+		Thrown = { [0] = 3, 4, 6, 8 }, Tower = { [0] = 1, 3, 5, 5 }, Plume = { [0] = 0, 2, 4, 6 },
 		Screen = { From = 1, Near = 35, Far = 70, Dark = { -0.09, 0.12, -0.15 }, DarkNight = { -0.02, 0.04, -0.1 }, Hard = { 0, 0, 0 }, HardNight = { 0, 0, 0 }, After = { 0.03, 0.12, 0.12 }, Tint = Color3.new(1, 0.93, 0.84), AfterFor = 0.35 },
 		Puffs = {
 			Bite = { Asset = "FireBurst", Flipbook = 8, Life = { 0.34, 0.4 }, Speed = { 0, 0.5 }, Spread = 0, Turn = 180, Size = { 3.6, 4.4 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.1, Bright = 1.1, Colors = { WHITE }, ZOffset = -0.6, Count = { [0] = 1, 1, 1, 1 } },
-			Bloom = { Asset = "FireBurst", Flipbook = 8, Life = { 0.62, 0.66 }, Speed = { 1.5, 2 }, Spread = 0, Turn = 14, Size = { 11, 15 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -2, Count = { [0] = 1, 1, 1, 1 } },
+			Bloom = { Asset = "FireBurst", Flipbook = 8, Life = { 0.46, 0.5 }, Speed = { 1.5, 2 }, Spread = 0, Turn = 14, Size = { 9, 12 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -2, Count = { [0] = 1, 1, 1, 1 } },
 			Driven = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.35, Life = { 0.26, 0.38 }, Speed = { 7, 12 }, Spread = 6, Drag = 5, Size = { 2.6, 3.2 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Thrown = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.1, Life = { 0.36, 0.7 }, Speed = { 12, 20 }, Spread = 6, Drag = 4, Size = { 4.6, 5.6 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -1.2, Count = { [0] = 1, 1, 1, 1 } },
 			Tower = { Asset = "FireTongue", Flipbook = 8, Upright = true, Life = { 0.6, 0.85 }, Speed = { 1, 2 }, Spread = 4, Size = { 9, 10.5 }, Squash = 0.25, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = -1.5, Count = { [0] = 1, 1, 1, 1 } },
@@ -192,11 +203,11 @@ return {
 			Loose = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.7, Life = { 0.24, 0.38 }, Speed = { 2, 4.5 }, Spread = 16, Rise = 5, Drag = 2, Size = { 1.2, 0.7 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Pulled = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.7, Life = { 0.18, 0.22 }, Speed = { 23, 27 }, Spread = 3, Size = { 1.9, 1 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 1, 1, 1, 1 } },
 			Drawn = { Asset = "Spark", Squash = 1.6, Life = { 0.18, 0.22 }, Speed = { 23, 27 }, Spread = 3, Size = { 0.34, 0.12 }, Alpha = { 0, 0 }, Emission = 0.8, Bright = 2.2, Velocity = true, Colors = { S.Fire, S.FireHot }, ZOffset = 0.5, Count = { [0] = 1, 1, 1, 1 } },
+			Shed = { Asset = "FireTongue", Flipbook = 8, Velocity = true, Squash = 0.3, Life = { 0.2, 0.34 }, Speed = { 1, 5 }, Spread = 40, Rise = 4, Drag = 2, Size = { 1.5, 0.9 }, Alpha = { 0, 0 }, Hold = true, Emission = 0.12, Bright = 1.1, Colors = { WHITE }, ZOffset = 0.3, Count = { [0] = 0, 1, 1, 1 } }, -- off the head of a flame that leaps
 			Molten = { Asset = "Spark", Squash = 1.7, Life = { 0.3, 0.75 }, Speed = { 12, 40 }, Spread = 48, Drag = 4, Rise = -34, Size = { 0.26, 0.05 }, Alpha = { 0, 0.1 }, Emission = 0.7, Bright = 2.4, Velocity = true, Colors = { S.FireCore, S.FireHot, S.Fire }, ZOffset = 1, Count = { [0] = 4, 8, 14, 20 } },
 			Fly = { Asset = "StrikeGlow", Life = { 0.7, 1.4 }, Speed = { 1.5, 4.5 }, Spread = 35, Rise = 2.5, Drag = 0.8, Size = { 0.11, 0.03 }, Alpha = { 0, 0.3 }, Emission = 1, Bright = 2.2, Colors = { S.FireHot, S.Fire }, ZOffset = 0.5, Count = { [0] = 0, 1, 1, 1 } },
 			Ash = { Asset = "StrikeGlow", Life = { 1.2, 2.2 }, Speed = { 0.8, 2.2 }, Spread = 30, Rise = 0.5, Size = { 0.13, 0.08 }, Squash = 0.8, Turn = 180, Alpha = { 0.1, 0.5 }, Emission = 0, Colors = { S.FireDeep:Lerp(Theme.Color.Bg, 0.8) }, ZOffset = 0.2, Count = { [0] = 0, 1, 1, 1 } },
 			Smoke = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.6, Life = { 0.9, 1.5 }, Speed = { 2.5, 4.5 }, Spread = 16, Drag = 0.8, Rise = 1.5, Size = { 1, 2.8 }, Turn = 60, Alpha = { 0.55, 0.8 }, Emission = 0, Colors = { S.Fire:Lerp(Theme.Color.Bg, 0.6), SOOT, SOOT }, ZOffset = -1.5, Count = { [0] = 0, 1, 1, 1 } },
-			Wave = { Asset = "StormSmoke", Flipbook = 4, Lit = 0.7, Life = { 0.4, 0.7 }, Speed = { 20, 32 }, Spread = 6, Drag = 4.2, Rise = 1, Size = { 0.9, 2.3 }, Squash = 0.6, Velocity = true, Alpha = { 0.6, 0.8 }, Emission = 0, Colors = { S.Fire:Lerp(SOOT, 0.5), SOOT, SOOT }, ZOffset = 0, Count = { [0] = 0, 1, 1, 1 } },
 		},
 	},
 
@@ -1467,7 +1478,7 @@ return StrikeStorm
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.StrikeFire', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the fire strike as a heavy one (client): fire is a hunger. It takes hold where the blade went in and eats its way over the victim from hit to hit; before the power move it draws in its breath, then it feeds and eats outward over the ground until it starves.
+-- Purpose: the fire strike as a heavy one (client): fire is a hunger nobody controls (owner, Dec 30: "fickle magic that burns uncontrolably"). Flames leap off the wound, come down where they like and run on; before the power move they leap back into the victim, then break loose, lopsided and in uneven beats, and starve.
 -- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts, lights and loop (through StrikeCombos.install); numbers in StrikeComboData.fireHeavy; WorldTouch (optional).
 -- Public: element (start, feed, stop, hit), install(kit, helpers), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
 
@@ -1478,14 +1489,15 @@ local MAX_DT = 1 / 30
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Wound = { limb: BasePart, at: Vector3, along: Vector3, out: Vector3, born: number }
 type Tongue = { a: number, next: number, tall: number }
+type Patch = { at: Vector3, wide: number, born: number, lives: number, next: number, mood: number }
 type Fire = {
 	target: Model, from: Model?, foot: Vector3, normal: Vector3, way: Vector3, hits: number, last: number, heat: number, owed: number, ate: number,
-	wounds: { Wound }, reach: number, want: number, pace: number, breath: number, fed: number?, edge: { Tongue }, touch: any, over: boolean, inner: number,
+	wounds: { Wound }, reach: number, want: number, pace: number, breath: number, fed: number?, edge: { Tongue }, touch: any, over: boolean, inner: number, patches: { Patch }, spots: number, wild: number, side: number,
 }
 
 local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
 local lerp, between, unit, around, aside = StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.aside
-local onGround, shed, sprinkle = StrikeHeavy.onGround, StrikeHeavy.shed, StrikeHeavy.sprinkle
+local onGround, shed = StrikeHeavy.onGround, StrikeHeavy.shed
 local after, gash, cutOf = StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.cutOf
 local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
 
@@ -1494,9 +1506,99 @@ local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, isBig
 local fires: { [Model]: Fire } = setmetatable({}, { __mode = "k" }) :: any
 
+local ropes = 0 -- leaping flames in the air
+
+-- Its own wind: it leans one way, drops, and jumps round to another. One for all fires, so that a fight burns as one thing.
+local wind, windNext = Vector3.zero, 0
+local function gust(row: any, now: number): Vector3
+	if now >= windNext then
+		windNext = now + between(row.Gust.Every)
+		wind = if math.random() < row.Gust.Calm then Vector3.zero else around(math.random() * 2 * math.pi) * between(row.Gust.Force)
+	end
+	return wind
+end
+
 -- A flame stands on the foot of its picture.
 local function flame(row: any, name: string, foot: Vector3, size: number, carry: Vector3?)
-	kit.burst(row, { name }, foot + UP * (row.Puffs[name].Size[1] * size * row.Foot), UP, carry or Vector3.zero, 1, size)
+	kit.burst(row, { name }, foot + UP * (row.Puffs[name].Size[1] * size * row.Foot), UP, (carry or Vector3.zero) + gust(row, os.clock()), 1, size)
+end
+
+-- A flame that leaps from one place to another: its head tears ahead, its tail lets go and follows, and it writhes on the way.
+local function leap(row: any, from: () -> Vector3, to: () -> Vector3, high: number, flight: number, wide: number, landed: ((at: Vector3) -> ())?)
+	local L = row.Leap
+	local q = kit.host.level()
+	local arrive = function()
+		if landed then landed(to()) end
+	end
+	if ropes >= L.Most[q] then
+		after(flight, arrive) -- too many in the air: it still catches there
+		return
+	end
+	ropes += 1
+	local n = L.Pieces[q]
+	local links = {}
+	local emission = if kit.isNight() then L.Night else L.Day
+	for i = 1, n do
+		links[i] = kit.takeLink(kit.image("FireRope"), L.Tint, emission, L.Z, 4)
+		links[i].beam.Brightness = L.Bright
+	end
+	local t0, phase, side = os.clock(), math.random() * 6, aside(UP) * FLAT
+	side = unit(side, Vector3.xAxis)
+	local start = math.random()
+	local there = false
+	local spark = 0
+	local function at(u: number, a: Vector3, b: Vector3, now: number): Vector3
+		local free = 4 * u * (1 - u)
+		return a:Lerp(b, u) + UP * (high * free) + (side * math.sin(u * 7 + phase - now * 11) + UP * (0.6 * math.sin(u * 9 + phase * 2 - now * 13))) * (L.Writhe * free)
+	end
+	kit.host.run({
+		step = function(now: number): boolean
+			local t = (now - t0) / flight
+			local head = math.min(1, 1 - (1 - math.min(t, 1)) ^ 1.6)
+			local tail = math.clamp((t - L.Lets) / (1 + L.Drags - L.Lets), 0, 1) ^ 1.3
+			local a, b = from(), to()
+			if t >= 1 and not there then
+				there = true
+				arrive()
+			end
+			if tail >= 0.98 then return false end
+			local total = 0
+			for i, link in links do
+				local s0, s1 = (i - 1) / n, i / n
+				local u0, u1 = lerp(tail, head, s0), lerp(tail, head, s1)
+				local p0, p1 = at(u0, a, b, now), at(u1, a, b, now)
+				local far = (p1 - p0).Magnitude
+				if far < 0.03 then
+					link.beam.Enabled = false
+					continue
+				end
+				local d = math.max((u1 - u0) * 0.2, 1e-3)
+				local x0 = unit(at(u0 + d, a, b, now) - at(u0 - d, a, b, now), UP)
+				local x1 = unit(at(u1 + d, a, b, now) - at(u1 - d, a, b, now), UP)
+				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(p0, x0, aside(x0)), CFrame.fromMatrix(p1, x1, aside(x1))
+				link.beam.FaceCamera = true
+				link.beam.CurveSize0, link.beam.CurveSize1 = far / 3, far / 3
+				-- drawn out thin behind, thick just before its head, and the head comes to a point
+				local function full(k: number): number return (0.12 + 0.88 * k ^ 0.8) * math.min(1, (1 - k) / 0.16 + 0.12) end
+				link.beam.Width0, link.beam.Width1 = wide * full(s0), wide * full(s1)
+				link.beam.TextureLength = far / L.Picture
+				link.beam:SetTextureOffset((start + total / L.Picture - now * L.Flow) % 1)
+				link.beam.Transparency = NumberSequence.new(0)
+				link.beam.Enabled = true
+				total += far
+			end
+			if now >= spark and t < 1 then
+				spark = now + 0.035
+				local h = at(head, a, b, now)
+				kit.burst(row, { "Shed" }, h, unit(h - at(math.max(0, head - 0.08), a, b, now), UP), Vector3.zero, 1, 1)
+			end
+			return true
+		end,
+		done = function()
+			ropes -= 1
+			kit.giveAll(links)
+		end,
+	})
 end
 
 ---------------------------------------------------------------------------
@@ -1608,6 +1710,113 @@ local function hides(at: Vector3, eye: Vector3, root: BasePart?): boolean
 	return along < far + 0.3 and (on - to * (along / far)).Magnitude < 1.8
 end
 
+-- Burnt spots away from the main one: capped, each stays a while.
+local function spot(row: any, f: Fire, at: Vector3, wide: number)
+	local S = row.Spot
+	if f.spots >= S.Most[kit.host.level()] then return end
+	f.spots += 1
+	onGround("FireChar", row.Ground.Tint, 0, 1, 0, at, f.normal, function(t: number): number?
+		if t < S.Stays then return wide * (1 - (1 - math.min(1, t / 0.3)) ^ 2) * row.Ground.Picture + 0.02 end
+		f.spots -= 1
+		return nil
+	end, function(t: number): number return lerp(row.Ground.CharAlpha, 1, math.max(0, t / S.Stays - 0.5) * 2) end)
+end
+
+-- Somewhere on the ground round `from` that this fire fancies, but never toward the one who struck.
+local function fancy(row: any, f: Fire, from: Vector3, out: { number }): Vector3
+	local striker = if f.from then kit.rootOf(f.from) else nil
+	local way, far = around(math.random() * 2 * math.pi), between(out)
+	-- more often to the sides of this player's view than straight away from it, where nobody would see it go
+	local camera = workspace.CurrentCamera
+	if camera then
+		f.side = -f.side
+		way = unit(way * 0.75 + unit(camera.CFrame.RightVector * FLAT, Vector3.xAxis) * f.side, way)
+	end
+	if striker then
+		local toward = unit((striker.Position - from) * FLAT, Vector3.xAxis)
+		if way:Dot(toward) > row.Leap.Shuns then way = unit(way - toward * (2 * way:Dot(toward)), -toward) end
+	end
+	return help.onSlope(f.foot, f.normal, from.X + way.X * far, from.Z + way.Z * far)
+end
+
+local function catch(row: any, f: Fire, at: Vector3, wide: number, lives: number)
+	local now = os.clock()
+	if #f.patches >= row.Patch.Most[kit.host.level()] then table.remove(f.patches, 1) end
+	table.insert(f.patches, { at = at, wide = wide, born = now, lives = lives, next = now, mood = math.random() * 6 })
+	spot(row, f, at, wide)
+end
+
+-- Where it comes down it catches, throws up its arms, and often runs on by itself: it doubles back, stops, darts off.
+local function lands(row: any, f: Fire, at: Vector3, size: number, again: number)
+	if f.over then return end
+	local P = row.Patch
+	catch(row, f, at, between(P.Wide) * size, between(P.Lives))
+	kit.burst(row, { "Bite" }, at + UP * (1.4 * size), UP, Vector3.zero, 1, 0.75 * size)
+	kit.burst(row, { "Molten" }, at + UP * 0.3, UP, Vector3.zero, 0.3, 0.8)
+	if again > 0 and math.random() < row.Leap.Again then
+		after(lerp(0.03, 0.2, math.random()), function()
+			if f.over then return end
+			local next_ = fancy(row, f, at, row.Leap.Skip)
+			leap(row, function(): Vector3 return at + UP * 0.3 end, function(): Vector3 return next_ + UP * 0.2 end, lerp(1, 3, math.random()), between(row.Leap.Flight) * 0.8, row.Leap.Wide * 0.7 * size, function() lands(row, f, next_, size * 0.75, again - 1) end)
+		end)
+		return
+	end
+	local C = row.Runner
+	if math.random() > C.Share then return end
+	local goal = fancy(row, f, at, { 1, 1 }) - at
+	local a, turn = math.atan2(goal.Z, goal.X), 0
+	local place, left, wait, step_ = at, between(C.Long) * size, 0, 0
+	kit.host.run({
+		step = function(now: number, dt: number): boolean
+			if f.over then return false end
+			if now < wait then return true end
+			turn += (math.random() - 0.5) * C.Wild * dt
+			if math.random() < C.Balks * dt then
+				-- it balks, then darts off another way
+				wait = now + lerp(0.03, 0.12, math.random())
+				a += (math.random() - 0.5) * 3
+				turn = 0
+				return true
+			end
+			a += turn * dt
+			local go = C.Speed * lerp(0.4, 1.5, 0.5 + 0.5 * math.sin(now * 17 + turn)) * math.min(dt, MAX_DT)
+			local far = place + around(a) * go
+			local striker = if f.from then kit.rootOf(f.from) else nil
+			if striker and ((far - striker.Position) * FLAT).Magnitude < row.Clear then
+				a += math.pi * 0.6
+				return true
+			end
+			place = help.onSlope(f.foot, f.normal, far.X, far.Z)
+			left -= go
+			step_ += go
+			if step_ > C.Every then
+				step_ = 0
+				flame(row, "Ground", place, lerp(0.3, 0.75, math.random() ^ 2))
+			end
+			if left <= 0 then
+				-- it ends as it likes: goes out, or flares up once more
+				if math.random() < 0.5 then catch(row, f, place, between(P.Wide) * 0.6, between(P.Lives) * 0.7) end
+				return false
+			end
+			return true
+		end,
+		done = function() end,
+	})
+end
+
+-- One flame gets away from the wound.
+local function escape(row: any, f: Fire, size: number, out: { number }, high: { number }, again: number, slow: number?)
+	local start = if #f.wounds > 0 then f.wounds[#f.wounds] else nil
+	local root = kit.rootOf(f.target)
+	local fixed = if root then root.Position else f.foot + UP * 3
+	local goal = fancy(row, f, f.foot, out)
+	leap(row, function(): Vector3
+		local body = kit.rootOf(f.target)
+		if start and start.limb:IsDescendantOf(workspace) then return start.limb.CFrame:PointToWorldSpace(start.at) end
+		return if body then body.Position else fixed
+	end, function(): Vector3 return goal + UP * 0.2 end, between(high), between(row.Leap.Flight) * (slow or 1), row.Leap.Wide * size, function() lands(row, f, goal, math.min(size, 1.3), again) end)
+end
+
 local function burn(row: any, f: Fire)
 	ground(row, f)
 	kit.shine(row, function(): Vector3?
@@ -1651,12 +1860,15 @@ local function burn(row: any, f: Fire)
 					if i > count then break end
 					if now < t.next then continue end
 					t.next = now + between(row.Edge.Again)
+					-- it does not burn evenly: it races round the edge, here high, there gone
+					local mood = math.sin(t.a * 2 + now * 6.5 + f.wild) + 0.7 * math.sin(t.a * 3 - now * 4.1 + f.wild * 2)
+					if mood < -0.35 then continue end
 					local r = f.reach * (0.93 + 0.08 * math.sin(t.a * 5) + 0.05 * math.sin(t.a * 11))
 					-- some of what is left inside still burns
 					if i % 4 == 0 then r *= lerp(0.35, 0.8, math.random()) end
 					local at = help.onSlope(f.foot, f.normal, f.foot.X + math.cos(t.a) * r, f.foot.Z + math.sin(t.a) * r)
 					t.a += (math.random() - 0.5) * 0.25
-					local size = t.tall * lerp(row.Edge.Low, 1, math.clamp(gap / math.max(f.want, 1) * 3, 0, 1)) * math.clamp(f.heat * 1.6, 0.45, 1)
+					local size = t.tall * lerp(0.65, 1.3, math.clamp(mood / 1.5, 0, 1)) * lerp(row.Edge.Low, 1, math.clamp(gap / math.max(f.want, 1) * 3, 0, 1)) * math.clamp(f.heat * 1.6, 0.45, 1)
 					-- low where it burns between this player's eye and the fight, tall behind it
 					local before = math.clamp(((f.foot - eye) * FLAT).Magnitude - ((at - eye) * FLAT).Magnitude, 0, 3) / 3
 					size *= lerp(1, row.Edge.Before, before)
@@ -1664,6 +1876,24 @@ local function burn(row: any, f: Fire)
 					if striker and ((striker.Position - at) * FLAT).Magnitude < row.Clear then size *= 0.5 end -- it eats the victim, not the one who struck
 					flame(row, "Ground", at, size * (1 - 0.6 * spent))
 					if math.random() < 0.35 then kit.burst(row, { "Fly" }, at + UP * 0.4, UP, Vector3.zero, 1, 1) end
+				end
+			end
+			-- the places it has leapt to: each has its moods, sinks to nothing and flares up again
+			for i = #f.patches, 1, -1 do
+				local p = f.patches[i]
+				local age = (now - p.born) / p.lives
+				if age >= 1 then
+					table.remove(f.patches, i)
+					kit.burst(row, { "Ash", "Fly", "Smoke" }, p.at + UP * 0.3, UP, Vector3.zero, 1, 0.5)
+				elseif now >= p.next and f.breath <= 0 then
+					local mood = 0.5 + 0.5 * math.sin(now * 5.3 + p.mood) * math.sin(now * 3.1 + p.mood * 2)
+					p.next = now + lerp(0.2, 0.07, mood)
+					local a = math.random() * 6.28
+					local at = help.onSlope(f.foot, f.normal, p.at.X + math.cos(a) * p.wide * 0.6 * math.random(), p.at.Z + math.sin(a) * p.wide * 0.6 * math.random())
+					local camera = workspace.CurrentCamera
+					local size = lerp(0.35, 1.25, mood * mood) * (1 - 0.6 * age)
+					if camera and (hides(at, camera.CFrame.Position, root) or hides(at, camera.CFrame.Position, if f.from then kit.rootOf(f.from) else nil)) then size = math.min(size, row.Edge.Before) end
+					flame(row, "Ground", at, size)
 				end
 			end
 			-- what it has eaten: ash that floats up, smoke
@@ -1675,7 +1905,7 @@ local function burn(row: any, f: Fire)
 				if math.random() < 0.3 then kit.burst(row, { "Smoke" }, at + UP * 0.5, UP, Vector3.zero, 1, 0.55) end
 				if root and math.random() < 0.35 then kit.burst(row, { "Smoke" }, root.Position + UP * 1.2 + around(a) * 0.5, UP, Vector3.zero, 1, 0.6) end
 			end
-			return f.heat > 0 or since < 0.5
+			return f.heat > 0 or since < 0.5 or #f.patches > 0
 		end,
 		done = function()
 			f.heat, f.over = 0, true
@@ -1724,7 +1954,8 @@ local function feedOn(row: any, info: HitInfo, f: Fire, s: any)
 	f.breath, f.heat, f.fed, f.last, f.ate = 0, row.Feast, now, now, 99
 	f.want, f.pace = row.Reach[4] * (1 + row.PerHit * (math.min(f.hits, 4) - 4)), row.Pace[2]
 	local own = if kit.isMe(info.target) then row.OwnSize else 1 -- whoever burns must still see the one who struck
-	kit.burst(row, { "Bloom" }, heart + away * 1.8 + UP * 0.6, UP, Vector3.zero, 1, own)
+	local tilt = away:Cross(UP) * lerp(-1.6, 1.6, math.random()) -- never straight up: it breaks out to one side
+	kit.burst(row, { "Bloom" }, heart + away * 1.8 + UP * 0.6 + tilt, unit(UP + tilt * 0.35, UP), Vector3.zero, 1, own)
 	kit.burst(row, { "Molten" }, heart, UP, Vector3.zero, 2, 1.4)
 	-- a few broad flames thrown out of them, no two alike, away from the blow and up
 	local count = row.Thrown[q]
@@ -1736,6 +1967,13 @@ local function feedOn(row: any, info: HitInfo, f: Fire, s: any)
 		local size = lerp(0.35, 1.45, ((i * 0.618) % 1) ^ 1.5)
 		after(0.02 + 0.09 * math.random(), function()
 			kit.burst(row, { "Thrown" }, heart + way * 1.4 + away * 1.2 - UP, way, Vector3.zero, 1, size * own)
+		end)
+	end
+	-- it is loose: flames get away over everyone's head, two at once, then one, then a late one nobody counted on
+	for i = 1, row.Loose[q] do
+		local late = if i == row.Loose[q] and i > 2 then 0.55 else 0.03 + 0.045 * i + 0.1 * math.random()
+		after(late, function()
+			if not f.over then escape(row, f, lerp(0.8, 1.35, math.random()) * (if late > 0.5 then 0.75 else 1) * row.Leap.Big, row.Leap.Far, row.Leap.Over, 2, 1.45) end
 		end)
 	end
 	-- it stands tall behind them for a moment
@@ -1755,7 +1993,6 @@ local function feedOn(row: any, info: HitInfo, f: Fire, s: any)
 	f.touch = help.touch("Burn", foot, { Size = f.want, Strength = 1, Seconds = 1.2, Id = f }) or f.touch
 	shed(row, foot, f.normal, row.Pool.Size[4], 0.9)
 	kit.shine(row, function(): Vector3? return if os.clock() - now < 0.15 then heart + UP * 2 + away * 2 else nil end, true)
-	after(0.12, function() sprinkle(row, "Wave", foot, row.WaveRing[q], 2, 0.05, 1) end)
 	after(0.3, function()
 		for i = 1, row.Plume[q] do kit.burst(row, { "Smoke" }, foot + away * 2.2 + around(i * 2.4) + UP * lerp(2, 4, math.random()), UP, Vector3.zero, 1, 1.6) end
 	end)
@@ -1785,6 +2022,16 @@ local function inhale(row: any, info: HitInfo, root: BasePart, f: Fire)
 	local seen = share(row, f.foot, info)
 	local t0 = os.clock()
 	local coal = kit.takeLink(kit.image("StrikeGlow"), P.Coal, if kit.isNight() then 1 else 0.7, 1.1, 1)
+	-- everything that got away leaps back into them, one after the other
+	for i, p in f.patches do
+		after(lerp(0, P.Hush * 0.45, (i - 1) / math.max(1, #f.patches)), function()
+			leap(row, function(): Vector3 return p.at + UP * 0.3 end, function(): Vector3
+				local body = kit.rootOf(info.target)
+				return if body then body.Position + UP * 0.4 else f.foot + UP * 3
+			end, lerp(1.5, 3.5, math.random()), P.Back, row.Leap.Wide * 0.8, nil)
+		end)
+	end
+	table.clear(f.patches)
 	local drawn, turn = 0, math.random() * 6
 	local striker = if info.attacker then kit.rootOf(info.attacker) else nil
 	local clear = unit(((if striker then root.Position - striker.Position else info.blow)) * FLAT, Vector3.xAxis)
@@ -1895,7 +2142,7 @@ StrikeFire.element = {
 			end
 			f = {
 				target = info.target, from = info.attacker, foot = foot, normal = normal, way = unit(info.blow * FLAT, Vector3.xAxis), hits = 0, last = now, heat = row.Heat[1], owed = 1, ate = 0.7,
-				wounds = {}, reach = 0.2, want = 0.2, pace = row.Pace[1], breath = 0, fed = nil, edge = {}, touch = nil, over = false, inner = 0,
+				wounds = {}, reach = 0.2, want = 0.2, pace = row.Pace[1], breath = 0, fed = nil, edge = {}, touch = nil, over = false, inner = 0, patches = {}, spots = 0, wild = math.random() * 6, side = if math.random() < 0.5 then 1 else -1,
 			}
 			fires[info.target] = f
 			for i = 1, row.Edge.Count[kit.host.level()] do f.edge[i] = { a = i * 2.4, next = now + 0.1 * math.random(), tall = lerp(0.35, 0.8, math.random() ^ 2) } end
@@ -1910,6 +2157,12 @@ StrikeFire.element = {
 		if big then
 			inhale(row, info, root, f)
 		else
+			-- one flame more gets away with every hit, each in its own time
+			for i = 1, math.min(n, row.Leap.PerHit[kit.host.level()]) do
+				after(if i == 1 then 0.03 else lerp(0.08, 0.32, math.random()), function()
+					if not f.over and f.breath <= 0 then escape(row, f, lerp(0.7, 1, math.random()), row.Leap.Out, row.Leap.High, 1) end
+				end)
+			end
 			f.touch = help.touch("Burn", f.foot, { Size = f.want, Strength = 0.35 + 0.1 * n, Seconds = 0.6, Id = f }) or f.touch
 		end
 	end,
@@ -1927,6 +2180,7 @@ end
 
 function StrikeFire.stop()
 	table.clear(fires)
+	ropes = 0
 end
 
 return StrikeFire
@@ -3246,7 +3500,8 @@ local StrikeData = {
 		FireBand = 0, -- [fire_band.png] flames dragged behind the blade, tiles along it
 		FireRim = 0, -- [fire_rim.png] the burning edge on the ground
 		FireChar = 0, -- [fire_char.png] burnt ground inside it
-		FireVeins = 0, -- [fire_veins.png] embers in its cracks
+		FireRope = 0, -- [fire_rope.png] a flame that leaps, licks torn back on both sides, tiles along it
+		FireVeins = 0, -- [fire_veins.png] embers in the ash
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 
@@ -3666,7 +3921,7 @@ local swings: { [Model]: Swing } = setmetatable({}, { __mode = "k" }) :: any
 local flashTimes: { number } = {}
 local flashedAt: { [Model]: number } = setmetatable({}, { __mode = "k" }) :: any
 local splashes: { any } = {}
-local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBurst", "FireBand", "FireRim", "FireChar", "FireVeins" }
+local WARM = { "StrikeCut", "FireStrikeFlame", "StrikeGlow", "StormStrikeBolt", "SeaStrikeWater", "SeaStrikeFoam", "SeaStrikeDrop", "HolyStrikeShaft", "BloodStrikeSplash", "Starburst", "Core", "Spark", "Dust", "FireStrikeLickA", "FireStrikeLickB", "FireStrikeGround", "SeaStrikeSkin", "HolyStrikeWedge", "HolyStrikeStar", "BreathFrostCloud", "StormBoltA", "StormBoltB", "StormBoltC", "StormArcA", "StormMark", "StormCutCloud", "StormCutVeins", "StormScorch", "StormChar", "StormRing", "StormBurst", "StormSmoke", "FireTongue", "FireBurst", "FireBand", "FireRim", "FireChar", "FireVeins", "FireRope" }
 local WARM_AFTER, WARM_AGAIN = 2, 300 -- seconds after a spawn, and at least this long between two warm-ups
 local WARM_SECONDS, WARM_SIZE, WARM_COLUMNS, WARM_CLEAR = 12, 3, 5, 0.98 -- how long, studs per image, images side by side, how clear
 

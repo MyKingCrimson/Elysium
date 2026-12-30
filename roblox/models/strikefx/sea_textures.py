@@ -116,7 +116,7 @@ def band():
     k = 0.3 + 0.17 * long + 0.1 * fine + 0.75 * lip + 0.42 * smooth(0.13, 0.0, hang - v)
     k = k + 0.3 * smooth(0.9, 1.6, fine + 0.6 * long)
     a = np.maximum(body * (0.9 - 0.12 * smooth(-0.3, 1, long)), drops) * smooth(0, 0.02, v)
-    save('sea_band.png', ramp(np.clip(np.where(v > hang, 0.8, k), 0, 1)), a)
+    save('sea_band.png', np.rot90(ramp(np.clip(np.where(v > hang, 0.8, k), 0, 1)), -1), np.rot90(a, -1)) # upright, as every beam's picture
 
 
 def polar(n, seed):
