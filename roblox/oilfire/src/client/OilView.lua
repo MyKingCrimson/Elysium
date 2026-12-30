@@ -15,6 +15,7 @@ local OilLook = require(here:WaitForChild("OilLook")) :: any
 local Quality = require(ReplicatedStorage:WaitForChild("QualityService")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local LOOK, SHEETS, NET = Config.Look, Config.Sheets, Config.Net
+local TWIN = Config.Look.Mark.Twin
 local TONES = Theme.OilFire
 local AWAY = Vector3.new(0, -250, 0)
 local BOX = 1020 -- half the stroke mesh's box: the engine's parts end at 2048 studs
@@ -92,18 +93,18 @@ local function strokes(parent: Instance, count: number)
 	end
 	local normal = m:AddNormal(Vector3.yAxis)
 	local tones = {}
-	for k, two in { TONES.oil, TONES.rim } do
+	for k, two in { TONES.hot, TONES.oil, TONES.glint } do
 		tones[k] = { m:AddColor(two[1], 1), m:AddColor(two[2], 1) }
 	end
 	local ids: { number } = {}
 	for i = 1, count do
 		local v = {}
-		for c = 1, 4 do
+		for c = 1, 8 do
 			v[c] = m:AddVertex(AWAY)
 			table.insert(ids, v[c])
 		end
 		local tone = tones[look.marks[i].kind][i % 2 + 1]
-		for _, t in { { v[1], v[2], v[3] }, { v[1], v[4], v[2] } } do
+		for _, t in { { v[1], v[2], v[3] }, { v[1], v[4], v[2] }, { v[5], v[6], v[7] }, { v[5], v[8], v[6] } } do
 			local f = m:AddTriangle(t[1], t[2], t[3])
 			m:SetFaceNormals(f, { normal, normal, normal })
 			m:SetFaceColors(f, { tone, tone, tone })
@@ -132,7 +133,7 @@ local function strokes(parent: Instance, count: number)
 	part.Material = Enum.Material.Neon -- light, not something that is lit
 	part.Anchored, part.CanCollide, part.CanTouch, part.CanQuery, part.CastShadow = true, false, false, false, false
 	part.Parent = parent
-	mesh, meshPart, verts, spots = m, part, list.verts, table.create(count * 4, AWAY)
+	mesh, meshPart, verts, spots = m, part, list.verts, table.create(count * 8, AWAY)
 end
 
 local function clean()
@@ -237,18 +238,26 @@ local function drawStrokes(eye: Vector3)
 	end
 	local home = Vector3.new(eye.X, 0, eye.Z)
 	for i, s in look.marks do
-		local n = i * 4 - 3
+		local n = i * 8 - 7
 		if s.open > 0 then
-			local age = clock - s.born
-			local mid = Vector3.new(s.x + s.vx * age, s.y + s.up * age, s.z + s.vz * age) - home
-			if math.max(math.abs(mid.X), math.abs(mid.Z)) < BOX - 30 then
-				local full = math.sqrt(s.open)
-				local a, b = Vector3.new(s.ax, s.ay, s.az) * full, Vector3.new(s.bx, 0, s.bz) * s.open
-				spots[n], spots[n + 1], spots[n + 2], spots[n + 3] = mid - a, mid + a, mid + b, mid - b
+			local mid = Vector3.new(s.x, s.y, s.z) - home
+			if math.max(math.abs(mid.X), math.abs(mid.Z)) < BOX - 60 then
+				-- its two broad corners stand apart along it: a torn sliver, not a lozenge
+				local a, b = Vector3.new(s.ax, s.ay, s.az) * math.sqrt(s.open), Vector3.new(s.bx, 0, s.bz) * s.open
+				local askew = a * s.skew
+				spots[n], spots[n + 1], spots[n + 2], spots[n + 3] = mid - a, mid + a, mid + b + askew, mid - b - askew
+				-- its twin: shorter, thinner, a little ahead
+				local by = mid + b * TWIN + a * s.skew
+				a, b, askew = a * 0.6, b * 0.6, askew * -0.6
+				spots[n + 4], spots[n + 5], spots[n + 6], spots[n + 7] = by - a, by + a, by + b + askew, by - b - askew
 				continue
 			end
 		end
-		spots[n], spots[n + 1], spots[n + 2], spots[n + 3] = AWAY, AWAY, AWAY, AWAY
+		if spots[n] ~= AWAY then
+			for k = n, n + 7 do
+				spots[k] = AWAY
+			end
+		end
 	end
 	part.CFrame = CFrame.new(home)
 	m:BatchSetValues(verts, spots)
@@ -272,9 +281,6 @@ end
 local function shine(x: number, y: number, z: number, nx: number, ny: number, nz: number): (number, number)
 	local held, open = OilLook.held(x, z, eyeX, eyeZ)
 	local e = OilLook.shineAt(look.shine, x, y, z, nx, ny, nz) * held
-	if e > 0.01 then -- too dark to see is not worth breaking up
-		e *= OilLook.glintAt(x, z, look.whirl, clock)
-	end
 	local burn = OilLook.burnAt(look.burns, x, z, hulls) * open
 	return e * LOOK.Shine.Water + burn * LOOK.Shine.Burn, e * LOOK.Shine.Foam + burn * LOOK.Shine.BurnFoam
 end

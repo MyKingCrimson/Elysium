@@ -6,7 +6,7 @@ module(ReplicatedStorage, "Sea", function() return { height = function(x, z, t) 
 local changedLevel = signal()
 local LEVEL = 3
 module(ReplicatedStorage, "QualityService", function() return { GetLevel = function() return LEVEL end, OnChanged = function(f) return changedLevel:Connect(f) end } end)
-module(ReplicatedStorage, "ElysiumTheme", function() return { OilFire = { oil = { 1, 2 }, rim = { 3, 4 }, lamp = 5, water = 6 } } end)
+module(ReplicatedStorage, "ElysiumTheme", function() return { OilFire = { oil = { 1, 2 }, hot = { 3, 4 }, glint = { 7, 8 }, lamp = 5, water = 6 } } end)
 local ships = named("Folder", "Ships", ReplicatedStorage)
 module(ships, "ShipConfig", function() return { hull = function() return { length = 90 } end } end)
 local dropped = signal()
