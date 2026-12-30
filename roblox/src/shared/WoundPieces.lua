@@ -210,7 +210,7 @@ function Wounds.new(options: Options): Wound
 	local color, hot, glows = settle, settle, false -- gold light belongs to Mend: a wound that heals by itself gets the plain thread
 	local material: Enum.Material = kind.Material or Enum.Material.SmoothPlastic
 	local wet = if options.wet then CFG.Wet[options.wet] else nil
-	local inkDark = CFG.InkDark * (if wet and not kind.Edge then wet.Ink else 1) -- behind a tear it stays ink: washed out it would turn red-brown there
+	local inkDark = if kind.Edge then 1 else CFG.InkDark * (if wet then wet.Ink else 1)
 	local skin = options.skin
 	local light = 0.299 * skin.R + 0.587 * skin.G + 0.114 * skin.B
 	local inkColour: Color3 = lit(CFG.Ink):Lerp(Color3.new(0, 0, 0), CFG.InkBlack.Share * math.clamp(1 - light / CFG.InkBlack.Below, 0, 0.5) * 2)
@@ -237,7 +237,7 @@ function Wounds.new(options: Options): Wound
 	local inkRel = CFrame.identity
 	if kind.Ink and quality >= (if kind.Edge then CFG.FlapFrom else 0) then
 		local share: number = kind.InkShare or 1
-		ink = take(kind.Ink, Vector3.new(length * share, length * share * (kind.InkTall or 1), 1), options, skin:Lerp(inkColour, inkDark), Enum.Material.SmoothPlastic)
+		ink = take(kind.Ink, Vector3.new(length * share, length * share * (kind.InkTall or 1), 1), options, if kind.Edge then CFG.InkBehindTear else skin:Lerp(inkColour, inkDark), Enum.Material.SmoothPlastic)
 		if kind.Edge and not flapAt then inkRel = CFrame.new(0, 0, CFG.InkBehind * length) end -- the same claws or teeth, seen through the holes they tore
 		if kind.Edge and flapAt then inkRel = CFrame.new(flapAt[1] * length, (flapAt[2] + kind.InkUp) * length, CFG.InkLift) * CFrame.Angles(0, 0, math.rad(8)) end
 	end

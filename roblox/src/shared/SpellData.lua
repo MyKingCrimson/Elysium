@@ -629,6 +629,7 @@ local MEND = {
 		},
 		Settle = "Verdigris", HotWhite = 0.25,
 		Ink = Color3.fromRGB(38, 24, 28), InkDark = 0.85, InkBehind = 0.026, InkBlack = { Below = 0.4, Share = 0.85 }, -- on skin darker than Below the ink goes this far to black, or it is lost there
+		InkBehindTear = Color3.fromRGB(16, 15, 17), -- no skin mixed in, dry or wet: against the shaded skin it would turn red-brown
 		InkLift = 0.014, Scar = 0.22, HoleShade = 0.4, HoleCloth = 0.45, -- skin behind torn cloth lies in its shade: this far to the cloth's colour, then to black
 		RimLight = 0.28, RimDown = 0.016, RimUnder = 0.02, -- on skin darker than InkBlack.Below creature marks get a lighter rim along their lower side: how light, studs down, studs under the ink
 		 EdgeSink = 0.85,
