@@ -376,5 +376,22 @@ for i = 1, 60 * strokes.points, strokes.points do
 	end
 end
 check("the strokes run as fast as the stream", most < 4, ("largest difference %.1f studs/s"):format(most))
+-- a drop keeps its place in the picture while the water carries it, across the seam behind the middle too
+local r2, turn = 900 ^ 2, 2.5
+local u0, v0 = Whirl.flow(w, w.x + 900 * math.cos(turn), w.z + 900 * math.sin(turn), 60)
+local r1 = math.sqrt(r2 - 2 * w.pull * w.brim * 30)
+local on = turn + w.stream / (w.pull * w.brim) * math.log(900 / r1)
+local u1, v1 = Whirl.flow(w, w.x + r1 * math.cos(on), w.z + r1 * math.sin(on), 90)
+local off = math.abs(v1 - v0)
+check("the foam's picture runs with the water", math.abs(u1 - u0) < 1e-6 and math.min(off % 1, 1 - off % 1) < 1e-6, ("30 s, from 900 to %.0f studs"):format(r1))
+local jump, steep = 0, 0
+for i = 0, 4000 do
+	local t0, a = i * 1.7 + 2040, i * 0.7
+	local x, z = w.x + (300 + i % 1900) * math.cos(a), w.z + (300 + i % 1900) * math.sin(a)
+	local y0 = Whirl.shape(w, x, z, t0)
+	jump = math.max(jump, math.abs(Whirl.shape(w, x, z, t0 + 1 / 60) - y0))
+	steep = math.max(steep, math.abs(Whirl.shape(w, x + 2, z, t0) - y0) / 2)
+end
+check("its water heaves without a jump", jump < 1.5 and steep < 1.6, ("most in one frame %.2f studs, steepest %.2f"):format(jump, steep))
 Config.SunlessOurs = false
 print(failed == 0 and "ALL OK" or (failed .. " FAILED"))

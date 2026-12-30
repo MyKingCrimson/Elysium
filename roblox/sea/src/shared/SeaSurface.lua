@@ -298,7 +298,7 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 			local turning = 0 -- how much of the whirlpool there is here
 			if r then
 				turning = 1 - smooth((r - 900) / 1300)
-				rise -= Whirl.dish(WHIRL, r) -- its slope is no wave
+				rise = (rise - Whirl.dish(WHIRL, r)) / (1 + 5 * turning) -- its slope is no wave, and its waves stand far higher than this sea's own
 			end
 			shut[i] = turning
 			local tone = gloom * (1 + Config.Light.Shelf * s2) * (1 + HEIGHT * clamp(rise / HEIGHT_FULL, -1, 1)) * (1 + (Light.cloud(x, z, t) - 1) * rim * (1 - turning))
@@ -338,6 +338,9 @@ function SeaSurface.move(self: any, t: number, a: number, z1: number)
 				foam = max(foam, 0.42 * smooth((rest - 0.05) / 0.3) * (1 - math.abs(depth - 6.5) / 4.5))
 			end
 			-- by night the white road behind a wave is only a few long lines along the coast, seen from afar
+			if r then
+				foam *= smooth((r / WHIRL.brim - 0.6) / 0.5) -- swallowed: nothing is white in the throat
+			end
 			if self.night > 0 and foam > 0 then
 				local far = self.night * smooth((sqrt(gx[i] * gx[i] + gz[i] * gz[i]) - 110) / 130)
 				local line = smooth((math.noise(place.shore / 85, (x * place.outZ - z * place.outX) / 900, t / 60) - 0.16) / 0.16)

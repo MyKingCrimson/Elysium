@@ -89,7 +89,10 @@ Config.Whirls = {
 	upper = {
 		x = 9770, z = 2260, reach = 2400, fade = 500, brim = 190, -- inside the brim a ship goes over
 		depth = 330, bowl = 2000, power = 3.4, wall = 120, wallWide = 110, throat = 520, -- the dish down to the brim, the wall that steepens towards it, and the fall inside it
-		arms = 2, wind = 3, period = 44, armHigh = 13, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
+		arms = 2, wind = 3, period = 72, armHigh = 15, armPull = 0.5, armFrom = 425, armTo = 2125, -- white water pulls half as hard again, the dark roads half as hard
+		front = 0.75, foamLife = 9, tailMost = 2.1, -- how wide the foam lies on an arm, seconds until it is torn to nothing, and how far round it can trail
+		with = { 9, 22, 6.5 }, against = { 13, 19, 8 }, cross = 4.2, -- two swells that cross (crests round, crests inward, period) and their height
+		surge = 15, surgeEvery = 22, surgeRun = 70, beat = 14, -- the heavy surge: height, every, studs/s inward; how far the brim breathes
 		stream = 19000, streamMost = 70, pull = 34, pullMost = 1.1,
 	},
 }
@@ -100,9 +103,9 @@ Config.RegionHalf = 64800 -- the sea is known this far from the middle of the wo
 
 -- The painted strokes on a whirlpool: lengths and widths at the middle and at the rim.
 Config.Strokes = {
-	count = 1400, joints = 9, from = 200, to = 2100, life = 16, long = { 50, 420 }, wide = { 7, 34 }, lift = 0.6, liftFar = 0.004,
-	calm = 0.12, most = 1, near = { 50, 170 }, tone = { 0.6, 1.3 }, -- near: strokes this close to the eye fade away; tone: the water itself in the dark roads and on the arms
-	edge = { 230, 1700, 4, 15 }, edgeJoints = 60, -- one clean line of foam along each side of an arm: from, to, width at the middle and at the rim
+	count = 1500, joints = 10, from = 200, to = 2100, life = 16, long = { 50, 420 }, wide = { 7, 34 }, lift = 0.6, liftFar = 0.004,
+	road = 0.07, calm = 0.02, most = 1, -- road: this share of the strokes runs thin and long over the dark water too
+	 near = { 50, 170 }, tone = { 0.6, 1.3 }, -- near: strokes this close to the eye fade away; tone: the water itself in the dark roads and on the arms
 }
 
 -- Tide. High water is TODAY'S shoreline (level 0): nothing that is dry now ever floods. The sea only draws away.

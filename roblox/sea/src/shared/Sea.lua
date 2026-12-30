@@ -492,10 +492,10 @@ function Sea.surface(place: Place, x: number, z: number, t: number, minL: number
 		dy, df = disturbed(x, z, t)
 	end
 	if whirls(x, z) then
-		local wy, wf = Whirl.shape(WHIRL, x, z, t)
+		local wy, wf = Whirl.shape(WHIRL, x, z, t, minL)
 		dy += wy
 		df = max(df, wf)
-		bed += Whirl.dish(WHIRL, sqrt((x - WHIRL.x) ^ 2 + (z - WHIRL.z) ^ 2)) -- its throat falls through the floor and is no shallow
+		bed += wy -- its throat falls through the floor and is no shallow
 	end
 	y += pTide + s + dy
 	return y, ox, oz, max(foam, df), y - bed, fold, lift, pDepth
