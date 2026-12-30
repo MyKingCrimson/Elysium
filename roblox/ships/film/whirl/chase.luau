@@ -1,4 +1,4 @@
--- Two ships round the great whirlpool on the game's own rules (ShipWorld, ShipCamera, ShipSplash): the Jaeger hunts a longship, dives down the wall to catch up, fires, and claws back up. For the sea thread's film.
+-- Two ships round the great whirlpool on the game's own rules (ShipWorld, ShipCamera, ShipSplash): the Jaeger hunts a longship, dives down the wall to catch up, fires, and claws back up. For the sea thread's film. Needs film/whirl/ShipSplash.lua copied into ships/.
 -- Run from the folder that holds run/ (the sea, SunlessOurs on) and ships/. args: t0 seconds behind(radians) [full] -> without "full" one line a second to judge the ride; with it: F lines (frame), S corners, B bolts, E spray.
 local v = { ... } local t0, secs, behind, full = tonumber(v[1]), tonumber(v[2]), tonumber(v[3]), v[4] == "full"
 local C, World, Whirl, Camera, Splash, Sim = require("./ships/ShipConfig"), require("./ships/ShipWorld"), require("./ships/ShipWhirl"), require("./ships/ShipCamera"), require("./ships/ShipSplash"), require("./ships/ShipSim")

@@ -274,14 +274,15 @@ function WashWindow.step(self: any, dt: number)
 end
 
 -- The foam on the sea: white lumps, and between them water still full of air in the tone given (r, g, b in 0..1). S by S, laid over the window, its corner at rest place 0, 0 and repeating.
-function WashWindow.paint(self: any, out: buffer, tone: { number })
+function WashWindow.paint(self: any, out: buffer, tone: { number }, part: number?, parts: number?)
 	local S, N = self.S, self.N
 	local F = self.F
 	local k = S / N -- texels per cell
 	local holes, light = lace :: buffer, lumps :: buffer
 	local clear = floor(255 * tone[1]) + floor(255 * tone[2]) * 256 + floor(255 * tone[3]) * 65536 -- nothing there, but in the water's colour, or the foam would get grey edges
 	local step = floor(self.studs / S * TILE / C.LaceStuds + 0.5)
-	for j = 0, N - 1 do
+	local many = N / (parts or 1) -- one part of it at a time, if asked
+	for j = ((part or 1) - 1) * many, (part or 1) * many - 1 do
 		local r0, r1 = j * N, (j + 1) % N * N
 		for i = 0, N - 1 do
 			local i1 = (i + 1) % N

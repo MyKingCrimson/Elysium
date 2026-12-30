@@ -57,8 +57,8 @@ function ShipWash.new(id: string, level: number)
 		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, size = size, slow = sqrt(size),
 		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = C.Drops[level], size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
 		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window, hull.length),
-		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, low = { 0, 0 }, gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
-		deck = 0, port = 0, star = 0, fore = 0, first = true, time = 0, count = 0, s = nil :: any,
+		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
+		deck = 0, port = 0, star = 0, fore = 0, first = true, time = 0, count = 0, s = nil :: any, sea = nil :: any,
 	}, ShipWash)
 end
 
@@ -75,6 +75,10 @@ local function roll(n: number, q: number): number
 end
 
 function ShipWash.dip(self: any, x: number, y: number, z: number, power: number)
+	if self.sea then -- the blade leaves a tear of foam that stays behind
+		local _, ax, az = self.sea(x, z)
+		self.window:land(ax, az, C.Blade[1] * sqrt(self.size), C.Blade[2] * power, 0, 0)
+	end
 	for _ = 1, power > 0.5 and 5 or 1 do
 		self.count += 1
 		local k = self.count
@@ -84,7 +88,7 @@ end
 
 -- One step. s: a ShipSim state, or a pose with u.
 function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
-	self.s = s
+	self.s, self.sea = s, sea
 	self.time += dt
 	local n, line, hull, sheet, window, slow = self.n, self.line, self.hull, self.sheet, self.window, self.slow
 	local fx, fz, rx, rz = -sin(s.yaw), -cos(s.yaw), cos(s.yaw), -sin(s.yaw)
@@ -101,7 +105,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 	end
 	for q, side in self.sides do
 		local ox, oz = rx * side.turn, rz * side.turn
-		local low = q == 1 and tilt or -tilt -- 1: she leans onto this side, which throws wider and heavier; the other throws less and later
+		local low = side.turn < 0 and tilt or -tilt -- 1: she leans onto this side, which throws wider and heavier; the other throws less and later
 		self.low[q] += (low - self.low[q]) * min(dt * 4, 1)
 		for i = 1, n do
 			local c = (q - 1) * n + i
@@ -122,7 +126,7 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 				fore = max(fore, -self.z[i])
 			end
 			local wet = smooth((sunk + 0.35 * hull.draft) / (0.5 * hull.draft))
-			local p = (way * self.wide[i] * C.Cut + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop) * (1 - 0.4 * smooth(k / C.Reach)) * (1 - smooth((k / C.Reach - 0.55) / 0.45)) * wet
+			local p = (min(way * self.wide[i] * C.Cut, C.Parts * slow) + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop) * (1 - 0.4 * smooth(k / C.Reach)) * (1 - smooth((k / C.Reach - 0.55) / 0.45)) * wet
 			p = min(p, C.Most * slow) * (1 + C.Uneven * low)
 			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
 			if i > 1 then
@@ -141,10 +145,10 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 	end
 	-- the wave itself: slices of sea stand still while she cuts through them
 	local stemX, _, stemZ = ShipSim.toWorld(s, 0, line.y, line.bow)
-	if self.first then
-		self.lastX, self.lastZ = stemX, stemZ
-	end
 	local gone = (stemX - self.lastX) * fx + (stemZ - self.lastZ) * fz
+	if self.first then
+		self.lastX, self.lastZ, gone = stemX - fx * self.gap, stemZ - fz * self.gap, self.gap -- one slice at once, or the skin has no place yet
+	end
 	local fell = { 0, 0 }
 	for _ = 1, 4 do
 		if gone < self.gap then

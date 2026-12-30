@@ -127,7 +127,7 @@ function ThrownSheet.new(shape: Shape)
 		lx = zeros(lip), ly = zeros(lip), lz = zeros(lip), lvx = zeros(lip), lvy = zeros(lip), lvz = zeros(lip), lforce = zeros(lip),
 		-- bits of water, row by row
 		px = zeros(many), py = zeros(many), pz = zeros(many), vx = zeros(many), vy = zeros(many), vz = zeros(many), force = zeros(many), age = table.create(many, 99), down = table.create(many, 1), tear = table.create(many, 1), area = table.create(many, 1), ragged = zeros(many), reach = zeros(many),
-		row = 0, due = 0, born = 0, flying = false,
+		row = 0, due = 0, born = 0, flying = false, placed = false,
 		drops = shape.drops, dx = zeros(shape.drops), dy = zeros(shape.drops), dz = zeros(shape.drops), dvx = zeros(shape.drops), dvy = zeros(shape.drops), dvz = zeros(shape.drops), dsize = zeros(shape.drops), dage = table.create(shape.drops, 99), dmist = table.create(shape.drops, false), nextDrop = 0, count = 0,
 		windX = 0, windZ = 0,
 	}, ThrownSheet)
@@ -152,6 +152,13 @@ function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Lande
 	local n, rows, slow = self.points, self.rows, self.slow
 	local every, holds, fall, leaves = C.Every * slow, C.Holds * slow, C.Fall, C.Leaves * slow
 	-- every so often a new row leaves; between two rows the youngest is still on its way
+	if not self.placed then -- water not yet thrown waits at its line, or the skin is drawn out to the world's middle
+		self.placed = true
+		for o = 1, self.strips * rows * n do
+			local c = (o - 1) // (rows * n) * n + (o - 1) % n + 1
+			self.px[o], self.py[o], self.pz[o] = self.lx[c], self.ly[c] - 2 * self.size, self.lz[c]
+		end
+	end
 	self.due += dt
 	if self.due >= every then
 		self.due -= every
@@ -404,7 +411,7 @@ function ThrownSheet.swell(self: any)
 end
 
 -- r = how white, g = how thick, a = how much water there is (nothing where it is torn).
-function ThrownSheet.paint(self: any, out: buffer)
+function ThrownSheet.paint(self: any, out: buffer, tone: { number }?)
 	local n, rows, fine, w, h, strips = self.points, self.rows, self.fine, self.one, self.height, self.strips
 	local pattern, stride, newest = self.torn, self.width, self.row
 	local tear, force, area, slow, ends = self.tear, self.force, self.area, self.slow, self.ends
@@ -445,7 +452,13 @@ function ThrownSheet.paint(self: any, out: buffer)
 					local solid = max(clamp(there * C.Edge, 0, 1), spray)
 					local rim = 1 - clamp(there * 5, 0, 1) -- the edge of a hole is a thick bright bead
 					local white = clamp(C.Milk + t * 0.9 + rim * 0.3 + 1.1 * (max(kept, spray * 4) - 0.62), 0, 1)
-					writeu32(out, o + x * 4, floor(white * 255) + floor(255 * clamp(kept * 1.25 - t * 0.3, 0, 1)) * 256 + floor(255 * solid) * 0x1000000)
+					local bright = clamp(kept * 1.25 - t * 0.3, 0, 1)
+					if tone then -- finished colours, for who can't mix them while drawing
+						local glass, foam = (1.05 - 0.35 * bright) * (1 - white), (0.7 + 0.3 * bright) * white
+						writeu32(out, o + x * 4, floor(255 * min(tone[1] * glass + foam, 1)) + floor(255 * min(tone[2] * glass + foam, 1)) * 256 + floor(255 * min(tone[3] * glass + foam, 1)) * 65536 + floor(255 * solid * (0.6 + 0.37 * white)) * 0x1000000)
+					else
+						writeu32(out, o + x * 4, floor(white * 255) + floor(255 * bright) * 256 + floor(255 * solid) * 0x1000000)
+					end
 				end
 			end
 		end

@@ -68,6 +68,7 @@ ShipConfig.Sim = {
 	MaxSteps = 6, -- steps caught up in one frame before the ship jumps to the server's state
 	Gravity = 62, -- studs/s2 for ships: lighter than the world's 196, so 100 studs of hull move like a ship and not a toy
 	AirWeight = 0.5, -- how much heavier she falls with her whole hull out of the water: she leaps off a crest, but never hangs above it
+	Catch = 660, PitchMost = 2, -- the hardest the sea catches a falling hull (studs/s2) and the fastest she pitches (radians/s), or nobody could stand on her
 	Deep = 8, DeepFrom = 1.25, -- extra damping against sinking further once her points sit this many drafts deep: decks take spray, never a sea
 	Buoyancy = 1.0, -- 1 = the hull carries exactly its own weight
 	Sit = 0.43, -- how far below its drawn waterline a hull rides, as a share of its draft: the stern must never hang over the foam
@@ -420,30 +421,56 @@ ShipConfig.Lines = {
 	Longship = { x = 0, y = -0.65, up = 2.64, bow = -51.4, stern = 51.4, low = { 1.0, 4.0, 5.9, 6.9, 7.0, 6.9, 6.0, 4.1, 1.0 }, high = { 3.0, 7.1, 9.3, 10.5, 10.5, 10.5, 9.6, 7.2, 3.0 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
--- The water a hull throws up (ShipSplash). Speeds in studs/s, times in seconds.
-ShipConfig.Splash = {
-	-- By quality: hulls at once, how finely their sheets are cut, clusters of drops and veils of mist per hull. The lowest keeps the burst at the bow and one plain sheet: they carry the weight.
-	Ships = { [0] = 1, 1, 2, 4 }, Columns = { [0] = 9, 12, 17, 24 }, Rows = { [0] = 3, 3, 4, 5 }, Layers = { [0] = 1, 1, 2, 2 }, Clusters = { [0] = 0, 10, 24, 44 }, Veils = { [0] = 0, 1, 2, 2 },
-	Range = 620, Every = 1 / 30, -- studs from the eye, seconds between two steps
-	Fall = 46, Hang = 0.9, -- studs/s2 with which thrown water comes down; on a hull of 100 studs or more that much slower, so it hangs about half a second longer
-	Small = 0.35, -- a small hull is all bow: hulls under 100 studs throw harder for their size, by this power
-	Cut = 0.66, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
-	From = 2.4, -- less than this only laps at the planks of a hull of 100 studs
-	Most = { 9, 0.33 }, -- fastest throw: so much, and so much more for each stud of her length
-	Run = 0.6, Thin = 0.35, -- share of her way with which the sheets run off aft, and the share of their length over which they fade out there
-	Out = 0.42, Lean = 0.7, -- how far a sheet stands off the hull as it rises
-	Tile = 0.62, -- length of the torn picture in lengths of the ship
-	-- the burst at the bow: the share of her length that counts as bow, how hard it pushes, against the fastest throw at most, from which speed, seconds until the next, share of her way it keeps, how far it opens, its length, hulls longer than Over take water over the bow
-	Crown = { Bow = 0.16, Push = 0.85, Most = 0.95, From = 11, Again = 1.1, Carry = 0.95, Out = 0.7, Wide = 0.2, Over = 90, Tile = 0.55, Columns = { [0] = 5, 6, 9, 12 }, Rows = { [0] = 3, 3, 4, 5 }, Leaves = { [0] = 1, 1, 2, 2 } },
-	Burst = 9, Mist = 13, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side
-	Drain = 3.6, Scuppers = { -0.3, -0.12, 0.08, 0.27 }, Stream = 1.5, -- seconds a flooded deck runs dry, where along the hull, and how wide each stream is for a hull of 100 studs
-	Drips = { 0.03, 0.1, 0.18, 0.28 }, Drip = 1.8, Fringe = 0.06, -- where a lifted bow streams (shares of her length from the stem), for how many seconds, how far down before it is torn to drops
-	Picture = { 512, 256 },
-	Along = { 0, 0.1, 0.2 }, Wide = 0.8, Patch = 7, Carry = 0.85, -- where along the hull a strike tears (shares of her length aft of it), how far outwards against upwards, how wide the place is on 100 studs, share of her way the water keeps
-	Tear = 0.2, -- share of the clusters one hard tear takes
-	Drops = { Size = 1.7, Life = 1.5, Fall = 46 }, Blade = 0.8, -- clusters: half their width on a hull of 100 studs, seconds, studs/s2; how large at an oar's blade
-	Haze = { Long = 20, Tall = 17, Life = 2.4, Clear = 0.5, Shear = 0.35 }, -- the veil: half its length and its height on a hull of 100 studs, seconds, how dense at most, how much faster its top blows away
+-- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
+ShipConfig.Wash = {
+	-- by quality: places along the bow where water leaves her, rows of it in the air, picture dots between two, skins, loose drops, cells across the window, dots of the foam's picture
+	Stations = { [0] = 8, 12, 20, 26 }, Rows = { [0] = 10, 16, 24, 32 }, Fine = { [0] = 3, 4, 5, 5 }, Skins = { [0] = 1, 1, 1, 2 }, Drops = { [0] = 0, 60, 200, 420 }, Cells = { [0] = 32, 64, 64, 128 }, Foam = { [0] = 64, 128, 256, 512 },
+	Window = 256, Astern = 46, -- width of the water that is worked out, and how far behind her middle its own middle lies
+	Reach = 0.42, Crowd = 1.25, -- share of her length along which she throws, places crowd towards the stem
+	Quick = 14, -- how soon a blow is felt
+	Parts = 13, -- parting a flat sea never throws harder than this: she has to fall into it
+	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 34, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
+	Gap = { [0] = 5, 3.4, 2.2, 1.5 }, Points = { [0] = 8, 12, 18, 24 }, After = 1.9, Spills = { [0] = 8, 12, 20, 26 }, -- the wave she throws aside: studs between two slices, bits in one, how many times the stretch she throws along it lasts; places where a deck runs off
+	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
+	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
+	Froth = 0.05, Drags = 0.55, -- how much rubbing at the planks foams, how it is shoved aside
+	Rings = 1.1, Again = 0.35, Bits = 3, Crumbs = 1.3, -- a bit that strikes the sea: the ring it raises, how often it splashes once more
+	Blade = { 2.6, 0.7 }, -- an oar's blade: how wide it foams, how much
+	Lands = 0.42, Mark = 4, Slides = 0.45, -- a bit of water coming down: its foam, how wide, share of its way it goes on
+	Rail = 0.04, Aboard = 0.005, Drain = 3.6, Runs = { 0.28, 0.8, 3.5 }, -- bulwark over the deck in beams, water a bit brings on deck, seconds until a flooded deck is dry, where along her it runs off and every how many places there is a gap
 }
+
+-- The strip of finer sea round a hull (ShipSkirt). Studs from the planks outwards (inside them below zero), by quality.
+ShipConfig.Skirt = {
+	Rows = { [0] = { -3, -0.4, 3, 11 }, { -3, -0.4, 1.5, 4.5, 11, 20 }, { -3, -0.4, 0.8, 2.6, 5.2, 11, 22, 38 }, { -3, -0.4, 0.5, 1.4, 2.6, 4.2, 6.6, 11, 17, 26, 38 } },
+	Along = { [0] = 10, 16, 28, 40 }, Fan = { [0] = 1, 2, 3, 4 }, -- places along a side, steps round the stem and the stern
+	Solid = 11, -- so far out it is water; beyond that it only carries foam
+	Tries = 2, Under = 5, Over = 1, -- how often it looks for the plank the sea stands at, how far its inner edge hangs down, how high over her deck the water beside her may reach inside
+	Press = 8.5, Lower = 3, -- the sea's own corners closer than this go down by so much
+	Lift = 0.06, FoamLift = 0.14, -- over the sea, and the foam over that
+}
+
+-- What draws both in the game (ShipSpray).
+ShipConfig.Water = {
+	Ships = { [0] = 1, 1, 2, 3 }, Range = 620, Others = 1, -- how many hulls by quality, from how near; every hull but the nearest gets at most this quality
+	Every = 1 / 30, Slices = 4, Wave = { [0] = 2, 2, 3, 4 }, -- how often the water is worked out; the foam's picture is painted in so many parts, one a frame; dots of the wave's picture between two corners
+	Dot = 16, -- dots across a drop's picture
+	Tone = 0.86, Lighter = 1.35, -- the sea's bare colour under its painted strokes; thrown water lets light through
+}
+
+-- Her shape at the waterline, from the model or, without one, from length and beam.
+function ShipConfig.lines(id: string): any
+	local mine = ShipConfig.Lines[id]
+	if mine then
+		return mine
+	end
+	local h = ShipConfig.hull(id)
+	local low, high = {}, {}
+	for i, share in { 0.08, 0.5, 0.8, 0.95, 1, 1, 0.95, 0.85, 0.6 } do
+		low[i], high[i] = h.beam * 0.46 * share, h.beam * 0.5 * (share + (1 - share) * 0.35)
+	end
+	return { x = 0, y = (h.sit or ShipConfig.Sim.Sit) * h.draft, up = h.beam * 0.15, bow = -h.length * 0.46, stern = h.length * 0.46, low = low, high = high }
+end
 
 -- What the captain calls the stage she is under.
 function ShipConfig.stageName(id: string, sail: number): string
@@ -655,7 +682,8 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local slopeF = (ahead - astern) / halfL
 	rise += slopeF * s.u -- the ship runs into the slope
 	local deep = s.vy < rise and max(lift / points - C.DeepFrom, 0) * C.Deep or 0
-	s.vy += (g * (lift / points * C.Buoyancy - 1 - C.AirWeight * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep)) * dt
+	-- a light boat that flew off a great wave is caught over several steps, never in one
+	s.vy += min(g * (lift / points * C.Buoyancy - 1 - C.AirWeight * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep), C.Catch) * dt
 	local inertia = 0.34 -- radius of gyration squared over half length squared
 	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - s.vp * C.PitchDamping * (0.35 + wet)) * dt
 	local windLean = 0
@@ -747,6 +775,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.z += (fz * s.u + rz * s.w + cz) * dt
 	s.y += s.vy * dt
 	s.yaw += s.r * dt
+	s.vp = clamp(s.vp, -C.PitchMost, C.PitchMost)
 	s.pitch = clamp(s.pitch + s.vp * dt, -1, 1)
 	s.roll = clamp(s.roll + s.vr * dt, -C.Capsize, C.Capsize)
 end
@@ -2953,38 +2982,1236 @@ end
 
 return ShipFire
 ]=] })
-table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipSplash', class = 'ModuleScript', source = [=[
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ThrownSheet', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: the water one hull throws up: the burst where her bow strikes, torn sheets that run off aft from there, clusters of drops, a veil of mist, water off a flooded deck and off a lifted bow. Pure maths, no instances.
--- Dependencies: ShipConfig (Lines, Splash), ShipSim; the sea's height is passed in.
--- Public: ShipSplash.new(hullId, level) -> splash; splash:step(state, height, t, dt) (then .port, .star 0..1 = water fallen back on each side, .fore = how far forward of her middle the hull touches the sea, .events, .busy); splash:dip(x, y, z, power) = a blade goes in; splash:lay(eyeX, eyeY, eyeZ) fills .x .y .z3 .u .v .a, corner by corner; .windX .windZ; .faces; ShipSplash.paint(w, h) -> buffer.
+--!native
+--!optimize 2
+-- Purpose: water thrown out of the sea as one connected sheet: it leaves along a line, rises, thins, bends over, tears into webs, strands and beads and falls back. Plain numbers, no instances; knows nothing of what threw it (bows, leviathans).
+-- Dependencies: none. Colour and light are the caller's: the picture says how white, how thick and how much water there is.
+-- Public: new(shape) -> sheet; :launch(strip, i, x, y, z, vx, vy, vz, force) for every point of the line before each :step(dt, surface, landed, hold?); :drop(x, y, z, vx, vy, vz, size, mist?); :lay(ex, ey, ez) fills .x .y .z .nx .ny .nz .u .v .a (clearness, 1 but for mist) of .faces (u < 0: a loose drop, u + 2 and v run -1..1 across it); :paint(out) fills the picture, .width by .height, repeats downwards; .flying = anything in the air; .windX .windZ.
+
+local clamp, max, min, sin, floor, sqrt, noise, abs = math.clamp, math.max, math.min, math.sin, math.floor, math.sqrt, math.noise, math.abs
+local readu8, writeu8, writeu32 = buffer.readu8, buffer.writeu8, buffer.writeu32
+
+-- For water thrown by something of 100 studs. Lengths grow with size, times and speeds with its square root.
+local C = {
+	Every = 0.075, -- seconds between two rows of water
+	Fall = 31, Air = 0.35, -- studs/s2; drag of the air
+	Leaves = 3.2, Firm = 5, -- thrown slower than this it is no sheet; from there on to a whole one
+	Whole = 0.16, Holds = 1.05, -- a sheet thrown at 20 studs/s stays whole so long, then tears for so long
+	Ragged = 0.6, Bursts = 9, -- how torn the crest of a blow is, and how much harder than the row before it a throw must be to count as one
+	Stray = 0.3, -- no two bits fly quite the same way: strands wander
+	Pulls = 3.3, -- how many times its width a bit may be pulled before it tears
+	Apart = 1.5, -- how far the two skins part each second
+	Beads = 7, Sheds = 2.6, Bead = { 0.05, 0.2 }, -- from which throw it sheds loose drops, how many a second, their size in studs
+	Mist = 0.4, Puff = { 1.6, 3.4 }, Hangs = 1.1, Veil = 0.2, -- which share of them is a soft puff of fine spray, its size in studs, how long it hangs, how thick it is
+	Milk = 0.5, Edge = 7, -- how white whole water is; how sharp its edges
+	Foot = 0.8, -- how torn it is where it goes into the sea
+	Haze = 0.3, -- how much fine spray hangs where a sheet has just torn
+	Thin = 0.5, -- a body of water (shape.body) stays whole until it is this thin, in studs; then its lip breaks
+	Sinks = 5, -- studs/s with which it goes under where it has landed
+}
+
+-- strips: separate lines (port and starboard); points along each; rows of water in the air; fine: picture dots between two points; skins 1 or 2; drops; size in studs of what throws it; gap: studs between two points; ends: how torn the two ends of the line are (none on a ring); body: how thick the water leaves, in studs for 100 of size: a solid swell with a thin lip (needs 2 skins) and not a film
+export type Shape = { strips: number, points: number, rows: number, fine: number, skins: number, drops: number, size: number, gap: number, ends: number?, body: number? }
+export type Surface = (number, number) -> number
+export type Landed = (number, number, number, number, number, number) -> () -- strip, x, z, vx, vz, how much water (about 0..1.3)
+export type Hold = (any, number, number) -> () -- sheet, strip, which bit: the caller may push it out of its own body or set .down
+
+local ThrownSheet = {}
+ThrownSheet.__index = ThrownSheet
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+-- Noise that repeats after `wrap` steps both ways.
+local function hash(x: number, y: number, q: number): number
+	local a = sin(x * 127.1 + y * 311.7 + q * 74.7) * 43758.5453
+	return a - floor(a)
+end
+local function grain(x: number, y: number, wx: number, wy: number, q: number): number
+	local X, Y = floor(x), floor(y)
+	local f, e = x - X, y - Y
+	local u, v = f * f * (3 - 2 * f), e * e * (3 - 2 * e)
+	local a, b = hash(X % wx, Y % wy, q), hash((X + 1) % wx, Y % wy, q)
+	local c, d = hash(X % wx, (Y + 1) % wy, q), hash((X + 1) % wx, (Y + 1) % wy, q)
+	return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+end
+
+-- Turns a field into shares: 0.3 then means that three tenths of the picture lie lower. So `torn by 0.3` tears three tenths away.
+local function even(field: { number }): buffer
+	local n = #field
+	local order = table.create(n, 0)
+	for i = 1, n do
+		order[i] = i
+	end
+	table.sort(order, function(a, b)
+		return field[a] < field[b]
+	end)
+	local out = buffer.create(n)
+	for rank, i in order do
+		writeu8(out, i - 1, floor((rank - 1) / n * 255.99))
+	end
+	return out
+end
+
+-- How a sheet tears: webs between strands first, then the strands into drops. Sideways along the hull, down the way it flies.
+local function tearing(w: number, h: number): buffer
+	local field = table.create(w * h, 0)
+	for y = 0, h - 1 do
+		for x = 0, w - 1 do
+			local u, v = x / w, y / h
+			local bend = 0.06 * (grain(u * 9, v * 14, 9, 14, 1) - 0.5) + 0.03 * (grain(u * 24, v * 34, 24, 34, 2) - 0.5)
+			local p = u + bend
+			local strand = grain(p * 26, v * 17, 26, 17, 3) * 0.5 + grain(p * 70, v * 48, 70, 48, 4) * 0.5
+			local web = grain(p * 38, v * 40, 38, 40, 5)
+			local bead = grain(p * 95, v * 118, 95, 118, 6)
+			field[y * w + x + 1] = 0.42 * strand + 0.28 * web + 0.3 * bead
+		end
+	end
+	return even(field)
+end
+
+local torn: { [number]: buffer } = {}
+
+function ThrownSheet.new(shape: Shape)
+	local n, rows, strips, skins, fine = shape.points, shape.rows, shape.strips, shape.skins, shape.fine
+	local cells = strips * skins * (rows + 1) * n
+	local faces = {}
+	for q = 0, strips * skins - 1 do
+		for r = 0, rows - 1 do
+			for i = 1, n - 1 do
+				local a = q * (rows + 1) * n + r * n + i
+				table.insert(faces, { a, a + 1, a + n })
+				table.insert(faces, { a + 1, a + n + 1, a + n })
+			end
+		end
+	end
+	for d = 0, shape.drops - 1 do
+		local a = cells + d * 4 + 1
+		table.insert(faces, { a, a + 1, a + 2 })
+		table.insert(faces, { a + 1, a + 3, a + 2 })
+	end
+	local corners = cells + shape.drops * 4
+	local function zeros(many: number): { number }
+		return table.create(many, 0)
+	end
+	local w, h = (n - 1) * fine, rows * fine
+	if not torn[w * 4096 + h] then
+		torn[w * 4096 + h] = tearing(w, h)
+	end
+	local many, lip = strips * rows * n, strips * n
+	local size = shape.size / 100
+	return setmetatable({
+		strips = strips, points = n, rows = rows, skins = skins, fine = fine, faces = faces, corners = corners, cells = cells,
+		size = size, slow = sqrt(size), gap = shape.gap, ends = shape.ends or 0, body = shape.body and shape.body * size, thick = zeros(many), front = zeros(many), width = w * strips * skins, height = h, one = w, torn = torn[w * 4096 + h],
+		x = zeros(corners), y = zeros(corners), z = zeros(corners), nx = zeros(corners), ny = table.create(corners, 1), nz = zeros(corners), u = zeros(corners), v = zeros(corners), a = table.create(corners, 1),
+		-- the line it leaves from, now
+		lx = zeros(lip), ly = zeros(lip), lz = zeros(lip), lvx = zeros(lip), lvy = zeros(lip), lvz = zeros(lip), lforce = zeros(lip),
+		-- bits of water, row by row
+		px = zeros(many), py = zeros(many), pz = zeros(many), vx = zeros(many), vy = zeros(many), vz = zeros(many), force = zeros(many), age = table.create(many, 99), down = table.create(many, 1), tear = table.create(many, 1), area = table.create(many, 1), ragged = zeros(many), reach = zeros(many),
+		row = 0, due = 0, born = 0, flying = false, placed = false,
+		drops = shape.drops, dx = zeros(shape.drops), dy = zeros(shape.drops), dz = zeros(shape.drops), dvx = zeros(shape.drops), dvy = zeros(shape.drops), dvz = zeros(shape.drops), dsize = zeros(shape.drops), dage = table.create(shape.drops, 99), dmist = table.create(shape.drops, false), nextDrop = 0, count = 0,
+		windX = 0, windZ = 0,
+	}, ThrownSheet)
+end
+
+-- Where point i of a strip's line is now, how fast water leaves it there and with what force (studs/s; under C.Leaves nothing flies).
+function ThrownSheet.launch(self: any, strip: number, i: number, x: number, y: number, z: number, vx: number, vy: number, vz: number, force: number)
+	local c = (strip - 1) * self.points + i
+	self.lx[c], self.ly[c], self.lz[c], self.lvx[c], self.lvy[c], self.lvz[c], self.lforce[c] = x, y, z, vx, vy, vz, force
+end
+
+function ThrownSheet.drop(self: any, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, mist: boolean?)
+	if self.drops == 0 then
+		return
+	end
+	local i = self.nextDrop % self.drops + 1
+	self.nextDrop = i
+	self.dx[i], self.dy[i], self.dz[i], self.dvx[i], self.dvy[i], self.dvz[i], self.dsize[i], self.dage[i], self.dmist[i] = x, y, z, vx, vy, vz, size, 0, mist == true
+end
+
+function ThrownSheet.step(self: any, dt: number, surface: Surface, landed: Landed?, hold: Hold?)
+	local n, rows, slow = self.points, self.rows, self.slow
+	local every, holds, fall, leaves = C.Every * slow, C.Holds * slow, C.Fall, C.Leaves * slow
+	-- every so often a new row leaves; between two rows the youngest is still on its way
+	if not self.placed then -- water not yet thrown waits at its line, or the skin is drawn out to the world's middle
+		self.placed = true
+		for o = 1, self.strips * rows * n do
+			local c = (o - 1) // (rows * n) * n + (o - 1) % n + 1
+			self.px[o], self.py[o], self.pz[o] = self.lx[c], self.ly[c] - 2 * self.size, self.lz[c]
+		end
+	end
+	self.due += dt
+	if self.due >= every then
+		self.due -= every
+		self.row = (self.row + 1) % rows
+		self.born += 1
+		local fine = self.body and 0.31 or 0.83 -- a body of water bends in long curves
+		for q = 1, self.strips do
+			for i = 1, n do
+				local c, o = (q - 1) * n + i, ((q - 1) * rows + self.row) * n + i
+				local stray = self.lforce[c] * (self.body and C.Stray * 0.35 or C.Stray)
+				self.px[o], self.py[o], self.pz[o] = self.lx[c], self.ly[c], self.lz[c]
+				self.vx[o] = self.lvx[c] + noise(i * fine, self.born * 0.61, q * 5.3) * stray
+				self.vy[o] = self.lvy[c] + noise(i * fine * 0.86, self.born * 0.53, q * 7.9) * stray * 0.7
+				self.vz[o] = self.lvz[c] + noise(i * fine, self.born * 0.61, q * 9.7) * stray
+				local before = ((q - 1) * rows + (self.row - 1) % rows) * n + i
+				self.ragged[o] = max(clamp((self.lforce[c] - self.force[before]) / (C.Bursts * slow), 0, 1), self.ragged[before] * 0.62) * C.Ragged -- the first water of a blow is its crest: it goes in fingers from the start
+				self.front[o] = max(clamp((self.lforce[c] - self.force[before]) / (C.Bursts * 0.5 * slow), 0, 1), self.front[before] * 0.66) -- how near the lip of its blow it is
+				self.force[o], self.age[o], self.tear[o] = self.lforce[c], 0, 0
+				self.down[o] = self.lforce[c] > leaves and 0 or 1
+			end
+		end
+	end
+	local windX, windZ = self.windX, self.windZ
+	local px, py, pz, vx, vy, vz, down, age, force, tear = self.px, self.py, self.pz, self.vx, self.vy, self.vz, self.down, self.age, self.force, self.tear
+	local life = every * rows + 0.2 * slow
+	local flying, body = false, self.body
+	for q = 1, self.strips do
+		for o = (q - 1) * rows * n + 1, q * rows * n do
+			local old = age[o] + dt
+			age[o] = old
+			if old > life then
+				continue
+			end
+			if down[o] == 1 then
+				-- it is sea again and sinks into it, so what still flies stays joined to the water
+				local y = surface(px[o], pz[o])
+				px[o] += vx[o] * 0.4 * dt
+				pz[o] += vz[o] * 0.4 * dt
+				if not body then
+					tear[o] = min(tear[o] + dt * 6 / slow, 1.1)
+				end
+				py[o] = max(min(py[o], y - 0.3) - C.Sinks * slow * dt, y - 3.5 * self.size)
+				continue
+			end
+			flying = true
+			local loose = smooth(old / holds)
+			local drag = C.Air / slow * (0.25 + loose) * dt
+			vx[o] += (windX - vx[o]) * drag
+			vz[o] += (windZ - vz[o]) * drag
+			vy[o] -= fall * dt + vy[o] * drag * 0.6
+			px[o] += vx[o] * dt
+			py[o] += vy[o] * dt
+			pz[o] += vz[o] * dt
+			if hold then
+				hold(self, q, o)
+				if down[o] == 1 then
+					continue
+				end
+			end
+			-- how far this bit has torn: with time, and sooner if it was thrown lightly
+			local hard = force[o] / slow
+			local whole = clamp((old - C.Whole * slow * hard / 20) / (holds * (0.45 + hard / 28)), 0, 1)
+			if not body then
+				tear[o] = whole + self.ragged[o] * (1 - whole) * min(old / (0.12 * slow), 1)
+			end
+			if vy[o] < 0 and py[o] < surface(px[o], pz[o]) - 0.25 then
+				down[o], tear[o] = 1, body and tear[o] or max(tear[o], C.Foot)
+				if landed then
+					landed(q, px[o], pz[o], vx[o], vz[o], min(hard / 24, 1.3))
+				end
+			elseif self.drops > 0 and tear[o] > 0.2 and hard > C.Beads then
+				self.count += 1
+				local g = self.count
+				if hash(g, 1, 3) < dt / slow * C.Sheds * self.drops / 200 then
+					local s = slow * 6
+					local mist = hash(g, 6, 3) < C.Mist
+					self:drop(px[o], py[o], pz[o], vx[o] + (hash(g, 2, 3) - 0.5) * s, vy[o] + (hash(g, 3, 3) - 0.4) * s, vz[o] + (hash(g, 4, 3) - 0.5) * s, (mist and C.Puff[1] + C.Puff[2] * hash(g, 5, 3) or C.Bead[1] + C.Bead[2] * hash(g, 5, 3) ^ 3) * self.size, mist)
+				end
+			end
+		end
+	end
+	for i = 1, self.drops do
+		if self.dage[i] < (self.dmist[i] and C.Hangs or 4) * slow then
+			flying = true
+			self.dage[i] += dt
+			local mist = self.dmist[i]
+			local drag = C.Air / slow * dt * (mist and 6 or 1) -- fine spray is soon carried by the air alone
+			self.dvx[i] += (windX - self.dvx[i]) * drag
+			self.dvz[i] += (windZ - self.dvz[i]) * drag
+			self.dvy[i] -= fall * dt * (mist and 0.35 or 1) + self.dvy[i] * drag * 0.6
+			self.dx[i] += self.dvx[i] * dt
+			self.dy[i] += self.dvy[i] * dt
+			self.dz[i] += self.dvz[i] * dt
+			if self.dvy[i] < 0 and self.dy[i] < surface(self.dx[i], self.dz[i]) then
+				self.dage[i] = 99
+			end
+		end
+	end
+	self.flying = flying
+end
+
+-- Where every corner stands now, in the caller's world. Call before :paint().
+function ThrownSheet.lay(self: any, ex: number, ey: number, ez: number)
+	local n, rows, strips = self.points, self.rows, self.strips
+	local X, Y, Z, NX, NY, NZ, U, V = self.x, self.y, self.z, self.nx, self.ny, self.nz, self.u, self.v
+	local px, py, pz, area = self.px, self.py, self.pz, self.area
+	local every, all = C.Every * self.slow, strips * self.skins
+	-- how far each bit has been pulled apart from its neighbours: it can't stay whole for ever
+	local gap, tall = self.gap, every * 30 * self.slow
+	for q = 0, strips - 1 do
+		for r = 0, rows - 1 do
+			for i = 1, n - 1 do
+				local a, b = (q * rows + r) * n + i, (q * rows + (r + 1) % rows) * n + i
+				local x, y, z = px[a + 1] - px[a], py[a + 1] - py[a], pz[a + 1] - pz[a]
+				local d = sqrt(x * x + y * y + z * z) / gap
+				if r ~= self.row then
+					x, y, z = px[b] - px[a], py[b] - py[a], pz[b] - pz[a]
+					d = max(d, sqrt(x * x + y * y + z * z) / tall)
+				end
+				self.reach[a] = d
+			end
+		end
+	end
+	-- and where one is gone, what touches it goes too, or its rim would be drawn out across the gap as a line
+	local wide, far = self.reach, C.Pulls * 2
+	for q = 0, strips - 1 do
+		for r = 0, rows - 1 do
+			local a, b, c = (q * rows + r) * n, (q * rows + (r + 1) % rows) * n, (q * rows + (r - 1) % rows) * n
+			for i = 1, n - 1 do
+				local d = wide[a + i]
+				if d < far and (wide[b + i] >= far or wide[c + i] >= far or i > 1 and wide[a + i - 1] >= far or i < n - 1 and wide[a + i + 1] >= far) then
+					d = far
+				end
+				area[a + i] = d
+			end
+		end
+	end
+	if self.body then
+		self:swell()
+	end
+	for q = 1, strips do
+		local base = (q - 1) * (rows + 1) * n
+		for r = 0, rows do
+			for i = 1, n do
+				local c = base + r * n + i
+				U[c] = ((q - 1) + (i - 1) / (n - 1) * 0.98 + 0.01) / all
+				if r == 0 then
+					local o = (q - 1) * n + i
+					X[c], Y[c], Z[c] = self.lx[o], self.ly[o] - 0.5 * self.size, self.lz[o]
+					V[c] = (self.born % rows + self.due / every) / rows
+				else
+					local o = ((q - 1) * rows + (self.row - r + 1) % rows) * n + i
+					X[c], Y[c], Z[c] = px[o], py[o], pz[o]
+					V[c] = (self.born % rows - r + 1) / rows
+				end
+			end
+		end
+		for r = 0, rows do
+			for i = 1, n do
+				local c = base + r * n + i
+				local e, w = i < n and c + 1 or c, i > 1 and c - 1 or c
+				local d, u = r < rows and c + n or c, r > 0 and c - n or c
+				local ax, ay, az, bx, by, bz = X[e] - X[w], Y[e] - Y[w], Z[e] - Z[w], X[d] - X[u], Y[d] - Y[u], Z[d] - Z[u]
+				local mx, my, mz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+				local m = sqrt(mx * mx + my * my + mz * mz)
+				if m > 1e-4 then
+					m = my < 0 and -m or m
+					NX[c], NY[c], NZ[c] = mx / m, my / m, mz / m
+				end
+			end
+		end
+	end
+	-- the second skin: the same water a little apart, torn in its own way, so that it has depth
+	if self.skins > 1 then
+		local many = strips * (rows + 1) * n
+		local part, late = C.Apart * self.slow, 1.4 * self.slow
+		for q = 1, strips do
+			for r = 0, rows do
+				for i = 1, n do
+					local c = (q - 1) * (rows + 1) * n + r * n + i
+					local d = c + many
+					if self.body then
+						local t = r == 0 and self.thick[((q - 1) * rows + self.row) * n + i] or self.thick[((q - 1) * rows + (self.row - r + 1) % rows) * n + i]
+						local hx, hy, hz = NX[c] * t * 0.5, NY[c] * t * 0.5, NZ[c] * t * 0.5
+						X[d], Y[d], Z[d], X[c], Y[c], Z[c] = X[c] - hx, Y[c] - hy, Z[c] - hz, X[c] + hx, Y[c] + hy, Z[c] + hz
+						NX[d], NY[d], NZ[d], U[d], V[d] = -NX[c], -NY[c], -NZ[c], U[c] + strips / all, V[c]
+						continue
+					end
+					local off = r == 0 and 0 or min(self.age[((q - 1) * rows + (self.row - r + 1) % rows) * n + i], late) * part * (0.75 + noise(i * 0.31, (self.born - r) * 0.13, q * 3.3))
+					X[d], Y[d], Z[d] = X[c] + NX[c] * off, Y[c] + NY[c] * off, Z[c] + NZ[c] * off
+					NX[d], NY[d], NZ[d], U[d], V[d] = NX[c], NY[c], NZ[c], U[c] + strips / all, V[c]
+				end
+			end
+		end
+	end
+	for i = 1, self.drops do
+		local c = self.cells + (i - 1) * 4
+		local x, y, z = self.dx[i], self.dy[i], self.dz[i]
+		local lx, ly, lz = ex - x, ey - y, ez - z
+		local far = sqrt(lx * lx + ly * ly + lz * lz)
+		local mist = self.dmist[i]
+		local old = self.dage[i] / ((mist and C.Hangs or 4) * self.slow)
+		local live = old < 1 and far > 14
+		if not live then
+			x, y, z = self.lx[1], self.ly[1] - 2 * self.size, self.lz[1]
+		end
+		local vx, vy, vz = self.dvx[i], self.dvy[i], self.dvz[i]
+		local sp = max(sqrt(vx * vx + vy * vy + vz * vz), 0.1)
+		local tx, ty, tz = vx / sp, vy / sp, vz / sp
+		local ax, ay, az = ty * lz - tz * ly, tz * lx - tx * lz, tx * ly - ty * lx
+		local m = max(sqrt(ax * ax + ay * ay + az * az), 1e-3)
+		local size = not live and 0 or mist and self.dsize[i] * (0.5 + old) or min(self.dsize[i], far * 0.007)
+		local veil = mist and C.Veil * min(old * 6, 1) * (1 - old) or 1
+		local wide = live and max(size, far * 0.0006) / m or 0
+		local long = mist and size * 1.15 or size * (1.2 + sp * 0.08)
+		for j = 0, 3 do
+			local e, d = j % 2 * 2 - 1, j < 2 and 1 or -1
+			local k = c + j + 1
+			X[k], Y[k], Z[k] = x + ax * wide * e + tx * long * d, y + ay * wide * e + ty * long * d, z + az * wide * e + tz * long * d
+			U[k], V[k], self.a[k] = -2 + e, d, veil
+		end
+	end
+end
+
+-- A body of water: thick where it leaves, thin towards its lip and its ends, thinner the further it is drawn out; where it is too thin it breaks.
+function ThrownSheet.swell(self: any)
+	local n, rows, strips, slow = self.points, self.rows, self.strips, self.slow
+	local force, age, front, thick, tear, area, life = self.force, self.age, self.front, self.thick, self.tear, self.area, C.Every * self.slow * self.rows
+	local least = C.Leaves * slow
+	for q = 0, strips - 1 do
+		for r = 0, rows - 1 do
+			local a = (q * rows + r) * n
+			local b, c = (q * rows + (r + 1) % rows) * n, (q * rows + (r - 1) % rows) * n
+			local newest = r == self.row
+			for i = 1, n do
+				local o = a + i
+				local t = 0
+				if force[o] > least and age[o] < life then
+					-- how strongly its neighbours were thrown: at the rim of a blow the body closes
+					local side = min(i > 1 and force[o - 1] or force[o] * 0.4, i < n and force[o + 1] or 0)
+					local line = min(newest and force[o] or force[b + i], force[c + i])
+					local full = clamp((min(side, line) - least) / (6 * slow), 0, 1)
+					t = self.body * clamp(force[o] / (22 * slow), 0.3, 1.25) * (1 - 0.92 * front[o]) * full / max(area[o] * 0.7, 1)
+				end
+				thick[o] = t
+				tear[o] = clamp(1 - t / (C.Thin * self.size), 0, 1) * min(age[o] / (0.25 * slow), 1)
+			end
+		end
+	end
+end
+
+-- r = how white, g = how thick, a = how much water there is (nothing where it is torn).
+function ThrownSheet.paint(self: any, out: buffer, tone: { number }?)
+	local n, rows, fine, w, h, strips = self.points, self.rows, self.fine, self.one, self.height, self.strips
+	local pattern, stride, newest = self.torn, self.width, self.row
+	local tear, force, area, slow, ends = self.tear, self.force, self.area, self.slow, self.ends
+	local FROM, SOFT, PULLS = C.Leaves * slow, C.Firm * slow, C.Pulls
+	for p = 0, strips * self.skins - 1 do
+		local q = p % strips
+		local hazy = p < strips and 0 or C.Haze
+		local more = p < strips and 0 or 0.12 -- the outer skin is the thinner one
+		local turn = p * 37 -- no two are twins
+		for y = 0, h - 1 do
+			-- this line of the picture lies between two rows of water
+			local r = floor(y / fine)
+			local f = (y + 0.5) / fine - r
+			local a = (q * rows + r) * n
+			local b = r == newest and a or (q * rows + (r + 1) % rows) * n -- the next one has not left yet
+			for i = 1, n - 1 do
+				local p00, p10, p01, p11 = force[a + i], force[a + i + 1], force[b + i], force[b + i + 1]
+				local most = max(p00, p10, p01, p11)
+				local o = (y * stride + p * w + (i - 1) * fine) * 4
+				local pulled = clamp((area[a + i] - 1.6) / (PULLS * 2 - 1.6), 0, 1)
+				if most < FROM or pulled >= 1 then
+					for x = 0, fine - 1 do
+						writeu32(out, o + x * 4, 0xFFFFFF) -- white though there is nothing, or the edges beside it would turn grey
+					end
+					continue
+				end
+				pulled += more
+				-- too light a throw is no sheet at all
+				local t00, t10 = max(tear[a + i], 1 - (p00 - FROM) / SOFT), max(tear[a + i + 1], 1 - (p10 - FROM) / SOFT)
+				local t01, t11 = max(tear[b + i], 1 - (p01 - FROM) / SOFT), max(tear[b + i + 1], 1 - (p11 - FROM) / SOFT)
+				local last = most > FROM + SOFT and pulled < 0.35 and max(tear[a + i], tear[a + i + 1], tear[b + i], tear[b + i + 1]) <= 1 and 0.93 or 1.1 -- the last beads fall all the way
+				for x = 0, fine - 1 do
+					local e = (x + 0.5) / fine
+					local t = min((t00 * (1 - e) + t10 * e) * (1 - f) + (t01 * (1 - e) + t11 * e) * f + pulled + ends * max(1 - (i - 1 + e) / 3.5, 1 - (n - i - e) / 5, 0), last)
+					local kept = readu8(pattern, ((y + turn) % h) * w + (i - 1) * fine + x) / 255
+					local there = kept - t * 1.12 + 0.06
+					local spray = clamp(1 - abs(t - 0.62) * 2.7, 0, 1) * hazy * (0.4 + kept)
+					local solid = max(clamp(there * C.Edge, 0, 1), spray)
+					local rim = 1 - clamp(there * 5, 0, 1) -- the edge of a hole is a thick bright bead
+					local white = clamp(C.Milk + t * 0.9 + rim * 0.3 + 1.1 * (max(kept, spray * 4) - 0.62), 0, 1)
+					local bright = clamp(kept * 1.25 - t * 0.3, 0, 1)
+					if tone then -- finished colours, for who can't mix them while drawing
+						local glass, foam = (1.05 - 0.35 * bright) * (1 - white), (0.7 + 0.3 * bright) * white
+						writeu32(out, o + x * 4, floor(255 * min(tone[1] * glass + foam, 1)) + floor(255 * min(tone[2] * glass + foam, 1)) * 256 + floor(255 * min(tone[3] * glass + foam, 1)) * 65536 + floor(255 * solid * (0.6 + 0.37 * white)) * 0x1000000)
+					else
+						writeu32(out, o + x * 4, floor(white * 255) + floor(255 * bright) * 256 + floor(255 * solid) * 0x1000000)
+					end
+				end
+			end
+		end
+	end
+end
+
+return ThrownSheet
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.WashWindow', class = 'ModuleScript', source = [=[
+--!strict
+--!native
+--!optimize 2
+-- Purpose: a window of the sea round something that moves in it, finer than the sea itself: water raised there runs off as waves, foam drifts, spreads and opens into lace. Its cells stand still in the world, the window moves over them. Plain numbers, no instances.
+-- Dependencies: none. Every place is a REST place (where that bit of water lies when no wave moves it), so the foam rides the swell.
+-- Public: new(cells, dots, studs, size) -> window; :move(x, z); :raise(x, z, radius, height, share), :shove(x, z, radius, vx, vz, share), :land(x, z, radius, strength, vx, vz), :froth(x, z, radius, much); :step(dt); :rise(x, z) -> studs higher, foam 0..1; :paint(out, tone) fills the foam's picture (dots by dots, laid over `studs`, corner at 0, 0, repeating).
+
+local clamp, max, min, sin, floor, sqrt, exp, abs = math.clamp, math.max, math.min, math.sin, math.floor, math.sqrt, math.exp, math.abs
+local readf32, writef32, readu8, writeu8, writeu32 = buffer.readf32, buffer.writef32, buffer.readu8, buffer.writeu8, buffer.writeu32
+
+-- For something of 100 studs. Lengths grow with size, times and speeds with its square root.
+local C = {
+	Speed = 19, Calm = 0.75, Cap = 6, -- raised water runs off this fast, calms down, stands this high at most
+	Breaks = 0.42, White = 1.6, -- where it is steeper than this it breaks and turns white, how fast
+	Lasts = 9, Spread = 1.1, Thick = 1.25, Still = 0.8, -- foam: seconds, how it spreads, how thick at most, how soon its drift ends
+	Blow = 0.3, -- how hard water that comes down dents the sea
+	Airy = 0.55, -- how much air shows in the water between the foam
+	Tile = 256, LaceStuds = 96, -- the lace: dots, and studs it covers before it repeats
+}
+
+local WashWindow = {}
+WashWindow.__index = WashWindow
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+-- Noise that repeats after `wrap` steps both ways.
+local function hash(x: number, y: number, q: number): number
+	local a = sin(x * 127.1 + y * 311.7 + q * 74.7) * 43758.5453
+	return a - floor(a)
+end
+local function grain(x: number, y: number, wx: number, wy: number, q: number): number
+	local X, Y = floor(x), floor(y)
+	local f, e = x - X, y - Y
+	local u, v = f * f * (3 - 2 * f), e * e * (3 - 2 * e)
+	local a, b = hash(X % wx, Y % wy, q), hash((X + 1) % wx, Y % wy, q)
+	local c, d = hash(X % wx, (Y + 1) % wy, q), hash((X + 1) % wx, (Y + 1) % wy, q)
+	return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+end
+
+-- Turns a field into shares: 0.3 then means that three tenths of the picture lie lower. So `torn by 0.3` tears three tenths away.
+local function even(field: { number }): buffer
+	local n = #field
+	local order = table.create(n, 0)
+	for i = 1, n do
+		order[i] = i
+	end
+	table.sort(order, function(a, b)
+		return field[a] < field[b]
+	end)
+	local out = buffer.create(n)
+	for rank, i in order do
+		writeu8(out, i - 1, floor((rank - 1) / n * 255.99))
+	end
+	return out
+end
+
+-- How foam opens: closed when thick, then round holes, at last a lace of thin lines.
+local function lacing(size: number): (buffer, buffer)
+	local field, up = table.create(size * size, 0), table.create(size * size, 0)
+	local function cells(u: number, v: number, many: number, q: number): number -- 1 on the border between two bubbles, 0 in the middle of one
+		local x, y = u * many, v * many
+		local X, Y = floor(x), floor(y)
+		local one, two = 9, 9
+		for j = -1, 1 do
+			for i = -1, 1 do
+				local a, b = (X + i) % many, (Y + j) % many
+				local dx, dy = X + i + 0.15 + 0.7 * hash(a, b, q) - x, Y + j + 0.15 + 0.7 * hash(a, b, q + 1) - y
+				local d = sqrt(dx * dx + dy * dy)
+				if d < one then
+					one, two = d, one
+				elseif d < two then
+					two = d
+				end
+			end
+		end
+		return 1 - clamp((two - one) * 1.6, 0, 1)
+	end
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local u, v = x / size, y / size
+			local bu = u + 0.020 * (grain(u * 12, v * 12, 12, 12, 11) - 0.5) + 0.008 * (grain(u * 40, v * 40, 40, 40, 12) - 0.5)
+			local bv = v + 0.020 * (grain(u * 12, v * 12, 12, 12, 13) - 0.5) + 0.008 * (grain(u * 40, v * 40, 40, 40, 14) - 0.5)
+			local patch = grain(bu * 7, bv * 7, 7, 7, 15) * 0.6 + grain(bu * 17, bv * 17, 17, 17, 16) * 0.4
+			local big, small = cells(bu, bv, 15, 17), cells(bu, bv, 41, 19)
+			field[y * size + x + 1] = 0.62 * patch + 0.34 * big + 0.24 * small + 0.10 * grain(bu * 96, bv * 96, 96, 96, 21)
+			up[y * size + x + 1] = 0.5 * grain(bu * 22, bv * 22, 22, 22, 23) + 0.32 * grain(bu * 56, bv * 56, 56, 56, 24) + 0.22 * grain(bu * 128, bv * 128, 128, 128, 25)
+		end
+	end
+	-- lit from one side, so thick foam shows its lumps
+	local light = buffer.create(size * size)
+	for y = 0, size - 1 do
+		for x = 0, size - 1 do
+			local a, b = up[y * size + (x + 1) % size + 1], up[y * size + (x - 1) % size + 1]
+			local c, d = up[(y + 1) % size * size + x + 1], up[(y - 1) % size * size + x + 1]
+			writeu8(light, y * size + x, floor(255 * clamp(0.62 + 2.1 * ((a - b) * 0.8 + (c - d) * 0.6) + 0.5 * (up[y * size + x + 1] - 0.52), 0, 1)))
+		end
+	end
+	return even(field), light
+end
+
+local lace: buffer?, lumps: buffer?
+local TILE = C.Tile
+
+function WashWindow.new(cells: number, dots: number, studs: number, size: number)
+	if not lace then
+		lace, lumps = lacing(TILE)
+	end
+	local function field(): buffer
+		return buffer.create(cells * cells * 4)
+	end
+	return setmetatable({
+		N = cells, D = studs / cells, S = dots, studs = studs, size = size / 100, slow = sqrt(size / 100), ix = nil :: number?, iz = 0,
+		H = field(), V = field(), F = field(), U = field(), W = field(), T = field(), -- height, its speed, foam, its drift, and a spare
+	}, WashWindow)
+end
+
+-- Studs the sea stands higher at a rest place, and its foam (0..1+).
+function WashWindow.rise(self: any, x: number, z: number): (number, number)
+	local N, D = self.N, self.D
+	if not self.ix then
+		return 0, 0
+	end
+	local a, b = x / D - 0.5, z / D - 0.5
+	local X, Z = floor(a), floor(b)
+	local half = N / 2
+	if X < self.ix - half + 1 or X > self.ix + half - 3 or Z < self.iz - half + 1 or Z > self.iz + half - 3 then
+		return 0, 0
+	end
+	local u, v = a - X, b - Z
+	local x0, x1, z0, z1 = X % N, (X + 1) % N, Z % N * N, (Z + 1) % N * N
+	local i, j, k, l = (z0 + x0) * 4, (z0 + x1) * 4, (z1 + x0) * 4, (z1 + x1) * 4
+	local H, F = self.H, self.F
+	local p, q, r, s = (1 - u) * (1 - v), u * (1 - v), (1 - u) * v, u * v
+	local foam = readf32(F, i) * p + readf32(F, j) * q + readf32(F, k) * r + readf32(F, l) * s
+	-- the height is rounded over nine cells: a crest that kinks at every cell would show as teeth against the sea behind it
+	local mx, mz = floor(a + 0.5), floor(b + 0.5)
+	local e, f = a - mx, b - mz
+	local w0, w1, w2 = 0.5 * (0.5 - e) ^ 2, 0.75 - e * e, 0.5 * (0.5 + e) ^ 2
+	local c0, c1, c2 = (mx - 1) % N, mx % N, (mx + 1) % N
+	local function line(o: number): number
+		local at = o % N * N
+		return readf32(H, (at + c0) * 4) * w0 + readf32(H, (at + c1) * 4) * w1 + readf32(H, (at + c2) * 4) * w2
+	end
+	return line(mz - 1) * 0.5 * (0.5 - f) ^ 2 + line(mz) * (0.75 - f * f) + line(mz + 1) * 0.5 * (0.5 + f) ^ 2, foam
+end
+
+-- Puts the window's middle over a rest place; what comes in at its edge is calm sea.
+function WashWindow.move(self: any, x: number, z: number)
+	local N, D = self.N, self.D
+	local X, Z = floor(x / D), floor(z / D)
+	local all = { self.H, self.V, self.F, self.U, self.W }
+	if not self.ix or abs(X - self.ix) >= N / 2 or abs(Z - self.iz) >= N / 2 then
+		for _, b in all do
+			buffer.fill(b, 0, 0)
+		end
+	else
+		local half = N / 2
+		for new = min(self.ix, X) + half, max(self.ix, X) + half - 1 do
+			for j = 0, N - 1 do
+				for _, b in all do
+					writef32(b, (j * N + new % N) * 4, 0)
+				end
+			end
+		end
+		for new = min(self.iz, Z) + half, max(self.iz, Z) + half - 1 do
+			for _, b in all do
+				buffer.fill(b, new % N * N * 4, 0, N * 4)
+			end
+		end
+	end
+	self.ix, self.iz = X, Z
+end
+
+-- Calls f(offset, weight 0..1) for the cells within r studs of a rest place.
+local function round(self: any, x: number, z: number, r: number, f: (number, number) -> ())
+	local N, D = self.N, self.D
+	local half = N / 2 - 2
+	for Z = max(floor((z - r) / D), self.iz - half), min(floor((z + r) / D), self.iz + half) do
+		for X = max(floor((x - r) / D), self.ix - half), min(floor((x + r) / D), self.ix + half) do
+			local dx, dz = ((X + 0.5) * D - x) / r, ((Z + 0.5) * D - z) / r
+			local d = 1 - dx * dx - dz * dz
+			if d > 0 then
+				f((Z % N * N + X % N) * 4, d * d)
+			end
+		end
+	end
+end
+
+-- The sea is pushed up: towards `height` in the middle, `share` (0..1) of the way now.
+function WashWindow.raise(self: any, x: number, z: number, r: number, height: number, share: number)
+	local H, V = self.H, self.V
+	round(self, x, z, r, function(o, w)
+		local h = readf32(H, o)
+		if h < height * w then
+			writef32(H, o, h + (height * w - h) * share)
+			writef32(V, o, readf32(V, o) * 0.9)
+		end
+	end)
+end
+
+-- Foam there is carried off that way.
+function WashWindow.shove(self: any, x: number, z: number, r: number, vx: number, vz: number, share: number)
+	local U, W = self.U, self.W
+	round(self, x, z, r, function(o, w)
+		local a, b = readf32(U, o), readf32(W, o)
+		writef32(U, o, a + (vx - a) * w * share)
+		writef32(W, o, b + (vz - b) * w * share)
+	end)
+end
+
+function WashWindow.froth(self: any, x: number, z: number, r: number, much: number)
+	local F = self.F
+	round(self, x, z, r, function(o, w)
+		writef32(F, o, min(readf32(F, o) + w * much, C.Thick))
+	end)
+end
+
+-- Water comes down: it dents the sea, leaves foam and drags it along.
+function WashWindow.land(self: any, x: number, z: number, r: number, strength: number, vx: number, vz: number)
+	local V, blow = self.V, strength * C.Blow * self.slow
+	self:froth(x, z, r, strength)
+	self:shove(x, z, r, vx, vz, 0.25)
+	round(self, x, z, r, function(o, w)
+		writef32(V, o, readf32(V, o) - w * blow)
+	end)
+end
+
+-- Raised water runs off as waves, foam drifts, spreads and thins.
+function WashWindow.step(self: any, dt: number)
+	local N, D = self.N, self.D
+	local H, V, F, U, W, T = self.H, self.V, self.F, self.U, self.W, self.T
+	local mask = N - 1
+	local slow = self.slow
+	local pull, calm, still = C.Speed * C.Speed * self.size / (D * D) * dt, exp(-C.Calm * dt / slow), exp(-C.Still * dt / slow)
+	local fade, spread = dt / (C.Lasts * slow), C.Spread * slow * self.size * dt / (D * D)
+	local breaks, tall = C.Breaks * D * 2, C.Cap * self.size
+	for j = 0, N - 1 do
+		local r, up, dn = j * N, bit32.band(j - 1, mask) * N, bit32.band(j + 1, mask) * N
+		for i = 0, N - 1 do
+			local c = (r + i) * 4
+			local e, w = (r + bit32.band(i + 1, mask)) * 4, (r + bit32.band(i - 1, mask)) * 4
+			local n, s = (up + i) * 4, (dn + i) * 4
+			local h = readf32(H, c)
+			local he, hw, hn, hs = readf32(H, e), readf32(H, w), readf32(H, n), readf32(H, s)
+			writef32(V, c, (readf32(V, c) + (he + hw + hn + hs - 4 * h) * pull) * calm)
+			-- foam: carried along with the water that was thrown sideways
+			local ux, uz = readf32(U, c), readf32(W, c)
+			local f = readf32(F, c)
+			local fe, fw, fn, fs = readf32(F, e), readf32(F, w), readf32(F, n), readf32(F, s)
+			if ux ~= 0 or uz ~= 0 or f > 0 or fe + fw + fn + fs > 0 then
+				local g = f + (fe + fw + fn + fs - 4 * f) * spread
+				g -= dt / D * ((ux > 0 and ux * (f - fw) or ux * (fe - f)) + (uz > 0 and uz * (f - fn) or uz * (fs - f)))
+				-- a steep raised edge breaks and turns white
+				local steep = max(abs(he - hw), abs(hs - hn))
+				if steep > breaks then
+					g += min((steep - breaks) * C.White, 5) * dt
+				end
+				g -= fade * (0.35 + 0.65 * min(g, 1))
+				writef32(T, c, g > 0 and min(g, C.Thick) or 0)
+				writef32(U, c, abs(ux) > 0.05 and ux * still or 0)
+				writef32(W, c, abs(uz) > 0.05 and uz * still or 0)
+			else
+				writef32(T, c, 0)
+			end
+		end
+	end
+	for c = 0, N * N * 4 - 4, 4 do
+		writef32(H, c, clamp(readf32(H, c) + readf32(V, c) * dt, -tall * 0.25, tall))
+	end
+	self.F, self.T = T, F
+end
+
+-- The foam on the sea: white lumps, and between them water still full of air in the tone given (r, g, b in 0..1). S by S, laid over the window, its corner at rest place 0, 0 and repeating.
+function WashWindow.paint(self: any, out: buffer, tone: { number }, part: number?, parts: number?)
+	local S, N = self.S, self.N
+	local F = self.F
+	local k = S / N -- texels per cell
+	local holes, light = lace :: buffer, lumps :: buffer
+	local clear = floor(255 * tone[1]) + floor(255 * tone[2]) * 256 + floor(255 * tone[3]) * 65536 -- nothing there, but in the water's colour, or the foam would get grey edges
+	local step = floor(self.studs / S * TILE / C.LaceStuds + 0.5)
+	local many = N / (parts or 1) -- one part of it at a time, if asked
+	for j = ((part or 1) - 1) * many, (part or 1) * many - 1 do
+		local r0, r1 = j * N, (j + 1) % N * N
+		for i = 0, N - 1 do
+			local i1 = (i + 1) % N
+			local a, b, c, d = readf32(F, (r0 + i) * 4), readf32(F, (r0 + i1) * 4), readf32(F, (r1 + i) * 4), readf32(F, (r1 + i1) * 4)
+			local none = max(a, b, c, d) < 0.02
+			for y = 0, k - 1 do
+				-- cell middles carry the numbers: the picture is laid half a cell on
+				local Y = (j * k + y + k // 2) % S
+				local v = (y + 0.5) / k
+				local l, m = a + (c - a) * v, b + (d - b) * v
+				local row = (Y * step) % TILE * TILE
+				for x = 0, k - 1 do
+					local X = (i * k + x + k // 2) % S
+					local o = (Y * S + X) * 4
+					if none then
+						writeu32(out, o, clear)
+					else
+						local f = l + (m - l) * (x + 0.5) / k
+						local p = row + (X * step) % TILE
+						local open = readu8(holes, p) / 255
+						local solid = clamp((open - 1 + f * 0.92) * (4 + 5 * f), 0, 1) * clamp(f * 3.2, 0, 1)
+						local lit = readu8(light, p) / 255
+						local bright = 1 - (1 - lit) * (0.25 + 0.35 * clamp(f, 0, 1))
+						local air = smooth(f * 1.15) * C.Airy * (0.7 + 0.5 * open)
+						local a = solid + (1 - solid) * air
+						local k1 = solid / max(a, 0.01)
+						local k2 = 1 - k1
+						writeu32(out, o, floor(255 * (bright * k1 + tone[1] * k2)) + floor(255 * (bright * k1 + tone[2] * k2)) * 256 + floor(255 * (bright * k1 + tone[3] * k2)) * 65536 + floor(255 * min(a, 1)) * 0x1000000)
+					end
+				end
+			end
+		end
+	end
+end
+
+return WashWindow
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.BowWave', class = 'ModuleScript', source = [=[
+--!strict
+--!native
+--!optimize 2
+-- Purpose: the wave a hull throws aside, as one unbroken skin of water. The sea ahead of her is cut into upright slices that stand still in the world; her planks push the water of every slice up and outwards, it rises as a smooth swell, leans over, thins at its lip, falls on its own arc and strikes the sea. Plain numbers, no instances.
+-- Dependencies: none. Lengths grow with size (1 = something of 100 studs), times and speeds with its square root.
+-- Public: new(slices, points, gap, size) -> wave (one side of a hull); :birth(x, z, outX, outZ); :step(dt, sea, touch, struck) with sea(x, z) -> height, touch(x, z, slice) -> how far out the plank stands (nil: she is past or out of the water), push in studs/s, struck(x, z, vx, vz, blow) and fly(x, y, z, vx, vy, vz, white) for bits of a breaking lip; :lay() fills .x .y .z .nx .ny .nz .white (0 clear, 1 broken) .much (0 on the sea, 1 high over it) .u .v .rim (studs from its outer edge, for a hull of 100) .age (0 whole, 1 torn) of .faces; .live slices are in use; :dots(k) and :paint(out, k, tone) make its picture for the game.
+
+local clamp, max, min, floor, sqrt, exp, noise = math.clamp, math.max, math.min, math.floor, math.sqrt, math.exp, math.noise
+
+local C = {
+	Fall = 31, -- studs/s2
+	Near = 0.55, Grows = 1.1, More = 6, -- studs between the first two bits of a slice, each next one so many times farther; corners more than bits
+	Reach = 3.4, Quick = 22, -- how far into the water her push is felt; how soon the water follows it
+	Up = 0.95, Out = 0.62, Lets = 10, -- the way it is thrown; so high over the sea it is free of her
+	Clings = 3, Sides = 7, -- how strongly water keeps up with the water next to it, across and along
+	Drag = 0.12, Rest = 2.6, -- of the air; how soon water that lies on the sea again loses its way
+	Hits = 5, Back = 0.2, Keeps = 0.45, -- falling faster than this it splashes; the share it bounces, the share of its way it keeps
+	Thin = { 2.2, 4.6 }, -- drawn out so many times its length it begins to whiten, and is torn
+	Feeds = 1, -- so far from the planks the last bit may be before fresh water comes in behind it
+	Under = 0.35, -- where it lies flat it is drawn so far under the sea, which has it back
+	Breaks = 3, Churned = 0.42, Lasts = 1.3, -- how fast a lip turns white, how white water leaves the planks, seconds until it has cleared again
+	Rim = 4.5, -- studs of its outer edge
+	Whole = 0.1, Torn = 0.9, -- seconds it stays whole once it stands, seconds until it is torn through
+	Body = 0.86, -- how much whole water hides
+	Evens = 3, -- times the slices are evened out against each other
+	Leans = 0.22, -- a side she leans onto throws lower and wider
+	Tongues = 0.45, -- the outermost water of neighbouring slices flies so differently
+	Ripples = 0.26, -- no wave is even
+}
+
+local BowWave = {}
+BowWave.__index = BowWave
+
+export type Sea = (number, number) -> number
+export type Touch = (number, number, number) -> (number?, number, number)
+export type Struck = (number, number, number, number, number) -> ()
+
+export type Fly = (number, number, number, number, number, number, number) -> ()
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
+end
+
+function BowWave.new(slices: number, points: number, gap: number, size: number)
+	local wide = points + 1 + C.More
+	local faces, corners = {}, slices * wide
+	for r = 0, slices - 2 do
+		for i = 1, wide - 1 do
+			local a = r * wide + i
+			table.insert(faces, { a, a + 1, a + wide })
+			table.insert(faces, { a + 1, a + wide + 1, a + wide })
+		end
+	end
+	local first, len = table.create(points, 0), table.create(points, 0)
+	local e = C.Near * size * 0.5
+	for i = 1, points do
+		first[i] = e
+		len[i] = C.Near * size * C.Grows ^ (i - 1)
+		e += len[i]
+	end
+	local many = slices * points
+	local function zeros(n: number): { number }
+		return table.create(n, 0)
+	end
+	return setmetatable({
+		slices = slices, points = points, gap = gap, size = size, slow = sqrt(size), first = first, last = len, len = zeros(many), vv = zeros(many), pe = {}, ph = {}, pb = {}, pv = {}, pw = {}, fo = zeros(many), run = {}, faces = faces, corners = corners,
+		x = zeros(corners), y = zeros(corners), z = zeros(corners), nx = zeros(corners), ny = table.create(corners, 1), nz = zeros(corners), white = zeros(corners), much = zeros(corners), rim = zeros(corners), age = zeros(corners), u = zeros(corners), v = zeros(corners),
+		-- every slice: where it stands, which way is out, where the plank is; every bit in it: how far out, how high over the sea, its speeds
+		ox = zeros(slices), oz = zeros(slices), dx = zeros(slices), dz = zeros(slices), at = zeros(slices), hold = table.create(slices, false), base = zeros(many),
+		e = zeros(many), h = zeros(many), ve = zeros(many), vh = zeros(many), high = zeros(slices),
+		seed = 0, low = 0, newest = 0, born = 0, live = 0,
+	}, BowWave)
+end
+
+-- Fresh water at the planks: every bit moves one place outwards, the one that is needed least makes room.
+local function feed(self: any, row: number, plank: number)
+	local n = self.points
+	local E, H, VE, VH, B, L, V, F = self.e, self.h, self.ve, self.vh, self.base, self.len, self.vv, self.fo
+	local least, spare = math.huge, 2
+	for i = 2, n - 1 do
+		local o = row + i
+		local a, b, c, d = E[o] - E[o - 1], H[o] - H[o - 1], E[o + 1] - E[o], H[o + 1] - H[o]
+		local worth = sqrt(a * a + b * b) + sqrt(c * c + d * d)
+		if H[o] <= 0 and H[o - 1] <= 0 and H[o + 1] <= 0 then
+			worth *= 0.3 -- flat sea needs few
+		end
+		if worth < least then
+			least, spare = worth, i
+		end
+	end
+	local q = row + spare
+	L[q - 1] += L[q]
+	for o = q, row + 2, -1 do
+		E[o], H[o], VE[o], VH[o], B[o], L[o], V[o], F[o] = E[o - 1], H[o - 1], VE[o - 1], VH[o - 1], B[o - 1], L[o - 1], V[o - 1], F[o - 1]
+	end
+	local o = row + 1
+	local gap = max(E[o] - plank, 0.1)
+	E[o], H[o], VE[o], VH[o], L[o], V[o], F[o] = plank, 0, 0, 0, gap, V[o] - gap, C.Churned
+end
+
+-- A new slice where her stem cuts in now.
+function BowWave.birth(self: any, x: number, z: number, outX: number, outZ: number)
+	self.newest = self.newest % self.slices + 1
+	self.born += 1
+	self.live = min(self.live + 1, self.slices)
+	local s, n = self.newest, self.points
+	self.ox[s], self.oz[s], self.dx[s], self.dz[s], self.at[s], self.high[s], self.hold[s] = x, z, outX, outZ, 0, 0, true
+	for i = 1, n do
+		local o = (s - 1) * n + i
+		self.e[o], self.h[o], self.ve[o], self.vh[o], self.base[o], self.len[o], self.vv[o], self.fo[o] = self.first[i], 0, 0, 0, 0, self.last[i], self.first[i], 0
+	end
+end
+
+-- What the two slices beside it do at the same water: the bit there that left the planks when this one did.
+local function beside(A: { number }, V: { number }, row: number, n: number, v: number, i: number): number
+	while i > 1 and V[row + i] > v do
+		i -= 1
+	end
+	while i < n - 1 and V[row + i + 1] < v do
+		i += 1
+	end
+	i = min(i, n - 1)
+	local a, b = V[row + i], V[row + i + 1]
+	return A[row + i] + (A[row + i + 1] - A[row + i]) * clamp((v - a) / max(b - a, 1e-3), 0, 1)
+end
+
+local function across(A: { number }, V: { number }, prev: number, next_: number, n: number, v: number, i: number): number
+	return (beside(A, V, prev, n, v, i) + beside(A, V, next_, n, v, i)) * 0.5
+end
+
+function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Struck?, fly: Fly?)
+	local n, slow, size = self.points, self.slow, self.size
+	local E, H, VE, VH, VV, F, L = self.e, self.h, self.ve, self.vh, self.vv, self.fo, self.len
+	local fade = exp(-dt / (C.Lasts * slow))
+	local reach, lets = C.Reach * size, C.Lets * size
+	local low = self.low
+	local cling, sides = min(C.Clings / slow * dt, 0.4), min(C.Sides / slow * dt, 0.4)
+	local air, rest = exp(-C.Drag / slow * dt), exp(-C.Rest / slow * dt)
+	for back = 0, self.live - 1 do
+		local s = (self.newest - 1 - back) % self.slices + 1
+		local row = (s - 1) * n
+		local ox, oz, dx, dz = self.ox[s], self.oz[s], self.dx[s], self.dz[s]
+		local plank, push, way = nil, 0, 0
+		if self.hold[s] then
+			plank, push, way = touch(ox, oz, s)
+			if way >= 1 then
+				self.hold[s] = false -- she has gone by
+			end
+		end
+		local moved, top = 0, 0
+		if plank and E[row + 1] - max(plank, self.at[s]) > C.Feeds * size then
+			feed(self, row, max(plank, self.at[s]))
+		end
+		if plank then
+			moved = clamp((plank - self.at[s]) / dt, 0, 30 * slow)
+			self.at[s] = plank
+		end
+		-- the slice next to it, one born before and one after
+		local prev = back < self.live - 1 and ((s - 2) % self.slices) * n or row
+		local next_ = back > 0 and (s % self.slices) * n or row
+		local wild = 1 + C.Ripples * noise((self.born - back) * self.gap / size * 0.12, 3.7, 0) * 2 + C.Ripples * noise((self.born - back) * self.gap / size * 0.31, 9.1, 0)
+		push *= wild
+		local tongue = noise((self.born - back) * self.gap / size * 0.21, 41.3, self.seed) * 1.6 + noise((self.born - back) * self.gap / size * 0.55, 77.1, self.seed) * 0.9
+		for i = 1, n do
+			local o = row + i
+			local e, h, ve, vh = E[o], H[o], VE[o], VH[o]
+			-- water keeps up with the water beside it, or it would fly as dust and not as a wave
+			local l, r = i > 1 and o - 1 or o, i < n and o + 1 or o
+			if h > 0.05 or VH[l] > 1 or VH[prev + i] > 1 or VH[next_ + i] > 1 then
+				ve += ((VE[l] + VE[r]) * 0.5 - ve) * cling + (across(VE, VV, prev, next_, n, VV[o], i) - ve) * sides
+				vh += ((VH[l] + VH[r]) * 0.5 - vh) * cling + (across(VH, VV, prev, next_, n, VV[o], i) - vh) * sides
+			end
+			if plank then
+				local d = e - plank
+				if d < 0 then
+					e, d = plank, 0
+					ve = max(ve, moved)
+				end
+				if push > 0 and h < lets then
+					local felt = exp(-d / reach) * (1 - h / lets)
+					local k = min(C.Quick / slow * dt, 1)
+					local up, out = push * C.Up * (1 - C.Leans * low) * felt, max(push * C.Out * (1 + 1.6 * C.Leans * low), moved) * felt
+					-- the first water out, which becomes the lip, goes in tongues
+					local t = 1 + C.Tongues * tongue * smooth((VV[o] + 2 * size) / (3 * size))
+					up, out = up * t, out * t
+					if vh < up then
+						vh += (up - vh) * k
+					end
+					if ve < out then
+						ve += (out - ve) * k
+					end
+				end
+			end
+			if h > 0 or vh > 0 then
+				vh = vh * air - C.Fall * dt
+				h += vh * dt
+				ve *= air
+				if h <= 0 then
+					if vh < -C.Hits * slow and struck then
+						local out = e
+						struck(ox + dx * out, oz + dz * out, dx * ve, dz * ve, -vh / slow)
+						F[o] = max(F[o], 0.8)
+					end
+					h, vh, ve = 0, vh < -2 * slow and -vh * C.Back or 0, ve * C.Keeps
+				end
+			else
+				ve *= rest
+			end
+			e += ve * dt
+			-- it breaks where it leans over and where it is drawn thin, and stays white a while wherever it goes
+			local f = F[o] * fade
+			if h > 0.6 * size and i < n then
+				local de, dh = E[o + 1] - e, H[o + 1] - h
+				local over = smooth((0.35 * L[o] - de) / L[o]) * smooth(h / (3 * size))
+				local thin = smooth((sqrt(de * de + dh * dh) / L[o] - C.Thin[1]) / (C.Thin[2] - C.Thin[1]))
+				f = min(f + max(over, thin * 0.7) * C.Breaks / slow * dt, 1)
+				if fly and f > 0.55 and vh < 3 * slow then
+					fly(ox + dx * e, self.base[o] + h, oz + dz * e, dx * ve, vh, dz * ve, f)
+				end
+			end
+			F[o] = f
+			E[o], H[o], VE[o], VH[o] = e, h, ve, vh
+			top = max(top, h)
+		end
+		-- the water under it: the sea at three places, a curve between
+		local far = E[row + n]
+		local a, b, c = sea(ox, oz), sea(ox + dx * far * 0.5, oz + dz * far * 0.5), sea(ox + dx * far, oz + dz * far)
+		for i = 1, n do
+			local t = E[row + i] / far
+			self.base[row + i] = a * (1 - t) * (1 - 2 * t) + 4 * b * t * (1 - t) + c * t * (2 * t - 1)
+		end
+		if top > 1.6 * size or self.high[s] > 0 then
+			self.high[s] += dt -- since it stood up; the longer in the air, the more it is torn
+		end
+	end
+end
+
+function BowWave.lay(self: any)
+	local n, w, slices = self.points, self.points + 1 + C.More, self.slices
+	local X, Y, Z, NX, NY, NZ, W, M, U, V = self.x, self.y, self.z, self.nx, self.ny, self.nz, self.white, self.much, self.u, self.v
+	local RIM, AGE = self.rim, self.age
+	local E, H, base = self.e, self.h, self.base
+	local VV, size = self.vv, self.size
+	local PE, PH, PB, PV, PW, run = self.pe, self.ph, self.pb, self.pv, self.pw, self.run
+	for r = 0, slices - 1 do
+		local back = min(r, max(self.live - 1, 0))
+		local s = (self.newest - 1 - back) % slices + 1
+		local row = (s - 1) * n
+		local ox, oz, dx, dz = self.ox[s], self.oz[s], self.dx[s], self.dz[s]
+		local old = smooth((self.live - 1 - back) / 4) -- the last ones melt into the sea
+		-- the slice's line from the plank outwards; corners are dealt out along it evenly, more where it stands high
+		PE[1], PH[1], PB[1], PV[1], PW[1], run[1] = min(self.at[s] - 0.4, E[row + 1]), 0, base[row + 1], VV[row + 1] - 0.5, 0, 0
+		for i = 1, n do
+			local o = row + i
+			local h = H[o] * old
+			PE[i + 1], PH[i + 1], PB[i + 1], PV[i + 1] = E[o], h, base[o], VV[o]
+			local de, dh = E[o] - PE[i], h - PH[i]
+			local long = sqrt(de * de + dh * dh)
+			PW[i + 1] = self.fo[o] * old
+			run[i + 1] = run[i] + long * (0.25 + 0.75 * smooth((h + PH[i]) / size)) + 1e-4
+		end
+		-- how far it leans out over its own foot: there is the rim, which goes white and tears first
+		local most, foot = 0, nil
+		for i = 2, n + 1 do
+			if PH[i] > 0.8 * size then
+				most, foot = max(most, PE[i]), nil
+			elseif not foot then
+				foot = PE[i]
+			end
+		end
+		local age = smooth((self.high[s] / self.slow - C.Whole) / C.Torn)
+		local lip = foot and smooth((most - foot - size) / (C.Rim * size)) or 0
+		local k, all = 1, run[n + 1]
+		for i = 1, w do
+			local c = r * w + i
+			local want = all * (i - 1) / (w - 1)
+			while k < n and run[k + 1] < want do
+				k += 1
+			end
+			local t = clamp((want - run[k]) / (run[k + 1] - run[k]), 0, 1)
+			local e, h = PE[k] + (PE[k + 1] - PE[k]) * t, PH[k] + (PH[k + 1] - PH[k]) * t
+			X[c], Y[c], Z[c] = ox + dx * e, PB[k] + (PB[k + 1] - PB[k]) * t + h - C.Under * size * (1 - smooth(h / (0.6 * size))), oz + dz * e
+			U[c], V[c] = (self.born - back) * self.gap, PV[k] + (PV[k + 1] - PV[k]) * t
+			W[c] = max((PW[k] + (PW[k + 1] - PW[k]) * t) * (0.45 + 0.55 * smooth(h / (1.5 * size))), -- where it lies down again the foam on the sea takes over
+				 lip * smooth(1 - (most - e) / (C.Rim * size)) * smooth(h / size))
+			M[c] = smooth(h / (4 * size))
+			RIM[c], AGE[c] = max(most - e, 0) / size, age
+		end
+	end
+	-- evened out along the hull, so that her lip is a line and not a row of teeth
+	for _, A in { X, Y, Z, W, RIM, AGE } do
+		for _ = 1, C.Evens do
+			for i = 1, w do
+				local before = A[i]
+				for c = i + w, i + (slices - 2) * w, w do
+					local now = A[c]
+					A[c] = before * 0.25 + now * 0.5 + A[c + w] * 0.25
+					before = now
+				end
+			end
+		end
+	end
+	for r = 0, slices - 1 do
+		for i = 1, w do
+			local c = r * w + i
+			local e, q = i < w and c + 1 or c, i > 1 and c - 1 or c
+			local d, u = r < slices - 1 and c + w or c, r > 0 and c - w or c
+			local ax, ay, az, bx, by, bz = X[e] - X[q], Y[e] - Y[q], Z[e] - Z[q], X[d] - X[u], Y[d] - Y[u], Z[d] - Z[u]
+			local mx, my, mz = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+			local m = sqrt(mx * mx + my * my + mz * mz)
+			if m > 1e-4 then
+				NX[c], NY[c], NZ[c] = mx / m, my / m, mz / m
+			else
+				NX[c], NY[c], NZ[c] = 0, 1, 0
+			end
+		end
+	end
+end
+
+-- A quiet pattern that joins up with itself, made once: 8 dots to 1.
+local TILE = 256
+local pattern: buffer? = nil
+local function speckle(): buffer
+	if pattern then
+		return pattern
+	end
+	local out = buffer.create(TILE * TILE)
+	local CELLS = TILE / 8
+	local function hash(x: number, y: number): number
+		local a = math.sin((x % CELLS) * 127.1 + (y % CELLS) * 311.7) * 43758.5453
+		return a - floor(a)
+	end
+	for y = 0, TILE - 1 do
+		local v = y / 8
+		local j = floor(v)
+		local fy = smooth(v - j)
+		for x = 0, TILE - 1 do
+			local u = x / 8
+			local i = floor(u)
+			local fx = smooth(u - i)
+			local a, b = hash(i, j), hash(i, j + 1)
+			a += (hash(i + 1, j) - a) * fx
+			b += (hash(i + 1, j + 1) - b) * fx
+			buffer.writeu8(out, y * TILE + x, floor((a + (b - a) * fy) * 255))
+		end
+	end
+	pattern = out
+	return out
+end
+
+-- Dots of its picture: across (slices) and down (from the planks outwards), with k dots from corner to corner.
+function BowWave.dots(self: any, k: number): (number, number)
+	return (self.slices - 1) * k, (self.points + C.More) * k
+end
+
+-- Paints what the skin looks like into out (its picture alone, 4 bytes a dot), after :lay(): the sea's colour where it is whole, white where it breaks, nothing where it is torn. Corner r, i lies k dots further across and down than the one before.
+function BowWave.paint(self: any, out: buffer, k: number, tone: { number })
+	local tile = speckle()
+	local readu8, writeu32 = buffer.readu8, buffer.writeu32
+	local w, wide = self.points + 1 + C.More, (self.slices - 1) * k
+	local W, M, RIM, AGE, U, V = self.white, self.much, self.rim, self.age, self.u, self.v
+	local tr, tg, tb = tone[1] * 0.75, tone[2] * 1.12, tone[3] * 1.06
+	local none = floor(255 * tone[1]) + floor(255 * tone[2]) * 256 + floor(255 * tone[3]) * 65536 -- the edges beside nothing keep the water's colour
+	local function n2(x: number, y: number): number
+		return readu8(tile, floor(y * 8) % TILE * TILE + floor(x * 8) % TILE) / 255
+	end
+	local SEED = self.seed * 7
+	for r = 0, self.slices - 2 do
+		for i = 1, w - 1 do
+			local a = r * w + i
+			local b, c, d = a + w, a + 1, a + w + 1 -- b: the slice behind, c: further out, d: both
+			local gone = max(M[a], M[b], M[c], M[d]) < 0.01
+			for y = 0, k - 1 do
+				local f = (y + 0.5) / k
+				local o = (((i - 1) * k + y) * wide + r * k) * 4
+				for x = 0, k - 1 do
+					if gone then
+						writeu32(out, o + x * 4, none)
+						continue
+					end
+					local e = (x + 0.5) / k
+					local p1, p2, p3, p4 = (1 - e) * (1 - f), e * (1 - f), (1 - e) * f, e * f
+					local rim, age = RIM[a] * p1 + RIM[b] * p2 + RIM[c] * p3 + RIM[d] * p4, AGE[a] * p1 + AGE[b] * p2 + AGE[c] * p3 + AGE[d] * p4
+					local along = (U[a] + (U[b] - U[a]) * e) / self.size + SEED
+					-- gaps are cut into it from its outer edge, deeper the longer it flies: at 0 it is gone, up to 1 it thins
+					local cut = smooth((n2(along * 0.3, 3 + rim * 0.06) * 0.72 + n2(along * 0.8, 8 + rim * 0.2) * 0.28 - 0.3) / 0.36)
+					local rag = (n2(rim * 0.5, along * 0.7) - 0.5) * 3.2 + (n2(rim * 1.5 + 5, along * 1.7) - 0.5) * 1.8
+					local left = (rim - age * (1 + 16 * cut * (0.4 + 0.6 * age)) + rag * age) / 3.5 + 1 - age
+					if left <= 0 then
+						writeu32(out, o + x * 4, none)
+						continue
+					end
+					local high, white = M[a] * p1 + M[b] * p2 + M[c] * p3 + M[d] * p4, W[a] * p1 + W[b] * p2 + W[c] * p3 + W[d] * p4
+					local v = V[a] * p1 + V[b] * p2 + V[c] * p3 + V[d] * p4
+					local px, py = v * 0.22 + rim * 0.55 + n2(v * 0.3, along * 0.3) * 3, along * 0.8
+					local a1, a2 = n2(px * 0.7, py * 0.45), n2(px * 1.9 + 7, py * 1.3 + 7)
+					local from = 0.98 - white * 0.8
+					local milk = smooth((a1 * 0.62 + a2 * 0.38 + 0.05 - from) / (0.2 + white * 0.1))
+					if left < 0.9 and age > 0.25 then
+						milk = max(milk, (1 - smooth((left - 0.1) / 0.8)) * smooth((age - 0.25) / 0.35) * smooth((a2 - 0.42) / 0.2))
+					end
+					local solid = max(milk * 0.95, C.Body * smooth(high * 4) * (0.6 + 0.4 * smooth(left - 0.3))) * smooth(left / 0.75)
+					local glass, foam = (0.72 + 0.45 * a1) * (1 - milk), (0.74 + 0.26 * a2) * milk
+					writeu32(out, o + x * 4, floor(255 * min(tr * glass + foam * 0.95, 1)) + floor(255 * min(tg * glass + foam, 1)) * 256 + floor(255 * min(tb * glass + foam, 1)) * 65536 + floor(255 * solid) * 0x1000000)
+				end
+			end
+		end
+	end
+end
+
+return BowWave
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipWash', class = 'ModuleScript', source = [=[
+--!strict
+-- Purpose: the water round one hull as water: the sea's own surface piles up at her bow and runs off to the sides, it leans over and falls back, and the foam it leaves drifts into her wake. Pure maths, no instances.
+-- Dependencies: ShipConfig (Lines, Wash), ShipSim, BowWave (the wave she throws aside), ThrownSheet (drops, and what runs off her deck), WashWindow (what lies on the sea); the sea is passed in as sea(x, z) -> height, rest x, rest z (where that bit of water lies when no wave moves it).
+-- Public: ShipWash.new(hullId, level) -> wash; wash:step(state, sea, dt); wash:dip(x, y, z, power) = a blade goes in; .waves (one a side), .sheet and .window to draw; .port .star 0..1 = water falling back on each side, .fore = how far forward of her middle she touches the sea, .deck 0..1 = water on deck; .sheet.windX .windZ.
 
 local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
 local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
-local C = ShipConfig.Splash
-local clamp, max, min, sin, cos, floor, ceil, sqrt, exp, noise = math.clamp, math.max, math.min, math.sin, math.cos, math.floor, math.ceil, math.sqrt, math.exp, math.noise
+local BowWave = require(script.Parent:WaitForChild("BowWave")) :: any
+local ThrownSheet = require(script.Parent:WaitForChild("ThrownSheet")) :: any
+local WashWindow = require(script.Parent:WaitForChild("WashWindow")) :: any
+local C = ShipConfig.Wash
+local clamp, max, min, sin, cos, floor, sqrt, exp, noise, abs = math.clamp, math.max, math.min, math.sin, math.cos, math.floor, math.sqrt, math.exp, math.noise, math.abs
 
-type Side = {
-	turn: number, middle: number, -- +1 starboard, -1 port; where her keel lies
-	h: { number }, v: { number }, o: { number }, q: { number }, -- of each column of water: height, its speed, how far out it stands, how fast it goes there
-	sunk: { number }, sea: { number }, wx: { number }, wz: { number }, -- how deep the plank there lies, the surface beside it, and where that is
-	wait: number, last: number, -- until the next burst of drops, and how hard the last one was
-	soak: { number }, -- how much water still runs off the lifted bow at each of her drips
-}
--- The burst at the bow: where it was thrown, how long ago, how fast upwards, how hard (0..1).
-type Crown = { x: number, y: number, z: number, vx: number, vz: number, age: number, up: number, share: number }
--- A cluster of drops: place, way, size, how drawn out, age, how long it lives, which picture.
-type Cluster = { x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, long: number, age: number, life: number, cell: number }
--- A veil of mist: its middle, its way, half length, height, age, how dense, where on the picture.
-type Veil = { x: number, y: number, z: number, vx: number, vy: number, vz: number, ax: number, az: number, long: number, tall: number, age: number, share: number, u: number }
+local ShipWash = {}
+ShipWash.__index = ShipWash
 
-local function roll(n: number, q: number): number
-	local a = sin(n * 12.98 + q * 78.2) * 43758.5
-	return a - floor(a)
+export type SeaAt = (number, number) -> (number, number, number)
+
+local function smooth(a: number): number
+	a = clamp(a, 0, 1)
+	return a * a * (3 - 2 * a)
 end
-
-local ShipSplash = {}
-ShipSplash.__index = ShipSplash
 
 local function at(list: { number }, k: number): number -- k: 0 at the bow, 1 at the stern
 	local p = clamp(k, 0, 1) * (#list - 1) + 1
@@ -2992,537 +4219,391 @@ local function at(list: { number }, k: number): number -- k: 0 at the bow, 1 at 
 	return list[i] + (list[i + 1] - list[i]) * (p - i)
 end
 
-local function lines(id: string): any
-	local mine = ShipConfig.Lines[id]
-	if mine then
-		return mine
-	end
-	local h = ShipConfig.hull(id)
-	local low, high = {}, {}
-	for i, share in { 0.08, 0.5, 0.8, 0.95, 1, 1, 0.95, 0.85, 0.6 } do
-		low[i], high[i] = h.beam * 0.46 * share, h.beam * 0.5 * (share + (1 - share) * 0.35)
-	end
-	return { x = 0, y = (h.sit or ShipConfig.Sim.Sit) * h.draft, up = h.beam * 0.15, bow = -h.length * 0.46, stern = h.length * 0.46, low = low, high = high }
-end
-
-function ShipSplash.new(id: string, level: number)
-	local n, rows, layers = C.Columns[level], C.Rows[level], C.Layers[level]
-	local hull, line = ShipConfig.hull(id), lines(id)
+function ShipWash.new(id: string, level: number)
+	local n = C.Stations[level]
+	local hull, line = ShipConfig.hull(id), ShipConfig.lines(id)
 	local long = line.stern - line.bow
-	local sides: { Side } = {}
+	local sides = {}
 	for _, middle in line.x > 0 and { line.x, -line.x } or { 0 } do
 		for turn = -1, 1, 2 do
-			table.insert(sides, {
-				turn = turn, middle = middle, wait = 0, last = 0, soak = table.create(#C.Drips, 0),
-				h = table.create(n, 0), v = table.create(n, 0), o = table.create(n, 0), q = table.create(n, 0),
-				sunk = table.create(n, 0), sea = table.create(n, 0), wx = table.create(n, 0), wz = table.create(n, 0),
-			})
+			table.insert(sides, { turn = turn, middle = middle })
 		end
 	end
-	-- what never changes: the shape of the plank at each column
-	local z, low, wide, flare = {}, {}, {}, {}
+	-- what never changes: where water leaves her, how bluntly she parts it there, how her side leans out
+	local z, share, wide, flare = {}, {}, {}, {}
 	for i = 1, n do
-		local k = (i - 1) / (n - 1)
-		z[i], low[i] = line.bow + long * k, at(line.low, k)
-		local grow = (at(line.low, k + 0.06) - at(line.low, k - 0.06)) / ((min(k + 0.06, 1) - max(k - 0.06, 0)) * long) -- how bluntly she opens the water there
+		local k = C.Reach * ((i - 1) / (n - 1)) ^ C.Crowd
+		share[i], z[i] = k, line.bow + long * k
+		local grow = (at(line.low, k + 0.05) - at(line.low, k - 0.05)) / ((k + 0.05 - max(k - 0.05, 0)) * long)
 		wide[i] = max(grow, 0) / sqrt(1 + grow * grow)
-		flare[i] = clamp((at(line.high, k) - low[i]) / line.up, 0, 1)
+		flare[i] = clamp((at(line.high, k) - at(line.low, k)) / line.up, 0, 1)
 	end
-	wide[1] = max(wide[1], wide[2])
-	-- the faces: every sheet a strip of quads, every stream a narrow one
-	local faces, corners = {}, 0
-	local function strip(across: number, down: number)
-		for j = 0, down - 2 do
-			for i = 1, across - 1 do
-				local a = corners + j * across + i
-				table.insert(faces, { a, a + 1, a + across })
-				table.insert(faces, { a + 1, a + across + 1, a + across })
-			end
-		end
-		corners += across * down
+	local size = hull.length / 100
+	local all = #sides * n
+	local waves, gap = {}, C.Gap[level] * size
+	for q = 1, #sides do
+		waves[q] = BowWave.new(math.ceil(long * C.Reach * C.After / gap), C.Points[level], gap, size)
+		waves[q].seed = q * 17.3 -- the two sides are never alike
 	end
-	for _ = 1, #sides * layers do
-		strip(n, rows)
-	end
-	for _ = 1, #C.Scuppers * 2 + #C.Drips * #sides do
-		strip(2, 4)
-	end
-	local fan, tall, leaves = C.Crown.Columns[level], C.Crown.Rows[level], C.Crown.Leaves[level]
-	for _ = 1, 2 * leaves do
-		strip(fan, tall)
-	end
-	for _ = 1, C.Clusters[level] do
-		strip(2, 2)
-	end
-	for _ = 1, C.Veils[level] do
-		strip(6, 3)
-	end
-	-- the longer the hull, the longer her water hangs: it falls slower and is thrown as high as before
-	local hang = 1 + C.Hang * clamp((hull.length - 60) / 40, 0, 1)
-	local crowns: { Crown }, clusters: { Cluster }, veils: { Veil } = {}, {}, {}
-	for i = 1, 2 do
-		crowns[i] = { x = 0, y = 0, z = 0, vx = 0, vz = 0, age = 99, up = 0, share = 0 }
-	end
-	for i = 1, C.Clusters[level] do
-		clusters[i] = { x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0, size = 0, long = 1, age = 9, life = 0, cell = 0 }
-	end
-	for i = 1, C.Veils[level] do
-		veils[i] = { x = 0, y = 0, z = 0, vx = 0, vy = 0, vz = 0, ax = 0, az = 0, long = 0, tall = 0, age = 99, share = 0, u = 0 }
-	end
-	local zero = table.create(corners, 0)
 	return setmetatable({
-		id = id, hull = hull, line = line, n = n, rows = rows, layers = layers, gap = long / (n - 1), most = C.Most[1] + C.Most[2] * hull.length,
-		sides = sides, z = z, low = low, wide = wide, flare = flare, faces = faces, corners = corners,
-		x = table.clone(zero), y = table.clone(zero), z3 = table.clone(zero), u = table.clone(zero), v = table.clone(zero), a = zero,
-		size = sqrt(hull.length / 100), big = (hull.length / 100) ^ 0.9, eager = (100 / hull.length) ^ C.Small, from = C.From * sqrt(hull.length / 100),
-		fan = fan, tall = tall, leaves = leaves, crowns = crowns, clusters = clusters, veils = veils, nextCluster = 0, nextVeil = 0, count = 0,
-		fall = C.Fall / hang, slow = sqrt(1 / hang), ease = 0, fore = 0, windX = 0, windZ = 0,
-		run = 0, slip = 0, wash = 0, port = 0, star = 0, busy = false, first = true, s = nil :: any, t = 0, events = {} :: { any },
-	}, ShipSplash)
+		id = id, hull = hull, line = line, long = long, n = n, sides = sides, z = z, share = share, wide = wide, flare = flare, size = size, slow = sqrt(size),
+		sheet = ThrownSheet.new({ strips = 2, points = C.Spills[level], rows = C.Rows[level], fine = C.Fine[level], skins = 1, drops = C.Drops[level], size = hull.length, gap = long * (C.Runs[2] - C.Runs[1]) / C.Spills[level], ends = 0.7 }),
+		window = WashWindow.new(C.Cells[level], C.Foam[level], C.Window, hull.length),
+		sunk = table.create(all, 0), into = table.create(all, 0), push = table.create(all, 0), wet = table.create(all, false), px = table.create(all, 0), pz = table.create(all, 0), waves = waves, low = table.create(#sides, 0), gap = gap, lastX = 0, lastZ = 0, -- how deep the plank lies at each place, how fast it goes down, how hard it throws
+		deck = 0, port = 0, star = 0, fore = 0, first = true, time = 0, count = 0, s = nil :: any, sea = nil :: any,
+	}, ShipWash)
 end
 
--- One cluster of drops leaves (x, y, z); the oldest gives way.
-local function fling(self: any, x: number, y: number, z: number, vx: number, vy: number, vz: number, size: number, life: number)
-	local n = #self.clusters
-	if n == 0 then
-		return
-	end
-	self.nextCluster = self.nextCluster % n + 1
-	self.count += 1
-	local c: Cluster, k = self.clusters[self.nextCluster], self.count
-	local small = roll(k, 1)
-	c.x, c.y, c.z, c.vx, c.vy, c.vz = x, y, z, vx, vy, vz
-	c.size, c.long = size * (0.45 + 1.5 * small * small), 0.9 + 0.9 * roll(k, 2) -- a few large ones among many small
-	c.age, c.life, c.cell = 0, life * (0.7 + 0.6 * roll(k, 3)), floor(roll(k, 4) * 8)
-	self.busy = true
+-- Half her breadth at a share of her length, `up` studs above the line of config.
+local function breadth(self: any, k: number, up: number): number
+	local line = self.line
+	local low, high = at(line.low, k), at(line.high, k)
+	return max(low + (high - low) * clamp(up / line.up, -1, 1.6), 0.3)
 end
 
--- Drops and, if it was hard, mist from one place along a sheet.
-local function tear(self: any, e: any, s: any)
-	local many = ceil(#self.clusters * C.Tear * (0.35 + 0.65 * e.share))
-	local ax, az = -sin(s.yaw), -cos(s.yaw)
-	local reach = C.Patch * self.big
-	for i = 1, many do
-		local k = self.count + 1
-		local along, share = (roll(k, 5) - 0.7) * reach * 2, 0.5 + 0.75 * roll(k, 6)
-		fling(self, e.x + ax * along, e.y + 0.5 + roll(k, 7) * e.vy * 0.12, e.z + az * along, e.vx * share * (0.7 + 0.9 * roll(k, 8)), e.vy * share * self.slow, e.vz * share * (0.7 + 0.9 * roll(k, 8)), C.Drops.Size * self.big, C.Drops.Life / self.slow)
+local function roll(n: number, q: number): number
+	local a = sin(n * 12.98 + q * 78.2) * 43758.5
+	return a - floor(a)
+end
+
+function ShipWash.dip(self: any, x: number, y: number, z: number, power: number)
+	if self.sea then -- the blade leaves a tear of foam that stays behind
+		local _, ax, az = self.sea(x, z)
+		self.window:land(ax, az, C.Blade[1] * sqrt(self.size), C.Blade[2] * power, 0, 0)
 	end
-	local n = #self.veils
-	if e.mist and n > 0 then
-		self.nextVeil = self.nextVeil % n + 1
-		local w: Veil = self.veils[self.nextVeil]
-		if w.age > C.Haze.Life * 0.45 then -- one veil at a time from each side, never a string of puffs
-			w.x, w.y, w.z, w.vx, w.vy, w.vz = e.x, e.y + e.vy * 0.25, e.z, e.vx * 0.35, e.vy * 0.32, e.vz * 0.35
-			w.ax, w.az, w.long, w.tall = ax, az, C.Haze.Long * self.big, C.Haze.Tall * self.big * (0.7 + 0.5 * e.share)
-			w.age, w.share, w.u = 0, e.share, roll(self.count, 9)
-		end
+	for _ = 1, power > 0.5 and 5 or 1 do
+		self.count += 1
+		local k = self.count
+		self.sheet:drop(x + roll(k, 1) - 0.5, y, z + roll(k, 2) - 0.5, (roll(k, 3) - 0.5) * 7, (5 + 7 * roll(k, 4)) * power, (roll(k, 5) - 0.5) * 7, 0.06 + 0.1 * roll(k, 6))
 	end
 end
 
--- An oar's blade goes in, or drips on its way back (power 0..1).
-function ShipSplash.dip(self: any, x: number, y: number, z: number, power: number)
-	for i = 1, power > 0.5 and 3 or 1 do
-		local k = self.count + 1
-		fling(self, x + roll(k, 5) - 0.5, y + 0.2, z + roll(k, 6) - 0.5, (roll(k, 7) - 0.5) * 5, (6 + 6 * roll(k, 8)) * power, (roll(k, 9) - 0.5) * 5, C.Blade, 0.55)
+-- One step. s: a ShipSim state, or a pose with u.
+function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
+	self.s, self.sea = s, sea
+	self.time += dt
+	local n, line, hull, sheet, window, slow = self.n, self.line, self.hull, self.sheet, self.window, self.slow
+	local fx, fz, rx, rz = -sin(s.yaw), -cos(s.yaw), cos(s.yaw), -sin(s.yaw)
+	local way = max(s.u, 0)
+	local _, mx, mz = sea(s.x, s.z)
+	window:move(mx - fx * C.Astern, mz - fz * C.Astern)
+	local rail = hull.deck - line.y + C.Rail * hull.beam
+	local fore, over = -math.huge, 0
+	-- where the sea meets the hull, and how hard she pushes it aside there
+	local third = math.ceil(n * 0.4)
+	local tilt = #self.sides > 1 and clamp((self.sunk[third] - self.sunk[n + third]) / (C.Tilts * hull.beam), -1, 1) or 0
+	if self.first then
+		tilt = 0
 	end
-end
-
--- One step. s: the ship as drawn (a ShipSim state, or its pose with u), height(x, z) of the sea now.
-function ShipSplash.step(self: any, s: any, height: (number, number) -> number, t: number, dt: number)
-	self.s, self.t = s, t
-	table.clear(self.events)
-	local n, line = self.n, self.line
-	local fall, went = self.fall, max(s.u, 0) * C.Run * dt
-	self.run += went
-	self.slip += went / self.gap
-	local moves = min(floor(self.slip), n)
-	self.slip -= floor(self.slip)
-	local deck, over = self.hull.deck - line.y, 0
-	local alive = false
-	local fore = -math.huge
-	local head = max(2, floor(n * C.Crown.Bow))
-	self.ease = max(self.ease - dt, 0)
-	for q, side in self.sides :: { Side } do
-		local h, v, o, w = side.h, side.v, side.o, side.q
-		-- what was thrown runs off aft: whole columns move on, lay() draws the part of a step between
-		for _ = 1, moves do
-			for _, list in { h, v, o, w } do
-				table.move(list, 1, n - 1, 2)
-				list[1] = 0
-			end
-		end
-		local landed, best, bestAt, strike = 0, 0, 0, 0
+	for q, side in self.sides do
+		local ox, oz = rx * side.turn, rz * side.turn
+		local low = side.turn < 0 and tilt or -tilt -- 1: she leans onto this side, which throws wider and heavier; the other throws less and later
+		self.low[q] += (low - self.low[q]) * min(dt * 4, 1)
 		for i = 1, n do
-			local px = side.middle + side.turn * self.low[i]
-			local wx, wy, wz = ShipSim.toWorld(s, px, line.y, self.z[i])
-			local sea = height(wx, wz)
-			local sunk = sea - wy
-			local into = self.first and 0 or clamp((sunk - side.sunk[i]) / dt, -60, 60) -- the plank goes down into the sea, or the sea comes up at it
-			side.sunk[i], side.wx[i], side.wz[i] = sunk, wx, wz
-			side.sea[i] = min(sea, wy + deck) -- the drawn sea is pressed down under her rail, and the sheets stand on what is drawn
-			over = max(over, sunk - deck)
-			if sunk > -0.15 * self.hull.draft then
+			local c = (q - 1) * n + i
+			local k = self.share[i]
+			local kx, ky, kz = ShipSim.toWorld(s, side.middle + side.turn * at(line.low, k), line.y, self.z[i])
+			local level, ax, az = sea(kx, kz)
+			local up = window:rise(ax, az)
+			local sunk = level - ky
+			local into = self.first and 0 or clamp((sunk - self.sunk[c]) / dt, -60, 60)
+			self.sunk[c] = sunk
+			self.into[c] += (into - self.into[c]) * min(dt * C.Quick, 1)
+			local high = clamp(sunk + max(up, 0), -line.up, rail)
+			local b = breadth(self, k, high)
+			local x, _, z = ShipSim.toWorld(s, side.middle + side.turn * b, line.y + high, self.z[i])
+			self.px[c], self.pz[c] = x, z
+			over = max(over, sunk - rail)
+			if sunk > -0.15 * hull.draft then
 				fore = max(fore, -self.z[i])
 			end
-			if i <= head then
-				strike = max(strike, into)
+			local wet = smooth((sunk + 0.35 * hull.draft) / (0.5 * hull.draft))
+			local p = (min(way * self.wide[i] * C.Cut, C.Parts * slow) + max(self.into[c], 0) * (C.Flat + C.Flare * self.flare[i]) * C.Drop) * (1 - 0.4 * smooth(k / C.Reach)) * (1 - smooth((k / C.Reach - 0.55) / 0.45)) * wet
+			p = min(p, C.Most * slow) * (1 + C.Uneven * low)
+			p = self.push[c] + (p - self.push[c]) * min(dt * (p > self.push[c] and 22 + 12 * low or 9), 1)
+			if i > 1 then
+				p = min(p, self.push[c - 1] * 1.1 + 2 * slow) -- the stem cuts in first, the blow runs aft along her side
 			end
-			-- fall
-			if h[i] > 0 or v[i] > 0 then
-				v[i] -= fall * dt
-				h[i] += v[i] * dt
-				o[i] += w[i] * dt
-				if h[i] <= 0 then
-					landed += max(-v[i], 0)
-					h[i], v[i], o[i], w[i] = 0, 0, 0, 0
-				end
+			self.push[c], self.wet[c] = p, wet > 0.05
+			-- the sea about her piles up (less where it stands at her rail already), foams and is shoved aside
+			if p > C.Laps * slow then
+				_, ax, az = sea(x, z) -- where it really touches her now, not where it does when she lies still
+				local px, pz, wide = ax + ox * C.Off * self.size, az + oz * C.Off * self.size, C.Broad * self.size
+				window:raise(px, pz, wide, min(p * p * C.Pile + 0.05 * p, C.PileMost * self.size) * (1 - 0.3 * smooth(sunk / rail)), min(dt * C.Rises, 1))
+				window:froth(px, pz, wide * 0.6, p * C.Froth * dt)
+				window:shove(px, pz, wide * 0.8, ox * p * C.Drags, oz * p * C.Drags, min(dt * 6, 1))
 			end
-			-- throw
-			if sunk > -0.4 * self.hull.draft and sunk < deck + self.hull.draft then
-				local gust = 0.72 + 0.6 * noise(i * 0.55 + q * 9, t * 1.7, q * 3.1) -- no two hands of water alike
-				local push = (max(into, 0) * C.Drop * (C.Flare + self.flare[i]) * self.eager + max(s.u, 0) * self.wide[i] * C.Cut) * gust
-				local throw = min(push, self.most)
-				if throw > self.from and v[i] < throw * self.slow and h[i] < throw * throw / (2 * C.Fall) then
-					v[i] = throw * self.slow
-					w[i] = max(w[i], throw * self.slow * C.Out * (0.6 + 0.6 * self.flare[i]))
-					if throw > best then
-						best, bestAt = throw, i
-					end
-				end
-			end
-			alive = alive or h[i] > 0.05
-		end
-		side.wait = max(side.wait - dt, 0)
-		-- the bow takes the blow: a thick burst up and out on this side of her, and the sheet starts from there
-		local blow = min(strike * C.Crown.Push * self.eager, self.most * C.Crown.Most)
-		local crown: Crown = self.crowns[side.turn < 0 and 1 or 2]
-		if blow > C.Crown.From * self.size and (crown.age > C.Crown.Again or blow > crown.up * 1.4) and (side.middle == 0 or side.middle * side.turn > 0) then
-			local share = clamp(blow / (self.most * C.Crown.Most), 0, 1)
-			crown.x, crown.z, crown.y = side.wx[2], side.wz[2], side.sea[2]
-			local way = max(s.u, 0) * C.Crown.Carry
-			crown.vx, crown.vz = -sin(s.yaw) * way, -cos(s.yaw) * way
-			crown.age, crown.up, crown.share = 0, blow, share
-			for i = 1, min(head * 2, n) do
-				local push = blow * self.slow * (0.95 - 0.35 * (i - 1) / (head * 2))
-				v[i], w[i] = max(v[i], push), max(w[i], push * C.Out)
-			end
-			best, bestAt = max(best, blow), 1
-			if share > 0.45 and self.hull.length > C.Crown.Over then -- some of it comes in over the bow
-				self.wash = max(self.wash, share * 0.8)
-			end
-		end
-		crown.age += dt
-		crown.x += crown.vx * dt
-		crown.z += crown.vz * dt
-		if crown.age < 4 then
-			crown.y = height(crown.x, crown.z) -- it stands on the sea as it is now, not where the wave was
-		end
-		alive = alive or crown.age * self.fall < 2.2 * crown.up * self.slow
-		-- a bow that was under and is lifted out streams
-		for p, along in C.Drips do
-			local i = clamp(floor(along * (n - 1) + 1.5), 1, n)
-			side.soak[p] = side.sunk[i] > 0 and 1 or max(side.soak[p] - dt / C.Drip, 0)
-			alive = alive or side.soak[p] > 0.05 and side.sunk[i] < -1
-		end
-		-- a hard throw tears into drops and mist, at the strike and a little further aft; a harder one doesn't wait for the last
-		if best > C.Burst * self.size and (side.wait <= 0 or best > side.last * 1.35) then
-			side.wait, side.last = C.Again, best
-			local ox, oz = cos(s.yaw) * side.turn, -sin(s.yaw) * side.turn
-			local way, off = max(s.u, 0) * C.Carry, self.hull.beam * 0.08
-			for _, on in C.Along do
-				local p = min(bestAt + floor(on * n + 0.5), n)
-				local up = v[p] / self.slow
-				if up > C.Burst * self.size * 0.6 then
-					local vx, vz = ox * up * C.Wide - sin(s.yaw) * way, oz * up * C.Wide - cos(s.yaw) * way
-					local e = { x = side.wx[p] + ox * off, y = side.sea[p], z = side.wz[p] + oz * off, vx = vx, vy = up, vz = vz, speed = sqrt(vx * vx + up * up + vz * vz), share = min(up / self.most, 1), mist = up > C.Mist * self.size and on == C.Along[1] }
-					table.insert(self.events, e)
-					tear(self, e, s)
-				end
-			end
-		end
-		local hit = clamp(landed / (n * 2.2), 0, 1) * clamp(fore / (line.stern - line.bow) * 2 + 0.4, 0, 1) -- with her bow in the air it falls astern, into her wake
-		if side.turn > 0 then
-			self.star = max(self.star * exp(-dt / 0.9), hit)
-		else
-			self.port = max(self.port * exp(-dt / 0.9), hit)
 		end
 	end
-	-- green water over the rail fills the deck, and it pours off again
-	self.wash = max(self.wash - dt / C.Drain, clamp((over - self.hull.beam * 0.05) / (self.hull.beam * 0.2) + max((s.dig or 0) - 0.5, 0), 0, 1))
+	-- the wave itself: slices of sea stand still while she cuts through them
+	local stemX, _, stemZ = ShipSim.toWorld(s, 0, line.y, line.bow)
+	local gone = (stemX - self.lastX) * fx + (stemZ - self.lastZ) * fz
+	if self.first then
+		self.lastX, self.lastZ, gone = stemX - fx * self.gap, stemZ - fz * self.gap, self.gap -- one slice at once, or the skin has no place yet
+	end
+	local fell = { 0, 0 }
+	for _ = 1, 4 do
+		if gone < self.gap then
+			break
+		end
+		gone -= self.gap
+		self.lastX += fx * self.gap
+		self.lastZ += fz * self.gap
+		for q, side in self.sides do
+			self.waves[q]:birth(self.lastX + rx * side.middle, self.lastZ + rz * side.middle, rx * side.turn, rz * side.turn)
+		end
+	end
+	local function level(x: number, z: number): number
+		local y, ax, az = sea(x, z)
+		return y + (window:rise(ax, az))
+	end
+	for q, side in self.sides do
+		local ox, oz = rx * side.turn, rz * side.turn
+		self.waves[q].low = self.low[q]
+		self.waves[q]:step(dt, level, function(x: number, z: number): (number?, number, number)
+			local k = -((x - stemX) * fx + (z - stemZ) * fz) / self.long
+			if k >= C.Reach then
+				return nil, 0, 1
+			elseif k < 0 then
+				return nil, 0, 0
+			end
+			-- between two of the places worked out above
+			local p = (k / C.Reach) ^ (1 / C.Crowd) * (n - 1) + 1
+			local i = clamp(floor(p), 1, n - 1)
+			local c, f = (q - 1) * n + i, p - i
+			if not (self.wet[c] or self.wet[c + 1]) then
+				return nil, 0, 0
+			end
+			local px, pz = self.px[c] + (self.px[c + 1] - self.px[c]) * f, self.pz[c] + (self.pz[c + 1] - self.pz[c]) * f
+			return (px - x) * ox + (pz - z) * oz, self.push[c] + (self.push[c + 1] - self.push[c]) * f, 0
+		end, function(x: number, z: number, vx: number, vz: number, blow: number)
+			-- it strikes the sea: a low ring runs out, a second, small splash goes up, foam stays
+			local top, ax, az = sea(x, z)
+			local hit = min(blow / 22, 1.3)
+			fell[side.turn > 0 and 2 or 1] += hit
+			window:raise(ax, az, C.Mark * self.size, C.Rings * hit * self.size, 0.3)
+			window:land(ax, az, C.Mark * self.size * (0.8 + 0.5 * hit), C.Lands * hit, vx * C.Slides, vz * C.Slides)
+			self.count += 1
+			local n1 = roll(self.count, 1)
+			for j = 1, n1 < C.Again * hit and C.Bits or 0 do
+				local n2 = roll(self.count, 1 + j * 2)
+				sheet:drop(x, top + 0.3, z, vx * 0.5 + (n2 - 0.5) * 6, (4 + 8 * n2) * slow, vz * 0.5 + (roll(self.count, 2 + j * 2) - 0.5) * 6, (0.1 + 0.25 * n2 * n2) * self.size, n2 > 0.8)
+			end
+		end, function(x: number, y: number, z: number, vx: number, vy: number, vz: number, white: number)
+			-- the lip crumbles: a few drops go on by themselves
+			self.count += 1
+			local n1, n2 = roll(self.count, 5), roll(self.count, 6)
+			if n1 < C.Crumbs * white * dt then
+				sheet:drop(x, y, z, vx * (1 + 0.25 * n2), vy + (1 + 5 * n2) * slow, vz * (1 + 0.25 * n2), (0.07 + 0.42 * n2 ^ 4) * self.size, n2 > 0.8)
+			end
+		end)
+	end
 	self.fore = fore
-	local low = s.y - self.hull.beam
-	for _, c: Cluster in self.clusters do
-		if c.age < c.life then
-			c.age += dt
-			c.vy -= C.Drops.Fall * dt
-			c.x += (c.vx + self.windX * 0.25 * c.age) * dt
-			c.y += c.vy * dt
-			c.z += (c.vz + self.windZ * 0.25 * c.age) * dt
-			if c.y < low then
-				c.age = c.life
-			end
-			alive = true
-		end
-	end
-	for _, w: Veil in self.veils do
-		if w.age < C.Haze.Life then
-			w.age += dt
-			local keep = exp(-1.6 * dt)
-			w.vx = self.windX + (w.vx - self.windX) * keep
-			w.vz = self.windZ + (w.vz - self.windZ) * keep
-			w.vy = -1.5 + (w.vy + 1.5) * keep
-			w.x += w.vx * dt
-			w.y += w.vy * dt
-			w.z += w.vz * dt
-			alive = true
-		end
-	end
-	self.busy, self.first = alive or self.wash > 0.02, false
-end
-
--- Where every corner of the sheets and streams stands now, in world studs; u, v on the torn picture (v 1 at the foot), a = how solid.
-function ShipSplash.lay(self: any, ex: number, ey: number, ez: number)
-	local n, rows, s = self.n, self.rows, self.s
-	local X, Y, Z, U, V, A = self.x, self.y, self.z3, self.u, self.v, self.a
-	local c = 0
-	local rx, rz, fx, fz = cos(s.yaw), -sin(s.yaw), -sin(s.yaw), -cos(s.yaw)
-	local tile = 1 / (C.Tile * self.hull.length)
-	local lap, slip, size = 1 / sin(1.75), self.slip, self.size
-	for layer = 1, self.layers do
-		local far = layer - 1 -- the second sheet stands further out, lower and thinner
-		for q, side in self.sides :: { Side } do
-			for j = 0, rows - 1 do
-				local k = j / (rows - 1)
-				local up, lean = sin(k * 1.75) * lap, k * sqrt(k) * C.Lean
-				for i = 1, n do
-					c += 1
-					local before = max(i - 1, 1)
-					local h = (side.h[i] + (side.h[before] - side.h[i]) * slip) * (1 - 0.3 * far)
-					local o = side.o[i] + (side.o[before] - side.o[i]) * slip
-					local out = (o * (0.35 + 0.65 * k) + h * lean + far * (0.5 + 0.1 * h) * (0.4 + k)) * side.turn
-					X[c] = side.wx[i] + rx * out - fx * h * 0.35 * k
-					Y[c] = side.sea[i] - 0.5 + (h + 0.5) * up
-					Z[c] = side.wz[i] + rz * out - fz * h * 0.35 * k
-					U[c] = (self.z[i] - self.run) * tile * (1 + 0.27 * far) + 0.37 * far + 0.21 * q
-					V[c] = 0.49 * (1 - k)
-					A[c] = clamp((h - 0.15 * size) / (0.9 * size), 0, 1) * (1 - 0.25 * far) * (i == 1 and 0.6 or min((n - i) / (n * C.Thin), 1)) * (j == 0 and 0.2 or 1) -- the foot melts into the foam
-				end
-			end
-		end
-	end
-	local wide = C.Stream * self.hull.length / 100
+	-- a flooded deck runs dry over her low side, through the gaps between the planks and the rail
 	for turn = -1, 1, 2 do
-		for p, along in C.Scuppers do
-			local k = clamp(along + 0.5, 0, 1)
-			local mid = self.line.x
-			local px, pz = turn * (mid + at(self.line.high, k)), self.line.bow + (self.line.stern - self.line.bow) * k
-			local lower = 1 + clamp(-(s.roll or 0) * turn * 3, -0.8, 0.6) -- more on the side she leans to
-			local flow = clamp(self.wash * lower * (0.75 + 0.5 * noise(p * 3.3, self.t * 1.1, turn)), 0, 1)
-			local x, y, z = ShipSim.toWorld(s, px, self.hull.deck, pz)
-			local below = self.sides[turn < 0 and 1 or 2] -- it ends where the sea stands beside her there
-			local drop = max(y - at(below.sea, k) + 0.3, 0.3)
-			for j = 0, 3 do
-				local d = j / 3
-				local out = turn * sqrt(d) * drop * 0.28 * flow
-				for e = -1, 1, 2 do
-					c += 1
-					local w = wide * (0.5 + 0.5 * flow) * (1 + 0.5 * d) * e / 2
-					X[c], Y[c], Z[c] = x + rx * out + fx * w, y - drop * d, z + rz * out + fz * w
-					U[c], V[c] = p * 0.23 + turn * 0.11 + e * 0.035, 0.31 + 0.15 * d -- the solid foot of the picture
-					A[c] = flow > 0.06 and drop > 0.8 and flow * (0.85 - 0.35 * d) or 0
+		local q = turn < 0 and 1 or 2
+		for i = 1, sheet.points do
+			local k = C.Runs[1] + (C.Runs[2] - C.Runs[1]) * (i - 1) / (sheet.points - 1)
+			local gap = max(cos(i * 6.283 / C.Runs[3]), 0) ^ 1.5
+			local flow = clamp(self.deck * gap * (1 - turn * sin(s.roll or 0) * 2.5) * (1 + 0.6 * noise(i * 0.4, self.time * 0.9, turn)), 0, 1)
+			local x, y, z = ShipSim.toWorld(s, turn * (line.x + at(line.high, k) + 0.4), hull.deck + 0.2, line.bow + self.long * k)
+			local out = turn * (1.5 + 5 * flow) * slow
+			sheet:launch(q, i, x, y, z, rx * out + fx * way * 0.9, 0, rz * out + fz * way * 0.9, flow > 0.08 and (4 + 9 * flow) * slow or 0)
+		end
+	end
+	sheet:step(dt, level, function(_: number, x: number, z: number)
+		local _, ax, az = sea(x, z)
+		window:froth(ax, az, C.Mark * self.size * 0.7, 0.05)
+	end)
+	window:step(dt)
+	self.port = max(self.port * exp(-dt / 0.9), clamp(fell[1] / n, 0, 1))
+	self.star = max(self.star * exp(-dt / 0.9), clamp(fell[2] / n, 0, 1))
+	self.deck = max(self.deck - dt / C.Drain, clamp(over / (hull.beam * 0.2) + max((s.dig or 0) - 0.5, 0), 0, 1))
+	self.first = false
+end
+
+return ShipWash
+]=] })
+table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipSkirt', class = 'ModuleScript', source = [=[
+--!strict
+--!native
+--!optimize 2
+-- Purpose: a strip of finer sea that follows a hull's planks and lies over the sea's own coarser cells: the water meets her in a clean line and a raised wave hides what is behind it. Pure maths, no instances.
+-- Dependencies: ShipConfig (Lines, Skirt), ShipSim. The drawn sea is passed in as drawn(x, z) -> height, rest x, rest z, r, g, b (nil outside the fine sea), what a bow pushes up as rise(rest x, rest z) -> studs.
+-- Public: new(hullId, level) -> skirt; :lay(pose, drawn, rise) -> boolean (false: no fine sea here) fills .x .y .z .nx .ny .nz .r .g .b .rx .rz .near (1 at the hull, 0 at the outer rim) of .faces (the first .solid of them are the water, all of them carry foam); :press(x, z, y) -> y puts the sea's own corners under it.
+
+local ShipConfig = require(script.Parent:WaitForChild("ShipConfig")) :: any
+local ShipSim = require(script.Parent:WaitForChild("ShipSim")) :: any
+local C = ShipConfig.Skirt
+local clamp, max, min, sin, cos, floor, sqrt, abs = math.clamp, math.max, math.min, math.sin, math.cos, math.floor, math.sqrt, math.abs
+
+export type Drawn = (number, number) -> (number?, number, number, number, number, number)
+export type Rise = (number, number) -> number
+
+local ShipSkirt = {}
+ShipSkirt.__index = ShipSkirt
+
+local function at(list: { number }, k: number): number -- k: 0 at the bow, 1 at the stern
+	local p = clamp(k, 0, 1) * (#list - 1) + 1
+	local i = min(floor(p), #list - 1)
+	return list[i] + (list[i + 1] - list[i]) * (p - i)
+end
+
+function ShipSkirt.new(id: string, level: number)
+	local line, hull = ShipConfig.lines(id), ShipConfig.hull(id)
+	local rows, along, fan = C.Rows[level], C.Along[level], C.Fan[level]
+	-- once round the hull: down one side and back up the other, with a fan at the stem and at the stern
+	local ring: { { k: number, side: number, share: number, ends: number } } = {}
+	for _, side in { 1, -1 } do
+		for j = 0, along + 2 * fan do
+			local i = side > 0 and j or along + 2 * fan - j
+			local share = i < fan and i / fan or i > along + fan and (along + 2 * fan - i) / fan or 1
+			table.insert(ring, { k = 0.5 - 0.5 * cos(math.pi * clamp((i - fan) / along, 0, 1)), side = side, share = share, ends = i <= fan and -1 or 1 })
+		end
+	end
+	local m, middles = #ring, line.x > 0 and { line.x, -line.x } or { 0 }
+	local corners = m * #rows * #middles
+	local faces, foamOnly = {}, {}
+	for h = 0, #middles - 1 do
+		for r = 0, #rows - 2 do
+			for i = 0, m - 1 do
+				local a, b = h * m * #rows + r * m + i + 1, h * m * #rows + r * m + (i + 1) % m + 1
+				local into = rows[r + 2] <= C.Solid and faces or foamOnly
+				table.insert(into, { a, b, a + m })
+				table.insert(into, { b, b + m, a + m })
+			end
+		end
+	end
+	local solid = #faces
+	table.move(foamOnly, 1, #foamOnly, solid + 1, faces)
+	local function zeros(): { number }
+		return table.create(corners, 0)
+	end
+	return setmetatable({
+		line = line, long = line.stern - line.bow, rail = hull.deck, ring = ring, m = m, rows = rows, middles = middles, corners = corners, faces = faces, solid = solid,
+		x = zeros(), y = zeros(), z = zeros(), nx = zeros(), ny = table.create(corners, 1), nz = zeros(), r = zeros(), g = zeros(), b = zeros(), rx = zeros(), rz = zeros(), near = zeros(),
+		pose = nil :: any, up = table.create(m * #middles, 0), -- how high the sea stood at each place of the ring the last time, above her middle
+	}, ShipSkirt)
+end
+
+local function breadth(line: any, k: number, up: number): number
+	local low, high = at(line.low, k), at(line.high, k)
+	return max(low + (high - low) * clamp((up - line.y) / line.up, -1, 1.6), 0.3)
+end
+
+function ShipSkirt.lay(self: any, pose: any, drawn: Drawn, rise: Rise): boolean
+	local line, long, m, rows, ring = self.line, self.long, self.m, self.rows, self.ring
+	local X, Y, Z, R, G, B, RX, RZ, near = self.x, self.y, self.z, self.r, self.g, self.b, self.rx, self.rz, self.near
+	local widest = rows[#rows]
+	local x0, y0, z0 = ShipSim.toWorld(pose, 0, 0, 0)
+	if not drawn(x0, z0) then
+		return false
+	end
+	local ax, ay, az = ShipSim.toWorld(pose, 1, 0, 0) -- her three directions, once
+	local ux, uy, uz = ShipSim.toWorld(pose, 0, 1, 0)
+	local bx, by, bz = ShipSim.toWorld(pose, 0, 0, 1)
+	ax, ay, az, ux, uy, uz, bx, by, bz = ax - x0, ay - y0, az - z0, ux - x0, uy - y0, uz - z0, bx - x0, by - y0, bz - z0
+	self.pose = pose
+	for h, middle in self.middles do
+		local first = (h - 1) * m * #rows
+		for i = 1, m do
+			local p = ring[i]
+			local k, side = p.k, p.side
+			local along = line.bow + long * k
+			local up = self.up[(h - 1) * m + i]
+			local px, pz, b = 0, 0, 1
+			-- where the sea stands against this plank: the higher, the broader she is there. Last time's height is close already
+			for _ = 1, C.Tries do
+				b = breadth(line, k, up)
+				local off = middle + side * b
+				px, pz = x0 + ax * off + ux * up + bx * along, z0 + az * off + uz * up + bz * along
+				local y, qx, qz = drawn(px, pz)
+				if not y then
+					return false
 				end
+				up = clamp((y + rise(qx, qz) - y0 - ay * off - by * along) / max(uy, 0.3), -40, 40)
 			end
-		end
-	end
-	local long = self.hull.length
-	for _, side in self.sides :: { Side } do -- off the lifted bow
-		for p, along in C.Drips do
-			local i = clamp(floor(along * (n - 1) + 1.5), 1, n)
-			local high, soak = -side.sunk[i], side.soak[p]
-			local drop = min(high, long * C.Fringe) -- torn to nothing before it reaches the sea from high up
-			local flow = drop > 1 and soak * (0.6 + 0.6 * noise(p * 2.7, self.t * 1.3, side.turn * 3.1)) or 0
-			flow = clamp(flow, 0, 1)
-			for j = 0, 3 do
-				local d = j / 3
-				for e = -1, 1, 2 do
-					c += 1
-					local w = wide * 1.6 * (0.35 + 0.65 * soak) * (1 + 0.7 * d) * e / 2
-					local out = side.turn * (0.3 + 0.10 * drop * d)
-					X[c], Y[c], Z[c] = side.wx[i] + rx * out + fx * (w - drop * 0.12 * d), side.sea[i] + high - drop * d * d, side.wz[i] + rz * out + fz * (w - drop * 0.12 * d)
-					U[c], V[c] = p * 0.31 + side.turn * 0.17 + e * 0.04, 0.2 + 0.27 * (1 - d)
-					A[c] = flow * (j == 0 and 0.25 or j == 3 and 0 or 0.8 - 0.4 * d)
+			self.up[(h - 1) * m + i] = up
+			-- outwards: square to her side, fanned round at the ends
+			local grow = (breadth(line, k + 0.04, up) - breadth(line, k - 0.04, up)) / ((min(k + 0.04, 1) - max(k - 0.04, 0)) * long)
+			local q = sqrt(1 + grow * grow)
+			local oa, ob = side / q * p.share, -grow / q * p.share + (1 - p.share) * p.ends
+			local dx, dz = ax * oa + bx * ob, az * oa + bz * ob
+			q = max(sqrt(dx * dx + dz * dz), 1e-3)
+			dx, dz = dx / q, dz / q
+			local cap = y0 + ay * (middle + side * b) + by * along + (self.rail + C.Over) * uy
+			for r, d in rows do
+				local c = first + (r - 1) * m + i
+				local x, z = px + dx * d, pz + dz * d
+				local y, qx, qz, cr, cg, cb = drawn(x, z)
+				if not y then
+					return false
 				end
-			end
-		end
-	end
-	-- the burst at the bow: leaves that open like a hand, the inner one steeper, on a long ship falling in over her bow
-	local fan, tall = self.fan, self.tall
-	local g = self.fall
-	for q, crown: Crown in self.crowns do
-		local turn = q == 1 and -1 or 1
-		local age, up = crown.age, crown.up * self.slow
-		if age * g > 3 * up then -- long down: its corners wait at the ship
-			crown.x, crown.y, crown.z = s.x, s.y, s.z
-		end
-		local base = long * C.Crown.Wide
-		local gone = clamp(2.1 - age * g / max(up, 1), 0, 1) -- torn to nothing while it falls: it never lies down flat on the sea
-		local reach = min(age, 1.2 * up / g)
-		for leaf = 1, self.leaves do
-			local inner = leaf == 2
-			local inboard = inner and long > C.Crown.Over
-			for j = 0, tall - 1 do
-				local k = j / (tall - 1)
-				for i = 1, fan do
-					c += 1
-					local a = (i - 1) / (fan - 1)
-					local hand = (0.86 + 0.5 * noise(a * 2.6 + leaf * 3.7, crown.share * 40 + q * 5.1, 0.5)) * (1 - 0.45 * a * a) * (inner and 1.1 or 1)
-					local rise = up * hand
-					local h = max(rise * age - g * age * age / 2, 0)
-					local face = 0.6 - 1.5 * a -- from ahead of the stem to a little aft of square
-					local out = (0.6 + rise * reach * C.Crown.Out * (inboard and -0.35 or inner and 0.45 or 1) * k) * turn
-					local along = -a * base + sin(face) * rise * reach * C.Crown.Out * 0.7 * k
-					X[c] = crown.x + rx * out + fx * along
-					Y[c] = crown.y - 0.6 + (h + 0.6) * sin(k * 1.6) * 1.0004
-					Z[c] = crown.z + rz * out + fz * along
-					U[c], V[c] = a * C.Crown.Tile + 0.33 * leaf + 0.5 * q, 0.49 * (1 - k)
-					A[c] = clamp(h / (1.2 * size), 0, 1) * (1 - 0.35 * k * clamp(age * g / max(up, 1), 0, 1)) * gone * clamp(age * 14, 0, 1) * (i == fan and 0 or i == 1 and 0.7 or 1) * (j == 0 and 0.35 or 1)
+				y += rise(qx, qz)
+				if r == 1 then
+					y = min(y, cap) - C.Under
+				elseif d < 0 then
+					y = min(y, cap)
 				end
+				X[c], Y[c], Z[c], RX[c], RZ[c], R[c], G[c], B[c] = x, y, z, qx, qz, cr, cg, cb
+				near[c] = clamp((widest - d) / (widest * 0.4), 0, 1)
 			end
 		end
 	end
-	-- clusters of drops, drawn out along the way they fly and turned to the eye
-	for _, d: Cluster in self.clusters do
-		local left = 1 - d.age / max(d.life, 0.01)
-		if left <= 0 then
-			d.x, d.y, d.z = s.x, s.y, s.z
-		end
-		local px, py, pz = 0, 0, 0
-		local qx, qy, qz = 0, 0, 0
-		if left > 0 then
-			local speed = max(sqrt(d.vx * d.vx + d.vy * d.vy + d.vz * d.vz), 0.1)
-			local tx, ty, tz = d.vx / speed, d.vy / speed, d.vz / speed
-			local lx, ly, lz = ex - d.x, ey - d.y, ez - d.z
-			local sx, sy, sz = ty * lz - tz * ly, tz * lx - tx * lz, tx * ly - ty * lx
-			local len = max(sqrt(sx * sx + sy * sy + sz * sz), 0.1)
-			local half = d.size * (1 + 0.5 * d.age)
-			local drawn = half * d.long * (0.6 + 0.4 * min(speed / 25, 1))
-			px, py, pz = sx / len * half, sy / len * half, sz / len * half
-			qx, qy, qz = tx * drawn, ty * drawn, tz * drawn
-		end
-		local alpha = clamp(left * 3, 0, 1) * clamp(d.age * 20, 0, 1)
-		for j = -1, 1, 2 do
-			for e = -1, 1, 2 do
-				c += 1
-				X[c], Y[c], Z[c] = d.x + px * e - qx * j, d.y + py * e - qy * j, d.z + pz * e - qz * j
-				U[c], V[c] = (d.cell + 0.5 + 0.46 * e) / 8, 0.625 + 0.115 * j
-				A[c] = left > 0 and alpha or 0
-			end
-		end
-	end
-	-- one torn veil of mist, its top blown on faster than its foot
-	for _, w: Veil in self.veils do
-		local k = clamp(w.age / C.Haze.Life, 0, 1)
-		if k >= 1 then
-			w.x, w.y, w.z = s.x, s.y, s.z
-		end
-		local alpha = C.Haze.Clear * w.share * clamp(k * 6, 0, 1) * (1 - k) * (1 - k)
-		local grow = 0.6 + 1.1 * sqrt(k)
-		for j = 0, 2 do
-			for i = 0, 5 do
-				c += 1
-				local a = i / 5 * 2 - 1
-				local trail = j / 2 * min(w.age, C.Haze.Life) * C.Haze.Shear
-				local wave = 1 + 0.25 * noise(i * 0.7, w.age * 0.8 + w.u * 9, j)
-				X[c] = w.x + w.ax * a * w.long * grow + self.windX * trail
-				Y[c] = w.y + (j / 2 - 0.35 - 0.12 * a * a) * w.tall * grow * wave
-				Z[c] = w.z + w.az * a * w.long * grow + self.windZ * trail
-				U[c], V[c] = w.u + (a + 1) * 0.22, 0.985 - 0.22 * j / 2
-				A[c] = alpha * (1 - a * a) * (j == 1 and 1 or 0.45)
+	self:slope()
+	return true
+end
+
+function ShipSkirt.slope(self: any)
+	local X, Y, Z, NX, NY, NZ, m, rows = self.x, self.y, self.z, self.nx, self.ny, self.nz, self.m, #self.rows
+	for h = 0, #self.middles - 1 do
+		for r = 0, rows - 1 do
+			local row = (h * rows + r) * m
+			local inner, outer = r > 1 and row - m or row, r < rows - 1 and row + m or row -- the first row hangs down inside the hull and must not darken the second
+			for i = 0, m - 1 do
+				local c = row + i + 1
+				local e, w = row + (i + 1) % m + 1, row + (i - 1) % m + 1
+				local o, n = outer + i + 1, inner + i + 1
+				local ax, ay, az, bx, by, bz = X[e] - X[w], Y[e] - Y[w], Z[e] - Z[w], X[o] - X[n], Y[o] - Y[n], Z[o] - Z[n]
+				local x, y, z = ay * bz - az * by, az * bx - ax * bz, ax * by - ay * bx
+				local q = sqrt(x * x + y * y + z * z)
+				if q > 1e-4 then
+					q = y < 0 and -q or q
+					NX[c], NY[c], NZ[c] = x / q, y / q, z / q
+				else
+					NX[c], NY[c], NZ[c] = 0, 1, 0
+				end
 			end
 		end
 	end
 end
 
--- White on nothing, repeats sideways. Upper half: the torn water, solid and streaked at the foot, fingers and loose drops above. Third quarter: eight clusters of drops. Last quarter: the veil of mist.
-function ShipSplash.paint(w: number, h: number): buffer
-	local out = buffer.create(w * h * 4)
-	local half, cell = h / 2, w / 8
-	local function grain(x: number, y: number, wrap: number, q: number): number
-		local X, Y = floor(x), floor(y)
-		local f, e = x - X, y - Y
-		local u, v = f * f * (3 - 2 * f), e * e * (3 - 2 * e)
-		local x0, x1 = X % wrap, (X + 1) % wrap
-		local a, b = roll(x0 + 37 * Y, q), roll(x1 + 37 * Y, q)
-		local c, d = roll(x0 + 37 * (Y + 1), q), roll(x1 + 37 * (Y + 1), q)
-		return (a + (b - a) * u) * (1 - v) + (c + (d - c) * u) * v
+-- Where a corner of the sea's own grid has to go so that it stays under the strip and out of the hull.
+function ShipSkirt.press(self: any, x: number, z: number, y: number): number
+	local pose, line = self.pose, self.line
+	if not pose then
+		return y
 	end
-	for y = 0, half - 1 do
-		local v = 1 - y / half
-		for x = 0, w - 1 do
-			local lean = x / w + 0.05 * v
-			local n = 0.36 * grain(lean * 14, v * 3, 14, 3) + 0.34 * grain(lean * 42, v * 11, 42, 4) + 0.3 * grain(lean * 110, v * 34, 110, 5)
-			local torn = n - 0.02 - 0.58 * v
-			local drop = grain(x / w * 128, v * 32, 128, 9)
-			local a = max(clamp(torn * 11, 0, 1), drop > 0.8 and torn > -0.16 and clamp((drop - 0.8) * 14, 0, 1) or 0)
-			a *= 0.8 + 0.2 * grain(lean * 90, v * 3, 90, 6)
-			local shade = 222 + 33 * clamp(0.5 + 1.1 * (grain(lean * 30, v * 8, 30, 8) - 0.5) + 1.1 * (grain(lean * 110, v * 30, 110, 7) - 0.5), 0, 1)
-			local i = (y * w + x) * 4
-			buffer.writeu8(out, i, floor(shade - 8))
-			buffer.writeu8(out, i + 1, floor(shade))
-			buffer.writeu8(out, i + 2, floor(shade))
-			buffer.writeu8(out, i + 3, floor(255 * a))
+	local lx, ly, lz = ShipSim.toShip(pose, x, y, z)
+	local k = (lz - line.bow) / self.long
+	for _, middle in self.middles do
+		local out = max(abs(lx - middle) - breadth(line, k, ly), 0)
+		local past = max(-k, k - 1, 0) * self.long
+		if out * out + past * past < C.Press * C.Press then
+			local inside = out == 0 and past == 0
+			return min(y - C.Lower, inside and y - ly + self.rail - C.Lower or y)
 		end
 	end
-	-- clusters: one or two heavy drops among many fine ones, thicker towards the middle, flying a little apart
-	for one = 0, 7 do
-		for drop = 1, 34 do
-			local n = one * 53 + drop
-			local far, turn = roll(n, 21) ^ 0.8, roll(n, 22) * 6.283
-			local wide = max(cell * (0.007 + 0.06 * roll(n, 23) ^ 5), 0.55)
-			local long = wide * (1.3 + 1.9 * roll(n, 24) * (1 - far * 0.5))
-			local ox, oy = cos(turn) * far, sin(turn) * far
-			local mx, my = cell * (0.5 + 0.4 * ox), h / 8 + (h / 8 - long - 3) * oy
-			local tilt = ox * 0.5 + (roll(n, 25) - 0.5) * 0.5
-			local ct, st = cos(tilt), sin(tilt)
-			local solid = 0.55 + 0.45 * roll(n, 26)
-			local reach = ceil(long + 1)
-			for y = max(floor(my) - reach, 1), min(floor(my) + reach, h / 4 - 2) do
-				for x = max(floor(mx) - reach, 1), min(floor(mx) + reach, cell - 2) do
-					local dx, dy = x - mx, y - my
-					local down, across = (dy * ct + dx * st) / long, dx * ct - dy * st
-					local a = clamp((1 - sqrt((across / (wide * (1 - 0.4 * down))) ^ 2 + down * down)) * 2.4, 0, 1) * solid
-					local i = ((half + y) * w + one * cell + x) * 4
-					if a * 255 > buffer.readu8(out, i + 3) then
-						buffer.writeu8(out, i + 3, floor(a * 255))
-					end
-				end
-			end
-		end
-	end
-	for y = half, h - 1 do
-		for x = 0, w - 1 do
-			local i = (y * w + x) * 4
-			buffer.writeu8(out, i, 243)
-			buffer.writeu8(out, i + 1, 246)
-			buffer.writeu8(out, i + 2, 246)
-			if y >= h * 3 / 4 then -- the veil: fibres with holes, nowhere a round edge
-				local v = (y - h * 3 / 4) / (h / 4)
-				local lean = x / w + 0.10 * v
-				local n = 0.5 * grain(lean * 10, v * 2.2, 10, 11) + 0.32 * grain(lean * 34, v * 5, 34, 12) + 0.18 * grain(lean * 96, v * 15, 96, 13)
-				buffer.writeu8(out, i + 3, floor(255 * clamp((n - 0.40) * 3.4, 0, 1) * clamp(sin(v * 3.1416) * 1.6, 0, 1)))
-			end
-		end
-	end
-	return out
+	return y
 end
 
-return ShipSplash
+return ShipSkirt
 ]=] })
 table.insert(NEW, { path = 'ReplicatedStorage.Ships.ShipSpray', class = 'ModuleScript', source = [=[
 --!strict
--- Purpose: draws the water the nearest hulls throw up (ShipSplash): one editable mesh per hull (bursts, sheets, drops, mist, streams) with one picture painted at the start.
--- Dependencies: ShipConfig.Splash, ShipSplash, the sea's SeaMesh (PlayerScripts), Sea, ElysiumTheme.Sea.foam, workspace.GlobalWind. Client only.
--- Public: ShipSpray.frame(now, dt, eye, ships), .drop(ship), .setQuality(level), .stop(). ships: the client's list; each near one gets wake.port, wake.star, wake.fore and wake.splash for the sea; ship.view.dips = where blades went in since the last frame.
+-- Purpose: draws the water round the nearest hulls (ShipWash, ShipSkirt): a strip of finer sea along her planks, the foam on it, and one mesh for the wave she throws aside, the water running off her deck and the drops.
+-- Dependencies: ShipConfig.Water/Wash/Skirt, ShipWash, ShipSkirt, the sea's SeaMesh and SeaRender (PlayerScripts), Sea, ElysiumTheme.Sea, workspace.GlobalWind. Client only.
+-- Public: ShipSpray.frame(now, dt, eye, ships), .drop(ship), .has(ship), .setQuality(level), .stop(). ships: the client's list; each near one gets wake.port, wake.star, wake.fore, wake.splash and wake.press for the sea; ship.view.dips = where blades went in since the last frame.
 
 local AssetService = game:GetService("AssetService")
 local Players = game:GetService("Players")
@@ -3530,24 +4611,29 @@ local ReplicatedStorage = game:GetService("ReplicatedStorage")
 
 local Ships = script.Parent :: any
 local ShipConfig = require(Ships:WaitForChild("ShipConfig")) :: any
-local ShipSplash = require(Ships:WaitForChild("ShipSplash")) :: any
+local ShipWash = require(Ships:WaitForChild("ShipWash")) :: any
+local ShipSkirt = require(Ships:WaitForChild("ShipSkirt")) :: any
 local Theme = require(ReplicatedStorage:WaitForChild("ElysiumTheme")) :: any
 local Sea = require(ReplicatedStorage:WaitForChild("Sea")) :: any
-local C = ShipConfig.Splash
+local C, SKIRT = ShipConfig.Water, ShipConfig.Skirt
+local clamp, max, min = math.clamp, math.max, math.min
 
-type Sheet = { mesh: EditableMesh, part: MeshPart, verts: { number }, colors: { number }, uvs: { number }, at: { Vector3 }, alpha: { number }, spot: { Vector2 } }
-type Drawn = { splash: any, sheet: Sheet?, building: boolean, dead: boolean, wait: number }
+-- A mesh of ours: what is written each step, corner by corner. normals, colors and alphas only where they change.
+type Skin = { mesh: EditableMesh, part: MeshPart, ids: any, at: { Vector3 }, normal: { Vector3 }?, color: { Color3 }?, alpha: { number }?, spot: { Vector2 }? }
+type Atlas = { image: EditableImage, wide: number, high: number, sheet: buffer, waves: { { x: number, y: number, w: number, h: number, dots: buffer } }, dropX: number, dropY: number }
+type Drawn = { wash: any, skirt: any, level: number, thrown: Skin?, strip: Skin?, foam: Skin?, atlas: Atlas?, lace: EditableImage?, dots: buffer?, dead: boolean, busy: boolean, wait: number, paints: boolean, part: number, tone: { number }, laid: boolean }
 
 local ShipSpray = {}
 local quality = 2
 local drawn: { [any]: Drawn } = {}
 local folder: Folder?
-local picture: Content?
 local askAt = 0 -- when to look again for what is missing
 local finish: any -- the sea's SeaMesh.finish; without it (an old sea) nothing is drawn here and ShipView's plain burst stays
+local render: any -- the sea's SeaRender, if it can say how the water is drawn (SeaRender.at)
+local clock, raised = 0, false
 
 local function ready(): boolean
-	if finish and picture then
+	if finish then
 		return true
 	elseif os.clock() < askAt then
 		return false
@@ -3558,83 +4644,324 @@ local function ready(): boolean
 	if not module or not Theme.Sea then
 		return false
 	end
-	local size = Vector2.new(C.Picture[1], C.Picture[2])
-	local ok, image = pcall(function()
-		return AssetService:CreateEditableImage({ Size = size })
-	end)
-	if not ok or not image then
-		return false -- no memory for it on this device; asked again later
-	end
-	image:WritePixelsBuffer(Vector2.zero, size, ShipSplash.paint(C.Picture[1], C.Picture[2]))
-	picture, finish = Content.fromObject(image), (require(module) :: any).finish
+	local other = (scripts :: any):FindFirstChild("SeaRender", true)
+	local drawnSea = other and require(other) :: any
+	render = drawnSea and drawnSea.at and drawnSea or nil
+	finish = (require(module) :: any).finish
 	return true
 end
 
-local function build(splash: any, reach: number): Sheet?
+local function build(corners: number, faces: { { number } }, reach: number, asks: { normals: boolean?, colors: boolean?, spots: boolean? }): (EditableMesh?, any)
 	local mesh = AssetService:CreateEditableMesh()
 	if not mesh then
-		return nil -- the device's memory for editable meshes is spent
+		return nil, nil -- the device's memory for editable meshes is spent
 	end
-	local n = splash.corners
-	local verts, colors, uvs, normal = table.create(n), table.create(n), table.create(n), mesh:AddNormal(Vector3.yAxis)
-	for i = 1, n do
+	local ids: any = { verts = table.create(corners), colors = table.create(corners), uvs = table.create(corners), normals = asks.normals and table.create(corners) or { mesh:AddNormal(Vector3.yAxis) } }
+	for i = 1, corners do
 		-- apart from each other for now, or the engine takes them for one corner
-		verts[i], colors[i], uvs[i] = mesh:AddVertex(Vector3.new(i % 24, i % 7, i / 24)), mesh:AddColor(Theme.Sea.foam, 0), mesh:AddUV(Vector2.new(i / n, 0))
+		ids.verts[i], ids.uvs[i] = mesh:AddVertex(Vector3.new(i % 24, i % 7, i / 24)), mesh:AddUV(Vector2.new(i / corners, 0))
+		ids.colors[i] = mesh:AddColor(Color3.new(1, 1, 1), 1)
+		if asks.normals then
+			ids.normals[i] = mesh:AddNormal(Vector3.yAxis)
+		end
 	end
-	for _, f in splash.faces do
-		local id = mesh:AddTriangle(verts[f[1]], verts[f[2]], verts[f[3]])
-		mesh:SetFaceNormals(id, { normal, normal, normal })
-		mesh:SetFaceColors(id, { colors[f[1]], colors[f[2]], colors[f[3]] })
-		mesh:SetFaceUVs(id, { uvs[f[1]], uvs[f[2]], uvs[f[3]] })
+	for _, f in faces do
+		local id = mesh:AddTriangle(ids.verts[f[1]], ids.verts[f[2]], ids.verts[f[3]])
+		mesh:SetFaceColors(id, { ids.colors[f[1]], ids.colors[f[2]], ids.colors[f[3]] })
+		mesh:SetFaceUVs(id, { ids.uvs[f[1]], ids.uvs[f[2]], ids.uvs[f[3]] })
+		mesh:SetFaceNormals(id, asks.normals and { ids.normals[f[1]], ids.normals[f[2]], ids.normals[f[3]] } or { ids.normals[1], ids.normals[1], ids.normals[1] })
 	end
 	for _, d in { -reach, reach } do -- specks that keep the box centred on the ship while the water moves inside it
 		mesh:AddTriangle(mesh:AddVertex(Vector3.new(d, d, d)), mesh:AddVertex(Vector3.new(d + 0.01, d, d)), mesh:AddVertex(Vector3.new(d, d, d + 0.01)))
 	end
-	local fixed, part = finish(mesh, { verts = verts, colors = colors, uvs = uvs })
+	return mesh, ids
+end
+
+local function skin(name: string, corners: number, faces: { { number } }, reach: number, asks: any, image: EditableImage?): Skin?
+	local mesh, ids = build(corners, faces, reach, asks)
+	if not mesh then
+		return nil
+	end
+	local fixed, part = finish(mesh, ids)
 	if not fixed or not part then
 		return nil
 	end
-	part.Name, part.DoubleSided, part.TextureContent, part.Material = "Splash", true, picture :: Content, Enum.Material.SmoothPlastic
-	return { mesh = fixed, part = part, verts = verts, colors = colors, uvs = uvs, at = table.create(n, Vector3.zero), alpha = table.create(n, 0), spot = table.create(n, Vector2.zero) }
+	part.Name, part.DoubleSided, part.Material = name, true, Enum.Material.SmoothPlastic
+	if image then
+		part.TextureContent = Content.fromObject(image)
+	end
+	return {
+		mesh = fixed, part = part, ids = ids, at = table.create(corners, Vector3.zero), normal = asks.normals and table.create(corners, Vector3.yAxis) or nil,
+		color = asks.colors and table.create(corners, Color3.new(1, 1, 1)) or nil, alpha = asks.alphas and table.create(corners, 0) or nil, spot = asks.spots and table.create(corners, Vector2.zero) or nil,
+	}
+end
+
+local function picture(w: number, h: number): EditableImage?
+	local ok, image = pcall(function()
+		return AssetService:CreateEditableImage({ Size = Vector2.new(w, h) })
+	end)
+	return ok and image or nil -- nil: no memory for it on this device
+end
+
+-- One picture for all that flies: the deck's run-off, a drop and a puff beside it, the waves of her sides below.
+local function atlasOf(wash: any, level: number): Atlas?
+	local sheet, dot = wash.sheet, C.Dot
+	local waves, y, wide = {}, max(sheet.height, 2 * dot), sheet.width + dot + 2
+	for _, wave in wash.waves do
+		local w, h = wave:dots(C.Wave[level])
+		table.insert(waves, { x = 0, y = y, w = w, h = h, dots = buffer.create(w * h * 4) })
+		wide, y = max(wide, w), y + h
+	end
+	local image = picture(wide, y)
+	if not image then
+		return nil
+	end
+	local atlas = { image = image, wide = wide, high = y, sheet = buffer.create(sheet.width * sheet.height * 4), waves = waves, dropX = sheet.width + 2 + dot / 2, dropY = dot / 2 }
+	local drops = buffer.create(dot * dot * 2 * 4)
+	for j = 0, 2 * dot - 1 do
+		for i = 0, dot - 1 do
+			local a, b = (i + 0.5) / dot * 2 - 1, (j % dot + 0.5) / dot * 2 - 1
+			local r = math.sqrt(a * a + b * b)
+			local solid = clamp((1 - r) / (j < dot and 0.45 or 1), 0, 1) -- a drop has an edge, a puff has none
+			buffer.writeu32(drops, (j * dot + i) * 4, 0xFFFFFF + math.floor(255 * solid * solid * (3 - 2 * solid)) * 0x1000000)
+		end
+	end
+	image:WritePixelsBuffer(Vector2.new(sheet.width + 2, 0), Vector2.new(dot, 2 * dot), drops)
+	return atlas
+end
+
+local function throw(d: Drawn, id: string)
+	local wash, reach = d.wash, ShipConfig.hull(id).length * 1.1
+	local sheet = wash.sheet
+	local corners, faces = sheet.corners, table.clone(sheet.faces)
+	for _, wave in wash.waves do
+		for _, f in wave.faces do
+			table.insert(faces, { f[1] + corners, f[2] + corners, f[3] + corners })
+		end
+		corners += wave.corners
+	end
+	local atlas = atlasOf(wash, d.level)
+	if not atlas then
+		return
+	end
+	d.atlas = atlas
+	local thrown = skin("Thrown", corners, faces, reach, { alphas = true, spots = true }, atlas.image)
+	if not thrown then
+		return
+	end
+	-- where each corner of a wave lies in the picture never changes
+	local spot, o, k = thrown.spot :: { Vector2 }, sheet.corners, C.Wave[d.level]
+	for q, wave in wash.waves do
+		local w = wave.corners / wave.slices
+		for i = 1, wave.corners do
+			local place = atlas.waves[q]
+			local x, y = math.floor((i - 1) / w) * k, (i - 1) % w * k
+			spot[o + i] = Vector2.new((place.x + clamp(x, 0.5, place.w - 0.5)) / atlas.wide, (place.y + clamp(y, 0.5, place.h - 0.5)) / atlas.high)
+			;(thrown.alpha :: { number })[o + i] = 1
+		end
+		o += wave.corners
+	end
+	if render and not d.dead then
+		local skirt, S = d.skirt, wash.window.S
+		local solid = table.move(skirt.faces, 1, skirt.solid, 1, {})
+		local lace = picture(S, S)
+		if lace then
+			d.lace, d.dots = lace, buffer.create(S * S * 4)
+			d.strip = skin("Skirt", skirt.corners, solid, reach, { normals = true, colors = true })
+			d.foam = d.strip and skin("Foam", skirt.corners, skirt.faces, reach, { normals = true, alphas = true, spots = true }, lace) or nil
+		end
+	end
+	d.thrown = thrown -- last: from now on she is drawn
+end
+
+local function free(d: Drawn)
+	for _, s in { d.thrown or false, d.strip or false, d.foam or false } :: { any } do
+		if s then
+			s.part:Destroy()
+			s.mesh:Destroy()
+		end
+	end
+	for _, image in { d.atlas and d.atlas.image or false, d.lace or false } :: { any } do
+		if image then
+			image:Destroy()
+		end
+	end
 end
 
 local function away(ship: any)
 	local d = drawn[ship]
 	if d then
 		drawn[ship], d.dead = nil, true
-		if d.sheet then
-			d.sheet.part:Destroy()
-			d.sheet.mesh:Destroy()
+		if not d.busy then
+			free(d)
 		end
 	end
-	ship.wake.splash, ship.wake.port, ship.wake.star, ship.wake.fore = nil, nil, nil, nil
+	local wake = ship.wake
+	wake.splash, wake.port, wake.star, wake.fore, wake.press = nil, nil, nil, nil, nil
 end
 ShipSpray.drop = away
 
-local function show(d: Drawn, pose: any, eye: Vector3)
-	local s, sheet = d.splash, d.sheet :: Sheet
-	if not s.busy then
-		sheet.part.Parent = nil
+-- What the bows push up, for the sea's own corners. Few windows are open at once.
+local function rise(x: number, z: number): number
+	local most = 0
+	for _, d in drawn do
+		most = max(most, (d.wash.window:rise(x, z)))
+	end
+	return most
+end
+
+local function seaAt(x: number, z: number): (number, number, number)
+	if render then
+		local y, rx, rz = render.at(x, z)
+		if y then
+			return y, rx, rz
+		end
+	end
+	return (Sea.height(x, z, clock)), x, z
+end
+
+local function move(d: Drawn, pose: any, eye: Vector3)
+	local x0, y0, z0 = pose.x, pose.y, pose.z
+	local thrown, atlas, wash = d.thrown :: Skin, d.atlas :: Atlas, d.wash
+	local s = wash.sheet
+	s:lay(eye.X, eye.Y, eye.Z)
+	local at, alpha, spot = thrown.at, thrown.alpha :: { number }, thrown.spot :: { Vector2 }
+	local dot = C.Dot
+	for i = 1, s.corners do
+		at[i] = Vector3.new(s.x[i] - x0, s.y[i] - y0, s.z[i] - z0)
+		alpha[i] = clamp(s.a[i], 0, 1)
+		local u, v = s.u[i], s.v[i]
+		if u < 0 then -- a loose drop, or a puff
+			spot[i] = Vector2.new((atlas.dropX + (u + 2) * (dot / 2 - 0.5)) / atlas.wide, (atlas.dropY + (s.a[i] < 0.95 and dot or 0) + v * (dot / 2 - 0.5)) / atlas.high)
+		else
+			spot[i] = Vector2.new(u * s.width / atlas.wide, v % 1 * s.height / atlas.high)
+		end
+	end
+	local o = s.corners
+	for _, wave in wash.waves do
+		wave:lay()
+		for i = 1, wave.corners do
+			at[o + i] = Vector3.new(wave.x[i] - x0, wave.y[i] - y0, wave.z[i] - z0)
+		end
+		o += wave.corners
+	end
+	thrown.mesh:BatchSetValues(thrown.ids.verts, at)
+	thrown.mesh:BatchSetValues(thrown.ids.colors, alpha)
+	thrown.mesh:BatchSetValues(thrown.ids.uvs, spot)
+end
+
+local function wrap(d: Drawn, ship: any, pose: any)
+	local strip, foam, skirt = d.strip, d.foam, d.skirt
+	if not (render and strip and foam) then
 		return
 	end
-	s:lay(eye.X, eye.Y, eye.Z)
-	local x, y, z = pose.x, pose.y, pose.z
-	for i = 1, s.corners do
-		sheet.at[i] = Vector3.new(s.x[i] - x, s.y[i] - y, s.z3[i] - z)
-		sheet.alpha[i] = s.a[i]
-		sheet.spot[i] = Vector2.new(s.u[i], s.v[i])
+	d.laid = skirt:lay(pose, render.at, function(x: number, z: number): number
+		return (d.wash.window:rise(x, z))
+	end)
+	if not d.laid then
+		ship.wake.press = nil
+		return
 	end
-	sheet.mesh:BatchSetValues(sheet.verts, sheet.at)
-	sheet.mesh:BatchSetValues(sheet.colors, sheet.alpha)
-	sheet.mesh:BatchSetValues(sheet.uvs, sheet.spot)
-	sheet.part.Parent = folder
+	ship.wake.press = ship.wake.press or function(x: number, z: number, y: number): number
+		return skirt:press(x, z, y)
+	end
+	local x0, y0, z0 = pose.x, pose.y, pose.z
+	local at, over, normal, color, spot, alpha = strip.at, foam.at, strip.normal :: { Vector3 }, strip.color :: { Color3 }, foam.spot :: { Vector2 }, foam.alpha :: { number }
+	local tone, studs, r, g, b = C.Tone, ShipConfig.Wash.Window, 0, 0, 0
+	-- the picture repeats itself: count from a whole number of windows near her, or single precision tears it far out at sea
+	local whole = Vector2.new(math.floor(x0 / studs), math.floor(z0 / studs))
+	for i = 1, skirt.corners do
+		at[i] = Vector3.new(skirt.x[i] - x0, skirt.y[i] - y0 + SKIRT.Lift, skirt.z[i] - z0)
+		over[i] = at[i] + Vector3.new(0, SKIRT.FoamLift, 0)
+		normal[i] = Vector3.new(skirt.nx[i], skirt.ny[i], skirt.nz[i])
+		color[i] = Color3.new(clamp(skirt.r[i] * tone, 0, 1), clamp(skirt.g[i] * tone, 0, 1), clamp(skirt.b[i] * tone, 0, 1))
+		spot[i] = Vector2.new(skirt.rx[i] / studs, skirt.rz[i] / studs) - whole
+		alpha[i] = skirt.near[i]
+		r, g, b = r + color[i].R, g + color[i].G, b + color[i].B
+	end
+	-- the thrown water has the sea's own colour round her
+	for q, sum in { r, g, b } do
+		local mean = sum / skirt.corners
+		d.tone[q] += (mean - d.tone[q]) * 0.2
+	end
+	strip.mesh:BatchSetValues(strip.ids.verts, at)
+	strip.mesh:BatchSetValues(strip.ids.normals, normal)
+	strip.mesh:BatchSetValues(strip.ids.colors, color)
+	foam.mesh:BatchSetValues(foam.ids.verts, over)
+	foam.mesh:BatchSetValues(foam.ids.normals, normal)
+	foam.mesh:BatchSetValues(foam.ids.uvs, spot)
+	foam.mesh:BatchSetValues(foam.ids.colors, alpha)
+end
+
+local function paint(d: Drawn)
+	local wash, atlas = d.wash, d.atlas :: Atlas
+	local light = C.Lighter
+	local tone = { min(d.tone[1] * light, 1), min(d.tone[2] * light, 1), min(d.tone[3] * light, 1) }
+	for q, wave in wash.waves do
+		local place = atlas.waves[q]
+		wave:paint(place.dots, C.Wave[d.level], tone)
+		atlas.image:WritePixelsBuffer(Vector2.new(place.x, place.y), Vector2.new(place.w, place.h), place.dots)
+	end
+	if wash.sheet.flying then
+		wash.sheet:paint(atlas.sheet, tone)
+		atlas.image:WritePixelsBuffer(Vector2.zero, Vector2.new(wash.sheet.width, wash.sheet.height), atlas.sheet)
+	end
+	local lace, dots = d.lace, d.dots
+	if lace and dots then
+		d.part = d.part % C.Slices + 1
+		wash.window:paint(dots, tone, d.part, C.Slices)
+		if d.part == C.Slices then
+			lace:WritePixelsBuffer(Vector2.zero, Vector2.new(wash.window.S, wash.window.S), dots)
+		end
+	end
+end
+
+local function begin(ship: any, level: number): Drawn
+	local first = Theme.Sea.orchard and Theme.Sea.orchard.mid or Theme.Sea.foam -- until the sea round her is known
+	local d: Drawn = {
+		wash = ShipWash.new(ship.hull, level), skirt = ShipSkirt.new(ship.hull, level), level = level, dead = false, busy = true, wait = C.Every, paints = false, part = 0, laid = false,
+		tone = { first.R, first.G, first.B },
+	}
+	task.spawn(function()
+		local ok, why = pcall(throw, d, ship.hull)
+		d.busy = false
+		if not ok then
+			warn("ShipSpray: no water round " .. ship.hull .. ":", why)
+		end
+		if d.dead or not ok then
+			free(d)
+			d.thrown, d.strip, d.foam, d.atlas, d.lace = nil, nil, nil, nil, nil
+		end
+	end)
+	return d
+end
+
+local function step(d: Drawn, ship: any, eye: Vector3, dt: number)
+	local wash, pose, sim = d.wash, ship.pose, ship.predict.sim
+	pose.u, pose.dig = sim.u, sim.dig
+	local wind, dips = workspace.GlobalWind, ship.view and ship.view.dips
+	wash.sheet.windX, wash.sheet.windZ = wind.X, wind.Z
+	if dips then
+		for _, p in dips do
+			wash:dip(p.X, p.Y, p.Z, 1)
+		end
+		table.clear(dips)
+	end
+	wash:step(pose, seaAt, dt)
+	local wake = ship.wake
+	wake.splash, wake.port, wake.star, wake.fore = true, wash.port, wash.star, wash.fore
+	if d.thrown then
+		wrap(d, ship, pose)
+		move(d, pose, eye)
+	end
 end
 
 -- ships: { predict, wake, pose = where she is drawn, sinkingAt? } by id
 function ShipSpray.frame(now: number, dt: number, eye: Vector3, ships: { [number]: any })
-	if C.Ships[quality] == 0 or not ready() then
+	if not ready() then
 		return
 	end
+	clock = now
 	if not folder then
 		local f = Instance.new("Folder")
 		f.Name, f.Parent = "ShipSpray", workspace
@@ -3653,69 +4980,65 @@ function ShipSpray.frame(now: number, dt: number, eye: Vector3, ships: { [number
 		return a.d < b.d
 	end)
 	local kept = {}
-	for i = 1, math.min(#near, C.Ships[quality]) do
+	for i = 1, min(#near, C.Ships[quality]) do
 		local ship = near[i].ship
 		kept[ship] = true
+		local level = i == 1 and quality or min(quality, C.Others)
 		local d = drawn[ship]
+		if d and i == 1 and d.level < level and not d.busy then -- she has become the nearest: cut anew, finer
+			away(ship)
+			d = nil :: any
+		end
 		if not d then
-			d = { splash = ShipSplash.new(ship.hull, quality), sheet = nil, building = true, dead = false, wait = 0 } :: Drawn
+			d = begin(ship, level)
 			drawn[ship] = d
-			task.spawn(function()
-				local made = build(d.splash, ShipConfig.hull(ship.hull).length * 1.1)
-				if made and d.dead then
-					made.part:Destroy()
-					made.mesh:Destroy()
-				else
-					d.sheet = made -- nil: no memory for it, ShipView's plain burst stays
-				end
-				d.building = false
-			end)
 		end
 		d.wait += dt
 		if d.wait >= C.Every then
-			local step = math.min(d.wait, 0.1)
+			local passed = min(d.wait, 0.1)
 			d.wait = 0
-			local s = d.splash
-			local pose, sim = ship.pose, ship.predict.sim
-			pose.u, pose.dig = sim.u, sim.dig
-			local wind, dips = workspace.GlobalWind, ship.view and ship.view.dips
-			s.windX, s.windZ = wind.X, wind.Z
-			if dips then
-				for _, p in dips do
-					s:dip(p.X, p.Y, p.Z, 1)
-				end
-				table.clear(dips)
-			end
-			s:step(pose, function(x: number, z: number): number
-				return Sea.height(x, z, now)
-			end, now, step)
-			ship.wake.splash, ship.wake.port, ship.wake.star, ship.wake.fore = true, s.port, s.star, s.fore
-			if d.sheet then
-				show(d, pose, eye)
-			end
+			step(d, ship, eye, passed)
+			d.paints = true
+		elseif d.paints and d.thrown then
+			d.paints = false
+			paint(d) -- in the frame after, so that no frame bears both
 		end
-		if d.sheet and d.splash.busy then -- between two steps the water stays with the hull that throws it
-			d.sheet.part.Position = Vector3.new(ship.pose.x, ship.pose.y, ship.pose.z)
+		if d.paints and d.thrown and dt >= C.Every then
+			d.paints = false
+			paint(d)
+		end
+		-- between two steps the water stays with the hull that throws it
+		local place = Vector3.new(ship.pose.x, ship.pose.y, ship.pose.z)
+		for s, on in { [d.thrown or false] = true, [d.strip or false] = d.laid, [d.foam or false] = d.laid } :: { [any]: boolean } do
+			if s and d.thrown then
+				s.part.Position = place
+				s.part.Parent = on and folder or nil
+			end
 		end
 	end
-	for ship in drawn do
+	for ship in drawn :: any do
 		if not kept[ship] then
 			away(ship)
 		end
+	end
+	local any = next(drawn) ~= nil
+	if render and render.raise and any ~= raised then
+		raised = any
+		render.raise(any and rise or nil)
 	end
 end
 
 -- Is the bow's water of this hull drawn here? Then ShipView leaves its plain burst away.
 function ShipSpray.has(ship: any): boolean
 	local d = drawn[ship]
-	return d ~= nil and d.sheet ~= nil
+	return d ~= nil and d.thrown ~= nil
 end
 
 function ShipSpray.setQuality(level: number)
-	local new = math.clamp(level, 0, 3)
+	local new = clamp(level, 0, 3)
 	if new ~= quality then
 		quality = new
-		ShipSpray.stop() -- finer or coarser sheets are cut anew
+		ShipSpray.stop() -- finer or coarser water is cut anew
 	end
 end
 
@@ -3726,6 +5049,10 @@ function ShipSpray.stop()
 	end
 	for _, ship in all do
 		away(ship)
+	end
+	if raised and render then
+		raised = false
+		render.raise(nil)
 	end
 end
 

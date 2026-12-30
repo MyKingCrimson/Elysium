@@ -47,6 +47,7 @@ ShipConfig.Sim = {
 	MaxSteps = 6, -- steps caught up in one frame before the ship jumps to the server's state
 	Gravity = 62, -- studs/s2 for ships: lighter than the world's 196, so 100 studs of hull move like a ship and not a toy
 	AirWeight = 0.5, -- how much heavier she falls with her whole hull out of the water: she leaps off a crest, but never hangs above it
+	Catch = 660, PitchMost = 2, -- the hardest the sea catches a falling hull (studs/s2) and the fastest she pitches (radians/s), or nobody could stand on her
 	Deep = 8, DeepFrom = 1.25, -- extra damping against sinking further once her points sit this many drafts deep: decks take spray, never a sea
 	Buoyancy = 1.0, -- 1 = the hull carries exactly its own weight
 	Sit = 0.43, -- how far below its drawn waterline a hull rides, as a share of its draft: the stern must never hang over the foam
@@ -399,31 +400,6 @@ ShipConfig.Lines = {
 	Longship = { x = 0, y = -0.65, up = 2.64, bow = -51.4, stern = 51.4, low = { 1.0, 4.0, 5.9, 6.9, 7.0, 6.9, 6.0, 4.1, 1.0 }, high = { 3.0, 7.1, 9.3, 10.5, 10.5, 10.5, 9.6, 7.2, 3.0 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
--- The water a hull throws up (ShipSplash). Speeds in studs/s, times in seconds.
-ShipConfig.Splash = {
-	-- By quality: hulls at once, how finely their sheets are cut, clusters of drops and veils of mist per hull. The lowest keeps the burst at the bow and one plain sheet: they carry the weight.
-	Ships = { [0] = 1, 1, 2, 4 }, Columns = { [0] = 9, 12, 17, 24 }, Rows = { [0] = 3, 3, 4, 5 }, Layers = { [0] = 1, 1, 2, 2 }, Clusters = { [0] = 0, 10, 24, 44 }, Veils = { [0] = 0, 1, 2, 2 },
-	Range = 620, Every = 1 / 30, -- studs from the eye, seconds between two steps
-	Fall = 46, Hang = 0.9, -- studs/s2 with which thrown water comes down; on a hull of 100 studs or more that much slower, so it hangs about half a second longer
-	Small = 0.35, -- a small hull is all bow: hulls under 100 studs throw harder for their size, by this power
-	Cut = 0.66, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
-	From = 2.4, -- less than this only laps at the planks of a hull of 100 studs
-	Most = { 9, 0.33 }, -- fastest throw: so much, and so much more for each stud of her length
-	Run = 0.6, Thin = 0.35, -- share of her way with which the sheets run off aft, and the share of their length over which they fade out there
-	Out = 0.42, Lean = 0.7, -- how far a sheet stands off the hull as it rises
-	Tile = 0.62, -- length of the torn picture in lengths of the ship
-	-- the burst at the bow: the share of her length that counts as bow, how hard it pushes, against the fastest throw at most, from which speed, seconds until the next, share of her way it keeps, how far it opens, its length, hulls longer than Over take water over the bow
-	Crown = { Bow = 0.16, Push = 0.85, Most = 0.95, From = 11, Again = 1.1, Carry = 0.95, Out = 0.7, Wide = 0.2, Over = 90, Tile = 0.55, Columns = { [0] = 5, 6, 9, 12 }, Rows = { [0] = 3, 3, 4, 5 }, Leaves = { [0] = 1, 1, 2, 2 } },
-	Burst = 9, Mist = 13, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side
-	Drain = 3.6, Scuppers = { -0.3, -0.12, 0.08, 0.27 }, Stream = 1.5, -- seconds a flooded deck runs dry, where along the hull, and how wide each stream is for a hull of 100 studs
-	Drips = { 0.03, 0.1, 0.18, 0.28 }, Drip = 1.8, Fringe = 0.06, -- where a lifted bow streams (shares of her length from the stem), for how many seconds, how far down before it is torn to drops
-	Picture = { 512, 256 },
-	Along = { 0, 0.1, 0.2 }, Wide = 0.8, Patch = 7, Carry = 0.85, -- where along the hull a strike tears (shares of her length aft of it), how far outwards against upwards, how wide the place is on 100 studs, share of her way the water keeps
-	Tear = 0.2, -- share of the clusters one hard tear takes
-	Drops = { Size = 1.7, Life = 1.5, Fall = 46 }, Blade = 0.8, -- clusters: half their width on a hull of 100 studs, seconds, studs/s2; how large at an oar's blade
-	Haze = { Long = 20, Tall = 17, Life = 2.4, Clear = 0.5, Shear = 0.35 }, -- the veil: half its length and its height on a hull of 100 studs, seconds, how dense at most, how much faster its top blows away
-}
-
 -- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
 ShipConfig.Wash = {
 	-- by quality: places along the bow where water leaves her, rows of it in the air, picture dots between two, skins, loose drops, cells across the window, dots of the foam's picture
@@ -431,19 +407,21 @@ ShipConfig.Wash = {
 	Window = 256, Astern = 46, -- width of the water that is worked out, and how far behind her middle its own middle lies
 	Reach = 0.42, Crowd = 1.25, -- share of her length along which she throws, places crowd towards the stem
 	Quick = 14, -- how soon a blow is felt
+	Parts = 13, -- parting a flat sea never throws harder than this: she has to fall into it
 	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 34, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
 	Gap = { [0] = 5, 3.4, 2.2, 1.5 }, Points = { [0] = 8, 12, 18, 24 }, After = 1.9, Spills = { [0] = 8, 12, 20, 26 }, -- the wave she throws aside: studs between two slices, bits in one, how many times the stretch she throws along it lasts; places where a deck runs off
 	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
 	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
 	Froth = 0.05, Drags = 0.55, -- how much rubbing at the planks foams, how it is shoved aside
 	Rings = 1.1, Again = 0.35, Bits = 3, Crumbs = 1.3, -- a bit that strikes the sea: the ring it raises, how often it splashes once more
+	Blade = { 2.6, 0.7 }, -- an oar's blade: how wide it foams, how much
 	Lands = 0.42, Mark = 4, Slides = 0.45, -- a bit of water coming down: its foam, how wide, share of its way it goes on
 	Rail = 0.04, Aboard = 0.005, Drain = 3.6, Runs = { 0.28, 0.8, 3.5 }, -- bulwark over the deck in beams, water a bit brings on deck, seconds until a flooded deck is dry, where along her it runs off and every how many places there is a gap
 }
 
 -- The strip of finer sea round a hull (ShipSkirt). Studs from the planks outwards (inside them below zero), by quality.
 ShipConfig.Skirt = {
-	Rows = { [0] = { -3, -0.4, 3, 11 }, { -3, -0.4, 1.5, 4.5, 11, 20 }, { -3, -0.4, 0.8, 2.6, 5.2, 11, 18, 28 }, { -3, -0.4, 0.5, 1.4, 2.6, 4.2, 6.6, 11, 17, 28 } },
+	Rows = { [0] = { -3, -0.4, 3, 11 }, { -3, -0.4, 1.5, 4.5, 11, 20 }, { -3, -0.4, 0.8, 2.6, 5.2, 11, 22, 38 }, { -3, -0.4, 0.5, 1.4, 2.6, 4.2, 6.6, 11, 17, 26, 38 } },
 	Along = { [0] = 10, 16, 28, 40 }, Fan = { [0] = 1, 2, 3, 4 }, -- places along a side, steps round the stem and the stern
 	Solid = 11, -- so far out it is water; beyond that it only carries foam
 	Tries = 2, Under = 5, Over = 1, -- how often it looks for the plank the sea stands at, how far its inner edge hangs down, how high over her deck the water beside her may reach inside
@@ -454,9 +432,9 @@ ShipConfig.Skirt = {
 -- What draws both in the game (ShipSpray).
 ShipConfig.Water = {
 	Ships = { [0] = 1, 1, 2, 3 }, Range = 620, Others = 1, -- how many hulls by quality, from how near; every hull but the nearest gets at most this quality
-	Every = 1 / 30, Slices = 4, -- how often the water is worked out; the foam's picture is painted in so many parts, one a frame
-	Dot = 16, Glass = 0.6, Milk = 0.97, -- dots across a drop's picture; how much a clear and a white sheet hide
-	Flick = 0.05, -- it glides in and out over this share when a hull is taken up or left
+	Every = 1 / 30, Slices = 4, Wave = { [0] = 2, 2, 3, 4 }, -- how often the water is worked out; the foam's picture is painted in so many parts, one a frame; dots of the wave's picture between two corners
+	Dot = 16, -- dots across a drop's picture
+	Tone = 0.86, Lighter = 1.35, -- the sea's bare colour under its painted strokes; thrown water lets light through
 }
 
 -- Her shape at the waterline, from the model or, without one, from length and beam.

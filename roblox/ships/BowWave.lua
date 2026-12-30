@@ -3,7 +3,7 @@
 --!optimize 2
 -- Purpose: the wave a hull throws aside, as one unbroken skin of water. The sea ahead of her is cut into upright slices that stand still in the world; her planks push the water of every slice up and outwards, it rises as a smooth swell, leans over, thins at its lip, falls on its own arc and strikes the sea. Plain numbers, no instances.
 -- Dependencies: none. Lengths grow with size (1 = something of 100 studs), times and speeds with its square root.
--- Public: new(slices, points, gap, size) -> wave (one side of a hull); :birth(x, z, outX, outZ); :step(dt, sea, touch, struck) with sea(x, z) -> height, touch(x, z, slice) -> how far out the plank stands (nil: she is past or out of the water), push in studs/s, struck(x, z, vx, vz, blow) and fly(x, y, z, vx, vy, vz, white) for bits of a breaking lip; :lay() fills .x .y .z .nx .ny .nz .white (0 clear, 1 broken) .much (0 on the sea, 1 high over it) .u .v .rim (studs from its outer edge, for a hull of 100) .age (0 whole, 1 torn) of .faces; .live slices are in use.
+-- Public: new(slices, points, gap, size) -> wave (one side of a hull); :birth(x, z, outX, outZ); :step(dt, sea, touch, struck) with sea(x, z) -> height, touch(x, z, slice) -> how far out the plank stands (nil: she is past or out of the water), push in studs/s, struck(x, z, vx, vz, blow) and fly(x, y, z, vx, vy, vz, white) for bits of a breaking lip; :lay() fills .x .y .z .nx .ny .nz .white (0 clear, 1 broken) .much (0 on the sea, 1 high over it) .u .v .rim (studs from its outer edge, for a hull of 100) .age (0 whole, 1 torn) of .faces; .live slices are in use; :dots(k) and :paint(out, k, tone) make its picture for the game.
 
 local clamp, max, min, floor, sqrt, exp, noise = math.clamp, math.max, math.min, math.floor, math.sqrt, math.exp, math.noise
 
@@ -21,6 +21,7 @@ local C = {
 	Breaks = 3, Churned = 0.42, Lasts = 1.3, -- how fast a lip turns white, how white water leaves the planks, seconds until it has cleared again
 	Rim = 4.5, -- studs of its outer edge
 	Whole = 0.1, Torn = 0.9, -- seconds it stays whole once it stands, seconds until it is torn through
+	Body = 0.86, -- how much whole water hides
 	Evens = 3, -- times the slices are evened out against each other
 	Leans = 0.22, -- a side she leans onto throws lower and wider
 	Tongues = 0.45, -- the outermost water of neighbouring slices flies so differently
@@ -312,6 +313,97 @@ function BowWave.lay(self: any)
 				NX[c], NY[c], NZ[c] = mx / m, my / m, mz / m
 			else
 				NX[c], NY[c], NZ[c] = 0, 1, 0
+			end
+		end
+	end
+end
+
+-- A quiet pattern that joins up with itself, made once: 8 dots to 1.
+local TILE = 256
+local pattern: buffer? = nil
+local function speckle(): buffer
+	if pattern then
+		return pattern
+	end
+	local out = buffer.create(TILE * TILE)
+	local CELLS = TILE / 8
+	local function hash(x: number, y: number): number
+		local a = math.sin((x % CELLS) * 127.1 + (y % CELLS) * 311.7) * 43758.5453
+		return a - floor(a)
+	end
+	for y = 0, TILE - 1 do
+		local v = y / 8
+		local j = floor(v)
+		local fy = smooth(v - j)
+		for x = 0, TILE - 1 do
+			local u = x / 8
+			local i = floor(u)
+			local fx = smooth(u - i)
+			local a, b = hash(i, j), hash(i, j + 1)
+			a += (hash(i + 1, j) - a) * fx
+			b += (hash(i + 1, j + 1) - b) * fx
+			buffer.writeu8(out, y * TILE + x, floor((a + (b - a) * fy) * 255))
+		end
+	end
+	pattern = out
+	return out
+end
+
+-- Dots of its picture: across (slices) and down (from the planks outwards), with k dots from corner to corner.
+function BowWave.dots(self: any, k: number): (number, number)
+	return (self.slices - 1) * k, (self.points + C.More) * k
+end
+
+-- Paints what the skin looks like into out (its picture alone, 4 bytes a dot), after :lay(): the sea's colour where it is whole, white where it breaks, nothing where it is torn. Corner r, i lies k dots further across and down than the one before.
+function BowWave.paint(self: any, out: buffer, k: number, tone: { number })
+	local tile = speckle()
+	local readu8, writeu32 = buffer.readu8, buffer.writeu32
+	local w, wide = self.points + 1 + C.More, (self.slices - 1) * k
+	local W, M, RIM, AGE, U, V = self.white, self.much, self.rim, self.age, self.u, self.v
+	local tr, tg, tb = tone[1] * 0.75, tone[2] * 1.12, tone[3] * 1.06
+	local none = floor(255 * tone[1]) + floor(255 * tone[2]) * 256 + floor(255 * tone[3]) * 65536 -- the edges beside nothing keep the water's colour
+	local function n2(x: number, y: number): number
+		return readu8(tile, floor(y * 8) % TILE * TILE + floor(x * 8) % TILE) / 255
+	end
+	local SEED = self.seed * 7
+	for r = 0, self.slices - 2 do
+		for i = 1, w - 1 do
+			local a = r * w + i
+			local b, c, d = a + w, a + 1, a + w + 1 -- b: the slice behind, c: further out, d: both
+			local gone = max(M[a], M[b], M[c], M[d]) < 0.01
+			for y = 0, k - 1 do
+				local f = (y + 0.5) / k
+				local o = (((i - 1) * k + y) * wide + r * k) * 4
+				for x = 0, k - 1 do
+					if gone then
+						writeu32(out, o + x * 4, none)
+						continue
+					end
+					local e = (x + 0.5) / k
+					local p1, p2, p3, p4 = (1 - e) * (1 - f), e * (1 - f), (1 - e) * f, e * f
+					local rim, age = RIM[a] * p1 + RIM[b] * p2 + RIM[c] * p3 + RIM[d] * p4, AGE[a] * p1 + AGE[b] * p2 + AGE[c] * p3 + AGE[d] * p4
+					local along = (U[a] + (U[b] - U[a]) * e) / self.size + SEED
+					-- gaps are cut into it from its outer edge, deeper the longer it flies: at 0 it is gone, up to 1 it thins
+					local cut = smooth((n2(along * 0.3, 3 + rim * 0.06) * 0.72 + n2(along * 0.8, 8 + rim * 0.2) * 0.28 - 0.3) / 0.36)
+					local rag = (n2(rim * 0.5, along * 0.7) - 0.5) * 3.2 + (n2(rim * 1.5 + 5, along * 1.7) - 0.5) * 1.8
+					local left = (rim - age * (1 + 16 * cut * (0.4 + 0.6 * age)) + rag * age) / 3.5 + 1 - age
+					if left <= 0 then
+						writeu32(out, o + x * 4, none)
+						continue
+					end
+					local high, white = M[a] * p1 + M[b] * p2 + M[c] * p3 + M[d] * p4, W[a] * p1 + W[b] * p2 + W[c] * p3 + W[d] * p4
+					local v = V[a] * p1 + V[b] * p2 + V[c] * p3 + V[d] * p4
+					local px, py = v * 0.22 + rim * 0.55 + n2(v * 0.3, along * 0.3) * 3, along * 0.8
+					local a1, a2 = n2(px * 0.7, py * 0.45), n2(px * 1.9 + 7, py * 1.3 + 7)
+					local from = 0.98 - white * 0.8
+					local milk = smooth((a1 * 0.62 + a2 * 0.38 + 0.05 - from) / (0.2 + white * 0.1))
+					if left < 0.9 and age > 0.25 then
+						milk = max(milk, (1 - smooth((left - 0.1) / 0.8)) * smooth((age - 0.25) / 0.35) * smooth((a2 - 0.42) / 0.2))
+					end
+					local solid = max(milk * 0.95, C.Body * smooth(high * 4) * (0.6 + 0.4 * smooth(left - 0.3))) * smooth(left / 0.75)
+					local glass, foam = (0.72 + 0.45 * a1) * (1 - milk), (0.74 + 0.26 * a2) * milk
+					writeu32(out, o + x * 4, floor(255 * min(tr * glass + foam * 0.95, 1)) + floor(255 * min(tg * glass + foam, 1)) * 256 + floor(255 * min(tb * glass + foam, 1)) * 65536 + floor(255 * solid) * 0x1000000)
+				end
 			end
 		end
 	end

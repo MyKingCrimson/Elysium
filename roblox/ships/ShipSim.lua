@@ -186,7 +186,8 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local slopeF = (ahead - astern) / halfL
 	rise += slopeF * s.u -- the ship runs into the slope
 	local deep = s.vy < rise and max(lift / points - C.DeepFrom, 0) * C.Deep or 0
-	s.vy += (g * (lift / points * C.Buoyancy - 1 - C.AirWeight * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep)) * dt
+	-- a light boat that flew off a great wave is caught over several steps, never in one
+	s.vy += min(g * (lift / points * C.Buoyancy - 1 - C.AirWeight * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep), C.Catch) * dt
 	local inertia = 0.34 -- radius of gyration squared over half length squared
 	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - s.vp * C.PitchDamping * (0.35 + wet)) * dt
 	local windLean = 0
@@ -278,6 +279,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	s.z += (fz * s.u + rz * s.w + cz) * dt
 	s.y += s.vy * dt
 	s.yaw += s.r * dt
+	s.vp = clamp(s.vp, -C.PitchMost, C.PitchMost)
 	s.pitch = clamp(s.pitch + s.vp * dt, -1, 1)
 	s.roll = clamp(s.roll + s.vr * dt, -C.Capsize, C.Capsize)
 end

@@ -1,18 +1,23 @@
 -- Purpose: every hull at full sail for a minute on the sea's real waves plus one great wave: never lost, never stalled, never over. Offline only.
--- Dependencies: a copy of the sea code as film/sea/ (see README). Run from roblox/ships: luau -O2 offline-tests/big_sea_test.lua
+-- Dependencies: a copy of the sea code as film/sea/ (see README). Run from roblox/ships: luau -O2 offline-tests/big_sea_test.lua [-a orchard|storm|south|north]
 -- Public: none; prints one line a sea and hull, then ALL OK or stops with an error.
 local ShipConfig = require("../ShipConfig")
 local ShipSim = require("../ShipSim")
 local realSea = require("../film/real_sea")
 local DT = ShipConfig.Sim.Step
 local SEAS = { { "orchard", -15500, 2000, 1.5 }, { "storm", -20000, -6000, 1.5 }, { "south", 4000, 17500, 1 }, { "north", 0, -18000, 1 } }
+local only = (...) -- one sea by name, so that the four can run side by side
 local wind = { x = 0.35, z = 0.937, strength = 1.2 }
 for _, place in SEAS do
+	if only and place[1] ~= only then
+		continue
+	end
 	for hull in ShipConfig.Hulls do
 		local roll, pitch, slowest, jerk, leap = 0, 0, math.huge, 0, 0
 		for _, yaw in { math.pi, 0, math.pi / 2 } do
 			local sea = realSea(place[2], place[3], place[4], { x = 0, z = 1200, dx = 0, dz = -1, t0 = 104, t1 = 190, radius = 290, height = 114, speed = 30 })
 			local s = ShipSim.new(hull, 0, 0, yaw, 100)
+			s.y = sea.height(0, 0, 100) -- afloat from the start, not dropped into a trough
 			local dy = 0
 			local input = { sail = 3, rudder = 0, brace = false }
 			for step = 1, 60 / DT do

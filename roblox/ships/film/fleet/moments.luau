@@ -1,4 +1,4 @@
--- Sails a hull round the compass for ninety seconds and lists the hardest strikes of her bow. Run beside splash.luau. args: hull rough speed
+-- Sails a hull round the compass for ninety seconds and lists the hardest strikes of her bow. Run beside splash.luau. args: hull rough speed Needs film/whirl/ShipSplash.lua copied into ships/.
 local v = {...} local id, rough, speed = v[1], tonumber(v[2]), tonumber(v[3])
 local Sea = require("./run/Sea") local Sim = require("./ships/ShipSim") local Splash = require("./ships/ShipSplash")
 Sea.setClock(0, 1) Sea.setRough(rough, rough, 0, 1)

@@ -3,8 +3,32 @@
 -- Dependencies: ShipConfig (Lines, Splash), ShipSim; the sea's height is passed in.
 -- Public: ShipSplash.new(hullId, level) -> splash; splash:step(state, height, t, dt) (then .port, .star 0..1 = water fallen back on each side, .fore = how far forward of her middle the hull touches the sea, .events, .busy); splash:dip(x, y, z, power) = a blade goes in; splash:lay(eyeX, eyeY, eyeZ) fills .x .y .z3 .u .v .a, corner by corner; .windX .windZ; .faces; ShipSplash.paint(w, h) -> buffer.
 
-local ShipConfig = require("./ShipConfig")
+local ShipConfig = require("./ShipConfig") :: any
 local ShipSim = require("./ShipSim")
+-- the numbers it had in the game before ShipWash replaced it there; only the films of the whirlpool ride still use it
+ShipConfig.Splash = {
+	-- By quality: hulls at once, how finely their sheets are cut, clusters of drops and veils of mist per hull. The lowest keeps the burst at the bow and one plain sheet: they carry the weight.
+	Ships = { [0] = 1, 1, 2, 4 }, Columns = { [0] = 9, 12, 17, 24 }, Rows = { [0] = 3, 3, 4, 5 }, Layers = { [0] = 1, 1, 2, 2 }, Clusters = { [0] = 0, 10, 24, 44 }, Veils = { [0] = 0, 1, 2, 2 },
+	Range = 620, Every = 1 / 30, -- studs from the eye, seconds between two steps
+	Fall = 46, Hang = 0.9, -- studs/s2 with which thrown water comes down; on a hull of 100 studs or more that much slower, so it hangs about half a second longer
+	Small = 0.35, -- a small hull is all bow: hulls under 100 studs throw harder for their size, by this power
+	Cut = 0.66, Drop = 0.85, Flare = 0.55, -- how hard the bow parting the sea, and the side falling into it, push water up; the share a side without flare still pushes
+	From = 2.4, -- less than this only laps at the planks of a hull of 100 studs
+	Most = { 9, 0.33 }, -- fastest throw: so much, and so much more for each stud of her length
+	Run = 0.6, Thin = 0.35, -- share of her way with which the sheets run off aft, and the share of their length over which they fade out there
+	Out = 0.42, Lean = 0.7, -- how far a sheet stands off the hull as it rises
+	Tile = 0.62, -- length of the torn picture in lengths of the ship
+	-- the burst at the bow: the share of her length that counts as bow, how hard it pushes, against the fastest throw at most, from which speed, seconds until the next, share of her way it keeps, how far it opens, its length, hulls longer than Over take water over the bow
+	Crown = { Bow = 0.16, Push = 0.85, Most = 0.95, From = 11, Again = 1.1, Carry = 0.95, Out = 0.7, Wide = 0.2, Over = 90, Tile = 0.55, Columns = { [0] = 5, 6, 9, 12 }, Rows = { [0] = 3, 3, 4, 5 }, Leaves = { [0] = 1, 1, 2, 2 } },
+	Burst = 9, Mist = 13, Again = 0.45, -- a throw as hard as this tears into drops, into mist; seconds until the next from the same side
+	Drain = 3.6, Scuppers = { -0.3, -0.12, 0.08, 0.27 }, Stream = 1.5, -- seconds a flooded deck runs dry, where along the hull, and how wide each stream is for a hull of 100 studs
+	Drips = { 0.03, 0.1, 0.18, 0.28 }, Drip = 1.8, Fringe = 0.06, -- where a lifted bow streams (shares of her length from the stem), for how many seconds, how far down before it is torn to drops
+	Picture = { 512, 256 },
+	Along = { 0, 0.1, 0.2 }, Wide = 0.8, Patch = 7, Carry = 0.85, -- where along the hull a strike tears (shares of her length aft of it), how far outwards against upwards, how wide the place is on 100 studs, share of her way the water keeps
+	Tear = 0.2, -- share of the clusters one hard tear takes
+	Drops = { Size = 1.7, Life = 1.5, Fall = 46 }, Blade = 0.8, -- clusters: half their width on a hull of 100 studs, seconds, studs/s2; how large at an oar's blade
+	Haze = { Long = 20, Tall = 17, Life = 2.4, Clear = 0.5, Shear = 0.35 }, -- the veil: half its length and its height on a hull of 100 studs, seconds, how dense at most, how much faster its top blows away
+}
 local C = ShipConfig.Splash
 local clamp, max, min, sin, cos, floor, ceil, sqrt, exp, noise = math.clamp, math.max, math.min, math.sin, math.cos, math.floor, math.ceil, math.sqrt, math.exp, math.noise
 
