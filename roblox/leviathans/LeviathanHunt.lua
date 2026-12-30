@@ -13,7 +13,7 @@ local sin, cos, sqrt, min, max, clamp = math.sin, math.cos, math.sqrt, math.min,
 
 export type Ship = { id: number, x: number, z: number, yaw: number, speed: number, noise: number }
 export type Ctx = {
-	realm: ((string, number, number) -> number)?, height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
+	realm: ((string, number, number) -> number)?, sovereign: ((number, number) -> number)?, height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
 	ship: (number) -> (Ship?, string?), near: (number, number, number) -> { Ship },
 	strike: (number, any) -> (), push: (number, number, number, number) -> (), hold: (number, any, number, number) -> (),
 	disturb: (any) -> number?, calm: (number) -> (), emit: (string, any, ...any) -> (),
@@ -49,7 +49,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 	}, Hunt)
 	-- begun in her own waters: then its border is a way out too
 	self.home = ctx.realm ~= nil and ctx.realm(kindId, ship.x, ship.z) > 0
-	self.beyond = 0
+	self.beyond, self.bowed = 0, 0
 	for _, z in kind.zones do
 		self.zone[z.id] = { def = z, hp = z.hp, broken = false }
 		table.insert(self.order, z.id)
@@ -195,6 +195,11 @@ local function swim(self: Hunt, tx: number, tz: number, speed: number, dt: numbe
 	local nx, nz = self.x - sin(self.yaw) * self.speed * dt, self.z - cos(self.yaw) * self.speed * dt
 	if self.ctx.deepness(nx, nz) < Shelf.Deep and self.ctx.deepness(nx, nz) < self.ctx.deepness(self.x, self.z) then
 		self.speed = 0 -- the shelf is not hers
+		return
+	end
+	local his = self.ctx.sovereign
+	if his and his(nx, nz) > 0 and his(nx, nz) > his(self.x, self.z) then
+		self.speed = 0 -- nor is his water
 		return
 	end
 	self.x, self.z = nx, nz
@@ -438,6 +443,13 @@ function Hunt.step(self: Hunt, t: number)
 			end
 		else
 			self.shelf = nil
+		end
+		if self.ctx.sovereign then -- he stands above her: she lets go of a ship that reaches his water
+			self.bowed = self.ctx.sovereign(ship.x, ship.z) > 0 and self.bowed + dt or 0
+			if self.bowed > Config.Realm.Yield then
+				self:finish("yielded")
+				return
+			end
 		end
 		if self.home then
 			self.beyond = self.ctx.realm(self.kind.id, ship.x, ship.z) < -Config.Realm.Chase and self.beyond + dt or 0

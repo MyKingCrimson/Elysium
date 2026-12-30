@@ -60,6 +60,8 @@ ship(1, ME); toasts = {}; run(60); check("the open sea between the realms: a min
 Realms.List.Lotan.waters = { { 0, 0, 0, 0, 4000 } }; ships[1].x, ships[1].z = 0, 0; run(5)
 check("over the border: the sign is told once to each", Fav.realm[ME] == "Lotan" and Fav.realm[other] == "Lotan" and #toasts == 2 and toasts[1] == Realms.List.Lotan.sign, toasts[1])
 ships[1].x = 5000; run(5); check("and left again", Fav.realm[ME] == nil and L.realm(5000, 0) == nil and L.realm(0, 0) == "Lotan"); ships[1].x, ships[1].z = -900, -900; run(5); ships[1].x, ships[1].z = 0, 0
+ships[1].x, ships[1].z = -17500, -5400; toasts = {}; run(200); check("in the Storm Sovereign's water none of them comes", count() == 0 and L.realm(-17500, -5400) == "Sovereign" and toasts[1] == Realms.Sovereign.sign, toasts[1]); L.guard("kishar", -17000, -5000, 160); check("nor keeps a place there", world:GetAttribute("GuardKishar") == nil)
+ships[1].x, ships[1].z = -900, -900; run(5); ships[1].x, ships[1].z = 0, 0; run(20)
 run(2); check("half noticed: nothing yet", count() == 0)
 run(25); check("in her waters she notices sooner", count() == 1, count())
 run(20); check("the mark is on the captain and in the save", chars[ME].sea.m == "storm")

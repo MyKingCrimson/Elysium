@@ -5,8 +5,9 @@ css='body{margin:0;background:#0d0d0e;color:#e6e2da;font-family:Gelasio,Georgia,
 T=[]
 def t(x,z,s,cls,an='middle',c='#e6e2da',dy=0): a,b=P(x,z); T.append(f'<text x={a:.0f} y={b+dy:.0f} text-anchor={an} class={cls} fill="{c}">{s}</text>')
 lab=dict(Kishar=(-16300,3700),Lotan=(-19300,-10700),Shaqum=(13000,-21200),Nuru=(14500,15100),Labbu=(23600,-14700))
-lab=dict(Kishar=(-19900,3850,'start'),Lotan=(-28000,-11900,'start'),Shaqum=(15900,-20400,'start'),Nuru=(15600,18200,'start'),Labbu=(27500,-14900,'end'))
+lab=dict(Kishar=(-21700,900,'end'),Lotan=(-22700,9500,'start'),Shaqum=(15900,-20400,'start'),Nuru=(15600,18200,'start'),Labbu=(27500,-14900,'end'))
 for k,(x,z,an) in lab.items(): t(x,z,k,'n',an,col[k]); t(x,z,RE[k]['name'],'r',an,'#e6e2da',30)
+t(-26800,-14300,'Hadar','h','start',col['Hadar']); t(-26800,-14300,'The Storm Sovereign','r','start','#e6e2da',32); t(-26800,-14300,'He rules here. The leviathans do not enter.','p','start','#cfc8bb',62)
 for n,x,z,an,dx in (("Dalbry",-13173,-6282,'start',300),("StormWall",-17223,-5500,'middle',0),("Siren's End",4390,-2950,'end',-300),("Hearthholm",-6700,5250,'start',300),("AshenFell",2870,-10263,'start',300)):
     a,b=P(x,z); 
     if n!='StormWall': T.append(f'<circle cx={a:.0f} cy={b:.0f} r=5 fill="#e6e2da"/>')
@@ -15,7 +16,7 @@ t(9560,-900,'The Sunless Sea','p','middle','#8c8a86')
 for k,r in RE.items():
     x,z=r['hold']; a,b=P(x,z); T.append(f'<path d="M{a:.0f} {b-11:.0f}l9 11l-9 11l-9-11z" fill="#0d0d0e" stroke="{col[k]}" stroke-width=3 />')
 key='<path d="M1106 1322l9 11l-9 11l-9-11z" fill="#0d0d0e" stroke="#e6e2da" stroke-width=3 />'
-h=f'<!doctype html><meta charset=utf8><link rel=stylesheet href=tokens.css><style>{css}svg text{{paint-order:stroke;stroke:#0b1113;stroke-width:5px;stroke-linejoin:round}}.n{{font:600 40px Cinzel}}.r{{font:italic 25px Gelasio,Georgia,serif}}.p{{font:22px Gelasio,Georgia,serif}}.m{{position:relative}}.m img{{width:1800px;display:block}}.m svg{{position:absolute;left:0;top:0}}.k{{display:flex;gap:54px;font-size:25px;color:#cdc7bc;margin-top:22px}}.k svg{{vertical-align:-5px;margin-right:12px}}</style><div class=s id=s0><div class=hd><h1>Who holds the sea</h1><span class=by>Every leviathan is drawn in its true size on the chart.</span></div><div class=m><img src=base.png><svg width=1800 height={H:.0f}>{"".join(T)}</svg></div><div class=k><span><svg width=26 height=26><path d="M13 2l9 11l-9 11l-9-11z" fill="#0d0d0e" stroke="#e6e2da" stroke-width=3 /></svg>The dive place each one guards</span><span>Between the borders lies open sea, where they need far longer to notice you.</span></div></div>'
+h=f'<!doctype html><meta charset=utf8><link rel=stylesheet href=tokens.css><style>{css}svg text{{paint-order:stroke;stroke:#0b1113;stroke-width:5px;stroke-linejoin:round}}.n{{font:600 40px Cinzel}}.h{{font:700 58px Cinzel}}.r{{font:italic 25px Gelasio,Georgia,serif}}.p{{font:22px Gelasio,Georgia,serif}}.m{{position:relative}}.m img{{width:1800px;display:block}}.m svg{{position:absolute;left:0;top:0}}.k{{display:flex;gap:54px;font-size:25px;color:#cdc7bc;margin-top:22px}}.k svg{{vertical-align:-5px;margin-right:12px}}</style><div class=s id=s0><div class=hd><h1>Who holds the sea</h1><span class=by>Every leviathan is drawn in its true size. All five stand below Hadar.</span></div><div class=m><img src=base.png><svg width=1800 height={H:.0f}>{"".join(T)}</svg></div><div class=k><span><svg width=26 height=26><path d="M13 2l9 11l-9 11l-9-11z" fill="#0d0d0e" stroke="#e6e2da" stroke-width=3 /></svg>A dive place in the colour of whoever holds that water</span><span>Between the borders lies open sea, where leviathans need far longer to notice you.</span></div></div>'
 B=re.findall(r'\{ id = "(\w+)", name = "([^"]+)", kind = "(leave|trophy|gift)".*?text = "([^"]+)".*?\}',open('/home/user/Elysium/roblox/leviathans/SeaFavour.lua').read())
 W={}
 for l in open('/home/user/Elysium/roblox/leviathans/SeaFavour.lua'):

@@ -38,6 +38,7 @@ local LINES = {
 local ENDS = {
 	letgo = "She lets you go. That is not approval. It is the absence of refusal.",
 	escaped = "The sea lets go of you, for now. It remembers that you ran.",
+	yielded = "She stops at his border. This water is the Storm Sovereign's, and she knows it.",
 	taken = "The sea has your ship.",
 	slain = "The water closes over her.",
 }
@@ -274,7 +275,9 @@ end
 -- A border was crossed: the sign first, the name under it.
 function on.realm(_id, kindId)
 	local realm = kindId and Realms.List[kindId]
-	if realm then
+	if kindId == "Sovereign" then
+		say(Realms.Sovereign.sign, Realms.Sovereign.name .. ". No leviathan hunts here.", 9)
+	elseif realm then
 		say(realm.sign, realm.name .. ". " .. Data.Kinds[kindId].name .. " holds these waters.", 9)
 	end
 end

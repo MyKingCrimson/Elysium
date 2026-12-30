@@ -375,7 +375,7 @@ Status Dec 24: written and tested offline only (`roblox/leviathans/offline-tests
 | --- | --- | --- | --- | --- |
 | Numbers and data | `leviathans/LeviathanConfig.lua`, `LeviathanData.lua` (`ReplicatedStorage.Leviathans.*`) | `Data.Order`, `Data.Kinds[id]`, `Data.ofRegion(region)` | none | all of it |
 | Salvage (data) | `leviathans/LeviathanItems.lua`, merged by ItemData | `Items`, `Fittings`, `share(kind, n)` | none | the module |
-| Whose waters (data, pure) | `leviathans/LeviathanRealms.lua` | `Realms.List[id]` (name, line, sign, hearts, waters, hold), `inside(id, x, z)` -> studs, `at(x, z)` -> id?, studs, `heart` | none | the module; how fast she notices in and between realms: `Config.Mark`, `Config.Realm` |
+| Whose waters (data, pure) | `leviathans/LeviathanRealms.lua` | `Realms.List[id]` (name, line, sign, hearts, waters, hold), `inside(id, x, z)` -> studs, `at(x, z)` -> id?, studs, `heart`, `Sovereign`, `sovereign(x, z)` -> studs inside the Storm Sovereign's water, where no leviathan comes | none | the module; how fast she notices in and between realms: `Config.Mark`, `Config.Realm` |
 | One hunt (pure) | `leviathans/LeviathanHunt.lua` | `new`, `step`, `hit`, `pull`, `give`, `lure`, `cut`, `words`, `heart`, `zones`, `along`, `force` | the `emit` it is given | `Stage`, `Shelf`, `Hit`, `Pull`, `Rage` |
 | Her shape under water (pure) | `leviathans/LeviathanBelow.lua`, painted by `SeaRender.below` | `spots(kindId, back, zones, t, warn)` | none | the module |
 | Favour (pure) | `leviathans/SeaFavour.lua` | `new`, `clean`, `tier`, `can`, `carry`, `owed`, `bless`, `get(state, realm?)`, `earn(state, kindId, how)`, `deed`, `List`, `Boons` (each leviathan's own three carry `whose`: leave, trophy, gift) | none | `Favour` |

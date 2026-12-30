@@ -1,7 +1,8 @@
 --!strict
 -- Purpose: the waters each leviathan holds: where they lie, how they look on the chart, and the sign a sailor sees on crossing the border.
 -- Dependencies: none, so the server, the client, the chart and the offline tests read the same places.
--- Public: Realms.Order, Realms.List[kindId], .inside(kindId, x, z) -> studs inside her border (below 0 = outside), .at(x, z) -> kindId?, studs, .heart(kindId, x, z) -> boolean.
+-- The sea around StormWall is the Storm Sovereign's. He stands above all five in the sea goddess's love (the owner, Dec 30), so none of them holds, hunts or follows there.
+-- Public: Realms.Order, Realms.List[kindId], .inside(kindId, x, z) -> studs inside her border (below 0 = outside), .at(x, z) -> kindId?, studs, .heart(kindId, x, z) -> boolean, .Sovereign, .sovereign(x, z) -> studs inside his water.
 --
 -- A realm is a few stretches of water { x1, z1, x2, z2, r }: everything within r studs of the line between two places. Lanes of open sea lie between the realms.
 
@@ -12,11 +13,11 @@ Realms.Order = { "Kishar", "Lotan", "Shaqum", "Nuru", "Labbu" }
 Realms.List = {
 	Kishar = { -- the smallest, and the closest to land: she walks to and fro before the Orchard
 		name = "The Walking Shore", line = "A coast that is on no chart, and never in the same place twice.", sign = "A ring runs over the water. Then another, as slow as footsteps.",
-		hearts = { { -16200, 900 } }, waters = { { -18600, 300, -16200, 900, 1700 }, { -16200, 900, -14100, 100, 1700 } }, hold = { -15500, -3700 },
+		hearts = { { -17000, 1900 } }, waters = { { -19800, 2100, -17000, 1900, 1400 }, { -17000, 1900, -14300, 900, 1400 } }, hold = { -10800, 1000 },
 	},
-	Lotan = { -- one long bend behind StormWall, as she lies in it
-		name = "The Thunder Road", line = "The weather comes from here. It has a spine.", sign = "Lightning strikes the same place three times.",
-		hearts = { { -24600, -400 } }, waters = { { -21700, -8200, -23600, -5600, 1900 }, { -23600, -5600, -24600, -2200, 1900 }, { -24600, -2200, -24600, 1400, 1900 }, { -24600, 1400, -23500, 4600, 1900 }, { -23500, 4600, -21400, 6900, 1900 } }, hold = { -18893, -4500 },
+	Lotan = { -- one long bend round the south-western cape, as she lies in it, well clear of the Sovereign
+		name = "The Thunder Road", line = "Thunder runs under the water here. It has a spine.", sign = "Lightning strikes the same place three times.",
+		hearts = { { -25000, 10500 } }, waters = { { -23800, 4600, -25000, 8000, 1900 }, { -25000, 8000, -25000, 12600, 1900 }, { -25000, 12600, -23300, 16400, 1900 }, { -23300, 16400, -19800, 18100, 1900 } }, hold = { -20800, 11000 },
 	},
 	Shaqum = { -- a belt along the whole north coast: he is long enough to lie under all of it
 		name = "The Shut Ice", line = "He lies under all of it at once.", sign = "The wind drops. There is no sound left but yours.",
@@ -34,18 +35,32 @@ Realms.List = {
 	},
 } :: { [string]: Realm }
 
+-- What he does himself, and what he gives, is the owner's to say: here he only makes the leviathans yield.
+Realms.Sovereign = {
+	name = "The Sovereign's Water", line = "Whatever hunts in the rest of the sea does not hunt here.", sign = "Thunder overhead. Under the keel, nothing dares to follow.",
+	waters = { { -17500, -5400, -23600, -4700, 3900 }, { -17800, -7500, -23200, -8200, 3900 } },
+}
+
 Realms.Heart = 700 -- this close to a heart of the realm she knows of you at once
 
-function Realms.inside(kindId: string, x: number, z: number): number
+local function within(waters: { { number } }, x: number, z: number): number
 	local best = -math.huge
-	local realm = Realms.List[kindId]
-	for _, c in realm and realm.waters or {} do
+	for _, c in waters do
 		local ax, az = c[3] - c[1], c[4] - c[2]
 		local long = ax * ax + az * az
 		local along = long > 0 and math.clamp(((x - c[1]) * ax + (z - c[2]) * az) / long, 0, 1) or 0
 		best = math.max(best, c[5] - math.sqrt((x - c[1] - ax * along) ^ 2 + (z - c[2] - az * along) ^ 2))
 	end
 	return best
+end
+
+function Realms.inside(kindId: string, x: number, z: number): number
+	local realm = Realms.List[kindId]
+	return realm and within(realm.waters, x, z) or -math.huge
+end
+
+function Realms.sovereign(x: number, z: number): number
+	return within(Realms.Sovereign.waters, x, z)
 end
 
 function Realms.at(x: number, z: number): (string?, number)

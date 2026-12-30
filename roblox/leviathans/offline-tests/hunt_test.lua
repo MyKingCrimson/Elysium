@@ -162,7 +162,12 @@ do -- realms: apart from each other, hearts inside, lanes between
 			assert(lane > 1200, id .. Realms.Order[j] .. lane)
 		end
 	end
-	check("five realms, an open lane between any two", Realms.at(-16200, 700) == "Kishar" and Realms.at(0, 0) == nil and Realms.heart("Labbu", 25600, -2400) and not Realms.heart("Lotan", -21700, -8200))
+	check("five realms, an open lane between any two", Realms.at(-17000, 1900) == "Kishar" and Realms.at(0, 0) == nil and Realms.heart("Labbu", 25600, -2400) and not Realms.heart("Lotan", -23800, 4600))
+	local near = math.huge
+	for _, id in Realms.Order do for _, w in Realms.List[id].waters do for k = 0, 40 do near = math.min(near, -Realms.sovereign(w[1] + (w[3] - w[1]) * k / 40, w[2] + (w[4] - w[2]) * k / 40) - w[5]) end end; local h = Realms.List[id].hold; assert(Realms.sovereign(h[1], h[2]) < 0, id) end
+	check("the sea around StormWall is his: no realm and no guarded place in it", near > 1200 and Realms.sovereign(-17223, -5500) > 0 and Realms.sovereign(-13173, -6282) < 0, near)
+	local w = world(); w.ctx.sovereign = function(_, z) return z - 0 end; local h = Hunt.new(w.ctx, "Lotan", ship(w, 1, { hp = 1e9, z = -900, speed = 0 }), 0, 5); h:step(0.1); h:force("hunt"); play(h, w, 20); assert(h.over == nil); assert(h.z <= 0, h.z)
+	w.ships[1].z = 40; play(h, w, 12); check("she yields when the ship reaches his water, and does not enter it", h.over == "yielded" and h.z <= 0, h.z)
 end
 do -- past her border she turns back; a hunt begun in the open sea has no border
 	local function flee(inside) local w = world(); w.ctx.realm = function(_, _, z) return z + (inside and 500 or -500) end; local h = Hunt.new(w.ctx, "Lotan", ship(w, 1, { hp = 1e9, speed = 46 }), 0, 5); h:step(0.1); h:force("hunt"); play(h, w, 200); return h end

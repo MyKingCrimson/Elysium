@@ -38,7 +38,7 @@ C.Mark = {
 }
 C.Stage = { hush = 16, mark = 12, shadow = 45, measure = 34, slack = 28, slackAgain = 40, carcass = 480 }
 C.Shelf = { Deep = 0.12, Longest = 240, Forget = 900 } -- hold the shelf until the tide turns, at most Longest
-C.Realm = { Border = 350, Chase = 1500, Turn = 40 } -- studs past the border before it counts as left; studs beyond it, and seconds out there, after which she turns back
+C.Realm = { Border = 350, Chase = 1500, Turn = 40, Yield = 6 } -- studs past the border before it counts as left; studs beyond it, and seconds out there, after which she turns back; seconds in the Storm Sovereign's water until she yields
 C.Notice = { Loud = 0.62, Quicken = 1.8 } -- noise that cuts the shadow short, and by how much
 
 C.Hit = {
@@ -297,7 +297,7 @@ local sin, cos, sqrt, min, max, clamp = math.sin, math.cos, math.sqrt, math.min,
 
 export type Ship = { id: number, x: number, z: number, yaw: number, speed: number, noise: number }
 export type Ctx = {
-	realm: ((string, number, number) -> number)?, height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
+	realm: ((string, number, number) -> number)?, sovereign: ((number, number) -> number)?, height: (number, number, number) -> number, deepness: (number, number) -> number, tide: (number) -> string,
 	ship: (number) -> (Ship?, string?), near: (number, number, number) -> { Ship },
 	strike: (number, any) -> (), push: (number, number, number, number) -> (), hold: (number, any, number, number) -> (),
 	disturb: (any) -> number?, calm: (number) -> (), emit: (string, any, ...any) -> (),
@@ -333,7 +333,7 @@ function Hunt.new(ctx: Ctx, kindId: string, ship: Ship, t: number, seed: number)
 	}, Hunt)
 	-- begun in her own waters: then its border is a way out too
 	self.home = ctx.realm ~= nil and ctx.realm(kindId, ship.x, ship.z) > 0
-	self.beyond = 0
+	self.beyond, self.bowed = 0, 0
 	for _, z in kind.zones do
 		self.zone[z.id] = { def = z, hp = z.hp, broken = false }
 		table.insert(self.order, z.id)
@@ -479,6 +479,11 @@ local function swim(self: Hunt, tx: number, tz: number, speed: number, dt: numbe
 	local nx, nz = self.x - sin(self.yaw) * self.speed * dt, self.z - cos(self.yaw) * self.speed * dt
 	if self.ctx.deepness(nx, nz) < Shelf.Deep and self.ctx.deepness(nx, nz) < self.ctx.deepness(self.x, self.z) then
 		self.speed = 0 -- the shelf is not hers
+		return
+	end
+	local his = self.ctx.sovereign
+	if his and his(nx, nz) > 0 and his(nx, nz) > his(self.x, self.z) then
+		self.speed = 0 -- nor is his water
 		return
 	end
 	self.x, self.z = nx, nz
@@ -722,6 +727,13 @@ function Hunt.step(self: Hunt, t: number)
 			end
 		else
 			self.shelf = nil
+		end
+		if self.ctx.sovereign then -- he stands above her: she lets go of a ship that reaches his water
+			self.bowed = self.ctx.sovereign(ship.x, ship.z) > 0 and self.bowed + dt or 0
+			if self.bowed > Config.Realm.Yield then
+				self:finish("yielded")
+				return
+			end
 		end
 		if self.home then
 			self.beyond = self.ctx.realm(self.kind.id, ship.x, ship.z) < -Config.Realm.Chase and self.beyond + dt or 0
@@ -989,7 +1001,8 @@ table.insert(NEW, { path = 'ReplicatedStorage.Leviathans.LeviathanRealms', class
 --!strict
 -- Purpose: the waters each leviathan holds: where they lie, how they look on the chart, and the sign a sailor sees on crossing the border.
 -- Dependencies: none, so the server, the client, the chart and the offline tests read the same places.
--- Public: Realms.Order, Realms.List[kindId], .inside(kindId, x, z) -> studs inside her border (below 0 = outside), .at(x, z) -> kindId?, studs, .heart(kindId, x, z) -> boolean.
+-- The sea around StormWall is the Storm Sovereign's. He stands above all five in the sea goddess's love (the owner, Dec 30), so none of them holds, hunts or follows there.
+-- Public: Realms.Order, Realms.List[kindId], .inside(kindId, x, z) -> studs inside her border (below 0 = outside), .at(x, z) -> kindId?, studs, .heart(kindId, x, z) -> boolean, .Sovereign, .sovereign(x, z) -> studs inside his water.
 --
 -- A realm is a few stretches of water { x1, z1, x2, z2, r }: everything within r studs of the line between two places. Lanes of open sea lie between the realms.
 
@@ -1000,11 +1013,11 @@ Realms.Order = { "Kishar", "Lotan", "Shaqum", "Nuru", "Labbu" }
 Realms.List = {
 	Kishar = { -- the smallest, and the closest to land: she walks to and fro before the Orchard
 		name = "The Walking Shore", line = "A coast that is on no chart, and never in the same place twice.", sign = "A ring runs over the water. Then another, as slow as footsteps.",
-		hearts = { { -16200, 900 } }, waters = { { -18600, 300, -16200, 900, 1700 }, { -16200, 900, -14100, 100, 1700 } }, hold = { -15500, -3700 },
+		hearts = { { -17000, 1900 } }, waters = { { -19800, 2100, -17000, 1900, 1400 }, { -17000, 1900, -14300, 900, 1400 } }, hold = { -10800, 1000 },
 	},
-	Lotan = { -- one long bend behind StormWall, as she lies in it
-		name = "The Thunder Road", line = "The weather comes from here. It has a spine.", sign = "Lightning strikes the same place three times.",
-		hearts = { { -24600, -400 } }, waters = { { -21700, -8200, -23600, -5600, 1900 }, { -23600, -5600, -24600, -2200, 1900 }, { -24600, -2200, -24600, 1400, 1900 }, { -24600, 1400, -23500, 4600, 1900 }, { -23500, 4600, -21400, 6900, 1900 } }, hold = { -18893, -4500 },
+	Lotan = { -- one long bend round the south-western cape, as she lies in it, well clear of the Sovereign
+		name = "The Thunder Road", line = "Thunder runs under the water here. It has a spine.", sign = "Lightning strikes the same place three times.",
+		hearts = { { -25000, 10500 } }, waters = { { -23800, 4600, -25000, 8000, 1900 }, { -25000, 8000, -25000, 12600, 1900 }, { -25000, 12600, -23300, 16400, 1900 }, { -23300, 16400, -19800, 18100, 1900 } }, hold = { -20800, 11000 },
 	},
 	Shaqum = { -- a belt along the whole north coast: he is long enough to lie under all of it
 		name = "The Shut Ice", line = "He lies under all of it at once.", sign = "The wind drops. There is no sound left but yours.",
@@ -1022,18 +1035,32 @@ Realms.List = {
 	},
 } :: { [string]: Realm }
 
+-- What he does himself, and what he gives, is the owner's to say: here he only makes the leviathans yield.
+Realms.Sovereign = {
+	name = "The Sovereign's Water", line = "Whatever hunts in the rest of the sea does not hunt here.", sign = "Thunder overhead. Under the keel, nothing dares to follow.",
+	waters = { { -17500, -5400, -23600, -4700, 3900 }, { -17800, -7500, -23200, -8200, 3900 } },
+}
+
 Realms.Heart = 700 -- this close to a heart of the realm she knows of you at once
 
-function Realms.inside(kindId: string, x: number, z: number): number
+local function within(waters: { { number } }, x: number, z: number): number
 	local best = -math.huge
-	local realm = Realms.List[kindId]
-	for _, c in realm and realm.waters or {} do
+	for _, c in waters do
 		local ax, az = c[3] - c[1], c[4] - c[2]
 		local long = ax * ax + az * az
 		local along = long > 0 and math.clamp(((x - c[1]) * ax + (z - c[2]) * az) / long, 0, 1) or 0
 		best = math.max(best, c[5] - math.sqrt((x - c[1] - ax * along) ^ 2 + (z - c[2] - az * along) ^ 2))
 	end
 	return best
+end
+
+function Realms.inside(kindId: string, x: number, z: number): number
+	local realm = Realms.List[kindId]
+	return realm and within(realm.waters, x, z) or -math.huge
+end
+
+function Realms.sovereign(x: number, z: number): number
+	return within(Realms.Sovereign.waters, x, z)
 end
 
 function Realms.at(x: number, z: number): (string?, number)
@@ -2291,6 +2318,7 @@ local LINES = {
 local ENDS = {
 	letgo = "She lets you go. That is not approval. It is the absence of refusal.",
 	escaped = "The sea lets go of you, for now. It remembers that you ran.",
+	yielded = "She stops at his border. This water is the Storm Sovereign's, and she knows it.",
 	taken = "The sea has your ship.",
 	slain = "The water closes over her.",
 }
@@ -2527,7 +2555,9 @@ end
 -- A border was crossed: the sign first, the name under it.
 function on.realm(_id, kindId)
 	local realm = kindId and Realms.List[kindId]
-	if realm then
+	if kindId == "Sovereign" then
+		say(Realms.Sovereign.sign, Realms.Sovereign.name .. ". No leviathan hunts here.", 9)
+	elseif realm then
 		say(realm.sign, realm.name .. ". " .. Data.Kinds[kindId].name .. " holds these waters.", 9)
 	end
 end
@@ -3186,7 +3216,7 @@ local function close(player: Player?, how: string, region: string)
 		state.s[region] = os.time() + Config.Favour.LetGoPeace
 	elseif how == "slain" then
 		state.s[region] = os.time() + Config.Favour.SlainPeace
-	elseif how == "escaped" then
+	elseif how == "escaped" or how == "yielded" then
 		state.s[region] = os.time() + Config.Shelf.Forget
 	end
 end
@@ -3275,7 +3305,7 @@ end
 ---------------------------------------------------------------------- what a hunt tells us
 
 local ctx = {
-	realm = Realms.inside,
+	realm = Realms.inside, sovereign = Realms.sovereign,
 	height = Sea.height, deepness = Sea.deepness,
 	tide = function(t: number): string
 		local _, _, state = Sea.tide(t)
@@ -3430,6 +3460,9 @@ end
 function Service.guard(kindId: string, x: number?, z: number?, radius: number?)
 	for _, id in Data.Order do -- small letters are welcome: the divers name them so
 		if string.lower(id) == string.lower(kindId) then
+			if x and z and Realms.sovereign(x, z) > 0 then
+				x = nil -- none of them keeps anything in his water
+			end
 			guards[id] = (x and z) and Vector3.new(x, radius or 160, z) or nil :: any
 			showGuard(id)
 		end
@@ -3575,8 +3608,12 @@ local function returned()
 	end
 end
 
--- Whose waters is this? For charts, crews, the sea and the music.
+-- Whose waters is this? For charts, crews, the sea and the music. "Sovereign" is no leviathan: it is the sea around StormWall.
 function Service.realm(x: number, z: number): (string?, number)
+	local his = Realms.sovereign(x, z)
+	if his > 0 then
+		return "Sovereign", his
+	end
 	return Realms.at(x, z)
 end
 
@@ -3586,8 +3623,9 @@ local function borders()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
 			local x, z, was = root.Position.X, root.Position.Z, Favour.realm[player]
-			if not was or Realms.inside(was, x, z) < -Config.Realm.Border then
-				local is = Realms.at(x, z)
+			local out = was and (if was == "Sovereign" then Realms.sovereign(x, z) else Realms.inside(was, x, z)) or -math.huge
+			if out < -Config.Realm.Border then
+				local is = if Realms.sovereign(x, z) > 0 then "Sovereign" else Realms.at(x, z)
 				if is ~= was then
 					Favour.realm[player] = is
 					Favour.touch(player)
@@ -3608,8 +3646,8 @@ local function watch(dt: number)
 	for _, ship in ships do
 		local player = captainOf(ship)
 		if player and not taken[ship.id] and not hunted(player) then
-			local own = Realms.at(ship.x, ship.z)
-			local kind = own and Data.Kinds[own] or Data.ofRegion(Sea.region(ship.x, ship.z))
+			local own, his = Realms.at(ship.x, ship.z), Realms.sovereign(ship.x, ship.z) > 0
+			local kind = if his then nil elseif own then Data.Kinds[own] else Data.ofRegion(Sea.region(ship.x, ship.z))
 			local region = kind and kind.region or ""
 			local state = kind and Favour.state(player)
 			if state and Sea.deepness(ship.x, ship.z) >= (own and Config.Mark.Own or Config.Mark.Deep) and (state.s[region] or 0) < os.time() then

@@ -17,7 +17,7 @@ C.Mark = {
 }
 C.Stage = { hush = 16, mark = 12, shadow = 45, measure = 34, slack = 28, slackAgain = 40, carcass = 480 }
 C.Shelf = { Deep = 0.12, Longest = 240, Forget = 900 } -- hold the shelf until the tide turns, at most Longest
-C.Realm = { Border = 350, Chase = 1500, Turn = 40 } -- studs past the border before it counts as left; studs beyond it, and seconds out there, after which she turns back
+C.Realm = { Border = 350, Chase = 1500, Turn = 40, Yield = 6 } -- studs past the border before it counts as left; studs beyond it, and seconds out there, after which she turns back; seconds in the Storm Sovereign's water until she yields
 C.Notice = { Loud = 0.62, Quicken = 1.8 } -- noise that cuts the shadow short, and by how much
 
 C.Hit = {

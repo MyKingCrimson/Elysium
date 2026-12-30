@@ -20,12 +20,14 @@ src=open('/home/user/Elysium/roblox/leviathans/LeviathanRealms.lua').read(); RE=
 for k in ('Kishar','Lotan','Shaqum','Nuru','Labbu'):
     b=src[src.index('\t'+k+' = {'):]; b=b[:b.index('\n\t},')]; f=lambda key:[list(map(float,t)) for t in re.findall(r'\{ (-?\d+), (-?\d+), (-?\d+), (-?\d+), (\d+) \}',re.search(key+r' = \{(.*?)\}, hold',b,re.S).group(1))]
     RE[k]=dict(w=f('waters'),hold=list(map(float,re.search(r'hold = \{ (-?\d+), (-?\d+) \}',b).groups())),name=re.search(r'name = "(.*?)"',b).group(1),line=re.search(r'line = "(.*?)"',b).group(1),sign=re.search(r'sign = "(.*?)"',b).group(1))
-col=dict(Kishar='#a9a184',Lotan='#9aa3d6',Shaqum='#d3dde2',Nuru='#6fc9ae',Labbu='#d98a5c')
+SV=src[src.index('Realms.Sovereign = {'):]; SV=SV[:SV.index('\n}')]; import re as _r
+RE['Hadar']=dict(w=[list(map(float,t)) for t in _r.findall(r'\{ (-?\d+), (-?\d+), (-?\d+), (-?\d+), (\d+) \}',SV)],hold=[-18893,-4500],name=_r.search(r'name = "(.*?)"',SV).group(1),line='',sign='')
+col=dict(Hadar='#8fcdf5',Kishar='#a9a184',Lotan='#9aa3d6',Shaqum='#d3dde2',Nuru='#6fc9ae',Labbu='#d98a5c')
 for k,r in RE.items():
     q=np.full((H,W),-1e9)
     for x,z,x2,z2,rr in r['w']:
         ax,az=x2-x,z2-z; L=ax*ax+az*az; t=np.clip(((wx-x)*ax+(wz-z)*az)/L,0,1) if L else 0; q=np.maximum(q,rr-np.hypot(wx-x-ax*t,wz-z-az*t))
-    q=nd.gaussian_filter(q,14); q=np.minimum(q,S-40); C=c(col[k]); a=np.where(q>0,.10+.22*np.exp(-np.clip(q,0,None)/420),0); im+=(C-im)*a[...,None]
+    q=nd.gaussian_filter(q,14); q=np.minimum(q,S-40); C=c(col[k]); a=np.where(q>0,.10+.22*np.exp(-np.clip(q,0,None)/420),0); a=a*(.8+.9*np.clip(n+.0*q,0,1)) if k=='Hadar' else a; im+=(C-im)*a[...,None]
     b=np.clip(1.9-np.abs(q)/sc/1.3,0,1); im+=(C-im)*(b*.95)[...,None]
 # true sizes, black
 sz=np.array(Image.open('/tmp/m/d_size.png').convert('L')).astype(float); mask=(sz<70).astype(np.uint8)*255; STU=5.55
@@ -36,7 +38,7 @@ def put(box,x,z,ang=0,flip=False):
         s=nd.sum(m>0,lab,range(1,nn+1)); m=np.where(np.isin(lab,1+np.where(s>s.max()*.02)[0]),m,0).astype(np.uint8)
     I=Image.fromarray(m); I=I.transpose(0) if flip else I; I=I.resize((int(I.width*STU/sc),int(I.height*STU/sc)),Image.LANCZOS).rotate(ang,expand=True,resample=Image.BICUBIC)
     A=np.array(I)/255.; y,x_=int(py(z)-A.shape[0]/2),int(px(x)-A.shape[1]/2); v=im[y:y+A.shape[0],x_:x_+A.shape[1]]; v+=(np.array([6,8,10.])-v)*(A*.96)[...,None]
-put((165,415,965,820),-16300,600); put((325,160,1440,392),-24450,-500,ang=84); put((1075,800,1600,1190),7300,18200); put((345,820,950,1275),25450,-2350); HEAD=1
+put((165,415,965,820),-17000,1950); put((325,160,1440,392),-25050,10600,ang=88); put((1075,800,1600,1190),7300,18200); put((345,820,950,1275),25450,-2350); HEAD=1
 from scipy.interpolate import splprep,splev
 P=np.array([(-12600,-17900),(-10000,-19300),(-7000,-18600),(-4000,-20500),(-500,-19000),(3000,-20500),(6300,-18900),(9500,-20000),(12500,-18300)],float)
 t,_=splprep(P.T,s=0); u=np.linspace(0,1,6000); q=np.array(splev(u,t)).T; ln=np.r_[0,np.cumsum(np.hypot(*np.diff(q,axis=0).T))]; print('Shaqum drawn',ln[-1]); keep=ln<=22400; q,ln=q[keep],ln[keep]

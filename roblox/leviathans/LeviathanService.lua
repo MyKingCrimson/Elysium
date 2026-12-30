@@ -208,7 +208,7 @@ local function close(player: Player?, how: string, region: string)
 		state.s[region] = os.time() + Config.Favour.LetGoPeace
 	elseif how == "slain" then
 		state.s[region] = os.time() + Config.Favour.SlainPeace
-	elseif how == "escaped" then
+	elseif how == "escaped" or how == "yielded" then
 		state.s[region] = os.time() + Config.Shelf.Forget
 	end
 end
@@ -297,7 +297,7 @@ end
 ---------------------------------------------------------------------- what a hunt tells us
 
 local ctx = {
-	realm = Realms.inside,
+	realm = Realms.inside, sovereign = Realms.sovereign,
 	height = Sea.height, deepness = Sea.deepness,
 	tide = function(t: number): string
 		local _, _, state = Sea.tide(t)
@@ -452,6 +452,9 @@ end
 function Service.guard(kindId: string, x: number?, z: number?, radius: number?)
 	for _, id in Data.Order do -- small letters are welcome: the divers name them so
 		if string.lower(id) == string.lower(kindId) then
+			if x and z and Realms.sovereign(x, z) > 0 then
+				x = nil -- none of them keeps anything in his water
+			end
 			guards[id] = (x and z) and Vector3.new(x, radius or 160, z) or nil :: any
 			showGuard(id)
 		end
@@ -597,8 +600,12 @@ local function returned()
 	end
 end
 
--- Whose waters is this? For charts, crews, the sea and the music.
+-- Whose waters is this? For charts, crews, the sea and the music. "Sovereign" is no leviathan: it is the sea around StormWall.
 function Service.realm(x: number, z: number): (string?, number)
+	local his = Realms.sovereign(x, z)
+	if his > 0 then
+		return "Sovereign", his
+	end
 	return Realms.at(x, z)
 end
 
@@ -608,8 +615,9 @@ local function borders()
 		local root = player.Character and player.Character:FindFirstChild("HumanoidRootPart") :: BasePart?
 		if root then
 			local x, z, was = root.Position.X, root.Position.Z, Favour.realm[player]
-			if not was or Realms.inside(was, x, z) < -Config.Realm.Border then
-				local is = Realms.at(x, z)
+			local out = was and (if was == "Sovereign" then Realms.sovereign(x, z) else Realms.inside(was, x, z)) or -math.huge
+			if out < -Config.Realm.Border then
+				local is = if Realms.sovereign(x, z) > 0 then "Sovereign" else Realms.at(x, z)
 				if is ~= was then
 					Favour.realm[player] = is
 					Favour.touch(player)
@@ -630,8 +638,8 @@ local function watch(dt: number)
 	for _, ship in ships do
 		local player = captainOf(ship)
 		if player and not taken[ship.id] and not hunted(player) then
-			local own = Realms.at(ship.x, ship.z)
-			local kind = own and Data.Kinds[own] or Data.ofRegion(Sea.region(ship.x, ship.z))
+			local own, his = Realms.at(ship.x, ship.z), Realms.sovereign(ship.x, ship.z) > 0
+			local kind = if his then nil elseif own then Data.Kinds[own] else Data.ofRegion(Sea.region(ship.x, ship.z))
 			local region = kind and kind.region or ""
 			local state = kind and Favour.state(player)
 			if state and Sea.deepness(ship.x, ship.z) >= (own and Config.Mark.Own or Config.Mark.Deep) and (state.s[region] or 0) < os.time() then

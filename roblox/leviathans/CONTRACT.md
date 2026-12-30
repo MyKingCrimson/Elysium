@@ -46,6 +46,12 @@ She shows herself only while someone receives her blessing, and she never leaves
 - A hunt that began in her waters ends ("escaped") when the ship is 1500 studs past the border for 40 seconds. One begun in the open sea does not.
 - Each leviathan has three boons of its own: a leave ("letgo"), a trophy ("slain", which ends the leave) and the gift (heart back to the sea, through the goddess). One of each kind is carried. A leave is stronger in that leviathan's own waters: `SeaFavourService.get` already has it worked in, and `Changed` fires on crossing the border.
 
+## The Storm Sovereign's water (Dec 30, the owner: Hadar "rules the sea around Stormwall and the leviathans rank lower than he does")
+- `LeviathanRealms.Sovereign.waters`, `LeviathanRealms.sovereign(x, z) -> studs inside`; `LeviathanService.realm` answers `"Sovereign"` there, which is no leviathan.
+- No leviathan notices, hunts, swims or guards a dive place in it. A hunted ship that stays in it for 6 seconds is let go (`"yielded"`: the mark is gone, that sea forgets for 15 minutes as after an escape).
+- What he does himself, and whether he gives anything, is open: ask the owner. In visible text he is "the Storm Sovereign"; the sourcebook says mortals rarely know his name.
+- `hold` of Kishar and Lotan moved out of his water: the Drowned Press belongs near -10800, 1000 now, Lotan's guarded place near -20800, 11000. The Toll Fleet (-18893, -4500) lies in his water and has no leviathan any more.
+
 ## Ends of a hunt
 "letgo", "escaped", "taken", "slain", "lost" (the ship was removed; the mark stays with the captain).
 
