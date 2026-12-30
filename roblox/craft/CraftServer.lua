@@ -118,8 +118,8 @@ PPS.PromptTriggered:Connect(function(prompt, player)
 	end
 end)
 
-for _, vein in pairs(W.veins) do
-	local cd = vein:FindFirstChildWhichIsA("ClickDetector", true) -- [Workplaces] on the whole vein
+local function clickable(vein) -- [Workplaces] the click counts on the whole vein, also on one made later
+	local cd = vein:FindFirstChildWhichIsA("ClickDetector", true)
 	if cd then
 		cd.MouseClick:Connect(function(player)
 			-- active veins are struck through CraftEvent (with the point); a
@@ -129,6 +129,8 @@ for _, vein in pairs(W.veins) do
 		end)
 	end
 end
+for _, vein in pairs(W.veins) do clickable(vein) end
+W.added = clickable -- [Workplaces] the F2 menu calls it
 
 ---------------------------------------------------------------------------
 -- Events from clients (mining input)

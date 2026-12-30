@@ -27,6 +27,7 @@ local ANIM = require(Craft:WaitForChild("CraftAnim"))
 local UI = require(ReplicatedStorage:WaitForChild("ElysiumUI"))
 local craftEvent = ReplicatedStorage:WaitForChild("CraftEvent")
 local craftRemote = ReplicatedStorage:WaitForChild("CraftRemote")
+local VeinLook = require(ReplicatedStorage:WaitForChild("VeinLook")) -- [Workplaces] modelled veins break in stages
 
 local function serverNow() return workspace:GetServerTimeNow() end
 local caveFade -- set in the caves section below
@@ -56,7 +57,7 @@ local function vs(vein)
 	if not s then
 		s = { stage = 0, cracks = {}, hidden = false, orig = {} }
 		for _, p in ipairs(vein:GetDescendants()) do
-			if p:IsA("BasePart") then s.orig[p] = { size = p.Size, tr = p.Transparency, cf = p.CFrame, color = p.Color } end
+			if p:IsA("BasePart") and p:GetAttribute("Piece") == nil then s.orig[p] = { size = p.Size, tr = p.Transparency, cf = p.CFrame, color = p.Color } end
 		end
 		veinState[vein] = s
 	end
@@ -70,6 +71,7 @@ local function setStage(vein, stage)
 	stage = math.clamp(stage, 0, 3)
 	if stage == s.stage then return end
 	s.stage = stage
+	if VeinLook.owns(vein) then VeinLook.stage(vein, stage) return end -- [Workplaces]
 	for _, c in ipairs(s.cracks) do c:Destroy() end
 	s.cracks = {}
 	local rng = Random.new(#vein:GetAttribute("VeinId") * 13)
@@ -89,22 +91,7 @@ local function setStage(vein, stage)
 		crack.Color = Color3.fromHex("#120f0d")
 		crack.Material = Enum.Material.SmoothPlastic
 		crack.Size = Vector3.new(0.08, 0.6 + rng:NextNumber() * 1.2 * stage / 2, 0.08)
-		local roll = rng:NextNumber() * 2 - 1
-		crack.CFrame = rock.CFrame * CFrame.new(lp) * CFrame.Angles(0, 0, roll)
-		-- [Workplaces] a modelled stone is rounder than its box: lay the crack on the stone itself
-		local stone = vein:FindFirstChild("Stone")
-		if stone then
-			local look = RaycastParams.new()
-			look.FilterType = Enum.RaycastFilterType.Include
-			look.FilterDescendantsInstances = { stone }
-			local from = rock.CFrame * (lp * 1.6)
-			local hit = workspace:Raycast(from, (rock.CFrame * Vector3.new(0, lp.Y * 0.5, 0) - from) * 1.2, look)
-			if hit then
-				crack.CFrame = CFrame.lookAt(hit.Position, hit.Position + hit.Normal) * CFrame.Angles(0, 0, roll)
-			else
-				crack.Transparency = 1
-			end
-		end
+		crack.CFrame = rock.CFrame * CFrame.new(lp) * CFrame.Angles(0, 0, rng:NextNumber() * 2 - 1)
 		crack.Parent = vein
 		table.insert(s.cracks, crack)
 	end
@@ -114,6 +101,7 @@ end
 local function setHidden(vein, hidden)
 	local s = vs(vein)
 	s.hidden = hidden
+	if hidden and VeinLook.owns(vein) then VeinLook.hide(vein) end -- [Workplaces]
 	for p, o in pairs(s.orig) do
 		if p.Parent then
 			p.CanCollide = not hidden and (p.Name == "Rock" or p.Name == "Base")
@@ -157,6 +145,7 @@ local function crumble(vein, respawn)
 	local rock = vein.PrimaryPart
 	if not rock then return end
 	sound(C.Sounds.Crumble, rock, 0.8, 0.5)
+	if VeinLook.owns(vein) then VeinLook.burst(vein) end -- [Workplaces]
 	for p, o in pairs(s.orig) do
 		if p.Parent then
 			TweenService:Create(p, TweenInfo.new(C.Mining.Respawn.Crumble, Enum.EasingStyle.Quad, Enum.EasingDirection.In), {
@@ -173,6 +162,7 @@ end
 local function regrow(vein)
 	local s = vs(vein)
 	setHidden(vein, false)
+	if VeinLook.owns(vein) then VeinLook.whole(vein) end -- [Workplaces]
 	for p, o in pairs(s.orig) do
 		if p.Parent then
 			p.Size = o.size * 0.2

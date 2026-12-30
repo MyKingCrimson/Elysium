@@ -123,7 +123,7 @@ local veinFolder
 local veinCount = 0
 local ROCK = { Enum.Material.Slate, Enum.Material.Basalt, Enum.Material.Rock }
 
-function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded)
+function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded, kind) -- [Workplaces] kind: a seam in a wall ("CopperWall"), cf on its plane, looking out
 	local o = C.Ores[oreId]
 	veinCount += 1
 	local id = siteId .. "_" .. veinCount
@@ -168,10 +168,10 @@ function W.makeVein(siteId, oreId, mode, zone, cf, rng, embedded)
 		end
 	end
 	-- [Workplaces]
-	local growth = WM.vein(model, rock, oreId, o.gem == true, crystalColor, veinCount)
+	local growth = WM.vein(model, rock, oreId, kind and cf or cf * CFrame.Angles(0, rng:NextNumber() * math.pi * 2, 0), kind)
 	if growth and o.glint > 0.4 then
 		local light = Instance.new("PointLight")
-		light.Color, light.Brightness, light.Range, light.Shadows = crystalColor, 0.6 * o.glint, 7, false
+		light.Color, light.Brightness, light.Range, light.Shadows = crystalColor, 0.6 * o.glint, 9, false
 		light.Parent = growth
 	end
 	model.PrimaryPart = rock
@@ -220,6 +220,8 @@ local function cluster(siteId, zone, weights, centerCF, rng, spread, modeFn)
 	for i = 1, n do
 		local a = rng:NextNumber() * math.pi * 2
 		local r = (i == 1) and 0 or (4 + rng:NextNumber() * spread)
+		local span = WM.span(ore) -- [Workplaces]
+		if span > 0 and i > 1 then a, r = (i + a / 20) * 2 * math.pi / (n - 1), math.max(r, span * 1.15) end
 		local cf = centerCF * CFrame.new(math.cos(a) * r, 0, math.sin(a) * r)
 		local this, embedded = ore, false
 		for _, e in ipairs(C.Caves.Embedded) do
@@ -974,12 +976,16 @@ function STATION_BUILD.Furnace(m, cf, def, great)
 	smoke.Opacity = 0.15
 	smoke.Color = hex("#4a4542")
 	smoke.Parent = m:FindFirstChild("Chimney")
-	-- [Workplaces] the glow becomes the bed under the coals
+	-- [Workplaces] the old glow keeps the light and carries the flames
 	if WM.put("Furnace", cf, m, { scale = size, tint = great and WM.CFG.GreatBrick or nil, shadow = true }) then
 		WM.veil(m, { "Body", "Chimney" })
-		mouth.CanCollide = false
-		mouth.Size = Vector3.new(2.6, 0.12, 1.7) * size
-		mouth.CFrame = cf * CFrame.new(0, 0.95 * size, -1.8 * size)
+		mouth.CanCollide, mouth.Transparency = false, 1
+		mouth.Size = Vector3.new(1.6, 0.2, 1) * size
+		mouth.CFrame = cf * CFrame.new(0, 1.3 * size, -1.3 * size)
+		local fire = Instance.new("Fire") -- the flames; the coals and the white heart are meshes
+		fire.Size, fire.Heat = 4 * size, 5
+		fire.Color, fire.SecondaryColor = hex("#ff9a3c"), hex("#7a1e08")
+		fire.Parent = mouth
 	end
 	return body
 end
@@ -1104,6 +1110,9 @@ function W.buildSmithy(entry)
 	m:SetAttribute("City", entry.anchor)
 	local face = CFrame.lookAt(pos, Vector3.new(a.X, pos.Y, a.Z))
 	part({ Name = "Floor", Size = Vector3.new(30, 0.6, 16), CFrame = face * CFrame.new(0, 0.1, 0), Color = hex("#5e5750"), Material = Enum.Material.Cobblestone, Parent = m })
+	-- [Workplaces] what a smith keeps at hand: the crucible before the furnace, the tools behind the anvil
+	WM.put("Crucible", face * CFrame.new(-12, 0.4, -5), m, { shadow = true })
+	WM.put("ToolRack", face * CFrame.new(-4, 0.4, 6.6), m, { shadow = true })
 	local x = -11
 	for _, kind in ipairs(entry.stations) do
 		local def = C.Smithing.Stations[kind]

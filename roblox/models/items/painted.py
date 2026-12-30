@@ -3,7 +3,7 @@
 Purpose: the bolder shapes and their painted surface (user, Dec 30: "more stylized"). Our own designs; no game's models.
 A family "Paint#hex" keeps its colour, "PaintTint" becomes the pale "_Tint" mesh the game colours, "Glow" a neon piece.
 Options after "~": r roughness, m metalness, e edge light, d how dark the root gets, g wood grain up the piece, t dirt and grain in stone,
-i icy pale edges, q wet patches, k wreck wood (1) or rope (2) from the islands' own pictures, s salt line and damp foot, o rust, v green copper.
+i icy pale edges, b soft round edges (studs), h dents, q wet patches, k wreck wood (1) or rope (2) from the islands' own pictures, s salt line and damp foot, o rust, v green copper.
 Dependencies: forge.py, sculpt.py. Public API: material, facet, crystal, blade, block, spread.
 """
 from __future__ import annotations
@@ -32,7 +32,7 @@ def material(key: str):
         return bpy.data.materials[key]
     head, *options = key.partition("@")[0].split("~")
     name, _, dye = head.partition("#")
-    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0, "i": 0.0, "q": 0.0, "k": 0.0, "s": 0.0, "o": 0.0, "v": 0.0}
+    v = {"r": 0.8, "m": 0.0, "e": 0.5, "d": 0.8, "g": 0.0, "t": 0.0, "i": 0.0, "q": 0.0, "k": 0.0, "s": 0.0, "o": 0.0, "v": 0.0, "b": 0.05, "h": 0.0}
     v.update({o[0]: float(o[1:] or 1) for o in options})
     rgb = [(int(dye[i:i + 2], 16) / 255) ** 2.2 for i in (0, 2, 4)] if dye else [0.66] * 3
     mat = bpy.data.materials.new(key)
@@ -131,7 +131,11 @@ def material(key: str):
         nt.links.new(color, bsdf.inputs["Emission Color"])
         bsdf.inputs["Emission Strength"].default_value = 1.6
     else:
-        nt.links.new(node("ShaderNodeBevel", {"Radius": 0.05}, samples=8).outputs[0], bsdf.inputs["Normal"])
+        normal = node("ShaderNodeBevel", {"Radius": v["b"]}, samples=8 if v["b"] <= 0.05 else 24).outputs[0]
+        if v["h"]:  # shallow dents, as if grown and struck
+            dent = node("ShaderNodeTexVoronoi", {"Vector": coord, "Scale": 1.7}, feature="SMOOTH_F1").outputs[0]
+            normal = node("ShaderNodeBump", {"Height": dent, "Strength": min(1.0, v["h"]), "Distance": 0.35, "Normal": normal}).outputs[0]
+        nt.links.new(normal, bsdf.inputs["Normal"])
     nt.links.new(bsdf.outputs[0], node("ShaderNodeOutputMaterial", name="Material Output").inputs["Surface"])
     node("ShaderNodeEmission", name="ChannelEmit")
     for label, value in (("Color", color), ("Roughness", rough), ("Metalness", metal)):

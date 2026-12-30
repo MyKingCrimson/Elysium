@@ -1,11 +1,11 @@
 --!strict
 -- Purpose: the modelled look of ore veins, mine gear, smithy stations, stalls and loot bags. The old plain parts stay as unseen boxes for collision, clicks and mining spots.
--- Dependencies: meshes in ServerStorage.WorkplaceMeshes (install_workplaces.lua files them; each keeps its place in the attribute "Rel").
--- Public API: CFG, ready(name), put(name, origin, parent, opts?) -> MeshPart?, tint(mesh, color), veil(model, names), clear(model, names), vein(model, rock, oreId, isGem, color, seed) -> BasePart?
+-- Dependencies: meshes in ServerStorage.WorkplaceMeshes (install_workplaces.lua files them; each keeps its place in the attribute "Rel"). VeinLook.lua plays the breaking stages on each player's machine.
+-- Public API: CFG, ready(name), put(name, origin, parent, opts?) -> MeshPart?, tint(mesh, color), veil(model, names), clear(model, names), span(oreId) -> number, vein(model, rock, oreId, origin, kind?) -> BasePart?
 
 local ServerStorage = game:GetService("ServerStorage")
 
-export type Options = { scale: (number | Vector3)?, tint: Color3?, name: string?, shadow: boolean?, query: boolean? }
+export type Options = { scale: (number | Vector3)?, tint: Color3?, name: string?, shadow: boolean?, query: boolean?, each: ((MeshPart, string) -> ())? }
 
 local WorkplaceModels = {}
 
@@ -14,24 +14,62 @@ WorkplaceModels.CFG = {
 	-- model -> its meshes; the first one is what put() returns
 	Meshes = {
 		LootBag = { "LootBag", "LootBag_Cord" },
+		Furnace = { "Furnace", "Furnace_Glow", "Furnace_Heart" },
+		Crucible = { "Crucible", "Crucible_Glow" },
 	} :: { [string]: { string } },
-	-- which growth stands on the rock, by ore; every ore not named here is a metal, or a gem if the config says so
-	Growth = { Coal = "Coal", Obsidian = "Glass", GlacialObsidian = "Glass" } :: { [string]: string },
-	Tinted = { Metal = true, Gem = true, Glass = true } :: { [string]: boolean },
-	-- the menu colour is too pale or too dark on these two
-	GrowthTint = { GlacialObsidian = Color3.fromHex("#3f9bdc"), Obsidian = Color3.fromHex("#4a3d58") } :: { [string]: Color3 },
-	RockTint = { GlacialObsidian = Color3.fromHex("#e6f4ff"), Obsidian = Color3.fromHex("#8a8088") } :: { [string]: Color3 },
-	RockSize = Vector3.new(4.3, 3.1, 4.1), -- the unseen box a vein's stone is modelled round: a wider box gives a wider stone
-	RockSink = 0.32, -- the box's middle stands this share of its height above the ground
+	-- meshes that shine by themselves: Neon in this colour, no pictures
+	Shine = { Furnace_Glow = Color3.fromHex("#c8501a"), Furnace_Heart = Color3.fromHex("#ffc060"), Crucible_Glow = Color3.fromHex("#ffb040") } :: { [string]: Color3 },
+	-- a vein is "Vein<Ore>" and these pieces, all on one origin (item-textures/ores/README.md)
+	Pieces = { "A", "B", "C", "Glow", "Crack", "Broken" },
+	-- the light in the gap, by ore: full strength; VeinLook dims it while the vein is whole
+	VeinGlow = {
+		Coal = Color3.fromHex("#c2562a"),
+		Copper = Color3.fromHex("#ff9a54"),
+		CopperWall = Color3.fromHex("#ff9a54"),
+		CopperWallShort = Color3.fromHex("#ff9a54"),
+		Iron = Color3.fromHex("#ff6a3c"),
+		IronWall = Color3.fromHex("#ff6a3c"),
+		Lead = Color3.fromHex("#9fb4d8"),
+		Silver = Color3.fromHex("#dce8ff"),
+		ColdIron = Color3.fromHex("#7fc8ff"),
+		Gold = Color3.fromHex("#ffc24a"),
+		Amethyst = Color3.fromHex("#b070ff"),
+		Sapphire = Color3.fromHex("#4e8cff"),
+		Obsidian = Color3.fromHex("#9a5cff"),
+		Emerald = Color3.fromHex("#4dffa0"),
+		Ruby = Color3.fromHex("#ff4a62"),
+		Platinum = Color3.fromHex("#e6f2ff"),
+		Diamond = Color3.fromHex("#d8f6ff"),
+		Mithral = Color3.fromHex("#a6e8ff"),
+		Adamante = Color3.fromHex("#58f09a"),
+		GlacialObsidian = Color3.fromHex("#5ac8ff"),
+	} :: { [string]: Color3 },
+	BoxShare = 0.8, -- the unseen box of a vein is this share of its stone, so mining spots sit in the ore and not in the air
+	BoxTall = 5.5, -- and never taller than a pickaxe reaches
+	Sink = 0.3, -- the box starts this far under the ground
+	Headroom = 0.5, -- studs left between a vein and the roof
+	Smallest = 0.45, -- a vein in a low cave shrinks to fit, but never below this
 	Sack = Color3.fromHex("#c79e6a"),
 	DeathSack = Color3.fromHex("#8c6450"),
-	Crimson = Color3.fromHex("#b0645f"), -- the Crimson Forge's brick
+	Crimson = Color3.fromHex("#b0645f"), -- the Crimson Forge's stone
 	GreatBrick = Color3.fromHex("#9a8278"),
+	-- the F2 menu's list
+	Props = {
+		Furnace = "Furnace", SmithAnvil = "Anvil", Crucible = "Crucible and mould", QuenchTrough = "Quench trough", ToolRack = "Tool rack", Workbench = "Workbench", JewellerBench = "Jeweller's bench",
+		SupplyStall = "Supplier's stall", MineCart = "Mine cart", MineFrame = "Pit props", MineCrate = "Mine crate", MineLantern = "Mine lantern", MineTorch = "Wall torch", LootBag = "Loot bag",
+	} :: { [string]: string },
+	Hang = { MineLantern = 6, MineTorch = 5 } :: { [string]: number }, -- studs above the ground when spawned on their own
 }
 local CFG = WorkplaceModels.CFG
 
 local function meshesOf(name: string): { string }
-	return CFG.Meshes[name] or { name }
+	local listed = CFG.Meshes[name]
+	if listed then return listed end
+	local names = { name }
+	if string.sub(name, 1, 4) == "Vein" then
+		for _, piece in ipairs(CFG.Pieces) do table.insert(names, name .. "_" .. piece) end
+	end
+	return names
 end
 
 local function stored(name: string): MeshPart?
@@ -67,11 +105,18 @@ function WorkplaceModels.put(name: string, origin: CFrame, parent: Instance, opt
 		copy.CFrame = origin * CFrame.new(rel.Position * scale) * rel.Rotation
 		copy.Anchored, copy.CanCollide, copy.CanTouch = true, false, false
 		copy.CastShadow, copy.CanQuery = o.shadow == true, o.query == true
+		local shine = CFG.Shine[meshName]
+		if shine then
+			copy.Material, copy.Color, copy.CastShadow = Enum.Material.Neon, shine, false
+			local surface = copy:FindFirstChildOfClass("SurfaceAppearance")
+			if surface then surface:Destroy() end
+		end
 		if not first then
 			first = copy
 			copy.Name = o.name or "Look"
 			if o.tint then WorkplaceModels.tint(copy, o.tint) end
 		end
+		if o.each then o.each(copy, meshName) end
 		copy.Parent = parent
 	end
 	return first
@@ -95,20 +140,58 @@ function WorkplaceModels.clear(model: Instance, names: { string })
 	each(model, names, function(p) p:Destroy() end)
 end
 
--- One stone and one growth of ore over a vein's box; returns the growth. The box stays PrimaryPart, so cracks, spots and prompts work as before.
-function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, isGem: boolean, color: Color3, seed: number): BasePart?
-	local growth = CFG.Growth[oreId] or (if isGem then "Gem" else "Metal")
-	local kind = if seed % 2 == 1 then "A" else "B"
-	local stoneName, oreName = "VeinRock" .. kind, "Ore" .. growth .. kind
-	if not (WorkplaceModels.ready(stoneName) and WorkplaceModels.ready(oreName)) then return nil end
+-- How far apart two veins of this ore have to stand; 0 while its meshes are not in the place.
+function WorkplaceModels.span(oreId: string): number
+	local stone = if WorkplaceModels.ready("Vein" .. oreId) then stored("Vein" .. oreId) else nil
+	return if stone then math.max(stone.Size.X, stone.Size.Z) else 0
+end
+
+local function topOf(name: string): number
+	local top = 0
+	for _, meshName in ipairs(meshesOf(name)) do
+		local mesh = stored(meshName) :: MeshPart
+		top = math.max(top, (mesh:GetAttribute("Rel") :: CFrame).Position.Y + mesh.Size.Y / 2)
+	end
+	return top
+end
+
+-- A whole vein over its box; returns the light in its gap. origin = the ground under its middle (for "CopperWall" and the
+-- like, given as `kind`: on the wall's plane, looking out of the wall). The box stays PrimaryPart, so prompts, reach and
+-- spots work as before; only its size follows the model. What each player sees of the breaking is VeinLook's.
+function WorkplaceModels.vein(model: Model, rock: BasePart, oreId: string, origin: CFrame, kind: string?): BasePart?
+	local name = "Vein" .. (kind or oreId)
+	if not WorkplaceModels.ready(name) then return nil end
 	WorkplaceModels.clear(model, { "Base", "Crystal" })
 	WorkplaceModels.veil(model, { "Rock" })
-	local scale = rock.Size / CFG.RockSize
-	local ground = rock.CFrame * CFrame.new(0, -rock.Size.Y * CFG.RockSink, 0)
-	WorkplaceModels.put(stoneName, ground, model, { scale = scale, tint = CFG.RockTint[oreId], name = "Stone", shadow = true, query = true })
-	return WorkplaceModels.put(oreName, ground, model, {
-		scale = scale, query = true, name = "Crystal", tint = if CFG.Tinted[growth] then CFG.GrowthTint[oreId] or color else nil,
-	})
+	local scale, tall = 1, topOf(name)
+	if not kind then
+		local roof = workspace:Raycast(origin.Position + Vector3.yAxis, Vector3.yAxis * tall)
+		if roof then scale = math.clamp((roof.Position.Y - origin.Position.Y - CFG.Headroom) / tall, CFG.Smallest, 1) end
+	end
+	local stone = stored(name) :: MeshPart
+	local middle = (stone:GetAttribute("Rel") :: CFrame).Position * scale
+	local size = Vector3.new(stone.Size.X * CFG.BoxShare, math.min(tall, CFG.BoxTall), stone.Size.Z * CFG.BoxShare) * Vector3.new(scale, if kind then 1 else scale, scale)
+	rock.Size = size
+	rock.CFrame = origin * CFrame.new(middle.X, if kind then middle.Y else size.Y / 2 - CFG.Sink, middle.Z)
+	local glow = CFG.VeinGlow[kind or oreId]
+	local light: BasePart?
+	WorkplaceModels.put(name, origin, model, { scale = scale, shadow = true, query = true, name = "Stone", each = function(copy: MeshPart, meshName: string)
+		local piece = string.sub(meshName, #name + 2)
+		copy:SetAttribute("Piece", if piece == "" then "Stone" else piece)
+		if #piece == 1 then copy.Name = "Crystal" elseif piece ~= "" then copy.Name = piece end
+		if piece == "Glow" or piece == "Crack" then
+			local surface = copy:FindFirstChildOfClass("SurfaceAppearance")
+			if surface then surface:Destroy() end
+			copy.Material, copy.Color, copy.CastShadow, copy.CanQuery = Enum.Material.Neon, glow, false, false
+			if piece == "Glow" then light = copy end
+		end
+		if piece == "Crack" or piece == "Broken" then
+			copy.Transparency, copy.CanQuery = 1, false
+		end
+	end })
+	model:SetAttribute("Shine", glow)
+	model.ModelStreamingMode = Enum.ModelStreamingMode.Atomic -- the stages need all seven meshes at once
+	return light
 end
 
 return WorkplaceModels

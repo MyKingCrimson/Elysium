@@ -73,6 +73,7 @@ ItemModels.CFG = {
 	-- gem sockets or glowing details, coloured by look.gem, else this when the socket is empty, else look.color.
 	EmptySocket = Color3.fromRGB(38, 32, 30),
 	-- Items whose model is not the default of their icon.
+	Goods = { Ore = "Lump", Bar = "Bar", Gem = "Cut" }, -- [Workplaces] "Ore_Copper" is the model "LumpCopper"
 	ById = { BagOfHolding = "BagOfHolding", Ore_Coal = "Coal", Ore_Obsidian = "ObsidianShard", Ore_GlacialObsidian = "GlacialShard" },
 }
 local CFG = ItemModels.CFG
@@ -123,7 +124,11 @@ end
 -- its old drawing: nothing that works today depends on a mesh being present).
 function ItemModels.nameFor(def: ItemDef): string?
 	local craft = def.craft
-	local name = (def.id and CFG.ById[def.id])
+	-- [Workplaces] every ore, bar and stone has its own piece; until that mesh is in the place the older shapes serve
+	local sort, which = string.match(tostring(def.id or ""), "^(%a+)_(%w+)$")
+	local own = sort and CFG.Goods[sort] and (CFG.Goods[sort] .. which)
+	local name = (own and ItemModels.available(own) and own)
+		or (def.id and CFG.ById[def.id])
 		or (craft and craft.ore and CFG.ById["Ore_" .. craft.ore])
 		or (setOf(def.look) and armourName(def))
 		or forgedName(craft)

@@ -94,10 +94,10 @@ def ore_glass():
 # --------------------------------------------------------------------------
 # Smithy
 # --------------------------------------------------------------------------
-STONES = ("Paint#A08F7C~r0.92~e0.5~t0.8", "Paint#85786E~r0.92~e0.5~t0.8", "Paint#B29C80~r0.92~e0.5~t0.8", "Paint#746E72~r0.92~e0.5~t0.8")
+STONES = ("Paint#958A7D~r0.92~e0.4~t0.9", "Paint#7F7770~r0.92~e0.4~t0.9", "Paint#A19484~r0.92~e0.4~t0.9", "Paint#716D70~r0.92~e0.4~t0.9")
 SOOT = "Paint#2C2523~r0.95~e0.15"
 BAND, BRIGHT = "Paint#3B3D46~r0.42~m0.55~e0.5", "Paint#8B909C~r0.3~m0.6~e0.65"
-WOOD, WOOD_DARK, HIDE = "Paint#8A5E3A~r0.8~e0.4~g", "Paint#5E3E28~r0.8~e0.4~g", "Paint#6E3F2A~r0.75~e0.35"
+WOOD, WOOD_DARK, HIDE = "Paint#7E5A3C~r0.8~e0.4~g", "Paint#54402F~r0.8~e0.4~g", "Paint#6A4632~r0.75~e0.35"
 EMBER, MOLTEN = "Glow#FF7A1E@Glow", "Glow#FFC24A@Glow"
 HEARTH = ("Paint#8A5A42~r0.95~e0.4~t1", "Paint#7A4A36~r0.95~e0.4~t1", "Paint#6A3E2E~r0.95~e0.4~t1")
 
@@ -145,18 +145,19 @@ def furnace():
     # three arches, each darker stone lit by what burns behind it
     parts += arch(2.08, 3.02, -3.5, -2.2, 7, (STONES[0], STONES[2]), key=0.36) + arch(1.76, 2.3, -2.75, -1.6, 7, (HEARTH[0], HEARTH[1])) + arch(1.44, 1.96, -2.0, -0.9, 7, (HEARTH[1], HEARTH[2]))
     parts += [block(SOOT, (s * 2.3, -0.9, 2.3), (0.4, 1.9, 1.7)) for s in (-1, 1)] + [block(SOOT, (0, 0.7, 3.2), (2.4, 0.9, 2.9)), block(SOOT, (0, -1.4, 4.75), (2.3, 1.4, 0.45))]
-    parts += [facet("Glow#7A1E08@Glow", (0, -0.35, 2.35), (1.7, 0.1, 1.95), 3, 12, top=0.8), facet("Glow#E8581A@Glow", (0, -0.5, 1.95), (1.25, 0.1, 1.45), 4, 12, top=0.7), facet("Glow#FFC060@Glow", (0, -0.65, 1.6), (0.72, 0.1, 0.9), 5, 12, top=0.6)]
+    # the heart lies low and deep; the arch round it stays dark at the edge, the flames above are the game's
+    parts += [facet("Glow#FFC060@Heart", (0, -0.75, 1.15), (0.95, 0.55, 0.5), 5, 12, top=0.6), facet(EMBER, (0, -0.55, 1.25), (1.35, 0.35, 0.75), 4, 12, top=0.55)]
     for y in (-1, 1):  # the iron girdle, as thick as a fist
-        parts += [block(BAND, (0, y * 2.94, 5.62), (3.16, 0.2, 0.26), chip=0.03), block(BAND, (y * 3.0, 0, 5.62), (0.2, 3.08, 0.26), chip=0.03)]
-        parts += [block(BRIGHT, (x, y * 3.16, 5.62), (0.17, 0.17, 0.07), (90 * y, 0, 0), (0.5, 0.5), 0.01) for x in (-2.4, -0.8, 0.8, 2.4)]
-    for z, half, off, turn, seed in ((8.1, 1.56, (0.0, 0.3), 4, 21), (9.55, 1.36, (0.06, 0.32), -5, 22), (10.95, 1.18, (0.15, 0.34), 6, 23)):  # every block rests on the one below
-        parts.append(block(STONES[seed % 4], (off[0], off[1], z), (half, half, 0.78), (0, 2, turn), (0.9, 0.9), 0.1, seed))
-    parts += [block(BAND, (0.1, 0.33, 10.28), (1.24, 1.24, 0.13), (0, 2, 0), chip=0.03), block(STONES[2], (0.2, 0.35, 11.95), (1.36, 1.36, 0.27), (0, 2, 5), chip=0.16, seed=26), block("Glow#F0501A@Glow", (0.21, 0.35, 12.2), (0.7, 0.7, 0.04), (0, 2, 5))]
+        parts += [block(BAND, (0, y * 3.02, 5.62), (3.3, 0.22, 0.28), chip=0.03), block(BAND, (y * 3.1, 0, 5.62), (0.22, 3.2, 0.28), chip=0.03)]
+        parts += [block(BRIGHT, (x, y * 3.27, 5.62), (0.17, 0.17, 0.07), (90 * y, 0, 0), (0.5, 0.5), 0.01) for x in (-2.4, -0.8, 0.8, 2.4)]
+    for z, half, off, turn, seed in ((8.1, 1.56, (0.0, 0.3), 2, 21), (9.55, 1.36, (0.03, 0.32), -2.5, 22), (10.95, 1.18, (0.07, 0.34), 3, 23)):  # every block rests on the one below
+        parts.append(block(STONES[seed % 4], (off[0], off[1], z), (half, half, 0.78), (0, 1, turn), (0.9, 0.9), 0.1, seed))
+    parts += [block(BAND, (0.05, 0.33, 10.28), (1.4, 1.4, 0.13), (0, 1, 0), chip=0.03), block(STONES[2], (0.1, 0.35, 11.95), (1.36, 1.36, 0.27), (0, 1, 3), chip=0.16, seed=26), block(SOOT, (0.1, 0.35, 12.21), (0.78, 0.78, 0.04), (0, 1, 3))]
     rng = np.random.default_rng(3)
     for i in range(14):  # coals, black in front, glowing behind
         y = rng.uniform(-2.7, -0.8)
-        parts.append(facet(COAL if y < -1.7 or i % 3 == 0 else "Glow#FF6A1E@Glow", (rng.uniform(-1.5, 1.5), y, 0.98), (0.38, 0.36, 0.3), 80 + i, 8))
-    parts.append(facet("Glow#FF7A1E@Glow", (0, -1.6, 0.8), (1.75, 1.3, 0.3), 7, 9))
+        parts.append(facet(COAL if y < -1.5 or i % 3 == 0 else EMBER, (rng.uniform(-1.5, 1.5), y, 0.98), (0.38, 0.36, 0.3), 80 + i, 8))
+    parts.append(facet(EMBER, (0, -1.35, 0.76), (1.6, 1.0, 0.28), 7, 9))
     # the bellows on the right
     parts += [block(WOOD, (4.3, 0.2, 2.5), (0.13, 1.0, 1.15), (0, 14, 0), (0.6, 0.5), 0.05, 41), block(WOOD, (3.5, 0.2, 2.4), (0.13, 1.0, 1.15), (0, -6, 0), (0.6, 0.5), 0.05, 42)]
     parts += [block(HIDE, (3.87, 0.2, 1.75 + 0.42 * i), (0.36 + 0.05 * i, 0.9 - 0.12 * i, 0.19), (0, 4, 0), (0.86, 0.9), 0.03) for i in range(4)]
@@ -200,7 +201,7 @@ def anvil():
     parts.append(block("Paint#15161A~r0.8~e0", (0.25, 1.8, 3.8), (0.14, 0.14, 0.02)))
     parts += [facet(BRIGHT, (x, y, 3.79), (0.2, 0.26, 0.05), 40 + i, 9) for i, (x, y) in enumerate(((-0.62, -0.9), (0.55, 0.3), (-0.4, 1.7)))]  # dents of many years
     # the hammer, leaning on the stump
-    parts += [block(WOOD, (-1.75, -0.75, 1.2), (0.12, 0.12, 1.3), (-8, 22, 0), chip=0.02), block(BAND, (-2.22, -0.92, 0.3), (0.34, 0.66, 0.34), (-8, 22, 12), chip=0.1, seed=17)]
+    parts += [block(WOOD, (1.75, -0.75, 1.2), (0.12, 0.12, 1.3), (-8, -22, 0), chip=0.02), block(BAND, (2.22, -0.92, 0.3), (0.34, 0.66, 0.34), (-8, -22, -12), chip=0.1, seed=17)]
     return parts
 
 

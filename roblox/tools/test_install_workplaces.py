@@ -1,4 +1,4 @@
-"""Runs install_workplaces.lua and undo_workplaces.lua offline on the place's own scripts, then builds veins, a mine tunnel, all stations and a stall.
+"""Runs install_workplaces.lua and undo_workplaces.lua offline on the place's own scripts, then builds veins, a mine tunnel, all stations and a stall, breaks a vein in stages and asks the F2 menu.
 
 Purpose: proves the swaps fit, change nothing the second time and undo to the letter; that every builder runs with and without the meshes; and where the meshes land.
 Dependencies: the Luau command line, tools/animlab/shim.luau (CFrame, Vector3), tools/creatures/test_install.py (its stand-in instances).
@@ -19,7 +19,8 @@ stand_ins = Path(stand_file).read_text().split("TEST = r'''", 1)[1].split("local
 stand_ins = re.sub(r"local RS = .*", "", stand_ins, flags=re.S)
 live = {n: (Path(scripts) / f).read_text() for n, f in {
     "CraftWorld": "ServerScriptService.CraftWorld.lua", "CraftServer": "ServerScriptService.CraftServer.lua",
-    "LootService": "ServerScriptService.LootService.lua", "CraftClient": "StarterPlayer.StarterPlayerScripts.CraftClient.lua"}.items()}
+    "LootService": "ServerScriptService.LootService.lua", "CraftClient": "StarterPlayer.StarterPlayerScripts.CraftClient.lua",
+    "AdminServer": "ServerScriptService.AdminServer.lua", "ItemModels": "ReplicatedStorage.ItemModels.lua", "ItemModelData": "ReplicatedStorage.ItemModelData.lua"}.items()}
 sizes = json.loads((ROOT / "models/items/workplaces.sizes.json").read_text())
 size_rows = "".join(f'["{n}"] = Vector3.new({m["size"][0]}, {m["size"][1]}, {m["size"][2]}),' for n, m in sizes.items())
 TEST = r'''
@@ -60,10 +61,14 @@ local SSS, SP, RS = dm:GetService("ServerScriptService"), dm:GetService("Starter
 local player = SP:FindFirstChild("StarterPlayerScripts") or new("Folder", "StarterPlayerScripts", SP)
 local S = {}
 for name, text in LIVE do
-	S[name] = new("ModuleScript", name, name == "CraftClient" and player or SSS)
+	S[name] = new("ModuleScript", name, if name == "CraftClient" then player elseif string.sub(name, 1, 4) == "Item" then RS else SSS)
 	S[name].Source = text
 end
 local function run(text) assert(loadstring(text))() end
+Vector3.yAxis = Vector3.new(0, 1, 0)
+local roof -- height of a cave roof, when a test wants one
+M.Raycast = function(_, from) return roof and { Position = Vector3.new(from.X, roof, from.Z) } or nil end
+new("Folder", "ItemMeshes", RS)
 
 -- the import: every mesh of its own size inside one pack
 local function import(wrong)
@@ -105,8 +110,9 @@ local function round(label, show)
 	local W = world_of(S.CraftWorld.Source)
 	local t, rng = W._test, Random.new(5)
 	new("Folder", "x")
-	for _, ore in { "Copper", "Coal", "Emerald", "GlacialObsidian" } do
-		local ok, v = pcall(W.makeVein, "s", ore, "active", 1, CFrame.new(100, 10, 50), rng)
+	for _, ore in { "Copper", "Coal", "Emerald", "GlacialObsidian", "IronWall" } do
+		local kind = ore == "IronWall" and ore or nil
+		local ok, v = pcall(W.makeVein, "s", kind and "Iron" or ore, "active", 1, CFrame.new(100, 10, 50), rng, nil, kind)
 		assert(ok, v)
 		assert(v.PrimaryPart.Name == "Rock" and v:FindFirstChildWhichIsA("ClickDetector"), "a vein must keep its box and click")
 		print(label, ore, count(v))
@@ -142,12 +148,75 @@ round("plain look:")
 import("Furnace")
 run(INSTALL)
 local store = dm:GetService("ServerStorage"):FindFirstChild("WorkplaceMeshes")
+assert(RS.ItemMeshes:FindFirstChild("OreGoods_BarCopper") and not store:FindFirstChild("OreGoods_BarCopper"), "carried pieces belong to the item meshes")
 assert(not store:FindFirstChild("Furnace") and store:FindFirstChild("SmithAnvil"), "a mesh of the wrong size must be refused")
 for _, p in world:GetChildren() do if p.Name == "pack_workplaces_1" then p.Parent = nil end end
 import()
 run(INSTALL)
 for n, m in S do assert(m.Source == coded[n], n .. ": a second run must change nothing") end
 round("modelled:", true)
+do -- a low roof makes a vein smaller, never taller than the cave
+	roof = 16
+	local W = world_of(S.CraftWorld.Source)
+	local v = W.makeVein("s", "GlacialObsidian", "active", 1, CFrame.new(0, 10, 0), Random.new(3))
+	for _, d in v:GetChildren() do if d:IsA("MeshPart") then assert(d.CFrame.Position.Y + d.Size.Y / 2 <= 18, d.Name .. " stands through the roof") end end
+	roof = nil
+end
+do -- the five stages, played through at once: tweens land immediately
+	local delayed = {}
+	local realTask, realGet = task, dm.GetService
+	task = { delay = function(_, f) table.insert(delayed, f) end, wait = function() end, spawn = function(f) f() end }
+	TweenInfo = { new = function(...) return { ... } end }
+	CFrame.fromAxisAngle = CFrame.fromAxisAngle or function() return CFrame.identity end
+	Color3.new = function() return colour("k") end
+	local TS = { Create = function(_, part, _, goal) return { Play = function() for k, v in goal do part[k] = v end end } end }
+	game = setmetatable({}, { __index = function(_, k) if k == "GetService" then return function(_, n) return n == "TweenService" and TS or realGet(dm, n) end end return dm[k] end })
+	local VL = loadstring(RS:FindFirstChild("VeinLook").Source)()
+	local W = world_of(S.CraftWorld.Source)
+	local v = W.makeVein("s", "Copper", "active", 1, CFrame.new(0, 0, 0), Random.new(3))
+	assert(VL.owns(v))
+	local by, home = {}, {}
+	for _, d in v:GetChildren() do local p = d:GetAttribute("Piece") if p then by[p], home[p] = d, d.CFrame.Position d.Transparency = d.Transparency or 0 end end
+	local function seen() local t = {} for _, p in { "Stone", "A", "B", "C", "Glow", "Crack", "Broken" } do table.insert(t, by[p].Transparency == 0 and p or "-") end return table.concat(t, " ") end
+	local function is(want, label) assert(seen() == want, label .. ": " .. seen()) print("stage", label, seen()) end
+	is("Stone A B C Glow - -", "whole")
+	VL.stage(v, 1) is("Stone A B C Glow Crack -", "1/4")
+	assert(by.Crack.Material == Enum.Material.SmoothPlastic)
+	VL.stage(v, 2) is("Stone A B C Glow Crack -", "1/2")
+	assert(by.Crack.Material == Enum.Material.Neon)
+	VL.stage(v, 3) is("Stone A B C Glow - -", "3/4, falling")
+	assert(by.A.CFrame.Position.Y < home.A.Y, "the first piece falls")
+	for _, f in delayed do f() end delayed = {}
+	is("Stone - B C Glow - -", "3/4")
+	VL.burst(v) is("- - - - - - Broken", "burst")
+	VL.hide(v) is("- - - - - - Broken", "still broken")
+	VL.whole(v) is("Stone A B C Glow - -", "grown back")
+	for p, at in home do assert((by[p].CFrame.Position - at).Magnitude < 0.01, p .. " is not back in its place") end
+	task = realTask
+	game = dm
+end
+do -- every ore, bar and gem shows its own piece, and the menu lists every vein and prop
+	require = function() return {} end
+	local modules = { ItemModelData = loadstring(S.ItemModelData.Source)() }
+	script = S.ItemModels
+	require = function(m) return modules[m and m.Name or "none"] or {} end
+	local IM = loadstring(S.ItemModels.Source)()
+	for _, ore in CONFIG.OreOrder do
+		assert(IM.nameFor({ id = "Ore_" .. ore }) == "Lump" .. ore, ore)
+		assert(not CONFIG.Ores[ore].gem or IM.nameFor({ id = "Gem_" .. ore }) == "Cut" .. ore, ore)
+	end
+	for id, m in CONFIG.Materials do if m.gem ~= true and id ~= "Obsidian" then
+		if IM.nameFor({ id = "Bar_" .. id }) ~= "Bar" .. id then print("no own bar:", id) end
+	end end
+	local text = S.AdminServer.Source
+	local a, b = string.find(text, "-- [Workplaces] every ore vein", 1, true), string.find(text, "local function loreEntities()", 1, true)
+	require = function() return world_of end
+	local WM = loadstring(SSS:FindFirstChild("WorkplaceModels").Source)()
+	require = function() return WM end
+	local list = loadstring("local craftConfig = ... " .. string.sub(text, a, b - 1) .. " return workplaceEntities()")(function() return CONFIG end)
+	print("F2 menu:", #list, "veins and props")
+	assert(#list == 20 + 14, #list)
+end
 run(UNDO)
 for n, m in S do assert(m.Source == LIVE[n], n .. ": undo is not exact") end
 run(UNDO)

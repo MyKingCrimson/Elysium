@@ -214,8 +214,31 @@ local function loreCatalog()
 	local ok, res = pcall(function() return hook:Invoke("catalog") end)
 	return ok and res or nil
 end
+-- [Workplaces] every ore vein and every piece of the mine and the smithy, listed from the modules themselves
+local function workplaceModels()
+	local m = game:GetService("ServerScriptService"):FindFirstChild("WorkplaceModels")
+	local ok, WM = pcall(function() return m and require(m) end)
+	return ok and WM or nil
+end
+local function workplaceEntities()
+	local list, C, WM = {}, craftConfig(), workplaceModels()
+	for _, ore in ipairs(C and C.OreOrder or {}) do
+		table.insert(list, { id = "vein:" .. ore, name = "Vein: " .. C.Ores[ore].name, desc = "A vein to mine. Strike it to see it crack, split and burst." })
+	end
+	if not WM then return list end
+	for kind in pairs(WM.CFG.VeinGlow) do
+		if not (C and C.Ores[kind]) and WM.ready("Vein" .. kind) then table.insert(list, { id = "vein:" .. kind, name = "Vein: " .. kind, desc = "A seam that grows out of a wall." }) end
+	end
+	for id, name in pairs(WM.CFG.Props) do
+		if WM.ready(id) then table.insert(list, { id = "prop:" .. id, name = name, desc = "Mine and smithy, looks only." }) end
+	end
+	table.sort(list, function(a, b) return a.id < b.id end)
+	return list
+end
+
 local function loreEntities()
 	local list = table.clone(ENTITIES)
+	for _, e in ipairs(workplaceEntities()) do table.insert(list, e) end -- [Workplaces]
 	local lore = loreCatalog()
 	for _, n in ipairs(lore and lore.npcs or {}) do
 		table.insert(list, { id = "lore:" .. n.id, name = n.name, desc = n.desc })
@@ -514,6 +537,45 @@ handlers.GiveHorse = function(player, opts)
 	return { ok = true, msg = ("%s is in your stable."):format(h.name) }
 end
 
+-- [Workplaces]
+local function spawnWorkplace(player, kind, n)
+	local what, id = string.match(kind, "^(%a+):(%w+)$")
+	local C, WM = craftConfig(), workplaceModels()
+	local wall = string.match(id or "", "^(%a+)Wall")
+	local ore = wall or id
+	local W
+	if what == "vein" then
+		if not (C and C.Ores[ore]) then return { ok = false, msg = "Unknown ore." } end
+		local ok, world = pcall(function() return require(game:GetService("ServerScriptService").CraftWorld) end)
+		if not ok then return { ok = false, msg = "The mines (CraftWorld) are not installed." } end
+		W = world
+	elseif not (what == "prop" and WM and WM.CFG.Props[id] and WM.ready(id)) then
+		return { ok = false, msg = "That model is not in the place yet." }
+	end
+	local made = 0
+	for i = 1, n do
+		local pos, look = spotFor(player, i, n, 14)
+		if not pos then return { ok = false, msg = "You have no character." } end
+		local at = CFrame.lookAt(pos, pos - look) -- its front to you
+		local model
+		if W then
+			if wall then at *= CFrame.new(0, 4, 0) end -- a seam hangs at breast height
+			model = W.makeVein("Admin", ore, "active", 1, at, rng, nil, wall and id or nil)
+			local vein = model:GetAttribute("VeinId")
+			model.Destroying:Once(function() W.veins[vein] = nil end)
+			if W.added then W.added(model) end
+		else
+			model = Instance.new("Model")
+			model.Name = id
+			WM.put(id, at * CFrame.new(0, WM.CFG.Hang[id] or 0, 0), model, { shadow = true, tint = id == "LootBag" and WM.CFG.Sack or nil })
+			model.Parent = workspace
+		end
+		mark(model, player)
+		made += 1
+	end
+	return { ok = true, msg = ("Spawned %d."):format(made) }
+end
+
 handlers.SpawnEntity = function(player, opts)
 	opts = type(opts) == "table" and opts or {}
 	if type(opts.kind) == "string" and string.sub(opts.kind, 1, 5) == "lore:" then -- [ElysiumLore]
@@ -524,6 +586,7 @@ handlers.SpawnEntity = function(player, opts)
 	end
 	local kind = opts.kind
 	local n = count(opts.count)
+	if type(kind) == "string" and (string.sub(kind, 1, 5) == "vein:" or string.sub(kind, 1, 5) == "prop:") then return spawnWorkplace(player, kind, n) end -- [Workplaces]
 	if kind == "horse" then
 		return handlers.SpawnHorse(player, { count = n })
 	end
