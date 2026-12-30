@@ -113,6 +113,12 @@ local function towards(from: number, to: number, most: number): number
 	return from + clamp(to - from, -most, most)
 end
 
+-- The sea under her whole length, not under one point: the height it carries her at and how it tips her. A long hull bridges what a skiff climbs.
+local function bed(sea: Sea, x: number, z: number, dx: number, dz: number, t: number): (number, number)
+	local a, b, c = sea.height(x + dx, z + dz, t), sea.height(x, z, t), sea.height(x - dx, z - dz, t)
+	return (a + b + c) / 3, a - c
+end
+
 -- One fixed step. Changes s in place; makes no tables.
 function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local hull = ShipConfig.Hulls[s.hull]
@@ -146,6 +152,7 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	local n = C.Stations
 	local lift, pitchPush, rollPush, wet, bowSlam, bowDeep = 0, 0, 0, 0, 0, 0
 	local rest = hull.draft
+	local reserve = C.Reserve * min(rest / C.ReserveDraft, 1) -- a skiff is no deeper than a bucket: she has none
 	local foot = -rest * (1 - (hull.sit or C.Sit) - C.LoadDeep * (mods.load or 0))
 	local lowest = math.huge
 	for i = 1, n do
@@ -155,7 +162,8 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 			local px = side * halfB
 			local wx, wy, wz = ShipSim.toWorld(s, px, foot, pz)
 			local depth = sea.height(wx, wz, t) - wy
-			local push = clamp(depth / rest, 0, 2.6)
+			local push = max(depth / rest, 0)
+			push = min(push + reserve * max(push - C.ReserveFrom, 0) ^ 2, C.Most) -- her side widens upwards: the deeper she is pressed, the harder the sea lifts
 			if i == 1 then
 				bowDeep = max(bowDeep, depth / rest)
 			end
@@ -177,19 +185,28 @@ function ShipSim.step(s: State, input: Input, sea: Sea, wind: Wind, dt: number)
 	wet /= points
 	s.wet = wet
 
-	-- damping works against the water, not against the world, so a ship rides a swell instead of dragging behind it
-	local rise = (h0 - sea.height(s.x, s.z, t - dt)) / dt + sinks
+	-- The water moves, and she is part of it: it carries her up, over and down the far side, and only what is left over
+	-- works on her springs and her damping. Without that a heavy hull lags behind each wave and runs under it.
 	local fx, fz = ShipSim.forward(s.yaw)
 	local rx, rz = -fz, fx
-	local ahead = sea.height(s.x + fx * halfL * 0.5, s.z + fz * halfL * 0.5, t)
-	local astern = sea.height(s.x - fx * halfL * 0.5, s.z - fz * halfL * 0.5, t)
-	local slopeF = (ahead - astern) / halfL
-	rise += slopeF * s.u -- the ship runs into the slope
+	local q, reach = C.Glance, halfL * C.Bed
+	local ox, oz = (fx * s.u + rx * s.w) * q, (fz * s.u + rz * s.w) * q
+	local m0, p0 = bed(sea, s.x - ox, s.z - oz, fx * reach, fz * reach, t - q)
+	local m1, p1 = bed(sea, s.x, s.z, fx * reach, fz * reach, t)
+	local m2, p2 = bed(sea, s.x + ox, s.z + oz, fx * reach, fz * reach, t + q)
+	local rise = (m2 - m0) / (2 * q) + sinks
+	local slopeF = p1 / (2 * reach)
+	local tips = (p2 - p0) / (2 * q) / (2 * reach) / (1 + slopeF * slopeF) -- radians/s the sea under her turns
+	local late = clamp((hull.length - C.LateFrom) / (C.LateFull - C.LateFrom), 0, 1) -- a long hull is slow to tip: her bow hangs over the far side of a crest, then drives into the next
+	local small = min(hull.length / C.LateFrom, 1) ^ 2 -- a skiff is quick enough by herself
+	local led = small * (1 - late * C.Late) -- how much of the sea's tipping takes her along
 	local deep = s.vy < rise and max(lift / points - C.DeepFrom, 0) * C.Deep or 0
+	s.vy += (m2 - 2 * m1 + m0) / (q * q) * C.Carry * small * wet * dt
+	s.vp += (p2 - 2 * p1 + p0) / (q * q) / (2 * reach) * C.CarryPitch * led * wet * dt
 	-- a light boat that flew off a great wave is caught over several steps, never in one
 	s.vy += min(g * (lift / points * C.Buoyancy - 1 - (hull.falls or C.AirWeight) * (1 - wet)) - (s.vy - rise) * C.HeaveDamping * (wet * 2 + deep), C.Catch) * dt
 	local inertia = 0.34 -- radius of gyration squared over half length squared
-	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - s.vp * C.PitchDamping * (0.35 + wet)) * dt
+	s.vp += (g * pitchPush / points / (halfL * inertia * 2.2) - (s.vp - tips * led * min(wet * 1.4, 1)) * C.PitchDamping * (0.35 + wet)) * dt
 	local windLean = 0
 	local offBow = math.acos(clamp(-(wind.x * fx + wind.z * fz), -1, 1))
 	local set = stage(s.sail, "set") * (mods.sails or 1)

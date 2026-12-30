@@ -26,6 +26,7 @@ export type Hull = {
 	ram: number?, -- how hard she rams against other hulls of her weight and way
 	rowed: boolean?, -- oars instead of sails: no wind, no mast to lose, no cloth to tear
 	sit: number?, -- how deep she rides, where Sim.Sit would put a small boat's boards under water
+	nose: Vec?, -- the foremost of her that stands out over the sea (x: half as wide as it is there): it strikes the water before her stem does
 	falls: number?, -- instead of Sim.AirWeight: a great hull drops off a crest and lies in the sea again at once
 	bank: Bank?, -- a sailing ship's oars
 	oarlock: Vec?, tiller: Vec?, -- the place the oars turn on (starboard; port is its mirror), and the place of the tiller's post
@@ -56,6 +57,10 @@ ShipConfig.Sim = {
 	HeaveDamping = 1.5, -- 1/s against the water's own rise and fall
 	PitchDamping = 1.9,
 	RollDamping = 1.25,
+	Reserve = 0.9, ReserveFrom = 1.1, ReserveDraft = 5, Most = 4, -- lift beyond her draft (whole from a draft of 5 studs): from so many drafts, how fast it grows, the most of it
+	Glance = 0.12, Bed = 0.75, -- seconds before and after between which she feels the water move, and the share of her half length she feels it over
+	Carry = 0.85, CarryPitch = 0.7, -- share of the sea's own heave and tipping that takes her along; the rest she comes late for
+	Late = 0.85, LateFrom = 50, LateFull = 150, -- share of the tipping a long hull does not follow, and the lengths (studs) where that begins and is whole
 	Stations = 4, -- pairs of buoyancy points along the hull
 	SlopePull = 1.05, -- how hard a wave face drags the ship down it: labouring up a great wave, surfing down its back
 	AirDrag = 0.25, -- drag left while most of the hull is out of the water
@@ -168,7 +173,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-6.6, -4.8, -36), max = v(6.6, 7.6, -14) },
 			{ id = "waist", min = v(-9, -4.8, -14), max = v(9, 5.8, 14) },
 			{ id = "stern", min = v(-8.4, -4.8, 14), max = v(8.4, 7, 41) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0,
+		}, beachable = false, oars = 0, craftable = true, nose = v(1, 9, -50), sit = 0,
 	},
 	Lifter = {
 		name = "Breaker's lifter", lore = "Two old hulls and a gantry between them. What she has pulled up is nailed to her, so that buyers may look before they ask.",
@@ -196,7 +201,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-13, -7.3, -50), max = v(13, 24, -29) },
 			{ id = "waist", min = v(-17, -7.3, -29), max = v(17, 13, 19) },
 			{ id = "stern", min = v(-14.5, -7.3, 19), max = v(14.5, 26, 46) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.3,
+		}, beachable = false, oars = 0, craftable = true, nose = v(6, 24, -60), sit = 0.3,
 	},
 	Longship = {
 		name = "Dalbry longship", lore = "Built on the fjords of Dalbry: shallow, quick, rowed when the wind dies, run up any beach.",
@@ -211,7 +216,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-8, -2.6, -52), max = v(8, 7.5, -18) },
 			{ id = "waist", min = v(-11, -2.6, -18), max = v(11, 6, 18) },
 			{ id = "stern", min = v(-8, -2.6, 18), max = v(8, 7.5, 52) },
-		}, beachable = true, oars = 20, craftable = true, sit = -0.25, tiller = v(4.86, 5.94, 41.04),
+		}, beachable = true, oars = 20, craftable = true, nose = v(1, 20, -62), sit = -0.25, tiller = v(4.86, 5.94, 41.04),
 		bank = { Ahead = 0.26, Astern = 0.26, Rest = 0.168, Back = 0.13, Pull = 0.33, Inboard = 6.3, Blade = 15.5, Seat = 1.55, drawn = 7, locks = {
 			v(7.52, 3.92, -33.08), v(8.58, 3.92, -27.68), v(9.4, 3.92, -22.28), v(10, 3.92, -16.88), v(10.42, 3.92, -11.48), v(10.64, 3.92, -6.08), v(10.71, 3.92, -0.68), v(10.67, 3.92, 4.73), v(10.49, 3.92, 10.12), v(10.12, 3.92, 15.53),
 		} },
@@ -231,7 +236,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-16, -9.9, -66), max = v(16, 26, -31) },
 			{ id = "waist", min = v(-20.2, -9.9, -31), max = v(20.2, 18, 34) },
 			{ id = "stern", min = v(-16, -9.9, 34), max = v(16, 36, 66) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.4, falls = 2,
+		}, beachable = false, oars = 0, craftable = true, nose = v(2, 25, -76), sit = 0.28, falls = 2,
 	},
 	Ironside = {
 		name = "Ashen ironside", lore = "Hardwood under iron tempered in the volcano. A roof of plates keeps the ash off her crew, and everything else.",
@@ -248,7 +253,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-13, -10.9, -73), max = v(13, 20, -48) },
 			{ id = "waist", min = v(-22, -10.9, -48), max = v(22, 26, 39) },
 			{ id = "stern", min = v(-17, -10.9, 39), max = v(17, 38, 73) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.5, falls = 2,
+		}, beachable = false, oars = 0, craftable = true, nose = v(3, 2, -108), sit = 0.28, falls = 2,
 	},
 	Jaeger = {
 		name = "Jaeger", lore = "The working fleet of Siren's End: a dark hull carried in the ribs of a dwarf whale, built by the bone-shipwrights.",
@@ -268,7 +273,7 @@ ShipConfig.Hulls = {
 			{ id = "bow", min = v(-16, -11.2, -80), max = v(16, 28, -46) },
 			{ id = "waist", min = v(-21.2, -11.2, -46), max = v(21.2, 21, 39) },
 			{ id = "stern", min = v(-18, -11.2, 39), max = v(18, 38, 83) },
-		}, beachable = false, oars = 0, craftable = true, sit = 0.45, falls = 2,
+		}, beachable = false, oars = 0, craftable = true, nose = v(5, 21, -128), sit = 0.28, falls = 2,
 	},
 } :: { [string]: Hull }
 -- Not here on purpose: Titans (six survive, one per house, none may be built without a
@@ -418,9 +423,9 @@ ShipConfig.Lines = {
 	Lifter = { x = 16.2, y = 1.14, up = 5.40, bow = -42.7, stern = 42.5, low = { 2.0, 3.9, 5.6, 6.2, 6.2, 6.2, 5.7, 4.9, 2.2 }, high = { 2.2, 4.5, 5.3, 5.7, 5.7, 5.7, 5.4, 4.0, 1.6 } },
 	Cog = { x = 0, y = 2.19, up = 4.32, bow = -42.5, stern = 40.6, low = { 7.1, 11.8, 15.6, 16.4, 16.6, 16.5, 15.9, 13.3, 7.2 }, high = { 8.6, 14.2, 15.6, 16.4, 16.6, 16.5, 15.9, 14.9, 9.1 } },
 	Longship = { x = 0, y = -0.65, up = 2.64, bow = -51.4, stern = 51.4, low = { 1.0, 4.0, 5.9, 6.9, 7.0, 6.9, 6.0, 4.1, 1.0 }, high = { 3.0, 7.1, 9.3, 10.5, 10.5, 10.5, 9.6, 7.2, 3.0 } },
-	WhiteOak = { x = 0, y = 3.95, up = 5.85, bow = -65.9, stern = 66.9, low = { 8.2, 14.1, 18.4, 20.4, 20.7, 20.5, 18.8, 15.5, 8.3 }, high = { 9.7, 15.7, 18.5, 19.6, 19.8, 19.7, 18.9, 16.1, 10.6 } },
-	Ironside = { x = 0, y = 5.45, up = 5.27, bow = -79.1, stern = 76.8, low = { 8.3, 15.4, 19.1, 20.6, 20.8, 20.7, 19.8, 17.9, 16.0 }, high = { 4.3, 12.6, 16.0, 17.7, 17.9, 17.8, 16.6, 14.3, 11.9 } },
-	Jaeger = { x = 0, y = 5.04, up = 4.75, bow = -78.3, stern = 82.4, low = { 8.7, 15.8, 19.5, 21.5, 21.6, 21.5, 20.9, 19.1, 14.9 }, high = { 10.5, 16.8, 19.7, 21.0, 21.0, 20.9, 20.5, 20.1, 17.4 } },
+	WhiteOak = { x = 0, y = 2.77, up = 5.85, bow = -65.4, stern = 66.4, low = { 7.5, 14.4, 17.9, 19.9, 20.0, 19.7, 18.2, 14.6, 7.9 }, high = { 9.6, 15.5, 18.9, 20.1, 20.2, 20.1, 19.3, 15.7, 11.1 } },
+	Ironside = { x = 0, y = 3.05, up = 5.27, bow = -81.6, stern = 76.1, low = { 9.8, 16.2, 20.1, 21.5, 21.7, 21.6, 20.9, 19.1, 17.5 }, high = { 4.8, 13.8, 17.4, 19.1, 19.3, 19.2, 18.2, 16.0, 13.9 } },
+	Jaeger = { x = 0, y = 3.14, up = 6.75, bow = -77.1, stern = 81.7, low = { 8.6, 14.5, 19.3, 21.0, 21.1, 21.0, 20.1, 18.8, 13.8 }, high = { 10.4, 16.8, 19.6, 20.8, 20.9, 20.9, 20.5, 20.0, 17.4 } },
 } :: { [string]: { x: number, y: number, up: number, bow: number, stern: number, low: { number }, high: { number } } }
 
 -- The water round a hull (ShipWash). Studs, seconds, studs/s; sizes are for a hull of 100 studs.
@@ -432,15 +437,27 @@ ShipConfig.Wash = {
 	Quick = 14, -- how soon a blow is felt
 	Parts = 13, -- parting a flat sea never throws harder than this: she has to fall into it
 	Cut = 1.5, Drop = 1.35, Flat = 0.5, Flare = 0.6, Most = 34, -- how hard parting the sea and falling into it push, a flat side, a flared one, the hardest throw
-	Great = 1.1, GreatFrom = 1.15, -- a hull longer than this many hundred studs falls into the sea with so much more weight for every hundred more
+	Great = 0.65, GreatFrom = 1.05, GreatFull = 1.35, Longer = 0.4, Veils = { 0.5, 1.4, 3.2 }, -- a hull longer than so many hundred studs falls into the sea with so much more weight, whole from the second length, and strikes it with more of her side; of what her lip loses, the share that hangs as fine spray, its size, at least and more
 	Gap = { [0] = 5, 3.4, 2.2, 1.5 }, Points = { [0] = 8, 12, 18, 24 }, After = 1.9, Spills = { [0] = 8, 12, 20, 26 }, -- the wave she throws aside: studs between two slices, bits in one, how many times the stretch she throws along it lasts; places where a deck runs off
 	Tilts = 0.3, Uneven = 0.28, -- so much deeper on one side (in beams) counts as leaning hard; how much more that side throws
+	Over = 24, -- thrown harder than this, some of it comes down on her own deck
 	Laps = 0.8, Pile = 0.012, PileMost = 6, Broad = 10, Off = 3, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
 	Froth = 0.05, Drags = 0.55, -- how much rubbing at the planks foams, how it is shoved aside
 	Rings = 1.1, Again = 0.35, Bits = 3, Crumbs = 1.3, -- a bit that strikes the sea: the ring it raises, how often it splashes once more
 	Blade = { 2.6, 0.7 }, -- an oar's blade: how wide it foams, how much
 	Lands = 0.42, Mark = 4, Slides = 0.45, -- a bit of water coming down: its foam, how wide, share of its way it goes on
 	Rail = 0.04, Aboard = 0.005, Drain = 3.6, Runs = { 0.28, 0.8, 3.5 }, -- bulwark over the deck in beams, water a bit brings on deck, seconds until a flooded deck is dry, where along her it runs off and every how many places there is a gap
+}
+
+-- Green water on deck (DeckWash). Studs, seconds.
+ShipConfig.Deck = {
+	Shortest = 70, -- a smaller hull shakes it off before anyone sees it run
+	Rows = { [0] = 10, 14, 22, 32 }, Across = { [0] = 8, 8, 9, 11 }, -- by quality: places along her deck and across it (8 at least)
+	Fills = 7, Most = 5, Rush = 20, -- how soon it stands as high as the sea outside, the deepest it stands (for 100 studs of hull), how fast it comes aft
+	Fall = 40, Rubs = 0.5, Fastest = 55, -- studs/s2 down the slope of her deck, 1/s it is held by planks and gear, studs/s
+	Drains = 2.6, Leans = 5, Clears = 5, -- seconds until most has run out, how much sooner when she leans, until its foam is gone
+	Pours = 0.16, Poured = 1.6, -- how much of what is thrown over the rail stays, and the deepest that alone makes it
+	Tips = 0.5, Rough = 0.45, Awash = 1.2, -- share of her lean at which it heaps up, how uneven it runs, depth from which it hides the planks
 }
 
 -- The strip of finer sea round a hull (ShipSkirt). Studs from the planks outwards (inside them below zero), by quality.

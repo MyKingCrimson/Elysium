@@ -24,7 +24,7 @@ local function sail(id, kind, secs, level, sailSet)
 					if x ~= x or y ~= y or z ~= z or m < 0 or m > 1.001 or v.much[k] > 1.001 then bad += 1 end
 					far = math.max(far, (x - s.x) ^ 2 + (z - s.z) ^ 2)
 				end
-				for k = 1, #v.h do top = math.max(top, v.h[k]) end
+				for k = 1, v.h and #v.h or 0 do top = math.max(top, v.h[k]) end
 			end
 			local ok = skirt:lay(s, function(x, z) return sea.height(x, z, s.t), x, z, 0.2, 0.4, 0.4 end, function(x, z) return (w.window:rise(x, z)) end)
 			if not ok then bad += 1 end
@@ -48,7 +48,7 @@ do
 	r.s.y += 200
 	for _ = 1, 5 / DT do r.w:step(r.s, function(x, z) return 0, x, z end, DT) end
 	local left = 0
-	for _, v in r.w.waves do for _, h in v.h do left = math.max(left, h) end end
+	for _, v in r.w.waves do for _, h in v.h or {} do left = math.max(left, h) end end
 	check("thrown water is down again within five seconds", left < 0.2, ("%.2f studs left"):format(left))
 end
 for level = 0, 3 do

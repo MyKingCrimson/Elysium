@@ -108,9 +108,11 @@ module.exports={
  E.wet_cutter=go('one_cutter',[-84,11,-46,10],[12,0],30,[3.292,101,-16657,2065],{...STORM,hull:{...E.one_cutter.hull,low:2.8}});
  E.wet_cog=go('one_cog',[-96,14,56,14],[14,0],20,[2.506,49,-14992,1686],STORM);
  E.wet_longship=go('one_longship',[-104,12,-54,9],[16,0],24,[3.292,48.2,-15043,1821],STORM);
- E.wet_jaeger=go('one_jaeger',[-160,20,-84,22],[24,0],26,[3.292,48.2,-15043,1821],STORM);E.wet_whiteoak=go('one_whiteoak',[-130,18,-72,18],[20,0],22,[3.292,48.2,-15043,1821],STORM);E.wet_ironside=go('one_ironside',[-140,18,-74,20],[24,0],20,[3.292,48.2,-15043,1821],STORM);
+ E.wet_jaeger=go('one_jaeger',[-185,48,-150,14],[20,0],26,[2.899,78.8,-15826,1550],STORM);E.wet_whiteoak=go('one_whiteoak',[-150,40,-125,10],[14,0],24,[2.506,72.4,-15474,1330],STORM);E.wet_ironside=go('one_ironside',[-165,42,-140,10],[20,0],24,[2.506,72.5,-15476,1329],STORM);
  // the same from the captain's own place (ShipCamera)
  E.wet_wheel=go('see_longship',E.see_longship.helm,E.see_longship.at,24,[3.292,48.2,-15043,1821],{...STORM,az:75,el:44},{fov:70});E.wet_wheel.stick=.75;
+ // the same seas from the wheel of each great hull
+ for(const [k,m] of [['jaeger',[2.899,78.8,-15826,1550]],['whiteoak',[2.506,72.4,-15474,1330]],['ironside',[2.506,72.5,-15476,1329]]]){const f='see_'+k,q='wheel_'+k;E[q]=go(f,E[f].helm,E[f].at,k=='jaeger'?26:24,m,STORM,{fov:70});E[q].stick=.75;E['deck_'+k]={...E[q],helm:[-70,78,-46,6],at:[30,0],stick:.9,fov:60}}
  // the longship alone, her bow close by (30 pictures a second, a second of it four times slower), and from the captain's place
  const fine={n:120,c:6.4/3,gl:null,g:{}};
  E.wash_bow={...go('one_longship',[-74,20,-52,1],[38,0],24,[3.292,48.2,-15043,1821],STORM,{lead:3.4,fov:56}),...fine,pace:[4,1,62,182]};

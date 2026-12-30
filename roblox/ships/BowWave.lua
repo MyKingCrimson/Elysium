@@ -11,7 +11,7 @@ local C = {
 	Fall = 31, -- studs/s2
 	Near = 0.55, Grows = 1.1, More = 6, -- studs between the first two bits of a slice, each next one so many times farther; corners more than bits
 	Reach = 3.4, Quick = 22, -- how far into the water her push is felt; how soon the water follows it
-	Up = 0.95, Out = 0.62, Lets = 10, -- the way it is thrown; so high over the sea it is free of her
+	Up = 0.95, Out = 0.62, Lets = 10, Hard = { 18, 12 }, Wide = 0.5, Tall = 0.35, Beaten = 0.55, Heavier = { 0.8, 1.2 }, -- the way it is thrown; so high over the sea it is free of her; a push harder than the first throws it as much higher for every so many studs/s more, wider and taller, and beats it white; how much sooner a heavy hull's water falls and tears
 	Clings = 3, Sides = 7, -- how strongly water keeps up with the water next to it, across and along
 	Drag = 0.12, Rest = 2.6, -- of the air; how soon water that lies on the sea again loses its way
 	Hits = 5, Back = 0.2, Keeps = 0.45, -- falling faster than this it splashes; the share it bounces, the share of its way it keeps
@@ -69,7 +69,8 @@ function BowWave.new(slices: number, points: number, gap: number, size: number)
 		-- every slice: where it stands, which way is out, where the plank is; every bit in it: how far out, how high over the sea, its speeds
 		ox = zeros(slices), oz = zeros(slices), dx = zeros(slices), dz = zeros(slices), at = zeros(slices), hold = table.create(slices, false), base = zeros(many),
 		e = zeros(many), h = zeros(many), ve = zeros(many), vh = zeros(many), high = zeros(slices),
-		seed = 0, low = 0, newest = 0, born = 0, live = 0,
+		seed = 0, low = 0, heavy = 0, -- heavy: over 0 for a hull whose blows count for more
+		 newest = 0, born = 0, live = 0,
 	}, BowWave)
 end
 
@@ -135,6 +136,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 	local fade = exp(-dt / (C.Lasts * slow))
 	local reach, lets = C.Reach * size, C.Lets * size
 	local low = self.low
+	local fall, tears = C.Fall * (1 + C.Heavier[1] * self.heavy), 1 + C.Heavier[2] * self.heavy
 	local cling, sides = min(C.Clings / slow * dt, 0.4), min(C.Sides / slow * dt, 0.4)
 	local air, rest = exp(-C.Drag / slow * dt), exp(-C.Rest / slow * dt)
 	for back = 0, self.live - 1 do
@@ -161,6 +163,9 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 		local next_ = back > 0 and (s % self.slices) * n or row
 		local wild = 1 + C.Ripples * noise((self.born - back) * self.gap / size * 0.12, 3.7, 0) * 2 + C.Ripples * noise((self.born - back) * self.gap / size * 0.31, 9.1, 0)
 		push *= wild
+		local hard = max(push / slow - C.Hard[1], 0) / C.Hard[2] * self.heavy
+		local lets, wide = lets * (1 + hard), C.Out + C.Wide * min(hard, 1.5)
+		local tall, beaten = C.Up + C.Tall * min(hard, 1.5), C.Beaten * min(hard, 1.5)
 		local tongue = noise((self.born - back) * self.gap / size * 0.21, 41.3, self.seed) * 1.6 + noise((self.born - back) * self.gap / size * 0.55, 77.1, self.seed) * 0.9
 		for i = 1, n do
 			local o = row + i
@@ -180,10 +185,13 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 				if push > 0 and h < lets then
 					local felt = exp(-d / reach) * (1 - h / lets)
 					local k = min(C.Quick / slow * dt, 1)
-					local up, out = push * C.Up * (1 - C.Leans * low) * felt, max(push * C.Out * (1 + 1.6 * C.Leans * low), moved) * felt
+					local up, out = push * tall * (1 - C.Leans * low) * felt, max(push * wide * (1 + 1.6 * C.Leans * low), moved) * felt
 					-- the first water out, which becomes the lip, goes in tongues
 					local t = 1 + C.Tongues * tongue * smooth((VV[o] + 2 * size) / (3 * size))
 					up, out = up * t, out * t
+					if beaten > 0 and felt > 0.2 then
+						F[o] = max(F[o], min(beaten * wild * (0.6 + 0.8 * t * felt), 0.95))
+					end
 					if vh < up then
 						vh += (up - vh) * k
 					end
@@ -193,7 +201,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 				end
 			end
 			if h > 0 or vh > 0 then
-				vh = vh * air - C.Fall * dt
+				vh = vh * air - fall * dt
 				h += vh * dt
 				ve *= air
 				if h <= 0 then
@@ -231,7 +239,7 @@ function BowWave.step(self: any, dt: number, sea: Sea, touch: Touch, struck: Str
 			self.base[row + i] = a * (1 - t) * (1 - 2 * t) + 4 * b * t * (1 - t) + c * t * (2 * t - 1)
 		end
 		if top > 1.6 * size or self.high[s] > 0 then
-			self.high[s] += dt -- since it stood up; the longer in the air, the more it is torn
+			self.high[s] += dt * tears -- since it stood up; the longer in the air, the more it is torn
 		end
 	end
 end
