@@ -111,7 +111,7 @@ do
 		o.hold = carryClass
 		o.load = self.load o.carry, o.build, o.parkour, o.lean = wantCarry and carryClass or nil, self.build, self.parkour, self.lean
 		if CLIPS.blendApply then self:compose(dt, src, roll, yaw, cdrop, full, attacking, relaxed, wantCarry, carryClass) else
-		local pose, drop, weights = LOCO.update(self.loco, dt, self.root, self.grounded, o)
+		local pose, drop, weights = LOCO.update(self.loco, dt, self.frame or self.root, self.grounded, o)
 		local shown
 		if CLIPS.blendApply then
 			shown, roll, yaw, cdrop = CLIPS.blendApply(self, src, roll, yaw, cdrop, t)
@@ -184,7 +184,7 @@ do
 		local lw = self.legW or 0
 		o.baseR, o.baseYaw, o.sink, o.feet = shown.R, yaw, cdrop, set and set.Feet and set.Feet[self.stance]
 		o.guard, o.quiet, o.upper = self.stance ~= "Idle" and set ~= nil, math.max(lw, self.fullW), attacking and 0.35 or 1
-		local pose, drop, weights = LOCO.update(self.loco, dt, self.root, self.grounded, o)
+		local pose, drop, weights = LOCO.update(self.loco, dt, self.frame or self.root, self.grounded, o)
 		local want = full and 1 or self.clip and 1 - 0.75 * math.max(weights.move, weights.air * 0.3) or 0
 		lw += (want - lw) * (1 - math.exp(-16 * dt))
 		if math.abs(want - lw) < 0.01 then lw = want end

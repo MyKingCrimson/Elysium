@@ -271,19 +271,14 @@ function A.turnToward(from, to, dt)
 	return angle > most and from:Lerp(to, most / angle) or to
 end
 
--- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
--- left hand on the equipped weapon's shaft. `grip` is {min, max}: how far along
--- the shaft from the right hand the left hand may hold (+ towards the head).
--- Within that range the hand slides to the spot nearest a comfortable reach
--- in front of the body, the way a spear slides through the front hand on a
--- thrust. Uses last frame's part positions.
-function A.leftArmIK(char, gripRange)
+-- Two-bone IK: the shoulder and elbow Transforms that put a hand on `target` (world), the elbow where the pose has it.
+-- torsoCF: where the chest is, if that is known better than from the last picture.
+function A.armTo(char, right, target, torsoCF)
 	local torso = char:FindFirstChild("UpperTorso")
-	local ua, la, hand = char:FindFirstChild("LeftUpperArm"), char:FindFirstChild("LeftLowerArm"), char:FindFirstChild("LeftHand")
-	local weapon = char:FindFirstChild("EquippedWeapon")
-	local grip = weapon and weapon.PrimaryPart
-	if not (torso and ua and la and hand and grip) then return end
-	local ls, le, lw = ua:FindFirstChild("LeftShoulder"), la:FindFirstChild("LeftElbow"), hand:FindFirstChild("LeftWrist")
+	local side = right and "Right" or "Left"
+	local ua, la, hand = char:FindFirstChild(side .. "UpperArm"), char:FindFirstChild(side .. "LowerArm"), char:FindFirstChild(side .. "Hand")
+	if not (torso and ua and la and hand) then return end
+	local ls, le, lw = ua:FindFirstChild(side .. "Shoulder"), la:FindFirstChild(side .. "Elbow"), hand:FindFirstChild(side .. "Wrist")
 	if not (ls and le and lw) then return end
 	local _, sc0, sc1 = frames(ls)
 	local _, ec0, ec1 = frames(le)
@@ -293,11 +288,8 @@ function A.leftArmIK(char, gripRange)
 	local bone = ec0.Position - sc1.Position
 	-- the shoulder joint sits beside the arm, so a straight arm reaches a little less far than its bones add up to
 	local reach = math.sqrt(bone.X ^ 2 + (Vector3.new(0, bone.Y, bone.Z).Magnitude + l2) ^ 2) - 0.01
-	local tcf = torso.CFrame
+	local tcf = torsoCF or torso.CFrame
 	local s = (tcf * sc0).Position
-	local gcf = grip.CFrame
-	local rest = s + tcf.LookVector * 1.6 - tcf.UpVector * 0.6 + tcf.RightVector * 0.4
-	local target = gcf.Position + gcf.UpVector * A.leftHold(gcf.Position, gcf.UpVector, s, rest, reach * 0.94, gripRange)
 	local toT = target - s
 	if toT.Magnitude < 1e-3 then return end
 	local dir = toT.Unit
@@ -307,9 +299,9 @@ function A.leftArmIK(char, gripRange)
 	local pole = (tcf * sc0 * ls.Transform * sc1:Inverse() * ec0).Position - s
 	local n = pole - dir * pole:Dot(dir)
 	if n.Magnitude < 0.08 then
-		pole = tcf:VectorToWorldSpace(Vector3.new(-0.6, -1, 0.2))
+		pole = tcf:VectorToWorldSpace(Vector3.new(right and 0.6 or -0.6, -1, 0.2))
 		n = pole - dir * pole:Dot(dir)
-		if n.Magnitude < 1e-3 then n = -tcf.RightVector end
+		if n.Magnitude < 1e-3 then n = right and tcf.RightVector or -tcf.RightVector end
 	end
 	n = n.Unit
 	local elbow = s + dir * cosA * l1 + n * math.sqrt(1 - cosA * cosA) * l1
@@ -340,6 +332,36 @@ function A.leftArmIK(char, gripRange)
 	local shoulderT = sc0:Inverse() * tcf:Inverse() * uaCF * sc1
 	local elbowT = ec0:Inverse() * uaCF:Inverse() * laCF * ec1
 	return shoulderT, elbowT, ls, le
+end
+
+-- Two-bone IK: returns the LeftShoulder and LeftElbow Transforms that put the
+-- left hand on the equipped weapon's shaft. `grip` is {min, max}: how far along
+-- the shaft from the right hand the left hand may hold (+ towards the head).
+-- Within that range the hand slides to the spot nearest a comfortable reach
+-- in front of the body, the way a spear slides through the front hand on a
+-- thrust. Uses last frame's part positions.
+function A.leftArmIK(char, gripRange)
+	local torso = char:FindFirstChild("UpperTorso")
+	local ua, la, hand = char:FindFirstChild("LeftUpperArm"), char:FindFirstChild("LeftLowerArm"), char:FindFirstChild("LeftHand")
+	local weapon = char:FindFirstChild("EquippedWeapon")
+	local grip = weapon and weapon.PrimaryPart
+	if not (torso and ua and la and hand and grip) then return end
+	local ls, le, lw = ua:FindFirstChild("LeftShoulder"), la:FindFirstChild("LeftElbow"), hand:FindFirstChild("LeftWrist")
+	if not (ls and le and lw) then return end
+	local _, sc0, sc1 = frames(ls)
+	local _, ec0, ec1 = frames(le)
+	local _, wc0 = frames(lw)
+	local l1 = (ec0.Position - sc1.Position).Magnitude
+	local l2 = (wc0.Position - ec1.Position).Magnitude + 0.25
+	local bone = ec0.Position - sc1.Position
+	-- the shoulder joint sits beside the arm, so a straight arm reaches a little less far than its bones add up to
+	local reach = math.sqrt(bone.X ^ 2 + (Vector3.new(0, bone.Y, bone.Z).Magnitude + l2) ^ 2) - 0.01
+	local tcf = torso.CFrame
+	local s = (tcf * sc0).Position
+	local gcf = grip.CFrame
+	local rest = s + tcf.LookVector * 1.6 - tcf.UpVector * 0.6 + tcf.RightVector * 0.4
+	local target = gcf.Position + gcf.UpVector * A.leftHold(gcf.Position, gcf.UpVector, s, rest, reach * 0.94, gripRange)
+	return A.armTo(char, false, target, tcf)
 end
 
 -- FISTS ----------------------------------------------------------------------

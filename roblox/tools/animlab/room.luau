@@ -21,7 +21,7 @@ local cam = { FieldOfView = 70, CameraType = "CameraTypeCustom", Focus = {} }
 workspace = { CurrentCamera = cam, Raycast = function(_, f, d) return sweep(f, 0.01, d) end, Spherecast = function(_, f, r, d) return sweep(f, r, d) end }
 game = { GetService = function(_, n)
 	if n == "Lighting" then return lighting elseif n == "UserInputService" then return inputs
-	elseif n == "RunService" then return { Heartbeat = { Connect = function(_, f) beat = f end }, BindToRenderStep = function(_, _, _, f) before = f end }
+	elseif n == "RunService" then return { PreSimulation = { Connect = function() end }, Heartbeat = { Connect = function(_, f) beat = f end }, BindToRenderStep = function(_, _, _, f) before = f end }
 	else return { WaitForChild = function(_, k) return { __mod = k } end } end end }
 local settings = { TravelCamera = true, ReducedMotion = false }
 local real = require

@@ -151,7 +151,18 @@ local rise0, riseV = 0, 0
 local stuck = 0 -- pictures in a row without a move although the body has speed: it pushes against something
 -- The body is shown a little aside from its root. Characters have Motor6Ds or Roblox's newer AnimationConstraints (the
 -- default since 2026), so the ways to do it are tried in turn until the hips really follow; if none does, the view stays bare too.
-local WAYS = { "C0", "Attachment", "Transform", "none" }
+-- Root: the whole figure goes aside for the picture alone and is back in its place before the next physics step, so speed, hits and
+-- the server never see it (Dec 24 in Studio: today's joints obey neither an attachment nor a pose set this late in the frame)
+local WAYS = { "C0", "Attachment", "Transform", "Root", "none" }
+local rootAside, rootTrue, rootShown = nil :: BasePart?, CFrame.identity, CFrame.identity
+local function rootBack()
+	local r = rootAside
+	if not r then return end
+	rootAside = nil
+	if not r.Parent then return end
+	local at = r.CFrame
+	r.CFrame = if at == rootShown then rootTrue else at + (rootTrue.Position - rootShown.Position) -- (moved by someone since: their word counts)
+end
 local hips, hipsOf, low = nil :: any, nil :: Model?, nil :: BasePart?
 local hipsRest, hipsSet = CFrame.identity, nil :: CFrame?
 local way, wayTried, wayWorked, wayKept = 1, 0, 0, false
@@ -188,6 +199,27 @@ local function showBody(char: Model, root: BasePart, by: Vector3): boolean
 	end
 	if WAYS[way] == "none" then return false end
 	local still = by.Magnitude < 0.004
+	if WAYS[way] == "Root" then
+		rootBack()
+		if still then return true end
+		local before = (low :: BasePart).Position
+		rootAside, rootTrue = root, root.CFrame
+		root.CFrame = rootTrue + by
+		rootShown = root.CFrame
+		if not wayKept and by.Magnitude > 0.03 then
+			wayTried += 1
+			if ((low :: BasePart).Position - before - by).Magnitude < by.Magnitude * 0.3 then wayWorked += 1 end
+			if wayTried >= 6 then
+				wayKept = wayWorked >= 4
+				if not wayKept then
+					rootBack()
+					nextWay(char, root, way + 1)
+					return false
+				end
+			end
+		end
+		return true
+	end
 	if still and not hipsSet then return true end
 	-- whoever else sets the joint's rest wins; the pose of an animated joint is new every frame anyway
 	local now = readHips()
@@ -278,6 +310,7 @@ local place
 function TravelCam.step(dt: number, char: Model, root: BasePart, hum: Humanoid)
 	local cam = workspace.CurrentCamera
 	if not cam then return end
+	rootBack() -- (normally long done)
 	place(dt, char, root, hum)
 	steady(math.clamp(dt, 1e-3, 0.1), cam, char, root, hum)
 end
@@ -435,6 +468,7 @@ function TravelCam.Start()
 			or (i.UserInputType == Enum.UserInputType.MouseMovement and UserInputService.MouseBehavior ~= Enum.MouseBehavior.Default)
 		if steering and i.Delta.Magnitude > 0.2 then lastTouch = os.clock() end
 	end)
+	RunService.PreSimulation:Connect(rootBack)
 	-- sprint, gallop and landing read the lens between frames: they must find their own value, never ours
 	RunService.Heartbeat:Connect(function()
 		local cam = workspace.CurrentCamera

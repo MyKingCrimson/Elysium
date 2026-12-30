@@ -44,6 +44,7 @@ export type Frame = {
 	aim: number, -- 0 free .. 1 the hips stay exactly under the aim
 	own: number, -- 0..1 how much of the body this layer has
 	ground: ((x: number, z: number, y: number) -> (number?, Vector3?))?, -- how much higher a body would stand there
+	tilts: boolean?, -- the ground itself moves (a deck): it is looked at anew every frame
 	onFoot: ((side: number, x: number, z: number, y: number, kind: string, strength: number) -> ())?,
 }
 -- The stride's wish for both feet, filled by Locomotion.
@@ -352,6 +353,7 @@ function Footwork.feet(s: State, dt: number, f: Frame, g: Gait)
 		end
 		local k = 1 - math.exp(-(if ft.down then 30 else 16) * dt)
 		ft.load += ((if ft.down then 1 else 0) - ft.load) * k
+		if f.tilts then sample(ft, f, ft.x, ft.z) end
 		if not f.ground then ft.floorTo = f.y ft.floor = f.y end
 		ft.floor += (ft.floorTo - ft.floor) * k
 		ft.ground = math.clamp((ft.floor - f.y) / sc, -FC.GroundDown - 0.3, FC.GroundUp + 0.3)

@@ -620,6 +620,8 @@ function L.update(st, dt, root, grounded, opts)
 	fr.grounded, fr.dashing = grounded, dashing or full_.parkour ~= nil
 	fr.aim = math.max(quiet, full_.guard and 1 or 0)
 	fr.ground, fr.onFoot = full_.ground, onFoot
+	local deck = full_.deck -- a moving deck underfoot (DeckLegs): balance, brace, slide
+	fr.tilts = deck ~= nil
 	FOOT.weight(fw, dt, fr)
 	local WT = LC.Weight
 
@@ -686,6 +688,7 @@ function L.update(st, dt, root, grounded, opts)
 	-- a quicker cadence means a shorter stride at the same speed, and the other way round;
 	-- small steps when creeping, sideways and backwards
 	local short = lerp(1, SF.stride, sa * sa) * lerp(1, BP.stride, back) * lerp(0.5, 1, smooth(st.speed / LC.Gaits.walk.speed))
+	if deck then short *= deck.short end
 	local len = g.stride / cadMul * short
 	local contact = math.min(len * g.duty, LC.MaxContact * lerp(1, 0.62, sa * sa))
 	local duty = contact / len
@@ -743,6 +746,16 @@ function L.update(st, dt, root, grounded, opts)
 	swayX += math.clamp((fw.shiftX * fr.rx + fw.shiftZ * fr.rz) / scale, -most, most) * free
 	swayZ += math.clamp((fw.shiftX * fr.bx + fw.shiftZ * fr.bz) / scale, -most, most) * free
 
+	if deck then
+		-- hips first, chest after them; the neck keeps the eyes on the horizon
+		local on = (1 - st.air) * (1 - dw)
+		add(pose, "R", deck.tiltF * 0.45, 0, -deck.tiltR * 0.45, on)
+		add(pose, "W", deck.tiltF * 0.55, 0, -deck.tiltR * 0.55, on)
+		swayX += deck.hipX / scale * on
+		swayZ += deck.hipZ / scale * on
+		sink += deck.sink * on
+	end
+
 	-- arms: opposite arm and leg, a beat behind them; elbows fold as the pace rises -------
 	local sw = carry and carry.swing or NONE
 	local rArm = (armed == "none" and 1 or (carry and sw[1] or 0.25))
@@ -756,6 +769,14 @@ function L.update(st, dt, root, grounded, opts)
 	add(pose, "LS", armAmp * aR - LC.ArmBack * run * wa, 0, -(6 - 5 * math.max(0, aR) * run) * wa, lArm)
 	add(pose, "RE", elbow - 8 * eR * wa, 0, 0, rArm)
 	add(pose, "LE", elbow + 8 * eR * wa, 0, 0, lArm)
+	if deck then
+		-- out to both sides for balance, the one over the low side higher; a catching step flings the other one up
+		local out, hi, fl = deck.arms, deck.high, deck.fling
+		add(pose, "RS", 10 * out - 8 * deck.crouch, 0, 38 * out + 26 * hi * out - 42 * math.min(0, fl) + 14 * math.max(0, fl), rArm)
+		add(pose, "LS", 10 * out - 8 * deck.crouch, 0, -(38 * out - 26 * hi * out + 42 * math.max(0, fl) - 14 * math.min(0, fl)), lArm)
+		add(pose, "RE", 26 * out + 30 * deck.crouch, 0, 0, rArm)
+		add(pose, "LE", 26 * out + 30 * deck.crouch, 0, 0, lArm)
+	end
 	-- they are the last to hear of a start or a stop
 	local tuck = pushF * pushF / WT.LeanMost
 	add(pose, "RS", -pushF * 1.3, 0, tuck * 0.5, rArm)
@@ -795,7 +816,7 @@ function L.update(st, dt, root, grounded, opts)
 	end
 	-- a small gesture now and then, never twice the same
 	local stepR, stepL = 0, 0
-	if idle > 0.95 and not full_.guard and fw.R.step < 0 and fw.L.step < 0 then
+	if idle > 0.95 and not full_.guard and not (deck and deck.rough > 0.2) and fw.R.step < 0 and fw.L.step < 0 then
 		if not st.nextGesture then st.nextGesture = st.time + lerp(ID.every[1], ID.every[2], math.random()) end
 		if not st.gesture and st.time >= st.nextGesture then
 			local n = math.random(1, #GESTURES - 1)
@@ -1009,9 +1030,18 @@ function L.update(st, dt, root, grounded, opts)
 			-- a run comes in under the middle
 			up *= 1 - 0.6 * math.clamp(dip, 0, 1) -- (low hips leave the swinging foot less room)
 			local half = lerp(0.48, 0.4, run) * sg
+			if deck then half += deck.wide * 0.7 * sg end
 			wish.x, wish.z, wish.up, wish.toe, wish.u, wish.ahead = half * cy + alongX * ahead, -half * sy + alongZ * ahead, up, toe, u, ahead
 			wish.homeX, wish.homeZ = home[1] + wide * sg, home[2] + (sg > 0 and -0.5 or 0.42) * split
 			wish.homeUp = sg > 0 and stepR or stepL
+			if deck then
+				-- the foot on the side of the fall goes furthest; sliding, one leads down the deck and one trails
+				local lead = (math.abs(deck.splitX) > 0.2 and (deck.splitX > 0 and 1 or -1) or 1) * sg
+				wish.homeX += deck.wide * sg + deck.stepX * (deck.stepX * sg > 0 and 1 or 0.55) + deck.splitX * lead
+				wish.homeZ += deck.stepZ + deck.splitZ * lead
+				wish.x += deck.stepX * 0.6
+				wish.z += deck.stepZ * 0.4
+			end
 		end
 		if grounded then
 			fr.point, fr.face = fr.yaw + open + math.rad(base), fr.yaw + math.rad(base)
@@ -1051,6 +1081,7 @@ function L.update(st, dt, root, grounded, opts)
 			end
 			local away = math.clamp(wrapDeg(math.deg(turn) - r[2] * up_ - base), -LC.Feet.Turn, LC.Feet.Turn)
 			plant(pose, side, x, z, rise, tilt, pel, swayX, py, swayZ, own, spots and 0 or away, spots and 1 or ft.load)
+			if deck then pose[side .. "A"][3] += math.deg(math.atan(deck.sideR)) * own * (1 - math.clamp(ft.up * 2, 0, 1)) end -- the sole lies on the slanting plank
 		end
 	end
 	if rising and full > 0.01 then
