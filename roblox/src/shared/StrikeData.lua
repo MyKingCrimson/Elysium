@@ -55,6 +55,13 @@ local StrikeData = {
 		StormRing = 0, -- [storm_ring.png] shock ring
 		StormBurst = 0, -- [storm_burst.png] 4x4 flipbook, a star of lightning
 		StormSmoke = 0, -- [storm_smoke.png] 4x4 flipbook, one billow in light and shade
+		-- The heavy fire strike, made by roblox/models/strikefx/fire_textures.py (out/heavy), all in their own colours. While one is 0 the fire keeps its combo look.
+		FireTongue = 0, -- [fire_tongue.png] 8x8 flipbook, one lick that is torn off upward
+		FireBurst = 0, -- [fire_burst.png] 8x8 flipbook, a blaze that opens and is eaten from inside
+		FireBand = 0, -- [fire_band.png] flames dragged behind the blade, tiles along it
+		FireRim = 0, -- [fire_rim.png] the burning edge on the ground
+		FireChar = 0, -- [fire_char.png] burnt ground inside it
+		FireVeins = 0, -- [fire_veins.png] embers in its cracks
 		BreathFrostCloud = 0, -- [breath_frost_cloud.png] 8x8 flipbook of curling fog, for a creature's cold breath (BreathData)
 	},
 

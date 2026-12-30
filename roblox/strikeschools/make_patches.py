@@ -14,7 +14,9 @@ mp = importlib.util.module_from_spec(spec); spec.loader.exec_module(mp)
 NEW = [
     ('ReplicatedStorage.SwingWay', 'ModuleScript', 'roblox/combat/SwingWay.lua'),
     ('ReplicatedStorage.StrikeComboData', 'ModuleScript', 'roblox/src/shared/StrikeComboData.lua'),
+    ('ReplicatedStorage.StrikeHeavy', 'ModuleScript', 'roblox/src/shared/StrikeHeavy.lua'),
     ('ReplicatedStorage.StrikeStorm', 'ModuleScript', 'roblox/src/shared/StrikeStorm.lua'),
+    ('ReplicatedStorage.StrikeFire', 'ModuleScript', 'roblox/src/shared/StrikeFire.lua'),
     ('ReplicatedStorage.StrikeCombos', 'ModuleScript', 'roblox/src/shared/StrikeCombos.lua'),
     ('ReplicatedStorage.StrikeData', 'ModuleScript', 'roblox/src/shared/StrikeData.lua'),
     ('ReplicatedStorage.StrikeSchools', 'ModuleScript', 'roblox/src/shared/StrikeSchools.lua'),

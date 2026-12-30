@@ -42,6 +42,9 @@ C.__index = function(a, k)
 		return cf(vec(-c.Position:Dot(x), -c.Position:Dot(y), -c.Position:Dot(z)), vec(x.X, y.X, z.X), vec(x.Y, y.Y, z.Y), vec(x.Z, y.Z, z.Z))
 	end end
 	if k == "PointToObjectSpace" then return function(c, v) return c:Inverse() * v end end
+	if k == "PointToWorldSpace" then return function(c, v) return c * v end end
+	if k == "VectorToObjectSpace" then return function(c, v) local i = c:Inverse() return i * v - i.Position end end
+	if k == "VectorToWorldSpace" then return function(c, v) return c * v - c.Position end end
 	if k == "ToObjectSpace" then return function(c, d) return c:Inverse() * d end end
 	return nil
 end
@@ -182,6 +185,7 @@ I.__index = function(self, k)
 	if k == "WorldPosition" then return if self.d.follow then self.d.follow() else self.d.WorldPosition or vec() end
 	if k == "Position" and self:IsA("BasePart") then return self.d.CFrame.Position end
 	if k == "Destroying" then self.d.Destroying = self.d.Destroying or signal() end
+	if k == "AssemblyLinearVelocity" then return self.d[k] or vec() end
 	return self.d[k]
 end
 local UNIT = { Transparency = true, LightEmission = true }

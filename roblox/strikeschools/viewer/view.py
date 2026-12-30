@@ -74,7 +74,7 @@ json.dump(skins, open(os.path.join(SCENE, 'splashes.json'), 'w'))
 T = os.path.join(HERE, '..', 'test'); SRC = os.path.join(RB, 'src', 'shared')
 parts = ['local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local env = setmetatable(M.env, { __index = getfenv() })', 'local storage = M.service("ReplicatedStorage")', 'local loaded, sources = {}, {}',
   'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end']
-for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeStorm', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
+for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeCombos', 'StrikeSchools', 'StrikeFX'):
     parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(source(name))))
 if o.move: parts.append('do local m = M.new("ModuleScript") m.Name = "SwingWay" m.Parent = storage end sources.SwingWay = %s' % quote(WAY))
 eye = {'': (-3, 6.6, 14.5), 'behind': (-7.5, 5.2, 3.2), 'side': (4.5, 4.5, 16)}[o.view] if not blood else {'': (-2.2, 7.4, 18.5), 'behind': (-11, 7.2, 4.6), 'side': (4.5, 4.5, 16)}[o.view]

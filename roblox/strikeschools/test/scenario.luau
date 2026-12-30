@@ -46,7 +46,7 @@ local function fighter(name, at, look)
 end
 
 local LOOK = if ONLY[1] == "heavy" then "heavy" else "combo"
-if LOOK == "heavy" then ONLY[1] = "storm" end
+if LOOK == "heavy" then table.remove(ONLY, 1) end
 ws:SetAttribute(DATA.Schools.LookAttribute, LOOK) -- the new looks, also of schools that still wait for a yes
 local peakBeams, peakLights = 0, 0
 local flashes = {}

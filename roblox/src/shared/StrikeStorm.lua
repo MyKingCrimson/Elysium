@@ -1,9 +1,7 @@
 --!strict
 -- Purpose: the storm strike as a heavy one (client): a charged blade, a cut that tears a cloud open, hits that burst, and a power move that calls the sky down and leaves the ground split and smoking.
--- Dependencies: StrikeSchools lends its beams, bursts, lights and loop (through StrikeCombos.install); numbers in StrikeComboData.stormHeavy; ObjectPool; WorldTouch (optional).
+-- Dependencies: StrikeHeavy (the pieces all heavy strikes share); StrikeSchools lends its beams, bursts, lights and loop (through StrikeCombos.install); numbers in StrikeComboData.stormHeavy; ObjectPool; WorldTouch (optional).
 -- Public: element (start, feed, stop, hit), install(kit, touch), stats(), stop(). Looks only: when a hit lands and what it does is the server's.
-
-local Players = game:GetService("Players")
 
 local UP = Vector3.yAxis
 local FLAT = Vector3.new(1, 0, 1)
@@ -13,32 +11,15 @@ local WHITE = Color3.new(1, 1, 1)
 type HitInfo = { target: Model, attacker: Model?, position: Vector3, blow: Vector3, strength: number, finisher: boolean, bright: boolean }
 type Ends = () -> (Vector3?, Vector3?)
 
+local StrikeHeavy = require((script.Parent :: Instance):WaitForChild("StrikeHeavy")) :: any
+local lerp, between, unit, around, aside = StrikeHeavy.lerp, StrikeHeavy.between, StrikeHeavy.unit, StrikeHeavy.around, StrikeHeavy.aside
+local onGround, limbOf, shed, sprinkle = StrikeHeavy.onGround, StrikeHeavy.limbOf, StrikeHeavy.shed, StrikeHeavy.sprinkle
+local after, gash, aged, cutOf = StrikeHeavy.after, StrikeHeavy.gash, StrikeHeavy.aged, StrikeHeavy.cutOf
+local shades, grade, share = StrikeHeavy.shades, StrikeHeavy.grade, StrikeHeavy.share
+
 local StrikeStorm = {}
 local kit: any
 local help: any -- StrikeCombos' own helpers: groundUnder, onSlope, touch, bulk, isBig
-
-local function lerp(a: number, b: number, t: number): number
-	return a + (b - a) * t
-end
-
-local function between(range: { number }): number
-	return lerp(range[1], range[2], math.random())
-end
-
-local function unit(v: Vector3, other: Vector3): Vector3
-	return if v.Magnitude > 1e-3 then v.Unit else other
-end
-
-local function around(a: number): Vector3
-	return Vector3.new(math.cos(a), 0, math.sin(a))
-end
-
--- Any direction square to v.
-local function aside(v: Vector3): Vector3
-	local x = v:Cross(if math.abs(v.Y) < 0.9 then UP else Vector3.xAxis).Unit
-	local a = math.random() * 2 * math.pi
-	return x * math.cos(a) + x:Cross(v.Unit) * math.sin(a)
-end
 
 ---------------------------------------------------------------------------
 -- Pieces
@@ -85,38 +66,6 @@ local function zap(row: any, ends: Ends, look: Look): boolean
 	return true
 end
 
--- A picture lying on the ground, round its middle. size(t) = studs from the middle to its edge, or nil when it is over.
-local function onGround(picture: string, tint: Color3, emission: number, bright: number, z: number, foot: Vector3, normal: Vector3, size: (t: number) -> number?, alpha: (t: number) -> number, up: Vector3?, deep: number?, paint: ((beam: Beam, t: number) -> ())?)
-	local link = kit.takeLink(kit.image(picture), tint, emission, z, 1)
-	link.beam.Brightness = bright
-	local x = if up then -up else around(math.random() * 2 * math.pi) -- up = the way the top of the picture points
-	x = (x - normal * x:Dot(normal)).Unit
-	local y = normal:Cross(x)
-	local t0 = os.clock()
-	kit.host.run({
-		step = function(now: number): boolean
-			local t = now - t0
-			local far = size(t)
-			if not far then return false end
-			local at = foot + normal * 0.09
-			link.a0.WorldCFrame = CFrame.fromMatrix(at - x * far, x, y)
-			link.a1.WorldCFrame = CFrame.fromMatrix(at + x * far, x, y)
-			link.beam.FaceCamera = false
-			local wide = far * 2 * (deep or 1)
-			link.beam.Width0, link.beam.Width1 = wide, wide
-			if paint then paint(link.beam, t) else link.beam.Transparency = NumberSequence.new(math.clamp(alpha(t), 0, 1)) end
-			link.beam.Enabled = true
-			return true
-		end,
-		done = function() kit.giveAll({ link }) end,
-	})
-end
-
-local function limbOf(row: any, body: Model): BasePart?
-	local limb = body:FindFirstChild(row.Limbs[math.random(#row.Limbs)])
-	return if limb and limb:IsA("BasePart") then limb else kit.rootOf(body)
-end
-
 -- Lightning that crawls over a body: from one limb to another, over the outside.
 local function crawl(row: any, body: Model, look: Look)
 	local from, to = limbOf(row, body), limbOf(row, body)
@@ -126,47 +75,6 @@ local function crawl(row: any, body: Model, look: Look)
 		if not from:IsDescendantOf(workspace) or not to:IsDescendantOf(workspace) then return nil, nil end
 		return from.Position + p, to.Position + q
 	end, look)
-end
-
----------------------------------------------------------------------------
--- The screen: while the sky charges the light goes, and the bolt lands in one hard picture. One effect for all storms.
----------------------------------------------------------------------------
-local screen: ColorCorrectionEffect? = nil
-local storms: { [any]: { dark: number, hard: number, ease: number } } = {}
-
-local function grade()
-	local dark, hard, ease = 0, 0, 0
-	for _, s in storms do
-		dark, hard, ease = math.max(dark, s.dark), math.max(hard, s.hard), math.max(ease, s.ease)
-	end
-	local camera = workspace.CurrentCamera
-	if not screen and camera then
-		local made = Instance.new("ColorCorrectionEffect")
-		made.Name = "StormStrike"
-		made.Parent = camera
-		screen = made
-	end
-	local cc = screen
-	if not cc then return end
-	local G = kit.stormRow.Screen
-	local darkness, hardness = if kit.isNight() then G.DarkNight else G.Dark, if kit.isNight() then G.HardNight else G.Hard
-	cc.Enabled = dark > 0.004 or hard > 0.004 or ease > 0.004
-	cc.Brightness = darkness[1] * dark + hardness[1] * hard + G.After[1] * ease
-	cc.Contrast = darkness[2] * dark + hardness[2] * hard + G.After[2] * ease
-	cc.Saturation = math.max(-1, darkness[3] * dark + hardness[3] * hard + G.After[3] * ease)
-	cc.TintColor = WHITE:Lerp(G.Tint, math.min(1, dark + ease * 0.5))
-end
-
--- How much of it this player sees: all of it in or beside the fight, nothing from afar.
-local function share(row: any, at: Vector3, info: HitInfo): number
-	local camera = workspace.CurrentCamera
-	if not camera or kit.host.level() < row.Screen.From then return 0 end
-	-- only for the two who fight: anyone else sees the bolt, not a changed picture
-	local me = Players.LocalPlayer
-	local body = if me then me.Character else nil
-	if not body or (body ~= info.target and body ~= info.attacker) then return 0 end
-	local far = (camera.CFrame.Position - at).Magnitude
-	return 1 - math.clamp((far - row.Screen.Near) / (row.Screen.Far - row.Screen.Near), 0, 1)
 end
 
 ---------------------------------------------------------------------------
@@ -215,105 +123,6 @@ local function chargeBlade(row: any, body: Model, heat: number)
 		end,
 		done = function()
 			if blades[body] == blade then blades[body] = nil end
-		end,
-	})
-end
-
----------------------------------------------------------------------------
--- The cut: a torn band of storm cloud behind the blade with the lightning still running in it
----------------------------------------------------------------------------
-local function cloudOf(s: any)
-	local row = s.row
-	local W = row.Wake
-	local most = W.Pieces[kit.host.level()]
-	if most == 0 or not kit.claim(W) then return end
-	local tips: { Vector3 }, insides: { Vector3 }, along: { number } = {}, {}, {}
-	s.tips, s.insides, s.along = tips, insides, along
-	local start = math.random()
-	local layers: { { links: { any }, spec: any } } = {}
-	for _, spec in W.Layers do
-		if kit.host.level() < (spec.From or 0) then continue end
-		local links = {}
-		local emission = if kit.isNight() then spec.Night or spec.Emission else spec.Emission
-		for i = 1, most do links[i] = kit.takeLink(kit.image(spec.Picture), spec.Tint, emission, spec.Z, 1) end
-		table.insert(layers, { links = links, spec = spec })
-	end
-	local over: number? = nil
-	kit.host.run({
-		step = function(now: number): boolean
-			if s.done and not over then over = now end
-			local u = if over then (now - over) / W.Life else 0
-			if u >= 1 then return false end
-			local n = #tips
-			if n < 3 then return over == nil end
-			local camera = workspace.CurrentCamera
-			local eye = if camera then camera.CFrame.Position else tips[n] + UP * 100
-			local own = kit.rootOf(s.body)
-			local sight = if own then own.Position + UP * 0.6 - eye else nil
-			-- even pieces over the whole way, however many points it has
-			local total = along[n]
-			local shown = math.min(most, math.max(2, math.ceil(total / W.Piece)))
-			local at, frames, s0s = 1, {}, {}
-			for k = 0, shown do
-				local want = total * k / shown
-				while at < n - 1 and along[at + 1] < want do at += 1 end
-				local f = math.clamp((want - along[at]) / math.max(along[at + 1] - along[at], 1e-4), 0, 1)
-				frames[k + 1] = { tip = tips[at]:Lerp(tips[at + 1], f), inside = insides[at]:Lerp(insides[at + 1], f) }
-				s0s[k + 1] = want
-			end
-			-- a blade that swings back before it cuts makes a sharp corner: the band begins after it
-			local from = 0
-			for k = 2, math.floor(shown * 0.6) do
-				local x, y = frames[k].tip - frames[k - 1].tip, frames[k + 1].tip - frames[k].tip
-				if unit(x, UP):Dot(unit(y, UP)) < W.Corner then from = s0s[k] end
-			end
-			for _, layer in layers do
-				local spec = layer.spec
-				local gone = math.clamp(u / spec.Ends, 0, 1)
-				for i, link in layer.links do
-					local a, b = frames[i], frames[i + 1]
-					if not a or not b then
-						link.beam.Enabled = false
-						continue
-					end
-					local before, after = (frames[i - 1] or a).tip, (frames[i + 2] or b).tip
-					local x0, x1 = unit(b.tip - before, UP), unit(after - a.tip, UP)
-					local grown = 1 + W.Swell * u
-					local function lay(p: any, x: Vector3, s: number): (CFrame, number, number)
-						local inn = p.inside - p.tip
-						inn = unit(inn - x * inn:Dot(x), aside(x))
-						-- a level cut is seen on its edge from behind the player: the band leans a little toward the eye, its outer edge stays on the blade's path
-						local side = unit(x:Cross(eye - p.tip), inn)
-						inn = unit(inn:Lerp(if side:Dot(inn) < 0 then -side else side, W.Lean), inn)
-						-- thin where the cut began, full behind the blade
-						local full = math.clamp((s - from) / math.max(total - from, 1e-3) / 0.4, 0, 1) * math.clamp((total - s) / 0.8 + 0.35, 0, 1)
-						-- thin where it would lie over the one who cuts, as this player sees them
-						if sight then
-							local reach = p.tip + inn * 0.8 - eye
-							local f = reach:Dot(sight) / sight:Dot(sight)
-							full *= math.clamp(((reach / math.max(f, 0.1) - sight).Magnitude - W.Clear[1]) / (W.Clear[2] - W.Clear[1]), W.Clear[3], 1)
-						end
-						local wide = spec.Wide * (0.08 + 0.92 * full) * grown
-						return CFrame.fromMatrix(p.tip + inn * (wide / 2 - spec.Out * grown), x, inn), wide, full
-					end
-					local c0, w0, f0 = lay(a, x0, s0s[i])
-					local c1, w1, f1 = lay(b, x1, s0s[i + 1])
-					link.a0.WorldCFrame, link.a1.WorldCFrame = c0, c1
-					link.beam.FaceCamera = false
-					link.beam.Brightness = spec.Bright or 1
-					link.beam.Width0, link.beam.Width1 = w0, w1
-					link.beam.TextureLength = (s0s[i + 1] - s0s[i]) / W.Picture
-					link.beam:SetTextureOffset((start + s0s[i] / W.Picture) % 1)
-					local clear = 1 - (1 - spec.Alpha) * (1 - gone) ^ 1.3
-					link.beam.Transparency = NumberSequence.new(1 - (1 - clear) * f0 ^ 0.8 :: number, 1 - (1 - clear) * f1 ^ 0.8 :: number)
-					link.beam.Enabled = true
-				end
-			end
-			return true
-		end,
-		done = function()
-			for _, layer in layers do kit.giveAll(layer.links) end
-			kit.release(W)
 		end,
 	})
 end
@@ -446,22 +255,6 @@ local function sign(row: any, foot: Vector3, normal: Vector3, ahead: Vector3) --
 	end)
 end
 
--- Light that falls on the grass round a hit.
-local function shed(row: any, foot: Vector3, normal: Vector3, size: number, lives: number)
-	local G = row.Pool
-	onGround("StrikeGlow", G.Tint, if kit.isNight() then 1 else G.Emission, G.Bright, 0.02, foot, normal, function(t: number): number?
-		return if t < lives then size else nil
-	end, function(t: number): number return lerp(G.Alpha, 1, (t / lives) ^ 0.6) end)
-end
-
-local function sprinkle(row: any, name: string, foot: Vector3, count: number, out: number, up: number, size: number)
-	local turn = math.random() * 6
-	for i = 1, count do
-		local way = around(turn + 2 * math.pi * i / count)
-		kit.burst(row, { name }, foot + way * out + UP * 0.45, (way + UP * up).Unit, Vector3.zero, 1, size)
-	end
-end
-
 -- What makes it the storm: it marks them, then it answers. Every light hit leaves one splinter of lightning hanging by them, a wedge
 -- of the storm's sign, almost still; the power move sends its bolt down through all of them. A combo broken off lets them go out one by one.
 local function place(row: any, mine: Hung): Vector3
@@ -553,56 +346,12 @@ local function hang(row: any, m: Mark, root: BasePart, info: HitInfo, cut: Vecto
 	})
 end
 
--- Something that comes a moment later: every part of the blow has its own beat.
-local function after(seconds: number, call_: () -> ())
-	local t0 = os.clock()
-	kit.host.run({
-		step = function(now: number): boolean
-			if now - t0 < seconds then return true end
-			call_()
-			return false
-		end,
-		done = function() end,
-	})
-end
-
--- The contact itself: a lens of white along the cut, whole for two frames, then it closes to a line.
-local function gash(row: any, at: Vector3, along: Vector3, size: number)
-	local G = row.Gash
-	local light = kit.takeLink(kit.image("StrikeGlow"), G.Tint, G.Emission, 1.8, 1)
-	local shade = if kit.host.level() >= 1 then kit.takeLink(kit.image("StrikeGlow"), row.ShadeTint, 0, 1.5, 1) else nil
-	local t0 = os.clock()
-	kit.host.run({
-		step = function(now: number): boolean
-			local t = now - t0
-			if t >= G.Life then return false end
-			local u = math.max(0, t - G.Holds) / (G.Life - G.Holds)
-			for i, link in { light, shade } do
-				local far = along * (G.Long * size * (1 + 0.35 * u) * (if i == 1 then 1 else 1.12))
-				link.a0.WorldCFrame, link.a1.WorldCFrame = CFrame.fromMatrix(at - far, along, aside(along)), CFrame.fromMatrix(at + far, along, aside(along))
-				link.beam.FaceCamera = true
-				link.beam.CurveSize0, link.beam.CurveSize1 = 0, 0
-				link.beam.Brightness = if i == 1 then G.Bright else 1
-				local wide = G.Wide * size * (1 - u) ^ 1.6 * (if i == 1 then 1 else 1.7)
-				link.beam.Width0, link.beam.Width1 = wide, wide
-				link.beam.Transparency = NumberSequence.new(if i == 1 then 0 else 0.25 + 0.75 * u)
-				link.beam.Enabled = true
-			end
-			return true
-		end,
-		done = function() kit.giveAll(if shade then { light, shade } else { light }) end,
-	})
-end
-
-local cuts: { [Model]: Vector3 } = setmetatable({}, { __mode = "k" }) :: any -- the way each blade was going last
-
 local function lightHit(row: any, info: HitInfo, root: BasePart, m: Mark)
 	local q = kit.host.level()
 	local n = math.min(m.hits, 3)
 	local at = info.position
 	local size = row.HitSize[n]
-	local cut = if info.attacker then cuts[info.attacker] else nil
-	local along = if cut then unit(cut - info.blow * cut:Dot(info.blow), aside(info.blow)) else aside(info.blow)
+	local cut, along = cutOf(info)
 	-- one bold white shape along the cut for a moment, then it tears open
 	gash(row, at, along, size)
 	kit.burst(row, { "StarDark", "Star" }, at, along, Vector3.zero, 1, size)
@@ -644,19 +393,6 @@ end
 ---------------------------------------------------------------------------
 -- The power move
 ---------------------------------------------------------------------------
--- Where a picture is in its life: keys are {seconds, share of its width, transparency}. Nil when it is over.
-local function aged(keys: { { number } }, t: number): (number?, number)
-	if t < keys[1][1] then return 0, 1 end
-	for i = 2, #keys do
-		local a, b = keys[i - 1], keys[i]
-		if t < b[1] then
-			local u = (t - a[1]) / (b[1] - a[1])
-			return lerp(a[2], b[2], u), lerp(a[3], b[3], u)
-		end
-	end
-	return nil, 1
-end
-
 type Leg = { from: Vector3, to: Vector3, starts: number, w0: number, w1: number, older: number, crowd: number? }
 
 -- The bolt: down from the cloud to the first bend, then one prong through every mark into the ground (Hadad's fork when there are three).
@@ -883,7 +619,7 @@ local function land(row: any, info: HitInfo, m: Mark, s: any, feet: { Vector3 })
 			return since < G.Back + 0.02
 		end,
 		done = function()
-			storms[s] = nil
+			shades[s] = nil
 			grade()
 			kit.release(row)
 		end,
@@ -897,12 +633,12 @@ local function call(row: any, info: HitInfo, root: BasePart, m: Mark)
 	end
 	local q = kit.host.level()
 	local P = row.Power
-	local s = { dark = 0, hard = 0, ease = 0 }
-	storms[s] = s
+	local s = { dark = 0, hard = 0, ease = 0, look = row.Screen }
+	shades[s] = s
 	local t0 = os.clock()
 	local seen = share(row, m.foot, info)
 	-- the blow itself, small: the sky's answer is the loud one
-	local cut = if info.attacker then cuts[info.attacker] else nil
+	local cut = cutOf(info)
 	kit.burst(row, { "StarDark", "Star" }, info.position, if cut then unit(cut, UP) else aside(info.blow), Vector3.zero, 1, 0.8)
 	kit.burst(row, { "Splinter" }, info.position, unit(info.blow + UP * 0.25, UP), Vector3.zero, 0.6, 1)
 	help.touch("Charge", m.foot, { Size = row.TouchSize[1], Strength = 1, Seconds = P.Wait })
@@ -976,17 +712,14 @@ end
 ---------------------------------------------------------------------------
 StrikeStorm.element = {
 	start = function(s: any)
-		kit.stormRow = s.row
 		chargeBlade(s.row, s.body, math.min(1, 0.35 + s.strength * 0.6))
-		cloudOf(s)
+		StrikeHeavy.band(s)
 	end,
 	feed = function(s: any, at: Vector3, base: Vector3)
+		local before = StrikeHeavy.feed(s, at, base)
 		local tips = s.tips
-		if not tips then return end
-		local n = #tips
-		s.along[n + 1] = if n > 0 then s.along[n] + (at - tips[n]).Magnitude else 0
-		tips[n + 1], s.insides[n + 1] = at, base
-		if n > 0 and (at - tips[n]).Magnitude > 0.05 then cuts[s.body] = (at - tips[n]).Unit end
+		if not before then return end
+		local n = #tips - 1
 		-- tendrils leap off the outside of the cut
 		local row = s.row
 		local T = row.Tendrils
@@ -1005,7 +738,6 @@ StrikeStorm.element = {
 	hit = function(_: any, row: any, info: HitInfo)
 		local root = kit.rootOf(info.target)
 		if not root then return end
-		kit.stormRow = row
 		local now = os.clock()
 		local foot, normal = help.groundUnder(root.Position, if info.attacker then { info.target, info.attacker } else { info.target })
 		local big = help.isBig(row, info)
@@ -1041,10 +773,8 @@ end
 function StrikeStorm.stop()
 	if pool then pool:destroy() end
 	pool = nil
-	if screen then screen:Destroy() end
-	screen = nil
 	arcs, stonesOut = 0, 0
-	for _, t in { marks, blades, storms, cuts } :: { any } do table.clear(t) end
+	for _, t in { marks, blades } :: { any } do table.clear(t) end
 end
 
 return StrikeStorm

@@ -27,7 +27,7 @@ chunk = lambda name, *p: 'setfenv(assert(loadstring(%s, "=%s")), env)' % (quote(
 parts = ['math.randomseed(5) local M = (function()\n' + read(T, 'mock.luau') + '\nend)()', 'local env = setmetatable(M.env, { __index = getfenv() })', 'local storage = M.service("ReplicatedStorage")', 'local loaded, sources = {}, {}',
   'env.require = function(m) local n = m.Name if loaded[n] == nil then local f = assert(loadstring(sources[n], "=" .. n)) local e = setmetatable({ script = m }, { __index = env }) loaded[n] = setfenv(f, e)() end return loaded[n] end',
   'local get = function(n) return env.require(storage:FindFirstChild(n)) end']
-for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeStorm', 'StrikeCombos', 'StrikeSchools', 'StrikeFX', 'BreathData', 'BreathFX'):
+for name in ('ElysiumTheme', 'ObjectPool', 'LimbData', 'StrikeComboData', 'StrikeData', 'StrikeHeavy', 'StrikeStorm', 'StrikeFire', 'StrikeCombos', 'StrikeSchools', 'StrikeFX', 'BreathData', 'BreathFX'):
     parts.append('do local m = M.new("ModuleScript") m.Name = %r m.Parent = storage end sources[%r] = %s' % (name, name, quote(source(name))))
 times = o.t.split(','); frames = int(((o.movie or max(map(float, times))) + .55) * 60) + 2
 parts += ['M.service("Players").LocalPlayer = M.new("Player") M.service("Players").LocalPlayer.CharacterAdded = M.signal()',
