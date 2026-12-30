@@ -18,7 +18,7 @@ One 1024 picture and one roughness picture each; four bones a point at most.
 
 - 67 bones have the same name and parent in both, so one animation plays on both. Only his: `BeardA`, `BeardB` (on the jaw). Only hers: `BraidB`, `BraidC`. An animation skips bones a body does not have.
 - Root > Hips > Waist > Chest > Neck1 > Neck2 > Head > Jaw > Tongue. On the head: Lip, Brow, Lid, Ear (L and R). Chest: `Ribs` breathes, `Hackles` raises the fur between the shoulders.
-- Arms: Clav > Arm > Fore > Hand, four fingers and a thumb of two bones each. `ArmTw` and `ForeTw` take half the roll of the hand and the shoulder, so the skin does not wring.
+- Arms: Clav > Arm > Fore > Hand, four fingers and a thumb of two bones each. `ArmTw` and `ForeTw` carry the skin between two joints: give `ForeTw` about half the roll of the hand and `ArmTw` half the roll of the arm back, so the skin does not wring. Nothing does this by itself yet.
 - Legs: Thigh > Shin > Foot > Toe. The Foot is the long raised hind foot, its joint is the hock.
 - Tail T1 to T6. Braids hang: turn their first bone back against the tilt of the head (`move.py`, `pose`).
 - Every bone rests unturned. The mouth rests open: `WolfRig.Stand` closes it and lets the arms hang.
