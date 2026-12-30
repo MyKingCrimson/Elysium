@@ -149,21 +149,29 @@ local function standIn(hullId: string): Model
 			oar.CFrame, oar.Parent = CFrame.new(side * (o.x + 3), o.y, o.z), m
 		end
 		return m
-	elseif hull.tiller then
+	end
+	if hull.bank then
+		local o = hull.bank.locks[hull.bank.drawn]
+		for side, name in { [-1] = "OarPort", [1] = "OarStarboard" } do
+			local oar = plain(Vector3.new(hull.bank.Blade + hull.bank.Inboard, 0.25, 0.25), wood, name)
+			oar.CFrame, oar.Parent = CFrame.new(side * (o.x + (hull.bank.Blade - hull.bank.Inboard) / 2), o.y, o.z), m
+		end
+	end
+	if hull.tiller then
 		local bar = plain(Vector3.new(0.4, 0.4, 5.5), wood, "Tiller")
-		bar.CFrame, bar.Parent = CFrame.new(0, hull.tiller.y + 0.3, hull.tiller.z - 2.7), m
+		bar.CFrame, bar.Parent = CFrame.new(hull.tiller.x, hull.tiller.y + 0.3, hull.tiller.z - 2.7), m
 	end
 	-- the main mast with one plain sail, so that the breaking is seen on it too
-	local at = hull.mast
+	local at, off = hull.mast, hull.mast.x or 0
 	local mast = plain(Vector3.new(1.4, at.top - at.foot, 1.4), dark, "Mast")
-	mast.CFrame = CFrame.new(0, (at.foot + at.top) / 2, at.z)
+	mast.CFrame = CFrame.new(off, (at.foot + at.top) / 2, at.z)
 	mast:SetAttribute("Falls", true)
 	mast.Parent = m
 	local stump = plain(Vector3.new(1.6, at.foot - hull.deck, 1.6), dark, "Stump")
-	stump.CFrame = CFrame.new(0, (at.foot + hull.deck) / 2, at.z)
+	stump.CFrame = CFrame.new(off, (at.foot + hull.deck) / 2, at.z)
 	stump.Parent = m
 	local sail = plain(Vector3.new(hull.beam * 1.15, (at.top - at.foot) * 0.7, 0.3), Theme.Color.InkSoft, "SailMain")
-	sail.CFrame = CFrame.new(0, at.top - (at.top - at.foot) * 0.4, at.z - 1.6)
+	sail.CFrame = CFrame.new(off, at.top - (at.top - at.foot) * 0.4, at.z - 1.6)
 	sail:SetAttribute("OpensFrom", 0)
 	sail:SetAttribute("OpensTo", 1)
 	sail:SetAttribute("Falls", true)
@@ -183,23 +191,19 @@ function ShipView.new(id: number, hullId: string): any
 	model.Name = "Ship" .. id
 	local parts, rel, sails, spars = {}, {}, {}, {}
 	-- the mesh model is stored in ship space: a part's CFrame is its place on the ship
-	local cloth, marks = {}, {}
+	local cloth = {}
 	local hiding = {} -- cloth and masts that can stand between the captain and the bow
 	for _, p in model:GetDescendants() do
 		if p:IsA("BasePart") then
 			p.Anchored = true
 			local mast = string.find(p.Name, "^Mast") ~= nil or string.find(p.Name, "^Bell") ~= nil or p:GetAttribute("Falls") == true
-			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Mark") then
+			if string.find(p.Name, "^Sail") then
 				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearSail, now = 0, drawn = 0 })
 			elseif mast then
 				table.insert(hiding, { part = p, rel = p.CFrame, size = p.Size, most = CFG.ClearMast, now = 0, drawn = 0 })
 			end
 			if string.find(p.Name, "^Sail") or string.find(p.Name, "^Furled") or p.Name == "Pennant" then
 				table.insert(cloth, p)
-			elseif string.find(p.Name, "^Mark") then -- the house mark, painted on the sail of the same name: it goes where that goes
-				marks[string.sub(p.Name, 5)] = { part = p, rel = p.CFrame, size = p.Size }
-				p.CanCollide, p.CanQuery, p.CanTouch, p.CastShadow = false, false, false, false
-				continue
 			end
 			local opens = p:GetAttribute("OpensFrom")
 			if opens then
@@ -216,9 +220,32 @@ function ShipView.new(id: number, hullId: string): any
 	end
 	-- what turns on its own: oars and tiller; and the stays, which part when the mast goes
 	local turning, stays, nets = {}, {}, {}
+	local hull = ShipConfig.hull(hullId)
+	local locks: { [any]: any }, splashes: { [any]: boolean } = {}, {}
+	if hull.bank then
+		-- one oar of each side is drawn; the others of the bank are the same one, further along
+		local bank = hull.bank
+		local first = bank.locks[bank.drawn]
+		for i = 1, #parts do
+			local p = parts[i]
+			if string.find(p.Name, "^Oar") then
+				local side = p.Name == "OarPort" and -1 or 1
+				for n, lock in bank.locks do
+					local oar = n == bank.drawn and p or p:Clone()
+					if oar ~= p then
+						oar.CFrame = p.CFrame + Vector3.new(side * (lock.x - first.x), 0, lock.z - first.z)
+						oar.Parent = p.Parent
+						table.insert(parts, oar)
+						table.insert(rel, oar.CFrame)
+					end
+					locks[oar], splashes[oar] = lock, n % 3 == 1
+				end
+			end
+		end
+	end
 	for i, p in parts do
 		if string.find(p.Name, "^Oar") then
-			table.insert(turning, { index = i, side = p.Name == "OarPort" and -1 or 1 })
+			table.insert(turning, { index = i, side = p.Name == "OarPort" and -1 or 1, lock = locks[p] or hull.oarlock, splash = not locks[p] or splashes[p] })
 		elseif p.Name == "Tiller" then
 			table.insert(turning, { index = i, side = 0 })
 		elseif p.Name == "RopeNet" or p.Name == "RopeFloats" then
@@ -236,7 +263,6 @@ function ShipView.new(id: number, hullId: string): any
 	end)
 	local loose = 0
 	for _, s in sails do
-		s.mark = marks[string.sub(s.part.Name, 5)]
 		loose += s.falls and 0 or 1
 	end
 	folder.Parent = workspace
@@ -249,9 +275,6 @@ end
 
 -- Dyed cloth or other bow wood: the pale picture in the wanted colour over the part's own.
 local function dye(self: any, part: BasePart, color: string)
-	if color == "own" then -- painted by hand: the picture is on the mesh
-		return
-	end
 	local meshes = ReplicatedStorage:FindFirstChild("ShipMeshes")
 	local pale = meshes and meshes:FindFirstChild("Pale")
 	if pale then
@@ -478,19 +501,20 @@ end
 local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 	local m = self.mast
 	local at = ShipConfig.hull(self.hull).mast
+	local off = at.x or 0
 	if not m then
 		if not self.creakAt then
 			return nil
 		end
 		local grow = math.clamp((now - self.creakAt) / ShipConfig.Combat.MastCreak, 0, 1)
 		local sway = 0.045 * grow * math.sin((now - self.creakAt) * 9)
-		return cf * CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(0, -at.foot, -at.z)
+		return cf * CFrame.new(off, at.foot, at.z) * CFrame.Angles(0, 0, sway) * CFrame.new(-off, -at.foot, -at.z)
 	end
 	local turn = fallen(now - m.at)
 	if turn >= CFG.MastFlat then
 		turn += 0.03 * math.sin(now * 1.3) -- the water lifts its top
 	end
-	local down = CFrame.new(0, at.foot, at.z) * CFrame.Angles(0, 0, -m.side * turn)
+	local down = CFrame.new(off, at.foot, at.z) * CFrame.Angles(0, 0, -m.side * turn)
 	if not m.landed and turn >= CFG.MastFlat then
 		m.landed = true
 		for _, k in { 0.45, 0.72, 1 } do
@@ -498,7 +522,7 @@ local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 		end
 	elseif not m.cracked and now - m.at < 1 then
 		m.cracked = true
-		ShipView.burst("wood", cf * Vector3.new(0, at.foot, at.z))
+		ShipView.burst("wood", cf * Vector3.new(off, at.foot, at.z))
 	end
 	if m.cutAt then
 		local since = now - m.cutAt
@@ -508,14 +532,14 @@ local function mastFrame(self: any, cf: CFrame, now: number): CFrame?
 		end
 		down = CFrame.new(m.side * since * 1.5, -CFG.MastDrop * since * since, since * since * 3) * down
 	end
-	return cf * down * CFrame.new(0, -at.foot, -at.z)
+	return cf * down * CFrame.new(-off, -at.foot, -at.z)
 end
 
 function ShipView.cframe(p: any): CFrame
 	return CFrame.new(p.x, p.y, p.z) * CFrame.fromEulerAnglesYXZ(p.pitch, p.yaw, p.roll)
 end
 
--- Far off she is four plain meshes (<hull>Far: FarHull, FarMast, FarSail, FarLamp). True while they stand in for her.
+-- Far off she is a few plain meshes (<hull>Far: FarHull, FarWood, FarMast, FarSail, FarLamp). True while they stand in for her.
 local function fromAfar(self: any, cf: CFrame, sim: any, distance: number): boolean
 	local far = distance > (self.isFar and CFG.FarBack or CFG.Far)
 	if far and not self.distant then
@@ -593,21 +617,23 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 	for _, k in self.turning do
 		local hull = ShipConfig.hull(self.hull)
 		if k.side == 0 then
-			local at = CFrame.new(0, hull.tiller.y, hull.tiller.z)
+			local at = CFrame.new(hull.tiller.x, hull.tiller.y, hull.tiller.z)
 			frames[k.index] = cf * at * CFrame.Angles(0, ShipDeck.TillerTurn * sim.rudder, 0) * at:Inverse() * self.rel[k.index]
 		else
-			local sweep, dip = ShipDeck.stroke(now, sim.sail, sim.rudder, k.side)
+			local set = hull.bank or ShipConfig.Oars
+			local pull = hull.bank and ShipDeck.bankPull(sim.sail) or sim.sail
+			local sweep, dip = ShipDeck.stroke(now, pull, sim.rudder, k.side, set)
 			local beat = now / ShipConfig.Oars.Round + 0.97 -- the splash goes up as the blade is in
 			local stroke = math.floor(beat)
 			if stroke ~= k.beat then
 				k.beat = stroke
-				if beat - stroke < 0.2 and ShipDeck.stroke((stroke - 0.88) * ShipConfig.Oars.Round, sim.sail, sim.rudder, k.side) > 0.1 then
-					local far = hull.oarlock.x + ShipConfig.Oars.Blade
-					ShipView.burst("blade", cf * Vector3.new(k.side * far, 0.3, hull.oarlock.z - math.sin(sweep) * ShipConfig.Oars.Blade))
+				if k.splash and beat - stroke < 0.2 and ShipDeck.stroke((stroke - 0.88) * ShipConfig.Oars.Round, pull, sim.rudder, k.side, set) > 0.1 then
+					local far = k.lock.x + set.Blade
+					ShipView.burst("blade", cf * Vector3.new(k.side * far, 0.3, k.lock.z - math.sin(sweep) * set.Blade))
 				end
 			end
-			local at = CFrame.new(k.side * hull.oarlock.x, hull.oarlock.y, hull.oarlock.z)
-			frames[k.index] = cf * at * CFrame.Angles(0, k.side * sweep, 0) * CFrame.Angles(0, 0, -k.side * dip) * at:Inverse() * self.rel[k.index]
+			local at = CFrame.new(k.side * k.lock.x, k.lock.y, k.lock.z)
+			frames[k.index] = cf * at * CFrame.Angles(0, k.side * sweep, 0) * CFrame.Angles(0, 0, -k.side * (dip - (hull.bank and set.Rest or 0))) * at:Inverse() * self.rel[k.index]
 		end
 	end
 	swingNet(self, cf, now)
@@ -636,19 +662,9 @@ function ShipView.pose(self: any, pose: any, sim: any, now: number, distance: nu
 			if math.abs(k - (s.setAt or -1)) > CFG.SailStep or math.abs(breath - (s.breathAt or 0)) > CFG.BreathStep or (k == 1 and s.setAt ~= 1) then
 				s.setAt, s.breathAt = k, breath
 				s.part.Size = Vector3.new(s.size.X * (0.97 + 0.03 * k), s.size.Y * k, s.size.Z * k * breath)
-				if s.mark then
-					s.mark.part.Size = s.mark.size * (s.part.Size / s.size)
-				end
 			end
 			-- it hangs from its yard: the top edge stays, the foot rises
 			s.part.CFrame = base * s.rel * CFrame.new(0, s.size.Y * (1 - k) / 2, 0)
-		end
-		if s.mark then
-			local m = s.mark
-			m.part.Transparency = s.part.Transparency
-			if shown then
-				m.part.CFrame = base * m.rel * CFrame.new(0, m.size.Y * (1 - k) / 2, 0)
-			end
 		end
 		if s.furled then
 			s.furled.Transparency = (k < 0.35 and not s.torn and not over) and 0 or 1

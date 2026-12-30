@@ -102,7 +102,7 @@ local function setFlags(ship: any, flags: number, at: number, new: boolean?)
 		ship.view:creak(creaks and now or nil)
 		if creaks then
 			local mast = ShipConfig.hull(ship.hull).mast
-			ShipFire.seat(ship.id, 0, mast.foot, mast.z) -- if she burns, it is seen to burn at the mast
+			ShipFire.seat(ship.id, mast.x or 0, mast.foot, mast.z) -- if she burns, it is seen to burn at the mast
 			if ship.id == mine then
 				UI.toast("Ship", "The main mast is giving way", "Stand clear.", "warn", 2)
 			end

@@ -37,6 +37,12 @@ local PHASE = 0.37 -- no two hands move alike
 local AT_POST = { sails = { "BoatAesir", "haul" }, mend = { "SeWright", "rail" }, watch = { "SeCaller", "look" }, oil = { "BayMender", "lamp" }, fore = { "Fisher", "rail" }, helm = { "Fisher", "row" } }
 local OTHERS = { "SeMender", "BoatWoman", "Fisher", "BayMender", "BoatAesir" }
 local PIECES: { string } = SailorPose.Pieces
+-- Decks too full for the general rule: where the other hands stand, { x, z, yaw }.
+local SPOTS: { [string]: { { number } } } = {
+	StormCutter = { { -4.9, 15, math.pi / 2 }, { 4.6, 24, -math.pi / 2 }, { -4.6, -9, math.pi / 2 } },
+	Lifter = { { 18.4, 5, -math.pi / 2 }, { 8, 30, -0.4 }, { -18.2, -10, math.pi / 2 }, { -5, -24, 0.3 } },
+	Cog = { { 11.2, 14, -math.pi / 2 }, { -11.2, -14, math.pi / 2 }, { 11.2, -5, -math.pi / 2 }, { -8.6, 36, math.pi / 2 }, { 8.6, 30, -math.pi / 2 } },
+}
 
 -- The stand-in for a piece whose mesh is missing: { size, colour }.
 local PLAIN: { [string]: { any } } = {
@@ -78,6 +84,22 @@ function ShipCrew.places(hullId: string): { { x: number, y: number, z: number, y
 		return list
 	end
 	local hull = ShipConfig.hull(hullId)
+	if hull.bank then -- the rest sit to the oars, from amidships outward, a pair at a time
+		for i = 0, #hull.bank.locks * 2 - 1 do
+			local n = math.floor(i / 2)
+			local oar = math.ceil(#hull.bank.locks / 2) + (n % 2 == 0 and -1 or 1) * math.ceil(n / 2)
+			local lock, side = hull.bank.locks[oar], i % 2 == 0 and 1 or -1
+			if lock then
+				table.insert(list, { x = side * (lock.x - hull.bank.Inboard + 0.6), y = hull.deck, z = lock.z - hull.bank.Seat, yaw = math.pi, oar = oar, post = side < 0 and "port" or "starboard", who = OTHERS[i % #OTHERS + 1], job = "row" })
+			end
+		end
+		return list
+	elseif SPOTS[hullId] then
+		for _, p in SPOTS[hullId] do
+			add(p[1], p[2], p[3])
+		end
+		return list
+	end
 	local wheel, mast = ShipDeck.wheel(hullId), hull.mast
 	if hull.crew.max >= 10 then -- a second pair of arms on the halyards, and an officer beside the wheel
 		local y = floor(-hull.beam * 0.22, mast.z - 2)
@@ -228,7 +250,7 @@ local function halyards(self: any, cf: CFrame, now: number)
 		elseif not line then
 			local x, z = SailorPose.rope(at.who)
 			local grip = CFrame.new(at.x, at.y, at.z) * CFrame.Angles(0, at.yaw, 0) * Vector3.new(x, CFG.Halyard.Grip * SailorData[at.who].h, z)
-			local top = Vector3.new(at.x, mast.foot + (mast.top - mast.foot) * CFG.Halyard.Aloft, mast.z)
+			local top = Vector3.new(mast.x and mast.x * 0.98 or at.x, mast.foot + (mast.top - mast.foot) * CFG.Halyard.Aloft, mast.z)
 			local way = (top - grip).Unit
 			local foot = grip - way * ((grip.Y - at.y) / way.Y) -- straight through the fists and on to the planks
 			local p = Instance.new("Part")
@@ -361,7 +383,7 @@ function ShipCrew.pose(self: any, cf: CFrame, brace: boolean, now: number, dista
 			end
 		end
 		local d = SailorData[at.who]
-		local pose = SailorPose.at(job, now, phase, job == "row" and ShipDeck.grip(self.hull, at, d.h, d.w, now, self.sail, self.rudder) or nil)
+		local pose = SailorPose.at(job, now, phase, (job == "row" or job == "tiller") and ShipDeck.grip(self.hull, at, d.h, d.w, now, self.sail, self.rudder) or nil)
 		local afraid = ShipCrew.fear(self.peril, phase, job)
 		if afraid > 0 then
 			pose = SailorPose.mix(pose, SailorPose.at("cling", now, phase, { { self.hole - yaw } }), afraid)

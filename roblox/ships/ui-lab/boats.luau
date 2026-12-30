@@ -22,15 +22,15 @@ local function near(a, b) return math.abs(a - b) < 0.01 end
 require(storage.ShipView).burst = function() end -- the stub has no particles
 local id = 0
 for _, real in { true, false } do
-	for i, hull in { "Skiff", "Coaster", "BellTender" } do
+	for i, hull in { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifter", "Cog", "Longship" } do
 		id += 1
 		if real then
 			local m = group(hull, { "Hull", "Deck", "Lamp" })
 			if hull == "Skiff" then mesh(m, "OarPort") mesh(m, "OarStarboard") else
-				mesh(m, "Tiller") mesh(m, "RopeStay") mesh(m, "MastMain"):SetAttribute("Falls", true)
+				if Config.hull(hull).tiller then mesh(m, "Tiller") end if Config.hull(hull).bank then mesh(m, "OarPort") mesh(m, "OarStarboard") end mesh(m, "RopeStay") mesh(m, "MastMain"):SetAttribute("Falls", true)
 				local s = mesh(m, "SailMain") s:SetAttribute("OpensFrom", 0) s:SetAttribute("OpensTo", 1) s:SetAttribute("Falls", true) mesh(m, "FurledMain"):SetAttribute("Falls", true)
 			end
-			group(hull .. "Far", hull == "Skiff" and { "FarHull", "FarLamp" } or { "FarHull", "FarMast", "FarSail", "FarLamp" })
+			group(hull .. "Far", hull == "Skiff" and { "FarHull", "FarLamp" } or { "FarHull", "FarWood", "FarMast", "FarSail", "FarLamp" })
 			group(hull .. "Fits", { "Fit_RedLantern", "Fit_RedLanternLight" })
 		else
 			meshes[hull]:Destroy() meshes[hull .. "Far"]:Destroy()
@@ -53,8 +53,8 @@ for _, real in { true, false } do
 			local a, b = view.frames[1]:Inverse() * view.frames[k.index], view.frames[1]:Inverse() * before[k.index]
 			assert((a.Position - b.Position).Magnitude > 0.01 or real, hull .. ": it turns on its own")
 		end
-		assert(turns == (hull == "Skiff" and 2 or 1), hull .. ": oars or tiller")
-		if real then L.shot("4" .. (i - 1) .. "-at-the-helm-" .. hull:lower(), L.toasts) end
+		assert(turns == (hull == "Skiff" and 2 or (Config.hull(hull).tiller and 1 or 0) + (Config.hull(hull).bank and 2 * #Config.hull(hull).bank.locks or 0)), hull .. ": oars or tiller")
+		if real and i <= 3 then L.shot("4" .. (i - 1) .. "-at-the-helm-" .. hull:lower(), L.toasts) end
 		-- the mast
 		if hull ~= "Skiff" then
 			view:mastDown(1, CLOCK) frames(30)

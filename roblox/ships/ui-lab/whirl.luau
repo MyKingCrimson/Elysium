@@ -17,7 +17,6 @@ mesh(hulls.Jaeger, "Hull") mesh(hulls.Jaeger, "Lamp") mesh(hulls.Jaeger, "RibBow
 local sail = mesh(hulls.Jaeger, "SailMain") sail:SetAttribute("OpensFrom", 0) sail:SetAttribute("OpensTo", 1) sail.Size = Vector3.new(30, 20, 6)
 sail.CFrame = CFrame.new(0, 32, -10)
 local top = mesh(hulls.Jaeger, "SailTop") top:SetAttribute("OpensFrom", 0) top:SetAttribute("OpensTo", 1) top.Size, top.CFrame = Vector3.new(20, 14, 4), CFrame.new(0, 90, -10)
-local mark = mesh(hulls.Jaeger, "MarkMain") mark.Size = Vector3.new(30, 20, 6.2) mark.CFrame = sail.CFrame
 local fits = Instance.new("Model", hulls) fits.Name = "JaegerFits"
 for _, n in { "Fit_RedLantern", "Fit_RedLanternLight", "Fit_IronBeak" } do mesh(fits, n) end
 Instance.new("SurfaceAppearance", hulls).Name = "Pale"

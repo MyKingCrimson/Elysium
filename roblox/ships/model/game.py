@@ -98,6 +98,11 @@ def fits(id):
         for a in np.arange(shape) * 2 * PI / max(shape, 1): e = V(math.cos(a), 0, math.sin(a)) * r; m.tube([c + e * .92 + V(0, -1.1 * r, 0), c + e * 1.12 + V(0, .25 * r, 0), c + e * .95 + V(0, 1.6 * r, 0)], (.09 if shape == 6 else .16) * r, 4, up=(0, 0, 1) if abs(e[2]) < .7 * r else (1, 0, 0))
         if shape == 0:
             for i in range(4): m.loft([cr(-1.0 + i * .7 + y, q - .06 * i, 9) for y, q in ((0, 1.0), (.14, 1.16), (.28, .98))])
+    if getattr(s, "twin", 0):  # two hulls: the same on both, her lantern on the starboard one
+        for m in o.meshes.values():
+            one = "Lantern" in m.name; v, f, uv, n = list(m.v), list(m.f), list(m.uv), len(m.v); m.v = [p + V(s.twin, 0, 0) for p in v]
+            if not one: m.v += [p - V(s.twin, 0, 0) for p in v]; m.f = f + [[i + n for i in q] for q in f]; m.uv = uv + uv
+        s.places["prow"] = c + V(s.twin, 0, 0)
     o.places = s.places
     return o.grow(fleet.FLEET[id][6])
 
@@ -110,24 +115,29 @@ def far(id):
     for sd in (1, -1):
         g = [[(sd * s.hp(a, u)[0], *s.hp(a, u)[1:]) for a in S] for u in (0, .35, .7, 1)]
         n0 = len(h.f); h.quadgrid(g, lambda i, j: (S[j] * s.L * .055, i * .6)); h.facing(n0, lambda p, sd=sd: (sd, -.2, 0))
-    y = max(p[1] for p in full.meshes["Deck"].v[:5]) / k; n0 = len(h.f)
+    y = max(p[1] for p in full.meshes["Deck"].v[:5]) / k; n0 = len(h.f); tone = getattr(full.meshes.get("HullPaint"), "tint", None)
+    if tone: h.tint = tone
     h.quadgrid([[(sd * max(.05, s.inside(z, y) - .1), y, z) for sd in (-1, 1)] for z in np.linspace(-s.L * .93, s.L * .97, 7)], lambda i, j: (i * .6, j)); h.facing(n0, lambda p: (0, 1, 0))
     if not s.double: h.poly([(x * q, yy, z) for x, yy, z in (s.hp(1, 0), s.hp(1, .5), s.hp(1, 1)) for q in (1,)] + [(-x, yy, z) for x, yy, z in (s.hp(1, 1), s.hp(1, .5))], [(0, 0), (0, .5), (0, 1), (1, 1), (1, .5)]); h.facing(len(h.f) - 1, lambda p: (0, 0, 1))
+    if getattr(s, "twin", 0): v, f, uv, n = list(h.v), list(h.f), list(h.uv), len(h.v); h.v = [p - V(s.twin, 0, 0) for p in v] + [p + V(s.twin, 0, 0) for p in v]; h.f = f + [[i + n for i in q] for q in f]; h.uv = uv + uv
+    w = o.m("FarHull" if s.paint is None else "FarWood", "wood_hull", 40)
+    for c, z in getattr(s, "solids", ()): w.box(c, z)
+    for a, b, r in getattr(s, "beams", ()): w.tube([a, b], r, 4, up=(1, 0, 0), cap=False)
     box = lambda m, name: (np.min(full.meshes[name].v, 0) / k, np.max(full.meshes[name].v, 0) / k)
     for name, mesh in (("Roof", h), ("Bell", h)):
-        if name in full.meshes:
+        if name in full.meshes and not getattr(s, "solids", ()):
             lo, hi = box(h, name); y0 = y if name == "Roof" else lo[1]; h.box((lo + hi) / 2 * V(1, 0, 1) + V(0, (y0 + hi[1]) / 2, 0), ((hi[0] - lo[0]) * (1 if name == "Roof" else .8), hi[1] - y0, (hi[2] - lo[2]) * (1 if name == "Roof" else .8)))
-    for name, tube in (("MastMain", "FarMast"), ("MastMizzen", "FarHull"), ("MastLegs", "FarHull")):
+    for name, tube in (("MastMain", "FarMast"), ("MastMizzen", "FarWood"), ("MastPort", "FarWood"), ("MastLegs", "FarWood")):
         if name not in full.meshes: continue
         P = np.array(full.meshes[name].v) / k; m = o.m(tube, "wood_hull", 40)
         if name == "MastLegs":
             for f in ((-6.4, 1.6, 13.5), (6.4, 1.6, 13.5), (0, 1.6, -1.0)): m.tube([f, (0, 25, 21)], .5, 3, up=(1, 0, 0), cap=False)
         else:
             top = P[np.argmax(P[:, 1])]; z0 = s.post["z"] if name == "MastMain" and s.post else top[2] - .05 * 16
-            m.tube([(0, y, z0), top], [.5, .2], 4, up=(0, 0, 1), cap=False)
+            m.tube([(top[0], y, z0), top], [.5, .2], 4, up=(0, 0, 1), cap=False)
     for q in full.sails:
-        m = o.cloth("FarSail", q["tint"], q["tex"]); v = np.array(full.meshes[q["name"]].v).reshape(8, 8, 3) / k
-        m.quadgrid(v[[0, 3, 7]][:, [0, 3, 7]], lambda i, j: (j / 2, 1 - i / 2))
+        m = o.cloth("FarSail", q["tint"], q["tex"]); a, b = q.get("grid", (8, 8)); v = np.array(full.meshes[q["name"]].v).reshape(a, b, 3) / k
+        m.quadgrid(v[[0, a // 2, a - 1]][:, [0, b // 2, b - 1]], lambda i, j: (j / 2, 1 - i / 2))
     lo, hi = box(h, "Lamp"); o.m("FarLamp", "glow", 20).box((lo + hi) / 2, (hi - lo) * 1.2)  # a light at sea is seen before the ship
     o.sails = []
     return o.grow(k)
@@ -138,9 +148,9 @@ def wreck(id):
     """She lies in two halves, her ribs bare where she broke. Each half stands on its own keel at y 0 and falls to its own side."""
     s = lines(id); o = Ship(id); o.L = s.L; k = fleet.FLEET[id][6]; q = np.random.default_rng(11); broke = -.06; t = max(.12, s.B * .035)
     for half, s0, s1, lean in (("Fore", -1.0, broke, .38), ("Aft", broke + .04, 1.0, -.27)):
-        h, r, d = o.m("Wreck" + half, s.paint or "wood_hull", 25, (.62, .68, .58) if s.paint else (.98, 1.0, .88)), o.m("Ribs" + half, "wood_hull", 30, (.80, .86, .76)), o.m("Floor" + half, "wood_deck", 20, (.60, .66, .58))
+        h, r, d = o.m("Wreck" + half, s.paint or "wood_hull", 25, tuple(q * w for q, w in zip(getattr(s.meshes.get("HullPaint"), "tint", (1, 1, 1)), (.46, .50, .44))) if s.paint else (.98, 1.0, .88)), o.m("Ribs" + half, "wood_hull", 30, (.80, .86, .76)), o.m("Floor" + half, "wood_deck", 20, (.60, .66, .58))
         inner = s0 if half == "Aft" else s1
-        S = np.linspace(s0, s1, 13); n = 6
+        S = np.linspace(s0, s1, 13); n = max(6, round(s.B * .9))
         for sd in (1, -1):
             for row in range(n):
                 run = []
@@ -184,7 +194,7 @@ def main(out, ids):
             ship.name = id + tail; tris[tail or "ship"] = finish.write(ship, out, tex, bake=tail != "-far")
         P = np.array([p for m in s.meshes.values() for p in m.v])
         json.dump(dict(triangles=tris, size=r(P.max(0) - P.min(0)), low=r(P.min(0)), high=r(P.max(0)), mast=s.post and {n: round(q, 2) for n, q in s.post.items()}, falls=[n for n in s.meshes if n.endswith("Main") and n[:4] in ("Mast", "Iron")] + [n for q in s.sails if q["falls"] for n in (q["name"], q["furled"])],
-                       sails=[dict(name=q["name"], opens=q["opens"], furled=q["furled"]) for q in s.sails], places={n: r(p) for n, p in {**s.places, **f.places}.items()}), open(f"{out}/{id}.json", "w"), indent=1)
+                       bank=[r(np.array(q) * fleet.FLEET[id][6]) for q in getattr(s, "bank", ())], sails=[dict(name=q["name"], opens=q["opens"], furled=q["furled"]) for q in s.sails], places={n: r(p) for n, p in {**s.places, **f.places}.items()}), open(f"{out}/{id}.json", "w"), indent=1)
 
 
 if __name__ == "__main__": main(sys.argv[1], sys.argv[2].split(","))

@@ -66,6 +66,10 @@ local PLACES: { [string]: { { any } } } = {
 	Skiff = { { "helm", 0, -0.8, math.pi }, { "mend", 0, 4.4, 0 } },
 	Coaster = { { "helm", 0, 16, 0 }, { "sails", 1.6, -2.2, 0 }, { "fore", 0, -15.2, 0 }, { "mend", -4.6, 1.4, math.pi / 2 }, { "watch", 4.4, -5.6, -0.6 } },
 	BellTender = { { "helm", -1.8, 18.6, 0 }, { "sails", 1.8, -10.4, 0 }, { "fore", 0, -17.4, 0 }, { "mend", -6.6, 3.2, math.pi / 2 }, { "watch", 6.2, -11, -0.6 } },
+	StormCutter = { { "helm", 0, 29.3, 0 }, { "sails", 1.9, -3, 0 }, { "fore", 0, -17.6, 0 }, { "mend", -4.7, 5, math.pi / 2 }, { "watch", 4.2, -12.5, -0.6 } },
+	Lifter = { { "helm", 0, 33.8, 0 }, { "sails", 15.6, -20.6, 0 }, { "fore", 0, -27.6, 0 }, { "mend", -17.6, 2, math.pi / 2 }, { "watch", 9.5, -28.6, -0.4 } },
+	Cog = { { "helm", 0, 42.2, 0 }, { "sails", 2.8, 3, 0 }, { "fore", 0, -42.4, 0 }, { "mend", -11.4, 10.4, math.pi / 2 }, { "watch", 3.4, -35.5, -0.6 } },
+	Longship = { { "helm", 2.7, 36, 0 }, { "sails", 1.8, 4.6, 0 }, { "fore", 0, -38, 0 }, { "mend", -0.6, -9, math.pi / 2 }, { "watch", 1.4, -32.6, -0.6 } },
 }
 
 local function floorAt(hullId: string, x: number, z: number): number

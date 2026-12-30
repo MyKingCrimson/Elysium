@@ -373,14 +373,14 @@ Status Dec 24: written and tested offline only (`roblox/ships/offline-tests/`). 
 
 | Service | Owner | Public API | Events | Config |
 | --- | --- | --- | --- | --- |
-| Ship numbers (data) | `ships/ShipConfig.lua` (`ReplicatedStorage.Ships.ShipConfig`) | `Hulls` (six; `rowed` + `oarlock`: oars, no wind, no mast; `tiller`: no wheel; `sit`: how high she floats), `HullOrder`, `.stageName(id, sail)`, `.helmName(id)`, `Weapons`, `Sails`, `Upgrades`, `Slots`, `Stats`, `.hull(id)`, `.weapon(id)` | none | all of it |
+| Ship numbers (data) | `ships/ShipConfig.lua` (`ReplicatedStorage.Ships.ShipConfig`) | `Hulls` (nine; `rowed` + `oarlock`: oars, no wind, no mast; `bank`: a sailing ship's oars and rowers; `mast.x`: a mast off the middle; `tiller`: no wheel; `sit`: how high she floats), `HullOrder`, `.stageName(id, sail)`, `.helmName(id)`, `Weapons`, `Sails`, `Upgrades`, `Slots`, `Stats`, `.hull(id)`, `.weapon(id)` | none | all of it |
 | Sailing (pure) | `ships/ShipSim.lua` | `new`, `step(state, input, sea, wind, dt)`, `toWorld`, `toShip`, `forward`, `pack`, `unpack` | none | `ShipConfig.Sim`, `.Sails` |
 | Gunnery (pure) | `ships/ShipGunnery.lua` | `aim`, `allowed`, `volley`, `at`, `lay`, `preview`, `hitShip`, `mounts` | none | `ShipConfig.Weapons` |
 | Damage (pure) | `ships/ShipDamage.lua` | `new`, `hit`, `weakPoint`, `wave`, `ram`, `tick`, `mend`, `repair`, `flags`, `mods` | none | `ShipConfig.Combat` |
 | The rules of a fight (pure) | `ships/ShipWorld.lua` | `spawn`, `setHelm`, `input`, `fire`, `step`, `near`, `strike`, `push`, `hold`, `repair`, `lash`, `claim`, `ownerLeft`, `ownerBack` | the `emit` function it is given | `ShipConfig.Combat`, `.Net` |
 | Whirlpool rules for ships (pure) | `ships/ShipWhirl.lua` | `over(sea, whirl)` (the sea with a whirlpool's grip on a hull, for ShipSim), `drag`, `ring`, `strain`, `course`, `wreck(w, i, t)`, `plunge(sea, state)` + `falling(plunge, seconds)` (over the brim, the same sums on server and client), `fate(share)` | `ring`, `lull`, `wreck`, `taken` from ShipWorld | `ShipConfig.Whirl` |
 | NPC captains (pure) | `ships/ShipCaptain.lua` | `new(world, opts)` | none | `opts` |
-| Decks (pure) | `ships/ShipDeck.lua` | `floors`, `aboard`, `carry`, `wheel`, `believable` | none | `ShipConfig.Net.DeckReach` |
+| Decks (pure) | `ships/ShipDeck.lua` | `floors`, `aboard`, `carry`, `wheel`, `stroke`, `bankPull`, `grip`, `believable` | none | `ShipConfig.Net.DeckReach` |
 | Helm prediction (pure) | `ships/ShipPredict.lua` | `new`, `steer`, `frame`, `server` | none | `ShipConfig.Net` |
 | Ship service (server) | `ships/ShipService.lua` (ServerScriptService), started by `ShipServer` | `start`, `spawn`, `near`, `pose`, `toShip`, `toWorld`, `damage`, `push`, `hold`, `release`, `untether`, `takeHelm`, `riderAt`; hook `ServerStorage.ShipAdmin` | `OilDropped`, `Sunk`; remotes in `ReplicatedStorage.ShipRemotes`: `Ask`, `Event`, `Input`, `State`, `Rider` (the last three unreliable) | `ShipConfig.Net` |
 | Camera at the wheel (pure) | `ships/ShipCamera.lua` | `new`, `struck`, `fight`, `foe`, `touched`, `frame` | none | `CFG` in it |

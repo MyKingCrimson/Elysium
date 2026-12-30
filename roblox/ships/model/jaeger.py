@@ -367,7 +367,7 @@ def yard(at, w, lift=.5):
         rope.tube([(x + c[0], c[1] - .75, c[2]), (x + c[0], c[1] + .1, c[2] + .8), (x + c[0], c[1] + .8, c[2])], .16, 4)
     return c
 
-def sail(name, at, wt, wb, h, belly, opens, u0=0.0, emblem=False):
+def sail(name, at, wt, wb, h, belly, opens, u0=0.0):
     """One sail hung from its yard. Its pivot is the yard, so setting it is only a scale in Y (drop) and Z (belly)."""
     m = Mesh(name, "canvas", 60)
     onto("Main" in name); c = yard(at, max(wt, 4) * 1.08); onto(False)
@@ -387,9 +387,6 @@ def sail(name, at, wt, wb, h, belly, opens, u0=0.0, emblem=False):
     U = lambda i, j: (j / (n - 1) * (.98) + .01, 1 - (i / (k - 1)) * .98 - .01)
     m.quadgrid(rows, U)
     sails.append(dict(mesh=m, name=name, opens=opens, height=h, belly=belly, width=wt))
-    if emblem:  # the mark on both faces of the cloth, hair's breadth off it, same outline so that it is set and furled by the same numbers
-        e = Mesh("Mark" + name[4:], "emblem", 60); e.pivot = m.pivot.copy(); sails[-1]["mark"] = e
-        for d in (-.09, .09): e.quadgrid([[p + V(0, 0, d) for p in r] for r in rows], U, flip=d > 0)
     # the same canvas rolled on the yard, for the furled ship
     f = Mesh("Furled" + name[4:], "canvas", 50)
     f.pivot = m.pivot.copy()
@@ -399,7 +396,7 @@ def sail(name, at, wt, wb, h, belly, opens, u0=0.0, emblem=False):
 sail("SailForeTop", M1(58), 9.4, 12.2, 17, 4.4, (0.0, .34))
 sail("SailForeCourse", M1(38.5), 13.0, 14.4, 19, 5.4, (.36, .67))
 sail("SailMainTop", M2(68), 10.4, 13.6, 20, 5.0, (0.0, .34))
-sail("SailMainCourse", M2(45.5), 14.6, 16.0, 23, 6.6, (.67, 1.0), emblem=not OAK)
+sail("SailMainCourse", M2(45.5), 14.6, 16.0, 23, 6.6, (.67, 1.0))
 sail("SailMainGallant", M2(78), 6.2, 9.0, 8.6, 2.4, (.67, .95))
 sail("SailMizzenTop", M3(54), 7.0, 9.6, 14.5, 3.4, (.38, .67))
 # forward sails: two fins stretched on the stays between skull and foremast
@@ -550,31 +547,6 @@ hem = np.minimum.reduce([xx2, 1 - xx2, yy2, 1 - yy2]); darker(c, .16 * (hem < .0
 for k in range(12):  # rope eyelets along the head and the foot
     for y0 in (.016, .984): d = np.hypot(xx2 - (k + .5) / 12, yy2 - y0); darker(c, .80 * np.clip((.0055 - d) / .0015, 0, 1)); c += (np.array((.18, .15, .10)) * line(d - .0085, .0022)[..., None])
 save("canvas", c)
-if not OAK:  # the house mark, pale paint on nothing: a long beast of the sea from the side, in brush strokes
-    from PIL import ImageDraw
-    K = 2; im = Image.new("L", (W * K, W * K), 0); dr = ImageDraw.Draw(im); at = lambda p: ((.52 + (p[0] - .52) * .82) * W * K, (.42 + (p[1] - .46) * .82) * W * K)
-    def curve(p, n=60):  # through the points
-        p = [np.array(p[0])] + [np.array(q) for q in p] + [np.array(p[-1])]; out = []
-        for i in range(1, len(p) - 2):
-            for t in np.linspace(0, 1, n, endpoint=False): out.append(.5 * (2 * p[i] + (p[i + 1] - p[i - 1]) * t + (2 * p[i - 1] - 5 * p[i] + 4 * p[i + 1] - p[i + 2]) * t * t + (3 * p[i] - p[i - 1] - 3 * p[i + 1] + p[i + 2]) * t ** 3))
-        return out + [p[-2]]
-    def stroke(p, r, ink=255):
-        q = curve(p); k = np.interp(np.linspace(0, 1, len(q)), np.linspace(0, 1, len(r)), r)
-        for a, r_ in zip(q, k): x, y = at(a); r_ *= .82; dr.ellipse((x - r_ * W * K, y - r_ * W * K, x + r_ * W * K, y + r_ * W * K), fill=ink)
-    BACK = [(.315, .455), (.375, .405), (.46, .385), (.55, .425), (.62, .50), (.69, .545), (.765, .525), (.82, .455), (.845, .375)]
-    stroke(BACK, (.030, .041, .046, .041, .033, .026, .018, .010, .005))
-    stroke([(.33, .44), (.25, .432), (.18, .440), (.125, .475)], (.036, .026, .015, .004)); stroke([(.335, .475), (.265, .512), (.20, .540), (.155, .545)], (.024, .015, .009, .004))  # upper and lower jaw, open
-    for x, y in ((.165, .468), (.195, .466), (.225, .464), (.255, .465)): stroke([(x, y - .008), (x + .004, y + .013)], (.0055, .0012))  # teeth
-    stroke([(.845, .38), (.815, .325), (.765, .310)], (.006, .015, .002)); stroke([(.845, .38), (.88, .335), (.925, .335)], (.006, .015, .002))  # the fluke
-    for a, b_, c_, r_ in (((.375, .39), (.385, .335), (.430, .315), .012), ((.455, .37), (.475, .310), (.525, .300), .014), ((.545, .405), (.575, .355), (.62, .350), .011), ((.625, .48), (.66, .440), (.70, .445), .008)): stroke([a, b_, c_], (r_ * 1.4, r_, .002))  # a torn crest along the back
-    stroke([(.35, .455), (.45, .438), (.55, .478), (.64, .552), (.73, .562)], (.001, .0045, .005, .004, .001), 0)  # light along the belly
-    stroke([(.405, .45), (.425, .545), (.50, .615)], (.018, .019, .002)); stroke([(.62, .53), (.635, .59), (.685, .625)], (.012, .011, .002))  # fins
-    stroke([(.285, .434), (.297, .437)], (.0045, .0065), 0)  # the eye
-    mk = np.asarray(im.resize((W, W), Image.LANCZOS)) / 255.0
-    dry = up(noise(N, 5, 73, (9, .6))) * .6 + up(noise(N, 40, 74)) * .4  # the bristles leave the cloth bare here and there
-    mk = np.clip(mk * 1.15 - np.clip((dry - .52) * 3.2, 0, .85) * .85, 0, 1)
-    rgba = np.dstack([np.broadcast_to(np.array((.84, .78, .66)), (W, W, 3)) * (.90 + .10 * broad)[..., None], mk])
-    Image.fromarray((np.clip(rgba, 0, 1) * 255).astype(np.uint8), "RGBA").save(f"{OUT}/tex/emblem.png")
 
 # ------------------------------------------------------------------ fitted parts (CompanyData.Parts and the leviathans' ten): one mesh each, written to their own file
 # All share the bone or iron picture and get their colour from the vertices, so they need no uploads of their own.
@@ -709,15 +681,14 @@ for m in solid:
 tree = BVHTree.FromPolygons(allv, allf)
 r2 = np.random.default_rng(3); dirs = r2.normal(size=(48, 3)); dirs /= np.linalg.norm(dirs, axis=1)[:, None]
 mats, info = {}, dict(meshes={}, ports=ports, portx=[port_side(z) for z in ports], sails=[], total=0,
-    mast=dict(pivot=[0, BREAK, round(float(M2(BREAK)[2]), 3)], falls=["MainMast", "MainYards", "MainIron", "MainRope", "Pennant", "SailMain*", "FurledMain*", "MarkMain*"]))
+    mast=dict(pivot=[0, BREAK, round(float(M2(BREAK)[2]), 3)], falls=["MainMast", "MainYards", "MainIron", "MainRope", "Pennant", "SailMain*", "FurledMain*"]))
 def material(tex):
     if tex in mats: return mats[tex]
     ma = bpy.data.materials.new(tex); ma.use_nodes = True; nt = ma.node_tree
-    plain = dict(canvas="ship sail cloth grey", emblem="ship sail emblem sea beast", glow="ship lantern glow", iron="ship rusty iron").get(tex, "ship " + tex.replace("_", " "))  # the file name goes into the model and on to Roblox: say what it is
+    plain = dict(canvas="ship sail cloth grey", glow="ship lantern glow", iron="ship rusty iron").get(tex, "ship " + tex.replace("_", " "))  # the file name goes into the model and on to Roblox: say what it is
     os.makedirs(OUT + "/named", exist_ok=True); path = os.path.abspath(f"{OUT}/named/{plain}.png"); shutil.copy(f"{OUT}/tex/{tex}.png", path)
     im = nt.nodes.new("ShaderNodeTexImage"); im.image = bpy.data.images.load(path)
     nt.links.new(im.outputs[0], nt.nodes["Principled BSDF"].inputs["Base Color"]); mats[tex] = ma
-    if tex == "emblem": nt.links.new(im.outputs[1], nt.nodes["Principled BSDF"].inputs["Alpha"])
     return ma
 def export(m, bake=True, tex=None):
     # weld equal corners so rounded things shade round, split again by angle
@@ -766,7 +737,6 @@ for m in solid:
 for m in (rope, mainrope, glow, lamp, pen, bow, stock, bolt): export(m, False)
 for s_ in sails:
     export(s_["mesh"], False)
-    if "mark" in s_: export(s_["mark"], False)
     if "furled" in s_: export(s_["furled"], False)
     info["sails"].append(dict(name=s_["name"], opens=s_["opens"], height=s_["height"], belly=s_["belly"], furled="furled" in s_))
 json.dump(info, open(OUT + "/" + NAME + ".json", "w"), indent=1)

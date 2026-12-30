@@ -3,7 +3,6 @@
 // The ship's company at sea, on top of the sea thread's drawing tool: her fitted parts, lantern light, hands on deck, wounds. Runs in the page after openSea.
 window.voyage=async(o)=>{const k=K,T=k.T,j=o.ship,by={};j.traverse(q=>{by[q.name]=q});
  for(const n in by)if(/^(Sail|Furled|Pennant)/.test(n))by[n].traverse(m=>{if(m.isMesh)m.material.color=new T.Color(o.cloth||'#551523')}); // the cloth's picture is undyed, ShipConfig.Cloth
- for(const n in by)if(n.startsWith('Mark'))by[n].traverse(m=>{if(m.isMesh){m.material.transparent=true;m.material.depthWrite=false;m.castShadow=false}});
  const info=await(await fetch('jaeger.json')).json();
  for(const n of ['RibBow','RibBowStock','Bolt']){const b=by[n];b.visible=false;info.ports.forEach((z,i)=>{for(const s of[-1,1]){const c=b.clone();c.visible=true;c.position.set(s*(info.portx[i]+.6),5.6,z);c.rotation.y=s>0?Math.PI:0;j.add(c)}})}
  for(const n in by)if(n.startsWith('Furled'))by[n].visible=false;

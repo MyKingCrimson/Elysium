@@ -113,7 +113,10 @@ Data.Ships = {
 	Skiff = { hands = 1, hold = 4, posts = 0, gold = 30, items = {} },
 	Coaster = { hands = 4, hold = 14, posts = 2, gold = 120, items = {} },
 	BellTender = { hands = 6, hold = 24, posts = 2, gold = 340, items = { ShipTimber = 8, Bar_Copper = 6 } },
-	Longship = { hands = 16, hold = 30, posts = 4, gold = 700, items = { ShipTimber = 12, SailCanvas = 4 } },
+	StormCutter = { hands = 8, hold = 20, posts = 3, gold = 620, items = { ShipTimber = 12, SailCanvas = 8, Bar_Copper = 6 } },
+	Lifter = { hands = 10, hold = 48, posts = 3, gold = 780, items = { ShipTimber = 20, Bar_Iron = 10 } },
+	Cog = { hands = 12, hold = 72, posts = 4, gold = 860, items = { ShipTimber = 26, SailCanvas = 6 } },
+	Longship = { hands = 20, hold = 30, posts = 4, gold = 900, items = { ShipTimber = 18, SailCanvas = 6 } },
 	WhiteOak = { hands = 20, hold = 64, posts = 6, gold = 1600, items = { ShipTimber = 30, SailCanvas = 8, Bar_Iron = 6 } },
 	Jaeger = { hands = 28, hold = 80, posts = 7, gold = 3200, items = { ShipTimber = 24, SailCanvas = 12, WhaleBone = 20, WhaleSinew = 8 } },
 } :: { [string]: any }
@@ -121,8 +124,8 @@ Data.Ships = {
 Data.HarbourOrder = { "hearthholm", "dalbry", "ashenfell", "stormwall", "sirens_end" }
 Data.Harbours = {
 	hearthholm = {
-		name = "Hearthholm wharf", line = "A plain wharf. They will sell you a skiff or a coaster and wish you a dull life.", at = "hearthholm.wharf", x = -6700, z = 5250,
-		hulls = { "Skiff", "Coaster" }, levels = 1, repair = 1.1, bone = false, funeral = false, hand = 5,
+		name = "Hearthholm wharf", line = "A plain wharf. They will sell you a skiff, a coaster or a cog, and wish you a dull life.", at = "hearthholm.wharf", x = -6700, z = 5250,
+		hulls = { "Skiff", "Coaster", "Cog" }, levels = 1, repair = 1.1, bone = false, funeral = false, hand = 5,
 		prices = { stores = 3, oil = 11, timber = 5, canvas = 5 },
 	},
 	dalbry = {
@@ -132,12 +135,12 @@ Data.Harbours = {
 	},
 	ashenfell = {
 		name = "AshenFell", line = "Quiet people, seasoned hardwood, iron tempered in the volcano.", at = "ashenfell.harbour", x = 2870, z = -10263,
-		hulls = { "Skiff", "Coaster" }, levels = 4, repair = 0.8, bone = false, funeral = false, hand = 8,
+		hulls = { "Skiff", "Coaster", "Lifter" }, levels = 4, repair = 0.8, bone = false, funeral = false, hand = 8,
 		prices = { stores = 5, oil = 10, timber = 4, canvas = 6 },
 	},
 	stormwall = {
 		name = "StormWall", line = "Granite, green copper and weather. They read the sky for a fee and never look up to do it.", at = "stormwall.harbour", x = -17223, z = -4866,
-		hulls = { "Skiff", "Coaster", "BellTender" }, levels = 3, repair = 1, bone = false, funeral = false, hand = 7,
+		hulls = { "Skiff", "Coaster", "BellTender", "StormCutter" }, levels = 3, repair = 1, bone = false, funeral = false, hand = 7,
 		prices = { stores = 4, oil = 11, timber = 6, canvas = 3 },
 	},
 	sirens_end = {

@@ -100,9 +100,9 @@ class Ship:
         return self.hp(1, min(k, 1))[2] + max(0, k - 1) * 2
 
     # ---------------------------------------------------------------- hull and decks
-    def hull(self, strakes=9, lap=.22, wales=((.60, .45), (.985, .5)), n=24, mesh=None, paint=None, trim=(1, .97, .88), band=()):
-        """paint: the picture on her planks; trim: the colour of her rim; band: the strakes painted like the rim."""
-        self.paint, body = paint, mesh or (self.m("HullPaint", paint, 25) if paint else self.wood)
+    def hull(self, strakes=9, lap=.22, wales=((.60, .45), (.985, .5)), n=24, mesh=None, paint=None, trim=(1, .97, .88), band=(), tone=None):
+        """paint: the picture on her planks, tone: its colour where the picture is the pale one; trim: the colour of her rim; band: the strakes painted like the rim."""
+        self.paint, body = paint, mesh or (self.m("HullPaint", paint, 25, tone) if paint else self.wood)
         rim = self.m("HullTrim", "paintpale", 25, trim) if paint else body
         S = np.sin(np.linspace(-PI / 2, PI / 2, n)) * .5 + np.linspace(-1, 1, n) * .5
         for side in (1, -1):
@@ -260,7 +260,7 @@ class Ship:
     def cloth(self, name, tint=(1, 1, 1), tex="canvas"):
         return self.m(name, tex, 60, tint)
 
-    def square(self, name, at, y, wt, wb, h, belly, tint=(1, 1, 1), r=None, yard=None, tex="canvas", brace=None):
+    def square(self, name, at, y, wt, wb, h, belly, tint=(1, 1, 1), r=None, yard=None, tex="canvas", brace=None, opens=None):
         """A sail hung under its yard, which is braced round to the wind."""
         r = r or .035 * wt + .12
         T, foot = roty(self.brace if brace is None else brace), at(y)
@@ -275,6 +275,7 @@ class Ship:
             w = wt + (wb - wt) * v
             rows.append([put(p + V(a * w * (1 - .035 * math.sin(v * PI)), -h * v * (1 - .10 * (1 - a * a) * v ** 3), -belly * (1 - a * a * .82) * math.sin(min(1, v * 1.02) * PI * .86) ** .8 + .016 * wt * math.sin(a * 14 + v * 3) * (1 - v) ** 1.5)) for a in np.linspace(-1, 1, n)])
         m.quadgrid(rows, lambda i, j: (j / (n - 1) * .98 + .01, 1 - i / (k - 1) * .98 - .01))
+        if opens: self.sails.append(dict(name=name, head=(rows[0][0], rows[0][-1]), opens=opens, falls="MastMain" in self._over.values(), tint=tint, tex=tex, drop=h, belly=T @ V(0, 0, -belly), grid=(k, n)))
         return put(c)
 
     def sheet(self, name, corners, belly=(1, 0, 0), tint=(1, 1, 1), rows=8, cols=8, battens=0, br=.2, tex="canvas", bow=(0, 0, 0, 0), bmesh=None, opens=(0, 1)):
@@ -321,6 +322,83 @@ class Ship:
             for k in np.linspace(.06, .92, steps):
                 a, b = [f[0] + (f[1] - f[0]) * k for f in (feet[0], feet[-1])]
                 self.line(a, b, r * .55)
+
+    # ---------------------------------------------------------------- what a shipwright and a crew leave on a hull
+    def at(self, a, u, sd=1, out=0.0):
+        """A place on her side and how a thing lies there: x away from her, y up along her side, z along her."""
+        p = V(*self.hp(a, u)); f = V(*self.hp(a + .01, u)) - p; f /= np.linalg.norm(f); up = V(*self.hp(a, u + .03)) - p; up /= np.linalg.norm(up); n = np.cross(up, f); n /= np.linalg.norm(n)
+        if n[0] < 0: n = -n
+        F = V(sd, 1, 1); n, up, f = n * F, up - f * np.dot(up, f), f * F; up = up / np.linalg.norm(up) * F; f = np.cross(n, up)
+        return p * F + n * out, np.array([n, up, f]).T
+
+    def moulding(self, u, r, mesh=None, s0=-.97, s1=.97, out=.1):
+        """A thick rope or a rounded moulding all along her side."""
+        m = mesh or self.rope
+        for sd in (1, -1): m.tube([self.at(a, u, sd, out)[0] for a in np.linspace(s0, s1, 22)], r, 5, up=(0, 1, 0))
+
+    def dentils(self, u, n, size, mesh, s0=-.9, s1=.92, out=.12):
+        """A carved row of blocks along her side."""
+        for sd in (1, -1):
+            for a in np.linspace(s0, s1, n): p, R = self.at(a, u, sd, out); mesh.box(p, size, R)
+
+    def scales(self, u, n, k, mesh, s0=-.9, s1=.92, out=.1):
+        """A carved row of overlapping leaves: each a lens standing off the plank."""
+        for sd in (1, -1):
+            for a in np.linspace(s0, s1, n):
+                p, R = self.at(a, u, sd, out); mesh.loft([[p + R @ V(h, k * y * .5 * e, k * z * e) for y, z in ((1, .1), (.35, .75), (-.6, .8), (-1.1, 0), (-.6, -.55), (.35, -.5))] for h, e in ((-.08, 1), (.13 * k, .5))])
+
+    def scroll(self, r, w, turns=1.35, tip=None, mesh=None, back=.25):
+        """The stem runs up and rolls over like a fern."""
+        x, y, z = self.hp(-1, 1); c = V(0, y + r * .75, z + r * back); P = [V(0, y - .5, z - .05)]
+        for q in np.linspace(0, 1, 15): e = r * (1 - .80 * q); t = -PI * .75 - q * turns * 2 * PI; P.append(c + V(0, math.sin(t) * e, math.cos(t) * e))
+        (mesh or self.wood).tube(P, [w] + list(np.linspace(w, w * .42, 15)), 6, 1.15, up=(1, 0, 0))
+        if tip: tip.loft([ring(c + V(x, 0, 0), q, 8, "x") for x, q in ((-w * 1.15, r * .1), (-w * .9, r * .28), (w * .9, r * .28), (w * 1.15, r * .1))])
+
+    def swags(self, u, n, drop, r=.06, s0=-.8, s1=.85):
+        """A grab line hung in loops round her, for whoever is in the water."""
+        S = np.linspace(s0, s1, n + 1)
+        for sd in (1, -1):
+            for a, b in zip(S[:-1], S[1:]): self.rope.tube([self.at(a + (b - a) * q, u, sd, .22)[0] - V(0, 4 * drop * q * (1 - q), 0) for q in np.linspace(0, 1, 6)], r, 4, cap=False)
+            for a in S: self.iron.box(self.at(a, u, sd, .18)[0], (.2, .22, .16))
+
+    def fender(self, a, r=.5, drop=1.4, sd=1, u=.98):
+        """A ball of old rope between her side and the quay."""
+        p = self.at(a, u, sd, r * .9)[0]; q = p - V(0, drop, 0); self.line(p - V(sd * r, -.1, 0), q, r * .16)
+        self.rope.loft([ring(q + V(0, h * r, 0), r * k, 8) for h, k in ((1.1, .25), (.8, .72), (0, 1), (-.8, .72), (-1.1, .2))])
+
+    def mended(self, spots, tint=(.50, .47, .44)):
+        """New planks over old holes: (along, up, length, side). Bare weathered wood on paint, four nails each."""
+        w = min(.40, .13 + .028 * self.B); m = self.m("Mended", "wood_deck", 25, tint)
+        for i, (a, u, l, sd) in enumerate(spots):
+            d = l * .8 / self.L; g = [[(lambda p, R: p + R @ V(o, h * w, 0))(*self.at(q, u, sd, .0)) for q in np.linspace(a - d, a + d, 7)] for o, h in ((-.05, -1), (.13, -.96), (.13, .96), (-.05, 1))]
+            n0 = len(m.f); m.quadgrid(g, lambda i, j: (i * .1, j * l * .05)); m.facing(n0, lambda p, sd=sd: (sd, 0, 0))
+            for q in (a - d * .85, a + d * .85):
+                p, R = self.at(q, u, sd, .14)
+                for h in (-.55 * w, .55 * w): self.iron.box(p + R @ V(0, h, 0), (.1, .13, .13), R)
+
+    def plates(self, spots, k=1.0):
+        """Iron over the worst places, riveted at the edges."""
+        for a, u, w, h, sd in spots:
+            p, R = self.at(a, u, sd, .2); self.iron.box(p, (.2 * k, h, w), R)
+            for y in (-.4, .4):
+                for z in np.linspace(-.42, .42, max(3, int(w / 1.1))): self.iron.box(p + R @ V(.14 * k, y * h, z * w), (.16 * k, .2 * k, .2 * k), R)
+
+    def anchor(self, a, k=1.0, sd=1, u=.9, turn=.5):
+        """Catted at the bow, flukes up, its cable running in over the rail."""
+        p, R = self.at(a, u, sd, .45 * k); R = R @ rotx(turn); q = lambda y, z: p + R @ V(0, y * k, z * k)
+        self.iron.tube([q(1.1, 0), q(-1.9, 0)], .15 * k, 5, up=(1, 0, 0)); self.iron.tube([q(-1.0, -1.35), q(-1.75, -.8), q(-2.0, 0), q(-1.75, .8), q(-1.0, 1.35)], [.06 * k, .15 * k, .19 * k, .15 * k, .06 * k], 5, up=(1, 0, 0)); self.wood.box(q(.85, 0), (.34 * k, .34 * k, 2.3 * k), R)
+        self.rope.tube([q(1.1, 0), p + V(-sd * .3 * k, 1.9 * k, .4 * k), p + V(-sd * 1.6 * k, 1.6 * k, 1.4 * k)], .11 * k, 5, cap=False)
+
+    def coil(self, p, r=1.0, n=3, t=.16):
+        for i in range(n): self.rope.tube([V(*p) + V(math.cos(q) * r, t + i * t * 1.75, math.sin(q) * r) for q in np.linspace(0, 2 * PI, 12)], t, 4, up=(0, 1, 0), cap=False)
+
+    def fan(self, y, r, mesh, n=9, out=.35, z=None):
+        """Carved on the transom: blades spread round a boss, like a scallop."""
+        c = V(0, y, (self.aft(y) if z is None else z) + out)
+        for t in np.linspace(.06, PI - .06, n):
+            d, e = V(math.cos(t), math.sin(t), 0), V(-math.sin(t), math.cos(t), 0); w = r * 1.35 / n
+            mesh.loft([[c + d * q * r + e * w * k * s + V(0, 0, h) for s, h in ((-1, -.2), (-.5, .16), (.5, .16), (1, -.2))] for q, k in ((.2, .35), (.7, .95), (.95, .9), (1.04, .3))])
+        mesh.loft([ring(c + V(0, 0, h), r * q, 9, "z") for h, q in ((-.2, .25), (.2, .25), (.32, .1))])
 
     # ---------------------------------------------------------------- fittings
     def lantern(self, x, y, z, k=1.0, foot=None, cage=None):

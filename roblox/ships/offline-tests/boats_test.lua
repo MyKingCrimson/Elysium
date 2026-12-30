@@ -1,10 +1,10 @@
--- Purpose: the boats of class one: their boards stay above the sea they lie in, oars dip when they pull, rower and tiller hands meet the wood, no mast to lose on a skiff. Run from roblox/ships: luau -O2 offline-tests/boats_test.lua
+-- Purpose: the boats of class one and the ships of class two: their boards stay above the sea they lie in, oars dip when they pull, rower and tiller hands meet the wood, no mast to lose on a skiff. Run from roblox/ships: luau -O2 offline-tests/boats_test.lua
 -- Dependencies: ../film/real_sea (the sea thread's own code, see README). Public: none; prints ALL OK or stops with an error.
 local C, Sim, Deck, Damage, Muster = require("../ShipConfig"), require("../ShipSim"), require("../ShipDeck"), require("../ShipDamage"), require("../Muster")
 local realSea = require("../film/real_sea")
 local DT, fails = C.Sim.Step, 0
 local function check(name, ok, note) print((ok and "ok    " or "FAIL  ") .. name .. "  " .. (note or "")) if not ok then fails += 1 end end
-local BOATS = { "Skiff", "Coaster", "BellTender" }
+local BOATS = { "Skiff", "Coaster", "BellTender", "StormCutter", "Lifter", "Cog", "Longship" }
 
 for _, id in BOATS do
 	local h = C.hull(id)
@@ -54,6 +54,29 @@ do -- the stroke
 	end
 	local _, port = Deck.stroke(0.6, 3, 1, -1) local _, starboard = Deck.stroke(0.6, 3, 1, 1)
 	check("the oar on the outside of a turn does the work", port > starboard, ("%.2f %.2f"):format(port, starboard))
+end
+do -- a bank of oars: rowers of a longship
+	local Crew = { row = 0 }
+	local h = C.hull("Longship")
+	local bank = h.bank
+	for n, lock in bank.locks do
+		for side = -1, 1, 2 do
+			local seat = { x = side * (lock.x - bank.Inboard + 0.6), y = h.deck, z = lock.z - bank.Seat, yaw = math.pi, oar = n }
+			for t = 0, C.Oars.Round, 0.1 do
+				for sail = 0, 3 do
+					local g = Deck.grip("Longship", seat, 1, 1, t, sail, 0)
+					for i = 1, 2 do
+						local x, y, z = g[i][1], g[i][2], g[i][3]
+						if not (math.abs(x) < 1.6 and y > 1.6 and y < 4.4 and z < 0.5 and z > -3.2) then Crew.row += 1 Crew.far = ("oar %d hand %d at %.2f %.2f %.2f"):format(n, i, x, y, z) end
+					end
+					local sweep, dip = Deck.stroke(t, Deck.bankPull(sail), 0, side, bank)
+					local tip = lock.y - 17.5 * math.sin(dip)
+					if sail > 1 and (sweep ~= 0 or tip < 0.4) then Crew.row += 1 Crew.far = "the oars rest above the water under half sail and more" end
+				end
+			end
+		end
+	end
+	check("every rower of the longship reaches the loom", Crew.row == 0, Crew.far)
 end
 do -- no mast, no cloth
 	local d = Damage.new("Skiff")

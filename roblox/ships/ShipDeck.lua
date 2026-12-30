@@ -1,7 +1,7 @@
 --!strict
 -- Purpose: standing on a moving ship: where the decks are, who is aboard, and how a sailor is carried. Pure maths, no instances.
 -- Dependencies: ShipConfig, ShipSim.
--- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side) -> sweep, dip, .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn.
+-- Public: ShipDeck.floors(hullId), .aboard(hullId, x, y, z), .carry(old, new, x, y, z, yaw) -> x, y, z, yaw, .wheel(hullId), .side(hullId, side, z) -> x, y, z, .stage(hullId) -> { x, y, z, side, length }?, .believable(hullId, x, y, z, lastX, lastY, lastZ, dt), .stroke(t, sail, rudder, side, set?) -> sweep, dip, .bankPull(sail), .handles(hullId, t, sail, rudder) -> the two ends a rower holds, .grip(hullId, at, tall, wide, t, sail, rudder) -> { left, right }?, .TillerTurn.
 --
 -- Each client carries its own character: whatever the ship did since the last frame,
 -- the character did too. Its place is sent in ship space, so everybody sees a sailor
@@ -30,10 +30,19 @@ local FLOORS: { [string]: { Floor } } = {
 	Skiff = { { x0 = -2.6, x1 = 2.6, z0 = -8.5, z1 = 10, y = 1.02 } },
 	Coaster = { { x0 = -5.6, x1 = 5.6, z0 = -12.7, z1 = 18, y = 1.9 }, { x0 = -2.4, x1 = 2.4, z0 = -17.2, z1 = -12.7, y = 3.95 } },
 	BellTender = { { x0 = -8.2, x1 = 8.2, z0 = -16, z1 = 21.5, y = 2.2 }, { x0 = -5, x1 = 5, z0 = -20, z1 = -16, y = 2.2 } },
+	StormCutter = { { x0 = -6, x1 = 6, z0 = -19, z1 = 35, y = 3.51 }, { x0 = -2.6, x1 = 2.6, z0 = -27, z1 = -19, y = 3.51 } },
+	-- two hulls and the two platforms that join them; between those lies open water
+	Lifter = {
+		{ x0 = 11.6, x1 = 20.6, z0 = -17.4, z1 = 16.6, y = 5.67 }, { x0 = -20.6, x1 = -11.6, z0 = -17.4, z1 = 16.6, y = 5.67 },
+		{ x0 = -18, x1 = 18, z0 = -31, z1 = -17.4, y = 9.65 }, { x0 = -18, x1 = 18, z0 = 16.6, z1 = 36.2, y = 9.65 },
+	},
+	Cog = { { x0 = -13, x1 = 13, z0 = -29.5, z1 = 19, y = 8.64 }, { x0 = -5, x1 = 5, z0 = -47, z1 = -29.5, y = 23.4 }, { x0 = -11, x1 = 11, z0 = 19, z1 = 44.4, y = 25.3 } },
+	Longship = { { x0 = -7.4, x1 = 7.4, z0 = -31, z1 = 27, y = 2.16 }, { x0 = -3.4, x1 = 3.4, z0 = -43, z1 = -31, y = 2.16 }, { x0 = -5, x1 = 5, z0 = 27, z1 = 40, y = 2.16 } },
 }
 
 local WHEEL: { [string]: Wheel } = {
 	Jaeger = { x = 0, y = 15.4, z = 30.9 }, Skiff = { x = 0, y = 1.02, z = -0.8, yaw = math.pi }, Coaster = { x = 0, y = 1.9, z = 16 }, BellTender = { x = -1.8, y = 2.2, z = 18.6 },
+	StormCutter = { x = 0, y = 3.51, z = 29.3 }, Lifter = { x = 0, y = 9.65, z = 33.8 }, Cog = { x = 0, y = 25.3, z = 42.2 }, Longship = { x = 2.7, y = 2.16, z = 36 },
 }
 
 local OARS = ShipConfig.Oars
@@ -65,7 +74,7 @@ end
 -- carried from side to side with every new board.
 function ShipDeck.stage(hullId: string): Stage?
 	local spot = (ShipConfig.Planks[hullId] or {})[1]
-	if not spot or ShipConfig.hull(hullId).deck < 5 then -- low in the water: they reach the boards from the rail
+	if not spot or ShipConfig.hull(hullId).deck < 6 then -- low in the water: they reach the boards from the rail
 		return nil
 	end
 	local side = spot.x < 0 and -1 or 1
@@ -109,7 +118,8 @@ function ShipDeck.carry(old: ShipSim.State, new: ShipSim.State, x: number, y: nu
 end
 
 -- One oar at time t. side: 1 starboard, -1 port; the oar on the outside of a turn does the work. sweep: radians the blade stands ahead of its lock, dip: below level.
-function ShipDeck.stroke(t: number, sail: number, rudder: number, side: number): (number, number)
+function ShipDeck.stroke(t: number, sail: number, rudder: number, side: number, set: ShipConfig.Swing?): (number, number)
+	local o = set or OARS
 	local u = t / OARS.Round % 1
 	local a = u < 0.5 and u * 2 or 2 - u * 2 -- 0 at the catch, 1 at the finish
 	a = a * a * (3 - 2 * a)
@@ -118,7 +128,12 @@ function ShipDeck.stroke(t: number, sail: number, rudder: number, side: number):
 	if sail < 0.5 and math.abs(rudder) > 0.1 then -- no way on: she is turned on the spot by one oar
 		pull = math.max(pull, math.clamp(-rudder * side, 0, 1) * 0.7)
 	end
-	return (OARS.Ahead - (OARS.Ahead + OARS.Astern) * a) * pull, OARS.Rest + (OARS.Back + (OARS.Pull - OARS.Back) * wet - OARS.Rest) * pull
+	return (o.Ahead - (o.Ahead + o.Astern) * a) * pull, o.Rest + (o.Back + (o.Pull - o.Back) * wet - o.Rest) * pull
+end
+
+-- How hard a sailing ship's bank of oars pulls at this sail: under battle sail and close to a quay; with more cloth up they rest above the water.
+function ShipDeck.bankPull(sail: number): number
+	return 3 * math.clamp((sail - 0.2) / 0.4, 0, 1) * math.clamp((1.7 - sail) / 0.4, 0, 1)
 end
 
 -- Where the ends of both oars are, in ship space: starboard x, y, z, then port x, y, z.
@@ -134,14 +149,24 @@ function ShipDeck.handles(hullId: string, t: number, sail: number, rudder: numbe
 end
 
 -- The hands of whoever steers, as SailorPose wants them: { left, right } in the space of a figure standing at `at`, in its own heights and widths. Nil at a wheel.
-function ShipDeck.grip(hullId: string, at: { x: number, y: number, z: number, yaw: number }, tall: number, wide: number, t: number, sail: number, rudder: number): { { number } }?
+function ShipDeck.grip(hullId: string, at: { x: number, y: number, z: number, yaw: number, oar: number? }, tall: number, wide: number, t: number, sail: number, rudder: number): { { number } }?
 	local h = ShipConfig.hull(hullId)
 	local cy, sy = math.cos(at.yaw), math.sin(at.yaw)
 	local function own(x: number, y: number, z: number): { number }
 		x, y, z = x - at.x, y - at.y, z - at.z
 		return { (x * cy - z * sy) / wide, y / tall, (x * sy + z * cy) / tall }
 	end
-	if h.rowed then
+	if at.oar and h.bank then -- one of a bank: both hands on one loom
+		local bank, side = h.bank, at.x < 0 and -1 or 1
+		local lock = bank.locks[at.oar]
+		local sweep, dip = ShipDeck.stroke(t, ShipDeck.bankPull(sail), rudder, side, bank)
+		local function hand(far: number): { number }
+			local flat = far * math.cos(dip)
+			return own(side * (lock.x - flat * math.cos(sweep)), lock.y + far * math.sin(dip), lock.z + flat * math.sin(sweep))
+		end
+		local inner, outer = hand(bank.Inboard), hand(bank.Inboard - 1.1)
+		return if side > 0 then { outer, inner } else { inner, outer }
+	elseif h.rowed then
 		local ax, ay, az, bx, by, bz = ShipDeck.handles(hullId, t, sail, rudder)
 		return { own(ax, ay, az), own(bx, by, bz) } -- the rower looks astern: the left hand has the starboard oar
 	elseif h.tiller then
