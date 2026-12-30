@@ -167,6 +167,8 @@ PANELS = {
     "GrudgeSkirt": Cloth(4, (*pair(lo=5, hi=90, left=0.86, right=0.78, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"), *pair(lo=94, hi=179, left=0.80, right=0.88, grow=1.14, flare=0.30, look="quilt", dye="#4A4238", thread="#8A6A48"))),
     # her Mourner: long grey linen, the hem burnt
     "AshRobe": Cloth(7, (*pair(lo=6, hi=90, left=1.78, right=1.74, grow=1.12, flare=0.26, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04), *pair(lo=92, hi=146, left=1.70, right=1.50, grow=1.06, flare=0.14, look="burnt", dye="#6E6A66", thread="#1C1A18", folds=3, depth=0.04))),
+    # her Wall of Names: tablets of slate hung from the belt, before, at both hips and behind, over violet cloth to the ankle; their lowest rows have no name yet
+    "NamesLadySkirt": Cloth(7, (Panel(-25, 25, 1.76, 1.76, grow=1.02, flare=0.34, out=0.05, cols=3, look="tablet", dye="#565264", thread="#CFC8DE"), *pair(lo=22, hi=40, left=1.88, right=1.88, grow=1.20, flare=0.34, cols=2, look="plain", dye="#4C3668", thread="#33244E", folds=2, depth=0.04), *pair(lo=37, hi=68, left=1.24, right=1.24, grow=1.02, flare=0.30, out=0.05, cols=3, look="tablet", dye="#565264", thread="#CFC8DE"), *pair(lo=65, hi=154, left=1.88, right=1.92, grow=1.20, flare=0.42, cols=5, look="plain", dye="#4C3668", thread="#33244E", folds=6, depth=0.05), Panel(150, 210, 1.80, 1.80, grow=1.02, flare=0.44, out=0.05, cols=3, look="tablet", dye="#565264", thread="#CFC8DE"))),
     # her Appointed Hour: a straight coat to the ankle, ruled like a ledger
     "HourCoat": Cloth(7, (*pair(lo=2, hi=90, left=1.90, right=1.90, grow=1.02, flare=0.12, look="ruled", dye="#242226", thread="#A9ACB4"), *pair(lo=91, hi=179, left=1.90, right=1.90, grow=1.03, flare=0.16, look="ruled", dye="#242226", thread="#A9ACB4"))),
     # her Drowning Light: fins opening one over the other from the front to a long tail behind, each edged with pearls
@@ -1107,6 +1109,17 @@ def cell(p: Panel, ring: Ring) -> np.ndarray:
         field = np.where(over, 0.86 + 0.34 * np.clip(1 - (t - lip * 0.55) / 0.5, 0, 1), 0.42) * (0.90 + 0.20 * (np.sin(np.floor(x / 0.17 + 0.5 * (k % 2)) * 3.1 + k * 5.3) * 0.5 + 0.5))
         field = field * np.where(np.abs(np.abs(px) - 0.5) < 0.035, 0.6, 1)
         ink = np.maximum(band(foot, 0.030, 0.030), 0.0)
+    elif p.look == "tablet":
+        tall, cell_ = 0.170, 0.130
+        k = np.floor((y - 0.07) / tall)
+        i_ = np.floor(x / cell_)
+        named = (y > 0.07) & (y < 0.07 + tall * np.floor((long - 0.14) / tall * 0.66))
+        marks = wedge_signs(((x / cell_) % 1 - 0.5) * cell_ * 1.06, (((y - 0.07) / tall) % 1 - 0.5) * tall * 1.0, i_ * 12.9 + k * 78.2)
+        short = x < wide / 2 - 0.09 - 0.16 * (np.sin(k * 39.3 + wide * 7) * 0.5 + 0.5)  # lines of names end where they end
+        ink = marks * named * short * (side > 0.075)
+        rule = np.clip(1 - np.abs(((y - 0.07) / tall) % 1 - 0.02) * tall / 0.007, 0, 1) * (side > 0.06) * (y > 0.05) * (foot > 0.06)
+        grain = np.asarray(Image.fromarray((rng.random((max(h // 26, 2), max(w // 60, 2))) * 255).astype(np.uint8)).resize((w, h), Image.BICUBIC)).astype(float) / 255
+        field = (0.90 + 0.20 * grain) * (1 - 0.34 * rule) * np.where(edge < 0.022, 1.42, np.where(edge < 0.044, 0.60, 1.0))
     elif p.look in ("runebands", "wedgebands"):
         tall = long / 4
         k = np.floor(foot / tall)
