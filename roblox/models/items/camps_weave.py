@@ -2,7 +2,7 @@
 
 Purpose: Aranyi's garden and Thalasys's nets, both halves, from one basket and one rope walk.
 Dependencies: plate.py.
-Public API: WILLOW, BARK, ROPE, CORK, TIN, OAK, TAR, flat, wicker, netted, tin, staves, rope, cork.
+Public API: WILLOW, BARK, ROPE, CORK, TIN, OAK, TAR, flat, wicker, netted, tin, staves, bar, rope, cork.
 """
 from __future__ import annotations
 
@@ -77,9 +77,20 @@ def staves(wide=0.19, along="x", x=None):
     return dict(relief=lambda c: -0.024 * smooth(0.020, 0.006, at(c)[0]) + 0.010 * at(c)[1] + 0.010 * (at(c)[2] - 0.5), layers=lambda c, h: [(0.38 * at(c)[1], flat(OAK.dark)), (0.40 * smooth(0.60, 0.78, at(c)[2]), flat(OAK.dark)), (0.85 * smooth(0.018, 0.006, at(c)[0]), flat("#2A190C"))])
 
 
+def bar(name, path, r, tone, us=None, **kw):
+    """K.roll with closed ends: an open tube shows a black hole wherever its end is seen."""
+    a, b = np.array(path[0], float), np.array(path[-1], float)
+    if np.linalg.norm(a - b) < 1e-6:
+        return roll(name, path, r, tone, us=us, **kw)
+    count = len(path) if us is None else us
+    at = np.concatenate([[0, 0.006], np.linspace(0, 1, count)[1:-1], [0.994, 1]])
+    thick = r if callable(r) else (lambda u: np.full_like(u, r))
+    return roll(name, path, lambda u: thick(u) * np.where((u < 0.003) | (u > 0.997), 0.02, 1.0), tone, us=at, **kw)
+
+
 def rope(name, path, r=0.040, tone=ROPE, us=None, sides=6, turn=0.095, **kw):
     strands = lambda c: np.abs(np.sin(math.pi * (c.y / turn + c.u * 2)))
-    return roll(name, path, r, tone, us=us, sides=sides, relief=lambda c: 0.35 * r * strands(c), layers=lambda c, h: [(0.75 * smooth(0.35, 0.05, strands(c)), flat(tone.dark))], **kw)
+    return bar(name, path, r, tone, us=us, sides=sides, relief=lambda c: 0.35 * r * strands(c), layers=lambda c, h: [(0.75 * smooth(0.35, 0.05, strands(c)), flat(tone.dark))], **kw)
 
 
 def cork(name, at, r=0.070, axis=(1, 0, 0), sides=7):

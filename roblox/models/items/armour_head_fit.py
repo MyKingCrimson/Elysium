@@ -56,6 +56,7 @@ FITS = {
     # the camps of Lumengard
     "NamesPaladinLady": replace(CLOSED, height=0.80, near=0.80), "FurnacePaladinLady": replace(CLOSED, height=0.80, near=0.70),
     "GardenPaladinLady": replace(OPEN, near=0.80), "NetsPaladinLady": replace(CLOSED, height=0.80, near=0.75),
+    "WayPaladinLady": replace(CLOSED, height=0.80, near=0.75), "BellsPaladinLady": replace(CLOSED, height=0.90, near=0.90, far=1.0), "KeepInquisitorLady": replace(CLOSED, height=0.80, near=0.60),
 }
 
 METALS = ("Copper", "Iron", "Steel", "ColdIron", "CrimsonSteel", "Mithral", "Adamantine", "Silver", "Gold", "Platinum", "Obsidian")

@@ -8,6 +8,7 @@ Space: as armour_smith.py. Limbs are modelled as left limbs, see pack.py; a name
 """
 from __future__ import annotations
 
+import copy
 import math
 from dataclasses import replace
 
@@ -21,6 +22,7 @@ import armour_shapes as S
 import armour_smith as A
 import camps_forge as F
 import camps_kit as C
+import camps_steel as T
 import camps_weave as V
 import lady_kit as Y
 import plate as K
@@ -185,7 +187,7 @@ def furnace_torso():
     # short tongs in a loop at the left hip
     a = np.array(body(0.62, -0.62, 0.150))
     for s in (-1, 1):
-        parts.append(roll(f"Tong{s}", [tuple(a + (s * 0.055, 0, 0.20)), tuple(a + (s * 0.050, 0, 0.02)), tuple(a + (-s * 0.010, -0.01 * s, -0.08)), tuple(a + (-s * 0.055, 0, -0.17)), tuple(a + (-s * 0.012, 0, -0.26))], 0.020, F.IRON_WORN, us=6, sides=5))
+        parts.append(V.bar(f"Tong{s}", [tuple(a + (s * 0.055, 0, 0.20)), tuple(a + (s * 0.050, 0, 0.02)), tuple(a + (-s * 0.010, -0.01 * s, -0.08)), tuple(a + (-s * 0.055, 0, -0.17)), tuple(a + (-s * 0.012, 0, -0.26))], 0.020, F.IRON_WORN, us=6, sides=5))
     parts.append(K.panel("Loop", tuple(a + (0.0, -0.028, 0.03)), [(-0.055, 0.125, 0.0), (0.050, 0.125, 0.0)], PITCH, us=5, bow=0.030, vs=2, rims="btlr", back=True, thick=0.025))
     return parts
 
@@ -217,7 +219,7 @@ def furnace_greave():
 
 
 # ===================================================================================== What the garden, the nets and the wheel wear underneath: the city's plain steel
-CITY = K.Tone("#8E98A4", "#D5DBE2", "#474E58", rough=0.42, metal=0.95, streak=0.02, mottle=0.08, shine=0.18)
+CITY = T.STEEL
 LINEN = K.Tone("#CDBF9E", "#EEE4CC", "#85765A", rough=0.90, metal=0.0, streak=0.0, mottle=0.08, edge=0.2)
 
 
@@ -296,7 +298,7 @@ def stems(back=False):
     out = []
     for i, line in enumerate((((0.02, -0.46), (-0.05, -0.20), (0.03, 0.05), (0.0, 0.32)), ((-0.12, -0.46), (-0.22, -0.22), (-0.16, 0.02), (-0.34, 0.30), (-0.52, 0.40)), ((0.14, -0.46), (0.24, -0.24), (0.17, 0.02), (0.32, 0.26), (0.54, 0.42)))):
         path = [body(x, z, 0.130 if z < 0.24 else 0.090, back) for x, z in line]
-        out.append(roll(f"Stem{i}{'B' if back else ''}", path, lambda u: 0.036 - 0.016 * u, V.BARK, us=6, sides=5, relief=lambda c: 0.006 * (noise(c.x * 4, c.y, 5, 4) - 0.5)))
+        out.append(V.bar(f"Stem{i}{'B' if back else ''}", path, lambda u: 0.036 - 0.016 * u, V.BARK, us=6, sides=5, relief=lambda c: 0.006 * (noise(c.x * 4, c.y, 5, 4) - 0.5)))
     return out
 
 
@@ -377,7 +379,7 @@ def nets_pauldron():
     rows = V.tin(0.235, 0.165)
     up = lambda c: 1.0 * (c.P[..., 2] < 0.735)
     plate = limb("Tin", [(0.06, 0.668, 0.668), (0.36, 0.672, 0.672), (0.60, 0.650, 0.650), (0.745, 0.600, 0.600), (0.795, 0.480, 0.480), (0.80, 0.004, 0.004)], FULL, 7, us=A.BOX, vs=[0, 0.25, 0.44, 0.58, 0.68, 1], tone=V.TIN, rims="b", back=True, thick=0.045, low=lambda th: 0.46 * A.window(th, -90, 50, 24), relief=lambda c: rows["relief"](c) * up(c), layers=lambda c, h: [(m * up(c), t) for m, t in rows["layers"](c, h)])
-    pipe = limb("Sail", [(0.700, 0.650, 0.650), (0.800, 0.590, 0.590), (0.830, 0.440, 0.440), (0.832, 0.004, 0.004)], FULL, 6, us=A.BOX, vs=[0, 0.16, 0.36, 1], tone=SAIL, rims="b", back=True, thick=0.035, relief=lambda c: 0.012 * (noise(c.P[..., 0], c.P[..., 1], 2.2, 5) - 0.5) - 0.008 * _sewn(c))
+    pipe = limb("Sail", [(0.700, 0.650, 0.650), (0.800, 0.590, 0.590), (0.830, 0.440, 0.440), (0.832, 0.004, 0.004)], FULL, 6, us=A.BOX, vs=[0, 0.16, 0.36, 1], tone=SAIL, rims="b", back=True, thick=0.035, relief=lambda c: 0.012 * (noise(c.P[..., 0], c.P[..., 1], 2.2, 5) - 0.5) - 0.008 * _sewn(c) * (c.v < 0.5))
     return [Y.sleeve(SAIL), plate, pipe, shoulder_edge("Hem", 0.07, 0.695)]
 
 
@@ -394,16 +396,304 @@ def nets_greave():
 
 
 # =====================================================================================
+# ===================================================================================== The wheel, the Warden of the Way
+BLUE, CANVAS = K.Tone("#35548C", "#6C88BA", "#192A4A", rough=0.88, metal=0.0, streak=0.0, mottle=0.08, edge=0.2), LINEN
+DOME = [(0.250, 0.775, 0.722), (0.46, 0.765, 0.715), (0.66, 0.690, 0.650), (0.80, 0.520, 0.500), (0.885, 0.270, 0.265), (0.91, 0.004, 0.004)]
+DOME_US = [-180, -158, -136, -114, -92, -76, -63, -50, -32, -15, 0, 15, 32, 50, 63, 76, 92, 114, 136, 158, 180]
+
+
+def coif(name, tone, side=0.80, brow=0.03, **kw):
+    """A close cap open at the face, down over the ears and the nape."""
+    low = lambda th: -brow - side * smooth(50, 62, near(th, 0)) - 0.06 * smooth(120, 180, near(th, 0))
+    return limb(name, DOME, FULL, 2.3, us=DOME_US, vs=[0, 0.34, 0.60, 0.76, 0.90, 1], tone=tone, at=SNUG, rims="b", back=True, thick=0.045, low=low, **kw)
+
+
+def over_head(y, off, foot=-0.45):
+    """A hoop across the coif from ear to ear, y studs behind the middle of the head."""
+    zs, a, b = (np.array(k) for k in zip((-0.60, 0.775, 0.722), *DOME))
+    side = []
+    for z in (foot, -0.20, 0.10, 0.35, 0.52, 0.64, 0.74, 0.82, 0.88):
+        ha, hb = float(np.interp(z, zs, a)) + off, float(np.interp(z, zs, b)) + off
+        if abs(y) < hb * 0.97:
+            side.append((ha * (1 - abs(y / hb) ** 2.3) ** (1 / 2.3), SNUG[1] + y, z + off * smooth(0.4, 0.8, z)))
+    x, _, z = side[-1]
+    top = (0.0, SNUG[1] + y, z + 0.30 * x)
+    return side + [top] + [(-p[0], *p[1:]) for p in side[::-1]]
+
+
+FACE = ((-61, -0.52), (-60, -0.25), (-58, 0.02), (-50, 0.20), (-32, 0.245), (0, 0.255), (32, 0.245), (50, 0.20), (58, 0.02), (60, -0.25), (61, -0.52))
+
+
+def lacing(c):
+    """The cover is laced shut at the back, a cord crossing from hole to hole."""
+    x, z = c.P[..., 0], c.P[..., 2]
+    t = ((z + 0.02) / 0.17) % 1
+    cross = np.minimum(np.abs(np.abs(x) - 0.115 * np.abs(2 * t - 1)), np.hypot(np.abs(x) - 0.115, (np.minimum(t, 1 - t)) * 0.17) - 0.012)
+    return np.maximum(smooth(0.020, 0.010, cross) * (np.abs(x) < 0.14), 0.6 * smooth(0.010, 0.004, np.abs(x))) * (c.P[..., 1] > 0.2) * (z < 0.53) * (z > -0.70)
+
+
+def way_helm():
+    """The cover of the wagon as a hood: canvas stretched over bent ash hoops, the first hoop round her face."""
+    sag = lambda c: 0.020 * np.abs(np.sin((c.P[..., 1] - SNUG[1] + 0.02) * math.pi / 0.34)) + 0.008 * (noise(c.x, c.y, 2.2, 5) - 0.5)
+    parts = [coif("Cover", CANVAS, relief=lambda c: 0.030 - sag(c), layers=lambda c, h: [(0.95 * lacing(c), T.STRAP)])]
+    parts.append(V.bar("Hoop0", [tuple(W.skin(np.array(float(t)), np.array(z), 0.065)) for t, z in FACE], 0.050, V.OAK, us=19, sides=6))
+    for i, y in enumerate((-0.19, 0.15, 0.49)):
+        parts.append(V.bar(f"Hoop{i + 1}", over_head(y, 0.036), 0.036, V.OAK, us=15, sides=5))
+    return parts
+
+
+def way_torso():
+    """The side of a wagon for a breastplate: upright oak boards under the city's steel, held by a horse's harness that crosses at the stone."""
+    boards = lambda c: np.arctan2(c.P[..., 0], -c.P[..., 1]) * 0.78
+    parts = [Y.bodice(BLUE), Y.neck(BLUE, 0.86), *high_steel(), L.fitted("Boards", V.OAK, 0.078, -0.46, 0.18, rims="bt", **V.staves(0.215, x=boards)), L.fitted("Iron", T.TYRE, 0.096, 0.080, 0.180, rims="bt", back=True, thick=0.025, **F.riveted(0.24, 0.050, "", 0.02))]
+    for back in (False, True):
+        for s in (-1, 1):
+            for name, line in (("Up", ((0.70, 0.76), (0.42, 0.62), (0.12, 0.46))), ("Down", ((0.12, 0.38), (0.42, 0.06), (0.62, -0.24), (0.74, -0.48)))):
+                path = [body(s * x, z, 0.125 if z < 0.24 else 0.085, back) for x, z in line]
+                parts.append(K.ribbon(f"{name}{s}{'B' if back else ''}", path[::-1] if (s > 0) == back else path, 0.125, T.STRAP, across=(0, 0, 1), us=7, vs=2, thick=0.030, rims="bt", back=True, **T.stitched(0.026, sides="bt")))
+    parts.append(disc("RingB", body(0, 0.42, 0.105, True), (0, 1, 0), 0.170, [(1, -0.03), (0.95, 0.035), (0.70, 0.035), (0.62, 0.0), (0, 0.0)], T.TYRE, 14))
+    parts += C.wall_stone(L.chest(0, 0.42, 0.105), (0, -1, 0.05), 0.135)
+    parts.append(L.soft_collar(CANVAS, 0.100, 0.925, 0.63))
+    for s in (-1, 1):  # the ends of a blue neckerchief under it
+        parts.append(K.panel(f"Tie{s}", tuple(np.array(L.chest(s * 0.10, 0.66, 0.100))), [(-0.15, 0.030, 0.0), (0.0, 0.085, 0.0), (0.12, 0.045, 0.0)], BLUE, us=3, bow=0.02, vs=3, rims="btlr", back=True, thick=0.03))
+    parts += [Y.yoke(BLUE), Y.ring("Belt", -0.62, 0.18, 0.090, T.STRAP, lip=0.0, rims="bt", back=True, **T.stitched(0.030, sides="bt"))]
+    for s in (-1, 1):  # trace rings of a harness
+        parts.append(disc(f"Trace{s}", body(s * 0.42, -0.53, 0.125), (0.25 * s, -1, 0), 0.090, [(1, -0.02), (0.94, 0.030), (0.62, 0.030), (0.52, 0.0), (0, 0.0)], T.TYRE, 12))
+    return parts
+
+
+def way_cover():
+    """Her right shoulder: canvas over three hoops."""
+    puff = lambda th, z: 0.040 * np.abs(np.sin((z - 0.03) / 0.235 * math.pi)) * (z < 0.74)
+    cover = limb("Canvas", [(0.03, 0.655, 0.655), (0.14, 0.655, 0.655), (0.265, 0.655, 0.655), (0.38, 0.655, 0.655), (0.50, 0.650, 0.650), (0.62, 0.640, 0.640), (0.735, 0.600, 0.600), (0.79, 0.470, 0.470), (0.795, 0.004, 0.004)], FULL, 7, us=A.BOX, vs=[0, 0.09, 0.18, 0.27, 0.36, 0.45, 0.55, 0.66, 1], tone=CANVAS, rims="b", back=True, thick=0.04, bulge=puff, low=lambda th: 0.46 * A.window(th, -90, 50, 24), relief=lambda c: 0.012 * (noise(c.x, c.y, 2.2, 5) - 0.5))
+    return [Y.sleeve(BLUE), cover, *[shoulder_edge(f"Hoop{i}", z, 0.690 - 0.012 * i, V.OAK, 0.036) for i, z in enumerate((0.05, 0.268, 0.500))]]
+
+
+def way_wheel():
+    """Her left shoulder: a small wheel worn dished, its rim round the arm, its spokes the ribs of the plate."""
+    o = np.array((0.42, -0.34, 0.84))
+    o /= np.linalg.norm(o)
+    at, r = np.array((0.13, -0.06, 0.565)), 0.78
+    w = np.array((0.0, 1.0, 0.0)) - o * o[1]
+    w /= np.linalg.norm(w)
+    side = np.cross(o, w)
+    point = lambda a, k, h: tuple(at + (side * math.sin(a) + w * math.cos(a)) * k * r + o * h)
+    pad = disc("Pad", tuple(at), tuple(o), r, [(0.92, -0.06), (0.90, 0.06), (0.76, 0.25), (0.60, 0.385), (0.28, 0.430), (0, 0.435)], shade(BLUE, 0.75), 20, up=tuple(w), relief=lambda c: 0.012 * (noise(c.x, c.y, 2.4, 5) - 0.5))
+    joints = lambda c: smooth(0.020, 0.008, np.abs(((c.u * 5) % 1) - 0.5) / 5 * 2 * math.pi * r)
+    felloe = disc("Felloe", tuple(at), tuple(o), r, [(1.00, -0.070), (1.00, 0.050), (0.965, 0.085), (0.765, 0.330), (0.735, 0.270)], V.OAK, 24, up=tuple(w), rings=5, relief=lambda c: -0.016 * joints(c), layers=lambda c, h: [(0.8 * joints(c), T.OAK_DARK)])
+    tyre = disc("Tyre", tuple(at), tuple(o), r, [(1.01, -0.095), (1.065, -0.085), (1.055, 0.075), (0.985, 0.090)], T.TYRE, 24, up=tuple(w), rings=4, back=True)
+    parts = [Y.sleeve(BLUE), pad, felloe, tyre]
+    for i in range(8):
+        a = 2 * math.pi * (i + 0.5) / 8
+        parts.append(V.bar(f"Spoke{i}", [point(a, 0.80, 0.265), point(a, 0.52, 0.425), point(a, 0.22, 0.475)], 0.050, V.OAK, us=3, sides=5))
+    parts.append(disc("Hub", tuple(at + o * 0.42), tuple(o), 0.200, [(1, -0.02), (1, 0.090), (0.80, 0.130), (0, 0.130)], V.OAK, 12, up=tuple(w)))
+    parts.append(disc("Cap", tuple(at + o * 0.54), tuple(o), 0.120, [(1, 0.0), (0.90, 0.040), (0, 0.055)], T.TYRE, 10, up=tuple(w)))
+    return parts
+
+
+def way_bracer():
+    return steel_bracer(BLUE, roll("Bind", round_limb(0.12, 0.630, lift=0.06), 0.036, T.STRAP, us=17, sides=5), roll("Bind2", round_limb(-0.42, 0.592), 0.034, T.STRAP, us=17, sides=5))
+
+
+def way_cuisse():
+    return [Y.hose(shade(T.STRAP, 0.9))]
+
+
+def way_greave():
+    return steel_greave(shade(T.STRAP, 0.9), roll("Bind", round_limb(-0.26, 0.610), 0.034, T.STRAP, us=17, sides=5))
+
+
+# ===================================================================================== The bells, Asthopholes
+WOOL, SILVER = K.Tone("#D9D8D2", "#F6F5F0", "#8E9096", rough=0.88, metal=0.0, streak=0.0, mottle=0.06, edge=0.2), T.SILVER
+GLASS = K.Tone("#5F82B4", "#90AED4", "#34507C", rough=0.62, metal=0.0, streak=0.0, mottle=0.22, shine=0.05, edge=0.2)
+LEAD = V.flat("#C9D0D6", 0.6)
+
+
+def gothic(s, half, spring, rise, foot):
+    """A pointed arch: s = -1..1 from her right foot of it over the apex (0) to the left one."""
+    t = 1 - np.abs(s)
+    legs = (spring - foot) / (spring - foot + rise)
+    k = np.clip((t - legs) / (1 - legs), 0, 1)
+    return np.sign(s) * half * (1 - k ** 1.9), foot + np.minimum(t / legs, 1) * (spring - foot) + k * rise
+
+
+def in_arch(a, z, half, spring, rise, foot):
+    """Studs inside a pointed window (below 0 = outside)."""
+    k = np.clip((z - spring) / rise, 0, 1.2)
+    return np.minimum(half * (1 - k ** 1.9) - np.abs(a), z - foot)
+
+
+def bells_helm():
+    """A white coif, and behind the face a pointed window of the High Hall, blue glass in silver tracery, seen from the front and from behind."""
+    parts = [coif("Coif", WOOL, relief=lambda c: 0.010 * (noise(c.x, c.y, 2.2, 5) - 0.5) + 0.010 * np.abs(np.sin(c.u * math.pi * 12)) * smooth(0.5, 0.2, c.v) + 0.010 * smooth(0.012, 0.005, np.abs(c.eb - 0.09)), layers=lambda c, h: [(0.9 * smooth(0.022, 0.014, np.abs(c.eb - 0.075)) * (np.abs(near(np.degrees(np.arctan2(c.P[..., 0], SNUG[1] - c.P[..., 1])), 180)) < 112), GLASS)])]
+    parts.append(Y.circlet("Brow", SILVER, 0.285, 0.110, 0.035, 0.10, span=(-100, 100), rims="btlr", relief=lambda c: 0.012 * rim_of(c, 0.020, "bt")))
+    y0 = SNUG[1] - 0.10
+    inner, outer = (0.735, 0.26, 0.60, -0.40), (0.985, 0.26, 1.00, -0.46)
+
+    def base(u, v):
+        s = 1 - 2 * u
+        (x0, z0), (x1, z1) = gothic(s, *inner), gothic(s, *outer)
+        return np.stack([x0 + (x1 - x0) * v, y0 + 0.10 * v + 0 * x0, z0 + (z1 - z0) * v], -1)
+    us = np.unique(np.concatenate([np.linspace(0, 1, 17), [0.5]]))
+    bars = lambda c: np.maximum(smooth(0.024, 0.012, np.abs(((c.u * 14) % 1) - 0.5) / 14 * 3.6), smooth(0.022, 0.010, np.abs(c.v - 0.52) * 0.30))
+    parts.append(K.surface("Glass", base, us, 3, GLASS, thick=0.050, rims="btlr", back=True, relief=lambda c: 0.022 * bars(c), layers=lambda c, h: [(bars(c), LEAD)]))
+    for name, arch_, y, r in (("Inner", inner, 0.0, 0.040), ("Outer", outer, 0.10, 0.052)):
+        line = [(float(x), y0 + y, float(z)) for x, z in (gothic(np.array(s), *arch_) for s in np.linspace(-1, 1, 17))]
+        parts.append(roll(name, line, r, SILVER, us=[0, 0.12, 0.24, 0.32, 0.39, 0.45, 0.485, 0.5, 0.515, 0.55, 0.61, 0.68, 0.76, 0.88, 1], sides=6))
+    return parts
+
+
+def bells_torso():
+    """Silver steel with the seven prayers cut in it, and a cleric's white stole laid over both shoulders, crossed behind."""
+    def rows(c):
+        flat_ = copy.copy(c)
+        flat_.x = c.P[..., 0]  # the rows run straight across, however the plate curves
+        ink = T.prayers(flat_, 0.19, 41, level=-0.42, margin=0.05, top=0.06)
+        off = smooth(0.34, 0.40, np.abs(c.P[..., 0])) * (c.P[..., 1] < 0) * smooth(0.02, -0.02, np.abs(c.P[..., 2] + 0.0) - 0.36)
+        back = (c.P[..., 1] > 0) * smooth(0.0, 0.03, in_arch(c.P[..., 0], c.P[..., 2], 0.40, 0.18, 0.42, -0.36))
+        return ink, off + back
+    frame = lambda c: (c.P[..., 1] > 0) * smooth(0.026, 0.012, np.abs(in_arch(c.P[..., 0], c.P[..., 2], 0.46, 0.18, 0.46, -0.39)))
+    parts = [Y.bodice(WOOL), Y.neck(WOOL, 0.86), L.fitted("Breast", SILVER, 0.056, -0.42, 0.78, relief=lambda c: rows(c)[0][0] * rows(c)[1] + 0.018 * frame(c), layers=lambda c, h: [(m * rows(c)[1], t) for m, t in rows(c)[0][1]], us=[-180, -170, -160, -150, -138, -118, -90, -62, -45, -30, -15, 0, 15, 30, 45, 62, 90, 118, 138, 150, 160, 170, 180])]
+    parts += high_steel()[1:]
+    parts[-1].tone = SILVER
+    edge = lambda c: smooth(0.012, 0.005, np.abs(np.minimum(c.eb, c.et) - 0.030))
+    for s in (-1, 1):
+        path = [body(s * x, z, 0.095) for x, z in ((0.52, 0.84), (0.40, 0.62), (0.30, 0.34), (0.275, 0.05), (0.27, -0.22), (0.27, -0.50))]
+        parts.append(K.ribbon(f"Stole{s}", path if s > 0 else path[::-1], 0.225, WOOL, across=(1, 0, 0), us=8, vs=3, thick=0.035, bow=0.012, rims="bt", back=True, relief=lambda c: 0.006 * edge(c), layers=lambda c, h: [(0.9 * edge(c), GLASS)]))
+    parts += C.wall_stone(L.chest(0, 0.44, 0.075), (0, -1, 0.05), 0.135)
+    parts.append(L.soft_collar(WOOL, 0.100, 0.925, 0.64))
+    parts += [Y.yoke(WOOL), Y.ring("Belt", -0.62, 0.15, 0.115, SILVER, lip=0.0, rims="bt", back=True, relief=lambda c: 0.012 * rim_of(c, 0.026, "bt"))]
+    return parts
+
+
+def window(c, foot, half, spring, rise):
+    """A pointed window on the front and the outer side of a limb: studs inside it."""
+    a = np.where(np.abs(c.P[..., 1]) > np.abs(c.P[..., 0]), c.P[..., 0], c.P[..., 1])
+    return in_arch(a, c.P[..., 2], half, spring, rise, foot)
+
+
+def bells_pauldron():
+    """A bell cote on each shoulder: a steep roof, and under it a blind pointed window on every side."""
+    pane = lambda c: window(c, 0.12, 0.24, 0.30, 0.26)
+    walls = limb("Cote", [(0.03, 0.665, 0.655), (0.30, 0.660, 0.650), (0.62, 0.650, 0.640)], (-14, 194), 11, us=AROUND, vs=3, tone=SILVER, rims="blr", back=True, thick=0.05, relief=lambda c: 0.014 * rim_of(c, 0.036, "b") + 0.020 * smooth(0.030, 0.014, np.abs(pane(c))) - 0.014 * smooth(0.0, 0.02, pane(c)), layers=lambda c, h: [(0.85 * smooth(0.012, 0.026, pane(c)), GLASS)])
+    tiles = lambda c: smooth(0.016, 0.006, np.abs((c.P[..., 2] / 0.115) % 1 - 0.5) * 0.115) * (c.P[..., 2] > 0.66) * (c.P[..., 2] < 0.93)
+    roof = limb("Roof", [(0.555, 0.735, 0.725), (0.625, 0.715, 0.705), (0.80, 0.430, 0.690), (0.955, 0.120, 0.670), (0.985, 0.030, 0.660), (0.987, 0.004, 0.004)], FULL, 11, us=A.BOX, vs=[0, 0.10, 0.42, 0.74, 0.82, 1], tone=SILVER, rims="b", back=True, thick=0.05, low=lambda th: 0.10 * A.window(th, -90, 50, 24), relief=lambda c: 0.012 * rim_of(c, 0.034, "b") - 0.012 * tiles(c))
+    return [Y.sleeve(WOOL), walls, roof]
+
+
+def bells_bracer():
+    pane = lambda c: window(c, -0.34, 0.20, -0.14, 0.24)
+    return [*Y.under(WOOL), Y.drum(A.ELBOW, WOOL), forearm(SILVER, lambda c: plain(c) + 0.018 * smooth(0.028, 0.012, np.abs(pane(c))), lambda c, h: [(0.85 * smooth(0.012, 0.026, pane(c)), GLASS)], high=0.10)]
+
+
+def bells_cuisse():
+    return [Y.hose(shade(WOOL, 0.72))]
+
+
+def bells_greave():
+    return [Y.hose(shade(WOOL, 0.72), True), Y.drum(A.KNEE, shade(WOOL, 0.72)), shin(SILVER, plain, high=0.10)]
+
+
+# ===================================================================================== The keep, the Inquisition
+GREY, WALL, SHUT = K.Tone("#5C5E63", "#888B91", "#303136", rough=0.90, metal=0.0, streak=0.0, mottle=0.08, edge=0.25), K.Tone("#7E8085", "#B2B4B9", "#424347", rough=0.66, metal=0.65, streak=0.0, mottle=0.08, shine=0.10, edge=0.8), K.Tone("#36373B", "#6B6D73", "#17181A", rough=0.60, metal=0.8, streak=0.0, mottle=0.12, shine=0.12)
+
+
+def ashlar(c, high=0.300, wide=0.780):
+    """Joints of big dressed blocks."""
+    row = np.floor((c.eb - 0.04) / high)
+    px = (c.x / wide + 0.5 * (row % 2)) % 1
+    d = np.minimum(np.minimum(px, 1 - px) * wide, np.minimum(((c.eb - 0.04) / high) % 1, 1 - ((c.eb - 0.04) / high) % 1) * high)
+    return smooth(0.016, 0.006, d)
+
+
+def blocks(up=None):
+    on = (lambda c: 1.0) if up is None else up
+    return dict(relief=lambda c: 0.010 * rim_of(c, 0.028, "b") - 0.018 * ashlar(c) * on(c) + 0.008 * (noise(c.x, c.y, 6, 4) - 0.5) * on(c), layers=lambda c, h: [(0.7 * ashlar(c) * on(c), SHUT)])
+
+
+def keep_helm():
+    """A plain grey coif, an iron brow, and a shutter of iron slats over the mouth. Only the eyes are open."""
+    parts = [coif("Coif", GREY, side=0.86, relief=lambda c: 0.010 * (noise(c.x, c.y, 2.2, 5) - 0.5) - 0.008 * smooth(0.012, 0.005, np.abs(c.P[..., 0]))),
+             Y.circlet("Brow", WALL, 0.265, 0.130, 0.045, 0.06, span=(-74, 74), us=13, rims="btlr", back=True, **F.riveted(0.30, 0.060, "", 0.02))]
+    slat = lambda c: (c.v * 4) % 1
+    parts.append(limb("Shutter", [(-0.56, 0.690, 0.700), (-0.40, 0.745, 0.745), (-0.22, 0.765, 0.765), (-0.075, 0.755, 0.750)], (-66, 66), 2.2, us=13, vs=5, tone=SHUT, at=SNUG, rims="btlr", back=True, thick=0.04, high=lambda th: 0.045 * np.exp(-(near(th, 0) / 16) ** 2), relief=lambda c: 0.034 * smooth(0.0, 0.75, slat(c)) * smooth(1.0, 0.90, slat(c)) * smooth(0.04, 0.07, c.es), layers=lambda c, h: [(0.9 * np.maximum(smooth(0.12, 0.03, slat(c)), 0) * (c.es > 0.06), F.SOOT), (0.5 * smooth(0.06, 0.03, c.es), WALL)]))
+    for s in (-1, 1):
+        for i, z in enumerate((-0.17, -0.42)):
+            parts.append(disc(f"Pin{s}{i}", W.skin(np.array(s * 60.0), np.array(z), 0.105), (math.sin(math.radians(60)) * s, -0.5, 0), 0.044, [(1, -0.02), (0.82, 0.022), (0, 0.034)], WALL, 7))
+    return parts
+
+
+def clasp(name, at, tone=WALL):
+    return [K.panel(name, at, [(-0.050, 0.125, 0.0), (0.050, 0.125, 0.0)], tone, us=5, bow=0.012, vs=2, rims="btlr", back=True, thick=0.040, relief=lambda c: 0.012 * smooth(0.030, 0.015, np.abs(np.abs(c.x) - 0.080)) - 0.012 * smooth(0.012, 0.005, np.abs(c.x)))]
+
+
+def keep_torso():
+    """A grey coat shut to the throat with the first six of twelve clasps, and on her heart, where a paladin has the stone, a small iron door, closed."""
+    seam = lambda c: -0.014 * smooth(0.012, 0.005, np.abs(np.abs(c.P[..., 0]) - 0.58)) + 0.010 * (noise(c.x, c.y, 2.2, 5) - 0.5)
+    parts = [Y.bodice(GREY), Y.neck(GREY, 0.86), L.fitted("Coat", GREY, 0.052, -0.46, 0.80, relief=seam)]
+    parts.append(K.ribbon("Placket", [body(0, z, 0.080) for z in (0.76, 0.58, 0.40, 0.20, 0.0, -0.20, -0.44)], 0.34, shade(GREY, 0.80), across=(1, 0, 0), us=8, vs=3, thick=0.030, rims="bt", back=True))
+    for i in range(6):
+        parts += clasp(f"Clasp{i}", body(0, 0.66 - 0.205 * i, 0.108))
+    # the door
+    x, z = 0.500, 0.400
+    at = np.array(L.chest(x, z, 0.075))
+    lean = 0.10
+    outline = [(-0.170, 0.135, 0.0), (0.050, 0.135, 0.0), (0.115, 0.112, 0.0), (0.160, 0.060, 0.0), (0.175, 0.012, 0.0)]
+    straps = lambda c: np.maximum(smooth(0.030, 0.018, np.abs(c.P[..., 2] - z - 0.05)), smooth(0.030, 0.018, np.abs(c.P[..., 2] - z + 0.09)))
+    parts.append(K.panel("Frame", tuple(at), [(a * 1.25, b * 1.28, d) for a, b, d in outline], WALL, us=5, bow=0.0, rims="btlr", back=True, thick=0.05))
+    parts.append(K.panel("Door", tuple(at + (0, -0.035, 0)), outline, SHUT, us=5, bow=0.0, rims="btlr", back=True, thick=0.04, relief=lambda c: 0.018 * straps(c) - 0.008 * smooth(0.010, 0.004, np.abs(c.P[..., 0] - x)), layers=lambda c, h: [(0.8 * straps(c), WALL)]))
+    parts.append(disc("Knob", tuple(at + (0.080, -0.060, -0.02)), (0, -1, 0), 0.030, [(1, -0.01), (0.8, 0.022), (0, 0.030)], WALL, 7))
+    # behind: the ring, their only mark
+    parts.append(disc("Ring", body(0, 0.24, 0.085, True), (0, 1, 0), 0.300, [(1, -0.03), (0.96, 0.034), (0.74, 0.034), (0.70, -0.03)], WALL, 20, rings=4))
+    parts.append(L.soft_collar(GREY, 0.110, 0.905, 0.66))
+    parts += [Y.yoke(GREY), Y.ring("Belt", -0.62, 0.17, 0.112, PITCH, lip=0.0, rims="bt", back=True, relief=lambda c: 0.010 * rim_of(c, 0.022, "bt"))]
+    parts.append(K.panel("Buckle", body(0, -0.535, 0.150), [(-0.085, 0.100, 0.0), (0.085, 0.100, 0.0)], WALL, us=3, bow=0.0, vs=2, rims="btlr", back=True, thick=0.04, relief=lambda c: 0.018 * rim_of(c, 0.040, "btlr"), layers=lambda c, h: [(1 - rim_of(c, 0.040, "btlr"), F.SOOT)]))
+    a = np.array(body(-0.40, -0.70, 0.150))
+    parts.append(roll("KeyRing", [tuple(a + (0.085 * math.sin(t), 0, 0.085 * math.cos(t))) for t in np.linspace(0, 2 * math.pi, 11)], 0.017, WALL, us=11, sides=5))
+    for s in (-1, 1):
+        parts.append(V.bar(f"Key{s}", [tuple(a + (0.035 * s, -0.02, -0.07)), tuple(a + (0.055 * s, -0.025, -0.18)), tuple(a + (0.075 * s, -0.03, -0.30))], 0.020, WALL, us=3, sides=5))
+        parts.append(K.panel(f"Bit{s}", tuple(a + (0.105 * s, -0.03, -0.265)), [(-0.035, 0.038, 0.0), (0.030, 0.038, 0.0)], WALL, us=2, bow=0.0, vs=2, rims="btlr", back=True, thick=0.025))
+    return parts
+
+
+def keep_pauldron():
+    """Two courses of a tower, the upper with its battlements."""
+    low = limb("Course", [(0.00, 0.640, 0.640), (0.33, 0.645, 0.645)], (-14, 194), 12, us=AROUND, vs=2, tone=WALL, rims="blr", back=True, thick=0.05, **blocks())
+    up = lambda c: 1.0 * (c.P[..., 2] < 0.70)
+    top = limb("Tower", [(0.300, 0.725, 0.720), (0.700, 0.715, 0.710), (0.725, 0.690, 0.690), (0.735, 0.560, 0.560), (0.737, 0.004, 0.004)], FULL, 12, us=A.BOX, vs=[0, 0.36, 0.40, 0.50, 1], tone=WALL, rims="b", back=True, thick=0.05, low=lambda th: 0.24 * A.window(th, -90, 50, 24), **blocks(up))
+    parts = [Y.sleeve(GREY), low, top]
+    half = 0.630
+    for i, (x, y) in enumerate(((half, -half), (half, 0), (half, half), (0, -half), (0, half))):  # merlons, none beside her neck
+        parts.append(limb(f"Merlon{i}", [(0.715, 0.115, 0.115), (0.830, 0.112, 0.112), (0.845, 0.095, 0.095), (0.846, 0.004, 0.004)], FULL, 14, us=[-180, -135, -90, -45, 0, 45, 90, 135, 180], vs=[0, 0.45, 0.55, 1], tone=WALL, rims="", at=(x - 0.03 * np.sign(x), y - 0.03 * np.sign(y))))
+    return parts
+
+
+def keep_bracer():
+    return [*Y.under(GREY), Y.drum(A.ELBOW, GREY), forearm(WALL, high=0.0, **blocks())]
+
+
+def keep_cuisse():
+    return [Y.hose(shade(GREY, 0.6))]
+
+
+def keep_greave():
+    return [Y.hose(shade(GREY, 0.6), True), Y.drum(A.KNEE, shade(GREY, 0.6)), shin(WALL, high=0.06, **blocks())]
+
+
+# =====================================================================================
 BUILDERS = {
     "NamesPaladinLady": dict(Helm=names_helm, Torso=names_torso, Pauldron=names_pauldron, Bracer=names_bracer, Glove=L.gloved(PITCH), Cuisse=names_cuisse, Greave=names_greave, Boot=shoes(PITCH)),
     "FurnacePaladinLady": dict(Helm=furnace_helm, Torso=furnace_torso, Pauldron=furnace_pauldron, Bracer=furnace_bracer, Glove=L.gloved(shade(F.HIDE, 0.55)), Cuisse=furnace_cuisse, Greave=furnace_greave, Boot=shoes(PITCH)),
     "GardenPaladinLady": dict(Helm=garden_helm, Torso=garden_torso, Pauldron=garden_pauldron, Bracer=garden_bracer, Glove=L.gloved(V.TAR), Cuisse=garden_cuisse, Greave=garden_greave, Boot=shoes(V.TAR)),
     "NetsPaladinLady": dict(Helm=nets_helm, Torso=nets_torso, Pauldron=nets_pauldron, Bracer=nets_bracer, Glove=L.gloved(V.TAR), Cuisse=nets_cuisse, Greave=nets_greave, Boot=shoes(V.TAR)),
+    "WayPaladinLady": dict(Helm=way_helm, Torso=way_torso, Pauldron=way_cover, PauldronL=way_wheel, Bracer=way_bracer, Glove=L.gloved(T.STRAP), Cuisse=way_cuisse, Greave=way_greave, Boot=shoes(V.TAR)),
+    "BellsPaladinLady": dict(Helm=bells_helm, Torso=bells_torso, Pauldron=bells_pauldron, Bracer=bells_bracer, Glove=L.gloved(shade(SILVER, 0.75)), Cuisse=bells_cuisse, Greave=bells_greave, Boot=shoes(shade(GLASS, 0.6))),
+    "KeepInquisitorLady": dict(Helm=keep_helm, Torso=keep_torso, Pauldron=keep_pauldron, Bracer=keep_bracer, Glove=L.gloved(PITCH), Cuisse=keep_cuisse, Greave=keep_greave, Boot=shoes(PITCH)),
 }
 BUILDERS = {name: {piece: M.woven(build) for piece, build in pieces.items()} for name, pieces in BUILDERS.items()}
-DRAPES = {"NamesPaladinLady": [("NamesLadySkirt", "#FFFFFF")], "FurnacePaladinLady": [("FurnaceLadySkirt", "#FFFFFF")], "GardenPaladinLady": [("GardenLadySkirt", "#FFFFFF")], "NetsPaladinLady": [("NetsLadySkirt", "#FFFFFF")]}
-HAIR = {"NamesPaladinLady": "none", "FurnacePaladinLady": "cap", "GardenPaladinLady": "all", "NetsPaladinLady": "none"}
-EARS_HIDDEN = ("NamesPaladinLady", "FurnacePaladinLady", "NetsPaladinLady")
+DRAPES = {"NamesPaladinLady": [("NamesLadySkirt", "#FFFFFF")], "FurnacePaladinLady": [("FurnaceLadySkirt", "#FFFFFF")], "GardenPaladinLady": [("GardenLadySkirt", "#FFFFFF")], "NetsPaladinLady": [("NetsLadySkirt", "#FFFFFF")], "WayPaladinLady": [("WayLadySkirt", "#FFFFFF")], "BellsPaladinLady": [("BellsLadySkirt", "#FFFFFF")], "KeepInquisitorLady": [("KeepLadyCoat", "#FFFFFF")]}
+HAIR = {"NamesPaladinLady": "none", "FurnacePaladinLady": "cap", "GardenPaladinLady": "all", "NetsPaladinLady": "none", "WayPaladinLady": "none", "BellsPaladinLady": "none", "KeepInquisitorLady": "none"}
+EARS_HIDDEN = ("NamesPaladinLady", "FurnacePaladinLady", "NetsPaladinLady", "WayPaladinLady", "BellsPaladinLady", "KeepInquisitorLady")
 EARS_ONLY = ()
 HINGES = {}
 _T = S.tables(armour_head_fit.fitted(BUILDERS))
