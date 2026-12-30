@@ -113,7 +113,8 @@ Never a black screen, never a loading text, never a frozen player.
 
 ## 6. One shared service, not one per place
 **Do not write your own loading, fade or teleport.** The module is `Passage`: `roblox/passage/`, installer
-`roblox/install/install_passage.lua`. It is written and tested outside Studio only; nothing uses it yet.
+`roblox/install/install_passage.lua`. It is tested outside Studio and, on Dec 30, in the playtest file
+(alone and with two players, see part 7); no place uses it yet.
 
 ### What the map builds
 `Workspace.Passages.<id>` (a Folder), with two **equal** models `A` (above) and `B` (below), each with streaming mode Atomic, at
@@ -138,7 +139,7 @@ twice; its PrimaryPart is the box of the cabin), **Open** (a floor that really m
 
 ### Two players in a chase
 People closer than 90 studs along the way are always brought into the same copy, in the same moment, keeping speed, direction and
-camera. Until somebody else's move has come over the net, your machine draws them where they belong. Whoever leaves at A's end is
+camera. Until somebody else's move has come over the net, your machine hides them and draws a likeness (`PassageStandIn`) where they belong. Whoever leaves at A's end is
 in A, at B's end in B. Things and foes with the tag `PassageCarry` go along. A long row that reaches out at both ends is cut once,
 at its widest gap: more than about 90 studs of people in one bend is the one case where somebody can lose sight of somebody.
 
@@ -149,6 +150,7 @@ PassageService.prepare(player, place, radius, timeout)  -- waits until a place i
 PassageService.samePlace(a, b)       -- where a stands seen from b: for blows and aims between two people
 PassageService.onShifted(function(mover, delta, id) end)         -- server
 PassageView.onShift(function(delta, id) end)                     -- player's machine
+PassageView.drawnAt(root)            -- CFrame where that body is DRAWN now: for aiming, name plates, effects on others
 PassageService.onRide(function(id, what, to) end)                -- "departed", "arrived", "turned", "fault"
 ```
 **Whoever remembers a place in the world must move it by `delta`** when somebody changes copies. Known cases:
@@ -158,7 +160,18 @@ PassageService.onRide(function(id, what, to) end)                -- "departed", 
 
 The city gates and the caves move over to this later. `CaveFade` then goes.
 
-## 7. To measure in the Studio turn (step 9 of MEASURE.md)
+## 7. What Studio showed (Dec 30, playtest file, rig `roblox/passage/tests/studio/rig.lua`)
+- Bend, one player: position 0.27 studs off its own path at the change, camera angle 0, speed lost for one physics step.
+- Lift, one player: 130 studs in 10 to 11.2 s, step 0 at the change, doors right, brakes gently at the end.
+- Two players, 80 ms delay each, one behind the other and head-on: nobody drawn in the wrong place.
+- A client that writes the CFrame of a body it does not own stops receiving that body until about 0.2 s after the last write. That is
+  why others are covered with a likeness and never moved.
+- Making a likeness costs about 6 ms, so one per frame, before the change.
+- The change's long frame (56 to 69 ms) was the sea catching up after a camera jump: `repairs/sea_jump.lua`, now 25 ms at worst.
+- Lever prompts need `RequiresLineOfSight = false` (the service sets it): the cabin's wall hid them.
+- Not tried: a dash through the change, riders and horses, carried things, a slow PC.
+
+### Still to measure
 1. Objects a second at Hearthholm, Brewham and Vessina, on the owner's PC, and with the network held back.
 2. Whether distance downward counts like distance sideways for the loading radius (needed for the depth of the sea below).
 3. Whether an extra focus keeps start and arrival both loaded, and what it costs the server and the memory.

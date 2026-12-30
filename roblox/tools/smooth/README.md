@@ -36,3 +36,5 @@ saved file: a part that has moved since is left alone.
 
 Tests: `python3 roblox/tools/smooth/tests/check_test.py`.
 `stream_out.lua` and `install_smooth_scripts.lua` are explained in `MEASURE.md`.
+
+`repairs/`: small patches to other systems found while measuring. The owner of the system takes them over into its own source. `sea_jump.lua` = the sea catches up in slices after a camera jump.
