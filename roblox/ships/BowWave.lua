@@ -27,6 +27,7 @@ local C = {
 	Tongues = 0.45, -- the outermost water of neighbouring slices flies so differently
 	Ripples = 0.26, -- no wave is even
 	Green = { 2, 5 }, -- studs over the sea where a heavy hull's throw begins to be white, and how many more until it is
+	Front = { 7, 1.5 }, -- so many slices at the front of a great sheet are torn, and how far
 	Holes = 0.4, -- share of a great sheet that stays whole
 	Bays = 16, -- how deep it is torn in from its edge
 	Fans = 1.6, -- a great throw goes out as one broad fan, not in spikes
@@ -290,6 +291,13 @@ function BowWave.lay(self: any)
 		end
 		local stood = (self.high[s] / self.slow - C.Whole) / C.Torn
 		local age = smooth(stood) + max(stood - 1, 0) * C.Torn * C.Goes
+		if dense > 0 and r < C.Front[1] then -- its foremost edge is torn from the first moment, or a tall sheet would stand there like a wall
+			local top = 0
+			for i = 2, n + 1 do
+				top = max(top, PH[i])
+			end
+			age = max(age, C.Front[2] * dense * (1 - r / C.Front[1]) * smooth((top / size - 5) / 8))
+		end
 		local lip = foot and smooth((most - foot - size) / (C.Rim * size)) or 0
 		local k, all = 1, run[n + 1]
 		for i = 1, w do
