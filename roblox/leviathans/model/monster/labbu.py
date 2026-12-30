@@ -42,7 +42,7 @@ def body(M,gaze):
     put(M,C,9000,Xf(),f,.24)
     for i in range(NS):                                                                    # between the stones: eyes, frill, mouth legs, whips
         a=(ang(i)+(ang(i+1) if i<NS-1 else ang(0)+2*math.pi))/2; o=V(math.cos(a),math.sin(a),0); sd=V(-math.sin(a),math.cos(a),0); X=Xf(o*RR+V(0,0,.6),np.stack([-o,sd,V(0,0,1)],1))
-        if i%2==0: eye(M,X((-.6,0,1.4)),X.d((-.35,0,1.)),sd,1.75,hx('#cfc8a8'),gaze,FL[2],INK,.62,1.6,'round')
+        if i%2==0: eye(M,X((-.6,0,1.4)),X.d((-.35,0,1.)),sd,1.75,hx('#8c866c'),gaze,FL[2],INK,.16,1.7,'round')
         for s in (1,-1):
             b=X((2.2,s*(1.7 if i%2==0 else .9),.6)); el=b+X.d((.6,s*.5,1.0))*2.7; kn=el+X.d((1.,0,.05))*3.2; tp=kn+X.d((.55,-s*.3,-.85))*3.; limb(M,[(*b,.90),(*((b+el)/2),.55),(*el,.76),(*((el+kn)/2),.44),(*kn,.58),(*((kn+tp)/2+X.d((.3,0,.1))),.38),(*tp,.02)],lambda p,u,h,n:(tone(HORN,np.where(tri(u*4)>.8,.06,.26+.12*(h<.4))+.6*ss(.72,.92,u)),np.zeros(len(p))),20,8,.15)
     for q,(z,m,L) in enumerate(((-1.2,30,4.6),(-3.8,27,4.4),(-6.4,24,4.0),(-9.0,20,3.4))):
