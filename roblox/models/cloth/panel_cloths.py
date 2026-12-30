@@ -158,6 +158,10 @@ PANELS = {
                          Panel(92, 268, 1.60, 1.60, grow=1.20, flare=0.40, cols=8, look="sailseams", dye="#BDB08F", thread="#6E6044", folds=6, depth=0.035))),
     # his Keep (the Inquisition of Lumengard): a grey coat closed like a wall, two lines at the hem and nothing else
     "KeepCoat": Cloth(6, (*pair(lo=1, hi=92, left=1.86, right=1.86, grow=1.08, flare=0.20, cols=4, look="hemline", dye="#26282C", thread="#5E6166", folds=3, depth=0.03), *pair(lo=90, hi=179, left=1.86, right=1.86, grow=1.10, flare=0.26, cols=4, look="hemline", dye="#26282C", thread="#5E6166", folds=3, depth=0.03))),
+    # Lumengard's second design. Names: a violet coat behind the thighs, names embroidered at its hem, and one narrow hanging before
+    "NamesCoat": Cloth(6, (*tails(lo=58, hi=178, left=1.76, right=1.82, grow=1.18, flare=0.28, cols=5, look="wedgebands", dye="#4C3668", thread="#9A8FBE", pleats=(0.17, 0.38)), Panel(-17, 17, 1.52, 1.52, grow=1.06, flare=0.36, out=0.06, cols=3, tip=0.10, look="wedgebands", dye="#4C3668", thread="#9A8FBE"))),
+    # Furnace: a smelter's split hide, scorched from the hem up
+    "SmelterCoat": Cloth(6, (*tails(lo=58, hi=178, left=1.66, right=1.72, grow=1.16, flare=0.26, cols=5, look="scorched", dye="#6E2A1E", thread="#B8765A", pleats=(0.17, 0.38)), Panel(-19, 19, 1.44, 1.44, grow=1.04, flare=0.36, out=0.06, cols=3, look="scorched", dye="#86301F", thread="#D08A6A"))),
     # his Inquisitor: the coat of the seal, lined in red, a row of iron buttons down each pleat
     "OathCoat": Cloth(6, tails(lo=34, hi=178, left=1.92, right=1.92, grow=1.18, flare=0.25, cols=4, look="seal", dye="#26232A", thread="#7E2430", pleats=(0.17, 0.38))),
     # his Viatic Pilgrim: a coat to the shin, every coin of the road stitched to its hem
