@@ -8,7 +8,7 @@ exports.read=(buf,s,name)=>{let o=0;const line=()=>{const e=buf.indexOf(10,o),l=
  const file=name+'_'+(process.env.AT||0)+'.wash';fs.writeFileSync(file,Buffer.concat(parts));s.wash={file,corners,sw,sh,fs:fs_,first,many,size,faces};return ride.map(r=>[...r.slice(0,5),r[5],0,0,0,r[6],r[7]])};
 exports.sea=(s,F0,name)=>{let d=fs.readFileSync(HOME+'dump.luau','utf8');const put=(a,b)=>{if(!d.includes(a))throw Error('viewer changed: '+a);d=d.split(a).join(b)};
  put('require("./run/SeaSurface")','require("./SeaSurfaceWash")');put('g:follow(v[4],v[5])',`g:follow(v[4],v[5])\nlocal R=require('./washrun')(require('./scene_${name}')) g.wash=function(x,z) return R.wash.window:rise(x,z) end`);
- put('g:update(v[6]+f*v[7],1,v[3])',`R.frame(f+${F0}) g:update(R.s.t,1,v[3])`);d=d.replace(/if v\[13\] then local T=f\*v\[7\] g\.ships=\{\{.*?\}\} end/,'');same('dump_'+name+'.luau',d);
+ put('g:update(v[6]+f*v[7],1,v[3])',`R.frame(f+${F0}) g:update(R.s.t,1,v[3])`);d=d.replace(/if v\[13\] then local T=f\*v\[7\] g\.ships=\{\{.*?\}\} end/,'');same('dump_'+name+(process.env.AT||'')+'.luau',d);
  let m=fs.readFileSync(HOME+'run/SeaSurface.luau','utf8');const sw=(a,b)=>{if(!m.includes(a))throw Error('sea changed: '+a);m=m.replace(a,b)};
  m=m.replace(/require\("\.\/(\w+)"\)/g,'require("./run/$1")');sw('local minL = self.cell * 2 ^ (self.level[i] - 1) * 2.5','local minL = max(self.cell * 2 ^ (self.level[i] - 1) * 2.5, 16)');
  // the raised water is the sea's own surface: same colour, same light, its thin crest lets light through
@@ -38,7 +38,7 @@ exports.page=()=>{window.washIn=async s=>{const k=K,T=k.T,w=s.wash,N=w.corners,g
  const M=rim.length,V=M*D.length,sg=new T.BufferGeometry(),SA={};for(const [n,z] of [['position',3],['normal',3],['col',3],['foam',1],['lit',1],['rest',2],['gone',1]]){SA[n]=new T.BufferAttribute(new Float32Array(V*z),z);sg.setAttribute(n,SA[n])}
  {const I=[];for(let d=0;d<D.length-1;d++)for(let m=0;m<M;m++){const e=(m+1)%M,a=d*M+m,b=d*M+e;I.push(a,b,a+M,b,b+M,a+M)}sg.setIndex(I)}
  let sea1,lace1;k.S.traverse(q=>{if(q.isMesh&&q.geometry.attributes.position===k.attrs().position&&q!==f){if(q.material.polygonOffset)lace1=q;else if(!q.material.transparent&&!sea1)sea1=q}});
- const add=(mat,o)=>{const q=new T.Mesh(sg,mat);q.frustumCulled=false;q.renderOrder=o;k.S.add(q);return q},skin=add(sea1.material,0),own=add(lace1.material,5);add(f.material,6);
+ const add=(mat,o)=>{const q=new T.Mesh(sg,mat);q.frustumCulled=false;q.renderOrder=o;k.S.add(q);return q},skin=add(sea1.material,0),own=add(lace1.material,5);{const m=f.material.clone();m.uniforms=U;m.polygonOffsetFactor=0;m.polygonOffsetUnits=-4;add(m,6).geometry=Object.assign(sg.clone(),{attributes:sg.attributes,index:new T.BufferAttribute(sg.index.array.slice(M*6),1)})}
  const n1=s.n||40,W1=n1+1,c1=s.c||6.4,deep=(s.deep||'#1A3C4B').match(/\w\w/g).map(x=>parseInt(x,16)/255*.75*.86);
  window.skirt=q=>{gone.array.fill(0);gone.needsUpdate=true;window.gone=gone.array;skin.material=sea1.material;own.material=lace1.material;const A=k.attrs(),R=A.rest.array,P=A.position.array,Nn=A.normal.array,C=A.col.array,F=A.foam.array,G=A.lit.array,x0=R[0],z0=R[1],E=shipG.matrixWorld.elements,w4=t=>[(-t+2*t*t-t*t*t)/2,(2-5*t*t+3*t*t*t)/2,(t+4*t*t-3*t*t*t)/2,(t*t*t-t*t)/2];
   const read=(rx,rz,arr,z,out)=>{const a=Math.min(Math.max((rx-x0)/c1,1),n1-2.01),b=Math.min(Math.max((rz-z0)/c1,1),n1-2.01),i=Math.floor(a),j=Math.floor(b),U=w4(a-i),Y=w4(b-j);for(let g=0;g<z;g++){let t=0;for(let y=0;y<4;y++)for(let x=0;x<4;x++)t+=arr[((j+y-1)*W1+i+x-1)*z+g]*U[x]*Y[y];out[g]=t}return out};

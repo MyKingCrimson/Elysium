@@ -435,7 +435,7 @@ ShipConfig.Wash = {
 	Up = 0.8, Out = 1.1, Leans = 1.6, Keep = 0.42, -- which way it leaves, share of her way it keeps
 	Laps = 0.8, Pile = 0.009, PileMost = 2.2, Broad = 5, Off = 1.4, Rises = 16, -- slower than this nothing moves; the sea piling up at her side: how much for the square of a throw, most, breadth, how far out, how fast
 	Froth = 0.05, Drags = 0.55, -- how much rubbing at the planks foams, how it is shoved aside
-	Lands = 0.34, Mark = 3.4, Slides = 0.45, -- a bit of water coming down: its foam, how wide, share of its way it goes on
+	Lands = 0.42, Mark = 4, Slides = 0.45, -- a bit of water coming down: its foam, how wide, share of its way it goes on
 	Rail = 0.04, Aboard = 0.005, Drain = 3.6, Runs = { 0.28, 0.8, 3.5 }, -- bulwark over the deck in beams, water a bit brings on deck, seconds until a flooded deck is dry, where along her it runs off and every how many places there is a gap
 }
 

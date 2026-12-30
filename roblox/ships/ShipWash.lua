@@ -118,8 +118,9 @@ function ShipWash.step(self: any, s: any, sea: SeaAt, dt: number)
 			sheet:launch(q, i, x, y, z, ox * out + fx * keep, p * C.Up * (1.5 - 0.5 * lean), oz * out + fz * keep, p)
 			-- the sea piles up at her side there (less where it stands at her rail already), foams and is shoved aside
 			if p > C.Laps * slow then
+				_, ax, az = sea(x, z) -- where it really touches her now, not where it does when she lies still
 				local px, pz, wide = ax + ox * C.Off * self.size, az + oz * C.Off * self.size, C.Broad * self.size
-				window:raise(px, pz, wide, min(p * p * C.Pile + 0.05 * p, C.PileMost * self.size) * (1 - 0.8 * smooth(sunk / rail)), min(dt * C.Rises, 1))
+				window:raise(px, pz, wide, min(p * p * C.Pile + 0.05 * p, C.PileMost * self.size) * (1 - 0.5 * smooth(sunk / rail)), min(dt * C.Rises, 1))
 				window:froth(px, pz, wide, p * C.Froth * dt)
 				window:shove(px, pz, wide * 0.8, ox * p * C.Drags, oz * p * C.Drags, min(dt * 6, 1))
 			end

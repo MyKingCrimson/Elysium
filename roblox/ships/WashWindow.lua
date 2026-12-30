@@ -13,7 +13,7 @@ local C = {
 	Speed = 19, Calm = 0.75, Cap = 6, -- raised water runs off this fast, calms down, stands this high at most
 	Breaks = 0.42, White = 1.6, -- where it is steeper than this it breaks and turns white, how fast
 	Lasts = 9, Spread = 1.1, Thick = 1.25, Still = 0.8, -- foam: seconds, how it spreads, how thick at most, how soon its drift ends
-	Blow = 0.18, -- how hard water that comes down dents the sea
+	Blow = 0.3, -- how hard water that comes down dents the sea
 	Airy = 0.55, -- how much air shows in the water between the foam
 	Tile = 256, LaceStuds = 96, -- the lace: dots, and studs it covers before it repeats
 }
