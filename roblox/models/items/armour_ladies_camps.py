@@ -64,10 +64,11 @@ def standing(name, t, half, foot, tall, off, tone, seed, point=0.0, lean=0.26, e
 
     def base(u, v):
         s = 2 * u - 1
-        z = np.minimum(v, knee) * whole + np.maximum(v - knee, 0) * whole * (1 - np.abs(s))
-        return root + (s * half)[..., None] * across + z[..., None] * way
+        z = np.minimum(v, knee) * whole + np.maximum(v - knee, 0) * whole * (1 - np.abs(s) ** 1.7)  # a worn, round-shouldered point
+        bow = 0.16 * half * s ** 2  # and a face that follows her brow
+        return root + (s * half)[..., None] * across + z[..., None] * way + bow[..., None] * np.array((-math.sin(a), math.cos(a), 0.0))
     made = hewn(empty, seed, 0.17, margin=0.040, top=0.030, field=lambda c: 1.0 * (c.v < knee + 0.01))
-    return K.surface(name, base, 3, [0, knee, 1] if point else 2, tone, thick=0.060, rims="btlr", back=True, **made, **kw)
+    return K.surface(name, base, 7, [0, knee, 1] if point else 2, tone, thick=0.060, rims="btlr", back=True, **made, **kw)
 
 
 def names_helm():
@@ -80,7 +81,7 @@ def names_helm():
     top = limb("Crown", [(0.215, 0.778, 0.725), (0.46, 0.764, 0.712), (0.66, 0.640, 0.600), (0.86, 0.445, 0.430), (1.06, 0.255, 0.250), (1.24, 0.075, 0.075), (1.27, 0.004, 0.004)], FULL, 2.3, us=[-180, -158, -136, -114, -92, -75, -61, -46, -30, -15, 0, 15, 30, 46, 61, 75, 92, 114, 136, 158, 180], vs=[0, 0.30, 0.52, 0.66, 0.80, 0.94, 1], tone=VIOLET, at=SNUG, rims="b", back=True, thick=0.045, low=low, relief=pleat)
     wall = [standing("Middle", 0, 0.300, 0.250, 0.54, 0.030, SLATE, 3, point=0.26)]
     for s in (-1, 1):
-        wall.append(standing(f"Wing{s}", s * 43, 0.255, 0.235, 0.41, 0.046, DARK, 5 + s, lean=0.16))
+        wall.append(standing(f"Wing{s}", s * 43, 0.255, 0.235, 0.345, 0.060, DARK, 5 + s, point=0.095, lean=0.16))
     # and the wall goes on behind her: three tablets down the back of the hood
     wall += [standing(f"Behind{i}", 180, 0.245, 0.215 - 0.285 * i, 0.255, 0.050, (SLATE, DARK, SLATE)[i], 31 + i, lean=0.0, empty=i // 2) for i in range(3)]
     return [side, chin, top, *wall]
@@ -616,10 +617,10 @@ def keep_helm():
     parts = [coif("Coif", GREY, side=0.86, relief=lambda c: 0.010 * (noise(c.x, c.y, 2.2, 5) - 0.5) - 0.008 * smooth(0.012, 0.005, np.abs(c.P[..., 0]))),
              Y.circlet("Brow", WALL, 0.265, 0.130, 0.045, 0.06, span=(-74, 74), us=13, rims="btlr", back=True, **F.riveted(0.30, 0.060, "", 0.02))]
     slat = lambda c: (c.v * 4) % 1
-    parts.append(limb("Shutter", [(-0.56, 0.690, 0.700), (-0.40, 0.745, 0.745), (-0.22, 0.765, 0.765), (-0.075, 0.755, 0.750)], (-66, 66), 2.2, us=13, vs=5, tone=SHUT, at=SNUG, rims="btlr", back=True, thick=0.04, high=lambda th: 0.045 * np.exp(-(near(th, 0) / 16) ** 2), relief=lambda c: 0.034 * smooth(0.0, 0.75, slat(c)) * smooth(1.0, 0.90, slat(c)) * smooth(0.04, 0.07, c.es), layers=lambda c, h: [(0.9 * np.maximum(smooth(0.12, 0.03, slat(c)), 0) * (c.es > 0.06), F.SOOT), (0.5 * smooth(0.06, 0.03, c.es), WALL)]))
+    parts.append(limb("Shutter", [(-0.56, 0.650, 0.690), (-0.40, 0.725, 0.745), (-0.22, 0.765, 0.765), (-0.075, 0.755, 0.750)], (-66, 66), 2.2, us=13, vs=5, sides=lambda v: 15 * (1 - v) ** 1.3, tone=SHUT, at=SNUG, rims="btlr", back=True, thick=0.04, high=lambda th: 0.045 * np.exp(-(near(th, 0) / 16) ** 2), relief=lambda c: 0.034 * smooth(0.0, 0.75, slat(c)) * smooth(1.0, 0.90, slat(c)) * smooth(0.04, 0.07, c.es), layers=lambda c, h: [(0.9 * np.maximum(smooth(0.12, 0.03, slat(c)), 0) * (c.es > 0.06), F.SOOT), (0.5 * smooth(0.06, 0.03, c.es), WALL)]))
     for s in (-1, 1):
-        for i, z in enumerate((-0.17, -0.42)):
-            parts.append(disc(f"Pin{s}{i}", W.skin(np.array(s * 60.0), np.array(z), 0.105), (math.sin(math.radians(60)) * s, -0.5, 0), 0.044, [(1, -0.02), (0.82, 0.022), (0, 0.034)], WALL, 7))
+        for i, z in enumerate((-0.17, -0.40)):
+            parts.append(disc(f"Pin{s}{i}", W.skin(np.array(s * (60.0 - 7 * i)), np.array(z), 0.105), (math.sin(math.radians(60)) * s, -0.5, 0), 0.044, [(1, -0.02), (0.82, 0.022), (0, 0.034)], WALL, 7))
     return parts
 
 
