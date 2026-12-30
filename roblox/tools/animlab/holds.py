@@ -1,5 +1,5 @@
 # the rails and shrouds of the ship models as ship-space points, for DeckStand.HOLDS
-# holds.py SHIPS_MODEL_DIR Skiff [Coaster ...]   (SHIPS_MODEL_DIR = roblox/ships/model of the sailing branch)
+# holds.py SHIPS_MODEL_DIR skiff [coaster ...]   (SHIPS_MODEL_DIR = roblox/ships/model of the sailing branch)
 import sys; sys.path.insert(0,sys.argv[1])
 sys.dont_write_bytecode=True
 import numpy as np, yard, fleet
